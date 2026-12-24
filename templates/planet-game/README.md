@@ -37,6 +37,11 @@ export AIVERSE_ROOT="$PWD/aiverse"
 ./run.sh --bench                                 # frame, CPU and GPU times over 20 s of autopilot
 ```
 
+On every planet but the Earth the animals are the [generated ones](../../docs/wildlife.md) (`kit::populate`): herds,
+giants, hunters, flyers and swimmers grown from the planet's numbers, and a wood of its own trees, shrubs and herbs
+(`kit::flourish`), other ones for every seed. `PLANET_GAME_PLANS=1` brings back one animal a niche and one plant a layer
+from the `world` reply.
+
 The first build compiles the engine runtime (about 7 minutes on 4 cores); after that a change in
 `Game.cpp` takes about a minute. Each copy of the template has its own build folder.
 Linux needs the X11/EGL/GLES development packages (`libx11-dev libegl-dev libgles-dev`); a headless
@@ -93,7 +98,9 @@ game.ride(species);                              // can it carry you here, how f
 
 - **Saves**: F5 writes `planet-game.gsave` (or `PLANET_GAME_SAVE`) in the working folder, F9 brings it back: the planet's
   animals as they were, your companions, villages, tasks and burnt ground, also after an update of the SDK
-  (`App::save`, `App::load`, [saves.md](../../docs/saves.md)).
+  (`App::save`, `App::load`, [saves.md](../../docs/saves.md)). The generated animals are made
+  again from the reply and the seed. If an update of the SDK makes others of them, the save is refused with a reason;
+  a save without generated animals gets those of the plans.
 - **Your own deed or key**: one line in `kDeeds` (Systems.h). **Your own rules**: read `game.take()`, it has every
   event of the animals, the realm and the quests; `game.realm()` and `game.quests()` give the rest
   ([realm.md](../../docs/realm.md), [quest.md](../../docs/quest.md), [mount.md](../../docs/mount.md)).

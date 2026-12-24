@@ -45,7 +45,7 @@ public:
         for (int k=0;k<kTries;++k) { const Seat s=seat(cell,k); if (!s.on) continue;
             // A place is left to the wider of two that meet, the same in both cells.
             bool free=true; for (int y=-1;y<=1 && free;++y) for (int x=-1;x<=1 && free;++x) { Tile c=cell; c.x+=x; c.y+=y; if (c.x<0 || c.y<0 || c.x>=(1<<c.level) || c.y>=(1<<c.level)) continue; for (int q=0;q<kTries && free;++q) { if (!x && !y && q==k) continue; const Seat o=seat(c,q); if (o.on && (o.room>s.room || (o.room==s.room && o.dice>s.dice)) && length(o.up-s.up)*radius_<o.room+s.room) free=false; } }
-            if (free) { ++crowd; settle(out,s,g,side,crowd); }
+            if (free) { ++crowd; settle(out,s,cell,g,side,crowd); }
         }
         return out;
     }
@@ -68,25 +68,37 @@ private:
         const Vec q=axis_.way(s.up*radius_-axis_.y*radius_); if (std::fabs(q.x)<6200+s.room && std::fabs(q.z)<900+s.room) return s;        // the valley with islands of its own (islesOver)
         s.on=true; return s;
     }
-    void settle(std::vector<Stand>& out, const Seat& s, const IsleGround& g, double side, int crowd) const {
+    void settle(std::vector<Stand>& out, const Seat& s, const Tile& cell, const IsleGround& g, double side, int crowd) const {
         const std::size_t first=out.size(); std::uint32_t n=100; const auto r=[&](double a, double b) { return a+(b-a)*bergPart(s.dice,(++n)*0x9E3779B1u); }; std::vector<IsleShape> made;
         const Vec east=isleWay(s.up,0), right=cross(east,s.up);
         const auto put=[&](Rock rock, double size, std::uint32_t seed, double x, double z, double turn, double from, double room) {
             const IsleShape q(seed,size,rock); const Vec up=normalize(s.up*radius_+east*x+right*z);
             if (rock!=Rock::Arch) for (std::size_t i=first;i<out.size();++i) { const auto& o=out[i]; const auto& p=made[i-first]; const double off=length(o.frame.y-up)*radius_, gap=6+.08*size, other=length(o.frame.at)-radius_; if (off>(q.radius()+p.radius())*1.25+gap) continue; if (from+q.bottom()>other+p.top()+gap || from+q.top()<other+p.bottom()-gap) continue; return; }
             out.push_back({{seed,size,x,z,from,rock},isleFrame(up,isleWay(up,turn),radius_+from),room,crowd}); made.push_back(q); };
-        const auto under=[&](double x, double z, double wide) { return g.round(s.u,s.v,(std::hypot(x,z)+wide)/side); };
+        const auto within=[&](Vec d) { double a, b; const double k=double(1<<cell.level)*.5; faceOf(d,a,b); return std::array<double,2>{std::clamp((a+1)*k-cell.x,0.,1.),std::clamp((b+1)*k-cell.y,0.,1.)}; };
+        const auto ground=[&](Vec d) { const auto q=within(d); return g.at(q[0],q[1]); };
+        const auto under=[&](double x, double z, double wide) { const auto q=within(normalize(s.up*radius_+east*x+right*z)); return g.round(q[0],q[1],wide/side); };
+        const auto block=[&](double size, double x, double z) { const std::uint32_t seed=cast(s.dice+(++n)*37u,3); const Vec up=normalize(s.up*radius_+east*x+right*z); const double from=ground(up)+size*r(.25,1.5); out.push_back({{seed,size,x,z,from,Rock::Stack},isleFrame(up,isleWay(up,r(0,2*kPi)),radius_+from),0,crowd}); made.emplace_back(seed,size,Rock::Stack); };
         if (s.rock==Rock::Arch) {
             // Two to four rings, one behind the other, each a little turned.
-            const int many=2+int(r(0,2.99)); const double turn=r(0,2*kPi); const Vec way=isleWay(s.up,turn), aside=cross(way,s.up); const auto q=under(0,0,s.size*.9); const double from=q.low+(q.mean-q.low)*.7;
-            for (int i=0;i<many;++i) { const double back=(i-(many-1)*.5)*s.size*r(.50,.68), slide=r(-.45,.45)*s.size; const Vec d=aside*back+way*slide; put(Rock::Arch,s.size-std::floor(r(0,2.99))*130,cast(s.dice+std::uint32_t(i)*77u,2),dot(d,east),dot(d,right),turn+r(-.35,.35),from-s.size*.06,0); }
+            const int many=2+int(r(0,2.99)); const double start=r(0,2*kPi); double turn=start, best=1e300;
+            // The ring spans whatever lies lower than its feet: of eight ways the one with feet at one height and the deepest ground between.
+            for (int i=0;i<8;++i) { const double t=start+i*kPi/8; const Vec w=isleWay(s.up,t); const double a=ground(normalize(s.up*radius_+w*s.size)), b=ground(normalize(s.up*radius_-w*s.size)), m=ground(s.up); if (const double bad=std::fabs(a-b)+std::max(m-std::min(a,b),0.)*2+std::min(m-std::min(a,b),0.)*.5; bad<best) { best=bad; turn=t; } }
+            const Vec way=isleWay(s.up,turn), aside=cross(way,s.up);
+            for (int i=0;i<many;++i) {
+                const double back=(i-(many-1)*.5)*s.size*r(.50,.68), slide=r(-.45,.45)*s.size, size=s.size-std::floor(r(0,2.99))*130, own=turn+r(-.35,.35); const std::uint32_t seed=cast(s.dice+std::uint32_t(i)*77u,2); const Vec d=aside*back+way*slide, at=s.up*radius_+d, to=isleWay(s.up,own);
+                const double a=ground(normalize(at+to*size)), b=ground(normalize(at-to*size)), top=ground(normalize(at)); const double from=std::min(a,b)+size*.02; if (std::fabs(a-b)>size*.55 || top>from+size*.55) continue;       // no room for a gate
+                put(Rock::Arch,size,seed,dot(d,east),dot(d,right),own,from,0);
+                // What has come down from it lies about the feet, the great blocks nearest.
+                for (int foot=-1;foot<=1;foot+=2) for (int k=0;k<9;++k) { const double far=size*(.13+.32*std::pow(r(0,1),1.6)), t=r(0,2*kPi); const Vec o=d+to*(foot*size*.99)+east*(std::sin(t)*far)+right*(std::cos(t)*far); block(sized(std::max(size*r(.012,.055),12.)),dot(o,east),dot(o,right)); }
+            }
         } else if (s.rock==Rock::Stack) {
-            const int many=4+int(r(0,8)); for (int i=0;i<many;++i) { const double a=r(0,2*kPi), far=s.room*std::sqrt(r(0,.8)), x=std::cos(a)*far, z=std::sin(a)*far, size=sized(s.size*r(.45,1.15)); const Vec d=normalize(s.up*radius_+east*x+right*z); (void)d;
-                const auto q=under(x,z,0); const std::uint32_t seed=cast(s.dice+std::uint32_t(i)*131u,3); put(Rock::Stack,size,seed,x,z,r(0,2*kPi),q.mean+IsleShape(seed,size,Rock::Stack).deep()*r(.48,.72),0); }
+            const int many=4+int(r(0,8)); for (int i=0;i<many;++i) { const double a=r(0,2*kPi), far=s.room*std::sqrt(r(0,.8)), x=std::cos(a)*far, z=std::sin(a)*far, size=sized(s.size*r(.45,1.15)); const std::uint32_t seed=cast(s.dice+std::uint32_t(i)*131u,3); put(Rock::Stack,size,seed,x,z,r(0,2*kPi),ground(normalize(s.up*radius_+east*x+right*z))+IsleShape(seed,size,Rock::Stack).deep()*r(.48,.72),0);
+                for (int k=0;k<3;++k) { const double t=r(0,2*kPi), off=size*r(1.2,2.6); block(sized(std::max(size*r(.15,.4),12.)),x+std::cos(t)*off,z+std::sin(t)*off); } }
         } else {
             const std::uint32_t seed=cast(s.dice,4); const IsleShape q(seed,s.size,s.rock); const auto low=under(0,0,s.size*1.2); const double from=std::max(low.high+40,low.mean+90)-q.bottom()*.86+r(0,1)*r(60,1100); put(s.rock,s.size,seed,0,0,r(0,2*kPi),from,from-low.low);
             // About it smaller ones, the smaller the more, above, beside and below.
-            for (int i=0;i<22;++i) { const double a=r(0,2*kPi), size=sized(std::max(s.size*(.07+.42*std::pow(r(0,1),1.8)),12.)), far=s.size*r(1.15,2.3); const Rock rock=r(0,1)<.8 ? Rock::Mount : Rock::Back; const std::uint32_t own=cast(s.dice+std::uint32_t(i)*919u,4); const double up=from+s.size*r(-2.3,.9); if (up+IsleShape(own,size,rock).bottom()<low.high+15) continue; put(rock,size,own,std::cos(a)*far,std::sin(a)*far,r(0,2*kPi),up,up-low.low); }
+            for (int i=0;i<36;++i) { const double a=r(0,2*kPi), size=sized(std::max(s.size*(.06+.42*std::pow(r(0,1),i<22 ? 1.8 : 3.2)),12.)), far=s.size*(i<22 ? r(1.15,2.3) : r(1.9,3.4)); const Rock rock=r(0,1)<.8 ? Rock::Mount : Rock::Back; const std::uint32_t own=cast(s.dice+std::uint32_t(i)*919u,4); const double up=from+s.size*r(-2.3,.9); if (up+IsleShape(own,size,rock).bottom()<low.high+15) continue; put(rock,size,own,std::cos(a)*far,std::sin(a)*far,r(0,2*kPi),up,up-low.low); }
         }
     }
 };
