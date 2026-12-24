@@ -5,6 +5,7 @@
 #include "Graded.h"
 #include "EarthPatches.h"
 #include "Ground.h"
+#include "Heat.h"
 #include "Json.h"
 #include "Moonlet.h"
 #include "Plumes.h"
@@ -65,6 +66,7 @@ std::unique_ptr<Surface> open(Maps m) {
     l.radiusM=g.number("radiusKm")*1000; l.gravityG=g.number("gravityG",1); l.rainMm=g.number("rainMm");
     l.pressurePa=g.number("pressurePa"); l.coldC=g.number("warmC.0"); l.hotC=g.number("warmC.1");
     l.craterShare=g.number("craters",1); l.sandSea=g.number("sandSea",0);
+    l.heat=innerHeat(l.gravityG,l.radiusM,g.number("make.ageGyr",4.57),g.yes("locked") ? g.number("dayHours") : 0,g.number("make.env.13")/1000);
     const auto seed=g.word("seed");
     std::from_chars(seed.data(),seed.data()+seed.size(),l.seed); l.vistas=g.word("vistas");
     const auto keep=[&](const std::string& at) { if (!g.has(at+".place.3")) return false; const auto n=[&](const char* k) { return g.number(at+".place."+k); }; l.kept.push_back({std::string(g.word(at+".kind")),n("0"),n("1"),n("2"),std::uint32_t(n("3"))}); return true; };
