@@ -24,6 +24,7 @@ public:
         double speed=1, length=1, tall=1, stride=1;             // of the grown animal; metres a second, metres
         float tone=1;
         double sight=2600;                                      // metres, by the picture's pixels
+        bool flaps=false;                                       // a flyer that never glides: pairs and small flocks in straight lines with wide turns, not circles
         bool hunts=false;                                       // alone or in twos, and does not graze
         int beast=-1;                                           // Herd::kind(), -1 until the model is here
         double glade=0, spread=0;                               // metres: a grove of what cannot walk, a ring round the open place where a herd may stand
@@ -173,7 +174,8 @@ private:
             m.yaw=h->face+(h->roll()-.5)*2.2; m.size=float(young ? .52+.2*h->roll() : .92+.14*h->roll()); m.tint=float(.88+.24*h->roll())*own.tone; if (!own.forms.empty()) choose(*h,own,m,young);
             m.beat=.9+.2*h->roll(); m.phase=h->roll(); m.left=3+18*h->roll(); m.act=m.was=!own.hunts && h->roll()<.62 ? Deed::Graze : rest(*h);
             if (k.flies()) { const double b=h->roll()*2*planet::kPi; m.round=(22+26*h->roll())*std::pow(std::max(1.0,k.speed/9),1.5); m.x=m.round*std::cos(b)+40*(h->roll()-.5); m.y=m.round*std::sin(b)+40*(h->roll()-.5); m.yaw=-b;
-                m.act=m.was=Deed::Glide; m.size=float(.94+.1*h->roll()); m.left=4+30*h->roll(); m.lift=k.low+h->roll()*(k.top-k.low); }
+                m.act=m.was=Deed::Glide; m.size=float(.94+.1*h->roll()); m.left=4+30*h->roll(); m.lift=k.low+h->roll()*(k.top-k.low);
+                if (k.flaps) { m.act=m.was=Deed::Fly; m.x=(j%2)*k.length*2.2-j*k.length*2.5*std::sin(h->face)+h->roll(); m.y=-j*k.length*2.5*std::cos(h->face)+h->roll(); m.yaw=h->face; m.beat=1; m.lift=h->all.empty() ? m.lift : h->all[0].lift+(h->roll()-.5)*k.length*3; m.lift=std::clamp(m.lift,k.low,k.top); } }
             h->all.push_back(m); }
         return h;
     }
@@ -240,20 +242,20 @@ private:
     }
     /// Somebody comes to look: for a minute the flock turns low over one place, one above another.
     static void welcome(Flock& h, const Kind& k) { h.calm=60; h.goalX=h.goalY=0;
-        for (std::size_t i=0;i<h.all.size();++i) { auto& m=h.all[i]; const double b=double(i)*2.4; m.round=std::max({4.5,k.length*1.7,k.speed*.9})+double(i)*.7; m.x=m.round*std::cos(b); m.y=m.round*std::sin(b); m.yaw=-b; m.lift=std::max(1.6,std::min(k.low,3.0))+double(i)*std::max(.6,k.tall*.35); m.was=m.act=i%2 ? Deed::Fly : Deed::Glide; m.blend=1; } }
+        for (std::size_t i=0;i<h.all.size();++i) { auto& m=h.all[i]; const double b=double(i)*2.4; m.round=std::max({4.5,k.length*1.7,k.speed*.9})+double(i)*.7; m.x=m.round*std::cos(b); m.y=m.round*std::sin(b); m.yaw=-b; m.lift=std::max(1.6,std::min(k.low,3.0))+double(i)*std::max(.6,k.tall*.35); m.was=m.act=i%2 || k.flaps ? Deed::Fly : Deed::Glide; m.blend=1; } }
 
     static void go(One& m, Deed d, double left) { if (d!=m.act) { m.was=m.act; m.act=d; m.blend=0; } m.left=left; }
     static double going(const One& m) { const double w=m.blend*m.blend*(3-2*m.blend); return (m.act==Deed::Walk ? w : 0)+(m.was==Deed::Walk ? 1-w : 0); }
     void soar(Flock& h, const Kind& k, double dt) {     // circles to the left on a rising stream of air, now and then a few beats back towards its middle
         h.calm=std::max(0.0,h.calm-dt);
         for (auto& m:h.all) { m.left-=dt; m.blend=std::min(1.0,m.blend+dt/.7); const double off=std::hypot(m.x-h.goalX,m.y-h.goalY); const bool glides=m.act==Deed::Glide, calm=h.calm>0;
-            if (m.left<0 || (glides && off>130)) go(m,glides ? Deed::Fly : Deed::Glide,glides ? 2+3*h.roll()+off/90 : 14+30*h.roll());
-            if (calm || m.act==Deed::Glide) m.yaw-=dt*k.speed/m.round*(calm ? 1 : .3+.7*m.blend); else if (off>60) m.yaw+=std::clamp(turned(std::atan2(h.goalX-m.x,h.goalY-m.y)-m.yaw),-.7*dt,.7*dt);
+            if (!k.flaps && (m.left<0 || (glides && off>130))) go(m,glides ? Deed::Fly : Deed::Glide,glides ? 2+3*h.roll()+off/90 : 14+30*h.roll());
+            if (calm || m.act==Deed::Glide) m.yaw-=dt*k.speed/m.round*(calm ? 1 : .3+.7*m.blend); else if (off>(k.flaps ? 110 : 60)) m.yaw+=std::clamp(turned(std::atan2(h.goalX-m.x,h.goalY-m.y)-m.yaw),-.7*dt,.7*dt);
             m.x+=std::sin(m.yaw)*k.speed*dt; m.y+=std::cos(m.yaw)*k.speed*dt;
             if (calm) continue;
             // Back to its own circle and height after a guest.
             m.round=std::max(m.round,std::min(m.round+dt*2,22*std::pow(std::max(1.0,k.speed/9),1.5)));
-            m.lift=m.lift<k.low ? m.lift+dt*.8 : std::clamp(m.lift+dt*(m.act==Deed::Glide ? .35 : -1.1),k.low,k.top); }
+            m.lift=m.lift<k.low ? m.lift+dt*.8 : k.flaps ? m.lift : std::clamp(m.lift+dt*(m.act==Deed::Glide ? .35 : -1.1),k.low,k.top); }
     }
     void live(Flock& h, double dt) {
         if ((h.wait-=dt)<0) {       // the herd moves on a little

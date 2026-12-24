@@ -9,6 +9,9 @@
 'use strict';
 const LY=3.261564,AU=149597870.7,SUN=695700,LIVE=45,PASS=60,DRIFT=.35,RIM=26;        // LIVE: Supergiant.h kLive; PASS, DRIFT: Dwarf.h; RIM: Pair.h kTurn
 const TOLD={
+  'alpha-centauri-a':'Ближайшая к нам звезда, похожая на Солнце: она чуть тяжелее и ярче. С соседкой B они обходят друг друга за 80 лет, а вокруг обеих ходит Проксима со своими планетами.',
+  'alpha-centauri-b':'Она немного меньше и холоднее Солнца. Соседка A то подходит к ней почти как Сатурн к Солнцу, то уходит дальше Нептуна.',
+  'alpha-centauri-s1':'Планету никто не подтвердил. В августе 2024 года телескоп Джеймса Уэбба увидел рядом со звездой A слабую точку, похожую на газовый гигант, но в следующих наблюдениях её не нашли.',
   betelgeuse:'Красный сверхгигант в плече Ориона. На месте Солнца он занял бы всё до пояса астероидов. Газ на нём кипит немногими ячейками, каждая шире земной орбиты.',
   siwarha:'Её искали сто лет и нашли в 2025 году: маленькая звезда летит прямо сквозь внешние слои Бетельгейзе.',
   antares:'Красное сердце Скорпиона. Он в 680 раз шире Солнца, но такой рыхлый, что его край похож на туман.',
@@ -41,7 +44,8 @@ const TOLD={
   'hm-cancri':'Два белых карлика делают оборот вокруг друг друга за 5 минут 21 секунду. Быстрее пары не знают.',
   'hm-cancri-b':'Лёгкий белый карлик. Он отдаёт газ соседу, а места для диска между ними нет.'};
 // Where a star has a name of its own in a language; the rest go by the names of suns.json.
-const NAMES={betelgeuse:{de:'Beteigeuze',fr:'Bételgeuse',ja:'ベテルギウス',zh:'参宿四'},antares:{fr:'Antarès',ja:'アンタレス',zh:'心宿二'},'antares-b':{fr:'Antarès B',ja:'アンタレスB',zh:'心宿二B'},mira:{ja:'ミラ',zh:'蒭藁增二'},'mira-b':{ja:'ミラB',zh:'蒭藁增二B'},
+const NAMES={'alpha-centauri-a':{ja:'アルファ・ケンタウリA',zh:'南门二A'},'alpha-centauri-b':{ja:'アルファ・ケンタウリB',zh:'南门二B'},
+  betelgeuse:{de:'Beteigeuze',fr:'Bételgeuse',ja:'ベテルギウス',zh:'参宿四'},antares:{fr:'Antarès',ja:'アンタレス',zh:'心宿二'},'antares-b':{fr:'Antarès B',ja:'アンタレスB',zh:'心宿二B'},mira:{ja:'ミラ',zh:'蒭藁增二'},'mira-b':{ja:'ミラB',zh:'蒭藁增二B'},
   rigel:{ja:'リゲル',zh:'参宿七'},achernar:{ja:'アケルナル',zh:'水委一'},vega:{de:'Wega',fr:'Véga',ja:'ベガ',zh:'织女星'},sirius:{es:'Sirio',ja:'シリウス',zh:'天狼星'},'sirius-b':{es:'Sirio B',ja:'シリウスB',zh:'天狼星B'},algol:{ja:'アルゴル',zh:'大陵五'},'algol-b':{ja:'アルゴルB',zh:'大陵五B'},'algol-c':{ja:'アルゴルC',zh:'大陵五C'}};
 const CLASS={sirius:'A0V'};                  // hotter than its class says
 const MADE={radius:'размер',heat:'температура',mass:'масса',phase:'место звезды на орбите',turn:'поворот орбиты',tilt:'наклон орбиты',axis:'направление оси',disc:'размер и жар диска',clouds:'расположение облаков'};
@@ -56,18 +60,31 @@ const make=({T,fmt,near2})=>{
   const kindOf=b=>b.odd&&b.odd.kind==='supergiant'?b.radiusSun>450?'красный сверхгигант':'красный гигант':b.massSun<.075?'коричневый карлик':'';
   const made=w=>[...new Set([...w.sun.drawn,...(w.member.drawn||[])])];
   function words(w){
-    const b=w.member,c=w.cls=root.GenesisStar.klass(w.starK,w.starR,CLASS[b.id]),name=kindOf(b)||c.name;w.type=T(name);w.badge=c.letter;w.title=((NAMES[b.id]||{})[T.code]||said(b.name)).split(/, /)[0];w.sub=T(name);w.line=T(TOLD[b.id]||c.line)+where(w.sun);
+    if(w.candidate){const b=w.member,tag=k=>T(b.drawn.includes(k)?'оценка':'по публикации');w.short=b.id.slice(-2).toUpperCase();w.title=T('Кандидат {n}',{n:w.short});w.sub=T('не подтверждён');w.type=T('Планета не подтверждена');w.line=T(TOLD[b.id]);w.caption=T('Планета не подтверждена, её вид и орбита условные');
+      w.notes={heat:tag('heat'),size:tag('radius'),mass:tag('mass')};return w;}
+    const b=w.member,c=w.cls=root.GenesisStar.klass(w.starK,w.starR,CLASS[b.id]),name=kindOf(b)||c.name;w.type=T(name);w.badge=c.letter;w.title=((NAMES[b.id]||{})[T.code]||said(b.name)).split(/, /)[0];w.sub=T(name);const own_=/^(.*\S)\s*([A-F][a-z]?)$/.exec(w.title);w.short=own_?own_[2]:'';w.whole=own_&&b.parent<0?own_[1]:'';w.line=T(TOLD[b.id]||c.line)+where(w.sun);
     w.caption=T(b.odd&&b.odd.kind==='dwarf'?'Облака измерены только в среднем, их узор нарисован':b.odd&&(b.odd.pair||b.odd.drop)?'Звёзды и орбита измерены, путь газа рассчитан, его узор нарисован':'Размер, цвет и место измерены, узор поверхности нарисован');
     const own=b.drawn||[],close=w.sun.bodies[1]&&w.sun.bodies[1].days<36525&&!(b.odd&&b.odd.kind==='supergiant'),        // weighed by its orbit; any other mass comes from a model of stars
       tag=k=>own.includes(k)||w.sun.drawn.includes(k)||k==='mass'&&!close?T('оценка'):T('измерено');w.notes={heat:tag('heat'),size:tag('radius'),mass:tag('mass'),light:''};return w;
   }
-  const one=(q,b)=>words({id:b.id,set:'far',kind:'star',parent:b.parent<0?null:q.id,sun:q,member:b,kids:[],moons:0,starK:b.kelvin,starR:b.radiusSun,radiusKm:b.radiusSun*SUN,massSun:b.massSun,starM:b.massSun,starL:b.radiusSun**2*(b.kelvin/5772)**4,meanC:b.kelvin-273.15,ly:q.pc*LY,star:[q.ra,q.dec,q.pc*LY],au:b.au,inGalaxy:q.galaxy||null,system:()=>null,links:q.sources.map(s=>s.url)});
-  const stars=s=>s.suns.map((q,i)=>{const [first,...rest]=q.bodies.map(b=>one(q,b));first.kids=rest;first.moons=rest.length;first.order=i;return first;});
+  const one=(q,b)=>words({id:b.id,set:'far',kind:'star',parent:b.parent<0?null:q.id,sun:q,member:b,kids:[],moons:0,starK:b.kelvin,starR:b.radiusSun,radiusKm:b.radiusSun*SUN,massSun:b.massSun,starM:b.massSun,starL:b.radiusSun**2*(b.kelvin/5772)**4,meanC:b.kelvin-273.15,ly:q.pc*LY,star:[q.ra,q.dec,q.pc*LY],au:b.au,ecc:b.e,periodDays:b.days,phase0:b.phase,inGalaxy:q.galaxy||null,system:()=>null,links:q.sources.map(s=>s.url)});
+  // A planet that somebody has seen once: it stands in its place with a word about that.
+  const unsure=(q,b)=>{const s=q.bodies[b.parent];let face='';const w={id:b.id,set:'far',kind:'planet',candidate:true,parent:s.id,sun:q,member:b,gassy:true,flies:true,radiusKm:b.radiusEarth*6371,meanC:b.kelvin-273.15,massEarth:b.gas.massEarth,au:b.au,ecc:b.e,periodDays:b.days,phase0:b.phase,starK:s.kelvin,starM:s.massSun,starL:s.radiusSun**2*(s.kelvin/5772)**4,ly:q.pc*LY,star:[q.ra,q.dec,q.pc*LY],links:q.sources.map(s=>s.url)};
+    Object.defineProperty(w,'thumb',{enumerable:true,get:()=>{const c=!face&&root.GenesisGas&&root.GenesisGas.face(b,s,176);return face||(face=c?c.toDataURL('image/png'):'');}});return words(w);};
+  const stars=s=>s.suns.map((q,i)=>{const [first,...rest]=q.bodies.map(b=>b.gas?unsure(q,b):one(q,b));rest.sort((a,b)=>a.member.parent-b.member.parent||a.au-b.au);first.guests=q.guests;first.kids=rest;first.moons=rest.length;first.order=i;return first;});
 
   // How many times faster than in nature the gas runs here, as the layers count it.
   function hurry(w){const b=w.member,o=b.odd||{};if(o.kind==='supergiant')return (o.turnover||150)*86400/LIVE;if(o.kind==='dwarf')return w.radiusKm*1e3*DRIFT/PASS/(o.wind||300);
     if(o.pair){const m=w.sun.bodies[1],r=(o.pair.disc||w.radiusKm*1e3)/(m.au*AU*1e3);return Math.sqrt(r**3*(1+m.massSun/b.massSun))*m.days*86400/RIM;}return 0;}
   function cells(w,cell){
+    if(w.candidate){
+      cell('known',T('Планета не подтверждена'),T('Её видели один раз'),T('Если она есть, это газовый гигант. Размер, масса и орбита взяты из статьи об этом наблюдении, место на орбите условное'),true);
+      cell('heat',T('Температура'),large(w.meanC)+' °C',w.notes.heat,true);
+      cell('orbit',T('Год'),span(w.periodDays),T('Слева ближе всего к звезде, справа дальше')+'. '+T('Зелёное кольцо: вода может быть жидкой'),true);
+      cell('size',T('Размер рядом с Землёй'),'×'+near2(w.radiusKm/6371),T('Поперечник {d} км',{d:large(2*w.radiusKm)})+', '+w.notes.size);
+      cell('heavy',T('Масса'),T('×{x} Земли',{x:near2(w.massEarth)}),w.notes.mass);
+      cell('away',T('От Земли'),T('{n} св. лет',{n:fmt(+w.ly.toFixed(2),2)}),'');return;
+    }
     const b=w.member,q=w.sun,R=w.starR,small=b.massSun<.075?'jove':R<.05?'earth':'',mate=b.parent<0?q.bodies[1]:b,fast=hurry(w);
     const km=T('Поперечник {d} км',{d:large(2*w.radiusKm)})+', '+w.notes.size;
     if(small==='earth')cell('scale',T('Размер рядом с Землёй'),'×'+near2(w.radiusKm/6371),km,true);
