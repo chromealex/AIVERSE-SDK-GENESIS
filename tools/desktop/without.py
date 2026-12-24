@@ -1,6 +1,6 @@
-"""What the published site shows and the desktop application does not: the battle station of the film and the warship beside it (the owner, Dec 24 2026).
+"""What the published site shows and the desktop application does not: the battle station of the film (the owner, Dec 24 2026).
 
-    remove(DATA)      in the unpacked site: their numbers, pictures, buttons and words in every language; then every text is searched for their names,
+    remove(DATA)      in the unpacked site: its numbers, pictures, buttons and words in every language; then every text is searched for its names,
                       and one that is left stops the build
 A new thing that stays on the site: its id into AWAY, its names into NAMES.
 """
