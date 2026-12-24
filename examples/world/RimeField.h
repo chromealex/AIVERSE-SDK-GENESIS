@@ -141,12 +141,12 @@ GENESIS_BOTH(Field,kRimeGlsl,
     float cloud(vec3 p) { return cloudBy(p,1e9f); }
     // Metres to the nearest wall, less rather than more; below zero inside it.
     float rime(vec3 p) {
-        if (p.y>-60.f) {
+        bool top=p.y>-60.f; float v=0.f; float d=0.f; bool near=false;
+        if (top) {
             // Far from the ice its small shapes are left out: a sixth of the way at most.
-            float s=side(p.x,p.z); float far=swellFar(p.x,p.z,s); float w=p.y-far-10.2f; if (w<60.f) w=p.y-iceBy(p.x,p.z,far,p.y);
-            float d=w*.40f; if (w<30.f) d=max(d,hole(p)*.6f); return min(d,cloudBy(p,d));
-        }
-        float far=dome(p.x,p.z)-p.y; float v=far-29.6f; if (v<200.f) v=far+ribs(p.x,p.z); float d=v*.6f; if (d<112.f) d=max(d,hole(p)*.6f);       // no hole is wider than that
+            float s=side(p.x,p.z); float far=swellFar(p.x,p.z,s); float w=p.y-far-10.2f; if (w<60.f) w=p.y-iceBy(p.x,p.z,far,p.y); d=w*.40f; near=w<30.f;
+        } else { float far=dome(p.x,p.z)-p.y; v=far-29.6f; if (v<200.f) v=far+ribs(p.x,p.z); d=v*.6f; near=d<112.f; }       // no hole is wider than that
+        if (near) d=max(d,hole(p)*.6f); if (top) return min(d,cloudBy(p,d));
         if (v>-60.f && p.y<-250.f) { d=melt(d,pillar(p),58.f); float b=(p.y+1128.f)*.5f; if (b<d+34.f) d=melt(d,(p.y-bed(p.x,p.z))*.5f,34.f); if (p.y<-1160.f) d=min(d,porous(p)); } return d;
     }
 )
