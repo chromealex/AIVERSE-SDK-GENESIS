@@ -206,6 +206,6 @@ async function come(w) {
 }
 addEventListener('genesis:leave', e => { const w = e.detail && e.detail.world; if (world && w && !el.hidden) come(w).catch(x => console.warn(x)); });
 addEventListener('genesis:land', e => { if (e.detail.world !== world || el.hidden) come(e.detail.world).catch(x => console.warn(x)); else if (t != null) draw(); });
-T.onchange(() => { if (world && !el.hidden) dress(); });
+T.onchange(() => { if (world && !el.hidden) { dress(); if (t != null) draw(); } }, 2);
 window.GenesisEpochs = { set, follow(q) { set(q); }, get t() { return t; }, get world() { return world; } };
 })();

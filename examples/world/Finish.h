@@ -16,6 +16,7 @@ public:
         bool corners=false;         // shade where the sky does not get to: near things only
         bool film=false;            // a camera in the dark at its highest gain: grain, darker corners
         int cinema=0;               // seen through the lens of a film. 1, a world: a glow round what is bright, warm on the edges, deeper shadows, a little grain; 2, the station of 1977: lamps glow wide, fine grain, corners a little darker
+        int dusk=0;                 // 0..5, with cinema 1: the eye looks into a low sun, and the ground under it must not drown in black
         bool lean=false;            // a phone: no passes over the whole picture, no memory for the frame before
         float scale=1;              // share of the sides of the picture that is drawn; the frames before give the rest back
         float shake=.35f;           // of the camera, pixels. Never quite 0: without it the engine does not draw a part of the picture only
@@ -30,9 +31,9 @@ public:
         const double wide=n.corners ? std::exp2(std::round(std::log2(std::max(n.reach*.12,1e-4))*2)/2)/n.unit : 0;
         // Film and eye are set for the light of the street: in the shade of houses the sky is what is white. Greens of a town are dusty.
         const int shade=n.street>0 ? 1+int(std::lround(8*std::clamp((.62-n.street)/.55,0.,1.))) : n.street<0 ? -1 : 0;
-        if (n.history==history_ && n.scale==scale_ && n.shake==shake_ && shade==shade_ && n.film==film_ && n.cinema==cinema_ && std::fabs(wide-wide_)<=.02*wide_) return;
-        history_=n.history; scale_=n.scale; shake_=n.shake; shade_=shade; film_=n.film; cinema_=n.cinema; char grade[256]=""; if (shade) std::snprintf(grade,sizeof grade,R"({"type":"colorGrade","saturation":0.88,"temperature":%.3f},)",shade<0 ? -.16 : .03+.022*(shade-1));
-        else if (n.cinema==1) std::snprintf(grade,sizeof grade,R"({"type":"halation","intensity":0.14,"threshold":1.5,"radius":0.4},{"type":"colorGrade","contrast":1.02,"saturation":1.04,"lift":[0.008,0.007,0.006]},)");
+        if (n.history==history_ && n.scale==scale_ && n.shake==shake_ && shade==shade_ && n.film==film_ && n.cinema==cinema_ && n.dusk==dusk_ && std::fabs(wide-wide_)<=.02*wide_) return;
+        history_=n.history; scale_=n.scale; shake_=n.shake; shade_=shade; film_=n.film; cinema_=n.cinema; dusk_=n.dusk; char grade[256]=""; if (shade) std::snprintf(grade,sizeof grade,R"({"type":"colorGrade","saturation":0.88,"temperature":%.3f},)",shade<0 ? -.16 : .03+.022*(shade-1));
+        else if (n.cinema==1) std::snprintf(grade,sizeof grade,R"({"type":"halation","intensity":0.14,"threshold":1.5,"radius":0.4},{"type":"colorGrade","contrast":1.02,"saturation":1.04,"lift":[0.008,0.007,0.006],"gamma":[%.2f,%.2f,%.2f]},)",1+.08*n.dusk,1+.09*n.dusk,1+.10*n.dusk);
         wide_=wide;
         char corners[256]="", text[1536];
         if (wide>0) std::snprintf(corners,sizeof corners,R"({"type":"ambientOcclusion","intensity":0.9,"radius":%.4f,"power":1.2,"bias":0.05,"maxDistance":%.2f,"maxPixels":96},)",std::clamp(wide,.05,20.),50.);
@@ -45,7 +46,7 @@ public:
         prisma.configure(aiverse::Json::parse(text),aiverse::Json());
     }
 private:
-    bool lean_=false, film_=false; int cinema_=0; float history_=-1, scale_=-1, shake_=-1; double wide_=-1; int shade_=-1;
+    bool lean_=false, film_=false; int cinema_=0, dusk_=0; float history_=-1, scale_=-1, shake_=-1; double wide_=-1; int shade_=-1;
 };
 
 } // namespace genesis::world
