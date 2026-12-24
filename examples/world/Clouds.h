@@ -606,9 +606,19 @@ vec4 volumeMatter(vec3 p,float foot){ float b=body(p,foot,true); if(b<=0.) retur
   // Around an eye among them the clouds thin and break into wisps: the way through has something to see. From above nothing parts.
   float t=length(p); gWisp=1.; if(t<2500.&&gIn>0.){ float s=cDeck.w, m=textureLod(uNoise,p/(2300.*s)+cAt[1].xyz,0.).g*.6+textureLod(uNoise,p/(410.*s)+cAt[2].xyz,0.).b*.4; float a=smoothstep(.30,.62,m), k=max(smoothstep(400.,2500.,t),1.-gIn); b*=mix(.08+1.1*a,1.,k); gWisp=mix(.62+.62*a,1.,k*k); }
   return vec4(cDust.rgb,b*mix(1.,.14,smoothstep(150.,2500.,foot))); }
-vec3 volumeLight(vec3 p,vec3 d,vec4 m,float foot){ vec3 w=cEye.xyz+p, S=cMore.xyz; float r=length(w), mu=dot(w,S)/r, day=smoothstep(-.13,-.02,mu), hf=clamp((high(p)-cDeck.x)/(cDeck.y-cDeck.x)*1.6,0.,1.); vec3 L=airSky(mu)*.1013*(.22+.55*hf); if(aTorch.x>0.) L+=aTorch.rgb*torchBeam(p)*.16;
+vec3 volumeLight(vec3 p,vec3 d,vec4 m,float foot){ vec3 w=cEye.xyz+p, S=cMore.xyz; float r=length(w), mu=dot(w,S)/r, day=smoothstep(-.13,-.02,mu), hf=clamp((high(p)-cDeck.x)/(cDeck.y-cDeck.x)*1.6,0.,1.); 
+#ifdef SUNS
+  airUp=w/r;
+#define airSun airClose
+#endif
+  vec3 L=airSky(mu)*.1013*(.22+.55*hf); if(aTorch.x>0.) L+=aTorch.rgb*torchBeam(p)*.16;
+#ifdef SUNS
+  for(int i=0;i<SUNS;i++) if(airApart(i)){ vec3 way=aMore[i].xyz, l=moreSun(i,r,dot(airUp,way)); if(dot(l,vec3(1.))<=.01*day*dot(aSun.rgb,vec3(1.))) continue;
+    float od=0., t=0., h=max((cDeck.y-cDeck.x)*.02,foot*.4); for(int k=0;k<4;k++){ od+=body(p+way*(t+h*.5),max(foot,h*(k<2?.35:1.3)),false)*h; if(od>30.) break; t+=h; h*=2.8; } L+=airWarm(l)*(volumeMany(od,dot(d,way))+.05*smoothstep(6.,30.,od)/(1.+.03*od)); }
+#endif
   if(day<=0.) return L; vec3 top=max(aSun.rgb,vec3(1e-6)), sun=airSun(r,mu)/top; sun=mix(vec3(dot(sun,vec3(.3,.5,.2))),sun,.62); float od=0., t=0., h=max((cDeck.y-cDeck.x)*.009,foot*.4); for(int k=0;k<5;k++){ od+=body(p+S*(t+h*.5),max(foot,h*(k<3?.35:1.3)),false)*h; if(od>30.) break; t+=h; h*=2.6; }
   L+=top*sun*day*(volumeMany(od,dot(d,S))+.05*smoothstep(6.,30.,od)/(1.+.03*od)); return L*gWisp*(1.+.22*(gWisp==1.?0.:dot(d,w)/r)); }
+#undef airSun
 vec3 volumeGlow(vec3 p,vec4 m){ if(cFlash.w<=0.) return vec3(0.); float q=length(p-cFlash.xyz); return vec3(.70,.80,1.)*cFlash.w*exp(-q/2600.)/(1.+q*q/1.1e6); }
 )";
     // One ray of the star through all of the clouds: what goes on as a ray, and what gets through scattered, falling as in the two streams of a
@@ -672,8 +682,18 @@ layout(location=0) out vec4 o;
 void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlong(d), rc=length(eye), back=1.-textureLod(tex2,vUv,0.).r, R=cGale.w+mix(cDeck.x,cDeck.y,.4); vec2 h=hit(eye,d,R); float t=rc>R?h.x:h.y; if(t<=0.||t>1e29||groundEnd(back,d)<t*.97-3e4) discard;
   vec3 p=eye+d*t, n=p/R; weatherFrom(n); float foot=t*uMore.x, mu=dot(n,S), c=max(abs(dot(d,n)),.12); vec2 w=weatherAt(n,foot); float od=cloudDepth(w); if(od<.02) discard;
   vec2 v=weatherAt(n+(S-n*mu)*max(foot*1.5,9e3)/R,foot); float rise=cloudTop(w)-cloudTop(v), T=exp(-od*.13/c), day=smoothstep(-.13,-.02,mu), a=1.-T;
+  vec3 more=vec3(0.);
+#ifdef SUNS
+  airUp=n; for(int i=0;i<SUNS;i++) if(airApart(i)) more+=airWarm(moreSun(i,R,dot(n,aMore[i].xyz)))*volumeMany(min(od,30.)*.16,dot(d,aMore[i].xyz));
+#define airSun airClose
+#endif
   vec3 top=max(aSun.rgb,vec3(1e-6)), sun=airSun(R,mu)/top; sun=mix(vec3(dot(sun,vec3(.3,.5,.2))),sun,.62);
-  vec3 L=(airSky(mu)*.1013*.6+top*sun*day*volumeMany(min(od,30.)*.16+max(-rise,0.)*14.*(1.-.6*max(mu,0.)),dot(d,S)))*(1.+.8*clamp(rise,0.,.4))*cDust.rgb*a, hazeL, hazeT; airHaze(d,t,hazeL,hazeT);
+#undef airSun
+  vec3 L=(airSky(mu)*.1013*.6+more+top*sun*day*volumeMany(min(od,30.)*.16+max(-rise,0.)*14.*(1.-.6*max(mu,0.)),dot(d,S)))*(1.+.8*clamp(rise,0.,.4))*cDust.rgb*a, hazeL, hazeT;
+#ifdef SUNS
+  airUp=vec3(0.);
+#endif
+  airHaze(d,t,hazeL,hazeT);
   L=L*hazeT*mix(.62,.50,smoothstep(2e4,2e5,rc-cGale.w))+hazeL*a; if(cMore.w>0.){ float k=mix(1.,smoothstep(2.,3.,cEye.w/aSize.z),cMore.w); L*=k; a*=k; if(a<=0.) discard; } gl_FragDepth=lensDepth(t*.97,along); o=vec4(rtsEncodeScene(L),a); }
 )";
     // Into the picture: the march, the cirrus above it and the air in front, over what is drawn already with its own air.
@@ -692,7 +712,12 @@ void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlo
 #ifndef BARE
   float R=cGale.w+cDeck.y*1.55; vec2 h=hit(eye,d,R); float tt=h.x>0.&&h.x<1e29?h.x:h.y; if(tt>0.&&tt<end&&h.y>0.){ vec3 p=eye+d*tt, n=normalize(p); float mu=dot(n,S), l5=5., fine=tt*uMore.x/max(abs(dot(d,n)),.25), l0=clamp(log2(fine*float(textureSize(tex3,0).x)/(6.2831853*R)),0.,l5), near=float(textureSize(tex4,0).x)*fine, ci=textureLod(tex3,mapUv(n),l5).g, e=0.; vec4 turn=stormy(n), m=vec4(cBlow.zw*(1.-turn.w),cBlow.zw*turn.w);
     for(int j=0;j<4;j++) if(nth(m,j)>.01){ int k=j&1; vec3 v=belt(j<2?n:turn.xyz,nth(cBlow,k)*1.2), q=v*R+float(k)*vec3(4.1e5,0.,2.3e5); ci+=nth(m,j)*(textureLod(tex3,mapUv(v),l0).g-textureLod(tex3,mapUv(v),l5).g); e+=nth(m,j)*(textureLod(tex4,q*vec3(1.,2.5,1.)/9e5,max(log2(near*2.5/9e5)+.5,0.)).g*.7+textureLod(tex4,q.yzx*vec3(1.,1.,3.)/2.7e5,max(log2(near*3./2.7e5)+.5,0.)).g*.5-.6); } e=.6+e/length(m);
-    ci=smoothstep(0.,5000.,R-length(eye-d*dot(eye,d)))*smoothstep(.12,1.1,ci*(.35+1.1*e))*min(1.,.35/max(abs(dot(d,n)),.2)+.4); float a=ci*.42; vec3 l=airSun(R,mu)*smoothstep(-.1,0.,mu)*.20;
+    ci=smoothstep(0.,5000.,R-length(eye-d*dot(eye,d)))*smoothstep(.12,1.1,ci*(.35+1.1*e))*min(1.,.35/max(abs(dot(d,n)),.2)+.4); float a=ci*.42;
+#ifdef SUNS
+    airUp=n; vec3 l=airClose(R,mu)*smoothstep(-.1,0.,mu)*.20; for(int i=0;i<SUNS;i++) if(airApart(i)) l+=moreSun(i,R,dot(n,aMore[i].xyz))*.20; airUp=vec3(0.);
+#else
+    vec3 l=airSun(R,mu)*smoothstep(-.1,0.,mu)*.20;
+#endif
     // Under a low star the high veils glow: threads of ice drawn out along its light, which run together towards it like the ribs of a fan.
     vec3 up=eye/rc; float se=dot(up,S), dusk=rc<R?smoothstep(.34,.06,se)*smoothstep(-.17,-.05,se):0.;
     if(dusk>0.){ vec3 A=normalize(S-up*se), q=d*tt; q-=A*dot(q,A)*.86; q/=130000.; vec3 w=textureLod(tex4,q*1.+cAt[4].xyz,1.).rgg-.5; float n1=textureLod(tex4,q*3.+cAt[4].xyz*3.+w*.35,0.).g, n2=textureLod(tex4,q*9.+cAt[4].xyz*9.+w*.9,0.).g, cs=dot(d,S), near1=max(cs,0.);
