@@ -23,6 +23,7 @@ int main() {
     std::printf("%zu towers up to %.0f m, %zu corners, %zu triangles, %.2f MB\n",all.size(),top,m.points.size(),m.index.size()/3,(m.points.size()*sizeof(Point)+m.index.size()*4)/1048576.);
     must(m.points.size()*sizeof(Point)+m.index.size()*4<6e6,"memory");
 
+    { Mesh q; for (std::size_t i=0;i<all.size();++i) build(q,all[i],int(i),1.6f); must(q.points.size()*2<m.points.size(),"half as much for a phone"); }
     Flock f; f.set(all,9000,7); must(f.out()==0,"nobody by day"); double now=100; f.step(.05f,now,false); must(f.out()==0,"nobody by day");
     int before=0; std::set<int> from; double spent=0; int steps=0; float fast=0;
     for (;now<100+60;now+=.05) {

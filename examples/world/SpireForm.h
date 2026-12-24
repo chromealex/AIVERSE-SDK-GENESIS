@@ -62,8 +62,9 @@ struct Mesh { std::vector<Point> points; std::vector<std::uint32_t> index; };
 inline constexpr float kDeep=1.3f, kFloor=.25f;     // metres of the foot under the ground; height of the dark floor inside
 
 /// One skin: up the outer side, over the lip, down the inner side to the floor. At an opening both sides bend towards each other and meet; the middle is cut out by the shader.
-inline void build(Mesh& m, const Tower& t, int number) {
-    const int N=std::clamp(int(2*kPi*t.round(t.tall*.4f)/.36f),22,48), up=std::clamp(int(t.tall/.40f),12,60), down=std::clamp(int(t.tall/.55f),9,44), rows=up+1+2+down+1; const std::uint32_t first=std::uint32_t(m.points.size());
+/// coarse: times larger steps, for phones.
+inline void build(Mesh& m, const Tower& t, int number, float coarse=1) {
+    const int N=std::clamp(int(2*kPi*t.round(t.tall*.4f)/(.36f*coarse)),18,48), up=std::clamp(int(t.tall/(.40f*coarse)),10,60), down=std::clamp(int(t.tall/(.55f*coarse)),8,44), rows=up+1+2+down+1; const std::uint32_t first=std::uint32_t(m.points.size());
     std::vector<std::array<float,3>> at(std::size_t(rows*N)), n(at.size(),{0,0,0}); std::vector<std::array<float,3>> own(at.size());
     for (int j=0;j<rows;++j) for (int i=0;i<N;++i) {
         const float a=i*2*kPi/N, top=t.tall*(1+.085f*noise(std::cos(a)*1.4f+t.seed%97,std::sin(a)*1.4f,3.1f))+.22f*noise(std::cos(a)*5,std::sin(a)*5,float(t.seed%31));

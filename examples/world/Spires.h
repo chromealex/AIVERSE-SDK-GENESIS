@@ -22,7 +22,7 @@ class Spires final : public Layer {
 public:
     using Height=std::function<double(int body, Vec direction)>;        // of the ground over the radius, m; NaN while nobody knows
     static constexpr double kSeen=30000, kFlock=5000, kReach=125, kTall=42;     // metres: towers are drawn from here on, animals; the towers stand within so much of the middle; the highest
-    static constexpr double kDark=.05;                                  // of the light of a clear noon: less, and they come out
+    static constexpr double kDark=.11;                                  // of the light of a clear noon: less, and they come out
     static constexpr float kClose=26; static constexpr std::size_t kFine=500; static constexpr int kRow=128;   // metres: nearer ones have fingers and a head; as many at most; animals in a row of their picture
     /// light: how much of it falls on a place, as World::lightAt().
     Spires(std::function<void()> sun, std::function<const Air*(int)> air, Height height, std::function<double(int, Vec)> light, bool lean) : sun_(std::move(sun)), air_(std::move(air)), height_(std::move(height)), light_(std::move(light)), lean_(lean) {}
@@ -87,7 +87,7 @@ private:
     void release(gfx::Device& dev) { for (auto* b:{&points_,&index_,&birdIndex_[0],&birdIndex_[1]}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; } if (places_.valid()) dev.destroyTexture(places_); places_={}; }
     void drop(gfx::Device& dev) { for (auto* p:{&pipe_,&castPipe_,&birdPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* s:{&shader_,&cast_,&bird_}) { if (s->valid()) dev.destroyShader(*s); *s={}; } }
     void make(gfx::Device& dev) {
-        release(dev); spire::Mesh m; for (std::size_t i=0;i<towers_.size();++i) spire::build(m,towers_[i],int(i)); count_=std::uint32_t(m.index.size());
+        release(dev); spire::Mesh m; for (std::size_t i=0;i<towers_.size();++i) spire::build(m,towers_[i],int(i),lean_ ? 1.6f : 1.f); count_=std::uint32_t(m.index.size());
         gfx::BufferDesc b; b.type=gfx::BufferType::Vertex; b.size=m.points.size()*sizeof(spire::Point); b.data=m.points.data(); b.label="spires"; points_=dev.createBuffer(b); b.type=gfx::BufferType::Index; b.size=m.index.size()*4; b.data=m.index.data(); index_=dev.createBuffer(b); stale_=false;
     }
     /// The way of all for this moment; only those in the picture go to the video card.
@@ -160,7 +160,7 @@ void main(){
   vec3 slope=(cRight.xyz*tilt.x+cAhead.xyz*tilt.y+cUp.xyz*tilt.z)*cAt.w; vec3 n=normalize(face-(slope-face*dot(slope,face))*.85);
   float a=speck(v_own*vec3(.8,.8,.5)), streak=speck(vec3(v_own.xy*3.2,v_own.z*.22)+5.), bed=speck(vec3(v_own.xy*.18,v_own.z*1.9+1.4*a)), grain=speck(v_own*38.);
   vec3 base=mix(cSoil.rgb*.80,mix(cSoil.rgb,cSand.rgb,.45),.15+.55*bed); base=mix(base,cSoil.rgb*vec3(.42,.36,.34),smoothstep(.45,.80,streak)*.72); base=mix(base,cSand.rgb*.95,smoothstep(.66,.88,speck(v_own*vec3(1.1,1.1,.55)+21.))*.38);
-  base*=(.80+.40*v_more.z)*(.86+.28*a)*mix(1.,.80+.40*grain,seen(.05,foot)); base*=1.+clamp(h*3.4,-.38,.25);       // hollows are darker
+  base*=(.70+.36*v_more.z)*(.84+.28*a)*mix(1.,.80+.40*grain,seen(.05,foot)); base*=1.+clamp(h*3.4,-.38,.25);       // hollows are darker
   float dust=(1.-inside)*clamp(smoothstep(1.3,.0,v_own.z+.9*(a-.5))*.9+smoothstep(.55,.95,dot(n,up))*.45,0.,.95); base=mix(base,mix(cSoil.rgb,cSand.rgb,.55),dust); if(aSeason.x>0.) base=snowed(base,n,up,1.);
   float open=v_more.y, nl=max(dot(n,aTo.xyz),0.)*smoothstep(-.05,.12,dot(face,aTo.xyz)), shade=nl>0.?sunShade(v_pos,face):0., lift=dot(n,up); vec3 back=mix(cSoil.rgb,cSand.rgb,.5)*(v_sun*max(mu,0.)+v_sky);
   // Inside only what comes in at the mouth and thrown from wall to wall, so it is redder with the depth.
