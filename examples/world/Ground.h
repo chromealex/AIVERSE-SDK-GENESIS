@@ -704,6 +704,9 @@ public:
     /// m between two texels. The packed heights that drafts are made of know nothing narrower than some three hundred metres and are up to forty metres off in
     /// mountains: up to this mesh the ground in the picture is all of drafts or all in full, or walls of tens of pixels stand between its tiles.
     static constexpr double kDraft=170;
+    /// How far up that rule goes, by body. On a plain drafts fit, and there only the finest ground has to be here before tiles in full take their places.
+    std::unordered_map<int,double> apart_;
+    double mixing() const { return stride>1 ? 6 : kDraft; }     // a phone has no room for a second set of all those tiles beside their drafts
     int blind_=4;               // levels guessed ahead
     std::vector<Node> graves_;  // what drafts leave behind, until a device is at hand
     double flew_=-1e9;          // when a flight last asked for the ground at its end, scout()
@@ -1322,7 +1325,8 @@ public:
         // drafts, which come soon, or all in full. While it is of drafts (rough), whole tiles wait beside them; once none in the picture lacks its own,
         // all change places at once. From then on a draft only leads to finer tiles: until those are here, or it has come in full, the tile above stays.
         const bool ahead=ahead_, rough=drafts;
-        const auto fine=[&](const Node& n) { return n.tile.side(R)/kGrid<=kDraft; };
+        double& apart=apart_.try_emplace(f.body,mixing()).first->second; if (rough) apart=mixing();
+        const auto fine=[&](const Node& n) { return n.tile.side(R)/kGrid<=apart; };
         const auto stands=[&](auto&& self, const Key& k, const Node& n, bool rough) -> bool {
             if (ahead || !fine(n) || (n.draft && !n.next)==rough || (rough && n.draft) || hidden(n,floor) || aside(n) || behind(n)) return true;
             if (rough) return false;
@@ -1396,9 +1400,13 @@ public:
         for (const auto& [_,k]:faces) walk(walk,{f.body,k,0,0,0});
         if (!ahead) {
             auto& state=rough_[f.body]; bool ready=true, full=false;
+            if (rough) {
+                bool hills=now-flew_<3, here=false; for (const auto& s:out.tiles) { const Node& n=*s.node; const double wide=n.tile.side(R); here|=wide/kGrid<=6; hills|=wide>200 && wide<kDraft*kGrid && n.high-n.low>wide*.05; }
+                if (here && !hills) apart=6;
+            }
             for (const auto& s:out.tiles) if (fine(*s.node)) { if (s.node->draft) ready=ready && stands(stands,{f.body,s.node->tile.face,s.node->tile.level,s.node->tile.x,s.node->tile.y},*s.node,false); else full=true; }
             // Back to drafts only at another place: the tiles in full under the eye would give way to coarse ones after a look aside.
-            if (rough) state=!ready; else if (!full) state=!underfoot(f.body,f.eye,R);
+            if (rough) state=!ready; else if (!full) state=!underfoot(f.body,f.eye,R,apart);
             // At a place far off the last tiles of the way are in full, as wide as they were wanted from up there: with those kept until the finest come in
             // full too, whoever has landed would look at a blur. Where they fill a good part of the picture and drafts eight times finer are here, those go first.
             if (!rough && !state && now-flew_<3) {
@@ -1409,6 +1417,7 @@ public:
                 }
                 state=poor>all*.35;
             }
+            if (state && !rough) apart=mixing();
         }
         // Whoever stands here stands on the finest tile that is loaded, drawn or not: one that was only guessed ahead may be a draft for good.
         if (!ahead && !rough && !fold) {
@@ -1523,18 +1532,18 @@ public:
     /// only flown over. All levels at once and as drafts first, so that the place stands when the camera comes; what stays is asked for in full behind them.
     void scout(const Frame& f, double pixel, const float3 (&planes)[4], const View& like) {
         for (auto& w:wishes) if (w.weight<1e6) w.draft=true;
-        std::vector<Wish> now; now.swap(wishes); const auto was=std::tuple(over,pixel_,steep_,wanted,have); View out; out.layered=like.layered; blind_=12; ahead_=true; flew_=this->now;
+        std::vector<Wish> now; now.swap(wishes); const auto was=std::tuple(over,pixel_,steep_,wanted,have); View out; out.layered=like.layered; blind_=12; ahead_=true; flew_=this->now; apart_[f.body]=mixing();
         choose(f,pixel,planes,like.sea,out); blind_=4; ahead_=false; std::tie(over,pixel_,steep_,wanted,have)=was;
         for (auto& w:wishes) if (!w.later) { const bool first=!nodes[w.key].ready; w.weight=(first ? 1e6 : 1e5)+std::min(w.weight,1e4); w.draft=first; }
         std::set<std::tuple<int,int,int,int>> mine; for (const auto& w:wishes) mine.insert({w.key.face,w.key.level,w.key.x,w.key.y});
         for (const auto& w:now) if (w.key.body!=f.body || !mine.count({w.key.face,w.key.level,w.key.x,w.key.y})) wishes.push_back(w);
     }
     /// Does fine ground in full lie under the eye?
-    bool underfoot(int body, Vec eye, double R) const {
+    bool underfoot(int body, Vec eye, double R, double mesh) const {
         double a, b; const int face=planet::faceOf(planet::normalize(eye),a,b); a=(a+1)/2; b=(b+1)/2;
         for (int l=0;l<=kFinest;++l) {
             const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) return false;
-            if (i->second.ready && !i->second.draft && planet::Tile{0,l,0,0}.side(R)/kGrid<=kDraft) return true;
+            if (i->second.ready && !i->second.draft && planet::Tile{0,l,0,0}.side(R)/kGrid<=mesh) return true;
         }
         return false;
     }
