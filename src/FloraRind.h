@@ -104,8 +104,9 @@ inline Skin paintRind(const Genome& g, int size) {
     std::vector<float> green(N,0.f), crust(N,0.f), pale(N,0.f);
     if (moss>0 || lichen>0) for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
         const auto q=std::size_t(j*n+i); const float x=(float(i)+.5f)/float(n), y=1-(float(j)+.5f)/float(n), hollow=broad[q]-h[q];
-        if (moss>0) { const float c=cloud(x,y,5,5,4,s+301), m=ease(.0f,.16f,c+1.1f*hollow+.80f*moss-.52f); if (m>0) { const Land t=land(x+.004f*c,y,58,58,s+302,.95f), f=land(x,y,128,128,s+303,.95f); green[q]=m; crust[q]=m*(.42f+.30f*(1-t.far)+.16f*(1-f.far)+.3f*c); } }
-        if (lichen>0) { const Land a=land(x+.02f*cloud(x,y,16,16,3,s+305),y+.02f*cloud(x,y,16,16,3,s+306),7,7,s+304,.95f); const float id=part(a.id), size_=(.18f+.42f*part(a.id*3u))*(.5f+.7f*lichen); if (id<.25f+.7f*lichen) { const float k=a.far/size_, in=1-ease(.86f,1.f,k+.25f*cloud(x,y,40,40,2,s+307)); pale[q]=in*(1-green[q])*(.72f+.28f*ease(.45f,.95f,k)); } } }
+        // Both keep to small patches: a large one would be found again a tile higher.
+        if (moss>0) { const float c=cloud(x,y,8,8,4,s+301), m=ease(.0f,.16f,c+1.1f*hollow+.80f*moss-.52f); if (m>0) { const Land t=land(x+.004f*c,y,58,58,s+302,.95f), f=land(x,y,128,128,s+303,.95f); green[q]=m; crust[q]=m*(.42f+.30f*(1-t.far)+.16f*(1-f.far)+.3f*c); } }
+        if (lichen>0) { const Land a=land(x+.02f*cloud(x,y,16,16,3,s+305),y+.02f*cloud(x,y,16,16,3,s+306),11,11,s+304,.95f); const float id=part(a.id), size_=(.16f+.46f*part(a.id*3u)*part(a.id*7u))*(.5f+.7f*lichen); if (id<.25f+.7f*lichen) { const float k=a.far/size_, in=1-ease(.86f,1.f,k+.45f*cloud(x,y,34,34,3,s+307)); pale[q]=in*(1-green[q])*(.72f+.28f*ease(.45f,.95f,k)); } } }
     if (moss>0) for (std::size_t q=0;q<N;++q) h[q]=blend(h[q],std::max(h[q]*.55f+crust[q]*.5f,.25f*h[q]+crust[q]),green[q]);
     if (lichen>0) for (std::size_t q=0;q<N;++q) if (pale[q]>0) h[q]+=.06f*pale[q]*(.6f+.8f*noise(float(q%std::size_t(n))*.45f,float(q/std::size_t(n))*.45f,s+308));
     const float slope=float(n)*depth*.5f; const V bright=r.glow>0 ? [&] { const V c=bare ? g.flesh.mark : r.patch; return c*(.85/std::max({c.x,c.y,c.z,.02})); }() : V{};
@@ -117,7 +118,7 @@ inline Skin paintRind(const Genome& g, int size) {
         // Age and weather: one stem is never of one colour. Kept faint and fine, or the eye would find it again in the next tile.
         const float warm=cloud(x,y,6,6,3,s+310); c.x*=1+.10f*warm; c.z*=1-.10f*warm; c=c*(1+.10*cloud(x+.3f,y,9,9,2,s+311)); float ro=a.rough;
         if (pale[q]>0) { const V l=mix(V{.44,.48,.38},V{.52,.50,.30},part(hash(int(x*7),int(y*7),s))*.5); c=mix(c,l*(.75+.3*double(shade)*a.tone),.88*pale[q]); ro=.95f; }
-        if (green[q]>0) { const float t=std::clamp(crust[q]*1.5f,0.f,1.4f); const V m=mix(r.mossColour*.45,r.mossColour*1.55+V{.008,.007,0},t); c=mix(c,m*double(.7f+.3f*shade),green[q]); ro=blend(ro,.97f,green[q]); }
+        if (green[q]>0) { const float t=std::clamp(crust[q]*1.6f-.12f,0.f,1.f), dry=ease(-.2f,.45f,cloud(x,y,11,11,3,s+313)); const V m=mix(r.mossColour*.35,mix(r.mossColour*1.25,V{.135,.125,.035},double(dry)*.45),double(t)); c=mix(c,m*double(.55f+.45f*shade),green[q]); ro=blend(ro,.97f,green[q]); }
         if (r.glow>0) { const float lit=ease(.15f,.7f,std::max(pit,0.f)*1.6f+a.deep*.6f)+.5f*ease(.86f,1.f,1-std::fabs(cloud(x,y,7,4,3,s+312))*4); c=mix(c,bright,std::clamp(lit,0.f,1.f)*std::min(1.,r.glow*1.4)); }
         auto* co=out.colour.at(i,j); auto* re=out.relief.at(i,j); co[0]=srgb(c.x); co[1]=srgb(c.y); co[2]=srgb(c.z); co[3]=255; const auto byte=[](float v) { return std::uint8_t(std::lround(std::clamp(v,0.f,255.f))); }; re[0]=byte(128+127*nx); re[1]=byte(128+127*ny); re[2]=byte(255*h[q]);
         if (bare && r.kind==Bark::fleshy) ro=blend(ro,float(g.flesh.gloss),.6f);
