@@ -69,9 +69,13 @@ struct Tile {
 /// `ice`: above the sea clean ice without snow, below it floating ice too small for this mesh. `trees`: density of the forest.
 /// `color` is the mean colour of it all, snow and plants included: square root of the linear reflectance.
 /// `lava`: how much of that rock is the skin of a flow, as it set: ropes, blocks, glass, pillows under water (Macro.h).
-/// `lake`: above 127 the height is that of fresh water, a lake or a river over its bed (Vistas.h).
+/// `lake`: above 127 the height is that of fresh water, a lake or a river over its bed (Vistas.h); the edge of the water runs where it would be 127.5 between two points.
 /// `open`: share of the sky seen from there, less in the cracks between slabs. `seen`: how much of the colour is a satellite's, crowns and all.
-struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0, ice=0; std::uint8_t color[3]{}, open=255, lava=0, seen=0, lake=0; std::uint8_t clear=0, silt=0; };       // clear: no loose stone lies there; silt: in the water over it, that of rivers and creeks
+struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0, ice=0; std::uint8_t color[3]{}, open=255, lava=0, seen=0, lake=0; std::uint8_t clear=0, silt=0;       // clear: no loose stone lies there; silt: in the water over it, that of rivers and creeks at the level of the sea
+    // Of running water (Rivers.h). `shoal`: under water how clearly the bed is seen, 1..255 (0: not at all, or nobody knows), and `color` is then that of the bed; on land
+    // how often the river washes the place, so that nothing roots there. `flow`: the way the water runs, east and north, 128 is still. `froth`: where it breaks.
+    std::uint8_t shoal=0, flow[2]{128,128}, froth=0;
+    std::uint8_t stone[3]{}; };      // the colour without the plants, for the stones that lie there; black: `color` is it
 
 /// A coloured map as a JPEG keeps it: the tone of every pixel, the hue of every two by two. Half of the bytes, and nothing is lost that
 /// the file had. Even sides.
@@ -145,6 +149,9 @@ public:
     /// The air is thick enough to carry sand and dust: stones differ from the dust round them.
     /// Loose stones here are rounded, ground by a stream, and none has a larger radius than this, metres; 0: broken rock of any size.
     virtual double cobbles() const { return under() ? under()->cobbles() : 0; }
+    /// Boulders with a radius from `least` up to `most` that the ground itself has put on a tile, as those in the bed of a river (Vistas.h).
+    struct Boulder { Vec dir; double radius=0, foot=0; std::uint32_t seed=0; };       // foot: height of the ground under it
+    virtual void boulders(const Tile& t, double least, double most, std::vector<Boulder>& out) const { if (under()) under()->boulders(t,least,most,out); }
     /// People keep this place clear: no loose stone of radius r lies here (Verdure.h).
     virtual bool swept(Vec d, double r) const { return under() && under()->swept(d,r); }
     virtual bool windy() const { return under() && under()->windy(); }
