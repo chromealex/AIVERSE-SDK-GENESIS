@@ -3366,7 +3366,7 @@ GENESIS_LANG({
 "Залив каменных островов":"Bay of stone islands",
 "Море затопило известняковые башни, и над водой остались вершины. На Земле это бухта Халонг.":"The sea flooded a field of limestone towers and only their tops stand out. On Earth, this is Ha Long Bay.",
 "Остатки древнего плато: твёрдая плита сверху бережёт стены от разрушения. На Земле это Долина монументов.":"What is left of an ancient plateau: a hard slab on top shields the walls. On Earth, this is Monument Valley.",
-"Большой каньон":"Great canyon",
+"Большой каньон":"Grand Canyon",
 "Река прорезала слои породы, и стены спускаются к ней ступенями. На Земле это Гранд-Каньон.":"A river cut through layers of rock, and the walls step down to it. On Earth, this is the Grand Canyon.",
 "Петли реки":"River loops",
 "Река врезалась в скалу, не меняя русла, и петля осталась на дне пропасти. На Земле это Подкова в Аризоне.":"The river cut into the rock without leaving its bed, so the loop now lies at the bottom of a chasm. On Earth, this is Horseshoe Bend.",

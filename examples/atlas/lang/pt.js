@@ -3462,7 +3462,7 @@ GENESIS_LANG({
 "Залив каменных островов":"Baía das ilhas de pedra",
 "Море затопило известняковые башни, и над водой остались вершины. На Земле это бухта Халонг.":"O mar inundou um campo de torres de calcário e só os topos aparecem. Na Terra, é a baía de Ha Long.",
 "Остатки древнего плато: твёрдая плита сверху бережёт стены от разрушения. На Земле это Долина монументов.":"Restos de um planalto antigo: uma laje dura no topo protege as paredes. Na Terra, é o Monument Valley.",
-"Большой каньон":"Grande cânion",
+"Большой каньон":"Grand Canyon",
 "Река прорезала слои породы, и стены спускаются к ней ступенями. На Земле это Гранд-Каньон.":"Um rio cortou as camadas de rocha e as paredes descem até ele em degraus. Na Terra, é o Grand Canyon.",
 "Петли реки":"Curvas do rio",
 "Река врезалась в скалу, не меняя русла, и петля осталась на дне пропасти. На Земле это Подкова в Аризоне.":"O rio afundou na rocha sem deixar o leito, e a curva ficou no fundo de um abismo. Na Terra, é o Horseshoe Bend.",
