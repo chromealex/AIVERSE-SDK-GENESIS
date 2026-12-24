@@ -362,7 +362,9 @@ struct Maker {
         static constexpr double fine[kCopies]{1,.52,.30,.15}; double big=0; for (std::size_t i=0;i<chains.size();++i) big=std::max(big,0.);
         for (int l=whole ? 0 : kCopies-1;l<kCopies;++l) { const double k=fine[l]; std::vector<Sheet> all; const int limbs=int(chains.size())-1; const double thinOut=limbs>8 ? .8 : 1;
             for (std::size_t c=0;c<chains.size();++c) all.push_back(c ? wrap(int(c),std::max(l==3 ? 4 : 6,int(26*k*thinOut)),std::max(l==3 ? 3 : 4,int(14*k*thinOut))) : wrap(0,std::max(10,int(92*k)),std::max(6,int(36*k))));
-            int hair=0; for (const auto& t:thin) { if (l==3 && (t.what==2)) continue; if (t.what==6 && (hair++)%(l==0 ? 1 : l==1 ? 2 : l==2 ? 3 : 5)) continue; const int R=int(t.rows.size()), C=int(t.rows[0].size())-1; all.push_back(plain(t,l==0 ? R : std::max(3,int(R*k)),l==0 ? C : std::max(4,int(C*k)/2*2))); if (t.what==6) all.back().limb=100+t.kind; }
+            int hair=0; for (const auto& t:thin) { if (l==3 && (t.what==2)) continue; const int few=l==0 ? 1 : l==1 ? 2 : l==2 ? 3 : 5; if (t.what==6 && (hair++)%few) continue; const int R=int(t.rows.size()), C=int(t.rows[0].size())-1;
+                Thin broad; if (t.what==6 && few>1) { broad=t; for (auto& row:broad.rows) { V mid; for (const auto& p:row) mid=mid+p*(1./double(row.size())); for (auto& p:row) p=mid+(p-mid)*(.85*few); } }      // fewer locks are as much wider, else the skin shows from afar
+                all.push_back(plain(broad.rows.empty() ? t : broad,l==0 ? R : std::max(3,int(R*k)),l==0 ? C : std::max(4,int(C*k)/2*2))); if (t.what==6) all.back().limb=100+t.kind; }
             if (l<3) for (const auto& e:eyes) all.push_back(ball(e,l==0 ? 10 : 6,l==0 ? 14 : 8)); body.copies.push_back(std::move(all)); }
         // What stands does so on the ground; what flies has it where it hangs.
         V lo{1e9,1e9,1e9}, hi{-1e9,-1e9,-1e9}; for (const auto& s:body.copies[0]) for (const auto& p:s.points) { lo={std::min(lo.x,p.p.x),std::min(lo.y,p.p.y),std::min(lo.z,p.p.z)}; hi={std::max(hi.x,p.p.x),std::max(hi.y,p.p.y),std::max(hi.z,p.p.z)}; }
