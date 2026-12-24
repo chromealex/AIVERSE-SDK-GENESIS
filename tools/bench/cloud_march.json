@@ -1,0 +1,33 @@
+{
+"asis": [],
+"32 steps": [
+[
+"steps=uMore.z;",
+"steps=uMore.z*.5;"
+]
+],
+"no march": [
+[
+"s=vec2(0.); if(a.y<=0.) return false;",
+"s=vec2(0.); if(a.y<=1e30) return false;"
+]
+],
+"light when 7 % is spent": [
+[
+"if(owed>.035)",
+"if(owed>.07)"
+]
+],
+"150 km": [
+[
+"s.x+5e5",
+"s.x+1.5e5"
+]
+],
+"asis again": [
+[
+"steps=uMore.z;",
+"steps=uMore.z ;"
+]
+]
+}

@@ -573,8 +573,8 @@ def dome(b):
         step = np.modf(u * 11 + np.floor(v * 9 + u * 1.6) * .37)[0]
         cup = smooth(.42, .30, np.hypot((turn - .5) * .95, step - .5)) * smooth(.12, .25, u)
         c = mix((.30, .20, .30), (.62, .46, .50), smooth(.3, .9, rib) + .25 * N(7))
-        c = mix(c, (.94, .60, .30), smooth(0, .5, cup) * smooth(1, .5, cup))
-        c = mix(c, (.04, .14, .16), smooth(.5, 1, cup))
+        c = mix(c, (.90, .72, .40), smooth(0, .5, cup) * smooth(1, .5, cup))
+        c = mix(c, mix((.05, .26, .08), (.30, .62, .16), .5 + .5 * N(26)), smooth(.45, .9, cup))
         return mix(c, (.80, .74, .70), smooth(.10, .02, u)), rib ** .6 * 9 - cup * 10 + N(30), .62 - .25 * cup
     b.paint("skin", 1, .6, skin)
     b.bone("top", (0, 0, .1))
@@ -612,7 +612,7 @@ def strider(b):
         b.tube(p, .19 * np.exp(-x * 5) + .062 - .025 * x + .055 * np.exp(-((x - .44) / .025) ** 2), "leg", n, w, sides=10)
         b.turned([(.001, .2), (.05, .18), (.08, .1), (.30, .03), (.34, 0), (.001, 0)], "leg", [n[2]], sides=18, at=(*F[:2], 0), u=(.8, 1), shape=lambda u, t: 1 + .3 * np.cos(t * 3) * smooth(.3, .8, u))
         legs.append((*n, (i * 2 % 5) / 5))
-    p = curve([(1.38, 0, 8.6), (1.75, 0, 7.6), (1.55, 0, 5.4), (1.75, 0, 3.0), (1.9, 0, 1.1)], 44)
+    p = curve([(1.38, 0, 8.6), (1.75, 0, 7.6), (1.55, 0, 5.4), (1.75, 0, 2.6), (1.9, 0, .16)], 44)
     c = b.chain("feeler", p, 9, "body")
     s = np.linspace(0, 1, 44)
     b.tube(p, .16 * (1 - s) + .045 + .05 * np.exp(-((s - .98) / .025) ** 2), "trunk", ["body"] + c, np.concatenate([np.exp(-s[:, None] * 60), chained(44, 9)], 1), sides=12)
@@ -742,6 +742,12 @@ def net(b):
         x = -1 + 2 * i / 16
         P = A([f(x, z) for z in np.linspace(.03, 1, 18)])
         b.tube(P, .011, "mesh", c, bend(P), sides=4)
+    b.paint("drop", .1, .1, lambda u, v, N: (mix((.96, .99, 1.), (.55, .78, .90), smooth(.2, .9, u)), 0, .12))
+    for i in range(1, 16):                                   # drops of the fog on the threads, larger the lower they have run
+        x = -1 + 2 * i / 16
+        for z in np.sort(b.rng.random(7)) * .88 + .05:
+            q, k = f(x, z) + (.012, 0, 0), .030 - .014 * z
+            b.turned(A([(.001, k * 1.5), (k * .75, k * .5), (k, -k * .2), (.001, -k)]), "drop", c, np.repeat(bend(q[None]), 4, 0), sides=6, at=q)
     b.turned([(.10, .52), (.52, .62), (.62, .60), (.55, .42), (.42, .15), (.5, -.1), (.55, -.3)], "cup", ["root"], sides=32, fine=3, shape=lambda u, a: 1 + .07 * np.abs(np.sin(a * 8)))
     b.clip("Idle", 5, {q: times(sway(i, .03, .7), sway(i, .012, .7, (0, 1, 0), 3)) for i, q in enumerate(c)})
 
@@ -812,11 +818,19 @@ def mirror(b):
 def organ(b):
     """Pipes of glass: the walls let light in and stop the ultraviolet, the green lives inside, deeper where the noon is harder."""
     def glass(u, v, N):
-        band = .5 + .5 * np.sin(u * 34 + 2 * N(3))
-        c = mix((.80, .92, .94), (.20, .55, .55), smooth(.12, .5, u) * (.55 + .45 * band))
-        c = mix(c, (.10, .28, .22), smooth(.6, 1, u) * .8)
-        return mix(c, (1, .82, .55), smooth(.05, .0, u) * .8), np.sin(u * 200) * 1.2 + smooth(.85, 1, np.abs(np.sin(v * TAU * 3))) * 3, .30
+        # Six clear panes between pale ribs: through a pane the fronds inside are seen, brightest where the light comes through them.
+        rib = smooth(.72, .97, np.abs(np.cos(v * TAU * 3)))
+        wall = smooth(.36, .44, u)                           # 0 inside the mouth, 1 on the outer wall
+        blade = .5 + .5 * np.sin(v * TAU * 15 + 2.2 * N(4) + 5 * np.sin(u * 21))
+        green = mix((.05, .24, .09), (.42, .80, .22), smooth(.25, .95, blade * (.7 + .3 * N(9, 1.6, .2)) + .15))
+        green = mix(green, (.03, .13, .07), smooth(.80, 1, u) * .7)
+        c = mix((.82, .94, .95), green, wall * (1 - .82 * rib) * .88)
+        c = mix(c, (.80, .95, .96), .22 * smooth(.95, 1, np.sin(u * 60 + N(3))) * wall)
+        inner = smooth(.24, .05, u)
+        c = mix(c, (.38, .66, .30), inner * .75)
+        return c, rib * 3 * wall + np.sin(u * 200) * .4, .22 + .1 * rib
     b.paint("glass", .6, 1, glass)
+    b.paint("frond", .4, .5, lambda u, v, N: (mix(mix((.05, .26, .08), (.36, .74, .18), smooth(.0, .9, u + .15 * N(6))), (.75, .92, .40), smooth(.06, 0, np.abs(np.abs(v * 2 - 1) - .5)) * .7), np.abs(np.sin(u * 40)) * 1.5, .5))
     b.bone("top", (0, 0, .1))
     r = b.rng
     for i in range(17):
@@ -825,17 +839,28 @@ def organ(b):
         w = .23 - .025 * np.sqrt(i) + .04 * r.random()
         x, y = d * np.cos(a), d * np.sin(a)
         tilt = A([np.cos(a), np.sin(a)]) * .05 * d
-        p = curve([(w * .55, h - .55), (w * .80, h - .05), (w * 1.02, h), (w * 1.12, h - .06), (w * .94, h * .82), (w * .9, h * .5), (w, h * .2), (w * 1.35, .05), (w * 1.5, -.3)], 30)
+        lean = lambda P: P + np.stack([x + tilt[0] * P[..., 2], y + tilt[1] * P[..., 2], 0 * P[..., 2]], -1)
+        p = curve([(w * .78, h - .60), (w * .84, h - .05), (w * 1.02, h), (w * 1.12, h - .06), (w * .94, h * .82), (w * .9, h * .5), (w, h * .2), (w * 1.35, .05), (w * 1.5, -.3)], 30)
         t = np.linspace(0, TAU, 17)
-        G = np.stack([p[:, :1] * np.cos(t) + x + tilt[0] * p[:, 1:], p[:, :1] * np.sin(t) + y + tilt[1] * p[:, 1:], np.repeat(p[:, 1:], 17, 1)], -1)
-        b.grid(G, "glass", ["root"], np.ones((30, 1)))
+        b.grid(lean(np.stack([p[:, :1] * np.cos(t), p[:, :1] * np.sin(t), np.repeat(p[:, 1:], 17, 1)], -1)), "glass", ["root"], np.ones((30, 1)))
+        # The green itself: a cushion that fills the pipe, and fronds that open towards the mouth.
+        q = curve([(.001, h - .20), (w * .45, h - .23), (w * .80, h - .36), (w * .82, h - .55)], 8)
+        t = np.linspace(0, TAU, 13)
+        b.grid(lean(np.stack([q[:, :1] * np.cos(t), q[:, :1] * np.sin(t), np.repeat(q[:, 1:], 13, 1)], -1)), "frond", ["root"], np.ones((8, 1)), u=(0, .5))
+        for k in range(7):
+            g = k * 2.39996 + i
+            o, e = A([np.cos(g), np.sin(g), 0]), A([0, 0, 1.])
+            far = w * (.35 + .42 * (k / 6) ** .5)
+            foot, high = o * far * .35 + e * (h - .26), h + .10 - .16 * k / 6 + .05 * r.random()
+            line = lean(curve([foot, o * far * .8 + e * (h - .10), o * far * 1.05 + e * high], 6))
+            b.tube(line, np.stack([w * .24 * np.sin(np.linspace(.6, np.pi, 6)) + .003, np.full(6, .004)], 1), "frond", ["root"], sides=4, up=o + e * .3, u=(.15, 1))
     b.clip("Idle", 5, {"top": sway(0, 0.)})
 
 
 def halo(b):
     """A wing without tips: a closed ring, turned silver side to the star. It has no front but the one it flies with."""
     def skin(u, v, N):
-        up = smooth(.45, .55, np.abs(v * 2 - 1))              # the outer half is the back or the belly by the side of the ring
+        up = smooth(.54, .46, v)                             # v runs over the back first, then over the belly
         ray = np.abs(np.sin(u * np.pi * 36))
         c = mix((.90, .94, .98), (.86, .30, .40), 1 - up)
         return mix(c, (.30, .14, .30), ray ** 14 * .8), ray ** 8 * 3 + N(20) * .8, .3 + .3 * (1 - up)
