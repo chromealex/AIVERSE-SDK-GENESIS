@@ -37,6 +37,9 @@ int main() {
     near("behind its planet",behind.open(),0,1e-9); if (behind.red()<=0) { ++bad; std::printf("no red light\n"); } near("before it",before.open(),1,0);
     near("the planet, its moon passing",eclipse::cover(s,1,0,{},s.epoch+kPi,all).open(),plain(std::asin(sun/au),.003,0),.01);
     near("the shadow is wider than the moon",eclipse::share(behind,3e6),0,1e-9);
+    // An hour somebody chose: the star is put behind the planet, then beside it.
+    { const double jd=s.epoch+kPi; const Vec giant=normalize(s.from(2,1,jd)), beside=normalize(cross(giant,std::fabs(giant.y)<.9 ? Vec{0,1,0} : Vec{1,0,0}));
+      near("put behind the giant",eclipse::cover(s,2,0,{},jd,all,&giant).open(),0,1e-9); near("put beside it",eclipse::cover(s,2,0,{},jd,all,&beside).open(),1,0); }
     const auto spot=eclipse::cover(s,1,0,normalize(s.from(1,0,s.epoch+kPi))*7e7,s.epoch+kPi,all); near("its shadow on the clouds, from near",eclipse::share(spot,1e5),spot.open(),1e-9); near("and from afar",eclipse::share(spot,7e7),1,1e-9);
     if (spot.open()>.9) { ++bad; std::printf("the moon throws no shadow: %g\n",spot.open()); }
     // The long lens: draws near without a swing, looks straight at the body, comes back to the usual picture and lets go.
