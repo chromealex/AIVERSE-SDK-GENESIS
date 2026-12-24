@@ -158,7 +158,7 @@ vec3 lightAt(vec3 p,vec3 n,bool s){
     return CORE*(1.5*max(dot(n,l),0.)*sh*90./(d*d+90.)+1.2*max(dot(n,w/d2),0.)*90./(d2*d2+90.))+COOL*a*(.07+.05*n.y); }
   if(p.x>110.){ if(p.z>1.9&&abs(p.x-150.)<3.) return liftLight(vec3(3.95-p.z,p.y,p.x-150.),vec3(-n.z,n.y,n.x)); float x=every(p.x-114.,4.); gTo=normalize(vec3(-x,3.3-p.y,-p.z*.8)); gLit=COOL*.8; return COOL*a*a*(.42+.55/(1.+x*x*1.4)*(.6+.4*abs(n.z)))*(.72+.28*n.y+.2*abs(n.z)); }
   // The hangar: long lamps in the ceiling; the nearest one throws the shadows.
-  vec3 to=vec3(8.*floor(p.x/8.+.5)+(p.x>54.?-3.:3.),25.2,clamp(p.z*.82,-34.,34.))-p; float d=length(to); vec3 l=to/d; float sh=s?shade(q,l,d-.5,5.):1.;
+  vec3 to=vec3(8.*floor(p.x/8.+.5)+(p.x>54.?-3.:3.),25.2,clamp(p.z*.82,-34.,34.))-p; float d=length(to); vec3 l=to/d; float sh=s?shade(q,l,max(d-5.2,.1),5.):1.;
   float fall=600./(d*d+260.); vec3 L=COOL*a*a*(.17+.09*n.y+.06*abs(n.z))+vec3(.93,.97,1.)*1.05*fall*max(dot(n,l),0.)*sh; gTo=l; gLit=vec3(1.1)*fall*sh;
   { float x=every(p.x,8.), z=41.-abs(p.z), y=p.y-clamp(p.y,2.7,7.7); vec3 v=vec3(-x,-y,z*sign(p.z)); float d2=dot(v,v); L+=COOL*.85*a*max(.3+.7*dot(n,v/sqrt(max(d2,.01))),0.)/(1.+d2*.55); }        // the long lamps in the walls
   L+=sunIn(p,q,n,s);

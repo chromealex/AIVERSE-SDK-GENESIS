@@ -110,7 +110,7 @@ Look lookAt(vec3 p,vec3 n,float px){
   if(a.x>.6&&p.x>248.&&z>8.) m.shine=COOL*mark(max(abs(every(p.z-12.,9.))-.24,abs(p.y-8.)-4.),.06,px)*2.4; return m; }
 vec3 lightAt(vec3 p,vec3 n,bool s){
   float a=s?open(p,n):.8, z=abs(p.z); if(p.x>264.) return liftLight(vec3(266.-p.x,p.y,-p.z),vec3(-n.x,n.y,-n.z)); if(p.x>250.) return passageLight(p,n,a,every(p.x-250.,3.));
-  vec3 q=p+n*(.03+gNear), to=vec3(11.5+15.*floor((p.x-11.5)/15.+.5)+(p.x>125.?-5.:5.),45.2,clamp(p.z*.80,-52.,52.))-p; float d=length(to); vec3 l=to/d; float sh=s?shade(q,l,d-.7,5.):1.;
+  vec3 q=p+n*(.03+gNear), to=vec3(11.5+15.*floor((p.x-11.5)/15.+.5)+(p.x>125.?-5.:5.),45.2,clamp(p.z*.80,-52.,52.))-p; float d=length(to); vec3 l=to/d; float sh=s?shade(q,l,max(d-9.,.1),5.):1.;
   float fall=1500./(d*d+760.); vec3 L=COOL*a*a*(.16+.08*n.y+.06*abs(n.z))+vec3(.93,.97,1.)*fall*max(dot(n,l),0.)*sh; gTo=l; gLit=vec3(1.1)*fall*sh;
   if(z>46.){ float x=every(p.x-11.5,15.), y=every(p.y-8.5,13.); y-=clamp(y,-4.,4.); vec3 v=vec3((x>0.?3.:-3.)-x,-y,(69.5-z)*sign(p.z)); float d2=dot(v,v); L+=COOL*1.3*a*max(.3+.7*dot(n,v/sqrt(max(d2,.01))),0.)/(1.+d2*.12); }
   return L+sunIn(p,q,n,s); }
@@ -133,7 +133,7 @@ Look lookAt(vec3 p,vec3 n,float px){
   if(wall&&a.z>.6&&ez<.9) m.shine=AMBER*mark(max(abs(every(p.x,6.))-.55,abs(p.y-4.4)-.10),.03,px)*2.2; if(a.x>.6&&p.x>43.&&z>4.) m.shine=COOL*mark(max(abs(every(p.z-5.8,4.))-.12,abs(p.y-3.4)-1.6),.03,px)*2.2; return m; }
 vec3 lightAt(vec3 p,vec3 n,bool s){
   float a=s?open(p,n):.8, z=abs(p.z); if(p.x>54.) return liftLight(vec3(56.-p.x,p.y,-p.z),vec3(-n.x,n.y,-n.z)); if(p.x>44.) return passageLight(p,n,a,every(p.x-44.,3.));
-  vec3 q=p+n*(.02+gNear), to=vec3(6.*floor(p.x/6.+.5)+(p.x>24.?-1.5:1.5),12.6,clamp(p.z*.75,-11.,11.))-p; float d=length(to); vec3 l=to/d; float sh=s?shade(q,l,d-.5,5.):1., fall=110./(d*d+80.); vec3 L=COOL*a*a*(.12+.06*n.y)+vec3(.93,.97,1.)*.85*fall*max(dot(n,l),0.)*sh; gTo=l; gLit=vec3(1.)*fall*sh;
+  vec3 q=p+n*(.02+gNear), to=vec3(6.*floor(p.x/6.+.5)+(p.x>24.?-1.5:1.5),12.6,clamp(p.z*.75,-11.,11.))-p; float d=length(to); vec3 l=to/d; float sh=s?shade(q,l,max(d-2.6,.1),5.):1., fall=110./(d*d+80.); vec3 L=COOL*a*a*(.12+.06*n.y)+vec3(.93,.97,1.)*.85*fall*max(dot(n,l),0.)*sh; gTo=l; gLit=vec3(1.)*fall*sh;
   vec3 v=vec3(-every(p.x,6.),4.4-p.y,(16.4-z)*sign(p.z)); float d2=dot(v,v); L+=AMBER*1.1*a*max(.3+.7*dot(n,v/sqrt(max(d2,.01))),0.)/(1.+d2*.22); return L+sunIn(p,q,n,s); }
 vec4 air(vec3 e){ return vec4(COOL*.07,500.); }
 )";
