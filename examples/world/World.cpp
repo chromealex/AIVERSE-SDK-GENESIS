@@ -844,7 +844,8 @@ public:
         auto t=std::make_unique<Stones>(lean ? StonesQuality::phone() : StonesQuality{}); if (stones=t.get(); !add(std::move(t))) stones=nullptr;
         if (cities && stones) stones->town(paving());
         if (stones) { stones->folded=[this](int i) { return ground.folds(i); }; stones->middle=[this](int i, const planet::Tile& t) { return ground.middle(i,t); };
-            stones->shown=[this](int i, Vec d, double r, double& h) { return ground.drawn(i,d,r,h); }; }
+            stones->shown=[this](int i, Vec d, double r, double& h) { return ground.drawn(i,d,r,h); };
+            stones->pictures=[this](int i) { return macro.lying(i); }; stones->lean=lean; }
         auto spray=std::make_unique<Fountains>(-1,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (fountains=spray.get(); !add(std::move(spray))) fountains=nullptr;
         auto sky=lean ? CloudQuality::phone() : CloudQuality{}; if (const int turns=pageTurns()) sky.turns=turns; auto c=std::make_unique<Clouds>(sky);
         if (clouds=c.get(); !add(std::move(c))) clouds=nullptr; else clouds->hurry(lately), clouds->veil=[] { pageVeil(Clouds::kVeilWide,Clouds::kVeilHigh); },
@@ -2974,6 +2975,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_materials(int body, const char* globe, co
 /// The same from a file of tools/world/etc.py, where world_packs().
 EMSCRIPTEN_KEEPALIVE void world_material_packed(int body, const char* name, const std::uint8_t* p, int size) { app->macro.give(*app->device(),body,name,p,std::size_t(size),app->seconds); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_material(int body, const char* name, const std::uint8_t* form, const std::uint8_t* look) { app->macro.give(*app->device(),body,name,form,look); app->dirty=true; }
+/// lying.bin: where the stones lie that the pictures of the ground show (Lying.h).
+EMSCRIPTEN_KEEPALIVE void world_lying(const std::uint8_t* p, int size) { if (app->stones) app->stones->lying(p,std::size_t(size)); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_boulders(const std::uint8_t* p, int size) { if (app->stones) app->stones->models(*app->device(),p,std::size_t(size)); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_photo(int body, int w, int h, int x, int y, int pw, int ph, const std::uint8_t* p) { app->photo(body,w,h,x,y,pw,ph,p); }
 /// The other galaxies (Galaxies.h): are they wanted; here they are, or no bytes to give them back.

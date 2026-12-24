@@ -52,6 +52,7 @@ struct Config {
     I coverPermille=1000;               // plant cover as fuel (forest 1000, grassland about 500, desert 100)
     I strikeRadiusMm=600000;            // lightning around the players
     I villageSearchMm=500000;           // the first village is founded this close to the first player
+    I villageAwayMm=0;                  // ... but about this far off, 0: as close as the land allows
     int startVillages=1;                // villages founded at the start (clans of one people), up to folk.maxVillages
     I historyYears=0;                   // years the people lived before the game starts (huts, tools, roads, old wars);
                                         // the land is taken as in balance then (no culls, no fires)
@@ -479,7 +480,17 @@ private:
         if (!founded_ && w_.tick()>=30) {
             founded_=true;
             historyMs_=std::max<I>(cfg_.historyYears,0)*cfg_.folk.yearMs;
-            const int first=folk_.found(c,fx,fz,cfg_.villageSearchMm,ms_);
+            int first=-1;
+            // Some way off the player, on the land: eight directions, then anywhere near.
+            if (const I away=cfg_.villageAwayMm; away>0) {
+                const I edge=I(w_.config().worldM*1000.f)-away/4;
+                for (I k=0;first<0 && k<8;++k) {
+                    I dx,dz; settlement::detail::polar(away,(I(seed_%6283)+k*785)%6283,dx,dz);
+                    if (edge>0 && (std::abs(fx+dx)>edge || std::abs(fz+dz)>edge)) continue;
+                    first=folk_.found(c,fx+dx,fz+dz,std::min(away/2,cfg_.villageSearchMm),ms_);
+                }
+            }
+            if (first<0) first=folk_.found(c,fx,fz,cfg_.villageSearchMm,ms_);
             // Further clans around the first village, a few territories away.
             for (int k=1;first>=0 && k<std::min(cfg_.startVillages,cfg_.folk.maxVillages);++k) {
                 const auto& v0=folk_.villages()[std::size_t(first)];
