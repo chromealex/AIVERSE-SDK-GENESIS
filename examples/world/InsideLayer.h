@@ -22,16 +22,20 @@ public:
         const std::string walk=n("STEPS",phone ? 70 : 130)+n("SHADE",phone ? 14 : 40)+n("GLOW",phone ? 8 : 14)+n("PUFF",phone ? 6 : 12)+n("TIPS",kTips);
         const std::vector<gfx::PixelFormat> scene{gfx::PixelFormat::RGBA8};
         const std::string gas="uniform highp sampler3D tex0;\n"+GasTape::glsl("tex0");
-        if (!room_.init(dev,"inside a moon",{head+walk+gas+field+"\n"+kOptics+kRoom,1,1,scene,gfx::BlendMode::Premultiplied,false,false,behind})) { error_=room_.error(); return false; }
+        // The bed apart from the way down: Direct3D builds the two in ten seconds, one that holds both in half a minute.
+        const auto room=[&](const char* which) { return head+walk+gas+field+"\n"+kIn+which+kOptics+kRoom; };
+        if (!room_.init(dev,"inside a moon",{room("#define BED 0\n"),1,1,scene,gfx::BlendMode::Premultiplied,false,false,behind})) { error_=room_.error(); return false; }
+        if (!bed_.init(dev,"bed of a sea inside a moon",{room("#define BED 1\n"),1,1,scene,gfx::BlendMode::Premultiplied,false,false,behind})) { error_=bed_.error(); return false; }
         const std::string v=head+kDrift, f=head+kDriftSkin; gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.textureSlots=0; s.uniformSlots=1; s.label="drift inside a moon";
         drift_=dev.createShader(s); if (!drift_.valid()) { error_="drift: "+std::string(dev.lastError()); return false; }
         gfx::PipelineDesc p; p.shader=drift_; p.indexType=gfx::IndexType::None; p.cull=gfx::CullMode::None; p.blend=gfx::BlendMode::Additive; p.depthTest=false; p.depthWrite=false; p.label="drift inside a moon"; drifts_=dev.createPipeline(p);
         const std::uint8_t none=0; gfx::TextureDesc t; t.dimension=gfx::TextureDimension::Texture3D; t.width=t.height=t.depth=1; t.format=gfx::PixelFormat::R8; t.data=&none; empty_=dev.createTexture(t);
         return drifts_.valid() && empty_.valid();
     }
-    bool ready(gfx::Device& dev) { return room_.ready(dev); }
-    bool broken() const { return room_.broken(); }
-    const std::string& error() const { return error_.empty() ? room_.error() : error_; }
+    /// May this room be drawn. The bed is built once the way down to it is.
+    bool ready(gfx::Device& dev, int hall=0) { return room_.ready(dev) && (hall!=1 || bed_.ready(dev)); }
+    bool broken() const { return room_.broken() || bed_.broken(); }
+    const std::string& error() const { return !error_.empty() ? error_ : bed_.broken() ? bed_.error() : room_.error(); }
     /// The record of rising gas (Gas.h). Until it comes the springs do not smoke.
     bool gas(gfx::Device& dev, const std::uint8_t* bytes, std::size_t size) { return tape_.take(dev,bytes,size); }
     bool smokes() const { return tape_.ready(); }
@@ -49,7 +53,7 @@ public:
         g.turn[0]={1,0,0}; g.turn[1]={0,1,0}; g.turn[2]={0,0,1}; g.eye=w.eye();
         Lens l=Lens::of(g); l.x=t.right; l.y=t.up; l.z=t.back; Block& u=u_;
         u.x=pack(l.x); u.y=pack(l.y); u.z=pack(l.z); std::copy(l.wide,l.wide+4,&u.lens.x);
-        const auto& m=w.at(); const int hall=w.hall(); const double base=w.floorOf(hall); Vec e=w.eye(); e.y-=base; u.eye=pack(e,hall==1); u.cave=inside4(inside::Way::fieldOf(m,hall).iCave);
+        const auto& m=w.at(); const int hall=hall_=w.hall(); const double base=w.floorOf(hall); Vec e=w.eye(); e.y-=base; u.eye=pack(e,hall==1); u.cave=inside4(inside::Way::fieldOf(m,hall).iCave);
         const double k=instant_ ? 1 : 1-std::exp(-f.dt*1.6); clear_+=(clearWant_-clear_)*k;
         const bool wet=w.wet(); const double rush=w.rush();
         // The lamp hangs over the right shoulder, on a longer arm where there is room: shadows show the shape of what is lit.
@@ -71,12 +75,12 @@ public:
         tips(w,hall); 
     }
     void draw(gfx::Device& dev) {
-        if (u_.state.z<=0) return;
-        room_.use(dev); dev.setTexture(0,tape_.ready() ? tape_.texture() : empty_); dev.setUniforms(0,&u_,sizeof u_); dev.draw(3);
+        if (u_.state.z<=0 || !ready(dev,hall_)) return;
+        (hall_==1 ? bed_ : room_).use(dev); dev.setTexture(0,tape_.ready() ? tape_.texture() : empty_); dev.setUniforms(0,&u_,sizeof u_); dev.draw(3);
         dev.setPipeline(drifts_); dev.setUniforms(0,&u_,sizeof u_); dev.draw(std::uint32_t(phone_ ? 700 : 2400)*6);
     }
     void shutdown(gfx::Device& dev) {
-        room_.shutdown(dev); tape_.shutdown(dev); drop(dev,empty_); if (drifts_.valid()) dev.destroyPipeline(drifts_); if (drift_.valid()) dev.destroyShader(drift_); drifts_={}; drift_={};
+        room_.shutdown(dev); bed_.shutdown(dev); tape_.shutdown(dev); drop(dev,empty_); if (drifts_.valid()) dev.destroyPipeline(drifts_); if (drift_.valid()) dev.destroyShader(drift_); drifts_={}; drift_={};
     }
 
 private:
@@ -85,7 +89,7 @@ private:
     // eye: w the hall; lamp: from the eye, w power; aim: w how far rays go; state: seconds, rush, cover, clear; day: w how much of it comes down here;
     // size: a pixel at one metre, picture's shape, under water, noise; drift: lattice of the grains, length of a streak; tip: mouth of a spring, w its radius
     bool phone_=false, instant_=false; double clear_=0, clearWant_=0, arm_=.5, set_=0, rise_=0; Vec aim_{};
-    Program room_; gfx::ShaderHandle drift_; gfx::PipelineHandle drifts_; gfx::TextureHandle empty_; GasTape tape_; Block u_{}; std::string error_;
+    Program room_, bed_; int hall_=0; gfx::ShaderHandle drift_; gfx::PipelineHandle drifts_; gfx::TextureHandle empty_; GasTape tape_; Block u_{}; std::string error_;
     static float4 inside4(inside::vec4 v) { return {v.x,v.y,v.z,v.w}; }
     static double ahead(const inside::Way& w, Vec d) {
         double t=.2; for (int i=0;i<60 && t<30;++i) { const double r=w.room(w.eye()+d*t); if (r<.03) break; t+=std::max(r,.05); if (!w.wet() && w.eye().y>w.at().table() && (w.eye()+d*t).y<w.at().table()) break; } return std::min(t,30.);
@@ -103,10 +107,14 @@ private:
     }
 
     static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uX,uY,uZ,uLens,iEye,iCave,iLamp,iAim,iWater,iState,iDay,iSize,iDrift,iTint,iTip[10]; };\n";
+    static constexpr const char* kIn="in vec2 vUv; layout(location=0) out vec4 o;\n";
     static constexpr const char* kOptics=R"(
-in vec2 vUv; layout(location=0) out vec4 o;
-float room(vec3 p){ return iEye.w>.5?roomBed(p):roomTop(p); }
-bool wetAt(vec3 p){ return iEye.w>.5||p.y<iCave.x; }
+#if BED
+#define room roomBed
+#else
+#define room roomTop
+#endif
+bool wetAt(vec3 p){ return BED==1||p.y<iCave.x; }
 float dots(vec2 q){ return fract(52.9829189*fract(dot(q,vec2(.06711056,.00583715)))); }
 float beam(vec3 v){ float c=dot(normalize(v),iAim.xyz); return smoothstep(.70,.93,c)*.93+.07*smoothstep(-.2,.7,c); }     // a wide soft spot and what the housing lets by
 // Light of the lamp at p, before the water: 1 on a white wall that faces it at the distance the camera is set for.
@@ -119,7 +127,7 @@ struct Stuff { vec3 color; float bright; float clear; float bumps; };     // bri
 // Cloudy noise, 0..1 with its middle at .5; what is finer than a pixel is not asked for.
 float cloudy(vec3 p,float foot){ float s=.5*soft(p)+.25*soft(p*2.13+7.)+.125*soft(p*4.51+3.); s+=foot<.12?.0625*soft(p*9.7+11.):.03125; s+=foot<.05?.0425*soft(p*21.+5.):.02125; return clamp((s-.49)*1.5+.5,0.,1.); }
 Stuff stuffAt(vec3 p,float foot){ Stuff m; float a=cloudy(p*.7,foot*.7), b=cloudy(p*3.7+9.,foot*3.7), c=foot<.05?soft(p*17.):.5;
-  if(iEye.w<.5){
+  if(BED==0){
     float frost=smoothstep(iCave.x+3.,iCave.x+45.,p.y);          // above the water vapour freezes to the walls as hoar
     // Sea ice: clear and dark blue where it froze slowly, milky where it took in bubbles; strings of them hang along the way it grew.
     float veil=smoothstep(.36,.70,cloudy(vec3(p.x*.30,p.y*.75,p.z*.30)+a*.8,foot*.5)), string=smoothstep(.45,.75,a)*mix(.30,smoothstep(.35,.95,.6*soft(p*vec3(13.,1.3,13.))+.4*soft(p*vec3(31.,3.7,31.)+5.)),smoothstep(.03,.008,foot));
@@ -137,7 +145,7 @@ Stuff stuffAt(vec3 p,float foot){ Stuff m; float a=cloudy(p*.7,foot*.7), b=cloud
     vec3 pale=mix(vec3(.60,.565,.49),vec3(.80,.785,.74),b)*(.85+.3*c); pale=mix(pale,vec3(.42,.27,.13),.75*smoothstep(.55,.75,cloudy(p*vec3(1.1,.45,1.1)+31.,foot))); pale=mix(pale,vec3(.15,.145,.14),.7*smoothstep(.56,.74,cloudy(p*vec3(.7,.3,.7)+57.,foot)));
     m.color=mix(mix(clay,rock,stony),pale,lime); m.bright=.10+.10*stony; m.clear=lime*.25; m.bumps=mix(mix(.35,1.2,stony),1.5,lime);
   }
-  m.bumps*=1.-iState.y; m.color=mix(m.color,iEye.w<.5?mix(vec3(.30,.52,.60),vec3(.84,.88,.9),smoothstep(iCave.x,iCave.x+30.,p.y)):vec3(.28),iState.y*.8); return m; }
+  m.bumps*=1.-iState.y; m.color=mix(m.color,BED==0?mix(vec3(.30,.52,.60),vec3(.84,.88,.9),smoothstep(iCave.x,iCave.x+30.,p.y)):vec3(.28),iState.y*.8); return m; }
 // Direct3D writes every call of a function out in full, and room() is long: so it is asked for in two places only, one loop to the wall and
 // around the point that is met, another from there to the lamp. Another place costs seconds, and a minute there loses the picture.
 // To the wall: distance, above far when there is none. a, b: slope of the room and of its roughness there, over the size of the pixel.
@@ -153,7 +161,7 @@ float walk(vec3 p,vec3 d,float t,float far,out vec3 a,out vec3 b){ int n=0, part
 // Light that leaves the wall towards the eye. way: metres of light through water from the wall to the eye.
 vec3 lit(vec3 p,vec3 d,float t,vec3 slope,vec3 rough){
   float foot=t*iSize.x; Stuff m=stuffAt(p,foot); vec3 n=normalize(slope+m.bumps*rough); if(dot(n,d)>.0) n=normalize(n-d*(dot(n,d)+.02));
-  bool bed=iEye.w>.5; vec3 from=iLamp.xyz+iEye.xyz-p; float far=length(from); vec3 l=from/far; float c=max(dot(n,l),0.), power=lampAt(p-iEye.xyz);
+  const bool bed=BED==1; vec3 from=iLamp.xyz+iEye.xyz-p; float far=length(from); vec3 l=from/far; float c=max(dot(n,l),0.), power=lampAt(p-iEye.xyz);
   // Three looks around the point, how open and how thin it is, then on to the lamp for the shadow.
   vec3 near=vec3(0.), off=p+n*(bed?.035+.005*far:.012+.002*far); float s=1., go=(bed?.07+.012*far:.03+.01*far)*(.6+.8*dots(gl_FragCoord.xy+iSize.w*5.588)), full=bed?34.:18.;      // the field tells less than the distance: the edge of a shadow is as soft either way
   for(int i=0;i<SHADE+3;i++){ if(i>2&&go>far-.05) break;
@@ -164,12 +172,12 @@ vec3 lit(vec3 p,vec3 d,float t,vec3 slope,vec3 rough){
   float open=clamp(.35+.65*min(near.x/.22,1.),0.,1.)*clamp(.45+.55*min(near.y/.9,1.),0.,1.);
   // Ice hands light on inside itself: edges and thin places glow, shadows are blue and not black.
   float thin=clamp(near.z*2.2+.35,0.,1.); vec3 deep=vec3(.16,.47,.62)*m.clear*(.10+.42*thin)*(.35+.65*s)*power;
-  vec3 body=m.color*(power*(s*c)+iLamp.w*open*(iEye.w<.5?.018:.006)*exp(-t*.10)/(1.+.02*t*t)*20.*(iEye.w<.5?.35:.12))+deep*m.color;
+  vec3 body=m.color*(power*(s*c)+iLamp.w*open*(BED==0?.018:.006)*exp(-t*.10)/(1.+.02*t*t)*20.*(BED==0?.35:.12))+deep*m.color;
   vec3 h=normalize(l-d); float sharp=mix(12.,240.,m.bright), glint=(.02+.98*pow(1.-max(dot(l,h),0.),5.))*(sharp+8.)*.125*pow(max(dot(n,h),0.),sharp); body+=vec3(glint*power*s*(wet?.35:1.)*m.bright*2.);
   // Hoar sparkles: here and there a crystal lies just so.
   if(!wet&&foot<.006){ vec3 q=p*190.; vec3 i=floor(q); float g=luck(int(i.x),int(i.y),int(i.z)); body+=power*s*step(.985,g)*pow(max(dot(normalize(vec3(fract(g*71.),fract(g*913.),fract(g*3571.))-.5),h),0.),14.)*5.; }
   body*=way;
-  float down=iEye.w<.5?exp(min(p.y-iCave.w,0.)/17.):0.; body+=m.color*iDay.rgb*down*(.25+.75*clamp(n.y*.5+.5,0.,1.))*open*.8;
+  float down=BED==0?exp(min(p.y-iCave.w,0.)/17.):0.; body+=m.color*iDay.rgb*down*(.25+.75*clamp(n.y*.5+.5,0.,1.))*open*.8;
   // The whole room lit, for the button of the page.
   if(iState.w>.001) body+=m.color*iState.w*(.16+.30*max(dot(n,normalize(vec3(.35,.75,.4))),0.)+.22*max(dot(n,normalize(iEye.xyz-p)),0.))*open*vec3(.72,.94,1.);
   return body; }
@@ -188,13 +196,13 @@ vec4 smoke(vec3 o_,vec3 d,float t,float jit){ vec4 a=vec4(0.); if(textureSize(GA
     a.rgb+=(1.-a.a)*L; a.a+=(1.-a.a)*(1.-left); }
   return a; }
 void main(){
-  float jit=dots(gl_FragCoord.xy+iSize.w*5.588); vec2 q=(vUv*2.-1.-uLens.zw)*uLens.xy; vec3 d=normalize(uX.xyz*q.x+uY.xyz*q.y-uZ.xyz), e=iEye.xyz, L=vec3(0.); bool wet=iSize.z>.5; float t, far=iAim.w, level=iEye.w<.5?(iCave.x-e.y)/d.y:-1.;
+  float jit=dots(gl_FragCoord.xy+iSize.w*5.588); vec2 q=(vUv*2.-1.-uLens.zw)*uLens.xy; vec3 d=normalize(uX.xyz*q.x+uY.xyz*q.y-uZ.xyz), e=iEye.xyz, L=vec3(0.); bool wet=iSize.z>.5; float t, far=iAim.w, level=BED==0?(iCave.x-e.y)/d.y:-1.;
   bool out_=!wet&&d.y>0.&&e.y<0.; if(out_) far=min(far*3.,-e.y/d.y);
   // From over the ground: through the opening alone. It closes some way off, where the ground is no longer the plane it is cut in.
-  float t0=.02, hole=1.; if(iEye.w<.5&&!wet&&e.y>0.){ if(d.y>-1e-3) discard; t0=-e.y/d.y; vec3 p0=vec3(e.x+d.x*t0,0.,e.z+d.z*t0); hole=smoothstep(-.12-t0*iSize.x,.12+t0*iSize.x,walls(p0)-9.*smoothstep(25.,110.,abs(p0.x))); if(hole<=0.) discard; far+=t0; }
+  float t0=.02, hole=1.; if(BED==0&&!wet&&e.y>0.){ if(d.y>-1e-3) discard; t0=-e.y/d.y; vec3 p0=vec3(e.x+d.x*t0,0.,e.z+d.z*t0); hole=smoothstep(-.12-t0*iSize.x,.12+t0*iSize.x,walls(p0)-9.*smoothstep(25.,110.,abs(p0.x))); if(hole<=0.) discard; far+=t0; }
   vec3 lost=lossTo(wet);
   bool pool=level>0.&&level<far; vec3 p=e, r=d, part=vec3(1.), slope, rough; float start=t0, end=pool?level:far; t=1e9;      // pool: the ray meets the water in the crack
-  for(int leg=0;leg<2;leg++){                  // the second one: what the water mirrors
+  for(int leg=0;leg<2-BED;leg++){                  // the second one: what the water mirrors
     float go=walk(p,r,start,end,slope,rough); if(leg==0) t=pool?min(go,level):go;
     if(go<end){ vec3 seen=lit(p+r*go,r,go,slope,rough); L+=part*(leg==0?seen:seen*exp(-lost*min(go,40.))); break; }
     if(leg>0) break;
@@ -209,7 +217,7 @@ void main(){
     vec3 under=wet?vec3(.30,.36,.38)*s1*.5+iDay.rgb*iDay.w:vec3(.012,.045,.055)*s1*3., way=exp(-lost*length(p-e-iLamp.xyz))*iTint.rgb;
     L=(under*(1.-f)+vec3(.80,.86,.88)*foam*s1*(.35+.65*max(n.y*(wet?-1.:1.),0.)))*way; part=way*f; p+=r*.03; start=.02; end=22.; }
   t=min(t,far); vec3 way=exp(-lost*t); L=L*way*smoothstep(0.,.18,1.-(t-t0)/iAim.w+(out_?1.:0.));
-  if(iEye.w>.5&&iState.y<.5){ vec4 s=smoke(e,d,t,jit); L=L*(1.-s.a)+s.rgb; }
+  if(BED==1&&iState.y<.5){ vec4 s=smoke(e,d,t,jit); L=L*(1.-s.a)+s.rgb; }
   L+=glowTo(d,t,jit,wet)*(1.-.5*iState.y); if(iState.w>0.&&wet) L+=vec3(.016,.075,.10)*iState.w*(1.-exp(-t*.011));
   if(!wet) L+=iDay.rgb*iDay.w*.10*(1.-exp(-t*.05));
   L/=1.+.30*max(L.r,max(L.g,L.b)); L+=(jit-.5)*.0006; o=vec4(rtsEncodeScene(max(L,vec3(0.))),1.)*iState.z*hole; }
