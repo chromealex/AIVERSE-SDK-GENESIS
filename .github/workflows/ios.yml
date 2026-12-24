@@ -4,7 +4,6 @@
 name: iOS
 
 on:
-  push: { branches: [claude/project-thread-e5kl95] }   # TEMP
   workflow_dispatch:
 
 permissions:
