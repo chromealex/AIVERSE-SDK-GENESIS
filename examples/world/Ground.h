@@ -792,9 +792,11 @@ void main() {
     // On a coarse tile a unit of the texture is hundreds of metres: water at all, and the mesh tells how much. Without this the
     // shelves were bare sand, tile by tile, and blinked as finer ones came.
     if(fine<0.0&&SHORE>800.0)high=clamp(v_high,min(fine,-13.0),-12.0);
+    // A sea to the knee from pole to pole: rounded up to a unit it grew deeper and darker with each coarser level, tile by tile. The mesh knows it to a centimetre.
+    if(g_turn[2].w<0.0&&fine<0.0){ float unit=2.0*SHORE/255.0; high=min(fine<-0.9*SHORE?v_high:clamp(v_high,fine-unit,fine+unit),-0.02); }
     if(lake>0.5&&form.w>0.5)high=min(high,-20.0);      // deep enough for every layer to know: no streets, no stones on it
     o_sheet=vec4(look.rgb*look.rgb,clamp(high,-60000.0,59000.0));
-    o_marks=vec4(kind.g,form.z,look.a,1.0);
+    o_marks=vec4(kind.g,high<0.0&&lake<0.5?clamp(1.0-kind.r-kind.g-kind.b-kind.a,0.0,1.0)*smoothstep(-80.0,-30.0,high):form.z,look.a,1.0);      // under the sea: silt (SeaHost::murk); the ooze of the deep does not trouble the water
     if(g_misc.w>0.5) {      // the lamp of a diver wants the normal, in the body's axes
         vec3 up=normalize(v_up),a=acrossAt(up),b=cross(up,a);
         vec2 q=(form.xy*(255.0/254.0)*2.0-1.0)*g_across.w;
@@ -885,6 +887,7 @@ void main() {
     bool close(bool airy) const { if (!airy) return false; const int k=few(kNear); if (kin[std::size_t(k)].state==0) asks|=1u<<k; return kin[std::size_t(k)].state<2; }
     bool warming() const { return building>=0; }      // the driver works on a shader of the ground
     std::size_t spare=800;                             // with fewer tiles than this the ones beside the picture come too, for the next turn of the head
+    int shoal=-1;                                      // the body whose sea is knee-deep all over (planet/Shoals.h): there a unit of the texture is more water than there is, and the mesh tells the depth
     bool thrifty=false;                                // a phone: a tile beside the picture ages like any other out of it, also when its sisters are drawn
     std::size_t loaded=0;                              // tiles that are here, as of the last sweep of trim()
     static_assert(kMesh==40 && kGrid==120,"the shaders of the ground know these numbers");
@@ -1534,7 +1537,7 @@ public:
         Uniforms u{}; const double R=f.radius;
         const auto col=[&](Vec v) { const auto q=f.toSceneAxis(v); return float3{float(q.x/f.unit),float(q.y/f.unit),float(q.z/f.unit)}; };
         put(u.place,iceAt(f),float(std::fmod(now,512))); put(u.cliff,{float(std::fmod(f.eye.x,4096)),float(std::fmod(f.eye.y,4096)),float(std::fmod(f.eye.z,4096))},float(planet::length(f.eye)-R));
-        put(u.turn[0],col({1,0,0}),float(2*n.tile.side(R)/kGrid)); put(u.turn[1],col({0,1,0}),0); put(u.turn[2],col({0,0,1}),ago);
+        put(u.turn[0],col({1,0,0}),float(2*n.tile.side(R)/kGrid)); put(u.turn[1],col({0,1,0}),0); put(u.turn[2],col({0,0,1}),f.body==shoal ? -1.f : ago);
         put(u.offset,f.toScene(n.centre),float(f.unit));
         put(u.centre,{float(n.centre.x),float(n.centre.y),float(n.centre.z)},float(R));
         put(u.across,f.toSceneAxis(n.across),float(n.slope));
