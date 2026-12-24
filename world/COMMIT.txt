@@ -1,4 +1,4 @@
-8bc1980e05f38fb94af32d59effe4674010922e9
-engine aba3bbed9c88a47f43b09bf1a02d936a26484da1
-Branch claude/project-thread-1tdkth. New since 20525662: the walk of the slide with animals (open ground at the camera, morning, clear sky, animals wait for the ground only), the view comes back on leaving a slide (walk-live.js, article.js), full-size pixels on computers, trees and animals no longer painted over, snow near, dinosaurs' camera height, odd stars, gas giants' drawings.
-Tests: full CTest 351/351 in both modes on 895e635a (same src/), scene and site tests 101/101 on this commit. Shaders 272 ok on 7df8306b.
+4a4c6d506b62c2f5321d4809fae18d11bf0a5a6f
+engine 62fa405f35d4666ee1f0f1a718d8d4f060ef19ec
+Branch claude/project-thread-1tdkth. New since 8bc1980e: Sun from near by, fall into black holes with spin and two clocks, films (stations, waves), camera sets out at once and a place stands in two seconds (relief), sky of Venus, gas giants part two, moons of invented planets, new lions, animals step on the ground.
+Tests: full CTest 356/356 in both modes on f4ccaead (same src/), scene and site tests 107/107 on this commit. Shaders 276 ok.
