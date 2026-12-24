@@ -1,5 +1,5 @@
-c407feb22e64b0ba0c71d71fce56be903c760f25
-engine b97916d2e9f093661e36513cbc83111b4c2f52f7
-= main. own-system/model.tgz was built from 9e4f5e3e, its sources are the same here.
-New since 9e4f5e3e: a craft has no root in the list of bodies (the scene stood still at the ISS and Hubble), many new kinds of invented animals.
-Tests: scene and site tests 123/123 on this commit (planet_rock alone, after a timeout on a busy machine); full CTest 370/370 on 95363039, src/ is the same.
+59f1ce1bafdbdc79df65df24d76b0f91d4333c1d
+engine a3955cf21e4e62e851ed090d7ddd21206fdf5086
+On branch claude/project-thread-1tdkth, goes into main with the next merge. own-system/model.tgz was built from 6648b23c, its sources are the same here.
+New since c407feb2: the sea of Yavin 4 (take examples/site/films/systems.json of this commit too), no holes in the ground before the camera, no pause at the ISS and Hubble, overview of the Death Star, Tatooine's canyon and storm, black holes without dots.
+Tests: scene and site tests 123/123 on this commit; full CTest 374/374 on 4384468c, src/ is the same.

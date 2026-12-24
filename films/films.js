@@ -103,7 +103,8 @@ function back(p, heading, metres, radius) { const s = metres / radius, b = (head
 const LOOK = { suns: { days: [-27, -19], near: [7, 14], pair: [7, 15], side: 0, only: /buttes|horn|cone/ }, shades: { days: [-23, -16], near: [7, 10], pair: [16, 32], side: null, only: /buttes/ }, dark: { days: [0, 0], near: [7, 14], pair: [-90, -11], side: null, only: /buttes|cone|hoodoos/ } }, DARK = 1.9;
 // at: latitude, longitude, distance, tilt, heading. sun: the place the first sun stands over.
 const SPOTS = {
-  dusk: { at: [34.8326, -131.5675, 796, 84, -84], sun: [7.77, 139.13] }, dunes: { at: [43.3027, 150.4379, 1970, 85.5, 12], sun: [1.79, -155] }, canyon: { at: [-1.8249, 52.8377, 7960, 85.8, -155.4], sun: [-.74, -13.17] },
+  dust: { at: [7.4753, 103.6116, 400, 85, -62], sun: [4.08, 30.25] },
+  dusk: { at: [34.835, -131.5667, 796, 84, -65], sun: [7.77, 139.13] }, dunes: { at: [43.3027, 150.4379, 1970, 85.5, 12], sun: [1.79, -155] }, canyon: { at: [-1.8249, 52.8377, 7960, 85.8, -155.4], sun: [-.74, -13.17] },
   buttes: { at: [7.4691, 103.615, 846, 88.9, -3.7], sun: [4.08, 30.25] }, salt: { at: [-.6524, 128.4735, 441, 88.9, -49.1], sun: [3.78, 50.54] } };
 // On the site the page is given its own dress of the scene, with the scene itself in `view`: what the first does not know is asked of the second.
 const whole = v => !v.view ? v : new Proxy(v, { get(t, k) { const o = k in t ? t : t.view, f = o[k]; return typeof f === 'function' ? f.bind(o) : f; }, has: (t, k) => k in t || k in t.view });
@@ -156,7 +157,8 @@ window.GenesisFilms = async o => {
   }
   const green = () => at && PLACES[at.world.id]?.years && [at.view, at.view.view].find(v => v && v.verdure);      // the page hands over its own view, the scene's lies inside
   const grow = () => { const v = green(); if (v) v.verdure(at.world.id, years).catch(e => console.warn(e)); };
-  function buttons() {
+  function buttons(w) {      // w: the world the page fills its places for; on the way to it `at` is still the one before
+    if (w && w.id && (!at || w !== at.world)) return;
     const go = at && at.world.film && PLACES[at.world.id].go; if (!go) return; let e = row(); if (!e) { e = document.createElement('div'); at.spots.prepend(e); }
     for (const b of e.querySelectorAll('[data-film], .film-years')) b.remove();      // wonders of the ground may stand there already, or come later: these go first
     e.insertAdjacentHTML('afterbegin', go.map(([k, n]) => `<button type="button" data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false; if (green()) calendar(e);
@@ -173,7 +175,7 @@ window.GenesisFilms = async o => {
     // `v` is the view of the page, `world` the scene behind it.
     if (!at || !at.world.film) return; const v = whole(at.view), world = at.view.view || at.view, e = row(); if (e) for (const b of e.querySelectorAll('[data-film]')) b.setAttribute('aria-pressed', b.dataset.film === k);
     run++; if (k === 'white' || LOOK[k]) return three(k, v);
-    if (k === 'camp' || k === 'shore' || k === 'canyon') camp(k, v);
+    if (find(at.world.id).camp && (k === 'camp' || k === 'shore' || k === 'canyon')) camp(k, v);
     // The way there takes some ten seconds; the wave is then so far that one sees all of it and of the sea that draws back, and comes in a minute.
     if (k === 'wave') { const q = world.surge && world.surge(at.world.id, 9500, 10); if (q) v.go({ lat: q.lat, lon: q.lon, heading: q.heading, distance: 70, tilt: 88 }); }
     // To the bed of a hollow, seven metres from the first of the springs of examples/planet/Shoals.h.
@@ -193,11 +195,14 @@ window.GenesisFilms = async o => {
     if (k === 'giant') { v.sunOver(6, GIANT.lon - 87); v.go(GIANT); }
     if (k === 'noon') noon(v);
     // Tatooine: places of examples/planet/Vistas.h with the suns where the picture is best; a storm goes when another place is chosen.
-    const spot = SPOTS[k === 'dust' ? 'buttes' : k];
+    const spot = SPOTS[k];
     if (spot && at.world.id === 'film-tatooine') {
       const id = at.world.id, [lat, lon, distance, tilt, heading] = spot.at, q = ++trip; shone = v; if (v.sky) v.sky(null); if (v.sunOver) v.sunOver(...spot.sun); v.go({ lat, lon, distance, tilt, heading });
-      // A wish for a storm holds for the place under the camera: made on the way down, it would be forgotten.
-      if (k === 'dust' && v.sky) (async () => { for (let i = 0; i < 400; i++) { await new Promise(r => setTimeout(r, 500)); if (q !== trip || !at || at.world.id !== id) return; const s = v.state(); if (!s.flying && s.altitude < 5000 && v.weather && v.weather.choices.includes('dust')) { v.sky('dust'); return; } } })();
+      // A wish for a storm holds for the place under the camera: made on the way there, it would be forgotten. So it is made there, and made again until it has held for two seconds.
+      if (k === 'dust' && v.sky) (async () => { for (let i = 0, held = 0; i < 400 && held < 4; i++) {
+        await new Promise(r => setTimeout(r, 500)); if (q !== trip || !at || at.world.id !== id) return; const s = v.state(), w = v.weather;
+        if (s.flying || s.altitude > 5000 || Math.hypot(s.lat - lat, turn(s.lon - lon)) > .5 || !w || !w.choices.includes('dust')) held = 0; else if (w.chosen === 'dust') held++; else { held = 0; v.sky('dust'); }
+      } })();
     }
     // Arrakis: the light is put low, for dunes without shadows are flat. The storm is called when the camera has come: a chosen weather belongs to the place under the eye.
     if (k === 'dunes' && at.world.id === 'film-arrakis') v.go({ lat: 10, lon: -120, heading: 200, distance: 5000, tilt: 83, sun: [0, 166] });
