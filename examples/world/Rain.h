@@ -78,7 +78,7 @@ public:
     /// For the block of the air of the body at hand.
     float4 mist() const {
         using R=planet::WeatherRules; const bool dusty=now.dust>0, foggy=now.fog>now.dust;
-        const double loss=foggy ? R::thickFog(now.fog)*(1-gathered) : dusty ? R::thickDust(now.dust)*(clime.mars ? .35 : 1) : 0, tall=foggy ? 45 : 700;
+        const double loss=foggy ? R::thickFog(now.fog)*(1-gathered) : dusty ? R::thickDust(now.dust)*(clime.mars ? .35 : clime.veil) : 0, tall=foggy ? 45 : 700;
         return {float(loss),float(place_.ground),float(tall),float(1-.84*std::max(std::min(now.fall*2.,1.),now.fall>0 ? .7*now.cover : 0.))};
     }
     float4 falls() const {
