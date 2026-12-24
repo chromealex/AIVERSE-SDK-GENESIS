@@ -412,6 +412,7 @@ void main() {
     n=normalize(n);
     float high=dot(up,sun),nl=max(dot(n,sun),0.0),nv=max(dot(n,v),0.0),shade=px<200.0?sunShadeOff(v_pos,up,0.1):1.0,open=g_turn[1].w>0.5?min(form.w*2.008,1.0):1.0;
     vec3 c=base*(v_sun*mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,high)*shade+v_sky*airOn(dot(n,up),v_sun,v_sky,high)*open);
+    if(aLife.x>0.0)c+=lifeDark(high)*(1.0-min(form.w>0.504?1.0:lake*2.0,1.0))*(lifeTone(0.38+0.8*patches)*cover*trees*(0.040+0.060*patches)+lifeTone(0.62+1.3*patches)*(0.5+patches)*max(grass*0.45,trees)*(1.0-cover)*0.055);      // lifeGround() of `land`
 #ifdef WET
     float sea=g_misc.y>0.5?smoothstep(0.5,0.53,form.w+0.012)*step(lake,0.5):0.0,pond=smoothstep(0.46,0.54,lake)*(1.0-(g_season.x<1.5?smoothstep(0.45,0.60,year.x)*freezes:0.0));
     if(max(sea,pond)>0.0) {

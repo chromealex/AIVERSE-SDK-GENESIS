@@ -1838,7 +1838,7 @@ public:
             f.torch.pack(a.block.torch,[](float3 v) { return v; });
             const bool inYear=int(i)!=aged && !(era.on && !era.today); v.season=inYear ? years.map(int(i)) : gfx::TextureHandle{}; years.numbers(inYear ? int(i) : -1,v.year);
             a.block.season=inYear && int(i)==near ? years.here(near,planet::normalize(f.eye),d-b.radius-altitude) : float4{0,0,0,0}; if (int(i)==home_) underEye=a.block.season;
-            a.block.life={x.glows,1,float(std::fmod(seconds,3600.)),0};
+            if (x.glows>0) { const double lux=1.1e5*left.share; a.block.life={x.glows,float(lux/(lux+300)),float(std::fmod(seconds,3600.)),0}; } else a.block.life={}; if (herd && herd->body()==int(i)) herd->life=a.block.life;      // the glow of a wood is lost in some 300 lux
             if (wetter) a.block.season.x=std::max({a.block.season.x,float(rain->soaked.white),rain->soaked.wet>0 ? 1e-4f : 0.f});      // fresh snow lies as the old one does; shaders look at what is on a thing only when this is over zero
             if (b.look==Body::Hole || b.look==Body::Place) { x.seen=false; continue; }
             if (craft) { const auto& c=x.soil ? *x.soil : float3{b.color[0],b.color[1],b.color[2]}; craft->under(int(i),a.block,x.airy,c); }

@@ -292,7 +292,7 @@ void main(){
   float nl=dot(N,w_sun.xyz), k=max(nl,0.)*.80, back=(max(-nl,0.)*.55+.05+pow(max(dot(-V,w_sun.xyz),0.),4.)*.45)*pass*1.5; vec3 through=alb*mix(vec3(1.35,1.30,.42),vec3(1.2,.95,.55),dry);
   vec3 L_=alb*(vSun*k*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)*1.15+vec3(1.,.62,.32)*vAo.y*4.*(.62-.38*dot(N,up))*mix(.35,1.,ao))+through*(vSun*back*sh*mix(.4,1.,ao)+skyOn(-N,up,ao)*.35*pass);
   L_+=vSun*sh*shine(N,V,rough)*ao*mix(.45,.9,here)+mirrored(N,V,up,rough)*ao*.35;
-  float dark=lifeDark(mu); if(dark>0.) L_+=dark*(lifeTone(.12+.55*fract(own*3.7+age))*(.9*lifeDots(vec2(xm,ym)/11.+own*7.,1.,.34)+.10*clamp((shade-.55)*4.,0.,1.))+alb*lifeTone(.35)*.7*ao);
+  float dark=1.8*lifeDark(mu); if(dark>0.) L_+=dark*(lifeTone(.12+.55*fract(own*3.7+age))*(.9*lifeDots(vec2(xm,ym)/11.+own*7.,1.,.34)+.10*clamp((shade-.55)*4.,0.,1.))+alb*lifeTone(.35)*.7*ao);
   put(L_); }
 )";
     static constexpr const char* kStemFs=R"(
@@ -384,7 +384,7 @@ void main(){ float d=length(vP); fade(clamp((d_form.w-d)/(d_form.w*.22),0.,.9999
   if(kind==7) alb=mix(alb,vec3(dot(alb,vec3(.33)))*vec3(1.08,1.,.93),.5);
   float hue=fuzz(q*9.,31); vec3 crust=mix(vec3(.30,.33,.27),vec3(.42,.33,.10),smoothstep(.62,.70,hue)); alb=mix(alb,crust*(.55+.8*b),min(k.z,1.)*.8);
   float dust=smoothstep(.1,.8,dot(N,up))*.55+.22*smoothstep(.55,.2,k.w); alb=mix(alb,vec3(.30,.215,.14),clamp(dust,0.,.6)*(kind==4?.4:.8));
-  float rough=kind==6?.42:.86; put(alb*(vSun*max(nl,0.)*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)*1.3+vec3(1.,.62,.32)*vAo.y*.5*(.62-.38*dot(N,up))*mix(.35,1.,ao))+vSun*sh*shine(N,V,rough)*ao+mirrored(N,V,up,rough)*ao*.5+lifeDark(mu)*(lifeTone(.80+.2*hue)*veins*(.22+1.5*exp(-max(q.z,0.)*.35))+alb*lifeTone(.4)*.7)); }
+  float rough=kind==6?.42:.86; put(alb*(vSun*max(nl,0.)*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)*1.3+vec3(1.,.62,.32)*vAo.y*.5*(.62-.38*dot(N,up))*mix(.35,1.,ao))+vSun*sh*shine(N,V,rough)*ao+mirrored(N,V,up,rough)*ao*.5+1.8*lifeDark(mu)*(lifeTone(.80+.2*hue)*veins*(.22+1.5*exp(-max(q.z,0.)*.35))+alb*lifeTone(.4)*.7)); }
 )";
 };
 
