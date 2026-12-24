@@ -2699,11 +2699,15 @@
    "air": [
     {
      "gas": "H₂",
-     "share": 0.898
+     "share": 0.862
     },
     {
      "gas": "He",
-     "share": 0.102
+     "share": 0.1356
+    },
+    {
+     "gas": "CH₄",
+     "share": 0.0021
     }
    ],
    "layers": [
