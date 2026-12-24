@@ -52,16 +52,18 @@ multiplayer, bodies and world codes in both numeric modes, with 3000 rounds of d
 
 ## Windows
 
-[Platforms](../.github/workflows/platforms.yml) takes one platform or all. Two things break only the Windows build:
+[Platforms](../.github/workflows/platforms.yml) takes one platform or all, and only some tests when `targets` and `tests` are given. Three things break only on Windows:
 
 - A string over 16 380 bytes in one piece. The test `long_strings` finds it on any system; end the literal at a
   line break and start the next one, the compiler joins them.
 - Memory of the compiler. `examples/planet/Open.cpp` is compiled once for all the checks that open a planet
   (`planet_open`), and the heaviest files one at a time.
+- Lists inside a list. A test that kept names in `static constexpr std::initializer_list<...> of[]={{...},{...}}` fell there; plain arrays are safe.
 
 ## iPhone
 
 [iOS](../.github/workflows/ios.yml) (by hand) builds the living world for the simulator, runs its checks there and
 compares what they write with macOS byte by byte; then it compiles and links the same checks for a real iPhone.
+The SDK needs iOS 16.3 or newer (`std::to_chars` of numbers with a point).
 It says nothing about the picture, touch, memory, heat or frame rate of a phone. That takes a device and an Apple
 development team to sign the application.
