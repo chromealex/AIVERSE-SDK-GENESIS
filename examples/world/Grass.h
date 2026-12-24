@@ -289,7 +289,7 @@ vec3 blade(vec3 base,vec3 N,vec3 V,float tall,float pass,float shade,float open)
   vec3 round_=v_sun*mu*mix(v_soil,v_col,0.5)*(0.55-0.35*N.y)*mix(0.45*open,1.0,shade); vec3 among=v_sun*mu*open*(0.13+0.32*tall)*(0.8+0.2*N.y)*mix(vec3(1.0),vec3(1.15,1.15,0.7),0.6);
   vec3 c=base*(v_sun*shade*max(nl,0.0)*0.85*deep+v_sky*(0.45+0.55*tall)*(0.7+0.3*N.y)+among+round_*mix(0.6,1.0,tall))+glow*v_sun*shade*through*deep;
   c+=base*v_lamp*(0.45+0.55*tall)*deep;
-  if(aTorch.x>0.0) c+=base*(torchLight(v_pos*v_metre.x,N)*0.7+torchLight(v_pos*v_metre.x,V)*0.25)*deep*torchShade(v_pos,up); return c; }
+  if(aTorch.x>0.0) c+=base*(torchLight(v_pos*v_metre.x,N)*0.7+torchLight(v_pos*v_metre.x,V)*0.25)*deep*torchShade(v_pos,up)+base*torchBack(v_pos*v_metre.x,N)*deep; return c; }
 )";
     static constexpr const char* kFragment=R"(
 void main(){
