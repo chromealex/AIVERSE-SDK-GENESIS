@@ -7,11 +7,13 @@
 #include "Layer.h"
 #include "Shade.h"
 #include "engine/render/Shaders.h"
+#include <chrono>
 #include <functional>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace genesis::world {
@@ -24,7 +26,7 @@ public:
     Isles(std::function<void()> sun, std::function<const Air*(int)> air, std::function<void(int, std::vector<planet::Grove>)> wood, bool lean=false) : sun_(std::move(sun)), air_(std::move(air)), wood_(std::move(wood)), lean_(lean) {}
     const char* name() const override { return "isles"; }
     void set(int body, double radius, const planet::IslePlace& p, const float soil[3], const float rock[3]) {
-        body_=body; radius_=radius; place_=p; std::copy(soil,soil+3,soil_); std::copy(rock,rock+3,rock_); axis_=planet::isleFrame(p,{},radius); middle_=planet::direction(p.lat,p.lon)*(radius+p.floor+700); land_.emplace(p,radius); fixed_.clear(); cells_.clear(); ropes_.clear(); planted_.clear(); stale_=true;
+        body_=body; radius_=radius; place_=p; std::copy(soil,soil+3,soil_); std::copy(rock,rock+3,rock_); axis_=planet::isleFrame(p,{},radius); middle_=planet::direction(p.lat,p.lon)*(radius+p.floor+700); land_.emplace(p,radius); fixed_.clear(); cells_.clear(); ropes_.clear(); planted_.clear(); laid_.clear(); stale_=true;
         int crowd=-1; for (const auto& i:planet::islesOver(p)) fixed_.push_back({i,planet::isleFrame(p,i,radius),i.up,crowd}); gather();
     }
     int body() const { return body_; }
@@ -35,7 +37,7 @@ public:
     std::size_t bytes() const { std::size_t n=0; for (const auto& [k,b]:book_) { for (const auto& m:b->mesh) n+=m.bytes; n+=b->hung.bytes; } for (const auto& [k,q]:ropes_) n+=q.mesh.bytes; return n; }
     /// The wood that is on the planet now: groves are laid out for it once all backs are known, and again after it was away.
     std::function<const planet::Wood*()> kinds;
-    void replant() { planted_.clear(); stale_=true; }
+    void replant() { planted_.clear(); laid_.clear(); stale_=true; }
 
     bool init(gfx::Device& dev) override {
         if (!sheets(dev)) return false;
@@ -139,7 +141,7 @@ public:
             const double t=i.body->shape.drop(p+d*from,d,end-from); if (t>=0 && (best<0 || from+t<best)) best=std::max(from+t,.01); }
         return best;
     }
-    void rest(gfx::Device& dev, int body) override { if (body!=body_) return; draw_.clear(); needs_.clear(); empty(dev); cells_.clear(); stale_=true; }
+    void rest(gfx::Device& dev, int body) override { if (body!=body_) return; draw_.clear(); needs_.clear(); empty(dev); cells_.clear(); laid_.clear(); stale_=true; }
     void shutdown(gfx::Device& dev) override {
         empty(dev);
         for (auto* p:{&pipe_,&greenPipe_,&castPipe_,&castGreenPipe_,&waterPipe_,&mistPipe_,&bowPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* t:{&table_,&fog_}) { if (t->valid()) dev.destroyTexture(*t); *t={}; }
@@ -223,10 +225,16 @@ private:
     }
     /// The wood of the rocks near the eye. Groves that stay are the forest's to keep (Forest::guests).
     void plant(const Frame& f) {
+        const double room=std::clamp((f.seconds-pictured_)*80,1.5,150.); pictured_=f.seconds;      // ms, a twelfth of a picture
         const auto* w=kinds ? kinds() : nullptr; if (!w || f.seconds<planting_ || (planet::length(f.eye-stood_)<500 && planting_>0)) return; stood_=f.eye; planting_=f.seconds+1.5;
-        std::vector<std::uint64_t> want; std::vector<const One*> of; std::size_t great=0; for (const auto& d:draw_) { const auto& i=one_[d.isle]; if (d.distance>(lean_ ? 3500 : 7000)+i.body->size*3) continue; if (i.body->roof.empty()) continue; if (++great>(lean_ ? 60u : 220u)) break; want.push_back(i.name); of.push_back(&i); }
-        std::sort(want.begin(),want.end()); if (want==planted_) return; planted_=want;
-        std::vector<planet::Grove> g; for (const auto* i:of) { auto q=planet::isleGrove(i->body->shape,i->body->roof,i->body->ledge,i->frame,*w,{26,1,-1}); if (!q.trees.empty()) g.push_back(std::move(q)); } wood_(body_,std::move(g));
+        std::vector<const One*> of; std::size_t great=0; for (const auto& d:draw_) { const auto& i=one_[d.isle]; if (d.distance>(lean_ ? 3500 : 7000)+i.body->size*3) continue; if (i.body->roof.empty()) continue; if (++great>(lean_ ? 60u : 220u)) break; of.push_back(&i); }
+        // Laying out the wood of one rock takes up to a few milliseconds, and while they load new ones come in every picture: each is laid out once and kept, a few in a picture, the nearest first.
+        if (w!=laidFor_) { laid_.clear(); laidFor_=w; } const auto from=std::chrono::steady_clock::now(); bool all=true, any=false;
+        for (const auto* i:of) if (!laid_.contains(i->name)) { if (any && std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-from).count()>room) { all=false; break; } any=true; laid_.emplace(i->name,planet::isleGrove(i->body->shape,i->body->roof,i->body->ledge,i->frame,*w,{26,1,-1})); }
+        if (!all) { planting_=0; share_=std::min(share_,.99); if (f.seconds<handed_+.7 && f.seconds>=handed_) return; }      // the forest gets them in few lists: each takes the place of the one before
+        std::vector<planet::Grove> g; std::vector<std::uint64_t> now; for (const auto* i:of) if (const auto q=laid_.find(i->name); q!=laid_.end()) { now.push_back(i->name); if (!q->second.trees.empty()) g.push_back(q->second); }
+        std::sort(now.begin(),now.end()); if (now==planted_) return; planted_=std::move(now); handed_=f.seconds; wood_(body_,std::move(g));
+        if (laid_.size()>of.size()+300) { std::erase_if(laid_,[&](const auto& q) { return !std::binary_search(planted_.begin(),planted_.end(),q.first); }); }
     }
     /// Creepers between neighbours of one crowd near the eye, one pair in a frame.
     void creep(gfx::Device& dev, const Frame& f) {
@@ -271,7 +279,7 @@ private:
 
     std::function<void()> sun_; std::function<const Air*(int)> air_; std::function<void(int, std::vector<planet::Grove>)> wood_; bool lean_=false, stale_=false; int body_=-1; double radius_=1, share_=1; planet::IslePlace place_; planet::IsleFrame axis_; Vec middle_; float soil_[3]{}, rock_[3]{}; std::string error_;
     std::optional<planet::IsleLand> land_; std::map<std::array<int,3>,std::unique_ptr<Body>> book_; std::unordered_map<std::uint64_t,Cell> cells_; std::vector<planet::Stand> fixed_; std::unordered_map<std::uint64_t,std::size_t> where_;
-    std::map<std::pair<std::uint64_t,std::uint64_t>,Rope> ropes_; std::vector<std::uint64_t> planted_; Vec asked_, stood_; double far_=0, planting_=0, creeping_=0;
+    std::map<std::pair<std::uint64_t,std::uint64_t>,Rope> ropes_; std::vector<std::uint64_t> planted_; std::unordered_map<std::uint64_t,planet::Grove> laid_; const planet::Wood* laidFor_=nullptr; double handed_=-1, pictured_=0; Vec asked_, stood_; double far_=0, planting_=0, creeping_=0;
     std::vector<One> one_; std::vector<Drawn> draw_, near_; std::vector<Row> rows_; std::vector<Batch> batch_; std::size_t batches_=0; unsigned turn_=0; std::vector<Want> needs_; CastLog log_;
     gfx::TextureHandle table_, fog_; gfx::ShaderHandle shader_, green_, cast_, castGreen_, water_, mist_, bow_; gfx::PipelineHandle pipe_, greenPipe_, castPipe_, castGreenPipe_, waterPipe_, mistPipe_, bowPipe_;
 

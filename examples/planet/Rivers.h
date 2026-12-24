@@ -57,6 +57,8 @@ struct Rivers : Waves {
     /// How deep a stream `half` metres to each side is where it is deepest: a brook to the knee, a river of a hundred metres two men.
     static double depth(double half) { return std::clamp(.21*std::sqrt(half),.18,3.2); }
 
+    /// Where a river has shrunk to nothing its bed has given way to the land.
+    static double begins(double full) { return ramp(.03,.40,full); }
     /// One stream in a bed that reaches `half` metres to each side of the line. `full`: how much of the river is left, 0..1; towards its ends it is but a brook.
     /// `calm`: 0 a mountain stream among gravel, 1 a slow river of the plain that fills its bed, sand inside its bends, steep green banks outside.
     static Bed stream(const Guide& g, double x, double y, double half, double full, std::uint32_t s, double step, double calm=0) {
@@ -78,7 +80,7 @@ struct Rivers : Waves {
         h+=(.075*fine(x,y,4.3,s+167,step)+.034*fine(x,y,1.7,s+168,step)+.016*fine(x,y,.62,s+169,step)+.007*fine(x,y,.21,s+170,step))*(.35+.65*still);
         // The bank, where the bed ends: slumped here, steep there, never a line.
         const double torn=(.13*wave(x,y,half*1.9,s+171)+.05*fine(x,y,half*.6,s+172,step))*half+.9*fine(x,y,9,s+173,step)+.35*fine(x,y,2.8,s+174,step)+.12*fine(x,y,.9,s+175,step), out=(far-1)*half+torn;
-        o.inside=1-ramp(-1.2-half*.05*(1-outer),2.5+half*.55*(1-outer)+step,out); o.height=h;
+        o.inside=begins(full)*(1-ramp(-1.2-half*.05*(1-outer),2.5+half*.55*(1-outer)+step,out)); o.height=h;
         o.washed=ramp(1.05,.35,h+.16*fine(x,y,7,s+176,step)+.09*fine(x,y,1.9,s+177,step))*o.inside; o.gravel=o.inside*ramp(1.6,.5,h)*(1-.6*outer*ramp(0,.5,h)); o.sand=calm;
         o.run=h<.1 ? mix(.45,1,std::max(thin,ramp(.5,.0,d/b)))*ramp(1.15,.7,d/b) : 0; o.rx=g.rx; o.ry=g.ry; o.riffle=thin*ramp(-deep*1.3,-.05,h)*ramp(.10,-.02,h);
         return o;
@@ -88,7 +90,7 @@ struct Rivers : Waves {
     static Bed arms(double a, double b, double half, double full, std::uint32_t s, double step) {
         Bed o; const double torn=.55*half*wave(a,0,1300,s+121)+.13*half*wave(a,b,150,s+122)+5*fine(a,b,38,s+123,step)+1.6*fine(a,b,9,s+124,step)+.5*fine(a,b,2.7,s+125,step), out=std::fabs(b)-half-torn;
         if (out>70 || full<=0) return o;
-        o.inside=1-ramp(-10,34,out); double h=1e9, run=0, lean=0, wide=1, thin=0;
+        o.inside=begins(full)*(1-ramp(-10,34,out)); double h=1e9, run=0, lean=0, wide=1, thin=0;
         for (int k=0;k<9;++k) {
             const std::uint32_t q=hash(k,13,s); const auto part=[&](int n) { return ((q>>(n*6))&63)/63.; }; const bool main=k<2;
             const double own=main ? 8+6*part(4) : k<5 ? 3+3.5*part(4) : 1.3+1.6*part(4); if (!main && step>own*2.2) continue; if (step>own*7) continue;
