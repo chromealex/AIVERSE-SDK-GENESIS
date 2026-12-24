@@ -18,6 +18,8 @@ import urllib.request
 import zlib
 from pathlib import Path
 
+import without
+
 HOME = "https://chromealex.github.io/AIVERSE-SDK-GENESIS/"
 RAW = "https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/"
 FONT = "https://fonts.googleapis.com/css2?family=Geologica:wght@100..900&display=swap"
@@ -177,6 +179,7 @@ def main():
     page = (out / "toi-715b" / "index.html").read_text(encoding="utf-8")
     page = re.sub(r"https://fonts\.googleapis\.com/css2\?family=Geologica[^\"']*", "../fonts/geologica.css", page)
     (out / "toi-715b" / "index.html").write_text(page, encoding="utf-8")
+    without.remove(out)
     loose = [f for f in out.rglob("*") if f.is_file() and out / "far" not in f.parents and f.suffix in (".js", ".json", ".css", ".html", ".csv", ".svg", ".glb", ".wasm", ".bin")]
     with cf.ThreadPoolExecutor() as pool:
         print("packed away", round(sum(pool.map(press, loose)) / 1e6), "MB")

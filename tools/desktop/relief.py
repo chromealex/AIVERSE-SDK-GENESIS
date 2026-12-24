@@ -82,6 +82,52 @@ def join(parts, out, take=False):
         print(out.name, len(order), "tiles,", round(f.tell() / 1e6), "MB")
 
 
+def table(b):
+    n = int(np.frombuffer(b[-8:-4], "<u4")[0])
+    end = len(b) - 8 - 17 * n
+    return [np.frombuffer(b[end + a * n:end + z * n], k) for a, z, k in ((0, 4, "<u4"), (4, 12, "<u8"), (12, 16, "<u4"), (16, 17, "u1"))]
+
+
+def rewrite(b, keep, new):
+    """The tiles `keep` of the mapped file `b` as a file of their own."""
+    key, at, size, mark = table(b)
+    keep = keep[np.argsort(at[keep])]
+    end, place = 0, np.zeros(len(keep), "<u8")
+    with open(new, "wb") as f:
+        for j, i in enumerate(keep.tolist()):
+            a, m = int(at[i]), int(size[i])
+            f.write(b[a - 17:a + m])
+            place[j] = end + 17
+            end += 17 + m
+        o = np.argsort(key[keep], kind="stable")
+        for c in (key[keep][o], place[o], size[keep][o], mark[keep][o]):
+            f.write(c.tobytes())
+        f.write(np.uint32(len(keep)).tobytes() + b"RLF2")
+
+
+def trim(old, new, lat=60, rms=2, worst=15):
+    """`old` without the tiles of zoom 11 beyond `lat` degrees that zoom 10 tells as well: it is off by less than `rms` metres, nowhere by `worst`.
+    A point of zoom 10 is 76 m at 60 degrees and 52 m at 70. Tiles that finer ones stand on stay."""
+    b = np.memmap(old, mode="r")
+    key = table(b)[0]
+    z, x, y = key >> 28, key >> 14 & 16383, key & 16383
+    edge = (.5 - math.asinh(math.tan(math.radians(lat))) / math.pi / 2) * 2048
+    base = np.unique(np.concatenate([(x[z == q] >> q - 11) << 14 | y[z == q] >> q - 11 for q in range(12, 15)]))
+    may = np.flatnonzero((z == 11) & (y + 1 <= edge) & ~np.isin(x << 14 | y, base))
+    bare = Path(str(new) + ".bare")
+    rewrite(b, np.setdiff1d(np.arange(len(key)), may), bare)
+
+    tool = Path(str(new) + ".loss")
+    subprocess.run(["c++", "-std=c++20", "-O3", "-ffp-contract=off", Path(__file__).with_name("loss.cpp"), "-lpthread", "-o", tool], check=True)
+    said = subprocess.run([tool, old, bare], input="".join("%d %d\n" % t for t in zip(x[may].tolist(), y[may].tolist())), capture_output=True, text=True, check=True).stdout
+    off = np.array(said.split(), np.float32).reshape(-1, 4)
+    drop = may[(off[:, 2] < rms) & (off[:, 3] < worst)]
+    tool.unlink()
+    bare.unlink()
+    rewrite(b, np.setdiff1d(np.arange(len(key)), drop), new)
+    print(len(drop), "of", len(may), "tiles left out,", round((Path(old).stat().st_size - Path(new).stat().st_size) / 1e6), "MB")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("work", type=Path)
