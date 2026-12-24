@@ -92,7 +92,7 @@ struct Scree {
             const Vec dir=folded ? ups[at(i,j)] : t.at(place.u,place.v), up=normalize(cross(point(i+1,j)-point(i,j),point(i,j+1)-point(i,j)));
             const double lean=dot(up,dir);
             // Loose stones roll off what is steeper than their angle of repose, save on the walls of a body that hardly pulls.
-            if (!lies(lean,R,d)) continue;
+            if (!lies(lean,R,d) || s.swept(dir,r)) continue;
             const bool flat=slabby && d.next()<.6;
             const auto kind=std::uint8_t(flat ? kFlat+d.next()*7.99 : nodule ? d.next()*7.99 : cobbles>0 ? round(d.next()) : d.next()*(kFlat-.01));      // the first eight models are round
             const double tall=Scree::tall(kind);              // at least this much of its radius stands over its foot

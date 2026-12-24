@@ -9,6 +9,7 @@
 #include "Rock.h"
 #include "Scars.h"
 #include "Seabed.h"
+#include "Verdure.h"
 #include "Vistas.h"
 #include "Volcanoes.h"
 #include <algorithm>
@@ -46,9 +47,10 @@ CrustKind crustOf(std::string_view name, double craters) {
     return c;
 }
 /// A planet nobody has seen gets places of its own (Vistas.h).
-std::unique_ptr<Surface> composed(std::unique_ptr<Ground> g) {
-    if (!Vistas::suits(g->planet())) return g;
-    const Ground& own=*g; return std::make_unique<Vistas>(std::move(g),own);
+/// Where people have a camp, life spreads from it (Verdure.h).
+std::unique_ptr<Surface> composed(std::unique_ptr<Ground> g, const Json& of) {
+    const Ground& own=*g; std::unique_ptr<Surface> land=std::move(g); if (Vistas::suits(own.planet())) land=std::make_unique<Vistas>(std::move(land),own);
+    return of.has("camp.lat") ? Verdure::over(std::move(land),of.number("camp.lat"),of.number("camp.lon"),own.planet().rainMm) : std::move(land);
 }
 } // namespace
 
@@ -102,7 +104,7 @@ std::unique_ptr<Surface> open(Maps m) {
     if (!f.whole()) return nullptr;
     if (!l.sea) {
         auto dry=std::make_unique<Ground>(l,std::move(f)); const bool plain=l.icy || dry->slabby();
-        auto land=Vented::over(composed(std::move(dry)),g.word("name"));
+        auto land=Vented::over(composed(std::move(dry),g),g.word("name"));
         if (plain) return land;
         return std::make_unique<Drifts>(std::move(land),l.pressurePa>100);
     }
@@ -110,7 +112,7 @@ std::unique_ptr<Surface> open(Maps m) {
     s.seed=std::uint32_t(std::uint64_t(double(l.seed))%100003); s.coldC=l.coldC; s.hotC=l.hotC; s.rock={l.rock.r,l.rock.g,l.rock.b}; s.width=f.width/2;
     if (l.earth) s.reefY=.5;
     for (std::size_t i=0;i<f.life.size();i+=3) { s.warmth.push_back(f.ground[i+1]); s.ice.push_back(f.life[i+2]); }
-    std::unique_ptr<Surface> ground=composed(std::make_unique<Ground>(l,std::move(f)));
+    std::unique_ptr<Surface> ground=composed(std::make_unique<Ground>(l,std::move(f)),g);
     if (l.earth) ground=std::make_unique<Patches>(std::make_unique<Graded>(std::make_unique<Scars>(std::move(ground))),earthPatches());
     const auto own=l.earth ? std::vector<Volcano>() : Volcanoes::imagine(*ground,s.seed,90);
     const bool earth=l.earth;

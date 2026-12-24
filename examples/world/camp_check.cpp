@@ -21,7 +21,7 @@ int main() {
     }
     must(triangles<120000 && bytes<9000000,"weight");
     // Rounds of the things do not meet; a lamp or a mast may stand close to a wall.
-    for (double turn:{0.,37.}) for (double south:{-1.,1.}) {
+    for (double turn:{0.,37.,275.}) for (double south:{-1.,1.}) {
         const auto s=camp::plan(turn,south); must(s.size()==38,"how many");
         for (std::size_t i=0;i<s.size();++i) for (std::size_t j=0;j<i;++j) {      // two boxes on the plane, the axis that parts them
             bool apart=false; const std::size_t of[2]{i,j};

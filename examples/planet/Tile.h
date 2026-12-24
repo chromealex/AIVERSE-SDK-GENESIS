@@ -143,6 +143,8 @@ public:
     /// The air is thick enough to carry sand and dust: stones differ from the dust round them.
     /// Loose stones here are rounded, ground by a stream, and none has a larger radius than this, metres; 0: broken rock of any size.
     virtual double cobbles() const { return under() ? under()->cobbles() : 0; }
+    /// People keep this place clear: no loose stone of radius r lies here (Verdure.h).
+    virtual bool swept(Vec d, double r) const { return under() && under()->swept(d,r); }
     virtual bool windy() const { return under() && under()->windy(); }
     virtual Climate climate(Vec direction) const { return under() ? under()->climate(direction) : Climate{}; }
     /// The trees of the planet, Wood.h; null where none grow.

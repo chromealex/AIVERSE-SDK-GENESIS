@@ -755,6 +755,10 @@ void main() {
             }
         }
     }
+    /// The same for all that is drawn within `metres` of a place.
+    void renewRound(int body, Vec dir, double R, double metres, double coarsest) {
+        for (auto& [k,n]:nodes) if (k.body==body && n.ready && k.level>0) if (const planet::Tile t{k.face,k.level,k.x,k.y}; t.side(R)/kGrid<=coarsest && planet::length(t.at(.5,.5)-dir)*R<metres+t.side(R)*.8) { n.stale=true; n.asked=-1; }
+    }
     bool has(int body) const { for (int f=0;f<6;++f) { const auto i=nodes.find({body,f,0,0,0}); if (i==nodes.end() || !i->second.ready) return false; } return true; }
     /// The six faces of a body that is not in the picture yet: where a flight goes.
     void expect(int body) {

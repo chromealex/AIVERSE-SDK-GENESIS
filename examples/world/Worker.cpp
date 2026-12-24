@@ -20,6 +20,7 @@
 #include "../planet/Seabed.h"
 #include "../planet/Scree.h"
 #include "../planet/Tiles.h"
+#include "../planet/Verdure.h"
 #include "../planet/Vistas.h"
 #include "../planet/Wood.h"
 #include <algorithm>
@@ -262,6 +263,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_vistas(int body, int count) {
     }
     words+="]"; return words.c_str();
 }
+/// The years since people landed on a body with a camp (planet/Verdure.h): what is filled from now on is as green as that.
+EMSCRIPTEN_KEEPALIVE void world_verdure(int body, double years) { if (const auto* v=planet::verdureOf(bodies[std::size_t(body)].get())) v->years(years); }
 EMSCRIPTEN_KEEPALIVE int world_sheet_size() { return int(sizeof(world::Sheet)); }
 EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int level, int x, int y) {
     const auto& s=*bodies[std::size_t(body)];

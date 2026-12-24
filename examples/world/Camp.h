@@ -154,7 +154,7 @@ float many(vec2 p){ return speck(p)*.5+speck(p*2.1+7.)*.3+speck(p*4.3+3.)*.2; }
 // A thin line every `step` metres, w wide, and none where it is thinner than a dot.
 float line(float x,float step,float w,float foot){ float d=abs(fract(x/step+.5)-.5)*step, a=max(foot,w); return smoothstep(a,a*.35,d)*min(w/a,1.); }
 void main(){
-  int s=int(v_stuff+.5); vec3 up=normalize(cAt.xyz*cAt.w+aEye.xyz), v=-normalize(v_pos), face=normalize(cross(dFdx(v_pos),dFdy(v_pos))), n=normalize(v_n);
+  int s=int(v_stuff+.5); vec3 up=normalize(cAt.xyz*cAt.w+aEye.xyz), v=-normalize(v_pos), n=normalize(v_n), skew=cross(dFdx(v_pos)*cAt.w*256.,dFdy(v_pos)*cAt.w*256.), face=dot(skew,skew)>1e-24?normalize(skew):n;      // in metres: squares of scene units are too small for a float
   if(dot(face,v)<0.) face=-face; if(dot(n,face)<0.) n=-n;
   float foot=length(v_pos)*cAt.w*cMore.x, mu=dot(up,aTo.xyz), night=smoothstep(.06,-.06,mu), gloss=v_c.a, metal=s==5?1.:0., rough=mix(.75,.25,gloss), deep=1., thin=0.; vec3 base=v_c.rgb; vec2 q=v_uv;
   vec3 side=normalize(cross(abs(dot(n,up))>.95?cAhead.xyz:up,n)), along=cross(n,side); vec2 b=vec2(0.);
