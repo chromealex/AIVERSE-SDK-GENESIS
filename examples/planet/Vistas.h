@@ -435,7 +435,7 @@ private:
     }
     /// Metres outwards from the rim of a caldera.
     static double brim(const Vista& v, double x, double y) {
-        const double r=std::hypot(x,y)+1e-3, a=x/r, b=y/r; return r-v.wide*(1+.21*wave(a*1.5,b*1.5+9,1,v.seed+61)+.09*wave(a*3.4+5,b*3.4,1,v.seed+60)+.03*wave(a*6,b*6,1,v.seed+62));
+        const double r=std::hypot(x,y)+1e-3, a=x/r, b=y/r; return r-v.wide*(1+.30*(b*b-.45)+.10*double(v.seed%3u)*a*b+.34*wave(a*1.5,b*1.5+9,1,v.seed+61)+.15*wave(a*3.4+5,b*3.4,1,v.seed+60)+.03*wave(a*6,b*6,1,v.seed+62));
     }
     /// Metres back from the edge of the tableland over an amphitheatre of pinnacles, plus on top.
     static double lip(const Vista& v, double x, double y) { return bowl(v,x,y)-v.wide*2.1+ramp(700,3500,std::fabs(y))*2600*wave(x,y,5600,v.seed+90)+ramp(500,1800,std::fabs(y))*900*wave(x,y,2300,v.seed+87)+390*wave(x,y,1600,v.seed+91)+130*wave(x,y,480,v.seed+92); }
@@ -471,7 +471,7 @@ private:
     void shape(const Vista& v, double x, double y, double step, Form& f) const {
         // No place has a rim of its own. How far it goes differs from side to side, by lobes and bays of every size, and so does the way it runs out.
         const double q=std::hypot(x,y)/v.reach; if (q>=.995) { f.own=0; return; }
-        const bool runs=v.kind==Vista::Canyon || v.kind==Vista::Loops || v.kind==Vista::Braids; const double loose=ramp(.26,.62,q)*(runs ? mix(.25,1,std::fabs(y)/(q*v.reach+1)) : v.ice.empty() ? 1 : .55), ragged=wave(x,y,v.reach*.78,v.seed+1)+.55*wave(x,y,v.reach*.31,v.seed+3)+.14*wave(x,y,v.reach*.12,v.seed+4)+.05*wave(x,y,v.reach*.045,v.seed+6);
+        const bool runs=v.kind==Vista::Canyon || v.kind==Vista::Loops || v.kind==Vista::Braids; const double loose=ramp(.26,.62,q)*(runs || v.kind==Vista::Buttes || v.kind==Vista::Towers || v.kind==Vista::Bay ? .35 : v.ice.empty() ? 1 : .85), ragged=wave(x,y,v.reach*.78,v.seed+1)+.55*wave(x,y,v.reach*.31,v.seed+3)+.14*wave(x,y,v.reach*.12,v.seed+4)+.05*wave(x,y,v.reach*.045,v.seed+6);
         const double out=q+loose*(.13+.50*ragged), width=.52+.30*wave(x,y,v.reach*.55,v.seed+10); f.own=ramp(.97,.97-width,out)*ramp(.99,.88,q);
         if (f.own<=0) return;
         const double land=f.h, plain=v.plain(x,y); f.lift=land-plain;
@@ -594,10 +594,12 @@ private:
     void canyon(const Vista& v, double x, double y, double step, Form& f) const {
         const bool loops=v.kind==Vista::Loops, dead=ground_.planet().pressurePa<2000; const double l=loops ? 2300 : 9000, way=river(x,y,l,loops ? 1.35 : .5,v.seed), d=std::fabs(way);
         // Towards its ends it is younger: shallow, narrow, at last a groove in the plain.
-        const double grown=std::min(ramp(.05,.95,f.own),ramp(.97,.42,std::fabs(x)/v.reach+.10*wave(x,y,5000,v.seed+17))), wide=v.wide*mix(.22,1,grown);
+        const double grown=std::min(ramp(.05,.95,f.own),ramp(.97,.42,std::fabs(x)/v.reach+.10*wave(x,y,5000,v.seed+17))); double wide=v.wide*mix(.22,1,grown);
         const double half=(loops ? 45 : 60)*mix(.4,1,grown); double t=(d-half)/wide+.16*wave(x,y,v.wide*.8,v.seed+41)*ramp(0,.4,d/wide)+rough(x,y,v.wide*.28,5,.52,v.seed+42,step)*(loops ? .06 : .05);
         if (!loops && !dead) {                                   // side valleys, deep where they meet the river
             const double a=std::fabs(wave(x,y,3600,v.seed+43)+.35*wave(x,y,1300,v.seed+44)), b=std::fabs(wave(x,y,1500,v.seed+45));
+            // Some run far back into the land, some hardly begin, not alike on the two sides.
+            const double run=1+ramp(4000,9000,std::hypot(x,y))*std::clamp(1.5*wave(x,y+(way>0 ? 4e4 : 0),5600,v.seed+18)+.15,-.55,1.1); wide*=run;
             t=std::min(t,std::min(a*3.1+d/(wide*3.4)+.05,b*2.6+d/(wide*1.7)+.12));
         }
         // The edge itself: floods have bitten into it, and the land behind it is worn into low swells and steps, not planed.
@@ -747,7 +749,7 @@ private:
     }
     // The floor of a lake that is gone: a crust of salt, broken into plates by its own growth, their rims pushed up; brown clay towards the shore.
     void playa(const Vista& v, double x, double y, double step, Form& f) const {
-        const double shore=std::hypot(x*.92,y)-v.wide*(1+.38*wave(x,y,6400,v.seed+141)+.13*wave(x,y,2100,v.seed+142)+.05*wave(x,y,800,v.seed+144))-60*wave(x,y,380,v.seed+143)*seen(380,step), floor=v.base-9;
+        const double shore=std::hypot(x*.92,y)-v.wide*(1+.38*wave(x,y,6400,v.seed+141)+.13*wave(x,y,2100,v.seed+142)+.10*wave(x,y,800,v.seed+144)+.04*wave(x,y,290,v.seed+139))-60*wave(x,y,380,v.seed+143)*seen(380,step), floor=v.base-9;
         const double land=f.h; f.h=mix(floor,std::max(land,floor+.6),ramp(0,1500,shore)); f.wood=0; f.meadow=0;
         if (shore>300) buttes(v,x,y,step,f);
         const double in=ramp(260,-420,shore); f.tint=std::max({in,ramp(700+500*wave(x,y,900,v.seed+140),0,shore),shore>300 ? f.tint : 0.}); if (in<=0) return;
