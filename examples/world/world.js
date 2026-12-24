@@ -1166,6 +1166,8 @@ async function mount(canvas, o) {
     spotted() { const n = (this.placed || []).length; if (!n) return []; const p = M._world_spotted() >> 2, out = []; for (let i = 0; i < n; i++) { const [x, y, strength, metres] = M.HEAPF32.subarray(p + i * 4, p + i * 4 + 4); if (strength > .05) out.push({ i, x, y, strength, metres }); } return out; },
     /// The place {lat, lon} of a body over which another one of its system stands now: a moon in the sky is looked for from there. Null: one of them is not in the scene.
     facing(id, other) { const a = names.indexOf(id), b = names.indexOf(other); if (a < 0 || b < 0) return null; const p = M._world_facing(a, b) >> 3; return { lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1] }; },
+    /// The share 0..1 of the star's disc that no planet or moon of its system covers at the place `at` {lat, lon}, were the star over `sun` [lat, lon]; without `sun`, where it stands now.
+    free(id, at, sun) { const i = names.indexOf(id); if (i < 0 || !M._world_free) return 1; const s = sun || (q => q ? [q.lat, q.lon] : [0, 0])(this.suns(id)[0]); return M._world_free(i, s[0], s[1], at.lat, at.lon); },
     /// Puts the star over a place of the body the camera is at: only its light and its disc move, orbits keep the true time. null: back.
     /// During a walk the Sun is the walk's own: what the page asks of it meanwhile (a chapter that glides somewhere else) is kept and comes after it.
     sunOver(lat, lon, own = false) { if (this.strolled && !own) { this.strolled.stood = lat === null ? null : { lat, lon }; return this; } if (lat === null) M._world_season(-1); M._world_sun(lat === null ? 0 : 1, lat || 0, lon || 0); return this; },
