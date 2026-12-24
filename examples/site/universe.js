@@ -1,4 +1,4 @@
-// The history of the Universe: from a point in the dark to the Earth of today, one flight without a cut, as a film that can be stopped, turned and looked at.
+// The history of the Universe: from a point in the dark to the Earth of today, one flight without a cut, as a video: it plays, stops and is wound to any moment; the camera goes its own way.
 // Sound: universe-sound.js. The black screen with the first words is put up by explore.js at the press, before this file is there.
 //
 //   await GenesisUniverse.open(second)   the mode stands over the whole main screen; close() gives the scene back as it was
@@ -9,12 +9,12 @@
 (() => {
 'use strict';
 const T = window.T, V = window.GENESIS_V || '', C = window.GenesisCosmos, box = document.querySelector('#top'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const sound = window.GenesisUniverseSound, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), icon = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const sound = window.GenesisUniverseSound, voice = window.GenesisUniverseVoice, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), icon = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
 // ---- the chapters: [years since the beginning, where the picture comes from, title, text] ------------------------
 const YEAR = 3.15576e7, FROM = { measured: () => T('измерено'), model: () => T('рассчитано'), drawn: () => T('условно') };
 const CHAPTERS = [
-  [0, 'drawn', () => [T('Большой взрыв'), T('Так начало обычно рисуют: точка и вспышка в темноте. На деле посмотреть со стороны было неоткуда: пространство расширялось сразу везде.')]],
+  [0, 'drawn', () => [T('Большой взрыв'), T('Белая дыра здесь образ: чёрная дыра наоборот, из неё всё только вырывается. Было ли так, наука не знает, и места у начала не было: пространство расширялось сразу везде.')]],
   [1e-32 / YEAR, 'drawn', () => [T('Первое мгновение'), T('Плотно и горячо было повсюду, и расширялось само пространство. Самое начало науке пока неизвестно.')]],
   [1e-6 / YEAR, 'model', () => [T('Рождаются частицы'), T('Вселенная остывает, и из раскалённой смеси собираются протоны и нейтроны.')]],
   [120 / YEAR, 'model', () => [T('Первые ядра'), T('За несколько минут четверть вещества стала гелием. Остальное почти целиком осталось водородом.')]],
@@ -24,7 +24,7 @@ const CHAPTERS = [
   [1.3e8, 'model', () => [T('Первые звёзды'), T('Они загораются в самых плотных местах. Точное время пока неизвестно: примерно от 100 до 200 млн лет.')]],
   [3.5e8, 'model', () => [T('Первые галактики'), T('Самые ранние из них уже видны телескопу «Джеймс Уэбб».')]],
   [1.3e9, 'model', () => [T('Космическая паутина'), T('Тяготение вытянуло вещество в нити, а на их пересечениях собрались галактики.')]],
-  [3.45e9, 'drawn', () => [T('Растёт Млечный Путь'), T('Наша Галактика притягивает малых соседок и вплетает их звёзды в себя.')]],
+  [2.6e9, 'drawn', () => [T('Растёт Млечный Путь'), T('Наша Галактика притягивает малых соседок и вплетает их звёзды в себя.')]],
   [4.1e9, 'drawn', () => [T('Большое столкновение'), T('Около 10 млрд лет назад в неё упала крупная галактика. Её звёзды до сих пор летают вокруг нас, их нашёл телескоп «Гайя».')]],
   [6e9, 'drawn', () => [T('Спокойный диск'), T('Газ улёгся в тонкий диск, и в нём закрутились рукава. Рождаются поколения звёзд, а с ними железо, кислород и углерод.')]],
   [9.02e9, 'drawn', () => [T('Внутрь Галактики'), T('Летим туда, где появится Солнце: примерно на полпути от центра Галактики к её краю.')]],
@@ -32,20 +32,20 @@ const CHAPTERS = [
   [C.BIRTH - 1.8e6, 'drawn', () => [T('Родилось Солнце'), T('Это случилось 4,57 млрд лет назад: середина облака сжалась и раскалилась, и в ней загорелась звезда.')]],
   [C.BIRTH + 1.5e6, 'drawn', () => [T('Диск вокруг Солнца'), T('Остатки облака закрутились в диск из газа и пыли. Из него соберутся планеты. Их размеры и расстояния здесь условны.')]],
   [C.at(C.SUN + 12.2), 'drawn', () => [T('Рождается Юпитер'), T('Он успел первым: собрал большое ядро и стянул на себя газ, пока тот не рассеялся.')]],
-  [C.at(C.SUN + 17.8), 'drawn', () => [T('Рождаются спутники Юпитера'), T('Вокруг планеты закрутился свой диск из газа и пыли, и в нём собрались Ио, Европа, Ганимед и Каллисто.')]],
+  [C.at(C.SUN + 18.2), 'drawn', () => [T('Рождаются спутники Юпитера'), T('Вокруг планеты крутится свой диск из газа и пыли. Комки в нём сталкиваются и растут, а где прошёл спутник, остаётся пустая дорожка.')]],
   [C.at(C.SUN + 26.8), 'drawn', () => [T('Рождается Сатурн'), T('Тоже газовый гигант. Когда появились его кольца, точно не известно.')]],
-  [C.at(C.SUN + 32), 'drawn', () => [T('Рождается Титан'), T('Спутники Сатурна собрались в таком же диске. Самый большой из них, Титан, окутан плотной атмосферой.')]],
+  [C.at(C.SUN + 32.6), 'drawn', () => [T('Рождается Титан'), T('Спутники Сатурна собрались в таком же диске. Самый большой из них, Титан, окутан плотной атмосферой.')]],
   [C.at(C.SUN + 38.8), 'drawn', () => [T('Рождается Уран'), T('Дальше от Солнца холодно, поэтому в нём много льдов. Газа ему досталось мало.')]],
   [C.at(C.SUN + 43.9), 'drawn', () => [T('Рождается Нептун'), T('Последний из гигантов. Возможно, он родился ближе к Солнцу и отошёл позже.')]],
   [C.at(C.SUN + 49.6), 'drawn', () => [T('Нептун захватывает Тритон'), T('Тритон обращается навстречу вращению планеты, поэтому он, скорее всего, пришёл со стороны. Возможно, у него была пара, которая улетела.')]],
   [C.at(C.SUN + 57.8), 'drawn', () => [T('Рождается Марс'), T('Рядом с Солнцем планеты собираются из камня и железа. Марс вырос быстро и остался небольшим.')]],
-  [C.at(C.SUN + 63.8), 'drawn', () => [T('Спутники Марса'), T('Откуда взялись Фобос и Деймос, неизвестно. Здесь они собираются из обломков удара, но это могут быть и захваченные астероиды.')]],
+  [C.at(C.SUN + C.MARS - 1), 'drawn', () => [T('Спутники Марса'), T('Откуда взялись Фобос и Деймос, неизвестно. Здесь в Марс врезается крупное тело, и они собираются из обломков. Но это могут быть и захваченные астероиды.')]],
   [C.at(C.SUN + 69.2), 'drawn', () => [T('Рождается Меркурий'), T('Самая маленькая планета, почти вся из железа. Сюда долетали только самые тугоплавкие крупинки.')]],
   [C.at(C.SUN + 74.8), 'drawn', () => [T('Рождается Венера'), T('Почти двойник Земли по размеру. Она растёт от удара к удару.')]],
   [C.at(C.SUN + 80.2), 'drawn', () => [T('Рождается Земля'), T('Десятки миллионов лет на неё падают тела размером с Луну и Марс. От ударов она плавится.')]],
-  [C.at(C.SUN + 87.4), 'drawn', () => [T('Удар, из которого вышла Луна'), T('В Землю врезалось тело размером с Марс. Из обломков на орбите собралась Луна.')]],
-  [C.at(C.SUN + 91.4), 'drawn', () => [T('Собирается Луна'), T('Обломки удара закружились вокруг Земли, и из них сложилась Луна. Расчёты дают на это от нескольких часов до десятков лет.')]],
-  [C.at(C.SUN + 98), 'drawn', () => [T('Луна остывает'), T('Её тоже покрывал океан лавы. С тех пор Луна отходит от Земли, сейчас на 3,8 см в год.')]],
+  [C.at(C.SUN + C.HIT - 5.5), 'drawn', () => [T('Удар, из которого вышла Луна'), T('В молодую Землю наискось врезалось тело размером с Марс. Оно разрушилось, а расплавленная порода разлетелась дугой.')]],
+  [C.at(C.SUN + C.HIT + 6), 'drawn', () => [T('Собирается Луна'), T('Обломки закружились раскалённым диском. Они сталкивались и слипались, пока не сложились в Луну. Расчёты дают на это от нескольких часов до десятков лет.')]],
+  [C.at(C.SUN + C.GATHERED + 2), 'drawn', () => [T('Луна остывает'), T('Её тоже покрывал океан лавы. С тех пор Луна отходит от Земли, сейчас на 3,8 см в год.')]],
   [C.BIRTH + 7.4e7, 'drawn', () => [T('Океан лавы'), T('Земля остывает, покрывается корой и закутывается в пар.')]],
   [C.BIRTH + 4e8, 'drawn', () => [T('Первый океан'), T('Пар пролился дождями. Вода на Земле есть уже больше 4 млрд лет: это видно по древним кристаллам циркона.')]],
   [C.BIRTH + 1.1e9, 'drawn', () => [T('Появилась жизнь'), T('Самым старым надёжным следам микробов около 3,5 млрд лет. Суши почти нет.')]],
@@ -53,8 +53,12 @@ const CHAPTERS = [
   [C.BIRTH + 3.8e9, 'drawn', () => [T('Земля во льду'), T('Около 700 млн лет назад ледники дошли почти до экватора.')]],
   [C.BIRTH + 4.05e9, 'model', () => [T('Жизнь выходит на сушу'), T('Материки стоят там, где их помещают расчёты по горным породам. Сначала суша голая, потом зеленеет.')]],
   [C.BIRTH + 4.29e9, 'model', () => [T('Время динозавров'), T('Почти вся суша собралась в один материк, Пангею. Потом она раскололась, и открылся Атлантический океан.')]],
-  [C.BIRTH + 4.503e9, 'model', () => [T('Падение астероида'), T('66 млн лет назад он упал на месте нынешней Мексики. Вымерли все динозавры, кроме птиц.')]],
-  [C.BIRTH + 4.548e9, 'measured', () => [T('Земля сегодня'), T('От начала прошло 13,8 млрд лет. Материки и облака сняты со спутников.')]] ].map(([y, from, words]) => ({ s: y ? C.second(y) : 0, y, from, words }));
+  [C.at(C.SUN + C.STRIKE - 17), 'drawn', () => [T('Летит астероид'), T('66 млн лет назад к Земле летит каменная глыба шириной около 10 км. Её скорость примерно 20 км в секунду.')]],
+  [C.at(C.SUN + C.STRIKE - .3), 'drawn', () => [T('Падение астероида'), T('Он упал в мелкое море у нынешней Мексики и пробил кратер шириной около 180 км. Обломки падали обратно по всей Земле и раскаляли небо.')]],
+  [C.at(C.SUN + C.STRIKE + 7), 'drawn', () => [T('Небо потемнело'), T('Пыль и сажа на годы закрыли Солнце, стало холодно. Вымерли все динозавры, кроме птиц.')]],
+  [C.BIRTH + 4.548e9, 'measured', () => [T('Земля сегодня'), T('От начала прошло 13,8 млрд лет. Материки и облака сняты со спутников.')]],
+  [C.at(C.SUN + 211), 'measured', () => [T('Наш дом'), T('Здесь живут больше 2 млн известных нам видов, около 400 тыс. из них растения. Всего этого могло бы не быть, если бы обстоятельства не сложились именно так.')]],
+  [C.at(C.LEAVE), 'drawn', () => [T('Дальше с GENESIS'), T('Увидьте, какой могла бы быть жизнь на других планетах, и долетите до других галактик. Соберите свою звёздную систему и найдите в ней место для жизни.')]] ].map(([y, from, words]) => ({ s: y ? C.second(y) : 0, y, from, words }));
 const chapter = s => { let r = CHAPTERS[0]; for (const c of CHAPTERS) if (c.s <= s + 1e-6) r = c; return r; };
 
 // ---- numbers -------------------------------------------------------------------------------------------------------
@@ -74,29 +78,34 @@ const el = document.createElement('section'); el.className = 'universe'; el.id =
 el.innerHTML = `<div class="air"></div><div class="sunmark" hidden><i></i><span></span></div>
 <div class="story" aria-live="polite"><h2></h2><p></p><em></em></div>
 <button type="button" class="hear glass"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.5 9.500z"/><path class="waves" d="M15 9.200a4 4 0 0 1 0 5.600M17.6 6.600a7.6 7.6 0 0 1 0 10.8"/><path class="cross" d="M16 9.700l4.6 4.600M20.6 9.700L16 14.3"/></svg></button>
+<button type="button" class="tell glass" hidden>${icon('<circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.500c.5-3.500 3-5.300 6.200-5.300s5.700 1.800 6.200 5.300"/><path class="waves" d="M16.200 5.700a4 4 0 0 1 0 5M18.900 3.700a7.400 7.400 0 0 1 0 9"/><path class="cross" d="M17 6l4.400 4.400M21.400 6L17 10.400"/>')}</button>
 <button type="button" class="shut glass"><span></span>${icon('<path d="M6 6l12 12M18 6 6 18"/>')}</button>
 <div class="deck glass"><div class="head"><button type="button" class="glass-round run">${icon('<path class="go-on" d="M8 5.500v13l10.500-6.500z" fill="currentColor"/><path class="halt" d="M8.500 6v12M15.500 6v12"/>')}</button>
 <div class="clock"><small></small><b></b></div><dl><div class="hot"><dt></dt><dd></dd></div><div class="wide"><dt></dt><dd></dd></div></dl>
-<div class="look" role="group"><button type="button" data-look="web"></button><button type="button" data-look="galaxy"></button><button type="button" data-look=""></button></div><button type="button" class="on"></button></div>
+<button type="button" class="on"></button></div>
 <div class="line"><button type="button" class="step" data-step="-1">${icon('<path d="M14.500 6 8.500 12l6 6"/>')}</button><div class="rail"><i class="track"></i><div class="ticks"></div><i class="knob"></i><input type="range" min="0" max="${Math.round(C.END * 100)}" step="1" data-edge="0"></div><button type="button" class="step" data-step="1">${icon('<path d="m9.500 6 6 6-6 6"/>')}</button></div></div>
+<div class="finale"><img class="ours" src="genesis.svg" alt="GENESIS" width="690" height="162"><img class="engine" src="aiverse.svg" alt="AIVERSE" width="734" height="108"><div class="ways"><button type="button" class="worlds"></button><button type="button" class="mine"></button></div></div>
 <div class="veil"></div>`;
 const $ = q => el.querySelector(q), input = $('input'); box.append(el);
 $('.ticks').innerHTML = CHAPTERS.slice(1).map(c => `<i style="left:${c.s / C.END * 100}%"></i>`).join('');
 
-let view = null, s = 0, look = null, part = null, playing = false, raf = 0, then = 0, told = null, wrote = 0, opening = 0, back = null, spin = 0;
+let view = null, s = 0, playing = false, raf = 0, then = 0, told = null, wrote = 0, opening = 0, back = null, spin = 0;
 const set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+// Numbers with powers: the typeface has no raised figures of its own, so they are its plain ones, raised.
+const figure = (e, t) => { if (e.told === t) return; e.told = t; e.replaceChildren(...t.split(/([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)/).map((x, i) => { if (!(i % 2)) return x; const up = document.createElement('sup'); up.textContent = x.replace('⁻', '−').replace(/[^−]/g, d => UP.indexOf(d)); return up; })); };
 function words(all) {
-  const m = C.moment(s, look, part), c = chapter(s), q = view.cosmoState;
+  const m = C.moment(s), c = chapter(s), q = view.cosmoState;
   if (all) {
-    set($('.shut span'), T('Закрыть')); $('.shut').setAttribute('aria-label', T('Закрыть')); set($('[data-look=web]'), T('Паутина')); set($('[data-look=galaxy]'), T('Млечный Путь')); set($('[data-look=""]'), T('Солнечная система')); set($('.on'), T('К Земле')); set($('.sunmark span'), T('Солнце'));
-    $('.look').setAttribute('aria-label', T('Что показать')); input.setAttribute('aria-label', T('Время от начала Вселенной')); el.setAttribute('aria-label', T('История Вселенной')); $('.ticks').querySelectorAll('i').forEach((i, n) => { i.title = CHAPTERS[n + 1].words()[0]; }); told = null;
+    set($('.shut span'), T('Закрыть')); $('.shut').setAttribute('aria-label', T('Закрыть')); set($('.on'), T('К Земле')); set($('.worlds'), T('Смотреть планеты')); set($('.mine'), T('Собрать свою систему')); set($('.sunmark span'), T('Солнце'));
+    input.setAttribute('aria-label', T('Время от начала Вселенной')); el.setAttribute('aria-label', T('История Вселенной')); $('.ticks').querySelectorAll('i').forEach((i, n) => { i.title = CHAPTERS[n + 1].words()[0]; }); told = null;
   }
   if (told !== c) { told = c; const [a, b] = c.words(); set($('h2'), a); set($('.story p'), b); $('.story').classList.remove('fresh'); void $('.story').offsetWidth; $('.story').classList.add('fresh'); }
-  const ours = !look && s > C.SUN - 6, from = look === 'web' ? m.measured > .5 ? 'measured' : 'model' : look === 'galaxy' ? 'drawn' : c.from; set($('.story em'), FROM[from]()); $('.story em').className = from;
-  const time = ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? since(m.years - C.BIRTH) : since(m.years), home = m.galaxy > .5, left = C.NOW - m.years; set($('.clock small'), ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? T('После рождения Солнца') : T('От начала прошло')); set($('.clock b'), time); set($('.hot dt'), ours ? T('До наших дней') : T('Температура света')); set($('.hot dd'), !ours ? heat(m.kelvin) : left < 2e5 ? T('Сегодня') : since(left)); $('.wide').hidden = !look && s > C.PRE + 115; set($('.wide dt'), home ? T('В кадре') : T('Этот участок космоса')); set($('.wide dd'), size(home ? q.across / 1e3 : q.box * m.a));
+  const ours = s > C.SUN - 6; set($('.story em'), FROM[c.from]() + (c === CHAPTERS[0] && voice.able && voice.on && sound.on ? ' · ' + T('голос синтезирован') : '')); $('.story em').className = c.from;
+  const time = ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? since(m.years - C.BIRTH) : since(m.years), home = s > C.HOME, left = C.NOW - m.years; set($('.clock small'), ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? T('После рождения Солнца') : T('От начала прошло')); figure($('.clock b'), time); set($('.hot dt'), ours ? T('До наших дней') : T('Температура света')); figure($('.hot dd'), !ours ? heat(m.kelvin) : left < 2e5 ? T('Сегодня') : since(left)); $('.wide').hidden = s > C.PRE + 115; set($('.wide dt'), home ? T('В кадре') : T('Этот участок космоса')); figure($('.wide dd'), size(home ? q.across / 1e3 : q.box * m.a));
   $('.run').setAttribute('aria-pressed', playing); $('.run').setAttribute('aria-label', playing ? T('Остановить') : T('Показать всю историю')); $('.run').title = $('.run').getAttribute('aria-label');
-  for (const b of el.querySelectorAll('[data-look]')) { b.hidden = !b.dataset.look && s < C.SUN - 14; b.setAttribute('aria-pressed', b.dataset.look === (!look && s > C.SUN - 14 ? '' : home ? 'galaxy' : 'web')); } $('.look').hidden = s < C.WEB; $('.on').hidden = s < C.SUN + C.later(116);
+  $('.on').hidden = s < C.SUN + C.later(116) || s > C.LEAVE; for (const b of $('.ways').children) b.disabled = s < C.LOGO + .5;
   $('.hear').setAttribute('aria-pressed', sound.on); $('.hear').title = sound.on ? T('Выключить звук') : T('Включить звук'); $('.hear').setAttribute('aria-label', $('.hear').title);
+  $('.tell').hidden = !voice.able; $('.tell').setAttribute('aria-pressed', voice.on && sound.on); $('.tell').title = voice.on && sound.on ? T('Выключить рассказчика') : T('Включить рассказчика'); $('.tell').setAttribute('aria-label', $('.tell').title);
   const next = $('[data-step="1"]'), prev = $('[data-step="-1"]'), n = step(1), p = step(-1); next.disabled = !n; prev.disabled = !p; next.title = n ? n.words()[0] : ''; prev.title = p ? p.words()[0] : ''; next.setAttribute('aria-label', T('Следующее событие')); prev.setAttribute('aria-label', T('Предыдущее событие'));
   input.setAttribute('aria-valuetext', time + '. ' + c.words()[0]);
 }
@@ -104,28 +113,21 @@ const step = way => way < 0 ? [...CHAPTERS].reverse().find(c => c.s < s - 1.2) :
 function tick(now) {
   raf = requestAnimationFrame(tick); const dt = Math.min(.1, Math.max(0, now - then) / 1000), was = s; then = now;
   if (playing) { s = Math.min(C.END, s + dt); if (s >= C.END) play(false); }
-  // The hand's choice of a picture comes over the film's own in a second.
-  const want = look === 'galaxy' ? C.moment(s, 'galaxy').galaxy : look === 'web' ? 0 : C.film(s); part = part == null ? want : look == null ? want : part + clamp(want - part, -dt, dt);
-  spin += ((playing ? .022 : .008) * (calm ? 0 : 1) - spin) * Math.min(1, dt * 2); view.moment(C.moment(s, look, part), spin); sound.at(s, playing);
+  spin += ((playing ? .022 : .008) * (calm ? 0 : 1) - spin) * Math.min(1, dt * 2); view.moment(C.moment(s), spin); sound.at(s, playing); voice.at(s, playing);
   const x = s / C.END * 100; if (Math.abs(x - tick.x) > .005) { tick.x = x; $('.knob').style.left = $('.track').style.width = x + '%'; if (+input.value !== Math.round(s * 100)) input.value = Math.round(s * 100); }
   const q = view.cosmoState.sun, mark = $('.sunmark'), lit = q.strength > .05; if (mark.hidden === lit) mark.hidden = !lit; if (lit) { mark.style.transform = `translate(${(q.x * el.clientWidth).toFixed(1)}px,${(q.y * el.clientHeight).toFixed(1)}px)`; mark.style.opacity = Math.min(1, q.strength).toFixed(2); }
+  const last = clamp((s - C.LOGO + 1.6) / 1.6, 0, 1), f = $('.finale'); if (f.hidden === last > 0) f.hidden = !(last > 0); if (last > 0) { f.style.opacity = last * last * (3 - 2 * last); f.style.setProperty('--come', clamp((s - C.LOGO + .3) / 1.3, 0, 1)); f.classList.toggle('open', last > .5); } const told_ = String(1 - last); if ($('.story').style.opacity !== told_) $('.story').style.opacity = told_;
   if (now - wrote > 120) { wrote = now; words(); }
 }
-function play(on) { if (on && s >= C.END - .01) s = 0; if (on) { look = null; } playing = on; wrote = 0; }
-function seek(to) { s = clamp(to, 0, C.END); if (look && s < C.WEB) look = null; if (!look) part = null; wrote = 0; }
+function play(on) { if (on && s >= C.END - .01) s = 0; playing = on; wrote = 0; }
+function seek(to) { s = clamp(to, 0, C.END); wrote = 0; }
 
-// ---- the hand --------------------------------------------------------------------------------------------------------
-const air = $('.air'), hands = new Map(); let gap = 0;
-air.addEventListener('pointerdown', e => { if (e.button) return; hands.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; try { air.setPointerCapture(e.pointerId); } catch (_) {} air.classList.add('held'); });
-air.addEventListener('pointermove', e => { const p = hands.get(e.pointerId); if (!p) return; if (e.pointerType === 'mouse' && !e.buttons) { hands.delete(e.pointerId); air.classList.remove('held'); return; } const dx = e.clientX - p[0], dy = e.clientY - p[1], h = el.clientHeight; p[0] = e.clientX; p[1] = e.clientY;
-  if (hands.size === 1) { view.roam(dx / h, dy / h); return; } const [a, b] = [...hands.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap > 10 && g > 10) view.roam(dx / h / 2, dy / h / 2, gap / g); gap = g; });
-for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) air.addEventListener(n, e => { hands.delete(e.pointerId); gap = 0; if (!hands.size) air.classList.remove('held'); });
-air.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); view.roam(0, 0, Math.exp(clamp(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * (e.ctrlKey ? .01 : .0016))); }, { passive: false });
-air.addEventListener('dblclick', () => view.roam());
+// ---- the hand: that of a video ----------------------------------------------------------------------------------------
+$('.air').addEventListener('click', () => play(!playing));
 input.addEventListener('input', () => { play(false); seek(input.value / 100); });
 el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-  if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('shut')) close(); else if (b.classList.contains('on')) onward(); else if (b.classList.contains('hear')) { sound.set(!sound.on); wrote = 0; } else if (b.dataset.look === '') { look = null; part = null; view.roam(); wrote = 0; } else if (b.dataset.look) { play(false); part = part ?? C.film(s); look = b.dataset.look; view.roam(); wrote = 0; }
-  else if (b.dataset.step) { const c = step(+b.dataset.step); if (c) { look = null; part = null; seek(c.s + .01); } } });
+  if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('shut')) close(); else if (b.classList.contains('on')) onward(); else if (b.classList.contains('worlds')) onward(); else if (b.classList.contains('mine')) close().then(() => { const tab = document.querySelector('#sets [data-set=mine]'); if (tab) tab.click(); }); else if (b.classList.contains('hear')) { sound.set(!sound.on); wrote = 0; } else if (b.classList.contains('tell')) { if (sound.on) voice.set(!voice.on); else { sound.set(true); voice.set(true); } wrote = 0; }
+  else if (b.dataset.step) { const c = step(+b.dataset.step); if (c) seek(c.s + .01); } });
 // The keys belong to the film while it stands: the engine under it hears the whole window.
 for (const n of ['keydown', 'keyup']) addEventListener(n, e => {
   if (el.hidden || e.metaKey || e.ctrlKey || e.altKey || e.key === 'Tab') return; e.stopImmediatePropagation(); if (n === 'keyup') return; const b = e.target.closest && e.target.closest('#universe button'), done = () => { delete e.preventDefault; e.preventDefault(); };
@@ -136,16 +138,15 @@ for (const n of ['keydown', 'keyup']) addEventListener(n, e => {
 // ---- in and out --------------------------------------------------------------------------------------------------------
 const wait = ms => new Promise(ok => setTimeout(ok, ms)), veil = async on => { el.classList.toggle('dark', on); await wait(calm ? 0 : on ? 450 : 60); };
 async function scene() { for (let i = 0; i < 600; i++) { const x = window.GENESIS_EXPLORE, v = x && x.flight && x.flight.view; if (v && v.cosmos) return v; await wait(100); } throw new Error('no scene'); }
-const READ = 6200;      // milliseconds: the first words are read at leisure, however fast the scene stands
 async function open(at = 0, curtain = null) {
   const me = ++opening; if (!el.hidden && view) { if (curtain) curtain.drop(); seek(at); return true; } back = document.activeElement; const e = window.GenesisEpochs; if (e && e.t != null) e.set(null);
-  el.hidden = false; el.classList.add('dark'); box.classList.add('cosmos'); dispatchEvent(new Event('genesis:universe')); sound.open(curtain && curtain.sound);
+  el.hidden = false; el.classList.add('dark'); box.classList.add('cosmos'); dispatchEvent(new Event('genesis:universe')); sound.open(curtain && curtain.sound); voice.open(CHAPTERS.map(c => c.s));
   try { view = await scene(); if (me !== opening) return false; await view.cosmos(true); if (me !== opening) { if (el.hidden) view.cosmos(false); return false; } } catch (x) { if (me === opening) leave(); throw x; }
-  view.roam(); s = 0; look = part = null; tick.x = -1; seek(at); view.moment(C.moment(s), 0);
-  if (curtain && curtain.said) { while (!curtain.passed && performance.now() - curtain.since < READ) { await wait(60); if (me !== opening) return false; } curtain.hush(); await wait(calm ? 0 : 900); if (me !== opening) return false; }
+  view.roam(); s = 0; tick.x = -1; seek(at); view.moment(C.moment(s), 0);
+  if (curtain && curtain.said) { while (!curtain.read) { await wait(60); if (me !== opening) return false; } curtain.hush(); await wait(calm ? 0 : 900); if (me !== opening) return false; }
   then = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); play(at < C.END - 1 && (!calm || !!curtain)); words(true); el.classList.remove('dark'); if (curtain) curtain.lift(calm ? 0 : 500); $('.run').focus({ preventScroll: true }); return true;
 }
-function leave() { opening++; sound.close(); cancelAnimationFrame(raf); raf = 0; playing = false; el.hidden = true; el.classList.remove('dark'); box.classList.remove('cosmos'); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; dispatchEvent(new Event('genesis:universe')); }
+function leave() { opening++; voice.close(); sound.close(); cancelAnimationFrame(raf); raf = 0; playing = false; el.hidden = true; el.classList.remove('dark'); box.classList.remove('cosmos'); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; dispatchEvent(new Event('genesis:universe')); }
 async function close() { if (el.hidden) return; const me = opening; await veil(true); if (me !== opening) return; if (view) view.cosmos(false); await wait(120); if (me === opening) leave(); }
 // To the Earth of the common scene: the last picture of the film stays over it until the scene stands, and fades.
 async function onward() {

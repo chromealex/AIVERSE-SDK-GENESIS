@@ -263,13 +263,15 @@ void frameOf(vec3 a,out vec3 u,out vec3 v){ u=normalize(abs(a.y)>.9?cross(a,vec3
 )";
     static constexpr const char* kItems=R"(
 struct Item { vec4 base,axis,how,look; };
-layout(std140) uniform U1 { Item pAll[220]; };
+// Numbers, not a list of Items: Direct3D's compiler spent a minute on every program that asked such a list by a changing number.
+layout(std140) uniform U1 { vec4 pAll[880]; };
+Item item(int i){ i*=4; return Item(pAll[i],pAll[i+1],pAll[i+2],pAll[i+3]); }
 // How far up a jet is drawn. Above that it is wide and thinner than the eye tells: the haze of them all stands for it.
 float jetTop(Item q){ return q.look.w>0.?q.look.w+1.2*(q.how.x+q.how.y*q.look.w):q.axis.w>2.?q.axis.w*4.:42000.; }
 )";
     static constexpr const char* kHull=R"(
 flat out int vId;
-void main(){ int id=gl_VertexID/36, k=gl_VertexID%36, face=k/6, c=k%6; vId=id; Item q=pAll[id]; int kind=int(q.base.w+.5);
+void main(){ int id=gl_VertexID/36, k=gl_VertexID%36, face=k/6, c=k%6; vId=id; Item q=item(id); int kind=int(q.base.w+.5);
   vec2 s=vec2(c==1||c==2||c==4?1.:-1.,c==2||c==4||c==5?1.:-1.); if(face==1||face==2||face==5) s.x=-s.x; vec3 b=face<2?vec3(s,face==0?1.:-1.):face<4?vec3(s.x,face==2?1.:-1.,s.y):vec3(face==4?1.:-1.,s);
   vec3 a=q.axis.xyz, u, v, p; float up=b.z*.5+.5; 
   if(kind==1){ u=normalize(q.look.xyz-a*dot(q.look.xyz,a)); v=cross(a,u); float h=9170.*up-170., side=3.*(q.how.x+.085*max(h,0.)); p=q.base.xyz+q.look.xyz*(b.x*.5+.5)+u*b.x*(60.+side*max(abs(q.look.w),abs(q.axis.w)))+v*b.y*side+a*h; }
@@ -319,7 +321,7 @@ float billows(vec3 q,float s,float w,float foot,float speed,float seed){ float l
 float threads(vec2 c,float s,float foot,float seed){ float t=s*.0042-mod(pSun.w,7200.), l=log2(max(foot*64.,1e-6)); vec3 o=vec3(seed*1.31,seed*2.17,seed*.73);
   vec4 a=textureLod(tex0,vec3(c,t*.0061)+o,max(l,0.)), b=textureLod(tex0,vec3(c*3.1+(a.gb-.5)*.22,t*.017)+o.zxy,max(l+1.63,0.));
   float n=(a.a*.75+a.g*.45-.60)*2.6+(b.a*.75+b.g*.45-.60)*1.7; return exp(clamp(n*1.55,-3.,1.5))*.92; }
-void main(){ Item q=pAll[vId]; int kind=int(q.base.w+.5); vec2 uv=gl_FragCoord.xy/pShot; vec3 d=lensRay(uv); float end=groundFar(uv,d), t0=0., t1=end; vec3 a=q.axis.xyz, o0=-q.base.xyz, u, v; 
+void main(){ Item q=item(vId); int kind=int(q.base.w+.5); vec2 uv=gl_FragCoord.xy/pShot; vec3 d=lensRay(uv); float end=groundFar(uv,d), t0=0., t1=end; vec3 a=q.axis.xyz, o0=-q.base.xyz, u, v; 
   float s0=dot(o0,a), ds=dot(d,a), w0=q.how.x, m=kind==1?.085:q.how.y, H=q.axis.w, seed=q.how.w; int N=int(pHow.x); float c=dot(d,pSun.xyz), jit=hashed(gl_FragCoord.xy+fract(pSun.w*7.13)*vec2(47.,17.));
   if(kind==2){
     // Dust thrown up at one speed at every angle: the paraboloid z = H - r^2/4H holds all of it and is brightest at its skin.
@@ -393,7 +395,7 @@ void main(){ Item q=pAll[vId]; int kind=int(q.base.w+.5); vec2 uv=gl_FragCoord.x
     static constexpr const char* kLava=R"(
 flat in int vId; layout(location=0) out vec4 o;
 // how: the hull, the eye over the melt, radius of its level, the lake (0: Loki); look: the eye from the middle, east and north, m, and the same modulo 512.
-void main(){ Item q=pAll[vId]; vec2 uv=gl_FragCoord.xy/pShot; vec3 d=lensRay(uv), a=q.axis.xyz, east=normalize(cross(vec3(0.,1.,0.),a)), north=cross(a,east), n0=normalize(pEye.xyz);
+void main(){ Item q=item(vId); vec2 uv=gl_FragCoord.xy/pShot; vec3 d=lensRay(uv), a=q.axis.xyz, east=normalize(cross(vec3(0.,1.,0.),a)), north=cross(a,east), n0=normalize(pEye.xyz);
   // The level of the melt is a ball: met along the ray itself, exact close by where the depth of the ground is coarse.
   float h=q.how.y, Rf=q.how.z, B=dot(n0,d)*(Rf+h), c=h*(2.*Rf+h), D=B*B-c; if(h<=0.||B>=0.||D<=0.) discard; float t=c/(-B+sqrt(D)), g=groundFar(uv,d); if(g<t*.985-.03) discard;
   bool loki=q.how.w==0.; float R=q.axis.w; vec2 ray=vec2(dot(d,east),dot(d,north)); vec3 n=normalize(pEye.xyz+d*t); float down=max(-dot(d,n),.05), foot=pLight.w*t/max(down,.12);
@@ -431,7 +433,7 @@ void main(){ int id=gl_VertexID/6, c=gl_VertexID%6; vec2 q=vec2(c==1||c==2||c==4
     // Lumps too heavy for the gas: every one flies its own parabola out of the mouth and falls back beside it. 700 a mouth, 200 on a phone (pHow.x).
     static constexpr const char* kSpray=R"(
 out vec2 vQ; flat out float vK;
-void main(){ int many=pHow.x<12.?200:700, all=gl_VertexID/6, id=all%many, c=gl_VertexID%6; Item j=pAll[all/many]; vec2 q=vec2(c==1||c==2||c==4?1.:-1.,c==2||c==4||c==5?1.:-1.);
+void main(){ int many=pHow.x<12.?200:700, all=gl_VertexID/6, id=all%many, c=gl_VertexID%6; Item j=item(all/many); vec2 q=vec2(c==1||c==2||c==4?1.:-1.,c==2||c==4||c==5?1.:-1.);
   uint h=(uint(id)+uint(j.how.w*4096.)*977u)*0x9E3779B1u; h^=h>>15; h*=0x85EBCA77u; h^=h>>13; uint g=h*0xC2B2AE3Du; g^=g>>16; vec4 r=vec4(h&0xffffu,h>>16,g&0xffffu,g>>16)/65535.;
   float G=pTint.x, tall=4.+620.*r.x*r.x*r.x, v=sqrt(2.*G*tall), T=2.*v/G, t=fract(pSun.w/T+r.y)*T, turn=r.z*6.2832, wide=.05+.30*r.w*(1.-.6*r.x); vec3 a=j.axis.xyz, u, w; frameOf(a,u,w);
   vec3 go=a+(u*cos(turn)+w*sin(turn))*wide, up=normalize(pEye.xyz+j.base.xyz), at=j.base.xyz+(u*cos(turn*7.)+w*sin(turn*7.))*j.axis.w*.5+go*v*t-up*(.5*G*t*t), way=go*v-up*G*t;

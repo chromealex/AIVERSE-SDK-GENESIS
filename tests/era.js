@@ -24,4 +24,9 @@ near(E.moon(2.46),320452,.002,'the Moon 2.46 billion years ago');near(at(E.NOW-1
  near(b(titan,E.NOW).times,1,1e-9,'today');ok(!('pressurePa' in b(titan,E.NOW)),'today the air is known');near(b(titan,12.17).meanC+273.15,93.95*Math.pow(2730*.668**2,.25),.01,'Titan by the red giant');ok(b(titan,12.17).melts&&b(titan,12.17).pressurePa===null&&b(titan,12.17).layers===null,'its ice melts');
  ok(b(titan,13).meanC< -250,'and freezes by the dwarf');ok(!('pressurePa' in b(moon,10)),'a vacuum stays one');const j=t=>b({id:'jupiter',kind:'planet',parent:null,meanC:-108,pressurePa:1e5},t);ok(j(.5).meanC>-20&&!('pressurePa' in j(.5)),'a young giant is hot of itself');
  near(E.day(0),24,.01,'the day');ok(Math.abs(E.day(1.4)-18.7)<.6&&E.day(4.4)<9,'the day was shorter');}
+// The Earth of the last 480 million years is as warm as its rocks say (HEAT in time.js), with no step at either end; other planets keep the model.
+{const frames=[0,2,4,4.57,6].map(t=>({t,surfaceC:14,warm:[-20,30],lum:1,flux:1,starRad:.005,light:[1,1,1],soil:[1,1,1],rock:[1,1,1],sand:[1,1,1],air:[1,1,1]}));
+ const d={record:{},nowGyr:4.57,endGyr:6,shift:0,frames},T=(ma,o)=>window.GenesisTime.at({...d,...o},4.57-ma/1000);
+ near(T(0).surfaceC,14,1e-6,'today');near(T(152.01).surfaceC,24.5,.001,'the Morrison formation');near(T(152.01).warm[0],-9.5,.01,'the map goes with the mean');near(T(152.01,{record:null}).surfaceC,14,1e-6,'another planet');near(T(600).surfaceC,14,1e-6,'before the table');
+ for(let m=0,b=null;m<520;m+=.25){const c=T(m).surfaceC;ok(isFinite(c)&&c>9&&c<37,`warmth ${m} million years ago: ${c}`);ok(b===null||Math.abs(c-b)<1.7,`a step ${m} million years ago`);b=c;}}
 if(!process.exitCode)console.log('ok');

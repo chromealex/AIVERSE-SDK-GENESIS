@@ -3,13 +3,17 @@
 // AIR=1: with the air of globe.json; EXPOSURE: how far the camera opens, 1; FULL=1: the long shader of single grains, minutes without a video card.
 // SEA=1: with its sea and the lower sides of floes (AIR=1 too); TILES=N: the picture after so many tiles of the ground and as many of the ice have arrived, BEDS=N: of the ground alone, LOOSE=1: in any order.
 // YEAR=LS: the season at this longitude of the star, 270 is the northern winter; YEAR_OF="tilt cold hot rain days", degrees and mm: of a planet nobody has measured.
-// EVEN=0.1: rubble of the body on even ground of its colour, a tenth of it bare rock: seconds. SHORE=0.1: a beach of that slope, its sea to the south. FOV: height of the picture, radians.
+// REACH=60: shadows so many metres round the middle of the picture. EVEN=0.1: rubble of the body on even ground of its colour, a tenth of it bare rock: seconds. SHORE=0.1: a beach of that slope, its sea to the south. FOV: height of the picture, radians.
 // CRYSTALS=0.1,400,0.4: diamond dust, `crystals` of Crystals.h (AIR=1 too). SUN_AT=0: degrees from the middle of the picture to the star, 109. AIR=1 draws the sky as well.
 // GROW="grass trees", shares 0..1: with EVEN, plants in patches of a metre on that ground; moss where the body has it.
-// BODY: a folder of examples/solar with shape.bin, or one written by genesis_globe. PITCH: degrees above the horizon.
+// LENS=1: through the macro lens of the viewer (MacroLens.h).
+// BODY: a folder of examples/solar with shape.bin, one written by genesis_globe, or a .json file with the numbers of a planet nobody has mapped (planet/Imagine.h); then VISTAS=1 lists its places and
+// VISTA="LAT LON X Y TX TY" stands X metres ahead and Y to the left of the middle of the place that lies there and looks to the other two, LAT, LON and HEADING are not read.
+// PITCH: degrees above the horizon.
 #include "Stones.h"
 #include "Moss.h"
 #include "Macro.h"
+#include "MacroLens.h"
 #include "Floes.h"
 #include "Heaven.h"
 #include "Pack.h"
@@ -98,12 +102,17 @@ int aiverseMain(int argc, char** argv) {
     const std::filesystem::path body(argv[1]);
     const auto picture=[&](const char* name, std::intptr_t* p) { int w=0, h=0, n=0; auto* d=stbi_load((body/name).c_str(),&w,&h,&n,4); p[0]=d ? w : 0; p[1]=d ? h : 0; p[2]=reinterpret_cast<std::intptr_t>(d); };
     std::intptr_t p[12]{};
-    int at=-1;
+    int at=-1; std::string made;
     if (std::filesystem::exists(body/"shape.bin")) {
         const auto all=aiverse::Json::parse(file(body.parent_path()/"bodies.json"));
         std::string json="{}"; for (const auto& b : all["bodies"].items()) if (b["id"].str()==body.filename().string()) json=b.dump();
         const auto mesh=file(body/"shape.bin"); picture("color.jpg",p+9);
         at=world_open_rock(json.data(),int(json.size()),packed(mesh,p));
+    } else if (body.extension()==".json") {
+        const auto numbers=file(body); auto* o=world_imagine(numbers.data(),int(numbers.size()),1024); if (!o) { std::fprintf(stderr,"no such numbers\n"); return 1; }
+        made=o->globe; const int size[4]={512,256,512,256}; auto* m=world_maps(int(o->relief.size()),size[0],size[1],size[2],size[3],0,0);
+        for (int k=0;k<3;++k) std::memcpy(world_maps_at(m,k),world_imagined(o,k+1),std::size_t(world_imagined_size(o,k+1)));
+        at=world_open(made.data(),int(made.size()),1024,512,m); world_imagined_drop(o);
     } else {
         const auto json=file(body/"globe.json"), relief=inflated(file(body/"height.bin"));
         const char* names[]={"life.jpg","ground.jpg","clouds.jpg","color.jpg"}; for (int i=0;i<4;++i) picture(names[i],p+3*i);
@@ -124,7 +133,12 @@ int aiverseMain(int argc, char** argv) {
         if (const char* grow=std::getenv("GROW")) { std::sscanf(grow,"%lf %lf",&even->grass,&even->trees); const auto& leaf=j["plants"]["ground"].isObject() ? j["plants"]["ground"] : j["plants"]["canopy"]; for (std::size_t k=0;k<3;++k) even->green[k]=std::uint8_t(std::lround(std::sqrt(leaf["leafColor"][k].toDouble(.05)*.8+.02)*255)); }
         bodies[std::size_t(at)]=std::make_unique<pl::Drifts>(std::move(even),j["pressurePa"].toDouble(0)>100); }
     const auto& surface=*bodies[std::size_t(at)];
-    const double lat=std::atof(argv[3]), lon=std::atof(argv[4]), alt=std::atof(argv[5]), rad=pl::kPi/180, pitch=std::atof(argv[6])*rad, heading=std::atof(argv[7])*rad, high=std::atof(argv[8])*rad;
+    if (std::getenv("VISTAS")) { std::puts(world_vistas(at,24)); return 0; }
+    double lat=std::atof(argv[3]), lon=std::atof(argv[4]), heading=std::atof(argv[7])*pl::kPi/180; const double alt=std::atof(argv[5]), rad=pl::kPi/180, pitch=std::atof(argv[6])*rad, high=std::atof(argv[8])*rad;
+    if (const char* e=std::getenv("VISTA")) {
+        double q[6]{}; std::sscanf(e,"%lf %lf %lf %lf %lf %lf",q,q+1,q+2,q+3,q+4,q+5); const auto* all=pl::vistasOf(&surface); const auto* place=all ? all->near(pl::direction(q[0],q[1])) : nullptr; if (!place) { std::fprintf(stderr,"no place there\n"); return 1; }
+        const Vec from=all->at(*place,q[2],q[3]), to=all->at(*place,q[4],q[5]), e0=pl::normalize(pl::cross({0,1,0},from)), n0=pl::cross(from,e0); lat=pl::latitude(from); lon=pl::longitude(from); heading=std::atan2(pl::dot(to-from,e0),pl::dot(to-from,n0));
+    }
     const Vec up=pl::direction(lat,lon), north=pl::normalize(Vec{0,1,0}-up*up.y), east=pl::cross(north,up);
     const double R=surface.radius(), floor=std::max(surface.height(up,.0015),surface.sea());
 
@@ -144,7 +158,7 @@ int aiverseMain(int argc, char** argv) {
     const auto turn=render::quat::axisAngle({0,1,0},float(-heading))*render::quat::axisAngle({1,0,0},float(pitch));
     f.camera.setPose({0,0,0},turn); f.camera.fovY=std::getenv("FOV") ? float(std::atof(std::getenv("FOV"))) : .62f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
     const double to=heading+(std::getenv("SUN_AT") ? std::atof(std::getenv("SUN_AT"))*rad : 1.9); f.sun=f.toSceneAxis(up*std::sin(high)+(east*std::sin(to)+north*std::cos(to))*std::cos(high)); { const float e=std::getenv("EXPOSURE") ? float(std::atof(std::getenv("EXPOSURE"))) : 1.f; f.sunColor={.85f*e,.84f*e,.82f*e}; }
-    const auto globe=std::filesystem::exists(body/"globe.json") ? file(body/"globe.json") : std::string("{}"); const auto json=aiverse::Json::parse(globe);
+    const auto globe=!made.empty() ? made : std::filesystem::exists(body/"globe.json") ? file(body/"globe.json") : std::string("{}"); const auto json=aiverse::Json::parse(globe);
     gw::Macro macro;        // what the ground is made of; without its sheets the plain ground stands
     if (const std::filesystem::path from="examples/world/materials"; std::filesystem::exists(from/"layers.json")) {
         for (const auto& name : macro.add(0,globe,file(from/"layers.json"))) {
@@ -194,7 +208,7 @@ int aiverseMain(int argc, char** argv) {
     for (int i=0;i<30;++i) {
         f.seconds=200+i*20; stones.prepare(*dev,f);
         std::vector<gw::Want> w; stones.wants(w); if (w.empty()) break;
-        for (const auto& q : w) { const double t=clock(); const int n=world_grow(stones.name(),at,q.tile.face,q.tile.level,q.tile.x,q.tile.y); scree+=clock()-t; ++beds; lain+=(n-24)/32; stones.give(*dev,0,q.tile,world_grown(),std::size_t(n)); }
+        for (const auto& q : w) { const double t=clock(); const int n=world_grow(stones.name(),at,q.tile.face,q.tile.level,q.tile.x,q.tile.y); scree+=clock()-t; ++beds; lain+=(n-24)/int(sizeof(pl::Stone)); stones.give(*dev,0,q.tile,world_grown(),std::size_t(n)); }
     }
     const auto& what=macro.names(0); const int where=(what[4]=="moss" ? gw::Moss::Crust : 0)|(what[6]=="moss" ? gw::Moss::Wood : 0);
     gw::Moss moss({gw::CloudAir::kTextures,[](int n) { return gw::airGlsl(n); },[&](gfx::Device& d, int n) { v.air.bind(d,n); }},[&] { renderer.bindCustomSunFrame(); },std::string("#define SHADE_HARD\n")+gw::kShadowGlsl,[&](int, Vec dir, bool drafts) { return ground.depth(0,dir,drafts); },[&](int) { return std::getenv("BARE") ? 0 : where; });
@@ -227,11 +241,12 @@ int aiverseMain(int argc, char** argv) {
         dev->beginRenderTargets(g); ground.sheet(*dev,v,clip); floes->sheet(*dev,f,clip); pack->sheet(*dev,f,clip); dev->endPass(); sea->prepare(*dev,f);
     }
     renderer.lighting.sunDir=f.sun; renderer.lighting.sunIntensity=f.sunColor.x;
-    const double reach=std::clamp(alt*2.6,1.5,60000.);
+    const double reach=std::getenv("REACH") ? std::atof(std::getenv("REACH")) : std::clamp(alt*2.6,1.5,60000.);
     renderer.setShadowQuality(render::ShadowQuality::Medium);
     { render::float3 mid{0,float(-alt/f.unit),0}; const auto z=turn.rotate({0,0,-1}); if (z.y<-.05f) { mid=z*std::min(float(alt/f.unit)/-z.y,float(reach*.7/f.unit)); mid.y=float(-alt/f.unit); }
       const float s=float(reach/f.unit); renderer.setShadowBounds(mid-render::float3{s,s*.35f,s},mid+render::float3{s,s*.35f,s}); }
     gfx::TextureDesc t; t.width=f.width; t.height=f.height; t.renderTarget=true; t.format=gfx::PixelFormat::RGBA8; const auto shot=dev->createTexture(t);
+    gw::MacroLens glass; const bool lensed=std::getenv("LENS")!=nullptr; if (lensed) { while (!glass.on() && !dev->lastError()[0] && glass.error().empty()) glass.step(*dev,alt,1,!std::getenv("FULL")); for (int i=0;i<20;++i) glass.step(*dev,alt,1,false); }
     // Shaders of the ground are built when a tile first asks for them: drawn again until all are there.
     double spent=1e9; int last=0; for (int round=0;;++round) {
     const double began=clock();
@@ -241,8 +256,10 @@ int aiverseMain(int argc, char** argv) {
     renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,macro.far(v.frame.body,pixel,!std::getenv("FULL")),nullptr); if (!std::getenv("BARE")) stones.opaque(d,f); moss.opaque(d,f); if (floes) floes->opaque(d,f); if (pack) pack->opaque(d,f); if (v.air.airy) heaven.space(d,f,v.air,across,aloft,behind,1.f); });
     if (v.air.airy) renderer.drawCustom([&](gfx::Device& d) { heaven.air(d,f,v.air,across,aloft,behind,d.info().clipDepthZeroToOne); });
     if (sea) renderer.drawCustom([&](gfx::Device& d) { sea->blend(d,f); pack->blend(d,f); });
-    gfx::PassDesc pass; pass.colorTarget=shot; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=v.air.airy ? .35f : 0;
+    if (lensed) renderer.consumeResolvedSceneDepth([&](gfx::Device&, gfx::TextureHandle depth, const render::mat4&, render::float3) { glass.depth(depth); });
+    gfx::PassDesc pass; pass.colorTarget=lensed ? glass.target(*dev,f.width,f.height) : shot; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=v.air.airy ? .35f : 0;
     renderer.render(pass,&prisma); renderer.resolvePrisma(); dev->endPass();
+    if (lensed) { glass.gather(*dev,lens); gfx::PassDesc over; over.clearColorEnabled=false; over.colorTarget=shot; dev->beginPass(over); glass.lay(*dev,false); dev->endPass(); }
     bool built=false; do built|=ground.warm(*dev,!std::getenv("FULL")); while (ground.warming());
     if (ground.failed()) { std::fprintf(stderr,"close ground: %s\n",std::string(dev->lastError()).c_str()); return 1; }
     if (last) spent=std::min(spent,clock()-began); if (last>4 || round>20) break; if (!built) ++last;      // and five times more, for the time of a frame when all is built

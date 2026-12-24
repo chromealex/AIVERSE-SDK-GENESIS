@@ -30,7 +30,7 @@ const PLACES = {
     go: [['glacier', 'Над ледником'], ['clouds', 'Замёрзшие облака'], ['hollow', 'В провал'], ['brine', 'К рассолу'], ['deep', 'В рассол'], ['out', 'Наружу'], ['sky', 'Гаргантюа в небе']] },
   'film-edmunds': { name: 'Эдмундс', sub: 'можно дышать', line: 'Сухая каменистая планета, где люди начинают заново',
     told: 'Последняя из трёх планет и единственная, где можно снять шлем. Её видно лишь в конце фильма: камни, песок и лагерь.',
-    ours: 'Фильм почти ничего о ней не говорит. Атмосфера, климат и рельеф посчитаны так, чтобы человек там выжил. Лагерь придуман нами, на лагерь из фильма он не похож: стоит на дне каньона, в 120 метрах от реки. Ползунок лет показывает, как от него расходится земная жизнь. Скорости взяты с Земли: трава с острова Сюртсей, почвенные корки и лишайники из пустыни на юге Испании. Что земная жизнь здесь приживётся, это наше допущение.',
+    ours: 'Фильм почти ничего о ней не говорит. Атмосфера, климат и рельеф посчитаны так, чтобы человек там выжил. Лагерь придуман нами, на лагерь из фильма он не похож: стоит на дне каньона, в 120 метрах от реки. Ползунок лет показывает, как от него расходится земная жизнь. Скорости взяты с Земли: трава с острова Сюртсей, почвенные корки и лишайники из пустыни на юге Испании. Что земная жизнь здесь приживётся, это наше допущение. Животных здесь нет: своих растений на планете нет, и кормиться им было бы нечем.',
     facts: [['Дышать', 'можно', 'Так показано в конце фильма'], ['Дождей за год', '124 мм', 'Как в полупустыне: трава держится только у реки'], ['Трава', '8 метров в год', 'Так быстро она шла по острову Сюртсей'], ['Каньон', '1200 м глубиной', 'Река течёт по его дну']], go: [['camp', 'Лагерь'], ['shore', 'Берег реки'], ['canyon', 'Каньон'], ['sky', 'Гаргантюа в небе']], years: true },
   'film-yavin-star': { name: 'Звезда Явина', sub: 'система Явина', line: 'Звезда, у которой повстанцы взорвали «Звезду смерти»',
     told: 'Вокруг неё ходит красный гигант Явин. На его четвёртой луне прячется база повстанцев, и боевая станция империи летит туда, чтобы уничтожить луну одним выстрелом.',
@@ -38,14 +38,24 @@ const PLACES = {
   'film-death-star': { name: 'Звезда смерти', sub: 'поперечник 160 км', line: 'Боевая станция величиной с небольшую луну',
     rights: 'Неофициальная работа поклонников, не связана с Lucasfilm и Disney.',
     told: 'Луч из чаши на её боку раскалывает планету. Слабое место одно: узкая траншея, а в её конце шахта, ведущая прямо к реактору.',
-    ours: 'Модель сделана нами с нуля: поперечник взят из справочников по фильму, размеры траншей, чаши и надстроек выбраны на глаз. Ангар, коридор и мост над шахтой построены по мотивам фильма, а их расположение, туннель и зал реактора придуманы нами.',
-    facts: [['Поперечник', '160 км', 'Как у небольшого астероида'], ['Большая траншея', '1,4 км шириной', 'Идёт по всему экватору'], ['Узкая траншея', '75 м шириной', 'Такой летели истребители'], ['Чаша излучателя', '43 км', 'Отсюда бьёт луч'], ['Тяжесть внутри', 'как на Земле', 'Так в фильме. Сама станция притягивала бы к своей середине в 400 раз слабее']], go: [['hangar', 'В ангар'], ['shaft', 'Шахта'], ['reactor', 'Реактор'], ['out', 'Наружу'], ['trench', 'Большая траншея'], ['run', 'Узкая траншея'], ['dish', 'Чаша излучателя']] },
+    ours: 'Модель сделана нами с нуля: поперечник взят из справочников по фильму, размеры траншей, чаши и надстроек выбраны на глаз. Ангары, тюрьма, колонна луча и другие помещения построены по мотивам фильма, а их размеры, расположение, туннель и зал реактора придуманы нами.',
+    facts: [['Поперечник', '160 км', 'Как у небольшого астероида'], ['Большая траншея', '1,4 км шириной', 'Идёт по всему экватору'], ['Узкая траншея', '75 м шириной', 'По такой летели истребители'], ['Чаша излучателя', '43 км', 'Отсюда бьёт луч'], ['Тяжесть внутри', 'как на Земле', 'Так в фильме. Сама станция притягивала бы к своей середине в 400 раз слабее']], go: [['hangar', 'В ангар', 'Сюда луч притяжения посадил корабль героев.'], ['dock', 'Большой ангар', 'Истребители висят рядами в несколько ярусов, на палубе стоит челнок.'], ['bay', 'Малый ангар', 'Один истребитель на стойке, его готовят к вылету.'],
+      ['port', 'Шахта порта', 'Два метра у входа, дальше шире, и так до самого реактора.'], ['shaft', 'Шахта', 'Через такую пропасть герои перелетели на тросе.'], ['reactor', 'Реактор', 'Сердце станции. Взорвётся он, и не станет её всей.'], ['prison', 'Тюрьма', 'Здесь держали принцессу: ряды камер и пост охраны.'], ['rubbish', 'Мусоросборник', 'Сюда ведёт жёлоб из тюрьмы, а стены сходятся.'], ['chasm', 'Мост через пропасть', 'Мост без перил ведёт к колонне луча.'],
+      ['beam', 'Луч притяжения', 'Здесь отключили луч, и корабль смог улететь.'], ['council', 'Зал совещаний', 'Здесь командование решало судьбу планет.'], ['out', 'Наружу']],
+    inner: ['shaft', 'reactor', 'prison', 'rubbish', 'chasm', 'beam', 'council', 'out'],      // buttons of these stand only while one is inside
+    // Places on the station itself: marks in the picture and buttons, as on the planets.
+    sights: [
+      { title: 'Чаша излучателя', text: 'Восемь лучей сходятся над чашей в один, и он раскалывает планету.', lat: 24.5, lon: 0, go: { lat: 16, lon: -14, heading: 55, distance: 60000, tilt: 40 } },
+      { title: 'Большая траншея', text: 'Идёт по всему экватору. На её дне ворота ангаров, сюда станция затянула корабль героев.', lat: 0, lon: 50, go: { lat: 0, lon: 50, heading: 90, distance: 1900, tilt: 80 } },
+      { title: 'Узкая траншея', text: 'По такой истребители летели к порту, а пушки били по ним с краёв.', lat: 18, lon: 90, go: { lat: 24, lon: 90, heading: 0, distance: 170, tilt: 80 } },
+      { title: 'Выхлопной порт', text: 'Отверстие в два метра. Сюда попала торпеда, и шахта привела её к реактору.', lat: 26, lon: 90, go: { lat: 26, lon: 90, heading: 0, distance: 26, tilt: 38 } },
+      { title: 'Ангары', text: 'Ворота в дне большой траншеи. Отсюда можно пройти до самого реактора.', lat: 0, lon: 22, go: { lat: 0, lon: 22, heading: 90, distance: 900, tilt: 70 } }] },
   'film-yavin': { name: 'Явин', sub: 'красный гигант', line: 'Газовая планета, вокруг которой ходит «Звезда смерти»',
     told: 'Огромная красная планета без твёрдой поверхности. Боевая станция обходит её, чтобы увидеть четвёртую луну и выстрелить.',
     ours: 'Размер взят из справочников по фильму. Облака и ветры посчитаны, красный цвет задан по фильму.' },
   'film-yavin-4': { name: 'Явин-4', sub: 'спутник Явина', line: 'Четвёртый спутник газового гиганта Явин, весь в джунглях',
     told: 'Луну покрывают джунгли, из которых торчат древние каменные храмы. В одном из них база, откуда взлетают истребители.',
-    ours: 'Климат, моря и рельеф посчитаны для луны такого размера, только дождей задано вдвое больше: иначе джунгли не выросли бы. Храмов и базы здесь нет.',
+    ours: 'Климат, моря и рельеф посчитаны для луны такого размера, только дождей задано вдвое больше: иначе джунгли не выросли бы. Животные взяты из книг и игр по фильму, модели и походку сделали мы. Храмов и базы здесь нет.',
     facts: [['Дышать', 'можно', 'В фильме люди ходят там без масок']] },
   'film-pandora-star': { name: 'Альфа Центавра A', sub: 'звезда рядом с нами', line: 'Настоящая звезда в 4,3 светового года, у неё фильм поселил Пандору',
     told: 'Люди летят сюда почти шесть лет. Вокруг звезды ходит газовый гигант Полифем, а вокруг него луна Пандора.',
@@ -59,8 +69,8 @@ const PLACES = {
     ours: 'Поперечник взят из справочника по фильму, масса подобрана, облака и ветры посчитаны. Голубой цвет задан по фильму.' },
   'film-pandora': { name: 'Пандора', sub: 'луна, которая светится', line: 'Лесная луна газового гиганта, где ночью светится всё живое',
     told: 'Луна в джунглях, где тяжесть меньше земной, а без маски человек теряет сознание. Днём над лесом висит гигант, ночью светятся деревья, трава и земля.',
-    ours: 'Климат, моря и горы посчитаны, дождей задано больше, чем вышло, иначе джунгли не выросли бы. Светящиеся растения придуманы нами, цвет их света взят у земных грибов и морской живности. Животных нет: при таком количестве углекислого газа расчёт их не допускает. Летающие острова выдуманы: формы их наши, а держать скалу в тёплом воздухе нечему.',
-    facts: [['Дышать', 'нельзя', 'Углекислого газа 18 %, человек теряет сознание за минуты'], ['Гигант в небе', 'в 35 раз шире Луны', 'Он всегда висит на одном месте'], ['Затмение', 'каждый полдень, 2,3 часа', 'Гигант закрывает звезду'], ['Приливы', 'до 25 м', 'Гигант тянет море, расчёт для открытой воды'], ['Свет леса', 'как от тусклого экрана телефона', 'На него растения тратят 1–3 % своей энергии, оценка наша. С орбиты он усилен: рядом с днём глаз его не увидел бы'], ['Летающие острова', 'выдумка', 'В фильме их держит сверхпроводник в магнитном поле. Известные сверхпроводники работают только на сильном холоде, а поле нужно в десятки тысяч раз сильнее земного']], go: [['glow', 'Светящийся лес'], ['grove', 'Поляна фонарников'], ['isles', 'Летающие острова'], ['noon', 'Затмение в полдень'], ['giant', 'Полифем в небе']] },
+    ours: 'Климат, моря и горы посчитаны, дождей задано больше, чем вышло, иначе джунгли не выросли бы. Светящиеся растения придуманы нами, цвет их света взят у земных грибов и морской живности. Животные взяты из фильма: при таком количестве углекислого газа расчёт остановился на растениях. Летающие острова выдуманы: формы их наши, а держать скалу в тёплом воздухе нечему.',
+    facts: [['Дышать', 'нельзя', 'Углекислого газа 18 %, человек теряет сознание за минуты'], ['Гигант в небе', 'в 35 раз шире Луны', 'Он всегда висит на одном месте'], ['Затмение', 'каждый полдень, 2,3 часа', 'Гигант закрывает звезду'], ['Второе солнце', 'ночью светло, как в сумерки', 'Альфа Центавра B даёт 250 люкс, в 400 раз меньше дневного света. С орбиты её свет усилен в 70 раз: рядом с днём глаз его не увидел бы'], ['Приливы', 'до 25 м', 'Гигант тянет море, расчёт для открытой воды'], ['Свет леса', 'как от тусклого экрана телефона', 'На него растения тратят 1–3 % своей энергии, оценка наша. С орбиты он усилен: рядом с днём глаз его не увидел бы'], ['Летающие острова', 'выдумка', 'В фильме их держит сверхпроводник в магнитном поле. Известные сверхпроводники работают только на сильном холоде, а поле нужно в десятки тысяч раз сильнее земного']], go: [['glow', 'Светящийся лес'], ['grove', 'Поляна фонарников'], ['seeds', 'Светящиеся семена'], ['isles', 'Летающие острова'], ['noon', 'Затмение в полдень'], ['giant', 'Полифем в небе']] },
   'film-tatoo-1': { name: 'Тату I', sub: 'первое солнце Татуина', line: 'Два солнца, вокруг которых ходит пустынная планета',
     told: 'Над Татуином висят два солнца, желтоватое и красноватое, и вечером они садятся одно за другим. Справочники по фильму зовут их Тату I и Тату II.',
     ours: 'Массы, яркость и расстояние между солнцами выбраны нами. Друг друга они обходят за 11 суток, а планета ходит вокруг обоих. Ближе 0,31 а. е. её орбита не удержалась бы, но Татуин втрое дальше. Настоящие планеты у двух солнц известны, первой нашли Kepler-16 b.',
@@ -71,7 +81,7 @@ const PLACES = {
     facts: [['Между солнцами', '18 млн км', 'Втрое меньше, чем от Меркурия до Солнца']] },
   'film-tatooine': { name: 'Татуин', sub: 'два солнца', line: 'Пустынная планета, над которой заходят два солнца',
     told: 'Сухой мир из песка, камня и солончаков на краю галактики. Вечером здесь садятся сразу два солнца. По справочникам сутки длятся 23 часа, а год 304 дня.',
-    ours: 'Сутки и год взяты из справочников. У каждого солнца здесь свой свет, свои тени и свой закат. Климат посчитал GENESIS: в среднем около 15 °C, открытой воды нет. Дюны, каньоны и солончаки построены генератором. Посёлков, машин и существ из фильма здесь нет.',
+    ours: 'Сутки и год взяты из справочников. У каждого солнца здесь свой свет, свои тени и свой закат. Климат посчитал GENESIS: в среднем около 15 °C, открытой воды нет. Дюны, каньоны и солончаки построены генератором. Животные взяты из фильма и книг по нему, модели и походку сделали мы. Посёлков и машин здесь нет.',
     facts: [['Солнца в небе', 'два', 'Тени от камней и скал тоже двойные'], ['Дышать', 'можно', 'В фильме люди ходят там без масок']], go: [['dusk', 'Двойной закат'], ['dunes', 'Море дюн'], ['canyon', 'Каньон'], ['buttes', 'Столовые горы'], ['salt', 'Солончак'], ['dust', 'Пыльная буря']] },
   'film-m6-117-star': { name: 'Карлик', sub: 'красное солнце', line: 'Ближнее из трёх солнц, вокруг него ходит планета',
     told: 'Планету освещают три солнца: красное и жёлтое стоят рядом, голубое с другой стороны неба. Поэтому там всегда день.',
@@ -85,7 +95,7 @@ const PLACES = {
     ours: 'Устойчивая расстановка похожа на матрёшку: планета ходит вокруг красного карлика, а он сам за 22 года обходит два больших солнца, жёлтого гиганта и голубую звезду. До них в 13 раз дальше, чем от Земли до Солнца. Размеры, яркость и расстояния выбраны нами.' },
   'film-m6-117': { name: 'M6-117', sub: 'три солнца', line: 'Пустыня, где темнеет только в затмение',
     told: 'Планета стоит между своими солнцами, и ночи на ней нет. Раз в 22 года соседняя планета с кольцами закрывает свет, и наступает тьма.',
-    ours: 'Между солнцами планета не удержалась бы: такое место неустойчиво. У нас она ходит близко к красному карлику, а два других солнца стоят далеко. Когда они оказываются с разных сторон, ночи нет нигде на планете, это около четырёх суток за год в 58 суток. В остальное время ночь бывает. Поэтому страница открывает её в эти дни, 3 января 2027 года. Столб, который бросает три тени, поставили мы. По расчёту моря при таком свете давно испарились.',
+    ours: 'Между солнцами планета не удержалась бы: такое место неустойчиво. У нас она ходит близко к красному карлику, а два других солнца стоят далеко. Когда они оказываются с разных сторон, ночи нет нигде на планете, это около четырёх суток за год в 58 суток. В остальное время ночь бывает. Поэтому страница открывает её в эти дни, 3 января 2027 года. Столб, который бросает три тени, поставили мы. По расчёту моря при таком свете давно испарились. Звери, которых обжигает свет, взяты из фильма, модели наши. Они выходят, только когда в этом месте не светит ни одно солнце.',
     facts: [['День без ночи', '4 суток из 58', 'Когда солнца стоят с разных сторон'], ['Большое затмение', 'раз в 11 лет', 'Наш расчёт, в фильме раз в 22 года'], ['Темнота', 'меньше часа', 'Ещё три часа света меньше половины. В фильме она длится намного дольше'], ['Затмение вблизи', 'увеличено в 6 раз', 'Кнопка приближает солнце, как телеобъектив. На небе диск соседа чуть шире градуса, вдвое больше Луны у нас']], go: [['suns', 'Три солнца'], ['shades', 'Три тени'], ['dark', 'Затмение'], ['white', 'День без ночи']] },
   'film-m6-117-giant': { name: 'Сосед', sub: 'гигант с кольцами', line: 'Планета с кольцами, которая закрывает красное солнце',
     told: 'Огромная планета с кольцами проходит перед солнцами, и на соседней планете становится темно.',
@@ -95,7 +105,7 @@ const PLACES = {
     ours: 'Размер, температура и место звезды измерены: она в 73 раза шире Солнца и светит примерно как 16 000 Солнц. Поэтому планета стоит в 115 раз дальше от неё, чем Земля от Солнца. Планет у Канопуса никто не находил.' },
   'film-arrakis': { name: 'Арракис', sub: 'море песка', line: 'Планета почти без воды, где песок лежит вместо моря',
     told: 'Пустыня от полюса до полюса, вода дороже всего, люди живут на скалах среди песка. Бури там сдирают обшивку с кораблей, а в небе стоят две луны.',
-    ours: 'Из фильма взяты только имя и общая идея. Песок у нас покрывает три четверти планеты, скалы торчат из него островами. Климат посчитал GENESIS, форма суши, луны и бури наши. Зданий, машин и червей здесь нет.',
+    ours: 'Из фильма взяты только имя и общая идея. Песок у нас покрывает три четверти планеты, скалы торчат из него островами. Климат посчитал GENESIS, форма суши, луны и бури наши. Мелкие звери из романа живут у скал, модели их наши. Зданий, машин и песчаных червей здесь нет.',
     why: [['Откуда кислород', 'На Земле его дают растения и водоросли, а им нужна вода. На сухой планете пополнять запас некому, и породы за миллионы лет его свяжут. В романе кислород выделяют песчаные черви, это вымысел. Правдоподобнее, что запас остался от высохшего моря: его делала жизнь или сам свет звезды, который разбивал пар, а водород улетал. На такой запас хватило бы слоя воды около трёх метров. Мы кислород задали, а не посчитали.'],
       ['Какой высоты бывают дюны', 'Песок осыпается, если склон круче 30–34 градусов, при любой тяжести. Самые большие дюны растут всё медленнее, и решают запас песка и время. На Земле рекорд около 460 метров, в пустыне Бадын-Джаран. У нас гряды стоят через 5 километров и поднимаются на 350–470 метров. Песчаных гор выше километра нет ни на Земле, ни на Марсе.'],
       ['Бури и шапки', 'В романе ветер бури доходит до 700 километров в час. У нас около 100, как в сильных пыльных бурях Земли, а пыль поднимается на 5 километров. Лёд на полюсах держится потому, что ось планеты наклонена всего на 3 градуса: при большом наклоне он таял бы каждое лето.'],
@@ -116,9 +126,12 @@ function back(p, heading, metres, radius) { const s = metres / radius, b = (head
 const LOOK = { suns: { days: [-27, -19], near: [7, 14], pair: [7, 15], side: 0, only: /buttes|horn|cone/ }, dark: { days: [0, 0], near: [9, 15], pair: [-90, -11], side: null, only: /buttes|cone|hoodoos/ } }, DARK = 1.9, CALM = 2.4;
 // at: latitude, longitude, distance, tilt, heading. sun: the place the first sun stands over.
 const SPOTS = {
-  dust: { at: [7.4753, 103.6116, 400, 85, -62], sun: [4.08, 30.25] },
-  dusk: { at: [34.835, -131.5667, 796, 84, -65], sun: [7.77, 139.13] }, dunes: { at: [43.3027, 150.4379, 1970, 85.5, 12], sun: [1.79, -155] }, canyon: { at: [-1.8249, 52.8377, 7960, 85.8, -155.4], sun: [-.74, -13.17] },
-  buttes: { at: [7.4691, 103.615, 846, 88.9, -3.7], sun: [4.08, 30.25] }, salt: { at: [-.6524, 128.4735, 441, 88.9, -49.1], sun: [3.78, 50.54] } };
+  dust: { at: [-1.3822, -47.1415, 400, 94, 152], sun: [13, -111] },
+  dusk: { at: [34.6211, -131.5004, 845, 87.5, -54], sun: [11.9, 135.2] },
+  dunes: { at: [5.75, 5.2, 7000, 81, 20], sun: [11.9, 86] },
+  canyon: { at: [8.35, -1.35, 9000, 84, 250], sun: [11.9, -62] },
+  buttes: { at: [-1.3822, -47.1415, 2096, 88.9, 132.9], sun: [4, -120] },
+  salt: { at: [-0.5696, 128.6974, 218, 88.9, 129.3], sun: [3.8, 51] } };
 // On the site the page is given its own dress of the scene, with the scene itself in `view`: what the first does not know is asked of the second.
 const whole = v => !v.view ? v : new Proxy(v, { get(t, k) { const o = k in t ? t : t.view, f = o[k]; return typeof f === 'function' ? f.bind(o) : f; }, has: (t, k) => k in t || k in t.view });
 let trip = 0, shone = null;      // shone: the view whose suns and sky a button has set
@@ -146,7 +159,7 @@ window.GenesisFilms = async o => {
   });
   const find = id => worlds.find(w => w.id === id), film = w => FILM[w.film], title = w => T('Фильм «{n}», {y}', { n: T(film(w).name), y: film(w).year });
   function speak() {
-    for (const w of worlds) { const p = PLACES[w.id]; Object.assign(w, { title: T(p.name), sub: T(p.sub), line: T(p.line), type: T('Вымышленная система'), made: title(w), caption: `${title(w)}. ${T(p.rights || 'Место вымышлено, облик условный.')}`, notes: { heat: T('расчёт GENESIS'), size: '', mass: '', light: '' } }); }
+    for (const w of worlds) { const p = PLACES[w.id]; Object.assign(w, p.sights ? { highlights: p.sights } : {}, { title: T(p.name), sub: T(p.sub), line: T(p.line), type: T('Вымышленная система'), made: title(w), caption: `${title(w)}. ${T(p.rights || 'Место вымышлено, облик условный.')}`, notes: { heat: T('расчёт GENESIS'), size: '', mass: '', light: '' } }); }
   }
   speak(); if (T.onchange) T.onchange(speak);
 
@@ -179,9 +192,10 @@ window.GenesisFilms = async o => {
   const grow = () => { const v = green(); if (v) v.verdure(at.world.id, years).catch(e => console.warn(e)); };
   function buttons(w) {      // w: the world the page fills its places for; on the way to it `at` is still the one before
     if (w && w.id && (!at || w !== at.world)) return;
-    const go = at && at.world.film && PLACES[at.world.id].go; if (!go) return; let e = row(); if (!e) { e = document.createElement('div'); at.spots.prepend(e); }
+    const go = at && at.world.film && PLACES[at.world.id].go; if (!go) return; const inner = at.view.view || at.view; if (inner && inner.deck) inner.rooms = (k, lift) => { const g = go.find(q => q[0] === k), n = k === 'hangar' ? T('Ангар') : g ? T(g[1]) : ''; return lift ? T('Лифт: {n}', { n }) : n; };      // marks inside the station
+    let e = row(); if (!e) { e = document.createElement('div'); at.spots.prepend(e); }
     for (const b of e.querySelectorAll('[data-film], .film-years')) b.remove();      // wonders of the ground may stand there already, or come later: these go first
-    e.insertAdjacentHTML('afterbegin', go.map(([k, n]) => `<button type="button" data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false; if (green()) calendar(e);
+    e.insertAdjacentHTML('afterbegin', go.map(([k, n]) => `<button type="button"${(PLACES[at.world.id].inner || []).includes(k) ? ' class="inner"' : ''} data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false; if (green()) calendar(e);
   }
   // Pandora: its giant stands over longitude 0 for ever. Places: a glade in a wood on the other side, the shore from where the giant is seen a third of the way up.
   const GLOW = { lat: 23.999661, lon: -140.001054 }, GIANT = { lat: 12, lon: -55, distance: 900, tilt: 118, heading: 95 }, ISLES = [14.7888, -40.1904];
@@ -208,17 +222,16 @@ window.GenesisFilms = async o => {
     // To the bed of a hollow, seven metres from the first of the springs of examples/planet/Shoals.h.
     if (k === 'springs') v.dive({ body: at.world.id, lat: 16.4 - 7 / 122300, lon: -9.2, depth: 27, heading: 0, look: -18 });
     // Over the clouds, and from far north: there the disc lies along the horizon, at the equator it would stand upright.
-    // Along the great trench low over its floor; along the narrow one between its walls; over the edge of the dish.
     // Into the station and through it (world/Deck.h): one movement of the camera each.
     // Over the glacier of Mann, down through its ice and to the brine (world/Rime.h).
     if (['glacier', 'clouds', 'hollow', 'brine', 'deep'].includes(k) || k === 'out' && at.world.id === 'film-mann') { if (world.glacier) world.glacier(k, at.world.id); return; }
-    if (['hangar', 'shaft', 'reactor', 'out'].includes(k)) { if (world.deck) world.deck(k, at.world.id); return; }
-    if (k === 'trench') v.go({ lat: 0, lon: 50, heading: 90, distance: 1900, tilt: 80 });
-    if (k === 'run') v.go({ lat: 24, lon: 90, heading: 0, distance: 170, tilt: 80 });
-    if (k === 'dish') v.go({ lat: 16, lon: -14, heading: 55, distance: 60000, tilt: 40 });
+    if (['hangar', 'shaft', 'reactor', 'out', 'dock', 'bay', 'prison', 'rubbish', 'chasm', 'beam', 'council', 'port'].includes(k)) {
+      if (world.deck) world.deck(k, at.world.id); const place = PLACES[at.world.id].go.find(g => g[0] === k); for (const b of at.spots.querySelectorAll('[data-i]')) b.setAttribute('aria-pressed', 'false'); if (o.say) o.say(place && place[2] ? T(place[2]) : ''); return; }
     // Pandora keeps one side to its giant. There the nights are lit by it, so the wood shines on the other side; and at every noon under the giant, when it covers the star.
-    if (k === 'glow' || k === 'grove' || k === 'giant' || k === 'isles') shone = v;
+    if (k === 'glow' || k === 'grove' || k === 'seeds' || k === 'giant' || k === 'isles') shone = v;
     if (k === 'glow' || k === 'grove') { v.sunOver(0, 25); if (k === 'glow') v.go({ ...GLOW, distance: 15.4, tilt: 84 }); else if (v.fauna) v.fauna.find('pandora.lantern', GLOW).then(h => { if (h && at && at.world.id === 'film-pandora') v.go({ lat: h.lat, lon: h.lon, distance: Math.max(h.distance, 11), tilt: h.tilt }); }); }
+    // Its seeds that drift in the dark, near the same glade; the file is the tenth of src/Pandora.h.
+    if (k === 'seeds') { v.sunOver(0, 25); v.go({ ...GLOW, distance: 15.4, tilt: 84 }); if (v.fauna) v.fauna.find('gen:film-pandora:10', GLOW).then(h => { if (h && at && at.world.id === 'film-pandora' ) v.go({ lat: h.lat, lon: h.lon, distance: 6, tilt: 88 }); }); }
     if (k === 'giant') { v.sunOver(6, GIANT.lon - 87); v.go(GIANT); }
     // Along the gorge of the islands (`isles` in its numbers), 1250 m over its floor, over the back of the largest, the star behind. The day there is cloudy, and a grey sky takes their shape away.
     if (k === 'isles') { v.sunOver(10, -95); v.go({ lat: ISLES[0], lon: ISLES[1], distance: 12000, tilt: 84, heading: 95 }); hold(v, ++trip, at.world.id, ISLES, 'clear'); }
@@ -229,11 +242,11 @@ window.GenesisFilms = async o => {
       const id = at.world.id, [lat, lon, distance, tilt, heading] = spot.at, q = ++trip; shone = v; if (v.sky) v.sky(null); if (v.sunOver) v.sunOver(...spot.sun); v.go({ lat, lon, distance, tilt, heading });
       if (k === 'dust') hold(v, q, id, spot.at, 'dust');
     }
-    // Arrakis: the light is put low, for dunes without shadows are flat. The storm is called when the camera has come: a chosen weather belongs to the place under the eye.
+    // Arrakis: the light is put low, for dunes without shadows are flat.
+    if (at.world.id === 'film-arrakis' && k !== 'sandstorm') { ++trip; if (v.sky && v.weather && v.weather.chosen === 'dust') v.sky(null); }      // the dunes lie on the way of the storm
     if (k === 'dunes' && at.world.id === 'film-arrakis') v.go({ lat: 10, lon: -120, heading: 200, distance: 5000, tilt: 83, sun: [0, 166] });
-    // From just over its tops: within it nothing is seen but brown.
-    if (k === 'sandstorm') v.go({ lat: 10, lon: -121.19, heading: 90, distance: 30000, tilt: 80, sun: [0, -178] });
-    if (k === 'sandstorm') { const me = at, t0 = Date.now(), call = () => { if (at !== me || Date.now() - t0 > 6e4) return; const s = v.state(); if (s.flying || s.altitude > 2e4 || !v.weather) return setTimeout(call, 400); v.sky('dust'); }; setTimeout(call, 1200); }
+    // Low over the sand, the sun behind: the wall of dust rises in front and comes nearer.
+    if (k === 'sandstorm') { const id = at.world.id, lat = 10, lon = -121.19; shone = v; if (v.sky) v.sky(null); v.go({ lat, lon, heading: 90, distance: 120, tilt: 97, sun: [24, -178] }); hold(v, ++trip, id, [lat, lon], 'dust'); }
     if (k === 'icecap') { const s = v.state().sun; if (s) v.go({ lat: 74, lon: s.lon, heading: 0, distance: 2.6e6, tilt: 30 }); }
     if (k === 'moons') { const q = moonrise(v); if (q) v.go(q); }
     const s = k === 'sky' && v.state().sun; if (s) v.go({ lat: 78, lon: s.lon, heading: 180, distance: 15000, tilt: 98 });
@@ -312,7 +325,11 @@ window.GenesisFilms = async o => {
     if (!at || at.world.id !== 'film-m6-117') return; const v = whole(at.view), q = systems.find(s => s.star.id === 'film-m6-117-star'); if (!v.jd || !v.time) return; was = was || [v, v.jd]; run++; v.time(q.jd + CALM);
   }
   let late = null;
-  addEventListener('genesis:land', e => { at = e.detail; bright(); buttons(); if (years) grow(); if (late && late.id === at.world.id) { const k = late.k; late = null; visit(k); } });
+  /// For beasts that shun every sun (site/wildlife.js): to the middle of the eclipse, and the place under the near sun, which is covered then, with the far pair below the horizon.
+  function darken() {
+    const id = at.world.id, v = whole(at.view), q = systems.find(s => s.planets.some(p => p.id === id)); run++; if (!v.suns || !q.jd) return null; was = was || [v, v.jd]; if (v.sunOver) v.sunOver(null); v.time(q.jd); const s = v.suns(id)[0]; return s && { lat: s.lat, lon: s.lon };
+  }
+  addEventListener('genesis:land', e => { at = e.detail; if (at.world.id === 'film-m6-117') at.darken = darken; bright(); buttons(); if (years) grow(); if (late && late.id === at.world.id) { const k = late.k; late = null; visit(k); } });
   addEventListener('genesis:leave', () => { home(); trip++; if (shone) { if (shone.sky) shone.sky(null); if (shone.sunOver) shone.sunOver(null); } shone = null; at = null; });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-film]'); if (!b) return; if (b.closest('.films')) { late = { id: b.dataset.world, k: b.dataset.film }; o.dive(b.dataset.world, () => { if (!at || at.world.id !== b.dataset.world) return; late = null; visit(b.dataset.film); }); } else visit(b.dataset.film); });
   if (T.onchange) T.onchange(buttons);

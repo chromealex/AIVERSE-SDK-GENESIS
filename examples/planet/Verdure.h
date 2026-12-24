@@ -154,7 +154,8 @@ private:
     static Life strewn(Life l, double x, double y, double step) {
         l.grass=patch(l.grass,x,y,step,41); l.moss=patch(l.moss,x,y,step,51)*(1-l.grass); l.lichen=patch(l.lichen*.8,x,y,step,61); l.crust=std::max(patch(l.crust,x,y,step,71,.13)*(1-.55*ramp(.5,.05,step)),0.); return l;
     }
-    void paint(const Life& l, double x, double y, double step, Cover& c) const {
+    void paint(Life l, double x, double y, double step, Cover& c) const {
+        if (c.shoal) { const double dry=1-c.shoal/255.; l.crust*=dry; l.lichen*=dry; l.moss*=dry; l.grass*=dry; }        // a flood takes what roots on the bars of a river
         if (l.crust+l.moss+l.grass+l.crop<=.003 && l.furrow>=1) return;
         const auto lin=[](std::uint8_t b) { const double q=b/255.; return q*q; }; double k[3]={lin(c.color[0]),lin(c.color[1]),lin(c.color[2])};
         const double bare=1-c.snow/255., tone=.82+.36*(cloud(x/1.7,y/1.7,21)*ramp(2,.5,step)+.5*(1-ramp(2,.5,step))), rock=c.rock/255.;

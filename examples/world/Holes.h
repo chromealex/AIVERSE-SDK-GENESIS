@@ -126,6 +126,23 @@ public:
         clock_=seconds*299792458./s->metre;
     }
     bool on() const { return on_; }
+    /// The far galaxies as points (Galaxies::points): bent with the rest of the sky, hidden by the hole and its gas. key: another one asks for another list.
+    bool knows(double key) const { return key==awayKey_; }
+    void away(gfx::Device& dev, double key, std::vector<float> all) {
+        awayKey_=key; if (away_.valid()) dev.destroyTexture(away_); away_={}; aways_=std::uint32_t(all.size()/4); if (!aways_) return;
+        const int h=int((aways_+511)/512); all.resize(std::size_t(h)*512*4); away_=table(dev,512,h,all.data());
+    }
+    std::size_t aways() const { return quality_.fine ? 6000 : 1500; }
+    /// A thing at v from the eye, m, in the axes of the hole: behind the shadow or behind a thick disc. Bodies, names and lines are drawn straight and must ask.
+    bool hides(Vec v) const {
+        if (!on_) return false;
+        const Vec e=out_*(from_*now_->metre); const double d=length(v), t=-dot(e,v)/std::max(d*d,1e-9); const bool beyond=t>0 && t<1;
+        if (beyond && std::acos(std::clamp(-dot(out_,v)/std::max(d,1e-9),-1.,1.))<shadow()) return true;
+        if (now_->gas!=HoleSpec::Thin) return false;
+        // The far half of a disc is seen bent up over the hole, about as high as the disc is wide.
+        const double wide=now_->outer*now_->metre; if (beyond && now_->outer<100 && length(e+v*t)<wide*.5) return true;
+        const double s=std::fabs(v.y)>1e-9 ? -e.y/v.y : -1; return s>0 && s<1 && length(e+v*s)<wide*.7;
+    }
     int body() const { return on_ ? body_ : -1; }
     /// Half the angle of the shadow, radians; the mean all round for a hole that turns.
     double shadow() const { return madeA_>0 ? turned_.half() : shadow_.edge; }
@@ -148,8 +165,8 @@ public:
         const Uniforms u=numbers(dev,camera,w,h,own,eye); gfx::PassDesc p; p.colorTarget=sheet_; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=p.clearColor[3]=0; dev.beginPass(p); lens(dev,now_->spin>0 ? smallTurnsPipe_ : smallPipe_,u,sky); dev.endPass(); small_=true;
     }
     /// own: rows, the hole's axes in space. eye: from the Sun, m.
-    /// dark: 1 in space, less under the lit sky of a planet, where stars drown.
-    void draw(gfx::Device& dev, const aiverse::render::Camera& camera, int width, int height, const Sky& sky, const Axes& own, Vec eye, double dark=1) {
+    /// dark: 1 in space, less under the lit sky of a planet, where stars drown. away: the same for the galaxies of away().
+    void draw(gfx::Device& dev, const aiverse::render::Camera& camera, int width, int height, const Sky& sky, const Axes& own, Vec eye, double dark=1, double away=0) {
         if (!on_ || !sky.picture(Sky::MilkyWay).valid()) return;
         Uniforms u=numbers(dev,camera,width,height,own,eye); const float dense=now_->crowd>0 ? u.size[2]/float(now_->crowd) : 0, home=u.galaxy[0][3];
         const auto stars=[&](gfx::TextureHandle places, std::uint32_t count, Vec from, const Axes& axes, float strength) {
@@ -158,13 +175,14 @@ public:
             dev.setPipeline(now_->spin>0 ? starTurnsPipe_ : starPipe_); dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,places); dev.setTexture(1,rays_); dev.setTexture(2,ways_); dev.setTexture(3,images_); dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,quality_.fine ? count*2 : count);
         };
         stars(sky.places(),std::uint32_t(sky.count()*sky.keep),eye*(1/Sky::kPc),own,home*float(dark)); if (now_->crowd>0) stars(crowd_,crowds_,{},Axes{},dense*float(dark));
+        stars(away_,aways_,{},own,float(away*dark));
         // Over the stars: a disc hides those behind it.
         if (small_) { dev.setPipeline(sheetPipe_); dev.setTexture(0,sheet_); dev.draw(3); } else lens(dev,now_->spin>0 ? lensTurnsPipe_ : lensPipe_,u,sky);
     }
     void shutdown(gfx::Device& dev) {
         for (auto* p:{&lensPipe_,&starPipe_,&sheetPipe_,&smallPipe_,&lensTurnsPipe_,&starTurnsPipe_,&smallTurnsPipe_}) if (p->valid()) dev.destroyPipeline(*p);
         for (auto* s:{&lensShader_,&starShader_,&sheetShader_,&lensTurns_,&starTurns_}) if (s->valid()) dev.destroyShader(*s);
-        for (const auto& t:{ways_,rays_,images_,crowd_,smoke_,sheet_}) if (t.valid()) dev.destroyTexture(t);
+        for (const auto& t:{ways_,rays_,images_,crowd_,smoke_,sheet_,away_}) if (t.valid()) dev.destroyTexture(t);
         if (quad_.valid()) dev.destroyBuffer(quad_);
         *this=Holes{};
     }
@@ -213,7 +231,7 @@ private:
     gfx::PipelineHandle lensPipe_, starPipe_, sheetPipe_, smallPipe_, lensTurnsPipe_, starTurnsPipe_, smallTurnsPipe_;
     gfx::BufferHandle quad_;
     gfx::TextureHandle ways_, rays_, images_, crowd_;
-    std::uint32_t crowds_=0;
+    std::uint32_t crowds_=0, aways_=0; gfx::TextureHandle away_; double awayKey_=0;
     std::string error_;
 
     static double at(Vec v, int i) { return i==0 ? v.x : i==1 ? v.y : v.z; }
@@ -406,8 +424,10 @@ vec4 follow(vec3 d,float px,float slack,out vec4 far,out float E){
         float t=(y0-up)/max(y0-y1,1e-9), m0=side*s.dn.y*h, m1=side*q.dn.y*h; for(int j=0;j<2;++j){ float w=1.-t, y=(1.+2.*t)*w*w*y0+t*t*(3.-2.*t)*y1+t*w*w*m0-t*t*w*m1, dy=6.*t*w*(y1-y0)+w*(1.-3.*t)*m0+t*(3.*t-2.)*m1; t=clamp(t-(y-up)/min(dy,-1e-6),0.,1.); }
         float w=1.-t, u=(1.+2.*t)*w*w*s.u+t*t*(3.-2.*t)*q.u+h*(t*w*w*s.du-t*t*w*q.du), r=1./max(u,1e-9); if(r<uGas.y || r>uGas.z)continue;
         vec3 n=normalize((1.+2.*t)*w*w*s.n+t*t*(3.-2.*t)*q.n+h*(t*w*w*s.dn-t*t*w*q.dn)), v=mix(s.dn,q.dn,t), p=carried(n,mix(s.turn,q.turn,t)); Ray z=s; z.du=mix(s.du,q.du,t);
-        float g=mix(glows(r,z)/E,1.,uLight.w), x=pow(r,-1.5), still=sqrt(max(1.-3./r+2.*a*x,0.))/(1.+a*x)/E, T=uHeat.x*pow(r,-.75)*pow(max(1.-sqrt(uGas.y/r),0.),.25), lean=abs(v.y)/max(length(vec2(length(v),z.du*r)),1e-6), away=sqrt(max(r*r+uEye.w*uEye.w-2.*r*uEye.w*dot(n,uEye.xyz),0.));
-        float f=threads(r,atan(p.z,p.x),float(LAYERS-1-k)*.37,px*max(away,wound>1.?r/max(slack,px):0.)/max(lean,.02)), m=smoothstep(uGas.y,uGas.y*1.03,r)*smoothstep(uGas.z,uGas.z*.6,r*(1.25-.25*min(f,2.))); if(k<LAYERS-1)m*=smoothstep(.75,.2,up/max(lean,1e-3))*smoothstep(.5,2.6,f)*.75;
+        float g=mix(glows(r,z)/E,1.,uLight.w), x=pow(r,-1.5), still=mix(sqrt(max(1.-3./r+2.*a*x,0.))/(1.+a*x)/E,1.,uLight.w), T=uHeat.x*pow(r,-.75)*pow(max(1.-sqrt(uGas.y/r),0.),.25), lean=abs(v.y)/max(length(vec2(length(v),z.du*r)),1e-6), away=sqrt(max(r*r+uEye.w*uEye.w-2.*r*uEye.w*dot(n,uEye.xyz),0.));
+        // Close to the horizon the turn of space draws neighbouring rays apart: a pixel there is wide along the circle, or its threads would fall into dots.
+        float pull=abs(q.turn-s.turn)/max(h*(abs(z.du)+.3*u*length(v)),1e-9);
+        float f=threads(r,atan(p.z,p.x),float(LAYERS-1-k)*.37,px*max(away,wound>1.?r/max(slack,px):0.)/max(lean,.02)*max(1.,.4*pull*u)), m=smoothstep(uGas.y,uGas.y*1.03,r)*smoothstep(uGas.z,uGas.z*.6,r*(1.25-.25*min(f,2.))); if(k<LAYERS-1)m*=smoothstep(.75,.2,up/max(lean,1e-3))*smoothstep(.5,2.6,f)*.75;
         vec3 b=heat(T*g)*uGas.w*(.25+.75*f); float top=max(heat(T*still).g*uGas.w,1e-5); b*=(uHeat.y>.5?pow(top,-.42):pow(top,-.12))*min(open*1.5,1.); float lum=b.g; b=mix(b,vec3(lum),.8*smoothstep(.7,3.,lum)); c+=(1.-cover)*m*b; cover+=(1.-cover)*m; } }
     s=q; if(s.u<=0. || last){ far=vec4(far_(s),1.); break; }
     if(hot){ vec4 now=cloud(s,E,px,h), mean=.5*h*(was+now); thick+=mean.w; l+=mean.rgb*exp(-thick); was=now; }       // the mean of both ends: a sum of single points shows its steps as rings

@@ -2,11 +2,13 @@
 // The picture inside the Death Star (Deck.h): rays walk through the field of DeckField.h, for its rooms have ceilings and overhangs that no tile of ground can have.
 // Nothing is loaded and nothing is baked: walls, plates, lamps and shadows come out of the same few formulas.
 //
-//   layer.init(dev, phone);   each frame: layer.prepare(way, frame, sun);  inside the main pass: layer.draw(dev);
+//   layer.init(dev, phone);   layer.want(dev, level) for the levels that are near;   each frame: layer.prepare(way, frame, sun);  inside the main pass: layer.draw(dev);
+// Each level has a program of its own, built when it is wanted for the first time: want(), then ready(). The lift stays shut until then.
 //
 // frame needs only its camera, size, time and dt. From outside the rooms are seen through the opening of the hangar alone; whole() says that nothing outside is seen.
 #include "Metal.h"
 #include "Deck.h"
+#include "LevelsLook.h"
 #include "Layer.h"
 #include "Volume.h"
 
@@ -14,19 +16,26 @@ namespace genesis::world {
 
 class DeckLayer {
 public:
-    bool init(gfx::Device& dev, bool phone=false, bool behind=false) {
-        const auto n=[](const char* k, int v) { return std::string("#define ")+k+" "+std::to_string(v)+"\n"; };
-        const std::string text=std::string(kPlaceGlsl)+kBlock+n("STEPS",phone ? 80 : 130)+n("SHADE",phone ? 14 : 34)+n("MIRROR",phone ? 36 : 72)+deck::kDeckGlsl+"\n"+kMetalGlsl+kRoom;
-        if (!room_.init(dev,"inside the Death Star",{text,0,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,false,false,behind})) { error_=room_.error(); return false; } return true;
+    void init(bool phone=false, bool behind=false) { phone_=phone; behind_=behind; }
+    /// Asks for the program of a level. False: it could not be made.
+    bool want(gfx::Device& dev, int level) {
+        Program& p=rooms_[level]; if (p.valid() || p.broken()) return !p.broken();
+        const auto n=[](const char* k, int v) { return std::string("#define ")+k+" "+std::to_string(v)+"\n"; }; using namespace deck;
+        const char* walls[]={kDeckGlsl,kWardGlsl,kWellGlsl,kDockGlsl,kBayGlsl,kCouncilGlsl,kDuctGlsl}; const char* looks[]={kWay,kWardLook,kWellLook,kDockLook,kBayLook,kCouncilLook,kDuctLook};
+        const std::string first=level==6 ? std::string("#define deck wayDeck\n")+kDeckGlsl+"\n#undef deck\n" : "", then=level==6 ? std::string("#define lookAt wayLook\n#define lightAt wayLight\n#define along wayAlong\n#define air wayAir\n#define rays wayRays\n")+kWay+"\n#undef lookAt\n#undef lightAt\n#undef along\n#undef air\n#undef rays\n" : "";      // the port leads into the tunnel of level 0
+        const std::string text=std::string(kPlaceGlsl)+kBlock+n("STEPS",phone_ ? 80 : 130)+n("SHADE",phone_ ? 14 : 34)+n("MIRROR",phone_ ? 36 : 72)+n("EDGE",phone_ ? 3 : 4)+(phone_ ? "#define SHARP .3\n" : "#define SHARP .15\n")+kCommonGlsl+"\n"+first+walls[level]+"\n"+(level ? "float deck(vec3 p){ return room(p); }\n" : "")+kMetalGlsl+kTools+(level && level!=6 ? kPlainGlsl : "")+then+looks[level]+kDraw;
+        if (!p.init(dev,"inside the Death Star",{text,0,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,false,false,behind_})) { error_=p.error(); lost_=true; return false; } return true;
     }
-    bool ready(gfx::Device& dev) { return room_.ready(dev); }
-    bool broken() const { return room_.broken(); }
-    const std::string& error() const { return error_.empty() ? room_.error() : error_; }
-    static bool whole(const deck::Way& w) { return w.on() && w.eye().x>=0; }
+    bool ready(gfx::Device& dev, int level) { return want(dev,level) && rooms_[level].ready(dev); }
+    /// Gives back the levels nobody is on or going to.
+    void keep(gfx::Device& dev, int a, int b, int c) { for (int i=0;i<deck::kLevels;++i) if (i!=a && i!=b && i!=c && rooms_[i].valid() && !rooms_[i].broken()) { rooms_[i].shutdown(dev); rooms_[i]={}; } }
+    bool broken() const { if (lost_) return true; for (const auto& p:rooms_) if (p.broken()) return true; return false; }
+    const std::string& error() const { if (error_.empty()) for (const auto& p:rooms_) if (p.broken()) return p.error(); return error_; }
+    static bool whole(const deck::Way& w) { return w.on() && w.eye().x>=0 && !w.gate(); }
     /// Where the camera is in the rooms; another way to look at them than walking there is from outside through the opening.
     struct Place {
-        Vec eye; deck::Way::Turn axes; int hall=0; double from=0, middle=79000, rush=0;
-        static Place of(const deck::Way& w) { return {w.eye(),w.axes(),w.hall(),w.from(),w.middle(),w.rush()}; }
+        Vec eye; deck::Way::Turn axes; int hall=0; double from=0, middle=79000, rush=0; int level=0; deck::vec4 state{};
+        static Place of(const deck::Way& w) { return {w.eye(),w.axes(),w.hall(),w.from(),w.middle(),w.rush(),w.level(),w.state()}; }
     };
     void prepare(const deck::Way& w, const Frame& f, Vec sun) { prepare(Place::of(w),f,sun); }
     /// sun: to the Sun in the axes of the rooms. covers: how much of the picture; the last look at a room one has left at once fades with it.
@@ -35,20 +44,26 @@ public:
         Lens l=Lens::of(g); l.x=t.right; l.y=t.up; l.z=t.back; Block& u=u_; const auto pack=[](Vec v, double w) { return float4{float(v.x),float(v.y),float(v.z),float(w)}; };
         u.x=pack(l.x,0); u.y=pack(l.y,0); u.z=pack(l.z,0); std::copy(l.wide,l.wide+4,&u.lens.x);
         Vec e=w.eye; e.x-=w.from; u.eye=pack(e,w.rush); u.plan={float(w.hall),float(w.from),float(w.middle),float(std::fmod(f.seconds*60,64))}; u.sun=pack(sun,sun.x<-.02 ? 1 : 0);
+        level_=w.level; u.room={w.state.x,w.state.y,w.state.z,w.state.w}; const auto& g_=deck::kGates[w.level]; u.gate=w.hall ? float4{} : float4{float(g_.wide),float(g_.high),float(g_.deep),0};
         u.size={float(2*l.wide[1]/f.height),float(f.width)/float(f.height),float(std::fmod(f.seconds,3600)),float(std::clamp(covers,0.,1.))};
     }
-    void draw(gfx::Device& dev) { if (u_.size.w<=0) return; room_.use(dev); dev.setUniforms(0,&u_,sizeof u_); dev.draw(3); }
-    void shutdown(gfx::Device& dev) { room_.shutdown(dev); }
+    void draw(gfx::Device& dev) { if (u_.size.w<=0) return; rooms_[level_].use(dev); dev.setUniforms(0,&u_,sizeof u_); dev.draw(3); }
+    void shutdown(gfx::Device& dev) { for (auto& p:rooms_) p.shutdown(dev); }
 
 private:
-    struct Block { float4 x, y, z, lens, eye, plan, sun, size; };
-    Program room_; Block u_{}; std::string error_;
+    struct Block { float4 x, y, z, lens, eye, plan, sun, size, room, gate; };
+    Program rooms_[deck::kLevels]; int level_=0; bool phone_=false, behind_=false, lost_=false; Block u_{}; std::string error_;
     // dEye: in its room, w how fast; dPlan: the room, where its x counts from, the middle of the station, noise; dSun: to the Sun, w whether it can shine in; dSize: a pixel at one
-    // metre, shape of the picture, seconds, cover.
-    static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uX,uY,uZ,uLens,dEye,dPlan,dSun,dSize; };\n";
-    static constexpr const char* kRoom=R"(
+    // metre, shape of the picture, seconds, cover; dRoom: Way::state(); dGate: half the width of the opening, its height, how far in the room behind it ends, 0 without one.
+    static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uX,uY,uZ,uLens,dEye,dPlan,dSun,dSize,dRoom,dGate; };\n";
+    static constexpr const char* kTools=R"(
 in vec2 vUv; layout(location=0) out vec4 o;
+// In the tunnel and not in the shaft, whose wall reaches past the mouth of the tunnel.
+bool inTunnel(vec3 p){ return dPlan.x>.5||p.x>259.&&length(p.yz-vec2(4.,0.))<9.1; }
 const vec3 COOL=vec3(.86,.94,1.), WARM=vec3(1.,.90,.74), CORE=vec3(.62,.84,1.);
+float gThin=9.;       // how near to an edge the ray passed on its way, in pixels
+float gFree=0.;       // so far the rays beside this one are free too
+float gBent=0.;       // 0 on a flat wall, more where a wall ends or two meet within the pixel
 float gNear=0.;       // how far from the wall a ray may have stopped, metres
 float dots(vec2 q){ return fract(52.9829189*fract(dot(q,vec2(.06711056,.00583715)))); }
 float sq(float x){ return x*x; }
@@ -57,11 +72,13 @@ float mark(float x,float w,float px){ float e=max(px*.75,.0015); return (1.-smoo
 // A mirror ray leaves a floor, which would hold it back for long: its steps grow with its way, and a step too far is taken back.
 float back(vec3 p,vec3 d,float was,float t){ for(int j=0;j<9;j++){ float m=(was+t)*.5; if(deck(p+d*m)<.001) t=m; else was=m; } return was; }
 // Steps are longer than the free ball by three quarters; where the next ball does not touch the last one, the step is taken back.
-float walk(vec3 p,vec3 d,float t,float far,int steps){ float was=t, last=0., k=1.75; for(int i=0;i<steps;i++){ float r=deck(p+d*t);
+float walk(vec3 p,vec3 d,float t,float far,int steps){ float was=t, last=0., k=1.75, near=1e9, may=9.; bool free=true; for(int i=0;i<steps;i++){ float r=deck(p+d*t);
   if(t-was>last+max(r,0.)&&last>0.){ t=was+last; last=0.; k=1.; continue; }
+  { float w=t-was, a=(w*w+near*near-r*r)/(2.*max(w,1e-5)); if(near<1e8&&a>0.&&a<w) may=min(may,mix(sqrt(max(near*near-a*a,0.)),max(near+r-w,0.)*.5,.6)/((was+a)*dSize.x)); if(r>near) gThin=min(gThin,min(may,near/(was*dSize.x))), may=9.; near=r; }      // an edge between two steps: how near the ray came to it, counted once it is past
+  if(free&&r>t*dSize.x*3.) gFree=was; else free=false;
   if(r<0.) return back(p,d,was,t); if(r<.0012+t*dSize.x*.7) return t+r; if(t>far) return 1e9; was=t; last=max(r,.003+t*.0025); t+=last*k; k=1.75; } return t; }
 float glance(vec3 p,vec3 d,float far){ float t=.3, was=.02, k=mix(.06,.012,smoothstep(.04,.25,d.y)); for(int i=0;i<MIRROR;i++){ if(t>far) return 1e9; float r=deck(p+d*t); if(r<.002) return max(back(p,d,was,t),.02); was=t; float h=d.y*t; if(h>.8) return walk(p,d,t,far,STEPS); t+=max(r,min(.02+k*(.7+t),(.82-h)/max(d.y,1e-4))); } return t; }
-vec3 facing(vec3 p,float e){ const vec2 q=vec2(1.,-1.); return normalize(q.xyy*deck(p+q.xyy*e)+q.yyx*deck(p+q.yyx*e)+q.yxy*deck(p+q.yxy*e)+q.xxx*deck(p+q.xxx*e)); }
+vec3 facing(vec3 p,float e){ const vec2 q=vec2(1.,-1.); vec3 g=q.xyy*deck(p+q.xyy*e)+q.yyx*deck(p+q.yyx*e)+q.yxy*deck(p+q.yxy*e)+q.xxx*deck(p+q.xxx*e); return normalize(g); }
 float shade(vec3 p,vec3 v,float far,float soft){ float s=1., t=.06+far*.002; for(int i=0;i<SHADE;i++){ if(t>far) break; float d=deck(p+v*t); s=min(s,soft*d/t); if(s<.01) return 0.; t+=clamp(d,.03+t*.02,far*.12); } return clamp(s,0.,1.); }
 float open(vec3 p,vec3 n){ float a=0., k=.5; for(int i=0;i<4;i++){ float h=.12*pow(2.6,float(i)); a+=k*clamp(deck(p+n*h)/h,0.,1.); k*=.62; } return a/1.14; }
 // Plates of a wall in two sizes: tone, and how dark the seam is. q metres on the wall.
@@ -69,7 +86,32 @@ vec2 plates(vec2 q,vec2 size,float px,int seed){ vec2 k=q/size, c=floor(k), f=(k
   if(l>.5){ vec2 s=size*vec2(.25,.5), k2=q/s, c2=floor(k2), g=(k2-c2)*s; g=min(g,s-g); seam=max(seam,mark(min(g.x,g.y),.012,px)*.7); l=.5+.5*dLuck(int(c2.x),int(c2.y),seed+7); } return vec2((l-.5)*(1.-smoothstep(.2,.8,px/size.y)),seam); }
 struct Look { vec3 color, shine; float gloss; vec2 bend; float sheen, sharp; };     // shine: light of lamps set into the wall; bend: slope of what is fixed to it; sheen, sharp: how it gives a lamp back
 void dress(inout Look m,vec2 q,vec2 size,float px,int seed,float much){ vec4 f=fixture(q,size,px,seed); m.bend+=f.xy*much; m.color*=(1.-f.z*.8*much)*(1.+f.w*much); }
+void crest(inout Look m,vec2 z,float r,float px){ float d=length(z)/r, e=px/r; if(d>1.06) return; float t=atan(z.y,z.x)*.95492966, s=abs(every(t,1.))*d*1.0471976, on=mark(abs(d-.93),.055,e); on=max(on,mark(abs(d-.30),.10,e)); on=max(on,mark(s-.085*(1.2-d),.02,e)*step(.3,d)*step(d,.72)); on=max(on,mark(abs(d-.72),.035,e)*step(.18,s));
+  m.bend*=.15; m.color=mix(vec3(.10,.105,.115),vec3(.60,.61,.63),on)*(1.+.25*worn(z,px,39)); m.sheen=.2; m.shine=vec3(0.); }
 vec2 flat_(vec3 p,vec3 n){ vec3 a=abs(n); return a.x>a.y&&a.x>a.z?p.zy:a.y>a.z?p.xz:p.xy; }
+vec3 gTo=vec3(0.,1.,0.), gLit=vec3(0.);      // the lamp that counts at a point, for the sheen
+// A fighter: blue-grey paint, black plates, a round window of eight panes. f: from its middle, z to either side; a: size of the normal.
+void fighterLook(inout Look m,vec3 f,vec3 a,float px){
+    m.color=vec3(.29,.32,.35)*(1.+.35*worn(vec2(f.x+f.z,f.y)*2.,px*2.,19)); m.sheen=.30; m.sharp=40.; float e=plate(f.x,f.y), r1=length(f.xy), u=length(f.yz);
+    if(f.z>2.9&&a.z>.7&&e<-.24&&min(abs(f.y),abs(abs(f.x)-abs(f.y)*.40))>.085&&r1>1.0){ float g=every(f.x*.42+abs(f.y),.34); m.color=vec3(.013,.014,.017)*(1.+.5*worn(f.xy*3.,px*3.,20)); m.color=mix(m.color,vec3(.05),mark(abs(g),.012,px)*.7); m.sheen=.55; m.sharp=90.; }
+    else if(f.x<-1.2&&u<1.0&&f.z<1.2){ float t=atan(f.y,f.z)*1.2732395, w=min(abs(every(t+.5,1.))*u*.785,abs(u-.36)); if(u<.9&&w>.045&&!(u<.36&&u>.30)){ m.color=vec3(.006); m.gloss=.9; m.shine=vec3(.9,.25,.12)*.05*smoothstep(.9,.2,u); } }
+    else { vec2 w=vec2(atan(f.z,f.x)*1.7,f.y); if(u<1.8) dress(m,w,vec2(.6,.5),px,21,.8); } }
+// The lift. q, n: in its own axes. dRoom.z: how fast it goes, .w: how far it has gone; the lamps of the shaft run by behind its corners.
+bool lift(vec3 q,vec3 n,float px,inout Look m){
+  if(q.x>2.05||abs(q.z)>1.3||q.x<-1.4) return false; vec3 a=abs(n); m.bend=vec2(0.); m.sheen=.2; m.sharp=50.; vec2 w=a.x>a.z?vec2(q.z,q.y):vec2(q.x,q.y);
+  if(q.x>1.24){ if(abs(q.x-1.36)<.09&&a.x>.6){ vec2 z=vec2(abs(q.z)-.90*dRoom.x,q.y); m.color=vec3(.30,.31,.325)*(1.+.25*worn(w*2.,px*2.,91))*(1.-.8*mark(abs(z.x),.012,px)); float g=max(abs(z.x-.44)-.26,abs(q.y-1.28)-.62); m.color*=1.-.35*mark(abs(g),.02,px); m.shine=COOL*mark(max(abs(q.y-2.12)-.02,z.x-.75),.012,px)*1.1; }
+    else { m.color=vec3(.20,.21,.22)*(1.+.2*worn(w,px,92)); if(n.y>.7) m.color=vec3(.06); m.shine=vec3(1.,.55,.18)*mark(max(abs(q.x-1.72)-.025,abs(q.y-1.4)-.55),.012,px)*step(.6,a.z)*1.3; } return true; }
+  if(n.y>.7){ m.color=q.y>.5?vec3(.03):vec3(.035)*(1.+.5*worn(q.xz*2.,px*2.,93)); m.gloss=.6; return true; }
+  if(n.y<-.7){ float r=length(q.xz-vec2(.05,0.)); m.color=vec3(.12); if(q.y>2.) m.shine=COOL*(mark(abs(r-.62),.05,px)*2.4+mark(r,.18,px)*1.6); return true; }
+  vec2 k=plates(w+vec2(.3,.0),vec2(.62,.85),px,94); m.color=vec3(.17,.175,.185)*(1.+.25*k.x)*(1.-.6*k.y)*(1.+.25*worn(w*3.,px*3.,95)); if(abs(q.y-1.02)<.09){ m.color=vec3(.30); m.sheen=.6; return true; }
+  if(a.x>.4&&a.z>.4){ float y=q.y+dRoom.w, s=mark(abs(abs(q.x-.05)-abs(q.z)-.05),.10,px)*step(.18,q.y)*step(q.y,2.36); float still=.65, run=smoothstep(.75,.45,abs(every(y,2.2)))*1.9+.10; m.shine=COOL*s*mix(still,run,dRoom.z)*1.6; }
+  else if(a.x>.6&&q.x<0.){ vec2 b=vec2(q.z*9.,(q.y-1.45)*9.), i=floor(b); float h=dLuck(int(i.x),int(i.y),96); b=abs(fract(b)-.5); if(abs(q.z)<.34&&abs(q.y-1.45)<.28) { m.color=vec3(.03); m.shine=(h>.8?vec3(1.,.25,.10):h>.5?vec3(.35,.7,1.):vec3(.8))*step(.35,h)*mark(max(b.x,b.y)/9.,.030,px)*1.1; } }
+  return true; }
+vec3 liftLight(vec3 q,vec3 n){ vec3 v=vec3(.05,2.5,0.)-q; float d=length(v); gTo=v/max(d,.05); gLit=COOL*1.1; float go=mix(1.,.72+.28*sin(dRoom.w*2.856),dRoom.z); return COOL*(.30+.16*abs(n.x*n.z)*2.+1.15*max(dot(n,gTo),0.)/(1.+.32*d*d))*go; }
+// The Sun through the opening. q: a hand off the wall.
+vec3 sunIn(vec3 p,vec3 q,vec3 n,bool s){ if(dGate.x<=0.||dSun.w<.5) return vec3(0.); float c=dot(n,dSun.xyz), t=-p.x/dSun.x; vec3 g=p+dSun.xyz*t; float in_=smoothstep(-.12,.12,min(min(g.y,dGate.y-g.y),dGate.x-abs(g.z))); return c>0.&&in_>0.?vec3(3.3,3.05,2.7)*c*in_*(s?shade(q+n*.2,dSun.xyz,t,26.):1.):vec3(0.); }
+)";
+    static constexpr const char* kWay=R"(
 Look lookAt(vec3 p,vec3 n,float px){
   Look m; m.shine=vec3(0.); m.gloss=0.; m.bend=vec2(0.); m.sheen=.05; m.sharp=22.; vec3 a=abs(n); vec2 q=flat_(p,n); bool floor_=n.y>.8, wall=a.y<.6;
   if(dPlan.x>1.5&&!(p.x<-866.&&length(p.yz-vec2(4.,0.))<9.6)){                // ---- the hall of the reactor
@@ -80,7 +122,7 @@ Look lookAt(vec3 p,vec3 n,float px){
     else if(abs(p.y)<9.5&&wall){ vec2 f=vec2(every(w.x,9.),abs(p.y)-1.); m.shine=WARM*mark(max(abs(f.x)-2.2,abs(f.y)),.35,px)*1.4; }
     if(floor_&&p.x<-855.){ m.color=vec3(.10); m.gloss=.25; }
     return m; }
-  if(dPlan.x>.5||p.x>259.){                                                                     // ---- the tunnel
+  if(inTunnel(p)){                                                                     // ---- the tunnel
     float e=dPlan.x>1.5?p.x+900.:dPlan.x>.5?p.x:p.x-264., f=abs(every(e,24.)), r=length(vec2(p.y-4.,p.z)), g=atan(p.y-4.,abs(p.z)), rush=dEye.w; vec2 k=plates(vec2(e,g*9.),vec2(6.,3.),px,21); k*=1.-rush;
     m.color=vec3(.24,.25,.265)*(1.+k.x*.8)*(1.-.6*k.y); if(rush<.5){ dress(m,vec2(e,g*9.),vec2(3.,1.5),px,71,1.-rush); m.color*=1.+.5*worn(vec2(e,g*9.),px,72)*(1.-rush); } m.sheen=.12; if(p.y<.06&&floor_){ m.bend=vec2(0.); m.color=vec3(.055)*(1.+k.x*.4)*(1.+.8*worn(p.xz,px,73)); m.gloss=.35; }
     float ring=mark(max(f-.35,abs(r-8.1)-.25),.12,px)*step(.7,-dot(n,vec3(0.,p.y-4.,p.z)/max(r,.01))); m.shine=COOL*mix(ring*2.6,.12,rush);
@@ -93,68 +135,71 @@ Look lookAt(vec3 p,vec3 n,float px){
       m.shine+=COOL*mark(max(abs(ey)-.16,31.75-r-.2),.05,px)*step(r,31.8)*2.; }
     return m; }
   if(p.x>110.){                                                                                 // ---- the corridor
+    if(p.z>1.72&&lift(vec3(3.95-p.z,p.y,p.x-150.),vec3(-n.z,n.y,n.x),px,m)) return m;
     float e=every(p.x-114.,4.); vec2 k=plates(vec2(p.x,p.y),vec2(2.,1.15),px,11); m.color=vec3(.34,.35,.365)*(1.+k.x*.35)*(1.-.55*k.y); m.sheen=.16; m.sharp=60.; if(wall){ dress(m,vec2(p.x,p.y),vec2(2.,1.15),px,15,.55); m.color*=1.+.30*worn(p.xy*2.,px*2.,16); }
     if(floor_){ m.bend=vec2(0.); float dirt=worn(p.xz*1.4,px*1.4,17); m.color=vec3(.032)*(1.+k.x*.5)*(1.+dirt); m.gloss=.75*(1.+.35*dirt); return m; } if(n.y<-.8){ m.shine=COOL*mark(max(abs(p.z)-.42,abs(every(p.x-114.,2.))-.78),.03,px)*1.9; return m; }
     if(wall&&a.z>.5) m.shine=COOL*mark(max(abs(e)-.11,abs(p.y-1.72)-.88),.03,px)*2.6; float f=max(abs(abs(e)-1.05)-.24,abs(p.y-1.25)-.22); if(a.z>.5&&dLuck(int(floor(p.x/2.)),p.z>0.?1:0,12)>.6){ m.color*=1.-.7*mark(f,.05,px); vec2 b=vec2(fract(p.x*12.),fract(p.y*12.)); float h=dLuck(int(floor(p.x*12.)),int(floor(p.y*12.)),13); m.shine+=step(f,0.)*step(.62,h)*mark(max(abs(b.x-.5),abs(b.y-.5))/12.,.022,px)*(h>.9?vec3(1.,.18,.08):h>.8?vec3(.25,.6,1.):vec3(.9)); }
     return m; }
   // ---- the hangar
   float ez=42.-abs(p.z), e8=every(p.x,8.); vec2 k=plates(q,vec2(4.,3.),px,1), k2=plates(q+1.1,vec2(1.,.75),px,3); m.color=vec3(.44,.45,.465)*(1.+k.x*.24+k2.x*.08)*(1.-.55*max(k.y,.16*k2.y)); m.sheen=.14;
-  float bx=berth(p.x); vec3 f=vec3(p.x-bx,p.y-5.1,abs(abs(p.z)-22.)); if(max(max(abs(f.x)-3.6,abs(f.y)-4.3),f.z-3.4)<0.&&fighter(p)<.04+gNear*2.){      // a fighter: blue-grey paint, black plates, a round window of eight panes
-    m.color=vec3(.29,.32,.35)*(1.+.35*worn(vec2(f.x+f.z,f.y)*2.,px*2.,19)); m.sheen=.30; m.sharp=40.; float e=plate(f.x,f.y), r1=length(f.xy), u=length(f.yz);
-    if(f.z>2.9&&a.z>.7&&e<-.24&&min(abs(f.y),abs(abs(f.x)-abs(f.y)*.40))>.085&&r1>1.0){ float g=every(f.x*.42+abs(f.y),.34); m.color=vec3(.013,.014,.017)*(1.+.5*worn(f.xy*3.,px*3.,20)); m.color=mix(m.color,vec3(.05),mark(abs(g),.012,px)*.7); m.sheen=.55; m.sharp=90.; }
-    else if(f.x<-1.2&&u<1.0&&f.z<1.2){ float t=atan(f.y,f.z)*1.2732395, w=min(abs(every(t+.5,1.))*u*.785,abs(u-.36)); if(u<.9&&w>.045&&!(u<.36&&u>.30)){ m.color=vec3(.006); m.gloss=.9; m.shine=vec3(.9,.25,.12)*.05*smoothstep(.9,.2,u); } }
-    else { vec2 w=vec2(atan(f.z,f.x)*1.7,f.y); if(u<1.8) dress(m,w,vec2(.6,.5),px,21,.8); }
-    return m; }
+  float bx=berth(p.x); vec3 f=vec3(p.x-bx,p.y-5.1,abs(abs(p.z)-22.)); if(max(max(abs(f.x)-3.6,abs(f.y)-4.3),f.z-3.4)<0.&&fighter(p)<.04+gNear*2.){ fighterLook(m,f,a,px); return m; }
   if(!floor_){ dress(m,q,vec2(4.,3.),px,23,.8); dress(m,q+1.1,vec2(1.,.75),px,25,.75); m.color*=(1.+.45*worn(q,px,27))*(1.-(wall?.38*runs(q,29):0.)); if(wall) m.color*=1.-.35*exp(-max(p.y,0.)*.9); }
   if(floor_&&p.y<.1+gNear){ float dirt=worn(p.xz,px,31), tread=smoothstep(.62,.8,haze2(vec2(p.x*.06,p.z*1.9),33))*smoothstep(26.,10.,abs(p.z)); vec2 s=plates(p.xz,vec2(4.,4.),px,5); m.color=vec3(.040,.042,.046)*(1.+s.x*.55)*(1.-.4*s.y)*(1.+.9*dirt); m.gloss=clamp(.8*(1.-.5*s.y)*(1.+.55*dirt+.25*s.x)*(1.-.45*tread),.1,1.); m.sheen=.25; m.sharp=120.;
     // Marks of the way in, and a frame round the lift.
     float lane=max(mark(abs(abs(p.z)-16.),.13,px),mark(max(abs(p.z)-.14,abs(every(p.x,5.))-1.4),.03,px))*step(3.,p.x)*step(p.x,p.y<-.1?0.:101.), lift=max(abs(p.x-58.)-13.,abs(p.z)-13.); float hem=mark(abs(lift-.6),.32,px);
     if(lift>0.&&lift<1.2) lane=0.; m.color=mix(m.color,vec3(.42,.43,.42),lane*.8); m.color=mix(m.color,mix(vec3(.03),vec3(.62,.44,.06),step(.5,fract((p.x+p.z)*.5))),hem); if(lift<0.) m.color*=1.9; m.shine=COOL*mark(abs(lift+.22),.05,px)*1.5; return m; }
   if(n.y<-.8&&p.y>25.) { m.shine=COOL*mark(max(abs(e8)-.42,abs(every(p.z,9.33))-3.6),.05,px)*3.2; m.color*=.6; return m; }
+  if((n.x<-.7&&p.x>108.)||(n.x>.7&&p.x<2.2)){ vec2 z=p.x<2.2?vec2(abs(p.z)-36.,p.y-12.):vec2(abs(p.z)-9.5,p.y-8.6); crest(m,z,p.x<2.2?3.4:2.3,px); }      // the sign of the Empire: beside the opening and beside the door, nowhere else
   if(p.x<2.2&&n.x>.7){ float f=max(max(abs(p.z)-30.,p.y-22.),-p.y); m.shine=vec3(.45,.72,1.)*mark(abs(f-.7),.16,px)*3.; return m; }
-  if(p.x>102.&&p.x<108.7&&p.y>12.&&n.x<-.5){ float w=max(abs(p.y-16.)-1.55,abs(p.z)-15.2), c=abs(every(p.z,2.3)); if(w<0.){ m.color=vec3(.03); m.gloss=.5; m.shine=vec3(.80,.90,1.)*(.55+.35*dLuck(int(floor(p.z/2.3)),3,9))*(1.-mark(c,.09,px))*(.7+.3*smoothstep(14.4,17.4,p.y)); } return m; }
+  if(p.x>102.&&p.x<108.7&&p.y>12.&&n.x<-.5){ float w=max(abs(p.y-16.)-1.55,abs(p.z)-15.2), c=abs(every(p.z,2.3)); if(w<0.){ float bar=mark(c,.09,px), i=floor(p.z/2.3+.5); m.bend=vec2(0.); m.sheen=.35; m.sharp=160.; m.color=mix(vec3(.004,.005,.006),vec3(.05),bar); m.gloss=mix(1.25,.1,bar);      // black glass: the hangar in it, and a trace of the desks behind
+      vec2 g=vec2(p.z*3.1,(p.y-14.9)*5.); float h=dLuck(int(floor(g.x)),int(floor(g.y)),9); g=abs(fract(g)-.5); m.shine=(1.-bar)*(vec3(.010,.013,.017)*(1.-smoothstep(14.5,17.2,p.y))*(.5+dLuck(int(i),3,9))+(h>.9?vec3(.10,.03,.02):vec3(.05,.07,.10))*step(.80,h)*step(p.y,15.5)*step(14.9,p.y)*mark(max(g.x,g.y)*.3,.05,px)*.5); } return m; }
   if(a.z>.6&&ez<1.6){ float g=max(abs(e8)-.20,min(abs(p.y-5.2)-2.5,abs(p.y-16.5)-3.4)); m.shine=COOL*mark(g,.05,px)*2.4; float b=max(abs(abs(e8)-1.7)-.7,abs(p.y-2.2)-.9); m.color*=1.-.45*mark(b,.05,px)*step(.4,dLuck(int(floor(p.x/8.+.5)),p.z>0.?1:0,14)); }
   if(a.x>.6&&p.x>108.&&abs(p.z)>5.){ float g=max(abs(every(p.z-7.,7.))-.20,abs(p.y-5.2)-2.5); m.shine=COOL*mark(g,.05,px)*2.4; }
   if(abs(p.x-58.)<41.&&ez>5.5&&ez<13.5&&p.y<4.6&&p.y>.02+gNear){ float h=dLuck(int(floor(p.x/7.)),p.z>0.?1:0,6); m.color=mix(h>.7?vec3(.20,.12,.07):h>.35?vec3(.20,.215,.23):vec3(.10,.11,.13),m.color,.2)*(1.+k2.x*.4)*(1.-.5*k2.y); }
   return m; }
 // Light of the lamps on a wall. s: whether shadows are asked for.
-vec3 gTo=vec3(0.,1.,0.), gLit=vec3(0.);      // the lamp that counts here, for the sheen
 vec3 lightAt(vec3 p,vec3 n,bool s){
   float a=s?open(p,n):.8; vec3 q=p+n*(.03+gNear);
   if(dPlan.x>1.5&&p.x>-868.){ float d=length(p); vec3 v=-p/d; float sh=s&&d>152.?shade(q+n*.6,v,d-153.,6.):1.; float near=226./max(d,150.); gTo=v; gLit=CORE*2.*sh*near; return CORE*(1.9*max(dot(n,v),0.)*sh*(.09+1.05*near*near)+.05*a)+COOL*.03*a*(.6+.4*n.y); }
-  if(dPlan.x>.5||p.x>259.){ float e=dPlan.x>1.5?p.x+900.:dPlan.x>.5?p.x:p.x-264.; float x=every(e,24.); vec3 v=vec3(-x,4.-p.y,-p.z); float d=length(v); gTo=v/max(d,.1); gLit=COOL*2./(1.+x*x*.1)*(1.-dEye.w); return COOL*a*mix(.09+3.5/(1.+x*x*.22)*max(.25+.75*dot(n,v/max(d,.1)),0.)*.34,.55,dEye.w); }
+  if(inTunnel(p)){ float e=dPlan.x>1.5?p.x+900.:dPlan.x>.5?p.x:p.x-264.; float x=every(e,24.); vec3 v=vec3(-x,4.-p.y,-p.z); float d=length(v); gTo=v/max(d,.1); gLit=COOL*2./(1.+x*x*.1)*(1.-dEye.w); return COOL*a*mix(.09+3.5/(1.+x*x*.22)*max(.25+.75*dot(n,v/max(d,.1)),0.)*.34,.55,dEye.w); }
   if(p.x>193.){ float x=p.x-230., y=every(p.y-6.,24.); vec3 v=vec3(-x,-y,-p.z); float r=length(v.xz); v.xz*=max(r-6.5,.3)/max(r,.3); float d=length(v); vec3 l=v/max(d,.1); float sh=s?shade(q,l,max(d-.6,.1),14.):1.; float y2=y>0.?y-24.:y+24.; vec3 w=vec3(v.x,-y2,v.z); float d2=length(w); gTo=l; gLit=CORE*1.6*sh*90./(d*d+90.);
     return CORE*(1.5*max(dot(n,l),0.)*sh*90./(d*d+90.)+1.2*max(dot(n,w/d2),0.)*90./(d2*d2+90.))+COOL*a*(.07+.05*n.y); }
-  if(p.x>110.){ float x=every(p.x-114.,4.); gTo=normalize(vec3(-x,3.3-p.y,-p.z*.8)); gLit=COOL*.8; return COOL*a*a*(.42+.55/(1.+x*x*1.4)*(.6+.4*abs(n.z)))*(.72+.28*n.y+.2*abs(n.z)); }
+  if(p.x>110.){ if(p.z>1.9&&abs(p.x-150.)<3.) return liftLight(vec3(3.95-p.z,p.y,p.x-150.),vec3(-n.z,n.y,n.x)); float x=every(p.x-114.,4.); gTo=normalize(vec3(-x,3.3-p.y,-p.z*.8)); gLit=COOL*.8; return COOL*a*a*(.42+.55/(1.+x*x*1.4)*(.6+.4*abs(n.z)))*(.72+.28*n.y+.2*abs(n.z)); }
   // The hangar: long lamps in the ceiling; the nearest one throws the shadows.
-  vec3 to=vec3(8.*floor(p.x/8.+.5)+(p.x>54.?-3.:3.),25.2,clamp(p.z*.82,-34.,34.))-p; float d=length(to); vec3 l=to/d; float sh=s?shade(q,l,d-.5,5.):1.;
+  vec3 to=vec3(8.*floor(p.x/8.+.5)+(p.x>54.?-3.:3.),25.2,clamp(p.z*.82,-34.,34.))-p; float d=length(to); vec3 l=to/d; float sh=s?shade(q,l,max(d-5.2,.1),5.):1.;
   float fall=600./(d*d+260.); vec3 L=COOL*a*a*(.17+.09*n.y+.06*abs(n.z))+vec3(.93,.97,1.)*1.05*fall*max(dot(n,l),0.)*sh; gTo=l; gLit=vec3(1.1)*fall*sh;
   { float x=every(p.x,8.), z=41.-abs(p.z), y=p.y-clamp(p.y,2.7,7.7); vec3 v=vec3(-x,-y,z*sign(p.z)); float d2=dot(v,v); L+=COOL*.85*a*max(.3+.7*dot(n,v/sqrt(max(d2,.01))),0.)/(1.+d2*.55); }        // the long lamps in the walls
-  if(dSun.w>.5){ float c=dot(n,dSun.xyz), t=-p.x/dSun.x; vec3 g=p+dSun.xyz*t; float in_=smoothstep(-.12,.12,min(min(g.y,22.-g.y),30.-abs(g.z))); if(c>0.&&in_>0.) L+=vec3(3.3,3.05,2.7)*c*in_*(s?shade(q+n*.2,dSun.xyz,t,26.):1.); }
+  L+=sunIn(p,q,n,s);
   return L; }
-// Out of the opening: the walls of the great trench, 700 m above and below, and the sky between them.
-vec3 beyond(vec3 p,vec3 d){
-  float t=(d.y>0.?700.-p.y:-700.-p.y)/(abs(d.y)<1e-4?1e-4:d.y); vec3 q=p+d*t; float h=-q.x;
-  if(h>0.&&h<1000.&&t>0.){ vec2 c=vec2(q.z/140.,h/200.), i=floor(c), f=(c-i)*vec2(140.,200.); float a=dLuck(int(i.x),int(i.y),51), px=t*dSize.x*2.; vec2 k=plates(vec2(q.z,h),vec2(90.,60.),px,53); vec3 L=vec3(.13)*(1.+k.x)*(1.-.5*k.y)*(dSun.w>.5&&dSun.y*d.y<0.?max(abs(dSun.y),0.)*3.*step(h,1000.):.0);
-    return L+(a>.5?WARM:COOL)*mark(length(f-vec2(20.+90.*a,60.+90.*fract(a*17.))),2.5,px)*step(.35,a)*.8; }
-  vec3 s=d*220.; vec3 i=floor(s); float l=dLuck(int(i.x),int(i.y),int(i.z)); return l>.9955?vec3(.75)*smoothstep(.45,.1,length(s-i-.5))*fract(l*911.):vec3(0.); }
-void main(){
-  vec2 c=(vUv*2.-1.-uLens.zw)*uLens.xy; vec3 d=normalize(uX.xyz*c.x+uY.xyz*c.y-uZ.xyz), e=dEye.xyz; float t0=.02, cover=dSize.w, jit=dots(gl_FragCoord.xy+dPlan.w*5.588);
-  if(dPlan.x<.5&&e.x<0.){ if(d.x<1e-4) discard; t0=-e.x/d.x; vec3 q=e+d*t0; float px=t0*dSize.x, in_=min(min(q.y,22.-q.y),30.-abs(q.z)); cover*=smoothstep(-px,px,in_); if(cover<=0.) discard; }
-  float far=dPlan.x>1.5?2100.:1500., out_=dPlan.x<.5&&d.x<0.?-e.x/d.x:1e9; if(e.x<0.) out_=1e9; vec3 L=vec3(0.); float t=walk(e,d,t0,min(far+t0,out_),STEPS);
-  if(out_<far&&(t>=out_-.02||t>1e8)) { L=beyond(e+d*out_,d); t=out_; }
+vec3 along(vec3 p,vec3 n){ vec3 a=abs(n); return dPlan.x>1.5?normalize(vec3(-p.z,0.,p.x)+1e-4):p.x>193.&&!inTunnel(p)&&a.y<.6?normalize(vec3(-p.z,0.,p.x-230.)):a.x>a.y&&a.x>a.z?vec3(0.,0.,1.):vec3(1.,0.,0.); }
+// The haze: its colour, and how far one sees in it.
+vec4 air(vec3 e){ return dPlan.x>1.5?vec4(CORE*.07,4200.):dPlan.x>.5?vec4(COOL*.10,420.):mix(vec4(COOL*mix(.10,.03,smoothstep(188.,200.,e.x)),900.),vec4(COOL*.10,420.),smoothstep(250.,268.,e.x)); }
+vec3 rays(vec3 e,vec3 d,float t){ if(dPlan.x<1.5) return vec3(0.); float b=dot(-e,d), m=length(e+d*max(b,0.)); return CORE*.55*exp(-max(m-150.,0.)/60.)*step(0.,b)*smoothstep(-20.,40.,t-b+150.)*.45; }
+)";
+    static constexpr const char* kDraw=R"(
+// One ray. at: from the middle of the pixel, in pixels.
+vec4 look(vec2 at,float from){
+  gThin=9.; vec2 c=(vUv*2.-1.-uLens.zw)*uLens.xy+at*dSize.x; vec3 d=normalize(uX.xyz*c.x+uY.xyz*c.y-uZ.xyz), e=dEye.xyz; float t0=.02, cover=dSize.w, jit=dots(gl_FragCoord.xy+dPlan.w*5.588);
+  if(dGate.x>0.&&e.x<0.){ if(d.x<1e-4) return vec4(0.); t0=-e.x/d.x; vec3 q=e+d*t0; float px=t0*dSize.x, in_=min(min(q.y,dGate.y-q.y),dGate.x-abs(q.z)); cover*=smoothstep(-px,px,in_); if(cover<=0.) return vec4(0.); }
+  float far=dPlan.x>1.5?2100.:1500., out_=dGate.x>0.&&d.x<0.?-e.x/d.x:1e9; if(e.x<0.) out_=1e9; vec3 L=vec3(0.); float t=walk(e,d,max(t0,from),min(far+t0,out_),STEPS), thin=gThin, free=gFree, bent=0.;
+  bool away_=out_<far&&(t>=out_-.02||t>1e8); if(away_) t=out_;      // through the opening: the scene outside stands there already
   else if(t<1e8){
     vec3 p=e+d*t; float px=t*dSize.x; gNear=px; for(int i=0;i<12;i++){ float r=deck(p); p+=d*max(r,0.); if(r<px*.06) break; }     // along a wall seen edge on the last hand's breadth is metres long
-     vec3 n=facing(p,max(.002,px*.7)); if(dot(n,d)>0.) n=normalize(n-d*(dot(n,d)+.02)); if(n.y>.995) n=vec3(0.,1.,0.); float cs=max(-dot(n,d),.05), foot=px/mix(1.,cs,.6); Look m=lookAt(p,n,foot); bool lost=deck(p)>.08+t*.004; if(lost) n=vec3(0.,1.,0.);
-    vec3 n1=n; if(dot(m.bend,m.bend)>0.){ vec3 T=dPlan.x>1.5?normalize(vec3(-p.z,0.,p.x)+1e-4):p.x>193.&&p.x<259.&&abs(n.y)<.6?normalize(vec3(-p.z,0.,p.x-230.)):abs(n.x)>abs(n.y)&&abs(n.x)>abs(n.z)?vec3(0.,0.,1.):vec3(1.,0.,0.), B=abs(n.y)>.6?vec3(0.,0.,1.):vec3(0.,1.,0.); n1=normalize(n-T*m.bend.x-B*m.bend.y); }
+     vec3 n=facing(p,max(.002,px*.7)); { vec3 U=uX.xyz*px*.6, V=uY.xyz*px*.6; float o_=2.*deck(p); bent=max(abs(deck(p+U)+deck(p-U)-o_),abs(deck(p+V)+deck(p-V)-o_))/px; } if(dot(n,d)>0.) n=normalize(n-d*(dot(n,d)+.02)); if(n.y>.995) n=vec3(0.,1.,0.); float cs=max(-dot(n,d),.05), foot=px/mix(1.,cs,.6); Look m=lookAt(p,n,foot); bool lost=deck(p)>.08+t*.004; if(lost) n=vec3(0.,1.,0.);
+    vec3 n1=n; if(dot(m.bend,m.bend)>0.){ vec3 T=along(p,n), B=abs(n.y)>.6?vec3(0.,0.,1.):vec3(0.,1.,0.); n1=normalize(n-T*m.bend.x-B*m.bend.y); }
     L=lost?vec3(.33)*lightAt(p,n,false):m.color*lightAt(p,n1,true)+m.shine; if(!lost&&m.sheen>0.){ vec3 h=normalize(gTo-d); L+=gLit*m.sheen*pow(max(dot(n1,h),0.),m.sharp)*(m.sharp+8.)*.03*max(dot(n,gTo),0.); }
     // A polished floor gives the lamps back.
-    float fr=m.gloss*(.045+.955*pow(1.-cs,5.)); if(fr>.012&&!lost){ vec3 r=reflect(d,n); float t2=glance(p+n*.01,r,220.); vec3 R=vec3(0.); if(t2<1e8){ vec3 q=p+r*t2; if(deck(q)>.05+t2*.01) R=lightAt(q,n,false)*.33; else if(!(dPlan.x<.5&&q.x<0.)){ vec3 n2=facing(q,.02+t2*dSize.x); Look k=lookAt(q,n2,(t+t2*2.2)*dSize.x*1.6+t2*.006); R=k.color*lightAt(q,n2,false)+k.shine; } } L=L*(1.-fr)+R*fr*1.15; } }
+    float fr=min(m.gloss*(.045+.955*pow(1.-cs,5.)),1.); if(fr>.012&&!lost){ vec3 r=reflect(d,n); float t2=glance(p+n*.01,r,220.); vec3 R=vec3(0.); if(t2<1e8){ vec3 q=p+r*t2; if(deck(q)>.05+t2*.01) R=lightAt(q,n,false)*.33; else if(!(dGate.x>0.&&q.x<0.)){ vec3 n2=facing(q,.02+t2*dSize.x); Look k=lookAt(q,n2,(t+t2*2.2)*dSize.x*1.6+t2*.006); R=k.color*lightAt(q,n2,false)+k.shine; } } L=L*(1.-fr)+R*fr*1.15; } }
   // A thin haze: how far one sees tells how large it is.
-  float reach=dPlan.x>1.5?4200.:dPlan.x>.5||e.x>250.?420.:900., mist=1.-exp(-(t<1e8?t-t0:far)/reach); vec3 glow=dPlan.x>1.5?CORE*.07:dPlan.x>.5||e.x>250.?COOL*.10:e.x>193.?COOL*.03:COOL*.10; if(t<out_-.03) L=mix(L,glow,mist);
-  if(dPlan.x>1.5){ float b=dot(-e,d), m=length(e+d*max(b,0.)); L+=CORE*.55*exp(-max(m-150.,0.)/60.)*step(0.,b)*smoothstep(-20.,40.,t-b+150.)*.45; }
-  if(dPlan.x<.5&&dSun.w>.5&&e.x<110.){ float s=0., far_=min(t<1e8?t:1e9,t0+130.); for(int i=0;i<10;i++){ vec3 q=e+d*(t0+(far_-t0)*(float(i)+jit)*.1); float u=-q.x/dSun.x; vec3 g=q+dSun.xyz*u; if(q.x>0.&&u>0.) s+=smoothstep(-.6,.6,min(min(g.y,22.-g.y),30.-abs(g.z))); } L+=vec3(1.,.95,.86)*s*.1*(far_-t0)*.0011; }
-  L/=1.+.28*max(L.r,max(L.g,L.b)); L+=(jit-.5)*.0012; o=vec4(rtsEncodeScene(max(L,vec3(0.))),1.)*cover; }
+  vec4 haze_=air(e); float mist=1.-exp(-(t<1e8?t-t0:far)/haze_.w); vec3 glow=haze_.rgb; if(!away_) L=mix(L,glow,mist);
+  L+=rays(e,d,t);
+  if(dGate.x>0.&&dSun.w>.5&&e.x<dGate.z){ float s=0., far_=min(t<1e8?t:1e9,t0+130.); for(int i=0;i<10;i++){ vec3 q=e+d*(t0+(far_-t0)*(float(i)+jit)*.1); float u=-q.x/dSun.x; vec3 g=q+dSun.xyz*u; if(q.x>0.&&u>0.) s+=smoothstep(-.6,.6,min(min(g.y,dGate.y-g.y),dGate.x-abs(g.z))); } L+=vec3(1.,.95,.86)*s*.1*(far_-t0)*.0011*(away_?smoothstep(4.,70.,e.x)*.6:1.); }      // near the opening the sky is as black as outside
+  L/=1.+.28*max(L.r,max(L.g,L.b)); if(!away_) L+=(jit-.5)*.0012; gThin=thin; gFree=free; gBent=bent; return vec4(rtsEncodeScene(max(L,vec3(0.))),away_?0.:1.)*cover; }
+// Where a wall ends or turns within the pixel one ray would flicker with every move of the camera: there it is the mean of EDGE rays.
+void main(){
+  vec4 sum=vec4(0.); float n=0., from=0.; vec2 at=vec2(0.);
+  for(int i=0;i<EDGE;i++){ sum+=look(at,from); if(i==0) from=gFree; n+=1.; if(i==0&&gThin>2.&&gBent<.05&&dot(fwidth(sum.rgb),vec3(1.))<SHARP) break; float a=float(i)*2.0943951+.4; at=vec2(cos(a),sin(a))*.38; }
+  o=sum/n; }
 )";
 };
 } // namespace genesis::world

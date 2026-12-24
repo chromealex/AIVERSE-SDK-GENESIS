@@ -1,6 +1,7 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
 #include "Archon.h"
 #include "FaunaPlace.h"
+#include "../planet/Fires.h"
 #include "../planet/Graded.h"
 #include "../planet/Heights.h"
 #include "../planet/Iceberg.h"
@@ -64,6 +65,7 @@ constexpr Grow kGrow[]{
     {"vents",world::growVentTile},
     {"inside",world::growTape},
     {"smokes",world::growTape},
+    {"eruptions",[](const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) { if (t==world::kGasTape) world::growGas(out); else planet::growFires(s,t,out); }},
     {"plumes",world::growTape},
     {"floes",world::Keels::grow},
     {"bergs",[](const planet::Surface&, const planet::Tile& t, std::vector<std::uint8_t>& out) { planet::growBerg(t,out); }},
@@ -163,7 +165,7 @@ EMSCRIPTEN_KEEPALIVE const char* world_kinds(const char* json, int length, const
 }
 /// One of them whole. `which` of the parts: 0 the .glb without pictures, 1 to 3 its pictures, size x size x 4 bytes: colour, normals, roughness. 0: there is none.
 EMSCRIPTEN_KEEPALIVE made::Whole* world_creature(const char* json, int length, int kind, int size) {
-    made::List l; if (!made::read(planet::Json({json,std::size_t(length)}),l.in)) return nullptr; l.kinds=made::B::make(l.in); return kind>=0 && kind<int(l.kinds.size()) ? new made::Whole(made::whole(l,kind,size)) : nullptr;
+    made::List l; if (!made::read(planet::Json({json,std::size_t(length)}),l.in)) return nullptr; l.kinds=made::kinds(l.in); return kind>=0 && kind<int(l.kinds.size()) ? new made::Whole(made::whole(l,kind,size)) : nullptr;
 }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_creature_part(const made::Whole* o, int which) { return which==0 ? reinterpret_cast<const std::uint8_t*>(o->glb.data()) : which==1 ? o->skin.colour.data() : which==2 ? o->skin.normal.data() : o->skin.orm.data(); }
 EMSCRIPTEN_KEEPALIVE int world_creature_size(const made::Whole* o, int which) { return int(which==0 ? o->glb.size() : o->skin.colour.size()); }
@@ -277,6 +279,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_vistas(int body, int count) {
     words="["; if (const auto* v=planet::vistasOf(bodies[std::size_t(body)].get())) for (const auto* p:v->finest(count)) {
         const auto q=v->pose(*p); char row[320]; std::snprintf(row,sizeof row,"%s{\"kind\":\"%s\",\"tall\":%.0f,\"water\":%d,\"lat\":%.6f,\"lon\":%.6f,\"distance\":%.1f,\"tilt\":%.2f,\"heading\":%.2f}",
             words.size()>1 ? "," : "",planet::Vista::kNames[p->kind],p->tall,p->pool.a>0 && !p->frozen,q.lat,q.lon,q.distance,q.tilt,q.heading); words+=row;
+        if (p->kind==planet::Vista::Cone) { std::snprintf(row,sizeof row,",\"fire\":%d,\"heat\":%.1f",p->fire.awake,v->heat()); words.insert(words.size()-1,row);
+            if (p->fire.awake) { std::snprintf(row,sizeof row,",\"lake\":[%.6f,%.6f,%.0f]",planet::latitude(p->at),planet::longitude(p->at),p->fire.mouth); words.insert(words.size()-1,row); } }
         if (double lat, lon;v->dusk(*p,lat,lon)) { std::snprintf(row,sizeof row,",\"sun\":[%.4f,%.4f]",lat,lon); words.insert(words.size()-1,row); }
     }
     words+="]"; return words.c_str();
@@ -340,7 +344,12 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
         std::uint8_t l[4]{c.color[0],c.color[1],c.color[2],c.snow};
         // Where the picture of a satellite ends, the ground under trees takes the tone the shader holds for an ordinary crown.
         if (seen) { const double w=(255-c.seen)/255.*c.trees/255.; for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(l[m]+(world::kCrown[m]-l[m])*w)); }
-        if (lake[at(i,j)]) { f[2]=0; if (heights[at(i,j)]>0) f[3]=255; q[0]=0; q[2]=open[at(i,j)] ? 255 : 0; q[1]=q[3]=255; l[0]=38; l[1]=62; l[2]=72; l[3]=0; }
+        if (lake[at(i,j)] && c.shoal) {       // running water (planet/Rivers.h): how clearly its bed is seen stands for sand, its colour for the ground's, where it breaks for rock, the way it runs for the slope
+            const Vec up=ups[at(i,j)], e=planet::normalize(std::fabs(up.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},up)), way=e*((c.flow[0]-128)/127.)+planet::cross(up,e)*((c.flow[1]-128)/127.), a=planet::normalize(across-up*planet::dot(across,up));
+            const auto turned=[](double v) { return std::uint8_t(std::lround(127+127*std::clamp(v,-1.,1.))); };
+            f[0]=turned(planet::dot(way,a)); f[1]=turned(planet::dot(way,planet::cross(up,a))); f[2]=0; if (heights[at(i,j)]>0) f[3]=255; q[0]=c.shoal; q[2]=std::uint8_t(160+c.froth*95/255); q[1]=q[3]=c.lake; l[3]=0;
+        } else if (lake[at(i,j)]) { f[2]=0; if (heights[at(i,j)]>0) f[3]=255; q[0]=0; q[2]=open[at(i,j)] ? 255 : 0; q[1]=q[3]=255; l[0]=38; l[1]=62; l[2]=72; l[3]=0; }
+        else if (c.lake && !lakes) { q[1]=std::max(q[1],c.lake); q[3]=std::uint8_t(c.lake+q[3]*(255-c.lake)/255); }      // the water's edge between two texels
         std::copy(f,f+4,o.form+4*k); std::copy(l,l+4,o.look+4*k); std::copy(q,q+4,o.kind+4*k);
     }
     constexpr int step=N/world::kMesh, M=world::kMesh;
