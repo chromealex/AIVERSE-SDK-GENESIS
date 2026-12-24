@@ -1,0 +1,6 @@
+{"asis":[],
+"others without shadows":[["(i==0?moreShade0(p,up,off):moreShade1(p,up,off))","1.0"]],
+"others give no light":[["if(aMoreSun[i].w<=0.) continue; float mu=dot(normalize(here)","if(true) continue; float mu=dot(normalize(here)"]],
+"others not in the air":[["for(int k=0;k<SUNS;k++) if(aMoreSun[k].w>0.){ float m=dot(x,aMore[k].xyz)/r;","for(int k=0;k<0;k++) if(aMoreSun[k].w>0.){ float m=dot(x,aMore[k].xyz)/r;"]],
+"no near ground":[["if(mcBlock.w==0||px>(MC_LEAN==1?.06:.6)) return;","if(true) return;"]],
+"asis again":[["(i==0?moreShade0(p,up,off):moreShade1(p,up,off))","(i==0?moreShade0(p,up,off):moreShade1(p,up,off)) "]]}
