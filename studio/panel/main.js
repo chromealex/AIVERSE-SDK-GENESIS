@@ -6,12 +6,14 @@
 // A selected animal gets a draft 3D mesh from genesis_form_mesh: the C++ mesher runs
 // on a background worker (2-9 s) and its results are cached by plan vector, so only
 // niches whose plan changed are meshed again. "Populate map" calls genesis_populate
-// and writes genesis/<name>.population.json into the project.
+// and writes genesis/<name>.population.json into the project. "Wildlife" lists the generated
+// animals (genesis_wildlife, about two seconds in the background, so only while it is open),
+// draws a draft of the picked one and saves its .glb into genesis/animals.
 //
 // Uses only Studio's React and UI library (no bundled React) and studio.invoke.
 
 const OPS = { world: 'genesis_world', mesh: 'genesis_form_mesh', populate: 'genesis_populate', catalog: 'genesis_catalog', share: 'genesis_share', describe: 'genesis_describe',
-  exoplanet: 'genesis_exoplanet', atlas: 'genesis_atlas' };
+  exoplanet: 'genesis_exoplanet', atlas: 'genesis_atlas', wildlife: 'genesis_wildlife', wildflora: 'genesis_wildflora' };
 
 // Planet sliders: key, min, max, step, unit, group. Values not in the world reply
 // (CO2, day, tilt) are sent only once the designer moves them.
@@ -78,6 +80,13 @@ const TEXT = {
     catalog: 'Planet catalog', savedWorlds: 'Saved in this project', noSaved: 'No saved worlds yet.', noProject: 'Open a project to save worlds.',
     open: 'Open', delete: 'Delete', save: 'Save world', name: 'Name', note: 'Note', code: 'World code', copy: 'Copy',
     copied: 'Copied', openCode: 'Open code', pasteCode: 'Paste a G1-… code',
+    wild: 'Generated animals', wildShow: 'Show', wildHide: 'Hide', wildAbout: 'Up to thirty kinds from the numbers of the planet, with a painted, animated body each.',
+    wildPending: 'Working out who lives here…', wildFailed: 'No animals', wildSave: 'Save .glb', wildSaving: 'Saving…', wildPick: 'Pick an animal to see it and to save it.', herdOf: 'in groups of',
+    way: { giant: 'Giant grazer', herd: 'Herd grazer', small: 'Small grazer', hunter: 'Hunter', stalker: 'Stalker', soarer: 'Soaring flyer', flock: 'Flyer of flocks', drifter: 'Gas-filled drifter',
+      people: 'Forest dweller', fish: 'Fish', eel: 'Eel', whale: 'Sea giant', ray: 'Ray', jelly: 'Jelly', squid: 'Squid-like swimmer', paddler: 'Long-necked swimmer' },
+    likeWord: 'like a', like: {},
+    greens: 'Generated plants', greensAbout: 'Trees, shrubs, herbs and plants of the shore from the numbers of the planet.', greensPending: 'Working out what grows here…', greensFailed: 'No plants',
+    greensPick: 'Pick a plant to see it and to save it.', plantOf: { canopy: 'Tree', shrub: 'Shrub', ground: 'Herb', shore: 'Plant of the shore' },
     result: { applied: 'applied', lethal: 'not viable', 'no-species': 'niche empty', later: 'after the rewind point', 'past-end': 'past the end', past: 'too early' },
     fate: { leads: 'took over the niche', alive: 'survives', extinct: 'died out at epoch ' },
   },
@@ -113,6 +122,13 @@ const TEXT = {
     catalog: 'Каталог планет', savedWorlds: 'Сохранено в проекте', noSaved: 'Сохранённых миров пока нет.', noProject: 'Открой проект, чтобы сохранять миры.',
     open: 'Открыть', delete: 'Удалить', save: 'Сохранить мир', name: 'Имя', note: 'Заметка', code: 'Код мира', copy: 'Копировать',
     copied: 'Скопировано', openCode: 'Открыть код', pasteCode: 'Вставь код G1-…',
+    wild: 'Животные из генератора', wildShow: 'Показать', wildHide: 'Скрыть', wildAbout: 'До тридцати видов по числам планеты, у каждого раскрашенное тело с движениями.',
+    wildPending: 'Считаю, кто здесь живёт…', wildFailed: 'Животных нет', wildSave: 'Сохранить .glb', wildSaving: 'Сохраняю…', wildPick: 'Выбери животное, чтобы увидеть и сохранить его.', herdOf: 'группами по',
+    way: { giant: 'Травоядный гигант', herd: 'Стадное травоядное', small: 'Мелкое травоядное', hunter: 'Охотник', stalker: 'Охотник из засады', soarer: 'Парящий летун', flock: 'Стайный летун', drifter: 'Летающий пузырь',
+      people: 'Лесной житель', fish: 'Рыба', eel: 'Угорь', whale: 'Морской гигант', ray: 'Скат', jelly: 'Медуза', squid: 'Пловец вроде кальмара', paddler: 'Длинношеий пловец' },
+    likeWord: 'похож на', like: { tyrannosaur: 'тираннозавра', sauropod: 'зауропода', 'horned dinosaur': 'рогатого динозавра', ankylosaur: 'анкилозавра', pterosaur: 'птерозавра' },
+    greens: 'Растения из генератора', greensAbout: 'Деревья, кустарники, травы и растения берега по числам планеты.', greensPending: 'Считаю, что здесь растёт…', greensFailed: 'Растений нет',
+    greensPick: 'Выбери растение, чтобы увидеть и сохранить его.', plantOf: { canopy: 'Дерево', shrub: 'Куст', ground: 'Трава', shore: 'Растение берега' },
     result: { applied: 'применено', lethal: 'нежизнеспособно', 'no-species': 'ниша пуста', later: 'после точки перемотки', 'past-end': 'после конца', past: 'слишком рано' },
     fate: { leads: 'занял нишу', alive: 'выжил', extinct: 'вымер в эпоху ' },
   },
@@ -315,8 +331,9 @@ function MeshView({ h, React, studio, t, plan }) {
   const canvas = React.useRef(null);
   const [state, setState] = React.useState({ status: 'idle' });
   const view = React.useRef({ yaw: 0.9, pitch: 0.25, drag: null, mesh: null });
-  const vector = plan && plan.vector;
-  const vectorText = vector ? JSON.stringify(vector) : '';
+  // A plan of the world has a vector to mesh; a generated animal brings its own request (plan.wild).
+  const vector = plan && (plan.vector || plan.wild);
+  const vectorText = vector ? (plan.op || '') + JSON.stringify(vector) : '';
   React.useEffect(() => {
     if (!vector) return undefined;
     let live = true, timer = 0;
@@ -324,8 +341,9 @@ function MeshView({ h, React, studio, t, plan }) {
     setState({ status: 'pending' });
     const poll = async () => {
       try {
-        const r = await op(studio, OPS.mesh, { vector });
+        let r = await op(studio, plan.wild ? plan.op : OPS.mesh, plan.wild || { vector });
         if (!live) return;
+        if (r.reply) r = { ...r.reply.mesh, status: r.status, ms: r.ms };
         if (r.status === 'ready') {
           view.current.mesh = prepareMesh(r);
           setState({ status: 'ready', triangles: r.triangles, ms: r.ms, waited: Date.now() - started });
@@ -360,7 +378,7 @@ function MeshView({ h, React, studio, t, plan }) {
   const up = () => { view.current.drag = null; };
   if (!plan) return h('div', { className: 'genesis-mesh genesis-muted' }, t.pickAnimal);
   const label = state.status === 'ready'
-    ? `${t.niche[plan.niche]} · ${state.triangles} △ · ${state.waited < 300 ? t.cached : state.ms + ' ' + t.ms}`
+    ? `${plan.title || t.niche[plan.niche]} · ${state.triangles} △ · ${state.waited < 300 ? t.cached : state.ms + ' ' + t.ms}`
     : state.status === 'failed' ? t.meshFailed + ': ' + state.error
     : t.meshPending + (state.queued ? ' (' + state.queued + ' ' + t.meshQueued + ')' : '');
   return h('div', { className: 'genesis-mesh' },
@@ -786,7 +804,68 @@ function PlanetWindow({ studio }) {
         h('div', { className: 'genesis-top' }, h(MeshView, { h, React, studio, t, plan }), changeList),
         h(HistoryView, { h, React, t, world, request, setRequest, selected, ui }),
         h(CatalogView, { h, React, studio, t, request, setRequest, ui, setError }),
-        animals, plants, populationView)));
+        animals, h(WildView, { h, React, studio, t, request, ui, setError }),
+        plants, h(WildView, { h, React, studio, t, request, ui, setError, plants: true }), populationView)));
+}
+
+// ---- generated animals -------------------------------------------------------------------------
+// The keys of the panel's request that describe the planet; the rest belongs to the simulation.
+const wildRequest = request => {
+  const r = { ...request };
+  for (const k of ['generations', 'style', 'creatures', 'interventions', 'atEpoch', 'budgetMs']) delete r[k];
+  return r;
+};
+const speed = mmS => unit((mmS / 1000).toFixed(1) + ' m') + (LANG === 'ru' ? '/с' : '/s');
+
+function WildView({ h, React, studio, t, request, ui, setError, plants }) {
+  const opName = plants ? OPS.wildflora : OPS.wildlife;
+  const [open, setOpen] = React.useState(false);
+  const [picked, setPicked] = React.useState(0);
+  const [saving, setSaving] = React.useState(false);
+  const [saved, setSaved] = React.useState('');
+  const planet = wildRequest(request), key = JSON.stringify(planet);
+  const job = useJob(React, studio, opName, open ? planet : null, 700);
+  React.useEffect(() => { setPicked(0); setSaved(''); }, [key]);
+  const kinds = job.status === 'ready' ? job.reply.kinds : [];
+  const kind = kinds.find(k => k.number === picked);
+  const title = k => plants ? t.plantOf[k.layer] + ' ' + metres(k.heightMm) : t.way[k.way] + (k.like ? ', ' + t.likeWord + ' ' + (t.like[k.like] || k.like) : '');
+  const save = async () => {
+    setSaving(true);
+    try {
+      let r = { status: 'pending' };
+      while (r.status === 'pending') {
+        r = await op(studio, opName, { ...planet, number: picked, save: true });
+        if (r.status === 'pending') await new Promise(done => setTimeout(done, 400));
+      }
+      if (r.status === 'failed') throw new Error(r.error);
+      setSaved(r.reply.saved);
+      setError('');
+    } catch (e) { setError(String(e && e.message || e)); }
+    setSaving(false);
+  };
+  const Button = ui.StudioButton || 'button';
+  return h('section', { className: 'genesis-wild', 'data-wild': plants ? 'plants' : 'animals' },
+    h('div', { className: 'genesis-toolbar' }, h('h3', null, plants ? t.greens : t.wild),
+      h(Button, { onClick: () => setOpen(!open), 'data-action': plants ? 'greens' : 'wild' }, open ? t.wildHide : t.wildShow)),
+    h('p', { className: 'genesis-muted' }, plants ? t.greensAbout : t.wildAbout),
+    !open ? null : job.status === 'pending' ? h('p', { className: 'genesis-muted' }, plants ? t.greensPending : t.wildPending)
+      : job.status === 'failed' ? h('p', { className: 'genesis-warning', title: job.error }, (plants ? t.greensFailed : t.wildFailed) + ': ' + job.error)
+      : job.status === 'ready' && !kinds.length ? h('p', { className: 'genesis-warning' }, plants ? t.greensFailed : t.wildFailed) : null,
+    open && kinds.length ? h('div', { className: 'genesis-top' },
+      h('div', null,
+        kind ? h(MeshView, { h, React, studio, t, plan: { title: title(kind), op: opName, wild: { ...planet, number: kind.number } } })
+          : h('div', { className: 'genesis-mesh genesis-muted' }, plants ? t.greensPick : t.wildPick),
+        kind ? h('div', { className: 'genesis-toolbar' },
+          h(Button, { variant: 'primary', disabled: saving, onClick: save, 'data-action': 'wild-save' }, saving ? t.wildSaving : t.wildSave),
+          saved ? h('span', { className: 'genesis-muted', 'data-saved': saved }, t.saved + ' ' + saved) : null) : null),
+      h('div', { className: 'genesis-grid' }, kinds.map(k =>
+        h('button', { key: k.number, className: 'genesis-card' + (picked === k.number ? ' is-selected' : ''), 'data-kind': k.number, title: k.description, onClick: () => { setPicked(k.number); setSaved(''); } },
+          h('div', { className: 'genesis-card-title' }, title(k)),
+          h('div', { className: 'genesis-card-facts' },
+            h('span', { className: 'genesis-swatch', style: { background: rgb(plants ? k.leafPermille.map(c => c / 1000) : k.color) } }),
+            plants ? h('span', null, t.crown + ' ' + metres(k.crownMm)) : null,
+            plants ? null : h('span', null, metres(k.lengthMm)), plants ? null : h('span', null, mass(k.massMg)), plants ? null : h('span', null, speed(k.speedMmS)),
+            k.groupMax > 1 ? h('span', null, t.herdOf + ' ' + k.groupMin + '–' + k.groupMax) : null))))) : null);
 }
 
 function fact(h, changed, text) { return h('span', { className: 'genesis-fact' + (changed ? ' is-changed' : '') }, text); }
