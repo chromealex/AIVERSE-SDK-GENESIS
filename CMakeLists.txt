@@ -162,6 +162,9 @@ list(APPEND files AtlasId.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Backdrop.h Sapience.h)
 list(APPEND files Coat.h)
+# Generated animals for games: kinds, bodies, pictures, .glb (docs/wildlife.md).
+list(APPEND files Bestiary.h Creature.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Png.h GameGlb.h Wildlife.h
+  Flora.h FloraBlade.h FloraFlesh.h FloraGrow.h FloraLeaf.h FloraRind.h FloraWood.h Herbarium.h WildFlora.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
 # Any planet as ground to stand on: soil, rust, regolith, basalt, ice; seas; life; suit (ROADMAP 2e).
@@ -642,6 +645,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(kit${mode} tests/Kit.cpp)
   target_link_libraries(kit${mode} PRIVATE genesis_package${mode} Threads::Threads)
   add_test(NAME kit_${mode} COMMAND kit${mode})
+  # Generated animals for games (src/Wildlife.h, kit::populate, method `wildlife`).
+  add_executable(wildlife${mode} tests/Wildlife.cpp)
+  target_link_libraries(wildlife${mode} PRIVATE genesis_package${mode} Threads::Threads)
+  add_test(NAME wildlife_${mode} COMMAND wildlife${mode} "${CMAKE_BINARY_DIR}/wildlife-${mode}.txt")
   # The kit's game (src/KitGame.h): weather, fire, villages, quests and riding from a planet's reply.
   add_executable(kitgame${mode} tests/KitGame.cpp)
   target_link_libraries(kitgame${mode} PRIVATE genesis_package${mode})
@@ -889,6 +896,10 @@ add_test(NAME world_suns COMMAND world_suns)
 add_executable(world_pillar examples/world/pillar_check.cpp)
 target_include_directories(world_pillar PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_pillar COMMAND world_pillar)
+# The towers of earth on the same planet and the flock that comes out of them in the dark.
+add_executable(world_spires examples/world/spires_check.cpp)
+target_include_directories(world_spires PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_spires COMMAND world_spires)
 # A battle station as large as a small moon, from the same film pages.
 add_executable(world_station examples/world/station_check.cpp)
 target_include_directories(world_station PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")

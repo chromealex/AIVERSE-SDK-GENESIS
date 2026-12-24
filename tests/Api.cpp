@@ -69,7 +69,7 @@ int main(int argc,char** argv) {
     const auto& plan=plans["plans"].arr.empty() ? json::Value::object() : plans["plans"].arr[0];
     const std::string vector=json::dump(plan["vector"]);
     const std::map<std::string,std::string> requests{
-        {"api","{}"},{"world","{}"},{"bodyplan","{}"},{"plantplan","{}"},{"biomes","{}"},{"exoplanet",R"({"planet":"earth"})"},{"history",R"({"epochs":256})"},{"atlas",R"({"planet":"earth","epochs":256})"},{"symbiosis","{}"},{"depths","{}"},{"microfauna","{}"},{"voice","{}"},{"sapience","{}"},{"coat","{}"},
+        {"api","{}"},{"world","{}"},{"bodyplan","{}"},{"plantplan","{}"},{"biomes","{}"},{"exoplanet",R"({"planet":"earth"})"},{"history",R"({"epochs":256})"},{"atlas",R"({"planet":"earth","epochs":256})"},{"symbiosis","{}"},{"depths","{}"},{"microfauna","{}"},{"voice","{}"},{"sapience","{}"},{"coat","{}"},{"wildlife","{}"},{"wildflora","{}"},
         {"ecosystem",R"({"seed":"api","capacity":8,"windows":64,"every":0})"},
         {"gait",biped},
         {"morphospace",R"({"seed":7,"vector":)"+vector+"}"},
