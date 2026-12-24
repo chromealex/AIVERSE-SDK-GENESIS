@@ -31,6 +31,7 @@ struct WoodKind {
     double metres=0;                    // above 0: a plant with a height of its own and the proportions of its model; `tall` and `wide` are not asked then
     int storey=0;                       // of such a plant: 0 a tree, 1 between and under the trees, 2 on the floor, seen near the eye only (floorLevel())
     bool mild=false;                    // of a temperate wood: where the year is hot it stands in closed woods only, never among the thorns of a savanna
+    double rocks=-1;                    // the share on rocks that float (Isles.h); below 0: as on the ground
 };
 
 /// The trees of a planet, from `plants.canopy` of globe.json.
@@ -38,12 +39,13 @@ struct Wood {
     double heightM=20, crownM=10;       // a grown tree; crown is a diameter and the mean distance between trunks
     std::vector<WoodKind> kinds{{}};    // the first is the planet's main tree
     int seed=0;
+    bool closed=false;                  // a jungle: it leaves few meadows in the unique places (Vistas.h)
     float leaf[3]{}; bool own=false;    // own: the plants of Herbs.h; the mean colour of what is seen of them from above
     double glade=0;                     // metres: every place where a herd or a grove may stand (Spot.h) is left open that far
 
     /// agoMa: the Earth so many million years ago, see bygone(). The Earth has trees of its own by climate; elsewhere Flora.h chooses them by the numbers of the planet.
     static Wood of(double heightM, double crownM, std::string_view habit, std::string_view leaf, bool earth=false, double agoMa=0, const Realm& realm={}) {
-        Wood w; w.heightM=heightM; w.crownM=std::clamp(crownM,2.0,20.0);
+        Wood w; w.closed=realm.flora=="woven"; w.heightM=heightM; w.crownM=std::clamp(crownM,2.0,20.0);
         if (!earth && agoMa<=0) if (auto own=flora<WoodKind>(heightM,habit,leaf,realm);!own.empty()) { w.kinds=std::move(own); return w; }
         const WoodKind shrub{.model="shrub",.share=.14,.tall=.20,.wide=.5,.tint=1.05,.bush=true};
         if (agoMa>0) w.kinds=bygone(agoMa);
