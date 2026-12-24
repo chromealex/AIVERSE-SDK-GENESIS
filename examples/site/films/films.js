@@ -126,7 +126,7 @@ window.GenesisFilms = async o => {
     e.insertAdjacentHTML('afterbegin', go.map(([k, n]) => `<button type="button" data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false;
   }
   // Pandora: its giant stands over longitude 0 for ever. Places: a glade in a wood on the other side, the shore from where the giant is seen a third of the way up.
-  const GLOW = { lat: 23.99993, lon: -140.00092 }, GIANT = { lat: 12, lon: -55, distance: 900, tilt: 108, heading: 95 };
+  const GLOW = { lat: 23.99993, lon: -140.00092 }, GIANT = { lat: 12, lon: -55, distance: 900, tilt: 110, heading: 95 };
   // To the next noon of longitude 0, when the giant covers the star: a day there is 1.911 of ours. The real moment comes back when one leaves.
   function noon(v) {
     v.sunOver(null); requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -145,7 +145,7 @@ window.GenesisFilms = async o => {
     if (k === 'dish') v.go({ lat: 16, lon: -14, heading: 55, distance: 60000, tilt: 40 });
     // Pandora keeps one side to its giant. There the nights are lit by it, so the wood shines on the other side; and at every noon under the giant, when it covers the star.
     if (k === 'glow' || k === 'grove') { v.sunOver(0, 25); if (k === 'glow') v.go({ ...GLOW, distance: 24, tilt: 84 }); else if (v.fauna) v.fauna.find('pandora.lantern', GLOW).then(h => { if (h && at && at.view === v) v.go({ lat: h.lat, lon: h.lon, distance: Math.max(h.distance, 11), tilt: h.tilt }); }); }
-    if (k === 'giant') { v.sunOver(6, GIANT.lon - 65); v.go(GIANT); }
+    if (k === 'giant') { v.sunOver(6, GIANT.lon - 91); v.go(GIANT); }
     if (k === 'noon') noon(v);
     // Tatooine: places of examples/planet/Vistas.h with the suns where the picture is best; a storm goes when another place is chosen.
     const spot = SPOTS[k === 'dust' ? 'buttes' : k];
