@@ -60,37 +60,6 @@ vec3 lightAt(vec3 p,vec3 n,bool s){
 vec4 air(vec3 e){ return e.y<-8.?vec4(vec3(.05,.06,.04),70.):e.x>10.9?vec4(PALE*.05,120.):vec4(COOL*.05,300.); }
 )";
 
-inline constexpr const char* kWellLook=R"(
-const vec3 ICE=vec3(.55,.80,1.);
-Look lookAt(vec3 p,vec3 n,float px){
-  Look m; m.shine=vec3(0.); m.gloss=0.; m.bend=vec2(0.); m.sheen=.14; m.sharp=30.; if(lift(p,n,px,m)) return m; vec3 a=abs(n); vec2 q=flat_(p,n); float z=abs(p.z);
-  if((p.x<20.05||(p.x>32.95&&p.x<51.95))&&z<1.9&&p.y>-.05&&p.y<3.3&&a.x<=.7) return passageLook(p,n,px,every(p.x-3.5,3.));
-  if(p.x<34.){                                                            // ---- the chasm
-    if(p.y>-.4&&p.y<.05&&z<.9){ m.color=vec3(.07)*(1.+.5*worn(p.xz*2.,px*2.,171)); m.sheen=.4; if(n.y>.7){ m.gloss=.45; vec2 g=abs(vec2(every(p.x,.65),every(p.z,.41))); m.color*=1.-.5*mark(min(g.x,g.y),.010,px); m.shine=ICE*mark(abs(z-.74),.022,px)*1.5; } else m.shine=ICE*mark(abs(p.y+.14),.03,px)*.8; return m; }
-    vec2 w=a.x>.6?p.zy:p.xy; vec2 k=plates(w,vec2(3.,4.),px,172), k2=plates(w+.7,vec2(.9,1.3),px,173); m.color=vec3(.215,.225,.24)*(1.+.7*k.x+.3*k2.x)*(1.-.6*max(k.y,.5*k2.y)); dress(m,w,vec2(1.5,2.),px,174,1.); dress(m,w+.3,vec2(.5,.66),px,175,.6); m.color*=(1.+.5*worn(w,px,176))*(1.-.35*runs(w,177));
-    if(a.x>.6){ float ez=abs(every(p.z,5.)); m.shine=ICE*mark(max(abs(ez-1.2)-.05,abs(every(p.y-9.5,19.))-7.2),.03,px)*1.9; vec2 b=vec2(p.z*1.6,p.y/2.4), i=floor(b), f=(b-i-.5)*vec2(.625,2.4); float h=dLuck(int(i.x)+(p.x>26.?50:0),int(i.y),178); if(ez>1.8&&h>.72) m.shine+=mix(COOL,vec3(1.,.82,.55),step(.90,h))*mark(max(abs(f.x)-.17,abs(f.y)-.42),.02,px)*1.3;
-      if(p.y>-.1&&p.y<3.7&&z<3.3){ m.color=vec3(.26,.27,.285)*(1.+.3*worn(w,px,179)); m.bend=vec2(0.); m.shine=vec3(1.,.60,.18)*mark(max(abs(z-2.25)-.03,abs(p.y-1.5)-1.),.02,px)*1.6; } }
-    return m; }
-  float x=p.x-74., r=length(vec2(x,p.z)), t=atan(p.z,x);                  // ---- the column of the tractor beam
-  if(r<4.9||(z<.8&&p.y<.05&&p.y>-.4)){ vec2 w=vec2(t*r,p.y); m.color=vec3(.235,.245,.26)*(1.+.4*worn(w,px,181)); if(n.y>.7){ m.color=vec3(.075)*(1.+.6*worn(p.xz*1.6,px*1.6,182)); m.gloss=.5; if(p.y<.1){ float e=r<4.9?4.55-r:.72-z; if(r>4.2&&r<4.9&&z<.72&&x<0.) e=1.; m.shine=ICE*mark(abs(e-.10),.025,px)*1.4; vec2 g=abs(vec2(every(r,.5),every(t*3.8197186,1.)*r*.26)); m.color*=1.-.5*mark(min(g.x,g.y),.010,px); } return m; }
-    if(p.y>.78&&p.y<1.9&&r>3.2){ float q1=t*.6366198; q1=(q1-floor(q1+.5))*1.5707963*r; vec2 b=vec2(q1*7.,(p.y-1.32)*7.), i=floor(b), f=abs(fract(b)-.5); float h=dLuck(int(i.x),int(i.y),183+int(floor(t*.6366198+.5))); m.color=vec3(.10); m.sheen=.4;      // boxes of switches; the lever in the middle turns the beam off
-      if(abs(q1)<.62&&abs(p.y-1.32)<.44){ if(abs(q1)<.10) m.shine=vec3(1.,.22,.08)*(.25+.75*mark(abs(p.y-1.32-.16*sin(dSize.z*.35)),.05,px))*1.5; else if(h>.38) m.shine=(h>.9?vec3(1.,.3,.12):h>.66?ICE:vec3(.9))*mark(max(f.x,f.y)/7.,.045,px)*1.1; } return m; }
-    float c=every(p.y+5.,7.5); vec2 k=plates(w,vec2(1.3,2.5),px,184); m.color*=(1.+.4*k.x)*(1.-.6*k.y); dress(m,w,vec2(.65,1.25),px,185,.9); m.shine=ICE*(mark(abs(abs(c)-.72),.06,px)*2.6*step(r,3.2)+mark(max(abs(every(t*1.9098593,1.))*r*.5236-.07,abs(c-3.75*sign(c))-2.2),.03,px)*1.9*step(3.8,abs(p.y-1.6)+step(p.y,-.5)*9.)); return m; }
-  if(r<17.5){ vec2 w=vec2(t*14.,p.y); m.color=vec3(.20,.21,.225)*(1.+.4*worn(w,px,186))*(1.-.5*mark(abs(every(p.y,2.75)),.03,px)); float c=every(p.y-3.,11.); m.shine=ICE*mark(abs(abs(c)-1.15),.10,px)*2.8; m.sheen=.25; return m; }
-  vec2 w=vec2(t*r,p.y), k=plates(w,vec2(5.7596,5.5),px,187), k2=plates(w+1.3,vec2(1.44,1.83),px,188); m.color=vec3(.21,.22,.235)*(1.+.7*k.x+.3*k2.x)*(1.-.6*max(k.y,.5*k2.y)); if(a.y<.6){ dress(m,w,vec2(2.88,2.75),px,189,1.); m.color*=(1.+.5*worn(w,px,190))*(1.-.35*runs(w,191)); float ey=every(p.y-11.,22.); vec2 b=vec2(w.x*.7,p.y/3.), i=floor(b), f=(b-i-.5)*vec2(1.43,3.); float h=dLuck(int(i.x),int(i.y),192); m.shine=ICE*mark(max(abs(ey)-.12,20.3-r),.04,px)*2.; if(h>.72&&r>21.) m.shine+=mix(COOL,vec3(1.,.8,.5),step(.9,h))*mark(max(abs(f.x)-.34,abs(f.y)-.12),.03,px)*1.5; }
-  if(x<-20.&&z<3.&&p.y>-.2&&p.y<3.6&&a.x>.4){ m.color=vec3(.24); m.shine=vec3(1.,.60,.18)*mark(max(abs(z-2.1)-.03,abs(p.y-1.5)-1.),.02,px)*1.6; } return m; }
-vec3 lightAt(vec3 p,vec3 n,bool s){
-  gKeep=0.; gLit=vec3(0.); float a=s?open(p,n):.75, z=abs(p.z); if(p.x<2.1) return liftLight(p,n);
-  if((p.x<20.||(p.x>33.&&p.x<52.))&&z<2.&&p.y>-.05&&p.y<3.3) return passageLight(p,n,a,every(p.x-3.5,3.));
-  if(p.x<34.){ float y=every(p.y-9.5,19.), side=abs(every(p.z,5.)), e=min(p.x-20.,33.-p.x); vec3 v=vec3(p.x<26.5?32.-p.x:21.-p.x,clamp(y,-7.,7.)-y,1.2*sign(every(p.z,5.))-every(p.z,5.)); vec3 L=COOL*a*a*(.055+.02*n.y); float d=length(v); v/=d; L+=ICE*a*max(dot(n,v)*.8+.2,0.)*7./(d*d+22.)*(s?mix(.35,1.,shade(p+n*.03,v,d-1.,4.)):.8); gTo=v; gLit=ICE*20./(d*d+22.);
-    L+=ICE*a*.55*exp(-abs(side-1.2)*1.6)*step(e,1.5)*smoothstep(9.,6.5,abs(y)); return L; }
-  float x=p.x-74., r=length(vec2(x,p.z)); vec3 L=COOL*a*a*(.06+.025*n.y); vec2 out_=vec2(x,p.z)/max(r,.1);
-  if(r<13.){ float t=atan(p.z,x)*.9549297; t=(floor(t)+.5)*1.0471976; vec3 at=vec3(74.+12.4*cos(t),4.2+11.*floor((p.y-3.)/11.+.5),12.4*sin(t)); L+=lampAt(p,n,at,ICE*1.9,42.,s,6.); at.y-=11.; L+=lampAt(p,n,at,ICE*1.5,42.,false,6.); L+=ICE*a*.14; }
-  float c=every(p.y+5.,7.5); vec3 v=vec3(-out_.x,0.,-out_.y)*max(r-3.,.3); v.y=-c; float d=length(v); v/=d; float m2=max(dot(n,v),0.)*(s?shade(p+n*.05,v,max(d-1.,.1),4.):1.); L+=ICE*1.5*m2*38./(d*d+60.); if(r>8.||gKeep<=0.){ gTo=v; gLit=ICE*1.2*38./(d*d+60.); }
-  if(r>13.&&r<20.) { float cy=every(p.y-3.,11.); L+=ICE*a*.5*exp(-abs(abs(cy)-1.15)*1.2); } return L; }
-vec4 air(vec3 e){ return e.x>52.?vec4(ICE*.045,150.):e.x>20.&&e.x<33.?vec4(ICE*.035,140.):vec4(COOL*.08,300.); }
-)";
-
 inline constexpr const char* kDockLook=R"(
 Look lookAt(vec3 p,vec3 n,float px){
   Look m; m.shine=vec3(0.); m.gloss=0.; m.bend=vec2(0.); m.sheen=.14; m.sharp=22.; if(p.x>263.9&&lift(vec3(266.-p.x,p.y,-p.z),vec3(-n.x,n.y,-n.z),px,m)) return m; vec3 a=abs(n); vec2 q=flat_(p,n); float z=abs(p.z), ez=70.-z; bool floor_=n.y>.8, wall=a.y<.6;
