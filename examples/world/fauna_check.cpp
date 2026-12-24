@@ -26,6 +26,8 @@ struct Toy final : planet::Surface {
 };
 /// Answers at once instead of the workers.
 void answer(Fauna& f, const planet::Surface& s) { const auto asks=f.asks(); std::vector<std::uint8_t> b; for (const auto& a:asks) { b.clear(); growFauna(s,a.tile,b); f.give(a.tile,b.data(),b.size()); } }
+/// What a model would tell: a run, and that it lies down.
+template<class K> void moves(K& k) { k.stride=k.speed; k.run=k.speed*3.7; k.runStride=k.stride*2; k.lies=true; }
 double metres(Vec a, Vec b) { return length(a-b)*6371000; }
 }
 
@@ -46,7 +48,7 @@ int main(int argc, char** argv) {
         for (int i=0;i<200;++i) { f.fresh=i<100; const auto& list=f.step(eye,to,900,1/30.,ground); answer(f,toy); nearest=1e9; for (const auto& b:list) nearest=std::min(nearest,length(b.dir*(toy.radius()+toy.height(b.dir,1)+b.lift)-f.from)); }
         check(nearest<450,"no flock before an eye far from the place: "+std::to_string(nearest)); std::printf("a flock %.0f m before the eye\n",nearest); } }
     for (const char* body:bodies) {
-        auto kinds=faunaKinds(table,body); if (kinds.empty()) { check(false,std::string(body)+" has nobody"); continue; } check(kinds.size()>=(argc>2 ? 1u : 3u),std::string(body)+": no kinds"); for (std::size_t i=0;i<kinds.size();++i) { kinds[i].beast=int(i); for (std::size_t j=0;j<kinds[i].forms.size();++j) if (kinds[i].forms[j].own) kinds[i].forms[j].beast=int(i+100*(j+1)); }
+        auto kinds=faunaKinds(table,body); if (kinds.empty()) { check(false,std::string(body)+" has nobody"); continue; } check(kinds.size()>=(argc>2 ? 1u : 3u),std::string(body)+": no kinds"); for (std::size_t i=0;i<kinds.size();++i) { kinds[i].beast=int(i); moves(kinds[i]); for (std::size_t j=0;j<kinds[i].forms.size();++j) if (kinds[i].forms[j].own) { kinds[i].forms[j].beast=int(i+100*(j+1)); moves(kinds[i].forms[j]); } }
         const auto lands=kinds; const auto home=lands.empty() || lands[0].lands.empty() || argc<3 ? Fauna::Land{-5,-5,33,33} : lands[0].lands[0]; double homeLat=(home.south+home.north)/2, homeLon=(home.west+home.east)/2; Fauna f; f.set(toy.radius(),7,kinds);
         for (int k=0;k<f.kinds();++k) {
             const std::string name=std::string(body)+" "+table.word("planets."+std::string(body)+".kinds."+std::to_string(k)+".file");
@@ -64,12 +66,16 @@ int main(int argc, char** argv) {
                     for (const auto& a:asks) if (turns>40 || !(a.tile==own)) { std::vector<std::uint8_t> b; growFauna(toy,a.tile,b); g.give(a.tile,b.data(),b.size()); } }
                 check(again.kind==k && metres(again.dir,at.dir)<1,name+": the search went off from its own place by "+std::to_string(metres(again.dir,at.dir))+" m"); }
             // Two minutes beside them.
-            std::map<std::uint32_t,Beast> last; double slip=0; std::set<Deed> deeds; const double dt=1/30.;
+            std::map<std::uint32_t,Beast> last; double slip=0; long beasts=0, busy=0, ran=0; std::set<Deed> deeds; const double dt=1/30.;
             for (int i=0;i<3600;++i) {
                 const auto& list=f.step(at.dir,at.dir,5,dt,ground); answer(f,toy); if (i<3) { last.clear(); for (const auto& b:list) last[b.id]=b; continue; }
                 bool here=false; for (const auto& b:list) { if (b.kind%100!=k) continue; here=true; deeds.insert(b.act); check(std::isfinite(b.dir.x+b.heading+b.phase+b.lift) && (b.size>.4 || kind.rooted()) && b.size<1.2,name+": numbers");
-                    const auto l=last.find(b.id); if (l!=last.end()) { const double way=metres(b.dir,l->second.dir); if (kind.flies()) { check(metres(b.dir,at.dir)>1300 || way<kind.speed*dt*1.5+.01,name+" jumps"); check(b.lift>=1.5 && b.lift<kind.top+510,name+" flies too low or too high"); } else slip=std::max(slip,std::fabs(way-(b.phase-l->second.phase)*(b.kind<100 ? kind.stride : kind.forms[std::size_t(b.kind/100-1)].stride)*b.size)); } }
+                    const auto l=last.find(b.id); if (l!=last.end()) { const double way=metres(b.dir,l->second.dir); if (kind.flies()) { check(metres(b.dir,at.dir)>1300 || way<kind.speed*dt*1.5+.01,name+" jumps"); check(b.lift>=1.5 && b.lift<kind.top+510,name+" flies too low or too high"); } else { const double foot=(b.phase-l->second.phase)*(b.kind<100 ? kind.stride : kind.forms[std::size_t(b.kind/100-1)].stride)*b.size; const bool runs=b.act==Deed::Run || b.was==Deed::Run, pushed=b.act==Deed::Spar || l->second.act==Deed::Spar;
+                            // At a run one step is twice as long (moves()); while the pose changes, something between.
+                            slip=std::max(slip,pushed ? way-kind.length*.2*dt*6 : runs ? std::max(foot-way,way-foot*2) : std::fabs(way-foot)); } }
+                    if (!kind.flies() && !kind.rooted() && metres(b.dir,at.dir)<250) { ++beasts; busy+=strides(b.act); ran+=b.act==Deed::Run; } }
                 check(here,name+" is gone"); last.clear(); for (const auto& b:list) last[b.id]=b; }
+            if (beasts) { const double share=double(busy)/double(beasts); check(share>.12,name+": most of them only stand, "+std::to_string(share)); check(deeds.size()>=5,name+" knows "+std::to_string(deeds.size())+" things to do"); if (argc>2) std::printf("%-46s on the go %.2f, running %.2f, %zu deeds\n",name.c_str(),share,double(ran)/double(beasts),deeds.size()); }
             // Two minutes later they have walked on: whoever asks is led to a living animal, not to the place the herd belongs to.
             if (!kind.flies() && !kind.rooted()) { f.seek(k,at.dir); Fauna::Found now; turns=0; std::vector<Beast> all; while (!f.found(now) && ++turns<4000) { all=f.step(at.dir,at.dir,5,0,ground); answer(f,toy); }
                 double off=1e9; for (const auto& b:all) if (b.kind%100==k) off=std::min(off,metres(b.dir,now.dir)); check(now.kind==k && off<.5,name+": the search leads "+std::to_string(off)+" m past them"); }

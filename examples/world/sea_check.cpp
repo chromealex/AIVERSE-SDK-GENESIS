@@ -1,6 +1,8 @@
 // The diver and the schools without a renderer: the camera goes through the surface both ways and never through the bed, whatever the
 // length of a frame; the fish of a school turn one after another, keep apart and flee; nobody comes into being in front of the eye.
 #include "Dive.h"
+#include "Waterline.h"
+#include "Murk.h"
 #include "SeaLife.h"
 #include "Silt.h"
 #include "VentGrow.h"
@@ -208,4 +210,27 @@ void springs() {
     check(known,"everyone at the springs lives at a volcano of the list"); check(sane,"and has a size and a place");
 }
 
-int main() { springs(); flight(); school(); levels(); clouds(); arrivals(8,27,false); arrivals(40,26,false); arrivals(600,24,true); arrivals(3000,20,true); return failed ? 1 : 0; }
+/// The eye at the skin of the water (Waterline.h): the waves carry it, so nothing but the hand takes it through the surface, and once each way.
+void skin() {
+    const Waterline::Sides level{0,.32,0};
+    for (const double tall:{.05,.5,3.}) for (const double rate:{60.,25.,8.}) {
+        const auto sea=[&](double t) { return tall*(.7*std::sin(t*1.1)+.3*std::sin(t*2.7+1)); }; const double dt=1/rate; const std::string name="waves of "+std::to_string(tall)+" m, "+std::to_string(int(rate))+" pictures a second";
+        Waterline w; int turns=0, off=0, wrong=0; double low=1e9, deep=-1e9; bool was=false;
+        for (int k=0;k<int(60*rate);++k) { const double t=k*dt; w.step(.01,sea(t-dt),-20,level,dt); if (t<8) { was=w.under(); continue; } turns+=w.under()!=was; was=w.under(); off+=!w.split(); (w.under() ? deep : low)=w.under() ? std::max(deep,w.eye()-sea(t)) : std::min(low,w.eye()-sea(t)); }
+        check(turns==0 && off==0,name+": at rest a hand over the water the line stays on the glass, pictures without it"+std::string(": ")+std::to_string(off)); check(low>0,name+": and the sea sees the eye on the same side, m"+std::string(": ")+std::to_string(low));
+        // Down through the surface in ten seconds and up again.
+        w={}; turns=0; was=false; for (int k=0;k<int(50*rate);++k) { const double t=k*dt, h=t<20 ? 2.5*std::max(.6,tall*1.5) : 0, a=2.5*std::max(.6,tall*1.5), at=t<20 ? h : t<30 ? a-(t-20)*a*.2 : t<40 ? -a+(t-30)*a*.2 : a; w.step(at,sea(t-dt),-20,level,dt); turns+=w.under()!=was; was=w.under(); if (t>20) wrong+=(w.eye()<sea(t))!=w.under(); }
+        check(turns==2,name+": down and up again, times the picture changes sides"+std::string(": ")+std::to_string(turns)); check(wrong==0,name+": pictures in which scene and sea disagree"+std::string(": ")+std::to_string(wrong));
+    }
+    Waterline w; const auto at=[&](double h, Waterline::Sides g) { w={}; for (int k=0;k<90;++k) w.step(h,0,-5,g,1/60.); return w.plane(); };
+    auto p=at(0,level); check(std::fabs(p.x+p.z*.5)<1e-6 && w.split(),std::string("an eye in the surface has the line through the middle of the picture")+std::string(": ")+std::to_string(p.x+p.z*.5));
+    at(.05,{0,.05,-.9}); check(w.under(),std::string("who looks down has the glass in the water before the eye")+std::string(": ")+std::to_string(w.over())); at(-.05,{0,.05,.9}); check(!w.under(),std::string("who looks up has it in the air")+std::string(": ")+std::to_string(w.over()));
+}
+
+/// What floats in the water (Murk.h): the less one sees the more of it, nothing in clear water.
+void murk() {
+    check(Murk{}.dense()==0 && Murk{45,1,1,1}.dense()==0,"clear water is clean"); check(Murk{1,0,0,0}.dense()==0,"dark for no reason: nothing floats");
+    double was=2; bool falls=true; for (double s=.2;s<42;s+=.2) { const double d=Murk{s,.8,.2,0}.dense(); falls&=d<=was && d>=0 && d<=1; was=d; } check(falls && Murk{.8,1,0,0}.dense()>.9 && Murk{8,1,0,0}.dense()>.1,"the farther one sees the less floats");
+}
+
+int main() { springs(); skin(); murk(); flight(); school(); levels(); clouds(); arrivals(8,27,false); arrivals(40,26,false); arrivals(600,24,true); arrivals(3000,20,true); return failed ? 1 : 0; }
