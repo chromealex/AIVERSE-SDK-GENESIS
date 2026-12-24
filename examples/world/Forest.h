@@ -43,6 +43,7 @@ struct ForestModel {
 struct ForestPlan {
     planet::Wood wood;                          // as Surface::wood() has it
     float leaf[3]{.022f,.086f,.007f}, bark[3]{.33f,.25f,.18f};
+    float green=.64f;                           // how far the leaf is drawn to the living green of the Earth, whose measured colour is that of a whole landscape; below 0: a leaf of another world keeps its own colour, with so much of the grey that every skin mirrors
 };
 /// What towns say about trees: Cities.h. `changes` grows when an answer may have become another one; 0: no towns yet.
 struct ForestTown {
@@ -124,7 +125,7 @@ public:
         Species s=std::move(k.out); const ForestModel m=k.model; makes_.erase(i);
         for (const auto& v:s.variants) for (const auto& l:v.level) if (!l.count) { fell(dev,s); return spoilt(name); }
         for (const auto& n:{m.leaves,m.relief}) if (const auto p=pictures_.find(n); p==pictures_.end() || !p->second.valid()) { fell(dev,s); return true; }      // they went meanwhile
-        s.skin[0]=pictures_[m.leaves]; s.skin[1]=pictures_[m.relief]; s.skin[2]=pictures_[m.bark]; s.rind=Closeup::rindOf(m.bark); s.sheds=sheds(name);
+        s.skin[0]=pictures_[m.leaves]; s.skin[1]=pictures_[m.relief]; s.skin[2]=pictures_[m.bark]; s.rind=Closeup::rindOf(m.bark); s.sheds=sheds(name); if (planet::formed(name)) for (auto& v:s.variants) v.low=0;
         species_[name]=std::move(s); return true;
     }
     bool has(const std::string& model) const { return species_.count(model)>0; }
@@ -586,7 +587,7 @@ private:
     void snap(gfx::Device& dev, Land& l, std::size_t i) {
         const Shoot& s=l.shoot; const Form& f=l.forms[i]; const Variant& v=f.species->variants[std::size_t(f.variant)]; const int w=kSides*q_.cell, h=kRises*q_.cell;
         gfx::RenderTargetPassDesc p; p.colorCount=2; p.colors[0].texture=s.colour; p.colors[1].texture=s.bend; const float flat[4]={.5f,.9f,.5f,.7f}; std::copy(flat,flat+4,p.colors[1].clearColor); p.depth.texture=s.depth; p.requireLinkedPrograms=true;
-        Block b{}; b.year=l.year; b.year.x=0; b.year.w=0; b.year.z=s.bare; b.leaf=color(l.plan.leaf,1); b.bark=color(l.plan.bark,.5f); b.more={float(kSides),float(kRises),float(q_.cell),0};
+        Block b{}; b.year=l.year; b.year.x=0; b.year.w=0; b.year.z=s.bare; b.leaf=color(l.plan.leaf,1); b.bark=color(l.plan.bark,.5f); b.bark.w=l.plan.green; b.more={float(kSides),float(kRises),float(q_.cell),0};
         if (dev.beginRenderTargets(p)) {
             dev.setPipeline(snap_.pipe); dev.setUniforms(4,&b,sizeof b);
             for (int k=0;k<3;++k) dev.setTexture(1+k,f.species->skin[k]);
@@ -877,7 +878,7 @@ private:
         for (int i=0;i<3;++i) b.turn[i]=pack(f.turn[i],i==0 ? 1/f.unit : i==1 ? f.radius : std::fmod(f.seconds,4096));
         const Vec sun=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z);
         b.eye=pack(f.eye,band_); b.up=pack(planet::normalize(f.eye),l.plan.wood.heightM); b.sun=pack(sun,std::min(shadowReach_,1e9)); b.face={0,0,0,0};
-        b.leaf=color(l.plan.leaf,1); b.leaf.w=float(town_.lamps); b.bark=color(l.plan.bark,.5f);
+        b.leaf=color(l.plan.leaf,1); b.leaf.w=float(town_.lamps); b.bark=color(l.plan.bark,.5f); b.bark.w=l.plan.green;
         b.reach={float(q_.models[2]*l.plan.wood.crownM*l.zoom),float(cards),float(all_),float(q_.town)};
         b.more={float(l.cols*kSides),float(l.rows),float(q_.cell),float(2/(f.camera.proj(1,false).at(1,1)*f.height))};
         for (std::size_t i=0;i<l.forms.size();++i) { b.forms[i]=l.forms[i].size; (&b.low[i/4].x)[i%4]=l.forms[i].low(); (&b.shed[i/4].x)[i%4]=l.forms[i].species->sheds ? 1.f : 0.f; } b.year=l.year;
@@ -988,7 +989,7 @@ float bare(float low,float open,float H){ return open>1.02&&low>.1?(H>4.?max(low
 float lumps(float turn,float y,float a){ return 1.+.12*sin(2.*turn+a*41.+y*5.)+.07*sin(3.*turn-y*7.+a*83.); }      // no two crowns have one outline
 float lean(float a){ return .07*fract(a*131.7); }
 float lamps(vec3 up,float high){ return smoothstep(.05,-.07,dot(up,w_sun.xyz))*w_leaf.a*exp(-high/11.); }     // of a street, from below; Cities.h lights its houses so
-vec3 greens(){ return mix(w_leaf.rgb,vec3(1.02,1.05,.52)*dot(w_leaf.rgb,vec3(.3,.6,.1)),.64); }
+vec3 greens(){ if(w_bark.w<0.) return mix(w_leaf.rgb,vec3(dot(w_leaf.rgb,vec3(.3,.6,.1))),-w_bark.w); return mix(w_leaf.rgb,vec3(1.02,1.05,.52)*dot(w_leaf.rgb,vec3(.3,.6,.1)),w_bark.w); }
 // w_year: snow, withered grass, fallen leaves, yellow ones; w_shed: forms that shed their leaves. One tree turns before another, birches to gold, some to rust.
 vec3 turned(vec3 tint,float a,float sheds){ float k=clamp(w_year.w*sheds*1.6-.6*fract(a*53.7),0.,1.); vec3 y=mix(vec3(.165,.105,.018),vec3(.125,.047,.016),smoothstep(.5,.95,fract(a*19.3))); return k>0.?mix(tint,y*(.8+.4*fract(a*7.7))/greens(),k*.92):tint; }
 vec3 white(vec3 c,vec3 N,vec3 up,float much){ return mix(c,vec3(.80,.83,.87),w_year.x*much*smoothstep(.25,.9,dot(N,up))); }

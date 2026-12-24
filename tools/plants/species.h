@@ -8,13 +8,17 @@
 #pragma once
 #include "engine/world/TerraWeaveArborForms.h"
 #include "engine/world/TerraWeaveLeafForm.h"
+#include "otherworld.h"
 #include <array>
 #include <cmath>
 #include <string_view>
 
 namespace aiverse::terraweave {
 
+/// The species that was asked for last: a tool that wants fronds of one of ours grows no palm in the same run.
+inline std::string_view& genesisAsked() { static std::string_view name; return name; }
 inline LeafForm genesisLeaf(std::string_view name) {
+    if (LeafForm f; otherworld::leaf(name,genesisAsked(),f)) return f;
     if (name!="baobab") return leafForm(name);
     // Adansonia digitata: five to seven leaflets with whole edges on one stalk, glossy above.
     LeafForm f; f.lengthCm=11.5f; f.widthCm=4.6f; f.petioleCm=0; f.widest=.60f; f.shoulder=.82f; f.veins=12; f.veinRise=.65f; f.gloss=.5f; f.curl=.3f; f.fingers=6;
@@ -38,15 +42,20 @@ inline const std::array<ArborSpecies,1>& genesisSpecies() {
     return all;
 }
 inline const ArborSpecies* genesisFind(std::string_view name) {
+    static const auto others=otherworld::species(); genesisAsked()="";
     for (const auto& s:genesisSpecies()) if (s.name==name) return &s;
+    for (const auto& s:others) if (s.name==name) { genesisAsked()=s.name; return &s; }
     return findArborSpecies(name);
 }
 /// A trunk as wide as a room shows its corners: more of them, and fewer cards for its thin crown.
 inline GrownTierSettings genesisTier(const ArborSpecies& s, TreeLOD level, float cardCm) {
-    auto tier=speciesTier(s,level,cardCm); if (s.name=="baobab") { tier.sides*=2; tier.sprigs=tier.sprigs*82/100; } return tier;
+    auto tier=speciesTier(s,level,cardCm); if (s.name=="baobab") { tier.sides*=2; tier.sprigs=tier.sprigs*82/100; }
+    const auto shape=otherworld::shapeOf(s.form); if (s.name=="redwood" || shape==otherworld::Cloud || shape==otherworld::Woven) tier.sides=tier.sides*3/2;
+    if (shape==otherworld::Column) { tier.sides*=2; tier.thinnestCm=1; tier.stride=std::max(1u,tier.stride*2/3); } return tier;
 }
 /// A trunk wider than a twelfth of the height is a store of water: it keeps its width up to the limbs, and they taper fast.
 inline ArborGrowth genesisGrow(const ArborGrowthForm& form, std::uint64_t seed) {
+    if (otherworld::shapeOf(form)) return otherworld::grow(form,seed);
     ArborGrowth g=growArbor(form,seed); const float fat=float(form.trunkRadiusCm);
     if (fat*12<float(form.heightCm)) return g;
     const float bole=float(form.heightCm)*float(form.bolePermille)*.001f; const double total=double(g.nodes[0].load);
@@ -61,8 +70,19 @@ inline ArborGrowth genesisGrow(const ArborGrowthForm& form, std::uint64_t seed) 
     g.form.trunkRadiusCm=std::max(20,form.trunkRadiusCm/3);     // how far up they do, and how round the limbs are
     return g;
 }
+inline ArborMesh genesisMesh(const ArborGrowth& g, const std::vector<std::int32_t>& owner, const std::vector<ArborSprigPlace>& sprigs, GrownTierSettings s) { return otherworld::mesh(g,owner,sprigs,s,genesisAsked().empty()); }
+
+/// Leaves of a flat storey lie flat too, or their cards would fill the air between the storeys.
+inline std::vector<ArborSprigPlace> genesisSprigs(const ArborGrowth& g, const std::vector<std::int32_t>& owner, std::uint32_t variants=4) {
+    using namespace grown_detail; auto all=growthSprigs(g,owner,variants); const auto shape=otherworld::shapeOf(g.form);
+    const float keep=shape==otherworld::Terrace ? .16f : shape==otherworld::Skyroof || shape==otherworld::Woven ? .30f : shape==otherworld::Cloud ? .5f : 1.f; if (keep==1) return all;
+    for (auto& s:all) if (s.at.y>float(g.form.heightCm)*float(g.form.crownBasePermille)*.00092f) { s.along=normalize(V3{s.along.x,s.along.y*keep+.04f,s.along.z}); s.face=flat(normalize(s.face+V3{0,(1-keep)*2.2f,0}),s.along); s.soft=normalize(s.soft+V3{0,.5f,0}); }
+    return all;
+}
 
 } // namespace aiverse::terraweave
+#define growthSprigs genesisSprigs
+#define buildGrownMesh genesisMesh
 #define speciesTier genesisTier
 #define findArborSpecies genesisFind
 #define growArbor genesisGrow

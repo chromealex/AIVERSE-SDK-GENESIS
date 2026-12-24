@@ -4,6 +4,7 @@
 // A tree has a place and a number `a` (0..1) that belong to the planet for ever; it stands where a < keep, the density of the
 // wood there: Cover::trees, worked out by Ground.h (groves, hollows, rivers, cliffs, shores, the cold). A change of climate
 // or season changes the density, never the places, and every distance shows the same trees.
+#include "Flora.h"
 #include "Spot.h"
 #include "Tile.h"
 #include <algorithm>
@@ -31,9 +32,10 @@ struct Wood {
     int seed=0;
     double glade=0;                     // metres: every place where a herd or a grove may stand (Spot.h) is left open that far
 
-    /// agoMa: the Earth so many million years ago, see bygone(). The Earth has trees of its own by climate; elsewhere the planet's one plan stands among its neighbours of near kinds.
-    static Wood of(double heightM, double crownM, std::string_view habit, std::string_view leaf, bool earth=false, double agoMa=0) {
+    /// agoMa: the Earth so many million years ago, see bygone(). The Earth has trees of its own by climate; elsewhere Flora.h chooses them by the numbers of the planet.
+    static Wood of(double heightM, double crownM, std::string_view habit, std::string_view leaf, bool earth=false, double agoMa=0, const Realm& realm={}) {
         Wood w; w.heightM=heightM; w.crownM=std::clamp(crownM,2.0,20.0);
+        if (!earth && agoMa<=0) if (auto own=flora<WoodKind>(heightM,habit,leaf,realm);!own.empty()) { w.kinds=std::move(own); return w; }
         const WoodKind shrub{.model="shrub",.share=.14,.tall=.20,.wide=.5,.tint=1.05,.bush=true};
         if (agoMa>0) w.kinds=bygone(agoMa);
         else if (earth) w.kinds={
