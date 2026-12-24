@@ -5,7 +5,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, claude/project-thread-byvkkr]
 
 concurrency:
   group: ci-${{ github.ref }}

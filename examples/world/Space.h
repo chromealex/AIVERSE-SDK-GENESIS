@@ -94,6 +94,12 @@ struct Space {
     int root(int i) const { while (i>=0 && bodies[std::size_t(i)].parent>=0) i=bodies[std::size_t(i)].parent; return i; }
     /// The star a body belongs to; of a star, itself; of a black hole, its companion; -1: none.
     int starOf(int i) const { if (i>=0 && bodies[std::size_t(i)].look==Body::Hole) return companion(i); while (i>=0 && !shines(bodies[std::size_t(i)])) i=bodies[std::size_t(i)].parent; return i; }
+    /// The widest orbit of a star in the system of star i, m; 0: it has one star.
+    double breadth(int i) const {
+        double wide=0; const int top=root(i);
+        for (std::size_t k=0;k<bodies.size();++k) { const Body& b=bodies[k]; if (b.parent>=0 && b.a>0 && b.e<1 && shines(b) && root(int(k))==top) wide=std::max(wide,b.a*(1+b.e)); }
+        return wide;
+    }
     /// b seen from a. Common hosts are left out, so a moon's place near its planet keeps its millimetres.
     Vec from(int a, int b, double jd) const {
         std::vector<int> up;
