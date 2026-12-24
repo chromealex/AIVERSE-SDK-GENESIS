@@ -2,6 +2,7 @@
 #include "Blades.h"
 #include "Canyons.h"
 #include "Drifts.h"
+#include "Glacier.h"
 #include "Graded.h"
 #include "EarthPatches.h"
 #include "Ground.h"
@@ -115,6 +116,7 @@ std::unique_ptr<Surface> open(Maps m) {
         auto dry=std::make_unique<Ground>(l,std::move(f)); const bool plain=l.icy || dry->slabby();
         auto land=Vented::over(composed(std::move(dry),g),g.word("name"));
         if (const double apart=g.number("blades.0"); apart>0) land=std::make_unique<Blades>(std::move(land),apart,g.number("blades.1",apart*.24),std::uint32_t(l.seed%100003));
+        if (g.yes("glacier")) return std::make_unique<Glacier>(std::move(land),std::uint32_t(l.seed%100003));
         if (plain) return land;
         return std::make_unique<Drifts>(std::move(land),l.pressurePa>100);
     }
