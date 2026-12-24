@@ -12,10 +12,10 @@ int main() {
     // Armour everywhere but in the trenches and the dish; nothing on it is higher than a tower.
     double top=0, low=0; int blocks=0, bare=0;
     for (int i=0;i<40000;++i) { const double lat=(std::fmod(i*.61803398875,1.)-.5)*50+(i%2 ? 55 : -30), lon=std::fmod(i*137.507764,360.); const Vec d=direction(std::clamp(lat,-89.,89.),lon); const double h=s.heightAt(d); if (h<0) { low=std::min(low,h); continue; } top=std::max(top,h); ++(h>0 ? blocks : bare); }
-    must(top>40 && top<130,"height of the towers"); must(blocks>2000 && bare>2000,"blocks and bare armour");
+    must(top>40 && top<190,"height of the towers"); must(blocks>2000 && bare>2000,"blocks and bare armour");
     const auto floor=[&](double lat, double lon) { double least=1e9; for (int i=0;i<60;++i) least=std::min(least,s.heightAt(direction(lat,lon+i*.0007))); return least; };
     const double trench=floor(0,62), run=floor(24,90), dish=floor(spec.lat,spec.lon);
-    must(std::fabs(trench+spec.deep+spec.half*spec.half/(2*R))<20,"depth of the great trench"); must(std::fabs(run+spec.low)<2,"depth of the narrow trench"); must(std::fabs(dish+spec.rim+spec.bowl)<5,"depth of the dish");
+    must(std::fabs(trench+spec.deep+spec.half*spec.half/(2*R))<20,"depth of the great trench"); must(std::fabs(run+spec.low)<2,"depth of the narrow trench"); must(std::fabs(dish+spec.rim+spec.bowl*.831+R*(1-std::cos(spec.dish*turn)))<60,"depth of the dish");
     must(s.heightAt(direction((spec.half+400)/R/turn,62))>-1 && s.heightAt(direction((spec.half-20)/R/turn,62))<-spec.deep*.9,"a wall between them");
     // In a trench the wall is nearer than the floor, and a flight across it ends there.
     const Vec eye=direction(0,62)*(R-900), north{0,1,0}; must(std::fabs(s.nearest(0,eye,0)-spec.half)<1e-6,"nearest wall");

@@ -105,7 +105,25 @@ public:
     bool model(gfx::Device& dev, const std::string& name, const ForestModel& m) {
         if (species_.count(name)) return true;
         for (const auto& n:{m.leaves,m.relief}) if (const auto i=pictures_.find(std::string(n)); i==pictures_.end() || !i->second.valid()) return true;      // they went while this was on its way
-        Species s; if (!unpack(dev,m,s)) { error_="forest: "+name+" is not a model of tools/plants/pack.py"; return false; }
+        if (!begin(dev,name,m)) return false;
+        while (makes_.count(name)) if (!more(dev,name)) return false;
+        return true;
+    }
+    /// The same in parts, a mesh at each call of more(): a whole tree at once is a tenth of a second of a phone's flight. The bytes are copied.
+    bool begin(gfx::Device& dev, const std::string& name, const ForestModel& m) {
+        if (species_.count(name) || makes_.count(name)) return true;
+        Making k; k.bin=std::string(m.bin); k.model={{},m.leaves,m.relief,m.bark};
+        if (!open(dev,k)) { world::drop(dev,k.out.leaves.data); return spoilt(name); }
+        makes_[name]=std::move(k); return true;
+    }
+    bool making(const std::string& name) const { return makes_.count(name)>0; }
+    bool more(gfx::Device& dev, const std::string& name) {
+        const auto i=makes_.find(name); if (i==makes_.end()) return true;
+        Making& k=i->second; if (!mesh(dev,k)) { fell(dev,k.out); makes_.erase(i); return spoilt(name); }
+        if (k.next<k.count) return true;
+        Species s=std::move(k.out); const ForestModel m=k.model; makes_.erase(i);
+        for (const auto& v:s.variants) for (const auto& l:v.level) if (!l.count) { fell(dev,s); return spoilt(name); }
+        for (const auto& n:{m.leaves,m.relief}) if (const auto p=pictures_.find(n); p==pictures_.end() || !p->second.valid()) { fell(dev,s); return true; }      // they went meanwhile
         s.skin[0]=pictures_[m.leaves]; s.skin[1]=pictures_[m.relief]; s.skin[2]=pictures_[m.bark]; s.rind=Closeup::rindOf(m.bark); s.sheds=sheds(name);
         species_[name]=std::move(s); return true;
     }
@@ -160,6 +178,28 @@ public:
         }
     }
     void town(ForestTown t) { town_=std::move(t); }
+    /// Open ground for a camera that stands: no trunk within r metres of the line from a to b, metres from the centre of the body. The list takes the place of the one before.
+    struct Glade { Vec a, b; double r=0; };
+    void glade(int body, std::vector<Glade> list) {
+        const auto touch=[&] { const auto i=lands_.find(gladeOf_); if (i==lands_.end()) return; for (auto& [k,p]:i->second->patches) if (std::any_of(glades_.begin(),glades_.end(),[&](const Glade& g) { return apart(g,p.grove.middle)<g.r+p.reach; })) p.town=0; };
+        touch(); gladeOf_=body; glades_=std::move(list); touch();
+    }
+    /// Whether a crown stands between the eye and a place, both metres from the centre of the body. Only what is near the eye can hide a whole animal.
+    bool hides(int body, Vec eye, Vec to) const {
+        const auto i=lands_.find(body); if (i==lands_.end() || !i->second->drawn) return false;
+        const Land& l=*i->second; const Vec way=to-eye, up=planet::normalize(eye); const double all=planet::length(way), far=std::min(all,150.); if (all<1) return false;
+        const Vec d=way*(1/all);
+        for (const auto& s:l.shown) {
+            if (s.d>far) break;
+            for (const auto& t:s.patch->grove.trees) {
+                const Form& form=l.forms[std::size_t(t.model)]; const Shape own=shape(t,form.low()); const bool street=t.keep>=kStreet; const double H=street ? t.keep-kStreet : form.size.x*own.high, W=street ? t.age*10 : form.size.y*own.wide;
+                const Vec crown=s.patch->grove.middle+Vec{t.x,t.y,t.z}+up*(H*.65)-eye; const double along=std::clamp(planet::dot(crown,d),0.,all-1); if (along>far) continue;
+                const Vec off=crown-d*along; const double high=planet::dot(off,up), side=planet::length(off-up*high);
+                if (std::hypot(side/std::max(W*.75,.1),high/std::max(H*.33,.1))<1) return true;
+            }
+        }
+        return false;
+    }
     /// For stills: nothing grows in, everything stands at once.
     void instant(bool on) { instant_=on; }
     /// For a caller with a shadow map of its own: metres round the eye that it covers. Farther a tree shades itself.
@@ -167,6 +207,8 @@ public:
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         Land* l=find(f); if (!l) return;
+        // The dither between two models is for a camera that goes. Where it stands every tree and every leaf comes to one of them, or a grid of dots would stay in the picture.
+        band_=instant_ ? 0 : planet::length(f.eye-stood)>.002 ? std::min(1.f,band_+float(f.dt)*4) : std::max(0.f,band_-float(f.dt)*1.25f); stood=f.eye;
         now_=l->at=f.seconds; l->drawn=false; l->shown.clear(); l->runs.clear(); l->castRuns.clear(); l->share=1;
         const double crown=l->plan.wood.crownM, reach=q_.cards*crown, wide=f.camera.proj(1,false).at(1,1);
         const double among=4.5*crown, own=f.altitude*2.6;                    // 2.6: what World.cpp gives the map over open ground
@@ -250,11 +292,11 @@ public:
     }
 
 private:
+    bool spoilt(const std::string& name) { error_="forest: "+name+" is not a model of tools/plants/pack.py"; return false; }
     void strip(gfx::Device& dev) {
         if (species_.empty() && pictures_.empty()) return;
         for (auto& [n,t]:pictures_) world::drop(dev,t);
-        for (auto& [n,s]:species_) world::drop(dev,s.leaves.data);
-        for (auto& [n,s]:species_) for (auto& v:s.variants) for (auto* m:{&v.level[0],&v.level[1],&v.level[2],&v.shoots,&v.half}) { if (m->vertices.valid()) dev.destroyBuffer(m->vertices); if (m->indices.valid()) dev.destroyBuffer(m->indices); }
+        for (auto& [n,s]:species_) fell(dev,s);
         stood_.clear(); species_.clear(); pictures_.clear(); if (felled) felled();
     }
     static constexpr std::size_t kForms=64;
@@ -333,15 +375,28 @@ private:
     Land* find(const Frame& f) { const auto i=lands_.find(f.body); return i==lands_.end() || f.pixels<200 ? nullptr : i->second.get(); }
     bool full(gfx::Device& dev, Program& p, const char* label, Program::Desc d) { if (p.init(dev,label,std::move(d))) return true; error_=p.error(); return false; }
 
-    static bool unpack(gfx::Device& dev, const ForestModel& m, Species& out) {
-        const auto* b=reinterpret_cast<const std::uint8_t*>(m.bin.data()); const std::size_t size=m.bin.size();
+    static void fell(gfx::Device& dev, Species& s) {
+        world::drop(dev,s.leaves.data);
+        for (auto& v:s.variants) for (auto* m:{&v.level[0],&v.level[1],&v.level[2],&v.shoots,&v.half}) { if (m->vertices.valid()) dev.destroyBuffer(m->vertices); if (m->indices.valid()) dev.destroyBuffer(m->indices); }
+    }
+    /// A species on its way: which mesh is next and where its bytes begin.
+    struct Making { std::string bin; ForestModel model; Species out; std::vector<Wooden> wood; std::uint32_t next=0, count=0; std::size_t at=0; };
+    std::map<std::string,Making> makes_;
+    static bool open(gfx::Device& dev, Making& k) {
+        const auto* b=reinterpret_cast<const std::uint8_t*>(k.bin.data()); const std::size_t size=k.bin.size();
         const auto word=[&](std::size_t at) { std::uint32_t v; std::memcpy(&v,b+at,4); return v; };
         if (size<4) return false;
         const std::uint32_t n=word(0); constexpr std::size_t head=24; std::size_t at=4+n*head;
         if (n<1 || n>64 || at>size) return false;
         std::size_t tail=at; for (std::uint32_t i=0;i<n;++i) tail+=std::size_t(word(4+i*head+8))*28+std::size_t(word(4+i*head+12))*2;
-        std::vector<Wooden> wood; if (tail<size && Closeup::load(dev,b+tail,size-tail,out.leaves)) wood=wooden(b+tail+out.leaves.bytes,size-tail-out.leaves.bytes);
-        for (std::uint32_t i=0;i<n;++i) {
+        if (tail<size && Closeup::load(dev,b+tail,size-tail,k.out.leaves)) k.wood=wooden(b+tail+k.out.leaves.bytes,size-tail-k.out.leaves.bytes);
+        k.count=n; k.at=at; return true;
+    }
+    static bool mesh(gfx::Device& dev, Making& making) {
+        const auto* b=reinterpret_cast<const std::uint8_t*>(making.bin.data()); const std::size_t size=making.bin.size(); constexpr std::size_t head=24; std::size_t& at=making.at; Species& out=making.out; auto& wood=making.wood;
+        const auto word=[&](std::size_t at) { std::uint32_t v; std::memcpy(&v,b+at,4); return v; };
+        const std::uint32_t i=making.next++;
+        {
             const std::size_t h=4+i*head; const std::uint32_t v=word(h), l=word(h+4), nv=word(h+8), ni=word(h+12);
             const std::size_t bytes=std::size_t(nv)*28+std::size_t(ni)*2;
             if (v>7 || l>2 || nv>65535 || at+bytes>size) return false;
@@ -375,7 +430,6 @@ private:
             d.type=gfx::BufferType::Index; d.size=index.size()*2; d.data=index.data(); mesh.indices=dev.createBuffer(d);
             if (!mesh.vertices.valid() || !mesh.indices.valid()) return false;
         }
-        for (const auto& v:out.variants) for (const auto& l:v.level) if (!l.count) return false;
         return true;
     }
     /// The same crown of half the sprays, each larger, for trees so far that nobody can tell: half the triangles.
@@ -611,7 +665,8 @@ private:
 
     // Trees give way to houses and roads, a few tiles a frame, and the single trees of the map come in.
     void settle(Land& l, const Frame& f) {
-        const unsigned now=town_.changes ? town_.changes() : 0; if (!now) return;
+        const unsigned now=(town_.changes ? town_.changes() : 0)+1; const auto taken=[&](Vec at) { return town_.taken && town_.taken(f.body,planet::normalize(at)); };
+        const auto open=[&](Vec at) { return f.body==gladeOf_ && std::any_of(glades_.begin(),glades_.end(),[&](const Glade& g) { return apart(g,at)<g.r; }); };
         int left=instant_ ? 1<<20 : 3;
         for (const auto& s:l.shown) {
             auto& p=*const_cast<Patch*>(s.patch); if (s.d>7000 || !left) break;
@@ -622,12 +677,12 @@ private:
             const Mix shares=mix(planet::latitude(up),planet::longitude(up)); const int broad=std::accumulate(shares.begin(),shares.end(),0); bool planted=false;
             std::vector<planet::Tree> free; bool same=all.size()==p.grove.trees.size();
             for (auto t:all) {
-                const Vec at=p.grove.middle+Vec{t.x,t.y,t.z}; if (town_.taken(f.body,planet::normalize(at))) continue;
-                int near=0; for (const Vec& d:{x*14.0,x*-14.0,z*14.0,z*-14.0,(x+z)*25.0,(x+z)*-25.0,(x-z)*25.0,(z-x)*25.0}) near+=town_.taken(f.body,planet::normalize(at+d));
+                const Vec at=p.grove.middle+Vec{t.x,t.y,t.z}; if (taken(at) || open(at)) continue;
+                int near=0; for (const Vec& d:{x*14.0,x*-14.0,z*14.0,z*-14.0,(x+z)*25.0,(x+z)*-25.0,(x-z)*25.0,(z-x)*25.0}) near+=taken(at+d);
                 const float was=t.model; t.model=std::floor(was)+std::clamp((near-1)*.3f,0.f,.9f);
                 // What grows in the middle of a town was planted there: no taiga in a park.
                 if (broad && t.age>=0 && near>0 && !l.plan.wood.kinds[std::min(std::size_t(t.kind),l.count.size()-1)].bush) {
-                    int far=near; for (const Vec& d:{x*90.0,x*-90.0,z*90.0,z*-90.0,(x+z)*130.0,(x+z)*-130.0,(x-z)*130.0,(z-x)*130.0}) far+=town_.taken(f.body,planet::normalize(at+d));
+                    int far=near; for (const Vec& d:{x*90.0,x*-90.0,z*90.0,z*-90.0,(x+z)*130.0,(x+z)*-130.0,(x-z)*130.0,(z-x)*130.0}) far+=taken(at+d);
                     const int c=int(part(t.a*613.f)*float(broad)); int kind=-1; for (int i=0, sum=0;i<kPlanted && kind<0;++i) if (c<(sum+=shares[std::size_t(i)])) kind=i;
                     if (far>=6 && kind>=0) {
                         const auto i=std::size_t(kind); const Park& tree=kPark[i]; if (!(l.wanted>>kind&1)) { l.wanted|=1u<<kind; l.asks=true; }
@@ -640,6 +695,7 @@ private:
             if (planted || free.size()<all.size()) p.whole=std::move(all);
             p.grove.trees=std::move(free); p.fresh=true; p.cast=false;
         }
+        if (!town_.trees) return;
         Patch& q=l.street; const double reach=q_.town;
         if (f.altitude<reach && (q.town!=now || (l.waits && now_-l.since>=20) || planet::length(l.streetEye-f.eye)>reach*.12)) {
             // A street is planted with one kind; the next one may have another.
@@ -820,7 +876,7 @@ private:
         Block& b=l.block; clip(b,f);
         for (int i=0;i<3;++i) b.turn[i]=pack(f.turn[i],i==0 ? 1/f.unit : i==1 ? f.radius : std::fmod(f.seconds,4096));
         const Vec sun=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z);
-        b.eye=pack(f.eye,1); b.up=pack(planet::normalize(f.eye),l.plan.wood.heightM); b.sun=pack(sun,std::min(shadowReach_,1e9)); b.face={0,0,0,0};
+        b.eye=pack(f.eye,band_); b.up=pack(planet::normalize(f.eye),l.plan.wood.heightM); b.sun=pack(sun,std::min(shadowReach_,1e9)); b.face={0,0,0,0};
         b.leaf=color(l.plan.leaf,1); b.leaf.w=float(town_.lamps); b.bark=color(l.plan.bark,.5f);
         b.reach={float(q_.models[2]*l.plan.wood.crownM*l.zoom),float(cards),float(all_),float(q_.town)};
         b.more={float(l.cols*kSides),float(l.rows),float(q_.cell),float(2/(f.camera.proj(1,false).at(1,1)*f.height))};
@@ -907,6 +963,9 @@ private:
     std::unordered_map<std::string,Species> species_; std::unordered_map<int,std::unique_ptr<Land>> lands_; std::vector<Want> needs_; std::unordered_map<std::string,gfx::TextureHandle> pictures_;
     gfx::BufferHandle whole_, picked_[3]; std::size_t wholeRoom_=0; std::vector<std::uint32_t> sifted_, casting_; int turn_=0;
     std::vector<std::unique_ptr<Stood>> stood_; long round_=0;
+    /// Metres from a place to the middle line of a glade, heights left out.
+    static double apart(const Glade& g, Vec at) { const double r=planet::length(g.a); const Vec p=planet::normalize(at)*r, a=g.a, e=planet::normalize(g.b)*r-a; return planet::length(p-a-e*std::clamp(planet::dot(p-a,e)/std::max(planet::dot(e,e),1e-9),0.,1.)); }
+    std::vector<Glade> glades_; int gladeOf_=-1; Vec stood; float band_=1;
     Closeup close_; int beside_=-1; Vec besideEye_; Shader model_, modelCast_, card_, cardCast_, snap_; gfx::PipelineHandle shoots_; Program hollow_, half_;
     double now_=0, shadowReach_=400, fixed_=0, all_=1000; bool instant_=false, clipZero_=false, wide_=false; int drawnModels_=0, drawnCards_=0;
     static constexpr double kRise[3]={8,36,66};
@@ -914,7 +973,7 @@ private:
     // ---- shaders ---------------------------------------------------------------------------------------------------------
     static constexpr const char* kWood=R"(
 layout(std140) uniform U4 { mat4 w_clip; vec4 w_turn[3]; vec4 w_eye,w_up,w_sun,w_face,w_leaf,w_bark,w_reach,w_more; vec4 w_forms[64],w_low[16]; vec4 w_year,w_shed[16]; };
-// w_low: where the crown begins, share of the height. w_forms: height, crown, brightness, hue of the leaf. w_turn.w: 1/metres of a scene unit, radius, seconds. w_up.w: height of a tree. w_sun.w: reach of the shadow map. w_face: the sun when it looks.
+// w_low: where the crown begins, share of the height. w_forms: height, crown, brightness, hue of the leaf. w_turn.w: 1/metres of a scene unit, radius, seconds. w_up.w: height of a tree. w_sun.w: reach of the shadow map. w_eye.w: see fade(). w_face: the sun when it looks.
 // w_reach: of the models, of the cards, of all trees, of a town's. w_more: columns and rows of pictures, pixels of one, size of a pixel at one metre.
 layout(std140) uniform U0 { vec4 d_form,d_view,d_at; };
 vec3 toScene(vec3 p){ return vec3(dot(w_turn[0].xyz,p),dot(w_turn[1].xyz,p),dot(w_turn[2].xyz,p))*w_turn[0].w; }
@@ -970,7 +1029,8 @@ bool fallen(vec4 c,float bare){ if(bare<.01||c.b>.3) return false; vec2 q=floor(
 )";
     static constexpr const char* kDither=R"(
 float grain(){ return fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))); }
-void fade(float f){ if(f<1.&&(f>0.?grain()>=f:grain()<-f)) discard; }
+// w_eye.w: how wide the change between two models is, 1 on the way, 0 where the camera stands: then the half that has more takes all.
+void fade(float f){ if(f>=1.) return; float k=clamp((abs(f)-.5)/max(w_eye.w,.001)+.5,0.,1.), g=grain()*.998+.001; if(f>0.?g>=k:g<k) discard; }
 )";
     static constexpr const char* kModelCastFs=R"(
 void main(){ if(vQ.z>.5){ vec4 c=spray(); if(c.a<.5||fallen(c,w_year.z*d_view.w)) discard; vec2 q=floor(vQ.xy*72.); if(fract(sin(dot(q,vec2(12.99,78.23))+vQ.w*91.)*43758.5)<.34) discard; } }   // crowns let spots of sun through
