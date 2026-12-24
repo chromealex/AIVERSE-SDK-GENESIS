@@ -25,7 +25,7 @@ GENESIS_BOTH(Field,kRimeGlsl,
     float rock(float x, float z) {
         float s=side(x,z); if (s<=0.f) return -90.f; float h=0.f; float a=1.f; float f=.0011f; float px=x+90.f*flat2(x*.004f,z*.004f,5); float pz=z+90.f*flat2(x*.004f,z*.004f,6);
         for (int i=0;i<5;i++) { float q=flat2(px*f,pz*f,10+i)*2.f-1.f; float n=1.f-sqrt(q*q+(i<2?.003f:.0006f)); h+=a*n*n; a*=.50f; f*=2.17f; }
-        return -90.f+s*(h*760.f-190.f);
+        return -90.f+s*(h*560.f-190.f);
     }
     // The ice of the glacier: long swells, steps where it breaks, open cracks across its way.
     float swell(float x, float z) { return (flat2(x*.0035f,z*.0050f,21)-.5f)*46.f+(flat2(x*.017f,z*.011f,22)-.5f)*13.f+(flat2(x*.06f,z*.035f,23)-.5f)*3.6f+side(x,z)*150.f; }
@@ -42,14 +42,16 @@ GENESIS_BOTH(Field,kRimeGlsl,
     }
     // The lower side of the ice: domes of some hundred metres, their ribs between them.
     float vault(float x, float z) { float a=flat2(x*.0052f,z*.0052f,41)*2.f-1.f; float b=flat2(x*.0151f+3.f,z*.0151f,42)*2.f-1.f; return -300.f-105.f*(1.f-sqrt(a*a+.012f))-26.f*(1.f-sqrt(b*b+.01f))-(flat2(x*.07f,z*.07f,43)-.5f)*7.f; }
-    // Pillars of rock that carry it, wide at both ends. Metres to the nearest one.
+    // Pillars of rock that carry it, wide at both ends. A dome of ice presses at its crown with rho g L^2 / (16 f), L its span and f its rise; at .5 MPa, .8 of the
+    // Earth's weight and f=.4 L it may span 445 m (VaultShape::widest gives half of that, for a vault that leans on two sides only). Here the widest circle free of them is 444 m.
+    // Metres to the nearest one.
     float pillar(vec3 p) {
-        float i=floor(p.x/760.f); float k=floor(p.z/760.f); float best=1e3f; float y=clamp((p.y+1240.f)/860.f,0.f,1.f); float w=110.f*(1.f-y)*(1.f-y)+130.f*y*y*y; float rough=(flat2(p.x*.021f+p.y*.013f,p.z*.021f-p.y*.009f,53)-.5f)*46.f+(flat2(p.x*.09f+p.y*.05f,p.z*.09f,54)-.5f)*13.f;
-        float x=p.x-(i+.5f)*760.f-(luck(int(i),51,int(k))-.5f)*300.f; float z=p.z-(k+.5f)*760.f-(luck(int(i),52,int(k))-.5f)*300.f; best=round2(x,z)-(46.f+60.f*luck(int(i),55,int(k)))-w-rough;
-        return best*.6f;
+        float i=floor(p.x/560.f-.5f); float k=floor(p.z/560.f-.5f); float best=250.f; float y=clamp((p.y+1240.f)/860.f,0.f,1.f); float w=90.f*(1.f-y)*(1.f-y)+165.f*y*y*y*y;
+        for (int a=0;a<4;a++) {      // the four around: the next ones are farther than the bound above
+            float m=i+float(a%2); float n=k+float(a/2); float x=p.x-(m+.5f)*560.f-(luck(int(m),51,int(n))-.5f)*170.f; float z=p.z-(n+.5f)*560.f-(luck(int(m),52,int(n))-.5f)*170.f; best=min(best,round2(x,z)-36.f-52.f*luck(int(m),55,int(n)));
+        }
+        if (best-w>70.f) return (best-w-32.f)*.6f; return (best-w-(flat2(p.x*.021f+p.y*.013f,p.z*.021f-p.y*.009f,53)-.5f)*46.f-(flat2(p.x*.09f+p.y*.05f,p.z*.09f,54)-.5f)*13.f)*.6f;
     }
-    // Metres to the square of the next pillar, which pillar() does not see.
-    float next(vec3 p) { float ex=p.x-760.f*floor(p.x/760.f); float ez=p.z-760.f*floor(p.z/760.f); return max(min(min(ex,760.f-ex),min(ez,760.f-ez)),4.f); }
     // The bed of the hollow: rock that stands out of the brine as islands.
     float bed(float x, float z) { float q=flat2(x*.0043f,z*.0043f,61)*2.f-1.f; float a=1.f-sqrt(q*q+.012f); return -1290.f+150.f*a*a+34.f*flat2(x*.021f,z*.021f,62)+9.f*flat2(x*.09f,z*.09f,63); }
     // What the brine turns into on the way down: ice full of pores, first a few bridges, then walls with holes, at last nothing but ice. Metres to the nearest wall.
@@ -68,7 +70,7 @@ GENESIS_BOTH(Field,kRimeGlsl,
         if (p.y>-60.f) {
             float w=p.y-ice(p.x,p.z); float free=w*.42f; if (w<30.f) free=max(free,hole(p)*.7f); float d=free; if (p.y<900.f) { float g=p.y-rock(p.x,p.z); d=min(d,g*.34f); } return min(d,cloud(p));
         }
-        float d=hole(p)*.7f; float v=vault(p.x,p.z)-p.y; if (v>-60.f) { d=max(d,v*.6f); if (p.y<-250.f) { d=melt(d,pillar(p),58.f); d=melt(d,(p.y-bed(p.x,p.z))*.5f,34.f); if (d>4.f) d=min(d,next(p)); if (p.y<-1160.f) d=min(d,porous(p)); } } return d;
+        float d=hole(p)*.7f; float v=vault(p.x,p.z)-p.y; if (v>-60.f) { d=max(d,v*.6f); if (p.y<-250.f) { d=melt(d,pillar(p),58.f); d=melt(d,(p.y-bed(p.x,p.z))*.5f,34.f); if (p.y<-1160.f) d=min(d,porous(p)); } } return d;
     }
 )
 } // namespace genesis::world::rime
