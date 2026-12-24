@@ -9,7 +9,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 page.on('console', m => { if (/warn|error/.test(m.type())) if (!/CONTEXT_LOST_KHR/.test(m.text())) console.log('>', m.text().slice(0, 900)); }); let faults = 0; page.on('pageerror', e => { if (faults++ < 5) console.log('!', e.message.slice(0, 300)); });
 page.on('framenavigated', f => { if (f === page.mainFrame()) console.log('page', f.url()); });
 if (process.env.FIX) await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype, o = P.shaderSource; P.shaderSource = function (s, t) {
-  if (t.includes('if(m[j]>.01){ int k=j&1;')) { const a = t.indexOf('vec2 weather(vec3 n,float foot)'), b = t.indexOf('float wet=', a); t = t.slice(0, a) + 'float nth(vec4 v,int i){ return i<1?v.x:i<2?v.y:i<3?v.z:v.w; }\n' + t.slice(a, b).replaceAll('m[j]', 'nth(m,j)').replaceAll('cBlow[k]', 'nth(cBlow,k)') + t.slice(b); console.warn('FIXED'); }
+  if (t.includes('vec3 belt(vec3 n,float s)') && !t.includes('float nth(vec4')) t = t.replace('vec3 belt(vec3 n,float s)', 'float nth(vec4 v,int i){ return i<1?v.x:i<2?v.y:i<3?v.z:v.w; }\nvec3 belt(vec3 n,float s)').replaceAll('m[j]', 'nth(m,j)').replaceAll('cBlow[2+k]', 'nth(cBlow,2+k)').replaceAll('cBlow[k]', 'nth(cBlow,k)');
   return o.call(this, s, t); }; });
 await page.addInitScript(() => {
   const P = WebGL2RenderingContext.prototype, T = window.T_ = { programs: [], holds: [], lost: [], none: 0, card: '' }, text = new WeakMap(), of = new WeakMap(), now = () => performance.now(), wrap = (n, f) => { const o = P[n]; P[n] = function (...a) { return f.call(this, o, a); }; };
