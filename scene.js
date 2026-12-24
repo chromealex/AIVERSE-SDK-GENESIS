@@ -172,6 +172,7 @@ window.GenesisScene = async (canvas, o) => {
       const t0 = performance.now(), turn = ((lon - s.lon + 540) % 360 + 360) % 360 - 180; going = { body, lat, lon };
       (function step() { const t = Math.min(1, (performance.now() - t0) / 1400), k = t * t * (3 - 2 * t); if (view.state().body !== body) { going = null; return; } if (t < 1) { view.sunOver(s.lat + (lat - s.lat) * k, s.lon + turn * k); shining = requestAnimationFrame(step); } else { going = null; view.sunOver(back ? null : lat, lon); } })();
     },
+    get strata() { return view && view.strata ? view.strata() : null; },      // what a giant is made of: the ring of gases (atlas/gases.js)
     get year() { return view.year || null; }, season(ls) { cancelAnimationFrame(shining); going = null; view.season(ls); },      // the time of the year: the second slider of atlas/daytime.js, the thermometer
     get weather() { return view.weather || null; }, sky(kind) { if (view.sky) view.sky(kind); },      // the weather over the place: the button of atlas/weather.js
     polar: false, get bodies() { return facts || (facts = o.facts ? new Map(o.facts().map(b => [b.id, b])) : null); },
@@ -187,7 +188,8 @@ window.GenesisScene = async (canvas, o) => {
   // Herds near the ground, in the words of site/wildlife.js
   if (o.herds) { let kinds = [], of = null, at = null; const table = () => { const b = view.state().body, w = view.living; if (of !== w || at !== b) { of = w; at = b; kinds = (w && w.table.planets[b] || { kinds: [] }).kinds.map(k => ({ ...k, body: k.id || k.file })); } return kinds; };      // of the age on the scale, not only of today
     await view.animals('world/animals/fauna.json', 'world/animals/').catch(e => console.warn(e));
-    scene.fauna = { has: () => table().length > 0, get past() { return !!view.past; }, read: async () => { if (view.settled) await view.settled(); }, get kinds() { return table(); }, find: (f, from) => view.find(f, from), bodyOf: f => view.bodyOf(f), near: () => view.herds() }; }
+    scene.fauna = { has: () => table().length > 0, get past() { return !!view.past; }, read: async () => { if (view.settled) await view.settled(); }, get kinds() { return table(); }, find: (f, from) => view.find(f, from), bodyOf: f => view.bodyOf(f), near: () => view.herds(),
+      sea: view.wade && { get kinds() { return view.shoals(view.state().body); }, go: async () => { const p = await view.wade(); if (p) scene.light(p.lat, p.lon); return p; }, near: () => view.near().filter(q => q.line) } }; }
   // The planet at another age, billions of years after birth: base is the folder with evolution/ (atlas/time.js). null: today.
   // The scale of the main screen (epochs.js) keeps the moment for the whole system, so the slider of an article asks it.
   const tales = {}; scene.age = async (t, base) => { if (window.GenesisEpochs && GenesisEpochs.world) { GenesisEpochs.follow(t); return; }

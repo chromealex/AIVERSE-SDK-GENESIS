@@ -1,6 +1,5 @@
-96a812ec299245206efded84255d6da44751ee80
+ffdb6e7f9a4c9fa2b64a0cdcb6c40c106268e5b0
 engine a3955cf21e4e62e851ed090d7ddd21206fdf5086
-CANDIDATE: for checks (cloud, Windows) now, to be PUBLISHED only after the word of the viewer thread: its tests are running.
-Main 177ed597 with one change: the new rock of steep sides is switched off in the ground shader (#ifdef ROCK in Ground.h). Branch claude/project-thread-1tdkth. own-system/model.tgz is new, from the same sources.
-New since f17d107e: the bed does not jump (a05f997d), Windows at wrecks (53f99031), no walls between tiles of mountains, camera never under the ground, fog of Yavin 4, rivers, Miller, Mann, Death Star, beasts, volcanoes, film of the Universe with its teller, tilt-shift, close pairs.
-page, engine.wasm, ground.wasm, workers only together: Knot, Stone and system() changed.
+Ready to publish. Tests: full CTest 393/393 on c20c2d936, its base (same src); scene and site tests 142/142 on this commit. Shaders of the start none bad in the cloud. Not seen on a phone.
+Branch claude/project-thread-1tdkth = main 33e85029 with the rings made of blocks and the whole film (445e39f12 = ea7e7913), the new rock of steep sides switched off (#ifdef ROCK in Ground.h).
+page, engine.wasm, ground.wasm, workers only together.
