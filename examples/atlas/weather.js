@@ -8,6 +8,7 @@
 'use strict';
 const T=(typeof window!=='undefined'&&window.T)||Object.assign((t,v)=>v?t.replace(/\{(\w+)\}/g,(m,k)=>k in v?v[k]:m):t,{num:(x,d=0)=>String(+x.toFixed(d))});
 const NEAR=9000;                                   // metres: lower than the tops of the clouds the weather can be seen
+const ALOFT=6e4;                                 // where the rain dries up in the air one meets it on the way down, under the clouds
 const FAR=3e6;                                     // a chosen one is looked at from above too, and can be taken back there
 const cloud='<path d="M9 21.500h13.500a4.700 4.700 0 0 0 .6-9.360A7 7 0 0 0 9.700 11 5.300 5.300 0 0 0 9 21.500z" fill="currentColor"/>',high='<g transform="translate(0 -4)">'+cloud+'</g>',line=d=>'<path d="'+d+'" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"/>';
 const ICONS={
@@ -18,10 +19,13 @@ const ICONS={
   tornado:line('M6 6h20M9 10.500h15M12 15h10M14 19.500h6M16 24h3M16 28h.5'),hurricane:'<circle cx="16" cy="16" r="2.600" fill="none" stroke="currentColor" stroke-width="2.100"/>'+line('M22.500 16a6.500 6.500 0 1 1-6.500-6.500c3.500 0 7-1 9-4M9.500 16a6.500 6.500 0 1 1 6.500 6.500c-3.500 0-7 1-9 4'),
   dust:line('M4 11h14.500a3.300 3.300 0 1 0-3.200-4M4 16h20a3.300 3.300 0 1 1-3.200 4M4 21h9.500a3 3 0 1 1-2.900 3.700')};
 // What stands on the button for the weather of a place, and the name of each choice there.
-function kind(w){return w.tornado?'tornado':w.chosen==='hurricane'?'hurricane':w.dust>.3?'dust':w.fog>.3?'fog':w.storm>.3&&w.fall>.05?'storm':w.fall>.03&&w.kind!=='acid'?w.snow>.5?'snow':'rain':w.cover>.45?'cloudy':'clear';}
+const dries=w=>!!w.layer&&w.layer.endKm>0;
+function kind(w){return dries(w)?w.layer.frozen?'snow':'rain':w.tornado?'tornado':w.chosen==='hurricane'?'hurricane':w.dust>.3?'dust':w.fog>.3?'fog':w.storm>.3&&w.fall>.05?'storm':w.fall>.03?w.snow>.5?'snow':'rain':w.cover>.45?'cloudy':'clear';}
+const RAIN={water:'Дождь',methane:'Метановый дождь',acid:'Кислотный дождь',ammonia:'Аммиачный дождь',carbonDioxide:'Снег из углекислоты'},SNOW={ammonia:'Аммиачный снег',carbonDioxide:'Снег из углекислоты'};
 function choice(w,c){return c==='fall'?w.kind==='methane'?['rain','Метановый дождь']:w.temperatureC<1.3?['snow','Снег']:['rain','Дождь']:[c,{clear:'Ясно',cloudy:'Облачно',storm:'Гроза',fog:'Туман',dust:'Пыльная буря',tornado:'Смерч',hurricane:'Ураган'}[c]];}
 function say(w){
-  const now=kind(w),name={clear:'Ясно',cloudy:'Облачно',rain:w.kind==='methane'?'Метановый дождь':'Дождь',snow:'Снег',storm:'Гроза',fog:'Туман',dust:'Пыльная буря',tornado:'Смерч',hurricane:'Ураган'}[now],wind=Math.max(1,Math.round(w.wind));
+  const now=kind(w),name={clear:'Ясно',cloudy:'Облачно',rain:RAIN[w.layer?w.layer.of:w.kind]||'Дождь',snow:w.layer&&SNOW[w.layer.of]||'Снег',storm:'Гроза',fog:'Туман',dust:'Пыльная буря',tornado:'Смерч',hurricane:'Ураган'}[now],wind=Math.max(1,Math.round(w.wind));
+  if(dries(w))return T(name)+', '+T('до земли не доходит');
   const parts=[T(name)];if(w.mmH>=.1&&w.fall>.03)parts.push(T('{x} мм/ч',{x:T.num(w.mmH,w.mmH<10?1:0)}));parts.push(T('ветер {x} м/с',{x:T.num(wind)}));return parts.join(', ');
 }
 const CSS=`.skies{position:absolute;z-index:5;left:var(--edge,20px);bottom:86px;width:56px;height:56px;margin:0 70px;opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
@@ -48,7 +52,7 @@ function mount(parent,opt){
   // Off the edge of a narrow screen and off the slider of the height there; on a phone on its side, off the left stick too.
   function fit(){row.style.translate='';const q=row.getBoundingClientRect(),low=innerHeight<501;let d=Math.min(0,innerWidth-64-q.right);if(low)d=Math.max(d,140-q.left);if(d)row.style.translate=d+'px';}
   function look(){
-    const v=shown?viewer():null,s=v&&v.state(),w=v&&!s.craft&&!s.flying&&s.altitude<FAR?v.weather:null,on=!!w&&w.choices.length>0&&(!!w.chosen||s.altitude<(ready?NEAR*1.15:NEAR));
+    const v=shown?viewer():null,s=v&&v.state(),w=v&&!s.craft&&!s.flying&&s.altitude<FAR?v.weather:null,on=!!w&&(w.choices.length>0||dries(w))&&(!!w.chosen||s.altitude<(dries(w)?ALOFT:NEAR)*(ready?1.15:1));
     if(on!==ready){ready=on;box.classList.toggle('ready',on);b.tabIndex=on?0:-1;if(!on){open(false);if(document.activeElement===b)b.blur();}}
     if(!on)return;
     const k=kind(w);if(k!==icon){icon=k;b.innerHTML=svg(ICONS[k]);}box.classList.toggle('chosen',!!w.chosen);const t=T('Погода')+': '+say(w);if(b.title!==t){b.title=t;b.setAttribute('aria-label',t);}

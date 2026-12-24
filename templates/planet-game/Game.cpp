@@ -4,8 +4,9 @@
 //   planet_game                              Earth, seed 7
 //   planet_game '{"planet":"kepler-452b"}'   any `world` request: a catalogue planet, a preset, your own keys
 //
-// Keys: WASD walk, 1..5 planets (Earth, Kepler-452b, your heavy hot world, Kepler-442b at 9 Gyr, red star),
-// N new seed, C camera close / far, H planet window. Env: PLANET_GAME_AUTOPILOT=1 walks by itself (captures),
+// Keys: WASD walk, Shift run, X crouch, arrows turn the camera, 1..6 planets (Earth, Kepler-452b, your heavy hot
+// world, Kepler-442b at 9 Gyr, red star, a light world whose grazers carry you), N new seed, C camera close / far, H windows; feed, ride, hunt, burn,
+// plant, gift, journal: Systems.h. F5 saves, F9 loads. Env: PLANET_GAME_AUTOPILOT=1 walks by itself (captures),
 // PLANET_GAME_CLOSE=1 near camera, PLANET_GAME_DISTANCE=metres far camera distance (default 20), PLANET_GAME_HUD=0 no window,
 // PLANET_GAME_BENCH=seconds measures frame times on the living planet, prints them and quits (run.sh --bench),
 // AIVERSE_SCREENSHOT / AIVERSE_EXIT_AFTER_FRAMES as for any AIVERSE app.
@@ -13,11 +14,13 @@
 // Everything GENESIS-specific is in src/Kit.h: kit::read (reply -> plans), kit::populate (the generated animals of the
 // planet instead of one a niche; PLANET_GAME_PLANS=1 keeps the five plans), kit::bakeAnimal / bakePlant /
 // bakePlayer (plan -> GLB with clips, on worker threads here), kit::species + kit::config (living::World), kit::Animator (behaviour -> clip).
+// Systems.h has the game on top: weather, fire, villages, quests and riding (src/KitGame.h).
 // Assumptions: rolling ground with a lake from a sine field (replace with your terrain: the living world
 // only needs a height function and a sea level); plants are static, trees and bushes scattered by layer cover, ground
 // plants in a ring around the player. The sky and light are the planet's own air (examples/scene/Atmosphere.h).
 #include "Kit.h"
 #include "Atmosphere.h"
+#include "Systems.h"
 #include "engine/platform/InputFlow.h"
 #include "engine/platform/Platform.h"
 #include "engine/platform/Plugins.h"
@@ -48,13 +51,14 @@ using render::mat4;
 
 namespace {
 
-// The planets keys 1..5 switch to. Any `world` request works; "schema" pins the layout kit::read reads.
+// The planets keys 1..6 switch to. Any `world` request works; "schema" pins the layout kit::read reads.
 const char* const kPlanets[]={
     R"({"preset":"earth"})",
     R"({"planet":"kepler-452b"})",
     R"({"preset":"earth","gravityMilliG":1700,"temperatureC":31,"oxygenPermille":250,"oceanPermille":500})",
     R"({"planet":"kepler-442b","atAgeGyr":9})",
-    R"({"preset":"redStar"})"};
+    R"({"preset":"redStar"})",
+    R"({"preset":"earth","gravityMilliG":400})"};
 
 std::string withSeed(std::string request,int seed) {
     request.pop_back();   // drop the closing brace
@@ -184,7 +188,8 @@ struct App {
     gfx::Device* dev=nullptr;
     render::Camera cam;
     render::Mesh ground, water;
-    std::string request=kPlanets[0], status="asking GENESIS...", pending;
+    std::string request=kPlanets[0], status="asking GENESIS...", pending, reply;   // reply: this planet as GENESIS answered, for saves
+    std::optional<genesis::save::File> loading;           // a saved game whose bodies are baking
     int seed=7;
     bool waiting=false, autopilot=false, close=false, window=true, framed=false;
     float distance=20;
@@ -201,15 +206,46 @@ struct App {
     std::map<std::pair<int,int>,render::Mesh> grass;      // blade patches near the camera
     struct Placed { int layer; float x, z, yaw, scale; };
     std::vector<Placed> flora;
-    std::optional<living::World> world;
+    safari::Systems systems;                              // weather, fire, villages, quests, riding
+    bool wild=false;                                      // the planet on its way has generated animals
+    living::World* world=nullptr;                         // the animals: systems.game's world
+    int cleared=0;
     std::vector<living::Instance> seen;
     kit::Animator animator;
     living::Player player;
     double acc=0, clock=0;
+    float frameDt=0;
     std::optional<float3> focus;   // autopilot: the animal it walks to, framed by the camera
     std::vector<mat4> nodes;
 
+    // The game in a file that also later builds of the SDK read (docs/saves.md).
+    static std::string slot() { const char* p=std::getenv("PLANET_GAME_SAVE"); return p ? p : "planet-game.gsave"; }
+    void save() {
+        if (!world || waiting) return;
+        genesis::save::Info info;
+        info.numeric=AIVERSE_NUMERIC_FLOAT;
+        info.world=request; info.reply=reply; info.seed=std::uint64_t(seed);
+        info.game["animals"]=wild ? "generated" : "plans";
+        genesis::save::Writer w(info);
+        systems.save(w);
+        std::string why;
+        systems.say(genesis::save::store(slot(),w.finish(),&why) ? "Saved" : "Not saved: "+why);
+    }
+    void load() {
+        if (waiting) return;
+        std::string why="no saved game";
+        const auto bytes=genesis::save::fetch(slot());
+        auto file=bytes ? genesis::save::File::read(*bytes,&why) : std::nullopt;
+        if (!file) { if (world) systems.say("Not loaded: "+why); return; }
+        request=file->info().world; seed=int(file->info().seed);
+        pending=file->info().reply;   // the animals as they were: a newer SDK may answer with others
+        loading=std::move(file);
+        waiting=true;
+        status="loading...";
+    }
+
     void ask() {
+        loading.reset();
         waiting=true;
         status="asking GENESIS...";
         plugins::call("genesis","world",withSeed(request,seed),[this](const plugins::Result& r) {
@@ -226,7 +262,8 @@ struct App {
         }
         if (figure) render::releaseModel(*dev,*figure->model);
         figure.reset();
-        world.reset();
+        world=nullptr;
+        systems.clear(*dev);
         flora.clear();
         for (auto& [at,m]:grass) freeMesh(m);
         grass.clear();
@@ -237,9 +274,16 @@ struct App {
         std::string why;
         Baking b;
         if (!kit::read(reply,b.planet,&why)) { status=why; waiting=false; return; }
-        // The Earth keeps the animals of its plans. The lake is some three metres deep.
+        // The Earth keeps the animals of its plans, and a saved game the ones it was saved with. The lake is some
+        // three metres deep.
         const char* plans=std::getenv("PLANET_GAME_PLANS");
-        if (!b.planet.animals.empty() && !kit::isEarth(b.planet.env) && !(plans && std::string(plans)=="1"))
+        wild=!b.planet.animals.empty() && !kit::isEarth(b.planet.env) && !(plans && std::string(plans)=="1");
+        if (loading) {
+            const auto& notes=loading->info().game;
+            const auto it=notes.find("animals");
+            wild=it!=notes.end() && it->second=="generated";   // saves without the note are older than the generator here
+        }
+        if (wild)
             b.living=std::async(std::launch::async,[p=b.planet,seed=std::uint64_t(seed)] {
                 kit::Planet out=p;
                 kit::Population some;
@@ -287,12 +331,17 @@ struct App {
         living::Ground g;
         g.height=height;
         g.sea=kSea;
-        living::Config c=kit::config(planet);
-        c.worldM=kHalf;
-        world.emplace(c,kit::species(planet),g,std::uint64_t(seed));
+        std::string failed;
+        try { world=systems.build(*dev,planet,g,seed,kHalf,loading ? &*loading : nullptr); }
+        catch (const std::exception& e) { failed=e.what(); world=systems.build(*dev,planet,g,seed,kHalf); }
         player={};
+        player.massKg=60;            // you: what an animal has to carry
         player.x=60; player.z=-20;   // on a hill above the lake
         player.y=height(player.x,player.z);
+        systems.home={player.x,player.y,player.z};
+        if (loading && failed.empty()) player=systems.game->player();
+        if (loading) systems.say(failed.empty() ? "Loaded" : "Not loaded: "+failed);
+        loading.reset();
         cam.target={player.x,player.y+1,player.z};
         status.clear();
         std::printf("planet_game: %s (%s), %zu animals, %zu plant layers\n",planet.name.c_str(),planet.status.c_str(),
@@ -388,8 +437,14 @@ struct App {
             input.defineAction({name,ei::ValueType::Boolean});
             c.bind(name,{ei::Device::Keyboard,int(key)},{},{ei::Trigger::pressed()});
         };
-        const K digits[5]={K::Num1,K::Num2,K::Num3,K::Num4,K::Num5};
-        for (int i=0;i<5;++i) press("Planet"+std::to_string(i),digits[i]);
+        const K digits[6]={K::Num1,K::Num2,K::Num3,K::Num4,K::Num5,K::Num6};
+        for (int i=0;i<6;++i) press("Planet"+std::to_string(i),digits[i]);
+        input.defineAction({"Turn",ei::ValueType::Axis2D});
+        c.bind("Turn",{ei::Device::Keyboard,int(K::Right)});
+        c.bind("Turn",{ei::Device::Keyboard,int(K::Left)},{ei::Modifier::negate()});
+        safari::Systems::bind(input,c);
+        press("Save",K::F5);
+        press("Load",K::F9);
         press("Seed",K::N); press("Camera",K::C); press("Window",K::H);
         input.registerContext(std::move(c));
         input.activateContext("Safari",0);
@@ -400,14 +455,22 @@ struct App {
         for (const auto& e:input.update(dt)) {
             if (e.phase!=ei::Phase::Triggered) continue;
             if (e.action=="Window") window=!window;
+            systems.pressed(e.action);
+            if (e.action=="Save") save();
+            if (e.action=="Load") load();
             if (waiting) continue;
-            for (int i=0;i<5;++i) if (e.action=="Planet"+std::to_string(i)) { request=kPlanets[i]; ask(); }
+            for (int i=0;i<6;++i) if (e.action=="Planet"+std::to_string(i)) { request=kPlanets[i]; ask(); }
             if (e.action=="Seed") { ++seed; ask(); }
             if (e.action=="Camera") close=!close;
         }
         if (!world) return;
         float mx=0, mz=0;
-        if (const auto* m=input.state("Move"); m && m->active) { mx=m->value.x; mz=-m->value.y; }
+        const auto held=[&](const char* name) { const auto* a=input.state(name); return a && a->active; };
+        if (const auto* m=input.state("Move"); m && m->active) {   // forward is away from the camera
+            const float c=std::cos(cam.yaw), s=std::sin(cam.yaw), f=m->value.y, side=m->value.x, l=std::max(std::hypot(f,side),1.f);
+            mx=(-s*f+c*side)/l; mz=(-c*f-s*side)/l;
+        }
+        if (const auto* t=input.state("Turn"); t && t->active) cam.yaw-=t->value.x*1.4f*dt;
         if (covered) mx=mz=0;
         if (autopilot && mx==0 && mz==0) {
             // Walk toward the nearest large animal and stop short of its flight distance, so the camera sees it.
@@ -420,22 +483,36 @@ struct App {
             if (best<1e9f && best>14) { mx=(tx-player.x)/best; mz=(tz-player.z)/best; }
             else if (best>=1e9f) { const float t=float(clock)*.05f; mx=std::cos(t); mz=std::sin(t); }
         }
-        const float speed=1.6f/std::sqrt(std::max(planet.gravity(),.3f));   // heavier worlds, slower steps
+        const bool riding=systems.game->riding()!=0;
+        if (autopilot && systems.show=="village") if (const auto* v=systems.game->village(player.x,player.z)) {   // stand and look at it
+            mx=mz=0;
+            focus={float(v->xMm)*.001f,height(float(v->xMm)*.001f,float(v->zMm)*.001f)+1.5f,float(v->zMm)*.001f};
+        }
+        if (autopilot && (systems.show=="ride" || systems.show=="fire")) { const float t=float(clock)*.05f; focus.reset(); mx=systems.show=="ride" ? std::cos(t) : 0; mz=systems.show=="ride" ? std::sin(t) : 0; }
+        player.crouch=held("Crouch") && !riding;
+        const float speed=systems.speed(held("Run") || (autopilot && riding),player.crouch,planet.gravity());
         player.vx=mx*speed; player.vz=mz*speed;
         if (mx!=0 || mz!=0) facing=std::atan2(mz,mx);
         acc+=dt;
         for (int i=0;i<6 && acc>=living::World::kDt;++i) {
+            const float x=player.x, z=player.z;
             player.x=std::clamp(player.x+player.vx*living::World::kDt,-kHalf+5,kHalf-5);
             player.z=std::clamp(player.z+player.vz*living::World::kDt,-kHalf+5,kHalf-5);
-            player.y=std::max(height(player.x,player.z),kSea);
-            world->setPlayer(player);
-            world->step();
+            if (height(player.x,player.z)<world->water()-.6f && height(player.x,player.z)<height(x,z)) { player.x=x; player.z=z; }   // no deeper than the hips
+            player.y=height(player.x,player.z);
+            systems.step(player);
             acc-=living::World::kDt;
         }
         if (acc>living::World::kDt) acc=0;
+        if (cleared!=systems.changed) {   // the villages built: no trees or grass inside
+            cleared=systems.changed;
+            std::erase_if(flora,[&](const Placed& f) { return systems.built(f.x,f.z); });
+            for (auto& [at,m]:grass) freeMesh(m);
+            grass.clear();
+        }
     }
 
-    void drawBody(const Body& b,const mat4& root,const animate::Sample* s,render::float4 tint={1,1,1,1},bool grimace=false) {
+    void drawBody(const Body& b,const mat4& root,const animate::Sample* s,render::float4 tint={1,1,1,1},bool grimace=false,bool astride=false) {
         const auto& m=*b.model;
         render::Pose pose;
         render::bindPose(m,pose);
@@ -443,6 +520,7 @@ struct App {
             if (s->clipB>=0 && s->mix<1) render::sampleClip(m.clips[std::size_t(s->clipB)],s->timeB,pose);
             if (s->clipA>=0) render::sampleClip(m.clips[std::size_t(s->clipA)],s->timeA,pose,s->clipB>=0 ? std::max(s->mix,0.f) : 1.f);
         }
+        if (astride) safari::Systems::astride(m,pose);
         if (grimace) for (auto& n:pose) n.w[0]=1;
         render::worldMatrices(m,pose,nodes);
         render::ModelDraw d;
@@ -467,7 +545,7 @@ struct App {
             const float x=(float(pi)+rnd())*size, z=(float(pj)+rnd())*size, y=height(x,z), grow=patches(x*.3f+7,z*.3f);
             const float high=tall*(.35f+.75f*rnd())*(.45f+.75f*grow), turn=rnd()*6.28f, lean=high*(.2f+.5f*rnd()), wide=.008f+.022f*tall;
             const float shade=.75f+.5f*rnd();
-            if (y<kSea+.35f || rnd()>.35f+grow) continue;
+            if (y<kSea+.35f || rnd()>.35f+grow || systems.built(x,z)) continue;
             const float3 up=normal(x,z), side{std::cos(turn)*wide,0,std::sin(turn)*wide}, over{-std::sin(turn)*lean,0,std::cos(turn)*lean};
             const float3 root{x,y-.02f,z}, mid=root+float3{0,high*.6f,0}+over*.35f, tip=root+float3{0,high,0}+over;
             const auto low=rgb(p.leafColor,.5f*shade), top=rgb(p.leafColor,.95f*shade);
@@ -501,7 +579,8 @@ struct App {
                     if (std::hypot(float(i)-px,float(j)-pz)>ring) continue;
                     const auto [it,fresh]=grass.try_emplace({i,j});
                     if (fresh) it->second=grassPatch(i,j,p);
-                    if (it->second.vb.valid()) renderer.drawMesh(it->second,{},{1,1,1,1},render::kDrawNoCastShadow);
+                    const float soot=systems.soot((float(i)+.5f)*size,(float(j)+.5f)*size);   // burnt grass is black
+                    if (it->second.vb.valid()) renderer.drawMesh(it->second,{},{soot,soot,soot,1},render::kDrawNoCastShadow);
                 }
                 continue;
             }
@@ -530,13 +609,15 @@ struct App {
 
     void draw() {
         renderer.drawMesh(ground,{},{1,1,1,1},render::kDrawStatic);
-        renderer.drawMesh(water,{},{1,1,1,.72f},render::kDrawTransparent|render::kDrawNoCastShadow|render::kDrawNoReceiveShadow);
+        renderer.drawMesh(water,mat4::translate({0,systems.flood(),0}),{1,1,1,.72f},render::kDrawTransparent|render::kDrawNoCastShadow|render::kDrawNoReceiveShadow);
         for (const auto& f:flora) {
             const auto& b=*plants[std::size_t(f.layer)];
             render::ModelDraw d;
             d.model=b.model.get();
             const mat4 at=mat4::translate({f.x,height(f.x,f.z),f.z})*mat4::rotateY(f.yaw)*mat4::scale({f.scale,f.scale,f.scale});
             d.world=at*mat4::translate({-b.centreX,-b.ground,-b.centreZ});
+            const float soot=systems.soot(f.x,f.z);
+            d.tint={soot,soot,soot,1};
             renderer.drawModel(d);
         }
         meadow();
@@ -562,10 +643,17 @@ struct App {
                      mat4::scale({k,k,k}),&s,{shade,shade,shade,1});
         }
         if (figure) {
-            const float speed=std::hypot(player.vx,player.vz);
-            const auto s=animator.choose(figure->lib,~0ull,speed,facing,player.y,animate::Medium::ground,animate::Mood::calm,speed);
-            drawBody(*figure,mat4::translate({player.x,player.y,player.z})*mat4::rotateY(-facing),&s);
+            const float speed=std::hypot(player.vx,player.vz), saddle=systems.game->saddle();
+            const auto s=animator.choose(figure->lib,~0ull,saddle>0 ? 0 : speed,facing,player.y,animate::Medium::ground,animate::Mood::calm,speed);
+            const float up=saddle>0 ? saddle-safari::Systems::kSeat : 0.f;
+            drawBody(*figure,mat4::translate({player.x,player.y+up,player.z})*mat4::rotateY(-facing),&s,{1,1,1,1},false,saddle>0);
         }
+        // Villages, fire, rain; the people near the camera wear the player's figure.
+        systems.draw(renderer,cam.eye(),frameDt,[&](const genesis::scene::RealmView::Person& p,float yaw,float speed) {
+            if (!figure) return;
+            const auto s=animator.choose(figure->lib,p.id*2+1,speed,yaw,p.y,animate::Medium::ground,animate::Mood::calm,1.4f);
+            drawBody(*figure,mat4::translate({p.x,p.y,p.z})*mat4::rotateY(-yaw)*mat4::scale({p.scale,p.scale,p.scale}),&s,p.tint);
+        });
     }
 
     void hud() {
@@ -583,7 +671,7 @@ struct App {
             const auto& st=world->stats();
             ImGui::Text("alive %lld  hunts %lld",(long long)st.animals,(long long)st.preyed);
         }
-        ImGui::TextUnformatted("WASD walk  1-5 planet  N seed\nC camera  H hide");
+        ImGui::TextUnformatted("WASD walk  arrows turn\n1-6 planet  N seed\nC camera  H hide");
         ImGui::End();
     }
     // Shaders of a new planet compile in the background, and what waits for one is not drawn: on the very first
@@ -643,14 +731,15 @@ struct App {
     void frame(gfx::Device& d,double dt) {
         const auto begin=Bench::Clock::now();
         plugins::pump();
-        if (!pending.empty()) { bake(pending); pending.clear(); }
+        if (!pending.empty()) { reply=std::move(pending); pending.clear(); bake(reply); }
         ++frames;
         const bool capture=!renderer.asyncPipelineCompiles();
         if (baking && !baking->player.valid() && (capture || baking->ready())) bakeBodies();
         if (baking && baking->player.valid() && (capture || baking->done()==baking->total())) build();   // a capture waits: frame N is the same everywhere
         if (covered) { warm(); dt=std::min(dt,1./30); }   // the world lives behind the loading screen: herds walk in
         clock+=dt;
-        update(float(dt));
+        frameDt=float(dt);
+        update(frameDt);
         animator.tick(float(dt));
         float3 at{player.x,player.y+1,player.z};
         const bool focused=focus.has_value();
@@ -659,12 +748,14 @@ struct App {
         framed|=first;
         cam.target=first ? at : cam.target+(at-cam.target)*(1-std::exp(-float(dt)*3));
         cam.distance=close ? 7 : distance;
-        cam.yaw+=float(dt)*.04f;
+        if (autopilot) cam.yaw+=float(dt)*.04f;
         cam.pitch=.24f;   // look a little down, higher where a hill would hide the view
         for (;cam.pitch<1.2f;cam.pitch+=.05f) { const auto e=cam.eye(); if (e.y>std::max(height(e.x,e.z),kSea)+1) break; }
         renderer.lighting=render::Lighting{};
         renderer.lighting.sunDir={.45f,.8f,.35f};
         genesis::scene::atmosphere::light(renderer.lighting,air,renderer.lighting.sunDir,prismaOk);   // this star through this air
+        systems.light(renderer.lighting);   // ... and this weather
+        if (render::PhysicalSkySettings s;prismaOk && systems.sky(s,genesis::scene::atmosphere::settings(air,planet.env))) prisma.setPhysicalSky(s);
         renderer.beginScene(cam,d.framebufferWidth(),d.framebufferHeight());
         if (world) draw();
         if (covered) parade();
@@ -674,7 +765,7 @@ struct App {
         // The first frames go without the sky pass, whose shader takes seconds: the loading screen is up before it.
         if (prismaOk && (capture || frames>3)) { renderer.render(pass,&prisma); renderer.resolvePrisma(); } else renderer.render(pass);
         const bool screen=!capture && (covered || !world);
-        if (guiOk && (window || screen)) { gui.newFrame(dt); if (window) hud(); if (screen) cover(); gui.render(); }
+        if (guiOk && (window || screen)) { gui.newFrame(dt); if (window) { hud(); systems.hud(cam,player,frameDt); } if (screen) cover(); gui.render(); }
         if (covered) uncover();
         else if (bench.seconds>0 && world && bench.frame(begin,d,renderer)) { bench.print(planet.name,d,renderer); bench.seconds=0; platform::requestQuit(); }
     }

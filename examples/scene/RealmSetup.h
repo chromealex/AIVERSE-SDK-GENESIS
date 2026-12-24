@@ -23,11 +23,7 @@ struct RealmSetup {
     biome::Kind kind{};
 };
 
-// The land biome of a latitude (tenths of a degree), else the planet's home biome; -1: none.
-inline int placeBiome(const biome::Atlas& at,int latitude) {
-    const int b=biome::biomeAt(at,latitude,200);
-    return b>=0 && !biome::marine(at.biomes[std::size_t(b)].kind) ? b : landscape::home(at);
-}
+using landscape::placeBiome;
 
 // The plants' year at that latitude (PlantLife.h): seasons of the same biome the weather follows.
 // latitude: tenths of a degree, atlaspick::kAnyLatitude for the planet's default place (45 N, or the

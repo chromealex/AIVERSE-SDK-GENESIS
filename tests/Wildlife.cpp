@@ -1,8 +1,9 @@
 // Generated animals for games (src/Wildlife.h, kit::populate, method `wildlife`), headless, in both numeric modes:
 // many kinds of every way of life; bodies whose bones, clips, pictures and levels of detail are whole, whose feet
 // stand still in walk and run; the same bytes twice and on a worker thread; a living world of all of them; the
-// plugin's reply gives the same body.
-#include "Kit.h"
+// plugin's reply gives the same body; a saved game comes back with the same animals.
+#include "KitGame.h"
+#include "Save.h"
 #include "engine/platform/Plugins.h"
 #include <cstdio>
 #include <fstream>
@@ -285,6 +286,26 @@ int main(int argc,char** argv) {
             v.y=2;
             w.collect(v,seen);
             CHECK(w.stats().animals>40 && !seen.empty());
+            // The kit's game on this planet: a save is loaded into the same planet read from its reply again, and
+            // refused by the same planet with the animals of its plans.
+            {
+                kit::GameOptions o;
+                o.seed=7; o.world.worldM=170;
+                kit::Game game(p,g,o);
+                for (int t=0;t<150;++t) game.step(you);
+                genesis::save::Writer out{genesis::save::Info{}};
+                out.add("game",game);
+                auto file=genesis::save::File::read(out.finish());
+                CHECK(file);
+                kit::Planet same, plain;
+                CHECK(kit::read(reply.data,same) && kit::populate(same,{.waterM=6}) && kit::flourish(same) && kit::read(reply.data,plain));
+                kit::Game back(same,g,o), other(plain,g,o);
+                std::string why;
+                CHECK(file->load("game",back,&why) && back.digest()==game.digest());
+                CHECK(!file->load("game",other,&why) && !why.empty());
+                for (int t=0;t<60;++t) { game.step(you); back.step(you); }
+                CHECK(back.digest()==game.digest());
+            }
             log+=p.name+"\n"+living::describe(species);
             for (const auto& a:p.animals) log+="  "+a.description+" "+genesis::bodyplan::json(a.plan)+"\n";
             std::printf("wildlife: %s, %zu kinds, %zu KB of .glb, %lld animals near the player\n",p.name.c_str(),p.animals.size(),bytes/1024,
