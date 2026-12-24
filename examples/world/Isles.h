@@ -235,7 +235,9 @@ void main(){ v_leaf=vec4(a_n.w>127.5?a_n.w/127.-256./127.:a_n.w/127.,a_look.w*25
     static constexpr const char* kVertex=R"(
 layout(location=0) in vec3 a_at; layout(location=1) in vec4 a_n; layout(location=2) in vec4 a_look;
 out vec3 v_pos; out vec3 v_n; out vec3 v_own; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec3 v_look; out vec4 v_leaf;
-void main(){ vec3 s=scene(a_at), n=a_n.xyz/127.; n-=step(vec3(1.004),n)*(256./127.); float dist=length(s)*iAt.w; vec3 up=normalize(iAt.xyz*iAt.w+aEye.xyz);
+void main(){ vec3 s=scene(a_at), n=a_n.xyz/127.; n-=step(vec3(1.004),n)*(256./127.);
+  if(a_look.w>.998) s=scene(a_at+n*max(length(s)*iAt.w*iZ.w*.55-a_look.y*2.,0.));      // a creeper is never thinner than a dot
+  float dist=length(s)*iAt.w; vec3 up=normalize(iAt.xyz*iAt.w+aEye.xyz);
   v_pos=s; v_own=a_at; v_n=n; v_look=a_look.xyz; v_leaf=vec4(a_n.w>127.5?a_n.w/127.-256./127.:a_n.w/127.,a_look.w*255.,a_look.y,0.);
   float mu=dot(up,aTo.xyz); v_sun=airSunAt(max(length(s*iAt.w+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(s),dist,v_haze,v_left); gl_Position=u_viewProj*vec4(place(s),1.); }
 )";
@@ -245,7 +247,7 @@ layout(location=0) out vec4 o_color;
 vec3 toScene(vec3 n){ return normalize(iX.xyz*n.x+iY.xyz*n.y+iZ.xyz*n.z); }
 void main(){
   float foot=length(v_pos)*iAt.w*iZ.w; vec3 n=normalize(v_n), p=v_own+iY.w*vec3(3.1,1.7,2.3); vec3 up=normalize(iAt.xyz*iAt.w+aEye.xyz), v=-normalize(v_pos); float mu=dot(up,aTo.xyz), day=smoothstep(-.02,.04,mu), dark=1.8*lifeDark(mu); bool leaf=v_leaf.y>.5&&v_leaf.y<254., root=v_leaf.y>=254.;
-  if(leaf){ vec2 q=vec2(v_leaf.x,(v_leaf.y-1.)/252.); float a=leaves(q,v_leaf.z,14.); if(a<0.&&foot<.25) discard; if(foot>=.25&&fract(dot(floor(gl_FragCoord.xy),vec2(.7548,.5698)))>.55) discard;
+  if(leaf){ vec2 q=vec2(v_leaf.x,(v_leaf.y-1.)/252.); float a=leaves(q,v_leaf.z,14.); if(a<0.&&foot<.25) discard; if(foot>=.25&&fract(dot(floor(gl_FragCoord.xy),vec2(.7548,.5698)))>.55*smoothstep(1.4,.3,foot)) discard;
     vec3 N=toScene(n+vec3(0.,.35,0.)); float nl=dot(N,aTo.xyz), s=sunShade(v_pos,N); vec3 b=mix(vec3(.030,.072,.014),vec3(.075,.105,.022),fract(v_leaf.z*7.3))*(.65+.5*clamp(a,0.,1.));
     vec3 c=b*(v_sun*day*s*(max(nl,0.)*.8+.35*max(-dot(v,aTo.xyz),0.)+.10)+v_sky*(.55+.45*v_look.x)); if(dark>0.) c+=dark*(lifeTone(.10+.6*fract(v_leaf.z*13.7))*smoothstep(.55,1.,q.y+.35*knot(ivec3(int(q.y*40.),int(v_leaf.z*255.),5)))*.30+b*lifeTone(.35)*.7);
     if(aTorch.x>0.) c+=b*torchOn(v_pos,N,N,iAt.w); o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.); return; }
@@ -289,7 +291,7 @@ void main(){ float down=max(v_q.z,0.), x=v_q.x*v_q.w, t=wMisc.x, foot=length(v_p
   float a=0.; if(v_q.z<0.){ a=smoothstep(1.,.7,abs(v_q.x)+.2*knots(vec3(x,v_q.y*.4,3.)).w)*.80; }
   else { float y=v_q.y-t*17.; // curtains that fall with the water; the thin ones come apart first
     float n=knots(vec3(x*.9,y*.10,1.)).w*.5+knots(vec3(x*2.6,y*.22,7.)).w*.32*smoothstep(1.,.2,foot)+knots(vec3(x*7.,y*.55,3.)).w*.22*smoothstep(.3,.05,foot), edge=1.-smoothstep(.25,1.,abs(v_q.x)*(1.+.35*n)); a=edge*clamp(.95-.95*down+(.55+.5*down)*n,0.,1.)*mix(1.,.30,down)*smoothstep(1.,.72,down); }
-  if(a<.004) discard; float mu=dot(up,aTo.xyz), c=dot(normalize(v_pos),aTo.xyz), s=sunShade(v_pos,up); vec3 L=v_sun*s*(.62+.9*pow(max(c,0.),6.))+v_sky*.95+v_sun*s*bow(normalize(v_pos))*1.6*smoothstep(.1,.5,down); float dark=1.8*lifeDark(mu); if(dark>0.) L+=dark*lifeTone(.22)*.030; if(aTorch.x>0.) L+=torchOn(v_pos,-normalize(v_pos),-normalize(v_pos),wUp.w);
+  if(a<.004) discard; float mu=dot(up,aTo.xyz), c=dot(normalize(v_pos),aTo.xyz), s=sunShade(v_pos,up); vec3 L=v_sun*s*(.62+.9*pow(max(c,0.),6.))+v_sky*.95+v_sun*s*bow(normalize(v_pos))*.75*smoothstep(.1,.5,down); float dark=1.8*lifeDark(mu); if(dark>0.) L+=dark*lifeTone(.22)*.030; if(aTorch.x>0.) L+=torchOn(v_pos,-normalize(v_pos),-normalize(v_pos),wUp.w);
   o_color=vec4(rtsEncodeScene((L*.86*v_left+v_haze)*a),a); }
 )";
     static constexpr const char* kMistVertex=R"(
@@ -301,7 +303,7 @@ void main(){ int k=gl_VertexID/6, c=gl_VertexID%6; vec2 q=vec2((c==1||c==2||c==4
 in vec3 v_pos; in vec4 v_q; flat in vec2 v_own; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; layout(location=0) out vec4 o_color;
 void main(){ float r=length(v_q.xy); if(r>=1.) discard; vec3 p=vec3(v_q.xy*vec2(1.7,1.),v_own.x*3.7)+vec3(wMisc.x*.012,0.,wMisc.x*.02); float n=knots(p*1.6).w*.5+knots(p*3.7+4.).w*.3+knots(p*8.3+9.).w*.17+knots(p*17.+2.).w*.09;
   float a=smoothstep(0.,.75,1.-r+n*.75)*(1.-r*r)*v_own.y*1.55*clamp(.55+n,0.,1.); a*=smoothstep(0.,.7,length(v_pos)*wUp.w/v_q.z)*smoothstep(-20.,v_q.z*.35,v_q.w); a=min(a,.85); if(a<.004) discard;
-  vec3 up=normalize(v_pos*wUp.w+aEye.xyz); float c=dot(normalize(v_pos),aTo.xyz), s=sunShade(v_pos,up), mu=dot(up,aTo.xyz); vec3 L=v_sun*s*(.55+.8*pow(max(c,0.),8.)+.18*(v_q.y+n))+v_sky*vec3(.78,.98,.96)*(.90+.1*v_q.y); if(v_own.y>.40) L+=v_sun*s*bow(normalize(v_pos))*1.6; float dark=1.8*lifeDark(mu); if(dark>0.) L+=dark*lifeTone(.18)*.012;
+  vec3 up=normalize(v_pos*wUp.w+aEye.xyz); float c=dot(normalize(v_pos),aTo.xyz), s=mix(sunShade(v_pos,up),.72,smoothstep(120.,420.,v_q.z)), mu=dot(up,aTo.xyz); vec3 L=v_sun*s*(.55+.8*pow(max(c,0.),8.)+.18*(v_q.y+n))+v_sky*vec3(.78,.98,.96)*(.90+.1*v_q.y); if(v_own.y>.40) L+=v_sun*s*bow(normalize(v_pos))*.65; float dark=1.8*lifeDark(mu); if(dark>0.) L+=dark*lifeTone(.18)*.012;
   o_color=vec4(rtsEncodeScene((L*.9*v_left+v_haze)*a),a); }
 )";
 };

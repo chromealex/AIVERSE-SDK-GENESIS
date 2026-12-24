@@ -159,7 +159,7 @@ inline double isleStep(const IsleShape& s, int level) { constexpr double by[]={.
 /// An island as the four numbers of a tile, the only thing a worker is asked by.
 inline Tile isleTile(const Isle& i, int level) { return {level,int(i.rock),std::int32_t(i.seed),std::int32_t(std::lround(i.radius*16))}; }
 
-/// place: metres; normal, for the green the fourth is the way across it, -1..1; look: open sky, water, hollow, stuff: 0 rock, 1..253 hanging green and the way down it, 255 a root or a creeper as thick as an arm.
+/// place: metres; normal, for the green the fourth is the way across it, -1..1; look: open sky, water, hollow, stuff: 0 rock, 1..253 hanging green and the way down it, 255 a root or a creeper; its water is half its radius in metres.
 struct IslePoint { float place[3]; std::int8_t normal[4]; std::uint8_t look[4]; };
 struct IsleMesh {
     std::vector<IslePoint> points; std::vector<std::uint32_t> index; std::vector<float> roof, ledge;      // ledge: x, y, z of places on the walls where a bush can stand
@@ -172,7 +172,7 @@ struct IsleMesh {
 inline void isleRope(IsleMesh& m, const std::vector<Vec>& way, double from, double to, double light) {
     if (way.size()<2) return; const auto part=[](double x) { return std::int8_t(std::lround(std::clamp(x,-1.,1.)*127)); }; constexpr std::uint32_t kSides=4; const auto first=std::uint32_t(m.points.size()); Vec side{.6,.1,.8};
     for (std::size_t i=0;i<way.size();++i) { const Vec to_=normalize(way[std::min(i+1,way.size()-1)]-way[i ? i-1 : 0]); side=normalize(side-to_*dot(side,to_)); const Vec other=cross(to_,side); const double w=from+(to-from)*double(i)/double(way.size()-1);
-        for (std::uint32_t k=0;k<kSides;++k) { const double t=k*2*kPi/kSides; const Vec n=side*std::cos(t)+other*std::sin(t), p=way[i]+n*w; m.points.push_back({{float(p.x),float(p.y),float(p.z)},{part(n.x),part(n.y),part(n.z),0},{std::uint8_t(std::lround(std::clamp(light,0.,1.)*255)),0,200,255}}); } }
+        for (std::uint32_t k=0;k<kSides;++k) { const double t=k*2*kPi/kSides; const Vec n=side*std::cos(t)+other*std::sin(t), p=way[i]+n*w; m.points.push_back({{float(p.x),float(p.y),float(p.z)},{part(n.x),part(n.y),part(n.z),0},{std::uint8_t(std::lround(std::clamp(light,0.,1.)*255)),std::uint8_t(std::lround(std::clamp(w*.5,0.,1.)*255)),200,255}}); } }
     for (std::uint32_t i=0;i+1<way.size();++i) for (std::uint32_t k=0;k<kSides;++k) { const std::uint32_t a=first+i*kSides+k, b=first+i*kSides+(k+1)%kSides; for (const std::uint32_t c:{a,b,b+kSides,a,b+kSides,a+kSides}) m.index.push_back(c); }
 }
 /// Hanging green: two strips across each other.
