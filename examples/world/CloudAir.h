@@ -49,8 +49,12 @@ public:
     void crystals(const Crystals& c, double over) { at_.dust=c.any() ? float4{float(c.depth/c.height),float(over),float(c.height),float(c.plates)} : float4{}; }
     /// The sea is knee-deep from pole to pole (planet/Shoals.h): no surf breaks over a bed that rises nowhere. aHot.w.
     void shallow(bool on) { knee_=on; at_.hot.w=on ? 1.f : 0.f; }
-    /// And a wave comes over it (Surge.h): metres of the eye from its crest, below zero before it. The sea draws back there, and Sea.h leaves the bare bed free. aHot.w-1: 0 far before a crest, 1 at it.
-    void wave(double metres) { if (knee_) at_.hot.w=float(1+std::clamp((metres+20000)/20000,0.0,1.0)); }
+    /// And a wave comes over it (Surge.h): metres of the eye from its crest, below zero before it. The sea draws back there, and Sea.h leaves the bare bed free. aHot.w: 1 far before a crest,
+    /// 1.5 at it, 2 far behind: behind one the sea is whole, so a place there must not read as one at the crest.
+    static constexpr double kWaveReach=20000;
+    static float waveMark(double metres) { return float(1.5+.5*std::clamp(metres/kWaveReach,-1.0,1.0)); }
+    static constexpr const char* kWaveMetres="float waveMetres(){ return (aHot.w-1.5)*40000.; }\n";       // the way back, twice kWaveReach
+    void wave(double metres) { if (knee_) at_.hot.w=waveMark(metres); }
     void set(const AirModel& a, double radius) {
         const double k=a.rayleighPermille/1000, mie=a.miePermille/1000*4.4e-6;
         at_.size={float(radius),float(radius+std::clamp(std::max(a.rayleighHeightM,a.mieHeightM)*8.5,12000.0,160000.0)),float(a.rayleighHeightM),float(a.mieHeightM)};
