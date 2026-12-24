@@ -269,4 +269,10 @@ body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6p
 .explore.near.slim:not(.low) .lift output{width:max-content;margin:0 -10px 0 -999px}
 /* A phone: the dial of pressure hangs beside the lower end of the scale of height, so the words of the height step down below it. */
 @media(max-width:820px) and (min-height:501px){.explore.near.slim:has(.thermo.on.both) .lift output{position:relative;top:max(0px,calc(48svh - 352px))}.explore.near.slim.pilot:has(.thermo.on.both) .lift output{top:calc(clamp(60px,20vh - 70px,120px) - 12px)}}
+/* Systems inside one another (nest.js): the map of the orbits and the buttons of its levels */
+.gauge.nest b{display:none}.gauges .gauge.nest canvas{flex:none;height:clamp(190px,27svh,250px);touch-action:pan-y}.levels{display:flex;flex-wrap:wrap;gap:4px;margin:7px 0 4px}
+.levels button{min-height:32px;padding:4px 12px;border-radius:99px;background:#ffffff14;font-size:13px;line-height:1.15;color:#c5cfe4;transition:background .3s,color .3s}.levels button:hover{color:#fff}.levels button[aria-pressed=true]{background:#f3f6fb;color:#0a0f1f}
+.gauges:has(.gauge.nest){grid-template-rows:none!important;grid-auto-rows:minmax(max-content,1fr)!important;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}.gauges:has(.gauge.nest) .gauge:not(.nest,.plain,.orbit) canvas{flex:none;height:60px}.gauges:has(.gauge.nest) .gauge.orbit canvas{min-height:110px}
+@media(max-width:820px){.gauges:has(.gauge.nest){overflow:visible}.levels button{min-height:40px;font-size:14px}}
 @media(min-width:821px) and (max-height:720px){.explore:not(.line):has(#sets>:nth-child(7))>.name p{display:none}}      /* four rows of tabs reach the wheel */
+@media(min-width:821px) and (min-height:501px) and (max-width:1100px) and (max-height:720px){.explore:not(.near) .spots:has(button:nth-child(5)){left:43vw;right:calc(var(--edge) + 316px)}.explore:not(.near) .spots:has(button:nth-child(5))>div{max-height:62px;overflow:hidden auto;pointer-events:auto;gap:0 14px}}      /* many places: two rows clear of the wheel and of the height, the rest by scrolling */
