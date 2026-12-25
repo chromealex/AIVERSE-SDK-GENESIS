@@ -1052,6 +1052,9 @@ add_test(NAME world_township COMMAND world_township "${CMAKE_SOURCE_DIR}/example
 # What a people does to its own planet, and what of it comes back (src/Footprint.h).
 add_executable(footprint tests/Footprint.cpp)
 add_test(NAME footprint COMMAND footprint)
+# What the ground bears and what digging costs a people.
+add_executable(dig tests/Dig.cpp)
+add_test(NAME dig COMMAND dig)
 # The camp on Edmunds and the life that spreads from it (docs/film-planets.md).
 add_executable(world_settlement examples/world/settlement_check.cpp)
 target_include_directories(world_settlement PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
