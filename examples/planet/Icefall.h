@@ -9,6 +9,7 @@
 #include "Tile.h"
 #include <algorithm>
 #include <memory>
+#include <utility>
 
 namespace genesis::planet {
 
@@ -27,9 +28,9 @@ public:
     /// The place x metres up the valley and y to its side.
     Vec place(double x, double y) const { return normalize(at_+up_*(x/R_)+side_*(y/R_)); }
     double floor() const { return floor_; }
-    double height(Vec d, double step) const override { const double h=land_->height(d,step); double x, y; return near(d,x,y) ? std::max(h,ice(d,x,y,step).top) : h; }
+    double height(Vec d, double step) const override { const double h=land_->height(d,step); double x, y; return near(d,x,y) ? meet(h,ice(d,x,y,step).top,step).first : h; }
     void heights(const std::array<Vec,8>& d, double step, std::array<double,8>& h) const override {
-        land_->heights(d,step,h); double x, y; for (std::size_t i=0;i<8;++i) if (near(d[i],x,y)) h[i]=std::max(h[i],ice(d[i],x,y,step).top);
+        land_->heights(d,step,h); double x, y; for (std::size_t i=0;i<8;++i) if (near(d[i],x,y)) h[i]=meet(h[i],ice(d[i],x,y,step).top,step).first;
     }
     void fill(const Tile& t, int n, double* height, Cover* cover) const override {
         land_->fill(t,n,height,cover);
@@ -37,8 +38,8 @@ public:
         const Vec mid=t.at(.5,.5); if (length(mid-at_)*R_>kEnd+2*kWide+t.side(R_)) return;
         for (int j=0;j<w;++j) for (int i=0;i<w;++i) {
             const Vec d=t.at(double(i-1)/n,double(j-1)/n); if (!near(d,x,y)) continue;
-            const Ice s=ice(d,x,y,step); double& h=height[j*w+i]; if (s.top<=h) continue;
-            const double own=ease((s.top-h)/2.5); h=s.top;
+            const Ice s=ice(d,x,y,step); double& h=height[j*w+i]; const auto [top,share]=meet(h,s.top,step); if (share<=0) continue;
+            const double own=ease((share-.35)/.65); h=top;      // the drift in the corner is snow, as the ground is
             static constexpr double firn[3]={.80,.85,.90}, clear[3]={.09,.33,.50};
             Cover& c=cover[j*w+i];
             for (int e=0;e<3;++e) { const double was=c.color[e]/255., all=firn[e]+(clear[e]-firn[e])*s.blue; c.color[e]=byte(std::sqrt(was*was+(all-was*was)*own)); }
@@ -51,6 +52,8 @@ private:
     struct Ice { double top, blue, torn; };
     std::unique_ptr<Surface> land_; double R_, tall_; std::uint32_t seed_; Vec at_, up_, side_; double floor_=0;
 
+    /// Snow has drifted into the corner between ground and ice: the height there, and how much of it is ice. The corner is never finer than the grid, a sharp one comes out as a row of teeth.
+    static std::pair<double,double> meet(double land, double ice, double step) { const double k=std::max(5.,step*4), t=std::clamp(.5+.5*(ice-land)/k,0.,1.); return {land+(ice-land)*t+k*t*(1-t),t}; }
     static double ease(double t) { t=std::clamp(t,0.,1.); return t*t*(3-2*t); }
     static std::uint8_t byte(double v) { return std::uint8_t(std::lround(std::clamp(v,0.,1.)*255)); }
     static std::uint32_t dice(std::int64_t a, std::int64_t b, std::uint32_t s) { std::uint64_t v=std::uint64_t(a)*0x9E3779B97F4A7C15ull^std::uint64_t(b)*0xC2B2AE3D27D4EB4Full^s; v^=v>>29; v*=0xBF58476D1CE4E5B9ull; v^=v>>32; return std::uint32_t(v); }
@@ -72,11 +75,11 @@ private:
         return snout+climb+tall_*ease((x-kFoot)/(kHead-kFoot));
     }
     /// One set of cracks `apart` metres from each other, `wide` at the lip: how deep the ice is cut here, 0..1, and which rib it is.
-    static double crack(double u, double apart, double wide, std::uint32_t s, std::int64_t& rib) {
+    static double crack(double u, double apart, double wide, double step, std::uint32_t s, std::int64_t& rib) {
         const double i=std::floor(u/apart); double best=0; rib=std::int64_t(i);
         for (int k=0;k<2;++k) {
             const auto n=std::int64_t(i)+k; const double lip=n*apart+(chance(n,1,s)-.5)*apart*.5, w=wide*(.35+1.3*chance(n,2,s));
-            if (u<lip && k==0) --rib; if (w>.05) { const double t=std::min(std::fabs(u-lip)/(w*.72),1.); best=std::max(best,(1-t*t)*(1-t*t)); }      // the lip is rounded: a height field has no upright walls
+            if (u<lip && k==0) --rib; if (w>.05) { const double t=std::min(std::fabs(u-lip)/(w*.72),1.); best=std::max(best,(1-t*t)*(1-t*t)*ease((w*1.44/step-.8)/1.4)); }      // the lip is rounded: a height field has no upright walls; one narrower than the grid would come out as a row of dots
         }
         return best;
     }
@@ -92,7 +95,7 @@ private:
             const double seenFine=ease((2.4/step-2)/4);
             const double u=x+bend*.35-bow+9*wave(x,y,58,seed_+4)+2.6*cloud(x,y,13,seed_+5)+.5*cloud(x,y,2.6,seed_+22)*seenFine, v=y+bend*.5+11*wave(x,y,70,seed_+6)+2.9*cloud(x,y,11,seed_+7)+.5*cloud(x,y,2.3,seed_+23)*seenFine;
             std::int64_t a, b; const double open=pulled*ease((cloud(x,y,330,seed_+8)+.62)/.75);
-            const double across=crack(u,34,13*open,seed_+9,a), along=crack(v+(a%5)*7,41,10*std::max(0.,open-.35),seed_+10,b), cut=std::max(across,along);
+            const double across=crack(u,34,13*open,step,seed_+9,a), along=crack(v+(a%5)*7,41,10*std::max(0.,open-.35),step,seed_+10,b), cut=std::max(across,along);
             // A tower leans and sinks by itself, so that no two tops lie level.
             const double own=fall*open*seen; top+=own*((chance(a,b,seed_+11)-.6)*13+((u/34-std::floor(u/34))-.5)*(chance(a,b,seed_+12)-.5)*12);
             const double deep=(6+30*open)*seen; top-=cut*deep; blue=std::max(blue,ease(cut*2.4)*seen*(.55+.45*open));
