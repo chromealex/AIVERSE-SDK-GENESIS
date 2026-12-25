@@ -114,7 +114,7 @@ def main():
         assert n["radiusKm"] == m["radiusKm"] and abs(n["dayHours"] / 24 / m["days"] - 1) < .01 and len(n["make"]["env"]) == 14 and m["kind"] in kinds, m["id"]
     assert len(invented) == 2 and all(invented.values()), "moons of the hypothetical planets"
     page = "\n" + (ROOT / "examples/site/invented.js").read_text(encoding="utf-8")
-    said = {k for k in re.findall(r"'([^'\n]*)'", re.sub(r"(?m)^ *//[^\n]*| //[^\n]*", "", text + page)) if re.search("[А-Яа-яЁё]", k)} | {"Неземная жизнь", "придумано"}
+    said = {k for k in re.findall(r"'([^'\n]*)'", re.sub(r"(?m)^ *//[^\n]*| //[^\n]*", "", text + page)) if re.search("[А-Яа-яЁё]", k)} | {"Неземная жизнь", "выведено моделью", "смоделировано"}
     # Names of the kinds the numbers give, and why each is so (examples/world/Made.h).
     said |= set(re.findall(r'"([^"\\\n]*[А-Яа-яЁё][^"\\\n]*)"', (ROOT / "examples/world/Made.h").read_text(encoding="utf-8")))
     said |= set(re.findall(r'"([^"\\\n]*[А-Яа-яЁё][^"\\\n]*)"', (ROOT / "src/Waters.h").read_text(encoding="utf-8")))      # and of those in the water
