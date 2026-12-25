@@ -3,7 +3,7 @@
 // somebody hungry comes. A shell costs weight, so it pays where there are hunters and food enough for a slow life; weight also limits it. The largest
 // tortoise of the Earth had two tonnes; legs carry as their section, so the limit goes with gravity as g^-3, bounded where a giant of the land is.
 // On the backs of the largest, which grow old, moss and low shrubs find a place where the air is wet.
-#include "../Bestiary.h"
+#include "Bestiary.h"
 
 namespace aiverse::genesis::builds {
 inline void shelled(const bestiary::Ground& at, creature::Dice& d, const bestiary::Give& give) {
