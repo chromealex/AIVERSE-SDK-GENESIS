@@ -6,6 +6,7 @@
 //
 //   paw      hunters under fur and small soft-footed beasts: four toes on pads, hooked claws
 //   talon    scaled and feathered ones: three long toes in joints, a fourth one behind on those who hunt on two legs
+//   (whoever digs has a paw or a talon too, whatever it eats: the claws of CreatureTools.h grow out of toes, not of a hoof)
 //   splayed  legs to the sides: five thin toes of unequal length
 //   cloven, whole   grazers that run on firm ground: two hooves or one, on a slope of the pastern; broad and spread where the ground gives
 //   stout    short legs under armour: broad toes with blunt nails
@@ -20,7 +21,7 @@ namespace aiverse::genesis::creature {
 enum class Foot { paw, talon, splayed, cloven, whole, stout, column, bare, point };
 
 inline Foot footOf(const Genome& g) {
-    if (g.cover==Cover::chitin) return Foot::point; if (g.plan==Plan::upright) return Foot::bare; if (g.pillar>=.7) return Foot::column;
+    if (g.cover==Cover::chitin) return Foot::point; if (g.plan==Plan::upright) return Foot::bare; if (g.pillar>=.7) return Foot::column; if (g.spade>0) return g.cover==Cover::fur || g.cover==Cover::skin ? Foot::paw : Foot::talon;
     const bool eats=g.hunts || g.head==Head::maw || g.head==Head::jaw || g.fangs>0, soft=g.cover==Cover::fur || g.cover==Cover::skin;
     if (eats) return soft ? Foot::paw : Foot::talon; if (g.pillar>=.5 || g.shield>0) return Foot::stout; if (g.sprawl>.38) return Foot::splayed; if (g.cover==Cover::feathers || (g.legs==1 && g.plan==Plan::walker)) return Foot::talon;
     if (g.plan==Plan::radial) return soft ? Foot::paw : Foot::talon; if (g.hip<.32) return Foot::paw; return g.soft<.5 && (g.seed>>9)%3==0 ? Foot::whole : Foot::cloven;

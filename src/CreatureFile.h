@@ -46,6 +46,7 @@ inline std::string glb(const Body& b) {
             prims+=(prims.empty() ? "" : ",")+std::string("{\"attributes\":{\"POSITION\":")+std::to_string(p)+",\"NORMAL\":"+std::to_string(n)+",\"TEXCOORD_0\":"+std::to_string(t)+",\"JOINTS_0\":"+std::to_string(j)+",\"WEIGHTS_0\":"+std::to_string(w)+(side<0 ? "" : ",\"TANGENT\":"+std::to_string(side))+(tint<0 ? "" : ",\"COLOR_0\":"+std::to_string(tint))+"},\"indices\":"+std::to_string(i)+",\"material\":"+std::to_string(mat)+"}"; }
         meshes+=(l ? "," : "")+std::string("{\"name\":\"")+names[l]+"\",\"primitives\":["+prims+"]}"; }
     const std::string coat=hair.length<=0 ? "" : ",{\"name\":\"coat "+num(hair.length)+" "+num(hair.width)+(hair.round ? " round" : "")+(hair.hang>0 ? " hang "+num(hair.hang)+" "+num(hair.girth)+" "+num(hair.low) : "")+"\"}";      // its name tells the scene what hair to grow; the only faces it may have are the broad locks of a hanging coat, which stand for that hair where it has not grown
+    const auto& w=b.genome; const std::string dye=w.dye.x<=0 ? "" : ",{\"name\":\"dye "+num(w.dye.x)+" "+num(w.dye.y)+" "+num(w.dye.z)+" "+num(w.bleach)+" "+num(w.winter)+"\"}";      // how the beasts of the kind differ from each other (Pelage.h)
     const std::string cover=hideOf(b), hide=cover.empty() ? "" : ",{\"name\":\""+cover+"\"}";
     const int nb=int(b.bones.size()); std::vector<float> inverse; std::string joints;
     // Where the lips are painted (CreatureSkin.h), told by a node on the head: the scene parts the lower jaw there (examples/world/Jaw.h). Its scale says 2 across for who bites, 2 up for a beak, 2 ahead for a furry one, whose teeth are those of a beast and not of a lizard.
@@ -61,7 +62,7 @@ inline std::string glb(const Body& b) {
         clips+=(c ? "," : "")+std::string("{\"name\":\"")+q.name+"\",\"samplers\":["+samplers+"],\"channels\":["+channels+"]}"; }
     while (bin.size()%4) bin.push_back('\0');
     std::string text="{\"asset\":{\"version\":\"2.0\",\"generator\":\"GENESIS src/Creature.h\"},\"scene\":0,\"scenes\":[{\"nodes\":["+scene+"]}],\"nodes\":["+nodes+"],\"meshes\":["+meshes+"],\"skins\":[{\"joints\":["+joints+"],\"inverseBindMatrices\":"+std::to_string(bind)+",\"skeleton\":0}],\"animations\":["+clips+"],"
-        "\"materials\":[{\"name\":\"skin\",\"pbrMetallicRoughness\":{\"metallicFactor\":0}},{\"name\":\"eye\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[1,1,1,1],\"roughnessFactor\":0.08,\"metallicFactor\":0}}"+coat+hide+"],"
+        "\"materials\":[{\"name\":\"skin\",\"pbrMetallicRoughness\":{\"metallicFactor\":0}},{\"name\":\"eye\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[1,1,1,1],\"roughnessFactor\":0.08,\"metallicFactor\":0}}"+coat+hide+dye+"],"
         "\"bufferViews\":["+views+"],\"accessors\":["+access+"],\"buffers\":[{\"byteLength\":"+std::to_string(bin.size())+"}]}"; while (text.size()%4) text.push_back(' ');
     std::string o; const auto u32=[&](std::uint32_t v) { o.append(reinterpret_cast<const char*>(&v),4); }; u32(0x46546c67u); u32(2); u32(std::uint32_t(28+text.size()+bin.size())); u32(std::uint32_t(text.size())); u32(0x4e4f534au); o+=text; u32(std::uint32_t(bin.size())); u32(0x004e4942u); o+=bin; return o;
 }
