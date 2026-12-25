@@ -158,6 +158,41 @@ void mountains(const std::string& name, double over, double speed, double most) 
     std::printf("     %s: steps over 3 px in %d pictures of %d, mean of the highest %.1f px; first fine whole tile at %d; texel in pixels %.1f %.1f %.1f\n",name.c_str(),bad,frames,sum/frames,first,got[0]/n3[0],got[1]/n3[1],got[2]/n3[2]);
     check(high<most,name+": highest step between two tiles, px",high);
 }
+/// A shore: open ground that falls gently and an eye two metres over it that comes down, looks around and walks on, while the net is late. Pieces of it stood as
+/// plates there, each at a height of its own, with a slit under the edge of the higher ones: beside fine tiles a quarter of one some levels wider stands in for
+/// one that is late, and a worker that lacks a piece of the survey makes other ground than the rest. mixed: one tile in four is off by so many metres.
+void shore(const std::string& name, double turn, double walk, double mixed, bool phone=false) {
+    const auto card=aiverse::gfx::createCpuDevice(); if (!card) { check(false,name+": no device",0); return; } auto& dev=*card;
+    Ground ground; ground.smaller=false; if (phone) ground.stride=2; Ground::View v; std::mt19937 dice(5); const auto random=[&] { return dice()/4294967296.; };
+    Frame& f=v.frame; f.width=2200; f.height=1000; f.radius=R; f.unit=1; f.camera.fovY=.62f; const double pixel=2*std::tan(f.camera.fovY*.5)/f.height, dt=1/30.;
+    const auto broad=[](Vec d) { return 392+6*std::sin(d.x*R/75+d.z*R/110)+1.5*std::sin(d.y*R/41); };
+    const auto bank=[&](Vec d) { return broad(d)+.12*std::sin(d.x*R/3.1+d.y*R/4.3)*std::sin(d.z*R/3.7); };
+    struct Job { Ground::Key key; bool draft; double due; }; std::vector<Job> jobs; auto sheet=std::make_unique<Sheet>();
+    Vec up=pl::direction(21.118696,-11.431676); double high=0, slit=0, heading=.4, share=0; int bad=0, frames=0, sewn=0;
+    for (int step=0;step*dt<32;++step) {
+        const double t=step*dt, over=t<8 ? 3000 : 2+2998*std::pow(std::max(0.,1-(t-8)/3),5); const bool goes=t>17 && t<21; if (goes) heading+=turn*dt;
+        Vec north=pl::normalize(Vec{0,1,0}-up*up.y), east=pl::cross(north,up); if (goes) { up=pl::normalize(up+(north*std::cos(heading)+east*std::sin(heading))*(walk*dt/R)); north=pl::normalize(Vec{0,1,0}-up*up.y); east=pl::cross(north,up); }
+        f.seconds=t; f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0; f.eye=up*(R+bank(up)+over); f.altitude=over;
+        const auto look=aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},over>30 ? -1.2f : -.3f); f.camera.setPose({0,0,0},look);
+        const auto cx=look.rotate({1,0,0}), cy=look.rotate({0,1,0}), cz=look.rotate({0,0,-1}); const float th=std::tan(f.camera.fovY*.5f), tw=th*float(f.width)/float(f.height);
+        const float3 planes[4]={normalize(cx+cz*tw),normalize(cx*-1.f+cz*tw),normalize(cy+cz*th),normalize(cy*-1.f+cz*th)}; ground.begin(t); ground.choose(f,pixel,planes,false,v,1e30); ground.settle(dev,v);
+        auto list=ground.wishes; std::sort(list.begin(),list.end(),[](const auto& a, const auto& b) { return a.weight>b.weight; });
+        share=std::min(share+4,8.); for (const auto& w:list) { if (share<1) break; if (!w.draft && pl::Tile{0,w.key.level,0,0}.side(R)/kGrid<160 && t<14) continue; share-=1; ground.asked(w.key); jobs.push_back({w.key,w.draft,t+.05+.1*random()}); }
+        for (std::size_t j=0;j<jobs.size();) if (jobs[j].due<=t) {
+            const auto q=jobs[j]; jobs.erase(jobs.begin()+std::ptrdiff_t(j)); const double wide=pl::Tile{0,q.key.level,0,0}.side(R)/kGrid, off=(q.key.x*7+q.key.y*13+q.key.level)%4==0 ? mixed : 0;
+            bake(q.key,0,0,*sheet,[&](Vec d) { return q.draft && wide<160 ? broad(d)+1.6 : bank(d)+off*(1+.5*std::sin(d.x*R/4)); }); ground.take(dev,q.key,*sheet,R); if (q.draft) ground.draft(q.key);
+        } else ++j;
+        if (over>60 || step%3) continue;
+        ++frames; sewn+=ground.seams>0; double worst=0;
+        for (const auto& s:v.tiles) { const auto& q=s.node->tile; if (q.side(R)>60 || s.far) continue; const double skirt=std::max((s.node->high-s.node->low)*.25,q.side(R)*.06);
+            for (int e=0;e<4;++e) for (int i=1;i<16;i+=2) {
+                const double u=i/16.; const auto at=[&](double w) { return pl::normalize(e==0 ? q.at(u,w) : e==1 ? q.at(1-w,u) : e==2 ? q.at(u,1-w) : q.at(w,u)); };
+                double a=0, b=0; const Vec x=at(1e-6), y=at(-1e-6); if (pl::length(x*(R+bank(x))-f.eye)>25+over || !ground.drawn(0,x,R,a) || !ground.drawn(0,y,R,b)) continue; worst=std::max(worst,std::fabs(a-b)); slit=std::max(slit,a-b-skirt); } }
+        high=std::max(high,worst); bad+=worst>.03;
+    }
+    std::printf("     %s: steps over 3 cm in %d pictures of %d, edges closed in %d\n",name.c_str(),bad,frames,sewn);
+    check(high<.03,name+": the highest step near by, m",high); check(slit<=0,name+": how far a skirt does not reach down such a step, m",slit);
+}
 /// From one mountain to another on the same planet: up, over and down in three seconds and a half, with the ground of the end asked for from the start on.
 void hop(const std::string& name, double way, double top, double slow) {
     const auto card=aiverse::gfx::createCpuDevice(); if (!card) { check(false,name+": no device",0); return; } auto& dev=*card;
@@ -205,6 +240,7 @@ void ahead() {
 }
 
 int main() {
+    shore("a shore, looking round",.8,0,0); shore("a shore, walking, one worker in four off by 15 cm",0,4,.15); shore("a shore, looking round, one in four off by 75 cm",.8,0,.75); shore("a shore on a phone, walking, one in four off by 15 cm",0,4,.15,true);
     mountains("mountains, standing",25,0,8); mountains("mountains, walking",5,1,8); mountains("mountains, flying",300,25,4); 
     hop("to a mountain 25 km off",25000,3000,.05); hop("to a mountain 400 km off",400000,90000,.05);
     hop("to a mountain 25 km off, a slow net",25000,3000,.01); hop("to a mountain 400 km off, a slow net",400000,90000,.01);
