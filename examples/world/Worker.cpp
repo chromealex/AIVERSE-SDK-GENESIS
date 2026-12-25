@@ -13,6 +13,7 @@
 #include "../planet/Imagine.h"
 #include "../planet/Melt.h"
 #include "../planet/MoonHeights.h"
+#include "../planet/Delve.h"
 #include "../planet/Tracks.h"
 #include "../planet/VentPlaces.h"
 #include "Keel.h"
@@ -58,7 +59,7 @@ std::vector<std::unique_ptr<planet::SeaTint>> tints;            // by body, the 
 std::vector<std::unique_ptr<planet::Heights>> heightsOf;        // by body, empty where nothing is measured finer than the map
 std::vector<std::unique_ptr<planet::MoonHeights>> lolaOf;         // the same for the Moon
 std::string words;
-std::vector<std::uint8_t> township; std::unique_ptr<world::Townships>* townships=nullptr;      // a history asks the ground it was made on: it goes with it
+std::vector<std::uint8_t> township, works; std::unique_ptr<world::Townships>* townships=nullptr;      // a history asks the ground it was made on: it goes with it
 constexpr int N=world::kGrid, W=N+3;
 double heights[W*W];
 Vec points[W*W], ups[W*W];
@@ -333,9 +334,17 @@ EMSCRIPTEN_KEEPALIVE const char* world_vistas(int body, int count) {
 EMSCRIPTEN_KEEPALIVE int world_township(int body, const char* json, int length, int moons, int index, double year) {
     static std::unique_ptr<world::Townships> kept; static int of=-1; const std::string text(json,std::size_t(length)); township.clear();
     if (!kept || of!=body || kept->text!=text) { kept.reset(); of=body; kept=std::make_unique<world::Townships>(*bodies[std::size_t(body)],text,moons); townships=&kept; }
-    world::Township t; if (kept->of(index,year,t)) township=t.packed(); return int(township.size());
+    world::Township t; works.clear(); if (kept->of(index,year,t)) { township=t.packed(); const auto* w=reinterpret_cast<const std::uint8_t*>(t.works.data()); works.assign(w,w+t.works.size()*sizeof(planet::Work)); } return int(township.size());
 }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_township_bytes() { return township.data(); }
+/// What that settlement has dug and heaped (planet/Delve.h), for world_dig() of every worker.
+EMSCRIPTEN_KEEPALIVE int world_township_works() { return int(works.size()); }
+EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_township_works_bytes() { return works.data(); }
+/// Pits and heaps of a body in place of those before; no bytes: the ground is whole again. The tiles over them have to be asked for anew.
+EMSCRIPTEN_KEEPALIVE void world_dig(int body, const std::uint8_t* bytes, int size) {
+    auto& s=bodies[std::size_t(body)]; if (!s || s->folded() || (size<=0 && !planet::Delve::of(s.get()))) return; std::vector<planet::Work> w(std::size_t(size)/sizeof(planet::Work)); if (!w.empty()) std::memcpy(w.data(),bytes,w.size()*sizeof(planet::Work));
+    s=planet::Delve::bare(std::move(s)); planet::Delve::of(s.get())->dig(w);
+}
 /// The nearest shallow water with light down to the bed, for a look at who lives in it: "latitude longitude depth"; empty where there is none.
 EMSCRIPTEN_KEEPALIVE const char* world_shoal(int body, double lat, double lon) {
     words.clear(); planet::Shoal p; if (!planet::shoal(*bodies[std::size_t(body)],planet::direction(lat,lon),p)) return words.c_str();

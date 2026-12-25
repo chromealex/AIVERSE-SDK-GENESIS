@@ -23,7 +23,7 @@ public:
 
     void set(int body, double radius, Township t) {
         const bool other=body!=body_ || t.plan.id!=town_.plan.id; body_=body; radius_=radius; town_=std::move(t); up_=planet::normalize(town_.homes.up); x_=planet::normalize(planet::cross(std::fabs(up_.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up_)); y_=planet::cross(up_,x_);
-        customs_=Customs::of(town_.folk,town_.ways,town_.dayHours,town_.locked); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year); laid_=housed_=false; roofs_.clear(); floor_=0; smoked_=-1e9; if (other) shown_.clear(); ++changes;
+        customs_=Customs::of(town_.folk,town_.ways,town_.dayHours,town_.locked); life_.dig(town_.pit()); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year); laid_=housed_=false; roofs_.clear(); floor_=0; smoked_=-1e9; if (other) shown_.clear(); ++changes;
         if (abodes) { abodes->worn=town_.worn; abodes->set(body_,radius_,town_.land,town_.build,{town_.homes},town_.year); }
     }
     void clear() { body_=-1; shown_.clear(); if (bustle) { bustle->haul=nullptr; bustle->reeks.clear(); bustle->held.clear(); } if (abodes) abodes->set(-1,1,{},{},{}); ++changes; }
@@ -69,7 +69,7 @@ private:
         for (auto& p:town_.plan.plots) { const Abodes::Home* own=nullptr; double best=std::max(1.5,.35*std::min(p.width,p.depth)); for (const auto& h:homes) if (const double off=std::hypot(h.x-p.x,h.y-p.z);off<best) { best=off; own=&h; } if (!own) continue;
             roofs_[p.id]={own->smoke[0],own->smoke[1],own->smoke[2]}; const double way=planet::kPi/2-own->out, turn=std::fabs(std::remainder(way-p.heading,2*planet::kPi)); const bool square=std::fabs(p.width-p.depth)<.25*std::max(p.width,p.depth); if (turn>.6 && !square) continue;
             p.door={own->door[0],own->door[1]}; if (square) p.heading=way; moved=true; }
-        if (moved) life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year);
+        if (moved) { life_.dig(town_.pit()); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year); }
     }
     /// A blow falls when the arm in the picture comes down: the clips of src/Hominid.h, their length and where in them it lands, on the clock Herd.h plays them by.
     void heard(const Now& now, double dt) {

@@ -4,6 +4,8 @@
 // what is plain memory goes over as it lies.
 //   const auto bytes=t.packed();      Township t; if (t.unpack(bytes, size)) ...
 #include "AbodePlan.h"
+#include "../planet/Delve.h"
+#include "../../src/Dig.h"
 #include "../../src/Kindred.h"
 #include "../../src/Nation.h"
 #include <array>
@@ -15,8 +17,17 @@
 namespace genesis::world {
 namespace nation=aiverse::genesis::nation; namespace kindred=aiverse::genesis::kindred;
 
+/// A pit with its heap, on the plane of the town: metres east and north. dug, set, heaped: m3 in the ground, in walls, loose on the heap; hours: of one of them for a cubic metre; crew: at work in the season.
+struct Digging { int pit=-1, heap=-1; double x=0, z=0, gateX=0, gateZ=0, heapX=0, heapZ=0, floorX=0, floorZ=0; double dug=0, set=0, heaped=0, hours=0; int crew=0, node=-1; double rim=0; int spots=0; std::array<nation::Point,8> spot{}; };      // node: of the plan, at the foot of the ramp; rim: metres from the middle to where the grass is whole; spots: at the foot of the walls, straight to go to from the ramp
+
+/// Where the town takes its soil (Diggings.h): the node at the foot of the ramp, how many go there, the pit with the metres to the grass round it, where the ramp begins, the heap, places at the wall;
+/// used: the share of the soil that is good for walls and goes to the town, the rest goes to the heap.
+struct Quarry { int node=-1, crew=0; double x=0, z=0, rim=0, gateX=0, gateZ=0, heapX=0, heapZ=0, used=0; int spots=0; std::array<nation::Point,8> spot{}; };
+
 struct Township {
-    static constexpr std::uint32_t kMark=0x33535754u;      // "TWS3": another one with every change of what is written
+    /// The pit that is worked now, for those who go there.
+    Quarry pit() const { for (const auto& d:digs) if (d.crew>0 && d.node>=0 && d.spots>0) return {d.node,d.crew,d.x,d.z,d.rim,d.gateX,d.gateZ,d.heapX,d.heapZ,d.dug>0 ? d.set/d.dug : 0,d.spots,d.spot}; return {}; }
+    static constexpr std::uint32_t kMark=0x34535754u;      // "TWS4": another one with every change of what is written
     enum Who { Man, Woman, Elder, Child, Tame, kWho };
     nation::Town plan; nation::Era era=nation::Era::Rooted; nation::Ways ways; kindred::Traits folk; double year=0, dayHours=24; bool locked=false;
     abode::Town homes; abode::Land land; abode::Folk build;
@@ -27,6 +38,8 @@ struct Township {
     std::vector<std::uint8_t> packed() const { std::vector<std::uint8_t> o; Pen p{&o}; auto mark=kMark; p(mark); const_cast<Township*>(this)->each(p); return o; }
     bool unpack(const std::uint8_t* from, std::size_t size) { Pen p{nullptr,from,from+size}; std::uint32_t mark=0; p(mark); if (mark!=kMark) return false; each(p); return p.good && p.at==p.end; }
 
+    std::vector<planet::Work> works;                                           // pits and heaps for the ground (Diggings.h); every worker carries them out
+    std::vector<Digging> digs; aiverse::genesis::dig::Ways house;               // house: hours a common house costs on the ground and in it
 private:
     struct Pen {      // writes into `out`, or reads from at..end
         std::vector<std::uint8_t>* out=nullptr; const std::uint8_t *at=nullptr, *end=nullptr; bool good=true;
@@ -45,7 +58,7 @@ private:
         { auto& t=plan; all(t.id,t.body,t.dir,t.founded,t.ended,t.population,t.radius,t.material,t.capital,t.port,t.wealth,t.power,t.stock,t.needs,t.jobs,t.version,t.nodes,t.plots,t.roads,t.walls,t.districts); }
         { auto& f=folk; all(f.present,f.no,f.seed,f.gravity,f.warmC,f.heightM,f.headM,f.massKg,f.fingers,f.girth,f.limbs,f.fur,f.snout,f.dark,f.bigEyes,f.longEars,f.wideNose,f.warmBlooded,f.day,f.fire,f.settled,f.food,f.stage,f.band,f.lifeYears,f.grownYears,f.foodKgDay,f.loadKg,f.walkMps,f.coldC,f.hotC,f.awakened,f.epochs); }
         { auto& t=homes; all(t.id,t.up,t.radius,t.whole,t.population,t.power,t.material,t.era,t.seed,t.version,t.since,t.plots,t.ways,t.walls,t.districts); }
-        all(era,ways,year,dayHours,locked,land,build,kinds,speeds,worn);
+        all(era,ways,year,dayHours,locked,land,build,kinds,speeds,worn,works,digs,house);
     }
 };
 
