@@ -2879,6 +2879,7 @@ public:
         // Size of the scene's unit: near plane at a fifth of the way to the nearest thing.
         double nearest=altitude; if (surge && near==surge->body() && surge->under()>-1e8) nearest=std::min(nearest,std::max(std::fabs(surge->under())*.7,.05));      // the slope of a giant wave, not the bed under it
         for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (l->roams(int(i))) nearest=std::min(nearest,l->nearest(int(i),space.axes(int(i),jd).in(to[i]),jd));
+        if (escort_.on()) nearest=std::min(nearest,std::max(escort_.gap()*.15,1.));
         // A wall beside the eye: what stands nearer than the ground below.
         if (!submerged && altitude>0 && altitude<3e4 && near!=aged && extra[std::size_t(near)].globe && !ground.folds(near) && !era.gone(near)) { const double side=ground.beside(near,own.in(to[std::size_t(near)]),altitude); nearest=std::min(nearest,std::max(side,least)); }
         // Plants and stones at the lens. In the wind a blade sways to and fro, the unit does not: it takes a step only when it must.

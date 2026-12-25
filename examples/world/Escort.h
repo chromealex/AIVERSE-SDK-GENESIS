@@ -37,7 +37,7 @@ public:
     void step(double dt, const Target& t) {
         body_up_=t.up; reach_*=std::pow(want_/reach_,1-std::exp(-dt*6)); pass_=fresh_ ? 1 : std::min(pass_+dt/2.2,1.);
         const Vec side=planet::normalize(planet::cross(t.along,t.up)), ahead=planet::cross(t.up,side); const Vec out=(ahead*std::cos(yaw_)+side*std::sin(yaw_))*std::cos(pitch_)+t.up*std::sin(pitch_);
-        const Vec with=t.at+out*(t.size*reach_); const double far=planet::length(t.at-t.stand), k=pass_*pass_*(3-2*pass_), g=ground_ ? k : 1-k;
+        gap_=t.size*reach_; const Vec with=t.at+out*(t.size*reach_); const double far=planet::length(t.at-t.stand), k=pass_*pass_*(3-2*pass_), g=ground_ ? k : 1-k;
         eye_=with+(t.stand-with)*g; const Vec to=planet::normalize(t.at-eye_); back_=to*-1.; const Vec up=std::fabs(planet::dot(back_,t.up))>.9995 ? ahead : planet::normalize(eye_)*g+t.up*(1-g); right_=planet::normalize(planet::cross(up,back_)); up_=planet::cross(back_,right_);
         // From the ground a glass brings it nearer the farther it is, so that it keeps a share of the picture.
         zoom_=1+(std::clamp(far*.30*std::pow(1+far/3000,-.35)/(t.size*2)*near_,1.,60.)-1)*g; fresh_=false;
@@ -48,8 +48,10 @@ public:
     Vec up() const { return up_; }
     Vec back() const { return back_; }
     double zoom() const { return zoom_; }
+    /// Metres from the eye to what it stays with. The layers tell how near a thing is by where it stood a frame ago; one that flies a kilometre a second was elsewhere then.
+    double gap() const { return ground_ ? 1e300 : gap_; }
 
 private:
-    int body_=-1, which_=0; What what_=Nothing; bool ground_=true, fresh_=true; double yaw_=.9, pitch_=.1, reach_=4.2, want_=4.2, near_=1, pass_=1, zoom_=1, join_=1; Vec from_, fromBack_{0,0,1}, fromUp_{0,1,0}; Vec eye_, right_{1,0,0}, up_{0,1,0}, back_{0,0,1}, body_up_;
+    int body_=-1, which_=0; What what_=Nothing; bool ground_=true, fresh_=true; double gap_=1e300, yaw_=.9, pitch_=.1, reach_=4.2, want_=4.2, near_=1, pass_=1, zoom_=1, join_=1; Vec from_, fromBack_{0,0,1}, fromUp_{0,1,0}; Vec eye_, right_{1,0,0}, up_{0,1,0}, back_{0,0,1}, body_up_;
 };
 } // namespace genesis::world
