@@ -1078,6 +1078,7 @@ endforeach()
 add_executable(world_township examples/world/township_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_township PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
 add_test(NAME world_township COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor -3000)
+add_test(NAME world_township_city COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor 0)
 # What a people does to its own planet, and what of it comes back (src/Footprint.h).
 add_executable(footprint tests/Footprint.cpp)
 add_test(NAME footprint COMMAND footprint)

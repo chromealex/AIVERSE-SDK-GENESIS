@@ -4,6 +4,7 @@
 #include "../planet/Imagine.h"
 #include <chrono>
 #include <cstdio>
+#include <set>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -20,5 +21,9 @@ int main(int argc, char** argv) {
     for (int k=0;k<gw::Township::kWho;++k) sure(t.kinds[std::size_t(k)]>=0,"every body is in the bestiary");
     const auto bytes=t.packed(); gw::Township u; sure(u.unpack(bytes.data(),bytes.size()),"it unpacks"); sure(u.packed()==bytes,"and is the same"); sure(u.plan.plots.size()==t.plan.plots.size() && u.homes.ways.size()==t.homes.ways.size() && u.folk.heightM==t.folk.heightM,"houses, ways and people came over");
     for (std::size_t cut=0;cut<bytes.size();cut+=bytes.size()/97+1) { gw::Township w; sure(!w.unpack(bytes.data(),cut),"a piece of it is refused"); }
+    // Whoever is counted there: each with a number of their own, and no more of them and of their errands than a page can hold, however many live in the town.
+    gw::Dwellers d; d.set(u.plan,u.era,u.folk,gw::Customs::of(u.folk,u.ways,u.dayHours,u.locked),year); std::set<std::uint32_t> ids; for (const auto& q:d.all()) ids.insert(q.id); sure(!d.all().empty() && ids.size()==d.all().size(),"everybody has a number of their own");
+    const gw::Dwellers::Free anywhere=[](double, double) { return true; }; const double before=clock(); for (int hour=0;hour<24;hour+=4) for (int i=0;i<20;++i) { gw::Dwellers::Sky sky; sky.hour=hour; d.step({},.05,sky,{},anywhere); } const double each=(clock()-before)*1000/120;
+    std::size_t steps=0; for (const auto& q:d.all()) steps+=q.todo.capacity(); const double mb=(double(steps)*sizeof(gw::Dwellers::Step)+double(d.all().size())*sizeof(gw::Dwellers::One))/1e6; std::printf("%zu counted, their errands %.1f MB, a step %.2f ms\n",d.all().size(),mb,each); sure(mb<64,"their errands fit into the memory of a page");
     std::printf("%s in %.0f: %d people, %zu plots, %zu roads, %.4f %.4f, %zu bytes; bodies %d %d %d %d, beast %d; %.1f s of history, %.2f s for the town\n%s\n",argv[2],year,t.plan.population,t.plan.plots.size(),t.plan.roads.size(),gp::latitude(t.homes.up),gp::longitude(t.homes.up),bytes.size(),t.kinds[0],t.kinds[1],t.kinds[2],t.kinds[3],t.kinds[4],lived,laid-lived,bad ? "FAILED" : "ok"); return bad!=0;
 }
