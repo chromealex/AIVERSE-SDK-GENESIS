@@ -2668,14 +2668,14 @@ public:
         if (near_.body!=near) near_={near,seconds}; seasons(near);
         // A flight to another star makes room for the world it goes to: what was left behind goes a moment after it is out of sight, before the arrival. A phone
         // does so on the way to a neighbour as well; anyone else keeps it for ten seconds, for the way back.
-        const int bound=course.flying() ? course.wanted() : -1;
+        const int aim=course.flying() ? course.wanted() : -1;
         for (std::size_t i=0;i<n;++i) {
             const Body& b=space.bodies[i]; Extra& x=extra[i]; auto& v=views[i]; if (era.gone(int(i))) { v.tiles.clear(); v.sea=x.seen=false; continue; }
             v.tiles.clear(); v.sea=false; x.seen=false;
             const double d=length(to[i]), size=std::max({b.radius,b.rings[1],b.wide});
             const double px=d>b.radius ? std::asin(b.radius/d)/pixel : 1e9;
             const Vec c=to[i]*-1; bool in=true;
-            if (px>30 || int(i)==near || int(i)==goal) { x.last=seconds; x.behind=false; } else if (x.asked && !x.behind && seconds-x.last>(bound>=0 && (lean || sunOf(int(i))!=sunOf(bound)) ? 1.5 : 10)) { x.behind=true; leave(int(i)); }
+            if (px>30 || int(i)==near || int(i)==goal) { x.last=seconds; x.behind=false; } else if (x.asked && !x.behind && seconds-x.last>(aim>=0 && (lean || sunOf(int(i))!=sunOf(aim)) ? 1.5 : 10)) { x.behind=true; leave(int(i)); }
             // The face of a giant is 45 MB; as small as this it is a dot of its colour, as before it was visited.
             if (px>10 || int(i)==near || int(i)==goal) x.close=seconds; else if (b.look==Body::Giant && (x.asked&1) && seconds-x.close>10) unmask(int(i));
             for (const auto& p:planes) in&=dot(c,scene.x)*p.x+dot(c,scene.y)*p.y+dot(c,scene.z)*p.z>-size*x.uneven-(x.airy ? 160000 : 0);
