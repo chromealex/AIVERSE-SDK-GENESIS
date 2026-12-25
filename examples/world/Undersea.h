@@ -46,6 +46,8 @@ public:
     void survey(bool on) { survey_=on; }
     /// What the water about the eye is like; the sea itself is told by its own model.
     void murk(const Murk& m) { murk_=m.whole(); }
+    /// The line of the water stands on the glass: the eye opens halfway for the dark half of the picture, white() is for that half alone.
+    void split(bool on) { split_=on; }
     /// The light of the lamp from surface to surface; off for comparison.
     void bounce(bool on) { bounce_=on; }
     const Lamp& lamp() const { return lantern_; }
@@ -151,7 +153,9 @@ public:
         v.pixels=f.height/(2*double(lens.wide[1])); shed(dev,v.bed>-1.2 && high>0 ? 0 : phone_ ? 60e6 : 160e6,30);         // over dry land nobody waits for them
         if (v.bed<-1.2 && high<kNearSea*std::min(1.,-v.bed/40+.1)) { load(v,high<150); v.sst=surfaceC(planet::normalize(f.eye)); }
         // An eye that has come up gets used to the day again; at the skin of the water its lower half looks on through the same white (Waterline.h).
-        if (!sea_.under() || !sea_.shown()) { if (planet::length(white_)>0) white_=white_+(Vec{1,1,1}-white_)*(1-std::exp(-f.dt/.45)); air_=-1; above_=true; return; }
+        if (!sea_.under() || !sea_.shown()) { if (split_ && sea_.shown()) { const Vec half=root(wants(planet::dot(planet::normalize(f.eye),toBody(f)),0)); if (planet::length(white_)<=0) white_={1,1,1}; white_=instant_ ? half : white_+(half-white_)*(1-std::exp(-f.dt/.45)); }
+            else if (planet::length(white_)>0) white_=white_+(Vec{1,1,1}-white_)*(1-std::exp(-f.dt/.45));
+            air_=-1; above_=true; return; }
         if (!was) { life_.enter(); if (above_ && !instant_ && high>-1.5) { air_=0; entered_=f.eye; } }
         above_=false;
         shown_=true;
@@ -258,7 +262,7 @@ private:
     Sea& sea_; bool phone_; Silt silt_; SiltPass siltPass_; Solids near_; Vec nearAt_{}; double nearAge_=1e9; bool instant_=false, normals_=false, shown_=false, close_=false, above_=false;
     SeaLife life_;
     int body_=-1, sstWidth_=0;
-    double coldC_=-19, middleC_=15, airC_=15, surface_=15, bedM_=0, air_=-1, sight_=60, dark_=0, lamp_=0, ahead_=5, pale_=1, rayShare_=0, share_=0; bool survey_=false, bounce_=true;
+    double coldC_=-19, middleC_=15, airC_=15, surface_=15, bedM_=0, air_=-1, sight_=60, dark_=0, lamp_=0, ahead_=5, pale_=1, rayShare_=0, share_=0; bool survey_=false, bounce_=true, split_=false;
     std::vector<float> sst_;
     std::map<std::string,Model> models_;
     std::set<std::string> asked_; double now_=0, visit_=0;
@@ -301,17 +305,23 @@ private:
         for (int c=0;c<3;++c) { const auto v=f.toSceneAxis(body[c]); turn.at(0,c)=v.x; turn.at(1,c)=v.y; turn.at(2,c)=v.z; }
         const auto m=clip*turn; std::copy(m.m,m.m+16,to);
     }
-    void light(const Frame& f, const Lens& lens, const SeaLife::View& v) {
-        const Vec up=planet::normalize(f.eye), sun=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z), kd=sea_.lossDown(), lost=sea_.lossAlong();
-        const double z=sea_.litDepth(), mu=planet::dot(up,sun), high=std::pow(std::clamp(mu,.06,1.),1.15), day=life::smooth(-.06,.1,mu);
-        const double r=(.92*high+.08)*day*std::exp(-kd.x*z), g=(.88*high+.08)*day*std::exp(-kd.y*z), b=(.80*high+.08)*day*std::exp(-kd.z*z), left=std::max(g,b*.8);
-        dark_=1-life::smooth(-5.7,-3.6,std::log10(std::max(left,1e-12)));
-        bedM_=-v.bed; sight_=std::clamp(4.6/std::min({lost.x,lost.y,lost.z}),14.,130.)*life::mix(1,.5,dark_);
+    static Vec toBody(const Frame& f) { return f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z); }
+    static Vec root(Vec v) { return {std::sqrt(v.x),std::sqrt(v.y),std::sqrt(v.z)}; }
+    // The gain an eye calls white with, under a star so high and so much water; left: the light that is there.
+    Vec wants(double mu, double z, double* light=nullptr) const {
+        const Vec kd=sea_.lossDown(); const double high=std::pow(std::clamp(mu,.06,1.),1.15), day=life::smooth(-.06,.1,mu);
+        const double r=(.92*high+.08)*day*std::exp(-kd.x*z), g=(.88*high+.08)*day*std::exp(-kd.y*z), b=(.80*high+.08)*day*std::exp(-kd.z*z), left=std::max(g,b*.8); if (light) *light=left;
         // The eye opens as far as it can, and calls white the light it lives in. It cannot keep up with the depth: at 200 m (.2 % of the light) the picture has a fifth of its brightness, from 1000 m on none.
         const double open=std::exp(-std::pow(z/140,1.2))*1.4*(1+.25*life::smooth(0,40,z))/std::pow(std::max(left,1e-4),.93), e=1e-9;
         // The light of the night is blue: with it brown silt looks grey-green, so there the eye is set warmer; and little of that light gets through muddy water.
         const double thick=life::smooth(16,4,murk_.sight)*(1-day), dim=life::mix(1,.3,thick), warm=thick*(1-day)*(1-day)*(1-day);
-        const Vec want{dim*life::mix(1,1.4,warm)*open*std::clamp(std::pow((b+e)/(r+e),.75),1.,6.),dim*open,dim*life::mix(1,.7,warm)*open*std::clamp(std::pow((g+e)/(b+e),.72),.96,3.)*life::mix(1,.86,life::smooth(8,90,z))};
+        return {dim*life::mix(1,1.4,warm)*open*std::clamp(std::pow((b+e)/(r+e),.75),1.,6.),dim*open,dim*life::mix(1,.7,warm)*open*std::clamp(std::pow((g+e)/(b+e),.72),.96,3.)*life::mix(1,.86,life::smooth(8,90,z))};
+    }
+    void light(const Frame& f, const Lens& lens, const SeaLife::View& v) {
+        const Vec up=planet::normalize(f.eye), kd=sea_.lossDown(), lost=sea_.lossAlong(); double left=0;
+        const double z=sea_.litDepth(), mu=planet::dot(up,toBody(f)); const Vec want=wants(mu,z,&left);
+        dark_=1-life::smooth(-5.7,-3.6,std::log10(std::max(left,1e-12)));
+        bedM_=-v.bed; sight_=std::clamp(4.6/std::min({lost.x,lost.y,lost.z}),14.,130.)*life::mix(1,.5,dark_);
         const double k=instant_ ? 1 : 1-std::exp(-f.dt/.45);
         if (planet::length(white_)<=0) white_=instant_ ? want : Vec{1,1,1};
         white_=white_+(want-white_)*k;

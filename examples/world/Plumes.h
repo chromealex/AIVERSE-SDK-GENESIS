@@ -73,7 +73,7 @@ public:
         clock_=f.seconds;
         const auto i=bodies_.find(f.body); if (i==bodies_.end() || !wanted(i->second,f)) return;
         if (i->second.id=="triton" && f.altitude<6e5) gasFor_=f.body;
-        noise_.step(dev,instant_ ? 1<<20 : 3);
+        noise_.step(dev,instant_ ? 1<<20 : phone_ ? 24 : 3);      // the slices of a phone are a sixteenth as large: behind the film three at a time took half a minute
         // A hundred soft jets over one another cost more than all the rest of the picture: near by they are drawn at half its size, as the ground's depth is.
         Moon& m=i->second; half_=-1; if (!noise_.ready() || m.id=="saturn" || (m.id!="io" && f.altitude>150e3)) return;
         const int w=std::max(1,f.width/2), h=std::max(1,f.height/2);
