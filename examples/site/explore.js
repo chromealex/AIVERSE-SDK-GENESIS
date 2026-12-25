@@ -107,16 +107,16 @@ function ring(el,circle,small,pick,pin){            // pin: an element that stan
   const aim=()=>small?+(now&&(i=>i&&(i===now||i.id===now.like))(items[Math.round(to)])||0):now===host?1:.3;            // the headline belongs to the chosen world: the planet or its moon
   function spin(){raf=0;const d=to-at,g=aim()-lead;if(Math.abs(d)<.002&&Math.abs(g)<.004){at=to;lead+=g;place();return;}at+=d*(calm?1:.16);lead+=g*(calm?1:.14);place();raf=requestAnimationFrame(spin);}
   const wake=()=>{if(!raf)raf=requestAnimationFrame(spin);};
-  function turn(x,snap){if(!items.length)return;to=clamp(x,-.35,last()+.35);if(snap)to=clamp(Math.round(to),0,last());wake();clearTimeout(settle);
+  function turn(x,snap){if(!items.length||items[0].blank)return;to=clamp(x,-.35,last()+.35);if(snap)to=clamp(Math.round(to),0,last());wake();clearTimeout(settle);
     settle=setTimeout(()=>{to=clamp(Math.round(to),0,last());wake();pick(items[to]);},snap?170:240);}
   el.addEventListener('pointerdown',e=>{grab={x:e.clientX,y:e.clientY,to,moved:0};});
   addEventListener('pointermove',e=>{if(!grab)return;if(e.pointerType!=='touch'&&!e.buttons){grab=null;turn(to,true);return;}const d=thin()?e.clientX-grab.x:e.clientY-grab.y;grab.moved=Math.max(grab.moved,Math.abs(d));if(grab.moved>6)turn(grab.to-d/(thin()?100:small?78:126));});
-  addEventListener('pointerup',e=>{if(!grab)return;const g=grab;grab=null;if(g.moved<=6){const it=e.target.closest&&e.target.closest('.world-item');if(it&&el.contains(it)){turn(+it.dataset.i,true);clearTimeout(settle);pick(items[to]);}}else turn(to,true);});      // a press is a choice, only a turn of the arc waits until it stands
-  el.addEventListener('pointerover',e=>{const it=e.target.closest&&e.target.closest('.world-item'),w=it&&items[+it.dataset.i];clearTimeout(dwell);if(w&&w!==now)dwell=setTimeout(()=>{if(scene&&scene.hint&&w.kind!=='craft'&&w.kind!=='belt')scene.hint(w.id);},70);});
+  addEventListener('pointerup',e=>{if(!grab)return;const g=grab;grab=null;if(g.moved<=6){const it=e.target.closest&&e.target.closest('.world-item');if(it&&el.contains(it)&&!items[+it.dataset.i].blank){turn(+it.dataset.i,true);clearTimeout(settle);pick(items[to]);}}else turn(to,true);});      // a press is a choice, only a turn of the arc waits until it stands
+  el.addEventListener('pointerover',e=>{const it=e.target.closest&&e.target.closest('.world-item'),w=it&&items[+it.dataset.i];clearTimeout(dwell);if(w&&!w.blank&&w!==now)dwell=setTimeout(()=>{if(scene&&scene.hint&&w.kind!=='craft'&&w.kind!=='belt')scene.hint(w.id);},70);});
   addEventListener('pointercancel',()=>{if(!grab)return;const g=grab;grab=null;if(g.moved>6)turn(to,true);});       // a finger that did not turn it chooses nothing: a pinch took it over (pinch.js)
   el.addEventListener('keydown',e=>{const d={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();turn(Math.round(to)+d,true);}});
-  return {place,roll(d){if(items.length)turn(clamp(to+clamp(d,-120,120)/150,0,last()));},refit(){for(const e of shown.values())e.remove();shown.clear();},has:id=>items.some(w=>w.id===id),some:f=>items.some(f),
-    fill(list,id){clearTimeout(settle);items=list;for(const e of shown.values())e.remove();shown.clear();at=to=Math.max(0,items.findIndex(w=>w.id===id));place();wake();},
+  return {place,get blank(){return !!(items[0]&&items[0].blank);},roll(d){if(items.length)turn(clamp(to+clamp(d,-120,120)/150,0,last()));},refit(){for(const e of shown.values())e.remove();shown.clear();},has:id=>items.some(w=>w.id===id),some:f=>items.some(f),
+    fill(list,id){clearTimeout(settle);clearTimeout(dwell);items=list;el.classList.toggle('blank',!!(list[0]&&list[0].blank));el.setAttribute('aria-busy',!!(list[0]&&list[0].blank));for(const e of shown.values())e.remove();shown.clear();at=to=Math.max(0,items.findIndex(w=>w.id===id));place();wake();},
     swap(list,id){if(list.length===items.length&&list.every((w,i)=>w===items[i])){for(const [i,e] of shown){const b=e.children[1].firstChild;if(b.textContent!==list[i].title)b.textContent=list[i].title;}this.show(id);return;}   // the list grows or folds round the chosen one, which stays where it is
       const a=items.findIndex(w=>w.id===id),b=list.findIndex(w=>w.id===id);if(a<0||b<0||!items.length){this.fill(list,id);return;}clearTimeout(settle);items=list;for(const e of shown.values())e.remove();shown.clear();at=clamp(at+b-a,0,last());to=b;place();wake();},
     renew(){for(const [i,e] of shown){const w=items[i],[im,tx,em]=e.children,face=w.thumb;if(im.getAttribute('src')!==face)im.src=face;if(tx.lastChild.textContent&&w.sub)tx.lastChild.textContent=w.sub;if(em&&w.badge&&em.textContent!==w.badge){em.textContent=w.badge;em.style.setProperty('--k',GenesisStar.tint(w.badge==='BH'?'NS':w.badge));}}},      // the same worlds, grown older (lives.js)
@@ -161,7 +161,7 @@ async function arc(h,w,open=opened){
 // Systems inside one another (nest.js): beside a chosen star or planet stands what goes round the same star, and all that holds it.
 const dolls=(h,w)=>{const open=new Set(),out=[];for(let x=w;x&&x!==h;x=up(x))open.add(x);(function walk(p){for(const k of kids(p)){out.push(k);if(open.has(k)&&k.kids)walk(k);}})(h);return out;};
 async function company(w){                 // the second arc for a planet, or for the planet of a moon
-  const h=top(w),put=(l,how)=>{$('#dial').classList.toggle('two',!!l.length);place();moons[how](l,w.like||w.id);box2();};
+  if(wheel.blank)return;const h=top(w),put=(l,how)=>{$('#dial').classList.toggle('two',!!l.length);place();moons[how](l,w.like||w.id);box2();};
   if(h!==host){host=h;opened.clear();full=[];put(dolls(h,w),'fill');}else if(h.kids)put(dolls(h,w),'swap');else moons.show(w.like||w.id);
   if(!S.solar||h.set!=='solar')return;const l=await arc(h,w);if(!l||now!==w)return;const all=await arc(h,w,true);if(now!==w)return;full=all;put(l,'swap');
 
@@ -171,10 +171,19 @@ function sets(){box.classList.toggle('stars',set==='far');box.classList.toggle('
 function line(){const e=$('#sets');if(innerWidth<821||slim()){box.classList.remove('line');return;}box.classList.add('line');const from=$('#tabs').getBoundingClientRect().right+28;box.style.setProperty('--sets',from+'px');
   const next=[...document.querySelectorAll('#top .bar>*')].map(x=>x.getBoundingClientRect()).filter(q=>q.width&&q.left>=from-28).reduce((a,q)=>Math.min(a,q.left),innerWidth);box.classList.toggle('line',!!e.lastChild&&e.lastChild.getBoundingClientRect().right<next-20);}
 {const o=new ResizeObserver(()=>line());for(const q of document.querySelectorAll('#top .bar>*'))o.observe(q);o.observe(box);}
-$('#sets').addEventListener('click',async e=>{const b=e.target.closest('[data-set]');if(!b||b.dataset.set===set)return;if(b.dataset.set==='birth'){universe();return;}const was=set,k=set=b.dataset.set;sets();if(k==='far'){await heavens();if(set!==k)return;if(stars)stars.reset();}if(k==='mine'){if(!await workshop()){set=was;sets();return;}if(set!==k)return;}
-  if(k==='life'){if(!await strange()){set=was;sets();return;}if(set!==k)return;const w=alien.find(alien.lead);wheel.fill(row(),w.parent);choose(w);return;}
-  if(k==='films'){if(!await cinema()){set=was;sets();return;}if(set!==k)return;wheel.fill(row(),films.lead);choose(films.find(films.lead));return;}
-  const id={solar:'earth',far:stars?stars.lead:S.lead,holes:'sgr-a',mine:'my-star'}[k];wheel.fill(row(),id);choose(worlds.find(w=>w.id===id)||stars.find(id));});
+// A press on a tab is answered in the same frame: the menu is the new one and the camera sets out. What is not here yet comes while it flies; until then
+// the menu holds empty places (BLANKS). Another press on the way takes over, and where nothing comes the page goes back to the world it had.
+const SETS={far:{here:()=>stars,load:()=>heavens()},life:{here:()=>alien,load:()=>strange()},films:{here:()=>films,load:()=>cinema()},mine:{here:()=>forge,load:()=>workshop(),near:()=>benches().catch(e=>console.warn(e))}};
+const BLANKS=Array.from({length:6},(_,i)=>({blank:true,id:'blank-'+i,title:'',sub:'',thumb:svg('<circle cx="48" cy="48" r="47" fill="#39415a"/>')}));
+let setOut=false;                           // the camera has left the chosen world, and nobody has said yet where to
+function depart(){if(!scene||calm||flat(now))return;setOut=true;mine++;scene.lift(true);}
+function stay(){host=null;if(setOut){setOut=false;stage='';land(now);}else company(now);}
+$('#sets').addEventListener('click',async e=>{const b=e.target.closest('[data-set]');if(!b||b.dataset.set===set)return;if(b.dataset.set==='birth'){universe();return;}const k=set=b.dataset.set,s=SETS[k];sets();
+  if(s&&!s.here()){wheel.fill(BLANKS,'blank-0');moons.fill([]);$('#dial').classList.remove('two');box2();place();depart();const came=await s.load();if(set!==k)return;if(!came){set=host?host.set:'solar';sets();wheel.fill(row(),host&&host.id);stay();return;}}
+  if(k==='far')stars.reset();
+  if(k==='life'){const w=alien.find(alien.lead);wheel.fill(row(),w.parent);choose(w);return;}
+  if(k==='films'){wheel.fill(row(),films.lead);choose(films.find(films.lead));return;}
+  const id={solar:'earth',far:stars?stars.lead:S.lead,holes:'sgr-a',mine:'my-star'}[k],w=worlds.find(w=>w.id===id)||stars.find(id);wheel.fill(row(),id);if(w===now)stay();else choose(w);});
 // The history of the Universe stands over the whole screen and changes nothing under it (universe.js).
 // The screen is black in the frame of the press; while everything loads, words in the middle say what will be told. universe.js lifts it (`curtain.lift`) when the film is
 // ready and the words have been read. The sound of the film must be allowed by the press itself, so its context is made here too.
@@ -246,14 +255,19 @@ const universe=window.GENESIS_UNIVERSE=at=>{darken(at);const mine=curtain;return
 let alien=null,inventing=null,wanted=null;const strange=()=>inventing=inventing||Promise.all([need('invented.js'),need('alien/alien.js')]).then(()=>window.GenesisAlien({wanted:()=>{const f=wanted;wanted=null;return f;},dive:f=>descend(()=>{const w=now.main?alien.find(now.main):now;if(w===now)alien.visit(f);else{wanted=f;choose(w);}})})).then(a=>{alien=a;worlds.push(...a.worlds);return a;}).catch(e=>{inventing=null;console.warn(e);return null;});
 // The tab «Планеты из фильмов» (films/films.js): places that films have made up.
 let films=null,screening=null;const cinema=()=>screening=screening||need('films/films.js').then(()=>window.GenesisFilms({dive:(id,there)=>descend(()=>{if(now.id===id)there();else choose(films.find(id));}),say:t=>say(story=t)})).then(f=>{films=f;worlds.push(...f.worlds);return f;}).catch(e=>{screening=null;console.warn(e);return null;});
-// The tab «Собрать свою систему» (forge/forge.js): its worlds stand on the wheel like all others.
-let forge=null,making=null;const workshop=()=>making=making||['orbits','moons','lava','interior','air','nature'].reduce((p,f)=>p.then(()=>need('forge/'+f+'.js')),Promise.resolve()).then(()=>Promise.all(['catalog/view.js','forge/system.js','forge/groups.js','forge/life.js','forge/forge.js','world/gas.js'].map(f=>need(f)))).then(()=>window.GenesisForge({box,before:$('.terms'),scene:()=>scene,now:()=>now,calm,changed:remake,choose:id=>choose(worlds.find(w=>w.id===id))})).then(f=>{forge=f;remake(f.worlds);return f;}).catch(e=>{making=null;console.warn(e);return null;});
+// The tab «Собрать свою систему» (forge/forge.js): its worlds stand on the wheel like all others. It draws their faces as it starts: the menu of the press is shown first.
+let forge=null,making=null;const benches=()=>['orbits','moons','lava','interior','air','nature'].reduce((p,f)=>p.then(()=>need('forge/'+f+'.js')),Promise.resolve()).then(()=>Promise.all(['catalog/view.js','forge/system.js','forge/groups.js','forge/life.js','forge/forge.js','world/gas.js'].map(f=>need(f)))),workshop=()=>making=making||benches().then(()=>new Promise(ok=>{setTimeout(ok,120);requestAnimationFrame(()=>setTimeout(ok));})).then(()=>window.GenesisForge({box,before:$('.terms'),scene:()=>scene,now:()=>now,calm,changed:remake,choose:id=>choose(worlds.find(w=>w.id===id))})).then(f=>{forge=f;remake(f.worlds);return f;}).catch(e=>{making=null;console.warn(e);return null;});
 let dealt='';function remake(list){
   for(let i=worlds.length;i--;)if(worlds[i].set==='mine')worlds.splice(i,1);worlds.push(...list);if(set!=='mine'||!now||now.set!=='mine')return;if(!list.includes(now))return;      // the chosen one is gone: the tab picks another at once
   const l=sorted('mine'),key=JSON.stringify(list.map(w=>[w.id,w.title,w.sub,w.badge,w.order]))+list.map(w=>w.thumb.length+w.thumb.slice(-40)).join();if(key!==dealt){dealt=key;host=top(now);if(l.every(w=>wheel.has(w.id))&&!wheel.some(w=>!l.includes(w)))wheel.refit();wheel.swap(l,host.id);const k=kids(host);$('#dial').classList.toggle('two',!!k.length);moons.fill(k,now.id);place();}
   name(now);gauges(now,400);
 }
-$('#sets').addEventListener('pointerover',e=>{if(e.target.closest('[data-set=far]'))heavens();});
+// Whoever comes near a tab is likely to press it: what it needs is asked for then. After the first world has come the small tabs are fetched in quiet moments,
+// on a computer the catalogue of the stars and the files of the workshop too; a phone keeps its memory and its traffic for what is on the screen.
+for(const n of ['pointerover','pointerdown','focusin'])$('#sets').addEventListener(n,e=>{const b=e.target.closest('[data-set]'),s=b&&SETS[b.dataset.set];if(s&&!s.here())(s.near||s.load)();},{passive:true});
+addEventListener('genesis:land',()=>{const quiet=()=>new Promise(ok=>window.requestIdleCallback?requestIdleCallback(ok,{timeout:4000}):setTimeout(ok,600)),net=navigator.connection||{},small=matchMedia('(pointer:coarse)').matches;if(net.saveData)return;
+  (async()=>{await new Promise(ok=>setTimeout(ok,1500));const ahead=[()=>scene&&scene.prepare&&scene.prepare(),S.films&&cinema,S.alien&&strange,!small&&heavens,!small&&S.forge&&benches].filter(Boolean);
+    for(const f of ahead){do await quiet();while(document.hidden||scene&&scene.flying||telling_());try{await f();}catch(e){console.warn(e);}}})();},{once:true});
 
 // ---- the world itself -----------------------------------------------------------
 const sky=$('#sky'),still=$('#still');let scene=null,mine=0;   // all worlds in one scene on AIVERSE (scene.js)
@@ -408,7 +422,7 @@ async function clear(w){const me=waiting=mine,t=performance.now();let touched=fa
   for(const u=performance.now();whole&&waiting===me&&mine===me&&!touched&&performance.now()-u<2000&&(performance.now()-u<400||scene.state().share<.9);)await new Promise(ok=>setTimeout(ok,80));waiting=0;sky.removeEventListener('pointerdown',hand,true);}
 let raising=null;                           // the scene is being started: whoever chooses another world meanwhile waits for it
 async function bring(w){
-  tellAll('genesis:leave',{world:w});const me=++mine;box.classList.remove('near');plaque.hidden=$('#home').hidden=$('#spot').hidden=true;const place=arrive,trip=standing;arrive=null;moved=false;rest=last=written=null;
+  tellAll('genesis:leave',{world:w});const me=++mine;setOut=false;box.classList.remove('near');plaque.hidden=$('#home').hidden=$('#spot').hidden=true;const place=arrive,trip=standing;arrive=null;moved=false;rest=last=written=null;
   // .31 is half of the scene's angle of view (examples/world/World.cpp, fovY).
   const paint=()=>{const v=stars.view;still.hidden=true;const own=scene&&landed===w&&scene.state().body===w.id;v.ball=own?()=>{const q=scene.state(),a=scene.view.anchor,k=q.radius/q.distance;return k<1?{x:a.x,y:a.y,radius:live.clientHeight/2*Math.tan(Math.asin(k))/Math.tan(.31)}:null;}:null;v.layout(anchor());v.show(w);sky.classList.add('on','flat');clock();height(v);$('#cap').textContent=w.caption;const far=own?scene.state().distance:0;v.follow=far?k=>scene.view.go({distance:far/k,fly:false}):null;};
   if(stars){stars.view.follow=null;stars.view.leave();}sky.classList.remove('flat');
