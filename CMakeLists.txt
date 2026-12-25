@@ -163,7 +163,7 @@ list(APPEND files AtlasId.h)
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Backdrop.h Sapience.h)
 list(APPEND files Coat.h)
 # Generated animals for games: kinds, bodies, pictures, .glb (docs/wildlife.md).
-list(APPEND files Bestiary.h Builds.h Rollers.h Shelled.h Spiny.h Strange.h Woolly.h Creature.h CreatureArmour.h CreatureRoll.h CreatureStrange.h CreatureWool.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Swimming.h SeaArmour.h Png.h GameGlb.h Wildlife.h
+list(APPEND files Bestiary.h Builds.h Rollers.h Shelled.h Spiny.h Strange.h Bargain.h Woolly.h Creature.h CreatureArmour.h CreatureRoll.h CreatureStrange.h CreatureWool.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Swimming.h SeaArmour.h Png.h GameGlb.h Wildlife.h
   Flora.h FloraBlade.h FloraFlesh.h FloraGrow.h FloraLeaf.h FloraRind.h FloraWood.h Herbarium.h WildFlora.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
@@ -410,6 +410,10 @@ foreach(mode IN ITEMS 0 1)
     target_link_libraries(world_made PRIVATE Threads::Threads)
     add_test(NAME world_made COMMAND world_made "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
     set_tests_properties(world_made PROPERTIES TIMEOUT 300)
+    # What strange beasts live by: light, heat and food in watts.
+    add_executable(world_bargain examples/world/bargain_check.cpp $<TARGET_OBJECTS:planet_open>)
+    target_include_directories(world_bargain PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
+    add_test(NAME world_bargain COMMAND world_bargain "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
     # Plants from the numbers of an invented planet: storeys, lineages, bodies that grow (src/Herbarium.h, docs/flora.md).
     add_executable(flora_herbarium tests/Herbarium.cpp)
     target_include_directories(flora_herbarium PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
