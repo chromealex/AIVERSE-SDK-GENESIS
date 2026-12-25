@@ -1137,8 +1137,9 @@ async function mount(canvas, o) {
   let sowing = 0; const neighbours = id => { const me = ++sowing, v = view.others[id]; if (o.lean || !v || !v.star) return;
     setTimeout(async () => { const q = (await systems()).find(q => q.star.id === v.star); if (q) for (const p of q.planets.flatMap(around).slice(0, 8)) { while (me === sowing && (view.state().flying || document.hidden)) await new Promise(ok => setTimeout(ok, 500)); if (me !== sowing) return; if (bare(p.id)) await seed(p.id); } }, 1200); };
   /// The place of a body in the scene, as a plain ball where its ground has to be made.
+  // The lists are asked for together and read one after another.
   async function enter(id) {
-    if (await moon(id)) return; const h = (await holes()).find(q => q.id === id || q.star && q.star.id === id);
+    if (await moon(id)) return; for (const list of [holes, clusters, nebulae, neutrons, suns, rogues, systems]) list().catch(() => {}); const h = (await holes()).find(q => q.id === id || q.star && q.star.id === id);
     if (h) return coming[h.id] = coming[h.id] || (async () => { await starJs(); const list = pit(h, scene.epoch), first = scene.bodies.length; for (const b of list) names.push(b.id); scenery(list); for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first }); })().catch(e => { delete coming[h.id]; throw e; });
     const c = (await clusters()).find(q => q.id === id); if (c) { if (!names.includes(id)) { const b = crowd(c); names.push(id); scenery([b]); scene.bodies.push(b); } return; }
     const g = (await nebulae()).find(q => q.id === id); if (g) { if (!names.includes(id)) { const b = mist(g); names.push(id); scenery([b]); scene.bodies.push(b); } return; }
@@ -1377,7 +1378,12 @@ async function mount(canvas, o) {
     fetch(id, on, fly = true) {
       const n = ++asked; making = null; M._world_making(-1); if (fly) this.lift(); const drift = fly ? setInterval(() => { if (n === asked) M._world_lift(1); else clearInterval(drift); }, 350) : 0, way = this.coming = (fly ? enter(id) : join(id)).finally(() => clearInterval(drift)).then(() => { if (n !== asked) return; on(); if (this.coming !== way) return this.coming; }, e => { console.warn('world: ' + e.message); throw e; }); way.catch(() => {}); return this; },
     /// Away from here at once: somebody has chosen a world the page has yet to find.
-    lift() { M._world_lift(0); return this; },
+    /// hold: a new choice, so the flight to the one before is called off; the camera goes on outwards, for half a minute at most, until it is told where.
+    lift(hold = false) {
+      if (hold) { const n = ++asked, t0 = performance.now(); making = null; M._world_making(-1); const drift = setInterval(() => { if (n === asked && performance.now() - t0 < 30000) M._world_lift(1); else clearInterval(drift); }, 350); }
+      M._world_lift(0); return this; },
+    /// The lists of the far worlds and the scripts that draw them, all at once: the first flight there asks for nothing in turn.
+    prepare() { return Promise.allSettled([holes(), clusters(), nebulae(), neutrons(), suns(), rogues(), systems(), starJs(), gasJs()]).then(() => {}); },
     /// Can the camera set out for it, or stand there at once (fly: false)?
     ready_(id, fly) { return names.includes(id) && (fly || !bare(id)); },
     ripe_(id) {

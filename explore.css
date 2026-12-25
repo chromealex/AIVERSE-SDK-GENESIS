@@ -22,6 +22,7 @@
 .bare .gauges{visibility:hidden}.explore.bare::before{background:linear-gradient(90deg,#000b 16vw,transparent 34vw)}
 .modes{display:inline-flex;margin-top:14px;padding:3px;border-radius:99px;background:#ffffff14;pointer-events:auto}.modes[hidden]{display:none}.modes button{min-height:38px;padding:0 14px;border-radius:99px;font-size:14px;line-height:1.15;color:#c5cfe4;transition:background .3s,color .3s}.modes button[aria-pressed=true]{background:#f3f6fb;color:#0a0f1f}
 .world-item.moon img{width:56px;height:56px}
+.wheel.blank{pointer-events:none}.wheel.blank img{animation:blank 1.4s ease-in-out infinite alternate}@keyframes blank{from{opacity:.35}to{opacity:.8}}@media(prefers-reduced-motion:reduce){.wheel.blank img{animation:none;opacity:.5}}
 .world-item.moon[aria-selected=true] img{outline:1.5px solid var(--star);outline-offset:4px;border-radius:50%}
 .name{position:absolute;z-index:2;left:var(--edge);top:148px;max-width:min(30vw,420px);pointer-events:none}
 .name h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
