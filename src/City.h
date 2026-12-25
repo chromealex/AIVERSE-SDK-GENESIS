@@ -269,6 +269,21 @@ struct Town {
 };
 } // namespace detail
 
+/// A body as src/Minds.h and src/Upright.h give it, in plain numbers, so that this file needs neither. For a swarm that thinks as one head, all its bodies together are one head.
+struct Body { enum Home : std::uint8_t { land, shore, seabed, air } home=land; double heightM=1.7, kg=65, gravityG=1, warmC=15, airPa=101325, oxygen=.21, light=1, lift=0, rock=0; int legs=2, swarm=1; bool still=false, hive=false; std::uint64_t seed=1; };
+/// What of a body matters for a town. False: they stand where they are rooted, and there is no town to tell. Walking by the swing of a leg, carrying by the cross-section of
+/// the limbs, flight by the load on a wing; how many live together and how close they are is drawn, for no body tells it.
+inline bool folk(const Body& b, Folk& f) {
+    if (b.still) return false; const auto roll=[&](std::uint64_t k, double lo, double hi) { return lo+(hi-lo)*detail::hash(b.seed,k,31); }; const double g=std::max(.1,b.gravityG), one=b.kg/std::max(1,b.swarm), air=b.airPa/101325*(288./(273+b.warmC)); f=Folk{}; f.seed=b.seed%1000003+1; f.heightM=b.heightM; f.kg=b.kg; f.gravity=9.81*g; f.airDense=1.22*air; f.warmC=b.warmC; f.oneMind=b.hive;
+    f.go=b.home==Body::seabed ? Go::swim : b.home==Body::air || b.lift>0 ? Go::wing : Go::feet; f.fire=b.home!=Body::seabed && b.oxygen>.155 && b.oxygen<.30;
+    const double limb=std::cbrt(one/65)*std::cbrt(one/65); f.foodKgDay=1.6*dmath::pow(b.kg/65,.75); f.loadKg=20*limb/g*std::max(1,b.swarm)*(b.rock>0 ? .8 : 1);
+    if (f.go==Go::swim) { f.speed=.8*std::sqrt(b.heightM/1.7); f.loadKg*=6*g; }       // the water carries it
+    else if (f.go==Go::wing) { const bool bag=b.home==Body::air; f.speed=bag ? 3 : std::clamp(9*std::sqrt(g/std::max(.2,air))*dmath::pow(std::max(1.,one)/60,1./6),4.,20.); f.span=bag ? b.heightM*.6 : std::clamp(3.2*std::cbrt(one/60)*dmath::pow(g/std::max(.2,air),.4),1.2,9.); f.loadKg=bag ? std::max(1.,b.kg*.35) : f.loadKg*.7*g; }
+    else f.speed=b.legs==0 ? .55 : .45*std::sqrt(9.81*g*b.heightM*.5)*(b.legs>=4 ? 1.15 : 1)*(b.rock>0 ? .65 : 1);
+    f.cart=f.go==Go::swim ? 1 : 6; f.bond=roll(1,.35,.98); f.rival=roll(2,.1,.6); f.memory=roll(3,.3,.9); f.kin=roll(4,3,9); f.beasts=roll(5,.2,.8); f.bears=2.2*dmath::pow(g,-.7)*(b.rock>0 ? .8 : 1)*(f.go==Go::swim ? 1.6 : 1); f.wallHours=11*dmath::pow(g,.35)*(f.fire ? 1 : 1.15); f.fieldM2=4000*f.foodKgDay/1.6/std::clamp(b.light,.35,1.6)/std::clamp((b.warmC+12)/27,.4,1.3); f.good=roll(6,.25,.5); if (b.hive) { f.bond=1; f.rival=0; }
+    return true;
+}
+
 /// How many heads the country round can feed: what they can bring in a day there and back, and no farther than it costs as much to carry a load as to grow it.
 inline double feeds(const Folk& p, double* reachKm=nullptr) { const double day=p.speed*3.6*8/2, growH=620, worth=growH/(p.tkm()/std::max(1.,p.go==Go::wing ? 1. : p.cart)), R=std::min(day,worth); if (reachKm) *reachKm=R; return kPi*R*R*1e6*p.good/p.fieldM2*kGuess.surplus; }
 

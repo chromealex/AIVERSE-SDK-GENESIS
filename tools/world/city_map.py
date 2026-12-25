@@ -3,6 +3,7 @@
 
 city_map.py out.png told.json[=title|line of text] ...      a row for every people: the years small, the last one large
 --one out.png told.json YEAR [metres]                       one plan alone, close up
+--sheet out.png columns told.json[=title|line/line] ...     the last year of each, small; a name without a file is written out as text alone
 """
 import json, math, sys
 import numpy as np
@@ -82,6 +83,14 @@ def load(f): d = json.load(open(f)); d["_g"] = ground(d); return d
 def main(a):
     if a[0] == "--one":
         d = load(a[2]); p = min(d["plans"], key=lambda q: abs(q["year"] - float(a[3]))); m, w = about(d, p); plan(d, p, 1400, float(a[4]) if len(a) > 4 else w * 1.2, m).save(a[1]); return
+    if a[0] == "--sheet":
+        cols, size, items = int(a[2]), 460, a[3:]; h = size + 84; out = Image.new("RGB", (cols * (size + 16) + 16, ((len(items) + cols - 1) // cols) * (h + 10) + 16), PAPER); dr = ImageDraw.Draw(out)
+        for i, f in enumerate(items):
+            name, _, text = f.partition("="); title, _, text = text.partition("|"); x, y = 16 + i % cols * (size + 16), 12 + i // cols * (h + 10); dr.text((x, y), title, font=font(20, True), fill=INK)
+            for j, l in enumerate(text.split("/")[:2]): dr.text((x, y + 28 + 20 * j), l, font=font(14), fill=(186, 182, 172))
+            if not name: dr.rectangle((x, y + 74, x + size, y + 74 + size), outline=(70, 74, 80)); continue
+            d = load(name); p = d["plans"][-1]; mid, w = about(d, p); span = max(260, min(w * 1.12, d["n"] * d["c"] * .98)); half = d["n"] * d["c"] / 2 - span / 2; out.paste(plan(d, p, size, span, tuple(max(-half, min(half, v)) for v in mid)), (x, y + 74))
+        out.save(a[1]); return
     rows = []
     for f in a[1:]:
         name, _, text = f.partition("="); title, _, text = text.partition("|"); d = load(name); last = d["plans"][-1]; mid, w = about(d, last); span = max(320, min(w * 1.16, d["n"] * d["c"] * .98)); half = d["n"] * d["c"] / 2 - span / 2; mid = tuple(max(-half, min(half, v)) for v in mid)

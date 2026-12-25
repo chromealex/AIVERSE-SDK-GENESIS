@@ -25,5 +25,7 @@ int main() {
     for (const auto& b:p.blocks) if (b.use!=Use::quay && b.use!=Use::well) check(water(b.x,b.y)<=0,"a house in the river",b.x,b.y); for (const auto& b:s.plans[0].blocks) check(water(b.x,b.y)>3,"water folk on land",b.x,b.y);
     // One mind: one heap, more in it than houses hold on that ground, and no chamber far from the air.
     { const auto& h=o.plans[0].heap; check(h.n>0,"no heap"); int most=0, cells=0, shut=0; const int r=std::max(2,int(17/h.c+.5)); for (int y=r;y<h.n-r;++y) for (int x=r;x<h.n-r;++x) { const int L=h.levels[std::size_t(y*h.n+x)]; if (!L) continue; ++cells; most=std::max(most,L); bool air=false; for (int j=-r;j<=r;++j) for (int i=-r;i<=r;++i) if (i*i+j*j<=r*r+1) air|=!h.levels[std::size_t((y+j)*h.n+x+i)]; shut+=!air; } check(most>2 && cells>50,"a flat heap",most,cells); check(shut==0,"chambers without air",shut); }
+    // From a body in numbers: who flies, who stands rooted, and what weight does.
+    { Body b; Folk f, h; check(folk(b,f) && f.go==Go::feet,"a walker does not walk"); b.gravityG=2.5; folk(b,h); check(h.bears<f.bears && h.loadKg<f.loadKg,"weight changes nothing",h.bears,f.bears); b.lift=.2; folk(b,h); check(h.go==Go::wing && h.span>0,"wings and no flight"); b.still=true; check(!folk(b,h),"a town of the rooted"); }
     std::printf("feet %d in %zu, wing %d in %zu, swim %d in %zu, one mind %d\n",p.people,p.blocks.size(),w.plans[0].people,w.plans[0].blocks.size(),s.plans[0].people,s.plans[0].blocks.size(),o.plans[0].people); if (bad) return 1; std::puts("ok"); return 0;
 }
