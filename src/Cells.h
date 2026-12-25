@@ -220,7 +220,7 @@ inline Verdict judge(const Site& s, const Block& b, Fields& f, int turns=60, boo
         const bool lies_=m.moves && !m.in; marks[K]=std::uint8_t((lies_ ? Lies : Bars)|(!m.moves && !(m.from && !m.in) ? Smokes : 0)|(m.from>0 || (m.clear && m.tight) ? Cut : 0)); }
     constexpr int kFar=300; const auto bars_=[&](int i) { return (marks[b.s[std::size_t(i)]]&Bars)!=0; };
     // ----- labour
-    const dig::Folk digger{B.kg,h,B.loadKg,B.walkMps}; double work[2][64]{}; for (int z=low;z<std::min(b.ground,64);++z) for (int k=0;k<2;++k) work[k][z]=dig::hours(dig::soil(k ? dig::Kind::Rock : s.soil),digger,dig::Means{},{(b.ground-z-.5)*c,3*h,0},G).all();
+    const dig::Folk digger{B.kg,h,B.loadKg,B.walkMps}; double work[2][64]{}; for (int z=low;z<std::min(b.ground,64);++z) for (int k=0;k<2;++k) work[k][z]=dig::hours(dig::soil(k ? dig::Kind::Rock : s.soil),digger,dig::bare(dig::soil(k ? dig::Kind::Rock : s.soil)),{(b.ground-z-.5)*c,3*h,0},G).all();
     if (t.stay<1) {      // who comes in winter finds the ground frozen, as deep as the cold of the year reaches (Stefan); who stays for years digs in summer
         double cold=0, days=0; for (int m=0;m<12;++m) { const double T=p.warmC-p.seasonC*dmath::cos(kPi*m/6); if (T<0) { cold-=T*30.4; days+=1/12.; } } const double deep=.035*std::sqrt(cold); if (days>0) for (int z=low;z<std::min(b.ground,64);++z) if ((b.ground-z-.5)*c<deep) { const double hard=dig::hours(dig::soil(dig::Kind::Frozen),digger,dig::Means{},{(b.ground-z-.5)*c,3*h,0},G).all(); work[0][z]+=days*std::max(0.,hard-work[0][z]); } }
     const double spade=t.digs>0 ? t.hand/t.digs : t.byHand(.8);

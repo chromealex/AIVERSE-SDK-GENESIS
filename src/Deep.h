@@ -96,7 +96,7 @@ inline Site site(cells::Site from, Land land, Who who={}) {
     s.tie=best(true); s.prop=best(false); for (int i=0;i<int(from.have.size());++i) if (from.have[std::size_t(i)].kind==Kind::Rubble && !from.have[std::size_t(i)].from) s.stone=i;
     // A megajoule of motion: out of their own limbs, or a third of what they burn, whichever is had for less.
     const double limbs=1e6/(dig::power(s.digger)*3600); s.workMJ=std::min(limbs*t.hand,t.lifts && t.fuelHours<shelter::kNone ? 3*t.fuelHours : 1e12);
-    const double spade=t.digs>0 ? t.hand/t.digs : t.byHand(.8); for (int k=0;k<7;++k) s.work[k]=dig::hours(dig::soil(dig::Kind(k)),s.digger,dig::Means{},{1,2*B.heightM,0},p.gravity/9.81).all()*spade; s.from=std::move(from); return s;
+    const double spade=t.digs>0 ? t.hand/t.digs : t.byHand(.8); for (int k=0;k<7;++k) s.work[k]=dig::hours(dig::soil(dig::Kind(k)),s.digger,dig::bare(dig::soil(dig::Kind(k))),{1,2*B.heightM,0},p.gravity/9.81).all()*spade; s.from=std::move(from); return s;
 }
 
 /// Everything about a plan.
