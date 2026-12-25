@@ -10,7 +10,7 @@ namespace aiverse::genesis::creature {
 /// The hair of a body, metres: a lock on the back, its length and width. 0: none grows. round: it hangs down on all sides.
 struct Coat { double length=0, width=0; bool round=false; };
 inline Coat coatOf(const Body& b) {
-    const Genome& g=b.genome; if (g.cover!=Cover::fur || g.guise || g.plan==Plan::upright || g.plan==Plan::home || g.plan==Plan::seed || g.plan==Plan::whirl || g.plan==Plan::floater) return {};
+    const Genome& g=b.genome; if (g.guise>=10 && g.face.kin==hominid::Furred) return {g.trunk*.0165,g.trunk*.0040,true}; if (g.cover!=Cover::fur || g.guise || g.plan==Plan::upright || g.plan==Plan::home || g.plan==Plan::seed || g.plan==Plan::whirl || g.plan==Plan::floater) return {};
     const double S=std::cbrt(g.trunk*g.wide*g.deep), own=double(g.seed>>11&255)/255; return {g.shag>0 ? g.shag : S*mix(.050,.125,own*own),S*mix(.0095,.0130,own),g.plan==Plan::radial};
 }
 

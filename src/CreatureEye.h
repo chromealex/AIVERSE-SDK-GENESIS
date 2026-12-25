@@ -16,7 +16,7 @@
 
 namespace aiverse::genesis::creature::eye {
 
-enum class Pupil { disc, slit, bar, facets, bead, man };      // facets: of one in a shell; bead: nearly all pupil
+enum class Pupil { disc, slit, bar, facets, bead, man, wide };      // facets: of one in a shell; bead: nearly all pupil; man: small, in a white; wide: a large disc, the look of who is calm and curious
 
 struct Point { float p[3]{}, n[3]{}, x=0, y=0, u=0; };      // x, y: the place on the unit eye for eyeAt(); u: along a lid from the hide to its edge, along a tooth from root to tip
 struct Mesh { std::vector<Point> points; std::vector<std::uint32_t> faces; };
@@ -73,17 +73,17 @@ EyeDot eyeAt(vec3 p,vec3 v,vec3 l,vec3 iris,float kind,float px){
   if(kind>2.5&&kind<3.5){      // a shell-clad one: hundreds of small lenses, dark, with a sheen that moves with the look
     vec2 g=p.xy*11., s=vec2(1.,1.7320508), a=mod(g,s)-s*.5, b=mod(g+s*.5,s)-s*.5, c=dot(a,a)<dot(b,b)?a:b; float k=1.-smoothstep(.2,.9,px*11.), rim=smoothstep(.34,.50,max(abs(c.x),dot(abs(c),vec2(.5,.8660254))))*k;
     float sheen=pow(max(dot(normalize(p+vec3(c*.05*k,0.)),v),0.),3.); o.color=mix(iris*.05+.006,iris*.42,sheen*(1.-.5*rim))*(1.-.6*rim); o.normal=normalize(p+vec3(c*.55*k,0.)); o.rough=max(o.rough,.24); return o; }
-  float R=kind>4.5?.52:.80, dome=1.-smoothstep(R*.62,R*1.15,across); o.normal=normalize(vec3(p.xy*(1.+.30*dome),p.z+.02));
+  bool man=kind>4.5&&kind<5.5; float R=man?.52:.80, dome=1.-smoothstep(R*.62,R*1.15,across); o.normal=normalize(vec3(p.xy*(1.+.30*dome),p.z+.02));
   vec3 d=refract(-v,o.normal,.747); d.z=min(d.z,-.22); vec3 s=p*(1.+.07*dome), q=s; for(int i=0;i<2;i++){ float rr=dot(q.xy,q.xy)/(R*R); q=s+d*max((.57+.13*(1.-min(rr,1.))-s.z)/d.z,0.); }
   vec2 e=q.xy/R; float r=length(e), w=px*1.4+.012; vec2 way=e/max(r,1e-3); float hole;
-  if(kind>.5&&kind<1.5) hole=abs(e.x)-.20*(1.-e.y*e.y/.80)*(.94+.06*cos(e.y*17.)); else if(kind>1.5&&kind<2.5) hole=length(max(abs(e)-vec2(.42,.03),0.))-.22-.02*sin(e.x*13.); else hole=r-(kind>4.5?.36:kind>3.5?.74:.40);
+  if(kind>.5&&kind<1.5) hole=abs(e.x)-.20*(1.-e.y*e.y/.80)*(.94+.06*cos(e.y*17.)); else if(kind>1.5&&kind<2.5) hole=length(max(abs(e)-vec2(.42,.03),0.))-.22-.02*sin(e.x*13.); else hole=r-(man?.36:kind>5.5?.60:kind>3.5?.74:.40);
   float near=1.-smoothstep(.02,.16,px), ray=eyeNoise(way*15.+r*vec2(1.3,.9)), fine=eyeNoise(way*41.+r*vec2(2.1,-1.7)), knot=eyeNoise(e*9.+7.), scaly=kind>.5&&kind<1.5?1.:0.;
   float fibre=mix(.5,mix(ray*.6+fine*.4,knot*.45+ray*.35+fine*.2,scaly*.6),near);
   vec3 warm=mix(iris,vec3(dot(iris,vec3(.5,.45,.1)))*vec3(1.5,1.05,.42),.35), c=mix(warm*1.45,iris,smoothstep(.02,.42,hole+.16*(ray-.5)*near)); c*=.42+1.15*fibre*fibre+.25*fibre; c*=1.-.35*smoothstep(.55,.75,knot)*near;
   c*=1.-.78*smoothstep(.70,1.0,r); c*=1.-.45*(1.-smoothstep(0.,.10,hole));      // a dark ring at the rim, a fine one round the pupil
   c*=clamp(1.-1.1*dot(e,l.xy)*max(l.z,.0)+.15,.45,2.1);      // the cornea gathers light on the far side of the bowl
   c=mix(vec3(.0025),c,smoothstep(-w,w,hole));
-  float vein=smoothstep(.62,.80,eyeNoise(p.xy*vec2(9.,21.)+eyeNoise(p.xy*13.)*1.5))*near; vec3 white=mix(vec3(.15,.10,.070),iris*.35,.4)*(1.-.5*smoothstep(.85,1.05,across)); if(kind>4.5) white=vec3(.56,.50,.46)*(1.-.35*smoothstep(.75,1.05,across)); white=mix(white,vec3(.16,.030,.022),vein*(kind>4.5?.16:.5)*(kind>4.5?smoothstep(.55,.95,across):1.));
+  float vein=smoothstep(.62,.80,eyeNoise(p.xy*vec2(9.,21.)+eyeNoise(p.xy*13.)*1.5))*near; vec3 white=mix(vec3(.15,.10,.070),iris*.35,.4)*(1.-.5*smoothstep(.85,1.05,across)); if(man) white=vec3(.56,.50,.46)*(1.-.35*smoothstep(.75,1.05,across)); white=mix(white,vec3(.16,.030,.022),vein*(man?.16:.5)*(man?smoothstep(.55,.95,across):1.));
   o.color=mix(c,white,smoothstep(.93-w*.5,1.05+w*.5,r)); return o; }
 // The flesh of a mouth: q: the place in lumps (a jaw is some 22 long); tongue: 0 or 1. x: to multiply the colour by, y: height of the skin in lumps, for the normal, z: rough, under spittle.
 vec3 fleshAt(vec3 q,float tongue){ float knot=eyeNoise(q.xz*.55+q.y*.37)+.5*eyeNoise(q.zy*1.7+q.x); return vec3(.72+.38*knot,(tongue>.5?eyeNoise(q.xz*2.6)*.7:knot*.5)*.28,.30+.15*knot); }
