@@ -119,6 +119,13 @@ function climate(q, p, moon) {      // the model takes no body lighter than a th
 }
 const posed = b => { const o = { ...(b.rise != null && { rise: +b.rise.toFixed(2) }), ...(b.craters != null && { cratering: +b.craters.toFixed(2) }), ...(b.fire != null && { volcanoes: +b.fire.toFixed(2) }), ...ROCKS[b.rock] }; return Object.keys(o).length ? o : null; };
 function advance(q, t) { for (const p of q.planets) { p.f = turn(p.f + TAU * t / days(q, p)); for (const o of p.moons) o.f = turn(o.f + TAU * t / moonDays(p, o)); } return q; }
-const out = { VERSION, MOST, MOONS, YOUNGEST, LIMITS, OWN, ROCKS, GASES, posed, clean, encode, decode, pack, unpack, STARTS, name, names, moons, random, climate, shrunk, days, moonDays, advance };
+/// The mark of one body of a system: the same for the same planet or moon, here and by a link at a friend's. Its name, its number and where it stands on its
+/// orbit are left out: they change by themselves (docs/journal.md). A moon is marked with the planet it goes round. null: no such body.
+function key(q, id) {
+  const p = q.planets.find(p => p.id === id || p.moons.some(o => o.id === id)); if (!p) return null; const o = p.id === id ? null : p.moons.find(o => o.id === id), sorted = b => rare(b, b === p ? 'planet' : 'moon').map(r => Object.keys(r).sort().map(k => [k, r[k]]));
+  const mark = JSON.stringify([['m', 'k', 'r', 'age'].map(k => four(q.star[k])), ['m', 'r', 'a', 'e', 'water', 'air', 'ring', 'day', 'tilt'].map(k => four(p[k])), p.seed, sorted(p), ...(o ? [['r', 'a', 'water', 'air'].map(k => four(o[k])), o.seed, sorted(o)] : [])]);
+  let a = 2166136261, b = 5381; for (let i = 0; i < mark.length; i++) { const c = mark.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) + c | 0; } return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+}
+const out = { VERSION, MOST, MOONS, YOUNGEST, LIMITS, OWN, ROCKS, GASES, posed, clean, encode, decode, pack, unpack, key, STARTS, name, names, moons, random, climate, shrunk, days, moonDays, advance };
 root.GenesisSystem = out; if (typeof module !== 'undefined') module.exports = out;
 })(typeof self !== 'undefined' ? self : globalThis);
