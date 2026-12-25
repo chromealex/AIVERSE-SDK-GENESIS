@@ -11,7 +11,9 @@ namespace aiverse::genesis::creature {
 struct Coat { double length=0, width=0; bool round=false; double hang=0, girth=0, low=0; };      // hang: how long the hair of the flanks is where it hangs (Genome::coat), girth: half the width of the trunk it falls round, low: no hair comes nearer to the ground
 inline Coat coatOf(const Body& b) {
     const Genome& g=b.genome; if (g.guise>=10 && g.face.kin==hominid::Furred) return {g.trunk*.0165,g.trunk*.0040,true}; if (g.cover!=Cover::fur || g.guise || g.plan==Plan::upright || g.plan==Plan::home || g.plan==Plan::seed || g.plan==Plan::whirl || g.plan==Plan::floater) return {};
-    const double S=std::cbrt(g.trunk*g.wide*g.deep), own=double(g.seed>>11&255)/255; if (g.coat>0) return {g.coat*.16,S*mix(.0125,.0145,own),false,g.coat,g.wide*.5,g.hip*.17}; return {g.shag>0 ? g.shag : S*mix(.050,.125,own*own),S*mix(.0095,.0130,own),g.plan==Plan::radial};
+    const double S=std::cbrt(g.trunk*g.wide*g.deep), own=double(g.seed>>11&255)/255; if (g.coat>0) return {g.coat*.16,S*mix(.0125,.0145,own),false,g.coat,g.wide*.5,g.hip*.17};
+    if (g.wool>=0) { const double w=std::clamp(g.wool*.85+own*.15,0.,1.), hang=w>.5 ? std::min(g.hip*mix(.10,.34,(w-.5)*2),g.trunk*.22) : 0; return {S*mix(.040,.130,w),S*mix(.0090,.0135,w),false,hang,g.wide*.5,g.hip*.17}; }      // by the climate: from a smooth hide to a coat that hangs
+    return {g.shag>0 ? g.shag : S*mix(.050,.125,own*own),S*mix(.0095,.0130,own),g.plan==Plan::radial};
 }
 
 /// What the hide is made of, for a lens close up (examples/world/Hide.h): the cover and its size in metres, of a hair, a scale, a feather. Empty: bark and leaves.
@@ -44,6 +46,7 @@ inline std::string glb(const Body& b) {
             prims+=(prims.empty() ? "" : ",")+std::string("{\"attributes\":{\"POSITION\":")+std::to_string(p)+",\"NORMAL\":"+std::to_string(n)+",\"TEXCOORD_0\":"+std::to_string(t)+",\"JOINTS_0\":"+std::to_string(j)+",\"WEIGHTS_0\":"+std::to_string(w)+(side<0 ? "" : ",\"TANGENT\":"+std::to_string(side))+(tint<0 ? "" : ",\"COLOR_0\":"+std::to_string(tint))+"},\"indices\":"+std::to_string(i)+",\"material\":"+std::to_string(mat)+"}"; }
         meshes+=(l ? "," : "")+std::string("{\"name\":\"")+names[l]+"\",\"primitives\":["+prims+"]}"; }
     const std::string coat=hair.length<=0 ? "" : ",{\"name\":\"coat "+num(hair.length)+" "+num(hair.width)+(hair.round ? " round" : "")+(hair.hang>0 ? " hang "+num(hair.hang)+" "+num(hair.girth)+" "+num(hair.low) : "")+"\"}";      // its name tells the scene what hair to grow; the only faces it may have are the broad locks of a hanging coat, which stand for that hair where it has not grown
+    const auto& w=b.genome; const std::string dye=w.dye.x<=0 ? "" : ",{\"name\":\"dye "+num(w.dye.x)+" "+num(w.dye.y)+" "+num(w.dye.z)+" "+num(w.bleach)+" "+num(w.winter)+"\"}";      // how the beasts of the kind differ from each other (Pelage.h)
     const std::string cover=hideOf(b), hide=cover.empty() ? "" : ",{\"name\":\""+cover+"\"}";
     const int nb=int(b.bones.size()); std::vector<float> inverse; std::string joints;
     // Where the lips are painted (CreatureSkin.h), told by a node on the head: the scene parts the lower jaw there (examples/world/Jaw.h). Its scale says 2 across for who bites, 2 up for a beak, 2 ahead for a furry one, whose teeth are those of a beast and not of a lizard.
@@ -59,7 +62,7 @@ inline std::string glb(const Body& b) {
         clips+=(c ? "," : "")+std::string("{\"name\":\"")+q.name+"\",\"samplers\":["+samplers+"],\"channels\":["+channels+"]}"; }
     while (bin.size()%4) bin.push_back('\0');
     std::string text="{\"asset\":{\"version\":\"2.0\",\"generator\":\"GENESIS src/Creature.h\"},\"scene\":0,\"scenes\":[{\"nodes\":["+scene+"]}],\"nodes\":["+nodes+"],\"meshes\":["+meshes+"],\"skins\":[{\"joints\":["+joints+"],\"inverseBindMatrices\":"+std::to_string(bind)+",\"skeleton\":0}],\"animations\":["+clips+"],"
-        "\"materials\":[{\"name\":\"skin\",\"pbrMetallicRoughness\":{\"metallicFactor\":0}},{\"name\":\"eye\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[1,1,1,1],\"roughnessFactor\":0.08,\"metallicFactor\":0}}"+coat+hide+"],"
+        "\"materials\":[{\"name\":\"skin\",\"pbrMetallicRoughness\":{\"metallicFactor\":0}},{\"name\":\"eye\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[1,1,1,1],\"roughnessFactor\":0.08,\"metallicFactor\":0}}"+coat+hide+dye+"],"
         "\"bufferViews\":["+views+"],\"accessors\":["+access+"],\"buffers\":[{\"byteLength\":"+std::to_string(bin.size())+"}]}"; while (text.size()%4) text.push_back(' ');
     std::string o; const auto u32=[&](std::uint32_t v) { o.append(reinterpret_cast<const char*>(&v),4); }; u32(0x46546c67u); u32(2); u32(std::uint32_t(28+text.size()+bin.size())); u32(std::uint32_t(text.size())); u32(0x4e4f534au); o+=text; u32(std::uint32_t(bin.size())); u32(0x004e4942u); o+=bin; return o;
 }

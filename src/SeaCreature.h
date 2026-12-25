@@ -81,7 +81,7 @@ inline void paddle(Mesh& m, V from, double long_, double broad, double sweep, do
 /// the web drawn in between them at the rear edge; a round front edge with knuckles, a thin rear one.
 inline void flipper(Mesh& m, V from, double long_, double broad, double sweep, double droop, int side, int part) {
     const auto hill=[](double x, double at, double wide) { return std::exp(-std::pow((x-at)/wide,2)); };
-    m.sheet(m.many(15,6),m.many(16,6),true,[&](double a, double b) { const double turn=(side>0 ? -2 : 2)*kPi*b, c=std::cos(turn), s=std::sin(turn), q=.5-.5*c;      // q: 0 at the front edge, 1 at the rear one
+    m.sheet(m.many(12,6),m.many(14,6),true,[&](double a, double b) { const double turn=(side>0 ? -2 : 2)*kPi*b, c=std::cos(turn), s=std::sin(turn), q=.5-.5*c;      // q: 0 at the front edge, 1 at the rear one
         const double hand=step(.26,.46,a), w=broad*(mix(.62,1.,step(.0,.36,a))*std::pow(std::max(0.,1-std::pow(a,3.2)),.5)+.02), ray=std::pow(std::fabs(std::cos((q*4.2+.35)*kPi)),6)*hand*step(1,.8,a);
         double x=(.5-q)*w+broad*(.055*hill(a,.30,.07)+.03*hill(a,.52,.05)+.02*hill(a,.70,.05))*(1-q); if (q>.5) x+=broad*.075*hand*step(.5,1.,q)*std::pow(std::fabs(std::sin(a*kPi*4.5)),2.);
         const double thick=broad*(mix(.20,.075,step(0,.55,a))*(1-.6*a)*std::pow(std::max(0.,1-q),.7)*1.5+.012+.016*ray+.03*hill(a,.30,.09)*hill(q,.25,.3))*std::min(1.,w/broad*2);
