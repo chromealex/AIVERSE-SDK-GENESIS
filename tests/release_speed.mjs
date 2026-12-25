@@ -7,7 +7,7 @@ assert.equal(stops([place('a', same), place('b', same)]), 0);
 assert.match(table(run([place('a', same)])), /Можно выпускать/);
 assert.equal(stops([place('a', slow), ...Array(9).fill(0).map((_, i) => place('p' + i, same))]), 1);      // one place alone is enough
 assert.match(table(run([place('лес', slow)])), /Выпуск остановить: лес: кадр дольше на 23 %/);
-assert.equal(stops([place('a', [1, 1.6, 1.8, 1.5]), place('b', same)]), 0);      // somebody else was busy in the other rounds
+assert.equal(stops([place('a', [1, 1.6, 1.8, 1.5]), place('b', same)]), 0); assert.match(table(run([place('a', [1, 1.6, 1.8, 1.5])])), /Решать рано/);      // somebody else was busy in the other rounds
 assert.equal(stops(Array(10).fill(0).map((_, i) => place('p' + i, same.map(x => x * 1.07)))), 1);      // a little everywhere
 assert.equal(stops([place('a', same, { memory: 1200 })]), 1); assert.equal(stops([place('a', same, { memory: 1040 })]), 0);
 assert.equal(stops([place('a', same, { load: 14 })]), 1); assert.equal(stops([place('a', same, { load: 11 })]), 0);

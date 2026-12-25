@@ -29,7 +29,7 @@ export function judge(r) {
   const rows = r.places.filter(p => !p.error).map(p => {
     const { by, spread } = compare(p.now.rounds, p.next.rounds), now = price(p.now.rounds), next = price(p.next.rounds);
     return { name: p.name, now, next, by, spread, work: percent(p.now.work, p.next.work), draws: [p.now.draws, p.next.draws], kTris: [p.now.kTris, p.next.kTris], load: [p.now.load, p.next.load], memory: [p.now.memory, p.next.memory], whole: p.now.share >= .98 && p.next.share >= .98, other: p.differs > LIMIT.picture, again: p.again };
-  }), broken = r.places.filter(p => p.error).map(p => `${p.name}: ${p.error}`), stops = [];
+  }), broken = [...r.places.filter(p => p.error).map(p => `${p.name}: ${p.error}`), ...rows.filter(q => q.spread > LIMIT.place && q.by - q.spread <= LIMIT.place && q.by + q.spread > LIMIT.place).map(q => `${q.name}: разброс ${q.spread.toFixed(0)} % больше порога`)], stops = [];
   for (const q of rows) {
     if (q.by - q.spread > LIMIT.place) stops.push(`${q.name}: кадр дольше на ${q.by.toFixed(0)} %`);
     if (r.card && q.next > LIMIT.card && q.now <= LIMIT.card) stops.push(`${q.name}: меньше 30 кадров в секунду`);
@@ -140,7 +140,7 @@ const arrive = async (side, p, limit) => side.do(async ([p, limit]) => {
   const { body, lat, lon } = p.go; if (v.state().body !== body) { v.go({ body, lat, lon, distance: 6e6, tilt: 0, fly: false }); for (let i = 0; i < 600 && v.state().body !== body; i++) await new Promise(r => setTimeout(r, 100)); }
   if (p.season !== undefined) v.season(p.season); else v.sunOver(null); v.go({ heading: 0, ...p.go, fly: false }); await new Promise(r => setTimeout(r, 500)); v.sunOver(lat > 0 ? 10 : -10, lon - 25); if (p.clear) v.fair({ body, lat, lon, km: 60 }); else v.fair(null); return B.settle(limit, () => v.state().body === body);
 }, [p, limit]);
-const measure = (side, n) => side.do(async n => { const v = window.view, B = window.__bench; B.free = false; const f = await B.frames(n, i => v.turn(i < n / 2 ? 3 : -3, 0)); return { f, draws: Math.round(B.draws / n), kTris: Math.round(B.corners / n / 3000) }; }, n);
+const measure = (side, n) => side.do(async n => { const v = window.view, B = window.__bench; B.free = false; v.sharp(1); const f = await B.frames(n, i => v.turn(i < n / 2 ? 3 : -3, 0)); return { f, size: v.canvas.width + 'x' + v.canvas.height, draws: Math.round(B.draws / n), kTris: Math.round(B.corners / n / 3000) }; }, n);
 
 export { PLACES, open, arrive, measure, layers };
 if (main && args.includes('--serve')) { const port = +opt('--serve'), rest = opt('--rest'); await serve(layers(args[0], rest ? layers(rest, []) : []), PAGE.replace('LEAN', flag('--phone')), port); console.log(`http://127.0.0.1:${port}/bench.html`); }
@@ -158,14 +158,15 @@ else if (main) {
         const small = {}; for (const k of order) small[k] = await sides[k].shot(shots && path.join(shots, `${name.replace(/[: ]+/g, '-')}-${k}.jpg`)); row.differs = +mean(small.now.map((x, i) => Math.abs(x - small.next[i]))).toFixed(1);
         // One round to warm up. Shadows are drawn anew every third, fourth or sixth picture, so a round is a dozen of them or several, up to four seconds of them where they are fast.
         const warm = {}; for (const k of order) warm[k] = await measure(sides[k], 12); const n = 12 * Math.min(10, Math.max(1, Math.round(4000 / 12 / mean(warm.now.f.map(x => x[0])))));
-        for (let i = 0; i < rounds; i++) for (const k of i % 2 ? ['next', 'now'] : ['now', 'next']) { const m = await measure(sides[k], n); row[k].rounds.push(m.f.map(x => +x[0].toFixed(2))); row[k].works.push(...m.f.map(x => x[1])); row[k].draws = m.draws; row[k].kTris = m.kTris; }
+        for (let i = 0; i < rounds; i++) for (const k of i % 2 ? ['next', 'now'] : ['now', 'next']) { const m = await measure(sides[k], n); row[k].rounds.push(m.f.map(x => +x[0].toFixed(2))); row[k].works.push(...m.f.map(x => x[1])); row[k].size = m.size; row[k].draws = m.draws; row[k].kTris = m.kTris; }
+        if (row.now.size !== row.next.size) throw new Error(`the pictures are not of one size: ${row.now.size} and ${row.next.size}`);
         for (const k of order) { row[k].work = mid(row[k].works); delete row[k].works; row[k].memory = Math.round(await sides[k].weigh()); }
         return row;
       };
       try {
-        await once(row); const slow = r => (q => q.by - q.spread > LIMIT.place)(compare(r.now.rounds, r.next.rounds));
-        // Clouds that drifted elsewhere look like a slower scene: a place over the limit is left and seen again, and the better of the two counts.
-        if (slow(row)) { const by = r => compare(r.now.rounds, r.next.rounds).by; for (const k of order) await arrive(sides[k], { go: { body: 'moon', lat: 0, lon: 0, distance: 1e6, tilt: 0 } }, 30000); const next = await once({ name }); row.again = [by(row), by(next)].map(x => +x.toFixed(1)); if (by(next) < by(row)) Object.assign(row, next); }
+        await once(row); const slow = r => (q => q.by - q.spread > LIMIT.place || q.spread > LIMIT.place)(compare(r.now.rounds, r.next.rounds));
+        // Clouds that drifted elsewhere look like a slower scene: a place over the limit, or one that cannot be told, is left and seen again, and the better of the two counts.
+        if (slow(row)) { const by = r => compare(r.now.rounds, r.next.rounds).by; for (const k of order) await arrive(sides[k], { go: { body: 'moon', lat: 0, lon: 0, distance: 1e6, tilt: 0 } }, 30000); const next = await once({ name }); row.again = [by(row), by(next)].map(x => +x.toFixed(1)); if (by(next) < by(row) || !slow(next)) Object.assign(row, next); }
       } catch (e) { row.error = e.message.split('\n')[0].slice(0, 200); }
       row.took = Math.round((Date.now() - began) / 1000); console.error(name, row.error || (q => `${sign(q.by)} ± ${q.spread.toFixed(1)}`)(compare(row.now.rounds, row.next.rounds)), `${row.took} с`); fs.writeFileSync(out, JSON.stringify(result, null, 1));
     }
