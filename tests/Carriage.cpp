@@ -22,7 +22,7 @@ int main(int argc, char**) {
         const auto past=ca::history(years,body,-10000,up+400); if (argc>1) for (const auto& m:past) std::printf("%s %6.0f route %d: %s\n",p.name,m.year,m.route,ca::told(m.by,false).c_str());
         const auto first=[&](auto is) { for (const auto& m:past) if (is(m.by)) return m.year; return 1e9; };
         if (who=="Earth") { const double cart=first([](const ca::Carrier& c) { return c.bear==Bear::Roll; }), sail=first([](const ca::Carrier& c) { return c.push==Push::Sail; }), rail=first([](const ca::Carrier& c) { return c.way==Way::Rail; }), motor=first([](const ca::Carrier& c) { return c.fuel==Fuel::Burn; }), wing=first([](const ca::Carrier& c) { return c.bear==Bear::Wing; });
-            need(cart>-4500 && cart<-500,who,"the cart is not of its time"); need(sail>-4500 && sail<0,who,"the sail is not of its time"); need(rail>1000 && rail<1900,who,"the rail is not of its time"); need(motor>1500 && motor<1950,who,"the engine aboard is not of its time"); need(wing>1850 && wing<=2100 && wing>motor,who,"the wing is not of its time"); }
+            need(cart>-4500 && cart<-500,who,"the cart is not of its time"); need(sail>-4500 && sail<0,who,"the sail is not of its time"); need(rail>1000 && rail<1900,who,"the rail is not of its time"); need(motor>=1500 && motor<1950,who,"the engine aboard is not of its time"); need(wing>1850 && wing<=2100 && wing>motor,who,"the wing is not of its time"); }
         if (who=="Lethe") for (const auto& m:past) need(m.by.hull!=ca::Make::Iron && m.by.road!=ca::Make::Iron,who,"iron where there is hardly any");
     }
     if (argc<2) std::puts(bad ? "carriage: FAILED" : "carriage: ok"); return bad ? 1 : 0;

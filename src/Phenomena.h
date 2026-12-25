@@ -56,6 +56,7 @@ enum class Turn : std::uint8_t { Mirror, Drop, Absorb, Leaf, Blow, Fall, Depth, 
 inline constexpr int kTurns=int(Turn::count);
 struct Law { Said name; int from, to; double eff, kgW; int level; double met; };
 constexpr int at(Form f) { return int(f); } constexpr int at(Source s) { return kForms+int(s); }
+// GIVEN(law-level): the level of craft at which a phenomenon is noticed; to come out of how truly they measure (Devise.h, fineM).
 inline constexpr std::array<Law,kTurns> kLaw{{
     {{"блестящая чаша собирает свет","a bright bowl gathers light"},at(Source::Sun),at(Form::Light),.75,0,3,5e10},
     {{"прозрачная капля собирает свет","a clear drop gathers light"},at(Source::Sun),at(Form::Light),.5,0,3,8e10},
