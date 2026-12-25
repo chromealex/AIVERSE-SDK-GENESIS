@@ -81,7 +81,7 @@ function globe(q, width = 2048) {
     air: { ...old, starK: s.starK, densityPermille: Math.round((old.densityPermille || 1000) * thin), columnPermille: Math.round((old.columnPermille || 1000) * thin), hazeMicroPerM: Math.round((old.hazeMicroPerM || 119) * Math.min(thin, 8)), dustPermille: wet ? 0 : old.dustPermille || 0, deckPermille: 0,
       rayleighPermille: air[0], rayleighHeightM: air[1], miePermille: air[2], mieHeightM: air[3], mieTint: air.slice(4, 7) } };
   const ago = q.id === 'earth' ? (q.nowGyr - s.t) * 1000 : 0;      // trees are known since 385 million years ago (Stein et al. 2020, doi:10.1016/j.cub.2019.11.067); Wood.h takes the kinds by the age
-  if (green && plants) info.plants = Object.fromEntries(Object.entries(plants).map(([k, p]) => [k, { ...p, leafColor: k === 'canopy' ? s.leafC : k === 'ground' ? s.herbC : p.leafColor, ...(ago > 0 ? { agoMa: +ago.toFixed(1) } : {}) }]).filter(([k]) => k !== 'canopy' || !(ago > 385)));
+  if (green && plants) info.plants = Object.fromEntries(Object.entries(plants).filter(e => e[1]).map(([k, p]) => [k, { ...p, leafColor: k === 'canopy' ? s.leafC : k === 'ground' ? s.herbC : p.leafColor, ...(ago > 0 ? { agoMa: +ago.toFixed(1) } : {}) }]).filter(([k]) => k !== 'canopy' || !(ago > 385)));
   if (ago > 66 && ago < 69) info.vale = [53.703037, -66.66825];      // the field of the triceratops, planet/Vale.h: latitude, longitude
   if (cover > .02 && press > 100) { const k = (air[1] || 8000) / 8000; info.clouds = clouds || { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3 }; }
   // The mean of the year at every place, coarse, for the thermometer: the same share the ground is drawn by.

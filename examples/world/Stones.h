@@ -53,7 +53,7 @@ public:
             };
             const int model=i/kStored, level=i%kStored; add(model*kLevels+level);
             if (level==kStored-1) {
-                Shape& q=shapes_[model]; q.at.clear(); q.index=m.index; for (const auto& p : m.points) q.at.push_back({p.at[0],p.at[1],p.at[2]});
+                Shape& q=shapes_[model]; q.at.clear(); q.index=m.index; q.wide=q.high=0; for (const auto& p : m.points) { q.at.push_back({p.at[0],p.at[1],p.at[2]}); q.wide=std::max(q.wide,std::hypot(double(p.at[0]),double(p.at[2]))); q.high=std::max(q.high,double(p.at[1])); }
                 m.finer(std::uint32_t(model)); add(model*kLevels+kStored);
             }
             at=(end+3)&~std::size_t(3);
@@ -83,9 +83,23 @@ public:
 
     /// Tiles the last frame missed, all of them every time: who asks knows what is on its way and how many fit.
     void wants(std::vector<Want>& out) override { out.insert(out.end(),wants_.begin(),wants_.end()); }
+    int ahead(gfx::Device&, const Frame& f, std::vector<Want>& out) override {
+        if (!points_.valid() || !grounds_.contains(f.body) || f.altitude>quality_.reach*planet::Scree::kLargest || f.altitude<-1 || (folded && folded(f.body))) return 0;
+        const double foot=planet::length(f.eye)-f.altitude; const int first=planet::Scree::first(f.radius), last=planet::Scree::last(f.radius); int all=0;
+        const auto look=[&](auto&& self, const planet::Tile& t) -> void {
+            const double side=t.side(f.radius), cell=side/planet::Scree::kSide, half=side*.75, d=planet::length(t.at(.5,.5)*foot-f.eye);
+            if (d-half-half*.5>quality_.reach*std::min(cell,planet::Scree::kLargest)) return;
+            if (t.level>=first && f.needed(t.at(.5,.5)*foot,half)>0) {
+                ++all; const auto i=beds_.find(key(f.body,t)); if (i!=beds_.end()) i->second.seen=f.seconds;
+                if (i==beds_.end() || !i->second.ready) out.push_back({f.body,t,cell/std::max(d-half,cell)});
+            }
+            if (t.level<last) for (int k=0;k<4;++k) self(self,{t.face,t.level+1,2*t.x+(k&1),2*t.y+(k>>1)});
+        };
+        for (int face=0;face<6;++face) look(look,{face,0,0,0}); return all;
+    }
     void give(int body, const planet::Tile& tile, Vec middle, const planet::Stone* s, std::size_t n) {
         Bed& b=beds_[key(body,tile)]; const bool again=b.ready; if (again) gone(body,b,tile);      // who lay there already does not come out of the ground once more
-        b.middle=middle; b.town=0; b.lamp.clear(); b.stones.assign(s,s+n); b.ground.clear(); b.ready=true; b.old=b.off=false; b.looked=-1; b.seen=now_; b.again=again; if (!again) b.born=now_;
+        b.middle=middle; b.town=0; b.lamp.clear(); b.stones.assign(s,s+n); b.widest=0; for (const auto& q:b.stones) b.widest=std::max(b.widest,double(q.size)); b.ground.clear(); b.ready=true; b.old=b.off=false; b.looked=-1; b.seen=now_; b.again=again; if (!again) b.born=now_;
     }
     /// The same from the bytes of a worker, Scree::grow().
     void give(gfx::Device&, int body, const planet::Tile& tile, const std::uint8_t* bytes, std::size_t size) override {
@@ -209,6 +223,14 @@ public:
         }
         return any ? best : -1;
     }
+    /// By the width of its model at its widest, and its top over the ground it is sunk into.
+    void stands(int body, Vec at, double reach, double least, std::vector<Boulder>& out) const override {
+        for (auto i=beds_.lower_bound({body,0,0,0,0});i!=beds_.end() && std::get<0>(i->first)==body;++i) {
+            const Bed& b=i->second; if (!b.ready || b.off || b.widest*1.4<least) continue; const planet::Tile t{std::get<1>(i->first),std::get<2>(i->first),std::get<3>(i->first),std::get<4>(i->first)}; const double R=planet::length(at);
+            if (planet::length(b.middle-at)>reach+t.side(R)*.8+b.widest*2) continue;
+            for (std::size_t k=0;k<b.stones.size();++k) { const auto& s=b.stones[k]; if (s.size*1.4<least || (k<b.lamp.size() && b.lamp[k]==255)) continue; const Shape& q=shapes_[s.kind%kModels];
+                const double tall=s.size*((.72+.55*s.chance[1]/256)*(s.kind>=planet::Scree::kFlat ? .38 : 1)*q.high-s.deep/200.), round=s.size*q.wide; if (tall<least) continue; const Vec p=b.middle+Vec{s.at[0],s.at[1],s.at[2]}; if (planet::length(p-at)<reach+round) out.push_back({p,round,tall}); } }
+    }
     void submit(aiverse::render::Renderer3D& r, const Frame&) override { renderer_=&r; }
     /// The eye is so many metres over the bed of the sea, below zero: it is not under water. There the stones are part of the ground's
     /// sheet, and the layer of the deep lights them with its lamp. `dark`: with nothing but that lamp; while there is daylight they are drawn like
@@ -273,7 +295,7 @@ private:
     struct Instance { float at[4], turn[4], look[4], up[4], foot[4]; };         // scene units; look: colour, plants and chance; up: of the ground; sand, depth and sky as three numbers in one; foot: the ground round it, three bytes a number: Stone::foot from the first on, then Stone::under
     struct Block { float sun[4], view[4], clip[16], body[3][4], lamp[4]; };
     static constexpr int kTexels=sizeof(Instance)/16;
-    struct Bed { Vec middle, next; bool again=false; std::vector<planet::Stone> stones; std::vector<std::uint8_t> ground; double born=0, seen=0; bool ready=false, old=false, off=false; double looked=-1; unsigned town=0; std::vector<std::uint8_t> lamp; };       // ground: of a tile whose pictures have not been asked for their stones; lamp: light of the street on a stone, 255: it is not there; old: laid on a ground that is no more, others are on their way; off: they do not lie on the ground that is drawn
+    struct Bed { double widest=0; Vec middle, next; bool again=false; std::vector<planet::Stone> stones; std::vector<std::uint8_t> ground; double born=0, seen=0; bool ready=false, old=false, off=false; double looked=-1; unsigned town=0; std::vector<std::uint8_t> lamp; };       // ground: of a tile whose pictures have not been asked for their stones; lamp: light of the street on a stone, 255: it is not there; old: laid on a ground that is no more, others are on their way; off: they do not lie on the ground that is drawn
     using Key=std::tuple<int,int,int,int,int>;
     static Key key(int body, const planet::Tile& t) { return {body,t.face,t.level,t.x,t.y}; }
     struct View {
@@ -286,7 +308,7 @@ private:
     };
     StonesQuality quality_;
     Part parts_[kModels*kLevels];
-    struct Shape { std::vector<Vec> at; std::vector<std::uint16_t> index; } shapes_[kModels];        // the finest models, for solidHit()
+    struct Shape { double wide=1, high=.8; std::vector<Vec> at; std::vector<std::uint16_t> index; } shapes_[kModels];        // the finest models, for solidHit()
     gfx::BufferHandle points_, index_, square_, squares_;
     gfx::ShaderHandle shader_, depth_, dark_, bed_; gfx::PipelineHandle pipe_, cast_, under_, sheet_;
     aiverse::render::Renderer3D* renderer_=nullptr;
@@ -581,7 +603,7 @@ void main() {
     float lie=smoothstep(0.55,0.95,dot(N,up))*(0.25+0.6*v_up.w)*step(0.35,fract(v_look.w*7.7)),low=(1.0-smoothstep(0.0,0.12,v_high+v_lies.x))*smoothstep(-0.30,0.0,v_high);
     base=mix(mix(base,v_look.rgb,clamp(max(lie,low*0.7),0.0,0.65)),v_look.rgb*(1.0+tone*1.5),bank);
     base=snowed(base,N,up,1.0);
-    float open=mix(0.35,1.0,clamp(v_s.w,0.0,1.0))*clamp(1.0+pits,0.5,1.0)*mix(1.0,rock.w,1.0-bank)*v_lies.y;
+    float open=mix(0.35,1.0,clamp(v_s.w,0.0,1.0))*clamp(1.0+pits,0.5,1.0)*mix(1.0,rock.w,1.0-bank)*v_lies.y*footShade(v_pos*s_sun.w,up);
     // Next to the ground half of the sky is hidden, under an overhang all of it.
     open=mix(open*mix(smoothstep(-0.05,0.75,v_high)*0.65+0.35,1.0,clamp(dot(N,up),0.0,1.0)),v_lies.y*mix(0.75,1.0,smoothstep(0.4,1.0,feet)),bank); float given=0.60+0.40*open;       // light from the ground gets where the sky does not: a dark side is never a black slit
     float nl=max(dot(N,sun),0.0)*smoothstep(-0.12,0.10,dot(G,sun)),nv=max(dot(N,v),0.0);

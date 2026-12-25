@@ -33,6 +33,19 @@ float sunCompare(vec2 p,float d,ivec2 lo,ivec2 hi) {
     s=step(vec4(d),s);
     return mix(mix(s.x,s.y,f.x),mix(s.z,s.w,f.x),f.y);
 }
+// The plain look: a tent two texels wide each way.
+#if SHADE_TAPS>1
+float sunPlain(vec2 m,float d,ivec2 lo,ivec2 hi) {       // nine texels; four smooth looks half a texel from the middle read the same nine as sixteen
+    vec2 a=floor(m+0.5),f=m+0.5-a; vec3 x=vec3(1.0-f.x,1.0,f.x),y=vec3(1.0-f.y,1.0,f.y),row; ivec2 c=ivec2(a)-1; float lit=0.0;
+    for(int j=0;j<3;++j) {
+        row=vec3(texelFetch(tex0,clamp(c+ivec2(0,j),lo,hi),0).r,texelFetch(tex0,clamp(c+ivec2(1,j),lo,hi),0).r,texelFetch(tex0,clamp(c+ivec2(2,j),lo,hi),0).r);
+        lit+=dot(step(vec3(d),row),x)*(j==0?y.x:j==1?1.0:y.z);
+    }
+    return lit*0.25;
+}
+#else
+#define sunPlain sunCompare
+#endif
 #define TORCH_SHADE
 // The same for the searchlight: 1 where it is seen from. u_sunFar: below zero, near and far ends of its map, width of a texel at one unit.
 float torchShade(vec3 p,vec3 n) {
@@ -43,10 +56,8 @@ float torchShade(vec3 p,vec3 n) {
     vec2 at=q.xy/q.w; if(max(abs(at.x),abs(at.y))>=0.995)return 1.0;
     if(u_shadow.x>0.5)at.y=-at.y;
     ivec2 side=textureSize(tex0,0);
-    float d=q.z/q.w*u_shadow.y+u_shadow.z-u_sunFar.y*u_sunFar.z/(u_sunFar.z-u_sunFar.y)*u_sunFar.w*1.5/q.w,lit=0.0;
-    vec2 m=(at*0.5+0.5)*vec2(side)-0.5;
-    for(int j=0;j<SHADE_TAPS;++j)lit+=sunCompare(m+SHADE_AT(j),d,ivec2(0),side-1)/float(SHADE_TAPS);
-    return lit;
+    float d=q.z/q.w*u_shadow.y+u_shadow.z-u_sunFar.y*u_sunFar.z/(u_sunFar.z-u_sunFar.y)*u_sunFar.w*1.5/q.w;
+    return sunPlain((at*0.5+0.5)*vec2(side)-0.5,d,ivec2(0),side-1);
 }
 // Light of the searchlight on a white wall with its shadows. p: place in the scene, metre: metres in its unit, flat_: the surface without its relief.
 vec3 torchOn(vec3 p,vec3 n,vec3 flat_,float metre) {
@@ -55,23 +66,27 @@ vec3 torchOn(vec3 p,vec3 n,vec3 flat_,float metre) {
 }
 #if SHADE_TAPS>1 && !defined(SHADE_HARD)
 #define SHADE_WIDE 14.0
+#define SHADE_DISC 16
 // The sun is a disc, so an edge widens with the way from what throws it: aTo.w of that way to each side, some three millimetres a metre on Mars.
 // m: place in the sheet in texels, d: depth, texel: its width, deep: from depth 0 to 1, in the same unit. hard: what the plain look has given.
+// Every look is one texel of the sheet and not four: a look that is spread over the disc anyway needs no smooth edge of its own, and on built-in graphics the looks are what a shadow costs.
 float sunSoft(vec2 m,float d,float texel,float deep,ivec2 lo,ivec2 hi,float hard) {
     float turn=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))),way=0.0,met=0.0,lean=texel/(aTo.w*deep);
+    const mat2 kNext=mat2(-0.73736888,0.67549029,-0.67549029,-0.73736888);      // the golden angle, 2.3999632: from one look to the next
+    vec2 first=vec2(cos(turn),sin(turn)),at=first; m+=0.5;
     // Only what stands high enough over this place to reach that far with its half shadow: the slope of the ground itself never does.
     for(int j=0;j<8;++j) {
-        float r=(float(j)+0.6)*(SHADE_WIDE/8.0),a=turn+float(j)*2.3999632,s=texelFetch(tex0,clamp(ivec2(floor(m+0.5+r*vec2(cos(a),sin(a)))),lo,hi),0).r,h=d-s;
+        float r=(float(j)+0.6)*(SHADE_WIDE/8.0),h=d-texelFetch(tex0,clamp(ivec2(floor(m+r*at)),lo,hi),0).r; at=kNext*at;
         if(h>r*lean*0.7){way+=h;met+=1.0;}
     }
     if(met<0.5||(met>7.5&&hard<0.01))return hard;
     float wide=min(way/met/lean,SHADE_WIDE); if(wide<1.5)return hard;
-    float lit=0.0;
-    for(int j=0;j<12;++j) {
-        float r=sqrt((float(j)+0.5)/12.0)*wide,a=turn+float(j)*2.3999632;
-        lit+=sunCompare(m+r*vec2(cos(a),sin(a)),d-r*lean*0.35,lo,hi);
+    float lit=0.0; at=first;
+    for(int j=0;j<SHADE_DISC;++j) {
+        float r=sqrt((float(j)+0.5)/float(SHADE_DISC))*wide;
+        lit+=step(d-r*lean*0.35,texelFetch(tex0,clamp(ivec2(floor(m+r*at)),lo,hi),0).r); at=kNext*at;
     }
-    return mix(hard,lit/12.0,smoothstep(1.5,3.0,wide));
+    return mix(hard,lit/float(SHADE_DISC),smoothstep(1.5,3.0,wide));
 }
 #endif
 #ifdef SHADE_PAGES
@@ -125,7 +140,7 @@ float sunMaps(vec3 p,vec3 n,float off) {
         if(own>0.0&&d<1.0) {
             if(u_shadow.x>0.5)at.y=-at.y;
             ivec2 side=textureSize(tex0,0)/2; vec2 m=(at*0.5+0.5)*vec2(side)-0.5;
-            feet=0.0; for(int j=0;j<SHADE_TAPS;++j)feet+=sunCompare(m+SHADE_AT(j),d,ivec2(0),side-1)/float(SHADE_TAPS);
+            feet=sunPlain(m,d,ivec2(0),side-1);
 #if SHADE_TAPS>1 && !defined(SHADE_HARD)
             float texel=2.0/(l.z*float(side.x)); if(texel<u_sunFar.z*aTo.w*u_sunFar.w)feet=sunSoft(m,d,texel,u_sunFar.z,ivec2(0),side-1,feet);
 #endif
@@ -162,7 +177,7 @@ float sunMaps(vec3 p,vec3 n,float off) {
         if(d<1.0) {
             if(u_shadow.x>0.5)at.y=-at.y;
             ivec2 lo=c>0?ivec2(i&1,i>>1)*side:ivec2(0); vec2 m=vec2(lo)+(at*0.5+0.5)*vec2(side)-0.5;
-            lit=0.0; for(int j=0;j<SHADE_TAPS;++j)lit+=sunCompare(m+SHADE_AT(j),d,lo,lo+side-1)/float(SHADE_TAPS);
+            lit=sunPlain(m,d,lo,lo+side-1);
 #ifndef SHADE_HARD
             float texel=2.0/(l.z*float(side.x)); if(c>0&&texel<u_sunFar.z*aTo.w*u_sunFar.w)lit=sunSoft(m,d,texel,u_sunFar.z,lo,lo+side-1,lit);
 #endif

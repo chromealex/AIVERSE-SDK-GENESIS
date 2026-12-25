@@ -24,7 +24,7 @@ window.GenesisScene = async (canvas, o) => {
   let trip = 0, tags = new Map(), hot = null, cools = 0, seen = [];
   const DISC = 12, point = (id, touched) => { clearTimeout(cools); hot = id; if (touched) cools = setTimeout(() => { hot = null; o.onHover(null); }, 4000); };      // the name asked for by the pointer; a finger does not stay, so its name does
   // Within walls, in water or in ice no star is seen: only the marks of the place itself.
-  const inner = q => q && !q.coming, walls = () => !!(inner(view.aboard) || inner(view.descent) || inner(view.hollow) || inner(view.tiding) || inner(view.beneath) || inner(view.seeping) || inner(view.within)), shut_ = () => walls() || !!view.under;
+  const inner = q => q && !q.coming, walls = () => !!(inner(view.aboard) || inner(view.descent) || inner(view.hollow) || inner(view.tiding) || inner(view.beneath) || inner(view.seeping) || inner(view.grotting) || inner(view.within)), shut_ = () => walls() || !!view.under;
 
   // ---- names over the picture: a point and a word, the older gives way --------------------------------------
   const layer = document.createElement('div'); layer.className = 'scene-names'; canvas.after(layer); if (view.over) view.over(layer);      // a drag or the wheel that starts on a word goes to the picture
@@ -99,20 +99,24 @@ window.GenesisScene = async (canvas, o) => {
   let planes = true; const fly = far => { if (planes === !far || !view.traffic) return; planes = !far; view.traffic({ planes }); };      // from orbit hundreds of airliners are only specks over the continents
   // Airliners and trains: a ring, a card, the way along with them (planes.js). Loaded with the Earth.
   let planes_ = null, called = false; const crew = () => { if (called || !view.plane) return; called = true; window.GENESIS_LOAD('planes.js', 'GenesisPlanes').then(() => { planes_ = window.GenesisPlanes(canvas, layer, { view, say: q => o.onHover(q) }); }).catch(e => { called = false; console.warn(e); }); };
-  function tick() { if (!view) return; const t = performance.now(), up = view.state().altitude; const earth = view.state().body === 'earth' && !view.past; if (earth) crew(); name(earth && view.drawn && !canvas.closest('.reading')); if (up > 1.2e6) fly(true); else if (up < 8e5) fly(false); if (view.drawn && t - last > 30) { last = t; names(); if (planes_) planes_.tick(); } const q = view.depth, sea = view.under; if (q || sea || deep) { deep = deep || window.GenesisDepths(canvas.closest('.explore') || canvas.parentElement); const at = view.state().body, afar = !!(view.others || {})[at]; if (sea) deep.sea(sea, afar); else deep.show(q && view.strata(at), q, afar); } o.onFrame(scene); }
+  // An animal: the camera goes along with it, and a panel says why it is the way it is (follow.js). Loaded where somebody lives.
+  let along = null, bidden = false; const guide = () => { if (bidden || !view.beastAt || !scene.fauna || !scene.fauna.has()) return; bidden = true; window.GENESIS_LOAD('follow.js', 'GenesisFollow').then(() => { along = window.GenesisFollow(canvas, { view, kinds: () => scene.fauna.kinds, say: q => o.onHover(q) }); }).catch(e => { bidden = false; console.warn(e); }); };
+  function tick() { if (!view) return; if (view.state().altitude < 6e4) guide(); if (along) along.tick(); const t = performance.now(), up = view.state().altitude; const earth = view.state().body === 'earth' && !view.past; if (earth) crew(); name(earth && view.drawn && !canvas.closest('.reading')); if (up > 1.2e6) fly(true); else if (up < 8e5) fly(false); if (view.drawn && t - last > 30) { last = t; names(); if (planes_) planes_.tick(); } const q = view.depth, sea = view.under; if (q || sea || deep) { deep = deep || window.GenesisDepths(canvas.closest('.explore') || canvas.parentElement); const at = view.state().body, afar = !!(view.others || {})[at]; if (sea) deep.sea(sea, afar); else deep.show(q && view.strata(at), q, afar); } o.onFrame(scene); }
 
   // A satellite, a piece of debris or a small moon under the pointer says what it is; a finger asks by a tap.
-  let asked = 0, round = null; const about = e => { const t = performance.now(); if (e.buttons || hot || t - asked < 60) return; asked = t; const r = canvas.getBoundingClientRect(), f = planes_ && e.pointerType !== 'touch' ? planes_.at((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height) : null; if (planes_) planes_.hover(f); if (f) { round = null; canvas.style.cursor = 'pointer'; return; } const q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), name = q && q.name;
+  let asked = 0, round = null; const about = e => { const t = performance.now(); if (e.buttons || hot || t - asked < 60) return; asked = t; const r = canvas.getBoundingClientRect(), f = planes_ && e.pointerType !== 'touch' ? planes_.at((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height) : null; if (planes_) planes_.hover(f); const b = !f && along && !walls() && e.pointerType !== 'touch' ? along.at((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height) : null; if (along) along.hover(b); if (f || b) { round = null; canvas.style.cursor = 'pointer'; return; } const q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), name = q && q.name;
     if (name !== round || canvas.style.cursor === 'pointer') { round = name; canvas.style.cursor = q ? 'help' : ''; o.onHover(q); } };
-  canvas.addEventListener('pointermove', about); canvas.addEventListener('pointerleave', () => { if (planes_) planes_.hover(null); if (round) { round = null; o.onHover(null); } });
-  // Only a name that is seen leads somewhere (the owner's rule); beside the names a press leads nowhere. Two things are plain enough to be pressed without one:
-  // from orbit the disc of another world, and an airliner or a train, which only opens its card. A drag is not a click.
+  canvas.addEventListener('pointermove', about); canvas.addEventListener('pointerleave', () => { if (planes_) planes_.hover(null); if (along) along.hover(null); if (round) { round = null; o.onHover(null); } });
+  // Only a name that is seen leads somewhere (the owner's rule); beside the names a press leads nowhere. Three things are plain enough to be pressed without one:
+  // from orbit the disc of another world, and an airliner or a train, which only opens its card,
+  // and an animal, with which the camera goes along. A drag is not a click.
   // A finger is heard as it goes up: where the pictures are slow the browser takes a short tap for a long press and sends no click.
   let down = null, fingers = 0; canvas.addEventListener('pointerdown', e => { fingers = e.isPrimary ? 1 : fingers + 1; if (e.isPrimary) down = [e.clientX, e.clientY, e.pointerType, e.timeStamp]; });
   canvas.addEventListener('pointerup', e => { if (e.pointerType === 'touch' && e.isPrimary && fingers === 1 && down && e.timeStamp - down[3] < 700) press(e); });
   canvas.addEventListener('click', e => { if (!down || down[2] !== 'touch') press(e); });
   const press = e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > (down[2] === 'touch' ? 12 : 6)) return; asked = 0; about(e); if (walls() || e.timeStamp - (lead.shut || -1e9) < 500) return;
     const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, f = planes_ && planes_.at(x, y, down[2] === 'touch'); if (f) { planes_.open(f); return; }
+    const b = along && along.at(x, y, down[2] === 'touch'); if (b) { along.open(b); return; }
     const s = view.state(), n = s.orbit ? view.pick(x, y, 0) : null; if (!n || !n.id || n.place || n.spot || n.galaxy || n.id === s.body || n.craft && s.craft === n.id || n.radius * r.width / canvas.width < DISC) return;
     if (sunOf(n)) lead(n); else o.onPick(n); };
 
@@ -167,6 +171,8 @@ window.GenesisScene = async (canvas, o) => {
       // At the pole of an upright world the star never climbs: seen from its side over the pole, the far walls are lit. A small body is no ball: from aside the eye would miss its end.
       view.go({ fly: !still, ...(at.lat == null || hour == null ? {} : low && low.high < 30 ? { tilt: view.state().radius < 3e5 ? 20 : 50, heading: at.lat > 0 ? 0 : 180 } : { tilt: 0, heading: 0 }), ...at }); return this;
     },
+    /// The pointer is over the name of a place, or a finger has come down on it: what go() would show is asked for already.
+    scout(q) { if (q && q.lat != null && view.scout) view.scout(q); },
     /// Daylight for a place of this body: the star is moved when it stands low there, or never rises now (`polar`): atlas/daytime.js. The page says so.
     light(lat, lon) {
       const s = view.state(), D = window.GenesisDaytime; if (!s.sun || s.sun.real === undefined) return null; const w = o.worlds().find(w => w.id === s.body) || { id: s.body }; if (w.locked) return null;      // its day never moves
@@ -189,7 +195,8 @@ window.GenesisScene = async (canvas, o) => {
     sink(level) { view.sink(level); }, dive(q) { const at = view.state(); if (view.airy) this.light(at.lat, at.lon); if (view.airy) view.sink(view.state().body === 'jupiter' ? -9e3 : -4e4);      // among the towers of Jupiter's clouds: farther down the haze is all there is
       else view.dive(q); }, filter(kinds) { if (view.kinds) view.kinds(kinds); }, bare(on) { if (view.bare) view.bare(on); }, sunOver(a, b) { view.sunOver(a, b); }, searchlight(p, x, y) { view.searchlight(p, x, y); }, get animals() { return view.wild; }, find: f => view.find(f),
     places(id, list) { if (view.spots) view.spots(id, list); }, maybe(on) { if (view.plumes) view.plumes(on); },      // the places of the list, as marks in the picture; what is not confirmed is drawn only while it is chosen
-    lift() { if (view.lift && !still) view.lift(); },      // a world is chosen whose files are still on their way
+    lift(hold) { trip += hold ? 1 : 0; if (view.lift && !still) view.lift(hold); },      // a world is chosen whose files are still on their way; hold: which one is not known yet
+    prepare() { return view.prepare ? view.prepare() : null; },
     hint(id) { if (view.hint) view.hint(id); },      // the pointer is over its name
     names: () => seen, words() { names(); }, sleep(on) { view.sleep(on); }, dispose() { trip++; clearInterval(clock); shut(); if (planes_) planes_.dispose(); layer.remove(); credit.remove(); view.dispose(); }
   };
@@ -197,6 +204,7 @@ window.GenesisScene = async (canvas, o) => {
   if (o.herds) { let kinds = [], of = null, at = null; const table = () => { const b = view.state().body, w = view.living; if (of !== w || at !== b) { of = w; at = b; kinds = (w && w.table.planets[b] || { kinds: [] }).kinds.map(k => ({ ...k, body: k.id || k.file })); } return kinds; };      // of the age on the scale, not only of today
     await view.animals('world/animals/fauna.json', 'world/animals/').catch(e => console.warn(e));
     scene.fauna = { has: () => table().length > 0, get past() { return !!view.past; }, read: async () => { if (view.settled) await view.settled(); }, get kinds() { return table(); }, find: (f, from) => view.find(f, from), bodyOf: f => view.bodyOf(f), near: () => view.herds(), cries: () => view.cries ? view.cries() : [],
+      over: el => view.over(el), follow: id => { const b = along && view.beastOf(id); return b ? along.open(b) : false; }, get followed() { return along && along.shown; },
       sea: view.wade && { get kinds() { return view.shoals(view.state().body); }, go: async () => { const p = await view.wade(); if (p) scene.light(p.lat, p.lon); return p; }, near: () => view.near().filter(q => q.line) } }; }
   // The planet at another age, billions of years after birth: base is the folder with evolution/ (atlas/time.js). null: today.
   // The scale of the main screen (epochs.js) keeps the moment for the whole system, so the slider of an article asks it.
