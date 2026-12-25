@@ -28,7 +28,16 @@ function enter(i){
   if(!(u&&!u.coming)){v.sunOver(Math.max(-23,Math.min(23,g.lat)),g.lon-30);lit=v;}      // by day: a beam of the star stands in the hole
   if(v.grotto(i,u&&!u.coming&&u.which===i?undefined:'hall'))say(`${T(SAY[g.kind])} ${T('Нажмите ещё раз, чтобы пройти дальше. Это место придумано, условия для него взяты из модели планеты.')}`);row();
 }
-function look(){run=0;if(!at)return;row();run=setTimeout(look,400);}
-addEventListener('genesis:leave',()=>{if(lit)lit.sunOver(null);if(at&&told){const p=at.spots.querySelector('p');if(p&&p.textContent===told)p.textContent='';}lit=at=null;told=open='';was=-1;clearTimeout(run);run=0;});
+// The journal of finds (journal.js, if the page has it) takes a place once somebody has looked round there with their own hand: the flight of a button is no find.
+let hand=0,found=-1;
+const KEYS=/^(Key[WASDQE]|Arrow(Up|Down|Left|Right))$/,moved=()=>{const v=world(),u=v&&v.grotting;if(u&&!u.coming&&!hand)hand=Date.now();};
+addEventListener('pointermove',e=>{if(e.buttons&&e.target&&e.target.tagName==='CANVAS')moved();},{passive:true});addEventListener('wheel',e=>{if(e.target&&e.target.tagName==='CANVAS')moved();},{passive:true});addEventListener('keydown',e=>{if(KEYS.test(e.code)&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target&&e.target.tagName))moved();});
+function find(){
+  const v=world(),u=v&&v.grotting,q=list(),g=u&&!u.coming&&q[u.which];if(!g){hand=0;found=-1;return;}if(found!==u.which&&found>=0){hand=0;found=-1;}
+  if(!hand||found===u.which||Date.now()-hand<1500||!window.GENESIS_JOURNAL)return;found=u.which;
+  Promise.resolve(window.GENESIS_JOURNAL.add({sort:'place',id:g.kind,name:NAMES[g.kind],why:SAY[g.kind],from:'model',total:q.length,at:{x:.5,y:.5,tall:.6}})).catch(e=>console.warn(e));
+}
+function look(){run=0;if(!at)return;row();find();run=setTimeout(look,400);}
+addEventListener('genesis:leave',()=>{if(lit)lit.sunOver(null);if(at&&told){const p=at.spots.querySelector('p');if(p&&p.textContent===told)p.textContent='';}lit=at=null;told=open='';was=-1;hand=0;found=-1;clearTimeout(run);run=0;});
 addEventListener('genesis:land',e=>{at=e.detail;if(!run)look();});
 })();
