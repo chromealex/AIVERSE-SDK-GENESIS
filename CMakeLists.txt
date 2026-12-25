@@ -427,6 +427,12 @@ foreach(mode IN ITEMS 0 1)
     target_link_libraries(planet_vistas PRIVATE Threads::Threads)
     add_test(NAME planet_vistas COMMAND planet_vistas "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
     set_tests_properties(planet_vistas PROPERTIES TIMEOUT 900)
+    # Bogs and swamps: where the land is level and wet, water level with ridges between, no seams, nothing changed beside them.
+    add_executable(planet_marsh tests/PlanetMarsh.cpp $<TARGET_OBJECTS:planet_open>)
+    target_include_directories(planet_marsh PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(planet_marsh PRIVATE Threads::Threads)
+    add_test(NAME planet_marsh COMMAND planet_marsh "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
+    set_tests_properties(planet_marsh PROPERTIES TIMEOUT 300)
     # A dawn that comes as a wall, and the ridges of the planet it burns (examples/planet/DawnFront.h, Razors.h, docs/alien-systems.md).
     add_executable(planet_dawn tests/PlanetDawn.cpp)
     target_include_directories(planet_dawn PRIVATE "${CMAKE_SOURCE_DIR}/src")

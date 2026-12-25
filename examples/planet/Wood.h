@@ -235,7 +235,7 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
         }
         else for (auto& s:stand) s.h=at(s.p.u,s.p.v,[&](std::size_t k) { return high[k]; });
         for (const auto& [p,d,keep,h]:stand) {
-            if (h<ground.water(d,step)+kAshore) continue;                    // coarse cells reach over a shore
+            if (h<ground.water(d,step)+kAshore && ground.wade(d)<=0) continue;                    // coarse cells reach over a shore; the trees of a swamp stand in the water
             const Vec foot=d*(R+h)-out.middle, wide=d*(R/w.crownM);
             const double r=double(p.h&255)/255, own=double(hash(w.seed+5,int(p.h),1,2)>>8)/16777216;
             const auto blend=[&](double Climate::* m) { return mix(mix(corner[0].*m,corner[1].*m,p.u),mix(corner[2].*m,corner[3].*m,p.u),p.v); };
@@ -280,7 +280,7 @@ inline Grove stands(const Surface& ground, const Tile& tile, const Wood& w, int 
         const std::uint32_t h=hash(w.seed+611+tile.face+(far ? 40 : 0),int(i),int(j),0), g=hash(w.seed+8219,int(h),int(i),int(j));
         const double u=(double(i)+double(h&65535)/65536)/lo-tile.x, v=(double(j)+double(h>>16)/65536)/lo-tile.y; if (u<0 || u>=1 || v<0 || v>=1) continue;
         const Vec d=tile.at(u,v), up=d; double keep=at(u,v,[&](std::size_t k) { return cover[k].trees; })/255; if (w.glade>0 && keep>0) keep*=wood::gladed(w,d,R); if (keep<.12) continue;
-         const double top=height(u,v); if (top<ground.water(d,side/n)+kAshore) continue;
+         const double top=height(u,v); if (top<ground.water(d,side/n)+kAshore && ground.wade(d)<=0) continue;
         // The fall of the ground, from differences along the tile's own axes.
         const Vec a=tile.at(u+step,v)-tile.at(u-step,v), b=tile.at(u,v+step)-tile.at(u,v-step), x=flat(up), z=cross(up,x);
         const double ha=(height(u+step,v)-height(u-step,v))/R, hb=(height(u,v+step)-height(u,v-step))/R, ax=dot(a,x), az=dot(a,z), bx=dot(b,x), bz=dot(b,z), det=ax*bz-az*bx;

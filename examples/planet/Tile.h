@@ -110,6 +110,9 @@ struct Climate {
     double broad=-1;            // share of broad leaves where a satellite has told them from needles; below 0: nobody has
 };
 
+/// How much of a place is a bog or a swamp, 0..1, and whether it is a warm one, 0..1 (Marsh.h).
+struct Mire { double share=0, warm=0; };
+
 /// Trees keep so many metres above the water: a wave runs up the land.
 constexpr double kAshore=.3;
 
@@ -157,6 +160,10 @@ public:
     virtual void boulders(const Tile& t, double least, double most, std::vector<Boulder>& out) const { if (under()) under()->boulders(t,least,most,out); }
     /// People keep this place clear: no loose stone of radius r lies here (Verdure.h).
     virtual bool swept(Vec d, double r) const { return under() && under()->swept(d,r); }
+    /// Whether a place lies in a bog or a swamp.
+    virtual Mire mire(Vec d) const { return under() ? under()->mire(d) : Mire{}; }
+    /// Metres of water that the trees of a place stand in; 0: they keep to the dry (Marsh.h).
+    virtual double wade(Vec d) const { return under() ? under()->wade(d) : 0; }
     virtual bool windy() const { return under() && under()->windy(); }
     /// Something heavy stood here: 1 on the floor of its print, 0 beside it. What lies there is pressed into the ground (Tracks.h).
     /// around: metres; then more than 0 if any print is as near as that.
