@@ -97,12 +97,12 @@ inline constexpr int kKeys=24, kCopies=4;
 
 /// The pupil by the way of life: a slit for hunters and for small ones close to the ground, who judge a jump, a level bar for grazers, who watch the whole horizon, a disc for the tall and for those who fly.
 inline eye::Pupil pupilOf(const Genome& g) {
-    using P=eye::Pupil; if (g.guise || g.plan==Plan::upright) return P::bead; if (g.cover==Cover::chitin) return P::facets; if (g.plan==Plan::flyer || g.plan==Plan::floater || g.plan==Plan::whirl) return P::disc;
+    using P=eye::Pupil; if (g.guise>=10) return P::man; if (g.guise || g.plan==Plan::upright) return P::bead; if (g.cover==Cover::chitin) return P::facets; if (g.plan==Plan::flyer || g.plan==Plan::floater || g.plan==Plan::whirl) return P::disc;
     if (g.head==Head::maw || g.head==Head::jaw || g.plan==Plan::serpent || (g.fangs>0 && g.hip<1.6)) return P::slit; if (g.cover==Cover::scales && g.hip<.7) return P::slit; if (g.plan==Plan::radial || g.pillar>=.7 || g.head==Head::beak) return P::disc; return P::bar;
 }
 /// Linear colour of the iris: gold to green in those who hunt, brown in those who graze, each with something of the colour its kind is known by.
 inline V irisOf(const Genome& g) {
-    const double k=double(g.seed>>7&3)/3; const auto p=pupilOf(g); const V own=g.accent*(.45/std::max({g.accent.x,g.accent.y,g.accent.z,.05})); if (p==eye::Pupil::bead) return V{.10,.052,.022}; if (p==eye::Pupil::facets) return mix(V{.30,.20,.10},own,.6);
+    const double k=double(g.seed>>7&3)/3; const auto p=pupilOf(g); const V own=g.accent*(.45/std::max({g.accent.x,g.accent.y,g.accent.z,.05})); if (p==eye::Pupil::man) return mix(mix(V{.17,.070,.022},V{.13,.21,.28},k),own,.25); if (p==eye::Pupil::bead) return V{.10,.052,.022}; if (p==eye::Pupil::facets) return mix(V{.30,.20,.10},own,.6);
     if (p==eye::Pupil::bar) return mix(mix(V{.26,.125,.036},V{.40,.24,.075},k),own,.16); return mix(mix(V{.70,.31,.030},V{.42,.44,.075},k),own,p==eye::Pupil::slit ? .18 : .30);
 }
 
@@ -389,8 +389,8 @@ struct Maker {
     }
     /// Lids: a ring of hide that rises from the skin round the eye, folds and lies down on the ball with a moist edge.
     void lids() {
-        if (g.stalk>0 || g.cover==Cover::chitin || g.guise || g.plan==Plan::upright) return; const bool eats=pupilOf(g)==eye::Pupil::slit, coat=g.cover==Cover::fur || g.cover==Cover::feathers;      // under a coat the edge of the ring goes down among the roots of the hair
-        for (const auto& e:eyes) { const V side=unit(cross(std::fabs(e.look.y)<.9 ? V{0,1,0} : V{0,0,1},e.look)), up=cross(e.look,side); eye::Opening o; o.front=side.z>0 ? 1 : -1; if (eats) { o.stern=.62; o.up=.80; o.down=.60; }
+        if (g.stalk>0 || g.cover==Cover::chitin || (g.guise<10 && (g.guise || g.plan==Plan::upright))) return; const bool eats=pupilOf(g)==eye::Pupil::slit, coat=g.cover==Cover::fur || g.cover==Cover::feathers;      // under a coat the edge of the ring goes down among the roots of the hair
+        for (const auto& e:eyes) { const V side=unit(cross(std::fabs(e.look.y)<.9 ? V{0,1,0} : V{0,0,1},e.look)), up=cross(e.look,side); eye::Opening o; o.front=side.z>0 ? 1 : -1; if (g.guise>=10) { o.wide=.98; o.up=.52; o.down=.40; } if (eats) { o.stern=.62; o.up=.80; o.down=.60; }
             Thin t; t.what=0; t.kind=210; const int n=24; const auto out=[&](V p, double least) { for (int k=0;k<6;++k) { const double d=flesh.at(p)-least; if (d>=0) break; p=p-flesh.slope(p,e.r*.2)*(d*.9); } return p; }; const auto onto=[&](V p, double at) { for (int k=0;k<8;++k) p=p-flesh.slope(p,e.r*.2)*((flesh.at(p)-at)*.9); return p; };
             for (int i=-2;i<eye::kLidRows;++i) { std::vector<V> r; for (int j=0;j<=n;++j) { const double c=-2*kPi*(j%n)/n; const auto q=eye::lid(std::max(i,0),c,o); V p=e.at+(side*q[0]+up*q[1]+e.look*q[2])*e.r; if (i<0) { const V d=side*std::cos(c)+up*std::sin(c); const double over=std::max(0.,flesh.at(p)/e.r); p=onto(p+d*(e.r*((i<-1 ? .70 : .30)*(coat ? .55 : 1.)+over*(i<-1 ? 1.5 : .8))),e.r*(i<-1 ? (coat ? -.55 : -.16) : coat ? -.16 : .01)); } else if (i<6) p=out(p,e.r*(i<1 ? .07 : .05)); r.push_back(p); } t.rows.push_back(r); t.weights.push_back({{e.bone,1.}}); }
             thin.push_back(std::move(t)); }
@@ -576,7 +576,7 @@ struct Maker {
         switch (g.plan) { case Plan::walker: walkers(); break; case Plan::radial: radials(); break; case Plan::serpent: serpents(); break; case Plan::flyer: flyers(); break; case Plan::floater: floaters(); break; case Plan::upright: uprights(); break; case Plan::whirl: whirls(); break; case Plan::seed: seeds(); break; case Plan::home: break; }
         cones();
         // The eyes sit in the skin, two fifths of the ball out of it.
-        for (auto& e:eyes) { if (g.stalk<=0 || g.plan!=Plan::walker || &e-eyes.data()>1) for (int i=0;i<16;++i) { const double d=flesh.at(e.at)+e.r*(g.cover==Cover::fur ? .42 : .16); e.at=e.at-flesh.slope(e.at,e.r*.2)*(d*.8); } body.eyes.push_back(e.at); const V away=flesh.slope(e.at,e.r*.5); e.look=unit(V{away.x,away.y*.70,away.z+(g.plan==Plan::radial ? 0 : .22)}); if (g.stalk>0) e.look=unit(V{e.at.x>0 ? .75 : -.75,.45,.8}); }
+        for (auto& e:eyes) { if (g.stalk<=0 || g.plan!=Plan::walker || &e-eyes.data()>1) for (int i=0;i<16;++i) { const double d=flesh.at(e.at)+e.r*(g.cover==Cover::fur ? .42 : .16); e.at=e.at-flesh.slope(e.at,e.r*.2)*(d*.8); } body.eyes.push_back(e.at); const V away=flesh.slope(e.at,e.r*.5); e.look=g.guise>=10 ? unit(V{away.x*.20,away.y*.15,1}) : unit(V{away.x,away.y*.70,away.z+(g.plan==Plan::radial ? 0 : .22)}); if (g.stalk>0) e.look=unit(V{e.at.x>0 ? .75 : -.75,.45,.8}); }
         for (auto& q:body.nostrils) for (int i=0;i<10;++i) q=q-flesh.slope(q,g.skull*.02)*(flesh.at(q)*.9);
         ornaments();
         static constexpr double fine[kCopies]{1,.52,.30,.15}; int limbs=-1; for (const auto& q:chains) limbs+=!q.bare; const double near=smoothOnly() ? 1 : detail_;
