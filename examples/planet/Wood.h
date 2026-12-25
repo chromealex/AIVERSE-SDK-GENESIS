@@ -31,6 +31,7 @@ struct WoodKind {
     double metres=0;                    // above 0: a plant with a height of its own and the proportions of its model; `tall` and `wide` are not asked then
     int storey=0;                       // of such a plant: 0 a tree, 1 between and under the trees, 2 on the floor, seen near the eye only (floorLevel())
     bool mild=false;                    // of a temperate wood: where the year is hot it stands in closed woods only, never among the thorns of a savanna
+    bool yearly=false;                  // the four are means of the year (Climate::yearC), as the herbarium has them, not of the warm month
     double rocks=-1;                    // the share on rocks that float (Isles.h); below 0: as on the ground
 };
 
@@ -44,6 +45,7 @@ struct Wood {
     bool closed=false;                  // a jungle: it leaves few meadows in the unique places (Vistas.h)
     float leaf[3]{}; bool own=false;    // own: the plants of Herbs.h; the mean colour of what is seen of them from above
     double lush=.10;                    // how full the bare patches of the floor are: 0 to 1; from .3 on it covers glades and open grass too, as a flowering meadow does
+    double scrub=0;                     // between the woods: how full open earth is of shrubs, low plants and lone trees, 0 to 1 (sparse() below); 0: bare
     double glade=0;                     // metres: every place where a herd or a grove may stand (Spot.h) is left open that far
 
     /// agoMa: the Earth so many million years ago, see bygone(). The Earth has trees of its own by climate; elsewhere Flora.h chooses them by the numbers of the planet.
@@ -115,7 +117,8 @@ inline double Wood::share(const WoodKind& k, const Climate& c) const {
     const double few=wood::smooth(.50,.25,c.trees);
     const double leaf=c.broad<0 ? 1 : (k.model==std::string_view("spruce") || k.model==std::string_view("pine") ? 1-c.broad : k.bush ? 1 : 6*c.broad);
     const double rule=c.broad>=0 ? wood::smooth(.2,.1,c.broad) : 0, hardy=k.model==std::string_view("spruce") ? 9*rule : 0, rare=k.model==std::string_view("pine") ? 1-.65*rule : 1;       // where conifers rule, firs of this shape stand in the mild valleys too and hold most of the ground
-    return k.share*rare*leaf*wood::smooth(k.from,k.full,c.warmC)*(1-wood::smooth(k.fade,k.to,c.warmC-hardy))*(k.open>0 ? few : k.open<0 ? 1-few : k.mild ? 1-few*wood::smooth(18,22,c.warmC) : 1);
+    const double warm=k.yearly && std::isfinite(c.yearC) ? c.yearC : c.warmC, tender=!k.yearly && k.from>=16 && std::isfinite(c.coldC) ? wood::smooth(-1,5,c.coldC) : 1;      // plants of hot countries die in a frost
+    return k.share*rare*leaf*tender*wood::smooth(k.from,k.full,warm)*(1-wood::smooth(k.fade,k.to,warm-hardy))*(k.open>0 ? few : k.open<0 ? 1-few : k.mild ? 1-few*wood::smooth(18,22,c.warmC) : 1);
 }
 
 /// The one broad exception to the Earth's woods by warmth alone: from the Rocky Mountains to the Pacific, 38 to 61 degrees north, conifers hold
@@ -164,9 +167,30 @@ inline bool woodStays(float a) { const float k=a*331.7f; return k-std::floor(k)<
 
 /// Glades (Wood::glade) with a ragged edge: 0 in the open, 1 among the trees.
 namespace wood { inline double gladed(const Wood& w, Vec d, double R) { const double far=faunaFar(d,R)/w.glade; return far<1.3 ? smooth(.75,1.25,far+.5*(soft(d*(R/9),w.seed+640)-.5)) : 1; } }
+/// Open land is never empty where something can live: how much of it grows on a place without a wood. Not on ice, dunes, cliffs or under water; fuller in
+/// hollows, where rain gathers, and in patches from two hundred metres to a few, so that it has neither an edge nor a pattern. fall: metres down in a metre;
+/// low: how far the place lies under the land round it, metres.
+inline double sparse(const Wood& w, const Cover& c, Vec d, double R, double fall, double low) {
+    const double ground=std::clamp((c.soil+c.grass+.45*c.sand+.35*c.rock)/255.,0.,1.)*wood::smooth(.35,.08,std::max(c.snow,c.ice)/255.)*wood::smooth(120,40,c.wet)*wood::smooth(200,60,c.lava)*wood::smooth(.95,.45,fall);
+    if (ground<=0) return 0;
+    const double wide=wood::soft(d*(R/210),w.seed+7300), mid=wood::soft(d*(R/47),w.seed+7301), near=wood::soft(d*(R/11),w.seed+7302);
+    return w.scrub*ground*(.22+.78*wood::smooth(.30,.72,.45*wide+.35*mid+.20*near+std::clamp(low*.06,-.15,.25)+.15*c.grass/255.));
+}
+/// The same for every knot of a tile that Surface::fill() made with n steps.
+inline std::vector<double> sparse(const Wood& w, const Tile& tile, double R, int n, const std::vector<double>& high, const std::vector<Cover>& cover) {
+    const int row=n+3; const double knot=tile.side(R)/n; const int reach=std::max(1,int(std::lround(18/knot))); std::vector<double> thin(high.size());
+    for (int j=0;j<row;++j) for (int i=0;i<row;++i) {
+        const auto h=[&](int a, int b) { return high[std::size_t(std::clamp(b,0,row-1)*row+std::clamp(a,0,row-1))]; };
+        const double fall=std::hypot(h(i+1,j)-h(i-1,j),h(i,j+1)-h(i,j-1))/(2*knot), round=reach>4 ? h(i,j) : (h(i-reach,j)+h(i+reach,j)+h(i,j-reach)+h(i,j+reach))/4;
+        thin[std::size_t(j*row+i)]=sparse(w,cover[std::size_t(j*row+i)],tile.at(double(i-1)/n,double(j-1)/n),R,fall,round-h(i,j));
+    }
+    return thin;
+}
 /// What covers the floor of a wood has tiles of its own, about fifty metres wide: it is asked for near the eye alone. Always below the tiles of trees.
 inline int floorLevel(double radius, const Wood& w) { return std::clamp(std::max(int(std::lround(std::log2(radius*kPi/2/48))),woodLevel(radius,w)+1),3,26); }
 inline constexpr double kFloorGap=1.05;            // metres between places there
+inline constexpr double kSparseStand=.30;           // density of a stand (stands()) that stands for them
+inline constexpr double kLone=.10;                 // of the places for grown trees, on open land where it is fullest
 
 /// The trees whose places lie on a tile. `close`: with undergrowth, the thinned half and exact feet; else what is seen from afar. A tile of
 /// floorLevel() holds the plants of the floor and nothing else.
@@ -184,12 +208,14 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
         out.trees.push_back({float(foot.x),float(foot.y),float(foot.z),.41157f,float(t.wide/10),kindWith(t.kind,fallCode(rise(x),rise(z))),float(10+t.high),0});      // its size in metres, as a tree of a town has it (Forest.h, kStreet)
     }
     const bool meadow=w.lush>=.3 && close && tile.level>=floorLevel(R,w);       // its floor covers open grass as well
-    if (std::none_of(cover.begin(),cover.end(),[&](const Cover& c) { return c.trees>0 || (meadow && c.grass>0); })) return out;
+    if (std::none_of(cover.begin(),cover.end(),[&](const Cover& c) { return c.trees>0 || (meadow && c.grass>0) || w.scrub>0; })) return out;
     const auto at=[&](double u, double v, auto&& get) {
         const double x=u*n+1, y=v*n+1; const int i=std::min(int(x),n+1), j=std::min(int(y),n+1); const double fx=x-i, fy=y-j;
         const auto q=[&](int a, int b) { return double(get(std::size_t((j+b)*row+i+a))); };
         return mix(mix(q(0,0),q(1,0),fx),mix(q(0,1),q(1,1),fx),fy);
     };
+    // The plants of open land, at every knot.
+    const std::vector<double> thin=w.scrub>0 ? sparse(w,tile,R,n,high,cover) : std::vector<double>{};
     const Climate corner[4]={ground.climate(tile.at(0,0)),ground.climate(tile.at(1,0)),ground.climate(tile.at(0,1)),ground.climate(tile.at(1,1))};
     std::vector<double> shares(w.kinds.size());
     // Places fill their cells evenly, edge to edge: the lattice leaves no rows and no beat behind it.
@@ -217,10 +243,12 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
             if (round==2) {      // carpets of it and bare earth between them; it asks for a wood, not for how dense that is, and thins out where the wood ends
                 const Vec q=tile.at(p.u,p.v)*R; const double thick=smooth(.28,.60,.7*soft(q*(1/9.0),w.seed+5400)+.3*soft(q*(1/2.6),w.seed+5401)); keep=smooth(.02,.45,keep)*(w.lush+(1-w.lush)*thick)*(meadow ? .6 : 1);       // with grass between the clumps of a meadow, which are large
             }
+            const bool wild=keep<.12 && !thin.empty();                     // no wood here: what grows on open land; its trees stand alone, far from one another
+            if (wild) keep=std::max(keep,at(p.u,p.v,[&](std::size_t k) { return thin[k]; })*(round==0 ? kLone*(w.glade>0 ? gladed(w,tile.at(p.u,p.v),R) : 1) : round==1 ? .55 : round==2 ? .60 : 0));
             if (double(p.a)>=keep) continue;
             if (round==1) {                                                 // thickets with ways between them, not a sowing
                 const double thick=smooth(.36,.62,soft(tile.at(p.u,p.v)*(R/(w.crownM*2.3)),w.seed+5200));
-                if (p.a>=keep*(storeys ? .30+.70*thick : .12+.88*thick)) continue;
+                if (!wild && p.a>=keep*(storeys ? .30+.70*thick : .12+.88*thick)) continue;
             }
             bool room=true;                                                 // two trunks never share a root; the older number stands
             const double least=(round==3 ? .38 : .22)/lo;
@@ -255,11 +283,11 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
             s.fall=fallCode((ha*bz-hb*az)/det,(hb*ax-ha*bx)/det);
         }
         for (const auto& [p,d,keep,h,fall]:stand) {
-            if (h<ground.water(d,step)+kAshore) continue;                    // coarse cells reach over a shore
+            if (h<ground.water(d,step)+kAshore && ground.wade(d)<=0) continue;                    // coarse cells reach over a shore; the trees of a swamp stand in the water
             const Vec foot=d*(R+h)-out.middle, wide=d*(R/w.crownM);
             const double r=double(p.h&255)/255, own=double(hash(w.seed+5,int(p.h),1,2)>>8)/16777216;
             const auto blend=[&](double Climate::* m) { return mix(mix(corner[0].*m,corner[1].*m,p.u),mix(corner[2].*m,corner[3].*m,p.u),p.v); };
-            const Climate here{blend(&Climate::warmC),blend(&Climate::trees),blend(&Climate::broad)};
+            const Climate here{blend(&Climate::warmC),blend(&Climate::trees),blend(&Climate::broad),blend(&Climate::yearC),blend(&Climate::coldC)};
             int kind=0; double sum=0;                                       // kinds keep to patches of their own
             for (std::size_t k=0;k<shares.size();++k) {
                 const auto& q=w.kinds[k]; double s=w.share(q,here);
@@ -296,17 +324,21 @@ inline Grove stands(const Surface& ground, const Tile& tile, const Wood& w, int 
     };
     const auto height=[&](double u, double v) { return at(u,v,[&](std::size_t k) { return high[k]; }); };
     const double side=tile.side(R), step=std::min(gap/side,.9/n);
+    const std::vector<double> thin=w.scrub>0 ? sparse(w,tile,R,n,high,cover) : std::vector<double>{};
     for (auto j=std::int64_t(std::floor(tile.y*lo));double(j)<(tile.y+1)*lo;++j) for (auto i=std::int64_t(std::floor(tile.x*lo));double(i)<(tile.x+1)*lo;++i) {
         const std::uint32_t h=hash(w.seed+611+tile.face+(far ? 40 : 0),int(i),int(j),0), g=hash(w.seed+8219,int(h),int(i),int(j));
         const double u=(double(i)+double(h&65535)/65536)/lo-tile.x, v=(double(j)+double(h>>16)/65536)/lo-tile.y; if (u<0 || u>=1 || v<0 || v>=1) continue;
-        const Vec d=tile.at(u,v), up=d; double keep=at(u,v,[&](std::size_t k) { return cover[k].trees; })/255; if (w.glade>0 && keep>0) keep*=wood::gladed(w,d,R); if (keep<.12) continue;
-         const double top=height(u,v); if (top<ground.water(d,side/n)+kAshore) continue;
+        const Vec d=tile.at(u,v), up=d; double keep=at(u,v,[&](std::size_t k) { return cover[k].trees; })/255; if (w.glade>0 && keep>0) keep*=wood::gladed(w,d,R);
+        // The lone trees of open land: a few stands with several trees in place of many with hardly one.
+        if (keep<.12) { if (thin.empty()) continue; const double lone=at(u,v,[&](std::size_t k) { return thin[k]; })*kLone*(w.glade>0 ? wood::gladed(w,d,R) : 1); if (double(hash(w.seed+8221,int(g),1,0)>>8)/16777216>=lone/kSparseStand) continue; keep=kSparseStand; }
+
+         const double top=height(u,v); if (top<ground.water(d,side/n)+kAshore && ground.wade(d)<=0) continue;
         // The fall of the ground, from differences along the tile's own axes.
         const Vec a=tile.at(u+step,v)-tile.at(u-step,v), b=tile.at(u,v+step)-tile.at(u,v-step), x=flat(up), z=cross(up,x);
         const double ha=(height(u+step,v)-height(u-step,v))/R, hb=(height(u,v+step)-height(u,v-step))/R, ax=dot(a,x), az=dot(a,z), bx=dot(b,x), bz=dot(b,z), det=ax*bz-az*bx;
         const double gx=std::clamp((ha*bz-hb*az)/det,-1.45,1.45), gz=std::clamp((hb*ax-ha*bx)/det,-1.45,1.45);
         const auto blend=[&](double Climate::* m) { return mix(mix(corner[0].*m,corner[1].*m,u),mix(corner[2].*m,corner[3].*m,u),v); };
-        const Climate here{blend(&Climate::warmC),blend(&Climate::trees),blend(&Climate::broad)}; const Vec wide=d*(R/w.crownM);
+        const Climate here{blend(&Climate::warmC),blend(&Climate::trees),blend(&Climate::broad),blend(&Climate::yearC),blend(&Climate::coldC)}; const Vec wide=d*(R/w.crownM);
         double best=0, next=0; int one=-1, two=-1;
         for (std::size_t k=0;k<w.kinds.size();++k) { const auto& q=w.kinds[k]; if (q.bush || q.storey>0) continue; double s=w.share(q,here); if (s>0 && k) s*=3*smooth(.45,.75,soft(wide*(1/17.0),w.seed+3000+int(k)*11))+.12; if (s>best) { next=best; two=one; best=s; one=int(k); } else if (s>next) { next=s; two=int(k); } }
         if (one<0) continue;
