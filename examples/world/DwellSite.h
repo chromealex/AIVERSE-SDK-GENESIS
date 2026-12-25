@@ -4,7 +4,13 @@
 #include "Means.h"
 #include "ShelterSite.h"
 #include "../planet/Sites.h"
+#include "Mass.h"
+#include <fstream>
+#include <istream>
+#include <iterator>
 #include <memory>
+#include <string>
+#include <vector>
 
 namespace genesis::world {
 /// Prices of stuffs by what they have learnt, not by a table of ages. Limits as in cells::stuffs.
@@ -29,6 +35,18 @@ inline aiverse::genesis::dwell::Lives dwellLives(const ShelterSite& s, const Dwe
         // What a square metre of tended ground gives, W: between the steps of Choice.h (planted, bred), with the ground of a whole planet taken as a half of what is good.
         const double y=.002*dmath::exp(std::clamp(living-1,0.,3.)/3*dmath::log(15.))*std::max(.1,home->ground.grow); q.fieldM2=home->folk.foodW/y*(1-.7*m.gathered); return q; };
 }
+/// A house found cell by cell (src/Cells.h) and made a block of stuff (src/Mass.h), for a settlement to stand with: whose years it is, who sleeps in it and what it took.
+struct DwellMass { std::string file; double year=0, heads=1, hours=0, wide=0, deep=0, high=0, below=0, x=0, y=0; int kind=0; };      // x, y: the middle of what is built or dug, from that of the block; kind: 0 a house, else a bit of dwell::Need
+/// Lines of KIND YEAR HEADS HOURS FILE.mass. False: a file cannot be read, or nothing is built in it.
+inline bool dwellMasses(std::istream& in, std::vector<DwellMass>& o) {
+    DwellMass d; while (in>>d.kind>>d.year>>d.heads>>d.hours>>d.file) { std::ifstream f(d.file,std::ios::binary); const std::string all{std::istreambuf_iterator<char>(f),{}}; mass::Mass m; std::size_t at=0; if (!m.read(reinterpret_cast<const std::uint8_t*>(all.data()),all.size(),at)) return false;
+        double x0=1e9, x1=-1e9, y0=1e9, y1=-1e9; d.high=d.below=0; for (int k=0;k<m.nz;++k) for (int j=0;j<m.ny;++j) for (int i=0;i<m.nx;++i) { const auto c=m.get(i,j,k); if (!c.laid && !(c.stuff==0 && c.fill && m.z(k)<0)) continue; x0=std::min(x0,m.x(i)); x1=std::max(x1,m.x(i)); y0=std::min(y0,m.y(j)); y1=std::max(y1,m.y(j)); d.high=std::max(d.high,m.z(k)); d.below=std::max(d.below,-m.z(k)); }
+        if (x1<x0) return false; d.wide=x1-x0+m.cell; d.deep=y1-y0+m.cell; d.x=(x0+x1)/2; d.y=(y0+y1)/2; o.push_back(d); }
+    return !o.empty(); }
+/// The same people with these houses in place of those of src/Shelter.h: in every year the last one known by then, before the first the first.
+inline aiverse::genesis::dwell::Lives dwellWith(aiverse::genesis::dwell::Lives life, const std::vector<DwellMass>& all) {
+    return [life=std::move(life),&all](double year, double landHours) { auto q=life(year,landHours); int is=-1; for (std::size_t i=0;i<all.size();++i) if (!all[i].kind && (is<0 || (all[i].year<=year && all[i].year>=all[std::size_t(is)].year))) is=int(i); if (is<0) return q;
+        const auto& m=all[std::size_t(is)]; auto& h=q.house; h.wide=m.wide; h.deep=m.deep; h.high=std::max(.4,m.high); h.heads=std::max(1.,m.heads); h.hours=m.hours; h.storeys=1; h.mass=is; h.wallHours=std::max(.5,m.hours/std::max(2*(m.wide+m.deep)*h.high,1.)); return q; }; }
 /// A valley to try things in: a river with bends, a terrace, hills, a brook. seed: another one. Metres.
 struct Valley { unsigned seed=1; double rough=1;
     double wave(int k) const { return 6.2831853*aiverse::genesis::taste::detail::chance(seed,std::uint64_t(k)); }

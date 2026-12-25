@@ -56,6 +56,7 @@ Labels:
 | A people that weighs by itself what to build, and why it stops | `src/Choice.h`, `src/Weigh.h` | experimental | [choice.md](choice.md) *RU* |
 | Houses a people comes to by itself, from the first shelter to a town | `src/Shelter.h` | experimental | [shelter.md](shelter.md) *RU* |
 | Buildings without parts: matter put down and taken away cell by cell | `src/Cells.h` | experimental | [cells.md](cells.md) *RU* |
+| A settlement that grows by itself: places of houses, trodden ways, common places, a wall, fields | `src/Dwell.h` | experimental | [dwell.md](dwell.md) *RU* |
 | Six invented systems with life unlike the Earth's: floating grazers, groves that face a still sun, mirrored colonies | `examples/site/alien` | experimental | [alien-systems.md](alien-systems.md) *RU* |
 | Eola, an invented gas planet one can breathe on, and Verenitsa, the city that hangs in its clouds: walk the terraces, the market, the hall | `examples/world/Skytown.h` | experimental | [eola.md](eola.md) *RU* |
 | Planets of films built anew from what the film says: the black hole of Interstellar as the light of its system, waves as high as mountains | `examples/site/films`, `examples/world/Surge.h` | experimental | [film-planets.md](film-planets.md) *RU* |
