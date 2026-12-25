@@ -16,11 +16,15 @@ const cellsOf = async (blob, cut, wide, h) => { const one = cut && await cut(blo
 const PLATES = 128, decode = b => { const a = b * 2 / 255 - 1.00392; return Math.sign(a) * a * a * 7000; };      // code() of Epoch.h
 const halves = v => { const half = new Uint16Array(v.length), f = new Float32Array(1), n = new Int32Array(f.buffer); for (let i = 0; i < half.length; i++) { f[0] = v[i]; const x = n[0], e = (x >> 23 & 255) - 112; half[i] = e <= 0 ? 0 : x >> 16 & 0x8000 | e << 10 | x >> 13 & 1023; } return new Uint8Array(half.buffer); };
 
+// A planet put together on the page (examples/site/forge/past.js) has its maps made there: story.made in place of the files.
+const inflate = async b => new Uint8Array(await new Response(b.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
 // The plates of a planet (docs/planet-time.md): turns of every plate by age, the maps of drift.jpg, whose first half lies in the places of today.
 const drifts = base => { const all = Promise.all([fetch(base + 'evolution/drift.json').then(r => r.json()), file(base + 'evolution/drift.jpg'), exact(base + 'evolution/plates.png')]); all.catch(() => {}); return all; };
-async function plates(files, z, map, sheets, cut) {
-  const [d, sheet, names] = await files, [w, h] = d.cell, one = await cellsOf(sheet, cut, w * 3, h);
-  const W = names.width, H = names.height, rgba = pixels(names, W, H), id = new Uint8Array(W * H); for (let i = 0; i < id.length; i++) id[i] = rgba[i * 4]; map(4, W, H, id);
+async function plates(files, z, map, sheets, cut, made) {
+  let d, one, W, H, id;
+  if (made) { const p = made.drift; d = { now: made.now, cell: made.cell, plates: p.n, ages: p.ages, turns: p.turns, cells: made.cells }; one = async i => inflate(await made.map(i)); ({ w: W, h: H, at: id } = p.id); }
+  else { let sheet, names; [d, sheet, names] = await files; one = await cellsOf(sheet, cut, d.cell[0] * 3, d.cell[1]); W = names.width; H = names.height; const rgba = pixels(names, W, H); id = new Uint8Array(W * H); for (let i = 0; i < id.length; i++) id[i] = rgba[i * 4]; }
+  const [w, h] = d.cell; map(4, W, H, id);
   // Sheets of 2 x 2 degrees wherever the plate has any ground or has it two cells away: the shader tears the edge by less and cuts them to the plate.
   const S = 2, out = [], corner = (i, j, p) => { const a = (90 - j * S) * Math.PI / 180, o = (i * S - 180) * Math.PI / 180, c = Math.cos(a); out.push(c * Math.cos(o), Math.sin(a), -c * Math.sin(o), p); };
   const list = []; for (let j = 0; j < 180 / S; j++) for (let i = 0; i < 360 / S; i++) {
@@ -57,15 +61,15 @@ async function open(story, base, tell, lay, spread, spin, cut) {
   const send = s => later('numbers', () => tell(s)), map = (k, w, h, b) => { const c = live ? b : b.slice(); return later('map' + k, () => lay(k, w, h, c)); };
   const sheets = spread && ((b, n) => later('sheets', () => spread(b, n))), turns = spin && ((q, n, fine) => { const c = live ? q : q.slice(); return later('turns', () => spin(c, n, fine)); });
   // All files at once: one after another they took a quarter of a minute. The maps of still continents are not needed beside those that move.
-  const d = story.data, [w, h] = d.cell, moves = d.drift && sheets ? drifts(base) : null, globe = await (await fetch(base + 'globe/globe.json')).json(), measured = globe.color === 'measured';
-  const [sheet, ground, colour, raw] = await Promise.all([moves ? null : file(base + 'evolution/maps.jpg'), picture(base + 'globe/ground.jpg'), measured ? picture(base + 'globe/color.jpg') : null, fetch(base + 'globe/height.bin').then(r => r.blob())]);
-  const z = await GenesisTime.heights(raw), drift = moves ? await plates(moves, z, map, sheets, cut) : null, one = drift ? drift.one : await cellsOf(sheet, cut, w * 2, h);
+  const made = story.made, d = story.data, [w, h] = d.cell, moves = d.drift && sheets ? made ? true : drifts(base) : null, at = made ? n => made.files[n] : n => base + 'globe/' + n, today = made ? made.info : await (await fetch(at('globe.json'))).json(), measured = !made && today.color === 'measured';
+  const [sheet, ground, colour, raw] = await Promise.all([moves || made ? null : file(base + 'evolution/maps.jpg'), picture(at('ground.jpg')), measured ? picture(at('color.jpg')) : null, file(at('height.bin'))]);
+  const z = await GenesisTime.heights(raw), drift = moves ? await plates(moves, z, map, sheets, cut, made && { ...made, now: d.nowGyr, cell: d.cell }) : null, one = drift ? drift.one : made ? async i => inflate(await made.map(i)) : await cellsOf(sheet, cut, w * 2, h);
   if (!drift) { if (sheets) sheets(null, 0); map(0, z.w, z.h, halves(z.v)); }
   const W = Math.min(2048, (colour || ground).width), tone = new Uint8Array(W * W / 2);      // the lightness of the ground alone is kept, for then.js
   { const of = pixels(ground, W, W / 2), rgb = colour ? pixels(colour, W, W / 2) : of; for (let i = 0; i < tone.length; i++) rgb[i * 4 + 3] = tone[i] = of[i * 4 + 2]; map(3, W, W / 2, rgb); }
   // Cells already open are given at once, others are a promise: go() then waits for them, and what is shown stands meanwhile.
   const cells = new Map(), cell = i => { if (!cells.has(i)) { if (cells.size > 5) cells.delete(cells.keys().next().value); const p = one(i).then(v => { if (cells.get(i) === p) cells.set(i, v); return v; }, e => { if (cells.get(i) === p) cells.delete(i); throw e; }); cells.set(i, p); } return cells.get(i); };
-  const now = new Float32Array(w * h * 8), a = new Uint8Array(w * h * 4), b = new Uint8Array(w * h * 4); let want = null, shown = null, goal = null, late = 0, turn = 0, settled = true, aim = 0, stands = null;
+  const now = new Float32Array(w * h * 8), a = new Uint8Array(w * h * 4), b = new Uint8Array(w * h * 4); let want = null, shown = null, goal = null, late = 0, turn = 0, settled = true, aim = 0, stands = null, mean = 0;      // mean: 1, other maps stand in for those on their way; 2, and all that can move meanwhile has come to rest
   // Eight channels of the two maps and where they lie in a cell: panel, colour.
   const WHERE = drift ? [[0, 0], [0, 1], [0, 2], [2, 0], [1, 0], [1, 1], [1, 2], [2, 1]] : [[0, 0], [0, 1], [0, 2], null, [1, 0], [1, 1], [1, 2], null], wide = drift ? 3 : 2;
   const numbers = s => {
@@ -81,14 +85,26 @@ async function open(story, base, tell, lay, spread, spin, cut) {
   const dry = !story.at(d.nowGyr).wet, photo = s => (dry ? 1 - s.wet : 1) * (d.id === 'venus' ? 1 - smooth(.3, 1, d.nowGyr - s.t) : 1);
   const LOG = new Set([26, 27]), STEP = new Set([31, 39]);
   return {
-    base,
+    base, made,
     /// May one go down to the ground of this moment? Not while it melts, grows, or lies under a deck of sulphur clouds; age.js draws those from afar.
     get solid() { return !!want && want[3] > .995 && want[7] < .02 && want[11] < .02 && want[21] < .01 && want[24] < .01 && want[25] < .01; },
     get why() { return !want ? 'soon' : want[7] >= .02 ? 'melt' : want[3] <= .995 || want[24] >= .01 ? 'grow' : want[11] >= .02 ? 'steam' : want[21] >= .01 ? 'cloud' : 'melt'; },
     get settled() { return settled; }, get t() { return aim; },
     /// The moment as shown, for then.js: the maps of the cell and what they are laid on.
-    parts: () => ({ id: d.id, nowGyr: d.nowGyr, state: story.at(aim), globe, cell: [w, h], now: now.slice(), z, tone: { w: W, h: W / 2, at: tone }, air: [...want.slice(32, 39)], photo: want[22],
+    parts: () => ({ id: d.id, nowGyr: d.nowGyr, state: story.at(aim), globe: made ? made.ground(aim) : today, cell: [w, h], now: now.slice(), z, tone: { w: W, h: W / 2, at: tone }, air: [...want.slice(32, 39)], photo: want[22],
       drift: drift && { plates: drift.d.plates, id: drift.id, fine: drift.small, turns: drift.turns(aim), share: drift.fine(aim) } }),
+    /// Who stands on a plate goes with it: the place {lat, lon, heading} he comes to between two ages. Over the sea he stays where he is.
+    carry(s, from, to) {
+      if (!drift || from === to) return s; const A = drift.turns(from), B = drift.turns(to), { w, h, at } = drift.id, R = Math.PI / 180, la = s.lat * R, lo = s.lon * R, k = (s.heading || 0) * R;
+      const n = [Math.cos(la) * Math.cos(lo), Math.sin(la), -Math.cos(la) * Math.sin(lo)], north = [-Math.sin(la) * Math.cos(lo), Math.cos(la), Math.sin(la) * Math.sin(lo)], east = [-Math.sin(lo), 0, -Math.cos(lo)], look = north.map((v, i) => v * Math.cos(k) + east[i] * Math.sin(k));
+      const spin = (q, p, [x, y, z], back) => { const o = p * 4, m = back ? -1 : 1, a = q[o] * m, b = q[o + 1] * m, c = q[o + 2] * m, r = q[o + 3], tx = b * z - c * y + r * x, ty = c * x - a * z + r * y, tz = a * y - b * x + r * z; return [x + 2 * (b * tz - c * ty), y + 2 * (c * tx - a * tz), z + 2 * (a * ty - b * tx)]; };
+      for (let p = drift.d.plates - 1; p >= 0; p--) {
+        const m = spin(A, p, n, true), y = Math.min(h - 1, Math.floor(Math.acos(clamp(m[1], -1, 1)) / Math.PI * h)), x = Math.min(w - 1, Math.floor((Math.atan2(-m[2], m[0]) / (2 * Math.PI) + .5) * w)); if (at[y * w + x] !== p) continue;
+        const u = spin(B, p, m), v = spin(B, p, spin(A, p, look, true)), a = Math.asin(clamp(u[1], -1, 1)), o = Math.atan2(-u[2], u[0]), up = -v[0] * Math.sin(a) * Math.cos(o) + v[1] * Math.cos(a) + v[2] * Math.sin(a) * Math.sin(o), side = -v[0] * Math.sin(o) - v[2] * Math.cos(o);
+        return { ...s, lat: a / R, lon: o / R, heading: (Math.atan2(side, up) / R + 360) % 360 };
+      }
+      return s;
+    },
     /// Where the plates are at this moment, for bygone.js.
     get plates() { return { id: d.id, nowGyr: d.nowGyr, state: { t: aim }, drift: drift && { plates: drift.d.plates, id: drift.id, turns: drift.turns(aim) } }; },
     begin() { if (live) return; live = true; for (const [k, f] of kept) if (!f() && k === 'sheets' && drift) console.warn('world: the sheets of the plates were refused: continents stand still'); kept.clear(); },
@@ -97,11 +113,13 @@ async function open(story, base, tell, lay, spread, spin, cut) {
       const s = story.at(t); want = numbers(s); aim = t; settled = false;
       let to; if (drift) { const [i, k] = drift.find(drift.d.cells, t); to = [cell(i), cell(i + 1), k]; } else to = [cell(d.frames[s.i].map), cell(d.frames[s.j].map), s.k];
       const my = ++turn; late = 0; if (!to[0].then && !to[1].then) { goal = to; return; }
-      late = my; return Promise.all(to.slice(0, 2)).then(([a, b]) => { if (my !== turn) return; goal = [a, b, to[2]]; late = 0; }, e => { if (my === turn) { late = 0; settled = true; } throw e; });
+      // Maps of a made planet take seconds: meanwhile the plates go on under the nearest ones that are open.
+      late = my; const open = made && shown && [...cells].filter(c => !c[1].then).map(([i, v]) => [Math.abs(made.cells[i] - t), v]).sort((a, b) => a[0] - b[0])[0]; if (open) { goal = [open[1], open[1], 0]; } mean = open ? 1 : 0;
+      return Promise.all(to.slice(0, 2)).then(([a, b]) => { if (my !== turn) return; if (made) want = numbers(story.at(t)); goal = [a, b, to[2]]; late = mean = 0; settled = false; }, e => { if (my === turn) { late = 0; settled = true; } throw e; });
     },
     /// Once a frame; dt: seconds. False: nothing moves any more.
     step(dt) {
-      if (settled) return false; if (late) return true;
+      if (settled) return false; if (late && mean !== 1) return true;
       const k = calm.matches || !shown ? 1 : 1 - Math.exp(-dt / .22), [p, q, m] = goal; let far = 0;
       if (!shown) shown = want.slice(); else for (let i = 0; i < 40; i++) { const x = STEP.has(i) ? want[i] : LOG.has(i) ? Math.exp(lerp(Math.log(shown[i]), Math.log(want[i]), k)) : lerp(shown[i], want[i], k); far = Math.max(far, Math.abs(x - want[i]) / Math.max(Math.abs(want[i]), .3)); shown[i] = x; }
       if (drift && stands != null) far = Math.max(far, Math.abs(aim - stands));
@@ -110,7 +128,7 @@ async function open(story, base, tell, lay, spread, spin, cut) {
       WHERE.forEach((at, c) => { if (!at) return; const out = c < 4 ? a : b, [panel, colour] = at;
         for (let r = 0, j = 0; r < h; r++) for (let x = 0, i = (r * w * wide + panel * w) * 4 + colour; x < w; x++, i += 4, j++) { const o = j * 8 + c, none = drift && c === 3 && (p[i] < 8 || q[i] < 8), v = now[o] += ((none ? m < .5 ? p[i] : q[i] : p[i] + (q[i] - p[i]) * m) - now[o]) * end; out[j * 4 + c % 4] = v + .5; } });
       if (drift) { stands = stands == null || end === 1 ? aim : lerp(stands, aim, end); turns(new Uint8Array(drift.turns(stands).buffer), drift.d.plates, drift.fine(stands)); }
-      send(shown); map(1, w, h, a); map(2, w, h, b); settled = end === 1; return true;
+      send(shown); map(1, w, h, a); map(2, w, h, b); settled = end === 1 && !late; if (end === 1 && late) mean = 2; return true;
     }
   };
 }
