@@ -9,7 +9,7 @@
 // on posts; wind presses a house low; a heavy planet makes walls thick at the foot, spans short and storeys few. The size of doors, steps and storeys is that of the
 // bodies. What the seed of the people decides: the shape of its plans and openings, the bend of its roofs, its paints and what stands on a ridge. These stay from the
 // first hut to the last tower, so a town is known by them in every age.
-#include "../../src/Mass.h"
+#include "../../src/Raised.h"
 #include "../../src/Fabric.h"
 #include "../planet/Tile.h"
 #include <algorithm>
@@ -108,7 +108,7 @@ struct District { std::uint64_t id=0; std::uint32_t number=0; enum class Use : s
 struct Work { double x=0, y=0, turn=0, from=-1e9, to=1e9; int mass=0; };
 /// What a town lays on its walls (AbodeTaste.h, src/Taste.h): numbers of the motif and of that of the strip, metres of one repeat, how much of the wall it takes, metres it stands out, paints. cover 0: bare walls.
 struct Ornament { int motif=0, border=0, layers=1, colours=0, whole=0; float unit=.6f, cover=0, relief=0, gloss=0; std::array<std::array<float,3>,3> dye{}; };
-struct Town { std::uint64_t id=0; planet::Vec up{0,1,0}; double radius=200, population=100, power=0; Material material=Material::Wood; Era era=Era::Farm; unsigned seed=1; std::uint64_t version=0; std::array<double,9> since{}; std::vector<Plot> plots; std::vector<Way> ways; std::vector<Fence> walls; std::vector<District> districts; double whole=0; std::vector<mass::Mass> masses; std::vector<Work> works; Ornament dress; };      // works: with any of them nothing is built on the plots;      // whole: metres to which the one city over all the land is built round it, AbodeWhole.h
+struct Town { std::uint64_t id=0; planet::Vec up{0,1,0}; double radius=200, population=100, power=0; Material material=Material::Wood; Era era=Era::Farm; unsigned seed=1; std::uint64_t version=0; std::array<double,9> since{}; std::vector<Plot> plots; std::vector<Way> ways; std::vector<Fence> walls; std::vector<District> districts; double whole=0; std::vector<mass::Mass> masses; std::vector<mass::Raised> raised; std::vector<Work> works; Ornament dress; };      // works: with any of them nothing is built on the plots;      // whole: metres to which the one city over all the land is built round it, AbodeWhole.h
          // since: the years in which the ages of AbodePlan.h came; those to come lie far ahead
 /// A house that is gone leaves nothing to see where another was put on its place since.
 inline bool buried(const Town& t, std::size_t which, double year) {
