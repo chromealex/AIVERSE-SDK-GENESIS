@@ -1140,6 +1140,9 @@ add_test(NAME footprint COMMAND footprint)
 # Collectors round a star, up to a Dyson sphere: what they give and cost, how they grow, what the planets see (src/StarSwarm.h).
 add_executable(star_swarm tests/StarSwarm.cpp)
 add_test(NAME star_swarm COMMAND star_swarm)
+# What a people hangs there, found by weight, light, heat and matter: no shape is named (src/StarWork.h).
+add_executable(star_work tests/StarWork.cpp)
+add_test(NAME star_work COMMAND star_work)
 # The camp on Edmunds and the life that spreads from it (docs/film-planets.md).
 add_executable(world_settlement examples/world/settlement_check.cpp)
 target_include_directories(world_settlement PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
