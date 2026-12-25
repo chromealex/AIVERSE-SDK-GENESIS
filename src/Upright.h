@@ -51,7 +51,7 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
     const double dim=o.dim=std::max(ramp(4300,3200,starK),ramp(.55,.15,double(e.light_permille)/1000)), uv=o.uv=unit((starK-4200)/2400)*(1-.45*wet)*(1-dim), thin=ramp(1.0,.55,airKg/1.2), dense=ramp(1.4,2.6,airKg/1.2);
 
     // ---- the lives that pay here
-    Life& l=o.life; { double* v[]{&l.run,&l.climb,&l.swim,&l.dig,&l.browse,&l.fly}; const double pays[]{.90*(1-.85*wet)*(1-.45*dry)*(1-heavy)*(1-.35*cold),wet*(.35+1.15*light)*(1-heavy),.78*wet+.40*ramp(.6,.95,sea),.72*dry+.80*cold+.60*heavy,1.15*light*(1-.55*wet)*(1-.55*dry),o.hover.pays ? 1.7 : 0.}; double top=1e-6; for (int i=0;i<6;++i) { *v[i]=std::max(0.,pays[i]+.12)*roll(.35,1.45); top=std::max(top,*v[i]); } for (double* k:v) *k=std::pow(*k/top,2.2); l.night=std::max(unit(dim*roll(.42,1.08)),roll(0,1)<.16 ? roll(.4,.8) : 0.); }
+    Life& l=o.life; { double* v[]{&l.run,&l.climb,&l.swim,&l.dig,&l.browse,&l.fly}; const double pays[]{.90*(1-.85*wet)*(1-.45*dry)*(1-heavy)*(1-.35*cold),wet*(.35+1.15*light)*(1-heavy),.78*wet+.40*ramp(.6,.95,sea),.72*dry+.80*cold+.60*heavy,1.15*light*(1-.55*wet)*(1-.55*dry),o.hover.pays ? 1.7 : 0.}; double top=1e-6; for (int i=0;i<6;++i) { *v[i]=std::max(0.,pays[i]+.12)*roll(.35,1.45); top=std::max(top,*v[i]); } for (double* k:v) *k=std::pow(*k/top,2.2); l.night=std::max({unit(dim*roll(.42,1.08)),roll(0,1)<.16 ? roll(.4,.8) : 0.}); }
     if (kin) { const double night=l.night; l=*kin; l.night=std::max(night,kin->night); }
     const double run=l.run, climb=l.climb, swim=l.swim, dig=l.dig, browse=l.browse, fly=l.fly>.99 ? 1 : 0, night=l.night;
 
