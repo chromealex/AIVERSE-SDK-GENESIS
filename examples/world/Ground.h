@@ -617,6 +617,7 @@ void main() {
         bool folded=false;      // of a body that hangs over itself: a place of the ball is no direction from its middle, what lies in a direction is found by a ray
         mutable std::vector<float> balls;       // round every four by four quads: middle and reach, for rays; made when first asked for
         bool ready=false, stale=false;      // stale: shown until the same tile comes anew
+        double due=-1, later=-1;            // the new one is not to be seen before; the one after that
         std::uint32_t made=0;   // how many times its mesh has been built
         std::uint32_t shown=0; int parts=0; float fade=0; double end=1e30, raised=0, put=0;      // the picture it was last drawn in, which quarters of it, how much of Knot::was it had then, and how much higher it was put, and when: for drawn()
         int had=0; float faded=0; double lifted=0; bool moved=false, dirty=false;      // of the picture before that: the quarters of it, fade and raised; Knot::was is not zero; the card does not know it yet
@@ -977,7 +978,7 @@ void main() {
     bool thrifty=false;                                // a phone: a tile beside the picture ages like any other out of it, also when its sisters are drawn
     std::size_t loaded=0;                              // tiles that are here, as of the last sweep of trim()
     static_assert(kMesh==40 && kGrid==120,"the shaders of the ground know these numbers");
-    void begin(double seconds) { now=seconds; wishes.clear(); calm_=have>=wanted; wanted=have=0; }
+    void begin(double seconds) { now=seconds; wishes.clear(); calm_=have>=wanted; wanted=have=0; gather(); }
 
     // A picture of a tile with its smaller ones. The card of a phone draws those one after another, twenty-odd passes for every tile that comes, and a
     // landing took 200 ms a picture between 100 and 10 km; averaged here they are only copied.
@@ -1005,7 +1006,7 @@ void main() {
     void take(gfx::Device& dev, const Key& key, const Sheet& s, double radius=0) {
         auto& n=nodes[key]; ++epoch;
         bury(dev); beside_=false; twin_=n.ready && !n.stale && (!n.draft || n.next); if (twin_) return;
-        if (n.ready && !n.stale && n.tile.side(planet::length(n.centre))/kGrid<=kDraft) { n.next=std::make_unique<Node>(); beside_=true; n.asked=-1; build(dev,*n.next,key,s,radius); if (!n.next->ready) { free(dev,*n.next); n.next.reset(); } came_.push_back(key); return; }
+        const bool timed=n.ready && n.stale && n.due>=0 && !n.folded; if (timed || (n.ready && !n.stale && n.tile.side(planet::length(n.centre))/kGrid<=kDraft)) { if (n.next) graves_.push_back(std::move(*n.next)); n.next=std::make_unique<Node>(); beside_=true; n.asked=-1; if (timed) n.stale=false; build(dev,*n.next,key,s,radius); if (!n.next->ready) { free(dev,*n.next); n.next.reset(); } came_.push_back(key); return; }
         const bool again=n.ready; n.draft=false; ++n.made; if (again) { free(dev,n); n.stale=false; }
         build(dev,n,key,s,radius); if (!again) n.born=born_=now; n.seen=now; came_.push_back(key);
     }
@@ -1044,7 +1045,7 @@ void main() {
     }
     /// The tile in full takes the place of its draft. What it leaves is let go at the next chance: there is no device at hand here.
     void swap(Node& n) {
-        auto full=std::move(n.next); full->asked=n.asked; full->stale=n.stale; full->born=n.born; full->seen=n.seen; full->opened=n.opened; full->made=n.made+1; full->shown=n.shown; full->parts=n.parts; full->end=n.end; full->split=n.split;
+        auto full=std::move(n.next); full->asked=n.asked; full->stale=n.stale; full->born=n.born; full->seen=n.seen; full->opened=n.opened; full->made=n.made+1; full->shown=n.shown; full->parts=n.parts; full->end=n.end; full->split=n.split; full->due=n.later;
         // Both have the same knots: the new one starts where the draft stood.
         if (n.shown && !n.folded && n.shown==before_) {
             for (int i=0;i<(kMesh+1)*(kMesh+1);++i) {
@@ -1138,9 +1139,18 @@ void main() {
         }
     }
     /// The same for all that is drawn within `metres` of a place.
-    void renewRound(int body, Vec dir, double R, double metres, double coarsest) {
-        for (auto& [k,n]:nodes) if (k.body==body && n.ready && k.level>0) if (const planet::Tile t{k.face,k.level,k.x,k.y}; t.side(R)/kGrid<=coarsest && planet::length(t.at(.5,.5)-dir)*R<metres+t.side(R)*.8) { n.stale=true; n.asked=-1; }
+    /// after: seconds until it is to be seen, all of it at once; below zero: each tile as it comes.
+    void renewRound(int body, Vec dir, double R, double metres, double coarsest, double after=-1) {
+        if (after>=0) dues_.push_back({now+after,true});
+        for (auto& [k,n]:nodes) if (k.body==body && n.ready && k.level>0) if (const planet::Tile t{k.face,k.level,k.x,k.y}; t.side(R)/kGrid<=coarsest && planet::length(t.at(.5,.5)-dir)*R<metres+t.side(R)*.8) { n.stale=true; n.asked=-1; (n.next && n.due>now ? n.later : n.due)=after<0 ? -1 : now+after; }
     }
+    /// Tiles that show one change of the ground come together, or it would gape between them; who is late by a third of a second is not waited for.
+    bool comes(const Node& n) const { if (n.due<0) return true; if (now<n.due) return false; for (const auto& d:dues_) if (d.at==n.due) return !d.waits || now>d.at+.33; return true; }
+    void gather() {
+        if (dues_.empty()) return; std::erase_if(dues_,[&](const Due& d) { return now>d.at+2; }); for (auto& d:dues_) d.waits=false;
+        for (const auto& [_,n]:nodes) if (n.ready && n.stale && n.due>=0 && !n.next && now-n.seen<.5) for (auto& d:dues_) if (d.at==n.due) d.waits=true;
+    }
+    struct Due { double at=0; bool waits=false; }; std::vector<Due> dues_;
     bool has(int body) const { for (int f=0;f<6;++f) { const auto i=nodes.find({body,f,0,0,0}); if (i==nodes.end() || !i->second.ready) return false; } return true; }
     /// The six faces of a body that is not in the picture yet: where a flight goes.
     void expect(int body) {
@@ -1536,7 +1546,7 @@ public:
         const auto walk=[&](auto&& self, const Key& k) -> void {
             auto& n=nodes[k]; if (!thrifty || !n.ready) n.seen=now;
             if (!n.ready) return;
-            if (n.next && !rough) swap(n);
+            if (n.next && !rough && comes(n)) swap(n);
             if (n.stale && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,1e7});
             if (k.level>0 && gone(n)) return;
             n.seen=now; const double d=away(n);
@@ -1571,7 +1581,7 @@ public:
                     const Key q{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)};
                     auto& in=nodes[q];
                     // One that may be in the picture after all: until its own heights are here the quarter of this one stands in for it.
-                    if (in.next && !rough) swap(in);
+                    if (in.next && !rough && comes(in)) swap(in);
                     if (in.ready && gone(in)) { if (unsure(q,in,[&] { return gone(in); }) && (rough || !n.draft) && seenQuarter(n,c)) show(n,k,c); continue; }
                     if (in.ready && (all || in.split==before || stands(stands,q,in,rough))) self(self,q); else if (seenQuarter(n,c)) { show(n,k,c); if (!rough) full(k,n,d,false); }
                 }

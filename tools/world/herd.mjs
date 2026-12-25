@@ -2,7 +2,7 @@
 //   npm i meshoptimizer sharp; node tools/world/herd.mjs [--apart] OUT zebra.glb elephant.glb ...
 // The far copies keep skin and bones: meshes near, middle (about a third), far (1400 triangles, legs still whole) and mark (300, for a few pixels).
 // --apart, for the animals of planets: NAME.glb.gz without pictures, and NAME.webp (colour), NAME.n.webp, NAME.m.webp, which the browser
-// unpacks beside the page. Numbers are rounded to what the eye can see, so they pack twice as well.
+// unpacks beside the page. --large: pictures of 4096, for a lens at a metre. Numbers are rounded to what the eye can see, so they pack twice as well.
 // AIVERSE reads neither WebP nor packed geometry, so the file is plain glTF; the server's gzip packs the numbers.
 import {readFileSync,writeFileSync,copyFileSync,existsSync,mkdirSync} from 'node:fs';
 import {basename,resolve} from 'node:path';
@@ -13,7 +13,7 @@ const need=createRequire(resolve('package.json')), sharp=need('sharp');
 const {MeshoptSimplifier:meshopt}=await import(pathToFileURL(need.resolve('meshoptimizer')));
 await meshopt.ready;
 const KIND={5126:Float32Array,5125:Uint32Array,5123:Uint16Array,5121:Uint8Array}, WIDE={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};
-const apart=process.argv.includes('--apart'), [out,...files]=process.argv.slice(2).filter(a=>a!=='--apart'); mkdirSync(out,{recursive:true});
+const apart=process.argv.includes('--apart'), large=process.argv.includes('--large'), [out,...files]=process.argv.slice(2).filter(a=>!a.startsWith('--')); mkdirSync(out,{recursive:true});
 
 for(const file of files){
   const raw=readFileSync(file), size=raw.readUInt32LE(12), j=JSON.parse(raw.toString('utf8',20,20+size)), bin=raw.subarray(28+size);
@@ -56,7 +56,7 @@ for(const file of files){
   for(let i=1;i<meshes.length;i++){j.nodes.push({...j.nodes[body],name:meshes[i].name,mesh:i}); for(const s of j.scenes) if(s.nodes.includes(body)) s.nodes.push(j.nodes.length-1);
     for(const n of j.nodes) if(n.children?.includes(body)) n.children.push(j.nodes.length-1);}
   const images=[]; for(const p of j.images){const v=j.bufferViews[p.bufferView], b=bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength);
-    if(apart){const which={colour:'',normal:'.n',orm:'.m'}[p.name], size=p.name==='orm'?512:p.name==='normal'?1536:2048; const w=await sharp(b).removeAlpha().resize(size,null,{withoutEnlargement:true}).webp({quality:p.name==='normal'?80:82,smartSubsample:true,effort:6}).toBuffer(); writeFileSync(`${out}/${basename(file,'.glb')}${which}.webp`,w); told.push(`${p.name} ${w.length>>10} KB`); continue;}
+    if(apart){const which={colour:'',normal:'.n',orm:'.m'}[p.name], size=large?(p.name==='orm'?1024:4096):p.name==='orm'?512:p.name==='normal'?1536:2048; const w=await sharp(b).removeAlpha().resize(size,null,{withoutEnlargement:true}).webp({quality:p.name==='normal'?80:82,smartSubsample:true,effort:6}).toBuffer(); writeFileSync(`${out}/${basename(file,'.glb')}${which}.webp`,w); told.push(`${p.name} ${w.length>>10} KB`); continue;}
     const jpg=await sharp(b).removeAlpha().resize(p.name==='orm'?1024:2048).jpeg({quality:p.name==='normal'?84:86,chromaSubsampling:p.name==='colour'?'4:2:0':'4:4:4',mozjpeg:true}).toBuffer(); images.push({name:p.name,mimeType:'image/jpeg',bufferView:view(jpg)}); told.push(`${p.name} ${jpg.length>>10} KB`);}
   if(apart){delete j.images;delete j.textures;delete j.samplers;for(const m of j.materials){delete m.normalTexture;delete m.occlusionTexture;const q=m.pbrMetallicRoughness;if(q){delete q.baseColorTexture;delete q.metallicRoughnessTexture;}}} else j.images=images; j.accessors=accessors; j.bufferViews=views; const pad=(4-length%4)%4; if(pad){parts.push(Buffer.alloc(pad));length+=pad;} j.buffers=[{byteLength:length}];
   let text=Buffer.from(JSON.stringify(j)); text=Buffer.concat([text,Buffer.alloc((4-text.length%4)%4,32)]);
