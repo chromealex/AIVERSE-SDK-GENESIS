@@ -70,6 +70,7 @@ const PLACES = {
   'река': { system: 'films#0', go: { body: 'film-edmunds', lat: -14.5254, lon: 62.0339, distance: 60, tilt: 75 } },
   'фильм: паутина галактик': { at: 100 }, 'фильм: рождение планет': { born: 9 },
   // Only when --only names them.
+  'лес Мороси': { extra: true, system: 'alien#6', go: { body: 'life-moros', lat: 13.406139, lon: -.565266, distance: 80, tilt: 80 } },
   // Among the trunks of a forest; turf from 30 and 10 centimetres, looking down at 45 degrees.
   'стволы Велоры': { extra: true, system: 'bench#0', go: { body: 'my-p2', lat: 2, lon: 100, distance: 8, tilt: 84, heading: 60 } },
   'дёрн 30 см': { extra: true, system: 'bench#0', go: { body: 'my-p2', lat: -31.459699, lon: 122.589501, distance: .42, tilt: 45 } }, 'дёрн 10 см': { extra: true, system: 'bench#0', go: { body: 'my-p2', lat: -31.459699, lon: 122.589501, distance: .14, tilt: 45 } },
@@ -121,7 +122,9 @@ const before = () => {
   B.nudge = () => window.view.turn(.01, 0);
   B.settle = async (limit, ready) => {
     const v = window.view, a = true_(); let calm = 0, last = a; B.free = !B.soft; B.skip = B.soft;
-    const until = async () => { for (calm = 0; true_() - a < limit;) { B.nudge(); if (B.soft) { run(page()); done(); await wait(v.memory().jobs.some(n => n > 0) ? 60 : 10); } else await wait(100); const s = v.state(); if (!s.flying && (!ready || ready()) && (v.cosmic || s.share >= .98) && !v.building) { if (!calm++) last = true_(); if (calm > 5) break; } else calm = 0; } };
+    // A forest takes the pictures of its far trees one form a picture: what still waits is waited for, unless nothing has moved for forty seconds.
+    let said = null, since = 0; const still = () => { const w = v.cosmic ? '' : v.waits(); if (w !== said) { said = w; since = true_(); } return !w || true_() - since > 40000; };
+    const until = async () => { for (calm = 0; true_() - a < limit;) { B.nudge(); if (B.soft) { run(page()); done(); await wait(v.memory().jobs.some(n => n > 0) ? 60 : 10); } else await wait(100); const s = v.state(); if (!s.flying && (!ready || ready()) && (v.cosmic || s.share >= .98) && !v.building && still()) { if (!calm++) last = true_(); if (calm > 5) break; } else calm = 0; } };
     // Trees and grass come piece by piece after the ground: it is ready when two dozens of pictures one after another draw as much.
     const much = async () => { const was = B.corners, f = v.state().frames; while (v.state().frames < f + 12 && true_() - a < limit) { B.nudge(); if (B.soft) { run(page()); done(); } await wait(5); } return (B.corners - was) / Math.max(v.state().frames - f, 1); };
     await until(); for (let was = await much(), i = 0; i < 30 && true_() - a < limit; i++) { await wait(200); const now = await much(), same = Math.abs(now - was) <= was * .01; was = now; if (same) break; last = true_(); }
