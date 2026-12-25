@@ -41,8 +41,8 @@ inline constexpr const char* kFreshGlsl=R"(
 #if defined(WET)&&!defined(VOID)
 // Of a lake at the foot of hills and of a slow river alike: red goes first, and the silt of the mountains gives back a little green.
 const vec3 kFreshLost=vec3(0.46,0.17,0.23),kFreshOwn=vec3(0.013,0.034,0.031),kFreshDeep=vec3(0.006,0.021,0.034),kFreshSilt=vec3(0.115,0.092,0.052);      // silt: of water as brown as in a flood; the last where the silt has sunk, in a deep lake
-// That of a bog (planet/Marsh.h), known tile by tile and so only where it is shallow and still, is brown tea: blue is gone within a hand, red goes on for a metre and a half.
-const vec3 kPeatLost=vec3(0.75,1.70,3.60),kPeatOwn=vec3(0.016,0.0085,0.0034);
+// That of a bog (planet/Marsh.h), known tile by tile and so only where it is shallow and still, is brown tea: blue goes first, a little of the red and green stays for a metre.
+const vec3 kPeatLost=vec3(0.80,1.15,1.95),kPeatOwn=vec3(0.0135,0.0100,0.0052);
 #if !defined(ICE_LEAN)||defined(NEAR)
 // at: from the lattice of 64 m, axes of the body; way: metres a second there; swift: 0 still .. 1; px: metres of a pixel. xyz: the slope, still with its part along the upright; w: noise for the foam.
 // lost: the square of the slopes too fine to be drawn.

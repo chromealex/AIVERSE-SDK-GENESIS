@@ -2119,7 +2119,7 @@ public:
     /// peat: how much of a bog is round it, 0..1 (planet/Marsh.h): tea, clear for two metres.
     static WaterAt brown(double deep, double murk, double peat=0) {
         const double k=planet_smooth((deep-4)/12), m=1-std::exp(-3*murk); const auto to=[&](double a, double b) { return float(a+(b-a)*m); };
-        WaterAt w{planet::Turbid::sight(6.5+19.5*k,murk),{to(.020-.008*k,.115),to(.046-.012*k,.092),to(.040+.012*k,.052)},double(to(.25-.17*k,1)),0,.05*(1-k)*(1-m)}; for (int i=0;i<3;++i) { constexpr float tea[3]={.052f,.026f,.009f}; w.color[std::size_t(i)]+=(tea[i]-w.color[std::size_t(i)])*float(peat*(1-m)); } w.sight=std::min(w.sight,26-23.8*peat); w.peat=std::max(w.peat,.6*peat); return w;
+        WaterAt w{planet::Turbid::sight(6.5+19.5*k,murk),{to(.020-.008*k,.115),to(.046-.012*k,.092),to(.040+.012*k,.052)},double(to(.25-.17*k,1)),0,.05*(1-k)*(1-m)}; for (int i=0;i<3;++i) { constexpr float tea[3]={.046f,.031f,.012f}; w.color[std::size_t(i)]+=(tea[i]-w.color[std::size_t(i)])*float(peat*(1-m)); } w.sight=std::min(w.sight,26-23.8*peat); w.peat=std::max(w.peat,.6*peat); return w;
     }
     /// That silt round the eye. It follows the way of the eye, and finer tiles that come lead over to theirs in a second.
     double murkHere(int body, Vec up, double dt) {

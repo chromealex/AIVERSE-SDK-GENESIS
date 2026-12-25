@@ -191,14 +191,14 @@ private:
             const double murk=1-.35*ramp(.1,1.2,deep), bed[3]={mix(.060,.075,s.warm)*tone*murk,mix(.036,.056,s.warm)*tone*murk,mix(.016,.026,s.warm)*tone*murk};
             c.lake=std::uint8_t(std::max(128.,std::ceil(std::clamp(.5+deep/std::max(.05*step,.25),0.,1.)*255))); c.shoal=std::uint8_t(std::clamp(215*std::exp(-deep/.42),0.,254.)+1); c.deep=float(deep); c.flow[0]=c.flow[1]=128; c.froth=0;
             c.murk=byte(Turbid::at({p,deep,0,.35+.6*s.warm,0,seed_,step})*mix(.35,.8,s.warm));      // the water of peat is brown but clear, that of a warm swamp full of mud
-            for (int i=0;i<3;++i) c.color[i]=byte(std::sqrt(bed[i])); c.trees=byte(.80*wood); c.sand=c.rock=c.snow=c.grass=c.ice=c.lava=c.soil=c.silt=0; c.wet=255; c.clear=255; c.stone[0]=c.stone[1]=c.stone[2]=0; return;
+            for (int i=0;i<3;++i) c.color[i]=byte(std::sqrt(bed[i])); c.trees=byte(.46*wood); c.sand=c.rock=c.snow=c.grass=c.ice=c.lava=c.soil=c.silt=0; c.wet=255; c.clear=255; c.stone[0]=c.stone[1]=c.stone[2]=0; return;
         }
         // The kinds of peat moss keep to their own heights over the water: green in the hollows, ochre above, wine red on the hummocks; heather and sedge between.
         const double up=std::max(o.up,0.), hue=up+.10*mott+.07*fine, low=ramp(.16,.03,up), red=ramp(.20,.40,hue)*ramp(-.25,.25,value(p,57,seed_+73u)), ochre=ramp(.05,.17,hue)*(1-red), green=1-std::max(red,ochre);
         double k[3];
         for (int i=0;i<3;++i) { const double peat=green*moss_[0][i]+ochre*moss_[1][i]+red*moss_[2][i], lush=mix(moss_[3][i],moss_[4][i],ramp(.1,.4,hue)); static constexpr double mud[3]={.040,.028,.015}; k[i]=mix(cold*peat+s.warm*lush,mud[i],low*mix(.45,.7,s.warm))*tone; c.color[i]=byte(std::sqrt(mix(lin(c.color[i]),k[i],much))); }
         const auto to=[&](std::uint8_t& v, double q) { v=byte(mix(v/255.,q,much)); };
-        const double pines=.30*ramp(.24,.42,up)*ramp(.0,.3,value(p,210,seed_+74u)), stand=mix(was*.10+pines*std::min(1.,.4+was),std::max(.82*wood,was*.45),s.warm);
+        const double pines=.30*ramp(.24,.42,up)*ramp(.0,.3,value(p,210,seed_+74u)), stand=mix(was*.10+pines*std::min(1.,.4+was),std::max(.52*wood,was*.45),s.warm);
         to(c.trees,stand); to(c.grass,mix(.58+.30*mott,.92,s.warm)*(1-.55*low)*(1-.35*wood*s.warm)); to(c.sand,0); to(c.rock,0); to(c.ice,0); c.soil=byte(std::min(mix(c.soil/255.,.1+.5*low,much),1-c.snow/255.));
         c.wet=std::uint8_t(std::max(double(c.wet),much*mix(170,255,low)+.5)); to(c.clear,1); if (much>.5) c.stone[0]=c.stone[1]=c.stone[2]=0;
         if (o.share>.42) { c.lake=std::uint8_t(std::min(127.,std::clamp(.5+deep/std::max(.05*step,.25),0.,1.)*255)); c.deep=float(std::max(deep,-2.)); }
@@ -220,8 +220,9 @@ inline bool nearestMarsh(const Surface& ground, Vec from, Vec& at, double* headi
         const double r=1200*std::sqrt(double(k))*(1+k/1500.); if (r>R*3.1) break; Vec d=near(from,r,k*2.399963229728653); if (m->province(d)<.5) continue; if (m->mire(d).share<.5) continue;
         const Vec x=normalize(cross(std::fabs(d.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},d)), y=cross(d,x); const auto beside=[&](double e, double u) { return normalize(d+x*(e*std::cos(u)/R)+y*(e*std::sin(u)/R)); };
         Vec best=d; double most=0; for (int i=0;i<40;++i) { const Vec p=beside(120*std::sqrt(double(i)),i*2.399963229728653); if (const double s=m->mire(p).share;s>most) most=s, best=p; } if (most<.85) continue; d=best;
-        for (int i=0;i<200;++i) { const double u=i*2.399963229728653; const Vec p=beside(12*std::sqrt(double(i)),u); if (m->mire(p).share<.8 || m->height(p,1)<m->water(p,1)+.12) continue;
-            for (int q=0;q<8;++q) { const Vec w=normalize(p+x*(9*std::cos(q*.785)/R)+y*(9*std::sin(q*.785)/R)); if (m->height(w,1)<=m->water(w,1)) { at=p; if (heading) { const Vec e=normalize(cross({0,1,0},p)), to=w-p; *heading=std::atan2(dot(to,e),dot(to,cross(p,e)))*180/kPi; } return true; } } }
+        // First beside open water wide enough to look over, then wherever there is any.
+        for (int i=0;i<1400;++i) { const bool open=i<1200; const double u=i*2.399963229728653; const Vec p=beside(12*std::sqrt(double(open ? i : i-1200)),u); if (m->mire(p).share<.8 || (open && m->wade(p)>.05) || m->height(p,1)<m->water(p,1)+.12) continue;
+            for (int q=0;q<8;++q) { const auto wet=[&](double r) { const Vec w=normalize(p+x*(r*std::cos(q*.785)/R)+y*(r*std::sin(q*.785)/R)); return m->height(w,1)<=m->water(w,1); }; if (wet(9) && (!open || (wet(16) && wet(28)))) { const Vec w=normalize(p+x*(9*std::cos(q*.785)/R)+y*(9*std::sin(q*.785)/R)); at=p; if (heading) { const Vec e=normalize(cross({0,1,0},p)), to=w-p; *heading=std::atan2(dot(to,e),dot(to,cross(p,e)))*180/kPi; } return true; } } }
     }
     return false;
 }
