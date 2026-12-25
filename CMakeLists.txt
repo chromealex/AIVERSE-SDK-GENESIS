@@ -417,6 +417,10 @@ foreach(mode IN ITEMS 0 1)
     target_link_libraries(planet_vistas PRIVATE Threads::Threads)
     add_test(NAME planet_vistas COMMAND planet_vistas "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
     set_tests_properties(planet_vistas PROPERTIES TIMEOUT 900)
+    # A dawn that comes as a wall, and the ridges of the planet it burns (examples/planet/DawnFront.h, Razors.h, docs/alien-systems.md).
+    add_executable(planet_dawn tests/PlanetDawn.cpp)
+    target_include_directories(planet_dawn PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    add_test(NAME planet_dawn COMMAND planet_dawn)
     # Volcanoes at work on land: who erupts, and where the lava runs (examples/planet/Heat.h, Fires.h, docs/volcanoes.md).
     add_executable(planet_fires tests/PlanetFires.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_fires PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -477,6 +481,9 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_ice tests/PlanetIce.cpp)
     add_test(NAME planet_ice COMMAND planet_ice)
     set_tests_properties(planet_ice PROPERTIES TIMEOUT 300)
+    # The field of the triceratops: level, one tree, mountains in the west, no seams.
+    add_executable(planet_vale tests/PlanetVale.cpp)
+    add_test(NAME planet_vale COMMAND planet_vale)
     # Ruts and footprints pressed into any ground, and the routes on the Moon.
     add_executable(planet_tracks tests/PlanetTracks.cpp)
     add_test(NAME planet_tracks COMMAND planet_tracks "${CMAKE_SOURCE_DIR}/examples/craft/moon.tracks.bin")

@@ -32,6 +32,7 @@
 #include "Cosmos.h"
 #include "../planet/Herbs.h"
 #include "../planet/Tracks.h"
+#include "../planet/Vale.h"
 #include "Fall.h"
 #include "Holes.h"
 #ifdef GENESIS_NO_STATION
@@ -74,6 +75,8 @@
 #include "Mist.h"
 #include "Rain.h"
 #include "DustWall.h"
+#include "Daybreak.h"
+#include "Refuge.h"
 #include "Smokes.h"
 #include "Eruptions.h"
 #include "Plumes.h"
@@ -116,6 +119,7 @@ EM_JS(int, pageGrow, (const char* layer, int body, int face, int level, int x, i
 // Nobody waits for it any more; an empty layer: a tile of the ground.
 EM_JS(void, pageDrop, (const char* layer, int body, int face, int level, int x, int y), { Module['world'].drop(UTF8ToString(layer),body,face,level,x,y); });
 EM_JS(int, pageRoom, (), { return Module['world'].room(); });
+EM_JS(void, pagePaw, (int body, double lat, double lon, double heading, int hind, int side, double size), { Module['world'].paw(body,lat,lon,heading,hind,side,size); });
 EM_JS(void, pageTread, (int body, double lat, double lon, int begins), { Module['world'].tread(body,lat,lon,begins); });
 EM_JS(void, pageNeed, (int body, int what), { Module['world'].need(body,what); });
 /// The ice of the sea for this time of the year, a byte a cell, for the workers.
@@ -282,7 +286,7 @@ class World {
     const Visit* craftAt(int i) const { return i>=kCrafts && std::size_t(i-kCrafts)<visits.size() ? &visits[std::size_t(i-kCrafts)] : nullptr; }
 public:
     Cities* cities=nullptr;
-    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Eruptions* eruptions=nullptr; Surge* surge=nullptr; RidgerLayer* ridger=nullptr; SandWormLayer* sandworm=nullptr; Station* station=nullptr; Camp* camp=nullptr; Pillar* pillar=nullptr; Spires* spires=nullptr; Isles* isles=nullptr; OrtheaBall* tides=nullptr;
+    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Eruptions* eruptions=nullptr; Surge* surge=nullptr; RidgerLayer* ridger=nullptr; SandWormLayer* sandworm=nullptr; Station* station=nullptr; Camp* camp=nullptr; Pillar* pillar=nullptr; Spires* spires=nullptr; Daybreak* daybreak=nullptr; Refuge* refuge=nullptr; Isles* isles=nullptr; OrtheaBall* tides=nullptr;
     Traffic* traffic=nullptr; double wall=0;       // wall: Unix seconds of this frame, for what flies now
     /// A craft of the cards, or an airliner: "flight-" and its address in six hexadecimal digits; or a train: "train-" and its number in eight.
     static bool flies(const std::string& id) { return id.starts_with("flight-") || id.starts_with("train-"); }
@@ -358,7 +362,7 @@ public:
     /// As many suns as the worlds at hand have, asked every frame. Shaders for several cost every world its virtual shadows and a longer way through the air,
     /// so whoever leaves such a system leaves them there: once they stayed for good, and all planets after it were slow.
     void sunsAt(std::initializer_list<int> bodies) {
-        int many=0; for (const int k:bodies) if (k>=0 && k<int(space.bodies.size())) { int n=0, shone=0; const int root=space.root(k); for (int i=0;i<int(space.bodies.size());++i) if (const Body& b=space.bodies[std::size_t(i)]; (b.more || b.shone) && space.root(i)==root) { n+=b.more; shone|=b.shone; } if (n) many=std::max(many,n+shone); }
+        int many=0; for (const int k:bodies) if (k>=0 && k<int(space.bodies.size())) { int n=0, shone=0; const int root=space.root(k); for (int i=0;i<int(space.bodies.size());++i) if (const Body& b=space.bodies[std::size_t(i)]; (b.more || b.shone) && space.root(i)==root) { n+=b.more; shone|=b.shone; } if (n) many=std::max(many,n+shone); if (daybreak && daybreak->host()==k) many=std::max(many,1); }      // the fire of a dawn that burns lights the land as one more
         if (many=std::min(many,Suns::kMost); many>=Suns::many) { sunsLeft_=seconds; suns(many); } else if (seconds-sunsLeft_>3) { sunsLeft_=seconds; suns(many); }
     }
     double sunsLeft_=0;      // when several suns were last needed
@@ -390,6 +394,16 @@ public:
         if (best>=0) f.more[best]={f.sun,{0,0,0},wide,0,lamp};
         f.sun=lead.way; f.sunColor=lead.colour*float(lead.power*in); led=lum(f.sunColor)/std::max(power,1e-9f); planetLeads=lead.planet; const double t=clampd((mu-dip+.16)/.21,0,1); sunLeft=t*t*(3-2*t);
         return lead.wide;
+    }
+    /// The dawn that burns (Daybreak.h): its fire lights the land before it, its ash hides the star over whoever stands in it.
+    void burns(Frame& f, int body, double altitude, int lamp) const {
+        if (!daybreak || daybreak->host()!=body || !(daybreak->front.tall>0)) return; const auto& w=daybreak->front; const double R=space.bodies[std::size_t(body)].radius;
+        const Vec up=normalize(f.eye), sun=space.axes(body,jd).in(starward(body,lamp)); const auto p=w.at(up,sun,R); const double in=p.in+w.lobes(p.s)*p.morning, off=std::fabs(in+.3*w.tall);
+        const float own=f.sunColor.x; f.sunColor=f.sunColor*float(1-.93*w.share(up,altitude,sun,R));
+        if (f.moreCount>=Suns::many || p.morning<=0 || in>w.deep*.3 || off>6e4) return;
+        // Taken as one lamp a third up the wall; its strength is chosen, as the fire is.
+        const double high=std::clamp(std::atan2(.45*w.tall-std::min(altitude,.3*w.tall),std::max(off,.4*w.tall)),.07,.6), k=daybreak->fire*5*std::exp(-off/9000)*p.morning*(1-planet::DawnFront::ramp(0,w.deep*.3,in)); const Vec way=p.sunward*std::cos(high)+up*std::sin(high);
+        f.more[f.moreCount++]={f.toSceneAxis(way),{own*float(k),own*float(k*.36),own*float(k*.10)},.25,1,lamp,true};
     }
     void sunOver(int body, Vec over) { starOf=skyOf(body); starOver=over; dirty=true; }
     // The searchlight: strength 0..1 and where it points, shares of the picture.
@@ -608,7 +622,7 @@ public:
         parts_.clear(); bindSun(renderer);
     }
     int blunt_=0; double moved_=-100, stood_=0, tuning_=0; int tuned_=-1;      // pageBlunt(); when the eye last moved
-    void instant(bool on) { atOnce=on; if (clouds) clouds->instant(on); if (eruptions) eruptions->instant(on); if (mist) mist->instant(on); if (haboob) haboob->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (neutrons) neutrons->instant(on); if (supers) supers->instant(on); if (dwarfs) dwarfs->instant(on); if (pairs) pairs->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); if (plumes) plumes->instant(on); if (fountains) fountains->instant(on); if (smokes) smokes->instant(on); if (bergs) bergs->instant(on); if (forest) forest->instant(on); }
+    void instant(bool on) { atOnce=on; if (clouds) clouds->instant(on); if (eruptions) eruptions->instant(on); if (mist) mist->instant(on); if (haboob) haboob->instant(on); if (daybreak) daybreak->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (neutrons) neutrons->instant(on); if (supers) supers->instant(on); if (dwarfs) dwarfs->instant(on); if (pairs) pairs->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); if (plumes) plumes->instant(on); if (fountains) fountains->instant(on); if (smokes) smokes->instant(on); if (bergs) bergs->instant(on); if (forest) forest->instant(on); }
     void load(const std::string& text) {
         // The Solar System first; systems of other stars are added when somebody goes there, each with parents of its own.
         const Json j=Json::parse(text); const int first=int(space.bodies.size());
@@ -676,6 +690,16 @@ public:
                 if (!pillar) { auto l=std::make_unique<Pillar>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; }); if (pillar=l.get(); !add(std::move(l))) pillar=nullptr; }
                 const auto& c=q["pillar"]; PillarSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.tall=c["tallM"].toDouble(w.tall); if (q.has("soil")) { const auto s=vec(q["soil"]); w.soil[0]=float(s.x); w.soil[1]=float(s.y); w.soil[2]=float(s.z); } if (pillar) pillar->set(int(space.bodies.size())-1,b.radius,w);
             }
+            if (q.has("dawn")) {        // its dawn comes as a wall of ash and fire (Daybreak.h)
+                if (!daybreak) { auto l=std::make_unique<Daybreak>(Daybreak::Hooks{[this](int i) { return i>=0 && extra[std::size_t(i)].airy ? extra[std::size_t(i)].sheets.get() : nullptr; },[this](int i, Vec dir, double& h) { return ground.height(i,dir,space.bodies[std::size_t(i)].radius,h); }},lean ? DawnQuality::phone() : DawnQuality{}); l->instant(atOnce); if (daybreak=l.get(); !add(std::move(l))) daybreak=nullptr; }
+                if (daybreak) daybreak->set(int(space.bodies.size())-1,q["dawn"]["tallM"].toDouble(3200));
+            }
+            if (q.has("refuge")) {      // where one hides from it (Refuge.h)
+                if (!refuge) { auto l=std::make_unique<Refuge>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; },
+                    [this](int i, Vec d) { const Vec sun=space.axes(i,jd).in(starward(i,sunOf(i))); return Refuge::Hour{daybreak ? daybreak->front.wait(d,sun,space.bodies[std::size_t(i)].radius,extra[std::size_t(i)].day*3600) : 1e9,planet::dot(d,sun)}; }); if (refuge=l.get(); !add(std::move(l))) refuge=nullptr; }
+                const auto& c=q["refuge"]; RefugeSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.turn=c["turn"].toDouble(w.turn); if (q.has("soil")) { const auto t=vec(q["soil"]); w.soil[0]=float(t.x); w.soil[1]=float(t.y); w.soil[2]=float(t.z); }
+                if (refuge) refuge->set(int(space.bodies.size())-1,b.radius,q["day"].toDouble(24)*3600,w);
+            }
             if (q.has("spires")) {      // hollow towers of earth and the flock that lives in them (Spires.h)
                 if (!spires) { auto l=std::make_unique<Spires>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; },[this](int i, Vec d) { return lightAt(i,d); },lean); if (spires=l.get(); !add(std::move(l))) spires=nullptr; }
                 const auto& c=q["spires"]; SpireSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.seed=std::uint32_t(c["seed"].toDouble(1)); w.flock=int(c["flock"].toDouble(w.flock)); const auto tone=[&](const char* k, float* o) { if (!q.has(k)) return; const auto s=vec(q[k]); o[0]=float(s.x); o[1]=float(s.y); o[2]=float(s.z); }; tone("soil",w.soil); tone("sand",w.sand);
@@ -697,7 +721,7 @@ public:
             if (q.has("canopy")) {
                 const auto& c=q["canopy"]; auto& p=e.wood.emplace(); bool under=false;
                 const auto stem=c["stem"].str(), flora=c["flora"].str();
-                p.wood=planet::Wood::of(c["heightM"].toDouble(20),c["crownM"].toDouble(8),c["habit"].str(),c["leaf"].str(),b.id=="earth",c["agoMa"].toDouble(0),{e.gravity/9.80665,e.middleC,e.rain,e.pressure,stem,flora}); if (b.id!="earth" && !c.has("agoMa")) p.green=-.3f; e.bygone=c.has("agoMa");
+                p.wood=planet::Wood::of(c["heightM"].toDouble(20),c["crownM"].toDouble(8),c["habit"].str(),c["leaf"].str(),b.id=="earth",c["agoMa"].toDouble(0),{e.gravity/9.80665,e.middleC,e.rain,e.pressure,stem,flora}); if (b.id!="earth" && !c.has("agoMa")) p.green=-.3f; e.bygone=c.has("agoMa"); if (c.has("vale")) planet::Vale::dress(p.wood,c["vale"][0].toDouble(0),c["vale"][1].toDouble(0));
                 // Plants of its own, grown on the spot: the same list as in the workers, for the same numbers.
                 if (const auto numbers=c["own"].str();!numbers.empty()) { const planet::Json j(numbers); under=planet::beneath(j); planet::settle(p.wood,planet::herbs(j),c["name"].str(),under); }
                 for (std::size_t i=0;i<3;++i) { p.leaf[i]=float(c["leafColor"][i].toDouble(p.leaf[i])); p.bark[i]=float(c["stemColor"][i].toDouble(p.bark[i])); if (p.wood.own && !under) p.leaf[i]=p.wood.leaf[i]; }
@@ -999,13 +1023,45 @@ public:
         else rules.from=here ? views[std::size_t(b)].frame.eye : Vec{};
         const auto& list=rules.step(here ? dir : look,look,here ? altitude : soon ? Fauna::kReady*.9 : 1e9,dt,[&](Vec d, double& h) { return ground.height(b,d,R,h); },sharp);
         // Put down at once, not flown: the ground is still being drawn, and the animals may come with it.
-        herd->settling(seconds-cut_<12 && (share<.97 || seconds-cut_<3));
-        herd->show(here ? b : -1,here ? list : std::vector<Beast>{});
+        // Nor do they wait after a flight whose end came before their models: from another world these are asked for on the way, or later.
+        herd->settling((seconds-cut_<12 && (share<.97 || seconds-cut_<3)) || (here && seconds-landing.at<kArrival));
+        std::vector<Beast> all=here ? list : std::vector<Beast>{};
+        if (here && march.on()) {
+            const Beast m=march.beast(seconds); std::erase_if(all,[&](const Beast& o) { return length(o.dir-m.dir)*R<march.room || length(o.dir-march.land)*R<march.room; }); all.push_back(m);      // the others keep out of its way
+            for (auto& s:march.steps) if (!s.pressed && seconds>s.at-March::kAhead) { s.pressed=true; pagePaw(b,planet::latitude(s.place),planet::longitude(s.place),s.heading,s.hind,s.left ? 1 : -1,march.size); march.renews.push_back({s.place,seconds+.02,s.at-.03}); march.renews.push_back({s.place,s.at-.12}); }
+            for (auto& r:march.renews) if (r.at<=seconds) { r.at=1e30; if (r.due>0) { ground.renewRound(b,r.place,R,.75*march.size,.3,std::max(0.,r.due-seconds)); continue; } if (stones) stones->again(b,r.place,R,.75*march.size); if (grass) grass->again(b,r.place,R,.75*march.size); }
+            std::erase_if(march.renews,[](const auto& r) { return r.at>1e29; }); dirty=true;
+        }
+        herd->show(here ? b : -1,std::move(all));
         for (int k:fauna->wishes()) pageAnimal(b,k);
         if (!rules.asks().empty() || seeking) dirty=true;
         return here && !list.empty();
     }
-    bool seeking=false; struct { int body=-1, kind=0; Vec from; } sought; double cut_=-100; struct { int body=-1; Vec dir; double distance=0, at=-100, tilt=0, heading=0; } landing; struct { int body=-1; double distance=0, at=0, rate=0; } nearing;      // the place a flight ends at
+    /// One animal led along a straight line, so that a given foot comes down at a given place and time: for a shot in which it steps down before the lens.
+    struct March {
+        static constexpr double kAhead=.5;      // seconds a print is asked for before the foot stands: the workers take a third of that
+        struct Step { Vec place; double heading, at; bool hind, left, pressed=false; }; struct Renew { Vec place; double at, due=-1; };      // due: when the ground gives way; without it what lies on the ground is asked for
+        int kind=-1, leg=-1; Vec land, middle; double heading=0, at=0, speed=1, stride=1, phase=0, radius=1, size=1, room=7; std::vector<Step> steps; std::vector<Renew> renews;
+        std::uint32_t id=0x7e000001u;      // a new one for every walk: its feet remember nothing of the last
+        bool on() const { return kind>=0; }
+        Vec way() const { const Vec e=normalize(cross(Vec{0,1,0},land)), n=cross(land,e); return n*std::cos(heading)+e*std::sin(heading); }
+        Beast beast(double now) const { const double walked=(now-at)*speed; Beast b; b.id=id; b.led=true; b.kind=kind; b.act=b.was=Deed::Walk; b.size=float(size); b.phase=phase+walked/(stride*size)+64; const Vec w=way(); b.dir=normalize(middle+w*(walked/radius));
+            const Vec e=normalize(cross(Vec{0,1,0},b.dir)), n=cross(b.dir,e); b.heading=std::atan2(planet::dot(w,e),planet::dot(w,n)); return b; }
+    } march;
+    bool hold(int kind) { if (!herd) return false; herd->hold(kind); dirty=true; return herd->sharp(kind); }
+    /// after: seconds until the foot stands. Returns whether the animal is here; kind -1 lets it go.
+    bool lead(int kind, Vec land, double heading, bool left, double after, double size) {
+        const auto id=march.id+1; march={}; march.id=id; dirty=true; if (herd) herd->hold(kind); if (kind<0 || !herd || !herd->dressed(kind)) return kind<0; const int b=course.body(); if (b<0) return false; const double R=space.bodies[std::size_t(b)].radius;
+        March m; m.id=id; const auto f=herd->fall(kind,left,false); if (f.leg<0) return false; m.leg=f.leg; m.kind=kind; m.land=normalize(land); m.heading=heading; m.at=seconds+after; m.speed=herd->speed(kind)*size; m.stride=herd->stride(kind); m.phase=f.phase; m.radius=R; m.size=size;
+        const Vec w=m.way(), flank=cross(m.land,w); m.middle=m.land-(flank*f.left+w*f.fore)*(size/R);
+        // Every step it takes near the place, before and after, leaves its print.
+        for (const bool hind:{false,true}) for (const bool side:{false,true}) { const auto g=herd->fall(kind,side,hind); if (g.leg<0) continue; const double period=m.stride*size/m.speed;
+            for (int i=-4;i<=6;++i) { const double t=(g.phase-f.phase+i)*period; m.steps.push_back({normalize(m.middle+(flank*(g.left+g.aside)+w*(g.fore+g.ahead-planet::Tracks::sole(hind).middle+m.speed*t/size))*(size/R)),heading,m.at+t,hind,side}); } }
+        march=std::move(m); return true;
+    }
+    /// {seconds until it stands (below zero: since), latitude, longitude, metres over the sphere, normal x y z, 1: it stands}; nothing: nobody is led.
+    std::array<double,8> marching() const { std::array<double,8> o{}; Vec at=march.land*march.radius, n=march.land; bool down=false; const bool seen=herd && herd->footing(march.id,march.leg,at,n,down); o={march.at-seconds,planet::latitude(normalize(at)),planet::longitude(normalize(at)),seen ? length(at)-march.radius : 0,n.x,n.y,n.z,down ? 1. : 0.}; return o; }
+    bool seeking=false; struct { int body=-1, kind=0; Vec from; } sought; static constexpr double kArrival=15; double cut_=-100; struct { int body=-1; Vec dir; double distance=0, at=-100, tilt=0, heading=0; } landing; struct { int body=-1; double distance=0, at=0, rate=0; } nearing;      // the place a flight ends at
     int packing() const { return herd ? herd->jobs() : 0; }
     /// Herds in sight: kind, count, metres to it, x and y in shares of the page above the highest head.
     std::vector<float> herds() const {
@@ -1041,7 +1097,7 @@ public:
     /// Height of the bed that is loaded there; land and unknown places are above the sea.
     /// What the streets do to grass and stones.
     Paving paving() {
-        return {[this] { return (cities->changes*4099+cities->lit)+1; },[this](int body, Vec d) { return body==cities->body() ? Paving::What(cities->ground(d)) : Paving::Wild; },
+        return {[this] { return (cities->changes*4099+cities->lit)+1+(refuge ? refuge->changes*7919 : 0); },[this](int body, Vec d) { if (refuge && refuge->paved(body,d)) return Paving::Hard; return body==cities->body() ? Paving::What(cities->ground(d)) : Paving::Wild; },
             [this](int body, Vec at, double reach, std::vector<Vec>& out) { if (body==cities->body()) cities->lampsNear(at,reach,out); },[this](float* c) { c[0]=cities->lampGlow; c[1]=cities->lampGlow*.70f; c[2]=cities->lampGlow*.40f; },
             [this](int body, Vec d, double& h) { return ground.height(body,d,space.bodies[std::size_t(body)].radius,h); }};
     }
@@ -1450,7 +1506,7 @@ public:
     /// Cities, craft, animals and wrecks belong to our days; ice, stone, clouds and gas do not.
     /// The animals and the trees of a ground of another age (animals() of a table with `past`, the canopy of then.js) are of its own time.
     bool ours_(const Layer& l) const {
-        if (home_>=0 && ((&l==herd || &l==fauna) ? bygone_.contains(home_) : &l==forest && extra[std::size_t(home_)].bygone)) return false;
+        if (home_>=0 && ((&l==herd || &l==fauna) ? bygone_.contains(home_) : (&l==forest || &l==grass) && extra[std::size_t(home_)].bygone)) return false;
         const Layer* now[]{craft,swarm,traffic,cities,landmarks,wrecks,fountains,smokes,eruptions,traces,fallen,herd,fauna,grass,moss,forest,vents,undersea};
         return std::find(std::begin(now),std::end(now),&l)!=std::end(now);
     }
@@ -1518,6 +1574,7 @@ public:
         if (giant && space.bodies[std::size_t(body)].look==Body::Giant) return giant->level(body,dir)-(course.body()==body && !course.flying() && !course.free() ? giant->sunk(body,course.spot().distance) : 0);
         if (station && body==station->body()) return station->heightAt(dir);
         if (x.globe) ground.lie(body,dir,space.bodies[std::size_t(body)].radius,h,from);
+        if (eruptions) h=eruptions->skin(body,dir,h);
         if (!x.sea || (h<0 && sunken(body,dir))) return h;
         if (surge && body==surge->body()) h=std::max(h,surge->heightAt(dir,jd)-surge->deep());      // within a wave the water carries the eye up and down with it
         h=std::max(h,iceTop(body,dir));
@@ -2184,7 +2241,7 @@ public:
         const bool busy=traffic && earth>=0 && std::size_t(earth)<extra.size() && extra[std::size_t(earth)].seen && shows(*traffic,earth) && traffic->lively();     // something has moved by a part of a pixel
         const bool goes=raft.on() && flowing>0 && raft.rides()>.5;      // the blocks of the rings pass each other
         const bool falls=rains(near,dir,length(own.in(to[std::size_t(near)])),dt); if (falls && rain->still()) dirty=true;      // drying ground needs pictures, not another way to smooth them
-        const bool stirs=rushes_ || (falls && !rain->still()) || billows || goes || era.dusty() || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (surge && near==surge->body() && surge->moves()) || (ridger && near==ridger->body() && ridger->moves()) || (spires && near==spires->body() && spires->out()>0) || (sandworm && near==sandworm->body() && sandworm->moves()) || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100) || gassy(near,R+altitude) || gassy(space.bodies[std::size_t(near)].mate,R+altitude), waves=busy || stirs;     // the gas of a star boils
+        const bool stirs=rushes_ || (falls && !rain->still()) || billows || (daybreak && near==daybreak->host() && daybreak->shown() && altitude<5e4) || (refuge && near==refuge->body() && refuge->near()) || goes || era.dusty() || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (surge && near==surge->body() && surge->moves()) || (ridger && near==ridger->body() && ridger->moves()) || (spires && near==spires->body() && spires->out()>0) || (sandworm && near==sandworm->body() && sandworm->moves()) || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100) || gassy(near,R+altitude) || gassy(space.bodies[std::size_t(near)].mate,R+altitude), waves=busy || stirs;     // the gas of a star boils
         // Safari keeps what is deleted, half a gigabyte and more, as long as the page draws without a stop. After a journey the scene holds its
         // breath for five seconds (it takes one to three) as soon as all has come and nobody touches it, high up where clouds and airliners hardly move (not beside a craft, under which the ground runs), and once more when what was left behind has been given back. Any touch ends that.
         if (course.moving() || dive.on()) breaths=0;
@@ -2357,6 +2414,8 @@ public:
             }
             double wide=std::asin(clampd(space.bodies[std::size_t(lamp)].radius/far,0,1)), sunLeft=0; if (int(i)==near) { led=1; opens=0; planetLeads=false; }
             if (int(i)==near && b.look==Body::Globe && int(i)!=lamp && !lonely(near)) wide=nightLight(f,int(i),lamp,power/float(all),wide,altitude,sunLeft);
+            if (int(i)==near && b.look==Body::Globe) burns(f,near,altitude,lamp);
+            if (int(i)==near && daybreak) daybreak->hidden=refuge && near==refuge->body() && refuge->shelters(f.eye);
             if (b.look==Body::Star) {
                 // A hole close by draws the star out: half its radius times the speed of light squared is G times its mass.
                 if (star && b.parent>=0 && space.bodies[std::size_t(b.parent)].look==Body::Hole) star->partner(int(i),ax.in(space.fromHost(int(i),jd)*-1),space.bodies[std::size_t(b.parent)].radius*4.493776e16);
@@ -2896,6 +2955,11 @@ EMSCRIPTEN_KEEPALIVE const double* world_found() {
     const Vec d=f.kind<0 ? Vec{0,1,0} : f.dir; o[0]=f.kind; o[1]=planet::latitude(d); o[2]=planet::longitude(d); o[3]=f.distance; o[4]=f.tilt; return o;
 }
 EMSCRIPTEN_KEEPALIVE const float* world_walkers_seen(int* count) { static std::vector<float> o; o=app->walkersSeen(); *count=int(o.size()/5); return o.data(); }
+/// One animal led so that its forefoot comes down at a place in `after` seconds: World::lead().
+EMSCRIPTEN_KEEPALIVE int world_march(int kind, double lat, double lon, double heading, int left, double after, double size) { return app->lead(kind,planet::direction(lat,lon),heading*kPi/180,left!=0,after,size) ? 1 : 0; }
+/// This model is kept whole for a shot that is to come. Returns whether all of it is here.
+EMSCRIPTEN_KEEPALIVE int world_hold(int kind) { return app->hold(kind) ? 1 : 0; }
+EMSCRIPTEN_KEEPALIVE const double* world_marching() { static std::array<double,8> o; if (!app->march.on()) return nullptr; o=app->marching(); return o.data(); }
 EMSCRIPTEN_KEEPALIVE void world_sleep(int on) { app->away=on!=0; }
 /// Pictures of animals that wait to be packed.
 EMSCRIPTEN_KEEPALIVE int world_packing() { return app->packing(); }
@@ -2938,6 +3002,14 @@ EMSCRIPTEN_KEEPALIVE const double* world_surge(int body, double metres, double s
     double at=lon-metres/(b.radius*std::cos(lat)); for (int i=0;i<3;++i) at+=(w->before(planet::direction(lat*180/kPi,at*180/kPi),jd)-metres)/(b.radius*std::cos(lat));      // a crest is no straight line
     s[0]=lat*180/kPi; s[1]=std::remainder(at,2*kPi)*180/kPi; s[2]=90; s[3]=w->speed(); return s;
 }
+/// The dawn that burns (Daybreak.h) at a place of its planet, degrees: seconds of the planet's time until its foot is there, below zero: it has passed so long
+/// ago; metres behind that foot; its height, m. Null: this body has no such dawn.
+EMSCRIPTEN_KEEPALIVE const double* world_dawn(int body, double lat, double lon, double daySeconds) {
+    static double s[3]; const auto* l=app->daybreak; if (!l || l->host()!=body) return nullptr; const Vec d=planet::direction(lat,lon), sun=app->space.axes(body,app->jd).in(app->starward(body,app->sunOf(body))); const double R=app->space.bodies[std::size_t(body)].radius;
+    s[0]=l->front.wait(d,sun,R,daySeconds); s[1]=l->front.inside(d,sun,R); s[2]=l->front.tall; return s;
+}
+/// How far the gate of the refuge stands open, 0..1 (Refuge.h); -1: this body has none.
+EMSCRIPTEN_KEEPALIVE double world_refuge(int body) { const auto* l=app->refuge; return l && l->body()==body ? l->opened() : -1; }
 /// The flock of the towers of earth (Spires.h): in the air, drawn in the last picture, ms of the processor for it. skip: as if it had been dark for
 /// so many seconds more. Null: this body has none.
 EMSCRIPTEN_KEEPALIVE const double* world_spires(int body, double skip) {
