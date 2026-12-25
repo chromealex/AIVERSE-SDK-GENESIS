@@ -15,5 +15,7 @@ inline Way outlines(hollows::Who who, hollows::Life life, int houses=4, int tria
 /// Walls that grow, freeze, settle or are spun (Bred.h): a house of each way the planet and its people allow, none where none is.
 inline Way bred(const bred::Nature& nature, int tries=260) { return [=](const Site& s, std::uint64_t seed) { return genesis::bred::grown(s,nature,seed,tries); }; }
 /// Houses of one skin, where a wall goes over into what covers it (Shells.h).
-inline Way skins(int houses=6, int trials=4000) { return [=](const Site& from, std::uint64_t seed) { std::vector<Built> o; for (auto& a:shells::offers(from,seed,trials,std::size_t(houses))) o.push_back({a.way,std::move(a.mass),{}}); return o; }; }
+inline Way skins(int houses=6, int trials=4000) { return [=](const Site& from, std::uint64_t seed) { std::vector<Built> o; for (auto& a:shells::offers(from,seed,trials,std::size_t(houses))) o.push_back({a.way,std::move(a.mass),std::move(a.more)}); return o; }; }
+/// The same where walls may also grow, freeze or be spun.
+inline Way skins(const bred::Nature& nature, int houses=6, int trials=4000) { return [=](const Site& from, std::uint64_t seed) { std::vector<Built> o; for (auto& a:shells::offers(from,nature,seed,trials,std::size_t(houses))) o.push_back({a.way,std::move(a.mass),std::move(a.more)}); return o; }; }
 } // namespace aiverse::genesis::ways
