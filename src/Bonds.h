@@ -21,6 +21,7 @@ enum class Held : std::uint8_t { Grains, Tissue, Chain, Metal, Net };
 /// boundJ: J/kg to take it out of what it is bound to; winK: the heat at which it lets go or can be shaped, by fire; current: no fire takes it, a current does.
 struct Bond { Held held; double stiff, face, flaw, dense, meltK, partK, boundJ, winK; bool current; };
 inline constexpr int kBonds=7;
+// GIVEN(bonds): seven ways in which matter is held, with measured numbers; to come out of the elements that lie in each ground.
 inline constexpr std::array<Bond,kBonds> kBond{{
     {Held::Grains,1e10,1,1.2e-2,2000,1500,0,1e4,0,false},            // earth and broken stone
     {Held::Tissue,1.2e9,0,0,800,0,420,2.5e5,0,false},                 // wood, horn, sinew

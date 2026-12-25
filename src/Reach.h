@@ -11,7 +11,7 @@
 //
 //   t.asks[Fine]=reach::fine(3e-7);      // a film that has to be even to a third of a micrometre
 //
-// The scales are straight lines through what is known of the Earth (docs/reach.md). No engine, no files, no chance.
+// The scales are straight lines through what is known of the Earth (docs/derived.md). No engine, no files, no chance.
 #include "DetMath.h"
 #include <algorithm>
 #include <cmath>
@@ -20,6 +20,7 @@ namespace aiverse::genesis::reach {
 inline double tens(double x) { return dmath::log(std::max(x,1e-300))/2.302585093; }
 inline int up(double level) { return std::clamp(int(std::ceil(level-1e-6)),0,14); }
 /// An open fire with bellows gives 1050 K; every level holds 130 K more, up to what no wall stands.
+// GIVEN(scales): where the six scales begin and how far a level goes, after the forges, clocks, threads and counting machines of the Earth; to come out of trials.
 inline double heatOf(double level) { return 1050+130*level; } inline int heat(double kelvin) { return up((kelvin-1050)/130); }
 /// A hand alone is true to a centimetre; two levels are ten times as fine: a cart at 2, a clock at 4, an engine at 6, a chip at 9.
 inline double fineOf(double level) { return 1e-2*dmath::exp(-1.151292546*level); } inline int fine(double metres) { return up(2*tens(1e-2/metres)); }

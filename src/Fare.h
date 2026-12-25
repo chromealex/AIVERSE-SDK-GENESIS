@@ -7,7 +7,7 @@
 //   f.most: how many it can feed; f.work: years of bare hands to bring one more to it; f.no: why it cannot be
 //
 // Seed that was chosen for longer gives more to eat: there is no kind of field called "bred", the share just grows with what they know of living things.
-// Physics: light, water, soil that is turned. Estimates: what a leaf keeps, how fast ground gets its food back, what a beast leaves (docs/fare.md). No engine, no files, no chance.
+// Physics: light, water, soil that is turned. Estimates: what a leaf keeps, how fast ground gets its food back, what a beast leaves (docs/derived.md). No engine, no files, no chance.
 #include "Craftwork.h"
 #include "Reach.h"
 #include "Weigh.h"
@@ -16,6 +16,7 @@ namespace aiverse::genesis::fare {
 using weigh::No; using nation::Said;
 /// Bits of a way. 0: what grows by itself is gathered.
 enum Bit : int { Sown=1, Led=2, Lamp=4, Beast=8 }; inline constexpr int kWays=16;
+// GIVEN(leaf): what a leaf keeps, what a beast leaves and how fast ground rests, after the fields of the Earth; to come out of the leaves, beasts and soils of each planet.
 constexpr double kLeaf=.0045;        // share of the light of a whole year that is bound and not breathed away: a good field; the best leaf in lamplight ten times that
 constexpr double kYearHand=8e8;      // J of a year of bare hands
 struct Field { No no=No::None; double most=0, work=0, tilledM2=0, watts=0; int living=0, fine=0; };      // tilledM2: open ground for one fed; watts: of current for one fed
