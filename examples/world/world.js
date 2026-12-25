@@ -1859,6 +1859,12 @@ async function mount(canvas, o) {
       const c = new OffscreenCanvas(ground.w, ground.h); c.getContext('2d').putImageData(new ImageData(ground.data, ground.w, ground.h), 0, 0); const files = { 'height.bin': URL.createObjectURL(await new Response(relief.stream().pipeThrough(new CompressionStream('deflate'))).blob()), 'ground.jpg': URL.createObjectURL(await c.convertToBlob()) };
       return { info: g.info, files, maps: { life, ground, clouds: sky }, free: () => Object.values(files).forEach(u => URL.revokeObjectURL(u)) };
     },
+    /// The history of the people of a planet by its numbers and how many moons it has (world_nation of Worker.cpp), some ten seconds in a worker of its own: an object, {no: why} where there is
+    /// none. signal: of an AbortController, stops the work at once.
+    nation(numbers, moons = 0, signal) {
+      return new Promise((ok, no) => { if (signal && signal.aborted) return no(new Error('over')); const w = digger(), end = f => x => { w.terminate(); f(x); }; if (signal) signal.addEventListener('abort', () => end(no)(new Error('over')), { once: true });
+        w.onmessage = e => { if ('told' in e.data) end(ok)(JSON.parse(e.data.told)); else if (e.data.why) end(no)(new Error(e.data.why)); }; w.onerror = e => end(no)(new Error(e.message)); w.postMessage({ nation: JSON.stringify(numbers), moons }); });
+    },
     /// Is the body there at the age shown?
     there(id) { const q = this.past && this.past.bodies && this.past.bodies[id]; return !q || q[0] > 0; },
     layout(a) { const n = this.anchor = { x: .5, y: .5, radius: .37, ...this.anchor, ...a }; M._world_layout(n.x, n.y, n.radius); return this; },

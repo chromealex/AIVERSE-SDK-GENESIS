@@ -163,13 +163,13 @@ City cityAt(vec3 d, float land, float shore, float px) {
     int one=-1; float a=9., b=9.; vec3 hub=vec3(0); float along=0.;
     for (int i=0;i<4;++i) { int k=int(ids[i]+.5); vec3 q=uHub[k].xyz; float s=length(q-d); if (s<a) { b=a; a=s; one=k; hub=q; } else if (s<b) b=s;
         if (uAlong>0.) { int t=int(uHub[k].w); if (t>=0) { vec3 e=uHub[t].xyz, m=normalize(cross(q,e)); float off=abs(dot(d,m))*uKm; vec3 x=normalize(d-m*dot(d,m)); float in_=step(dot(q,e),min(dot(x,q),dot(x,e))); float wob=1.; along=max(along,in_*(threadAt(off,1.3,px)+.35*uAlong*smoothstep(14.*uAlong+px,0.,off))); } } }
-    b=9.; for (int i=0;i<4;++i) { vec3 q=uHub[int(ids[i]+.5)].xyz; if (length(q-hub)*uKm>160.) b=min(b,length(q-d)); }      // two towns side by side are one middle, with no gorge between them
+    float seam=1e6; for (int i=0;i<4;++i) { vec3 q=uHub[int(ids[i]+.5)].xyz; float apart=length(q-hub), e=length(q-d); if (apart*uKm>160.) seam=min(seam,(e*e-a*a)/(2.*apart)*uKm); }      // km to the line half way to the next town; two side by side are one middle
     if(uReach<px*2.5&&uBuilt<=0.){ float w=max(uReach,px*.75), g=exp(-a*uKm*a*uKm/(w*w))*land*min(1.,.35+uReach/w); vec3 lamp=uCraft==3?vec3(1.,.74,.44):uCraft==0?vec3(1.,.52,.18):uCraft==2?vec3(.95,.88,1.):vec3(.35,1.,.72); c.glow=lamp*(g*1.7+along*.5); c.cover=max(g*.8*smoothstep(1.5,12.,uReach),along*.3); c.tone=uCraft==2?vec3(.45):vec3(.12); return c; }
     float ragged=1.+.16*(sin(d.x*61.+3.*sin(d.y*47.))+sin(d.z*83.+2.*sin(d.x*71.))*.6), r=a*uKm; float edge=smoothstep(uReach*1.08,uReach*.92,r*ragged); if (uBuilt>.9) edge=1.;
     edge*=mix(clamp(uSeaShare*10.,0.,1.)*smoothstep(.55,.8,shore),1.,land); vec3 E=normalize(vec3(hub.z,0.,-hub.x)+vec3(1e-6)), N=cross(hub,E); vec3 v=d-hub; vec2 p=vec2(dot(v,E),dot(v,N))*uKm; float seed=float(one)+1.;
     if (edge>0.) { if (uCraft==0) cast_(p,r,seed,px,c); else if (uCraft==3) laid_(p,r,seed,px,c); else if (uCraft==2) spun_(p,r,seed,px,c); else grown_(p,r,seed,px,c); c.glow*=busy(p,seed);
         // Where two towns meet a gorge is left for the great ways, lit from below.
-        float seam=max(b-a,0.)*uKm*.5; float g=smoothstep(9.,2.5,seam); c.high*=1.-g; c.glow=mix(c.glow,(uCraft==3 ? vec3(1.,.74,.46) : uCraft==0 ? vec3(1.,.42,.10) : uCraft==2 ? vec3(1.,.9,.72) : vec3(.55,1.,.85))*1.7,g*.85); float core=exp(-r/(60.+.15*uReach)); c.high*=.55+.75*core; c.glow*=.45+1.3*core; }
+        float g=smoothstep(9.,2.5,seam); c.high*=1.-g; c.glow=mix(c.glow,(uCraft==3 ? vec3(1.,.74,.46) : uCraft==0 ? vec3(1.,.42,.10) : uCraft==2 ? vec3(1.,.9,.72) : vec3(.55,1.,.85))*1.7,g*.85); float core=exp(-r/(60.+.15*uReach)); c.high*=.55+.75*core; c.glow*=.45+1.3*core; }
     c.cover=edge; c.glow*=edge; vec3 lane=uCraft==3 ? vec3(1.,.76,.48) : uCraft==0 ? vec3(1.,.45,.14) : uCraft==2 ? vec3(.9,.85,1.) : vec3(.3,1.,.75); c.glow+=lane*along*(1.-edge)*1.3; c.cover=max(c.cover,along*.6*(1.-edge)); return c;
 }
 )";

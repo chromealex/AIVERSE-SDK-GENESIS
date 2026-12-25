@@ -91,4 +91,8 @@ inline std::string shellTold(const nation::History& h, const nation::Land& land)
     list("years"); for (double y=from;y<h.to;y+=y<h.since[std::size_t(Era::Ships)] ? 20 : 50) { const auto m=nation::megacity(h,y); const auto w=nation::whole(h,y); row({std::round(y),m.reachKm,w.built,w.sea,m.grown,m.corridors,m.nightWm2,m.clouds,m.veil,m.topM,m.deepM,m.movers,m.shipsPerDay,m.from.ground,m.from.depths,m.from.sky},"%.4g"); o+=']'; } o+=']';
     list("tiers"); for (const auto& t:last.tiers) { row({t.low,t.high,t.share,t.shine}); o+=std::string(",\"")+t.what.ru+"\",\""+t.what.en+"\"]"; } return o+"]}";
 }
+/// All of it for the page in one: nationTold with "shell" and "tree". Empty: nobody.
+inline std::string allTold(const Peopled& p) {
+    auto o=nationTold(p.history); if (o.empty()) return o; const auto put=[&](const char* name, const std::string& v) { if (v.empty()) return; o.pop_back(); o+=std::string(",\"")+name+"\":"+v+"}"; }; put("shell",shellTold(p.history,p.land)); put("tree",craftTold(p.history)); return o;
+}
 } // namespace genesis::world
