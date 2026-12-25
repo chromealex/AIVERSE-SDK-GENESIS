@@ -801,6 +801,10 @@ set_tests_properties(site_course PROPERTIES SKIP_RETURN_CODE 77)
 add_executable(world_course examples/world/course_check.cpp)
 target_include_directories(world_course PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_course COMMAND world_course)
+# The one that goes along with an animal.
+add_executable(world_follow examples/world/follow_check.cpp)
+target_include_directories(world_follow PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_follow COMMAND world_follow)
 # How often it is drawn and with how many pixels.
 add_executable(world_tempo examples/world/tempo_check.cpp)
 add_test(NAME world_tempo COMMAND world_tempo)
@@ -1044,6 +1048,7 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     set_tests_properties(world_fauna_past PROPERTIES DEPENDS bygone)
     add_test(NAME site_ancient COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/ancient.js")
     add_test(NAME site_own_animals COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own_animals.js")
+    add_test(NAME site_why COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/why.js")      # why an animal is so, the camera beside it
     add_test(NAME site_article COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_article.js")   # stories, places of the camera, words
 endif()
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")

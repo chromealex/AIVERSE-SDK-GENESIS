@@ -25,6 +25,9 @@ struct Report { std::string text; int bad=0; void check(bool ok, const std::stri
 void planet_(const std::string& id, const std::string& numbers, Report& r) {
     made::List l; r.check(made::read(planet::Json(numbers),l.in),id+": not the numbers of a living planet"); const std::string text=made::table(id,l);
     made::List again; again.in=l.in; r.check(made::table(id,again)==text,id+": another list the second time");
+    // What the words about a body stand on (examples/site/why.js): the numbers of this planet and of that very body, nothing for those of a film.
+    { const planet::Json told(text); for (int k=0;k<int(l.kinds.size());++k) { const auto& K=l.kinds[std::size_t(k)]; const std::string at="kinds."+std::to_string(k)+".body"; const bool drawn=!l.in.cast.empty() || K.way>=made::B::Way::folk; r.check(told.has(at+".plan")==!drawn,id+": "+K.name+": causes "+(drawn ? "of a body that was drawn" : "are missing"));
+        if (!drawn) { r.check(std::fabs(told.number(at+".g")*1000-double(l.in.planet.env.gravity_mg))<2,id+": "+K.name+": the gravity of another planet"); r.check(told.number(at+".legs")==K.genome.legs,id+": "+K.name+": other legs"); } } }
     const std::string all="{\"grounds\":"+object(text,text.find("{",1))+",\"planets\":{\""+id+"\":{\"kinds\":"+text.substr(text.find("\"kinds\":")+8)+"}}"; const planet::Json j(all); auto kinds=faunaKinds(j,id); const int n=int(kinds.size());
     const bool film=!l.in.cast.empty(); r.check(n>=(film ? 3 : 8) && n==int(l.kinds.size()),id+": only "+std::to_string(n)+" kinds");
     std::set<std::string> names; int land=0, air=0, hunters=0; for (const auto& s:l.kinds) { names.insert(s.name); ++(s.top>0 ? air : land); hunters+=s.hunts; } r.check(int(names.size())==n,id+": two kinds of one name"); r.check(film ? land>=1 && air>=1 && hunters>=1 : land>=5 && air>=2 && hunters>=1,id+": a way of life is missing");
