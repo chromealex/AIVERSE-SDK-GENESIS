@@ -7,7 +7,7 @@
 //   b.held[b.node(x,y,z)]=1; b.ready();                         // after the last change of stiffness or of what is held
 //   elastic::Field F=b.field(), u=b.field(); F[b.node(x,y,z)+axis*b.nodes]=...;
 //   b.solve(F,u,400);                                           // starts from the u it is given: after a small change few turns are enough
-//   b.strains(u,[&](std::size_t cell, const elastic::Strains& s) { ... });
+//   b.strains(u,w,[&](std::size_t cell, const elastic::Strains& a, const elastic::Strains& b) { ... });      // of two loads at once, four cells in a row; b.stiff[cell+k] says which are there
 //
 // Why it is quick. A cube looks the same in three mirrors, so in sums and differences over its corners the 24 x 24 numbers of its stiffness fall apart into eight
 // little tables of 3 x 3. Four bricks of a row go at once, and rows without matter are skipped. The width of four is fixed and no two roundings are ever merged into one
@@ -38,6 +38,7 @@ inline Four& operator+=(Four& a, const Four& b) { return a=a+b; }
 #endif
 inline Four load(const float* p) { Four a; std::memcpy(&a,p,sizeof a); return a; }
 inline void store(float* p, const Four& a) { std::memcpy(p,&a,sizeof a); }
+inline Four root(const Four& a) { return Four{std::sqrt(a[0]),std::sqrt(a[1]),std::sqrt(a[2]),std::sqrt(a[3])}; }
 inline double sum(const Four& a) { return double(a[0])+a[1]+a[2]+a[3]; }
 
 // ---- One brick ----------------------------------------------------------------------------------------------------------------------------------------
@@ -65,9 +66,9 @@ inline void fold(Four (&v)[8]) {
 
 /// How much a cell is stretched: slope[i][j] of the shift along i on the way along j, in its middle (times its side); bend[i][j][k]: how much more of it at the side
 /// towards +k. At side -k it is as much less; there is nothing where j==k.
-struct Strains { float slope[3][3], bend[3][3][3]; };
-/// Stress over (stiffness/side) from slopes: xx yy zz xy yz zx.
-inline std::array<double,6> stress(const double (&s)[3][3]) { constexpr double a=1/((1+kNu)*(1-2*kNu)), l=a*kNu, g=a*(1-2*kNu)/2; const double t=l*(s[0][0]+s[1][1]+s[2][2]); return {t+2*g*s[0][0],t+2*g*s[1][1],t+2*g*s[2][2],g*(s[0][1]+s[1][0]),g*(s[1][2]+s[2][1]),g*(s[0][2]+s[2][0])}; }
+struct Strains { Four slope[3][3], bend[3][3][3];
+    /// Stress over (stiffness/side) in the middle (end 0) or in the middle of a side: end -1 or 1 of axis k; more, where a thin sheet in the cell bends sharper than the cell. xx yy zz xy yz zx.
+    void stress(int k, const Four& e, Four (&t)[6]) const { constexpr double a=1/((1+kNu)*(1-2*kNu)), l=a*kNu, g=a*(1-2*kNu)/2; Four v[3][3]; const Four L=four(float(l)), G=four(float(g)); for (int i=0;i<3;++i) for (int j=0;j<3;++j) v[i][j]=j!=k ? slope[i][j]+e*bend[i][j][k] : slope[i][j]; const Four all=(v[0][0]+v[1][1]+v[2][2])*L, two=G+G; t[0]=all+two*v[0][0]; t[1]=all+two*v[1][1]; t[2]=all+two*v[2][2]; t[3]=G*(v[0][1]+v[1][0]); t[4]=G*(v[1][2]+v[2][1]); t[5]=G*(v[0][2]+v[2][0]); } };
 
 // ---- The body -----------------------------------------------------------------------------------------------------------------------------------------
 /// Three numbers for each node: all along x, then all along y, then all along z.
@@ -87,7 +88,7 @@ struct Solid {
     }
     /// Forces that go with shifts, on all nodes.
     void times(const Field& in, Field& out) const {
-        const auto& B=brick(); for (int j=0;j<3;++j) for (const auto& l:lines_) std::fill(out.begin()+std::ptrdiff_t(l.at+std::size_t(j)*nodes+std::size_t(l.from)),out.begin()+std::ptrdiff_t(l.at+std::size_t(j)*nodes+std::size_t(l.to)),0.f);
+        const auto& B=brick(); for (int j=0;j<3;++j) for (const auto& l:lines_) for (int x=l.from;x<l.to;x+=4) store(&out[l.at+std::size_t(j)*nodes+std::size_t(x)],four(0));      // whole fours, or what lay there before gets in
         std::size_t go[8]; corners(go); 
         // The eight tables have six different numbers in all: a cube is also the same with its axes changed about.
         const Four c0=four(B.part[0][0][0]-B.part[0][0][1]), c1=four(B.part[0][0][1]), s0=four(B.part[1][1][1]), s1=four(B.part[1][1][2]), t0=four(B.part[3][0][0]), t1=four(B.part[3][2][2]), e0=four(B.part[7][0][0]-B.part[7][0][1]), e1=four(B.part[7][0][1]);
@@ -101,24 +102,24 @@ struct Solid {
             for (int j=0;j<3;++j) { fold(o[j]); float* p=&out[at+std::size_t(j)*nodes]; for (int n=0;n<8;++n) store(p+go[n],load(p+go[n])+o[j][n]); }
         }
     }
-    /// Shifts under the forces F, from the shifts u it is given: conjugate gradients, at most `turns`, until what is left of the forces is `rest` of them. Returns the turns.
-    int solve(const Field& F, Field& u, int turns, double rest=.00316) {
+    /// Shifts under the forces F, from the shifts u it is given: conjugate gradients, at most `turns`, until what is left of the forces is `rest` of them. Returns the turns. stop(turns done): true to give up.
+    int solve(const Field& F, Field& u, int turns, double rest=.00316) { return solve(F,u,turns,rest,[](int) { return false; }); }
+    template<class Stop> int solve(const Field& F, Field& u, int turns, double rest, Stop&& stop) {
         r_.resize(nodes*3); d_.resize(nodes*3); q_.resize(nodes*3); std::fill(d_.begin(),d_.end(),0.f); double all=0, rz=0, rr=0;
         lines([&](std::size_t i, std::size_t n) { Four a=four(0); for (std::size_t k=0;k<n;k+=4) { const Four f=load(&free_[i%nodes+k]); store(&u[i+k],load(&u[i+k])*f); const Four p=load(&F[i+k])*f; a+=p*p; } all+=sum(a); }); if (all<=0) { std::fill(u.begin(),u.end(),0.f); return 0; }
         times(u,q_); lines([&](std::size_t i, std::size_t n) { Four a=four(0), b=four(0); for (std::size_t k=0;k<n;k+=4) { const Four r=(load(&F[i+k])-load(&q_[i+k]))*load(&free_[i%nodes+k]), d=r*load(&inv_[i%nodes+k]); store(&r_[i+k],r); store(&d_[i+k],d); a+=r*d; b+=r*r; } rz+=sum(a); rr+=sum(b); });
+        if (!(rr<1e30*all)) { std::fill(u.begin(),u.end(),0.f); return solve(F,u,turns,rest,stop); }      // it flew apart before: from the beginning
         int t=0; const double enough=rest*rest*all; for (;t<turns && rz>0 && rr>=enough;++t) {
-            times(d_,q_); double dq=0; lines([&](std::size_t i, std::size_t n) { Four a=four(0); for (std::size_t k=0;k<n;k+=4) a+=load(&d_[i+k])*load(&q_[i+k]); dq+=sum(a); }); if (dq<=0) break;
+            if (t && stop(t)) break; times(d_,q_); double dq=0; lines([&](std::size_t i, std::size_t n) { Four a=four(0); for (std::size_t k=0;k<n;k+=4) a+=load(&d_[i+k])*load(&q_[i+k]); dq+=sum(a); }); if (dq<=0) break;
             const Four step=four(float(rz/dq)); double next=0; rr=0; lines([&](std::size_t i, std::size_t n) { Four a=four(0), b=four(0); for (std::size_t k=0;k<n;k+=4) { const Four q=load(&q_[i+k])*load(&free_[i%nodes+k]), r=load(&r_[i+k])-step*q, z=r*load(&inv_[i%nodes+k]); store(&u[i+k],load(&u[i+k])+step*load(&d_[i+k])); store(&r_[i+k],r); store(&q_[i+k],z); a+=r*z; b+=r*r; } next+=sum(a); rr+=sum(b); });
             const Four w=four(float(next/rz)); rz=next; lines([&](std::size_t i, std::size_t n) { for (std::size_t k=0;k<n;k+=4) store(&d_[i+k],load(&q_[i+k])+w*load(&d_[i+k])); });
         }
         return t;
     }
-    /// call(number of the cell, Strains) for each cell that has matter.
-    template<class Call> void strains(const Field& u, Call&& call) const {
-        std::size_t go[8]; corners(go); const Four quarter=four(.25f); for (const auto& row:rows_) for (int x=row.from;x<row.to;x+=4) {
-            const std::size_t at=row.at+std::size_t(x); const float* E=&stiff[at]; if (!(E[0]>0 || E[1]>0 || E[2]>0 || E[3]>0)) continue; Four v[3][8]; for (int i=0;i<3;++i) { const float* p=&u[at+std::size_t(i)*nodes]; for (int n=0;n<8;++n) v[i][n]=load(p+go[n]); fold(v[i]); for (auto& q:v[i]) q=q*quarter; }
-            for (int c=0;c<4;++c) { if (!(E[c]>0)) continue; Strains s; for (int i=0;i<3;++i) for (int j=0;j<3;++j) { s.slope[i][j]=-v[i][1<<j][c]; for (int k=0;k<3;++k) s.bend[i][j][k]=j==k ? 0.f : v[i][1<<j|1<<k][c]; } call(at+std::size_t(c),s); }
-        }
+    /// call(number of a cell, its strains and those of the three to its right under u, the same under w) wherever there is matter in one of the four.
+    template<class Call> void strains(const Field& u, const Field& w, Call&& call) const {
+        std::size_t go[8]; corners(go); const Four quarter=four(.25f); const auto of=[&](const Field& f, std::size_t at, Strains& s) { for (int i=0;i<3;++i) { Four v[8]; const float* p=&f[at+std::size_t(i)*nodes]; for (int n=0;n<8;++n) v[n]=load(p+go[n]); fold(v); for (int j=0;j<3;++j) { s.slope[i][j]=four(0)-v[1<<j]*quarter; for (int k=0;k<3;++k) s.bend[i][j][k]=j==k ? four(0) : v[1<<j|1<<k]*quarter; } } };
+        for (const auto& row:rows_) for (int x=row.from;x<row.to;x+=4) { const std::size_t at=row.at+std::size_t(x); const float* E=&stiff[at]; if (!(E[0]>0 || E[1]>0 || E[2]>0 || E[3]>0)) continue; Strains a, b; of(u,at,a); of(w,at,b); call(at,a,b); }
     }
 private:
     struct Row { std::size_t at; int from, to; }; std::vector<Row> rows_, lines_; std::vector<std::array<int,2>> any_; std::vector<float> inv_, free_; Field r_, d_, q_;
