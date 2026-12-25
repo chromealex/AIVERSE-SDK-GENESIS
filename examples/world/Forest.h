@@ -258,7 +258,7 @@ public:
     void prepare(gfx::Device& dev, const Frame& f) override {
         Land* l=find(f); if (!l) return; if (l->called) receive(*l);
         // The dither between two models is for a camera that goes. Where it stands every tree and every leaf comes to one of them, or a grid of dots would stay in the picture.
-        band_=instant_ ? 0 : planet::length(f.eye-stood)>.002 ? std::min(1.f,band_+float(f.dt)*4) : std::max(0.f,band_-float(f.dt)*1.25f); stood=f.eye;
+        band_=instant_ ? 0 : planet::length(f.eye-stood)>.002 ? std::min(1.f,band_+float(f.dt)*4) : std::max(0.f,band_-float(f.dt)*1.25f); stood=f.eye; part_=instant_ ? share_ : part_+std::clamp(share_-part_,-.6*f.dt,.6*f.dt);
         now_=l->at=f.seconds; l->drawn=false; l->shown.clear(); l->far.clear(); l->runs.clear(); l->castRuns.clear(); l->share=1;
         const double crown=l->plan.wood.crownM, wide=f.camera.proj(1,false).at(1,1);
         const double among=4.5*crown, own=f.altitude*2.6;                    // 2.6: what World.cpp gives the map over open ground
@@ -313,6 +313,8 @@ public:
         const float3 mid{-v.at(2,0)/n*s*.45f,y,-v.at(2,2)/n*s*.45f};
         r.setShadowBounds(mid-float3{s,h,s},mid+float3{s,h,s});
     }
+    /// How large the picture of a card that is behind is drawn (Tempo::share()): leaves and shoots with bodies of their own come only as near as so many pixels show them, and as many fewer of them.
+    void share(double k) { share_=k; }
     const std::string& error() const { return error_; }
     int trees() const { return drawnModels_; }
     /// Triangles of the models in sight; cards, shoots and shadows come on top.
@@ -1045,7 +1047,7 @@ private:
         close_.begin(); beside_=f.body; besideEye_=f.eye; leaf_=1e300; l.rinds.clear(); l.leaves=l.rind=l.round=0; if (q_.leaves<=0) return;
         struct Own { Vec foot, x, up, z, press; double sx=0, sz=0; float H, W, a, tint, light, low, to; const Form* form; };
         struct Found { float d; int tree, piece; bool aside=false; }; std::vector<Own> trees; std::vector<Found> twigs, faces, thin;
-        const float most=float(std::max(q_.leaves,q_.rind)); const Vec down=planet::normalize(f.eye); if (f.altitude>l.plan.wood.heightM*1.6+40) return;
+        const double leaves=q_.leaves*part_; const float most=float(std::max(leaves,q_.rind)); const Vec down=planet::normalize(f.eye); if (f.altitude>l.plan.wood.heightM*1.6+40) return;
         for (const auto& s:l.shown) {
             if (s.d>l.plan.wood.heightM*1.5+40) break;
             const Vec o=s.patch->grove.middle-f.eye;
@@ -1083,13 +1085,13 @@ private:
             const Own& t=trees[k]; const Stood& o=*known[k]; const Variant& v=*o.variant; const Vec e{-planet::dot(t.foot,t.x),-planet::dot(t.foot,t.up),-planet::dot(t.foot,t.z)}; const float3 eye=wide(e);
             const bool bent=leant(t); const auto away=[&](const Ball& b) { if (bent) return float(planet::length(world(t,{b.at.x,b.at.y,b.at.z}))-b.r); const float x=b.at.x-eye.x, y=b.at.y-eye.y, z=b.at.z-eye.z; return std::sqrt(x*x+y*y+z*z)-b.r; };
             if (t.form->species->own) leaf_=std::min(leaf_,bent ? underfoot(v,t,world) : beside(v,t.H,t.W,t.a,e,f.seconds,local,t));
-            if (t.form->species->leaves.valid() && !bald(*t.form,l)) for (std::size_t i=0;i<o.twigs.size();++i) if (const float d=away(o.twigs[i]);d<q_.leaves) twigs.push_back({d,int(k),int(i)});
+            if (t.form->species->leaves.valid() && !bald(*t.form,l)) for (std::size_t i=0;i<o.twigs.size();++i) if (const float d=away(o.twigs[i]);d<leaves) twigs.push_back({d,int(k),int(i)});
             for (std::size_t n=0;n<v.lumps.size();++n) { const auto& l=v.lumps[n]; const double most=l.thin ? q_.round : q_.rind; if (!bent && away(o.lumps[n])>most) continue;
                 for (std::size_t f=l.first/3;f<(l.first+l.count)/3;++f) if (const float d=away(o.faces[f]);d<most) (l.thin ? thin : faces).push_back({d,int(k),int(f*3)}); }
         }
         // Too many of them: they come from less far, all of them.
         const auto limit=[](std::vector<Found>& v, int count, double reach) { if (int(v.size())>count) { std::nth_element(v.begin(),v.begin()+count,v.end(),[](const Found& a, const Found& b) { return a.d<b.d; }); reach=std::max(double(v[std::size_t(count)].d),.05); v.resize(std::size_t(count)); } return float(reach); };
-        l.leaves=limit(twigs,q_.twigs,q_.leaves); l.rind=limit(faces,q_.faces,q_.rind); l.round=limit(thin,q_.bits,q_.round); faces.insert(faces.end(),thin.begin(),thin.end());
+        l.leaves=limit(twigs,std::max(1,int(q_.twigs*part_*part_)),leaves); l.rind=limit(faces,q_.faces,q_.rind); l.round=limit(thin,q_.bits,q_.round); faces.insert(faces.end(),thin.begin(),thin.end());
         const auto at=[](Vec p, float w) { return pack(p,w); };
         struct Group { const Closeup::Leaves* leaves; int cell; bool fine; std::vector<Closeup::Card> cards, aside; }; std::vector<Group> groups;
         const Sides side(f);                                                // what stands beside the picture is not drawn, nearest() has it all the same
@@ -1097,7 +1099,7 @@ private:
             const Own& t=trees[std::size_t(i.tree)]; const Species& s=*t.form->species; const Twig& w=s.variants[std::size_t(t.form->variant)].twigs[std::size_t(i.piece)]; Vec p[4]; for (int k=0;k<4;++k) p[k]=local(t,w.at[k]);
             const Vec base=(p[0]+p[1])*.5, top=(p[2]+p[3])*.5, across=(p[1]-p[0]+p[3]-p[2])*.5, hang{w.hang[0]*t.W,w.hang[1]*t.H,w.hang[2]*t.W}; const auto way=[&](Vec v) { Vec q=t.x*v.x+t.up*v.y+t.z*v.z; if (leant(t)) Trample::bend(t.up*std::max(base.y,.001),t.up,t.press,t.H,t.W,Trample::kLow,&q); return q; };
             const auto bow=[&](int k) { return Vec{w.bow[k][0]*t.W,w.bow[k][1]*t.H,w.bow[k][2]*t.W}; };
-            const bool fine=i.d<Closeup::kFine; auto g=std::find_if(groups.begin(),groups.end(),[&](const Group& g) { return g.leaves==&s.leaves && g.cell==w.cell && g.fine==fine; }); if (g==groups.end()) { groups.push_back({&s.leaves,w.cell,fine,{},{}}); g=groups.end()-1; }
+            const bool fine=i.d<Closeup::kFine*part_; auto g=std::find_if(groups.begin(),groups.end(),[&](const Group& g) { return g.leaves==&s.leaves && g.cell==w.cell && g.fine==fine; }); if (g==groups.end()) { groups.push_back({&s.leaves,w.cell,fine,{},{}}); g=groups.end()-1; }
             double loose=0; for (int k=0;k<3;++k) loose=std::max(loose,planet::length(bow(k))); const double tall=planet::length(top-base), size=std::max(tall,planet::length(across));
             const bool seen=side.meet(world(t,(base+top)*.5),tall*.5+size*.8+loose*1.5+planet::length(hang)*2+t.H*.014+.06);
             (seen ? g->cards : g->aside).push_back({at(world(t,base-hang),w.phase),at(way(across),w.sway[0]),at(way(top-base),w.sway[1]),at(way(hang),t.tint),at(t.foot,t.a),{t.H,float(base.y)/t.H,float(top.y)/t.H,w.open},{t.light,t.form->size.w,w.turned ? -1.f : 1.f,0},{at(way(bow(0)),0),at(way(bow(1)),0),at(way(bow(2)),0)}});
@@ -1276,6 +1278,7 @@ private:
     static double apart(const Glade& g, Vec at) { const double r=planet::length(g.a); const Vec p=planet::normalize(at)*r, a=g.a, e=planet::normalize(g.b)*r-a; return planet::length(p-a-e*std::clamp(planet::dot(p-a,e)/std::max(planet::dot(e,e),1e-9),0.,1.)); }
     std::vector<Glade> glades_; int gladeOf_=-1; Vec stood; float band_=1;
     Closeup close_; int beside_=-1; Vec besideEye_; Shader model_, modelCast_, card_, cardCast_, snap_; gfx::PipelineHandle shoots_; Program hollow_, half_;
+    double share_=1, part_=1;                // share(), and where it has come to: little by little, no leaf jumps
     double leaf_=1e300, floor_=0;            // metres from the eye of near() to the nearest leaf beside() found; to which the floor of a wood is drawn
     double now_=0, shadowReach_=400, fixed_=0, all_=1000; bool instant_=false, clipZero_=false, wide_=false; int drawnModels_=0, drawnCards_=0; std::size_t drawnTriangles_=0;
     static constexpr double kRise[3]={8,36,66};

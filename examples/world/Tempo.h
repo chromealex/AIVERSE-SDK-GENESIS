@@ -66,6 +66,8 @@ public:
         return false;
     }
     double scale() const { return held_>0 ? held_ : rest_ ? 1 : kSteps[std::size_t(step_)]; }
+    /// The same as long as the card stays behind, also while nothing moves: for what should not come and go with every rest of the eye.
+    double share() const { return held_>0 ? held_ : kSteps[std::size_t(step_)]; }
     /// Nothing moves: the few frames before the scene falls asleep are drawn in full, however long they take.
     void rest(bool on) { if (on || rest_) { count_=late_=row_=0; sum_=long_=0; } rest_=on; }
     /// For measurements: this scale and no other; 0 lets go.

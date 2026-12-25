@@ -2726,6 +2726,7 @@ public:
         std::tie(w,h)=prisma.renderSizeForOutput(outW,outH); Dot::part=double(h)/std::max(allH,1);
         if (clouds) clouds->effort(tempo.effort());
         if (fumes) fumes->effort(submerged ? 0 : tempo.effort());
+        ground.share=tempo.share(); if (forest) forest->share(tempo.share());
         macro.thrift(lean ? (scale_ ? 3 : 2) : cheaper>0 ? cheaper+1 : 0);
 
         waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing
@@ -3036,6 +3037,7 @@ public:
         }
         renderer.setShadowQuality(shadows || kept || (lean && readied_) ? render::ShadowQuality::Medium : render::ShadowQuality::Off);
         if (still<.8) settledMaps_=false; else if (!settledMaps_) { settledMaps_=true; shade.fresh(); for (auto& s:shadeMore_) s.fresh(); }      // what came last throws its shadow before the picture rests
+        shade.share(tempo.scale()); for (int i=0;i<Suns::many;++i) shadeMore_[i].share(tempo.scale());
         shade.look(front.frame,cz*-1.f,shadows && !searched,!Suns::many && near!=aged && !(station && near==station->body()) && !ship(near) && !(cities && cities->streets(near)<(shade.paged() ? 600 : 700)));
         views[std::size_t(near)].frame.kept=shade.paged();
         if (shadows) {
@@ -3179,7 +3181,7 @@ public:
                 const auto own=pulse.scope("opaque.ground"); if (submerged && i->body!=near) continue;                 // no moon and no star shines through the water: what is seen of the sky its surface draws
                 if (i->body==aged && epoch->stands()) continue;
                 if (submerged && undersea && undersea->black() && !v.tiles.empty()) ground.dark(d,v);
-                else if (!v.tiles.empty()) ground.draw(d,renderer,v,macro,submerged || cheaper>2 ? 0 : (lean ? .06 : cheaper>0 ? .15 : .4)/pixel,submerged || cheaper>1 ? 0 : macro.far(v.frame.body,pixel,lean),forest,cities && !submerged ? cities->hidden(v.frame.body) : gfx::TextureHandle{});      // the layer of the deep lays its own bed over this one
+                else if (!v.tiles.empty()) ground.draw(d,renderer,v,macro,submerged ? 0 : (lean ? .06 : cheaper>0 ? .15 : .4)/pixel,submerged || cheaper>1 ? 0 : macro.far(v.frame.body,pixel,lean),forest,cities && !submerged ? cities->hidden(v.frame.body) : gfx::TextureHandle{});      // the layer of the deep lays its own bed over this one
                 else if ((star && space.bodies[k].look==Body::Star) || space.bodies[k].look==Body::Neutron || (station && int(k)==station->body() && station->drawn() && v.frame.pixels>3) || (ship(int(k)) && destroyer->drawn())) continue;
                 else if (living(i->body)) continue;       // the same
                 else if (giant && giant->draws(v.frame)) {}      // its layer has a ball of its own
@@ -3956,8 +3958,8 @@ EMSCRIPTEN_KEEPALIVE double world_rest(int times) { return times ? app->breaths 
 // The flight recorder of the engine, for measurements: the next `frames` pictures, then their lines; empty until they are there.
 EMSCRIPTEN_KEEPALIVE int world_pulse(int frames) { app->dirty=true; return app->pulse.start(frames); }
 EMSCRIPTEN_KEEPALIVE const char* world_pulse_text() { static std::string s; s=app->pulse.text(); return s.c_str(); }
-/// For a computer whose card is behind, the dearest of the ground first: 1 one material a pixel, with none beyond where a pixel is 15 cm wide, 2 no single grains and leaves, 3 no materials at all.
-EMSCRIPTEN_KEEPALIVE int world_thrift(int level) { if (level>=0) { app->cheaper=std::min(level,3); app->dirty=true; } return app->cheaper; }
+/// For a computer whose card is behind, the dearest of the ground first: 1 one material a pixel, with none beyond where a pixel is 15 cm wide, 2 no single grains and leaves either. (There was a third step without materials: snow is one of them, and a white meadow turned brown.)
+EMSCRIPTEN_KEEPALIVE int world_thrift(int level) { if (level>=0) { app->cheaper=std::min(level,2); app->dirty=true; } return app->cheaper; }
 EMSCRIPTEN_KEEPALIVE double world_scale(double fix) { if (fix>=0) { app->tempo.hold(fix); app->dirty=true; } return app->tempo.scale(); }
 /// body, lat, lon, distance, tilt, heading, altitude, share of detail, flying, frames, tiles, between, galaxy;
 /// has it a star in the sky, the place under the star, is that the true one, is the craft in shadow; the place under the eye, radius of the body there
