@@ -29,7 +29,7 @@ async function look(w) {
     const nation = all[h.id]; if (!nation || h.nation) continue; h.nation = nation; if (nation.remakes != null) for (const q of around(h)) if (q !== h && !q.gassy && !q.nation) q.years = q.years || h; send('genesis:nation', { world: h });
   }
 }
-addEventListener('genesis:land', e => { look(e.detail.world); show(); });
+addEventListener('genesis:land', e => { look(e.detail.world); lights(); show(); });
 
 // ---- the work on a neighbour ----
 const plans = new Map(); let hands = null, idle = 0;
@@ -88,7 +88,9 @@ function tell(w, y) {
   const it = plans.get(w.id), s = it && it.plan && (!it.plan.states || it.plan.states.length) && it.plan.at(y); if (!s) return; const p = Math.max(s.pressurePa, 1), rest = Math.max(0, 1 - (s.co2 + s.o2) / p);
   send('genesis:world', { then: true, was: null, meanC: Math.round(s.surfaceC), minC: null, maxC: null, pressurePa: s.pressurePa, gases: [['N₂', rest], ['O₂', s.o2 / p], ['CO₂', s.co2 / p]].filter(g => g[1] > 1e-3) });
 }
-addEventListener('genesis:year', e => { year = e.detail.year; show(); });
+/// Their city round the planet (world/CityShell.h), of today too: from orbit it is lights at night long before it covers the land.
+let lit = null; const lights = () => { const v = scene(), w = window.GenesisEpochs && GenesisEpochs.world, n = w && w.nation; if (!v || !v.shell) return; if (n && n.shell) { v.shell(w.id, n.shell, year); lit = w.id; } else if (lit) { v.shell(null); lit = null; } };
+addEventListener('genesis:year', e => { year = e.detail.year; lights(); show(); }); addEventListener('genesis:nation', lights);
 
 // ---- words ----
 const WHY = { light: () => T('Тяжесть здесь слишком мала: атмосфера улетучилась бы. Жить можно только под крышей.'), heavy: () => T('Тяжесть здесь слишком велика для их тела. Селиться они сюда не станут.'), giant: () => T('Твёрдой земли здесь нет.'), suits: () => T('Здесь им и так хорошо, переделывать нечего.') };
