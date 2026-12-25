@@ -1149,6 +1149,10 @@ add_test(NAME grove COMMAND grove)
 add_executable(cells tests/Cells.cpp)
 target_include_directories(cells PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME cells COMMAND cells)
+# Houses of any outline, out of the body, the life and the place (src/Hollows.h, docs/hollows.md).
+add_executable(hollows tests/Hollows.cpp)
+target_include_directories(hollows PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME hollows COMMAND hollows)
 # A found house made true: even planes, walls no thicker than they need be, weighed again (src/True.h, docs/cells.md).
 add_executable(truing tests/True.cpp)
 target_include_directories(truing PRIVATE "${CMAKE_SOURCE_DIR}/src")
