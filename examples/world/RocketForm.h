@@ -14,8 +14,8 @@ inline constexpr double kPi=planet::kPi;
 /// The shader of Spaceport.h draws the grain of each. The first six are the ways of making; Burnt: what a flame has licked; Sail: a skin that drinks light; Dark: inside of a throat; Veil: a thin skin with light behind it; Track: soil worn by feet; Earth: soil heaped against a wall (Footing.h); Rock: of a small body; Melt: metal that glows; Ingot: metal that was cast (MineForm.h).
 enum Stuff : std::uint8_t { kGlaze, kShell, kWeave, kIce, kCut, kCoral, kBurnt, kGround, kLamp, kGlass, kSail, kDark, kVeil, kTrack, kEarth, kRock, kMelt, kIngot };
 constexpr hamlet::Stuff as(Stuff s) { return hamlet::Stuff(std::uint8_t(s)); }
-enum class Craft : std::uint8_t { Cast, Grown, Spun, Frozen, Carved, Reef }; inline constexpr int kCrafts=6;
-inline constexpr std::array<const char*,kCrafts> kCraftNames{"cast","grown","spun","frozen","carved","reef"};
+enum class Craft : std::uint8_t { Cast, Grown, Spun, Frozen, Carved, Reef, Built }; inline constexpr int kCrafts=7;      // Built: laid piece on piece out of plates, as on Earth
+inline constexpr std::array<const char*,kCrafts> kCraftNames{"cast","grown","spun","frozen","carved","reef","built"};
 inline Colour mix(const Colour& a, const Colour& b, double k) { return {a.r+(b.r-a.r)*k,a.g+(b.g-a.g)*k,a.b+(b.b-a.b)*k,a.gloss+(b.gloss-a.gloss)*k}; }
 inline double ramp(double a, double b, double x) { const double k=std::clamp((x-a)/(b-a),0.,1.); return k*k*(3-2*k); }
 
@@ -24,7 +24,7 @@ struct Taste {
     unsigned seed=1; Craft craft=Craft::Grown; Colour hull, second, accent, glow; int lobes=9, bells=5, bundle=1, feet=5, claws=6; double turn=0, belly=0, phase=0;
     flight::Fuel low=flight::Fuel::Oil, high=flight::Fuel::Hydrogen;
     int skin=-1;      // Stuff of what is made, below zero: of its craft
-    Stuff stuff() const { return Stuff(std::uint8_t(skin>=0 ? skin : int(craft))); }
+    Stuff stuff() const { return Stuff(std::uint8_t(skin>=0 ? skin : craft==Craft::Built ? int(kIngot) : int(craft))); }
     static Taste of(unsigned seed, int craft=-1) {
         static constexpr Colour k[kCrafts][3][4]{
             {{{.045,.038,.042,.9},{.16,.055,.035,.8},{.70,.17,.03,.7},{1,.42,.10,1}}, {{.18,.065,.035,.85},{.05,.03,.03,.9},{.55,.36,.10,.8},{1,.55,.18,1}}, {{.035,.085,.075,.92},{.10,.16,.10,.85},{.50,.42,.16,.7},{1,.62,.22,1}}},
@@ -32,11 +32,12 @@ struct Taste {
             {{{.62,.53,.38,.25},{.30,.19,.10,.25},{.50,.09,.05,.3},{1,.72,.34,1}}, {{.35,.10,.12,.3},{.60,.50,.34,.25},{.10,.20,.30,.3},{1,.66,.36,1}}, {{.13,.18,.33,.3},{.55,.55,.50,.25},{.62,.40,.10,.3},{.95,.80,.50,1}}},
             {{{.50,.69,.78,.95},{.30,.48,.62,.95},{.10,.20,.34,.9},{.62,.86,1,1}}, {{.60,.62,.76,.95},{.38,.36,.58,.95},{.55,.24,.34,.8},{.85,.80,1,1}}, {{.42,.68,.62,.95},{.22,.42,.44,.95},{.60,.55,.30,.8},{.60,1,.88,1}}},
             {{{.40,.27,.17,.2},{.24,.15,.10,.2},{.05,.33,.31,.6},{1,.78,.36,1}}, {{.24,.25,.27,.25},{.12,.125,.14,.3},{.62,.42,.10,.7},{1,.85,.55,1}}, {{.52,.44,.33,.2},{.36,.25,.17,.2},{.40,.06,.05,.5},{1,.70,.30,1}}},
-            {{{.60,.36,.28,.2},{.68,.60,.50,.2},{.46,.11,.13,.3},{.35,.95,1,1}}, {{.64,.59,.46,.2},{.42,.30,.24,.2},{.12,.36,.40,.3},{.45,.90,1,1}}, {{.26,.32,.44,.2},{.60,.60,.58,.2},{.60,.36,.12,.3},{.70,.80,1,1}}}};
-        const auto d=[&](unsigned i, int n) { return std::min(int(dice(seed,900+i)*n),n-1); }; Taste t; t.seed=seed; t.craft=Craft(craft>=0 && craft<kCrafts ? craft : d(12,kCrafts)); const auto& c=k[int(t.craft)][d(0,3)]; t.hull=c[0]; t.second=c[1]; t.accent=c[2]; t.glow=c[3];
-        using F=flight::Fuel; static constexpr int lobes[kCrafts][2]{{4,4},{8,7},{10,6},{6,3},{4,5},{7,6}}; t.lobes=lobes[int(t.craft)][0]+d(1,lobes[int(t.craft)][1]); constexpr int bells[]{1,3,5,7}; constexpr int bundle[]{1,1,4,7};
+            {{{.60,.36,.28,.2},{.68,.60,.50,.2},{.46,.11,.13,.3},{.35,.95,1,1}}, {{.64,.59,.46,.2},{.42,.30,.24,.2},{.12,.36,.40,.3},{.45,.90,1,1}}, {{.26,.32,.44,.2},{.60,.60,.58,.2},{.60,.36,.12,.3},{.70,.80,1,1}}},
+            {{{.56,.54,.47,.55},{.17,.27,.25,.5},{.60,.27,.08,.6},{1,.80,.46,1}}, {{.30,.36,.30,.5},{.58,.53,.42,.5},{.62,.19,.08,.6},{1,.76,.42,1}}, {{.50,.33,.19,.5},{.50,.51,.46,.5},{.09,.25,.30,.6},{1,.84,.56,1}}}};
+        const auto d=[&](unsigned i, int n) { return std::min(int(dice(seed,900+i)*n),n-1); }; Taste t; t.seed=seed; t.craft=Craft(craft>=0 && craft<kCrafts ? craft : d(12,6)); const auto& c=k[int(t.craft)][d(0,3)]; t.hull=c[0]; t.second=c[1]; t.accent=c[2]; t.glow=c[3];
+        using F=flight::Fuel; static constexpr int lobes[kCrafts][2]{{4,4},{8,7},{10,6},{6,3},{4,5},{7,6},{9,5}}; t.lobes=lobes[int(t.craft)][0]+d(1,lobes[int(t.craft)][1]); constexpr int bells[]{1,3,5,7}; constexpr int bundle[]{1,1,4,7};
         const bool pods=t.craft==Craft::Grown || t.craft==Craft::Frozen || t.craft==Craft::Reef; t.bundle=pods ? bundle[d(4,4)] : 1; t.bells=t.bundle>1 ? t.bundle : bells[d(8,4)]; t.feet=3+d(2,4); t.claws=5+d(3,5); t.turn=(dice(seed,905)-.5)*2; t.belly=dice(seed,906); t.phase=dice(seed,907);
-        static constexpr F low[]{F::Powder,F::Methane,F::Oil,F::Hydrogen,F::Oil,F::Methane}; t.low=low[int(t.craft)]; t.high=t.low==F::Methane || t.low==F::Hydrogen ? t.low : dice(seed,911)<.5 ? F::Hydrogen : F::Oil; return t; }
+        static constexpr F low[]{F::Powder,F::Methane,F::Oil,F::Hydrogen,F::Oil,F::Methane,F::Oil}; t.low=low[int(t.craft)]; t.high=t.low==F::Methane || t.low==F::Hydrogen ? t.low : dice(seed,911)<.5 ? F::Hydrogen : F::Oil; return t; }
 };
 
 /// A skin of points at(a, k), a: 0..1 round it against the clock, k: 0..1 along it. Its light follows its shape. spread: how the rows are set, 0 evenly, 1 closer to the far end, 2 to both.
@@ -46,6 +47,8 @@ template<class At, class Paint> void hide(Mesh& m, int cols, int rows, int sprea
     for (int j=0;j<rows;++j) for (int i=0;i<cols;++i) { const auto q=base+std::uint32_t(j*(cols+1)+i); m.face(q,q+1,q+std::uint32_t(cols)+2,q+std::uint32_t(cols)+1); }
 }
 inline double fold(double x) { return x-std::floor(x); }
+/// Rows of plates along a body of what is laid piece on piece.
+inline double courses(const Taste& t) { return 6+std::floor(t.phase*4); }
 /// How far the skin of a craft stands out round a body, about 1: ribs of what grew, seams of a mould, facets of a stone. part: another number for another piece.
 inline double section(const Taste& t, double a, double k, double fine=1) {
     const double n=t.lobes, w=2*kPi*a; switch (t.craft) {
@@ -54,18 +57,20 @@ inline double section(const Taste& t, double a, double k, double fine=1) {
         case Craft::Spun: { const double hoops=3+std::floor(t.phase*3), q=std::fabs(std::sin(kPi*k*hoops)); return 1-fine*.11*q*(.55+.45*std::cos(w*n))*1.1+fine*.015*std::sin(w*n+k*30)*std::sin(w*n-k*30); }
         case Craft::Frozen: return 1+fine*.012*std::sin(w*n+k*7);
         case Craft::Carved: { const double q=fold(a*n+.5)-.5, face=std::cos(kPi/n)/std::cos(2*kPi*q/n); const double step=fold(k*(4+std::floor(t.phase*4))); return face*(1+fine*(.05-.09*ramp(.0,.06,step)*0-.085*(step<.12 ? 1 : 0))); }
+        case Craft::Built: { const double c=std::min(k,.9999)*courses(t), q=fold(c), seam=std::fabs(fold(a*n+.5*fold(std::floor(c)*.5)*2)-.5)*2; return 1+fine*(.034*(1-q)-.014-.022*ramp(.84,1,seam)); }      // each course laps over the next
         default: { const double q=fold(k*(9+std::floor(t.phase*7))+a*(t.turn>0 ? 1 : -1)); return 1+fine*(.075*q*q-.03+.035*std::sin(w*n+k*5*t.turn)+.02*std::sin(w*3+k*17)*std::sin(k*23+w)); } }
 }
 enum Body { kTrunk, kTip, kPod };       // open at both ends; closed at the far one; closed at both
 /// The outline, about 1, 0 where it closes.
 inline double outline(const Taste& t, int body, double k) {
-    if (body==kPod) { const double s=std::sin(kPi*std::clamp(k,0.,1.)); switch (t.craft) { case Craft::Carved: return std::clamp(std::min(k*3.2,(1-k)*4.6),0.,1.)*(.94+.06*ramp(.3,.7,k)); case Craft::Spun: return std::pow(s,.85); case Craft::Cast: return std::sqrt(s)*(1.06-.22*k); case Craft::Grown: return std::pow(s,.55)*(1.12-.30*k); default: return std::sqrt(s); } }
+    if (body==kPod) { const double s=std::sin(kPi*std::clamp(k,0.,1.)); switch (t.craft) { case Craft::Carved: return std::clamp(std::min(k*3.2,(1-k)*4.6),0.,1.)*(.94+.06*ramp(.3,.7,k)); case Craft::Spun: return std::pow(s,.85); case Craft::Cast: return std::sqrt(s)*(1.06-.22*k); case Craft::Grown: return std::pow(s,.55)*(1.12-.30*k); case Craft::Built: return std::pow(s,.36); default: return std::sqrt(s); } }
     if (body==kTip) { const double c=1-k; switch (t.craft) {
         case Craft::Cast: return std::pow(c,.62)*(1-.25*k)+.03*(c>0);
         case Craft::Grown: return k>=1 ? 0 : std::pow(1-std::pow(k,2.1),.8)*(1+.18*std::sin(kPi*std::min(k*1.6,1.)));
         case Craft::Spun: return std::pow(c,1.25)*(1+.5*std::sin(kPi*k))*.94+.06*c;
         case Craft::Frozen: { if (k<.62) { const double q=k/.62; return std::max(std::sqrt(std::max(1-std::pow(q,3.),0.)),.42); } const double q=(k-.62)/.38*2-1; return k>=1 ? 0 : std::max(.52*std::sqrt(std::max(1-q*q,0.)),k<.7 ? .42*(1-(k-.62)/.08) : 0.); }
         case Craft::Carved: return k>=1 ? 0 : std::ceil(c*5)/5*(.92)+.08*c;
+        case Craft::Built: return k>=1 ? 0 : std::sqrt(std::max(1-std::pow(k,1.7),0.))*(1-.10*k);
         default: return std::pow(c,.8)*(1+.12*std::sin(kPi*k)); } }
     switch (t.craft) {
         case Craft::Cast: return 1.02-.16*std::sin(kPi*std::pow(k,1.2))+.06*(1-k);                                     // a waist, as a thick stream has
@@ -73,6 +78,7 @@ inline double outline(const Taste& t, int body, double k) {
         case Craft::Spun: return .86+.16*std::sin(kPi*k);
         case Craft::Frozen: { const double n=2+std::floor(t.belly*2.99), q=fold(std::min(k,.9999)*n)*2-1; return .70+.36*std::sqrt(std::max(1-q*q,0.)); }      // bubbles on bubbles
         case Craft::Carved: return 1.03-.05*std::floor(k*4);
+        case Craft::Built: return .94+.07*std::sin(kPi*k);                                                                // a barrel
         default: return .90+.10*std::cos(k*2*kPi*(1+std::floor(t.belly*2)))+.05*(1-k); }
 }
 /// The colour at a place of a body: k along all of it, 0 at its foot.
@@ -83,6 +89,7 @@ inline Colour paint(const Taste& t, double a, double k, int part) {
         case Craft::Spun: { const double band=fold(k*(3+std::floor(t.phase*3))+.5*0), q=fold(a*n*.5+k*3*t.turn); return band<.10 || band>.93 ? t.accent : q<.22 ? t.second : t.hull; }
         case Craft::Frozen: return mix(t.hull,t.second,.5+.5*std::sin(k*11+part*2.3+std::sin(2*kPi*a)*.8));
         case Craft::Carved: { const double step=fold(k*(4+std::floor(t.phase*4))); return step<.12 ? t.second : step>.42 && step<.60 && int(std::floor(a*n*4))%2==0 ? t.accent : t.hull; }
+        case Craft::Built: { const double c=std::min(k,.9999)*courses(t), row=std::floor(c), q=fold(c), at=a*n+.5*fold(row*.5)*2; const double tone=dice(t.seed*31u+unsigned(part*97+int(row)*13+int(fold(at/n)*n)),977); return mix(mix(tone<.24 ? mix(t.hull,t.second,.55) : t.hull*(.86+.22*tone),t.accent,int(row)==int(courses(t)*.62) ? .85 : 0.),{.03,.03,.03,.4},.55*ramp(.10,.0,q)+.45*ramp(.86,1,std::fabs(fold(at)-.5)*2)); }
         default: { const double q=fold(k*(9+std::floor(t.phase*7))+a*(t.turn>0 ? 1 : -1)); return mix(mix(t.hull,t.second,ramp(.55,1,q)),t.accent,.55*ramp(.18,0,q)*ramp(.1,.6,k)); } }
 }
 struct Shape { V at{}, axis{0,0,1}; double length=1, r=1, fine=1; int body=kTrunk, part=0, cols=64, rows=24; double k0=0, k1=1; };
@@ -121,7 +128,7 @@ struct Part { Mesh mesh; double foot=0, length=0, bell=0, ring=0; int bells=1; }
 struct Rocket { std::vector<Part> stages; Part top; double length=0, width=0; };      // top: the load under its hood
 /// feet: it stands on them; one that is thrown off a road or hangs under a wing has none.
 inline Rocket build(const Taste& t, const flight::Launch& l, bool feet=true) {
-    static constexpr double stout[kCrafts]{1.22,1.40,1.05,1.45,1.35,1.32}; const double fat=stout[int(t.craft)]*(.94+.12*t.belly);      // the same fill in a stouter body
+    static constexpr double stout[kCrafts]{1.22,1.40,1.05,1.45,1.35,1.32,1.12}; const double fat=stout[int(t.craft)]*(.94+.12*t.belly);      // the same fill in a stouter body
     Rocket o; o.width=l.width*fat; double z=0; const double R=o.width/2; const int count=int(l.stages.size());
     for (int i=0;i<count;++i) { const auto& s=l.stages[std::size_t(i)]; Part p; p.foot=z; const double L=std::max(s.length/(fat*fat),R*3.4); p.length=L; Mesh& m=p.mesh; const bool first=i==0; const double gap=first ? R*.6 : R*.9;      // the engines hang in `gap`
         p.bells=first ? t.bells : dice(t.seed,unsigned(930+i))<.6 ? 1 : 3; const double fit=p.bells==1 ? .80 : p.bells<=4 ? .42 : p.bells==5 ? .35 : .30; p.bell=std::min(std::sqrt(mouths(s)/p.bells/kPi),R*fit); p.ring=p.bells==1 ? 0 : R*.92-p.bell;
@@ -167,7 +174,7 @@ inline Pad pad(const Taste& t, const Rocket& r, bool air) {
     { const std::size_t n=r.stages.size(); for (std::size_t i=0;i<n;++i) o.arms.push_back(D+r.stages[i].foot+r.stages[i].length*(i ? .55 : .82)); o.arms.push_back(D+r.top.foot+r.top.length*.22); }
     { Mesh& a=o.arm; const double len=ty*.92-R*1.0; a.lit(1,0,.3,0); limb(a,t,[&](double k) { return V{0,-len*k,len*.10*std::sin(kPi*k)}; },[&](double k) { return (.35+R*.16)*(1.3-.75*k); },{1,0,0},24,14); for (int g:{-1,1}) limb(a,t,[&](double k) { return V{g*R*.55*std::sin(kPi*k*.8),-len*(.80+.22*k),-R*.1*k}; },[&](double k) { return (.16+R*.08)*(1.1-.7*k); },{0,0,1},10,8); for (int j=0;j<5;++j) { const double k=(j+.5)/5.5; cord(a,{0,-len*k,len*.10*std::sin(kPi*k)},{.3,-len*(k+.05),len*.10*std::sin(kPi*k)-.9-R*.4*std::sin(kPi*k)},.05+R*.015,t.accent,t.stuff()); } }
     // A ring of great ribs round the place, that take the thunder on themselves; with an air there are more of them.
-    { const int n=t.claws+(air ? 2 : 0); const bool tall=t.craft==Craft::Spun; for (int i=0;i<n;++i) { const double a=kPi/2+2*kPi*(i+.5)/n, s=.75+.5*roll(unsigned(20+i)); const V x{std::cos(a),std::sin(a),0}, y{-x.y,x.x,0}; const double q=A*(tall ? .74 : .66), h=L*(tall ? .95 : t.craft==Craft::Carved ? .30 : t.craft==Craft::Frozen ? .34 : .46)*s, w=(1.0+L*.026)*(tall ? .5 : t.craft==Craft::Carved ? 1.5 : 1); from(1,.3);
+    { const int n=t.claws+(air ? 2 : 0); const bool tall=t.craft==Craft::Spun; for (int i=0;i<n;++i) { const double a=kPi/2+2*kPi*(i+.5)/n, s=.75+.5*roll(unsigned(20+i)); const V x{std::cos(a),std::sin(a),0}, y{-x.y,x.x,0}; const double q=A*(tall ? .74 : .66), h=L*(tall ? .95 : t.craft==Craft::Carved ? .30 : t.craft==Craft::Frozen ? .34 : .46)*s, w=(1.0+L*.026)*(tall || t.craft==Craft::Built ? .5 : t.craft==Craft::Carved ? 1.5 : 1); from(1,.3);
             if (t.craft==Craft::Reef) { for (int g=0;g<2;++g) sail(m,t,x*q+V{0,0,-.5},unit(V{0,0,1}+x*(.25+.2*g)+y*(.5*g-.25)),y,h*(1-.3*g),h*.30,.10,false); limb(m,t,[&](double k) { return x*(q+h*.12*k)+V{0,0,h*.6*k-.4}; },[&](double k) { return w*(1.1-.8*k); },y,14,12); }
             else limb(m,t,[&](double k) { const double bend=t.craft==Craft::Carved ? 0 : t.craft==Craft::Grown ? .55 : t.craft==Craft::Cast ? -.30 : tall ? -.28 : .06; return x*(q+h*bend*(std::sin(kPi*k*.5)-.35*k*k*(t.craft==Craft::Grown ? 2 : 0)))+V{0,0,h*k-.6}; },[&](double k) { return w*(t.craft==Craft::Carved ? 1.1-.35*k : 1.25*(1-k)+.06); },y,28,18,1);
             if (tall) { const V tip=x*(q-h*.28*.65)+V{0,0,h-.6}; cord(m,tip,x*(A*1.05)+V{0,0,.2},.06+R*.02,t.second,kWeave); cord(m,tip,x*(R*2.2)+V{0,0,D-R*.3},.05+R*.02,t.accent,kWeave); const double b=a+2*kPi/n; const V x2{std::cos(b),std::sin(b),0}; for (int c=0;c<8;++c) { const auto P=[&](double k) { const V u=x*(q*.86)*(1-k)+x2*(q*.86)*k; return u+V{0,0,h*.62-h*.16*std::sin(kPi*k)}; }; cord(m,P(c/8.),P((c+1)/8.),.05+R*.015,t.second,kWeave); } }
@@ -212,6 +219,9 @@ inline Mesh station(const Taste& t, double radius) {
             hide(m,160,110,0,at,[&](double a, double k) { const double e=std::fabs(k-.5); return e<.16 ? (std::fabs(fold(k*18)-.5)<.32 ? t.second : fold(a*48)<.12 ? t.accent : t.hull) : mix(t.hull,t.second,.5+.5*std::sin(a*30+k*17)); },kCut,2*kPi*radius,radius*3); m.lit(1,0,0,0); for (int j=0;j<5;++j) for (int i=0;i<96;++i) if (dice(t.seed*7u+unsigned(j*96+i),3)<.72) { const double a=(i+.5)/96, k=(std::floor(6.2+j*1.35)+.5)/18.; const V p=at(a,k), x=unit(V{p.x,p.y,0}); m.block(p+x*(r*.02),{r*.05,r*.11,r*.14},t.glow,as(kLamp),x,{-x.y,x.x,0}); } for (int g:{-1,1}) { m.lit(.7,0,.1,0); m.turned({0,0,g*radius*.80},{0,0,double(g)},{{radius*.34,0},{radius*.30,radius*.10},{radius*.17,radius*.10},{radius*.15,0}},t.lobes,t.accent,as(kCut)); m.turned({0,0,g*radius*.86},{0,0,double(g)},{{radius*.17,0},{0,.01}},24,t.glow*.35,as(kLamp)); } return m; }
         case Craft::Reef: {        // chamber after chamber, each larger than the last
             const double turns=2.35, grow=std::log(1/.10)/turns; limb(m,t,[&](double k) { const double w=2*kPi*turns*k, q=radius*.92*std::exp(-grow*turns*(1-k)); return V{q*std::cos(w),q*std::sin(w),0}; },[&](double k) { return radius*.30*std::exp(-grow*turns*(1-k))*(k>.985 ? .9 : 1); },{0,0,1},220,36,1); const double w=2*kPi*turns; const V x{std::cos(w),std::sin(w),0}, y{-x.y,x.x,0}; const V c=x*(radius*.92); m.turned(c-y*(radius*.01),y,{{radius*.27,0},{radius*.18,-radius*.05},{0,-radius*.07}},36,t.glow*.5,as(kLamp)); m.lit(1,0,0,0); for (int i=0;i<150;++i) { const double k=.45+.54*i/150., v=2*kPi*turns*k, e=std::exp(-grow*turns*(1-k)), u=(i%5-2)*.42; const V o{std::cos(v),std::sin(v),0}; m.turned(o*(radius*e*(.92+.30*std::cos(u)))+V{0,0,radius*.30*e*std::sin(u)},unit(o*std::cos(u)+V{0,0,std::sin(u)}),{{r*.20*e+.05,0},{r*.18*e,r*.10*e},{0,r*.14*e+.03}},9,t.glow,as(kLamp)); } break; }
+        case Craft::Built: {       // drum by drum, each brought up whole and joined to the last by a collar; between them and the hub gardens under glass
+            hub(1.7); const int k=n*2+2; const double long_=2*radius*std::sin(kPi/k); for (int i=0;i<k;++i) { const double a=2*kPi*(i+.5)/k, b=2*kPi*i/k; const V x{std::cos(a),std::sin(a),0}, y{-x.y,x.x,0}, e{std::cos(b),std::sin(b),0}; m.lit(1,0,.03,0); Taste u=t; u.phase=fold(t.phase+i*.37); const Shape p{x*(radius*std::cos(kPi/k))-y*(long_*.43),y,long_*.86,r*1.35,1,kPod,i,56,36}; body(m,u,p); eyes(m,u,p,8,3,.25,.75,r*.13); m.turned(e*radius-V{-e.y,e.x,0}*(r*.45),{-e.y,e.x,0},{{r*.70,0},{r*.86,r*.12},{r*.86,r*.78},{r*.70,r*.9}},24,t.accent,as(kIngot));
+                if (i%2==0) { spoke(b,0,r*.26,radius*.97); const double q=radius*.62; m.turned(e*q-V{0,0,r*.5},{0,0,1},{{r*1.2,0},{r*1.25,r*.3},{r*1.25,r*.5}},28,t.second,as(kIngot)); m.turned(e*q,{0,0,1},{{r*1.2,0},{r*1.05,r*.5},{r*.6,r*.85},{0,r*.98}},28,{.10,.22,.08,.9},as(kGlass)); } } break; }
         default: {      // poured in one piece: a ring on a few thick arms
             hub(1.9); hide(m,220,28,0,[&](double a, double k) { const double w=2*kPi*a, b=-2*kPi*k, bulge=1+.22*std::pow(std::fabs(std::sin(w*n/2)),3.), q=radius+r*1.25*bulge*std::cos(b); return V{q*std::cos(w),q*std::sin(w),r*1.25*bulge*std::sin(b)*1.15}; },[&](double a, double k) { return mix(paint(t,a,.3,0),t.accent,.6*ramp(.93,1,std::fabs(std::sin(kPi*a*n)))*std::sin(kPi*k)); },kGlaze,2*kPi*radius,8*r); for (int i=0;i<n;++i) spoke(2*kPi*(i+.5)/n,.25*t.turn,r*.55,radius*.95); m.lit(1,0,0,0); for (int i=0;i<90;++i) { const double a=2*kPi*(i+.5)/90; for (int g:{-1,1}) { const V x{std::cos(a),std::sin(a),0}; const double b=g*.75, bulge=1+.22*std::pow(std::fabs(std::sin(a*n/2)),3.); m.turned(x*(radius+r*1.25*bulge*std::cos(b))+V{0,0,r*1.44*bulge*std::sin(b)},unit(x*std::cos(b)+V{0,0,std::sin(b)}),{{r*.13,0},{r*.12,r*.06},{0,r*.09}},9,t.glow,as(kLamp)); } } } }
     const int s=t.craft==Craft::Spun ? 6 : 4; for (int g:{-1,1}) { m.lit(1,0,.03,0); limb(m,t,[&](double k) { return V{0,0,g*radius*(.26+.32*k)}; },[&](double k) { return r*.32*(1.2-.5*k); },{1,0,0},10,10); for (int h=0;h<s;++h) { const double a=2*kPi*(h+(g>0)*.5)/s; const V x{std::cos(a),std::sin(a),0}; sail(m,t,x*(r*.2)+V{0,0,g*radius*.54},unit(x+V{0,0,g*.25}),{-x.y,x.x,0},radius*.72,radius*.13,.08*g); } }

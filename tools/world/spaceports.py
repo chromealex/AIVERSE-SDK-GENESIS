@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from nations import ALIEN, near, seen
 
-CRAFTS = ("cast", "grown", "spun", "frozen", "carved", "reef")
+CRAFTS = ("cast", "grown", "spun", "frozen", "carved", "reef", "built")
 # Grown by a long search, which another compiler may end in another place as good: made anew only with the rest, or when these are taken out by hand.
 GROWN = ("form", "near")
 HAND = {"turn": 90, "satellites": 24, "station": True, "moons": 1, "planets": 0, "everyDays": 5, "first": 2461391.1}
