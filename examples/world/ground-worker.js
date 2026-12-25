@@ -1,7 +1,7 @@
 // One worker of the ground: keeps the maps of the bodies it was given and answers with sheets.
 'use strict';
 importScripts('ground.js' + self.location.search);      // the mark of the build, as in world.js
-let ground = null; const bodies = {}, deeps = {}, colds = {};      // deeps: depths that came before the maps they belong to
+let ground = null; const bodies = {}, deeps = {}, colds = {}, dug = {};      // dug: pits and heaps of a people, by body; deeps: depths that came before the maps they belong to
 // The page compiles the module once for all workers and sends it; null: this one fetches its own.
 let boot; const ready = new Promise(ok => { boot = ok; }).then(wasm => GenesisGround(wasm ? { instantiateWasm: (info, done) => { WebAssembly.instantiate(wasm, info).then(i => done(i, wasm)); return {}; } } : { locateFile: (f, at) => at + f + self.location.search })).then(m => { ground = m; });
 const lighter = new Set(); let halt = false, light = 0, prints = 0;      // light: zooms of the heights up to this one come packed; lighter: bodies that stand on the maps of the first picture
@@ -336,6 +336,7 @@ onmessage = async e => {
       const d = m.deeps || deeps[m.open]; delete deeps[m.open]; if (d) deepen(m.open, d);
       const cold = colds[m.open] || m.cold; delete colds[m.open]; if (cold) freeze(m.open, cold.ice, cold.wide);
       if (m.tracks) try { const [b] = await load(m.tracks); held([b], p => g._world_tracks(bodies[m.open], p, b.length)); } catch (x) { console.warn('tracks: ' + x.message); }
+      if (dug[m.open] && dug[m.open].length) { const works = dug[m.open]; held([works], p => g._world_dig(bodies[m.open], p, works.length)); }
       postMessage(m.again ? { refined: m.open } : { opened: m.open });
     } catch (x) { postMessage(m.again ? { refined: m.open, why: String(x) } : { failed: m.open, why: String(x) }); }
     if (m.again) { halt = false; next(); }
@@ -353,6 +354,13 @@ onmessage = async e => {
   if (m.shoal !== undefined) { let place = ''; try { if (bodies[m.shoal] !== undefined) place = g.UTF8ToString(g[m.deep ? '_world_deep' : '_world_shoal'](bodies[m.shoal], m.lat, m.lon)); } catch (x) { console.warn('shoal: ' + x.message); } postMessage({ shoal: m.shoal, place }); return; }
   if (m.marsh !== undefined) { let place = ''; try { if (bodies[m.marsh] !== undefined) place = g.UTF8ToString(g._world_marsh(bodies[m.marsh], m.lat, m.lon)); } catch (x) { console.warn('marsh: ' + x.message); } postMessage({ marsh: m.marsh, place }); return; }
   if (m.vistas !== undefined) { let list = []; try { if (bodies[m.vistas] !== undefined) list = JSON.parse(g.UTF8ToString(g._world_vistas(bodies[m.vistas], m.count))); } catch (x) { console.warn('vistas: ' + x.message); } postMessage({ vistas: m.vistas, list }); return; }
+  const dig = (body, works) => held([works], p => g._world_dig(bodies[body], p, works.length));
+  if (m.dig !== undefined) { dug[m.dig] = m.works; if (bodies[m.dig] !== undefined) dig(m.dig, m.works); return; }
+  // A settlement of its people (TownshipOf.h): seconds the first time, for the whole of their history is told first.
+  if (m.township !== undefined) {
+    let bytes = null, works = null; try { if (bodies[m.township] !== undefined) { const text = new TextEncoder().encode(m.numbers), found = m.found || new Uint8Array(0), n = held([text, found], (p, q) => g._world_township(bodies[m.township], p, text.length, m.moons, m.index, m.year, m.way ?? -1, q, found.length)); if (n) bytes = g.HEAPU8.slice(g._world_township_bytes(), g._world_township_bytes() + n), works = g.HEAPU8.slice(g._world_township_works_bytes(), g._world_township_works_bytes() + g._world_township_works()); } } catch (x) { console.warn('township: ' + x.message); }
+    postMessage({ township: m.township, bytes, works }, bytes ? [bytes.buffer] : []); return;
+  }
   if (m.verdure !== undefined) { if (bodies[m.verdure] !== undefined) g._world_verdure(bodies[m.verdure], m.years); postMessage({ verdant: m.verdure }); return; }
   if (m.tread !== undefined) { if (bodies[m.tread] !== undefined) g._world_tread(bodies[m.tread], m.lat, m.lon, m.begins); return; }
   if (m.paw !== undefined) { prints = m.count; if (bodies[m.paw] !== undefined) g._world_paw(bodies[m.paw], m.lat, m.lon, m.heading, m.hind, m.side, m.size); return; }
