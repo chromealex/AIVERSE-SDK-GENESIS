@@ -16,6 +16,7 @@
 // estimates (docs/choice.md). No engine, no renderer, no files, no chance; the same on every machine.
 #include "Craftwork.h"
 #include "DetMath.h"
+#include "Kindred.h"
 #include "StarSwarm.h"
 #include "Weigh.h"
 #include <algorithm>
@@ -167,6 +168,22 @@ inline std::string told(int key, bool ru) {
     if ((kind==Kind::Power && form!=int(Form::Beasts)) || (kind==Kind::Food && Place(key&3)==Place::Sea)) o+=std::string(ru ? " " : ", ")+say(detail::kPlace[key&3]); return o;
 }
 
+/// The temper of a people, out of its body, its planet and the way it lives; nothing in it is set by hand for one people or another.
+///   births, patience  from how long they grow and live.
+///   calms             how much of its growth a people loses in ease. A child then costs its parents time, and more of it where fewer help (band) and where it weighs more
+///                     against what an arm carries (load, which has the weight of the planet in it). For us (a band of 25, 65 kg, 1 g) growth ends in ease, as it did in rich lands.
+///   saves             more where a dry or cold season has to be lived through; enough: a bigger body wants more force about it.
+/// How strongly each of them works is an estimate (docs/choice.md).
+inline Folk folkOf(const kindred::Traits& t, double rainMm) {
+    using detail::pow; Folk f; f.kg=t.massKg; f.lives=t.lifeYears; f.grown=t.grownYears; f.foodW=110*t.foodKgDay/1.7; f.patience=t.lifeYears/3; f.births=.32/t.grownYears;
+    const double burden=.3*t.massKg/std::max(t.loadKg,1.), care=pow(25./std::max(t.band,4),.5)*pow(burden/.9,.3); f.calms=std::clamp(care,.3,1.1);
+    f.saves=.35+.1*std::max(nation::Ground::ramp(700,150,rainMm),nation::Ground::ramp(14,-4,t.warmC)); f.enough=1e5*pow(t.massKg/65,.75); return f;
+}
+/// The year they first leave their planet; 1e9: never.
+inline double upYear(const Story& s) { for (const auto& c:s.choices) if (!c.learnt && c.what.kind==Kind::Rise) return c.year; return 1e9; }
+/// The same story by another calendar: every year moved by so much. Nation.h counts from today, live() from the year 10000 before our own era.
+inline void move(Story& s, double years) { for (auto& c:s.choices) c.year+=years; for (auto& y:s.years) y.year+=years; }
+
 /// The whole life of a people from a few bands on. A second at the most.
 inline Story live(const Home& home, double from=-10000, double to=9000) {
     using namespace detail; Story o; Now n{home}; const auto& g=home.ground; const auto& folk=home.folk; n.area=4*starswarm::kPi*g.radius*g.radius; n.landM2=n.area*home.land; n.sunW=1361*g.flux/4; n.dug.resize(home.bodies.size(),0.);
@@ -212,7 +229,7 @@ inline Story live(const Home& home, double from=-10000, double to=9000) {
         if (aims) { bool done=true; for (int i=0;i<kSkills;++i) done=done && n.learnt[std::size_t(i)]>=lore(goal.asks[std::size_t(i)])*(1-1e-9); if (done) aims=false; }
         if (!aims && wish.toll>0) { goal=wish; aims=true; if (fresh(goal.key()|1<<14)) note(goal,true); }
         if (aims) { double give=minds*.4; purse*=.6; { const double count=n.skill[std::size_t(Skill::Reckon)], keeps=.03*pow(.0005,1-std::min(count/9,1.)); n.learnt[std::size_t(Skill::Reckon)]+=give*.15*keeps; give*=.85*keeps; } for (int i=0;i<kSkills && give>0;++i) if (const double lacks=lore(goal.asks[std::size_t(i)])-n.learnt[std::size_t(i)];lacks>0) { const double q=std::min(lacks,give); n.learnt[std::size_t(i)]+=q; give-=q; } stuck=0; } else ++stuck;
-        { const auto practise=[&](Skill s, double part, double upTo) { if (n.skill[std::size_t(s)]<upTo) n.learnt[std::size_t(s)]+=minds*part*.021; }; practise(Skill::Fine,.0004,4); practise(Skill::Living,.0004,4); for (const auto& p:n.power) if (p.second>.05*homeW) { const auto& m=kMatter[int(p.first.stuff)]; practise(m.skill,.002,m.level+(p.first.place>=Place::Orbit ? 6 : 3)); practise(Skill::Fine,.001,6); } if (n.rise>=0) { practise(Skill::Sky,.03,14); practise(Skill::Reckon,.03,14); } }
+        { const auto practise=[&](Skill s, double part, double upTo) { if (n.skill[std::size_t(s)]<upTo) n.learnt[std::size_t(s)]+=minds*part*.019; }; practise(Skill::Fine,.0004,4); practise(Skill::Living,.0004,4); for (const auto& p:n.power) if (p.second>.05*homeW) { const auto& m=kMatter[int(p.first.stuff)]; practise(m.skill,.002,m.level+(p.first.place>=Place::Orbit ? 6 : 3)); practise(Skill::Fine,.001,6); } if (n.rise>=0) { practise(Skill::Sky,.03,14); practise(Skill::Reckon,.03,14); } }
         // A new craft is learnt by those who grow up with it: a level in some twenty years at the quickest.
         for (int i=0;i<kSkills;++i) { auto& l=n.learnt[std::size_t(i)]; l=std::min(l,lore(std::max(n.skill[std::size_t(i)],levelOf(before[std::size_t(i)]))+dt/(folk.grown*(1.2+5*(1-nation::Ground::ramp(0,7,n.skill[std::size_t(Skill::Reckon)])))))); }
         // A way up is one great work: it is begun when the purse of their patience can carry it.
@@ -227,7 +244,7 @@ inline Story live(const Home& home, double from=-10000, double to=9000) {
         // At the star. Of all sheets that could fly there the one that pays best is taken once and for all, and grows as machines, matter and need allow.
         if (!starred && n.rise>=0) { const Thing* s=nullptr; for (const auto& t:all) if (t.kind==Kind::Power && t.place==Place::Star && t.no==No::None && t.pays>1/hopes && (!s || t.pays>s->pays)) s=&t; if (s) { starred=true; star=*s; note(*s,false); const auto q=sheet(n,Form(s->form),s->stuff); const auto b=starswarm::bestOrbit(home.sun,q,.3); n.swarm.au=b.au; o.sheetAu=b.au; o.make=q.make; } }
         // Those who live away: homes of what the bodies are made of, as fast as these can be dug and force allows; and when that is not enough, ships.
-        const double ease=std::clamp((h-1)/12,0.,1.), grows=folk.births*(.03+.97*std::clamp((h-1)/4,0.,1.))*(1-folk.calms*ease);      // where all is scarce most children die
+        const double ease=std::clamp((h-6)/14,0.,1.), grows=folk.births*(.03+.97*std::clamp((h-1)/4,0.,1.))*(1-folk.calms*ease);      // where all is scarce most children die; growth ends with us between one kilowatt a head and five
         double want=n.away*folk.enough*.6, placed=0; const double outNeed=homeW>=most*.8 ? homeW*.05 : 0;      // what home still asks for when the planet is full: a little, it could not shed more
         if (n.rise>=0 && awayW>0) {
             const double kgHome=2e4, hands=n.hands(), born=n.away*(exp(grows*dt)-1), leave=atHome*std::max(grows,0.)*dt*std::max(crowd,.02), wants=born+leave; double can=wants, kg=0, joule=0;
@@ -246,7 +263,7 @@ inline Story live(const Home& home, double from=-10000, double to=9000) {
         Year q; q.fed=fed; q.year=year; q.people=n.people; q.away=n.away; q.homeW=homeW; q.awayW=awayW; q.cover=n.swarm.cover; q.spare=spare; q.hand=h; for (int i=0;i<kStuffs;++i) { Thing t; t.stuff=Stuff(i); made(n,t); if (t.no==No::None) q.kg[std::size_t(i)]=float(n.kgWork(t.stuff)); } for (int i=0;i<kSkills;++i) q.skill[std::size_t(i)]=float(n.skill[std::size_t(i)]); double top=n.swarm.powerW; if (starred) q.force=star.key(); for (const auto& p:n.power) if (p.second>top) { top=p.second; q.force=p.first.key(); } o.years.push_back(q);
     }
     for (auto& c:o.choices) { for (const auto& p:n.power) if (p.first.key()==c.what.key()) c.more=p.second; if (starred && c.what.key()==star.key()) c.more=n.swarm.powerW; }
-    const auto& e=o.years.back(); using S=starswarm::Held; o.ends=!starred ? n.rise<0 ? stuck>20 ? e.homeW<1e10 ? Held::Dark : Held::Bound : e.spare<1e5 ? Held::Few : Held::Growing : Held::Growing : n.swarm.held==S::Done ? n.swarm.cover>=starswarm::coverFor(sheet(n,Form(star.form),star.stuff),.7)*.99 ? Held::Light : Held::Content : home.bodies.empty() || n.swarm.held==S::Matter ? Held::Matter : Held::Machines; return o;
+    const auto& e=o.years.back(); using S=starswarm::Held; o.ends=!starred ? n.rise<0 ? stuck>20 ? e.homeW<1e10 ? Held::Dark : Held::Bound : e.spare<1e5 ? Held::Few : Held::Growing : Held::Growing : n.swarm.cover>=starswarm::coverFor(sheet(n,Form(star.form),star.stuff),.7)*.97 ? Held::Light : n.swarm.held==S::Done ? Held::Content : home.bodies.empty() || n.swarm.held==S::Matter ? Held::Matter : Held::Machines; return o;
 }
 
 /// What one of them had to spend in a year of the story, for the things they weigh with Weigh.h: houses, streets, tools.
