@@ -10,7 +10,7 @@ from craft_data import words
 
 ROOT = Path(__file__).resolve().parents[1]
 PLACES = ROOT / "examples/places"
-NATURE = {"nature", "deep"}   # not what happened there but what the place is: `what` in place of a date
+NATURE = {"nature", "ancient", "deep"}   # not what happened there but what the place is: `what` in place of a date
 KINDS = NATURE | {"ship", "sub", "air", "tech", "volcano", "seamount", "quake", "impact", "ice"}
 DEEPS = {"mariana": "Challenger Deep", "tonga-trench": "Horizon Deep", "kuril-trench": "Kuril-Kamchatka Trench", "puerto-rico-trench": "Brownson Deep",
          "sandwich-trench": "Meteor Deep", "java-trench": "Java Trench", "molloy": "Molloy Deep"}
