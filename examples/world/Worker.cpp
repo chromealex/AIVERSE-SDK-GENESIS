@@ -184,7 +184,7 @@ EMSCRIPTEN_KEEPALIVE const char* world_nation(const char* json, int length, int 
     static std::string text; static constexpr const char* why[]{"place","young","never","limbs","taken"}; const std::string_view numbers(json,std::size_t(length)); const planet::Json n(numbers); made::B::Input in;
     if (!made::read(n,in)) return "{\"no\":\"beasts\"}";
     const auto folk=aiverse::genesis::kindred::look(in.planet,in.seed,in.starK,n.number("make.ageGyr",4.57),in.folk || in.small);
-    if (folk.present) text=nationTold(peopled(numbers,moons).history); else text.clear();
+    if (folk.present) text=genesis::world::allTold(genesis::world::peopled(numbers,moons)); else text.clear();
     if (text.empty()) text=std::string("{\"no\":\"")+why[std::size_t(folk.no)]+"\"}"; return text.c_str();
 }
 EMSCRIPTEN_KEEPALIVE void world_imagined_drop(planet::Imagined* o) { delete o; }
