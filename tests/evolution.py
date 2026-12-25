@@ -20,8 +20,8 @@ def words():
     assert len(keys) > 100, len(keys)
     nation = ROOT / "src/Nation.h"      # the steps of the peoples, named on the scale of years
     if nation.exists():
-        steps = re.search(r"kSteps\[\d\]\[kEras\]\{(.*?)\}\}\};", nation.read_text(encoding="utf-8"), re.S).group(1)
-        said = set(re.findall(r'\{"([^"]+)","[^"]+"\}', steps))
+        tables = re.findall(r"k(?:Steps|Life)\[\d\]\[kEras\]\{(.*?)\}\}\};", nation.read_text(encoding="utf-8"), re.S)
+        said = set(re.findall(r'\{"([^"]+)","[^"]+"\}', "}".join(t + "}" for t in tables)))
         assert len(said) > 50, len(said)
         keys |= said
     for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):
