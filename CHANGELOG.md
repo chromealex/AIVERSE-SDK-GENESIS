@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: a planet with a sea of lava has a smooth edge from orbit. The sea took its edge from the depth, whose points are larger than those of the picture, so the disc had teeth; red strokes near the edge are gone too (`limb()` in `Melts.h`).
 - Site and world viewer: 55 Cancri e, «the diamond planet», stands among the first stars under its own name, with a sea of lava over the day side instead of a grey ball, and tells in eight languages where the diamond comes from and why it is doubted. The sea is laid by the rule of own systems (`GenesisLava.lay()`, `tools/world/melts.mjs`, test `world_melts`). Its air is drawn thinner than the model gives, or the lava would not be seen; the page says so.
 - The site moves to https://nemi.space/, a repository of its own. The old address hands the journal, the systems people put together and their settings over to the new one, once, and opens the same place there (`examples/site/carry/`, `site.py --leave`). A publication keeps the `CNAME` file.
 - Site: whoever comes to the star destroyer while its near side is dark finds it by day; the true light comes back on leaving.
