@@ -189,10 +189,36 @@ template<class Over> Spot spotOf(Vec eye, Vec look, double least, double most, c
     return {foot,far,std::atan2(dot(look,east),dot(look,north)),std::acos(std::max(-1.,std::min(1.,-dot(look,foot))))};
 }
 
+/// How long a place that is on its way will still take, told by how it has come so far. share: how much of it is here, 0..1.
+class Arrival {
+public:
+    static constexpr double kEnough=.92;    // the last tiles are small and far: for them nobody waits
+    static constexpr double kStall=2.5;     // s without anything new: the net is gone, or there is nothing to come
+    void begin(double now) {
+        if(from_>=0 && !over_) usual_=course::clamp(std::max(usual_,at_-start_),1,6);      // the last place had not come whole when the camera did
+        from_=best_=-1; over_=false; start_=moved_=at_=now;
+    }
+    double usual() const { return usual_; }
+    /// Seconds left, 0: go on at full speed. Once nobody has to wait it stays so until the next flight.
+    double left(double share, double now) {
+        if(over_) return 0;
+        if(from_<0) { from_=best_=share; start_=moved_=now; } at_=now;
+        if(share>best_+.004) { best_=share; moved_=now; }
+        if(share>=kEnough) { if(from_<.5) usual_=course::clamp(course::mix(usual_,now-start_,.4),1,6); over_=true; return 0; }
+        if(now-moved_>kStall) { over_=true; return 0; }
+        // At first by the last flights, then by the pace of this one.
+        const double t=now-start_, gone=best_-from_, need=kEnough-share, guess=std::max(usual_*need/kEnough,.3); if(gone<=0) return guess;
+        return course::mix(guess,std::max(t*need/gone,.1),course::smooth(.03,.4,gone)*course::smooth(.2,.8,t));
+    }
+private:
+    double usual_=2.5, from_=-1, best_=-1, start_=0, moved_=0, at_=0; bool over_=false;
+};
+
 class Course {
 public:
     static constexpr double kReach=1.2e13;  // the wheel goes on past the overview, until the whole Solar System is in the picture
     static constexpr double kCloud=2.6e16;  // and from the Sun itself until its cloud of comets is
+    static constexpr double kLinger=5;      // seconds a glide may take for the sake of a place that is still loading; after that it goes on at its own speed
     static constexpr double kLens=.3202;    // tangent of half the height of the picture (fov .62)
 
     // ---- what the page and the hand ask for
@@ -410,6 +436,9 @@ public:
     void layout(double x, double y, double radius) { want_={x,y,radius}; if(fresh_) have_=want_; }
     /// The destination may be shown: until then the flight waits far from it. The scene clears it while the body loads.
     void ready(bool yes) { ready_=yes; }
+    /// Seconds until the place a glide ends at has come, as far as anybody can tell; 0: it is there, or nobody has to be waited for. The whole way is flown
+    /// so much more slowly, from its beginning on, that the camera and the place come together: never for longer than kLinger, and it never stops.
+    void expect(double seconds) { due_=std::isfinite(seconds) ? std::max(seconds,0.) : kLinger; }
 
     // ---- each frame
     void step(const Worlds& w, double dt) {
@@ -466,7 +495,7 @@ public:
 
 private:
     struct Climb { bool on=false, quick=false; double t=0, top=0; };
-    struct Glide { bool on=false; Spot from, to; course::Path path; double arc=0, s=0, v=0, seconds=1; Vec axis; };
+    struct Glide { bool on=false; Spot from, to; course::Path path; double arc=0, s=0, v=0, seconds=1, t=0, slow=0; Vec axis; };       // t: since it began; slow: the speed it is held to while its place loads, 0: not yet known
     struct Trip {
         Vec lean;                    // the turn towards the destination, in the camera's axes
         bool on=false, abroad=false, wide=false, low=false;    // wide: to a belt, `end` metres from its star; low: near a ground, see nearby()
@@ -482,7 +511,7 @@ private:
     int on_=0, goal_=-1;
     Spot spot_;
     std::optional<Spot> then_;
-    bool overview_=true, turning_=false, turnQuick_=false, toDay_=false, ready_=true, fresh_=true;
+    bool overview_=true, turning_=false, turnQuick_=false, toDay_=false, ready_=true, fresh_=true; double due_=0;
     bool placed_=false;         // it stands where it was sent, the wheel has not moved it since
     double slack_=0, shift_=-1, speed_=0, pull_=0, far_=1, radius_=1, ground_=0, head_=0, tilt_=0;
     double sink_=0, sunk_=0;    // how high the foot still is over the ground after the body changed under it, m, and for how long it has been coming down
@@ -777,7 +806,10 @@ private:
     void slide(double dt) {
         using namespace course;
         Glide& g=glide_; const double S=g.path.length; const double h=S*1e-3, swing=g.path.across>0 && h>0 ? g.arc*(g.path.at(std::min(g.s+h,S)).done-g.path.at(std::max(g.s-h,0.)).done)/(g.path.across*2*h) : 0;
-        pace(g.s,g.v,S,std::min(S/g.seconds*1.2,2.4/std::max(swing,1e-9)),g.seconds,dt);       // from high above the body itself must not spin past
+        // What is left of the way is spread over the time the place still needs. The speed changes little by little, whatever the guess does, and is full again once it is there.
+        g.t+=dt; const double fast=S/g.seconds*1.2, wait=g.to.whole ? 0 : std::min(due_,kLinger-g.t), held=wait>0 ? std::min(fast,(S-g.s)/(wait+g.seconds*.25)) : fast;
+        g.slow=g.slow>0 ? g.slow+(held-g.slow)*(1-std::exp(-dt*(held>g.slow ? 3 : 5))) : held;
+        pace(g.s,g.v,S,std::min(g.slow,2.4/std::max(swing,1e-9)),g.seconds,dt);       // from high above the body itself must not spin past
         const double k=S>1e-9 ? clamp(g.s/S,0,1) : (g.s=S,1.); const auto p=g.path.at(g.s);
         spot_.direction=unit(rotate(g.from.direction,g.axis,g.arc*(g.path.across>0 ? clamp(p.done/g.path.across,0,1) : k)));
         spot_.distance=p.distance; const double e=smooth(0,1,k), flat=1-smooth(std::log(far_*.02),std::log(far_*.6),std::log(spot_.distance));

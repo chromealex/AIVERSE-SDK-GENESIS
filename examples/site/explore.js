@@ -510,6 +510,8 @@ function tell(o){                          // what the pointer is on: a moon, an
 let then=null;const back2=()=>{if(then&&scene)scene.view.time(then[0]);then=null;},soon=f=>requestAnimationFrame(()=>requestAnimationFrame(f));
 // A place of an invented planet is seen in fair weather, a valley in the woods in rags of mist: asked for once the eye is there, the button of the weather shows it and gives the true one back.
 const fair=h=>{const w=now,t=performance.now();(function look(){if(now!==w||performance.now()-t>40000||story!==T(h.text))return;const s=scene.state();if(s.body===w.id&&s.altitude<30000&&Math.abs(s.lat-h.lat)<.3)scene.sky(h.fair);else setTimeout(look,400);})();};
+// Whoever is over a place is likely to press it: its ground is asked for then, and the camera finds it there (Course::expect).
+for(const n of ['pointerover','pointerdown'])spots.addEventListener(n,e=>{const b=e.target.closest('[data-i]'),h=b&&now&&!now.swarm&&now.highlights&&now.highlights[+b.dataset.i];if(!h||h.dive||h.aside||!scene||!scene.scout||active()!==scene)return;const q=h.go||h;if(q.lat!=null)scene.scout({...q,distance:h.go?q.distance:(h.distanceKm||now.radiusKm)*1000});},{passive:true});
 spots.addEventListener('click',e=>{const v=active(),k=e.target.closest('[data-kind]');if(k){kind=+k.dataset.kind;kinds();return;}const b=e.target.closest('[data-i]');if(!b||!v)return;
   const was=b.getAttribute('aria-pressed')==='true';for(const x of spots.querySelectorAll('[data-i],[data-film]'))x.setAttribute('aria-pressed',x===b);
   if(now.swarm){v.filter(CRAFT[+b.dataset.i][0]);if(!$('#home').hidden)v.rise?v.rise():v.home();return;}

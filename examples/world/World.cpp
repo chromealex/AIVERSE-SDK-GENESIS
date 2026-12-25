@@ -1112,7 +1112,9 @@ public:
     }
     /// {seconds until it stands (below zero: since), latitude, longitude, metres over the sphere, normal x y z, 1: it stands}; nothing: nobody is led.
     std::array<double,8> marching() const { std::array<double,8> o{}; Vec at=march.land*march.radius, n=march.land; bool down=false; const bool seen=herd && herd->footing(march.id,march.leg,at,n,down); o={march.at-seconds,planet::latitude(normalize(at)),planet::longitude(normalize(at)),seen ? length(at)-march.radius : 0,n.x,n.y,n.z,down ? 1. : 0.}; return o; }
-    bool seeking=false; struct { int body=-1, kind=0; Vec from; } sought; static constexpr double kArrival=15; double cut_=-100; struct { int body=-1; Vec dir; double distance=0, at=-100, tilt=0, heading=0; } landing; struct { int body=-1; double distance=0, at=0, rate=0; } nearing;      // the place a flight ends at
+    bool seeking=false; struct { int body=-1, kind=0; Vec from; } sought; static constexpr double kArrival=15; double cut_=-100; struct { int body=-1; Vec dir; double distance=0, at=-100, tilt=0, heading=0; } landing; struct { int body=-1; double distance=0, at=0, rate=0; } nearing;
+    Arrival arrival_; std::optional<Frame> place_; double ahead_=1, aheadLayers_=1; struct { int body=-1; Spot at; double since=-1e9; } hinted_;      // the picture at the end of the flight, how much of its ground and of what stands on it is here; a place that may be chosen next
+        // the place a flight ends at
     int packing() const { return herd ? herd->jobs() : 0; }
     /// Herds in sight: kind, count, metres to it, x and y in shares of the page above the highest head.
     std::vector<float> herds() const {
@@ -2142,6 +2144,8 @@ public:
         gfx::PassDesc pass; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0; renderer.render(pass,&prisma); renderer.resolvePrisma(); dev->endPass();
         prior=std::exchange(submitted,dev->gpuSubmissionFence()); renderer.collectRetiredTargets(); if (pageLate()) dirty=true; lastBody=-1; ++frames; pageFrame(1);
     }
+    /// The pointer is over the name of a place, or a finger is on it: its ground is asked for, behind all that is in the picture. Said again or forgotten.
+    void scout(int body, const Spot& at) { if (body<0 || std::size_t(body)>=space.bodies.size() || !(at.distance>0)) return; hinted_={body,at,seconds}; hinted_.at.direction=normalize(at.direction); dirty=true; }
     void go(int body, const Spot& at, bool fly) {
         later.on=false; fall.leave(); quit(); const auto spot=at.distance>0 ? std::optional<Spot>(at) : std::nullopt;
         if (fly && ready && surface()) { after_={2,body,spot}; return; }        // up through the water first
@@ -2154,7 +2158,7 @@ public:
         if (fly && ready) course.fly(worlds,body,spot); else course.start(worlds,body,spot);
         if (!fly || !ready) cut_=seconds;
         if (spot) landing={body,normalize(spot->direction),spot->distance,seconds,spot->tilt,spot->heading}; else landing.body=-1;
-        dirty=true;
+        arrival_.begin(seconds); course.expect(fly && ready && spot && !atOnce ? arrival_.usual() : 0); hinted_.body=-1; dirty=true;
     }
 
     /// The camera of a film: a place for each picture, one following the other, so the smoothing of the picture goes on.
@@ -2793,18 +2797,22 @@ public:
         if (fauna && fauna->rules.seeking()) grow();      // somebody waits for the answer
         // Where the eye is going the ground is asked for on the way, not on arrival: the end of a flight is known, a wheel that turns nearer goes on for a while.
         if (landing.body>=0 && course.flying() && ground.has(landing.body)) ground.foresee(landing.body,landing.dir,space.bodies[std::size_t(landing.body)].radius,landing.distance);
-        else if (landing.body>=0 && course.body()==landing.body && course.bound() && ground.has(landing.body)) {}
+        else if (course.bound()) {}
         else if (!course.flying() && !submerged && !dive.on() && course.body()==near && near>=0 && ground.has(near)) {
             const auto to=course.spot(); const double d=std::max(to.distance,1.0);
             if (nearing.body==near && seconds>nearing.at) { const double rate=std::log(nearing.distance/d)/std::max(seconds-nearing.at,1e-3); nearing.rate+=(rate-nearing.rate)*std::min(1.0,(seconds-nearing.at)*5); } else nearing.rate=0;
             nearing={near,d,seconds,nearing.rate}; if (nearing.rate>.25) ground.foresee(near,normalize(to.direction),space.bodies[std::size_t(near)].radius,std::max(d*std::exp(-2.5*std::min(nearing.rate,1.2)),2.0));
         }
-        if (const auto* to=course.bound(); to && landing.body>=0 && ground.has(landing.body)) {
-            const auto a=worlds.anchor(landing.body); double lie=0; ground.height(landing.body,normalize(to->direction),a.radius,lie); if (extra[std::size_t(landing.body)].sea) lie=std::max(lie,0.);
-            const auto [eye_,look_]=course.over(a,*to,lie); Frame f=views[std::size_t(landing.body)].frame; f.body=landing.body; f.radius=a.radius; f.eye=eye_; f.turn[0]=look_.x; f.turn[1]=look_.y; f.turn[2]=look_.z; f.altitude=length(eye_)-a.radius-lie;
-            const int tall_=views[std::size_t(landing.body)].frame.height; const float th=std::tan(camera.fovY*.5f), wide=th*float(w)/float(tall_); const float3 ahead{0,0,-1}, sides[4]={normalize(float3{1,0,0}+ahead*wide),normalize(float3{-1,0,0}+ahead*wide),normalize(float3{0,1,0}+ahead*th),normalize(float3{0,-1,0}+ahead*th)};
-            ground.scout(f,pixel,sides,views[std::size_t(landing.body)]);
+        place_.reset(); ahead_=1;
+        const bool bound=course.bound()!=nullptr, hint=!bound && hinted_.body>=0 && seconds-hinted_.since<6 && !course.moving() && share>=1; const int there_=bound ? hostOf(course.wanted()) : hint ? hinted_.body : -1;      // not `landing`, which the herds let go of before the camera is there
+        if (const auto* to=bound ? course.bound() : &hinted_.at; there_>=0 && ground.has(there_)) {
+            const auto a=worlds.anchor(there_); double lie=0; ground.height(there_,normalize(to->direction),a.radius,lie); if (extra[std::size_t(there_)].sea) lie=std::max(lie,0.);
+            const auto [eye_,look_]=course.over(a,*to,lie); Frame f=views[std::size_t(there_)].frame; f.body=there_; f.radius=a.radius; f.eye=eye_; f.turn[0]=look_.x; f.turn[1]=look_.y; f.turn[2]=look_.z; f.altitude=length(eye_)-a.radius-lie;
+            const int tall_=views[std::size_t(there_)].frame.height; const float th=std::tan(camera.fovY*.5f), wide=th*float(w)/float(tall_); const float3 ahead{0,0,-1}, sides[4]={normalize(float3{1,0,0}+ahead*wide),normalize(float3{-1,0,0}+ahead*wide),normalize(float3{0,1,0}+ahead*th),normalize(float3{0,-1,0}+ahead*th)};
+            f.camera=camera; f.camera.setPose({0,0,0},{0,0,0,1}); f.seconds=seconds; ahead_=ground.scout(f,pixel,sides,views[std::size_t(there_)],to->direction); place_=f;
         }
+        // The camera and the place come together: a place that is still on its way is flown to more slowly from the start (Course::expect). Not behind a film, whose clock is its own.
+        course.expect(bound && place_ && !atOnce && !cosmos.on() && aged<0 ? arrival_.left(ahead_*.75+.25*aheadLayers_,seconds) : 0); if (!place_) aheadLayers_=1; if (hint && place_ && ahead_*.75+.25*aheadLayers_<Arrival::kEnough) dirty=true;
         { const auto t=pulse.scope("ask"); ask(); }
         tiles=0; for (const auto& i:items) tiles+=int(views[std::size_t(i.body)].tiles.size());
 
@@ -3090,23 +3098,27 @@ public:
         std::erase_if(growing,[&](const Asked& a) { return seconds-a.at>20; });
         // Weights compare tiles of one layer only, so the layers take turns. Trees are seen from kilometres, grass and stones from metres: three turns; a town without its streets and houses is no town: four.
         struct Turn { double at; const Layer* first; Want second; };
-        std::vector<Turn> all; std::vector<Want> some;
+        std::vector<Turn> all; std::vector<Want> some; int due=0, lack=0;
         for (const auto& l:layers) {
             // Herds are looked for from orbit too, and while a flight goes to them.
             if (!counts(*l) && !(l.get()==fauna && (fauna->rules.seeking() || (landing.body>=0 && seconds-landing.at<60)))) continue;
             // From tens of kilometres herds are only being got ready, and they stand on the finest heights there are: the ground in the picture goes first.
             if (bare_ && l.get()==fauna && !fauna->rules.seeking() && home_>=0 && views[std::size_t(home_)].frame.altitude>18000) continue;
-            some.clear(); l->wants(some); std::sort(some.begin(),some.end(),[](const Want& a, const Want& b) { return a.weight>b.weight; });
+            some.clear(); l->wants(some);
+            // What stands at the end of a flight is asked for during it, before what is only flown over.
+            if (place_ && fed.contains(l.get()) && open(*l) && shows(*l,place_->body)) { std::vector<Want> far_; const int n=l->ahead(*dev,*place_,far_); due+=n; lack+=int(far_.size()); for (auto& w:far_) if (std::none_of(some.begin(),some.end(),[&](const Want& q) { return q.body==w.body && q.tile==w.tile; })) { w.weight*=100; some.push_back(w); } }
+            std::sort(some.begin(),some.end(),[](const Want& a, const Want& b) { return a.weight>b.weight; });
             for (auto& a:growing) if (a.layer==l->name() && std::any_of(some.begin(),some.end(),[&](const Want& w) { return w.body==a.want.body && w.tile==a.want.tile; })) a.seen=seconds;
             for (std::size_t i=0;i<some.size();++i) all.push_back({double(i+1)/(l.get()==forest || l.get()==isles ? 3 : l.get()==cities ? 4 : 1),l.get(),some[i]});
         }
+        if (place_) aheadLayers_=due ? 1-double(lack)/due : 1;
         std::erase_if(growing,[&](const Asked& a) {
             if (seconds-a.seen<=kPatience) return false;
             const auto& t=a.want.tile; pageDrop(a.layer.c_str(),a.want.body,t.face,t.level,t.x,t.y); return true; });
         std::stable_sort(all.begin(),all.end(),[](const Turn& a, const Turn& b) { return a.at<b.at; });
         hungry=!all.empty(); int room=pageRoom();
         // What stands on the ground waits for the ground, so while some of it in the picture is missing two of three places are the ground's.
-        if (bare_) room=std::min(room,std::max(1,(room+int(growing.size()+flying.size()))/3)-int(growing.size()));
+        if (bare_) room=std::min(room,std::max(1,(room+int(growing.size()+flying.size()))/(place_ && ahead_<.6 ? 6 : 3))-int(growing.size()));      // on the way to a place its first ground goes before all that stands on it
         for (const auto& [at,l,w]:all) {
             if (room<=0) break;
             if (std::any_of(growing.begin(),growing.end(),[&](const Asked& a) { return a.want.body==w.body && a.want.tile==w.tile && a.layer==l->name(); })) continue;
@@ -3179,6 +3191,9 @@ EMSCRIPTEN_KEEPALIVE int world_holes(double* place) { return app->gaps(place); }
 EMSCRIPTEN_KEEPALIVE double* world_laid(int body, double lat, double lon, double distance) {
     static double s[2]; const auto [there,due]=app->laid(body,planet::direction(lat,lon),distance); s[0]=there; s[1]=due; return s;
 }
+EMSCRIPTEN_KEEPALIVE void world_scout(int body, double lat, double lon, double distance, double tilt, double heading) { app->scout(body,{planet::direction(lat,lon),distance,heading*kPi/180,tilt*kPi/180}); }
+/// For checks: how much of the place a flight goes to is here, of its ground and of what stands on it; 1 where none is under way.
+EMSCRIPTEN_KEEPALIVE double* world_ahead() { static double s[2]; s[0]=app->ahead_; s[1]=app->aheadLayers_; return s; }
 EMSCRIPTEN_KEEPALIVE const char* world_waits() { static std::string s; s=app->waits(); return s.c_str(); }
 /// Another age of a body: forty numbers of EpochState, null for today; its maps before that, see Epoch::map().
 /// The whole system at another age, numbers of Era::set. Null: today.

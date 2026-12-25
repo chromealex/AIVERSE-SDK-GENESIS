@@ -78,6 +78,16 @@ public:
         share_=all ? double(have)/double(all) : 1;
     }
     void wants(std::vector<Want>& list) override { list.insert(list.end(),open_.begin(),open_.end()); }
+    int ahead(gfx::Device&, const Frame& f, std::vector<Want>& out) override {
+        if (f.body!=body_ || !air_(body_) || f.altitude>kHigh || f.altitude<-20) return 0; int all=0;
+        for (std::size_t i=0;i<one_.size();++i) {
+            auto& o=one_[i]; const auto& w=town::kLandmarks[i]; const Vec at=planet::direction(w.lat,w.lon)*(planet::length(f.eye)-f.altitude); const double d=std::max(planet::length(at-f.eye)-w.clear,0.);
+            if (d>kHigh || f.needed(at,w.clear+400.)<=0) continue;
+            int a=kDetails-1; for (int k=0;k<kDetails-1;++k) if (d<kUpTo[k]*near) { a=k; break; }
+            a=std::max(a,finest); for (const int k:{kDetails-1,a}) { if (k==a && all && a==kDetails-1) continue; auto& s=o.mesh[std::size_t(k)]; ++all; s.used=f.seconds; if (!s.points.valid() && now_>=s.failed) out.push_back({body_,{0,k,int(i),0},(k==kDetails-1 ? 60 : 30)/(1+d*.002)}); }
+        }
+        return all;
+    }
     void give(gfx::Device& dev, int, const planet::Tile& t, const std::uint8_t* b, std::size_t size) override {
         if (t.face==1) { if (!stuff(dev,t.x,t.y*256,b,size)) stuffFailed_=now_+20; return; }
         if (t.x<0 || t.x>=int(one_.size()) || t.level<0 || t.level>=kDetails) return;

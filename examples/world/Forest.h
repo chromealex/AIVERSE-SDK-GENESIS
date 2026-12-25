@@ -236,6 +236,14 @@ public:
     /// For a caller with a shadow map of its own: metres round the eye that it covers. Farther a tree shades itself.
     void shadowReach(double metres) { fixed_=metres; }
 
+    int ahead(gfx::Device&, const Frame& f, std::vector<Want>& out) override {
+        Land* l=find(f); if (!l || f.altitude<-20) return 0; const double crown=l->plan.wood.crownM, zoom=std::exchange(l->zoom,std::clamp(f.camera.proj(1,false).at(1,1)*f.height/2300.0,.5,2.5)), near=std::min(l->zoom,1.5), cards=std::clamp(f.altitude*2.8,q_.cards*crown*near,q_.high*crown*near);
+        if (f.altitude>cards) { l->zoom=zoom; return 0; }
+        l->comes=now_;          // the cards are taken on the way
+        auto shown=std::move(l->shown), far=std::move(l->far); auto needs=std::move(needs_); l->shown.clear(); l->far.clear(); needs_.clear(); const auto was=std::tuple(l->share,l->farShare,all_,floor_); tally_=0;
+        choose(*l,f,cards); out.insert(out.end(),needs_.begin(),needs_.end());
+        l->shown=std::move(shown); l->far=std::move(far); needs_=std::move(needs); l->zoom=zoom; std::tie(l->share,l->farShare,all_,floor_)=was; return tally_;
+    }
     void prepare(gfx::Device& dev, const Frame& f) override {
         Land* l=find(f); if (!l) return; if (l->called) receive(*l);
         // The dither between two models is for a camera that goes. Where it stands every tree and every leaf comes to one of them, or a grid of dots would stay in the picture.
@@ -250,7 +258,7 @@ public:
         const bool under=f.altitude<-20;
         // Cards are pictures of the models: fewer leaves, other pictures. In fifths, and not while somebody still turns the year.
         if (const float bare=std::round(l->year.z*5)/5; bare==l->wantBare) l->turned=now_; else if (instant_ || !l->shot || now_-l->turned>.4) l->wantBare=bare;
-        if (f.altitude<early && !under) { l->near=now_; bake(dev,*l); }
+        if ((f.altitude<early || now_-l->comes<1) && !under) { l->near=now_; bake(dev,*l); }
         else if (now_-l->near>30) l->forget(dev);        // the cards are 180 MB: they go when the eye has been far from trees, or under the sea, for a while
         l->stands[0]=q_.stands[0]*crown*std::min(l->zoom,1.5); l->stands[1]=q_.stands[1]*crown*std::min(l->zoom,1.5);
         if (f.altitude>cards || under) { block(*l,f,cards); ground(*l,f,0); return; }
@@ -406,7 +414,7 @@ private:
         std::unordered_map<std::uint64_t,Patch> patches; std::vector<Patch> aloft; std::vector<planet::Grove> coming; bool called=false; std::vector<Shown> shown, far; Pool pool; List list; double stands[2]{}, farShare=1; std::vector<Run> runs, castRuns, mapRuns[4]; unsigned sorted=0;       // mapRuns: those that stand in one of the nested maps, for the maps in `sorted`
         struct RindRun { const Form* form; int first, count; bool fine, green, thin; }; std::vector<RindRun> rinds; float leaves=0, rind=0, round=0;      // Closeup.h: metres to which it comes in this frame
         Air air; gfx::TextureHandle skin, shape, trees; int room=0; std::vector<std::uint8_t> sent;
-        Block block{}; GroundBlock land; float4 ground[2]; double share=1, zoom=1; double at=-1, near=0; bool drawn=false, joined=false; Patch street;
+        Block block{}; GroundBlock land; float4 ground[2]; double share=1, zoom=1; double at=-1, near=0, comes=-1e9; bool drawn=false, joined=false; Patch street;      // comes: when a flight to a place among its trees was last under way
         float4 year{}; float bakedBare=0, wantBare=0, castBare=0; double turned=0;      // the season (Air::block); the share of fallen leaves the cards were made with and that of the next ones; when it became another
         std::array<int,kPlanted> park=[] { std::array<int,kPlanted> a; a.fill(-1); return a; }(), parked{}; unsigned wanted=0; double since=-1; bool asks=false, waits=false; Vec streetEye;      // forms of the planted trees, how many of each, which are needed
         std::size_t shot=0; int cols=2, rows=kRises; Shoot shoot;           // forms on the sheets `skin` and `shape`, and how they lie there; planted trees that came later wait for the next ones
@@ -783,7 +791,7 @@ private:
                 double a, b; const int face=planet::faceOf(planet::normalize(at+one*(i*step/foot)+two*(j*step/foot)),a,b); const double k=std::ldexp(1.,deep); const auto cell=[&](double x) { return int(std::clamp((x+1)/2*k,0.,k-1)); }; const planet::Tile t{face,deep,cell(a),cell(b)};
                 if (const auto n=key(t); std::find(had.begin(),had.end(),n)==had.end()) { had.push_back(n); if (const double d=away(t);d<floor_) show(patch(t,d),d); } } }
         for (auto& p:l.aloft) if (const double d=std::max(planet::length(p.grove.middle-f.eye)-p.reach,0.);d<cards) { p.seen=now_; show(&p,d); }
-        l.share=wanted ? double(have)/wanted : 1; wanted=have=0;
+        l.share=wanted ? double(have)/wanted : 1; tally_+=wanted; wanted=have=0;
         // Stands: all of them that are in the picture, behind the last trees.
         if (near>planet::kStandFar+2 && q_.stands[1]>0) {
             const auto stand=[&](const planet::Tile& t, double d) {
@@ -803,9 +811,10 @@ private:
             for (int face=0;face<6;++face) look(look,{face,0,0,0});
             std::sort(l.far.begin(),l.far.end(),[](const Shown& a, const Shown& b) { return a.d<b.d; });
         }
-        l.farShare=wanted ? double(have)/wanted : 1;
+        l.farShare=wanted ? double(have)/wanted : 1; tally_+=wanted;
         std::sort(l.shown.begin(),l.shown.end(),[](const Shown& a, const Shown& b) { return a.d<b.d; });
     }
+    int tally_=0;                                                           // tiles choose() asked about
     static constexpr float kStreet=10;                                      // Tree::keep of a town's tree begins here
     static float part(float x) { return x-std::floor(x); }
 
