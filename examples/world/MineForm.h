@@ -8,8 +8,8 @@
 
 namespace genesis::world::rocket {
 /// kind: 0 rubble that never melted, 1 stone, 2 a shard of an iron heart; wide, m; light: m2 of what gathers it; plant: kg of what moves and casts the metal; skin, loop: is there one;
-/// drinks: the light is not thrown on the rock but feeds the loops; far: it stays on its own way round the star, else it was brought to the planet; from: the year they begin, 0 is now.
-struct Mine { bool can=false; int kind=2; double wide=100, light=1e6, plant=1e7; bool skin=false, loop=false, drinks=false, far=false; double from=0; };
+/// leaf: what gathers it is alive; drinks: the light is not thrown on the rock but feeds the loops; far: it stays on its own way round the star, else it was brought to the planet; from: the year they begin, 0 is now.
+struct Mine { bool can=false; int kind=2; double wide=100, light=1e6, plant=1e7; bool skin=false, loop=false, drinks=false, leaf=false, far=false; double from=0; };
 
 namespace mine_ {
 inline double lump(V p, unsigned salt) { const V i{std::floor(p.x),std::floor(p.y),std::floor(p.z)}; const auto e=[](double x) { return x*x*(3-2*x); }; const double x=e(p.x-i.x), y=e(p.y-i.y), z=e(p.z-i.z); double o=0;
@@ -34,7 +34,7 @@ inline void winding(Mesh& m, const Taste& t, V at, V axis, double r, double thic
 /// Half the width of what gathers the light, how far behind the rock it stands.
 struct Bowl { double r=0, back=0; int petals=6; };
 inline Bowl bowl(const Taste& t, const Mine& q) {
-    Bowl o; switch (t.craft) { case Craft::Grown: case Craft::Reef: o.r=std::sqrt(q.light/o.petals)*2.05; o.back=std::max(q.drinks ? o.r*.30 : o.r*1.2,q.wide*2); break; case Craft::Spun: o.r=std::sqrt(q.light/(6*.5*std::sin(kPi/3)*.82)); o.back=o.r*2.5; break; default: o.r=std::sqrt(q.light/kPi); o.back=o.r/.64; } return o;      // a bowl gathers its light where the rock is
+    Bowl o; switch (t.craft) { case Craft::Grown: case Craft::Reef: o.r=std::sqrt(q.light/o.petals)*2.05; o.back=std::max(q.drinks ? o.r*.30 : o.r*1.2,q.wide*2); break; case Craft::Spun: o.r=std::sqrt(q.light/(6*.5*std::sin(kPi/3)*.82)); o.back=q.drinks ? std::max(o.r*.5,q.wide*2) : o.r*2.5; break; default: o.r=std::sqrt(q.light/kPi); o.back=q.drinks ? std::max(o.r*.45,q.wide*2) : o.r/.64; } return o;      // a bowl gathers its light where the rock is
 }
 inline double gathered(const Taste& t, const Mine& q) { const auto b=bowl(t,q); return std::sqrt(b.r*b.r+b.back*b.back); }
 
@@ -59,9 +59,9 @@ inline Mesh mined(const Taste& t, const Mine& q, double folk) {
     dwelling(m,t,home,side,r*2.6,r,folk,salt+7); { const V foot=home+side*(r*1.5); limb(m,t,[&](double k) { return foot+side*(r*3.4*k); },[&](double) { return r*.09; },Y,30,12,.8); m.lit(1,0,0,0); for (int j=0;j<5;++j) for (int i=0;i<6;++i) { const double w=2*kPi*i/6; const V d=Y*std::cos(w)+Z*std::sin(w); if (dice(salt+unsigned(j*6+i),95)<.2) continue; m.block(foot+side*(r*(.35+.62*j))+d*(r*.34),{r*.25,r*.13,r*.17},mix({.52,.50,.47,.85},t.accent,.06+.14*(i%3==0)),as(kIngot),side,cross(d,side)); } }
     // What gathers the light, behind the rock and open to the star.
     const V heart=Z*-dish.back; const bool cloth=t.craft==Craft::Spun; if (t.craft==Craft::Grown || t.craft==Craft::Reef) { for (int i=0;i<dish.petals;++i) { const double w=2*kPi*(i+.5)/dish.petals, lean=.24; const V d=X*std::cos(w)+Y*std::sin(w), way=unit(d*std::cos(lean)+Z*std::sin(lean)); bough(m,t,heart+d*(dish.r*.03),way,unit(cross(Z,d)),q.light/dish.petals,0); } body(m,t,{heart-Z*(r*1.2),Z,r*2.4,r*1.1,1,kPod,4,70,40}); }
-    else if (cloth) web(m,t,heart,X,Y,q.light,true); else hoop(m,t,heart,X,Y,dish.r,true,60,15);
+    else if (cloth) web(m,t,heart,X,Y,q.light,!q.drinks); else { const Colour green{.045,.13,.055,.45}; hoop(m,t,heart,X,Y,dish.r,!q.drinks,60,15,q.leaf ? &green : nullptr); }
     // The stays between it and the rest: past the light, not through it.
-    if (t.craft==Craft::Grown || t.craft==Craft::Reef) limb(m,t,[&](double k) { return heart*(1-k)+home*k-Z*(r*.9*k)+side*(r*2*std::sin(kPi*k)); },[&](double k) { return r*(.34-.16*k); },Y,70,16,1); else { const int n=cloth ? 6 : 10; for (int i=0;i<n;++i) { const double w=2*kPi*i/n, k=cloth ? 1. : .93; const V d=X*std::cos(w)+Y*std::sin(w), rim=heart+d*(dish.r*k)+Z*(dish.r*(cloth ? .10 : .16)*k*k); const V to=home-side*(r*.2)+unit(d-side*dot(d,side)+Y*1e-6)*(r*.8); if (cloth) cord(m,rim,to,std::max(dish.r*.0016,.5),t.accent,kWeave); else limb(m,t,[&](double e) { return rim*(1-e)+to*e; },[&](double) { return dish.r*.0026; },Y,40,8,.6); } }
+    if (t.craft==Craft::Grown || t.craft==Craft::Reef) limb(m,t,[&](double k) { return heart*(1-k)+home*k-Z*(r*.9*k)+side*(r*2*std::sin(kPi*k)); },[&](double k) { return r*(.34-.16*k); },Y,70,16,1); else { const int n=cloth ? 6 : 10; for (int i=0;i<n;++i) { const double w=2*kPi*i/n, k=cloth ? 1. : .93; const V d=X*std::cos(w)+Y*std::sin(w), rim=heart+d*(dish.r*k)+Z*(dish.r*(cloth ? .10 : q.drinks ? 0 : .16)*k*k); const V to=home-side*(r*.2)+unit(d-side*dot(d,side)+Y*1e-6)*(r*.8); if (cloth) cord(m,rim,to,std::max(dish.r*.0016,.5),t.accent,kWeave); else limb(m,t,[&](double e) { return rim*(1-e)+to*e; },[&](double) { return dish.r*.0026; },Y,40,8,.6); } }
     return m;
 }
 } // namespace genesis::world::rocket

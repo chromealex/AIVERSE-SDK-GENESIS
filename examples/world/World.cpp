@@ -2208,7 +2208,7 @@ public:
         orbits::Sky s; s.star=star; s.from=[this](int a, int t, double when) { return space.from(a,t,when); }; s.mu=[this](int i) { return weight(i); }; const double low=b.radius+(spaceport->other() ? std::max(spaceport->lift().go.way==rocket::ascent::Way::Thread ? 6e5 : spaceport->lift().go.orbit,2e5) : spaceport->launch().orbit);
         s.low=[this,body,low](int i) { if (i==body) return low; const auto& q=space.bodies[std::size_t(i)]; const auto& e=extra[std::size_t(i)]; return q.radius+rocket::flight::orbitHeight({weight(i)/(q.radius*q.radius),q.radius,e.airy ? e.pressure : 0,e.middleC+273.15,.02896,e.day*3600}); };
         spaceport->fleet(r,std::move(s),[this](int i, double when, Vec v) { return space.axes(i,when).in(v); },Space::still(b).y,away);
-        { rocket::Mine q; if (c.has("mine")) { const auto& m=c["mine"]; q.can=true; q.kind=int(m["kind"].toDouble(2)); q.wide=std::clamp(m["wide"].toDouble(100),4.,400.); q.light=m["light"].toDouble(1e6); q.plant=m["plant"].toDouble(1e7); q.skin=m["skin"].boolean(); q.loop=m["loop"].boolean(); q.drinks=m["drinks"].boolean(); q.far=m["far"].boolean(); } spaceport->mine(q,365,Space::still(b).y); }
+        { rocket::Mine q; if (c.has("mine")) { const auto& m=c["mine"]; q.can=true; q.kind=int(m["kind"].toDouble(2)); q.wide=std::clamp(m["wide"].toDouble(100),4.,400.); q.light=m["light"].toDouble(1e6); q.plant=m["plant"].toDouble(1e7); q.skin=m["skin"].boolean(); q.loop=m["loop"].boolean(); q.drinks=m["drinks"].boolean(); q.leaf=m["leaf"].boolean(); q.far=m["far"].boolean(); } spaceport->mine(q,365,Space::still(b).y); }
         return true;
     }
     double every_=0, first_=0;

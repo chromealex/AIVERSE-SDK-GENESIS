@@ -3,6 +3,7 @@
 #include "RocketForm.h"
 #include "LiftForm.h"
 #include "VesselForm.h"
+#include "MineForm.h"
 #include <cstdio>
 using namespace genesis::world; namespace fl=aiverse::genesis::rocketry;
 static int bad=0; static void want(bool ok, const char* what, double got=0) { if (!ok) { ++bad; std::printf("FAILED %s (%g)\n",what,got); } }
@@ -34,5 +35,8 @@ int main() {
             std::vector<char> held(l.base.points.size(),0); for (const auto& r:l.roots) for (auto k=r.from;k<r.to;++k) held[k]=char(held[k]+1); for (const auto& r:l.drapes) for (auto k=r.from;k<r.to;++k) held[k]=char(held[k]+1); int twice=0; for (char k:held) twice+=k>1; want(twice==0,"a point hangs on two places of the ground",twice);
             double high=0; for (double q=0;q<=1;q+=.001) { const auto m=l.go.at(q*l.go.path.back().t); want(std::isfinite(m.high) && m.high>=-1,"a way up",m.high); high=m.high; } want(high>5e4,"it ends over the air",high);
             const auto drive=rocket::fleet::driveOf(l.go.way,*c.m); double was=0; for (int k=0;k<rocket::fleet::kSteps;++k) { const auto v=rocket::fleet::ship(rocket::fleet::Step(k),drive,1e11*std::pow(6.,k),1361,c.load); want(v.mass>0 && v.length>10 && v.length<2e4,"a size",v.length); if (k && k<6) want(v.length>was,"each step larger",k); was=v.length; if (k) { const auto m=rocket::vessel(t,v); want(whole(m) && m.triangles()<900000,"a ship of an age",double(m.triangles())); } } } }
+    // What stands at a small body: whole, the light gathered on as much as the model asked for, nothing of the rock lost to the picture.
+    for (int craft=0;craft<rocket::kCrafts;++craft) for (int k=0;k<4;++k) { rocket::Mine q; q.can=true; q.wide=k&1 ? 170 : 60; q.light=k&2 ? 6e6 : 5e5; q.skin=k&1; q.loop=!q.skin; q.drinks=k&2; q.leaf=k==3; const auto t=rocket::Taste::of(3,craft); auto m=rocket::mined(t,q,1.8); m.settle(); bool whole=!m.index.empty(); for (auto i:m.index) whole=whole && i<m.points.size(); for (const auto& p:m.points) whole=whole && std::isfinite(p.x+p.y+p.z);
+        want(whole,"works at a small body",craft*10+k); want(m.triangles()<600000,"triangles of the works",double(m.triangles())); const double r=rocket::bowl(t,q).r; want(4*r*r>q.light && r*r<q.light*6,"the size of what gathers light",r); }
     std::printf(bad ? "%d failed\n" : "spaceport: all is well\n",bad); return bad ? 1 : 0;
 }
