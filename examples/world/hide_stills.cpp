@@ -5,7 +5,7 @@
 // BODY: FOLDER/NAME, files NAME.glb, NAME.0, NAME.1, NAME.2 (width, height as 32-bit numbers, then RGBA), or systems.json#PLANET#NUMBER, a body made from the numbers of a
 // planet. METRES: from the eye to the hide. AROUND: degrees from the left flank to the face. UP, ALONG: which place is looked at, shares of the height and of the length from
 // the tail. SLANT: degrees between the look and the upright on the hide. In the environment: SUN=degrees of height, SIDE=degrees from the look, PHONE=1, BARE=1 without hair, TIME=1.
-// FACE=head or FACE=eye looks at that instead, METRES is then in lengths of the head or radii of the eye; GAPE=0..1 opens the mouth, SECONDS=n is the time shown.
+// FACE=head or FACE=eye looks at that instead, METRES is then in lengths of the head or radii of the eye; FACE=toe0 or any other bone: at its joint, METRES in lengths from the one above it; GAPE=0..1 opens the mouth, SECONDS=n is the time shown.
 #include "Herd.h"
 #include "Air.h"
 #include "Clouds.h"
@@ -67,7 +67,8 @@ int main(int argc, char** argv) {
       if (const char* what=std::getenv("FACE")) {      // the left eye, and the skull before the joint of the head
           Vec a{1e9,1e9,1e9}, b{-1e9,-1e9,-1e9}, tip{0,0,-1e9}; bool any=false, over=false; for (const auto& p:m->meshes[0].primitives) for (std::uint32_t i=0;i<p.vertexCount;++i) { const Vec q=v(p.firstVertex+i); if (q.z>tip.z) tip=q; if (m->materials[std::size_t(p.material)].name!="eye" || over) continue; if (q.x<=0) { over=any; continue; } any=true; a={std::min(a.x,q.x),std::min(a.y,q.y),std::min(a.z,q.z)}; b={std::max(b.x,q.x),std::max(b.y,q.y),std::max(b.z,q.z)}; }
           aiverse::render::Pose rest; aiverse::render::bindPose(*m,rest); std::vector<aiverse::render::mat4> world; aiverse::render::worldMatrices(*m,rest,world); Vec neck=tip; for (std::size_t i=0;i<m->nodes.size();++i) if (m->nodes[i].name=="head") neck={0,world[i].at(1,3),world[i].at(2,3)};
-          const bool eye=std::string(what)=="eye" && any; at=eye ? (a+b)*.5 : Vec{0,(neck.y+tip.y)*.5,neck.z+(tip.z-neck.z)*.55}; metres*=eye ? (b.y-a.y)*.5 : gp::length(tip-neck); out=gp::normalize(d+Vec{0,arg(5,.62)-.5,0}); } }
+          const auto bone=std::find_if(m->nodes.begin(),m->nodes.end(),[&](const auto& n) { return n.name==what; });
+          const bool eye=std::string(what)=="eye" && any; at=eye ? (a+b)*.5 : Vec{0,(neck.y+tip.y)*.5,neck.z+(tip.z-neck.z)*.55}; if (bone!=m->nodes.end() && bone->parent>=0 && std::string(what)!="head") { const auto spot=[&](std::size_t i) { return Vec{world[i].at(0,3),world[i].at(1,3),world[i].at(2,3)}; }; at=spot(std::size_t(bone-m->nodes.begin())); metres*=gp::length(at-spot(std::size_t(bone->parent))); } else metres*=eye ? (b.y-a.y)*.5 : gp::length(tip-neck); out=gp::normalize(d+Vec{0,arg(5,.62)-.5,0}); } }
     const Vec side=gp::normalize(gp::cross({0,1,0},out)), from=gp::normalize(out*std::cos(slant)+gp::normalize(side+Vec{0,.35,0})*std::sin(slant));
 
     // The animal stands at the pole of the axes, its face to the north; its own x, y, z are three of the body's directions.
