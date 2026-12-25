@@ -219,7 +219,7 @@ struct Maker : detail::Maker {
 };
 
 /// The skin at a place of the body at rest: coat, bare skin or plumage with the marks of the kind. big, mid, fine: noise of three sizes.
-struct Dot { V colour; float rough=.5f, high=0, open=1; };
+struct Dot { V colour; float rough=.5f, high=0, open=1; double glow=0; };
 inline Dot tan(const Body& b, V P, V N, const Sheet& s, double u, double v, float big, float mid, float fine);
 inline Dot stain(const Body& b, V P, V N, const Sheet& s, double u, double v, float big, float mid, float fine);
 inline Dot dye(const Body& b, V P, V N, const Sheet& s, double u, double v, float big, float mid, float fine) {

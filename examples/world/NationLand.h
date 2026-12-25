@@ -42,7 +42,7 @@ inline aiverse::genesis::kinfolk::Kin whoLives(const made::B::Input& in) {
 }
 inline constexpr int kWide=1024;
 inline Peopled peopled(std::string_view text, int moons=0) {
-    Peopled o; const planet::Json numbers(text); made::B::Input in; if (!made::read(numbers,in)) return o; const double age=in.ageGyr=numbers.number("make.ageGyr",4.57); const auto kin=whoLives(in); const auto& folk=kin.traits; o.no=folk.no; o.under=kin.under; if (!folk.present || kin.under) return o;
+    Peopled o; const planet::Json numbers(text); made::B::Input in; if (!made::read(numbers,in)) return o; const double age=in.ageGyr=numbers.number("make.ageGyr",4.57); const auto kin=whoLives(in); const auto& folk=kin.traits; o.no=folk.no; o.under=kin.under; if (!folk.present || !kin.ashore()) return o;
     { const auto m=planet::imagine(text,kWide); if (m.globe.empty()) return o; const int w=m.width; o.ground=planet::open({m.globe,w,w/2,m.relief.data(),{w/2,w/4,nullptr,m.life},{w/2,w/4,nullptr,m.ground},{},{}}); if (!o.ground) return o; }
     o.land=nationLand(*o.ground,in,age,numbers.word("plants.ground.habit")=="mat" ? numbers.number("plants.ground.cover") : 0,moons);
     { auto& g=o.land.ground; g.cloud=numbers.number("make.cloud",g.cloud); if (g.cloud<0) g.cloud=.5; g.haze=numbers.number("air.hazeMicroPerM",120)*1e-6; if (numbers.has("plants.canopy.cover")) g.trees=numbers.number("plants.canopy.cover"); if (numbers.word("plants.ground.habit")!="mat") g.grass=numbers.number("plants.ground.cover",0); } o.history=nation::history(o.land,folk); return o;
