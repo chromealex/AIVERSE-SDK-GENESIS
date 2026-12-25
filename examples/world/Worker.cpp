@@ -1,5 +1,6 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
 #include "CaveForm.h"
+#include "CisternForm.h"
 #include "Archon.h"
 #include "FaunaPlace.h"
 #include "../planet/Shoal.h"
@@ -81,6 +82,7 @@ constexpr Grow kGrow[]{
     {"pack",world::Rafts::grow},
     {"stones",[](const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) { if (t.level==world::Lying::level(s.radius())) world::Lying::survey(s,t,out); else planet::Scree::grow(s,t,out); }},
     {"undersea",world::growBed},
+    {"cistern",[](const planet::Surface&, const planet::Tile& t, std::vector<std::uint8_t>& out) { world::cistern::pack(world::cistern::grow(world::cistern::Field{},t.level ? .7f : .5f,t.level ? 9 : 26),out); }},
     {"caves",[](const planet::Surface&, const planet::Tile& t, std::vector<std::uint8_t>& out) { world::cave::pack(world::cave::carve(world::cave::Field(std::uint32_t(t.x)),t.level ? .75f : .5f,std::uint32_t(t.x)),out); }},
     {"isles",[](const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) { if (t.level>3) planet::growIsleGround(s,t,out); else planet::growIsle(t,out); }},
 };

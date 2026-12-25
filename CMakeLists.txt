@@ -457,6 +457,12 @@ foreach(mode IN ITEMS 0 1)
     target_link_libraries(planet_canyons PRIVATE Threads::Threads)
     add_test(NAME planet_canyons COMMAND planet_canyons "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
     set_tests_properties(planet_canyons PROPERTIES TIMEOUT 300)
+    # The land under a farm, a town and gorges of the same planet (examples/planet/Sites.h).
+    add_executable(planet_sites tests/PlanetSites.cpp $<TARGET_OBJECTS:planet_open>)
+    target_include_directories(planet_sites PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(planet_sites PRIVATE Threads::Threads)
+    add_test(NAME planet_sites COMMAND planet_sites "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
+    set_tests_properties(planet_sites PROPERTIES TIMEOUT 300)
     # Rivers of those places: no even ribbon, no gap on a coarse mesh, no step in the bed, few boulders in the water (examples/planet/Rivers.h).
     add_executable(planet_rivers tests/PlanetRivers.cpp)
     add_test(NAME planet_rivers COMMAND planet_rivers)
@@ -887,7 +893,8 @@ target_include_directories(world_tread PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_
 target_compile_options(world_tread PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffunction-sections -fdata-sections>)
 target_link_options(world_tread PRIVATE $<$<PLATFORM_ID:Linux>:-Wl,--gc-sections> $<$<PLATFORM_ID:Darwin>:-Wl,-dead_strip>)      # the baking of clips for a video card is not used here
 add_test(NAME world_tread COMMAND world_tread "${CMAKE_SOURCE_DIR}/examples/world/fauna.json" "${CMAKE_SOURCE_DIR}/examples/world/animals"
-         "${CMAKE_SOURCE_DIR}/examples/world/bygone.json" "${CMAKE_SOURCE_DIR}/examples/world/bygone")
+         "${CMAKE_SOURCE_DIR}/examples/world/bygone.json" "${CMAKE_SOURCE_DIR}/examples/world/bygone"
+         "${CMAKE_SOURCE_DIR}/examples/world/animals/clinker.ink.glb.gz" 0.48 "${CMAKE_SOURCE_DIR}/examples/world/animals/clinker.slate.glb.gz" 0.48)
 # The skin of every animal in every clip and on hills: no holes, no limbs that leave the body, no tears (docs/world-viewer.md).
 find_package(Threads REQUIRED)
 add_executable(world_skin examples/world/skin_check.cpp "${AIVERSE_ROOT}/engine/render/Animation.cpp")
@@ -976,11 +983,29 @@ add_test(NAME world_caves COMMAND world_caves)
 add_executable(world_shell_town examples/world/shell_town_check.cpp)
 target_include_directories(world_shell_town PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_shell_town COMMAND world_shell_town)
+# The settlement round a lake in the rock beside it (examples/world/CisternForm.h, Cistern.h).
+add_executable(world_cistern examples/world/cistern_check.cpp)
+target_include_directories(world_cistern PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_cistern COMMAND world_cistern)
 # A battle station as large as a small moon, from the same film pages.
 add_executable(world_station examples/world/station_check.cpp)
 target_include_directories(world_station PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_station COMMAND world_station)
+# The warship that goes round it.
+add_executable(world_destroyer examples/world/destroyer_check.cpp)
+target_include_directories(world_destroyer PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_destroyer COMMAND world_destroyer "${CMAKE_SOURCE_DIR}/examples/world/destroyer.bin")
+add_executable(world_ship examples/world/ship_check.cpp)
+target_include_directories(world_ship PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME world_ship COMMAND world_ship)
+# The small hooded folk who gather scrap: where each stands and walks (examples/world/Clinkers.h).
+add_executable(world_clinkers examples/world/clinkers_check.cpp)
+target_include_directories(world_clinkers PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_clinkers COMMAND world_clinkers)
 # The camp on Edmunds and the life that spreads from it (docs/film-planets.md).
+add_executable(world_settlement examples/world/settlement_check.cpp)
+target_include_directories(world_settlement PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_settlement COMMAND world_settlement)
 add_executable(world_camp examples/world/camp_check.cpp)
 target_include_directories(world_camp PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_camp COMMAND world_camp)
