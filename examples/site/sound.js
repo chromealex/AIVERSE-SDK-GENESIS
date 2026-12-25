@@ -157,13 +157,15 @@ function voice({mass,length,force},a){
   return {hz:clamp(f0*(force>.6?1.25:.8),22,2600),rings:[1,3,5,7].map(n=>n*a.speed/4/tract),db:clamp(6*Math.log10(M/100),-18,12)+10*Math.log10(a.rho*a.speed/416.5)-(1-force)*14};
 }
 function makeCry({hz,rings,seconds,rough,mouth}){
-  const n=Math.ceil((seconds+.35)*RATE),x=new Float32Array(n),rnd=dice(97+Math.round(hz*7+seconds*100)),slow=sway(rnd,.11),fast=sway(rnd,.013),breath=pink(rnd);let phase=0,beat=0,weak=1,air=0;
-  const bank=(mouth?rings:[hz*2]).filter(f=>f<RATE*.42).map((f,i)=>{const w=TAU*f/RATE,r=Math.exp(-Math.PI*(f*(mouth?.16:.5)+45)/RATE);return {a:2*r*Math.cos(w),b:-r*r,g:(1-r)*(i?.9/(1+i*.35):1),p:0,q:0};});
+  const n=Math.ceil((seconds+.35)*RATE),x=new Float32Array(n),rnd=dice(97+Math.round(hz*7+seconds*100)),slow=sway(rnd,.11),fast=sway(rnd,.013),breath=pink(rnd);let phase=0,beat=0,weak=1,air=0,was=0;
+  const wide=mouth?Math.exp(-TAU*400/RATE):0;let out=0;      // a mouth is small beside a long wave and lets out high tones better, 6 dB an octave: without it the roar of a giant is only a rumble no small speaker plays
+  const tones=[...rings];while(mouth&&tones.length<14&&tones[tones.length-1]<2400)tones.push(tones[tones.length-1]+2*rings[0]);      // a long throat rings many times below the reach of the ear
+  const bank=(mouth?tones:[hz*2]).filter(f=>f<RATE*.42).map((f,i)=>{const w=TAU*f/RATE,r=Math.exp(-Math.PI*(f*(mouth?.16:.5)+45)/RATE);return {a:2*r*Math.cos(w),b:-r*r,g:(1-r)*Math.sqrt(1-2*r*Math.cos(2*w)+r*r),p:0,q:0};});
   for(let i=0;i<n;i++){
     const t=i/RATE,u=t/seconds,open=u<1?Math.min(1,u*7,(1-u)*3.5):0,f=hz*(.82+.5*Math.sin(Math.PI*Math.min(1,u*1.15)))*(1+.05*slow()+.05*rough*fast());
     phase+=f/RATE;if(phase>=1){phase-=1;beat++;weak=1-rough*(beat%2?.45:0)*(.6+.4*rnd());}
-    const s=mouth?(Math.exp(-phase*7)-.14)*weak:Math.sin(TAU*phase)+.3*Math.sin(2*TAU*phase);air+=.5*(breath()-air);let v=(s+rough*.5*air*(phase<.5?1:.4))*open*open*(3-2*open),y=v*(mouth?.12:.3);
-    for(const k of bank){const z=v*k.g+k.a*k.p+k.b*k.q;k.q=k.p;k.p=z;y+=z*2.2;}x[i]=y;}
+    const s=mouth?(Math.exp(-phase*7)-.14)*weak:Math.sin(TAU*phase)+.3*Math.sin(2*TAU*phase);air+=.8*(breath()-air);let v=(s+rough*1.1*air*(phase<.5?1:.3))*open*open*(3-2*open),y=v*(mouth?.12:.3);
+    for(const k of bank){const z=v*k.g+k.a*k.p+k.b*k.q;k.q=k.p;k.p=z;y+=z*2.2;}out=mouth?wide*(out+y-was):y;was=y;x[i]=out;}
   let top=0;for(const v of x)top=Math.max(top,Math.abs(v));for(let i=0;i<n;i++)x[i]=.8*Math.tanh(2.2*x[i]/(top||1))/Math.tanh(2.2)*Math.min(1,(n-i)/(RATE*.05));return x;
 }
 // How it comes over to somebody so far off: weaker with the way, duller as the air eats the high tones (thin air eats more), later by the speed of sound.
@@ -327,7 +329,7 @@ function thunder(p,sky){
 // Animals near the camera that call: their mouths open in the picture, the sound comes when it has flown the way.
 const throats=new Map();let calling=0;
 function cry(c,a){
-  if(calling>7||!(a.P>THIN))return;const v=voice(c,a),far=carried(c,a);if(far.gain<.004)return;const step=x=>+Math.pow(2,Math.round(Math.log2(x)*3)/3).toPrecision(3),with_={hz:step(v.hz),rings:v.rings.map(step),seconds:+c.seconds.toFixed(1),rough:c.force>.6?1:.6,mouth:c.mouth},id=JSON.stringify(with_);
+  if(calling>7||!(a.P>THIN))return;const v=voice(c,a),far=carried(c,a);if(far.gain<.01)return;const step=x=>+Math.pow(2,Math.round(Math.log2(x)*3)/3).toPrecision(3),with_={hz:step(v.hz),rings:v.rings.map(step),seconds:+c.seconds.toFixed(1),rough:c.force>.6?1:.6,mouth:c.mouth},id=JSON.stringify(with_);
   let b=throats.get(id);if(!b){const x=makeCry(with_);b=ctx.createBuffer(1,x.length,RATE);b.copyToChannel(x,0);throats.set(id,b);if(throats.size>24)throats.delete(throats.keys().next().value);}
   const src=ctx.createBufferSource(),gain=ctx.createGain(),low=ctx.createBiquadFilter(),side=ctx.createStereoPanner?ctx.createStereoPanner():null;src.buffer=b;src.playbackRate.value=clamp(v.hz/with_.hz,.8,1.25)*(.97+.06*Math.random());low.type='lowpass';low.frequency.value=far.low;gain.gain.value=clamp(far.gain,0,1.6);
   src.connect(low).connect(gain);if(side){side.pan.value=clamp(c.side*.8,-1,1);gain.connect(side).connect(out);}else gain.connect(out);calling++;src.onended=()=>{calling--;};src.start(ctx.currentTime+far.late);
