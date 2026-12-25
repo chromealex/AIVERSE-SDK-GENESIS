@@ -21,7 +21,7 @@ inline bool read(const planet::Json& j, B::Input& in) {
     if (!j.has("make.env.13") || !(j.number("radiusKm")>0) || (j.word("stage")!="animals" && !j.has("cast"))) return false;
     auto& P=in.planet; auto& e=P.env; int k=0;
     for (auto* x:{&e.gravity_mg,&e.pressure_Pa,&e.oxygen_permille,&e.temperature_C,&e.light_permille,&e.red_permille,&e.ocean_permille,&e.rain_mm,&e.carbon_ppm,&e.locked,&P.tiltTenths,&P.dayHours,&P.orbitMilliAU,&P.eccentricityPermille}) *x=std::llround(j.number("make.env."+std::to_string(k++)));
-    in.ageGyr=j.number("make.ageGyr",4.6); in.seed=std::strtoull(std::string(j.word("seed")).c_str(),nullptr,10); in.folk=j.yes("folk"); in.homes=j.yes("homes"); in.small=j.yes("small"); in.upright=j.yes("upright"); in.strange=j.yes("strange"); in.cast=j.word("cast"); if (j.has("isles.lat")) { in.rocks[0]=j.number("isles.lat"); in.rocks[1]=j.number("isles.lon"); } in.starK=j.number("star.temperatureK",5772); in.airKg=1.2*j.number("air.densityPermille",1000)/1000;
+    in.ageGyr=j.number("make.ageGyr",4.6); in.seed=std::strtoull(std::string(j.word("seed")).c_str(),nullptr,10); in.folk=j.yes("folk"); in.homes=j.yes("homes"); in.small=j.yes("small"); in.upright=j.yes("upright"); in.strange=j.yes("strange"); in.who=j.word("who"); in.cast=j.word("cast"); if (j.has("isles.lat")) { in.rocks[0]=j.number("isles.lat"); in.rocks[1]=j.number("isles.lon"); } in.starK=j.number("star.temperatureK",5772); in.airKg=1.2*j.number("air.densityPermille",1000)/1000;
     const auto colour=[&](const std::string& at, C::V& o) { if (j.has(at+".2")) o={j.number(at+".0"),j.number(at+".1"),j.number(at+".2")}; };
     colour("ground.soil",in.soil); colour("ground.sand",in.sand); colour("plants.ground.leafColor",in.cover); return true;
 }

@@ -80,6 +80,7 @@ struct Form {
     int eyes=2; double eyeOut=.45, eyeUp=.15, stalk=0; bool ring=false;         // eyeUp: of the head; stalk: of the height; ring: evenly all round
     double shell=0, crest=0, sac=0, beard=0, vane=0, lift=0;                    // lift: how high it hangs over the ground
     int crests=0, beards=0, vanes=0, leaves=0, swarm=1; bool suckers=false, still=false;      // swarm: of how many bodies one mind is made
+    double rock=0; int drums=0, crown=0; bool alike=false;      // rock: a crust of mineral slabs; drums: round skins it hears with; crown: feelers that rise round the top; alike: every limb is a leg and an arm
     int cloak=0, belts=1, pouches=1; bool harness=false, beads=false, bands=false;      // cloak: 1 a poncho, 2 an apron of leaves
 };
 /// The head, hands and feet of one of a people that thinks (Hominid.h).
