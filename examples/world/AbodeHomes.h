@@ -15,7 +15,7 @@ namespace genesis::world::abode {
 
 /// A small opening waits until all is built: it is left out where something would stand in front of it.
 struct Eye { V p, n; double r, deep; Rgb lip; Stuff s; double id; };
-struct Build { Mesh& m; bool fine; double u, R; const Style& s; Hues h; unsigned seed; Rgb leaf{.05,.09,.03}; mutable std::vector<Eye> eyes{}; double q(unsigned i) const { return chance(seed*131ull+7,i); } int n(int near, int far) const { return fine ? (near>=18 ? near*3/2 : near) : far; } };
+struct Build { Mesh& m; bool fine; double u, R; const Style& s; Hues h; unsigned seed; Rgb leaf{.05,.09,.03}; mutable std::vector<Eye> eyes{}; mutable std::vector<std::pair<V,V>> doors{}; double q(unsigned i) const { return chance(seed*131ull+7,i); } int n(int near, int far) const { return fine ? (near>=18 ? near*3/2 : near) : far; } };
 
 /// The place and the way out of a skin.
 template<class F> std::pair<V,V> spot(const F& P, double a, double t) { const double e=.004; const V x=P(a+e,t)-P(a-e,t), y=P(a,std::min(t+e,1.))-P(a,std::max(t-e,0.)); V n=cross(x,y); return {P(a,t),dot(n,n)>1e-18 ? unit(n) : V{0,0,1}}; }
@@ -30,7 +30,7 @@ inline bool open(const Mesh& m, V from, V d, double far, std::size_t until) {
 /// An opening on a skin: a collar that starts inside the wall, a lip, the dark of the room.
 template<class F> std::pair<V,V> gate(const Build& b, const F& P, double a, double t, double r, Rgb lip, Stuff s, double id) {
     auto [p,n]=spot(P,a,t); const auto dx=P(a+.01,t)-P(a-.01,t), dy=P(a,std::min(t+.01,1.))-P(a,std::max(t-.01,0.)); const double ka=r*.02/std::max(std::sqrt(dot(dx,dx)),1e-4), kt=r*.02/std::max(std::sqrt(dot(dy,dy)),1e-4); double out=0, back=0; for (int i=0;i<12;++i) { const double g=2*kPi*i/12; const double d=dot(P(a+ka*std::cos(g),std::clamp(t+kt*std::sin(g),0.,1.))-p,n); out=std::max(out,d); back=std::min(back,d); } out=std::min(out,r*.6)+.05*b.u; back=std::max(back,-r)-.12*b.u; p=p+n*out;
-    const Eye e{p,n,r,back-out,lip,s,id}; if (r<.6*b.u) b.eyes.push_back(e); else cut(b,e); return {p,n};
+    if (r>=b.s.door*.40) b.doors.push_back({p-V{0,0,r},n}); const Eye e{p,n,r,back-out,lip,s,id}; if (r<.6*b.u) b.eyes.push_back(e); else cut(b,e); return {p,n};
 }
 /// The t at which a skin has a height there.
 template<class F> double level(const F& P, double a, double z) { double lo=0, hi=1; for (int i=0;i<30;++i) { const double t=(lo+hi)/2; (P(a,t).z<z ? lo : hi)=t; } return lo; }
@@ -163,8 +163,9 @@ inline Form hangway(const Land& l, const Style& s, double L) {
         m.lit(1,1,.2,.3); for (int i=0;i<3;++i) { const double t=.27+.23*i; m.turned(C(t)-V{0,0,.05*u},{0,0,-1},{{0,-.06*u},{.13*u,.1*u},{.17*u,.32*u},{0,.55*u}},b.n(9,5),tone(h.second,.5),as(kGlow)); } m.lit(1,0,.3,.6); } f.high=z+1.2*u; f.until=130; return f;
 }
 inline Form home(Manner way, const Land& l, const Style& s, double w, int size, int plan, unsigned seed) {
-    Form f; for (int far=0;far<2;++far) { const Build b{far ? f.far : f.near,!far,s.unit,w*.5,s,hues(l,s),seed,l.leaf}; f.high=way==Manner::Mound ? homeMound(b,plan,size) : way==Manner::Grown ? homeGrown(b,plan,size) : way==Manner::Needle ? homeNeedle(b,plan,size) : way==Manner::Frozen ? homeFrozen(b,plan,size) : way==Manner::Carved ? homeCarved(b,plan,size) : way==Manner::Reef ? homeReef(b,plan,size) : homeCanopy(b,plan,size); const auto until=b.m.index.size(); for (const auto& e:b.eyes) { const V X=unit(cross(V{0,0,1},e.n)); if (open(b.m,e.p+e.n*.05,e.n,1.6,until) && open(b.m,e.p+e.n*.05+X*(e.r*.9),e.n,1.2,until) && open(b.m,e.p+e.n*.05-X*(e.r*.9),e.n,1.2,until)) cut(b,e); } }
-    f.smoke={{0,0,f.high*.8}}; f.walls={{{0,0,f.high*.3},{w*.40,0,f.high*.3}}}; f.until=150;
+    Form f; for (int far=0;far<2;++far) { const Build b{far ? f.far : f.near,!far,s.unit,w*.5,s,hues(l,s),seed,l.leaf}; f.high=way==Manner::Mound ? homeMound(b,plan,size) : way==Manner::Grown ? homeGrown(b,plan,size) : way==Manner::Needle ? homeNeedle(b,plan,size) : way==Manner::Frozen ? homeFrozen(b,plan,size) : way==Manner::Carved ? homeCarved(b,plan,size) : way==Manner::Reef ? homeReef(b,plan,size) : homeCanopy(b,plan,size); const auto until=b.m.index.size(); for (const auto& e:b.eyes) { const V X=unit(cross(V{0,0,1},e.n)); if (open(b.m,e.p+e.n*.05,e.n,1.6,until) && open(b.m,e.p+e.n*.05+X*(e.r*.9),e.n,1.2,until) && open(b.m,e.p+e.n*.05-X*(e.r*.9),e.n,1.2,until)) cut(b,e); } if (!far) f.doors=b.doors; }
+    { V mid{}; double all=0, top=0; for (const auto& q:f.near.points) if (Stuff(q.n[3])!=kLeaf) top=std::max(top,double(q.z)); for (const auto& q:f.near.points) if (Stuff(q.n[3])!=kLeaf && q.z>top*.95) { mid=mid+V{q.x,q.y,q.z}; ++all; } f.smoke={mid*(1/std::max(all,1.))}; std::stable_sort(f.doors.begin(),f.doors.end(),[](const auto& a, const auto& b) { return a.first.z<b.first.z; }); }
+    f.walls={{{0,0,f.high*.3},{w*.40,0,f.high*.3}}}; f.until=150;
     // Smoke has gone out at the top for years.
     for (Mesh* m:{&f.near,&f.far}) { m->settle(); if (way==Manner::Mound || way==Manner::Carved) for (std::size_t i=0;i<m->points.size();++i) { const double z=m->points[i].z/f.high; m->light[i][2]=std::uint8_t(std::clamp(.35+.65*soft(.58,.95,z),0.,1.)*255); } } settleDown(f,s.unit,way==Manner::Canopy ? 1.5 : way==Manner::Needle || way==Manner::Frozen ? .5 : 1,seed); sky(f,s.unit); return f;
 }

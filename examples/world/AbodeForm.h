@@ -15,7 +15,8 @@ inline Colour tone(Rgb c, double gloss=.1) { return {c[0],c[1],c[2],gloss}; }
 constexpr double kPi=planet::kPi;
 
 /// One thing in three weights: near with everything; mid without what is smaller than a hand; far a few dozen triangles.
-struct Form { Mesh near, far; std::vector<V> smoke; std::vector<hamlet::Wall> walls; double until=130; double high=3; };
+struct Form { Mesh near, far; std::vector<V> smoke; std::vector<std::pair<V,V>> doors;      // smoke: where it leaves; doors: the sill, the way out
+    std::vector<hamlet::Wall> walls; double until=130; double high=3; };
 
 /// How much of the sky every point sees, past the thing itself and the ground: a grid of what is filled, some ways out of each point through it. fine: the same for both.
 inline void sky(Form& f, double u) {
