@@ -167,6 +167,8 @@ window.GenesisScene = async (canvas, o) => {
       // At the pole of an upright world the star never climbs: seen from its side over the pole, the far walls are lit. A small body is no ball: from aside the eye would miss its end.
       view.go({ fly: !still, ...(at.lat == null || hour == null ? {} : low && low.high < 30 ? { tilt: view.state().radius < 3e5 ? 20 : 50, heading: at.lat > 0 ? 0 : 180 } : { tilt: 0, heading: 0 }), ...at }); return this;
     },
+    /// The pointer is over the name of a place, or a finger has come down on it: what go() would show is asked for already.
+    scout(q) { if (q && q.lat != null && view.scout) view.scout(q); },
     /// Daylight for a place of this body: the star is moved when it stands low there, or never rises now (`polar`): atlas/daytime.js. The page says so.
     light(lat, lon) {
       const s = view.state(), D = window.GenesisDaytime; if (!s.sun || s.sun.real === undefined) return null; const w = o.worlds().find(w => w.id === s.body) || { id: s.body }; if (w.locked) return null;      // its day never moves
