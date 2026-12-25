@@ -13,7 +13,8 @@ struct Found {
     bool at(double year) const { if (loose) return !masses.empty(); for (const auto& w:works) if (year>=w.from && year<w.to) return true; return false; }
     /// each: how many live in one house. Without places of their own the houses go to those of the plan that are old enough and far enough from each other, back from the way, until everybody has a bed.
     void into(Town& t, double year, int each) const {
-        if (!loose) { into(t); return; } t.masses=masses; t.works.clear(); std::vector<const Plot*> by; for (const auto& p:t.plots) if ((p.kind==Kind::Home || p.kind==Kind::Hall || p.kind==Kind::Store) && p.built<=year && p.gone>year && !(p.id>>63)) by.push_back(&p); std::stable_sort(by.begin(),by.end(),[](auto* a, auto* b) { return a->built<b->built; });
+        if (!loose) { into(t); return; } t.masses=masses; for (const auto& m:masses) for (auto w:m.packed()) t.version=(t.version^w)*0x100000001b3ull;      // other houses are another town for who draws it
+         t.works.clear(); std::vector<const Plot*> by; for (const auto& p:t.plots) if ((p.kind==Kind::Home || p.kind==Kind::Hall || p.kind==Kind::Store) && p.built<=year && p.gone>year && !(p.id>>63)) by.push_back(&p); std::stable_sort(by.begin(),by.end(),[](auto* a, auto* b) { return a->built<b->built; });
         double wide=0; for (const auto& m:masses) wide=std::max(wide,std::max(m.nx,m.ny)*m.cell); const std::size_t want=std::size_t(std::ceil(t.population/std::max(each,1))); for (const auto* p:by) { if (t.works.size()>=std::max<std::size_t>(want,1)) break; const double back=std::max(0.,(wide-p->depth)/2), x=p->x-back*std::cos(p->heading), y=p->y-back*std::sin(p->heading); bool free=true; for (const auto& w:t.works) free&=std::hypot(w.x-x,w.y-y)>wide*1.2;
             if (free) t.works.push_back({x,y,p->heading,p->built,p->gone,int(chance(p->id,71)*double(masses.size()))}); } clear(t);
     }

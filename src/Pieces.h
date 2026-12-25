@@ -105,12 +105,13 @@ inline std::vector<Piece> ways(const Task& t, bool soil, bool stone, bool turf, 
 }
 /// Adds them to what the people of the site can put down. Turf and snow are there already and learn how large their pieces are. Burnt clay is there only in pieces: a wall of it does not go into a fire.
 inline void lay(Site& s, const Hands& h, double c) {
-    const Task t=Task::of(s,h,c); const bool soil=s.place.soilM>.2 && s.soil!=dig::Kind::Sand && s.soil!=dig::Kind::Rock && s.soil!=dig::Kind::Ice; auto& have=s.have; std::erase_if(have,[](const Stuff& q) { return q.kind==Kind::Fired; });
+    const Task t=Task::of(s,h,c); const bool soil=s.place.soilM>.2 && s.soil!=dig::Kind::Sand && s.soil!=dig::Kind::Rock && s.soil!=dig::Kind::Ice; auto& have=s.have; have.resize(std::size_t(cells::plain(have))); /* the gaps come anew, for these stuffs too */ std::erase_if(have,[](const Stuff& q) { return q.kind==Kind::Fired; });
     // Earth laid wet: it is held by what lies under it, shrinks and cracks, less with straw in it; and each layer must dry a little before it bears the next.
     // It is brought in lumps by the same hands that bring the pieces, and with its water.
     const double air=detail::airs(t); for (auto& q:have) if (!q.own && q.kind==Kind::Cob) { const double lump=std::min(t.load*.4,q.dense*c*c*c); q.hours=.25*fabric::kPhysics[std::size_t(Kind::Cob)].hours+(1+detail::kWater)*detail::handled(t,lump,1,false)/lump; q.pull*=t.straw ? .3 : .1; q.sets=air>1e-6 ? .3*.5*c*1700*detail::kWater/air/3.156e7 : 1; }
     const auto all=ways(t,soil,h.stone,h.plants,h.ice); for (const auto& p:all) { const std::array<float,5> size{float(p.a),float(p.b),float(p.h),float(p.joint),float(p.off)};
         if (p.kind==Kind::Turf || p.kind==Kind::Ice) { for (auto& q:have) if (q.kind==p.kind && !q.own && (p.kind!=Kind::Ice || q.dense<600)) q.piece=size; continue; }
         const auto& m=fabric::kPhysics[std::size_t(p.kind)]; Stuff q; q.kind=p.kind; q.piece=size; q.thick=std::min(p.thick,c); q.fill=q.thick/c; const double thin=q.fill<.6 ? .5 : 1; q.dense=p.dense*q.fill; q.press=p.press*q.fill*thin; q.pull=p.pull*q.fill*thin; q.stiff=std::clamp(p.stiff,.05,10.)*q.fill; q.leads=m.leads; q.hours=p.hours/p.dense; q.lasts=p.kind==Kind::Adobe ? 60 : p.kind==Kind::Ashlar ? 400 : 200; q.ahead=p.dryDays/365.25; have.push_back(q); }
+    cells::pierced(have,c);
 }
 } // namespace aiverse::genesis::pieces
