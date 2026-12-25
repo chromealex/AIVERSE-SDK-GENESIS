@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Star destroyer: the way out turns to the ship and ends with the whole of it in view from its lit side; it used to leave the visitor under the hull with the face to the empty sky. One stands a step farther from the board of the lift, and the page keeps its buttons and hints off the board.
 - The site moves to https://nemi.space/, a repository of its own. The old address hands the journal, the systems people put together and their settings over to the new one, once, and opens the same place there (`examples/site/carry/`, `site.py --leave`). A publication keeps the `CNAME` file.
 - Site: whoever comes to the star destroyer while its near side is dark finds it by day; the true light comes back on leaving.
 - World viewer: the fibres of the ice clouds are drawn only from below, for which they were made; from above the clouds cost what they did before.
