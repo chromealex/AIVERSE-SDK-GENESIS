@@ -268,9 +268,10 @@ function played(v, t) { const u = t - C.TROD; view.ride(v.shot ? tread(v, t) : w
 function forgo(v) { v.eyes = false; if (v.shot) view.march(null); v.shot = ''; view.omen(null); view.drove('triceratops', []); }
 function beheld(v, t) {
   if (!v.goes) { if (v.ready && !v.late && (t < .1 || !playing)) v.goes = true; else return false; }
-  const wants = t >= 0, shot = v.steps && t < C.TROD ? 'step' : '', come = () => { if (v.shot && !shot) view.march(null); v.shot = shot; if (shot) lead(Math.max(1, TREAD.land - Math.max(t, 0))); };
+  const wants = t >= 0, shot = v.steps && t < C.TROD ? 'step' : '', come = () => { v.wound = false; if (v.shot && !shot) view.march(null); v.shot = shot; if (shot) lead(Math.max(1, TREAD.land - Math.max(t, 0))); };
   if (!v.eyes) { v.eyes = true; if (!v.seen) { view.aside(1); v.shot = shot; } } played(v, Math.max(t, 0));
   if (v.seen && v.shot) { const m = view.marching(), down = !!m && m.land <= 0; if (down && !v.trod) sound.foot(); v.trod = down; }
+  if (v.wound && v.seen && wants && shot && v.shot === shot && !v.melts && performance.now() - sought > 250) come();      // wound within the step: it goes by its own clock, so it is led anew from there
   if (v.seen && wants && v.shot !== shot) melt(v, come); if (!!v.seen !== wants) melt(v, () => { v.seen = wants; if (wants) { serene(); come(); } view.aside(wants ? 2 : 1); el.classList.toggle('ground', wants); }); const w = $('.mist'); if (w.style.opacity !== '0') w.style.opacity = '0'; return !!v.seen;
 }
 function part(quiet) { if (!visit) return; const v = visit; visit = null; if (v.eyes || v.herds) forgo(v); if (!v.was) return; if (!v.kind) view.march(null); view.sunOver(null); view.fair(null); const e = window.GenesisEpochs; if (!v.kind && e && e.t != null && !aged) e.set(null); view.go({ ...v.was, fly: false });
@@ -389,7 +390,7 @@ function play(on, told_) { if (on && !told_ && (s >= C.END - .01 || s < .05)) re
 let before = false; async function preface() {
   if (before) return; before = true; const me = opening, c = window.GENESIS_PREFACE && window.GENESIS_PREFACE(); play(false); seek(0);
   try { while (c && !c.read) { await wait(60); if (me !== opening || c.off) return; } if (c) c.hush(); await voice.ready(); await wait(calm ? 0 : 700); if (me !== opening) { if (c) c.drop(); return; } if (c) c.lift(calm ? 0 : 500); play(true, true); $('.run').focus({ preventScroll: true }); } finally { before = false; } }
-function seek(to) { sought = performance.now(); s = clamp(to, 0, C.END); if (visit) visit.held = visit.late = 0; wrote = 0; homeward(); }
+function seek(to) { sought = performance.now(); s = clamp(to, 0, C.END); if (visit) { visit.held = visit.late = 0; visit.wound = true; } wrote = 0; homeward(); }
 function homeward() { if (!hand.on) return; hand.on = false; hand.turn = ((hand.turn + 180) % 360 + 360) % 360 - 180; if (view) view.roam(); }
 
 // ---- the hand: that of a video ----------------------------------------------------------------------------------------
