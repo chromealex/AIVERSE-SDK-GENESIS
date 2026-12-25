@@ -77,7 +77,8 @@ inline constexpr std::array<Said,kBranches> kBranchSaid{{{"Жар","Heat"},{"В�
 struct Tech { const char* id=""; Branch branch=Branch::Heat; Said name{"",""}; State state=State::Never; Era era=Era::Shaped; double worth=0; std::string ru, en; std::vector<const char*> needs; const char* instead=""; };      // ru, en: why; needs, instead: id of others
 struct Fact { Said name; std::string ru, en; };
 /// The numbers of Metals.h for that planet: ores of every metal and the work a kilogram costs there.
-inline std::array<metals::Lode,metals::kMetals> lode(const Ground& g) { metals::World w; w.seed=g.seed; w.gravityG=g.gravityG; w.radiusM=g.radius; w.ageGyr=g.ageGyr; w.iron=g.iron; w.rust=g.rust; w.heat=g.heat; w.rainMm=g.rainMm; w.warmC=g.warmC; w.seaShare=g.sea; w.oxygenPa=g.oxygenPa; w.flux=g.flux; return metals::lode(w); }
+inline std::array<metals::Lode,metals::kMetals> lode(const Ground& g) { metals::World w; w.seed=g.seed; w.gravityG=g.gravityG; w.radiusM=g.radius; w.ageGyr=g.ageGyr; w.iron=g.iron; w.rust=g.rust; w.heat=g.heat; w.rainMm=g.rainMm; w.warmC=g.warmC; w.seaShare=g.sea; w.oxygenPa=g.oxygenPa; w.flux=g.flux;
+    const double flame=g.tame ? g.fuel : 0; w.fuel=std::max(flame,flame>.1 ? g.clear*std::min(1.,g.flux)*std::min(1.,.5*g.rust+.5*Ground::ramp(.05,.35,g.iron)) : 0); return metals::lode(w); }      // fuel: fire, or a mirror that a first small fire has made
 // GIVEN(crafts): what a kilogram of metal may cost in work before it is spared; to come out of the choice of what pays (Choice.h).
 inline constexpr double kDear=.05;          // years of work by hand for a kilogram: a metal that costs more is spared for what nothing else will do
 
@@ -197,7 +198,7 @@ inline Craftwork craftwork(Ground g) {
 
     // One city over the world.
     if (metal) {
-        add("tower",Branch::City,{"Башни на железных потоках","Towers on streams of iron"},State::Main,Era::Ships,.9,Told{"Та же река железа держит дома выше облаков: прочность материала больше не предел.","The same river of iron holds houses above the clouds: strength of stuff is no limit any more."},{"river","fusion"});
+        add("tower",Branch::City,{"Башни на железных потоках","Towers on streams of iron"},State::Main,Era::Ships,.9,Told{"Та же река железа держит дома выше облаков: прочность материала больше не предел.","The same river of iron holds houses above the clouds: strength of stuff is no limit any more."},{"river",star ? "fusion" : "swarm"});
         add("print",Branch::City,{"Город льют машины","Machines pour the city"},State::Main,Era::Ships,.7,Told{"Лучи плавят грунт и льют из него целые кварталы.","Beams melt the ground and pour whole quarters of it."},{"cast","chips"});
         add("cool",Branch::City,{"Холод через башни","Cold through the towers"},State::Main,Era::Whole,.6,Told{"Лишний жар расплав уносит по башням вверх и излучает над облаками.","Melt carries spare heat up the towers and sheds it above the clouds."},{"tower"});
     } else if (c==2) {

@@ -116,7 +116,7 @@ function other(q, infos, epoch = 0) {
   for (const p of q.planets) {
     const g = infos[p.id], a = drawn(p.id + ' apsis') * 2 * Math.PI, days = 360 / p.days, b = { id: p.id, parent: 0, radius: g ? g.radiusKm * 1000 : p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: g ? [1, .95, .9].map(c => c * (p.bright || .2)) : p.radiusEarth > 1.64 ? [.34, .36, .38] : [.2, .16, .13],
       ...bodyOf(p.au * AU, p.e, p.phase != null ? since(p.phase, p.days) : drawn(p.id + ' phase') * 2 * Math.PI, 2 * Math.PI / p.days, p.apsis ?? a), info: g, assumed: ['phase', 'tiltDeg', 'dayHours', 'radiusEarth'].filter(k => p[k] == null || (p.estimated || []).includes(k)) };       // in the plane of the star's equator
-    if (round) b.round = true; if (q.cinema) b.cinema = true; if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.lean) { b.p = steep(b.p, p.lean, p.node || 0); b.q = steep(b.q, p.lean, p.node || 0); } if (p.surge) b.surge = p.surge; if (p.vortex) b.vortex = p.vortex; if (p.clock && pit) b.clock = { orbit: p.clock, spin: pit.spin }; if (p.tides) b.tides = true; if (p.camp) b.camp = p.camp; if (p.station) b.station = p.station; if (p.halls) b.halls = p.halls; if (p.cistern) b.cistern = p.cistern; if (p.sandworm) b.sandworm = p.sandworm; if (p.ridger) b.ridger = p.ridger; if (p.skytown) b.skytown = p.skytown; if (p.pillar) b.pillar = p.pillar; if (p.spires) b.spires = p.spires; if (p.sites) b.sites = p.sites; if (p.dawn) b.dawn = p.dawn; if (p.refuge) b.refuge = p.refuge;
+    if (round) b.round = true; if (q.cinema) b.cinema = true; if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.lean) { b.p = steep(b.p, p.lean, p.node || 0); b.q = steep(b.q, p.lean, p.node || 0); } if (p.surge) b.surge = p.surge; if (p.vortex) b.vortex = p.vortex; if (p.clock && pit) b.clock = { orbit: p.clock, spin: pit.spin }; if (p.tides) b.tides = true; if (p.camp) b.camp = p.camp; if (p.station) b.station = p.station; if (p.halls) b.halls = p.halls; if (p.cistern) b.cistern = p.cistern; if (p.sandworm) b.sandworm = p.sandworm; if (p.ridger) b.ridger = p.ridger; if (p.skytown) b.skytown = p.skytown; if (p.pillar) b.pillar = p.pillar; if (p.spires) b.spires = p.spires; if (p.sites) b.sites = p.sites; if (p.dawn) b.dawn = p.dawn; if (p.refuge) b.refuge = p.refuge; if (p.spaceport) b.spaceport = p.spaceport;
     if (g && g.basin) b.basin = g.basin;
     if (Array.isArray(p.color)) b.color = p.color; else if (p.color && !p.bright) b.color = linear(p.color); if (p.rings) { b.rings = [p.rings.inner * b.radius, p.rings.outer * b.radius]; b.ringPicture = p.rings.picture || rubble(p.rings.seed || 1, p.rings.depth || 2, p.rings.bright, p.rings.tint); }
     if (p.dayHours === 0 || p.dayHours == null && (g ? g.locked : !p.gas || p.gas.locked)) Object.assign(b, { pole: [...poleOf(n), 0, 0], faces: true });
@@ -867,13 +867,13 @@ async function mount(canvas, o) {
       const q = list[name]; if (!q) throw new Error('no tree ' + name);
       await inTurn(async () => {
       const [bin] = await Promise.all([treeFile(name),
-        ...[q.leaves, q.relief].map(p => once(p + '.webp', async () => {
+        ...[q.leaves, q.relief, q.bark].map(p => once(p + '.webp', async () => {
           if (M._world_packs()) {      // for a phone packed by tools/world/etc.py: "ETC2", side and count, then the levels
             const b = await etc(HERE + 'plants/' + p + '.etc'), side = b[4] | b[5] << 8;
-            return gently(() => heapText(p, n => heap(b.subarray(8), a => M._world_wood_packed(n, side, a, b.length - 8, 0)))).finally(() => spent(b));
+            return gently(() => heapText(p, n => heap(b.subarray(8), a => M._world_wood_packed(n, side, a, b.length - 8, p === q.bark ? 1 : 0)))).finally(() => spent(b));
           }
           const i = await pixels(HERE + 'plants/' + p + '.webp', o.lean ? 1024 : undefined);      // whole they are 22 megabytes each with their smaller copies
-         await gently(() => heapText(p, n => heap(i.data, a => M._world_wood_picture(n, i.width, i.height, a, 0)))); }))]);
+         await gently(() => heapText(p, n => heap(i.data, a => M._world_wood_picture(n, i.width, i.height, a, p === q.bark ? 1 : 0)))); }))]);
       await gently(() => heapText(JSON.stringify({ name, ...q }), t => heap(new Uint8Array(bin), a => M._world_wood_model(t, a, bin.byteLength))));
       await limbs(name);      // a mesh in a picture, a few milliseconds of them while the eye rests
       });
@@ -1080,6 +1080,8 @@ async function mount(canvas, o) {
   };
   let storm = null;
   const LED = { 'triceratops-macro': 1.077 };      // walkers that no table names: metres a second of their files
+  // The pictures of what peoples build with (Matter.h), one after another, once the first of their places is known. A phone does without: 33 MB.
+  let stuffed = null; const stuffs_ = () => { if (o.lean) return; stuffed = stuffed || (async () => { for (const n of M.UTF8ToString(M._world_matters()).split(' ').filter(Boolean)) { const [form, look] = await Promise.all([pixels(o.materials + n + '_form.webp'), pixels(o.materials + n + '_look.webp')]); await gently(() => heapText(n, a => heap(form.data, f => heap(look.data, l => M._world_matter(a, f, l))))); } })().catch(e => { stuffed = null; console.warn('world: stuffs of buildings ' + e.message); }); };
   const ages = { turn: 0, now: null, next: null, raf: 0, last: 0, era: null, twin: null, busy: false, late: 0, made: null, high: 0, share: 0, hidden: new Set() }, script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
   // The form of the ship (Destroyer.h) comes with the first body that needs it.
   let form_ = null; const shipForm = () => { form_ = form_ || fetch(HERE + 'destroyer.bin').then(async r => { if (!r.ok) throw new Error(r.status); const b = new Uint8Array(await r.arrayBuffer()), name = new TextEncoder().encode('destroyer\0'); if (!heap(name, n => heap(b, p => M._world_file(n, p, b.length)))) throw new Error('does not open'); }).catch(e => { form_ = null; console.warn('world: destroyer.bin ' + e.message); }); return 1; };
@@ -1455,14 +1457,16 @@ async function mount(canvas, o) {
     },
     /// A settlement of the people of an invented planet in a year of their history, below zero the past; index: 0 the most peopled of that year. It stands in the scene until another is
     /// asked for or folktown(null). Answers {people, carriers, lat, lon, radius}, null where nobody lives then. The first of a planet takes seconds.
-    async folktown(id, { year = 0, index = 0 } = {}) {
+    async folktown(id, { year = 0, index = 0, way = -1 } = {}) {      // way: houses in the manner of another people (Manner of AbodePlan.h), of what lies here
       const turn = this.towning = {}, nothing = new Uint8Array(0), whole = but => { for (const [b, m] of [...dug]) if (b !== but && m.works.length) tell({ dig: b, works: nothing }); }; if (id === null) { whole(-1); return void M._world_settle(-1, 0, 0); } const body = names.indexOf(id); if (body < 0) return null; const [, p] = await planetOf(id); if (!p || !p.numbers) return null;
       for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 600 || this.towning !== turn) return null; await new Promise(ok => setTimeout(ok, 100)); }
       const w = pool.filter(w => !w.dead).at(-1); if (!w) return null; for (let k = 0; sought.has('township'); k++) { if (k > 600) return null; await new Promise(ok => setTimeout(ok, 100)); }      // always the same one: it keeps the history
-      const { bytes, works } = await new Promise(ok => { sought.set('township', ok); w.postMessage({ township: body, numbers: JSON.stringify(p.numbers), moons: (p.moons || []).length, index, year }); }); if (this.towning !== turn) return null;
+      const { bytes, works } = await new Promise(ok => { sought.set('township', ok); w.postMessage({ township: body, numbers: JSON.stringify(p.numbers), moons: (p.moons || []).length, index, year, way }); }); if (this.towning !== turn) return null;
       whole(body); if (works) tell({ dig: body, works });      // the workers have the pits before the scene asks for the ground anew
       if (!bytes || !heap(bytes, a => M._world_settle(body, a, bytes.length))) return null; this.walled ||= walls(); return this.townState();
     },
+    /// What its houses are made of: {wall: {of, rock, from, drawn, mostM, years}, frame, roof, trim, paint, glaze, second}; words for it: examples/atlas/built.js. null: nobody lives there.
+    townBuilt() { const s = M.UTF8ToString(M._world_settle_built()); return s ? JSON.parse(s) : null; },
     townState() { const p = M._world_settled() >> 3, [people, outside, carriers, ready, lat, lon, radius, houses, carts, bodies] = M.HEAPF64.subarray(p, p + 10); return people ? { people, outside, carriers, ready, bodies, lat, lon, radius, triangles: { houses, carts } } : null; },
     /// Who lives in the water of an invented planet: [{name, line, film, main: one of the few to name}]; empty where nobody does, and for real worlds.
     shoals: id => pools[id] && pools[id].kinds || [],
@@ -1660,8 +1664,8 @@ async function mount(canvas, o) {
     },
     /// Up from under water, by itself, to three metres over it. False when the camera is not there.
     surface() { return !!M._world_surface_up(); },
-    /// What the hand rules now: 'orbit' | 'travel' | 'craft' | 'air' (of a giant) | 'fly' | 'swim' | 'walk' | 'fall' | 'low': near the ground, the next key flies | 'inside' an icy moon.
-    get mode() { return ['orbit', 'travel', 'craft', 'air', 'fly', 'swim', 'walk', 'fall', 'low', 'inside'][M._world_mode()]; },
+    /// What the hand rules now: 'orbit' | 'travel' | 'craft' | 'air' (of a giant) | 'fly' | 'swim' | 'walk' | 'fall' | 'low': near the ground, the next key flies | 'inside' an icy moon | 'escort': the camera stays with a rocket or a ship.
+    get mode() { return ['orbit', 'travel', 'craft', 'air', 'fly', 'swim', 'walk', 'fall', 'low', 'inside', 'escort'][M._world_mode()]; },
     /// Held keys, the same everywhere: ahead, aside, up -1..1 and seconds since the last call; zeros once they are let go. The page's own keys do it by themselves (gestures()).
     keys(ahead, aside = 0, up = 0, fast = false, dt = 1 / 60) { return !!M._world_keys(ahead, aside, up, fast ? 1 : 0, dt); },
     /// The captured mouse: pixels to the right and down. captured: the pointer belongs to the picture until Esc.
@@ -1681,6 +1685,23 @@ async function mount(canvas, o) {
     /// A dawn that comes as a wall (Daybreak.h) at a place {lat, lon}: {seconds until it is there, on the planet's own clock; in: metres behind its foot; tall}. Below zero: it has
     /// passed. Good for some hours, farther away `seconds` counts too little. Null: this body has none.
     dawn(id, at, dayHours) { const p = M._world_dawn ? M._world_dawn(names.indexOf(id), at.lat, at.lon, dayHours * 3600) >> 3 : 0; return p ? { seconds: M.HEAPF64[p], in: M.HEAPF64[p + 1], tall: M.HEAPF64[p + 2] } : null; },
+    /// The rockets of a people (docs/spaceflight.md). spaceport(id, {lat, lon, turn, people, tonnes, satellites, station, moons, planets, everyDays, first}) builds a pad on a body.
+    /// launch(12): lift-off in so many seconds, on the clock of the scene, which then runs by itself. False: no pad, or no rocket gets off that planet.
+    /// escort('rocket' | 'station' | 'ship' | 'satellite' | 'mine', {which, ground}): the camera stays with it; ground: the rocket from beside the pad. escort(null) lets go.
+    /// rocket: how it goes now, null where there is no pad. ship(i): of one of the ships.
+    spaceport(id, spec) { const there = !!heapText(JSON.stringify(spec), p => M._world_spaceport(names.indexOf(id), p)); if (there) stuffs_(); return there; },
+    /// The nearest date at which the star stands well over a place of a body.
+    daylight(id, lat, lon) { const i = names.indexOf(id); return i < 0 ? null : M._world_daylight(i, lat, lon); },
+    /// The nearest date at which the station or a ship of the people is in full light: sunlit('ship', 1).
+    sunlit(what, which = 0) { return M._world_sunlit([null, 'rocket', 'station', 'ship', 'satellite', 'mine'].indexOf(what), which); },
+    launch(after = 12) { return !!M._world_launch(after); },
+    escort(what, { which = 0, ground = false } = {}) { return !!M._world_escort([null, 'rocket', 'station', 'ship', 'satellite', 'mine'].indexOf(what || null), which, ground ? 1 : 0); },
+    get rocket() {
+      const p = M._world_rocket ? M._world_rocket() >> 3 : 0; if (!p) return null; const v = M.HEAPF64.subarray(p, p + 29);
+      return { body: names[v[0]], seconds: v[1], high: v[2], speed: v[3], push: v[4], ambient: v[5], stage: v[6], stages: v[7], length: v[8], tonnes: v[9], orbit: v[10], climb: v[11], reach: ['easy', 'hard', 'barely', 'never'][v[12]], perTonne: v[13], away: v[14] < 0 ? null : v[14],
+        escort: [null, 'rocket', 'station', 'ship', 'satellite', 'mine'][v[15]], ground: !!v[16], satellites: v[17], station: !!v[18], ships: v[19], lat: v[20], lon: v[21], coming: !!v[22], pad: v[23] < 0 ? null : v[23], air: v[24], width: v[25], way: ['rocket', 'thread', 'river', 'beam'][v[26]], top: v[27], power: v[28] };
+    },
+    ship(i = 0) { const p = M._world_ship(i) >> 3; if (!p) return null; const v = M.HEAPF64.subarray(p, p + 7); return { to: names[v[0]], about: names[v[1]], part: v[2], share: v[3], speed: v[4], burns: v[5], from: v[6] }; },
     /// How far the gate of the refuge of a body stands open, 0..1 (Refuge.h); null: it has none.
     refuge(id) { const a = M._world_refuge ? M._world_refuge(names.indexOf(id)) : -1; return a < 0 ? null : a; },
     spires(id, skip = 0) { const p = M._world_spires(names.indexOf(id), skip) >> 3; return p ? { out: M.HEAPF64[p], drawn: M.HEAPF64[p + 1], ms: M.HEAPF64[p + 2] } : null; },

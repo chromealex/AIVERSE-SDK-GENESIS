@@ -360,10 +360,10 @@ EMSCRIPTEN_KEEPALIVE const char* world_vistas(int body, int count) {
 }
 /// A settlement of the people of an invented planet (Township.h) by its numbers, the index-th by people in that year. The history of its people takes seconds and is kept.
 /// Returns the bytes at world_township_bytes(); 0: nobody lives there then.
-EMSCRIPTEN_KEEPALIVE int world_township(int body, const char* json, int length, int moons, int index, double year) {
+EMSCRIPTEN_KEEPALIVE int world_township(int body, const char* json, int length, int moons, int index, double year, int way) {
     static std::unique_ptr<world::Townships> kept; static int of=-1; const std::string text(json,std::size_t(length)); township.clear();
     if (!kept || of!=body || kept->text!=text) { kept.reset(); of=body; kept=std::make_unique<world::Townships>(*bodies[std::size_t(body)],text,moons); townships=&kept; }
-    world::Township t; works.clear(); if (kept->of(index,year,t)) { township=t.packed(); const auto* w=reinterpret_cast<const std::uint8_t*>(t.works.data()); works.assign(w,w+t.works.size()*sizeof(planet::Work)); } return int(township.size());
+    world::Township t; works.clear(); if (kept->of(index,year,t,way)) { township=t.packed(); const auto* w=reinterpret_cast<const std::uint8_t*>(t.works.data()); works.assign(w,w+t.works.size()*sizeof(planet::Work)); } return int(township.size());
 }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_township_bytes() { return township.data(); }
 /// What that settlement has dug and heaped (planet/Delve.h), for world_dig() of every worker.

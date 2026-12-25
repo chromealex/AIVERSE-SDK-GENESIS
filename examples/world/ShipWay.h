@@ -48,6 +48,7 @@ public:
     int stop() const { return room_<0 ? kOut : kRoom+room_; }
     int goal() const { return goal_; }                   // -1: none
     bool out() const { return on_ && gone_; }
+    bool own() const { return own_; }                    // the visitor turned the view on this flight
     bool moving() const { return on_ && (room_<0 || goal_>=0 || dark_>0 || trip_.on() || trip_.held()>=0 || reach_!=0 || planet::length(way_)>1e-3 || planet::length(push_)>0 || stirs_); }
 
     /// Takes the camera over before the opening: eye and the way it looks, axes of the ship. It goes in by itself.
@@ -147,7 +148,8 @@ private:
         const int stop=goal_; goal_=-1; trip_={}; for (auto& l:open_) for (float& d:l) d=0;
         if (stop==kOut) { const Vec p=route(1).back(); room_=-1; glide_=p; leaving_=true; path(true); return; }
         const int level=levelOf(room_); room_=stop==kLift ? kLevels[level].corridor : stop-kRoom; door_=kRooms[room_].kind==Corridor ? 1 : 0; able(room_);
-        const Stand& s=stand(kRooms[room_].kind); at_={s.x,s.y,s.z}; heading_=s.heading; look_=s.pitch; if (stop==kLift) { at_={.2,kEye,0}; heading_=planet::kPi/2; look_=-.05; } heading_-=kRooms[room_].turn*planet::kPi/2; settle(true,0);
+        const Stand& s=stand(kRooms[room_].kind); at_={s.x,s.y,s.z}; heading_=s.heading; look_=s.pitch; if (stop==kLift) { at_={.6,kEye,0}; heading_=planet::kPi/2; look_=-.10; }      // the whole board above the buttons of the page
+        heading_-=kRooms[room_].turn*planet::kPi/2; settle(true,0);
     }
 
     // ---- through the opening: a curve from the eye to the deck, or back
@@ -157,10 +159,12 @@ private:
     void path(bool back) { std::vector<Vec> r=route(0); if (back) { std::reverse(r.begin(),r.end()); r.back()=r.back()+Vec{0,-140,0}; std::vector<Vec> k{glide_}; for (const Vec& p:r) if (k.size()>1 || p.y<glide_.y+30) k.push_back(p); r=k; } else r[0]=glide_; path_.clear();
         const int n=int(r.size()); const auto p=[&](int i) { return r[std::size_t(std::clamp(i,0,n-1))]; };
         for (int i=0;i+1<n;++i) for (int k=0;k<32;++k) { const double t=k/32.; const Vec a=p(i-1), b=p(i), c=p(i+1), d=p(i+2), u=bend(c-a,c-b), v=bend(d-b,c-b); path_.push_back(b*(2*t*t*t-3*t*t+1)+u*(t*t*t-2*t*t+t)+c*(3*t*t-2*t*t*t)+v*(t*t*t-t*t)); }
-        path_.push_back(r.back()); far_={0}; for (std::size_t i=1;i<path_.size();++i) far_.push_back(far_.back()+planet::length(path_[i]-path_[i-1])); past_=0; long_=std::clamp(far_.back()/38,5.,14.); from_=heading_; rise_=look_; own_=false; }
+        path_.push_back(r.back()); far_={0}; for (std::size_t i=1;i<path_.size();++i) far_.push_back(far_.back()+planet::length(path_[i]-path_[i-1])); past_=0; long_=std::clamp(far_.back()/38,5.,14.); from_=heading_; rise_=look_; own_=false;
+        // Out: below the hull the ship is in the picture, not the empty sky the visitor happened to face.
+        if (back) { const Vec c=planet::normalize(r.back()*-1); to_=std::hypot(c.x,c.z)>.05 ? std::atan2(-c.x,-c.z) : heading_; tilt_=std::asin(std::clamp(c.y,-1.,1.)); } }
     void fly(double dt) {
         if (goal_>=0) return; past_+=dt; const double t=std::min(past_/long_,1.), k=t*t*t*(t*(t*6-15)+10), s=k*far_.back(); std::size_t i=1; while (i+1<far_.size() && far_[i]<s) ++i; const double l=far_[i]-far_[i-1]; glide_=path_[i-1]+(path_[i]-path_[i-1])*(l>0 ? (s-far_[i-1])/l : 1);
-        if (!leaving_ && !own_) { const double q=std::clamp((t-.25)/.75,0.,1.), e=q*q*(3-2*q); heading_=from_+std::remainder(to_-from_,2*planet::kPi)*e; look_=rise_+(tilt_-rise_)*e; }
+        if (!own_) { const double q=std::clamp((t-.25)/.75,0.,1.), e=q*q*(3-2*q); heading_=from_+std::remainder(to_-from_,2*planet::kPi)*e; look_=rise_+(tilt_-rise_)*e; }
         if (t<1) return; if (leaving_) { gone_=true; return; } room_=Hangar; at_=local(Hangar,glide_); settle(true,0); if (after_>=0) { goal_=after_; after_=-1; }
     }
 
