@@ -884,8 +884,9 @@ public:
         if (forest=trees.get(); !add(std::move(trees))) forest=nullptr;
         // No wild tree stands in a house or on a road, and those of the streets come from the map. One more, for 0 is no town at all.
         if (forest) { forest->felled=[] { pageFelled(); }; forest->bare=[](const std::string& tree) { pageCrown(tree.c_str()); }; }
-        if (cities && forest) forest->town({[this] { return cities->changes+1; },[this](int body, Vec d) { return body==cities->body() && cities->taken(d); },
-            [this](int body, Vec d, double m, const std::function<void(const ForestTown::Tree&)>& f) { if (body==cities->body()) cities->trees(d,m,[&](const town::Tree& t) { f({t.at,t.age,int(t.kind)}); }); },cities->lamps});
+        if (cities && forest) forest->town({[this] { return cities->changes+1+(eruptions ? eruptions->changes*104729 : 0); },[this](int body, Vec d) { return body==cities->body() && cities->taken(d); },
+            [this](int body, Vec d, double m, const std::function<void(const ForestTown::Tree&)>& f) { if (body==cities->body()) cities->trees(d,m,[&](const town::Tree& t) { f({t.at,t.age,int(t.kind)}); }); },
+            [this](int body, Vec d) { return eruptions && eruptions->covers(body,d); },cities->lamps});
         if (!belt.init(d)) pageFail(belt.error().c_str());
         if (!era.init(d)) pageFail(era.error().c_str());
         // The lower sides of the floes, for the sea to lie over them.
@@ -1147,9 +1148,9 @@ public:
     }
     // ---- under water
     /// Height of the bed that is loaded there; land and unknown places are above the sea.
-    /// What the streets do to grass and stones.
+    /// What the streets do to grass and stones, and lava that lies on the ground.
     Paving paving() {
-        return {[this] { return (cities->changes*4099+cities->lit)+1+(refuge ? refuge->changes*7919 : 0); },[this](int body, Vec d) { if (refuge && refuge->paved(body,d)) return Paving::Hard; return body==cities->body() ? Paving::What(cities->ground(d)) : Paving::Wild; },
+        return {[this] { return (cities->changes*4099+cities->lit)+1+(refuge ? refuge->changes*7919 : 0)+(eruptions ? eruptions->changes*104729 : 0); },[this](int body, Vec d) { if (eruptions && eruptions->covers(body,d)) return Paving::Hard; if (refuge && refuge->paved(body,d)) return Paving::Hard; return body==cities->body() ? Paving::What(cities->ground(d)) : Paving::Wild; },
             [this](int body, Vec at, double reach, std::vector<Vec>& out) { if (body==cities->body()) cities->lampsNear(at,reach,out); },[this](float* c) { c[0]=cities->lampGlow; c[1]=cities->lampGlow*.70f; c[2]=cities->lampGlow*.40f; },
             [this](int body, Vec d, double& h) { return ground.height(body,d,space.bodies[std::size_t(body)].radius,h); }};
     }

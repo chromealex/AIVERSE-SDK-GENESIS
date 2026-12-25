@@ -56,6 +56,7 @@ struct ForestTown {
     std::function<bool(int body, Vec direction)> taken;                                                     // a house, a road or water stands there
     struct Tree { Vec foot; float age=.5f; int kind=0; };                                                   // metres from the centre; 0..1; oak, birch, spruce, pine, palm, shrub
     std::function<void(int body, Vec direction, double metres, const std::function<void(const Tree&)>&)> trees;     // the single trees of streets and yards
+    std::function<bool(int body, Vec direction)> burnt;                                                     // lava lies there: no tree, and none planted beside it as in a town
     double lamps=1;                                                                                         // brightness of the streets at night
 };
 struct ForestQuality {
@@ -832,7 +833,7 @@ private:
     // Trees give way to houses and roads, a few tiles a frame, and the single trees of the map come in.
     void settle(Land& l, const Frame& f) {
         const unsigned now=(town_.changes ? town_.changes() : 0)+1; const auto taken=[&](Vec at) { return town_.taken && town_.taken(f.body,planet::normalize(at)); };
-        const auto open=[&](Vec at) { return f.body==gladeOf_ && std::any_of(glades_.begin(),glades_.end(),[&](const Glade& g) { return apart(g,at)<g.r; }); };
+        const auto open=[&](Vec at) { return (town_.burnt && town_.burnt(f.body,planet::normalize(at))) || (f.body==gladeOf_ && std::any_of(glades_.begin(),glades_.end(),[&](const Glade& g) { return apart(g,at)<g.r; })); };
         int left=instant_ ? 1<<20 : 3;
         for (const auto& s:l.far) {
             auto& p=*const_cast<Patch*>(s.patch); if (s.d>7000 || !left) break;
