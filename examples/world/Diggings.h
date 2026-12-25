@@ -8,20 +8,15 @@
 #include "../planet/Delve.h"
 #include "../../src/Dig.h"
 #include "NationLand.h"
+#include "Tooling.h"
 #include "Township.h"
 
 namespace genesis::world {
-namespace dig=aiverse::genesis::dig;
 
 struct Diggings { double sunken=0;       // share of the common houses that are cut into the ground
     std::vector<planet::Work> works; std::vector<Digging> all; dig::Kind ground=dig::Kind::Loam; };
 
 inline dig::Folk digger(const kindred::Traits& t) { return {t.massKg,t.heightM,t.loadKg,t.walkMps}; }
-/// By what means they dig in a year, out of what the history tells of them: how hard their stuff is and how much force there is a head. Until what they have come to by themselves (src/Goods.h) is told by years.
-inline dig::Means meansOf(const nation::History& h, double year) {
-    dig::Means m; const auto e=h.era(year); const auto c=h.ways.craft; if (e>=nation::Era::Shaped) m.edgePa=c==nation::Craft::Cast || c==nation::Craft::Carved ? 1.6e9 : 5e8; const double eats=100*h.folk.foodKgDay/1.7, more=nation::watts(h,year)-eats-350;      // up to there it is fire and beasts
-    if (more>0) { m.watts=m.haulW=12*more; m.edgePa=1.6e9; m.loadKg=h.folk.loadKg*std::clamp(m.watts/75,1.,400.); m.mps=3; m.drag=.08; m.upkeep=.6; } return m;
-}
 /// Cubic metres of ground in the walls of one common house.
 inline double wallsOf(nation::Material m, const kindred::Traits& t, double g) {
     constexpr double share[]{0,.15,1,.8,0,.5,1.1,.15,.10,.25}; const double u=std::clamp(t.heightM/1.72,.6,1.6), side=6.4*u, high=2.4*u, thick=.45*u*std::sqrt(std::clamp(g,.3,2.)); return share[int(m)]*(4*side*high*thick+side*side*.35*u);      // floors and the shell of the roof with it
@@ -35,7 +30,7 @@ inline Diggings diggings(const planet::Surface& surface, const nation::History& 
     // Nothing is dug where a house or a field may ever stand.
     struct Spot { double x, z, r; }; std::vector<Spot> kept; for (const auto& q:ground.lots) kept.push_back({q.x,q.z,9}); for (const auto& q:ground.fields) kept.push_back({q.x,q.z,24}); if (ground.pier) kept.push_back({ground.dock.x,ground.dock.z,20});
     const auto clear=[&](double x, double z, double r) { for (const auto& k:kept) if (std::hypot(k.x-x,k.z-z)<k.r+r) return false; for (const auto& s:ground.streets) for (const auto& p:s.way) if (std::hypot(p.x-x,p.z-z)<r+4) return false; return true; };
-    const auto by=meansOf(h,year); const auto folk=digger(h.folk);
+    const auto folk=digger(h.folk);
     int last=int(std::floor((year-l.founded)/kLife)); const std::uint64_t key=nation::detail::mix(h.seed^l.id*0x51aull);
     // The walls that were set while a pit was worked: new houses for more people, and new ones for old. Others than homes ask a quarter more.
     const double each=wallsOf(town.material,h.folk,g); const auto begun=[&](int n) { return std::max(l.founded+n*kLife,h.since[std::size_t(nation::Era::Rooted)]); };
@@ -59,7 +54,7 @@ inline Diggings diggings(const planet::Surface& surface, const nation::History& 
         planet::Work was=w; was.old=0; b.dug=planet::Delve::volume(was); b.built=b.dug*useful; b.heap=(b.dug-b.built)*s.swell;      // what the hole tells is what counts
         planet::Work t=w; t.kind=planet::Work::Heap; t.side=dig::heaped(s); t.seed=w.seed*31+7; t.way=0; const double out=std::hypot(X,Z), ox=X/out, oz=Z/out; double low=1, top=16; for (int i=0;i<18;++i) { t.deep=.5*(low+top); t.across=t.deep/t.side*1.5+1.5; t.along=t.across*1.25; planet::Work q=t; q.old=0; (planet::Delve::volume(q)<b.heap ? low : top)=t.deep; } const double off=w.along*1.2+t.along*.9+3, hx=X+ox*off, hz=Z+oz*off; t.at=dir(hx,hz); t.heading=w.heading+.3;
         Digging d; d.x=X; d.z=Z; d.pit=int(o.works.size()); o.works.push_back(w); d.heap=int(o.works.size()); o.works.push_back(t); d.heapX=hx; d.heapZ=hz; const double gate=planet::Delve::mouth(w)+1.5; const auto on=[&](double u, double v, double& x, double& z) { const double c=std::cos(w.heading), q=std::sin(w.heading); x=X+q*u-c*v; z=Z+c*u+q*v; }; on(gate,planet::Delve::bend(w,gate),d.gateX,d.gateZ); on(-.25*w.along,0,d.floorX,d.floorZ);
-        d.rim=w.along*1.2+1; d.dug=b.dug; d.set=b.built; d.heaped=b.heap; const double carried=std::hypot(X,Z); d.hours=dig::hours(s,folk,by,{w.deep,.7*carried+.3*off,1},g).all(); d.crew=n<last ? 0 : std::clamp(int(std::ceil(b.dug/std::max(to-from,5.)*d.hours/(40*6))),2,14); o.all.push_back(d);      // in the dry weeks, forty days of six hours
+        d.rim=w.along*1.2+1; d.dug=b.dug; d.set=b.built; d.heaped=b.heap; const double carried=std::hypot(X,Z); { const dig::Job job{w.deep,.7*carried+.3*off,1}; d.hours=dig::hours(s,folk,meansOf(h,year,kind,job),job,g).all(); } d.crew=n<last ? 0 : std::clamp(int(std::ceil(b.dug/std::max(to-from,5.)*d.hours/(40*6))),2,14); o.all.push_back(d);      // in the dry weeks, forty days of six hours
     }
     return o;
 }
@@ -68,7 +63,7 @@ inline Diggings diggings(const planet::Surface& surface, const nation::History& 
 struct Sunken { dig::Ways cost; double share=0; std::vector<planet::Work> works; };
 inline Sunken sunken(const planet::Surface& surface, const nation::History& h, const nation::Land& land, double year, nation::Town& town, abode::Town& homes, const planet::Json& numbers, double dayHours) {
     Sunken o; const nation::Era e=h.era(year); if (e<nation::Era::Rooted || e>=nation::Era::Driven || homes.whole>0) return o; const double g=h.gravityG, R=surface.radius(), u=std::clamp(h.folk.heightM/1.7,.5,1.76), mean=numbers.number("surfaceC",15); const nation::V up=town.dir; const auto cover=land.cover(up,30); const auto kind=groundOf(cover,town.stock,land.rainMm); if (kind==dig::Kind::Sand || kind==dig::Kind::Rock || land.rainMm>800) return o;
-    const auto s=dig::soil(kind); const double dry=std::clamp(1-(land.rainMm-150)/900,0.,1.), day=std::sqrt(std::max(dayHours,2.)/24); dig::Climate c{mean,2+.42*numbers.number("tiltDeg",23),(3+8*dry)*std::min(day,3.),365*24/std::max(dayHours,1.),dayHours}; dig::Room r; r.floorM2=30*u*u; r.highM=2.3*u; r.wallM=.45*u; constexpr double lasts[]{14,55,70,170,30,90,140,220,45,190}; r.years=lasts[int(town.material)]; r.wantC=std::clamp(h.folk.warmC,8.,24.)+1; r.mostC=r.wantC+9; r.woodNear=town.stock.wood; o.cost=dig::house(r,s,digger(h.folk),meansOf(h,year),c,g); const double D=std::min(1.62*h.folk.heightM+.9*u+.4,dig::stands(s,g)*.95); if (!o.cost.pays() || D<1.4*h.folk.heightM) return o;
+    const auto s=dig::soil(kind); const double dry=std::clamp(1-(land.rainMm-150)/900,0.,1.), day=std::sqrt(std::max(dayHours,2.)/24); dig::Climate c{mean,2+.42*numbers.number("tiltDeg",23),(3+8*dry)*std::min(day,3.),365*24/std::max(dayHours,1.),dayHours}; dig::Room r; r.floorM2=30*u*u; r.highM=2.3*u; r.wallM=.45*u; constexpr double lasts[]{14,55,70,170,30,90,140,220,45,190}; r.years=lasts[int(town.material)]; r.wantC=std::clamp(h.folk.warmC,8.,24.)+1; r.mostC=r.wantC+9; r.woodNear=town.stock.wood; o.cost=dig::house(r,s,digger(h.folk),meansOf(h,year,kind,{2,20,0}),c,g); const double D=std::min(1.62*h.folk.heightM+.9*u+.4,dig::stands(s,g)*.95); if (!o.cost.pays() || D<1.4*h.folk.heightM) return o;
     const auto high=[&](double x, double z) { return surface.height(vec(nation::over(up,R,x,z)),2); }; std::vector<nation::Plot*> all; int common=0, cut=0; for (auto& p:town.plots) if (p.kind==nation::Kind::Home && p.gone>year) { ++common; if (p.progress>=1) all.push_back(&p); } if (!common) return o; std::vector<char> used(all.size(),0); std::vector<double> half(all.size(),0); const auto wide=[](const nation::Plot& q) { return .58*std::max(q.width,q.depth)+.3; };
     const auto key=[&](const nation::Plot* p) { return nation::detail::mix(h.seed^p->id*0x7f1ull); }; std::vector<std::size_t> order(all.size()); for (std::size_t i=0;i<order.size();++i) order[i]=i; std::sort(order.begin(),order.end(),[&](std::size_t a, std::size_t b) { return key(all[a])<key(all[b]); }); const double much=std::clamp(1.4*(1-o.cost.below/std::max(o.cost.above,1.)),.12,.42);      // the more it pays the more of them do it; old habit and the poor soil under some keep the rest above
     const auto tell=[&](const nation::Plot& p, double sunk, double wide) { for (auto& q:homes.plots) if (q.id==p.id) { q.x=p.x; q.y=p.z; q.sunk=sunk; if (sunk>0) q.width=q.depth=wide; } };

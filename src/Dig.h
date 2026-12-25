@@ -56,7 +56,7 @@ inline double seep(const Soil& s, double r, double h) { if (h<=0 || s.seeps<=0) 
 struct Folk { double massKg=65, heightM=1.7, loadKg=20, walkMps=1.35; };
 /// By what means: numbers of whatever they have come to, never its name. The edge that opens the ground, the force behind it, what bears the load and what moves it. 0 watts: their own body.
 /// All of it for one of them at work; upkeep: hours of work of others for an hour with it, for fuel, fodder, mending and making.
-struct Means { double edgePa=3e7, watts=0, loadKg=0, mps=0, haulW=0, drag=0, upkeep=0; };      // loadKg, mps: of one trip, 0: on the back at their own pace; drag: pull of a loaded carrier as a share of its weight; edgePa: wood 3e7, bone 5e8, iron 1.6e9
+struct Means { double edgePa=3e7, watts=0, loadKg=0, mps=0, haulW=0, drag=0, upkeep=0, haulMore=-1, bailW=0; };      // haulMore: upkeep of what carries, below 0: the same; bailW: watts for lifting water when that is done with something else; loadKg, mps: of one trip, 0: on the back at their own pace; drag: pull of a loaded carrier as a share of its weight; edgePa: wood 3e7, bone 5e8, iron 1.6e9
 struct Job { double deep=2, far=60, up=0; };                  // metres: how far down the soil lies, the way to where it goes, how far that lies over the rim
 struct Hours { double loosen=0, carry=0; double all() const { return loosen+carry; } };
 /// Watts one of them keeps up for a day of work.
@@ -68,13 +68,13 @@ inline double bites(const Soil& s, double edgePa) { edgePa=std::max(edgePa,1e4);
 inline double toughness(const Soil& s) { return 1.3564e5*s.hard; }
 inline Hours hours(const Soil& s, const Folk& f, const Means& m, const Job& j, double g) {
     const double body=power(f), W=std::max(m.watts,body), pull=std::max(m.haulW,body), more=1+m.upkeep; Hours h; h.loosen=toughness(s)/(W*std::max(bites(s,m.edgePa),1e-4))/3600*more;
-    // A trip there and back, the loading, and the climb with the load, whatever bears it and those who walk.
-    const double load=m.loadKg>0 ? m.loadKg : f.loadKg, own=m.loadKg>0 ? f.massKg+.4*load : f.massKg, trips=s.density/std::max(load,1.), force=(load+own)*g*kEarthG; double pace=m.mps>0 ? m.mps : f.walkMps; if (m.drag>0) pace=std::min(pace,pull/(force*m.drag));
-    h.carry=trips*(2*j.far/std::max(pace,.05)+25*std::max(1.,load/f.loadKg*body/W)+force*(j.deep*.5+std::max(j.up,0.))/pull)/3600*more; return h;
+    // A trip there and back, four starts and stops at half a metre a second each second for what is faster than a walker, the loading, and the climb with the load, whatever bears it and those who walk.
+    const double load=m.loadKg>0 ? m.loadKg : f.loadKg, by=1+(m.haulMore<0 ? m.upkeep : m.haulMore), own=m.loadKg>0 ? f.massKg+.4*load : f.massKg, trips=s.density/std::max(load,1.), force=(load+own)*g*kEarthG; double pace=m.mps>0 ? m.mps : f.walkMps; if (m.drag>0) pace=std::min(pace,pull/(force*m.drag));
+    h.carry=trips*(2*j.far/std::max(pace,.05)+(m.mps>0 ? 4*pace : 0)+25*std::max(1.,load/f.loadKg*body/W)+force*(j.deep*.5+std::max(j.up,0.))/pull)/3600*by; return h;
 }
 
 /// Hours of one of them to lift so many m3 of water that high; half of the force goes into the vessel, the arms and the spill.
-inline double bail(const Folk& f, const Means& m, double m3, double high, double g) { return m3*1000*g*kEarthG*std::max(high,0.)/(.5*std::max(power(f),m.haulW))/3600*(1+m.upkeep); }
+inline double bail(const Folk& f, const Means& m, double m3, double high, double g) { return m3*1000*g*kEarthG*std::max(high,0.)/(.5*(m.bailW>0 ? m.bailW : std::max(power(f),m.haulW)))/3600*(1+m.upkeep); }
 
 struct Climate { double meanC=15, seasonK=8, dayK=6, yearDays=365, dayHours=24; };      // seasonK, dayK: half of the way from the coldest to the warmest
 /// Metres in which a swing of that many seconds falls to a third.
