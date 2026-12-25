@@ -10,6 +10,8 @@
 // they use instead is reckoned here too, for whoever builds their houses and reckons their history.
 #include "Fire.h"
 #include "Upright.h"
+#include <functional>
+#include <string_view>
 
 namespace aiverse::genesis::minds {
 
@@ -22,6 +24,7 @@ struct Ways { double sea=0, ring=0, herd=0, hard=0, crawl=0, wing=0, root=0, bag
 enum class Home { land, shore, seabed, air };
 enum class Heat { fire, water, thin, rich };                                    // why no fire, if none
 struct Craft { Heat heat=Heat::fire; std::string why, instead, shelter, light, metal; };       // in words
+enum class Wits { one, pack, colony, pair };                                     // where the mind lives: Wits.h
 struct Shape {
     bool present=false; upright::No no=upright::No::none; std::uint64_t seed=0; Ways ways; Home home=Home::land; Craft craft; double heightM=1.5, massKg=60, speed=1;
     // Lengths are shares of the height; the names are those of Form in Creature.h.
@@ -31,6 +34,7 @@ struct Shape {
     double mouth=.12, low=-.24, smile=1.2, lid=.5, gloss=0, plates=0, core=0; int pupil=0;
     int cloak=0, belts=1, pouches=1; bool harness=false, beads=false, bands=false;
     std::vector<upright::Reason> why;
+    Wits wits=Wits::one; double unitM=0, unitKg=0, linkM=0, one=1; int keeps=0, colony=0, zooids[4]{}; std::vector<Shape> mate;      // of a pack or a colony: one body; linkM: metres a thought gets in time; one: how far they are one, 0..1; keeps: bodies without which the mind is lost; zooids: that think, carry, eat, make; mate: the clever one of two kinds
 };
 
 /// Whether a fire can be kept, and what serves in its place.
@@ -41,7 +45,11 @@ inline Craft craft(const biome::Planet& planet, Home home, double starK) {
     if (e.oxygen_permille>300) { o.heat=Heat::rich; o.why="кислорода "+num(share)+" %: от искры горит даже сырое дерево"; o.instead="печи держат в камне под водой и топят глиняными брикетами"; o.shelter="дома из камня и глины стоят далеко друг от друга, между ними рвы с водой"; o.light="светящийся мох за стеклом"; o.metal="металл плавят легко, но только на островах"; return o; }
     o.why="огонь горит, как на Земле"; o.instead=""; o.shelter="очаг стоит внутри"; o.light="лампы на масле"; o.metal="плавят в печах"; return o; }
 
-inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK, double ageGyr, double airKg, const std::vector<Forebear>& beasts) {
+} // namespace aiverse::genesis::minds
+#include "Wits.h"
+namespace aiverse::genesis::minds {
+
+inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK, double ageGyr, double airKg, const std::vector<Forebear>& beasts, bool plain=false) {
     const auto body=upright::look(planet,seed,starK,ageGyr,airKg); Shape o; o.seed=seed^0x3a9d1full; if (!body.present) { o.no=body.no; return o; } o.present=true;
     const auto& e=planet.env; const double G=std::max(.05,double(e.gravity_mg)/1000), T=double(e.temperature_C), sea=double(e.ocean_permille)/1000, air=airKg/1.2, heavy=body.heavy, light=body.light, wet=body.wet, dry=body.dry, cold=body.cold, dim=body.dim, o2=double(e.pressure_Pa)/1e5*double(e.oxygen_permille)/1000;
     std::uint64_t x=o.seed; const auto roll=[&](double a, double b) { x+=0x9e3779b97f4a7c15ull; std::uint64_t z=x; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return a+(b-a)*double((z^z>>31)>>11)*0x1p-53; }; const auto luck=[&](double p) { return roll(0,1)<p; }; const auto pick=[&](int a, int b) { return std::min(b,a+int(roll(0,1)*(b-a+1))); };
@@ -124,6 +132,8 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
     o.gloss=under || first==Sea || first==Bag ? 1 : first==Crawl ? .6 : 0; if (heavy>.45) say("Приземистое крепкое тело","тяжесть "+num(G)+" земной"); else if (light>.45 && !under) say("Тонкие конечности","тяжесть всего "+num(G,2)+" земной");
     // What they wear says what they do.
     o.belts=pick(1,2); o.pouches=o.swarm>1 ? 0 : pick(1,3); o.harness=o.swarm==1 && !o.ring && o.shell<=0 && (o.alike || luck(.45)); o.beads=o.swarm==1 && luck(.6); o.bands=luck(.65); o.cloak=o.swarm>1 || o.shell>0 || o.rock>0 || o.alike || first==Bag ? 0 : first==Sea && luck(.55) ? 2 : (cold>.3 || luck(.40)) && !under && o.legKind!=4 ? 1 : 0; if (o.cloak) o.harness=false;
-    o.massKg=std::max(.4,1000*tall*tall*tall*(o.axis ? o.wide*o.deep*(o.length+.8)*3.0 : o.wide*o.deep*(1-o.clear)*3.4)*(first==Bag ? std::clamp(airKg/1000*1.25,.002,.12) : first==Swarm ? .35 : 1)); if (first==Bag && o.massKg<8) { const double k=std::min(std::cbrt(8/o.massKg),3.4/o.heightM); if (k>1) { o.heightM*=k; o.massKg*=k*k*k; say("Крупное лёгкое тело","меньший мешок не поднял бы мозга, который умеет думать"); } } o.speed=o.still ? .02 : (o.legs ? .40 : .24)*std::sqrt(9.80665*g*tall*std::max(.12,o.clear))*(o.lift>0 ? 1.5 : 1); if (o.craft.heat!=Heat::fire) say("Живут без огня",o.craft.why+"; вместо него "+o.craft.instead); return o; }
+    o.massKg=std::max(.4,1000*tall*tall*tall*(o.axis ? o.wide*o.deep*(o.length+.8)*3.0 : o.wide*o.deep*(1-o.clear)*3.4)*(first==Bag ? std::clamp(airKg/1000*1.25,.002,.12) : first==Swarm ? .35 : 1)); if (first==Bag && o.massKg<8) { const double k=std::min(std::cbrt(8/o.massKg),3.4/o.heightM); if (k>1) { o.heightM*=k; o.massKg*=k*k*k; say("Крупное лёгкое тело","меньший мешок не поднял бы мозга, который умеет думать"); } } o.speed=o.still ? .02 : (o.legs ? .40 : .24)*std::sqrt(9.80665*g*tall*std::max(.12,o.clear))*(o.lift>0 ? 1.5 : 1); if (o.craft.heat!=Heat::fire) say("Живут без огня",o.craft.why+"; вместо него "+o.craft.instead); 
+    if (!plain) settle(o,{G,airKg,double(e.pressure_Pa),T,dry,cold,dim,heavy,wet,double(e.oxygen_permille)/1000},[&](int i) { return look(planet,seed^(0x9e3779b97f4a7c15ull*std::uint64_t(i+2)),starK,ageGyr,airKg,beasts,true); });
+    return o; }
 
 } // namespace aiverse::genesis::minds
