@@ -1424,8 +1424,8 @@ vec4 stand(out vec3 N,out vec4 shape,out vec3 tint){
     float H=G.x*(.62+.5*R.z), W=G.y*(.8+.35*h2), at=(c+.5-float(i)*.37+(h2-.5)*.3)*gap, y=vU.y-vSide*((float(i)+R.w)/2.-.5); if(at<W||at>vStand.x-W) continue;
     shade+=step(abs(vU.x-at),W*1.4)*step(-H*.04,y)*step(y,H*.62);
     vec2 full=vec2(W*2.6,2.*(H*.56*cs+W*1.3*sn)), p=vec2((vU.x-at)/full.x+.5,(y-H*.5)*cs/full.y+.5); if(any(lessThan(p,vec2(.02)))||any(greaterThan(p,vec2(.98)))) continue;
-    float side=floor(h*53.)-8.*floor(floor(h*53.)/8.), row=min(floor(vStand.z+g),2.), cols=w_more.x/8.; vec2 f=vec2(side+mod(float(m),cols)*8.,row+floor(float(m)/cols)*3.), k=.62*vec2(1.,cs)/full/w_more.xy, u=(f+p)/w_more.xy;
-    vec4 t=textureGrad(tex1,u,dx*k,dy*k); if(t.a<.42) continue; t.rgb/=t.a; vec4 n=textureGrad(tex2,u,dx*k,dy*k); vec3 o=n.xyz*2.-1.; float w=side*.78539816, C=cos(w), Z=sin(w);
+    float side=floor(h*53.)-8.*floor(floor(h*53.)/8.), row=min(floor(vStand.z+g),2.), cols=w_more.x/8.; vec2 f=vec2(side+mod(float(m),cols)*8.,row+floor(float(m)/cols)*3.), k=.62*w_more.z*vec2(1.,cs)/full, u=(f+p)/w_more.xy; float level=.5*log2(max(max(dot(dx*k,dx*k),dot(dy*k,dy*k)),1e-8));      // one size of texel for both pictures: gradients cost more and show the same
+    vec4 t=textureLod(tex1,u,level); if(t.a<.42) continue; t.rgb/=t.a; vec4 n=textureLod(tex2,u,level); vec3 o=n.xyz*2.-1.; float w=side*.78539816, C=cos(w), Z=sin(w);
     N=normalize(vM*vec3(o.x*Z-o.z*C,o.y,o.x*C+o.z*Z)); shape=vec4(n.xyz,n.a*smoothstep(-.1,.6,y/H)); tint=turned(toned((.8+.4*h2)*G.z,G.w),fract(h*7.13+h2),w_shed[m/4][m%4]); return t; }
   if(shade<1.5) discard;
   N=vM[1]; shape=vec4(.5,.5,1.,.12); tint=vec3(1.); return vec4(sqrt(greens()*.45*F.z),1.); }
