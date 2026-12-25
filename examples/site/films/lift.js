@@ -1,5 +1,5 @@
 // The lift of the Death Star on the page (world/Lift.h): the levels on its buttons in the language of the page, the keys 1 to 9, its sounds.
-//   const lift = GenesisLift({view, name, note, plates});    name(stop, row): what a button says, note(stop, row): what there is on that level, small on the screen over the door; plates(): what stands over the doors of the warship, or null      lift.words(): in another language      lift.stop()
+//   const lift = GenesisLift({view, name, note, plates, wait});    name(stop, row): what a button says, note(stop, row): what there is on that level, small on the screen over the door; plates(): what stands over the doors of the warship, or null; wait(): what to say while a room is still built      lift.words(): in another language      lift.stop()
 // The board and the cabin are drawn by the scene; a press by mouse or finger comes to it through the picture itself (gestures() in world.js).
 // The sounds are sums, no recordings, and are heard only while the sound of the page is on (sound.js).
 (() => {
@@ -14,7 +14,7 @@ function paint(names, notes, family, signs = []) {
   names.slice(0, NOTES).forEach((n, i) => row(n, i, 480, 60)); notes.slice(0, NOTES).forEach((n, i) => row(n, i + NOTES, WIDE - 12, 56)); signs.forEach((n, i) => row(n, i + ROWS, WIDE - 12, 60));
   const a = g.getImageData(0, 0, c.width, c.height).data, out = new Uint8Array(WIDE * c.height); for (let i = 0; i < out.length; i++) out[i] = a[i * 4]; return out;
 }
-window.GenesisLift = ({ view, name, note = () => '', plates = () => null }) => {
+window.GenesisLift = ({ view, name, note = () => '', plates = () => null, wait = () => '' }) => {
   let done = false, raf = 0, was = null, told = '', hum = null;
   const words = () => { const l = view.cabin; if (!l) { told = ''; return; } const names = l.buttons.map(name), notes = l.buttons.map(note), signs = plates() || [], key = [...names, ...notes, ...signs].join('\n'); if (key === told) return; if (view.cabinNames(paint(names, notes, getComputedStyle(document.body).fontFamily || 'sans-serif', signs))) told = key; };
 
@@ -33,13 +33,19 @@ window.GenesisLift = ({ view, name, note = () => '', plates = () => null }) => {
     hum.g.gain.setTargetAtTime(speed * .30, t, .06); hum.a.frequency.setTargetAtTime(38 + 30 * speed, t, .08); hum.b.frequency.setTargetAtTime(57.4 + 45 * speed, t, .08); hum.w.frequency.setTargetAtTime(220 + 520 * speed, t, .1); hum.still = speed ? 0 : hum.still + 1; if (hum.still > 60) run(null, 0);
   }
 
+  // A browser builds a level when somebody goes there for the first time; the doors stay shut so long, and the page says why.
+  let plate = null; const making = () => {
+    const on = (view.roomLate || 0) > 1.2; if (!on && !plate) return;
+    if (!plate) { plate = document.createElement('p'); plate.className = 'lift-wait'; plate.setAttribute('role', 'status'); (document.querySelector('.explore') || document.body).append(plate); } const t = on ? wait() : ''; if (plate.textContent !== t) plate.textContent = t; plate.hidden = !t;
+  };
+
   const look = () => {
-    if (done) return; const l = view.cabin; if (!l) { if (was) run(null, 0); was = null; raf = setTimeout(look, 300); return; } raf = requestAnimationFrame(look); words(); const s = heard();
+    if (done) return; making(); const l = view.cabin; if (!l) { if (was) run(null, 0); was = null; raf = setTimeout(look, 300); return; } raf = requestAnimationFrame(look); words(); const s = heard();
     if (s && was) { if (l.held !== null && was.held === null) press(s); if (was.door >= .999 && l.door < .999) doors(s, false); if (was.door <= .001 && l.door > .001) { doors(s, true); if (was.lit !== null) come(s); } } run(s, l.speed); was = l;
   };
   const key = e => { const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code), l = m && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && view.cabin; if (l && m[1] <= l.buttons.length && view.cabinPress(m[1] - 1)) { e.preventDefault(); e.stopPropagation(); } };
   addEventListener('keydown', key, true); look();
-  return { words, stop() { done = true; clearTimeout(raf); cancelAnimationFrame(raf); run(null, 0); removeEventListener('keydown', key, true); } };
+  return { words, stop() { done = true; clearTimeout(raf); cancelAnimationFrame(raf); run(null, 0); if (plate) plate.remove(); removeEventListener('keydown', key, true); } };
 };
 window.GenesisLift.paint = paint;
 })();
