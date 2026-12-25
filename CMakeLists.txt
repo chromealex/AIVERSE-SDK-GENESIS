@@ -172,7 +172,7 @@ list(APPEND files AtlasId.h)
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Backdrop.h Sapience.h)
 list(APPEND files Coat.h)
 # Generated animals for games: kinds, bodies, pictures, .glb (docs/wildlife.md).
-list(APPEND files Bestiary.h Builds.h Rollers.h Shelled.h Spiny.h Strange.h Bargain.h Woolly.h Creature.h CreatureArmour.h CreatureRoll.h CreatureStrange.h CreatureWool.h CreatureEye.h CreatureLimb.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Swimming.h SeaArmour.h Png.h GameGlb.h Wildlife.h
+list(APPEND files Bestiary.h Builds.h Rollers.h Shelled.h Spiny.h Strange.h Bargain.h Woolly.h Trades.h Creature.h CreatureTools.h CreatureArmour.h CreatureRoll.h CreatureStrange.h CreatureWool.h CreatureEye.h CreatureLimb.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Swimming.h SeaArmour.h Png.h GameGlb.h Wildlife.h
   Flora.h FloraBlade.h FloraFlesh.h FloraGrow.h FloraLeaf.h FloraRind.h FloraWood.h Herbarium.h WildFlora.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
@@ -1166,6 +1166,15 @@ add_test(NAME world_wrecks COMMAND world_wrecks "${CMAKE_SOURCE_DIR}/examples/pl
 # A people that decides for itself what pays: three peoples and the Earth, and what keeps them from a sphere (src/Choice.h, docs/choice.md).
 add_executable(choice tests/Choice.cpp)
 add_test(NAME choice COMMAND choice)
+# Technology out of phenomena: what leads the force of a people, and why it is not always electricity (src/Phenomena.h, docs/phenomena.md).
+add_executable(phenomena tests/Phenomena.cpp)
+add_test(NAME phenomena COMMAND phenomena)
+# Metal from small bodies: whether it pays a people, and with what stuffs and phenomena (src/Skymetal.h, docs/skymetal.md).
+add_executable(skymetal tests/Skymetal.cpp)
+add_test(NAME skymetal COMMAND skymetal)
+# Engines out of phenomena, not only chemical ones; energy and momentum are kept (src/Thrust.h, docs/engines.md).
+add_executable(thrust tests/Thrust.cpp)
+add_test(NAME thrust COMMAND thrust)
 # Rings and false suns of diamond dust against rays traced through crystals of ice (docs/globe.md, Ice).
 add_executable(world_crystals tests/WorldCrystals.cpp)
 target_include_directories(world_crystals PRIVATE "${CMAKE_SOURCE_DIR}")
