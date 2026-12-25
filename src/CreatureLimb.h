@@ -6,6 +6,7 @@
 //
 //   paw      hunters under fur and small soft-footed beasts: four toes on pads, hooked claws
 //   talon    scaled and feathered ones: three long toes in joints, a fourth one behind on those who hunt on two legs
+//   (whoever digs has a paw or a talon too, whatever it eats: the claws of CreatureTools.h grow out of toes, not of a hoof)
 //   splayed  legs to the sides: five thin toes of unequal length
 //   cloven, whole   grazers that run on firm ground: two hooves or one, on a slope of the pastern; broad and spread where the ground gives
 //   stout    short legs under armour: broad toes with blunt nails
@@ -20,7 +21,7 @@ namespace aiverse::genesis::creature {
 enum class Foot { paw, talon, splayed, cloven, whole, stout, column, bare, point };
 
 inline Foot footOf(const Genome& g) {
-    if (g.cover==Cover::chitin) return Foot::point; if (g.plan==Plan::upright) return Foot::bare; if (g.pillar>=.7) return Foot::column;
+    if (g.cover==Cover::chitin) return Foot::point; if (g.plan==Plan::upright) return Foot::bare; if (g.pillar>=.7) return Foot::column; if (g.spade>0) return g.cover==Cover::fur || g.cover==Cover::skin ? Foot::paw : Foot::talon;
     const bool eats=g.hunts || g.head==Head::maw || g.head==Head::jaw || g.fangs>0, soft=g.cover==Cover::fur || g.cover==Cover::skin;
     if (eats) return soft ? Foot::paw : Foot::talon; if (g.pillar>=.5 || g.shield>0) return Foot::stout; if (g.sprawl>.38) return Foot::splayed; if (g.cover==Cover::feathers || (g.legs==1 && g.plan==Plan::walker)) return Foot::talon;
     if (g.plan==Plan::radial) return soft ? Foot::paw : Foot::talon; if (g.hip<.32) return Foot::paw; return g.soft<.5 && (g.seed>>9)%3==0 ? Foot::whole : Foot::cloven;
@@ -67,7 +68,7 @@ inline std::vector<Node> sole(Foot kind, V h, V to, V ahead, double t, double m,
 
 /// A hoof from the edge of the hair down its wall and under its sole. in: -1 or 1 for the half of a cloven one that lies to that side of the gap, 0 for a whole one.
 inline Thin hoof(V mid, V ahead, V across, double half, double fore, double rear, double high, double lean, int in, double gap, int bone) {
-    Thin o; o.what=2; o.kind=205; struct R { double y, k; }; static constexpr R rows[]{{1.10,.30},{1.08,.52},{1.03,.70},{.93,.78},{.70,.86},{.40,.94},{.08,1.02},{.0,1.0},{.02,.86},{.07,.45},{.08,.08}};
+    Thin o; o.what=2; o.kind=205; struct R { double y, k; }; static constexpr R rows[]{{1.10,.30},{1.08,.52},{1.03,.70},{.93,.78},{.70,.86},{.40,.94},{.12,1.01},{.035,.95},{.0,.80},{.05,.45},{.08,.08}};
     for (const auto& r:rows) { std::vector<V> v; const V c=mid+ahead*(lean*(1-r.y)); for (int j=0;j<=20;++j) { const double a=-2*kPi*(j%20)/20, s=std::sin(a), q=std::cos(a); const auto blunt=[](double x) { return x<0 ? -std::pow(-x,.86) : std::pow(x,.86); }; double x=blunt(q)*half*r.k; const double z=blunt(s)*(s>0 ? fore : rear)*r.k;
             if (in) x=in*std::max(x*in,-(half-gap)*(r.k>.6 ? 1 : r.k)+gap*.6*smooth(.2,1,s)); v.push_back(c+across*x+ahead*z+V{0,r.y*high*(s>0 ? 1 : mix(1,.72,-s*smooth(.3,1.,r.y))),0}); } o.rows.push_back(std::move(v)); o.weights.push_back({{bone,1.}}); }
     return o;
@@ -123,14 +124,14 @@ template<class M> void feet(M& m) {
         const auto at=[&](double a, double x, double y) { return V{foot.x,0,foot.z}+A*(a*t)+X*(x*t)+V{0,y*t,0}; }; const auto toe=[&](std::vector<Node> path, int tip, double claw, double broad) { Digit d; d.limb=l.limb; d.bone=l.foot; d.leg=int(i); d.tip=tip; d.path=std::move(path); d.claw=claw*t; d.broad=broad*t; all.push_back(std::move(d)); };
         const auto run=[&](double a0, double x0, double turn, std::initializer_list<std::array<double,3>> steps, double L, double r) { std::vector<Node> v; for (const auto& s:steps) v.push_back({at(a0+s[0]*L*std::cos(turn),x0+s[0]*L*std::sin(turn),s[1]),s[2]*r*t,s[2]*r*t*.96,l.foot}); return v; };
         switch (kind) {
-        case Foot::paw: { const int n=(g.seed>>13)%4==0 && g.hunts ? 5 : 4; for (int k=0;k<n;++k) { const double f=2.*k/(n-1)-1, mid=1-f*f; toe(run(-.02+.05*mid,f*.22*soft,f*.42*soft,{{0,.30,.84},{.42,.385,1.04},{.62,.30,.94},{.84,.185,1.0},{1.,.15,.90}},(.88+.14*mid)*stub,n==5 ? .150 : .170),1,(g.hunts ? .40 : .28)*stub,.085); } } break;
+        case Foot::paw: { const int n=(g.seed>>13)%4==0 && g.hunts ? 5 : 4; for (int k=0;k<n;++k) { const double f=2.*k/(n-1)-1, mid=1-f*f; toe(run(-.02+.05*mid,f*.22*soft,f*.42*soft,{{0,.30,.84},{.42,.385,1.04},{.62,.30,.94},{.84,.185,1.0},{1.,.15,.90}},(.88+.14*mid)*stub*std::clamp(g.hip/t/4.7,.68,1.),n==5 ? .150 : .170),1,(g.hunts ? .40 : .28)*stub,.085); } } break;
         case Foot::talon: { const double fine=g.pillar>.2 || g.legs>1 ? 1 : .86; for (int k=0;k<3;++k) { const double f=k-1., L=(1.42-.26*std::fabs(f))*grip; toe(run(.06,f*.20,f*.47*soft,{{0,.30,1.10},{.20,.235,.92},{.34,.19,1.02},{.47,.160,.80},{.60,.165,.90},{.73,.130,.70},{.87,.135,.76},{1.,.115,.60}},L,.185*fine),1,(g.hunts || g.fangs>0 ? .52 : .34)*grip,.105*fine); }
             if (g.legs==1 && g.plan==Plan::walker) toe({{at(-.10,inner*.22,.52),t*.15,t*.15,l.foot},{at(-.10-.24*grip,inner*.36,.38),t*.12,t*.12,l.foot},{at(-.10-.46*grip,inner*.44,.20),t*.115,t*.11,l.foot},{at(-.10-.56*grip,inner*.48,.13),t*.08,t*.08,l.foot}},1,.24*grip,.075); } break;
         case Foot::splayed: { static constexpr double turn[]{-.95,-.42,.0,.40,.92}, L[]{.62,.92,1.12,1.20,.74}; for (int k=0;k<5;++k) toe(run(.04,turn[k]*.22,turn[k]*-inner,{{0,.27,1.15},{.25,.215,.95},{.42,.16,1.02},{.60,.125,.78},{.80,.115,.82},{1.,.09,.60}},L[k]*1.15*stub,.135),1,.26*stub,.070); } break;
         case Foot::stout: { const int n=g.legs>2 || g.pillar<.3 ? 3 : 4; for (int k=0;k<n;++k) { const double f=2.*k/(n-1)-1, mid=1-f*f; toe(run(.16+.12*mid,f*.46*std::clamp(stub*1.5,.70,1.),f*.42*std::clamp(stub*1.5,.70,1.),{{0,.30,1.10},{.45,.27,1.05},{.80,.21,1.0},{1.,.19,.86}},.52*std::max(stub,.38),n==4 ? .215 : .25),3,.20,n==4 ? .19 : .22); } } break;
         case Foot::bare: if (g.guise) { for (int k=-1;k<=1;++k) { toe(bent(at(.62-.12*std::abs(k),k*.36,.25),A+X*(k*.16)+V{0,-.05,0},{0,-.25,0},t*.62,t*.165,l.foot,2),0,0,0); all.back().what=2; all.back().kind=0; } } else { for (int k=0;k<5;++k) { const double f=k/2.-1, big=k==0 ? 1.45 : 1-.06*k; const double x=-inner*f*.36; toe(run(.50-.05*k,x*.95,x*.18,{{0,.20,1.05},{.45,.185,1.0},{.80,.13,1.02},{1.,.12,.92}},.42-.045*k,.105*big),2,.0,.075*big); } } break;
         case Foot::cloven: case Foot::whole: {
-            const bool one=kind==Foot::whole; const double k=(g.soft>.4 ? 1.16 : 1)*std::clamp(stub*1.25,.8,1.); if (one) m.thin.push_back(hoof(at(.24,0,0),A,X,t*.50*k,t*.56*k,t*.44*k,t*.50*k,t*.26*k,0,0,l.foot));
+            const bool one=kind==Foot::whole; const double k=(g.soft>.4 ? 1.16 : 1)*std::clamp(stub*1.4-.25,.55,1.); if (one) m.thin.push_back(hoof(at(.24,0,0),A,X,t*.50*k,t*.56*k,t*.44*k,t*.50*k,t*.26*k,0,0,l.foot));
             else for (int e:{1,-1}) { const double open=.05+.06*g.soft, turn=e*(.05+.16*g.soft); const V a=unit(A+X*turn), x=unit(cross(V{0,1,0},a)); m.thin.push_back(hoof(at(.22,e*(.235*k+open*.5),0),a,x,t*.25*k,t*.58*k,t*.40*k,t*.46*k,t*.24*k,e,t*open*.2,l.foot)); }
             if (one) toe({{at(-.03,0,.86),t*.36,t*.40,l.foot},{at(.07,0,.66),t*.35,t*.37,l.foot},{at(.15,0,.50),t*.40*k,t*.39,l.foot},{at(.20,0,.40),t*.37*k,t*.32,l.foot}},0,0,0);      // the pastern, down into the edge of the horn
             else for (double e:{1.,-1.}) toe({{at(-.04,e*.12,.86),t*.25,t*.30,l.foot},{at(.05,e*.18,.66),t*.225,t*.28,l.foot},{at(.13,e*.235*k,.48),t*.215*k,t*.28,l.foot},{at(.18,e*.25*k,.38),t*.19*k,t*.24,l.foot}},0,0,0);

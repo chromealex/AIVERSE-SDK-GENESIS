@@ -19,14 +19,14 @@ namespace genesis::world {
 class Pelt {
 public:
     using float3=aiverse::render::float3; using float2=aiverse::render::float2;
-    /// color of a lock: r how light, g where across it, 0..1, b how far along it (Hide.h draws its hairs by them).
+    /// color of a lock: r how light, g where across it, 0..1, b how far along it (Hide.h draws its hairs by them), a how long it is against Style::hang.
     struct Vertex { float3 pos, nrm; float2 uv; std::uint32_t color=0xffffffffu, side=0xff808080u; std::uint8_t joints[4]{}, weights[4]{}; };      // side: which way across the lock is, and in the last byte its width, 255: twice Style::width
     static constexpr int kVertices=9, kLongVertices=15;      // of a lock; of one that hangs
     /// length and width of a lock on the back in metres; locks: how many grow. 0: a bare animal.
-    struct Style { float length=0, width=0; int locks=0; bool upright=false; float hang=0, girth=0, low=0; int points() const { return hang>0 ? kLongVertices : kVertices; } };       // upright: it stands on two legs, so the hair falls down its back
+    struct Style { float length=0, width=0; int locks=0; bool upright=false; float hang=0, girth=0, low=0, mane=1; int points() const { return hang>0 ? kLongVertices : kVertices; } };       // upright: it stands on two legs, so the hair falls down its back; mane: what part of the length of the neck and shoulders the hair has behind them
     struct Bone { float3 at, lie; float part=1, hang=0; };       // hang: the same of a coat that hangs; where the hair lies at this bone and what part of the length it has
     struct Ball { float3 at; float r=0; Ball() {} Ball(float3 p, float q) : at(p), r(q) {} };
-    static constexpr int kIndices=21, kLongIndices=45, kPack=5000;      // kPack: locks of one buffer and of one draw; what a herd wears further off fits into one
+    static constexpr int kIndices=21, kLongIndices=45, kPack=7000;      // kPack: locks of one buffer and of one draw; what a herd wears further off fits into one
 
     /// The skin in its rest, y up and z ahead. `bare` tells at a point of the picture that nothing grows there; `eyes` are kept free.
     Pelt(const Style& s, std::vector<Vertex> skin, std::vector<std::uint32_t> faces, std::vector<Bone> bones, std::vector<Ball> eyes, Ball face=Ball()) : style_(s), skin_(std::move(skin)), faces_(std::move(faces)), bones_(std::move(bones)), eyes_(std::move(eyes)), face_(face) {
@@ -98,9 +98,10 @@ private:
         const float lift=(own.hang<.2f ? .07f : 0)+(under ? .34f+.3f*dice(7) : .16f+.12f*dice(7)+.30f*guard+.16f*tuft(3)), wide=W*(under ? 1.05f : 1)*(.72f+.56f*dice(6))*std::clamp(reach/(W*5),.45f,1.f), tone=.86f+.26f*tuft(4)+.10f*slow+.20f*(dice(6)-.5f);
         const float pull=std::clamp(near_,-cell,cell)*clump*std::min(1.f,.30f*reach/cell*3); float3 path[4], way[4]; float3 dir=unit(along+across*side+n*lift), p=at; const float3 down{0,-1,0}; const float step=reach/3;
         for (int k=0;k<4;++k) { way[k]=dir; path[k]=p; const float s=(k+1)*step; dir=unit(dir+down*(.75f*step/std::max(style_.hang*.33f,.02f))); const float in=dot(dir,n), most=-std::min(s/style_.girth,1.2f)*.8f; if (in<most) dir=unit(dir+n*(most-in)); p=p+dir*step+across*(pull/3); }
+        const std::uint32_t long_=std::uint32_t(std::clamp(reach/style_.hang,.02f,1.f)*255)<<24;      // wind and steps move it by its length
         const float bend=(.03f+.04f*dice(2))*std::min(reach,W*6), late=dice(1), lean=.30f*(dice(0)-.5f); const float3 foot=at-n*(.10f*W), light=own.hang>.5f && own.hang<.7f ? unit(n-float3{0,.85f*std::max(0.f,n.y),0}) : n;      // the round top of a thigh lies under the hair of the flank and is not lit like a back
         const auto point=[&](float3 centre_, float dx, float gain, float t, float over) { Vertex v; v.pos=centre_+across*(.5f*wide*dx); v.uv=uv; v.nrm=unit(light*(1-.35f*t)+across*(dx*.45f)+along*(.20f*t-.08f)); const auto byte=[](float q) { return std::uint32_t(std::clamp(q,0.f,1.f)*255+.5f); };
-            v.color=0xff000000u|byte(t)<<16|byte(over*.5f+.5f)<<8|byte(gain*tone); v.side=byte(wide/(2*W))<<24|byte(across.z*.5f+.5f)<<16|byte(across.y*.5f+.5f)<<8|byte(across.x*.5f+.5f); for (int k=0;k<4;++k) { v.joints[k]=near.joints[k]; v.weights[k]=near.weights[k]; } vertices.push_back(v); };
+            v.color=long_|byte(t)<<16|byte(over*.5f+.5f)<<8|byte(gain*tone); v.side=byte(wide/(2*W))<<24|byte(across.z*.5f+.5f)<<16|byte(across.y*.5f+.5f)<<8|byte(across.x*.5f+.5f); for (int k=0;k<4;++k) { v.joints[k]=near.joints[k]; v.weights[k]=near.weights[k]; } vertices.push_back(v); };
         const float dark=under ? .74f : 1; point(foot,-.42f,.42f*dark,0,-1); point(foot,.42f,.42f*dark,0,1);
         for (int k=1;k<3;++k) { const float g=(k==1 ? .66f : .84f)*dark, t=k==1 ? .30f : .60f; point(path[k],-.95f,g,t,-1); point(path[k]+n*bend,0,g*1.05f,t,0); point(path[k],.95f,g,t,1); }
         const float3 last=path[2]+(path[3]-path[2])*.30f; point(last,-.86f,.90f*dark,.72f,-1); point(last+n*(.8f*bend),-.30f,.93f*dark,.72f,-.35f); point(last+n*(.8f*bend),.28f,.94f*dark,.72f,.33f); point(last,.84f,.91f*dark,.72f,1);
@@ -137,10 +138,12 @@ inline Pelt::Style peltOf(const std::string& name) {
     static constexpr Coat coats[]{
         {"lion",{.0300f,.0053f,28000}}, {"jaguar",{.0200f,.0040f,28000}}, {"capybara",{.0607f,.0040f,28000}},
         {"zebra",{.0150f,.0056f,28000}}, {"horse",{.0150f,.0056f,28000}}, {"wildebeest",{.0210f,.0056f,28000}}, {"gazelle",{.0180f,.0037f,28000}}, {"giraffe",{.0200f,.0081f,28000}},
-        {"bison",{.0675f,.0093f,28000}}, {"dromedary",{.0486f,.0081f,28000}}, {"guanaco",{.0607f,.0068f,28000}}, {"deer",{.0405f,.0056f,28000}}, {"reindeer",{.0621f,.0068f,28000}} };
+        {"deer",{.0405f,.0056f,28000}},
+        // Long hair of the cold: a bison has it on the forehand, a reindeer under the neck, the wool of a guanaco is of one length.
+        {"bison",{.0675f,.0110f,20000,false,.27f,.42f,.18f,.24f}}, {"reindeer",{.0621f,.0072f,20000,false,.20f,.26f,.17f,.28f}}, {"guanaco",{.0607f,.0068f,20000,false,.15f,.20f,.17f,.80f}}, {"dromedary",{.0486f,.0081f,28000}} };
     for (const auto& c:coats) if (const std::string n=c.name;name==n || name.rfind(n+'.',0)==0) return c.style;
     const auto ends=[&](const char* q) { const std::string t=q; return name.size()>t.size() && name.compare(name.size()-t.size(),t.size(),t)==0; };
-    if (ends(".woolly")) return {.1215f,.0093f,28000};
+    if (ends(".woolly")) return {.1215f,.0085f,20000,false,.26f,.17f,.05f,.9f};
     if (ends(".prowler")) return {.0405f,.0053f,28000};
     return {};
 }
@@ -151,11 +154,30 @@ inline Pelt::Style peltIn(const std::string& material) {
     if (!(s.length>0 && s.length<2 && s.width>0 && s.width<1)) return {}; s.locks=s.hang>0 ? 20000 : 28000; return s;
 }
 
+/// How the beasts of a kind differ in colour (src/Pelage.h): a material called "dye R G B BLEACH WINTER". On the Earth the second pigment is rust and nobody turns white here.
+struct Dye { float take[3]{.30f,.95f,2.0f}, bleach=.10f, winter=0; };      // take: what one measure of it takes of red, green and blue, natural logarithms
+inline bool dyeIn(const std::string& material, Dye& o) {
+    if (material.rfind("dye ",0)!=0) return false; char* end=const_cast<char*>(material.c_str())+4; float v[5]; for (float& x:v) x=std::strtof(end,&end);
+    for (int i=0;i<3;++i) { if (!(v[i]>.001f && v[i]<=1)) return false; o.take[i]=-std::log(v[i]/.8f); } o.bleach=std::clamp(v[3],0.f,1.f); o.winter=std::clamp(v[4],0.f,1.f); return true;
+}
+/// One beast of a kind by its size, which it keeps for life: colour the picture of the hide is multiplied by, and how much of it is white hair (grey), fades at the tips (bleach), turns white on snow (winter), pale under-wool at the roots.
+struct Paint { float tint[3]{1,1,1}, grey=0, bleach=0, winter=0, wool=0; };
+inline Paint paintOf(const Dye& d, float size) {
+    std::uint32_t h; std::memcpy(&h,&size,4); const auto dice=[&](std::uint32_t lane) { std::uint32_t x=(h+lane*0x9e3779b9u)*0x7feb352du; x^=x>>15; x*=0x846ca68bu; x^=x>>16; x*=0x2c1b3c6du; x^=x>>15; return float(x>>8)/16777216.f; };
+    Paint o; const float mean=(d.take[0]*.3f+d.take[1]*.6f+d.take[2]*.1f); float dark=(dice(1)+dice(2)-1)*.42f, second=(dice(3)+dice(4)-1)*.40f; const bool young=size<.8f;
+    if (young) { dark-=.38f; second+=.24f; } else if (dice(5)<.38f) dark+=.20f;      // a calf is lighter and brighter, a male darker
+    o.bleach=d.bleach*(.5f+dice(6))*(young ? .3f : 1); o.winter=d.winter; o.wool=.10f; if (!young && dice(7)>.86f) o.grey=.05f+.11f*dice(8);      // the old go grey
+    const float rare=dice(9); if (rare<.006f) { o.grey=.86f; dark=-.1f; second=0; } else if (rare<.012f) { dark+=.95f; o.bleach=o.wool=0; }      // hardly any pigment, or too much of the dark one: one in a hundred and seventy each
+    for (int i=0;i<3;++i) o.tint[i]=std::exp(-dark*(1+.09f*float(i))-second*(d.take[i]-mean)); return o;
+}
+
 /// The same of a coat that hangs: longest on the trunk, trousers on the thighs, less and less down to the feet. next: where the bone after this one is, for a trunk or an arm at the mouth.
-inline Pelt::Bone peltHang(const std::string& name, Pelt::Bone b, const Pelt::float3* next) {
+/// mane: Style::mane; fore: how far to the shoulders this bone is, 0 at the hips, 1 there.
+inline Pelt::Bone peltHang(const std::string& name, Pelt::Bone b, const Pelt::float3* next, float mane=1, float fore=1) {
     const auto is=[&](const char* p) { return name.rfind(p,0)==0; }; b.hang=.85f; if (is("neck")) { b.lie={0,-1,-.35f}; b.hang=.80f; } else if (is("head") || is("jaw")) b.hang=.46f; else if (is("ear")) b.hang=.09f; else if (is("scapula") || is("femur") || is("mfemur")) { b.lie={0,-1,-.20f}; b.hang=.60f; }
     else if (is("humerus") || is("tibia") || is("mtibia")) { b.lie={0,-1,-.10f}; b.hang=.24f; } else if (is("cannon") || is("radius") || is("metatarsus") || is("mmetatarsus")) { b.lie={0,-1,0}; b.hang=.15f; } else if (is("toe") || is("hoof") || is("mtoe")) { b.lie={0,-1,.2f}; b.hang=.07f; }
     else if (is("tail")) { b.lie={0,-1,-.4f}; b.hang=.34f; } else if (is("nose") || is("feeler")) { b.lie={0,-1,.2f}; b.hang=.11f; if (next) { const Pelt::float3 d=*next-b.at; const float l=std::sqrt(d.x*d.x+d.y*d.y+d.z*d.z); if (l>1e-4f) b.lie=d*(1/l); } } else if (is("wing")) b.hang=0; else b.lie={0,-1,-.30f};
+    if (!is("neck") && !is("head") && !is("jaw") && !is("tail")) { const float q=std::clamp((fore-.6f)/.4f,0.f,1.f); b.hang*=mane+(1-mane)*q*q*(3-2*q); }
     return b;
 }
 

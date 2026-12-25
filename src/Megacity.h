@@ -27,6 +27,7 @@ struct Megacity {
 
 namespace detail {
 struct Built { double topM, deepM; Said tiers[7]; };
+// GIVEN(planet-city): height, depth and tiers of the city of each craft; to come out of the strength of stuffs, heat and carrying.
 /// From the deepest to the highest. Heights are for the weight of the Earth: what is lighter stands higher.
 inline constexpr Built kBuilt[7]{
     {2600,700,{{"Плавильни в глубине","Melting halls in the deep"},{"Каналы расплава","Channels of melt"},{"Литые улицы","Cast streets"},{"Жилые отливки","Cast homes"},{"Сады под лампами","Gardens under lamps"},{"Рёбра, что отдают тепло","Fins that shed heat"},{"Причалы железной реки","Docks of the iron river"}}},
@@ -36,6 +37,7 @@ inline constexpr Built kBuilt[7]{
     {1100,5200,{{"Жар недр","The heat of the depths"},{"Глубокие заводы","Deep works"},{"Сады в колодцах света","Gardens in wells of light"},{"Дома в стенах","Homes in the walls"},{"Улицы вокруг колодцев","Streets round the wells"},{"Зеркала над колодцами","Mirrors over the wells"},{"Шахты кораблей","Shafts of ships"}}},
     {1500,2600,{{"Глубокие сады моря","Deep gardens of the sea"},{"Каналы прилива","Channels of the tide"},{"Затопленные улицы","Streets under water"},{"Дома в раковинах","Homes in shells"},{"Террасы","Terraces"},{"Купола с облаками","Domes with clouds"},{"Капли для кораблей","Drops for ships"}}},
     {2300,900,{{"Реакторы и склады","Reactors and stores"},{"Поезда и коллекторы","Trains and ducts"},{"Улицы-каньоны","Streets like canyons"},{"Ковёр домов","The carpet of houses"},{"Мосты и сады на крышах","Bridges and gardens on the roofs"},{"Башни","Towers"},{"Площадки кораблей","Decks for ships"}}}};
+// GIVEN(planet-city): how a city grows by era; to come out of people, carrying and what pays.
 /// By the last years of an era: how much of the last height they reach, km from the middle of a town to its edge, shares of the ways built along.
 inline constexpr double kGrown[kEras]{0,0,.002,.012,.035,.07,.11,.17,.30,1}, kReachKm[kEras]{.05,.2,.8,2.5,6,9,13,21,45,0}, kAlong[kEras]{0,0,0,.02,.10,.22,.36,.55,.85,1};
 /// Between the steps of a table, by how far the year is on its way through an era. Whole takes 500 years for it.
@@ -48,6 +50,7 @@ inline Megacity megacity(const History& h, double year) {
     m.grown=through(h,kGrown,year); m.topM=std::max(6.,b.topM/g*m.grown); m.deepM=b.deepM/std::sqrt(g)*m.grown; m.reachKm=through(h,kReachKm,year); m.corridors=through(h,kAlong,year);
     if (over) m.reachKm=std::sqrt(w.built*w.landKm2/std::max(h.cores,1.)/kPi);
     // The tiers come one after another, from the street up and down.
+    // GIVEN(planet-city): when the tiers come, how much they cover and shine; to come out of the same.
     static constexpr double from[7]{.10,.05,0,.012,.07,.16,.24}, cover[7]{.35,.6,1,.8,.45,.22,.03}, shine[7]{.02,.10,.30,.22,.16,.06,.14}; double all=0; const double lows[7]{-1,-.45,0,.04,.22,.45,.75}, highs[7]{-.45,0,.04,.22,.45,.75,1};
     if (m.grown>.012) for (int i=0;i<7;++i) if (m.grown>from[i]) { const double q=ramp(from[i],from[i]*1.8+.02,m.grown); m.tiers.push_back({lows[i]*(lows[i]<0 ? m.deepM : m.topM),highs[i]*(highs[i]<0 ? m.deepM : m.topM),cover[i]*q,shine[i]*q,b.tiers[i]}); all+=shine[i]*q; }
     for (auto& t:m.tiers) t.shine/=all;
@@ -55,6 +58,7 @@ inline Megacity megacity(const History& h, double year) {
     if (const double first=h.since[int(Era::Ships)]; first<kNever) {
         const double G=g*9.80665, R=h.radius, T=h.dayHours*3600, day=dmath::exp(dmath::log(G*R*R*T*T/(4*kPi*kPi))/3)-R, air=8.4*(h.folk.warmC+273.15)/288/g;      // air: km in which it gets e times thinner
         const double whole_=h.since[int(Era::Whole)], starts[4]{first+90,whole_+60,whole_+260,whole_+480}; const bool threads=h.ways.craft==Craft::Spun;
+        // GIVEN(planet-city): width and number of rings by craft; to come out of loads and engines (Thrust.h).
         static constexpr double wide[7]{60,170,40,90,70,110,50}; static constexpr int many[7]{4,2,2,3,3,2,3};
         for (int i=0;i<many[int(h.ways.craft)];++i) if (year>starts[i]) { Ring r; r.since=starts[i]; r.built=ramp(0,i ? 160 : 260,year-starts[i]);
             const bool still=threads && i==0 && day<9*R && day>.5*R; r.overKm=still ? day/1000 : std::max(140.,13*air)*(1+.9*i)+(h.ways.craft==Craft::Grown ? .10*R/1000 : 0); r.wideKm=wide[int(h.ways.craft)]*(i ? .7 : 1);

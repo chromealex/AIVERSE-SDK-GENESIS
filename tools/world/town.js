@@ -1,7 +1,7 @@
 // Pictures of a settlement of a thinking people in the real scene, without a window or a video card (docs/town-life.md): slow, but the same shaders.
 //   SITE=dir OUT=dir [W=1280 H=720 LEAN=0 LAYER=name,..off] node tools/world/town.js PLANET YEAR NAME "HOUR EAST NORTH DISTANCE TILT HEADING [SKY]" [NAME "..."]...
 // SITE: what examples/world/build.sh made; the solar system is taken from examples/solar. EAST, NORTH: metres from the middle of the town to where the camera looks; DISTANCE to it, TILT from straight
-// down, HEADING where it looks, degrees. HOUR 0..24 by the star. SKY: clear, cloudy, fall, fog or what else view.sky() takes there. INDEX: which of the towns of that year. OWN=1: those who came from elsewhere are left out, so the planet's own people show. WAIT: seconds a picture may take.
+// down, HEADING where it looks, degrees. HOUR 0..24 by the star. SKY: clear, cloudy, fall, fog or what else view.sky() takes there. INDEX: which of the towns of that year. OWN=1: those who came from elsewhere are left out, so the planet's own people show. WAIT: seconds a picture may take. WAY=0: houses in the manner of another people.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const size = [+(process.env.W || 1280), +(process.env.H || 720)], root = process.env.SITE, repo = path.join(__dirname, '../..'), T = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
 const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), f = u.startsWith('/solar/') ? path.join(repo, 'examples', u) : path.join(root, u); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }).listen(0, async () => {
@@ -12,7 +12,7 @@ const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.
   await p.goto(`http://localhost:${server.address().port}/index.html?body=moon&lean=${process.env.LEAN || 0}`); await p.waitForFunction('window.view', null, { timeout: 60000 }); await p.addStyleTag({ content: 'body>*:not(canvas),body>*:not(canvas) *{visibility:hidden!important}' });
   await p.evaluate(async s => { await view.system(s); }, system); await p.evaluate(i => { view.show(i, false); }, id); await p.waitForFunction(i => view.state().body === i, id, { timeout: wait }); console.log(at(), 'there');
   await p.evaluate('view.sharp(1)');
-  const town = await p.evaluate(([i, year, index]) => view.folktown(i, { year, index }), [id, +year, +(process.env.INDEX || 0)]); console.log(at(), JSON.stringify(town)); if (!town) process.exit(1);
+  const town = await p.evaluate(([i, year, index, way]) => view.folktown(i, { year, index, way }), [id, +year, +(process.env.INDEX || 0), +(process.env.WAY ?? -1)]); console.log(at(), JSON.stringify(town)); if (!town) process.exit(1);
   for (const l of (process.env.LAYER || '').split(',').filter(Boolean)) await p.evaluate(l => view.layer(l, false), l);
   for (let i = 0; i + 1 < shots.length; i += 2) {
     const [hour, east, north, distance, tilt, heading] = shots[i + 1].split(' ').map(Number), sky = shots[i + 1].split(' ')[6] || null, k = 180 / Math.PI / (system.planets.find(p => p.id === id).numbers.radiusKm * 1000), lat = town.lat + north * k, lon = town.lon + east * k / Math.cos(town.lat / 180 * Math.PI);

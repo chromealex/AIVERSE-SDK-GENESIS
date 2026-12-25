@@ -68,6 +68,7 @@ public:
             auto k=std::make_unique<Kind>(); k->name=name; std::vector<std::string> warnings;
             k->model=aiverse::render::loadGltf(name+".glb",glb,[](const std::string&, std::string&) { return false; },&warnings);
             k->style=peltOf(name); if (k->style.locks<=0) for (const auto& m:k->model->materials) if (const auto own=peltIn(m.name);own.locks>0) k->style=own;
+            for (const auto& m:k->model->materials) if (dyeIn(m.name,k->dye)) break;
             k->hide=k->style.locks>0 ? Hide::hair(k->style.width) : Hide::of(name); for (const auto& m:k->model->materials) if (const auto own=Hide::in(m.name);own.kind) k->hide=own; else if (m.name=="hide bare") k->hide={};
             if (air_.phone) { k->style.locks/=4; k->style.width*=1.7f; k->style.length*=1.2f; }
             if (prepare(dev,*k,speed)) { kinds_.push_back(std::move(k)); return int(kinds_.size())-1; }
@@ -293,12 +294,12 @@ public:
 private:
     using Pose=aiverse::render::Pose; using quat=aiverse::render::quat;
     std::vector<Casts::Ball> stand_;        // around every animal of this frame
-    static constexpr int kMost=768, kCopies=4, kBeats=16, kJoints=64, kHead=4, kWide=kHead+kJoints*3;
+    static constexpr int kMost=768, kCopies=4, kBeats=16, kJoints=64, kHead=6, kWide=kHead+kJoints*3;
     static constexpr double kIdle=30, kPackMs=3, kUnseen=5, kTurned=20, kAgain=15;      // seconds: nobody near; out of the picture; the same beside the eye, for whoever looks round; until the page is asked once more
     static constexpr int kSquare=128; static constexpr double kTreads=30;      // metres from the eye to which grass shows who went there
     static constexpr float kTiny=2.5f, kEntry=6, kFaint=.8f;        // pixels of half the body: nobody notices it come; so small it may still take shape in the eye, slowly; it is gone
     bool fills_=false; int held_=-1; long posed_=0;
-    static constexpr float kSharp=30, kBeside=210; static constexpr int kFine=2, kSmall=256, kFurry=200, kNearLocks=42000, kHerdLocks=28000;      // pixels of half the body from which the fine part is wanted; copies that belong to it; side of the small pictures; roughness of a hide with hair; locks of fur in all animals of one copy together
+    static constexpr float kSharp=30, kBeside=210; static constexpr float kShaggy=.5f; static constexpr int kFine=2, kSmall=256, kFurry=200, kNearLocks=42000, kHerdLocks=28000;      // pixels of half the body from which the fine part is wanted; copies that belong to it; side of the small pictures; roughness of a hide with hair; locks of fur in all animals of one copy together
     static constexpr float kMouth=6;      // pixels: lips longer than that can be looked between
     /// The copy for a size in pixels; `now` stays a little longer, so that nothing flickers at a border.
     static int copy(float px, int now) { static constexpr float edge[kCopies-1]{210,60,15}; int l=0; while (l<kCopies-1 && px<=edge[l]*(now<0 ? 1.f : now<=l ? .9f : 1.1f)) ++l; return l; }
@@ -309,18 +310,18 @@ private:
         gfx::BufferHandle vb, ib, farVb, farIb; gfx::TextureHandle tex[3], small[3];      // the fine part comes and goes, the light one stays while anybody is near
         bool light=false, close=false; double unseen=0, asked=0;
         int finest() const { return vb.valid() ? 0 : kFine; }
-        Level levels[kCopies]; Tread::Rig rig; std::vector<Prints::Foot> feet; double leg=0; Crawl::Rig crawl; Moves moves; Guard guard; std::vector<int> neck, nose, tail, ears; Tail swing; std::vector<std::vector<int>> stalks; float3 across{0,0,1}; int head=-1, walk=-1, fly=-1, glide=-1, idle=-1, work=-1, curl=-1; int busy[5]{-1,-1,-1,-1,-1}; int trade(Deed d) const { return d>=Deed::Carry ? busy[int(d)-int(Deed::Carry)] : -1; }
+        Level levels[kCopies]; Tread::Rig rig; std::vector<Prints::Foot> feet; double leg=0; Crawl::Rig crawl; Moves moves; Guard guard; std::vector<int> neck, nose, tail, ears; Tail swing; std::vector<std::vector<int>> stalks; float3 across{0,0,1}; int head=-1, back=-1, walk=-1, fly=-1, glide=-1, idle=-1, work=-1, curl=-1; int busy[5]{-1,-1,-1,-1,-1}; int trade(Deed d) const { return d>=Deed::Carry ? busy[int(d)-int(Deed::Carry)] : -1; }
         Rolling::As as=Rolling::As::None; std::vector<int> wheels; double wheel=0, base=0;      // bones that turn as it rolls, metres from their middle to the ground, half the way between the first and the last of them
         std::vector<mat4> beats[kDeeds][kBeats];     // bones of the smallest copy, made once for every deed
         bool dressed() const { return small[0].valid() && small[1].valid() && small[2].valid(); }
         Hide hide; bool combed=false;      // combed: the colours of the skin hold which way its coat lies
-        Pelt::Style style; std::unique_ptr<Pelt> pelt; std::vector<std::uint8_t> bald; int baldW=0, baldH=0, furred=0; struct Pack { gfx::BufferHandle vb; int locks; }; std::vector<Pack> fur;      // fur grows, then its buffers stay as long as the fine part
+        Dye dye; Pelt::Style style; std::unique_ptr<Pelt> pelt; std::vector<std::uint8_t> bald; int baldW=0, baldH=0, furred=0; struct Pack { gfx::BufferHandle vb; int locks; }; std::vector<Pack> fur;      // fur grows, then its buffers stay as long as the fine part
         int locks() const { int n=0; for (const auto& p:fur) n+=p.locks; return n; }
         Pose rest; std::vector<quat> own;       // turn of every node's axes at rest, to bend it about the axes of the model
         double speed=1, stride=1, top=1, length=1, reach=1, unused=0; float bend=0; bool gone=false;
     };
     struct Job { int kind, which, w, h; std::vector<std::uint8_t> rgba; Bc7 to; int x=0, y=0; };
-    struct Place { int kind=0; Vec dir; double height=0, slope=0, lean=0, heading=1e9, seen=0, asked=-1; bool on=false; std::vector<Boulder> pebbles; Vec pebbled; double pebbledAt=-1e9; int level=0, before=0; float turn=0, shown=1; double soft=0; Tread::State tread; Crawl::State crawl; std::vector<Vec> bowed; double bowedAt=-1; };
+    struct Place { int kind=0; Vec dir; double height=0, slope=0, lean=0, heading=1e9, seen=0, asked=-1; bool on=false; std::vector<Boulder> pebbles; Vec pebbled; double pebbledAt=-1e9; int level=0, before=0; float turn=0, shown=1; double soft=0; Tread::State tread; Crawl::State crawl; std::vector<Vec> bowed; double bowedAt=-1; Vec tips, tipsGo, backAt; double tipsAt=-1, white=-1, whiteAt=0; };      // tips: where the ends of long hair are, metres from where they hang at rest, and how fast they go there
     struct Uniform { float clip[16]; float to[4], misc[4], color[4], bounce[4]; float4 torch[4], life; float hide[4]; float fur[4]{}; };
 
     static bool packs(const gfx::Device& dev, int w, int h) { return w>=512 && h>=512 && w%4==0 && h%4==0 && Bc7::fits(dev); }
@@ -377,21 +378,27 @@ private:
     static std::vector<Pelt::Bone> lies(const aiverse::render::Model& m, const Kind& k) {
         std::vector<Pelt::Bone> bones; if (k.head<0) return bones; const auto& s=m.skins[0]; const float3 muzzle=snout(m,k);
         std::vector<mat4> w; aiverse::render::worldMatrices(m,k.rest,w); const auto at=[&](int n) { const auto& q=w[std::size_t(n)]; return float3{q.at(0,3),q.at(1,3),q.at(2,3)}; };
+        float hips=1e9f, shoulders=-1e9f; for (int j:s.joints) { const auto& name=m.nodes[std::size_t(j)].name; if (name.rfind("femur",0)==0) hips=std::min(hips,at(j).z); if (name.rfind("scapula",0)==0 || name.rfind("humerus",0)==0) shoulders=std::max(shoulders,at(j).z); } if (hips>shoulders) { hips=0; shoulders=.01f; }
         for (int j:s.joints) { bones.push_back(peltBone(m.nodes[std::size_t(j)].name,at(j),at(k.head),muzzle)); if (k.style.hang<=0) continue;
-            float3 next; const float3* there=nullptr; for (int c:s.joints) if (m.nodes[std::size_t(c)].parent==j) { next=at(c); there=&next; } if (const int up=m.nodes[std::size_t(j)].parent;!there && up>=0) { next=at(j)*2.f-at(up); there=&next; } bones.back()=peltHang(m.nodes[std::size_t(j)].name,bones.back(),there); }
+            float3 next; const float3* there=nullptr; for (int c:s.joints) if (m.nodes[std::size_t(c)].parent==j) { next=at(c); there=&next; } if (const int up=m.nodes[std::size_t(j)].parent;!there && up>=0) { next=at(j)*2.f-at(up); there=&next; } bones.back()=peltHang(m.nodes[std::size_t(j)].name,bones.back(),there,k.style.mane,std::clamp((at(j).z-hips)/std::max(shoulders-hips,.01f),0.f,1.f)); }
         return bones;
     }
     /// The skin and the bones a coat grows on. After join() and before the model is given back.
     static void comb(const aiverse::render::Model& m, Kind& k) {
         if (k.style.locks<=0 || m.meshes.empty() || k.head<0) return;
-        std::vector<Pelt::Vertex> skin; std::vector<std::uint32_t> faces; Pelt::Ball eyes[2]; float3 lo[2], hi[2]; bool any[2]{};
+        std::vector<Pelt::Vertex> skin; std::vector<std::uint32_t> faces; struct Box { float3 lo, hi; }; std::vector<Box> eyes;
         for (const auto& p:m.meshes[0].primitives) { const auto& what=m.materials[std::size_t(p.material)].name;
-            if (what=="eye") for (std::uint32_t v=p.firstVertex;v<p.firstVertex+p.vertexCount;++v) { const float3 q=m.vertices[v].pos; const int i=q.x>0; lo[i]=any[i] ? min3(lo[i],q) : q; hi[i]=any[i] ? max3(hi[i],q) : q; any[i]=true; }
+            if (what=="eye") {      // every eye by itself, there may be a row of small ones down the flank: what hangs together by its faces, then what lies in one place
+                std::vector<std::uint32_t> of(p.vertexCount); for (std::uint32_t v=0;v<p.vertexCount;++v) of[v]=v; const auto root=[&](std::uint32_t v) { while (of[v]!=v) v=of[v]=of[of[v]]; return v; };
+                for (std::uint32_t i=0;i+2<p.indexCount;i+=3) { const auto at=[&](std::uint32_t q) { return root(m.indices[p.firstIndex+i+q]-p.firstVertex); }; of[at(1)]=at(0); of[at(2)]=at(0); }
+                std::vector<int> box(p.vertexCount,-1); for (std::uint32_t v=0;v<p.vertexCount;++v) { const float3 q=m.vertices[p.firstVertex+v].pos; int& b=box[root(v)]; if (b<0) { b=int(eyes.size()); eyes.push_back({q,q}); } else eyes[std::size_t(b)]={min3(eyes[std::size_t(b)].lo,q),max3(eyes[std::size_t(b)].hi,q)}; } }
             if (what!="skin") continue; const auto base=std::uint32_t(skin.size()); for (std::uint32_t i=0;i<p.indexCount;++i) faces.push_back(m.indices[p.firstIndex+i]-p.firstVertex+base);
             for (std::uint32_t v=p.firstVertex;v<p.firstVertex+p.vertexCount;++v) { const auto& x=m.vertices[v]; Pelt::Vertex q; q.pos=x.pos; q.nrm=x.nrm; q.uv=x.uv; for (int i=0;i<4;++i) { q.joints[i]=x.joints[i]; q.weights[i]=x.weights[i]; } skin.push_back(q); } }
-        if (skin.empty()) return; for (int i=0;i<2;++i) if (any[i]) eyes[i]={(lo[i]+hi[i])*.5f,(hi[i].y-lo[i].y)*.5f};
+        if (skin.empty()) return; const auto meet=[](const Box& a, const Box& b) { return a.lo.x<=b.hi.x && b.lo.x<=a.hi.x && a.lo.y<=b.hi.y && b.lo.y<=a.hi.y && a.lo.z<=b.hi.z && b.lo.z<=a.hi.z; };
+        for (bool more=true;more;) { more=false; for (std::size_t i=0;i<eyes.size();++i) for (std::size_t j=i+1;j<eyes.size();) if (meet(eyes[i],eyes[j])) { eyes[i]={min3(eyes[i].lo,eyes[j].lo),max3(eyes[i].hi,eyes[j].hi)}; eyes[j]=eyes.back(); eyes.pop_back(); more=true; } else ++j; }
+        std::vector<Pelt::Ball> balls; for (const auto& e:eyes) balls.push_back({(e.lo+e.hi)*.5f,(e.hi.y-e.lo.y)*.5f});
         Pelt::Ball face; if (k.style.hang>0) { std::vector<mat4> w; aiverse::render::worldMatrices(m,k.rest,w); const auto& h=w[std::size_t(k.head)]; face.at=snout(m,k); face.r=aiverse::render::length(face.at-float3{h.at(0,3),h.at(1,3),h.at(2,3)}); }
-        k.pelt=std::make_unique<Pelt>(k.style,std::move(skin),std::move(faces),lies(m,k),std::vector<Pelt::Ball>{eyes[0],eyes[1]},face);
+        k.pelt=std::make_unique<Pelt>(k.style,std::move(skin),std::move(faces),lies(m,k),std::move(balls),face);
     }
     /// Copies from..to of the body in buffers of their own.
     static bool cut(gfx::Device& dev, const aiverse::render::Model& m, int from, int to, Kind& k, gfx::BufferHandle& vb, gfx::BufferHandle& ib) {
@@ -425,7 +432,7 @@ private:
         const auto starts=[](const std::string& s, const char* p) { return s.rfind(p,0)==0; };
         for (int i=0;i<int(m.nodes.size());++i) {
             const auto& n=m.nodes[std::size_t(i)].name;
-            if (starts(n,"neck")) k.neck.push_back(i); else if (starts(n,"nose")) k.nose.push_back(i); else if (starts(n,"tail")) k.tail.push_back(i); else if (starts(n,"ear")) k.ears.push_back(i); else if (n=="head") k.head=i;
+            if (starts(n,"neck")) k.neck.push_back(i); else if (starts(n,"nose")) k.nose.push_back(i); else if (starts(n,"tail")) k.tail.push_back(i); else if (starts(n,"ear")) k.ears.push_back(i); else if (n=="head") k.head=i; else if (n=="chest" || (n=="spine1" && k.back<0)) k.back=i;
             Tread::leg(m,i,k.rig); if (starts(n,"grip")) k.rig.straight=.994;
             if (const auto& s=m.nodes[std::size_t(i)].name; s.rfind("stalk",0)==0) { const auto n=std::size_t(std::atoi(s.c_str()+5)); if (n<32) { if (k.stalks.size()<=n) k.stalks.resize(n+1); k.stalks[n].push_back(i); } }
         }
@@ -606,6 +613,19 @@ private:
     }
     /// Large in the picture though only its light form is here, until the page brings the fine part: it stands on its feet like the others.
     static bool near(const Kind& k, const Beast& b, const Place& p, const Frame& f) { if (k.vb.valid() || p.level==kCopies-1) return false; const double far=planet::length(b.dir*(f.radius+p.height)-f.eye), pixel=2*std::tan(double(f.camera.fovY)*.5)/double(f.height); return k.reach*b.size>far*pixel*kSharp; }
+    /// The ends of long hair stay behind when the trunk goes and swing on when it stops: a pendulum hung on the back, as long as two thirds of the hair.
+    Vec swing(const Kind& k, Place& p, const Vec& root, const Vec& side, const Vec& up, const Vec& fore, double size, const Frame& f) {
+        const float3 o=k.back>=0 ? float3{world_[std::size_t(k.back)].at(0,3),world_[std::size_t(k.back)].at(1,3),world_[std::size_t(k.back)].at(2,3)} : float3{0,0,0}; const Vec now=root+(side*o.x+up*o.y+fore*o.z)*size;
+        const double dt=f.seconds-p.tipsAt; if (dt==0) return p.tips; const Vec moved=now-p.backAt; const double L=k.style.hang*size; p.backAt=now; p.tipsAt=f.seconds;
+        if (p.tipsAt-dt<0 || dt<0 || dt>.25 || length(moved)>1.5) { p.tips=p.tipsGo={}; return p.tips; }
+        const double w=std::clamp(std::sqrt(9.8/std::max(L*.67,.01)),4.,14.); const int n=std::max(1,int(std::ceil(dt/.012))); const double h=dt/n; const Vec go=moved*(1/dt);
+        for (int i=0;i<n;++i) { p.tips=p.tips-moved*(1./n); p.tipsGo=p.tipsGo+(p.tips*(-w*w)-(p.tipsGo-go*.72)*(.7*w))*h; p.tips=p.tips+p.tipsGo*h; }
+        const double far=length(p.tips), most=.30*L; if (far>most) p.tips=p.tips*(most/far); return p.tips;
+    }
+    /// The coat of the season, 0..1: found by the snow about it when it is first seen, afterwards it turns slowly and not at every patch it walks over.
+    static double whitens(Place& p, double snow, double now) {
+        const double t=std::clamp((snow-.25)/.45,0.,1.), want=t*t*(3-2*t), step=.02*std::clamp(now-p.whiteAt,0.,1.); p.whiteAt=now; return p.white=p.white<0 ? want : p.white+std::clamp(want-p.white,-step,step);
+    }
     void pose(Kind& k, const Beast& b, const Frame& f, int level, float* out) {
         const auto& m=*k.model; const float t=float(std::fmod(f.seconds,4096.0)), blend=std::clamp(b.blend,0.f,1.f); const bool mark=level==kCopies-1 && !k.crawl.any();
         // Who lies has its feet nowhere: it stands on them as it did before or will after, and is laid down from there.
@@ -637,6 +657,9 @@ private:
         const float3 middle=f.toScene(root+b.dir*(k.top*size*.5));
         out[0]=middle.x; out[1]=middle.y; out[2]=middle.z; out[3]=mark ? 0 : blinks(b.id,f.seconds); for (int i=0;i<3;++i) out[4+i]=b.tint[i]; out[7]=0;
         { const float3 l=f.toScene(root+side*b.lamp.x+up*b.lamp.y+fore*b.lamp.z); out[8]=l.x; out[9]=l.y; out[10]=l.z; out[11]=b.open; for (int i=0;i<3;++i) out[12+i]=b.glow[i]; out[15]=mark ? 0 : b.gape; }
+        for (int i=16;i<24;++i) out[i]=0;
+        if (k.style.locks>0 && !b.rooted) { const Paint c=paintOf(k.dye,b.size); for (int i=0;i<3;++i) out[4+i]*=c.tint[i]; out[20]=c.grey; out[21]=c.bleach; out[22]=c.winter>0 && snow ? c.winter*float(whitens(p,snow(b.dir),f.seconds)) : 0; out[23]=c.wool; }
+        if (k.style.hang>0 && level<kFine) { const Vec o=swing(k,p,root,side,up,fore,size,f); const float3 g=f.toSceneAxis(o); out[16]=float(g.x/f.unit); out[17]=float(g.y/f.unit); out[18]=float(g.z/f.unit); out[19]=.25f+.75f*float((b.id*2654435761u)>>24)/255; }      // the last: how much dirt it has picked up
         const auto& skin=m.skins[0]; const std::vector<mat4>* bones=mark ? &beat(k,b,t) : nullptr;
         for (std::size_t j=0;j<skin.joints.size();++j) {
             const mat4 q=mark ? (*bones)[j] : aiverse::render::modelSkinJointMatrix(skin,j,world_); float* o=out+(kHead+int(j)*3)*4;
@@ -645,8 +668,8 @@ private:
     }
     /// Locks every animal of this copy wears: beside the eye the whole coat, a herd shares what one coat costs.
     int worn(const Kind& k, int level) const {
-        const int n=k.levels[level].count; if (level>=kFine || !n || k.fur.empty()) return 0; const bool hangs=k.style.hang>0;      // whose coat hangs has nothing else on: a herd keeps more of it
-        return level ? air_.phone ? hangs ? std::min({k.furred/2,Pelt::kPack,kHerdLocks/5/n}) : 0 : std::min(k.furred/(hangs ? 4 : 6),kHerdLocks/n) : std::min(k.furred,(air_.phone ? kNearLocks/4 : kNearLocks)/n);
+        const int n=k.levels[level].count; if (level>=kFine || !n || k.fur.empty()) return 0; const bool hangs=k.style.hang>kShaggy;      // a coat this long hides broad locks that have to be made up for: a herd keeps more of it
+        return level ? air_.phone ? hangs ? std::min(k.furred/2,kHerdLocks/5/n) : 0 : std::min(k.furred/(hangs ? 4 : 6),kHerdLocks/n) : std::min(k.furred,(air_.phone ? kNearLocks/4 : kNearLocks)/n);
     }
     bool dressedInFur(const Kind& k, int level) const { return k.style.hang>0 && !k.pelt && k.furred>=k.locks() && worn(k,level)>0; }
     Uniform uniform(const Frame& f) const {
@@ -665,19 +688,21 @@ private:
 layout(location=0) in vec3 a_pos; layout(location=1) in vec3 a_nrm; layout(location=2) in vec2 a_uv; layout(location=3) in vec4 a_tan; layout(location=4) in vec4 a_col; layout(location=5) in vec4 a_joint; layout(location=6) in vec4 a_weight;
 uniform highp sampler2D tex4;
 void bones(int row,out vec4 x,out vec4 y,out vec4 z){ vec4 w=a_weight/max(dot(a_weight,vec4(1.0)),1e-4); x=y=z=vec4(0.0);
-  for(int i=0;i<4;i++){ if(w[i]<=0.0) continue; int c=4+int(a_joint[i]+0.5)*3; x+=w[i]*texelFetch(tex4,ivec2(c,row),0); y+=w[i]*texelFetch(tex4,ivec2(c+1,row),0); z+=w[i]*texelFetch(tex4,ivec2(c+2,row),0); } }
+  for(int i=0;i<4;i++){ if(w[i]<=0.0) continue; int c=6+int(a_joint[i]+0.5)*3; x+=w[i]*texelFetch(tex4,ivec2(c,row),0); y+=w[i]*texelFetch(tex4,ivec2(c+1,row),0); z+=w[i]*texelFetch(tex4,ivec2(c+2,row),0); } }
 )"
     static constexpr const char* kVertex=GENESIS_HERD_SKIN R"(
 uniform highp sampler2D tex5;
 out vec3 v_pos; out vec3 v_nrm; out vec4 v_tan; out vec3 v_uv; flat out vec4 v_haze; flat out vec4 v_left; flat out vec4 v_sun; flat out vec4 v_sky; flat out vec4 v_lamp; out vec3 v_col; out vec3 v_rest; out vec4 v_own; out vec3 v_lay; out vec3 v_way; flat out float v_wink;
 void main(){
   int row=int(h_misc.x+0.5)+gl_InstanceID; vec4 x,y,z; bones(row,x,y,z); vec4 p=vec4(a_pos,1.0); v_pos=vec3(dot(x,p),dot(y,p),dot(z,p));
-  mat3 m=transpose(mat3(x.xyz,y.xyz,z.xyz)); v_nrm=m*a_nrm; v_tan=vec4(m*a_tan.xyz,a_tan.w); v_uv=vec3(a_uv,a_nrm.y);
+  mat3 m=transpose(mat3(x.xyz,y.xyz,z.xyz)); v_nrm=m*a_nrm; v_tan=vec4(m*a_tan.xyz,a_tan.w); v_uv=vec3(a_uv,0.0);
   v_haze.rgb=texelFetch(tex5,ivec2(0,row),0).rgb; vec4 room=texelFetch(tex4,ivec2(2,row),0); v_lamp=vec4(texelFetch(tex4,ivec2(3,row),0).rgb,room.w);      // the lamp of a room stands in the fourth numbers
   v_left=vec4(texelFetch(tex5,ivec2(1,row),0).rgb,room.x); v_sun=vec4(texelFetch(tex5,ivec2(2,row),0).rgb*room.w,room.y); v_sky=vec4(texelFetch(tex5,ivec2(3,row),0).rgb*room.w,room.z);
   vec4 own=texelFetch(tex4,ivec2(1,row),0); v_haze.a=own.a; bool lock=h_misc.y>2.5&&h_misc.y<3.5, combed=h_hide.z>0.5, blade=h_misc.y>0.5&&h_misc.y<1.5; v_col=(lock?a_col.rrr:combed?vec3(1.0):a_col.rgb)*own.rgb*h_color.rgb;
-  if(lock){ vec3 out_=m*(a_tan.xyz*2.0-1.0); float t=a_col.b; v_pos+=out_*((a_col.g*2.0-1.0)*a_tan.w*h_fur.x);
-    if(t>0.05){ float w=h_fur.y, e=float(row)*1.7, a=dot(a_pos,vec3(2.1,1.3,1.7)); vec3 q=(m*vec3(1.0,0.0,0.4))*(sin(w*1.5+a+e)+0.45*sin(w*3.7+a*2.3+e))+(m*vec3(0.0,0.35,0.0))*sin(w*2.3+a*1.6+e); v_pos+=q*(h_fur.z*t*t); } }
+  { vec4 coat=texelFetch(tex4,ivec2(5,row),0); float t=lock?a_col.b:0.6, high=0.55+0.45*a_nrm.y; v_uv.z=clamp(max(coat.x*(0.6+0.4*high+0.3*t),coat.z)+coat.y*t*t*high+(lock?coat.w*(1.0-t)*(1.0-t):0.0),0.0,0.95); v_col*=mix(vec3(1.0),1.0/max(own.rgb,vec3(0.05)),v_uv.z); }      // white hair in this place: of age, of winter, faded tips, wool at the roots
+  if(lock){ vec4 hung=texelFetch(tex4,ivec2(4,row),0); vec3 out_=m*(a_tan.xyz*2.0-1.0); float t=a_col.b; v_pos+=out_*((a_col.g*2.0-1.0)*a_tan.w*h_fur.x);
+    if(t>0.05){ float w=h_fur.y, e=float(row)*1.7, a=dot(a_pos,vec3(2.1,1.3,1.7)); vec3 q=(m*vec3(1.0,0.0,0.4))*(sin(w*1.5+a+e)+0.45*sin(w*3.7+a*2.3+e))+(m*vec3(0.0,0.35,0.0))*sin(w*2.3+a*1.6+e); v_pos+=(q*h_fur.z+hung.xyz)*(t*t*a_col.a); }
+    float mud=hung.w*(1.0-0.8*texelFetch(tex5,ivec2(3,row),0).a)*smoothstep(1.35,0.25,a_pos.y/max(h_color.a,1e-3)+0.30*sin(a_pos.z*7.0/max(h_color.a,0.05)+3.0*sin(a_pos.x*9.0/max(h_color.a,0.05))))*(0.35+0.65*t); v_col*=mix(vec3(1.0),vec3(0.52,0.43,0.33),mud); }      // dirt from below, in patches, most at the tips
   v_wink=texelFetch(tex4,ivec2(0,row),0).w; v_rest=a_pos; v_own=vec4(a_nrm,0.0); if(lock){ float up=smoothstep(0.05,0.8,v_nrm.y/max(length(v_nrm),1e-9))*smoothstep(1.3,1.7,a_pos.y/max(h_color.a,1e-3)); v_own.w=texelFetch(tex5,ivec2(3,row),0).a*up; v_tan.w=texelFetch(tex5,ivec2(2,row),0).a; } v_lay=lock?vec3(a_col.gb,a_col.r):blade?a_tan.xyz:combed?a_col.rgb*(255.0/127.0)-1.0:vec3(0.0,-0.45,-0.9); v_way=m*v_lay;
   gl_Position=u_viewProj*vec4(place(v_pos),1.0);
   if(h_misc.y>4.5&&texelFetch(tex4,ivec2(3,row),0).a<0.02) gl_Position=vec4(2.0,2.0,2.0,1.0);      // nothing of a shut mouth shows
@@ -692,7 +717,8 @@ void main(){ int row=int(h_misc.x+0.5)+gl_InstanceID; float fade=texelFetch(tex4
 uniform mediump sampler2D tex1; uniform mediump sampler2D tex2; uniform mediump sampler2D tex3;
 in vec3 v_pos; in vec3 v_nrm; in vec4 v_tan; in vec3 v_uv; flat in vec4 v_haze; flat in vec4 v_left; flat in vec4 v_sun; flat in vec4 v_sky; flat in vec4 v_lamp; in vec3 v_col; in vec3 v_rest; in vec4 v_own; in vec3 v_lay; in vec3 v_way; flat in float v_wink;
 #define v_up vec3(0.0,1.0,0.0)
-#define v_side v_uv.z
+#define v_side v_own.y
+const vec3 kWhite=vec3(0.66,0.635,0.58);      // a hair without pigment
 #define v_fade v_haze.a
 layout(location=0) out vec4 o_color;
 void main(){
@@ -709,11 +735,11 @@ void main(){
     else if(what<1.5){ rough=0.24; ao=0.55+0.45*smoothstep(0.0,0.5,a); base*=(0.82+0.30*eyeNoise(vec2((q.x+q.z)*5.0,a*2.0)))*mix(vec3(0.62,0.46,0.30),vec3(1.0),smoothstep(0.02,0.40,a+0.25*eyeNoise(q.xz*2.0)-0.1)); } else rough=0.45; }
   if(look==0){
     vec3 t=v_tan.xyz-N*dot(v_tan.xyz,N); if(dot(t,t)>1e-9){ t=normalize(t); vec3 b=cross(N,t)*v_tan.w, q=texture(tex2,v_uv.xy).xyz*2.0-1.0; N=normalize(t*q.x+b*q.y+N*max(q.z,0.1)); }
-    vec3 c=texture(tex1,v_uv.xy).rgb, o=texture(tex3,v_uv.xy).rgb; base*=pow(c,vec3(2.2)); ao=o.r; rough=clamp(o.g,0.3,1.0); own=o.b;
+    vec3 c=texture(tex1,v_uv.xy).rgb, o=texture(tex3,v_uv.xy).rgb; base*=mix(pow(c,vec3(2.2)),kWhite,v_uv.z); ao=o.r; rough=clamp(o.g,0.3,1.0); own=o.b;
     int kind=int(h_hide.x+0.5); float size=h_hide.y; if(kind==1 && o.g<0.77){ kind=2; size*=8.0; } if(kind==4 && o.g<0.645){ kind=2; size*=0.09; } if(o.g<h_hide.w) kind=0;      // a nose between the hair, bare legs of a bird: leather; a tusk, a claw: smooth
     if(kind>0 && px<(kind==1?size*8.0:size*0.4)){ vec3 n=normalize(v_own.xyz), t0=v_lay-n*dot(v_lay,n), w0=v_way-flatN*dot(v_way,flatN); if(dot(t0,t0)>1e-6 && dot(w0,w0)>1e-9){ t0=normalize(t0); w0=normalize(w0); vec3 w1=cross(flatN,w0);
       Hide h=hideAt(kind,size,v_rest,n,t0,vec3(dot(V,w0),dot(V,w1),dot(V,flatN)),px); h.slope*=mix(0.6,1.0,smoothstep(0.30,0.60,o.g)); base*=h.tone; ao*=h.open; N=normalize(N-w0*h.slope.x-w1*h.slope.y); rough=clamp(rough+h.rough,0.3,1.0); } } }
-  else if(look==3){ base*=pow(texture(tex1,v_uv.xy).rgb,vec3(2.2)); ao=texture(tex3,v_uv.xy).r; }      // a lock of fur has the colour of the hide at its root
+  else if(look==3){ base*=mix(pow(texture(tex1,v_uv.xy).rgb,vec3(2.2)),kWhite,v_uv.z); ao=texture(tex3,v_uv.xy).r; }      // a lock of fur has the colour of the hide at its root
   if(look==3?over.x<0.27:look==1&&h_hide.x>0.5&&v_lay.z>0.001&&over.x<0.13){ float n=look==3?h_hide.y:max(3.0,v_lay.z/h_hide.y); vec2 h=hideLock(v_lay.xy*vec2(2.0,1.0)-vec2(1.0,0.0),fract(sin(look==3?dot(v_uv.xy,vec2(127.1,311.7)):floor(v_lay.z*4e6)*0.7)*437.585),n,over.x*n); if(h.x<0.0) discard; if(look==3) h.x*=mix(1.0,inversesqrt(max(v_lay.z,0.2)),1.0-smoothstep(0.02,0.12,over.x)); base*=h.x; vec3 side=cross(dy,N)*dl.x+cross(N,dx)*dl.y; if(dot(side,side)>0.0) N=normalize(N+normalize(side)*h.y); }
   // A lock is a bundle of hairs: which way they run, rain that sticks them together, snow and rime that stay on their upper side.
   float lies=0.0; vec3 hairs=vec3(0.0); if(look==3){ hairs=cross(dy,N)*dFdx(v_lay.y)+cross(N,dx)*dFdy(v_lay.y); lies=dot(hairs,hairs); hairs=lies>0.0?hairs*inversesqrt(lies):vec3(0.0); lies=lies>0.0?1.0:0.0; float wet=v_tan.w; base*=1.0-0.45*wet; rough=mix(rough,0.42,wet);

@@ -61,6 +61,7 @@ inline constexpr std::array<const char*,5> kGlowNames{"ember","living","mirror",
 /// Does a load need a way made for it on the ground? If not, Link::path is the straight line and nothing is to be drawn under it.
 inline bool onGround(Carry c) { return c!=Carry::Gliders && c!=Carry::Burrows && c!=Carry::Floats; }
 
+// GIVEN(eras): the words of every step of every way, and how they live at it (kLife); to be told from what has happened to them.
 /// The steps of every way in words.
 inline constexpr Said kSteps[7][kEras]{
     {{"Кочевье с углями","Wanderers with embers"},{"Сады на тёплых склонах","Gardens on warm slopes"},{"Дома, отлитые из грунта","Houses poured from the ground"},{"Чужая сила вместо своей","A force not their own"},{"Разговор светом","Speech by light"},{"Литой корабль уходит в небо","A cast ship leaves the ground"},{"Раковина на орбите","A shell in orbit"},{"Высадка на спутник","Landing on a moon"},{"Корабли между мирами","Ships between worlds"},{"Планета, отлитая в один город","One city poured over a world"}},
@@ -142,8 +143,10 @@ inline constexpr Said kLife[7][kEras]{
      {"Первые экипажи вернулись со спутника, теперь там строят базу. Ракеты стали возвращаться и летать снова.","The first crews have come back from the moon and a base is being built there. Rockets now return and fly again."},
      {"Большие корабли собирают на орбите, и они уходят к другим планетам. Огонь с земли нужен всё реже.","Great ships are put together in orbit and leave for other planets. Fire from the ground is needed ever less."},
      {"Столицы срослись в одну, она занимает почти всю сушу. Улицы идут ярусами, пищу растят внутри, а лишнее тепло уравновешивает заслон от звезды.","The capitals have grown into one over nearly all dry land. Streets run in tiers, food grows inside, and a shade before the star makes up for the heat."}}};
+// GIVEN(crafts): ready stuffs of houses; to come out of the ground and the living.
 enum class Material : std::uint8_t { Hide, Wood, Clay, Stone, Ice, Metal, Melt, Living, Thread, Shell, Brick };      // from Melt on: what the crafts Cast, Grown, Spun, Reef and Built make; Metal is used no more
 
+// GIVEN(works): ready kinds of buildings; to come out of what has to be done in a town.
 /// What a piece of land is for, whatever it looks like: a Field feeds, a Smithy makes the stuff of the craft, a Factory makes much of it, Power is where the force
 /// comes from, a Mast is where word goes out, a Mill makes food last, the Hearth is the heart of a town, with or without fire. From Lander on: only on a moon (body>0).
 enum class Kind : std::uint8_t { Hearth, Home, Store, Field, Pen, Well, Workshop, Smithy, Hall, Market, Mill, Factory, Power, Mast, Pad, Yard, Dock, Shrine, Tower,
@@ -279,6 +282,7 @@ inline V beltFor(const Land& land, const std::vector<V>& towns) {
     V best{0,0,0}; double least=1e9; for (int j=-2;j<=2;++j) for (int i=0;i<360;++i) { const double a=i*kPi/180, y=dmath::sin(j*.45*kBelt*kPi/180), q=std::sqrt(1-y*y); const V d{q*dmath::cos(a),y,q*dmath::sin(a)}; double near=1e9; for (V t:towns) near=std::min(near,length(t-d)); if (near<least && land.high(d,kRough)>land.sea+5) { least=near; best=d; } }
     return best;
 }
+// GIVEN(people-numbers): how many live in one town in each era, set by the Earth; to come out of food, carrying and work.
 /// People of one town that its land can feed.
 inline double room(const Site& s, Era e, double massKg, double feeds=1) {
     static constexpr double most[kEras]{130,900,16000,260000,1.6e6,2.4e6,3e6,3.4e6,3.8e6,4.5e6}; return std::max(30.,most[int(e)]*(.12+.88*s.food)*(e==Era::Whole ? 1 : feeds)*power(66/std::max(massKg,10.),.6)*(int(e)>=2 && s.harbour ? 1.4 : 1));
@@ -326,6 +330,7 @@ inline History history(const Land& ground, const kindred::Traits& folk, double t
     constexpr double kLongest=24000, kAhead=3000; double now=today>0 ? kStep*std::floor(today/kStep) : kNever; const double goal=3.8+1.5*chance(s0,5); h.from=0; h.to=today>0 ? now+kAhead : kLongest+kAhead;
     std::vector<int> held(h.sites.size(),-1); std::vector<double> rest(h.sites.size(),-kNever); const auto found=[&](int site, double year, double people) { Life l; l.id=std::uint32_t(h.lives.size()+1); l.site=site; l.founded=year; l.people={float(people)}; held[std::size_t(site)]=int(h.lives.size()); h.lives.push_back(std::move(l)); };
     found(0,h.from,double(std::clamp(folk.band,8,40))); h.since[0]=h.from;
+    // GIVEN(people-numbers): what has to be known for each era, the share of town people, growth and reach by era, set by the Earth; to come out of births, food, learning and carrying.
     static constexpr double ask[kEras]{0,1,2.2,3.6,3.95,4.35,4.45,4.6,4.95,7.4}, urban[kEras]{1,.7,.25,.2,.35,.45,.5,.5,.5,.5}, grow[kEras]{.006,.010,.011,.016,.018,.014,.012,.012,.012,.012}, reach[kEras]{1.4e5,2e5,6e5,3e6,1e8,1e8,1e8,1e8,1e8,1e8};
     std::vector<signed char> walk(h.sites.size()*h.sites.size(),-1); const auto onFoot=[&](std::size_t a, std::size_t b) { auto& q=walk[a*h.sites.size()+b]; if (q<0) walk[b*h.sites.size()+a]=q=byLand(land,h.sites[a].dir,h.sites[b].dir); return q>0; };
     const double quick=16/std::clamp(folk.grownYears,4.,60.); double know=0, feeds=0; int e=0; for (const auto& q:h.sites) feeds=std::max(feeds,q.food);
@@ -405,6 +410,7 @@ inline Whole whole(const History& h, double year) {
     const double start=std::max(h.before,1e6), p=o.most/(1+(o.most/start-1)*dmath::exp(-.012*(year-o.since))), full=p/o.most; o.population=p; o.built=.92*std::sqrt(full); o.sea=(h.ways.craft==Craft::Reef ? .25 : h.ways.craft==Craft::Spun ? .06 : .03)*full;
     o.perKm2=p/(o.landKm2*o.built); o.heatW=p*o.wattsEach; o.shade=shade*full; o.fields=p*eats/.5/(o.landKm2*1e6); o.flying=p*(onGround(h.ways.carry) || h.ways.carry==Carry::Burrows ? .0008 : .002); o.orbitsPerDay=p*2e-7; return o;      // open fields give half a watt of food on a square metre
 }
+// GIVEN(people-numbers): watts a head by era, set by the Earth; to come out of what they do and what pays.
 /// Watts a head: a body, then what moves for it. Each step adds up slowly over some generations.
 inline double watts(const History& h, double year) {
     static constexpr double each[kEras]{0,60,350,1600,2800,3300,3600,3900,4600,0}; double w=100*h.folk.foodKgDay/1.7; const double whole_=h.since[int(Era::Whole)];
@@ -496,6 +502,7 @@ inline Layout layout(const History& h, const Land& land, const Life& l, double s
 /// 31 bits: the town, the place in it (lots, from 200 fields, 510 the pier, 511 the fire, from 512 districts), how often it was built on.
 inline std::uint32_t numbered(std::uint32_t town, int slot, int times) { return (town&1023u)<<21 | (std::uint32_t(slot)&1023u)<<11 | (std::uint32_t(times)&2047u); }
 struct Rule { Kind kind; Era from, to; double least, each; int most; double width, depth; int jobs; double years; };
+// GIVEN(works): which buildings, from which era, one for how many people; to come out of what has to be done in a town.
 /// What a place needs besides houses: from which era to which, from how many people on, one for so many, no more than so many plots.
 inline constexpr Rule kRules[]{
     {Kind::Store,Era::Wander,Era::Whole,18,70,8,4.5,4.5,1,45},{Kind::Workshop,Era::Wander,Era::Whole,30,90,8,6,5.5,4,60},{Kind::Shrine,Era::Wander,Era::Whole,45,2500,2,5,5,1,300},{Kind::Pen,Era::Rooted,Era::Driven,20,80,8,9,8,2,40},{Kind::Well,Era::Rooted,Era::Driven,35,220,4,2.4,2.4,0,150},
