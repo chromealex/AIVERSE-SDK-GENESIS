@@ -435,7 +435,11 @@ private:
         dt=clamp(dt,0,.05);
         for(int i=0;i<3;++i) have_[i]+=(want_[i]-have_[i])*(1-std::exp(-5*dt));
         if(trip_.on) { travel(w,dt); fresh_=false; return; }
-        const Anchor b=w.anchor(on_); radius_=b.radius; solid_=!b.craft && b.gas<=0 && b.level<=0 && b.span<=0; open_=open_ && free_; far_=open_ && !climb_.on ? b.span : overview(b)+(free_ && !b.craft ? b.radius : 0); level_=free_ ? 0 : b.level; if(spot_.distance>level_*6) hand_=false;
+        const Anchor b=w.anchor(on_);
+        // The ground has turned since the last picture, 8 m in one of sixty a second and half a kilometre when the page hung for a second. The eye that stands over it went along:
+        // whatever takes the picture as it is now for its beginning would else set the camera down beside its place.
+        if(view_.body==on_ && seenOn_==on_) { const Axes& a=seen_; for(Vec* v:{&view_.eye,&view_.axes.x,&view_.axes.y,&view_.axes.z}) *v=b.axes.out(a.in(*v)); seen_=b.axes; }
+        radius_=b.radius; solid_=!b.craft && b.gas<=0 && b.level<=0 && b.span<=0; open_=open_ && free_; far_=open_ && !climb_.on ? b.span : overview(b)+(free_ && !b.craft ? b.radius : 0); level_=free_ ? 0 : b.level; if(spot_.distance>level_*6) hand_=false;
         if(near_ && (!aimed_ || climb_.on)) land(w);
         if(glide_.on) slide(dt);
         else {
@@ -505,6 +509,7 @@ private:
     enum Grip { None, Nothing, Beside, Ground, Loose } grip_=None;
     Aim aim_; bool near_=false; Vec eye_, ray_; Axes own_; double lift_=0, rise_=0, nod_=0, keep_=1e30, from_=1, floor_=0;     // from_: how far the held point was when it was taken; keep_: whoever came lower over the ground than the foot would let it is not pushed up
         // the straight way close to the ground
+    Axes seen_; int seenOn_=-1; // the axes the body had when the picture was made
     bool solid_=false;          // the body has ground to stand on
     bool middle_=false;         // no pointer: the middle of the picture is held
     bool aimed_=false, free_=false, open_=false;       // open_: free among the planets and belts of a star
@@ -745,7 +750,7 @@ private:
         if(lift_>0) {        // the point stays at its height in the picture: the eyes turn down about the camera's own right
             const auto slope=[&](Vec q) { return std::atan2(dot(q,a.y),-dot(q,a.z)); }; nod_=slope(point_-eye)-slope(ray_); a.y=course::rotate(own_.y,own_.x,nod_); a.z=course::rotate(own_.z,own_.x,nod_);
         }
-        View n=view_; n.body=on_; n.eye=b.axes.out(eye); n.axes={b.axes.out(a.x),b.axes.out(a.y),b.axes.out(a.z)}; const double r=length(eye), deep=std::max(dot(point_-eye,a.z)*-1,.01);
+        View n=view_; n.body=on_; n.eye=b.axes.out(eye); n.axes={b.axes.out(a.x),b.axes.out(a.y),b.axes.out(a.z)}; const double r=length(eye), deep=std::max(dot(point_-eye,a.z)*-1,.01); seen_=b.axes; seenOn_=on_;
         n.altitude=r-b.radius-w.beneath(on_,eye,k); n.focus=deep; n.galaxy=0; n.between=0; shift_+=(0-shift_)*(1-std::exp(-7.5*dt)); lens(n); view_=n;
         // Where that is, for the page and for the detail that is loaded.
         const Vec q=eye-a.z*deep, z=a.z; const Vec on=course::unit(q), e=east(on); Vec f=on*dot(on,z)-z; if(length(f)<1e-7) f=a.y-on*dot(a.y,on); f=course::unit(f);
@@ -906,7 +911,7 @@ private:
             }
         }
         v.altitude=length(v.eye)-w.anchor(base).radius; v.galaxy=smooth(-4.6,-1.4,std::log(p.distance/kTop));
-        v.between=smooth(.03,.12,k)*(1-smooth(.88,.97,k)); t.aside+=(1-t.aside)*std::min(1.,dt*4); shift_=t.aside; v.axes=look; upright(w,v,k,dt); lens(v); view_=v;
+        v.between=smooth(.03,.12,k)*(1-smooth(.88,.97,k)); t.aside+=(1-t.aside)*std::min(1.,dt*4); shift_=t.aside; v.axes=look; upright(w,v,k,dt); lens(v); view_=v; seenOn_=-1;
         if(t.s>=S) {
             const bool stays=t.wide; on_=t.to; trip_={}; radius_=b.radius; far_=overview(b); ground_=sink_=0; overview_=!stays; if(!stays) spot_.distance=far_;
             if(then_) { const Spot at=*then_; then_.reset(); glide(w,at); }
@@ -947,7 +952,7 @@ private:
         air_=level_>0 ? w.height(on_,spot_.distance,spot_.tilt) : 1e30;
         if(const double a=gaze_*airy(air_);a!=0) { v.axes.y=rotate(look.y,look.x,a); v.axes.z=rotate(look.z,look.x,a); } else if(!sail_[0] || overview_) gaze_=0;
         if(left>0) { const Axes g=axes(slerp(Quat{},gapTurn_,left)), l=v.axes; v.axes={l.out(g.x),l.out(g.y),l.out(g.z)}; }
-        lens(v); view_=v;
+        lens(v); view_=v; seen_=b.axes; seenOn_=on_;
     }
     void lens(View& v) const { v.lens[0]=(have_[0]-.5)*2*shift_; v.lens[1]=(.5-have_[1])*2*shift_; }
 };
