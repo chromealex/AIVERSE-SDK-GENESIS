@@ -18,7 +18,8 @@ namespace aiverse::genesis::upright {
 enum class No { none, young, air };                                             // why nobody: too little time for a large brain, too little oxygen for one
 struct Hover { double downMps=0, wattKg=0; bool pays=false; };
 /// How far the forebears lived each life, 0..1; the strongest is 1. night goes along with any of them.
-struct Life { double run=0, climb=0, swim=0, dig=0, browse=0, fly=0, night=0; };
+/// hunt: how far they lived by large prey; it too goes along with any of them.
+struct Life { double run=0, climb=0, swim=0, dig=0, browse=0, fly=0, night=0, hunt=0; };
 struct Reason { std::string trait, reason; };
 /// Lengths are shares of the height for the body and of the head for the head, unless said otherwise. 0 where there is none of it.
 struct Shape {
@@ -27,7 +28,7 @@ struct Shape {
     double heightM=1.7, massKg=65, girth=1, head=.15, hip=.5, arm=.44, thick=.052, shoulder=1, pelvis=1, throat=1, neck=.02, belly=0, stoop=0, tail=0, toe=1, web=0, hand=1, foot=1;
     int fingers=4, arms=1, wings=0;                                                                                                             // arms, wings: pairs
     double dome=.35, back=.1, face=1, jaw=.8, chin=.5, brow=.2, muzzle=0, eye=.08, eyeX=.158, eyeY=-.02, aside=.2, lid=.48; int eyes=2, pupil=0;  // aside: how far to the side the eyes look; eyes: 2, 3 or 4; pupil: 0 wide, 1 bead, 2 bar, 3 slit
-    double lobes=0, ridge=0, skew=0; bool across=false;                                                                                         // the skull: flat lobes to the sides, a thin high crest, one side above the other
+    double lobes=0, ridge=0, skew=0; bool across=false; double stern=-.22, deep=0, fangs=0, black=0;                                                                                         // the skull: flat lobes to the sides, a thin high crest, one side above the other
     double nose=.5, broad=1, trunk=0, mouth=.11, low=-.292, smile=1, lips=.7, folds=.2;
     int ear=0; double ears=0, point=.6;                                                                                                         // 1 a leaf, 2 round, 3 a fin
     double mane=0, horns=0, curl=0, gills=0, hood=0, knobs=0;
@@ -103,10 +104,20 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
       if ((o.lobes>0 || (night>.6 && o.ear)) && own(0,1)<.45) { o.skew=(own(0,1)<.5 ? -1 : 1)*own(.45,1.); say("Одно ухо выше другого","как у сов: по разнице слышно, сверху звук или снизу"); }
       if (o.lobes>0 || o.ridge>0) { if (light>.25 && o.back<.55) { o.back=own(.55,.9); std::erase_if(o.why,[](const Reason& k) { return k.trait=="Длинный затылок"; }); say("Длинный затылок","при малой тяжести большой череп шее не в тягость"); } o.mane=o.horns=o.knobs=o.hood=0; std::erase_if(o.why,[](const Reason& k) { return k.trait=="Грива" || k.trait=="Короткие рога" || k.trait=="Два длинных рога" || k.trait=="Костяные бугры на темени" || k.trait=="Капюшон из собственной кожи"; }); if (o.lobes>0 && !o.ear) { o.ear=2; o.ears=own(.16,.30); o.point=.5; } else if (o.lobes>0) o.ears=std::min(o.ears,.34); } }
 
+    // ---- the forebears who lived by large prey: a face made to seize, and to stay unseen until then. Drawn apart from all the rest, so that the others keep their numbers
+    { std::uint64_t y=o.seed^0x4a77e5ull; y+=0x9e3779b97f4a7c15ull; std::uint64_t z=y; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; const double luck=.45+.90*double((z^z>>31)>>11)*0x1p-53;
+      const double h=l.hunt=o.trunk ? 0 : ramp(.72,.92,(.40+.60*std::max({night,.75*run,.55*swim}))*(1-.9*browse)*(1-fly)*luck), blind=h*ramp(.35,.85,night*dim), to=h; const auto mix=[](double a, double b, double t) { return a+(b-a)*t; };
+      if (h>.25) {
+        o.aside=mix(o.aside,.05,to); o.eyeX=mix(o.eyeX,.128,to); o.stern=mix(-.22,.95,to); o.deep=to; o.lid=mix(o.lid,.27,to); o.brow=std::max(o.brow,.35+.60*h); say("Глаза смотрят прямо вперёд","предки охотились: двумя глазами сразу виднее, сколько осталось до добычи"); say("Тяжёлые надбровья, глаза глубоко","добыча отбивается, и кость закрывает глаза от удара");
+        o.jaw=std::max(o.jaw,mix(o.jaw,.92,to)); o.mouth=std::max(o.mouth,mix(o.mouth,.122,to)); o.muzzle=std::max(o.muzzle,.42*h); o.chin=mix(o.chin,.85,to); o.folds=std::max(o.folds,.30+.45*h); o.smile=mix(o.smile,-1.3,to); say("Широкие челюсти","держат добычу крупнее себя; от мышц укуса по щекам идут складки и опущены углы рта"); o.fangs=h; o.lips=mix(o.lips,.35,to); say("Зубы на виду","длинным зубам тесно за губами");
+        o.girth*=1-.14*h; o.massKg*=(1-.14*h)*(1-.14*h); o.thick*=1-.08*h; o.belly*=1-h; say("Худое жилистое тело","к добыче подкрадываются часами, лишний вес шумит"); o.coat=o.mane=0; std::erase_if(o.why,[](const Reason& k) { return k.trait=="Короткая шерсть" || k.trait=="Грива" || k.trait=="Запас жира на животе" || k.trait=="Большие глаза"; });
+        if (blind>.3) { o.eye=std::max(.040,o.eye*(1-.36*blind)); o.pupil=3; std::erase_if(o.why,[](const Reason& k) { return k.trait=="Огромные тёмные глаза" || k.trait=="Узкие зрачки"; }); say("Глаза почти исчезли","в темноте добычу слышно и чуют раньше, чем видно"); }
+        o.black=h*std::max(.55,ramp(.3,.8,night)); say(o.black>.75 ? "Почти чёрная кожа" : "Кожа темнее обычного",night>.5 ? "светлого охотника добыча заметит и при звёздах" : uv>.4 ? "звезда жжёт, а в тени тёмного не видно" : "ждут в тени, и светлого там видно издалека"); } }
+
     // ---- the skin
-    o.dark=unit(.12+.80*uv+.10*wet-.25*dim); o.gloss=swim>.5 ? 1 : 0; o.plates=unit(std::max(dry,heavy)*(1-swim)+(cold>.5 ? .2 : 0)); o.veins=dim>.5 || o.ridge>0 ? 1 : 0; o.saddle=unit(.85*dry*uv+.25*uv*(1-wet)); o.pale=std::clamp(.28+.35*climb+.45*swim+.45*dry+.45*heavy+.45*fly-.05*browse,.2,.85);
+    o.dark=unit(.12+.80*uv+.10*wet-.25*dim); o.gloss=swim>.5 ? 1 : 0; o.plates=unit(std::max(dry,heavy)*(1-swim)+(cold>.5 ? .2 : 0)); if (o.black>.3) { o.gloss=std::max(o.gloss,1.1*o.black); o.plates*=1-.85*o.black; say("Блестящий гладкий покров",dense>.4 ? "в плотном воздухе шорох слышно далеко, а гладкая твёрдая кожа не шуршит" : "ни шерсти, ни складок: ничто не шуршит и не цепляется"); } o.veins=(dim>.5 || o.ridge>0 ? 1 : 0)*(1-.6*o.black); o.saddle=unit(.85*dry*uv+.25*uv*(1-wet)); o.pale=std::clamp(.28+.35*climb+.45*swim+.45*dry+.45*heavy+.45*fly-.05*browse,.2,.85);
     const double cover=std::max({climb,swim,fly,.8*heavy}); { const double k=roll(0,1); if (k<.35+.45*cover) { o.spots=roll(.55,.85); o.spot=roll(.016,.022)+.012*std::max(heavy,fly)+.008*swim; o.core=fly || heavy>.5 || roll(0,1)<.25 ? roll(.35,.55) : 0; } else if (k<.62+.3*browse) { o.bands=roll(.6,.85); say("Полосы на коже",browse>.5 ? "в роще высоких стволов они прячут силуэт" : "издали по ним узнают своих"); } if (browse>.7 && !o.bands) { o.bands=roll(.6,.8); o.spots=0; say("Полосы на коже","в роще высоких стволов они прячут силуэт"); } }
-    if (run>.5 && !o.plates) o.strokes=roll(.6,1); if (o.bands && roll(0,1)<.7) o.stripe=1; if (dry>.5 || roll(0,1)<.12) o.eyeband=roll(.7,1); if (swim>.5 || roll(0,1)<.2) o.bib=roll(.6,1); if (o.saddle>.4) say("Тёмная спина и светлый живот","солнце бьёт сверху"); if (dim>.5) say("Светлая кожа","ультрафиолета почти нет, прятаться от него незачем"); else if (o.gloss) say("Влажная гладкая кожа","дождя выпадает "+num(rain,0)+" мм в год");
+    if (run>.5 && !o.plates) o.strokes=roll(.6,1); if (o.bands && roll(0,1)<.7) o.stripe=1; if (dry>.5 || roll(0,1)<.12) o.eyeband=roll(.7,1); if (swim>.5 || roll(0,1)<.2) o.bib=roll(.6,1); if (o.saddle>.4) say("Тёмная спина и светлый живот","солнце бьёт сверху"); if (o.black>.3) {} else if (dim>.5) say("Светлая кожа","ультрафиолета почти нет, прятаться от него незачем"); else if (o.gloss) say("Влажная гладкая кожа","дождя выпадает "+num(rain,0)+" мм в год");
     o.blueBlood=(cold>.5 || o2<.13) && roll(0,1)<.7; if (o.blueBlood) say("Голубая кровь",cold>.5 ? "медь носит кислород на холоде лучше железа" : "медь удерживает кислород там, где его мало"); return o;
 }
 
