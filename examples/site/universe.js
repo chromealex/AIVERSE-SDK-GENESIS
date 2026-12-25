@@ -174,7 +174,8 @@ async function prepare() {
   // After that nothing is drawn behind the film any more: it has the card for itself till the dive.
   const built = async (n, most) => { const from = performance.now(); for (let k = 0; k < n && performance.now() - from < most;) { await wait(150); if (gone()) return; k = view.state().share >= .97 && !view.building ? k + 1 : 0; } };
   // Where the way down is over, or the film has waited in vain and gone on without it, the rest alone is made ready.
-  const past = () => s > C.DIVE + C.LONG - 3 || mine.late || mine.anew; view.aside(3); for (const t of [10, STAY - 2]) { if (past()) break; stand(t); await built(8, 15000); if (gone()) return; }
+  // On a phone the glade, the animal of the step and the sky of the fall do not fit into the page together: the way down comes first, the two others behind the film, once the ground of the glade has been given back.
+  const light = view.lean, past = () => s > C.DIVE + C.LONG - 3 || mine.late || mine.anew; view.aside(3); for (const t of light ? [10] : [10, STAY - 2]) { if (past()) break; stand(t); await built(8, 15000); if (gone()) return; }
   // The step before the camera: the ground there, then the animal itself once, further along the trail, so that no print of it lies in the picture before its time.
   // Where most of the time has gone by with the rest it is made ready later: behind the film, between coming up again and the fall.
   const strides = async stop => {
@@ -182,12 +183,13 @@ async function prepare() {
     for (const from = performance.now(); performance.now() - from < 12000;) { at(TREAD.land, 14); await wait(100); if (stop()) return; const m = view.marching(); if (!m || m.land < -1.2) break; }
     if (stop !== gone) mine.steps = true;      // once it has walked it can be shown; behind the film there is no time for more
     await built(3, 6000); if (stop()) return; at(0); await built(8, 15000); if (!stop()) mine.steps = true; };
-  if (past() || !playing || C.DIVE - s > 45) { await strides(gone); if (gone()) return; }
-  if (!past()) { stand(10); await built(8, 15000); if (gone()) return; }
-  view.aside(1); for (const t of [9.8, 9.4, 9, 8.5, 7.9, 7.3, 6.6, 5.9, 5.2, 4.4, 3.6, 2.6, 1.6, .6, -.6, LEAVES]) { if (past()) break; stand(t); await still(3, 6000); if (gone()) return; }
-  await overture(mine, built); if (gone()) return; mine.ready = true; if (!mine.seen) view.aside(0); if (mine.steps) return;
+  if (past() || !light && (!playing || C.DIVE - s > 45)) { await strides(gone); if (gone()) return; }
+  if (!past() && !light) { stand(10); await built(8, 15000); if (gone()) return; }
+  view.aside(1); for (const t of light ? [9.4, 8.5, 7.3, 5.9, 4.4, 2.6, .6, LEAVES] : [9.8, 9.4, 9, 8.5, 7.9, 7.3, 6.6, 5.9, 5.2, 4.4, 3.6, 2.6, 1.6, .6, -.6, LEAVES]) { if (past()) break; stand(t); await still(3, 6000); if (gone()) return; }
+  if (!light || past()) { await overture(mine, built); if (gone()) return; mine.sky = true; } else { omen(1); view.omen(null); }      // its program alone takes no room
+  mine.ready = true; if (!mine.seen) view.aside(0); if (mine.steps) return;
   const free = () => !mine.seen && !mine.melts && dives() > BACK + 1.6 && s < C.EYES - LEADS - .3; while (!free()) { await wait(200); if (gone()) return; }
-  view.aside(3); await strides(() => gone() || !free()); if (gone()) return; if (!mine.steps && !mine.shot) view.march(null); if (!mine.seen) view.aside(1);
+  view.aside(3); await strides(() => gone() || !free()); if (gone()) return; if (!mine.steps && !mine.shot) view.march(null); if (!mine.sky && free()) await overture(mine, built, () => !free()); if (!mine.seen) view.aside(1);
 }
 /// The same way to the Saturn, Uranus and Neptune of today: one flight each through the clouds, at Saturn on through the rings (cosmos.js, GIANTS). All three are asked for before, the last one first, each where the film comes by: the rings from the height where
 /// all sizes of the stones are asked for, the clouds from within. One visit for the three, for there are only seconds between them.
@@ -256,10 +258,10 @@ function beside(v, t) {
 /// The seconds of the visit, and whether the scene shows it then.
 const dives = () => s - C.DIVE - C.CLOUD[0], diving = () => dives() > LEAVES && dives() < BACK;
 // ---- the dinosaurs on a phone: a video ----------------------------------------------------------------------------------
-// The page of an iPhone does not hold the glade, so a phone that does not go down shows these seconds as a video, taken from the same scene picture by picture (tools/site/reel.js). The film keeps the clock: the video
+// Kept in reserve and not shown by itself: with ?dive=0 a phone shows these seconds as a video, taken from the same scene picture by picture (tools/site/reel.js), if the site has it. The live glade can be turned by hand, the video cannot. The film keeps the clock: the video
 // follows it, stands and is wound with it. The picture is laid over all of the screen and cut at its edges: an upright film stands further off the narrower the screen is, so the Earth has the size of the live one there.
 /// [the second of the film a part begins, how long it is, where it lies in the video, seconds of the melting]. The first picture and the last are the whole Earth, as in beside().
-const PER = 30, REELS = (a => [[C.DIVE + .16, a / PER, 0, 1.4], [C.EYES, Math.floor((C.EYED - .05) * PER) / PER, a / PER, .6]])(Math.floor((C.LONG - .43) * PER)), reels = () => view.lean && !DIVES() && !calm, shape = () => el.clientHeight > el.clientWidth ? 'tall' : 'wide';
+const PER = 30, REELS = (a => [[C.DIVE + .16, a / PER, 0, 1.4], [C.EYES, Math.floor((C.EYED - .05) * PER) / PER, a / PER, .6]])(Math.floor((C.LONG - .43) * PER)), reels = () => view.lean && !DIVES() && !calm && /[?&]dive=0\b/.test(location.search), shape = () => el.clientHeight > el.clientWidth ? 'tall' : 'wide';
 async function project() {
   const f = document.createElement('video'), mine = visit = { kind: 'reel', ready: false, was: {}, film: f, shape: shape(), part: -1, free: 0 }; f.className = 'reel'; f.muted = f.playsInline = true; f.preload = 'auto'; f.disableRemotePlayback = true; for (const n of ['muted', 'playsinline', 'aria-hidden']) f.setAttribute(n, n === 'aria-hidden');
   f.addEventListener('error', () => { mine.never = true; }); f.src = `universe-reel/${mine.shape}.mp4`; el.prepend(f);
@@ -320,7 +322,7 @@ function omen(t) {
   const T = -145 + (145 - 43) * t / FLARE, q = C.sighted(Math.min(T, -1)); return view.omen({ body: 'earth', toward: q.toward, ago: t - FLARE, azimuth: q.azimuth, high: q.high, wide: T < -38 ? 1.5 + 1.2 * clamp(t / FLARE, 0, 1) : 0, clock: t });
 }
 /// Everything of it that is drawn for the first time, while the place is made ready: the view to the south, the animals in all their points, the sky.
-async function overture(v, built) { if (visit !== v || !await view.drove('triceratops').catch(() => false) || visit !== v) return; view.aside(3); for (const t of [1, FLARE + 6]) { played(v, C.TROD + t); await built(6, 15000); if (visit !== v) return; } forgo(v); view.aside(1); }
+async function overture(v, built, stop = () => false) { if (visit !== v || !await view.drove('triceratops').catch(() => false) || visit !== v) return; view.aside(3); for (const t of [1, FLARE + 6]) { played(v, C.TROD + t); await built(6, 15000); if (visit !== v || v.seen) return; if (stop()) break; } forgo(v); view.aside(1); }
 /// t: seconds of the whole part.
 function played(v, t) { const u = t - C.TROD; view.ride(v.shot ? tread(v, t) : watch(u)); lowers(); if (v.seen) assure(); view.drove('triceratops', herd(u)); omen(u); }
 function forgo(v) { v.eyes = false; if (v.stands) view.halt(v.stands = false); lower(false); if (v.shot) view.march(null); v.shot = ''; view.omen(null); view.drove('triceratops', []); }
@@ -451,7 +453,7 @@ function play(on, told_) { if (on && !told_ && (s >= C.END - .01 || s < .05)) re
 let before = false; async function preface() {
   if (before) return; before = true; const me = opening, c = window.GENESIS_PREFACE && window.GENESIS_PREFACE(); play(false); seek(0);
   try { while (c && !c.read) { await wait(60); if (me !== opening || c.off) return; } if (c) c.hush(); await voice.ready(); await wait(calm ? 0 : 700); if (me !== opening) { if (c) c.drop(); return; } if (c) c.lift(calm ? 0 : 500); play(true, true); $('.run').focus({ preventScroll: true }); } finally { before = false; } }
-function seek(to) { sought = performance.now(); s = clamp(to, 0, C.END); if (visit) { visit.held = visit.late = 0; visit.wound = true; } wrote = 0; homeward(); }
+function seek(to) { sought = performance.now(); s = clamp(to, 0, C.END); if (view.lean && visit && !visit.kind && !visit.steps && s > C.EYES - LEADS && s < C.EYES + C.TROD) part(true); /* the step is not ready on a phone yet: the place is made ready anew, with it */ if (visit) { visit.held = visit.late = 0; visit.wound = true; } wrote = 0; homeward(); }
 function homeward() { if (!hand.on) return; hand.on = false; hand.turn = ((hand.turn + 180) % 360 + 360) % 360 - 180; if (view) view.roam(); }
 
 // ---- the hand: that of a video ----------------------------------------------------------------------------------------
