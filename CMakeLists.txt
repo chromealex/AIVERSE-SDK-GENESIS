@@ -1056,6 +1056,9 @@ add_test(NAME world_clinkers COMMAND world_clinkers)
 add_executable(world_nation examples/world/nation_check.cpp)
 target_include_directories(world_nation PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME world_nation COMMAND world_nation)
+# Collectors round a star, up to a Dyson sphere: what they give and cost, how they grow, what the planets see (src/StarSwarm.h).
+add_executable(star_swarm tests/StarSwarm.cpp)
+add_test(NAME star_swarm COMMAND star_swarm)
 # The camp on Edmunds and the life that spreads from it (docs/film-planets.md).
 add_executable(world_settlement examples/world/settlement_check.cpp)
 target_include_directories(world_settlement PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
