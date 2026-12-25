@@ -1,7 +1,7 @@
 #pragma once
 // How a building sits in the ground: nobody's wall ends in a straight line on a level floor. Soil thrown out by the builders lies in a ragged bank against the wall, slides
 // from it, is trodden flat at the doors; the wall itself runs out in lumps where it was laid wet; stones and what broke off lie round it, many and small close by, few and
-// large farther off. For any building on any ground (moon bases: MoonBase.h; houses: Abodes.h). Out of the form alone, in its own axes, so one mesh serves all that share
+// large farther off. For any building on any ground (houses: Abodes.h). Out of the form alone, in its own axes, so one mesh serves all that share
 // the form: the bank goes down `dip` below its floor and the ground cuts it where it will. Metres, x and y along the ground, z up from the floor. No renderer.
 //
 //   auto feet=footing::contours(points,triangles,at,.12);       // the section of a mesh just over the ground: any number of closed walls, posts, roots

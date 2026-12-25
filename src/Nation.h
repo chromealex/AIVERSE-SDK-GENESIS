@@ -61,10 +61,11 @@ inline constexpr std::array<const char*,4> kGlowNames{"ember","living","mirror",
 /// Does a load need a way made for it on the ground? If not, Link::path is the straight line and nothing is to be drawn under it.
 inline bool onGround(Carry c) { return c!=Carry::Gliders && c!=Carry::Burrows && c!=Carry::Floats; }
 
+// GIVEN(eras): the words of every step of every way, and how they live at it (kLife); to be told from what has happened to them.
 /// The steps of every way in words.
 inline constexpr Said kSteps[6][kEras]{
     {{"Кочевье с углями","Wanderers with embers"},{"Сады на тёплых склонах","Gardens on warm slopes"},{"Дома, отлитые из грунта","Houses poured from the ground"},{"Чужая сила вместо своей","A force not their own"},{"Разговор светом","Speech by light"},{"Литой корабль уходит в небо","A cast ship leaves the ground"},{"Раковина на орбите","A shell in orbit"},{"Высадка на спутник","Landing on a moon"},{"Корабли между мирами","Ships between worlds"},{"Планета, отлитая в один город","One city poured over a world"}},
-    {{"Стая без огня","A band without fire"},{"Прирученная живая корка","Tamed living mats"},{"Выращенные дома","Houses that are grown"},{"Живые машины","Living machines"},{"Города говорят корнями","Towns that speak by roots"},{"Выращенный корабль уходит в небо","A grown ship leaves the ground"},{"Живой сад на орбите","A living garden in orbit"},{"Семена на спутнике","Seeds on a moon"},{"Живые корабли между мирами","Living ships between worlds"},{"Планета, выросшая в один город","One city grown over a world"}},
+    {{"Стая без огня","A band without fire"},{"Прирученная роща","A tamed grove"},{"Выращенные дома","Houses that are grown"},{"Живые машины","Living machines"},{"Города говорят корнями","Towns that speak by roots"},{"Выращенный корабль уходит в небо","A grown ship leaves the ground"},{"Живой сад на орбите","A living garden in orbit"},{"Семена на спутнике","Seeds on a moon"},{"Живые корабли между мирами","Living ships between worlds"},{"Планета, выросшая в один город","One city grown over a world"}},
     {{"Скитальцы на верёвках","Wanderers on ropes"},{"Гнёзда над садами","Nests over gardens"},{"Дома на нитях","Houses on threads"},{"Нити тянут грузы","Threads that pull loads"},{"Дрожь нитей от города к городу","Threads that carry word"},{"Корабль уходит с высокой нити","A ship leaves from a high thread"},{"Паутина на орбите","A web in orbit"},{"Нити на спутнике","Threads on a moon"},{"Парусные корабли между мирами","Sailing ships between worlds"},{"Планета в одной паутине","A world in one web"}},
     {{"Кочевье по льду","Wanderers on the ice"},{"Сады у тёплых трещин","Gardens by warm cracks"},{"Дома, выдутые изо льда","Houses blown from ice"},{"Жар из-подо льда","Heat from under the ice"},{"Свет бежит по льду","Light that runs in ice"},{"Паровой корабль уходит в небо","A ship of steam leaves the ground"},{"Ледяная линза на орбите","A lens of ice in orbit"},{"Лёд на спутнике","Ice on a moon"},{"Корабли во льду между мирами","Ships in ice between worlds"},{"Планета под сводами изо льда","A world under vaults of ice"}},
     {{"Кочевье от тени к тени","From shade to shade"},{"Сады на дне колодцев","Gardens down in wells"},{"Города в скале","Towns inside the rock"},{"Дыхание недр","The breath of the depths"},{"Стук сквозь камень","Word knocked through rock"},{"Корабль уходит из шахты","A ship leaves its shaft"},{"Полый камень на орбите","A hollow stone in orbit"},{"Норы на спутнике","Burrows on a moon"},{"Каменные корабли между мирами","Ships of stone between worlds"},{"Планета из залов и шахт","A world of halls and shafts"}},
@@ -81,17 +82,17 @@ inline constexpr Said kLife[6][kEras]{
      {"На спутнике отливают первые дома из его же грунта, и туда ходят грузы. В городах строят площадки для кораблей.","The first houses on the moon are poured of its own ground and cargo goes there. Towns build pads of their own."},
      {"Корабли ходят к другим планетам. Над городами стоят башни для них, главным занятием становится обмен.","Ships go to other planets. Towers for them stand over the towns and trade is the main work."},
      {"Города срослись, под отливками почти вся суша. Пищу растят в ярусах под искусственным светом, лишнее тепло уравновешивает заслон от звезды.","The towns have grown together and castings cover nearly all dry land. Food grows on tiers under lamps; a shade before the star makes up for the heat."}},
-    {{"Стая живёт без огня и знает каждое растение вокруг: что кормит, что лечит, что склеивает.","A band lives without fire and knows every plant around: which feeds, which heals, which glues."},
-     {"Приручили то, что растёт вокруг: оно кормит и укрывает. Поселение закручивается вокруг самой старой живой кочки.","They have tamed what grows around: it feeds and shelters them. The village winds round the oldest living mound."},
-     {"Дома не строят, а выращивают: живую ткань слой за слоем наращивают на каркас. Живые дома сами светятся ночью.","Houses are not built but grown: living tissue is laid over a frame layer by layer. They shine by themselves at night."},
-     {"Выведены живые машины: одни поднимают и носят грузы, другие качают воду и сок. Город становится одним большим садом.","Living machines lift and carry loads and pump water and sap. The town becomes one great garden."},
+    {{"Стая живёт без огня, под листвой, и знает каждое растение вокруг.","A band lives without fire under the leaves and knows every plant around."},
+     {"Приручили рощу: она кормит и укрывает. Поселение закручивается вокруг старого дерева.","They have tamed a grove that feeds and shelters them. The village winds round an old tree."},
+     {"Дома не строят, а выращивают: семя за несколько лет становится стенами. Живые дома сами светятся ночью.","Houses are not built but grown: a seed becomes walls in some years. They shine by themselves at night."},
+     {"Выведены живые машины: одни носят грузы, другие качают воду и сок. Город становится одним большим садом.","Living machines carry loads and pump water and sap. The town becomes one great garden."},
      {"Корни соединяют города, и слово идёт по ним через всю планету. Дома вырастают в высокие стволы.","Roots join the towns and carry word round the planet. Houses grow into tall stems."},
      {"Корабль выращивают целиком. Живой пузырь поднимает его над облаками, а дальше его толкает свет, который собирает целая роща.","A ship is grown whole. A living bubble lifts it over the clouds, and from there it is driven by light that a whole grove gathers."},
      {"На орбите цветёт живой сад, в нём живут и работают. Он сам делает воздух.","A living garden blooms in orbit where they live and work. It makes its own air."},
      {"На спутнике взошли первые семена: коконы с воздухом внутри. К ним ходят грузы.","The first seeds have come up on the moon: cocoons with air inside. Cargo goes to them."},
      {"Живые корабли уходят к другим планетам и в дороге растут. Между мирами меняются семенами.","Living ships go to other planets and grow on the way. Worlds trade in seeds."},
-     {"Рощи-города сомкнулись, живая ткань укрыла почти всю сушу. Дикая природа осталась островками, а лишнее тепло уравновешивает заслон от звезды.","The groves have closed and living tissue covers nearly all dry land. The old wild land is left in islands; a shade before the star makes up for the heat."}},
-    {{"Живут на скалах, ходят по верёвкам: при слабой тяжести высота не страшна.","They live on cliffs and walk on ropes: where weight is small, height is no danger."},
+     {"Рощи-города сомкнулись, живая ткань укрыла почти всю сушу. Прежний дикий лес остался островками, а лишнее тепло уравновешивает заслон от звезды.","The groves have closed and living tissue covers nearly all dry land. The old wild wood is left in islands; a shade before the star makes up for the heat."}},
+    {{"Живут на скалах и деревьях, ходят по верёвкам: при слабой тяжести высота не страшна.","They live on cliffs and trees and walk on ropes: where weight is small, height is no danger."},
      {"Гнёзда висят над садами. Под ними первые запасы, между гнёздами натянуты тропы.","Nests hang over gardens, with first stores below and ropeways between them."},
      {"Из прочной нити ткут целые дома и подвешивают их рядами. Город ложится паутиной.","Whole houses are woven of strong thread and hung in rows. The town lies like a web."},
      {"Ветер тянет нити, а нити тянут грузы. Дома поднимаются выше, у города появляются прядильни.","Wind pulls the threads and the threads pull loads. Houses hang higher and spinning halls appear."},
@@ -131,8 +132,10 @@ inline constexpr Said kLife[6][kEras]{
      {"На спутнике заложен первый риф из его пыли и привезённой воды.","The first reef is laid on the moon from its dust and water brought along."},
      {"Корабли несут море внутри: вода защищает от излучения.","Ships carry a sea inside: the water keeps radiation out."},
      {"Риф покрыл почти всю сушу и отмели. Открытое море берегут: оно уносит тепло города.","The reef covers nearly all dry land and the shallows. The open sea is spared: it carries off the heat of the city."}}};
+// GIVEN(crafts): ready stuffs of houses; to come out of the ground and the living.
 enum class Material : std::uint8_t { Hide, Wood, Clay, Stone, Ice, Metal, Melt, Living, Thread, Shell };      // from Melt on: what the crafts Cast, Grown, Spun and Reef make; Metal is used no more
 
+// GIVEN(works): ready kinds of buildings; to come out of what has to be done in a town.
 /// What a piece of land is for, whatever it looks like: a Field feeds, a Smithy makes the stuff of the craft, a Factory makes much of it, Power is where the force
 /// comes from, a Mast is where word goes out, a Mill makes food last, the Hearth is the heart of a town, with or without fire. From Lander on: only on a moon (body>0).
 enum class Kind : std::uint8_t { Hearth, Home, Store, Field, Pen, Well, Workshop, Smithy, Hall, Market, Mill, Factory, Power, Mast, Pad, Yard, Dock, Shrine, Tower,
@@ -268,15 +271,16 @@ inline V beltFor(const Land& land, const std::vector<V>& towns) {
     V best{0,0,0}; double least=1e9; for (int j=-2;j<=2;++j) for (int i=0;i<360;++i) { const double a=i*kPi/180, y=dmath::sin(j*.45*kBelt*kPi/180), q=std::sqrt(1-y*y); const V d{q*dmath::cos(a),y,q*dmath::sin(a)}; double near=1e9; for (V t:towns) near=std::min(near,length(t-d)); if (near<least && land.high(d,kRough)>land.sea+5) { least=near; best=d; } }
     return best;
 }
+// GIVEN(people-numbers): how many live in one town in each era, set by the Earth; to come out of food, carrying and work.
 /// People of one town that its land can feed.
 inline double room(const Site& s, Era e, double massKg, double feeds=1) {
     static constexpr double most[kEras]{130,900,16000,260000,1.6e6,2.4e6,3e6,3.4e6,3.8e6,4.5e6}; return std::max(30.,most[int(e)]*(.12+.88*s.food)*(e==Era::Whole ? 1 : feeds)*power(66/std::max(massKg,10.),.6)*(int(e)>=2 && s.harbour ? 1.4 : 1));
 }
 /// The way of a people: what its body and its planet offer most of. Numbers of taste, but each follows from something one can see on the planet.
 /// The places they live at say how warm, icy, rocky and near the shore it is there; the rest is the planet's.
-inline Craftwork choose(const Land& land, const kindred::Traits& folk, const std::vector<Site>& sites) {
-    Ground g=land.ground; double ice=0, rock=0, shore=0, trees=0, all=0; for (std::size_t i=0;i<sites.size() && i<40;++i) { const auto& q=sites[i]; const double w=q.score+1e-6; ice+=w*q.stock.ice; rock+=w*q.stock.stone; trees+=w*std::max(0.,q.stock.wood-.15); shore+=w*q.harbour; all+=w; }
-    g.ice=ice/all; g.rock=rock/all; g.shore=shore/all; g.trees=std::max(g.trees,trees/all); g.mats=land.mats; g.gravityG=land.gravityG; g.radius=land.radius; g.ageGyr=land.ageGyr; g.airPa=land.airPa; g.oxygenPermille=land.oxygenPermille; g.rainMm=land.rainMm; g.dayHours=land.dayHours; g.moons=land.moons; g.warmC=folk.warmC; g.ember=folk.fire; g.bodyKg=folk.massKg; return craftwork(g);
+inline Craftwork choose(const Land& land, const kindred::Traits& folk, const std::vector<Site>& sites, double landShare) {
+    Ground g=land.ground; g.seed=land.seed; g.sea=1-landShare; double warm=0, ice=0, rock=0, shore=0, trees=0, all=0; for (std::size_t i=0;i<sites.size() && i<40;++i) { const auto& q=sites[i]; const double w=q.score+1e-6; warm+=w*q.warm; ice+=w*q.stock.ice; rock+=w*q.stock.stone; trees+=w*std::max(0.,q.stock.wood-.15); shore+=w*q.harbour; all+=w; }
+    g.homeC=warm/all; g.ice=ice/all; g.rock=rock/all; g.shore=shore/all; g.trees=std::max(g.trees,trees/all); g.mats=land.mats; g.gravityG=land.gravityG; g.radius=land.radius; g.ageGyr=land.ageGyr; g.airPa=land.airPa; g.oxygenPermille=land.oxygenPermille; g.rainMm=land.rainMm; g.dayHours=land.dayHours; g.moons=land.moons; g.warmC=folk.warmC; g.ember=folk.fire; g.bodyKg=folk.massKg; return craftwork(g);
 }
 inline constexpr Material kStuff[6]{Material::Melt,Material::Living,Material::Thread,Material::Ice,Material::Stone,Material::Shell};
 /// Storeys over and under the ground for one that would have n: thin where weight is small, down where the way leads into the rock.
@@ -307,13 +311,15 @@ inline History history(const Land& ground, const kindred::Traits& folk, double t
     if (all.empty()) { h.stalled=Stall::Barren; return h; }
     { const V c=std::max_element(all.begin(),all.end(),[](const Site& a, const Site& b) { return a.score<b.score; })->asked; for (int i=1;i<48;++i) { const double r=14000*std::sqrt(double(i)), a=i*2.399963229728653; look(over(c,R,r*dmath::cos(a),r*dmath::sin(a))); }
       std::stable_sort(all.begin(),all.end(),[](const Site& a, const Site& b) { return a.score>b.score; }); if (all.size()>220) all.resize(220); }
-    h.work=choose(land,folk,all); h.ways=h.work.ways; h.rises=!land.rises || land.rises(h.ways.craft); h.sites=std::move(all); h.any=true; h.radius=R; std::vector<V> dry; { constexpr int n=1200; for (int i=0;i<n;++i) { const double y=1-(2*i+1.)/n, q=std::sqrt(1-y*y), a=i*2.399963229728653; const V d{q*dmath::cos(a),y,q*dmath::sin(a)}; if (land.high(d,kRough)>land.sea) dry.push_back(d); } h.landShare=double(dry.size())/n; }
+    std::vector<V> dry; { constexpr int n=1200; for (int i=0;i<n;++i) { const double y=1-(2*i+1.)/n, q=std::sqrt(1-y*y), a=i*2.399963229728653; const V d{q*dmath::cos(a),y,q*dmath::sin(a)}; if (land.high(d,kRough)>land.sea) dry.push_back(d); } h.landShare=double(dry.size())/n; }
+    h.work=choose(land,folk,all,h.landShare); h.ways=h.work.ways; h.rises=!land.rises || land.rises(h.ways.craft); h.sites=std::move(all); h.any=true; h.radius=R; 
 
     // The clock runs from the first camp. Unless told how old they are, today is when they know enough for a city or for more, as the seed has it: a people
     // that is few learns slower and is older. At the end the clock is set back so that today is year 0.
     constexpr double kLongest=24000, kAhead=3000; double now=today>0 ? kStep*std::floor(today/kStep) : kNever; const double goal=3.8+1.5*chance(s0,5); h.from=0; h.to=today>0 ? now+kAhead : kLongest+kAhead;
     std::vector<int> held(h.sites.size(),-1); std::vector<double> rest(h.sites.size(),-kNever); const auto found=[&](int site, double year, double people) { Life l; l.id=std::uint32_t(h.lives.size()+1); l.site=site; l.founded=year; l.people={float(people)}; held[std::size_t(site)]=int(h.lives.size()); h.lives.push_back(std::move(l)); };
     found(0,h.from,double(std::clamp(folk.band,8,40))); h.since[0]=h.from;
+    // GIVEN(people-numbers): what has to be known for each era, the share of town people, growth and reach by era, set by the Earth; to come out of births, food, learning and carrying.
     static constexpr double ask[kEras]{0,1,2.2,3.6,3.95,4.35,4.45,4.6,4.95,7.4}, urban[kEras]{1,.7,.25,.2,.35,.45,.5,.5,.5,.5}, grow[kEras]{.006,.010,.011,.016,.018,.014,.012,.012,.012,.012}, reach[kEras]{1.4e5,2e5,6e5,3e6,1e8,1e8,1e8,1e8,1e8,1e8};
     std::vector<signed char> walk(h.sites.size()*h.sites.size(),-1); const auto onFoot=[&](std::size_t a, std::size_t b) { auto& q=walk[a*h.sites.size()+b]; if (q<0) walk[b*h.sites.size()+a]=q=byLand(land,h.sites[a].dir,h.sites[b].dir); return q>0; };
     const double quick=16/std::clamp(folk.grownYears,4.,60.); double know=0, feeds=0; int e=0; for (const auto& q:h.sites) feeds=std::max(feeds,q.food);
@@ -393,6 +399,7 @@ inline Whole whole(const History& h, double year) {
     const double start=std::max(h.before,1e6), p=o.most/(1+(o.most/start-1)*dmath::exp(-.012*(year-o.since))), full=p/o.most; o.population=p; o.built=.92*std::sqrt(full); o.sea=(h.ways.craft==Craft::Reef ? .25 : h.ways.craft==Craft::Spun ? .06 : .03)*full;
     o.perKm2=p/(o.landKm2*o.built); o.heatW=p*o.wattsEach; o.shade=shade*full; o.fields=p*eats/.5/(o.landKm2*1e6); o.flying=p*(onGround(h.ways.carry) || h.ways.carry==Carry::Burrows ? .0008 : .002); o.orbitsPerDay=p*2e-7; return o;      // open fields give half a watt of food on a square metre
 }
+// GIVEN(people-numbers): watts a head by era, set by the Earth; to come out of what they do and what pays.
 /// Watts a head: a body, then what moves for it. Each step adds up slowly over some generations.
 inline double watts(const History& h, double year) {
     static constexpr double each[kEras]{0,60,350,1600,2800,3300,3600,3900,4600,0}; double w=100*h.folk.foodKgDay/1.7; const double whole_=h.since[int(Era::Whole)];
@@ -483,6 +490,7 @@ inline Layout layout(const History& h, const Land& land, const Life& l, double s
 /// 31 bits: the town, the place in it (lots, from 200 fields, 510 the pier, 511 the fire, from 512 districts), how often it was built on.
 inline std::uint32_t numbered(std::uint32_t town, int slot, int times) { return (town&1023u)<<21 | (std::uint32_t(slot)&1023u)<<11 | (std::uint32_t(times)&2047u); }
 struct Rule { Kind kind; Era from, to; double least, each; int most; double width, depth; int jobs; double years; };
+// GIVEN(works): which buildings, from which era, one for how many people; to come out of what has to be done in a town.
 /// What a place needs besides houses: from which era to which, from how many people on, one for so many, no more than so many plots.
 inline constexpr Rule kRules[]{
     {Kind::Store,Era::Wander,Era::Whole,18,70,8,4.5,4.5,1,45},{Kind::Workshop,Era::Wander,Era::Whole,30,90,8,6,5.5,4,60},{Kind::Shrine,Era::Wander,Era::Whole,45,2500,2,5,5,1,300},{Kind::Pen,Era::Rooted,Era::Driven,20,80,8,9,8,2,40},{Kind::Well,Era::Rooted,Era::Driven,35,220,4,2.4,2.4,0,150},

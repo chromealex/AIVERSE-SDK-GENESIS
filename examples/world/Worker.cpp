@@ -8,6 +8,7 @@
 #include "FaunaPlace.h"
 #include "../planet/Marsh.h"
 #include "../planet/Shoal.h"
+#include "../planet/Stoneworks.h"
 #include "../planet/Fires.h"
 #include "../planet/Graded.h"
 #include "../planet/Heights.h"
@@ -26,6 +27,7 @@
 #include "Made.h"
 #include "SeaMade.h"
 #include "Meadow.h"
+#include "NationLand.h"
 #include "MossBed.h"
 #include "../planet/Felled.h"
 #include "GasGrow.h"
@@ -79,6 +81,7 @@ constexpr Grow kGrow[]{
     {"grass",world::Meadow::grow},
     {"moss",world::MossBed::grow},
     {"fallen",planet::felled::grow},
+    {"stoneworks",planet::stones::grow},
     {"vents",world::growVentTile},
     {"inside",world::growTape},
     {"smokes",world::growTape},
@@ -180,6 +183,15 @@ EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_imagined(const planet::Imagined* 
     return which==0 ? reinterpret_cast<const std::uint8_t*>(o->globe.data()) : which==1 ? o->relief.data() : which==2 ? o->life.data() : which==3 ? o->ground.data() : o->clouds.data();
 }
 EMSCRIPTEN_KEEPALIVE int world_imagined_size(const planet::Imagined* o, int which) { return int(which==0 ? o->globe.size() : which==1 ? o->relief.size() : which==2 ? o->life.size() : which==3 ? o->ground.size() : o->clouds.size()); }
+/// The history of the people of a planet of these numbers with `moons` moons: nationTold() of NationLand.h, some ten seconds of work; {"no": word} where there is none, known at once
+/// (kindred::No, "beasts": no beasts at all, "place": no ground for a camp). The text is good until the next call.
+EMSCRIPTEN_KEEPALIVE const char* world_nation(const char* json, int length, int moons) {
+    static std::string text; static constexpr const char* why[]{"place","young","never","limbs","taken"}; const std::string_view numbers(json,std::size_t(length)); const planet::Json n(numbers); made::B::Input in;
+    if (!made::read(n,in)) return "{\"no\":\"beasts\"}";
+    const auto folk=aiverse::genesis::kindred::look(in.planet,in.seed,in.starK,n.number("make.ageGyr",4.57),in.folk || in.small);
+    if (folk.present) text=genesis::world::allTold(genesis::world::peopled(numbers,moons)); else text.clear();
+    if (text.empty()) text=std::string("{\"no\":\"")+why[std::size_t(folk.no)]+"\"}"; return text.c_str();
+}
 EMSCRIPTEN_KEEPALIVE void world_imagined_drop(planet::Imagined* o) { delete o; }
 /// The kinds of the planet that was asked about last: a second for the whole list, and its bodies are asked for one after another.
 const made::List* listed(const char* json, int length) {
@@ -348,10 +360,10 @@ EMSCRIPTEN_KEEPALIVE const char* world_vistas(int body, int count) {
 }
 /// A settlement of the people of an invented planet (Township.h) by its numbers, the index-th by people in that year. The history of its people takes seconds and is kept.
 /// Returns the bytes at world_township_bytes(); 0: nobody lives there then.
-EMSCRIPTEN_KEEPALIVE int world_township(int body, const char* json, int length, int moons, int index, double year) {
+EMSCRIPTEN_KEEPALIVE int world_township(int body, const char* json, int length, int moons, int index, double year, int way) {
     static std::unique_ptr<world::Townships> kept; static int of=-1; const std::string text(json,std::size_t(length)); township.clear();
     if (!kept || of!=body || kept->text!=text) { kept.reset(); of=body; kept=std::make_unique<world::Townships>(*bodies[std::size_t(body)],text,moons); townships=&kept; }
-    world::Township t; works.clear(); if (kept->of(index,year,t)) { township=t.packed(); const auto* w=reinterpret_cast<const std::uint8_t*>(t.works.data()); works.assign(w,w+t.works.size()*sizeof(planet::Work)); } return int(township.size());
+    world::Township t; works.clear(); if (kept->of(index,year,t,way)) { township=t.packed(); const auto* w=reinterpret_cast<const std::uint8_t*>(t.works.data()); works.assign(w,w+t.works.size()*sizeof(planet::Work)); } return int(township.size());
 }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_township_bytes() { return township.data(); }
 /// What that settlement has dug and heaped (planet/Delve.h), for world_dig() of every worker.
