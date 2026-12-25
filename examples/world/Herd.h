@@ -275,7 +275,7 @@ private:
         gfx::BufferHandle vb, ib, farVb, farIb; gfx::TextureHandle tex[3], small[3];      // the fine part comes and goes, the light one stays while anybody is near
         bool light=false, close=false; double unseen=0, asked=0;
         int finest() const { return vb.valid() ? 0 : kFine; }
-        Level levels[kCopies]; Tread::Rig rig; Moves moves; std::vector<int> neck, nose, tail, ears; Tail swing; std::vector<std::vector<int>> stalks; float3 across{0,0,1}; int head=-1, walk=-1, fly=-1, glide=-1, idle=-1, work=-1;
+        Level levels[kCopies]; Tread::Rig rig; Moves moves; std::vector<int> neck, nose, tail, ears; Tail swing; std::vector<std::vector<int>> stalks; float3 across{0,0,1}; int head=-1, walk=-1, fly=-1, glide=-1, idle=-1, work=-1; int busy[5]{-1,-1,-1,-1,-1}; int trade(Deed d) const { return d>=Deed::Carry ? busy[int(d)-int(Deed::Carry)] : -1; }
         std::vector<mat4> beats[kDeeds][kBeats];     // bones of the smallest copy, made once for every deed
         bool dressed() const { return small[0].valid() && small[1].valid() && small[2].valid(); }
         Hide hide; bool combed=false;      // combed: the colours of the skin hold which way its coat lies
@@ -382,7 +382,7 @@ private:
             Tread::leg(m,i,k.rig);
             if (const auto& s=m.nodes[std::size_t(i)].name; s.rfind("stalk",0)==0) { const auto n=std::size_t(std::atoi(s.c_str()+5)); if (n<32) { if (k.stalks.size()<=n) k.stalks.resize(n+1); k.stalks[n].push_back(i); } }
         }
-        for (int i=0;i<int(m.clips.size());++i) { const auto& n=m.clips[std::size_t(i)].name; if (n=="Walk") k.walk=i; if (n=="Fly") k.fly=i; if (n=="Glide") k.glide=i; if (n=="Idle") k.idle=i; if (n=="Work") k.work=i; }
+        for (int i=0;i<int(m.clips.size());++i) { const auto& n=m.clips[std::size_t(i)].name; if (n=="Walk") k.walk=i; if (n=="Fly") k.fly=i; if (n=="Glide") k.glide=i; if (n=="Idle") k.idle=i; if (n=="Work") k.work=i; for (const auto& [d,s]:{std::pair{Deed::Carry,"Carry"},{Deed::Dig,"Dig"},{Deed::Build,"Build"},{Deed::Sit,"Sit"},{Deed::Talk,"Talk"}}) if (n==s) k.busy[int(d)-int(Deed::Carry)]=i; }
         if (!k.tail.empty()) {      // it swings to the sides, whichever way it points: about the axis across it, never about its own length
             const float3 way=at(k.tail.back())-at(m.nodes[std::size_t(k.tail[0])].parent>=0 && k.tail.size()<2 ? m.nodes[std::size_t(k.tail[0])].parent : k.tail[0]);
             if (const auto s=Tail::across({way.x,way.y,way.z});s.any) { k.across={float(s.axis[0]),float(s.axis[1]),float(s.axis[2])}; k.swing.heavy=s.level; } k.swing.length=double(aiverse::render::length(way))*double(k.tail.size()+1)/double(k.tail.size()); }
@@ -437,7 +437,7 @@ private:
     }
     /// The body in one deed, `t` seconds of its own life.
     void act(const Kind& k, const Beast& b, Deed d, float t, Pose& p) const {
-        const auto& m=*k.model; p=k.rest; const bool steps=strides(d), lies=d==Deed::Lie && k.moves.lies(); if (lies) p=k.moves.down; const int clip=d==Deed::Run && k.moves.clip>=0 ? k.moves.clip : steps ? k.walk : d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : lies ? -1 : d==Deed::Work && k.work>=0 ? k.work : k.idle;
+        const auto& m=*k.model; p=k.rest; const bool steps=strides(d), lies=d==Deed::Lie && k.moves.lies(); if (lies) p=k.moves.down; const int own=k.trade(d), clip=own>=0 ? own : d==Deed::Run && k.moves.clip>=0 ? k.moves.clip : steps ? k.walk : d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : lies ? -1 : d==Deed::Work && k.work>=0 ? k.work : k.idle;
         if (clip>=0) { const auto& c=m.clips[std::size_t(clip)]; const double ph=steps ? b.phase : t/std::max(.05,double(c.duration))+b.id*.37; aiverse::render::sampleClip(c,float((ph-std::floor(ph))*double(c.duration)),p); }
         const float s=float(b.id%97)*.61f, slow=std::sin(t*.37f+s), quick=std::sin(t*2.3f+s);
         if (d==Deed::Graze && k.bend>0) { stoop(k,p,k.bend+.03f*quick); for (int n:k.neck) turn(k,p,n,yaw(.09f*slow)); }
@@ -481,7 +481,7 @@ private:
         p.dir=b.dir; p.heading=b.heading; p.asked=f.seconds; return p;
     }
     const std::vector<mat4>& beat(Kind& k, const Beast& b, float t) {
-        const Deed d=b.blend<.5f ? b.was : b.act; const int clip=d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : d==Deed::Work ? k.work : -1;
+        const Deed d=b.blend<.5f ? b.was : b.act; const int clip=d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : d==Deed::Work ? k.work : k.trade(d);
         const double ph=strides(d) ? b.phase : clip>=0 ? t/std::max(.05,double(k.model->clips[std::size_t(clip)].duration))+b.id*.37 : b.id*.0625; const int i=std::min(kBeats-1,int((ph-std::floor(ph))*kBeats));
         auto& out=k.beats[int(d)][i]; if (!out.empty()) return out;
         Beast q; q.id=std::uint32_t(i); q.phase=(i+.5)/kBeats; const float at=clip>=0 ? float(((i+.5)/kBeats-std::fmod(i*.37,1.0)+1)*double(k.model->clips[std::size_t(clip)].duration)) : float(i)*1.7f;
