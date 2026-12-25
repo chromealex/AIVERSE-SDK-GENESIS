@@ -38,6 +38,7 @@ Labels:
 | The whole planet from orbit down to the ground: maps from the model and a WebGL viewer | `genesis_globe`, `examples/atlas/orbit.js` | experimental | [globe.md](globe.md) *RU* |
 | Macro materials for close-up views: sand, soil, rock, snow, litter, bark | `examples/atlas/macro.js`, `tools/macro/pack.py` | experimental | [macro-materials.md](macro-materials.md) *RU* |
 | Places of known disasters on the Earth, wrecks on the sea floor to dive to | `examples/places`, `tools/places/wrecks.py` | experimental | [places.md](places.md) *RU* |
+| The pyramids of Giza and the Great Wall, stone by stone on the ground of the Earth | `examples/planet/Stoneworks.h`, `examples/world/Stoneworks.h` | experimental | [stoneworks.md](stoneworks.md) *RU* |
 | Under the sea of a planet: light, pressure and temperature by depth, life of the Earth by place, computed life elsewhere | `examples/atlas/sea.js`, `sea-life.js`, `tools/blender/sea.py` | experimental | [sea.md](sea.md) *RU* |
 | Inside an icy moon: the crack, the ice, the ocean and the bed of Enceladus, what is known and what is drawn | `examples/world/Inside.h`, `InsideField.h`, `InsideLayer.h`, `inside.js` | experimental | [inside.md](inside.md) *RU* |
 | A planet from its birth to the death of its star under one slider | `examples/evolution.py`, `examples/atlas/time.js` | experimental | [planet-time.md](planet-time.md) *RU* |
@@ -52,11 +53,21 @@ Labels:
 | The sound of the worlds on the site: recordings, data turned into sound, calculations | `examples/site/sound.js` | experimental | [sound.md](sound.md) *RU* |
 | Systems people put together on the site: star, planets, moons, orbits that hold or fall apart, links and files | `examples/site/forge` | experimental | [own-system.md](own-system.md) *RU* |
 | A people that settles: places, growth, eras from the first fire to ships, plans of its towns, roads between them | `src/Nation.h` | experimental | [nations.md](nations.md) *RU* |
+| Everyday life of a settlement: a day for everybody, carriers, smoke, sounds, all of it in the viewer | `examples/world/Settlers.h` | experimental | [town-life.md](town-life.md) *RU* |
+| What digging costs a people and what the ground bears; pits, heaps and houses in the ground | `src/Dig.h`, `examples/world/Diggings.h` | experimental | [digging.md](digging.md) *RU* |
+| Collectors round a star up to a Dyson sphere: power, matter, growth by years, light left for the planets | `src/StarSwarm.h` | experimental | [star-swarm.md](star-swarm.md) *RU* |
+| What a people hangs at its star: form, stuff and matter found by weighing, share of the light by years | `src/StarWork.h` | experimental | [star-work.md](star-work.md) *RU* |
+| A people that weighs by itself what to build, and why it stops | `src/Choice.h`, `src/Weigh.h` | experimental | [choice.md](choice.md) *RU* |
+| What the model of peoples is still given by hand, and what is to take its place | marks `GIVEN(` in `src/` | list | [given.md](given.md) *RU* |
+| Technology out of what nature does: what takes the place of electricity | `src/Phenomena.h` | experimental | [phenomena.md](phenomena.md) *RU* |
+| Metal from asteroids: whether it pays a people, and what it does it with | `src/Skymetal.h` | experimental | [skymetal.md](skymetal.md) *RU* |
+| Engines a people comes to by itself, chemical and not | `src/Thrust.h` | experimental | [engines.md](engines.md) *RU* |
+| Tools, clothes and carriage a people comes to by itself | `src/Goods.h`, `src/Carriage.h` | experimental | [goods.md](goods.md) *RU* |
+| Devices out of mechanics alone, and what a people can do in a year | `src/Devise.h` | experimental | [devise.md](devise.md) *RU* |
 | What a people can make on its planet and why, what can never be there and what stands in for it | `src/Craftwork.h`, `src/Metals.h` | experimental | [nations.md](nations.md) *RU* |
 | Giants of the deep in the seas of our own planets: who lives there, how they come by | `examples/planet/Leviathan.h`, `examples/world/LeviathanLayer.h` | experimental | [leviathans.md](leviathans.md) *RU* |
 | Floaters: animals like jellyfish under a roof of stone, in the seas of our own planets | `examples/planet/Drifter.h`, `examples/world/DrifterLayer.h` | experimental | [drifters.md](drifters.md) *RU* |
 | What a people does to its own planet and to its neighbours: air, warmth, ice, sea, plants, year by year | `src/Footprint.h`, `examples/site/forge/terra.js` | experimental | [terraforming.md](terraforming.md) *RU* |
-| Collectors round a star up to a Dyson sphere: power, matter, growth by years, light left for the planets | `src/StarSwarm.h` | experimental | [star-swarm.md](star-swarm.md) *RU* |
 | What a people finds beautiful, what it pays for ornament, styles by town and generation | `src/Taste.h` | experimental | [taste.md](taste.md) *RU* |
 | Six invented systems with life unlike the Earth's: floating grazers, groves that face a still sun, mirrored colonies | `examples/site/alien` | experimental | [alien-systems.md](alien-systems.md) *RU* |
 | Eola, an invented gas planet one can breathe on, and Verenitsa, the city that hangs in its clouds: walk the terraces, the market, the hall | `examples/world/Skytown.h` | experimental | [eola.md](eola.md) *RU* |

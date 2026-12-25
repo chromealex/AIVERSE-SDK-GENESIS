@@ -339,7 +339,9 @@ function part(quiet) { if (!visit) return; const v = visit; visit = null; if (v.
 /// The Earth keeps the age of the glade from then on till the film is over (aged): the film stands for the maps of another age, and once is enough.
 let aged = false;
 function rehearse() {
-  if (view.lean || calm || visit) return () => {}; const me = opening; let on = true; (async () => { for (const f of [prepare, gather]) { begin(f); const v = visit; while (on && visit === v && v && !v.ready && !v.never) await wait(100); if (!on || me !== opening || visit !== v) return; aged = f === prepare && v.ready || aged; part(true); } })();
+  if (calm || visit) return () => {};
+  if (view.lean) { view.aside(1); return () => { if (!visit) view.aside(0); }; }      // a phone has no memory to spare: only the near ground of the planets, which is the longest of its shaders (World.cpp, curtain)
+  const me = opening; let on = true; (async () => { for (const f of [prepare, gather]) { begin(f); const v = visit; while (on && visit === v && v && !v.ready && !v.never) await wait(100); if (!on || me !== opening || visit !== v) return; aged = f === prepare && v.ready || aged; part(true); } })();
   return () => { on = false; if (me === opening) part(true); };
 }
 /// Over a visit that cannot be: the half second of the story it stands for goes by at the pace of the rest, so the picture does not jump, no words of it are shown, and the teller ends the line he is in.
