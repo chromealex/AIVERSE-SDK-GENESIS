@@ -43,6 +43,8 @@ GIANT_MASS = 600                        # Earths
 MOONS = [
     {"id": "film-yavin-4", "name": "Yavin 4", "radiusKm": 5100, "km": 1500000, "phase": .9, "mass": .5, "light": 1.0, "color": [.05, .09, .04], "bright": .2, "rain": 2400, "air": {"pressurePa": 125000, "oxygenPpm": 200000, "carbonDioxidePpm": 700, "oceanPermille": 620}},
     {"id": "film-death-star", "name": "Death Star", "radiusKm": 80, "km": 420000, "phase": 5.2, "station": True, "turn": 104, "color": [.2, .2, .2]},
+    # A warship on watch round the station, 2.6 km long (examples/world/Destroyer.h): the length is ours, the reference books say 1.6. The station pulls as if it were of water.
+    {"id": "film-star-destroyer", "name": "Star Destroyer", "radiusKm": 1.331, "km": 210, "phase": 2.4, "ship": True, "round": "film-death-star", "color": [.2, .2, .2]},
 ]
 
 # "Pitch Black" (2000): a dry world of three suns where night falls only when a neighbour hides the sun, once in 22 years. In the film the planet stands between
@@ -78,7 +80,7 @@ def suns3(numbers):
     row = {**SUNS3, "cinema": True, "drawn": ["place", "orbit", "planet"], "planets": []}
     m = SUNS3["star"]["massSun"]
     for q in SUNS3_PLANETS:
-        o = {k: q[k] for k in ("id", "name", "radiusEarth", "au", "e", "apsis", "lean", "node", "dayHours", "tiltDeg", "season", "color", "rings", "bright", "pillar", "spires") if k in q}
+        o = {k: q[k] for k in ("id", "name", "radiusEarth", "au", "e", "apsis", "lean", "node", "dayHours", "tiltDeg", "season", "color", "rings", "bright", "pillar", "sites", "spires") if k in q}
         o["phase"], o["days"] = round(SUNS3_AT - q["apsis"], 4), round(365.25 * math.sqrt(q["au"] ** 3 / m), 4)
         if "air" in q:
             n = numbers[q["id"]]
@@ -101,7 +103,8 @@ def suns3(numbers):
 # and a redder one; what they are and how far apart is ours, so that the year comes out and the orbit stands (Holman & Wiegert 1999, 10.1086/300695).
 TATOO = {"star": {"id": "film-tatoo-1", "name": "Tatoo I", "kelvin": 5650, "radiusSun": .975, "massSun": .98,
                   "companions": [{"id": "film-tatoo-2", "name": "Tatoo II", "kelvin": 4950, "radiusSun": .78, "massSun": .8, "au": .12, "e": .05, "phase": 2.3, "apsis": .7, "tilt": 0}]}, "ra": 118, "dec": 24, "pc": 1.3e7}
-TATOOINE = {"id": "film-tatooine", "name": "Tatooine", "year": 304, "e": .02, "phase": .6, "mass": .8, "radius": .93, "day": 23, "tilt": 12, "color": "#c79a68", "bright": .3, "cloud": .05,
+TATOOINE = {"id": "film-tatooine", "name": "Tatooine", "sites": {"lat": 5.941, "lon": 3.282},      # the farm; the gorges and the town lie round it (examples/planet/Sites.h)
+            "year": 304, "e": .02, "phase": .6, "mass": .8, "radius": .93, "day": 23, "tilt": 12, "color": "#c79a68", "bright": .3, "cloud": .05,
             "kept": [{"kind": "buttes", "place": [-1.3779565243, -47.1453512517, -0.7442528844, 1317670162]}, {"kind": "buttes", "place": [34.6263941217, -131.5046430392, 2.2326185465, 3574849981]}, {"kind": "playa", "place": [-0.5942598816, 128.7270283613, -0.7402016385, 1336158406]}],      # the buttons lead there, whatever new kinds of places the generator gets (Vistas.h)
             "vistas": "playa,gorges,buttes,hoodoos", "sandSea": .34, "veil": .14,          # a storm through which rocks a kilometre away still show
             "clear": {"miePermille": 750, "hazeMicroPerM": 78, "dustPermille": 400, "mieTint": [1000, 800, 620]},  # a calm day: the model gives the dust of a year with its storms
@@ -133,6 +136,7 @@ def tatooine(numbers):
     pair["days"] = round(365.25 * math.sqrt(pair["au"] ** 3 / (TATOO["star"]["massSun"] + pair["massSun"])), 4)
     n["name"], n["plants"], n["locked"], n["dayHours"], n["tiltDeg"], n["vistas"], n["stormVeil"] = q["name"], {"canopy": None, "ground": None, "aquatic": None}, False, q["day"], q["tilt"], q["vistas"], q["veil"]
     n["kept"] = q["kept"]
+    n = numbers[q["id"]] = {"sites": q["sites"], **n}
     n["cast"] = "tatooine"                                                # whose beasts live there: src/FilmBeasts.h
     n["make"]["env"][10:12] = q["tilt"] * 10, q["day"]
     n["make"]["cloud"], n["make"]["sandSea"] = q["cloud"], q["sandSea"]
@@ -150,6 +154,8 @@ CANOPUS = {"star": {"id": "film-canopus", "name": "Canopus", "kelvin": 7650, "ra
 ARRAKIS = {"id": "film-arrakis", "name": "Arrakis", "mass": .75, "radius": .92, "light": 1.25, "ageGyr": 2, "e": .01, "phase": 2.6, "day": 22, "tilt": 3, "color": "#c39a63", "bright": .3, "seed": 1965,
            "vistas": "buttes,canyon,hoodoos", "sandSea": .76, "storms": .05, "caps": 25, "craters": .15, "soil": [.265, .155, .088], "rock": [.172, .100, .060], "sand": [.54, .375, .205],
            # Rings of open sand without a rock, where the sandworm lives (examples/planet/SandWorm.h, planet_sandworm looks at the ground there); the button leads to the first.
+           # The yard before the door of «Капель», the settlement in the rock (examples/world/Cistern.h), and the way in; in the cliff north of the town of `basin`.
+           "cistern": [4.413724, 35.799872, -.527],
            "sandworm": {"places": [[5.041, -121.935], [-22.808, -18.754], [-21.412, 153.462], [-17.082, -116.719], [-12.64, -48.917], [10.046, -86.711], [16.579, 62.104], [18.351, 50.681], [32.041, -15.822], [2.687, -10.75]]},
            # A bowl among torn rocks where our own town stands (examples/planet/Basin.h): latitude, longitude, turn, seed. The place was looked for: level ground at the edge of the sand.
            "basin": [4.4, 35.8, .4, 7],
@@ -177,7 +183,7 @@ def arrakis(numbers):
     m = n["make"]
     m["env"][6], m["env"][10:13] = q["caps"], [q["tilt"] * 10, q["day"], round(au * 1000)]
     m["sandSea"], m["storms"] = q["sandSea"], q["storms"]
-    p = {"id": q["id"], "name": q["name"], "radiusEarth": q["radius"], "massEarth": q["mass"], "au": au, "days": round(365.25 * math.sqrt(au ** 3 / s["massSun"]), 2), "e": q["e"], "phase": q["phase"], "dayHours": q["day"], "tiltDeg": q["tilt"], "color": q["color"], "bright": q["bright"], "sandworm": q["sandworm"], "moons": []}
+    p = {"id": q["id"], "name": q["name"], "radiusEarth": q["radius"], "massEarth": q["mass"], "au": au, "days": round(365.25 * math.sqrt(au ** 3 / s["massSun"]), 2), "e": q["e"], "phase": q["phase"], "dayHours": q["day"], "tiltDeg": q["tilt"], "color": q["color"], "bright": q["bright"], "sandworm": q["sandworm"], "cistern": q["cistern"], "moons": []}
     for o in ARRAKIS_MOONS:
         r, days, k = o["radiusKm"], round(month(q["mass"], o["km"], o["radiusKm"]), 4), numbers[o["id"]]
         g = G * mass(r) * EARTH_KG / (r * 1000) ** 2 / 9.80665
@@ -196,7 +202,10 @@ def yavin(numbers):
     row = {**YAVIN, "drawn": ["place", "orbit", "planet"], "planets": []}
     p = {**GIANT, "days": round(365.25 * math.sqrt(GIANT["au"] ** 3 / s["massSun"]), 4), "gas": {"massEarth": GIANT_MASS, "gravityG": round(GIANT_MASS / GIANT["radiusEarth"] ** 2, 2), "fluxEarth": round(sun / GIANT["au"] ** 2, 3), "teqK": 262, "locked": False, "hours": GIANT["dayHours"], "estimated": ["mass"]}, "moons": []}
     for m in MOONS:
-        days = 2 * math.pi * math.sqrt((m["km"] * 1000) ** 3 / (3.986004e14 * GIANT_MASS)) / 86400
+        pull = 3.986004e14 * GIANT_MASS
+        if "round" in m:
+            pull = 6.6743e-11 * 4 / 3 * math.pi * (next(h["radiusKm"] for h in MOONS if h["id"] == m["round"]) * 1000) ** 3 * 1000
+        days = 2 * math.pi * math.sqrt((m["km"] * 1000) ** 3 / pull) / 86400
         o = {**{k: m[k] for k in ("id", "name", "radiusKm", "km", "phase", "color")}, "e": 0, "days": round(days, 4)}
         if "air" in m:
             o["bright"] = m["bright"]
@@ -208,6 +217,8 @@ def yavin(numbers):
             n["plants"]["generated"] = True      # its jungle is grown from its numbers (examples/planet/Herbs.h)
             o["numbers"], o["radiusKm"] = n, n["radiusKm"]      # the map is a few kilometres off what was asked for, and the ball must be as large
             print(f"{m['id']}: {n['climate']} {n['surfaceC']} C, {n['gravityG']} g, sea {n['sea']}, {o['days']} days")
+        elif "ship" in m:
+            o["ship"], o["round"] = True, m["round"]
         else:
             o["station"], o["turn"] = True, m["turn"]
         p["moons"].append(o)

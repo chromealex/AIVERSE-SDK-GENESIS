@@ -38,6 +38,9 @@ public:
     double base() const { return base_; }
     /// The floor over that height, metres at a place of the plan: a hill under the stronghold, long slopes down to the way out. The town counts its houses' feet from it (world/ShellTown.h).
     static constexpr double kHillX=-560, kHillY=330;
+    /// A yard cut into the foot of the rocks, before the way in to the settlement under them (world/Cistern.h): its direction, where its floor ends, half its width.
+    static constexpr double kYard=1.18, kYardEnd=1428, kYardHalf=9;
+    static std::array<double,2> yard() { return {kYardEnd*std::cos(kYard),kYardEnd*std::sin(kYard)}; }
     static double lie(double x, double y) { const double q=std::hypot(x-kHillX,y-kHillY)/470; return 24*std::exp(-q*q)+2.2*std::sin(x/310+.4)*std::cos(y/270); }
 
 private:
@@ -80,12 +83,13 @@ private:
         // Beds: the rock steps back at every seam between them, wide steps and narrow ones, no two alike along a wall.
         const auto steps=[&](double t, double l, double sharp) { const double q=t/l, i=std::floor(q); return l*(i+ramp(.5-sharp,.5+sharp,q-i)); }; const double lean=26*wave(x,y,700,23)+7*wave(x,y,130,24)*seen(130,step), g=ramp(20,90,tall);
         tall=mix(tall,steps(tall+lean,58,.22)-lean,g*seen(60,step)*(.45+.35*wave(x,y,400,25))); tall=mix(tall,steps(tall+lean*.6,17,.24)-lean*.6,g*seen(18,step)*(.55+.35*wave(x,y,210,26))); tall-=g*seen(60,step)*16*std::pow(1-std::min(std::fabs(wave(x,y,95,27))*3.2,1.),3);
-        tall=std::max(0.,tall)*(1-cleft);
-        const double inside=1-ramp(500,2900,in), floor=base_+lie(x,y), level=mix(land,floor,std::max(inside,cleft*(1-ramp(3600,5600,along))));
+        const double yu=x*std::cos(kYard)+y*std::sin(kYard), yv=std::fabs(y*std::cos(kYard)-x*std::sin(kYard)+1.6*wave(x,y,37,28)), yard=(1-ramp(kYardHalf,kYardHalf+7,yv))*ramp(kYardEnd-190,kYardEnd-130,yu)*(1-ramp(kYardEnd,kYardEnd+10,yu));
+        tall=std::max(0.,tall)*(1-cleft)*(1-yard);
+        const double inside=1-ramp(500,2900,in), floor=base_+lie(x,y), level=mix(land,floor,std::max({inside,yard,cleft*(1-ramp(3600,5600,along))}));
         // Broken rock lies at the foot, sand is blown up against the outer side.
-        const double foot=ramp(-240,30,in)*(1-ramp(30,220,in))*(1-cleft), fall=foot*(22+16*wave(x,y,190,13)*seen(190,step)), drift=70*ramp(wide*.7,wide*1.5,in)*(1-ramp(wide*1.5,wide*1.5+1700,in))*(1-cleft)*(1-ramp(20,120,tall));
+        const double foot=ramp(-240,30,in)*(1-ramp(30,220,in))*(1-cleft), fall=foot*(22+16*wave(x,y,190,13)*seen(190,step))*(1-yard), drift=70*ramp(wide*.7,wide*1.5,in)*(1-ramp(wide*1.5,wide*1.5+1700,in))*(1-cleft)*(1-ramp(20,120,tall));
         const double rough=ramp(15,120,tall)*(7*std::fabs(wave(x,y,38,14))*seen(38,step)+2.6*std::fabs(wave(x,y,12,15))*seen(12,step)+.8*wave(x,y,4,16)*seen(4,step));
-        o.h=std::floor((level+tall+fall+drift-rough)*1048576+.5)/1048576; o.rock=ramp(4,40,tall); o.floor=std::max(inside*(1-ramp(-60,60,in)),cleft)*(1-o.rock); o.dust=foot*(1-o.rock); return o;
+        o.h=std::floor((level+tall+fall+drift-rough)*1048576+.5)/1048576; o.rock=ramp(4,40,tall); o.floor=std::max({inside*(1-ramp(-60,60,in)),cleft,yard})*(1-o.rock); o.dust=foot*(1-o.rock)*(1-yard); return o;
     }
     void paint(const Form& f, std::array<double,2> p, double slope, double step, Cover& o) const {
         if (f.rock+f.floor+f.dust<.01) return; const double x=p[0], y=p[1]; const Look& l=ground_.planet();

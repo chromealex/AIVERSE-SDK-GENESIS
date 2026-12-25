@@ -524,7 +524,7 @@ private:
             flown_=flew_=0; Vec off=stood_-asked_; if(leapt) off=off-up*high; else rose_=high;
             next=to+off*std::exp(-7*dt); const Vec go=next-stood_; const double l=length(go), most=(leapt ? 0 : length(by))+std::max({.3*w.room(body,stood_),.12*spot_.distance,.05})*dt*60; if(l>most) next=stood_+go*(most/l);
         }
-        const double far=length(asked_-stood_)-flown_, most=length(by)+length(to-stood_)*(1-std::exp(-9*dt)); if((trip_.on || glide_.on) && far>std::max(view_.focus*.5,20.) && length(next-stood_)>most) next=stood_+unit(next-stood_)*most;      // held back, it does not rush
+        const double far=length(asked_-stood_)-flown_, most=length(by)+std::min(length(to-stood_)*(1-std::exp(-9*dt)),std::max(view_.focus*24*dt,20*dt)); if((trip_.on || glide_.on) && far>std::max(view_.focus*.5,20.) && length(next-stood_)>most) next=stood_+unit(next-stood_)*most;      // held back, it does not rush
         stood_=w.pass(body,stood_,next); asked_=to;
         // Before a wall with the goal behind it: up along it.
         const double left=length(to-stood_), gone=length(stood_-was), all=length(next-was), fine=std::max(view_.focus*4e-4,.002);

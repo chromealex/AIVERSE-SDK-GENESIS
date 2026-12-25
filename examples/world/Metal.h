@@ -9,6 +9,18 @@ float mEvery(float x,float s){ return x-s*floor(x/s+.5); }
 float haze2(vec2 q,int s){ vec2 c=floor(q), f=q-c; f=f*f*(3.-2.*f); int x=int(c.x), y=int(c.y); return mix(mix(mLuck(x,y,s),mLuck(x+1,y,s),f.x),mix(mLuck(x,y+1,s),mLuck(x+1,y+1,s),f.x),f.y); }
 float worn(vec2 q,float px,int s){ float a=(haze2(q*.45,s)-.5)*.9+(haze2(q*1.7,s+1)-.5)*.55*(1.-smoothstep(.1,.5,px)); if(px<.06) a+=(haze2(q*8.,s+2)-.5)*.35*(1.-smoothstep(.02,.06,px)); if(px<.012) a+=(haze2(q*47.,s+3)-.5)*.3*(1.-smoothstep(.004,.012,px)); return a; }
 float runs(vec2 q,int s){ float a=haze2(vec2(q.x*3.1,q.y*.16),s); a*=haze2(vec2(q.x*11.,q.y*.4),s+1); return smoothstep(.30,.75,a); }
+// What years do to a painted wall: patches of tone, oil that ran down, boots at its foot, paint rubbed off to bright steel, sheets that are never quite flat.
+// q: metres on the wall, q.y up; up: metres over the floor; much: 0..1.
+void aged(inout vec3 color,inout float sheen,inout vec2 bend,vec2 q,float up,float px,int s,float much){
+  float big=haze2(q*vec2(.55,.16),s)-.5, w=haze2(q*1.6,s+13)-.5, ran=haze2(vec2(q.x*4.3,q.y*.21),s+26), foot=exp(-max(up,0.)*2.8), near=1.-smoothstep(.004,.016,px);
+  ran=smoothstep(.55,.95,ran); if(px<.03) ran*=mix(1.,haze2(vec2(q.x*17.,q.y*.5),s+39)*1.5,1.-smoothstep(.01,.03,px));
+  float rub=.5; if(near>0.) rub=mix(.5,haze2(vec2(q.x*5.,q.y*29.),s+52),near); float bare=smoothstep(.62,.80,rub)*(foot+.35*smoothstep(.10,.32,w));
+  color*=max((1.+much*(.38*w+.62*big+.22*(rub-.5)))*(1.-much*.40*ran)*(1.-much*foot*(.25+.40*rub)),.05); color=mix(color,color*1.5+vec3(.022),bare*much*.7);
+  sheen*=clamp(1.+much*(1.1*w+.9*bare+.6*big-.5*ran),.2,2.5); bend+=vec2(w,big)*.05*much; }
+// A floor that is polished and walked on: dull lanes, scratches, lamps that come back a little bent.
+void trodden(inout vec3 color,inout float gloss,inout vec2 bend,vec2 q,float px,int s){
+  float a=haze2(q*.8,s)*.6+haze2(q*3.1,s+13)*.4, near=1.-smoothstep(.004,.014,px), cut=0.; if(near>0.) cut=smoothstep(.74,.90,haze2(vec2(q.x*1.6+q.y*.3,q.y*37.),s+39))*near;
+  gloss*=(.66+.60*a)*(1.-.30*cut); color*=1.+.7*(a-.5); color+=vec3(.008)*cut; bend+=(vec2(haze2(q*vec2(1.3,2.9),s+52),haze2(q*vec2(2.9,1.3),s+65))-.5)*.008*(1.-smoothstep(.03,.15,px)); }
 // What is fixed to a square of a wall: slats, a sunken plate, pipes, a hatch, boxes. gives: slope along q, how dark it lies, its tone.
 vec4 fixture(vec2 q,vec2 size,float px,int seed){
   float fade=1.-smoothstep(.02,.075,px/min(size.x,size.y)); if(fade<=0.) return vec4(0.); vec2 k=q/size, c=floor(k), z=(k-c-.5)*size, half_=size*.5; float h=mLuck(int(c.x),int(c.y),seed), h2=mLuck(int(c.x),int(c.y),seed+5), m=min(size.x,size.y); vec2 e=half_-abs(z); float in_=min(e.x,e.y); vec4 o_=vec4(0.);

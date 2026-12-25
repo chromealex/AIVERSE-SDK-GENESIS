@@ -1,7 +1,7 @@
-// Stills of our town in the bowl of Arrakis (Settlement.h) over its real land, on a headless GLES 3 context: the ground is a plain mesh of the heights,
+// Stills of the farm, the machine and the town of a desert planet (Settlement.h) over its real land, on a headless GLES 3 context: the ground is a plain mesh of the heights,
 // lit in the air of the planet, with two maps for the sun's shadow. Not the shaders of the ground of the viewer.
-//   genesis_settlement_stills examples/site/films/systems.json OUT.jpg X Y Z TO_X TO_Y TO_Z [SUN_HEIGHT SUN_AZIMUTH WIDTH HEIGHT]
-// Metres in the axes of planet/Basin.h, z over its level. The eye, then what it looks at. OVER=1: z over the ground right there. FOV=radians, ROUGH=1 half the size, WIDE=metres of shadow, GAIN, NONE=1 in the environment.
+//   genesis_settlement_stills examples/site/films/systems.json OUT.jpg WHERE X Y Z TO_X TO_Y TO_Z [SUN_HEIGHT SUN_AZIMUTH WIDTH HEIGHT]
+// WHERE: farm, crawler, town or shells (the bowl of Arrakis, x and y of planet/Basin.h); metres from it, x east, y north (crawler: x along its nose), z over its level. The eye, then what it looks at. OVER=1: z over the ground right there. FOV=radians, ROUGH=1 half the size, WIDE=metres of shadow, GAIN, NONE=1 in the environment.
 #include "../planet/Imagine.h"
 #include "Settlement.h"
 #include <EGL/egl.h>
@@ -46,24 +46,26 @@ void main(){ vec3 c=vec3(0.); vec2 e=.5/vec2(textureSize(tex0,0)); for(int i=0;i
 )";
 
 int main(int argc, char** argv) {
-    if (argc<9) { std::fprintf(stderr,"genesis_settlement_stills systems.json OUT.jpg X Y Z TO_X TO_Y TO_Z [SUN_HEIGHT SUN_AZIMUTH WIDTH HEIGHT]\n"); return 2; }
+    if (argc<10) { std::fprintf(stderr,"genesis_settlement_stills systems.json OUT.jpg farm|crawler|town X Y Z TO_X TO_Y TO_Z [SUN_HEIGHT SUN_AZIMUTH WIDTH HEIGHT]\n"); return 2; }
     const auto env=[](const char* n, double other) { const char* e=std::getenv(n); return e ? std::atof(e) : other; }; const auto arg=[&](int i, double other) { return argc>i ? std::atof(argv[i]) : other; };
     std::ifstream in(argv[1]); const std::string told{std::istreambuf_iterator<char>(in),{}}; const auto object=[&](std::size_t from) { std::size_t to=from; for (int d=0;to<told.size();++to) { d+=(told[to]=='{')-(told[to]=='}'); if (!d) break; } return told.substr(from,to-from+1); };
-    std::string body; for (auto at=told.find("\"numbers\"",told.find("film-arrakis"));at!=std::string::npos;at=told.find("\"numbers\"",at+9)) if (const auto one=object(told.find('{',at)); one.find("\"basin\"")!=std::string::npos) { body=one; break; }
+    std::string body; for (auto at=told.find("\"numbers\"",told.find(std::string_view(argv[3])=="shells" ? "film-arrakis" : "film-tatooine"));at!=std::string::npos;at=told.find("\"numbers\"",at+9)) if (const auto one=object(told.find('{',at)); one.find(std::string_view(argv[3])=="shells" ? "\"basin\"" : "\"sites\"")!=std::string::npos) { body=one; break; }
     const auto o=gp::imagine(body,1024); const auto make=[&] { return gp::open({o.globe,o.width,o.width/2,o.relief.data(),{o.width/2,o.width/4,nullptr,o.life},{o.width/2,o.width/4,nullptr,o.ground},{},{}}); }; const auto surface=make(); std::vector<std::unique_ptr<gp::Surface>> own; for (int i=0;i<4;++i) own.push_back(make());      // one a thread: it keeps what it has worked out
     const double R=surface->radius(), rad=gp::kPi/180;
     if (!context()) { std::fprintf(stderr,"no GLES 3 context\n"); return 77; }
 
-    auto dev=gfx::createGLDevice(gfx::Backend::GLES3); const bool phone=std::getenv("PHONE"); gw::Frame f; f.body=3; f.width=int(arg(11,1280)); f.height=int(arg(12,720)); const int fine=phone || std::getenv("ROUGH") ? 1 : 2, W=f.width*fine, H=f.height*fine;
-    const gp::Json numbers(o.globe), given(body); const Vec mid=gp::direction(given.number("basin.0"),given.number("basin.1")), e0=gp::normalize(gp::cross({0,1,0},mid)), n0=gp::cross(mid,e0); const double t0=given.number("basin.2"), level=gp::basinOf(surface.get())->base(); const Vec X=e0*std::cos(t0)+n0*std::sin(t0), Y=gp::cross(mid,X);
-    const auto spot=[&](int i) { const Vec d=gp::normalize(mid*R+X*arg(i,0)+Y*arg(i+1,0)); return std::getenv("OVER") ? d*(R+surface->height(d,1)+arg(i+2,0)) : mid*(R+level+arg(i+2,0))+X*arg(i,0)+Y*arg(i+1,0); }; const Vec aim=spot(6); f.eye=spot(3);
+    auto dev=gfx::createGLDevice(gfx::Backend::GLES3); const bool phone=std::getenv("PHONE"); gw::Frame f; f.body=3; f.width=int(arg(12,1280)); f.height=int(arg(13,720)); const int fine=phone || std::getenv("ROUGH") ? 1 : 2, W=f.width*fine, H=f.height*fine;
+    const gp::Json numbers(o.globe), given(body); const std::string where=argv[3]; const auto farm=gp::Sites::frame(given.number("sites.lat",5.941),given.number("sites.lon",3.282)); gp::Sites::Frame site=where=="town" ? gp::Sites::town(farm,R) : farm; Vec X=site.east, Y=site.north; double level=surface->height(gp::normalize(site.up*R+(where=="town" ? Vec{} : Y*60)),1);
+    if (where=="crawler") { const auto& c=gp::sites::kCrawler; site.up=gp::normalize(site.up*R+X*c[0]+Y*c[1]); const double t=c[2]*rad; const Vec x=X*std::cos(t)+Y*std::sin(t); Y=Y*std::cos(t)-X*std::sin(t); X=x; level=surface->height(site.up,1); }
+    const bool shells=where=="shells"; if (shells) { site=gp::Sites::frame(given.number("basin.0"),given.number("basin.1")); const double t=given.number("basin.2"); X=site.east*std::cos(t)+site.north*std::sin(t); Y=site.north*std::cos(t)-site.east*std::sin(t); level=gp::basinOf(surface.get())->base(); }
+    const auto spot=[&](int i) { const Vec d=gp::normalize(site.up*R+X*arg(i,0)+Y*arg(i+1,0)); return std::getenv("OVER") ? d*(R+surface->height(d,1)+arg(i+2,0)) : site.up*(R+level+arg(i+2,0))+X*arg(i,0)+Y*arg(i+1,0); }; const Vec aim=spot(7); f.eye=spot(4);
     const Vec up=gp::normalize(f.eye), east=gp::normalize(gp::cross({0,1,0},up)), north=gp::cross(up,east), look=gp::normalize(aim-f.eye); const double floor=surface->height(up,.5);
     f.altitude=std::max(gp::length(f.eye)-R-floor,1.7); f.radius=R; f.pixels=1e6; f.unit=std::max(1.,f.altitude/50); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.; const double pitch=std::asin(gp::dot(look,up)), turned=std::atan2(gp::dot(look,east),gp::dot(look,north));
     f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-turned))*aiverse::render::quat::axisAngle({1,0,0},float(pitch))); f.camera.fovY=float(env("FOV",.62)); f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
-    const double high=arg(9,35)*rad, side=arg(10,230)*rad; f.sun=f.toSceneAxis(up*std::sin(high)+(east*std::sin(side)+north*std::cos(side))*std::cos(high));
+    const double high=arg(10,35)*rad, side=arg(11,230)*rad; f.sun=f.toSceneAxis(up*std::sin(high)+(east*std::sin(side)+north*std::cos(side))*std::cos(high));
 
     // Ground: rings round the eye, wider and wider.
-    struct Knot { float at[3], n[3], c[3]; }; constexpr int A=1536, K=700; std::vector<Knot> knots(std::size_t(A*K)); std::vector<Vec> at(knots.size()); std::vector<double> reach(K); for (int k=0;k<K;++k) reach[std::size_t(k)]=k ? env("FINE",3)*(std::pow(1.0145,k)-1)+.05*k : 0;
+    struct Knot { float at[3], n[3], c[3]; }; constexpr int A=1536; const int K=int(env("RINGS",700)); std::vector<Knot> knots(std::size_t(A*K)); std::vector<Vec> at(knots.size()); std::vector<double> reach(K); for (int k=0;k<K;++k) reach[std::size_t(k)]=k ? env("FINE",3)*(std::pow(1.0145,k)-1)+.05*k : 0;
     const auto shades=[&](const gp::Surface* surface, int from, int to) {      // colours of the ground, from tiles as fine as the ring asks
         std::vector<std::pair<gp::Tile,std::vector<gp::Cover>>> kept; constexpr int n=48; for (int k=0;k<K;++k) for (int a=from;a<to;++a) { const Vec d=gp::normalize(at[std::size_t(k*A+a)]+f.eye); double x, y; gp::Tile t; t.face=gp::faceOf(d,x,y); t.level=std::clamp(int(std::floor(std::log2(R*gp::kPi/2/(n*std::max(.2,reach[std::size_t(k)]*.03))))),4,24); const double q=std::ldexp(1.,t.level-1), X=(x+1)*q, Y=(y+1)*q; t.x=std::int32_t(X); t.y=std::int32_t(Y);
             std::size_t one=kept.size(); for (std::size_t i=kept.size();i-->0;) if (kept[i].first==t) { one=i; break; } if (one==kept.size()) { std::vector<double> h(std::size_t((n+3)*(n+3))); std::vector<gp::Cover> c(h.size()); surface->fill(t,n,h.data(),c.data()); kept.push_back({t,std::move(c)}); }
@@ -88,7 +90,7 @@ int main(int argc, char** argv) {
     const auto dunes=[&](gfx::PipelineHandle p, const aiverse::render::mat4& m, bool sunward) { struct { aiverse::render::mat4 clip; float how[4]; } u{m,{float(f.unit),sunward ? 1.f : 0.f,0,0}}; dev->setPipeline(p); if (p.id==drawn.id) { sun(); sheets.bind(*dev,1); } dev->setUniforms(0,&u,sizeof u); dev->setVertexBuffer(vb); dev->setIndexBuffer(ib); dev->drawIndexed(std::uint32_t(index.size())); };
     gw::Program sky, film; if (!drawn.valid() || !cast.valid() || !sky.init(*dev,"sky",{gw::airGlsl(1)+kSkyFs,4,3}) || !film.init(*dev,"film",{kFilm,1,1,{gfx::PixelFormat::RGBA8}})) { std::fprintf(stderr,"%s\n",std::string(dev->lastError()).c_str()); return 1; }
 
-    gw::Settlement layer(sun,[&](int) { return &sheets; },[&](int, Vec d) { return surface->height(d,1); },phone); gw::SettlementSpec spec; spec.lat=given.number("basin.0"); spec.lon=given.number("basin.1"); spec.turn=t0; spec.soil[0]=.41f; spec.soil[1]=.268f; spec.soil[2]=.147f; layer.set(3,R,spec); if (!layer.init(*dev)) { std::fprintf(stderr,"%s\n%s\n",layer.error().c_str(),std::string(dev->lastError()).c_str()); return 1; }
+    gw::Settlement layer(sun,[&](int) { return &sheets; },[&](int, Vec d) { return surface->height(d,1); },phone); gw::SettlementSpec spec; spec.lat=given.number("sites.lat",5.941); spec.lon=given.number("sites.lon",3.282); if (shells) { spec.bowl=true; spec.lat=given.number("basin.0"); spec.lon=given.number("basin.1"); spec.turn=given.number("basin.2"); spec.soil[0]=.41f; spec.soil[1]=.268f; spec.soil[2]=.147f; } layer.set(3,R,spec); if (!layer.init(*dev)) { std::fprintf(stderr,"%s\n%s\n",layer.error().c_str(),std::string(dev->lastError()).c_str()); return 1; }
     const auto color=gw::target(*dev,W,H,gfx::PixelFormat::RGBA16F,false,"scene"), shot=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"shot"); const auto z=depth(W,H); const int w0=f.width, h0=f.height; f.width=W; f.height=H; const bool none=std::getenv("NONE");
     f.column.half=1e300; f.column.texel=2*env("WIDE",60)/S; if (!none) for (int i=0;i<12;++i) layer.prepare(*dev,f); f.dt=.05; if (!none) for (double t=0;t<env("SECONDS",0);t+=f.dt) layer.prepare(*dev,f);
     { gfx::PassDesc p; p.depthTarget=shade; dev->beginPass(p); dunes(cast,f.sunClip,true); if (!none) layer.shadow(*dev,f); dev->endPass(); }
