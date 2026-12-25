@@ -63,21 +63,20 @@ public:
             "vec3 seaLamp(vec3 p,vec3 n){ return 3.14159*torchLight(p,n); }\n"
             "vec3 seaLampShine(vec3 p,vec3 n,float k){ return aTorch.x>0.?torchShine(p,n,k):vec3(0.); }\n"
             // A number out of its range would leave a black field in the smoothed picture (Ground.h asks the same): plain water instead.
-            "\n#ifdef SEA_FRAGMENT\nfloat shoreAt(vec2 uv);\n"+CloudAir::kWaveMetres+
-            // Before a giant wave the sea has run off the shoals (Surge.h lays the wet of it over them): within 2.6 km the ground itself shows there, as far as a third of a metre under what is left of the water.
-            "void seaBare_(){ if(aHot.w<=1.||length(aEye.xyz)<aSize.x) return; vec3 d=lensRay(seaRows(gl_FragCoord.xy/uSize.xy)), up=normalize(aEye.xyz); float t=hit(aEye.xyz,d,aSize.x).x; if(t<=0.||t>2600.) return;"
-            " float s=waveMetres()+dot(d*t,normalize(vec3(up.z,0.,-up.x))); if(s>0.) return; if(shoreAt(gl_FragCoord.xy/uSize.xy)+4.*smoothstep(-13000.,-6000.,s)*(1.-smoothstep(.87,1.26,abs(asin(up.y))))>-.3) discard; }\n"
-            "#else\nvoid seaBare_(){}\n#endif\n"
-            "vec3 seaOut(vec3 L){ seaBare_(); if(any(equal(floatBitsToUint(L)&uvec3(0x7f800000u),uvec3(0x7f800000u)))) L=airSky(dot(normalize(aEye.xyz),aTo.xyz))*vec3(.02,.03,.035); return rtsEncodeScene(L); }\n"
+            "\nvec3 seaOut(vec3 L){ if(any(equal(floatBitsToUint(L)&uvec3(0x7f800000u),uvec3(0x7f800000u)))) L=airSky(dot(normalize(aEye.xyz),aTo.xyz))*vec3(.02,.03,.035); return rtsEncodeScene(L); }\n"
             // The light under the clouds: the engine does not say at which place it asks for the star, so it is that of the still sea in this pixel, over the eye when it is under water.
             "\n#ifdef SEA_FRAGMENT\n#define seaSurf(q,dc,d) (aHot.w>.5 ? vec4(0.) : seaSurf(q,dc,d))\nvec3 seaPlace_(){ vec3 p=vec3(0.); if(length(aEye.xyz)>aSize.x){ vec3 d=normalize(aPixel[0].xyz*gl_FragCoord.x+aPixel[1].xyz*gl_FragCoord.y+aPixel[2].xyz); float t=hit(aEye.xyz,d,aSize.x).x; if(t>0.&&t<1e29) p=d*t; } return p; }\nfloat whirlSun_();\nfloat seaOpen_(){ float w=whirlSun_(); if(aRoofMap.x<=0.) return w; vec2 o=cloudOpen(seaPlace_()); return (o.x+o.y)*w; }\n"
+            // The disc of a black hole is no point (CloudAir::disc): no narrow path of light lies on the water, its mirror shows the disc itself, softened by the waves; under clouds a wide dim glow.
+            // step(): the engine's glitter of the star is the only one that asks it below.
+            "float seaStep_(float a,float b){ return starHalf()>0.?0.:step(a,b); }\n"
+            "vec3 seaDisc_(vec3 R,vec3 up,float lod){ if(starHalf()<=0.) return vec3(0.); float mu=dot(up,aTo.xyz), sg=(exp2(lod)-1.)/28., open=clamp(seaOpen_(),0.,1.); return airSun(aSize.x,max(mu,.02))*smoothstep(-.3,.05,mu)*(open*starDisc(R,vec3(0.,1.,0.),.03+1.3*sg)+(1.-open)*.3*starDisc(R,vec3(0.,1.,0.),.45)); }\n"
             // The engine knows one star: what the others give to level water comes with the light of the sky.
             "#ifdef SUNS\nvec3 seaStar_(float r,float mu){ airUp=normalize(aEye.xyz+seaPlace_()); vec3 l=airClose(r,mu)*seaOpen_(); airUp=vec3(0.); return l; }\n"
             "vec3 seaSkies_(float mu){ airUp=normalize(aEye.xyz+seaPlace_()); vec3 l=airSky(mu); for(int i=0;i<SUNS;i++) if(airApart(i)){ float m=dot(airUp,aMore[i].xyz); l+=moreSun(i,aSize.x,m)*max(m,0.)*.95; } airUp=vec3(0.); return l; }\n#define airSky seaSkies_\n"
             "#else\nvec3 seaStar_(float r,float mu){ return airSun(r,mu)*seaOpen_(); }\n#endif\n#define airSun seaStar_\n#endif\n"
             "vec3 seaSky(vec3 d,vec3 s,float at){ vec3 p=vec3(0.,aSize.x+at,0.), L, T; airWalk(p,d,s,0.,max(hit(p,d,aSize.y).y,0.),24,L,T); return L+vec3(.0007,.0009,.0013)*smoothstep(.02,-.14,s.y); }\n"
             // Last, for it wraps words the lines above use.
-            "\n#ifdef SEA_FRAGMENT\n"+Whirl::kSurface+"#endif\n"; };
+            "\n#ifdef SEA_FRAGMENT\n"+Whirl::kSurface+"#undef skyAt\n#define skyAt(R,u,l) (whirlSky_(R,u,l)+seaDisc_(R,u,l))\n#define step(a,b) seaStep_(a,b)\n#endif\n"; };
         if (heights_) h.heights=[heights=heights_](nereid::Vec d, double step) { return heights({d.x,d.y,d.z},step); };
         if (!sea_->init(dev,std::move(h),phone_)) return false;
         const std::string map="uniform highp sampler2D tex"+std::to_string(textures())+";\n#define ICE_MAP tex"+std::to_string(textures())+"\n";

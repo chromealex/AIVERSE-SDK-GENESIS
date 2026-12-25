@@ -1,7 +1,7 @@
 // Stills of the giant waves of Surge.h over a knee-deep sea, on a headless GLES 3 context: what World.cpp does with the layers, without clouds.
 //   genesis_surge_stills OUT.jpg METRES HEIGHT PITCH TURN SUN_ELEVATION SUN_SIDE [WIDTH HEIGHT SECONDS LATITUDE]
 // METRES: from the eye to the crest that comes; below zero it has passed. HEIGHT: of the eye over the water it stands on. PITCH: degrees over the horizon.
-// TURN: degrees from the crest to the right. SUN_SIDE: degrees from the crest to the star. Environment: BED=0.5 depth of the sea, m, EVEN=1 the same everywhere, else hollows between the shoals; FOV radians; SHIFT of the middle of the lens, as beside the panels of the page; PHONE=1; GAIN; WIND.
+// TURN: degrees from the crest to the right. SUN_SIDE: degrees from the crest to the star. Environment: BED=0.5 depth of the sea, m, EVEN=1 the same everywhere, else hollows between the shoals; FOV radians; SHIFT of the middle of the lens, as beside the panels of the page; PHONE=1; GAIN; WIND; DISC: radians, the light comes from the disc of a black hole.
 #include "Surge.h"
 #include "Sea.h"
 #include <EGL/egl.h>
@@ -69,7 +69,7 @@ int main(int argc, char** argv) {
 
     dev->beginFrame(f.width,f.height);
     if (!sea.init(*dev) || !surge.init(*dev)) { std::fprintf(stderr,"%s%s\n",sea.error().c_str(),surge.error().c_str()); return 1; }
-    air.init(*dev); air.set(am,R); air.shallow(true); air.wave(-surge.before(up,jd));
+    air.init(*dev); air.set(am,R); air.shallow(true); air.disc(env("DISC",0));
     const std::string body=std::string(gw::kPlaceGlsl)+kBack+gw::kLensGlsl+gw::CloudAir::glsl(0), lit=body+"layout(location=0) out vec4 o;\n"+kBackMain, bare="#define SHEET\n"+body+"layout(location=0) out vec4 o; layout(location=1) out vec4 b;\n"+kBackMain;
     const auto pipe=[&](const std::string& s, bool sheet) {
         gfx::ShaderDesc d; d.glslVertex=gw::kFullScreen; d.glslFragment=s.c_str(); d.textureSlots=3; d.uniformSlots=3; d.label="bed"; gfx::PipelineDesc p; p.shader=dev->createShader(d); p.indexType=gfx::IndexType::None; p.cull=gfx::CullMode::None;
