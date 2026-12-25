@@ -9,6 +9,7 @@
 // on posts; wind presses a house low; a heavy planet makes walls thick at the foot, spans short and storeys few. The size of doors, steps and storeys is that of the
 // bodies. What the seed of the people decides: the shape of its plans and openings, the bend of its roofs, its paints and what stands on a ridge. These stay from the
 // first hut to the last tower, so a town is known by them in every age.
+#include "../../src/Mass.h"
 #include "../../src/Fabric.h"
 #include "../planet/Tile.h"
 #include <algorithm>
@@ -103,7 +104,9 @@ struct Plot { std::uint64_t id=0; Kind kind=Kind::Home; double x=0, y=0, heading
 struct Way { std::vector<std::array<double,2>> line; double width=2; int grade=0; bool bridge=false; double built=-1e9, gone=1e9; };       // 0 a path, 1 earth, 2 paved, 3 a highway
 struct Fence { std::vector<std::array<double,2>> line; double height=4; std::vector<std::array<double,2>> gates; double built=-1e9, gone=1e9; };
 struct District { std::uint64_t id=0; std::uint32_t number=0; enum class Use : std::uint8_t { Homes, Craft, Works, Port, Middle } use=Use::Homes; double x=0, y=0, radius=65, density=.5, population=0, jobs=0, built=-1e9, gone=1e9; };      // number: its place in the net of AbodeCity.h
-struct Town { std::uint64_t id=0; planet::Vec up{0,1,0}; double radius=200, population=100, power=0; Material material=Material::Wood; Era era=Era::Farm; unsigned seed=1; std::uint64_t version=0; std::array<double,9> since{}; std::vector<Plot> plots; std::vector<Way> ways; std::vector<Fence> walls; std::vector<District> districts; double whole=0; };      // whole: metres to which the one city over all the land is built round it, AbodeWhole.h
+/// What a people came to by itself: one of Town::masses, metres to the east and north of the middle, its x turned against the clock from the east; from, to: years.
+struct Work { double x=0, y=0, turn=0, from=-1e9, to=1e9; int mass=0; };
+struct Town { std::uint64_t id=0; planet::Vec up{0,1,0}; double radius=200, population=100, power=0; Material material=Material::Wood; Era era=Era::Farm; unsigned seed=1; std::uint64_t version=0; std::array<double,9> since{}; std::vector<Plot> plots; std::vector<Way> ways; std::vector<Fence> walls; std::vector<District> districts; double whole=0; std::vector<mass::Mass> masses; std::vector<Work> works; };      // works: with any of them nothing is built on the plots;      // whole: metres to which the one city over all the land is built round it, AbodeWhole.h
          // since: the years in which the ages of AbodePlan.h came; those to come lie far ahead
 inline std::array<double,9> ages(Era now) { std::array<double,9> a; for (int i=0;i<9;++i) a[std::size_t(i)]=i<=int(now) ? -1e9 : 1e9; return a; }
 
