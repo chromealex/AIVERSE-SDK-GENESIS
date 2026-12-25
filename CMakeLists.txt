@@ -1137,6 +1137,14 @@ add_test(NAME world_township_city COMMAND world_township "${CMAKE_SOURCE_DIR}/ex
 add_executable(cells tests/Cells.cpp)
 target_include_directories(cells PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME cells COMMAND cells)
+# A found house made true: even planes, walls no thicker than they need be, weighed again (src/True.h, docs/cells.md).
+add_executable(truing tests/True.cpp)
+target_include_directories(truing PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME truing COMMAND truing)
+# The surface out of cells: as thick as the matter is, edges, slopes (examples/world/AbodeMass.h).
+add_executable(world_skin examples/world/skin_check.cpp)
+target_include_directories(world_skin PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME world_skin COMMAND world_skin)
 # Of what size to cut or mould what is laid, out of hands, drying, fire and joints (src/Pieces.h, docs/pieces.md).
 add_executable(pieces tests/Pieces.cpp)
 target_include_directories(pieces PRIVATE "${CMAKE_SOURCE_DIR}/src")

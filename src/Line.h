@@ -7,6 +7,7 @@
 //
 // What is handed down is the shape, not the matter: between two steps the house has been rebuilt many times, so its whole price is paid again.
 #include "Cells.h"
+#include "True.h"
 
 namespace aiverse::genesis::cells {
 /// The parents' block in the stuffs of the children. A stuff they no longer have becomes kneaded earth.
@@ -20,7 +21,7 @@ struct Line {
     const Step& next(const Site& s, std::uint64_t seed, int trials=9000, int wide=22) {
         Step o; o.site=s; o.house=live(s,ground(s,wide),seed,trials,trials/3); o.fresh=o.house.verdict.net;
         if (!steps.empty()) { const auto& p=steps.back(); const Block b=cells::handed(p.house.block,p.site.have,s.have); const auto as=judge(s,b); o.handed=as.net; Kept k=live(s,b,seed+1,trials,trials/3,0); if (as.over<=0 && as.loose<=0 && as.net>k.verdict.net) { k.block=b; k.verdict=as; } if (k.verdict.net>=o.fresh) { o.house=k; o.kept=true; } }
-        o.house=opened(s,tidy(s,std::move(o.house)),seed); steps.push_back(std::move(o)); return steps.back();
+        { auto t=truing::made(s,opened(s,tidy(s,std::move(o.house)),seed)); o.site=std::move(t.site); o.house=std::move(t.house); } steps.push_back(std::move(o)); return steps.back();
     }
 };
 } // namespace aiverse::genesis::cells
