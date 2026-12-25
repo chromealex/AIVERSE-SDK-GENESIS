@@ -93,7 +93,7 @@ std::unique_ptr<Surface> open(Maps m) {
     l.measuredRelief=g.word("relief")=="measured"; l.measuredColor=g.word("color")=="measured";
     l.soil=g.color("ground.soil",l.soil); l.rock=g.color("ground.rock",l.rock); l.sand=g.color("ground.sand",l.sand);
     if (l.shell) { l.soil=l.sand={.55,.59,.63}; l.rock={.24,.36,.48}; }      // old snow on it, and bare blue sea ice where the wind took the snow: wide patches from orbit
-    l.canopy=g.has("plants.canopy.habit"); l.herbs=l.canopy || g.has("plants.ground.habit"); l.mat=g.word("plants.ground.habit")=="mat"; l.ferns=g.number("plants.ground.agoMa",0)>30;
+    l.canopy=g.has("plants.canopy.habit") && !waits(g); l.herbs=l.canopy || g.has("plants.ground.habit"); l.mat=g.word("plants.ground.habit")=="mat"; l.ferns=g.number("plants.ground.agoMa",0)>30;
     if (l.canopy) { l.crownM=g.number("plants.canopy.crownM",8); l.leaf=g.color("plants.canopy.leafColor",{});
         const auto stem=g.word("plants.canopy.stem"), flora=g.word("plants.canopy.flora");
         l.wood=Wood::of(g.number("plants.canopy.heightM",20),l.crownM,g.word("plants.canopy.habit"),g.word("plants.canopy.leaf"),l.earth,g.number("plants.canopy.agoMa",0),{l.gravityG,g.number("surfaceC",15),l.rainMm,l.pressurePa,stem,flora}); l.wood.glade=g.number("glade",0);
