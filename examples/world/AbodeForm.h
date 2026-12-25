@@ -3,12 +3,13 @@
 // Metres; the front of a house looks along +x, y to its left, z up from the ground under it. What lies below zero is foundation: the drawing stretches it down a slope.
 #include "AbodePlan.h"
 #include "HamletKit.h"
+#include "Footing.h"
 
 namespace genesis::world::abode {
 
 using hamlet::V; using hamlet::Colour; using hamlet::Mesh; using camp::cross; using camp::dot; using camp::unit; using camp::operator+; using camp::operator-; using camp::operator*; using hamlet::operator*;
 /// The shader of Abodes.h draws the grain of each. kPane: uv 0..1 over the pane; kFacade: uv count bays and storeys, a window in each.
-enum Stuff : std::uint8_t { kEarth, kTurf, kSkin, kThatch, kDaub, kLog, kPlank, kMud, kBrick, kRubble, kAshlar, kTile, kShake, kSnow, kIron, kSheet, kConcrete, kPane, kPaint, kLamp, kFire, kDark, kFacade, kLeaf, kCloth, kClay, kGlaze, kShell, kRind, kVeil, kGlow, kPores, kIce, kHewn, kCoral, kTimber, kRope, kWeave, kHull, kDeck, kStream, kRay, kStuffs };      // from kClay on: AbodeKinds.h; kPores: a wall with holes one lives behind, in the way of the people
+enum Stuff : std::uint8_t { kEarth, kTurf, kSkin, kThatch, kDaub, kLog, kPlank, kMud, kBrick, kRubble, kAshlar, kTile, kShake, kSnow, kIron, kSheet, kConcrete, kPane, kPaint, kLamp, kFire, kDark, kFacade, kLeaf, kCloth, kClay, kGlaze, kShell, kRind, kVeil, kGlow, kPores, kIce, kHewn, kCoral, kTimber, kRope, kWeave, kHull, kDeck, kStream, kRay, kBank, kStray, kLump, kStuffs };      // from kClay on: AbodeKinds.h; kPores: a wall with holes one lives behind, in the way of the people
 struct Any { std::uint8_t v; constexpr operator hamlet::Stuff() const { return hamlet::Stuff(v); } constexpr operator camp::Stuff() const { return camp::Stuff(v); } };      // both meshes only carry the number
 constexpr Any as(Stuff s) { return {std::uint8_t(s)}; }
 inline Colour tone(Rgb c, double gloss=.1) { return {c[0],c[1],c[2],gloss}; }
@@ -32,6 +33,16 @@ inline void settleDown(Form& f, double u, double much, unsigned seed) {
     const auto at=[seed](int x, int y, int z, unsigned k) { return chance(unsigned(x*73856093)^unsigned(y*19349663)^unsigned(z*83492791)^(seed*2654435761u),k)-.5; };
     const auto drift=[&](V p) { V o{}; for (int k=0;k<2;++k) { const double size=(k ? .75 : 2.6)*u, high=(k ? .030 : .095)*u*much*2; const V q=p*(1/size); const int x=int(std::floor(q.x)), y=int(std::floor(q.y)), z=int(std::floor(q.z)); const auto e=[](double t) { return t*t*(3-2*t); }; const double a=e(q.x-x), b=e(q.y-y), c=e(q.z-z); for (int i=0;i<8;++i) { const double w=(i&1 ? a : 1-a)*(i&2 ? b : 1-b)*(i&4 ? c : 1-c)*high; o=o+V{at(x+(i&1),y+(i>>1&1),z+(i>>2),unsigned(k*3)),at(x+(i&1),y+(i>>1&1),z+(i>>2),unsigned(k*3+1)),at(x+(i&1),y+(i>>1&1),z+(i>>2),unsigned(k*3+2))*.6}*w; } } return o; };
     for (Mesh* m:{&f.near,&f.far}) for (auto& q:m->points) { const V p{q.x,q.y,q.z}, d=drift(p), n{q.n[0]/127.5-1,q.n[1]/127.5-1,q.n[2]/127.5-1}; const double h=.12*u; V g{}; if (Stuff(q.n[3])!=kLeaf) g=V{dot(drift(p+V{h,0,0})-d,n),dot(drift(p+V{0,h,0})-d,n),dot(drift(p+V{0,0,h})-d,n)}*(1/h); const V N=unit(n-g); q.x+=float(d.x); q.y+=float(d.y); q.z+=float(d.z); q.n[0]=std::uint8_t(std::lround(N.x*127.5+127.5)); q.n[1]=std::uint8_t(std::lround(N.y*127.5+127.5)); q.n[2]=std::uint8_t(std::lround(N.z*127.5+127.5)); }
+}
+
+/// The form takes root (Footing.h): a bank of soil against all that comes down to the ground, stones round it, lumps where the wall ran out. These lie on the ground as it slopes
+/// there (the shader tilts them), the rest stands level. The third light of a wall tells how close the soil is.
+inline void root(Form& f, double u, unsigned seed, Rgb rock) {
+    Mesh& m=f.near; if (m.index.empty() || m.low.z>.3*u) return; m.settle(); footing::Ask a; a.seed=seed; a.feet=footing::contours(m.index,[&](std::uint32_t i) { const auto& p=m.points[i]; return Stuff(p.n[3])==kLeaf ? footing::P{p.x,p.y,9} : footing::P{p.x,p.y,p.z}; },.16*u,.12); if (a.feet.empty()) return;
+    a.high=.62*u; a.wide=1.7*u; a.step=.38; a.most=4200; for (const auto& d:f.doors) a.gates.push_back({d.first.x,d.first.y,1.7*u});
+    std::vector<std::uint32_t> low; for (std::uint32_t i=0;i<m.points.size();++i) if (m.points[i].z<1.6*u && m.points[i].z>-.2) low.push_back(i); const std::size_t every=low.size()/6000+1; for (std::size_t i=0;i<low.size();++i) if (every==1 || m.points[low[i]].z<.9*u) { const auto& p=m.points[low[i]]; auto& l=m.light[low[i]][2]; l=std::max(l,std::uint8_t(std::lround(230*footing::near(a,p.x,p.y,p.z)))); }
+    std::vector<std::uint32_t> foot; for (auto i:low) if (m.points[i].z<.7*u && Stuff(m.points[i].n[3])!=kLeaf) foot.push_back(i); const auto wall=[&](footing::P p) { const camp::Point* best=nullptr; double least=1e18; for (std::size_t i=0;i<foot.size();i+=foot.size()/400+1) { const auto& q=m.points[foot[i]]; const double d=(q.x-p.x)*(q.x-p.x)+(q.y-p.y)*(q.y-p.y); if (d<least) { least=d; best=&q; } } return best ? Colour{best->c[0]*best->c[0]/65025.,best->c[1]*best->c[1]/65025.,best->c[2]*best->c[2]/65025.,best->c[3]/255.} : Colour{.3,.2,.13,.1}; };
+    for (int far=0;far<2;++far) { Mesh& o=far ? f.far : f.near; if (far) { a.stones=a.slumps=0; a.step=1.6; a.most=500; } const auto s=footing::skirt(a); const auto base=std::uint32_t(o.points.size()); Colour lump{.3,.2,.13,.1}; for (std::size_t i=0;i<s.points.size();++i) { const auto& g=s.points[i]; if (g.what==footing::kWall && i%64==0) lump=wall(g.at); o.lit(g.open,0,.7,g.trod); o.point({g.at.x,g.at.y,g.at.z},{g.n.x,g.n.y,g.n.z},g.what==footing::kSoil ? Colour{.3,.2,.13,.1} : g.what==footing::kStone ? Colour{rock[0],rock[1],rock[2],.1} : lump,as(g.what==footing::kSoil ? kBank : g.what==footing::kStone ? kStray : kLump),g.u,g.v); } o.settle(); for (auto i:s.index) o.index.push_back(base+i); o.lit(1,0,.3,.5); }
 }
 
 // ----- outlines --------------------------------------------------------------------------------------------------------------------------------------------------
