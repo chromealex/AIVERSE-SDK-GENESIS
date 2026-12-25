@@ -598,6 +598,10 @@ async function mount(canvas, o) {
     if (!film) { if (off) off.off = false; }
     else if (off) { if (!off.jobs && !packs.size && !Object.keys(open).some(b => open[b] < pool.length)) { pool.splice(pool.indexOf(off), 1); off.terminate(); for (const b in open) open[b]--; } }
     else if (pool.length > few && !hired.size && !pool.some(w => w.old)) pool.reduce((a, b) => (b.heap || 0) > (a.heap || 0) ? b : a).off = true;
+    // The ground of another age stands and the maps of today are closed: their forty megabytes stay in the heap of the worker that held them, so a fresh one takes over.
+    else if (ages.twin && opens.size === 1 && opens.has(ages.twin.now)) {
+      archive.rest(); if (!hired.size && pool.length === 1 && !pool[0].young && pool[0].heap > 5e7) { const w = hire(); w.young = true; w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); }
+    }
     const load = pool.reduce((n, w) => n + w.jobs, 0), far = now - low > 30000; if (load || packs.size) toil = now; if (load < pool.length * 2) rush = now;
     const all = pool.length + hired.size, calm = !hired.size && now - toil > 12000;
     // One is left to a picture that asks for nothing from afar; the others are back on the way down and as soon as work lasts.
@@ -643,12 +647,12 @@ async function mount(canvas, o) {
     // their server is silent, the archive answers for them.
     let press = null, top = -1, tired = 0; const pressing = new Map(), small = name => { const m = /^terrarium\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(name); return m && +m[1] <= top && performance.now() > tired ? m.slice(1).map(Number) : null; };
     const flatten = () => { press.terminate(); press = null; top = -1; for (const q of pressing.values()) q[1](new Error('relief')); pressing.clear(); };
-    const pressed = (tile, turn) => new Promise((ok, no) => { const id = ++pressed.n; pressing.set(id, [ok, no]); press.postMessage({ tile, turn, id }); }); pressed.n = 0;
-    let open = !o.relief; const opening = new Promise(ok => {
+    const pressed = (tile, turn) => begin().then(() => new Promise((ok, no) => { if (!press) return no(new Error('relief')); const id = ++pressed.n; pressing.set(id, [ok, no]); press.postMessage({ tile, turn, id }); })); pressed.n = 0;
+    let open = !o.relief, begun = null; const begin = () => begun = begun || new Promise(ok => {
       if (!o.relief) return ok(); press = digger(); press.onerror = () => { flatten(); ok(); }; setTimeout(ok, 3000);
       press.onmessage = ({ data: m }) => { if (m.top !== undefined) { top = m.top; if (top < 0) { console.warn('world: ' + m.why); flatten(); } return ok(); } const q = pressing.get(m.relief); pressing.delete(m.relief); if (m.bytes) q[0]([m.bytes, m.by]); else { tired = performance.now() + 20000; q[1](new Error(m.why)); } };
       press.postMessage({ press: new URL(o.relief, location.href).href, stay: o.lean ? 90 : 300 });
-    });
+    }), opening = begin();
     opening.then(() => { open = true; });
     const tell = (t, w, id) => { if (!w.dead) w.postMessage(t.got ? { came: id, bytes: t.got[0], by: t.got[1] } : { came: id, why: t.why }); };
     // The measured heights of the Moon and Mars lie with a server that answers many questions over one line, so more of them go at a time.
@@ -667,6 +671,8 @@ async function mount(canvas, o) {
     };
     return {
       opening, get top() { return top; },
+      /// Its worker goes, 30 MB, and comes again with the next question.
+      rest() { if (press && top >= 0 && !pressing.size) { press.terminate(); press = begun = null; } },
       /// `from`: a piece of a file by its whole address (the map of Overture for shores and towns), null: all of that file; undefined: a tile of the archive.
       ask(w, id, name, turn = 0, from, size, wait = 15000) {
         if (!open && /^terrarium\/\d\//.test(name)) return void opening.then(() => this.ask(w, id, name, turn, from, size, wait));
