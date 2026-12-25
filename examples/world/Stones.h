@@ -83,6 +83,20 @@ public:
 
     /// Tiles the last frame missed, all of them every time: who asks knows what is on its way and how many fit.
     void wants(std::vector<Want>& out) override { out.insert(out.end(),wants_.begin(),wants_.end()); }
+    int ahead(gfx::Device&, const Frame& f, std::vector<Want>& out) override {
+        if (!points_.valid() || !grounds_.contains(f.body) || f.altitude>quality_.reach*planet::Scree::kLargest || f.altitude<-1 || (folded && folded(f.body))) return 0;
+        const double foot=planet::length(f.eye)-f.altitude; const int first=planet::Scree::first(f.radius), last=planet::Scree::last(f.radius); int all=0;
+        const auto look=[&](auto&& self, const planet::Tile& t) -> void {
+            const double side=t.side(f.radius), cell=side/planet::Scree::kSide, half=side*.75, d=planet::length(t.at(.5,.5)*foot-f.eye);
+            if (d-half-half*.5>quality_.reach*std::min(cell,planet::Scree::kLargest)) return;
+            if (t.level>=first && f.needed(t.at(.5,.5)*foot,half)>0) {
+                ++all; const auto i=beds_.find(key(f.body,t)); if (i!=beds_.end()) i->second.seen=f.seconds;
+                if (i==beds_.end() || !i->second.ready) out.push_back({f.body,t,cell/std::max(d-half,cell)});
+            }
+            if (t.level<last) for (int k=0;k<4;++k) self(self,{t.face,t.level+1,2*t.x+(k&1),2*t.y+(k>>1)});
+        };
+        for (int face=0;face<6;++face) look(look,{face,0,0,0}); return all;
+    }
     void give(int body, const planet::Tile& tile, Vec middle, const planet::Stone* s, std::size_t n) {
         Bed& b=beds_[key(body,tile)]; const bool again=b.ready; if (again) gone(body,b,tile);      // who lay there already does not come out of the ground once more
         b.middle=middle; b.town=0; b.lamp.clear(); b.stones.assign(s,s+n); b.ground.clear(); b.ready=true; b.old=b.off=false; b.looked=-1; b.seen=now_; b.again=again; if (!again) b.born=now_;

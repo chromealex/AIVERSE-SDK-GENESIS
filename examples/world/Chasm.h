@@ -21,18 +21,18 @@ GENESIS_LEVEL(Well,kWellGlsl,
         d=min(d,min(max(c-5.4f,14.6f-abs(y)),min(max(c-4.1f,13.f-abs(y)),max(43.f-p.x,21.7f-abs(y)))));             // what the storeys over and under may hold there
         // The wall opposite: columns, boxes between them, pipes.
         a=t*2.2281692f; b=(a-floor(a+.5f))*.4487990f; u=r*cos(b)-18.f; v=r*b; c=sqrt(u*u+v*v)*.98f; d=min(d,c-1.5f); d=min(d,max(c-1.85f,abs(every(p.y-4.f,13.f))-.45f));
-        float e=abs(v); d=min(d,max(max(abs(u)-.9f,abs(e-3.f)-.55f),abs(every(p.y-9.f,26.f))-5.f)); u=u-.9f; e=e-2.15f; d=min(d,sqrt(u*u+e*e)*.98f-.32f);
+        float e=abs(v); d=min(d,max(max(abs(u)-.9f,abs(e-3.f)-.55f)*.975f,abs(every(p.y-9.f,26.f))-5.f)); u=u-.9f; e=e-2.15f; d=min(d,(sqrt(u*u+e*e)*.98f-.32f)*.995f);
         d=min(d,max(45.3f-p.x,max(abs(every(p.z,6.4f))-1.1f,abs(p.z)-34.f))); d=min(d,max(45.0f-p.x,max(abs(every(p.y-6.5f,13.f))-.5f,abs(p.z)-34.f)));
         // The doors at both ends of the gangway.
         e=abs(abs(p.z)-37.f); return min(d,max(45.2f-p.x,max(max(e-2.6f,abs(y-1.9f)-2.4f),-max(e-1.55f,max(y-3.f,-.1f-y))))); }
     float hall_(vec3 p, float a, float b) { float w=1.75f-.22f*abs(p.y-1.6f); float d=min(min(min(p.x-a,b-p.x),min(p.y,3.2f-p.y)),(w-abs(p.z))*.97f); return min(d,max(abs(every(p.x-2.f,3.f))-.14f,min(3.2f-p.y,(w-abs(p.z))*.97f)-.13f)); }
     // The chasm: twenty-six metres across, hundreds deep. Round columns stand in its walls, pipes before them; of the bridge only two ledges are there until somebody comes.
     float chasm(vec3 p) {
-        float x=p.x; float z=abs(p.z); float ex=min(x-10.f,36.f-x); float d=min(min(ex,x<23.f?33.f-x:x-13.6f),min(45.f-z,min(p.y+430.f,210.f-p.y)));
+        float x=p.x; float z=abs(p.z); float ex=min(x-10.f,36.f-x); float d=min(min(ex,x<23.f?33.f-x:x-13.9f),min(45.f-z,min(p.y+430.f,210.f-p.y)));
         d=min(d,max(ex-.38f,max(abs(every(p.z,6.4f))-3.0f,abs(every(p.y-1.f,9.f))-4.3f))); d=min(d,max(ex-.62f,max(abs(every(p.z-1.6f,6.4f))-.55f,abs(every(p.y-3.f,9.f))-1.7f)));
         float at=x<23.f?13.f:9.8f; float far=x<23.f?17.f:12.4f; float w=x<23.f?4.2f:3.2f; float u=x<23.f?x-9.4f:x-36.6f; float v=z-at-far*clamp(floor((z-at)/far+.5f),0.f,2.f); float c=sqrt(u*u+v*v);
         d=min(d,c-w); d=min(d,max(c-w-.30f,min(abs(every(p.y-6.f,17.f))-.75f,abs(every(p.y-9.f,17.f))-.25f)));
-        u=x-18.6f; v=p.z+18.f; c=sqrt(u*u+v*v); d=min(d,max(max(c-2.7f,2.2f-c),p.y-17.f)); d=min(d,max(c-2.4f,p.y-9.f)); d=min(d,max(c-2.95f,abs(every(p.y-14.f,14.f))-.5f+max(p.y-15.f,0.f)));
+        u=x-18.6f; v=p.z+18.f; c=sqrt(u*u+v*v); d=min(d,max(max(c-2.7f,2.2f-c),p.y-17.f)); d=min(d,max(c-2.4f,p.y-9.f)); d=min(d,max(c-2.95f,abs(p.y-14.f*min(floor(p.y/14.f+.5f),1.f))-.5f));
         u=x-28.4f; v=p.z-20.f; c=sqrt(u*u+v*v); d=min(d,c-1.7f); d=min(d,max(c-1.95f,abs(every(p.y,11.f))-.4f)); u=ex-1.1f; v=z-5.6f; c=sqrt(u*u+v*v); d=min(d,c-.42f); d=min(d,max(c-.58f,abs(every(p.y-2.f,7.f))-.2f));
         // Doors, ledges, the bridge.
         d=min(d,max(ex-.75f,max(max(z-2.75f,abs(p.y-1.6f)-2.9f),-max(z-1.75f,max(p.y-3.25f,-.2f-p.y)))));

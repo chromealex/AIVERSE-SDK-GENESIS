@@ -32,7 +32,7 @@ int main() {
         for (const Tree& t:g.trees) {
             check(t.a<t.keep,"a tree stands only where its number is below the density");
             if (t.age<0) continue;
-            ++grown; half+=woodStays(t.a); ++kinds[int(t.kind)]; all.push_back(g.middle+Vec{t.x,t.y,t.z});
+            ++grown; half+=woodStays(t.a); ++kinds[kindOf(t)]; all.push_back(g.middle+Vec{t.x,t.y,t.z});
         }
     }
     const double side=big.side(ball.radius()), hoped=side*side/(wood.crownM*wood.crownM*.96);
