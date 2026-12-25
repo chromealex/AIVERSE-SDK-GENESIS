@@ -68,7 +68,7 @@ public:
             {Host,b+kRay,b+steps+noise+kHostF,2,gfx::BlendMode::Premultiplied,false,"cosmos galaxy"},
             {Field,b+kSkyF+kFieldV,b+kDotF,0,gfx::BlendMode::Premultiplied,true,"cosmos stars that fly by"},
             {Dust,b+kRay,b+steps+noise+kSkyF+kDustF,2,gfx::BlendMode::Opaque,false,"cosmos disc of the Sun"},
-            {DustOver,b+kRay,b+steps+noise+kSkyF+kDustF,2,gfx::BlendMode::Premultiplied,false,"cosmos disc of the Sun over"},
+            {DustOver,b+kRay,b+"#define OVER\n"+steps+noise+kSkyF+kDustF,2,gfx::BlendMode::Premultiplied,false,"cosmos disc of the Sun over"},
             {Balls,b+kRay,b+noise+kHot+kClods+kBallsF,2,gfx::BlendMode::Premultiplied,false,"cosmos planets"},
             {Earth,b+kRay,b+steps+noise+kHot+kEarthF,4,gfx::BlendMode::Premultiplied,false,"cosmos Earth"},
             {Birth,b+kRay,b+steps+noise+kHot+kClods+kBirthF,2,gfx::BlendMode::Premultiplied,false,"cosmos birth of the Moon"},
@@ -159,7 +159,7 @@ public:
         Block u{}; const double asp=double(w)/h, lens=kLens*(1+(tall-1)*aim[18]); wide_[0]=lens*asp; wide_[1]=lens;
         // The wheel led beside the middle: the eye keeps its place, only the look turns.
         const Vec ahead=normalize(back+right*beside_[0]+up*beside_[1]), across=normalize(right-ahead*dot(right,ahead)); put(u.right,across,lens*asp); put(u.up,cross(ahead,across),lens); put(u.back,ahead,double(q_.soft)); put(u.view,home_+back*dist_,2*lens/h); put(u.from,back*dist_,0);      // from: the eye counted from home, for next to it a float of the Galaxy's size is too coarse
-        put(u.eye,eye,off); u.sky[0]=float(now.near*(1+(tall-1)*.6)); u.sky[1]=float(now.stars); u.sky[2]=float(now.sky); u.sky[3]=float(now.solar);
+        put(u.eye,eye,off); u.sky[0]=float(now.near*std::pow(closest_,lead)*(1+(tall-1)*(1-.4*smooth(.6,2.,now.near)))); u.sky[1]=float(now.stars); u.sky[2]=float(now.sky); u.sky[3]=float(now.solar);
         for(int i=0;i<4;++i) { u.sun[i]=float(system[(i==3 ? 8 : 6+i)%9]); u.fall[i]=float(system[9+8*kBalls+i]); u.world[i]=float(system[13+8*kBalls+i]); u.late[i]=float(system[17+8*kBalls+i]); for(int k=0;k<kBalls;++k) { u.ball[k][i]=float(system[9+4*k+i]); u.mood[k][i]=float(system[9+4*(kBalls+k)+i]); } }
         put(u.home,home_,1-smooth(.36,.47,13.797-now.gyr)); put(u.hit,{.317,-.871,.375},0);      // plants on land; where the asteroid struck, on the map of its day
         // The birth of a moon is counted in radii of the body it is born at, from that body: the eye close by keeps its place to the metre.
@@ -187,7 +187,7 @@ public:
         put(u.middle,inner,out ? 1 : 0); u.vast[0]=out ? 1.f : 0.f; u.vast[1]=float(kSeen/std::max(double(size_[0]),1.)); u.vast[2]=float(out ? smooth(.10,.55,far*size_[0]/kSeen) : 0); u.vast[3]=out ? float(galaxies_) : 0.f;
         const Block level=u; const auto lying=[&](bool on) { if(!out) return; float *a[]{u.right,u.up,u.back}; const float* b[]{level.right,level.up,level.back}; for(int i=0;i<3;++i) { const Vec v{b[i][0],b[i][1],b[i][2]}; put(a[i],on ? own(v) : v,b[i][3]); } if(on) put(u.view,home_+own(back)*dist_,2*kLens/h); else from(false); put(u.from,(on ? own(back) : back)*dist_,0); };
         const bool blast=now.bang<6.8; u.pass[2]=float(now.bang); u.pass[3]=float(kAfar*std::clamp(close_,.6,1.25));
-        const bool solar=now.solar>.003, all=now.solar>.997; into(soft_); if((!blast || now.bang>5) && !all) { run(Fog,noise_,pictures_[Relic]); dev.draw(3); } if(blast) { run(Blast,noise_); dev.draw(3); }
+        const bool solar=now.solar>.003, all=now.solar>.997 && now.cloud<.003; into(soft_); if((!blast || now.bang>5) && !all) { run(Fog,noise_,pictures_[Relic]); dev.draw(3); } if(blast) { run(Blast,noise_); dev.draw(3); }
         if(solar) { run(all ? Dust : DustOver,noise_); dev.draw(3); }
         if(webby) { from(true);      // the haze between the threads: some of the same points, wide and faint, and the glow of gas around the first stars
             u.pass[0]=1; run(Web,steps_[std::size_t(k)],steps_[std::size_t(k+1)]); dots(tracers_/7); run(Lights,dots_); dots(galaxies_); u.pass[0]=0; if(u.vast[2]>.002f) { run(Edge,noise_,pictures_[Relic]); dev.draw(3); } from(false); }
@@ -223,8 +223,8 @@ public:
     static constexpr double kAfar=10;           // from the camera to the point the film begins with; the size of the blast is counted in the same lengths
     static constexpr double kSeen=13866;        // megaparsecs of today the relic light has come to us from: SEEN of cosmos.js
     static constexpr std::uint32_t kTimes=8;    // so many times the galaxies of the web are drawn on the way out, in boxes farther and farther off
-    /// The last flight, from the Earth to all that can be seen: outwards() of cosmos.js tells it by near 9, so far the camera never is from the cloud elsewhere.
-    bool away() const { return now.lead>.5 && now.near>8; }
+    /// The last flight, from the Earth to all that can be seen: outwards() of cosmos.js tells it by near 9 in our day; on the way into the Galaxy the cloud is as far for a while, nine billion years after the beginning.
+    bool away() const { return now.lead>.5 && now.near>8 && now.gyr>12; }
     static constexpr double kBirth=9.23;        // the Sun, billions of years after the beginning
 
 private:
@@ -299,7 +299,7 @@ void main(){ int i=gl_InstanceID; bool sky=i%3==0; uint h=mixed(uint(i)*7u+3u); 
     // The disc the planets come from, lengths as in system() of cosmos.js: gas and dust around the young Sun, wound by its turning, with a gap where a planet has gathered.
     static constexpr const char* kDustF=R"(
 in vec3 vD; layout(location=0) out vec4 o;
-void main(){ vec3 d=normalize(vD), e=uEye.xyz, c=milky(d), L=vec3(0.); float T=1., m=-dot(e,d), h2=dot(cross(e,d),cross(e,d)), R=uBall[0].w, sun=uMood[0].x;
+void main(){ vec3 d=normalize(vD), e=uEye.xyz, c, L=vec3(0.); float T=1., m=-dot(e,d), h2=dot(cross(e,d),cross(e,d)), R=uBall[0].w, sun=uMood[0].x;
   float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uFog.w*37.), dust=uSun.x;
   if(dust>.004){ const float far=42.; float H=2.7, A=max(dot(d.xy,d.xy),1e-6), B=dot(e.xy,d.xy), Q=B*B-A*(dot(e.xy,e.xy)-far*far), z=abs(d.z)<1e-5?1e-5:d.z, a=(-H-e.z)/z, b=(H-e.z)/z, t0=max(min(a,b),0.), t1=max(a,b);
     if(Q>0.){ t0=max(t0,(-B-sqrt(Q))/A); t1=min(t1,(-B+sqrt(Q))/A); // steps crowd where the ray crosses the plane, for there the dust is
@@ -311,12 +311,20 @@ void main(){ vec3 d=normalize(vD), e=uEye.xyz, c=milky(d), L=vec3(0.); float T=1
         float n=0.; for(int q=0;q<2;++q){ float u=fract(cyc+.5*float(q)), an=-(u-.5)*70./pow(r+2.,1.5); vec2 y=mat2(cos(an),sin(an),-sin(an),cos(an))*p.xy; float win=2.6*log(r+1.); y=mat2(cos(win),sin(win),-sin(win),cos(win))*y; float cell=1.+.12*r; n+=(1.-abs(2.*u-1.))*(mix(ns(vec3(y*(3.2/cell),p.z*.8+float(q)*19.)),.5,smoothstep(.45,1.5,s*3.2/cell))*.6+mix(ns(vec3(y*(8./cell),3.+p.z*2.+float(q)*7.)),.5,smoothstep(.45,1.5,s*8./cell))*.4); }
         n=mix(n*.8+.2*ns(vec3(r*2.6,3.,7.)),n*.25+.75*mix(ns(vec3(log(r)*6.5,2.,3.)),.5,smoothstep(.35,1.3,s*6.5/r)),1.-.6*smoothstep(11.,16.,uSun.w)); float dens=slab*(.18+2.3*smoothstep(.34,.72,n))*4.2/(r+3.), al=1.-exp(-dens*dust*s*1.15); 
         vec3 light=mix(mix(vec3(1.45,.78,.36),vec3(.92,.50,.30),smoothstep(2.,9.,r)),vec3(.30,.30,.42),smoothstep(9.,30.,r))*(2.6/(1.+.16*r)+2.6/(1.+r*r*.3))*(.35+.65*sun)*.30; L+=T*al*light*(.40+.60*n); T*=1.-al*.85; if(T<.03)break; } } }
-  c=L+T*c;
+#ifdef OVER
+  c=L;      // what is behind it, the cloud or the sky, is there already
+#else
+  c=L+T*milky(d);
+#endif
   // The glare of the Sun, and behind a planet none.
   float off=sqrt(h2), hid=0.; if(m>0.){ for(int n=1;n<11;++n){ float r=uBall[n].w; if(r<=0.)continue; vec3 v=uBall[n].xyz-e; float w=dot(v,normalize(-e)); if(w>0.&&w<length(e)) hid=max(hid,smoothstep(1.05,.9,length(v-normalize(-e)*w)/r)); } }
   float ang=off/max(length(e),.1), lone=1.-smoothstep(9.5,15.5,log(max(length(e),1.))), near=ang*(uVast.x>.5?pow(max(length(e)/250.,1.),.33):1.);      // on the way out its glare draws together, and from the stars it is a star itself
   if(m>0.) c+=smoothstep(0.,.45,m/max(length(e),.1))*(1.-hid)*sun*vec3(1.,.80,.52)*(R*R*.16/(h2+R*R*.35)+(.0006/(near*near+.0008)*.8+.05*exp(-near*6.))*lone+(1.-lone)*.000012/(ang*ang+.000006));
+#ifdef OVER
+  o=vec4(c*uSky.w,(1.-T)*uSky.w); }
+#else
   o=vec4(c*uSky.w,uSky.w); }
+#endif
 )";
     /// Melted rock and fire: dark red from .12, orange, yellow, white from 1.7.
     static constexpr const char* kHot="vec3 hotly(float x){ return vec3(1.55,.36,.055)*smoothstep(.12,.70,x)+vec3(1.05,.85,.36)*smoothstep(.55,1.15,x)+vec3(.30,.55,.75)*smoothstep(1.05,1.7,x); }\n";
@@ -344,7 +352,7 @@ vec3 map(int cell,vec3 n,float lod){ vec2 u=vec2(atan(n.y,n.x)/6.2831853+.5,acos
 // Glowing spots of blows: they flare and go out.
 float blows(vec3 n,float T,float many){ float s=0.; for(int i=0;i<7;++i){ float q=T*.55+float(i)*.37, id=floor(q)+float(i)*31., a=fract(q); if(hash3(id+5.).x>many)continue; vec3 h=normalize(hash3(id)*2.-1.); float g=acos(clamp(dot(n,h),-1.,1.)); s+=exp(-g*g/(.012+.05*a))*exp(-a*4.)*2.2+exp(-pow((g-a*.55)/.05,2.))*exp(-a*6.)*.5; } return s; }
 void main(){ vec3 d=normalize(vD), e=uEye.xyz; float px=uView.w, best=1e9, cover=0.; int hit=-1; vec3 at=vec3(0.);
-  for(int i=0;i<20;++i){ float R=uBall[i].w; if(R<=0.||i==8)continue; vec3 v=e-uBall[i].xyz; float m=dot(v,d), q=dot(v,v)-m*m; if(m>0.||q>R*R*1.5)continue; float h=sqrt(max(q,0.)), w=px*-m, seen=i>0?smoothstep(.01,.35,R/max(w,1e-9)):1.; if(i>17) R*=.72+.56*ns((v+d*-m)/R*1.1+float(i)*3.7); float a=clamp((R-h)/w+.5,0.,1.)*seen; if(a<=0.)continue; float t=-m-sqrt(max(R*R-q,0.)); if(t<best){ best=t; hit=i; cover=a; at=v+d*t; } }
+  for(int i=0;i<20;++i){ float R=uBall[i].w; if(R<=0.||i==8)continue; vec3 v=e-uBall[i].xyz; vec3 off=cross(v,d); float m=dot(v,d), q=dot(off,off); if(m>0.||q>R*R*1.5)continue; float h=sqrt(max(q,0.)), w=px*-m, seen=i>0?smoothstep(.01,.35,R/max(w,1e-9)):1.; if(i>17) R*=.72+.56*ns((v+d*-m)/R*1.1+float(i)*3.7); float a=clamp((R-h)/w+.5,0.,1.)*seen; if(a<=0.)continue; float t=-m-sqrt(max(R*R-q,0.)); if(t<best){ best=t; hit=i; cover=a; at=v+d*t; } }
   // Clods of moons to come; those of our Moon are in kBirthF.
   float who=0.; vec3 cn=vec3(0.); if(uClods.x>0.&&uClods.w<7.5){ float R=uNear.w, t=gather(uNear.xyz,d); if(kins>0&&t*R<best){ float g=0.,w; for(int i=0;i<40;++i){ g=clod(uNear.xyz+d*t,w); if(g<px*t*.6||t>reach)break; t+=g*.85; } if(g<px*t*1.2&&t*R<best){ vec3 p=uNear.xyz+d*t; clod(p,who); vec2 E=vec2(1.,-1.)*uClod[int(who+.5)].w*.03; float w1; cn=normalize(E.xyy*clod(p+E.xyy,w1)+E.yyx*clod(p+E.yyx,w1)+E.yxy*clod(p+E.yxy,w1)+E.xxx*clod(p+E.xxx,w1)); best=t*R; hit=30; cover=1.; at=p; } } }
   // The rings of Saturn, once it stands.
@@ -641,6 +649,13 @@ void main(){ uint h=mixed(uint(gl_InstanceID)+517u); vec4 a,b; for(int i=0;i<4;+
     static constexpr const char* kFogF=R"(
 in vec3 vD; layout(location=0) out vec4 o;
 float lumps(vec3 p){ float base=floor(uFog.x), f=uFog.x-base, sum=0.; for(int k=0;k<6;++k){ float e=float(k)-f, w=sin(3.14159*clamp((e+1.)/6.,0.,1.)); w*=w*exp2(-e*.12); vec3 off=fract(vec3(.37,.71,.13)*(base+float(k)))*64.; float n=ns(p*exp2(e)*2.1+off+vec3(0.,0.,uFog.w*.05*float(k+1))); sum+=w*(.33-abs(n*2.-1.)*1.2); } return sum; }
+// Inside the cloud gas falls to the middle, turns ever faster and lies down flat. Its lumps are as large as a share of the way to the middle, so there is always detail before the camera: a lump keeps its place while the camera comes, for the size goes by the place, not by the camera.
+// x: how thick, y: how much light of the star gets to it. kInner: where the disc of the Sun begins, 41 of its units (CORE in cosmos.js).
+const float kInner=.0186;
+vec2 falling(vec3 p,float r){ float l=log2(r), flat_=smoothstep(.95,.10,r), an=-2.1*flat_*l+uFog.w*.02, sn=sin(an), cs=cos(an); vec3 y=vec3(cs*p.x+sn*p.y,cs*p.y-sn*p.x,p.z*mix(1.,1.7,flat_)), to=normalize(y)*.36; float o=floor(l), f=l-o, n=0., m=0.;
+  for(int i=0;i<2;++i){ float e=o+float(i), w=i==0?1.-f:f; vec3 q=y*exp2(-e)*2.6+fract(vec3(.37,.71,.13)*(e+40.))*64.; q+=(ns(q*.9+30.)-.5)*1.1; n+=w*(ns(q)*.45+(1.-abs(ns(q*2.3+9.)*2.-1.))*.33+ns(q*5.3)*.22); m+=w*ns(q-to); }
+  float even=1./sqrt(f*f+(1.-f)*(1.-f)); n=.5+(n-.5)*even; m=.5+(m-.5)*even; float up=p.z/r/mix(1.6,.27,flat_);
+  return vec2(smoothstep(.47,.72,n)*exp(-up*up)*smoothstep(kInner*.35,kInner*1.1,r),exp(-4.*smoothstep(.36,.66,m))); }
 void main(){ vec3 d=normalize(vD), c=vec3(0.);
   // The wall the light last came from, with the map of Planck: a hundred-thousandth of a difference, drawn as a tenth.
   if(uFog.z>.0005 || uFog.y>.0005){ float l=atan(d.y,d.x), b=asin(clamp(d.z,-1.,1.)); float m=textureLod(tex1,vec2(fract(.5-l/6.2831853),.5-b/3.14159265),0.).g; m=clamp((m-.5)*1.5+.5,0.,1.);
@@ -649,14 +664,17 @@ void main(){ vec3 d=normalize(vD), c=vec3(0.);
   if(uFog.y>.002){ float T=1., t=.32; vec3 L=vec3(0.); for(int i=0;i<FOG;++i){ float s=t*.2; vec3 p=d*(t+s*j); float k=smoothstep(-.55,1.25,lumps(p)), a=1.-exp(-s*uFog.y*(.25+5.*k*k*k)); vec3 q=glow(mix(uCold.rgb,uHot.rgb,k),k)*mix(1.6,.45,smoothstep(.3,3.,t)); L+=T*a*q; T*=1.-a; t+=s; if(T<.02)break; }
     c=L+T*c; }
   if(uShow.w>.002){ float k=smoothstep(-1.1,1.35,lumps(d*.8)); c=mix(c,glow(vec3(.80,.70,1.05),k)*1.1,uShow.w); }
-  // The cloud the Sun was born in: cold dust before warm light, and the light gathers in the middle.
-  if(uShow.z>.002){ float T=1., D=uSky.x, t=max(D-1.75,0.), hot=smoothstep(.45,1.,uShow.z)*smoothstep(3.3,1.9,D); vec3 L=vec3(0.), sky=milky(d)*uSky.z;
-    for(int i=0;i<CLOUD;++i){ float s=3.5/float(CLOUD); vec3 p=uBack.xyz*D+d*(t+s*j); float r=length(p)*(1.+.85*(ns(p*1.15+vec3(40.,7.,2.))-.5)+.35*(ns(p*3.1+vec3(4.,17.,2.))-.5)); if(r<1.7){ vec3 q=p*2.1+vec3(3.,1.,uFog.w*.015); q+=(ns(q*.9+30.)-.5)*1.3;
-        float big=ns(q)*.6+ns(q*2.1+9.)*.4, n=big*.62+(1.-abs(ns(q*4.3+3.)*2.-1.))*.25+ns(q*9.1)*.13, k=smoothstep(.53,.74,n+.20*exp(-r*r*3.))*smoothstep(1.7,.8,r), a=1.-exp(-s*k*13.);
+  // The cloud the Sun was born in: cold dust before warm light, and the light gathers in the middle. The camera falls through it down to the disc, a thousandfold nearer, so steps go by the distance from the middle.
+  if(uShow.z>.002){ float T=1., D=uSky.x, t=max(D-1.75,0.), hot=smoothstep(3.6,.6,D), inside=smoothstep(4.5,2.2,D); vec3 L=vec3(0.), sky=milky(d)*uSky.z, eye=uBack.xyz*D; j=fract(j+uFog.w*37.);
+    for(int i=0;i<CLOUD*3;++i){ vec3 p=eye+d*t; float far_=max(length(p),kInner*.35), s=min(3.5/float(CLOUD),min(.24*far_,max(.06*far_,.33*abs(p.z)))*36./float(CLOUD)); p+=d*s*j; float r0=length(p); if(r0>2.4&&dot(p,d)>0.)break; float in_=smoothstep(1.3,.6,r0);
+      if(in_<1.){ float r=r0*(1.+.85*(ns(p*1.15+vec3(40.,7.,2.))-.5)+.35*(ns(p*3.1+vec3(4.,17.,2.))-.5)); if(r<1.7){ vec3 q=p*2.1+vec3(3.,1.,uFog.w*.015); q+=(ns(q*.9+30.)-.5)*1.3;
+        float big=ns(q)*.6+ns(q*2.1+9.)*.4, n=big*.62+(1.-abs(ns(q*4.3+3.)*2.-1.))*.25+ns(q*9.1)*.13, k=smoothstep(.53,.74,n+.20*exp(-r*r*3.))*smoothstep(1.7,.8,r), a=1.-exp(-s*k*13.*(1.-in_)*mix(1.,smoothstep(.15,1.5,t),inside));
         // Light of the newborn star falls on the side that looks to it; a blue neighbour lights the rim from outside.
         vec3 b=q-normalize(p)*.42, e=q+vec3(-.25,.3,.3); float shade=exp(-5.*smoothstep(.45,.7,ns(b)*.6+ns(b*2.1+9.)*.4)), rim=exp(-6.*smoothstep(.42,.66,ns(e)*.6+ns(e*2.1+9.)*.4));
-        vec3 lit=vec3(.016,.009,.008)+vec3(1.5,.62,.22)*hot*shade*.16/(r*r+.05)+vec3(.13,.24,.52)*rim*smoothstep(.3,1.4,r)*.42+vec3(.42,.10,.07)*rim*smoothstep(.6,1.5,r)*.30; L+=T*a*lit; T*=1.-a; } t+=s; }
-    float s=dot(-uBack.xyz,d); L+=T*sky+(T+.6*hot*hot*hot)*vec3(1.,.8,.55)*hot*(.00022/(1.0001-s)+.02*exp(-(1.-s)*60.))*step(0.,s); c=mix(c,L,uShow.z); }
+        vec3 lit=vec3(.016,.009,.008)+vec3(1.5,.62,.22)*hot*shade*.16/(r*r+.05)+vec3(.13,.24,.52)*rim*smoothstep(.3,1.4,r)*.42+vec3(.42,.10,.07)*rim*smoothstep(.6,1.5,r)*.30; L+=T*a*lit; T*=1.-a; } }
+      if(in_>0.&&r0>kInner*.35){ vec2 g=falling(p,r0); float a=1.-exp(-s/r0*g.x*in_*mix(5.,2.6,smoothstep(.12,.6,r0))*smoothstep(.05,.9,t/r0)), out_=smoothstep(.02,.45,r0); L+=T*a*.72*(vec3(.018,.013,.014)+hot*(mix(vec3(.40,.24,.17),vec3(.62,.25,.09),smoothstep(.02,.12,r0))*mix(1.,.9,out_)*g.y*.8+vec3(.21,.175,.38)*(1.-.75*hot)*(.25+.75*g.y)*out_+vec3(.08,.07,.13)*hot*(1.-g.y)*g.x)); T*=1.-a; }
+      t+=s; if(T<.02)break; }
+    float s=dot(-uBack.xyz,d); L+=T*sky+(T+.6*hot*hot*hot)*(1.-uSky.w*uMood[0].x)*vec3(1.,.8,.55)*hot*(.00022/(1.0001-s)+.02*exp(-(1.-s)*60.))*step(0.,s); c=mix(c+sky,L,uShow.z); }
   else c+=milky(d)*uSky.z;
   o=vec4(c,1.); }
 )";
