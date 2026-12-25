@@ -30,7 +30,7 @@ void travel(const std::string& name, double level, double over, double within, b
     const auto card=aiverse::gfx::createCpuDevice(); if (!card) { check(false,name+": no device",0); return; } auto& dev=*card;
     Ground ground; ground.smaller=false; if (phone) { ground.thrifty=true; ground.spare=250; } Ground::View v; std::mt19937 dice(7); const auto random=[&] { return dice()/4294967296.; };
     Frame& f=v.frame; f.width=1200; f.height=700; f.radius=R; f.unit=1; f.camera.fovY=.62f; v.layered=level<0;
-    Vec up=pl::direction(-18.5427,-70.3697); double heading=.4; int holes=0, still=0, twice=0, mixed=0, early=0, frames=0, coarse=0, seen=0, last=0; double under=0; int drops=0, again=0, knocks=0, sure=0; double wrong=0; double knock=0; std::vector<std::pair<Vec,int>> held; std::vector<std::pair<Vec,double>> stood; auto sheet=std::make_unique<Sheet>();
+    Vec up=pl::direction(-18.5427,-70.3697); double heading=.4; int holes=0, still=0, twice=0, mixed=0, early=0, frames=0, coarse=0, seen=0, last=0; double under=0; int beside=0, walls=0; double worst=0; int drops=0, again=0, knocks=0, sure=0; double wrong=0; double knock=0; std::vector<std::pair<Vec,int>> held; std::vector<std::pair<Vec,double>> stood; auto sheet=std::make_unique<Sheet>();
     const double pixel=2*std::tan(f.camera.fovY*.5)/f.height;
     for (int step=0;step<900;++step) {
         const bool rest=step>700; if (!rest) { heading+=step%150<100 ? .012 : -.05; const Vec n=pl::normalize(Vec{0,1,0}-up*up.y), e=pl::cross(n,up); up=pl::normalize(up+(n*std::cos(heading)+e*std::sin(heading))*(.35/R)); }
@@ -52,6 +52,10 @@ void travel(const std::string& name, double level, double over, double within, b
         // Whatever takes the place of another tile starts as the ground that was drawn there: no place goes up or down in one picture.
         for (const auto& [d,was]:stood) if (double h=0; ground.drawn(0,d,R,h)) { knock=std::max(knock,std::fabs(h-was)); knocks+=std::fabs(h-was)>(off==2.4 ? .7 : 3.6); }      // a fifth of the way in a picture, twenty of them a second
         stood.clear(); if (step>60) for (int i=-3;i<=3;++i) for (const double far:{0.,2.,5.,12.,30.,80.}) { const double a=heading+i*.09; const Vec d=pl::normalize(up+(north*std::cos(a)+east*std::sin(a))*(far/R)); if (double h=0; ground.drawn(0,d,R,h)) stood.push_back({d,h}); }
+        // Whoever asks for the ground beside the picture is not told the height of a draft where the ground in full is known: a wall in the air, and the eye was thrown up on it.
+        if (step>60) for (int i=0;i<12;++i) for (const double far:{.3,2.,6.,15.,40.}) { const double a=heading+i*pl::kPi/6; const Vec d=pl::normalize(up+(north*std::cos(a)+east*std::sin(a))*(far/R)); double h=0; if (ground.drawn(0,d,R,h) || !ground.lie(0,d,R,h)) continue;
+            bool full=false; for (int l=17;l<=Ground::kFinest && !full;++l) { double x, y; const int face=pl::faceOf(d,x,y); const double k=std::ldexp(1.,l); full=ground.whole({0,face,l,int((x+1)/2*k),int((y+1)/2*k)}); } if (!full) continue;
+            ++beside; walls+=std::fabs(h-land(d,level))>9; worst=std::max(worst,std::fabs(h-land(d,level))); }
         // settled() is the word that the ground there will not go up or down any more: whoever waited for it goes by its height from now on.
         if (double h=0; ground.settled(0,up,R,level+over) && ground.drawn(0,up,R,h)) { ++sure; wrong=std::max(wrong,std::fabs(h-land(up,level))); }
         // A draft may stand in for a tile that has just come into sight, put as high as the ground in full around it.
@@ -84,6 +88,7 @@ void travel(const std::string& name, double level, double over, double within, b
     check(seen>20000,name+": places looked at",seen); check(still==0,name+": places without ground at rest",still); check(holes<=(off==2.4 ? 0 : seen/25),name+": places without ground",holes);      // the heights of a tile that turns out to be in the picture take a moment check(twice==0,name+": places drawn twice",twice);
     check(drops<20,name+": places that fell back two levels or more",drops); check(again==0,name+": pictures at rest that ask for ground anew",again);
     check(knocks==0,name+": places that went up or down at once, the worst by "+std::to_string(knock)+" m",knocks);
+    check(beside>1000,name+": places beside the picture asked for their ground",beside); check(walls==0,name+": and those told metres off, the worst by "+std::to_string(worst)+" m",walls);
     check(sure>100,name+": pictures whose ground under the eye is known to be the true one",sure); check(wrong<.9,name+": and how far it is from it, m",wrong);
     // Where the eye turns to ground of which nothing is here in full, drafts come first there as after a flight, and a whole tile far beside them may still be in the picture.
     check(mixed<=frames/25,name+": pictures with drafts a step off the whole tiles beside them, of "+std::to_string(frames),mixed);
