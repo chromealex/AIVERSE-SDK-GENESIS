@@ -3,6 +3,8 @@
 // Metres for a body of 1.72 m, x forward, y to the left, z up. A wheel, a leg and a rod turn or stretch as a whole, so each is a part of its own.
 #include "HamletKit.h"
 #include "../../src/Nation.h"
+#include <array>
+#include <map>
 
 namespace genesis::world::wain {
 namespace nation=aiverse::genesis::nation;
@@ -115,6 +117,14 @@ inline Mesh sheaf(const Hues& h) { Mesh m; m.lit(1,0,.3,.5); for (int i=0;i<9;++
 
 inline Mesh make(Part p, nation::Craft craft, bool strong) {
     const auto h=hues(craft); switch (p) { case kRim: return rim(h); case kHoop: return hoop(h,strong); case kBody: return body(h); case kLeg: return leg(h); case kFoot: return foot(h); case kBaskets: return baskets(h); case kPod: return pod(h,strong); case kRod: return rod(h); case kArm: return arm(h); case kGlider: return glider(h,strong); case kCapsule: return capsule(h); case kMouth: return mouth(h); case kSled: return sled(h,strong); case kHull: return hull(h); case kSail: return sail(h); case kJar: return jar(h); case kPack: return pack(h); case kSheaf: return sheaf(h); default: return cargo(h); }
+}
+
+/// The triangles of a thing seen from afar, by the points it has: of all in one cell of a grid of `cell` metres only the first is left, and what falls together goes.
+inline std::vector<std::uint32_t> coarse(const Mesh& m, double cell) {
+    std::map<std::array<int,3>,std::uint32_t> first; std::vector<std::uint32_t> to, out; const auto in=[&](double q) { return int(std::floor(q/cell)); };
+    for (const auto& p:m.points) to.push_back(first.emplace(std::array<int,3>{in(p.x),in(p.y),in(p.z)},std::uint32_t(to.size())).first->second);
+    for (std::size_t i=0;i+2<m.index.size();i+=3) { const auto a=to[m.index[i]], b=to[m.index[i+1]], c=to[m.index[i+2]]; if (a!=b && b!=c && c!=a) out.insert(out.end(),{a,b,c}); }
+    return out;
 }
 
 } // namespace genesis::world::wain
