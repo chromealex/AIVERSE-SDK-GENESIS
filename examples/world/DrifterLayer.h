@@ -85,11 +85,11 @@ public:
     void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && !below()) all(dev,f,lit_,f.camera.proj(float(f.width)/float(f.height),dev.info().clipDepthZeroToOne)*f.camera.view(),true,1e30); }
     /// Into a map of depths with Frame::sunClip, for the shade it throws into the water below it (Sea::ice()).
     void cast(gfx::Device& dev, const Frame& f, double within) { if (f.body==body_) all(dev,f,cast_,f.sunClip,false,within); }
-    /// Its part under water, among what lives there.
+    /// What is drawn after the sea: the whole of it with the eye under water; from above, in the dark, its own lights on the waves.
     struct Deep final : Layer {
         explicit Deep(DrifterLayer& o) : of(o) {} DrifterLayer& of; const char* name() const override { return "drifters, under water"; } int host() const override { return of.body_; }
         bool init(gfx::Device&) override { return true; } void shutdown(gfx::Device&) override {}
-        void blend(gfx::Device& dev, const Frame& f) override { if (f.body==of.body_ && of.below()) of.all(dev,f,of.deep_,{},true,1e30,true); }
+        void blend(gfx::Device& dev, const Frame& f) override { if (f.body!=of.body_) return; if (of.below()) of.all(dev,f,of.deep_,{},true,1e30,true); else if (of.dark(f)) of.all(dev,f,of.glow_,f.camera.proj(float(f.width)/float(f.height),dev.info().clipDepthZeroToOne)*f.camera.view(),true,1e30); }
     };
     void water(Undersea* u) { water_=u; }
     double nearest(int body, Vec, double) override { return body==body_ && seen_.on ? std::max(seen_.metres,.5) : 1e300; }
@@ -99,12 +99,13 @@ public:
 private:
     static constexpr std::uint64_t kCalled=~std::uint64_t(0);
     struct Herd { std::vector<One> all; bool here=false, asked=false; };
+    bool dark(const Frame& f) const { const auto up=f.toSceneAxis(planet::normalize(f.eye)); return up.x*f.sun.x+up.y*f.sun.y+up.z*f.sun.z<.10; }
     bool below() const { return water_ && h_.submerged && h_.submerged(); }
     struct Near { One one; Pose pose; Vec at, x, y, z; double away=0, wide=1; int level=2; bool drawn=false; };
     struct Mesh { gfx::BufferHandle points, index; std::uint32_t count=0; };
     struct Block { float clip[16]; float4 x, y, z, at, move, look, stone, crust, flesh, leaf, glow; };
     Hooks h_; bool lean_=false, broken_=false, stale_=true; int body_=-1; std::optional<Kind> kind_; std::unordered_map<std::uint64_t,Herd> herds_; std::vector<Near> near_; Seen seen_; std::optional<Vec> called_; double dives_=40, now_=0, asked_=-1e9, radius_=6.4e6, idle_=0; Vec from_;
-    Mesh mesh_[3]; gfx::PipelineHandle lit_, sheet_, cast_, deep_; Undersea* water_=nullptr; std::vector<gfx::ShaderHandle> shaders_; std::string error_;
+    Mesh mesh_[3]; gfx::PipelineHandle lit_, sheet_, cast_, deep_, glow_; Undersea* water_=nullptr; std::vector<gfx::ShaderHandle> shaders_; std::string error_;
     static double square(double x) { return x*x; }
 
     void tell(const Near& n, const Kind& k) {
@@ -139,7 +140,7 @@ private:
     gfx::PipelineHandle pipe(gfx::Device& dev, const std::string& v, const std::string& p, int textures, int blocks, int kind, const char* label) {
         gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=p.c_str(); s.textureSlots=textures; s.uniformSlots=blocks; s.label=label; gfx::PipelineDesc q; q.shader=dev.createShader(s); if (!q.shader.valid()) { error_=std::string(label)+": "+std::string(dev.lastError()); return {}; } shaders_.push_back(q.shader);
         q.stride=sizeof(DrifterPoint); q.indexType=gfx::IndexType::UInt32; q.cull=gfx::CullMode::None; q.label=label; q.attrCount=3; q.attrs[0]={0,gfx::VertexFormat::Float3,0}; q.attrs[1]={1,gfx::VertexFormat::Float3,12}; q.attrs[2]={2,gfx::VertexFormat::Float4,24};
-        if (kind==1) { q.colorFormat=gfx::PixelFormat::RGBA16F; q.colorAttachmentCount=2; q.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; } if (kind==2) { q.depthOnly=true; q.depthBiasConstant=2; q.depthBiasSlope=2.5f; }
+        if (kind==1) { q.colorFormat=gfx::PixelFormat::RGBA16F; q.colorAttachmentCount=2; q.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; } if (kind==2) { q.depthOnly=true; q.depthBiasConstant=2; q.depthBiasSlope=2.5f; } if (kind==3) { q.blend=gfx::BlendMode::Additive; q.depthWrite=false; }
         const auto h=dev.createPipeline(q); if (!h.valid()) error_=std::string(label)+": "+std::string(dev.lastError()); return h;
     }
     std::string sizes() const { return lean_ ? "#define SIZES 3\n" : "#define SIZES 6\n"; }
@@ -147,13 +148,14 @@ private:
     bool make(gfx::Device& dev) {
         const std::string own=block(0), head=std::string(kPlaceGlsl)+own;
         lit_=pipe(dev,head+h_.glsl+kMove+kVertex,own+h_.glsl+sizes()+kNoise+kSkin+kLit,h_.textures,3,0,"floater"); sheet_=pipe(dev,head+kMove+kBare,own+sizes()+kNoise+kSkin+kSheet,0,1,1,"floater, sheet"); cast_=pipe(dev,own+kMove+kCast,"void main(){}\n",0,1,2,"floater, shade");
-        return lit_.valid() && sheet_.valid() && cast_.valid();
+        glow_=pipe(dev,head+h_.glsl+kMove+kGlowVertex,own+h_.glsl+sizes()+kNoise+kSkin+kGlow,h_.textures,3,3,"floater, lights");
+        return lit_.valid() && sheet_.valid() && cast_.valid() && glow_.valid();
     }
     bool dive(gfx::Device& dev) {
         deep_=pipe(dev,std::string(kPlaceGlsl)+Undersea::words()+block(4)+kMove+kDeepVertex,water_->optics()+block(4)+sizes()+kNoise+kSkin+kDeep,water_->textures(),5,0,"floater, under water"); return deep_.valid();
     }
     void drop(gfx::Device& dev) {
-        for (auto& m:mesh_) { if (m.points.valid()) dev.destroyBuffer(m.points); if (m.index.valid()) dev.destroyBuffer(m.index); m={}; } for (auto* p:{&lit_,&sheet_,&cast_,&deep_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto s:shaders_) dev.destroyShader(s); shaders_.clear(); idle_=0;
+        for (auto& m:mesh_) { if (m.points.valid()) dev.destroyBuffer(m.points); if (m.index.valid()) dev.destroyBuffer(m.index); m={}; } for (auto* p:{&lit_,&sheet_,&cast_,&deep_,&glow_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto s:shaders_) dev.destroyShader(s); shaders_.clear(); idle_=0;
     }
     void all(gfx::Device& dev, const Frame& f, gfx::PipelineHandle pipe, const aiverse::render::mat4& clip, bool lit, double within, bool deep=false) const {
         if (near_.empty() || !pipe.valid()) return; bool any=false; const Kind& k=*kind_; Block b{}; std::copy(clip.m,clip.m+16,b.clip); const double pixel=2*std::tan(double(f.camera.fovY)*.5)/f.height; const bool under=below();
@@ -253,6 +255,18 @@ void main(){ mat3 m=mat3(dX.xyz,dY.xyz,dZ.xyz); vec3 S=aTo.xyz*m, V=-normalize(v
   float dark=1.-smoothstep(-.16,.10,mu); L+=own*dark*DRIFTER_GLOW*(vOwn.x<.5?0.:1.);
   if(aTorch.x>0.) L+=c*(torchLight(vPos*dZ.w,m*N)+torchBack(vPos*dZ.w,m*N));
   o=vec4(rtsEncodeScene(L*vLeft+vHaze),1.); }
+)";
+    // The sheet the sea refracts knows no light of its own, so in the dark the lights are laid on the waves: every point where its ray leaves the water.
+    static constexpr const char* kGlowVertex=R"(
+out vec3 vRest,vAt,vN,vPos,vLeft; out vec4 vOwn;
+void main(){ vec3 n, haze; vAt=moved(n); vN=n; vRest=aAt; vOwn=aOwn; vPos=stood(vAt); float over=vAt.y-dAt.w, eye=dAt.w-dot(dAt.xyz,dY.xyz)*dZ.w; vec3 at=vPos; if(over<1.5&&eye>2.) at*=(eye-1.5)/(eye-over);
+  gl_Position=vOwn.x<.5?vec4(0.,0.,2.,1.):dClip*vec4(place(at),1.); airThrough(normalize(at),length(at)*dZ.w,haze,vLeft); }
+)";
+    static constexpr const char* kGlow=R"(
+#define DRIFTER_NIGHT .26
+in vec3 vLeft; layout(location=0) out vec4 o;
+void main(){ mat3 m=mat3(dX.xyz,dY.xyz,dZ.xyz); vec3 V=-normalize(vPos)*m, N=normalize(vN), c, own; float open, gloss, thin, deep=max(dAt.w-vAt.y,0.); if(dot(N,V)<0.) N=-N; skin(length(vPos)*dZ.w*dY.w*2.,N,c,open,gloss,thin,own);
+  float dark=1.-smoothstep(-.16,.10,dot(dY.xyz,aTo.xyz)), way=deep/max(V.y,.45); o=vec4(rtsEncodeScene(own*dark*DRIFTER_NIGHT*exp(-vec3(.20,.050,.025)*way)*vLeft),1.); }
 )";
     static constexpr const char* kDeepVertex=R"(
 out vec3 vRest,vAt,vN,vPos; out vec4 vOwn;

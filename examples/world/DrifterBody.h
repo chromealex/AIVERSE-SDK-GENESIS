@@ -62,7 +62,7 @@ private:
     int pick(int a, int b, int c) const { return level==0 ? a : level==1 ? b : c; }
 
     void all() {
-        const double R=k.radius; const int round=pick(256,112,40), steps=pick(96,40,14);
+        const double R=k.radius; const int round=pick(208,112,40), steps=pick(80,40,14);
         // The stone from above. Rows crowd toward the rim, where it falls into the water.
         sheet(steps,round,true,[&](double u, double v) { const double a=v*2*kPi, q=(1-std::pow(1-u,1.55))*.9995, r=q*rim(k,a), x=r*std::sin(a), z=r*std::cos(a); return V{x,top(k,x,z),z}; },
             [&](double u, double v) { const double a=v*2*kPi, q=(1-std::pow(1-u,1.55))*.9995, r=q*rim(k,a); double g=1, m=0; top(k,r*std::sin(a),r*std::cos(a),&g,&m); return W{Stone,.35+.65*g,m,g}; });
@@ -73,7 +73,7 @@ private:
         sheet(pick(18,8,4),round,true,[&](double u, double v) { const double a=v*2*kPi, w=kPi*(.10+1.05*u), fold=1+.10*std::sin(a*k.lobes*2)*std::sin(u*kPi), thick=R*.075*fold; const double r=rim(k,a)*.985+thick*(.55-std::cos(w))*.9; return V{r*std::sin(a),low-R*.035+thick*std::sin(w)*1.15-R*.05*u,r*std::cos(a)}; },
             [&](double u, double v) { return W{Mantle,v*2*kPi,u,0}; });
         // The skirt, two faces. Its lappets are parted by clefts, the edge is ruffled; the shader spreads and closes it.
-        const int across=pick(36,20,7), about=pick(360,144,48); const auto skirt=[&](double u, double v, double side) {
+        const int across=pick(26,20,7), about=pick(320,144,48); const auto skirt=[&](double u, double v, double side) {
             const double a=v*2*kPi, c=.5+.5*std::cos(a*k.lobes), cleft=std::pow(1-c,5.)*.30*planet::Drifter::ease((u-.42)/.58), far=(k.skirt-1)*(1-cleft)*(1+.07*std::sin(a*3+1)+.04*std::sin(a*7));
             const double r=rim(k,a)*(1-.03*u)+R*(far*u), edge=u*u*u, ruffle=R*(.030*std::sin(a*k.lobes*3+u*5)+.012*std::sin(a*k.lobes*5+2))*edge, belly=R*.040*c*std::sin(u*kPi);
             const double thick=R*(.050*std::pow(1-u,1.4)+.004); return V{r*std::sin(a),low-R*(.050+.050*u+.130*u*u*u)+ruffle+belly+side*thick,r*std::cos(a)}; };
@@ -85,13 +85,13 @@ private:
         for (int i=0;i<8;++i) {
             const double a=(i+.25*luck(1,std::uint32_t(i)))*2*kPi/8, out=R*(.40+.10*(i&1)), long_=R*k.arms*(.72+.28*luck(2,std::uint32_t(i))); const double y0=low-k.keel-R*.05;
             const auto way=[&](double u) { const double r=out*(1+.42*std::sin(u*2.0)-.30*u); return V{r*std::sin(a),y0-long_*u,r*std::cos(a)}; };
-            sheet(pick(90,30,8),pick(24,14,6),true,[&](double u, double v) { const double b=v*2*kPi, thick=R*(.052*(1-u)+.014+.034*std::exp(-std::pow((u-.42)/.24,2))), frill=std::pow(.5+.5*std::cos(b*3+u*11+i),2.)*(.80+.20*std::sin(u*84+b*2+i))*planet::Drifter::ease(u/.12), w=thick*(1+1.35*frill)*std::min(1.,(1.001-u)*12); const V p=way(u); return V{p[0]+w*std::sin(b),p[1]-frill*thick*.6,p[2]+w*std::cos(b)}; },
+            sheet(pick(76,30,8),pick(20,14,6),true,[&](double u, double v) { const double b=v*2*kPi, thick=R*(.052*(1-u)+.014+.034*std::exp(-std::pow((u-.42)/.24,2))), frill=std::pow(.5+.5*std::cos(b*3+u*11+i),2.)*(.80+.20*std::sin(u*84+b*2+i))*planet::Drifter::ease(u/.12), w=thick*(1+1.35*frill)*std::min(1.,(1.001-u)*12); const V p=way(u); return V{p[0]+w*std::sin(b),p[1]-frill*thick*.6,p[2]+w*std::cos(b)}; },
                 [&](double u, double v) { return W{Arm,double(i),u,v*2*kPi}; });
         }
         // Long threads at the edge of the skirt.
         const int threads=k.lobes*pick(4,2,0); for (int i=0;i<threads;++i) {
             const double v=(i+.5)/threads, l=luck(3,std::uint32_t(i)), long_=R*(.7+1.3*l*l); const V p=skirt(.93,v,0);
-            sheet(pick(18,10,1),pick(4,3,3),true,[&](double u, double w) { const double b=w*2*kPi, t=R*.0030*(1-.75*u); return V{p[0]+t*std::sin(b),p[1]-long_*u,p[2]+t*std::cos(b)}; },[&](double u, double) { return W{Thread,l,u,rim(k,v*2*kPi)}; });
+            sheet(pick(14,10,1),pick(3,3,3),true,[&](double u, double w) { const double b=w*2*kPi, t=R*.0030*(1-.75*u); return V{p[0]+t*std::sin(b),p[1]-long_*u,p[2]+t*std::cos(b)}; },[&](double u, double) { return W{Thread,l,u,rim(k,v*2*kPi)}; });
         }
     }
 };

@@ -130,7 +130,7 @@ int main(int argc, char** argv) {
         floater=std::make_unique<gw::DrifterLayer>(gw::DrifterLayer::Hooks{gw::airGlsl(0)+"float drifterShade(vec3 p){ return cloudLit(p,1.); }\n",gw::CloudAir::kTextures,[&](gfx::Device& d, const gw::Frame& g) { auto b=air.own(); const auto e=g.toSceneAxis(g.eye); b.eye={e.x,e.y,e.z,b.eye.w}; b.to={g.sun.x,g.sun.y,g.sun.z,b.to.w}; air.bind(d,0,b); },[&](Vec d) { return gw::DrifterLayer::Water{ground(d,0),0,.7}; },[&] { return alt<0; }},std::getenv("PHONE")!=nullptr);
         genesis::planet::Drifter::Kind k; if (genesis::planet::Drifter::of({model.gravity,18,seed},k)) { floater->set(3,k); floater->call(genesis::planet::normalize(oe*e+on*n+o*std::sqrt(R*R-e*e-n*n)),-moment); }
         sea.ice({[](Vec) { return 0.; },[&](const gw::Frame&, double reach) { return floater->around(reach); },[&](gfx::Device& d, const gw::Frame& g) { floater->cast(d,g,700); }}); }
-    gw::Undersea under(sea,std::getenv("PHONE")!=nullptr); under.instant(true); under.set(3); under.life().none(); std::unique_ptr<gw::DrifterLayer::Deep> deep; const bool dives=floater && alt<0; if (dives) { floater->water(&under); deep=std::make_unique<gw::DrifterLayer::Deep>(*floater); }
+    gw::Undersea under(sea,std::getenv("PHONE")!=nullptr); under.instant(true); under.set(3); under.life().none(); std::unique_ptr<gw::DrifterLayer::Deep> deep; const bool dives=floater && alt<0; if (dives) { floater->water(&under); } if (floater) deep=std::make_unique<gw::DrifterLayer::Deep>(*floater);
     f.eye=up*(R+alt); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
     f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},float(pitch)));
     f.camera.fovY=.92f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
@@ -174,7 +174,8 @@ int main(int argc, char** argv) {
     gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); dev->setPipeline(draw); air.bind(*dev,0); dev->setUniforms(0,&v,sizeof(v)); dev->draw(3);
     if (floater) floater->opaque(*dev,f);
     if (!std::getenv("DRY")) layer->blend(*dev,f);
-    if (dives) { under.blend(*dev,f); deep->blend(*dev,f); }
+    if (dives) under.blend(*dev,f);
+    if (deep) deep->blend(*dev,f);
     glass.draw(*dev,sea,f,line);
     if (!std::getenv("DRY")) mist.draw(*dev,sea,f,whirl,-ground(whirl.up,0),sea.under()); if (!mist.error().empty()) std::fprintf(stderr,"%s\n",mist.error().c_str());
     dev->endPass();

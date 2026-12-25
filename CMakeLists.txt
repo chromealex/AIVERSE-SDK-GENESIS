@@ -401,6 +401,9 @@ foreach(mode IN ITEMS 0 1)
     # The giants of the deep of our own planets (docs/leviathans.md): who they are, their way past the eye, their bodies.
     add_executable(planet_leviathan tests/Leviathan.cpp)
     add_test(NAME planet_leviathan COMMAND planet_leviathan)
+    # The floaters under a roof of stone (docs/drifters.md): who they are, a round of their life, their bodies.
+    add_executable(planet_drifter tests/Drifter.cpp)
+    add_test(NAME planet_drifter COMMAND planet_drifter)
     # From any place over Pandora there is shallow water to dive at (examples/planet/Shoal.h).
     add_executable(planet_shoal tests/Shoal.cpp examples/planet/Open.cpp)
     target_include_directories(planet_shoal PRIVATE "${CMAKE_SOURCE_DIR}/src")

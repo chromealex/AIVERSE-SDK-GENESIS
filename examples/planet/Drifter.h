@@ -62,7 +62,7 @@ struct Drifter {
     static std::vector<One> around(const Kind& k, Vec middle, std::uint32_t h, double R) {
         std::vector<One> all; const int n=2+int(part(h,2)*4.99); const Vec e=normalize(cross(std::fabs(middle.y)>.999 ? Vec{0,0,1} : Vec{0,1,0},middle)), up=cross(middle,e);
         const double spin=part(h,3)*2*kPi; for (int i=0;i<n;++i) {
-            const auto s=h+std::uint32_t(i)*131u; const double a=spin+i*2.39996, r=k.radius*k.skirt*(i ? 1.75*std::sqrt(double(i))+.55*part(s,4) : 0);
+            const auto s=h+std::uint32_t(i)*131u; const double a=spin+i*2.39996, r=k.radius*k.skirt*(i ? 2.9*std::sqrt(double(i))+.5*part(s,4) : 0);
             all.push_back({normalize(middle+(e*std::cos(a)+up*std::sin(a))*(r/R)),part(s,5)*2*kPi,i ? mix(.42,.95,std::pow(part(s,6),.8)) : 1.,part(s,7)*3000,s}); }      // the first is the largest
         return all;
     }
@@ -76,7 +76,7 @@ struct Drifter {
     static Pose pose(const Kind& k, const One& o, double seconds) {
         Pose p; const double T=round_(o), t=seconds+o.shift, x=t-std::floor(t/T)*T, a=leaves(o), rise=k.rise*o.size;
         const double down=ease((x-a-kClose)/kDown), up=ease((x-a-kClose-kDown-kStay)/kUp), under=down*(1-up), since=x-(a+kClose+kDown+kStay+kUp*.62), full=rise+k.deep;
-        p.sink=full*under; if (since>0) p.sink-=rise*.30*std::exp(-since/9)*std::sin(since*.62)*ease(since/3);        // it comes out higher than it floats and settles
+        p.sink=full*under; if (since>0) p.sink-=rise*.30*std::exp(-since/9)*std::sin(since*.52)*ease(since/7);        // it comes out higher than it floats and settles
         p.sink+=.012*k.radius*o.size*std::sin(t*.41+o.seed%7);
         const double shut=ease((x-a)/kClose)*(1-ease((x-a-kClose-kDown-kStay-kUp-6)/26)); p.open=1-.80*shut;
         p.stroke=t/(k.beat*std::sqrt(o.size)); p.strength=mix(.16,.45,shut)+.55*ease((x-a-kClose-kDown-kStay+8)/8)*(1-ease((x-a-kClose-kDown-kStay-kUp)/6));
