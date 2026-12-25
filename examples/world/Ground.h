@@ -1246,47 +1246,67 @@ void main() {
         hit.way=1e30; bool met=false;
         inspect(body,[&](Vec c, double reach) { return planet::length(c-from)-reach<hit.way; },
             [&](const Node& n, int i, int j, bool second, Vec a, Vec b, Vec c) {
-                const Vec o=from-n.centre, e=b-a, g=c-a, m=planet::cross(e,g), q=o-a; const double mm=planet::dot(m,m); if (mm<=0) return;
-                double y=planet::dot(planet::cross(q,g),m)/mm, z=planet::dot(planet::cross(e,q),m)/mm;
-                if (y<0 || z<0 || y+z>1) {       // beside it: the nearest of the three sides
-                    double best=1e300; const auto side=[&](Vec p, Vec d, double y0, double z0, double dy, double dz) { const double t=std::clamp(planet::dot(o-p,d)/planet::dot(d,d),0.0,1.0), w=planet::length(o-p-d*t); if (w<best) { best=w; y=y0+dy*t; z=z0+dz*t; } };
-                    side(a,e,0,0,1,0); side(a,g,0,0,0,1); side(b,c-b,1,0,-1,1);
-                }
-                const Vec p=a+e*y+g*z; const double w=planet::length(o-p); if (w>=hit.way) return;
+                const Vec o=from-n.centre; double y, z; const Vec p=foot(o,a,b,c,y,z), m=planet::cross(b-a,c-a); if (planet::dot(m,m)<=0) return;
+                const double w=planet::length(o-p); if (w>=hit.way) return;
                 met=true; hit={w,planet::normalize(m),n.tile.face,n.tile.level,0,0}; place(n,i,j,second,y,z,hit); if (at) *at=n.centre+p;
             });
         return met;
     }
+    /// How far the nearest ground of the last picture is from an eye over it, never more than `far`. Beside a wall that is the wall and not what lies under the feet:
+    /// an eye fifty metres up and two from a table mountain would else have its near plane ten metres off and look through the rock into the hollow of the mesh.
+    double beside(int body, Vec from, double far, Vec* at=nullptr) const {
+        const auto last=pictures_.find(body); if (last==pictures_.end() || !(far>0)) return far; const auto picture=last->second.first;
+        const auto down=[&](auto&& self, const Key& k, const Node& n) -> void {
+            const bool now_=n.shown==picture; const Vec up=now_ ? planet::normalize(n.centre)*n.raised : Vec{}; const Vec o=from-n.centre-up; if (planet::length(o)-n.reach*1.25>=far) return;
+            for (int c=0;c<4;++c) {
+                if (now_ && (n.parts>>c&1)) piece(n,c,[&](Vec q, double reach) { return planet::length(q-n.centre-o)-reach<far; },[&](const Node&, int, int, bool, Vec a, Vec b, Vec g) { double y, z; const Vec p=foot(o,a,b,g,y,z); if (const double w=planet::length(o-p);w<far) { far=w; if (at) *at=n.centre+up+p; } });
+                else if (const Key q{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)};k.level<kFinest) if (const auto i=nodes.find(q); i!=nodes.end() && i->second.ready) self(self,q,i->second);
+            }
+        };
+        for (int f=0;f<6;++f) { const Key k{body,f,0,0,0}; if (const auto i=nodes.find(k); i!=nodes.end() && i->second.ready) down(down,k,i->second); }
+        return far;
+    }
 private:
+    /// The nearest point of a triangle: a+(b-a)*y+(c-a)*z.
+    static Vec foot(Vec o, Vec a, Vec b, Vec c, double& y, double& z) {
+        const Vec e=b-a, g=c-a, m=planet::cross(e,g), q=o-a; const double mm=planet::dot(m,m); y=z=0; if (mm<=0) return a;
+        y=planet::dot(planet::cross(q,g),m)/mm; z=planet::dot(planet::cross(e,q),m)/mm;
+        if (y<0 || z<0 || y+z>1) {       // beside it: the nearest of the three sides
+            double best=1e300; const auto side=[&](Vec p, Vec d, double y0, double z0, double dy, double dz) { const double t=std::clamp(planet::dot(o-p,d)/planet::dot(d,d),0.0,1.0), w=planet::length(o-p-d*t); if (w<best) { best=w; y=y0+dy*t; z=z0+dz*t; } };
+            side(a,e,0,0,1,0); side(a,g,0,0,0,1); side(b,c-b,1,0,-1,1);
+        }
+        return a+e*y+g*z;
+    }
     /// Quads of a mesh are cut along one diagonal, a-e of lattice(): the first triangle turns by i, the second by j.
     static void place(const Node& n, int i, int j, bool second, double y, double z, Hit& hit) {
         const double k=std::ldexp(1.0,n.tile.level)*kMesh; const double u=second ? z : y+z, v=second ? y+z : z;      // of a, a+i, a+i+j or a, a+i+j, a+j
         hit.u=(double(n.tile.x)*kMesh+i+(second ? y : u))/k; hit.v=(double(n.tile.y)*kMesh+j+(second ? v : z))/k;
     }
-    /// The triangles of the finest loaded tiles of a folded body whose balls `may` be of use; corners count from the tile's centre, outwards by their order.
-    template<class May, class Each> void inspect(int body, const May& may, const Each& each) const {
+    /// The triangles of a quarter of a tile, below zero of the whole, whose balls `may` be of use; corners count from the tile's centre, outwards by their order.
+    template<class May, class Each> static void piece(const Node& n, int c, const May& may, const Each& each) {
         constexpr int B=4, S=kMesh+1, side=kMesh/B;
-        const auto piece=[&](const Node& n, int c) {          // a quarter; below zero the whole
-            const auto at=[&](int i, int j) { const auto& p=n.knots[std::size_t(j*S+i)].at; return Vec{p[0],p[1],p[2]}; };
-            if (n.balls.empty()) {
-                n.balls.resize(std::size_t(side*side*4));
-                for (int q=0;q<side;++q) for (int p=0;p<side;++p) {
-                    Vec m; for (int j=0;j<=B;++j) for (int i=0;i<=B;++i) m=m+at(p*B+i,q*B+j)*(1./((B+1)*(B+1)));
-                    double w=0; for (int j=0;j<=B;++j) for (int i=0;i<=B;++i) w=std::max(w,planet::length(at(p*B+i,q*B+j)-m));
-                    float* f=&n.balls[std::size_t(q*side+p)*4]; f[0]=float(m.x); f[1]=float(m.y); f[2]=float(m.z); f[3]=float(w*1.0001);
-                }
+        const auto at=[&](int i, int j) { const auto& p=n.knots[std::size_t(j*S+i)].at; return Vec{p[0],p[1],p[2]}; };
+        if (n.balls.empty()) {
+            n.balls.resize(std::size_t(side*side*4));
+            for (int q=0;q<side;++q) for (int p=0;p<side;++p) {
+                Vec m; for (int j=0;j<=B;++j) for (int i=0;i<=B;++i) m=m+at(p*B+i,q*B+j)*(1./((B+1)*(B+1)));
+                double w=0; for (int j=0;j<=B;++j) for (int i=0;i<=B;++i) w=std::max(w,planet::length(at(p*B+i,q*B+j)-m));
+                float* f=&n.balls[std::size_t(q*side+p)*4]; f[0]=float(m.x); f[1]=float(m.y); f[2]=float(m.z); f[3]=float(w*1.0001);
             }
-            const int half=side/2, p0=c<0 ? 0 : (c&1)*half, q0=c<0 ? 0 : (c>>1)*half, wide=c<0 ? side : half;
-            for (int q=q0;q<q0+wide;++q) for (int p=p0;p<p0+wide;++p) {
-                const float* f=&n.balls[std::size_t(q*side+p)*4]; if (!may(n.centre+Vec{f[0],f[1],f[2]},double(f[3]))) continue;
-                for (int j=q*B;j<q*B+B;++j) for (int i=p*B;i<p*B+B;++i) { const Vec a=at(i,j), e=at(i+1,j+1); each(n,i,j,false,a,at(i+1,j),e); each(n,i,j,true,a,e,at(i,j+1)); }
-            }
-        };
+        }
+        const int half=side/2, p0=c<0 ? 0 : (c&1)*half, q0=c<0 ? 0 : (c>>1)*half, wide=c<0 ? side : half;
+        for (int q=q0;q<q0+wide;++q) for (int p=p0;p<p0+wide;++p) {
+            const float* f=&n.balls[std::size_t(q*side+p)*4]; if (!may(n.centre+Vec{f[0],f[1],f[2]},double(f[3]))) continue;
+            for (int j=q*B;j<q*B+B;++j) for (int i=p*B;i<p*B+B;++i) { const Vec a=at(i,j), e=at(i+1,j+1); each(n,i,j,false,a,at(i+1,j),e); each(n,i,j,true,a,e,at(i,j+1)); }
+        }
+    }
+    /// The same of the finest loaded tiles of a folded body.
+    template<class May, class Each> void inspect(int body, const May& may, const Each& each) const {
         const auto down=[&](auto&& self, const Key& k, const Node& n) -> void {
             if (!may(n.centre,n.reach*1.06)) return;
             const Node* child[4]; int here=0; for (int c=0;c<4;++c) { const auto i=nodes.find({k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)}); child[c]=i!=nodes.end() && i->second.ready ? &i->second : nullptr; here+=child[c]!=nullptr; }
-            if (!here) { piece(n,-1); return; }
-            for (int c=0;c<4;++c) if (child[c]) self(self,{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)},*child[c]); else piece(n,c);
+            if (!here) { piece(n,-1,may,each); return; }
+            for (int c=0;c<4;++c) if (child[c]) self(self,{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)},*child[c]); else piece(n,c,may,each);
         };
         for (int f=0;f<6;++f) { const Key k{body,f,0,0,0}; if (const auto i=nodes.find(k); i!=nodes.end() && i->second.ready) down(down,k,i->second); }
     }
