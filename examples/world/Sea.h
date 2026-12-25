@@ -63,15 +63,38 @@ public:
         if (!brook_ || std::fabs(level-base_)>25) { brook_=true; polar_=false; base_=level; model_=still_; model_.level=level; model_.windMS=std::min(still_.windMS,1.2); sea_->set(model_.engine()); }
         model_.level=level;
     }
+    // The picture of a beach lies on a mesh a hand over the sand, drawn nearer to the eye by a share of the way to the still sea. An eye close to the sand lost the mesh over or behind itself, and the wet sand ended
+    // round it in a line: there the mesh lies lower, comes nearer by a share of its own way, and what is too near goes away from the eye along its own ray, so that nothing moves in the picture.
+    static constexpr const char* kLow=R"(
+float sandDrop_(float g,float space){ float lift=.08+space*.05; return clamp(.6*(g+lift)-g,0.,lift*.9); }
+float sandNear_(float w){ return w>.004&&w<.21 ? .21/w : 1.; }
+#undef place
+#define LOW_ (vPos*(1.-min(nearer/max(length(vPos),1e-3),.3))/uClip.w)
+#define place(x) (vPos+=up*(whirlSink_(vStill)-(vSand>0.?sandDrop_(-dot(vPos,up),space)*vSand:0.)),place(LOW_)*(vSand>0.?sandNear_((uClipOf*vec4(LOW_,1.)).w):1.))
+)";
     bool init(gfx::Device& dev) override {
         nereid::SeaHost h;
         h.ice=[this](nereid::Vec d) { return iced({d.x,d.y,d.z}); };
-        h.place=std::string(kPlaceGlsl)+"#ifndef SEA_FRAGMENT\n"+(Suns::many ? sunsBlock() : std::string(kAirBlock))+Whirl::kSink+"#endif\n"; h.lamp=true; [](auto& s) { if constexpr (requires { s.murk; }) s.murk=true; }(h); h.airTextures=air_.textures; h.bindAir=air_.bind;
+        h.place=std::string(kPlaceGlsl)+"#ifndef SEA_FRAGMENT\n"+(Suns::many ? sunsBlock() : std::string(kAirBlock))+Whirl::kSink+kLow+"#endif\n"; h.lamp=true; [](auto& s) { if constexpr (requires { s.murk; }) s.murk=true; }(h); h.airTextures=air_.textures; h.bindAir=air_.bind;
         h.air=[glsl=air_.glsl](int first) { return glsl(first)+
             "vec3 seaLamp(vec3 p,vec3 n){ return 3.14159*torchLight(p,n); }\n"
             "vec3 seaLampShine(vec3 p,vec3 n,float k){ return aTorch.x>0.?torchShine(p,n,k):vec3(0.); }\n"
             // A number out of its range would leave a black field in the smoothed picture (Ground.h asks the same): plain water instead.
             "\nvec3 seaOut(vec3 L){ if(any(equal(floatBitsToUint(L)&uvec3(0x7f800000u),uvec3(0x7f800000u)))) L=airSky(dot(normalize(aEye.xyz),aTo.xyz))*vec3(.02,.03,.035); return rtsEncodeScene(L); }\n"
+            R"(
+#ifdef SEA_FRAGMENT
+// The last way of a wave, seen from a step away. Its edge goes by the lumps of the sand, from half a metre to a few centimetres; first comes clear water a finger wide, then single bubbles, then foam;
+// and what it wetted before dries in patches, not along a line.
+float lump_(vec2 q,int k,uint s){ return noisy(ivec3(wCell[7].xy*k,0),vec3((wAt[7].xy+q/6.)*float(k),.5),s); }
+vec4 softSwash_(vec2 q,float z,vec2 rise,float surf,float pix,out vec2 slip){
+  float a=1.-smoothstep(.10,.40,pix), n1=0., n2=0., n3=0.; if(a>0.) n1=a*lump_(q,9,431u); if(pix<.08) n2=(1.-smoothstep(.02,.08,pix))*lump_(q,37,432u); if(pix<.02) n3=(1.-smoothstep(.004,.02,pix))*lump_(q,150,433u);
+  float b=length(rise), reach=seaReach(b,surf); vec4 w=seaSwash(q,z+max(b,.02)*(n1*.26+n2*.10+n3*.03),rise,surf,pix,slip); if(a<=0.||reach<.004) return w;
+  float behind=w.x/(max(b,.02)*.32), lip=smoothstep(.05,1.15,behind*(1.+n1*.8+n2*.6)+n2*.10+n3*.06), film=smoothstep(0.,.004,w.x);
+  w.y=mix(w.y,min(w.y,1.)*lip,a); float edge=reach*(1.28+.18*seaNoise(q,5,19.,19.,.5,418u)), damp=1.-smoothstep(edge*.72,edge*1.58,z+reach*(n1*.75+n2*.40+n3*.15));
+  w.w=mix(w.w,w.w*mix(damp,1.,film),a); w.z=mix(w.z,max(damp,film),a); return w; }
+#define seaSwash softSwash_
+#endif
+)"
             // The light under the clouds: the engine does not say at which place it asks for the star, so it is that of the still sea in this pixel, over the eye when it is under water.
             "\n#ifdef SEA_FRAGMENT\n#define seaSurf(q,dc,d) (aHot.w>.5 ? vec4(0.) : seaSurf(q,dc,d))\nvec3 seaPlace_(){ vec3 p=vec3(0.); if(length(aEye.xyz)>aSize.x){ vec3 d=normalize(aPixel[0].xyz*gl_FragCoord.x+aPixel[1].xyz*gl_FragCoord.y+aPixel[2].xyz); float t=hit(aEye.xyz,d,aSize.x).x; if(t>0.&&t<1e29) p=d*t; } return p; }\nfloat whirlSun_();\nfloat seaOpen_(){ float w=whirlSun_(); if(aRoofMap.x<=0.) return w; vec3 p=seaPlace_(); vec2 o=cloudOpen(p); if(starHalf()>0.){ vec3 x=normalize(aRoofX.xyz), y=normalize(aRoofY.xyz); for(int i=0;i<8;i++){ float a=float(i)*2.39996; o+=cloudOpen(p+(x*cos(a)+y*sin(a))*650.*sqrt(float(i)+1.)); } o/=9.; } return (o.x+o.y)*w; }\n"
             // seaOpen_(): the shade of a cloud has no edge under so wide a lamp, a kilometre or two of twilight instead.
