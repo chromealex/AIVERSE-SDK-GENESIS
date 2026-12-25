@@ -1,0 +1,140 @@
+# [.WebGL-0x4dc0103c600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+# [.WebGL-0x4dc0103c600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+# [.WebGL-0x4dc0103c600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+# [.WebGL-0x4dc0103c600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+19s film undefined stands - | gl 100 pk 106 | eng 101 wk 49+49 js 47 audio 0 | rend 494 gpu 237 | earth 51836029 1 720x1560,300x150,900x1,900x1,300x150,300x150,300x150,300x150,300x150,300x150 lean true
+33s film 292 plays - | gl 142 pk 142 | eng 101 wk 49 js 71 audio 6 | rend 502 gpu 375 | earth 51836029 1 575x1248,300x150,900x1,900x1,300x150,300x150,300x150,300x150,300x150,300x150 lean true
+   F62 drawImage 1212.3M/43; tex.bytes 160.2M/1339; bitmap 113.4M/5; from.1b6f23fc-b47e- 78.6M/7; getImageData 60.8M/43; from.ground-worker. 55.7M/99; alloc.v 43.5M/46; bufSub.v 28.4M/69; to.ground-worker. 14.9M/166; arrayBuffer 13.4M/29; bufData.v 6.1M/94; bufData.i 4.9M/31; alloc.i 2.9M/40; bufSub.i 1.9M/39; bufData.u 0.9M/2764; createBuffer 141; createProgram 211; createTexture 325; linkProgram 40; drawArrays 638; deleteTexture 36; drawElements 1679; drawElementsInstanced 49; deleteBuffer 4
+38s film 294 plays - | gl 143 pk 142 | eng 101 wk 49 js 75 audio 7 | rend 430 gpu 323 | earth 51836029 1 
+   F19 createTexture 1; drawArrays 133; drawElementsInstanced 38
+42s film 295 plays - | gl 143 pk 142 | eng 101 wk 49 js 73 audio 7 | rend 431 gpu 322 | earth 51836029 1 
+   F18 drawArrays 126; drawElementsInstanced 36
+47s film 297 plays - | gl 143 pk 142 | eng 101 wk 49 js 75 audio 7 | rend 436 gpu 323 | earth 51836029 1 
+   F17 drawArrays 119; drawElementsInstanced 37
+51s film 299 plays - | gl 143 pk 142 | eng 101 wk 49 js 73 audio 7 | rend 436 gpu 322 | earth 51836029 1 
+   F15 drawArrays 105; drawElementsInstanced 31
+55s film 300 plays - | gl 143 pk 142 | eng 101 wk 49 js 74 audio 7 | rend 440 gpu 321 | earth 51836029 1 
+   F14 drawArrays 98; drawElementsInstanced 28
+60s film 301 plays dino | gl 154 pk 152 | eng 101 wk 49 js 30 audio 7 | rend 429 gpu 405 | earth 51836029 1 
+   F11 alloc.v 2.1M/2; tex.bytes 1.7M/127; bufSub.v 1.4M/2; to.ground-worker. 1.3M/12; from.ground-worker. 1.3M/6; createBuffer 6; createProgram 2; createTexture 28; linkProgram 10; drawArrays 317; deleteTexture 23; drawElements 34; drawElementsInstanced 28; deleteBuffer 6
+65s film 302 plays dino | gl 139 pk 152 | eng 101 wk 49 js 73 audio 7 | rend 510 gpu 405 | earth 51836029 1 
+   F19 bitmap 35.7M/2; alloc.v 5.3M/5; arrayBuffer 4.2M/1; bufSub.v 3.4M/5; slice 2.1M/1; alloc.i 0.4M/5; createProgram 2; linkProgram 2; drawArrays 138; deleteTexture 4; drawElements 85; drawElementsInstanced 47
+70s film 303 plays dino | gl 156 pk 152 | eng 101 wk 49 js 108 audio 7 | rend 507 gpu 427 | earth 51836029 1 
+   F13 tex.bytes 27.3M/7; slice 5.2M/3; bitmap 4.7M/3; alloc.v 3.2M/3; bufSub.v 2.1M/3; bufData.v 1.0M/1; createBuffer 2; createProgram 2; createTexture 5; linkProgram 2; drawArrays 96; drawElements 22; drawElementsInstanced 33
+75s film 305 plays dino | gl 161 pk 157 | eng 101 wk 49 js 110 audio 7 | rend 533 gpu 423 | earth 52902524 0 
+   F17 to.ground-worker. 8.6M/95; from.ground-worker. 8.6M/66; tex.bytes 4.9M/441; alloc.v 4.2M/4; bufSub.v 2.7M/4; bufData.v 0.9M/21; createBuffer 21; createTexture 63; drawArrays 127; drawElements 12; drawElementsInstanced 43
+79s film 306 plays dino | gl 167 pk 166 | eng 101 wk 58 js 120 audio 7 | rend 557 gpu 427 | earth 51836140 0 
+   F19 from.ground-worker. 10.9M/60; to.ground-worker. 10.0M/85; tex.bytes 7.7M/693; alloc.v 5.3M/5; bufSub.v 3.4M/5; bufData.v 1.5M/33; alloc.i 0.4M/5; createBuffer 33; createTexture 99; drawArrays 140; drawElements 15; drawElementsInstanced 35
+84s film 307 plays dino | gl 175 pk 171 | eng 101 wk 66 js 125 audio 7 | rend 638 gpu 434 | earth 46543978 0 
+   F20 to.then.js?e=51cb 25.2M/1; to.ground-worker. 10.9M/102; from.ground-worker. 10.3M/60; tex.bytes 9.1M/819; alloc.v 5.3M/5; bufSub.v 3.4M/5; bufData.v 1.7M/39; alloc.i 0.4M/5; bufSub.i 0.3M/5; createBuffer 39; createTexture 117; drawArrays 138; deleteTexture 15; drawElements 15; drawElementsInstanced 39; deleteBuffer 5
+89s film 309 plays dino | gl 181 pk 176 | eng 101 wk 74 js 125 audio 7 | rend 598 gpu 445 | earth 39096031 0 
+   F17 to.ground-worker. 8.5M/78; from.ground-worker. 8.3M/53; tex.bytes 6.1M/546; alloc.v 4.2M/4; bufSub.v 2.3M/4; bufData.v 1.2M/26; alloc.i 0.5M/4; from.then.js?e=51cb 0.4M/1; createBuffer 26; createTexture 78; drawArrays 115; drawElements 12; drawElementsInstanced 43
+93s film 310 plays dino | gl 182 pk 182 | eng 101 wk 74 js 76 audio 7 | rend 537 gpu 449 | earth 28403555 1 
+   F15 alloc.v 2.1M/2; tex.bytes 0.5M/42; to.ground-worker. 0.4M/2; from.ground-worker. 0.4M/2; bufSub.v 0.4M/2; createBuffer 2; createTexture 6; drawArrays 101; drawElements 10; drawElementsInstanced 37
+98s film 311 plays dino | gl 182 pk 182 | eng 101 wk 74 js 77 audio 8 | rend 540 gpu 451 | earth 16225731 1 
+   F16 drawArrays 108; drawElements 8; drawElementsInstanced 40
+102s film 312 plays dino | gl 182 pk 182 | eng 101 wk 74 js 76 audio 8 | rend 539 gpu 450 | earth 8075762 1 
+   F16 drawArrays 108; drawElements 8; drawElementsInstanced 31
+107s film 313 plays dino | gl 182 pk 182 | eng 101 wk 91 js 77 audio 8 | rend 537 gpu 461 | earth 4620536 1 
+   F12 tex.bytes 1.4M/126; to.ground-worker. 1.3M/13; from.ground-worker. 1.3M/7; createBuffer 6; createTexture 18; drawArrays 89; drawElements 6; drawElementsInstanced 27
+111s film 314 plays dino | gl 199 pk 194 | eng 101 wk 91 js 76 audio 8 | rend 547 gpu 482 | earth 3162154 0 575x1248,300x150,300x150,900x1,900x1,300x150,300x150,300x150,300x150,300x150,300x150 lean true
+   F11 tex.bytes 3.1M/232; drawImage 2.9M/1; from.ground-worker. 2.4M/15; to.ground-worker. 2.4M/34; bufData.v 0.5M/11; createBuffer 11; createProgram 2; createTexture 43; drawArrays 105; drawElements 50; drawElementsInstanced 27; deleteBuffer 4
+116s film 315 plays dino | gl 230 pk 227 | eng 101 wk 91 js 81 audio 8 | rend 548 gpu 497 | earth 6 0.13 
+   F10 tex.bytes 3.8M/280; from.ground-worker. 2.9M/19; to.ground-worker. 2.9M/25; bufData.v 0.6M/13; arrayBuffer 0.4M/1; createBuffer 13; createProgram 3; createTexture 51; linkProgram 3; drawArrays 325; deleteTexture 2; drawElements 18; drawElementsInstanced 25
+122s film 315 plays dino | gl 232 pk 227 | eng 101 wk 91 js 108 audio 6 | rend 594 gpu 594 | earth 6 0 
+   F7 arrayBuffer 13.9M/15; tex.bytes 2.6M/179; bufData.v 1.8M/9; to.ground-worker. 1.8M/20; from.ground-worker. 1.8M/12; bufData.i 0.8M/1; bufSub.v 0.4M/8; createBuffer 10; createTexture 26; linkProgram 1; drawArrays 114; deleteTexture 18; drawElements 20; drawElementsInstanced 16; deleteBuffer 6
+127s film 316 plays dino | gl 235 pk 234 | eng 101 wk 91 js 82 audio 6 | rend 562 gpu 514 | earth 6 0 
+   F16 tex.bytes 8.3M/372; from.ground-worker. 3.5M/24; to.ground-worker. 3.3M/39; bufData.v 0.7M/15; bufSub.v 0.4M/9; createBuffer 15; createTexture 51; linkProgram 2; drawArrays 250; deleteTexture 11; drawElements 76; drawElementsInstanced 40; deleteBuffer 3
+131s film 318 plays dino | gl 242 pk 241 | eng 101 wk 91 js 98 audio 8 | rend 581 gpu 554 | earth 6 0 
+   F15 tex.bytes 7.9M/330; arrayBuffer 6.7M/4; bufData.v 4.3M/28; to.ground-worker. 2.9M/37; from.ground-worker. 2.6M/18; bufSub.v 0.5M/11; bufData.i 0.4M/15; createBuffer 43; createTexture 43; drawArrays 244; deleteTexture 12; drawElements 79; drawElementsInstanced 30; deleteBuffer 4
+136s film 319 plays dino | gl 250 pk 249 | eng 101 wk 91 js 82 audio 7 | rend 568 gpu 561 | earth 6 0 
+   F14 tex.bytes 8.1M/387; bufData.v 4.9M/33; arrayBuffer 4.3M/4; from.ground-worker. 3.5M/24; to.ground-worker. 3.5M/34; bufData.i 0.5M/17; bufSub.v 0.4M/10; createBuffer 51; createProgram 1; createTexture 53; linkProgram 1; drawArrays 191; drawElements 80; drawElementsInstanced 25; readPixels 1; getBufferSubData 1
+141s film 320 plays dino | gl 261 pk 256 | eng 101 wk 91 js 93 audio 7 | rend 579 gpu 575 | earth 6 0 
+   F15 bufData.v 7.5M/38; tex.bytes 5.7M/371; arrayBuffer 4.2M/2; from.ground-worker. 3.5M/24; to.ground-worker. 3.5M/40; bufData.i 1.1M/22; bufSub.v 0.6M/13; createBuffer 60; createTexture 50; drawArrays 239; drawElements 152; drawElementsInstanced 26
+146s film 321 plays dino | gl 266 pk 264 | eng 101 wk 91 js 80 audio 7 | rend 608 gpu 605 | earth 6 0 
+   F13 arrayBuffer 7.8M/4; tex.bytes 6.2M/284; from.ground-worker. 2.6M/18; to.ground-worker. 2.6M/30; bufData.v 2.4M/27; createBuffer 42; createTexture 40; drawArrays 165; drawElements 152; drawElementsInstanced 22
+# performance warning: READ-usage buffer was written, then fenced, but written again before being read back. This discarded the shadow copy that was created to accelerate readback.
+151s film 322 plays dino | gl 277 pk 272 | eng 101 wk 91 js 97 audio 7 | rend 589 gpu 603 | earth 6 0 
+   F16 bufData.v 8.8M/37; arrayBuffer 7.6M/4; tex.bytes 6.9M/369; from.ground-worker. 3.5M/24; to.ground-worker. 3.5M/40; bufData.i 1.1M/21; bufSub.v 0.7M/15; createBuffer 58; createTexture 52; drawArrays 152; drawElements 248; drawElementsInstanced 24; readPixels 1; getBufferSubData 1
+157s film 323 plays dino | gl 298 pk 297 | eng 101 wk 91 js 81 audio 9 | rend 618 gpu 638 | earth 6 0 
+   F19 arrayBuffer 9.4M/5; bufData.v 8.4M/45; tex.bytes 7.6M/444; from.ground-worker. 4.4M/30; to.ground-worker. 4.4M/50; bufData.i 1.0M/25; bufSub.v 0.7M/15; createBuffer 70; createTexture 65; drawArrays 177; deleteTexture 3; drawElements 311; drawElementsInstanced 18; deleteBuffer 1
+161s film 325 plays dino | gl 329 pk 326 | eng 101 wk 91 js 82 audio 9 | rend 581 gpu 693 | earth 6 0 
+   F16 bufData.v 4.1M/20; tex.bytes 3.8M/337; from.ground-worker. 3.5M/24; to.ground-worker. 3.5M/40; bufData.i 0.5M/4; bufSub.v 0.4M/10; createBuffer 24; createProgram 3; createTexture 64; linkProgram 3; drawArrays 166; deleteTexture 9; drawElements 282; drawElementsInstanced 12; deleteBuffer 3
+# performance warning: READ-usage buffer was written, then fenced, but written again before being read back. This discarded the shadow copy that was created to accelerate readback.
+166s film 326 plays dino | gl 332 pk 326 | eng 101 wk 91 js 82 audio 9 | rend 581 gpu 727 | earth 6 0 
+   F16 tex.bytes 3.7M/336; from.ground-worker. 3.6M/24; to.ground-worker. 3.5M/40; bufData.v 0.7M/16; bufSub.v 0.4M/10; createBuffer 16; createTexture 48; drawArrays 189; drawElements 304; drawElementsInstanced 12; readPixels 1; getBufferSubData 1
+170s film 327 plays dino | gl 331 pk 326 | eng 101 wk 91 js 82 audio 9 | rend 581 gpu 733 | earth 6 0 
+   F16 tex.bytes 3.7M/336; from.ground-worker. 3.6M/24; to.ground-worker. 3.5M/40; bufData.v 0.7M/16; bufSub.v 0.6M/13; createBuffer 16; createTexture 48; drawArrays 187; deleteTexture 60; drawElements 357; drawElementsInstanced 12; deleteBuffer 20
+175s film 328 plays dino | gl 335 pk 326 | eng 101 wk 91 js 82 audio 9 | rend 581 gpu 735 | earth 6 0 
+   F16 tex.bytes 3.7M/336; from.ground-worker. 3.6M/24; to.ground-worker. 3.5M/40; bufData.v 0.7M/16; bufSub.v 0.5M/12; createBuffer 16; createTexture 48; drawArrays 188; drawElements 377; drawElementsInstanced 17
+# performance warning: READ-usage buffer was written, then fenced, but written again before being read back. This discarded the shadow copy that was created to accelerate readback.
+180s film 329 plays dino | gl 337 pk 335 | eng 101 wk 91 js 83 audio 9 | rend 581 gpu 767 | earth 6 0 
+   F12 tex.bytes 2.8M/252; from.ground-worker. 2.7M/18; to.ground-worker. 2.6M/30; bufData.v 0.5M/12; bufSub.v 0.5M/11; createBuffer 12; createTexture 36; drawArrays 139; drawElements 315; drawElementsInstanced 18; readPixels 1; getBufferSubData 1
+185s film 330 plays dino | gl 340 pk 335 | eng 101 wk 91 js 83 audio 9 | rend 582 gpu 770 | earth 6 0 
+   F12 tex.bytes 2.8M/252; from.ground-worker. 2.7M/18; to.ground-worker. 2.6M/30; bufData.v 0.5M/12; bufSub.v 0.4M/8; createBuffer 12; createTexture 36; drawArrays 132; drawElements 351; drawElementsInstanced 18
+191s film 331 plays dino | gl 342 pk 335 | eng 101 wk 91 js 83 audio 9 | rend 581 gpu 800 | earth 6 0 
+   F12 tex.bytes 2.9M/273; from.ground-worker. 2.7M/18; to.ground-worker. 2.6M/30; bufData.v 0.5M/12; bufSub.v 0.4M/10; createBuffer 13; createProgram 2; createTexture 39; linkProgram 1; drawArrays 134; deleteTexture 13; drawElements 394; drawElementsInstanced 18
+196s film 331 plays dino | gl 344 pk 335 | eng 101 wk 91 js 83 audio 9 | rend 582 gpu 799 | earth 6 0 
+   F8 from.ground-worker. 1.9M/12; tex.bytes 1.9M/172; to.ground-worker. 1.8M/20; bufData.v 0.4M/8; bufSub.v 0.4M/8; createBuffer 8; createTexture 24; linkProgram 2; drawArrays 70; drawElements 245; drawElementsInstanced 12
+# performance warning: READ-usage buffer was written, then fenced, but written again before being read back. This discarded the shadow copy that was created to accelerate readback.
+200s film 332 plays dino | gl 347 pk 346 | eng 101 wk 91 js 82 audio 9 | rend 583 gpu 801 | earth 6 0 
+   F13 tex.bytes 2.9M/272; from.ground-worker. 2.8M/18; to.ground-worker. 2.6M/30; bufData.v 0.5M/12; bufSub.v 0.3M/7; createBuffer 13; createTexture 36; linkProgram 1; drawArrays 114; drawElements 389; drawElementsInstanced 20; readPixels 1; getBufferSubData 1
+205s film 334 plays dino | gl 351 pk 346 | eng 101 wk 91 js 82 audio 9 | rend 584 gpu 808 | earth 6 0 
+   F15 tex.bytes 4.2M/405; from.ground-worker. 3.7M/26; to.ground-worker. 3.5M/42; bufData.v 0.7M/16; bufSub.v 0.7M/15; bufData.u 0.3M/716; createBuffer 17; createTexture 50; drawArrays 129; deleteTexture 2; drawElements 564; drawElementsInstanced 22
+209s film 334 plays dino | gl 353 pk 346 | eng 101 wk 91 js 84 audio 10 | rend 587 gpu 833 | earth 6 0.02 
+   F12 tex.bytes 2.8M/261; from.ground-worker. 2.7M/24; to.ground-worker. 2.6M/36; bufData.v 0.5M/12; bufSub.v 0.4M/9; createBuffer 12; createProgram 2; createTexture 36; linkProgram 1; drawArrays 102; drawElements 479; drawElementsInstanced 20
+214s film 335 plays dino | gl 357 pk 356 | eng 101 wk 91 js 83 audio 10 | rend 586 gpu 839 | earth 6 0.05 
+   F13 tex.bytes 2.8M/266; from.ground-worker. 2.7M/24; to.ground-worker. 2.6M/36; bufData.v 0.5M/12; createBuffer 12; createTexture 36; drawArrays 110; drawElements 496; drawElementsInstanced 26
+# performance warning: READ-usage buffer was written, then fenced, but written again before being read back. This discarded the shadow copy that was created to accelerate readback.
+219s film 337 plays dino | gl 360 pk 356 | eng 101 wk 91 js 83 audio 10 | rend 590 gpu 845 | earth 6 0.11 
+   F15 tex.bytes 3.8M/354; from.ground-worker. 3.6M/32; to.ground-worker. 3.5M/48; bufData.v 0.7M/16; bufSub.v 0.4M/10; bufData.u 0.3M/845; createBuffer 16; createTexture 48; drawArrays 129; drawElements 686; drawElementsInstanced 30; readPixels 1; getBufferSubData 1
+223s film 338 plays dino | gl 363 pk 356 | eng 101 wk 91 js 84 audio 10 | rend 589 gpu 849 | earth 6 0.16 
+   F13 tex.bytes 2.8M/265; from.ground-worker. 2.7M/24; to.ground-worker. 2.6M/36; bufData.v 0.5M/12; bufSub.v 0.4M/9; createBuffer 12; createTexture 36; drawArrays 110; drawElements 559; drawElementsInstanced 30
+228s film 339 plays dino | gl 365 pk 356 | eng 101 wk 91 js 83 audio 10 | rend 592 gpu 851 | earth 6 0.19 
+   F14 tex.bytes 2.1M/207; from.ground-worker. 2.0M/21; to.ground-worker. 2.0M/38; bufData.v 0.4M/9; bufData.u 0.4M/982; createBuffer 9; createTexture 27; drawArrays 127; drawElements 805; drawElementsInstanced 44
+# performance warning: READ-usage buffer was written, then fenced, but written again before being read back. This discarded the shadow copy that was created to accelerate readback.
+233s film 340 plays dino | gl 365 pk 356 | eng 101 wk 91 js 84 audio 10 | rend 596 gpu 851 | earth 6 0.21 
+   F15 arrayBuffer 0.7M/1; from.ground-worker. 0.3M/32; drawArrays 130; drawElements 583; drawElementsInstanced 42; readPixels 1; getBufferSubData 1
+238s film 341 plays dino | gl 385 pk 380 | eng 101 wk 91 js 89 audio 10 | rend 667 gpu 922 | earth 6 0.21 
+   F11 from.ground-worker. 3.2M/20; tex.bytes 3.1M/291; to.ground-worker. 2.9M/33; arrayBuffer 1.9M/1; bufData.v 0.6M/13; createBuffer 13; createTexture 50; drawArrays 94; deleteTexture 7; drawElements 576; drawElementsInstanced 49
+244s film 341 plays dino | gl 388 pk 380 | eng 101 wk 91 js 97 audio 10 | rend 672 gpu 921 | earth 6 0.21 
+   F12 from.92884e66-3fee- 7.6M/3; tex.bytes 4.4M/356; from.ground-worker. 2.9M/18; to.ground-worker. 2.9M/31; bufData.v 2.5M/15; bufData.i 0.4M/2; bufSub.v 0.3M/7; createBuffer 17; createTexture 44; drawArrays 101; deleteTexture 6; drawElements 586; drawElementsInstanced 51
+249s film 342 plays dino | gl 390 pk 380 | eng 101 wk 91 js 97 audio 10 | rend 612 gpu 878 | earth 6 0.21 
+   F11 tex.bytes 1.9M/184; from.ground-worker. 1.8M/12; to.ground-worker. 1.8M/26; bufSub.v 0.6M/13; bufData.v 0.4M/8; createBuffer 8; createProgram 4; createTexture 24; drawArrays 91; deleteTexture 18; drawElements 572; drawElementsInstanced 46; deleteBuffer 6
+254s film 343 plays dino | gl 392 pk 391 | eng 101 wk 91 js 97 audio 10 | rend 613 gpu 879 | earth 6 0.21 
+# performance warning: READ-usage buffer was written, then fenced, but written again before being read back. This discarded the shadow copy that was created to accelerate readback.
+   F12 tex.bytes 2.8M/265; from.ground-worker. 2.7M/18; to.ground-worker. 2.6M/30; bufData.v 0.5M/12; createBuffer 12; createTexture 36; drawArrays 100; drawElements 564; drawElementsInstanced 42; readPixels 1
+260s film 344 plays dino | gl 393 pk 391 | eng 101 wk 91 js 97 audio 10 | rend 613 gpu 881 | earth 6 0.21 
+   F13 tex.bytes 3.8M/344; from.ground-worker. 3.7M/24; to.ground-worker. 3.5M/34; bufData.v 0.7M/16; bufSub.v 0.4M/9; createBuffer 16; createTexture 48; drawArrays 105; deleteTexture 30; drawElements 600; drawElementsInstanced 44; deleteBuffer 10; getBufferSubData 1
+265s film 345 plays dino | gl 393 pk 391 | eng 101 wk 91 js 98 audio 10 | rend 615 gpu 884 | earth 6 0.21 
+   F12 tex.bytes 2.9M/278; from.ground-worker. 2.7M/18; to.ground-worker. 2.6M/30; bufSub.v 1.2M/26; bufData.v 0.5M/12; createBuffer 12; createTexture 36; drawArrays 96; deleteTexture 24; drawElements 678; drawElementsInstanced 45; deleteBuffer 8
+270s film 346 plays dino | gl 396 pk 391 | eng 101 wk 91 js 98 audio 10 | rend 621 gpu 886 | earth 6 0.21 
+   F12 tex.bytes 2.8M/261; to.ground-worker. 2.6M/30; from.ground-worker. 2.6M/18; bufData.v 0.5M/12; bufSub.v 0.4M/8; bufData.u 0.3M/871; createBuffer 12; createTexture 36; drawArrays 96; drawElements 724; drawElementsInstanced 51
+# performance warning: READ-usage buffer was written, then fenced, but written again before being read back. This discarded the shadow copy that was created to accelerate readback.
+275s film 347 plays dino | gl 399 pk 391 | eng 101 wk 91 js 98 audio 10 | rend 623 gpu 890 | earth 6 0.21 
+   F12 tex.bytes 2.8M/260; from.ground-worker. 2.6M/18; to.ground-worker. 2.6M/30; bufData.v 0.5M/12; bufSub.v 0.4M/9; bufData.u 0.3M/908; createBuffer 12; createTexture 36; drawArrays 97; deleteTexture 3; drawElements 760; drawElementsInstanced 51; deleteBuffer 1; readPixels 1; getBufferSubData 1
+280s film 348 plays dino | gl 402 pk 391 | eng 101 wk 91 js 98 audio 10 | rend 624 gpu 893 | earth 6 0.22 
+   F13 tex.bytes 2.8M/261; from.ground-worker. 2.6M/18; to.ground-worker. 2.6M/30; bufSub.v 1.6M/36; bufData.v 0.5M/12; bufData.u 0.3M/873; createBuffer 12; createTexture 47; drawArrays 105; deleteTexture 7; drawElements 722; drawElementsInstanced 53
+284s film 349 plays dino | gl 389 pk 403 | eng 101 wk 91 js 97 audio 11 | rend 623 gpu 895 | earth 6 0.24 
+   F18 tex.bytes 1.2M/128; from.ground-worker. 1.2M/25; to.ground-worker. 1.1M/38; bufData.u 0.4M/1152; createBuffer 5; createTexture 15; drawArrays 149; deleteTexture 4; drawElements 919; drawElementsInstanced 76
+# performance warning: READ-usage buffer was written, then fenced, but written again before being read back. This discarded the shadow copy that was created to accelerate readback.
+289s film 351 plays dino | gl 375 pk 403 | eng 101 wk 91 js 98 audio 11 | rend 624 gpu 894 | earth 6 0.27 
+   F18 from.ground-worker. 0.6M/36; tex.bytes 0.5M/65; to.ground-worker. 0.4M/30; bufData.u 0.4M/1022; createBuffer 2; createTexture 6; drawArrays 149; deleteTexture 198; drawElements 809; drawElementsInstanced 62; deleteBuffer 66; readPixels 1; getBufferSubData 1
+293s film 352 plays dino | gl 376 pk 403 | eng 101 wk 91 js 98 audio 11 | rend 625 gpu 894 | earth 6 0.31 
+   F23 tex.bytes 2.2M/103; from.ground-worker. 0.8M/39; to.ground-worker. 0.7M/42; bufData.u 0.5M/1450; createBuffer 3; createTexture 10; drawArrays 190; drawElements 1154; drawElementsInstanced 89
+# performance warning: READ-usage buffer was written, then fenced, but written again before being read back. This discarded the shadow copy that was created to accelerate readback.
+298s film 354 plays dino | gl 375 pk 403 | eng 101 wk 91 js 99 audio 11 | rend 628 gpu 895 | earth 6 0.35 
+   F27 bufData.u 0.6M/1671; drawArrays 224; deleteTexture 12; drawElements 1326; drawElementsInstanced 104; deleteBuffer 4; readPixels 1; getBufferSubData 1
+302s film 356 plays dino | gl 371 pk 403 | eng 101 wk 91 js 99 audio 11 | rend 630 gpu 903 | earth 7 0.41 
+   F25 tex.bytes 2.3M/168; from.ground-worker. 1.5M/56; to.ground-worker. 1.3M/54; bufData.u 0.6M/1469; createBuffer 6; createProgram 2; createTexture 19; linkProgram 1; drawArrays 207; deleteTexture 47; drawElements 1162; drawElementsInstanced 91; deleteBuffer 17
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+page.evaluate: Target page, context or browser has been closed
+    at smp (/root/ct/prof/flow.js:30:48)
+    at Server.<anonymous> (/root/ct/prof/flow.js:32:116) {
+  log: []
+}
+
+Node.js v22.24.0
