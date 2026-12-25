@@ -1997,10 +1997,12 @@ async function mount(canvas, o) {
     galaxyAt(x, y, px = 10) { return others_ ? M._world_galaxy_at(x, y, px * canvas.width / Math.max(canvas.clientWidth, 1)) : -1; },
     async galaxy(row) { return galaxy(await (await book()).row(row)); },
     get island() { return isle.q; },
+    /// The look in infrared of what stands at a star, colours by warmth (src/HeatScale.h).
+    infrared(on) { M._world_infrared(on ? 1 : 0); },
     /// Satellites, debris and nameless moons, a point each: which kinds of SWARM are drawn (numbers; null: all) ...
     /// What a people has hung about a star that is in the scene (docs/star-work.md), the numbers of a Design of src/StarWork.h: {bears: 0 falls | 1 on a stream | 2 hangs on light, way: 0 makes current | 1 throws light | 2 bends it, stuff: of Weigh.h, grams: of a m2, au, piece: metres of a sheet,
-    /// cold: m2 of cold plates for one of light, coldK, push, cover: share of the light 0..1, seed}; null: none. Its radius in au, 0: nothing.
-    collectors(id, c) { const i = names.indexOf(id); return i < 0 ? 0 : c ? M._world_collectors(i, c.bears || 0, c.way || 0, c.stuff ?? 4, c.grams || 1, c.au || 0, c.piece || 5e7, c.cold || 0, c.coldK || 0, c.push || 0, c.cover || 0, c.seed || 1) : M._world_collectors(i, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0); },
+    /// cold: m2 of cold plates for one of light, coldK, push, cover: share of the light 0..1, seed, kelvin: warmth of the sheets, most: the share they will come to, home: id of their own planet, it keeps its light}; null: none. Its radius in au, 0: nothing.
+    collectors(id, c) { const i = names.indexOf(id); return i < 0 ? 0 : c ? M._world_collectors(i, c.bears || 0, c.way || 0, c.stuff ?? 4, c.grams || 1, c.au || 0, c.piece || 5e7, c.cold || 0, c.coldK || 0, c.push || 0, c.cover || 0, c.seed || 1, c.kelvin || 0, c.most || 0, names.indexOf(c.home)) : M._world_collectors(i, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, -1); },
     kinds(list) { M._world_swarm_kinds(list ? list.reduce((a, k) => a | 1 << k, 0) : -1); return this; },
     /// ... and the one within `px` pixels of a place: {id (of a moon: show(id) goes there), name, kind, altitudeKm, periodMin, inclinationDeg, x, y, old}; null: none. old: the elements are of a snapshot.
     circling(x, y, px = 9) {

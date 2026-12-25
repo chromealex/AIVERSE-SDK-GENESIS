@@ -55,6 +55,7 @@ Labels:
 | How a people leaves its planet and how large its ships grow | `src/Ascent.h`, `src/Vessel.h` | experimental | [spaceflight.md](spaceflight.md) |
 | From star to star slower than light, and the wave of a people over the galaxy | `src/Starflight.h`, `src/Diaspora.h` | experimental | [starfaring.md](starfaring.md) |
 | Collectors round a star up to a Dyson sphere: power, matter, growth by years, light left for the planets | `src/StarSwarm.h` | experimental | [star-swarm.md](star-swarm.md) *RU* |
+| What a people hangs at its star: form, stuff and matter found by weighing, share of the light by years | `src/StarWork.h` | experimental | [star-work.md](star-work.md) *RU* |
 | A people that weighs by itself what to build, and why it stops | `src/Choice.h`, `src/Weigh.h` | experimental | [choice.md](choice.md) *RU* |
 | Technology out of what nature does: what takes the place of electricity | `src/Phenomena.h` | experimental | [phenomena.md](phenomena.md) *RU* |
 | Metal from asteroids: whether it pays a people, and what it does it with | `src/Skymetal.h` | experimental | [skymetal.md](skymetal.md) *RU* |
@@ -63,7 +64,6 @@ Labels:
 | Giants of the deep in the seas of our own planets: who lives there, how they come by | `examples/planet/Leviathan.h`, `examples/world/LeviathanLayer.h` | experimental | [leviathans.md](leviathans.md) *RU* |
 | Floaters: animals like jellyfish under a roof of stone, in the seas of our own planets | `examples/planet/Drifter.h`, `examples/world/DrifterLayer.h` | experimental | [drifters.md](drifters.md) *RU* |
 | What a people does to its own planet and to its neighbours: air, warmth, ice, sea, plants, year by year | `src/Footprint.h`, `examples/site/forge/terra.js` | experimental | [terraforming.md](terraforming.md) *RU* |
-| Collectors round a star up to a Dyson sphere: power, matter, growth by years, light left for the planets | `src/StarSwarm.h` | experimental | [star-swarm.md](star-swarm.md) *RU* |
 | What a people finds beautiful, what it pays for ornament, styles by town and generation | `src/Taste.h` | experimental | [taste.md](taste.md) *RU* |
 | Six invented systems with life unlike the Earth's: floating grazers, groves that face a still sun, mirrored colonies | `examples/site/alien` | experimental | [alien-systems.md](alien-systems.md) *RU* |
 | Eola, an invented gas planet one can breathe on, and Verenitsa, the city that hangs in its clouds: walk the terraces, the market, the hall | `examples/world/Skytown.h` | experimental | [eola.md](eola.md) *RU* |
