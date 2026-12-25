@@ -899,7 +899,7 @@ public:
             sea->whirls(&whirl); whirlPass=std::make_unique<WhirlPass>(lean);
             auto u=std::make_unique<Undersea>(*sea,lean); if (undersea=u.get(); !add(std::move(u))) undersea=nullptr;
             if (undersea) {
-                undersea->normals(true); undersea->askModel=[](const std::string& f) { pageModel(f.c_str()); };
+                undersea->normals(true); linePass_.normals=true; undersea->askModel=[](const std::string& f) { pageModel(f.c_str()); };
                 // Whatever stands on the bed throws the shadow of the lamp; what lives on land is too far to matter.
                 undersea->stage.cast=[this](gfx::Device& g, const Frame& f) {
                     if (!lean) ground.cast(g,views[std::size_t(f.body)],f.sunClip,undersea->shade(),true);      // from the eye itself the bed hides next to nothing of its own
@@ -1940,6 +1940,8 @@ public:
         const double gone=body==waterOf_ ? length(up-waterBy_)*space.bodies[std::size_t(body)].radius : 1e12; waterOf_=body; waterBy_=up;
         const WaterAt o=water_.lead(ground.waters(body,up),gone,dt); if (water_.turning()) dirty=true; return o;
     }
+    /// Over the shoals of a sea to the knee the waves keep the silt of the bed afloat (planet/Shoals.h): grey-green, one sees some ten metres. Assumed, as the bed is; nothing grows there, so no threads and leaves.
+    static WaterAt stirred() { return {11,{.034f,.052f,.050f},.35,0,0}; }
     planet::WaterRound<WaterAt> water_; int waterOf_=-1; Vec waterBy_{};
     Frame inFrame(double dt, int w, int h) const { Frame f; f.camera=camera; f.width=w; f.height=h; f.seconds=seconds; f.dt=float(dt); return f; }
     /// Nothing outside is seen: a picture of the room alone.
@@ -2276,6 +2278,7 @@ public:
             submerged=line_.under() && billow(i,up)<2; if (line_.riding() || line_.split()) { dirty=true; look.eye=space.axes(i,jd).out(up*(R+over_sea(line_.eye()))); }
         } else { line_.reset(); submerged=false; }
         mask_+=((dive.on() && !dive.air() ? 1 : 0)-mask_)*(1-std::exp(-dt*1.6)); if (mask_>.001 && mask_<.995) dirty=true; else if (mask_<=.001) mask_=0;
+        if (undersea) undersea->split(line_.split());
         lens_.step(submerged || (surge && surge->under()>0),dt); { const auto p=line_.plane(); lens_.over({p.x,p.y,p.z,p.w}); } if (lens_.wet()) dirty=true;
         if (foot.on()) {
             const Axes a=space.axes(foot.body(),jd); const auto t=foot.axes();
@@ -2524,7 +2527,7 @@ public:
             Frame& f=v.frame; f.body=int(i); f.eye=ax.in(to[i]);
             f.turn[0]=ax.in(scene.x); f.turn[1]=ax.in(scene.y); f.turn[2]=ax.in(scene.z);
             f.unit=unit; f.radius=b.radius; f.altitude=int(i)==near ? (b.look==Body::Giant ? over : altitude) : d-b.radius; f.pixels=px; f.camera=camera; f.width=w; f.height=h; f.seconds=seconds; f.julianDay=jd; f.dt=float(dt);
-            if (int(i)==near && b.look!=Body::Giant && altitude<3000) { f.water=waterHere(int(i),normalize(f.eye),dt); if (undersea && int(i)==seaOf) undersea->murk(f.water.sight>0 ? Murk{f.water.sight,f.water.silt,f.water.algae,f.water.peat} : Murk{}); }
+            if (int(i)==near && b.look!=Body::Giant && altitude<3000) { f.water=waterHere(int(i),normalize(f.eye),dt); if (extra[i].knee>0 && f.water.sight<=0) f.water=stirred(); if (undersea && int(i)==seaOf) undersea->murk(f.water.sight>0 ? Murk{f.water.sight,f.water.silt,f.water.algae,f.water.peat} : Murk{}); }
             const int lamp=sunOf(int(i)); const auto& shine=space.bodies[std::size_t(lamp)].light;
             const Vec light=space.from(int(i),lamp,jd); const double far=std::max(length(light),1.0);
             f.sun=int(i)==lamp ? float3{0,1,0} : toScene(starward(int(i),lamp)); f.torch=torch;
@@ -2583,6 +2586,8 @@ public:
                 const Crystals ice=int(i)==near && int(i)!=aged ? x.model.crystals : Crystals{}; sheets.crystals(ice,altitude); if (clouds) clouds->crystals(int(i),ice,altitude); }
             if (x.airy || !frames) sheets.prepare(*dev,f,Lens{});
             if (surge && surge->body()==int(i)) { surge->skip(planet::normalize(f.eye),f.altitude,jd); surgeAway=surge->before(planet::normalize(f.eye),jd); surgeHigh=f.altitude; }
+            // A black hole lights with its disc, half a radian wide from here: water mirrors all of it, no narrow path of a star.
+            if (x.airy) { const HoleSpec* pit=space.bodies[std::size_t(lamp)].look==Body::Hole ? holes.spec(lamp) : nullptr; const double half=pit && pit->gas==HoleSpec::Thin ? std::atan(pit->outer*pit->metre/far) : 0; sheets.disc(half); if (int(i)==seaOf) linePass_.disc(half>0); }
             a.block=sheets.block(); a.block.sun={f.sunColor.x*float(kPi),f.sunColor.y*float(kPi),f.sunColor.z*float(kPi),own.sun.w};
             if (!x.airy) a.block.size={float(b.radius),float(b.radius)+1,1,1};
             const float3 high=toScene(to[i]);

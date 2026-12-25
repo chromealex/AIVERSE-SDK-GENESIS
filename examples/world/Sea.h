@@ -66,10 +66,10 @@ public:
             "\nvec3 seaOut(vec3 L){ if(any(equal(floatBitsToUint(L)&uvec3(0x7f800000u),uvec3(0x7f800000u)))) L=airSky(dot(normalize(aEye.xyz),aTo.xyz))*vec3(.02,.03,.035); return rtsEncodeScene(L); }\n"
             // The light under the clouds: the engine does not say at which place it asks for the star, so it is that of the still sea in this pixel, over the eye when it is under water.
             "\n#ifdef SEA_FRAGMENT\n#define seaSurf(q,dc,d) (aHot.w>.5 ? vec4(0.) : seaSurf(q,dc,d))\nvec3 seaPlace_(){ vec3 p=vec3(0.); if(length(aEye.xyz)>aSize.x){ vec3 d=normalize(aPixel[0].xyz*gl_FragCoord.x+aPixel[1].xyz*gl_FragCoord.y+aPixel[2].xyz); float t=hit(aEye.xyz,d,aSize.x).x; if(t>0.&&t<1e29) p=d*t; } return p; }\nfloat whirlSun_();\nfloat seaOpen_(){ float w=whirlSun_(); if(aRoofMap.x<=0.) return w; vec2 o=cloudOpen(seaPlace_()); return (o.x+o.y)*w; }\n"
-            // The disc of a black hole is no point (CloudAir::disc): no narrow path of light lies on the water, its mirror shows the disc itself, softened by the waves; under clouds a wide dim glow.
+            // The disc of a black hole is no point (CloudAir::disc): no narrow path of light lies on the water, its mirror shows the disc itself, softened by the waves; under clouds a wide dim glow. Its brightest is held to what the picture of the disc shows (Holes.h).
             // step(): the engine's glitter of the star is the only one that asks it below.
             "float seaStep_(float a,float b){ return starHalf()>0.?0.:step(a,b); }\n"
-            "vec3 seaDisc_(vec3 R,vec3 up,float lod){ if(starHalf()<=0.) return vec3(0.); float mu=dot(up,aTo.xyz), sg=(exp2(lod)-1.)/28., open=clamp(seaOpen_(),0.,1.); return airSun(aSize.x,max(mu,.02))*smoothstep(-.3,.05,mu)*(open*starDisc(R,vec3(0.,1.,0.),.03+1.3*sg)+(1.-open)*.3*starDisc(R,vec3(0.,1.,0.),.45)); }\n"
+            "vec3 seaDisc_(vec3 R,vec3 up,float lod){ if(starHalf()<=0.) return vec3(0.); float mu=dot(up,aTo.xyz), sg=(exp2(lod)-1.)/28., open=clamp(seaOpen_(),0.,1.), k=open*starDisc(R,vec3(0.,1.,0.),.03+1.3*sg)+(1.-open)*.3*starDisc(R,vec3(0.,1.,0.),.45); return airSun(aSize.x,max(mu,.02))*smoothstep(-.3,.05,mu)*k/(1.+k*.6); }\n"
             // The engine knows one star: what the others give to level water comes with the light of the sky.
             "#ifdef SUNS\nvec3 seaStar_(float r,float mu){ airUp=normalize(aEye.xyz+seaPlace_()); vec3 l=airClose(r,mu)*seaOpen_(); airUp=vec3(0.); return l; }\n"
             "vec3 seaSkies_(float mu){ airUp=normalize(aEye.xyz+seaPlace_()); vec3 l=airSky(mu); for(int i=0;i<SUNS;i++) if(airApart(i)){ float m=dot(airUp,aMore[i].xyz); l+=moreSun(i,aSize.x,m)*max(m,0.)*.95; } airUp=vec3(0.); return l; }\n#define airSky seaSkies_\n"
@@ -120,7 +120,7 @@ public:
     bool under() const { return sea_->under(); }
 
     // For whoever is drawn in the water of this sea after it (Undersea.h): see NereidSea::optics().
-    std::string optics() const { return aiverse::render::portableGlsl(sea_->optics())+Whirl::kPlain; }      // the engine's words for textures, as GLSL has them
+    std::string optics() const { return aiverse::render::portableGlsl(sea_->optics())+Whirl::kPlain+"#undef step\n"; }      // the engine's words for textures, as GLSL has them
     int textures() const { return sea_->textures(); }
     bool shown() const { return shown_ && !far_ && sea_->shown(); }
     void bind(gfx::Device& dev, const Frame& f) const { sea_->bind(dev,look(f)); }
