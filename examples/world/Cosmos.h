@@ -374,6 +374,8 @@ void main(){ vec3 d=normalize(vD), e=uEye.xyz; float px=uView.w, best=1e9, cover
     float rim=pow(1.-max(-dot(n,d),0.),3.); vec3 air=hit==1?vec3(.55,.42,.30):hit==2?vec3(.60,.50,.30):hit==3?vec3(.30,.62,.70):hit==4?vec3(.18,.38,.95):hit==5?vec3(.40,.24,.14):hit==7?vec3(.85,.72,.42):hit==15?vec3(1.1,.62,.26):vec3(0.); c+=air*rim*soft*done*.40;
     // The shadow of the rings on Saturn.
     if(hit==2){ vec3 ax=vec3(.03,.42,.905); ax=normalize(ax); float dn=dot(l,ax), t=-dot(at,ax)/dn; if(t>0.){ float r=length(at+l*t)/uBall[2].w; c*=1.-.65*smoothstep(1.24,1.3,r)*smoothstep(2.28,2.24,r)*(1.-.9*smoothstep(1.94,1.96,r)*smoothstep(2.04,2.02,r))*smoothstep(.75,1.,M.x); } } }
+  // The night side of a body that is but a dot is lost in the sky and in the glare of the Sun: no black speck stands there.
+  if(hit>0&&hit<30) al*=1.-(1.-smoothstep(.008,.02,uBall[hit].w/best))*(1.-smoothstep(.02,.06,max(c.r,c.b)));
   if(ringA>0.){ if(hit>=0&&ringT>best){ c=c*al+ringC*ringA*(1.-al); al=al+ringA*(1.-al); } else { c=ringC*ringA+c*al*(1.-ringA); al=ringA+al*(1.-ringA); } } else c*=al;
   if(discA>0.){ if(al>0.&&discT>min(best,ringA>0.?ringT:1e9)){ c+=discC*discA*(1.-al); al+=discA*(1.-al); } else { c=discC*discA+c*(1.-discA); al=discA+al*(1.-discA); } }
   if(sunA>0.){ if(al>0.&&sunT>best){ c+=sunC*sunA*(1.-al); al+=sunA*(1.-al); } else { c=sunC*sunA+c*(1.-sunA); al=sunA+al*(1.-sunA); } }
