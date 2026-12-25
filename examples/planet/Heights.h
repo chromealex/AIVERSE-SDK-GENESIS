@@ -49,6 +49,9 @@ public:
     bool murk(std::span<const std::uint8_t> file) { return murk_.open(file); }
     /// The silt of the sea at a place, degrees, 0..1; 0 without the file.
     double murk(double lat, double lon) const { return murk_.empty() ? 0 : murk_.at(lat,lon); }
+    /// Its colour and what is in it, there and in lakes and rivers.
+    WaterLook water(double lat, double lon) const { return murk_.look(lat,lon); }
+    bool waters() const { return !murk_.empty(); }
     /// lakes.bin without its first four bytes: the names of the blocks and, out of zlib, the blocks (tools/globe/earth_lakes.py). After open().
     bool lakes(std::span<const std::uint8_t> names,std::span<const std::uint8_t> blocks) {
         ponds.clear(); std::size_t at=0;

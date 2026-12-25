@@ -902,7 +902,7 @@ void main(){
     *step(known,.995); if(close>0.&&shine+built>.02) web=mix(web,net(c*uGrain.x+uGrain.zw,foot),close);
   float share=min(built*1.3,.93)*dry; vec3 town=vec3(.182,.174,.150)*(1.+(web.z-.5)*1.1*close*(1.-smoothstep(4.,16.,foot)))*mix(1.,.55,web.y*close); share*=(1.-known)*(1.-cover); float A=min(share+cover,1.);
   vec3 base=(town*share+a.rgb*cover)/max(A,1e-4);
-  float kind=m.a*255., muddy=kind>246.||kind<238.?clamp((base.r-.010)/.098,0.,1.):0.; bool wet=kind>225.&&cover>.5; if(kind>185.&&kind<215.&&cover>.5) discard;      // ruins: Town.h, kRuins
+  vec3 body=base; float kind=m.a*255.; bool wet=kind>225.&&cover>.5; if(kind>185.&&kind<215.&&cover>.5) discard;      // ruins: Town.h, kRuins
 #ifndef KERB
   bool dirt=kind>132.&&kind<180.&&cover>.1;
 #ifndef WHOLE
@@ -1031,7 +1031,6 @@ R"(#endif
 #ifdef FINE
   if(stone) r=base*(sun*max(dot(gn,aTo.xyz),0.)*smoothstep(-.02,.04,mu)*shade+sky*.62+sun*max(mu,0.)*.10+e*.35+torchOn(P/uClip.w,gn,up,uClip.w));
 #endif
-  vec3 body=mix(vec3(.030,.036,.024),vec3(.108,.107,.072),muddy);      // silt: Town.h, river
   if(kind>238.&&kind<246.){      // Brine is thick and has a colour of its own (Town.h, kBrine): darker where it is deeper, and where it is about to dry up rafts of salt swim. By the place on the planet, for a pond is wider than the pattern of the ground repeats.
     vec3 q=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6)*(P+aEye.xyz)*.0125; float wide=rafts(q); q=q*4.3+wide*2.5; float fine=mix(rafts(q),.5,smoothstep(4.,12.,foot)), v=wide*.68+fine*.32, pale=dot(base,vec3(.33));
     body=base*mix(vec3(.51,.55,.53),vec3(.69,.66,.65),smoothstep(.22,.78,v)); body=mix(body,vec3(.44,.42,.38),smoothstep(.60,.80,v)*.55*smoothstep(.24,.50,pale)); }
