@@ -362,13 +362,13 @@ private:
     struct Ball { float3 at; float r; };
     struct Wooden { float step=.005f, thick=1e-4f, tile=0; std::vector<std::uint8_t> strands; std::vector<std::array<std::int16_t,4>> points; std::size_t limbs=0; };
     struct Lump { std::size_t first, count; bool thin; };                   // of faces, to pass by the far ones
-    struct Leafage { std::vector<float3> at; std::vector<std::uint16_t> faces; std::vector<Ball> lumps; };      // of a plant with pictures of its own: triangles, metres; a ball for every kLump of them
-    static constexpr std::size_t kLump=48;
+    struct Leafage { std::vector<float3> at; std::vector<std::uint16_t> faces; float rim=0, top=0; };      // of a plant with pictures of its own: triangles, metres; how far out and up they reach, in crowns and heights
+    static constexpr std::size_t kLump=24;
     struct Variant { double height=1, crown=1, bark=1, low=0; bool palm=false; Leafage leafage; Mesh level[3], shoots, half, few; std::vector<Twig> twigs; std::vector<Skin> skin; std::vector<std::uint32_t> faces; std::vector<Lump> lumps; Wooden wood; std::size_t stalks=0, thin=~std::size_t(0); bool dressed=false; double touched=0; };      // dressed: what Closeup.h stands on is here; the faces from `stalks` on are leaf stalks and nuts of a palm
     struct Species { std::vector<Variant> variants; gfx::TextureHandle skin[4]; Closeup::Leaves leaves; int rind=0; bool sheds=false, needles=false, own=false, leafy=false; float tile=1, depth=0, glow[2]{}; float4 coat[2]{{1,0,0,0},{}}; };      // sheds: bare in winter; needles: a conifer; coat: the block U3 of Closeup::kOwnBark
     /// Trees that shed their leaves in the cold. Those of hot countries never meet it (planet/Season.h).
     static bool sheds(std::string_view n) { for (const std::string_view k:{"oak","elder","birch","shrub","linden","maple","plane","chestnut","poplar","silver-birch"}) if (n==k) return true; return false; }
-    struct Stood { const Variant* variant=nullptr; std::array<float,5> key{}; long used=0; std::vector<float3> skin; std::vector<Ball> twigs, faces, lumps; };      // near(): a tree in metres round its own foot
+    struct Stood { const Variant* variant=nullptr; std::array<float,5> key{}; long used=0; std::vector<float3> skin; std::vector<Ball> twigs, faces, lumps, leaves; };      // near(): a tree in metres round its own foot
     struct Form { const Species* species; int variant; float4 size; bool posed=false; float low() const { return species ? float(species->variants[std::size_t(variant)].low) : 0.f; } };      // posed: its cards are there; asked of plants that come one by one
     struct Patch { planet::Grove grove; std::vector<planet::Tree> whole, later; unsigned town=0; int row=-1, rows=0; std::size_t grown=0, stay=0; double reach=0, seen=0, born=0, view=-1e9; bool planted=false, fresh=false, cast=false; };     // later: trees whose model is on its way; cast: the kept shadows know of it
     struct Run { int form, level; std::uint32_t first, count; };
@@ -593,7 +593,21 @@ private:
         for (std::size_t i=0;i+2<index.size();i+=3) { if (v[index[i]].at[3]>1.5f) continue;
             for (int k=0;k<3;++k) { const auto from=index[i+std::size_t(k)]; const auto& q=v[from]; if (as[from]<0) { as[from]=int(w.skin.size()); w.skin.push_back({{q.at[0],q.at[1],q.at[2]},{n(q.normal[0]),n(q.normal[1]),n(q.normal[2])},n(q.normal[3]),round[place(q)],{q.uv[0],q.uv[1]},std::max(n(q.top[3]),0.f)}); } w.faces.push_back(std::uint32_t(as[from])); } }
         w.stalks=w.faces.size(); auto& l=w.leafage;
-        for (std::size_t i=0;i<l.faces.size();i+=kLump*3) { const std::size_t end=std::min(l.faces.size(),i+kLump*3); float3 m{}; for (std::size_t k=i;k<end;++k) m=m+l.at[l.faces[k]]*(1.f/float(end-i)); float r=0; for (std::size_t k=i;k<end;++k) { const auto e=l.at[l.faces[k]]-m; r=std::max(r,std::sqrt(e.x*e.x+e.y*e.y+e.z*e.z)); } l.lumps.push_back({m,r}); }
+        gather(l); for (const auto& p:l.at) { l.rim=std::max(l.rim,float(std::hypot(p.x,p.z)/w.crown)); l.top=std::max(l.top,float(p.y/w.height)); }
+    }
+    /// Puts neighbours beside one another, so that every kLump triangles make a small ball: in the order of the mesh they are spread over the whole crown, and none could be passed over.
+    static void gather(Leafage& l) {
+        const std::size_t count=l.faces.size()/3; if (count<=kLump) return;
+        using Face=std::array<std::uint16_t,3>; static_assert(sizeof(Face)==6); std::vector<std::pair<float3,Face>> all; all.reserve(count);
+        for (std::size_t i=0;i<count;++i) { const Face f{l.faces[i*3],l.faces[i*3+1],l.faces[i*3+2]}; all.push_back({(l.at[f[0]]+l.at[f[1]]+l.at[f[2]])*(1/3.f),f}); }
+        const auto split=[&](auto&& self, std::size_t a, std::size_t b) -> void {
+            if (b-a<=kLump) return;
+            float low[3]={1e30f,1e30f,1e30f}, high[3]={-1e30f,-1e30f,-1e30f}; for (std::size_t i=a;i<b;++i) for (int k=0;k<3;++k) { const float x=(&all[i].first.x)[k]; low[k]=std::min(low[k],x); high[k]=std::max(high[k],x); }
+            int k=0; for (int q=1;q<3;++q) if (high[q]-low[q]>high[k]-low[k]) k=q;
+            const std::size_t m=a+((b-a+kLump-1)/kLump+1)/2*kLump; std::nth_element(all.begin()+std::ptrdiff_t(a),all.begin()+std::ptrdiff_t(m),all.begin()+std::ptrdiff_t(b),[&](const auto& p, const auto& q) { return (&p.first.x)[k]<(&q.first.x)[k]; });
+            self(self,a,m); self(self,m,b);
+        };
+        split(split,0,all.size()); for (std::size_t i=0;i<all.size();++i) for (std::size_t k=0;k<3;++k) l.faces[i*3+k]=all[i].second[k];
     }
     static void undress(Variant& w) { drain(w.twigs); drain(w.skin); drain(w.faces); drain(w.lumps); w.stalks=0; w.thin=~std::size_t(0); w.dressed=false; }
     /// What came goes to the trees that stand, with their shoots if those are out already.
@@ -1023,7 +1037,7 @@ private:
         const auto world=[&](const Own& t, Vec p) { return t.foot+Trample::bend(t.x*p.x+t.up*p.y+t.z*p.z,t.up,t.press,t.H,t.W); };
         const auto leant=[&](const Own& t) { return planet::dot(t.press,t.press)>1e-6; };
         // What stands still is worked out once for a tree: the places of its bark, the balls round its lumps, faces and cards.
-        std::vector<const Stood*> known(trees.size()); const auto wide=[](const Vec& p) { return float3{float(p.x),float(p.y),float(p.z)}; }; ++round_;
+        std::vector<Stood*> known(trees.size()); const auto wide=[](const Vec& p) { return float3{float(p.x),float(p.y),float(p.z)}; }; ++round_;
         for (std::size_t k=0;k<trees.size();++k) {
             const Own& t=trees[k]; const Variant& v=t.form->species->variants[std::size_t(t.form->variant)]; const std::array<float,5> key{t.H,t.W,t.a,t.low,t.to};
             auto s=std::find_if(stood_.begin(),stood_.end(),[&](const auto& s) { return s->variant==&v && s->key==key; });
@@ -1038,7 +1052,13 @@ private:
         for (std::size_t k=0;k<trees.size();++k) {
             const Own& t=trees[k]; const Stood& o=*known[k]; const Variant& v=*o.variant; const Vec e{-planet::dot(t.foot,t.x),-planet::dot(t.foot,t.up),-planet::dot(t.foot,t.z)}; const float3 eye=wide(e);
             const bool bent=leant(t); const auto away=[&](const Ball& b) { if (bent) return float(planet::length(world(t,{b.at.x,b.at.y,b.at.z}))-b.r); const float x=b.at.x-eye.x, y=b.at.y-eye.y, z=b.at.z-eye.z; return std::sqrt(x*x+y*y+z*z)-b.r; };
-            if (t.form->species->own) leaf_=std::min(leaf_,bent ? underfoot(v,t,world) : beside(v,t.H,t.W,t.a,e,f.seconds,local,t));
+            if (t.form->species->own) {
+                const auto to=[&](const float* p) { return local(t,p); }; const auto& l=v.leafage;      // local() carries nothing farther than this
+                if (bent) leaf_=std::min(leaf_,underfoot(v,t,world));
+                else if (std::hypot(e.x,e.z)<l.rim*t.W*1.19+.07*t.H*std::max(1.f,l.top*l.top)+.5 && e.y<t.H*std::max(1.f,l.top*1.2f)+.5) {
+                    auto& balls=known[k]->leaves; if (balls.empty()) for (std::size_t i=0;i<l.faces.size();i+=kLump*3) balls.push_back(clump(v,i,to));
+                    leaf_=std::min(leaf_,beside(v,t.H,e,balls,to)); }
+            }
             if (t.form->species->leaves.valid() && !bald(*t.form,l)) for (std::size_t i=0;i<o.twigs.size();++i) if (const float d=away(o.twigs[i]);d<q_.leaves) twigs.push_back({d,int(k),int(i)});
             for (std::size_t n=0;n<v.lumps.size();++n) { const auto& l=v.lumps[n]; const double most=l.thin ? q_.round : q_.rind; if (!bent && away(o.lumps[n])>most) continue;
                 for (std::size_t f=l.first/3;f<(l.first+l.count)/3;++f) if (const float d=away(o.faces[f]);d<most) (l.thin ? thin : faces).push_back({d,int(k),int(f*3)}); }
@@ -1083,16 +1103,21 @@ private:
         for (std::size_t i=0;i+2<l.faces.size();i+=3) best=std::min(best,Closeup::away(at(i),at(i+1),at(i+2)));
         return best>.5 ? 1e300 : std::max(best-.03*t.W-.022*std::min(1.f,t.H/2),0.);
     }
+    /// The ball round kLump leaf triangles of a tree, from the corner `first` on, where local() puts them.
+    template<class Local> static Ball clump(const Variant& v, std::size_t first, const Local& local) {
+        const auto& l=v.leafage; const std::size_t end=std::min(l.faces.size(),first+kLump*3); std::array<Vec,kLump*3> at; Vec m; std::size_t n=0;
+        for (std::size_t i=first;i<end;++i) { const float3& p=l.at[l.faces[i]]; const float q[3]={float(p.x/v.crown),float(p.y/v.height),float(p.z/v.crown)}; m=m+(at[n++]=local(q)); }
+        m=m*(1/double(n)); double r=0; for (std::size_t i=0;i<n;++i) r=std::max(r,planet::length(at[i]-m)); return {{float(m.x),float(m.y),float(m.z)},float(r+1e-4)};
+    }
     /// Metres from the eye to the nearest leaf of a plant with pictures of its own, its wind counted in; only what lies within half a metre is looked at.
-    template<class Local, class Own> static double beside(const Variant& v, double H, double W, double a, Vec eye, double seconds, const Local& local, const Own& t) {
-        const auto& l=v.leafage; double best=1e300; const double grow=std::max(W/v.crown,H/v.height)*1.25, sway=H*.014+.03+.07*H; (void)a; (void)seconds;
-        const auto at=[&](std::size_t i) { const float3& p=l.at[l.faces[i]]; const float q[3]={float(p.x/v.crown),float(p.y/v.height),float(p.z/v.crown)}; return local(t,q)-eye; };
-        const Vec from{eye.x/W*v.crown,eye.y/H*v.height,eye.z/W*v.crown}; const double least=std::min(W/v.crown,H/v.height)*.8;
-        for (std::size_t n=0;n<l.lumps.size();++n) {
-            const auto& b=l.lumps[n]; if ((planet::length(Vec{b.at.x,b.at.y,b.at.z}-from)-b.r)*least>.5+sway+.2*W*(grow>0)) continue;
+    template<class Local> static double beside(const Variant& v, double H, Vec eye, const std::vector<Ball>& leaves, const Local& local) {
+        const auto& l=v.leafage; double best=.5;
+        const auto at=[&](std::size_t i) { const float3& p=l.at[l.faces[i]]; const float q[3]={float(p.x/v.crown),float(p.y/v.height),float(p.z/v.crown)}; return local(q)-eye; };
+        for (std::size_t n=0;n<leaves.size();++n) {
+            const auto& b=leaves[n]; if (planet::length(Vec{b.at.x,b.at.y,b.at.z}-eye)-b.r>best) continue;
             for (std::size_t i=n*kLump*3;i+2<std::min(l.faces.size(),(n+1)*kLump*3);i+=3) best=std::min(best,Closeup::away(at(i),at(i+1),at(i+2)));
         }
-        return best>.5 ? 1e300 : std::max(best-H*.012*std::min(1.,eye.y/H)*std::min(1.,eye.y/H)-.022*std::min(1.,H/2),0.);
+        return best>=.5 ? 1e300 : std::max(best-H*.012*std::min(1.,eye.y/H)*std::min(1.,eye.y/H)-.022*std::min(1.,H/2),0.);
     }
     /// A tree beside its form: shares of the height and crown, and how far down the boughs of one that is young or stands in the open reach. As shaped() in kWood.
     struct Shape { float high, wide, open; };
