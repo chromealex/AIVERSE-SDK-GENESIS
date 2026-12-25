@@ -115,7 +115,7 @@ struct Home { int site=0; int sector=0, step=0; double heads=5; std::array<int,k
 
 struct Town {
     const Land& l; const People& p; Told& o; Life q; std::array<Demand,kNeeds> need{}; double year=0, walk=1.3, people=0; int n; std::vector<float> trail, slow, passes, climb, uneven; std::vector<std::uint8_t> paved, bridge, wall, gate; std::vector<int> stood; std::vector<float> near, call, crowd, noise; std::vector<Home> homes; std::vector<int> shared;
-    std::array<double,kSectors> taken{}; std::array<int,kSectors> out{}; std::vector<float> toWater; std::array<std::vector<float>,kSectors> toField; int ring=-1; double missed=0, landHours=0, awayNet=0; std::array<bool,4> said{}; std::array<std::array<double,16>,kNeeds> told_{};
+    std::array<double,kSectors> taken{}; std::array<int,kSectors> out{}; std::vector<float> toWater; std::array<std::vector<float>,kSectors> toField; int ring=-1; double missed=0, feared=0, landHours=0, awayNet=0; std::array<bool,4> said{}; std::array<std::array<double,16>,kNeeds> told_{};
     Town(const Land& a, const People& b, Told& t, bool walks=true) : l(a), p(b), o(t), n(a.n) { const auto N=std::size_t(n)*std::size_t(n); for (auto* v:{&trail,&slow,&passes,&near,&call,&crowd,&noise}) v->assign(N,0); for (auto* v:{&paved,&bridge,&wall,&gate}) v->assign(N,0); stood.assign(N,-1); if (!walks) return;
         // How much longer every step takes for its slope: the ground does not change.
         uneven.assign(N,1.f); for (int i=0;i<n*n;++i) { double v=0; for (int o_=0;o_<2;++o_) { const double w=o_ ? 11 : 29, x=l.m(i%n)/w, y=l.m(i/n)/w, fx=std::floor(x), fy=std::floor(y), u=x-fx, q_=y-fy, a=u*u*(3-2*u), b=q_*q_*(3-2*q_); const auto at=[&](int e, int g) { return taste::detail::chance(std::uint64_t(std::int64_t(fx)+e+4096),std::uint64_t(std::int64_t(fy)+g+4096),std::uint64_t(o_)); }; v+=(at(0,0)*(1-a)+at(1,0)*a)*(1-b)+(at(0,1)*(1-a)+at(1,1)*a)*b; } uneven[std::size_t(i)]=float(.75+.5*v*.5); }      // tussocks, stones, thickets: a quarter either way, until feet have made it even
@@ -171,7 +171,14 @@ struct Town {
     }
     std::vector<std::uint8_t> within; bool inside(int i) const { return ring>=0 && within[std::size_t(i)]; }
     /// What strangers and beasts cost a head that lives in the open, a year.
-    double robbed() const { const double others=p.mores.oneMind ? .1 : p.mores.rival, store=need[int(Need::Keep)].value, band=soft(people/60)*dmath::exp(-people/6000); return kGuess.raid*others*band*(kGuess.robs*store+.12*p.body.lifeYears*.4*kHours*std::min(q.time.hand,6.))+p.place.beasts*(p.body.fire ? .4 : 1)*4; }
+    /// What a head thinks it loses a year to others and to beasts: beasts come every year, of others they know only what has happened here and is still remembered.
+    double robbed() const { return feared+p.place.beasts*(p.body.fire ? .4 : 1)*4; }
+    /// Others come in years of their own. They take from the stores and kill; behind a wall a quarter of it. Those who saw it remember it as long as they live, and are the fewer.
+    void raided(double dt) {
+        const double tau=std::max(5.,p.body.lifeYears*.6), others=p.mores.oneMind ? .1 : p.mores.rival, band=soft(people/60)*dmath::exp(-people/6000), store=need[int(Need::Keep)].value, life=p.body.lifeYears*.4*kHours*std::min(q.time.hand,6.); feared*=dmath::exp(-dt/tau);
+        const auto when=std::uint64_t(std::int64_t(std::floor(year*4))+4000000), here=std::uint64_t(std::int64_t(l.table*1000))+std::uint64_t(l.n)*7919; if (taste::detail::chance(when,here,5)>=1-dmath::exp(-kGuess.raid*others*band*dt)) return;
+        double hit=0, all=0, dead=0; for (auto& h:homes) if (!h.gone) { const auto& s=o.sites[std::size_t(h.site)]; const double share=inside(l.at(l.cell(s.x),l.cell(s.y))) ? .25 : 1; all+=h.heads; hit+=h.heads*share; const double lost=h.heads*.12*share; dead+=lost; h.heads-=lost; } if (all<=0) return; feared+=hit/all*(kGuess.robs*store+.12*life)/tau; people=all-dead;
+        const auto n=std::to_string(int(std::lround(dead))); say(ring<0 ? "набег: погибших "+n+", запасы унесены" : "набег: погибших "+n+", ограда защитила тех, кто внутри",ring<0 ? "a raid: "+n+" dead, the stores taken" : "a raid: "+n+" dead, the wall kept those inside"); }
     bool fits(const Site& s, double gap) const { bool ok=true; const double edge=n*l.c*.5-l.c*3; if (std::fabs(s.x)>edge || std::fabs(s.y)>edge) return false; under(s,gap*.5,[&](int i) { const auto I=std::size_t(i); if (l.wet[I]>0 || l.steep(i)>.75 || bridge[I] || wall[I]) ok=false; }); under(s,0,[&](int i) { if (paved[std::size_t(i)] || passes[std::size_t(i)]>kGuess.tread*3) ok=false; }); if (!ok) return false; for (const auto& t:o.sites) if (t.to>year && t.id!=s.id && std::fabs(t.x-s.x)<60 && std::fabs(t.y-s.y)<60 && touch(s,t,s.with==t.id ? -.05 : t.shell==Shell::Open ? 1 : gap)) return false; return true; }
     /// What of a sector bears out to step k, m2; seven tenths of it can be tended, the rest is ways, banks and stones.
     double bears(int s, int k) const { double a=0; for (int j=0;j<=k;++j) a+=kPi*kFarStep*kFarStep*(2*j+1)/kSectors*l.far[std::size_t(s)][std::size_t(j)]*.7; return a; }
@@ -246,7 +253,7 @@ struct Town {
     void drop(int id) { mark(id,-1); o.sites[std::size_t(id)].to=year; for (auto& h:homes) for (int& a:h.at) if (a==id) a=-1; shared.erase(std::remove(shared.begin(),shared.end(),id),shared.end()); }
 
     // ----- a ring about them
-    // GIVEN(ring): that a closed wall helps, its height, that it saves three quarters, and that they know the mean loss to raids and beasts without one having happened; to be replaced by raids in their years, what is remembered of them, and matter put in the way that closes by itself since they come in through the gap.
+    // GIVEN(ring): that a closed wall helps, its height, and that it saves three quarters; to be replaced by matter put in the way, that closes by itself since they come in through the gap.
     /// The cheapest closed line round the houses: over crests and along water, which cost nothing; built only if it saves more than it takes.
     void enclose(double dt) {
         double cx=0, cy=0, foot=0; std::vector<int> live; for (std::size_t k=0;k<homes.size();++k) if (!homes[k].gone) { const auto& s=o.sites[std::size_t(homes[k].site)]; cx+=s.x; cy+=s.y; foot+=s.wide*s.deep*2; live.push_back(int(k)); } if (live.size()<6) return; cx/=double(live.size()); cy/=double(live.size());
@@ -333,7 +340,7 @@ inline Told live(const Land& l, const People& p, const Lives& life, double from,
         // Common places wear out too, and are left when they no longer pay.
         for (const int id:std::vector<int>(t.shared)) { const auto& s=o.sites[std::size_t(id)]; double users=0; for (const auto& h:t.homes) if (std::find(h.at.begin(),h.at.end(),id)!=h.at.end()) users+=h.heads; const double lasts=s.does(Need::Water) ? 150 : s.shell==Shell::Open ? 60 : std::max(20.,t.q.house.lasts*1.4); if (users<s.users*.35 || (year-s.from>=lasts && !s.does(Need::Dead))) t.drop(id); }
         for (auto& h:t.homes) for (int w=0;w<kNeeds;++w) if (h.at[std::size_t(w)]<0) for (int id:t.shared) { const auto& s=o.sites[std::size_t(id)]; if (s.does(Need(w)) && t.trip(h,s.x,s.y,Need(w))+(w ? t.need[std::size_t(w)].loses[std::size_t(s.shell)] : 0)-s.joy<t.now(h,Need(w))) h.at[std::size_t(w)]=id; }
-        for (int w=0;w<kNeeds;++w) for (int k=0;k<3 && t.together(Need(w));++k) {} if (!roams) t.enclose(dt); t.feet(dt);
+        for (int w=0;w<kNeeds;++w) for (int k=0;k<3 && t.together(Need(w));++k) {} if (!roams) { t.raided(dt); t.enclose(dt); } t.feet(dt);
         // What a square metre in the middle is worth: what the best spot saves against one further out.
         double worth=0; if (t.homes.size()>8) { std::vector<double> v; auto f=t.pick(t.middle(),t.q.house.heads); if (f.first<0) f={0,kFar-1}; for (int y=4;y<l.n-4;y+=2) for (int x=4;x<l.n-4;x+=2) { const int i=l.at(x,y); if (l.wet[std::size_t(i)]<=0 && l.steep(i)<.5 && t.near[std::size_t(i)]>1) v.push_back(t.costs(i,1,f.first,f.second).all()); } if (v.size()>50) { std::sort(v.begin(),v.end()); worth=std::max(0.,(v[std::min(v.size()-1,t.homes.size()*2)]-v[0])*t.q.house.heads/(t.q.house.wide*t.q.house.deep*2.2)); } } t.landHours+=(worth-t.landHours)*std::min(1.,dt/40);      // what is dear today they believe only after a generation
         // The ground they tend: every sector is taken from near to far.

@@ -18,7 +18,7 @@ bool over(const Site& a, const Site& b) {      // two oblong boxes: apart if a s
 }
 int main() {
     const auto start=std::chrono::steady_clock::now(); const auto rich=valley(3000), poor=valley(60); auto meek=folk(); meek.mores.rival=0; meek.place.beasts=0;
-    Told a, again, small, calm; { std::thread t1([&] { a=live(rich,folk(),year,0,120); }), t2([&] { again=live(rich,folk(),year,0,120); }), t3([&] { small=live(poor,folk(),year,0,120); }), t4([&] { calm=live(rich,meek,year,0,120); }); t1.join(); t2.join(); t3.join(); t4.join(); }
+    Told a, again, small, calm; { std::thread t1([&] { a=live(rich,folk(),year,0,120); }), t2([&] { again=live(rich,folk(),year,0,120); }), t3([&] { small=live(poor,meek,year,0,120); }), t4([&] { calm=live(rich,meek,year,0,120); }); t1.join(); t2.join(); t3.join(); t4.join(); }
     check(a.years.size()==13 && a.years.back().people>a.years.front().people,"they do not grow",a.years.empty() ? 0 : a.years.back().people); check(a.sites.size()>5,"nothing is built",double(a.sites.size()));
     // The same people on the same ground come to the same place.
     { bool same=a.sites.size()==again.sites.size() && a.ways.size()==again.ways.size(); for (std::size_t i=0;same && i<a.sites.size();++i) same=a.sites[i].x==again.sites[i].x && a.sites[i].turn==again.sites[i].turn && a.sites[i].to==again.sites[i].to; check(same,"another village the second time"); }
@@ -31,9 +31,11 @@ int main() {
     // Ways are where feet go: none is longer than the ground, and some lead out to the fields.
     { double most=0; for (const auto& w:a.ways) { check(w.passes>0 && w.width>0,"a way nobody walks",w.passes); for (const auto& p:w.line) most=std::max(most,std::max(std::fabs(double(p[0])),std::fabs(double(p[1])))); } check(most>120,"no way to the fields",most); }
     // Fields only as far as there is ground for them, and that is what ends growth.
-    { double m2=0, have=0; for (const auto& f:small.fields) if (f.to>=1e9) m2+=f.m2; for (const auto& s:poor.far) for (int k=0;k<kFar;++k) have+=s[std::size_t(k)]*kPi*kFarStep*kFarStep*(2*k+1)/kSectors; check(m2<=have,"more fields than ground",m2,have); check(small.years.back().people<a.years.back().people,"poor ground feeds as many",small.years.back().people,a.years.back().people); }
+    { double m2=0, have=0; for (const auto& f:small.fields) if (f.to>=1e9) m2+=f.m2; for (const auto& s:poor.far) for (int k=0;k<kFar;++k) have+=s[std::size_t(k)]*kPi*kFarStep*kFarStep*(2*k+1)/kSectors; check(m2<=have,"more fields than ground",m2,have); check(small.years.back().people<calm.years.back().people,"poor ground feeds as many",small.years.back().people,calm.years.back().people); }
     // Nobody to fear: no wall.
     check(calm.rings.empty(),"a wall against nobody",double(calm.rings.size())); for (const auto& r:a.rings) { check(r.saves>r.cost && !r.dry.empty(),"a wall that does not pay",r.saves,r.cost); check(!r.gates.empty(),"a wall without a gate"); }
+    // They learn of others only when these come: no wall before the first raid.
+    { double raid=1e9; for (const auto& e:a.events) if (e.en.starts_with("a raid")) raid=std::min(raid,e.year); check(raid<1e9 && !a.rings.empty(),"nobody came, or nothing was learnt",raid); for (const auto& q:a.rings) check(q.from>=raid,"a wall before anybody came",q.from,raid); }
     // Those who do not stay build no village.
     { const auto o=live(rich,folk(),[](double y, double l) { auto q=year(y,l); q.time.stay=.05; q.house=House{3,3,1.6,5,8,.3}; return q; },0,50); check(o.rings.empty() && o.years.size()<=1,"wanderers who stay",double(o.years.size())); for (const auto& s:o.sites) check(s.to<=1,"a camp for years",s.to); }
     std::printf("120 years: %d people, %d houses, %d common places, %zu ways, %zu rings; poor ground %d, no fear %d; %.1f s\n",a.years.back().people,a.years.back().houses,a.years.back().shared,a.ways.size(),a.rings.size(),small.years.back().people,calm.years.back().people,std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count());
