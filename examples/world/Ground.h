@@ -124,7 +124,8 @@ float yearNoise(vec3 p,int wrap) { vec3 k=floor(p),f=p-k; f=f*f*(3.0-2.0*f); ive
 // How level a place is for the snow of the year, -2 where cragged() was not asked. By the bumps of the rock alone it lay in smooth white ribbons over a whole wall.
 float cragLies=-2.0;
 // Noise with its gradient: x the number, yzw how it grows. Every corner of the lattice has a direction and not a number, for numbers draw round blobs. wrap: cells after which it repeats, a power of two.
-float bedPart(float bed,int way) { return yearHash(ivec3(int(bed),way,1117))*0.5+0.5; }
+// Four numbers of a bed, 0..1, from one hash: Direct3D writes every call out in full.
+vec4 bedParts(float bed,int size) { uint h=uint(int(bed))*0x85EBCA77u; h^=h>>15; h=(h^uint(size))*0xC2B2AE3Du; h^=h>>13; h*=0x27D4EB2Fu; h^=h>>16; return vec4(uvec4(h,h>>8,h>>16,h>>24)&255u)/255.0; }
 vec3 cragWay(ivec3 c) { uvec3 u=uvec3(c); uint h=u.x*0x85EBCA77u; h^=h>>15; h=(h^u.y)*0xC2B2AE3Du; h^=h>>13; h=(h^u.z)*0x27D4EB2Fu; h^=h>>16; return vec3(uvec3(h,h>>10,h>>20)&1023u)/511.5-1.0; }
 vec4 cragFold(vec3 p,int wrap) { vec3 k=floor(p),f=p-k,u=f*f*(3.0-2.0*f),du=6.0*f*(1.0-f); ivec3 i=ivec3(k); wrap-=1;
     vec3 A=cragWay(i&wrap),B=cragWay((i+ivec3(1,0,0))&wrap),C=cragWay((i+ivec3(0,1,0))&wrap),D=cragWay((i+ivec3(1,1,0))&wrap),E=cragWay((i+ivec3(0,0,1))&wrap),G=cragWay((i+ivec3(1,0,1))&wrap),H=cragWay((i+ivec3(0,1,1))&wrap),O=cragWay((i+ivec3(1,1,1))&wrap);
@@ -167,9 +168,9 @@ void cragged(float bare,vec3 at,vec3 rise,float z,vec3 up,vec4 mean,vec3 lie,flo
         float t=14.0; vec2 b=vec2(0.0);
         for(int i=0;i<4;++i,t*=0.27) {
             float a=smoothstep(2.5,8.0,t/px)*smoothstep(260.0,130.0,t/px); if(a<=0.0)continue;
-            float y=z/t+0.22*rough,k=floor(y),lo=k+0.7*bedPart(k,i),hi; if(y<lo){hi=lo;k-=1.0;lo=k+0.7*bedPart(k,i);}else hi=k+1.0+0.7*bedPart(k+1.0,i);
-            float u=(y-lo)/(hi-lo),w=0.10+0.16*bedPart(k,i+8),v=min(u,1.0-u)/w,c=min(v,1.0),s4=bedPart(k,i+4),firm=(0.12+0.95*s4*s4)*clamp(0.75+0.8*rough,0.2,1.2);
-            b+=a*vec2((u<0.5?1.0:-1.0)*3.0*c*(1.0-c)*firm,(bedPart(k,i+12)-0.5)*0.34-0.34*firm*(1.0-c*c*(3.0-2.0*c)));
+            float y=z/t+0.22*rough,k=floor(y); vec4 own=bedParts(k,i); float lo=k+0.7*own.x,way=y<lo?-1.0:1.0; vec4 next=bedParts(k+way,i); float hi=k+way+0.7*next.x; if(way<0.0){float s=lo;lo=hi;hi=s;own=next;}
+            float u=(y-lo)/(hi-lo),w=0.10+0.16*own.y,v=min(u,1.0-u)/w,c=min(v,1.0),s4=own.z,firm=(0.12+0.95*s4*s4)*clamp(0.75+0.8*rough,0.2,1.2);
+            b+=a*vec2((u<0.5?1.0:-1.0)*3.0*c*(1.0-c)*firm,(own.w-0.5)*0.34-0.34*firm*(1.0-c*c*(3.0-2.0*c)));
         }
         g+=rise*b.x*0.9; tone+=b.y;
     }
