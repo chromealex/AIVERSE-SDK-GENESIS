@@ -146,6 +146,8 @@ public:
     /// The animals of one body for the next frame; up to kMost of them, nearest first.
     void show(int body, std::vector<Beast> all) { body_=body; all_=std::move(all); std::erase_if(all_,[&](const Beast& b) { return !alive(b.kind); }); for (const auto& b:all_) need(b.kind); }
     int drawn() const { return int(rows_); }
+    /// Skeletons put together since the start, for herd_pace.cpp.
+    long posed() const { return posed_; }
     /// One of them is large in the picture: the corners under it, where the sky does not reach, are worth a pass of their own.
     bool fills() const { return fills_ && rows_>0; }
     int body() const { return body_; }
@@ -287,7 +289,7 @@ private:
     static constexpr double kIdle=30, kPackMs=3, kUnseen=5, kTurned=20, kAgain=15;      // seconds: nobody near; out of the picture; the same beside the eye, for whoever looks round; until the page is asked once more
     static constexpr int kSquare=128; static constexpr double kTreads=30;      // metres from the eye to which grass shows who went there
     static constexpr float kTiny=2.5f, kEntry=6, kFaint=.8f;        // pixels of half the body: nobody notices it come; so small it may still take shape in the eye, slowly; it is gone
-    bool fills_=false; int held_=-1;
+    bool fills_=false; int held_=-1; long posed_=0;
     static constexpr float kSharp=30, kBeside=210; static constexpr int kFine=2, kSmall=256, kFurry=200, kNearLocks=42000, kHerdLocks=28000;      // pixels of half the body from which the fine part is wanted; copies that belong to it; side of the small pictures; roughness of a hide with hair; locks of fur in all animals of one copy together
     /// The copy for a size in pixels; `now` stays a little longer, so that nothing flickers at a border.
     static int copy(float px, int now) { static constexpr float edge[kCopies-1]{210,60,15}; int l=0; while (l<kCopies-1 && px<=edge[l]*(now<0 ? 1.f : now<=l ? .9f : 1.1f)) ++l; return l; }
@@ -327,7 +329,12 @@ private:
     }
     static gfx::TextureHandle shrunk(gfx::Device& dev, int w, int h, const std::uint8_t* rgba) {
         const int n=std::max(1,(std::max(w,h)+kSmall-1)/kSmall), W=std::max(1,w/n), H=std::max(1,h/n); std::vector<std::uint8_t> out(std::size_t(W)*H*4);
-        for (int y=0;y<H;++y) for (int x=0;x<W;++x) for (int c=0;c<4;++c) { int sum=0; for (int j=0;j<n && y*n+j<h;++j) for (int i=0;i<n && x*n+i<w;++i) sum+=rgba[(std::size_t(y*n+j)*w+x*n+i)*4+c]; out[(std::size_t(y)*W+x)*4+c]=std::uint8_t(sum/(std::min(n,h-y*n)*std::min(n,w-x*n))); }
+        std::vector<std::uint32_t> sum(std::size_t(W)*4);       // row by row, as the texels lie: a skin of 2048 x 2048 took a quarter of a second the other way
+        for (int y=0;y<H;++y) {
+            const int rows=std::min(n,h-y*n); std::fill(sum.begin(),sum.end(),0u);
+            for (int j=0;j<rows;++j) { const auto* p=rgba+std::size_t(y*n+j)*std::size_t(w)*4; auto* s=sum.data(); for (int x=0;x<W;++x,s+=4) for (int i=std::min(n,w-x*n);i>0;--i,p+=4) { s[0]+=p[0]; s[1]+=p[1]; s[2]+=p[2]; s[3]+=p[3]; } }
+            for (int x=0;x<W;++x) for (int c=0;c<4;++c) out[(std::size_t(y)*W+x)*4+c]=std::uint8_t(sum[std::size_t(x)*4+c]/std::uint32_t(rows*std::min(n,w-x*n)));
+        }
         gfx::TextureDesc d; d.width=W; d.height=H; d.mipmaps=true; d.repeat=false; d.data=out.data(); return dev.createTexture(d);
     }
     /// Palettes of the parts become bones of the skin, so that one row of the texture serves all of them.
@@ -577,7 +584,7 @@ private:
         // Who lies has its feet nowhere: it stands on them as it did before or will after, and is laid down from there.
         const float eased=blend*blend*(3-2*blend), rests=!k.moves.lies() ? 0 : (b.act==Deed::Lie ? eased : 0)+(b.was==Deed::Lie ? 1-eased : 0);
         const Deed is=rests>0 && b.act==Deed::Lie ? (b.was==Deed::Lie ? Deed::Stand : b.was) : b.act, had=rests>0 && b.was==Deed::Lie ? is : b.was;
-        if (!mark) act(k,b,is,t,now_);
+        if (!mark) { ++posed_; act(k,b,is,t,now_); }
         if (!mark && blend<1 && had!=is) { act(k,b,had,t,then_); const float w=eased; for (std::size_t i=0;i<now_.size();++i) { now_[i].t=then_[i].t+(now_[i].t-then_[i].t)*w; now_[i].r=aiverse::render::nlerp(then_[i].r,now_[i].r,w); } }
         if (!mark && b.gape>0) gapes(k,b.gape,now_);
         if (!mark) aiverse::render::worldMatrices(m,now_,world_);
