@@ -3,6 +3,7 @@
 // barrels in rows, no tables of cells, no carts. A people does on the moon what it does well at home (`Manner`), and the moon bends it: where little weight holds, walls
 // grow tall and thin; where there is no air, windows are small and round, and whatever caught the wind at home catches light. Metres, x to the right, y forward, z up.
 #include "../../src/Lunar.h"
+#include "Footing.h"
 #include "RocketForm.h"
 
 namespace genesis::world::lunar {
@@ -11,7 +12,7 @@ namespace ln=aiverse::genesis::lunar; using ln::Manner; using Kind=aiverse::gene
 using hamlet::Mesh; using hamlet::V; using hamlet::Colour; using hamlet::dice; using hamlet::noise; using hamlet::operator*; using camp::operator+; using camp::operator-; using camp::operator*; using camp::cross; using camp::dot; using camp::unit;
 inline constexpr double kPi=planet::kPi;
 /// The shader of MoonBase.h draws the grain of each. Baked: uv is (metres round, metres up). Skin: lit from within, uv along its veins. Petal: drinks light. Hot: glows by itself.
-enum Stuff : std::uint8_t { kBaked, kGlaze, kSkin, kIce, kPetal, kMirror, kMetal, kThread, kLamp, kSuit, kPane, kHot, kWoven, kStuffs };
+enum Stuff : std::uint8_t { kBaked, kGlaze, kSkin, kIce, kPetal, kMirror, kMetal, kThread, kLamp, kSuit, kPane, kHot, kWoven, kEarth, kStone, kStuffs };
 constexpr hamlet::Stuff as(Stuff s) { return hamlet::Stuff(std::uint8_t(s)); }
 
 /// Colours of a base: walls out of its own ground, the rest as the people paints its rockets.
@@ -168,5 +169,12 @@ inline Mesh torso(Manner k, const Hue& h, const rocket::Taste& t, unsigned seed,
     ball(m,{0,-.20,.34},{.15,.12,.22},f(16,6),h.second,kGlaze); if (k==Manner::Cast || k==Manner::Blown) for (int g:{-1,1}) ear(m,{g*.10,-.25,.34},kPi/2+g*.5,.86,.13,h,f); else if (k==Manner::Grown) { cap(m,{0,-.10,1.13},.46,.16,11,h,f,.35); m.pipe({0,-.22,.45},{0,-.10,1.2},.022,h.wall,as(kSkin),6); }
     else for (int i=0;i<f(15,7);++i) { const double a=kPi*(1.0+(i+.5)/f(15,7)); const V n{std::cos(a),std::sin(a),0}, y{-n.y,n.x,0}; const double l=.34+.22*dice(seed,unsigned(i)); coat(m,2,f(7,3),[&](double u, double v) { return V{0,-.04,.52}+n*(.13+l*(.75*v))+y*((u-.5)*.085*std::sin(kPi*std::min(v*.9+.08,1.)))+V{0,0,l*(.95*v-.8*v*v)}; },[&](double u, double v, V) { return Dab{v>.7 ? h.second : h.wall,kWoven,u*.1,v*l}; }); }
     return m; }
+
+/// What was built takes root in the ground (Footing.h): a bank of soil, lumps and shards of the wall, stones; the wall learns where the soil on it ends (the third light).
+inline void rooted(Mesh& m, footing::Ask ask, const Hue& h, Stuff wall) {
+    m.settle(); if (ask.feet.empty()) ask.feet=footing::contours(m.index,[&](std::uint32_t i) { const auto& p=m.points[i]; return footing::P{p.x,p.y,p.z}; },.12,.25); if (ask.feet.empty()) return;
+    for (std::size_t i=0;i<m.points.size();++i) { const auto& p=m.points[i]; m.light[i][2]=std::uint8_t(std::lround(255*footing::near(ask,p.x,p.y,p.z))); }
+    const auto s=footing::skirt(ask); const auto base=std::uint32_t(m.points.size()); for (const auto& g:s.points) { m.lit(g.open,0,1,g.trod); m.point({g.at.x,g.at.y,g.at.z},{g.n.x,g.n.y,g.n.z},g.what==footing::kWall ? h.wall : Colour{.12f,.11f,.10f,.1f},camp::Stuff(g.what==footing::kSoil ? kEarth : g.what==footing::kStone ? kStone : wall),g.u,g.v); m.settle(); } for (auto i:s.index) m.index.push_back(base+i); m.lit(1,0,.3,.3);
+}
 
 } // namespace genesis::world::lunar

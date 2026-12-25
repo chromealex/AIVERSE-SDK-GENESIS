@@ -56,6 +56,14 @@ std::vector<Found> moons(const std::string& all, const std::string& planet, cons
     std::vector<Found> o; const auto at=all.find("\"id\":\""+planet+"\""); ln::Home h; h.gravity=home.number("gravityG",1)*9.80665; h.radius=home.number("radiusKm")*1000; h.orbit=aiverse::genesis::rocketry::orbitHeight({h.gravity,h.radius,std::max(home.number("pressurePa"),1.)}); const std::string mark="{\"id\":\""+planet+"-m"; for (auto i=all.find(mark,at);i!=std::string::npos;i=all.find(mark,i+1)) { const auto own=object(all,i); const gp::Json q(own); const auto n=object(own,own.find('{',own.find("\"numbers\""))); o.push_back({ln::judge(read(q,gp::Json(n)),h),std::string(q.word("id")),n}); }
     std::stable_sort(o.begin(),o.end(),[](const Found& a, const Found& b) { return a.judged.score>b.judged.score; }); return o;
 }
+/// How any building sits in the ground (Footing.h).
+void rooting() {
+    namespace ft=gw::footing; namespace hamlet=gw::hamlet; hamlet::Mesh m; m.turned({0,0,-1},{0,0,1},{{4,0},{4,3},{0,5}},40,{.3f,.2f,.1f,.2f},hamlet::Stuff(0)); m.turned({9,0,-1},{0,0,1},{{.2,0},{.2,3}},12,{.3f,.2f,.1f,.2f},hamlet::Stuff(0));
+    ft::Ask a; a.feet=ft::contours(m.index,[&](std::uint32_t i) { const auto& p=m.points[i]; return ft::P{p.x,p.y,p.z}; },.12); need(a.feet.size()==2,"a wall and a post are two feet",double(a.feet.size())); if (a.feet.size()!=2) return; double off=0; for (const auto& e:a.feet) for (const auto& p:e.at) off=std::max(off,std::min(std::fabs(std::hypot(p.x,p.y)-4),std::fabs(std::hypot(p.x-9,p.y)-.2))); need(off<.05,"metres the foot is beside the wall",off);
+    a.gates={{0,4,2}}; const auto s=ft::skirt(a); bool sound=true, under=true; double low=1e9, high=0, gate=0; for (const auto& g:s.points) { for (double q:{g.at.x,g.at.y,g.at.z,g.n.x,g.n.y,g.n.z}) sound&=std::isfinite(q); if (g.what!=ft::kSoil) continue; if (g.u==1) under&=g.at.z<-.02; if (g.u==0 && g.at.x<6) { low=std::min(low,g.at.z); high=std::max(high,g.at.z); if (std::hypot(g.at.x,g.at.y-4)<.8) gate=std::max(gate,g.at.z); } }
+    need(sound,"every corner of it is a number",sound); need(under,"its edge lies under the floor all round",under); need(high-low>.25,"the soil is higher here than there by, metres",high-low); need(gate<.2,"metres of soil before a door",gate); need(int(s.index.size()/3)<=a.most,"triangles",double(s.index.size()/3));
+    a.most=600; const auto few=ft::skirt(a); need(few.index.size()/3<=600,"triangles where few are asked for",double(few.index.size()/3)); need(ft::near(a,4,0,-.1)>.99 && ft::near(a,4,0,5)==0,"a wall knows its foot from its top",ft::near(a,4,0,.8));
+}
 /// The numbers as the page has them: JavaScript keeps 53 bits of a seed and prints the shortest digits that tell it, zeros after them. Another seed is another ground.
 std::string asPage(const std::string& all) {
     std::string o; bool text=false; for (std::size_t i=0;i<all.size();) { if (all[i]=='"') text=!text; std::size_t k=i; while (!text && k<all.size() && all[k]>='0' && all[k]<='9') ++k; const bool whole=k-i>15 && (i==0 || (all[i-1]!='.' && all[i-1]!='e')) && (k>=all.size() || (all[k]!='.' && all[k]!='e')); if (!whole) { o.append(all,i,std::max(k-i,std::size_t(1))); i=std::max(k,i+1); continue; }
@@ -79,5 +87,5 @@ void kept(const std::string& all) {
 int main(int argc, char** argv) {
     std::string all; if (argc>1) { std::ifstream in(argv[1],std::ios::binary); all.assign(std::istreambuf_iterator<char>(in),{}); if (all.empty()) { std::fprintf(stderr,"no %s\n",argv[1]); return 2; } }
     all=asPage(all); if (argc>3 && !std::strcmp(argv[2],"--tell")) return tell(all,argv[3]);
-    choice(); growth(); ground(); forms(); if (argc>1) kept(all); std::printf("%s\n",bad ? "FAILED" : "all right"); return bad!=0;
+    choice(); growth(); ground(); forms(); rooting(); if (argc>1) kept(all); std::printf("%s\n",bad ? "FAILED" : "all right"); return bad!=0;
 }
