@@ -33,9 +33,11 @@ struct People {
     People(const choice::Home& h, std::uint64_t seed, const kindred::Traits& f, double to=3000) : home(h), body(shelter::body(f)), frame(goods::frameOf(f)), story(choice::live(home,-10000,std::max(to,-9000.)+30)), years(home,story,seed), life(devise::unfold(years,frame,-10000,std::max(to,-9000.)+25)) {}
     People(const People&)=delete;
     devise::Numbers numbers(double year) const { return devise::numbers(life.at(year),years.at(year),frame); }
+    /// A pit for a house is narrow: no beast and no engine on wheels goes down there, only what hands and their own step drive.
+    double near(double year) const { const auto can=life.at(year); const auto k=std::size_t(devise::Need::Ground); double q=1; for (auto from:{devise::From::Limb,devise::From::Walk}) { const auto& e=can.each[k][std::size_t(from)]; if (e.row[0]>=0 && e.hours>0) q=std::max(q,can.bare[k]/e.hours); } return q; }
     Means at(double year) const {
         Means m=of(home,story,body,year); const auto n=numbers(year); auto& t=m.time; auto& h=m.hands; const double hand=t.hand;       // Devise.h counts hours of their own, here an hour is one of bare hands
-        h.hotK=n.hotK; h.hotHours=n.hotK>0 ? n.heatHoursMJ*hand : 0; h.sheetM=n.sheetM; t.digs=std::max(n.soil,1.); t.carryHours=n.carryHoursTkm; t.lumen=0; t.cools=n.coolHoursMJ>0 ? n.coolHoursMJ*hand : shelter::kNone; t.lifts=n.liftM>5; t.lamps=n.lumenW>0; if (n.lumenW>0) { t.lumen=n.lumenW; const double watt=years.at(year).watt*1e6/3.156e7*shelter::kHours; if (watt>0) t.fuelHours=std::min(t.fuelHours,watt); }
+        h.hotK=n.hotK; h.hotHours=n.hotK>0 ? n.heatHoursMJ*hand : 0; h.sheetM=n.sheetM; t.digs=near(year); t.carryHours=n.carryHoursTkm; t.lumen=0; t.cools=n.coolHoursMJ>0 ? n.coolHoursMJ*hand : shelter::kNone; t.lifts=n.liftM>5; t.lamps=n.lumenW>0; if (n.lumenW>0) { t.lumen=n.lumenW; const double watt=years.at(year).watt*1e6/3.156e7*shelter::kHours; if (watt>0) t.fuelHours=std::min(t.fuelHours,watt); }
         m.liftHoursJ=n.liftHoursJ*hand; m.ropePa=n.ropePa; return m;
     }
 };
