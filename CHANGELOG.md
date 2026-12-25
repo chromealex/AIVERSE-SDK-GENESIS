@@ -7,6 +7,9 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 - Bench: `tools/bench/world_release.mjs` puts the scene of the site and the next one side by side at twelve places and says whether the next one is slower: time of a picture, work of the page, drawing calls, memory and loading, with the limits at which a release waits ([how](docs/world-viewer.md#скорость-перед-выпуском)).
+- The site moves to https://nemi.space/, a repository of its own. The old address hands the journal, the systems people put together and their settings over to the new one, once, and opens the same place there (`examples/site/carry/`, `site.py --leave`). A publication keeps the `CNAME` file.
+- Site: whoever comes to the star destroyer while its near side is dark finds it by day; the true light comes back on leaving.
+- World viewer: the fibres of the ice clouds are drawn only from below, for which they were made; from above the clouds cost what they did before.
 - Site: the bead of the height slider taken by its edge stays under the finger; the camera used to leap by as much as the finger was off its middle.
 - World viewer: the glossy leaf of a creature of Nox has veins (`Hide.h`).
 - The film about the Universe on a phone: Saturn is made ready in time. Uranus and Neptune took most of the minute before it, the film stood with «Загружаю данные…» and in the end could leave all three out; now a phone looks at the clouds of these two once and paints faster where it can (`FEWER` in `universe.js`, `Tempo::ample()`). In the clouds the picture of them is new at least every fourth frame, softer, where it was every sixteenth (`Giant::cut()`); the squares they need are painted before the face of the planet. And an iPhone that makes too few pictures draws fewer points: Safari calls no frame while its card is busy, so the wait was never seen (`Tempo.h`, `world_tempo`, also for the 30 Hz of its battery saver).
