@@ -2,6 +2,7 @@
 //
 //   GenesisSystem.clean(data)            anything read from a file, a link or the browser: numbers within their limits, or an error
 //   GenesisSystem.encode(sys), decode(text)   the whole system in one line for a link (both async)
+//   GenesisSystem.alike(a, b)            the same worlds, wherever they stand on their orbits
 //   GenesisSystem.moons(star, p, dice)   invented moons for a planet without any (moons.js)
 //   GenesisSystem.STARTS                 ready systems;  GenesisSystem.random(dice)   one nobody has seen
 //   GenesisSystem.climate(sys, p, moon)  the request of docs/exoplanet.md for a planet or its moon
@@ -45,16 +46,29 @@ function clean(q) {
   return out;
 }
 
-// ---- one line for a link: a list instead of names, four figures, packed. The first letter says how: z packed, j plain -----
+// ---- one line for a link: a list instead of names, packed. The first letter says how: z packed, j plain -----------------------
+// Whatever the climate and the ground are counted from goes in full: rounded, a friend would open another coast. Only the places on the orbits have four figures.
+// ids: written when they are not the ones clean() gives out in order, for the look of a world is drawn from its id too, and a link names the world it leads to by it.
 const four = x => +(+x || 0).toPrecision(4);
-const rare = (b, kind) => { const o = own(b, kind); for (const k in o) if (typeof o[k] === 'number') o[k] = four(o[k]); return Object.keys(o).length ? [o] : []; };      // at the end of a body's list, where a page that does not know it reads on
-const pack = q => [VERSION, q.name, [four(q.star.m), four(q.star.k), four(q.star.r), four(q.star.age)], q.planets.map(p => [p.n, ...['m', 'r', 'a', 'e', 'w', 'f', 'water', 'air', 'ring', 'day', 'tilt'].map(k => four(p[k])), p.seed, p.moons.map(o => [o.n, ...['r', 'a', 'f', 'water', 'air'].map(k => four(o[k])), o.seed, ...rare(o, 'moon')]), ...rare(p, 'planet')])];
+const full = x => +x || 0, rare = (b, kind, ids) => { const o = { ...own(b, kind), ...(ids && { id: b.id }) }; return Object.keys(o).length ? [o] : []; };      // at the end of a body's list, where a page that does not know it reads on
+const inOrder = q => { let m = 0; return q.planets.every((p, i) => p.id === 'p' + (i + 1) && p.moons.every(o => o.id === 'm' + ++m)); };
+function pack(q) {
+  const ids = q.planets.every(p => p.id && p.moons.every(o => o.id)) && !inOrder(q), row = (b, keys) => keys.map(k => (/^[wf]$/.test(k) ? four : full)(b[k]));
+  return [VERSION, q.name, row(q.star, ['m', 'k', 'r', 'age']), q.planets.map(p => [p.n, ...row(p, ['m', 'r', 'a', 'e', 'w', 'f', 'water', 'air', 'ring', 'day', 'tilt']), p.seed, p.moons.map(o => [o.n, ...row(o, ['r', 'a', 'f', 'water', 'air']), o.seed, ...rare(o, 'moon', ids)]), ...rare(p, 'planet', ids)])];
+}
+/// The same worlds, wherever they stand on their orbits just now.
+const alike = (a, b) => { const [x, y] = [a, b].map(q => JSON.stringify(pack({ ...q, planets: q.planets.map(p => ({ ...p, f: 0, moons: p.moons.map(o => ({ ...o, f: 0 })) })) }))); return x === y; };
 function unpack(l) {
   if (!Array.isArray(l) || !Array.isArray(l[2]) || !Array.isArray(l[3])) throw new Error('not a system'); const [v, name, [m, k, r, age], planets] = l;
   return clean({ v, name, star: { m, k: k || undefined, r: r || undefined, age: age || undefined }, planets: planets.map(([n, m, r, a, e, w, f, water, air, ring, day, tilt, seed, moons, more]) => ({ ...more, n, m, r, a, e, w, f, water, air, ring, day, tilt, seed, moons: (moons || []).map(([n, r, a, f, water, air, seed, more]) => ({ ...more, n, r, a, f, water, air, seed })) })) });
 }
 const to64 = b => { let s = ''; for (const c of b) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }, from64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-const through = async (b, T) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(T)).arrayBuffer());
+const WIDEST = 2e5;      // bytes of a system unpacked: twelve planets with all their moons take a tenth of it, a link made to choke the page is left at that
+async function through(b, T) {
+  const from = new Blob([b]).stream().pipeThrough(T).getReader(), l = []; let n = 0;
+  for (;;) { const { done, value } = await from.read(); if (done) break; if ((n += value.length) > WIDEST) { from.cancel().catch(() => {}); throw new Error('too long'); } l.push(value); }
+  const out = new Uint8Array(n); n = 0; for (const c of l) { out.set(c, n); n += c.length; } return out;
+}
 async function encode(q) { const b = new TextEncoder().encode(JSON.stringify(pack(q))); try { return 'z' + to64(await through(b, new CompressionStream('deflate-raw'))); } catch (e) { return 'j' + to64(b); } }
 async function decode(s) { if (s.length > 2e4) throw new Error('too long'); let b = from64(s.slice(1)); if (s[0] === 'z') b = await through(b, new DecompressionStream('deflate-raw')); else if (s[0] !== 'j') throw new Error('not a system'); return unpack(JSON.parse(new TextDecoder().decode(b))); }
 
@@ -119,6 +133,13 @@ function climate(q, p, moon) {      // the model takes no body lighter than a th
 }
 const posed = b => { const o = { ...(b.rise != null && { rise: +b.rise.toFixed(2) }), ...(b.craters != null && { cratering: +b.craters.toFixed(2) }), ...(b.fire != null && { volcanoes: +b.fire.toFixed(2) }), ...ROCKS[b.rock] }; return Object.keys(o).length ? o : null; };
 function advance(q, t) { for (const p of q.planets) { p.f = turn(p.f + TAU * t / days(q, p)); for (const o of p.moons) o.f = turn(o.f + TAU * t / moonDays(p, o)); } return q; }
-const out = { VERSION, MOST, MOONS, YOUNGEST, LIMITS, OWN, ROCKS, GASES, posed, clean, encode, decode, pack, unpack, STARTS, name, names, moons, random, climate, shrunk, days, moonDays, advance };
+/// The mark of one body of a system: the same for the same planet or moon, here and by a link at a friend's. Its name, its number and where it stands on its
+/// orbit are left out: they change by themselves (docs/journal.md). A moon is marked with the planet it goes round. null: no such body.
+function key(q, id) {
+  const p = q.planets.find(p => p.id === id || p.moons.some(o => o.id === id)); if (!p) return null; const o = p.id === id ? null : p.moons.find(o => o.id === id), sorted = b => rare(b, b === p ? 'planet' : 'moon').map(r => Object.keys(r).sort().map(k => [k, r[k]]));
+  const mark = JSON.stringify([['m', 'k', 'r', 'age'].map(k => four(q.star[k])), ['m', 'r', 'a', 'e', 'water', 'air', 'ring', 'day', 'tilt'].map(k => four(p[k])), p.seed, sorted(p), ...(o ? [['r', 'a', 'water', 'air'].map(k => four(o[k])), o.seed, sorted(o)] : [])]);
+  let a = 2166136261, b = 5381; for (let i = 0; i < mark.length; i++) { const c = mark.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) + c | 0; } return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+}
+const out = { VERSION, MOST, MOONS, YOUNGEST, LIMITS, OWN, ROCKS, GASES, posed, clean, encode, decode, pack, unpack, alike, key, STARTS, name, names, moons, random, climate, shrunk, days, moonDays, advance };
 root.GenesisSystem = out; if (typeof module !== 'undefined') module.exports = out;
 })(typeof self !== 'undefined' ? self : globalThis);

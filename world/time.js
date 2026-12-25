@@ -53,6 +53,9 @@ const EVENTS={
   valleys:()=>[T('Реки на Марсе'),T('Высохшие русла говорят, что тогда по Марсу текла вода. Модель его согреть не может и показывает лёд. Почему Марс был тёплым, до сих пор спорят.')],
   venusSea:()=>[T('Был ли на Венере океан?'),T('Работы спорят: в одних расчётах пар так и не пролился дождём, в других океан был почти три миллиарда лет. Модель здесь на стороне первых.')],
   runaway:(e,d)=>{const b=d&&blur(d);return [T('Океан выкипает'),T('Атмосфера так влажна, что пар запирает тепло, и остановить нагрев нечему. Океан выкипает за десятки тысяч лет, а пар уходит в космос сотни миллионов лет.')+(b?' '+T('По ошибкам измерений и по спору моделей это случится между {a} и {b}.',{a:span(b[0]),b:span(b[1])}):'')];},
+  microbes:()=>[T('Появляются микробы'),T('Океан остыл и успокоился: с этого времени в нём могли бы жить микробы.')],
+  green:()=>[T('Суша зеленеет'),T('В атмосфере набралось кислорода, и озон закрыл сушу от ультрафиолета. Растения могут выйти из воды.')],
+  beasts:()=>[T('Появляются животные'),T('Кислорода теперь хватает и крупным животным. Кто они, выведено из условий планеты.')],
   frozen:()=>[T('Планета замерзает'),T('Атмосферы стало мало, и она больше не удерживает тепло. Вода остаётся только льдом.')],
   airless:()=>[T('Атмосферы почти не осталось'),T('Звезда сдула атмосферу. Открытая вода при таком давлении не держится.')],
   thaw:()=>[T('Лёд начинает таять'),T('Звезда разгорелась, и в самых низких местах может появиться вода. Это самый край возможного, и модель тут может ошибаться.')],
@@ -502,7 +505,8 @@ function ready(d){
   d.lumNow=now.lum;d.fluxNow=now.flux;d.radNow=now.starRad;d.lock=now.locked;d.shift=now.level!=null&&Math.abs(now.level)<200?now.level:0;return d;
 }
 const read=async(base,moves)=>{const r=await fetch(base+'evolution/evolution.json');if(!r.ok)return null;const d=await r.json();d.moves=!!(moves&&d.drift);if(!d.moves)d.events=d.events.filter(e=>!e.moves);return d.schema===1?ready(d):null;};
-// The story without the picture: numbers of any moment for other instruments.
-const story=async base=>{const d=await read(base,true);return d&&{data:d,nowGyr:d.nowGyr,endGyr:d.endGyr,at:t=>at(d,clamp(t,0,d.endGyr)),facts:t=>facts(d,t),x:t=>toX(d,t),t:x=>toT(d,x),event:t=>{const e=d.events.find(v=>v.t===t);return e&&{...e,words:EVENTS[e.id](e,d)};}};};
-window.GenesisTime={mount,story,facts,at,toX,toT,heights,shade,blur,marks,EVENTS};
+// The story without the picture: numbers of any moment for other instruments. tell: of numbers that are there already (examples/site/forge/past.js).
+const tell=d=>(ready(d),{data:d,nowGyr:d.nowGyr,endGyr:d.endGyr,at:t=>at(d,clamp(t,0,d.endGyr)),facts:t=>facts(d,t),x:t=>toX(d,t),t:x=>toT(d,x),event:t=>{const e=d.events.find(v=>v.t===t);return e&&{...e,words:EVENTS[e.id](e,d)};}});
+const story=async base=>{const d=await read(base,true);return d&&tell(d);};
+window.GenesisTime={mount,story,tell,ready,facts,at,toX,toT,heights,shade,blur,marks,EVENTS};
 })();
