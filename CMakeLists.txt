@@ -1153,6 +1153,11 @@ add_test(NAME cells COMMAND cells)
 add_executable(hollows tests/Hollows.cpp)
 target_include_directories(hollows PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME hollows COMMAND hollows)
+
+# What the same peoples build in towns with kilns and engines, and how wide a foot must be (src/Later.h, src/Foot.h, docs/later.md).
+add_executable(later tests/Later.cpp)
+target_include_directories(later PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME later COMMAND later)
 # A found house made true: even planes, walls no thicker than they need be, weighed again (src/True.h, docs/cells.md).
 add_executable(truing tests/True.cpp)
 target_include_directories(truing PRIVATE "${CMAKE_SOURCE_DIR}/src")
