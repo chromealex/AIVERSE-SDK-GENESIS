@@ -105,7 +105,7 @@ inline Site site(cells::Site from, Land land, Who who={}) {
 // GIVEN(dives): a way in through water is one death in two million at a body's length, more as the square of its depth; by the breath and the beasts.
 // GIVEN(draughts): an eighth of the way in stays open at night, a smoke hole is .08 m2 to twelve heads, and wind goes through built walls as through those of old houses; by cells::pierced.
 // GIVEN(falls): as in Grove.h, on the way up a face; between two levels of the land there is a path, ten metres along for one up.
-// GIVEN(crowd): among more than sleep as one they lose a twentieth of a waking year to noise, eyes and coughs each time their number doubles, a third at most; by Rooms.h.
+// GIVEN(crowd): among more than sleep as one they lose a twentieth of a waking year to noise, eyes and coughs each time their number doubles, a third or so at most; by Rooms.h.
 inline Sum judge(const Site& s, const Plan& q) {
     using namespace detail; Sum v; const auto& f=s.from; const auto& p=f.place; const auto& B=f.body; const auto& t=f.time; const auto& l=s.land; const int n=int(q.all.size()); if (!n || s.walls.empty()) return v; const bool gills=s.who.gills; const double g=p.gravity, G=g/9.81, strong=dig::power(s.digger)/75;
     const Stuff& wall=f.have[std::size_t(s.walls[std::size_t(q.wall)%s.walls.size()])]; const Stuff& line=f.have[std::size_t(s.walls[std::size_t(q.line)%s.walls.size()])]; const Stuff* pane=nullptr; for (int i:s.panes) if (!pane || f.have[std::size_t(i)].hours<pane->hours) pane=&f.have[std::size_t(i)];

@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Houses that do not stand on flat ground ([docs/deep.md](docs/deep.md), `src/Deep.h`): in rock, under a glacier, at a hot spring far down, in the wall of a reef, on props under an overhang. Nobody is sent there: open ground is weighed in the same count and often wins.
 - Who has fire sleeps round it in the open too (`src/Cells.h`): a house is worth less to them than it was, and a felt house on the steppe is worth more than walls of sod.
 - All ways of building meet in one place ([docs/ways.md](docs/ways.md), `src/Ways.h`): rooms, hollows of any outline, lumps and whatever comes bring their houses as matter, and one reckoning of strength, warmth, light, rain and labour weighs them. What cracks is laid thicker and paid for; a taste may choose between what is nearly as good. A new way is one function.
 - Houses of any outline ([docs/hollows.md](docs/hollows.md), `src/Hollows.h`): round, long, in heaps, in towers, on trunks, out of the body, the life and the place; habits of parents, a measure of likeness, plots, matter for a scene. What is found is asked of the elastic body and built anew where it breaks (`firm`).
