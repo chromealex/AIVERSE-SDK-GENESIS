@@ -11,13 +11,14 @@
 //   const auto b=shelter::building(place,body,time,found.parts,seed);    // shells, posts, floors and holes with sizes, for a scene
 //
 // Inside, everything is counted in hours of bare hands a year for one head; option() turns that into the work of Weigh.h (kHours to one). The marks for ease
-// and charm come from outside (Judge): Fit asks Ease.h, looks count nothing until Taste.h is asked. Without a judge only room, height and light are asked for.
+// and charm come from outside (Judge): Fit asks Ease.h, Looks asks Taste.h. Without a judge only room, height and light are asked for and looks count nothing.
 //
 // Laws of strength and heat are the simple ones of a handbook with safety factors; wind, beasts, hauling and hours are estimates. Not a tool for building.
 // No engine, no files, no chance: the same numbers give the same houses. What is held in Parts is whole numbers only.
 #include "Building.h"
 #include "Ease.h"
 #include "Kindred.h"
+#include "Taste.h"
 #include "Weigh.h"
 #include <algorithm>
 #include <array>
@@ -339,6 +340,15 @@ struct Fit { ease::Wants wants; double sky=0; Judge judge() const { return {&Fit
     static ease::Thing thing(const View& v) { ease::Thing t; t.floorEach=v.perHead; t.ceiling=v.storeyM; if (v.parts.sides==4) { t.doorHigh=v.doorHigh; t.doorWide=v.doorWide; t.panes=v.holesM2/std::max(v.floorM2,.1)*std::min(1.,.3+v.light); t.shutters=1; } if (const auto* w=v.wallOf()) t.wallKg=w->dense*v.wallM; if (v.belowM>v.storeyM) t.wallKg=3000; if (v.storeys+v.below>1 || v.raisedM>0) { t.climb=std::max(v.raisedM+(v.storeys-1)*v.storeyM*.5,v.belowM*.5); t.lift=v.storeys>4; } if (v.gapM>0) t.street=v.gapM; return t; }
     static double mark(const View& v, const void* self) { const auto& f=*static_cast<const Fit*>(self); if (v.parts.nothing()) return f.sky; return ease::judge(f.wants,thing(v)).ease; } };
 inline Fit fitted(const kindred::Traits& who, const Place& p, double light=1) { Fit f; f.wants=ease::wants(ease::body(who,p.rainMm),light,p.dayHours); f.sky=ease::judge(f.wants,ease::sky(p.rainMm,p.windMps)).ease; return f; }
+
+// ---- Charm --------------------------------------------------------------------------------------------------------------------------------------------
+
+/// Taste.h as a Judge of the bare form of a house: Looks l{style}; ask.charm=l.judge(); time.charm=folk.weight;   (l has to outlive ask). Ornament is not in it.
+/// sky: the mark for no house at all, that of a middling one (assumed): else every house would be built for its looks alone.
+struct Looks { taste::Style style; double sky=.45; Judge judge() const { return {&Looks::mark,this}; }
+    static taste::Form form(const View& v) { const auto& q=v.parts; taste::Form f; f.round=q.round ? 1 : 0; f.curve=q.top>1 ? 1 : 0; f.slender=std::max(.1,v.highM)/std::max(.5,std::min(v.wideM,v.deepM)); f.storeys=v.storeys; f.joined=q.joined/2.; f.even=q.sides==1 || q.sides==3 ? .5 : 1; const double wall=std::max(1.,2*(v.wideM+v.deepM)*v.highM); f.open=std::min(1.,v.holesM2/wall);
+        f.stuffs=(q.wall>=0)+(q.cover>=0 && q.cover!=q.wall)+(q.pane>=0)+(q.frame>=0 && q.sides<4 && q.frame!=q.cover && q.frame!=q.wall); f.stuffs=std::max(1,f.stuffs); const auto shine=[](int k) { return k<0 ? 0. : Fabric(k)==Fabric::Glass ? .7 : Fabric(k)==Fabric::Iron || Fabric(k)==Fabric::Film || Fabric(k)==Fabric::Ice ? .5 : 0.; }; f.gloss=shine(q.wall)*(1-f.open)+shine(q.pane)*f.open; return f; }
+    static double mark(const View& v, const void* self) { const auto& l=*static_cast<const Looks*>(self); return v.parts.nothing() ? l.sky : taste::form(form(v),l.style); } };
 
 // ---- For a scene --------------------------------------------------------------------------------------------------------------------------------------
 
