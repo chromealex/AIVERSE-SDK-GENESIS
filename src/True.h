@@ -72,7 +72,7 @@ struct Asker { std::unordered_set<std::uint64_t> had, never; cells::Fields field
     /// It did not stand after all: not this one again, but what was asked beside it may be asked anew.
     void refuse(const Block& b) { never.insert(name(b)); had.clear(); }
     /// The house as it is, from nothing; or for now, from what is known of it. Then its warmth is worked at until it is still: else every trial that begins from it seems better for that alone.
-    Verdict begin(const Site& s, const Block& b, Verdict& still, bool whole=true) { if (whole) fields={}; const auto v=cells::judge(s,b,fields,whole ? 400 : 150); still=cells::judge(s,b,fields,whole ? 1600 : 400,false); still.over=v.over; still.worst=v.worst; return v; }
+    Verdict begin(const Site& s, const Block& b, Verdict& still, bool whole=true) { if (whole) fields={}; else { fields.u={}; fields.w={}; } auto v=cells::judge(s,b,fields,whole ? 400 : 150,whole); if (!whole) v.over=cells::detail::stands(s,b,fields,400,v.worst); /* strength is always from nothing: what is kept to fall back on must stand */ still=cells::judge(s,b,fields,whole ? 1600 : 400,false); still.over=v.over; still.worst=v.worst; return v; }
     /// After few steps warmth is still that of the old house in part: what is far too little then is given up, the rest is worked at until it is still.
     static constexpr double slack=.004;
     /// least: net it must have. false: no. What its fields are is in `next` then.
