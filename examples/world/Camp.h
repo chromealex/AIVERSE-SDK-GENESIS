@@ -15,7 +15,7 @@
 namespace genesis::world {
 namespace gfx=aiverse::gfx;
 
-struct CampSpec { double lat=0, lon=0, turn=0; float soil[3]{.3f,.2f,.13f}; bool smelter=false; float glow=0; };      // smelter: the one of SmelterForm.h stands there; glow: of the melt round it, a share of daylight
+struct CampSpec { double lat=0, lon=0, turn=0; float soil[3]{.3f,.2f,.13f}; bool smelter=false, polar=false; float glow=0; };      // polar: a station on snow stands there instead of the settlers' camp; smelter: the one of SmelterForm.h stands there; glow: of the melt round it, a share of daylight
 
 class Camp final : public Layer {
 public:
@@ -27,7 +27,7 @@ public:
     void set(int body, double radius, const CampSpec& s) {
         body_=body; spec_=s; radius_=radius; up_=planet::direction(s.lat,s.lon); const double la=s.lat*planet::kPi/180, lo=s.lon*planet::kPi/180;
         east_={-std::sin(lo),0,-std::cos(lo)}; north_={-std::sin(la)*std::cos(lo),std::cos(la),std::sin(la)*std::sin(lo)};
-        things_.clear(); for (const auto& p:s.smelter ? camp::smelter::plan(s.turn) : camp::plan(s.turn,s.lat>=0 ? -1 : 1)) things_.push_back({p}); for (auto& m:made_) m.known=false;
+        things_.clear(); for (const auto& p:s.smelter ? camp::smelter::plan(s.turn) : s.polar ? camp::polar(s.turn) : camp::plan(s.turn,s.lat>=0 ? -1 : 1)) things_.push_back({p}); for (auto& m:made_) m.known=false;
     }
     int body() const { return body_; }
     const CampSpec& spec() const { return spec_; }
@@ -50,7 +50,7 @@ public:
         draw_.clear(); share_=1; close_=1e300; const double far=planet::length(f.eye-up_*planet::length(f.eye)); if (far>kSeen || f.altitude>kSeen) return;
         const double pixel=2*std::tan(f.camera.fovY*.5)/f.height; std::size_t stood=0; bool built=false;
         for (std::size_t i=0;i<things_.size();++i) {
-            auto& t=things_[i]; auto& m=made_[t.of.kind]; const double off=planet::length(over(t.of.x,t.of.y)*planet::length(f.eye)-f.eye); if (off>4000 && t.of.kind>=camp::kWeather && t.of.kind!=camp::kLander && t.of.kind<camp::kKinds) continue;
+            auto& t=things_[i]; auto& m=made_[t.of.kind]; const double off=planet::length(over(t.of.x,t.of.y)*planet::length(f.eye)-f.eye); if (off>4000 && ((t.of.kind>=camp::kWeather && t.of.kind<camp::kPod && t.of.kind!=camp::kLander) || (t.of.kind>=camp::kSledge && t.of.kind<camp::kKinds))) continue;
             if (!m.known) { if (built) { share_=0; continue; } make(dev,m,shape(t.of.kind)); built=true; }       // one form a frame
             stand(t,m); if (!t.stands) continue; ++stood; const auto& b=m; const Vec mid=t.at+t.x*b.mid.x+t.y*b.mid.y+t.z*b.mid.z; const double d=std::max(planet::length(mid-f.eye)-b.size,0.);
             if (2*b.size/std::max(d,1.)/pixel<.7) continue;
@@ -98,7 +98,7 @@ private:
     struct Drawn { std::size_t thing; Vec mid; double distance; bool seen; };
     struct Block { float right[4], ahead[4], up[4], at[4], soil[4], more[4], clip[16]; };
     camp::Mesh shape(int k) const { return k<camp::kKinds ? camp::form(camp::Kind(k),std::clamp(std::fabs(spec_.lat),12.,55.)) : camp::smelter::form(k); }
-    static bool solid(int k) { return (k>=camp::kKinds && k!=camp::smelter::kBoom && k!=camp::smelter::kBeacon) || k<=camp::kGreen || k==camp::kTank || k==camp::kRover || (k>=camp::kCrateA && k<=camp::kCrateC); }
+    static bool solid(int k) { return (k>=camp::kKinds && k!=camp::smelter::kBoom && k!=camp::smelter::kBeacon) || k<=camp::kGreen || k==camp::kTank || k==camp::kRover || (k>=camp::kCrateA && k<=camp::kCrateC) || k==camp::kSledge; }
 
     static void measure(Made& m, const camp::Mesh& q) { m.known=true; m.low=q.low; m.high=q.high; m.mid=(q.low+q.high)*.5; const auto h=(q.high-q.low)*.5; m.size=std::sqrt(camp::dot(h,h)); m.count=std::uint32_t(q.index.size()); }
     static void make(gfx::Device& dev, Made& m, const camp::Mesh& q) {

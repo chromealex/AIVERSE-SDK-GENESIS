@@ -176,12 +176,16 @@ inline Mesh lamp() {
     Mesh m; m.pipe({0,0,-.4},{0,0,3.4},.035,kGraphite,kMetal); m.turned({0,0,0},{0,0,1},{{.22,-.3},{.22,.04},{.05,.08}},12,kGraphite,kMetal); m.pipe({0,0,3.35},{0,.55,3.45},.025,kGraphite,kMetal,6); m.block({0,.60,3.45},{.13,.22,.035},kGraphite,kMetal); m.block({0,.60,3.405},{.10,.18,.012},kGlow,kLamp); return m;
 }
 
-enum Kind { kHall, kStore, kGreen, kCellTable, kMast, kWeather, kTank, kDrill, kCrateA, kCrateB, kCrateC, kRover, kLander, kLampPost, kKinds };
+} // namespace genesis::world::camp
+#include "PolarForm.h"
+namespace genesis::world::camp {
+
+enum Kind { kHall, kStore, kGreen, kCellTable, kMast, kWeather, kTank, kDrill, kCrateA, kCrateB, kCrateC, kRover, kLander, kLampPost, kPod, kLab, kGate, kRound, kWay, kSledge, kFlag, kKinds };
 inline Mesh form(Kind k, double tilt) {
     switch (k) {
         case kHall: return hall(2.7,9.6,2.75,kWhite,kCloth,7,true); case kStore: return hall(3.4,13.5,3.5,kSand,kCloth,9,true); case kGreen: return hall(3.0,14.4,2.9,{.60,.64,.56,.6},kFilm,10,false);
         case kCellTable: return cells(tilt); case kMast: return mast(12); case kWeather: return weather(); case kTank: return tank(); case kDrill: return drill();
-        case kCrateA: return crates(1); case kCrateB: return crates(2); case kCrateC: return crates(3); case kRover: return rover(); case kLander: return lander(); default: return lamp();
+        case kCrateA: return crates(1); case kCrateB: return crates(2); case kCrateC: return crates(3); case kRover: return rover(); case kLander: return lander(); case kPod: return pod(9,false,false); case kLab: return pod(5,false,true); case kGate: return pod(7,true,false); case kRound: return round(); case kWay: return way(); case kSledge: return sledge(); case kFlag: return flag(); default: return lamp();
     }
 }
 /// Where a thing stands: metres to the east and north of the middle of the camp, degrees against the clock. lies: it leans with the ground, all others stand upright.
@@ -197,6 +201,17 @@ inline std::vector<Stand> plan(double turn, double south) {
     for (const auto& p:{std::array<double,2>{-9,7.5},{1,9},{11,-1.5},{-7,-9},{3,-14}}) put(kLampPost,p[0],p[1],std::atan2(p[0],-p[1])*180/planet::kPi);      // the head looks at the middle
     const double face=south<0 ? 0 : 180;      // the tables stand in rows across the way to the star
     for (int j=0;j<3;++j) for (int i=0;i<5;++i) { const double x=(i-2)*7.0, y=south*(36+j*7.4); s.push_back({kCellTable,x,y,face}); }
+    return s;
+}
+
+/// A station on snow (PolarForm.h): one row across the wind, `turn` is the way along it. What may drift over stands behind, down the wind.
+inline std::vector<Stand> polar(double turn) {
+    std::vector<Stand> s; const double t=turn*planet::kPi/180, c=std::cos(t), q=std::sin(t);
+    const auto put=[&](Kind k, double x, double y, double a, bool lies=false) { s.push_back({k,x*c-y*q,x*q+y*c,a+turn,lies}); };
+    put(kRound,0,0,0); for (int g=-1;g<=1;g+=2) put(kWay,g*8.2,0,0);
+    put(kPod,-19.4,0,0); put(kGate,19.4,0,0); put(kWay,-30.6,0,0); put(kWay,30.6,0,0); put(kLab,-41.8,0,180); put(kPod,41.8,0,0);
+    put(kMast,-14,27,20); put(kWeather,-40,24,0); put(kRover,9,-17,70,true); put(kSledge,2.5,-19.5,-108,true); put(kSledge,36,18,8,true); put(kCrateA,27,-12,15,true); put(kCrateC,31,-14,-30,true);
+    for (int i=0;i<7;++i) put(kFlag,17+1.2*i,-22-7.2*i,30.*i); for (double x:{-28.,10.,52.}) put(kLampPost,x,-10.5,0);
     return s;
 }
 

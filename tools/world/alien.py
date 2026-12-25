@@ -44,6 +44,11 @@ def sandy(id, name, au, mass, radius, day, tilt, soil, rock_, sand, colour, brig
     return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "air": air, "dunes": {"day": day, "tilt": tilt, "soil": soil, "rock": rock_, "sand": sand, "bright": bright, "share": share, "ridger": ridger}}
 
 
+def snowy(id, name, au, mass, radius, day, tilt, bright, ring, places, **air):
+    """A world under snow (docs/alien-systems.md, «Ивень»). Its snowfall and colours are chosen, not computed: the model knows only that water is ice there. places: what stands where."""
+    return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": "#c9d6e2", "air": air, "snow": {"day": day, "tilt": tilt, "bright": bright, "ring": ring, **places}}
+
+
 def tidal(id, name, au, mass, radius, day, tilt, colour, bright, **air):
     """No land at all: one ocean that lives, drawn by examples/world/OrtheaLayer.h (docs/living-ocean.md). It has no moon, whose tides would tear its figures."""
     return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "air": air, "tides": {"day": day, "tilt": tilt, "bright": bright}}
@@ -111,6 +116,11 @@ SYSTEMS = [
         rock("life-zyb-b", "Zyb b", .27, .5, .82, "#8f6f5c"),
         sandy("life-zyb", "Zyb", .78, .16, .66, 27, 14, (.300, .150, .078), (.150, .098, .070), (.500, .292, .150), "#c98e58", .28, .72, RINGS, pressurePa=110000, oxygenPpm=190000, carbonDioxidePpm=30000, oceanPermille=2),
         gas("life-zyb-d", "Zyb d", 2.3, 80, 9.1, "#cdb48f"), gas("life-zyb-e", "Zyb e", 6.4, 16, 4.0, "#86a4bd")]),
+    (star("life-iven-star", "Iven's star", 5600, .97, .95, .9, 5, 171, 57, 360), [
+        rock("life-iven-b", "Iven b", .41, 1.1, 1.03, "#a08a78"),
+        snowy("life-iven", "Iven", 1.25, .7, .91, 29, 21, .5, {"inner": 1.62, "outer": 2.35, "depth": .9, "seed": 11, "tint": [226, 236, 246]},
+              {"icefall": [-45.369772, -159.527756, 152, 430], "station": {"lat": -45.3655, "lon": -159.5312, "turn": 62}, "halls": [-45.36951, -159.527954, 152]}, pressurePa=90000, oxygenPpm=205000, carbonDioxidePpm=400, oceanPermille=350),
+        gas("life-iven-d", "Iven d", 3.1, 48, 7.4, "#a9bfd0"), gas("life-iven-e", "Iven e", 7.7, 21, 4.6, "#7f9cc0")]),
     (star("life-eola-star", "Eola's star", 5450, .92, .89, .63, 5, 318, 24, 340), [
         rock("life-eola-b", "Eola b", .31, .7, .9, "#94735f"),
         hung("life-eola", "Eola", .80, 95, 9.7, "#b9b4b6", 19, {"bar": 1.3, "kelvin": 288}, {"lat": 5, "lon": -60, "turn": 0, "heightM": -2150}),
@@ -207,6 +217,14 @@ def main():
                     n["ground"].update({k: d[k] for k in ("soil", "rock", "sand")})
                     n["make"]["env"][10:12] = d["tilt"] * 10, d["day"]
                     n["make"]["sandSea"], o["bright"], o["ridger"] = d["share"], d["bright"], {"places": d["ridger"]}
+                if d := q.get("snow"):
+                    if n["climate"] != "frozen":
+                        raise SystemExit(f"{q['id']}: {n['climate']}: no snow world")
+                    n.update(dayHours=d["day"], tiltDeg=d["tilt"], locked=False, sea="none", rainMm=900, vistas="valley,canyon,towers", craters=.05, icefall=d["icefall"], cast="iven", seed="2457497159838220490")      # the ground on which its places were chosen; a string: the page would round the number, and get another ground
+                    n["ground"].update(soil=[.80, .84, .88], rock=[.100, .125, .155], sand=[.80, .84, .88])
+                    n["make"]["env"][6:8], n["make"]["env"][10:12] = [0, 900], [d["tilt"] * 10, d["day"]]
+                    n["air"].update(rayleighPermille=650, dustPermille=0, miePermille=440, hazeMicroPerM=60, mieTint=[1000, 1000, 1000])      # no dust under snow, fine ice in the air is white; with all of its blue scattering the white ground turned yellow from orbit
+                    o.update(bright=d["bright"], rings=d["ring"], station=d["station"], halls=d["halls"], animals=True)
                 if d := q.get("tides"):
                     if n["climate"] != "temperate" or n["sea"] != "water":
                         raise SystemExit(f"{q['id']}: {n['climate']}, {n['sea']}: no open ocean there")

@@ -18,7 +18,7 @@ def main():
     moons = [(p["radiusEarth"], p["numbers"]["gravityG"] * p["radiusEarth"] ** 2 if "numbers" in p else p["gas"]["massEarth"], p["id"], m) for s in systems for p in s["planets"] for m in p.get("moons", [])]
     ids = [p["id"] for s in systems for p in s["planets"]] + [s["star"]["id"] for s in systems] + [m["id"] for *_, m in moons]
     assert len(set(ids)) == len(ids) and all(i.startswith("life-") for i in ids), "ids"
-    assert len(life) == len(systems) == 14, (len(life), len(systems))
+    assert len(life) == len(systems) == 15, (len(life), len(systems))
     forms = set()
     for s in systems:
         living = [p for p in s["planets"] if p["id"] in life]
@@ -50,6 +50,15 @@ def main():
             assert m["climate"] == "dry" and m["sea"] == "none" and m["make"]["sandSea"] > .5 and 0 < m["surfaceC"] < 50 and m["gravityG"] < .5, p["id"]
             assert f"'Гребнеход', {long:.0f}," in text and f"{pace * 3.6:.0f} километра в час" in text and "Его придумали мы" in text and "world.ridger(" in text and len(p["ridger"]["places"]) >= 6
             assert (ALIEN / "pictures/ridger.webp").stat().st_size < 120000 and (ALIEN / "pictures" / f"{p['id']}.webp").stat().st_size < 40000
+            continue
+        if "icefall" in m:              # a world under snow: its station, its halls and its beasts are ours (src/FilmBeasts.h, iven), the climate is the model's
+            beasts = (ROOT / "src/FilmBeasts.h").read_text(encoding="utf-8")
+            assert m["climate"] == "frozen" and m["surfaceC"] < -20 and m["cast"] == "iven" and p["animals"] and p["station"] and len(p["halls"]) == 3 and p["rings"]["inner"] > 1.2, p["id"]
+            assert "Снегопады, озеро, станцию и зверей придумали мы." in text and all(f'k.beast("{n}","' in beasts for _, n in life[p["id"]]), p["id"]
+            for file, _ in life[p["id"]]:
+                assert len(homes[file]) >= 3 and all(abs(a) <= 90 and abs(o) <= 180 and 2 < d < 500 for a, o, d, _ in homes[file]), file
+                assert (ALIEN / "pictures" / f"{file.replace(':', '-')}.webp").stat().st_size < 120000, file
+            assert (ALIEN / "pictures" / f"{p['id']}.webp").stat().st_size < 40000, p["id"]
             continue
         if "dawn" in p:                 # nobody lives there: a dawn that comes as a wall (tools/world/orthros.py, examples/planet/DawnFront.h), and the page says its height and speeds as the scene has them
             speed = 2 * 3.14159265 * m["radiusKm"] / m["dayHours"]

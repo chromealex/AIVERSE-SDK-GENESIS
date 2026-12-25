@@ -537,6 +537,9 @@ foreach(mode IN ITEMS 0 1)
     # Rows of ice blades on cold planets (examples/planet/Blades.h).
     add_executable(planet_blades tests/PlanetBlades.cpp)
     add_test(NAME planet_blades COMMAND planet_blades)
+    # A glacier that fills a valley and breaks over a step in its bed (examples/planet/Icefall.h).
+    add_executable(planet_icefall tests/PlanetIcefall.cpp)
+    add_test(NAME planet_icefall COMMAND planet_icefall)
     # Vaults of rime with wells through them, solid bodies one can go under (examples/planet/Vaults.h).
     add_executable(planet_vaults tests/PlanetVaults.cpp)
     add_test(NAME planet_vaults COMMAND planet_vaults)
@@ -811,6 +814,10 @@ add_test(NAME world_inside COMMAND world_inside)
 add_executable(world_deck examples/world/deck_check.cpp)
 target_include_directories(world_deck PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_deck COMMAND world_deck)
+# The halls under the icefall of Iven: the way and the walls (examples/world/Hoar.h).
+add_executable(world_hoar examples/world/hoar_check.cpp)
+target_include_directories(world_hoar PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_hoar COMMAND world_hoar)
 add_executable(world_rime examples/world/rime_check.cpp)
 target_include_directories(world_rime PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_rime COMMAND world_rime)
