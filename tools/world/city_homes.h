@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <map>
 #include <memory>
@@ -17,13 +18,13 @@ struct Shape { double lo[3], hi[3], c=.13; int nx=0, ny=0, nz=0; std::vector<flo
     double at(double x, double y, double z) const { x=(x-lo[0])/c; y=(y-lo[1])/c; z=(z-lo[2])/c; const int i=std::clamp(int(x),0,nx-2), j=std::clamp(int(y),0,ny-2), l=std::clamp(int(z),0,nz-2); const double u=x-i, v=y-j, w=z-l; const float* p=&g[(std::size_t(l)*ny+j)*nx+i]; const std::size_t Y=nx, Z=std::size_t(nx)*ny; return ((p[0]*(1-u)+p[1]*u)*(1-v)+(p[Y]*(1-u)+p[Y+1]*u)*v)*(1-w)+((p[Z]*(1-u)+p[Z+1]*u)*(1-v)+(p[Z+Y]*(1-u)+p[Z+Y+1]*u)*v)*w; }
     int kind(double x, double y, double z) const { const int i=std::clamp(int((x-lo[0])/c+.5),0,nx-1), j=std::clamp(int((y-lo[1])/c+.5),0,ny-1), l=std::clamp(int((z-lo[2])/c+.5),0,nz-1); return k[(std::size_t(l)*ny+j)*nx+i]; }
     template <class Any> explicit Shape(const Any& s) { const auto& b=s.box; const double m=.55; lo[0]=b[0]+m; lo[1]=b[1]+m; lo[2]=-1.6; hi[0]=b[3]-m; hi[1]=b[4]-m; hi[2]=b[5]; while ((hi[0]-lo[0])*(hi[1]-lo[1])*(hi[2]-lo[2])/(c*c*c)>3e6) c*=1.1; nx=int((hi[0]-lo[0])/c)+2; ny=int((hi[1]-lo[1])/c)+2; nz=int((hi[2]-lo[2])/c)+2; g.resize(std::size_t(nx)*ny*nz); k.resize(g.size()); for (int z=0;z<nz;++z) for (int y=0;y<ny;++y) for (int x=0;x<nx;++x) { Kind w=Kind::Cob; const auto i=(std::size_t(z)*ny+y)*nx+x; g[i]=float(s.at(lo[0]+x*c,lo[1]+y*c,lo[2]+z*c,w)); k[i]=std::uint8_t(w); } if (!s.doors.empty()) { doorX=s.doors[0].x; doorY=s.doors[0].y; } } };
-struct Put { const Shape* s=nullptr; int form=-1, block=-1; double k=1; double x=0, y=0, z=0, c=1, sn=0; double hx=0, hy=0, hz=0; V tint{1,1,1}; V col{.4,.36,.3}; };      // k: how much larger than its form; without a shape: a box, half sizes
+struct Put { const Shape* s=nullptr; int form=-1, block=-1; double k=1; double x=0, y=0, z=0, c=1, sn=0; double hx=0, hy=0, hz=0; V tint{1,1,1}; V col{.4,.36,.3}; V leaf{1,1,1}; };      // k: how much larger than its form; without a shape: a box, half sizes
 struct Block { double x, y, turn, wide, deep; int storeys, use, wealth, heads; double from; int patio; };
 struct Map { int n=0; float c=8; std::vector<float> h, w; double of(const std::vector<float>& v, double x, double y) const { const double X=std::clamp(x/c+n*.5-.5,0.,n-1.001), Y=std::clamp(y/c+n*.5-.5,0.,n-1.001); const int i=int(X), j=int(Y); const double u=X-i, q=Y-j; const auto a=[&](int e, int f) { return double(v[std::size_t(f)*n+e]); }; return (a(i,j)*(1-u)+a(i+1,j)*u)*(1-q)+(a(i,j+1)*(1-u)+a(i+1,j+1)*u)*q; } double high(double x, double y) const { return of(h,x,y); } double wet(double x, double y) const { return of(w,x,y); } };
 struct S { double ax, ay, bx, by, w; }; struct Tied { double x, y, turn, wide, deep, low, high; int a, b; };      /* Tied: what is built between two houses, metres over the ground */ struct Q { double x, y, t, w, d; int r; };
 /// A house by its plan, or what all share by src/Commons.h.
-struct Form { hollows::Site site; hollows::Plan plan; double w=0, d=0; int storeys=1, use=0; std::shared_ptr<commons::Site> town={}; commons::Form common={}; };
-inline ::genesis::world::mass::Mass matter(const Form& f, std::uint32_t seed) { return f.town ? commons::mass(commons::Solid(*f.town,f.common),seed) : hollows::mass(f.site,f.plan,seed); }
+struct Form { hollows::Site site; hollows::Plan plan; double w=0, d=0; int storeys=1, use=0; std::shared_ptr<commons::Site> town={}; commons::Form common={}; std::function<::genesis::world::mass::Mass(std::uint32_t)> other={}; };      // other: made by something else (later_city.h)
+inline ::genesis::world::mass::Mass matter(const Form& f, std::uint32_t seed) { return f.other ? f.other(seed) : f.town ? commons::mass(commons::Solid(*f.town,f.common),seed) : hollows::mass(f.site,f.plan,seed); }
 /// forms: every shape once; P: what stands where, of which form (-1: a piece of the wall).
 struct Town { peoples::Row row; double H=0; std::vector<Block> B; std::vector<S> streets; std::vector<Q> squares; std::vector<std::vector<std::pair<double,double>>> walls; std::vector<std::pair<double,double>> gates; std::vector<Tied> tied; Map map; std::vector<Form> forms; std::vector<std::unique_ptr<Shape>> shapes; std::vector<Put> P; };
 /// The search leaves a house wherever it grew: its walls are moved so that their middle is the middle of the plot.
