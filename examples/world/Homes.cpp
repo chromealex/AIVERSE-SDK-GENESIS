@@ -1,24 +1,33 @@
-// The houses of a people, looked for on the computer of whoever flies there: the searches of src/Cells.h and src/Frames.h in a worker of the page (homes-worker.js), a few trials at a time.
+// The houses of a people, looked for on the computer of whoever flies there: the searches of src/Shells.h and, where no skin stands, of src/Frames.h in a worker of the page (homes-worker.js), a few trials at a time.
 // A module of its own, so that the workers of the ground stay free. Nothing here knows the scene: a house goes out as the bytes of src/Mass.h, and behind them those of src/Raised.h where it was raised out of poles and sheets.
 #include "ShelterSite.h"
+#include "AbodeMass.h"
 #include "Cells.h"
 #include "Frames.h"
 #include "Means.h"
 #include "Own.h"
 #include "Pieces.h"
-#include "True.h"
+#include "SkinsCast.h"
 #include <emscripten.h>
 #include <memory>
 
 using namespace aiverse::genesis; namespace gw=genesis::world;
 namespace {
 struct People { std::string text; double to=0; gw::ShelterSite at; std::unique_ptr<means::People> all; }; std::unique_ptr<People> people; std::string name;
-cells::Site site; std::unique_ptr<cells::Home> life; std::unique_ptr<truing::Truer> truer; std::unique_ptr<frames::Life> raising; std::vector<std::uint8_t> bytes; std::uint64_t luck=0; bool over=false;
-constexpr int kAsk=300;      // questions at making it true, about half a second each in fine cells: most are through with fewer, a few would go on for ten minutes
-constexpr double kFine=2;      // the rough house found is gone over in cells half as wide, where it pays
-/// Into how many a cell is cut for the scene: as small in metres whether it was found in rough cells or in fine ones, smaller where there is a gap to show.
-int parts(const cells::Site& s, const cells::Block& b) { int n=2; for (const int k:b.s) if (k) { const auto& m=s.have[std::size_t(k-1)]; if (m.from && !(m.moves && !m.in)) n=4; } return std::max(1,int(n/b.fine+.5)); }
-void drop() { life.reset(); truer.reset(); raising.reset(); }
+cells::Site site; cells::Hands hands; int asked=0; std::unique_ptr<frames::Life> raising; std::vector<std::uint8_t> bytes; std::uint64_t luck=0; bool over=false;
+/// A house of one skin: looked for in rough cells, then what has no reason goes, then it is asked again in cells half as wide. Of all that look different one is taken by luck, so that a settlement is not five times the best of them.
+struct Skin { std::unique_ptr<shells::Finder> find; std::vector<shells::Kept> all; std::size_t next=0; shells::Fine fine; bool stands=false; std::vector<std::uint8_t> file; } skin;
+constexpr int kTrials=700;
+constexpr double kNet=1.5e6;      // points of the net its skin is caught in: fifty megabytes
+constexpr double kWorth=.5;      // share of the best that is good enough to be somebody's house
+void drop() { skin={}; raising.reset(); }
+/// So many trials more, or one of the long steps after them; true at the end, with or without a house.
+bool shaped(int n) {
+    if (skin.stands) return true; if (skin.find && skin.all.empty()) { if (!skin.find->step(n)) return false; skin.all=skin.find->found(kWorth); if (skin.all.empty()) return true; std::rotate(skin.all.begin(),skin.all.begin()+std::ptrdiff_t((luck>>7)%skin.all.size()),skin.all.end()); return false; }
+    if (skin.next>=skin.all.size()) return true; const auto k=shells::plain(*skin.find,std::move(skin.all[skin.next++])); if (k.verdict.over>0 || k.verdict.loose>0 || k.worth<=0 || !shells::closer(skin.find->site,k,skin.fine)) return false;
+    // Everything that was looked for goes first: the net of the skin takes as much again.
+    skin.find.reset(); skin.all={}; const shells::Form f(skin.fine.site,skin.fine.kept.plan); const auto& b=f.box; const double room=(b[3]-b[0]+.4)*(b[4]-b[1]+.4)*(b[5]+.8); auto up=skins::raised(f,std::max(std::clamp(.045*site.body.heightM,.045,.1),std::cbrt(room/kNet))); up.skin=gw::abode::slim(up.skin,28000,.008); skins::ground(b,std::uint32_t(luck)).write(skin.file); up.write(skin.file); return skin.stands=true;
+}
 }
 extern "C" {
 /// The same name as homes_people() gives, and nothing that is being looked for is disturbed.
@@ -29,22 +38,23 @@ EMSCRIPTEN_KEEPALIVE const char* homes_name(const char* numbers, const char* who
 EMSCRIPTEN_KEEPALIVE const char* homes_people(const char* numbers, const char* who) {
     const std::string text(numbers); drop(); if (!people || people->text!=text) { people.reset(); auto p=std::make_unique<People>(); p->text=text; p->at=gw::shelterSite(genesis::planet::Json(text)); people=std::move(p); } name=people->at.present ? own::key(people->at.seed,who) : ""; return name.c_str();
 }
-/// A try of their own at a house of that year, after homes_people(). Each has luck of its own, stirred: seek::Race steps its dozen beginnings evenly, and tries set apart by the same step would share eleven of them and come to one house. The even ones raise poles and sheets, the odd ones lay cells and make them true; both are weighed by cells::judge() in hours a year. trials: 0 as many as it takes. Seconds for the first year of a people, then none. Returns for how many a house is.
+/// A try of their own at a house of that year, after homes_people(). Each has luck of its own, stirred: seek::Race steps its dozen beginnings evenly, and tries set apart by the same step would share eleven of them and come to one house. Skins and poles are both weighed by cells::judge() in hours a year. trials: 0 as many as it takes. Seconds for the first year of a people, then none. Returns for how many a house is.
 EMSCRIPTEN_KEEPALIVE int homes_begin(const char* who, double year, int attempt, int trials) {
     if (!people || !people->at.present) return 0; const auto& at=people->at; if (!people->all || people->to<year) { people->to=std::max(year,300.); people->all=std::make_unique<means::People>(gw::shelterHome(at),at.seed,at.folk,people->to); }
     const auto m=people->all->at(year); site=cells::Site{}; site.place=at.place; site.body=at.body; site.time=m.time; site.light=at.work.ground.flux; site.eyes=at.folk.bigEyes*(at.folk.day ? 1 : 3); site.people=std::min(at.folk.band,30); site.have=cells::stuffs(m.hands,site.body.heightM/4.5,site.time.fuelHours,site.soil,site.place.rainMm); pieces::lay(site,m.hands,site.body.heightM/4.5);
-    over=false; luck=own::seed(own::seed(at.seed,who,own::Of::houses),std::to_string(attempt),own::Of::houses); drop(); if (attempt%2==0) raising=std::make_unique<frames::Life>(site,m.hands,luck,trials>0 ? trials : 4000); else life=std::make_unique<cells::Home>(site,cells::ground(site,22),luck,trials>0 ? trials : 1500,trials>0 ? trials/15 : 100,kFine); return site.people;
+    over=false; luck=own::seed(own::seed(at.seed,who,own::Of::houses),std::to_string(attempt),own::Of::houses); drop(); hands=m.hands; asked=trials; const auto s=shells::site(site); skin.find=std::make_unique<shells::Finder>(s,shells::block(s),luck,trials>0 ? trials : kTrials); return site.people;
 }
 /// So many trials more; 1 when nothing better will come.
 EMSCRIPTEN_KEEPALIVE int homes_step(int n) {
-    if (raising) over=raising->step(n); else if (truer) over=truer->step(n); else if (!life) over=true; else if (life->step(n)) { truer=std::make_unique<truing::Truer>(life->site(),life->kept(),kAsk); over=truer->done(); } return over;
+    if (raising) return over=raising->step(n); if (!skin.find) return over=true; if (!shaped(n)) return 0; if (skin.stands) return over=true; raising=std::make_unique<frames::Life>(site,hands,luck,asked>0 ? asked : 4000); return 0;
 }
 /// Hours of labour a year that the best so far saves all of them; 0: nothing that stands yet, or poles that are not cut to measure before the end.
-EMSCRIPTEN_KEEPALIVE double homes_found() { return raising ? over ? std::max(0.,raising->kept().verdict.net) : 0 : truer ? std::max(0.,truer->made().house.verdict.net) : life ? life->found() : 0; }
+EMSCRIPTEN_KEEPALIVE double homes_found() { return !over ? 0 : raising ? std::max(0.,raising->kept().verdict.net) : skin.stands ? skin.fine.kept.worth : 0; }
 /// The best so far; without one the bare block, which tells how much ground it will take. Returns how many bytes lie at homes_bytes().
 EMSCRIPTEN_KEEPALIVE int homes_take() {
-    bytes.clear(); if (!life && !raising) return 0; if (!(homes_found()>0)) { const auto b=cells::ground(site,22); gw::mass::Mass m; m.seed=std::uint32_t(luck); const double w=b.nx*b.c; m.make(w,-w/2,-w/2,0,1,1,1); m.write(bytes); }
-    else if (raising) { frames::dug(raising->kept(),std::uint32_t(luck)).write(bytes); frames::raised(raising->yard(),raising->kept()).write(bytes); } else { const auto& s=truer ? truer->made().site : life->site(); const auto& b=truer ? truer->made().house.block : life->best(); cells::mass(s,b,std::uint32_t(luck),parts(s,b)).write(bytes); }
+    bytes.clear(); if (!skin.find && !skin.stands && !raising) return 0; if (!(homes_found()>0)) { const auto b=cells::ground(site,22); gw::mass::Mass m; m.seed=std::uint32_t(luck); const double w=b.nx*b.c; m.make(w,-w/2,-w/2,0,1,1,1); m.write(bytes); }
+    else if (raising) { frames::dug(raising->kept(),std::uint32_t(luck)).write(bytes); frames::raised(raising->yard(),raising->kept()).write(bytes); }
+    else bytes=skin.file;
     return int(bytes.size());
 }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* homes_bytes() { return bytes.data(); }
