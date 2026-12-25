@@ -434,7 +434,7 @@ struct Maker {
             thin.push_back(std::move(t)); }
     }
     void ornaments() {
-        limb::feet(*this); lids();
+        limb::feet(*this); if (!rough_) lids();
         const double s=g.skull; const V H=body.headAt; const auto onto=[&](V p) { for (int i=0;i<12;++i) p=p-flesh.slope(p,s*.01)*(flesh.at(p)*.9); return p; };
         const bool radial=g.plan==Plan::radial;
         if (g.horn!=Horn::none && !radial) { const double L=g.horns, r=std::max(L*.075,s*.05);
@@ -636,10 +636,12 @@ struct Maker {
 
     /// Length and height without a skin, within a few parts of a hundred: a list of hundreds of kinds asks for nothing else.
     void measure(double& length, double& tall) {
+        rough_=true;
         switch (g.plan) { case Plan::walker: if (g.roll) rolling::body<Chain,Thin>(*this); else walkers(); break; case Plan::radial: radials(); break; case Plan::serpent: serpents(); break; case Plan::flyer: flyers(); break; case Plan::floater: floaters(); break; case Plan::upright: uprights(); break; case Plan::whirl: whirls(); break; case Plan::seed: seeds(); break; case Plan::home: break; }
         bladder(*this); cones(); V lo{1e9,1e9,1e9}, hi{-1e9,-1e9,-1e9}; const auto take=[&](V p, double r) { lo={std::min(lo.x,p.x-r),std::min(lo.y,p.y-r),std::min(lo.z,p.z-r)}; hi={std::max(hi.x,p.x+r),std::max(hi.y,p.y+r),std::max(hi.z,p.z+r)}; };
         ornaments(); for (const auto& k:flesh.cones) { take(k.a,k.ra); take(k.b,k.rb); } for (const auto& t:thin) for (const auto& row:t.rows) for (const auto& p:row) take(p,0);
         length=hi.z-lo.z; tall=hi.y-std::max(std::min(lo.y,0.),-g.hip*.05); }
+    bool rough_=false;      // rough_: nobody looks at it, measure()
     double detail_=1.5; bool smoothOnly() const { return g.guise || g.plan==Plan::upright || g.plan==Plan::seed || g.plan==Plan::whirl; }
     Body make(bool whole) {
         switch (g.plan) { case Plan::walker: if (g.roll) rolling::body<Chain,Thin>(*this); else walkers(); break; case Plan::radial: radials(); break; case Plan::serpent: serpents(); break; case Plan::flyer: flyers(); break; case Plan::floater: floaters(); break; case Plan::upright: uprights(); break; case Plan::whirl: whirls(); break; case Plan::seed: seeds(); break; case Plan::home: break; }
