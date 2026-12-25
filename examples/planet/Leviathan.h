@@ -16,7 +16,7 @@
 namespace genesis::planet {
 
 struct Leviathan {
-    /// Grazer: a broad filterer with six flippers. Ribbon: a hunter as long as a street, one fin all along it. Bell: a drifting dome with a curtain of threads.
+    /// Grazer: an old lizard of the sea that strains the water through long teeth, with four flippers and plates along its back. Ribbon: a hunter as long as a street, one fin all along it. Bell: a drifting dome with a curtain of threads.
     enum Plan { Grazer, Ribbon, Bell };
     struct Sea { double gravity=9.81, middleC=15; std::uint32_t seed=1; };
     struct Kind {
@@ -98,7 +98,7 @@ public:
         const double L=kind_.length, n=kSpine-1, ph=stroke_*2*kPi; const V3 s=right();
         for (int i=0;i<kSpine;++i) {
             const double t=i/n, d=t*L; V3 p=along(d); const V3 q=along(d+1), o=along(std::max(d-1,0.)); V3 r{-(o[2]-q[2]),0,o[0]-q[0]}; const double l=std::hypot(r[0],r[2]); if (l>1e-3) r={-r[0]/l,0,-r[2]/l}; else r=s;
-            if (kind_.plan==Leviathan::Grazer) p[1]+=L*(.004+.050*t*t)*std::sin(ph-t*3.2);                                                     // up and down, as whales swim
+            if (kind_.plan==Leviathan::Grazer) { const double a=L*(.002+.050*t*t)*std::sin(ph*.5-t*4.2); p[0]+=r[0]*a; p[2]+=r[2]*a; p[1]+=L*.004*std::sin(ph-1.); }      // the flippers drive it, the tail goes from side to side
             else if (kind_.plan==Leviathan::Ribbon) { const double a=L*(.004+.034*t)*std::sin(ph-t*11.5); p[0]+=r[0]*a; p[2]+=r[2]*a; p[1]+=L*.010*t*std::sin(ph*.43-t*6); }
             else { const double a=std::max(t-.16,0.); p[0]+=L*.055*a*std::sin(ph*.31-t*5); p[2]+=L*.055*a*std::cos(ph*.27-t*4.4); }
             out[std::size_t(i)]=p;
