@@ -141,6 +141,7 @@ inline void growMelt(const Surface& ground, const Tile& t, std::vector<std::uint
     out.assign(sizeof m+MeltMap::kBytes,0); std::memcpy(out.data(),&m,sizeof m); std::uint8_t* p=out.data()+sizeof m; const auto byte=[](double v) { return std::uint8_t(std::clamp(v,0.,1.)*255+.5); };
     for (int j=0;j<S;++j) for (int i=0;i<S;++i) { bool in; const Vec d=dir(i,j,in); const auto k=std::size_t(j*S+i); auto& s=all[k]; if (in) s=melt->at(d,cell);
         if (s.shore>-cell && cell<400 && ground.height(d,cell)>s.level+4+cell*.2) s.shore=-cell*4;       // a volcano stands there
+        if (in && sea && ring==MeltMap::kRings-1) { s.shore=melt->seaShore(d*R,d); s.wide=1e6; s.fall=0; }      // cells of tens of kilometres hold the sea alone: a river in one would tear its shore
         hot[k]=float(std::clamp((s.shore+cell*.5)/cell,0.,1.)*std::min(1.,2*std::max(s.wide,.1)/cell));
         std::uint8_t* q=p+k*4; q[0]=byte(.5+s.shore/(cell*16)); q[2]=q[3]=128;
         if (s.shore>-cell*2 && cell<800) { const Vec w=melt->way(d); q[2]=byte(.5+.5*dot(w,e)); q[3]=byte(.5+.5*dot(w,n)); }
