@@ -151,6 +151,8 @@ inline Site site(const cells::Site& from, int people=-1, const cells::Hands* han
     { std::vector<std::array<Over,kReach+1>> kept; const auto beats=[&](const std::array<Over,kReach+1>& a, const std::array<Over,kReach+1>& b) { bool more=false; for (std::size_t n=1;n<a.size();++n) { const auto &x=a[n], &y=b[n]; if (!y.can) continue; if (!x.can || x.hoursM2>y.hoursM2 || x.kgM2>y.kgM2 || x.wear>y.wear || x.leads>y.leads || x.taken>y.taken || x.slope>y.slope+.3 || (x.burns && !y.burns)) return false; more=more || x.hoursM2<y.hoursM2 || x.kgM2<y.kgM2; } return more; };
       for (const auto& b:s.roofs) if (std::none_of(s.roofs.begin(),s.roofs.end(),[&](const auto& a) { return beats(a,b); })) kept.push_back(b); s.roofs=std::move(kept); s.tops.clear(); for (int i=0;i<int(s.roofs.size());++i) s.tops.push_back(i); }
     const double R0=.155*(1.1+2.2*B.fur), rest=.75*B.watts/B.skinM2*1.3; s.comfortC=33.5-rest*(R0+.12); s.hearth=60*t.byHand(.6)*std::min(1.,h/1.7);
+    // The block is only as far as the search looks: half as long again as a square house of one floor with all that these people ask for, so that nothing stands at its edge for want of room.
+    double want=0; for (const auto& q:s.parts) want+=q.wantM2; s.wide=s.deep=std::clamp(int(std::sqrt(want*1.15)*1.5/s.g+.5)+2,12,24);
     if (f.plotWide>0) s.wide=std::clamp(int(f.plotWide/s.g)+2,4,24); if (f.plotDeep>0) s.deep=std::clamp(int(f.plotDeep/s.g)+2,4,24); return s;
 }
 
