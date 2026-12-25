@@ -163,7 +163,7 @@ list(APPEND files AtlasId.h)
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Backdrop.h Sapience.h)
 list(APPEND files Coat.h)
 # Generated animals for games: kinds, bodies, pictures, .glb (docs/wildlife.md).
-list(APPEND files Bestiary.h Creature.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Png.h GameGlb.h Wildlife.h
+list(APPEND files Bestiary.h Creature.h CreatureEye.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Png.h GameGlb.h Wildlife.h
   Flora.h FloraBlade.h FloraFlesh.h FloraGrow.h FloraLeaf.h FloraRind.h FloraWood.h Herbarium.h WildFlora.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
@@ -1020,6 +1020,9 @@ add_test(NAME world_clinkers COMMAND world_clinkers)
 add_executable(world_nation examples/world/nation_check.cpp)
 target_include_directories(world_nation PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME world_nation COMMAND world_nation)
+# What a people does to its own planet, and what of it comes back (src/Footprint.h).
+add_executable(footprint tests/Footprint.cpp)
+add_test(NAME footprint COMMAND footprint)
 # The camp on Edmunds and the life that spreads from it (docs/film-planets.md).
 add_executable(world_settlement examples/world/settlement_check.cpp)
 target_include_directories(world_settlement PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
