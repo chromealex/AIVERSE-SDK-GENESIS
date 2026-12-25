@@ -184,11 +184,13 @@ function moment(moment_, whole) {
 // ---- seconds put in later: visits to what is there today (universe.js, the scene of world.js), and room for the teller. All above counts without them. ------------------------------------
 // GAPS: [the second of the story above where it begins, seconds of the story that go by, seconds of the film they take, steps]. s: the second of the film, bare(s): that of the story, full(b): the way back.
 const slowly = (run, long) => [[0, 0], [2.6, run * .6], [long - 1.6, run * .72], [long, run]], GAPS = {
-  galaxies: [PRE + 69.6, .5, 26.2], stars: [PRE + 100.6, .5, 29.8], rings: [SUN + 38.8, .5, 42.9], mars: [SUN + 65, 4, 6, [[0, 0], [1, .8], [5, 3.2], [6, 4]]] };
+  galaxies: [PRE + 69.6, .5, 26.2], stars: [PRE + 100.6, .5, 29.8], rings: [SUN + 38.8, .5, 42.9], uranus: [SUN + 43.9, .5, 20], neptune: [SUN + 49, .5, 20], mars: [SUN + 65, 3.35, 5.4, [[0, 0], [1, .8], [5, 3.2], [5.4, 3.35]]],
+  marsToday: [SUN + 68.36, .3, 34.5], mercuryToday: [SUN + 74.5, .25, 29.5], venusToday: [SUN + 79.9, .25, 34.5] };      // each right after its birth, while the camera still looks at it
 const HOLES = Object.values(GAPS).map(([at, run, long, steps]) => ({ at, run, long, steps: steps || slowly(run, long) }));
 const bare = s => { for (const h of HOLES) { if (s <= h.at) return s; if (s < h.at + h.long) return h.at + line(h.steps, s - h.at, 0, 1); s -= h.long - h.run; } return s; };
 const full = b => { let more = 0; for (const h of HOLES) { if (b <= h.at) break; if (b < h.at + h.run) return h.at + more + line(h.steps, b - h.at, 1, 0); more += h.long - h.run; } return b + more; };
-const GALAXIES = full(GAPS.galaxies[0]), STARS = full(GAPS.stars[0]), RING = full(GAPS.rings[0]), RLONG = GAPS.rings[2], SUNF = full(SUN);
+const NEAR = Object.fromEntries(['mars', 'mercury', 'venus'].map(id => [id, [full(GAPS[id + 'Today'][0]), GAPS[id + 'Today'][2]]]));      // the neighbours of the Earth as they are today: [second of the film, for how long]
+const GALAXIES = full(GAPS.galaxies[0]), STARS = full(GAPS.stars[0]), RING = full(GAPS.rings[0]), URANUS = full(GAPS.uranus[0]), NEPTUNE = full(GAPS.neptune[0]), RLONG = GAPS.rings[2], SUNF = full(SUN);
 // The film comes down to the planet and is hidden by its haze, RVEIL; between, the scene of world.js is seen, the Saturn of today: 0..1 of below(), down into the clouds and out of them, and from ROUT on 0..1 of among(),
 // from outside over all the rings down to where every stone is a body. The haze over the clouds hides the change of place.
 const RVEIL = [2.5, RLONG - 2.1], ROUT = 16, part_ = (a, b) => s => { const t = s - RING; return t > a && t < b ? (t - a) / (b - a) : -1; }, below = part_(RVEIL[0], ROUT), among = part_(ROUT, RVEIL[1]);
@@ -202,8 +204,10 @@ function nearing(o, k) {
 }
 const whole_ = moment, pictured = (s, whole = true) => nearing(dived(bare(s + SUNF) - SUN, whole), near_(s + SUNF));
 function film(s, whole) { const m = whole_(bare(s), whole); m.s = s; if (m.system) m.system = pictured(s - SUNF, whole); return m; }
+/// How far the film stands from a planet at a second of the film, in sizes of it.
+const seems = (id, s) => { const o = film(s).system, k = 9 + 4 * NAMES.indexOf(id), cp = Math.cos(o[5]), B = [cp * Math.cos(o[4]), cp * Math.sin(o[4]), Math.sin(o[5])]; return Math.hypot(...B.map((b, i) => o[i] + b * o[3] - o[k + i])) / o[k + 3]; };
 const put = t => full(shown(SUN + t)) - SUNF;      // seconds after the Sun, on the clock of the film
 // quake: 0..1, how much the camera shakes as the asteroid comes past it, t: seconds before the blow, below 0.
-const api = { quake: t => Math.min(1, quake(t) / .0186), later: t => put(later(t)), told: s => { const b = bare(SUNF + s); return told((b <= DIVE ? b : plain(b)) - SUN); }, WHOLE: WORLDS.map(w => put(w[5])), HIT: put(HIT), STRIKE: put(STRIKE), GATHERED: put(GATHERED), MARS: put(MARS), CLODS: CLODS.map(q => ({ ...q, meets: put(q.meets) })), SWING: put(SWING), space, at: s => at(plain(bare(s))), second: y => full(shown(second(y))), moment: film, system: pictured, NOW, END: full(END + NET), LOGO: full(LOGO + NET), LEAVE: full(LEAVE + NET), SUN: SUNF, BIRTH, PRE, HOME: full(HOME), BOX, FLASH, SIZE, DIVE: full(DIVE), LONG, CLOUD, ground: s => ground(bare(s)), GALAXIES, GLONG: GAPS.galaxies[2], STARS, SLONG: GAPS.stars[2], RING, RLONG, RVEIL, ROUT, below, among, veiled, put, full };
+const api = { quake: t => Math.min(1, quake(t) / .0186), later: t => put(later(t)), told: s => { const b = bare(SUNF + s); return told((b <= DIVE ? b : plain(b)) - SUN); }, WHOLE: WORLDS.map(w => put(w[5])), HIT: put(HIT), STRIKE: put(STRIKE), GATHERED: put(GATHERED), MARS: put(MARS), CLODS: CLODS.map(q => ({ ...q, meets: put(q.meets) })), SWING: put(SWING), space, at: s => at(plain(bare(s))), second: y => full(shown(second(y))), moment: film, system: pictured, NOW, END: full(END + NET), LOGO: full(LOGO + NET), LEAVE: full(LEAVE + NET), SUN: SUNF, BIRTH, PRE, HOME: full(HOME), BOX, FLASH, SIZE, DIVE: full(DIVE), LONG, CLOUD, ground: s => ground(bare(s)), GALAXIES, GLONG: GAPS.galaxies[2], STARS, SLONG: GAPS.stars[2], RING, RLONG, RVEIL, ROUT, below, among, veiled, URANUS, NEPTUNE, NEAR, seems, put, full };
 if (typeof module !== 'undefined') module.exports = api; else window.GenesisCosmos = api;
 })();

@@ -10,9 +10,9 @@
 (() => {
 'use strict';
 // A line begins this long after its chapter; the longer waits leave room for the blow of the asteroid.
-const LATE = { 0: .8, 36: .8, 46: 1, 47: 1.2, 48: 1.6, 50: .3 }, cue = (starts, i) => starts[i] + (LATE[i] ?? .5);
+const LATE = { 0: .8, 44: .8, 54: 1, 55: 1.2, 56: 1.6, 58: .3 }, cue = (starts, i) => starts[i] + (LATE[i] ?? .5);
 // The line about the Earth of today is told over two chapters: the second of them, SILENT, changes only the words on the screen. From here on the lines are counted without it.
-const SILENT = 51, told = starts => starts.filter((_, i) => i !== SILENT);
+const SILENT = 59, told = starts => starts.filter((_, i) => i !== SILENT);
 if (typeof module !== 'undefined') { module.exports = { cue, told }; return; }
 
 const HOME = new URL('universe-voice/', document.baseURI).href, V = window.GENESIS_V || '', S = window.GenesisUniverseSound, T = window.GENESIS_FILM_TONGUE || window.T.tongue(), TARDY = 1.5;      // a line later than this is left out
