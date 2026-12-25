@@ -10,6 +10,7 @@
 // shader breaks the edges finer. How far it has come is chosen, to look like flows of basalt some days old.
 #include "Ground.h"
 #include "Melt.h"
+#include "Lake.h"
 #include "Tile.h"
 #include "Vistas.h"
 #include <cstring>
@@ -59,6 +60,12 @@ inline Tile near(Vec eye) { double a, b; const int m=1<<kPart, face=faceOf(norma
 inline FireMap frame(const Fire& f, double way) { const double half=f.runs>0 ? f.runs*.55+60 : f.mouth*1.6; FireMap m; m.half=float(half); const double k=f.runs>0 ? half-90 : 0; m.x=float(f.east+k*std::cos(way)); m.y=float(f.north+k*std::sin(way)); return m; }
 struct Seat { Vec up, east, north; };
 inline Seat seat(const Fire& f) { const Vec u=direction(f.lat,f.lon), e=normalize(std::fabs(u.y)>.9999 ? Vec{0,0,1} : cross({0,1,0},u)); return {u,e,cross(u,e)}; }
+/// What one stands on at `d` over the ground there: the skin of the lake with its folds where the melt covers it. `level`: of the melt, metres over the radius R.
+inline double skin(const Fire& f, Vec d, double R, double level, double ground) {
+    if (!(f.lake>0) || !(ground<level)) return ground;
+    const Seat s=seat(f); if (dot(d,s.up)<.9) return ground; const double x=dot(d,s.east)*R, y=dot(d,s.north)*R;
+    return x*x+y*y<3.*f.lake*f.lake && shoreOfLake(x,y,f.lake,false)>0 ? level+.17 : ground;
+}
 inline Tile holds(const Fire& f, double R) {
     const Seat s=seat(f); double a, b; const int face=faceOf(s.up,a,b); const double reach=std::max(f.runs*.6f,f.mouth*1.7f); int level=0;
     for (int l=1;l<14;++l) { const int m=1<<l; const Tile t{face,l,std::clamp(int((a+1)*.5*m),0,m-1),std::clamp(int((b+1)*.5*m),0,m-1)}; if (t.side(R)<reach) break; level=l; }
