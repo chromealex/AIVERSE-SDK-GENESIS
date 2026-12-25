@@ -74,7 +74,7 @@ inline Place place(const Ground& g0, double tiltDeg=23, double yearDays=365) {
 }
 
 struct Body {
-    double kg=65, heightM=1.7, wideM=.45, watts=100, skinM2=1.8, fur=0, walkMps=1.3, loadKg=20, lifeYears=70, kin=4; int band=30; bool fire=true, climbs=false;
+    double kg=65, heightM=1.7, wideM=.45, watts=100, skinM2=1.8, fur=0, walkMps=1.3, loadKg=20, lifeYears=70, kin=4; int band=30; bool fire=true, climbs=false, flies=false;      // flies: on wings, in the air or in water: gets in wherever it is open, and a height costs it little
     double lie() const { return heightM*1.1*wideM*1.35; }       // m2 to lie down on
 };
 inline Body body(const kindred::Traits& f) { Body b; b.kg=f.massKg; b.heightM=f.heightM; b.wideM=.26*f.heightM*f.girth; b.watts=100*f.foodKgDay/1.7; b.skinM2=.2025*dmath::pow(f.massKg,.425)*dmath::pow(f.heightM,.725); b.fur=f.fur; b.walkMps=f.walkMps; b.loadKg=f.loadKg; b.lifeYears=f.lifeYears; b.band=f.band; b.fire=f.fire; return b; }

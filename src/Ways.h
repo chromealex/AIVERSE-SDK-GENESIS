@@ -10,9 +10,11 @@
 // What a Mass has to say: matter with its fill; free cells under the ground marked as Air (what is not marked there is ground nobody has touched); Air::Way, Light and Smoke
 // where one comes in, where light does and where smoke goes out. Such gaps are left free: what is hung or set in them is decided here, for all alike. z=0 is the ground.
 #include "Rooms.h"
+#include <atomic>
 #include <functional>
 #include <map>
 #include <string>
+#include <thread>
 
 namespace aiverse::genesis::ways {
 using cells::Block; using cells::Site; using cells::Stuff; using cells::Verdict; using fabric::Kind; using ::genesis::world::mass::Air; using ::genesis::world::mass::Mass;
@@ -24,6 +26,8 @@ using Way=std::function<std::vector<Built>(const Site&, std::uint64_t)>;
 using Taste=std::function<double(const Mass&)>;
 
 namespace detail {
+/// So many pieces of work, side by side if there are hands for it; each knows its own number, so what comes of it does not depend on who did it.
+template<class Do> inline void share(int n, int hands, const Do& does) { std::atomic<int> next{0}; const auto work=[&] { for (int i;(i=next++)<n;) does(i); }; std::vector<std::thread> all; for (int i=1;i<std::min(hands,n);++i) all.emplace_back(work); work(); for (auto& t:all) t.join(); }
 inline constexpr std::array<double,9> kFull{.03,.055,.09,.15,.25,.4,.6,.8,1};
 /// So thin that no picture of it tells how thin.
 inline bool sheet(const Stuff& m, double c) { return m.tight && m.thick<c*.1 && (m.clear || m.kind==Kind::Hide || m.kind==Kind::Felt || m.kind==Kind::Film || m.kind==Kind::Glass || m.kind==Kind::Thread); }
@@ -97,10 +101,10 @@ inline Weighed weigh(const Site& from, const Built& built, int fine=0) {
     Weighed best; for (bool hang:{false,true}) { auto w=read(from,built,hang,fine); if (w.block.s.empty()) return w; if (hang && !w.hung) break; cells::Fields f; mend(w,f); w.verdict=cells::judge(w.site,w.block,f,400); w.stands=w.verdict.over<=0 && w.verdict.loose<=0; w.worth=w.verdict.net+lives(w,f); if (best.block.s.empty() || (w.stands && !best.stands) || (w.stands==best.stands && w.worth>best.worth)) best=std::move(w); } return best;
 }
 /// All of them, the best first; what does not stand comes last. A taste moves the worth of a house by no more than `keen` of it.
-inline std::vector<Weighed> weigh(const Site& from, const std::vector<Built>& all, const Taste& taste={}, double keen=0, int fine=0) {
-    std::vector<Weighed> o; for (const auto& b:all) { auto w=weigh(from,b,fine); if (w.block.s.empty()) continue; if (taste) { w.liked=std::clamp(taste(b.mass),-1.,1.); w.worth+=std::fabs(w.worth)*keen*w.liked; } o.push_back(std::move(w)); }
+inline std::vector<Weighed> weigh(const Site& from, const std::vector<Built>& all, const Taste& taste={}, double keen=0, int fine=0, int hands=1) {
+    std::vector<Weighed> o, each(all.size()); detail::share(int(all.size()),hands,[&](int i) { each[std::size_t(i)]=weigh(from,all[std::size_t(i)],fine); }); for (std::size_t i=0;i<all.size();++i) { const auto& b=all[i]; auto w=std::move(each[i]); if (w.block.s.empty()) continue; if (taste) { w.liked=std::clamp(taste(b.mass),-1.,1.); w.worth+=std::fabs(w.worth)*keen*w.liked; } o.push_back(std::move(w)); }
     std::stable_sort(o.begin(),o.end(),[](const Weighed& a, const Weighed& b) { return a.stands!=b.stands ? a.stands : a.worth>b.worth; }); return o;
 }
 /// What every way finds there. Each has luck of its own.
-inline std::vector<Built> gather(const Site& site, std::uint64_t seed, const std::vector<Way>& all) { std::vector<Built> o; std::uint64_t k=1; for (const auto& w:all) for (auto& b:w(site,seed*0x9e3779b97f4a7c15ull+k++)) o.push_back(std::move(b)); return o; }
+inline std::vector<Built> gather(const Site& site, std::uint64_t seed, const std::vector<Way>& all, int hands=1) { std::vector<Built> o; std::vector<std::vector<Built>> each(all.size()); detail::share(int(all.size()),hands,[&](int i) { each[std::size_t(i)]=all[std::size_t(i)](site,seed*0x9e3779b97f4a7c15ull+std::uint64_t(i)+1); }); for (auto& e:each) for (auto& b:e) o.push_back(std::move(b)); return o; }
 } // namespace aiverse::genesis::ways

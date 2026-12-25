@@ -59,6 +59,7 @@ Labels:
 | A people that weighs by itself what to build, and why it stops | `src/Choice.h`, `src/Weigh.h` | experimental | [choice.md](choice.md) *RU* |
 | Houses a people comes to by itself, from the first shelter to a town | `src/Shelter.h` | experimental | [shelter.md](shelter.md) *RU* |
 | Houses of any outline, for any body | `src/Hollows.h` | experimental | [hollows.md](hollows.md) *RU* |
+| Houses of one skin, and the air that goes through them | `src/Shells.h`, `src/Breath.h` | experimental | [shells.md](shells.md) *RU* |
 | Buildings without parts: matter put down and taken away cell by cell | `src/Cells.h` | experimental | [cells.md](cells.md) *RU* |
 | A house of many places: rooms, storeys, stairs, hearth and yard out of noise, smoke, eyes, work and the price of land | `src/Rooms.h` | experimental | [rooms.md](rooms.md) *RU* |
 | Where all ways of building meet: each brings matter, one reckoning weighs it | `src/Ways.h` | experimental | [ways.md](ways.md) *RU* |
@@ -68,6 +69,7 @@ Labels:
 | Trunks that are built under what hangs high; ways, ropes and common feet between them | `src/Spire.h`, `src/SpireShape.h` | experimental | [spire.md](spire.md) *RU* |
 | Even walls and roofs, no thicker than they need be | `src/True.h` | experimental | [cells.md](cells.md) *RU* |
 | Dwellings that bodies put out of themselves: hives, living walls | `src/Accrete.h` | experimental | [accrete.md](accrete.md) *RU* |
+| Houses grown, frozen, settled and spun; the hill of old houses; walkways of thread | `src/Bred.h`, `src/BredTown.h` | experimental | [bred.md](bred.md) *RU* |
 | What is high or wide: towns that grow into the air, halls without a post | `src/Tall.h` | experimental | [tall.md](tall.md) *RU* |
 | What the model of peoples is still given by hand, and what is to take its place | marks `GIVEN(` in `src/` | list | [given.md](given.md) *RU* |
 | Technology out of what nature does: what takes the place of electricity | `src/Phenomena.h` | experimental | [phenomena.md](phenomena.md) *RU* |

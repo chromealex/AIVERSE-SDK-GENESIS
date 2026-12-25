@@ -1160,6 +1160,7 @@ add_test(NAME cells COMMAND cells)
 # Where all ways of building meet and are weighed alike (src/Ways.h, docs/ways.md).
 add_executable(ways tests/Ways.cpp)
 target_include_directories(ways PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(ways PRIVATE Threads::Threads)
 add_test(NAME ways COMMAND ways)
 # Houses of any outline, out of the body, the life and the place (src/Hollows.h, docs/hollows.md).
 add_executable(hollows tests/Hollows.cpp)
@@ -1169,6 +1170,10 @@ add_test(NAME hollows COMMAND hollows)
 add_executable(hollows_cast tests/HollowsCast.cpp)
 target_include_directories(hollows_cast PRIVATE ${CMAKE_SOURCE_DIR} src examples/world ${AIVERSE_ROOT})
 add_test(NAME hollows_cast COMMAND hollows_cast)
+# Houses of one skin, and the air that goes through a hollow (src/Shells.h, src/Breath.h, docs/shells.md).
+add_executable(shells tests/Shells.cpp)
+target_include_directories(shells PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME shells COMMAND shells)
 # A found house made true: even planes, walls no thicker than they need be, weighed again (src/True.h, docs/cells.md).
 add_executable(truing tests/True.cpp)
 target_include_directories(truing PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1208,6 +1213,12 @@ target_include_directories(tall PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(tall PRIVATE Threads::Threads)
 add_test(NAME tall COMMAND tall)
 set_tests_properties(tall PROPERTIES TIMEOUT 300)
+# Houses grown, frozen, settled and spun, the hill of old houses and walkways of thread (src/Bred.h, src/BredTown.h, docs/bred.md).
+add_executable(bred tests/Bred.cpp)
+target_include_directories(bred PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(bred PRIVATE Threads::Threads)
+add_test(NAME bred COMMAND bred)
+set_tests_properties(bred PROPERTIES TIMEOUT 300)
 # Dwellings that bodies put out of themselves, swarm by swarm (src/Accrete.h, docs/accrete.md).
 add_executable(accrete tests/Accrete.cpp)
 target_include_directories(accrete PRIVATE "${CMAKE_SOURCE_DIR}/src")
