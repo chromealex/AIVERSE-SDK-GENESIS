@@ -148,7 +148,8 @@ struct House {
     double at(double x, double y, double z, Part* part=nullptr) const {
         const double h=hull(x,y,z), t=s.thick, wall=std::max(h,-t-h), cut=hole(x,y,z); double d=z<0 ? 1e3 : std::max(wall,-cut); Part is=h<-t ? Part::Inside : Part::Air; if (d<=0) is=cut<.12 ? Part::Rim : Part::Wall;
         if (s.brim.r>0 && h>-t) { const double far=std::hypot(x,y), u=far/s.brim.r, Z=s.brim.z-s.brim.drop*u*u, tilt=2*s.brim.drop*u/s.brim.r, sheet=std::max(std::fabs(z-Z)/std::sqrt(1+tilt*tilt)-t*.35,far-s.brim.r); if (sheet<d) { d=sheet; if (d<=0) is=Part::Brim; } }
-        if (part) *part=is; return d; }
+        if (part) *part=is;
+        return d; }
     /// Radius of the widest bow in it: a thin shell folds there first.
     double bow() const { double r=s.coil.mouth; for (const auto& l:s.lobes) for (double q:l.r) r=std::max(r,q); return std::max(r,.3); }
 };
@@ -160,7 +161,8 @@ struct Luck { std::uint64_t s; double operator()() { s+=0x9e3779b97f4a7c15ull; s
 inline void allow(const Way& w, const Site& s, Shape& q) {
     const double H=s.body.heightM; q.thick=std::clamp(q.thick,w.least,w.most); if (w.lay!=Lay::Rim) q.coil.mouth=0; if (!w.lit && w.come!=Come::Reef) q.brim.r=0; if (q.lobes.empty() && q.coil.mouth<=0) q.lobes.push_back({}); if (q.coil.mouth>0) { q.coil.mouth=std::clamp(q.coil.mouth,.6*H,2.2*H); q.coil.turns=std::clamp(q.coil.turns,.6,2.6); q.coil.less=std::clamp(q.coil.less,.3,.85); q.coil.far=std::clamp(q.coil.far,.4,1.8); q.coil.climb=std::clamp(q.coil.climb,0.,2.); }
     for (auto& l:q.lobes) { l.deep=std::clamp(l.deep,0.,1.5*H); if (l.deep<.15*H) l.deep=0; l.high=std::clamp(l.high,.7*H,5*H); const double tall=l.high+l.deep, step=tall/(kKnots-1), most=w.lay==Lay::Bag ? .35 : w.lay==Lay::Heap ? 0 : .5; l.leanX=std::clamp(l.leanX,-most,most); l.leanY=std::clamp(l.leanY,-most,most);
-        for (auto& r:l.r) r=std::clamp(r,0.,3.2*H); l.r[0]=std::max(l.r[0],.35*H); for (int i=1;i<kKnots;++i) l.r[std::size_t(i)]=std::min(l.r[std::size_t(i)],l.r[std::size_t(i-1)]+w.lean*step);
+        for (auto& r:l.r) r=std::clamp(r,0.,3.2*H);
+        l.r[0]=std::max(l.r[0],.35*H); for (int i=1;i<kKnots;++i) l.r[std::size_t(i)]=std::min(l.r[std::size_t(i)],l.r[std::size_t(i-1)]+w.lean*step);
         if (w.lay==Lay::Bag) { for (int i=kKnots-2;i>0;--i) l.r[std::size_t(i)]=std::max(l.r[std::size_t(i)],.5*(l.r[std::size_t(i-1)]+l.r[std::size_t(i+1)])); l.r[kKnots-1]=0; }      // what is blown up bulges everywhere, and is shut
         if (l.r[kKnots-1]<.12) l.r[kKnots-1]=0; }
     if (q.brim.r>0) { double top=0, r=0; for (const auto& l:q.lobes) if (l.high>top) { top=l.high; r=l.r[kKnots-2]; } if (q.lobes.empty()) q.brim.r=0; else { q.brim.z=std::clamp(q.brim.z,.8*H,top+.2); q.brim.r=std::clamp(q.brim.r,r+.4,3.4*H); q.brim.drop=std::clamp(q.brim.drop,0.,.5*q.brim.r); } }
