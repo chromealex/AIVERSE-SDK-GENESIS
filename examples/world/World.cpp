@@ -3215,9 +3215,7 @@ public:
             }
             pageDemand(0);
         }
-        // Behind the film a phone gives the map back where no model of the engine stands: the ground, the trees and the animals have the nested ones.
-        Vec ring{}; const bool filmed=lean && cosmos.on() && (shade.live() || !shadows) && !(station && near==station->body()) && !ship(near) && !(craft && craft->huddle(near,front.frame.eye,jd,reach*1.5,ring)>0);
-        renderer.setShadowQuality((shadows && !filmed) || kept || (lean && readied_ && !filmed) ? render::ShadowQuality::Medium : render::ShadowQuality::Off);
+        renderer.setShadowQuality(shadows || kept || (lean && readied_) ? render::ShadowQuality::Medium : render::ShadowQuality::Off);
         if (still<.8) settledMaps_=false; else if (!settledMaps_) { settledMaps_=true; shade.fresh(); for (auto& s:shadeMore_) s.fresh(); }      // what came last throws its shadow before the picture rests
         shade.look(front.frame,cz*-1.f,shadows && !searched,!Suns::many && near!=aged && !(station && near==station->body()) && !ship(near) && !(cities && cities->streets(near)<(shade.paged() ? 600 : 700)));
         views[std::size_t(near)].frame.kept=shade.paged();
