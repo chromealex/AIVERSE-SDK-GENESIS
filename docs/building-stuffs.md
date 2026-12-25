@@ -18,6 +18,10 @@ A people builds of what lies on its planet. `src/Fabric.h` reads the ground, the
 
 Grains that lie in one another are mixed by the law of Kubelka and Munk, as the ground itself is, so a brick is its own earth with the iron in it burnt to hematite. Only metals keep their colour in a glaze: iron, copper, cobalt, manganese. Dyes of plants are for paint and cloth.
 
+## Which stuffs are known
+
+Hides, bone, felt, turf, reed, thatch, woven branches, timber; raw earth as cob, sun-dried brick and rammed earth; burnt brick, glaze, lime and gypsum plaster, bitumen; basalt, granite, sandstone, limestone, slate, marble, tuff and rock salt, found, squared or cut where they stood; cast rock, ice, living walls, lime of small beings; concrete, reinforced concrete, concrete of sulfur for worlds without rain; metal, with steel and bronze; glass, tough ceramic, plastic, foam glass; thread, film, carbon thread, and what is put together atom by atom. Not every stuff on the Earth, but one of every group that changes how a house looks, how high it goes or how long it stands. A stuff is offered only where its raw matter lies and the people can make it. Slate, marble, tuff and salt are drawn with the scans of the four other rocks, in their own colours.
+
 ## Metals
 
 `src/Metals.h` is the one table of metals: for builders, for `src/Craftwork.h` and for those who fetch metal from asteroids. For each of 19 metals it says whether there is ore, how rich, how much of it can be reached, how deep, and how many years of bare hands a kilogram costs (the unit of `src/Weigh.h`). A planet can be without any of them.
