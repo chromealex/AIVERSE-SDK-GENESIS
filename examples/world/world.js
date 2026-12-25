@@ -526,6 +526,7 @@ async function mount(canvas, o) {
   const joins = w => { if (w.need > 0 || !hired.delete(w)) return; for (const m of treads) w.postMessage(m); for (const [body, years] of greens) if (opens.has(body)) w.postMessage({ verdure: body, years }); pool.push(w); for (const b of opens.keys()) open[b] = (open[b] || 0) + 1; retire(); };
   // The one a fresh worker came for leaves as soon as it has nothing in hand.
   const retire = () => { for (const w of pool) if (w.old) { const i = pool.indexOf(w.old); if (i < 0) w.old = null; else if (!w.old.jobs && !packs.size && !Object.keys(open).some(b => open[b] < pool.length)) { pool.splice(i, 1); w.old.terminate(); w.old = null; for (const b in open) open[b]--; return; } } };
+  const bound = { high: 1e30, until: 0 };      // a flight to a place calls the hands together while the camera is still far up
   const crew = high => {
     const now = performance.now(); few = hands(); if (high < 2e6) low = now; retire(); if (now < tired) return;
     // The film of the Universe has begun on a phone with two at work: there is no quiet minute until its end, so one gets nothing more to do and goes as soon as its hands are empty.
@@ -870,7 +871,7 @@ async function mount(canvas, o) {
     const now = performance.now(), v = window.GenesisWorld.view, here = v ? names.indexOf(v.state().body) : 0, idle = Object.keys(open).filter(b => +b !== here && open[b] === pool.length && !(jobs[b] > 0) && used[b] < now - 8000).sort((a, b) => used[a] - used[b]);
     while (idle.length > (o.lean ? 0 : 1)) { const b = +idle.shift(); delete open[b]; for (const [k, t] of loose) if (t.body === b) loose.delete(k); tell({ close: b }); }
   };
-  setInterval(tidy, 4000); setInterval(() => { const v = window.GenesisWorld.view; if (v) crew(v.state().altitude); }, 400);
+  setInterval(tidy, 4000); setInterval(() => { const v = window.GenesisWorld.view; if (v) crew(!o.lean && performance.now() < bound.until ? Math.min(v.state().altitude, bound.high) : v.state().altitude); }, 400);
   const chart = body => { const key = 'maps of ' + names[body]; return maps(body).then(() => came_(key), e => miss(key, e, () => names[body] ? chart(body) : came_(key), () => M._world_bare(body))); };
   const there = body => { used[body] = performance.now(); if (open[body] === undefined && !missed.has('maps of ' + names[body])) chart(body); return open[body] === pool.length && deepen !== body; };
   // What the workers have in hand, each thing once.
@@ -1381,7 +1382,7 @@ async function mount(canvas, o) {
       const i = names.indexOf(id), b = scene.bodies[i], u = globes[i]; if (!b) return null; if (b.map) return { of: b.map, map: b.map };
       if (u && b.info) return { of: u, info: b.info, files: u }; return Array.isArray(b.color) ? { of: b.color.join(), color: b.color } : null;
     },
-    go(q) { if (q.body && !this.ready_(q.body, q.fly)) return this.fetch(q.body, () => this.go(q), !!q.fly); asked++; if (q.body) this.ripe_(q.body); const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, fly: false }, q); M._world_go(names.indexOf(n.body), n.lat, n.lon, n.distance, n.tilt, n.heading, n.fly ? 1 : 0); return this; },
+    go(q) { if (q.body && !this.ready_(q.body, q.fly)) return this.fetch(q.body, () => this.go(q), !!q.fly); asked++; if (q.body) this.ripe_(q.body); const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, fly: false }, q); M._world_go(names.indexOf(n.body), n.lat, n.lon, n.distance, n.tilt, n.heading, n.fly ? 1 : 0); if (n.fly && n.distance > 0) { bound.high = n.distance; bound.until = performance.now() + 8000; } return this; },
     /// A planet of another star joins the scene, then `on` runs, unless the visitor has asked for something else meanwhile.
     /// One more system, in the words of systems.json, before anybody asks for a body of it: the page makes them from its catalogue.
     /// The same star again: its system changes in place, without a flight. quick: see change().
@@ -1409,6 +1410,10 @@ async function mount(canvas, o) {
       this.coming = null; making = bare(id) ? id : null; M._world_making(making ? names.indexOf(id) : -1); if (!making) return neighbours(id);
       this.coming = ripen(id).then(() => { if (making === id) { making = null; M._world_making(-1); neighbours(id); } }); },
     /// Somebody may go there next (the pointer is over its name): what takes long is begun.
+    /// The pointer is over a place that may be chosen next, as for go(): its ground comes meanwhile, after everything in the picture. For six seconds; a body still to be made is left alone.
+    scout(q) { const s = this.state(), id = q.body || s.body, i = names.indexOf(id); if (i >= 0 && !bare(id) && q.lat != null && q.distance > 0 && M._world_scout) M._world_scout(i, q.lat, q.lon, q.distance, q.tilt || 0, q.heading || 0); return this; },
+    /// How much of the place a flight goes to is here, 0..1: its ground and what stands on it. For checks.
+    get ahead() { const p = M._world_ahead() >> 3; return [M.HEAPF64[p], M.HEAPF64[p + 1]]; },
     hint(id) {
       if (!id || hinted.has(id) && !bare(id)) return this; hinted.add(id); const i = names.indexOf(id), u = globes[i];
       if (bare(id)) seed(id); else if (typeof u === 'string') { if (open[i] === undefined) for (const f of ['height.bin', 'life.jpg', 'ground.jpg']) fetch(u + f, { priority: 'low' }).then(r => r.ok && r.arrayBuffer()).catch(() => {}); }
@@ -1544,6 +1549,8 @@ async function mount(canvas, o) {
     get aboard() { if (M._world_crawls) { const p = M._world_crawls() >> 3, s = M.HEAPF64.subarray(p, p + 7); if (s[0] === 2) return { coming: true }; if (s[0]) return { crawler: true, stop: ROOMS[s[1]] || null, goal: s[2] < 0 ? null : ROOMS[s[2]], metres: s[5] < 0 ? 0 : s[3], speed: s[4], room: ROOMS[s[5]] || null, floor: s[6] }; }
       const p = M._world_aboard() >> 3, s = M.HEAPF64.subarray(p, p + 6); return !s[0] ? null : s[0] === 2 ? { coming: true } : { stop: DECKS[s[1]], goal: s[2] < 0 ? null : DECKS[s[2]], metres: s[3], speed: s[4], middleM: s[5] }; },
     /// Its lift (world/Lift.h): null away from it, else {inside: in the cabin, not in its doorway; buttons: [stop that names each, from the top], here, lit, held: numbers of buttons, null for none; door, speed: 0..1, seconds: of the ride}.
+    /// Seconds one has been waiting for a room of the station or the warship that is still built; 0: none.
+    get roomLate() { return M._world_room_late ? M._world_room_late() : 0; },
     get cabin() { if (!M._world_cabin) return null; const p = M._world_cabin() >> 3, s = M.HEAPF64.subarray(p, p + 9); if (!s[0]) return null; const n = i => s[i] < 0 ? null : s[i]; return { inside: s[0] === 2, buttons: Array.from({ length: s[1] }, (_, i) => DECKS[M._world_cabin_stop(i)]), here: n(2), lit: n(3), held: n(4), door: s[5], speed: s[6], seconds: s[7] }; },
     /// The button under a point of the picture, shares of it; without a point: where the camera looks. -1: none. press: the same as a finger on it.
     cabinAt(x = -1, y = 0) { return M._world_cabin_at ? M._world_cabin_at(x, y) : -1; },

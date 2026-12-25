@@ -828,6 +828,7 @@ public:
     double mixing() const { return stride>1 ? 6 : kDraft; }     // a phone has no room for a second set of all those tiles beside their drafts
     int blind_=4;               // levels guessed ahead
     std::vector<Node> graves_;  // what drafts leave behind, until a device is at hand
+    double lacks_=0, rough_left_=0; static constexpr double kDraftShare=.3;      // of the picture scout() looks at: tiles that are not here, drafts whose own heights are not
     double flew_=-1e9;          // when a flight last asked for the ground at its end, scout()
     std::unordered_map<int,bool> rough_;        // by body: its fine ground in the picture is of drafts
     bool ahead_=false, beside_=false, twin_=false;     // choosing for the end of a flight; the last tile that came waits beside its draft; or was not taken
@@ -1485,7 +1486,7 @@ public:
         };
         const bool drafts=ahead_ || rough_.try_emplace(f.body,true).first->second;
         const auto want=[&](const Key& k, double weight, bool later=false, bool draft=false) {
-            auto& n=nodes[k]; n.seen=now;
+            auto& n=nodes[k]; n.seen=now; if (ahead_ && !later && !n.ready) ++lacks_;
             if (!n.ready && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,weight,later,draft});
         };
         const auto reach=[&](const Key& k, double high) { return split(k.level,R,pixel)*(wet && high<-60 ? .25 : 1); };
@@ -1501,7 +1502,7 @@ public:
         const auto near=[](double reach, double d) { return std::sqrt(reach)*reach/std::max(d,reach*.5); };
         // A draft that is to stay is asked for in full.
         const auto full=[&](const Key& k, const Node& n, double d, bool deeper) {
-            if (n.draft && !n.next && !(deeper && d<reach(k,n.high)*kSure)) { ++wanted; if (n.asked<0 || now-n.asked>12) wishes.push_back({k,near(split(k.level-1,R,pixel),d)}); }
+            if (n.draft && !n.next && !(deeper && d<reach(k,n.high)*kSure)) { ++wanted; if (ahead_) ++rough_left_; if (n.asked<0 || now-n.asked>12) wishes.push_back({k,near(split(k.level-1,R,pixel),d)}); }
         };
         // What will be needed under tiles that are still on their way, asked for at once: level by level the way down to a
         // man's height would wait twenty times. Places of such tiles are guessed from the ground that is there.
@@ -1769,13 +1770,20 @@ public:
     }
     /// The same with the eye sent ahead: `f` is the picture at the end of the flight, and its tiles are asked for before those of the picture now, which are
     /// only flown over. All levels at once and as drafts first, so that the place stands when the camera comes; what stays is asked for in full behind them.
-    void scout(const Frame& f, double pixel, const float3 (&planes)[4], const View& like) {
+    /// Returns how much of that picture is here, 0..1: a tile that is missing counts whole, a draft that waits for its own heights for less.
+    /// The way down to the place itself and to what lies under the eye goes first, to the bottom: four tiles a level against twenty of the whole picture, so its
+    /// middle is sharp when the camera comes, and the rest gets finer around it.
+    double scout(const Frame& f, double pixel, const float3 (&planes)[4], const View& like, Vec place={}) {
         for (auto& w:wishes) if (w.weight<1e6) w.draft=true;
-        std::vector<Wish> now; now.swap(wishes); const auto was=std::tuple(over,pixel_,steep_,wanted,have); View out; out.layered=like.layered; blind_=12; ahead_=true; flew_=this->now; apart_[f.body]=mixing();
+        std::vector<Wish> now; now.swap(wishes); const auto was=std::tuple(over,pixel_,steep_,wanted,have); View out; out.layered=like.layered; blind_=12; ahead_=true; lacks_=rough_left_=0; flew_=this->now; apart_[f.body]=mixing();
         choose(f,pixel,planes,like.sea,out); blind_=4; ahead_=false; std::tie(over,pixel_,steep_,wanted,have)=was;
-        for (auto& w:wishes) if (!w.later) { const bool first=!nodes[w.key].ready; w.weight=(first ? 1e6 : 1e5)+std::min(w.weight,1e4); w.draft=first; }
+        struct Way { int face=-1; double u=0, v=0; } ways[2]; int many=0;
+        for (const Vec& at:{place,f.eye}) { if (!(planet::length(at)>0)) continue; const Vec dir=planet::normalize(at); Way w; w.face=planet::faceOf(dir,w.u,w.v); w.u=(w.u+1)/2; w.v=(w.v+1)/2; if (folds(f.body)) { Hit hit; double r; if (!under(f.body,dir,0,hit,r)) continue; w={hit.face,hit.u,hit.v}; } ways[many++]=w; }
+        const auto below=[&](const Key& k) { const double q=std::ldexp(1.0,k.level-1); return k.level>0 && std::any_of(ways,ways+many,[&](const Way& w) { return w.face==k.face && int(std::clamp(std::floor(w.u*q),0.0,q-1))==k.x>>1 && int(std::clamp(std::floor(w.v*q),0.0,q-1))==k.y>>1; }); };
+        for (auto& w:wishes) if (!w.later) { const bool first=!nodes[w.key].ready; w.weight=(first ? below(w.key) ? 1e7-w.key.level*1e5 : 1e6 : 1e5)+std::min(w.weight,1e4); w.draft=first; }
         std::set<std::tuple<int,int,int,int>> mine; for (const auto& w:wishes) mine.insert({w.key.face,w.key.level,w.key.x,w.key.y});
         for (const auto& w:now) if (w.key.body!=f.body || !mine.count({w.key.face,w.key.level,w.key.x,w.key.y})) wishes.push_back(w);
+        const double here=double(out.tiles.size()); return here<1 ? 0 : (1-lacks_/(lacks_+here))*(1-kDraftShare*std::min(rough_left_/here,1.));
     }
     /// Does fine ground in full lie under the eye?
     bool underfoot(int body, Vec eye, double R, double mesh) const {

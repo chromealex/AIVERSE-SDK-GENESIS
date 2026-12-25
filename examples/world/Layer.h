@@ -201,6 +201,10 @@ public:
     /// After prepare(): tiles still missing. The worker answers with the function of kGrow in Worker.cpp under this layer's name().
     /// Ask again every frame until give() comes: once for a tile, with no bytes where nothing grows.
     virtual void wants(std::vector<Want>&) {}
+    /// The same for the end of a flight: `there` is the picture the camera will have, with the look along -z. Called in every picture of the way, after prepare(),
+    /// so that what stands at the place is on its way before the camera is. What is here already is kept, nothing that is drawn now changes. Returns how many tiles
+    /// the place has in all; those pushed are the ones it lacks.
+    virtual int ahead(aiverse::gfx::Device&, const Frame& /*there*/, std::vector<Want>&) { return 0; }
     /// A tile that was asked for will not come: nobody needed it any more. Only a layer that remembers what it asked for has to do something.
     virtual void lost(int, const planet::Tile&) {}
     virtual void give(aiverse::gfx::Device&, int /*body*/, const planet::Tile&, const std::uint8_t* /*bytes*/, std::size_t /*size*/) {}

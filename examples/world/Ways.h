@@ -53,7 +53,7 @@ GENESIS_LEVEL_OF(WaysPlan,Ways,kWaysGlsl,GENESIS_PLAN,
     float slabs(float u, float y, float e, int s) {
         if (e>.5f) return e-.17f;
         float i=floor(u/1.2f); float x=abs(u-(i+.5f)*1.2f); int k=sort(i,s); float d=min(e,max(x-.585f,e-.05f)); float r=dLuck(int(i),s,74);
-        if (k==4) { d=min(e,max(max(abs(x-.545f)-.055f,y-2.35f),e-.15f)); d=min(d,max(max(x-.60f,abs(y-2.33f)-.10f),e-.16f)); d=min(d,max(max(x-.49f,y-2.25f),e-.04f)); return min(d,max(max(x-.55f,abs(y-2.95f)-.28f),e-.09f)); }
+        if (k==4) { d=min(e,max(max(abs(x-.545f)-.055f,y-2.35f),e-.15f)); d=min(d,max(max(x-.60f,abs(y-2.33f)-.10f),e-.16f)); d=min(d,max(max(x-.49f,y-2.25f),e-.04f)); return min(d,min(max(max(x-.55f,abs(y-2.95f)-.28f),e-.09f),max(.61f-x,e-.17f))); }
         d=min(d,max(max(x-.55f,abs(y-.27f)-.19f),e-.10f)); d=min(d,max(max(abs(x-.46f)-.035f,abs(y-.27f)-.10f),e-.14f));
         if (k==1) {
             float m=1.45f+.4f*r; d=min(d,max(max(x-.48f,abs(abs(y-m)-.16f)-.12f),max(abs(every(y,.06f))-.012f,e-.10f))); d=min(d,max(max(max(abs(y-m)-.31f,.29f-abs(y-m)),x-.52f),e-.12f));
@@ -115,9 +115,19 @@ GENESIS_LEVEL_OF(WaysPlan,Ways,kWaysGlsl,GENESIS_PLAN,
         else if (n==6) { if (p.x>13.f && p.x<26.f) { d=min(d,pipe(p.x-19.5f,p.y-4.35f,.62f)); d=min(d,max(pipe(p.x-19.5f,p.y-4.35f,.86f),abs(every(p.z-3.f,6.f))-.45f)); } }      // the conductor that feeds the gun
         return d; }
     float level(vec3 p) { return 3.f-clamp(floor((p.y+17.f)/30.f),-4.f,2.f); }
+    // The passage whose box holds p deepest, of those that hold it deeper than least and come after the one before (its depth in wTop, its number in wLast); -1: none.
+    float wTop; int wLast;
+    int deepest(vec3 p, int n, float least) {
+        int at=-1; float best=least; for (int i=wFirst[n-1]; i<wFirst[n]; ++i) { vec4 w=wBox[i]; float b=min(min(min(p.x-w.x,w.y-p.x),min(p.z-w.z,w.w-p.z)),min(p.y,wMore[i].x-p.y)); if (b>best && (b<wTop || (b==wTop && i>wLast))) { best=b; at=i; } }
+        wTop=best; wLast=at; return at; }
+    // The kind of the place p is in, without its walls.
+    float sortOf(vec3 p) {
+        if (p.x*p.x+p.z*p.z<27.04f) return 8.f; float l=level(p); int n=int(l+.5f); vec3 q=vec3(p.x,p.y-90.f+30.f*l,p.z); if (n==4 && p.x>20.f && p.x<46.f && abs(p.z)<9.f) return 6.f;
+        wTop=1e9f; wLast=-1; int i=deepest(q,n,-1.f); if (i<0) return 9.f; return wMore[i].y; }
+    // Only the passages a place lies in are worked out, the deepest first: most places are in one. In a wall the field says no more than a metre.
     float room(vec3 p) {
-        wKind=9.f; float l=level(p); vec3 q=vec3(p.x,p.y-90.f+30.f*l,p.z); float d=-1e3f;
-        if (p.x>1.f) { int n=int(l+.5f); for (int i=wFirst[n-1]; i<wFirst[n]; ++i) d=bore(d,q,wBox[i],wMore[i]); if (n==4 && p.x>18.f && p.x<48.f) { float h=hole(q); if (h>d) { wKind=6.f; d=h; } } d=things(q,l,d); }
+        wKind=9.f; float l=level(p); vec3 q=vec3(p.x,p.y-90.f+30.f*l,p.z); float d=-1.f;
+        if (p.x>1.f) { int n=int(l+.5f); wTop=1e9f; wLast=-1; for (int k=0; k<4; ++k) { int i=deepest(q,n,d); if (i<0) break; d=bore(d,q,wBox[i],wMore[i]); } if (n==4 && p.x>18.f && p.x<48.f) { float h=hole(q); if (h>d) { wKind=6.f; d=h; } } d=things(q,l,d); }
         float r=well(p); if (r>d) { wKind=8.f; d=r; } return d; }
 )
 } // namespace genesis::world::deck
@@ -137,8 +147,10 @@ Look slabLook(float u,float y,float e,int s,float k,float px){
   if(e<.035) m.color*=.35; else if(t==1&&abs(abs(y-1.45-.4*dLuck(int(i),s,74))-.16)<.12&&e<.09) m.color*=.25; else if(t==3&&abs(y-1.66)<.13&&e<.09) m.color*=.25;
   if(t==3&&abs(y-2.95)<.14&&abs(x)<.18&&e>.08&&k!=4.){ vec2 g=vec2(x,y-2.95)/.06, c=floor(g+.5); float h=dLuck(int(c.x)+int(i)*7,int(c.y),75); g=abs(g-c)*.06; m.shine=(h>.85?RED:h>.7?vec3(.2,1.,.35):vec3(.85,.92,1.))*step(.45,h)*mark(max(g.x,g.y),.016,px)*1.2; }
   return m; }
+// Which passage p is in stands in wKind to wSeed: the last thing asked of the field was p itself (probe() in DeckLayer.h).
+vec4 gWay=vec4(0.), gWay2=vec4(0.);
 Look lookAt(vec3 p,vec3 n,float px){
-  float d=room(p+n*(.012+px*.3)); float k=wKind, u=wU, v=wV, w=wHalf, len=wLong, h=wHigh, l=level(p), y=p.y-90.+30.*l; bool ax=wAlong>.5; int s=int(wSeed); vec3 a=abs(n); bool top_=n.y>.7, under=n.y<-.7; float e=w-abs(v), en=min(u,len-u); Look m=steel(vec3(.15,.155,.17));
+  float k=wKind, u=wU, v=wV, w=wHalf, len=wLong, h=wHigh, l=level(p), y=p.y-90.+30.*l; bool ax=wAlong>.5; int s=int(wSeed); vec3 a=abs(n); bool top_=n.y>.7, under=n.y<-.7; float e=w-abs(v), en=min(u,len-u); Look m=steel(vec3(.15,.155,.17));
   if(k>7.5){                                                             // ---- the shaft
     float r=length(p.xz), t=atan(p.z,p.x), q=every(p.y,30.); if(r<1.4){ m.color=vec3(.22,.23,.25); float c=every(p.y-5.,7.5); m.shine=ICE*mark(abs(abs(c)-.66),.05,px)*2.6*step(r,1.2)+ICE*mark(max(abs(every(t*1.9098593,1.))*.52-.05,abs(abs(c)-2.2)-1.1),.02,px)*1.6*step(r,1.1); return m; }
     if(top_&&q>-.02&&q<.05){ m.color=vec3(.03); m.gloss=.5; vec2 g=abs(vec2(every(p.x,.12),every(p.z,.12))); m.color+=vec3(.05)*mark(min(g.x,g.y),.010,px); m.shine=ICE*mark(min(abs(r-2.72),r>2.5?abs(p.x-1.06):9.),.02,px)*1.1; return m; }
@@ -177,7 +189,8 @@ Look lookAt(vec3 p,vec3 n,float px){
   m.color=vec3(.20,.205,.19)*(.7+.6*dLuck(int(floor(p.x*.31)),int(floor(p.z*.31)),354))*(1.-.4*mark(abs(every(y,.4)),.008,px)); m.sheen=.18; if(k==4.) m.color*=.6; return m; }
 // Light of the lamps on a wall. s: whether shadows are asked for.
 vec3 lightAt(vec3 p,vec3 n,bool sh){
-  float d=room(p+n*(.03+gNear)); float k=wKind, u=wU, v=wV, w=wHalf, len=wLong, h=wHigh, l=level(p), y=p.y-90.+30.*l; bool ax=wAlong>.5; int s=int(wSeed); float a=sh?open(p,n):.8; vec3 q=p+n*(.03+gNear); vec3 U=ax?vec3(1.,0.,0.):vec3(0.,0.,1.), V=ax?vec3(0.,0.,1.):vec3(1.,0.,0.);
+  if(gTurn<1){ gWay=vec4(wKind,wU,wV,wHalf); gWay2=vec4(wLong,wHigh,wAlong,wSeed); }      // the shadows ask the field for other places before the second time
+  float k=gWay.x, u=gWay.y, v=gWay.z, w=gWay.w, len=gWay2.x, h=gWay2.y, l=level(p), y=p.y-90.+30.*l; bool ax=gWay2.z>.5; int s=int(gWay2.w); float a=sh?open(p,n):.8; vec3 q=p+n*(.03+gNear); vec3 U=ax?vec3(1.,0.,0.):vec3(0.,0.,1.), V=ax?vec3(0.,0.,1.):vec3(1.,0.,0.);
   gLit=vec3(0.); gTo=vec3(0.,1.,0.);
   if(k>8.5) return COOL*.3*a;
   // The lamp that counts, z from here and g metres off, and what stands before it: one ray for all kinds, so that the walls stand here once.
@@ -195,6 +208,6 @@ vec3 lightAt(vec3 p,vec3 n,bool sh){
   vec3 L=tone*a*(k==4.?.060:.12)*(1.+.4*n.y)+tone*.62*on*max(dot(n,z),0.)*o*3./(g*.55+2.2)*(wide?.8:1.);
   for(int i=0;i<2;i++){ float c=i==0?1.:-1., f=every(u-.6,4.8), t=floor((u-.6)/4.8+.5)*4., e=w-c*v, m=y-clamp(y,.7,h-.6); vec3 b=-U*f-vec3(0.,m,0.)+V*(c*e); float r=dot(b,b); L+=tone*.52*a*max(.25+.75*dot(n,b)/sqrt(max(r,.01)),0.)/(.7+r*.55)*alive(t,s*2+(c>0.?1:0),k); }      // the panels of light in the walls
   return L; }
-vec4 air(vec3 e){ float d=room(e); return wKind>7.5&&wKind<8.5?vec4(ICE*.045,130.):wKind==6.?vec4(vec3(.05,.065,.08),120.):wKind==4.?vec4(vec3(.035,.036,.036),60.):wKind==2.?vec4(vec3(.045,.042,.036),70.):vec4(COOL*.06,260.); }
+vec4 air(vec3 e){ float k=sortOf(e); return k>7.5&&k<8.5?vec4(ICE*.045,130.):k==6.?vec4(vec3(.05,.065,.08),120.):k==4.?vec4(vec3(.035,.036,.036),60.):k==2.?vec4(vec3(.045,.042,.036),70.):vec4(COOL*.06,260.); }
 )";
 } // namespace genesis::world

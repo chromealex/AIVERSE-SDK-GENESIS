@@ -144,8 +144,9 @@ public:
     const Mark& sun() const { return sun_; }
     double across() const { return dist_*2*kLens; }       // what fits into the height, kiloparsecs
 
-    void frame(gfx::Device& dev, int outW, int outH, double dt) {
-        seconds_+=dt; held_+=dt; if(homing_) home(dt); if(held_>4) yaw_+=spin*dt*std::min(1.,(held_-4)/3); const double vast=away() ? smooth(3,5,std::log2(std::max(far,1e-6))) : 0; round_=vast>0 ? round_+(held_>4 ? spin*dt : 0) : 0; const int w=std::max(16,int(outW*q_.scale)), h=std::max(16,int(outH*q_.scale)); targets(dev,w,h);
+    /// share: of the sides of the picture, for a card that is behind (Tempo.h); the last pass stretches it over the screen.
+    void frame(gfx::Device& dev, int outW, int outH, double dt, double share=1) {
+        seconds_+=dt; held_+=dt; if(homing_) home(dt); if(held_>4) yaw_+=spin*dt*std::min(1.,(held_-4)/3); const double vast=away() ? smooth(3,5,std::log2(std::max(far,1e-6))) : 0; round_=vast>0 ? round_+(held_>4 ? spin*dt : 0) : 0; const int w=std::max(16,int(outW*q_.scale*share)), h=std::max(16,int(outH*q_.scale*share)); targets(dev,w,h);
         const double tall=std::max(1.,.8*h/w); dist_=away() ? farGalaxy*closest_*tall : farGalaxy*closer_*(1+(tall-1)*(1-now.slide));      // the disc fits an upright screen too
         // The hand's own way round and the way of the film: the one goes over into the other on the way into the Galaxy.
         const double lead=std::clamp(now.lead,0.,1.), wide=system[4]+side_+round_*vast-yaw_, yaw=yaw_+(wide-std::round(wide/(2*planet::kPi))*2*planet::kPi)*lead, pitch=std::clamp(pitch_+(system[5]+tip_-pitch_)*lead,-1.55,1.55);
