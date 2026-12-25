@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><script>window.GENESIS_V='?v=20649f97ed';window.GENESIS_PAIR='?e=ef5bd7bb2e';window.GENESIS_PACKED=true</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GENESIS: макроматериалы</title>
+<html lang="ru"><head><script>window.GENESIS_V='?v=20649f97ed';window.GENESIS_PAIR='?e=d37377184f';window.GENESIS_PACKED=true</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GENESIS: макроматериалы</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b0d0e;color:#e9e6df;font:14px/1.4 system-ui,sans-serif;overflow:hidden}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
@@ -84,5 +84,5 @@ $("#c").oncontextmenu = e => e.preventDefault(); addEventListener("resize", wake
 (async () => { try { if (!gl) throw new Error("WebGL 2"); [lib, table] = await Promise.all([GenesisMacro.load("./"), get("ground.json").then(r => r.json())]);
   const list = $("#list"), css = c => `rgb(${c.map(v => Math.round(255 * Math.min(1, v * 1.25) ** (1 / 2.2)))})`; for (const g of Object.keys(T.g)) { const h = document.createElement("h2"); h.textContent = T.g[g]; list.append(h); for (const [name, m] of Object.entries(lib.materials)) if (m.group === g && table[m.patch]) { const b = document.createElement("button"), i = document.createElement("i"); b.dataset.m = name; i.style.background = `linear-gradient(135deg,${m.palette.map(css)})`; b.append(i, m.title[L]); b.onclick = () => show(name); list.append(b); } }
   await Promise.all([build(), show(Q.get("m") || "sand")]); wake(); } catch (e) { console.error(e); $("#say b").textContent = T.err + e.message; } })();
-</script><small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.85;text-shadow:0 0 2px #000,0 0 3px #000,0 1px 5px #000">25.12.2026 11:29 · 9cf937d · 9cf937d</small>
+</script><small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.85;text-shadow:0 0 2px #000,0 0 3px #000,0 1px 5px #000">25.12.2026 11:57 · 4cda0a5 · 4cda0a5</small>
 </body></html>

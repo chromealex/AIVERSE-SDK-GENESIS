@@ -1,3 +1,3 @@
-9cf937dad7a06ff259c6343ce8399f752f2dfec8
+4cda0a58d5c8d7591dbd6504e8326fbabceee37a
 engine f18acca31b44afee6354142a221785f30477a3be
-Sources: branch claude/project-thread-eqdhbs, f23cf0214 with one fix of examples/world/Giant.h.
+Sources: branch claude/project-thread-eqdhbs, f23cf0214 with two changes: Giant.h (clouds behind Verenitsa), Ground.h (packs of tiles off).
