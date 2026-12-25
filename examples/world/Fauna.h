@@ -54,7 +54,7 @@ public:
     };
     struct Ask { planet::Tile tile; double weight=0; };
     struct Found { int kind=-1; Vec dir; double distance=30, tilt=80; };
-    struct Near { int kind=0, count=0; double distance=0; Vec over; double lift=0; };     // over, lift: the middle of the herd, above the highest head
+    struct Near { int kind=0, count=0; double distance=0; Vec over; double lift=0; std::uint32_t id=0; };     // over, lift: the middle of the herd, above the highest head; id: the grown animal next to it
     using Height=std::function<bool(Vec,double&)>;               // of the loaded ground over the radius
 
     /// Metres: places and models are made ready from this height down, so that a herd stands there before it can be seen.
@@ -67,6 +67,8 @@ public:
         for (auto& k:kinds_) { if (!k.room.known) k.room=Room::guess(k.length,k.tall); for (auto& f:k.forms) if (f.own && !f.room.known) f.room=k.room; }
         hosts_=std::any_of(kinds_.begin(),kinds_.end(),[](const Kind& k) { return k.made && !k.rooted(); });
     }
+    /// What of stones and trunks stands within so many metres of a place and is higher than that (Layer::stands). Without it nobody goes round anything.
+    std::function<void(Vec, double, double, std::vector<Boulder>&)> boulders;
     /// How much light falls on a place, of a clear noon; without it nobody of the dark comes out.
     std::function<double(Vec)> light;
     bool any() const { return !kinds_.empty(); }
@@ -113,7 +115,16 @@ public:
     std::vector<int> present() const { std::vector<int> v; for (const auto* h:near_) for (int k:{h->kind,h->guests}) if (k>=0 && std::find(v.begin(),v.end(),k)==v.end()) v.push_back(k); return v; }
     std::vector<Near> herds() const {
         std::vector<Near> v; for (const auto* h:near_) for (int who:{h->kind,h->guests}) { if (who<0 || h->out==0 || (h->out<0 && kinds_[std::size_t(who)].dark)) continue; const Kind& k=kinds_[std::size_t(who)]; if (h->far>(k.rooted() ? k.spread*2 : 2600)) continue; double x=0, y=0, up=0, n=0; for (const auto& m:h->all) { if (m.kind!=who) continue; x+=m.x; y+=m.y; up=std::max(up,k.flies() && m.high>-1e29 ? m.high-h->base : m.lift); ++n; }
-            if (n>0) v.push_back({who,int(n),h->far,at(*h,x/n,y/n),h->base+up+k.tall*1.15}); } return v;
+            if (n>0) { std::uint32_t id=0; double best=1e30; for (const auto& m:h->all) if (m.kind==who && modelOf(m)>=0) if (const double d=std::hypot(m.x-x/n,m.y-y/n)+(m.own.calf ? 1e6 : 0);d<best) { best=d; id=m.id; }
+                v.push_back({who,int(n),h->far,at(*h,x/n,y/n),h->base+up+k.tall*1.15,id}); } } return v;
+    }
+
+    /// One animal in sight by its number: its kind, its look (Kind::forms, -1: none), what it does, a calf or not, how many of its kind are with it.
+    struct About { int kind=-1, form=-1, count=0; Deed act=Deed::Stand; bool calf=false; double size=1; };
+    About about(std::uint32_t id) const {
+        for (const auto* h:near_) for (const auto& m:h->all) if (m.id==id) {
+            About a{m.kind,m.form,0,m.act,m.own.calf,m.size}; for (const auto& o:h->all) a.count+=o.kind==m.kind; return a; }
+        return {};
     }
 
     /// Tiles the workers still have to look at.
@@ -150,7 +161,7 @@ public:
 
 private:
     struct One { std::uint32_t id=0; int kind=0, form=-1; double x=0, y=0, yaw=0, toX=0, toY=0, phase=0, left=0, blend=1, beat=1, lift=0, round=30, high=-1e30, climb=0, over=0, pass=0; float size=1, tint=1; Deed was=Deed::Stand, act=Deed::Stand; Habits::Own own; };
-    struct Flock { bool awake=false, tight=false; Habits::Band bands[2]; bool hangs=false, small=false; Vec over; double calm=0; int kind=0, guests=-1; Vec dir, e, n; double base=0, room=1, reach=130, face=0, goalX=0, goalY=0, wait=30, far=0, owed=0, low=0, top=0, wide=1, out=-1; std::uint32_t dice=1, turn=0; std::vector<One> all; std::vector<Stand> others; double extent=1e4;
+    struct Flock { bool awake=false, tight=false; Habits::Band bands[2]; bool hangs=false, small=false; Vec over; double calm=0; int kind=0, guests=-1; Vec dir, e, n; double base=0, room=1, reach=130, face=0, goalX=0, goalY=0, wait=30, far=0, owed=0, low=0, top=0, wide=1, out=-1; std::uint32_t dice=1, turn=0; std::vector<One> all; std::vector<Stand> others; double extent=1e4; Rocks rocks; mutable std::vector<Rocks::One> seen; std::uint64_t laid=0;
         double roll() { dice^=dice<<13; dice^=dice>>17; dice^=dice<<5; return double(dice>>8)/16777216.0; } };
     struct Host { Vec place; bool set=false; std::unique_ptr<Flock> flock; };
     struct Cell { Site site; bool here=false; std::uint64_t seen=0; std::unique_ptr<Flock> flocks[3]; };
@@ -384,20 +395,27 @@ private:
     const Room& roomOf(const One& m) const { const Kind& k=kinds_[std::size_t(m.kind)]; return m.form>=0 && k.forms[std::size_t(m.form)].own ? k.forms[std::size_t(m.form)].room : k.room; }
     /// Who stands about of the other herds and groves, as this one sees them.
     void neighbours(Flock& h) const {
-        h.others.clear(); if (h.far>kNear) return; double wide=0; for (const One& m:h.all) wide=std::max(wide,std::hypot(m.x,m.y)+roomOf(m).swung.around); h.extent=wide+20;
+        h.others.clear(); if (h.far>kNear) return; double wide=0; for (const One& m:h.all) wide=std::max(wide,std::sqrt(m.x*m.x+m.y*m.y)+roomOf(m).swung.around); h.extent=wide+20;
         for (const Flock* g:near_) { if (g==&h || g->all.empty()) continue; const Kind& k=kinds_[std::size_t(g->kind)]; if (k.flies() || g->out==0) continue; const Vec d=g->dir-h.dir; const double x=planet::dot(d,h.e)*radius_, y=planet::dot(d,h.n)*radius_; if (std::hypot(x,y)>wide+(k.rooted() ? k.spread+30 : g->extent)) continue;
-            for (const One& m:g->all) { const Room& r=roomOf(m); if (k.rooted() && (!r.known || r.open)) continue; Stand s{x+m.x,y+m.y,m.yaw,double(m.size),Habits::swings(m.act) || (Habits::swings(m.was) && m.blend<1) ? &r.swung : &r.calm}; if (std::hypot(s.x,s.y)<wide+s.row->around*s.size+8) h.others.push_back(s); } }
+            for (const One& m:g->all) {      // of the hundreds around only the few beside the herd are looked at closer
+                const double px=x+m.x, py=y+m.y, far=px*px+py*py; const Room& r=roomOf(m); const double most=wide+std::max(r.calm.around,r.swung.around)*double(m.size)+8; if (far>=most*most || (k.rooted() && (!r.known || r.open))) continue;
+                const Stand s{px,py,m.yaw,double(m.size),Habits::swings(m.act) || (Habits::swings(m.was) && m.blend<1) ? &r.swung : &r.calm}; const double least=wide+s.row->around*s.size+8; if (far<least*least) h.others.push_back(s); } }
     }
     /// Herds on the ground: Habits.h says what they do, this what each can and where the ground lets them go.
-    void live(Flock& h, double dt, const Height& height) { neighbours(h);
+    /// The stones and trunks round a herd, asked for anew three times a second: they come and go with the eye.
+    void around(Flock& h) {
+        if (!boulders || h.far>kNear) { h.rocks.clear(); return; } if (h.laid && frame_<h.laid+10) return; h.laid=frame_; double low=1e9; for (const One& m:h.all) low=std::min(low,Habits::step(kinds_[std::size_t(m.kind)].tall)*m.size);
+        found_.clear(); boulders(h.dir*(radius_+h.base),h.extent+15,low,found_); std::vector<Rocks::One> all; all.reserve(found_.size()); for (const auto& q:found_) { const Vec d=planet::normalize(q.at)-h.dir; all.push_back({planet::dot(d,h.e)*radius_,planet::dot(d,h.n)*radius_,q.round,q.tall}); } h.rocks.lay(std::move(all));
+    }
+    void live(Flock& h, double dt, const Height& height) { neighbours(h); around(h);
         const auto ways=[&](const One& m) { const Kind& k=kinds_[std::size_t(m.kind)]; const Kind::Form* f=m.form>=0 && k.forms[std::size_t(m.form)].own ? &k.forms[std::size_t(m.form)] : nullptr;
-            return f ? Habits::Ways{f->speed,f->run,f->stride,f->runStride>0 ? f->runStride : f->stride,k.length,k.hunts,f->lies,k.folk,&f->room} : Habits::Ways{k.speed,k.run,k.stride,k.runStride>0 ? k.runStride : k.stride,k.length,k.hunts,k.lies,k.folk,&k.room}; };
+            return f ? Habits::Ways{f->speed,f->run,f->stride,f->runStride>0 ? f->runStride : f->stride,k.length,k.hunts,f->lies,k.folk,&f->room,k.tall} : Habits::Ways{k.speed,k.run,k.stride,k.runStride>0 ? k.runStride : k.stride,k.length,k.hunts,k.lies,k.folk,&k.room,k.tall}; };
         const auto dry=[&](double x0, double y0, double x, double y) { double a, b, c; if (!height(at(h,x0,y0),a) || !height(at(h,(x0+x)/2,(y0+y)/2),b) || !height(at(h,x,y),c)) return false; const double l=std::max(1.,std::hypot(x-x0,y-y0)); return std::min(b,c)>shore+.3 && std::fabs(b-a)<.3*l && std::fabs(c-b)<.3*l; };
         Habits::live(h,dt,ways,dry,light ? light(h.dir) : .5);
     }
 
     double radius_=1; Vec look_; std::uint32_t seed_=0, ids_=0x10000; int level_=2; std::uint64_t frame_=1;
-    std::vector<Kind> kinds_; std::unordered_map<std::uint64_t,Cell> cells_; std::unordered_map<std::uint64_t,Few> few_; std::vector<Flock*> near_; std::vector<Ask> asks_; std::vector<Beast> out_; Seek seek_; std::vector<Host> host_; Host wing_; bool hosts_=false;
+    std::vector<Kind> kinds_; std::unordered_map<std::uint64_t,Cell> cells_; std::unordered_map<std::uint64_t,Few> few_; std::vector<Flock*> near_; std::vector<Ask> asks_; std::vector<Beast> out_; std::vector<Boulder> found_; Seek seek_; std::vector<Host> host_; Host wing_; bool hosts_=false;
 };
 
 } // namespace genesis::world
