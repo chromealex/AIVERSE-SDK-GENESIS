@@ -24,6 +24,8 @@ public:
         up_={b.site.dir.x,b.site.dir.y,b.site.dir.z}; up_=normalize(up_); east_=normalize(cross({0,1,0},up_)); north_=cross(up_,east_);
         for (const auto& p:b.plots) if (p.built<=year) { const double q=half(p.kind); beds_.push_back({p.x,p.z,q,0,p.kind}); reach_=std::max(reach_,std::hypot(p.x,p.z)+q+kEdge); }
         for (auto& q:beds_) { double sum=0; for (int a=0;a<8;++a) sum+=land_->height(at(q.x+q.r*.6*std::cos(a*kPi/4),q.z+q.r*.6*std::sin(a*kPi/4)),6); q.level=sum/8; }
+        // What stands close round a great dome stands on its terrace, at most a step higher or lower: else one bed cuts into the next on a slope.
+        for (auto& q:beds_) if (q.kind!=Kind::Dome && q.kind!=Kind::LandingPad && q.kind!=Kind::OreMine) for (const auto& d:beds_) if (d.kind==Kind::Dome && std::hypot(d.x-q.x,d.z-q.z)<d.r+q.r+6) q.level=std::clamp(q.level,d.level-.5,d.level+.5);
         for (const auto& w:b.ways) if (w.built<=year && !w.tunnel) { ways_.push_back({w.a.x,w.a.z,w.b.x,w.b.z}); reach_=std::max({reach_,std::hypot(w.a.x,w.a.z)+30,std::hypot(w.b.x,w.b.z)+30}); }
     }
     const Surface* under() const override { return land_.get(); }
