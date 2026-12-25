@@ -138,7 +138,7 @@ window.GenesisAlien = async o => {
   // ---- on the picture: a button for everybody who lives here
   /// Who lives on a world: the three of LIFE, then those the scene itself makes from the numbers of the planet (`made` in its list): there are hundreds, so the few telling ones (`main`).
   /// Those LIFE already names are not said twice.
-  const folk = w => [...(LIFE[w.id] ? LIFE[w.id].beasts : []), ...(at && at.world === w && at.view.fauna ? at.view.fauna.kinds.filter(k => k.made && (k.main || k.at)).map(k => { if (k.at) homes[k.file] = k.at.map(place); return [k.file, k.name, Math.max(k.tall, k.length), k.line]; }).filter(k => !(LIFE[w.id] && LIFE[w.id].beasts.some(b => b[0] === k[0]))) : [])];
+  const folk = w => [...(LIFE[w.id] ? LIFE[w.id].beasts : []), ...(at && at.world === w && at.view.fauna ? at.view.fauna.kinds.filter((k, i, l) => k.made && (k.main || k.at || !l.some(q => q.made && q.main))).map(k => { if (k.at) homes[k.file] = k.at.map(place); return [k.file, k.name, Math.max(k.tall, k.length), k.line]; }).filter(k => !(LIFE[w.id] && LIFE[w.id].beasts.some(b => b[0] === k[0]))) : [])];
   let at = null, run = 0, chosen = null, open = false, sunk = false; const spots = () => at && at.spots.querySelector('div:not(.clock)');
   /// The row over the picture names the creatures of LIFE; a dozen and a half more would hide the planet, so they wait behind one button and stand in the panel.
   function buttons() {

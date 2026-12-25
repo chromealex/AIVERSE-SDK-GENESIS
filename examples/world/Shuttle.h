@@ -61,13 +61,14 @@ GENESIS_LEVEL(ShuttleField,kShuttleGlsl,
         float d=y-8.2f; if (y<9.6f) { d=max(x+2.3f,-10.7f-x)>2.f?max(x+2.3f,-10.7f-x)-.3f:head(x,y,z); d=min(d,hull(x,y,z)); if (up) d=min(d,legs(x,y,z)); }
         // The fin: a frame round thinner sheets, two spars, a groove along its leading edge; under it its foot with three vents.
         float k=fin(x,y); float t=.34f-.008f*(y-7.7f); float a=abs(4.30f+(y-21.17f)*.3444f-x)*.945f-.13f; a=min(a,abs(x-6.63f)-.10f); float f=max(k,z-t+.04f); f=min(f,max(max(k,min(-k-.34f,a)),z-t)); f=max(f,-max(z-.10f,-.819f*(x+5.8f)+.574f*(y-10.1f)<-.739f*(x+5.8f)-.674f*(y-10.1f)?.3f:-k-.22f)); d=min(d,f);
-        if (y<11.f) { float o=max(max(3.5f-x+max(y-8.3f,0.f)*.9f,x-9.2f),max(y-9.55f,7.2f-y)); d=min(d,max(o,(z-.86f+.20f*(y-7.4f))*.98f)); d=min(d,max(max(abs(every(x-.28f,.86f))-.09f,abs(x-5.5f)-1.35f),max((z-1.35f+.42f*(y-7.2f))*.92f,max(y-9.1f,7.2f-y)))); }
+        if (y<11.f) { float o=max(max(max(3.5f-x,(3.5f-x+(y-8.3f)*.9f)*.743f),x-9.2f),max(y-9.55f,7.2f-y)); d=min(d,max(o,(z-.86f+.20f*(y-7.4f))*.98f)); d=min(d,max(max(abs(every(x-.28f,.86f))-.09f,abs(x-5.5f)-1.35f),max((z-1.35f+.42f*(y-7.2f))*.92f,max(y-9.1f,7.2f-y)))); }
         // The wings, in axes that turn with them: u out and v up from the barrel. First the root, r along it and n off it, then the sheet beyond the knee.
         float u=c*(z-5.1f)-s*(y-3.4f); float v=c*(y-3.4f)+s*(z-5.1f); float r=.574f*u+.819f*v; float n=.819f*u-.574f*v;
         if (r<6.5f) {
             float w=max(max(abs(n)-.27f,abs(x-3.42f)-4.42f),max(.75f-r,r-3.f)); w=min(w,max(max(abs(n)-.36f,max(.75f-r,r-2.5f)),min(abs(x-1.44f)-.22f,min(abs(x-5.7f)-.22f,abs(x-7.06f)-.22f)))); w=min(w,max(len(u-1.665f,v-2.375f)-.33f,abs(x-3.42f)-4.35f));
             w=min(w,max(ball(x+.26f,r-1.78f,n-.12f)-.92f,abs(n-.12f)-.60f));                                                                                        // the drum of the guns
             float g=up?r:.9f-x; float h=up?x+1.05f:r-1.25f; float i=abs(n-.42f)-.20f; w=min(w,max(len(i,h)-.065f,abs(g-3.4f)-1.9f)); w=min(w,max(len(i,h)-.135f,abs(g-2.1f)-1.0f)); w=min(w,max(len(i,h)-.10f,abs(g-5.05f)-.25f)); w=min(w,brick(g-1.95f,h,n-.40f,.42f,.17f,.31f)); d=min(d,w); }
+        else d=min(d,r-5.35f);      // the end of its gun
         float o=.990f*(v-2.375f)-.139f*(u-1.665f); float m=abs(.990f*(u-1.665f)+.139f*(v-2.375f)); k=wing(x,o); t=.30f-.005f*o; f=max(k,m-t+.035f); f=min(f,max(max(k,min(-k-.30f,min(abs(x-4.f)-.09f,min(abs(o-9.8f)-.16f,abs(o-11.6f)-.14f)))),m-t)); f=max(f,-max(m-.09f,(x+.94f-.289f*o)*.961f-.20f));
         return min(d,f); }
     float shuttle(vec3 p) { return lambda(p,1.f,0.f,1.f); }

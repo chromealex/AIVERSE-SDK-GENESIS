@@ -12,6 +12,7 @@
 //   6. the files in the list of the plugin (CMakeLists.txt); no folders under src: the packer of the engine takes none.
 // The caller gives the kind its part of the globe, warmth, woods and coat, and draws the body anew when it is too like another.
 // For the water: Waters.h, where new forms go to the end of Form and new kinds behind those of all parts.
+#include "Rollers.h"
 #include "Shelled.h"
 #include "Spiny.h"
 #include "Woolly.h"
@@ -19,5 +20,5 @@
 
 namespace aiverse::genesis::bestiary {
 struct BuildRow { Build build; void (*offers)(const Ground&, creature::Dice&, const Give&); };
-inline constexpr BuildRow kBuilds[]{{Build::shelled,builds::shelled},{Build::spiny,builds::spiny},{Build::woolly,builds::woolly}};
+inline constexpr BuildRow kBuilds[]{{Build::shelled,builds::shelled},{Build::spiny,builds::spiny},{Build::woolly,builds::woolly},{Build::hoop,builds::hoop},{Build::tumbler,builds::tumbler},{Build::rider,builds::rider}};
 } // namespace aiverse::genesis::bestiary

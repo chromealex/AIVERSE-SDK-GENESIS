@@ -18,6 +18,7 @@
 #include "Moves.h"
 #include "Guard.h"
 #include "Pelt.h"
+#include "Rolling.h"
 #include "Tail.h"
 #include "Tread.h"
 #include "Trample.h"
@@ -124,7 +125,7 @@ public:
     double speed(int kind) const { return kinds_[std::size_t(kind)]->speed; }
     double stride(int kind) const { return kinds_[std::size_t(kind)]->stride; }
     /// The run made for it (Moves.h): metres a second, 0 when it has none, and metres in one cycle.
-    double runs(int kind) const { const auto& v=kinds_[std::size_t(kind)]->moves; return v.clip<0 ? 0 : v.speed; }
+    double runs(int kind) const { const auto& k=*kinds_[std::size_t(kind)]; const auto& v=k.moves; return k.as==Rolling::As::Hoop ? Rolling::kPush : k.as==Rolling::As::Rider ? k.speed*2.2 : v.clip<0 ? 0 : v.speed; }
     double runStride(int kind) const { const auto& v=kinds_[std::size_t(kind)]->moves; return v.clip<0 ? stride(kind) : v.stride; }
     bool guards(int kind) const { return kinds_[std::size_t(kind)]->guard.any(); }
     bool mouthed(int kind) const { return kinds_[std::size_t(kind)]->jaw.node>=0; }
@@ -277,7 +278,8 @@ private:
         gfx::BufferHandle vb, ib, farVb, farIb; gfx::TextureHandle tex[3], small[3];      // the fine part comes and goes, the light one stays while anybody is near
         bool light=false, close=false; double unseen=0, asked=0;
         int finest() const { return vb.valid() ? 0 : kFine; }
-        Level levels[kCopies]; Tread::Rig rig; Moves moves; Guard guard; std::vector<int> neck, nose, tail, ears; Tail swing; std::vector<std::vector<int>> stalks; float3 across{0,0,1}; int head=-1, walk=-1, fly=-1, glide=-1, idle=-1, work=-1;
+        Level levels[kCopies]; Tread::Rig rig; Moves moves; Guard guard; std::vector<int> neck, nose, tail, ears; Tail swing; std::vector<std::vector<int>> stalks; float3 across{0,0,1}; int head=-1, walk=-1, fly=-1, glide=-1, idle=-1, work=-1, curl=-1;
+        Rolling::As as=Rolling::As::None; std::vector<int> wheels; double wheel=0, base=0;      // bones that turn as it rolls, metres from their middle to the ground, half the way between the first and the last of them
         std::vector<mat4> beats[kDeeds][kBeats];     // bones of the smallest copy, made once for every deed
         bool dressed() const { return small[0].valid() && small[1].valid() && small[2].valid(); }
         Hide hide; bool combed=false;      // combed: the colours of the skin hold which way its coat lies
@@ -384,7 +386,9 @@ private:
             Tread::leg(m,i,k.rig);
             if (const auto& s=m.nodes[std::size_t(i)].name; s.rfind("stalk",0)==0) { const auto n=std::size_t(std::atoi(s.c_str()+5)); if (n<32) { if (k.stalks.size()<=n) k.stalks.resize(n+1); k.stalks[n].push_back(i); } }
         }
-        for (int i=0;i<int(m.clips.size());++i) { const auto& n=m.clips[std::size_t(i)].name; if (n=="Walk") k.walk=i; if (n=="Fly") k.fly=i; if (n=="Glide") k.glide=i; if (n=="Idle") k.idle=i; if (n=="Work") k.work=i; }
+        for (int i=0;i<int(m.clips.size());++i) { const auto& n=m.clips[std::size_t(i)].name; if (n=="Walk") k.walk=i; if (n=="Fly") k.fly=i; if (n=="Glide") k.glide=i; if (n=="Idle") k.idle=i; if (n=="Work") k.work=i; if (n=="Curl") k.curl=i; }
+        for (int i=0;i<int(m.nodes.size());++i) if (const auto& n=m.nodes[std::size_t(i)].name;n=="hub" || starts(n,"wheel")) { k.wheels.push_back(i); k.as=n!="hub" ? Rolling::As::Rider : k.curl>=0 ? Rolling::As::Hoop : Rolling::As::Ball; }
+        if (k.as!=Rolling::As::None) { std::vector<mat4> w=world; if (k.as==Rolling::As::Hoop) { Pose p=k.rest; aiverse::render::sampleClip(m.clips[std::size_t(k.curl)],m.clips[std::size_t(k.curl)].duration*.5f,p); aiverse::render::worldMatrices(m,p,w); } k.wheel=w[std::size_t(k.wheels[0])].at(1,3); for (int n:k.wheels) k.base=std::max(k.base,std::fabs(double(at(n).z))); }
         if (!k.tail.empty()) {      // it swings to the sides, whichever way it points: about the axis across it, never about its own length
             const float3 way=at(k.tail.back())-at(m.nodes[std::size_t(k.tail[0])].parent>=0 && k.tail.size()<2 ? m.nodes[std::size_t(k.tail[0])].parent : k.tail[0]);
             if (const auto s=Tail::across({way.x,way.y,way.z});s.any) { k.across={float(s.axis[0]),float(s.axis[1]),float(s.axis[2])}; k.swing.heavy=s.level; } k.swing.length=double(aiverse::render::length(way))*double(k.tail.size()+1)/double(k.tail.size()); }
@@ -398,7 +402,7 @@ private:
         k.top=hi.y; k.length=hi.z-lo.z; k.reach=.5*double(aiverse::render::length(hi-lo));
         const auto skin=[&](const auto& take) {
             for (const auto& p:m.meshes[0].primitives) for (std::uint32_t v=p.firstVertex;v<p.firstVertex+p.vertexCount;++v) for (int j=0;j<4;++j) if (const auto& x=m.vertices[v];x.weights[j]) take(x.pos,x.joints[j],x.weights[j]/255.); };
-        Tread::measure(m,k.rest,k.walk>=0 ? &m.clips[std::size_t(k.walk)] : nullptr,speed,k.top,skin,k.rig); k.moves=Moves::make(m,k.rest,k.own,k.rig,k.walk,speed,skin); k.guard=Guard::find(m,k.rest);
+        Tread::measure(m,k.rest,k.walk>=0 ? &m.clips[std::size_t(k.walk)] : nullptr,speed,k.top,skin,k.rig); if (k.as==Rolling::As::None) { k.moves=Moves::make(m,k.rest,k.own,k.rig,k.walk,speed,skin); k.guard=Guard::find(m,k.rest); }
         // How far the neck bends for the muzzle to touch the grass. A trunk does the work instead of a neck.
         if (k.head>=0 && !k.neck.empty() && k.nose.empty() && muzzle.z>-1e8f) {
             const float3 off=muzzle-at(k.head); float a=0, b=2.2f;
@@ -416,16 +420,16 @@ private:
 
     void measure(Kind& k) const {
         const auto& m=*k.model; const std::size_t level=std::min<std::size_t>(kFine,m.meshes.size()-1); const auto& skin=m.skins[0]; std::vector<std::array<float,2>> calm, swung; std::vector<mat4> world; std::vector<mat4> bones(skin.joints.size()); Pose p; Room r; r.low=1e9f; r.high=-1e9f;
-        const bool rooted=k.walk<0 && k.fly<0 && k.glide<0, flies=k.fly>=0 || k.glide>=0; const float tallest=rooted ? std::max(3.f,float(k.top)*.3f) : 1e9f;      // under a crown one walks
+        const bool rooted=k.walk<0 && k.fly<0 && k.glide<0 && k.wheels.empty(), flies=k.fly>=0 || k.glide>=0; const float tallest=rooted ? std::max(3.f,float(k.top)*.3f) : 1e9f;      // under a crown one walks
         const auto pose=[&](Deed d, float t, double phase, float gape, float butts, bool wide) {
             Beast b; b.phase=phase; b.butts=butts; b.id=std::uint32_t(t*7); act(k,b,d,t,p); if (gape>0) gapes(k,gape,p); aiverse::render::worldMatrices(m,p,world); for (std::size_t j=0;j<bones.size();++j) bones[j]=aiverse::render::modelSkinJointMatrix(skin,j,world);
             for (const auto& q:m.meshes[level].primitives) for (std::uint32_t v=q.firstVertex;v<q.firstVertex+q.vertexCount;++v) { const auto& x=m.vertices[v]; float3 a{0,0,0}; for (int i=0;i<4;++i) if (x.weights[i]) a=a+bones[x.joints[i]].transformPoint(x.pos)*(x.weights[i]/255.f); if (a.y>tallest) continue;
                 if (d==Deed::Spar) { r.fore=std::max(r.fore,a.z); if (butts>.99f) r.butt=std::max(r.butt,a.z); } (wide ? swung : calm).push_back({a.x,a.z}); if (flies) { r.low=std::min(r.low,a.y); r.high=std::max(r.high,a.y); } } };
         if (flies) for (int i=0;i<6;++i) { if (k.fly>=0) pose(Deed::Fly,m.clips[std::size_t(k.fly)].duration*i/6.f,0,0,1,false); if (k.glide>=0) pose(Deed::Glide,float(i),0,0,1,false); }
-        else if (rooted) pose(Deed::Stand,0,0,0,1,false);
+        else if (rooted || k.as==Rolling::As::Ball) pose(Deed::Stand,0,0,0,1,false);
         else { for (int i=0;i<4;++i) { pose(Deed::Walk,float(i),i*.25,0,1,false); pose(Deed::Graze,float(i)*1.7f,0,0,1,false); pose(Deed::Alert,float(i)*1.4f,0,1,1,false); pose(Deed::Shake,.33f*float(i)/4,0,0,1,false); pose(Deed::Look,float(i)*6.8f,0,0,1,true); pose(Deed::Groom,float(i)*1.3f,0,0,1,true); }
             if (k.moves.lies()) for (int i=0;i<3;++i) pose(Deed::Lie,float(i)*3,0,0,1,false); if (k.guard.any()) pose(Deed::Guard,0,0,0,1,false); if (k.moves.clip>=0) for (int i=0;i<4;++i) pose(Deed::Run,float(i),i*.25,0,1,false); for (int i=0;i<8;++i) for (float u:{0.f,.5f,1.f}) pose(Deed::Spar,float(i)*.31f,0,u>.9f ? .4f : 1.f,u,false); }
-        Room::lay(r.calm,calm); swung.insert(swung.end(),calm.begin(),calm.end()); Room::lay(r.swung,swung); r.open=!k.stalks.empty(); r.known=true; k.room=r;
+        Room::lay(r.calm,calm); swung.insert(swung.end(),calm.begin(),calm.end()); Room::lay(r.swung,swung); r.open=!k.stalks.empty(); r.wheel=float(k.wheel); r.known=true; k.room=r;
     }
 
     /// Turns a bone about an axis of the model as it stands at rest.
@@ -440,8 +444,9 @@ private:
     static bool low(Deed d) { return d==Deed::Lie || d==Deed::Guard; }
     /// The body in one deed, `t` seconds of its own life.
     void act(const Kind& k, const Beast& b, Deed d, float t, Pose& p) const {
-        const auto& m=*k.model; p=k.rest; const bool steps=strides(d), lies=low(d) && k.moves.lies(); if (lies) p=k.moves.down; const int clip=d==Deed::Run && k.moves.clip>=0 ? k.moves.clip : steps ? k.walk : d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : lies ? -1 : d==Deed::Work && k.work>=0 ? k.work : k.idle;
+        const auto& m=*k.model; p=k.rest; if (k.as==Rolling::As::Hoop && d==Deed::Run) { curls(k,b,1,p); return; } const bool steps=strides(d), lies=low(d) && k.moves.lies(); if (lies) p=k.moves.down; const int clip=d==Deed::Run && k.moves.clip>=0 ? k.moves.clip : steps ? k.walk : d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : lies ? -1 : d==Deed::Work && k.work>=0 ? k.work : k.idle;
         if (clip>=0) { const auto& c=m.clips[std::size_t(clip)]; const double ph=steps ? b.phase : t/std::max(.05,double(c.duration))+b.id*.37; aiverse::render::sampleClip(c,float((ph-std::floor(ph))*double(c.duration)),p); }
+        if (k.as==Rolling::As::Ball || k.as==Rolling::As::Rider) curls(k,b,b.curl,p); if (k.as==Rolling::As::Ball) return;
         const float s=float(b.id%97)*.61f, slow=std::sin(t*.37f+s), quick=std::sin(t*2.3f+s);
         if (d==Deed::Graze && k.bend>0) { stoop(k,p,k.bend+.03f*quick); for (int n:k.neck) turn(k,p,n,yaw(.09f*slow)); }
         // On the go it does not reach quite down, and never bends as far as for one tuft.
@@ -462,6 +467,11 @@ private:
         // An ear now and then.
         for (std::size_t i=0;i<k.ears.size();++i) { const float w=std::max(0.f,std::sin(t*.7f+s*3+float(i)*2.1f)-.86f)*7; turn(k,p,k.ears[i],yaw((i%2 ? -.3f : .3f)*w*std::sin(t*14.f))); }
     }
+    /// The body as it rolls (Rolling.h): closed as far as `curl` says, its wheels turned by the way it has come.
+    static void curls(const Kind& k, const Beast& b, float share, Pose& p) {
+        if (k.curl>=0 && b.curl>0 && share>0) { const auto& c=k.model->clips[std::size_t(k.curl)]; Pose q=k.rest; aiverse::render::sampleClip(c,(k.as==Rolling::As::Hoop ? b.curl : 1.f)*c.duration*.5f,q); if (k.as==Rolling::As::Hoop) p=q; else for (const auto& l:k.rig.legs) for (int n:{l.a,l.b,l.c,l.foot}) p[std::size_t(n)].r=aiverse::render::nlerp(p[std::size_t(n)].r,q[std::size_t(n)].r,share); }
+        for (int n:k.wheels) turn(k,p,n,pitch(float(Rolling::turn(k.wheel,b.rolled))));
+    }
     /// The lower jaw goes down and the skull a little up, as in everybody who roars.
     static void gapes(const Kind& k, float open, Pose& p) {
         if (k.jaw.node<0 || k.head<0) return; turn(k,p,k.head,pitch(-.22f*k.jaw.wide*open)); turn(k,p,k.jaw.node,pitch(k.jaw.wide*open));
@@ -474,7 +484,7 @@ private:
         if (b.flies) { p.height=b.high-b.lift; p.slope=p.lean=0; p.dir=b.dir; p.heading=b.heading; p.asked=f.seconds; return p; }
         const bool tiny=p.on && p.level==kCopies-1; const double most=tiny ? .5 : .01;       // far away a step is less than a pixel
         if (length(b.dir-p.dir)*f.radius<most && std::fabs(p.heading-b.heading)<most && f.seconds-p.asked<(tiny ? 1.5 : .5)) return p;
-        const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading); const double half=kinds_[std::size_t(b.kind)]->length*b.size*.28;
+        const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading); const Kind& own=*kinds_[std::size_t(b.kind)]; const double half=(own.as==Rolling::As::Rider ? own.base : own.as==Rolling::As::Ball || b.curl>.5f ? own.wheel*.35 : own.length*.28)*b.size;
         double front=0, back=0; const auto under=[&](Vec d, double& h) { return (drawn_ && drawn_(normalize(d),h,nullptr)) || height_(f.body,normalize(d),h); };
         const bool a=under(b.dir+way*(half/f.radius),front), c=under(b.dir-way*(half/f.radius),back);
         // What stands on one foot is asked about on all four sides, or it hangs over a slope that falls to its side.
@@ -485,10 +495,10 @@ private:
         p.dir=b.dir; p.heading=b.heading; p.asked=f.seconds; return p;
     }
     const std::vector<mat4>& beat(Kind& k, const Beast& b, float t) {
-        const Deed d=b.blend<.5f ? b.was : b.act; const int clip=d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : d==Deed::Work ? k.work : -1;
-        const double ph=strides(d) ? b.phase : clip>=0 ? t/std::max(.05,double(k.model->clips[std::size_t(clip)].duration))+b.id*.37 : b.id*.0625; const int i=std::min(kBeats-1,int((ph-std::floor(ph))*kBeats));
+        Deed d=b.blend<.5f ? b.was : b.act; const bool wheel=k.as==Rolling::As::Ball || (k.as==Rolling::As::Hoop && d==Deed::Run && b.curl>.5f); if (k.as!=Rolling::As::None && d==Deed::Run && !wheel) d=k.as==Rolling::As::Hoop ? Deed::Stand : Deed::Walk; const int clip=d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : d==Deed::Work ? k.work : -1;
+        const double ph=wheel ? b.rolled/Rolling::round(k.wheel) : strides(d) ? b.phase : clip>=0 ? t/std::max(.05,double(k.model->clips[std::size_t(clip)].duration))+b.id*.37 : b.id*.0625; const int i=std::min(kBeats-1,int((ph-std::floor(ph))*kBeats));
         auto& out=k.beats[int(d)][i]; if (!out.empty()) return out;
-        Beast q; q.id=std::uint32_t(i); q.phase=(i+.5)/kBeats; const float at=clip>=0 ? float(((i+.5)/kBeats-std::fmod(i*.37,1.0)+1)*double(k.model->clips[std::size_t(clip)].duration)) : float(i)*1.7f;
+        Beast q; q.id=std::uint32_t(i); q.phase=(i+.5)/kBeats; q.curl=wheel ? 1.f : 0.f; q.rolled=wheel ? q.phase*Rolling::round(k.wheel) : q.phase*k.stride; const float at=clip>=0 ? float(((i+.5)/kBeats-std::fmod(i*.37,1.0)+1)*double(k.model->clips[std::size_t(clip)].duration)) : float(i)*1.7f;
         act(k,q,d,at,then_); std::vector<mat4> w; aiverse::render::worldMatrices(*k.model,then_,w);
         const auto& skin=k.model->skins[0]; for (std::size_t j=0;j<skin.joints.size();++j) out.push_back(aiverse::render::modelSkinJointMatrix(skin,j,w)); return out;
     }
@@ -532,7 +542,7 @@ private:
         Place& p=place(b,f); const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading); const double size=b.size;
         // The trunk lies along the slope, the legs stand on what is under each of them.
         Tread::Body body{b.dir,cross(b.dir,way),way,f.radius,size,p.height+b.lift,p.slope,p.lean}; Tread::Axes ax=Tread::axes(body);
-        if ((level<kFine || near(k,b,p,f)) && k.rig.any() && b.lift<=0 && b.act!=Deed::Fly && b.act!=Deed::Glide) {
+        if ((level<kFine || near(k,b,p,f)) && k.rig.any() && k.as!=Rolling::As::Rider && !(k.as==Rolling::As::Hoop && (is==Deed::Run || had==Deed::Run)) && b.lift<=0 && b.act!=Deed::Fly && b.act!=Deed::Glide) {
             const double w=eased, going=(strides(is) ? w : 0)+(strides(had) ? 1-w : 0), races=(is==Deed::Run ? w : 0)+(had==Deed::Run ? 1-w : 0);
             ax=Tread::tread(m,races>.5 && k.moves.clip>=0 ? k.moves.rig : k.rig,p.tread,body,going,b.phase,f.seconds,[&](Vec d, double& h, Vec* up) { return (drawn_ && drawn_(d,h,up)) || height_(f.body,d,h); },now_,world_);
             p.height=body.height; p.slope=body.slope; p.lean=body.lean;

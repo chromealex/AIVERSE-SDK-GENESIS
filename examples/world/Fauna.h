@@ -20,6 +20,8 @@ public:
     struct Kind {
         std::vector<Land> lands;                                // none: anywhere
         Range trees, grass, ice, sand, warm, high;              // shares 0..1, degrees Celsius of the year, metres above the sea
+        Range rise;                                             // metres the ground goes up and down within 70 m
+        Rolling::Ways wheel;                                    // of those that roll
         int least=3, most=8;                                    // animals together
         double share=1;                                         // against the other kinds of the same place
         bool made=false;                                        // given by the numbers of an invented planet or by a film, see Fauna::shore
@@ -68,6 +70,8 @@ public:
         for (auto& k:kinds_) { if (!k.room.known) k.room=Room::guess(k.length,k.tall); for (auto& f:k.forms) if (f.own && !f.room.known) f.room=k.room; }
         hosts_=std::any_of(kinds_.begin(),kinds_.end(),[](const Kind& k) { return k.made && !k.rooted(); });
     }
+    /// Metres a second the wind blows at the eye just now; below 0: nobody knows, that of a usual day.
+    double wind=-1;
     /// How much light falls on a place, of a clear noon; without it nobody of the dark comes out.
     std::function<double(Vec)> light;
     bool any() const { return !kinds_.empty(); }
@@ -89,7 +93,8 @@ public:
         if (altitude<kReady) { gather(foot,look,altitude,range+kNear*.5); if (hosts_) { receive(foot,look,altitude,height); escort(foot,look,altitude,height); } }
         search();
         for (auto* h:near_) { double dt=pace;
-            const Kind& k=kinds_[std::size_t(h->kind)]; if (h->far>std::max(k.sight,h->guests<0 ? 0 : kinds_[std::size_t(h->guests)].sight)+300 || (h->small && h->far>std::max(300.,.5*std::hypot(k.length,k.tall)/(1.5*sharp)))) continue;       // only made ready
+            const Kind& k=kinds_[std::size_t(h->kind)]; if (k.wheel.as==Rolling::As::Ball && h->far>k.sight+Habits::kDrift+100) for (auto& m:h->all) if (std::hypot(m.x,m.y)>Habits::kDrift*.6) { m.x*=.1; m.y*=.1; }      // blown away and out of sight: the next one comes with the wind from the other side
+            if (h->far>std::max(k.sight,h->guests<0 ? 0 : kinds_[std::size_t(h->guests)].sight)+300 || (h->small && h->far>std::max(300.,.5*std::hypot(k.length,k.tall)/(1.5*sharp)))) continue;       // only made ready
             h->owed+=std::min(dt,.1); if (!k.flies() && h->far>kNear && (frame_+h->turn)%6) dt=0; else dt=std::exchange(h->owed,0.0);
             if (dt>0) { if (k.flies()) soar(*h,k,dt); else if (!k.rooted()) live(*h,dt,height); }
             if (k.dark) { const double open=light && light(h->dir)<.03 ? 1 : 0; h->out=h->out<0 ? open : std::clamp(h->out+(open>.5 ? pace/8 : -pace/5),0.0,1.0); if (h->out<=0) continue; }
@@ -98,7 +103,7 @@ public:
             if (k.flies()) rise(*h,k,std::min(pace,.1),height);
             for (const One& m:h->all) {
                 const int model=modelOf(m); if (model<0) continue;
-                Beast b; b.id=m.id; b.kind=model; b.dir=at(*h,m.x,m.y); b.heading=m.yaw; b.phase=m.phase; b.size=m.size; b.was=m.was; b.act=m.act; b.blend=float(m.blend); b.gape=float(m.own.gape); b.butts=float(m.own.butts); b.cry=m.own.cry; b.force=m.own.force; b.voice=float(m.own.voice); b.rooted=k.rooted(); b.low=b.rooted && k.tall<k.length*.6; for (int c=0;c<3;++c) b.tint[c]=m.tint*(m.form<0 ? 1 : kinds_[std::size_t(m.kind)].forms[std::size_t(m.form)].tint[c]);
+                Beast b; b.id=m.id; b.kind=model; b.dir=at(*h,m.x,m.y); b.heading=m.yaw; b.phase=m.phase; b.size=m.size; b.was=m.was; b.act=m.act; b.blend=float(m.blend); b.gape=float(m.own.gape); b.curl=float(smooth(m.own.ride.curl)); b.rolled=m.own.ride.rolled/std::max(.01f,m.size); b.butts=float(m.own.butts); b.cry=m.own.cry; b.force=m.own.force; b.voice=float(m.own.voice); b.rooted=k.rooted(); b.low=b.rooted && k.tall<k.length*.6; for (int c=0;c<3;++c) b.tint[c]=m.tint*(m.form<0 ? 1 : kinds_[std::size_t(m.kind)].forms[std::size_t(m.form)].tint[c]);
                 if (k.rooted()) {       // a grove is seen less far than its height would let it: there each body grows out of the ground at its own distance, none springs up
                     const double far=h->small ? std::min(k.sight,kFew) : k.sight, end=far*(.62+.38*double(m.id*2654435761u>>8&1023)/1023), w=std::clamp((end-h->far)/(far*.3),0.0,1.0); if (w<.02) continue; b.size*=float(w*w*(3-2*w)); }
                 if (k.flies()) { b.flies=true; b.high=m.high; if (h->out>=0 && h->out<1) { double under=h->base; height(b.dir,under); b.high=under+(m.high-under)*h->out*h->out-k.tall*(1-h->out); } b.lift=std::max(1.5,b.high-h->base); }
@@ -150,7 +155,7 @@ public:
     bool found(Found& f) { if (!seek_.done) return false; f=seek_.found; seek_={}; return true; }
     /// Whether a kind lives on such a place: slot, see Kind::slot().
     static bool fits(const Kind& k, int slot, double lat, double lon, const Site& s) { return k.slot()==slot && (k.lands.empty() || std::any_of(k.lands.begin(),k.lands.end(),[&](const Land& l) { return within(l,lat,lon); })) &&
-        k.trees.in(s.trees/255.) && k.grass.in(s.grass/255.) && k.ice.in(s.ice/255.) && k.sand.in(s.sand/255.) && k.warm.in(s.warm) && k.high.in(s.height); }
+        k.trees.in(s.trees/255.) && k.grass.in(s.grass/255.) && k.ice.in(s.ice/255.) && k.sand.in(s.sand/255.) && k.warm.in(s.warm) && k.high.in(s.height) && (!s.whole || k.rise.in(s.rise)); }
 
 private:
     struct One { std::uint32_t id=0; int kind=0, form=-1; double x=0, y=0, yaw=0, toX=0, toY=0, phase=0, left=0, blend=1, beat=1, lift=0, round=30, high=-1e30, climb=0, over=0, pass=0; float size=1, tint=1; Deed was=Deed::Stand, act=Deed::Stand; Habits::Own own; };
@@ -166,6 +171,7 @@ private:
     static planet::Tile tile(Vec d, int level) { double a, b; const int f=planet::faceOf(d,a,b); const double m=std::ldexp(1.0,level); return {f,level,std::int32_t(std::clamp((a+1)/2*m,0.0,m-1)),std::int32_t(std::clamp((b+1)/2*m,0.0,m-1))}; }
     Vec at(const Flock& h, double x, double y) const { return planet::normalize(h.dir+(h.e*x+h.n*y)*(1/radius_)); }
     static double turned(double a) { return std::atan2(std::sin(a),std::cos(a)); }
+    static double smooth(double f) { return f<=0 ? 0 : f>=1 ? 1 : f*f*(3-2*f); }
 
     std::uint32_t dice(const planet::Tile& t, int slot) const { std::uint32_t h=faunaDice(t)^seed_*2654435761u^std::uint32_t(slot)*0x5bd1e995u; h^=h>>15; h*=0x2c1b3c6du; h^=h>>12; return h ? h : 1; }
     /// The model of one animal, -1 until it is here.
@@ -397,9 +403,11 @@ private:
     /// Herds on the ground: Habits.h says what they do, this what each can and where the ground lets them go.
     void live(Flock& h, double dt, const Height& height) { neighbours(h);
         const auto ways=[&](const One& m) { const Kind& k=kinds_[std::size_t(m.kind)]; const Kind::Form* f=m.form>=0 && k.forms[std::size_t(m.form)].own ? &k.forms[std::size_t(m.form)] : nullptr;
-            return f ? Habits::Ways{f->speed,f->run,f->stride,f->runStride>0 ? f->runStride : f->stride,k.length,k.hunts,f->lies,k.folk,&f->room,f->guards} : Habits::Ways{k.speed,k.run,k.stride,k.runStride>0 ? k.runStride : k.stride,k.length,k.hunts,k.lies,k.folk,&k.room,k.guards}; };
+            auto wheel=k.wheel; if (roomOf(m).wheel>0) wheel.radius=roomOf(m).wheel; if (wheel.as==Rolling::As::Ball && wind>=0) wheel.wind=wind;
+            return f ? Habits::Ways{f->speed,f->run,f->stride,f->runStride>0 ? f->runStride : f->stride,k.length,k.hunts,f->lies,k.folk,&f->room,f->guards,wheel} : Habits::Ways{k.speed,k.run,k.stride,k.runStride>0 ? k.runStride : k.stride,k.length,k.hunts,k.lies,k.folk,&k.room,k.guards,wheel}; };
         const auto dry=[&](double x0, double y0, double x, double y) { double a, b, c; if (!height(at(h,x0,y0),a) || !height(at(h,(x0+x)/2,(y0+y)/2),b) || !height(at(h,x,y),c)) return false; const double l=std::max(1.,std::hypot(x-x0,y-y0)); return std::min(b,c)>shore+.3 && std::fabs(b-a)<.3*l && std::fabs(c-b)<.3*l; };
-        Habits::live(h,dt,ways,dry,light ? light(h.dir) : .5);
+        const auto slope=[&](double x, double y) { constexpr double e=.6; double a, b, c, d; if (!height(at(h,x-e,y),a) || !height(at(h,x+e,y),b) || !height(at(h,x,y-e),c) || !height(at(h,x,y+e),d)) return Rolling::Slope{}; return Rolling::Slope{(b-a)/(2*e),(d-c)/(2*e)}; };
+        Habits::live(h,dt,ways,dry,light ? light(h.dir) : .5,slope);
     }
 
     double radius_=1; Vec look_; std::uint32_t seed_=0, ids_=0x10000; int level_=2; std::uint64_t frame_=1;
