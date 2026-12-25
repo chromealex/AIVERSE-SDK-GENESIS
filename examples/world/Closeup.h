@@ -21,6 +21,7 @@ namespace gfx=aiverse::gfx;
 class Closeup {
 public:
     using float4=aiverse::render::float4;
+    static constexpr int kNeedle=2;                                          // Leaves::kind of spruce, pine and their like
     static constexpr float kFine=.75f;                                      // metres to which leaves have all their vertices
     static constexpr int kRow=512;                                          // texels in a row of a data texture
     /// Bark by its name in plants.json.
@@ -123,15 +124,15 @@ public:
         return std::max(best,0.);
     }
     /// `ready` binds the caller's light for a pipeline that was just set. reach: metres to which leaves and bark come, `form` as Forest.h has it.
-    template<class Ready> void drawLeaves(gfx::Device& dev, const Ready& ready, float reach) const {
+    template<class Ready> void drawLeaves(gfx::Device& dev, const Ready& ready, float reach, float needles) const {
         for (const bool stems:{false,true}) {
             bool set=false; const gfx::TextureHandle* data=nullptr;
             for (const auto& r:runs_) {
                 const auto& s=r.leaves->sprig[r.cell]; const int n=stems ? s.stems : s.blades; if (!n || !r.seen) continue;
                 if (!set) { dev.setPipeline((stems ? stem_ : leaf_).pipe); ready(); dev.setTexture(4,sheet_); set=true; }
                 if (data!=&r.leaves->data) { data=&r.leaves->data; dev.setTexture(1,*data); }
-                const float4 u[3]={{float(r.first),float(n),float(stems ? s.stemAt : s.bladeAt),reach},{float(r.leaves->kind),r.leaves->card*100,0,0},{0,0,0,0}};
-                dev.setUniforms(0,u,sizeof u); const bool needle=r.leaves->kind==2; draw(dev,stems ? 2 : needle ? r.fine ? 5 : 6 : r.fine ? 0 : 1,r.seen*n);
+                const float4 u[3]={{float(r.first),float(n),float(stems ? s.stemAt : s.bladeAt),r.leaves->kind==kNeedle ? needles : reach},{float(r.leaves->kind),r.leaves->card*100,0,0},{0,0,0,0}};
+                dev.setUniforms(0,u,sizeof u); const bool needle=r.leaves->kind==kNeedle; draw(dev,stems ? 2 : needle ? r.fine ? 5 : 6 : r.fine ? 0 : 1,r.seen*n);
             }
         }
     }

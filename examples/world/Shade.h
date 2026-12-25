@@ -245,7 +245,7 @@ public:
             auto v=std::make_unique<Virtual>(); if (v->initialize(dev,c)) { pages_=std::move(v); pagesMost_=pages; } else v->releaseAfterIdle();
         }
         if (!other_) sunPaged=pages_!=nullptr;
-        dev_=&dev; lean_=lean; count_=lean ? 3 : kLevels; side_=(lean ? 1024 : 2048)/(other_ ? 2 : 1);
+        dev_=&dev; lean_=lean; count_=lean ? 3 : kLevels; side_=full_=(lean ? 1024 : 2048)/(other_ ? 2 : 1);
         text_="uniform highp sampler2D tex0; layout(std140) uniform U0 { vec4 c_o,c_x,c_y,c_z,c_how; }; in vec2 vUv;\n"
               "void main(){ vec2 a=vUv*2.-1.; vec3 q=c_o.xyz+c_x.xyz*a.x+c_y.xyz*a.y; vec2 u=q.xy*.5+.5; if(c_how.x>.5) u.y=1.-u.y; if(any(greaterThan(abs(u-.5),vec2(.499)))) discard;\n"
               "  float d=texture(tex0,u).r; if(d>=1.) discard; gl_FragDepth=clamp((d*c_how.y+c_how.z-q.z)/c_z.z,0.,1.); }\n";
@@ -260,6 +260,13 @@ public:
         if (sheet_.valid()) dev.destroyTexture(sheet_); if (pipe_.valid()) dev.destroyPipeline(pipe_); if (shader_.valid()) dev.destroyShader(shader_); sheet_={}; pipe_={}; shader_={}; live_=false;
     }
 
+    /// Before look(): the share of its sides the picture is drawn with (Tempo::scale()). A map has a texel of about a pixel where one looks, so a card that is behind and
+    /// draws fewer pixels gets maps as much smaller, and from three quarters on one of them a picture instead of two. In the woods the maps are half of a picture, and
+    /// they alone used to keep their size. A phone's small ones shrink by a quarter at most.
+    void share(double k) {
+        k=std::clamp(k,lean_ ? .75 : .5,1.); one_=!lean_ && k<=.76; const int side=std::max(64,int(std::lround(full_*k/64))*64); if (side==side_) return;
+        side_=side; if (sheet_.valid()) dev_->destroyTexture(sheet_); sheet_={}; live_=drawn_=kept_=false; age_=kKeep;
+    }
     /// Where the maps lie this frame. way: where the eye looks, axes of the scene. on: false when the sun gives no shadows here. near: false where the
     /// virtual maps would not do, as in the streets of a city, whose shaders have no room for them.
     /// tall: how high the ground that throws shadows here stands towards the sun, over the eye, m (Ground::shaders).
@@ -302,8 +309,8 @@ public:
         bool same=still && std::fabs(mid0-mid_)<flat_*.05 && deep_<=deep0 && deep_>deep0*.4; for (int i=0;i<count_;++i) same=same && was[i]==half_[i];
         if (same) {
             mid_=mid0; deep_=deep0; const int t=turn_++, k=1+t%(count_-1); const auto coarse=[&](int i) { return 2*half_[i]/side_>kCoarse; };
-            if (fresh_) due_=~0u; else if (coarse(0) && !models_) due_=t&1 ? 0u : 1u<<(t&2 ? 1+(t>>2)%(count_-1) : 0); else due_=1u|(coarse(k) && !models_ && t/(count_-1)&1 ? 0u : 1u<<k);
-            for (int i=0;i<count_;++i) if (!(due_>>i&1)) { if (std::hypot(cx_[i]-ox[i],cy_[i]-oy[i])>half_[i]*.1) due_|=1u<<i; else { cx_[i]=ox[i]; cy_[i]=oy[i]; } }
+            if (fresh_) due_=~0u; else if (coarse(0) && !models_) due_=t&1 ? 0u : 1u<<(t&2 ? 1+(t>>2)%(count_-1) : 0); else if (one_) due_=t&1 ? 1u<<(1+(t>>1)%(count_-1)) : 1u; else due_=1u|(coarse(k) && !models_ && t/(count_-1)&1 ? 0u : 1u<<k);
+            for (int i=0;i<count_;++i) if (!(due_>>i&1)) { if (std::hypot(cx_[i]-ox[i],cy_[i]-oy[i])>half_[i]*(one_ ? .25 : .1)) due_|=1u<<i; else { cx_[i]=ox[i]; cy_[i]=oy[i]; } }
         }
         fresh_=false; place(f);
     }
@@ -472,7 +479,8 @@ private:
     static constexpr double kCoarse=.25;     // metres in a texel from which on nothing that moves is seen in a map
     unsigned due_=~0u; int turn_=0; bool fresh_=false;       // which maps are drawn this frame
     bool lean_=false, kept_=false; int age_=0, body_=-1; Vec eye_{};
-    int count_=kLevels, side_=2048; bool on_=false, live_=false, drawn_=false, zero_=false, lamp_=false; float near_=0, far_=1, wide_=0; double within_=0;
+    int count_=kLevels, side_=2048, full_=2048; bool one_=false;      // one_: one map a picture
+    bool on_=false, live_=false, drawn_=false, zero_=false, lamp_=false; float near_=0, far_=1, wide_=0; double within_=0;
     double half_[kLevels]{}, cx_[kLevels]{}, cy_[kLevels]{}, deep_=1, flat_=1, mid_=0, unit_=1; Vec x_, y_, z_; float3 sx_, sy_, sz_; mat4 base_; Renderer::CustomSunFrame frame_;
 };
 

@@ -845,6 +845,8 @@ public:
     /// Pixels a square of the mesh must be wide on the screen, or every second knot is left out. The card works on blocks of two by two
     /// pixels: triangles of four pixels cost the long shader of the ground two or three times over. Light and grain come from the textures. 0: never.
     double coarse=5;
+    /// Share of the sides of the picture that a card which is behind draws (Tempo::share()): the relief is as fine as those pixels show it. At half of them there were more triangles than pixels.
+    double share=1;
     /// Metres: whoever is lower than this gets the ground of this height. An eye at one centimetre sees all but its own feet edge on, at
     /// the Moon 111 tiles do instead of the 142 of an eye taken for 1.5 m high. `rise`: how much sooner far ground is split, for mountains stand up.
     double stand=.5, rise=.41;
@@ -1514,7 +1516,7 @@ public:
     /// Chooses the tiles of one body. `pixel`: angle of a pixel; `planes`: the view's sides in scene axes, normals inwards;
     /// `within`: nothing is seen farther than this, as under water.
     void choose(const Frame& f, double pixel, const float3 (&planes)[4], bool sea, View& out, double within=1e30) {
-        pixel=std::max(pixel,2*std::tan(.31)/1440);          // finer screens get the same ground
+        pixel=std::max(pixel,2*std::tan(.31)/1440)/share;          // finer screens get the same ground
         over=std::max(std::fabs(f.altitude),stand); pixel_=pixel;
         out.tiles.clear(); if (within>=1e30) { sea_=sea; layered_=out.layered; }
         const std::uint32_t picture=ahead_ ? 0 : ++picture_, before=picture && pictures_.count(f.body) ? pictures_[f.body].first : ~0u; before_=before; if (picture) { auto& p=pictures_[f.body]; eye_=p.second; p={picture,f.eye}; auto& t=times_[f.body]; then_=t; t=now; }
@@ -1868,7 +1870,7 @@ public:
     }
     /// After choose(): the tiles that throw shadows within `reach`, in sight or not, from what is loaded. In sight they are those that are drawn.
     void casters(const Frame& f, double pixel, double reach, std::vector<Shown>& out) {
-        out.clear(); pixel=std::max(pixel,2*std::tan(.31)/1440); const double R=f.radius;
+        out.clear(); pixel=std::max(pixel,2*std::tan(.31)/1440)/share; const double R=f.radius;
         const auto show=[&](const Node& n, const Key& k, int quarter, bool rough) {
             Shown s{&n,{},quarter,{n.centre,n.reach}}; s.u.misc[0]=float(k.level ? young(n)+(n.plain.empty() ? 0 : 2) : 0); s.few=stride==1 && coarse>0 && n.tile.side(R)/kMesh<coarse*pixel*std::max(planet::length(n.centre-f.eye)-n.reach,0.0);
             s.low=rough; out.push_back(s);
@@ -1934,7 +1936,7 @@ public:
     }
     /// What the shader wants to know of each of them: only for a frame that draws some.
     void dress(const Frame& f, double pixel, std::vector<Shown>& out) const {
-        pixel=std::max(pixel,2*std::tan(.31)/1440); const double R=f.radius;
+        pixel=std::max(pixel,2*std::tan(.31)/1440)/share; const double R=f.radius;
         for (auto& s:out) {
             const Node& n=*s.node; const auto& t=n.tile; const float fresh=s.u.misc[0]; s.u=uniforms(f,n,{f.body,t.face,t.level,t.x,t.y},pixel);
             s.u.misc[0]=fresh; s.u.misc[1]=sea_ && t.side(R)/kGrid>=30 ? 1.f : layered_ ? -1.f : 0.f; s.u.misc[2]=.12f; if (folds(f.body)) s.u.turn[1][3]=2;
