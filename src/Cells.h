@@ -332,9 +332,13 @@ inline bool framed(const Site& s, const Block& b, int x, int y, int z) { const a
 /// side (0 to 3) a way in, so many cells wide, that comes up to the open by steps if it lies deep.
 inline void room(const Site& s, Block& b, const Act& a) {
     const double fine=b.fine, c=dmath::cos(a.turn), w=dmath::sin(a.turn), X=a.rx+a.skin, Y=a.ry+a.skin; const auto to_=[&](double v) { return int(std::floor((v+.5)*fine)); }; const auto from_=[&](int i) { return fine==1 ? double(i) : (i+.5)/fine-.5; };
-    const int low=std::max(1,to_(a.z-a.rz)), eave=low+std::max(1,b.cells(2*a.rz)), tall=b.cells(5); const auto put=[&](int x, int y, int z, int k) { b.s[std::size_t(b.at(x,y,z))]=std::uint8_t(k && z<b.ground ? b.born(z) : k); };
+    int low=std::max(1,to_(a.z-a.rz)); if (low>b.ground && low<b.ground+fine) low=b.ground;      // by less than a plain cell nothing hovers: it stands
+    const int eave=low+std::max(1,b.cells(2*a.rz)), tall=b.cells(5); const auto put=[&](int x, int y, int z, int k) { b.s[std::size_t(b.at(x,y,z))]=std::uint8_t(k && z<b.ground ? b.born(z) : k); };
     const auto far=[&](double u, double v) { u=std::fabs(u); v=std::fabs(v); return a.square<2.5 ? std::sqrt(u*u+v*v) : a.square<6 ? std::sqrt(std::sqrt(u*u*u*u+v*v*v*v)) : std::max(u,v); };
-    for (int y=1;y<b.ny-1;++y) for (int x=1;x<b.nx-1;++x) { const double px=from_(x), py=from_(y), u=(px-a.x)*c+(py-a.y)*w, v=(py-a.y)*c-(px-a.x)*w, r=far(u/X,v/Y); if (r>1 || !owns(s,b,x,y)) continue; const bool in=far(u/a.rx,v/a.ry)<=1; const int under=eave+int(a.slope*(1-r)*std::min(X,Y)*fine), top=std::min(b.nz-1,under+std::max(1,b.cells(a.over))); for (int z=low;z<top;++z) put(x,y,z,z>=under ? (a.lid ? a.lid : a.stuff) : in ? 0 : a.stuff); }
+    // How high it is free over each column, 0 outside. Cells hold on to one another by their sides, not by an edge: a wall has no gaps where it goes askew, and a lid reaches down to the step below.
+    static thread_local std::vector<int> free; free.assign(std::size_t(b.nx*b.ny),0); const int thick=std::max(1,b.cells(a.over)); const auto at=[&](int x, int y) -> int& { return free[std::size_t(y*b.nx+x)]; }; const auto across=[&](int x, int y, double p, double q) { const double px=from_(x), py=from_(y); return far(((px-a.x)*c+(py-a.y)*w)/p,((py-a.y)*c-(px-a.x)*w)/q); };
+    for (int y=1;y<b.ny-1;++y) for (int x=1;x<b.nx-1;++x) if (const double r=across(x,y,X,Y);r<=1 && owns(s,b,x,y)) at(x,y)=eave+int(a.slope*(1-r)*std::min(X,Y)*fine);
+    for (int y=1;y<b.ny-1;++y) for (int x=1;x<b.nx-1;++x) { if (!at(x,y)) continue; bool in=across(x,y,a.rx,a.ry)<=1; int under=at(x,y); const int top=std::min(b.nz-1,under+thick); for (int k=0;k<9;++k) { const int next=at(x+k%3-1,y+k/3-1); if (!next) in=false; else if (k&1) under=std::min(under,next+thick-1); } for (int z=low;z<top;++z) put(x,y,z,z>=under ? (a.lid ? a.lid : a.stuff) : in ? 0 : a.stuff); }
     // The way in, cell by cell outwards; where they are small, twice as close, so that one that runs askew has no holes.
     const bool along=a.side<2; const int to=a.side&1 ? -1 : 1, twice=fine==1 ? 1 : 2; const double reach=along ? a.rx : a.ry, part=fine*twice; const int wall=int(reach+a.skin+1), past=int((wall+1)*part+.5)-1, wide=std::max(1,int(a.way*part+.5));
     for (int k=int(std::max(0,int(reach)-1)*part);k<=past+std::max(0,b.ground-low)*twice;++k) for (int q=0;q<wide;++q) { const double e=(q+.5)/part-a.way/2., out=(k+.5)/part-.5, u=along ? to*out : e, v=along ? e : to*out; const int x=to_(a.x+u*c-v*w), y=to_(a.y+v*c+u*w), up=low+std::max(0,k-past+twice-1)/twice; if (x<1 || y<1 || x>b.nx-2 || y>b.ny-2 || !owns(s,b,x,y)) continue; for (int z=up;z<std::min(b.nz-1,up+tall);++z) put(x,y,z,0); }
@@ -366,6 +370,16 @@ inline ::genesis::world::mass::Mass mass(const Site& s, const Block& b, std::uin
     std::vector<int> many(s.have.size(),0); for (auto k:b.s) if (k) ++many[std::size_t(k-1)]; for (std::size_t i=0;i<many.size();++i) { const auto& q=s.have[i]; if (!many[i] || q.own || !(q.piece[0]>0)) continue; bool most=true; for (std::size_t j=0;j<many.size();++j) most=most && !(s.have[j].kind==q.kind && s.have[j].piece[0]>0 && (many[j]>many[i] || (many[j]==many[i] && j<i))); if (most) m.pieces.push_back({std::uint8_t(int(q.kind)+1),q.piece[0],q.piece[1],q.piece[2],q.piece[3],q.piece[4]}); }
     return m;
 }
+/// The same stuffs in the same order for cells `fine` times smaller, their gaps made anew: what is thinner than a cell fills more of it, what is thicker goes through several.
+inline std::vector<Stuff> finer(std::vector<Stuff> have, double c, double fine) {
+    have.resize(std::size_t(plain(have))); const double small=c/fine; for (auto& m:have) { if (m.own) { m.thick=small; continue; } const auto buckles=[&](double fill) { return fill<.6 && m.tight ? .5 : 1; }; const double thick=std::min(m.thick,small), fill=(m.tight ? 1 : .25)*thick/small, k=fill/m.fill, bears=k*buckles(fill)/buckles(m.fill); m.thick=thick; m.fill=fill; m.dense*=k; m.press*=bears; m.pull*=bears; m.stiff*=k; m.cracks*=k; }
+    pierced(have,small); return have;
+}
+/// A recipe for such cells, have: the stuffs as they were. A layer of what is thinner than a small cell is one of those where it was one before, and a room stands on the level it had.
+inline Recipe finer(Recipe r, const std::vector<Stuff>& have, double c, double fine) {
+    for (auto& a:r) { if (a.way>0) { const double floor=std::floor(a.z-a.rz+.5); a.rz=std::max(1.,std::floor(2*a.rz+.5))/2; a.z=floor-.5+a.rz+.25/fine; }
+        if (a.skin>0) { const auto thin=[&](int k) { return k>0 && have[std::size_t(k-1)].thick<=c/fine*1.001; }; const double over=a.over>0 ? a.over : a.skin; if (thin(a.lid ? a.lid : a.stuff)) a.over=over/fine; if (thin(a.stuff)) a.skin/=fine; } } return r;
+}
 struct Kept { Block block; Verdict verdict; Recipe recipe; int tried=0, stood=0; };
 /// What both searches of a house share: the state and the trial with their fields, and how strict to be with what would not hold.
 struct Trials {
@@ -376,12 +390,15 @@ struct Trials {
     /// Without the question whether it stands, which can only make it worse.
     void look() { auto& t=trial.fields; const auto& n=now.fields; t.mean=n.mean; t.warm=n.warm; t.sun=n.sun; t.re=n.re; t.im=n.im; trial.verdict=judge(*site,trial.block,t,turns,false); scale=std::max(scale,trial.verdict.gives/60); }
     double stand(double hard, double least) { auto& w=trial.verdict; trial.fields.u=now.fields.u; trial.fields.w=now.fields.w; w.over=detail::stands(*site,trial.block,trial.fields,solves,w.worst,(marked(w,hard)-least)/(hard*scale*.35)); return marked(w,hard); }
-    void take() { std::swap(now,trial); } bool good(double& worth) const { worth=now.verdict.net; return whole(now.verdict); } Shape shape() const { return now; } void back(const Shape& s) { now=s; } double slack() const { return scale*2; }
-    bool prove(Shape& s, double& worth) const { s.verdict=judge(*site,s.block,s.fields,400); worth=s.verdict.net; return whole(s.verdict); }
+    void take() { std::swap(now,trial); } bool good(double& worth) const { worth=now.verdict.net; return whole(now.verdict); } 
+    /// What is kept for later leaves out all fields but the shifts, which take longest to find; warmth and air are worked out anew when the search goes back to it.
+    static void light(Shape& s) { Fields f; f.u=std::move(s.fields.u); f.w=std::move(s.fields.w); s.fields=std::move(f); }
+    Shape shape() const { Shape s; s.block=now.block; s.recipe=now.recipe; s.verdict=now.verdict; s.fields.u=now.fields.u; s.fields.w=now.fields.w; return s; } void back(const Shape& s) { now=s; judge(*site,now.block,now.fields,100,false); } double slack() const { return scale*2; }
+    bool prove(Shape& s, double& worth) const { s.verdict=judge(*site,s.block,s.fields,400); light(s); worth=s.verdict.net; return whole(s.verdict); }
 };
 /// First with lumps of stuff: an act more, one less, one done otherwise.
 struct Lumps : Trials {
-    static constexpr int kSome=40, kMore=40; int asked=0; double first=0;
+    static constexpr int kSome=40, kMore=40; int asked=0; double first=0; bool calm=false;      // calm: no act is added, what there is only changes
     const Block* from; int kinds, hung; double mx, my, foot, plain_, thin; Lumps(const Site& s, const Block& b) : Trials(s,24,40), from(&b), kinds(plain(s.have)), hung(0), mx((b.nx/b.fine-1)/2), my((b.ny/b.fine-1)/2), foot(b.ground/b.fine), plain_(b.c*b.fine), thin(.55/b.fine) { while (kinds+hung<int(s.have.size()) && s.have[std::size_t(kinds+hung)].moves && !s.have[std::size_t(kinds+hung)].in) ++hung; now.block=b; now.verdict=judge(s,b); }      // hung: how many stuffs move as a whole; foot: where the ground is, plain_: m in a plain cell, thin: the least half of a lump
     double hard(double at) const { const double q=at*at; return .15+2.5*q+10*q*q*q; }      // at first a sketch may be far from standing; at the end nothing pays for what does not
     double heat(double at) const { return scale*(1.2*(1-at)*(1-at)+.01); } double mark(double at) const { return marked(now.verdict,hard(at)); } double hope(double at) { look(); return marked(trial.verdict,hard(at)); } double weigh(double at, double least) { return stand(hard(at),least); }
@@ -404,7 +421,7 @@ struct Lumps : Trials {
             trial.recipe={a}; trial.block=done(*site,*from,trial.recipe); look(); if (marked(trial.verdict,1)<=first) continue; const double m=stand(1,first); if (m>first) { first=m; now=trial; } }
         return asked>=kSome+kMore; }
     bool change(seek::Dice& d, double at) {
-        auto& t=trial.recipe; t=now.recipe; const double how=d.roll(); const auto one=[&]() -> Act& { return t[std::size_t(d.pick(int(t.size())))]; };
+        auto& t=trial.recipe; t=now.recipe; double how=d.roll(); if (calm) how=.2+.8*how; const auto one=[&]() -> Act& { return t[std::size_t(d.pick(int(t.size())))]; };
         if ((t.empty() && d.roll()<.5) || (how<.03 && t.size()<13)) about(d,t); else if (how<.06 && t.size()<14) t.push_back(whole(d)); else if (t.empty() || (how<.2 && t.size()<14)) { const auto a=fresh(d,t); if (d.roll()<.7) t.push_back(a); else t.insert(t.begin()+d.pick(int(t.size())+1),a); if (d.roll()<.3 && t.size()<14) t.push_back(fresh(d,t)); } else if (how<.32) t.erase(t.begin()+d.pick(int(t.size()))); else if (how<.38 && t.size()>1) { auto& a=one(); std::swap(a,one()); }
         else if (how<.46) { auto& a=one(); if (a.way>0) alter(a,d,.25+1.6*(1-at)); else if (a.gap) { if (a.gap<0) a.stuff=kinds+1+d.pick(hung); else a.gap=1+d.pick(12); } else if (a.skin>0 && d.roll()<.5) { if (d.roll()<.6) a.lid=d.roll()<.2 ? 0 : 3+d.pick(kinds-2); else a.slope=d.roll()<.4 ? 0 : d.roll(); } else if (d.roll()<.6 && a.stuff) a.stuff=3+d.pick(kinds-2); else a.square=d.roll()<.4 ? 2 : d.roll()<.5 ? 4 : 9; }
         else { const double far=.25+1.6*(1-at); const int n=d.roll()<.3 ? 2 : 1; for (int q=0;q<n;++q) { auto& a=one(); if (a.way>0 && d.roll()<.6) { alter(a,d,far); continue; } switch (d.pick(8)) { case 0: a.x+=d.bell()*far; break; case 1: a.y+=d.bell()*far; break; case 2: a.z+=d.bell()*far; break; case 3: a.rx+=d.bell()*far; break; case 4: a.ry+=d.bell()*far; break; case 5: a.rz+=d.bell()*far; break; case 6: { const double g=1+.25*d.bell()*far; a.rx*=g; a.ry*=g; a.rz*=g; break; } default: { const double g=1+.2*d.bell()*far, x=a.x, y=a.y; for (auto& o:t) { o.x=x+(o.x-x)*g; o.y=y+(o.y-y)*g; o.rx*=g; o.ry*=g; } } } a.rx=std::clamp(a.rx,thin,9.); a.ry=std::clamp(a.ry,thin,9.); a.rz=std::clamp(a.rz,thin,9.); } }
@@ -415,7 +432,7 @@ struct Lumps : Trials {
 };
 /// Then hands go over what came out, cell by cell.
 struct Touches : Trials {
-    int kinds, hung=0; bool only=false; Touches(const Site& s, Shape first, double much) : Trials(s,14,16), kinds(plain(s.have)) { scale=much; now=std::move(first); trial.recipe=now.recipe; while (kinds+hung<int(s.have.size()) && s.have[std::size_t(kinds+hung)].moves && !s.have[std::size_t(kinds+hung)].in) ++hung; }
+    int kinds, hung=0; bool only=false; Touches(const Site& s, Shape first, double much) : Trials(s,14,16), kinds(plain(s.have)) { scale=much; now=std::move(first); trial.recipe=now.recipe; if (now.fields.mean.empty()) judge(s,now.block,now.fields,100,false); while (kinds+hung<int(s.have.size()) && s.have[std::size_t(kinds+hung)].moves && !s.have[std::size_t(kinds+hung)].in) ++hung; }
     double heat(double at) const { return scale*(.04*(1-at)+.001)*(only ? .05 : 1); /* an opening is worth little beside the house it is in */ } double mark(double) const { return marked(now.verdict,2); } double hope(double) { look(); return marked(trial.verdict,2); } double weigh(double, double least) { return stand(2,least); }
     bool change(seek::Dice& d, double) {
         trial.block=now.block; auto& b=trial.block; const int sheet=b.nx*b.ny, side[6]{1,-1,b.nx,-b.nx,sheet,-sheet}; int i=0; for (int go=0;go<400;++go) { const int x=1+d.pick(b.nx-2), y=1+d.pick(b.ny-2), z=1+d.pick(b.nz-2); i=b.at(x,y,z); const bool a=b.s[std::size_t(i)]; bool edge=false; for (int q:side) edge=edge || a!=bool(b.s[std::size_t(i+q)]); if (edge) break; }
@@ -517,20 +534,45 @@ private:
     const Site* site_; Kept kept_; std::unique_ptr<Touches> touches_; std::unique_ptr<seek::Search<Touches>> search_; int at_=0; bool over_=false;
 };
 inline Kept opened(const Site& s, Kept k, std::uint64_t seed, int trials=3000) { Opened o(s,std::move(k),seed,trials); while (!o.step(1000)) {} return o.kept(); }
-/// All three one after another, a few trials at a time: what opened(tidy(live())) gives, to the bit. Used like Life.
+/// What Life has found, laid out in cells `fine` times smaller, so that walls are as thin and roofs as even as they are and not in steps. A roof bends there as it does, which large cells do
+/// not see: first the layers are tried thicker by halves, then the numbers of the recipe are changed a little. If nothing comes out that is worth nearly as much and stands, found() is false.
+class Finer {
+public:
+    Finer(const Site& s, const Block& from, const Kept& k, std::uint64_t seed, int trials=400, double fine=2) : site_(s), least_(k.verdict.net*.93), trials_(trials), luck_(seek::dice(seed^0x510e527fade682d1ull)) {
+        const double c=from.c*from.fine; from_=ground(s,int(from.nx/from.fine+.5),int((from.nz-from.ground)/from.fine+.5),int(from.ground/from.fine+.5),fine); if (from.ny!=from.nx || from.fine!=1 || k.recipe.empty() || k.verdict.net<=0) { over_=true; return; } site_.have=finer(s.have,c,fine); start_=finer(k.recipe,s.have,c,fine); }
+    Finer(const Finer&)=delete; Finer& operator=(const Finer&)=delete;
+    /// n trials more; true when all is done.
+    bool step(int n) {
+        for (;n>0 && !over_ && asked_<kLadder;++asked_,--n) { auto r=start_; for (auto& a:r) if (a.skin>0) { if (a.over<=0) a.over=a.skin; a.over+=.5*(asked_%5); a.skin+=.5*(asked_/5); } const auto b=done(site_,from_,r); const auto v=judge(site_,b); if (Trials::whole(v) && v.net>std::max(least_,kept_.verdict.net)) { kept_.block=b; kept_.recipe=r; kept_.verdict=v; } const double m=v.net-30*(v.over+v.loose); if (!asked_ || m>top_) { top_=m; best_=r; } }
+        if (over_ || n<=0) return over_;
+        if (!search_) { hands_=std::make_unique<Calm>(site_,from_); auto& h=*hands_; h.now.recipe=best_; h.now.block=done(site_,from_,best_); h.now.verdict=judge(site_,h.now.block,h.now.fields,400); h.scale=std::max(1.,h.now.verdict.gives/60); search_=std::make_unique<seek::Search<Calm>>(h,luck_,trials_,std::max(least_,kept_.verdict.net)); }
+        if (!search_->step(n)) return false; auto& q=*search_; kept_.tried+=q.tried+asked_; kept_.stood+=q.weighed; for (;q.any();q.drop()) { const auto v=judge(site_,q.shape().block); if (Trials::whole(v) && v.net>std::max(least_,kept_.verdict.net)) { kept_.block=q.shape().block; kept_.recipe=q.shape().recipe; kept_.verdict=v; break; } } search_.reset(); hands_.reset(); return over_=true;
+    }
+    bool found() const { return kept_.verdict.net>0; } const Kept& kept() const { return kept_; }
+    /// The site with the stuffs of these cells: the numbers in kept().block are theirs.
+    const Site& site() const { return site_; }
+private:
+    /// The end of a long search over acts, without its beginning.
+    struct Calm : Lumps { Calm(const Site& s, const Block& b) : Lumps(s,b) { calm=true; turns=16; solves=60; } static double late(double at) { return .85+.15*at; } bool change(seek::Dice& d, double at) { return Lumps::change(d,late(at)); } double hope(double at) { return Lumps::hope(late(at)); } double weigh(double at, double least) { return Lumps::weigh(late(at),least); } double mark(double at) const { return Lumps::mark(late(at)); } double heat(double at) const { return Lumps::heat(late(at)); } };
+    static constexpr int kLadder=20; Site site_; Block from_; Recipe start_, best_; Kept kept_; double least_, top_=0; int trials_, asked_=0; bool over_=false; seek::Dice luck_; std::unique_ptr<Calm> hands_; std::unique_ptr<seek::Search<Calm>> search_;
+};
+/// All of them one after another, a few trials at a time. fine 1: what opened(tidy(live())) gives, to the bit. More: then in cells so many times smaller, with fewer trials for the openings; if that finds
+/// nothing, in the large ones. What best() and kept() give is made of the stuffs of site(), not of those that were handed in. Used like Life.
 class Home {
 public:
-    Home(Site s, Block b, std::uint64_t seed, int trials=1500, int polish=100) : site_(std::move(s)), seed_(seed), life_(std::make_unique<Life>(site_,std::move(b),seed,trials,polish)) {}
+    Home(Site s, Block b, std::uint64_t seed, int trials=1500, int polish=100, double fine=1) : site_(std::move(s)), from_(std::move(b)), seed_(seed), fine_(fine), life_(std::make_unique<Life>(site_,from_,seed,trials,polish)) {}
     Home(const Home&)=delete; Home& operator=(const Home&)=delete;
     /// n trials more; true when all is done.
     bool step(int n) {
-        if (life_) { if (!life_->step(n)) return false; tidy_=std::make_unique<Tidy>(site_,life_->kept()); life_.reset(); return false; }
+        if (life_) { if (!life_->step(n)) return false; rough_=life_->kept(); life_.reset(); if (fine_>1) finer_=std::make_unique<Finer>(site_,from_,rough_,seed_,400,fine_); else tidy_=std::make_unique<Tidy>(site_,rough_); return false; }
+        if (finer_ && !opened_) { if (!finer_->step(n)) return false; if (finer_->found()) opened_=std::make_unique<Opened>(finer_->site(),finer_->kept(),seed_,600); else { finer_.reset(); tidy_=std::make_unique<Tidy>(site_,rough_); } return false; }
         if (tidy_) { if (!tidy_->step(n)) return false; opened_=std::make_unique<Opened>(site_,tidy_->kept(),seed_); tidy_.reset(); return false; } return opened_->step(n);
     }
     /// What there is to show by now, and labour a year that it saves.
     const Block& best() const { return life_ ? life_->best() : kept().block; } double found() const { return life_ ? life_->found() : kept().verdict.net; }
-    const Kept& kept() const { return life_ ? life_->kept() : tidy_ ? tidy_->kept() : opened_->kept(); }
+    const Kept& kept() const { return life_ ? life_->kept() : opened_ ? opened_->kept() : tidy_ ? tidy_->kept() : finer_ && finer_->found() ? finer_->kept() : rough_; }
+    const Site& site() const { return finer_ && finer_->found() ? finer_->site() : site_; }
 private:
-    Site site_; std::uint64_t seed_; std::unique_ptr<Life> life_; std::unique_ptr<Tidy> tidy_; std::unique_ptr<Opened> opened_;
+    Site site_; Block from_; std::uint64_t seed_; double fine_; Kept rough_; std::unique_ptr<Life> life_; std::unique_ptr<Finer> finer_; std::unique_ptr<Tidy> tidy_; std::unique_ptr<Opened> opened_;
 };
 } // namespace aiverse::genesis::cells
