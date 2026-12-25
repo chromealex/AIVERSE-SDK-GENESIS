@@ -53,7 +53,7 @@ inline soma::Body body(const World& world, int where, const Genome& genome) {
         // GIVEN(joints): how far joints turn: a trunk .35 a joint and .12 inside a shell, a root one radian to both sides, further links until the flesh meets; by the shape the ends grow into.
         if (trunk) { const double k=stiffened && b.shell>.5 ? .12 : stiffened ? .35 : .6; r.axis=b.side; r.low=-k; r.high=k; r.swing=k; r.twist=.3*k; }
         else if (b.order==2) { r.axis=b.side; r.low=-.3; r.high=1.5; r.swing=.2; }
-        else if (root) { r.axis=b.side; r.low=-1.1; r.high=1.1; r.swing=stiffened && b.shell>.5 ? .5 : .9; r.twist=.4; }
+        else if (root) { r.axis=b.side; r.low=-1.1; r.high=1.1; r.swing=stiffened && b.shell>.5 ? .5 : .9; r.twist=stiffened && b.shell>.5 ? .4 : .7; }
         else { const V turn=soma::cross(o.bits[std::size_t(b.parent)].way,b.way); const double s=soma::len(turn), bent=dmath::atan2(s,soma::dot(o.bits[std::size_t(b.parent)].way,b.way)); if (s>.1) { r.axis=turn*(1/s); r.low=-bent; r.high=std::max(.2,2.5-bent); } else { r.axis=b.side; r.low=-.15; r.high=2.3; } if (!stiffened) { r.low=-1.5; r.high=1.5; r.swing=1.5; r.twist=.3; } }
         auto& c=B.coats[std::size_t(i)]; const double hair=G.coat*std::min(.05,.4*R); if (stiffened && b.shell>.5) { c.cover=soma::Cover::plates; c.share=1; c.thick=r.hardT; c.facing=b.up; } else if (G.coat>.03) { c.cover=t.fly>0 && G.warm>.2 ? soma::Cover::feathers : soma::Cover::fur; c.length=hair*(trunk ? 1 : .6); c.density=25*G.coat+2; c.share=1; } else if (G.seal>.3 && !B.stuff.chitin) { c.cover=soma::Cover::scales; c.thick=2e-4*G.seal; c.share=1; } }
     for (const auto& r:B.rods) { B.mass+=r.mass; B.centre=B.centre+r.centre*r.mass; } B.centre=B.centre*(1/B.mass);

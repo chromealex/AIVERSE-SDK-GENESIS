@@ -128,7 +128,7 @@ inline void flesh(const double* y, Bit& b, bool trunk) {
     b.muscle=trunk ? .05+.55*upTo(y[dMuscle]-.8) : .1+.75*upTo(y[dMuscle]); b.fat=std::clamp(.2*y[dFat],0.,.5);
     const double most=trunk ? .85 : .95; if (b.q+b.muscle+b.fat>most) { const double k=std::max(0.,most-b.q)/(b.muscle+b.fat); b.muscle*=k; b.fat*=k; }
     const double core=std::sqrt(b.q); b.ro=core+(1-core)*b.shell; b.ri=std::sqrt(std::max(0.,b.ro*b.ro-b.q)); }
-struct Row { double best=-1; int count=0; double angle[8]; };
+struct Row { double best=-1; int count=0; double angle[8], much[8]; };      // much: how far the signal is above what a bud needs
 /// Cosines and sines of the steps round a ring of 1 to 8, whole, half and finer: reckoned once.
 struct Turns { double c[9][16]{}, s[9][16]{}, fc[9][4]{}, fs[9][4]{}; Turns() { for (int m=1;m<9;++m) { for (int k=0;k<2*m;++k) { c[m][k]=dmath::cos(kPi*k/m); s[m][k]=dmath::sin(kPi*k/m); } double step=kPi/m*.5; for (int t=0;t<4;++t,step*=.5) { fc[m][t]=dmath::cos(step); fs[m][t]=dmath::sin(step); } } } };
 inline const Turns& turns() { static const Turns t; return t; }
@@ -136,7 +136,7 @@ inline const Turns& turns() { static const Turns t; return t; }
 inline void ring(const Net& net, const Whole& w, const Bit& b, double along, int act, double room, int most, Row& r) {
     double x[reads]; r.count=0; r.best=-1; const int m=std::clamp(int(2*kPi*mean(b.w,b.h)/room),1,most); const bool alike=w.belly<.02 && w.side==0;
     const auto& T=turns(); const auto fit=[&](double c, double s) { place(w,along,c,s,0,true,x); return net.one(x,act)-.6; };
-    if (alike) { const double v=fit(1,0); if (v>0) { r.best=v; r.count=m; for (int k=0;k<m;++k) r.angle[k]=2*kPi*k/m; } return; }
+    if (alike) { const double v=fit(1,0); if (v>0) { r.best=v; r.count=m; for (int k=0;k<m;++k) { r.angle[k]=2*kPi*k/m; r.much[k]=v; } } return; }
     // The ring begins at the back or half a step from it: both are alike on the left and on the right.
     double top=0; int which=-1;
     for (int p=0;p<2;++p) { double sum=0; for (int k=0;k<m;++k) sum+=std::max(0.,fit(T.c[m][2*k+p],T.s[m][2*k+p])); if (sum>top+1e-9) { top=sum; which=p; } }
@@ -144,7 +144,7 @@ inline void ring(const Net& net, const Whole& w, const Bit& b, double along, int
     for (int k=0;k<m;++k) {
         double a=2*kPi*(k+.5*which)/m, c=T.c[m][2*k+which], s=T.s[m][2*k+which], v=fit(c,s), step=kPi/m*.5;
         for (int t=0;t<4;++t) { const double fc=T.fc[m][t], fs=T.fs[m][t], lc=c*fc+s*fs, ls=s*fc-c*fs, hc=c*fc-s*fs, hs=s*fc+c*fs, l=fit(lc,ls), h=fit(hc,hs); if (l>v+1e-9 && l>h+1e-9) { v=l; a-=step; c=lc; s=ls; } else if (h>v+1e-9 && h>l+1e-9) { v=h; a+=step; c=hc; s=hs; } step*=.5; }
-        if (v>0) { r.angle[r.count++]=a; r.best=std::max(r.best,v); } } }
+        if (v>0) { r.much[r.count]=v; r.angle[r.count++]=a; r.best=std::max(r.best,v); } } }
 inline bool mirrored(double a, double b) { const double s=dmath::sin(a); return std::fabs(s)>1e-6 && std::fabs(s+dmath::sin(b))<1e-6 && std::fabs(dmath::cos(a)-dmath::cos(b))<1e-6; }
 }
 
@@ -176,12 +176,13 @@ inline void grow(const Genome& genome, const Whole& w, Small& o) {
         const Bit trunk=o.bits[std::size_t(i)]; const auto& row=rows[std::size_t(i)]; const V ahead=trunk.way*-1; const double thick0=.35*mean(trunk.w,trunk.h); const int before=o.limbCount, had=o.n; bool room=o.limbCount+row.count<=Small::kLimbs;
         for (int k=0;k<row.count && room;++k) {
             const double c=dmath::cos(row.angle[k]); double s=dmath::sin(row.angle[k]); if (std::fabs(s)<1e-9) s=0;
-            place(w,along(i),c,s,0,false,x); net.all(x,y); const int links=1+int(4.99*upTo(1.2*y[dJoints]-.4)); const double length=.55*dmath::exp(2.2*soft(y[dLength])); if (o.n+links+6>Small::kBits) { room=false; break; }
+            place(w,along(i),c,s,0,false,x); net.all(x,y); const int links=1+int(4.99*upTo(1.2*y[dJoints]-.4)); const double grown=std::max(.02,std::min(1.,2*row.much[k])), length=grown*.55*dmath::exp(2.2*soft(y[dLength]));      // a bud that hardly came grows into a stump: how long it grows depends on how strong its signal is
+            if (o.n+links+6>Small::kBits) { room=false; break; }
             const V n=trunk.up*c+X*s, down=s==0 ? V{} : (X*c-trunk.up*s)*(s>0 ? 1 : -1);         // outwards; round the trunk to the belly
             Limb l; l.first=o.n; l.links=links; l.row=i; l.angle=row.angle[k]; l.length=length; double A=0, B=0, sum=0; const int chain=o.limbCount+1;
             for (int j=0;j<links;++j) {
                 auto& b=o.bits[std::size_t(o.n)]; b=Bit{}; place(w,along(i),c,s,(j+.5)/links,false,x); net.all(x,y); flesh(y,b,false); b.parent=j ? o.n-1 : i; b.chain=chain; b.link=j; b.order=1; b.L=dmath::exp(.8*soft(y[dLength])); sum+=b.L;
-                const double wide=thick0*dmath::exp(1.6*soft(y[dGirth])-.35*j), flat=dmath::exp(.45*soft(y[dFlat])); b.w=wide*flat; b.h=wide/flat;
+                const double wide=thick0*std::sqrt(grown)*dmath::exp(1.6*soft(y[dGirth])-.35*j), flat=dmath::exp(.45*soft(y[dFlat])); b.w=wide*flat; b.h=wide/flat;
                 A=std::clamp(A+1.7*soft(y[dSink])*w.belly,-2.8,2.8); B=std::clamp(B+1.7*soft(y[dAhead]),-1.5,1.5); const double cb=dmath::cos(B); b.way=soma::unit((n*dmath::cos(A)+down*dmath::sin(A))*cb+ahead*dmath::sin(B));
                 b.sheet=std::min(.35,std::max(0.,y[dSheet]-.3)*.18)*length;       // wider, and its free edge hangs loose
                 if (j==links-1) l.ends=int(std::min(6.,std::max(0.,y[dSplit])*flat/w.tips)); ++o.n; }
