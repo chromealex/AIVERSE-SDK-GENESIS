@@ -2015,6 +2015,7 @@ public:
         // The date of the scene stands still by itself: who watches a launch or a ship sees it go on second by second.
         spaceport->clock(sinceLiftoff()); if (escort_.on() || (liftoff_>0 && spaceport->clock()>-400 && spaceport->busy()) || (liftoff_>jd)) { if (!rushes_) { jd+=std::min(dt,.25)/86400; worlds.date=jd; } spaceport->clock(sinceLiftoff()); dirty=true; }
         if (launching()) dirty=true;
+        if (const int b=spaceport->body(); home_==b && spaceport->stands() && altitude<3e4 && glades.empty() && !stroll.on()) { const double r=spaceport->reaches(); glade(b,normalize(spaceport->place(0,0,0)),0,r*.12,r*.12,r*.55); }      // nothing grows on it
         if (port_.on) { port_.waited+=std::min(dt,.5); dirty=true; if (pose_.body==spaceport->body() && (!course.moving() || port_.waited>12) && spaceport->stands()) meet(port_.ground); else if (port_.waited>45) port_.on=false; }
         if (!escort_.on()) return; const int body=spaceport->body(); Escort::Target t; Spaceport::Seen q;
         if (escort_.what()==Escort::Rocket) { q=spaceport->rocket(spaceport->clock()); t.stand=spaceport->stand(); t.along=q.nose-normalize(q.at)*dot(q.nose,normalize(q.at)); if (length(t.along)<.05) t.along=spaceport->place(1,0,0)-spaceport->place(0,0,0); }

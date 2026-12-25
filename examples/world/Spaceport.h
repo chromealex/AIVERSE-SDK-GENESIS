@@ -35,7 +35,7 @@ public:
 
     void set(int body, double radius, const SpaceportSpec& s) {
         body_=body; radius_=radius; spec_=s; spec_.world.radius=radius; taste_=rocket::Taste::of(s.people,s.craft); launch_=rocket::flight::launch(spec_.world,s.load,taste_.low,taste_.high); up_=planet::direction(s.lat,s.lon);
-        const Vec east=planet::normalize(planet::cross({0,1,0},up_)), north=planet::cross(up_,east); const double a=s.turn*planet::kPi/180; x_=east*std::sin(a)+north*std::cos(a); y_=planet::cross(up_,x_); level_=NAN; stoodAt_=1e30; made_=false; falls_.clear();
+        const Vec east=planet::normalize(planet::cross({0,1,0},up_)), north=planet::cross(up_,east); const double a=s.turn*planet::kPi/180; x_=east*std::sin(a)+north*std::cos(a); y_=planet::cross(up_,x_); level_=NAN; stoodAt_=1e30; raised_=-1; made_=false; falls_.clear();
         if (launch_.can()) { form_=rocket::build(taste_,launch_); pad_=rocket::pad(taste_,form_,spec_.world.pressure>100); fall(); }
     }
     /// What flies besides. into(body, jd, v): a direction or a way of space in the turning axes of a body; pole: of its planet, axes of space.
@@ -59,8 +59,10 @@ public:
     /// A place on the ground to watch a launch from: aside, on a rise if there is one, with nothing between it and the pad.
     Vec stand() {
         const auto on=[&](double x, double y, double up) { const Vec d=planet::normalize(place(x,y,0)); const double h=height_(body_,d); return d*(radius_+(std::isfinite(h) ? h : stands() ? level_ : 0)+up); };
-        if (!(std::fabs(stoodAt_-level_)<1) && stands()) { stoodAt_=level_; const double far=form_.length*5+160; double best=-1e9; for (int i=-5;i<=5;++i) for (int g:{-1,1}) { const double a=g*(planet::kPi/2+i*.14), x=far*std::cos(a), y=far*std::sin(a); const Vec e=on(x,y,2.2), to=place(0,0,form_.length*.25); double open=1e9; for (int k=1;k<8;++k) { const double q=k/8.; const Vec m=e+(to-e)*q; const Vec d=planet::normalize(m); const double h=height_(body_,d); if (std::isfinite(h)) open=std::min(open,planet::length(m)-radius_-h-form_.length*.25*q); } const double s=std::min(open,0.)*4+std::min(planet::length(e)-planet::length(place(0,0,0)),12.)-std::fabs(i)*.4; if (s>best) { best=s; watch_[0]=x; watch_[1]=y; } } }
-        return on(watch_[0],watch_[1],2.2);
+        // How far under the line of sight the ground keeps, m; below zero: something hides the foot of the rocket.
+        const auto open=[&](Vec e) { const Vec to=place(0,0,pad_.deck); double o=1e9; for (int k=1;k<14;++k) { const Vec m=e+(to-e)*(k/15.), d=planet::normalize(m); const double h=height_(body_,d); if (std::isfinite(h)) o=std::min(o,planet::length(m)-radius_-h); } return o; };
+        if (stands() && !(std::fabs(stoodAt_-level_)<5)) { stoodAt_=level_; double best=-1e9; for (double near:{2.6,3.4,4.4}) for (int i=-5;i<=5;++i) for (int g:{-1,1}) { const double a=g*(planet::kPi/2+i*.14), far=form_.length*near+pad_.reach*.45, x=far*std::cos(a), y=far*std::sin(a); const Vec e=on(x,y,2.2); const double s=std::min(open(e),1.)*3+std::min(planet::length(e)-planet::length(place(0,0,0)),14.)*.7-std::fabs(i)*.4-(near-2.6)*2; if (s>best) { best=s; watch_[0]=x; watch_[1]=y; } } }
+        double up=2.2; for (;up<24 && open(on(watch_[0],watch_[1],up))<.5;up+=2) {} raised_=raised_<0 ? up : raised_+(up-raised_)*.04; return on(watch_[0],watch_[1],raised_);
     }
     /// Is something of it on its way now, or its smoke still there?
     bool busy() const { return t_>-20 && t_<(launch_.way.empty() ? 0 : launch_.way.back().t+120); }
@@ -77,6 +79,7 @@ public:
     /// Is the ground under the pad known, so that places can be asked for?
     bool stands() const { return std::isfinite(level_); }
     double deck() const { return pad_.deck; }
+    double reaches() const { return pad_.reach; }
     double length() const { return form_.length; }
     /// A place of the pad: metres along the lean, to the left of it and up from its ground.
     Vec place(double along, double left, double high) const { return up_*(radius_+(stands() ? level_ : 0)+high)+x_*along+y_*left; }
@@ -105,7 +108,7 @@ public:
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         flock(dev,f); if (f.body!=body_) return; shown_=false; smoky_=false; if (!launch_.can() || !flies_) return; if (!made_) make(dev);
-        const double off=planet::length(f.eye-place(0,0,0)); if (off<150000) { const double h=height_(body_,up_); if (std::isfinite(h) && !(std::fabs(h-level_)<.01)) { level_=h; moved_=true; } } if (!stands()) { if (off<60000) return; level_=0; }
+        const double off=planet::length(f.eye-place(0,0,0)); if (off<150000) { const double h=ground(); if (std::isfinite(h) && !(std::fabs(h-level_)<.01)) { level_=h; moved_=true; } } if (!stands()) { if (off<60000) return; level_=0; }
         now_=pose(t_); if (std::min(off,planet::length(f.eye-now_.at))>kSeen) return; shown_=true; stage(f); burn(f); smoke(dev,f);
     }
     void casts(const Frame& f, Casts& out) override {
@@ -184,6 +187,8 @@ private:
         if (o.dots.empty()) return; struct { float clip[16]; float how[4]; float4 at[kDots]; } u{}; const auto clip=f.camera.proj(float(f.width)/float(f.height),dev.info().clipDepthZeroToOne)*f.camera.view(); std::memcpy(u.clip,clip.m,64); const double size=Dot::size(f.height)*2.6; u.how[0]=float(size/f.width); u.how[1]=float(size/f.height); std::copy(o.dots.begin(),o.dots.end(),u.at); dev.setPipeline(dotPipe_); dev.setUniforms(0,&u,sizeof u); dev.draw(std::uint32_t(o.dots.size()*6));
     }
 
+    /// How high its floor lies: over the middle, and not under what rises round it.
+    double ground() const { const double h=height_(body_,up_); if (!std::isfinite(h)) return h; std::array<double,12> q; for (int i=0;i<12;++i) { const double a=i*planet::kPi/6, r=pad_.reach*.36; q[std::size_t(i)]=height_(body_,planet::normalize(up_*radius_+x_*(r*std::cos(a))+y_*(r*std::sin(a)))); if (!std::isfinite(q[std::size_t(i)])) q[std::size_t(i)]=h; } std::sort(q.begin(),q.end()); return std::clamp((q[8]+q[9])/2,h,h+8); }
     /// What there is to draw at this moment, and where.
     void stage(const Frame&) {
         list_.clear(); const Vec ground=place(0,0,0); list_.push_back({&base_,ground,x_,y_,up_,0,0,0,1,true});
@@ -236,7 +241,7 @@ private:
 
     std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool lean_=false, paged_=false, instant_=false; int air_at_=1, body_=-1; double radius_=1, level_=NAN, t_=-60, glow_=0; SpaceportSpec spec_; rocket::Taste taste_; rocket::flight::Launch launch_; rocket::Rocket form_; rocket::Pad pad_; std::string error_;
     Vec up_, x_, y_, fireAt_, was_; Pose now_; bool made_=false, shown_=false, moved_=false, smoky_=false, fresh_=true, stood_=true; std::vector<Fall> falls_; std::vector<Made> stages_; Made nose_[2], base_, arm_, load_; std::vector<Item> list_; std::size_t bytes_=0; Fire fire_{}; CastLog log_;
-    double watch_[2]{200,300}, stoodAt_=1e30; bool flies_=true; orbits::Reach reach_; orbits::Sky sky_; std::function<Vec(int,double,Vec)> into_; std::vector<orbits::Circle> round_; orbits::Circle home_; std::vector<orbits::Voyage> ships_; double wide_=30; std::array<Made,6> craft_; std::map<int,Flock> flocks_;
+    double raised_=-1, watch_[2]{200,300}, stoodAt_=1e30; bool flies_=true; orbits::Reach reach_; orbits::Sky sky_; std::function<Vec(int,double,Vec)> into_; std::vector<orbits::Circle> round_; orbits::Circle home_; std::vector<orbits::Voyage> ships_; double wide_=30; std::array<Made,6> craft_; std::map<int,Flock> flocks_;
     gfx::ShaderHandle shader_, cast_, dot_; gfx::PipelineHandle pipe_, castPipe_, dotPipe_; Noise noise_; VolumePass march_; Program place_, flame_;
 
     static constexpr const char* kBlock=R"(
