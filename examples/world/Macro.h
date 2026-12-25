@@ -16,6 +16,7 @@
 #include "Leaves.h"
 #include "Litter.h"
 #include "../../tools/macro/EngineGlsl.h"
+#include "../planet/Strata.h"
 #include "engine/data/Json.h"
 #include <algorithm>
 #include <array>
@@ -30,7 +31,7 @@ namespace gfx=aiverse::gfx;
 
 class Macro {
 public:
-    static constexpr int kTextures=2, kSlots=12, kSize=512, kMips=10;
+    static constexpr int kTextures=2, kSlots=12, kBeds=3, kSize=512, kMips=10;
     /// Loose ground, plain ground, bare rock, snow, meadow, litter under trees, moss, twigs; the skin of set lava: ropes, blocks, glass, pillows.
     enum Slot { Loose, Plain, Bare, Snow, Meadow, Litter, Moss, Twigs, Ropes, Blocks, Glass, Pillows };
     using Names=std::array<std::string,kSlots>;
@@ -84,13 +85,20 @@ public:
         return out;
     }
 
-    /// `layers`: layers.json, whole. Returns the materials to fetch.
-    std::vector<std::string> add(int body, const std::string& globe, const std::string& layers) {
+    /// The stone of a bed (planet/Strata.h) as a material of its own, 0..2; -1: the rock of the body, as where nobody knows the beds.
+    static int stoneOf(int rock) {
+        static constexpr int kStone[]={-1, 0, 2, 1, 1, 1, 1, 0, 0, 0, 2, 0, 0, 1, 0, 1, 1, -1};      // shale has the form of slate; the colour of every bed is the ground's own
+        static_assert(std::size(kStone)==planet::Strata::kRocks.size()); return kStone[std::clamp(rock,0,int(std::size(kStone))-1)];
+    }
+    static const std::string& stoneName(int stone) { static const std::array<std::string,kBeds> kNames{"sandstone","limestone","slate"}; return kNames[std::size_t(stone)]; }
+
+    /// `layers`: layers.json, whole; bedded: near a place whose beds are known, their stones too. Returns the materials to fetch.
+    std::vector<std::string> add(int body, const std::string& globe, const std::string& layers, bool bedded=false) {
         const auto g=aiverse::Json::parse(globe); if (!table_.isObject()) table_=aiverse::Json::parse(layers)["layers"];
-        auto& b=bodies_[body]; b=Body{}; b.names=pick(g,table_); auto& u=b.u;
+        auto& b=bodies_[body]; b=Body{}; b.names=pick(g,table_); b.bedded=bedded;
         std::vector<std::string> ask;
-        for (int i=0;i<kSlots;++i) {
-            const auto& name=b.names[std::size_t(i)]; const auto& m=table_[name]; if (name.empty() || !m.isObject()) continue;
+        const auto fill=[&](Uniforms& u, int i, const std::string& name) {
+            const auto& m=table_[name]; if (name.empty() || !m.isObject()) return;
             const float ownShare=i==Litter || i==Twigs ? 1.f : i==Moss ? .85f : i==Meadow ? .5f : i>=Ropes ? .85f : 0.f;       // lava is dark whatever rock the planet has
             set(u.form[i],number(m["metres"],1),number(m["deep"],0),number(m["middle"],.5),number(m["steep"],1));
             const auto mean=colour(m["mean"]); set(u.mean[i],mean[0],mean[1],mean[2],ownShare);
@@ -107,7 +115,9 @@ public:
             const auto bed=[&](std::size_t n) { return m["bed"].isArray() ? m["bed"][n].toDouble(0) : 0.; }; set(u.bedA[i],bed(0),bed(1),bed(2),bed(3)); set(u.bedB[i],bed(4),bed(5),bed(6),bed(7)); set(u.bedC[i],bed(8),bed(9),bed(10),bed(11));
             const auto fallen=[&](std::size_t n) { return m["leaves"].isArray() ? m["leaves"][n].toDouble(0) : 0.; }; set(u.leafA[i],fallen(0),fallen(1),fallen(2),fallen(3)); set(u.leafB[i],fallen(4),fallen(5),fallen(6),0);
             if (std::find(ask.begin(),ask.end(),name)==ask.end()) ask.push_back(name);
-        }
+        };
+        for (int i=0;i<kSlots;++i) fill(b.u,i,b.names[std::size_t(i)]);
+        if (bedded) { b.rocks.assign(1+kBeds,Uniforms{}); copy(b.rocks[0],b.u,Bare); for (int k=0;k<kBeds;++k) { fill(b.rocks[std::size_t(k)+1],Bare,stoneName(k)); b.rocks[std::size_t(k)+1].leafB[Bare][3]=float(used(b)+k-Bare); } }
         b.left=int(ask.size()); b.all=b.left; return ask;
     }
     const Names& names(int body) const { static const Names none; const auto i=bodies_.find(body); return i==bodies_.end() ? none : i->second.names; }
@@ -119,18 +129,27 @@ public:
         return out;
     }
     bool init(gfx::Device&) { return true; }
+    /// Whether the stones of the beds were asked for along with the rest.
+    bool bedded(int body) const { const auto i=bodies_.find(body); return i!=bodies_.end() && i->second.bedded; }
+    /// The bed the eye is at, by stoneOf(). The form of the old stone sinks away and that of the new one rises in a second; the colour does not change.
+    void bed(int body, int stone, double now) {
+        const auto i=bodies_.find(body); if (i==bodies_.end() || !i->second.bedded) return; auto& b=i->second; const double past=std::clamp(now-b.told,0.,.1); b.told=now;
+        const int want=stone>=0 && b.stones[std::size_t(stone)] ? stone : -1;
+        b.risen=std::clamp(b.risen+(want==b.stone ? past : -past)*2,0.,1.); if (want!=b.stone && b.risen<=0) b.stone=want;
+        const auto& from=b.rocks[std::size_t(b.stone+1)]; copy(b.u,from,Bare); const float up=float(b.risen*b.risen*(3-2*b.risen)); b.u.form[Bare][1]*=up; b.u.form[Bare][3]*=up;
+    }
     /// Both pictures of a material, 512 x 1024 x RGBA8: the mip of size s in the left corner at the row 1024 - 2 s.
     bool give(gfx::Device& dev, int body, const std::string& name, const std::uint8_t* form, const std::uint8_t* look) {
         const auto i=bodies_.find(body); if (i==bodies_.end()) return false; auto& b=i->second;
-        if (!b.form.valid()) { int n=0; for (int s=0;s<kSlots;++s) if (!b.names[std::size_t(s)].empty()) n=s+1; b.form=sheets(dev,"macro forms",n); b.look=sheets(dev,"macro looks",n); if (b.form.valid() && b.look.valid()) slanted(dev,b,n); }
+        if (!b.form.valid()) { const int n=used(b)+(b.bedded ? kBeds : 0); b.form=sheets(dev,"macro forms",n); b.look=sheets(dev,"macro looks",n); if (b.form.valid() && b.look.valid()) slanted(dev,b,n); }
         if (!b.form.valid() || !b.look.valid()) return false;
         bool any=false, good=true;
-        for (int s=0;s<kSlots;++s) if (b.names[std::size_t(s)]==name && b.u.ready[s/4][s%4]==0) {
+        for (int s=0;s<layersOf(b);++s) if (nameOf(b,s)==name && !(b.came>>s&1)) {
             for (int level=0,size=kSize;level<kMips;++level,size/=2) for (int k=0;k<2;++k) {
                 gfx::TextureUploadDesc d; d.mipLevel=level; d.arrayLayer=s; d.width=d.height=size; d.rowPitchBytes=kSize*4; d.data=(k ? look : form)+std::size_t(2*kSize-2*size)*kSize*4;
                 good=dev.updateTextureRegion(k ? b.look : b.form,d) && good;
             }
-            b.u.ready[s/4][s%4]=1; any=true;
+            b.came|=1u<<s; arrived(b,s); any=true;
         }
         if (any) --b.left;
         return any && good;
@@ -138,12 +157,12 @@ public:
     /// The same packed (Etc.h), look, then form: the arrays are made once a second and a half from what has come, and once more when all have.
     bool give(gfx::Device& dev, int body, const std::string& name, const std::uint8_t* bytes, std::size_t size, double now) {
         const auto i=bodies_.find(body); if (i==bodies_.end()) return false; auto& b=i->second;
-        if (!b.stack.on()) { int n=0; for (int s=0;s<kSlots;++s) if (!b.names[std::size_t(s)].empty()) n=s+1; b.stack.start(kSize,std::max(n,2)); }
-        bool any=false; for (int s=0;s<kSlots;++s) if (b.names[std::size_t(s)]==name && !(b.came>>s&1)) { if (!b.stack.put(s,bytes,size)) return false; b.came|=1u<<s; any=true; }
+        if (!b.stack.on()) b.stack.start(kSize,std::max(layersOf(b),2));
+        bool any=false; for (int s=0;s<layersOf(b);++s) if (nameOf(b,s)==name && !(b.came>>s&1)) { if (!b.stack.put(s,bytes,size)) return false; b.came|=1u<<s; any=true; }
         if (any) --b.left;
         if (!b.stack.due(now,b.left<=0)) return any;
         gfx::TextureHandle t[2]{b.look,b.form}; const bool good=b.stack.build(dev,now,t,"macro, packed"); b.look=t[0]; b.form=t[1]; if (b.left<=0) b.stack.stop();
-        if (good) for (int s=0;s<kSlots;++s) if (b.came>>s&1) b.u.ready[s/4][s%4]=1;
+        if (good) for (int s=0;s<layersOf(b);++s) if (b.came>>s&1) arrived(b,s);
         return good;
     }
     double ready(int body) const { const auto i=bodies_.find(body); return i==bodies_.end() || !i->second.all ? 1 : 1-double(i->second.left)/i->second.all; }
@@ -208,7 +227,18 @@ private:
         float axis[3][4]; std::int32_t block[4]; float flat[3][4], more[4], ready[3][4], form[kSlots][4], mean[kSlots][4], own[kSlots][4];
         float mcA[kSlots][4], mcB[kSlots][4], mcG[kSlots][4], mcS[kSlots][4], mcT[kSlots][4]; std::uint32_t mcK[kSlots][4]; float mcL[kSlots*9][4], bedA[kSlots][4], bedB[kSlots][4], bedC[kSlots][4], leafA[kSlots][4], leafB[kSlots][4], near_[3][4]; std::int32_t nearBlock[4], thrift[4];
     };
-    struct Body { Names names; Uniforms u{}; gfx::TextureHandle form, look; gfx::TextureViewHandle views[2]; gfx::SamplerHandle slant; int left=0, all=0; EtcStack stack; unsigned came=0; };
+    struct Body { Names names; Uniforms u{}; gfx::TextureHandle form, look; gfx::TextureViewHandle views[2]; gfx::SamplerHandle slant; int left=0, all=0; EtcStack stack; unsigned came=0;
+        bool bedded=false; std::array<bool,kBeds> stones{}; std::vector<Uniforms> rocks; int stone=-1; double risen=1, told=0; };      // rocks: what the slot Bare holds for the body's own rock and for the stones of beds
+    /// Slots that have a layer of the pictures; the stones of beds lie behind them.
+    static int used(const Body& b) { int n=0; for (int s=0;s<kSlots;++s) if (!b.names[std::size_t(s)].empty()) n=s+1; return n; }
+    static int layersOf(const Body& b) { return used(b)+(b.bedded ? kBeds : 0); }
+    static const std::string& nameOf(const Body& b, int layer) { const int n=used(b); return layer<n ? b.names[std::size_t(layer)] : stoneName(layer-n); }
+    static void arrived(Body& b, int layer) { const int n=used(b); if (layer<n) b.u.ready[layer/4][layer%4]=1; else b.stones[std::size_t(layer-n)]=true; }
+    static void copy(Uniforms& to, const Uniforms& from, int slot) {
+        const auto one=[&](auto& a, const auto& b, int rows=1) { std::memcpy(a[slot*rows],b[slot*rows],sizeof(a[0])*std::size_t(rows)); };
+        one(to.form,from.form); one(to.mean,from.mean); one(to.own,from.own); one(to.mcA,from.mcA); one(to.mcB,from.mcB); one(to.mcG,from.mcG); one(to.mcS,from.mcS); one(to.mcT,from.mcT); one(to.mcK,from.mcK); one(to.mcL,from.mcL,9);
+        one(to.bedA,from.bedA); one(to.bedB,from.bedB); one(to.bedC,from.bedC); one(to.leafA,from.leafA); one(to.leafB,from.leafB);
+    }
     int thrift_=0; std::map<int,Body> bodies_; aiverse::Json table_;
 
     template<class A, class B, class C, class D> static void set(float* f, A a, B b, C c, D d) { f[0]=float(a); f[1]=float(b); f[2]=float(c); f[3]=float(d); }
@@ -285,15 +315,17 @@ float mcNoise(ivec2 b,vec2 p,float size,uint k){ int m=int(8./size+.5); vec2 q=p
 )glsl"+"#ifdef MC_GRAINS\n"+kLeafGlsl+kLitterGlsl+"#endif\n"+R"glsl(
 // One copy of a sheet round a corner of the lattice, turned and shifted by the corner's own number; seen from above it is what was photographed, not its
 // mirror image, so the stones of Lying.h stand on their own pictures: it casts the same dice. Loose ground only turns a little: one wind laid its ripples. fit: metres of the chart to metres of the ground.
+vec2 mcUp=vec2(0.);    // the upright of the place on the plane in hand; none on level ground
 void mcLay(int i,ivec2 id,vec2 d,mat2 fit,vec2 gx,vec2 gy,MC_P float w,inout MC_P vec4 form,inout MC_P vec4 look){
 #if MC_LEAN
   uint roll=mcRoll(id,71u); vec3 own=vec3(uvec3(roll,roll>>10,roll>>20)&1023u)/512.-1.;
 #else
   vec3 own=vec3(mcHash(id,71u),mcHash(id,72u),mcHash(id,73u));
 #endif
+  if(mcLeafB[i].w>0.&&dot(mcUp,mcUp)>.1) own.x=(own.x-.5)*.02+atan(mcUp.x,mcUp.y)*.15915494;       // the stone of a bed (w: its own layer of the pictures) lies level in a wall and keeps the colour that Strata.h gives it
   float a=i==0?(own.x-.5)*.5:own.x*6.2831853,c=cos(a),s=sin(a),side=mcForm[i].x; mat2 R=mat2(c,-s,-s,-c)*fit; vec2 uv=R*d/side+own.yz; mat2 G=R/side;
-  MC_P vec4 f=textureGrad(MC_FORM,vec3(uv,float(i)),G*gx,G*gy),l=textureGrad(MC_LOOK,vec3(uv,float(i)),G*gx,G*gy);
-  MC_P vec2 t=(f.xy*255.-127.5)/127.5*mcForm[i].w; form+=w*vec4(vec2(c*t.x-s*t.y,-s*t.x-c*t.y),(f.z-mcForm[i].z)*mcForm[i].y,f.w); look+=w*vec4(4.*l.rgb*l.rgb,l.a); }
+  MC_P vec4 f=textureGrad(MC_FORM,vec3(uv,float(i)+mcLeafB[i].w),G*gx,G*gy),l=textureGrad(MC_LOOK,vec3(uv,float(i)+mcLeafB[i].w),G*gx,G*gy);
+  MC_P vec2 t=(f.xy*255.-127.5)/127.5*mcForm[i].w; form+=w*vec4(vec2(c*t.x-s*t.y,-s*t.x-c*t.y),(f.z-mcForm[i].z)*mcForm[i].y,f.w); look+=w*vec4(mix(mcMean[i].rgb,4.*l.rgb*l.rgb,mcLeafB[i].w>0.?.3:1.),l.a); }
 // Material i over a plane of the chart: three turned copies meet, so no repeat shows.
 void mcCoat(int three,int i,ivec2 b,vec2 p,mat2 fit,vec2 gx,vec2 gy,out MC_P vec4 form,out MC_P vec4 look){
   float n=max(1.,floor(8./(mcForm[i].x*.62)+.5)),cell=8./n; vec2 q=p/cell,c=floor(q),f=q-c; ivec2 a=b*int(n)+ivec2(c); form=look=vec4(0);
@@ -412,11 +444,11 @@ R"glsl(    float w8=flow*(1.-wet)*(1.-rough_)*(1.-skin); float w9=flow*(1.-wet)*
   MC_P float inside=smoothstep(0.,.55,(wi-wj)/(wi+wj)); float cover=(1.-lie.w)*(MC_LEAN==1?1.-smoothstep(.03,.06,px):1.);
   MC_P vec4 F=vec4(0),L=vec4(0),Fj=vec4(0),Lj=vec4(0); vec3 N1=vec3(0),Nj=vec3(0); bool two=MC_LEAN==0&&mcThrift.z>0&&j>=0&&wj>wi*.35;
 #if MC_LEAN
-  { MC_P vec4 f,v; if(planes.x>.5) mcCoat(3,i,b.xy,at.xy,fit,gx.xy,gy.xy,f,v); else if(planes.y>.5) mcCoat(3,i,b.xz,at.xz,mat2(1.),gx.xz,gy.xz,f,v); else mcCoat(3,i,b.yz,at.yz,mat2(1.),gx.yz,gy.yz,f,v);
+  { MC_P vec4 f,v; mcUp=planes.x>.5?vec2(dot(T3,T1),dot(T3,T2)):vec2(dot(T3,planes.y>.5?A[0]:A[1]),dot(T3,A[2])); if(planes.x>.5) mcCoat(3,i,b.xy,at.xy,fit,gx.xy,gy.xy,f,v); else if(planes.y>.5) mcCoat(3,i,b.xz,at.xz,mat2(1.),gx.xz,gy.xz,f,v); else mcCoat(3,i,b.yz,at.yz,mat2(1.),gx.yz,gy.yz,f,v);
     F=f; L=v; N1=(planes.z>.5?A[1]:planes.y>.5?A[0]:T1)*f.x+(planes.x>.5?T2:A[2])*f.y; }
 #else
   int three=2+mcBlock.w;   // always 3, but the compiler cannot know, so it does not unroll the loops: see macroSkin
-  for(int l=0;l<three*(two?2:1);l++){ int k=l%3; if(planes[k]<=.02) continue; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz; mat2 M=k==0?fit:mat2(1.,0.,0.,1.); vec3 X=k==0?T1:A[k-1],Y=k==0?T2:A[2]; vec4 f,v;
+  for(int l=0;l<three*(two?2:1);l++){ int k=l%3; if(planes[k]<=.02) continue; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz; mat2 M=k==0?fit:mat2(1.,0.,0.,1.); vec3 X=k==0?T1:A[k-1],Y=k==0?T2:A[2]; vec4 f,v; mcUp=vec2(dot(T3,X),dot(T3,Y));
     mcCoat(three,l<3?i:j,c,g,M,hx,hy,f,v); vec3 t=planes[k]*(X*f.x+Y*f.y); f*=planes[k]; v*=planes[k]; if(l<3){ F+=f; L+=v; N1+=t; } else { Fj+=f; Lj+=v; Nj+=t; } }
 #endif
   float own=1.-smoothstep(.03,.35,px); MC_P vec3 rel=clamp(L.rgb/max(mcMean[i].rgb,.02),0.,6.),base=alb; if(mcBedA[i].x>0.) rel=mcEven(rel); float dry=clamp((base.r/max(base.g,.004)-.75)*4.,0.,1.);   // a meadow over dry ground is straw, whatever the planet's leaf; fallen leaves keep most of the ground's colour
