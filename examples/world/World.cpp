@@ -900,7 +900,10 @@ public:
 
     MacroLens macroLens_; double gazesDown_=1;                       // sharp in the middle, melted before and behind it: from a metre and a half down
     Blow blow_;                                 // a phone's smaller picture over the whole screen
+    /// Is the air of a body thick enough to be seen at all? A trace of gas lightens no shadow.
+    bool veiled(int body) const { const auto& x=extra[std::size_t(body)]; return x.airy && x.model.veils(); }
     Casts told; CastLog groundTold; std::vector<Ground::Shown> throwers; double tellMs_=0, keepMs_=0;     // for the virtual maps of the sun; what they cost the processor
+    std::vector<Ground::Shown> shaders_[1+Suns::kMost]; double tall_[1+Suns::kMost]{};      // by suns: the ground that throws shadows into the picture, and how high above the eye it reaches towards the sun
     world::Tele tele_;                                 // a far body drawn near (view.tele)
     WetLens lens_;                              // the water on the glass after the camera came up
     Waterline line_; WaterlinePass linePass_;   // the water on the glass while the camera is half in it
@@ -3182,6 +3185,11 @@ public:
         }
         // The camera and the place come together: a place that is still on its way is flown to more slowly from the start (Course::expect). Not behind a film, whose clock is its own.
         course.expect(bound && place_ && !atOnce && !cosmos.on() && aged<0 ? arrival_.left(ahead_*.75+.25*aheadLayers_,seconds) : 0); if (!place_) aheadLayers_=1; if (hint && place_ && ahead_*.75+.25*aheadLayers_<Arrival::kEnough) dirty=true;
+        // The ground beside the picture that throws its shadow into it, asked for with the rest.
+        for (int i=0;i<=Suns::many;++i) {
+            shaders_[i].clear(); tall_[i]=0; const auto& v=views[std::size_t(near)]; if (submerged || v.tiles.empty() || !SunShade::shown(altitude,veiled(near),lean) || (i && i>v.frame.moreCount)) continue;
+            Frame f=v.frame; if (i) f.sun=f.more[i-1].way; if (f.sun.y>-.02f) { const auto t=pulse.scope("shaders"); tall_[i]=ground.shaders(f,pixel,planes,v,shaders_[i]); }
+        }
         { const auto t=pulse.scope("ask"); ask(); }
         tiles=0; for (const auto& i:items) tiles+=int(views[std::size_t(i.body)].tiles.size());
 
@@ -3195,7 +3203,7 @@ public:
         ground.lamp(torch.on() && !submerged);
         float highest=front.frame.sun.y; for (int i=0;i<front.frame.moreCount;++i) highest=std::max(highest,front.frame.more[i].way.y);
         const bool searched=!submerged && !front.tiles.empty() && torch.on() && !beside && highest<=-.02f;
-        const bool shadows=searched || (!submerged && (!front.tiles.empty() || (station && near==station->body()) || ship(near)) && altitude<(lean ? 25000 : 150000) && highest>-.02f);      // on a phone a pixel is wider than the shade of a mountain above that
+        const bool shadows=searched || (!submerged && (!front.tiles.empty() || (station && near==station->body()) || ship(near)) && SunShade::shown(altitude,veiled(near) || front.tiles.empty(),lean) && highest>-.02f);
         // The engine makes its map anew whenever this changes, so a craft in orbit that asks for one (Craft::light) keeps it from frame to frame.
         const bool kept=craft && craft->shaded();
         // The maps of the shadows and the sheets of the streets get their memory, and the programs of the way down are built, while a phone stands high above a planet,
@@ -3219,7 +3227,8 @@ public:
         }
         renderer.setShadowQuality(shadows || kept || (lean && readied_) ? render::ShadowQuality::Medium : render::ShadowQuality::Off);
         if (still<.8) settledMaps_=false; else if (!settledMaps_) { settledMaps_=true; shade.fresh(); for (auto& s:shadeMore_) s.fresh(); }      // what came last throws its shadow before the picture rests
-        shade.look(front.frame,cz*-1.f,shadows && !searched,!Suns::many && near!=aged && !(station && near==station->body()) && !ship(near) && !(cities && cities->streets(near)<(shade.paged() ? 600 : 700)));
+        ground.stark=shade.hills=!veiled(near);
+        shade.look(front.frame,cz*-1.f,shadows && !searched,!Suns::many && near!=aged && !(station && near==station->body()) && !ship(near) && !(cities && cities->streets(near)<(shade.paged() ? 600 : 700)),tall_[0]);
         views[std::size_t(near)].frame.kept=shade.paged();
         if (shadows) {
             float3 mid{0,float(-altitude/unit),0};
@@ -3235,7 +3244,7 @@ public:
         for (auto& v:views) v.frame.mapCount=0; if (shadows) shade.tell(views[std::size_t(near)].frame);
         for (int i=0;i<Suns::many;++i) {      // each sun has maps of its own, and the block of the air tells where they lie
             Frame f=front.frame; const bool there=shadows && !searched && i<f.moreCount && f.more[i].way.y>-.02f && f.more[i].power>.001; if (i<f.moreCount) f.sun=f.more[i].way;
-            shadeMore_[i].look(f,cz*-1.f,there,false); shadeMore_[i].sheet(views[std::size_t(near)].air.block.suns,i); shadeMore_[i].rest(seconds);
+            shadeMore_[i].look(f,cz*-1.f,there,false,tall_[i+1]); shadeMore_[i].sheet(views[std::size_t(near)].air.block.suns,i); shadeMore_[i].rest(seconds);
         }
         shade.rest(seconds); belt.rest(*dev,seconds);
         // Trees throw theirs as far as the second widest map reaches; low over the ground as far as the widest.
@@ -3347,10 +3356,10 @@ public:
                 const auto ms=[](auto a, auto b) { return std::chrono::duration<double,std::milli>(b-a).count(); }; tellMs_+=(ms(told0,told1)-tellMs_)*.05; keepMs_+=(ms(told1,std::chrono::steady_clock::now())-keepMs_)*.05;
                 renderer.consumeResolvedSceneDepth([this](gfx::Device& g, gfx::TextureHandle depth, const render::mat4& seen, float3) { shade.ask(g,depth,seen); macroLens_.depth(depth); this->stood.remember(g,depth); });
             }
-            shade.draw(d,v.frame,models,[&](Frame& f) { ground.cast(d,v,f.sunClip,lit_ ? shade.within()*1.2 : std::max(reach,shade.live() ? shade.widest() : 0)*3); for (const auto& l:layers) { const auto own=pulse.scope("shadows.layers",l->name()); l->shadow(d,f); } });
+            shade.draw(d,v.frame,models,[&](Frame& f) { if (lit_ || shaders_[0].empty()) ground.cast(d,v,f.sunClip,lit_ ? shade.within()*1.2 : std::max(reach,shade.live() ? shade.widest() : 0)*3); else ground.cast(d,f,shaders_[0],f.sunClip,1e30); for (const auto& l:layers) { const auto own=pulse.scope("shadows.layers",l->name()); l->shadow(d,f); } });
             for (int i=0;i<Suns::many;++i) if (shadeMore_[i].live()) {
                 Frame f=v.frame; f.sun=f.more[i].way; f.mapCount=0;
-                shadeMore_[i].draw(d,f,false,[&](Frame& f) { ground.cast(d,v,f.sunClip,std::max(reach,shadeMore_[i].widest())*3); for (const auto& l:layers) if (shows(*l,near)) l->shadow(d,f); });
+                shadeMore_[i].draw(d,f,false,[&](Frame& f) { if (shaders_[i+1].empty()) ground.cast(d,v,f.sunClip,std::max(reach,shadeMore_[i].widest())*3); else ground.cast(d,f,shaders_[i+1],f.sunClip,1e30); for (const auto& l:layers) if (shows(*l,near)) l->shadow(d,f); });
             }
         });
         const bool zero=dev->info().clipDepthZeroToOne;
