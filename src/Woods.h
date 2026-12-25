@@ -21,6 +21,12 @@ inline Growth growth(const Place& p, double light=1) {
     if (p.grow<=0 && p.trees<=0) return {};
     const double warm=3/(1+dmath::exp(1.315-.119*p.warmC)), wet=3*(1-dmath::exp(-.000664*p.rainMm)), all=.55*std::min({warm,wet,3*std::max(light,0.)});       // GIVEN(miami): all but the roots, a little more than half
     const double woody=std::max(p.trees,.08); Growth g; g.wood=.5*all*woody; g.stalks=.6*all*(1-.8*woody); g.old=50*g.wood; return g; }       // half of what a tree makes is leaves; shrubs stand where trees do not; an old stand is the wood of some fifty years
+/// Metres of straight stem. Trees give what one wants; shrubs are as high as what stands of them allows: a kilogram on a square metre is some 0.8 m of brush, dwarf shrubs of cold and dry land reach the knee.
+inline double stem(const Place& p, double light=1) { if (p.trees>.08) return 2; return std::clamp(.8*std::sqrt(growth(p,light).old),.05,2.); }      // GIVEN(brush): estimate
+/// Sods hold together where the grass is close: some fifty grams a square metre a year at the least.
+inline bool sod(const Place& p, double light=1) { return growth(p,light).stalks>.06; }      // GIVEN(sward): estimate
+/// Snow and ice to build with: in a cold that lasts as long as they stay. Whoever lives there through a summer above freezing has a puddle.
+inline bool snow(const Place& p, const Time& t) { return p.warmC+p.seasonC<0 || (t.stay<.4 && p.warmC<-9); }
 /// Who takes it. years: how long they have been and will be there; fire, build: kg a head a year; roomKm2: land that is theirs, the rest is their neighbours'; fields: ha a head without trees; dug: what other fuel costs against wood at the door; stand: share of the woods the land still has (Decline.h); given: kg that came down anyway when the ground for the houses was cleared; keepsKm2: round the houses, of trees nobody fells, for people live on them.
 struct Take { double people=100, years=1, fire=525, build=0, straw=0, roomKm2=1e9, fields=0, dug=1e9, stand=1, given=0, keepsKm2=0; };       // GIVEN(hearth): 300 W a head, as in Decline.h, at 18 MJ a kg
 /// km: to the place where the next load is cut, the mean over those years; left: share of the wood that still stands within an hour's walk; lacks: share of what they wanted and did not get; dug: share of the fire that burns something else; kgM2: wood that stands there still.
