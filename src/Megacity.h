@@ -29,13 +29,14 @@ namespace detail {
 struct Built { double topM, deepM; Said tiers[7]; };
 // GIVEN(planet-city): height, depth and tiers of the city of each craft; to come out of the strength of stuffs, heat and carrying.
 /// From the deepest to the highest. Heights are for the weight of the Earth: what is lighter stands higher.
-inline constexpr Built kBuilt[6]{
+inline constexpr Built kBuilt[7]{
     {2600,700,{{"Плавильни в глубине","Melting halls in the deep"},{"Каналы расплава","Channels of melt"},{"Литые улицы","Cast streets"},{"Жилые отливки","Cast homes"},{"Сады под лампами","Gardens under lamps"},{"Рёбра, что отдают тепло","Fins that shed heat"},{"Причалы железной реки","Docks of the iron river"}}},
     {3400,350,{{"Корни и память","Roots and memory"},{"Соки и тепло","Sap and warmth"},{"Живые улицы","Living streets"},{"Дома в чашах","Homes in cups"},{"Светящиеся сады","Gardens that shine"},{"Листья, что ловят свет","Leaves that catch light"},{"Почки для кораблей","Buds for ships"}}},
     {9000,120,{{"Якоря нитей","Anchors of the threads"},{"Сады под шатрами","Gardens under canopies"},{"Нижняя сеть","The lower web"},{"Подвешенные дома","Homes that hang"},{"Верхняя сеть","The upper web"},{"Паруса, что ловят свет","Sails that catch light"},{"Станции на нитях","Halts on the threads"}}},
     {1900,1200,{{"Тёплое море подо льдом","The warm sea under the ice"},{"Паровые каналы","Channels of steam"},{"Улицы во льду","Streets in the ice"},{"Прозрачные дома","Clear homes"},{"Сады под линзами","Gardens under lenses"},{"Большие линзы","The great lenses"},{"Причалы пара","Docks of steam"}}},
     {1100,5200,{{"Жар недр","The heat of the depths"},{"Глубокие заводы","Deep works"},{"Сады в колодцах света","Gardens in wells of light"},{"Дома в стенах","Homes in the walls"},{"Улицы вокруг колодцев","Streets round the wells"},{"Зеркала над колодцами","Mirrors over the wells"},{"Шахты кораблей","Shafts of ships"}}},
-    {1500,2600,{{"Глубокие сады моря","Deep gardens of the sea"},{"Каналы прилива","Channels of the tide"},{"Затопленные улицы","Streets under water"},{"Дома в раковинах","Homes in shells"},{"Террасы","Terraces"},{"Купола с облаками","Domes with clouds"},{"Капли для кораблей","Drops for ships"}}}};
+    {1500,2600,{{"Глубокие сады моря","Deep gardens of the sea"},{"Каналы прилива","Channels of the tide"},{"Затопленные улицы","Streets under water"},{"Дома в раковинах","Homes in shells"},{"Террасы","Terraces"},{"Купола с облаками","Domes with clouds"},{"Капли для кораблей","Drops for ships"}}},
+    {2300,900,{{"Реакторы и склады","Reactors and stores"},{"Поезда и коллекторы","Trains and ducts"},{"Улицы-каньоны","Streets like canyons"},{"Ковёр домов","The carpet of houses"},{"Мосты и сады на крышах","Bridges and gardens on the roofs"},{"Башни","Towers"},{"Площадки кораблей","Decks for ships"}}}};
 // GIVEN(planet-city): how a city grows by era; to come out of people, carrying and what pays.
 /// By the last years of an era: how much of the last height they reach, km from the middle of a town to its edge, shares of the ways built along.
 inline constexpr double kGrown[kEras]{0,0,.002,.012,.035,.07,.11,.17,.30,1}, kReachKm[kEras]{.05,.2,.8,2.5,6,9,13,21,45,0}, kAlong[kEras]{0,0,0,.02,.10,.22,.36,.55,.85,1};
@@ -58,7 +59,7 @@ inline Megacity megacity(const History& h, double year) {
         const double G=g*9.80665, R=h.radius, T=h.dayHours*3600, day=dmath::exp(dmath::log(G*R*R*T*T/(4*kPi*kPi))/3)-R, air=8.4*(h.folk.warmC+273.15)/288/g;      // air: km in which it gets e times thinner
         const double whole_=h.since[int(Era::Whole)], starts[4]{first+90,whole_+60,whole_+260,whole_+480}; const bool threads=h.ways.craft==Craft::Spun;
         // GIVEN(planet-city): width and number of rings by craft; to come out of loads and engines (Thrust.h).
-        static constexpr double wide[6]{60,170,40,90,70,110}; static constexpr int many[6]{4,2,2,3,3,2};
+        static constexpr double wide[7]{60,170,40,90,70,110,50}; static constexpr int many[7]{4,2,2,3,3,2,3};
         for (int i=0;i<many[int(h.ways.craft)];++i) if (year>starts[i]) { Ring r; r.since=starts[i]; r.built=ramp(0,i ? 160 : 260,year-starts[i]);
             const bool still=threads && i==0 && day<9*R && day>.5*R; r.overKm=still ? day/1000 : std::max(140.,13*air)*(1+.9*i)+(h.ways.craft==Craft::Grown ? .10*R/1000 : 0); r.wideKm=wide[int(h.ways.craft)]*(i ? .7 : 1);
             r.tilt=still || i==0 ? 0 : (i%2 ? 1 : -1)*(.35+.5*chance(h.seed,0x41,std::uint64_t(i))); r.node=2*kPi*chance(h.seed,0x42,std::uint64_t(i)); r.tethers=int((still ? 36 : 24)*r.built*(i ? .5 : 1)); r.docks=int(r.built*(still ? 9000 : 2400)*(i ? .6 : 1)); r.turnHours=still ? 0 : h.dayHours; m.rings.push_back(r); }

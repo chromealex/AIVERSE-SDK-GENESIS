@@ -75,6 +75,7 @@ Labels:
 | Tools, clothes and carriage a people comes to by itself | `src/Goods.h`, `src/Carriage.h` | experimental | [goods.md](goods.md) *RU* |
 | Devices out of mechanics alone, and what a people can do in a year | `src/Devise.h` | experimental | [devise.md](devise.md) *RU* |
 | Clocks, reckoning machines and things that mind themselves, out of physics | `src/Automat.h`, `src/Mind.h` | experimental | [automat.md](automat.md) *RU* |
+| A people that goes the Earth's way, and its city over all the land | `examples/world/AbodeCarpet.h`, `src/Craftwork.h` | experimental | [earthlike.md](earthlike.md) *RU* |
 | What a people can make on its planet and why, what can never be there and what stands in for it | `src/Craftwork.h`, `src/Metals.h` | experimental | [nations.md](nations.md) *RU* |
 | Giants of the deep in the seas of our own planets: who lives there, how they come by | `examples/planet/Leviathan.h`, `examples/world/LeviathanLayer.h` | experimental | [leviathans.md](leviathans.md) *RU* |
 | Floaters: animals like jellyfish under a roof of stone, in the seas of our own planets | `examples/planet/Drifter.h`, `examples/world/DrifterLayer.h` | experimental | [drifters.md](drifters.md) *RU* |

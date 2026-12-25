@@ -1217,7 +1217,7 @@ async function mount(canvas, o) {
     const rings = s.rings.map((r, i) => [r[1], r[2], r[3], r[4], soft((y - r[0]) / (i ? 160 : 260)), r[5], r[6], r[7] ? 0 : 1]).filter(r => r[4] > 0).slice(0, 4), at = new Map(), hubs = [];
     s.towns.forEach((t, n) => { if (t[3] <= y && t[4] > y) { at.set(n, hubs.length); hubs.push([t[0], t[1], t[2], t[5]]); } }); for (const h of hubs) h[3] = at.has(h[3]) ? at.get(h[3]) : -1;
     const built = v(2); s.hearts.slice(0, Math.round(s.hearts.length * soft((built - .02) / .4))).forEach(h => hubs.push([...h, -1])); hubs.length = Math.min(hubs.length, 160);
-    const o = new Float32Array(12 + 32 + hubs.length * 4); o.set([{ cast: 0, grown: 1, spun: 2 }[s.craft] ?? 1, v(1), built, v(3), v(4), v(5), v(6), v(7), rings.length, hubs.length]); rings.forEach((r, i) => o.set(r, 12 + i * 8)); hubs.forEach((h, i) => o.set(h, 44 + i * 4));
+    const o = new Float32Array(12 + 32 + hubs.length * 4); o.set([{ cast: 0, grown: 1, spun: 2, built: 3 }[s.craft] ?? 1, v(1), built, v(3), v(4), v(5), v(6), v(7), rings.length, hubs.length]); rings.forEach((r, i) => o.set(r, 12 + i * 8)); hubs.forEach((h, i) => o.set(h, 44 + i * 4));
     heap8(o, p => M._world_shell(body, p, o.length));
   }
   const reshape = list => heapText(JSON.stringify(list), p => M._world_reshape(p));

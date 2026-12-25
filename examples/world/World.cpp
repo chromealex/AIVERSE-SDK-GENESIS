@@ -957,6 +957,7 @@ public:
         co_yield 0;
         // No wild tree stands in a house or on a road, and those of the streets come from the map. One more, for 0 is no town at all.
         if (forest) { forest->felled=[] { pageFelled(); }; forest->bare=[](const std::string& tree) { pageCrown(tree.c_str()); }; }
+        ground.roofed=[this](int body, Vec dir, double round) { return settlers.abodes && settlers.abodes->roofed(body,dir,round); };
         if (cities && forest) forest->town({[this] { return cities->changes+1+(eruptions ? eruptions->changes*104729 : 0)+settledChanges()*7919; },[this](int body, Vec d) { return (body==cities->body() && cities->taken(d)) || settlers.felled(body,d); },
             [this](int body, Vec d, double m, const std::function<void(const ForestTown::Tree&)>& f) { if (body==cities->body()) cities->trees(d,m,[&](const town::Tree& t) { f({t.at,t.age,int(t.kind)}); }); },
             [this](int body, Vec d) { return eruptions && eruptions->covers(body,d); },cities->lamps});
@@ -3253,8 +3254,8 @@ public:
                 const bool under=submerged && int(i)==near;
                 // By how dark the water is, little by little, and by nothing the ground itself changes: the lamp grows with the distance of what it falls on. With one
                 // step at `lit` an eye at rest at 90 m had fine ground, the lamp went out over it, asked for coarse, was lit, and so on for ever.
-                const double dim=under ? undersea ? clampd(undersea->dim()*1.6,0,1) : 0 : 0, grain=under ? lean ? 1.3+3.7*dim : 1.8+.8*dim : 1, seen=under ? 260+(std::clamp(undersea ? undersea->sight() : 260.,lean ? 20. : 30.,lean ? 60. : 260.)-260)*dim : 1e30;
-                const auto pick=[&] { const auto t=pulse.scope("choose"); ground.choose(f,pixel*grain,planes,x.sea && !(sea && seaOf==int(i)),v,seen); };
+                const double dim=under ? undersea ? clampd(undersea->dim()*1.6,0,1) : 0 : 0, grain=under ? lean ? 1.3+3.7*dim : 1.8+.8*dim : 1, seen=under ? 260+(std::clamp(undersea ? undersea->sight() : 260.,lean ? 20. : 30.,lean ? 60. : 260.)-260)*dim : 1e30, step=!under && int(i)==near && settlers.abodes && settlers.abodes->roofed(near,planet::normalize(f.eye)) ? 3.5 : grain;      // under the roofs of a city over all the land nobody sees the ground
+                const auto pick=[&] { const auto t=pulse.scope("choose"); ground.choose(f,pixel*step,planes,x.sea && !(sea && seaOf==int(i)),v,seen); };
                 const std::size_t asked=ground.wishes.size(); const int wanted=ground.wanted, have=ground.have; pick();
                 // Tiles that have just come or changed places may stand higher than the ground the eye was kept over. It is lifted before anybody sees
                 // that, by this picture's own eye, for all that is drawn here goes by it; from the next picture on the camera knows the ground itself.
@@ -3767,7 +3768,7 @@ EMSCRIPTEN_KEEPALIVE int world_settle(int body, const std::uint8_t* bytes, int s
 EMSCRIPTEN_KEEPALIVE void world_townsman(int who, int beast) { app->townsman(who,beast); }
 /// {residents, of them outside and near the camera, carriers, share of the houses that stand ready, latitude, longitude, radius, triangles of houses, of carriers, how many of the kinds of those who live there have their bodies here}
 EMSCRIPTEN_KEEPALIVE const double* world_settled() {
-    static double s[10]; std::fill(s,s+10,0.); const auto& t=app->settlers; if (t.body()<0) return s; const auto up=t.over(0,0); s[0]=double(t.life().all().size()); s[1]=double(t.life().open().size()); s[2]=double(t.haul().all().size()); s[3]=t.abodes->ready(); s[4]=planet::latitude(up); s[5]=planet::longitude(up); s[6]=t.town().homes.radius; s[7]=double(t.abodes->triangles()); s[8]=t.bustle ? double(t.bustle->triangles()) : 0; for (int i=0;i<Township::kWho;++i) s[9]+=t.town().kinds[std::size_t(i)]<0 || app->townsman(i); return s;
+    static double s[10]; std::fill(s,s+10,0.); const auto& t=app->settlers; if (t.body()<0) return s; const auto up=t.over(0,0); s[0]=t.town().homes.whole>0 ? double(t.town().plan.population) : double(t.life().all().size()); s[1]=double(t.life().open().size()); s[2]=double(t.haul().all().size()); s[3]=t.abodes->ready(); s[4]=planet::latitude(up); s[5]=planet::longitude(up); s[6]=t.town().homes.radius; s[7]=double(t.abodes->triangles()); s[8]=t.bustle ? double(t.bustle->triangles()) : 0; for (int i=0;i<Township::kWho;++i) s[9]+=t.town().kinds[std::size_t(i)]<0 || app->townsman(i); return s;
 }
 /// What the walls of its houses are made of: names of examples/world/materials, one a line; the pictures of each go to world_settle_sheet(), 512 x 1024, four bytes a pixel.
 EMSCRIPTEN_KEEPALIVE const char* world_settle_sheets() { static std::string s; s.clear(); for (const auto& n:app->settlers.abodes->wants()) s+=n+'\n'; return s.c_str(); }

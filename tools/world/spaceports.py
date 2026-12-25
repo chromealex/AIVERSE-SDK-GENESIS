@@ -32,6 +32,9 @@ def main(exe, check):
         was = p.get("spaceport")
         if not t or not was and not t["way"]:
             continue
+        if t["craft"] >= len(CRAFTS):           # a way that has no rockets of its own yet (examples/world/RocketForm.h)
+            print(p["id"], "no rockets of this way yet")
+            continue
         way = t.pop("way")
         t["craft"] = CRAFTS[t["craft"]]
         t["planets"] = int(t["years"][3] <= 0)  # by now one of theirs goes to other planets

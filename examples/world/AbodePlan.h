@@ -35,7 +35,7 @@ struct Land {
 };
 struct Folk { double tall=1.7, wide=.5; unsigned seed=1; bool fire=true; int way=-1; };       // way: a Manner told by the history of the people; -1: from the land
 /// The kind of growth that goes on from the first hut to a city (AbodeKinds.h).
-enum class Manner : std::uint8_t { Mound, Grown, Needle, Frozen, Carved, Reef, Canopy };
+enum class Manner : std::uint8_t { Mound, Grown, Needle, Frozen, Carved, Reef, Canopy, Built };      // Built: piece on piece, as on Earth (AbodeStreets.h)
 inline Manner manner(const Land& l, const Folk& f) { return f.way>=0 ? Manner(f.way) : l.gravity<.45 ? Manner::Needle : l.warm+l.cold<-4 ? Manner::Frozen : l.gravity>1.5 ? Manner::Carved : l.rain>1600 ? l.wood>.7 ? Manner::Canopy : Manner::Reef : !f.fire || (l.rain>1000 && l.warm>20) ? Manner::Grown : Manner::Mound; }
 
 enum class Plan : std::uint8_t { Box, Round, Six, Eight };
@@ -54,7 +54,7 @@ struct Style {
     Rgb walls{}, roofs{}, timber{}, foot{}, paint{}, second{};      // main paint and the other
     int finial=0, band=0;                            // what stands on the ridge, the pattern under the eaves
     double snow=0;                                   // how much lies on roofs in the cold half
-    bool stilts=false; Era era=Era::Farm; unsigned seed=1;
+    bool stilts=false, row=false; Era era=Era::Farm; unsigned seed=1;      // row: neighbours stand against both its sides
     aiverse::genesis::fabric::Fabric fabric; bool known=false;      // what it is all made of, once AbodeFabric.h has looked
 };
 
