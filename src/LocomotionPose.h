@@ -12,8 +12,8 @@ namespace aiverse::genesis::locomotion {
 
 struct Turn { double bend=0, swing=0, twist=0; };
 /// One beat, over and over. key[k][i]: rod i at the moment k/kKeys of the beat. root, pitch: the whole body from its place at rest, about its centre of mass (pitch: rad, nose up).
-inline constexpr int kKeys=24;
-struct Motion { double seconds=1, speed=0; std::vector<std::vector<Turn>> key; std::vector<V> root; std::vector<double> pitch; double miss=0; bool can=false; };      // miss: farthest a carrying foot is from where it should be, m
+inline constexpr int kKeys=48;
+struct Motion { double seconds=1, speed=0; std::vector<std::vector<Turn>> key; std::vector<V> root; std::vector<double> pitch; double miss=0; bool can=false; Gait gait; };      // miss: farthest a carrying foot is from where it should be, m; gait: of a step, as drawn: feet come down and leave on a key
 struct Placed { V a, b; std::array<V,3> turn{V{1,0,0},V{0,1,0},V{0,0,1}}; };      // turn: columns of the rotation from rest
 
 namespace detail {
@@ -42,13 +42,15 @@ inline Motion still(const Body& b, double seconds, double speed) { Motion m; m.s
 
 /// The step of a gait as turns of the joints. held: water or a wall carries the body, so it does not rise and fall.
 inline Motion step(const Body& b, const Frame& f, const World& w, Gait g, bool held=false) {
-    Motion m=detail::still(b,1,g.speed); if (f.legs<1 || g.speed<=0) { m.can=false; return m; } Trace tr; price<kKeys*2>(f,w,g,&tr); m.can=g.can || held; if (held) for (auto* a:{&tr.up,&tr.along,&tr.pitch}) std::fill(a->begin(),a->end(),0.); m.seconds=1/g.beat; const auto limbs=detail::limbs(b,f); std::vector<Placed> at; std::vector<int> back; double room=0; int rear=0; for (int k=0;k<f.legs;++k) rear=std::max(rear,f.leg[std::size_t(k)].pair); if (g.back>0 && f.spine>0) for (int i=1;i<int(b.rods.size());++i) { const auto& r=b.rods[std::size_t(i)]; if (r.order==0 && std::fabs(r.axis.x)>.5) { back.push_back(i); room+=.5*(r.high-r.low); } }
+    Motion m=detail::still(b,1,g.speed); if (f.legs<1 || g.speed<=0) { m.can=false; return m; } m.can=g.can || held; g.duty=std::clamp(std::round(g.duty*kKeys),1.,kKeys-1.)/kKeys; for (auto& p:g.phase) { p=std::round(p*kKeys)/kKeys; p-=std::floor(p); } Trace tr; price<kKeys*2>(f,w,g,&tr); m.gait=g;      // feet come down and leave on a key, or between two keys they would slide
+    if (held) for (auto* a:{&tr.up,&tr.along,&tr.pitch}) std::fill(a->begin(),a->end(),0.); m.seconds=1/g.beat; const auto limbs=detail::limbs(b,f); std::vector<Placed> at; std::vector<int> back; double room=0; int rear=0; for (int k=0;k<f.legs;++k) rear=std::max(rear,f.leg[std::size_t(k)].pair); if (g.back>0 && f.spine>0) for (int i=1;i<int(b.rods.size());++i) { const auto& r=b.rods[std::size_t(i)]; if (r.order==0 && std::fabs(r.axis.x)>.5) { back.push_back(i); room+=.5*(r.high-r.low); } }
     std::vector<Turn> now(b.rods.size()); V c; for (const auto& r:b.rods) c=c+r.centre*(r.mass/b.mass);
-    for (int round=0;round<2;++round) for (int k=0;k<kKeys;++k) { const double when=double(k)/kKeys; const auto i=std::size_t((2*k+2*kKeys-1)%(2*kKeys)), j=std::size_t(2*k); m.root[std::size_t(k)]={0,.5*(tr.up[i]+tr.up[j]),.5*(tr.along[i]+tr.along[j])}; m.pitch[std::size_t(k)]=.5*(tr.pitch[i]+tr.pitch[j]);
+    double low=0, h=1e30; for (const auto& l:limbs) h=std::min(h,l.h);      // a body that would lift its feet off the ground goes lower on bent legs
+    for (int round=0;round<5;++round) { if (round>1) { if (m.miss<2e-3*h || low>.2*h) break; low+=1.3*m.miss; } m.miss=0; for (int k=0;k<kKeys;++k) { const double when=double(k)/kKeys; const auto i=std::size_t((2*k+2*kKeys-1)%(2*kKeys)), j=std::size_t(2*k); m.root[std::size_t(k)]={0,.5*(tr.up[i]+tr.up[j])-low,.5*(tr.along[i]+tr.along[j])}; m.pitch[std::size_t(k)]=.5*(tr.pitch[i]+tr.pitch[j]);
         if (!back.empty()) { double fore=0, n=0; for (int q=0;q<f.legs;++q) if (f.leg[std::size_t(q)].pair==rear) { fore+=foot(f,g,q,when).along; ++n; } double way=1e-9; for (int q=0;q<f.legs;++q) way=std::max(way,std::fabs(foot(f,g,q,g.phase[std::size_t(q)]).along)); const double lean=f.spine*g.back*std::clamp(fore/n/way,-1.,1.); for (int r:back) { const auto& rod=b.rods[std::size_t(r)]; now[std::size_t(r)].bend=std::clamp(-2*lean*std::copysign(.5*(rod.high-rod.low)/room,rod.axis.x),rod.low,rod.high); } }
         detail::whole(b,m.root[std::size_t(k)],m.pitch[std::size_t(k)],now,at);
-        for (int q=0;q<f.legs;++q) { const auto& l=limbs[std::size_t(q)]; const Foot p=foot(f,g,q,when); const double x=l.foot.x-c.x, in=std::copysign(std::min(std::fabs(x),f.leg[std::size_t(q)].lean),x); const double miss=detail::reach(b,l,l.foot+V{-in,p.up,p.along},now,at); if (round && p.down) m.miss=std::max(m.miss,miss); }
-        m.key[std::size_t(k)]=now; }
+        for (int q=0;q<f.legs;++q) { const auto& l=limbs[std::size_t(q)]; const Foot p=foot(f,g,q,when); const double x=l.foot.x-c.x, in=std::copysign(f.leg[std::size_t(q)].lean*g.lean,x); const double miss=detail::reach(b,l,l.foot+V{-in,p.up,p.along},now,at); if (p.down) m.miss=std::max(m.miss,miss); }
+        m.key[std::size_t(k)]=now; } }
     return m; }
 inline Motion step(const Body& b, const Frame& f, const World& w, double speed) { return step(b,f,w,search(f,w,speed)); }
 
