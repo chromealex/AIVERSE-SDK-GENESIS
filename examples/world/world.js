@@ -583,6 +583,8 @@ async function mount(canvas, o) {
   const peaksOf = id => o.heights && (id === 'moon' || id === 'mars') ? new URL((o.peaks || o.solar) + id + '/heights/', location.href).href : null;
   const hand = (face, level, x, y) => { const least = pool.reduce((a, b) => b.jobs < a.jobs ? b : a), own = pool[(face * 7 + level * 5 + (x >> 2) * 3 + (y >> 2) * 11) % pool.length]; return own.jobs <= least.jobs + 2 ? own : least; };
   let others_ = null, abroad = 0, crowded = 0, misted = 0;      // names of the other galaxies, in the order of galaxies.bin, while the scene holds them
+  /// Bytes nobody asks for any more go back at once: left to the browser, those of whole pictures lie there together till it cleans up, and a phone counts them.
+  const spent = bytes => { const b = bytes && (bytes.buffer || bytes); if (b && b.transfer && b.byteLength) b.transfer(0); };
   const heap8 = (numbers, call) => heap(new Uint8Array(numbers.buffer), call);
   const heap = (bytes, call) => { const p = M._malloc(bytes.length); M.HEAPU8.set(bytes, p); try { return call(p); } finally { M._free(p); } };
   // Every worker costs a hundred megabytes, so from afar a few of them do. The others come when the camera goes down, and stand in the pool
@@ -720,7 +722,7 @@ async function mount(canvas, o) {
       if (m.failed !== undefined) { const b = m.failed; miss(`maps of ${names[b]}, worker ${w.id}`, m.why, () => { if (opens.has(b) && pool.includes(w)) w.postMessage(opens.get(b)); else came_(`maps of ${names[b]}, worker ${w.id}`); }, () => M._world_bare(b)); return; }
       if (m.dropped) { const t = flying.get(m.dropped); if (t) { landed(w, t.m); if (!t.off && !m.broken) give(w, t.m); } return; }      // wanted again in the meantime: once more
       if (m.grow && m.later) { landed(w, m); without.set(m.key, (without.get(m.key) || 0) + 1); return; }      // the layer asks again within twenty seconds
-      if (m.grow) { landed(w, m); without.delete(m.key); if (m.whole === false) loose.set(m.key, { body: m.body, grow: m.grow, face: m.face, level: m.level, x: m.x, y: m.y }); else loose.delete(m.key); const name = new TextEncoder().encode(m.grow + '\0'), b = new Uint8Array(m.bytes); heap(name, l => heap(b, p => M._world_give(l, m.body, m.face, m.level, m.x, m.y, p, b.length))); return; }
+      if (m.grow) { landed(w, m); without.delete(m.key); if (m.whole === false) loose.set(m.key, { body: m.body, grow: m.grow, face: m.face, level: m.level, x: m.x, y: m.y }); else loose.delete(m.key); const name = new TextEncoder().encode(m.grow + '\0'), b = new Uint8Array(m.bytes); heap(name, l => heap(b, p => M._world_give(l, m.body, m.face, m.level, m.x, m.y, p, b.length))); spent(b); return; }
       landed(w, m); if (m.later) return;      // the net is silent: asked for again in a while
       w.fresh = w.fresh || m.heap; view.ms = view.ms ? view.ms * .95 + m.ms * .05 : m.ms;
       arrived.push([m, w]);
@@ -818,8 +820,9 @@ async function mount(canvas, o) {
     if (!M._world_presses()) return pixels(src, most); const file = await taken(src);
     try { return await press({ blob: file, most, soft: soft(src), keep, tall }); } catch (e) { return soft(src) ? drawn(file, most) : unfold(file, most); }
   };
-  /// call(address of the pixels) with the packed levels lying ready for the scene (Bc7::ready).
-  const lend = (p, call) => { const run = () => p.data ? heap(p.data, call) : call(0); return p.packed ? heap(p.packed, q => { M._world_pressed(p.width, p.height, q, p.packed.length); try { return run(); } finally { M._world_pressed(0, 0, 0, 0); } }) : run(); };
+  /// call(address of the pixels) with the packed levels lying ready for the scene (Bc7::ready). The packed ones are spent with it; `own`: so are the pixels, nobody else holds them.
+  const lend = (p, call, own = false) => { try { return lent(p, call); } finally { if (p.packed) spent(p.packed); if (own && p.data) spent(p.data); } };
+  const lent = (p, call) => { const run = () => p.data ? heap(p.data, call) : call(0); return p.packed ? heap(p.packed, q => { M._world_pressed(p.width, p.height, q, p.packed.length); try { return run(); } finally { M._world_pressed(0, 0, 0, 0); } }) : run(); };
   let bench = null;      // one context for all pictures: a browser allows few
   const exact = async (url, most = 1 << 20) => unfold(await taken(url), most);
   const unfold = async (file, most) => { if (shown) try { return await opener({ blob: file, most }); } catch (e) { /* the page does it itself */ } return smaller(await opened(file), most); };
@@ -866,7 +869,7 @@ async function mount(canvas, o) {
         ...[q.leaves, q.relief, q.bark].map(p => once(p + '.webp', async () => {
           if (M._world_packs()) {      // for a phone packed by tools/world/etc.py: "ETC2", side and count, then the levels
             const b = await etc(HERE + 'plants/' + p + '.etc'), side = b[4] | b[5] << 8;
-            return gently(() => heapText(p, n => heap(b.subarray(8), a => M._world_wood_packed(n, side, a, b.length - 8, p === q.bark ? 1 : 0))));
+            return gently(() => heapText(p, n => heap(b.subarray(8), a => M._world_wood_packed(n, side, a, b.length - 8, p === q.bark ? 1 : 0)))).finally(() => spent(b));
           }
           const i = await pixels(HERE + 'plants/' + p + '.webp', o.lean ? 1024 : undefined);      // whole they are 22 megabytes each with their smaller copies
          await gently(() => heapText(p, n => heap(i.data, a => M._world_wood_picture(n, i.width, i.height, a, p === q.bark ? 1 : 0)))); }))]);
@@ -2007,7 +2010,7 @@ async function mount(canvas, o) {
       const web = fetched(HERE + 'cosmos/web.bin'), gl = canvas.getContext('webgl2'), ready = gl.getExtension('KHR_parallel_shader_compile'); web.catch(() => {});
       // The planets are two minutes ahead: their pictures come while the film goes.
       // A phone keeps them packed, a quarter of the memory: 43 MB less all through the film. What lies there as pixels alone (5) is a solid of heights.
-      const get = (f, most, packs) => o.lean && packs ? forCard(f, most, false, true) : pixels(f, most), lay = (what, p) => lend(p, a => M._world_cosmos_file(what, a, 0, p.width, p.height));
+      const get = (f, most, packs) => o.lean && packs ? forCard(f, most, false, true) : pixels(f, most), lay = (what, p) => lend(p, a => M._world_cosmos_file(what, a, 0, p.width, p.height), true);
       const later = async (what, f, most) => { const p = await get(HERE + f, most, what !== 5); if (this.cosmic === mine) lay(what, p); };
       // Its programs go to the driver at once and side by side, before those of the common scene that still wait; the page's veil stands until they are built.
       const sent = gl.eager = [], made = M._world_cosmos(1); gl.eager = null; if (!made) { this.cosmic = null; throw new Error('history of the Universe'); }
@@ -2111,8 +2114,8 @@ async function mount(canvas, o) {
   (async () => {      // the sky behind everything
     await stood; try {
       const b = new Uint8Array(await (await fetch(o.sky + 'stars.bin')).arrayBuffer()); heap(b, p => M._world_stars(p, b.length));
-      for (const [i, u] of [[0, o.sky + 'milkyway.jpg'], [1, o.galaxy]]) { const p = await forCard(u, big, i === 1); await gently(() => lend(p, a => M._world_picture(-1, i, p.width, p.height, a))); }
-      { await nebulae(); const p = await forCard(o.mists + 'far.webp'); await gently(() => lend(p, a => M._world_nebulae_far(p.width, p.height, a))); }      // the nebulae of the distant sky
+      for (const [i, u] of [[0, o.sky + 'milkyway.jpg'], [1, o.galaxy]]) { const p = await forCard(u, big, i === 1); await gently(() => lend(p, a => M._world_picture(-1, i, p.width, p.height, a), true)); }
+      { await nebulae(); const p = await forCard(o.mists + 'far.webp'); await gently(() => lend(p, a => M._world_nebulae_far(p.width, p.height, a), true)); }      // the nebulae of the distant sky
     } catch (e) { console.warn('world: sky ' + e.message); }
     // Stars of clusters: brought when somebody flies to one, given back half a minute after nobody is there.
     let here = false, idle = 0, busy = false; crowded = setInterval(async () => {
@@ -2139,13 +2142,13 @@ async function mount(canvas, o) {
       const at = others_ ? M._world_galaxy_in() : -1; if (at !== isle.row) { const now = isle = { row: at, q: null }; if (at >= 0) book().then(b => b.row(at)).then(q => { now.q = galaxy(q); }).catch(e => console.warn('world: ' + e.message)); }
       // The famous ones have a disc from a photograph of their own: only that of the galaxy one flies to or is at.
       const goal = others_ ? M._world_galaxy_goal() : -1; if (goal !== disc_) {
-        disc_ = goal; if (goal >= 0) book().then(b => b.row(goal)).then(async q => { if (!q || !q.disc || disc_ !== goal || held_ === goal) return; const p = await forCard(q.disc, TOUCH ? 384 : 640); if (disc_ === goal && others_ && held_ !== goal) lend(p, a => M._world_galaxy_own(held_ = goal, p.width, p.height, a)); }).catch(e => console.warn('world: ' + e.message)); }
+        disc_ = goal; if (goal >= 0) book().then(b => b.row(goal)).then(async q => { if (!q || !q.disc || disc_ !== goal || held_ === goal) return; const p = await forCard(q.disc, TOUCH ? 384 : 640); if (disc_ === goal && others_ && held_ !== goal) lend(p, a => M._world_galaxy_own(held_ = goal, p.width, p.height, a), true); }).catch(e => console.warn('world: ' + e.message)); }
       if (asked || document.hidden) return; const want = M._world_abroad(); if (want) left = 0;
       if (!want) { if (others_ && ++left > 240) { others_ = null; left = 0; held_ = -1; M._world_galaxies(0, 0, 0, 0, 0); } return; }
       if (others_) return; asked = true;
       try {
         const [bin, disc, list] = await Promise.all([fetched(o.galaxies + 'galaxies.bin'), forCard(o.galaxies + 'galaxies.webp', TOUCH ? 1024 : 2048, false), book().then(async b => { const all = await b.named(); return (await b.keys()).map(k => all.find(q => q.key === k) || null); })]), b = new Uint8Array(bin);
-        others_ = list.map(q => q && { id: q.id, name: q }); heap(b, p => lend(disc, a => M._world_galaxies(p, b.length, disc.width, disc.height, a)));
+        others_ = list.map(q => q && { id: q.id, name: q }); heap(b, p => lend(disc, a => M._world_galaxies(p, b.length, disc.width, disc.height, a), true));
       } catch (e) { others_ = null; clearInterval(abroad); console.warn('world: galaxies ' + e.message); }
       asked = false;
     }, 250);
