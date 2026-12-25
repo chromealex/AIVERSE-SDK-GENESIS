@@ -17,7 +17,7 @@ Seen run(Tempo& t, double& now, double seconds, double screen, const std::functi
     Seen s; std::deque<double> ends; double before=0, busy=now, last=now, worked=0; const double until=now+seconds*1000, tick=1000/screen;
     while (now<until) {
         now+=tick;
-        if (!safari && t.early(now)) continue;
+        if (t.early(now)) continue;
         while (!ends.empty() && ends.front()<=now) ends.pop_front();
         if (ends.size()>=2) { if (!safari) t.wait(now); continue; }
         s.changes+=t.draw(now,worked); ++s.frames; s.worst=std::max(s.worst,now-last); s.rough+=std::fabs(now-last-before)>tick*.5; before=now-last; last=now;
@@ -59,6 +59,13 @@ int main() {
     // The film of the Universe on a phone: every second tick though the card could do more, and every tick again behind it.
     for (double hz:{60.,120.}) { Tempo t; t.aim(38,3); double now=1000; t.even(true); auto s=run(t,now,20,hz,[](double) { return 3.; }); check(s.frames/20.>28 && s.frames/20.<32 && t.scale()==1,"thirty a second when told so");
         t.even(false); s=run(t,now,20,hz,[](double) { return 3.; }); check(s.frames/20.>=55,"and all of them again"); }
+    // The film on a phone whose card is too slow for it, on a screen of 60 Hz and one held at 30 to spare the battery: fewer pixels, but its thirty a second, also where the browser says nothing of the card (Safari).
+    for (const bool safari:{false,true}) for (const double hz:{30.,60.,120.}) for (const double cost:{45.,55.,70.}) {
+        Tempo t; t.aim(38,3); t.even(true); double now=1000; run(t,now,10,hz,[&](double) { return cost; },1,[](int) { return 3.; },safari); const auto s=run(t,now,30,hz,[&](double) { return cost; },1,[](int) { return 3.; },safari);
+        std::printf("film on a phone%s %.0f Hz, %.0f ms: scale %.3f, %.1f a second\n",safari ? " (Safari)" : "",hz,cost,t.scale(),s.frames/30.); check(t.scale()<1 && s.frames/30.>=(cost<60 ? 28 : 24) && s.frames/30.<31,"the film keeps its pace on a slow phone"); }
+    // How much a phone gets done: found while all is in time, given back at once when it is not.
+    {   Tempo t; t.aim(38,3); t.even(true); double now=1000; run(t,now,15,60,[](double) { return 5.; }); check(t.ample()==4,"an easy picture says that much and no more"); t.ample(8); run(t,now,8,60,[](double) { return 5.; }); check(t.ample()==8,"further while the work is being done");
+        t.ample(4); run(t,now,4,60,[](double) { return 90.; }); check(t.ample()<3,"less as soon as it is late"); }
     if (!bad) std::printf("tempo: ok\n");
     return bad!=0;
 }

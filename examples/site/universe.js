@@ -185,16 +185,18 @@ async function prepare() {
 }
 /// The same way to the Saturn, Uranus and Neptune of today: one flight each through the clouds, at Saturn on through the rings (cosmos.js, GIANTS). All three are asked for before, the last one first, each where the film comes by: the rings from the height where
 /// all sizes of the stones are asked for, the clouds from within. One visit for the three, for there are only seconds between them.
-const LINES = { saturn: [29, 24, 21.5, 18.5, 15, 8.5, 5, 2.2], uranus: [17, 8.5, 5, 2.2], neptune: [17, 8.5, 5, 2.2] }; async function gather() {
+const LINES = { saturn: [29, 24, 21.5, 18.5, 15, 8.5, 5, 2.2], uranus: [17, 8.5, 5, 2.2], neptune: [17, 8.5, 5, 2.2] };
+/// A phone paints the bands of a giant piece by piece, and each of these places is painted anew: with all of them Uranus and Neptune alone took the whole minute. It looks at the clouds of these two once, and stays over those of Saturn till they are drawn, as long as there is time: three squares are painted for them before.
+const FEWER = { saturn: [24, 15, 5, 2.2], uranus: [5], neptune: [5] }; async function gather() {
   const mine = visit = { kind: 'giants', ready: false, was: null, at: '' }, x = window.GENESIS_EXPLORE, gone = () => visit !== mine; if (x.at !== 'earth') return;
   const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1);
   // What the film is past already is left out, and where it is nearly at Saturn, Uranus and Neptune are not waited for.
-  const hurry = () => s > C.RING - 25 && s < C.RING + C.RLONG;
-  for (const id of Object.keys(LINES).reverse()) {
+  const hurry = () => s > C.RING - 25 && s < C.RING + C.RLONG, lines = view.lean ? FEWER : LINES;
+  for (const id of Object.keys(lines).reverse()) {
     if (s > C.GIANTS[id].at + C.GIANTS[id].long || id !== 'saturn' && hurry()) continue;
     if (id === 'saturn') { view.go({ body: 'saturn-rings', lat: 12, lon: 40, distance: 400, tilt: 60, heading: 0, fly: false }); for (let q; !(q = view.placing()) || q[0] !== 2;) { await wait(100); if (gone()) return; } }
     else { view.go({ body: id, lat: -20, lon: -20, distance: 9e7, tilt: 0, heading: 0, fly: false }); while (view.state().body !== id) { await wait(80); if (gone()) return; } }
-    for (const t of LINES[id]) { if (id !== 'saturn' && hurry()) break; const from = performance.now(); view.rail(C.railed(C.GIANTS[id].at + t)); for (let still = 0; still < 4 && performance.now() - from < 9000;) { await wait(120); if (gone() || mine.seen) return; still = view.state().share >= .97 && !view.building ? still + 1 : 0; } }
+    for (const t of lines[id]) { if (id !== 'saturn' && hurry()) break; const from = performance.now(); view.rail(C.railed(C.GIANTS[id].at + t)); for (let still = 0; still < 4 && performance.now() - from < (!view.lean ? 9000 : id === 'saturn' && t === 5 && !hurry() ? 40000 : 6000);) { await wait(120); if (gone() || mine.seen) return; still = view.state().share >= .97 && !view.building ? still + 1 : 0; } }
   }
   mine.at = ''; mine.ready = true; if (!mine.seen) view.aside(0);
 }
