@@ -120,8 +120,15 @@ inline Look look(const Block& b) {
     o.open=mouth>0; o.tops=std::clamp(tops-1,0,2); return o; }
 
 struct Kept { Plan plan; Verdict verdict; Look look; double worth=-1e18; Block block; };
+/// Fields put away until somebody goes on from that house: only the places that differ from the open, in sixteen bits. They are where the reckoning starts again, not what it ends with.
+struct Rest {
+    struct Row { float base=0, step=0; std::uint32_t n=0; std::vector<std::uint64_t> is; std::vector<std::int16_t> v; }; std::array<Row,7> rows;
+    static std::array<std::vector<float>*,7> of(Fields& f) { return {&f.mean,&f.warm,&f.sun,&f.re,&f.im,&f.u,&f.w}; }
+    explicit Rest(Fields& f) { const auto all=of(f); for (std::size_t r=0;r<rows.size();++r) { const auto& a=*all[r]; auto& q=rows[r]; q.n=std::uint32_t(a.size()); if (a.empty()) continue; q.base=a[0]; float most=0; std::size_t k=0; for (float x:a) { most=std::max(most,std::fabs(x-q.base)); k+=x!=q.base; } q.step=most/32767; q.is.assign((a.size()+63)/64,0); q.v.reserve(k); for (std::size_t i=0;i<a.size();++i) if (a[i]!=q.base) { q.is[i/64]|=1ull<<(i%64); q.v.push_back(std::int16_t(std::lround((a[i]-q.base)/q.step))); } } }
+    void back(Fields& f) const { const auto all=of(f); for (std::size_t r=0;r<rows.size();++r) { auto& a=*all[r]; const auto& q=rows[r]; a.assign(q.n,q.base); std::size_t k=0; for (std::size_t i=0;i<a.size();++i) if (q.is[i/64]>>(i%64)&1) a[i]=q.base+q.step*q.v[k++]; } }
+};
 struct Finder {
-    struct One { Kept kept; Fields fields; double mark=-1e18; }; const Site site; const Block bare; const Limits lim; seek::Dice d; int trials, k=0, solved=0; double scale=1, best=0; std::vector<std::unique_ptr<One>> near_, good;
+    struct One { Kept kept; std::shared_ptr<const Rest> rest; double mark=-1e18; }; Fields now; const Site site; const Block bare; const Limits lim; seek::Dice d; int trials, k=0, solved=0; double scale=1, best=0; std::vector<std::unique_ptr<One>> near_, good;
     Finder(const Site& s, const Block& b, std::uint64_t seed, int n) : site(s), bare(b), lim(limits(s)), d(seek::dice(seed^0x5e11ull)), trials(n), near_(kLooks), good(kLooks) {}
     int any(const std::vector<int>& of) { return of.empty() ? 0 : of[std::size_t(d.pick(int(of.size())))]; }
     int closes() { const double q=d.roll(); return q<.2 ? 0 : q<.65 && !lim.clear.empty() ? any(lim.clear) : any(lim.hung); }
@@ -148,11 +155,11 @@ struct Finder {
     One* parent() { One* a=nullptr; const bool sound=d.roll()<.5; for (int t=0;t<3;++t) { auto& all=sound ? good : near_; for (int go=0;go<40;++go) { auto& q=all[std::size_t(d.pick(kLooks))]; if (!q) continue; if (!a || q->mark>a->mark) a=q.get(); break; } } return a; }
     /// Goes on for n trials; true when all are done.
     bool step(int n) {
-        for (;n-->0 && k<trials;++k) { const double at=double(k)/trials; const One* from=k<trials/12 ? nullptr : parent(); auto t=std::make_unique<One>(); t->kept.plan=from ? changed(from->kept.plan) : fresh(); if (from) { t->fields=from->fields; if (from->kept.plan.shoots.empty()) continue; }
-            auto& o=t->kept; o.block=laid(site,bare,o.plan); if (o.block.s==bare.s || (from && o.block.s==from->kept.block.s)) continue; const double net=weigh(o,t->fields,24,false); scale=std::max(scale,o.verdict.gives/60); if (o.verdict.sleepers<=0) continue; o.look=look(o.block); const auto N=std::size_t(o.look.number()); const double hard=scale*(.3+6*at*at), loose=.5*o.verdict.loose*hard; const auto old=[&](const std::unique_ptr<One>& q) { return q ? q->mark : -1e18; };
-            const bool maybe=!good[N] || net>old(good[N]); if (!maybe && net-loose<=old(near_[N])) continue; ++solved; double worst=0; const double over=cells::detail::stands(site,o.block,t->fields,40,worst,maybe ? 40. : 12.); o.verdict.over=over; o.verdict.worst=worst;
-            if (over<=0 && o.verdict.loose<=0 && maybe) { t->mark=net; best=std::max(best,net); auto two=std::make_unique<One>(*t); near_[N]=std::move(two); good[N]=std::move(t); continue; }
-            const double mark=net-loose-.35*hard*over; if (mark>old(near_[N])) { t->mark=mark; near_[N]=std::move(t); } }
+        for (;n-->0 && k<trials;++k) { const double at=double(k)/trials; const One* from=k<trials/12 ? nullptr : parent(); auto t=std::make_unique<One>(); t->kept.plan=from ? changed(from->kept.plan) : fresh(); if (from && from->kept.plan.shoots.empty()) continue;
+            auto& o=t->kept; o.block=laid(site,bare,o.plan); if (o.block.s==bare.s || (from && o.block.s==from->kept.block.s)) continue; if (from) from->rest->back(now); else now={}; const double net=weigh(o,now,24,false); scale=std::max(scale,o.verdict.gives/60); if (o.verdict.sleepers<=0) continue; o.look=look(o.block); const auto N=std::size_t(o.look.number()); const double hard=scale*(.3+6*at*at), loose=.5*o.verdict.loose*hard; const auto old=[&](const std::unique_ptr<One>& q) { return q ? q->mark : -1e18; };
+            const bool maybe=!good[N] || net>old(good[N]); if (!maybe && net-loose<=old(near_[N])) continue; ++solved; double worst=0; const double over=cells::detail::stands(site,o.block,now,40,worst,maybe ? 40. : 12.); o.verdict.over=over; o.verdict.worst=worst;
+            if (over<=0 && o.verdict.loose<=0 && maybe) { t->mark=net; t->rest=std::make_shared<const Rest>(now); best=std::max(best,net); auto two=std::make_unique<One>(*t); near_[N]=std::move(two); good[N]=std::move(t); continue; }
+            const double mark=net-loose-.35*hard*over; if (mark>old(near_[N])) { t->mark=mark; t->rest=std::make_shared<const Rest>(now); near_[N]=std::move(t); } }
         return k>=trials; }
     /// The best of every look, looked at again from nothing; best first.
     std::vector<Kept> found(double least=.25) const { std::vector<Kept> o; for (const auto& q:good) if (q && q->mark>least*best) { Kept a=q->kept; Fields f; weigh(a,f,400,true); if (a.verdict.over<=0 && a.verdict.loose<=0 && a.worth>0) o.push_back(std::move(a)); } std::stable_sort(o.begin(),o.end(),[](const Kept& a, const Kept& b) { return a.worth>b.worth; }); return o; }
