@@ -1347,7 +1347,7 @@ private:
             // Woods: their crowns from afar; near, where a viewer stands the trees, the floor under them.
             const double afar=ramp(1,3,step);
             const Real lum=Real(look.leaf.r*.3+look.leaf.g*.6+look.leaf.b*.1);
-            const Three<Real> crown=mix(leaf,Three<Real>{Real(1.02),Real(1.05),Real(.52)}*lum,Real(.5))*Real(.62)+uSoil*Real(.02);
+            const Three<Real> crown=mix(leaf,look.earth ? Three<Real>{Real(1.02),Real(1.05),Real(.52)}*lum : leaf,Real(.5))*Real(.62)+uSoil*Real(.02);
             col=mix(col,(uSoil*Real(.42)+leaf*Real(.12))*(unit+fine*Real(.3)+finest*Real(.3)),s.keep*Real(.55*(1-afar)))*(unit-s.keep*Real(.22*(1-afar)));
             col=mix(col,crown*(unit+mott*Real(.30)+tone*Real(.30)),least(unit,s.keep*Real(1.15))*Real(afar*.94));
         }

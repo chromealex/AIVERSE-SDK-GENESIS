@@ -4,7 +4,7 @@
     python3 tools/world/alien.py --bin BUILD        # BUILD holds genesis_globe; writes examples/site/alien/systems.json
 
 Stars and planets are invented; the climate, the air, the sea and the relief are what the model makes of them. Of its
-plants the kinds and their places stay, the colour of the ground cover and of the leaves is given here.
+plants the kinds and their places stay, the colour of all that grows is worked out by the model too (src/Foliage.h).
 Their moons follow from the planets by the laws of examples/site/forge/moons.js (moons.py, docs/invented-moons.md).
 """
 import argparse
@@ -23,14 +23,15 @@ def star(id, name, kelvin, mass, radius, light, age, ra, dec, pc):
     return {"id": id, "name": name, "kelvin": kelvin, "massSun": mass, "radiusSun": radius, "light": light, "age": age, "ra": ra, "dec": dec, "pc": pc}
 
 
-def alive(id, name, au, mass, radius, day, tilt, cover, soil, sand, colour, bright, cloud=None, **air):
+def alive(id, name, au, mass, radius, day, tilt, soil, sand, colour, bright, cloud=None, **air):
+    # Nobody chooses the colour of what grows there: it follows from the star, the air, the warmth and the rain (src/Foliage.h).
     # bright: how light the disc is from afar, for the exposure; cloud: share of the sky, else by the model's rain.
-    return {"bright": bright, "cloud": cloud, "id": id, "name": name, "au": au, "mass": mass, "radius": radius, "day": day, "tilt": tilt, "cover": cover, "soil": soil, "sand": sand, "color": colour, "air": air}
+    return {"bright": bright, "cloud": cloud, "id": id, "name": name, "au": au, "mass": mass, "radius": radius, "day": day, "tilt": tilt, "covered": True, "soil": soil, "sand": sand, "color": colour, "air": air}
 
 
-def wooded(id, name, km, phase, mass, radius, tilt, leaf, bright, rain, vistas, **air):
-    """A moon with life of its own, kept as the model makes it: its woods stand. leaf: colour of the leaves, folk: a people of the woods (src/Bestiary.h)."""
-    return {"id": id, "name": name, "km": km, "phase": phase, "mass": mass, "radius": radius, "tilt": tilt, "leaf": leaf, "bright": bright, "rain": rain, "vistas": vistas, "air": air}
+def wooded(id, name, km, phase, mass, radius, tilt, bright, rain, vistas, **air):
+    """A moon with life of its own, kept as the model makes it: its woods stand. folk: a people of the woods (src/Bestiary.h)."""
+    return {"id": id, "name": name, "km": km, "phase": phase, "mass": mass, "radius": radius, "tilt": tilt, "bright": bright, "rain": rain, "vistas": vistas, "air": air}
 
 
 def molten(id, name, km, phase, mass, radius, soil, rock_, sand, colour, bright, heat, camp, **air):
@@ -76,41 +77,41 @@ SMELTER = {"lat": -42.290894, "lon": -128.48172, "turn": 180, "yard": 96}
 SYSTEMS = [
     (star("life-aera-star", "Aera's star", 4900, .78, .81, .34, 6, 262, 31, 410), [
         rock("life-aera-b", "Aera b", .21, .4, .77, "#9a7058"),
-        alive("life-aera", "Aera", .63, .3, .72, 31, 18, (.115, .050, .105), (.180, .114, .090), (.276, .204, .150), "#b58fa6", .22, pressurePa=220000, oxygenPpm=220000, carbonDioxidePpm=1500, oceanPermille=450),
+        alive("life-aera", "Aera", .63, .3, .72, 31, 18, (.180, .114, .090), (.276, .204, .150), "#b58fa6", .22, pressurePa=220000, oxygenPpm=220000, carbonDioxidePpm=1500, oceanPermille=450),
         gas("life-aera-d", "Aera d", 1.9, 60, 8.6, "#d8b48c"), gas("life-aera-e", "Aera e", 4.6, 14, 3.9, "#86a9c4")]),
     (star("life-nox-star", "Nox's star", 3100, .16, .19, None, 9, 118, -44, 92), [
         rock("life-nox-b", "Nox b", .028, .8, .94, "#8a5a46"),
-        alive("life-nox", "Nox", .055, 1.3, 1.08, None, 0, (.017, .011, .020), (.162, .078, .051), (.252, .150, .096), "#6e4a44", .18, cloud=.35, oxygenPpm=180000, pressurePa=130000, carbonDioxidePpm=2000, oceanPermille=500),
+        alive("life-nox", "Nox", .055, 1.3, 1.08, None, 0, (.162, .078, .051), (.252, .150, .096), "#6e4a44", .18, cloud=.35, oxygenPpm=180000, pressurePa=130000, carbonDioxidePpm=2000, oceanPermille=500),
         rock("life-nox-d", "Nox d", .098, 2.1, 1.24, "#b9b2ac")]),
     (star("life-grava-star", "Grava's star", 5400, .93, .9, .68, 6, 35, 12, 650), [
         gas("life-grava-b", "Grava b", .11, 9, 2.9, "#a9b7c8"),
-        alive("life-grava", "Grava", .87, 7.5, 1.68, 15, 26, (.170, .095, .020), (.138, .096, .078), (.240, .180, .126), "#a48a56", .24, pressurePa=300000, oxygenPpm=120000, carbonDioxidePpm=700, oceanPermille=600),
+        alive("life-grava", "Grava", .87, 7.5, 1.68, 15, 26, (.138, .096, .078), (.240, .180, .126), "#a48a56", .24, pressurePa=300000, oxygenPpm=120000, carbonDioxidePpm=700, oceanPermille=600),
         rock("life-grava-d", "Grava d", 1.7, .2, .62, "#a08c7c"), gas("life-grava-e", "Grava e", 5.8, 420, 12.4, "#d9c09c")]),
     (star("life-lethe-star", "Lethe's star", 5200, .88, .85, .55, 4, 201, 63, 530), [
         rock("life-lethe-b", "Lethe b", .34, .9, .97, "#c0a070"),
-        alive("life-lethe", "Lethe", .8, .12, .6, 40, 12, (.020, .120, .105), (.198, .174, .150), (.330, .300, .252), "#7fa9a4", .24, pressurePa=90000, oxygenPpm=350000, carbonDioxidePpm=1000, oceanPermille=500),
+        alive("life-lethe", "Lethe", .8, .12, .6, 40, 12, (.198, .174, .150), (.330, .300, .252), "#7fa9a4", .24, pressurePa=90000, oxygenPpm=350000, carbonDioxidePpm=1000, oceanPermille=500),
         gas("life-lethe-d", "Lethe d", 2.6, 95, 9.4, "#cfb79a")]),
     (star("life-vihor-star", "Vihor's star", 5600, .96, .93, .85, 5, 309, -18, 770), [
-        alive("life-vihor", "Vihor", .92, .5, .82, 19, 31, (.200, .055, .030), (.216, .102, .051), (.372, .222, .114), "#c58a58", .24, pressurePa=80000, oxygenPpm=200000, carbonDioxidePpm=400, oceanPermille=80),
+        alive("life-vihor", "Vihor", .92, .5, .82, 19, 31, (.216, .102, .051), (.372, .222, .114), "#c58a58", .24, pressurePa=80000, oxygenPpm=200000, carbonDioxidePpm=400, oceanPermille=80),
         rock("life-vihor-c", "Vihor c", 1.5, .06, .41, "#9d8a7e"), gas("life-vihor-d", "Vihor d", 3.4, 210, 12.1, "#e0b98e"), gas("life-vihor-e", "Vihor e", 8.9, 19, 4.4, "#7fa3cf")]),
     (star("life-quartz-star", "Quartz's star", 6900, 1.4, 1.48, 4.5, 2.6, 77, 5, 1180), [
         gas("life-quartz-b", "Quartz b", .06, 300, 14.2, "#caa08a"),
-        alive("life-quartz", "Quartz", 2.1, .7, .9, 22, 8, (.250, .075, .035), (.300, .270, .252), (.444, .420, .384), "#d8c4b4", .26, oxygenPpm=350000, magneticPermille=100, pressurePa=90000, carbonDioxidePpm=500, oceanPermille=480),
+        alive("life-quartz", "Quartz", 2.1, .7, .9, 22, 8, (.300, .270, .252), (.444, .420, .384), "#d8c4b4", .26, oxygenPpm=350000, magneticPermille=100, pressurePa=90000, carbonDioxidePpm=500, oceanPermille=480),
         rock("life-quartz-d", "Quartz d", 3.6, 1.8, 1.17, "#c9cdd2")]),
     (star("life-moros-star", "Moros's star", 5900, 1.05, 1.08, 1.27, 4.8, 148, 27, 340), [
         rock("life-moros-b", "Moros b", .34, 1.4, 1.1, "#a98a72"),
-        {**gas("life-moros-c", "Moros c", 1.16, 210, 11.4, "#6fa3a8"), "living": wooded("life-moros", ("Морось", "Moros"), 1240000, 2.2, .42, .78, 11, (.012, .070, .046), .2, 2600, "towers,valley,loops,canyon",
+        {**gas("life-moros-c", "Moros c", 1.16, 210, 11.4, "#6fa3a8"), "living": wooded("life-moros", ("Морось", "Moros"), 1240000, 2.2, .42, .78, 11, .2, 2600, "towers,valley,loops,canyon",
             pressurePa=140000, oxygenPpm=215000, carbonDioxidePpm=3000, oceanPermille=520)},
         gas("life-moros-d", "Moros d", 4.1, 38, 6.2, "#b9a7cf")]),
     (star("life-krona-star", "Krona's star", 4850, .79, .76, .30, 6.4, 224, 48, 260), [
         rock("life-krona-b", "Krona b", .19, .7, .89, "#a3785c"),
         {**rock("life-krona", "Krona", .60, .47, .92, "#6f8f5a", pressurePa=170000, oxygenPpm=230000, carbonDioxidePpm=2500, oceanPermille=430), "day": 34, "tilt": 9, "bright": .2,
-         "woods": {"leaf": (.030, .062, .018), "rain": 2300, "vistas": "towers,valley,canyon", "folk": True, "homes": True}},
+         "woods": {"rain": 2300, "vistas": "towers,valley,canyon", "folk": True, "homes": True}},
         gas("life-krona-d", "Krona d", 1.8, 120, 10.6, "#c7b27f"), gas("life-krona-e", "Krona e", 5.2, 17, 4.1, "#7d9fc2")]),
     (star("life-tish-star", "Tish's star", 5200, .86, .82, .46, 5.6, 312, 34, 410), [
         gas("life-tish-b", "Tish b", .11, 95, 11.2, "#c99b7a"),
         {**rock("life-tish", "Tish", .725, .55, .93, "#8d8a4a", pressurePa=150000, oxygenPpm=225000, carbonDioxidePpm=2500, oceanPermille=380), "day": 27, "tilt": 6, "bright": .2,
-         "woods": {"leaf": (.058, .060, .012), "rain": 1900, "vistas": "valley,loops,towers", "small": True}},
+         "woods": {"rain": 1900, "vistas": "valley,loops,towers", "small": True}},
         rock("life-tish-d", "Tish d", 1.5, .2, .62, "#a7988a"), gas("life-tish-e", "Tish e", 3.6, 64, 8.3, "#8fb0b8")]),
     (star("life-zyb-star", "Zyb's star", 5350, .9, .87, .56, 7, 283, -37, 290), [
         rock("life-zyb-b", "Zyb b", .27, .5, .82, "#8f6f5c"),
@@ -145,14 +146,13 @@ SYSTEMS = [
 WHIRLS = {"life-moros": {"lat": 36, "lon": 30, "coreM": 700, "speedMS": 52, "sense": 1, "heading": 20}}
 
 
-def settle(n, world, leaf, rain, vistas, **who):
+def settle(n, world, rain, vistas, **who):
     """Wet woods as the model makes them, and who lives there: folk, a people of the woods; homes, their villages in the crowns of giant trees; small, the leaf-eared folk and their nest trees (src/Bestiary.h)."""
     if n["climate"] != "temperate" or n["sea"] != "water" or n["stage"] != "animals" or not n["plants"]["canopy"]:
         raise SystemExit(f"{world['id']}: {n['climate']}, {n['sea']}, {n['stage']}: no woods there")
     n.update(tiltDeg=world["tilt"], locked=False, rainMm=rain, vistas=vistas, **who)
     n["make"]["env"][7], n["make"]["env"][10] = rain, world["tilt"] * 10
-    n["plants"]["canopy"].update(cover=.86, heightM=36, crownM=12.5, leafColor=leaf)
-    n["plants"]["ground"].update(leafColor=[round(v * 1.15, 4) for v in leaf])
+    n["plants"]["canopy"].update(cover=.86, heightM=36, crownM=12.5)
 
 
 def melt(n, world):
@@ -210,7 +210,7 @@ def main():
                     n["dayHours"], n["make"]["env"][11], o["bright"] = q["day"], q["day"], q["bright"]
                     o["animals"] = True      # the scene makes animals only for those in fauna.json and those that ask (world.js, settled())
                 else:
-                    grown, n["plants"] = n["plants"]["canopy"], {"canopy": None, "ground": None, "aquatic": None}
+                    grown, leaf, n["plants"] = n["plants"]["canopy"], n["plants"].get("leafColor"), {"canopy": None, "ground": None, "aquatic": None}
                 if q.get("scorched"):
                     orthros.settle(n, o)
                 if d := q.get("dunes"):
@@ -235,7 +235,7 @@ def main():
                     n["make"]["env"][10:12] = d["tilt"] * 10, d["day"]
                     n["stage"] = "none"      # what the model would let live in water is not there: this liquid is the life itself
                     o["bright"], o["tides"] = d["bright"], True
-                if "cover" in q:
+                if "covered" in q:
                     if n["climate"] != "temperate" or n["sea"] != "water":
                         raise SystemExit(f"{q['id']}: {n['climate']}, {n['sea']}: no place for what lives there")
                     if q["day"]:
@@ -244,12 +244,12 @@ def main():
                     if q["cloud"]:
                         n["make"]["cloud"] = q["cloud"]
                     o["bright"] = q["bright"]
-                    n["ground"].update(soil=q["soil"], sand=q["sand"])
-                    n["plants"]["ground"] = {"habit": "mat", "leaf": "none", "stem": "none", "heightM": .02, "crownM": 1, "cover": 1, "leafColor": q["cover"], "stemColor": q["cover"]}
-                    # The woods and the plants of open land are those of the model, all over its land (examples/planet/Herbs.h); their colour is that of the cover. They leave the groves of fauna.json open.
                     if not grown:
                         raise SystemExit(f"{q['id']}: the model lets no trees grow there")
-                    n["plants"].update(canopy={**grown, "leafColor": q["cover"]}, generated=True, glade=GLADES[q["id"]])
+                    n["ground"].update(soil=q["soil"], sand=q["sand"])
+                    n["plants"]["ground"] = {"habit": "mat", "leaf": "none", "stem": "none", "heightM": .02, "crownM": 1, "cover": 1, "leafColor": leaf, "stemColor": leaf}
+                    # The woods and the plants of open land are those of the model, all over its land (examples/planet/Herbs.h); their colour is that of the pigments of that world. They leave the groves of fauna.json open.
+                    n["plants"].update(canopy={**grown, "leafColor": leaf}, leafColor=leaf, generated=True, glade=GLADES[q["id"]])
                 o["numbers"] = n
             row["planets"].append(o)
             day = q.get("day") or (o["gas"]["hours"] if "gas" in o else 24)
@@ -271,11 +271,11 @@ def main():
                 if "melt" in m:
                     melt(n, m)
                 else:
-                    settle(n, m, m["leaf"], m["rain"], m["vistas"], folk=True)      # rain: the model takes no account of the warm sea under the giant's tides
+                    settle(n, m, m["rain"], m["vistas"], folk=True)      # rain: the model takes no account of the warm sea under the giant's tides
                 n.update(name=m["name"][1], dayHours=round(days * 24, 1))      # the tides hold one side to the giant
                 n["make"]["env"][11] = round(days * 24)
                 # Those of its neighbours that would come near it are not there.
-                host["moons"] = [{"id": m["id"], "name": {"ru": m["name"][0], "en": m["name"][1]}, "radiusKm": round(m["radius"] * 6371), "km": m["km"], "days": round(days, 4), "e": 0, "phase": m["phase"], "color": m["melt"]["color"] if "melt" in m else m["leaf"], "bright": m["bright"], "kind": "rock" if "melt" in m else "sea", "from": "disc", "living": True, **({"camp": m["melt"]["camp"]} if "melt" in m else {"animals": True}), **({"vortex": WHIRLS[m["id"]]} if m["id"] in WHIRLS else {}), "numbers": n}] + [o for o in host.get("moons", []) if not .7 < o["km"] / m["km"] < 1.45]
+                host["moons"] = [{"id": m["id"], "name": {"ru": m["name"][0], "en": m["name"][1]}, "radiusKm": round(m["radius"] * 6371), "km": m["km"], "days": round(days, 4), "e": 0, "phase": m["phase"], "color": m["melt"]["color"] if "melt" in m else n["plants"]["canopy"]["leafColor"], "bright": m["bright"], "kind": "rock" if "melt" in m else "sea", "from": "disc", "living": True, **({"camp": m["melt"]["camp"]} if "melt" in m else {"animals": True}), **({"vortex": WHIRLS[m["id"]]} if m["id"] in WHIRLS else {}), "numbers": n}] + [o for o in host.get("moons", []) if not .7 < o["km"] / m["km"] < 1.45]
                 n["radiusKm"] = host["moons"][0]["radiusKm"]
                 print(f"{m['id']}: {n['climate']} {n['surfaceC']} C, {n['pressurePa'] / 1e5:.3g} bar, {n['gravityG']} g, sea {n['sea']}, {days:.2f} days")
     lines = ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in out)

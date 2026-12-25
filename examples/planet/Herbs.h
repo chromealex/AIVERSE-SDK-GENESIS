@@ -40,7 +40,7 @@ inline std::vector<herbal::Species> herbs(const Json& j) {
     for (auto* x:{&e.gravity_mg,&e.pressure_Pa,&e.oxygen_permille,&e.temperature_C,&e.light_permille,&e.red_permille,&e.ocean_permille,&e.rain_mm,&e.carbon_ppm,&e.locked,&P.tiltTenths,&P.dayHours,&P.orbitMilliAU,&P.eccentricityPermille}) *x=std::llround(j.number("make.env."+std::to_string(k++)));
     in.seed=std::strtoull(j.word("seed").c_str(),nullptr,10); in.starK=j.number("star.temperatureK",5772); in.airKg=1.2*j.number("air.densityPermille",1000)/1000;
     const auto colour=[&](const std::string& at, auto& o) { if (j.has(at+".2")) o={j.number(at+".0"),j.number(at+".1"),j.number(at+".2")}; };
-    colour("ground.soil",in.soil); colour("ground.sand",in.sand); colour("plants.canopy.leafColor",in.cover);
+    colour("ground.soil",in.soil); colour("ground.sand",in.sand); colour("plants.canopy.leafColor",in.cover); colour("plants.leafColor",in.cover);      // of a plain leaf; that of the canopy may be waxed or a needle
     auto all=herbal::make(in,kHerbs); if (all.size()>std::size_t(kHerbs)) all.resize(std::size_t(kHerbs));
     // Its shares are those within a storey; a wood has one giant to a dozen trees of the roof.
     using S=herbal::Storey; for (auto& s:all) s.share*=[&] { switch (s.storey) { case S::emergent: return .10; case S::middle: return .55; case S::understorey: return .65; case S::shore: return .15; case S::climber: return .35; case S::guest: return .25; default: return 1.; } }();

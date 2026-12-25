@@ -34,6 +34,7 @@
 #pragma GCC diagnostic pop
 #endif
 #include "Exoplanet.h"
+#include "Foliage.h"
 #include "GlobeFiles.h"
 #include "Mineral.h"
 #include "Sky.h"
@@ -176,18 +177,23 @@ Described describe(const std::string& asked,std::uint64_t seed) {
     const double starRad=.00465*std::sqrt(std::max(num(D,"fluxEarth",lum/std::max(au*au,1e-8)),1e-9))*(5772/starK)*(5772/starK);
     auto plant=[&](const Value& p) {
         if (!p.isObject()) return std::string("null");
-        const auto& L=p["leafColor"].arr; const auto& S=p["stemColor"].arr;
-        const auto col=[](const std::vector<Value>& v) { return v.size()==3 ? "["+fix(v[0].num(0))+","+fix(v[1].num(0))+","+fix(v[2].num(0))+"]" : std::string("[0.05,0.1,0.02]"); };
+        // Leaves in the colour the conditions make (Foliage.h); a stem that is green itself goes with them.
+        namespace pp=g::plantplan; const auto layer=text(p,"layer"), form=text(p,"leaf"), stem=text(p,"stem"); auto L=pp::Layer::canopy; for (const auto l:{pp::Layer::shrub,pp::Layer::ground,pp::Layer::aquatic}) if (pp::name(l)==layer) L=l;
+        auto F=pp::Leaf::broad; for (int i=0;i<=int(pp::Leaf::pitcher);++i) if (pp::name(pp::Leaf(i))==form) F=pp::Leaf(i);
+        const auto leaf=g::foliage::leaf(e,L,F,astro.find("photosynthesisEdgeNm")!=nullptr).color; const auto& S=p["stemColor"].arr; const double own=stem=="succulent" ? 1 : stem=="herbaceous" ? .9 : stem=="flexible" ? .8 : 0;
+        const auto col=[](double r,double g,double b) { return "["+fix(r)+","+fix(g)+","+fix(b)+"]"; };
         return "{\"habit\":"+quote(text(p,"habit"))+",\"leaf\":"+quote(text(p,"leaf"))+",\"stem\":"+quote(text(p,"stem"))+",\"heightM\":"+fix(num(p,"heightMm",1000)/1000)+
-            ",\"crownM\":"+fix(num(p,"crownMm",500)/1000)+",\"cover\":"+fix(num(p,"coverPermille",0)/1000)+",\"leafColor\":"+col(L)+",\"stemColor\":"+col(S)+"}";
+            ",\"crownM\":"+fix(num(p,"crownMm",500)/1000)+",\"cover\":"+fix(num(p,"coverPermille",0)/1000)+",\"leafColor\":"+col(leaf[0],leaf[1],leaf[2])+",\"stemColor\":"+(own>0 || S.size()!=3 ? col(leaf[0]*own,leaf[1]*own,leaf[2]*own) : col(S[0].num(0),S[1].num(0),S[2].num(0)))+"}";
     };
+    // The colour of a plain broad leaf in this light, for every plant that is made elsewhere: herbarium, giants, floating leaves.
+    std::string pigment; if (canopy.isObject() || herbs.isObject()) { const auto c=g::foliage::leaf(e,g::plantplan::Layer::canopy,g::plantplan::Leaf::broad,astro.find("photosynthesisEdgeNm")!=nullptr).color; pigment=",\"leafColor\":["+fix(c[0])+","+fix(c[1])+","+fix(c[2])+"]"; }
     const std::string fixed="{\"schema\":1,\"name\":"+quote(text(sum,"name"))+",\"seed\":"+std::to_string(in.seed)+
         ",\"radiusKm\":"+fix(in.radiusKm,6)+",\"gravityG\":"+fix(double(e.gravity_mg)/1000)+",\"dayHours\":"+fix(double(in.planet.dayHours),6)+",\"tiltDeg\":"+fix(num(D,"tiltDeg",0))+
         ",\"locked\":"+(e.locked ? "true" : "false")+",\"rocky\":"+(in.rocky ? "true" : "false")+
         ",\"stage\":"+quote(sp.stage)+",\"climate\":"+quote(sp.climate)+",\"surfaceC\":"+fix(num(sum,"surfaceC",15))+",\"pressurePa\":"+fix(double(e.pressure_Pa),6)+
         ",\"sea\":"+quote(g::surface::name(look.sea))+",\"overcast\":"+(look.overcast ? "true" : "false")+",\"rainMm\":"+std::to_string(e.rain_mm)+
         ",\"ground\":{\"kind\":"+quote(g::surface::name(look.ground))+",\"soil\":"+rgb(look.minerals.soilR,.001)+",\"rock\":"+rgb(look.minerals.rockR,.001)+",\"sand\":"+rgb(look.minerals.sandR,.001)+"}"+
-        (look.ground==g::surface::Ground::lava || in.volcanoes>=2.5 ? ",\"volcanic\":true" : "")+",\"plants\":{\"canopy\":"+plant(canopy)+",\"ground\":"+plant(herbs)+",\"aquatic\":"+plant(kelp)+"}"+
+        (look.ground==g::surface::Ground::lava || in.volcanoes>=2.5 ? ",\"volcanic\":true" : "")+",\"plants\":{\"canopy\":"+plant(canopy)+",\"ground\":"+plant(herbs)+",\"aquatic\":"+plant(kelp)+pigment+"}"+
         ",\"star\":{\"temperatureK\":"+fix(starK,5)+",\"color\":"+rgb(air.star,.001)+",\"radiusRad\":"+fix(starRad)+",\"fluxEarth\":"+fix(num(D,"fluxEarth",1))+"}"+
         ",\"air\":"+g::sky::json(air);
     return {in,fixed,text(sum,"name")};

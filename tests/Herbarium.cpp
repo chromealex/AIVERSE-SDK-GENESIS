@@ -54,7 +54,7 @@ void list(const std::string& who, const H::Input& in, const std::vector<H::Speci
         const double own=g.wood.radius*(g.wood.trunks>1 && g.wood.fused<.3 ? std::min(1.,1.2/std::sqrt(double(g.wood.trunks))) : 1);
         if (g.wood.present && s.storey!=H::Storey::climber && g.wood.height>.5) check(g.wood.height*1.4<=std::cbrt(1.96*1.1e10*own*own/(900*9.80665*G)),me+": would buckle");
         if (g.wood.present) check(g.wood.radius<g.wood.height*.3,me+": thicker than high");
-        if (g.leaf.present) { const V c=g.leaf.top; check(c.y>=.9*std::min(c.x,c.z),me+": a purple leaf"); check(c.z<=1.4*c.y,me+": a blue leaf"); check(H::detail::lum(c)>=.02,me+": a leaf too dark to read"); if (g.leaf.compound==Compound::simple && g.leaf.length>.7 && g.leaf.width>.4 && s.storey!=H::Storey::shore) check(g.leaf.holes>0 || g.leaf.lobes>0 || g.leaf.wave>.3,me+": one great flat leaf"); }
+        if (g.leaf.present) { const V c=g.leaf.top; check(H::detail::lum(c)>=.02,me+": a leaf too dark to read"); if (g.leaf.compound==Compound::simple && g.leaf.length>.7 && g.leaf.width>.4 && s.storey!=H::Storey::shore) check(g.leaf.holes>0 || g.leaf.lobes>0 || g.leaf.wave>.3,me+": one great flat leaf"); }
         check(g.wood.present || g.flesh.form!=Form::none,me+": no body"); }
     check(names.size()==all.size(),who+": two species of one name");
     for (std::size_t i=0;i<all.size();++i) for (std::size_t j=0;j<i;++j) { const double q=H::distance(all[i].genome,all[j].genome); least=std::min(least,q); check(q>=.2,who+": "+all[i].name+" and "+all[j].name+" are alike"); check(std::fabs(q-H::distance(all[j].genome,all[i].genome))<1e-12,who+": distance is not the same both ways"); }

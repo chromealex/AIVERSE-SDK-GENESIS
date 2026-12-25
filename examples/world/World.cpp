@@ -983,6 +983,7 @@ public:
         if (fauna=w.get(); !add(std::move(w))) fauna=nullptr;
         auto g=std::make_unique<Grass>(Grass::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(grass->body())].air.bind(g,n); }},[this] { bindSun(renderer); },pagedShadowGlsl("#define SHADE_HARD\n"),[this](int body, Vec dir, bool drafts) { return ground.depth(body,dir,drafts); });
         if (grass=g.get(); !add(std::move(g))) grass=nullptr;
+        if (grass) grass->leaf=[this](int i) -> const float* { if (i<0 || i>=int(extra.size())) return nullptr; const auto& w=extra[std::size_t(i)].wood; return w && w->green<0 ? w->leaf : nullptr; };
         if (cities && grass) grass->town(paving());
         if (herd && grass) grass->trample=&trample;
         if (grass && lean) grass->quality(.4f,32,3.2f,5e4,.6f,8);

@@ -26,6 +26,7 @@ public:
     void quality(float share, float reach, float near=1, double most=1e9, float close=1.4f, int tufts=40) { share_=share; far_=reach; near_=near; most_=most; close_=close; tuftsClose_=tufts; }
     /// Feet and trunks that lay it down; null: nobody does.
     const Trample* trample=nullptr;
+    std::function<const float*(int body)> leaf;      // the colour of what grows on another world (src/Foliage.h); null: the grass of the Earth
     /// Towns: no tuft on a pavement, a lawn is mown and full, lamps light both.
     void town(Paving p) { town_=std::move(p); }
 
@@ -222,7 +223,7 @@ private:
     }
     void leave(Patch& p) { if (p.trodden>=0) rowsTaken_[std::size_t(p.trodden)]=false; p.trodden=-1; }
     void draw(gfx::Device& dev, const Frame& f, bool cast) {
-        struct { float turn[3][4], misc[4], eye[4], wind[4], clip[16], piece[4], lamp[4]; } u{}; if (town_.glow) { town_.glow(u.lamp); for (int i=0;i<3;++i) u.lamp[i]/=Paving::kStep; } std::memcpy(u.clip,f.sunClip.m,sizeof u.clip); for (int i=0;i<3;++i) { u.turn[i][0]=float(f.turn[i].x); u.turn[i][1]=float(f.turn[i].y); u.turn[i][2]=float(f.turn[i].z); }
+        const float* tint=leaf ? leaf(body()) : nullptr; struct { float turn[3][4], misc[4], eye[4], wind[4], clip[16], piece[4], lamp[4]; } u{}; if (town_.glow) { town_.glow(u.lamp); for (int i=0;i<3;++i) u.lamp[i]/=Paving::kStep; } std::memcpy(u.clip,f.sunClip.m,sizeof u.clip); for (int i=0;i<3;++i) { u.turn[i][0]=float(f.turn[i].x); u.turn[i][1]=float(f.turn[i].y); u.turn[i][2]=float(f.turn[i].z); u.turn[i][3]=tint ? tint[i] : 0; }
         dev.setPipeline(cast ? castPipe_ : wholePipe_); if (!cast) sunFrame_(); air_.bind(dev,5);   // the shadow shares the vertex shader, block U2 with it
         dev.setTexture(1,tufts_); dev.setTexture(2,patches_); dev.setTexture(3,list_); dev.setTexture(4,pieces_); dev.setVertexBuffer(vb_); dev.setIndexBuffer(ib_);
         u.misc[1]=float(1/f.unit); u.misc[2]=far_; u.wind[0]=float(std::fmod(f.seconds,3600.)); u.wind[1]=float(kSway*breeze); u.wind[2]=cast ? 0 : here_; const Vec up=normalize(f.eye); u.eye[0]=float(dot(f.turn[0],up)); u.eye[1]=float(dot(f.turn[1],up)); u.eye[2]=float(dot(f.turn[2],up));
@@ -301,7 +302,8 @@ Stand stand(int i){ int id=int(texelFetch(tex3,ivec2((i/4)%256,i/1024),0)[i%4]+0
   s.ground=vec3(floor(more.w/65536.0),mod(floor(more.w/256.0),256.0),mod(more.w,256.0))/255.0; s.ground*=s.ground; return s; }
 vec3 place(Stand s,vec3 p,float sway,inout vec3 turn){ float tall=clamp(p.y/t_misc.w,0.0,1.0); p*=s.size*vec3(1.0,mix(1.0,0.34,s.mown),1.0); float w=t_wind.x, gust=sin(w*1.7+s.turn*3.0)*0.5+sin(w*0.6+dot(s.at,vec3(0.31,0.17,0.23)))*0.9;
   vec3 q=s.X*p.x+s.Z*p.z+s.up*(p.y-0.012); q+=(s.e*0.8+s.n*0.6)*(gust*t_wind.y*tall*tall*s.size*t_misc.w*2.0*sway)*(1.0-min(length(s.press),1.0)); q=trodden(q,s.up,s.press,s.size*t_misc.w*mix(1.0,0.34,s.mown),0.0,turn); return s.root+q*t_misc.y; }
-vec3 tinted(Stand s,float dry){ bool petal=dry>0.98; dry=clamp(s.dry+(dry-0.5)*0.7,0.0,1.0); vec3 g=s.ground, own=(s.turn>24.0?mix(vec3(0.082,0.106,0.040),vec3(0.34,0.24,0.10),dry):mix(vec3(0.150,0.225,0.060),vec3(0.60,0.475,0.255),dry))*(0.8+0.4*fract(s.turn*7.0)); if(s.turn>24.0) g*=0.62;      // a fern is darker than a meadow
+vec3 tinted(Stand s,float dry){ bool petal=dry>0.98; dry=clamp(s.dry+(dry-0.5)*0.7,0.0,1.0); vec3 g=s.ground, own=(s.turn>24.0?mix(vec3(0.082,0.106,0.040),vec3(0.34,0.24,0.10),dry):mix(vec3(0.150,0.225,0.060),vec3(0.60,0.475,0.255),dry))*(0.8+0.4*fract(s.turn*7.0)); if(s.turn>24.0) g*=0.62;
+  vec3 leaf=vec3(t_turn[0].w,t_turn[1].w,t_turn[2].w); float shine=max(leaf.r,max(leaf.g,leaf.b)); if(shine>0.0) own=mix(leaf*min(2.6,0.225/shine)*(s.turn>24.0?0.5:1.0),own,s.turn>36.0&&petal?1.0:0.75*dry)*(0.8+0.4*fract(s.turn*7.0));      // a fern is darker than a meadow
   if(s.turn>36.0&&petal){ float k=fract(s.turn*3.7); return mix(k<0.45?vec3(0.78,0.75,0.66):k<0.8?vec3(0.74,0.46,0.50):vec3(0.78,0.62,0.20),vec3(0.8),0.15*fract(s.turn*19.0)); }
   float lum=dot(g,vec3(0.3,0.6,0.1)); return mix(own,own*(g/max(lum,0.01))*0.55+g*0.9,0.45); }
 out vec3 v_pos; out vec3 v_nrm; out vec3 v_col; out vec4 v_look; out vec3 v_haze; out vec3 v_left; out vec3 v_lamp; out vec3 v_comb; flat out vec3 v_sun; flat out vec3 v_sky; flat out vec3 v_soil; flat out vec2 v_metre;

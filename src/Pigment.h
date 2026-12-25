@@ -67,6 +67,7 @@ struct Light {
     double flux=1;               // stellar flux, Earth 1
     double edgeNm=750;           // longest wavelength the photosystem can use
     double depthM=0;             // water above the leaf (aquatic plants)
+    double guard=0;              // 0..1: more light than the leaf can use (drought, cold): a thinner antenna behind a screen (Foliage.h)
 };
 
 struct Result {
@@ -229,6 +230,7 @@ inline Result compute(const Light& in) {
     const double broad=0.12*pow(std::min(1/std::max(u,0.05),3.0),3);
     r.broadPermille=I(std::llround(broad*1000));
     const double dens=std::min(pow(std::max(in.flux,0.05),-0.25),1.6);
+    const double guard=std::clamp(in.guard,0.0,1.0), kept=1-0.72*guard;
     std::array<double,kN> base{}, R{}, A{}, C{};
     double absorb=0; int nAbs=0;
     for (int i=0;i<kN;++i) {
@@ -240,8 +242,9 @@ inline Result compute(const Light& in) {
         if (lp*0.635>=370) a+=0.9*lobe(l,lp*0.635,18,18);                         // Soret-like band
         if (lc*0.635>=370 && std::fabs(lc-lp)>15) a+=0.6*lobe(l,lc*0.635,18,18);
         if (inWindow(i)) a+=broad*s.photons[std::size_t(i)]/top;
-        const double absorbed=1-exp(-2.6*dens*a);
-        R[std::size_t(i)]=(1-absorbed)*base[std::size_t(i)];
+        const double absorbed=1-exp(-2.6*dens*(guard>0 ? (a-acc)*kept+acc+0.8*guard*lobe(l,le,35,35) : a));
+        // A leaf with less antenna scatters more of what is left.
+        R[std::size_t(i)]=(1-absorbed)*(base[std::size_t(i)]+0.10*guard);
         // Senescent leaves scatter more (~35 % in the visible once the antenna is gone).
         const double old=0.35+0.15/(1+exp(-(l-(lc+20))/12));
         A[std::size_t(i)]=exp(-2.6*dens*acc)*old;
@@ -261,10 +264,10 @@ inline Result compute(const Light& in) {
 
 // The same light gives the same pigments: plans ask for them per layer and biome.
 inline Result of(const Light& in) {
-    using Key=std::tuple<double,double,double,double,double,double,double,double,double>;
+    using Key=std::tuple<double,double,double,double,double,double,double,double,double,double>;
     static std::map<Key,Result> cache;
     static std::mutex lock;
-    const Key k{in.starK,in.pressurePa,in.gravityG,in.oxygen,in.temperatureC,in.ocean,in.flux,in.edgeNm,in.depthM};
+    const Key k{in.starK,in.pressurePa,in.gravityG,in.oxygen,in.temperatureC,in.ocean,in.flux,in.edgeNm,in.depthM,in.guard};
     {
         std::lock_guard<std::mutex> g(lock);
         if (auto it=cache.find(k); it!=cache.end()) return it->second;

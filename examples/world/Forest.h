@@ -1188,6 +1188,7 @@ private:
     void ground(Land& l, const Frame& f, double cards) {
         GroundBlock& g=l.land; const float* c=l.plan.leaf; const float lum=c[0]*.3f+c[1]*.6f+c[2]*.1f, to[3]={1.02f,1.05f,.52f};
         for (int i=0;i<3;++i) (&g.leaf.x)[i]=(c[i]*.36f+to[i]*lum*.64f)*.74f;        // leaves as the cards show them, less what crowns shade of each other
+        if (l.plan.green<0) for (int i=0;i<3;++i) (&g.leaf.x)[i]=(c[i]*(1+l.plan.green)-lum*l.plan.green)*.74f;      // greens(): another world has its own colour, near and far
         if (l.plan.wood.own && l.plan.wood.leaf[1]>0) for (int i=0;i<3;++i) (&g.leaf.x)[i]=l.plan.wood.leaf[i]*.91f+l.plan.bark[i]*.035f;      // these let the light through, and boughs are seen among them: measured against their cards
         g.leaf.w=1; g.bark=color(l.plan.bark,.5f); g.bark.w=float(2/(f.camera.proj(1,false).at(1,1)*f.height));
         g.reach=cards>0 ? float4{float(cards*.32),float(cards*.72),0,0} : float4{-2,-1,0,0}; g.reach.z=float(std::min(shadowReach_,1e9)); { const double s=std::clamp((l.share-.55)/.45,0.0,1.0); g.reach.w=float(s*s*(3-2*s)); }      // the ground lets go of its colour when the trees are there

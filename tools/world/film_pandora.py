@@ -24,7 +24,7 @@ DAYS = 2 * math.pi * math.sqrt((MOON["km"] * 1e3) ** 3 / (G * EARTH_KG * (GIANT_
 
 
 def ask():
-    return {"id": MOON["id"], "exoplanet": {"starTemperatureK": A["kelvin"], "starMassSun": A["massSun"], "ageGyr": 5.3, "semiMajorAU": GIANT["au"], "starLuminositySun": LIGHT, "massEarth": MOON["mass"], "radiusEarth": MOON["radius"], **MOON["air"]}}
+    return {"id": MOON["id"], "exoplanet": {"starTemperatureK": A["kelvin"], "starMassSun": A["massSun"], "ageGyr": 5.3, "semiMajorAU": GIANT["au"], "starLuminositySun": LIGHT, "massEarth": MOON["mass"], "radiusEarth": MOON["radius"], **MOON["air"], "photosynthesisEdgeNm": 750}}      # its woods are as green as in the film, whatever src/Foliage.h would give them
 
 
 def row(numbers):

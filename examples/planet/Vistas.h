@@ -1176,7 +1176,7 @@ private:
         double ground[3]; const double floor=std::min(1.,k*1.2)*own*(1-grass)*.75*rust; for (int i=0;i<3;++i) ground[i]=mix(col[i],rock[i]*1.02,floor);
         // Meadow and wood in the colours of the planet's plants.
         const double herbC[3]={l.herb.r,l.herb.g,l.herb.b}, leafC[3]={l.leaf.r,l.leaf.g,l.leaf.b}, soilC[3]={l.soil.r,l.soil.g,l.soil.b};
-        const double lum=(l.leaf.r*.3+l.leaf.g*.6+l.leaf.b*.1), crownC[3]={lum*1.02,lum*1.05,lum*.52};
+        const double lum=(l.leaf.r*.3+l.leaf.g*.6+l.leaf.b*.1), crownC[3]={l.earth ? lum*1.02 : leafC[0],l.earth ? lum*1.05 : leafC[1],l.earth ? lum*.52 : leafC[2]};      // the living green is that of the Earth
         for (int i=0;i<3;++i) {
             double g=mix(ground[i],mix(herbC[i],soilC[i],.22)*(1+.5*mott),own*grass*.9);
             g=mix(g,(leafC[i]*.5+crownC[i]*.5)*.62*(1+.4*mott),own*std::min(1.,trees*1.1)*ramp(1,3,step)*.94);
