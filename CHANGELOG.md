@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Peoples choose only among houses that stand ([docs/liking.md](docs/liking.md), `src/Chosen.h`): shells of one skin, hollows and grown houses are weighed with one measure, what falls is never offered, and what is taken is asked again in finer cells. `ways::mend` lays a footing where the ground under a wall gives way.
 - Peoples choose the house itself by taste, not only its ornament ([docs/liking.md](docs/liking.md), `src/Liking.h`): outline, tops, what hangs, colour, gloss and likeness to the houses they grew up in raise or lower what a house is worth. They may add what bears nothing (ribs, a flare, rings, horns) and paint it all over, if that is worth the work.
 - Houses of any outline ([docs/hollows.md](docs/hollows.md), `src/Hollows.h`): round, long, in heaps, in towers, on trunks, out of the body, the life and the place; habits of parents, a measure of likeness, plots, matter for a scene.
 - Who has fire sleeps round it in the open too (`src/Cells.h`): a house is worth less to them than it was, and a felt house on the steppe is worth more than walls of sod.
