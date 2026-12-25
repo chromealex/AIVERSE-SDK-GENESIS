@@ -232,7 +232,7 @@ function presses_(read, cutter, squares) {
     try {
       if (m.photo) await squares(cutter, new OffscreenCanvas(1, 1), m.blob, m.most, add);
       else {
-        const { data, width, height } = m.blob ? await read(m.blob, m.most, m.soft) : m; if (m.keep) m.whole = data; if (width < 1024) return postMessage({ n: m.n, width, height, data }, [data.buffer]);      // a small one goes to the card as it is
+        const { data, width, height } = m.blob ? await read(m.blob, m.most, m.soft) : m; if (m.keep) m.whole = data; if (width < 1024 && !(m.tall && width % 4 === 0)) return postMessage({ n: m.n, width, height, data }, [data.buffer]);      // a small one goes to the card as it is, unless it is a strip of many (tall)
         for (let y = 0; y < height; y += S) for (let x = 0; x < width; x += S) { const a = Math.min(S, width - x), b = Math.min(S, height - y); add(width, height, x, y, a, b, room => { for (let j = 0; j < b; j++) { const at = ((y + j) * width + x) * 4; g.HEAPU8.set(data.subarray(at, at + a * 4), room + j * a * 4); } }); } if (!m.whole && data.buffer.transfer) data.buffer.transfer(0);
       }
       const at = g._world_press_all(p), packed = g.HEAPU8.slice(at, at + g._world_press_size(p)), out = { n: m.n, width: m.width, height: m.height, packed }, all = [packed.buffer]; if (m.whole) { out.data = m.whole; all.push(m.whole.buffer); } postMessage(out, all);
@@ -801,10 +801,10 @@ async function mount(canvas, o) {
   /// A picture together with its levels packed for the card, {width, height, data, packed}, for lend(). src: an address or {data, width, height}; keep: the pixels too are wanted.
   /// Where the card knows no packing, the picture is narrower than 1024 or the worker fails, there are only the pixels and the scene does the rest.
   const presser = aside(() => { const w = written(`(${presses_})((${reads_})(${smaller}), ${cuts_}, ${squares_});`); w.postMessage({ wasm: groundReady, at: new URL(HERE, location.href).href, pair: PAIR, etc: M._world_presses() === 2 ? 1 : 0 }); return w; }, o.lean ? 300 : 4000), press = async m => { await groundCode.catch(() => {}); return presser(m); };
-  const forCard = async (src, most = 1 << 20, keep = true) => {
+  const forCard = async (src, most = 1 << 20, keep = true, tall = false) => {
     if (typeof src !== 'string') { if (src.width < 1024 || !M._world_presses()) return src; try { return { ...src, packed: (await press({ data: src.data, width: src.width, height: src.height })).packed }; } catch (e) { return src; } }
     if (!M._world_presses()) return pixels(src, most); const file = await taken(src);
-    try { return await press({ blob: file, most, soft: soft(src), keep }); } catch (e) { return soft(src) ? drawn(file, most) : unfold(file, most); }
+    try { return await press({ blob: file, most, soft: soft(src), keep, tall }); } catch (e) { return soft(src) ? drawn(file, most) : unfold(file, most); }
   };
   /// call(address of the pixels) with the packed levels lying ready for the scene (Bc7::ready).
   const lend = (p, call) => { const run = () => p.data ? heap(p.data, call) : call(0); return p.packed ? heap(p.packed, q => { M._world_pressed(p.width, p.height, q, p.packed.length); try { return run(); } finally { M._world_pressed(0, 0, 0, 0); } }) : run(); };
@@ -1184,7 +1184,7 @@ async function mount(canvas, o) {
       n = names.length; globes[n] = { ready, ...(colour ? { 'color.jpg': colour } : {}) }; names.push(q.id); ages.hidden.add(n); scenery([{ ...q, host: b.parent }]); scene.bodies.push(q); again_();
       for (const from = performance.now(); !M._world_await(n) && performance.now() - from < 20000;) { await new Promise(ok => setTimeout(ok, 50)); if (!held()) return; }
       const cover = await still_().catch(() => null), s = view.state(), last = ages.twin; if (!held() || s.flying || s.body !== a.body) return;
-      if (last) { names[last.now] = ''; ages.hidden.add(last.now); } names[old] = a.body + '-now'; names[n] = a.body; ages.hidden.delete(n); ages.twin = { id: a.body, base: a.base, old, now: n, t, maps: a, climate: { g: info, warm } }; settle_(a, n).then(() => spare_(a, n)); ages.now = null; M._world_age(old, 0); again_(); land(last ? last.now : old, n, s, a.made ? a.carry(s, last ? last.t : a.plates.nowGyr, t) : s); if (last) bury(last.now); n = -1; if (cover) { cover.lay(); cover.fade(); }
+      if (last) { names[last.now] = ''; ages.hidden.add(last.now); } names[old] = a.body + '-now'; names[n] = a.body; ages.hidden.delete(n); ages.twin = { id: a.body, base: a.base, old, now: n, t, maps: a, climate: { g: info, warm } }; { const stood = n; settle_(a, n).then(() => spare_(a, stood)); } ages.now = null; M._world_age(old, 0); again_(); land(last ? last.now : old, n, s, a.made ? a.carry(s, last ? last.t : a.plates.nowGyr, t) : s); if (last) bury(last.now); n = -1; if (cover) { cover.lay(); cover.fade(); }
     } catch (e) { a.failed = true; a.faults = (a.faults || 0) + 1; if (a.faults < 5) setTimeout(() => { a.failed = false; }, 3000 * a.faults); console.warn('world: ground of another age: ' + e.message); } finally { M._world_await(-1); if (n >= 0) bury(n); ages.busy = false; }
   }
   const reshape = list => heapText(JSON.stringify(list), p => M._world_reshape(p));
@@ -1898,10 +1898,12 @@ async function mount(canvas, o) {
       if (!on) { this.webbed = this.cosmic = null; M._world_cosmos(0); return true; } if (this.cosmic) return true; const mine = this.cosmic = {};
       const web = fetched(HERE + 'cosmos/web.bin'), gl = canvas.getContext('webgl2'), ready = gl.getExtension('KHR_parallel_shader_compile'); web.catch(() => {});
       // The planets are two minutes ahead: their pictures come while the film goes.
-      const later = async (what, f, most) => { const p = await pixels(HERE + f, most); if (this.cosmic === mine) heap(p.data, a => M._world_cosmos_file(what, a, 0, p.width, p.height)); };
+      // A phone keeps them packed, a quarter of the memory: 43 MB less all through the film. What lies there as pixels alone (5) is a solid of heights.
+      const get = (f, most, packs) => o.lean && packs ? forCard(f, most, false, true) : pixels(f, most), lay = (what, p) => lend(p, a => M._world_cosmos_file(what, a, 0, p.width, p.height));
+      const later = async (what, f, most) => { const p = await get(HERE + f, most, what !== 5); if (this.cosmic === mine) lay(what, p); };
       // Its programs go to the driver at once and side by side, before those of the common scene that still wait; the page's veil stands until they are built.
       const sent = gl.eager = [], made = M._world_cosmos(1); gl.eager = null; if (!made) { this.cosmic = null; throw new Error('history of the Universe'); }
-      try { const [relic, disc] = await Promise.all([pixels(HERE + 'cosmos/relic.webp', 2048), pixels(o.galaxy, 1536)]); for (const p of [later(3, 'cosmos/worlds.webp', o.lean ? 512 : 1024), later(4, PACKED && o.lean ? 'earth-small.webp' : 'earth-half.jpg', o.lean ? 2048 : 4096), later(5, 'cosmos/past.webp')]) p.catch(e => console.warn('world: ' + e.message)); if (this.cosmic !== mine) return false; for (const [i, p] of [[1, relic], [2, disc]]) heap(p.data, a => M._world_cosmos_file(i, a, 0, p.width, p.height)); }
+      try { const [relic, disc] = await Promise.all([get(HERE + 'cosmos/relic.webp', 2048, true), get(o.galaxy, 1536, true)]); for (const p of [later(3, 'cosmos/worlds.webp', o.lean ? 512 : 1024), later(4, PACKED && o.lean ? 'earth-small.webp' : 'earth-half.jpg', o.lean ? 2048 : 4096), later(5, 'cosmos/past.webp')]) p.catch(e => console.warn('world: ' + e.message)); if (this.cosmic !== mine) return false; for (const [i, p] of [[1, relic], [2, disc]]) lay(i, p); }
       catch (e) { if (this.cosmic === mine) this.cosmos(false); throw e; }
       this.webbed = web.then(async web => {
         const b = new Uint8Array(await new Response(new Blob([web]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); if (this.cosmic !== mine) return false;

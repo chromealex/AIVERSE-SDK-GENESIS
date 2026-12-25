@@ -9,6 +9,7 @@
 //   cosmos.sun()                                              // where the Sun is in the picture, for the page
 //
 // Lengths: the web in boxes of web.bin that grow with space, the galaxy in kiloparsecs. What is measured, computed and drawn: docs/cosmos.md.
+#include "Bc7.h"
 #include "Layer.h"
 #include "engine/render/Math3D.h"
 #include <array>
@@ -114,7 +115,7 @@ public:
         double best=1e9; const Vec* last=&places_[G*(K-1)]; for(std::size_t i=0;i<G;++i) { if(born[i]>70 || std::fabs(lights_[i]-.5)>.12) continue; int close=0, wide=0; for(std::size_t j=0;j<G;++j) { const double d=length(near(last[j]-last[i])); close+=d<.02; wide+=d<.1; } const double miss=std::fabs(close-3)*3+std::fabs(wide-70)*.12; if(miss<best) { best=miss; ours_=i; } }
         return dots_.valid() && steps_[K-1].valid();
     }
-    void picture(gfx::Device& dev, Picture what, int w, int h, const std::uint8_t* rgba) { if(pictures_[what].valid()) dev.destroyTexture(pictures_[what]); pictures_[what]=texture(dev,w,h,gfx::PixelFormat::RGBA8,rgba,"cosmos picture",true,what==Worlds || what==Photo); }
+    void picture(gfx::Device& dev, Picture what, int w, int h, const std::uint8_t* rgba) { if(pictures_[what].valid()) dev.destroyTexture(pictures_[what]); const bool round=what==Worlds || what==Photo; pictures_[what]=Bc7::taken(dev,w,h,"cosmos picture",round); if(!pictures_[what].valid() && rgba) pictures_[what]=texture(dev,w,h,gfx::PixelFormat::RGBA8,rgba,"cosmos picture",true,round); }
     /// Heights of the Earth by age (past.webp): cells of w x h under each other, RGBA of which the first counts.
     void past(gfx::Device& dev, int w, int h, const std::uint8_t* rgba) {
         const int cell=rgba ? w/2 : 1, n=rgba ? h/cell : 1; std::vector<std::uint8_t> v(std::size_t(w)*std::size_t(cell)*std::size_t(n),64); if(rgba) for(std::size_t i=0;i<v.size();++i) v[i]=rgba[4*i];
