@@ -35,6 +35,7 @@ struct Body {
     float light[3]{1,1,1};                  // of a star beside the Sun's, linear, luminance 1
     bool stands=false; Vec stand;           // a place that turns with the host, its axes, m: a block in the rings
     Vec at;                                 // of a system's star, neutron star or black hole, from the Sun, m, axes of space
+    double crowd=0;                         // of a star the page has put somewhere itself, where the catalogue has no neighbours for it: how close the stars stand there against the Sun's neighbourhood; 0: none are drawn (Sky.h)
     double fit=0;                           // how much wider than the body its overview is; 0: as wide as its rings
     bool paired=false;                      // of the first star of two that go round each other: a, e, p, q are of its own way round the point between them, which stands at `at`; axes as of its planets
     bool round=false;                       // goes round that point and not round the star

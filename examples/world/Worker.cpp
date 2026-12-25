@@ -1,14 +1,18 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
+#include "Bc7.h"
 #include "CaveForm.h"
+#include "Census.h"
 #include "CisternForm.h"
 #include "GrottoForm.h"
 #include "Archon.h"
 #include "FaunaPlace.h"
+#include "../planet/Marsh.h"
 #include "../planet/Shoal.h"
 #include "../planet/Fires.h"
 #include "../planet/Graded.h"
 #include "../planet/Heights.h"
 #include "../planet/SeaTint.h"
+#include "../planet/Turbid.h"
 #include "../planet/Iceberg.h"
 #include "../planet/IsleLand.h"
 #include "../planet/Imagine.h"
@@ -184,13 +188,18 @@ EMSCRIPTEN_KEEPALIVE const char* world_nation(const char* json, int length, int 
     if (text.empty()) text=std::string("{\"no\":\"")+why[std::size_t(folk.no)]+"\"}"; return text.c_str();
 }
 EMSCRIPTEN_KEEPALIVE void world_imagined_drop(planet::Imagined* o) { delete o; }
+/// The kinds of the planet that was asked about last: a second for the whole list, and its bodies are asked for one after another.
+const made::List* listed(const char* json, int length) {
+    static std::string of; static made::List l; const std::string_view text(json,std::size_t(length)); if (of==text) return &l;
+    of.clear(); l={}; if (!made::read(planet::Json(text),l.in)) return nullptr; l.kinds=made::kinds(l.in); of=text; return &l;
+}
 /// Who lives on a planet by its numbers (Made.h): the kinds as a piece of fauna.json, a text for UTF8ToString() good until the next call; empty: nobody.
 EMSCRIPTEN_KEEPALIVE const char* world_kinds(const char* json, int length, const char* id) {
     static std::string text; text.clear(); made::List l; if (made::read(planet::Json({json,std::size_t(length)}),l.in)) text=made::table(id,l); return text.c_str();
 }
 /// One of them whole. `which` of the parts: 0 the .glb without pictures, 1 to 3 its pictures, size x size x 4 bytes: colour, normals, roughness. 0: there is none.
 EMSCRIPTEN_KEEPALIVE made::Whole* world_creature(const char* json, int length, int kind, int size) {
-    made::List l; if (!made::read(planet::Json({json,std::size_t(length)}),l.in)) return nullptr; l.kinds=made::kinds(l.in); return kind>=0 && kind<int(l.kinds.size()) ? new made::Whole(made::whole(l,kind,size)) : nullptr;
+    const auto* l=listed(json,length); return l && kind>=0 && kind<int(l->kinds.size()) ? new made::Whole(made::whole(*l,kind,size)) : nullptr;
 }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_creature_part(const made::Whole* o, int which) { return which==0 ? reinterpret_cast<const std::uint8_t*>(o->glb.data()) : which==1 ? o->skin.colour.data() : which==2 ? o->skin.normal.data() : o->skin.orm.data(); }
 EMSCRIPTEN_KEEPALIVE int world_creature_size(const made::Whole* o, int which) { return int(which==0 ? o->glb.size() : o->skin.colour.size()); }
@@ -245,6 +254,7 @@ EMSCRIPTEN_KEEPALIVE int world_heights(int body, const char* json, int length, c
     if (!h->open({json,std::size_t(length)},{names,std::size_t(n)},{blocks,std::size_t(m)},{geoid,std::size_t(g)})) return 0;
     if (heightsOf.size()<=std::size_t(body)) heightsOf.resize(std::size_t(body)+1);
     if (auto* bed=planet::bedOf(bodies[std::size_t(body)].get())) { bed->measure(h.get()); bed->drained([of=h.get()](Vec d) { return of->sunken(d); }); }
+    if (const auto* marsh=planet::marshOf(bodies[std::size_t(body)].get())) marsh->measure(h.get());
     h->level(builtAt); ground->measure(h.get()); heightsOf[std::size_t(body)]=std::move(h); return 1;
 }
 /// Lakes of a body, once, after its heights: lakes.bin as planet/Heights.h takes it. 0: it does not open.
@@ -297,6 +307,11 @@ EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int 
         for (const auto& [step,places]:bed->leans({face,level,x,y},N)) for (const auto& w:h.wants(places,step)) if (words.find(w+'\n')==std::string::npos) words+=w+'\n';
         h.sketch(drafts);
     }
+    if (const auto* marsh=planet::marshOf(bodies[std::size_t(body)].get()); marsh && std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)]) {
+        const auto& h=*heightsOf[std::size_t(body)]; const bool drafts=h.sketch(false);
+        for (const auto& [step,places]:marsh->leans({face,level,x,y},N)) for (const auto& w:h.wants(places,step)) if (words.find(w+'\n')==std::string::npos) words+=w+'\n';
+        h.sketch(drafts);
+    }
     if (builtOf==body && level>=7 && !(std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)] && heightsOf[std::size_t(body)]->draft())) {         // squares of the built-up land under the tile, 300 KB each: a draft does without
         const planet::Tile t{face,level,x,y}; for (const double v:{-.05,.5,1.05}) for (const double u:{-.05,.5,1.05}) { const Vec d=planet::normalize(t.at(u,v)); const int i=std::clamp(int((planet::longitude(d)/360+.5)*60),0,59), j=std::clamp(int((.5-planet::latitude(d)/180)*30),0,29);
             if (const auto w="built/"+std::to_string(j)+"-"+std::to_string(i); !builtHas(j*60+i) && words.find(w+'\n')==std::string::npos) words+=w+'\n'; }
@@ -338,10 +353,25 @@ EMSCRIPTEN_KEEPALIVE const char* world_vistas(int body, int count) {
     }
     words+="]"; return words.c_str();
 }
+/// Who of the kinds of world_kinds() and world_waters() finds a place on the maps of a body (Census.h): begun, fed with its parts one by one, read and let go.
+EMSCRIPTEN_KEEPALIVE world::census::Count* world_census(const char* table, const char* water) { return new world::census::Count(world::census::count(table,water)); }
+EMSCRIPTEN_KEEPALIVE int world_census_parts() { return world::census::Count::kSteps; }
+EMSCRIPTEN_KEEPALIVE void world_census_part(world::census::Count* c, int body, int part) { c->step(*bodies[std::size_t(body)],part); }
+EMSCRIPTEN_KEEPALIVE const char* world_census_end(world::census::Count* c, int body) { words=body<0 ? std::string() : c->text(*bodies[std::size_t(body)]); delete c; return words.c_str(); }
 /// The nearest shallow water with light down to the bed, for a look at who lives in it: "latitude longitude depth"; empty where there is none.
 EMSCRIPTEN_KEEPALIVE const char* world_shoal(int body, double lat, double lon) {
     words.clear(); planet::Shoal p; if (!planet::shoal(*bodies[std::size_t(body)],planet::direction(lat,lon),p)) return words.c_str();
     char t[96]; std::snprintf(t,sizeof t,"%.6f %.6f %.1f",planet::latitude(p.at),planet::longitude(p.at),p.bed); words=t; return words.c_str();
+}
+/// The nearest open deep of its sea, for a meeting with a giant (planet/Leviathan.h): as world_shoal().
+EMSCRIPTEN_KEEPALIVE const char* world_deep(int body, double lat, double lon) {
+    words.clear(); planet::Shoal p; if (!planet::deep(*bodies[std::size_t(body)],planet::direction(lat,lon),p)) return words.c_str();
+    char t[96]; std::snprintf(t,sizeof t,"%.6f %.6f %.1f",planet::latitude(p.at),planet::longitude(p.at),p.bed); words=t; return words.c_str();
+}
+/// The nearest bog or swamp, a dry place beside its water: "latitude longitude warm heading", warm 0..1, heading: to the water, degrees; empty where there is none.
+EMSCRIPTEN_KEEPALIVE const char* world_marsh(int body, double lat, double lon) {
+    words.clear(); const auto& s=*bodies[std::size_t(body)]; Vec at; double way=0; if (!planet::nearestMarsh(s,planet::direction(lat,lon),at,&way)) return words.c_str();
+    char t[96]; std::snprintf(t,sizeof t,"%.7f %.7f %.2f %.0f",planet::latitude(at),planet::longitude(at),s.mire(at).warm,way); words=t; return words.c_str();
 }
 /// The years since people landed on a body with a camp (planet/Verdure.h): what is filled from now on is as green as that.
 EMSCRIPTEN_KEEPALIVE void world_verdure(int body, double years) { if (const auto* v=planet::verdureOf(bodies[std::size_t(body)].get())) v->years(years); }
@@ -353,9 +383,17 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     std::fill(cover,cover+W*W,planet::Cover{});      // a surface sets only what it knows of: what the planet before had left stood on this one, as the colour of its stones
     if (folded) { s.lay(t,N,points,ups,cover); for (int k=0;k<W*W;++k) heights[k]=planet::length(points[k])-R; } else s.fill(t,N,heights,cover);
     // A lake is drawn by the ground itself: its mesh lies at the water, its texels say so by ice and grass both full, which no other ground has, and by rock where it seldom freezes (Ground.h): 160, for what is over that is foam.
-    static bool lake[W*W], open[W*W]; const planet::Heights* lakes=std::isfinite(sea) && std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr;
+    static bool lake[W*W], open[W*W]; static float fathoms[W*W]; const planet::Heights* lakes=std::isfinite(sea) && std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr;
     const double far=lakes && lakes->spacing(t.side(R)/N)<=0 ? 400 : 0;      // tiles too wide for the measured heights stand on the map of the globe: there the outline alone counts
-    for (int j=0;j<W;++j) for (int i=0;i<W;++i) { const int k=j*W+i; double level=0; if ((lake[k]=lakes && lakes->lake(t.at(double(i-1)/N,double(j-1)/N),heights[k]-far,level,&open[k]))) heights[k]=level; }
+    for (int j=0;j<W;++j) for (int i=0;i<W;++i) { const int k=j*W+i; double level=0; if ((lake[k]=lakes && lakes->lake(t.at(double(i-1)/N,double(j-1)/N),heights[k]-far,level,&open[k]))) { fathoms[k]=float(level-heights[k]); heights[k]=level; } else fathoms[k]=-1e9f; }
+    // How thick with silt a lake of the Earth is from place to place: chosen, nobody has measured it so finely. Where its depth is not known it is taken for that of the most, four metres.
+    if (lakes) for (int k=0;k<W*W;++k) if (lake[k]) { const Vec d=t.at(double(k%W-1)/N,double(k/W-1)/N); cover[k].murk=std::uint8_t(std::lround(255*planet::Turbid::at({d*R,far>0 ? 4. : double(fathoms[k]),0,.45,0,0,t.side(R)/N}))); }
+    // The bed of a lake of the Earth is what the heights have under its level (planet/Heights.h: measured in few, assumed in most). Its banks count from the water beside them.
+    if (lakes) for (int j=0;j<W;++j) for (int i=0;i<W;++i) {
+        const int k=j*W+i; if (far>0) { fathoms[k]=-1e9f; continue; } if (lake[k]) continue;
+        for (int by=1;by<=3 && fathoms[k]<-1e8f;++by) for (int b=-1;b<=1;++b) for (int a=-1;a<=1;++a) if (const int x=i+a*by, y=j+b*by; x>=0 && y>=0 && x<W && y<W && lake[y*W+x]) fathoms[k]=float(std::min(heights[y*W+x]-heights[k],0.));
+    }
+    if (lakes) for (int k=0;k<W*W;++k) if (!lake[k] && cover[k].deep>-1e8f) { fathoms[k]=cover[k].deep; if (cover[k].lake>127) lake[k]=open[k]=true; }      // pools of a marsh (planet/Marsh.h), on no map
     if (!lakes) for (int k=0;k<W*W;++k) if ((lake[k]=cover[k].lake>127)) open[k]=true;      // the waters of an invented planet's places (planet/Vistas.h) lie at their level already
     if (!folded) for (int j=0;j<W;++j) for (int i=0;i<W;++i) { const int k=j*W+i; points[k]=t.at(double(i-1)/N,double(j-1)/N)*(R+heights[k]); ups[k]=planet::normalize(points[k]); }
     auto& o=sheet;
@@ -404,6 +442,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
         return w;
     };
     { const auto w=waters || tint ? waterAt(N/2,N/2) : planet::WaterLook{}; const float all[7]{w.known ? 1.f : 0.f,w.color[0],w.color[1],w.color[2],w.thick,w.silt,w.algae}; std::copy(all,all+7,o.water); }
+    const auto stirred=[&](int i, int j) { const int k=at(i,j); return planet::Turbid::stir(ups[k]*R,-heights[k],t.side(R)/N); };      // the measured mean of some kilometres, made uneven
     const auto brim=[&](int k) { return sunken[k] ? heights[k]-std::max(shore,5.) : sea; };
     bool seen=false; for (int j=0;j<=N && !seen;++j) for (int i=0;i<=N;++i) seen|=cover[at(i,j)].seen>0;
     const auto byte=[&](float v) { return std::uint8_t(std::lround((v/most*.5f+.5f)*254)); };
@@ -419,16 +458,21 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
         if (lake[at(i,j)] && c.shoal) {       // running water (planet/Rivers.h): how clearly its bed is seen stands for sand, its colour for the ground's, where it breaks for rock, the way it runs for the slope
             const Vec up=ups[at(i,j)], e=planet::normalize(std::fabs(up.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},up)), way=e*((c.flow[0]-128)/127.)+planet::cross(up,e)*((c.flow[1]-128)/127.), a=planet::normalize(across-up*planet::dot(across,up));
             const auto turned=[](double v) { return std::uint8_t(std::lround(127+127*std::clamp(v,-1.,1.))); };
-            f[0]=turned(planet::dot(way,a)); f[1]=turned(planet::dot(way,planet::cross(up,a))); f[2]=0; if (heights[at(i,j)]>0) f[3]=255; q[0]=c.shoal; q[2]=std::uint8_t(160+c.froth*95/255); q[1]=q[3]=c.lake; l[3]=0;
-        } else if (lake[at(i,j)]) { f[2]=0; if (heights[at(i,j)]>0) f[3]=255; q[0]=0; q[2]=open[at(i,j)] ? 160 : 0; q[1]=q[3]=255; l[0]=20; l[1]=40; l[2]=47; l[3]=0; if (waters) if (const auto w=waterAt(i,j); w.known) for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(std::sqrt(w.color[std::size_t(m)])*255)); }
+            f[0]=turned(planet::dot(way,a)); f[1]=turned(planet::dot(way,planet::cross(up,a))); f[2]=c.murk; if (heights[at(i,j)]>0) f[3]=255; q[0]=c.shoal; q[2]=std::uint8_t(160+c.froth*95/255); q[1]=q[3]=c.lake; l[3]=0;
+        } else if (lake[at(i,j)]) { f[2]=c.murk; if (heights[at(i,j)]>0) f[3]=255; q[0]=0; q[2]=open[at(i,j)] ? 160 : 0; q[1]=q[3]=255; l[0]=20; l[1]=40; l[2]=47; l[3]=0; if (waters) if (const auto w=waterAt(i,j); w.known) for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(std::sqrt(w.color[std::size_t(m)])*255)); }
         else if (tint && heights[at(i,j)]<0) {
-            const auto w=waterAt(i,j); const double e=std::clamp(-heights[at(i,j)]/1.5,0.,1.)*std::clamp(w.thick*3.,0.,1.); for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(l[m]+(std::sqrt(w.color[std::size_t(m)])*255-l[m])*e));
+            auto w=waterAt(i,j); w.thick=std::min(1.f,w.thick*float(stirred(i,j))); const double e=std::clamp(-heights[at(i,j)]/1.5,0.,1.)*std::clamp(w.thick*3.,0.,1.); for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(l[m]+(std::sqrt(w.color[std::size_t(m)])*255-l[m])*e));
             for (const int m:{0,2,3}) q[m]=std::uint8_t(q[m]*(1-w.thick)); const int left=255-q[0]-q[1]-q[2]-q[3], own=int(w.thick*255); if (left>own) q[0]=std::uint8_t(q[0]+left-own);      // what is left over says how thick the water stands (Ground.h, marks)
         }
         else if (waters && c.silt && heights[at(i,j)]<0) {      // thick water hides its bed: the engine takes its colour from here (SeaHost::murk). At the very edge the bed stays what it is
-            if (const auto w=waterAt(i,j); w.known) { const double e=std::clamp(-heights[at(i,j)]/1.5,0.,1.)*std::clamp(c.silt/90.,0.,1.); for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(l[m]+(std::sqrt(w.color[std::size_t(m)])*255-l[m])*e)); }
+            if (const auto w=waterAt(i,j); w.known) { const double thick=std::min(255.,c.silt*stirred(i,j)), e=std::clamp(-heights[at(i,j)]/1.5,0.,1.)*std::clamp(thick/90.,0.,1.); const int left=255-q[0]-q[1]-q[2]-q[3], more=std::min(int(q[0]),int(left*(thick/c.silt-1))); if (left>0) q[0]=std::uint8_t(q[0]-more); for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(l[m]+(std::sqrt(w.color[std::size_t(m)])*255-l[m])*e)); }
         }
-        else if (c.lake && !lakes) { q[1]=std::max(q[1],c.lake); q[3]=std::uint8_t(c.lake+q[3]*(255-c.lake)/255); }      // the water's edge between two texels
+        else if (c.lake && (!lakes || c.deep>-1e8f)) { q[1]=std::max(q[1],c.lake); q[3]=std::uint8_t(c.lake+q[3]*(255-c.lake)/255); }      // the water's edge between two texels
+        // The texel on the bank knows the silt of the water beside it, or between the two it would fade and leave a clear seam along every bank. Where it does no tree stands: `lake` over nothing says so.
+        if (const int here=at(i,j); !lake[here] && c.trees<40 && (dry || heights[here]>=0)) {
+            std::uint8_t beside=0; for (const int q2:{here-1,here+1,here-W,here+W,here-W-1,here-W+1,here+W-1,here+W+1}) if (lake[q2]) beside=std::max(beside,cover[q2].murk);
+            if (beside) { f[2]=beside; for (const int m:{1,3}) q[m]=std::max<std::uint8_t>(q[m],2); }
+        }
         std::copy(f,f+4,o.form+4*k); std::copy(l,l+4,o.look+4*k); std::copy(q,q+4,o.kind+4*k);
     }
     constexpr int step=N/world::kMesh, M=world::kMesh;
@@ -443,7 +487,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
         return k;
     };
     int n=0;
-    for (int j=0;j<=M;++j) for (int i=0;i<=M;++i) o.knots[n++]=knot(i,j,0);
+    for (int j=0;j<=M;++j) for (int i=0;i<=M;++i) { o.deep[n]=lakes ? fathoms[at(i*step,j*step)] : cover[at(i*step,j*step)].deep; o.murk[n]=cover[at(i*step,j*step)].murk; o.knots[n++]=knot(i,j,0); }
     // While finer tiles are on their way a tile stands beside one several levels wider, whose facets pass metres over or under its rough ground.
     const double skirt=std::max((high-low)*(folded ? .06 : .25),t.side(R)*(folded ? .012 : .06));
     for (int i=0;i<=M;++i) o.knots[n++]=knot(i,0,skirt);
@@ -452,7 +496,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     for (int i=0;i<=M;++i) o.knots[n++]=knot(0,M-i,skirt);
     const auto put=[](double* d, Vec v) { d[0]=v.x; d[1]=v.y; d[2]=v.z; };
     put(o.centre,centre); put(o.across,across); put(o.along,along);
-    o.reach=reach; o.low=float(low); o.high=float(high); o.slope=most; o.seen=seen; o.beds=float(s.ledged(t.at(.5,.5))); o.coast=coast; o.folded=folded;
+    o.reach=reach; o.low=float(low); o.high=float(high); o.slope=most; o.seen=seen; o.mire=0; if (t.side(R)/N<=planet::Marsh::kCoarsest) for (int k=0;k<9;++k) o.mire=std::max(o.mire,float(s.mire(t.at(k%3*.5,k/3*.5)).share)); o.beds=float(s.ledged(t.at(.5,.5))); o.coast=coast; o.folded=folded;
     return &o;
 }
 // ---- cities: examples/world/Cities.h, docs/cities.md
@@ -507,4 +551,11 @@ EMSCRIPTEN_KEEPALIVE int world_landmark_cell(int i) { const auto& w=town::kLandm
 // A small thing stands on the ground as it is drawn close up, a building on the ground of the measured heights.
 EMSCRIPTEN_KEEPALIVE double world_landmark_high(int body, int i) { const auto& w=town::kLandmarks[std::size_t(i)]; return w.level>-1e8 ? w.level : bodies[std::size_t(body)]->height(planet::direction(w.lat,w.lon),w.clear<5 ? .5 : 30); }
 EMSCRIPTEN_KEEPALIVE double world_height(int body, double x, double y, double z, double step) { return bodies[std::size_t(body)]->height({x,y,z},step); }
+
+/// A picture packed for the card (Bc7.h) away from the page: begun, given in squares, then all levels one after another. etc: for a phone.
+EMSCRIPTEN_KEEPALIVE world::Bc7* world_press(int w, int h, int etc) { world::Bc7::phone=etc!=0; return new world::Bc7(w,h); }
+EMSCRIPTEN_KEEPALIVE void world_press_add(world::Bc7* p, int x, int y, int w, int h, const std::uint8_t* rgba) { p->add(x,y,w,h,rgba); }
+EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_press_all(world::Bc7* p) { p->finish(); return p->bytes(); }
+EMSCRIPTEN_KEEPALIVE int world_press_size(world::Bc7* p) { return int(p->size()); }
+EMSCRIPTEN_KEEPALIVE void world_press_end(world::Bc7* p) { delete p; }
 }

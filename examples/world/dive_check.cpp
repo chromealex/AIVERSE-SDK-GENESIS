@@ -28,6 +28,13 @@ int main() {
         bed=-3; d.start(0,{0,0,1},-30,0,0,true,-31.5); d.lead(-30); d.await(); for (int i=0;i<1300;++i) d.step(.016,R,ground); need(d.height()>=bed+Dive::kClear,"a bed that never gets better counts after a while");
         d.start(0,{0,0,1},-30,0,0,true,-31.5); bed=-20; d.lead(-30); d.await(); d.settled(); d.step(.016,R,ground); need(d.height()>=bed+Dive::kClear,"nobody stays under the true bed");
     }
+    // A sea that is knee-deep all over (thin()): one gets under its water and to its bed, and stays between the two. Elsewhere such a shoal lifts the eye out.
+    {
+        bed=-.5; const auto shoal=[&](planet::Vec) { return Dive::shore(bed,Dive::kThin); }; d.start(0,{0,0,1},-.25,0,0,true,bed); d.thin(true);
+        for (int i=0;i<120;++i) d.step(.016,R,shoal); need(std::fabs(d.height()+.25)<1e-6,"in water to the knee the eye stays where it is");
+        d.stroke(0,0,-1,false); for (int i=0;i<120;++i) d.step(.016,R,shoal); d.stroke(0,0,0,false); for (int i=0;i<120;++i) d.step(.016,R,shoal); need(!d.air() && d.height()>bed+.05 && d.height()<bed+.3,"and comes down to the bed, not into it");
+        need(Dive::shore(-.5)>-.01 && Dive::shore(-.5,Dive::kThin)==-.5,"a shoal of other seas still lifts it");
+    }
     // The wheel goes along the look through the pointer: what is there stays there, in the water and on the way down to the ground.
     for (double x:{-.7,0.,.6}) for (double y:{-.6,-.2,.1}) for (double from:{-60.,3000.}) {
         bed=-4300; d.start(0,{0,0,1},from,.7,-.4,true,bed); d.step(.016,R,ground);

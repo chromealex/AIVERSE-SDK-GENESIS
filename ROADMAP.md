@@ -38,6 +38,7 @@ Integration results and follow-up (Dec 16, 2026)
 - [x] 3, 5. [Reduced peak memory in the C++ plant mesher](docs/plant-memory.md) with comparable builds and geometry checks. Full Q1 plant coverage remains open.
 - [x] 3, 5. [Separate overlapping grass stems](docs/plant-memory.md#grass-root-clearance) and measure both reference seeds with the original geometry gates.
 - [x] 2c, 7, 9. [Render distinct body models](docs/living.md#местные-формы-животных) for the same animal niche across biomes.
+- [x] 9. [Three kinds of animals that roll](docs/alien-systems.md#те-кто-катится) on invented planets: a beast that closes to a wheel, a ball in the wind, a rider on two nuts.
 - [~] Stage 2. [Live Studio MCP](docs/studio.md#три-вида-в-открытом-проекте-studio) verified. Check the manual designer workflow and [Unreal Editor import](docs/export.md#проверка-трёх-ролей).
 - [x] Stage 3. [One lineage on six planets](docs/evolution.md#один-предок-шесть-миров) with recorded inputs, a 63-second film and a parity check.
 
@@ -95,7 +96,7 @@ Delivered scope (Dec 16, 2026)
 - [x] Exoplanet window in Studio ([docs/studio.md](docs/studio.md#окно-экзопланета)): pick a catalogue planet or move star, orbit, mass, radius, age, water and air; verdict and climate with the source of every number, the planet through the ages, levers, spread from catalogue errors and the atlas on a background worker (`genesis_exoplanet`, `genesis_atlas`), life with draft 3D, map population and a request file for the live scene. Checked headless.
 - [~] Public site ([docs/site.md](docs/site.md)): home page, atlas and TOI-715 b on GitHub Pages beside the lunar demo. The flight between planets no longer freezes on a first visit. Animals keep clear of each other, fight with open mouths and roar. Open: photoreal planets from orbit in the headers.
 - [~] 2e. Photoreal planets ([docs/globe.md](docs/globe.md)): `genesis_globe` draws relief, climate, forests, ice and clouds from the model, `examples/atlas/orbit.js` shows them from orbit to centimetres. Trees and grass stand near the eye. Earth, Mars and Venus from measurements; the Earth's heights to 30 m on land and 2 km on the sea floor. Open: sea floor finer than 2 km, a near forest that reads as a photograph, speed on phones.
-- [~] 2e. Under the sea ([docs/sea.md](docs/sea.md)): through the surface to the bed on every planet with liquid water, life of the Earth by place and depth, the model's own life elsewhere. The bed of the Earth by ETOPO1 (2 km). Open: plants from Terra, seas under ice, speed on phones.
+- [~] 2e. Under the sea ([docs/sea.md](docs/sea.md)): through the surface to the bed on every planet with liquid water, life of the Earth by place and depth, the model's own life elsewhere. The bed of the Earth by ETOPO1 (2 km). Lakes and the rivers of invented planets can be dived in ([docs/world-viewer.md](docs/world-viewer.md#реки-и-озёра)). Open: plants from Terra, seas under ice, beds of the Earth's rivers, speed on phones.
 - [~] 2g. Places of known disasters on the Earth ([docs/places.md](docs/places.md)): marks, cards, flights, wrecks on the sea floor at their measured depth. Open: speed on phones, the same layer on AIVERSE.
 - [~] Planet through time ([docs/planet-time.md](docs/planet-time.md)): a slider in the atlas from the birth of a planet to the death of its star, frames from the model, rocks and papers, each marked. Open: moving continents, a warm early Mars, speed on phones. Planets people put together on the site have the slider too, worked out on the page ([docs/own-system.md](docs/own-system.md)).
 - [x] Studio tools: evolution timeline with rewind, designer interventions (pin a species, introduce a mutation, move a population), planet catalog, saved worlds, shareable world codes and a world from a description (keyword draft + the Studio agent) ([docs/studio.md](docs/studio.md), [docs/evolution.md](docs/evolution.md)). Checked headless.
@@ -398,6 +399,7 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 - [x] Keep distant sunward terrain in the aerial shadow volume during cursor zoom.
 
 - [x] World viewer: shadows of craft and stones start at the ground contact ([docs](docs/craft.md#на-aiverse)).
+- [ ] World viewer: hold 30 fps on built-in graphics. The [ground is cheaper](docs/world-viewer.md#слабая-видеокарта) and can be made cheaper in three steps; no real card of that kind has been measured yet.
 - [x] Seat spacecraft supports, connect struts and preserve temporal AA and nearby spacecraft shadow coverage during ground-level camera tilt.
 - [x] Reconstruct impact sites and Apollo flags and the Eagle plaque, hide occluded markers and localize the lunar web UI in English.
 - [x] Match the low Sun reference with depth-tested optical rays.

@@ -34,14 +34,16 @@ const NS='http://www.w3.org/2000/svg',seen=new WeakMap();let defs=null,n=0;
 // Where each point of the block looks from: nowhere else in the middle, towards the middle near the rim, like the edge of a lens.
 function chart(w,h,r){
   const c=document.createElement('canvas'),W=c.width=Math.ceil(w/2),H=c.height=Math.ceil(h/2),g=c.getContext('2d',{willReadFrequently:true}),im=g.createImageData(W,H),rim=Math.min(20,w/3,h/3);r=Math.min(r,w/2,h/2);
+  new Uint32Array(im.data.buffer).fill(0xff808080);const edge=Math.ceil(Math.max(rim,r)/w*W)+1;      // nothing bends in the middle, and most of a panel is middle
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    if(x===edge&&W>2*edge&&Math.abs((y+.5)/H*h-h/2)<h/2-Math.max(rim,r))x=W-edge;
     const px=(x+.5)/W*w-w/2,py=(y+.5)/H*h-h/2,qx=Math.abs(px)-w/2+r,qy=Math.abs(py)-h/2+r,out=qx>0&&qy>0,l=out?Math.hypot(qx,qy):Math.max(qx,qy);
     const k=Math.pow(Math.min(1,Math.max(0,1-(r-l)/rim)),2.2),nx=out?qx/l:+(qx>qy),ny=out?qy/l:+(qx<=qy),i=(y*W+x)*4;
     im.data[i]=128-127*k*nx*Math.sign(px);im.data[i+1]=128-127*k*ny*Math.sign(py);im.data[i+2]=128;im.data[i+3]=255;}
   g.putImageData(im,0,0);return c.toDataURL();
 }
 function bend(e){
-  const w=e.offsetWidth,h=e.offsetHeight,l=seen.get(e);if(!w||!h||l.w===w&&l.h===h)return;l.w=w;l.h=h;
+  const l=seen.get(e),[w,h]=l.size||[e.offsetWidth,e.offsetHeight];if(!w||!h||l.w===w&&l.h===h)return;l.w=w;l.h=h;
   if(!defs){defs=document.createElementNS(NS,'svg');defs.setAttribute('width',0);defs.setAttribute('height',0);defs.setAttribute('aria-hidden','true');defs.style.position='absolute';document.body.append(defs);}
   if(l.f)l.f.remove();const f=l.f=document.createElementNS(NS,'filter'),id='glass-'+(++n),put=(t,a)=>{const x=document.createElementNS(NS,t);for(const k in a)x.setAttribute(k,a[k]);f.append(x);};   // a new name, or the old picture stays
   for(const [k,v] of Object.entries({id,x:0,y:0,width:w,height:h,filterUnits:'userSpaceOnUse',primitiveUnits:'userSpaceOnUse','color-interpolation-filters':'sRGB'}))f.setAttribute(k,v);
@@ -50,7 +52,8 @@ function bend(e){
   defs.append(f);e.style.setProperty('--lens',`url(#${id})`);
 }
 // The size settles before the lens is ground: a panel that opens would otherwise cost one every frame.
-const sizes=bends&&new ResizeObserver(l=>{for(const {target:e} of l){const s=seen.get(e);clearTimeout(s.t);s.t=setTimeout(()=>bend(e),s.w?90:0);}});
+const sizes=bends&&new ResizeObserver(l=>{for(const {target:e,borderBoxSize:b} of l){const s=seen.get(e);if(b&&b[0])s.size=[Math.round(b[0].inlineSize),Math.round(b[0].blockSize)];      // measured already: asking the element would lay the page out once more
+  clearTimeout(s.t);s.t=setTimeout(()=>bend(e),s.w?90:0);}});
 function add(e){if(!bends||seen.has(e))return;seen.set(e,{});sizes.observe(e);}
 const find=r=>{if(r.nodeType!==1)return;if(r.classList.contains('glass'))add(r);r.querySelectorAll('.glass').forEach(add);};
 window.GenesisGlass={add};

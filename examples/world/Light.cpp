@@ -19,18 +19,32 @@ Way2 hit(Vec o, Vec d, double r) {
 }
 }
 
-Daylight::Three Daylight::through(double r, double mu) const {
+Daylight::Three Daylight::column(double r, double mu) const {
     const double R=air_.size.x, top=air_.size.y;
     const Vec p{0,r,0}, d{std::sqrt(std::max(0.,1-mu*mu)),mu,0};
-    const auto g=hit(p,d,R);
-    if (g.near>0 && g.near<1e29) return {};
     const double e=hit(p,d,top).far;
     double a=0, b=0, c=0;
     for (int i=0;i<48;++i) {
         const double h=std::max(planet::length(p+d*(e*(i+.5)/48))-R,0.);
         a+=std::exp(-h/air_.size.z); b+=std::exp(-h/air_.size.w); c+=std::max(0.,1-std::fabs(h-3.1*air_.size.z)/(1.9*air_.size.z));
     }
-    a*=e/48; b*=e/48; c*=e/48;
+    return {a*e/48,b*e/48,c*e/48};
+}
+
+/// Heights stand closer near the ground, directions near the horizon, where the way through the air changes fastest.
+void Daylight::columns() {
+    const double R=air_.size.x, deep=air_.size.y-R; columns_.resize(std::size_t(kUp)*kTilt);
+    for (int j=0;j<kUp;++j) for (int i=0;i<kTilt;++i) {
+        const double v=double(j)/(kUp-1), u=double(i)/(kTilt-1), r=R+deep*.999*v*v, low=-std::sqrt(std::max(0.,1-(R/r)*(R/r))); const auto q=column(r,low+(1-low)*u*u);
+        columns_[std::size_t(j*kTilt+i)]={std::log(q.r+1e-3),std::log(q.g+1e-3),std::log(q.b+1e-3)};
+    }
+}
+
+Daylight::Three Daylight::through(double r, double mu) const {
+    const double R=air_.size.x, deep=air_.size.y-R, low=r>R ? -std::sqrt(std::max(0.,1-(R/r)*(R/r))) : 0.; if (mu<low) return {};
+    const double x=std::sqrt((mu-low)/(1-low))*(kTilt-1), y=std::sqrt(std::clamp((r-R)/(deep*.999),0.,1.))*(kUp-1); const int i=std::min(int(x),kTilt-2), j=std::min(int(y),kUp-2); const double u=x-i, v=y-j;
+    const Three* q=&columns_[std::size_t(j*kTilt+i)]; const auto of=[&](double Three::* m) { return std::exp((q[0].*m*(1-u)+q[1].*m*u)*(1-v)+(q[kTilt].*m*(1-u)+q[kTilt+1].*m*u)*v); };
+    const double a=of(&Three::r), b=of(&Three::g), c=of(&Three::b);
     return {std::exp(-(air_.ray.x*a+air_.lost.x*b+air_.ozone.x*c)),std::exp(-(air_.ray.y*a+air_.lost.y*b+air_.ozone.y*c)),std::exp(-(air_.ray.z*a+air_.lost.z*b+air_.ozone.z*c))};
 }
 
@@ -96,7 +110,7 @@ Daylight::Three Daylight::sky(double mu) {
 Daylight::Light Daylight::at(const CloudAir::Block& air, bool airy, float3 white, double mu) {
     const float dusk=float(std::clamp((mu+.02)/.07,0.,1.)), low=dusk*dusk*(3-2*dusk);
     if (!airy) return {white*low,float3{}};
-    if (std::memcmp(&air.size,&air_.size,sizeof(float4)*4) || air.ozone.x!=air_.ozone.x || air.ozone.y!=air_.ozone.y) { air_=air; sheet_.clear(); mu_=9; }
+    if (std::memcmp(&air.size,&air_.size,sizeof(float4)*4) || air.ozone.x!=air_.ozone.x || air.ozone.y!=air_.ozone.y) { air_=air; sheet_.clear(); columns(); mu_=9; }
     if (std::fabs(mu-mu_)>.002) { mu_=mu; sun_=through(air_.size.x+1,mu); dome_=sky(mu); }
     const double pi=planet::kPi;
     const double night=1-std::clamp((mu+.14)/.16,0.,1.), stars=night*night*(3-2*night)/pi;

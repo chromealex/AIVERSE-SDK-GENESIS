@@ -46,6 +46,8 @@ public:
     void survey(bool on) { survey_=on; }
     /// What the water about the eye is like; the sea itself is told by its own model.
     void murk(const Murk& m) { murk_=m.whole(); }
+    /// The line of the water stands on the glass: the eye opens halfway for the dark half of the picture, white() is for that half alone.
+    void split(bool on) { split_=on; }
     /// The light of the lamp from surface to surface; off for comparison.
     void bounce(bool on) { bounce_=on; }
     const Lamp& lamp() const { return lantern_; }
@@ -151,7 +153,9 @@ public:
         v.pixels=f.height/(2*double(lens.wide[1])); shed(dev,v.bed>-1.2 && high>0 ? 0 : phone_ ? 60e6 : 160e6,30);         // over dry land nobody waits for them
         if (v.bed<-1.2 && high<kNearSea*std::min(1.,-v.bed/40+.1)) { load(v,high<150); v.sst=surfaceC(planet::normalize(f.eye)); }
         // An eye that has come up gets used to the day again; at the skin of the water its lower half looks on through the same white (Waterline.h).
-        if (!sea_.under() || !sea_.shown()) { if (planet::length(white_)>0) white_=white_+(Vec{1,1,1}-white_)*(1-std::exp(-f.dt/.45)); air_=-1; above_=true; return; }
+        if (!sea_.under() || !sea_.shown()) { if (split_ && sea_.shown()) { const Vec half=root(wants(planet::dot(planet::normalize(f.eye),toBody(f)),0)); if (planet::length(white_)<=0) white_={1,1,1}; white_=instant_ ? half : white_+(half-white_)*(1-std::exp(-f.dt/.45)); }
+            else if (planet::length(white_)>0) white_=white_+(Vec{1,1,1}-white_)*(1-std::exp(-f.dt/.45));
+            air_=-1; above_=true; return; }
         if (!was) { life_.enter(); if (above_ && !instant_ && high>-1.5) { air_=0; entered_=f.eye; } }
         above_=false;
         shown_=true;
@@ -213,6 +217,8 @@ public:
     // For whoever is drawn in this light after it (Vents.h): Sea::optics() with lampOn, dayAt, lit, seen and the block U3 of kBlock.
     std::string optics() const { const auto n=std::to_string(sea_.textures()); return sea_.optics()+kBlock+"uniform sampler2D tex"+n+";\n#define SKIN tex"+n+"\n"+kLit; }
     int textures() const { return sea_.textures()+1; }
+    /// The block U3 for a vertex shader of whoever is drawn after it: lClip, lUnit and the rest, see kBlock.
+    static const char* words() { return kBlock; }
     void bind(gfx::Device& dev, const Frame& f) const { sea_.bind(dev,f); dev.setTexture(sea_.textures(),rays_); dev.setUniforms(3,&u_,sizeof(u_)); }
     /// The lamp (metres from the eye, body axes; w its light), where it aims (w: 1 in the dark), how far one sees.
     float4 lampAt() const { return u_.lamp; }
@@ -258,7 +264,7 @@ private:
     Sea& sea_; bool phone_; Silt silt_; SiltPass siltPass_; Solids near_; Vec nearAt_{}; double nearAge_=1e9; bool instant_=false, normals_=false, shown_=false, close_=false, above_=false;
     SeaLife life_;
     int body_=-1, sstWidth_=0;
-    double coldC_=-19, middleC_=15, airC_=15, surface_=15, bedM_=0, air_=-1, sight_=60, dark_=0, lamp_=0, ahead_=5, pale_=1, rayShare_=0, share_=0; bool survey_=false, bounce_=true;
+    double coldC_=-19, middleC_=15, airC_=15, surface_=15, bedM_=0, air_=-1, sight_=60, dark_=0, lamp_=0, ahead_=5, pale_=1, rayShare_=0, share_=0; bool survey_=false, bounce_=true, split_=false;
     std::vector<float> sst_;
     std::map<std::string,Model> models_;
     std::set<std::string> asked_; double now_=0, visit_=0;
@@ -301,17 +307,23 @@ private:
         for (int c=0;c<3;++c) { const auto v=f.toSceneAxis(body[c]); turn.at(0,c)=v.x; turn.at(1,c)=v.y; turn.at(2,c)=v.z; }
         const auto m=clip*turn; std::copy(m.m,m.m+16,to);
     }
-    void light(const Frame& f, const Lens& lens, const SeaLife::View& v) {
-        const Vec up=planet::normalize(f.eye), sun=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z), kd=sea_.lossDown(), lost=sea_.lossAlong();
-        const double z=sea_.litDepth(), mu=planet::dot(up,sun), high=std::pow(std::clamp(mu,.06,1.),1.15), day=life::smooth(-.06,.1,mu);
-        const double r=(.92*high+.08)*day*std::exp(-kd.x*z), g=(.88*high+.08)*day*std::exp(-kd.y*z), b=(.80*high+.08)*day*std::exp(-kd.z*z), left=std::max(g,b*.8);
-        dark_=1-life::smooth(-5.7,-3.6,std::log10(std::max(left,1e-12)));
-        bedM_=-v.bed; sight_=std::clamp(4.6/std::min({lost.x,lost.y,lost.z}),14.,130.)*life::mix(1,.5,dark_);
+    static Vec toBody(const Frame& f) { return f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z); }
+    static Vec root(Vec v) { return {std::sqrt(v.x),std::sqrt(v.y),std::sqrt(v.z)}; }
+    // The gain an eye calls white with, under a star so high and so much water; left: the light that is there.
+    Vec wants(double mu, double z, double* light=nullptr) const {
+        const Vec kd=sea_.lossDown(); const double high=std::pow(std::clamp(mu,.06,1.),1.15), day=life::smooth(-.06,.1,mu);
+        const double r=(.92*high+.08)*day*std::exp(-kd.x*z), g=(.88*high+.08)*day*std::exp(-kd.y*z), b=(.80*high+.08)*day*std::exp(-kd.z*z), left=std::max(g,b*.8); if (light) *light=left;
         // The eye opens as far as it can, and calls white the light it lives in. It cannot keep up with the depth: at 200 m (.2 % of the light) the picture has a fifth of its brightness, from 1000 m on none.
         const double open=std::exp(-std::pow(z/140,1.2))*1.4*(1+.25*life::smooth(0,40,z))/std::pow(std::max(left,1e-4),.93), e=1e-9;
         // The light of the night is blue: with it brown silt looks grey-green, so there the eye is set warmer; and little of that light gets through muddy water.
         const double thick=life::smooth(16,4,murk_.sight)*(1-day), dim=life::mix(1,.3,thick), warm=thick*(1-day)*(1-day)*(1-day);
-        const Vec want{dim*life::mix(1,1.4,warm)*open*std::clamp(std::pow((b+e)/(r+e),.75),1.,6.),dim*open,dim*life::mix(1,.7,warm)*open*std::clamp(std::pow((g+e)/(b+e),.72),.96,3.)*life::mix(1,.86,life::smooth(8,90,z))};
+        return {dim*life::mix(1,1.4,warm)*open*std::clamp(std::pow((b+e)/(r+e),.75),1.,6.),dim*open,dim*life::mix(1,.7,warm)*open*std::clamp(std::pow((g+e)/(b+e),.72),.96,3.)*life::mix(1,.86,life::smooth(8,90,z))};
+    }
+    void light(const Frame& f, const Lens& lens, const SeaLife::View& v) {
+        const Vec up=planet::normalize(f.eye), kd=sea_.lossDown(), lost=sea_.lossAlong(); double left=0;
+        const double z=sea_.litDepth(), mu=planet::dot(up,toBody(f)); const Vec want=wants(mu,z,&left);
+        dark_=1-life::smooth(-5.7,-3.6,std::log10(std::max(left,1e-12)));
+        bedM_=-v.bed; sight_=std::clamp(4.6/std::min({lost.x,lost.y,lost.z}),14.,130.)*life::mix(1,.5,dark_);
         const double k=instant_ ? 1 : 1-std::exp(-f.dt/.45);
         if (planet::length(white_)<=0) white_=instant_ ? want : Vec{1,1,1};
         white_=white_+(want-white_)*k;
@@ -422,7 +434,8 @@ void main(){ int id=int(lUnit.w+.5)+gl_InstanceID; ivec2 at=ivec2((id&255)*3,id>
   vShare=fract(iC.w)/.49-1.; float half_=lBody.x, L=lBody.y, m=lBody.z, A=floor(iC.w)*.01*lBody.w, ph=iB.w, time=lUnit.z, f=max(s16(aB.z,aB.w),0.); int k=int(aC.w+.5);
   vec3 p=vec3(s16(aA.x,aA.y),s16(aA.z,aA.w),s16(aB.x,aB.y))*half_*lForm.xyz, n=normalize(vec3(s8(aC.x),s8(aC.y),s8(aC.z))/lForm.xyz), sway=vec3(0.); vRest=p*iA.w; vOwn=n; vFore=iB.xyz; vUp=iC.xyz; vT=vec2(aD.x+aD.y*256.,aD.z+aD.w*256.)/65535.; vAo=1.; float s=clamp(.5-p.x/L,0.,1.3);
   // The body moves as its kind does. 1 fish: a wave from side to side that grows to the tail; 2 whales: up and down; 3 ray: wings; 4 jellyfish: the bell;
-  // 5 turtle: flippers; 6 what stands in the current; 7 octopus; 8 legs; 9 squid. k: which part of the body, f: how far along it.
+  // 5 turtle: flippers; 6 what stands in the current; 7 octopus; 8 legs; 9 squid;
+  // 10 to 16 as src/Swimming.h: four wings, waves along side fins, a corkscrew, a row of pumps, hops on long legs, a glider with its bladder, rowing plates. k: which part of the body, f: how far along it.
   if(m==1.){ float a=L*A*(.012+.135*s*s), w=ph-s*5.6; p.z+=a*sin(w); n.x-=n.z*(a/L)*5.6*cos(w); if(k==1){ p.z+=sign(p.z)*f*L*.03*sin(ph*.6+p.x*9.); p.y+=f*L*.02*sin(ph*.6); } }
   else if(m==2.){ float a=L*A*(.004+.085*s*s*s), w=ph-s*3.; p.y+=a*sin(w); n.x-=n.y*(a/L)*3.*cos(w); if(k==1) p.y+=f*L*.035*sin(ph*.5+.7); }
   else if(m==3.){ if(k==1){ float g=pow(f,.75), w=ph-s*1.6-g*1.1; p.y+=L*A*.21*g*sin(w); float sl=L*A*.21*.75*sin(w)/(half_*max(pow(f,.17),.35)); n.z-=n.y*sl*sign(p.z); p.z*=1.-.06*g*(1.+sin(w)); } }
@@ -431,6 +444,13 @@ void main(){ int id=int(lUnit.w+.5)+gl_InstanceID; ivec2 at=ivec2((id&255)*3,id>
   else if(m==7.){ float c=.5+.5*sin(ph); if(k==2){ p.xz*=1.-.30*A*f*c; p.y-=f*L*.05*c; p.xz+=f*f*L*.02*vec2(sin(ph*.7+p.y*20.),cos(ph*.6+p.y*18.)); } if(k==1) p.y+=f*L*.14*sin(ph*2.); }
   else if(m==8.){ if(k==2){ float w=ph+p.x/L*26.+(p.z>0.?3.14:0.); p.x+=f*L*.05*sin(w); p.y+=f*L*.02*max(cos(w),0.); } }
   else if(m==9.){ if(k==2) p.yz+=f*f*L*.018*vec2(sin(ph-f*7.+p.z*3.),cos(ph*.9-f*6.+p.y*3.)); if(k==1) p.y+=f*L*.012*sin(ph*3.+p.x/L*40.); }
+  else if(m==10.){ if(k==1){ float w=ph-(p.x<0.?2.4:0.), c=.5-(vT.x-.02)/.56; p.y+=f*L*A*(.17*sin(w)+.075*c*sqrt(max(1.-f*f*f,0.))*cos(w)); n.z-=n.y*sign(p.z)*.5*A*sin(w); } p.y-=L*A*.006*(sin(ph)+sin(ph-2.4)); }      // the wing turns its edge into the stroke; the hind pair follows by three eighths of a beat
+  else if(m==11.){ if(k==1){ float w=ph-s*15.708; p.y+=f*L*A*.055*sin(w); n.x+=n.y*f*A*.055*15.708*cos(w); } }
+  else if(m==12.){ float g=smoothstep(-.02,.22,s)*.05*A, w=ph-s*12.566, t=-.125*ph; p.yz=mat2(cos(t),sin(t),-sin(t),cos(t))*p.yz; n.yz=mat2(cos(t),sin(t),-sin(t),cos(t))*n.yz; p.yz+=L*g*vec2(cos(w),sin(w)); n.x-=g*12.566*(n.y*sin(w)-n.z*cos(w)); }      // the bend runs round, the body itself rolls slowly the other way
+  else if(m==13.){ float u=fract(ph/6.2832), g=u<.35?0.:(u-.35)/.65, h=u<.35?-.05*sin(u/.35*3.1416):.60*g*(1.-g), x=u<.35?1.1*(.175-u):mix(-.1925,.1925,smoothstep(0.,1.,g)); if(k==2){ p.x+=f*L*A*x; p.y+=L*A*(u<.35?h*(1.-f):h+f*.05*sin(g*3.1416)); } else p.y+=L*A*h; }      // a foot on the bed stays there while the body goes over it
+  else if(m==14.){ if(k==5) p.yz*=1.-.20*A*f*(.5+.5*sin(ph-s*6.2832)); float b=ph*.125-s*4.; p.y+=L*.025*sin(b); p.z+=L*.03*cos(b*1.); }
+  else if(m==15.){ float c=cos(ph); if(k==2) p+=n*f*L*A*.028*(-c); if(k==1) p.y+=f*f*L*A*.035*c; }
+  else if(m==16.){ if(k==10) p+=n*L*A*.010*(.5+.5*sin(ph-s*18.85)); if(k==2) p.yz+=f*f*L*.03*vec2(sin(ph*.125+f*3.),cos(ph*.125+f*2.)); }
   vec3 F=iB.xyz, U=iC.xyz, R=cross(F,U), q=(F*(p.x+sway.x)+U*(p.y+sway.y)+R*(p.z+sway.z))*iA.w;
   if(m==6.){ float g=f*f*half_*iA.w*A; q+=lFlow.xyz*g*(.55+lFlow.w*sin(time*.9+ph)+.18*sin(time*2.3+ph*3.+f*4.)); q+=cross(lFlow.xyz,U)*g*.25*sin(time*1.3+ph*2.+f*5.); }
   // Rays of fins and feelers thinner than a pixel would break into dots: nothing is drawn thinner than one.
@@ -448,13 +468,14 @@ vec3 lampOn(vec3 p,out vec3 l){ l=lLamp.xyz-p; float r=length(l); l/=max(r,1e-3)
   // What comes nearer than the camera is set for: film gives in softly, it neither burns out nor turns red.
   float full=lLamp.w/(1.+r*r*lTint.w), x=full*c.g*way.g/LAMP_SET; vec3 k=c*way/max(c.g*way.g,1e-9); k=min(k,k*1.05/(k+.05)); return c.g*full*(2.4/(x+1.4))*(k*way.g/way)*(smoothstep(.58,.95,dot(-l,lAim.xyz))*.98+.02); }
 vec3 dayAt(vec3 p){ return daylight(uA.w,uSun.w)*exp(-uKd.rgb*max(uKd.w-dot(p,uUp.xyz),0.)); }
+float lNet=1.;        // how much of the net of light reaches it: less through a body, none under a roof
 void lit(vec3 alb,vec3 N,vec3 p,float ao,float gloss,out vec3 day,out vec3 lamp){
   vec3 up=uUp.xyz, S=sunUnder(up), V=normalize(-p), E=dayAt(p), l, I=lampOn(p,l);
 #ifdef LAMP_MAP
   if(lLamp.w>0.) I*=lampShade(p,N,l,fract(ign()+kMore.x));
 #endif
   float z=max(uKd.w-dot(p,up),0.), nl=max(dot(N,S),0.)/max(dot(up,S),.35), hemi=.5+.5*dot(N,up), foot=length(p)*uB.w, k=1.;
-  float beam=.78*exp(-z*.018)*smoothstep(.02,.3,uSun.w); if(z<60.&&uSun.w>.02) k=mix(1.,seaCaustic(seaQ(p+S*(z/max(dot(S,up),.35))),z,foot),smoothstep(0.,.4,z)*exp(-z*.05)*smoothstep(.6,.15,foot)*smoothstep(.02,.2,uSun.w));
+  float beam=.78*exp(-z*.018)*smoothstep(.02,.3,uSun.w); if(lNet>0.&&z<60.&&uSun.w>.02) k=mix(1.,seaCaustic(seaQ(p+S*(z/max(dot(S,up),.35))),z,foot),lNet*smoothstep(0.,.4,z)*exp(-z*.05)*smoothstep(.6,.15,foot)*smoothstep(.02,.2,uSun.w));
   day=alb*E*(beam*nl*k+(1.-beam*.85)*mix(.16,1.,hemi)*ao+beam*.10*(1.-hemi)*ao)*.3183; lamp=alb*I*max(dot(N,l),0.)*mix(.6,1.,ao)*.3183;
   if(gloss>0.){ vec3 H=normalize(V+S); float f=pow(1.-max(dot(N,V),0.),4.); day+=gloss*E*.35*(beam*k*pow(max(dot(N,H),0.),36.)*.5*step(0.,dot(N,S))+f*hemi*.06); lamp+=gloss*I*pow(max(dot(N,normalize(V+l)),0.),42.)*.15; } }
 // What reaches the eye.
@@ -477,6 +498,7 @@ void main(){ if(abs(vShare)<.99){ float n=fract(ign()+fract(lUnit.z*37.17)); if(
   vec4 s=texture(SKIN,vT); vec3 a=s.rgb*s.rgb; if(lMain.w>0.) a=lMain.rgb*a.r+lSecond.rgb*a.g+vec3(a.b);
   a=mix(a,vec3(dot(a,vec3(.2,.6,.2))),.75*smoothstep(0.,14.,uKd.w)*smoothstep(200.,90.,uKd.w)*smoothstep(.3,.9,1.-a.b/max(a.g,1e-4)));      // yellow in blue light is a dull olive, not a green lamp
   a.b=min(a.b,a.g*3.5+.03);                                                                       // the blue of a skin is no blue lamp either
+  if(vK==10.){ float h=vRest.x/max(lBody.y,1e-3)*2.4+lUnit.z*.55; vec3 c=.5+.5*cos(6.2832*(h+vec3(0.,.33,.67))); a=mix(a,c*c*.85+.05,.35+.65*pow(.5+.5*sin(vT.x*330.),2.)); }      // plates finer than the light is long split it: the colours run as they row, and there are none in the dark
   vec3 N=normalize(vN), V=normalize(-vP), d, l, d2=vec3(0.), l2=vec3(0.); if(dot(N,V)<0.&&vK!=8.) N=-N; float thin=vDeep>0.?(1.-texture(RELIEF,vT).a)/.7:0.; N=relief(N); float bare=1.; if(lHide.x>0.&&(vK<3.||vK==6.)) bare=close(a,N);
   if(vK==8.){      // the eye of a computed body: the picture holds the colour of its iris and shows whether its pupil is a slit
     vec3 iris=textureLod(SKIN,vec2(.78,.84),2.).rgb, slit=textureLod(SKIN,vec2(.7557,.84),2.).rgb; vec3 p=vec3((vT-vec2(.72,.84))/vec2(.085,-.17),0.), F=N, S, U; for(int i=0;i<4;i++){ S=normalize(vFore-F*dot(vFore,F)); U=normalize(vUp-F*dot(vUp,F)-S*dot(vUp,S)); F=normalize(N-S*p.x-U*p.y); } mat3 E=mat3(S,U,F); vec3 Vn=V*E; p.z=sqrt(max(1.-dot(p.xy,p.xy),1e-4));
@@ -490,7 +512,7 @@ void main(){ if(abs(vShare)<.99){ float n=fract(ign()+fract(lUnit.z*37.17)); if(
   // The camera is set for the bed or a hull; silver and white skin before it would burn out to a flat shape. The whole body is taken back by how
   // pale it is, not each bright spot, so light and shade stay on it. What is red down there is a dark red: it is black to all who live there.
   { vec3 w=textureLod(SKIN,vT,5.).rgb; w*=w; float pale=lMain.w>0.?dot(lMain.rgb,vec3(.3,.5,.2)):dot(w,vec3(.3,.5,.2)), ruddy=smoothstep(.35,.85,1.-max(a.g,a.b)/max(a.r,1e-3))*smoothstep(150.,500.,uKd.w)*smoothstep(.30,.12,pale), r2=dot(lLamp.xyz-vP,lLamp.xyz-vP);
-    vec3 L=normalize(lLamp.xyz-vP); float sits=lBody.z==0.||lBody.z==6.||lBody.z==8.?1.:0., mir=(1.-sits)*min(1.,s.a*1.25)*smoothstep(.14,.42,dot(a,vec3(.3,.4,.3))), h=max(dot(N,normalize(V+L)),0.);
+    vec3 L=normalize(lLamp.xyz-vP); float sits=lBody.z==0.||lBody.z==6.||lBody.z==8.||lBody.z==13.?1.:0., mir=(1.-sits)*min(1.,s.a*1.25)*smoothstep(.14,.42,dot(a,vec3(.3,.4,.3))), h=max(dot(N,normalize(V+L)),0.);
     l*=mix(1.,.10+.75*pow(h,7.),mir);                                                                  // silver throws the lamp back only where it faces it: the belly and the back stay dark
     l*=mix(mix(.62,.8,smoothstep(1.,20.,r2))/(1.+3.6*pale),1.35/(1.+.6*pale),sits)*mix(1.,.38,ruddy);      // what sits on the rock is seen beside the rock, in one light with it
     float g=dot(l,vec3(.35,.45,.2)); l=mix(l,vec3(g)*vec3(1.25,.92,.85),ruddy*.22); }

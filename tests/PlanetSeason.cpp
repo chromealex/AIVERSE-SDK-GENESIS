@@ -1,5 +1,6 @@
 // The time of the year on planets (examples/planet/Season.h). planet_season [the Earth's year, unpacked]
 #include "../examples/planet/Season.h"
+#include "../examples/planet/Herbs.h"
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -22,6 +23,21 @@ int main(int argc, char** argv) {
     const auto up=[&](double lat, double high=0) { return s.here(direction(lat,20),high); };
     const double winter=up(58).snow, south=up(-58).snow; check(winter>.6,"snow in winter",winter); check(south<.1,"summer in the south",south); check(up(0).snow<.01,"equator"); check(up(0,7000).snow>.9,"a mountain at the equator",up(0,7000).snow);
     check(s.at(model,110),"model"); check(up(58).snow<.1,"summer",up(58).snow); check(up(-58).snow>.6,"winter in the south",up(-58).snow);
+    // A planet whose climate the model has by latitude. Its coldest place is a mountain top, and once that stood for the pole: snow lay in spring on 45 degrees
+    // of a mild planet, in a wood of hot lands. One warmth for all now: what the thermometer says, where snow lies, who grows there.
+    { double env[14]{1057,113294,104,14,914,539,716,834,661,0,210,24,640,20}; const auto velora=[&](double meanC) { env[3]=meanC; auto y=YearOf::of(21,meanC-67,meanC+19,834,113294,1.057,190,false,false,false); y.bands=Bands::of(env); return y; };
+      for (const double mean:{2.,14.,23.}) { const auto y=velora(mean); check(y.bands.known,"the climate by latitude"); double all=0, part=0;
+        for (int i=0;i<Bands::kBands;++i) { const double lat=-85+10*i, area=std::cos(lat*kPi/180); all+=y.bands.year(lat).mean*area; part+=area; } check(std::fabs(all/part-mean)<2,"the bands give the planet's own mean",all/part-mean);
+        for (int ls=0;ls<360;ls+=15) { check(s.at(y,ls),"the year goes"); for (int lat=-80;lat<=80;lat+=5) for (const double high:{0.,900.,3000.}) {
+            const Vec d=direction(lat,127); const double t=s.warmth(d,high), snow=s.here(d,high).snow; check(std::fabs(t-y.bands.at(d,high,ls))<1e-6,"one warmth"); check(t<4 || snow<.02,"no snow where it is warm",t); check(t>-9 || snow>.9,"snow where it is cold",t); } } }
+      const auto y=velora(23); check(s.at(y,200),"spring in the south"); const Vec d=direction(-44.8,126.9); check(s.here(d,300).snow<.01 && s.warmth(d,300)>8 && s.warmth(d,300)<20,"a mild spring on 45 degrees",s.warmth(d,300));
+      const Vec noon=direction(8,126.9), night=direction(8,-53.1); const double by=y.bands.hour(d,noon,0,false), dark=y.bands.hour(d,night,0,false); check(by>1.5 && dark<-1.5,"day and night",by); check(y.bands.hour(d,noon,1,false)<by*.5 && y.bands.hour(d,noon,0,true)<by*.2,"clouds and the sea even them out");
+      check(!Bands::of(std::span<const double>(env,13)).known,"too few numbers"); env[1]=600; check(!Bands::of(env).known,"no air, no bands"); }
+    { double env[14]{1000,101325,210,15,1000,500,700,900,400,1,0,2400,100,0}; const auto b=Bands::of(env); check(b.known && b.locked,"a locked planet"); check(b.at({1,0,0},0,0)>b.at({0,1,0},0,0)+10 && b.at({0,1,0},0,0)>b.at({-1,0,0},0,0),"warm under its star, cold behind"); check(b.hour({1,0,0},{1,0,0},0,false)==0,"its day has no hours"); }
+    // Plants: the herbarium counts by the year's mean; nothing of the hot lands where a month freezes.
+    { Wood w; const WoodKind palm{.model="gen:x:plant:0",.from=13,.full=16,.yearly=true}, birch{.model="gen:x:plant:1",.from=1,.full=4,.fade=18,.to=21,.yearly=true}, cocos{.model="cocos",.from=20,.full=25}; const auto at=[](double warm, double year, double cold) { return Climate{warm,1,-1,year,cold}; };
+      check(w.share(palm,at(27,9,-6))==0 && w.share(birch,at(27,9,-6))>.9,"a hot summer makes no hot land"); check(w.share(palm,at(30,24,19))>.9 && w.share(birch,at(30,24,19))==0,"the hot land has its own"); check(w.share(cocos,at(30,15,-4))==0 && w.share(cocos,at(30,24,18))>.9,"no palms in a frost");
+      check(w.share(cocos,Climate{30,1})>.9 && w.share(palm,Climate{27,1})>.9,"where the year is not known the warm month decides"); }
     // Mars: frost down to the middle latitudes at the end of winter, back at the pole in summer.
     const auto mars=YearOf::of(25.19,-120,0,0,600,.38,687,false,false,true); check(mars.kind==YearOf::Mars && s.at(mars,350),"Mars");
     const auto frost=[&](double lat) { return 1-s.map[cell(lat,20)*4]/255.; }; check(frost(80)>.95,"the northern cap",frost(80)); check(frost(20)<.05,"no frost in the tropics",frost(20));

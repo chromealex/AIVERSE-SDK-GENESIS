@@ -232,6 +232,8 @@ public:
     };
     /// False: a march is half way, the caller keeps its shot and its block as they are until it is whole.
     bool begins() const { return row_==0; }
+    /// Its first line alone, seen by nobody: the first drawing of so long a program holds the page for seconds, however short it is.
+    template<class Bind> void warm(gfx::Device& dev, const Noise& noise, Shot s, Bind&& bind) { s.strips=std::max(2,s.height); s.reset=true; draw(dev,noise,s,bind); row_=0; whole_=false; calm_=0; }
     /// The view the picture of color() was marched in: behind the present one when the march takes several frames.
     struct View { float lens[4]; float4 x, y, z; float clip[4]; float4 more; };        // more: uFoot, uJit, steps, soft
     const View& shown() const { return past_; }
