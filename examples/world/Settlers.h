@@ -26,7 +26,7 @@ public:
         customs_=Customs::of(town_.folk,town_.ways,town_.dayHours,town_.locked); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year); laid_=housed_=false; roofs_.clear(); floor_=0; smoked_=-1e9; if (other) shown_.clear(); ++changes;
         if (abodes) { abodes->worn=town_.worn; abodes->set(body_,radius_,town_.land,town_.build,{town_.homes},town_.year); }
     }
-    void clear() { body_=-1; shown_.clear(); if (bustle) { bustle->haul=nullptr; bustle->reeks.clear(); } if (abodes) abodes->set(-1,1,{},{},{}); ++changes; }
+    void clear() { body_=-1; shown_.clear(); if (bustle) { bustle->haul=nullptr; bustle->reeks.clear(); bustle->held.clear(); } if (abodes) abodes->set(-1,1,{},{},{}); ++changes; }
     int body() const { return body_; }
     const Township& town() const { return town_; }
     const Dwellers& life() const { return life_; }
@@ -48,7 +48,7 @@ public:
         if (!housed_ && abodes && abodes->ready()>=1) houses();
         seconds_+=dt; for (double left=std::min(dt,.2);left>1e-6;left-=.05) { const double t=std::min(left,.05); if (laid_) { haul_.step(t,life_.awake(sky_.hour,sky_.day),life_.open()); std::vector<Point> carts; for (const auto& w:haul_.all()) if (w.out>.3 && !w.level && w.lift<1) carts.push_back({w.x,w.z}); life_.yield(std::move(carts)); } life_.step(place(now.eye),t,sky_,prey,dry); }
         if (seconds_-smoked_>1.5) { smoked_=seconds_; if (abodes) abodes->awake=lamps(); if (bustle) { bustle->reeks=reeks(town_.plan,town_.era,town_.ways,town_.folk,customs_,sky_,town_.year); for (auto& r:bustle->reeks) if (const auto it=roofs_.find(r.id);r.lift>1.5 && it!=roofs_.end()) { r.x=it->second[0]; r.z=it->second[1]; r.lift=it->second[2]; } bustle->wind={now.wind*.9,now.wind*.4}; } }
-        if (away(body_,now.eye)<kNear) shown_=life_.beasts(up_,x_,y_,radius_,look,stride,laid_ ? &haul_ : nullptr); if (const double h=ground.height(planet::normalize(now.eye)); std::isfinite(h)) ground_=h; heard(now,dt); return shown_;
+        if (away(body_,now.eye)<kNear) shown_=life_.beasts(up_,x_,y_,radius_,look,stride,laid_ ? &haul_ : nullptr); if (bustle) bustle->held=away(body_,now.eye)<160 ? life_.held(place(now.eye)) : std::vector<Dwellers::Held>{}; if (const double h=ground.height(planet::normalize(now.eye)); std::isfinite(h)) ground_=h; heard(now,dt); return shown_;
     }
     /// What is heard of it. Blows, spades, words and knocks begin at a moment; fire, wheels and many voices go on: loudness as one metre from one of them would be 1.
     enum Sort { Hammer, Tool, Spade, Word, Knock, Hum };

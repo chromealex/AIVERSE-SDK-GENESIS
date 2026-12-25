@@ -15,7 +15,7 @@ constexpr Any as(Stuff s) { return {std::uint8_t(s)}; }
 constexpr double kPi=planet::kPi;
 
 /// Baskets: on the back of a tame beast. Rod: a metre along x, stretched to a thread, a leg, a mast. Mast: the arm over the road, its thread points at y 0. Mouth: of a burrow, its way out along x.
-enum Part { kRim, kHoop, kBody, kLeg, kFoot, kBaskets, kPod, kRod, kArm, kGlider, kCapsule, kMouth, kSled, kHull, kSail, kCargo, kParts };
+enum Part { kRim, kHoop, kBody, kLeg, kFoot, kBaskets, kPod, kRod, kArm, kGlider, kCapsule, kMouth, kSled, kHull, kSail, kCargo, kJar, kPack, kSheaf, kParts };      // from kJar on: what people bear; a metre is a metre, they come in the size of who bears them
 constexpr double kRimR=1.18;        // of the wheel
 
 /// Colours of what a craft makes: shares of light given back, linear.
@@ -103,8 +103,18 @@ inline Mesh hull(const Hues& h) {
 /// A leaf that stands on the hull and catches the wind: along x, its foot at 0.
 inline Mesh sail(const Hues& h) { Mesh m; m.lit(1,0,.1,.3); const auto at=[](double u, double v) { const double w=1.15*std::pow(std::sin(kPi*std::clamp(.06+.9*v,0.,1.)),.8); return V{.15-.55*v*v+w*(u-.38),.42*std::sin(kPi*u)*std::sin(kPi*std::min(v*.9+.08,1.)),.35+3.0*v}; }; m.sheet(14,18,at,h.woven,as(kWing)); V p{.12,0,-.05}; for (int i=0;i<=14;++i) { const V q=at(.38,i/14.); m.pipe(p,q,.045-.0022*i,h.trim,as(kShell),7); p=q; } for (int k=1;k<7;++k) { V a=at(0,k/7.); for (int i=1;i<=6;++i) { const V b=at(i/6.,k/7.+.05*std::sin(kPi*i/6)); m.pipe(a,b,.014,h.trim,as(kCord),4); a=b; } } return m; }
 
+/// A jar with a neck and two ears, in the hands: the middle of it at 0.
+inline Mesh jar(const Hues& h) { Mesh m; m.lit(1,0,.35,.5); const std::size_t from=m.points.size(); m.turned({0,0,-.17},{0,0,1},{{0,0},{.075,.0},{.135,.07},{.16,.15},{.145,.23},{.085,.29},{.062,.33},{.085,.365},{.07,.365},{.05,.33},{0,.30}},18,h.shell*1.3,as(kShell)); m.uneven(from,.006,.09,3); for (int s:{-1,1}) { V p{0,s*.12,.09}; for (int i=1;i<=6;++i) { const double a=kPi*i/6.; const V q{0,s*(.12+.075*std::sin(a)-.045*i/6.),.09+.07*i/6.}; m.pipe(p,q,.013,h.trim,as(kShell),6); p=q; } } ring(m,.15,.012,.008,h.trim,kShell,24); return m; }
+/// A tall basket on the back, its straps before: x forward, the wall that lies on the back at 0.
+inline Mesh pack(const Hues& h) {
+    Mesh m; m.lit(1,0,.3,.6); const std::size_t from=m.points.size(); m.turned({-.17,0,-.26},{0,0,1},{{0,0},{.10,.0},{.125,.10},{.15,.30},{.165,.46},{.15,.46},{.13,.40},{0,.38}},14,h.woven,as(kWoven)); m.uneven(from,.008,.07,9);
+    for (int i=0;i<6;++i) { const double a=2.4*i, r=.075*std::sqrt(i/6.+.1); egg(m,{-.17+r*std::cos(a),r*std::sin(a),.17+.02*(i%3)},{.07,.055,.05},(i%2 ? h.trim : Colour{.40,.30,.16,.1})*(.7+.08*i),kLoad,9,6,.7); } for (int s:{-1,1}) { V p{-.03,s*.10,.18}; for (const V q:{V{.06,s*.098,.205},V{.15,s*.092,.15},V{.185,s*.095,.04},V{.14,s*.13,-.06},V{.0,s*.13,-.12}}) { m.pipe(p,q,.011,Colour{.15,.085,.04,.2},as(kCord),5); p=q; } } return m;
+}
+/// Poles and long stems over the shoulder, bound twice: along x.
+inline Mesh sheaf(const Hues& h) { Mesh m; m.lit(1,0,.3,.5); for (int i=0;i<9;++i) { const double a=2.4*i, r=.018*std::sqrt(double(i)), o=.22*(hamlet::dice(5,unsigned(i))-.5), y=r*std::cos(a), z=r*std::sin(a); m.pipe({-.95+o,y*1.5,z*1.5-.03},{.75+o,y,z},.015+.007*hamlet::dice(6,unsigned(i)),Colour{.26,.17,.09,.1}*(.7+.7*hamlet::dice(7,unsigned(i))),as(kCord),6); } for (double x:{-.45,.35}) { m.turned({x,0,0},{1,0,0},{{.055,-.02},{.068,-.01},{.068,.01},{.055,.02}},10,h.cord,as(kCord)); } return m; }
+
 inline Mesh make(Part p, nation::Craft craft, bool strong) {
-    const auto h=hues(craft); switch (p) { case kRim: return rim(h); case kHoop: return hoop(h,strong); case kBody: return body(h); case kLeg: return leg(h); case kFoot: return foot(h); case kBaskets: return baskets(h); case kPod: return pod(h,strong); case kRod: return rod(h); case kArm: return arm(h); case kGlider: return glider(h,strong); case kCapsule: return capsule(h); case kMouth: return mouth(h); case kSled: return sled(h,strong); case kHull: return hull(h); case kSail: return sail(h); default: return cargo(h); }
+    const auto h=hues(craft); switch (p) { case kRim: return rim(h); case kHoop: return hoop(h,strong); case kBody: return body(h); case kLeg: return leg(h); case kFoot: return foot(h); case kBaskets: return baskets(h); case kPod: return pod(h,strong); case kRod: return rod(h); case kArm: return arm(h); case kGlider: return glider(h,strong); case kCapsule: return capsule(h); case kMouth: return mouth(h); case kSled: return sled(h,strong); case kHull: return hull(h); case kSail: return sail(h); case kJar: return jar(h); case kPack: return pack(h); case kSheaf: return sheaf(h); default: return cargo(h); }
 }
 
 } // namespace genesis::world::wain
