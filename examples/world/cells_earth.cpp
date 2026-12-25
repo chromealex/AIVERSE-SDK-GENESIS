@@ -29,8 +29,9 @@ constexpr Spot kSpots[]{
 const Spot* find(const char* id) { for (const auto& s:kSpots) if (!std::strcmp(s.id,id)) return &s; return nullptr; }
 
 Site site(const Spot& k) {
-    Site s; auto& p=s.place; p.warmC=k.warm; p.groundC=k.under; p.seasonC=k.season; p.dayC=k.day; p.windMps=k.wind; p.stormMps=k.storm; p.rainMm=k.rain; p.clear=k.clear; p.airPa=k.hPa*100; p.airDense=p.airPa/287/(273.15+k.warm); p.sunK=8*k.clear*1.6; p.soilM=k.soil; p.rock=k.rock; p.quake=k.quake; p.beasts=k.beasts; p.column=p.airPa/p.gravity/10; p.trees=k.trees ? .6 : 0; p.grow=k.trees ? 1 : k.plants ? .4 : 0;
-    auto& t=s.time; t.hand=1; t.patience=23; t.stay=k.stay; t.spare=.3; t.indoor=.2; t.people=k.stay>2 ? 120 : 30; t.foodHours=.9*shelter::kHours/(s.body.watts*shelter::kYear/1e6); t.fuelHours=k.fuel; t.haulKm=k.stay<1 ? .4 : .8;
+    Site s; auto& p=s.place; p.warmC=k.warm; p.groundC=k.under; p.seasonC=k.season; p.dayC=k.day; p.windMps=k.wind; p.stormMps=k.storm; p.rainMm=k.rain; p.clear=k.clear; p.airPa=k.hPa*100; p.airDense=p.airPa/287/(273.15+k.warm); p.sunK=8*k.clear*1.6; p.soilM=k.soil; p.rock=k.rock; p.quake=k.quake; p.beasts=k.beasts; p.column=p.airPa/p.gravity/10; p.trees=k.trees ? .6 : 0; p.grow=(k.trees ? 1 : k.plants ? .4 : 0)*std::clamp((k.rain-120)/480,.02,1.);
+    auto& t=s.time; t.hand=1; t.patience=23; t.stay=k.stay; t.spare=.3; t.indoor=.2; t.people=k.stay>2 ? 120 : 30; t.foodHours=.9*shelter::kHours/(s.body.watts*shelter::kYear/1e6); t.fuelHours=k.fuel; t.haulKm=k.stay<1 ? .4 : .8; if (k.wool && k.stay<1) t.carryHours=.7;      // one herder leads three pack animals with 120 kg each at a walk: an estimate
+   
     s.people=8; cells::Hands h; h.fire=true; h.trees=k.trees; h.plants=k.plants; h.ice=k.ice; h.stone=k.rock>.02; h.wool=k.wool; s.soil=k.ground; s.have=cells::stuffs(h,s.body.heightM/4.5,t.fuelHours,k.ground,k.rain);
     return s;
 }
@@ -58,7 +59,7 @@ Block known(const Spot& k, const Site& s) {
 int main(int argc, char** argv) {
     if (argc<2 || !std::strcmp(argv[1],"list")) { for (const auto& k:kSpots) std::printf("%-11s %s\n",k.id,k.where); return 0; }
     const Spot* k=find(argv[1]); if (!k || argc<3) return 2; const Site s=site(*k); const bool told=!std::strcmp(argv[2],"known"); Block b; cells::Verdict v; int tried=0;
-    if (told) { b=known(*k,s); v=cells::judge(s,b); } else { const int trials=argc>3 ? std::atoi(argv[3]) : 9000; const auto r=cells::live(s,cells::ground(s,22,12,k->soil>8 ? 11 : 6),std::uint64_t(std::atoi(argv[2])),trials,trials/3); b=r.block; v=r.verdict; tried=r.tried; }
+    if (told) { b=known(*k,s); v=cells::judge(s,b); } else { const int trials=argc>3 ? std::atoi(argv[3]) : 9000; const auto r=cells::tidy(s,cells::live(s,cells::ground(s,22,12,k->soil>8 ? 11 : 6),std::uint64_t(std::atoi(argv[2])),trials,trials/3)); b=r.block; v=r.verdict; tried=r.tried; }
     std::printf("{\"place\":\"%s\",\"where\":\"%s\",\"known\":\"%s\",\"seed\":\"%s\",\"nx\":%d,\"ny\":%d,\"nz\":%d,\"ground\":%d,\"c\":%.4f,\"tried\":%d,\"net\":%.0f,\"gives\":%.0f,\"cost\":%.0f,\"build\":%.0f,\"waits\":%.4f,\"dug\":%.1f,\"laid\":%.1f,\"kg\":%.0f,\"sleepers\":%.1f,\"night\":%.1f,\"noon\":%.1f,\"lux\":%.0f,\"head\":%.2f,\"over\":%.2f,\"worst\":%.2f,\"loose\":%.0f,\"need\":[",k->id,k->where,k->known,argv[2],b.nx,b.ny,b.nz,b.ground,b.c,tried,v.net,v.gives,v.cost,v.build,v.waits,v.dug,v.laid,v.kg,v.sleepers,v.nightC,v.noonC,v.lux,v.headM,v.over,v.worst,v.loose);
     for (int i=0;i<cells::kNeeds;++i) std::printf("%s%.0f",i ? "," : "",v.need[std::size_t(i)]); std::printf("],\"kinds\":["); for (std::size_t i=0;i<s.have.size();++i) std::printf("%s[%d,%.3f,%d]",i ? "," : "",int(s.have[i].kind),s.have[i].fill,int(s.have[i].tight)); std::printf("],\"s\":["); for (int i=0;i<b.size();++i) std::printf("%s%d",i ? "," : "",int(b.s[std::size_t(i)])); std::printf("]}\n");
 }
