@@ -8,6 +8,7 @@
 #include "../planet/Graded.h"
 #include "../planet/Heights.h"
 #include "../planet/SeaTint.h"
+#include "../planet/Turbid.h"
 #include "../planet/Iceberg.h"
 #include "../planet/IsleLand.h"
 #include "../planet/Imagine.h"
@@ -344,6 +345,8 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     static bool lake[W*W], open[W*W]; static float fathoms[W*W]; const planet::Heights* lakes=std::isfinite(sea) && std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr;
     const double far=lakes && lakes->spacing(t.side(R)/N)<=0 ? 400 : 0;      // tiles too wide for the measured heights stand on the map of the globe: there the outline alone counts
     for (int j=0;j<W;++j) for (int i=0;i<W;++i) { const int k=j*W+i; double level=0; if ((lake[k]=lakes && lakes->lake(t.at(double(i-1)/N,double(j-1)/N),heights[k]-far,level,&open[k]))) { fathoms[k]=float(level-heights[k]); heights[k]=level; } else fathoms[k]=-1e9f; }
+    // How thick with silt a lake of the Earth is from place to place: chosen, nobody has measured it so finely. Where its depth is not known it is taken for that of the most, four metres.
+    if (lakes) for (int k=0;k<W*W;++k) if (lake[k]) { const Vec d=t.at(double(k%W-1)/N,double(k/W-1)/N); cover[k].murk=std::uint8_t(std::lround(255*planet::Turbid::at({d*R,far>0 ? 4. : double(fathoms[k]),0,.45,0,0,t.side(R)/N}))); }
     // The bed of a lake of the Earth is what the heights have under its level (planet/Heights.h: measured in few, assumed in most). Its banks count from the water beside them.
     if (lakes) for (int j=0;j<W;++j) for (int i=0;i<W;++i) {
         const int k=j*W+i; if (far>0) { fathoms[k]=-1e9f; continue; } if (lake[k]) continue;
@@ -397,6 +400,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
         return w;
     };
     { const auto w=waters || tint ? waterAt(N/2,N/2) : planet::WaterLook{}; const float all[7]{w.known ? 1.f : 0.f,w.color[0],w.color[1],w.color[2],w.thick,w.silt,w.algae}; std::copy(all,all+7,o.water); }
+    const auto stirred=[&](int i, int j) { const int k=at(i,j); return planet::Turbid::stir(ups[k]*R,-heights[k],t.side(R)/N); };      // the measured mean of some kilometres, made uneven
     const auto brim=[&](int k) { return sunken[k] ? heights[k]-std::max(shore,5.) : sea; };
     bool seen=false; for (int j=0;j<=N && !seen;++j) for (int i=0;i<=N;++i) seen|=cover[at(i,j)].seen>0;
     const auto byte=[&](float v) { return std::uint8_t(std::lround((v/most*.5f+.5f)*254)); };
@@ -412,14 +416,14 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
         if (lake[at(i,j)] && c.shoal) {       // running water (planet/Rivers.h): how clearly its bed is seen stands for sand, its colour for the ground's, where it breaks for rock, the way it runs for the slope
             const Vec up=ups[at(i,j)], e=planet::normalize(std::fabs(up.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},up)), way=e*((c.flow[0]-128)/127.)+planet::cross(up,e)*((c.flow[1]-128)/127.), a=planet::normalize(across-up*planet::dot(across,up));
             const auto turned=[](double v) { return std::uint8_t(std::lround(127+127*std::clamp(v,-1.,1.))); };
-            f[0]=turned(planet::dot(way,a)); f[1]=turned(planet::dot(way,planet::cross(up,a))); f[2]=0; if (heights[at(i,j)]>0) f[3]=255; q[0]=c.shoal; q[2]=std::uint8_t(160+c.froth*95/255); q[1]=q[3]=c.lake; l[3]=0;
-        } else if (lake[at(i,j)]) { f[2]=0; if (heights[at(i,j)]>0) f[3]=255; q[0]=0; q[2]=open[at(i,j)] ? 160 : 0; q[1]=q[3]=255; l[0]=20; l[1]=40; l[2]=47; l[3]=0; if (waters) if (const auto w=waterAt(i,j); w.known) for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(std::sqrt(w.color[std::size_t(m)])*255)); }
+            f[0]=turned(planet::dot(way,a)); f[1]=turned(planet::dot(way,planet::cross(up,a))); f[2]=c.murk; if (heights[at(i,j)]>0) f[3]=255; q[0]=c.shoal; q[2]=std::uint8_t(160+c.froth*95/255); q[1]=q[3]=c.lake; l[3]=0;
+        } else if (lake[at(i,j)]) { f[2]=c.murk; if (heights[at(i,j)]>0) f[3]=255; q[0]=0; q[2]=open[at(i,j)] ? 160 : 0; q[1]=q[3]=255; l[0]=20; l[1]=40; l[2]=47; l[3]=0; if (waters) if (const auto w=waterAt(i,j); w.known) for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(std::sqrt(w.color[std::size_t(m)])*255)); }
         else if (tint && heights[at(i,j)]<0) {
-            const auto w=waterAt(i,j); const double e=std::clamp(-heights[at(i,j)]/1.5,0.,1.)*std::clamp(w.thick*3.,0.,1.); for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(l[m]+(std::sqrt(w.color[std::size_t(m)])*255-l[m])*e));
+            auto w=waterAt(i,j); w.thick=std::min(1.f,w.thick*float(stirred(i,j))); const double e=std::clamp(-heights[at(i,j)]/1.5,0.,1.)*std::clamp(w.thick*3.,0.,1.); for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(l[m]+(std::sqrt(w.color[std::size_t(m)])*255-l[m])*e));
             for (const int m:{0,2,3}) q[m]=std::uint8_t(q[m]*(1-w.thick)); const int left=255-q[0]-q[1]-q[2]-q[3], own=int(w.thick*255); if (left>own) q[0]=std::uint8_t(q[0]+left-own);      // what is left over says how thick the water stands (Ground.h, marks)
         }
         else if (waters && c.silt && heights[at(i,j)]<0) {      // thick water hides its bed: the engine takes its colour from here (SeaHost::murk). At the very edge the bed stays what it is
-            if (const auto w=waterAt(i,j); w.known) { const double e=std::clamp(-heights[at(i,j)]/1.5,0.,1.)*std::clamp(c.silt/90.,0.,1.); for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(l[m]+(std::sqrt(w.color[std::size_t(m)])*255-l[m])*e)); }
+            if (const auto w=waterAt(i,j); w.known) { const double thick=std::min(255.,c.silt*stirred(i,j)), e=std::clamp(-heights[at(i,j)]/1.5,0.,1.)*std::clamp(thick/90.,0.,1.); const int left=255-q[0]-q[1]-q[2]-q[3], more=std::min(int(q[0]),int(left*(thick/c.silt-1))); if (left>0) q[0]=std::uint8_t(q[0]-more); for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(l[m]+(std::sqrt(w.color[std::size_t(m)])*255-l[m])*e)); }
         }
         else if (c.lake && !lakes) { q[1]=std::max(q[1],c.lake); q[3]=std::uint8_t(c.lake+q[3]*(255-c.lake)/255); }      // the water's edge between two texels
         std::copy(f,f+4,o.form+4*k); std::copy(l,l+4,o.look+4*k); std::copy(q,q+4,o.kind+4*k);
@@ -436,7 +440,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
         return k;
     };
     int n=0;
-    for (int j=0;j<=M;++j) for (int i=0;i<=M;++i) { o.deep[n]=lakes ? fathoms[at(i*step,j*step)] : cover[at(i*step,j*step)].deep; o.knots[n++]=knot(i,j,0); }
+    for (int j=0;j<=M;++j) for (int i=0;i<=M;++i) { o.deep[n]=lakes ? fathoms[at(i*step,j*step)] : cover[at(i*step,j*step)].deep; o.murk[n]=cover[at(i*step,j*step)].murk; o.knots[n++]=knot(i,j,0); }
     // While finer tiles are on their way a tile stands beside one several levels wider, whose facets pass metres over or under its rough ground.
     const double skirt=std::max((high-low)*(folded ? .06 : .25),t.side(R)*(folded ? .012 : .06));
     for (int i=0;i<=M;++i) o.knots[n++]=knot(i,0,skirt);

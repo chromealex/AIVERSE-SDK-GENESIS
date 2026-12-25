@@ -2095,7 +2095,17 @@ public:
     /// Over the shoals of a sea to the knee the waves keep the silt of the bed afloat (planet/Shoals.h): grey-green, one sees some ten metres. Assumed, as the bed is; nothing grows there, so no threads and leaves.
     /// Of a river among gravel: clear enough to see over it to the other side of a pool, green with what the mountains grind.
     /// A deep lake has let that sink: blue, and one sees four times as far. deep: metres of water there.
-    static WaterAt brown(double deep) { const double k=planet_smooth((deep-4)/12); return {6.5+19.5*k,{float(.020-.008*k),float(.046-.012*k),float(.040+.012*k)},.25-.17*k,0,.05*(1-k)}; }
+    /// murk: silt in it at the eye, 0..1 (planet/Turbid.h); it takes the sight to half a metre and the colour to that of clay.
+    static WaterAt brown(double deep, double murk) {
+        const double k=planet_smooth((deep-4)/12), m=1-std::exp(-3*murk); const auto to=[&](double a, double b) { return float(a+(b-a)*m); };
+        return {planet::Turbid::sight(6.5+19.5*k,murk),{to(.020-.008*k,.115),to(.046-.012*k,.092),to(.040+.012*k,.052)},double(to(.25-.17*k,1)),0,.05*(1-k)*(1-m)};
+    }
+    /// That silt round the eye. It follows the way of the eye, and finer tiles that come lead over to theirs in a second.
+    double murkHere(int body, Vec up, double dt) {
+        double now=ground.murk(body,up); if (now<0) return murk_<0 ? 0 : murk_; if (rain && rain->host()==body) now=std::min(1.,now*(1+.9*rain->soaked.wet));
+        if (murk_<0 || murkOf_!=body) murk_=now; else { const double off=now-murk_; if (std::fabs(off)>.004) dirty=true; murk_=std::fabs(off)>.004 ? murk_+off*std::min(1.,3*dt) : now; } murkOf_=body; return murk_;
+    }
+    double murk_=-1; int murkOf_=-1;
     static WaterAt stirred() { return {11,{.034f,.052f,.050f},.35,0,0}; }
     planet::WaterRound<WaterAt> water_; int waterOf_=-1; Vec waterBy_{};
     Frame inFrame(double dt, int w, int h) const { Frame f; f.camera=camera; f.width=w; f.height=h; f.seconds=seconds; f.dt=float(dt); return f; }
@@ -2718,7 +2728,9 @@ public:
             Frame& f=v.frame; f.body=int(i); f.eye=ax.in(to[i]);
             f.turn[0]=ax.in(scene.x); f.turn[1]=ax.in(scene.y); f.turn[2]=ax.in(scene.z);
             f.unit=unit; f.radius=b.radius; f.altitude=int(i)==near ? (b.look==Body::Giant ? over : altitude) : d-b.radius; f.pixels=px; f.camera=camera; f.width=w; f.height=h; f.seconds=seconds; f.julianDay=jd; f.dt=float(dt);
-            if (int(i)==near && b.look!=Body::Giant && altitude<3000) { f.water=int(i)==ground.wading && extra[i].id!="earth" ? brown(dive.on() ? -dive.bed() : 0) : waterHere(int(i),normalize(f.eye),dt); if (extra[i].knee>0 && f.water.sight<=0) f.water=stirred(); if (int(i)==ground.wading && f.water.sight<=0) f.water=brown(dive.on() ? -dive.bed() : 0); if (undersea && int(i)==seaOf) undersea->murk(f.water.sight>0 ? Murk{f.water.sight,f.water.silt,f.water.algae,f.water.peat} : Murk{}); }
+            if (int(i)==near && b.look!=Body::Giant && altitude<3000) { const Vec up=normalize(f.eye); if (int(i)!=ground.wading) murk_=-1; f.water=int(i)==ground.wading && extra[i].id!="earth" ? brown(dive.on() ? -dive.bed() : 0,murkHere(int(i),up,dt)) : waterHere(int(i),up,dt);
+                if (int(i)!=ground.wading && f.water.sight>0 && dive.on()) { const double much=planet::Turbid::stir(up*b.radius,-dive.bed(),1); f.water.sight=std::clamp(45*std::pow(f.water.sight/45,much),.6,45.); }      // the measured mean of the place, uneven as the picture from above has it (Worker.cpp)
+                if (extra[i].knee>0 && f.water.sight<=0) f.water=stirred(); if (int(i)==ground.wading && f.water.sight<=0) f.water=brown(dive.on() ? -dive.bed() : 0,murkHere(int(i),up,dt)); if (undersea && int(i)==seaOf) undersea->murk(f.water.sight>0 ? Murk{f.water.sight,f.water.silt,f.water.algae,f.water.peat} : Murk{}); }
             const int lamp=sunOf(int(i)); const auto& shine=space.bodies[std::size_t(lamp)].light;
             const Vec light=space.from(int(i),lamp,jd); const double far=std::max(length(light),1.0);
             f.sun=int(i)==lamp ? float3{0,1,0} : toScene(starward(int(i),lamp)); f.torch=torch;

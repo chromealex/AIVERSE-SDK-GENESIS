@@ -40,7 +40,7 @@ vec3 cragWay(ivec3 c) { uint h=freshHash(c); return vec3(uvec3(h,h>>10,h>>20)&10
 inline constexpr const char* kFreshGlsl=R"(
 #if defined(WET)&&!defined(VOID)
 // Of a lake at the foot of hills and of a slow river alike: red goes first, and the silt of the mountains gives back a little green.
-const vec3 kFreshLost=vec3(0.46,0.17,0.23),kFreshOwn=vec3(0.013,0.034,0.031),kFreshDeep=vec3(0.006,0.021,0.034);      // the last where the silt has sunk, in a deep lake
+const vec3 kFreshLost=vec3(0.46,0.17,0.23),kFreshOwn=vec3(0.013,0.034,0.031),kFreshDeep=vec3(0.006,0.021,0.034),kFreshSilt=vec3(0.115,0.092,0.052);      // silt: of water as brown as in a flood; the last where the silt has sunk, in a deep lake
 #if !defined(ICE_LEAN)||defined(NEAR)
 // at: from the lattice of 64 m, axes of the body; way: metres a second there; swift: 0 still .. 1; px: metres of a pixel. xyz: the slope, still with its part along the upright; w: noise for the foam.
 // lost: the square of the slopes too fine to be drawn.
@@ -108,6 +108,11 @@ inline constexpr const char* kFreshMain=R"(
             // Beside the bank a texel of the water and one of the land are mixed: there it is as deep as the edge is far.
             deep=-1.1*log(clamp((bedSeen*255.0-1.0)/254.0,0.0025,1.0))*smoothstep(0.5,0.70,lake); skin=smoothstep(0.0,0.05,deep);
             own=mix(kFreshOwn,kFreshDeep,smoothstep(3.0,6.0,deep)*(1.0-swift));
+            // Silt takes every colour alike and gives back its own: one place shows its stones, the next one is opaque. After rain there is more of it.
+#ifndef ICE_LEAN
+            murk=min(murk*(1.0+0.9*aFall.y),1.0);
+#endif
+            vec3 lose=mix(kFreshLost,vec3(0.36,0.33,0.40),smoothstep(0.0,0.35,murk))*exp(2.3*murk); own=mix(own,kFreshSilt,1.0-exp(-3.0*murk));
             float down=sqrt(1.0-(1.0-nw*nw)*0.565),in_=sqrt(1.0-(1.0-min(over*over,1.0))*0.565); vec3 bed=body,sun=v_sun*max(over,0.0)*shade;
 #ifdef NEAR
             if(deep<5.0) {
@@ -119,9 +124,9 @@ inline constexpr const char* kFreshMain=R"(
 #endif
             }
 #endif
-            vec3 left=exp(-kFreshLost*deep/down),far=exp(-kFreshLost*deep/max(in_,0.7));
+            vec3 left=exp(-lose*deep/down),far=exp(-lose*deep/max(in_,0.7));
             body=bed*left*(sun*far+v_sky*sqrt(far))+own*(1.0-left*far)*lit;
-        } else body*=lit;
+        } else body=mix(body,kFreshSilt,0.8*(1.0-exp(-2.0*murk)))*lit;
         // The sky where the wave throws the look, and low over the far bank the land itself.
         vec3 to=reflect(-v,wave); float rise=dot(to,up); to=normalize(to-up*min(rise,0.0)*1.8+up*0.02);
         // The bank is of one tone everywhere: what the pictures of a tile say of the land around ends with the tile, and a straight line stood on the water there.

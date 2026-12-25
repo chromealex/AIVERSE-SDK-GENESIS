@@ -15,6 +15,7 @@
 // Lengths are metres. No renderer here.
 #include "Ground.h"
 #include "Rivers.h"
+#include "Turbid.h"
 #include <functional>
 #include <unordered_map>
 #include <vector>
@@ -101,6 +102,7 @@ public:
             if (deep>0) {
                 c.lake=std::uint8_t(std::max(128.,std::ceil(share*255))); c.sand=c.rock=c.snow=c.grass=c.trees=c.ice=c.lava=c.soil=0; c.wet=255; c.shoal=std::uint8_t(std::clamp(254*std::exp(-deep/1.1),0.,254.)+1);
                 const Vec east=normalize(std::fabs(d.y)>.9999 ? Vec{0,0,1} : cross({0,1,0},d)), north=cross(d,east); c.flow[0]=std::uint8_t(std::lround(128+127*o.fast*dot(o.along,east))); c.flow[1]=std::uint8_t(std::lround(128+127*o.fast*dot(o.along,north))); c.froth=std::uint8_t(60*o.fast);
+                c.murk=std::uint8_t(std::lround(255*Turbid::at({p,deep,o.fast,o.kind==Badlands ? .75 : .45,0,seed_,step})));
             } else c.lake=std::uint8_t(std::min(127.,share*255));
         }
     }
