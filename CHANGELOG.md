@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: where a card is behind and the picture gets smaller, the maps of shadows, the needles close by and the relief of the ground now get as much simpler ([docs/world-viewer.md](docs/world-viewer.md#слабая-видеокарта)). In the woods the shadows alone were half of a picture and kept their full size, so fewer pixels hardly helped there. A picture in full is drawn as before. `view.thrift(3)`, the ground without materials, is gone: it turned snow brown.
 - Site: the bead of the height slider taken by its edge stays under the finger; the camera used to leap by as much as the finger was off its middle.
 - World viewer: the glossy leaf of a creature of Nox has veins (`Hide.h`).
 - The film about the Universe on a phone: Saturn is made ready in time. Uranus and Neptune took most of the minute before it, the film stood with «Загружаю данные…» and in the end could leave all three out; now a phone looks at the clouds of these two once and paints faster where it can (`FEWER` in `universe.js`, `Tempo::ample()`). In the clouds the picture of them is new at least every fourth frame, softer, where it was every sixteenth (`Giant::cut()`); the squares they need are painted before the face of the planet. And an iPhone that makes too few pictures draws fewer points: Safari calls no frame while its card is busy, so the wait was never seen (`Tempo.h`, `world_tempo`, also for the 30 Hz of its battery saver).

@@ -73,8 +73,8 @@ public:
     double ample() const { return ample_; }
     /// Up to where it is looked for: far only while such work is being done, for what is easy says little about it.
     void ample(double most) { most_=std::clamp(most,1.,8.); }
-    /// How much cheaper the ground of a computer is drawn (Macro::thrift, 0..3). It goes down together with the pixels, not in steps of its own: every change is seen a little, and the first of these saves next to nothing alone. The third is
-    /// never taken: without the materials rock turns into plain ground and snow into brown earth before one's eyes.
+    /// How much cheaper the ground of a computer is drawn (Macro::thrift, 0..2). It goes down together with the pixels, not in steps of its own: every change is seen a little, and the first of these saves next to nothing alone. There is no
+    /// third without the materials: rock turned into plain ground and snow into brown earth before one's eyes.
     int thrift() const { return slow_ || held_>0 || rest_ ? 0 : std::min(step_,2); }
     /// Nothing moves: the few frames before the scene falls asleep are drawn in full, however long they take.
     void rest(bool on) { if (on || rest_) { count_=late_=row_=0; sum_=long_=0; } rest_=on; }
