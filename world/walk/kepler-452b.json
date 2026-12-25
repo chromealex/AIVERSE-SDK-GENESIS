@@ -1,4 +1,0 @@
-{"body": "kepler-452b", "lat": 24.17, "lon": -138.428, "distance": 6, "tilt": 81, "heading": 140, "hour": 9.2, "without": ["stones"], "herds": [
- {"file": "kepler-452b.grazer", "count": 5, "east": 3.3, "north": -2.4, "heading": 235, "spread": 5, "young": 0.2},
- {"file": "kepler-452b.grazer", "count": 6, "east": 6.3, "north": -16.9, "heading": 220, "spread": 8, "young": 0.25},
- {"file": "kepler-452b.predator", "count": 2, "east": 24.6, "north": -18.5, "heading": 240, "spread": 5, "young": 0, "grazes": false}]}
