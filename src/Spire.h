@@ -48,8 +48,8 @@ struct Spire { No no=No::None; std::array<Level,kLevels+1> at{}; Fabric stuff=Fa
 
 namespace detail {
 struct Stuff { Fabric f; double press, pull, dense, stiff, hours, least, lasts; };
-/// Hours for a kilogram brought there and worked, 1e18: they do not have it.
-inline double price(const Site& s, Fabric f) { const auto& t=s.time; const double h=t.price[std::size_t(f)]; if (!(h<kNone)) return 1e18; return h*1.4+2*t.haulKm*1000/(s.body.walkMps*3600*std::max(s.body.loadKg,1.))*(f==Fabric::Earth ? .15 : f==Fabric::Cast ? .3 : f==Fabric::Grown ? .1 : 1)/std::sqrt(std::max(t.speed,1.)); }
+/// Hours for a kilogram brought there and worked, 1e18: they do not have it. Nothing is free: a price of 0 was never told (means::People leaves them so, dwellPrices() of examples/world/DwellSite.h fills them).
+inline double price(const Site& s, Fabric f) { const auto& t=s.time; const double h=t.price[std::size_t(f)]; if (!(h<kNone) || h<=0) return 1e18; return h*1.4+2*t.haulKm*1000/(s.body.walkMps*3600*std::max(s.body.loadKg,1.))*(f==Fabric::Earth ? .15 : f==Fabric::Cast ? .3 : f==Fabric::Grown ? .1 : 1)/std::sqrt(std::max(t.speed,1.)); }
 /// What may stand up high by itself. Poles are bound to each other and give at the bindings: half their strength.
 inline std::vector<Stuff> have(const Site& s) { std::vector<Stuff> o; const double wet=nation::Ground::ramp(100,900,s.place.rainMm); for (Fabric f:{Fabric::Pole,Fabric::Earth,Fabric::Stone,Fabric::Ice,Fabric::Cast,Fabric::Grown,Fabric::Iron,Fabric::Carbon}) { const double h=price(s,f); if (h>=1e17) continue; if (f==Fabric::Ice && s.place.warmC+s.place.seasonC>-2) continue; const auto& m=shelter::matter(int(f)); const double bound=f==Fabric::Pole ? .5 : 1, sure=m.pull<m.press*.1 ? 3 : 2;
         o.push_back({f,m.press*bound/sure,m.pull*bound/sure,m.dense,fabric::kPhysics[std::size_t(shelter::kKind[std::size_t(f)])].stiff*1e9*bound,h,m.least,m.dry+(m.wet-m.dry)*wet}); } return o; }
