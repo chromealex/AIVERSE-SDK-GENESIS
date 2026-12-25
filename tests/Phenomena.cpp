@@ -28,9 +28,9 @@ void tell(const People& p, const ph::Tale& t) {
 int main(int argc, char** argv) {
     const auto all=peoples(); int bad=0; const auto need=[&](bool ok, const char* who, const char* what) { if (!ok) { ++bad; std::printf("FAILED %s: %s\n",who,what); } }; std::vector<ph::Tale> tales;
     for (const auto& p:all) {
-        const auto s=live(p.home,-10000,7000); const double up=upYear(s); auto t=ph::unfold(p.home,s,p.seed,up+100); if (argc>1) { if (!std::strcmp(argv[1],p.name) || !std::strcmp(argv[1],"all")) { std::printf("%s: off the planet %.0f\n",p.name,up); tell(p,t); } continue; }
+        const auto home=ph::with(p.home,p.seed); const auto s=live(home,-10000,9000); const double up=upYear(s); auto t=ph::unfold(home,s,p.seed,up+100); if (argc>1) { if (!std::strcmp(argv[1],p.name) || !std::strcmp(argv[1],"all")) { std::printf("%s: off the planet %.0f\n",p.name,up); tell(p,t); } continue; }
         need(!t.turns.empty(),p.name,"nothing leads their force"); if (t.turns.empty()) return 1;
-        const auto twice=ph::unfold(p.home,s,p.seed,up+100); need(twice.turns.size()==t.turns.size() && twice.turns.back().net.cost==t.turns.back().net.cost,p.name,"not the same twice");
+        const auto twice=ph::unfold(home,s,p.seed,up+100); need(twice.turns.size()==t.turns.size() && twice.turns.back().net.cost==t.turns.back().net.cost,p.name,"not the same twice");
         const auto when=[&](int turn) { for (const auto& m:t.met) if (int(m.turn)==turn) return m.year; return -1e9; };
         for (const auto& q:t.turns) {
             need(q.net.no==No::None && q.net.cost>0 && std::isfinite(q.net.cost) && q.net.eff>0 && q.net.eff<1 && q.net.lineLoss>=0 && q.net.lineLoss<1,p.name,"numbers"); need(q.net.id()>=100 && q.net.id()<1000,p.name,"number of a net"); need(!ph::told(q.net,true).empty() && !ph::told(q.net,false).empty(),p.name,"no words for it");

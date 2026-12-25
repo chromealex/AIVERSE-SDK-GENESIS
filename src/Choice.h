@@ -41,8 +41,8 @@ struct Folk { double kg=65, lives=70, grown=16, foodW=110, patience=23, saves=.3
 /// What may be dug beyond the home. Leave out worlds that are lived on or are to be.
 struct Rock { std::string name; double kg=0, radiusM=0, liftJkg=0; bool icy=false, giant=false; };
 /// A way to have force that somebody else thought up (Home::sources). option: for one useful watt; its use is not read, live() knows what a watt is worth to them. id: 1..1023, the same
-/// for the same thing in every year. mostW: how much of it the whole planet has.
-struct Source { weigh::Option option; Place place=Place::Ground; double mostW=0; };
+/// for the same thing in every year. mostW: how much of it the whole planet has. stock: those with the same number, 1..15, live off one river or one wind: what one takes, the others lack; 0: its own.
+struct Source { weigh::Option option; Place place=Place::Ground; double mostW=0; int stock=0; };
 using Sources=std::function<std::vector<Source>(const weigh::Purse&)>;
 struct Home { nation::Ground ground; Folk folk; starswarm::Sun sun; double au=1, land=.5; std::vector<Rock> bodies; double starsLy=5; double ironWork=-1, lightWork=-1; Sources sources{}; double pace=.019; };       // land: share of the planet that is dry; starsLy: to the next star; ironWork, lightWork: years of bare hands for a kilogram out of its own ground, 0: no ore of it, -1: not told, then as Weigh.h has it (ores() fills them); sources: asked every five years with what they have and know; when given, its answers stand on land and at sea instead of all of Form x Stuff; pace: how fast practice teaches, set once on Earth so that it is off its planet about when it really was: .019 with our own list, .015 with phenomena::sources, whose first machines are cheaper
 
@@ -56,7 +56,7 @@ struct Thing {
     Kind kind=Kind::Power; std::uint8_t form=0; Stuff stuff=Stuff::Earth; Place place=Place::Ground; No no=No::None;
     double cost=0, gives=0, most=0, lasts=30, pays=0;      // cost: work for a unit (a watt, one fed, one housed; the whole of a way up); gives: work a year for a unit; most: units there can be; pays: share of its cost it gives back in a year
     double toll=0, prize=0; std::array<std::int8_t,kSkills> asks{};       // toll: work to learn what it asks; prize: what it is then worth to them within their patience
-    std::uint16_t own=0; double keep=0;      // own: id of a Source, 0: one of ours; keep: work a year to keep a unit
+    std::uint16_t own=0; std::uint8_t stock=0; double keep=0;      // own: id of a Source, 0: one of ours; stock: see Source; keep: work a year to keep a unit
     int key() const { return own ? 1<<12|own : ((int(kind)*16+form)*8+int(stuff))*4+int(place); }
 };
 struct Weighed { int key=0; No no=No::None; double pays=0; };
@@ -228,14 +228,16 @@ inline Story live(const Home& home, double from=-10000, double to=9000, const Se
         // Everything that can be thought of. A thing of space serves those who live there, or sends its force home while the planet can still shed the heat.
         all.clear(); if (home.sources) {
             weigh::Purse have; have.year=year; have.people=atHome; have.watts=x; have.spare=std::max(h-.9,0.); have.hand=h; have.patience=folk.patience; have.jouleWork=watt/kYearS; have.skill=n.skill; for (int i=0;i<kStuffs;++i) { Thing t; t.stuff=Stuff(i); made(n,t); if (t.no==No::None) have.kg[std::size_t(i)]=n.kgWork(t.stuff); }
-            for (const auto& q:home.sources(have)) { const auto& a=q.option; if (a.id<1 || a.id>1023 || q.place>=Place::Orbit) continue; Thing t; t.own=std::uint16_t(a.id); t.place=q.place; t.no=a.no; t.asks=a.asks; t.lasts=a.lasts; t.keep=a.keep; t.most=q.mostW; t.cost=a.cost+a.joule*have.jouleWork; for (std::size_t i=0;i<std::size_t(kStuffs);++i) t.cost+=a.kg[i]*have.kg[i];
+            for (const auto& q:home.sources(have)) { const auto& a=q.option; if (a.id<1 || a.id>1023 || q.place>=Place::Orbit) continue; Thing t; t.own=std::uint16_t(a.id); t.stock=std::uint8_t(q.stock>0 && q.stock<16 ? q.stock : 0); t.place=q.place; t.no=a.no; t.asks=a.asks; t.lasts=a.lasts; t.keep=a.keep; t.most=q.mostW; t.cost=a.cost+a.joule*have.jouleWork; for (std::size_t i=0;i<std::size_t(kStuffs);++i) t.cost+=a.kg[i]*have.kg[i];
                 for (int i=0;i<kSkills;++i) if (a.asks[std::size_t(i)]>n.level(Skill(i)) && t.no==No::None) t.no=No::Learn; if (t.cost<=0 && t.no<=No::Way) t.cost=1e-9; o.names.emplace(t.key(),std::array<std::string,2>{a.ru,a.en}); all.push_back(t); } }
         for (int f=0;f<kForms;++f) for (int s=0;s<kStuffs;++s) for (int p=home.sources ? int(Place::Orbit) : 0;p<kPlaces;++p) all.push_back(power(n,Form(f),Stuff(s),Place(p)));
         for (int c=0;c<kCares;++c) for (int p=0;p<2;++p) all.push_back(feed(n,Care(c),Place(p))); if (n.rise<0) for (int r=0;r<kRises;++r) for (int s=0;s<kStuffs;++s) all.push_back(rise(n,Rise(r),Stuff(s)));
         int could=0; double had[1<<13]; for (double& v:had) v=0; for (const auto& p:n.power) had[p.first.key()]+=p.second; for (const auto& f:n.food) had[f.first.key()]+=f.second;
-        double byForm[kForms]{}; for (const auto& p:n.power) if (p.first.place<Place::Orbit) (p.first.own ? had[0] : byForm[p.first.form])+=p.first.own ? 0 : p.second; const auto used=[&](const Thing& t) -> double& { return t.own ? had[t.key()] : byForm[t.form]; }; double outPays=0, outWorth=0;
+        double byForm[kForms]{}; for (const auto& p:n.power) if (p.first.place<Place::Orbit) (p.first.own ? had[0] : byForm[p.first.form])+=p.first.own ? 0 : p.second; const auto used=[&](const Thing& t) -> double& { return t.own ? had[t.key()] : byForm[t.form]; };
+        double taken[16]{}; for (const auto& p:n.power) if (p.first.stock) { double all_=p.first.most; for (const auto& t:all) if (t.own==p.first.own && t.no<=No::Learn) all_=t.most; taken[p.first.stock]+=p.second/std::max(all_,1e-9); }      // share of each river, wind and sun that is taken
+        const auto left=[&](const Thing& t) { return t.stock ? (1-taken[t.stock])*t.most : t.most-used(t); }; double outPays=0, outWorth=0;
         for (auto& t:all) {
-            if (t.kind==Kind::Power) { const bool out=t.place>=Place::Orbit; t.gives=out ? std::max(wattAway,homeW<most*.8 ? watt*.4 : 0.) : watt; if (!out && t.no<=No::Learn && (homeW>=most || used(t)>=t.most*.98)) t.no=No::Full; if (t.place==Place::Orbit && t.no==No::None && (orbitW>=t.most || (starred && t.pays<star.pays*.5))) t.no=No::Full; }
+            if (t.kind==Kind::Power) { const bool out=t.place>=Place::Orbit; t.gives=out ? std::max(wattAway,homeW<most*.8 ? watt*.4 : 0.) : watt; if (!out && t.no<=No::Learn && (homeW>=most || left(t)<=t.most*.02)) t.no=No::Full; if (t.place==Place::Orbit && t.no==No::None && (orbitW>=t.most || (starred && t.pays<star.pays*.5))) t.no=No::Full; }
             else if (t.kind==Kind::Food) { t.gives=one*tight; if (t.form==0 || (t.no<=No::Learn && had[t.key()]>=t.most*.98)) t.no=No::Full; }
             if (t.kind!=Kind::Rise) t.pays=t.no<=No::Way && t.cost>0 ? (t.gives-t.keep)/t.cost-1/(3*t.lasts) : 0; ++o.weighed; ++o.refused[std::size_t(t.no)]; could+=t.no==No::None;
             for (int i=0;i<kSkills;++i) if (t.asks[std::size_t(i)]>n.skill[std::size_t(i)]) t.toll+=std::max(lore(t.asks[std::size_t(i)])-n.learnt[std::size_t(i)],0.);
@@ -271,7 +273,7 @@ inline Story live(const Home& home, double from=-10000, double to=9000, const Se
         if (n.rise<0) { const Thing* up=nullptr; for (const auto& t:all) if (t.kind==Kind::Rise && t.no==No::None && t.prize>0 && t.cost<full/dt*hopes*.5 && (!up || t.cost<up->cost)) up=&t; if (up) { n.rise=up->form; n.riseOf=up->stuff; purse=std::max(0.,purse-up->cost*.3); note(*up,false); } }
         // Building: the best first, each by no more than so much a year, until the purse is empty or nothing pays.
         std::vector<Thing*> row; for (auto& t:all) if (t.no==No::None && t.kind!=Kind::Rise && t.place!=Place::Star && t.pays>1/hopes) row.push_back(&t); std::stable_sort(row.begin(),row.end(),[](const Thing* a, const Thing* b) { return a->pays>b->pays; }); double grewHome=0, grewFood=0, grewOut=0;
-        for (Thing* t:row) { if (purse<=0) break; double lim; if (t->kind==Kind::Power) { const bool out=t->place==Place::Orbit; double& grew=out ? grewOut : grewHome; const double want=out ? std::max((homeW+awayW)*.2,1e9) : std::max(homeW*.18,atHome*3); lim=std::min(want-grew,t->most-(out ? orbitW : used(*t))); if (!out) lim=std::min(lim,most-homeW-grewHome); if (lim<=0) continue; lim=std::min(lim,purse/t->cost); grew+=lim; if (!out) used(*t)+=lim; }
+        for (Thing* t:row) { if (purse<=0) break; double lim; if (t->kind==Kind::Power) { const bool out=t->place==Place::Orbit; double& grew=out ? grewOut : grewHome; const double want=out ? std::max((homeW+awayW)*.2,1e9) : std::max(homeW*.18,atHome*3); lim=std::min(want-grew,out ? t->most-orbitW : left(*t)); if (!out) lim=std::min(lim,most-homeW-grewHome); if (lim<=0) continue; lim=std::min(lim,purse/t->cost); grew+=lim; if (!out) { used(*t)+=lim; if (t->stock) taken[t->stock]+=lim/std::max(t->most,1e-9); } }
             else { lim=std::min({fed*.12-grewFood,t->most-had[t->key()],purse/t->cost}); if (lim<=0) continue; grewFood+=lim; }
             purse-=lim*t->cost; auto& to_=t->kind==Kind::Power ? n.power : n.food; bool found=false; for (auto& p:to_) if (p.first.key()==t->key()) { p.second+=lim; p.first.cost=t->cost; found=true; } if (!found) to_.push_back({*t,lim});
             }
