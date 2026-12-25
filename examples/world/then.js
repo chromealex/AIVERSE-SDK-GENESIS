@@ -82,6 +82,7 @@ function globe(q, width = 2048) {
       rayleighPermille: air[0], rayleighHeightM: air[1], miePermille: air[2], mieHeightM: air[3], mieTint: air.slice(4, 7) } };
   const ago = q.id === 'earth' ? (q.nowGyr - s.t) * 1000 : 0;      // trees are known since 385 million years ago (Stein et al. 2020, doi:10.1016/j.cub.2019.11.067); Wood.h takes the kinds by the age
   if (green && plants) info.plants = Object.fromEntries(Object.entries(plants).map(([k, p]) => [k, { ...p, leafColor: k === 'canopy' ? s.leafC : k === 'ground' ? s.herbC : p.leafColor, ...(ago > 0 ? { agoMa: +ago.toFixed(1) } : {}) }]).filter(([k]) => k !== 'canopy' || !(ago > 385)));
+  if (ago > 66 && ago < 69) info.vale = [53.703037, -66.66825];      // the field of the triceratops, planet/Vale.h: latitude, longitude
   if (cover > .02 && press > 100) { const k = (air[1] || 8000) / 8000; info.clouds = clouds || { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3 }; }
   // The mean of the year at every place, coarse, for the thermometer: the same share the ground is drawn by.
   const wn = 4, ww = hw / wn, wh = hh / wn, warm = { w: ww, h: wh, t: new Float32Array(ww * wh) }; for (let y = 0; y < wh; y++) for (let x = 0; x < ww; x++) { let sum = 0; for (let j = 0; j < wn; j++) for (let i = 0; i < wn; i++) sum += soil[((y * wn + j) * hw + x * wn + i) * 3 + 1]; warm.t[y * ww + x] = cold + (hot - cold) * sum / (255 * wn * wn); }
