@@ -1196,7 +1196,7 @@ private:
         const auto add=[&](std::uint32_t tree, float x, float y, float z, float d, float H, float r) {
             const float cx=x+float(up.x)*H*.5f, cy=y+float(up.y)*H*.5f, cz=z+float(up.z)*H*.5f; r+=wide+d*.075f;      // .075: the turn it is good for
             if (!side.meet(cx,cy,cz,r)) return;
-            const auto k=std::min((std::bit_cast<std::uint32_t>(d+1.f)-0x3f800000u)>>20,kShelves-1); ++shelf[k+1];      // eight shelves to every doubling, by the bits of the number found_.push_back({tree,k});
+            const auto k=std::min((std::bit_cast<std::uint32_t>(d+1.f)-0x3f800000u)>>20,kShelves-1); ++shelf[k+1]; found_.push_back({tree,k});      // eight shelves to every doubling, by the bits of the number
         };
         for (const auto& s:l.shown) {
             const Patch& p=*s.patch; if (p.row<0) continue; const bool casts=s.d<=shadowReach_; if (!casts && !near(s,f,up)) continue;
