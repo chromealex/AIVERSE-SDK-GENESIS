@@ -46,7 +46,7 @@ struct Stuff { Kind kind=Kind::Cob; double fill=1; bool tight=true; double dense
 /// How much of its weight grew: all of a bundle, a third of wattle smeared with clay.
 inline double stalk(const Stuff& m) { return m.kind==Kind::Woven || m.kind==Kind::Timber || m.kind==Kind::Thatch ? std::min(1.,fabric::kPhysics[std::size_t(m.kind)].dense*m.fill/m.dense) : 0; }
 /// What hands know, and nothing about ages: 0 is what every people can that grips a thing.
-struct Hands { double heat=0, spin=0, living=0, fine=0; bool fire=false, trees=false, plants=false, ice=false, stone=true; double hotK=-1, sheetM=-1, hotHours=-1; bool wool=false; double liftKg=0, fineM=3e-3, rock=1, stemM=2; bool sod=true; };      // hotK: the heat their ovens hold; sheetM: the widest clear sheet they can make. hotHours: work for a megajoule of it; -1: nobody has said, 0: they have none; wool: beasts that give it; liftKg: the heaviest they raise by machine; fineM: how truly they repeat a shape; rock: how many times faster than bare hands they cut it; stemM: how long the straight stems are that grow there (woods::stem()); sod: grass so close that it holds the soil in one piece (woods::sod())
+struct Hands { double heat=0, spin=0, living=0, fine=0; bool fire=false, trees=false, plants=false, ice=false, stone=true; double hotK=-1, sheetM=-1, hotHours=-1; bool wool=false; double liftKg=0, fineM=3e-3, rock=1, stemM=2; bool sod=true; double growsM=.01; };      // hotK: the heat their ovens hold; sheetM: the widest clear sheet they can make. hotHours: work for a megajoule of it; -1: nobody has said, 0: they have none; wool: beasts that give it; liftKg: the heaviest they raise by machine; fineM: how truly they repeat a shape; rock: how many times faster than bare hands they cut it; stemM: how long the straight stems are that grow there (woods::stem()); sod: grass so close that it holds the soil in one piece (woods::sod()); growsM: how much thicker a stem gets there in a year (woods::thickens())
 
 namespace detail { inline double ramp(double a, double b, double v) { return nation::Ground::ramp(a,b,v); } }
 using detail::ramp;
@@ -87,7 +87,8 @@ inline std::vector<Stuff> stuffs(const Hands& h, double c, double fuel=.1, dig::
     if (fuel<1e3) for (auto& m:o) m.hours+=2.25*fuel*stalk(m);
     // What a fire makes needs that fire: clay hardens at 1000 K, glass runs at 1450, cement at 1700. Where nobody has said how hot their ovens are, what they know stands for it.
     const auto hot=[&](double K, double level) { return h.hotK>=0 ? h.hotK>=K : h.heat>=level; };
-    if ((h.fire || h.hotK>0) && hot(1000,1)) add(Kind::Fired,c,true,200); if (hot(1450,4) && h.sheetM!=0) add(Kind::Glass,.006,true,100,8); if (h.spin>=5) add(Kind::Film,.0004,true,8); if (hot(1700,5)) add(Kind::Concrete,c*.5,true,200); if (h.living>=3) add(Kind::Living,.12,true,90); 
+    if ((h.fire || h.hotK>0) && hot(1000,1)) add(Kind::Fired,c,true,200); if (hot(1450,4) && h.sheetM!=0) add(Kind::Glass,.006,true,100,8); if (h.spin>=5) add(Kind::Film,.0004,true,8); if (hot(1700,5)) add(Kind::Concrete,c*.5,true,200); // A wall that grows is as thick as the years let it be, and all those years somebody bends, ties and cuts it: a fifth of an hour a square metre, an estimate.
+    if (h.living>=3) { add(Kind::Living,.12,true,90); auto& m=o.back(); m.ahead=m.thick/std::max(h.growsM,1e-4); m.hours+=.2*m.ahead/(m.dense*c); } 
     if (h.hotHours>=0) fuel=h.hotHours; std::erase_if(o,[&](Stuff& s) { const bool hot=s.kind==Kind::Fired || s.kind==Kind::Glass || s.kind==Kind::Film || s.kind==Kind::Concrete; if (hot && fuel>1e3) return true; if (hot) s.hours+=fabric::kPhysics[std::size_t(s.kind)].making*fuel; return false; }); pierced(o,c); return o;
 }
 

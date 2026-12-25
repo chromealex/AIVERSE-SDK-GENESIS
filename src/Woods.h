@@ -23,6 +23,8 @@ inline Growth growth(const Place& p, double light=1) {
     const double woody=std::max(p.trees,.08); Growth g; g.wood=.5*all*woody; g.stalks=.6*all*(1-.8*woody); g.old=50*g.wood; return g; }       // half of what a tree makes is leaves; shrubs stand where trees do not; an old stand is the wood of some fifty years
 /// Metres of straight stem. Trees give what one wants; shrubs are as high as what stands of them allows: a kilogram on a square metre is some 0.8 m of brush, dwarf shrubs of cold and dry land reach the knee.
 inline double stem(const Place& p, double light=1) { if (p.trees>.08) return 2; return std::clamp(.8*std::sqrt(growth(p,light).old),.05,2.); }      // GIVEN(brush): estimate
+/// Metres that a living stem gains across in a year: a centimetre in an oakwood, as rain, warmth and light let it; whoever breeds what grows gets up to three, like the best of planted woods. living: what they know of it (Skill::Living).
+inline double thickens(const Place& p, double light=1, double living=0) { const double all=growth(p,light).wood/std::max(p.trees,.08); return all<=0 ? 0 : .01*std::min(all/.31,1.5)*std::clamp(1+.25*(living-3),1.,2.); }      // GIVEN(rings): estimate
 /// Sods hold together where the grass is close: some fifty grams a square metre a year at the least.
 inline bool sod(const Place& p, double light=1) { return growth(p,light).stalks>.06; }      // GIVEN(sward): estimate
 /// Snow and ice to build with: in a cold that lasts as long as they stay. Whoever lives there through a summer above freezing has a puddle.
