@@ -16,17 +16,20 @@ namespace {
 struct People { std::string text; double to=0; gw::ShelterSite at; std::unique_ptr<means::People> all; }; std::unique_ptr<People> people; std::string name;
 cells::Site site; cells::Hands hands; int asked=0; std::unique_ptr<frames::Life> raising; std::vector<std::uint8_t> bytes; std::uint64_t luck=0; bool over=false;
 /// A house of one skin: looked for in rough cells, then what has no reason goes, then it is asked again in cells half as wide. Of all that look different one is taken by luck, so that a settlement is not five times the best of them.
-struct Skin { std::unique_ptr<shells::Finder> find; std::vector<shells::Kept> all; std::size_t next=0; shells::Fine fine; bool stands=false; std::vector<std::uint8_t> file; } skin;
+struct Skin { std::unique_ptr<shells::Finder> find; std::vector<shells::Kept> all; std::size_t next=0; shells::Fine fine; bool stands=false; double torn=2, kept=0; std::vector<std::uint8_t> file; } skin;
 constexpr int kTrials=700;
-constexpr double kNet=1.5e6;      // points of the net its skin is caught in: fifty megabytes
-constexpr double kWorth=.5;      // share of the best that is good enough to be somebody's house
+constexpr std::size_t kTries=6; constexpr double kTorn=.01;      // so many of what was found are looked at again, until one has a whole skin
+constexpr double kNet=8e5;      // points of the net its skin is caught in
+constexpr double kWorth=.5, kLeast=.15;      // shares of the best: good enough to be somebody's house; taken where nothing better can be shown whole
 void drop() { skin={}; raising.reset(); }
+/// A rim like that of a plate, wider than the net can show whole: such a house is taken only where there is no other.
+bool keen(const shells::Plan& p) { for (const auto& q:p.shoots) { const double step=q.longM/(shells::kRings-1); for (std::size_t i=1;i+1<shells::kRings;++i) if (const double w=q.wide[i], a=w-std::max(q.wide[i-1],0.), b=w-std::max(q.wide[i+1],0.); a>0 && b>0 && a+b>4.5*step) return true; } return false; }
 /// So many trials more, or one of the long steps after them; true at the end, with or without a house.
 bool shaped(int n) {
-    if (skin.stands) return true; if (skin.find && skin.all.empty()) { if (!skin.find->step(n)) return false; skin.all=skin.find->found(kWorth); if (skin.all.empty()) return true; std::rotate(skin.all.begin(),skin.all.begin()+std::ptrdiff_t((luck>>7)%skin.all.size()),skin.all.end()); return false; }
-    if (skin.next>=skin.all.size()) return true; const auto k=shells::plain(*skin.find,std::move(skin.all[skin.next++])); if (k.verdict.over>0 || k.verdict.loose>0 || k.worth<=0 || !shells::closer(skin.find->site,k,skin.fine)) return false;
-    // Everything that was looked for goes first: the net of the skin takes as much again.
-    skin.find.reset(); skin.all={}; const shells::Form f(skin.fine.site,skin.fine.kept.plan); const auto& b=f.box; const double room=(b[3]-b[0]+.4)*(b[4]-b[1]+.4)*(b[5]+.8); auto up=skins::raised(f,std::max(std::clamp(.045*site.body.heightM,.045,.1),std::cbrt(room/kNet))); up.skin=gw::abode::slim(up.skin,28000,.008); skins::ground(b,std::uint32_t(luck)).write(skin.file); up.write(skin.file); return skin.stands=true;
+    if (skin.stands) return true; if (skin.find && skin.all.empty()) { if (!skin.find->step(n)) return false; skin.all=skin.find->found(kLeast); if (skin.all.empty()) return true; auto& all=skin.all; const double best=all.front().worth; const auto good=std::stable_partition(all.begin(),all.end(),[&](const shells::Kept& k) { return !keen(k.plan) && k.worth>=kWorth*best; }); std::stable_partition(good,all.end(),[](const shells::Kept& k) { return !keen(k.plan); }); if (good!=all.begin()) std::rotate(all.begin(),all.begin()+std::ptrdiff_t((luck>>7)%std::uint64_t(good-all.begin())),good); return false; }
+    if (skin.next>=std::min(skin.all.size(),kTries)) { skin.stands=skin.torn<=1; return true; } const auto k=shells::plain(*skin.find,std::move(skin.all[skin.next++])); if (k.verdict.over>0 || k.verdict.loose>0 || k.worth<=0 || !shells::closer(skin.find->site,k,skin.fine)) return false;
+    const shells::Form f(skin.fine.site,skin.fine.kept.plan); const auto& b=f.box; const double room=(b[3]-b[0]+.4)*(b[4]-b[1]+.4)*(b[5]+.8); const double cell=std::max(std::clamp(.045*site.body.heightM,.045,.1),std::cbrt(room/kNet)); auto up=skins::raised(f,cell); const double torn=skins::torn(f,up,cell); if (torn<skin.torn) { skin.torn=torn; skin.kept=skin.fine.kept.worth; skin.file.clear(); up.skin=gw::abode::slim(up.skin,28000,.008); skins::ground(b,std::uint32_t(luck)).write(skin.file); up.write(skin.file); }
+    return skin.stands=torn<kTorn || skin.next>=std::min(skin.all.size(),kTries);
 }
 }
 extern "C" {
@@ -49,7 +52,7 @@ EMSCRIPTEN_KEEPALIVE int homes_step(int n) {
     if (raising) return over=raising->step(n); if (!skin.find) return over=true; if (!shaped(n)) return 0; if (skin.stands) return over=true; raising=std::make_unique<frames::Life>(site,hands,luck,asked>0 ? asked : 4000); return 0;
 }
 /// Hours of labour a year that the best so far saves all of them; 0: nothing that stands yet, or poles that are not cut to measure before the end.
-EMSCRIPTEN_KEEPALIVE double homes_found() { return !over ? 0 : raising ? std::max(0.,raising->kept().verdict.net) : skin.stands ? skin.fine.kept.worth : 0; }
+EMSCRIPTEN_KEEPALIVE double homes_found() { return !over ? 0 : raising ? std::max(0.,raising->kept().verdict.net) : skin.stands ? skin.kept : 0; }
 /// The best so far; without one the bare block, which tells how much ground it will take. Returns how many bytes lie at homes_bytes().
 EMSCRIPTEN_KEEPALIVE int homes_take() {
     bytes.clear(); if (!skin.find && !skin.stands && !raising) return 0; if (!(homes_found()>0)) { const auto b=cells::ground(site,22); gw::mass::Mass m; m.seed=std::uint32_t(luck); const double w=b.nx*b.c; m.make(w,-w/2,-w/2,0,1,1,1); m.write(bytes); }

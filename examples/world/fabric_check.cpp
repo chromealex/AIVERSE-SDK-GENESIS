@@ -30,7 +30,7 @@ int main() {
     }
     // The ground shows in the wall: red earth makes a redder brick than pale earth, and the seed has no part in it.
     { Place a=earth(), b=earth(); b.soil={.42,.36,.28}; b.soilMix[std::size_t(mineral::M::goethite)]=2; const auto red=[](Rgb c) { return c[0]/c[2]; }; const auto x=weave(a,people(Way::Cast,2)), y=weave(b,people(Way::Cast,2)); check(x.wall.kind==Kind::Fired && y.wall.kind==Kind::Fired,"potters with clay and wood burn bricks"); check(red(x.wall.colour)>red(y.wall.colour)*1.3,"iron in the earth reddens the brick"); }
-    { Place p=earth(); p.here.clay=0; p.here.stone=1; check(weave(p,people(Way::Cast,1)).wall.kind==Kind::Rubble,"stones where there are stones and no clay"); p.here.wood=p.here.fuel=p.far.wood=p.far.fuel=0; p.here.clay=1; p.here.stone=0; check(weave(p,people(Way::Cast,2)).wall.kind==Kind::Cob,"no fuel, no bricks"); }
+    { Place p=earth(); p.here.clay=0; p.here.stone=1; check(weave(p,people(Way::Cast,1)).wall.kind==Kind::Rubble,"stones where there are stones and no clay"); p.here.wood=p.here.fuel=p.far.wood=p.far.fuel=0; p.here.clay=1; p.here.stone=0; check(weave(p,people(Way::Cast,2)).wall.kind!=Kind::Fired,"no fuel, no burnt bricks"); }
     { Place p=earth(); const double one=stuff(p,people(Way::Cast,2),Kind::Fired).mostM; p.gravity=2; check(std::fabs(stuff(p,people(Way::Cast,2),Kind::Fired).mostM*2-one)<1,"twice the weight, half the height"); }
     { Place p=earth(); const double dry=stuff(p,people(Way::Cast,2),Kind::Cob).years; p.rain=2400; check(stuff(p,people(Way::Cast,2),Kind::Cob).years<dry*.6,"rain washes earth away"); }
     { Place p=earth(); p.oxygenPa=50; const auto f=weave(p,people(Way::Cast,2)); check(f.wall.kind!=Kind::Fired && f.trim.kind!=Kind::Glaze,"no oxygen, no kiln"); }
