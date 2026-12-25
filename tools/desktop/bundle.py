@@ -170,7 +170,7 @@ def main():
     for f in ("engine.js", "engine.wasm"):
         (out / "world" / f).unlink()
         shutil.copyfile(a.scene / f, out / "world" / f)
-    for f in ("engine.wasm.br", "ground.wasm.br"):      # they are packed once, by press()
+    for f in ("engine.wasm.br", "ground.wasm.br", "homes.wasm.br"):      # they are packed once, by press()
         (out / "world" / f).unlink()
     swap(out, "world/world.js", ("BROTLI = PACKED && ", "BROTLI = false && ", 1))
     swap(out, "index.html", ("if(light)try{new DecompressionStream('brotli');br='.br';}catch(_){}", "", 1), ("GENESIS_PACKED?['engine.wasm.br','ground.wasm.br']:[]", "GENESIS_PACKED?[]:[]", 1))

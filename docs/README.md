@@ -52,6 +52,9 @@ Labels:
 | The sound of the worlds on the site: recordings, data turned into sound, calculations | `examples/site/sound.js` | experimental | [sound.md](sound.md) *RU* |
 | Systems people put together on the site: star, planets, moons, orbits that hold or fall apart, links and files | `examples/site/forge` | experimental | [own-system.md](own-system.md) *RU* |
 | A people that settles: places, growth, eras from the first fire to ships, plans of its towns, roads between them | `src/Nation.h` | experimental | [nations.md](nations.md) *RU* |
+| The look of its houses and towns, from huts to a city over a whole planet | `examples/world/Abodes.h` | experimental | [folk-houses.md](folk-houses.md) *RU* |
+| Everyday life of a settlement: a day for everybody, carriers, smoke, sounds, all of it in the viewer | `examples/world/Settlers.h` | experimental | [town-life.md](town-life.md) *RU* |
+| What digging costs a people and what the ground bears; pits, heaps and houses in the ground | `src/Dig.h`, `examples/world/Diggings.h` | experimental | [digging.md](digging.md) *RU* |
 | Collectors round a star up to a Dyson sphere: power, matter, growth by years, light left for the planets | `src/StarSwarm.h` | experimental | [star-swarm.md](star-swarm.md) *RU* |
 | A people that weighs by itself what to build, and why it stops | `src/Choice.h`, `src/Weigh.h` | experimental | [choice.md](choice.md) *RU* |
 | Houses a people comes to by itself, from the first shelter to a town | `src/Shelter.h` | experimental | [shelter.md](shelter.md) *RU* |
@@ -60,6 +63,7 @@ Labels:
 | Wood and stalks round a settlement: growth, felling for fires and houses, the walk for the next load | `src/Woods.h` | experimental | [woods.md](woods.md) *RU* |
 | Of what size to cut what is laid: dried mud, burnt clay, stone, turf, snow | `src/Pieces.h` | experimental | [pieces.md](pieces.md) *RU* |
 | Houses out of long poles and flat sheets; roofs over any walls; rain that is kept | `src/Frames.h`, `src/Poles.h`, `src/Raised.h` | experimental | [frames.md](frames.md) *RU* |
+| Even walls and roofs, no thicker than they need be | `src/True.h` | experimental | [cells.md](cells.md) *RU* |
 | Dwellings that bodies put out of themselves: hives, living walls | `src/Accrete.h` | experimental | [accrete.md](accrete.md) *RU* |
 | What is high or wide: towns that grow into the air, halls without a post | `src/Tall.h` | experimental | [tall.md](tall.md) *RU* |
 | What the model of peoples is still given by hand, and what is to take its place | marks `GIVEN(` in `src/` | list | [given.md](given.md) *RU* |
@@ -68,12 +72,12 @@ Labels:
 | Engines a people comes to by itself, chemical and not | `src/Thrust.h` | experimental | [engines.md](engines.md) *RU* |
 | Tools, clothes and carriage a people comes to by itself | `src/Goods.h`, `src/Carriage.h` | experimental | [goods.md](goods.md) *RU* |
 | Devices out of mechanics alone, and what a people can do in a year | `src/Devise.h` | experimental | [devise.md](devise.md) *RU* |
-| What a people can make on its planet and why, what can never be there and what stands in for it | `src/Craftwork.h`, `src/Metals.h` | experimental | [nations.md](nations.md) *RU* |
 | Giants of the deep in the seas of our own planets: who lives there, how they come by | `examples/planet/Leviathan.h`, `examples/world/LeviathanLayer.h` | experimental | [leviathans.md](leviathans.md) *RU* |
 | Floaters: animals like jellyfish under a roof of stone, in the seas of our own planets | `examples/planet/Drifter.h`, `examples/world/DrifterLayer.h` | experimental | [drifters.md](drifters.md) *RU* |
 | What a people does to its own planet and to its neighbours: air, warmth, ice, sea, plants, year by year | `src/Footprint.h`, `examples/site/forge/terra.js` | experimental | [terraforming.md](terraforming.md) *RU* |
-| Collectors round a star up to a Dyson sphere: power, matter, growth by years, light left for the planets | `src/StarSwarm.h` | experimental | [star-swarm.md](star-swarm.md) *RU* |
 | What a people finds beautiful, what it pays for ornament, styles by town and generation | `src/Taste.h` | experimental | [taste.md](taste.md) *RU* |
+| A settlement that grows by itself: places of houses, trodden ways, common places, a wall, fields | `src/Dwell.h` | experimental | [dwell.md](dwell.md) *RU* |
+| Living in a wood and up on trunks or posts: what height saves and costs each kind of body | `src/Grove.h` | experimental | [grove.md](grove.md) *RU* |
 | Six invented systems with life unlike the Earth's: floating grazers, groves that face a still sun, mirrored colonies | `examples/site/alien` | experimental | [alien-systems.md](alien-systems.md) *RU* |
 | Eola, an invented gas planet one can breathe on, and Verenitsa, the city that hangs in its clouds: walk the terraces, the market, the hall | `examples/world/Skytown.h` | experimental | [eola.md](eola.md) *RU* |
 | Planets of films built anew from what the film says: the black hole of Interstellar as the light of its system, waves as high as mountains | `examples/site/films`, `examples/world/Surge.h` | experimental | [film-planets.md](film-planets.md) *RU* |

@@ -19,6 +19,7 @@
 // so the kinds of one planet are kin to one another and strangers to the next. Same numbers, same animals. No files, no renderer.
 #include "Biome.h"
 #include "Creature.h"
+#include "Kindred.h"
 #include "Pelage.h"
 #include <functional>
 #include <string>
@@ -108,6 +109,22 @@ inline Species leafEared(const Input& in, int guise) {
     const auto i=std::size_t(guise-1); c.base=base[i]; c.belly=belly[i]; c.mark=mark[i]; c.accent=accent[i];
     s.massKg=guise==4 ? 5 : 15; c.speed=.36*std::sqrt(c.gravity*c.hip); s.density=1; s.least=guise==1 ? 2 : 1; s.most=guise==1 ? 4 : 2; s.share=16; s.warm={-5,45}; s.cover={0,1}; s.trees={.30,.85}; return s; }
 
+/// One like us (Kindred.h, Hominid.h): a man, a woman, an elder or a child. Size and girth follow the planet, the face its forebears, the skin the star and the ground.
+inline Species kindredOf(const Input& in, const kindred::Traits& t, int guise) {
+    using namespace detail; namespace P=creature::hominid; Species s; s.way=Way::folk; auto& c=s.genome; auto& f=c.face; Dice all(t.seed), d(t.seed^(0x5bd1e995ull*std::uint64_t(guise))); const bool child=guise==P::Child, woman=guise==P::Woman, old=guise==P::Elder; const auto mix=[](double a, double b, double v) { return a+(b-a)*v; };
+    // Whose descendants they are: where little pulls down, of plumed ones; in dry or cold land, of furred ones; in warm wet land, of bare ones with a crest.
+    const int kin=f.kin=t.gravity<.45 ? P::Plumed : in.planet.env.rain_mm<600 || t.warmC<8 ? P::Furred : P::Crested; const bool fur=kin==P::Furred, bird=kin==P::Plumed;
+    const double tall=t.heightM*(child ? .62 : woman ? .955 : old ? .955 : 1)*d.in(.985,1.015); c.seed=t.seed^(0x9e37ull*std::uint64_t(guise)); c.plan=Plan::upright; c.guise=guise; c.cover=fur ? Cover::fur : bird ? Cover::feathers : Cover::skin; c.marks=Marks::plain; c.gravity=t.gravity*9.80665; c.legs=1; c.arms=1; c.eyes=2; c.trunk=tall;
+    c.hip=(fur ? .440 : bird ? .530 : .490)*tall*(child ? .92 : 1); c.wide=t.girth*(child ? 1.02 : woman ? .95 : old ? .96 : 1); c.deep=.085; c.thick=.050*std::sqrt(t.girth); c.neck=.05*tall; c.arm=(fur ? .390 : bird ? .400 : .425)*tall; c.skull=tall*(fur ? .178 : bird ? .150 : .142)*(child ? 1.32 : woman ? .975 : 1)*d.in(.985,1.015); c.eye=c.skull*(fur ? .106 : bird ? .128 : .112)*t.bigEyes*(child ? 1.08 : 1); c.ears=c.skull*(fur ? mix(.95,1.35,t.longEars) : bird ? .42 : .92)*(child ? .8 : woman ? .92 : 1); c.gloss=.6;
+    // The kin share a face; each one differs from it a little.
+    const auto own=[&](double lo, double hi, double each) { return all.in(lo,hi)+d.in(-each,each); }; f.fingers=std::clamp(t.fingers,3,fur ? 5 : 4); f.muzzle=std::clamp(mix(.15,.85,t.snout)*(child ? .35 : 1)+d.in(-.06,.06),0.,1.); f.broad=own(.97,1.05,.015); f.neck=fur ? .012 : bird ? .050 : .055; f.tail=(fur ? own(.42,.50,.01) : bird ? .17 : own(.52,.62,.01))*(child ? .9 : 1); f.heel=fur ? .115 : bird ? .165 : .135; f.hand=fur ? 1.12 : 1; f.foot=(fur ? 1.10 : 1.05)*(1+.06*(t.gravity-1)); f.marks=all.in(.45,1); f.hem=.33; f.waist=.60;
+    {   const V land_=creature::mix(in.sand,in.soil,all.in(.2,.6)); const double pale=mix(1.12,.62,t.dark); const V earth=creature::mix(V{.42,.20,.075},land_,.35), leaf=creature::mix(V{.075,.21,.20},in.cover,.25), slate=creature::mix(V{.20,.23,.32},land_,.18); const double hue=all.in(-.16,.16);
+        c.base=tone(fur ? earth : bird ? slate : leaf,hue,fur ? 1.05 : 1.1,(fur ? .25 : bird ? .24 : .17)*pale); c.belly=tone(fur ? V{.62,.50,.36} : bird ? V{.62,.58,.52} : V{.58,.52,.34},hue*.4,.95,(fur ? .60 : bird ? .60 : .46)*mix(1.06,.86,t.dark)); c.mark=tone(fur ? V{.09,.045,.028} : bird ? V{.05,.055,.085} : V{.025,.060,.075},hue,1,fur ? .045 : .045);
+        static constexpr V dyes[]{{.62,.18,.045},{.70,.36,.050},{.50,.075,.085},{.62,.24,.16}}; c.accent=tone(dyes[all.pick(4)],0,1,.27); f.blood=fur ? V{.52,.27,.21} : V{.55,.27,.21}; f.horn=V{.36,.25,.115}; }
+    f.garb=t.stage>=sapience::Stage::toolMaker; f.strap=all.luck(.4); f.furs=t.warmC<8 && !fur; c.speed=.45*std::sqrt(c.gravity*c.hip); s.massKg=t.massKg*(child ? .33 : woman ? .86 : 1); s.density=1; s.least=1; s.most=guise==P::Man || guise==P::Woman ? 3 : 1; s.share=16; s.warm={t.coldC,t.hotC}; s.cover={0,1}; s.trees={0,.6}; return s; }
+/// All of them, for a planet that has them; empty else.
+inline std::vector<Species> kindredFor(const Input& in) { std::vector<Species> o; const auto t=kindred::look(in.planet,in.seed,in.starK,in.ageGyr,in.folk || in.small || !in.cast.empty()); if (t.present) for (int g:{creature::hominid::Man,creature::hominid::Woman,creature::hominid::Elder,creature::hominid::Child}) o.push_back(kindredOf(in,t,g)); return o; }
+
 /// Their homes: giant trees round a glade, with decks, huts and stairs in the crown. How high a trunk may stand is set by gravity.
 inline Species homes(const Input& in) {
     using namespace detail; Species s; s.way=Way::home; auto& c=s.genome; c.seed=in.seed^0x40e5ull; Dice d(c.seed); const double G=double(in.planet.env.gravity_mg)/1000, H=std::clamp(d.in(40,46)*std::pow(G,-.40),26.,72.);
@@ -168,7 +185,7 @@ inline std::vector<Species> make(const Input& in, int most) {
         c.hunts=eats; c.soft=dry ? .75 : t<2 ? .65 : creature::smooth(1200,2600,double(b.nppGm2))*.45;      // sand, snow, wet ground of a rich land
         coat(s,l,b,dry); if (way==Way::drifter) { c.base=creature::mix(c.base,l.accent,.35); c.contrast*=.7; }
         // Where it stands: the warmth of its biome, wider for those that wander; bare ground for those of the dry land.
-        static constexpr double from[3]{-40,4,16}, to[3]{13,23,60}; const int z=land.zone/2; s.warm={from[z],to[z]}; if (way==Way::soarer || way==Way::drifter) s.warm={z ? -5. : -40.,60}; bool arid=false; for (const auto& q:lands) arid|=q.zone==z*2+1; s.cover=dry ? Range{0,.2} : Range{arid ? .04 : 0.,1}; if (way==Way::soarer || way==Way::flock || way==Way::drifter) s.cover={0,1};
+        static constexpr double from[3]{-40,4,16}, to[3]{13,23,60}; const int z=land.zone/2; s.warm={from[z],to[z]+(z ? 0 : std::clamp(double(env.temperature_C)-18,0.,5.))}; /* on a warm planet the cold lands are small and mild: only there is 13 degrees too little */ if (way==Way::soarer || way==Way::drifter) s.warm={z ? -5. : -40.,60}; bool arid=false; for (const auto& q:lands) arid|=q.zone==z*2+1; s.cover=dry ? Range{0,.2} : Range{arid ? .04 : 0.,1}; if (way==Way::soarer || way==Way::flock || way==Way::drifter) s.cover={0,1};
         static constexpr int herd[8][3]{{2,5,2},{7,14,5},{8,16,3},{2,4,2},{1,2,1},{2,4,2},{8,18,4},{3,7,3}}; const auto& q=herd[int(way)]; s.least=q[0]; s.most=q[1]; s.share=q[2]; if (kin==Kin::armoured) { s.least=1; s.most=2; } all.push_back(s); };
     // The guilds of every land, the most telling ones first, until there are enough.
     const auto grazer=[](const Land& l) -> const biome::Animal& { return l.b->animals[0]; }; const auto hunter=[](const Land& l) -> const biome::Animal& { return l.b->animals[1].present ? l.b->animals[1] : l.b->animals[0]; }; const auto flyer=[](const Land& l) -> const biome::Animal& { return l.b->animals[2]; }; const auto kg=[](const biome::Animal& a) { return double(a.plan.massMg)/1e6; };
@@ -194,10 +211,11 @@ inline std::vector<Species> make(const Input& in, int most) {
     if (in.small) { all.insert(all.begin(),nests(in)); for (int guise=4;guise;--guise) all.insert(all.begin(),leafEared(in,guise)); for (int i=0;i<4;++i) for (int j=0;j<4;++j) if (i!=j) all[std::size_t(i)].with.push_back(j); }
     if (in.folk) { for (auto& s:all) if (s.way==Way::small && s.kin==Kin::none) s.trees.hi=1; if (in.homes) all.insert(all.begin(),homes(in)); all.insert(all.begin(),people(in)); }       // under closed crowns there is room for the small ones
     // Grazers of one land go together.
+    const auto done=[&] { builds::strange(in,all); const auto kin=kindredFor(in); const int from=int(all.size()); for (int i=0;i<int(kin.size());++i) { all.push_back(kin[std::size_t(i)]); for (int j=0;j<int(kin.size());++j) if (i!=j) all.back().with.push_back(from+j); } return all; };      // a people last, so that nobody else changes a number
     const std::size_t known=all.size();
     for (std::size_t i=0;i<known;++i) for (std::size_t j=0;j<known;++j) if (i!=j && all[i].way<Way::folk && all[j].way<Way::folk && !all[i].hunts && !all[j].hunts && all[i].low==0 && all[j].low==0 && all[i].warm.lo==all[j].warm.lo && all[i].cover.hi==all[j].cover.hi) all[i].with.push_back(int(j));
     // The kinds of every part of the planet. Their forebears are those of the whole planet, changed: the same eyes, other legs, heads and colours.
-    const auto parts=realms(in); if (parts.empty()) { builds::strange(in,all); return all; } const double age=ripe(in);
+    const auto parts=realms(in); if (parts.empty()) return done(); const double age=ripe(in);
     struct Mark { double mane=0, whip=0, keel=0, fangs=0, glow=0; };      // what all beasts of one part have from their forebear
     const auto settle=[&](Species& s, int r, bool dry, int zone, Dice& d) { const Box& q=parts[std::size_t(r)]; s.realm=r; s.zone=zone; s.dry=dry; const double over=(q.north-q.south)*.12, side=(q.east-q.west)*.12; s.lands={{std::max(-90.,q.south-over*d.in(.3,1.6)),std::min(90.,q.north+over*d.in(.3,1.6)),q.west-side*d.in(.3,1.6),q.east+side*d.in(.3,1.6)}}; };
     const auto cover_=[&](Species& s, double npp, Dice& d) { s.woods=!s.dry && npp>700 && s.top==0 && s.massKg<900 && d.luck(.4); if (s.woods) s.trees={.22,1}; else if (s.top>0) s.trees={0,1}; else s.trees={0,s.massKg>1500 ? .8 : s.dry ? .5 : .75}; if (s.zone==0 && d.luck(.5)) { s.snow=true; s.warm.lo=-60; } };
@@ -268,7 +286,7 @@ inline std::vector<Species> make(const Input& in, int most) {
     // Those known all over live in some of the parts only, a half of them each: so a place has as many kinds as before, and others than the next. A people and the flocks of one place stay as they are.
     for (std::size_t i=0;i<known;++i) { auto& s=all[i]; if (s.way>=Way::folk || s.roost[3]>0) continue; Dice d(s.genome.seed^0x9a47ull); for (std::size_t r=0;r<parts.size();++r) if (d.luck(.5)) { const Box& q=parts[r]; const double over=(q.north-q.south)*.1, side=(q.east-q.west)*.1; s.lands.push_back({std::max(-90.,q.south-over),std::min(90.,q.north+over),q.west-side,q.east+side}); } }
     for (auto& s:all) if (auto& c=s.genome; s.realm>=0 && c.cover==Cover::chitin && c.plan==Plan::walker) c.neck=std::max(c.neck,c.skull*.75);      // a head set right against the chest folds the shell under it
-    builds::strange(in,all); return all;
+    return done();
 }
 
 } // namespace aiverse::genesis::bestiary
