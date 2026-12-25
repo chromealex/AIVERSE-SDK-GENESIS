@@ -1901,7 +1901,7 @@ public:
         }
         if (packs) lay(dev,1,nullptr,[](const Shown&, float*) {},[&](int k) { chart=sorts[std::size_t(k)].chart; dev.setPipeline(sorts[std::size_t(k)].pipe); bound(sorts[std::size_t(k)].close); });
         // One corner of nothing, so that a shader has drawn once before anybody comes down, or goes to a body of the other sort. One in a picture.
-        if (rehearsal>=0 && !blunt && !v.tiles.empty()) {
+        if (rehearsal>=0 && !v.tiles.empty()) {
             const auto& t=v.tiles.front(); const int k=rehearsal; rehearsal=-1; const decltype(t.u) nothing{};
             tried|=1u<<k; dev.setPipeline(kin[std::size_t(k)].pipe); bound(true);
             if (packs) { copies_={}; dev.setUniforms(0,&copies_,sizeof copies_); const auto& p=packs_[std::size_t(t.node->pack)]; dev.setTexture(1,p.skins); dev.setTexture(2,p.knots); }
@@ -1909,6 +1909,8 @@ public:
             dev.setIndexBuffer(ib); dev.drawIndexed(3);
         }
     }
+    /// For a rehearsal of a body that is not in the picture: one of its tiles, folded up into a point.
+    bool stage(View& v) const { const auto i=nodes.find({v.frame.body,0,0,0,0}); if (i==nodes.end() || !i->second.ready) return false; Shown t{}; t.node=&i->second; v.tiles.push_back(t); return true; }
     /// The shader that draws for the first time in the next picture is named.
     bool rehearses() const { return rehearsal>=0; }
     /// The eye rests; rehearse: and nobody is near the ground, so the shader untried() has named may draw for the first time.
