@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- All ways of building meet in one place ([docs/ways.md](docs/ways.md), `src/Ways.h`): rooms, hollows of any outline, lumps and whatever comes bring their houses as matter, and one reckoning of strength, warmth, light, rain and labour weighs them. What cracks is laid thicker and paid for; a taste may choose between what is nearly as good. A new way is one function.
 - Houses of any outline ([docs/hollows.md](docs/hollows.md), `src/Hollows.h`): round, long, in heaps, in towers, on trunks, out of the body, the life and the place; habits of parents, a measure of likeness, plots, matter for a scene. What is found is asked of the elastic body and built anew where it breaks (`firm`).
 - Floors and roofs of houses of many places lie on beams that the people can cut, split and tie where they live (`rooms::site(..., &hands)`, `src/Poles.h`): thickness, distance and posts follow, and the slope of a roof is the cheapest by rain, snow, rot and labour.
 - Houses up in the wood come out as poles and sheets on a floor round a trunk or on posts (`examples/world/DwellAloft.h`), and `dwell_told` tells of the people a visitor really meets (`WHO`, `examples/world/DwellBody.h`): on Aera six in ten meet one that flies.
