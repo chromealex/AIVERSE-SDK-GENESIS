@@ -6246,5 +6246,5 @@ GENESIS_LANG({
 "К поплавкам":"Aos flutuadores",
 "Поплавков поблизости не нашлось.":"Nenhum flutuador foi encontrado por perto.",
 "Поплавок":"Flutuador",
-"Живой остров: сверху камень, под ним колокол, как у медузы. Кормится светом и планктоном. Облик нарисован нами, размер выведен моделью из холода и тяжести этой планеты":"Uma ilha viva: pedra em cima e, embaixo, um sino como o de uma água-viva. Alimenta-se de luz e plâncton. A aparência fomos nós que desenhamos; o modelo deduziu o tamanho do frio e da gravidade deste planeta",
+"Живой остров: сверху камень, под ним колокол, как у медузы. Кормится светом и планктоном. Облик нарисован нами, размер тоже выбран нами: в холодном море такие крупнее":"Uma ilha viva: pedra em cima e, embaixo, um sino como o de uma água-viva. Alimenta-se de luz e plâncton. A aparência fomos nós que desenhamos, e o tamanho também fomos nós que escolhemos: num mar frio elas são maiores",
 });

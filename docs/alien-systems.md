@@ -220,6 +220,7 @@ node tools/world/herd.mjs --apart examples/world/animals OUT/aera.drifter.glb
 `view.near()` говорит, кто в кадре и где. Проверка: `world_sea_made`.
 
 В глубинах тех же морей, от 220 м, живут гиганты длиннее ста метров: [leviathans.md](leviathans.md).
+На поверхности дрейфуют животные-поплавки под каменным панцирем: [drifters.md](drifters.md).
 
 ## Луна с лесом и лесной народ
 

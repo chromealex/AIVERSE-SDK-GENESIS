@@ -460,13 +460,14 @@ vec3 lampOn(vec3 p,out vec3 l){ l=lLamp.xyz-p; float r=length(l); l/=max(r,1e-3)
   // What comes nearer than the camera is set for: film gives in softly, it neither burns out nor turns red.
   float full=lLamp.w/(1.+r*r*lTint.w), x=full*c.g*way.g/LAMP_SET; vec3 k=c*way/max(c.g*way.g,1e-9); k=min(k,k*1.05/(k+.05)); return c.g*full*(2.4/(x+1.4))*(k*way.g/way)*(smoothstep(.58,.95,dot(-l,lAim.xyz))*.98+.02); }
 vec3 dayAt(vec3 p){ return daylight(uA.w,uSun.w)*exp(-uKd.rgb*max(uKd.w-dot(p,uUp.xyz),0.)); }
+float lNet=1.;        // how much of the net of light reaches it: less through a body, none under a roof
 void lit(vec3 alb,vec3 N,vec3 p,float ao,float gloss,out vec3 day,out vec3 lamp){
   vec3 up=uUp.xyz, S=sunUnder(up), V=normalize(-p), E=dayAt(p), l, I=lampOn(p,l);
 #ifdef LAMP_MAP
   if(lLamp.w>0.) I*=lampShade(p,N,l,fract(ign()+kMore.x));
 #endif
   float z=max(uKd.w-dot(p,up),0.), nl=max(dot(N,S),0.)/max(dot(up,S),.35), hemi=.5+.5*dot(N,up), foot=length(p)*uB.w, k=1.;
-  float beam=.78*exp(-z*.018)*smoothstep(.02,.3,uSun.w); if(z<60.&&uSun.w>.02) k=mix(1.,seaCaustic(seaQ(p+S*(z/max(dot(S,up),.35))),z,foot),smoothstep(0.,.4,z)*exp(-z*.05)*smoothstep(.6,.15,foot)*smoothstep(.02,.2,uSun.w));
+  float beam=.78*exp(-z*.018)*smoothstep(.02,.3,uSun.w); if(lNet>0.&&z<60.&&uSun.w>.02) k=mix(1.,seaCaustic(seaQ(p+S*(z/max(dot(S,up),.35))),z,foot),lNet*smoothstep(0.,.4,z)*exp(-z*.05)*smoothstep(.6,.15,foot)*smoothstep(.02,.2,uSun.w));
   day=alb*E*(beam*nl*k+(1.-beam*.85)*mix(.16,1.,hemi)*ao+beam*.10*(1.-hemi)*ao)*.3183; lamp=alb*I*max(dot(N,l),0.)*mix(.6,1.,ao)*.3183;
   if(gloss>0.){ vec3 H=normalize(V+S); float f=pow(1.-max(dot(N,V),0.),4.); day+=gloss*E*.35*(beam*k*pow(max(dot(N,H),0.),36.)*.5*step(0.,dot(N,S))+f*hemi*.06); lamp+=gloss*I*pow(max(dot(N,normalize(V+l)),0.),42.)*.15; } }
 // What reaches the eye.

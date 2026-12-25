@@ -6247,5 +6247,5 @@ GENESIS_LANG({
 "К поплавкам":"A los flotadores",
 "Поплавков поблизости не нашлось.":"No se han encontrado flotadores cerca.",
 "Поплавок":"Flotador",
-"Живой остров: сверху камень, под ним колокол, как у медузы. Кормится светом и планктоном. Облик нарисован нами, размер выведен моделью из холода и тяжести этой планеты":"Una isla viva: piedra arriba y, debajo, una campana como la de una medusa. Se alimenta de luz y plancton. El aspecto lo dibujamos nosotros; el modelo dedujo el tamaño del frío y la gravedad de este planeta",
+"Живой остров: сверху камень, под ним колокол, как у медузы. Кормится светом и планктоном. Облик нарисован нами, размер тоже выбран нами: в холодном море такие крупнее":"Una isla viva: piedra arriba y, debajo, una campana como la de una medusa. Se alimenta de luz y plancton. El aspecto lo dibujamos nosotros y el tamaño también lo elegimos: en un mar frío son más grandes",
 });
