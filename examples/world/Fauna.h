@@ -395,9 +395,11 @@ private:
     const Room& roomOf(const One& m) const { const Kind& k=kinds_[std::size_t(m.kind)]; return m.form>=0 && k.forms[std::size_t(m.form)].own ? k.forms[std::size_t(m.form)].room : k.room; }
     /// Who stands about of the other herds and groves, as this one sees them.
     void neighbours(Flock& h) const {
-        h.others.clear(); if (h.far>kNear) return; double wide=0; for (const One& m:h.all) wide=std::max(wide,std::hypot(m.x,m.y)+roomOf(m).swung.around); h.extent=wide+20;
+        h.others.clear(); if (h.far>kNear) return; double wide=0; for (const One& m:h.all) wide=std::max(wide,std::sqrt(m.x*m.x+m.y*m.y)+roomOf(m).swung.around); h.extent=wide+20;
         for (const Flock* g:near_) { if (g==&h || g->all.empty()) continue; const Kind& k=kinds_[std::size_t(g->kind)]; if (k.flies() || g->out==0) continue; const Vec d=g->dir-h.dir; const double x=planet::dot(d,h.e)*radius_, y=planet::dot(d,h.n)*radius_; if (std::hypot(x,y)>wide+(k.rooted() ? k.spread+30 : g->extent)) continue;
-            for (const One& m:g->all) { const Room& r=roomOf(m); if (k.rooted() && (!r.known || r.open)) continue; Stand s{x+m.x,y+m.y,m.yaw,double(m.size),Habits::swings(m.act) || (Habits::swings(m.was) && m.blend<1) ? &r.swung : &r.calm}; if (std::hypot(s.x,s.y)<wide+s.row->around*s.size+8) h.others.push_back(s); } }
+            for (const One& m:g->all) {      // of the hundreds around only the few beside the herd are looked at closer
+                const double px=x+m.x, py=y+m.y, far=px*px+py*py; const Room& r=roomOf(m); const double most=wide+std::max(r.calm.around,r.swung.around)*double(m.size)+8; if (far>=most*most || (k.rooted() && (!r.known || r.open))) continue;
+                const Stand s{px,py,m.yaw,double(m.size),Habits::swings(m.act) || (Habits::swings(m.was) && m.blend<1) ? &r.swung : &r.calm}; const double least=wide+s.row->around*s.size+8; if (far<least*least) h.others.push_back(s); } }
     }
     /// Herds on the ground: Habits.h says what they do, this what each can and where the ground lets them go.
     /// The stones and trunks round a herd, asked for anew three times a second: they come and go with the eye.

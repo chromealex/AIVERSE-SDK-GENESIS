@@ -130,11 +130,11 @@ public:
             if (p.depth<fine) continue;
             if (all) { side_=side*.75+2; near_by_.push_back({p.middle,key(t)}); casters_.push_back(&p); }      // its shadow stays when the eye turns: no tuft is left out
             const float3 o=f.toScene(p.middle); float* to=places.data()+std::size_t(p.row)*4; to[0]=o.x; to[1]=o.y; to[2]=o.z; to[3]=way<26 && in ? float(tread(dev,p,way)) : 0; if (to[3]<=0) leave(p); if (!in) continue;
-            const Vec from=f.eye-p.middle;
+            const Vec from=f.eye-p.middle; const float ex=float(from.x), ey=float(from.y), ez=float(from.z);
             const float most=keep(float(std::max(0.,length(from)-p.reach)))*share_*thin_;
-            for (const auto n:p.order) { const Tuft& q=p.tufts[n]; if (q.rank>most) break; const float dx=q.at[0]-float(from.x), dy=q.at[1]-float(from.y), dz=q.at[2]-float(from.z), d=std::sqrt(dx*dx+dy*dy+dz*dz);
-                if (q.rank>keep(d)*share_*thin_) continue;
+            for (const auto n:p.order) { const Tuft& q=p.tufts[n]; if (q.rank>most) break; const float dx=q.at[0]-ex, dy=q.at[1]-ey, dz=q.at[2]-ez;
                 const float ahead=-(pz[0]*dx+pz[1]*dy+pz[2]*dz); if (ahead<-2 || std::fabs(px[0]*dx+px[1]*dy+px[2]*dz)>ahead*wx+mx || std::fabs(py[0]*dx+py[1]*dy+py[2]*dz)>ahead*wy+my) continue;
+                const float d=std::sqrt(dx*dx+dy*dy+dz*dz); if (q.rank>keep(d)*share_*thin_) continue;
                 const int m=p.model[n]; const float near=d*(.88f+.24f*q.rank)*near_; const int l=near<6.5f ? 0 : near<15*std::min(crisp,1.f) ? 1 : near<22 ? 2 : near<44*crisp ? 3 : near<88*crisp ? 4 : 5;
                 if (d<1.5f && beside_.size()<120) beside_.push_back({p.middle+Vec{q.at[0],q.at[1],q.at[2]},{q.at[0],q.at[1],q.at[2]},q.size,q.turn,m,trample && trample->any(body_) ? pressed(p,q) : Vec{}});
                 // Into each map of the sun only the tufts that stand under it: the finest is a few metres wide.
@@ -266,7 +266,7 @@ private:
     struct Piece { gfx::BufferHandle vertices, indices; std::uint32_t count=0; };
     struct Patch { int trodden=-1; double felt=-1; bool old=false; planet::Tile tile; Vec middle; int row=-1, low=0, depth=-1; double seen=0; std::vector<Tuft> tufts, wild; std::vector<std::uint16_t> order; std::vector<std::uint8_t> model; double reach=0; int wildLow=0; unsigned town=0; };      // wild: as the worker sent them, before a town took its part; order: of tufts by rank, those that stay longest first; model: which each of them is; reach: of them from the middle
     static std::uint64_t key(const planet::Tile& t) { return std::uint64_t(t.face)<<56|std::uint64_t(std::uint32_t(t.x))<<28|std::uint32_t(t.y); }
-    float keep(float d) const { const float a=1-.62f*std::clamp((d-14)/(far_*.45f),0.f,1.f), e=std::clamp((far_-d)/(far_*.35f),0.f,1.f); return a*e; }
+    float keep(float d) const { const float one=1/far_, a=1-.62f*std::clamp((d-14)*one*(1/.45f),0.f,1.f), e=std::clamp((far_-d)*one*(1/.35f),0.f,1.f); return a*e; }
     int pick(int kind, float turn) const { int n=0; for (const auto& m:models_) n+=int(m.kind)==kind; if (!n) return 0; int k=int(turn*97)%n; for (std::size_t i=0;i<models_.size();++i) if (int(models_[i].kind)==kind && !k--) return int(i); return 0; }
     /// Levels between those of the file and beyond them: of a level every step-th ribbon, as much wider. A ribbon is pairs of corners and a tip.
     struct Mesh { std::vector<std::uint8_t> corners; std::vector<std::uint16_t> index; };
