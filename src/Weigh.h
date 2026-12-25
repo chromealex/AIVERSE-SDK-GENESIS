@@ -6,7 +6,7 @@
 // senses) and charm (do they like the look, the sound, the smell) come as plain marks from 0 to 1 and are turned into work here, by what a people has to spare
 // and by how much it cares. So the poor build what is of use, the rich what is also pleasant, and those with charm 0 never pay for looks.
 //
-//   weigh::Purse purse;                      // Choice.h fills it for any year: purse(story,year)
+//   weigh::Purse purse;                      // Choice.h fills it for any year: purse(story,year,folk)
 //   std::vector<weigh::Option> all;          // of one kind, for one unit (a house, a watt, one fed); also "nothing", with cost 0 and no use
 //   const auto p=weigh::pick(all,purse);     // p.best, p.order, p.worth[i]: use, ease, charm and cost apart, all in work a year
 //
@@ -33,10 +33,10 @@ inline constexpr Matter kMatter[kStuffs]{
     {{"земли и камня","earth and stone"},0,.0004,1e5,2e6,2000,1200,false,false,Skill::Fine,0,60},
     {{"живой ткани","living tissue"},0,.002,1e6,3e7,800,420,false,true,Skill::Living,3,20},
     {{"нити и плёнки","thread and film"},0,.006,3e6,6e8,1350,420,false,false,Skill::Spin,2,15},
-    {{"железа","iron"},1450,.02,2.5e7,5e8,7800,900,true,true,Skill::Heat,3,40},
-    {{"стекла","glass"},1450,.015,1.5e7,5e7,2500,900,true,false,Skill::Heat,4,40},
-    {{"лёгкого металла","light metal"},1200,.02,2e8,4e8,2700,700,true,true,Skill::Heat,7,40},
-    {{"угольной нити","carbon thread"},1200,.06,2e8,5e9,1560,800,false,true,Skill::Spin,6,50}};
+    {{"железа","iron"},1450,.006,2.5e7,5e8,7800,900,true,true,Skill::Heat,3,40},
+    {{"стекла","glass"},1450,.005,1.5e7,5e7,2500,900,true,false,Skill::Heat,4,40},
+    {{"лёгкого металла","light metal"},1200,.008,2e8,4e8,2700,700,true,true,Skill::Heat,7,40},
+    {{"угольной нити","carbon thread"},1200,.03,2e8,5e9,1560,800,false,true,Skill::Spin,6,50}};
 
 /// Why a thing cannot be. Learn: not yet, they do not know enough; Way: they cannot get there yet. What learning can mend is Learn or Way, all others are for good.
 enum class No : std::uint8_t { None, Learn, Way, Absent, Heat, Weak, Dull, Melts, Source, Senseless, Air, Full }; inline constexpr int kNos=12;
