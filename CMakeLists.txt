@@ -1148,6 +1148,10 @@ target_include_directories(city PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME city COMMAND city)
 add_executable(city_told examples/world/city_told.cpp)
 target_include_directories(city_told PRIVATE "${CMAKE_SOURCE_DIR}/src")
+# Fliers in a wood: from trunks to spires to one building (src/Spires.h, docs/spires.md).
+add_executable(spires tests/Spires.cpp)
+target_include_directories(spires PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME spires COMMAND spires)
 # Living in a wood and up in it: trunks that bear, the way up by body, beasts, no fence for who flies (src/Grove.h, docs/grove.md).
 add_executable(grove tests/Grove.cpp)
 target_include_directories(grove PRIVATE "${CMAKE_SOURCE_DIR}/src")
