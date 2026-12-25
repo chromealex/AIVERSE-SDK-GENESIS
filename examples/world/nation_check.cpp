@@ -1,0 +1,45 @@
+// The history of a people (src/Nation.h) on a made-up planet, without a picture: the same planet tells the same story, towns stand on dry level ground,
+// nobody lives in the way of anybody else, everyone has a bed, numbers of houses are never given twice, and the planet decides how far they get.
+//   c++ -std=c++20 -O2 -Isrc examples/world/nation_check.cpp -o nation_check && ./nation_check
+#include "Nation.h"
+#include <cstdio>
+#include <map>
+#include <set>
+
+using namespace aiverse::genesis; using nation::V; using nation::Era; using nation::Kind;
+
+namespace {
+int bad=0;
+void check(bool ok, const std::string& what) { if (!ok && ++bad<=40) std::printf("FAIL %s\n",what.c_str()); }
+nation::Land toy(std::uint64_t seed=7) {
+    nation::Land l; l.seed=seed; l.sea=0; l.moons=1; l.high=[](V d, double) { return 260*std::sin(d.x*7+1)*std::cos(d.z*9)+30*std::sin(d.y*900)*std::cos(d.x*700); };
+    l.water=[](V, double) { return 0.; }; l.cover=[](V d) { nation::Cover c; c.warm=30-45*d.y*d.y; c.grass=.5+.4*std::sin(d.x*50); c.trees=.4-.3*std::sin(d.x*50); c.rock=.15; return c; }; return l;
+}
+kindred::Traits folk() { kindred::Traits f; f.present=f.fire=f.settled=true; return f; }
+}
+
+int main() {
+    const auto land=toy(); const auto h=nation::history(land,folk()), again=nation::history(land,folk()); check(h.any && h.sites.size()>20,"there are places to live");
+    check(h.since==again.since && h.lives.size()==again.lives.size(),"the same planet tells the same story");
+    for (int e=1;e<nation::kEras;++e) check(h.since[std::size_t(e)]>=h.since[std::size_t(e-1)],"eras come one after another");
+    check(h.since[int(Era::Ships)]<nation::kNever,"a good planet gets as far as ships");
+    { double before=0; for (double y:{h.from+1,h.since[1]+300,h.since[2]+300,h.since[3]+150}) { const auto n=nation::at(h,y); check(n.population>before,"more people in a later era"); before=n.population; } }
+    std::set<std::uint32_t> met; std::map<std::uint32_t,std::pair<int,double>> known; int plans=0;
+    for (std::size_t i=0;i<3 && i<h.lives.size();++i) for (double y=h.lives[i].founded+3;y<std::min(h.lives[i].founded+9000,h.to);y+=y<h.since[1] ? 397 : 211) {
+        nation::Town t, u; if (!nation::plan(h,land,i,y,t)) continue; ++plans; nation::plan(again,land,i,y,u); check(t.version==u.version && t.plots.size()==u.plots.size(),"the same plan twice");
+        const std::string at="town "+std::to_string(i)+", year "+std::to_string(int(y)); int sleep=0; for (const auto& d:t.districts) sleep+=d.population; std::set<std::uint32_t> ids;
+        for (const auto& p:t.plots) { check(ids.insert(p.id).second && !(p.id>>31),at+": two plots with one number"); check(p.built<=y,at+": built before its time"); sleep+=p.sleepers; const auto it=known.find(p.id); if (it==known.end()) known[p.id]={int(p.kind),p.built}; else check(it->second.first==int(p.kind) && it->second.second==p.built,at+": a number came back for another house");
+            const V d=nation::over(t.dir,land.radius,p.x,p.z); if (p.kind!=Kind::Dock) check(land.high(d,4)>land.water(d,4),at+": a "+nation::kKindNames[std::size_t(p.kind)]+" in the water"); check(p.node>=0 && p.node<int(t.nodes.size()),at+": no way to the door"); }
+        if (y<h.lives[i].ended) check(sleep==t.population,at+": "+std::to_string(sleep)+" beds taken by "+std::to_string(t.population));
+        for (std::size_t a=0;a<t.plots.size();++a) for (std::size_t b=a+1;b<t.plots.size();++b) { const auto &p=t.plots[a], &q=t.plots[b]; if (p.kind==Kind::Field || q.kind==Kind::Field || p.kind==Kind::Dock || q.kind==Kind::Dock) continue; const double far=std::hypot(p.x-q.x,p.z-q.z), room=(std::min(p.width,p.depth)+std::min(q.width,q.depth))/2; check(far>room*.95,at+": "+nation::kKindNames[std::size_t(p.kind)]+" stands in "+nation::kKindNames[std::size_t(q.kind)]); }
+        std::set<int> open{0}; for (const auto& r:t.roads) { check(open.count(r.from)==1,at+": a road that hangs on nothing"); open.insert(r.to); }
+    }
+    check(plans>40,"plans to look at");
+    // What stops them.
+    { auto f=folk(); f.fire=false; const auto q=nation::history(land,f,12000); check(q.stalled==nation::Stall::NoFire && q.since[int(Era::Metal)]==nation::kNever,"no metal without fire"); }
+    { auto l=toy(); l.rocket=3; const auto q=nation::history(l,folk()); check(q.stalled==nation::Stall::Heavy && q.since[int(Era::Electric)]<nation::kNever,"no rocket from a planet that is too heavy"); }
+    { auto l=toy(); l.moons=0; const auto q=nation::history(l,folk()); check(q.since[int(Era::Moon)]==nation::kNever && q.since[int(Era::Ships)]<nation::kNever,"without a moon they go to the neighbours"); }
+    { auto l=toy(); l.cover=[](V) { nation::Cover c; c.rock=1; return c; }; const auto q=nation::history(l,folk()); check(q.stalled==nation::Stall::Barren,"no fields on bare rock"); }
+    { kindred::Traits f; const auto q=nation::history(land,f); check(!q.any && nation::at(q,0).towns.empty(),"nobody, no towns"); }
+    std::printf("%zu places, %zu towns, %d plans, eras",h.sites.size(),h.lives.size(),plans); for (double y:h.since) std::printf(" %.0f",y); std::printf("\n%s\n",bad ? "FAILED" : "ok"); return bad!=0;
+}
