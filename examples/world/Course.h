@@ -767,8 +767,8 @@ private:
     void hover(const Worlds& w, const Anchor& b, double dt) {
         // The true ground came in place of a rough one: close to it the eye goes with it, or it would hang over a hollow or sit in a hill.
         if(const double seen=w.see(on_,eye_,ray_);!std::isnan(seen)) { if(const double by=seen-length(point_-eye_);seen>0 && std::fabs(by)<length(point_-eye_)*.25) point_=point_+ray_*by; }
-        // It may come little by little: what is not taken yet adds up.
-        else if(const double now=under(w), by=now-floor_;std::fabs(by)>length(point_-eye_)*.03) { floor_=now; const Vec up=course::unit(point_); point_=point_+up*by; eye_=eye_+up*by; }
+        // It may come little by little: what is not taken yet adds up. And it may come at once, tens of metres off: where it is lower the eye goes down in some tenths of a second.
+        else if(const double left=under(w)-floor_;std::fabs(left)>length(point_-eye_)*.03) { const double by=left>0 ? left : left*(1-std::exp(-6*dt)); floor_+=by; const Vec up=course::unit(point_); point_=point_+up*by; eye_=eye_+up*by; }
         const double s=length(point_-eye_), k=clamp_(s), v=speed_*9; const auto need=[&](double t) { const Vec p=point_-ray_*t; const double r=length(p); const Vec n=p*(1/r); return b.radius+w.beneath(on_,p,k)+(w.water(on_,n) ? .012 : room(t))-r; };
         margin_=std::min(1.,margin_+dt*.6);
         // What the way of the next moments asks for, the nearer the more: the eye is up before the slope is there.
@@ -790,7 +790,10 @@ private:
     }
     /// Back to the foot on the ground: the same picture, and whatever had been asked for goes on.
     void land(const Worlds& w) {
-        const Climb c=climb_; const auto then=then_; const double v=speed_, p0=push_[0], p1=push_[1]; const int goal=goal_; const bool aimed=aimed_, day=toDay_; const Grip g=grip_; near_=false; const double high=std::max(view_.altitude,.005); back(w);
+        const Climb c=climb_; const auto then=then_; const double v=speed_, p0=push_[0], p1=push_[1]; const int goal=goal_; const bool aimed=aimed_, day=toDay_; const Grip g=grip_; near_=false;
+        // On the way down to ground that has come lower the camera does not stop: its foot is there already, and the rest of the height goes as settling() takes it.
+        const double low=std::isnan(w.see(on_,eye_,ray_)) ? std::max(under(w)-floor_,-(view_.altitude-std::min(view_.altitude,.012))) : 0, left=low<-.03*length(point_-eye_) ? low : 0, high=std::max(view_.altitude+left,.005);
+        if(left) { const Axes a=w.anchor(on_).axes; const Vec eye=a.in(view_.eye); take(w,on_,eye+course::unit(eye)*left,{a.in(view_.axes.x),a.in(view_.axes.y),a.in(view_.axes.z)}); sink_=-left; sunk_=.5; compose(w,w.anchor(on_),0); } else back(w);
         climb_=c; then_=then; speed_=v; push_[0]=p0; push_[1]=p1; goal_=goal; aimed_=aimed; toDay_=day; grip_=g; margin_=1; keep_=high;
     }
     /// Among the planets of a star no point is held closer than this, metres.
