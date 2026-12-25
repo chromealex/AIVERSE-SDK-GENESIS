@@ -173,13 +173,31 @@ void hop(const std::string& name, double way, double top, double slow) {
     }
     std::printf("     %s: widest texel near by after landing, on the mean %.1f px\n",name.c_str(),blur); check(due>=0 && due<8,name+": pictures after landing until the ground near by is there, if only of drafts",due); check(many<20,name+": pictures after landing with a step over 3 px between two tiles, of 230",many);
 }
+/// A place is chosen from high above, and the workers bring only six tiles a picture: the ground at the place itself is asked for to the bottom first, the rest
+/// of the picture after it, and scout() tells how much of it is here without ever going back by much.
+void ahead() {
+    const auto card=aiverse::gfx::createCpuDevice(); if (!card) { check(false,"ahead: no device",0); return; } auto& dev=*card;
+    Ground ground; ground.smaller=false; Ground::View v; Frame& f=v.frame; f.width=1200; f.height=700; f.radius=R; f.unit=1; f.camera.fovY=.62f; const double pixel=2*std::tan(f.camera.fovY*.5)/f.height, over=400, back=700;
+    const Vec up=pl::direction(26.593475,66.585439), north=pl::normalize(Vec{0,1,0}-up*up.y), east=pl::cross(north,up); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0; f.eye=up*(R+over)-north*back; f.altitude=over;
+    const auto turn=aiverse::render::quat::axisAngle({1,0,0},-float(std::atan2(over,back))); f.camera.setPose({0,0,0},turn); const auto cx=turn.rotate({1,0,0}), cy=turn.rotate({0,1,0}), cz=turn.rotate({0,0,-1}); const float th=std::tan(f.camera.fovY*.5f), tw=th*float(f.width)/float(f.height);
+    const float3 planes[4]={normalize(cx+cz*tw),normalize(cx*-1.f+cz*tw),normalize(cy+cz*th),normalize(cy*-1.f+cz*th)};
+    const int goal=ground.depthFor(R,std::hypot(over,back)); auto sheet=std::make_unique<Sheet>(); int deep=-1, all=-1; double share=0, fell=0; const auto give=[&](const Ground::Wish& w) { bake(w.key,0,0,*sheet,[](Vec) { return 0.; }); ground.take(dev,w.key,*sheet); if (w.draft) ground.draft(w.key); };
+    Ground::View high; high.frame=f; high.frame.eye=up*(R*4); high.frame.altitude=R*3; for (int step=0;step<20;++step) { high.frame.seconds=step*.05; ground.begin(step*.05); ground.choose(high.frame,pixel,planes,false,high,1e30); const auto list=ground.wishes; for (const auto& w:list) give(w); }      // the whole disc, as it is seen before the choice
+    for (int step=0;step<400 && all<0;++step) {
+        f.seconds=1+step*.05; ground.begin(f.seconds); const double now=ground.scout(f,pixel,planes,v,up); fell=std::max(fell,share-now); share=now; if (now>.69) all=step;
+        auto list=ground.wishes; std::sort(list.begin(),list.end(),[](const auto& a, const auto& b) { return a.weight>b.weight; }); if (list.size()>6) list.resize(6);
+        for (const auto& w:list) give(w);
+        if (deep<0 && ground.depth(0,up,true)>=goal-1) deep=step;
+    }
+    std::printf("     ahead: the place itself after %d pictures, all of the picture in drafts after %d\n",deep,all); check(deep>=0 && deep<=goal*2,"ahead: pictures until the ground at the place is there",deep); check(all>deep*2,"ahead: the rest comes after it",all); check(fell<.2,"ahead: how far the share went back",fell);
+}
 }
 
 int main() {
     mountains("mountains, standing",25,0,8); mountains("mountains, walking",5,1,8); mountains("mountains, flying",300,25,4); 
     hop("to a mountain 25 km off",25000,3000,.05); hop("to a mountain 400 km off",400000,90000,.05);
     hop("to a mountain 25 km off, a slow net",25000,3000,.01); hop("to a mountain 400 km off, a slow net",400000,90000,.01);
-    climb();
+    ahead(); climb();
     travel("the bed of a sea",-66,5,260); travel("land",300,3,1e30);
     travel("the bed of a sea on a phone",-66,5,260,true); travel("land on a phone",300,3,1e30,true);
     // Drafts of a savanna stood fifteen metres off, and with those that were only stepped over the ground before the feet went out of the picture.
