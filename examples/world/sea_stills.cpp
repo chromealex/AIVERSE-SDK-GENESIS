@@ -128,7 +128,7 @@ int main(int argc, char** argv) {
     std::unique_ptr<gw::DrifterLayer> floater; if (const char* w=std::getenv("FLOATER")) {
         unsigned seed=1; double e=0, n=-3000, moment=-60; std::sscanf(w,"%u %lf %lf %lf",&seed,&e,&n,&moment);
         floater=std::make_unique<gw::DrifterLayer>(gw::DrifterLayer::Hooks{gw::airGlsl(0)+"float drifterShade(vec3 p){ return cloudLit(p,1.); }\n",gw::CloudAir::kTextures,[&](gfx::Device& d, const gw::Frame& g) { auto b=air.own(); const auto e=g.toSceneAxis(g.eye); b.eye={e.x,e.y,e.z,b.eye.w}; b.to={g.sun.x,g.sun.y,g.sun.z,b.to.w}; air.bind(d,0,b); },[&](Vec d) { return gw::DrifterLayer::Water{ground(d,0),0,.7}; },[&] { return alt<0; }},std::getenv("PHONE")!=nullptr);
-        genesis::planet::Drifter::Kind k; if (genesis::planet::Drifter::of({model.gravity,18,seed},k)) { floater->set(3,k); floater->call(genesis::planet::normalize(oe*e+on*n+o*std::sqrt(R*R-e*e-n*n)),-moment); }
+        floater->instant(true); genesis::planet::Drifter::Kind k; if (genesis::planet::Drifter::of({model.gravity,18,seed},k)) { floater->set(3,k); floater->call(genesis::planet::normalize(oe*e+on*n+o*std::sqrt(R*R-e*e-n*n)),-moment); }
         sea.ice({[](Vec) { return 0.; },[&](const gw::Frame&, double reach) { return floater->around(reach); },[&](gfx::Device& d, const gw::Frame& g) { floater->cast(d,g,700); }}); }
     gw::Undersea under(sea,std::getenv("PHONE")!=nullptr); under.instant(true); under.set(3); under.life().none(); std::unique_ptr<gw::DrifterLayer::Deep> deep; const bool dives=floater && alt<0; if (dives) { floater->water(&under); } if (floater) deep=std::make_unique<gw::DrifterLayer::Deep>(*floater);
     f.eye=up*(R+alt); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;

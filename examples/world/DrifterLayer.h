@@ -11,6 +11,7 @@
 #include "Layer.h"
 #include "Undersea.h"
 #include "Volume.h"
+#include <cstdio>
 #include <functional>
 #include <optional>
 #include <string>
@@ -34,10 +35,11 @@ public:
     int host() const override { return body_; }
     const std::string& error() const { return error_; }
     /// The planet with the sea and who lives in it; none: nobody.
-    void set(int body, std::optional<Kind> k) { if (body==body_ && k.has_value()==kind_.has_value() && (!k || k->seed==kind_->seed)) return; body_=body; kind_=k; herds_.clear(); near_.clear(); called_.reset(); stale_=true; asked_=-1e9; }
+    void set(int body, std::optional<Kind> k) { if (body==body_ && k.has_value()==kind_.has_value() && (!k || k->seed==kind_->seed)) return; body_=body; kind_=k; herds_.clear(); near_.clear(); called_.reset(); asked_=-1e9; }
     const std::optional<Kind>& kind() const { return kind_; }
-    /// One herd drifts at this very place from now on; its largest sets out for a dive in so many seconds. False: nobody lives in this sea.
-    bool call(Vec direction, double dives=40) { if (!kind_) return false; called_=direction; dives_=dives; herds_.erase(kCalled); asked_=-1e9; return true; }
+    /// One herd drifts at this very place from now on; its largest sets out for a dive in so many seconds, 200 at most. False: nobody lives in this sea.
+    bool call(Vec direction, double dives=40) { if (!kind_) return false; called_=direction; dives_=std::clamp(dives,0.,200.); herds_.erase(kCalled); asked_=-1e9; return true; }
+    void instant(bool on) { instant_=on; }
     /// Some are in the picture: it does not stand still.
     bool moves() const { return !near_.empty(); }
     bool around(double reach) const { return std::any_of(near_.begin(),near_.end(),[&](const Near& n) { return n.away<reach; }); }
@@ -77,7 +79,9 @@ public:
             near_.push_back(n);
         }
         seen_.count=int(near_.size()); if (near_.empty()) { if (made() && (idle_+=std::max(double(f.dt),1e-3))>25) drop(dev); return; }
-        idle_=0; if ((!made() && !make(dev)) || (below() && !deep_.valid() && !dive(dev))) { broken_=true; near_.clear(); drop(dev); return; }
+        idle_=0; if (!made()) { dev.setDeferredShaderBuild(!instant_); const bool good=make(dev); dev.setDeferredShaderBuild(false); if (!good) { broken_=true; near_.clear(); drop(dev); return; } }
+        // The browser builds the shaders beside the picture; until all are there nobody is drawn. The herd is far off by then.
+        if (!ready_ && !warm(dev)) { near_.clear(); if (broken_) drop(dev); return; }
         for (const auto& n:near_) if (n.drawn && !mesh(dev,n.level)) { broken_=true; near_.clear(); drop(dev); return; }
         std::sort(near_.begin(),near_.end(),[](const Near& a, const Near& b) { return a.away<b.away; });
     }
@@ -104,7 +108,7 @@ private:
     struct Near { One one; Pose pose; Vec at, x, y, z; double away=0, wide=1; int level=2; bool drawn=false; };
     struct Mesh { gfx::BufferHandle points, index; std::uint32_t count=0; };
     struct Block { float clip[16]; float4 x, y, z, at, move, look, stone, crust, flesh, leaf, glow; };
-    Hooks h_; bool lean_=false, broken_=false, stale_=true; int body_=-1; std::optional<Kind> kind_; std::unordered_map<std::uint64_t,Herd> herds_; std::vector<Near> near_; Seen seen_; std::optional<Vec> called_; double dives_=40, now_=0, asked_=-1e9, radius_=6.4e6, idle_=0; Vec from_;
+    Hooks h_; bool lean_=false, broken_=false, instant_=false, ready_=false; int body_=-1; std::optional<Kind> kind_; std::unordered_map<std::uint64_t,Herd> herds_; std::vector<Near> near_; Seen seen_; std::optional<Vec> called_; double dives_=40, now_=0, asked_=-1e9, radius_=6.4e6, idle_=0; Vec from_;
     Mesh mesh_[3]; gfx::PipelineHandle lit_, sheet_, cast_, deep_, glow_; Undersea* water_=nullptr; std::vector<gfx::ShaderHandle> shaders_; std::string error_;
     static double square(double x) { return x*x; }
 
@@ -149,13 +153,16 @@ private:
         const std::string own=block(0), head=std::string(kPlaceGlsl)+own;
         lit_=pipe(dev,head+h_.glsl+kMove+kVertex,own+h_.glsl+sizes()+kNoise+kSkin+kLit,h_.textures,3,0,"floater"); sheet_=pipe(dev,head+kMove+kBare,own+sizes()+kNoise+kSkin+kSheet,0,1,1,"floater, sheet"); cast_=pipe(dev,own+kMove+kCast,"void main(){}\n",0,1,2,"floater, shade");
         glow_=pipe(dev,head+h_.glsl+kMove+kGlowVertex,own+h_.glsl+sizes()+kNoise+kSkin+kGlow,h_.textures,3,3,"floater, lights");
-        return lit_.valid() && sheet_.valid() && cast_.valid() && glow_.valid();
+        if (water_) deep_=pipe(dev,std::string(kPlaceGlsl)+Undersea::words()+block(4)+kMove+kDeepVertex,water_->optics()+block(4)+sizes()+kNoise+kSkin+kDeep,water_->textures(),5,0,"floater, under water");
+        return lit_.valid() && sheet_.valid() && cast_.valid() && glow_.valid() && (!water_ || deep_.valid());
     }
-    bool dive(gfx::Device& dev) {
-        deep_=pipe(dev,std::string(kPlaceGlsl)+Undersea::words()+block(4)+kMove+kDeepVertex,water_->optics()+block(4)+sizes()+kNoise+kSkin+kDeep,water_->textures(),5,0,"floater, under water"); return deep_.valid();
+    bool warm(gfx::Device& dev) {
+        using S=gfx::Device::PipelineColorWarmStatus; bool all=true;
+        for (auto p:{lit_,sheet_,cast_,glow_,deep_}) if (p.valid()) { const auto s=dev.warmPipelineColorStatus(p,gfx::PixelFormat::RGBA16F); if (s==S::Failed) { error_="floaters: "+std::string(dev.lastError()); std::fprintf(stderr,"%s\n",error_.c_str()); broken_=true; return false; } all&=s==S::Ready; }
+        return ready_=all;
     }
     void drop(gfx::Device& dev) {
-        for (auto& m:mesh_) { if (m.points.valid()) dev.destroyBuffer(m.points); if (m.index.valid()) dev.destroyBuffer(m.index); m={}; } for (auto* p:{&lit_,&sheet_,&cast_,&deep_,&glow_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto s:shaders_) dev.destroyShader(s); shaders_.clear(); idle_=0;
+        for (auto& m:mesh_) { if (m.points.valid()) dev.destroyBuffer(m.points); if (m.index.valid()) dev.destroyBuffer(m.index); m={}; } for (auto* p:{&lit_,&sheet_,&cast_,&deep_,&glow_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto s:shaders_) dev.destroyShader(s); shaders_.clear(); idle_=0; ready_=false;
     }
     void all(gfx::Device& dev, const Frame& f, gfx::PipelineHandle pipe, const aiverse::render::mat4& clip, bool lit, double within, bool deep=false) const {
         if (near_.empty() || !pipe.valid()) return; bool any=false; const Kind& k=*kind_; Block b{}; std::copy(clip.m,clip.m+16,b.clip); const double pixel=2*std::tan(double(f.camera.fovY)*.5)/f.height; const bool under=below();
@@ -273,13 +280,13 @@ out vec3 vRest,vAt,vN,vPos; out vec4 vOwn;
 void main(){ vec3 n; vAt=moved(n); vN=n; vRest=aAt; vOwn=aOwn; vPos=stood(vAt); vec3 g=vPos/lUnit.x; gl_Position=lClip*vec4(lUnit.y>.5?place(g):g,1.); }
 )";
     // With the eye in the water: the light is that of Undersea.h, the lamp too. A body a hundred metres across drowns in water one sees thirty metres through, so for this
-    // body alone the water between it and the eye is half as thick: a licence of the drawing, docs/drifters.md says so.
+    // body alone the water between it and the eye is half as thick and never thicker than that of a clear sea, or a bloom of plankton, which it lives on, would hide it at five metres: a licence of the drawing, docs/drifters.md says so.
     static constexpr const char* kDeep=R"(
 void main(){ mat3 m=mat3(dX.xyz,dY.xyz,dZ.xyz); float t=length(vPos), open, gloss, thin, over=vAt.y-dAt.w; if(over>.6) discard; vec3 V=-(vPos/t)*m, F=normalize(vN), N, c, own; if(dot(F,V)<0.) F=-F; N=F; skin(t*dY.w/max(dot(F,V),.3),N,c,open,gloss,thin,own);
   // The roof of stone keeps the sun from all that hangs below it.
   vec3 B=sunUnder(uUp.xyz)*m; float R=dX.w*dStone.w, roof=1., y=-.10*dFlesh.w*dStone.w; if(vOwn.x>.5&&vAt.y<y){ vec2 q=vAt.xz+B.xz*((y-vAt.y)/max(B.y,.3)); float below=clamp((y-vAt.y)/R,0.,2.), r=length(vAt.xz)/R; roof=smoothstep(.86,1.06,length(q)/R); open*=mix(1.,.35+.65*smoothstep(.55,1.35,r+.30*below),smoothstep(0.,.05,below)); }
   vec3 day, lamp, day2, lamp2; lit(c,m*N,vPos,open,gloss,day,lamp); day*=.30+.70*roof; vec3 thro=c*(.6+.8*c/max(max(c.r,max(c.g,c.b)),.01)); lit(thro,-(m*N),vPos,open,0.,day2,lamp2); day+=day2*thin*(.25+.75*roof)*1.25; lamp+=lamp2*thin*.6;
-  own*=(.55+2.4*lAim.w)*(vOwn.x<.5?0.:1.); float w=t*.5; vec3 T=exp(-uLost.rgb*w), glow=waterGlow(vPos/t,t*.62,uKd.w,uUp.xyz,daylight(uA.w,uSun.w));
+  own*=(.55+2.4*lAim.w)*(vOwn.x<.5?0.:1.); float w=t*.5; vec3 T=exp(-min(uLost.rgb,vec3(.36,.080,.055))*w), glow=waterGlow(vPos/t,t*.62,uKd.w,uUp.xyz,daylight(uA.w,uSun.w));
   o=vec4(seaOut((day*T+glow)*eyeAt()+(lamp+own)*T),1.); }
 )";
 };

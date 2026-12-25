@@ -1314,11 +1314,11 @@ async function mount(canvas, o) {
     /// The giant that is near: {name, plan, length, metres to its skin, calls: how many times it has raised its voice, state: 'comes', 'beside', 'leaves'}; null: none. leviathans: how many kinds live in the sea at hand.
     get giant() { const p = M._world_leviathan() >> 3, s = M.HEAPF64; return s[p + 1] ? { name: ['Громада', 'Лента', 'Колокол'][s[p + 2]], plan: s[p + 2], length: s[p + 3], metres: s[p + 4], calls: s[p + 5], state: ['', 'comes', 'beside', 'leaves'][s[p + 6]] } : null; },
     get leviathans() { return M.HEAPF64[M._world_leviathan() >> 3]; },
-    /// To the floaters, animals under a roof of stone (docs/drifters.md), over the nearest open deep of a planet; the largest dives in so many seconds. under: to them from below. False where none live.
+    /// To the floaters, animals under a roof of stone (docs/drifters.md), over the nearest open deep of a planet; the largest dives in so many seconds, 200 at most. under: to them from below. False where none live.
     async raft(id = this.state().body, { seconds = 45, under = false } = {}) {
       let p = null; if (!await this.sound(id, true, () => null, q => p = q)) return false; const s = this.state(), at = { body: id, lat: p.lat, lon: p.lon, heading: s.heading || 0 };
       const there = () => M._world_drifter_call(names.indexOf(id), p.lat, p.lon, seconds); for (let k = 0; !there(); k++) { if (k > 100 || this.state().body !== id) return false; if (k === 0) this.go({ ...at, distance: 260, tilt: 74 }); await new Promise(ok => setTimeout(ok, 100)); }
-      if (under) this.dive({ ...at, lat: p.lat - Math.cos(at.heading * Math.PI / 180) * 105 / p.metres, lon: p.lon - Math.sin(at.heading * Math.PI / 180) * 105 / p.metres / Math.max(Math.cos(p.lat * Math.PI / 180), .05), depth: 26, look: 10 }); else this.go({ ...at, distance: 260, tilt: 74 });
+      if (under) this.dive({ ...at, lat: p.lat - Math.cos(at.heading * Math.PI / 180) * 78 / p.metres, lon: p.lon - Math.sin(at.heading * Math.PI / 180) * 78 / p.metres / Math.max(Math.cos(p.lat * Math.PI / 180), .05), depth: 30, look: 24 }); else this.go({ ...at, distance: 260, tilt: 74 });
       return p;
     },
     /// The floater nearest to the camera: {metres, wide, down: metres of water over its stone, state: 'afloat', 'closes', 'dives', 'below', 'rises', count: how many are in the picture}; null: none. drifters: do they live in the sea at hand.
