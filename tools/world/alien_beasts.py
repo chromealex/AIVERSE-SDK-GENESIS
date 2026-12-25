@@ -880,7 +880,7 @@ def halo(b):
     i = np.floor(k).astype(int)
     w[np.arange(m), i % n] = 1 - (k - i)
     w[np.arange(m), (i + 1) % n] += k - i
-    b.grid(G[:, ::-1], "skin", q, w)
+    b.grid(G, "skin", q, w)
     for i in range(12):                                      # its small organs sit on the inner rim, in the shade of the wing
         f = i / 12 * TAU
         b.turned(swell(.045, .035, -.05), "bead", [q[int(i / 12 * n)]], sides=9, at=(.60 * np.cos(f), .60 * 1.15 * np.sin(f), .27))

@@ -472,7 +472,14 @@ inline Made landBody(const Kind& kind,int texture) {
             for (const auto& s:b.copies[l]) {
                 if ((s.what==4)!=(mat==1)) continue;
                 const auto base=std::uint32_t(p.positions.size()/3);
-                for (const auto& q:s.points) {
+                // A sheet that limbs were sewn to brings its own triangles (CreatureWeld.h): the grid under them has holes there, and points of a hole stay out.
+                std::vector<std::uint32_t> to(s.points.size(),s.faces.empty() ? 0u : ~0u);
+                for (const auto& f:s.faces) for (int k:f) to[std::size_t(k)]=0;
+                auto next=base;
+                for (auto& k:to) if (!k) k=next++;
+                for (std::size_t at=0;at<s.points.size();++at) {
+                    if (to[at]==~0u) continue;
+                    const auto& q=s.points[at];
                     for (double v:{q.p.x,q.p.y,q.p.z}) p.positions.push_back(float(v));
                     for (double v:{q.n.x,q.n.y,q.n.z}) p.normals.push_back(float(v));
                     p.uvs.push_back(float((s.x+q.v*s.w)/b.canvas));
@@ -480,18 +487,23 @@ inline Made landBody(const Kind& kind,int texture) {
                     for (int k=0;k<4;++k) { p.joints.push_back(q.joint[k]); p.weights.push_back(q.weight[k]); }
                     if (tinted) { for (double v:{q.tint.x,q.tint.y,q.tint.z}) p.tints.push_back(std::uint8_t(std::clamp(v,0.,1.)*255+.5)); p.tints.push_back(255); }
                 }
+                // A sheet has one outside: where its normals bend round an edge a single triangle must not turn over.
+                std::vector<std::array<std::uint32_t,3>> faces;
+                double outward=0;
                 const auto face=[&](std::uint32_t x,std::uint32_t y,std::uint32_t z) {
                     const auto &A=s.points[x], &B=s.points[y], &C=s.points[z];
                     const V n=cross(B.p-A.p,C.p-A.p);
                     if (len(n)<1e-10*b.size) return;
-                    if (dot(n,A.n+B.n+C.n)<0) std::swap(y,z);
-                    for (auto i:{x,y,z}) p.index.push_back(base+i);
+                    outward+=dot(n,A.n+B.n+C.n);
+                    faces.push_back({x,y,z});
                 };
-                for (int i=0;i+1<s.rows;++i) for (int j=0;j+1<s.cols;++j) {
+                for (const auto& f:s.faces) face(std::uint32_t(f[0]),std::uint32_t(f[1]),std::uint32_t(f[2]));
+                if (s.faces.empty()) for (int i=0;i+1<s.rows;++i) for (int j=0;j+1<s.cols;++j) {
                     const auto q=std::uint32_t(i*s.cols+j), w=q+std::uint32_t(s.cols);
                     face(q,w,q+1);
                     face(q+1,w,w+1);
                 }
+                for (const auto& [x,y,z]:faces) for (auto k:{x,outward<0 ? z : y,outward<0 ? y : z}) p.index.push_back(to[k]);
             }
             if (!l) out.faces+=int(p.index.size()/3);
             if (!p.index.empty()) level.parts.push_back(std::move(p));
