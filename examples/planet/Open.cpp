@@ -11,6 +11,7 @@
 #include "Json.h"
 #include "Moonlet.h"
 #include "Plumes.h"
+#include "Razors.h"
 #include "Rock.h"
 #include "Scars.h"
 #include "Seabed.h"
@@ -122,6 +123,10 @@ std::unique_ptr<Surface> open(Maps m) {
         auto land=Vented::over(composed(std::move(dry),g),g.word("name"));
         if (const double apart=g.number("blades.0"); apart>0) land=std::make_unique<Blades>(std::move(land),apart,g.number("blades.1",apart*.24),std::uint32_t(l.seed%100003));
         if (g.yes("glacier")) return std::make_unique<Glacier>(std::move(land),std::uint32_t(l.seed%100003));
+        if (const double tall=g.number("razors.tallM"); tall>0) {
+            auto own=std::make_unique<Razors>(std::move(land),tall,std::uint32_t(l.seed%100003)); if (g.has("razors.lat")) own->level(direction(g.number("razors.lat"),g.number("razors.lon")),g.number("razors.flatM",200),g.number("razors.wideM",300));
+            return own;
+        }
         if (plain) return land;
         return std::make_unique<Drifts>(std::move(land),l.pressurePa>100);
     }

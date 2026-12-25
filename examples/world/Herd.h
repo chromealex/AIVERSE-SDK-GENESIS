@@ -76,6 +76,8 @@ public:
     bool alive(int kind) const { return kind>=0 && kind<int(kinds_.size()) && !kinds_[std::size_t(kind)]->gone; }
     /// Somebody of it is near or on the way: the model stays.
     void need(int kind) { if (alive(kind)) kinds_[std::size_t(kind)]->unused=0; }
+    /// How many pictures wait to be packed, four megabytes each till then.
+    int jobs() const { return int(jobs_.size()); }
     /// Pictures are still being packed: the page has to go on drawing.
     bool busy() const { if (!jobs_.empty()) return true; for (const auto& k:kinds_) if ((k->pelt && !k->bald.empty()) || k->furred<k->locks()) return true; return false; }
     /// Once a frame, whoever is shown. Returns the models that have just been given back.
@@ -163,7 +165,8 @@ public:
             auto& p=place(b,f); const float3 at=f.toScene(b.dir*(f.radius+p.height+b.lift+k.top*b.size*.5)), c=view.transformPoint(at); const float d=length(at);
             const float px=r/std::max(d,r)/pixel;
             const bool looked=c.z<r && std::fabs(c.x)<-c.z*wide*1.05f+r && std::fabs(c.y)<-c.z*th*1.05f+r;
-            if (!p.on) { if (looked && px>kEntry && !settling_) continue; p.on=true; p.shown=looked && px>kTiny ? 0.f : 1.f; p.level=std::max(copy(px,-1),k.finest()); }
+            if (!p.on) { if (looked && px>kEntry && !settling_ && !b.rooted) continue;      // what is rooted has nowhere to come from: it takes shape where it stands
+                p.on=true; p.shown=looked && px>kTiny ? 0.f : 1.f; p.level=std::max(copy(px,-1),k.finest()); }
             p.shown=std::min(1.f,p.shown+float(f.dt)*2);
             if (looked) large=std::max(large,px*2/float(f.height)); if (px>kSharp && !k.close) k.close=px>kBeside; if (looked && px>kSharp) k.unseen=0;
             const int want=std::max(copy(px,p.level),k.finest()); if (p.turn>0) p.turn=std::max(0.f,p.turn-float(f.dt)*3); else if (want!=p.level) { p.before=p.level; p.level=want; p.turn=px>kTiny ? 1.f : 0.f; }

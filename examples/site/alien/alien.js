@@ -1,4 +1,4 @@
-// «Неземная жизнь»: the tab with ten invented systems, each with life made for one trait of its planet (docs/alien-systems.md).
+// «Неземная жизнь»: the tab with eleven invented systems: ten with life made for one trait of its planet, and Orthros, where nobody could live in the open (docs/alien-systems.md).
 //   const alien = await GenesisAlien({wanted, dive});
 //   alien.worlds            // for the wheel of explore.js: a star with its planets, `system()` says it to the scene
 //   alien.paper(el, world)  // its page for the tab «Атлас»: who lives there and why it looks so
@@ -45,7 +45,12 @@ const LIFE = {
     ['gen:life-tish:4', 'Дерево-гнездовье', 19, 'Дом листвяков: под ветвями раскидистого дерева на толстых верёвках висят плетёные гнёзда. На ветру они качаются, но не ломаются, а хищнику до них не достать.']] },
   'life-zyb': { name: 'Зыбь', line: 'Море песка под слабой тяжестью: здешний великан плавает в дюнах', beasts: [
     ['ridger', 'Гребнеход', 110, 'Голова лопатой раздвигает песок, ласты гребут, а ряд парусов режет дюны. Дважды за круг он выныривает, и песок сыплется с его спины.']],
-    tale: ['Почти три четверти Зыби лежат под одним морем песка, из которого торчат острова скал. Гребнеход ходит под дюнами кругами в километр с лишним со скоростью 54 километра в час: сначала над песком бежит вал, потом из него поднимается спина.', 'Тяжесть здесь почти втрое меньше земной, и великану длиной 110 метров легче подняться над песком. Но в природе такого зверя быть не может: сухой песок слишком плотный, чтобы в нём плыть, а еды в пустыне не хватило бы. Его придумали мы.'] } };
+    tale: ['Почти три четверти Зыби лежат под одним морем песка, из которого торчат острова скал. Гребнеход ходит под дюнами кругами в километр с лишним со скоростью 54 километра в час: сначала над песком бежит вал, потом из него поднимается спина.', 'Тяжесть здесь почти втрое меньше земной, и великану длиной 110 метров легче подняться над песком. Но в природе такого зверя быть не может: сухой песок слишком плотный, чтобы в нём плыть, а еды в пустыне не хватило бы. Его придумали мы.'] },
+  'life-orthros': { name: 'Ортрос', line: 'Планета чёрных хребтов, где рассвет приходит стеной огня', sight: true, beasts: [
+    ['dawn', 'Рассвет', 3200, 'Впереди солнца идёт стена пепла и огня. Она появится на горизонте сама и накроет это место. Время до неё показано ниже.'],
+    ['refuge', 'Убежище', 21, 'Ворота в лавовую трубу. Часы над ними идут по времени планеты и показывают, сколько осталось до рассвета. За десять минут до него загорается тревога, и ворота закрываются.'],
+    ['hall', 'Внутри', 92, 'Зал под застывшей лавой. Здесь пережидают огонь: койки, вода, воздух и такие же часы в глубине.']],
+    tale: ['Солнце здесь вчетверо шире нашего и греет в восемь раз сильнее. За ночь камень остывает, а с первым светом раскаляется: на экваторе пепельный грунт за сутки проходит путь от −50 до +380 градусов.', 'Рассвет обходит планету за 52 часа и никогда не останавливается. На экваторе он движется со скоростью почти 700 километров в час, на 80-й широте 120. Уйти от него пешком можно только у самого полюса, поэтому здесь прячутся под землёй.', 'Стену огня придумали мы: в природе такой нет. Но рассвет, который обходит планету, есть и на Меркурии, а пыльные стены высотой до двух с половиной километров бывают на Земле.'] } };
 /// A kind made by the generator has a colon in its name, a picture has none.
 const shot = f => `alien/pictures/${f.replace(/:/g, '-')}.webp${V}`;
 const GAS = 'Газовая планета, твёрдой земли нет', BARE = 'Жизни здесь нет';
@@ -58,7 +63,7 @@ window.GenesisAlien = async o => {
   const got = await fetch('alien/systems.json' + V); if (!got.ok) throw new Error('alien/systems.json: ' + got.status); const { systems } = await got.json();
   const place = ([lat, lon, distance, tilt]) => ({ lat, lon, distance, tilt }), homes = await fetch('alien/places.json' + V).then(r => r.json()).catch(() => ({})); for (const f in homes) homes[f] = homes[f].map(place);
   /// The giant in the sand has no herd to look for: its rings stand in the numbers of its planet, and the scene says from which side it comes out next.
-  for (const p of systems.flatMap(q => q.planets)) if (p.ridger) homes.ridger = p.ridger.places.map(([lat, lon]) => place([lat, lon, 440, 81]));
+  for (const p of systems.flatMap(q => q.planets)) if (p.ridger) homes.ridger = p.ridger.places.map(([lat, lon]) => place([lat, lon, 440, 81])); else if (p.dawn) homes.dawn = homes.refuge = homes.hall = [];
   if (!window.GenesisGas) await window.GENESIS_LOAD('world/gas.js', 'GenesisGas').catch(e => console.warn(e));      // paints the gas planets of the list as the scene does
   const worlds = [], star = window.GenesisStar;
   systems.forEach((q, n) => {
@@ -66,7 +71,7 @@ window.GenesisAlien = async o => {
     const sunny = { id: s.id, set: 'life', invented: true, kind: 'star', parent: null, order: n, ...light, main: main.id, system: () => q, thumb: sun(s.kelvin), cls, badge: cls.letter, radiusKm: s.radiusSun * 695700, meanC: s.kelvin - 273, moons: q.planets.length, span: Math.max(...q.planets.map(p => p.au)), gravity: 28 * s.massSun / s.radiusSun ** 2, notes: {} };
     sunny.kids = q.planets.map(p => {
       const m = p.numbers, air = m && m.pressurePa > 100 ? m.make.env : null, own = LIFE[p.id], o2 = air ? air[2] / 1e3 : 0, co2 = air ? air[8] / 1e6 : 0;
-      return { id: p.id, set: 'life', invented: true, calculated: true, caption: 'Таких миров никто не видел. Климат посчитала модель GENESIS, а существ придумали и нарисовали под этот климат.', living: own ? own.beasts.map(b => b[0]) : null, kind: 'planet', parent: s.id, flies: true, order: p.au, ...light, thumb: own ? `alien/pictures/${p.id}.webp${V}` : p.gas && window.GenesisGas ? GenesisGas.face(p, s).toDataURL('image/webp', .92) : ball(p.color, !!p.gas), kids: null, cls: null,
+      return { id: p.id, set: 'life', invented: true, calculated: true, caption: LIFE[main.id].sight ? 'Таких миров никто не видел. Климат посчитала модель GENESIS, остальное придумали мы.' : 'Таких миров никто не видел. Климат посчитала модель GENESIS, а существ придумали и нарисовали под этот климат.', living: own ? own.beasts.map(b => b[0]) : null, kind: 'planet', parent: s.id, flies: true, order: p.au, ...light, thumb: own ? `alien/pictures/${p.id}.webp${V}` : p.gas && window.GenesisGas ? GenesisGas.face(p, s).toDataURL('image/webp', .92) : ball(p.color, !!p.gas), kids: null, cls: null,
         radiusKm: p.radiusEarth * 6371, gravity: m ? m.gravityG : p.gas.gravityG, meanC: Math.round(m ? m.surfaceC : p.gas.teqK - 273), minC: null, maxC: null, pressurePa: m ? m.pressurePa : null, gassy: !m,
         gases: air ? [['N₂', Math.max(0, 1 - o2 - co2)], ['O₂', o2], ['CO₂', co2]].filter(g => g[1] > 1e-4) : [], au: p.au, periodDays: p.days, dayHours: m && !m.locked ? m.dayHours : m ? null : p.gas.hours, locked: m ? m.locked : p.gas.locked, ecc: 0, M0: p.phase * 2 * Math.PI, notes: {} };
     }).flatMap((w, i) => { const l = (q.planets[i].moons || []).map(m => Object.assign(window.GenesisInvented.world(m, w, 'life'), { invented: true }, LIFE[m.id] && { moonlet: undefined, living: LIFE[m.id].beasts.map(b => b[0]), thumb: `alien/pictures/${m.id}.webp${V}` })); w.moons = l.length || undefined; return [w, ...l]; });      // each planet with its moons behind it
@@ -111,9 +116,30 @@ window.GenesisAlien = async o => {
     const view = mine.view, world = view.view || view, p = mine.spots.querySelector('p'), q = world.ridger && world.ridger(mine.world.id, 13), to = q || homes.ridger[0]; if (p) p.textContent = T(d[3]);
     last = { file: d[0], mine, to }; view.go({ lat: to.lat, lon: to.lon, heading: q ? q.heading : 0, distance: innerWidth < innerHeight ? 640 : 440, tilt: 81, sun: [0, (to.lon + 64 + 540) % 360 - 180] }); return true;
   }
+  /// Before the wall of the dawn: it is always somewhere, so the camera goes to a place of the high north where it comes in a few minutes. The clock stays as it is.
+  const DAWN = { lat: 80, soon: 150, distance: 5000, tilt: 87, heading: 95 }; let ticking = 0;
+  const dawnAt = to => { const w = at && at.view.view || at && at.view; return w && w.dawn ? w.dawn(at.world.id, to, at.world.dayHours) : null; };
+  function dawn(mine, d) {
+    const p = mine.spots.querySelector('p'); let lon = 0, q = null; for (let i = 0; i < 4; i++) { q = dawnAt({ lat: DAWN.lat, lon }); if (!q) break; lon += (q.seconds - DAWN.soon) / (mine.world.dayHours * 3600) * 360; } if (p) p.textContent = T(d[3]);
+    lon = ((lon + 540) % 360 + 360) % 360 - 180; if (!q) return false; last = { file: d[0], mine, to: { lat: DAWN.lat, lon } }; mine.view.go({ lat: DAWN.lat, lon, heading: DAWN.heading, distance: DAWN.distance, tilt: DAWN.tilt }); return true;
+  }
+  /// Where one hides from it (examples/world/Refuge.h): before the gate, or in the hall behind it, on whose axis the camera looks in. The clock stays as it is here too.
+  function shelter(mine, d) {
+    const q = systems.flatMap(k => k.planets).find(k => k.id === mine.world.id).refuge, p = mine.spots.querySelector('p'), inside = d[0] === 'hall', R = Math.PI / 180, on = inside ? 45 : 0, m = mine.world.radiusKm * 1000 * R; if (p) p.textContent = T(d[3]);
+    const to = { lat: q.lat + on * Math.cos(q.turn * R) / m, lon: q.lon + on * Math.sin(q.turn * R) / m / Math.cos(q.lat * R) }; last = { file: d[0], mine, to };
+    mine.view.go({ ...to, heading: q.turn - (inside ? 0 : 15), distance: inside ? 26 : innerWidth < innerHeight ? 80 : 52, tilt: inside ? 84 : 86 }); return true;
+  }
+  /// How long until it is over the place under the eye, on the planet's own clock.
+  function countdown() {
+    let e = document.getElementById('dawn'); const s = at && LIFE[at.world.id] && LIFE[at.world.id].sight && at.view.state(), q = s && isFinite(s.lat) ? dawnAt(s) : null;
+    if (!q) { if (e) e.remove(); return; } if (!e) { e = document.createElement('p'); e.id = 'dawn'; e.className = 'clock'; } if (e.parentNode !== at.spots) at.spots.append(e);
+    const t = q.seconds, m = Math.round(Math.abs(t) / 60), long = m < 1 ? T('меньше минуты') : m < 120 ? T('{n} мин', { n: m }) : T('{n} ч', { n: T.num(Math.round(m / 60)) });
+    const say = t > 1e9 ? T('Здесь рассвета не бывает') : t > 0 ? T('До рассвета здесь {t}', { t: long }) : T('Рассвет прошёл здесь {t} назад', { t: long }); if (e.textContent !== say) e.textContent = say; at.spots.hidden = false;
+  }
   async function visit(file, there) {
     mark(file); const mine = at, me = ++run, d = mine && mine.world.living && folk(mine.world).find(b => b[0] === file); if (!d) { late = file; return false; }      // asked for on the way there: it waits for the landing
     if (file === 'ridger') return rise(mine, d);
+    if (file === 'dawn') return dawn(mine, d); if (file === 'refuge' || file === 'hall') return shelter(mine, d);
     const view = mine.view, p = mine.spots.querySelector('p'), s = view.state(), list = homes[file] && homes[file].length ? homes[file] : folk(mine.world).flatMap(b => homes[b[0]] || []);      // nobody has written down where: down to the ground where others live, and the search leads on from there
     if (p) p.textContent = T(d[3]);
     const to = there || (last && last.file === file && last.mine === mine ? list[(list.indexOf(last.to) + 1) % list.length] : list.reduce((a, q) => !a || apart(s, q) < apart(s, a) ? q : a, null));
@@ -122,14 +148,14 @@ window.GenesisAlien = async o => {
     if (at !== mine || me !== run) return false; if (!here) return !!to;
     if (!to || apart(to, here) * mine.world.radiusKm * 1000 > 60) lead(mine, d, here); return true;
   }
-  addEventListener('genesis:land', e => { at = e.detail; buttons(); const f = o.wanted && o.wanted() || late; late = null; if (at.world.living) later(at.world); if (f && at.world.living && at.world.living.includes(f)) visit(f); });
-  addEventListener('genesis:leave', () => { at = null; run++; last = chosen = null; open = false; });
+  addEventListener('genesis:land', e => { at = e.detail; buttons(); clearInterval(ticking); ticking = 0; if (LIFE[at.world.id] && LIFE[at.world.id].sight) { countdown(); ticking = setInterval(countdown, 1000); } const f = o.wanted && o.wanted() || late; late = null; if (at.world.living) later(at.world); if (f && at.world.living && at.world.living.includes(f)) visit(f); });
+  addEventListener('genesis:leave', () => { at = null; clearInterval(ticking); countdown(); run++; last = chosen = null; open = false; });
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-more]')) { open = !open; buttons(); return; } const b = e.target.closest && e.target.closest('[data-beast]'); if (!b) { if (e.target.closest && e.target.closest('#spots [data-i]')) mark(null); return; } if (b.closest('.alien')) o.dive(b.dataset.beast); else visit(b.dataset.beast); });
   if (T.onchange) T.onchange(() => { buttons(); if (at && at.world.living) later(at.world); });
 
   // ---- beside the planet: portraits of those who live there, drawn from the very models of the scene by the engine of the cards (docs/stage.md)
   const size = m => T('{x} м', { x: T.num(m, m < 10 && m % 1 ? 1 : 0) });
-  const faces = { ridger: shot('ridger') }, card = w => w.living && LIFE[w.id] ? `<h2>${esc(T('Кто здесь живёт'))}</h2><div class="dwellers">${folk(w).map(([f, n, m]) => `<button type="button" data-beast="${f}" aria-pressed="false"><span data-face="${f}">${faces[f] ? `<img src="${faces[f]}" alt="">` : ''}</span><b>${esc(T(n))}</b><i>${esc(size(m))}</i></button>`).join('')}</div>` : '';
+  const faces = { ridger: shot('ridger'), dawn: shot('dawn'), refuge: shot('refuge'), hall: shot('hall') }, card = w => w.living && LIFE[w.id] ? `<h2>${esc(T(LIFE[w.id].sight ? 'Что здесь увидеть' : 'Кто здесь живёт'))}</h2><div class="dwellers">${folk(w).map(([f, n, m]) => `<button type="button" data-beast="${f}" aria-pressed="false"><span data-face="${f}">${faces[f] ? `<img src="${faces[f]}" alt="">` : ''}</span><b>${esc(T(n))}</b><i>${esc(size(m))}</i></button>`).join('')}</div>` : '';
   const face = (f, src) => { faces[f] = src; for (const e of document.querySelectorAll(`[data-face="${f}"]`)) if (!e.firstChild) { const i = new Image(); i.alt = ''; i.src = src; e.append(i); } };
   const unzip = b => { const u = new Uint8Array(b); return u[0] === 31 && u[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; };
   /// The model as the cards read it: the near body alone, its three pictures put back into the file.
@@ -171,10 +197,10 @@ window.GenesisAlien = async o => {
   // ---- the page
   function paper(el, w) {
     const id = w.main || w.id, own = LIFE[id], up = find(w.parent), s = up && !up.kids && find(up.parent) || up || w;
-    if (!own) { el.innerHTML = `<section class="far-paper alien"><p class="kind">${esc(T('Придуманная система'))}</p><h2>${esc(w.title)}</h2><p>${esc(w.line)}</p><p><a href="#atlas/${esc(s.main)}">${esc(T('Где здесь живут: {n}', { n: T(LIFE[s.main].name) }))}</a></p></section>`; el.scrollTop = 0; return; }
+    if (!own) { el.innerHTML = `<section class="far-paper alien"><p class="kind">${esc(T('Придуманная система'))}</p><h2>${esc(w.title)}</h2><p>${esc(w.line)}</p><p><a href="#atlas/${esc(s.main)}">${esc(T(LIFE[s.main].sight ? 'Что здесь увидеть: {n}' : 'Где здесь живут: {n}', { n: T(LIFE[s.main].name) }))}</a></p></section>`; el.scrollTop = 0; return; }
     el.innerHTML = `<section class="far-paper alien"><p class="kind">${esc(T('Придуманная система'))}</p><h2>${esc(T(own.name))}</h2><p>${esc(T(own.line))}</p>
       <ul>${own.beasts.map(([f, n, m, why]) => `<li><button type="button" data-beast="${f}"><img src="${shot(f)}" alt="" loading="lazy" width="720" height="440"><b>${esc(T(n))}</b><i>${esc(size(m))}</i><span>${esc(T(why))}</span></button></li>`).join('')}</ul>${(own.tale || []).map(t => `<p>${esc(T(t))}</p>`).join('')}
-      <p class="fine">${esc(T('Таких миров никто не видел. Климат посчитала модель GENESIS, а существ придумали и нарисовали под этот климат.'))}</p>
+      <p class="fine">${esc(T(own.sight ? 'Таких миров никто не видел. Климат посчитала модель GENESIS, остальное придумали мы.' : 'Таких миров никто не видел. Климат посчитала модель GENESIS, а существ придумали и нарисовали под этот климат.'))}</p>
       <nav>${worlds.filter(x => x.kids && x !== s).map(x => `<a href="#atlas/${x.main}"><img src="alien/pictures/${x.main}.webp${V}" alt="" width="64" height="64">${esc(T(LIFE[x.main].name))}</a>`).join('')}</nav></section>`; el.scrollTop = 0;
   }
   return { worlds, find, paper, speak, visit, card, pins, buttons, lead: worlds[0].main };
