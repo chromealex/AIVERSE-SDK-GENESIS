@@ -1028,7 +1028,7 @@ public:
         dirty=true; return n;
     }
     void verdant(int body, Vec up) { const double R=space.bodies[std::size_t(body)].radius; ground.renewRound(body,up,R,1500,120); if (grass) grass->again(body,up,R,1500); dirty=true; }
-    void animal(int body, int kind, int beast) { if (fauna && herd) { if (herd->alive(beast)) { fauna->model(body,kind,beast,herd->stride(beast),herd->runs(beast),herd->runStride(beast),herd->lies(beast)); herd->need(beast); } else if (beast>=0) fauna->again(body,kind); } dirty=true; }
+    void animal(int body, int kind, int beast) { if (fauna && herd) { if (herd->alive(beast)) { fauna->model(body,kind,beast,herd->stride(beast),herd->runs(beast),herd->runStride(beast),herd->lies(beast),herd->guards(beast)); herd->need(beast); } else if (beast>=0) fauna->again(body,kind); } dirty=true; }
     bool sharpen(int beast, const std::string& glb) { dirty=true; return herd && herd->sharpen(*dev,beast,glb); }
     std::pair<int,int> beastsKept() const { return herd ? herd->kept() : std::pair{0,0}; }
     bool beastHere(int beast) const { return herd && herd->alive(beast); }

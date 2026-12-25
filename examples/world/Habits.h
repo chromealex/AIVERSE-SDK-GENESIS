@@ -1,7 +1,7 @@
 #pragma once
 // What the animals of a herd do with their time. A herd has a mood: it feeds step by step, moves on, takes fright and runs, rests; some hunt.
 // Meanwhile the young chase one another and the grown ones try their strength. Nobody is told about the camera, and no kind is known by name:
-// everything follows from what a kind can do (its run, whether it lies down, whether it hunts), from the light of the hour and from the dice.
+// everything follows from what a kind can do (its run, whether it lies down, whether it hunts, whether it is armed and need not run), from the light of the hour and from the dice.
 // No renderer: Fauna.h keeps the herds, fauna_check.cpp runs these rules without a window.
 #include "Beast.h"
 #include <algorithm>
@@ -13,7 +13,7 @@ struct Habits {
     enum class Mood : std::uint8_t { Feed, March, Alarm, Flee, Rest, Stalk, Chase };
     enum class Role : std::uint8_t { None, Leads, Chases, Spars, Hunts };
     /// What a kind can do. run: metres a second, 0: it only walks.
-    struct Ways { double speed=1, run=0, stride=1, runStride=1, length=1; bool hunts=false, lies=false, folk=false; };
+    struct Ways { double speed=1, run=0, stride=1, runStride=1, length=1; bool hunts=false, lies=false, folk=false, guards=false; };
     /// Of one animal, beside its place and pose.
     struct Own { int band=0, mate=-1; Role role=Role::None; bool task=false, fast=false, calf=false; double wait=0, haste=1, spent=0; };
     /// Animals that keep together: a herd is one, the game a pack is after is another.
@@ -50,9 +50,11 @@ struct Habits {
 private:
     static double turned(double a) { return std::atan2(std::sin(a),std::cos(a)); }
     /// Seconds from one pose to another.
-    static double change(Deed was, Deed act) { if (was==Deed::Lie || act==Deed::Lie) return 2.4; if (was==Deed::Shake || act==Deed::Shake) return .35; if (act==Deed::Run || was==Deed::Run) return .6; const auto low=[](Deed d) { return d==Deed::Graze || d==Deed::Forage; }; return low(was)!=low(act) ? 1.2 : .8; }
+    static double change(Deed was, Deed act) { if (act==Deed::Guard) return .7; if (was==Deed::Guard) return 1.8; if (was==Deed::Lie || act==Deed::Lie) return 2.4; if (was==Deed::Shake || act==Deed::Shake) return .35; if (act==Deed::Run || was==Deed::Run) return .6; const auto low=[](Deed d) { return d==Deed::Graze || d==Deed::Forage; }; return low(was)!=low(act) ? 1.2 : .8; }
     template<class One> static void go(One& m, Deed d, double left) { if (d!=m.act) { m.was=m.act; m.act=d; m.blend=0; } m.left=left; }
     template<class Can, class One> static double between(const Can& ways, const One& a, const One& b) { return a.kind==b.kind ? ways(a).length : (ways(a).length+ways(b).length)/2; }
+    /// Those with a shell or quills stay where they are when somebody hungry comes.
+    template<class Flock> static void brace(Flock& h, int band) { for (auto& m:h.all) if (m.own.band==band && m.own.role==Role::None) { m.own.task=false; if (m.blend<1 && !strides(m.act)) m.blend=1; go(m,Deed::Guard,8+8*h.roll()); } }
     template<class One> static void set(One& m, const Ways& k) { go(m,m.own.fast && k.run>0 ? Deed::Run : Deed::Walk,m.own.fast ? 30 : 70); }
     /// Sends one somewhere, after so many seconds.
     template<class One> static void send(One& m, double x, double y, bool fast, double wait) { m.toX=x; m.toY=y; m.own.task=true; m.own.fast=fast; m.own.wait=wait; m.own.haste=m.own.calf ? 1.22 : 1; }
@@ -102,12 +104,12 @@ private:
     template<class Flock, class Can, class Dry> static void next(Flock& h, int band, const Can& ways, const Dry& dry, double light) {
         Band& g=h.bands[band]; const Mood was=g.mood; const auto of=[&](Mood m, double left) { g.mood=m; g.left=left; };
         const auto first=std::find_if(h.all.begin(),h.all.end(),[&](const auto& m) { return m.own.band==band; }); const Ways k=ways(*first);
-        if (was==Mood::Alarm) { if (lead(h,band,std::min(65.,most(h,g)+(h.tight ? 0 : 38)),g.fear+planet::kPi,1.6,true,ways,dry)) of(Mood::Flee,16+6*h.roll()); else of(Mood::Feed,15+15*h.roll()); return; }
+        if (was==Mood::Alarm) { if (k.guards) { brace(h,band); of(Mood::Feed,18+15*h.roll()); return; } if (lead(h,band,std::min(65.,most(h,g)+(h.tight ? 0 : 38)),g.fear+planet::kPi,1.6,true,ways,dry)) of(Mood::Flee,16+6*h.roll()); else of(Mood::Feed,15+15*h.roll()); return; }
         if (was!=Mood::Feed && !(was==Mood::Flee && std::hypot(g.goalX,g.goalY)>most(h,g))) { if (was==Mood::Rest) for (auto& m:h.all) if (m.own.band==band && m.act==Deed::Lie) m.left=std::min(m.left,8*h.roll()); of(Mood::Feed,14+20*h.roll()); return; }
         // Back from where it ran to.
         if (std::hypot(g.goalX,g.goalY)>most(h,g)) { const double l=std::hypot(g.goalX,g.goalY); if (lead(h,band,l*.8,std::atan2(-g.goalX,-g.goalY),.5,false,ways,dry)) { of(Mood::March,30+15*h.roll()); return; } }
         if (band==0 && k.hunts && h.bands[1].count && h.roll()<.75) { of(Mood::Stalk,40); int n=0; for (auto& m:h.all) if (m.own.band==0 && !m.own.calf && m.own.role==Role::None && n<3) { ++n; m.own.role=Role::Hunts; m.own.spent=0; m.own.mate=quarry(h,m); m.own.task=true; m.own.fast=false; m.own.wait=h.roll()*3; m.own.haste=1; } if (n) return; }
-        const double idle=k.folk ? 0 : light<.03 ? .45 : light>.85 ? .28 : k.hunts ? .22 : .08, frightened=k.run>0 && !k.hunts && !k.folk && band==0 && (!h.tight || most(h,g)>16) ? .30 : 0; const double r=h.roll();
+        const double idle=k.folk ? 0 : light<.03 ? .45 : light>.85 ? .28 : k.hunts ? .22 : .08, frightened=(k.run>0 || k.guards) && !k.hunts && !k.folk && band==0 && (!h.tight || most(h,g)>16) ? .30 : 0; const double r=h.roll();
         if (r<idle) { of(Mood::Rest,45+40*h.roll()); for (auto& m:h.all) if (m.own.band==band && m.own.role==Role::None) m.left=std::min(m.left,12*h.roll()); return; }
         if (r<idle+frightened) { of(Mood::Alarm,2+1.4*h.roll()); g.fear=h.roll()*2*planet::kPi; for (auto& m:h.all) if (m.own.band==band && m.own.role==Role::None && m.blend>=1 && m.act!=Deed::Lie && !m.own.task) go(m,Deed::Alert,4); return; }
         const double far=std::clamp(most(h,g)*1.2,8.,k.hunts ? 60. : 48.); if (lead(h,band,far*(.6+.4*h.roll()),g.face,2.4,false,ways,dry)) { of(Mood::March,18+far/std::max(.3,k.speed)*.8); return; }
@@ -117,7 +119,7 @@ private:
     // ---- two together
     template<class Flock, class Can, class Dry> static void spark(Flock& h, int band, const Can& ways, const Dry& dry) {
         Band& g=h.bands[band]; g.spark=6+10*h.roll(); if (g.mood==Mood::Alarm || g.mood==Mood::Flee || g.mood==Mood::Stalk || g.mood==Mood::Chase) return; (void)dry;
-        const auto open=[&](const auto& m) { return m.own.band==band && m.own.role==Role::None && !m.own.task && m.blend>=1 && m.act!=Deed::Lie; };
+        const auto open=[&](const auto& m) { return m.own.band==band && m.own.role==Role::None && !m.own.task && m.blend>=1 && m.act!=Deed::Lie && m.act!=Deed::Guard; };
         const int n=int(h.all.size()); int a=-1, b=-1; double best=1e9; const bool play=h.roll()<.6;
         // Play is for the young, and for the grown now and then; strength is tried by the grown of one kind.
         for (int i=0;i<n;++i) for (int j=0;j<i;++j) { const auto &p=h.all[std::size_t(i)], &q=h.all[std::size_t(j)]; if (p.kind!=q.kind || !open(p) || !open(q)) continue; const Ways k=ways(p); const double l=std::hypot(p.x-q.x,p.y-q.y)/k.length; const int calves=p.own.calf+q.own.calf;
@@ -161,6 +163,7 @@ private:
             if (near>begins*2.5) { over(); return; }
             // The game has seen them.
             hx/=n; hy/=n; g.mood=Mood::Chase; g.left=6+3*h.roll(); const double away=std::atan2(r.goalX-hx,r.goalY-hy); for (auto& m:h.all) if (m.own.role==Role::Hunts) { m.own.fast=true; m.own.haste=1.08; if (m.blend>=1) set(m,ways(m)); }
+            if (std::any_of(h.all.begin(),h.all.end(),[&](const auto& m) { return m.own.band==1 && ways(m).guards; })) { brace(h,1); r.mood=Mood::Feed; r.left=22; return; }
             if (lead(h,1,75,away,1.2,true,ways,dry) || lead(h,1,55,away,4,true,ways,dry)) { r.mood=Mood::Flee; r.left=16; for (auto& m:h.all) if (m.own.band==1) { const double own=std::max(.1,ways(m).run); m.own.wait*=.6; m.own.haste=std::clamp(fast*1.14/own,1.05,1.7); } } else over();
             return;
         }

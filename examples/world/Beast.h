@@ -10,8 +10,8 @@ using planet::Vec;
 /// Forage: the walk with the muzzle in the grass; Alert: the head up, all ears; Shake: head and neck, rain or flies off; Groom: the teeth at its own
 /// flank; Spar: the head down against another's; Lie: the legs folded under the body;
 /// Work: hands busy with a thing before it, of folk whose model has a clip of that name.
-enum class Deed : std::uint8_t { Stand, Walk, Graze, Look, Fly, Glide, Run, Forage, Alert, Shake, Groom, Spar, Lie, Work };
-constexpr int kDeeds=14;
+enum class Deed : std::uint8_t { Stand, Walk, Graze, Look, Fly, Glide, Run, Forage, Alert, Shake, Groom, Spar, Lie, Work, Guard };      // Guard: armed ones draw in, curl up or raise their quills (Guard.h)
+constexpr int kDeeds=15;
 /// The feet carry it on: the pose goes by `phase`.
 constexpr bool strides(Deed d) { return d==Deed::Walk || d==Deed::Run || d==Deed::Forage; }
 

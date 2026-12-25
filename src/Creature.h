@@ -108,6 +108,11 @@ struct Leg { int a=-1, b=-1, c=-1, foot=-1; double phase=0, thick=0; V ahead{0,0
 struct Wing { int side=1, bones[3]{}; V root, tip; double chord=.3, phase=0; };
 constexpr int kEar=50;      // kind of a thin sheet that is an ear; its limb is -2
 struct Thin { int what=1, kind=0; std::vector<std::vector<V>> rows; std::vector<std::vector<std::pair<int,double>>> weights; };     // rows closed round; weights by row
+}
+} // namespace aiverse::genesis::creature
+#include "CreatureArmour.h"
+namespace aiverse::genesis::creature {
+namespace detail {
 
 inline V catmull(const std::vector<Node>& n, double t, double& w, double& d) {
     const int last=int(n.size())-1; t=std::clamp(t,0.0,double(last)); const int i=std::min(int(t),last-1); const double f=t-i;
@@ -422,6 +427,7 @@ struct Maker {
         if (g.sail>0) { Thin t; const int n=26; for (int i=0;i<=n;++i) { const double f=mix(-.02,.98,double(i)/n), h=g.sail*std::pow(std::sin(kPi*std::clamp(double(i)/n,.02,.98)),.7)*(1+.07*std::cos(i*kPi)); const V b=top(std::clamp(f,.02,.96))-V{0,g.deep*.10,0}; auto r=lens(b,b+V{0,h+g.deep*.1,-h*.22},{1,0,0},std::max(.02*g.sail,.006),0,7); t.rows.push_back(r); const double q=f; t.weights.push_back({{boneOf(q),1.}}); } blend(t); thin.push_back(std::move(t)); }
         if (g.spines>0) { const int n=9; for (int i=0;i<n;++i) { const double f=mix(.04,.95,double(i)/(n-1)), h=g.spines*(.5+.5*std::sin(kPi*f)); horn(top(f),{0,1,-.45},{0,0,-.5},h,h*.14,boneOf(f)); } }
         if (g.shield>0) shield();
+        armour(*this);
     }
     /// What lies below the joint of a foot hangs on that foot alone, however near the trunk or the next leg is.
     void sole(Point& o, int foot) const {
@@ -434,7 +440,7 @@ struct Maker {
     void blend(Thin& t) const { const auto w=t.weights; const int n=int(w.size()); for (int i=0;i<n;++i) { std::vector<std::pair<int,double>> o; for (int j=-4;j<=4;++j) for (const auto& [b,k]:w[std::size_t(std::clamp(i+j,0,n-1))]) { auto at=std::find_if(o.begin(),o.end(),[&](const auto& q) { return q.first==b; }); if (at==o.end()) o.push_back({b,k/9}); else at->second+=k/9; } t.weights[std::size_t(i)]=o; } }
     /// How far a place lies under those plates, 0..1: folds and scales of the body do not come through them.
     double under(V x) const {
-        if (g.shield<=0) return 0; const double f=((x.z+g.trunk/2)/g.trunk-.02)/.96; if (f<=0 || f>=1) return 0; const double wide=g.shield*kPi*.56*(1-.25*std::pow(std::fabs(f-.5)*2,3)), a=std::fabs(std::atan2(x.x,x.y-(g.hip+g.deep*.22+g.slope*g.hip*f)));
+        if (g.shell>0) return sheltered(g,x); if (g.shield<=0) return 0; const double f=((x.z+g.trunk/2)/g.trunk-.02)/.96; if (f<=0 || f>=1) return 0; const double wide=g.shield*kPi*.56*(1-.25*std::pow(std::fabs(f-.5)*2,3)), a=std::fabs(std::atan2(x.x,x.y-(g.hip+g.deep*.22+g.slope*g.hip*f)));
         return smooth(1.04,.98,a/wide)*smooth(0,.03,f)*smooth(1,.97,f);
     }
     void shield() {     // plates over the back, one band over the next

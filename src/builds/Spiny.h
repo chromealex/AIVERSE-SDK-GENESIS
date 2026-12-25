@@ -11,6 +11,6 @@ inline void spiny(const bestiary::Ground& at, creature::Dice& d, const bestiary:
         c.wide=e.in(.44,.56); c.deep=e.in(.44,.58); const double T=std::cbrt(kg/1000/(.62*c.wide*c.deep)); c.trunk=T; c.wide*=T; c.deep*=T; c.hip=T*e.in(.36,.50); c.thick=T*.07*std::sqrt(std::sqrt(at.G)); c.slope=0; c.head=e.luck(.6) ? Head::snout : e.luck(.5) ? Head::jaw : Head::blunt; c.skull=T*e.in(.26,.34); c.neck=T*.10; c.rise=.1;
         c.tail=T*(large ? e.in(.2,.5) : .08); c.tailThick=.3; c.eye=c.skull*.075; c.ears=c.skull*e.in(.15,.5); c.speed=.30*std::sqrt(9.8*at.G*c.hip); c.quills=T*(large ? e.in(.32,.62) : e.in(.14,.24)); c.quillThick=e.in(.6,1.4); c.contrast=1;
         s.least=1; s.most=large ? 2 : 3; s.share=1.4; s.called=large ? std::vector<const char*>{"Дикобраз","Иглонос","Копьеспин"} : std::vector<const char*>{"Ёж","Иглошар","Колючник"};
-        s.line=large ? "Иглы это жёсткие волосы. При опасности он поднимает их и поворачивается к хищнику спиной." : "Иглы это жёсткие волосы. При опасности он сворачивается в колючий шар."; s.telling=16; }});
+        s.line=large ? "Иглы это жёсткие волосы. При опасности он поднимает их и пригибает голову." : "Иглы это жёсткие волосы. При опасности он прячет нос под живот, и снаружи остаются одни иглы."; s.telling=16; }});
 }
 } // namespace aiverse::genesis::builds
