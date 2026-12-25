@@ -38,6 +38,9 @@ class Ground {
         "float lifted;\n"
         // The upright of a folded body does not follow from the place: 24 bits, packUp() of Sheet.h.
         "vec3 upright(float q) { float w=floor(q/4096.0); vec2 e=vec2(w,q-w*4096.0)/4095.0*2.0-1.0; vec3 d=vec3(e.x,1.0-abs(e.x)-abs(e.y),e.y); float t=max(-d.y,0.0); d.x+=d.x<0.0?t:-t; d.z+=d.z<0.0?t:-t; return normalize(d); }\n"
+        // The bed of a sea that is knee-deep all over lies half a metre under it. place() draws far things together, corner by corner, and a wide triangle of a coarse tile comes out nearer between
+        // its corners than it is: seen from above it hid the water, a pale strip without sea before the giant waves of Miller. Nothing of that body stands before its bed, so from up there the bed goes farther back.
+        "void sink(vec3 s,mat4 clip) { if(g_turn[2].w<0.0) { vec4 b=clip*vec4(place(s*(1.0+0.6*smoothstep(15.0,90.0,g_cliff.w))),1.0); gl_Position.z=b.z/b.w*gl_Position.w; } }\n"
         "vec3 knot(out vec3 up) {\n"
         "    bool folded=g_turn[1].w>1.5;\n"
         "    up=folded?upright(a_way.y):normalize(g_centre.xyz+a_pos);\n"
@@ -97,7 +100,7 @@ void main() {
 #endif
     v_sun=airSunAt(max(r,aSize.x),mu)*0.31830989;
     v_sky=airSky(mu)*0.31830989;
-    gl_Position=u_viewProj*vec4(place(s),1.0);
+    gl_Position=u_viewProj*vec4(place(s),1.0); sink(s,u_viewProj);
 })";
     }
     static std::string head() {
@@ -881,7 +884,7 @@ public:
     bool init(gfx::Device& dev, bool lean=false) {
         lean_=lean; packs=stride==1 && std::getenv("GROUND_PACKS") && dev.supportsTextureDimension(gfx::TextureDimension::Texture2DArray); if (packs) { packs_.assign(1,{}); if (!open(dev,packs_[0])) packs_.clear(), packs=false; }
         const auto v=text(vertex()), l=text(plain(lean)), w=text(head()+water);
-        const std::string cast=std::string(block)+kPlaceGlsl+"void main() { vec3 up,s=knot(up); gl_Position=g_clip*vec4(g_misc.w>0.5?place(s):s,1.0); }\n", dim=text(cast,0);
+        const std::string cast=std::string(block)+kPlaceGlsl+"void main() { vec3 up,s=knot(up); gl_Position=g_clip*vec4(g_misc.w>0.5?place(s):s,1.0); if(g_misc.w>0.5)sink(s,g_clip); }\n", dim=text(cast,0);
         gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.uniformSlots=kSunUniforms; d.textureSlots=kSunTextures;
         d.glslFragment=l.c_str(); d.label="World ground"; landShader=dev.createShader(d);
         d.glslFragment=w.c_str(); d.label="World water"; waterShader=dev.createShader(d);
@@ -896,7 +899,7 @@ void main() {
     ivec2 g=ivec2(k%m,k/m);
     if(k>=m*m) { int e=(k-m*m)/m,i=(k-m*m)%m;g=e==0?ivec2(i,0):e==1?ivec2(40,i):e==2?ivec2(40-i,40):ivec2(0,40-i); }
     v_uv=(vec2(g)*3.0+0.5)/121.0;v_high=g_turn[1].w>1.5?1e6:lifted-a_way.y;
-    gl_Position=g_clip*vec4(place(s),1.0);
+    gl_Position=g_clip*vec4(place(s),1.0); sink(s,g_clip);
 })",0);
         const char* bareF=R"(
 uniform mediump sampler2D tex0; uniform mediump sampler2D tex1; uniform mediump sampler2D tex2;

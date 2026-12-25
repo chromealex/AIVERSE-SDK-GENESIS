@@ -28,7 +28,7 @@ struct SurgeSpec {
 
 class Surge final : public Layer {
 public:
-    explicit Surge(std::function<const Air*(int)> air, bool phone=false) : air_(std::move(air)), phone_(phone), nx_(phone ? 88 : 100), ny_(phone ? 160 : 640), skin_(phone ? 256 : 512) {}
+    explicit Surge(std::function<const Air*(int)> air, bool phone=false) : air_(std::move(air)), phone_(phone), nx_(phone ? 88 : 100), ny_(phone ? 240 : 640), skin_(phone ? 256 : 512) {}
     const char* name() const override { return "surge"; }
     void set(int body, double radius, const SurgeSpec& s) { body_=body; radius_=radius; spec_=s; }
     int body() const { return body_; }
