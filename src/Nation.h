@@ -274,8 +274,8 @@ inline double room(const Site& s, Era e, double massKg, double feeds=1) {
 }
 /// The way of a people: what its body and its planet offer most of. Numbers of taste, but each follows from something one can see on the planet.
 /// The places they live at say how warm, icy, rocky and near the shore it is there; the rest is the planet's.
-inline Craftwork choose(const Land& land, const kindred::Traits& folk, const std::vector<Site>& sites) {
-    Ground g=land.ground; double warm=0, ice=0, rock=0, shore=0, trees=0, all=0; for (std::size_t i=0;i<sites.size() && i<40;++i) { const auto& q=sites[i]; const double w=q.score+1e-6; warm+=w*q.warm; ice+=w*q.stock.ice; rock+=w*q.stock.stone; trees+=w*std::max(0.,q.stock.wood-.15); shore+=w*q.harbour; all+=w; }
+inline Craftwork choose(const Land& land, const kindred::Traits& folk, const std::vector<Site>& sites, double landShare) {
+    Ground g=land.ground; g.seed=land.seed; g.sea=1-landShare; double warm=0, ice=0, rock=0, shore=0, trees=0, all=0; for (std::size_t i=0;i<sites.size() && i<40;++i) { const auto& q=sites[i]; const double w=q.score+1e-6; warm+=w*q.warm; ice+=w*q.stock.ice; rock+=w*q.stock.stone; trees+=w*std::max(0.,q.stock.wood-.15); shore+=w*q.harbour; all+=w; }
     g.homeC=warm/all; g.ice=ice/all; g.rock=rock/all; g.shore=shore/all; g.trees=std::max(g.trees,trees/all); g.mats=land.mats; g.gravityG=land.gravityG; g.radius=land.radius; g.ageGyr=land.ageGyr; g.airPa=land.airPa; g.oxygenPermille=land.oxygenPermille; g.rainMm=land.rainMm; g.dayHours=land.dayHours; g.moons=land.moons; g.warmC=folk.warmC; g.ember=folk.fire; g.bodyKg=folk.massKg; return craftwork(g);
 }
 inline constexpr Material kStuff[6]{Material::Melt,Material::Living,Material::Thread,Material::Ice,Material::Stone,Material::Shell};
@@ -307,7 +307,8 @@ inline History history(const Land& ground, const kindred::Traits& folk, double t
     if (all.empty()) { h.stalled=Stall::Barren; return h; }
     { const V c=std::max_element(all.begin(),all.end(),[](const Site& a, const Site& b) { return a.score<b.score; })->asked; for (int i=1;i<48;++i) { const double r=14000*std::sqrt(double(i)), a=i*2.399963229728653; look(over(c,R,r*dmath::cos(a),r*dmath::sin(a))); }
       std::stable_sort(all.begin(),all.end(),[](const Site& a, const Site& b) { return a.score>b.score; }); if (all.size()>220) all.resize(220); }
-    h.work=choose(land,folk,all); h.ways=h.work.ways; h.rises=!land.rises || land.rises(h.ways.craft); h.sites=std::move(all); h.any=true; h.radius=R; std::vector<V> dry; { constexpr int n=1200; for (int i=0;i<n;++i) { const double y=1-(2*i+1.)/n, q=std::sqrt(1-y*y), a=i*2.399963229728653; const V d{q*dmath::cos(a),y,q*dmath::sin(a)}; if (land.high(d,kRough)>land.sea) dry.push_back(d); } h.landShare=double(dry.size())/n; }
+    std::vector<V> dry; { constexpr int n=1200; for (int i=0;i<n;++i) { const double y=1-(2*i+1.)/n, q=std::sqrt(1-y*y), a=i*2.399963229728653; const V d{q*dmath::cos(a),y,q*dmath::sin(a)}; if (land.high(d,kRough)>land.sea) dry.push_back(d); } h.landShare=double(dry.size())/n; }
+    h.work=choose(land,folk,all,h.landShare); h.ways=h.work.ways; h.rises=!land.rises || land.rises(h.ways.craft); h.sites=std::move(all); h.any=true; h.radius=R; 
 
     // The clock runs from the first camp. Unless told how old they are, today is when they know enough for a city or for more, as the seed has it: a people
     // that is few learns slower and is older. At the end the clock is set back so that today is year 0.
