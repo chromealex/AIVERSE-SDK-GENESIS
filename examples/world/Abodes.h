@@ -30,6 +30,7 @@
 #include <string>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace genesis::world {
 namespace gfx=aiverse::gfx;
@@ -127,6 +128,11 @@ public:
     int ground(int body, Vec d) const {
         if (body!=body_) return 0; for (const auto& s:sites_) { if (s.paint.empty()) continue; const double u=planet::dot(d,s.up); if (u<.5) continue; const double x=planet::dot(d,s.x)*radius_/u, y=planet::dot(d,s.y)*radius_/u; if (std::max(std::fabs(x),std::fabs(y))>=s.half) continue; const int i=int((x/s.half*.5+.5)*s.side), j=int((y/s.half*.5+.5)*s.side); const auto* p=&s.paint[std::size_t((std::min(j,s.side-1)*s.side+std::min(i,s.side-1))*4)]; if (p[0]>122 || p[2]) return 1; if (p[1]>90) return 3; } return 0;
     }
+    /// Who builds and burns wood fells what stands nearest: the middle of a town is a clearing with a tree here and there, and the forest closes again a little way off.
+    bool felled(int body, Vec d) const {
+        if (body!=body_) return false; for (const auto& s:sites_) { if (s.paint.empty()) continue; const double u=planet::dot(d,s.up); if (u<.5) continue; const double x=planet::dot(d,s.x)*radius_/u, y=planet::dot(d,s.y)*radius_/u, r=std::hypot(x,y), full=std::min(120.,s.half*.8); const bool among=s.built.contains(lot(x,y)); if (r>=full*2.2 && !among) continue;
+            const auto cell=std::uint64_t(std::int64_t(std::floor(x/9)))*0x9E3779B97F4A7C15ull^std::uint64_t(std::int64_t(std::floor(y/9)))*0xC2B2AE3D27D4EB4Full; const double dice=double((cell^cell>>29)*0xBF58476D1CE4E5B9ull>>40)/double(1<<24); if (dice<(among ? .96 : std::clamp((2.2*full-r)/(1.2*full),0.,.96))) return true; } return false;
+    }
     std::vector<std::uint8_t> worn;      // how bare the feet of its people have made the ground of the first town, kMap squared over the same square as its own map (Dwellers::worn); before set()
     unsigned changes=0;      // grows when ground() may answer differently
     const abode::Style& manner(std::size_t town) const { return sites_[town].style; }
@@ -137,7 +143,10 @@ private:
     struct Made { std::string key; gfx::BufferHandle points[kLevels], index[kLevels]; std::uint32_t count[kLevels]{}, casts[kLevels]{}, sheer[kLevels]{}; double clump=1e9, middling=1e9; std::size_t bytes=0; camp::V mid; double size=1, until=130, high=3, storey=2.6, unit=1; std::vector<hamlet::Wall> walls; abode::Form form; std::vector<One> all; std::vector<const One*> drawn[kLevels]; bool flat=false, cut=false; int raw=-1; bool asked=false; std::unique_ptr<abode::Grown> grown; double ring[3]{}; std::vector<abode::Laid> laid; };      // laid: of what pieces its walls are; ring: middle and radius of walls that go round, 0 for others
     // Made::raw: the mass whose surface is not found yet; until then only its bounds are known
     struct Field { double x, y, turn, hx, hy; int crop; double seed; };
-    struct Site { abode::Town town; abode::Style style; double year=0, half=1, level=0; Vec up, x, y, at; bool planned=false, loaded=false, settled=false, stands=false, shown=false, laid=false, moved=false; std::vector<Made> forms; std::vector<Field> fields; std::vector<std::array<double,3>> lamps; std::vector<std::uint8_t> paint; gfx::TextureHandle map, light, look[2];      // look: the ornament of its walls
+    /// The square of 14 metres a place of a town is in.
+    static std::uint64_t lot(double x, double y) { return std::uint64_t(std::uint32_t(std::int32_t(std::floor(x/14))))<<32|std::uint32_t(std::int32_t(std::floor(y/14))); }
+    struct Site { std::unordered_set<std::uint64_t> built;      // the lots where the houses it came to stand, and those next to them
+        abode::Town town; abode::Style style; double year=0, half=1, level=0; Vec up, x, y, at; bool planned=false, loaded=false, settled=false, stands=false, shown=false, laid=false, moved=false; std::vector<Made> forms; std::vector<Field> fields; std::vector<std::array<double,3>> lamps; std::vector<std::uint8_t> paint; gfx::TextureHandle map, light, look[2];      // look: the ornament of its walls
         std::size_t next=0; int side=kMap; };
     struct Block { float right[4], ahead[4], up[4], at[4], soil[4], more[4], hue[4], glow[4], wet[4], sheet[4], trim[4], ring[4], belt[4], dye[3][4], laid[3][4], join[3][4], clip[16], one[kBatch][4], two[kBatch][4], three[kBatch][4]; };
     struct Land { float lens[4]; float x[4], y[4], z[4], clip[4]; float right[4], ahead[4], up[4], more[4], soil[4], stone[4], roof[4], leaf[4], glow[4]; float field[kFields][4], fieldTwo[kFields][4]; };
@@ -156,6 +165,7 @@ private:
         const auto stand=[&](int k, double x, double y, double turn, double rx, double ry, double seed, double state=1, double scale=1, double off=0) { One o; o.x=x; o.y=y; o.turn=turn; o.rx=rx; o.ry=ry; o.seed=seed*100; o.state=state; o.scale=scale; o.off=off; s.forms[std::size_t(k)].all.push_back(o); };
         if (t.whole>0) { storey=5; abode::whole(t.whole,t.seed,way_,[&](const Whole& w) { const std::string key="whole"+std::to_string(w.kind)+"o"+std::to_string(w.own); stand(form(key,[&] { return w.kind<5 ? wholeRise(way_,land_,s.style,w.kind,w.own+1) : w.kind==5 ? wholeFloor(land_,s.style) : w.kind>8 ? wholeShip(land_,s.style,w.kind-9) : wholeWay(land_,s.style,w.kind-6); }),w.x,w.y,w.turn,w.kind<5 ? 60 : w.kind==5 ? 280 : .1,w.kind<5 ? 60 : w.kind==5 ? 280 : .1,chance(unsigned(w.x+90000),unsigned(w.y+90000)),1,w.scale,w.high+(w.kind==5 ? 25 : 0)); }); ++changes; return; }
         const auto quarter=[&](double v) { return std::max(1.,std::round(v/(1.2*u))*1.2*u); };
+        s.built.clear(); for (const auto& w:t.works) if (s.year>=w.from) for (int a=-1;a<2;++a) for (int b=-1;b<2;++b) s.built.insert(lot(w.x+a*14,w.y+b*14));
         for (std::size_t own=0;own<t.works.size();++own) if (const auto& w=t.works[own]; s.year>=w.from && std::size_t(w.mass)<t.masses.size() && (t.masses[std::size_t(w.mass)].good() || away(t,w.mass)) && !buried(t,own,s.year)) {      // what they came to by themselves stands instead of all that is planned here
             const auto& m=t.masses[std::size_t(w.mass)]; const bool bare=!away(t,w.mass) && std::none_of(m.cells.begin(),m.cells.end(),[](const auto& c) { return c.stuff!=mass::kNothing; }) && (std::size_t(w.mass)>=t.raised.size() || t.raised[std::size_t(w.mass)].empty()); const double wide=.5*std::max(m.nx,m.ny)*m.cell; const std::string name="mass"+std::to_string(w.mass); const bool fresh=!known.contains(name); const int k=form(name,[&] { return bare ? abode::plot(land_,s.style,m.nx*m.cell) : Form{}; }); if (fresh && !bare) bounds(s.forms[std::size_t(k)],m,w.mass,away(t,w.mass)); const double foot=s.forms[std::size_t(k)].cut ? wide+.5 : wide*.7; stand(k,w.x,w.y,w.turn,foot*w.scale,foot*w.scale,chance(unsigned(own),m.seed),s.year>=w.to ? 2+std::min((s.year-w.to)/120,1.) : 1,w.scale); }
         for (const auto& p:t.plots) { if (!t.works.empty() && p.kind!=Kind::Field) continue; if (s.year<p.built || p.kind==Kind::Pad || p.kind==Kind::Yard) continue; const double state=s.year>=p.gone ? 2+std::min((s.year-p.gone)/120,1.) : std::clamp(p.progress,.02,1.), c=std::cos(p.heading), q=std::sin(p.heading), seed=chance(p.seed,p.id); const double w=quarter(p.width), d=quarter(p.depth); const unsigned kind=unsigned(seed*3); const Style& st=manner(p.material,p.era); storey=st.storey; const std::string size=std::to_string(int(w*10))+"x"+std::to_string(int(d*10))+"m"+std::to_string(p.material)+"e"+std::to_string(p.era)+"f"+std::to_string(p.storeys); const auto at=[&](double a, double b) { return std::array<double,2>{p.x+a*c-b*q,p.y+a*q+b*c}; };
