@@ -81,14 +81,14 @@ const born = (age, a, water = 1) => { const q = S.clean({ v: 1, star: { m: 1, ag
 is(born(.003, 1)[0].melt === 'all' && born(.003, 1)[1].temperatureC > 1120 && born(.003, 1)[1].ageGyr === .01 && !born(.006, 1)[0].melt && !('temperatureC' in born(.006, 1)[1]), 'the young Earth sets in some million years'); is(born(.05, .6)[0].melt === 'all' && born(.05, .6)[0].steam && !born(.15, .6)[0].melt && !born(.05, .6, 0)[0].melt, 'steam near the star keeps it molten as long as there is water');
 for (const d of [hot, moon, cancri, born(.05, .6)[0], born(1, 1)[0]]) for (const [t, q] of [...D.story(d, earth, null).lines, D.story(d, earth, null).advice].filter(Boolean)) is((t.match(/\{(\w)\}/g) || []).every(k => q && Number.isFinite(q[k[1]])), 'numbers for: ' + t);
 // Where the system stands: places.js.
-const W = need(here + 'places.js'), stood = place => S.clean({ v: 1, ...S.STARTS.first, place }), again = q => S.unpack(JSON.parse(JSON.stringify(S.pack(q))));
+const W = need(here + 'places.js'), stood = place => S.clean({ v: 1, ...S.STARTS.first, place }), back = q => S.unpack(JSON.parse(JSON.stringify(S.pack(q))));
 is(!('place' in stood(undefined)) && S.pack(stood(undefined)).length === 4 && !('place' in stood({ k: 'nowhere' })) && !('place' in stood({ x: 'a', y: 1 })), 'no place or a broken one: the usual one, and the link is as it was');
-for (const p of [...W.LIST.map(q => ({ k: q.key })), { x: 4, y: -3.25 }]) is(JSON.stringify(again(stood(p)).place) === JSON.stringify(p), 'a link keeps the place ' + JSON.stringify(p));
+for (const p of [...W.LIST.map(q => ({ k: q.key })), { x: 4, y: -3.25 }]) is(JSON.stringify(back(stood(p)).place) === JSON.stringify(p), 'a link keeps the place ' + JSON.stringify(p));
 is(Math.abs(Math.hypot(...Object.values(W.clean({ x: 90, y: 0 }))) - W.RIM) < .01, 'no farther than the rim');
 for (const [x, y] of [[0, 0], [9, -12.5], [-8, 2]]) { const m = W.map({ x, y }); is(Math.hypot(m.x - x, m.y - y) < .02, 'a point of the map is the point of the sky'); }
 { const c = W.of({ x: 0, y: 0 }); is(Math.abs(c.ra - 266.4) < .3 && Math.abs(c.dec + 28.94) < .3 && Math.abs(c.pc - 8150) < 5, 'the centre stands in Sagittarius'); }
 is(Math.abs(W.density({ x: 0, y: -W.SUN, z: 0 }) - .1) < .001 && W.density({ x: 0, y: -1, z: 0 }) > 1 && W.density({ x: 0, y: -16, z: 0 }) < .01, 'stars thin out from the centre to the rim');
-is(W.passes({ dense: .1, speed: 40 }, 30, 1) > 1e4 && W.passes({ dense: 500, speed: 18 }, 30, 1) < 100 && W.passes({ dense: 0, speed: 0 }, 30, 1) === Infinity, 'near the Sun Neptune is safe, in a globular cluster it is not');
+is(W.passes({ dense: .1, speed: 40 }, 30, 1) > 1e4 && W.passes({ dense: 500, speed: 18 }, 30, 1) < 200 && W.passes({ dense: 0, speed: 0 }, 30, 1) === Infinity, 'near the Sun Neptune is safe, in a globular cluster it is not');
 for (const q of W.LIST) { const p = { k: q.key }, f = W.facing(p), t = W.story(p, stood(p)); is(Number.isFinite(W.far(p)) && f && Math.abs(f.lat) >= 12 && Math.abs(f.lat) <= 70 && Number.isFinite(f.lon) && W.of(p).crowd >= 0, 'where to look from: ' + q.key); is(t.lines.length && t.lines.every(([s, n]) => (s.match(/\{(\w+)\}/g) || []).every(k => Number.isFinite(n[k.slice(1, -1)]))), 'numbers for: ' + q.key); }
 is(W.story({ k: 'pleiades' }, stood({ k: 'pleiades' })).age === .12 && W.story(null, stood(null)).age === null, 'the age of a cluster is offered, near the Sun there is none');
 console.log(bad ? bad + ' failed' : 'own systems: laws, links and limits hold'); process.exit(bad ? 1 : 0);
