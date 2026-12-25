@@ -227,7 +227,7 @@ void main(){
   c+=base*(1.-metal)*moreLight(v_pos,n,face,v,.12,1.,1.);
 #endif
   // Lamps near the ground throw their light back up on the walls.
-  c+=base*(1.-metal*.6)*cWall.rgb*cHow.z*.16*cSoil.w*open*(.6-.4*lift)*exp(-max(v_own.z,0.)*.16);
+  c+=base*(1.-metal*.6)*cWall.rgb*cHow.z*.55*cSoil.w*open*(.6-.4*lift)*exp(-max(v_own.z,0.)*.16);
   if(s==8) c=v_c.rgb*(v_l.g*cHow.z*(.9+1.9*cSoil.w)*(.75+.5*a)+.02); if(s==11) c=v_c.rgb*mix(.35,1.,b)*2.6*max(v_l.g,.25)*(s==11?max(cHow.z,.2):1.);
   // The rim that is being laid down now still glows.
   if(cHow.w<1e5) c+=vec3(1.,.34,.07)*3.*exp(-max(cHow.w-v_own.z,0.)*5.)*(.5+b);
@@ -249,7 +249,7 @@ void main(){ float a=exp(-dot(vAt,vAt)*2.6); if(a<.05) discard; o=vec4(rtsEncode
     static constexpr const char* kPool=R"(
 layout(std140) uniform U1 { vec4 lUp, lSoil, lAt[28], lTone[28]; }; uniform sampler2D tex0, tex1; layout(location=0) out vec4 o;
 void main(){ vec3 d=lensRay(vUv); vec2 n=vec2(textureSize(tex0,0)); ivec2 q=clamp(ivec2(vUv*n),ivec2(0),ivec2(n)-1); float along=lensAlong(d), t=lensFar(1.-texelFetch(tex0,q,0).r,along); if(t>9000.) discard; vec3 p=d*t, e=vec3(0.); for(int i=0;i<int(lUp.w);i++){ vec3 l=lAt[i].xyz-p; float h=max(dot(l,lUp.xyz),.4), r=dot(l,l)+2.; e+=lTone[i].rgb*h/(r*sqrt(r)); }
-  vec3 soil=lSoil.w>.5?texelFetch(tex1,q,0).rgb:lSoil.rgb; e*=soil*2.2; if(max(e.r,max(e.g,e.b))<4e-4) discard; float near=min(t*2.6*uLens.y/n.y/max(-dot(d,lUp.xyz),.004),t*.08)+.03; gl_FragDepth=lensDepth(max(t-near,.05),along);      // the depth is half as fine as the picture: a step nearer, or the ground hides its own light
+  vec3 soil=lSoil.w>.5?texelFetch(tex1,q,0).rgb:lSoil.rgb; e*=soil*2.2; if(max(e.r,max(e.g,e.b))<4e-4) discard; float near=min(t*2.6*uLens.y/n.y/max(-dot(d,lUp.xyz),.004),t*.08)+.03; gl_FragDepth=lensDepth(max(t-near,.05),along);      // the depth is half as fine as the picture:: a step nearer, or the ground hides its own light
   o=vec4(rtsEncodeScene(e),0.); }
 )";
 };
