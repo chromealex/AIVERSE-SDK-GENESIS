@@ -136,6 +136,8 @@ inline double toCone(const Cone& c, V p, double* along=nullptr) {
 /// The whole body as one distance.
 struct Flesh {
     std::vector<Cone> cones; std::vector<double> join;       // by chain
+    double soft=.26;      // over which part of its thickness a joint spreads
+    std::vector<char> mute;      // by chain: a muscle rounds the skin but has no say in what bone it hangs on, or it would jerk at every joint it crosses
     struct Ball { V mid; double r=0; }; struct Run { std::size_t from=0, to=0; Ball all; }; std::vector<Ball> balls; std::vector<Run> runs;      // round every cone and every chain: most of them are too far to matter
     void bound() {
         balls.clear(); runs.clear(); for (const auto& c:cones) balls.push_back({(c.a+c.b)*.5,len(c.b-c.a)*.5+std::max(c.ra,c.rb)*std::max(1.,c.flat)});
@@ -156,8 +158,8 @@ struct Flesh {
     }
     V slope(V p, double e) const { const V a{e,-e,-e}, b{-e,-e,e}, c{-e,e,-e}, d{e,e,e}; return unit(a*at(p+a)+b*at(p+b)+c*at(p+c)+d*at(p+d)); }
     void hang(Point& o) const {
-        struct W { double w; int bone; }; std::vector<W> by; double least=1e9; std::vector<double> d(cones.size()); for (std::size_t i=0;i<cones.size();++i) least=std::min(least,d[i]=toCone(cones[i],o.p));
-        for (std::size_t i=0;i<cones.size();++i) { const double s=.26*(cones[i].ra+cones[i].rb)*.5+1e-4, w=std::exp(-(d[i]-least)/s); if (w<.004) continue; bool had=false; for (auto& b:by) if (b.bone==cones[i].bone) { b.w=std::max(b.w,w); had=true; } if (!had) by.push_back({w,cones[i].bone}); }
+        struct W { double w; int bone; }; std::vector<W> by; double least=1e9; std::vector<double> d(cones.size()); for (std::size_t i=0;i<cones.size();++i) { d[i]=!mute.empty() && mute[std::size_t(cones[i].chain)] ? 1e9 : toCone(cones[i],o.p); least=std::min(least,d[i]); }
+        for (std::size_t i=0;i<cones.size();++i) { const double s=soft*(cones[i].ra+cones[i].rb)*.5+1e-4, w=std::exp(-(d[i]-least)/s); if (w<.004) continue; bool had=false; for (auto& b:by) if (b.bone==cones[i].bone) { b.w=std::max(b.w,w); had=true; } if (!had) by.push_back({w,cones[i].bone}); }
         std::sort(by.begin(),by.end(),[](const W& a, const W& b) { return a.w>b.w || (a.w==b.w && a.bone<b.bone); }); if (by.size()>4) by.resize(4); double sum=0; for (auto& b:by) sum+=b.w;
         for (std::size_t i=0;i<4;++i) { o.joint[i]=i<by.size() ? std::uint8_t(by[i].bone) : 0; o.weight[i]=i<by.size() ? float(by[i].w/sum) : 0; }      // a point is hung more than once
     }
@@ -244,10 +246,10 @@ struct Maker {
     /// A leg of three pieces and a foot. to: where it stands; knee: which way it bends.
     void leg(V hip, V to, V knee, double thick, int parent, double phase, bool hand=false) {
         const int i=int(legs.size()); const std::string n=std::to_string(i); const double L=len(hip-to); const bool hard=g.cover==Cover::chitin;
-        V k=mix(hip,to,mix(.42,.46,g.pillar))+knee*(L*mix(.19,.115,g.pillar)), h=mix(hip,to,.80)-knee*(L*(hard ? -.02 : mix(g.plan==Plan::walker && knee.z>.5 ? .095 : .055,.03,g.pillar))); (void)hand; const double m=g.pillar;
+        V k=mix(hip,to,mix(.42,.46,g.pillar))+knee*(L*mix(.19,.115,g.pillar)), h=mix(hip,to,.80)-knee*(L*(hard ? -.02 : mix(g.plan==Plan::walker && knee.z>.5 && L>thick*3.9 ? .095 : .055,.03,g.pillar))); (void)hand; const double m=g.pillar;
         const int a=bone("femur"+n,hip,parent), b=bone("tibia"+n,k,a), c=bone("cannon"+n,h,b), f=bone("toe"+n,to+V{0,thick*.5,0},c);
         const double t=thick; Chain q; q.join=t*(hard ? .7 : 1.6); q.foot=f; const V out=unit(V{to.x-hip.x,0,to.z-hip.z}), ahead=g.plan==Plan::radial ? out : hard ? unit(out+V{0,0,.8}) : V{0,0,1};
-        if (hard) { q.nodes={{hip,t*1.10,t*1.10,a},{mix(hip,k,.22),t*.62,t*.66,a},{mix(hip,k,.62),t*.88,t*1.02,a},{mix(hip,k,.93),t*.60,t*.66,a},{k,t*.82,t*.86,b},{mix(k,h,.10),t*.50,t*.52,b},{mix(k,h,.45),t*.62,t*.72,b},{mix(k,h,.94),t*.36,t*.40,b},{h,t*.48,t*.50,c},{mix(h,to,.16),t*.30,t*.30,c},{mix(h,to,.62),t*.27,t*.30,c},{to+V{0,t*.30,0},t*.15,t*.15,f},{to+V{0,t*.05,0}+ahead*(t*.10),t*.04,t*.04,f}}; }
+        if (hard) { q.nodes={{hip,t*1.10,t*1.10,a},{mix(hip,k,.22),t*.62,t*.66,a},{mix(hip,k,.62),t*.88,t*1.02,a},{mix(hip,k,.90),t*.50,t*.54,a},{k,t*.80,t*.84,b},{mix(k,h,.12),t*.44,t*.46,b},{mix(k,h,.42),t*.64,t*.78,b},{mix(k,h,.90),t*.32,t*.35,b},{h,t*.54,t*.56,c},{mix(h,to,.20),t*.25,t*.25,c},{mix(h,to,.62),t*.27,t*.30,c},{to+V{0,t*.30,0},t*.15,t*.15,f},{to+V{0,t*.05,0}+ahead*(t*.10),t*.04,t*.04,f}}; }
         else {      // haunch and shoulder are deep from front to back and flat from side to side, the calf swells behind the shin, the hock is lean
             const bool walks=g.plan==Plan::walker; const double most=walks && g.legs>1 ? g.trunk*.67/(g.legs-1)*(g.yoke>0 ? .60 : .44) : 1e9, swell=walks ? mix(1.72,1.34,m)*(1-.35*g.sprawl) : 1.12; const auto deep=[&](double r) { return std::max(std::min(t*r,most),t*r*.62); };
             if (walks && g.sprawl<.45) q.nodes.push_back({hip+V{-(hip.x>0 ? 1. : -1.)*t*.30,std::min(g.deep*(g.pillar>.5 ? .12 : .24),t*1.6),knee.z<0 ? -t*.30 : t*.18},t*.72,deep(1.15),a});
@@ -367,7 +369,7 @@ struct Maker {
         const auto ring=[&](const Chain& c, double from, double to, int rows, int round, double L, V fall, int kind, bool face_) { for (int i=0;i<rows;++i) { const double f=rows>1 ? mix(from,to,double(i)/(rows-1)) : from; double w, h; const V at=catmull(c.nodes,f*double(c.nodes.size()-1),w,h), w1=unit(catmull(c.nodes,std::min(1.,f+.02)*double(c.nodes.size()-1),w,h)-catmull(c.nodes,std::max(0.,f-.02)*double(c.nodes.size()-1),w,h)); catmull(c.nodes,f*double(c.nodes.size()-1),w,h); const V a=unit(std::fabs(w1.x)<.8 ? V{1,0,0}-w1*w1.x : V{0,0,1}-w1*w1.z), b=cross(w1,a);
             for (int j=0;j<round;++j) { const double t=2*kPi*(j+.5*(i%2)+d.in(-.2,.2))/round; const V out=a*std::cos(t)+b*std::sin(t); if (face_ && out.z>(f<.9 ? .15 : .8)) continue; lock(at,out,fall,L,kPi*(w+h)/round*.50,kind*2+(j%2)); } } };
         const Chain& c=chains[0]; ring(c,.10,.46,8,24,S*1.15,{0,-1,0},0,false); ring(c,.48,.63,4,24,S*1.6,{0,-1,-.1},1,false); ring(c,.72,.97,6,18,S*.75,{0,-.7,-.9},2,true);
-        for (std::size_t i=2;i<chains.size();++i) { const bool leg_=i<4; const double k=leg_ ? 1 : i<6 ? .95 : .55; ring(chains[i],leg_ ? .10 : .06,leg_ ? .58 : .60,leg_ ? 7 : 6,leg_ ? 11 : 9,S*.95*k,{0,-1,leg_ ? -.12 : 0.},leg_ ? 3 : 4,false); }
+        for (std::size_t c=2, i=2;c<chains.size();++c) { if (chains[c].bare) continue; const std::size_t at_=c; const bool leg_=i<4; const double k=leg_ ? 1 : i<6 ? .95 : .55; ++i; ring(chains[at_],leg_ ? .10 : .06,leg_ ? .58 : .60,leg_ ? 7 : 6,leg_ ? 11 : 9,S*.95*k,{0,-1,leg_ ? -.12 : 0.},leg_ ? 3 : 4,false); }
     }
 
     // ---- thin things: closed round, a lens in section
@@ -470,13 +472,13 @@ struct Maker {
             for (int i=1;i<=int(n.size()-1)*parts;++i) { double w, d; const double t=double(i)/parts; const V p=catmull(n,t,w,d); Cone k; k.a=p0; k.b=p; k.ra=w0; k.rb=w; k.flat=(d0+d)/(w0+w); k.bone=n[std::size_t(std::min(int(t-.5/parts+.5),int(n.size())-1))].bone; k.chain=chain; const V way=unit(p-p0); k.up=unit(V{0,1,0}-way*way.y); if (std::fabs(way.y)>.95) k.up=unit(V{0,0,1}-way*way.z); f.cones.push_back(k); p0=p; w0=w; d0=d; }
     }
     void cones() {
-        for (std::size_t c=0;c<chains.size();++c) { flesh.join.push_back(std::max(chains[c].join,1e-3)); cones(flesh,chains[c].nodes,int(c)); }
+        for (std::size_t c=0;c<chains.size();++c) { flesh.join.push_back(std::max(chains[c].join,1e-3)); flesh.mute.push_back(chains[c].bare && chains[c].of>=0); cones(flesh,chains[c].nodes,int(c)); }
         flesh.bound();
     }
     /// The skin round one limb and the trunk with its swellings, without the other limbs; 0: the trunk alone.
     std::vector<Flesh> parts_;
     const Flesh& part(int c) {
-        if (parts_.empty()) { parts_.resize(chains.size()); for (std::size_t i=0;i<parts_.size();++i) { Flesh& f=parts_[i]; f.join=flesh.join; for (const auto& k:flesh.cones) if (!k.chain || k.chain==int(i) || (chains[std::size_t(k.chain)].bare && (chains[std::size_t(k.chain)].of<0 || chains[std::size_t(k.chain)].of==int(i)))) f.cones.push_back(k); f.bound(); } }
+        if (parts_.empty()) { parts_.resize(chains.size()); for (std::size_t i=0;i<parts_.size();++i) { Flesh& f=parts_[i]; if (i) f.soft=.34; f.join=flesh.join; f.mute=flesh.mute; for (const auto& k:flesh.cones) if (!k.chain || k.chain==int(i) || (chains[std::size_t(k.chain)].bare && (chains[std::size_t(k.chain)].of<0 || chains[std::size_t(k.chain)].of==int(i)))) f.cones.push_back(k); f.bound(); } }
         return parts_[std::size_t(c)]; }
     Flesh& part_(int c) { part(c); return parts_[std::size_t(c)]; }
     std::vector<std::vector<V>> raw_;      // of the limbs last wrapped: their own round surface, before it melts into anything
@@ -606,10 +608,11 @@ struct Maker {
         ornaments();
         static constexpr double fine[kCopies]{1,.52,.30,.15}; int limbs=-1; for (const auto& q:chains) limbs+=!q.bare; const double near=smoothOnly() ? 1 : detail_;
         for (int l=whole ? 0 : kCopies-1;l<kCopies;++l) { const double k=fine[l]; mesh_=float(scale()*.04/k); std::vector<Sheet> all; const double thinOut=limbs>8 ? .8 : 1, more=l ? 1 : near;
-            for (std::size_t c=0;c<chains.size();++c) if (!chains[c].bare) all.push_back(c ? wrap(int(c),std::max(stands(int(c)) ? (l==3 ? 6 : l==2 ? 9 : 13) : l==3 ? 4 : 6,int(26*k*thinOut*(1+(more-1)*1.1))),std::max(l==3 ? 3 : 4,int(14*k*thinOut*(1+(more-1)*1.1)))) : wrap(0,std::max(10,int(96*k*more)),std::max(6,int(36*k*more))));
+            for (std::size_t c=0;c<chains.size();++c) if (!chains[c].bare) { const double much=(chains[c].foot>=0 && g.cover==Cover::chitin) || std::any_of(chains.begin(),chains.end(),[&](const Chain& q) { return q.of==int(c); }) ? 1 : 0;      // a limb with muscles is drawn finer than a feeler or a stump
+                all.push_back(c ? wrap(int(c),std::max(stands(int(c)) ? (l==3 ? 6 : l==2 ? 9 : 13) : l==3 ? 4 : 6,int(26*k*thinOut*(1+(more-1)*(1+.8*much)))),std::max(l==3 ? 3 : 4,int(14*k*thinOut*(1+(more-1)*(1+.6*(chains[c].foot>=0 ? 1 : much)))))) : wrap(0,std::max(10,int(96*k*more)),std::max(6,int(36*k*more)))); }
             weld(all); int hair=0, thread=0; for (const auto& t:thin) { if (g.plan==Plan::seed && l && (thread++)%(l==1 ? 2 : 3)) continue; if (l==3 && (t.what==2 || t.what==9 || (t.what==7 && g.plan!=Plan::seed))) continue; if (l==2 && (t.kind>=210 || t.kind==202 || t.kind==203)) continue; if (l==3 && t.kind>=200) continue; const int few=l==0 ? 1 : l==1 ? 2 : l==2 ? 3 : 5; if (t.what==6 && (hair++)%few) continue; const int R=int(t.rows.size()), C=int(t.rows[0].size())-1;
                 Thin broad; if (t.what==6 && few>1) { broad=t; for (auto& row:broad.rows) { V mid; for (const auto& p:row) mid=mid+p*(1./double(row.size())); for (auto& p:row) p=mid+(p-mid)*(.85*few); } }      // fewer locks are as much wider, else the skin shows from afar
-                all.push_back(plain(broad.rows.empty() ? t : broad,l==0 ? R : std::max(3,int(R*k)),l==0 ? C : std::max(4,int(C*k)/2*2))); if (t.kind==210) { all.back().long_*=2.2; all.back().round*=2.2; } if (t.what==6) all.back().limb=100+t.kind; else if (t.kind>=200) all.back().limb=t.kind; else if (t.kind==kEar) all.back().limb=-2; if (t.what!=6 && t.what!=7 && t.what!=8 && (t.kind<210 || t.kind>=300)) Weld::whole(all.back()); }      // closed at both ends: a wing or a claw seen from its tip is no pipe
+                all.push_back(plain(broad.rows.empty() ? t : broad,l==0 ? R : std::max(3,int(R*k)),l==0 ? C : std::max(4,int(C*k)/2*2))); if (t.kind==210) { all.back().long_*=2.2; all.back().round*=2.2; } if (t.kind==200 || t.kind==205 || t.kind==300) { all.back().long_*=1.8; all.back().round*=1.8; } if (t.what==6) all.back().limb=100+t.kind; else if (t.kind>=200) all.back().limb=t.kind; else if (t.kind==kEar) all.back().limb=-2; if (t.what!=6 && t.what!=7 && t.what!=8 && (t.kind<210 || t.kind>=300)) Weld::whole(all.back()); }      // closed at both ends: a wing or a claw seen from its tip is no pipe
             if (l<3) for (const auto& e:eyes) all.push_back(ball(e,l==0 ? 20 : l==1 ? 12 : 8,l==0 ? 1 : 2)); body.copies.push_back(std::move(all)); }
         // What stands does so on the ground; what flies has it where it hangs.
         V lo{1e9,1e9,1e9}, hi{-1e9,-1e9,-1e9}; for (const auto& s:body.copies[0]) for (const auto& p:s.points) { lo={std::min(lo.x,p.p.x),std::min(lo.y,p.p.y),std::min(lo.z,p.p.z)}; hi={std::max(hi.x,p.p.x),std::max(hi.y,p.p.y),std::max(hi.z,p.p.z)}; }

@@ -77,6 +77,15 @@ inline void fin(Mesh& m, int rows, int cols, int part, double bend, const std::f
 inline void paddle(Mesh& m, V from, double long_, double broad, double sweep, double droop, int side, int part) {
     // Two faces with a little room between them: a paddle is not a leaf.
     for (int f:{1,-1}) m.sheet(m.many(10),m.many(8),false,[&](double a, double b) { const double w=broad*(std::pow(1-b,.42)*(.55+.45*std::sin(std::min(1.,b*2.2)*kPi/2))+.02), x=(.5-a)*w-sweep*long_*b*b; return Point{from+V{x,-droop*long_*b+f*broad*.07*std::sin(a*kPi)*(1-b),side*long_*b},{},b,part,.02+.56*a,.70+.27*b}; }); }
+/// The flipper of what breathes air: an arm inside a glove. Thick where the arm is, broadest at the wrist, from there the bones of the fingers under the skin and
+/// the web drawn in between them at the rear edge; a round front edge with knuckles, a thin rear one.
+inline void flipper(Mesh& m, V from, double long_, double broad, double sweep, double droop, int side, int part) {
+    const auto hill=[](double x, double at, double wide) { return std::exp(-std::pow((x-at)/wide,2)); };
+    m.sheet(m.many(15,6),m.many(16,6),true,[&](double a, double b) { const double turn=(side>0 ? -2 : 2)*kPi*b, c=std::cos(turn), s=std::sin(turn), q=.5-.5*c;      // q: 0 at the front edge, 1 at the rear one
+        const double hand=step(.26,.46,a), w=broad*(mix(.62,1.,step(.0,.36,a))*std::pow(std::max(0.,1-std::pow(a,3.2)),.5)+.02), ray=std::pow(std::fabs(std::cos((q*4.2+.35)*kPi)),6)*hand*step(1,.8,a);
+        double x=(.5-q)*w+broad*(.055*hill(a,.30,.07)+.03*hill(a,.52,.05)+.02*hill(a,.70,.05))*(1-q); if (q>.5) x+=broad*.075*hand*step(.5,1.,q)*std::pow(std::fabs(std::sin(a*kPi*4.5)),2.);
+        const double thick=broad*(mix(.20,.075,step(0,.55,a))*(1-.6*a)*std::pow(std::max(0.,1-q),.7)*1.5+.012+.016*ray+.03*hill(a,.30,.09)*hill(q,.25,.3))*std::min(1.,w/broad*2);
+        return Point{from+V{x-sweep*long_*a*a,-droop*long_*a*(1-.25*a)+s*thick,side*long_*a},{},a*a,part,.02+.56*q,.70+.27*a}; }); }
 
 inline void build(Mesh& m, const Body& B) {
     const Shape& s=B.s; const double L=s.length; Dice d{s.seed^0x51u};
@@ -122,11 +131,11 @@ inline void build(Mesh& m, const Body& B) {
     case Form::whale: {
         trunk(46,28); eyes(.13,.60); lights(.62); const double x0=B.x(1);
         for (int f:{1,-1}) m.sheet(m.many(20),m.many(8),false,[&](double a, double b) { const double q=a*2-1, w=L*.13*(1-.72*std::fabs(q))*(1-.35*std::exp(-q*q*40)*b); return Point{{x0+L*.03-w*b-L*.09*q*q,f*L*.012*std::sin(b*kPi)*(1-std::fabs(q)),q*L*.15},{},std::fabs(q)*.6,0,.86+.12*b,(f>0 ? .10+.2*std::fabs(q) : .5)*kBody}; });
-        for (int k=0;k<s.fins;++k) for (int side:{1,-1}) { const V p=B.skin(.30+.20*k,.66*kPi); paddle(m,{p.x,p.y,side*std::fabs(p.z)*.85},L*(.17-.05*k),L*.07,.6,.45,side,1); }
+        for (int k=0;k<s.fins;++k) for (int side:{1,-1}) { const V p=B.skin(.30+.20*k,.66*kPi); flipper(m,{p.x,p.y,side*std::fabs(p.z)*.80},L*(.18-.05*k),L*.078,.6,.45,side,1); }
         fin(m,8,5,6,0,[&](double a, double b) { const double t=mix(.62,.74,a); return V{B.x(t+.05*b),B.high(t)*.95+L*.045*s.dorsal*std::sin(std::pow(a,.7)*kPi)*b,0}; }); break; }
     case Form::swimmer: {
         trunk(52,24); eyes(.055,.38); lights(.60);
-        for (int k=0;k<s.fins;++k) for (int side:{1,-1}) { const V p=B.skin(.50+.22*k,.62*kPi); paddle(m,{p.x,p.y,side*std::fabs(p.z)*.85},L*(.24-.06*k),L*.085,.55,.25,side,1); }
+        for (int k=0;k<s.fins;++k) for (int side:{1,-1}) { const V p=B.skin(.50+.22*k,.62*kPi); flipper(m,{p.x,p.y,side*std::fabs(p.z)*.80},L*(.25-.06*k),L*.09,.55,.25,side,1); }
         fin(m,12,5,6,0,[&](double a, double b) { const double q=a*2-1; return V{B.x(.90)-L*.12*b*(1-.3*std::fabs(q)),q*L*.05*b+B.lift(.95),0}; }); break; }
     case Form::ray: {
         const double W=L*s.wide*.5, H=L*s.deep*.5; const auto lead=[&](double q) { return L*(.34-.46*std::pow(q,1.55)); }; const auto trail=[&](double q) { return L*(-.24+.10*std::sin(q*kPi)-.02*q); };
