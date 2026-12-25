@@ -1148,6 +1148,7 @@ public:
     }
     /// No way through floating ice: off the walls of a berg, and down from the lower side of a floe.
     Vec outOfIce(int body, Vec place) const {
+        if (settlement) place=settlement->outOfWalls(body,place,.22);      // the machine of the small folk: its walls, inside and outside
         if (body!=seaOf) return place;
         if (bergs) place=bergs->push(place,.5);
         const double R=space.bodies[std::size_t(body)].radius, r=length(place); double low=0; const Vec dir=place*(1/r);
@@ -1200,6 +1201,7 @@ public:
     /// Floes and bergs from above are ground; under the water it is the bed.
     double solidAt(int body, Vec dir) const {
         const double R=space.bodies[std::size_t(body)].radius; const bool sea=extra[std::size_t(body)].sea; double h=0;
+        if (settlement && settlement->floor(body,planet::normalize(dir)*(R+dive.height()),h)) return h;
         if (!ground.lie(body,dir,R,h,R+dive.height()+.2)) h=dive.bed();
         if (sea && !sunken(body,dir)) h=undersea ? Dive::shore(h) : std::max(h,0.0);
         if (sea && !dive.air()) return h;
@@ -1333,7 +1335,7 @@ public:
         if (tide_.on()) { tide_.stroke(ahead,aside,up,fast); return dirty=true; }
         if (inCave()) { cave_->stroke(ahead,aside,up,fast); return dirty=true; }
         if (halls_.on()) { halls_.stroke(ahead,aside,up,fast); return dirty=true; }
-        if (any) entry.on=false;
+        if (any) { entry.on=climb_.on=false; crawl_.leave(); }
         if (fall.on()) { fall.push(ahead); return dirty=true; }
         if (raft.on() || (any && board(gazeAt(0,0)))) { raft.stroke(ahead,aside,up,fast); return dirty=true; }
         if (foot.on()) {
@@ -1349,7 +1351,7 @@ public:
         return dirty=true;
     }
     int mode() const {          // world_mode() below tells the numbers
-        if (housed()) return 9; if (fall.on()) return 7; if (entry.on || dock_.on || pier_.on || down_.on || ebb_.on || dig_.on || quay_.on || after_.what || course.flying()) return 1; if (foot.on()) return 6; if (dive.on()) return dive.air() ? 4 : 5; if (raft.on()) return 4;
+        if (housed()) return 9; if (fall.on()) return 7; if (entry.on || dock_.on || pier_.on || climb_.on || down_.on || ebb_.on || dig_.on || quay_.on || after_.what || course.flying()) return 1; if (foot.on()) return 6; if (dive.on()) return dive.air() ? 4 : 5; if (raft.on()) return 4;
         if (beside()) return 2; if (aloft()) return 3;
         const int i=pose_.body; return i>=0 && aged<0 && extra[std::size_t(i)].globe && length(pose_.eye)-space.bodies[std::size_t(i)].radius<ceiling(i) ? 8 : 0;
     }
@@ -1373,7 +1375,8 @@ public:
         if (dive.arrived() && after_.what) { const After q=after_; hold(); if (q.what==1) course.rise(); else course.fly(worlds,q.body,q.spot); course.step(worlds,0); return; }
         if (dive.air() && dive.height()>ceiling(i)*1.5) { hold(); course.step(worlds,0); return; }
         const bool land=!sea || brinkAt(i,dive.direction())>-.3;
-        if (land && dive.pushed() && dive.air() && dive.height()-dive.bed()<Foot::kEye && dive.height()<=was+1e-6) this->land();
+        double deck=0; const bool indoors=settlement && settlement->floor(i,pose_.eye,deck);
+        if (land && !indoors && dive.pushed() && dive.air() && dive.height()-dive.bed()<Foot::kEye && dive.height()<=was+1e-6) this->land();
     }
     // ---- in the city that hangs in the clouds (Skytown.h): the free camera, its feet on the floors there, and the ways it is led
     skytown::Ride tour_; struct Berth { bool on=false; int body=0, stop=0; Vec seen{}; } quay_; bool feet_=false;
@@ -1451,6 +1454,8 @@ public:
         }
         // Dust keeps the soles; what the wind and the rain work on does not.
         for (const auto& [place,begins]:foot.trail()) if (foot.airless()) { pageTread(b,planet::latitude(place),planet::longitude(place),begins); steps_.push_back(place); }
+        // Up the ramp of the machine and through its rooms the free camera goes, low over the floor.
+        if (double deck=0; settlement && foot.pushed()!=0 && settlement->floor(b,foot.direction()*(R+foot.height()),deck,-.6)) { const double push=foot.pushed(); keepFoot(); if (loose()) { dive.stroke(push,0,0,false); return; } }
         if (elapsed-renewed_>.7) renew(false);
         if (foot.moving() || drop_) dirty=true; keepFoot();
     }
@@ -1718,7 +1723,7 @@ public:
         gap={}; const Door d=door(*m); go(body,Spot{planet::normalize(d.up+d.across*(16/space.bodies[std::size_t(body)].radius)),80,0,.75},true); entry={true,body,stop,0}; return true;
     }
     /// Out at once: the room fades while the camera outside goes on.
-    void quit() { quay_.on=false; tour_.quit(); entry.on=false; if (way.on()) { veil_=InsideLayer::cover(way); way.leave(); dirty=true; } dock_.on=false; if (deck_.on()) { deck_.leave(); lastBody=-1; dirty=true; } pier_.on=false; if (crew_.on()) { crew_.leave(); lastBody=-1; dirty=true; } down_.on=false; if (ice_.on()) { ice_.leave(); lastBody=-1; dirty=true; } ebb_.on=false; if (tide_.on()) { tide_.leave(); nearTide_=false; wash_=1; lastBody=-1; dirty=true; } under_.on=false; if (halls_.on()) { halls_.leave(); lastBody=-1; dirty=true; } dig_.on=false; if (inCave()) { cave_->leave(); lastBody=-1; dirty=true; } }
+    void quit() { quay_.on=false; tour_.quit(); entry.on=false; if (way.on()) { veil_=InsideLayer::cover(way); way.leave(); dirty=true; } dock_.on=false; if (deck_.on()) { deck_.leave(); lastBody=-1; dirty=true; } pier_.on=false; if (crew_.on()) { crew_.leave(); lastBody=-1; dirty=true; } climb_.on=false; crawl_.leave(); down_.on=false; if (ice_.on()) { ice_.leave(); lastBody=-1; dirty=true; } ebb_.on=false; if (tide_.on()) { tide_.leave(); nearTide_=false; wash_=1; lastBody=-1; dirty=true; } under_.on=false; if (halls_.on()) { halls_.leave(); lastBody=-1; dirty=true; } dig_.on=false; if (inCave()) { cave_->leave(); lastBody=-1; dirty=true; } }
     View inView() {
         const Door d=door(way.at()); const Axes a=space.axes(moonOf,jd); const auto t=way.axes(); const Vec e=way.eye(); const double R=space.bodies[std::size_t(moonOf)].radius+brim(moonOf,d);
         const auto own=[&](Vec v) { return d.along*v.x+d.up*v.y+d.across*v.z; }; const Vec at=d.up*(R+(rise_>0 && e.y<=0 ? 12 : std::max(e.y,.5)))+d.along*e.x+d.across*e.z;
@@ -1966,6 +1971,31 @@ public:
         if (deck::nodeOf(deck::Stop(stop))<0) return false; const int level=deck::entryOf(deck::Stop(stop));
         stationOf=body; go(body,Spot{planet::direction(deck::kGates[level].lat,deck::kGates[level].lon),level==6 ? 60. : 260.,0,0},true); dock_={true,body,level==6 ? int(deck::Reactor) : stop,0,level}; return true;      // what falls into the port falls to the reactor
     }
+    // ---- the rooms of the machine of the small folk (CrawlerPlan.h)
+    hamlet::rooms::Tour crawl_;                                    // the ride through them
+    struct Climb { bool on=false; int body=0, stop=0; double waited=0; } climb_;      // on the way to its ramp
+    /// To a stop in there, kOutside: out over the ramp. False where the machine is not.
+    bool crawl(int body, int stop) {
+        namespace r=hamlet::rooms; if (!settlement || settlement->host()!=body || aged>=0 || stop<0 || stop>=r::kStops) return false; dirty=true;
+        if (pose_.body==body && !course.flying() && settlement->open(body)) { const auto p=settlement->inCrawler(pose_.eye); if (r::roomAt(p)>=0 || (p.x>r::kDoorFoot && p.x<60 && std::fabs(p.y)<12+(p.x-8)*.5 && p.z>0 && p.z<40)) return ride(stop); }
+        if (stop==r::kOutside) return false;
+        const Vec to=settlement->front(17), nose=settlement->facing().second, east=normalize(cross(Vec{0,1,0},to)), north=cross(to,east);
+        go(body,Spot{to,40,std::atan2(-dot(nose,east),-dot(nose,north)),78*kPi/180},true); climb_={true,body,stop,0}; return true;
+    }
+    /// From where the eye is.
+    bool ride(int stop) {
+        const auto p=settlement->inCrawler(pose_.eye), q=settlement->inCrawler(pose_.eye-pose_.look.z); climb_.on=false; if (!loose()) return false; crawl_.start(p,q-p,stop); return dirty=true;
+    }
+    void climbs(double dt) {
+        if (!climb_.on || course.flying() || course.body()!=climb_.body || pose_.body!=climb_.body || frames<3) return;
+        climb_.waited+=std::min(dt,.5); dirty=true; if (settlement && settlement->open(climb_.body) && (!course.moving() || climb_.waited>3)) ride(climb_.stop); else if (climb_.waited>30) climb_.on=false;
+    }
+    /// One frame of it: the free camera is led, so whoever takes hold of it goes on from there.
+    void rides(double dt) {
+        crawl_.step(dt); const int i=pose_.body; const double R=space.bodies[std::size_t(i)].radius; const Vec at=settlement->ofCrawler(crawl_.eye()), to=normalize(settlement->ofCrawler(crawl_.eye()+crawl_.gaze())-at), up=normalize(at), east=normalize(cross(Vec{0,1,0},up)), north=cross(up,east);
+        dive.start(i,up,length(at)-R,std::atan2(dot(to,east),dot(to,north)),std::asin(clampd(dot(to,up),-1,1)),false,dive.bed()); dive.lead(dive.height()); const auto t=dive.axes(); pose_={i,dive.eye(R),{t.right,t.up,t.back}}; dirty=true;
+    }
+    bool withinRooms() const { return settlement && pose_.body>=0 && settlement->room(pose_.body,pose_.eye)>=0; }
     View deckView() {
         const Hatch h=hatch(); const Axes a=space.axes(stationOf,jd); const auto t=deck_.axes(); const Vec e=deck_.eye(); const auto own=[&](Vec v) { return h.in*v.x+h.up*v.y+h.right*v.z; };
         const View before=course.view(); View v{}; v.body=stationOf; v.eye=a.out(own({e.x-h.radius,e.y,e.z})); v.axes={a.out(own(t.right)),a.out(own(t.up)),a.out(own(t.back))}; v.lens[0]=before.lens[0]; v.lens[1]=before.lens[1]; return v;
@@ -2318,11 +2348,12 @@ public:
         const double wall=emscripten_get_now()/1000, fell=clampd(wall-wall_,dt,1); wall_=wall;
         if (fall.on() && (fall.body()!=course.body() || !fall.step(fell))) { fall.leave(); course.start(worlds,course.body()); course.step(worlds,0); }
         if (foot.on()) stride(dt);
-        berth(); if (dive.on()) soar(dt);
+        berth(); if (crawl_.on() && !(dive.on() && (dive.led() || crawl_.speed()==0) && settlement)) crawl_.leave();
+        if (crawl_.on()) rides(dt); else if (dive.on()) soar(dt);
         // A place among the blocks: its camera rides with them as soon as it has arrived.
         berth_=!raft.on() && pose_.body>=0 && std::size_t(pose_.body)<space.bodies.size() && space.bodies[std::size_t(pose_.body)].stands && !course.flying() && !course.moving() ? berth_+dt : 0; if (berth_>.3) board(gazeAt(0,0),true);
         if (raft.on()) float_(dt); else repay();
-        inwards(dt); decks(dt); crews(dt); glaciers(dt); tidesTurn(dt); caverns(dt); halls(dt);
+        inwards(dt); decks(dt); crews(dt); climbs(dt); glaciers(dt); tidesTurn(dt); caverns(dt); halls(dt);
         if (InsideLayer::whole(way) && rise_<=0) { frameInside(dt,allW,allH); return; }
         if ((rooms && DeckLayer::whole(deck_)) || (cabins && crew_.on() && crew_.room()>=0 && ship::Crew::whole(crewRooms())) || (glacier && ice_.on()) || (ocean && tide_.on()) || (blue && halls_.on())) { frameInside(dt,allW,allH); return; }
         if (inCave() && cave_->below()) { frameInside(dt,allW,allH); return; }
@@ -2398,7 +2429,7 @@ public:
         if (indoors) nearest=std::max(std::fabs(deck_.eye().x),1.);      // what is outside stands behind the opening; the room is drawn over it
         if (ours>=0) nearest=std::min(nearest,std::max(belt.away(),.1));
         // Not on a flight, whose camera only passes by, and not at a hole, where metres are another matter.
-        if (macroLens_.step(*dev,course.flying() || fall.on() ? 1e9 : std::fabs(nearest),dt,lean)) dirty=true;
+        if (macroLens_.step(*dev,course.flying() || fall.on() || withinRooms() ? 1e9 : std::fabs(nearest),dt,lean)) dirty=true;
         const double unit=clampd(nearest*.2,.002,submerged ? .06 : 1e12)/kNear;
         if (submerged) altitude=dive.height(); else if (afloat) altitude=std::max(dive.height(),least);      // the height that is told stands still, though the eye goes with the waves
         if (way.on()) altitude=way.eye().y;       // one depth beside the scale and on the panel
@@ -2438,7 +2469,7 @@ public:
         const bool busy=traffic && earth>=0 && std::size_t(earth)<extra.size() && extra[std::size_t(earth)].seen && shows(*traffic,earth) && traffic->lively();     // something has moved by a part of a pixel
         const bool goes=raft.on() && flowing>0 && raft.rides()>.5;      // the blocks of the rings pass each other
         const bool falls=rains(near,dir,length(own.in(to[std::size_t(near)])),dt); if (falls && rain->still()) dirty=true;      // drying ground needs pictures, not another way to smooth them
-        const bool stirs=rushes_ || (falls && !rain->still()) || billows || (daybreak && near==daybreak->host() && daybreak->shown() && altitude<5e4) || (refuge && near==refuge->body() && refuge->near()) || goes || era.dusty() || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || (whirl.on() && near==whirl.body && whirl.away(dir)<whirl.pool.place().core*200 && altitude<whirl.pool.place().core*200) || holes.alive() || (surge && near==surge->body() && surge->moves()) || (ridger && near==ridger->body() && ridger->moves()) || (spires && near==spires->body() && spires->out()>0) || (sandworm && near==sandworm->body() && sandworm->moves()) || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100) || gassy(near,R+altitude) || gassy(space.bodies[std::size_t(near)].mate,R+altitude), waves=busy || stirs;     // the gas of a star boils
+        const bool stirs=rushes_ || withinRooms() || (falls && !rain->still()) || billows || (daybreak && near==daybreak->host() && daybreak->shown() && altitude<5e4) || (refuge && near==refuge->body() && refuge->near()) || goes || era.dusty() || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || (whirl.on() && near==whirl.body && whirl.away(dir)<whirl.pool.place().core*200 && altitude<whirl.pool.place().core*200) || holes.alive() || (surge && near==surge->body() && surge->moves()) || (ridger && near==ridger->body() && ridger->moves()) || (spires && near==spires->body() && spires->out()>0) || (sandworm && near==sandworm->body() && sandworm->moves()) || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100) || gassy(near,R+altitude) || gassy(space.bodies[std::size_t(near)].mate,R+altitude), waves=busy || stirs;     // the gas of a star boils
         // Safari keeps what is deleted, half a gigabyte and more, as long as the page draws without a stop. After a journey the scene holds its
         // breath for five seconds (it takes one to three) as soon as all has come and nobody touches it, high up where clouds and airliners hardly move (not beside a craft, under which the ground runs), and once more when what was left behind has been given back. Any touch ends that.
         if (course.moving() || dive.on()) breaths=0;
@@ -3393,6 +3424,19 @@ EMSCRIPTEN_KEEPALIVE int world_cabin_names(const std::uint8_t* names, int n) { i
 EMSCRIPTEN_KEEPALIVE int world_tide(int body, int stop, int light) { return app->wade(body,stop,light); }
 /// [there (2: on the way), stop passed, goal or -1, metres over the ocean, m/s, how far the columns have risen]
 EMSCRIPTEN_KEEPALIVE const double* world_tiding() { static double s[6]; const auto& w=app->tide_; const double v[]={w.on() ? 1. : app->ebb_.on ? 2. : 0.,double(w.stop()),w.going() ? double(w.goal()) : -1.,w.eye().y,w.speed(),w.grown()}; std::copy(std::begin(v),std::end(v),s); return s; }
+/// Inside the machine of the small folk (CrawlerPlan.h): to a stop there, the last one is out over the ramp. 0 where there is no such machine.
+EMSCRIPTEN_KEEPALIVE int world_crawler(int body, int stop) { return app->crawl(body,stop); }
+/// [there (1: in a room or on the ride, 2: on the way to the ramp), stop passed, goal or -1, metres to the hinge of the ramp, m/s, room or -1, floor over the ground]
+EMSCRIPTEN_KEEPALIVE const double* world_crawls() {
+    static double s[7]; std::fill(s,s+7,0.); s[5]=-1; if (!app->settlement || app->pose_.body<0) return s; const auto p=app->settlement->inCrawler(app->pose_.eye); const bool in=app->withinRooms(); double z=0; if (!hamlet::rooms::floor(p,z)) z=0;
+    const auto& t=app->crawl_; const double v[]={in || t.on() ? 1. : app->climb_.on ? 2. : 0.,double(in || t.on() ? hamlet::rooms::kNodes[std::size_t(hamlet::rooms::Tour::nearest(p))].stop : -1),t.on() ? double(t.goal()) : -1.,std::sqrt(hamlet::rooms::far2(p,{hamlet::rooms::kDoorFoot,0,hamlet::rooms::kDoorZ}))+.01,t.speed(),double(in ? hamlet::rooms::roomAt(p) : -1),z}; std::copy(std::begin(v),std::end(v),s); return s;
+}
+/// How many of its places one can go to from here, then for each its stop, x and y in shares of the page, metres.
+EMSCRIPTEN_KEEPALIVE const float* world_crawler_signs() {
+    static std::vector<float> o; o.assign(1,0); if (!app->withinRooms() || app->crawl_.on()) return o.data(); const auto p=app->settlement->inCrawler(app->pose_.eye); const auto& c=app->camera; const double k=std::tan(c.fovY*.5), wide=double(app->device()->framebufferWidth())/app->device()->framebufferHeight();
+    for (const auto& s:hamlet::rooms::signs(p)) { const Vec d=app->settlement->ofCrawler(s.at)-app->pose_.eye; const double z=-dot(d,app->pose_.look.z); if (z<=.1) continue; const float x=float(.5+.5*(dot(d,app->pose_.look.x)/(z*k*wide)+c.lensShift.x)), y=float(.5-.5*(dot(d,app->pose_.look.y)/(z*k)+c.lensShift.y)); if (x<0 || x>1 || y<0 || y>1) continue; ++o[0]; o.insert(o.end(),{float(s.stop),x,y,float(length(d))}); }
+    return o.data();
+}
 /// The glacier of Mann: to a stop there, 0: out, 1: over it, 2: under the frozen clouds, 3: the great hole, 4: the hollow, 5: over the brine, 6: in it. 0 where there is none.
 EMSCRIPTEN_KEEPALIVE int world_glacier(int body, int stop) { return app->descend(body,stop); }
 /// [there (2: on the way), stop passed, goal or -1, metres over the ice (below zero under it), metres to the brine, m/s]

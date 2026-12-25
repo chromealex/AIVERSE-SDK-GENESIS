@@ -30,7 +30,7 @@ inline void clad(Mesh& m, const std::vector<V>& face, V n, V along, double least
             for (std::size_t i=0;i<q.size();++i) { const auto &a=q[i], &b=q[(i+1)%q.size()]; if (std::hypot(a[0]-b[0],a[1]-b[1])>.01) m.quad(P(a,0),P(b,0),P(b,out),P(a,out),col,s); } } }
 }
 }
-/// The hold as it is seen from outside: walls, floor, a few lamps and boxes.
+/// The hold from too far away for the rooms themselves (CrawlerRooms.h draws those): walls, floor, a few lamps and boxes.
 inline void hold(Mesh& m) {
     using namespace craw; const Colour w{.26,.105,.055,.2}; const double y=6.8, b=-6, z0=kBelly+.05, z1=14.4; const auto sky=[&](V p) { const double d=std::max(p.x-1,0.)/14; return std::array<double,2>{.10+.35*d,.55}; }; const auto from=m.points.size(); m.lit(.2,.6,.8,.3);
     for (int e:{-1,1}) { for (int i=0;i<4;++i) { const double za=z0+(z1-z0)*i/4, zb=z0+(z1-z0)*(i+1)/4; const auto X=[&](double) { return kHinge-.02; }; for (int j=0;j<7;++j) { const auto Q=[&](double t, double z) { return V{b+(X(z)-b)*t,e*y,z}; }; m.quad(Q(j/7.,za),Q((j+1)/7.,za),Q((j+1)/7.,zb),Q(j/7.,zb),w*(.75+.5*dice(unsigned(i*7+j),2)),kRust); } }
@@ -44,12 +44,6 @@ inline std::vector<std::vector<V>> pierced(std::vector<V> face, V n, const std::
     const auto side=[](const std::vector<V>& p, V at, V to) { std::vector<V> q; for (std::size_t i=0;i<p.size();++i) { const V a=p[i], b=p[(i+1)%p.size()]; const double da=dot(a-at,to), db=dot(b-at,to); if (da>=0) q.push_back(a); if ((da>1e-9 && db<-1e-9) || (da<-1e-9 && db>1e-9)) q.push_back(a+(b-a)*(da/(da-db))); } return q; };
     std::vector<std::vector<V>> all{std::move(face)}; for (const auto& w:windows) { std::vector<std::vector<V>> next; const V mid=(w[0]+w[1]+w[2]+w[3])*.25; for (auto rest:all) for (int e:{0,2,1,3}) { if (rest.size()<3) break; const V a=w[std::size_t(e)], b=w[std::size_t(e+1)%4]; V in=cross(n,b-a); if (dot(in,mid-a)<0) in=in*-1.; auto out=side(rest,a,in*-1.); if (out.size()>2) next.push_back(std::move(out)); rest=side(rest,a,in); } all=std::move(next); }
     return all;
-}
-/// What is seen through the panes from outside: a dark deck with two at the desk.
-inline void cab(Mesh& m) {
-    using namespace craw; m.lit(.06,.30,.6,.4); const Colour wall{.12,.105,.095,.2}; for (double z:{16.35,17.85}) { const double x=kPointX+(z-kPointZ)*1.9/5.9-.12, w=2.4; m.quad({13.6,-w-1.4,z},{x,-w,z},{x,w,z},{13.6,w+1.4,z},wall,kRust); } m.quad({13.6,-4.2,16.35},{13.6,4.2,16.35},{13.6,4.2,20.4},{13.6,-4.2,20.4},wall*1.2,kRust);
-    for (int i=0;i<16;++i) m.block({13.75,-3.6+.48*i,18.2+1.7*dice(unsigned(i),141)},{.12,.10+.12*dice(unsigned(i),142),.10+.2*dice(unsigned(i),143)},kIron*(.4+.5*dice(unsigned(i),144)),kPaint); m.lit(.12,.7,.6,.4); m.block({16.55,0,18.15},{.35,2.2,.28},{.16,.13,.10,.4},kPaint); m.lit(.1,.8,.4,.2); for (int i=0;i<18;++i) m.block({i%2 ? 13.90 : 16.5,-3.2+.37*i*(i%2 ? 1. : .62),i%2 ? 18.6+.9*dice(unsigned(i),145) : 18.45},{.04,.05,.03},i%3 ? Colour{1,.62,.25,1} : Colour{.45,.85,.6,1},kLamp);
-    m.lit(.12,.9,.5,.2); m.add(cloaked(1.05,{.115,.07,.042,.05},true,5),{15.75,-.9,17.9},8); m.add(cloaked(1.0,{.145,.09,.055,.05},true,6),{15.6,1.1,17.9},-14); m.add(cloaked(1.02,{.115,.07,.042,.05},true,7),{16.2,.35,16.4},0);
 }
 inline Site crawler() {
     using namespace craw; Site s; Form f; Mesh& m=f.near; Mesh& g=f.far; const Colour rust{.335,.112,.043,.22}, dark{.085,.047,.029,.2}, olive{.205,.118,.062,.22}, black{.017,.014,.012,.1}, amber{.46,.195,.055,.22}; const V up{0,0,1};
@@ -85,8 +79,8 @@ inline Site crawler() {
     { const V a{kPointX,-kPointY,kPointZ}, b{kPointX,kPointY,kPointZ}, c{kTip,kTipY,kTipZ}, d{kTip,-kTipY,kTipZ}, n=unit(cross(b-a,d-a)*-1.), N=n.x<0 ? n*-1. : n, rise=unit(V{kTip-kPointX,0,kTipZ-kPointZ}); 
       const auto at=[&](double y, double z, double out) { const double t=(z-kPointZ)/(kTipZ-kPointZ); return V{kPointX+(kTip-kPointX)*t,(kPointY+(kTipY-kPointY)*t)*y,z}+N*out; }; const auto row=[&](double z0, double z1, double w) { return [=](double u, double v, double out) { return at(w*(2*u-1),z0+(z1-z0)*v,out); }; }; const auto wide=row(18.55,19.25,.93), low=row(16.75,17.20,.74); face({a,b,c,d},N,rise,rust*.60,.5,1.3,.08,.8,{{wide(0,0,0),wide(1,0,0),wide(1,1,0),wide(0,1,0)},{low(0,0,0),low(1,0,0),low(1,1,0),low(0,1,0)}}); window(wide,6,N,.5); window(low,4,N,.7); const auto pane=[&](double y0, double y1, double z0, double z1, Colour k, Stuff q, double out) { m.quad(at(y0,z0,out),at(y1,z0,out),at(y1,z1,out),at(y0,z1,out),k,q); };
       m.lit(1,0,.7,.3); bar(m,a,b,.16,.2,amber*.7,N); bar(m,d,c,.14,.2,olive*.8,N); for (int i=0;i<5;++i) { const double y=-.86+i*.344; pane(y,y+.30,19.88,20.48,dark,kRust,.10); pane(y+.04,y+.26,19.98,20.38,{1,.82,.55,1},kLamp,.12); } bar(m,at(-.98,18.2,.1),at(.98,18.2,.1),.05,.14,olive*.6,N);
-      for (Mesh* o:{&m,&g}) { o->lit(.3,.1,.7,.3); o->quad(to(kMid,-1)-up*.03,to(kPoint,-1)-up*.03,to(kPoint,1)-up*.03,to(kMid,1)-up*.03,dark,kRust); } }
-    hold(m); hold(g); cab(m); crane::rail(m);
+      g.lit(.3,.1,.7,.3); g.quad(to(kMid,-1)-up*.03,to(kPoint,-1)-up*.03,to(kPoint,1)-up*.03,to(kMid,1)-up*.03,dark,kRust); }
+    hold(g); crane::rail(m);
     // Tracks: two groups of two; a belt round four wheels, the upper ones further out, so that the ends slant, and a rusty side of iron with slots between them.
     for (int side:{-1,1}) for (int u=0;u<2;++u) { const double y=side*4.0, w=1.65, x0=u ? -2.8 : -18.2, x1=u ? 6.5 : -8.5; const std::array<std::array<double,3>,4> c{{{x1-.86,2.14,.84},{x0+.86,2.14,.84},{x0+2.2,.64,.56},{x1-2.2,.64,.56}}}; std::vector<std::array<double,2>> way; std::vector<double> run{0};
         for (int i=0;i<=360;++i) { const double a=2*planet::kPi*i/360, X=std::cos(a), Z=std::sin(a); const std::array<double,3>* b=&c[0]; for (const auto& q:c) if (q[0]*X+q[1]*Z+q[2]>(*b)[0]*X+(*b)[1]*Z+(*b)[2]) b=&q; way.push_back({(*b)[0]+(*b)[2]*X,(*b)[1]+(*b)[2]*Z}); if (i) run.push_back(run.back()+std::hypot(way[std::size_t(i)][0]-way[std::size_t(i)-1][0],way[std::size_t(i)][1]-way[std::size_t(i)-1][1])); }
@@ -100,8 +94,7 @@ inline Site crawler() {
     // In the gap between the tracks: steps let down to the ground, and the pipe that draws up iron.
     for (int side:{-1,1}) { m.lit(.6,0,.6,.3); const double y=side*6.4; for (int e:{-1,1}) m.pipe({-4.9+e*.5,y-side*1.2,3.8},{-4.9+e*.5,y+side*.7,.1},.06,kIron,kMetal,6); for (int i=1;i<9;++i) m.block({-4.9,y-side*1.2+side*1.9*i/9.,3.8-3.7*i/9.},{.5,.15,.035},kIron*.9,kMetal); m.block({-4.9,side*6.3,3.58},{.9,.8,.09},dark,kRust); } m.pipe({-7.0,-2.9,3.8},{-7.0,-2.9,1.1},.55,kIron*.6,kPaint,18); for (int i=0;i<5;++i) m.turned({-7.0,-2.9,3.4-i*.5},{0,0,-1},{{.55,0},{.63,.08},{.63,.16},{.55,.24}},18,kIron*.45,kRubber); m.turned({-7.0,-2.9,1.15},{0,0,-1},{{.55,0},{.95,.5},{1.0,.6},{.85,.55}},18,kIron*.5,kPaint);
     const auto box=[&](double x0, double x1, double y, double wide, double z0, double z1) { f.walls.push_back({{(x0+x1)/2,y,(z0+z1)/2},{(x1-x0)/2,wide,(z1-z0)/2}}); };
-    box(kStern-.8,-6.2,0,7.45,3.4,18.9); box(-6.2,kHinge,0,7,14.4,18.9); box(3,kHinge,0,7,18.9,20); box(-6.2,kHinge,0,7,3.3,3.75); for (int side:{-1,1}) { box(-6.2,kHinge,side*7.1,.35,3.4,14.4); box(-18.2,-8.5,side*4.,1.7,0,3.1); box(-2.8,6.5,side*4.,1.7,0,3.1); for (int i=0;i<6;++i) { const double x0=kHinge+(kPointX-kHinge)*i/6, x1=x0+(kPointX-kHinge)/6, x=(x0+x1)/2, z0=low(x); box(x0,x1,side*(half(x,(z0+kSeam)/2)-.2),.35,z0,14.9); } }
-    for (int i=0;i<7;++i) { const double x0=kHinge+i*1.5, x1=x0+1.5, x=(x0+x1)/2; box(x0,x1,0,half(x,18)-.05,std::max(14.8,low(x)),roof(x)); }
+    for (int side:{-1,1}) { box(-18.2,-8.5,side*4.,1.7,0,3.1); box(-2.8,6.5,side*4.,1.7,0,3.1); }      // the walls of hull and rooms are numbers in CrawlerPlan.h
     f.until=420; s.forms.push_back(std::move(f)); s.stands.push_back({}); const auto one=[&](Form o) { Stand q; q.form=int(s.forms.size()); s.forms.push_back(std::move(o)); s.stands.push_back(q); }; one(std::move(panes)); one(crane::part(crane::kCarriage)); for (int i=0;i<crane::kTubes;++i) one(crane::part(crane::kTube+i)); for (int i=0;i<crane::kPoses;++i) { Form o=crane::part(crane::kClaw,i); o.pose=i; one(std::move(o)); } one(crane::part(crane::kScrap)); s.gate={12,0,4,110,130};
     // The ramp from shut to open: one plate on a hinge at the belly that has the very outline of the opening, two thick struts that slide out.
     const double L=std::hypot(kPointX-kHinge,kPointZ-kBelly), shut=std::atan2(kPointZ-kBelly,kPointX-kHinge), open=-std::asin((kBelly-.10)/L);
@@ -118,7 +111,7 @@ inline Site crawler() {
         r.until=2500; s.forms.push_back(std::move(r)); Stand o; o.form=int(s.forms.size())-1; s.stands.push_back(o); }
     // The small folk and what they sell.
     const auto put=[&](Mesh a, double until, std::initializer_list<std::array<double,3>> at) { Form o; o.near=std::move(a); o.until=until; const int k=int(s.forms.size()); s.forms.push_back(std::move(o)); for (const auto& q:at) s.stands.push_back({k,q[0],q[1],0,q[2],.92+.16*dice(unsigned(q[0]*13+500),unsigned(k))}); };
-    const Colour brown{.115,.07,.042,.05}; put(cloaked(1.05,brown,true,1),300,{{25.6,1.2,0},{26.9,-2.4,60},{28.6,4.1,200},{31.2,-3.2,120}}); put(cloaked(1.0,brown*1.25,true,2),300,{{25.4,3.4,-40},{29.9,1.0,170},{23.9,-4.4,20},{12.3,-9.6,-80}}); put(cloaked(.94,brown*.8,true,3),300,{{27.4,.4,20},{30.3,5.6,240},{32.6,1.6,180}});
+    const Colour ink{.017,.025,.052,.05}; put(cloaked(1.05,ink,true,1),300,{{25.6,1.2,0},{26.9,-2.4,60},{28.6,4.1,200},{31.2,-3.2,120}}); put(cloaked(1.0,ink*1.25,true,2),300,{{25.4,3.4,-40},{29.9,1.0,170},{23.9,-4.4,20},{12.3,-9.6,-80}}); put(cloaked(.94,ink*.8,true,3),300,{{27.4,.4,20},{30.3,5.6,240},{32.6,1.6,180}});
     put(crate(1.1,.8,.75,{.27,.24,.19,.2},kPaint),200,{{24.8,6.4,10},{26.2,6.9,35},{16.2,6.6,80}}); put(barrel(.32,.95,{.24,.15,.10,.3},kPaint),200,{{23.4,6.9,0},{23.9,7.6,40},{28.8,-5.2,10}}); return s;
 }
 } // namespace genesis::world::hamlet
