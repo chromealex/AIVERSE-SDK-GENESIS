@@ -9,6 +9,7 @@
 //
 // Another moon is another row of kMoons. How sure its numbers are, says docs/inside.md.
 #include "InsideField.h"
+#include "Reach.h"
 #include "../planet/Tile.h"
 #include <array>
 #include <string_view>
@@ -74,11 +75,12 @@ public:
 
     void look(double dx, double dy) { heading_+=dx*.0032; look_=std::clamp(look_+dy*.0032,-kUp,kUp); own_=true; }
     void stroke(double ahead, double aside, double up, bool fast) {
-        const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); push_={aside/l,up/l,ahead/l}; fast_=fast; if (pushed()) { going_=leaving_=false; reach_=0; }
+        const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); push_={aside/l,up/l,ahead/l}; fast_=fast; if (pushed()) { going_=leaving_=false; reach_.left=0; }
     }
     bool pushed() const { return push_.x!=0 || push_.y!=0 || push_.z!=0; }
-    void wheel(double f) { going_=leaving_=false; reach_-=f*(2+std::min(room(eye_)*2.5,60.)); }
-    bool moving() const { return on_ && (going_ || reach_!=0 || planet::length(way_)>1e-3); }
+    /// `by`: along which look, right, up and ahead of the eyes: to what is seen there.
+    void wheel(double f, Vec by={0,0,1}) { going_=leaving_=false; const Turn t=axes(); reach_.wheel(f,eye_,planet::normalize(t.right*by.x+t.up*by.y+t.back*-by.z),kBody,[this](Vec p) { return room(p); }); }
+    bool moving() const { return on_ && (going_ || reach_.left!=0 || planet::length(way_)>1e-3); }
 
     void step(double dt) {
         if (!on_) return;
@@ -133,7 +135,7 @@ private:
     const Moon* moon_=&kMoons[0]; Field field_{};
     bool on_=false, going_=false, fast_=false, leaving_=false, own_=false; Stop goal_=Table;
     Vec eye_{}, from_{}, way_{}, push_{};
-    double heading_=0, look_=0, gone_=0, reach_=0, rush_=0, speed_=0, pace_=0, held_=0, lid_=1e9;
+    Reach reach_; double heading_=0, look_=0, gone_=0, rush_=0, speed_=0, pace_=0, held_=0, lid_=1e9;
 
     static double ease01(double t) { t=std::clamp(t,0.,1.); return t*t*(3-2*t); }
     static double turnTo(double from, double to) { return std::remainder(to-from,2*planet::kPi); }
@@ -164,8 +166,7 @@ private:
         // Between walls metres apart the way down is long: who holds the key for up or down goes faster and faster, to forty metres a second.
         held_=hall()!=1 && free<4 && std::fabs(push_.y)>.5 ? held_+dt : 0; const double sink=std::max(full,std::min(40.,full*(1+std::max(held_-1.2,0.)*5)));
         const Vec want=t.right*(push_.x*full)+up*(push_.y*sink)+t.back*(-push_.z*full); way_=way_+(want-way_)*(1-std::exp(-dt*4)); if (!pushed() && planet::length(way_)<1e-3) way_={};
-        const double part=reach_*std::min(1.,dt*7); reach_-=part; if (std::fabs(reach_)<1e-3) reach_=0;
-        const Vec go=way_*dt+t.back*-part; const double l=planet::length(go); if (l<1e-7) return;
+        const Vec go=way_*dt+reach_.step(dt); const double l=planet::length(go); if (l<1e-7) return;
         const int n=std::clamp(int(std::ceil(l/.25)),1,64);
         for (int i=0;i<n;++i) { eye_=eye_+go*(1./n); keep(); }
         if (eye_.y>1) { to(Mouth); own_=true; }

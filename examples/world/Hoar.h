@@ -5,6 +5,7 @@
 //   way.stroke(ahead,aside,up,fast);  way.look(dx,dy);  way.wheel(-.16);      each frame: way.step(dt)
 //   way.eye(), way.axes();  way.out(): the camera is at the mouth again and leaves
 #include "HoarField.h"
+#include "Reach.h"
 #include "../planet/Tile.h"
 #include <array>
 
@@ -22,17 +23,18 @@ public:
     void leave() { on_=false; }
     void set(Stop s) { at_=stopAt(s); eye_=track(at_); const auto [h,p]=gazeAt(s); heading_=h; look_=p; going_=false; goal_=s; since_=9; }
     void put(Vec eye, double heading, double look) { *this={}; on_=true; since_=9; eye_=eye; heading_=heading; look_=look; keep(); }
-    void to(Stop s) { goal_=s; going_=true; gone_=pace_=0; own_=false; at_=nearest(eye_); off_=eye_-track(at_); push_={}; reach_=0; }
+    void to(Stop s) { goal_=s; going_=true; gone_=pace_=0; own_=false; at_=nearest(eye_); off_=eye_-track(at_); push_={}; reach_.left=0; }
     bool going() const { return going_; }
     Stop goal() const { return goal_; }
     Stop stop() const { return eye_.z<78 ? Tunnel : eye_.x>44 ? Blue : eye_.z<104 ? Hall : Lake; }
     bool out() const { return on_ && since_>1 && ((going_ && goal_==Away && at_<.6) || eye_.z<-28.5); }
 
     void look(double dx, double dy) { heading_-=dx*.0032; look_=std::clamp(look_+dy*.0032,-1.55,1.55); own_=true; }
-    void stroke(double ahead, double aside, double up, bool fast) { const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); push_={aside/l,up/l,ahead/l}; fast_=fast; if (pushed()) { going_=false; reach_=0; } }
+    void stroke(double ahead, double aside, double up, bool fast) { const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); push_={aside/l,up/l,ahead/l}; fast_=fast; if (pushed()) { going_=false; reach_.left=0; } }
     bool pushed() const { return push_.x!=0 || push_.y!=0 || push_.z!=0; }
-    void wheel(double f) { going_=false; reach_-=f*(1.5+std::min(room(eye_)*1.6,9.)); }
-    bool moving() const { return on_ && (going_ || reach_!=0 || planet::length(way_)>1e-3); }
+    /// by: the look through the pointer, right, up and ahead.
+    void wheel(double f, Vec by={0,0,1}) { going_=false; const Turn t=axes(); reach_.wheel(f,eye_,planet::normalize(t.right*by.x+t.up*by.y+t.back*-by.z),kBody,[this](Vec p) { return room(p); }); }
+    bool moving() const { return on_ && (going_ || reach_.left!=0 || planet::length(way_)>1e-3); }
     void step(double dt) { if (!on_) return; dt=std::min(dt,.1); since_+=dt; const Vec was=eye_; if (going_) travel(dt); else { fly(dt); at_=nearest(eye_); } speed_=dt>0 ? planet::length(eye_-was)/dt : 0; }
 
     Vec eye() const { return eye_; }
@@ -47,7 +49,7 @@ public:
     double length() const { return stopAt(Blue); }
 
 private:
-    bool on_=false, going_=false, fast_=false, own_=false; Stop goal_=Hall; double since_=9; Vec eye_{}, way_{}, push_{}, off_{}; double heading_=0, look_=0, gone_=0, reach_=0, speed_=0, pace_=0, at_=0;
+    bool on_=false, going_=false, fast_=false, own_=false; Stop goal_=Hall; double since_=9; Reach reach_; Vec eye_{}, way_{}, push_{}, off_{}; double heading_=0, look_=0, gone_=0, speed_=0, pace_=0, at_=0;
     static Vec node(int i) {
         if (i<=8) { Field f; const double z=-26+13.5*i; return {f.axis(float(z)),f.base(float(z))+1.1,z}; }      // the tunnel
         static constexpr std::array<Vec,7> n{Vec{1,3.6,93},{7,2.0,108},{11,1.5,123},{17,2.6,138},{32,3.6,152},{49,3.9,169},{61,4.6,181}}; return n[std::size_t(std::min(i,kNodes-1)-9)];
@@ -68,8 +70,7 @@ private:
     }
     void fly(double dt) {
         const double full=std::clamp(std::max(room(eye_),.6)*(fast_ ? 3.2 : 1.3),fast_ ? 4. : 1.6,fast_ ? 16. : 6.); const Turn t=axes(); const Vec want=t.right*(push_.x*full)+Vec{0,1,0}*(push_.y*full)+t.back*(-push_.z*full); way_=way_+(want-way_)*(1-std::exp(-dt*4)); if (!pushed() && planet::length(way_)<1e-3) way_={};
-        const double part=reach_*std::min(1.,dt*7); reach_-=part; if (std::fabs(reach_)<1e-3) reach_=0;
-        const Vec go=way_*dt+t.back*-part; const double l=planet::length(go); if (l<1e-7) return; const int n=std::clamp(int(std::ceil(l/.25)),1,80); for (int i=0;i<n;++i) { eye_=eye_+go*(1./n); keep(); } eye_.y=std::min(eye_.y,24.);
+        const Vec go=way_*dt+reach_.step(dt); const double l=planet::length(go); if (l<1e-7) return; const int n=std::clamp(int(std::ceil(l/.25)),1,80); for (int i=0;i<n;++i) { eye_=eye_+go*(1./n); keep(); } eye_.y=std::min(eye_.y,24.);
     }
     // Out of the wall along its normal: one slides, nobody sticks.
     void keep() {

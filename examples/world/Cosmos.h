@@ -124,12 +124,17 @@ public:
 
     // The camera goes round what is looked at; the wheel is kept for the web and for the galaxy apart. Pixels as shares of the height.
     void turn(double dx, double dy) { homing_=false; if(now.lead>.5) { const bool given=system[111+8*kBalls]>0; side_-=dx*2.6; tip_=std::clamp(tip_+dy*2.6,given ? -1.3 : -1.5-system[5],given ? 1.3 : 1.5-system[5]); return; } yaw_-=dx*2.6; pitch_=std::clamp(pitch_+dy*2.6,-1.5,1.5); held_=0; }
-    void zoom(double k) { homing_=false; if(now.lead>.5) { closest_=std::clamp(closest_*k,.3,4.); return; } auto& z=now.galaxy>.5 ? closer_ : close_; z=std::clamp(z*k,now.galaxy>.5 ? .12 : .02,now.galaxy>.5 ? 4. : 1.6); held_=0; }
+    /// x, y: where the pointer is, -1..1 to the right and up; what is seen there stays there.
+    void zoom(double k, double x=0, double y=0) {
+        homing_=false; auto& z=now.lead>.5 ? closest_ : now.galaxy>.5 ? closer_ : close_; const double was=z; z=now.lead>.5 ? std::clamp(z*k,.3,4.) : std::clamp(z*k,now.galaxy>.5 ? .12 : .02,now.galaxy>.5 ? 4. : 1.6); if(now.lead<=.5) held_=0;
+        k=z/was; double* c[]={&beside_[0],&beside_[1]}; const double p[]={x*wide_[0],y*wide_[1]}; for(int i=0;i<2;++i) *c[i]=std::clamp(p[i]-(p[i]-*c[i])/k,-kBeside,kBeside);
+        if(z>1 && k>1) for(double* v:c) *v/=k*k;      // far out the middle comes back
+    }
     /// Back to the way the film shows it, within a second or so.
     void settle() { homing_=true; side_=std::remainder(side_,2*planet::kPi); held_=99; }
     void home(double dt) {
-        const double k=std::exp(-3.2*std::max(dt,0.)); side_*=k; tip_*=k; pitch_=.35+(pitch_-.35)*k; for(double* z:{&close_,&closer_,&closest_}) *z=std::exp(std::log(*z)*k);
-        if(std::fabs(side_)+std::fabs(tip_)+std::fabs(pitch_-.35)+std::fabs(close_-1)+std::fabs(closer_-1)+std::fabs(closest_-1)<1e-3) { side_=tip_=0; pitch_=.35; close_=closer_=closest_=1; homing_=false; }
+        const double k=std::exp(-3.2*std::max(dt,0.)); side_*=k; tip_*=k; pitch_=.35+(pitch_-.35)*k; for(double* z:{&close_,&closer_,&closest_}) *z=std::exp(std::log(*z)*k); for(double& v:beside_) v*=k;
+        if(std::fabs(side_)+std::fabs(tip_)+std::fabs(pitch_-.35)+std::fabs(close_-1)+std::fabs(closer_-1)+std::fabs(closest_-1)+std::fabs(beside_[0])+std::fabs(beside_[1])<1e-3) { side_=tip_=beside_[0]=beside_[1]=0; pitch_=.35; close_=closer_=closest_=1; homing_=false; }
     }
     /// How far the camera is from a body of the Solar System, in its sizes; which one, -1: between them.
     double off() const { return dist_; }
@@ -150,7 +155,9 @@ public:
         const double turned=-2.35-(now.gyr-kBirth)*1.1; home_=Vec{8.15*std::cos(turned),8.15*std::sin(turned),0}*now.slide; const double off=system[3]*closest_*tall;
         // A hand can bring the eye down to a body, not into it.
         Vec eye=Vec{system[0],system[1],system[2]}+back*off; if(side_!=0 || tip_!=0 || closest_!=1) for(int k=0;k<kBalls;++k) { const double* B=system+9+4*k; const Vec c{B[0],B[1],B[2]}, v=eye-c; const double far=length(v), least=B[3]*1.012; if(B[3]>0 && far<least && far>0) eye=c+v*(least/far); }
-        Block u{}; const double asp=double(w)/h, lens=kLens*(1+(tall-1)*aim[18]); put(u.right,right,lens*asp); put(u.up,up,lens); put(u.back,back,double(q_.soft)); put(u.view,home_+back*dist_,2*lens/h);
+        Block u{}; const double asp=double(w)/h, lens=kLens*(1+(tall-1)*aim[18]); wide_[0]=lens*asp; wide_[1]=lens;
+        // The wheel led beside the middle: the eye keeps its place, only the look turns.
+        const Vec ahead=normalize(back+right*beside_[0]+up*beside_[1]), across=normalize(right-ahead*dot(right,ahead)); put(u.right,across,lens*asp); put(u.up,cross(ahead,across),lens); put(u.back,ahead,double(q_.soft)); put(u.view,home_+back*dist_,2*lens/h);
         put(u.eye,eye,off); u.sky[0]=float(now.near*(1+(tall-1)*.6)); u.sky[1]=float(now.stars); u.sky[2]=float(now.sky); u.sky[3]=float(now.solar);
         for(int i=0;i<4;++i) { u.sun[i]=float(system[(i==3 ? 8 : 6+i)%9]); u.fall[i]=float(system[9+8*kBalls+i]); u.world[i]=float(system[13+8*kBalls+i]); u.late[i]=float(system[17+8*kBalls+i]); for(int k=0;k<kBalls;++k) { u.ball[k][i]=float(system[9+4*k+i]); u.mood[k][i]=float(system[9+4*(kBalls+k)+i]); } }
         put(u.home,home_,1-smooth(.36,.47,13.797-now.gyr)); put(u.hit,{.317,-.871,.375},0);      // plants on land; where the asteroid struck, on the map of its day
@@ -207,6 +214,7 @@ public:
     }
 
     static constexpr double kLens=.3249;        // tangent of half the height, as Course::kLens
+    static constexpr double kBeside=1.2;        // the look goes no farther from the middle
     static constexpr double kAfar=10;           // from the camera to the point the film begins with; the size of the blast is counted in the same lengths
     static constexpr double kBirth=9.23;        // the Sun, billions of years after the beginning
 
@@ -214,7 +222,8 @@ private:
     enum Part { Fog, Blast, White, Sparks, Web, Lights, Host, Stars, Field, Dust, DustOver, Balls, Earth, Birth, Fall, Grains, Lift, Blur, Film, kParts };
     static constexpr int kWide=512, kSats=8; static constexpr std::size_t kKeys=8;
     struct Block { float right[4], up[4], back[4], view[4], focus[4], key[4], fog[4], show[4], more[4], cold[4], hot[4], disc[4], form[4], pass[4], sats[kSats][4], ways[kSats][4], eye[4], sky[4], sun[4], fall[4], world[4], late[4], home[4], hit[4], ball[kBalls][4], mood[kBalls][4], near[4], birth[4], theia[4], tear[4], spot[4], clods[4], clod[16][4], rock[4], point[4], aim[4]; };
-    CosmosQuality q_; bool on_=false, homing_=false; std::string error_; double seconds_=0, held_=99, yaw_=.6, pitch_=.35, close_=1, closer_=1, closest_=1, side_=0, tip_=0, dist_=1; Vec home_{0,0,0}; int ages_=1; Mark sun_;
+    CosmosQuality q_; bool on_=false, homing_=false; std::string error_; double seconds_=0, held_=99, yaw_=.6, pitch_=.35, close_=1, closer_=1, closest_=1, side_=0, tip_=0, dist_=1, beside_[2]{0,0}, wide_[2]{kLens,kLens};      // beside_: how far from the middle of the picture the thing looked at stands, tangents
+    Vec home_{0,0,0}; int ages_=1; Mark sun_;
     gfx::ShaderHandle shaders_[kParts]; gfx::PipelineHandle pipes_[kParts]; gfx::BufferHandle quad_; gfx::TextureHandle noise_, pictures_[kPictures], past_, dots_, soft_, main_, glow_[2]; std::array<gfx::TextureHandle,kKeys> steps_{};
     std::array<float,kKeys> at_{}, grown_{}; float size_[2]{1,1}; int keys_=0, rows_=1, w_=0, h_=0; std::uint32_t tracers_=0, galaxies_=0; std::vector<Vec> places_; std::vector<float> lights_; std::size_t ours_=0;
 

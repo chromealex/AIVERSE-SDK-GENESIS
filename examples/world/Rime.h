@@ -9,6 +9,7 @@
 // Cold ice still flows. A hole at -64 C under .8 of the Earth's weight gets half as wide in 200 years at 300 m and in 5 years at 1000 m (Glen's law, n=3), so ice a
 // kilometre thick would not stay open: here it is some 300 m thick and rests on rock, and the hollow goes on below it.
 #include "RimeField.h"
+#include "Reach.h"
 #include "../planet/Tile.h"
 #include <array>
 
@@ -47,7 +48,7 @@ public:
     /// Stands somewhere else on the glacier, `eye.y` metres over the ice, and looks where it is told, radians.
     void put(Vec eye, double heading, double look) { *this={}; on_=free_=own_=true; since_=9; eye_={eye.x,eye.y+std::max(0.,ground(eye)),eye.z}; heading_=heading; look_=look; keep(); }
     void set(Stop s) { at_=stopAt(s); eye_=track(at_); const auto [h,p]=gazeAt(s,eye_); heading_=h; look_=p; going_=false; goal_=s; way_={}; }
-    void to(Stop s) { if (free_ && s!=Away) { hop_=1e-3; next_=s; return; } aside_={}; goal_=s; going_=true; gone_=pace_=0; own_=false; at_=nearest(eye_); off_=eye_-track(at_); push_={}; reach_=0; }
+    void to(Stop s) { if (free_ && s!=Away) { hop_=1e-3; next_=s; return; } aside_={}; goal_=s; going_=true; gone_=pace_=0; own_=false; at_=nearest(eye_); off_=eye_-track(at_); push_={}; reach_.left=0; }
     bool going() const { return going_; }
     Stop goal() const { return goal_; }
     bool out() const { return on_ && ((going_ && goal_==Away && !free_ && leaves_>.99) || eye_.y>=kTop-1); }
@@ -56,10 +57,11 @@ public:
     Stop stop() const { return eye_.y>520 ? Away : eye_.y>-20 ? (at_>stopAt(Cloud)-60 ? Cloud : Glacier) : eye_.y>-380 ? Pit : eye_.y>kTable+60 ? Hollow : eye_.y>kTable-12 ? Brine : Deep; }
 
     void look(double dx, double dy) { heading_+=dx*.0032; look_=std::clamp(look_+dy*.0032,-1.5607,1.5607); own_=true; }
-    void stroke(double ahead, double aside, double up, bool fast) { const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); push_={aside/l,up/l,ahead/l}; fast_=fast; if (pushed()) { going_=false; reach_=0; } }
+    void stroke(double ahead, double aside, double up, bool fast) { const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); push_={aside/l,up/l,ahead/l}; fast_=fast; if (pushed()) { going_=false; reach_.left=0; } }
     bool pushed() const { return push_.x!=0 || push_.y!=0 || push_.z!=0; }
-    void wheel(double f) { going_=false; reach_-=f*(3+std::min(room(eye_)*2.5,160.)); }
-    bool moving() const { return on_ && (going_ || reach_!=0 || planet::length(way_)>1e-3); }
+    /// `by`: along which look, right, up and ahead of the eyes: to what is seen there.
+    void wheel(double f, Vec by={0,0,1}) { going_=false; const Turn t=axes(); reach_.wheel(f,eye_,planet::normalize(t.right*by.x+t.up*by.y+t.back*-by.z),kBody,[this](Vec p) { return room(p); }); }
+    bool moving() const { return on_ && (going_ || reach_.left!=0 || planet::length(way_)>1e-3); }
     void step(double dt) {
         if (!on_) return; const Vec was=eye_; since_+=std::min(dt,.1);
         if (hop_>0 && (hop_+=std::min(dt,.1))>=.95) { const Stop s=next_; const Vec there=from_-eye_; enter(); from_=eye_+there; since_=0; to(s); }      // too far to fly: through the mist to the way's beginning
@@ -88,7 +90,7 @@ public:
 
 private:
     bool on_=false, going_=false, fast_=false, own_=false, free_=false; Stop goal_=Glacier, next_=Glacier; double since_=9, hop_=0, leaves_=0; Vec from_{};
-    Vec eye_{}, way_{}, push_{}, off_{}, aside_{}; double heading_=0, look_=0, gone_=0, reach_=0, speed_=0, pace_=0, at_=0;
+    Vec eye_{}, way_{}, push_{}, off_{}, aside_{}; Reach reach_; double heading_=0, look_=0, gone_=0, speed_=0, pace_=0, at_=0;
 
     static constexpr int kNodes=16;
     static Vec node(int i) {
@@ -120,8 +122,7 @@ private:
     void fly(double dt) {
         const double free=std::max(room(eye_),1.), full=(fast_ ? std::clamp(free*2.6,20.,400.) : std::clamp(free*.8,4.,120.))*thin(eye_.y); const Turn t=axes();
         const Vec want=t.right*(push_.x*full)+Vec{0,1,0}*(push_.y*full)+t.back*(-push_.z*full); way_=way_+(want-way_)*(1-std::exp(-dt*4)); if (!pushed() && planet::length(way_)<1e-3) way_={};
-        const double part=reach_*std::min(1.,dt*7); reach_-=part; if (std::fabs(reach_)<1e-3) reach_=0;
-        const Vec go=way_*dt+t.back*-part; const double l=planet::length(go); if (l<1e-7) return;
+        const Vec go=way_*dt+reach_.step(dt); const double l=planet::length(go); if (l<1e-7) return;
         const int n=std::clamp(int(std::ceil(l/.8)),1,80); for (int i=0;i<n;++i) { eye_=eye_+go*(1./n); keep(); }
         eye_.x=std::clamp(eye_.x,std::min(from_.x,0.)-kSide,std::max(from_.x,0.)+kSide); eye_.z=std::clamp(eye_.z,-kSide,kSide); eye_.y=std::min(eye_.y,kTop);
     }
