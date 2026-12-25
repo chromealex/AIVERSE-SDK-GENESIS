@@ -337,6 +337,22 @@ int main() {
             leapt=std::max(leapt,leap); turned=std::max(turned,turn);
             if(leap>.6 || turn>5.5) fail("down in one go, run "+std::to_string(run)+", land "+std::to_string(h.kind)+", the pointer "+hands[hand]+": a leap of "+std::to_string(leap)+" heights, a turn of "+std::to_string(turn)+" degrees"); }
         std::printf("down in one go: at most %.2f heights and %.2f degrees a frame\n",leapt,turned);
+        // What is seen under the pointer when the wheel begins stays under it, nearer and farther. The point is looked for here, finer than the camera does, and not asked of it.
+        double most1=0, all1=0; int begun=0;
+        for(int run=0;run<360;++run) {
+            const auto r=[&,i=0]() mutable { const double x=std::sin((run+1)*12.9898+(++i)*78.233)*43758.5453; return x-std::floor(x); }; auto roll=r; const double sizes[]={6.3e6,3.39e6,1.7374e6,2.5e5};
+            Space one; B b; b.id="land"; b.look=B::Globe; b.radius=sizes[int(4*roll())]; one.bodies.push_back(b); Land h(one); h.date=w.date; h.R=b.radius; h.kind=run%4; h.at=genesis::planet::direction(42.6,160.9);
+            Course c; Spot at; at.direction=course::unit(h.at+Vec{roll()-.5,roll()-.5,roll()-.5}*(1600/h.R)); at.distance=std::min(std::pow(10,.7+5*roll()),h.R*.2); at.tilt=1.4*roll(); at.heading=6.28*roll(); c.start(h,0,at); for(int k=0;k<60;++k) c.step(h,dt);
+            for(int go=0;go<8;++go) {
+                const int way=roll()<.5 ? -1 : 1; const bool pad=roll()<.5; const Course::Aim aim{1.6*roll()-.8,1.6*roll()-.8,Course::kLens*1.6,Course::kLens}; const int clicks=3+int(8*roll()); const Axes a=h.anchor(0).axes; const View v0=c.view();
+                const Vec e=a.in(v0.eye), d=a.in(course::unit(v0.axes.x*((aim.x-v0.lens[0])*aim.wide)+v0.axes.y*((aim.y-v0.lens[1])*aim.tall)-v0.axes.z)); const auto over=[&](double t) { const Vec p=e+d*t; const double l=length(p); return l-h.R-h.ground(0,p*(1/l),0); };
+                double t=0, was=0, hit=-1; for(int k=0;k<4000 && t<h.R;++k) { const double o=over(t); if(o<=0) { for(int q=0;q<50;++q) { const double m=(was+t)/2; (over(m)>0 ? was : t)=m; } hit=was; break; } was=t; t+=std::max(o*.3,t*.002+.002); }
+                const Vec p=e+d*hit; double last=0; if(hit>0) ++begun;
+                for(int k=0;k<clicks*6+48;++k) { if(k<clicks*6 && (pad || k%6==0)) c.wheel(way*(pad ? .02 : .16),aim); c.step(h,dt); if(hit<=0) continue; const View& v=c.view(); const Vec q=a.out(p)-v.eye; if(length(q)<.03 || length(v.eye)>h.R*1.5) break;
+                    const double z=-dot(q,v.axes.z), off=z>0 ? std::hypot((dot(q,v.axes.x)/z/aim.wide+v.lens[0]-aim.x)*720,(dot(q,v.axes.y)/z/aim.tall+v.lens[1]-aim.y)*450) : 9999; most1=std::max(most1,std::fabs(off-last)); all1=std::max(all1,off); last=off;
+                    if(std::fabs(off)>30) { fail("under the pointer, run "+std::to_string(run)+", go "+std::to_string(go)+(way<0 ? " in" : " out")+": "+std::to_string(off)+" pixels away, "+std::to_string(hit)+" m off"); break; } } } }
+        if(most1>5) fail("under the pointer: a step of "+std::to_string(most1)+" pixels"); if(begun<2000) fail("under the pointer: only "+std::to_string(begun)+" points");
+        std::printf("under the pointer: %d points, at most %.1f pixels a frame, %.1f in all\n",begun,most1,all1);
         // The pointer beside a ball: the ball grows under it, and from then on the wheel leads to what is there. In the sky over the ground: to the horizon on that side.
         { Space one; B b; b.id="ball"; b.look=B::Globe; b.radius=1.7374e6; one.bodies.push_back(b); SpaceWorlds h(one); h.date=w.date; Course c; c.start(h,0); for(int k=0;k<60;++k) c.step(h,dt); const Course::Aim aim{.6,.1,Course::kLens*1.6,Course::kLens}; Vec p; bool took=false; double off=0;
           for(int k=0;k<700;++k) { if(k<400 && k%5==0) c.wheel(-.1,aim); c.step(h,dt); if(!c.held(p)) continue; took=true; const View& v=c.view(); const Vec d=h.anchor(0).axes.out(p)-v.eye; const double n=-dot(d,v.axes.z); off=std::max(off,std::hypot((dot(d,v.axes.x)/n/aim.wide+v.lens[0]-aim.x)*720,(dot(d,v.axes.y)/n/aim.tall+v.lens[1]-aim.y)*450)); }
