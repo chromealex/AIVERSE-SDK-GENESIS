@@ -10,10 +10,12 @@
 // LENS=1: through the macro lens of the viewer (MacroLens.h).
 // BODY: a folder of examples/solar with shape.bin, one written by genesis_globe, or a .json file with the numbers of a planet nobody has mapped (planet/Imagine.h); then VISTAS=1 lists its places and
 // VISTA="LAT LON X Y TX TY" stands X metres ahead and Y to the left of the middle of the place that lies there and looks to the other two, LAT, LON and HEADING are not read.
+// STATION=LAT,LON,TURN: the station on snow of Camp.h; CAMP: so too, the camp of settlers.
 // HEIGHTS=FOLDER: the Earth on its measured heights, as the page has them; the tiles come from the open archive by curl and stay in that folder. No towns, no roads, no line of the sea.
 // PITCH: degrees above the horizon.
 #include "Stones.h"
 #include "Moss.h"
+#include "Camp.h"
 #include "Macro.h"
 #include "MacroLens.h"
 #include "Floes.h"
@@ -208,11 +210,14 @@ int aiverseMain(int argc, char** argv) {
     if (const std::filesystem::path from="examples/world/materials"; std::filesystem::exists(from/"layers.json")) {
         auto table=file(from/"layers.json");
         if (const char* use=std::getenv("USE")) if (const auto i=table.find("\""+std::string(use)+"\": {"); i!=std::string::npos) { const auto a=table.find("\"where\": {",i), e=table.find('}',a); table.replace(a,e+1-a,R"("where": {"slot":"plain","rain":[-9,1e9],"warm":[-1e9,1e9],"dark":[-9,9],"rust":[-9,9]})"); }
-        for (const auto& name : macro.add(0,globe,table)) {
+        // STONE=0..2: the stone of a bed (Macro::stoneOf), or on measured heights that of the bed at the eye.
+        double base=0, west=0, share=0; const bool bedded=std::getenv("STONE") || (std::getenv("HEIGHTS") && pl::Strata::at(pl::direction(std::atof(argv[3]),std::atof(argv[4])),base,west,share));
+        for (const auto& name : macro.add(0,globe,table,bedded)) {
             std::uint8_t* sheet[2]; for (int k=0;k<2;++k) { int w=0, h=0; const auto data=file(from/(name+(k ? "_look.webp" : "_form.webp"))); sheet[k]=WebPDecodeRGBA(bytes(data),data.size(),&w,&h); }
             if (sheet[0] && sheet[1]) macro.give(*dev,0,name,sheet[0],sheet[1]);
             WebPFree(sheet[0]); WebPFree(sheet[1]);
         }
+        if (bedded) { double up, thick; const double high=floor+alt; const char* e=std::getenv("STONE"); const int stone=e ? std::atoi(e) : gw::Macro::stoneOf(pl::Strata::find(high-1.5-base,west,up,thick)); std::printf("stone %d\n",stone); for (int i=0;i<40;++i) macro.bed(0,stone,i*.1); }
         ground.warm(*dev,!std::getenv("FULL"));
         if (ground.failed()) { std::fprintf(stderr,"close ground: %s\n",std::string(dev->lastError()).c_str()); return 1; }
     }
@@ -268,6 +273,12 @@ int aiverseMain(int argc, char** argv) {
     for (int i=0;i<40;++i) moss.prepare(*dev,f);
     if (where) std::printf("moss: %d beds %.1f ms each, %d tufts, %.0f triangles, nearest %.4f m\n",beds2,beds2 ? sown/beds2*1000 : 0,int(moss.tufts()),moss.triangles(),moss.brush(0,f.eye,0));
     const double t2=clock(); stones.prepare(*dev,f); const double t3=clock();
+    std::unique_ptr<gw::Camp> camp;
+    for (const char* key:{"STATION","CAMP"}) if (const char* e=std::getenv(key)) {
+        gw::CampSpec c; std::sscanf(e,"%lf,%lf,%lf",&c.lat,&c.lon,&c.turn); c.polar=key[0]=='S'; for (std::size_t k=0;k<3;++k) c.soil[k]=float(json["ground"]["soil"][k].toDouble(.3));
+        camp=std::make_unique<gw::Camp>([&] { renderer.bindCustomSunFrame(); },[&](int) { return &v.air; },[&](int, Vec d) { return surface.height(d,.05); }); camp->set(0,R,c);
+        if (!camp->init(*dev)) { std::fprintf(stderr,"%s\n",camp->error().c_str()); return 1; } for (int i=0;i<40;++i) camp->prepare(*dev,f); std::printf("camp: ready %.2f\n",camp->ready());
+    }
     // The sea as World.cpp sets it up.
     const bool wet=v.layered; std::unique_ptr<gw::Sea> sea; std::unique_ptr<gw::Floes> floes; std::unique_ptr<gw::Pack> pack;
     if (wet) {
@@ -301,9 +312,9 @@ int aiverseMain(int argc, char** argv) {
     double spent=1e9; int last=0; for (int round=0;;++round) {
     const double began=clock();
     renderer.beginScene(f.camera,f.width,f.height); const auto across=turn.rotate({1,0,0}), aloft=turn.rotate({0,1,0}), behind=turn.rotate({0,0,1});
-    renderer.drawCustomShadow([&](gfx::Device& d) { ground.cast(d,v,renderer.lightViewProj(),reach*3); f.sunClip=renderer.lightViewProj(); stones.shadow(d,f); });
+    renderer.drawCustomShadow([&](gfx::Device& d) { ground.cast(d,v,renderer.lightViewProj(),reach*3); f.sunClip=renderer.lightViewProj(); stones.shadow(d,f); if (camp) camp->shadow(d,f); });
     stones.submit(renderer,f);
-    renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,macro.far(v.frame.body,pixel,!std::getenv("FULL")),nullptr); if (!std::getenv("BARE")) stones.opaque(d,f); moss.opaque(d,f); if (floes) floes->opaque(d,f); if (pack) pack->opaque(d,f); if (v.air.airy) heaven.space(d,f,v.air,across,aloft,behind,1.f); });
+    renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,macro.far(v.frame.body,pixel,!std::getenv("FULL")),nullptr); if (!std::getenv("BARE")) stones.opaque(d,f); moss.opaque(d,f); if (camp) camp->opaque(d,f); if (floes) floes->opaque(d,f); if (pack) pack->opaque(d,f); if (v.air.airy) heaven.space(d,f,v.air,across,aloft,behind,1.f); });
     if (v.air.airy) renderer.drawCustom([&](gfx::Device& d) { heaven.air(d,f,v.air,across,aloft,behind,d.info().clipDepthZeroToOne); });
     if (sea) renderer.drawCustom([&](gfx::Device& d) { sea->blend(d,f); pack->blend(d,f); });
     if (lensed) renderer.consumeResolvedSceneDepth([&](gfx::Device&, gfx::TextureHandle depth, const render::mat4&, render::float3) { glass.depth(depth); });

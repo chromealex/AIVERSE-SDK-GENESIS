@@ -17,7 +17,7 @@
 // tip: degrees of its orbit from the common plane; ringw 0..1, ringd: how wide and how thick its rings are. Of a moon: rho kg/m3, e, w and tip of its orbit (over 90: it goes backwards).
 (root => {
 'use strict';
-const O = root.GenesisOrbits || require('./orbits.js'), L = root.GenesisMoons || require('./moons.js'), A = root.GenesisAir || require('./air.js'), N = root.GenesisNature || require('./nature.js'), VERSION = 1, TAU = 2 * Math.PI, MOST = 12, MOONS = 8;
+const O = root.GenesisOrbits || require('./orbits.js'), L = root.GenesisMoons || require('./moons.js'), A = root.GenesisAir || require('./air.js'), N = root.GenesisNature || require('./nature.js'), D = root.GenesisLava || require('./lava.js'), VERSION = 1, TAU = 2 * Math.PI, MOST = 12, MOONS = 8, YOUNGEST = .003;      // Gyr: half of the young stars have lost their disc by then, a planet stands clear (Haisch, Lada & Lada 2001, ApJ 553, L153)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), num = (x, a, b, d) => Number.isFinite(+x) && x !== null && x !== '' ? clamp(+x, a, b) : d, turn = x => ((x % TAU) + TAU) % TAU;
 const LIMITS = { m: [.01, 4000], a: [.005, 80], e: [0, .9], water: [0, 2e4], air: [0, 2e5], moonR: [50, 8000], day: [0, 5000], tilt: [0, 180] };
 // Each: least, most, and what it is when nobody has asked (that is not written down).
@@ -35,7 +35,7 @@ const text = (s, n = 40) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, 
 function clean(q) {
   if (!q || typeof q !== 'object' || !Array.isArray(q.planets) || !q.star) throw new Error('not a system'); if (q.v > VERSION) throw new Error('newer version');
   const s = q.star, out = { v: VERSION, name: text(q.name) || 'GENESIS', star: { m: num(s.m, O.LIGHTEST, O.HEAVIEST, 1) }, planets: [] }, ids = new Set();
-  if (s.k) out.star.k = num(s.k, 2000, 5e4, 5772); if (s.r) out.star.r = num(s.r, .05, 30, 1); if (s.age) out.star.age = num(s.age, .05, 2e4, 4.57);
+  if (s.k) out.star.k = num(s.k, 2000, 5e4, 5772); if (s.r) out.star.r = num(s.r, .05, 30, 1); if (s.age) out.star.age = num(s.age, YOUNGEST, 2e4, 4.57);
   const name = (id, sign) => { let k = /^[a-z]\d{1,4}$/.test(id) && id[0] === sign && !ids.has(id) ? id : null; for (let i = 1; !k; i++) if (!ids.has(sign + i)) k = sign + i; ids.add(k); return k; };
   for (const p of q.planets.slice(0, MOST)) {
     const m = num(p.m, ...LIMITS.m, 1), [low, high] = O.limits(m);
@@ -108,9 +108,10 @@ function air(b, mass, radius, flux) {
   return out;
 }
 function climate(q, p, moon) {      // the model takes no body lighter than a thousandth of the Earth: a small moon answers as one of 640 km, both have no air
-  const s = O.star(q.star), out = { starTemperatureK: Math.round(s.kelvin), starRadiusSun: +s.radius.toPrecision(5), starMassSun: s.mass, ageGyr: Math.min(q.star.age || 4.57, s.lives, 13.8), semiMajorAU: +p.a.toPrecision(5), eccentricity: +p.e.toFixed(4), tiltDeg: moon ? 0 : Math.round(p.tilt), evolve: false, biomes: false, future: false };
+  const s = O.star(q.star), out = { starTemperatureK: Math.round(s.kelvin), starRadiusSun: +s.radius.toPrecision(5), starMassSun: s.mass, ageGyr: Math.max(.01, Math.min(q.star.age || 4.57, s.lives, 13.8)), semiMajorAU: +p.a.toPrecision(5), eccentricity: +p.e.toFixed(4), tiltDeg: moon ? 0 : Math.round(p.tilt), evolve: false, biomes: false, future: false };
   const b = moon ? { massEarth: Math.max(.001, O.moonMass(moon.r, moon.rho)), radiusEarth: Math.max(.1, moon.r / O.RE), water: Math.min(1000, moon.water / shrunk(moon)), air: moon.air } : { massEarth: p.m, radiusEarth: p.r, water: Math.min(1000, p.water), air: p.air };      // more than a thousand oceans change nothing on the ground
   const day = moon ? moonDays(p, moon) * 24 : p.day, y = moon || p; if (!moon && p.lock) out.locked = true; else if (day) out.rotationHours = +(moon ? day : Math.max(day, 1, O.breakup(p))).toPrecision(5);
+  if (D.molten(q, p, moon)) out.temperatureC = 1250;      // not yet set after its birth (lava.js): the model has no clock for that
   if (y.fire != null) out.volcanismEarth = +y.fire.toPrecision(4); if (y.cloud != null) out.cloudCover = +y.cloud.toFixed(3); if (N.posed(y) && y.air > 0) Object.assign(out, air(y, b.massEarth, b.radiusEarth, O.star(q.star).light / p.a ** 2));
   // The model's albedo is of the whole ground, the sea in it: another colour of the land counts for the share of land (as src/Exoplanet.h has it from the water).
   if (ROCKS[y.rock]) { const s = ROCKS[y.rock].soil, land = Math.exp(-1.238 * b.water * Math.max(.35, b.massEarth / b.radiusEarth ** 2) / b.radiusEarth ** 2), light = .3 * s[0] + .5 * s[1] + .2 * s[2]; out.surfaceAlbedo = +(land * light + (1 - land) * SEA).toFixed(3); }
@@ -118,6 +119,6 @@ function climate(q, p, moon) {      // the model takes no body lighter than a th
 }
 const posed = b => { const o = { ...(b.rise != null && { rise: +b.rise.toFixed(2) }), ...(b.craters != null && { cratering: +b.craters.toFixed(2) }), ...(b.fire != null && { volcanoes: +b.fire.toFixed(2) }), ...ROCKS[b.rock] }; return Object.keys(o).length ? o : null; };
 function advance(q, t) { for (const p of q.planets) { p.f = turn(p.f + TAU * t / days(q, p)); for (const o of p.moons) o.f = turn(o.f + TAU * t / moonDays(p, o)); } return q; }
-const out = { VERSION, MOST, MOONS, LIMITS, OWN, ROCKS, GASES, posed, clean, encode, decode, pack, unpack, STARTS, name, names, moons, random, climate, shrunk, days, moonDays, advance };
+const out = { VERSION, MOST, MOONS, YOUNGEST, LIMITS, OWN, ROCKS, GASES, posed, clean, encode, decode, pack, unpack, STARTS, name, names, moons, random, climate, shrunk, days, moonDays, advance };
 root.GenesisSystem = out; if (typeof module !== 'undefined') module.exports = out;
 })(typeof self !== 'undefined' ? self : globalThis);

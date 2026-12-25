@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdint>
 #include <span>
+#include <type_traits>
 #include <vector>
 
 namespace genesis::planet {
@@ -66,5 +67,24 @@ private:
     }
     std::vector<std::uint16_t> squares_;
     std::vector<std::uint8_t> blocks_;
+};
+
+/// The water round an eye that moves. `Water` has sight, color[3], silt, algae and peat; without a sight it is clear and leads over to nothing.
+template<class Water> class WaterRound {
+public:
+    /// `now`: the water measured there; `gone`: metres since the last call; `dt`: seconds. It turns by the way the eye has gone, so that nothing of the last place comes along
+    /// on a flight, and by time where the eye rests and only the map got finer.
+    const Water& lead(const Water& now, double gone, double dt) {
+        turning_=false; double off=0;
+        if (is_.sight>0 && now.sight>0 && gone<kAnother) { off=std::abs(std::log(now.sight/is_.sight)); for (int i=0;i<3;++i) off=std::max(off,std::abs(double(now.color[i])-is_.color[i])*20); }
+        if (off<.01) return is_=now;
+        const double k=std::min(1.,dt+gone/kAnother); const auto to=[&](auto& a, auto b) { a=std::remove_reference_t<decltype(a)>(a+(b-a)*k); }; turning_=k<1;
+        is_.sight*=std::pow(now.sight/is_.sight,k); for (int i=0;i<3;++i) to(is_.color[i],now.color[i]); to(is_.silt,now.silt); to(is_.algae,now.algae); to(is_.peat,now.peat); return is_;
+    }
+    /// Not there yet: a picture at rest has to be drawn once more, else it keeps a colour half way.
+    bool turning() const { return turning_; }
+private:
+    static constexpr double kAnother=1500;      // metres after which it is another place
+    Water is_{}; bool turning_=false;
 };
 } // namespace genesis::planet

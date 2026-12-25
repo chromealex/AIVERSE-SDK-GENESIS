@@ -42,6 +42,7 @@ struct Look {
     bool sea=false, cratered=false, icy=false, canopy=false, herbs=false, mat=false, ferns=false, overcast=false, earth=false;
     bool measuredRelief=false, measuredColor=false, locked=false;
     double cobbles=0;                                // radius of the largest rounded stone, metres; 0: stones are broken rock
+    double meltSea=2;                                // cosine of the angle from the star where the shore of a sea of molten rock lies (Melt.h), -1: everywhere; 2: none
     std::string vistas;                              // kinds of places it should have more of, "canyon,buttes" (Vistas.h)
     struct Kept { std::string kind; double lat=0, lon=0, turn=0; std::uint32_t seed=0; };
     std::vector<Kept> kept;                          // those that stay where they are however the rest is dealt out: people live there, a button leads there
