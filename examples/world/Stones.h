@@ -76,6 +76,7 @@ public:
         for (auto i=beds_.lower_bound({body,0,0,0,0});i!=beds_.end() && std::get<0>(i->first)==body;++i) if (!t || i->first==key(body,*t)) i->second.old=true;
     }
 
+    void again(int body, planet::Vec dir, double R, double metres) { for (auto i=beds_.lower_bound({body,0,0,0,0});i!=beds_.end() && std::get<0>(i->first)==body;++i) { const planet::Tile t{std::get<1>(i->first),std::get<2>(i->first),std::get<3>(i->first),std::get<4>(i->first)}; if (t.side(R)<16 && planet::length(t.at(.5,.5)-dir)*R<metres+t.side(R)*.8) i->second.old=true; } }
     /// The stones of the ground's own pictures (Lying.h): their file, and what the pictures of a body show, empty as long as nobody knows. lean: as Macro::glsl().
     bool lying(const std::uint8_t* p, std::size_t size) { return laid_.file(p,size); }
     std::function<std::vector<Lying::Kind>(int)> pictures; bool lean=false;
@@ -83,14 +84,14 @@ public:
     /// Tiles the last frame missed, all of them every time: who asks knows what is on its way and how many fit.
     void wants(std::vector<Want>& out) override { out.insert(out.end(),wants_.begin(),wants_.end()); }
     void give(int body, const planet::Tile& tile, Vec middle, const planet::Stone* s, std::size_t n) {
-        Bed& b=beds_[key(body,tile)]; if (b.ready) gone(body,b,tile);
-        b.middle=middle; b.town=0; b.lamp.clear(); b.stones.assign(s,s+n); b.ground.clear(); b.ready=true; b.old=b.off=false; b.looked=-1; b.born=b.seen=now_;
+        Bed& b=beds_[key(body,tile)]; const bool again=b.ready; if (again) gone(body,b,tile);      // who lay there already does not come out of the ground once more
+        b.middle=middle; b.town=0; b.lamp.clear(); b.stones.assign(s,s+n); b.ground.clear(); b.ready=true; b.old=b.off=false; b.looked=-1; b.seen=now_; b.again=again; if (!again) b.born=now_;
     }
     /// The same from the bytes of a worker, Scree::grow().
     void give(gfx::Device&, int body, const planet::Tile& tile, const std::uint8_t* bytes, std::size_t size) override {
         Vec m; if (size<24) return;
         if (tile.level>=0 && size>24 && (size-24)%sizeof(planet::Stone)!=0) {     // the ground alone, for the stones of its pictures
-            std::memcpy(&m,bytes,24); give(body,tile,m,nullptr,0); beds_[key(body,tile)].ground.assign(bytes+24,bytes+size); return;
+            std::memcpy(&m,bytes,24); auto& b=beds_[key(body,tile)]; const auto was=std::move(b.stones); const Vec at=b.middle; const bool there=b.ready; give(body,tile,m,nullptr,0); if (there) { b.stones=was; b.middle=at; } b.next=m; b.ground.assign(bytes+24,bytes+size); return;
         }
         if ((size-24)%sizeof(planet::Stone)) return;
         std::vector<planet::Stone> s((size-24)/sizeof(planet::Stone));
@@ -272,7 +273,7 @@ private:
     struct Instance { float at[4], turn[4], look[4], up[4], foot[4]; };         // scene units; look: colour, plants and chance; up: of the ground; sand, depth and sky as three numbers in one; foot: the ground round it, three bytes a number: Stone::foot from the first on, then Stone::under
     struct Block { float sun[4], view[4], clip[16], body[3][4], lamp[4]; };
     static constexpr int kTexels=sizeof(Instance)/16;
-    struct Bed { Vec middle; std::vector<planet::Stone> stones; std::vector<std::uint8_t> ground; double born=0, seen=0; bool ready=false, old=false, off=false; double looked=-1; unsigned town=0; std::vector<std::uint8_t> lamp; };       // ground: of a tile whose pictures have not been asked for their stones; lamp: light of the street on a stone, 255: it is not there; old: laid on a ground that is no more, others are on their way; off: they do not lie on the ground that is drawn
+    struct Bed { Vec middle, next; bool again=false; std::vector<planet::Stone> stones; std::vector<std::uint8_t> ground; double born=0, seen=0; bool ready=false, old=false, off=false; double looked=-1; unsigned town=0; std::vector<std::uint8_t> lamp; };       // ground: of a tile whose pictures have not been asked for their stones; lamp: light of the street on a stone, 255: it is not there; old: laid on a ground that is no more, others are on their way; off: they do not lie on the ground that is drawn
     using Key=std::tuple<int,int,int,int,int>;
     static Key key(int body, const planet::Tile& t) { return {body,t.face,t.level,t.x,t.y}; }
     struct View {
@@ -338,7 +339,7 @@ private:
             Bed& b=found->second; b.seen=now_; if (b.old) wants_.push_back({f.body,t,.05/(1+way)});
             if (!b.ground.empty()) {
                 if (room<=0) continue; if (kinds.empty() && (kinds=pictures(f.body)).empty()) return;
-                --room; b.stones=laid_.lay(t,b.middle,b.ground.data(),b.ground.size(),kinds,lean); b.ground={}; b.town=0; b.born=now_;
+                --room; b.middle=b.next; b.stones=laid_.lay(t,b.middle,b.ground.data(),b.ground.size(),kinds,lean); b.ground={}; b.town=0; if (!b.again) b.born=now_;
             }
             if (b.stones.empty()) continue; const Vec c=b.middle-f.eye; lies(f,b,t,.3,way*pixel); if (b.off || !inside(lens,c,side*.75,.3)) continue;
             if (town_.changes && b.town!=changes_ && (!b.town || left_>0)) { --left_; settle(f.body,b); } place(v,f,lens,pixel,reach,b,t,way);

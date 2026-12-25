@@ -40,20 +40,22 @@ public:
     bool ready() const { return !rows_.empty(); }
 
     static constexpr int kCells=16, kRow=kCells+3;
-    static_assert(kRow*kRow*(4+sizeof(planet::Cover))%sizeof(planet::Stone)!=0);      // by this Stones::give() tells ground from stones
-    /// Bytes for Stones::give(): the middle of the tile, then heights over it and what lies there on a lattice; the middle alone where the ground hangs over itself.
+    static_assert(kRow*kRow*(5+sizeof(planet::Cover))%sizeof(planet::Stone)!=0);      // by this Stones::give() tells ground from stones
+    /// Bytes for Stones::give(): the middle of the tile, then heights over it, what lies there and how far it is trodden down on a lattice; the middle alone where the ground hangs over itself.
     static void survey(const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) {
         double high[kRow*kRow]; planet::Cover cover[kRow*kRow]; planet::Vec middle{}; const bool folded=s.folded(); if (!folded) { s.fill(t,kCells,high,cover); middle=t.at(.5,.5)*(s.radius()+high[(kCells/2+1)*kRow+kCells/2+1]); }
         out.resize(sizeof middle); std::memcpy(out.data(),&middle,sizeof middle); if (folded) return;
         const double from=high[(kCells/2+1)*kRow+kCells/2+1], sea=s.sea(); bool any=false; for (int k=0;k<kRow*kRow;++k) { any|=cover[k].snow<200 && cover[k].ice<200 && cover[k].wet<200; if (high[k]<sea) cover[k].wet=255; } if (!any) return;
-        out.resize(sizeof middle+kRow*kRow*(4+sizeof(planet::Cover))); auto* to=out.data()+sizeof middle;
+        out.resize(sizeof middle+kRow*kRow*(5+sizeof(planet::Cover))); auto* to=out.data()+sizeof middle;
         for (int k=0;k<kRow*kRow;++k, to+=4) { const float h=float(high[k]-from); std::memcpy(to,&h,4); }
-        std::memcpy(to,cover,sizeof cover);
+        std::memcpy(to,cover,sizeof cover); to+=sizeof cover;
+        const double wide=t.side(s.radius()); const bool near=s.trodden(t.at(.5,.5),wide)>0;
+        for (int j=-1, k=0;j<=kCells+1;++j) for (int i=-1;i<=kCells+1;++i, ++k) to[k]=near ? std::uint8_t(std::lround(std::clamp(s.trodden(t.at(double(i)/kCells,double(j)/kCells)),0.,1.)*255)) : 0;
     }
 
     /// The stones of a tile, large ones first. lean: the pictures lie as the shader of phones lays them.
     std::vector<planet::Stone> lay(const planet::Tile& t, planet::Vec middle, const std::uint8_t* bytes, std::size_t size, const Kinds& kinds, bool lean) const {
-        using planet::Vec; using planet::dot; std::vector<planet::Stone> out; if (size<kRow*kRow*(4+sizeof(planet::Cover))) return out;
+        using planet::Vec; using planet::dot; std::vector<planet::Stone> out; if (size<kRow*kRow*(5+sizeof(planet::Cover))) return out;
         float high[kRow*kRow]; planet::Cover cover[kRow*kRow]; std::memcpy(high,bytes,sizeof high); std::memcpy(cover,bytes+sizeof high,sizeof cover);
         const auto& F=planet::kFaces[t.face]; const double from=planet::length(middle), all=std::ldexp(1.,t.level); const Vec up=middle*(1/from);
         // The chart of macroGround(): metres along the face, and metres of the level ground from them.
@@ -85,7 +87,8 @@ public:
                         if (lean) { const double sand=g.sand/255., rock=g.rock/255., left=std::max(0.,1-std::max(g.grass,g.trees)/255.)*(1-g.snow/255.)*(1-g.ice/255.); if ((slot==0 ? sand : slot==2 ? rock : std::max(1-sand-rock,0.))*left<.6) continue; }
                         else { const auto claim=MossBed::claims(g,x,y); if (std::max_element(claim.begin(),claim.end())-claim.begin()!=slot || claim[std::size_t(slot)]<.05) continue; }
                         const Vec dir=t.at(u,v), ground=planet::normalize(dir-planet::normalize(X)*(du/wide)-planet::normalize(Y)*(dv/tall)); const double lean_=dot(ground,dir); if (lean_<.76) continue;      // on steeper sides the pictures stand upright
-                        out.push_back(stone(r,K,g,dir*(from+h)-middle,ground,planet::normalize(t1*c-t2*s)));
+                        const auto* down=bytes+sizeof high+sizeof cover; const double pressed=down[(std::min(int(v*kCells+.5),kCells)+1)*kRow+std::min(int(u*kCells+.5),kCells)+1]/255.;
+                        out.push_back(stone(r,K,g,pressed,dir*(from+h)-middle,ground,planet::normalize(t1*c-t2*s)));
                     }
                 }
             }
@@ -99,12 +102,12 @@ private:
 
     static std::uint32_t roll(std::int64_t x, std::int64_t y, std::uint32_t k) { std::uint32_t h=(std::uint32_t(x)*0x9E3779B1u)^(std::uint32_t(y)*0x85EBCA77u+(k<<20)+k); h^=h>>15; h*=0x2C1B3C6Du; return h^(h>>13); }
     /// `at`: its place on the ground from the middle of the tile; right: where the x of the picture points.
-    static planet::Stone stone(const Row& r, const Kind& K, const planet::Cover& g, planet::Vec at, planet::Vec ground, planet::Vec right) {
+    static planet::Stone stone(const Row& r, const Kind& K, const planet::Cover& g, double pressed, planet::Vec at, planet::Vec ground, planet::Vec right) {
         using planet::Vec; using planet::dot; planet::Stone o{}; const Vec E=planet::normalize(right-ground*dot(right,ground)), N=planet::cross(ground,E);
         // As the model was turned: tilted round x, then y, then turned round the upright; x of the file is that x, y the upright, z looks down the picture.
         const auto turned=[&](Vec m) { const double a=r.tilt[0], b=r.tilt[1]; m={m.x,m.y*std::cos(a)-m.z*std::sin(a),m.y*std::sin(a)+m.z*std::cos(a)}; m={m.x*std::cos(b)-m.z*std::sin(b),m.y,m.x*std::sin(b)+m.z*std::cos(b)}; m={m.x*std::cos(r.turn)-m.y*std::sin(r.turn),m.x*std::sin(r.turn)+m.y*std::cos(r.turn),m.z}; return E*m.x+N*m.y+ground*m.z; };
         const Vec x=turned({1,0,0}), y=turned({0,0,1}), z=planet::cross(x,y);
-        const double level=std::max(.07,-double(r.lift)); const Vec p=at-ground*(r.size*level); o.at[0]=float(p.x); o.at[1]=float(p.y); o.at[2]=float(p.z); o.size=r.size; o.deep=std::uint8_t(std::min(255.,std::floor(level*200)));
+        const double own_=std::max(.07,-double(r.lift)), level=own_+(std::max(own_,planet::Scree::tall(r.model)*.74)-own_)*pressed; const Vec p=at-ground*(r.size*level); o.at[0]=float(p.x); o.at[1]=float(p.y); o.at[2]=float(p.z); o.size=r.size; o.deep=std::uint8_t(std::min(255.,std::floor(level*200)));
         double q[4]; const double trace=x.x+y.y+z.z;
         if (trace>0) { const double s=std::sqrt(trace+1)*2; q[3]=s/4; q[0]=(y.z-z.y)/s; q[1]=(z.x-x.z)/s; q[2]=(x.y-y.x)/s; }
         else if (x.x>y.y && x.x>z.z) { const double s=std::sqrt(1+x.x-y.y-z.z)*2; q[3]=(y.z-z.y)/s; q[0]=s/4; q[1]=(y.x+x.y)/s; q[2]=(z.x+x.z)/s; }
