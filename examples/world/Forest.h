@@ -367,7 +367,7 @@ private:
     struct Variant { double height=1, crown=1, bark=1, low=0; bool palm=false; Leafage leafage; Mesh level[3], shoots, half, few; std::vector<Twig> twigs; std::vector<Skin> skin; std::vector<std::uint32_t> faces; std::vector<Lump> lumps; Wooden wood; std::size_t stalks=0, thin=~std::size_t(0); bool dressed=false; double touched=0; };      // dressed: what Closeup.h stands on is here; the faces from `stalks` on are leaf stalks and nuts of a palm
     struct Species { std::vector<Variant> variants; gfx::TextureHandle skin[4]; Closeup::Leaves leaves; int rind=0; bool sheds=false, needles=false, own=false, leafy=false; float tile=1, depth=0, glow[2]{}; float4 coat[2]{{1,0,0,0},{}}; };      // sheds: bare in winter; needles: a conifer; coat: the block U3 of Closeup::kOwnBark
     /// Trees that shed their leaves in the cold. Those of hot countries never meet it (planet/Season.h).
-    static bool sheds(std::string_view n) { for (const std::string_view k:{"oak","birch","shrub","linden","maple","plane","chestnut","poplar","silver-birch"}) if (n==k) return true; return false; }
+    static bool sheds(std::string_view n) { for (const std::string_view k:{"oak","elder","birch","shrub","linden","maple","plane","chestnut","poplar","silver-birch"}) if (n==k) return true; return false; }
     struct Stood { const Variant* variant=nullptr; std::array<float,5> key{}; long used=0; std::vector<float3> skin; std::vector<Ball> twigs, faces, lumps; };      // near(): a tree in metres round its own foot
     struct Form { const Species* species; int variant; float4 size; bool posed=false; float low() const { return species ? float(species->variants[std::size_t(variant)].low) : 0.f; } };      // posed: its cards are there; asked of plants that come one by one
     struct Patch { planet::Grove grove; std::vector<planet::Tree> whole, later; unsigned town=0; int row=-1, rows=0; std::size_t grown=0, stay=0; double reach=0, seen=0, born=0, view=-1e9; bool planted=false, fresh=false, cast=false; };     // later: trees whose model is on its way; cast: the kept shadows know of it
@@ -911,7 +911,7 @@ private:
     /// Pixels of a card's picture. Plants grown on the spot: as many forms as fit, with large leaves, some of them low and near, so one size for all, in a phone too.
     int cellOf(const Land& l) const { return l.plan.wood.own ? 96 : q_.cell; }
     float smaller(const Land& l, const Form& f) const { return std::max(f.species && f.species->own ? .6f : 1.f,float(l.plan.wood.crownM*.5)/std::max(f.size.y,.01f)); }      // below 1: a grown plant with a crown wider than the wood's, whose card would come too near
-    float nearer(const Land& l, const planet::Tree& t) const { const int s=planet::storeyOf(t.age); if (!s && t.age<0) return 2.2f; const float k=smaller(l,l.forms[std::size_t(t.model)]); return s ? std::max(k,1.f) : t.keep>=kStreet ? 1.f : std::min(k,1.f); }
+    float nearer(const Land& l, const planet::Tree& t) const { const int s=planet::storeyOf(t.age); if (!s && t.age<0) return 2.2f; const float k=smaller(l,l.forms[std::size_t(t.model)]); return s ? std::max(k,1.f) : t.keep>=kStreet ? (t.age>1.4f ? .25f/t.age : 1.f) : std::min(k,1.f); }     // a crown wider than 28 m, one of its kind in a land: its leaves show from afar
     /// The same for the distance to which it has a card at all. reach: that of a grown tree.
     /// Beside the great trees of a file (Wood::lush) what stands under them is hidden by them soon.
     static float under(const Land& l) { return l.plan.wood.lush>=.5 ? 3.f : 1.f; }
@@ -922,9 +922,9 @@ private:
         const auto view=f.camera.view(), proj=f.camera.proj(float(f.width)/float(f.height),false);
         const std::size_t kinds=l.forms.size()*3; std::vector<std::vector<Inst>> look(kinds), cast(kinds), sprout(kinds), few(kinds); int made=0; std::array<std::vector<std::vector<Inst>>,4> maps; l.sorted=0;
         for (int k=0;k<f.mapCount;++k) { l.mapRuns[f.maps[k].level].clear(); if (f.maps[k].half<=shadowReach_*1.3) { l.sorted|=1u<<f.maps[k].level; maps[std::size_t(k)].resize(kinds); } }
-        const double tall=l.plan.wood.heightM*1.3; drawnModels_=0;
+        const double tall=l.plan.wood.heightM*1.3; double wide=1; for (const auto& t:l.plan.wood.alone) if (t.wide>14) wide=std::max(wide,t.wide/2.5); drawnModels_=0;
         for (const auto& s:l.shown) {
-            if (s.d>lim[2]*(l.plan.wood.own ? 2.1 : 1.25)+tall) break;
+            if (s.d>lim[2]*(l.plan.wood.own ? 2.1 : 1.25)*wide+tall) break;
             const Vec o=s.patch->grove.middle-f.eye;
             const float grown=instant_ ? 1.f : std::min(1.f,.75f+float(now_-s.patch->born)*.5f);
             for (const auto& t:s.patch->grove.trees) {
@@ -1382,7 +1382,7 @@ void stand(vec3 b,vec3 up,vec4 A,vec4 S,int k){
 void main(){
   int i=gl_VertexID/4, k=gl_VertexID%4; ivec2 at=ivec2(i%512*2,i/512); vec4 A=texelFetch(tex4,at,0), S=texelFetch(tex4,at+ivec2(1,0),0), O=texelFetch(tex3,ivec2(0,at.y),0);
   float a=A.w, age=S.x, keep=S.z, model=floor(S.w), lit=fract(S.w)/.9; vec3 b=O.xyz+A.xyz, up=normalize(b+w_eye.xyz), x, z; vStand=vec3(0.); if(S.y<-1.){ stand(b,up,A,S,k); return; } axes(up,a,x,z); vM=mat3(x,up,z);
-  float d=length(b), small=w_small[int(model)/4][int(model)%4], under=step(age,-.999), e=d*mix(age<0.?2.2:keep>=10.?1.:min(small,1.),max(small,1.),under)/(.9+.2*fract(a*97.)), less=under>.5?max(max(w_floor.y,small*.7),age<-2.5?w_reach.y/(w_floor.x*(.25+.75*fract(age*173.3))):0.):age<0.?5.:1., stay=step(fract(a*331.7),.4999999), thin=smoothstep(.62,.95,d/w_reach.z);
+  float d=length(b), small=w_small[int(model)/4][int(model)%4], under=step(age,-.999), e=d*mix(age<0.?2.2:keep>=10.?(age>1.4?.25/age:1.):min(small,1.),max(small,1.),under)/(.9+.2*fract(a*97.)), less=under>.5?max(max(w_floor.y,small*.7),age<-2.5?w_reach.y/(w_floor.x*(.25+.75*fract(age*173.3))):0.):age<0.?5.:1., stay=step(fract(a*331.7),.4999999), thin=smoothstep(.62,.95,d/w_reach.z);
   vFade=e>=w_reach.x*1.1?2.:max((e/w_reach.x-1.)*10.,0.);
   float gone=keep>=10.?smoothstep(w_reach.w*.75,w_reach.w*.86,d):smoothstep(w_reach.y*.55,w_reach.y,d*less); if(gone>0.) vFade=min(vFade,1.)*(1.-gone);   // the ground takes its colour over meanwhile
   float size=O.w*mix(1.-thin,1.,stay), low=w_low[int(model)/4][int(model)%4];

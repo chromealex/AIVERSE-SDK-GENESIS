@@ -32,6 +32,19 @@ void run(std::string name, const std::string& path, double speed, bool raw, bool
             check(ys[ys.size()/20]>-.18*top && ys[ys.size()/20]<.08*top && high<top*.97,name+": it does not lie on the ground, "+std::to_string(ys[ys.size()/20]/top)+" "+std::to_string(high/top)); }
     }
     if (std::getenv("TREAD_LEGS")) for (const auto& l:rig.legs) { std::printf("  %-8s tip %.3f %.3f %.3f base %.3f air %.2f ",m.nodes[std::size_t(l.foot)].name.c_str(),l.at.x,l.at.y,l.at.z,l.base,l.air); for (bool on:l.stands) std::printf("%c",on ? '#' : '.'); std::printf("\n"); }
+    // A foot that is to come down at a given place: the body is led so that it does (World::lead).
+    if (!race && rig.legs.size()==4) for (const bool left:{true,false}) {      // a body is led at a walk
+        const auto pose=[&](double ph)->const Pose& { static Pose p; p=rest; const auto& c=m.clips[std::size_t(walk)]; aiverse::render::sampleClip(c,float((ph-std::floor(ph))*c.duration),p); return p; }; const auto f=Tread::fall(m,rig,left,false,pose);
+        check(f.leg>=0 && (f.left>0)==left && f.fore>0,name+": no forefoot on that side"); if (f.leg<0) continue;
+        const Vec up{0,0,1}, way{0,1,0}, flank=planet::cross(up,way); const double stride=speed*m.clips[std::size_t(walk)].duration, at=3; Tread::State st; Pose now; std::vector<mat4> w; Vec first{}; double stood=-1; bool was=true;
+        for (double t=0;t<at+.4*m.clips[std::size_t(walk)].duration;t+=1/60.) { const double walked=(t-at)*speed; const Vec dir=planet::normalize(up+(way*(walked-f.fore)-flank*f.left)*(1/R)); now=pose(f.phase+walked/stride+64); worldMatrices(m,now,w); Tread::Body b{dir,planet::cross(dir,way),way,R,1,0,0,0};
+            Tread::tread(m,rig,st,b,1,f.phase+walked/stride+64,t,[](Vec, double& h, Vec* n) { h=0; if (n) *n=Vec{0,0,1}; return true; },now,w); const auto& s=st.legs[std::size_t(f.leg)]; if (s.down && !was && std::fabs(t-at)<std::fabs(stood-at)) { stood=t; first=s.hold; } was=s.down; }
+        check(std::fabs(stood-at)<.05,name+": the foot does not stand at the time asked for"); check(planet::length(first-up*R)<.06*rig.legs[0].reach,name+": nor at the place");
+        // The ground gives way under it by a print's depth: it goes down with it and is not lifted again.
+        st={}; int up_=0; for (double t=0;t<at+.45*m.clips[std::size_t(walk)].duration;t+=1/60.) { const double walked=(t-at)*speed; const Vec dir=planet::normalize(up+(way*(walked-f.fore)-flank*f.left)*(1/R)); now=pose(f.phase+walked/stride+64); worldMatrices(m,now,w); Tread::Body b{dir,planet::cross(dir,way),way,R,1,0,0,0};
+            const double soft=.045*rig.legs[0].reach/1.3; Tread::tread(m,rig,st,b,1,f.phase+walked/stride+64,t,[&](Vec, double& h, Vec* n) { h=-soft*std::clamp((t-at)*6,0.,1.); if (n) *n=Vec{0,0,1}; return true; },now,w); if (t>at+.05) up_+=st.legs[std::size_t(f.leg)].own; }
+        check(up_==0,name+": the foot comes up again out of its print");
+    }
     // The foot: what hangs on its bones alone.
     std::vector<std::vector<const Read::Point*>> soles; double leg=0;
     for (const auto& l:rig.legs) { leg=std::max(leg,l.reach); std::set<int> own; std::vector<int> todo{l.foot}; while (!todo.empty()) { const int n=todo.back(); todo.pop_back(); own.insert(n); for (int c:m.nodes[std::size_t(n)].children) todo.push_back(c); }
