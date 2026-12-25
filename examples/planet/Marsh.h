@@ -14,6 +14,7 @@
 // Everything follows from the direction alone, so there are no seams. A mesh wider than kCoarsest metres shows none of it.
 #include "Ground.h"
 #include "Rivers.h"
+#include "Turbid.h"
 #include "Vistas.h"
 #include <algorithm>
 #include <cmath>
@@ -148,7 +149,7 @@ private:
             s*=ramp(13*wide,5*wide,flat)*ramp(.7,2.2,o.high)*ramp(1900,1100,o.high);
             if (s>.01) { const auto at=ground_.site(d); const double warm=at.warmC, need=250+34*std::max(warm,0.);        // what the air takes back in a year, mm
                 o.warm=float(ramp(7,16,warm)); s*=ramp(-11,-6,warm)*(1-ramp(.25,.6,at.sand))*(1-ramp(.2,.5,at.ice));
-                if (!earth_) s*=ramp(.72,1.05,l.rainMm*(.65+.5*std::clamp(at.trees+at.herbs,0.,1.))/need)*ramp(.04,.2,at.trees+at.herbs)*(1-ramp(.3,.7,at.mountain)); }
+                if (!earth_) s*=ramp(.72,1.05,l.rainMm*(.65+.5*std::clamp(at.trees+at.herbs,0.,1.))/need)*ramp(.22,.45,at.trees+at.herbs)*(1-ramp(.3,.7,at.mountain)); }
             if (survey_) survey_->sketch(drafts); o.guess=survey_ && survey_->guesses()!=before;
         }
         o.share=float(s>.01 ? s : 0); nodes_[id]=o; return o;
@@ -189,6 +190,7 @@ private:
         if (o.share>.42 && deep>0) {
             const double murk=1-.35*ramp(.1,1.2,deep), bed[3]={mix(.060,.075,s.warm)*tone*murk,mix(.036,.056,s.warm)*tone*murk,mix(.016,.026,s.warm)*tone*murk};
             c.lake=std::uint8_t(std::max(128.,std::ceil(std::clamp(.5+deep/std::max(.05*step,.25),0.,1.)*255))); c.shoal=std::uint8_t(std::clamp(215*std::exp(-deep/.42),0.,254.)+1); c.deep=float(deep); c.flow[0]=c.flow[1]=128; c.froth=0;
+            c.murk=byte(Turbid::at({p,deep,0,.35+.6*s.warm,0,seed_,step})*mix(.35,.8,s.warm));      // the water of peat is brown but clear, that of a warm swamp full of mud
             for (int i=0;i<3;++i) c.color[i]=byte(std::sqrt(bed[i])); c.trees=byte(.80*wood); c.sand=c.rock=c.snow=c.grass=c.ice=c.lava=c.soil=c.silt=0; c.wet=255; c.clear=255; c.stone[0]=c.stone[1]=c.stone[2]=0; return;
         }
         // The kinds of peat moss keep to their own heights over the water: green in the hollows, ochre above, wine red on the hummocks; heather and sedge between.
