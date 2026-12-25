@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Trunks that are built, for dwellings that hang high ([docs/spire.md](docs/spire.md), `src/Spire.h`, `src/SpireShape.h`). No breadth is given as a share of height: walls, stuff and foot follow from weight, storm, ground and hours. Several are reckoned as one frame, and ways, stretched ropes or beams between their feet come where they pay; on Aera, Lethe and Vihor held ones stand on feet about half as wide.
 - Houses of any outline ([docs/hollows.md](docs/hollows.md), `src/Hollows.h`): round, long, in heaps, in towers, on trunks, out of the body, the life and the place; habits of parents, a measure of likeness, plots, matter for a scene.
 - Houses up in the wood come out as poles and sheets on a floor round a trunk or on posts (`examples/world/DwellAloft.h`), and `dwell_told` tells of the people a visitor really meets (`WHO`, `examples/world/DwellBody.h`): on Aera six in ten meet one that flies.
 - A settlement may live in the wood and up in it ([docs/grove.md](docs/grove.md), `src/Grove.h`): a floor has a height like any other, on living trunks or on posts, and the body decides whether it pays. In one valley of Aera all houses of a winged people of 12 kg hang 5 to 6 m up without a fence or a trodden way, and walkers of 66 kg live on the ground behind one. Without a word about trees the story is the same to the bit.

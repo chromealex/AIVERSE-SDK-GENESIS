@@ -1185,6 +1185,10 @@ add_test(NAME pieces COMMAND pieces)
 add_executable(frames tests/Frames.cpp)
 target_include_directories(frames PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME frames COMMAND frames)
+# Trunks that are built, alone and held by each other (src/Spire.h, src/SpireShape.h, docs/spire.md).
+add_executable(spire tests/Spire.cpp)
+target_include_directories(spire PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME spire COMMAND spire)
 # Trials and errors that know nothing of their subject, and how a body of cells gives (src/Seek.h, src/Elastic.h).
 add_executable(seek tests/Seek.cpp)
 target_include_directories(seek PRIVATE "${CMAKE_SOURCE_DIR}/src")
