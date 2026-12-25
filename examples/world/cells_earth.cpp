@@ -43,7 +43,7 @@ const Spot* find(const char* id) { for (const auto& s:kSpots) if (!std::strcmp(s
 #endif
 Site site(const Spot& k) {
     Site s; auto& p=s.place; p.warmC=k.warm; p.groundC=k.under; p.seasonC=k.season; p.dayC=k.day; p.windMps=k.wind; p.stormMps=k.storm; p.rainMm=k.rain; p.clear=k.clear; p.airPa=k.hPa*100; p.airDense=p.airPa/287/(273.15+k.warm); p.sunK=8*k.clear*1.6; p.soilM=k.soil; p.rock=k.rock; p.quake=k.quake; p.beasts=k.beasts; p.column=p.airPa/p.gravity/10; p.trees=k.trees ? .6 : 0; p.grow=(k.trees ? 1 : k.plants ? .4 : 0)*std::clamp((k.rain-120)/480,.02,1.);
-    auto& t=s.time; t.hand=1; t.patience=23; t.stay=k.stay; t.spare=.3; t.indoor=.2; t.people=k.stay>2 ? 120 : 30; t.foodHours=.9*shelter::kHours/(s.body.watts*shelter::kYear/1e6); t.fuelHours=k.fuel; t.haulKm=k.stay<1 ? .4 : .8; if (k.wool && k.stay<1) t.carryHours=.7;      // one herder leads three pack animals with 120 kg each at a walk: an estimate
+    auto& t=s.time; t.hand=1; t.patience=23; t.stay=k.stay; t.spare=.3; t.indoor=.2; t.people=k.stay>2 ? 120 : 30; t.foodHours=.9*shelter::kHours/(s.body.watts*shelter::kYear/1e6); t.fuelHours=k.fuel; t.haulKm=k.stay<1 ? .4 : .8; if (k.wool && k.stay<1) { t.carryHours=.7; t.carryKg=100; }      // one herder leads three pack animals with 120 kg each at a walk, a household of eight has four of them: estimates
    
 #ifdef WOODS
     // Then the walk for the next load says what fire costs, not the table: .05 hours a megajoule with trees at the door. Those who move leave the place to itself; villages have others half a day away.
