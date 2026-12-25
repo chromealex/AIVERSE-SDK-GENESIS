@@ -436,6 +436,12 @@ foreach(mode IN ITEMS 0 1)
     target_include_directories(planet_fires PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_fires PRIVATE Threads::Threads)
     add_test(NAME planet_fires COMMAND planet_fires "${CMAKE_SOURCE_DIR}/examples/world/worlds.json" "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
+    # A bowl among rocks on Arrakis, the ground of our town there (examples/planet/Basin.h).
+    add_executable(planet_basin tests/PlanetBasin.cpp $<TARGET_OBJECTS:planet_open>)
+    target_include_directories(planet_basin PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(planet_basin PRIVATE Threads::Threads)
+    add_test(NAME planet_basin COMMAND planet_basin "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
+    set_tests_properties(planet_basin PROPERTIES TIMEOUT 300)
     add_executable(planet_canyons tests/PlanetCanyons.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_canyons PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_canyons PRIVATE Threads::Threads)
@@ -944,6 +950,10 @@ target_include_directories(world_spires PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE
 target_include_directories(world_caves PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_spires COMMAND world_spires)
 add_test(NAME world_caves COMMAND world_caves)
+# Our town in the bowl of Arrakis (examples/world/ShellTown.h).
+add_executable(world_shell_town examples/world/shell_town_check.cpp)
+target_include_directories(world_shell_town PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_shell_town COMMAND world_shell_town)
 # A battle station as large as a small moon, from the same film pages.
 add_executable(world_station examples/world/station_check.cpp)
 target_include_directories(world_station PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
