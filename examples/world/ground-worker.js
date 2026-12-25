@@ -4,7 +4,7 @@ importScripts('ground.js' + self.location.search);      // the mark of the build
 let ground = null; const bodies = {}, deeps = {}, colds = {};      // deeps: depths that came before the maps they belong to
 // The page compiles the module once for all workers and sends it; null: this one fetches its own.
 let boot; const ready = new Promise(ok => { boot = ok; }).then(wasm => GenesisGround(wasm ? { instantiateWasm: (info, done) => { WebAssembly.instantiate(wasm, info).then(i => done(i, wasm)); return {}; } } : { locateFile: (f, at) => at + f + self.location.search })).then(m => { ground = m; });
-const lighter = new Set(); let halt = false, light = 0;      // light: zooms of the heights up to this one come packed; lighter: bodies that stand on the maps of the first picture
+const lighter = new Set(); let halt = false, light = 0, prints = 0;      // light: zooms of the heights up to this one come packed; lighter: bodies that stand on the maps of the first picture
 async function pixels(blob, most = Infinity) {
   const image = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), k = Math.min(1, most / image.width), c = new OffscreenCanvas(image.width * k, image.height * k), g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(image, 0, 0, c.width, c.height); const out = g.getImageData(0, 0, c.width, c.height); image.close(); c.width = c.height = 1; return out;      // a worker collects its litter late
@@ -345,7 +345,7 @@ onmessage = async e => {
   }
   if (m.verdure !== undefined) { if (bodies[m.verdure] !== undefined) g._world_verdure(bodies[m.verdure], m.years); postMessage({ verdant: m.verdure }); return; }
   if (m.tread !== undefined) { if (bodies[m.tread] !== undefined) g._world_tread(bodies[m.tread], m.lat, m.lon, m.begins); return; }
-  if (m.paw !== undefined) { if (bodies[m.paw] !== undefined) g._world_paw(bodies[m.paw], m.lat, m.lon, m.heading, m.hind, m.side, m.size); return; }
+  if (m.paw !== undefined) { prints = m.count; if (bodies[m.paw] !== undefined) g._world_paw(bodies[m.paw], m.lat, m.lon, m.heading, m.hind, m.side, m.size); return; }
   if (m.light !== undefined) { light = m.light; for (const b in measured) if (bodies[b] !== undefined) g._world_packed(bodies[b], light); return; }
   if (m.draft && bodies[m.body] !== undefined && !g._world_drafty(bodies[m.body], m.level)) m.draft = 0;
   line.push(m); next();
@@ -371,5 +371,5 @@ async function work(m) {
   // Beside tiles with measured heights one from the map alone stands metres higher or lower: a mosaic of land and water. The coarser one stays instead.
   if (!whole && m.hold) { postMessage({ ...m, later: true, heap: g.HEAPU8.length }); return; }
   const t = performance.now(), p = drafting(m, () => g._world_sheet(bodies[m.body], m.face, m.level, m.x, m.y)), s = sheet(p, g._world_sheet_size());
-  postMessage({ ...m, whole, rough: lighter.has(m.body), sheet: s.buffer, ms: performance.now() - t, heap: g.HEAPU8.length }, [s.buffer]);
+  postMessage({ ...m, prints, whole, rough: lighter.has(m.body), sheet: s.buffer, ms: performance.now() - t, heap: g.HEAPU8.length }, [s.buffer]);
 };

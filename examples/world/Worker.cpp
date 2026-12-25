@@ -1,6 +1,7 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
 #include "CaveForm.h"
 #include "CisternForm.h"
+#include "GrottoForm.h"
 #include "Archon.h"
 #include "FaunaPlace.h"
 #include "../planet/Shoal.h"
@@ -85,6 +86,7 @@ constexpr Grow kGrow[]{
     {"stones",[](const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) { if (t.level==world::Lying::level(s.radius())) world::Lying::survey(s,t,out); else planet::Scree::grow(s,t,out); }},
     {"undersea",world::growBed},
     {"cistern",[](const planet::Surface&, const planet::Tile& t, std::vector<std::uint8_t>& out) { world::cistern::pack(world::cistern::grow(world::cistern::Field{},t.level ? .7f : .5f,t.level ? 9 : 26),out); }},
+    {"grotto",[](const planet::Surface&, const planet::Tile& t, std::vector<std::uint8_t>& out) { world::grotto::pack(world::grotto::grow(world::grotto::Field{world::grotto::Spec::of(std::uint32_t(t.x),int(t.y))},t.level ? .72f : .5f,t.level ? .45f : 1.f),out); }},
     {"caves",[](const planet::Surface&, const planet::Tile& t, std::vector<std::uint8_t>& out) { world::cave::pack(world::cave::carve(world::cave::Field(std::uint32_t(t.x)),t.level ? .75f : .5f,std::uint32_t(t.x)),out); }},
     {"isles",[](const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) { if (t.level>3) planet::growIsleGround(s,t,out); else planet::growIsle(t,out); }},
 };
@@ -249,9 +251,9 @@ EMSCRIPTEN_KEEPALIVE int world_murk(int body, const std::uint8_t* file, int n) {
 EMSCRIPTEN_KEEPALIVE void world_tread(int body, double lat, double lon, int begins) {
     auto& s=bodies[std::size_t(body)]; if (s->folded()) return; s=planet::Tracks::bare(std::move(s)); static_cast<planet::Tracks*>(s.get())->tread(planet::direction(lat,lon),begins);
 }
-/// The print of one heavy foot (planet/Tracks.h paw()).
+/// The print of one heavy foot (planet/Tracks.h paw()). Without a size: all of them are gone.
 EMSCRIPTEN_KEEPALIVE void world_paw(int body, double lat, double lon, double heading, int hind, int side, double size) {
-    auto& s=bodies[std::size_t(body)]; if (s->folded()) return; s=planet::Tracks::bare(std::move(s)); static_cast<planet::Tracks*>(s.get())->paw(planet::direction(lat,lon),heading,hind,side,size);
+    auto& s=bodies[std::size_t(body)]; if (s->folded()) return; s=planet::Tracks::bare(std::move(s)); auto* t=static_cast<planet::Tracks*>(s.get()); if (size>0) t->paw(planet::direction(lat,lon),heading,hind,side,size); else t->unpaw();
 }
 /// Ruts and footprints of a body, once, after its heights (planet/Tracks.h).
 EMSCRIPTEN_KEEPALIVE void world_tracks(int body, const std::uint8_t* bytes, int size) { auto& s=bodies[std::size_t(body)]; if (!s->folded()) s=planet::Tracks::press(std::move(s),{bytes,std::size_t(size)}); }
