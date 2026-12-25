@@ -6038,4 +6038,6 @@ GENESIS_LANG({
 "Почву, породы, растения и погоду посчитала модель, материалы выведены из них.":"O modelo calculou o solo, as rochas, as plantas e o tempo; os materiais decorrem deles.",
 "Какой камень лежит именно здесь, модель не знает: он выбран случайно из возможных на этой планете.":"O modelo não sabe que pedra existe exatamente aqui: ela foi sorteada entre as possíveis neste planeta.",
 "Рудные жилы и вкус жителей приняты нами.":"Os veios de minério e o gosto dos habitantes são suposições nossas.",
+"прозрачная плёнка":"película transparente",
+"угольная нить":"fio de carbono",
 });

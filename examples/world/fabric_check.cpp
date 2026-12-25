@@ -33,5 +33,7 @@ int main() {
     { Place p=earth(); const double one=stuff(p,people(Way::Cast,2),Kind::Fired).mostM; p.gravity=2; check(std::fabs(stuff(p,people(Way::Cast,2),Kind::Fired).mostM*2-one)<1,"twice the weight, half the height"); }
     { Place p=earth(); const double dry=stuff(p,people(Way::Cast,2),Kind::Cob).years; p.rain=2400; check(stuff(p,people(Way::Cast,2),Kind::Cob).years<dry*.6,"rain washes earth away"); }
     { Place p=earth(); p.oxygenPa=50; const auto f=weave(p,people(Way::Cast,2)); check(f.wall.kind!=Kind::Fired && f.trim.kind!=Kind::Glaze,"no oxygen, no kiln"); }
+    // What somebody has worked out for the planet goes before the ages: mirrors burn bricks without air, and without metal there is none.
+    { Place p=earth(); p.oxygenPa=50; People w=people(Way::Cast,5); w.can.told=w.can.heat=true; for (std::uint64_t site=1;site<60;++site) { p.site=site; p.here.ore=p.far.ore=1; const auto f=weave(p,w); check(f.wall.kind!=Kind::Metal && f.frame.kind!=Kind::Metal && f.roof.kind!=Kind::Metal && f.clear.kind!=Kind::Glass,"what they cannot make"); check(f.glaze!=Paint::Cobalt && f.glaze!=Paint::Malachite,"no copper, no blue"); } w.age=2; p.here.stone=0; check(weave(p,w).wall.kind==Kind::Fired,"mirrors burn bricks"); w.way=Way::Spun; w.can.carbon=true; w.age=4; check(weave(p,w).wall.kind==Kind::Carbon,"carbon thread"); }
     std::printf("%d fabrics, %d wrong\n",all,bad); return bad ? 1 : 0;
 }

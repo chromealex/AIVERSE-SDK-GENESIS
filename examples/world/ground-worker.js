@@ -340,7 +340,7 @@ onmessage = async e => {
   if (m.vistas !== undefined) { let list = []; try { if (bodies[m.vistas] !== undefined) list = JSON.parse(g.UTF8ToString(g._world_vistas(bodies[m.vistas], m.count))); } catch (x) { console.warn('vistas: ' + x.message); } postMessage({ vistas: m.vistas, list }); return; }
   // A settlement of its people (TownshipOf.h): seconds the first time, for the whole of their history is told first.
   if (m.township !== undefined) {
-    let bytes = null; try { if (bodies[m.township] !== undefined) { const text = new TextEncoder().encode(m.numbers), n = held([text], p => g._world_township(bodies[m.township], p, text.length, m.moons, m.index, m.year)); if (n) bytes = g.HEAPU8.slice(g._world_township_bytes(), g._world_township_bytes() + n); } } catch (x) { console.warn('township: ' + x.message); }
+    let bytes = null; try { if (bodies[m.township] !== undefined) { const text = new TextEncoder().encode(m.numbers), n = held([text], p => g._world_township(bodies[m.township], p, text.length, m.moons, m.index, m.year, m.way ?? -1)); if (n) bytes = g.HEAPU8.slice(g._world_township_bytes(), g._world_township_bytes() + n); } } catch (x) { console.warn('township: ' + x.message); }
     postMessage({ township: m.township, bytes }, bytes ? [bytes.buffer] : []); return;
   }
   if (m.verdure !== undefined) { if (bodies[m.verdure] !== undefined) g._world_verdure(bodies[m.verdure], m.years); postMessage({ verdant: m.verdure }); return; }

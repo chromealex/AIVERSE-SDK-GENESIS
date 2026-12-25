@@ -30,7 +30,7 @@ struct Land {
     double rain=800, wind=5;                        // mm a year; m/s
     double wood=.6, stone=.5, clay=.5;              // how much of it lies at hand, 0..1
     Rgb soil{.20,.14,.09}, rock{.24,.23,.21}, leaf{.05,.09,.03}, bark{.13,.09,.06};
-    aiverse::genesis::fabric::Place place; bool known=false;      // known: `place` tells what lies there, and houses are built of that (AbodeFabric.h)
+    aiverse::genesis::fabric::Place place; aiverse::genesis::fabric::Hands can[10]; bool known=false;      // can: what they can make in every age. known: `place` tells what lies there, and houses are built of that (AbodeFabric.h)
 };
 struct Folk { double tall=1.7, wide=.5; unsigned seed=1; bool fire=true; int way=-1; };       // way: a Manner told by the history of the people; -1: from the land
 /// The kind of growth that goes on from the first hut to a city (AbodeKinds.h).
