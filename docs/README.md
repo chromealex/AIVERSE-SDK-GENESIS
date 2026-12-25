@@ -77,6 +77,7 @@ Labels:
 | Game kit: `world` reply to C++ plans, bodies with clips in milliseconds, living species | `src/Kit.h` | [template](../templates/planet-game/README.md) |
 | Body vector to a skinned, textured GLB (SDF mesher, rig, UV, materials) | `src/Morph*.h`, CLI `morph export` | [morph-runtime.md](morph-runtime.md) |
 | Can a finished 3D body live on its planet: bones, muscles, flight, heat, stance | `src/Mechanics.h`, `genesis_export asset --mechanics` | experimental | [mechanics.md](mechanics.md) *RU* |
+| How a grown body moves: stand, walk, run, swim, fly, climb, crawl; speed, energy, gait found by lowest cost | `src/Locomotion.h` | experimental | [locomotion.md](locomotion.md) *RU* |
 | Export species and worlds to Blender, Unity, Unreal (GLB, USD, USDZ) | `genesis_export` | [export.md](export.md) *RU* |
 | Gait ladder, transitions, jumps, swimming and flight manoeuvres, emotion poses | `src/Gait.h`, `src/Animate.h`, `src/MorphMotion.h` | [gait.md](gait.md) |
 | Coats painted into exported bodies | `src/MorphCoat.h` | [coat.md](coat.md) *RU* |
