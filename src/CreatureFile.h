@@ -12,7 +12,7 @@ struct Coat { double length=0, width=0; bool round=false; double hang=0, girth=0
 inline Coat coatOf(const Body& b) {
     const Genome& g=b.genome; if (g.cover!=Cover::fur || g.guise || g.plan==Plan::upright || g.plan==Plan::home || g.plan==Plan::seed || g.plan==Plan::whirl || g.plan==Plan::floater) return {};
     const double S=std::cbrt(g.trunk*g.wide*g.deep), own=double(g.seed>>11&255)/255; if (g.coat>0) return {g.coat*.16,S*mix(.0125,.0145,own),false,g.coat,g.wide*.5,g.hip*.17};
-    if (g.wool>=0) { const double w=std::clamp(g.wool*.85+own*.15,0.,1.), hang=w>.5 ? std::min(g.hip*mix(.10,.34,(w-.5)*2),g.trunk*.22) : 0; return {S*mix(.040,.130,w),S*mix(.0090,.0135,w),false,hang,g.wide*.5,g.hip*.28}; }      // by the climate: from a smooth hide to a coat that hangs
+    if (g.wool>=0) { const double w=std::clamp(g.wool*.85+own*.15,0.,1.), hang=w>.5 ? std::min(g.hip*mix(.10,.34,(w-.5)*2),g.trunk*.22) : 0; return {S*mix(.040,.130,w),S*mix(.0090,.0135,w),false,hang,g.wide*.5,g.hip*.17}; }      // by the climate: from a smooth hide to a coat that hangs
     return {g.shag>0 ? g.shag : S*mix(.050,.125,own*own),S*mix(.0095,.0130,own),g.plan==Plan::radial};
 }
 

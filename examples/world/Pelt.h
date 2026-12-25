@@ -19,7 +19,7 @@ namespace genesis::world {
 class Pelt {
 public:
     using float3=aiverse::render::float3; using float2=aiverse::render::float2;
-    /// color of a lock: r how light, g where across it, 0..1, b how far along it (Hide.h draws its hairs by them).
+    /// color of a lock: r how light, g where across it, 0..1, b how far along it (Hide.h draws its hairs by them), a how long it is against Style::hang.
     struct Vertex { float3 pos, nrm; float2 uv; std::uint32_t color=0xffffffffu, side=0xff808080u; std::uint8_t joints[4]{}, weights[4]{}; };      // side: which way across the lock is, and in the last byte its width, 255: twice Style::width
     static constexpr int kVertices=9, kLongVertices=15;      // of a lock; of one that hangs
     /// length and width of a lock on the back in metres; locks: how many grow. 0: a bare animal.
@@ -98,9 +98,10 @@ private:
         const float lift=(own.hang<.2f ? .07f : 0)+(under ? .34f+.3f*dice(7) : .16f+.12f*dice(7)+.30f*guard+.16f*tuft(3)), wide=W*(under ? 1.05f : 1)*(.72f+.56f*dice(6))*std::clamp(reach/(W*5),.45f,1.f), tone=.86f+.26f*tuft(4)+.10f*slow+.20f*(dice(6)-.5f);
         const float pull=std::clamp(near_,-cell,cell)*clump*std::min(1.f,.30f*reach/cell*3); float3 path[4], way[4]; float3 dir=unit(along+across*side+n*lift), p=at; const float3 down{0,-1,0}; const float step=reach/3;
         for (int k=0;k<4;++k) { way[k]=dir; path[k]=p; const float s=(k+1)*step; dir=unit(dir+down*(.75f*step/std::max(style_.hang*.33f,.02f))); const float in=dot(dir,n), most=-std::min(s/style_.girth,1.2f)*.8f; if (in<most) dir=unit(dir+n*(most-in)); p=p+dir*step+across*(pull/3); }
+        const std::uint32_t long_=std::uint32_t(std::clamp(reach/style_.hang,.02f,1.f)*255)<<24;      // wind and steps move it by its length
         const float bend=(.03f+.04f*dice(2))*std::min(reach,W*6), late=dice(1), lean=.30f*(dice(0)-.5f); const float3 foot=at-n*(.10f*W), light=own.hang>.5f && own.hang<.7f ? unit(n-float3{0,.85f*std::max(0.f,n.y),0}) : n;      // the round top of a thigh lies under the hair of the flank and is not lit like a back
         const auto point=[&](float3 centre_, float dx, float gain, float t, float over) { Vertex v; v.pos=centre_+across*(.5f*wide*dx); v.uv=uv; v.nrm=unit(light*(1-.35f*t)+across*(dx*.45f)+along*(.20f*t-.08f)); const auto byte=[](float q) { return std::uint32_t(std::clamp(q,0.f,1.f)*255+.5f); };
-            v.color=0xff000000u|byte(t)<<16|byte(over*.5f+.5f)<<8|byte(gain*tone); v.side=byte(wide/(2*W))<<24|byte(across.z*.5f+.5f)<<16|byte(across.y*.5f+.5f)<<8|byte(across.x*.5f+.5f); for (int k=0;k<4;++k) { v.joints[k]=near.joints[k]; v.weights[k]=near.weights[k]; } vertices.push_back(v); };
+            v.color=long_|byte(t)<<16|byte(over*.5f+.5f)<<8|byte(gain*tone); v.side=byte(wide/(2*W))<<24|byte(across.z*.5f+.5f)<<16|byte(across.y*.5f+.5f)<<8|byte(across.x*.5f+.5f); for (int k=0;k<4;++k) { v.joints[k]=near.joints[k]; v.weights[k]=near.weights[k]; } vertices.push_back(v); };
         const float dark=under ? .74f : 1; point(foot,-.42f,.42f*dark,0,-1); point(foot,.42f,.42f*dark,0,1);
         for (int k=1;k<3;++k) { const float g=(k==1 ? .66f : .84f)*dark, t=k==1 ? .30f : .60f; point(path[k],-.95f,g,t,-1); point(path[k]+n*bend,0,g*1.05f,t,0); point(path[k],.95f,g,t,1); }
         const float3 last=path[2]+(path[3]-path[2])*.30f; point(last,-.86f,.90f*dark,.72f,-1); point(last+n*(.8f*bend),-.30f,.93f*dark,.72f,-.35f); point(last+n*(.8f*bend),.28f,.94f*dark,.72f,.33f); point(last,.84f,.91f*dark,.72f,1);
@@ -139,7 +140,7 @@ inline Pelt::Style peltOf(const std::string& name) {
         {"zebra",{.0150f,.0056f,28000}}, {"horse",{.0150f,.0056f,28000}}, {"wildebeest",{.0210f,.0056f,28000}}, {"gazelle",{.0180f,.0037f,28000}}, {"giraffe",{.0200f,.0081f,28000}},
         {"deer",{.0405f,.0056f,28000}},
         // Long hair of the cold and of deserts with cold nights: a bison has it on the forehand, a reindeer under the neck, the wool of a guanaco is of one length.
-        {"bison",{.0675f,.0110f,20000,false,.27f,.42f,.42f,.24f}}, {"reindeer",{.0621f,.0072f,20000,false,.20f,.26f,.45f,.28f}}, {"guanaco",{.0607f,.0068f,20000,false,.15f,.20f,.40f,.80f}}, {"dromedary",{.0486f,.0081f,20000,false,.18f,.38f,.80f,.27f}} };
+        {"bison",{.0675f,.0110f,20000,false,.27f,.42f,.18f,.24f}}, {"reindeer",{.0621f,.0072f,20000,false,.20f,.26f,.17f,.28f}}, {"guanaco",{.0607f,.0068f,20000,false,.15f,.20f,.17f,.80f}}, {"dromedary",{.0486f,.0081f,20000,false,.18f,.38f,.25f,.27f}} };
     for (const auto& c:coats) if (const std::string n=c.name;name==n || name.rfind(n+'.',0)==0) return c.style;
     const auto ends=[&](const char* q) { const std::string t=q; return name.size()>t.size() && name.compare(name.size()-t.size(),t.size(),t)==0; };
     if (ends(".woolly")) return {.1215f,.0085f,20000,false,.26f,.17f,.05f,.9f};
