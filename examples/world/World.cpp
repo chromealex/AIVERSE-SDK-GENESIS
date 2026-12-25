@@ -2428,7 +2428,14 @@ public:
     double soundOf(Vec dir) const { double h=-4000, sea=1; if (seaOf==ground.wading) { if (Ground::Pool p; pool(seaOf,dir,p)) return p.bed; return ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h) ? h : ground.tide+1; }
         ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h,&sea); h=h<0 && sea<0 ? 1 : h;
         // Water to the knee feels every ripple of the bed: the cells of the sea, two metres wide, would show as squares. Over shoals it is told one depth.
-        const double knee=extra[std::size_t(seaOf)].knee; if (knee>0 && h<0 && h>-5*knee) { const double t=clampd((-h/knee-2.4)/2.6,0,1); h=-knee+(h+knee)*t*t*(3-2*t); }
+        // What a coarse tile holds for a hollow may be a shoal when finer ones come, and the sea asks again only a little at a time: its waves, as high as over the
+        // deep, would lay the drawn bed bare. Until tiles come that fit the distance it is told shoals, whose waves stay above any bed. Such a planet has no land.
+        const double knee=extra[std::size_t(seaOf)].knee, R=space.bodies[std::size_t(seaOf)].radius;
+        if (knee>0) {
+            const int level=ground.depth(seaOf,dir,true); const double step=level<0 ? 1e30 : planet::Tile{0,level,0,0}.side(R)/kMesh;
+            h=step>std::max(20.,length(dir*R-pose_.eye)/50) ? -knee : std::min(h,-knee);
+            if (h>-5*knee) { const double t=clampd((-h/knee-2.4)/2.6,0,1); h=-knee+(h+knee)*t*t*(3-2*t); }
+        }
         return h; }
     /// The same for a phone. The sea asks for some fifteen hundred cells of its bed a frame again and again, for tiles may have come since: a cell
     /// that has an answer keeps it until its tiles change. Then all are worked out anew: where the sea still believes in land of a coarse tile it draws no
@@ -2671,6 +2678,9 @@ public:
         // The camera that circles a point keeps still: waves over the eye would leave a hole in the water where the glass cuts them. So low the free one takes over, it floats.
         if (const int i=pose_.body; !follow.on() && rail_.body<0 && !dive.on() && !foot.on() && !way.on() && !raft.on() && !deck_.on() && !inCave() && undersea && sea && i>=0 && i==seaOf && extra[std::size_t(i)].sea && ground.has(i) && altitude<3) {
             const Vec up=normalize(pose_.eye); const double high=length(pose_.eye)-space.bodies[std::size_t(i)].radius; if (high<ripplesAt(i,up,high)+.1 && !sunken(i,up) && brinkAt(i,up)<shallow(i) && iceTop(i,up)<-1 && loose()) dirty=true;
+            // In flight it can not take over, nor over a bed that is too high for it: there the waves lift the picture.
+            const Vec at=normalize(space.axes(i,jd).in(look.eye)); const double R=space.bodies[std::size_t(i)].radius, now=length(look.eye)-R, wave=ripplesAt(i,at,now);
+            if (!dive.on() && look.body==i && now<wave+.1 && now>wave-3 && !sunken(i,at) && iceTop(i,at)<-1) { look.eye=look.eye*((R+wave+.1)/(R+now)); dirty=true; }
         }
         if (follow.on()) {
             const Axes a=space.axes(follow.body(),jd), t=follow.axes(); const View before=look;
@@ -2685,7 +2695,7 @@ public:
         if (dive.on() && !dive.dry()) {
             const int i=dive.body(); const double R=space.bodies[std::size_t(i)].radius; const Vec up=dive.direction(); const auto t=dive.axes();
             Frame g; g.camera=camera; g.width=std::max(allW,1); g.height=std::max(allH,1); const Lens glass=Lens::of(g);
-            line_.step(dive.height(),waterAt(i,up,dive.height()),dive.bed(),Waterline::sides(up,t.right,t.up,t.back,glass.wide),dt,billow(i,up)>1);
+            line_.step(dive.height(),waterAt(i,up,dive.height()),dive.bed(),Waterline::sides(up,t.right,t.up,t.back,glass.wide),dt,billow(i,up)>1,sea && seaOf==i && billow(i,up)<=1 ? sea->apart(up*R) : 0);
             submerged=line_.under() && billow(i,up)<2; if (i==ground.wading) { ground.beneath=submerged; if (sea && seaOf==i) sea->brook(true,ground.tide); } if (line_.riding() || line_.split()) { dirty=true; look.eye=space.axes(i,jd).out(up*(R+over_sea(line_.eye()))); }
         } else { line_.reset(); submerged=false; }
         mask_+=((dive.on() && !dive.air() ? 1 : 0)-mask_)*(1-std::exp(-dt*1.6)); if (mask_>.001 && mask_<.995) dirty=true; else if (mask_<=.001) mask_=0;
@@ -2985,7 +2995,7 @@ public:
             if (int(i)==beacon) continue;
             if (((!in || (px<.02 && !gassy(int(i),d))) && !space.heavy(int(i))) || (aged>=0 && b.parent==aged && epoch->now().moons<.5f)) continue;     // before the birth of its moons there are none
             x.seen=true;
-            if (sea && x.sea && seaOf!=int(i) && (seaOf<0 || int(i)==near)) { seaOf=int(i); sea->set(seaOf,{.radius=b.radius,.gravity=x.gravity,.pressurePa=x.pressure,.windMS=x.knee>0 ? 3. : 7.,.dayHours=x.day,.locked=x.locked}); if (floes) floes->set(*dev,seaOf); if (pack) pack->set(*dev,seaOf); if (bergs) bergs->set(seaOf);
+            if (sea && x.sea && seaOf!=int(i) && (seaOf<0 || int(i)==near)) { seaOf=int(i); sea->shoals(x.knee>0); sea->set(seaOf,{.radius=b.radius,.gravity=x.gravity,.pressurePa=x.pressure,.windMS=x.knee>0 ? 3. : 7.,.dayHours=x.day,.locked=x.locked}); if (floes) floes->set(*dev,seaOf); if (pack) pack->set(*dev,seaOf); if (bergs) bergs->set(seaOf);
                 if (vents) vents->set(seaOf); inhabit(); }
             if (undersea && int(i)==seaOf && int(i)==near && altitude<3e4) need(int(i),8);
 

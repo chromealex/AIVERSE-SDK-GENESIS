@@ -996,6 +996,7 @@ void main() {
     bool close(bool airy) const { if (!airy) return false; const int k=few(kNear); if (kin[std::size_t(k)].state==0) asks|=1u<<k; return kin[std::size_t(k)].state<2; }
     bool warming() const { return building>=0; }      // the driver works on a shader of the ground
     std::size_t spare=800;                             // with fewer tiles than this the ones beside the picture come too, for the next turn of the head
+    static constexpr double kAwash=.12;                // m under the still sea: no ground of such a body is drawn higher, whatever it turns from
     int shoal=-1;                                      // the body whose sea is knee-deep all over (planet/Shoals.h): there a unit of the texture is more water than there is, and the mesh tells the depth
     int keeps=4;                                       // trim(): out of the picture the ground stays down to this level, for the way back
     const Prints* prints=nullptr;                      // what feet have left in the snow
@@ -1141,6 +1142,8 @@ void main() {
                 if (n) { was[c]=sum/n*.85f; known[c]=true; ++many; }
             }
         }
+        // What was filled in from neighbours may be the height of a shoal over a hollow and go on past its edge: under a sea without land it would come out of the water.
+        if (k.body==shoal) for (int c=0;c<S*S;++c) { const auto& t=n.knots[std::size_t(c)]; was[c]=std::min(was[c],float(R-kAwash-planet::length(n.centre+Vec{t.at[0],t.at[1],t.at[2]})-std::max(double(t.morph),0.)-n.raised)); }
         for (int c=0;c<S*S;++c) n.knots[std::size_t(c)].was=was[c];
         n.faded=1; n.lifted=n.raised; hem(n); n.born=then_; born_=now;      // of the last picture was the ground it starts from: the tiles beside it have gone on since then
     }
@@ -1619,7 +1622,7 @@ public:
             if (open) out.sea=true;
             s.u.beds[0]=float(n.beds); s.u.beds[2]=float(n.mire);
             if (picture) { auto& m=const_cast<Node&>(n); const int part=quarter<0 ? 15 : 1<<quarter;
-                if (m.shown!=picture) { m.had=m.shown==before ? m.parts : 0; m.faded=m.fade; m.lifted=m.raised; m.parts=0; const double to=n.draft && !fold && !drafts ? level(n,k,quarter) : 0; m.raised=m.had && n.draft ? m.raised+(to-m.raised)*(1-std::exp((m.put-now)/.3)) : to; m.put=now; m.shown=picture; }
+                if (m.shown!=picture) { m.had=m.shown==before ? m.parts : 0; m.faded=m.fade; m.lifted=m.raised; m.parts=0; const double to=n.draft && !fold && !drafts && k.body!=shoal ? level(n,k,quarter) : 0; m.raised=m.had && n.draft ? m.raised+(to-m.raised)*(1-std::exp((m.put-now)/.3)) : to; m.put=now; m.shown=picture; }
                 m.end=double(s.u.along[3])*f.unit; if (k.level && !fold && before!=~0u && (part & ~m.had)) { arrive(m,k,f.eye,R,pixel,before); s.u.misc[0]=float(young(m)); } m.had|=part; m.parts|=part; const Vec up=planet::normalize(n.centre)*m.raised; const auto lift=f.toSceneAxis(up); for (int i=0;i<3;++i) s.u.offset[i]+=float((i==0 ? lift.x : i==1 ? lift.y : lift.z)/f.unit); m.fade=s.u.misc[0]; }
             out.tiles.push_back(s);
         };
