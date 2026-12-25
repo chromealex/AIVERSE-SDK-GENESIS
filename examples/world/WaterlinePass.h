@@ -54,7 +54,10 @@ void main(){
   float k=smoothstep(-rim*1.5,rim,g); vec3 b=normalize(d-up*k*.55); float cb=dot(b,up);
   if(cb<.004) L=toBed(b,onScreen(b),up,E,0.,1.);
   else {
-    float t=min(deep/cb,400.); vec2 q=seaQ(b*t); float lod=log2(max(t*uB.w*wTurn[3].z,1.)); vec2 n=textureLod(SEA_SLOPE,vec3(seaUv(q,3),3.),lod).xy+textureLod(SEA_SLOPE,vec3(seaUv(q,2),2.),lod).xy;
+    float t=min(deep/cb,400.);
+    // What hangs in the water before its skin (floating leaves, a wall of rock) is in the engine's picture already, as dim as the water makes it.
+    if(lMore.w>.5&&groundFar(seaRows(clamp(vUv,vec2(.002),vec2(.998))),d)<t*1.02+.03) discard;
+    vec2 q=seaQ(b*t); float lod=log2(max(t*uB.w*wTurn[3].z,1.)); vec2 n=textureLod(SEA_SLOPE,vec3(seaUv(q,3),3.),lod).xy+textureLod(SEA_SLOPE,vec3(seaUv(q,2),2.),lod).xy;
     vec3 M=normalize(up-wEast.xyz*n.x-wNorth.xyz*n.y), m=reflect(b,M); if(dot(M,b)<.02) M=normalize(M+b*(.02-dot(M,b))); m=reflect(b,M); m-=up*max(dot(m,up)+.02,0.); m=normalize(m);
     vec3 mirror=toBed(m,onScreen(m),up,E,t,6.);
     // The window of the sky. Slopes too small to see soften its edge: past it the ray along the water is taken, for a part of them.

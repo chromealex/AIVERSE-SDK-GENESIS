@@ -31,13 +31,15 @@ public:
 
     bool init(gfx::Device& dev) override {
         const std::string head=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(2)+kPlaceGlsl+kBlock; vs_=head+kVertex; cast_="#define GENESIS_CAST\n"+vs_; const std::string fs=head+shade_+kFragment; fs_=fs; cutFs_="#define GENESIS_CUT\n"+fs; wideFs_="#define GENESIS_WIDE\n"+fs;
-        const auto make=[&](const std::string& v, const char* p, const char* label, bool blend, bool depth) {
+        const auto make=[&](const std::string& v, const char* p, const char* label, bool blend, bool depth, bool sheet=false) {
             gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=p; s.textureSlots=2+air_.textures; s.uniformSlots=3; s.label=label; const auto h=dev.createShader(s); if (!h.valid()) { error_=std::string(label)+": "+std::string(dev.lastError()); return gfx::PipelineHandle{}; } shaders_.push_back(h);
             gfx::PipelineDesc d; d.shader=h; d.stride=sizeof(flat::Corner); d.attrCount=3; d.indexType=gfx::IndexType::UInt32; d.cull=gfx::CullMode::None; d.label=label; d.attrs[0]={0,gfx::VertexFormat::Float3,0}; d.attrs[1]={1,gfx::VertexFormat::UByte4N,12}; d.attrs[2]={2,gfx::VertexFormat::UByte4N,16};
             if (blend) { d.blend=gfx::BlendMode::Premultiplied; d.depthWrite=false; } if (depth) { d.depthOnly=true; d.depthBiasConstant=1; d.depthBiasSlope=1.5f; }
+            if (sheet) { d.colorFormat=gfx::PixelFormat::RGBA16F; d.colorAttachmentCount=2; d.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; }
             return dev.createPipeline(d); };
         pipe_=make(vs_,fs_.c_str(),"floating plants",false,false); cutPipe_=make(vs_,cutFs_.c_str(),"duckweed",false,false); widePipe_=make(vs_,wideFs_.c_str(),"floating plants, far",true,false); castPipe_=make(cast_,"void main(){}\n","floating plants, shadow",false,true);
-        return pipe_.valid() && cutPipe_.valid() && widePipe_.valid() && castPipe_.valid();
+        sheetPipe_=make("#define GENESIS_SHEET\n"+cast_,"layout(location=0) out vec4 o; layout(location=1) out vec4 oMarks; in vec4 v_sheet; void main(){ o=v_sheet; oMarks=vec4(0.0,0.5,0.0,0.0); }\n","floating plants, depth under water",false,false,true);
+        return pipe_.valid() && cutPipe_.valid() && widePipe_.valid() && castPipe_.valid() && sheetPipe_.valid();
     }
     void wants(std::vector<Want>& out) override { out.insert(out.end(),missing_.begin(),missing_.end()); }
     void give(gfx::Device&, int body, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) override {
@@ -82,6 +84,8 @@ public:
         if (!grown_ && !grow(dev)) { drawn_=cells_=0; many_.assign(bins,0); return; }
         rows_.resize(room*8); for (std::size_t i=0;i<bins;++i) std::copy_n(bins_[i].begin(),many_[i]*8,rows_.begin()+std::ptrdiff_t(first_[i]*8)); dev.updateTexture(list_,0,0,kRow*2,int((all+kRow-1)/kRow),rows_.data(),kRow*32);
     }
+    /// For an eye under water: the sea dims and veils what is in the picture by the depths of this pass, which comes before prepare().
+    void sheet(gfx::Device& dev, const Frame& f, const mat4& clip) override { if (!sunk_ || !sunk_() || !sheetPipe_.valid()) return; prepare(dev,f); if (f.body==body_ && drawn_) { clip_=&clip; draw(dev,f,sheetPipe_,true); clip_=nullptr; } }
     void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_ && !f.column.pages && f.column.still() && f.column.texel<.05) draw(dev,f,castPipe_,true); }
     void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_) draw(dev,f,pipe_,false); }
     void blend(gfx::Device& dev, const Frame& f) override {
@@ -96,10 +100,11 @@ public:
     void rest(gfx::Device& dev, int body) override {
         if (body!=body_) return; map_.clear(); for (auto* b:{&vb_,&ib_}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; } if (list_.valid()) dev.destroyTexture(list_); list_={}; forms_.clear(); drain(rows_); drain(bins_); many_.clear(); first_.clear(); drawn_=cells_=0; grown_=false;
     }
-    void shutdown(gfx::Device& dev) override { rest(dev,body_); for (auto* p:{&pipe_,&cutPipe_,&widePipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto s:shaders_) dev.destroyShader(s); shaders_.clear(); }
+    void shutdown(gfx::Device& dev) override { rest(dev,body_); for (auto* p:{&pipe_,&cutPipe_,&widePipe_,&castPipe_,&sheetPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto s:shaders_) dev.destroyShader(s); shaders_.clear(); }
 
 private:
     static constexpr int kRow=256, kLines=96;
+    const mat4* clip_=nullptr;      // of the pass of depths, while it runs
     struct Form { std::uint32_t first=0, count=0; };
     struct Patch { Vec middle; std::vector<Pad> pads; double seen=0, reach=0; int depth=-1; bool here=false, old=false; };
     struct Beside { Vec at; double reach, top; };
@@ -129,24 +134,27 @@ private:
         gfx::TextureDesc t; t.format=gfx::PixelFormat::RGBA32F; t.filter=gfx::Filter::Nearest; t.width=kRow*2; t.height=kLines; t.label="floating plants, list"; list_=dev.createTexture(t);
         return grown_=vb_.valid() && ib_.valid() && list_.valid();
     }
-    struct Uniforms { float clip[16], misc[4], east[4], top[4], under[4], vein[4], petal[4], foot[4], heart[4]; };
+    struct Uniforms { float clip[16], misc[4], east[4], top[4], under[4], vein[4], petal[4], foot[4], heart[4], more[4]; };
     void begin(gfx::Device& dev, gfx::PipelineHandle p, bool cast) { dev.setPipeline(p); if (!cast) sunFrame_(); air_.bind(dev,2); dev.setTexture(1,list_); dev.setVertexBuffer(vb_); dev.setIndexBuffer(ib_); }
     /// what: 0 a plant, 1 a stalk under water, 2 a cell of far ones.
     void one(gfx::Device& dev, const Frame& f, const flat::Species& s, int what, std::size_t first, const Form& g, std::size_t n) {
-        Uniforms u{}; std::copy(f.sunClip.m,f.sunClip.m+16,u.clip); u.misc[0]=float(first); u.misc[1]=float(1/f.unit); u.misc[2]=float(std::fmod(f.seconds,3600.)); u.misc[3]=float(what); const auto e=f.toSceneAxis(east_); u.east[0]=e.x; u.east[1]=e.y; u.east[2]=e.z; u.east[3]=float(s.wideM);
+        Uniforms u{}; const mat4& c=clip_ ? *clip_ : f.sunClip; std::copy(c.m,c.m+16,u.clip); u.more[0]=sunk_ && sunk_() ? 1.f : 0.f; u.misc[0]=float(first); u.misc[1]=float(1/f.unit); u.misc[2]=float(std::fmod(f.seconds,3600.)); u.misc[3]=float(what); const auto e=f.toSceneAxis(east_); u.east[0]=e.x; u.east[1]=e.y; u.east[2]=e.z; u.east[3]=float(s.wideM);
         const auto put=[](float* to, flat::V3 c, double w) { to[0]=float(c.x); to[1]=float(c.y); to[2]=float(c.z); to[3]=float(w); };
         put(u.top,s.top,s.ribs); put(u.under,s.under,s.role==flat::Role::stand ? 1 : 0); put(u.vein,s.vein,int(s.role)); put(u.petal,s.petal,s.role==flat::Role::stand ? s.standM : 0); put(u.foot,s.foot,far_*.45); put(u.heart,s.heart,s.wideM);
         dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(g.count,g.first,0,std::uint32_t(n));
     }
     void draw(gfx::Device& dev, const Frame& f, gfx::PipelineHandle pipe, bool cast) {
         if (!grown_) return; constexpr std::size_t each=flat::kLevels*2+1; begin(dev,pipe,cast);
-        for (const bool cut:{false,true}) { bool set=!cut; for (std::size_t k=0;k<species_.size();++k) { const auto& s=species_[k]; if ((s.role==flat::Role::carpet)!=cut || (cut && cast)) continue;
-            for (std::size_t l=0;l<each;++l) { const auto n=many_[k*each+l]; const auto& g=forms_[k*each+l]; if (!n || !g.count || (cast && (l==each-1 || l%flat::kLevels==3))) continue; if (!set) { begin(dev,cutPipe_,false); set=true; } one(dev,f,s,l==each-1 ? 1 : 0,first_[k*each+l],g,n); } } }
+        for (const bool cut:{false,true}) { bool set=!cut; for (std::size_t k=0;k<species_.size();++k) { const auto& s=species_[k]; if ((s.role==flat::Role::carpet)!=cut || (cut && cast && !clip_)) continue;
+            for (std::size_t l=0;l<each;++l) { const auto n=many_[k*each+l]; const auto& g=forms_[k*each+l]; if (!n || !g.count || (cast && !clip_ && (l==each-1 || l%flat::kLevels==3))) continue; if (!set && !cast) { begin(dev,cutPipe_,false); set=true; } one(dev,f,s,l==each-1 ? 1 : 0,first_[k*each+l],g,n); } } }
     }
 
-    static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 m_clip; vec4 m_misc,m_east,m_top,m_under,m_vein,m_petal,m_foot,m_heart; };\n";
+    static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 m_clip; vec4 m_misc,m_east,m_top,m_under,m_vein,m_petal,m_foot,m_heart,m_more; };\n";
     static constexpr const char* kVertex=R"(
 uniform highp sampler2D tex1;
+#ifdef GENESIS_SHEET
+out vec4 v_sheet;      // colour and height over the water
+#endif
 layout(location=0) in vec3 a_pos; layout(location=1) in vec4 a_nrm; layout(location=2) in vec4 a_uv;
 #ifndef GENESIS_CAST
 out vec3 v_pos; out vec3 v_nrm; out vec3 v_haze; out vec3 v_left; out vec2 v_uv; out float v_tone; flat out float v_part; flat out vec4 v_own; flat out vec3 v_sun; flat out vec3 v_sky;
@@ -165,13 +173,19 @@ void main(){
     float tall=max(p.y-0.05,0.0); p.xz+=vec2(sin(time*1.7+own)+0.6*sin(time*0.6),cos(time*1.3+own)*0.5)*0.035*tall*tall*(1.0+aFall.x*40.0);
     p.y+=length(A.xyz)*0.0004;      // far off the depth cannot tell a leaf from the water it lies on
   }
+  if(m_more.x>0.5) p.y-=0.04+min(length(A.xyz)*0.01,0.25);      // seen from below the leaves hang under the ripples, or the skin of the water hides them
   vec3 at=A.xyz+E*p.x+N*p.z+up*p.y;
 #ifdef GENESIS_CAST
+#ifdef GENESIS_SHEET
+  v_sheet=vec4(m_misc.w>0.5?vec3(0.07,0.06,0.03):m_under.rgb,min(p.y,-0.03)); gl_Position=m_clip*vec4(place(at*m_misc.y),1.0);
+#else
   gl_Position=m_clip*vec4(at*m_misc.y,1.0);
+#endif
 #else
   v_pos=at; v_nrm=normalize(E*m.x+N*m.z+up*m.y); v_part=floor(a_nrm.w*255.0+0.5); v_uv=vec2(s8(a_uv.x),s8(a_uv.y)); v_tone=a_uv.z; v_own=vec4(own,size,B.z,B.w);
   float r=length(at+aEye.xyz), mu=dot(up,aTo.xyz); airThrough(normalize(at),length(at),v_haze,v_left); v_sun=airSunAt(max(r,aSize.x),mu)*0.31830989; v_sky=airSky(mu)*0.31830989;
   v_pos=at*m_misc.y; gl_Position=u_viewProj*vec4(place(v_pos),1.0);
+  if(m_more.x>0.5){ vec4 q=u_viewProj*vec4(place(v_pos*0.5),1.0); gl_Position.z=q.z/max(q.w,1e-6)*gl_Position.w; }      // and before it by half of the way: near the eye the skin is drawn nearer than it is, and its waves reach lower than any leaf
 #endif
 }
 )";
@@ -229,7 +243,7 @@ void main(){
 )";
     std::function<int(int,Vec,bool)> depth_; std::function<bool()> sunk_; Grass::Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, cast_, fs_, cutFs_, wideFs_, error_;
     std::vector<flat::Species> species_; std::vector<Form> forms_; Form square_; std::unordered_map<std::uint64_t,Patch> map_; std::vector<Want> missing_; std::vector<Beside> beside_; std::vector<std::vector<float>> bins_; std::vector<float> rows_; std::vector<std::size_t> first_, many_;
-    gfx::BufferHandle vb_, ib_; gfx::TextureHandle list_; gfx::PipelineHandle pipe_, cutPipe_, widePipe_, castPipe_; std::vector<gfx::ShaderHandle> shaders_;
+    gfx::BufferHandle vb_, ib_; gfx::TextureHandle list_; gfx::PipelineHandle pipe_, cutPipe_, widePipe_, castPipe_, sheetPipe_; std::vector<gfx::ShaderHandle> shaders_;
     Vec east_{1,0,0}; int body_=-1; bool grown_=false; std::size_t drawn_=0, cells_=0; double now_=0, last_=-1e9, most_=7e5, triangles_=0; float far_=110, wide_=900, near_=1, thin_=1;
 };
 
