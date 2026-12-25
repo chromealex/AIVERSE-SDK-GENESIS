@@ -103,6 +103,22 @@ int main() {
             check(g.trees.size()>50 && low>level+kAshore-.01,"a tree stands in the water",low-level);
         }
     }
+    {   // open land of an invented world (Wood::scrub): never a wood and never bare, near and far; nothing on ice, on melt or on a cliff
+        struct Plain final : Ball { Cover all{}; void fill(const Tile& t, int n, double* h, Cover* c) const override { Ball::fill(t,n,h,nullptr); if (c) std::fill(c,c+(n+3)*(n+3),all); } };
+        Plain plain; Wood open=wood; open.scrub=.9; plain.own=open; std::size_t full=0; for (const Tree& t:plant(ball,middle,wood,true).trees) full+=t.age>=0;
+        const Tile wide{4,level-kStandFar,(1<<(level-kStandFar))/2+3,(1<<(level-kStandFar))/3}; const double forest=double(stands(ball,wide,wood,level).trees.size());
+        const auto count=[&](Cover c, const Wood& w, bool close, bool low=true) { plain.all=c; double n=0; for (const Tree& t:plant(plain,middle,w,close).trees) n+=low || t.age>=0; return n/double(full); };
+        Cover soil{}, grass{}, ice{}, lava{}; soil.soil=grass.grass=ice.ice=255; lava.soil=lava.lava=255;
+        for (const Cover& c:{soil,grass}) {
+            const double trees=count(c,open,true,false), low=count(c,open,true)-trees; check(trees>.01 && trees<.2,"lone trees on open land, not a wood",trees); check(low>.3,"low plants on open land",low);
+            plain.all=c; const double groups=double(stands(plain,wide,open,level).trees.size())/forest; check(groups>.02 && groups<.6,"groups of trees on the open land of the distance",groups);
+            check(count(c,wood,true)==0,"no plants on open land without scrub");
+        }
+        check(count(ice,open,true)==0,"nothing grows on ice"); check(count(lava,open,true)==0,"nothing grows on melt");
+        const std::vector<double> flat(19*19,0.); std::vector<double> steep(19*19); const Tile at{4,level,middle.x*4,middle.y*4}; const double step=at.side(ball.radius())/16; for (std::size_t i=0;i<steep.size();++i) steep[i]=double(i%19)*step*2; const std::vector<Cover> earth(19*19,soil);
+        double cliff=0, level0=0; for (const double v:sparse(open,at,ball.radius(),16,steep,earth)) cliff=std::max(cliff,v); for (const double v:sparse(open,at,ball.radius(),16,flat,earth)) level0=std::max(level0,v);
+        check(cliff==0 && level0>.1,"nothing on a cliff of sixty degrees",cliff);
+    }
     ball.trees=0; check(plant(ball,middle,wood,true).trees.empty(),"no trees where the density is nought");
 
     std::printf("%zu trees, %.2f of the hoped, nearest %.1f m\n",all.size(),double(grown)/hoped,nearest);

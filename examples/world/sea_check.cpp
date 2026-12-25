@@ -5,6 +5,7 @@
 #include "Murk.h"
 #include "SeaLife.h"
 #include "Silt.h"
+#include "Surf.h"
 #include "VentGrow.h"
 #include "VentLife.h"
 #include <string>
@@ -222,6 +223,9 @@ void skin() {
         w={}; turns=0; was=false; for (int k=0;k<int(50*rate);++k) { const double t=k*dt, h=t<20 ? 2.5*std::max(.6,tall*1.5) : 0, a=2.5*std::max(.6,tall*1.5), at=t<20 ? h : t<30 ? a-(t-20)*a*.2 : t<40 ? -a+(t-30)*a*.2 : a; w.step(at,sea(t-dt),-20,level,dt); turns+=w.under()!=was; was=w.under(); if (t>20) wrong+=(w.eye()<sea(t))!=w.under(); }
         check(turns==2,name+": down and up again, times the picture changes sides"+std::string(": ")+std::to_string(turns)); check(wrong==0,name+": pictures in which scene and sea disagree"+std::string(": ")+std::to_string(wrong));
     }
+    // Out of the air into a crest: over it from the first picture on. And the engine's sea, that takes the water to stand lower or higher than it does, agrees on the side.
+    { Waterline c; int wet=0; for (int k=0;k<60;++k) { c.step(.05,.12+.05*std::sin(k*.1),-.5,level,1/30.,false,-.11); wet+=c.under() || c.eye()<=c.water(); } check(wet==0,"who comes from the air under a crest is not in the water: "+std::to_string(wet)); }
+    for (const double apart:{-.12,.06}) for (const double h:{.02,-.25}) { Waterline c; for (int k=0;k<90;++k) c.step(h,.1,-.5,level,1/30.,false,apart); check(c.under()==(h<0) && (c.eye()<.1+apart)==c.under(),"the engine's sea sees the eye on the same side, "+std::to_string(apart)+" m apart, hand at "+std::to_string(h)); }
     Waterline w; const auto at=[&](double h, Waterline::Sides g) { w={}; for (int k=0;k<90;++k) w.step(h,0,-5,g,1/60.); return w.plane(); };
     auto p=at(0,level); check(std::fabs(p.x+p.z*.5)<1e-6 && w.split(),std::string("an eye in the surface has the line through the middle of the picture")+std::string(": ")+std::to_string(p.x+p.z*.5));
     at(.05,{0,.05,-.9}); check(w.under(),std::string("who looks down has the glass in the water before the eye")+std::string(": ")+std::to_string(w.over())); at(-.05,{0,.05,.9}); check(!w.under(),std::string("who looks up has it in the air")+std::string(": ")+std::to_string(w.over()));
@@ -233,4 +237,12 @@ void murk() {
     double was=2; bool falls=true; for (double s=.2;s<42;s+=.2) { const double d=Murk{s,.8,.2,0}.dense(); falls&=d<=was && d>=0 && d<=1; was=d; } check(falls && Murk{.8,1,0,0}.dense()>.9 && Murk{8,1,0,0}.dense()>.1,"the farther one sees the less floats");
 }
 
-int main() { springs(); skin(); murk(); flight(); school(); levels(); clouds(); arrivals(8,27,false); arrivals(40,26,false); arrivals(600,24,true); arrivals(3000,20,true); return failed ? 1 : 0; }
+/// The fronts of the surf on a level shoal (Surf.h): the eye floats over them, so they come as smoothly as the waves do and no higher than the water allows.
+void surf() {
+    Surf s; const Vec eye=genesis::planet::normalize({.2,.978,.05})*8e6; double low=1e9, high=-1e9, step=0, was=0;
+    for (int k=0;k<60*90;++k) { s.settle(eye,300+k/60.); const double h=s.height(eye,.5,1,12.8); low=std::min(low,h); high=std::max(high,h); if (k) step=std::max(step,std::fabs(h-was)); was=h; }
+    check(high>.1 && high<.35,"a front over half a metre of water goes a hand or two over it: "+std::to_string(high)); check(low>-.1,"and leaves no pit: "+std::to_string(low));
+    check(step<.02,"it comes without a jump: "+std::to_string(step)); check(s.height(eye,20,1,12.8)==0 && s.height(eye,.5,0,12.8)==0,"there is none over the deep, nor where no waves come");
+}
+
+int main() { springs(); skin(); surf(); murk(); flight(); school(); levels(); clouds(); arrivals(8,27,false); arrivals(40,26,false); arrivals(600,24,true); arrivals(3000,20,true); return failed ? 1 : 0; }
