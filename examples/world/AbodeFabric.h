@@ -24,11 +24,9 @@ inline fabric::Place place(const planet::Json& j, const nation::History& h, std:
     const auto stock=[&](const auto& q) { const auto& k=h.sites[std::size_t(q.site)].stock; return fabric::Stock{k.wood,k.stone,k.clay,k.ore,k.fuel,k.ice}; }; const auto& own=h.lives[life]; const auto here=stock(own); auto far=here; for (const auto& q:h.lives) if (q.founded<=year) { const auto k=stock(q); far={std::max(far.wood,k.wood),std::max(far.stone,k.stone),std::max(far.clay,k.clay),std::max(far.ore,k.ore),std::max(far.fuel,k.fuel),std::max(far.ice,k.ice)}; }
     const double t=h.sites[std::size_t(own.site)].warm; return place(j,here,far,t+8,t-10,own.id);
 }
-/// The metals of the planet of that nation (src/Metals.h), from the same numbers its craft was worked out of.
-inline aiverse::genesis::metals::World metalsOf(const nation::History& h) { const auto& g=h.work.ground; aiverse::genesis::metals::World w; w.seed=h.seed; w.gravityG=g.gravityG; w.radiusM=g.radius; w.ageGyr=g.ageGyr; w.iron=g.iron; w.rust=g.rust; w.heat=g.heat; w.rainMm=g.rainMm; w.warmC=g.warmC; w.seaShare=g.sea; w.oxygenPa=g.oxygenPa; w.flux=g.flux; const auto* m=h.work.find("mirror"); w.fuel=std::max(g.tame ? g.fuel : 0.,m ? m->worth : 0.); return w; }
 /// What the hands of that people can do in every age: heats and stuffs from Craftwork.h, metals from what lies there, how deep and how thin.
 inline void hands(Land& l, const nation::History& h) {
-    using aiverse::genesis::metals::Metal; const auto all=aiverse::genesis::metals::lode(metalsOf(h)); for (int e=0;e<10;++e) {
+    using aiverse::genesis::metals::Metal; const auto& all=h.work.metal; for (int e=0;e<10;++e) {
         const auto age=nation::Era(e); const double hot=nation::means(h.work,age).smeltK; const auto have=[&](Metal m) { return all[std::size_t(m)].lies && hot>=aiverse::genesis::metals::kKnown[std::size_t(m)].heatK; }; auto& c=l.can[e];
         c.told=true; c.heat=hot>=1200; c.melt=h.work.has("cast",age) || hot>=1600; c.glass=h.work.has("glass",age); c.film=h.work.has("film",age); c.carbon=h.work.has("carbon",age); c.copper=e>=2 && have(Metal::Copper); c.cobalt=e>=3 && have(Metal::Cobalt); c.manganese=all[std::size_t(Metal::Manganese)].lies;
         c.frame=aiverse::genesis::metals::frame(all,hot,e>=4); c.metal=c.frame!=Metal::count; if (c.metal) c.price=all[std::size_t(c.frame)].work; }
