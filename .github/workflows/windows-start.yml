@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { path: tools, sparse-checkout: tools/bench }
       - uses: actions/checkout@v4
-        with: { path: site, ref: "${{ inputs.site || 'gh-pages' }}" }
+        with: { path: site, repository: "${{ inputs.site && github.repository || 'chromealex/nemi.space' }}", ref: "${{ inputs.site || 'gh-pages' }}" }
       - run: npm install --no-save playwright
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
       - name: Open the site
