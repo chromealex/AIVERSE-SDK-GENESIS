@@ -81,6 +81,7 @@
 #include "Refuge.h"
 #include "Smokes.h"
 #include "Eruptions.h"
+#include "Melts.h"
 #include "Plumes.h"
 #include "Pulse.h"
 #include "Undersea.h"
@@ -172,7 +173,7 @@ class World {
     render::Prisma prisma;
     Ground ground;
     Heaven heaven;
-    struct Extra { double dim=1e-3; float glows=0; bool mat=false, cinema=false;      // dim: light on a planet without a star against a star's; not zero, own light is counted beside it
+    struct Extra { double dim=1e-3; float glows=0; bool mat=false, cinema=false, melt=false;      // dim: light on a planet without a star against a star's; not zero, own light is counted beside it
         bool bygone=false;                          // the ground of another age
         std::vector<float> shades; AirModel model; double mieFar=0; int haze=0, smoke=0; std::optional<float3> soil; std::optional<ForestPlan> wood; CloudSky clouds; std::optional<planet::Showers> showers; std::unique_ptr<CloudAir> sheets; double knee=0, veil=1, uneven=1.03, gravity=9.81, g=9.81, pressure=101325, day=24; double last=0, close=0, low=0, land=0; bool behind=false, airy=false, cloudy=false, globe=false, pictured=false, mapped=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo, finer; int photoWide=0; std::unique_ptr<Bc7> packing; std::string id, life; double coldC=-19, middleC=15, hotC=36, rain=0; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
     CloudAir vacuum;                            // the same sheets for all bodies without air
@@ -216,8 +217,8 @@ class World {
         if (!dev->beginRenderTargets(p)) return;
         const Patient patient(frames>20);      // drawn anew in every picture: a program that is not built yet is missing for a moment instead of holding it
         const mat4 clip=camera.proj(float(w)/h,dev->info().clipDepthZeroToOne)*camera.view();
-        // Only water, clouds and what grows out of them read it: where there are none in the picture it stays clear.
-        const bool read=submerged || std::any_of(bodies.begin(),bodies.end(),[&](int i) { const auto k=std::size_t(i); return (extra[k].sea || extra[k].cloudy) && extra[k].seen && views[k].frame.pixels>6; });
+        // Only water, clouds, lava and what grows out of them read it: where there are none in the picture it stays clear.
+        const bool read=submerged || std::any_of(bodies.begin(),bodies.end(),[&](int i) { const auto k=std::size_t(i); return (extra[k].sea || extra[k].cloudy || extra[k].melt || (eruptions && eruptions->host()==i && eruptions->shown()>=0)) && extra[k].seen && views[k].frame.pixels>6; });
         if (read) for (int i:bodies) if (!views[std::size_t(i)].tiles.empty()) {
             const auto& f=views[std::size_t(i)].frame; const bool few=lean && !submerged && !(sea && seaOf==i && !sea->dry) && !(cities && cities->taken(planet::normalize(f.eye)));
             ground.sheet(*dev,views[std::size_t(i)],clip,submerged && i==dive.body(),few,!submerged && !extra[std::size_t(i)].sea && !(cities && cities->taken(planet::normalize(f.eye))));
@@ -289,7 +290,7 @@ class World {
     const Visit* craftAt(int i) const { return i>=kCrafts && std::size_t(i-kCrafts)<visits.size() ? &visits[std::size_t(i-kCrafts)] : nullptr; }
 public:
     Cities* cities=nullptr;
-    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Eruptions* eruptions=nullptr; Surge* surge=nullptr; RidgerLayer* ridger=nullptr; SandWormLayer* sandworm=nullptr; Skytown* skytown=nullptr; Station* station=nullptr; Camp* camp=nullptr; Pillar* pillar=nullptr; Spires* spires=nullptr; Daybreak* daybreak=nullptr; Refuge* refuge=nullptr; Isles* isles=nullptr; OrtheaBall* tides=nullptr;
+    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Eruptions* eruptions=nullptr; Melts* melts=nullptr; Surge* surge=nullptr; RidgerLayer* ridger=nullptr; SandWormLayer* sandworm=nullptr; Skytown* skytown=nullptr; Station* station=nullptr; Camp* camp=nullptr; Pillar* pillar=nullptr; Spires* spires=nullptr; Daybreak* daybreak=nullptr; Refuge* refuge=nullptr; Isles* isles=nullptr; OrtheaBall* tides=nullptr;
     Settlement* settlement=nullptr;
     Traffic* traffic=nullptr; double wall=0;       // wall: Unix seconds of this frame, for what flies now
     /// A craft of the cards, or an airliner: "flight-" and its address in six hexadecimal digits; or a train: "train-" and its number in eight.
@@ -665,7 +666,7 @@ public:
             if (q.has("quasar")) { const auto& c=q["quasar"]; QuasarLook l; l.watts=q["watts"].toDouble(); if (c.has("jet")) { const auto& t=c["jet"]; l.jetTurn=t["turn"].toDouble(); l.jetTilt=t["tilt"].toDouble(8); l.jetFrom=t["fromKpc"].toDouble(); l.jetTo=t["toKpc"].toDouble(); for (const auto& k:t["knotsKpc"].items()) l.knots.push_back(k.toDouble()); } glow.quasar(int(space.bodies.size()),l); }
             space.bodies.push_back(b);
             Extra e; e.id=b.id; e.coldC=q["coldC"].toDouble(-19); e.middleC=q["middleC"].toDouble(15); e.hotC=q["hotC"].toDouble(36); e.rain=q["rain"].toDouble(); e.locked=q["locked"].boolean();
-            e.globe=b.look==Body::Globe || b.look==Body::Rock; e.uneven=b.look==Body::Rock ? 2.2 : b.look==Body::Star ? 1.5 : 1.03; e.sea=q["sea"].boolean(); e.knee=q["shallow"].toDouble(); if (e.knee>0) ground.shoal=int(space.bodies.size())-1; e.veil=q["veil"].toDouble(1); e.mat=q["mat"].boolean(); e.glows=float(q["glow"].toDouble(0)); e.cinema=q["cinema"].boolean(); e.pictured=q["photo"].boolean(); e.mapped=q["mapped"].boolean(); e.skin.gain=float(q["gain"].toDouble(1));
+            e.globe=b.look==Body::Globe || b.look==Body::Rock; e.uneven=b.look==Body::Rock ? 2.2 : b.look==Body::Star ? 1.5 : 1.03; e.sea=q["sea"].boolean(); e.knee=q["shallow"].toDouble(); if (e.knee>0) ground.shoal=int(space.bodies.size())-1; e.veil=q["veil"].toDouble(1); e.mat=q["mat"].boolean(); e.melt=q["melt"].boolean(); e.glows=float(q["glow"].toDouble(0)); e.cinema=q["cinema"].boolean(); e.pictured=q["photo"].boolean(); e.mapped=q["mapped"].boolean(); e.skin.gain=float(q["gain"].toDouble(1));
             if (plumes) { plumes->add(int(space.bodies.size())-1,b.id); if (plumes->has(int(space.bodies.size())-1)) e.uneven=Plumes::reach(b.id); }     // they stand out far beyond the ball
             if (q.has("air")) air(e,q["air"]);
             e.dim=q["dim"].toDouble(1e-3);
@@ -694,7 +695,7 @@ public:
             }
             if (q.has("camp")) {      // people live there, in one place (Camp.h)
                 if (!camp) { auto l=std::make_unique<Camp>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; }); if (camp=l.get(); !add(std::move(l))) camp=nullptr; }
-                const auto& c=q["camp"]; CampSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.turn=c["turn"].toDouble(); if (q.has("soil")) { const auto s=vec(q["soil"]); w.soil[0]=float(s.x); w.soil[1]=float(s.y); w.soil[2]=float(s.z); } if (camp) camp->set(int(space.bodies.size())-1,b.radius,w);
+                const auto& c=q["camp"]; CampSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.turn=c["turn"].toDouble(); w.smelter=c.has("yard"); w.glow=w.smelter ? 3.f : 0.f; if (q.has("soil")) { const auto s=vec(q["soil"]); w.soil[0]=float(s.x); w.soil[1]=float(s.y); w.soil[2]=float(s.z); } if (camp) camp->set(int(space.bodies.size())-1,b.radius,w);
             }
             if (q.has("basin")) {      // our town in a bowl among rocks (ShellTown.h, planet/Basin.h): [latitude, longitude, turn, seed]
                 if (!settlement) { auto l=std::make_unique<Settlement>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; },lean,true); if (settlement=l.get(); !add(std::move(l))) settlement=nullptr; }
@@ -929,6 +930,8 @@ public:
         // Steam, a jet of water and the trail of a meteor, after the clouds: the trail hangs far over them.
         auto smoke=std::make_unique<Smokes>([this](int body, Vec dir) { double h=0; return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h) ? h : NAN; },
             [this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (smokes=smoke.get(); !add(std::move(smoke))) smokes=nullptr;
+        // Rivers and seas of molten rock, under the volcanoes that stand among them.
+        auto molten=std::make_unique<Melts>([this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i) { return i>=0 && extra[std::size_t(i)].melt; },lean); if (melts=molten.get(); !add(std::move(molten))) melts=nullptr;
         // Volcanoes at work on land: lava, fountains, smoke, and their glow on the night side.
         auto lava=std::make_unique<Eruptions>([this](int body, Vec dir) { const double R=space.bodies[std::size_t(body)].radius; double h=0; const auto& w=views[std::size_t(body)]; if (Ground::Floor{&w,w.frame.eye,w.frame.unit,ground.stride}.height(dir,R,h)) return h; return ground.height(body,dir,R,h) ? h : NAN; },
             [this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i) { const auto& b=space.bodies[std::size_t(i)]; return b.look==Body::Globe && b.id!="moon"; },lean);

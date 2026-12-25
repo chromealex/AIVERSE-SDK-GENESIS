@@ -5,6 +5,8 @@
 //              yellow where they leave the vent, red, then black with glowing cracks; what stands near takes its light. The look is Lava.h
 //   fountain   some thousand clots that fly as thrown: speed from the height, gravity of the planet, cooling on the way
 //   plume      steam and ash, the recorded gas of Gas.h marched by Volume.h, lit from below by the melt
+//   lightning  in smoke that is nearly all ash: grains that rub and break charge each other, as over Sakurajima and Eyjafjallajokull. Bolts of some
+//              hundred metres in the lower half of the column, and the smoke round them lit from inside
 //   glow       every other volcano of the planet as a point of light, seen from orbit on the night side; brighter than it would be, as town lights are
 //
 // Only the nearest volcano is drawn whole. The worker's rule is planet::growFires().
@@ -36,6 +38,8 @@ public:
     /// The place whose card is open: what is shown only as it was, is there while it is.
     void choose(std::string_view id) { chosen_=-1; for (std::size_t i=0;i<std::size(planet::kEarthFires);++i) if (planet::kEarthFires[i].id==id) chosen_=int(i); }
     const std::string& error() const { return error_; }
+    /// For stills: lightning stands in the smoke, struck so many seconds ago; below 0: as it comes.
+    void strike(double ago) { struck_=ago; }
     /// What the layer shows whole now, -1: nothing.
     int shown() const { return on_ ? at_ : -1; }
     /// What the camera stands on over the ground at `ground` metres: the skin of the near lake of lava, not its bed.
@@ -55,7 +59,7 @@ public:
         ok_=noise_.init(dev,64) && march_.init(dev,hooks,2+CloudAir::kTextures,true) &&
             lava_.init(dev,"lava on the ground",{lava,3+CloudAir::kTextures,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true,false,true}) &&
             place_.init(dev,"smoke of a volcano",{std::string(kPlaceGlsl)+kPutBlock+kLensGlsl+VolumePass::kAtGlsl+air+kPut,3+CloudAir::kTextures,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true}) &&
-            pipe(clots_,head+heat+kClotAt,head+kLensGlsl+kClot,1,gfx::BlendMode::Premultiplied,true,"fountain of lava") && pipe(glow_,head+kGlowBlock+kLensGlsl+kGlowAt,kGlow,1,gfx::BlendMode::Premultiplied,false,"glow of volcanoes");
+            pipe(clots_,head+heat+kClotAt,head+kLensGlsl+kClot,1,gfx::BlendMode::Premultiplied,true,"fountain of lava") && pipe(bolt_,head+kBoltBlock+kLensGlsl+kBoltAt,head+kLensGlsl+kBolt,1,gfx::BlendMode::Premultiplied,true,"lightning in smoke") && pipe(glow_,head+kGlowBlock+kLensGlsl+kGlowAt,kGlow,1,gfx::BlendMode::Premultiplied,false,"glow of volcanoes");
         if (!ok_ && error_.empty()) error_="eruptions: "+noise_.error()+march_.error()+place_.error()+lava_.error();
         return ok_;
     }
@@ -96,7 +100,7 @@ public:
         v.east=pack(s.east,q.wide); v.north=pack(s.north,q.plume); v.up=pack(s.up,5+q.plume*.004); v.sun=pack(planet::normalize(f.toBodyAxis(f.sun)),.38+.3*(q.seed%7)/7.); v.eye=pack(f.eye,q.ash); v.heat={q.lake>0 ? q.lake : 6.f,q.fountain,q.beat,u.burn.w};
         VolumePass::Shot shot; shot.lens=l; shot.move=fresh_ ? Vec{} : f.eye-was_; shot.reset=fresh_; const double small=phone_ ? 3 : 2; shot.width=std::max(2,int(f.width/small)); shot.height=std::max(2,int(f.height/small)); shot.steps=phone_ ? 30 : 64;
         for (int i=instant_ ? 12 : 1;i>0;--i) { smoky_=march_.draw(dev,noise_,shot,[&] { dev.setTexture(1,f.groundDepth); dev.setTexture(2,tape_.texture()); air->bind(dev,3); dev.setUniforms(1,&v,sizeof v); }); shot.move={}; shot.reset=false; }
-        was_=f.eye; fresh_=false;
+        was_=f.eye; fresh_=false; charge(q,v,f.seconds);
     }
     void blend(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || !ok_) return; const Air* air=air_(body_); if (!air || !air->sheets) return;
@@ -108,14 +112,16 @@ public:
         glows(dev,f);
         if (on_ && smoky_) {
             const Lens l=Lens::of(f); const auto turned=[&](Vec v) { const auto q=f.toSceneAxis(v); return float4{q.x,q.y,q.z,0}; };
-            struct { float lens[4]; float4 x, y, z; float clip[4]; } v{}; std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=turned(l.x); v.y=turned(l.y); v.z=turned(l.z);
+            struct { float lens[4]; float4 x, y, z; float clip[4]; float4 lit, shine; } v{}; std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=turned(l.x); v.y=turned(l.y); v.z=turned(l.z);
+            if (flash_.w>0) { const auto axis=[](const float4& a,const float4& b,const float4& c,float x,float y,float z) { return float4{a.x*x+b.x*y+c.x*z,a.y*x+b.y*y+c.y*z,a.z*x+b.z*y+c.z*z,0}; }; v.lit=axis(u_.east,u_.north,u_.up,flash_.x-charge_.at.x,flash_.y-charge_.at.y,flash_.z-charge_.at.z); v.lit.w=charge_.bolt.y*.8f; v.shine={flash_.w,0,0,0}; }
             place_.use(dev); dev.setTexture(0,march_.color()); dev.setTexture(1,march_.far()); dev.setTexture(2,f.groundDepth); air->bind(dev,3); dev.setUniforms(0,&v,sizeof v); dev.draw(3);
+            if (flash_.w>0) { dev.setPipeline(bolt_); dev.setUniforms(0,&u_,sizeof u_); dev.setUniforms(1,&charge_,sizeof charge_); dev.draw(kBoltParts*6); }
         }
     }
     int host() const override { return body_; }
     void rest(gfx::Device& dev, int body) override { if (mapOf_.first==body) { drop(dev,map_); mapOf_={-1,-1}; } if (body_==body) { body_=-1; at_=-1; on_=smoky_=false; } }
     void shutdown(gfx::Device& dev) override {
-        noise_.shutdown(dev); tape_.shutdown(dev); march_.shutdown(dev); place_.shutdown(dev); lava_.shutdown(dev); drop(dev,map_); mapOf_={-1,-1}; for (auto* p:{&clots_,&glow_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto s:shaders_) dev.destroyShader(s); shaders_.clear(); ok_=on_=smoky_=false;
+        noise_.shutdown(dev); tape_.shutdown(dev); march_.shutdown(dev); place_.shutdown(dev); lava_.shutdown(dev); drop(dev,map_); mapOf_={-1,-1}; for (auto* p:{&clots_,&glow_,&bolt_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto s:shaders_) dev.destroyShader(s); shaders_.clear(); ok_=on_=smoky_=false;
     }
     /// Gravity of the body under the eye, m/s2; the fountains fall by it.
     std::function<double(int)> pull;
@@ -126,11 +132,26 @@ private:
     struct Host { std::vector<planet::Fire> fires; bool asked=false; planet::Tile part{0,0,0,0}; };
     void join(int body, const std::uint8_t* bytes, std::size_t size) { auto& to=hosts_[body].fires; for (std::size_t i=0;i+sizeof(planet::Fire)<=size;i+=sizeof(planet::Fire)) { planet::Fire f; std::memcpy(&f,bytes+i,sizeof f); if (std::none_of(to.begin(),to.end(),[&](const auto& q) { return q.square==f.square; })) to.push_back(f); } }
     struct Block { float lens[4]; float4 x, y, z; float clip[4]; float4 east, north, up, eye, fine, map, vent, burn, sun, more; };
+    /// at: the eye from the mouth, as in SmokeBlock; bolt: how high its middle hangs, half its length, luck, light 0..1; side: of its middle from the mouth, and its lean.
+    struct Charge { float4 at, bolt, side; };
     struct SmokeBlock { float4 at, east, north, up, sun, eye, heat; };
     double gravity(double) const { return pull ? std::max(pull(body_),.3) : 9.8; }
     Height height_; std::function<const Air*(int)> air_; std::function<bool(int)> land_; bool phone_, instant_=false, ok_=false, on_=false, smoky_=false, fresh_=true;
     std::map<int,Host> hosts_; int earth_=-2, body_=-1, of_=-1, at_=-1, chosen_=-1; double radius_=1, away_=0, level_=0; std::pair<int,int> mapOf_{-1,-1}; planet::FireMap frame_; gfx::TextureHandle map_;
-    Noise noise_; GasTape tape_; VolumePass march_; Program place_, lava_; gfx::PipelineHandle clots_, glow_; std::vector<gfx::ShaderHandle> shaders_; Block u_{}; Vec was_{}; planet::Tile part_{0,0,0,0}; std::string error_;
+    Noise noise_; GasTape tape_; VolumePass march_; Program place_, lava_; gfx::PipelineHandle clots_, glow_, bolt_; std::vector<gfx::ShaderHandle> shaders_; Block u_{}; Vec was_{}; planet::Tile part_{0,0,0,0}; std::string error_;
+    Charge charge_{}; float4 flash_{0,0,0,0}; double struck_=-1;
+
+    /// Lightning is a matter of the clock alone: every kTurn seconds holds one stroke or none, of three flashes in a third of a second.
+    void charge(const planet::Fire& q, const SmokeBlock& v, double seconds) {
+        constexpr double kTurn=1.7; flash_={0,0,0,0}; const double strong=std::clamp((q.ash-.76)/.12,0.,1.); if (strong<=0) return;
+        const double turn=std::floor(seconds/kTurn); std::uint32_t r=std::uint32_t(std::int64_t(turn))*2654435761u^q.seed*0x9E3779B1u; r^=r>>15; r*=0x85EBCA77u; r^=r>>13; const auto roll=[&] { return planet::fires::dice(r)/65535.; };
+        const double come=roll(), when=roll()*(kTurn-.5), ago=struck_>=0 ? struck_ : seconds-turn*kTurn-when; if (struck_<0 && (come>strong*.6 || ago<0 || ago>.45)) return;
+        double light=0; for (double t:{0.,.09+.05*roll(),.21+.06*roll()}) if (ago>=t) light+=std::exp(-(ago-t)/.035); light=std::min(light,1.); if (light<.01) return;
+        // On the side of the column that is seen: a bolt deep inside is only a glow.
+        const double H=q.plume, z=H*(.10+.38*roll()), W=q.wide+.17*z, h=std::pow(z/H,1.4)*v.sun.w*H, look=std::atan2(v.at.y-h*.45,v.at.x-h)+(roll()-.5)*1.5, off=W*(.75+.35*roll());
+        charge_.at=v.at; charge_.side={float(h+std::cos(look)*off),float(h*.45+std::sin(look)*off),float((roll()-.5)*2.2),0}; charge_.bolt={float(z),float(std::clamp(W*(.8+.9*roll()),60.,900.)),float(r%977u),float(light)};
+        flash_={charge_.side.x,charge_.side.y,float(z),float(light)};
+    }
 
     /// Points of light: those that are up to the horizon and on the dark side; the near one as a halo in the air over its crater.
     void glows(gfx::Device& dev, const Frame& f) {
@@ -223,6 +244,24 @@ void main(){ int i=gl_VertexID/6, k=gl_VertexID%6; uint id=uint(i); vQ=vec2(k==1
 in vec2 vQ; in vec3 vC; in float vT, vA; layout(location=0) out vec4 o;
 void main(){ float y=max(abs(vQ.y)-(vA-1.),0.), r=vQ.x*vQ.x+y*y; if(r>1.||vA<=0.) discard; float m=smoothstep(1.,.35,r); vec3 c=vC*m*fMore.w; float peak=max(c.r,1e-5); gl_FragDepth=lensDepth(vT,1.); o=vec4(rtsEncodeScene(c),min(peak*.35,.6)); }
 )";
+    static constexpr int kBoltPoints=24, kBoltArms=4, kBoltParts=kBoltPoints*(kBoltArms+1);
+    static constexpr const char* kBoltBlock="layout(std140) uniform U1 { vec4 bAt,bBolt,bSide; };\n";
+    // One trunk and four arms of twenty-four pieces, each a ribbon that faces the eye: a bright thread in a wide faint sheath.
+    static constexpr const char* kBoltAt=R"(
+out float vX, vC, vT, vW;
+uint hs(uint a,uint b){ uint h=a*0x9E3779B1u^b*0x85EBCA77u; h^=h>>15; h*=0xC2B2AE3Du; h^=h>>13; return h*0x27D4EB2Fu^(h>>16); }
+float rnd(float a,float b){ return float(hs(uint(a),uint(b)+uint(bBolt.z)*977u)>>8)/16777216.-.5; }
+float bend(float k,float s){ float v=0., a=1.; for(float f=3.;f<40.;f*=2.2){ float x=k*f, i=floor(x), t=x-i; v+=a*mix(rnd(i,s+f),rnd(i+1.,s+f),t); a*=.55; } return v; }
+vec3 trunk(float k){ float L=bBolt.y; vec3 way=normalize(vec3(-bSide.y*bSide.z,bSide.x*bSide.z,length(bSide.xy)+1.)); return vec3(bSide.xy,bBolt.x)+way*L*(k*2.-1.)+vec3(bend(k,11.),bend(k,23.),bend(k,37.)*.4)*L*.34; }
+vec3 place(int arm,float k){ if(arm==0) return trunk(k); float a=float(arm), k0=.18+.17*a+.1*rnd(a,71.); vec3 way=normalize(vec3(rnd(a,72.),rnd(a,73.),rnd(a,74.)*.8+.15)*2.); float L=bBolt.y*(.35+.5*abs(rnd(a,75.))); return trunk(k0)+way*L*k+vec3(bend(k,a*50.+1.),bend(k,a*50.+2.),bend(k,a*50.+3.))*L*.30*min(k*6.,1.); }
+void main(){ int i=gl_VertexID/6, q=gl_VertexID%6, arm=i/24, n=i%24; float side=q==1||q==2||q==4?1.:-1., end=q==2||q==4||q==5?1.:0.; float k=(float(n)+end)/24., d=1./48.; vec3 a=place(arm,k), b=place(arm,k+d)-place(arm,k-d); a-=bAt.xyz;
+  vec3 P=fEast.xyz*a.x+fNorth.xyz*a.y+fUp.xyz*a.z, B=fEast.xyz*b.x+fNorth.xyz*b.y+fUp.xyz*b.z; float D=length(P), px=D*fFine.z, w=(arm==0?1.5:.8)*(1.-.6*k*float(arm>0)); vX=side; vT=D; float wide=max(w*8.,px*3.2), core=max(w,px*.5); vW=core/wide; vC=bBolt.w*(arm==0?1.:.5*(1.-k))*min(1.,.25+w/core)*fMore.w;
+  P+=normalize(cross(B,P/D))*side*wide; float z=-dot(P,uZ.xyz); gl_Position=z<.3?vec4(2.,2.,0.,1.):vec4((vec2(dot(P,uX.xyz),dot(P,uY.xyz))/uLens.xy)+uLens.zw*z,0.,z); }
+)";
+    static constexpr const char* kBolt=R"(
+in float vX, vC, vT, vW; layout(location=0) out vec4 o;
+void main(){ float x=abs(vX), k=smoothstep(vW*1.4,vW*.5,x)+.07*exp(-x*x*7.)*(1.-x); vec3 c=vec3(.66,.66,1.)*vC*k*4.; gl_FragDepth=lensDepth(vT,1.); o=vec4(rtsEncodeScene(c),0.); }
+)";
     // gAt: from the eye, scene axes, metres; power: glowing square metres.
     static constexpr const char* kGlowAt=R"(
 uniform highp sampler2D tex0; out vec2 vQ; out vec3 vC;
@@ -237,7 +276,7 @@ void main(){ float r=dot(vQ,vQ)*49.; if(r>49.) discard; float k=exp(-r*.5)+.09*e
 
     // sAt: the eye from the mouth, east, north, up; seconds. In w: radius of the mouth, height, speed, wind, ash. sHeat: radius of what glows below, fountain, beat, luck.
     static constexpr const char* kSmokeBlock="layout(std140) uniform U1 { vec4 sAt,sEast,sNorth,sUp,sSun,sEye,sHeat; };\n";
-    static constexpr const char* kPutBlock="layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip; };\nin vec2 vUv;\n";
+    static constexpr const char* kPutBlock="layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,pLit,pShine; };\nin vec2 vUv;\n";
     static constexpr const char* kSmoke=R"(
 vec3 here(vec3 p){ return sAt.xyz+vec3(dot(p,sEast.xyz),dot(p,sNorth.xyz),dot(p,sUp.xyz)); }
 float volumeEnd(vec2 uv,vec3 d){ vec2 n=vec2(textureSize(tex1,0)); float h=1.-texelFetch(tex1,clamp(ivec2(uv*n),ivec2(0),ivec2(n)-1),0).r; return lensFar(h,lensAlong(d)); }
@@ -260,7 +299,7 @@ vec3 volumeGlow(vec3 p,vec4 m){ return vec3(0.); }
     static constexpr const char* kPut=R"(
 uniform sampler2D tex0,tex1,tex2; layout(location=0) out vec4 o;
 void main(){ vec3 d=lensRay(vUv), L, T; float along=lensAlong(d), t; vec2 n=vec2(textureSize(tex2,0)); float end=lensFar(1.-texelFetch(tex2,clamp(ivec2(vUv*n),ivec2(0),ivec2(n)-1),0).r,along);
-  vec4 g=volumeAt(tex0,tex1,vUv,end,t); if(t<=0.||g.a>.997) discard; airThrough(d,t,L,T); gl_FragDepth=lensDepth(t,along); o=vec4(rtsEncodeScene(g.rgb*T+L*(1.-g.a)),1.-g.a); }
+  vec4 g=volumeAt(tex0,tex1,vUv,end,t); if(t<=0.||g.a>.997) discard; if(pShine.x>0.){ vec3 q=d*t-pLit.xyz; float r=dot(q,q)/(pLit.w*pLit.w); g.rgb+=(g.rgb*3.+vec3(.10,.10,.14)*(1.-g.a))*vec3(.75,.75,1.)*pShine.x*2.2/(1.+r*r*1.4+r*2.); } airThrough(d,t,L,T); gl_FragDepth=lensDepth(t,along); o=vec4(rtsEncodeScene(g.rgb*T+L*(1.-g.a)),1.-g.a); }
 )";
 };
 

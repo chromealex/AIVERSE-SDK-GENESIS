@@ -1,4 +1,4 @@
-// «Неземная жизнь»: the tab with thirteen invented systems: eleven with life made for one trait of its planet; Orthros, where nobody could live in the open; and Eola with a city in the clouds, docs/eola.md (docs/alien-systems.md).
+// «Неземная жизнь»: the tab with fourteen invented systems: twelve with life made for one trait of its planet; Orthros, where nobody could live in the open; and Eola with a city in the clouds, docs/eola.md (docs/alien-systems.md).
 //   const alien = await GenesisAlien({wanted, dive});
 //   alien.worlds            // for the wheel of explore.js: a star with its planets, `system()` says it to the scene
 //   alien.paper(el, world)  // its page for the tab «Атлас»: who lives there and why it looks so
@@ -58,6 +58,15 @@ const LIFE = {
     ['town.under', 'Под городом', 0, 'Снизу видны все террасы сразу и треугольные паруса: они поворачивают Вереницу вдоль ветра.']],
     note: 'Планету и город придумали мы. Давление, тепло и подъёмную силу посчитали, но слоя, где можно дышать, у настоящих газовых планет нет.',
     tale: ['На высоте города давление 1,3 земного и около 15 градусов тепла, а тяжесть почти как на Земле. Твёрдой земли внизу нет: чем глубже, тем плотнее и жарче. Поэтому всё здесь висит, и дома, и сады, и причалы.', 'Ветер на этой высоте дует со скоростью около 250 метров в секунду, но город летит вместе с ним, поэтому на террасах тихо. За земные сутки Вереница уносится на 20 тысяч километров.', 'Чтобы держать город, корпусам нужен гелий: он поднимает около 58 тысяч тонн. Похожие жилища над облаками инженеры предлагали для Венеры, где на высоте 50 километров давление и тепло тоже почти земные.', 'В природе такой планеты быть не может. Азот и кислород тяжелее водорода, они утонули бы в глубине, а у настоящих газовых гигантов наверху только водород и гелий.'] },
+  'life-okalina': { name: 'Окалина', line: 'Приливы газового гиганта плавят её изнутри: по чёрным равнинам текут реки лавы', beasts: [
+    ['okalina.scaler', 'Окалинник', 4.3, 'Бродит по тёплым берегам и соскребает серу роговым скребком. Спина в пластах, как застывшая лава: они приоткрываются и выпускают жар.'],
+    ['okalina.ashwing', 'Зольник', 7.4, 'Никогда не садится: висит в горячем ветре над лавой и процеживает дым бахромой.']],
+    sights: [
+      ['Порог', [-42.2829, -128.4898, 985, 83, 220], 'Река лавы шириной 380 метров срывается с уступа высотой 54 метра, рядом падает второй поток.'],
+      ['Завеса', [21.7532, 69.58, 2600, 80, 250], 'Лава срывается с края равнины стеной шириной почти в два километра.'],
+      ['Плавильня', [-42.29075, -128.4816, 260, 78, 215], 'Станция на берегу черпает лаву ковшом и льёт из неё блоки. Её придумали мы.'],
+      ['Кузнец', [-22.245, 69.074, 5200, 86, 20, 18.2], 'Вулкан с озером лавы в кратере. Пепел в его дыму трётся, заряжается, и в столбе бьют молнии.']],
+    tale: ['Гигант и соседние спутники мнут Окалину приливами, поэтому тепла из недр выходит столько же, сколько на Ио, спутнике Юпитера: около 2,5 ватта с квадратного метра. На Земле в среднем в тридцать раз меньше.', 'Образцами были настоящие места: реки Килауэа на Гавайях, озеро Эртале в Эфиопии, трещины Исландии и вулканы Ио. Таких рек по всей планете в природе не нашли, это наше допущение. Воды на Окалине нет, и модель жизни здесь не допускает: обоих жителей придумали мы.'] },
   'life-orthros': { name: 'Ортрос', line: 'Планета чёрных хребтов, где рассвет приходит стеной огня', sight: true, beasts: [
     ['dawn', 'Рассвет', 3200, 'Впереди солнца идёт стена пепла и огня. Она появится на горизонте сама и накроет это место. Время до неё показано ниже.'],
     ['refuge', 'Убежище', 21, 'Ворота в лавовую трубу. Часы над ними идут по времени планеты и показывают, сколько осталось до рассвета. За десять минут до него загорается тревога, и ворота закрываются.'],
@@ -126,14 +135,14 @@ window.GenesisAlien = async o => {
   function buttons() {
     if (!at || !at.world.living) return; let row = spots(); if (!row) { row = document.createElement('div'); at.spots.prepend(row); }
     const all = folk(at.world), own = LIFE[at.world.id].show || LIFE[at.world.id].beasts.length, list = all.filter((b, i) => open || i < own);
-    for (const b of row.querySelectorAll('[data-beast], [data-more], [data-vortex]')) b.remove();      // the places of the ground (wonders() of explore.js) stand in the same row, behind them
+    for (const b of row.querySelectorAll('[data-beast], [data-more], [data-vortex], [data-sight]')) b.remove();      // the places of the ground (wonders() of explore.js) stand in the same row, behind them
     row.insertAdjacentHTML('afterbegin', list.map(([f, n]) => `<button type="button" data-beast="${f}" aria-pressed="${f === chosen}">${esc(T(n))}</button>`).join('') + (all.length > own ? `<button type="button" data-more aria-expanded="${open}">${esc(open ? T('Свернуть') : T('Ещё {n}', { n: all.length - own }))}</button>` : '') + (at.world.vortex ? `<button type="button" data-vortex aria-pressed="${chosen === 'vortex'}">${esc(T('Водоворот'))}</button>` : '')
-      + (at.world.living.some(tidal) ? LIGHTS.map(([k, n]) => `<button type="button" data-beast="light:${k}" aria-pressed="${k === day}">${esc(T(n))}</button>`).join('') : '')); at.spots.hidden = false;
+      + (at.world.living.some(tidal) ? LIGHTS.map(([k, n]) => `<button type="button" data-beast="light:${k}" aria-pressed="${k === day}">${esc(T(n))}</button>`).join('') : '') + (LIFE[at.world.id].sights || []).map(([n], i) => `<button type="button" data-sight="${i}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false;
   }
   // Where each of them stands is known ahead (places.json), so the camera leaves at once; the scene then says where the herd is now, and only if that is
   // elsewhere the flight is led there. Pressed again beside one of them, it goes on to the next place.
   let late = null, last = null, day = null;
-  const mark = file => { chosen = file; if (file) for (const b of document.querySelectorAll('#spots [data-i]')) b.setAttribute('aria-pressed', 'false'); for (const b of document.querySelectorAll('#spots [data-beast], .dwellers [data-beast]')) b.setAttribute('aria-pressed', b.dataset.beast === file); for (const b of document.querySelectorAll('#spots [data-vortex]')) b.setAttribute('aria-pressed', file === 'vortex'); };
+  const mark = file => { chosen = file; for (const b of document.querySelectorAll('#spots [data-sight]')) b.setAttribute('aria-pressed', 'false'); if (file) for (const b of document.querySelectorAll('#spots [data-i]')) b.setAttribute('aria-pressed', 'false'); for (const b of document.querySelectorAll('#spots [data-beast], .dwellers [data-beast]')) b.setAttribute('aria-pressed', b.dataset.beast === file); for (const b of document.querySelectorAll('#spots [data-vortex]')) b.setAttribute('aria-pressed', file === 'vortex'); };
   const apart = (a, b) => { const R = Math.PI / 180; return Math.acos(Math.min(1, Math.sin(a.lat * R) * Math.sin(b.lat * R) + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.cos((a.lon - b.lon) * R))); };      // radians
   /// The camera goes to stand beside the body at `to`, with the light from behind one shoulder.
   function lead(mine, d, to) {
@@ -163,6 +172,11 @@ window.GenesisAlien = async o => {
     if (what === 'light') { day = to; if (!v.tide(now && now.stop || (tidal(chosen) ? chosen.slice(5) : 'columns'), to)) return false; if (!tidal(chosen)) chosen = 'tide:' + (now && now.stop || 'columns'); }
     else { const fresh = !now || !day; if (fresh) day = day || 'amber'; if (!v.tide(to, fresh ? day : undefined)) return false; chosen = file; }
     const d = LIFE[at.world.id].beasts.find(b => b[0] === chosen); if (p && d) p.textContent = T(d[3]); mark(chosen); for (const [k] of LIGHTS) for (const b of document.querySelectorAll(`#spots [data-beast="light:${k}"]`)) b.setAttribute('aria-pressed', k === day); return true;
+  }
+  /// A place of the planet that has a name of its own (sights of LIFE), by day unless it says an hour.
+  function sight(i) {
+    const q = at && at.world.living && (LIFE[at.world.id].sights || [])[i]; if (!q) return; run++; mark(null); const [n, [lat, lon, distance, tilt, heading, hour = 9], why] = q, p = at.spots.querySelector('p'); if (p) p.textContent = T(why);
+    for (const b of document.querySelectorAll('#spots [data-sight]')) b.setAttribute('aria-pressed', +b.dataset.sight === i); at.view.go({ lat, lon, distance, tilt, heading, hour });
   }
   /// Before the wall of the dawn: it is always somewhere, so the camera goes to a place of the high north where it comes in a few minutes. The clock stays as it is.
   const DAWN = { lat: 80, soon: 150, distance: 5000, tilt: 87, heading: 95 }; let ticking = 0;
@@ -199,7 +213,7 @@ window.GenesisAlien = async o => {
   }
   addEventListener('genesis:land', e => { at = e.detail; buttons(); clearInterval(ticking); ticking = 0; if (LIFE[at.world.id] && LIFE[at.world.id].sight) { countdown(); ticking = setInterval(countdown, 1000); } const f = o.wanted && o.wanted() || late; late = null; if (at.world.living) later(at.world); if (f && at.world.living && at.world.living.includes(f)) visit(f); });
   addEventListener('genesis:leave', () => { at = null; clearInterval(ticking); countdown(); run++; last = chosen = day = null; open = false; });
-  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-more]')) { open = !open; buttons(); return; } if (e.target.closest && e.target.closest('[data-vortex]')) { whirl(); return; } const b = e.target.closest && e.target.closest('[data-beast]'); if (!b) { if (e.target.closest && e.target.closest('#spots [data-i]')) mark(null); return; } if (b.closest('.alien')) o.dive(b.dataset.beast); else visit(b.dataset.beast); });
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-more]')) { open = !open; buttons(); return; } if (e.target.closest && e.target.closest('[data-vortex]')) { whirl(); return; } const g = e.target.closest && e.target.closest('[data-sight]'); if (g) { sight(+g.dataset.sight); return; } const b = e.target.closest && e.target.closest('[data-beast]'); if (!b) { if (e.target.closest && e.target.closest('#spots [data-i]')) mark(null); return; } if (b.closest('.alien')) o.dive(b.dataset.beast); else visit(b.dataset.beast); });
   if (T.onchange) T.onchange(() => { buttons(); if (at && at.world.living) later(at.world); });
 
   // ---- beside the planet: portraits of those who live there, drawn from the very models of the scene by the engine of the cards (docs/stage.md)

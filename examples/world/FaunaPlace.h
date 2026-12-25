@@ -1,5 +1,6 @@
 #pragma once
 // What the workers tell the rules of the fauna (Fauna.h) about places where a herd could stand. No renderer.
+#include "../planet/Melt.h"
 #include "../planet/Spot.h"
 #include <algorithm>
 #include <cstring>
@@ -28,6 +29,9 @@ inline void growFauna(const planet::Surface& s, const planet::Tile& t, std::vect
     if (t.level>own+kFewer) return;
     const bool one=down==0; const std::int64_t side=std::int64_t(1)<<down, all=side*side; const int many=int(std::min<std::int64_t>(all,256));
     out.reserve(std::size_t(many)*sizeof(Site));
+    // A herd keeps this far off rivers of molten rock, metres: it wanders as far.
+    const planet::Melt* melt=planet::meltOf(&s); constexpr double kOffMelt=110;
+    const auto burns=[&](const Vec& d) { return melt && melt->at(d,8).shore>-kOffMelt; };
     for (int i=0;i<many;++i) {
         std::int64_t k=i; if (all>256) { std::uint32_t h=std::uint32_t(i)*2654435761u^faunaDice(t); h^=h>>13; h*=0x5bd1e995u; h^=h>>15; k=(all*i+std::int64_t(h)%all)/256%all; }
         const planet::Tile c{t.face,level,std::int32_t((std::int64_t(t.x)<<down)+k%side),std::int32_t((std::int64_t(t.y)<<down)+k/side)};
@@ -38,6 +42,7 @@ inline void growFauna(const planet::Surface& s, const planet::Tile& t, std::vect
             for (int a=0;a<8;++a) { const double g=a*planet::kPi/4, z=s.height(planet::normalize(dir+(e*std::sin(g)+n*std::cos(g))*(70/R)),2); low=std::min(low,z); high=std::max(high,z); }
             q.rise=float(high-low); q.dry=low>sea+1.5;
         } else q.dry=h>sea+4;
+        if (q.dry && burns(dir)) q.dry=0;
         if (q.dry) {    // what covers it: the mean of a patch of some eighty metres
             constexpr int n=8, W=n+3; double heights[W*W]; planet::Cover cover[W*W]; double a, b; const int face=planet::faceOf(dir,a,b), fine=std::min(level+4,24); const double m=std::ldexp(1.0,fine);
             const auto at=[&](double v) { return std::int32_t(std::clamp((v+1)/2*m,0.0,m-1)); };

@@ -9,6 +9,7 @@
 // whose heights are shaken by a few metres. Where many of them pass, lava lies; where nearly all do, it runs in an open channel. Cells 10 to 20 m wide; the
 // shader breaks the edges finer. How far it has come is chosen, to look like flows of basalt some days old.
 #include "Ground.h"
+#include "Melt.h"
 #include "Lake.h"
 #include "Tile.h"
 #include "Vistas.h"
@@ -104,20 +105,21 @@ inline void pour(const Surface& ground, Fire f, std::vector<std::uint8_t>& out) 
     for (int k=0;k<N;++k,p+=4) { const auto i=std::size_t(k); const float l=std::max(std::hypot(wx[i],wy[i]),1e-3f); p[0]=byte(.5f+.5f*wx[i]/l); p[1]=byte(.5f+.5f*wy[i]/l); p[2]=p[3]=0; }
 }
 /// One of an invented planet as the layer takes it.
-inline Fire of(const Vista& v, std::uint32_t square) {
+/// ashy: of a planet with rivers of melt: twice the smoke and nearly all of it ash, so it charges itself and lightning plays in it (Eruptions.h).
+inline Fire of(const Vista& v, std::uint32_t square, bool ashy=false) {
     Fire f; f.square=square; f.lat=latitude(v.at); f.lon=longitude(v.at); const auto& c=v.fire; const Seat s=seat(f); const Vec to=v.ahead*c.x+v.aside*c.y;
     f.level=float(v.base+c.melt); f.lake=float(c.lake); f.mouth=float(c.mouth); f.east=float(dot(to,s.east)); f.north=float(dot(to,s.north)); f.seed=v.seed; std::uint32_t r=v.seed; const auto roll=[&] { return dice(r)/65535.f; };
-    f.fountain=float(c.mouth)*(.16f+.30f*roll()); f.plume=900+1500*roll(); f.ash=.15f+.55f*roll()*roll(); f.wide=float(c.lake)*.45f; f.spatter=12+22*roll(); f.runs=float(v.wide)*(.24f+.14f*roll()); return f;
+    f.fountain=float(c.mouth)*(.16f+.30f*roll()); f.plume=900+1500*roll(); f.ash=.15f+.55f*roll()*roll(); f.wide=float(c.lake)*.45f; f.spatter=12+22*roll(); f.runs=float(v.wide)*(.24f+.14f*roll()); if (ashy) { f.plume*=2; f.ash=.84f+.14f*f.ash; } return f;
 }
 } // namespace fires
 
 /// Of the layer "eruptions". fires::list(), fires::near(): an array of Fire; fires::map(f): the lava of one; on the Earth the tile fires::holds() of a volcano. Else nothing.
 inline void growFires(const Surface& ground, const Tile& t, std::vector<std::uint8_t>& out) {
     if (const Vistas* v=vistasOf(&ground)) {
-        if (t.level!=fires::kLevel) return; std::vector<Vistas::Burning> all;
-        if (t.y==fires::kMap) { if (const auto* one=v->burns(std::uint32_t(t.x))) fires::pour(ground,fires::of(*one,std::uint32_t(t.x)),out); return; }
+        if (t.level!=fires::kLevel) return; std::vector<Vistas::Burning> all; const bool ashy=meltOf(&ground)!=nullptr;
+        if (t.y==fires::kMap) { if (const auto* one=v->burns(std::uint32_t(t.x))) fires::pour(ground,fires::of(*one,std::uint32_t(t.x),ashy),out); return; }
         if (t.y==fires::kList) all=v->fires(fires::kMost); else if (t.y==fires::kNear) { constexpr int m=1<<fires::kPart; const Tile part{t.face,fires::kPart,t.x/m,t.x%m}; const Vec mid=part.at(.5,.5); all=v->firesNear(mid,length(part.at(0,0)-mid)*1.12*ground.radius()+fires::kReach); }
-        for (const auto& one:all) { const Fire f=fires::of(*one.place,one.square); const auto* p=reinterpret_cast<const std::uint8_t*>(&f); out.insert(out.end(),p,p+sizeof f); }
+        for (const auto& one:all) { const Fire f=fires::of(*one.place,one.square,ashy); const auto* p=reinterpret_cast<const std::uint8_t*>(&f); out.insert(out.end(),p,p+sizeof f); }
         return;
     }
     const Surface* base=&ground; while (base->under()) base=base->under();
