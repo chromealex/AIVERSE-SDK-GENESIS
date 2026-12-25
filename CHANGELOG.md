@@ -7,7 +7,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 - World viewer: where a card is behind and the picture gets smaller, the maps of shadows, the needles close by and the relief of the ground now get as much simpler ([docs/world-viewer.md](docs/world-viewer.md#слабая-видеокарта)). In the woods the shadows alone were half of a picture and kept their full size, so fewer pixels hardly helped there. A picture in full is drawn as before. `view.thrift(3)`, the ground without materials, is gone: it turned snow brown.
-- World viewer: on such a card the colour of the sea is worked out for a quarter of the points and laid into the picture by its own depth, so shores and whatever stands in the water keep their edges (`Sea::half()`).
+- World viewer: on such a card the colour of the open sea is worked out for fewer points and laid into the picture by its own depth (`Sea::share()`); near a beach or a shoal the sea is drawn in full.
 - The site moves to https://nemi.space/, a repository of its own. The old address hands the journal, the systems people put together and their settings over to the new one, once, and opens the same place there (`examples/site/carry/`, `site.py --leave`). A publication keeps the `CNAME` file.
 - Site: whoever comes to the star destroyer while its near side is dark finds it by day; the true light comes back on leaving.
 - World viewer: the fibres of the ice clouds are drawn only from below, for which they were made; from above the clouds cost what they did before.
