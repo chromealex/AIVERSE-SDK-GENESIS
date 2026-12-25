@@ -27,10 +27,11 @@ inline std::string waters(const std::string& id, const B::Input& in) {
             case F::turtle: move=5; rate=std::clamp(2.6/std::sqrt(L),.5,2.6); stroke=1; break;
             case F::urchin: move=6; rate=.7; stroke=.02; break;
             case F::puffer: rate=2.6/std::sqrt(L); stroke=.35; break;
+            default: move=10+int(s.form)-int(F::wings); rate=k.beat*2*S::kPi; stroke=1;      // the ways of Swimming.h, in its order
         }
-        std::snprintf(t,sizeof t,"kind sea:%s:%d%s %d %.3g %.3g %d %.3g %d %.5g %.5g %.5g %.5g %.4g %d|",id.c_str(),n++,s.form==F::jelly ? "~" : "",move,rate,stroke,int(k.go),k.speed,k.count,k.deep[0],k.deep[1],k.off[0],k.off[1],L,int(s.form==F::fish && k.count>20 && k.deep[0]>150));
+        std::snprintf(t,sizeof t,"kind sea:%s:%d%s %d %.3g %.3g %d %.3g %d %.5g %.5g %.5g %.5g %.4g %d|",id.c_str(),n++,s.form==F::jelly || s.form==F::chain || s.form==F::comb ? "~" : "",move,rate,stroke,int(k.go),k.speed,k.count,k.deep[0],k.deep[1],k.off[0],k.off[1],L,int(s.form==F::fish && k.count>20 && k.deep[0]>150));
         text+=t+(k.realm<0 ? k.name : named({k.name.c_str()},k.deep[0]>=180 || (k.go==S::Go::walk && s.seed%2) ? 9 : 8,s.seed>>7,taken))+"|"+k.line+"|"+(k.film ? "1" : "0")+"|";
-        for (std::size_t q=0;q<k.lands.size();++q) { const auto& b=k.lands[q]; std::snprintf(t,sizeof t,"%s%.4g %.4g %.5g %.5g",q ? "," : "",b.south,b.north,b.west,b.east); text+=t; } text+="|"+std::to_string(s.lure>0 ? 10 : int(s.form))+"\n";
+        for (std::size_t q=0;q<k.lands.size();++q) { const auto& b=k.lands[q]; std::snprintf(t,sizeof t,"%s%.4g %.4g %.5g %.5g",q ? "," : "",b.south,b.north,b.west,b.east); text+=t; } text+="|"+std::to_string(s.lure>0 ? 10 : int(s.form)+(s.form>F::tubes))+"\n";
     }
     return text;
 }

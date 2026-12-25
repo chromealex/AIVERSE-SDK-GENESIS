@@ -102,7 +102,8 @@ inline const char* like(const bestiary::Species& s) {
     return kin[int(s.kin)];
 }
 inline const char* way(const waters::Dweller& d) {
-    static constexpr const char* forms[]{"fish","eel","whale","ray","jelly","bed walker","squid","paddler","bed flower","bed tubes","shelled paddler","bed urchin","spiny fish"};
+    static constexpr const char* forms[]{"fish","eel","whale","ray","jelly","bed walker","squid","paddler","bed flower","bed tubes","shelled paddler","bed urchin","spiny fish","four-winged","ribbon fin","living screw","pump chain","bed strider","glider","comb"};
+    static_assert(std::size(forms)==std::size_t(waters::Form::comb)+1);
     return forms[int(d.shape.form)];
 }
 
@@ -157,7 +158,9 @@ inline bodyplan::Plan plan(const bestiary::Species& s) {
 }
 
 inline std::string describe(const waters::Dweller& k,double kg) {
-    static constexpr const char* forms[]{"fish","eel","whale-like giant","ray","jelly with a bell","armoured walker of the bed","squid-like jet swimmer","long-necked swimmer with paddles","flower-like animal of the bed","colony of tubes","shelled swimmer with flippers","ball of spines on the bed","round fish in spines"};
+    static constexpr const char* forms[]{"fish","eel","whale-like giant","ray","jelly with a bell","armoured walker of the bed","squid-like jet swimmer","long-necked swimmer with paddles","flower-like animal of the bed","colony of tubes","shelled swimmer with flippers","ball of spines on the bed","round fish in spines",
+        "stiff swimmer on four long flippers","swimmer with waving side fins","corkscrew swimmer of the silt","chain of clear pumps","long-legged strider of the bed","glider on stiff wings","clear egg with eight rows of plates"};
+    static_assert(std::size(forms)==std::size_t(waters::Form::comb)+1);
     std::string out=forms[int(k.shape.form)];
     if (k.shape.jaw>0) out+=" with long teeth";
     if (k.go==waters::Go::school) out+=", in schools";
@@ -179,12 +182,12 @@ inline double seaMass(const waters::Shape& s) {
 inline bodyplan::Plan plan(const waters::Dweller& k,double kg) {
     using namespace bodyplan;
     const auto& s=k.shape;
-    const bool soft=s.form==waters::Form::jelly || s.form==waters::Form::squid, big=s.form==waters::Form::whale || s.form==waters::Form::swimmer;
+    const bool clear=s.form==waters::Form::chain || s.form==waters::Form::comb, soft=s.form==waters::Form::jelly || s.form==waters::Form::squid, big=s.form==waters::Form::whale || s.form==waters::Form::swimmer;
     Plan p;
     p.niche=Niche::swimmer;
-    p.skeleton=soft ? Skeleton::hydro : Skeleton::endo;
+    p.skeleton=soft || clear ? Skeleton::hydro : Skeleton::endo;
     p.thermo=big ? Thermo::endotherm : Thermo::ectotherm;
-    p.cover=soft || big || s.form==waters::Form::ray ? Cover::skin : Cover::scales;
+    p.cover=soft || clear || big || s.form==waters::Form::ray ? Cover::skin : Cover::scales;
     p.form=s.form==waters::Form::jelly ? Form::radial : s.form==waters::Form::squid ? Form::tentacled : s.form==waters::Form::eel ? Form::limbless : Form::legged;
     p.legPairs=0;
     p.finPairs=soft ? 0 : std::max(1,s.fins);
@@ -749,17 +752,17 @@ inline Made seaBody(const Kind& kind,int texture) {
             c.tracks.push_back(std::move(t)); c.tracks.push_back(std::move(r));
             for (std::size_t i=0;i<rig.arms.size();++i) { rotate(rig.arms[i],{1,0,0},0,.08*k,double(i)*.9); }
         } else {
-            const bool upright=s.form==Form::whale || s.form==Form::swimmer || s.form==Form::turtle, flat=s.form==Form::ray;
-            const double most=flat ? .02 : squid || s.form==Form::turtle ? .015 : s.form==Form::swimmer ? .05 : s.form==Form::eel ? .30 : s.form==Form::whale ? .15 : .20;
+            const bool upright=s.form==Form::whale || s.form==Form::swimmer || s.form==Form::turtle, flat=s.form==Form::ray, winged=s.form==Form::wings, stiff=winged || s.form==Form::glider || s.form==Form::ribbon || s.form==Form::chain || s.form==Form::comb;
+            const double most=flat || stiff ? .02 : squid || s.form==Form::turtle ? .015 : s.form==Form::swimmer ? .05 : s.form==Form::eel || s.form==Form::screw ? .30 : s.form==Form::whale ? .15 : .20;
             const std::size_t n=rig.spine.size(), still=n/3;
             for (std::size_t i=0;i<n;++i) {
                 const double f=double(i)/double(n-1), amp=most*k*(i<still ? .25 : creature::mix(.25,1.,f));
-                rotate(rig.spine[i],upright ? V{1,0,0} : V{0,1,0},0,i<still ? -amp : amp,f*2*kPi*(s.form==Form::eel ? 1.3 : .75));
+                rotate(rig.spine[i],upright ? V{1,0,0} : V{0,1,0},0,i<still ? -amp : amp,f*2*kPi*(s.form==Form::eel || s.form==Form::screw ? 1.3 : .75));
             }
             for (std::size_t i=0;i<rig.arms.size();++i) rotate(rig.arms[i],{1,0,0},0,.07*k,double(i)*.8);
             for (std::size_t i=0;i<rig.fins.size();++i) {
                 const auto& f=rig.fins[i];
-                const double amp=(flat ? .42 : s.form==Form::swimmer || s.form==Form::turtle ? .50 : .20)*k*f.side, lag=double(i/2)*.9;
+                const double amp=(flat ? .42 : s.form==Form::glider ? .06 : s.form==Form::swimmer || s.form==Form::turtle || winged ? .50 : .20)*k*f.side, lag=double(i/2)*.9;
                 rotate(f.bones[0],{0,0,1},0,amp,lag);
                 rotate(f.bones[1],{0,0,1},0,amp*.9,lag+.9);
             }
