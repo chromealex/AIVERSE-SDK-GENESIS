@@ -1256,10 +1256,12 @@ public:
         int kind=-1, leg=-1, body=-1; Vec land, middle; double heading=0, at=0, speed=1, stride=1, phase=0, radius=1, size=1, room=7; std::vector<Step> steps; std::vector<Renew> renews;
         std::uint32_t id=0x7e000001u;      // a new one for every walk: its feet remember nothing of the last
         bool on() const { return kind>=0; }
+        /// Everything of it comes later by so many seconds.
+        void later(double dt) { at+=dt; for (auto& s:steps) s.at+=dt; for (auto& r:renews) { r.at+=dt; if (r.due>0) r.due+=dt; } }
         Vec way() const { const Vec e=normalize(cross(Vec{0,1,0},land)), n=cross(land,e); return n*std::cos(heading)+e*std::sin(heading); }
         Beast beast(double now) const { const double walked=(now-at)*speed; Beast b; b.id=id; b.led=true; b.kind=kind; b.act=b.was=Deed::Walk; b.size=float(size); b.phase=phase+walked/(stride*size)+64; const Vec w=way(); b.dir=normalize(middle+w*(walked/radius));
             const Vec e=normalize(cross(Vec{0,1,0},b.dir)), n=cross(b.dir,e); b.heading=std::atan2(planet::dot(w,e),planet::dot(w,n)); return b; }
-    } march;
+    } march; bool marchStands=false;      // the film stands in the middle of its step, and it with it
     /// A herd whose every step the film gives (world.js: drove()): eight numbers for each, latitude, longitude, heading in degrees, size, metres gone, what it did, what it does, how far
     /// it has passed from the one to the other. The feet follow from the metres. The herds of the place keep out of the picture meanwhile.
     std::vector<Beast> drove; std::vector<double> gone_; static constexpr double kDroveRoom=700;
@@ -2555,6 +2557,8 @@ public:
     }
 
     /// The camera of a film: a place for each picture, one following the other, so the smoothing of the picture goes on.
+    /// How much lower the picture lies than the camera looks, in shares of its height: for the film on an upright screen, whose words lie over the sky. Near the ground layout() has no say.
+    double lowered=0;
     void ride(int body, const Spot& at) { if (raft.on()) hold(); rail_.body=-1; later.on=false; follow.leave(); course.start(worlds,body,at); landing={body,normalize(at.direction),at.distance,seconds}; dirty=true; }
     /// And one whose eyes rest on no ground: down through the clouds of a giant, up again and through its rings. eye: metres from the middle; it, the look and the up in the axes of the body.
     /// The stones of a ring stand still meanwhile, and one that is in the way pushes the eye aside softly.
@@ -2802,7 +2806,7 @@ public:
         tempo.even(lean && cosmos.on());
         if (tempo.early(tick)) return;                                  // a screen of 240 Hz does not need 240 pictures a second
         if (prior && dev->gpuCompletedFence()<prior) { tempo.wait(tick); return; }      // two frames wait for the GPU, not more
-        dt=elapsed; elapsed=0; seconds+=dt; if (surge) surge->run(dt,surgeHigh); if (whirlPass) spin(home_,pose_.eye,dt); if (ridger) ridger->run(dt); if (sandworm) sandworm->run(dt); pace(); pageBefore(); const double stood=tempo.stood(tick), gap=tick-ticked_; ticked_=tick; pulse.begin(altitude); if (pulse.left()) { dirty=true; pulse.note("page.idle",pageIdle()); pulse.note("page.stood",stood); pulse.note("side.percent",tempo.scale()*100); }
+        dt=elapsed; elapsed=0; seconds+=dt; if (marchStands && march.on()) march.later(dt); if (surge) surge->run(dt,surgeHigh); if (whirlPass) spin(home_,pose_.eye,dt); if (ridger) ridger->run(dt); if (sandworm) sandworm->run(dt); pace(); pageBefore(); const double stood=tempo.stood(tick), gap=tick-ticked_; ticked_=tick; pulse.begin(altitude); if (pulse.left()) { dirty=true; pulse.note("page.idle",pageIdle()); pulse.note("page.stood",stood); pulse.note("side.percent",tempo.scale()*100); }
         if (frames && tempo.draw(tick,own_)) dirty=true;       // the turns before the first picture say nothing about the card
         const struct Own { double& ms; double from; ~Own() { ms=emscripten_get_now()-from; } } own{own_,tick};
         if (cosmos.on() && aside_!=2) {
@@ -2951,7 +2955,7 @@ public:
         gazesDown_=dot(e.turn.z,up);
         const float3 cx=toScene(e.turn.x), cy=toScene(e.turn.y), cz=toScene(e.turn.z);
         camera.setPose({0,0,0},quaternion(cx,cy,cz));
-        camera.lensShift={float(look.lens[0]),float(look.lens[1])};
+        camera.lensShift={float(look.lens[0]),float(look.lens[1]-2*lowered)};
         const double pixel=2*std::tan(camera.fovY*.5)/h;
 
         // Beside a craft the camera moves with it: only the way around it counts.
@@ -3790,6 +3794,7 @@ EMSCRIPTEN_KEEPALIVE int world_drove(int kind, const double* p, int n) { return 
 EMSCRIPTEN_KEEPALIVE int world_omen(int body, double toward, double ago, double azimuth, double high, double wide, double clock) {
     if (!app->omen) return 0; const double k=kPi/180; app->omen->now={body,toward*k,ago,azimuth*k,high*k,wide*k,clock}; app->dirty=true; const bool stands=app->omen->ready(*app->device()); if (!app->omen->error().empty()) pageFail(app->omen->error().c_str()); return stands ? 1 : 0;
 }
+EMSCRIPTEN_KEEPALIVE void world_march_stands(int on) { app->marchStands=on!=0; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE const double* world_marching() { static std::array<double,8> o; if (!app->march.on()) return nullptr; o=app->marching(); return o.data(); }
 EMSCRIPTEN_KEEPALIVE void world_sleep(int on) { app->away=on!=0; }
 /// Pictures of animals that wait to be packed.
@@ -4151,6 +4156,7 @@ EMSCRIPTEN_KEEPALIVE void world_galaxies(const std::uint8_t* p, int size, int w,
 EMSCRIPTEN_KEEPALIVE int world_cosmos(int on) { return app->history(on!=0); }
 EMSCRIPTEN_KEEPALIVE int world_rail(int body, double x, double y, double z, double lx, double ly, double lz, double ux, double uy, double uz) { return body>=0 && std::size_t(body)<app->space.bodies.size() && app->rail(body,Vec{x,y,z}*app->space.bodies[std::size_t(body)].radius,{lx,ly,lz},{ux,uy,uz}); }
 EMSCRIPTEN_KEEPALIVE void world_ride(int body, double lat, double lon, double distance, double tilt, double heading) { app->ride(body,{planet::direction(lat,lon),distance,heading*kPi/180,tilt*kPi/180}); }
+EMSCRIPTEN_KEEPALIVE void world_lower(double share) { app->lowered=share; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_aside(int k) { app->aside(k); }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_warm() { app->cosmos.warm(); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_stands(int on) { app->paused_=on!=0; }

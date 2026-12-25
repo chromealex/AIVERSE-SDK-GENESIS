@@ -1932,6 +1932,8 @@ async function mount(canvas, o) {
       const speed = m.speed || (Object.values(w.table.planets).flatMap(p => p.kinds).find(k => k.file === m.file) || {}).speed || LED[m.file] || 1, kind = await this.beast(m.file, w.base, speed);
       for (let i = 0; !M._world_hold(kind) && i < 1200; i++) await new Promise(ok => setTimeout(ok, 100)); if (m.ready) return true; for (let i = 0; i < 200; i++) { if (M._world_march(kind, m.lat, m.lon, m.heading || 0, m.foot === 'right' ? 0 : 1, m.land ?? 6, m.size || 1)) return true; await new Promise(ok => setTimeout(ok, 50)); } return false;
     },
+    /// The one led stands still in the middle of its step, as long as the film does; null of march() does not end that.
+    halt(on) { M._world_march_stands(on ? 1 : 0); return this; },
     /// A herd every step of which the caller gives, one call a picture: drove(file, [{lat, lon, heading, size, gone: metres walked, was, act, blend}, ...]); was, act: 0 stands, 1 walks, 3 looks, 6 runs, 8 all ears.
     /// Its model has to be there: await drove(file). False: it is not. Null: the herds of the place come back.
     drove(file, all) {
@@ -2074,6 +2076,8 @@ async function mount(canvas, o) {
     /// The same through the clouds of a giant and its rings, where no place of the ground is looked at: eye in radii of the equator from the middle, look and up, all in the axes of the planet (y its pole). sun: the Sun stands so many degrees north over longitude 0.
     /// False: that body is not there. It holds till ride(), go() or place().
     rail(q) { const i = names.indexOf(q.body); if (i < 0) return false; if (q.sun !== undefined) M._world_sun_of(i, q.sun, 0); return !!M._world_rail(i, ...q.eye, ...q.look, ...q.up); },
+    /// The picture lies lower by a share of its height, near the ground too, where layout() has no say: 0 as usual.
+    lower(share = 0) { M._world_lower(share); return this; },
     ride(q) { M._world_ride(names.indexOf(q.body), q.lat, q.lon, q.distance, q.tilt, q.heading); return this; },
     /// m: GenesisCosmos.moment(); spin: how fast the camera goes round by itself, radians a second.
     moment(m, spin = .02) { heap8(new Float64Array([m.years / 1e9, m.drawn ?? m.a, m.kelvin, m.growth, m.fog, m.relic, m.web, m.galaxy, m.cloud, m.early, m.far, m.farGalaxy, spin, m.bang, m.slide, m.near, m.stars, m.sky, m.lead, m.solar, ...(m.system || [])]), (p, n) => M._world_cosmos_set(p, m.system ? 1 : 0)); return this; },
