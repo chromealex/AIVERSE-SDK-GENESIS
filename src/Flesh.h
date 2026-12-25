@@ -26,20 +26,17 @@ inline void raise(Small& o, const soma::V& ahead, const embryo::Limb& l, double 
 
 /// The full body of a genome that lives in a place.
 inline soma::Body body(const World& world, int where, const Genome& genome) {
-    using namespace detail; const Place& p=world.places[std::size_t(where)]; const Whole G(genome); auto kept=std::make_unique<Small>(); Small& o=*kept; embryo::grow(genome,G,o); const Trait t=judge(world,p,o,G); soma::Body B; B.rods.resize(std::size_t(o.n)); B.coats.resize(std::size_t(o.n)); B.stuff.chitin=G.chitin; B.stuff.mineral=G.chitin ? "calcite" : "apatite";
+    using namespace detail; const Place& p=world.places[std::size_t(where)]; const Whole G(genome); auto kept=std::make_unique<Small>(); Small& o=*kept; embryo::grow(genome,G,o); const Trait t=judge(world,p,o,G,true); soma::Body B; B.rods.resize(std::size_t(o.n)); B.coats.resize(std::size_t(o.n)); B.stuff.chitin=G.chitin; B.stuff.mineral=G.chitin ? "calcite" : "apatite";
     const V ahead=o.bits[0].way*-1; const auto foot=[&](int i) { return (t.steps>>i&1)!=0; };
     // ---- on its feet, or on its belly; who floats keeps the shape it grew in
     double floor=1e18, reach=1e18; for (int i=0;i<o.trunk;++i) floor=std::min(floor,lowest(o.bits[std::size_t(i)]));
     if (p.realm!=Realm::open) {
         for (int i=0;i<o.limbCount;++i) if (foot(i) && o.limbs[std::size_t(i)].ends) { const auto& l=o.limbs[std::size_t(i)]; const Bit last=o.bits[std::size_t(l.first+l.links-1)]; V f=ahead; f.y=0; if (o.fold>1 || soma::len(f)<.3) { f=last.b-o.centre; f.y=0; } f=soma::len(f)<1e-9 ? V{0,0,1} : soma::unit(f); const V side=soma::cross({0,1,0},f);      // the ends of a foot lie flat, spread as they grew
             for (int e=0;e<l.ends;++e) { auto& b=o.bits[std::size_t(l.first+l.links+e)]; const double q=(e/(l.ends-1.)-.5)*1.3; const bool same=soma::dot(last.side,side)>=0; b.way=f*dmath::cos(q)+side*(dmath::sin(q)*(same ? 1 : -1)); b.a=last.b; b.b=b.a+b.way*b.L; b.up={0,1,0}; b.side=soma::cross(b.up,b.way); } }
-        const auto bottom=[&](const embryo::Limb& l) { double m=1e18; for (int j=0;j<l.links+l.ends;++j) m=std::min(m,lowest(o.bits[std::size_t(l.first+j)])); return m; };
-        for (int turn=0;turn<4;++turn) { if (t.stands) { V mean; double n=0; for (int i=0;i<o.limbCount;++i) if (foot(i)) { const auto& l=o.limbs[std::size_t(i)]; mean=mean+o.bits[std::size_t(l.first+l.links-1)].b; ++n; }      // legs lean until the feet stand round the middle of the weight
-            V off=o.centre-mean*(1/n); off.y=0; const double far=soma::len(off); if (far>1e-9) for (int i=0;i<o.limbCount;++i) if (foot(i)) { const auto& l=o.limbs[std::size_t(i)]; const V root=o.bits[std::size_t(l.first)].a; const double h=std::max(root.y-o.bits[std::size_t(l.first+l.links-1)].b.y,1e-9), a=std::min(.6,far/h); lean(o,l,soma::unit(soma::cross({0,-1,0},off)),dmath::cos(a),dmath::sin(a)); } }
-        if (t.stands) { reach=1e18; for (int i=0;i<o.limbCount;++i) if (foot(i)) reach=std::min(reach,floor-bottom(o.limbs[std::size_t(i)])); reach=std::max(reach,0.); } else reach=0;
-        for (int i=0;i<o.limbCount;++i) raise(o,ahead,o.limbs[std::size_t(i)],floor-reach); } }
+        if (t.stands) { reach=1e18; for (int i=0;i<o.limbCount;++i) if (foot(i)) { const auto& l=o.limbs[std::size_t(i)]; const Bit& e=o.bits[std::size_t(l.first+l.links-1)]; reach=std::min(reach,floor-(e.b.y-.8*radius(e))); } reach=std::max(reach,0.); } else reach=0;      // judge() has put it on its feet
+        for (int i=0;i<o.limbCount;++i) if (!t.stands || !foot(i)) raise(o,ahead,o.limbs[std::size_t(i)],floor-reach); }
     else reach=0;
-    { double y=1e18; for (int i=0;i<o.n;++i) y=std::min(y,lowest(o.bits[std::size_t(i)])); if (p.realm!=Realm::open) y=std::min(y,floor-reach); for (int i=0;i<o.n;++i) { o.bits[std::size_t(i)].a.y-=y; o.bits[std::size_t(i)].b.y-=y; } }
+    { double y=1e18; for (int i=0;i<o.n;++i) y=std::min(y,lowest(o.bits[std::size_t(i)])); if (p.realm!=Realm::open) { if (t.stands) { y=floor-reach; for (int i=0;i<o.n;++i) y=std::min({y,o.bits[std::size_t(i)].a.y,o.bits[std::size_t(i)].b.y}); } else y=std::min(y,floor-reach); } for (int i=0;i<o.n;++i) { o.bits[std::size_t(i)].a.y-=y; o.bits[std::size_t(i)].b.y-=y; } }
     // ---- rods
     const double R=std::sqrt(o.area/(4*kPi)), skin=1e-5+.004*R+2e-4*G.seal; const int headRow=o.eyeCount ? o.eyes[0].row : 0; double grey=t.brainKg;
     for (int i=0;i<o.n;++i) {
