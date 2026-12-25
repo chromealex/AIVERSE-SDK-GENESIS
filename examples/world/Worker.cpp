@@ -270,7 +270,7 @@ EMSCRIPTEN_KEEPALIVE void world_packed(int body, int zoom) { if (std::size_t(bod
 EMSCRIPTEN_KEEPALIVE int world_drafty(int body, int level) { return (builtOf==body && level>=7) || (std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)] && heightsOf[std::size_t(body)]->drafty(planet::Tile{0,level,0,0}.side(bodies[std::size_t(body)]->radius())/N)); }
 EMSCRIPTEN_KEEPALIVE void world_draft(int body, int on) { if (std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)]) heightsOf[std::size_t(body)]->draft(on); }
 /// things: for stones and trees, not for the ground: they are laid once, as deep as a fine mesh, and a tile twice as wide waits for the roads as well.
-/// Names of files a tile still waits for, one a line; empty: it may be filled. Of the Moon lola/PIECE/FIRST BYTE/LENGTH.
+/// Names of files a tile still waits for, one a line; empty: it may be filled. Of the Moon lola/PIECE/FIRST BYTE/LENGTH, and the file if it is not heights.bin.
 EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int x, int y, int things) {
     words.clear();
     if (std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)]) for (const auto& w:heightsOf[std::size_t(body)]->wants({face,level,x,y},N)) { words+=w; words+='\n'; }
@@ -287,7 +287,7 @@ EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int 
         const planet::Tile t{face,level,x,y}; for (const double v:{-.05,.5,1.05}) for (const double u:{-.05,.5,1.05}) { const Vec d=planet::normalize(t.at(u,v)); const int i=std::clamp(int((planet::longitude(d)/360+.5)*60),0,59), j=std::clamp(int((.5-planet::latitude(d)/180)*30),0,29);
             if (const auto w="built/"+std::to_string(j)+"-"+std::to_string(i); !builtHas(j*60+i) && words.find(w+'\n')==std::string::npos) words+=w+'\n'; }
     }
-    if (std::size_t(body)<lolaOf.size() && lolaOf[std::size_t(body)]) for (const int k:lolaOf[std::size_t(body)]->wants({face,level,x,y},N)) { const auto [from,size]=lolaOf[std::size_t(body)]->range(k); words+="lola/"+std::to_string(k)+"/"+std::to_string(from)+"/"+std::to_string(size)+"\n"; }
+    if (std::size_t(body)<lolaOf.size() && lolaOf[std::size_t(body)]) for (const int k:lolaOf[std::size_t(body)]->wants({face,level,x,y},N)) { const auto [from,size]=lolaOf[std::size_t(body)]->range(k); words+="lola/"+std::to_string(k)+"/"+std::to_string(from)+"/"+std::to_string(size); if (const auto& f=lolaOf[std::size_t(body)]->file(k); !f.empty()) words+="/"+f; words+='\n'; }
     if (const auto* s=planet::scarsOf(bodies[std::size_t(body)].get())) {
         for (const auto id:s->wants({face,level,x,y},N)) { words+="plot/"; words+=id; words+='\n'; }
         if (std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)]) for (const auto& t:s->leans({face,level,x,y},N)) for (const auto& w:heightsOf[std::size_t(body)]->wants(t,int(std::lround(t.side(bodies[std::size_t(body)]->radius())/planet::Scars::kFine))))

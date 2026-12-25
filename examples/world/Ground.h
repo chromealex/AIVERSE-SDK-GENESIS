@@ -140,6 +140,7 @@ vec4 cragFold(vec3 p,int wrap) { vec3 k=floor(p),f=p-k,u=f*f*(3.0-2.0*f),du=6.0*
 void cragged(float bare,vec3 at,vec3 rise,float z,vec3 up,vec4 mean,vec3 lie,float px,mat3 turn,inout vec3 raw,inout float snow,inout vec3 n) {
     float steep=1.0-dot(lie,up),foot=smoothstep(0.05,0.22,max(steep,0.4*(1.0-dot(n,up)))),wall=smoothstep(0.20,0.42,steep);
     foot*=mix(bare,1.0,smoothstep(0.34,0.50,steep));
+    if(g_beds.x>0.5)foot*=1.0-0.85*smoothstep(4.0,14.0,px);      // from afar no bed is drawn here any more, but the pictures of the tile show them, and their mean does not
     cragLies=dot(n,up); if(foot<=0.0)return;
 #if defined(ICE_LEAN)||defined(LAND_FAR)
     const int kMost=3;

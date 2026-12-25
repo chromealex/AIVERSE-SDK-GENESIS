@@ -81,22 +81,30 @@ def whole():
     return np.clip(tone, -.6, .6) * np.clip((86 - lat) / 6, 0, 1)[:, None].astype(np.float32)
 
 
-def country(tone, north, south, west, east):
-    """The same, 256 points a degree."""
-    n, s, w, e = north + 1, south - 1, west - 1, east + 1
+def warm(n, s, w, e):
+    """The logarithm of the heat of the day, 256 points a degree."""
     url, width, height = WARMTH
     per = width / 360
     top, left = int((90 - n) * per), int((w % 360) * per)
     seen = rows(url, start(url, height), width, top, int((n - s) * per))[:, left:left + int((e - w) * per)]
     seen = np.asarray(Image.fromarray(seen).convert("F").resize(((e - w) * FINE, (n - s) * FINE), Image.Resampling.BOX))
-    seen = np.log(np.maximum(seen, 8) / 255)
+    return np.log(np.maximum(seen, 8) / 255)
+
+
+def country(tone, north, south, west, east, seen=None, heights=None, sheer=0):
+    """The same, 256 points a degree. The heat, the heights and `sheer`, if they are given, reach a degree further to all sides.
+
+    sheer: 1 on walls whose shade is in their heights already. What is left there is shade too, by another Sun than ours, and it would put out the light."""
+    n, s, w, e = north + 1, south - 1, west - 1, east + 1
+    seen = warm(n, s, w, e) if seen is None else seen
+    heights = fine_heights(n, s, w, e, FINE) if heights is None else heights
     fine = seen - blur(seen, 26)            # 6 km: what is wider the colour mosaic has
-    fine -= lit(np.clip(fine, -.5, .5), blur(fine_heights(n, s, w, e, FINE), .7), 60)
+    fine -= lit(np.clip(fine, -.5, .5), blur(heights, .7), 60)
     # The contrast of the frames and the hours differ: each place is brought to the same, and black shadows are let go.
     fine *= DEPTH / np.sqrt(blur(np.clip(fine, -.2, .2) ** 2, 40) + .07 ** 2)
     fine = .15 * np.arcsinh(fine / .15)
     wide = sample(tone, (90 - n) * WHOLE + (np.arange(seen.shape[0]) + .5) / FINE * WHOLE - .5, (w + 180) * WHOLE + (np.arange(seen.shape[1]) + .5) / FINE * WHOLE - .5)
-    return (wide + fine)[FINE:-FINE, FINE:-FINE]
+    return (wide + fine * (1 - .85 * sheer))[FINE:-FINE, FINE:-FINE]
 
 
 def main(out):

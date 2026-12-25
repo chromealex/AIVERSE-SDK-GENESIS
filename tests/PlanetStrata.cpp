@@ -1,6 +1,7 @@
 // Rocks known by name (examples/planet/Strata.h) and sheer walls of the measured relief: the beds lie where they should, a wall shows them, nothing breaks off
 // in a step, and a wall between two pixels of a survey has an even edge.
 #include "../examples/planet/Heights.h"
+#include "../examples/planet/Lavas.h"
 #include <chrono>
 #include <cstdio>
 #include <string>
@@ -70,8 +71,36 @@ void edge() {
     std::printf("edge: %.1f m to and fro in the middle of the wall, %.2f and %.2f m off at 45 m\n",high-low,foot,top);
     check(high-low<22,"the edge of a wall runs even",high-low); check(foot<.5 && top<.5,"beside the wall nothing changes",std::max(foot,top));
 }
+// The wall of a canyon of Mars as the stereo camera has it: spurs and hollows, thirty degrees steep.
+struct Flank : Survey {
+    static constexpr double kM=3389500, kA=-11.3, kO=-66;
+    static Vec aside(double east,double north) { return direction(kA+north/kM*180/kPi,kO+east/(kM*std::cos(kA*kPi/180))*180/kPi); }
+    double spacing(double step) const override { return std::max(step,232.); }
+    bool at(Vec d,double,Place& p) const override {
+        const double n=(latitude(d)-kA)*kPi/180*kM, e=(longitude(d)-kO)*kPi/180*kM*std::cos(kA*kPi/180); p.over=220*std::cos(e/500);
+        p.height=.62*n+p.over; p.water=dry; p.spacing=232; p.north=.62; p.east=-220./500*std::sin(e/500); return true;
+    }
+};
+void mars() {
+    Look l; l.radiusM=Flank::kM; l.seed=20261224; l.measuredRelief=l.measuredColor=l.cratered=true; l.pressurePa=610; l.gravityG=.379; l.rainMm=0; l.coldC=-114; l.hotC=-31;
+    Fields f; f.width=256; f.height.assign(256*128,0); f.life.assign(128*64*3,0); f.ground.assign(128*64*3,40); const Ground g(l,std::move(f),128); const Flank flank; const_cast<Ground&>(g).measure(&flank);
+    check(g.ledged(Flank::aside(0,0))>.99 && g.ledged(direction(18.6,-133))==0 && g.ledged(direction(-40,-66))==0,"beds in the canyons of Mars and nowhere else there",g.ledged(Flank::aside(0,0)));
+    double worst=0, last=Lavas::hard(-5000); for (double y=-5000;y<9000;y+=.5) { const double v=Lavas::hard(y); worst=std::max(worst,std::fabs(v-last)); last=v; } check(worst<.02,"no flow ends in a step",worst);
+    double off=0, spur=0, hollow=0; int crest=0, low=0;
+    for (int line=0;line<16;++line) {
+        const double east=line*197.; double old[2]{}; for (int k=-1200;k<=1200;++k) {
+            const Vec d=Flank::aside(east,k*1.); Survey::Place p; flank.at(d,1,p); const double h=g.height(d,1); off=std::max(off,std::fabs(h-p.height));
+            if (k>-1199) { const double bend=std::fabs(h-2*old[0]+old[1]); if (p.over>120) { ++crest; spur+=bend; } if (p.over<-120) { ++low; hollow+=bend; } } old[1]=old[0]; old[0]=h;
+        }
+        for (const double step:{1.,8.}) for (int k=-1200;k<1200;k+=4) { double a=k*1., b=a+4; const auto high=[&](double n) { return g.height(Flank::aside(east,n),step); }; double A=high(a), B=high(b); if (std::fabs(B-A)<6) continue;
+            for (int i=0;i<13;++i) { const double m=(a+b)/2, M=high(m); if (std::fabs(M-A)>std::fabs(B-M)) { b=m; B=M; } else { a=m; A=M; } } check(std::fabs(B-A)<.25,"a wall of Mars breaks off",B-A); }
+    }
+    std::printf("mars: at most %.0f m off the survey, roughness %.3f on the spurs, %.3f in the hollows\n",off,spur/crest,hollow/low);
+    check(off<190,"the ribs stay at the measured wall",off); check(spur/crest>1.5*hollow/low,"rock on the spurs, rubble in the hollows",spur/crest);
+    const_cast<Ground&>(g).measure(nullptr);
+}
 } // namespace
 int main() {
-    const auto t0=std::chrono::steady_clock::now(); column(); edge(); wall();
+    const auto t0=std::chrono::steady_clock::now(); column(); edge(); wall(); mars();
     std::printf("%s, %.1f s\n",failures ? "FAILED" : "ok",std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count()); return failures!=0;
 }
