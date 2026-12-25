@@ -957,6 +957,7 @@ public:
         auto i=std::make_unique<Bergs>(Bergs::Hooks{airGlsl(0)+"float bergShade(vec3 p,vec3 n){ return cloudLit(p,1.); }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },
             [this](Vec dir) { return Bergs::Water{brinkAt(seaOf,dir),pack ? pack->share(dir) : 0,seaOf==earth && !(era.on && !era.today) ? planet::bergHaunt(dir) : planet::Haunt{}}; }});
         if (bergs=i.get(); !add(std::move(i))) bergs=nullptr;
+        co_yield 0;
         // Floaters: stone above, a skirt below. As with the bergs, the sea refracts what of them is under it.
         auto island=std::make_unique<DrifterLayer>(DrifterLayer::Hooks{airGlsl(0)+"float drifterShade(vec3 p){ return cloudLit(p,1.); }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },
             [this](Vec dir) { double h=0; if (!ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h)) h=NAN; return DrifterLayer::Water{h,pack ? pack->share(dir) : 0,ground.waters(seaOf,dir).algae}; },[this] { return submerged; }},lean);
