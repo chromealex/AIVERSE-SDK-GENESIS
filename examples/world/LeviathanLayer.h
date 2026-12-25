@@ -31,7 +31,7 @@ public:
 
     /// Call one now: which of kinds(), -1 for whoever is next. It comes as soon as the eye is deep enough. False: nobody lives here.
     bool meet(int which=-1) { if (kinds_.empty()) return false; way_.drop(); wait_=0; asked_=which; return true; }
-    /// For checks and films: the one that swims now, so many seconds on.
+    /// For checks and films: the one that swims now, so many seconds on; at a stretch when the next picture is made.
     void run(double seconds) { ahead_+=seconds; }
 
     /// For the page: who is near, how far its skin is, where in the picture; calls counts the times it has raised its voice.
@@ -114,7 +114,7 @@ private:
         waits_=!instant_; if (waits_) dev.setDeferredShaderBuild(true); const bool good=parts(dev,kind); if (waits_) dev.setDeferredShaderBuild(false); return good;
     }
     bool parts(gfx::Device& dev, const Kind& kind) {
-        const std::string head=std::string(kPlaceGlsl)+Undersea::words()+kBlock+kBend, water=water_.optics()+kBlock+(lean_ ? "#define SIZES 3\n" : "#define SIZES 6\n")+kNoise;
+        const std::string head=std::string(kPlaceGlsl)+Undersea::words()+kBlock+kBend, water=water_.optics()+kBlock+(lean_ ? "#define SIZES 3\n" : "#define SIZES 6\n")+kNoise+aiverse::genesis::creature::eye::kGlsl;
         const auto shader=[&](const std::string& v, const std::string& p, const char* label) { gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=p.c_str(); d.uniformSlots=5; d.textureSlots=water_.textures(); d.label=label; const auto s=dev.createShader(d); if (s.valid()) shaders_.push_back(s); else error_=std::string(label)+": "+std::string(dev.lastError()); return s; };
         const auto body=shader(head+kVertex,water+kSkin,"giant of the deep"), spark=shader(head+kSparkVertex,water+kSpark,"giant, sparks"); if (!body.valid() || !spark.valid()) return false;
         gfx::PipelineDesc p; p.shader=body; p.stride=sizeof(LeviathanPoint); p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label="giant of the deep"; p.attrCount=3; p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::Float3,12}; p.attrs[2]={2,gfx::VertexFormat::Float4,24};
@@ -184,7 +184,7 @@ void main(){
       float id=knot(ivec3(floor(cell_*vec2(2.,1.1547)+.5),4))*.5+.5; vec2 ae=abs(e); float r=max(ae.x,dot(ae,vec2(.5,.866))), groove=smoothstep(.36,.50,r)*fine; fine*=.75+.25*size;
       float saddle=smoothstep(.25,.7,.5+.5*sin(z*(lizard?58.:150.)+3.*grain+sin(a*2.)))*smoothstep(-.35,.35,k); base*=mix(1.45,.42,saddle)*(.75+.5*id*fine); base*=1.-.65*groove; ao*=1.-.45*groove; vec3 dome=(T*e.x+A*e.y)*fine*(1.-flesh); g-=dome*2.0; gloss=.55;
       vec4 crust=knots(p/(L*.0065)); float old=smoothstep(.40,.70,crust.w+.5*knots(p/(L*.06)+5.).w)*smoothstep(.0,.8,k); base=mix(base,vec3(.20,.19,.16),old*.45); g+=crust.xyz*old*.2;
-      if(flesh>0.){ float back=smoothstep(.10,.97,z/hinge), fold=.5+.5*sin(z*L*2.6+grain*2.); base=mix(base,vec3(.34,.10,.09)*(.35+.65*fold),flesh); ao*=mix(1.,mix(.70,.12,back),flesh); own+=vec3(1.,.20,.10)*flesh*fold*(.012+.055*back*back*back*(.6+.4*sin(time*.42))); g+=T*cos(z*L*2.6+grain*2.)*flesh*.8; }
+      if(flesh>0.){ float back=smoothstep(.10,.97,z/hinge), fold=.5+.5*sin(z*L*2.6+grain*2.); base=mix(base,vec3(.34,.10,.09)*(.35+.65*fold),flesh); ao*=mix(1.,mix(.70,.12,back),flesh); vec3 lump=fleshAt(p/(hinge*L)*22.,jaw?1.:0.); base*=mix(1.,lump.x,flesh); gloss=mix(gloss,1.5-lump.z,flesh); own+=vec3(1.,.20,.10)*flesh*lump.x*fold*(.012+.055*back*back*back*(.6+.4*sin(time*.42))); g+=T*cos(z*L*2.6+grain*2.)*flesh*.8; }
       // Gills on the neck: clefts cut into the hide, one behind another. The look goes down into them to where it meets a wall; combs of flesh in them, and the blood glows only at the bottom.
       float cell=.0118, no=clamp(floor((z-.236)/cell+.5),-2.,2.), x=(z-.236+.010*(k-.1)*(k-.1))/cell-no, high=(k+.02)/(.62-.05*abs(no)), open=.30*sqrt(max(1.-high*high,0.))*(.80+.20*sin(time*.42-no*.5));
       if(lizard&&!jaw&&open>.02&&abs(x)<.62){ float room=cell*L, vn=max(dot(V,D),.12), sx=dot(V,T)/vn/room, sa=dot(V,A)/vn, deep=L*.0170*open/.30, y=0., xx=x;
@@ -202,8 +202,9 @@ void main(){
   else if(part==7){ float u=vOwn.y, v=vOwn.z-.5, ridge=.5+.5*sin(v*26.+grain*2.); base=mix(gSkin.rgb*1.2,vec3(.23,.21,.17),.25+.6*u)*(.55+.6*ridge)*(1.+.5*grain); ao=.35+.65*smoothstep(0.,.45,u); gloss=.5; own+=gGlow.rgb*smoothstep(.72,1.,u)*.10; }
   else if(part==2&&vOwn.w<.01){ float u=vOwn.y; base=mix(vec3(.30,.10,.08),mix(vec3(.38,.30,.17),vec3(.62,.58,.47),smoothstep(.1,.7,u)),smoothstep(.04,.14,u)); ao=.35+.65*smoothstep(0.,.5,u); own+=gGlow.rgb*.02*u; g=vec3(0.); gloss=1.4; }
   else if(part==2){ float u=vOwn.y; base=gBelly.rgb; vec3 c=plan>1.5?mix(gGlow.rgb,gAccent.rgb,step(.72,vOwn.z)):gGlow.rgb; float run=pow(.5+.5*sin(u*16.-time*1.3+vOwn.z*6.),6.); own+=c*(smoothstep(.955,.975,u)*(plan>1.5?1.2:3.2)+run*(plan>1.5?.75:.25)+.12); g=vec3(0.); }
-  else if(part==3&&vOwn.w>.5){ float r=length(vOwn.yz), rim=1.-abs(dot(N,V)); base=vec3(.02); alpha=.06+.50*pow(rim,3.); vec3 H=normalize(V+lUp.xyz); own+=(gGlow.rgb*.6+.25)*(pow(max(dot(N,H),0.),260.)*1.6+.10*pow(rim,4.)); g=vec3(0.); gloss=2.; }       // the lens: it shows by its edge and by the light from above in it
-  else if(part==3){ float r=length(vOwn.yz), b=atan(vOwn.z,vOwn.y), rays=.5+.5*knots(vec3(cos(b)*7.,sin(b)*7.,r*3.)).w, iris=smoothstep(.36,.42,r); base=mix(vec3(.001),mix(gAccent.rgb*.55,gSkin.rgb,smoothstep(.70,.98,r))*(.35+.9*rays),iris); ao=mix(.05,.35+.65*r,iris); own+=gAccent.rgb*iris*smoothstep(1.,.50,r)*(.08+.30*rays*rays); g=vec3(0.); gloss=.4; }
+  else if(part==3){ vec2 q=vOwn.yz; float h=sqrt(max(1.-dot(q,q),1e-4)); vec3 X=-normalize(vT)*sign(vRest.x), M=normalize(vN)-X*q.x, C=cross(X,M); float d=1./max(dot(M,M),1e-4); vec3 Z=normalize((M*h+C*q.y)*d), Y=cross(Z,X);
+    mat3 turn=transpose(mat3(X,Y,Z)); vec3 to=turn*V, up=turn*lUp.xyz; EyeDot e=eyeAt(vec3(q,h),to,up,gAccent.rgb*.8,1.,foot/vOwn.w); base=e.color; N=normalize(X*e.normal.x+Y*e.normal.y+Z*e.normal.z); if(dot(N,V)<0.) N=-N; ao=e.open; gloss=2.;
+    own+=e.color*.34+(gGlow.rgb*.5+.2)*pow(max(dot(N,normalize(V+lUp.xyz)),0.),240.)*1.2; g=vec3(0.); }      // the bowl behind the lens keeps a little light, as eyes of the deep do
   else if(part==4){ base=mix(vec3(.10,.12,.14),vec3(.35,.38,.40),smoothstep(.2,-.6,vOwn.w)); own+=gGlow.rgb*step(.55,fract(vOwn.y*7.3))*smoothstep(.10,.0,abs(vOwn.z-.42))*1.1; gloss=.8; }
   else if(part==5){ float u=vOwn.z, ribs=pow(abs(cos(vOwn.y*12.)),18.), veins=pow(1.-abs(knots(vec3(p.xy/(L*.012),p.z/(L*.02))).w),14.)*smoothstep(.15,.6,u), rim=1.-abs(dot(N,V)); base=gSkin.rgb*2.2+gBelly.rgb*.3;
     alpha=clamp(.10+.55*pow(rim,2.2)+.22*ribs*smoothstep(.1,.4,u)+.10*veins,0.,.85)*(vOwn.w>.5?.5:1.); float ring=smoothstep(.90,.97,u), dots=lamps(vOwn.y*48./6.2832,(u-.93)*22.,.34,time*1.6,9.).x; own+=gGlow.rgb*(.10*pow(rim,2.)+.20*ribs*smoothstep(.1,.5,u)+.16*veins+.24*ring+2.4*dots); gloss=.5; }

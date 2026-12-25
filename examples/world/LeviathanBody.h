@@ -2,11 +2,12 @@
 // The bodies of the giants of the deep (planet/Leviathan.h), straightened out: metres to the right, up and back from the nose. LeviathanLayer.h bends them
 // along their way. Drawn by formulas alone, no model is loaded.
 #include "../planet/Leviathan.h"
+#include "../../src/CreatureEye.h"
 
 namespace genesis::world {
 
 /// own: which part, then its own numbers: Skin angle from the back, openness, along (from 2 on: the lower jaw); Fin along, out from the root, number; Thread along, number, how freely it swings (0 a tooth, -1 a tooth of the lower jaw);
-/// Eye place on its disc, 1 the clear lens over it; Plate out from the root, across, number; Fish number, along its body, out; Dome angle, from the top to the rim, -; Heart angle, along, number.
+/// Eye place on the unit eye, its radius; Plate out from the root, across, number; Fish number, along its body, out; Dome angle, from the top to the rim, -; Heart angle, along, number.
 struct LeviathanPoint { float at[3], normal[3], own[4]; };
 
 struct LeviathanBody {
@@ -95,13 +96,12 @@ private:
             const double a=v*2*kPi, w=thick*(1-.82*u)*(1+(u>.955 ? 1.6 : 0.)), e=1-std::exp(-u*5); return V{from[0]+out[0]*e+w*std::cos(a),from[1]+out[1]*e+w*std::sin(a),from[2]+long_*u+out[2]*e}; },
             [&](double u, double) { return W{Thread,u,number,loose}; });
     }
-    /// An eye that is deep in truth: a rolled lid, a bowl with the iris going down into the pupil, a clear lens over it.
+    /// The eye and lids of src/CreatureEye.h. It looks out and a little up, so its own side runs along the body: forward on the right, back on the left (kSkin works its axes out from that).
     void eye(double t, double a, double r) {
-        const V p=hull(t,a), q=hull(t,a+.02), e=hull(t+.004,a); V x=minus(q,p), z=minus(e,p); const auto unit=[](V v) { const double l=std::max(std::hypot(v[0],v[1],v[2]),1e-9); return V{v[0]/l,v[1]/l,v[2]/l}; }; x=unit(x); V out=unit(cross(z,x)); if (out[0]*p[0]+out[1]*p[1]<0) out={-out[0],-out[1],-out[2]}; z=unit(cross(out,x));
-        const auto at=[&](double w, double b, double h) { V v; for (std::size_t i=0;i<3;++i) v[i]=p[i]+(x[i]*std::cos(b)+z[i]*std::sin(b))*w*r+out[i]*h*r; return v; }; const int n=lean ? 5 : 10, m=lean ? 12 : 28;
-        sheet(n,m,true,solid,[&](double u, double v) { const double b=v*2*kPi, w=(u*1.25-.25)*kPi; return at(1.30-.42*std::cos(w),b,.10+.44*std::sin(w)*(1+.18*std::cos(b*2))); },[&](double u, double v) { return W{Skin,a,.55+.45*std::sin(u*kPi),t+v*0}; });
-        sheet(n,m,true,solid,[&](double u, double v) { const double w=.02+.98*u; return at(w,v*2*kPi,.18-.95*std::pow(1-w,.8)); },[&](double u, double v) { const double w=.02+.98*u, b=v*2*kPi; return W{Eye,w*std::cos(b),w*std::sin(b),0}; });
-        sheet(n,m,true,clear,[&](double u, double v) { const double w=u*kPi*.5; return at(std::sin(w)*.98,v*2*kPi,.16+.46*std::cos(w)); },[&](double u, double v) { const double w=std::sin(u*kPi*.5), b=v*2*kPi; return W{Eye,w*std::cos(b),w*std::sin(b),1}; });
+        namespace e=aiverse::genesis::creature::eye; const double s=a<0 ? -1 : 1; const V p=hull(t,a), out{s*.96,.28,0}, x{0,0,-s}, y=cross(out,x);
+        const auto put=[&](const e::Mesh& m, bool lid) { const auto base=std::uint32_t(points.size()); for (const auto& q:m.points) { LeviathanPoint o{}; for (std::size_t i=0;i<3;++i) { o.at[i]=float(p[i]-out[i]*r*.52+(x[i]*q.p[0]+y[i]*q.p[1]+out[i]*q.p[2])*r); o.normal[i]=float(x[i]*q.n[0]+y[i]*q.n[1]+out[i]*q.n[2]); }
+                if (lid) { o.own[0]=Skin; o.own[1]=float(a); o.own[2]=float(1-.45*q.u); o.own[3]=float(t); } else { o.own[0]=Eye; o.own[1]=q.x; o.own[2]=q.y; o.own[3]=float(r); } points.push_back(o); } for (auto k:m.faces) solid.push_back(base+k); };
+        put(e::ball(lean ? 12 : 28,lean ? 2 : 1),false); put(e::lids(lean ? 12 : 32,{.90,.60,.52,.55,s},1.45),true);
     }
     /// The place on the lower jaw while it is shut; LeviathanLayer.h opens it.
     V jaw(double u, double a) const {
@@ -130,7 +130,7 @@ private:
             const double u=(i+.3)/teeth, size=S*(.0085+.0125*std::pow(std::sin(kPi*std::min(u*1.15+.10,1.)),1.3))*(.72+.5*luck(11,std::uint32_t(i)*2+(s>0))); const double t=.013+.130*u;
             const V up=hull(t,1.72*s); tooth({up[0]*.93,up[1]+S*.001,up[2]},s,1,size,S*(.0020+.0008*luck(13,std::uint32_t(i))),luck(12,std::uint32_t(i)),0);
             const V low=jaw((t+.0032-.010+.004)/.185,1.35*s); tooth({low[0]*.90,low[1]-S*.001,low[2]},s,-1,size*.88,S*(.0019+.0008*luck(14,std::uint32_t(i))),luck(15,std::uint32_t(i)),-1); }
-        for (double s:{-1.,1.}) { flipper(.375,1.95,s,L*.235*f,L*.088,.50,.34,1,.32); flipper(.615,1.98,s,L*.200*f,L*.074,.58,.30,2,.30); eye(.128,1.12*s,L*.0088); }
+        for (double s:{-1.,1.}) { flipper(.375,1.95,s,L*.235*f,L*.088,.50,.34,1,.32); flipper(.615,1.98,s,L*.200*f,L*.074,.58,.30,2,.30); eye(.128,1.10*s,L*.0082); }
         const int plates=lean ? 13 : 26; for (double s:{-1.,1.}) for (int i=0;i<plates;++i) { const double u=(i+(s>0 ? .5 : 0.))/plates, t=.150+.76*u; plate(t,s*(.26+.10*std::exp(-u*9)),S*(.010+.040*std::pow(std::sin(kPi*std::pow(u,.72)),1.4))*(.86+.28*luck(16,std::uint32_t(i))),S*.030*(1-.45*u),i+(s>0 ? 40 : 0)); }
         crest(.77,.995,false,L*.052*f,.75,5,5); crest(.80,.995,true,L*.024*f,.8,4,5);
     }
@@ -145,7 +145,7 @@ private:
                 const double u=(i+.35)/teeth, t=.0045+.046*u, size=S*(.0042+.0085*std::pow(std::sin(kPi*std::min(u*.9+.22,1.)),2))*(.7+.55*luck(11,std::uint32_t(i)*2+(s>0)));
                 const V up=hull(t,1.74*s); tooth({up[0]*.93,up[1]+S*.0006,up[2]},s,1,size,S*.0012,luck(12,std::uint32_t(i)),0); const V low=jaw((t+.002-.003)/.064,1.35*s); tooth({low[0]*.90,low[1]-S*.0006,low[2]},s,-1,size*.92,S*.0012,luck(15,std::uint32_t(i)),-1); }
             const V p=hull(.17,2.6*s); thread(p,{s*L*.022,-L*.030,0},L*.34,L*.0013,.5+.4*s,1.1,solid,lean ? 24 : 70); }
-        for (double s:{-1.,1.}) eye(.045,1.10*s,L*.0036);
+        for (double s:{-1.,1.}) eye(.045,1.10*s,L*.0042);
     }
     void bell() {
         const double R=L*.17*k.stout, H=L*.155; const int m=lean ? 48 : 128, n=lean ? 16 : 36;
