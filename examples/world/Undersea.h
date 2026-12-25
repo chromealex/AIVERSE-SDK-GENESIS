@@ -326,8 +326,10 @@ private:
         pale_+=((bed<to ? .42 : 1.)-pale_)*(instant_ ? 1. : 1-std::exp(-f.dt/.6)); lamp_=kLampPower*lit*pale_*(1+from*from/(kHalfLight*kHalfLight));      // mud and sand are far paler than rust: the camera stops down
          // The photographs of divers and small vessels were taken from some metres; close by their lamp is as white as any.
         const double off=life::smooth(2,8,way), r1=survey_ ? 1.2 : life::mix(.80,.36,off), g1=survey_ ? 1. : life::mix(.96,.84,off), b1=survey_ ? 1. : life::mix(1.25,2.5,off);
-        // In muddy water no camera makes up for the way any more: past three times e the light is simply gone.
-        u_.tint={float(std::exp(std::min(lost.x*red,3.))*r1),float(std::exp(std::min(lost.y*.95*way,3.))*g1),float(std::exp(std::min(lost.z*way,3.))*b1),float(1/(kHalfLight*kHalfLight))};
+        // In muddy water no camera makes up for the way any more: past three times e the light is simply gone, and the lamp is left white, so that the water shows its own colour.
+        const Vec part{lost.x*red,lost.y*.95*way,lost.z*way}; const double gone=std::max(0.,std::max({part.x,part.y,part.z})-3), mud=gone/(gone+1), plain=std::exp(std::min(part.y,3.));
+        const auto made=[&](double p, double by) { return float(life::mix(std::exp(std::min(p,3.))*by,plain,mud)); };
+        u_.tint={made(part.x,r1),made(part.y,g1),made(part.z,b1),float(1/(kHalfLight*kHalfLight))};
         rayShare_=std::exp(-z/26)*life::smooth(.05,.4,mu);
         Block& u=u_;
         matrix(u.clip,f.camera.proj(float(f.width)/float(f.height),false)*f.camera.view(),f);
@@ -405,7 +407,9 @@ layout(std140) uniform U3 { mat4 lClip; vec4 lUnit,lBody,lForm,lMain,lSecond,lFl
 #define RAYS 20.
 #define LAMP_SET 9.
 // a lamp at the shoulder is hooded, or the water before the glass would be all one sees
-#define GLOWING (vec3(.00030,.00042,.00140)*min(1.,.4*dot(lLamp.xyz,lLamp.xyz))*min(1.,26./lLamp.w))
+// Muddy water throws the lamp's light back in its own colour: the one it takes least of. Clear water does it in blue.
+#define MUDDY(clear,green) mix(clear,green*pow(min(min(uLost.r,uLost.g),uLost.b)/uLost.rgb,vec3(1.5)),smoothstep(16.,4.,lMurk.x))
+#define GLOWING (MUDDY(vec3(.00030,.00042,.00140),.00055)*min(1.,.4*dot(lLamp.xyz,lLamp.xyz))*min(1.,26./lLamp.w))
 )";
     static constexpr const char* kBeast=R"(
 layout(location=0) in vec4 aA; layout(location=1) in vec4 aB; layout(location=2) in vec4 aC; layout(location=3) in vec4 aD;
@@ -505,7 +509,7 @@ float corners(vec3 p,vec3 N,float j){ return .85; }
 void main(){ vec3 d=lensRay(vUv), L=vec3(0.), l; float t=min(groundFar(vUv,d),1e4), j=fract(ign()+kMore.x);
   if(lLamp.w>0.){ if(t<60.){ vec3 p=d*t, I=lampOn(p,l), N; vec4 s=sheetAt(vUv); if(lMisc.z>.5) N=normalize(textureLod(tex7,vUv,0.).rgb*2.-1.); else { N=normalize(cross(dFdx(p),dFdy(p))); if(dot(N,d)>0.) N=-N; }
       if(s.a<5e4&&max(I.g,I.b)>1e-5){ float face=max(dot(N,l),0.), a=corners(p,N,j); if(face>0.) face*=lampShade(p,N,l,j); vec3 A=s.rgb*(I*(face+FILL*a)+thrownOn(p,N)*a)*.3183*exp(-uLost.rgb*t); L+=A*1.3/(1.+max(A.r*.6,A.g)*1.3); } }      // film gives in to pale things: mud, a white shell
-    L+=glowAt(vUv,t)*GLOWING+mix(vec3(.0006,.0014,.0052),vec3(.0040,.0016,.0007),lUnit.w); }      // black water is never quite black for a camera at its highest gain
+    L+=glowAt(vUv,t)*GLOWING+MUDDY(mix(vec3(.0006,.0014,.0052),vec3(.0040,.0016,.0007),lUnit.w),.0020); }      // black water is never quite black for a camera at its highest gain
   if(lGain.w>.01){ vec3 up=uUp.xyz, S=sunUnder(up); float mu=dot(d,up), e=min(min(t,28.),mu>.02?uKd.w/mu:28.), s=0., c=dot(d,S), g=.80, k=1.+g*g-2.*g*c, ph=(1.-g*g)/(k*sqrt(k))*.24;
     for(int i=0;i<10;i++){ float r=e*(float(i)+j)/10.; vec3 p=d*r, q=p+S*(max(uKd.w-dot(p,up),0.)/max(dot(S,up),.35)); vec2 u=vec2(dot(q-up*dot(q,up),wEast.xyz),dot(q-up*dot(q,up),wNorth.xyz))/RAYS; float in1=smoothstep(1.,.75,max(abs(u.x),abs(u.y)));
       s+=(texture(SKIN,u*.5+.5).r*4.-.85)*in1*exp(-.05*r); }
