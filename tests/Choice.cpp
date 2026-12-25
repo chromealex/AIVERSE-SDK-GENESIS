@@ -16,7 +16,7 @@ std::vector<People> peoples() {
     o[2]={"Lethe",{ground(.333,3.8226e6,4,90000,350,16,693,.43044,.859,40,1.32,.3013,9.9e-5,false,120.9),folk(120.9,74.4,2.677,17.48,43,.333,693,16),starswarm::sunOf(5200,.85,.88),.8,.51,{moon("d1",1277,.1092,466500,95),moon("d2",884,.0756,735800,95),moon("d3",995,.0851,1173000,95),moon("d4",1014,.0867,1875000,95),world("d",9.4,95,true)}}};
     o[3]={"Earth",{ground(1,6.371e6,4.57,101325,210,15,900,.6,1,24,2,.3,1.2e-4,true,65),folk(65,70,1.7,16,25,1,900,15),{},1,.29,{moon("Moon",1737,.1654,384400,1,false),world("Mercury",.383,.0553,false),world("Mars",.532,.107,false),moon("Callisto",2410,.126,1883000,318),moon("Ganymede",2634,.146,1070000,318),moon("Europa",1561,.134,671000,318),moon("Titania",788,.0385,436000,14.5),moon("Rhea",764,.027,527000,95),world("Jupiter",10.97,318,true)}}};
     { auto& g=o[3].home.ground; g.trees=.4; g.mats=0; g.grass=.5; g.sea=.71; g.of(); }
-    return o;
+    const std::uint64_t seeds[]{4468190397735251018ull,3494234200859727643ull,13215072922352740745ull,1}; for (int i=0;i<4;++i) ores(o[std::size_t(i)].home,seeds[i]); return o;
 }
 void tell(const char* name, const Story& s, int every) {
     std::printf("== %s: ends: %s; weighed %ld\n",name,kHeldSaid[int(s.ends)].ru,s.weighed); std::size_t c=0; double next=-1e9;
@@ -44,6 +44,8 @@ int main(int argc, char** argv) {
     { auto a=live(v,-10000,0); const double up=upYear(a); move(a,-2000); need(up<1e8 && upYear(a)==up-2000 && a.years.front().year==-12000,"Vihor","calendar"); }
     { auto h=v; h.folk.calms=1; const auto s=live(h,-10000,9000); need(s.years.back().cover<1e-6 && s.ends==Held::Content,"calm","a people that stops growing in ease needs no sphere"); }
     { auto h=all[2].home; h.folk.calms=.9; need(live(h,-10000,12500).years.back().cover<1e-3,"calmer Lethe","a sphere without the need of it"); }      // a fifth of a percent a year is not enough for them
+    need(all[0].home.ironWork>0 && all[2].home.ironWork==0 && all[0].home.lightWork>all[0].home.ironWork,"metals","what lies in the ground");
+    { auto h=v; h.ironWork=h.lightWork=0; const auto s=live(h,-10000,3000); for (const auto& c:s.choices) need(c.learnt || c.what.kind==Kind::Room || c.what.place>=Place::Orbit || (c.what.stuff!=Stuff::Iron && c.what.stuff!=Stuff::Light),"no ore","builds at home of what does not lie there"); }
     { auto h=v; h.bodies.clear(); const auto s=live(h,-10000,9000); need(s.years.back().cover<1e-9 && s.ends==Held::Matter,"no bodies","made of nothing"); }
     { auto h=v; h.ground.gravityG=2.5; h.ground.radius*=1.8; h.ground.of(); const auto s=live(h,-10000,9000); need(marks(s).up>1e8 && s.ends==Held::Bound,"heavy","leaves a planet that cannot be left"); }
     { auto h=all[1].home; h.ground.grow=.05; const auto s=live(h,-10000,9000); need(marks(s).up>1e8 && s.years.back().people<1e7,"bare","rich where nothing grows"); }

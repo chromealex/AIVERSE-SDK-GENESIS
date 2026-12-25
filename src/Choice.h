@@ -17,6 +17,7 @@
 #include "Craftwork.h"
 #include "DetMath.h"
 #include "Kindred.h"
+#include "Metals.h"
 #include "StarSwarm.h"
 #include "Weigh.h"
 #include <algorithm>
@@ -37,8 +38,15 @@ enum class Kind : std::uint8_t { Power, Food, Rise, Room, Tools };              
 struct Folk { double kg=65, lives=70, grown=16, foodW=110, patience=23, saves=.35, births=.02, calms=.7, enough=1e5; };          // patience: years in which a thing must give back its work; saves: share of spare work put into new things; births: growth a year in plenty; calms: how much of it ease takes away; enough: W a head past which nothing more is wanted
 /// What may be dug beyond the home. Leave out worlds that are lived on or are to be.
 struct Rock { std::string name; double kg=0, radiusM=0, liftJkg=0; bool icy=false, giant=false; };
-struct Home { nation::Ground ground; Folk folk; starswarm::Sun sun; double au=1, land=.5; std::vector<Rock> bodies; double starsLy=5; };       // land: share of the planet that is dry; starsLy: to the next star
+struct Home { nation::Ground ground; Folk folk; starswarm::Sun sun; double au=1, land=.5; std::vector<Rock> bodies; double starsLy=5; double ironWork=-1, lightWork=-1; };       // land: share of the planet that is dry; starsLy: to the next star; ironWork, lightWork: years of bare hands for a kilogram out of its own ground, 0: no ore of it, -1: not told, then as Weigh.h has it (ores() fills them)
 
+/// What metals lie in the ground of the planet and what they cost there (Metals.h). Light metal is the cheapest of aluminium, magnesium and titanium that lies.
+inline void ores(Home& h, std::uint64_t seed) {
+    const auto& g=h.ground; metals::World w; w.seed=seed; w.gravityG=g.gravityG; w.radiusM=g.radius; w.ageGyr=g.ageGyr; w.iron=g.iron; w.rust=g.rust; w.heat=g.heat; w.rainMm=g.rainMm; w.warmC=g.warmC; w.seaShare=g.sea; w.oxygenPa=g.airPa*g.oxygenPermille/1000; w.flux=g.flux; const auto all=metals::lode(w);
+    constexpr double year=metals::kYear/3000;      // a year of work has 2000 hours there and 3000 here
+    const auto of=[&](metals::Metal m) { const auto& q=all[std::size_t(m)]; return q.lies ? q.work*year : 0; }; h.ironWork=g.iron>.05 ? of(metals::Metal::Iron) : 0;      // a planet too light to hold iron has none in its crust either: Craftwork.h says so, Metals.h does not look
+     h.lightWork=0; for (auto m:{metals::Metal::Aluminium,metals::Metal::Magnesium,metals::Metal::Titanium}) if (const double c=of(m);c>0 && (h.lightWork<=0 || c<h.lightWork)) h.lightWork=c;
+}
 struct Thing {
     Kind kind=Kind::Power; std::uint8_t form=0; Stuff stuff=Stuff::Earth; Place place=Place::Ground; No no=No::None;
     double cost=0, gives=0, most=0, lasts=30, pays=0;      // cost: work for a unit (a watt, one fed, one housed; the whole of a way up); gives: work a year for a unit; most: units there can be; pays: share of its cost it gives back in a year
@@ -81,9 +89,11 @@ struct Now {
         if (g.heat>.9) t=std::max(t,1100.); if (g.clear>.2 && h>=3 && (t>=1450 || level(Skill::Heat)>=6)) t=std::max(t,2800.); if (perHead()>300 && h>=6) t=3000; return t;
     }
     double perHead() const { return homeW/std::max(people-away,1.); }
-    double there(Stuff s) const { const auto& g=home.ground; switch (s) { case Stuff::Earth: return 1; case Stuff::Living: return g.grow; case Stuff::Thread: return std::sqrt(g.grow); case Stuff::Iron: return g.iron>.05 ? std::min(1.,.2+g.rust*.5+g.iron) : 0; case Stuff::Glass: return 1; case Stuff::Light: return .5; default: return std::sqrt(g.grow); } }
+    /// What its ground asks for a kilogram of a metal; -1: not told.
+    double lode(Stuff s) const { return s==Stuff::Iron ? home.ironWork : s==Stuff::Light ? home.lightWork : -1; }
+    double there(Stuff s) const { const auto& g=home.ground; if (const double w=lode(s);w>=0) return w>0 ? 1 : 0; switch (s) { case Stuff::Earth: return 1; case Stuff::Living: return g.grow; case Stuff::Thread: return std::sqrt(g.grow); case Stuff::Iron: return g.iron>.05 ? std::min(1.,.2+g.rust*.5+g.iron) : 0; case Stuff::Glass: return 1; case Stuff::Light: return .5; default: return std::sqrt(g.grow); } }
     /// Work for a kilogram, less the better they know it.
-    double kgWork(Stuff s) const { const auto& m=kMatter[int(s)]; const double over=skill[std::size_t(m.skill)]-m.level; return m.work*std::max(pow(.6,std::max(over,0.)),.05)/std::max(there(s),.05); }
+    double kgWork(Stuff s) const { const auto& m=kMatter[int(s)]; const double over=skill[std::size_t(m.skill)]-m.level; return (lode(s)>0 ? lode(s) : m.work)*std::max(pow(.6,std::max(over,0.)),.05)/std::max(there(s),.05); }
     /// Share of the work in space that hands still do.
     double hands() const { return std::max(1/(1+exp(2.5*(skill[std::size_t(Skill::Reckon)]-9))),1e-7); }
 };
