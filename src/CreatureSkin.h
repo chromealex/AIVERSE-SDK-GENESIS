@@ -44,7 +44,9 @@ namespace detail {
 /// feathers follow the sheet they grow on. Heights are metres: the normals come out as steep as the skin is.
 struct Hide {
     const Body& b; const Genome& g; Relief relief; std::uint32_t s0; float S, wave, cell, lean; double mask, socks; bool round, eats; V dust, deep, worn, up_, ahead_;
-    Hide(const Body& body, std::uint32_t seed, float w, float c, float l, double m, double k) : b(body), g(body.genome), relief(body.genome,body.size), s0(seed), S(float(body.size)), wave(w), cell(c), lean(l), mask(m), socks(k), round(body.genome.plan==Plan::radial), eats(body.genome.head==Head::maw || body.genome.head==Head::jaw) {
+    /// What the grain of the skin is measured by: the body, and of a ball of rods only the small one in the middle.
+    static double hide(const Body& b) { return b.genome.roll==2 ? 2.2*b.genome.wide : b.size; }
+    Hide(const Body& body, std::uint32_t seed, float w, float c, float l, double m, double k) : b(body), g(body.genome), relief(body.genome,hide(body)), s0(seed), S(float(hide(body))), wave(w), cell(c), lean(l), mask(m), socks(k), round(body.genome.plan==Plan::radial), eats(body.genome.head==Head::maw || body.genome.head==Head::jaw) {
         const auto grey=[](V c) { return .3*c.x+.6*c.y+.1*c.z; }; const V q=mix(g.belly,g.base,.35); dust=mix(V{1,.82,.60}*grey(q),q,.35); deep=mix(mix(g.base,V{.8,.95,1.15}*grey(g.base),.45),g.mark,.35)*.62; worn=mix(g.belly,V{1.05,.95,.80}*grey(g.belly),.5);
         ahead_=unit(V{0,b.mouth.y-b.headAt.y+.12*g.skull,b.mouth.z-b.headAt.z}); up_=V{0,ahead_.z,-ahead_.y}; }
     struct Dot { V colour; float high=0, rough=.7f, ao=1, glow=0; };
@@ -67,7 +69,7 @@ struct Hide {
         // A row of patches of the accent along the flank, where kin know each other by.
         if (g.glow<=0 && !round && !foot && !lid && limb<1 && g.plan!=Plan::floater && g.cover!=Cover::fur && g.cover!=Cover::chitin) C=mix(C,mix(g.accent,g.base*1.4,.35)*(.85+.2*small),(1-limb)*.42*smooth(.50,.72,up+.05*mid)*smooth(.97,.84,up)*smooth(.05,.60,noise(Z/S*3.4f,3.7f,.5f,s0+14)+.25f*small)*smooth(-.25,.30,noise(X/S*13.f,Y/S*13.f,Z/S*13.f,s0+16)+.5f*small));
         double at_eye=9; if (g.eyes>0) { for (const V& q:b.eyes) at_eye=std::min(at_eye,len(P-q)/g.eye); if (mask>0) C=mix(C,g.accent*(.9+.2*small),.34*smooth(3.0,1.9,at_eye+.5*mid+.3*small)); if (!lid) { C=mix(C,g.mark*.30,.85*smooth(1.75,1.25,at_eye)); ao*=float(mix(.55,1,smooth(1.0,1.7,at_eye))); } }
-        double bald=0; const V h=(P-b.headAt)*(1/g.skull); const double front=dot(h,ahead_), high=dot(h,up_); const bool face=s.limb<0 && !round && g.plan!=Plan::floater && front>.02 && front<1.7;
+        double bald=0; const V h=(P-b.headAt)*(1/g.skull); const double front=dot(h,ahead_), high=dot(h,up_); const bool face=s.limb<0 && g.roll!=2 && !round && g.plan!=Plan::floater && front>.02 && front<1.7;
         if (face) {      // the line of the mouth between two lips, nostrils, a beak
             if (hard) { C=mix(C,g.mark*.45,.8*smooth(.88,1.22,front)*smooth(.02,-.12,high)); }
             else if (g.head==Head::snout || g.head==Head::blunt || g.head==Head::maw || g.head==Head::jaw || g.plan==Plan::serpent) { const V m=P-b.mouth; const double q=(m.y+m.z*.12+std::fabs(m.x)*.10)/g.skull, wide=smooth(.36,.52,front), t=smooth(.026,.008,std::fabs(q))*wide, lip=(std::exp(-std::pow((q-.040)/.022,2.))+.8*std::exp(-std::pow((q+.040)/.022,2.)))*wide; H+=float(g.skull*(.012*lip-.022*t)); C=mix(C,worn,.30*lip); C=mix(C,g.mark*.12,.92*t); ao*=float(1-.6*t); bald=std::max(t,.8*lip); }

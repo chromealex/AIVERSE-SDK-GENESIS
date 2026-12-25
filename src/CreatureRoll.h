@@ -40,10 +40,11 @@ template<class Chain, class Thin, class M> void hoop(M& m) {
     for (int i=0;i<n;++i) { const double at=n==4 ? place[i] : 1.8+i*4.1; const int k=std::min(kRing-1,int(at)); for (int side:{1,-1}) { const V hip{side*W*.60,h.high-D*.12,-T*.5+at*h.piece}, to{side*W*.86,0,hip.z}; m.leg(hip,to,V{0,0,i*2>=n ? -1. : 1.},g.thick,own[k],(side>0 ? 0. : .5)+i*.17); } }
     // A plate for every joint. In the ring the open part of each lies on the cylinder; its front edge goes under the next one.
     const double half=kPi/kRing*1.42; for (int i=0;i<kRing;++i) { Thin t; t.what=3; const int rows=12, cols=16; const double mid=-T*.5+(i+.5)*h.piece;
-        for (int r=0;r<=rows;++r) { const double u=double(r)/rows, a=mix(-half,half,u), sunk=D*(.13*smooth(.80,1.,u)+.05*smooth(.10,0.,u)); std::vector<V> outer, inner;
+        for (int row=-1;row<=rows+1;++row) { const int r=std::clamp(row,0,rows); const double u=double(r)/rows, a=mix(-half,half,u), sunk=D*(.13*smooth(.80,1.,u)+.05*smooth(.10,0.,u)); std::vector<V> outer, inner;
             for (int j=0;j<=cols;++j) { const double b=mix(-1.72,1.72,double(j)/cols), sn=std::sin(b), cs=std::cos(b), x=std::copysign(std::pow(std::fabs(sn),.55),sn)*W, up=cs>0 ? std::pow(cs,.50)*h.top : cs*D*.9; const double thick=D*(.02+.07*std::max(0.,cs)); const auto put=[&](double x, double y) { const double R=h.chord+y; return V{x,h.high-h.chord+R*std::cos(a),mid+R*std::sin(a)}; };
                 outer.push_back(put(x,up-sunk)); inner.push_back(put(x*.94,up-sunk-thick)); }
-            std::vector<V> o=outer; for (int j=cols-1;j>=0;--j) o.push_back(inner[std::size_t(j)]); std::reverse(o.begin(),o.end()); t.rows.push_back(o); t.weights.push_back({{own[i],1.}}); }
+            // An arch, closed all round and at both ends along its own thickness: in the ring one looks at its rims from the side.
+            std::vector<V> o=row==r ? outer : inner; for (int j=cols;j>=0;--j) o.push_back(inner[std::size_t(j)]); o.push_back(o.front()); std::reverse(o.begin(),o.end()); t.rows.push_back(o); t.weights.push_back({{own[i],1.}}); }
         m.thin.push_back(std::move(t)); }
 }
 
