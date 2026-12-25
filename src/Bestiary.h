@@ -89,17 +89,17 @@ inline void dressed(const Input& in, const upright::Shape& u, creature::Genome& 
     static constexpr V dyes[]{{.66,.115,.050},{.70,.38,.070},{.10,.30,.33},{.74,.30,.05},{.30,.10,.34},{.62,.14,.22},{.16,.34,.12}}; { Dice pg(u.seed^0x91637); const Dye own=dye(pg.in(0,6.2832),u.dim>.5 ? pg.in(.15,.60) : pg.in(.15,.55)); const double turn=pg.in(-1.1,1.1)*(1-u.dim); c.base=own(tone(c.base,turn,1.,.3*c.base.x+.6*c.base.y+.1*c.base.z)); c.belly=own(c.belly,.8); c.mark=own(c.mark,.8); } c.accent=tone(dyes[all.pick(7)],all.in(-.04,.04),1,.25); f.blood=u.blueBlood ? V{.20,.36,.58} : V{.58,.23,.18}; f.horn=V{.36,.25,.115};
     static constexpr V eyes[]{{.46,.27,.045},{.42,.30,.06},{.30,.115,.030},{.20,.36,.46},{.52,.33,.030},{.18,.36,.14},{.40,.14,.30}}; o.iris=eyes[all.pick(7)]; if (l.night>.7) o.iris={.10,.055,.06};
     // Cloth of what grows there: undyed, a little of the dye of the people in it.
-    const V dye=c.accent*(1/std::max({c.accent.x,c.accent.y,c.accent.z,1e-3})); w.trim=dye; w.cloth=creature::mix(all.luck(.35) ? V{.74,.66,.50} : V{.62,.55,.44},dye,all.in(.05,.28)); const bool tail=u.tail>.1;
+    const V dye=c.accent*(1/std::max({c.accent.x,c.accent.y,c.accent.z,1e-3})); w.trim=dye; w.cloth=creature::mix(all.luck(.35) ? V{.74,.66,.50} : V{.62,.55,.44},dye,all.in(.05,.28)); Dice cut(u.seed^0xfa5410); const int way=cut.pick(3); const double much=cut.in(.0,.55); const bool tail=u.tail>.1;
     if (u.wings) { w.body=4; w.low=3; w.beads=true; w.pouches=2; }
     else if (u.cold>.4) { w.legs=1; w.boots=u.toe<1.6; w.body=2; w.shoulders=2; w.pouches=1; w.cloth=creature::mix(w.cloth,V{.42,.30,.22},.4); }
     else if (u.heavy>.5) { w.low=1; w.straps=2; w.cuffs=all.luck(.7); w.beads=all.luck(.7); }
     else if (l.swim>.55 && u.wet>.4) { w.low=2; w.shoulders=all.luck(.75) ? 3 : 0; w.straps=1; w.beads=all.luck(.6); w.cloth=creature::mix(V{.40,.46,.16},dye,all.in(.05,.25)); }
-    else if (u.dry>.5) { w.legs=2; w.body=5; w.sash=all.luck(.75); w.cuffs=all.luck(.3); w.cloth=creature::mix(V{.86,.70,.48},dye,all.in(.0,.15)); }
-    else if (l.browse>.6) { w.body=3; w.shoulders=all.luck(.75) ? 2 : 1; w.collar=true; w.beads=all.luck(.4); }
-    else if (l.climb>.55) { w.legs=1; w.body=1; w.shoulders=1; w.straps=2; w.cuffs=true; w.collar=all.luck(.7); w.pouches=3; }
-    else if (l.night>.6) { w.legs=1; w.boots=true; w.body=1; w.shoulders=1; w.waistcoat=true; w.straps=1; w.loops=true; w.collar=all.luck(.7); w.pouches=2; }
-    else { w.legs=1; w.boots=u.toe<1.6; w.body=2; w.shoulders=1; w.collar=true; w.beads=all.luck(.6); w.pouches=1+all.pick(2); }
-    if (tail && w.legs==1) { w.legs=2; if (w.body==1) w.low=3; } if (u.neck>.06) w.collar=true;
+    else if (u.dry>.5) { w.legs=2; w.body=way==0 ? 3 : 5; if (way==1) { w.shoulders=2; w.legs=0; } if (way==2 && cut.luck(.5)) { w.body=0; w.low=3; w.straps=1; w.beads=true; } w.sash=all.luck(.75); w.cuffs=all.luck(.3); w.cloth=creature::mix(V{.86,.70,.48},dye,all.in(.0,.15)); }
+    else if (l.browse>.6) { w.body=way==0 ? 2 : way==1 ? 5 : 3; if (way) w.legs=w.body==3 ? 0 : 2; else w.legs=1; w.shoulders=all.luck(.75) ? 2 : 1; w.collar=true; w.beads=all.luck(.4); }
+    else if (l.climb>.55) { w.legs=way==2 ? 2 : 1; w.body=way==0 ? 0 : 1; if (way==2) w.low=3; w.shoulders=1; w.straps=2; w.cuffs=true; w.collar=all.luck(.7); w.pouches=3; }
+    else if (l.night>.6) { w.legs=1; w.boots=true; w.body=1; w.shoulders=1; w.waistcoat=way!=0; w.straps=1; w.loops=way!=0; if (way==0) w.body=2; if (way==1) w.shoulders=0; w.collar=all.luck(.7); w.pouches=2; }
+    else { w.legs=1; w.boots=u.toe<1.6; w.body=way==0 ? 5 : way==1 ? 1 : 2; if (way==0) w.legs=2; w.shoulders=way==1 ? 0 : 1; w.waistcoat=way==1; w.sash=way==0; w.collar=true; w.beads=all.luck(.6); w.pouches=1+all.pick(2); }
+    if (tail && w.legs==1) { w.legs=2; if (w.body==1) w.low=3; } if (u.neck>.06) w.collar=true; w.cloth=creature::mix(w.cloth,dye*std::max({w.cloth.x,w.cloth.y,w.cloth.z}),much);
 }
 /// One of a people that stands as we do (Upright.h, UprightBody.h): man, woman, elder or child of the one shape.
 inline Species uprightOf(const Input& in, const upright::Shape& u, int guise) {
