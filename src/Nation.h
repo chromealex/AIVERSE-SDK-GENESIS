@@ -98,7 +98,7 @@ struct Land {
     std::uint64_t seed=1; double radius=6.371e6, gravityG=1, oxygenPermille=210, rainMm=900, ageGyr=4.6; int moons=0;
     double sea=-std::numeric_limits<double>::infinity();      // metres over the radius
     int rocket=0;                           // rocketry::Reach: 0 easy, 1 hard, 2 barely, 3 never
-    std::function<double(V, double step)> high, water; std::function<Cover(V)> cover;
+    std::function<double(V, double step)> high, water; std::function<Cover(V, double step)> cover;
 };
 
 namespace detail {
@@ -106,7 +106,7 @@ inline std::uint64_t mix(std::uint64_t z) { z+=0x9e3779b97f4a7c15ull; z=(z^z>>30
 inline double chance(std::uint64_t a, std::uint64_t b=0, std::uint64_t c=0) { return double(mix(mix(mix(a)^b)^c)>>11)*0x1p-53; }
 inline double ramp(double a, double b, double v) { const double t=std::clamp((v-a)/(b-a),0.,1.); return t*t*(3-2*t); }
 inline double power(double x, double y) { return x>0 ? dmath::exp(y*dmath::log(x)) : 0; }
-inline constexpr double kPi=3.14159265358979323846, kStep=5;       // years of one step
+inline constexpr double kPi=3.14159265358979323846, kStep=5, kRough=6500;      // years of one step; metres of a mesh too wide for single valleys and lakes (planet/Regions.h), which asks a tenth of the time
 
 /// A place where a town could stand.
 struct Site { V dir; double food=0, waterM=1e9, toWater=0, slope=0, warm=15; bool harbour=false; Stock stock; double score=0; };
@@ -129,15 +129,15 @@ inline double alive(const Life& l, double year) {
 
 /// The best level dry ground near a place, close to water if there is any.
 inline bool settle(const Land& land, const kindred::Traits& folk, V near, Site& out) {
-    const double R=land.radius; const auto wet=[&](V d, double step) { const double y=land.high(d,step); return (step>=60 ? land.sea : land.water(d,step))>y; };
-    // Water: outwards in twelve directions until the shore, then back and forth on it.
+    const double R=land.radius; const auto wet=[&](V d, double step) { const double y=land.high(d,step); return (step>=60 ? land.sea : land.water(d,step))>y; }; if (wet(near,kRough)) return false;
+    // Water: outwards in eight directions until the shore, then back and forth on it.
     double best=1e9; V shore=near; bool found=false;
-    for (int a=0;a<8;++a) { const double g=a*kPi/4, c=dmath::cos(g), s=dmath::sin(g); double dry=0; for (double r=600;r<std::min(best,2.5e5);r*=2) { if (!wet(over(near,R,r*c,r*s),std::clamp(r*.1,60.,900.))) { dry=r; continue; } double w=r; while (w-dry>12) { const double m=(w+dry)/2; (wet(over(near,R,m*c,m*s),std::clamp((w-dry)*.1,8.,900.)) ? w : dry)=m; } if (dry<best) { best=dry; shore=over(near,R,dry*c,dry*s); found=true; } break; } }
+    for (int a=0;a<8;++a) { const double g=a*kPi/4, c=dmath::cos(g), s=dmath::sin(g); double dry=0; for (double r=600;r<std::min(best,2.5e5);r*=2) { if (!wet(over(near,R,r*c,r*s),r<1500 ? 60. : kRough)) { dry=r; continue; } double w=r; while (w-dry>12) { const double m=(w+dry)/2; (wet(over(near,R,m*c,m*s),w-dry>8000 ? kRough : w-dry>900 ? 60. : 8.) ? w : dry)=m; } if (dry<best) { best=dry; shore=over(near,R,dry*c,dry*s); found=true; } break; } }
     const V mid=found ? shore : near; double top=-1; Site q;
     for (int k=0;k<18;++k) { const double g=k*2.39996, r=(found ? 70 : 0)+(found ? 60. : 160.)*std::sqrt(double(k)); const V d=over(mid,R,r*dmath::cos(g),r*dmath::sin(g)); const double h=land.high(d,8), w=land.water(d,8); if (w>h-1) continue;
         double rise=0, wetAt=1e9, toWater=0; int flooded=0; for (int a=0;a<8;++a) { const double t=a*kPi/4, x=dmath::sin(t), z=dmath::cos(t); for (double m:{45.,130.}) { const V p=over(d,R,x*m,z*m); const double y=land.high(p,8); if (land.water(p,8)>y) { flooded+=m<100; if (m<wetAt) { wetAt=m; toWater=t; } } else rise+=std::fabs(y-h)/m; } }
-        const double slope=rise/16; const double s=ramp(.22,.03,slope)*(1-.18*flooded)*(found ? ramp(700,100,r) : 1)*(wetAt<1e9 ? 1.25 : 1); if (s>top) { top=s; q.dir=d; q.slope=slope; q.toWater=toWater; q.waterM=std::min(wetAt,found ? r : 1e9); } }
-    if (top<=.05) return false; auto c=land.cover(q.dir); c.grass=std::min(1.,c.grass+.75*land.mats*c.soil); q.warm=c.warm; q.harbour=q.waterM<200;
+        const double slope=rise/16; const double s=ramp(.22,.03,slope)*(1-.18*flooded)*(found ? ramp(700,100,r) : 1)*(wetAt<1e9 ? 1.25 : 1); if (s>top) { top=s; q.dir=d; q.slope=slope; q.toWater=toWater; q.waterM=std::min(wetAt,found ? r : 1e9); } if (top>1.05) break; }      // good enough
+    if (top<=.05) return false; auto c=land.cover(q.dir,80); c.grass=std::min(1.,c.grass+.75*land.mats*c.soil); q.warm=c.warm; q.harbour=q.waterM<200;
     if (c.warm<folk.coldC || c.warm>folk.hotC || c.ice>.8) return false;
     const double grows=ramp(-6,12,c.warm)*ramp(46,32,c.warm), wet_=std::max(ramp(60,700,land.rainMm),ramp(3000,200,q.waterM)); q.food=std::clamp((.15+.75*c.grass+.35*c.trees)*grows*(.3+.7*wet_)+(q.harbour ? .18 : 0),0.,1.);
     const std::uint64_t s=mix(land.seed^std::uint64_t(std::int64_t(q.dir.x*1e5))*7919^std::uint64_t(std::int64_t(q.dir.y*1e5))*104729^std::uint64_t(std::int64_t(q.dir.z*1e5))*1299709);
@@ -146,7 +146,7 @@ inline bool settle(const Land& land, const kindred::Traits& folk, V near, Site& 
     q.score=top*(.1+q.food)*(.7+.3*q.stock.wood+.2*q.stock.stone); out=q; return q.food>.04;
 }
 /// Can one go there on foot?
-inline bool byLand(const Land& land, V a, V b) { for (int i=1;i<8;++i) { const V m=unit(a*(1-i/8.)+b*(i/8.)); if (land.sea>land.high(m,900)) return false; } return true; }
+inline bool byLand(const Land& land, V a, V b) { for (int i=1;i<8;++i) { const V m=unit(a*(1-i/8.)+b*(i/8.)); if (land.sea>land.high(m,kRough)) return false; } return true; }
 /// People of one town that its land can feed.
 inline double room(const Site& s, Era e, double massKg) {
     static constexpr double most[kEras]{130,900,16000,260000,1.6e6,2.4e6,3e6,3.4e6,3.8e6}; return std::max(30.,most[int(e)]*(.12+.88*s.food)*power(66/std::max(massKg,10.),.6)*(int(e)>=2 && s.harbour ? 1.4 : 1));
@@ -159,7 +159,7 @@ inline History history(const Land& land, const kindred::Traits& folk, double tod
     const std::uint64_t s0=h.seed; const double R=land.radius;
     // The land: places all over the planet, then closer ones round the best of them.
     std::vector<Site> all; const auto look=[&](V d) { Site q; if (!settle(land,folk,d,q)) return; for (const auto& o:all) if (length(o.dir-q.dir)*R<9000) return; all.push_back(q); };
-    { constexpr int n=240; const double turn=2*kPi*chance(s0,3); std::vector<std::pair<double,V>> rough; for (int i=0;i<n;++i) { const double y=1-(2*i+1.)/n, r=std::sqrt(1-y*y), a=turn+i*2.399963229728653; const V d{r*dmath::cos(a),y,r*dmath::sin(a)}; if (land.high(d,900)<land.sea+2) continue; auto c=land.cover(d); c.grass=std::min(1.,c.grass+.75*land.mats*c.soil); if (c.warm<folk.coldC || c.warm>folk.hotC || c.ice>.6) continue; rough.push_back({-(c.grass+.5*c.trees+.1)*ramp(-6,12,c.warm)*ramp(46,32,c.warm),d}); }
+    { constexpr int n=240; const double turn=2*kPi*chance(s0,3); std::vector<std::pair<double,V>> rough; for (int i=0;i<n;++i) { const double y=1-(2*i+1.)/n, r=std::sqrt(1-y*y), a=turn+i*2.399963229728653; const V d{r*dmath::cos(a),y,r*dmath::sin(a)}; if (land.high(d,kRough)<land.sea+2) continue; auto c=land.cover(d,kRough); c.grass=std::min(1.,c.grass+.75*land.mats*c.soil); if (c.warm<folk.coldC || c.warm>folk.hotC || c.ice>.6) continue; rough.push_back({-(c.grass+.5*c.trees+.1)*ramp(-6,12,c.warm)*ramp(46,32,c.warm),d}); }
       std::stable_sort(rough.begin(),rough.end(),[](const auto& a, const auto& b) { return a.first<b.first; }); if (rough.size()>54) rough.resize(54); for (const auto& q:rough) look(q.second); }
     if (all.empty()) { h.stalled=Stall::Barren; return h; }
     { const V c=std::max_element(all.begin(),all.end(),[](const Site& a, const Site& b) { return a.score<b.score; })->dir; for (int i=1;i<48;++i) { const double r=14000*std::sqrt(double(i)), a=i*2.399963229728653; look(over(c,R,r*dmath::cos(a),r*dmath::sin(a))); }

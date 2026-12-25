@@ -13,7 +13,7 @@ int bad=0;
 void check(bool ok, const std::string& what) { if (!ok && ++bad<=40) std::printf("FAIL %s\n",what.c_str()); }
 nation::Land toy(std::uint64_t seed=7) {
     nation::Land l; l.seed=seed; l.sea=0; l.moons=1; l.high=[](V d, double) { return 260*std::sin(d.x*7+1)*std::cos(d.z*9)+30*std::sin(d.y*900)*std::cos(d.x*700); };
-    l.water=[](V, double) { return 0.; }; l.cover=[](V d) { nation::Cover c; c.warm=30-45*d.y*d.y; c.grass=.5+.4*std::sin(d.x*50); c.trees=.4-.3*std::sin(d.x*50); c.rock=.15; return c; }; return l;
+    l.water=[](V, double) { return 0.; }; l.cover=[](V d, double) { nation::Cover c; c.warm=30-45*d.y*d.y; c.grass=.5+.4*std::sin(d.x*50); c.trees=.4-.3*std::sin(d.x*50); c.rock=.15; return c; }; return l;
 }
 kindred::Traits folk() { kindred::Traits f; f.present=f.fire=f.settled=true; return f; }
 }
@@ -39,7 +39,7 @@ int main() {
     { auto f=folk(); f.fire=false; const auto q=nation::history(land,f,12000); check(q.stalled==nation::Stall::NoFire && q.since[int(Era::Metal)]==nation::kNever,"no metal without fire"); }
     { auto l=toy(); l.rocket=3; const auto q=nation::history(l,folk()); check(q.stalled==nation::Stall::Heavy && q.since[int(Era::Electric)]<nation::kNever,"no rocket from a planet that is too heavy"); }
     { auto l=toy(); l.moons=0; const auto q=nation::history(l,folk()); check(q.since[int(Era::Moon)]==nation::kNever && q.since[int(Era::Ships)]<nation::kNever,"without a moon they go to the neighbours"); }
-    { auto l=toy(); l.cover=[](V) { nation::Cover c; c.rock=1; return c; }; const auto q=nation::history(l,folk()); check(q.stalled==nation::Stall::Barren,"no fields on bare rock"); }
+    { auto l=toy(); l.cover=[](V, double) { nation::Cover c; c.rock=1; return c; }; const auto q=nation::history(l,folk()); check(q.stalled==nation::Stall::Barren,"no fields on bare rock"); }
     { kindred::Traits f; const auto q=nation::history(land,f); check(!q.any && nation::at(q,0).towns.empty(),"nobody, no towns"); }
     std::printf("%zu places, %zu towns, %d plans, eras",h.sites.size(),h.lives.size(),plans); for (double y:h.since) std::printf(" %.0f",y); std::printf("\n%s\n",bad ? "FAILED" : "ok"); return bad!=0;
 }
