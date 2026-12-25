@@ -103,7 +103,7 @@ struct Maker {
     /// A round thing along a way, cut into pieces that share one place in the pictures.
     void tube(int what, int kind, const Way& way, const std::function<double(double)>& radius, double metres, int rows, int cols, const V& tint={1,1,1}, const std::function<int(double)>& bone={}) {
         const double piece=swatch(g,what,kind).tall, shift=part(mixed(int(all.size()),what,std::uint32_t(g.seed))); const int n=std::max(1,int(std::ceil(metres/piece-.05))), each=std::max(2,rows/n+1); const double used=std::min(1.,metres/n/piece), u0=n==1 ? shift*(1-used) : 0;
-        for (int k=0;k<n;++k) sheet(what,kind,each,cols,[&,k](double u, double v) { const double t=(k+u)/n, h=.004; const V p=way(t), along=unit(way(std::min(1.,t+h))-way(std::max(0.,t-h))), side=unit(std::fabs(along.y)<.92 ? cross(V{0,1,0},along) : cross(V{1,0,0},along)), up=cross(along,side); const double a=-2*kPi*v, r=radius(t); return p+side*(std::cos(a)*r)+up*(std::sin(a)*r); },{u0,u0+used,0,1},tint,bone);
+        for (int k=0;k<n;++k) sheet(what,kind,each,cols,[&,k](double u, double v) { const double t=(k+u)/n, h=.004; const V p=way(t), along=unit(way(std::min(1.,t+h))-way(std::max(0.,t-h))), side=unit(std::fabs(along.y)<.92 ? cross(V{0,1,0},along) : cross(V{1,0,0},along)), up=cross(along,side); const double a=2*kPi*v, r=radius(t); return p+side*(std::cos(a)*r)+up*(std::sin(a)*r); },{u0,u0+used,0,1},tint,bone);
     }
     /// A pole or a log from a to b, not quite straight, with sawn ends.
     void pole(const V& a, const V& b, double r0, double r1, int cols, double crook=.012, bool ends=true) {
