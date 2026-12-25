@@ -4708,6 +4708,8 @@ GENESIS_LANG({
 "Земля сегодня":"La Terre aujourd'hui",
 "Наш дом":"Notre maison",
 "Здесь живут больше 2 млн известных нам видов, около 400 тыс. из них растения. Всего этого могло бы не быть, если бы обстоятельства не сложились именно так.":"Plus de 2 millions d’espèces connues vivent ici, dont environ 400 000 plantes. Rien de tout cela n’existerait peut-être si les circonstances n’avaient pas été exactement celles-ci.",
+"Это всё, что видно с Земли":"C’est tout ce que l’on voit depuis la Terre",
+"За краем Вселенная продолжается.":"Au-delà du bord, l’Univers continue.",
 "Дальше с GENESIS":"La suite avec GENESIS",
 "Увидьте, какой могла бы быть жизнь на других планетах, и долетите до других галактик. Соберите свою звёздную систему и дайте в ней начало жизни.":"Voyez à quoi pourrait ressembler la vie sur d’autres planètes et volez jusqu’à d’autres galaxies. Créez votre propre système stellaire et faites-y naître la vie.",
 "Смотреть планеты":"Voir les planètes",

@@ -69,6 +69,9 @@ const CHAPTERS = [
   [C.at(C.LEAVE), 'drawn', () => [T('Дальше с GENESIS'), T('Увидьте, какой могла бы быть жизнь на других планетах, и долетите до других галактик. Соберите свою звёздную систему и дайте в ней начало жизни.')]] ].map(([y, from, words]) => ({ s: y ? C.second(y) : 0, y, from, words }));
 const chapter = s => { let r = CHAPTERS[0]; for (const c of CHAPTERS) if (c.s <= s + 1e-6) r = c; return r; };
 
+// What the last picture is: words on the page only, the teller is silent, so it is no chapter.
+const EDGE = { from: 'drawn', words: () => [T('Это всё, что видно с Земли'), T('За краем Вселенная продолжается.')] };
+
 // ---- numbers -------------------------------------------------------------------------------------------------------
 const UP = '⁰¹²³⁴⁵⁶⁷⁸⁹', power = e => '10' + String(e).replace('-', '⁻').replace(/\d/g, d => UP[d]), two = x => x >= 100 ? Number(x.toPrecision(2)) : x, num = x => T.num(two(x), x < 10 ? 1 : 0);
 function since(y) {
@@ -101,7 +104,7 @@ const set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 // Numbers with powers: the typeface has no raised figures of its own, so they are its plain ones, raised.
 const figure = (e, t) => { if (e.told === t) return; e.told = t; e.replaceChildren(...t.split(/([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)/).map((x, i) => { if (!(i % 2)) return x; const up = document.createElement('sup'); up.textContent = x.replace('⁻', '−').replace(/[^−]/g, d => UP.indexOf(d)); return up; })); };
 function words(all) {
-  const m = C.moment(s), c = chapter(s), q = view.cosmoState;
+  const m = C.moment(s), c = s >= C.EDGE ? EDGE : chapter(s), q = view.cosmoState;
   if (all) {
     el.lang = T.code; el.style.fontFamily = T.face();
     set($('.shut span'), T('Закрыть')); $('.shut').setAttribute('aria-label', T('Закрыть')); set($('.worlds'), T('Смотреть планеты')); set($('.mine'), T('Собрать свою систему')); set($('.sunmark span'), T('Солнце')); set($('.quiet'), T('Нажмите, чтобы включить звук'));

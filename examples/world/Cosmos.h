@@ -314,8 +314,8 @@ void main(){ vec3 d=normalize(vD), e=uEye.xyz, c=milky(d), L=vec3(0.); float T=1
   c=L+T*c;
   // The glare of the Sun, and behind a planet none.
   float off=sqrt(h2), hid=0.; if(m>0.){ for(int n=1;n<11;++n){ float r=uBall[n].w; if(r<=0.)continue; vec3 v=uBall[n].xyz-e; float w=dot(v,normalize(-e)); if(w>0.&&w<length(e)) hid=max(hid,smoothstep(1.05,.9,length(v-normalize(-e)*w)/r)); } }
-  float ang=off/max(length(e),.1), lone=1.-smoothstep(9.5,15.5,log(max(length(e),1.)));      // from the stars it is a star itself
-  if(m>0.) c+=smoothstep(0.,.45,m/max(length(e),.1))*(1.-hid)*sun*vec3(1.,.80,.52)*(R*R*.16/(h2+R*R*.35)+(.0006/(ang*ang+.0008)*.8+.05*exp(-ang*6.))*lone+(1.-lone)*.000012/(ang*ang+.000006));
+  float ang=off/max(length(e),.1), lone=1.-smoothstep(9.5,15.5,log(max(length(e),1.))), near=ang*(uVast.x>.5?pow(max(length(e)/250.,1.),.33):1.);      // on the way out its glare draws together, and from the stars it is a star itself
+  if(m>0.) c+=smoothstep(0.,.45,m/max(length(e),.1))*(1.-hid)*sun*vec3(1.,.80,.52)*(R*R*.16/(h2+R*R*.35)+(.0006/(near*near+.0008)*.8+.05*exp(-near*6.))*lone+(1.-lone)*.000012/(ang*ang+.000006));
   o=vec4(c*uSky.w,uSky.w); }
 )";
     /// Melted rock and fire: dark red from .12, orange, yellow, white from 1.7.
@@ -362,9 +362,7 @@ void main(){ vec3 d=normalize(vD), e=uEye.xyz; float px=uView.w, best=1e9, cover
       float a=smoothstep(hole*.97,hole*1.06,r)*smoothstep(41.,20.,r)*(.10+1.05*smoothstep(.36,.62,k)); for(int i=1;i<9;++i){ float ro=length(uBall[i].xy), g=(r-ro)/(.10+.032*ro); a*=1.-.93*(i==8?1.:smoothstep(-6.,8.,uSun.w))*exp(-g*g*g*g); }
       float edge=exp(-(r/hole-1.)*5.); vec3 lit=mix(mix(vec3(1.50,.92,.48),vec3(.95,.56,.34),smoothstep(2.5,9.,r)),vec3(.34,.33,.44),smoothstep(9.,30.,r))*(.20+2.0/(1.+r*.30))*(.35+.65*uMood[0].x)*(.45+.85*k)*.62+vec3(2.2,1.45,.75)*edge*.55*uMood[0].x;
       sunC=lit; sunA=clamp(a,0.,1.)*.9*smoothstep(0.,.05,abs(d.z))*smoothstep(0.,.25,uSun.x)*mix(1.,.30,smoothstep(11.,16.,uSun.w))*smoothstep(.4,2.,t); sunT=t; } }
-  // On the way out from the Earth: the ways of the planets, thin lines, each until it is too small to be told from the Sun.
-  vec3 wayC=vec3(0.); if(uVast.x>.5){ float dz=abs(d.z)<1e-5?1e-5:d.z, t=-e.z/dz, far=length(e), off=length(e-uBall[8].xyz); vec3 p=e+d*t; float r=length(p.xy), w=max(fwidth(r),1e-6); if(t>0.){ for(int i=1;i<9;++i){ float ro=length(uBall[i].xy), q=(r-ro)/w; wayC+=(i==8?vec3(.30,.52,1.):i<5?vec3(.62,.55,.48):vec3(.66,.50,.38))*exp(-q*q*.9)*smoothstep(.004,.03,ro/far)*(i==8?1.5:1.); } wayC*=.11*smoothstep(4.,60.,off)*smoothstep(0.,.06,abs(d.z)); } }
-  if(hit<0&&dot(wayC,wayC)<1e-7&&ringA<=0.&&discA<=0.&&sunA<=0.&&!(uClods.w>4.5&&uClods.w<5.5)){ o=vec4(0.); return; } vec3 c=vec3(0.); float al=cover;
+  if(hit<0&&ringA<=0.&&discA<=0.&&sunA<=0.&&!(uClods.w>4.5&&uClods.w<5.5)){ o=vec4(0.); return; } vec3 c=vec3(0.); float al=cover;
   if(hit==0){ vec3 n=at/uBall[0].w; float mu=max(-dot(n,d),0.), T=uSun.w, young=uMood[0].y, g=fbm(n*9.+vec3(0.,0.,T*.10))*.6+ns(n*42.+vec3(T*.3,0.,0.))*.4, spot=smoothstep(.62,.72,ns(n*4.3+vec3(T*.02)))*.5*smoothstep(.62,.7,ns(n*13.)); float lane=pow(1.-abs(ns(n*9.+(ns(n*4.)-.5)*3.+vec3(T*.07))*2.-1.),4.);
     vec3 hot=mix(vec3(1.5,.52,.16),vec3(1.45,1.06,.62),uMood[0].x*(1.-.55*young)); c=hot*(.42+1.9*g*g*g+.45*lane*(.3+young))*(.30+.70*pow(mu,.6))*(1.-spot)*(.25+.95*uMood[0].x)*1.15;  }
   else if(hit==30){ int i=int(who+.5); vec3 l=normalize(-uBall[int(uClods.w+.5)].xyz); float sh=length(cross(at,l)), lit=dot(at,l)<0.?smoothstep(.97,1.03,sh):1.; c=rind((at-uClod[i].xyz)/uClod[i].w,cn,l*(.15+.85*lit),uClods.y,float(i)); }
@@ -394,7 +392,7 @@ void main(){ vec3 d=normalize(vD), e=uEye.xyz; float px=uView.w, best=1e9, cover
   if(discA>0.){ if(al>0.&&discT>min(best,ringA>0.?ringT:1e9)){ c+=discC*discA*(1.-al); al+=discA*(1.-al); } else { c=discC*discA+c*(1.-discA); al=discA+al*(1.-discA); } }
   if(sunA>0.){ if(al>0.&&sunT>best){ c+=sunC*sunA*(1.-al); al+=sunA*(1.-al); } else { c=sunC*sunA+c*(1.-sunA); al=sunA+al*(1.-sunA); } }
   if(uClods.w>4.5&&uClods.w<5.5&&uSpot.w>0.&&uSpot.w<3.){ vec3 v=uNear.xyz-uSpot.xyz*1.1; float b=-dot(v,d), k=dot(v,v)-b*b; if(b>0.) c+=vec3(1.6,.95,.48)*exp(-uSpot.w*2.2)*.05/(k+.02)*exp(-k*1.5); }
-  c+=wayC*(1.-al); o=vec4(c*uSky.w,al*uSky.w); }
+  o=vec4(c*uSky.w,al*uSky.w); }
 )";
     // The Earth from melted rock to the photograph of today. Land of the past: past.webp, ages under each other; its colours follow from height and latitude and are drawn.
     static constexpr const char* kEarthF=R"(
@@ -728,18 +726,18 @@ void main(){ uint h=mixed(uint(gl_InstanceID)+91u); vec4 a,b; for(int i=0;i<4;++
 )";
     // Points of matter. The same place as start() of cosmos.py, in whole numbers: a float forgets the last digits of a long sequence.
     // The web beyond its box, on the way out. Space there is like space here: farther boxes hold the same web, each turned its own way so that no pattern shows (in the three widest balls they are drawn larger than they are, up to eight times, or the threads would be finer than a pixel). The points stand in balls round our Galaxy, each twice as wide as
-    // the one before; as the camera draws off, the smallest goes out and a wider one comes for it. The farther off, the younger what is seen: the galaxies turn blue, and towards the relic light there are fewer and fewer.
+    // the one before; as the camera draws off, the smallest goes out and a wider one comes for it. The farther off, the younger what is seen: the galaxies turn blue, and towards the relic light there are fewer and fewer. Past it space goes on: its light has not come to us, so galaxies are drawn there faintly, as grown as ours.
     static constexpr const char* kFarV=R"(
 uint mixed(uint x){ x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; return x^x>>16; }
 float gAge=0., gWide=1., gOut=0.;
 // p: a place in the box of ours, -.5..5; gives the place in the wide web, l how bright it is there. which: the number of the point.
 vec3 beyond(vec3 p,uint which,out float l){ float r=length(p); l=smoothstep(.5,.34,r); if(uVast.x<.5)return p;
-  float x=log2(max(length(uView.xyz),1e-6)*2.), slot=float(which&3u), o=slot+4.*floor((x+2.-slot)*.25), e=o-x, last=floor(log2(uVast.y*2.))+1.;      // o: the ball, from x-2 to x+2
+  float x=log2(max(length(uView.xyz),1e-6)*2.), slot=float(which&3u), o=slot+4.*floor((x+2.-slot)*.25), e=o-x, last=(which&12u)==12u?99.:floor(log2(uVast.y*2.))+1.;      // a quarter of the points goes on past the edge; o: the ball, from x-2 to x+2
   if(o<=0.){ if(o>-4.)l*=smoothstep(-2.,-1.1,e); return p; }      // our own box, till the point goes out into a wider ball
   gOut=1.; l=(o>=last?1.:smoothstep(-2.,-.4,e))*(o>last?1.:smoothstep(2.,1.1,e)); o=min(o,last); float R=.5*exp2(o), big=exp2(max(o-5.,0.)), C=R/big; uint h=mixed(which*5u+uint(o)*7919u+11u), h1=mixed(h+1u), h2=mixed(h+2u);
   vec3 n=floor((vec3(h>>8,h1>>8,h2>>8)/16777216.*2.-1.)*C+.5); if(dot(n,n)>.5){ uvec3 c=uvec3(ivec3(n)+512); uint t=mixed(c.x+c.y*1024u+c.z*1048576u); if((t&1u)>0u)p=p.yzx; if((t&2u)>0u)p=p.yxz; p*=vec3((t&4u)>0u?-1.:1.,(t&8u)>0u?-1.:1.,(t&16u)>0u?-1.:1.); } p=(p+n)*big; r=length(p);
-  l*=smoothstep(R,R*.35,r); gAge=r/uVast.y; l*=smoothstep(.90,.25,gAge)*mix(1.,.30,smoothstep(30.,300.,length(uView.xyz))); gWide=max(length(uView.xyz)*.9,1.); return p; }
-vec3 aged(vec3 c){ return mix(c,vec3(.45,.70,1.25)*max(c.r,max(c.g,c.b)),smoothstep(.12,.60,gAge)*.85); }
+  l*=smoothstep(R,R*.35,r); gAge=r/uVast.y; l*=(last>98.?max(smoothstep(.90,.25,gAge),.95*smoothstep(1.,1.12,gAge)):smoothstep(.90,.25,gAge))*mix(1.,.30,smoothstep(30.,300.,length(uView.xyz))); gWide=max(length(uView.xyz)*.9,1.); return p; }
+vec3 aged(vec3 c){ return mix(c,vec3(.45,.70,1.25)*max(c.r,max(c.g,c.b)),smoothstep(.12,.60,gAge)*(1.-smoothstep(.95,1.05,gAge))*.85); }      // past the edge none is seen younger
 )";
     // The edge of what can be seen: from there the relic light comes to us, whichever way we look, so it is a ball with us in the middle, with the map of Planck on it. The camera goes out through it.
     static constexpr const char* kEdgeF=R"(
