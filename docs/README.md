@@ -68,6 +68,7 @@ Labels:
 | Swarms of small animals | `microfauna` | experimental | [microfauna.md](microfauna.md) *RU*, [tutorial 7](tutorials/07-hidden-life.md) |
 | Sapient species, culture and tools | `sapience` | experimental | [sapience.md](sapience.md) *RU*, [tutorial 8](tutorials/08-minds.md) |
 | Thinking peoples of a planet, each visitor's own | `src/Bestiary.h`, `src/Own.h` | experimental | [peoples.md](peoples.md) *RU* |
+| How a people lives its life: bodies of the young, long winters, sexes and castes | `src/Lives.h` | experimental | [lives.md](lives.md) *RU* |
 | Body vector to a draft surface | `morphospace` | experimental | [morphospace-contract.md](morphospace-contract.md) |
 | The contract itself | `api` | stable | [api.md](api.md) |
 

@@ -37,6 +37,7 @@ struct Shape {
     double mantle=0, mantleLong=1, bag=0, bagLong=1, ruff=0, fin=0, glass=0, glow=0, pattern=0, iron=0; int bags=0, lobes=0, pits=0; bool roof=false, electric=false, magnetic=false; Speech speech=Speech::voice;      // glass: how far one sees into them; glow: lights of their own; pits: rows of organs that feel a current; iron: grains that feel the field
     double depthM=0, iceKm=0, levelBar=0, bagM=0, sunSkinM2=0;      // where they live, and what was reckoned for them
     std::vector<upright::Reason> why;
+    double swims=0; int gills=3;      // the young of some live in the water and have fins of this length (LivesBody.h)
 };
 
 /// Whether a fire can be kept, and what serves in its place.
