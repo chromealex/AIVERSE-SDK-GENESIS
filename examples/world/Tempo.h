@@ -20,7 +20,9 @@ public:
 
     /// For a phone, and only there the picture may shrink: what is wanted there, ms a picture, and the last of kSteps it may come to.
     void aim(double goal, int least) { goal_=goal; late_ms_=goal*1.12; slow_=true; least_=std::clamp(least,1,int(kSteps.size())-1); }
-    bool early(double now) const { return drew_>0 && now>=drew_ && now-drew_<(paced_ ? kEven : kApart)-.5; }
+    bool early(double now) const { return drew_>0 && now>=drew_ && now-drew_<(paced_ || even_ ? kEven : kApart)-.5; }
+    /// Every second tick whatever the card can do: at every one Safari keeps hundreds of megabytes for pictures on their way to the screen, at every second next to none.
+    void even(bool k) { even_=k; }
     /// A phone that cannot draw at every tick of its screen draws at every second one, if it has room to spare for that: pictures after one, two and three ticks in turn
     /// look like jerks, however many of them there are. Once it has gone well for a while in full size, a second shows whether it can do more.
     bool paced() const { return paced_; }
@@ -74,7 +76,7 @@ private:
     static constexpr int kWindow=14; double goal_=kGoal, late_ms_=kLate; int least_=int(kSteps.size())-1;
     bool set(int to) { if (to==step_) return false; step_=to; calm_=age_=0; return true; }
     double drew_=0, since_=-1, sum_=0, long_=0, calm_=0, age_=1e9, hold_=4000, spare_=1, held_=0; int count_=0, late_=0, row_=0, step_=0; bool rose_=false, rest_=false;
-    double all_=0, eased_=0, trust_=8000, age2_=0; int ticks_=0; bool slow_=false, paced_=false;
+    double all_=0, eased_=0, trust_=8000, age2_=0; int ticks_=0; bool slow_=false, paced_=false, even_=false;
 };
 
 } // namespace genesis::world
