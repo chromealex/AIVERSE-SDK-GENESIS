@@ -22,8 +22,9 @@ public:
     const char* name() const override { return "grass"; }
     /// Share of the tufts that is drawn, for slow machines; how far they reach, metres.
     /// near: how much sooner a tuft gives up its finer blades; most: triangles of a frame, past them the tufts thin out by themselves.
+    /// rough: the ground is kept coarse (behind the film), tufts take it so.
     /// close, tufts: metres to which tufts stand blade by blade, and how many of them at most.
-    void quality(float share, float reach, float near=1, double most=1e9, float close=1.4f, int tufts=40) { share_=share; far_=reach; near_=near; most_=most; close_=close; tuftsClose_=tufts; }
+    void quality(float share, float reach, float near=1, double most=1e9, float close=1.4f, int tufts=40, bool rough=false) { share_=share; far_=reach; near_=near; most_=most; close_=close; tuftsClose_=tufts; rough_=rough; }
     /// Feet and trunks that lay it down; null: nobody does.
     const Trample* trample=nullptr;
     /// Towns: no tuft on a pavement, a lawn is mown and full, lamps light both.
@@ -124,17 +125,18 @@ public:
             if (p.row<0) continue;
             // No tuft hangs over a ground that is still coarse.
             // Beside the picture the ground stays a draft, but tall blades at the feet reach into it: there a draft will do, and any quarter of the patch.
-            const int fine=level-(way<20 ? 1 : way<45 ? 2 : 3); for (int n=0;n<4 && p.depth<fine;++n) {
+            // Behind the film the ground is coarser, and the camera stays off it: blades would wait for ground that never comes.
+            const int fine=level-(rough_ ? way<9 ? 2 : way<20 ? 3 : 4 : way<20 ? 1 : way<45 ? 2 : 3); for (int n=0;n<4 && p.depth<fine;++n) {
                 const Vec at=p.tile.at(.25+.5*(n&1),.25+.5*(n>>1)), v=at*length(p.middle)-f.eye; const double ahead=-dot(az,v), room=side*.36, high=std::fabs(dot(ay,v)), across=std::fabs(dot(ax,v));
                 p.depth=std::max(p.depth,depth_(f.body,at,ahead<-room || across>std::max(ahead,0.)*wx+room || high>std::max(ahead,0.)*wy+room)); }
             if (p.depth<fine) continue;
             if (all) { side_=side*.75+2; near_by_.push_back({p.middle,key(t)}); casters_.push_back(&p); }      // its shadow stays when the eye turns: no tuft is left out
             const float3 o=f.toScene(p.middle); float* to=places.data()+std::size_t(p.row)*4; to[0]=o.x; to[1]=o.y; to[2]=o.z; to[3]=way<26 && in ? float(tread(dev,p,way)) : 0; if (to[3]<=0) leave(p); if (!in) continue;
-            const Vec from=f.eye-p.middle;
+            const Vec from=f.eye-p.middle; const float ex=float(from.x), ey=float(from.y), ez=float(from.z);
             const float most=keep(float(std::max(0.,length(from)-p.reach)))*share_*thin_;
-            for (const auto n:p.order) { const Tuft& q=p.tufts[n]; if (q.rank>most) break; const float dx=q.at[0]-float(from.x), dy=q.at[1]-float(from.y), dz=q.at[2]-float(from.z), d=std::sqrt(dx*dx+dy*dy+dz*dz);
-                if (q.rank>keep(d)*share_*thin_) continue;
+            for (const auto n:p.order) { const Tuft& q=p.tufts[n]; if (q.rank>most) break; const float dx=q.at[0]-ex, dy=q.at[1]-ey, dz=q.at[2]-ez;
                 const float ahead=-(pz[0]*dx+pz[1]*dy+pz[2]*dz); if (ahead<-2 || std::fabs(px[0]*dx+px[1]*dy+px[2]*dz)>ahead*wx+mx || std::fabs(py[0]*dx+py[1]*dy+py[2]*dz)>ahead*wy+my) continue;
+                const float d=std::sqrt(dx*dx+dy*dy+dz*dz); if (q.rank>keep(d)*share_*thin_) continue;
                 const int m=p.model[n]; const float near=d*(.88f+.24f*q.rank)*near_; const int l=near<6.5f ? 0 : near<15*std::min(crisp,1.f) ? 1 : near<22 ? 2 : near<44*crisp ? 3 : near<88*crisp ? 4 : 5;
                 if (d<1.5f && beside_.size()<120) beside_.push_back({p.middle+Vec{q.at[0],q.at[1],q.at[2]},{q.at[0],q.at[1],q.at[2]},q.size,q.turn,m,trample && trample->any(body_) ? pressed(p,q) : Vec{}});
                 // Into each map of the sun only the tufts that stand under it: the finest is a few metres wide.
@@ -191,7 +193,7 @@ private:
             if (any || !fresh) { for (std::size_t k=0;k<p.wild.size();++k) { const auto& q=p.wild[k]; const auto what=town_.what(body_,normalize(p.middle+Vec{q.at[0],q.at[1],q.at[2]})); if (what==Paving::Hard || what==Paving::Lawn) continue; (int(k)<p.wildLow ? low : tall).push_back(q); }
                 p.low=int(low.size()); low.insert(low.end(),tall.begin(),tall.end()); if (low.size()>std::size_t(Meadow::kTufts)) low.resize(Meadow::kTufts); p.low=std::min(p.low,int(low.size())); p.tufts=std::move(low); } }
         p.order.resize(p.tufts.size()); std::iota(p.order.begin(),p.order.end(),std::uint16_t(0)); std::sort(p.order.begin(),p.order.end(),[&](std::uint16_t a, std::uint16_t b) { return p.tufts[a].rank<p.tufts[b].rank; });
-        p.model.resize(p.tufts.size()); for (std::size_t n=0;n<p.tufts.size();++n) { const auto& q=p.tufts[n]; p.model[n]=std::uint8_t(pick(q.turn>Meadow::kBloom-1 ? 5 : q.turn>Meadow::kFern-1 ? 4 : q.dry<-1 ? 3 : int(n)<p.low ? 0 : q.dry>.45f ? 1 : 2,q.turn)); }
+        p.model.resize(p.tufts.size()); for (std::size_t n=0;n<p.tufts.size();++n) { const auto& q=p.tufts[n]; p.model[n]=std::uint8_t(pick(q.turn>Meadow::kCotton-1 ? 7 : q.turn>Meadow::kReed-1 ? 6 : q.turn>Meadow::kBloom-1 ? 5 : q.turn>Meadow::kFern-1 ? 4 : q.dry<-1 ? 3 : int(n)<p.low ? 0 : q.dry>.45f ? 1 : 2,q.turn)); }
         p.reach=0; for (const auto& q:p.tufts) p.reach=std::max(p.reach,length(Vec{q.at[0],q.at[1],q.at[2]}));
         p.town=now; if (p.tufts.empty()) return true;
         if (p.row<0) { if (free_.empty()) drop(); if (free_.empty()) return false; p.row=free_.back(); free_.pop_back(); }
@@ -266,7 +268,7 @@ private:
     struct Piece { gfx::BufferHandle vertices, indices; std::uint32_t count=0; };
     struct Patch { int trodden=-1; double felt=-1; bool old=false; planet::Tile tile; Vec middle; int row=-1, low=0, depth=-1; double seen=0; std::vector<Tuft> tufts, wild; std::vector<std::uint16_t> order; std::vector<std::uint8_t> model; double reach=0; int wildLow=0; unsigned town=0; };      // wild: as the worker sent them, before a town took its part; order: of tufts by rank, those that stay longest first; model: which each of them is; reach: of them from the middle
     static std::uint64_t key(const planet::Tile& t) { return std::uint64_t(t.face)<<56|std::uint64_t(std::uint32_t(t.x))<<28|std::uint32_t(t.y); }
-    float keep(float d) const { const float a=1-.62f*std::clamp((d-14)/(far_*.45f),0.f,1.f), e=std::clamp((far_-d)/(far_*.35f),0.f,1.f); return a*e; }
+    float keep(float d) const { const float one=1/far_, a=1-.62f*std::clamp((d-14)*one*(1/.45f),0.f,1.f), e=std::clamp((far_-d)*one*(1/.35f),0.f,1.f); return a*e; }
     int pick(int kind, float turn) const { int n=0; for (const auto& m:models_) n+=int(m.kind)==kind; if (!n) return 0; int k=int(turn*97)%n; for (std::size_t i=0;i<models_.size();++i) if (int(models_[i].kind)==kind && !k--) return int(i); return 0; }
     /// Levels between those of the file and beyond them: of a level every step-th ribbon, as much wider. A ribbon is pairs of corners and a tip.
     struct Mesh { std::vector<std::uint8_t> corners; std::vector<std::uint16_t> index; };
@@ -301,7 +303,8 @@ Stand stand(int i){ int id=int(texelFetch(tex3,ivec2((i/4)%256,i/1024),0)[i%4]+0
   s.ground=vec3(floor(more.w/65536.0),mod(floor(more.w/256.0),256.0),mod(more.w,256.0))/255.0; s.ground*=s.ground; return s; }
 vec3 place(Stand s,vec3 p,float sway,inout vec3 turn){ float tall=clamp(p.y/t_misc.w,0.0,1.0); p*=s.size*vec3(1.0,mix(1.0,0.34,s.mown),1.0); float w=t_wind.x, gust=sin(w*1.7+s.turn*3.0)*0.5+sin(w*0.6+dot(s.at,vec3(0.31,0.17,0.23)))*0.9;
   vec3 q=s.X*p.x+s.Z*p.z+s.up*(p.y-0.012); q+=(s.e*0.8+s.n*0.6)*(gust*t_wind.y*tall*tall*s.size*t_misc.w*2.0*sway)*(1.0-min(length(s.press),1.0)); q=trodden(q,s.up,s.press,s.size*t_misc.w*mix(1.0,0.34,s.mown),0.0,turn); return s.root+q*t_misc.y; }
-vec3 tinted(Stand s,float dry){ bool petal=dry>0.98; dry=clamp(s.dry+(dry-0.5)*0.7,0.0,1.0); vec3 g=s.ground, own=(s.turn>24.0?mix(vec3(0.082,0.106,0.040),vec3(0.34,0.24,0.10),dry):mix(vec3(0.150,0.225,0.060),vec3(0.60,0.475,0.255),dry))*(0.8+0.4*fract(s.turn*7.0)); if(s.turn>24.0) g*=0.62;      // a fern is darker than a meadow
+vec3 tinted(Stand s,float dry){ bool petal=dry>0.98; dry=clamp(s.dry+(dry-0.5)*0.7,0.0,1.0); vec3 g=s.ground, own=(s.turn>48.0?mix(vec3(0.120,0.165,0.045),vec3(0.42,0.31,0.15),dry):s.turn>24.0?mix(vec3(0.082,0.106,0.040),vec3(0.34,0.24,0.10),dry):mix(vec3(0.150,0.225,0.060),vec3(0.60,0.475,0.255),dry))*(0.8+0.4*fract(s.turn*7.0)); if(s.turn>24.0&&s.turn<48.0) g*=0.62;      // a fern is darker than a meadow
+  if(s.turn>60.0&&petal) return vec3(0.86,0.85,0.80); if(s.turn>48.0&&petal) return mix(vec3(0.115,0.055,0.025),vec3(0.20,0.13,0.085),fract(s.turn*3.7));      // the wool of cotton grass; cobs of cattail, plumes of reed
   if(s.turn>36.0&&petal){ float k=fract(s.turn*3.7); return mix(k<0.45?vec3(0.78,0.75,0.66):k<0.8?vec3(0.74,0.46,0.50):vec3(0.78,0.62,0.20),vec3(0.8),0.15*fract(s.turn*19.0)); }
   float lum=dot(g,vec3(0.3,0.6,0.1)); return mix(own,own*(g/max(lum,0.01))*0.55+g*0.9,0.45); }
 out vec3 v_pos; out vec3 v_nrm; out vec3 v_col; out vec4 v_look; out vec3 v_haze; out vec3 v_left; out vec3 v_lamp; out vec3 v_comb; flat out vec3 v_sun; flat out vec3 v_sky; flat out vec3 v_soil; flat out vec2 v_metre;
@@ -404,7 +407,7 @@ void main(){ if(grain()>=v_metre.y) discard;
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0); }
 )";
     Paving town_; std::vector<Vec> lampsAt_; double bodyRadius_=0;
-    std::function<int(int,Vec,bool)> depth_; Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_; float share_=1, far_=85, near_=1.6f, thin_=1; double most_=1e9;
+    std::function<int(int,Vec,bool)> depth_; Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_; float share_=1, far_=85, near_=1.6f, thin_=1; double most_=1e9; bool rough_=false;
     std::vector<Model> models_; std::map<std::uint64_t,Patch> map_; std::vector<int> free_; std::vector<Want> missing_; std::vector<std::vector<float>> lists_; std::vector<float> rows_; int body_=-1; double now_=0; std::size_t drawn_=0;
     std::vector<Beside> beside_; std::vector<float> nodes_, balls_; Vec turn_[3];
     gfx::BufferHandle vb_, ib_; std::vector<Piece> grids_; float close_=1.4f, here_=1.4f; int tuftsClose_=40; std::string closeVs_, closeFs_, wholeFs_; gfx::ShaderHandle closeShader_; gfx::PipelineHandle closePipe_; gfx::TextureHandle tufts_, patches_, list_, pieces_; gfx::ShaderHandle shader_, wholeShader_, castShader_; gfx::PipelineHandle pipe_, wholePipe_, castPipe_;

@@ -13,6 +13,7 @@
 //   broad, drier        flat roofs and cushions, open under them; with a great weight low and wide
 //
 // `plants.canopy.flora` names a wood outright, for a world whose look is known (a film): "woven".
+// Those are the trees of the planet's warm lands; its cold ones have broad trees that shed their leaves and conifers, by the mean of the year.
 // The trees themselves: tools/plants/otherworld.h. Between them stands the savanna of Wood::of() where a planet is dry.
 #include <algorithm>
 #include <string_view>
@@ -99,9 +100,27 @@ template<class K> std::vector<K> flora(double heightM, std::string_view habit, s
         add({.model="shrub",.share=.12,.tall=low(3.5),.wide=.4,.bush=true});
     } else {
         if (r.gravityG>=1.4) { add({.model="skyroof",.tall=.9,.wide=1.7}); add({.model="frondtree",.share=.5,.tall=.45,.wide=.7,.tint=1.1}); }
-        else { add({.model="cloudtree",.tall=1,.wide=1.35}); add({.model="veil",.share=.35,.tall=.6,.wide=.9,.tint=1.1,.hue=.2}); add({.model="pine",.share=.35,.tall=.85,.wide=.8,.from=0,.full=4,.fade=14,.to=20}); }
+        else { add({.model="cloudtree",.tall=1,.wide=1.35}); add({.model="veil",.share=.35,.tall=.6,.wide=.9,.tint=1.1,.hue=.2}); add({.model="pine",.share=.35,.tall=.85,.wide=.8,.from=-9,.full=-5,.fade=8,.to=13,.yearly=true}); }
         add({.model="fern",.share=.35,.tall=low(1.7),.wide=.35,.open=-1,.bush=true});
         add({.model="shrub",.share=.18,.tall=low(3),.wide=.45,.tint=1.05,.bush=true});
+    }
+    // The main plant is that of the planet's mean climate, and a planet has cold lands and warm ones. What is made for warmth stays where the year is warm;
+    // where it is not stand broad trees that shed their leaves, and needles in the cold. Means of the year, as Climate::yearC; a planet
+    // hot as a whole has no lands for the needles, and its mountains keep to ferns and shrubs. The forms of a film are its own.
+    if (r.flora!="woven") {
+        bool tender=false, pine=false, cloud=false;
+        for (auto& k:v) {
+            const std::string_view m=k.model; const auto lives=[&](double from, double full) { if (k.from>-200) return; k.from=from; k.full=full; k.yearly=true; };
+            if (m=="skyroof" || m=="terrace" || m=="veil" || m=="cocos" || m=="frondtree") lives(10,15), tender=true;
+            else if (m=="cloudtree") lives(3,8), tender=cloud=true;
+            else if (m=="fern") lives(2,6);
+            else if (m=="pine") pine=true;
+        }
+        if (tender) {
+            if (!cloud || r.warmC<28) add({.model="oak",.share=.9,.tall=.8,.wide=1.1,.tint=.95,.from=2,.full=6,.fade=11,.to=15,.yearly=true});
+            if (r.warmC<26) add({.model="spruce",.tall=.85,.wide=.75,.tint=.84,.from=-12,.full=-8,.fade=4,.to=8,.yearly=true});
+            if (!pine && r.warmC<28) add({.model="pine",.share=.45,.tall=.8,.wide=.8,.tint=.9,.from=-9,.full=-5,.fade=8,.to=13,.yearly=true});
+        }
     }
     // Dry open country has forms of its own on any world: flat crowns that shade their roots, trunks that store water, thorns.
     if (heightM>=8 && r.rainMm<2200) for (const K& k:{K{.model="umbrella-acacia",.share=.8,.tall=.5,.wide=.95,.from=16,.full=23,.open=1},K{.model="baobab",.share=.12,.tall=.7,.wide=1.05,.tint=1.05,.from=18,.full=25,.open=1},

@@ -176,6 +176,8 @@ public:
         return out;
     }
 
+    /// A body has been carried to another place: which galaxy it is in is asked again.
+    void moved() { goal_=here_=-9; }
     void draw(gfx::Device& dev, const aiverse::render::Camera& camera, int width, int height, double night=1) {
         using namespace course; const double k=strength_*night; if(k<=.003 || !ready()) return;
         const float asp=float(width)/float(std::max(height,1)), th=std::tan(camera.fovY*.5f); const mat4 clip=camera.proj(asp,dev.info().clipDepthZeroToOne)*camera.view(), v=camera.view();

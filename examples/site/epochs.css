@@ -10,7 +10,9 @@
 .epochs .rail{position:relative;height:44px;margin:2px 8px 0}.epochs canvas{position:absolute;left:0;top:21px;width:100%;height:9px;border-radius:5px 5px 0 0;display:block}.epochs canvas.sunny{top:30px;height:4px;border-radius:0 0 5px 5px}.epochs canvas.sunny.only{top:21px;height:13px;border-radius:7px}
 .epochs .dots i{position:absolute;top:36px;width:2px;height:5px;margin-left:-1px;border-radius:1px;background:#ffffffb0}
 .epochs .today{position:absolute;top:14px;width:2px;height:28px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #0008}
-.epochs .years{margin-top:4px;padding-top:8px;border-top:1px solid #ffffff24}.epochs .years .rail{margin-right:8px!important}.epochs .years p{margin:0;color:#dbe3f3;text-wrap:pretty}.epochs .years b{font-variant-numeric:tabular-nums}
+.epochs .years{margin-top:4px;padding-top:8px;border-top:1px solid #ffffff24}.epochs .years .rail{margin-right:8px!important}.epochs .told{display:flex;align-items:center;gap:6px;min-height:98px}@container (max-width:470px){.epochs .told{min-height:137px}}.epochs .years p{flex:1;margin:0;color:#dbe3f3;text-wrap:pretty}.epochs .years small{display:block;font-size:13px;color:#d3dbec;font-variant-numeric:tabular-nums}
+.epochs .stages{display:flex;gap:3px;margin:6px 0 0}.epochs .stages button{flex:1;min-width:0;height:32px;padding:0;border-radius:8px;background:#ffffff1f;font-size:13px;font-variant-numeric:tabular-nums}.epochs .stages button:hover:not(:disabled){background:#ffffff45}.epochs .stages [aria-current]{background:var(--star);color:#0b1024;font-weight:600}
+.epochs .years b{font-weight:600;color:#fff}
 .epochs .years .line{position:absolute;left:0;right:0;top:21px;height:9px;border-radius:5px;background:linear-gradient(90deg,#c98f4e,#e8d6a0 var(--end),#5a5f70 var(--end))}.epochs .years .dots i{top:33px;height:8px}
 .ep-blur{position:absolute;top:21px;height:9px;pointer-events:none;background:repeating-linear-gradient(115deg,#fffb 0 1.5px,transparent 1.5px 6px)}
 .ep-word{position:absolute;top:2px;height:19px;padding-left:6px;border-left:1.5px solid #ffffffb0;font-size:12px;line-height:1.2;color:#e6ecf8;white-space:nowrap;pointer-events:none}.ep-word.left{transform:translateX(-100%);padding:0 6px 0 0;border:0;border-right:1.5px solid #ffffffb0}
@@ -64,3 +66,5 @@
 @media(max-width:820px){.epochs.folded{margin:0 auto 18px}}
 /* A system of one's own: from afar its orbits hold the foot of the screen, and the scale stands over them; opened, it covers the word on their fate. */
 @media(min-width:821px){.explore.mine:not(.near) .epochs{bottom:144px}.explore.mine:not(.near) .epochs.folded{bottom:200px}.explore.mine.ages .forge-pill{opacity:0;pointer-events:none}}
+/* A world with the years of a people and no story of billions. */
+.epochs.folk .head,.epochs.folk>.rail,.epochs.folk .say{display:none!important}.epochs.folk .years{margin-top:0;padding-top:0;border-top:0}.epochs .years summary{width:fit-content;font-size:12px;color:#aab4c9;cursor:pointer;padding:4px 0}.epochs .years small{display:block;margin:0 0 4px;font-size:12px;line-height:1.35;color:#aab4c9;text-wrap:pretty}
