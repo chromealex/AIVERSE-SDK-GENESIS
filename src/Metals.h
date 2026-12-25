@@ -67,7 +67,7 @@ inline std::array<Lode,kMetals> lode(const World& w) {
     // A planet lighter than bare rock did not lose its iron to a core: it was made of dust that had hardly any, and what goes with iron is as rare there.
     const double poor=std::min(1.,.12+w.iron/.12);
     for (int i=0;i<kMetals;++i) {
-        const auto& k=kKnown[std::size_t(i)]; auto& q=o[std::size_t(i)]; double c=k.crust*1e-6; if (i==0) c=.052*(.45+1.4*w.rust)*poor; else c*=std::pow(.32/std::max(w.iron,.1)*poor,k.sinks)*(k.sinks>.75 ? late : 1);
+        const auto& k=kKnown[std::size_t(i)]; auto& q=o[std::size_t(i)]; double c=k.crust*1e-6; if (i==0) c=.052*(.45+1.4*w.rust)*poor*ramp(0,.06,w.iron); else c*=std::pow(.32/std::max(w.iron,.1)*poor,k.sinks)*(k.sinks>.75 ? late : 1);
         c*=std::pow(10,-1.5*k.boils*birth); q.crust=std::min(c,.5);
         const double all=k.by.melt+k.by.hot+k.by.rain+k.by.sea, gathers=std::clamp((k.by.melt*melt+k.by.hot*hot+k.by.rain*rain+k.by.sea*sea)/std::max(all,1.),0.,1.); q.drawn=std::pow(10,.8*(chance(w.seed,9200u+unsigned(i))-.5));
         // Ore is plain rock made richer, on the Earth by k.ore/crust; where little worked on it, by a small part of that.

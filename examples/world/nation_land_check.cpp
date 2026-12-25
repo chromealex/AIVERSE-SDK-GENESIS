@@ -11,10 +11,10 @@ using namespace genesis; namespace nation=aiverse::genesis::nation;
 
 int main(int argc, char** argv) {
     if (argc<2) return 2; std::ifstream f(argv[1]); const std::string all{std::istreambuf_iterator<char>(f),{}}; int bad=0; const auto check=[&](bool ok, const std::string& what) { if (!ok) { ++bad; std::printf("FAIL %s\n",what.c_str()); } };
-    // The numbers of Aera: the object round its name, the seed rounded as JavaScript does.
+    // The numbers of Aera: the object round its name; its seed is one that JavaScript reads without a change.
     const auto at=all.find("\"name\":\"Aera\",\"seed\""); const auto from=at==std::string::npos ? at : all.rfind('{',at); if (from==std::string::npos) { std::printf("no Aera\n"); return 1; }
     std::string numbers; { int deep=0; bool text=false; for (std::size_t i=from;i<all.size();++i) { if (all[i]=='"') text=!text; if (!text) { deep+=all[i]=='{'; if (all[i]=='}' && !--deep) { numbers=all.substr(from,i-from+1); break; } } } }
-    { const std::string exact="1753362629165261973", page="1753362629165262000"; if (const auto s=numbers.find(exact); s!=std::string::npos) numbers.replace(s,exact.size(),page); }
+    check(numbers.find("\"seed\":1753362629165262000")!=std::string::npos,"the seed of Aera is not as JavaScript keeps it");
     const auto map=[&](int width) { const auto o=planet::imagine(numbers,width); return planet::open({o.globe,o.width,o.width/2,o.relief.data(),{o.width/2,o.width/4,nullptr,o.life},{o.width/2,o.width/4,nullptr,o.ground},{},{}}); };
     const auto phone=map(512); if (!phone) { std::printf("no ground\n"); return 1; } world::Peopled one, own; std::thread other([&] { own=world::peopled(numbers,1); }); one=world::peopled(*phone,numbers,1); other.join();
     const auto &a=own.history, &b=one.history; check(a.any && b.any,"nobody lives there"); check(a.since==b.since && a.lives.size()==b.lives.size(),"another history on a telephone"); if (bad) return 1;

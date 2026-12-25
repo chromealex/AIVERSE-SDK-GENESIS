@@ -154,6 +154,23 @@ inline Pelt::Style peltIn(const std::string& material) {
     if (!(s.length>0 && s.length<2 && s.width>0 && s.width<1)) return {}; s.locks=s.hang>0 ? 20000 : 28000; return s;
 }
 
+/// How the beasts of a kind differ in colour (src/Pelage.h): a material called "dye R G B BLEACH WINTER". On the Earth the second pigment is rust and nobody turns white here.
+struct Dye { float take[3]{.30f,.95f,2.0f}, bleach=.10f, winter=0; };      // take: what one measure of it takes of red, green and blue, natural logarithms
+inline bool dyeIn(const std::string& material, Dye& o) {
+    if (material.rfind("dye ",0)!=0) return false; char* end=const_cast<char*>(material.c_str())+4; float v[5]; for (float& x:v) x=std::strtof(end,&end);
+    for (int i=0;i<3;++i) { if (!(v[i]>.001f && v[i]<=1)) return false; o.take[i]=-std::log(v[i]/.8f); } o.bleach=std::clamp(v[3],0.f,1.f); o.winter=std::clamp(v[4],0.f,1.f); return true;
+}
+/// One beast of a kind by its size, which it keeps for life: colour the picture of the hide is multiplied by, and how much of it is white hair (grey), fades at the tips (bleach), turns white on snow (winter), pale under-wool at the roots.
+struct Paint { float tint[3]{1,1,1}, grey=0, bleach=0, winter=0, wool=0; };
+inline Paint paintOf(const Dye& d, float size) {
+    std::uint32_t h; std::memcpy(&h,&size,4); const auto dice=[&](std::uint32_t lane) { std::uint32_t x=(h+lane*0x9e3779b9u)*0x7feb352du; x^=x>>15; x*=0x846ca68bu; x^=x>>16; x*=0x2c1b3c6du; x^=x>>15; return float(x>>8)/16777216.f; };
+    Paint o; const float mean=(d.take[0]*.3f+d.take[1]*.6f+d.take[2]*.1f); float dark=(dice(1)+dice(2)-1)*.42f, second=(dice(3)+dice(4)-1)*.40f; const bool young=size<.8f;
+    if (young) { dark-=.38f; second+=.24f; } else if (dice(5)<.38f) dark+=.20f;      // a calf is lighter and brighter, a male darker
+    o.bleach=d.bleach*(.5f+dice(6))*(young ? .3f : 1); o.winter=d.winter; o.wool=.10f; if (!young && dice(7)>.86f) o.grey=.05f+.11f*dice(8);      // the old go grey
+    const float rare=dice(9); if (rare<.006f) { o.grey=.86f; dark=-.1f; second=0; } else if (rare<.012f) { dark+=.95f; o.bleach=o.wool=0; }      // hardly any pigment, or too much of the dark one: one in a hundred and seventy each
+    for (int i=0;i<3;++i) o.tint[i]=std::exp(-dark*(1+.09f*float(i))-second*(d.take[i]-mean)); return o;
+}
+
 /// The same of a coat that hangs: longest on the trunk, trousers on the thighs, less and less down to the feet. next: where the bone after this one is, for a trunk or an arm at the mouth.
 /// mane: Style::mane; fore: how far to the shoulders this bone is, 0 at the hips, 1 there.
 inline Pelt::Bone peltHang(const std::string& name, Pelt::Bone b, const Pelt::float3* next, float mane=1, float fore=1) {
