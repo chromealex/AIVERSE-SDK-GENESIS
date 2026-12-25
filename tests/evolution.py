@@ -18,6 +18,12 @@ def words():
     page = (ROOT / "examples/atlas/time.js").read_text(encoding="utf-8")
     keys = set(re.findall(r"T\('((?:[^'\\]|\\.)*)'", page + (ROOT / "examples/site/epochs.js").read_text(encoding="utf-8")))
     assert len(keys) > 100, len(keys)
+    nation = ROOT / "src/Nation.h"      # the steps of the peoples, named on the scale of years
+    if nation.exists():
+        steps = re.search(r"kSteps\[\d\]\[kEras\]\{(.*?)\}\}\};", nation.read_text(encoding="utf-8"), re.S).group(1)
+        said = set(re.findall(r'\{"([^"]+)","[^"]+"\}', steps))
+        assert len(said) > 50, len(said)
+        keys |= said
     for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):
         have = set(json.loads(f'"{k}"') for k in re.findall(r'^"((?:[^"\\]|\\.)*)":', lang.read_text(encoding="utf-8"), re.M))
         assert not keys - have, (lang.name, sorted(keys - have)[:5])
@@ -54,6 +60,11 @@ def main():
         req = {"planet": "earth"}
         r = subprocess.run([str(tmp / f"genesis_globe{ev.EXE}"), json.dumps(req), str(tmp / "earth" / "globe"), "--width", "512"], capture_output=True, text=True)
         assert r.returncode == 0, r.stderr
+        # An own planet at another age (examples/site/forge/past.js): heights drawn before keep the numbers its animals are made by, measured ones have none.
+        for flag, own in (("--drawn", True), ("--relief", False)):
+            r = subprocess.run([str(tmp / f"genesis_globe{ev.EXE}"), json.dumps(req), str(tmp / flag), "--width", "512", flag, str(tmp / "earth/globe/height.bin")], capture_output=True, text=True)
+            g = json.loads((tmp / flag / "globe.json").read_text(encoding="utf-8")) if not r.returncode else {}
+            assert ("make" in g) == own and g.get("relief") == ("drawn" if own else "measured"), (flag, r.stderr)
         assert ev.build(tmp, tmp / "earth", req, print)
         d = json.loads((tmp / "earth/evolution/evolution.json").read_text(encoding="utf-8"))
         F = d["frames"]
