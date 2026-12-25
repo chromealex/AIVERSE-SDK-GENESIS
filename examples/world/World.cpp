@@ -2195,7 +2195,14 @@ public:
     void bald(int i) { extra[std::size_t(i)].globe=false; dirty=true; }
     double soundOf(Vec dir) const { double h=-4000, sea=1; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h,&sea); h=h<0 && sea<0 ? 1 : h;
         // Water to the knee feels every ripple of the bed: the cells of the sea, two metres wide, would show as squares. Over shoals it is told one depth.
-        const double knee=extra[std::size_t(seaOf)].knee; if (knee>0 && h<0 && h>-5*knee) { const double t=clampd((-h/knee-2.4)/2.6,0,1); h=-knee+(h+knee)*t*t*(3-2*t); }
+        // What a coarse tile holds for a hollow may be a shoal when finer ones come, and the sea asks again only a little at a time: its waves, as high as over the
+        // deep, would lay the drawn bed bare. Until tiles come that fit the distance it is told shoals, whose waves stay above any bed. Such a planet has no land.
+        const double knee=extra[std::size_t(seaOf)].knee, R=space.bodies[std::size_t(seaOf)].radius;
+        if (knee>0) {
+            const int level=ground.depth(seaOf,dir,true); const double step=level<0 ? 1e30 : planet::Tile{0,level,0,0}.side(R)/kMesh;
+            h=step>std::max(20.,length(dir*R-pose_.eye)/50) ? -knee : std::min(h,-knee);
+            if (h>-5*knee) { const double t=clampd((-h/knee-2.4)/2.6,0,1); h=-knee+(h+knee)*t*t*(3-2*t); }
+        }
         return h; }
     /// The same for a phone. The sea asks for some fifteen hundred cells of its bed a frame again and again, for tiles may have come since: a cell
     /// that has an answer keeps it until its tiles change. Then all are worked out anew: where the sea still believes in land of a coarse tile it draws no
