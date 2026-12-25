@@ -2365,7 +2365,7 @@ public:
 
     /// Somebody `tall` and `wide` metres stands at the place go() was just asked for: he is to be seen whole. The camera comes from the side asked for unless a slope
     /// is in the way there, then from the nearest one that is free (Prospect.h).
-    struct { bool on=false, there=false; int body=-1; Prospect look; double heading=0, tilt=0, next=0, till=0; } outlook_;
+    struct { bool on=false, there=false, known=false; int body=-1; Prospect look; double heading=0, tilt=0, next=0, till=0; } outlook_;
     void clear(int body, const Spot& at, double tall, double wide) { outlook_={}; if (body<0 || !(at.distance>0) || at.whole || !(tall>0)) return;
         outlook_.on=true; outlook_.body=body; outlook_.look={normalize(at.direction),at.distance,at.tilt,at.heading,tall,wide}; outlook_.heading=at.heading; outlook_.tilt=at.tilt; }
     std::vector<Boulder> before_;
@@ -2373,16 +2373,16 @@ public:
         auto& o=outlook_; if (!o.on || after_.what) return; const auto& q=o.look; const double R=space.bodies[std::size_t(o.body)].radius;
         if (course.wanted()!=o.body || follow.on() || foot.on() || dive.on() || inCave()) { o.on=false; return; }
         // Once it is there, the first touch of the hand ends it, and so does the ground when all of it has come.
-        if (!course.bound()) { const auto [h,l]=course.facing(); const Spot& s=course.spot(); if (!o.there) { o.there=true; o.till=seconds+20; }
+        if (!course.bound()) { const auto [h,l]=course.facing(); const Spot& s=course.spot(); if (!o.there) { o.there=true; o.till=seconds+60; }
             if (seconds>o.till || length(s.direction-q.up)*R>q.distance*.01 || std::fabs(s.distance-q.distance)>q.distance*.01 || std::fabs(course::wrap(h-o.heading))>.002 || std::fabs(l-o.tilt)>.002) { o.on=false; return; } }
         if (seconds<o.next) return; o.next=seconds+.3; const bool whole=o.there && share>=.97;
         double h=0; int fine=0; if (!ground.height(o.body,q.up,R,h,nullptr,0,&fine) || (!ground.folds(o.body) && R*kPi/2/std::ldexp(double(kMesh),fine)>q.distance*.5)) return;
         before_.clear(); standing(o.body,q.up*(R+h),q.distance*2,std::max(.5,q.tall*.25),before_);
         if (before_.size()>96) { std::nth_element(before_.begin(),before_.begin()+96,before_.end(),[](const Boulder& a, const Boulder& b) { return a.round>b.round; }); before_.resize(96); }
         const bool sea=extra[std::size_t(o.body)].sea; const auto high=[&](Vec d, double& z) { if (!ground.height(o.body,d,R,z)) return false; if (sea) z=std::max(z,0.); if (!before_.empty()) z+=Boulder::over(before_,d,R+z); return true; };
-        const auto best=q.best(R,high); if (best.cost<0) return;
+        const auto best=q.best(R,high); if (best.cost<0) return; if (o.there && !o.known) { o.known=true; o.till=seconds+20; }
         const double now=q.cost(R,o.heading,o.tilt,high)+q.toll(o.heading,o.tilt);
-        if (best.cost<now-(o.there ? .3 : .1) && course.face(best.heading,best.tilt)) { o.heading=best.heading; o.tilt=best.tilt; if (landing.body==o.body) { landing.heading=best.heading; landing.tilt=best.tilt; } dirty=true; }
+        if (best.cost<now-(o.there ? .15 : .08) && course.face(best.heading,best.tilt)) { o.heading=best.heading; o.tilt=best.tilt; if (landing.body==o.body) { landing.heading=best.heading; landing.tilt=best.tilt; } dirty=true; }
         if (whole) o.on=false;
     }
 

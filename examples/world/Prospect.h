@@ -11,7 +11,7 @@ struct Prospect {
 
     struct Side { double heading=0, tilt=0, cost=0; };
     /// Nothing, a third of the picture behind a slope, the body itself hidden: what is worth how much. A cost of a turn away from the side asked for (the light) stands against it.
-    static constexpr double kTurn=.45, kRise=.22, kHidden=3, kFront=2.4, kBack=.5, kLean=.21;
+    static constexpr double kTurn=.45, kRise=.15, kHidden=3, kFront=2.4, kBack=.5, kLean=.21;
     static constexpr int kSides=16;
 
     /// How bad a side is, from 0. ground(dir,h): metres above `radius` with whatever stands there; false: not known yet, then below zero comes back.
