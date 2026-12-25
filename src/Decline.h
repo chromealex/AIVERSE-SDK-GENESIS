@@ -161,10 +161,10 @@ struct Life {
 };
 
 // GIVEN(pace): and once more when the lands meet: the middle one of many Earths is off its planet about 1950; single ones differ by a century or two.
-inline constexpr double kMeets=.974;
+inline constexpr double kMeets=1.2;
 /// The home with years that take as well as give. The answer remembers one life; live() asks a copy of it, so every life begins anew. `tale` is written over by each life. meet: the lands deal, fall ill and fight (Among.h).
 inline choice::Home with(choice::Home home, std::uint64_t seed, Tale* tale=nullptr, const Trial& trial={}, bool meet=false) {
-    // GIVEN(pace): the same number of Choice.h over again: with years that also take, practice has to teach a little less for the Earth to be off its planet about 1950.
-    home.pace*=meet ? kMeets : .955; Life first(home,seed,tale,meet); first.trial=trial; home.fate=[l=std::move(first),fresh=true](const choice::Strain& s) mutable { if (fresh) { fresh=false; if (l.tale) *l.tale={}; } return l.step(s); }; return home;
+    // GIVEN(pace): the same number of Choice.h over again: with years that also take, practice has to teach a little more for the Earth to be off its planet about 1950.
+    home.pace*=meet ? kMeets : 1.15; Life first(home,seed,tale,meet); first.trial=trial; home.fate=[l=std::move(first),fresh=true](const choice::Strain& s) mutable { if (fresh) { fresh=false; if (l.tale) *l.tale={}; } return l.step(s); }; return home;
 }
 } // namespace aiverse::genesis::decline

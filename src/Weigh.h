@@ -23,7 +23,7 @@
 namespace aiverse::genesis::weigh {
 using nation::Said;
 
-/// What a people can do; a level takes four times the work of the one before.
+/// What a people can do; a level takes 2.6 times the work of the one before (Choice.h, learning).
 // Each is a scale of something that can be measured (Reach.h); what level a thing asks for is counted from the thing.
 enum class Skill : std::uint8_t { Heat, Fine, Living, Spin, Reckon, Sky }; inline constexpr int kSkills=6;
 inline constexpr std::array<Said,kSkills> kSkillSaid{{{"жар","heat"},{"точность","fineness"},{"живое","living things"},{"нить","thread"},{"счёт","reckoning"},{"небо","the sky"}}};
