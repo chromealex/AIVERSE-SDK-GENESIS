@@ -51,6 +51,8 @@ public:
     /// Whirlpools of this sea; they stay the caller's.
     void whirls(const Whirl* w) { whirl_=w; }
     bool dry=false;                     // no ground in sight comes down to the water: far from every shore the waves are not worked out
+    /// The card does not keep up: the water is worked out for a quarter of the points and laid into the picture, its edges stay as fine as the picture is.
+    void half(bool on) { half_=on; }
     void rests(bool on) { rests_=on; }  // all that belongs in the picture is there and the eye stands still
     void instant(bool on) { instant_=on; sea_->instant(on); }         // everything at once, for stills
     /// The body that has a sea; `body` as in Frame.
@@ -91,17 +93,18 @@ public:
         if (!sea_->init(dev,std::move(h),phone_)) return false;
         const std::string map="uniform highp sampler2D tex"+std::to_string(textures())+";\n#define ICE_MAP tex"+std::to_string(textures())+"\n";
         if (phone_ && !afar_.init(dev,"sea from afar",{std::string(kPlaceGlsl)+kView+kLensGlsl+CloudAir::glsl(1)+kAfar,1+CloudAir::kTextures,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true,true})) return false;
+        if (!floor_.init(dev,"floor of the small sea",{kFloor,1,1,{gfx::PixelFormat::RGBA16F},gfx::BlendMode::Opaque,true,true}) || !lay_.init(dev,"small sea into the picture",{kLay,2,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true,true})) return false;
         return shaded_.init(dev,"sea under ice",{optics()+map+kShaded,textures()+1,4,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Multiply});
     }
     /// Other words for the air (Suns.h): the sea is made anew, its waves too, as the engine has no way to change the shaders alone.
     bool suns(gfx::Device& dev) override {
-        dev.waitIdle(); sea_->shutdown(dev); shaded_.shutdown(dev); afar_.shutdown(dev); sea_=std::make_unique<nereid::NereidSea>(); sea_->instant(instant_);
+        dev.waitIdle(); sea_->shutdown(dev); shaded_.shutdown(dev); afar_.shutdown(dev); floor_.shutdown(dev); lay_.shutdown(dev); sea_=std::make_unique<nereid::NereidSea>(); sea_->instant(instant_);
         if (!init(dev)) return false;
         if (body_>=0) sea_->set(model_.engine());
         return true;
     }
     void prepare(gfx::Device& dev, const Frame& f) override {
-        shown_=f.body==body_ && f.pixels>=1.5 && !dry;
+        shown_=f.body==body_ && f.pixels>=1.5 && !dry; laid_=false;
         if (!shown_) return;
         // The shaders of the waves and their first tables hold a phone for half a second: they are made while the eye rests, at any height. One that comes
         // down before that sees the plain water until it rests or is among the waves.
@@ -109,16 +112,19 @@ public:
         if (far_ && (ready ? f.altitude>kFar*1.5 : !rests_)) return;
         clear(f); drop_=brook_ ? base_-model_.level : whirl_ && whirl_->body==body_ ? -whirl_->heightAt(planet::normalize(f.eye)) : 0; if (auto* b=air_.block ? air_.block() : nullptr) { if (!brook_ && whirl_ && whirl_->body==body_) whirl_->pack(*b,f.eye+planet::normalize(f.eye)*drop_,drop_); else for (auto& v:b->whirl) v={}; }
         sea_->setWaveInterval(unseen_ || within_ ? 1<<20 : phone_ ? 2 : 1);              // a phone moves the water in every second frame
-        sea_->prepare(dev,look(f)); if (unseen_ || within_) u_={}; else shade(dev,f);
+        const bool small=half_ && !instant_ && !brook_ && !sea_->under() && !unseen_ && !within_ && f.groundDepth.valid() && f.width>3 && f.height>3; auto s=look(f); if (small) { s.width/=2; s.height/=2; }
+        sea_->prepare(dev,s); if (unseen_ || within_) u_={}; else shade(dev,f);
+        if (small && sea_->shown()) { if (sea_->under()) sea_->prepare(dev,look(f)); else laid_=draft(dev,s); }
     }
     void blend(gfx::Device& dev, const Frame& f) override {
         if (!shown_ || f.body!=body_ || unseen_ || within_ || (brook_ && !sea_->under())) return;
         if (far_) { distant(dev,f); return; }
+        if (laid_) { lay_.use(dev); dev.setTexture(0,small_); dev.setTexture(1,smallDepth_); dev.draw(3); return; }
         sea_->draw(dev,look(f));
         if (u_.on.x>0 && shown()) { shaded_.use(dev); bind(dev,f); dev.setTexture(textures(),shade_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(3); }
     }
     double ready() const override { return shown_ && !far_ && !sea_->ready() ? .5 : 1; }
-    void shutdown(gfx::Device& dev) override { sea_->shutdown(dev); shaded_.shutdown(dev); afar_.shutdown(dev); drop(dev,shade_); }
+    void shutdown(gfx::Device& dev) override { sea_->shutdown(dev); shaded_.shutdown(dev); afar_.shutdown(dev); floor_.shutdown(dev); lay_.shutdown(dev); drop(dev,shade_); drop(dev,small_); drop(dev,smallDepth_); }
     std::string error() const { return sea_->error().empty() ? shaded_.error()+afar_.error() : sea_->error(); }
 
     /// Of the waves alone, without the pit of a whirlpool they run over.
@@ -168,6 +174,28 @@ private:
         sea_->thin(std::max(thin_,.35*frozen_));
         [&](auto& s) { if constexpr (requires { s.water({}); }) s.water({f.water.sight,{f.water.color[0],f.water.color[1],f.water.color[2]}}); }(*sea_);
     }
+    // The small picture of the sea. The ground alone hides the water in it, a point farther out than it does in truth, so the edge has water to be mixed from; models, trees and
+    // the true shore hide it when it is laid into the picture, by the depth kept beside the colour.
+    bool draft(gfx::Device& dev, const nereid::SeaFrame& s) {
+        gfx::TextureDesc d; d.width=s.width; d.height=s.height; d.renderTarget=true;
+        if (s.width!=smallW_ || s.height!=smallH_ || !small_.valid() || !smallDepth_.valid()) {
+            drop(dev,small_); drop(dev,smallDepth_); smallW_=s.width; smallH_=s.height; small_=target(dev,s.width,s.height,gfx::PixelFormat::RGBA16F,false,"small sea");
+            d.format=gfx::PixelFormat::Depth; d.compare=false; d.filter=gfx::Filter::Nearest; d.label="small sea, depth"; smallDepth_=dev.createTexture(d); if (!small_.valid() || !smallDepth_.valid()) return false; }
+        gfx::RenderTargetPassDesc p; p.colorCount=1; p.colors[0].texture=small_; p.depth.texture=smallDepth_; for (float& c:p.colors[0].clearColor) c=0;
+        if (!dev.beginRenderTargets(p)) return false;
+        floor_.use(dev); dev.setTexture(0,s.depth); dev.draw(3); sea_->draw(dev,s); dev.endPass(); return true;
+    }
+    static constexpr const char* kFloor=R"(
+uniform highp sampler2D tex0; in vec2 vUv; layout(location=0) out vec4 o;
+void main(){ ivec2 z=textureSize(tex0,0), c=ivec2(vUv*vec2(z)); float d=0.; for(int j=-1;j<2;j++) for(int i=-1;i<2;i++) d=max(d,texelFetch(tex0,clamp(c+ivec2(i,j),ivec2(0),z-1),0).r); gl_FragDepth=d; o=vec4(0.); }
+)";
+    // Colour is mixed as it is. Depth is even across the picture where the water is one plane; where one wave stands before another it is that of the nearest point.
+    static constexpr const char* kLay=R"(
+uniform highp sampler2D tex0, tex1; in vec2 vUv; layout(location=0) out vec4 o;
+void main(){ ivec2 z=textureSize(tex1,0); vec2 q=vUv*vec2(z)-.5, f=floor(q); q-=f; o=vec4(0.); float n=0., b=0., lo=2., hi=0., at=0., most=-1.;
+  for(int i=0;i<4;i++){ ivec2 k=ivec2(i&1,i>>1), c=clamp(ivec2(f)+k,ivec2(0),z-1); vec4 s=texelFetch(tex0,c,0); float w=(k.x==1?q.x:1.-q.x)*(k.y==1?q.y:1.-q.y); o+=s*w; if(s.a>0.){ float h=1.-texelFetch(tex1,c,0).r; lo=min(lo,h); hi=max(hi,h); b+=h*w; n+=w; if(w>most){ most=w; at=h; } } }
+  if(o.a<.004||n<=0.) discard; gl_FragDepth=1.-(hi>lo*1.15?at:b/n); o.rgb=rtsEncodeScene(o.rgb/o.a)*o.a; }
+)";
     // What hangs in the water, seen from where the light comes: a map of depths across the bent rays.
     void shade(gfx::Device& dev, const Frame& f) {
         u_={}; const Vec up=planet::normalize(f.eye), sun=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z); const double high=planet::dot(up,sun);
@@ -237,7 +265,7 @@ void main(){
         return s;
     }
     SeaAir air_; SeaIce ice_; Heights heights_; bool phone_=false, far_=false, rests_=false, shown_=false, instant_=false, polar_=false, unseen_=false, within_=false, brook_=false; int body_=-1; double frozen_=-1, thin_=0, drop_=0, base_=0; SeaModel still_; const Whirl* whirl_=nullptr;
-    struct { float4 x, y, z, on; } u_{}; gfx::TextureHandle shade_; Program shaded_, afar_; SeaModel model_; std::unique_ptr<nereid::NereidSea> sea_=std::make_unique<nereid::NereidSea>();
+    struct { float4 x, y, z, on; } u_{}; gfx::TextureHandle shade_; gfx::TextureHandle small_, smallDepth_; int smallW_=0, smallH_=0; bool half_=false, laid_=false; Program shaded_, afar_, floor_, lay_; SeaModel model_; std::unique_ptr<nereid::NereidSea> sea_=std::make_unique<nereid::NereidSea>();
 };
 
 } // namespace genesis::world

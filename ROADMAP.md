@@ -397,7 +397,7 @@ Plan items 34–36. Versions and schema rules: [docs/api.md](docs/api.md).
 - [x] Keep distant sunward terrain in the aerial shadow volume during cursor zoom.
 
 - [x] World viewer: shadows of craft and stones start at the ground contact ([docs](docs/craft.md#на-aiverse)).
-- [ ] World viewer: hold 30 fps on built-in graphics. The [ground is cheaper](docs/world-viewer.md#слабая-видеокарта) and shadows, needles and relief shrink with the picture of a card that is behind; no real card of that kind has been measured yet.
+- [ ] World viewer: hold 30 fps on built-in graphics. The [ground is cheaper](docs/world-viewer.md#слабая-видеокарта) and shadows, needles, relief and the sea shrink with the picture of a card that is behind; no real card of that kind has been measured yet.
 - [x] Seat spacecraft supports, connect struts and preserve temporal AA and nearby spacecraft shadow coverage during ground-level camera tilt.
 - [x] Reconstruct impact sites and Apollo flags and the Eagle plaque, hide occluded markers and localize the lunar web UI in English.
 - [x] Match the low Sun reference with depth-tested optical rays.
