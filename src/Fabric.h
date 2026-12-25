@@ -55,21 +55,21 @@ inline constexpr std::array<Known,std::size_t(Kind::count)> kKinds{{
     /*Ceramic*/  {120,3200,8,3000,.25,5,true,false}, /*Plastic*/  {12,1500,20,50,.35,5,false,true},   /*Foam*/   {1,250,3,100,.90,4,true,false}}};
 
 /// The same stuffs as a builder's engineer needs them: of the stuff itself, dry, not of a whole wall of it. Round values, good to a factor of about one and a half.
-/// dense: kg/m3; press, pull: MPa it is trusted with; stiff: GPa; leads: heat, W/(m K); hours: work of hands for a kilogram in place, without machines; making: MJ/kg to
+/// dense: kg/m3; press, pull: MPa it is trusted with; stiff: GPa; leads: heat, W/(m K); hours: work of hands for a kilogram in place, without machines, from a raw hide or a standing tree on; that of a hide leans on one account (a moose: 3 to 4 hours to flesh it, 12 hours of two people to soften it, some 4 kg), the others are estimates, good to a factor of two or three; making: MJ/kg to
 /// win and make it; least: metres, the thinnest sheet or wall of it that holds together; joined: how one piece goes to the next.
 enum class Joint : std::uint8_t { Sewn, Laid, Moulded, Mortar, Cut, Poured, Frozen, Pegged, Tied, Grown, Welded, Framed, Woven };
 struct Physics { double dense, press, pull, stiff, leads, hours, making, least; bool flames, clear; Joint joined; };
 inline constexpr std::array<Physics,std::size_t(Kind::count)> kPhysics{{
-    /*Hide*/     {950,.3,8,.05,.15,.05,1,.002,true,false,Joint::Sewn},      /*Felt*/     {200,.05,.3,.001,.045,.08,2,.01,true,false,Joint::Sewn},    /*Turf*/   {1400,.25,.02,.01,.7,.004,.05,.4,false,false,Joint::Laid},
+    /*Hide*/     {950,.3,8,.05,.15,5,1,.002,true,false,Joint::Sewn},      /*Felt*/     {200,.05,.3,.001,.045,.7,2,.01,true,false,Joint::Sewn},    /*Turf*/   {1400,.25,.02,.01,.7,.004,.05,.4,false,false,Joint::Laid},
     /*Cob*/      {1800,1.2,.1,.3,.7,.004,.1,.2,false,false,Joint::Moulded},  /*Fired*/    {1900,5,.3,6,.8,.01,3,.1,false,false,Joint::Mortar},         /*Rubble*/ {2300,2,.1,5,1.8,.006,.2,.35,false,false,Joint::Mortar},
     /*Ashlar*/   {2500,9,.5,20,2.2,.03,1,.15,false,false,Joint::Laid},       /*Hewn*/     {2600,14,1,30,2.4,.004,.1,.3,false,false,Joint::Cut},        /*Cast*/   {2850,30,8,80,1.3,.004,4,.04,false,false,Joint::Poured},
-    /*Ice*/      {917,1,.3,9,2.2,.002,.05,.15,false,false,Joint::Frozen},    /*Timber*/   {550,15,20,10,.13,.015,2,.03,true,false,Joint::Pegged},      /*Woven*/  {500,3,6,1,.10,.03,.5,.015,true,false,Joint::Tied},
-    /*Thatch*/   {130,.05,.1,.005,.06,.02,.3,.2,true,false,Joint::Tied},     /*Living*/   {700,5,8,6,.18,.01,.1,.05,false,false,Joint::Grown},         /*Lime*/   {1900,6,.8,25,1.1,.002,.1,.06,false,false,Joint::Grown},
+    /*Ice*/      {917,1,.3,9,2.2,.002,.05,.15,false,false,Joint::Frozen},    /*Timber*/   {550,15,20,10,.13,.13,2,.03,true,false,Joint::Pegged},      /*Woven*/  {500,3,6,1,.10,.3,.5,.015,true,false,Joint::Tied},
+    /*Thatch*/   {130,.05,.1,.005,.06,.06,.3,.2,true,false,Joint::Tied},     /*Living*/   {700,5,8,6,.18,.01,.1,.05,false,false,Joint::Grown},         /*Lime*/   {1900,6,.8,25,1.1,.002,.1,.06,false,false,Joint::Grown},
     /*Plaster*/  {1700,2,.3,3,.6,.01,5,.01,false,false,Joint::Moulded},      /*Concrete*/ {2400,25,2,30,1.7,.003,1,.08,false,false,Joint::Poured},     /*Metal*/  {7850,250,250,200,50,.005,22,.002,false,false,Joint::Welded},
-    /*Glass*/    {2500,30,15,70,1,.01,15,.004,false,true,Joint::Framed},     /*Thread*/   {1350,20,600,8,.15,.2,1,.0002,true,false,Joint::Woven},      /*Glaze*/  {2400,5,5,60,1,.02,8,.001,false,false,Joint::Moulded},
+    /*Glass*/    {2500,30,15,70,1,.01,15,.004,false,true,Joint::Framed},     /*Thread*/   {1350,20,600,8,.15,20,1,.0002,true,false,Joint::Woven},      /*Glaze*/  {2400,5,5,60,1,.02,8,.001,false,false,Joint::Moulded},
     /*Grown*/    {1800,2500,5000,400,5,.0005,60,.001,false,false,Joint::Grown}, /*Film*/  {1000,10,40,.5,.2,.02,60,.00002,true,true,Joint::Welded},   /*Carbon*/ {1560,800,3200,230,10,.1,150,.0002,false,false,Joint::Woven},
-    /*Adobe*/    {1700,1.5,.15,.4,.6,.006,.1,.2,false,false,Joint::Mortar},  /*Rammed*/   {2000,2,.2,.6,.9,.005,.1,.3,false,false,Joint::Moulded},       /*Reed*/   {600,30,80,15,.12,.02,.5,.004,true,false,Joint::Tied},
-    /*Bone*/     {1900,100,80,15,.4,.05,.5,.01,false,false,Joint::Tied},     /*Gypsum*/   {1200,3,.8,3,.4,.006,1.5,.01,false,false,Joint::Moulded},      /*Bitumen*/ {1050,.2,.5,.01,.17,.01,3,.003,true,false,Joint::Moulded},
+    /*Adobe*/    {1700,1.5,.15,.4,.6,.006,.1,.2,false,false,Joint::Mortar},  /*Rammed*/   {2000,2,.2,.6,.9,.005,.1,.3,false,false,Joint::Moulded},       /*Reed*/   {600,30,80,15,.12,.08,.5,.004,true,false,Joint::Tied},
+    /*Bone*/     {1900,100,80,15,.4,.3,.5,.01,false,false,Joint::Tied},     /*Gypsum*/   {1200,3,.8,3,.4,.006,1.5,.01,false,false,Joint::Moulded},      /*Bitumen*/ {1050,.2,.5,.01,.17,.01,3,.003,true,false,Joint::Moulded},
     /*Reinforced*/ {2500,28,20,32,1.9,.006,2,.06,false,false,Joint::Poured}, /*Sulfur*/   {2400,30,3,30,1.0,.004,.6,.05,false,false,Joint::Poured},      /*Ceramic*/ {3500,1500,250,300,20,.02,40,.004,false,false,Joint::Framed},
     /*Plastic*/  {1400,60,200,8,.3,.01,90,.001,true,true,Joint::Welded},     /*Foam*/     {150,1,.3,1,.05,.01,12,.03,false,false,Joint::Laid}}};
 /// Metres it is carried on the way to the site.
