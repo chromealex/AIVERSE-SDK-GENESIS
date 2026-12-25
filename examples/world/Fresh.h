@@ -41,6 +41,8 @@ inline constexpr const char* kFreshGlsl=R"(
 #if defined(WET)&&!defined(VOID)
 // Of a lake at the foot of hills and of a slow river alike: red goes first, and the silt of the mountains gives back a little green.
 const vec3 kFreshLost=vec3(0.46,0.17,0.23),kFreshOwn=vec3(0.013,0.034,0.031),kFreshDeep=vec3(0.006,0.021,0.034),kFreshSilt=vec3(0.115,0.092,0.052);      // silt: of water as brown as in a flood; the last where the silt has sunk, in a deep lake
+// That of a bog (planet/Marsh.h), known tile by tile and so only where it is shallow and still, is brown tea: blue goes first, a little of the red and green stays for a metre.
+const vec3 kPeatLost=vec3(0.80,1.15,1.95),kPeatOwn=vec3(0.0135,0.0100,0.0052);
 #if !defined(ICE_LEAN)||defined(NEAR)
 // at: from the lattice of 64 m, axes of the body; way: metres a second there; swift: 0 still .. 1; px: metres of a pixel. xyz: the slope, still with its part along the upright; w: noise for the foam.
 // lost: the square of the slopes too fine to be drawn.
@@ -103,7 +105,7 @@ inline constexpr const char* kFreshMain=R"(
         }
 #endif
         held=g_season.x>0.5&&g_season.x<1.5?smoothstep(0.45,0.60,v_season.x)*freezes:0.0;
-        float nw=max(dot(wave,v),0.02),steep=sqrt(lost),fw=0.02+0.98*pow(1.0-nw,5.0*exp(-2.69*steep))/(1.0+22.7*steep*sqrt(steep)),deep=1e3,skin=1.0; vec3 own=kFreshOwn;
+        float nw=max(dot(wave,v),0.02),steep=sqrt(lost),fw=0.02+0.98*pow(1.0-nw,5.0*exp(-2.69*steep))/(1.0+22.7*steep*sqrt(steep)),deep=1e3,skin=1.0; vec3 own=kFreshOwn; float peat=g_beds.w<0.5?smoothstep(0.08,0.35,g_beds.z):0.0;
         if(bedSeen>0.002) {
             // Beside the bank a texel of the water and one of the land are mixed: there it is as deep as the edge is far.
             deep=-1.1*log(clamp((bedSeen*255.0-1.0)/254.0,0.0025,1.0))*smoothstep(0.5,0.70,lake); skin=smoothstep(0.0,0.05,deep);
@@ -112,7 +114,7 @@ inline constexpr const char* kFreshMain=R"(
 #ifndef ICE_LEAN
             murk=min(murk*(1.0+0.9*aFall.y),1.0);
 #endif
-            vec3 lose=mix(kFreshLost,vec3(0.36,0.33,0.40),smoothstep(0.0,0.35,murk))*exp(2.3*murk); own=mix(own,kFreshSilt,1.0-exp(-3.0*murk));
+            vec3 lose=mix(kFreshLost,vec3(0.36,0.33,0.40),smoothstep(0.0,0.35,murk))*exp(2.3*murk); peat*=(1.0-smoothstep(0.03,0.2,swift))*smoothstep(3.2,1.7,deep); lose=mix(lose,kPeatLost*exp(murk),peat); own=mix(own,kPeatOwn,peat); own=mix(own,kFreshSilt,1.0-exp(-3.0*murk));
             float down=sqrt(1.0-(1.0-nw*nw)*0.565),in_=sqrt(1.0-(1.0-min(over*over,1.0))*0.565); vec3 bed=body,sun=v_sun*max(over,0.0)*shade;
 #ifdef NEAR
             if(deep<5.0) {

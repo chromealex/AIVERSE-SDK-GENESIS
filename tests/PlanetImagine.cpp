@@ -21,7 +21,7 @@ int main(int argc, char** argv) {
     for (std::string line;std::getline(f,line);) {
         const auto colon=line.find("\":{"); if (colon==std::string::npos) continue; ++lines;
         const std::string id=line.substr(1,colon-1), body=line.substr(colon+2,line.rfind('}')-colon-1);
-        const bool dry=id=="trappist-1-c", lava=id=="55-cnc-e", land=id=="proxima-cen-b", ocean=id=="toi-2285-b";
+        const bool dry=id=="trappist-1-c", lava=id=="corot-7-b", land=id=="proxima-cen-b", ocean=id=="toi-2285-b";
         if (!dry && !lava && !land && !ocean) continue;
         ++seen; auto o=imagine(body,256); const auto again=imagine(body,256);
         check(!o.globe.empty(),id+" is made"); if (o.globe.empty()) continue;
@@ -52,8 +52,8 @@ int main(int argc, char** argv) {
     check(from!=std::string::npos,"the planet with mountains is in the list");
     if (from!=std::string::npos) {
         std::size_t to=from; for (int deep=0;to<all.size();++to) { deep+=(all[to]=='{')-(all[to]=='}'); if (!deep) break; }
-        // The page reads the seed as a number of 53 bits, so its planet is that of the rounded one.
-        std::string body=all.substr(from,to-from+1); const auto seed=body.find("4450912626212365782"); check(seed!=std::string::npos,"the seed of Lethe"); if (seed!=std::string::npos) body.replace(seed,19,"4450912626212366000");
+        // The page reads the seed as a number of 53 bits: the file holds the one that it keeps.
+        const std::string body=all.substr(from,to-from+1); check(body.find("\"seed\":4450912626212366000")!=std::string::npos,"the seed of Lethe is as the page reads it");
         auto o=imagine(body,1024); const auto s=open({o.globe,o.width,o.width/2,o.relief.data(),{o.width/2,o.width/4,nullptr,o.life},{o.width/2,o.width/4,nullptr,o.ground},{},{}});
         double a, b; const int face=faceOf(direction(-29.861016,-12.656779),a,b); const double q=std::ldexp(1.,23); const Tile t{face,24,int((a+1)*q),int((b+1)*q)};
         s->fill(t,n,h.data(),c.data()); check(h[row+1]>11000,"the mountain is there",h[row+1]);

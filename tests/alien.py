@@ -14,13 +14,14 @@ def main():
     text = (ALIEN / "alien.js").read_text(encoding="utf-8")
     life = {planet: re.findall(r"\['([\w.:-]+)', '([^']+)'", part) for planet, part in re.findall(r"^  '(life-\w+)': (.*?\]\](?: \}|,\n))", text, re.M | re.S)}
     systems = json.loads((ALIEN / "systems.json").read_text(encoding="utf-8"))["systems"]
+    nations = json.loads((ALIEN / "nations.json").read_text(encoding="utf-8"))      # peoples whose history the model tells
     homes = json.loads((ALIEN / "places.json").read_text(encoding="utf-8"))
     fauna = json.loads((ROOT / "examples/world/fauna.json").read_text(encoding="utf-8"))["planets"]
     invented = json.loads((ROOT / "tools/world/invented_moons.json").read_text(encoding="utf-8"))
     moons = [(p["radiusEarth"], p["numbers"]["gravityG"] * p["radiusEarth"] ** 2 if "numbers" in p else p["gas"]["massEarth"], p["id"], m) for s in systems for p in s["planets"] for m in p.get("moons", [])]
     ids = [p["id"] for s in systems for p in s["planets"]] + [s["star"]["id"] for s in systems] + [m["id"] for *_, m in moons]
     assert len(set(ids)) == len(ids) and all(i.startswith("life-") for i in ids), "ids"
-    assert len(life) == len(systems) == 15, (len(life), len(systems))
+    assert len(life) == len(systems) == 16, (len(life), len(systems))
     if shutil.which("node"):            # the page makes every moon before it opens the tab: one that fails takes all systems from the wheel
         make = ("globalThis.window = globalThis; const fs = require('fs'), T = s => s; T.num = String; T.code = 'ru'; window.GenesisLang = { T }; const [code, data] = process.argv.slice(1).map(f => fs.readFileSync(f, 'utf8')); (0, eval)(code);"
                 "for (const s of JSON.parse(data).systems) for (const p of s.planets) for (const m of p.moons || []) { const w = GenesisInvented.world(m, p, 'life'); if (!/fill%3D%22(rgb|%23)/.test(w.thumb)) throw m.id; }")
@@ -82,7 +83,7 @@ def main():
         else:
             assert m["stage"] == "animals" and 0 < m["surfaceC"] < 50 and m["pressurePa"] > 5e4, p["id"]
         if not here:                    # all who live there are made from the numbers (src/Bestiary.h), a people of the woods first
-            assert p.get("animals") is True and (m.get("folk") or m.get("small")) and m["plants"]["canopy"] and life[p["id"]][0][0] == f"gen:{p['id']}:0", p["id"]
+            assert p.get("animals") is True and (m.get("folk") or m.get("small") or p["id"] in nations) and m["plants"]["canopy"] and life[p["id"]][0][0] == f"gen:{p['id']}:0", p["id"]
             for file, _ in life[p["id"]]:
                 assert (ALIEN / "pictures" / f"{file.replace(':', '-')}.webp").stat().st_size < 120000, file
             assert (ALIEN / "pictures" / f"{p['id']}.webp").stat().st_size < 40000, p["id"]
@@ -118,6 +119,10 @@ def main():
     # Names of the kinds the numbers give, and why each is so (examples/world/Made.h).
     said |= set(re.findall(r'"([^"\\\n]*[А-Яа-яЁё][^"\\\n]*)"', (ROOT / "examples/world/Made.h").read_text(encoding="utf-8")))
     said |= set(re.findall(r'"([^"\\\n]*[А-Яа-яЁё][^"\\\n]*)"', (ROOT / "src/Waters.h").read_text(encoding="utf-8")))      # and of those in the water
+    builds = re.findall(r'^#include "(.+)"', (ROOT / "src/Builds.h").read_text(encoding="utf-8"), re.M)      # bodies with files of their own
+    assert builds, "src/Builds.h names no bodies"
+    for build in (ROOT / "src" / name for name in builds):
+        said |= set(re.findall(r'"([^"\\\n]*[А-Яа-яЁё][^"\\\n]*)"', build.read_text(encoding="utf-8")))
     assert len(said) > 150, len(said)
     for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):
         have = set(re.findall(r'^"((?:[^"\\]|\\.)*)":', lang.read_text(encoding="utf-8"), re.M))

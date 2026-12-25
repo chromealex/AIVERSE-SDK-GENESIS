@@ -101,7 +101,6 @@ function why(p, m) {
 const plainly = t => { const l = t.replace(/([.。]) /g, '$1\n').split('\n').map(x => x.replace(/\.$/, '')); return l.filter((x, i) => l.lastIndexOf(x) === i).join('. ').replace(/。\. /g, '。'); };      // one advice for two reasons is given once, after both
 let faults = [], zone = null;
 const fault = (i, k) => faults.find(f => f.at === i && f.moon === k && (k !== undefined ? /ring|lost/ : /burnt/).test(f.what));
-const CLEAR = 3e4;      // Pa: the air over molten rock is drawn no thicker, or nobody would see it; the panel says so
 // Molten rock: of what it comes and where it lies (lava.js).
 const depths = (p, m) => D.of(sys, p, m, known(p, m));
 const starId = () => JSON.stringify(sys.star); let zoneOf = '', zoneLight = 1;
@@ -140,7 +139,7 @@ function history(id) {
 let tales = 0;
 /// The numbers of the world whose history is told have changed: the slider goes back to today and starts anew.
 const past_ = id => dispatchEvent(new CustomEvent('genesis:past', { detail: { world: world(id) } })), retell = () => { if (!tale) return; const it = talked(tale.id); if (it && it.g.key === tale.key) return; const id = tale.id; endTale(); past_(id); };
-const today = () => { const E = window.GenesisEpochs; if (E && E.t != null && E.world && E.world.set === 'mine') E.set(null); };
+const today = () => { const E = window.GenesisEpochs; if (E && E.year != null && E.world && E.world.set === 'mine') E.setYear(null); if (E && E.t != null && E.world && E.world.set === 'mine') E.set(null); };
 
 const kept = new Map(); const world = id => kept.get(id) || kept.set(id, { id, set: 'mine' }).get(id);
 function worlds() {
@@ -173,8 +172,8 @@ function system(q = sys, still = true) {
   const at = W.of(q.place), s = O.star(q.star), alive = (i, k) => !still || !fault(i, k), of = (p, m) => still ? known(p, m) : null;
   const globe = (p, m) => { const b = m || p, g = still && made.get(b.id); if (!g) return {}; const info = m || Math.abs(g.info.radiusKm / (p.r * O.RE) - 1) > .01 ? { ...g.info, radiusKm: m ? m.r : p.r * O.RE } : { ...g.info }, air = airOf(p, m); info.precipitation = air ? air.rain.precipitation : null; const tar = air ? tarOf(air) : 0; if (tar && info.air) info.air = { ...info.air, miePermille: Math.round(info.air.miePermille + 9e4 * tar), mieHeightM: Math.round(info.air.rayleighHeightM * .8), mieTint: [1000, 620, 250] };      // what falls there, for the weather of the scene
     const d = depths(p, m); if (d.heat) info.heatMw = d.heat;      // volcanoes awake by it (examples/planet/Heat.h), and what is molten (Melt.h)
-    if (d.melt && info.sea === 'none') { Object.assign(info, { vistas: 'melt,cone', craters: 0, plants: { canopy: null, ground: null, aquatic: null } }); if (d.sea !== null) info.meltSea = d.sea; const pa = value(known(p, m), 'pressurePa') || 0, a = info.air; if (a && pa > 2e4) { info.air = { ...a, miePermille: 2500, mieTint: [1000, 640, 400] }; if (pa > CLEAR) { for (const k of ['densityPermille', 'rayleighPermille', 'columnPermille', 'hazeMicroPerM']) info.air[k] = Math.round(a[k] * CLEAR / pa); Object.assign(info.air, { direct: [900, 800, 475], ground: [904, 801, 621] }); info.overcast = false; } } }      // ash hangs over it where there is air to carry it
-    return { globe: { info, files: g.files }, key: [g.key, info.heatMw, info.meltSea, info.vistas].join('|'), ...(info.stage === 'animals' && !info.vistas ? { animals: true, numbers: info } : {}) }; };      // animals: the scene makes them from the numbers of the ground
+    if (d.melt && info.sea === 'none') GenesisLava.lay(info, d, value(known(p, m), 'pressurePa') || 0);
+    return { globe: { info, files: g.files, posed: S.posed(b) }, key: [g.key, info.heatMw, info.meltSea, info.vistas].join('|'), ...(info.stage === 'animals' && !info.vistas ? { animals: true, numbers: info } : {}) }; };      // animals: the scene makes them from the numbers of the ground
   return { star: { id: STAR, name: q.name, radiusSun: s.radius, massSun: s.mass, kelvin: Math.round(s.kelvin), turns: 0 }, turn: .25, ra: at.ra, dec: at.dec, pc: at.pc, crowd: at.crowd, among: !!at.among, drawn: true, jd: epoch, zone: waters(),
     planets: q.planets.flatMap((p, i) => {
       if (!alive(i)) return []; const r = of(p), locked = !!value(r, 'locked'), torn = still && p.moons.find((m, k) => (fault(i, k) || {}).what === 'ring'), day = value(r, 'dayHours') || p.day || 24;
@@ -380,7 +379,7 @@ function lava(p, m) {
   const box = side.querySelector('[data-lava]'); if (!box || !p) return; const r = known(p, m); if (!solid(r) || !m && N.isGas(p)) { if (box.innerHTML) box.innerHTML = ''; return; }
   const d = depths(p, m), s = D.story(d, p, m, O.star(sys.star).light), n = q => q && Object.fromEntries(Object.entries(q).map(([k, v]) => [k, k === 'x' ? '×' + sig(v) : v < 10 ? sig(v) : T.num(v >= 1e3 ? +v.toPrecision(3) : Math.round(v))])), line = ([t, q]) => T(t, n(q));
   const alone = d.cause === 'tide' && m && p.moons.length < 2, h = `<h3>${T('Лава')}</h3>${s.lines.map(l => `<p>${esc(line(l))}</p>`).join('')}${s.advice ? `<p class="forge-why">${esc(line(s.advice))}</p>` : ''}`
-    + (alone ? `<p class="forge-facts">${T('Без соседнего спутника такая орбита со временем стала бы кругом, и лава бы застыла')}</p>` : '') + (d.melt && value(r, 'pressurePa') > CLEAR ? `<p class="forge-facts">${T('Воздух нарисован прозрачнее, чем он был бы: иначе лавы под ним не увидеть')}</p>` : '') + (d.melt === 'rivers' ? `<p class="forge-facts">${T('Реки по всей поверхности дорисованы: на самой Ио лава стоит озёрами и течёт у вулканов')}</p>` : '');
+    + (alone ? `<p class="forge-facts">${T('Без соседнего спутника такая орбита со временем стала бы кругом, и лава бы застыла')}</p>` : '') + (d.melt && value(r, 'pressurePa') > GenesisLava.CLEAR ? `<p class="forge-facts">${T('Воздух нарисован прозрачнее, чем он был бы: иначе лавы под ним не увидеть')}</p>` : '') + (d.melt === 'rivers' ? `<p class="forge-facts">${T('Реки по всей поверхности дорисованы: на самой Ио лава стоит озёрами и течёт у вулканов')}</p>` : '');
   if (box.dataset.said !== h) { box.dataset.said = h; box.innerHTML = h; }
 }
 const dwellers = id => { const v = view(), t = v && v.wild && v.wild.table.planets[id]; return t ? t.kinds.filter(k => k.made) : []; };
@@ -388,6 +387,12 @@ const dwellers = id => { const v = view(), t = v && v.wild && v.wild.table.plane
 let tolled = {}; const total = id => {
   const H = window.GENESIS_HERDS, v = view(), t = v && v.wild && v.wild.table.planets[id], key = t && id + '|' + t.kinds.length + (t.kinds[0] || {}).file; if (!H || !t) return 0;
   if (tolled.key !== key) { const mine = tolled = { key, n: 0 }; H.census(v, id, { kinds: t.kinds, sea: { kinds: v.shoals ? v.shoals(id) : [] } }).then(c => { mine.n = c ? c.animals : 0; if (tolled === mine && mine.n) values(); }).catch(e => console.warn(e)); } return tolled.n; };
+// Has it a people (works.js), and if not, why.
+const NOBODY = { beasts: 'Чтобы появился народ, нужны крупные животные.', young: 'Для народа рано: на Земле разум появился примерно через 4,5 млрд лет. Увеличьте возраст звезды.', never: 'Ни один вид здесь не стал разумным. Другие вода, воздух или тепло дадут другой исход.', limbs: 'Разумный вид здесь есть, но руки ему освободить не удалось: городов он не построит.', taken: 'Здесь уже живёт другой народ.', place: 'Народу негде поселиться: подходящей суши нет.' };
+function peopled(b, stage) {
+  const q = stage !== 'animals' ? { no: 'beasts' } : window.GenesisWorks && GenesisWorks.people('my-' + b.id); if (!q) return ''; const h = q.nation;
+  return `<h3>${T('Народ')}</h3><p>${esc(T(q.no ? NOBODY[q.no] || NOBODY.never : !h ? 'Считаю историю народа…' : h.ended != null && h.ended <= 0 ? 'Здесь жил народ, но он вымер. Его годы стоят на шкале под планетой.' : 'Здесь живёт народ. Его прошлое, будущее и след на планете стоят на шкале лет под планетой.'))}</p>`;
+}
 function alive(p, m) {
   const box = side.querySelector('[data-life]'); if (!box || !p) return; const r = known(p, m), b = m || p; if (!r) { if (box.innerHTML) box.innerHTML = ''; return; }
   const g = made.get(b.id), s = GenesisLife.story(r, g && g.info), all = s.stage === 'animals' ? dwellers('my-' + b.id) : [], kinds = window.GENESIS_HERDS ? GENESIS_HERDS.main(all) : all.slice(0, 6), many = all.length ? total('my-' + b.id) : 0, grown = /animals|plants/.test(s.stage) && g ? GenesisLife.plants(g.info) : [], num = q => q && Object.fromEntries(Object.entries(q).map(([k, v]) => [k, T.num(v, v < 10 && v % 1 ? 1 : 0)])), line = ([t, q]) => T(t, num(q));
@@ -395,9 +400,11 @@ function alive(p, m) {
     + (grown.length ? `<p>${esc(grown.map(line).join('. '))}</p>` : '') + (s.stage === 'animals' ? `<div class="forge-keep">${button('beasts', 'paw', T('К животным'), 'main')}</div>` : '')
     + (kinds.length ? `<div class="chips folk">${kinds.map(k => `<button type="button" class="chip" data-act="beast:${esc(k.file)}" title="${esc(T(k.line))}"><span>${esc(T(k.name))}</span></button>`).join('')}</div>` : '')
     + (many ? `<p>${esc(T('Всего {n}', { n: T.n(many, 'вид животных', 0) }))}</p>` : '')
+    + peopled(b, s.stage)
     + (/animals|plants/.test(s.stage) ? `<p class="forge-facts">${T('Это один из возможных вариантов, а не предсказание')}</p>` : '');
   if (box.dataset.said !== h) { box.dataset.said = h; box.innerHTML = h; }
 }
+addEventListener('genesis:nation', () => { if (open) values(); });
 addEventListener('genesis:kinds', e => { const w = o.now(); if (open && w && e.detail.body === w.id) values(); });
 /// Down to a herd: of this kind, or of any. The ground may still be drawn, then the camera goes when it is there.
 let sought = 0, hungry = null; async function meet(file) {
