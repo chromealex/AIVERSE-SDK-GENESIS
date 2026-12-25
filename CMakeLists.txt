@@ -909,6 +909,10 @@ set_tests_properties(world_skin PROPERTIES TIMEOUT 600)
 add_executable(world_trample examples/world/trample_check.cpp)
 target_include_directories(world_trample PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_trample COMMAND world_trample)
+# Prints in snow: each stays where the foot was, and none is lost before its turn.
+add_executable(world_prints examples/world/prints_check.cpp)
+target_include_directories(world_prints PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_prints COMMAND world_prints)
 # Their tails rest, and swing now and then.
 add_executable(world_tail examples/world/tail_check.cpp)
 target_include_directories(world_tail PRIVATE "${CMAKE_SOURCE_DIR}")

@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: animals leave footprints in snow ([docs/world-viewer.md](docs/world-viewer.md#животные), `Prints.h`). Each is a hollow with a rim exactly where the foot stood, however many legs there are, and does not move with the camera; feet sink into the snow as deep as their print, and an animal met on the snow has a trail behind it. Before, only grass kept a trace. Test `world_prints`.
 - Site: the tabs over the main screen answer the press itself. The menu on the left changes and the camera sets out at once; what the tab needs comes while it flies, with empty places in the menu until then, and small tabs are fetched ahead in quiet moments (`SETS` in `examples/site/explore.js`, `view.lift(true)`, `view.prepare()`). Before, both waited until all files of the tab had come. Test `site_tabs`.
 - World viewer: snow, drifts, steep rock, clear ice and glowing moss no longer repeat every 64 m or 4 km when seen from above; snow lies in patches of six sizes instead of rows of equal spots ([docs/world-viewer.md](docs/world-viewer.md#узор-грунта-без-повтора)).
 - Site: animals the model makes from the numbers of a planet are labelled «Выведено моделью» instead of «придумано», those drawn by hand for a planet «Смоделировано»; invented worlds, moons and systems are «смоделированные», in all eight languages.
