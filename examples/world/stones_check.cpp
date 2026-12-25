@@ -206,11 +206,14 @@ int aiverseMain(int argc, char** argv) {
     if (const std::filesystem::path from="examples/world/materials"; std::filesystem::exists(from/"layers.json")) {
         auto table=file(from/"layers.json");
         if (const char* use=std::getenv("USE")) if (const auto i=table.find("\""+std::string(use)+"\": {"); i!=std::string::npos) { const auto a=table.find("\"where\": {",i), e=table.find('}',a); table.replace(a,e+1-a,R"("where": {"slot":"plain","rain":[-9,1e9],"warm":[-1e9,1e9],"dark":[-9,9],"rust":[-9,9]})"); }
-        for (const auto& name : macro.add(0,globe,table)) {
+        // STONE=0..2: the stone of a bed (Macro::stoneOf), or on measured heights that of the bed at the eye.
+        double base=0, west=0, share=0; const bool bedded=std::getenv("STONE") || (std::getenv("HEIGHTS") && pl::Strata::at(pl::direction(std::atof(argv[3]),std::atof(argv[4])),base,west,share));
+        for (const auto& name : macro.add(0,globe,table,bedded)) {
             std::uint8_t* sheet[2]; for (int k=0;k<2;++k) { int w=0, h=0; const auto data=file(from/(name+(k ? "_look.webp" : "_form.webp"))); sheet[k]=WebPDecodeRGBA(bytes(data),data.size(),&w,&h); }
             if (sheet[0] && sheet[1]) macro.give(*dev,0,name,sheet[0],sheet[1]);
             WebPFree(sheet[0]); WebPFree(sheet[1]);
         }
+        if (bedded) { double up, thick; const double high=floor+alt; const char* e=std::getenv("STONE"); const int stone=e ? std::atoi(e) : gw::Macro::stoneOf(pl::Strata::find(high-1.5-base,west,up,thick)); std::printf("stone %d\n",stone); for (int i=0;i<40;++i) macro.bed(0,stone,i*.1); }
         ground.warm(*dev,!std::getenv("FULL"));
         if (ground.failed()) { std::fprintf(stderr,"close ground: %s\n",std::string(dev->lastError()).c_str()); return 1; }
     }
