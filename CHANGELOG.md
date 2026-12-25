@@ -6,6 +6,9 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- The site moves to https://nemi.space/, a repository of its own. The old address hands the journal, the systems people put together and their settings over to the new one, once, and opens the same place there (`examples/site/carry/`, `site.py --leave`). A publication keeps the `CNAME` file.
+- Site: whoever comes to the star destroyer while its near side is dark finds it by day; the true light comes back on leaving.
+- World viewer: the fibres of the ice clouds are drawn only from below, for which they were made; from above the clouds cost what they did before.
 - Site: the bead of the height slider taken by its edge stays under the finger; the camera used to leap by as much as the finger was off its middle.
 - Nations: what a people can make follows from its planet ([docs/nations.md](docs/nations.md), `src/Craftwork.h`): how much iron went into it, ores (`src/Metals.h`), heat of the depths, magnetic field, oxygen, fuel, what grows, how clear the sky is. Every discovery has a reason, what it rests on and, where it can never be, what stands in for it. The way of a people is no longer drawn by lot; Aera carries by air now.
 - World viewer: a people that covers its planet with one city is seen from orbit (`examples/world/CityShell.h`, `src/Megacity.h`): lights of the first towns, quarters that grow together, rings and threads over the air, by the way of each people.
