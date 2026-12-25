@@ -276,6 +276,7 @@ private:
     mutable std::map<std::uint64_t,Vista> known_;                // of this worker; worked out again when it has gone
 
     // ----- numbers -------------------------------------------------------------------------------------------------
+    /// Throws for the arguments of one call are taken into an array first: compilers count arguments in different orders, and the same planet has to come out.
     struct Dice { std::uint32_t s; double next() { s+=0x6D2B79F5u; std::uint32_t t=(s^(s>>15))*(s|1u); t^=t+(t^(t>>7))*(t|61u); return double(t^(t>>14))/4294967296.; } double in(double a, double b) { return a+(b-a)*next(); } };
     /// Slow noise all over the planet, about -1..1, waves of `l` metres.
     double broad(Vec d, double l, std::uint32_t s) const {
@@ -447,14 +448,14 @@ private:
         case Vista::Valley: if (v.wet) v.bx=std::fabs(v.bx);      // its floor climbs to its head, or no water would run out of it
             v.reach=19000; v.tall=r.in(850,1150)*g; v.wide=r.in(640,860); pool({-2500,-60,r.in(420,620),r.in(130,190),5}); v.eye={-5200,r.in(-100,100),r.in(90,190),4500,0,v.tall*.42}; {
             // Side valleys by turns on the left and on the right, left hanging over the great one; it ends in a fork under the highest summits.
-            int side=r.next()<.5 ? 1 : -1; for (double x=-9500+r.in(0,1500);x<6300;x+=r.in(1300,2500),side=-side) branch(v,r,x,way(v,x),std::atan2(side,r.in(.15,.75)),r.in(4200,7600),r.in(170,340),v.tall*r.in(.20,.42),v.tall*r.in(.55,.90),1);
-            for (int k:{1,-1}) { const double turn=k*r.in(.42,.85), length=r.in(5000,7800); branch(v,r,7300,way(v,7300),turn,length,v.wide*r.in(.35,.6),0,v.tall*r.in(.6,.95),2); } break; }
+            int side=r.next()<.5 ? 1 : -1; for (double x=-9500+r.in(0,1500);x<6300;x+=r.in(1300,2500),side=-side) { const double o[]{r.in(.15,.75),r.in(4200,7600),r.in(170,340),r.in(.20,.42),r.in(.55,.90)}; branch(v,r,x,way(v,x),std::atan2(side,o[0]),o[1],o[2],v.tall*o[3],v.tall*o[4],1); }
+            for (int k:{1,-1}) { const double turn=k*r.in(.42,.85), length=r.in(5000,7800); { const double o[]{r.in(.35,.6),r.in(.6,.95)}; branch(v,r,7300,way(v,7300),turn,length,v.wide*o[0],0,v.tall*o[1],2); } } break; }
         case Vista::Horn:   v.reach=19000; v.tall=r.in(1500,2500)*std::min(g,1.25); v.wide=v.tall*r.in(1.15,1.35); pool({-v.tall*r.in(3.0,3.3),r.in(-200,200),r.in(260,380),r.in(420,620),6}); v.eye={-v.tall*3.4,v.pool.y+r.in(-120,120),r.in(4,10),0,0,v.tall*.42}; ashore(v); {
             // The valley that the eye looks up parts round the foot of the horn; others start behind it and run away from it.
             const double foot=-v.wide*.98, from=-v.reach; v.ice.push_back({from,0,1,0,foot-from,r.in(750,950),0,v.tall*.03,0,v.tall*.30});
-            for (int k:{1,-1}) branch(v,r,foot,0,k*r.in(.80,1.15),v.wide*r.in(1.5,2.3),r.in(260,420),v.tall*.05,v.tall*r.in(.22,.38),1);
-            int side=r.next()<.5 ? 1 : -1; for (double x=foot-r.in(900,2000);x>-14000;x-=r.in(1500,3000),side=-side) branch(v,r,x,0,std::atan2(side,r.in(.1,.7)),r.in(3600,6800),r.in(200,360),v.tall*r.in(.06,.16),v.tall*r.in(.22,.38),1);
-            const int behind=3+int(r.next()*2.99); const double turn=r.in(-.3,.3); for (int k=0;k<behind;++k) { const double a=turn+(k-(behind-1)*.5)*2.6/behind+r.in(-.15,.15), in=v.wide*r.in(.75,1.0), out=in+r.in(5500,9500); branch(v,r,out*std::cos(a),out*std::sin(a),a+kPi+r.in(-.12,.12),out-in,r.in(260,460),v.tall*r.in(.0,.10),v.tall*r.in(.20,.34),1); }
+            for (int k:{1,-1}) { const double o[]{r.in(.80,1.15),r.in(1.5,2.3),r.in(260,420),r.in(.22,.38)}; branch(v,r,foot,0,k*o[0],v.wide*o[1],o[2],v.tall*.05,v.tall*o[3],1); }
+            int side=r.next()<.5 ? 1 : -1; for (double x=foot-r.in(900,2000);x>-14000;x-=r.in(1500,3000),side=-side) { const double o[]{r.in(.1,.7),r.in(3600,6800),r.in(200,360),r.in(.06,.16),r.in(.22,.38)}; branch(v,r,x,0,std::atan2(side,o[0]),o[1],o[2],v.tall*o[3],v.tall*o[4],1); }
+            const int behind=3+int(r.next()*2.99); const double turn=r.in(-.3,.3); for (int k=0;k<behind;++k) { const double a=turn+(k-(behind-1)*.5)*2.6/behind+r.in(-.15,.15), in=v.wide*r.in(.75,1.0), out=in+r.in(5500,9500); { const double o[]{r.in(-.12,.12),r.in(260,460),r.in(.0,.10),r.in(.20,.34)}; branch(v,r,out*std::cos(a),out*std::sin(a),a+kPi+o[0],out-in,o[1],v.tall*o[2],v.tall*o[3],1); } }
             break; }
         case Vista::Hoodoos: v.reach=16000*size; v.tall=r.in(210,300)*g; v.wide=r.in(1100,1500); v.eye={v.wide*.5,-420,r.in(10,24),-v.wide*.9,500,v.tall*.42}; for (double x=-v.wide*.2;x<v.wide*1.6;x+=8) if (lip(v,x,v.eye.y)>5) { v.eye.x=x; break; } break;
         case Vista::Stripes: v.reach=18000*size; v.tall=r.in(140,210)*g; v.wide=r.in(620,850); v.eye={-1900,r.in(-200,200),r.in(130,190),900,0,v.tall*.3}; break;
@@ -469,7 +470,7 @@ private:
             // Water that comes once in many years and dries again leaves a floor as level as a sea: tables stand round it, far off.
             v.reach=19000; v.bx=v.by=0; v.wide=r.in(6200,7600); v.tall=r.in(260,340)*g;
             const auto add=[&](double x, double y, double a, double b, double t, double tall) { v.buttes.push_back({x,y,a,b,std::cos(t),std::sin(t),v.tall*tall}); };
-            add(8900,-2100,r.in(900,1300),r.in(420,560),r.in(1.2,1.9),1); add(9700,1700,r.in(420,560),r.in(300,380),.4,.82); add(8600,3900,60,44,0,.6); add(7300,-6200,r.in(700,1000),r.in(400,600),.9,.9);
+            { const double o[]{r.in(900,1300),r.in(420,560),r.in(1.2,1.9)}; add(8900,-2100,o[0],o[1],o[2],1); } { const double o[]{r.in(420,560),r.in(300,380)}; add(9700,1700,o[0],o[1],.4,.82); } add(8600,3900,60,44,0,.6); { const double o[]{r.in(700,1000),r.in(400,600)}; add(7300,-6200,o[0],o[1],.9,.9); }
             v.eye={-4200,r.in(-200,200),r.in(4,9),5000,-300,v.tall*.12}; break; }
         case Vista::Braids: v.reach=19000; v.tall=r.in(750,1000)*g; v.wide=r.in(150,200); v.eye={-3500,-r.in(480,680),r.in(560,680),-900,-60,0}; break;
         case Vista::Gate: {
@@ -585,7 +586,7 @@ private:
         int side=r.next()<.5 ? 1 : -1; const int many=length>5200 ? 2 : 1;
         for (int k=0;k<many;++k,side=-side) {
             const double t=(k+r.in(.45,.80))/many*.86, u=t*length, w=bend*u*t, c=std::cos(turn), s=std::sin(turn), more=turn+std::atan(2*bend*t)+side*r.in(.75,1.25), floor=mix(low,high,t*t);
-            branch(v,r,x+u*c-w*s,y+u*s+w*c,more,length*r.in(.34,.55),half*r.in(.5,.8),floor+v.tall*r.in(.04,.12),std::max(high,floor)+v.tall*r.in(.06,.22),deep-1);
+            { const double o[]{r.in(.34,.55),r.in(.5,.8),r.in(.04,.12),r.in(.06,.22)}; branch(v,r,x+u*c-w*s,y+u*s+w*c,more,length*o[0],half*o[1],floor+v.tall*o[2],std::max(high,floor)+v.tall*o[3],deep-1); }
         }
     }
     /// Land that glaciers have cut to pieces, metres over the plain: each lies in a trough with a bowl at its head, and what is left between two of

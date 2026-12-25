@@ -165,6 +165,9 @@ def melt(n, world):
     n["air"].update(miePermille=2700, mieTint=[1000, 610, 280], dustPermille=300, hazeMicroPerM=55)      # ash of the volcanoes, not dust of the ground
 
 
+# JavaScript keeps 53 bits of a number, so the page would build another planet than the checks. Of these planets the towns were looked at: Vihor keeps its seed as text, the
+# other two carry the number that the page makes of it.
+PAGE_SEED = {"life-vihor": {"seed": "11341461096369591362"}, "life-aera": {"seed": 1753362629165262000}, "life-lethe": {"seed": 4450912626212366000}}
 # Where a people has settled a moon of its own planet by today (src/Lunar.h, docs/moon-bases.md). world_moonbase examples/site/alien/systems.json --tell life-vihor works a record out from its history.
 BASES = {"life-vihor-m1": {"lat": 81.01359, "lon": -26.9613, "lit": 0.542, "iceFar": 5200, "iceWay": 1.634, "landed": 0.273, "night": 1116144, "cargo": 1552, "more": 97.09, "seed": 68169, "year": 40, "manner": 0, "people": 1171401802, "gravity": 0.9973, "farKm": 293700, "icy": 0}, "life-lethe-m1": {"lat": -83.13283, "lon": 7.13115, "lit": 0.542, "iceFar": 1129, "iceWay": 2.4, "landed": 0.52, "night": 813330, "cargo": 13148, "more": 61.13, "seed": 62387, "year": 173, "manner": 2, "people": 3781068133, "gravity": 0.3207, "farKm": 147500, "icy": 0}}
 # Which throw of the dice a planet's moons come from: those of the six worlds with life were chosen among a few, all of them follow the same laws.
@@ -245,6 +248,7 @@ def main():
                     o["bright"] = q["bright"]
                     n["ground"].update(soil=q["soil"], sand=q["sand"])
                     n["plants"]["ground"] = {"habit": "mat", "leaf": "none", "stem": "none", "heightM": .02, "crownM": 1, "cover": 1, "leafColor": q["cover"], "stemColor": q["cover"]}
+                n.update(PAGE_SEED.get(q["id"], {}))
                 o["numbers"] = n
             row["planets"].append(o)
             day = q.get("day") or (o["gas"]["hours"] if "gas" in o else 24)
