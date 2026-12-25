@@ -9,6 +9,7 @@
 //
 // Metres; x to the left, y up, z forward, as glTF has it; the ground is y = 0. Names of bones and clips are those the scene knows
 // (examples/world/Herd.h): neck*, head, tail*, ear*, femur*, toe*; Walk, Idle, Fly, Glide. Same numbers, same body.
+#include <map>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -499,7 +500,7 @@ struct Maker {
     /// The skin round one limb and the trunk with its swellings, without the other limbs; 0: the trunk alone.
     std::vector<Flesh> parts_;
     const Flesh& part(int c) {
-        if (parts_.empty()) { parts_.resize(chains.size()); for (std::size_t i=0;i<parts_.size();++i) { Flesh& f=parts_[i]; if (i && g.hip>g.thick*2.5) f.soft=.34; f.join=flesh.join; f.mute=flesh.mute; for (const auto& k:flesh.cones) if (!k.chain || k.chain==int(i) || (chains[std::size_t(k.chain)].bare && (chains[std::size_t(k.chain)].of<0 || chains[std::size_t(k.chain)].of==int(i)))) f.cones.push_back(k); f.bound(); } }
+        if (parts_.empty()) { parts_.resize(chains.size()); for (std::size_t i=0;i<parts_.size();++i) { Flesh& f=parts_[i]; if (i && g.hip>g.thick*3.2) f.soft=g.plan==Plan::radial ? .42 : .34; f.join=flesh.join; f.mute=flesh.mute; for (const auto& k:flesh.cones) if (!k.chain || k.chain==int(i) || (chains[std::size_t(k.chain)].bare && (chains[std::size_t(k.chain)].of<0 || chains[std::size_t(k.chain)].of==int(i)))) f.cones.push_back(k); f.bound(); } }
         return parts_[std::size_t(c)]; }
     Flesh& part_(int c) { part(c); return parts_[std::size_t(c)]; }
     std::vector<std::vector<V>> raw_;      // of the limbs last wrapped: their own round surface, before it melts into anything
@@ -552,6 +553,11 @@ struct Maker {
         for (std::size_t i=0;i<limbs.size();++i) { Sheet& s=all[std::size_t(limbs[i])]; const int c=s.limb, foot=chains[std::size_t(c)].foot; if (foot<0 || (stands(c) && s.rows<kFootRows)) continue; const double y=body.bones[std::size_t(foot)].at.y*1.6; int from=s.rows; while (from>clear[i]+1) { V m; for (int j=0;j+1<s.cols;++j) m=m+s.points[std::size_t((from-1)*s.cols+j)].p*(1./(s.cols-1)); if (m.y>y) break; --from; }
             Weld::relax(s,from,s.rows-1,12,[&](V x) { lay(part(c),x,fine,3); return x; }); for (int q=from*s.cols;q<(s.rows-1)*s.cols;++q) { Point& o=s.points[std::size_t(q)]; skin(o,o.p,fine,c,1); } }
         w.finish(); if (!limbs.empty()) Weld::soften(all,limbs,int(body.bones.size()),reach,[&](const Point& o) { for (const auto& l:legs) for (int k=0;k<4;++k) if (o.weight[k]>.02 && o.joint[k]==l.foot) return true; return false; });
+        // Two points in one place, in the bottom of a cleft, hang on the same bones: else it opens there when the leg swings.
+        const double grain=scale()*1e-4; std::map<std::array<long long,3>,const Point*> met; for (std::size_t k=0;k<=limbs.size();++k) for (Point& o:all[k ? std::size_t(limbs[k-1]) : 0].points) {
+            const std::array<long long,3> cell{std::llround(o.p.x/grain),std::llround(o.p.y/grain),std::llround(o.p.z/grain)}; const Point* one=nullptr;
+            for (int q=0;q<27 && !one;++q) if (const auto at=met.find({cell[0]+q%3-1,cell[1]+q/3%3-1,cell[2]+q/9-1});at!=met.end() && len(at->second->p-o.p)<grain) one=at->second;
+            if (one) { std::copy_n(one->joint,4,o.joint); std::copy_n(one->weight,4,o.weight); } else met.emplace(cell,&o); }
     }
     Sheet wrap(int c, int rows, int cols) {
         const auto& h=chains[std::size_t(c)]; Sheet s; s.rows=rows; s.cols=cols+1; s.limb=c ? c : -1; s.points.resize(std::size_t(rows*(cols+1))); if (!c) own_.assign(s.points.size(),{}); raw_.resize(chains.size()); raw_[std::size_t(c)].assign(s.points.size(),{}); const auto& n=h.nodes; const double last=double(n.size()-1);
@@ -648,7 +654,7 @@ struct Maker {
         static constexpr double fine[kCopies]{1,.52,.30,.15}; int limbs=-1; for (const auto& q:chains) limbs+=!q.bare; const double near=smoothOnly() ? 1 : detail_;
         for (int l=whole ? 0 : kCopies-1;l<kCopies;++l) { const double k=fine[l]; mesh_=float(scale()*.04/k); std::vector<Sheet> all; const double thinOut=limbs>8 ? .8 : 1, more=l ? 1 : near;
             for (std::size_t c=0;c<chains.size();++c) if (!chains[c].bare) { const double much=(chains[c].foot>=0 && g.cover==Cover::chitin) || std::any_of(chains.begin(),chains.end(),[&](const Chain& q) { return q.of==int(c); }) ? 1 : 0;      // a limb with muscles is drawn finer than a feeler or a stump
-                all.push_back(c ? wrap(int(c),std::max(stands(int(c)) ? (l==3 ? 6 : l==2 ? 9 : 13) : l==3 ? 4 : 6,int(26*k*thinOut*(1+(more-1)*(1.1+.7*much)))),std::max(l==3 ? 3 : 4,int(14*k*thinOut*(1+(more-1)*(1.1+.5*(chains[c].foot>=0 && g.hip>g.thick*2.5 ? 1 : much)))))) : wrap(0,std::max(10,int(96*k*more)),std::max(6,int(36*k*more)))); }
+                all.push_back(c ? wrap(int(c),std::max(stands(int(c)) ? (l==3 ? 6 : l==2 ? 9 : 13) : l==3 ? 4 : 6,int(26*k*thinOut*(1+(more-1)*(1.1+.7*much)))),std::max(l==3 ? 3 : 4,int(14*k*thinOut*(1+(more-1)*(1.1+.5*(chains[c].foot>=0 && g.hip>g.thick*3.2 ? 1 : much)))))) : wrap(0,std::max(10,int(96*k*more)),std::max(6,int(36*k*more)))); }
             weld(all); int hair=0, thread=0; for (const auto& t:thin) { if (g.plan==Plan::seed && l && (thread++)%(l==1 ? 2 : 3)) continue; if (l==3 && ((t.what==2 && g.roll!=2) || t.what==9 || (t.what==7 && g.plan!=Plan::seed))) continue; if (l==2 && (t.kind>=210 || (t.kind>=202 && t.kind<=204))) continue; if (l==3 && t.kind>=200) continue; if (l && t.kind==301) continue; const int few=l==0 ? 1 : l==1 ? 2 : l==2 ? 3 : 5; if (t.what==6 && (hair++)%few) continue; const int R=int(t.rows.size()), C=int(t.rows[0].size())-1;
                 Thin broad; if (t.what==6 && few>1) { broad=t; for (auto& row:broad.rows) { V mid; for (const auto& p:row) mid=mid+p*(1./double(row.size())); for (auto& p:row) p=mid+(p-mid)*(.85*few); } }      // fewer locks are as much wider, else the skin shows from afar
                 const double rows=l && t.kind>=200 && t.kind<=300 && t.kind!=210 ? k*.66 : k;      // toes and claws of the coarser copies are a few pixels each: herds are mostly made of it
