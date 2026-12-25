@@ -85,6 +85,7 @@ struct Time {
     double spare=.1, ease=.25, charm=0;     // as in weigh::Purse
     double fuelHours=0, foodHours=0;        // for a megajoule of heat: burnt or led into a room; eaten
     double digs=0, carryHours=0, lumen=0, cools=kNone;            // for Cells.h: how many times faster than with a stick they dig, hours of their own for a ton a kilometre, 0 not told: as their force lets them; light out of a watt, 0 as lamps say; hours for a megajoule carried out of a hot room
+    double carryKg=0;      // what one grown head takes along at once, on the back, on beasts or on wheels; 0: as the back bears
     double woodKm=-1, stalkKm=-1, woodMore=0, stalkMore=0;      // how far the next wood and the next stalks stand, and how many km farther for each kg more that a head builds with in a year (Woods.h); -1: nobody has looked
     bool lifts=false, lamps=false; double haulKm=1; double digSoil=2.2, digRock=45;       // hours a m3
     double byHand(double machine) const { return dmath::pow(hand,1-machine); }       // an hour of one's own is worth `hand` hours of bare hands
