@@ -145,4 +145,7 @@ inline Trip toPlanet(double star, double from, double to, double mu, double low,
     return {std::sqrt(out*out+2*mu/low)-std::sqrt(mu/low),std::sqrt(in*in+2*toMu/toLow)-std::sqrt(toMu/toLow),kPi*std::sqrt(a*a*a/star)};
 }
 
+/// Of so many tonnes in the low orbit of a planet, how many are a load in the low orbit at the other end: the fuel is burnt and the tanks and engines that held it do not count. One way.
+inline double carried(double tonnes, const Trip& t, Fuel f=Fuel::Hydrogen) { const Burn b=burn(f); const double left=tonnes*std::exp(-t.all()/exhaust(f,b.chamber,6000,0)); return std::max(left-(tonnes-left)*(b.tank+.03),0.); }
+
 } // namespace aiverse::genesis::rocketry
