@@ -1038,7 +1038,7 @@ async function mount(canvas, o) {
   let sown = null; const worlds = () => sown = sown || json(o.worlds).catch(e => { sown = null; console.warn('world: ' + e.message); return {}; }), made = {}, tried = new Set(), hinted = new Set(); let making = null;      // making: the world on the way to which the camera is while its ground is made
   const planetOf = async id => { const all = (await systems()).filter(q => within(q, id)), v = view.others[id], q = all.find(q => v && q.star.id === v.star) || all[0]; return q ? [q, within(q, id)] : [null, null]; };       // a page may bring a system that systems.json knows under another star
   /// The ground alone, once for each: whoever asks again waits for the same one. The scene does not know of it yet.
-  const told_ = new Map(), seeds = new Map(), seed = id => { if (!seeds.has(id)) seeds.set(id, (async () => {
+  const seeds = new Map(), seed = id => { if (!seeds.has(id)) seeds.set(id, (async () => {
     const [, p] = await planetOf(id); if (!p || p.globe || p.gas) return; const numbers = p.numbers || (await worlds())[id]; if (!numbers) return;      // an invented planet brings its own numbers
     try { const { info, relief, pictures, clouds } = await imagine(flowering(p, numbers)); if (p.camp) info.camp = p.camp; made[id] = { info, files: { ready: { relief, pictures, clouds } } }; } catch (e) { console.warn('world: ' + id + ': ' + e.message); }
   })()); return seeds.get(id); };
@@ -1672,14 +1672,6 @@ async function mount(canvas, o) {
     },
     /// All bodies of the system a body belongs to, rows [id, what it goes round]; the star first, round null.
     kin(body = this.state().body) { const B = scene.bodies, root = i => { while (B[i].parent >= 0) i = B[i].parent; return i; }, i = names.indexOf(body); if (i < 0) return []; const r = root(i); return B.flatMap((b, k) => root(k) === r && called(k) ? [[called(k), b.parent >= 0 ? called(b.parent) : null]] : []); },
-    /// The people of a planet made from its numbers and all their history (nationTold() of NationLand.h), worked out once in a worker, some ten seconds; null: nobody lives there, known at once.
-    nation(id) {
-      if (!told_.has(id)) told_.set(id, (async () => {
-        const [, p] = await planetOf(id), n = p && (p.numbers || p.globe && p.globe.info || (await worlds())[id]); if (!n || !n.make || n.stage !== 'animals') return null;
-        const text = await new Promise((ok, no) => { const w = digger(), end = f => x => { w.terminate(); f(x); }; w.onmessage = e => 'told' in e.data ? end(ok)(e.data.told) : e.data.why && end(no)(new Error(e.data.why)); w.onerror = e => end(no)(new Error(e.message)); w.postMessage({ nation: n, moons: (p.moons || []).length }); });
-        return text ? JSON.parse(text) : null;
-      })().catch(e => { told_.delete(id); throw e; })); return told_.get(id);
-    },
     /// The ground of a planet that came with its numbers alone, as the files of a globe: {info, files: {'height.bin', 'ground.jpg'}, maps: {life, ground, clouds}, each {w, h, data: RGBA}}, addresses
     /// good until free(). Made here if nobody has been there, a second or two; null: it has none, or its files lie on the server.
     async ground(id) {

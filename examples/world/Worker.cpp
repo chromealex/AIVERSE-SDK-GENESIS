@@ -20,7 +20,6 @@
 #include "Made.h"
 #include "SeaMade.h"
 #include "Meadow.h"
-#include "NationLand.h"
 #include "MossBed.h"
 #include "../planet/Felled.h"
 #include "GasGrow.h"
@@ -172,10 +171,6 @@ EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_imagined(const planet::Imagined* 
     return which==0 ? reinterpret_cast<const std::uint8_t*>(o->globe.data()) : which==1 ? o->relief.data() : which==2 ? o->life.data() : which==3 ? o->ground.data() : o->clouds.data();
 }
 EMSCRIPTEN_KEEPALIVE int world_imagined_size(const planet::Imagined* o, int which) { return int(which==0 ? o->globe.size() : which==1 ? o->relief.size() : which==2 ? o->life.size() : which==3 ? o->ground.size() : o->clouds.size()); }
-/// Does a people live on a planet of these numbers? At once, without its ground.
-EMSCRIPTEN_KEEPALIVE int world_peopled(const char* json, int length) { const planet::Json n({json,std::size_t(length)}); made::B::Input in; return made::read(n,in) && aiverse::genesis::kindred::look(in.planet,in.seed,in.starK,n.number("make.ageGyr",4.57),in.folk || in.small).present; }
-/// The history of the people of such a planet by the same numbers (nationTold() of NationLand.h) with `moons` moons, a text good until the next call; empty: nobody. Some ten seconds of work.
-EMSCRIPTEN_KEEPALIVE const char* world_nation(const char* json, int length, int moons) { static std::string text; text=nationTold(peopled({json,std::size_t(length)},moons).history); return text.c_str(); }
 EMSCRIPTEN_KEEPALIVE void world_imagined_drop(planet::Imagined* o) { delete o; }
 /// Who lives on a planet by its numbers (Made.h): the kinds as a piece of fauna.json, a text for UTF8ToString() good until the next call; empty: nobody.
 EMSCRIPTEN_KEEPALIVE const char* world_kinds(const char* json, int length, const char* id) {

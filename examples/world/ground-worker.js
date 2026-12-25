@@ -285,9 +285,6 @@ onmessage = async e => {
     const o = held([text], p => g._world_creature(p, text.length, m.kind, m.size)); if (!o) { postMessage({ job: m.job, why: 'no such animal' }); return; }
     const [glb, ...pictures] = [0, 1, 2, 3].map(k => { const at = g._world_creature_part(o, k); return g.HEAPU8.slice(at, at + g._world_creature_size(o, k)); }); g._world_creature_drop(o); postMessage({ job: m.job, glb, pictures, size: m.size }, [glb, ...pictures].map(a => a.buffer)); return;
   }
-  // The history of its people (NationLand.h): the text of nationTold(), empty when nobody lives there, which is known before any ground is made. A worker of its own too.
-  if (m.nation) { const n = new TextEncoder().encode(JSON.stringify(m.nation)); postMessage({ told: held([n], p => g._world_peopled(p, n.length) ? g.UTF8ToString(g._world_nation(p, n.length, m.moons || 0)) : '') }); return;
-  }
   // A plant by the same numbers (Grown.h): its model and four pictures, colour and relief of the leaves and of the rind.
   if (m.plant) {
     const text = new TextEncoder().encode(m.plant), o = held([text], p => g._world_plant(p, text.length, m.kind, m.size, m.variants)); if (!o) { postMessage({ job: m.job, why: 'no such plant' }); return; }

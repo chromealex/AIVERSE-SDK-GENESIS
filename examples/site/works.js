@@ -1,10 +1,10 @@
 // The peoples of the page: who lives on the planet at hand, what they have done to it, and what they make of its neighbours. The scale of years under the picture is epochs.js.
 //
-//   genesis:nation {world}          sent once the history of a people is known: world.nation (view.nation() of world/world.js) is there, and every solid body round the same star has world.years = its home
+//   genesis:nation {world}          sent once the history of a people is known: world.nation (alien/nations.json, nationTold() of world/NationLand.h) is there, and every solid body round the same star has world.years = its home
 //   GenesisWorks.home(world)        whose years count for this world: itself, or the home of those who can come here; null: nobody's
 //   GenesisWorks.line(world, year)  {title, text, more} in the language of the page: what is going on here in that year; null: nothing to tell
 //
-// The history takes some ten seconds and the plan of a neighbour (forge/terra.js) two, all in workers, and nothing begins before the world on the screen has come to rest. Maps of other
+// The histories come ready made; systems put together on the page (forge/) have none. The plan of a neighbour (forge/terra.js) takes some two seconds in a worker. Maps of other
 // years are painted when somebody goes there. One body at a time stands at another year.
 (() => {
 'use strict';
@@ -21,13 +21,12 @@ const rows = w => { const r = root(w), q = r && r.system && r.system(); if (!q) 
 const home = w => !w ? null : w.nation ? w : w.years || null;
 
 // ---- who lives here ----
-const asked = new Set(); let turn = 0;
+/// {planet: its people with their whole history}, worked out ahead (tools/world/nations.py): some ten seconds of work for each, too much for a telephone.
+let book = null; const peoples = () => book = book || fetch('alien/nations.json' + V).then(r => { if (!r.ok) throw new Error('nations: ' + r.status); return r.json(); }).catch(e => { book = null; throw e; });
 async function look(w) {
-  const me = ++turn; if (!w || !/^(life|mine)$/.test(w.set) || w.kind === 'star') return; await wait(lean ? 6000 : 2500); const view = scene(); if (me !== turn || !view || !view.nation) return;
-  if (w.set === 'life') for (const h of around(w)) {
-    const r = rows(h); if (asked.has(h.id) || !r || !r.body.numbers || r.body.numbers.stage !== 'animals') continue; asked.add(h.id);
-    let nation; try { nation = await view.nation(h.id); } catch (e) { asked.delete(h.id); console.warn('works: ' + e.message); continue; } if (!nation) continue;
-    h.nation = nation; if (nation.remakes != null) for (const q of around(h)) if (q !== h && !q.gassy && !q.nation) q.years = q.years || h; send('genesis:nation', { world: h });
+  if (!w || w.set !== 'life' || w.kind === 'star') return; let all; try { all = await peoples(); } catch (e) { console.warn('works: ' + e.message); return; }
+  for (const h of around(w)) {
+    const nation = all[h.id]; if (!nation || h.nation) continue; h.nation = nation; if (nation.remakes != null) for (const q of around(h)) if (q !== h && !q.gassy && !q.nation) q.years = q.years || h; send('genesis:nation', { world: h });
   }
 }
 addEventListener('genesis:land', e => { look(e.detail.world); show(); });
