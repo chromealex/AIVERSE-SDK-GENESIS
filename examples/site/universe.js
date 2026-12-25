@@ -256,10 +256,10 @@ function beside(v, t) {
 /// The seconds of the visit, and whether the scene shows it then.
 const dives = () => s - C.DIVE - C.CLOUD[0], diving = () => dives() > LEAVES && dives() < BACK;
 // ---- the dinosaurs on a phone: a video ----------------------------------------------------------------------------------
-// The page of an iPhone does not hold the glade, so a phone that does not go down shows these seconds as a video, taken from the same scene picture by picture (tools/site/reel.js). The film keeps the clock: the video
+// Kept in reserve and not shown by itself: with ?dive=0 a phone shows these seconds as a video, taken from the same scene picture by picture (tools/site/reel.js), if the site has it. The live glade can be turned by hand, the video cannot. The film keeps the clock: the video
 // follows it, stands and is wound with it. The picture is laid over all of the screen and cut at its edges: an upright film stands further off the narrower the screen is, so the Earth has the size of the live one there.
 /// [the second of the film a part begins, how long it is, where it lies in the video, seconds of the melting]. The first picture and the last are the whole Earth, as in beside().
-const PER = 30, REELS = (a => [[C.DIVE + .16, a / PER, 0, 1.4], [C.EYES, Math.floor((C.EYED - .05) * PER) / PER, a / PER, .6]])(Math.floor((C.LONG - .43) * PER)), reels = () => view.lean && !DIVES() && !calm, shape = () => el.clientHeight > el.clientWidth ? 'tall' : 'wide';
+const PER = 30, REELS = (a => [[C.DIVE + .16, a / PER, 0, 1.4], [C.EYES, Math.floor((C.EYED - .05) * PER) / PER, a / PER, .6]])(Math.floor((C.LONG - .43) * PER)), reels = () => view.lean && !DIVES() && !calm && /[?&]dive=0\b/.test(location.search), shape = () => el.clientHeight > el.clientWidth ? 'tall' : 'wide';
 async function project() {
   const f = document.createElement('video'), mine = visit = { kind: 'reel', ready: false, was: {}, film: f, shape: shape(), part: -1, free: 0 }; f.className = 'reel'; f.muted = f.playsInline = true; f.preload = 'auto'; f.disableRemotePlayback = true; for (const n of ['muted', 'playsinline', 'aria-hidden']) f.setAttribute(n, n === 'aria-hidden');
   f.addEventListener('error', () => { mine.never = true; }); f.src = `universe-reel/${mine.shape}.mp4`; el.prepend(f);
