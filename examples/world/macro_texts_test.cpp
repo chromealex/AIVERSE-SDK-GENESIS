@@ -16,6 +16,9 @@ int main() {
             // drawing takes the card away (docs/world-viewer.md, "Windows").
             std::smatch m; if (std::regex_search(s,m,std::regex(R"(\w+\[[^\[\]]*\]\[[^\[\]]*[A-Za-z_][^\[\]]*\])"))) { std::printf("a part of a vector by a changing number: %s\n",m.str().c_str()); return 1; }
         }
+        // Every bed of a canyon has its own stone, a material of layers.json (Strata.h); the old crystalline rock and the plateau have the body's own.
+        using M=genesis::world::Macro; int own=0; for (int k=0;k<=genesis::planet::Strata::kLast;++k) { const int s=M::stoneOf(k); if (s<-1 || s>=M::kBeds) return 1; own+=s<0; }
+        if (own!=2 || M::stoneName(M::stoneOf(genesis::planet::Strata::kRed))!="limestone" || M::stoneName(M::stoneOf(11))!="sandstone") { std::puts("the stones of the beds"); return 1; }
     } catch (const std::exception& e) { std::printf("failed: %s\n",e.what()); return 1; }
     std::puts("macro texts: fine"); return 0;
 }

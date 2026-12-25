@@ -1897,6 +1897,8 @@ public:
         if (s.body==seaOf && s.key==k && s.x==x && s.y==y && s.z==z && s.at==now) return s.high;
         s={x,y,z,float(soundOf(dir)),k,now,seaOf}; return s.high;
     }
+    /// Whether the eye is over a canyon whose beds are known.
+    bool bedded(int body) const { double base, west, share; return body==earth && planet::Strata::at(planet::normalize(views[std::size_t(body)].frame.eye),base,west,share); }
     void need(int i, int what) { if (!(extra[std::size_t(i)].asked&what)) { extra[std::size_t(i)].asked|=what; pageNeed(i,what); } }
     /// What only a near look needs goes when the body is far behind; need() brings it again.
     void leave(int i) {
@@ -2447,6 +2449,12 @@ public:
             if (x.globe && int(i)==near && int(i)!=aged && altitude<b.radius*.05 && altitude<3e4) need(int(i),16);
             // Half a minute high above the ground its materials go, far from trees or under the sea the trees; a lower look brings both again.
             if (f.altitude<1e5) x.low=seconds; else if ((x.asked&16) && seconds-x.low>30) { x.asked&=~16; macro.drop(*dev,int(i)); }
+            // Where the beds of a canyon are known the rock under the eye is that of the bed (planet/Strata.h).
+            if (int(i)==earth && int(i)==near && int(i)!=aged && f.altitude<3e4) {
+                double base=0, west=0, share=0, up, thick; const bool here=planet::Strata::at(planet::normalize(f.eye),base,west,share) && share>.5;
+                if (here && (x.asked&16) && !macro.bedded(earth) && !macro.names(earth)[Macro::Bare].empty() && macro.ready(earth)>=1) { x.asked&=~16; macro.drop(*dev,earth); need(earth,16); }
+                macro.bed(earth,here ? Macro::stoneOf(planet::Strata::find(f.altitude-1.5-base,west,up,thick)) : -1,seconds);
+            }
             if (f.altitude<2e5 && f.altitude>-20) x.land=seconds; else if (forest && (x.asked&64) && seconds-x.land>30 && forest->grows(int(i))) { x.asked&=~64; forest->rest(*dev,int(i)); }
             if (forest && x.wood && int(i)!=aged && f.altitude<150000 && f.altitude>-20) { need(int(i),64); if (forest->asks(int(i))) pageNeed(int(i),64); }
             if (!b.stands) items.push_back({int(i),d});
@@ -3181,7 +3189,7 @@ EMSCRIPTEN_KEEPALIVE void world_picture(int body, int what, int w, int h, const 
 /// The materials of a body: names to fetch, by spaces. Then each as two pictures 512 x 1024.
 EMSCRIPTEN_KEEPALIVE const char* world_materials(int body, const char* globe, const char* layers) {
     static std::string o; o.clear();
-    for (const auto& n:app->macro.add(body,globe,layers)) { if (!o.empty()) o+=' '; o+=n; }
+    for (const auto& n:app->macro.add(body,globe,layers,app->bedded(body))) { if (!o.empty()) o+=' '; o+=n; }
     return o.c_str();
 }
 /// The same from a file of tools/world/etc.py, where world_packs().
