@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <vector>
 
 namespace genesis::world::mass {
@@ -28,6 +29,11 @@ struct Mass {
     /// The same without its repetitions, for a way between threads or a file; back: false if it is damaged.
     std::vector<std::uint32_t> packed() const { std::vector<std::uint32_t> o; for (std::size_t i=0;i<cells.size();) { std::size_t n=i+1; const auto& c=cells[i]; while (n<cells.size() && cells[n].stuff==c.stuff && cells[n].fill==c.fill && cells[n].laid==c.laid) ++n; o.push_back(std::uint32_t(n-i)); o.push_back(std::uint32_t(c.stuff)|std::uint32_t(c.fill)<<8|std::uint32_t(c.laid)<<16); i=n; } return o; }
     bool unpack(const std::vector<std::uint32_t>& p) { const std::size_t all=std::size_t(std::max(nx,0))*std::size_t(std::max(ny,0))*std::size_t(std::max(nz,0)); cells.clear(); if (all>std::size_t(kMost) || p.size()%2) return false; for (std::size_t i=0;i+1<p.size();i+=2) { if (p[i]>all-cells.size()) return false; cells.insert(cells.end(),p[i],Cell{std::uint8_t(p[i+1]),std::uint8_t(p[i+1]>>8),std::uint16_t(p[i+1]>>16)}); } return good(); }
+    /// The same as bytes, for a file: "MASS", then the numbers of the block, then packed(). Several may stand one after the other.
+    void write(std::vector<std::uint8_t>& o) const { const auto put=[&](const auto& v) { const auto* b=reinterpret_cast<const std::uint8_t*>(&v); o.insert(o.end(),b,b+sizeof v); }; const auto p=packed(); put(kMark); put(seed); put(cell); put(x0); put(y0); put(z0); put(std::int32_t(nx)); put(std::int32_t(ny)); put(std::int32_t(nz)); put(std::uint32_t(p.size())); for (auto w:p) put(w); }
+    /// Reads one from `at` on and moves `at` behind it; false: it is no mass, or damaged.
+    bool read(const std::uint8_t* from, std::size_t size, std::size_t& at) { const auto get=[&](auto& v) { if (size<at || size-at<sizeof v) return false; std::memcpy(&v,from+at,sizeof v); at+=sizeof v; return true; }; std::uint32_t mark=0, n=0; std::int32_t a=0, b=0, c=0; if (!get(mark) || mark!=kMark || !get(seed) || !get(cell) || !get(x0) || !get(y0) || !get(z0) || !get(a) || !get(b) || !get(c) || !get(n) || n>(size-at)/4 || a<1 || b<1 || c<1 || a>4096 || b>4096 || c>4096) return false; nx=a; ny=b; nz=c; std::vector<std::uint32_t> p(n); for (auto& w:p) if (!get(w)) return false; return unpack(p); }
+    static constexpr std::uint32_t kMark=0x5353414Du;
 };
 
 } // namespace genesis::world::mass
