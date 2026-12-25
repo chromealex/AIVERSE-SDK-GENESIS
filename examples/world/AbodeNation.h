@@ -12,10 +12,13 @@ inline Folk folk(const nation::History& h) { const auto& t=h.folk; Folk f; f.tal
 inline Folk folk(const nation::History& h, const nation::Stock& s) { Folk f=folk(h); if (s.wood>(h.ways.craft==nation::Craft::Grown ? .2 : .45) && (h.ways.craft==nation::Craft::Grown || h.ways.craft==nation::Craft::Cast)) f.way=int(Manner::Canopy); return f; }
 /// Stuffs of src/Nation.h that have come after AbodePlan.h was written lend their colours from the nearest it knows.
 inline Material stuff(nation::Material m) { constexpr Material of[]{Material::Hide,Material::Wood,Material::Clay,Material::Stone,Material::Ice,Material::Metal,Material::Clay,Material::Wood,Material::Hide,Material::Stone,Material::Metal}; return of[int(m)]; }
+inline constexpr double kWhole=14000;       // metres to which the city over all the land is drawn round a place in it
 /// Radians from north towards east, as src/Nation.h counts, to those from the east against the clock.
 inline double turned(double heading) { return planet::kPi/2-heading; }
 inline bool town(const nation::History& h, const nation::Land& land, std::size_t index, double year, Town& out) {
     nation::Town n; if (!nation::plan(h,land,index,year,n)) return false; Town t; t.id=n.id; t.up={n.dir.x,n.dir.y,n.dir.z}; t.radius=n.radius; t.population=n.population; t.power=n.power; t.material=stuff(n.material); t.era=Era(std::min(int(h.era(std::min(year,n.ended))),int(Era::Ships))); t.seed=unsigned(n.id*2654435761u); t.version=n.version; for (int i=0;i<9;++i) t.since[std::size_t(i)]=h.since[std::size_t(i)];
+    // A people whose city lies over all its land has no towns of its own any more: the middle of the old one is a place in it, and the city is counted by AbodeCarpet.h, AbodeWhole.h.
+    if (h.era(year)==nation::Era::Whole && year<n.ended) { t.whole=kWhole; t.radius=600; out=std::move(t); return true; }
     const double u=std::clamp(h.folk.heightM/1.7,.5,1.6); double far=0;
     for (const auto& d:n.districts) { District q; const int slot=int(d.id>>11&1023u)-512, times=int(d.id&2047u); q.id=d.id; q.number=std::uint32_t(times*512+slot); q.x=d.x; q.y=d.z; q.radius=d.radius; q.density=d.density; q.population=d.population; q.jobs=d.jobs; q.built=d.built; q.gone=d.gone; using K=nation::Kind; q.use=d.kind==K::Workshop ? District::Use::Craft : d.kind==K::Factory ? District::Use::Works : d.kind==K::Dock ? District::Use::Port : d.kind==K::Hall ? District::Use::Middle : District::Use::Homes;
         if (const auto c=net(q.number); std::hypot(c[0]-q.x,c[1]-q.y)>1) continue; far=std::max(far,std::hypot(q.x,q.y)+90); t.districts.push_back(q); }
