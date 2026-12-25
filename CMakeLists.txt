@@ -1168,6 +1168,27 @@ add_test(NAME world_township COMMAND world_township "${CMAKE_SOURCE_DIR}/example
 add_executable(shelter tests/Shelter.cpp)
 target_include_directories(shelter PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME shelter COMMAND shelter)
+# The same without any parts: matter put down and taken away cell by cell, and what comes of it (src/Cells.h, docs/cells.md).
+add_executable(cells tests/Cells.cpp)
+target_include_directories(cells PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME cells COMMAND cells)
+# Trials and errors that know nothing of their subject, and how a body of cells gives (src/Seek.h, src/Elastic.h).
+add_executable(seek tests/Seek.cpp)
+target_include_directories(seek PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME seek COMMAND seek)
+# What is high or wide: towns that grow into the air and halls without a post, out of weight, light, the climb and the price of the land (src/Tall.h, docs/tall.md).
+find_package(Threads REQUIRED)
+add_executable(tall tests/Tall.cpp)
+target_include_directories(tall PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(tall PRIVATE Threads::Threads)
+add_test(NAME tall COMMAND tall)
+set_tests_properties(tall PROPERTIES TIMEOUT 300)
+# What stands free, as a smooth outline from the ground to the top, and the low houses between (src/Rise.h, docs/tall.md).
+add_executable(rise tests/Rise.cpp)
+target_include_directories(rise PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(rise PRIVATE Threads::Threads)
+add_test(NAME rise COMMAND rise)
+set_tests_properties(rise PROPERTIES TIMEOUT 300)
 add_test(NAME world_township_city COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor 0)
 add_executable(world_waterings examples/world/waterings_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_waterings PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
