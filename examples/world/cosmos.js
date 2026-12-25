@@ -36,7 +36,7 @@ const CORE = 2200, FALL = [110, 124], REACHED = 9.9, cloudFar = s => 2 + 30 * Ma
   return s => { const q = clamp((s - FALL[0]) / dt, 0, n - 1e-6), i = Math.floor(q), at = i => a[i] + pace * b[i]; return cloudFar(FALL[0]) * Math.exp(-mix(at(i), at(i + 1), q - i)); };
 })(), nearing = s => s < FALL[0] ? cloudFar(s) : sinking(s);
 // The moons, the birth of ours and the fall of the asteroid are told between the planets: there the story of the planets stands still for so long. told(s): the second of that story; later(t): the way back.
-const MOONS = [[17.2, 9], [21.9, 7], [33, 8], [39.2, 5.5], [58, 4], [60, 22], [113.5, 18], [113.7, 10]], later = t => MOONS.reduce((s, [at, long]) => s + (t > at ? long : 0), t), told = s => { for (const [at, long] of MOONS) { if (s <= at) return s; s = Math.max(at, s - long); } return s; };
+const MOONS = [[17.2, 9], [21.9, 7], [33, 8], [39.2, 5.5], [58, 4], [60, 22], [113.5, 18], [113.7, 10]], later = t => { let s = t; for (let i = 0; i < MOONS.length; i++) if (t > MOONS[i][0]) s += MOONS[i][1]; return s; }, told = s => { for (let i = 0; i < MOONS.length; i++) { const m = MOONS[i]; if (s <= m[0]) return s; s = Math.max(m[0], s - m[1]); } return s; };
 const T1 = 122, SUN = PRE + T1, LEAVE = SUN + 222, LOGO = SUN + 266, EDGE = LOGO - 9, END = SUN + 271, HOME = PRE + 71, EVEN = [[80, 3.4e9], [100, 9.0e9], [113, BIRTH - 5e6], ...OURS.map(([s, t]) => [T1 + s, BIRTH + t * 1e9])], line = (k, x, i, j) => { let n = 0; while (n < k.length - 2 && x > k[n + 1][i]) n++; const a = k[n], b = k[n + 1]; return a[j] + (b[j] - a[j]) * clamp((x - a[i]) / (b[i] - a[i]), 0, 1); };
 const at = s => (s -= PRE) <= 80 ? 10 ** line(KNOTS, s, 0, 1) : line(EVEN, s, 0, 1), second = y => PRE + (y <= 3.4e9 ? line(KNOTS, Math.log10(Math.max(y, 1e-60)), 1, 0) : line(EVEN, y, 1, 0));
 // The way from the web to the Milky Way is one fall without a cut: the distance in kiloparsecs, thirty thousand at first and thirty at the end, shrinks by equal shares.
@@ -92,9 +92,12 @@ function theia(s) {      // [place, size, the way she tears along, how much she 
 // Moons of the other planets come from clods of the disc in the same way: seconds before each meets its moon.
 const small = (m, i) => { const n = m[0] === 'io' ? 7 : m[1] === 0 ? 3 : m[1] === 1 ? 12 : 6; return [...Array(n)].map((_, j) => ({ meets: mix(m[5] + (m[1] === 4 ? .9 : 1), m[6] - .3, n > 1 ? j / (n - 1) : 1), r: .55 + .3 * (((j * 5 + i) % 4) / 3), side: (j + i) % 2 ? 1 : -1, pace: .30 + .12 * ((j * 7 + i) % 5) / 4, up: ((j * 5 + i) % 7) / 6 - .5 })); };
 const PARTS = SMALL.map(small), BIRTHS = HIT - 7, STILL = GATHERED + 3;
-function place(id, s, near = 1) {      // where a body stands, its size when it is whole; near: how much smaller a planet far off is drawn with all its moons
-  if (id === 'sun') return [0, 0, 0, .9]; const n = WORLDS.findIndex(w => w[0] === id); if (n >= 0) { const a = spin(s, n), r = orbit(n, s); return [r * Math.cos(a), r * Math.sin(a), 0, WORLDS[n][2]]; }
-  const m = SMALL.find(q => q[0] === id); if (m) { const P = place(WORLDS[m[1]][0], s), out = (E, r, a) => [0, 1, 2].map(i => P[i] + P[3] * near * r * (E[0][i] * Math.cos(a) + E[1][i] * Math.sin(a))); if (m[1] !== 3) return [...out(m[1] === 1 ? RINGS : FLAT, m[2], spin(m[9], m[1]) + Math.PI + m[8] + (s - m[9]) * m[4]), m[3]];
+// A picture asks for the same places some fifty times. They are kept for its second, and nobody writes into them: anew each time they were half of all the small lists the film throws away.
+const HOSTS = new Map(WORLDS.map((w, n) => [w[0], n])), LITTLE = new Map(SMALL.map(m => [m[0], m])), seats = new Map(); let seated = NaN;
+function place(id, s, near = 1) { if (near !== 1) return stood(id, s, near); if (s !== seated) { seats.clear(); seated = s; } let p = seats.get(id); if (!p) seats.set(id, p = stood(id, s, 1)); return p; }
+function stood(id, s, near) {      // where a body stands, its size when it is whole; near: how much smaller a planet far off is drawn with all its moons
+  if (id === 'sun') return [0, 0, 0, .9]; const n = HOSTS.get(id); if (n !== undefined) { const a = spin(s, n), r = orbit(n, s); return [r * Math.cos(a), r * Math.sin(a), 0, WORLDS[n][2]]; }
+  const m = LITTLE.get(id); if (m) { const P = place(WORLDS[m[1]][0], s), out = (E, r, a) => [0, 1, 2].map(i => P[i] + P[3] * near * r * (E[0][i] * Math.cos(a) + E[1][i] * Math.sin(a))); if (m[1] !== 3) return [...out(m[1] === 1 ? RINGS : FLAT, m[2], spin(m[9], m[1]) + Math.PI + m[8] + (s - m[9]) * m[4]), m[3]];
     const [r, f] = (id === 'mate' ? MATE : TRITON)(s), side = spin(SWING, 3) + 4.1, p = out(SLANT, r, side - f), k = .42 * P[3] * (id === 'mate' ? 1 : 0) * near; return [p[0] + k * Math.cos(s * 1.3), p[1] + k * Math.sin(s * 1.3), p[2] + k * .4, m[3]]; }
   const e = place('earth', s); if (id === 'moon') return [...inPlane(e, .18 * near * moonR(s), moonA(s)), .049]; return [e[0], e[1], e[2], .098];      // Theia is drawn with the blow, see birth()
 }
@@ -146,7 +149,7 @@ function system(s) {
   // How wide a body is drawn. By it as told in WORLDS; seen from elsewhere as in truth, but not less than a point. While the places are drawn, "by it" goes by what the camera looks at, and a view of the whole disc shows the planets large, too.
   const Z = spread(s), out = Math.hypot(o[0], o[1]), unit_ = unitAt(out, s), eye_ = [Math.cos(o[5]) * Math.cos(o[4]), Math.cos(o[5]) * Math.sin(o[4]), Math.sin(o[5])].map((v, k) => o[k] + v * o[3]), close = 1 - smooth(25, 50, o[3]);
   const seen = (p, km, drawn, k) => Math.exp(mix(Math.log(drawn), Math.log(Math.max(km / KM * unit_, DOT * Math.hypot(p[0] - eye_[0], p[1] - eye_[1], p[2] - eye_[2]))), k));
-  const whose = id => { const m = SMALL.find(q => q[0] === id); return m ? m[1] : id === 'moon' ? 7 : WORLDS.findIndex(w => w[0] === id); }, mine = [whose(a[1]), whose(b[1])], sunward = mix(+(a[1] === 'sun'), +(b[1] === 'sun'), x);
+  const whose = id => { const m = LITTLE.get(id); return m ? m[1] : id === 'moon' ? 7 : HOSTS.get(id) ?? -1; }, mine = [whose(a[1]), whose(b[1])], sunward = mix(+(a[1] === 'sun'), +(b[1] === 'sun'), x);
   const away = (p, n) => { const reach = Math.max(.18 * 5.1 * (n === 7), ...SMALL.filter(m => m[1] === n).map(m => m[2] * WORLDS[n][2])); return mix((mine.includes(n) ? smooth(reach + .1, reach + Math.max(.8, .75 * apart), Math.hypot(p[0] - o[0], p[1] - o[1])) : 1) * close, smooth(12, 30, Math.hypot(p[0] - eye_[0], p[1] - eye_[1], p[2] - eye_[2])), Z); };
   const falls = []; NAMES.forEach((id, i) => {
     const moon = SMALL[i - 11], w = WORLDS[i - 1], m = 9 + 4 * i, q = 9 + 4 * BALLS + 4 * i, home = moon ? moon[1] : w ? i - 1 : id === 'moon' ? 7 : -1, host = home >= 0 ? place(WORLDS[home][0], s) : null;

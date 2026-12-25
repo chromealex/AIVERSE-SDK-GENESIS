@@ -48,6 +48,7 @@ struct Mesh {
             const int b=(a+1)%3, c=(a+2)%3; const auto Q=[&](double u, double v) { return at+ax[a]*(g*h[a])+ax[b]*(u*(h[b]-cut))+ax[c]*(v*(h[c]-cut)); };
             if (g>0) quad(Q(-1,-1),Q(1,-1),Q(1,1),Q(-1,1),k,s); else quad(Q(-1,-1),Q(-1,1),Q(1,1),Q(1,-1),k,s);
         }
+        if (cut<=0) return;
         for (int a=0;a<3;++a) { const int b=(a+1)%3, c=(a+2)%3; for (int g=-1;g<=1;g+=2) for (int q=-1;q<=1;q+=2) {      // twelve edges along a
             const auto Q=[&](double along, bool first) { return at+ax[a]*(along*(h[a]-cut))+ax[b]*(g*(h[b]-(first ? 0 : cut)))+ax[c]*(q*(h[c]-(first ? cut : 0))); };
             if (g*q>0) quad(Q(-1,true),Q(1,true),Q(1,false),Q(-1,false),k,s); else quad(Q(-1,false),Q(1,false),Q(1,true),Q(-1,true),k,s); } }
