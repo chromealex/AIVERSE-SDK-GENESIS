@@ -61,14 +61,15 @@ inline double head(const Face& f, V p) {
 }
 
 struct Maker : detail::Maker {
-    const Face& f; const double H, s; V mid; struct Side { int arm=-1, elbow=-1, hand=-1, near=-1, far=-1; V sh, el, wr, way, palm; double sign=1; }; Side side[4]; std::vector<int> tails_, wings_; std::vector<std::array<int,2>> feet_; int neck_=-1, tool[4]{-1,-1,-1,-1}; double girth;
+    const Face& f; const double H, s; V mid; struct Side { int arm=-1, elbow=-1, hand=-1, near=-1, far=-1; V sh, el, wr, way, palm; double sign=1; }; Side side[4]; std::vector<int> tails_, wings_; std::vector<V> ways_; std::vector<std::array<int,2>> feet_; int neck_=-1, tool[4]{-1,-1,-1,-1}; double girth;
     explicit Maker(const Genome& q):detail::Maker(q),f(q.face),H(q.trunk),s(q.skull),girth(q.wide) {}
     int neck() const { return neck_; }
     V local(V p) const { return (p-mid)*(1/s); }
 
     // ---- one that stands as we do: UprightBody.h
     void raise(); void parts(); void fronds(); void lobe(int o); void also(); bool foot_(int c) const { for (const auto& k:feet_) if (k[1]==c) return true; return false; }
-    void eyeballs() { const auto z=gaze(f); for (int i:{1,-1}) { double t=0; for (int k=0;k<60;++k) { const double e=creature::hominid::head(f,z.at+z.look*t); if (e>-1e-4) break; t+=std::max(-e*.8,1e-3); } const V p=z.at+z.look*t, look{i*z.look.x,z.look.y,z.look.z}; eyes.push_back({mid+V{i*p.x,p.y,p.z}*s-look*(g.eye*.46),g.eye,head}); } }
+    void eyeballs() { const auto z=gaze(f); for (int i:{1,-1}) { double t=0; for (int k=0;k<60;++k) { const double e=creature::hominid::head(f,z.at+z.look*t); if (e>-1e-4) break; t+=std::max(-e*.8,1e-3); } const V p=z.at+z.look*t, look{i*z.look.x,z.look.y,z.look.z}; eyes.push_back({mid+V{i*p.x,p.y,p.z}*s-look*(g.eye*.46),g.eye,head}); ways_.push_back(look); }
+        if (f.kin==Upright && f.own.eyes>2) for (int i:{1,-1}) { if (f.own.eyes==3 && i<0) break; const V from=f.own.more, way=unit(f.own.wide); double t=0; for (int k=0;k<60;++k) { const double e=creature::hominid::head(f,from+way*t); if (e>-1e-4) break; t+=std::max(-e*.8,1e-3); } const V p=from+way*t, look{i*way.x,way.y,way.z}; const double r=g.eye*f.own.few; eyes.push_back({mid+V{i*p.x,p.y,p.z}*s-look*(r*.46),r,head}); ways_.push_back(look); } }
 
     // ---- flesh
     void frame() {
@@ -198,8 +199,8 @@ struct Maker : detail::Maker {
     void work() { Clip c=clip("Work",1.8); const double low=at(spine[0]).y-.105*H; for (int k=0;k<kKeys;++k) { const double t=double(k)/kKeys, hit=.5+.5*std::cos(4*kPi*t); c.root[std::size_t(k)]={0,-low,-.05*H}; for (const auto& l:legs) { const V F=at(l.foot); const double o=F.x>0 ? 1 : -1; foot(c,k,l,{o*.080*H,F.y,.165*H},0,{o*.55,1,.3}); } lean(c,k,spine[1],.28); lean(c,k,spine[2],.26-.03*hit); lean(c,k,necks[0],.10); lean(c,k,head,.16); const double y=at(spine[1]).y; hand(c,k,0,{.040*H,y+.010*H,.215*H},{1,-.6,-.3},unit(V{-.7,.05,.7}),unit(V{-.2,.95,.1})); hand(c,k,1,{-.052*H,y+(.035+.075*hit)*H,(.215-.02*hit)*H},{-1.2,-.3,-.3},unit(V{.70,-.35+.3*hit,.65}),unit(V{.45,-.80,.1})); } curl(c,0,.75,.70); curl(c,1,.95,1.0); show(c,3); wag(c,.05,.62); body.clips.push_back(c); }
 
     Body make(bool whole) {
-        frame(); cones(); flesh.more=[this](V p, double d) { const V q=local(p); if (dot(q,q)>1.3) return d; const double e=creature::hominid::head(f,q)*s; return melt(d,e,.045*s); }; flesh.alone=[this](V p, double& d) { const V q=local(p); if (q.y<(f.kin==Upright && f.own.crest==4 ? .2 : .05) || dot(q,q)>.42) return false; d=creature::hominid::head(f,q)*s; return true; }; (void)part(0); for (const auto& k:feet_) { std::vector<Cone> both; for (const auto& c:flesh.cones) if (c.chain==k[0] || c.chain==k[1]) both.push_back(c); for (int i:k) { auto& p=parts_[std::size_t(i)]; std::erase_if(p.cones,[&](const Cone& c) { return c.chain==k[0] || c.chain==k[1]; }); if (i==k[1]) p.cones.clear(); p.cones.insert(p.cones.end(),both.begin(),both.end()); p.bound(); } } for (auto& p:parts_) { p.more=flesh.more; p.alone=flesh.alone; }
-        for (auto& e:eyes) { body.eyes.push_back(e.at); const V l=gaze(f).look; e.look={e.at.x>0 ? l.x : -l.x,l.y,l.z}; }
+        frame(); cones(); flesh.more=[this](V p, double d) { const V q=local(p); if (dot(q,q)>1.3) return d; const double e=creature::hominid::head(f,q)*s; return melt(d,e,.045*s); }; flesh.alone=[this](V p, double& d) { const V q=local(p); if (q.y<(f.kin==Upright && f.own.hood>0 ? .2 : .05) || dot(q,q)>.42) return false; d=creature::hominid::head(f,q)*s; return true; }; (void)part(0); for (const auto& k:feet_) { std::vector<Cone> both; for (const auto& c:flesh.cones) if (c.chain==k[0] || c.chain==k[1]) both.push_back(c); for (int i:k) { auto& p=parts_[std::size_t(i)]; std::erase_if(p.cones,[&](const Cone& c) { return c.chain==k[0] || c.chain==k[1]; }); if (i==k[1]) p.cones.clear(); p.cones.insert(p.cones.end(),both.begin(),both.end()); p.bound(); } } for (auto& p:parts_) { p.more=flesh.more; p.alone=flesh.alone; }
+        for (std::size_t i=0;i<eyes.size();++i) { body.eyes.push_back(eyes[i].at); eyes[i].look=ways_[i]; }
         limbs(); lids();
         static constexpr int rows[kCopies][3]{{46,76,64},{26,40,34},{16,20,20},{9,9,10}}, limb[kCopies][2]{{40,18},{22,12},{13,8},{8,5}}; static constexpr double fine[kCopies]{1,.6,.36,.2};
         for (int l=whole ? 0 : kCopies-1;l<kCopies;++l) { std::vector<Sheet> all; all.push_back(trunk(rows[l][0],rows[l][1],rows[l][2])); for (std::size_t c=1;c<chains.size();++c) if (!chains[c].bare && !foot_(int(c))) all.push_back(wrap(int(c),limb[l][0],limb[l][1])); weld(all); for (const auto& k:feet_) { all.push_back(wrap(k[1],std::max(6,limb[l][0]/2),limb[l][1])); detail::Weld::whole(all.back()); }

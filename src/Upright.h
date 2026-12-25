@@ -1,45 +1,98 @@
 #pragma once
-// GENESIS, which people that walks upright a planet would raise, and why it looks as it does. No engine and no pictures here; the bodies: UprightBody.h.
+// GENESIS, what a people that walks upright would look like on a planet, and why. No engine and no pictures here; the bodies: UprightBody.h.
 //
-// To stand upright costs falls and a weak back, and it pays where free hands bring more than that. What brings most is asked of the numbers of the planet:
-// the pull, the warmth, the rain, the light of the star, how dense the air is. Every trait has its reason, told in words (`why`).
+// There is no list of peoples. A body is a set of traits, and each trait is reckoned by itself: from the planet (its pull, warmth, rain, star and air), from
+// the lives the forebears led before they rose (Life: which of them pays on such a planet, and by how much), and from a little luck of the planet's own seed.
+// Every trait that stands out leaves its reason in words (`why`). Two planets alike give kin, not twins; an odd planet gives what nobody has drawn.
+//
 // Hovering is reckoned as for a helicopter: the air must be thrown down at v = sqrt(W/(2 rho A)), and the work for each kilogram is g v / 0.55.
 #include "Biome.h"
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace aiverse::genesis::upright {
 
-enum class Way { plains, dusk, heavy, climber, hoverer, tall, dry, wet };       // which life made them stand up
 enum class No { none, young, air };                                             // why nobody: too little time for a large brain, too little oxygen for one
 struct Hover { double downMps=0, wattKg=0; bool pays=false; };
-struct Shape { bool present=false; No no=No::none; Way way=Way::plains; double heightM=1.7, massKg=65, girth=1; int fingers=4, arms=1, wings=0; double dark=.5; Hover hover; std::uint64_t seed=0; std::vector<std::array<const char*,2>> why; };      // arms, wings: pairs; why: trait, reason
+/// How far the forebears lived each life, 0..1; the strongest is 1. night goes along with any of them.
+struct Life { double run=0, climb=0, swim=0, dig=0, browse=0, fly=0, night=0; };
+struct Reason { std::string trait, reason; };
+/// Lengths are shares of the height for the body and of the head for the head, unless said otherwise. 0 where there is none of it.
+struct Shape {
+    bool present=false; No no=No::none; std::uint64_t seed=0; Life life; Hover hover;
+    double heavy=0, light=0, wet=0, dry=0, cold=0, hot=0, uv=0, dim=0;                                                                          // the planet as a body feels it, 0..1
+    double heightM=1.7, massKg=65, girth=1, head=.15, hip=.5, arm=.44, thick=.052, shoulder=1, pelvis=1, throat=1, neck=.02, belly=0, stoop=0, tail=0, toe=1, web=0, hand=1, foot=1;
+    int fingers=4, arms=1, wings=0;                                                                                                             // arms, wings: pairs
+    double dome=.35, back=.1, face=1, jaw=.8, chin=.5, brow=.2, muzzle=0, eye=.08, eyeX=.158, eyeY=-.02, aside=.2, lid=.48; int eyes=2, pupil=0;  // aside: how far to the side the eyes look; eyes: 2, 3 or 4; pupil: 0 wide, 1 bead, 2 bar, 3 slit
+    double nose=.5, broad=1, trunk=0, mouth=.11, low=-.292, smile=1, lips=.7, folds=.2;
+    int ear=0; double ears=0, point=.6;                                                                                                         // 1 a leaf, 2 round, 3 a fin
+    double mane=0, horns=0, curl=0, gills=0, hood=0, knobs=0;
+    double spots=0, spot=.02, core=0, bands=0, coat=0, veins=0, plates=0, gloss=0, saddle=0, strokes=0, stripe=0, eyeband=0, bib=0, pale=.5, dark=.5; bool blueBlood=false;      // the skin
+    std::vector<Reason> why;
+};
 
 /// What it costs a small thinker of that mass to hang in the air; its two pairs of wings sweep a disc as wide as it is tall, twice.
 inline Hover hover(double gravityG, double airKg, double massKg=12) { const double g=gravityG*9.80665, area=2*std::pow(massKg/12,2./3), v=std::sqrt(massKg*g/(2*std::max(airKg,.01)*area)); Hover o; o.downMps=v; o.wattKg=g*v/.55; o.pays=v<2.75 && o.wattKg<32 && airKg>1.6; return o; }
 
 inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK, double ageGyr, double airKg) {
-    Shape o; o.seed=seed^0x57a4dull; const auto& e=planet.env; const double G=double(e.gravity_mg)/1000, T=double(e.temperature_C), rain=double(e.rain_mm), o2=double(e.pressure_Pa)/1e5*double(e.oxygen_permille)/1000;
+    Shape o; o.seed=seed^0x57a4dull; const auto& e=planet.env; const double G=std::max(.05,double(e.gravity_mg)/1000), T=double(e.temperature_C), rain=double(e.rain_mm), o2=double(e.pressure_Pa)/1e5*double(e.oxygen_permille)/1000, sea=double(e.ocean_permille)/1000;
     if (ageGyr<4) { o.no=No::young; return o; } if (o2<.10) { o.no=No::air; return o; }
     std::uint64_t x=o.seed; const auto roll=[&](double a, double b) { x+=0x9e3779b97f4a7c15ull; std::uint64_t z=x; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return a+(b-a)*double((z^z>>31)>>11)*0x1p-53; };
-    o.present=true; o.hover=hover(G,airKg); o.dark=std::clamp(.20+(T-8)/45+(starK-5200)/3000,.05,1.);
-    // The strongest reason wins.
-    o.way=G>1.7 ? Way::heavy : starK<3900 ? Way::dusk : o.hover.pays ? Way::hoverer : G<.45 ? Way::tall : rain>2000 && G<.6 ? Way::climber : rain>1800 ? Way::wet : rain<500 ? Way::dry : Way::plains;
-    const auto say=[&](const char* a, const char* b) { o.why.push_back({a,b}); };
-    switch (o.way) {
-        case Way::plains: o.heightM=1.72*std::pow(G,-.22); o.girth=std::pow(G,.3); o.fingers=roll(0,1)<.7 ? 4 : 5; say("Прямая спина и длинные ноги","тяжесть почти земная, а еду на равнине приходится искать далеко"); say("Длинные подвижные уши","в высокой траве опасность слышно раньше, чем видно"); say("Большие глаза","предки кормились в сумерках"); say("Короткая грива и гладкая кожа","днём тело остывает само, а макушку надо прикрыть от солнца"); break;
-        case Way::dusk: o.heightM=1.58; o.girth=.86; o.fingers=4; o.dark=.08; say("Огромные тёмные глаза","красная звезда даёт мало видимого света"); say("Высокий череп","в вечных сумерках они живут по звуку, и слуховой мозг разросся"); say("Бледная кожа","ультрафиолета почти нет, краска ей не нужна"); say("Маленький рот","пища мягкая: грибы и ростки"); break;
-        case Way::heavy: o.heightM=1.18; o.girth=1.85; o.fingers=3; say("Низкое широкое тело","тяжесть 2,7 земной: чем ниже рост, тем легче падение"); say("Нет тонкой шеи","голову удерживают плечи"); say("Руки почти до земли","при ходьбе в гору они служат опорой"); say("Толстый короткий хвост","третья точка опоры, на нём отдыхают стоя"); break;
-        case Way::climber: o.heightM=1.62; o.girth=.88; o.fingers=4; o.arms=2; say("Четыре руки","предки жили в кронах, при половине земной тяжести хватались всеми лапами сразу"); say("Стопы с длинными пальцами","ими до сих пор держатся за ветку"); say("Большие тёплые глаза смотрят вперёд","прыжок требует точно видеть расстояние"); say("Круглые уши и короткая шерсть","в мокром лесу она отводит воду"); break;
-        case Way::hoverer: o.heightM=1.02; o.massKg=12; o.fingers=3; o.wings=2; say("Крылья держат его в воздухе","воздух в 2,1 раза плотнее земного, а тяжесть вдвое меньше"); say("Маленький рост","двенадцать килограммов ещё можно держать на весу, сорок уже нельзя"); say("Большой живот","полёт съедает много, запас всегда с собой"); say("Короткий хобот","предки пили нектар на лету"); break;
-        case Way::tall: o.heightM=2.65; o.girth=.62; o.fingers=5; say("Очень высокий рост","тяжесть втрое меньше земной"); say("Два длинных рога","внутри пустые: разносят голос по долине и отводят тепло"); say("Длинная шея","обзор с высоты и листва, до которой другие не достают"); say("Полосы на коже","в роще высоких стволов они прячут силуэт"); break;
-        case Way::dry: o.heightM=1.64; o.girth=.86; o.fingers=4; say("Капюшон из собственной кожи","прикрывает шею от солнца и хранит жир"); say("Ноздри закрываются","пыль несёт ветром круглый год"); say("Поперечные зрачки и тяжёлые веки","видят весь горизонт и не слепнут от света"); say("Тёмная спина и светлый живот","солнце бьёт сверху"); break;
-        case Way::wet: o.heightM=1.40; o.girth=1.04; o.fingers=4; say("Перистые жабры за щеками","воздух так влажен, что можно дышать и кожей"); say("Влажная гладкая кожа","дождь почти не прекращается"); say("Глаза высоко на голове","предки сидели в воде по самые глаза"); say("Перепонки между пальцами","половину дороги они проплывают"); break;
-    }
-    o.heightM*=roll(.98,1.02); if (o.way!=Way::hoverer) o.massKg=66*std::pow(o.heightM/1.72,3)*o.girth*o.girth; return o;
+    const auto ramp=[](double a, double b, double v) { const double t=std::clamp((v-a)/(b-a),0.,1.); return t*t*(3-2*t); }; const auto unit=[](double v) { return std::clamp(v,0.,1.); };
+    const auto num=[](double v, int places=1) { const double k=std::pow(10.,places); const long n=std::lround(std::fabs(v)*k), whole=n/long(k), part=n%long(k); std::string s=(v<0 ? "−" : "")+std::to_string(whole); if (places && part) { std::string p=std::to_string(part); while (int(p.size())<places) p="0"+p; while (p.back()=='0') p.pop_back(); s+=","+p; } return s; };
+    const auto say=[&](std::string a, std::string b) { o.why.push_back({std::move(a),std::move(b)}); };
+    o.present=true; o.hover=hover(G,airKg); const double heavy=o.heavy=ramp(1.25,2.3,G), light=o.light=ramp(.88,.34,G), wet=o.wet=ramp(850,2300,rain), dry=o.dry=ramp(720,260,rain), cold=o.cold=ramp(11,-8,T), hot=o.hot=ramp(20,38,T);
+    const double dim=o.dim=std::max(ramp(4300,3200,starK),ramp(.55,.15,double(e.light_permille)/1000)), uv=o.uv=unit((starK-4200)/2400)*(1-.45*wet)*(1-dim), thin=ramp(1.0,.55,airKg/1.2), dense=ramp(1.4,2.6,airKg/1.2);
+
+    // ---- the lives that pay here
+    Life& l=o.life; { double* v[]{&l.run,&l.climb,&l.swim,&l.dig,&l.browse,&l.fly}; const double pays[]{.90*(1-.85*wet)*(1-.45*dry)*(1-heavy)*(1-.35*cold),wet*(.35+1.15*light)*(1-heavy),.78*wet+.40*ramp(.6,.95,sea),.72*dry+.80*cold+.60*heavy,1.15*light*(1-.55*wet)*(1-.55*dry),o.hover.pays ? 1.7 : 0.}; double top=1e-6; for (int i=0;i<6;++i) { *v[i]=pays[i]*roll(.78,1.22); top=std::max(top,*v[i]); } for (double* k:v) *k=std::pow(*k/top,2.2); l.night=std::max(dim,roll(0,1)<.16 ? roll(.4,.8) : 0.); }
+    const double run=l.run, climb=l.climb, swim=l.swim, dig=l.dig, browse=l.browse, fly=l.fly>.99 ? 1 : 0, night=l.night;
+
+    // ---- size: what the pull lets grow, and what the life wants
+    if (fly) { double m=6; while (m<30 && hover(G,airKg,m+1).pays) ++m; o.massKg=m*roll(.80,1); o.heightM=1.02*std::cbrt(o.massKg/12); o.girth=1; o.wings=2; say("Крылья держат его в воздухе","воздух в "+num(airKg/1.2)+" раза плотнее земного, а тяжесть всего "+num(G,2)+" земной"); say("Маленький рост","на весу здесь можно держать килограммов "+num(m,0)+", тяжелее уже нет сил"); }
+    else {
+        o.heightM=std::clamp(1.72*std::pow(G,-.35)*(1-.12*climb-.15*swim-.09*dig+.05*browse)*(1-.06*night)*roll(.95,1.05),.80,3.2); o.girth=std::clamp(std::pow(G,.52)*(1+.24*cold-.10*hot-.10*night+.05*swim),.60,2.1); o.massKg=66*std::pow(o.heightM/1.72,3)*o.girth*o.girth;
+        if (o.heightM>2.1) say("Очень высокий рост","тяжесть "+num(G,2)+" земной, и длинные кости не ломаются"); else if (heavy>.4) say("Низкое широкое тело","тяжесть "+num(G)+" земной: чем ниже рост, тем легче падение"); else if (cold>.5) say("Плотное тело","при "+num(T,0)+" °C среднем широкое тело теряет меньше тепла"); else say("Прямая спина","тяжесть "+num(G,2)+" земной, руки освободились для дела"); }
+    const double small=std::pow(o.heightM/1.72,-.30);
+    o.head=std::clamp((.150+.034*night+.040*swim+.016*climb+.045*fly+.050*heavy-.026*browse)*small*roll(.97,1.04),.098,.250); o.hip=std::clamp(.497+.036*browse-.085*swim-.060*climb-.125*heavy-.135*fly-.030*dig+roll(-.01,.01),.350,.550);
+    o.arm=.442+.080*heavy+.024*climb-.040*fly+.020*dig; o.thick=std::clamp(.051*std::pow(o.girth,.65),.040,.080); o.shoulder=1.05+.14*heavy-.18*night-.10*browse+.03*swim; o.pelvis=.98+.05*swim-.08*night-.05*climb; o.throat=1.06+1.0*heavy-.20*night-.10*fly-.06*swim+.04*cold;
+    o.neck=std::clamp((.013+.085*browse*light+.012*dry)*(1-heavy)*(1-.8*swim)*(1-fly),0.,.11); if (o.neck>.06) say("Длинная шея","обзор с высоты и листва, до которой другие не достают"); if (heavy>.5) say("Шея короткая и толстая","голова здесь весит втрое больше, её держат плечи");
+    o.belly=fly ? 1 : std::max({.5*heavy,.65*cold,.32*swim}); if (fly) say("Большой живот","полёт съедает много, запас всегда с собой"); else if (cold>.6) say("Запас жира на животе","зимой еды не найти");
+    o.stoop=unit(.35*climb+.30*dig*(1-heavy)+roll(-.05,.10)); o.toe=1+1.1*climb+.45*swim+.15*fly; o.web=swim>.5 || fly ? 1 : 0; o.hand=1.08+.62*heavy+.26*fly-.28*browse+.12*dig; o.foot=1+.62*heavy+.28*fly-.20*browse+.18*swim+.10*cold; if (climb>.55) say("Стопы с длинными пальцами","ими до сих пор держатся за ветку"); if (swim>.5 && !fly) say("Перепонки между пальцами","половину дороги они проплывают");
+    if (heavy>.45) { o.tail=roll(.20,.27); say("Толстый короткий хвост","третья точка опоры, на нём отдыхают стоя"); } else if (swim>.5 && roll(0,1)<.35) { o.tail=roll(.26,.36); say("Хвост","им правят в воде"); }
+    { const double k=roll(0,1); o.fingers=std::clamp(4+(k<.16 ? -1 : k>.80 ? 1 : 0)-(fly || heavy>.6 ? 1 : 0),3,5); if (o.fingers==3) say("Три пальца",heavy>.6 ? "толстые пальцы не ломаются под тяжестью" : fly ? "лишняя кость это лишний вес" : "столько же было у предков, и третий стоит против двух"); }
+    { const double k=roll(0,1); if (!fly && climb>.55 && G<.8 && k<.85) { o.arms=2; say("Четыре руки","предки жили в кронах: при "+num(G,2)+" земной тяжести хватались всеми лапами сразу"); } else if (!fly && k<(heavy>.4 ? .30 : .13)) { o.arms=2; say("Четыре руки",heavy>.4 ? "предки ходили на шести лапах, чтобы разделить вес; передние четыре освободились" : "предки бегали на шести ногах; когда они поднялись, четыре освободились"); } }
+
+    // ---- the head
+    const double wideSky=std::max({run,browse,dry})*(1-climb)*(1-night);
+    o.eye=std::clamp(.074+.036*night+.012*climb+.010*fly+.022*swim-.010*heavy-.006*dig+.006*run*(1-uv)+roll(-.005,.005),.056,.112); o.eyeX=.156+.072*swim+.014*night+.014*wideSky+.014*fly; o.eyeY=-.015+.115*swim*(1-night)-.072*night+.055*fly; o.aside=std::clamp(.17+.10*wideSky+.14*dry+.20*swim+.06*fly-.05*climb+.05*night+roll(-.03,.03),.12,.44); o.lid=std::clamp(.49-.11*dry*uv-.06*heavy+.03*night,.36,.54);
+    o.pupil=dry>.5 && uv>.2 && night<.4 ? 2 : night>.7 ? 1 : night>.35 ? 3 : 0; if (night>.7) say("Огромные тёмные глаза",dim>.5 ? "звезда даёт мало видимого света" : "предки выходили ночью"); else if (night>.35) say("Узкие зрачки","предки охотились в сумерках, а днём прикрывали глаза"); else if (o.pupil==2) say("Поперечные зрачки и тяжёлые веки","видят весь горизонт и не слепнут от света"); else if (climb>.55) say("Большие глаза смотрят вперёд","прыжок требует точно видеть расстояние"); else if (swim>.5) say("Глаза высоко на голове","предки сидели в воде по самые глаза"); else if (o.eye>.076) say("Большие глаза","предки кормились на рассвете и на закате");
+    { const double k=roll(0,1); if (wideSky>.6 && k<.16) { o.eyes=4; say("Вторая пара глаз","малые глаза смотрят в стороны и вверх: на открытом месте беда приходит отовсюду"); } else if ((night>.35 || dig>.7) && k<.30) { o.eyes=3; say("Третий глаз на лбу","видит тепло, когда света не хватает"); } else if (swim>.6 && k<.18) { o.eyes=4; say("Вторая пара глаз","одна пара смотрит над водой, другая под водой"); } }
+    o.dome=unit(.32+.66*night+.10*climb-.28*heavy-.25*swim+roll(-.06,.10)); if (night>.7) say("Высокий череп","во тьме живут по звуку, и слуховой мозг разросся"); o.back=unit(.06+.30*night+.55*light*(1-fly)*roll(.1,1.5)*(1-.6*swim)); if (o.back>.5) say("Длинный затылок","при малой тяжести большой череп шее не в тягость");
+    o.face=.99+.21*swim-.11*browse-.05*night+.10*heavy+.04*fly; o.jaw=std::clamp(.80+.50*heavy+.20*dig-.12*browse-.14*night+.12*fly+.10*swim+roll(-.05,.05),.58,1.4); o.chin=.55+.25*heavy-.30*swim-.20*night; o.brow=unit(.10+.55*heavy+.34*uv*(1-night)-.40*swim-.2*night+.10*dry); if (night>.7) o.brow=0;
+    { const double k=roll(0,1), m=browse>.6 ? .75 : run>.6 ? .40 : dig>.6 ? .45 : swim>.6 ? .30 : .2; o.muzzle=fly || night>.7 || k<.45 ? 0 : m*(k-.45)/.55; if (o.muzzle>.22) say("Вытянутое лицо",cold>.4 ? "холодный воздух успевает согреться" : browse>.6 || run>.6 ? "предки щипали траву и листья" : "предки искали еду носом"); }
+    if (fly || (browse>.6 && o.neck<.2 && roll(0,1)<.18)) { o.trunk=fly ? roll(.42,.68) : roll(.70,.95); o.nose=0; say(fly ? "Короткий хобот" : "Хобот",fly ? "предки пили нектар на лету" : "ветку наклоняют, не занимая рук"); }
+    else if (dry>.5 || swim>.5 || night>.6) { o.nose=0; if (dry>.5) say("Ноздри закрываются","пыль несёт ветром круглый год"); else if (swim>.5) say("Ноздри закрываются","под водой нос не нужен"); }
+    else { o.nose=std::clamp(.38+.55*cold+.10*heavy-.12*climb+roll(-.08,.12),.2,1.); o.broad=std::clamp(.74+.55*wet+.90*heavy-.15*browse+.25*hot+roll(-.06,.12),.6,1.8); if (cold>.5) say("Крупный нос","вдох согревается, прежде чем дойдёт до груди"); }
+    o.mouth=std::clamp(.110+.085*swim+.040*heavy-.038*night-.020*browse+.010*dry+roll(-.006,.008),.065,.20); o.low=-.292+.060*swim*(1-night)-.030*fly-.030*night; o.smile=roll(1.0,1.5); o.lips=std::clamp(.80+.15*run-.30*dry-.25*swim-.20*climb*.5+roll(-.12,.12),.4,1.); o.folds=std::clamp(.14+.55*heavy+.40*dry+.50*fly+.06*browse-.05*swim+roll(-.03,.08),.05,.9);
+
+    // ---- what grows on the head
+    if (swim>.5 && wet>.5 && !fly) { o.gills=roll(.50,.78); say("Перистые жабры за щеками","воздух так влажен, что можно дышать и кожей"); }
+    if (dry>.5 && uv>.15) { o.hood=roll(.85,1.10); say("Капюшон из собственной кожи","прикрывает шею от солнца и хранит жир"); }
+    if (heavy>.45 || (dig>.7 && !o.hood && roll(0,1)<.35)) { o.knobs=roll(.7,1.1); say("Костяные бугры на темени",heavy>.45 ? "принимают удар при падении" : "предки рыли головой"); }
+    if (browse>.55 || (run>.7 && roll(0,1)<.20)) { o.horns=browse>.55 ? roll(1.1,2.1) : roll(.45,.9); o.curl=roll(-1,1); say(o.horns>1 ? "Два длинных рога" : "Короткие рога",o.horns>1 ? "внутри пустые: разносят голос по долине и отводят тепло" : "ими мерились силой, теперь их украшают"); }
+    o.coat=climb>.55 ? roll(.85,1) : cold>.35 ? roll(.7,1) : 0; if (swim>.5 || fly) o.coat=0; if (o.coat) say("Короткая шерсть",cold>.35 ? "средняя температура "+num(T,0)+" °C" : "в мокром лесу она отводит воду");
+    if (!o.hood && !o.gills && !fly && !o.horns && swim<.5 && night<.6 && (uv>.25 || cold>.2) && (!o.coat || cold>.35)) { o.mane=std::clamp(.75+.55*cold+roll(-.2,.45),.5,1.6); say("Грива",cold>.35 ? "греет голову и шею" : "днём тело остывает само, а макушку надо прикрыть от солнца"); }
+    if (!o.hood && !o.gills && heavy<.6) { o.ears=std::clamp((.44*run+.32*climb+.34*fly+.30*browse*(o.horns ? .4 : 1)+.35*dig+.25*hot+.35*thin+.30*night*(1-dim))*(1-.35*dense*(1-fly))*(1-.45*cold)*(1-.75*dim)*roll(.85,1.25),0.,1.); if (o.ears<.16) o.ears=0; else { o.ear=fly ? 3 : climb>.55 || cold>.5 ? 2 : 1; o.point=roll(.35,1); if (o.ear==1) say("Длинные подвижные уши",thin>.4 ? "в тонком воздухе звук слабый" : hot>.4 ? "отдают лишнее тепло" : "в высокой траве опасность слышно раньше, чем видно"); } }
+
+    // ---- the skin
+    o.dark=unit(.12+.80*uv+.10*wet-.25*dim); o.gloss=swim>.5 ? 1 : 0; o.plates=unit(std::max(dry,heavy)*(1-swim)+(cold>.5 ? .2 : 0)); o.veins=dim>.5 ? 1 : 0; o.saddle=unit(.85*dry*uv+.25*uv*(1-wet)); o.pale=std::clamp(.28+.35*climb+.45*swim+.45*dry+.45*heavy+.45*fly-.05*browse,.2,.85);
+    const double cover=std::max({climb,swim,fly,.8*heavy}); { const double k=roll(0,1); if (k<.35+.45*cover) { o.spots=roll(.55,.85); o.spot=roll(.016,.022)+.012*std::max(heavy,fly)+.008*swim; o.core=fly || heavy>.5 || roll(0,1)<.25 ? roll(.35,.55) : 0; } else if (k<.62+.3*browse) { o.bands=roll(.6,.85); say("Полосы на коже",browse>.5 ? "в роще высоких стволов они прячут силуэт" : "издали по ним узнают своих"); } if (browse>.7 && !o.bands) { o.bands=roll(.6,.8); o.spots=0; say("Полосы на коже","в роще высоких стволов они прячут силуэт"); } }
+    if (run>.5 && !o.plates) o.strokes=roll(.6,1); if (o.bands && roll(0,1)<.7) o.stripe=1; if (dry>.5 || roll(0,1)<.12) o.eyeband=roll(.7,1); if (swim>.5 || roll(0,1)<.2) o.bib=roll(.6,1); if (o.saddle>.4) say("Тёмная спина и светлый живот","солнце бьёт сверху"); if (dim>.5) say("Бледная кожа","ультрафиолета почти нет, краска ей не нужна"); else if (o.gloss) say("Влажная гладкая кожа","дождя выпадает "+num(rain,0)+" мм в год");
+    o.blueBlood=(cold>.5 || o2<.13) && roll(0,1)<.7; if (o.blueBlood) say("Голубая кровь",cold>.5 ? "медь носит кислород на холоде лучше железа" : "медь удерживает кислород там, где его мало"); return o;
 }
 
 } // namespace aiverse::genesis::upright
