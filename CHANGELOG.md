@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: low over hills with a flat look the hand no longer throws the camera. A turn went round the point in the middle of the picture, often kilometres ahead, and carried the eye over the mountains by up to eight of its heights in a frame; there the head turns now and the eye stays. A drag goes by the height, not by the distance to that far point (`Course.h`, `world_course`).
 - World viewer: the camera is no longer thrown two kilometres to the west now and then as one comes nearer to the ground. The page moves the date by some six seconds at once, and whoever took hold of the ground or let it go in that very frame started from a picture of before the Earth had turned (`follow()` in `Course.h`, `world_course`).
 - World viewer: no more spikes on the banks of rivers in wide canyons and mountains of imagined planets (`examples/planet/Regions.h`). The noise that tears a bank had a wavelength that followed the width of the river, and far from the middle of the planet it turned into a random height at every knot of the mesh. `world_verdure` now walks the banks of a river on Edmunds.
 - World viewer: snow, drifts, steep rock, clear ice and glowing moss no longer repeat every 64 m or 4 km when seen from above; snow lies in patches of six sizes instead of rows of equal spots ([docs/world-viewer.md](docs/world-viewer.md#узор-грунта-без-повтора)).

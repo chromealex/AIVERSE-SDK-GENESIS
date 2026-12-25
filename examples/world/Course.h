@@ -343,7 +343,9 @@ public:
     /// How far a pixel of the hand turns the body, radians: with the ground close by, and never faster than kTurn for half the height of the picture.
     /// So a system of planets, a belt, a craft and a black hole turn alike from any distance, whatever the radius of the body in their middle.
     static constexpr double kTurn=1.05;
-    double grasp(double height) const { return (free_ ? kTurn : std::min(spot_.distance/radius_*kLens,kTurn))/(height/2); }
+    /// Along a flat look the middle of the picture may be kilometres away and the ground a few metres: there the hand goes by the height, or a stroke would throw the eye over the hills.
+    static constexpr double kFlat=3;
+    double grasp(double height) const { return (free_ ? kTurn : std::min((footless() ? std::min(spot_.distance,kFlat*std::max(view_.altitude,.012)) : spot_.distance)/radius_*kLens,kTurn))/(height/2); }
     /// The ground follows the hand; pixels of a picture `height` tall.
     void pan(double dx, double dy, double height) {
         if(busy()) return;
@@ -363,7 +365,16 @@ public:
         spot_.direction=n; const Vec e=east(n); spot_.heading=std::atan2(dot(g,e),dot(g,cross(n,e)));
     }
     /// The same between two pictures of a pinch: close to the ground the turn is made about the foot where the eye is now, or land() would take it back.
-    void turn(const Worlds& w, double dx, double dy) { const bool near=near_ && !busy(); if(near) land(w); turn(dx,dy); if(near) compose(w,w.anchor(on_),0); }
+    void turn(const Worlds& w, double dx, double dy) { const bool near=near_ && !busy(); if(near) land(w);
+        // What the camera would go round is far beyond the ground at hand: the head turns and the eye stays, or half a degree would carry it into the next valley.
+        if(!busy() && footless() && spot_.distance>kFlat*std::max(view_.altitude,.012)) {
+            const Axes b=w.anchor(on_).axes; const Vec eye=b.in(view_.eye), up=course::unit(eye); Axes a{b.in(view_.axes.x),b.in(view_.axes.y),b.in(view_.axes.z)};
+            const double was=std::acos(course::clamp(dot(a.z,up),-1,1)), to=course::clamp(was-dy*.005,0,std::max(was,kLow)), high=std::max(view_.altitude,.005);
+            for(Vec* v:{&a.x,&a.y,&a.z}) *v=course::rotate(*v,up,-dx*.005);
+            const Vec side=a.x; for(Vec* v:{&a.y,&a.z}) *v=course::rotate(*v,side,to-was);
+            climb_={}; turning_=toDay_=aimed_=false; take(w,on_,eye,a); keep_=high; margin_=1; return;
+        }
+        turn(dx,dy); if(near) compose(w,w.anchor(on_),0); }
     void turn(double dx, double dy) {
         if(busy()) return;
         climb_={}; turning_=toDay_=aimed_=false; overview_=false;
@@ -430,7 +441,7 @@ private:
         dt=clamp(dt,0,.05);
         for(int i=0;i<3;++i) have_[i]+=(want_[i]-have_[i])*(1-std::exp(-5*dt));
         if(trip_.on) { travel(w,dt); fresh_=false; return; }
-        const Anchor b=w.anchor(on_); radius_=b.radius; open_=open_ && free_; far_=open_ && !climb_.on ? b.span : overview(b)+(free_ && !b.craft ? b.radius : 0); level_=free_ ? 0 : b.level; if(spot_.distance>level_*6) hand_=false;
+        const Anchor b=w.anchor(on_); radius_=b.radius; solid_=!b.craft && b.gas<=0 && b.level<=0 && b.span<=0; open_=open_ && free_; far_=open_ && !climb_.on ? b.span : overview(b)+(free_ && !b.craft ? b.radius : 0); level_=free_ ? 0 : b.level; if(spot_.distance>level_*6) hand_=false;
         if(near_ && (!aimed_ || climb_.on)) land(w);
         if(glide_.on) slide(dt);
         else {
@@ -500,6 +511,7 @@ private:
     enum Grip { None, Nothing, Beside, Ground, Loose } grip_=None;
     Aim aim_; bool near_=false; Vec eye_, ray_; Axes own_; double lift_=0, rise_=0, nod_=0, keep_=1e30, from_=1, floor_=0;     // from_: how far the held point was when it was taken; keep_: whoever came lower over the ground than the foot would let it is not pushed up
         // the straight way close to the ground
+    bool solid_=false;          // the body has ground to stand on
     bool middle_=false;         // no pointer: the middle of the picture is held
     bool aimed_=false, free_=false, open_=false;       // open_: free among the planets and belts of a star
     double still_=0; Vec point_, aside_;
@@ -688,6 +700,8 @@ private:
     static constexpr double kStep=10;       // no step of the wheel is longer than that many heights over the ground
     /// The wheel is that of the straight way.
     bool low(const Anchor& b) const { return !b.craft && b.gas<=0 && b.level<=0 && b.span<=0 && !free_ && !gaze_ && !overview_ && (spot_.distance<b.radius*kNear || (spot_.tilt>.9 && view_.body==on_ && length(view_.eye)<b.radius*(1+kNear*.8))); }
+    /// Over the ground of a solid body, by hand or by the wheel alike; giants, craft and walls have ways of their own.
+    bool footless() const { return !free_ && !overview_ && !gaze_ && level_<=0 && among_<0 && view_.body==on_ && solid_ && length(view_.eye)<radius_*(1+kNear); }
     /// Onto the straight way to point_, t metres along d.
     void approach(const Worlds& w, const Anchor& b, Vec eye, Vec d, double t) {
         grip_=Ground; sink_=0; climb_={}; turning_=false; eye_=eye; ray_=d; lift_=nod_=0; if(!near_) rise_=0; keep_=std::max(view_.altitude,.012); from_=t; floor_=under(w); near_=true; own_={b.axes.in(view_.axes.x),b.axes.in(view_.axes.y),b.axes.in(view_.axes.z)};
