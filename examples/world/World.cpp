@@ -131,7 +131,7 @@ EM_JS(int, pageGrow, (const char* layer, int body, int face, int level, int x, i
 // Nobody waits for it any more; an empty layer: a tile of the ground.
 EM_JS(void, pageDrop, (const char* layer, int body, int face, int level, int x, int y), { Module['world'].drop(UTF8ToString(layer),body,face,level,x,y); });
 EM_JS(int, pageRoom, (), { return Module['world'].room(); });
-EM_JS(void, pagePaw, (int body, double lat, double lon, double heading, int hind, int side, double size), { Module['world'].paw(body,lat,lon,heading,hind,side,size); });
+EM_JS(void, pagePaw, (int body, double lat, double lon, double heading, int hind, int side, double size, double count), { Module['world'].paw(body,lat,lon,heading,hind,side,size,count); });
 EM_JS(void, pageTread, (int body, double lat, double lon, int begins), { Module['world'].tread(body,lat,lon,begins); });
 EM_JS(void, pageNeed, (int body, int what), { Module['world'].need(body,what); });
 /// The ice of the sea for this time of the year, a byte a cell, for the workers.
@@ -1083,7 +1083,7 @@ public:
         if (here && !drove.empty()) { std::erase_if(all,[&](const Beast& o) { return length(o.dir-drove[0].dir)*R<kDroveRoom; }); all.insert(all.end(),drove.begin(),drove.end()); dirty=true; }
         if (here && march.on()) {
             const Beast m=march.beast(seconds); std::erase_if(all,[&](const Beast& o) { return length(o.dir-m.dir)*R<march.room || length(o.dir-march.land)*R<march.room; }); all.push_back(m);      // the others keep out of its way
-            for (auto& s:march.steps) if (!s.pressed && seconds>s.at-March::kAhead) { s.pressed=true; pagePaw(b,planet::latitude(s.place),planet::longitude(s.place),s.heading,s.hind,s.left ? 1 : -1,march.size); march.renews.push_back({s.place,seconds+.02,s.at-.03}); march.renews.push_back({s.place,s.at-.12}); }
+            for (auto& s:march.steps) if (!s.pressed && seconds>s.at-March::kAhead) { s.pressed=true; pagePaw(b,planet::latitude(s.place),planet::longitude(s.place),s.heading,s.hind,s.left ? 1 : -1,march.size,++ground.prints); march.renews.push_back({s.place,seconds+.02,s.at-.03}); march.renews.push_back({s.place,s.at-.12}); }
             for (auto& r:march.renews) if (r.at<=seconds) { r.at=1e30; if (r.due>0) { ground.renewRound(b,r.place,R,.75*march.size,.3,std::max(0.,r.due-seconds)); continue; } if (stones) stones->again(b,r.place,R,.75*march.size); if (grass) grass->again(b,r.place,R,.75*march.size); }
             std::erase_if(march.renews,[](const auto& r) { return r.at>1e29; }); dirty=true;
         }
@@ -1120,7 +1120,7 @@ public:
     /// The walk that ends takes its prints along, or the next one would press the same place twice and sink into it.
     void unmarch() {
         const int b=march.body; if (b<0 || std::none_of(march.steps.begin(),march.steps.end(),[](const auto& s) { return s.pressed; })) return; const double R=march.radius, round=.75*march.size;
-        pagePaw(b,0,0,0,0,0,0); for (const auto& s:march.steps) if (s.pressed) { ground.renewRound(b,s.place,R,round,.3); if (stones) stones->again(b,s.place,R,round); if (grass) grass->again(b,s.place,R,round); }
+        pagePaw(b,0,0,0,0,0,0,++ground.prints); for (const auto& s:march.steps) if (s.pressed) { ground.renewRound(b,s.place,R,round,.3); if (stones) stones->again(b,s.place,R,round); if (grass) grass->again(b,s.place,R,round); }
     }
     /// after: seconds until the foot stands. Returns whether the animal is here; kind -1 lets it go.
     bool lead(int kind, Vec land, double heading, bool left, double after, double size) {
@@ -2365,6 +2365,7 @@ public:
         if (finer && last && t.valid()) { dev->destroyTexture(e.photo); e.photo=e.finer; e.finer={}; e.photoWide=w; views[std::size_t(i)].photo=e.photo; }
     }
     void poor(const Ground::Key& k) { ground.poor(k); }
+    bool old(const Ground::Key& k, std::uint32_t prints) const { return ground.old(k,prints); }
     void draft(const Ground::Key& k) { ground.draft(k); }
     void sheet(int body, int face, int level, int x, int y, const Sheet* s) { ground.take(*dev,{body,face,level,x,y},*s,space.bodies[std::size_t(body)].radius); dirty=true; }
 
@@ -3599,6 +3600,8 @@ EMSCRIPTEN_KEEPALIVE void world_layout(double x, double y, double radius) { app-
 EMSCRIPTEN_KEEPALIVE void world_sheet_in(int body, int face, int level, int x, int y, const void* s) { app->sheet(body,face,level,x,y,static_cast<const Sheet*>(s)); }
 /// That tile was made without its measured heights: it stands until it comes anew.
 EMSCRIPTEN_KEEPALIVE void world_sheet_draft(int body, int face, int level, int x, int y) { app->draft({body,face,level,x,y}); }
+/// Whether a sheet knows too little: how many heavy prints its worker had pressed when it made it.
+EMSCRIPTEN_KEEPALIVE int world_sheet_old(int body, int face, int level, int x, int y, double prints) { return app->old({body,face,level,x,y},std::uint32_t(prints)); }
 EMSCRIPTEN_KEEPALIVE void world_sheet_poor(int body, int face, int level, int x, int y) { app->poor({body,face,level,x,y}); }
 EMSCRIPTEN_KEEPALIVE void world_give(const char* layer, int body, int face, int level, int x, int y, const std::uint8_t* p, int size) { app->give(layer,body,{face,level,x,y},p,std::size_t(size)); }
 /// layer: "" for all of them, with the whole body.
