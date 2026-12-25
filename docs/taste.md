@@ -28,9 +28,9 @@ taste::because(folk); taste::why(folk,s,d,palette,purse); taste::whyForm(shape,s
 **Краски и материалы** приходят снаружи (`Palette`, `Wall`); порядок мест тот же, что у `fabric::Paint`. `examples/world/TasteNation.h` берёт их из `Fabric.h`, а города из `Nation.h`; он и лист `taste_sheet` собираются, когда `src/Fabric.h` есть в дереве.
 
 ```
-world_taste_sheet examples/site/alien/systems.json OUT && node tools/world/taste_sheet.mjs OUT sheet.png
+world_taste_sheet examples/site/alien/systems.json OUT SPARE && node tools/world/taste_sheet.mjs OUT sheet.png
 ```
 
-**Чего нет.** Звук и запах пока не оцениваются. Цвет глаза восстановлен из трёх чисел, а не из спектра, ультрафиолет угадан по синему. Как выбирают пару и насколько соперничают, частью выпадает по зерну: модель этого не знает. Излишек на листе взят по ступеням, пока годы `Choice.h` и `Nation.h` не совпадают.
+**Чего нет.** Звук и запах пока не оцениваются. Цвет глаза восстановлен из трёх чисел, а не из спектра, ультрафиолет угадан по синему. Как выбирают пару и насколько соперничают, частью выпадает по зерну: модель этого не знает. Излишек на листе берётся из `choice::purse()` таблицей (третий довод `taste_sheet`), города отличаются от среднего только размером.
 
 Проверка: `taste_0`, `taste_1` и `taste_parity` (`tests/Taste.cpp`).
