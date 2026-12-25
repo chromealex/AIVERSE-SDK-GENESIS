@@ -1,0 +1,13 @@
+// What the peoples build in towns with kilns and in towns with engines (src/Later.h):  later_told ROW [TRIALS] [SEED]
+#include "later_table.h"
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+using namespace aiverse::genesis;
+int main(int c, char** v) {
+    const int i=std::atoi(v[1]), trials=c>2 ? std::atoi(v[2]) : 1500, seed=c>3 ? std::atoi(v[3]) : 7; const auto& r=peoples::rows()[std::size_t(i)]; const auto st=peoples::story(r,7); const auto home=peoples::settle(r,7,1500); hollows::Habit habit; std::vector<hollows::Hollow> parents; if (!home.kept.plan.all.empty()) { hollows::Desk d; hollows::detail::lay(home.site,home.kept.plan,d); habit=hollows::manner(home.site,home.kept.plan,d); parents=home.kept.plan.all; }
+    for (int e=0;e<2;++e) { const double y=peoples::when(r,*st,e ? 18 : 3,e); if (y>1e8) { std::printf("%s stage %d: never\n",r.id,e); continue; } const auto t0=std::chrono::steady_clock::now(); const auto f=peoples::folk(r,*st,y); const auto s=later::amid(later::site(f,habit,parents),std::uint64_t(seed)); const auto k=later::live(s,std::uint64_t(seed),trials);
+        const auto& p=k.plan; const auto& o=k.sum; std::printf("%s %d y=%.0f hand=%.1f hotK=%.0f town=%.0f room=%.1f storey=%.1f each=%.0f shy=%.2f sky=%.2f rent=%.2f edge=%.2f land=%.2f | net=%.2f m2=%.0f land=%.0f heads=%.0f own=%.1f over=%.2f liked=%.2f sec=%.1f\n",r.id,e,y,f.hand,f.hotK,s.townHeads,s.roomM2,s.storeyM,s.eachM2,f.shy,s.sky,s.rent,s.edge,s.landHours,o.net,o.m2,o.landM2,o.heads,o.own,o.over,o.liked,std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count()); if (!k.any) { std::puts("   none"); continue; }
+        const auto name=[&](int i) { return fabric::kNames[std::size_t(s.have[std::size_t(i)].kind)]; }; std::printf("   high=%.0f %s stems=%d ring=%.1f lean=%.2f ties=%d | %s round=%d tiers=%d low=%.1f a=%.1f tall=%.2f dome=%.2f/%.1f corner=%.2f grow=%.2f^%.1f arm=%.1f reach=%.2f pitch=%.2f twist=%.2f roof=%.1f gap=%.1f floors=%d | %s/%s/%s stem r=%.2f..%.2f foot=%.2f pane=%d light=%.2f\n   why:",o.high,p.stacked ? "STACKED" : p.hung ? "HUNG" : "ON-ARMS",p.stems,p.ringM,p.lean,p.ties,p.threaded ? "THREADED" : "AROUND",p.threaded ? 1 : p.round,p.tiers,p.low,p.a,p.tall,p.dome,p.keel,p.corner,p.grow,p.flare,p.arm,p.reach,p.pitch,p.twist,p.roofM,p.gapM,o.storeys,name(p.bear),name(p.tie),name(p.skin),o.stem.r[0],o.stem.r[15],o.stem.foot,o.tiers[0].pane,o.tiers[0].light);
+        const char* n[]{"floor","light","climb","bears","arms","shell","warm","roof","land","ways","cover","seen"}; for (int i=0;i<later::kWhys;++i) std::printf(" %s=%.2f",n[i],o.why[std::size_t(i)]); std::puts(""); std::fflush(stdout); }
+}
