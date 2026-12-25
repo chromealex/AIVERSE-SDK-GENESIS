@@ -167,7 +167,7 @@ async function prepare() {
   while (view.aged !== 'earth' || !view.living) { await wait(100); if (gone()) return; }
   // The field is laid out round one place (Vale.h). Who walks there is told by grazers(): the herds of the page go where they like, and by the time of the film nobody would be in the picture.
   mine.herds = await view.drove('triceratops').catch(() => false); if (gone()) return; const still = async (n, most = 20000) => { const from = performance.now(); for (let k = 0; k < n && performance.now() - from < most;) { await wait(150); if (gone()) return; k = view.state().share >= .97 ? k + 1 : 0; } };
-  const stand = t => { graze(mine, t); view.ride(beside(mine, t)); }; view.go({ ...beside(mine, 12), fly: false }); view.sunOver(-10, GLADE.lon + 40, true, GLADE.body); serene(); await still(6, 90000); if (gone()) return; serene();
+  const stand = t => { graze(mine, t); view.ride(beside(mine, t)); }; view.go({ ...beside(mine, 12), fly: false }); serene(); await still(6, 90000); if (gone()) return; serene();
   // The rest of the place in all its points, where the camera comes to stand and where it is lowest: single grains and what else is seen only from there and only at the full size asks for programs of its own, and
   // each holds a Mac for a second at its first drawing. So it is waited for till the last of them is built and has drawn. Then the way it is come down by, from below upwards, in steps so small that no height is new to the film.
   // After that nothing is drawn behind the film any more: it has the card for itself till the dive.
@@ -220,8 +220,8 @@ function grazers(t) {
   const a = BOUND * Math.PI / 180, R = 6.371e6 * Math.PI / 180, on = GAIT * (t - PASSES);
   return GRAZERS.map(([x, left, size, act], i) => { const go = act === 1 ? on * (i === 6 ? .9 : 1) : 0, l = x + go; return { lat: GLADE.lat + (l * Math.cos(a) + left * Math.sin(a)) / R, lon: GLADE.lon + (l * Math.sin(a) - left * Math.cos(a)) / R / Math.cos(GLADE.lat * Math.PI / 180), heading: BOUND + (act === 2 ? [140, -70, 35][i % 3] : 3 * Math.sin(i * 2)), size, gone: 60 + i * 1.3 + go, was: act, act, blend: 1 }; });
 }
-/// A clear sky over the glade. Said again once the place stands: the clouds of that age may not have been there yet when it was said first, and then nobody hears it.
-function serene() { view.fair({ body: GLADE.body, lat: GLADE.lat, lon: GLADE.lon, km: FAIR }); }
+/// The hour of the glade and a clear sky over it. Said again once the place stands: the clouds of that age may not have been there yet when it was said first, and an hour said for a place that the picture has not come to yet is dropped.
+function serene() { view.sunOver(-10, GLADE.lon + 40, true, GLADE.body); view.fair({ body: GLADE.body, lat: GLADE.lat, lon: GLADE.lon, km: FAIR }); }
 function graze(v, t) { if (v.herds) view.drove('triceratops', grazers(clamp(t, 0, STAY))); }
 function beside(v, t) {
   const g = t / STAY, even = (a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); }, down = even(-1.2, 9), up = clamp((t - STAY + 1.8) / 1.8, 0, 1) ** 2, far = Math.exp(Math.log(HIGH) * (1 - down) + Math.log(30 - 8 * g) * down) * Math.exp(up * Math.log(5)) * Math.max(1, .95 * el.clientHeight / Math.max(el.clientWidth, 1)) ** down;      // on an upright phone it stays further off, so that the whole animal is in the picture
