@@ -322,7 +322,7 @@ public:
     Belt belt; int ours=-1;                     // ours: our Sun, the only star whose small bodies are known
     Zodiac zodiac; Oort oort; float oortSign[3]{0,0,0};      // the sign: where the name of the Oort cloud stands, shares of the page, and how strong it is
     Whirl whirl; std::unique_ptr<WhirlPass> whirlPass; std::unordered_map<int,std::vector<planet::VortexPlace>> vortices; double whirlBed=0;      // the whirlpool next to the eye, those of each body, the bed there
-    double surgeAway=0, surgeHigh=1e9;      // metres from the eye to the giant wave that comes, and over its planet
+    double surgeAway=0, surgeHigh=1e9, surgeUp=0;      // metres from the eye to the giant wave that comes, and over its planet; of its water under the eye over the still sea
     double jd=2461397.5, seconds=0, altitude=0, footing=0, over=0, share=0;
     Giant* giant=nullptr;                       // Jupiter, Saturn, Uranus, Neptune: from their overview to their glowing gas
     // The hour somebody chose: the star stands over this place of one body. The orbits, the moons and the craft keep the true time.
@@ -2585,7 +2585,7 @@ public:
             const bool wetter=rain && x.airy && int(i)==near && rain->host()==near; if (x.airy) { const float4 none{0,0,0,0}, m=wetter ? rain->mist() : none, q=wetter ? rain->falls() : none, t=wetter ? rain->tint() : none; sheets.weather(m,q,t); if (clouds) clouds->weather(int(i),m,q,t);
                 const Crystals ice=int(i)==near && int(i)!=aged ? x.model.crystals : Crystals{}; sheets.crystals(ice,altitude); if (clouds) clouds->crystals(int(i),ice,altitude); }
             if (x.airy || !frames) sheets.prepare(*dev,f,Lens{});
-            if (surge && surge->body()==int(i)) { surge->skip(planet::normalize(f.eye),f.altitude,jd); surgeAway=surge->before(planet::normalize(f.eye),jd); surgeHigh=f.altitude; }
+            if (surge && surge->body()==int(i)) { surge->skip(planet::normalize(f.eye),f.altitude,jd); surgeAway=surge->before(planet::normalize(f.eye),jd); surgeHigh=f.altitude; surgeUp=surge->heightAt(planet::normalize(f.eye),jd); }
             // A black hole lights with its disc, half a radian wide from here: water mirrors all of it, no narrow path of a star.
             if (x.airy) { const HoleSpec* pit=space.bodies[std::size_t(lamp)].look==Body::Hole ? holes.spec(lamp) : nullptr; const double half=pit && pit->gas==HoleSpec::Thin ? std::atan(pit->outer*pit->metre/far) : 0; sheets.disc(half); if (int(i)==seaOf) linePass_.disc(half>0); }
             a.block=sheets.block(); a.block.sun={f.sunColor.x*float(kPi),f.sunColor.y*float(kPi),f.sunColor.z*float(kPi),own.sun.w};
@@ -3140,8 +3140,8 @@ EMSCRIPTEN_KEEPALIVE const double* world_whirl() {
 }
 /// The giant wave next to the eye: metres to the crest that comes, below zero it has passed; how many times faster than in truth the waves go in this picture, its body, metres of its water over the eye. Null: none here.
 EMSCRIPTEN_KEEPALIVE const double* world_wave() {
-    static double s[4]; const auto* w=app->surge; if (!w) return nullptr;
-    s[0]=app->surgeAway; s[1]=w->pace(); s[2]=w->body(); s[3]=std::max(w->under(),0.); return s;
+    static double s[5]; const auto* w=app->surge; if (!w) return nullptr;
+    s[0]=app->surgeAway; s[1]=w->pace(); s[2]=w->body(); s[3]=std::max(w->under(),0.); s[4]=app->surgeUp; return s;
 }
 /// Where to meet a giant wave: latitude, longitude, heading; so many metres before the crest that comes there, in so many seconds from now, the star behind it. Null: none here.
 EMSCRIPTEN_KEEPALIVE const double* world_surge(int body, double metres, double seconds) {
