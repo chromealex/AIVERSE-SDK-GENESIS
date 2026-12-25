@@ -3,11 +3,11 @@
 // and steam over the fires, motes of living light, and the small lights that are all one sees of the traffic from afar. Who walks beside a carrier is a Beast of Herd.h.
 //
 //   auto b=std::make_unique<Bustle>(sun, air, height); b->set(body, radius, up, east, north, craft, haul.strong(), haul.body());
-//   b->haul=&haul; b->plumes=...; b->wind={2,1};                    once a frame; metres of the town, x east, z north
+//   b->haul=&haul; b->reeks=...; b->wind={2,1};                    once a frame; metres of the town, x east, z north
 #include "Air.h"
 #include "Haul.h"
 #include "Layer.h"
-#include "Plumes.h"
+#include "Reeks.h"
 #include "Shade.h"
 #include "Suns.h"
 #include "Volume.h"
@@ -23,7 +23,7 @@ namespace gfx=aiverse::gfx;
 class Bustle final : public Layer {
 public:
     using Height=std::function<double(int body, Vec direction)>;      // of the ground over the radius, m; NaN while nobody knows
-    const Haul* haul=nullptr; std::vector<Plume> plumes; nation::Point wind{1.4,.6}; std::array<float,3> glow{.4,1,.6};      // wind: m/s; glow: of the motes
+    const Haul* haul=nullptr; std::vector<Reek> reeks; nation::Point wind{1.4,.6}; std::array<float,3> glow{.4,1,.6};      // wind: m/s; glow: of the motes
     static constexpr double kSeen=9000;                               // metres from which on nothing of this is drawn
     Bustle(std::function<void()> sun, std::function<const Air*(int)> air, Height height, bool lean=false, bool paged=false) : sun_(std::move(sun)), air_(std::move(air)), height_(std::move(height)), lean_(lean), paged_(paged) {}
     const char* name() const override { return "bustle"; }
@@ -122,7 +122,7 @@ private:
         for (const auto& m:haul->mouths()) { add(f,wain::kMouth,{m.x,m.z,ground(m.x,m.z)},about({0,0,1},planet::kPi/2-m.turn),k,k,.2f,1,false); light(f,{m.x,m.z,ground(m.x,m.z)+.7*k},.16*k,.7); }
     }
     void puffs(const Frame& f) {
-        struct Far { double d; Puff p; }; std::vector<Far> all; for (const auto& p:plumes) { const Vec a=at(p.x,p.z,ground(p.x,p.z)+p.lift); const double d=planet::length(a-f.eye); if (d>kSeen || p.much<.02 || f.needed(a,p.sort==Plume::Motes ? 14 : 45)<1) continue; const auto s=f.toScene(a); all.push_back({d,{{s.x,s.y,s.z,float(p.wide)},{float(p.sort),float(p.much),float(Haul::dice(p.id,71)),0}}}); }
+        struct Far { double d; Puff p; }; std::vector<Far> all; for (const auto& p:reeks) { const Vec a=at(p.x,p.z,ground(p.x,p.z)+p.lift); const double d=planet::length(a-f.eye); if (d>kSeen || p.much<.02 || f.needed(a,p.sort==Reek::Motes ? 14 : 45)<1) continue; const auto s=f.toScene(a); all.push_back({d,{{s.x,s.y,s.z,float(p.wide)},{float(p.sort),float(p.much),float(Haul::dice(p.id,71)),0}}}); }
         std::sort(all.begin(),all.end(),[](const Far& a, const Far& b) { return a.d>b.d; }); if (all.size()>(lean_ ? 60u : 260u)) all.erase(all.begin(),all.end()-(lean_ ? 60 : 260)); for (const auto& q:all) smoke_.push_back(q.p);
     }
     void put(gfx::Device& dev, const Frame& f, int p, const aiverse::render::mat4& clip) {

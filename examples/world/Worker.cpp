@@ -25,6 +25,7 @@
 #include "GasGrow.h"
 #include "SeaKinds.h"
 #include "Sheet.h"
+#include "TownshipOf.h"
 #include "../planet/Scars.h"
 #include "VentGrow.h"
 #include "../planet/Scars.h"
@@ -57,6 +58,7 @@ std::vector<std::unique_ptr<planet::SeaTint>> tints;            // by body, the 
 std::vector<std::unique_ptr<planet::Heights>> heightsOf;        // by body, empty where nothing is measured finer than the map
 std::vector<std::unique_ptr<planet::MoonHeights>> lolaOf;         // the same for the Moon
 std::string words;
+std::vector<std::uint8_t> township; std::unique_ptr<world::Townships>* townships=nullptr;      // a history asks the ground it was made on: it goes with it
 constexpr int N=world::kGrid, W=N+3;
 double heights[W*W];
 Vec points[W*W], ups[W*W];
@@ -204,7 +206,7 @@ EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_dweller_part(const made::S::Model
 EMSCRIPTEN_KEEPALIVE int world_dweller_size(const made::S::Model* o, int which) { return which==3 ? o->width : which==4 ? o->height : int((which==0 ? o->bin : which==1 ? o->colour : o->relief).size()); }
 EMSCRIPTEN_KEEPALIVE void world_dweller_drop(made::S::Model* o) { delete o; }
 /// Its maps are not needed any more; the number stays taken.
-EMSCRIPTEN_KEEPALIVE void world_close(int body) { bodies[std::size_t(body)].reset(); if (std::size_t(body)<heightsOf.size()) heightsOf[std::size_t(body)].reset(); if (std::size_t(body)<lolaOf.size()) lolaOf[std::size_t(body)].reset(); }
+EMSCRIPTEN_KEEPALIVE void world_close(int body) { if (townships) townships->reset(); bodies[std::size_t(body)].reset(); if (std::size_t(body)<heightsOf.size()) heightsOf[std::size_t(body)].reset(); if (std::size_t(body)<lolaOf.size()) lolaOf[std::size_t(body)].reset(); }
 /// A small body: its entry of bodies.json, shape.bin in the place of the relief and one picture, the color.
 EMSCRIPTEN_KEEPALIVE int world_open_rock(const char* json, int length, Incoming* maps) {
     const std::unique_ptr<Incoming> m(maps); bodies.push_back(planet::openRock({std::string_view(json,std::size_t(length)),m->relief.empty() ? nullptr : m->relief.data(),m->relief.size(),std::move(m->pictures[2])}));
@@ -326,6 +328,14 @@ EMSCRIPTEN_KEEPALIVE const char* world_vistas(int body, int count) {
     }
     words+="]"; return words.c_str();
 }
+/// A settlement of the people of an invented planet (Township.h) by its numbers, the index-th by people in that year. The history of its people takes seconds and is kept.
+/// Returns the bytes at world_township_bytes(); 0: nobody lives there then.
+EMSCRIPTEN_KEEPALIVE int world_township(int body, const char* json, int length, int moons, int index, double year) {
+    static std::unique_ptr<world::Townships> kept; static int of=-1; const std::string text(json,std::size_t(length)); township.clear();
+    if (!kept || of!=body || kept->text!=text) { kept.reset(); of=body; kept=std::make_unique<world::Townships>(*bodies[std::size_t(body)],text,moons); townships=&kept; }
+    world::Township t; if (kept->of(index,year,t)) township=t.packed(); return int(township.size());
+}
+EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_township_bytes() { return township.data(); }
 /// The nearest shallow water with light down to the bed, for a look at who lives in it: "latitude longitude depth"; empty where there is none.
 EMSCRIPTEN_KEEPALIVE const char* world_shoal(int body, double lat, double lon) {
     words.clear(); planet::Shoal p; if (!planet::shoal(*bodies[std::size_t(body)],planet::direction(lat,lon),p)) return words.c_str();
