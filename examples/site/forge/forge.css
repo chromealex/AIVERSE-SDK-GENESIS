@@ -1,6 +1,6 @@
 /* «Собрать свою систему» (forge.js): the panel of the chosen world, the row of planets with the warm belt, and whether the orbits hold */
 .forge{position:absolute;z-index:3;right:var(--edge);top:78px;bottom:20px;width:clamp(330px,27vw,430px);display:flex;flex-direction:column;gap:12px;transition:opacity .5s,transform .5s;pointer-events:none}.forge>*{pointer-events:auto}
-.mine:not(.looking) .gauges{display:none}.mine .gauges{top:138px}.mine .galaxy,.mine .foot,.mine .spots,.mine .explore-clock{display:none}.mine.looking .forge{bottom:auto}
+.mine:not(.looking) .gauges{display:none}.mine .gauges{top:138px}.mine .galaxy,.mine .foot,.mine:not(.near) .spots,.mine .spots [data-i],.mine .explore-clock{display:none}.mine.looking .forge{bottom:auto}
 .forge-top{display:flex;gap:8px;align-items:center}.forge-two{display:flex;flex:1;padding:3px;border-radius:99px;background:#1d2230}.forge-two button{flex:1;min-height:42px;border-radius:99px;font-size:16px;color:#c5cfe4;transition:background .25s,color .25s}.forge-two [aria-pressed=true]{background:#f3f6fb;color:#0a0f1f}
 .forge .only,.forge-sheet .only{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:#ffffff1c}.forge button:disabled{opacity:.35;cursor:default}
 .forge-in{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;padding-right:6px;-webkit-mask:linear-gradient(#000 calc(100% - 22px),transparent);mask:linear-gradient(#000 calc(100% - 22px),transparent);padding-bottom:20px}.forge-in>*{flex:none}
@@ -34,3 +34,5 @@
 @media(max-width:820px){.explore.mine.looking:not(.reading) .gauges{display:grid;grid-template-rows:none;grid-auto-rows:minmax(150px,max-content);margin:0 16px 20px}}
 /* A low window: the panel and the row of planets end where the window ends, not below it */
 @media(min-width:821px) and (max-height:639px){.explore.mine{min-height:0}.explore.mine:not(.near) .lift{top:calc(50% - 78px)}}
+/* The animals of the planet by name, right under the picture on a phone: there the panel stays below and the sticks of the flight stand at the bottom */
+@media(max-width:820px){.explore.mine.near .spots:not([hidden]){display:block!important;order:1;padding:0;margin:0 0 12px}.mine .spots div{flex-wrap:nowrap;justify-content:safe center;gap:8px;padding:0 16px;overflow:auto hidden;scrollbar-width:none;pointer-events:auto}.mine .spots div>button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:99px;background:var(--pill);box-shadow:var(--pill-rim);white-space:nowrap}.mine .spots div>button[aria-pressed=true]{background:#f3f6fb;color:#0a0f1f;text-shadow:none}.mine .spots p{margin:0 16px 10px}}
