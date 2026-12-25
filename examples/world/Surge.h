@@ -441,6 +441,7 @@ void main(){ vec3 d=normalize(vRay), up=sZ.xyz; float ds=dot(d,sX.xyz), dy=dot(d
   float shut=1e9; if(abs(S1)>.12){ float t=-s0/S1, off=1e9; for(int i=0;i<2;i++){ float y=Y0+dy*t, e=ds-dy*waveLean(y); off=(s0+ds*t-(waveAside(y)-a0)-waveBend(y)*sAt.y)/(abs(e)<.05?(e<0.?-.05:.05):e); t-=clamp(off,-3000.,3000.); } if(abs(off)<150.&&t>0.&&t<a.y&&H0+dz*t+t*t*(1.-dz*dz)*.5/sX.w<waveHigh(0.,Y0+dy*t)) shut=a.y=t; }
   if(a.y<=a.x) discard;
   float gone=shut, tau=0., far0=0., near0=1e9, t0=a.x, h0=1e9; { float y=Y0+dy*t0, s=s0+ds*t0-(waveAside(y)-a0)-waveBend(y)*sAt.y; h0=max(H0+dz*t0+t0*t0*(1.-dz*dz)*.5/sX.w-waveHigh(s,y),0.); }
+  // Along the crest the last steps are hundreds of metres long; one look into such a step lay on the slope as arcs, so near the slope it counts for nothing. Four times as many steps show the same.
   // A step is as long as the slope is far: many where the ray comes down to the water. Within one the mist thins out upwards as it does in truth, so the end of the last leaves no line.
   for(int i=0;i<WALK;i++){ float left=float(WALK-i), dt=max(max(h0*.55,3.+t0*.05),(a.y-t0)/left*smoothstep(left*2.,left*.5,float(i))), t1=min(t0+dt,a.y); dt=t1-t0; if(dt<=0.) break;
     float y=Y0+dy*t1, s=s0+ds*t1-(waveAside(y)-a0)-waveBend(y)*sAt.y, h1=H0+dz*t1+t1*t1*(1.-dz*dz)*.5/sX.w-waveHigh(s,y); bool end=h1<0.; if(end){ float k=h0/max(h0-h1,1e-3); dt*=k; t1=t0+dt; h1=0.; gone=t1; }
@@ -453,7 +454,7 @@ void main(){ vec3 d=normalize(vRay), up=sZ.xyz; float ds=dot(d,sX.xyz), dy=dot(d
 #ifndef PHONE
         n=n*.8+.2*calm(vec3(ym/10.,(sm-blown)/21.,(Hm-T*4.)/9.),10.,foot);
 #endif
-        float dh=h1-h0, all=abs(dh)<.05*rise?dt*exp(-.5*(h0+h1)/rise):dt*rise*(exp(-h0/rise)-exp(-h1/rise))/dh, k=all*thick*.0085*smoothstep(.34,.74,n)*smoothstep(20.,90.,waveTall(ym)); far0+=k*tm; tau+=k; if(k>.002) near0=min(near0,t0); } }
+        float dh=h1-h0, all=abs(dh)<.05*rise?dt*exp(-.5*(h0+h1)/rise):dt*rise*(exp(-h0/rise)-exp(-h1/rise))/dh, k=all*thick*.0085*(sm<150.?smoothstep(420.,120.,dt):1.)*smoothstep(.34,.74,n)*smoothstep(20.,90.,waveTall(ym)); far0+=k*tm; tau+=k; if(k>.002) near0=min(near0,t0); } }
     if(end||t1>=a.y) break; t0=t1; h0=h1; }
   // The rim itself: water thrown up where the crest breaks, torn into drops and blown back. A few sheets of it one behind another.
   if(abs(S1)>.015) for(int k=0;k<RIMS;k++){ float at=float(k)*26.-10., t=(at-s0)/S1, off=1e9; for(int i=0;i<3;i++){ float y=Y0+dy*t, e=ds-dy*waveLean(y); off=s0+ds*t-(waveAside(y)-a0)-waveBend(y)*sAt.y-at; t-=clamp(off/(abs(e)<.02?(e<0.?-.02:.02):e),-3000.,3000.); } if(t<8.||t>30000.||abs(off)>20.||t>gone+80.) continue;
