@@ -7,7 +7,7 @@
 // Every set of made things is tried on every kind and size of rock; for each need the phenomenon that this set allows and that costs least is taken; a skin that is
 // there to hold may press light as well. The set that leaves its people most is what they have, and "nothing" is one of the sets.
 //
-//   skymetal::Case c; c.home=home; c.story=choice::live(home); c.lodes=metals::lode(world);
+//   const auto c=skymetal::caseOf(home,seed);         // its story (Choice.h), its ores (Metals.h), and which phenomena it has met by then (Phenomena.h)
 //   const auto o=skymetal::decide(c);                 // o.goes, o.year, o.works (made things, phenomena, rock, bill), o.metals, o.why
 //   skymetal::told(o.works,true)                      // in words
 //
@@ -15,6 +15,7 @@
 // how they spin, what a head wants of each metal, how fast films and gases eat, what skill each phenomenon asks. No engine, no files, no chance.
 #include "Choice.h"
 #include "Metals.h"
+#include "Phenomena.h"
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -62,9 +63,9 @@ struct Works {
     std::array<std::int8_t,kSkills> asks{};
     std::uint32_t id() const { std::uint32_t o=0; for (int m:made) o=o*8+std::uint32_t(m+1); for (Act a:by) o=o*31+std::uint32_t(a); return (o*3+std::uint32_t(rock.kind))*2+there; }
 };
-struct Case { choice::Home home; choice::Story story; std::array<metals::Lode,kMetals> lodes{}; double rubble=1; };      // rubble: small bodies against those about the Sun, 0: none
+struct Case { choice::Home home; choice::Story story; std::array<metals::Lode,kMetals> lodes{}; double rubble=1; std::array<double,kActs> met{}; };      // rubble: small bodies against those about the Sun, 0: none; met: the year from which they know each phenomenon
 /// What a kilogram is worth to them, and what they still want of it in a year.
-struct Market { std::array<double,kMetals> priceHome{}, wantHome{}; double liftWork=0, liftKg=3e7, buildWork=1e30, buildKg=0, hands=1; weigh::Purse purse; double flux=1; };      // liftWork: a kilogram to orbit; liftKg: what they can bring up for one works; buildWork, buildKg: metal for what they build beyond the planet, from where they have it now
+struct Market { std::array<double,kMetals> priceHome{}, wantHome{}; std::array<bool,kActs> met{}; double liftWork=0, liftKg=3e7, buildWork=1e30, buildKg=0, hands=1; weigh::Purse purse; double flux=1; };      // liftWork: a kilogram to orbit; liftKg: what they can bring up for one works; buildWork, buildKg: metal for what they build beyond the planet, from where they have it now
 enum class Why : std::uint8_t { Goes, Bound, NoRubble, Skill, Dear }; inline constexpr std::array<Said,5> kWhySaid{{{"выгодно","it pays"},{"с планеты не уйти","no way off the planet"},{"нет малых тел","no small bodies"},{"не умеют","they do not know how"},{"дома дешевле","it is cheaper at home"}}};
 /// later: what they have instead as prices and skill change, the first works among them.
 /// aimed: the year they saw it would pay and set about learning what it asks; year: it is begun.
@@ -89,7 +90,7 @@ struct Try { bool ok=false; Works w; double net=-1e30; };
 inline Try attempt(const Market& k, const Set& set, const Rock& r, double years, bool there, bool home, const choice::Home& body, bool learn) {
     Try t; Works& w=t.w; w.made=set.made; w.rock=r; w.there=there; w.home=home; const auto& q=kKinds[std::size_t(r.kind)]; const double R=r.wide/2, sun=1361*k.flux, sec=years*kYearS, area=4*kPi*R*R; w.years=years+2;      // two years of ways there and back
     const auto has=[&](Made m) { return set.made[std::size_t(m)]>=0; }; const auto stuff=[&](Made m) { return Stuff(set.made[std::size_t(m)]); }; const auto of=[&](Made m) -> const weigh::Matter& { return kMatter[int(set.made[std::size_t(m)])]; };
-    const auto knows=[&](Act a) { const auto& p=kPhenomena[std::size_t(a)]; return learn || k.purse.skill[std::size_t(p.skill)]+1e-9>=p.level; };
+    const auto knows=[&](Act a) { const auto& p=kPhenomena[std::size_t(a)]; if (!k.met[std::size_t(a)]) return false; return learn || k.purse.skill[std::size_t(p.skill)]+1e-9>=p.level; };
     // Force: gathered light is heat as it is; a loop wants current, a leaf gives an eighth of the light as that, an engine behind a mirror a quarter.
     const bool leaf=has(Made::Light) && stuff(Made::Light)==Stuff::Living; const double sheet=has(Made::Light) ? 2*std::max(.004,pow(.3,std::max(k.purse.skill[int(Skill::Sky)]-7,0.)))*of(Made::Light).dense/2700*(leaf ? 2 : 1) : 0;      // kg/m2, as Choice.h thins them, and as much again to hold it
     const double heatM2=sun*(leaf ? .3 : .8), currentM2=sun*(leaf ? .12 : .2); double lightM2=0, watts=0; std::array<double,kMades> kg{};
@@ -116,10 +117,11 @@ inline Try attempt(const Market& k, const Set& set, const Rock& r, double years,
     if (has(Made::Skin)) { close=way(Act::Close); close.kg[1]=area*1.3*gauge*(stuff(Made::Skin)==Stuff::Living && r.kind==Rubble::Raw ? .05 : 1); if (stuff(Made::Skin)==Stuff::Living && r.kind==Rubble::Raw) { knit=way(Act::Knit); knit.kg[1]=area*.01; } }      // it eats the coal and water of the rock and grows
     if (has(Made::Loop) && q.conducts) { draw=way(Act::Draw); draw.kg[2]=40*r.wide; draw.current=area*300; }
     if (!take(Need::Hold,{close,draw,knit})) return t; 
+    // A skin that does not bear the glow of a melt rules melting out.
     // Apart, and the metal told from the rest. kg a second for each.
-    const double flow=r.mass/sec; Way bite=no, melt=no, stir=no, carry=no, eat=no;
+    const double flow=r.mass/sec; const bool tender=(w.by[1]==Act::Close || w.by[1]==Act::Knit) && of(Made::Skin).hotK<700; Way bite=no, melt=no, stir=no, carry=no, eat=no;
     if (has(Made::Edge)) { bite=way(Act::Bite); bite.current=flow*(q.conducts ? 8e5 : 4e4); bite.eaten=r.mass*(q.conducts ? 3e-4 : 5e-5)*(stuff(Made::Edge)==Stuff::Carbon ? .3 : stuff(Made::Edge)==Stuff::Glass ? 6 : 1); bite.kg[4]=std::max(50.,flow*2e3); }
-    if (has(Made::Light) && !leaf) { melt=way(Act::Melt); melt.heat=flow*(q.conducts ? 1.3e6 : 1.8e6); } if (has(Made::Loop) && q.conducts) { stir=way(Act::Stir); stir.current=flow*1.5e6; stir.kg[2]=flow*3e3+50; }
+    if (has(Made::Light) && !leaf && !tender) { melt=way(Act::Melt); melt.heat=flow*(q.conducts ? 1.3e6 : 1.8e6); } if (has(Made::Loop) && q.conducts && !tender) { stir=way(Act::Stir); stir.current=flow*1.5e6; stir.kg[2]=flow*3e3+50; }
     if (has(Made::Skin) && stuff(Made::Skin)!=Stuff::Living) { carry=way(Act::Carry); const double p=1e6, V=kPi/6*pow(r.wide*1.2,3); carry.kg[1]=1.5*p*V*of(Made::Skin).dense/of(Made::Skin).strong*2+area*1.4*gauge; carry.heat=flow*metal*3e6*.3+area*50; if (flow*metal>area*3*2e-5*(q.conducts ? 1 : 10) || kMatter[int(stuff(Made::Skin))].hotK<430) carry=no; }      // the gas takes some grams off a square metre in an hour, and wants pressure
     if (has(Made::Skin) && stuff(Made::Skin)==Stuff::Living) { eat=way(Act::Eat); eat.kg[1]=area*(r.kind==Rubble::Raw ? .03 : .3); eat.heat=area*80; if (r.mass>area*(q.conducts ? 1 : 30)*2e-6*sec) eat=no; }      // it lives in the pores; iron has none
     if (!take(Need::Part,{bite,melt,stir,carry,eat})) return t; const Act part=w.by[2];
@@ -162,7 +164,7 @@ inline weigh::Option option(const Works& w, double people=1) { weigh::Option o; 
 
 /// Prices of a year. used: kg taken out of the ground so far.
 inline Market market(const Case& c, double year, const std::array<double,kMetals>& used) {
-    using namespace detail; Market k; const auto& folk=c.home.folk; k.purse=choice::purse(c.story,year,folk); const auto& p=k.purse; k.flux=c.home.ground.flux; const choice::Year *y=&c.story.years.front(), *next=y; for (const auto& q:c.story.years) { if (q.year<=year) y=&q; if (q.year<=year+25) next=&q; }
+    using namespace detail; Market k; for (int i=0;i<kActs;++i) k.met[std::size_t(i)]=c.met[std::size_t(i)]<=year; const auto& folk=c.home.folk; k.purse=choice::purse(c.story,year,folk); const auto& p=k.purse; k.flux=c.home.ground.flux; const choice::Year *y=&c.story.years.front(), *next=y; for (const auto& q:c.story.years) { if (q.year<=year) y=&q; if (q.year<=year+25) next=&q; }
     k.hands=std::max(1/(1+exp(2.5*(p.skill[int(Skill::Reckon)]-9))),1e-7); int up=-1; for (const auto& q:c.story.choices) if (!q.learnt && q.what.kind==choice::Kind::Rise && q.year<=year) up=q.what.form;
     const auto& g=c.home.ground; const double vo2=g.gravityG*choice::detail::kG*g.radius, waste=up<0 ? 25 : choice::detail::kLift[up].waste; k.liftWork=.5*vo2*waste*p.jouleWork; k.liftKg=1e7*std::clamp(year-choice::upYear(c.story),.2,3.);      // ten thousand tonnes a year can go up (Choice.h); the first way up is new, and they will not gather for more than three years
    
@@ -173,6 +175,13 @@ inline Market market(const Case& c, double year, const std::array<double,kMetals
     // What they build beyond the planet: homes and sheets, of metal brought up or dug from moons, whichever is cheaper to them.
     const double dt=std::max(next->year-y->year,5.); k.buildKg=std::max(next->away-y->away,0.)/dt*2e4*.5+std::max(next->awayW-y->awayW,0.)/dt*1e-3; const double metal=p.has(Stuff::Iron) ? p.kg[int(Stuff::Iron)] : p.has(Stuff::Light) ? p.kg[int(Stuff::Light)] : kMatter[int(Stuff::Iron)].work; k.buildWork=(p.has(Stuff::Iron) || p.has(Stuff::Light)) ? metal*8*.3+k.liftWork : 1e30;
     double least=1e30; for (const auto& b:c.home.bodies) if (!b.giant) least=std::min(least,b.liftJkg); if (least<1e29) k.buildWork=std::min(k.buildWork,kMatter[int(Stuff::Iron)].work*8*k.hands+(5e6+2*least/.6)*p.jouleWork); if (k.buildWork>1e29) k.buildKg=0; return k;
+}
+/// Fields want a people that knows what a current does to a magnet; gathered heat one that has seen a bright bowl or a drop of water burn. Whoever never met that at home does not think of it.
+inline Case caseOf(const choice::Home& home, std::uint64_t seed, double rubble=1, double to=9000) {
+    Case c; c.home=home; c.rubble=rubble; const auto& g=home.ground; metals::World w; w.seed=seed; w.gravityG=g.gravityG; w.radiusM=g.radius; w.ageGyr=g.ageGyr; w.iron=g.iron; w.rust=g.rust; w.heat=g.heat; w.rainMm=g.rainMm; w.warmC=g.warmC; w.seaShare=g.sea; w.oxygenPa=g.airPa*g.oxygenPermille/1000; w.flux=g.flux; w.fuel=std::max(g.tame ? g.fuel : 0.,g.clear*std::min(1.,g.flux)); c.lodes=metals::lode(w); choice::ores(c.home,seed);
+    c.story=choice::live(c.home,-10000,to); c.met.fill(-1e30); const double up=choice::upYear(c.story); if (up>1e8) return c; using phenomena::Turn; const auto tale=phenomena::unfold(c.home,c.story,seed,up+2100);
+    const auto since=[&](Turn t) { for (const auto& m:tale.met) if (m.turn==t) return m.year; return tale.last.known[std::size_t(t)] ? -1e30 : 1e30; }; const double field=since(Turn::Drive), bowl=std::min(since(Turn::Mirror),since(Turn::Drop));
+    for (Act a:{Act::Brake,Act::Throw,Act::Draw,Act::Stir,Act::Pick}) c.met[std::size_t(a)]=field; for (Act a:{Act::Vapour,Act::Steam,Act::Melt}) c.met[std::size_t(a)]=bowl; return c;
 }
 /// All sets on all rocks in one year, and the best. learn: also what they would have to learn for it.
 inline detail::Try best(const Case& c, const Market& k, bool learn, long* tried=nullptr) {
