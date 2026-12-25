@@ -16,6 +16,7 @@
 #include "Ledges.h"
 #include "Noise.h"
 #include "Strata.h"
+#include "Lavas.h"
 #include "Slabs.h"
 #include "Wood.h"
 #include <string>
@@ -90,6 +91,7 @@ public:
         double height=0;                             // metres above the sea; the bed under water; smooth between the measurements
         double water=dry;                            // the level of the sea or the lake here and on its shores, `dry` on land that lies below it behind a dam
         double spacing=30;                           // metres between the measurements; must change smoothly from place to place, or the drawn relief would have a step
+        double over=0;                               // metres over the wide mesh of the same survey: more than 0 on spurs, less in the hollows between; 0 where there is but one
         double mud=0;                                // silt in the water of rivers and creeks, 0..1
         // How the height grows to the east and to the north, metres a metre. A survey that knows it saves four questions; not a number: they are asked.
         double east=std::numeric_limits<double>::quiet_NaN(), north=std::numeric_limits<double>::quiet_NaN();
@@ -152,6 +154,7 @@ public:
     }
     double ledged(Vec direction) const override {
         if (look.earth) { double base, west, share; return Strata::at(direction,base,west,share) ? share : 0; }
+        if (look.measuredRelief && beds) { double share; return Lavas::at(direction,share) ? share : 0; }
         for (const char* word : {"gorges","canyon","buttes","hoodoos"}) if (look.vistas.find(word)!=std::string::npos) return 1;      // lands that are made of beds
         return 0;
     }
@@ -525,11 +528,11 @@ private:
             spread[l]=std::sqrt(std::max(mm-m*m,0.)); h[l]=m+h0;
             // An even slope is no mountain range, however high it climbs: on a measured world only what departs from it counts (a third is the spline's own width).
             broken[l]=look.measuredRelief && !look.earth ? std::sqrt(std::max(mm-m*m-(x*x+y*y)/3,0.)) : spread[l];
-            if (surveyed) {
+            double over=0; if (surveyed) {
                 Survey::Place q;
                 if (measured(n,step,q,x,y,px,c)) {
                     rise[l]=q.height-h[l]-.5*spread[l]; h[l]=q.height;
-                    s.water[l]=static_cast<T>(q.water); s.finer[l]=static_cast<T>(q.spacing); s.mud[l]=static_cast<T>(q.mud);
+                    s.water[l]=static_cast<T>(q.water); s.finer[l]=static_cast<T>(q.spacing); s.mud[l]=static_cast<T>(q.mud); over=q.over;
                 }
             }
             east[std::size_t(l)]=normalize({n.z+1e-9,0,-n.x}); north[std::size_t(l)]=cross(n,east[std::size_t(l)]);
@@ -539,6 +542,9 @@ private:
             s.trees[l]=T(life.x); s.herbs[l]=T(life.y); s.ice[l]=T(life.z); s.pack[l]=T(floating ? packAt(u,v) : life.z);
             s.sand[l]=T(gr.x*(1-life.z)); s.warmth[l]=T(gr.y); s.tone[l]=T(gr.z);
             s.coarse[l]=T(h[l]-base);
+            if (surveyed && look.measuredRelief && !look.earth && beds && step<kNamed && s.finer[l]>0) {        // the lavas of Mars: their level is the zero of the maps
+                double share; if (Lavas::at(n,share)) { s.strat[l]=T(share*ramp(700,350,double(s.finer[l]))); s.bedAt[l]=T(h[l]); s.bedWest[l]=T(over); }
+            }
             if (surveyed && look.earth && step<kNamed) { double at, west, share; if (Strata::at(n,at,west,share)) { s.strat[l]=T(share); s.bedAt[l]=T(h[l]-at); s.bedWest[l]=T(west); } }
         }
         s.before=s.earlier=s.broad=s.slope;
@@ -719,7 +725,7 @@ private:
         const F mt=s.mountain, wild=F(wet)+mt;
         // Lava, dust and rubble run down the measured slopes of Mars in streams narrower than the altimeter could see.
         const F stream=survey && look.measuredRelief && !look.earth && !airless ? pick(s.finer>zero,smooth(.025,.07,s.scarp)*(unit-F(.8)*s.sand)*(unit-s.ice),zero) : zero;
-        const bool streams=any(stream>zero);
+        const bool streams=any(stream>zero), ribs=!look.earth && any(s.strat>zero);
         const bool ranges=any(mt>zero), running=any(wild>F(.15)) || streams, sandy=any(s.dunes>zero) || (look.sandSea>0 && any(s.sand>zero));
         if (k0==0 && !f.nodes) for (int k=sizes;k<sizes+larger;++k) {    // craters between the pixels of the map and the first size, where no spacecraft has measured the ground
             const double l=wave(k);
@@ -731,7 +737,7 @@ private:
         for (int k=k0;k<k1;++k) {
             const double l=wave(k), shown=ramp(1.9,3.6,l/step);
             if (shown<=0) break;
-            const F w=F(shown)*unknown(s,l);
+            const F w=F(shown)*unknown(s,l), chute=ribs ? mix(w,F(shown)*(F(1)-smooth(1.6,3.4,F(l)/most(s.finer,unit))),s.strat) : w;      // a stereo camera tells folds apart that are some points wide, and the chutes of a wall are narrower
             const std::uint32_t id=seed+unsigned(k)*7u;
             const auto& from=f.pushed[std::size_t(k)];
             const Three<F> x=lattice<F>(from,k,P+s.bend);
@@ -768,15 +774,15 @@ private:
                 const F turn=root(dot(s.earlier,s.earlier));
                 F cut=smooth(.012,.32,root(dot(s.slope,s.slope)))*smooth(0,.03+.32*ramp(400,2400,l),turn)*smooth(.15,.45,wild)*F(lerp(.35,1,wet))*(unit-F(.7)*s.ice*(unit-F(.7)*mt))*(unit-F(.8)*s.sand)
                     *mix(unit,F(.25)+F(1.1)*smooth(-.30,.35,nz.v),mt)*(unit-F(.55*ramp(1500,150,l))*mt);
-                if (survey) cut*=pick(s.finer>zero,F(.6)*smooth(-.05,.45,nz.v),unit);      // a measured flank turns too little to break the stripes up: here and there, not a comb
+                if (survey) cut*=pick(s.finer>zero,mix(F(.6)*smooth(-.05,.45,nz.v),F(.8+1.0*ramp(130,300,l))*smooth(-.5,.3,nz.v),look.earth ? zero : s.strat*smooth(.25,.5,s.scarp)),unit);      // a measured flank turns too little to break the stripes up: here and there, not a comb; the walls of Mars are ribs and chutes all over
                 // None in the deep: there the whole of this is skipped where no lane needs it, and a tile's edge would hang on who shares its lanes.
-                cut*=(unit-s.deep)*quiet*(unit-F(.8)*smooth(.7,1.3,root(dot(s.slope,s.slope))));      // the flanks of a gully rest too
+                cut*=(unit-s.deep)*quiet*(unit-(ribs ? F(.8)-F(.55)*s.strat : F(.8))*smooth(.7,1.3,root(dot(s.slope,s.slope))));      // the flanks of a gully rest too
                 F flow(0);
                 if (streams && l<1200) flow=stream*smooth(.02,.06,turn)*smooth(-.55,.35,nz.v)*F(ramp(1200,600,l)*lerp(.018,.030,small))*rest*quiet*w;
                 if (any(cut>zero) || any(flow>zero)) {
                     const Three<F> side=cross(n,s.earlier*(unit/(turn+F(1e-5))));
                     const auto st=stripes(from.c,x,turned(k,side),1.35,id+3u);
-                    const F deep=cut*w*F(.052*(1-.4*ramp(600,3000,l))*light[std::size_t(k)])*s.inland+flow;
+                    const F deep=cut*chute*F(.052*(1-.4*ramp(600,3000,l))*light[std::size_t(k)])*s.inland+flow;
                     add+=deep*F(l)*(st.c-F(.35*ramp(2200,600,l)));     // wide ones do not lower the land between them: a crest, where they end, stood out as a blade
                     s.slope=s.slope-side*(st.s*deep*F(6.8));
                     s.hollow+=cut*st.c*w*F(.16*ramp(12000,300,l));
@@ -787,7 +793,7 @@ private:
                 const double young=look.pressurePa<100 || !look.measuredRelief ? 0 : ramp(200,1200,l);      // ground that was measured smooth is young, as the lava of Tharsis is: few craters
                 if (share>.004) {
                     const auto c=craters(from.c,x,turned(k,n),id+5u,F(share)*unknown(s,l*.3)*mix(unit,F(.06)+F(.94)*smooth(.004,.06,s.fold),F(young))*(unit-F(.75)*s.sand)*(unit-s.ice),l,step);
-                    const F on=(unit-F(.85)*s.laid)*smooth(.95,.45,lean)*(unit-s.deep), high=c.height*F(l)*on;
+                    const F on=(unit-F(.85)*s.laid)*smooth(.95,.45,lean)*(unit-s.deep)*(look.earth ? unit : unit-F(.9)*s.strat*smooth(.22,.45,s.scarp)), high=c.height*F(l)*on;
                     add+=high; s.dug+=high; s.hollow+=c.tone*on; s.laid=most(s.laid,c.laid);
                 }
             }
@@ -827,9 +833,9 @@ private:
     // cut a wall into pillars push it to and fro in the plan, then every bed keeps its height and gives its fall to a wall in its hard upper part and to rubble below.
     // Nothing breaks off: a bed ends at the height where the next begins, whatever its shape, and all that differs from rock to rock is mixed over some metres.
     template<class F> void ledges(State<F>& s,const Frame<F>& f,const Three<F>& P,double step) const {
-        const F unit(1), zero(0), lean=s.scarp, on=s.strat*smooth(.20,.50,lean); if (!any(on>zero)) return;
-        F y=s.bedAt+(s.coarse+s.fine+F(f.base)-s.map), hard(0), joint(0);
-        for (int l=0;l<kLanes;++l) if (on[l]>0) { using T=std::remove_cvref_t<decltype(y.v[0])>; hard[l]=T(Strata::soft(y[l],s.bedWest[l],5,[](int k) { return Strata::kRocks[std::size_t(k)].hard; })); joint[l]=T(Strata::soft(y[l],s.bedWest[l],5,[](int k) { return Strata::kRocks[std::size_t(k)].joint; })); }
+        const F unit(1), zero(0), lean=s.scarp, high=look.earth ? unit : smooth(-150,110,s.bedWest+F(150)*value(f,5,P,seed+1141u)+F(150)*value(f,7,P,seed+1142u)-F(130)*s.hollow), on=s.strat*smooth(.20,.50,lean)*high; if (!any(on>zero)) return;      // on Mars rock stands on the spurs, rubble fills the hollows
+        F y=s.bedAt+(s.coarse+s.fine*F(look.earth ? 1 : .2)+F(f.base)-s.map), hard(0), joint(0);      // gentler walls: a bump that reached the next bed grew into a pillar, so there it rides on the beds
+        for (int l=0;l<kLanes;++l) if (on[l]>0) { using T=std::remove_cvref_t<decltype(y.v[0])>; if (!look.earth) { hard[l]=T(Lavas::hard(double(y[l]))); joint[l]=T(.45); continue; } hard[l]=T(Strata::soft(y[l],s.bedWest[l],5,[](int k) { return Strata::kRocks[std::size_t(k)].hard; })); joint[l]=T(Strata::soft(y[l],s.bedWest[l],5,[](int k) { return Strata::kRocks[std::size_t(k)].joint; })); }
         F aside(0), deep(0);
         for (int k=9;k<sizes;++k) {                  // eighty metres to a hand
             const double l=wave(k), w=ramp(5,9,l/step); if (w<=0 || l<3) break;
@@ -838,16 +844,17 @@ private:
         }
         const F was=y; y+=least(lean,F(2.2))*aside*joint*on*F(-1);
         // Rubble lies over the beds of a slope here and there, so no ledge runs on for ever; a wall is bare.
-        F bare=unit; if (step<20) { const F q=value(f,9,P,seed+1131u)+F(.7)*value(f,11,P,seed+1132u)+F(.4*ramp(2,4,wave(13)/step))*value(f,13,P,seed+1133u); bare=most(smooth(-.22,.30,q),smooth(.9,1.6,lean)); }
+        F bare=unit; if (look.earth && step<20) { const F q=value(f,9,P,seed+1131u)+F(.7)*value(f,11,P,seed+1132u)+F(.4*ramp(2,4,wave(13)/step))*value(f,13,P,seed+1133u); bare=most(smooth(-.22,.30,q),smooth(.9,1.6,lean)); }
+        if (!look.earth) bare=most(smooth(-.75,-.10,value(f,7,P,seed+1131u)+F(.35)*value(f,9,P,seed+1132u)),smooth(.9,1.6,lean));      // in wide patches: small ones cut a bed of tens of metres into cones
         F wall(0), foot(0);
-        for (int q=0;q<3;++q) {
-            const double thick=q==0 ? 17 : q==1 ? 4.3 : .9, shown=ramp(5,9,thick/step); if (shown<=0) break;
+        for (int q=look.earth ? 0 : -2;q<3;++q) {
+            const double thick=q==-2 ? 165 : q<0 ? 52 : q==0 ? 17 : q==1 ? 4.3 : .9, shown=look.earth ? ramp(5,9,thick/step) : ramp(5,22,thick/step); if (shown<=0) break;      // the ledges of Mars hang on gentler slopes: a mesh needs more points for one
             F lift, face, low;
             for (int l=0;l<kLanes;++l) {
                 using T=std::remove_cvref_t<decltype(y.v[0])>; lift[l]=face[l]=low[l]=T(0); if (!(on[l]>0)) continue;
-                const Ledge o=Ledge::of(double(y[l]),thick,q,double(hard[l]),q==0 ? .7 : 1.1,double(lean[l]),step); lift[l]=T(o.lift); face[l]=T(o.face); low[l]=T(o.foot);
+                const Ledge o=Ledge::of(double(y[l]),thick,q,double(hard[l]),q<=0 ? .7 : 1.1,double(lean[l]),look.earth ? step : 1.7*step); lift[l]=T(o.lift); face[l]=T(o.face); low[l]=T(o.foot);
             }
-            const F w=F(shown*(q==0 ? .85 : q==1 ? .75 : .6))*on*bare*(q==0 ? unit : unit-F(q==1 ? .35 : .5)*wall); y+=lift*w; wall=most(wall,face*w); foot=most(foot,low*w);
+            const F w=F(shown*(q<=0 ? .85 : q==1 ? .75 : .6))*on*bare*(q<=0 ? unit : unit-F(q==1 ? .35 : .5)*wall); y+=lift*w; wall=most(wall,face*w); foot=most(foot,low*w);
         }
         s.fine+=y-was; s.bedRock=most(s.bedRock,wall*F(.95)); s.hollow+=(deep*joint*F(.8)-foot*F(.30))*on; s.keep=s.keep*(unit-on*wall);
     }
@@ -1277,7 +1284,14 @@ private:
             col=mix(seen,mix(seen,col*(luma(seen)/most(luma(col),Real(.01))),Real(.3*near))*clamp(k,Real(.45),Real(1.7)),Real(lerp(.12,.8,near)));
         }
         Real grass(0), named(0), talus(0);
-        if (any(s.strat>zero)) {                    // rocks known by name have their own colours, their rubble that of what stands over it
+        if (look.measuredRelief && !look.earth && any(s.strat>zero)) for (int l=0;l<kLanes;++l) if (s.strat[l]>0) {       // lavas of Mars: bare rock is darker than the dust on it, flow by flow
+            const double lean=std::sqrt(std::max(1/((1-double(steep[l]))*(1-double(steep[l])))-1,0.)), y=double(s.bedAt[l])+double(h[l])-double(s.map[l]), on=double(s.strat[l])*ramp(kNamed,500,step), up=ramp(-150,110,double(s.bedWest[l])+130*double(mid[l])+90*double(fine[l])-130*double(s.hollow[l]));
+            double tone=0; for (int q=0;q<5;++q) { const double thick=q==0 ? 165 : q==1 ? 52 : q==2 ? 17 : q==3 ? 4.3 : .9, w=ramp(1.2,3,thick/(step*std::max(lean,.3))); if (w<=0) break; tone+=w*Lavas::tone(y,thick,q); }
+            const double rock=on*up*ramp(.35,.85,lean), k0=(1+(.45+.5*rock)*tone*on*ramp(.25,.5,lean)*up)*(1-.38*rock)*(1+rock*(.22*double(mid[l])+.28*double(fine[l])+.2*double(finest[l]))), q=double(col.x[l])*.3+double(col.y[l])*.59+double(col.z[l])*.11, grey=.30*rock;
+            col.x[l]=float((double(col.x[l])*(1-grey)+q*1.18*grey)*k0); col.y[l]=float((double(col.y[l])*(1-grey)+q*.96*grey)*k0); col.z[l]=float((double(col.z[l])*(1-grey)+q*.82*grey)*k0);
+            const double shed=on*(1-up)*ramp(.3,.5,lean)*ramp(-.2,.4,double(mid[l])+.5*double(fine[l])); rocky[l]=float(std::max({double(rocky[l])*(1-.6*on*(1-up)),rock,.5*shed})); sandy[l]=float(double(sandy[l])*(1-rock));
+        }
+        else if (any(s.strat>zero)) {                    // rocks known by name have their own colours, their rubble that of what stands over it
             const double slack=std::max(1.2,step*.5); const Real on=s.strat*Real(ramp(kNamed,500,step));
             for (int l=0;l<kLanes;++l) if (on[l]>0) {
                 const double lean=std::sqrt(std::max(1/((1-double(steep[l]))*(1-double(steep[l])))-1,0.)), y=double(s.bedAt[l])+double(h[l])-double(s.map[l]), t=s.bedWest[l], loose=1-ramp(.45,1.0,lean), over=y+loose*(9+14*mid[l]);

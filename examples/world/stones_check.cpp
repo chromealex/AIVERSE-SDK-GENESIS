@@ -88,9 +88,10 @@ static Incoming* packed(const std::string& relief, const std::intptr_t* p) {
 
 /// Measured heights for tiles that world_lacks() names (HEIGHTS): what ground-worker.js does on the page.
 struct Fetch {
-    std::filesystem::path store; int body=-1;
+    std::filesystem::path store, lola; int body=-1;          // lola: of the Moon and Mars, whole files
     bool open(int b, const char* folder) {
         store=folder; body=b; std::filesystem::create_directories(store); const std::filesystem::path from="examples/atlas/heights";
+        if (std::filesystem::exists(lola)) { const auto list=file(lola/"heights.json"); return world_moon(b,list.data(),int(list.size())); }
         const auto json=file(from/"heights.json"), dry=file(from/"dry.bin"), geoid=inflated(file(from/"geoid.bin")), wet=file(from/"lakes.bin"); if (dry.size()<4 || wet.size()<4) return false;
         const auto names=[](const std::string& f) { std::uint32_t n; std::memcpy(&n,f.data(),4); return int(n)*2; }; const int n=names(dry), m=names(wet); const auto blocks=inflated(dry.substr(std::size_t(4+n))), ponds=inflated(wet.substr(std::size_t(4+m)));
         return world_heights(b,json.data(),int(json.size()),bytes(dry)+4,n,bytes(blocks),int(blocks.size()),bytes(geoid),int(geoid.size())) && world_lakes(b,bytes(wet)+4,m,bytes(ponds),int(ponds.size()));
@@ -104,6 +105,7 @@ struct Fetch {
               list.close(); if (!first && std::system(("curl -Z --parallel-max 24 -K "+(store/"list").string()).c_str())) std::fprintf(stderr,"some heights did not come\n"); }
             for (const auto& n:all) {
                 int z=0, x=0, y=0;
+                if (char own[64]="heights.bin"; std::sscanf(n.c_str(),"lola/%d/%d/%d/%63s",&z,&x,&y,own)>=3) { std::ifstream f(lola/own,std::ios::binary); f.seekg(x); std::string raw(std::size_t(y),'\0'); f.read(raw.data(),y); raw=inflated(raw); world_moon_piece(body,z,bytes(raw),int(raw.size())); continue; }
                 if (std::sscanf(n.c_str(),"terrarium/%d/%d/%d",&z,&x,&y)==3) {
                     const auto png=file(kept(n)); std::string by=file(kept(n)+=".h"); const std::string key="x-amz-meta-x-imagery-sources: "; const auto a=by.find(key); by=a==std::string::npos ? "" : by.substr(a+key.size(),by.find('\r',a)-a-key.size());
                     int w=0, h=0, c=0; auto* d=stbi_load_from_memory(bytes(png),int(png.size()),&w,&h,&c,3); if (d && w==256 && h==256) world_terrain(body,z,x,y,d,196608,by.c_str()); stbi_image_free(d);
@@ -155,7 +157,7 @@ int aiverseMain(int argc, char** argv) {
         at=world_open(json.data(),int(json.size()),w,w/2,packed(relief,p));
     }
     if (at<0) { std::fprintf(stderr,"no such body\n"); return 1; }
-    Fetch fetch; if (const char* e=std::getenv("HEIGHTS")) if (!fetch.open(at,e)) { std::fprintf(stderr,"heights: the lists do not open\n"); return 1; }
+    Fetch fetch; fetch.lola="examples/solar/"+body.filename().string()+"/heights"; if (const char* e=std::getenv("HEIGHTS")) if (!fetch.open(at,e)) { std::fprintf(stderr,"heights: the lists do not open\n"); return 1; }
     pl::Season season; bool inYear=false, onMars=body.filename()=="mars"; const char* yearly=std::getenv("YEAR");
     if (yearly) {
         const double ls=std::atof(yearly); pl::YearOf y; double q[5]; const char* own=std::getenv("YEAR_OF");
