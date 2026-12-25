@@ -642,6 +642,7 @@ void main() {
         mutable std::vector<float> balls;       // round every four by four quads: middle and reach, for rays; made when first asked for
         bool ready=false, stale=false;      // stale: shown until the same tile comes anew
         double due=-1, later=-1;            // the new one is not to be seen before; the one after that
+        std::uint32_t since=0;  // the last print pressed into it (Ground::prints)
         std::uint32_t made=0;   // how many times its mesh has been built
         std::uint32_t shown=0; int parts=0; float fade=0; double end=1e30, raised=0, put=0;      // the picture it was last drawn in, which quarters of it, how much of Knot::was it had then, and how much higher it was put, and when: for drawn()
         int had=0; float faded=0; double lifted=0; bool moved=false, dirty=false;      // of the picture before that: the quarters of it, fade and raised; Knot::was is not zero; the card does not know it yet
@@ -1074,7 +1075,7 @@ void main() {
     }
     /// The tile in full takes the place of its draft. What it leaves is let go at the next chance: there is no device at hand here.
     void swap(Node& n) {
-        auto full=std::move(n.next); full->asked=n.asked; full->stale=n.stale; full->born=n.born; full->seen=n.seen; full->opened=n.opened; full->made=n.made+1; full->shown=n.shown; full->parts=n.parts; full->end=n.end; full->split=n.split; full->due=n.later;
+        auto full=std::move(n.next); full->asked=n.asked; full->stale=n.stale; full->born=n.born; full->seen=n.seen; full->opened=n.opened; full->made=n.made+1; full->shown=n.shown; full->parts=n.parts; full->end=n.end; full->split=n.split; full->due=n.later; full->since=n.since;
         // Both have the same knots: the new one starts where the draft stood.
         if (n.shown && !n.folded && n.shown==before_) {
             for (int i=0;i<(kMesh+1)*(kMesh+1);++i) {
@@ -1171,8 +1172,11 @@ void main() {
     /// after: seconds until it is to be seen, all of it at once; below zero: each tile as it comes.
     void renewRound(int body, Vec dir, double R, double metres, double coarsest, double after=-1) {
         if (after>=0) dues_.push_back({now+after,true});
-        for (auto& [k,n]:nodes) if (k.body==body && n.ready && k.level>0) if (const planet::Tile t{k.face,k.level,k.x,k.y}; t.side(R)/kGrid<=coarsest && planet::length(t.at(.5,.5)-dir)*R<metres+t.side(R)*.8) { n.stale=true; n.asked=-1; (n.next && n.due>now ? n.later : n.due)=after<0 ? -1 : now+after; }
+        for (auto& [k,n]:nodes) if (k.body==body && n.ready && k.level>0) if (const planet::Tile t{k.face,k.level,k.x,k.y}; t.side(R)/kGrid<=coarsest && planet::length(t.at(.5,.5)-dir)*R<metres+t.side(R)*.8) { n.stale=true; n.asked=-1; n.since=prints; (n.next && n.due>now ? n.later : n.due)=after<0 ? -1 : now+after; }
     }
+    std::uint32_t prints=0;     // heavy prints pressed and taken away so far, every worker counts them too
+    /// A sheet made before the last print here was pressed: whoever took it for the new one would never see that print.
+    bool old(const Key& k, std::uint32_t knows) const { const auto n=nodes.find(k); return n!=nodes.end() && n->second.ready && n->second.stale && n->second.since>knows; }
     /// Tiles that show one change of the ground come together, or it would gape between them; who is late by a third of a second is not waited for.
     bool comes(const Node& n) const { if (n.due<0) return true; if (now<n.due) return false; for (const auto& d:dues_) if (d.at==n.due) return !d.waits || now>d.at+.33; return true; }
     void gather() {
