@@ -68,14 +68,17 @@ inline std::string named(const std::vector<const char*>& nouns, int where, std::
     std::string one; for (int list:{where,10}) { const auto& e=epithets(list); for (std::size_t i=0;i<e.size();++i) for (const char* w:nouns) { one=std::string(w)+kGap+e[(i+std::size_t(seed%997))%e.size()]; if (taken.insert(one).second) return one; } } return one;
 }
 /// Why it is so, from the numbers that made it.
+inline constexpr const char* kGut="Траву и листья для него переваривают микробы в желудке: от них {1} % его пищи.";
 inline const char* reason(const B::Species& s, const B::Input& in) {
     using W=B::Way; const double g=double(in.planet.env.gravity_mg)/1000; const bool cold=s.warm.hi<15, dry=s.cover.hi<.5;
-    if (s.gift && s.way!=W::folk && (s.kin!=B::Kin::none || s.genome.seed%5<3)) switch (s.gift) {      // what it has from the first forebear of all here (Strange.h)
-        case 1: return "Дышит трубами на спине: у каждого ребра свой вход для воздуха. Когда идёт стадо, трубы гудят, и по голосу узнают своих.";
+    if (s.gift && s.way!=W::folk && (s.gift==3 || s.gift>5 || s.kin!=B::Kin::none || s.genome.seed%5<3)) switch (s.gift) {      // what it has from the first forebear of all here (Strange.h)
+        case 1: return "Дышит трубами на спине: воздух идёт насквозь, и дышать легче. Это бережёт ему {1} % сил.";
         case 2: return "Вокруг рта растут мягкие щупальца. Ими он пробует почву и корм на вкус, ощупывает дорогу и здоровается с сородичами.";
-        case 3: return "Листья на спине питаются светом, поэтому он ест меньше соседей.";
+        case 3: return "Листья на спине дают ему {1} % пищи: тело маленькое и холоднокровное, поэтому расходует мало.";
         case 4: return "Вдоль боков тянутся ряды маленьких глаз: они замечают движение со всех сторон. Главные глаза на голове нужны, чтобы рассмотреть.";
         case 5: return "Под горлом у него пузырь с тонкой яркой кожей. Этим пузырём он говорит: гудит низко, и слышно далеко.";
+        case 6: return "В коже живут водоросли, и он целыми днями лежит на свету. Свет даёт ему {1} % пищи, а водорослям достаются дом и вода.";
+        case 7: return "В мокрой шерсти живут водоросли. Света им хватает лишь на {1} % его пищи, зато зелёного зверя труднее заметить в лесу.";
         default: break; }
     switch (s.kin) {
         case B::Kin::tyrant: return "Похож на хищных динозавров Земли, но не родня им: крупная добыча и две быстрые ноги дают похожее тело.";
@@ -113,9 +116,14 @@ inline const char* reason(const B::Species& s, const B::Input& in) {
         case W::small: return cold ? "Мелкий зверь холодных земель: кормится тем, что не достают большие." : dry ? "Мелкий зверь сухих земель: ему хватает и редкого корма." : "Мелкий зверь: кормится тем, что не достают большие.";
         default: break;
     }
+    if (s.way==W::herd && !s.hunts && s.genome.seed%3==0) return kGut;
     if (cold) return "Живёт в холоде: короткие уши, шея и хвост берегут тепло."; if (dry) return "Живёт на сухих землях. Корма мало, поэтому стадо всё время в пути.";
     if (g>1.7) return "Тяжесть велика, поэтому тело низкое, а ноги толстые."; if (g<.7) return "Тяжесть мала, поэтому ноги длинные и тонкие."; if (in.starK>6400) return "Светлая спина отражает жёсткий свет горячей звезды."; return "Пасётся стадами там, где больше корма.";
 }
+/// The line with its number: what light, breath or microbes bring him, in per cent of all he spends (src/Bargain.h).
+inline std::string told(std::string line, const B::Species& s) {
+    const auto at=line.find("{1}"); if (at==std::string::npos) return line; namespace A=aiverse::genesis::bargain; const auto& c=s.genome; const double part=100*(line!=kGut ? s.fed : A::gut({s.massKg,c.cover==C::Cover::fur || c.cover==C::Cover::feathers || s.massKg>60}));
+    char n[16]; if (part>=1) std::snprintf(n,sizeof n,"%.0f",part); else { std::snprintf(n,sizeof n,"%.1f",std::max(part,.1)); if (char* dot=std::strchr(n,'.')) *dot=','; } return line.replace(at,3,n); }
 
 struct List { B::Input in; std::vector<B::Species> kinds; std::vector<C::Body> bodies; std::string text; };
 
@@ -134,7 +142,7 @@ inline std::string table(const std::string& id, List& l, int most=14, const std:
     l.kinds=kinds(l.in,most); l.bodies.clear(); std::string grounds, kinds; std::set<std::string> taken; const auto num=[](double v) { char t[32]; std::snprintf(t,sizeof t,"%.5g",v); return std::string(t); }; const auto file=[&](int i) { return "gen:"+id+":"+std::to_string(i); };
     for (int i=0;i<int(l.kinds.size());++i) { auto& s=l.kinds[std::size_t(i)]; if (s.realm<0) { const auto body=C::make(s.genome,false); s.length=body.length; s.tall=body.tall; } else C::measure(s.genome,s.length,s.tall);      // hundreds of them: their size without a skin
         const bool cold=s.warm.hi<15;
-        if (s.name.empty()) { if (s.realm>=0) s.name=named(names(s),s.woods ? 6 : s.top>0 ? 7 : s.zone*2+s.dry,s.genome.seed,taken); else for (const char* w:names(s)) { s.name=w; if (taken.insert(w).second) break; } if (s.line.empty()) s.line=reason(s,l.in); } const std::string ground="gen-"+id+"-"+std::to_string(i);
+        if (s.name.empty()) { if (s.realm>=0) s.name=named(names(s),s.woods ? 6 : s.top>0 ? 7 : s.zone*2+s.dry,s.genome.seed,taken); else for (const char* w:names(s)) { s.name=w; if (taken.insert(w).second) break; } if (s.line.empty()) s.line=told(reason(s,l.in),s); } const std::string ground="gen-"+id+"-"+std::to_string(i);
         if (only && std::find(only->begin(),only->end(),i)==only->end()) continue;
         grounds+=(grounds.empty() ? "" : ",")+std::string("\"")+ground+"\":{\"trees\":["+num(s.trees.lo)+","+(s.realm>=0 || s.way>=B::Way::folk || s.trees.hi==1 || !l.in.cast.empty() ? num(s.trees.hi) : s.top>0 ? "1" : s.way==B::Way::giant ? "0.8" : s.massKg>1500 ? "0.88" : "0.97")+"],"+(s.sand.hi<1 ? "\"sand\":["+num(s.sand.lo)+","+num(s.sand.hi)+"]," : "")+"\"ice\":[0,"+(s.snow ? "1" : cold ? "0.85" : "0.25")+"],\"grass\":["+num(s.cover.lo)+","+num(s.cover.hi)+"],\"warm\":["+num(s.warm.lo)+","+num(s.warm.hi)+"],\"high\":["+(l.in.planet.env.ocean_permille>20 ? "-500" : "-12000")+",6000]}";
         kinds+=(kinds.empty() ? "{" : ",{")+std::string("\"file\":\"")+file(i)+"\",\"made\":true,\"name\":\""+s.name+"\",\"line\":\""+s.line+"\",\"ground\":\""+ground+"\",\"herd\":["+std::to_string(s.least)+","+std::to_string(s.most)+"],\"share\":"+num(s.share)+",\"speed\":"+num(s.genome.speed)+",\"length\":"+num(s.length)+",\"tall\":"+num(s.tall)+",\"massKg\":"+num(s.massKg)+",\"rank\":"+std::to_string(rank(s));
