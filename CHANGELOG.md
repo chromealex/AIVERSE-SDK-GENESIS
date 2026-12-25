@@ -6,12 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
-<<<<<<< ours
-<<<<<<< HEAD
-||||||| base
-=======
 - Earth check of the model that finds buildings: ten real places, known houses and found ones side by side, and what physics is still missing ([docs/earth-houses.md](docs/earth-houses.md)).
->>>>>>> theirs
 - Devices out of mechanics alone (`src/Devise.h`, [docs/devise.md](docs/devise.md)): no tool or machine is listed. Two bodies can slide on one another only by a turn, a shift or a screw, and force goes over through a stiff body, a line, rolling, a liquid or a mass set going; a people tries rows of these against its needs, and what is in daily use makes the next finds cheap. `devise::numbers()` gives what they can do in a year to those who build, dig and carry.
 - Tools, clothes and carriage out of phenomena, stuffs and bodies, with no list of things. A tool is an edge of some stuff and a way of working with it, a dress a stuff and a way of laying it, a carrier what holds the load up, what pushes it, where the force comes from and what it goes along; all that fit are weighed by the work of one for a year. The Earth goes from the back to the sail, the cart, the road, the rail, the airship and the wing, some of them centuries off; Lethe hauls by a running thread and never has iron tools (`src/Goods.h`, `src/Carriage.h`, docs/goods.md).
 - Nations: their houses and towns are drawn, each people in its own way, from huts and forest villages to a city over all the dry land. Walls grow out of the ground without a visible edge. See docs/folk-houses.md.
@@ -19,10 +14,6 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 - Shelter: a people comes to its houses by itself. Walls, covers, posts, holes and storeys are tried one or two at a time against weight, weather, labour and use; storeys and streets follow from the price of land; no house where none pays (`src/Shelter.h`, docs/shelter.md). Handed to a scene as parts; nothing is drawn in the viewer yet.
 - Peoples dig ([docs/digging.md](docs/digging.md)): `src/Dig.h` tells what the ground bears and what a cubic metre of it costs a body with its tools, with water, spoil and the warmth of the depth. In the scene a settlement has pits with benches, a ramp and a heap that balance with its walls (`examples/world/Diggings.h`, cut into the ground by `examples/planet/Delve.h`), a crew that digs and bears baskets, and, as a trial of the look, houses round a sunken court.
 - Buildings take root (`examples/world/Footing.h`): a ragged bank of the ground's own stuff at every wall, lumps, shards and stones at its foot, trodden ground at the doors; one call for any building on any ground.
-||||||| merged common ancestors
-<<<<<<<<< Temporary merge branch 1
-=======
->>>>>>> f3ac6bb20e55175d8aeaee8cf7727a699ac39657
 - Engines out of phenomena, not only chemical ones: force from somewhere, a push and something thrown back are put together, and pace and pull follow from energy and momentum. The Earth comes to a rocket on hydrogen and oxygen (4470 m/s) and to a drive of charged gas (30 km/s, 0.70) by itself; Lethe, without magnets, never drives plasma across one (`src/Thrust.h`, docs/engines.md). Ships do not read it yet.
 - Phenomena: technology out of what nature does, with no list of machines. A people meets phenomena where it lives, and a device is a chain found by search from the sun, wind, water or fuel to what is wanted; electricity is one of nine forms that can lead force to a town. The Earth comes to a current from magnets by itself. Vihor, Aera and Lethe, under clearer skies, gather their sun with bowls or drops of water and lead it to town as light or as hot gas; over 164 made-up planets a current leads only where clouds cover three fifths of the sky or more (`src/Phenomena.h`, docs/phenomena.md). `phenomena::with()` lets `Choice.h` live by these chains, with a pace set on the Earth (orbit in 1945). In `Choice.h` ways to force that live off one river, wind or land now share it (`Source::stock`), and what only warms or lights cannot stand in for what turns (`Source::serves`).
 - Metal from small bodies in the count of `Choice.h`: `home.quarry=skymetal::quarry(home,seed)`. The nearest rocks go first and the metal gets dearer, until hardly any is worth the way. It hardly moves the years of homes, ships and the swarm: those take their mass from moons.
@@ -40,27 +31,13 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 - World viewer: no grid of bright dots along the soft edge of a long shadow.
 - World viewer: no steps and no cracks in the ground near by ([docs/world-viewer.md](docs/world-viewer.md#земля-без-ступеней-и-щелей)). Tiles made from different heights stood side by side as plates with upright walls and a light slit under them. Now their edges are closed whatever they were made from (`Ground::weld()`, checked by `world_ground`), and a worker that has not got the lists of heights and lakes asks for them again instead of making other ground than the rest.
 - World viewer: animals that stand close together no longer tremble. One whose turn was shut by a neighbour turned to and fro in every picture and set out again and again without getting anywhere; now it takes the other way round and keeps to it, or lets the neighbour go first. Two at play that caught one another swapped parts in every picture and never came to an end (`Habits.h`, checked by `world_fauna`).
-<<<<<<< HEAD
 - World viewer: the pyramids of Giza with the Sphinx, temples and tombs, and some 80 km of the Great Wall at Badaling, Mutianyu and Jiankou ([docs/stoneworks.md](docs/stoneworks.md)). Every stone is counted from numbers for its tile of the ground, no models and no textures: the 203 courses of the Great Pyramid as measured, a wall with steps, merlons and towers along the line of the open map. The ground is laid to them, with drifted sand, scree and fallen blocks at the pyramids and a footing down the slope, grass and bushes at the wall. The camera walks on both. The list of places has them as «Древние постройки».
-||||||| merged common ancestors
-||||||||| merged common ancestors
-<<<<<<<<<<< Temporary merge branch 1
 - World viewer: the camera no longer looks into the hollow of a mountain. Beside a wall only the height over the plain counted, so fifty metres up the near plane stood ten metres off and cut the wall of a table mountain open; now the nearest ground in any direction counts (`Ground::beside()`). Drawn against a steep slope by hand the eye stays before it, slides along it and is up in some tenths of a second (`Course::climb()`). Checked by `world_course` (table mountains of 15 to 900 m) and `world_ground`.
 - World viewer: along a flat look the macro lens melts less of the foreground. The sharp band follows the ground, the foot of the picture is melted by less than half; from above nothing changes (`MacroLens::slant()`, `world_macro_lens`).
-||||||||||| 006e7ca76
-===========
-=========
-=======
->>>>>>> f3ac6bb20e55175d8aeaee8cf7727a699ac39657
 - World viewer: from orbit the same way in and out again ends where it began. While the wheel was still turning, the overview drew the planet to its own distance as well, and one came out a tenth to a quarter farther off; now it waits until the hand is still (`world_course`).
-<<<<<<< HEAD
 - World viewer: where a card is behind and the picture gets smaller, the maps of shadows, the needles close by and the relief of the ground now get as much simpler ([docs/world-viewer.md](docs/world-viewer.md#слабая-видеокарта)). In the woods the shadows alone were half of a picture and kept their full size, so fewer pixels hardly helped there. A picture in full is drawn as before. `view.thrift(3)`, the ground without materials, is gone: it turned snow brown.
-||||||| merged common ancestors
->>>>>>>>> Temporary merge branch 2
-=======
 - Star destroyer: the way out turns to the ship and ends with the whole of it in view from its lit side; it used to leave the visitor under the hull with the face to the empty sky. One stands a step farther from the board of the lift, and the page keeps its buttons and hints off the board.
 - World viewer: the edge of the surf has no sharp lines ([docs/sea.md](docs/sea.md)). Clear water comes first, then single bubbles, then foam; the wet sand dries in patches. With the eye a few centimetres over the beach the wet sand no longer ends in an arc in front of it (`softSwash_()`, `kLow` in `Sea.h`).
->>>>>>> f3ac6bb20e55175d8aeaee8cf7727a699ac39657
 - The site moves to https://nemi.space/, a repository of its own. The old address hands the journal, the systems people put together and their settings over to the new one, once, and opens the same place there (`examples/site/carry/`, `site.py --leave`). A publication keeps the `CNAME` file.
 - Site: whoever comes to the star destroyer while its near side is dark finds it by day; the true light comes back on leaving.
 - World viewer: the fibres of the ice clouds are drawn only from below, for which they were made; from above the clouds cost what they did before.
@@ -70,14 +47,6 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 - World viewer: the shadow in a crater is the same from every height ([docs/world-viewer.md](docs/world-viewer.md#тени-холмов-и-кратеров)). Over 150 km, and on a phone over 25 km, there were no shadows of hills at all, so the floor of a crater was lit from 310 km and black from 130; lower down a rim outside the picture threw none, which left straight cuts and light where there is none. Now ground beside the picture throws its shadow into it too, bodies without an air have shadows from any height, and the half shadow of a far rim is as wide as its star makes it. `world_shadow` holds the light at six places against the relief itself, from eight heights. Walls of fresh craters on imagined worlds have chutes and rubble instead of looking like clay.
 - Site: the bead of the height slider taken by its edge stays under the finger; the camera used to leap by as much as the finger was off its middle.
 - Taste: every people cares for beauty as much as its way of life asks (one mind in many bodies not at all), likes what its own eyes, hands and craft make it like, and pays for ornament out of what it has to spare; towns and generations part into styles, with reasons in words (`src/Taste.h`, [docs/taste.md](docs/taste.md)). Nothing in the scene uses it yet.
-<<<<<<< HEAD
-||||||| merged common ancestors
-||||||||| merged common ancestors
->>>>>>>>>>> Temporary merge branch 2
-=========
->>>>>>>>> Temporary merge branch 2
-=======
->>>>>>> f3ac6bb20e55175d8aeaee8cf7727a699ac39657
 - World viewer: the glossy leaf of a creature of Nox has veins (`Hide.h`).
 - The film about the Universe on a phone: Saturn is made ready in time. Uranus and Neptune took most of the minute before it, the film stood with «Загружаю данные…» and in the end could leave all three out; now a phone looks at the clouds of these two once and paints faster where it can (`FEWER` in `universe.js`, `Tempo::ample()`). In the clouds the picture of them is new at least every fourth frame, softer, where it was every sixteenth (`Giant::cut()`); the squares they need are painted before the face of the planet. And an iPhone that makes too few pictures draws fewer points: Safari calls no frame while its card is busy, so the wait was never seen (`Tempo.h`, `world_tempo`, also for the 30 Hz of its battery saver). The clouds of Uranus and Neptune are drawn by the program Saturn's have made already (`VolumePass::like()`), so the film no longer stands still at each of them, and the near ground of the planets draws for the first time under the words before the film, not before Mars.
 - The film about the Universe comes down to the triceratops in one flight ([docs/cosmos.md](docs/cosmos.md)): the Earth of the film melts into that of the scene while both are seen as a whole disc, in the same place, as large and under the same Sun (`beheld()` in `cosmos.js`), and from there the camera neither stops nor leaps, down to the herd and back up. Before, a blue Earth under clouds changed into a brown one without them 1300 km over the ground. On an upright screen planets no longer leap at such a change, for Mars, Mercury and Venus as well.
