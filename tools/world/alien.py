@@ -166,6 +166,7 @@ def main():
                         raise SystemExit(f"{q['id']}: {n['climate']}, {n['sea']}: no open ocean there")
                     n.update(dayHours=d["day"], tiltDeg=d["tilt"], locked=False)
                     n["make"]["env"][10:12] = d["tilt"] * 10, d["day"]
+                    n["stage"] = "none"      # what the model would let live in water is not there: this liquid is the life itself
                     o["bright"], o["tides"] = d["bright"], True
                 if "cover" in q:
                     if n["climate"] != "temperate" or n["sea"] != "water":
