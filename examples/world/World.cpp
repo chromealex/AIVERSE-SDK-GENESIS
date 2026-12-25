@@ -954,7 +954,7 @@ public:
         co_yield 0;
         // No wild tree stands in a house or on a road, and those of the streets come from the map. One more, for 0 is no town at all.
         if (forest) { forest->felled=[] { pageFelled(); }; forest->bare=[](const std::string& tree) { pageCrown(tree.c_str()); }; }
-        if (cities && forest) forest->town({[this] { return cities->changes+1+(eruptions ? eruptions->changes*104729 : 0)+settledChanges()*7919; },[this](int body, Vec d) { return (body==cities->body() && cities->taken(d)) || settlers.paved(body,d)!=Paving::Wild; },
+        if (cities && forest) forest->town({[this] { return cities->changes+1+(eruptions ? eruptions->changes*104729 : 0)+settledChanges()*7919; },[this](int body, Vec d) { return (body==cities->body() && cities->taken(d)) || settlers.paved(body,d)!=Paving::Wild || (settlers.abodes && settlers.abodes->felled(body,d)); },
             [this](int body, Vec d, double m, const std::function<void(const ForestTown::Tree&)>& f) { if (body==cities->body()) cities->trees(d,m,[&](const town::Tree& t) { f({t.at,t.age,int(t.kind)}); }); },
             [this](int body, Vec d) { return eruptions && eruptions->covers(body,d); },cities->lamps});
         if (!belt.init(d)) pageFail(belt.error().c_str());
@@ -1166,6 +1166,8 @@ public:
     unsigned settledChanges() const { return settlers.changes*31+(settlers.abodes ? settlers.abodes->changes : 0); }
     /// The workers have dug there or filled it in: the ground, its stones and its grass are asked for again.
     void delved(int body, const planet::Work& w) { const double R=space.bodies[std::size_t(body)].radius, far=std::max(w.along,w.across)*1.35+10; ground.renewRound(body,w.at,R,far,far*.5); if (stones) stones->again(body,w.at,R,far); if (grass) grass->again(body,w.at,R,far); if (forest) forest->again(body,nullptr); }
+    /// The mass the camera needs a form for first; -1 when none is wanted.
+    int settleWants() { return settlers.abodes && settlers.body()>=0 ? settlers.abodes->wanted(views[std::size_t(settlers.body())].frame.eye) : -1; }
     bool settle(int body, const std::uint8_t* bytes, std::size_t size) {
         dirty=true; const auto turned=[this] { for (const auto& w:settlers.town().works) if (settlers.body()>=0) delved(settlers.body(),w); }; if (!size) { turned(); settlers.clear(); townsmen_.fill(-1); return true; } Township t; if (body<0 || body>=int(space.bodies.size()) || !t.unpack(bytes,size)) return false;
         if (!settlers.abodes) {      // roads and yards lie on the bare ground, so their layer stands right after the cities; carriers and smoke come after what stands
@@ -3688,10 +3690,13 @@ EMSCRIPTEN_KEEPALIVE int world_animals(int body, const char* table, const char* 
 EMSCRIPTEN_KEEPALIVE void world_animal(int body, int kind, int beast) { app->animal(body,kind,beast); }
 /// A settlement for a body, bytes of Township::packed() as the worker made them; no bytes: it is taken away. 0: not such bytes. Who lives there is asked for with townsman().
 EMSCRIPTEN_KEEPALIVE int world_settle(int body, const std::uint8_t* bytes, int size) { return app->settle(body,bytes,std::size_t(size)); }
+/// The form of its houses a worker should grow next (Abodes::wanted), and one that is grown, bytes of Grown::packed(); no bytes: it did not come, it may be asked for again.
+EMSCRIPTEN_KEEPALIVE int world_settle_wants() { return app->settleWants(); }
+EMSCRIPTEN_KEEPALIVE int world_settle_form(int mass, const std::uint8_t* bytes, int size) { if (size<=0) { if (auto* a=app->settlers.abodes) a->refuse(mass); return 0; } auto g=std::make_unique<abode::Grown>(); if (!app->settlers.abodes || !g->unpack(bytes,std::size_t(size)) || !app->settlers.abodes->give(mass,std::move(g))) return 0; app->dirty=true; return 1; }
 EMSCRIPTEN_KEEPALIVE void world_townsman(int who, int beast) { app->townsman(who,beast); }
-/// {residents, of them outside and near the camera, carriers, share of the houses that stand ready, latitude, longitude, radius, triangles of houses, of carriers, how many of the kinds of those who live there have their bodies here}
+/// {residents, of them outside and near the camera, carriers, share of the houses that stand ready, latitude, longitude, radius, triangles of houses, of carriers, how many of the kinds of those who live there have their bodies here, draws a frame for the houses, bytes of them on the card}
 EMSCRIPTEN_KEEPALIVE const double* world_settled() {
-    static double s[10]; std::fill(s,s+10,0.); const auto& t=app->settlers; if (t.body()<0) return s; const auto up=t.over(0,0); s[0]=double(t.life().all().size()); s[1]=double(t.life().open().size()); s[2]=double(t.haul().all().size()); s[3]=t.abodes->ready(); s[4]=planet::latitude(up); s[5]=planet::longitude(up); s[6]=t.town().homes.radius; s[7]=double(t.abodes->triangles()); s[8]=t.bustle ? double(t.bustle->triangles()) : 0; for (int i=0;i<Township::kWho;++i) s[9]+=t.town().kinds[std::size_t(i)]<0 || app->townsman(i); return s;
+    static double s[12]; std::fill(s,s+12,0.); const auto& t=app->settlers; if (t.body()<0) return s; const auto up=t.over(0,0); s[0]=t.life().all().empty() ? t.town().homes.population : double(t.life().all().size()); s[1]=double(t.life().open().size()); s[2]=double(t.haul().all().size()); s[3]=t.abodes->ready(); s[4]=planet::latitude(up); s[5]=planet::longitude(up); s[6]=t.town().homes.radius; s[7]=double(t.abodes->triangles()); s[10]=double(t.abodes->calls()); s[11]=double(t.abodes->bytes()); s[8]=t.bustle ? double(t.bustle->triangles()) : 0; for (int i=0;i<Township::kWho;++i) s[9]+=t.town().kinds[std::size_t(i)]<0 || app->townsman(i); return s;
 }
 /// What the walls of its houses are made of: names of examples/world/materials, one a line; the pictures of each go to world_settle_sheet(), 512 x 1024, four bytes a pixel.
 EMSCRIPTEN_KEEPALIVE const char* world_settle_sheets() { static std::string s; s.clear(); for (const auto& n:app->settlers.abodes->wants()) s+=n+'\n'; return s.c_str(); }

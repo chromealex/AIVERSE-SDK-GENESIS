@@ -90,8 +90,8 @@ struct Place {
     std::uint64_t planet=1, site=1;                 // for what is drawn: which rock crops out, which ores there are
 };
 /// What a people can make, where somebody has worked it out from its planet (Craftwork.h); otherwise the ages of kKinds and the oxygen of the air decide.
-struct Hands { bool told=false, heat=false, melt=false, glass=false, metal=false, film=false, carbon=false, copper=false, tin=false, cobalt=false, manganese=false;
-    metals::Metal frame=metals::Metal::Iron; double price=.005; };      // heat: enough to burn a brick; melt: rock runs; frame: what they build of, of all metals of the planet, and years by hand for a kilogram of it
+struct Hands { bool told=false, heat=false, melt=false, glass=false, metal=false, film=false, carbon=false, copper=false, tin=false, cobalt=false, manganese=false, alight=false;
+    metals::Metal frame=metals::Metal::Iron; double price=.005; };      // heat: enough to burn a brick; melt: rock runs; alight: they have what shines alive; frame: what they build of, of all metals of the planet, and years by hand for a kilogram of it
 struct People { Way way=Way::Cast; int age=1; bool fire=true; std::uint64_t taste=1; double tallM=1.7; Hands can; };      // age: nation::Era; taste: what they like, the same in every age
 
 struct Stuff {

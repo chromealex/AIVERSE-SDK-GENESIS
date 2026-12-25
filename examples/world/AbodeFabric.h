@@ -24,7 +24,7 @@ inline fabric::Place place(const planet::Json& j, const nation::History& h, std:
     const double t=h.sites[std::size_t(own.site)].warm; return place(j,here,far,t+8,t-10,own.id);
 }
 /// What the hands of that people can do in every age, as Craftwork.h worked it out for its planet.
-inline void hands(Land& l, const nation::History& h) { for (int e=0;e<10;++e) { const auto age=nation::Era(e); const auto m=nation::means(h.work,age); auto& c=l.can[e]; c.told=true; c.heat=m.smeltK>=1200; c.melt=h.work.has("cast",age) || m.smeltK>=1600; c.glass=h.work.has("glass",age); c.metal=m.iron; c.film=h.work.has("film",age); c.carbon=h.work.has("carbon",age); c.copper=h.work.has("copper",age); } }
+inline void hands(Land& l, const nation::History& h) { for (int e=0;e<10;++e) { const auto age=nation::Era(e); const auto m=nation::means(h.work,age); auto& c=l.can[e]; c.told=true; c.heat=m.smeltK>=1200; c.melt=h.work.has("cast",age) || m.smeltK>=1600; c.glass=h.work.has("glass",age); c.metal=m.iron; c.film=h.work.has("film",age); c.carbon=h.work.has("carbon",age); c.copper=h.work.has("copper",age); c.alight=h.work.has("alight",age); } }
 /// A style in the stuffs of its place. Unknown ground: as it was.
 inline Style clad(Style s, const Land& l, const Folk& f) {
     if (!l.known) return s; fabric::People who; who.way=fabric::Way(int(manner(l,f))); who.age=int(s.era); who.can=l.can[std::size_t(who.age)]; who.fire=f.fire; who.taste=f.seed; who.tallM=f.tall; s.fabric=fabric::weave(l.place,who); s.known=true; const auto& a=s.fabric; s.paint=a.paintColour; s.second=a.secondColour; s.walls=a.wall.colour; s.roofs=a.roof.colour; s.timber=a.frame.colour; s.thick=std::max(s.thick*.6,a.wall.thickM*s.unit); return s;
