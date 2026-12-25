@@ -66,7 +66,7 @@ inline void settle(Wood& w, const std::vector<herbal::Species>& all, const std::
     if (under) {
         // Beside the trees that stand there: ferns and shrubs among those become the storey between, and the colour from above stays that of the crowns.
         w.own=true; w.lush=.3; for (auto& k:w.kinds) if (const double tall=k.tall*w.heightM; tall<9 && k.metres<=0) { k.metres=tall; k.storey=1; k.bush|=tall<4; }
-        for (std::size_t i=0;i<all.size();++i) { const auto& s=all[i]; WoodKind k; k.model=named(i); k.share=s.share; k.metres=std::clamp(s.tallM,.02,120.); k.storey=storey(k.metres,w.heightM); k.open=s.open; k.bush=s.bush; k.from=s.warmFrom-1.5; k.full=s.warmFrom+1.5; k.fade=s.warmTo-1.5; k.to=s.warmTo+1.5; w.kinds.push_back(k); }
+        for (std::size_t i=0;i<all.size();++i) { const auto& s=all[i]; WoodKind k; k.model=named(i); k.share=s.share; k.metres=std::clamp(s.tallM,.02,120.); k.storey=storey(k.metres,w.heightM); k.open=s.open; k.bush=s.bush; k.from=s.warmFrom-1.5; k.full=s.warmFrom+1.5; k.fade=s.warmTo-1.5; k.to=s.warmTo+1.5; k.yearly=true; w.kinds.push_back(k); }
         return;
     }
     w.kinds.clear(); w.own=true; w.scrub=.9; double sum=0; float mean[3]{};
@@ -74,7 +74,7 @@ inline void settle(Wood& w, const std::vector<herbal::Species>& all, const std::
     const double roof=roofOf(all); { double wide=0, n=0; for (const auto& s:all) if (!storey(s.tallM,roof) && s.warmTo>12) { wide+=s.share*s.wideM; n+=s.share; } if (n>0) w.crownM=std::clamp(wide/n*.70,2.,24.); w.heightM=roof; }
     for (std::size_t i=0;i<all.size();++i) {
         const auto& s=all[i]; WoodKind k; k.model=named(i); k.share=s.share; k.metres=std::clamp(s.tallM,.02,120.); k.storey=storey(k.metres,roof); k.open=s.open; k.bush=s.bush && k.storey>0;
-        k.from=s.warmFrom-1.5; k.full=s.warmFrom+1.5; k.fade=s.warmTo-1.5; k.to=s.warmTo+1.5; w.kinds.push_back(k);
+        k.from=s.warmFrom-1.5; k.full=s.warmFrom+1.5; k.fade=s.warmTo-1.5; k.to=s.warmTo+1.5; k.yearly=true; w.kinds.push_back(k);
         // From above one sees the crowns, each as large as it is.
         const auto& g=s.genome; const double part=k.storey ? .02 : s.share*s.wideM*s.wideM/std::max(w.crownM*w.crownM,1.); const auto c=g.leaf.present ? g.leaf.top*.75+g.leaf.under*.10+g.leaf.young*.15 : g.flesh.form!=aiverse::genesis::flora::Form::none ? g.flesh.skin : g.rind.base; sum+=part; mean[0]+=float(c.x*part); mean[1]+=float(c.y*part); mean[2]+=float(c.z*part);
     }

@@ -187,7 +187,7 @@ inline bool readTiles(std::uint32_t x, std::uint32_t y, std::span<const std::uin
         }
     });
 
-    static constexpr std::array<std::string_view,3> kGround{"class","subtype","id"};
+    static constexpr std::array<std::string_view,5> kGround{"class","subtype","id","is_intermittent","is_salt"}; const Beaches banks(c);
     // Scrub is left to the ground under it: as a wood it lay dark green, cut with scissors, over the salt of Death Valley.
     static constexpr std::pair<std::string_view,Area> areas[]={{"park",Lawn},{"grass",Lawn},{"garden",Lawn},{"village_green",Lawn},{"recreation_ground",Lawn},{"dog_park",Lawn},{"flowerbed",Lawn},{"golf_course",Lawn},{"meadow",Lawn},{"cemetery",Lawn},{"grassland",Lawn},{"orchard",Lawn},{"traffic_island",Lawn},
         {"wood",Wood_},{"forest",Wood_},{"shrubbery",Wood_},{"pitch",Pitch},{"track",Playground},{"playground",Playground},{"pedestrian",Plaza},{"plaza",Plaza},{"pier",Plaza},{"platform",Plaza},{"parking",Parking},{"garages",Parking},{"runway",Parking},{"taxiway",Parking},{"apron",Parking},{"railway",Railway},{"beach",Sand},{"sand",Sand},{"construction",Waste},{"brownfield",Waste},{"landfill",Waste}};
@@ -202,12 +202,22 @@ inline bool readTiles(std::uint32_t x, std::uint32_t y, std::span<const std::uin
             return;
         }
         if (layer=="water" && (name=="ocean")) { for (const auto& l:lines) if (l.size()>2) if (auto e=clipped(l); e.size()>2) c.sea.push_back(std::move(e)); return; }
-        const Area kind=layer=="water" ? text(a[1])=="physical" ? NoArea : Water : pick(areas,name,NoArea); if (kind==NoArea) return;
+        const bool fitful=layer=="water" && text(a[1])!="physical" && a[3].number>0;      // dry for most of the year
+        const Area kind=fitful ? Waste : layer=="water" ? text(a[1])=="physical" ? NoArea : Water : pick(areas,name,NoArea); if (kind==NoArea) return;
         const bool flows=kind==Water && (text(a[1])=="river" || text(a[1])=="canal" || name=="river" || name=="canal" || name=="dock");
         std::uint32_t brine=0; if (layer=="water" && name=="salt_pond") { brine=2166136261u; for (const char l:text(a[2])) brine=(brine^std::uint8_t(l))*16777619u; brine|=1; }      // the same colour in every cell it reaches into
+        // A lake, a pond; not what has been dug, and that has few corners.
+        if (kind==Water ? !flows && !brine && (name=="lake" || name=="pond" || name=="water" || name=="oxbow" || name=="lagoon") : fitful) for (auto& l:lines) if (l.size()>=8) l=banks.worn(l,std::clamp(std::sqrt(std::fabs(area2(l))*.5)*unit/140,.12,1.));
         std::vector<Patch> all; bool skip=false;
         for (const auto& l:lines) { if (l.size()<3) continue; const bool outer=area2(l)>0; if (outer || (all.empty() && !skip)) { auto e=clipped(l); skip=e.size()<3; if (!skip) { all.emplace_back(); all.back().kind=kind; all.back().flows=flows; if (brine) all.back().paint=brineOf(brine), all.back().look=kBrine; all.back().rings.push_back(std::move(e)); } } else if (!skip) { auto e=clipped(l); if (e.size()>=3) all.back().rings.push_back(std::move(e)); } }
         double whole=0; for (const auto& l:lines) whole+=area2(l);
+        if (fitful && !all.empty()) {      // the bed lies open: silt at the rim, further in the crust, white where the water was salt
+            const Color rim{150,129,98}, crust=a[4].number>0 ? Color{180,167,143} : Color{154,136,109}; const double wide=std::min(std::sqrt(std::fabs(whole)*.5)*unit*.10,9.)/kPans; all.clear();
+            for (int k=0;k<kPans;++k) {
+                Patch p; p.kind=Waste; p.look=std::uint8_t(kPan+k); for (std::size_t i=0;i<3;++i) p.paint[i]=std::uint8_t(rim[i]+(crust[i]-rim[i])*k/(kPans-1));
+                for (auto& l:lines) { if (l.size()<3) continue; if (k) l=banks.within(l,wide,area2(l)<0); if (auto e=clipped(l); e.size()>2) p.rings.push_back(std::move(e)); } if (!p.rings.empty()) all.push_back(std::move(p));
+            }
+        }
         for (auto& p:all) found.push_back({std::fabs(whole),std::move(p)});
     });
     std::stable_sort(found.begin(),found.end(),[](const auto& a, const auto& b) { return a.first>b.first; });       // the small lie on the large

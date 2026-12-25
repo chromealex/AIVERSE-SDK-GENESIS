@@ -21,13 +21,16 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),two=x=>T.num(x,Math.max(0,2-Math.floor(Math.log10(Math.abs(x)||1))-1));
 const slug=n=>n.toLowerCase().replace(/'/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const r=await fetch('catalog/planets.json'+(window.GENESIS_V||''));if(!r.ok)throw new Error('catalog: '+r.status);
+// Six thousand lines are read in turns of a few milliseconds. Nothing of the page is touched until the last of these loops is over.
+let began=performance.now(),part=8,wait;const rest=()=>{const q=performance.now();return q-began<part?null:new Promise(ok=>setTimeout(ok)).then(()=>{began=performance.now();part=Math.min(50,Math.max(8,(began-q)/4));});};      // where the turns of the page are long, a part is larger too
 const doc=await r.json(),C=doc.columns,keys=Object.keys(C),ENUM=['surface','climate','stage','zone'],all=[];
-for(let i=0;i<doc.count;i++){const p={};for(const k of keys)p[k]=C[k][i];p.id=slug(p.name);p.stageNo=Math.max(0,p.stage);for(const k of ENUM)p[k]=p[k]<0?null:doc.lists[k][p[k]];all.push(p);}
+for(let i=0;i<doc.count;i++){if(wait=rest())await wait;const p={};for(const k of keys)p[k]=C[k][i];p.id=slug(p.name);p.stageNo=Math.max(0,p.stage);for(const k of ENUM)p[k]=p[k]<0?null:doc.lists[k][p[k]];all.push(p);}
 const KIND={giant:'Газовый гигант',neptune:'Планета типа Нептуна',mini:'Мини-нептун',ocean:'Планета-океан',rock:'Каменная планета',none:'Размер неизвестен'};
 // The archive writes "bet Pic" and "KOI-351"; people look for "beta Pic" and "Kepler-90".
 const GREEK={alf:'alpha',bet:'beta',gam:'gamma',gam1:'gamma',del:'delta',eps:'epsilon',zet:'zeta',tet:'theta',iot:'iota',kap:'kappa',lam:'lambda',ksi:'xi',omi:'omicron',sig:'sigma',ups:'upsilon',ome:'omega'};
 const ALSO={'KOI-351':'Kepler-90','Proxima Cen':'Proxima Centauri','HD 160691':'mu Arae','51 Peg':'51 Pegasi','HD 39091':'pi Mensae','bet Pic':'beta Pictoris','eps Eri':'epsilon Eridani','tau Cet':'tau Ceti','GJ 273':"Luyten's Star",'GJ 887':'Lacaille 9352'};
 for(const p of all){
+  if(wait=rest())await wait;
   p.type=!p.radius?'none':p.surface==='rocky'?'rock':p.surface==='water-world'?'ocean':p.surface==null&&p.radius<1.64?'rock':p.radius>=8?'giant':p.radius>=4?'neptune':'mini';
   p.solid=p.type==='rock'||p.type==='ocean';p.t=p.solid?p.ground||p.teq||p.model:p.teq||p.model;
   const g=GREEK[p.host.split(' ')[0]],more=ALSO[p.host];p.ly=p.pc?p.pc*LY:null;
@@ -64,6 +67,7 @@ function words(w){const p=w.cat;w.title=p.name;w.sub=T(KIND[p.type]);w.line=say(
   w.notes={heat:p.solid&&p.ground?T('расчёт GENESIS'):p.teq&&!p.est.includes('t')?T('по публикации'):T('оценка'),size:T(how(p,'r')),mass:T(how(p,'m'))};
   w.massText=p.mass&&limit(p,'m')+T('×{x} Земли',{x:two(p.mass)});w.massName=T(p.kind==='msini'?'Масса, не меньше':'Масса');w.found=method(p);}
 for(const p of all){
+  if(wait=rest())await wait;
   if(own.has(p.id)){byId.set(p.id,own.get(p.id));continue;}
   const w={id:p.id,cat:p,set:'far',kind:'planet',parent:null,order:99,gassy:!p.solid,gravity:p.solid&&p.g||undefined,radiusKm:p.radius?p.radius*6371:undefined,meanC:p.t?p.t-C0:undefined,
     minC:p.solid&&p.ground&&p.night?p.night-C0:undefined,maxC:p.solid&&p.ground&&p.warm?p.warm-C0:undefined,au:p.au||undefined,periodDays:p.period||undefined,ecc:p.ecc??undefined,guess:p.ecc==null,locked:!!p.locked,
@@ -82,20 +86,22 @@ function told(w){if(w.deep){w.deep.words(w);return;}if(w.sun){odd.words(w);(func
   if(w.inside){w.short=w.host==='Proxima Cen'?T('Проксима'):'';w.line+=' '+T('Вместе со своими планетами она обходит систему {a} за {t}.',{a:w.inside.whole||w.inside.title,t:T.n(+(w.periodDays/365.25).toPrecision(2),'год')});}
   const tag=k=>w.host?w.guessed.includes(k)?T('оценка'):T('измерено'):'';w.notes={heat:tag('t'),size:tag('r'),mass:tag('m'),light:tag('l')};}
 if(nested){
-  const by=new Map();for(const p of all)by.set(p.host,[...(by.get(p.host)||[]),p]);const planets=new Set(all.map(p=>p.id));
-  const add=w=>{w.kids.sort((a,b)=>(a.au||1e9)-(b.au||1e9));for(const k of w.kids)if(!k.moonlet)k.parent=w.id;w.radiusKm=w.starR*SUN;w.meanC=w.starK-C0;w.moons=w.kids.filter(k=>!k.moonlet).length;
+  const by=new Map();for(const p of all)by.set(p.host,[...(by.get(p.host)||[]),p]);const planets=new Set(all.map(p=>p.id)),ties=[];      // ties: worlds of the page under their stars, told to the page when all stars are here
+  const add=w=>{w.kids.sort((a,b)=>(a.au||1e9)-(b.au||1e9));for(const k of w.kids)if(!k.moonlet){if(k.cat)k.parent=w.id;else ties.push([k,w.id]);}w.radiusKm=w.starR*SUN;w.meanC=w.starK-C0;w.moons=w.kids.filter(k=>!k.moonlet).length;
     let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=portrait(w))});told(w);suns.push(w);hosts.set(w.id,w);return w;};
   for(const [host,ps] of by){
+    if(wait=rest())await wait;
     const get=k=>{const p=ps.find(p=>p[k]!=null);return p?p[k]:null;},dead=DEAD.test(host),m=get('mstar'),guessed=[];let k=get('teff'),r=get('rstar'),l=get('lum');
     if(!r){guessed.push('r');r=dead?1.7e-5:m?m<1?m**.8:m**.57:k?(k/5772)**1.6:1;}if(!k){guessed.push('t');k=dead?3e4:m?clamp(5772*m**.55,2e3,2e4):3e3;}if(!l){guessed.push('l');l=r*r*(k/5772)**4;}
     const id=slug(host),w=add({id:planets.has(id)?id+'-star':id,host,cats:ps,kids:ps.map(p=>byId.get(p.id)),set:'far',kind:'star',parent:null,dead,starK:k,starR:r,starL:l,starM:m||undefined,massSun:m||(guessed.push('m'),r),guessed,ly:ps[0].ly||undefined,star:ps[0].ly?[ps[0].ra,ps[0].dec,ps[0].ly]:null,spectrum:get('spectrum')});
     for(const p of ps)hostOf.set(p,w);if(ALSO[host])hosts.set(slug(ALSO[host]),w);
   }
+  for(const [k,id] of ties.splice(0))k.parent=id;
   // Neutron stars: one that has planets is here already and gets the numbers of its own list, the others join.
-  for(const s of dead?dead.stars:[]){const have=hosts.get(s.id);if(have){dead.dress(have,s.neutron);for(const k of have.kids){k.flies=true;k.ly=have.ly;k.pulsar=s.neutron;}      // one distance for the star and what is with it
+  for(const s of dead?dead.stars:[]){if(wait=rest())await wait;const have=hosts.get(s.id);if(have){dead.dress(have,s.neutron);for(const k of have.kids){k.flies=true;k.ly=have.ly;k.pulsar=s.neutron;}      // one distance for the star and what is with it
       for(const w of s.kids){let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=portrait(w))});w.parent=have.id;have.kids.push(w);hosts.set(w.id,w);}have.moons=have.kids.length;have.guessed=[];told(have);continue;}
     for(const w of [...s.kids,s]){let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=portrait(w))});hosts.set(w.id,w);if(w===s)suns.push(w);}s.moons=s.kids.length;}
-  for(const s of odd?odd.stars:[]){for(const w of s.all){let small='',of='';if(w.kind==='star')Object.defineProperty(w,'thumb',{enumerable:true,get:()=>{const f=w.fate,k=f?/hole|gone/.test(f.kind)?f.kind:String(+w.starK.toPrecision(2)):'';if(!small||k!==of){of=k;small=k==='gone'?window.GenesisStarLives.GONE:k==='hole'?window.GenesisStarLives.DARK:portrait(w);}return small;}});      // its face at the age the slider shows (lives.js)
+  for(const s of odd?odd.stars:[]){if(wait=rest())await wait;for(const w of s.all){let small='',of='';if(w.kind==='star')Object.defineProperty(w,'thumb',{enumerable:true,get:()=>{const f=w.fate,k=f?/hole|gone/.test(f.kind)?f.kind:String(+w.starK.toPrecision(2)):'';if(!small||k!==of){of=k;small=k==='gone'?window.GenesisStarLives.GONE:k==='hole'?window.GenesisStarLives.DARK:portrait(w);}return small;}});      // its face at the age the slider shows (lives.js)
     hosts.set(w.id,w);}suns.push(s);}
   // A star of the archive that goes round one of these stands inside its system, with its planets: the nested dolls of nest.js.
   for(const s of odd?odd.stars:[])for(const g of s.guests||[]){const w=hosts.get(g.id);if(!w)continue;Object.assign(w,{parent:s.id,inside:s,au:g.au,ecc:g.e,periodDays:g.days,phase0:g.phase});s.kids.push(w);s.moons=s.kids.length;told(w);}
@@ -103,6 +109,8 @@ if(nested){
   // Hypothetical planets have a hypothetical star each, as in world/systems.json.
   const hung=p=>(moons[p.id]||[]).map(m=>{const w=GenesisInvented.world(m,p,'far');byId.set(w.id,w);lunar.push(w);return w;});
   for(const p of atlas)if(!p.parent&&p.starK)add({id:'star-of-'+p.id,kids:[p,...hung(p)],set:'far',kind:'star',parent:null,starK:p.starK,starL:p.starL||1,starR:Math.sqrt(p.starL||1)*(5772/p.starK)**2,massSun:p.starM||1,starM:p.starM,guessed:[],star:null});
+  for(const [k,id] of ties)k.parent=id;
+  await new Promise(ok=>setTimeout(ok));      // the first list is made in a turn of its own
 }
 // Its face on the wheel: its own colour; a star ten times larger is drawn larger by a third, else the small ones would be points.
 function portrait(w){const n=176,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d'),r=w.dead?7:n/2*clamp(.6+.22*Math.log10(w.starR),.2,.84);GenesisStar.paint(g,n/2,n/2,r,w.starK,1);

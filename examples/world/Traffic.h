@@ -16,6 +16,7 @@
 #include <array>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <memory>
@@ -63,7 +64,6 @@ public:
     }
 
     /// True when something has moved by a third of a pixel since the last frame: the viewer draws again even if the camera stands.
-    std::function<void(const std::string&)> forget;       // a picture is on the card: its bytes may go
     bool lively() const { return making_ || (drawn_ && clock()>=next_); }
     /// What is under a point of the picture, shares of the page: an airliner or a train, the nearest within `most`, a share of the height. Everything that is seen
     /// counts, also the lamps or the trail of an airliner that is too small itself; an airliner goes before a train.
@@ -265,44 +265,50 @@ private:
         gfx::BufferDesc d; d.size=points.size()*sizeof(Point); d.data=points.data(); d.label="traffic"; points_=dev.createBuffer(d); d.type=gfx::BufferType::Index; d.size=index.size()*4; d.data=index.data(); index_=dev.createBuffer(d);
         return points_.valid() && index_.valid();
     }
+    struct Freed { void operator()(std::uint8_t* p) const { std::free(p); } };
+public:
+    /// A picture the page has opened beside itself, as large as it is wanted; here that took a third of a second of a flight. Without it the file is opened here.
+    struct Opened { std::unique_ptr<std::uint8_t[],Freed> pixels; int w=0, h=0, packed=0; };      // packed: not pixels but so many bytes of all levels as the card wants them (Bc7::ready)
+    std::function<Opened(const std::string&)> take;
+private:
     /// A picture on its way to the card. Opening and packing one takes 80 ms and more, so it goes on for a few in every frame.
-    struct Work { std::string name; std::vector<std::uint8_t> rgba; int w=0, h=0, halves=0, next=0; std::unique_ptr<Bc7> pack; gfx::TextureHandle first; };
+    struct Work { std::string name; Opened raw; std::vector<std::uint8_t> rgba; int w=0, h=0, halves=0, next=0; std::unique_ptr<Bc7> pack; gfx::TextureHandle first; };
     Work work_;
     /// 1: `to` is there, 0: not yet, -1: never.
     int picture(gfx::Device& dev, const std::string& name, int halves, gfx::TextureHandle& to) {
         making_=true; auto& k=work_; const auto t0=std::chrono::steady_clock::now(); constexpr int S=256;
         if (k.name!=name) {
-            std::string b; if (!read_(name,b)) return -1;
-            // For a phone the page has opened it elsewhere, half the size: "RAWP", width, height, the pixels. Here that took a third of a second of a flight.
-            if (b.size()>12 && b.compare(0,4,"RAWP")==0) {
-                std::uint32_t q[2]; std::memcpy(q,b.data()+4,8); if (q[0]<2 || q[0]>8192 || q[1]>8192 || b.size()!=12+std::size_t(q[0])*q[1]*4) return -1;
-                k.name=name; k.rgba.assign(b.begin()+12,b.end()); k.w=int(q[0]); k.h=int(q[1]); k.halves=0; k.next=0; k.pack.reset(); return 0;
+            if (take) if (Opened o=take(name); o.pixels) {
+                if (o.w<2 || o.h<2) return -1;
+                if (o.packed) { Bc7::ready(o.w,o.h,o.pixels.get(),std::size_t(o.packed)); to=Bc7::taken(dev,o.w,o.h,"traffic"); Bc7::ready(0,0,nullptr,0); return to.valid() ? 1 : -1; }
+                k.name=name; k.w=o.w; k.h=o.h; k.raw=std::move(o); drain(k.rgba); k.halves=0; k.next=0; k.pack.reset(); return 0;
             }
+            std::string b; if (!read_(name,b)) return -1;
             aiverse::render::Image im; if (!aiverse::render::decodeImage(b,im) || im.width<2) return -1;
-            k.name=name; k.rgba=std::move(im.rgba); k.w=im.width; k.h=im.height; k.halves=halves; k.next=0; k.pack.reset(); return 0;
+            k.name=name; k.raw={}; k.rgba=std::move(im.rgba); k.w=im.width; k.h=im.height; k.halves=halves; k.next=0; k.pack.reset(); return 0;
         }
-        auto& p=k.rgba; int& w=k.w; int& h=k.h;
-        if (k.halves>0 && w>255) { for (int y=0;y<h/2;++y) for (int x=0;x<w/2;++x) for (int c=0;c<4;++c) { const auto q=[&](int i, int j) { return int(p[std::size_t(((2*y+j)*w+2*x+i)*4+c)]); }; p[std::size_t((y*(w/2)+x)*4+c)]=std::uint8_t((q(0,0)+q(1,0)+q(0,1)+q(1,1)+2)/4); } w/=2; h/=2; --k.halves; return 0; }
+        int& w=k.w; int& h=k.h; const auto* pixels=k.raw.pixels ? k.raw.pixels.get() : k.rgba.data();
+        if (k.halves>0 && w>255) { auto& p=k.rgba; for (int y=0;y<h/2;++y) for (int x=0;x<w/2;++x) for (int c=0;c<4;++c) { const auto q=[&](int i, int j) { return int(p[std::size_t(((2*y+j)*w+2*x+i)*4+c)]); }; p[std::size_t((y*(w/2)+x)*4+c)]=std::uint8_t((q(0,0)+q(1,0)+q(0,1)+q(1,1)+2)/4); } w/=2; h/=2; --k.halves; return 0; }
         if (w>=2048 && Bc7::fits(dev)) {
             if (!k.pack) k.pack=std::make_unique<Bc7>(w,h);
             std::vector<std::uint8_t> square; const int across=(w+S-1)/S, all=across*((h+S-1)/S);
             while (k.next<all) {
                 const int x=k.next%across*S, y=k.next/across*S, a=std::min(S,w-x), b=std::min(S,h-y); square.resize(std::size_t(a)*std::size_t(b)*4);
-                for (int i=0;i<b;++i) std::memcpy(square.data()+std::size_t(i)*std::size_t(a)*4,p.data()+(std::size_t(y+i)*std::size_t(w)+std::size_t(x))*4,std::size_t(a)*4);
+                for (int i=0;i<b;++i) std::memcpy(square.data()+std::size_t(i)*std::size_t(a)*4,pixels+(std::size_t(y+i)*std::size_t(w)+std::size_t(x))*4,std::size_t(a)*4);
                 k.pack->add(x,y,a,b,square.data()); ++k.next;
                 if (std::chrono::steady_clock::now()-t0>std::chrono::milliseconds(4)) return 0;
             }
             to=k.pack->texture(dev,"traffic");
         }
-        if (!to.valid()) { gfx::TextureDesc t; t.width=w; t.height=h; t.mipmaps=true; t.data=p.data(); t.label="traffic"; to=dev.createTexture(t); }
-        k.name.clear(); drain(k.rgba); k.pack.reset(); return to.valid() ? 1 : -1;
+        if (!to.valid()) { gfx::TextureDesc t; t.width=w; t.height=h; t.mipmaps=true; t.data=pixels; t.label="traffic"; to=dev.createTexture(t); }
+        k.name.clear(); k.raw={}; drain(k.rgba); k.pack.reset(); return to.valid() ? 1 : -1;
     }
     void leave(gfx::Device& dev) { if (work_.first.valid()) dev.destroyTexture(work_.first); work_={}; dressing_=-1; making_=false; }
     /// The colour and the finish of a thing, both or none.
     int pair(gfx::Device& dev, const std::string& name, int halfColor, int halfFinish, gfx::TextureHandle& color, gfx::TextureHandle& finish) {
         if (!work_.first.valid()) { gfx::TextureHandle t; const int k=picture(dev,name+"_c.jpg",halfColor,t); if (k<0) { leave(dev); return -1; } work_.first=t; return 0; }
         gfx::TextureHandle t; const int k=picture(dev,name+"_f.jpg",halfFinish,t); if (k<0) { leave(dev); return -1; } if (!k) return 0;
-        color=work_.first; finish=t; work_.first={}; if (forget) { forget(name+"_c.jpg"); forget(name+"_f.jpg"); } return 1;
+        color=work_.first; finish=t; work_.first={}; return 1;
     }
     /// Own pictures for the models that are large in the picture, one a frame; those not seen for longest go.
     void dress(gfx::Device& dev) {

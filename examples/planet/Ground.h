@@ -10,6 +10,7 @@
 // Two ways lead to the same ground. The edges of a tile and single places are worked out in doubles from the direction
 // alone, so neighbours meet. Inside a tile the relief many times wider than the tile is taken at a few nodes and blended,
 // and the rest is worked out in floats counted from the tile's middle.
+#include "Bands.h"
 #include "Bergways.h"
 #include "Craters.h"
 #include "Ice.h"
@@ -34,6 +35,7 @@ struct Color { float r=0, g=0, b=0; };               // linear
 // What globe.json says.
 struct Look {
     double starK=5772, starRad=0;                    // heat of the star and its radius in the sky: hot rock shows its own glow beside such light
+    Bands bands;                                    // the climate by latitude, of a planet the model has worked out
     double radiusM=6371000, gravityG=1, rainMm=0, pressurePa=101325, coldC=-19, hotC=36, craterShare=1, crownM=8;
     std::uint64_t seed=0;
     double heat=87;                                  // that comes out of its inside, mW/m2 (Heat.h): whether its volcanoes are at work
@@ -206,7 +208,13 @@ public:
         d.fill(normalize(direction));
         State<Exact> s;
         direct(s,d,500);
-        return {warm(s,Exact(d[0].y),s.coarse+s.fine)[0],s.trees[0],look.earth ? coniferCoast(d[0]) : -1};
+        Climate c{warm(s,Exact(d[0].y),s.coarse+s.fine)[0],s.trees[0],look.earth ? coniferCoast(d[0]) : -1};
+        // The map has the warm month; the rest of the year lies as far under it as the model says for this latitude. High land is nearer to its summer (Globe.h).
+        if (look.bands.known) {
+            const auto y=look.bands.year(look.bands.parallel(d[0])); const double high=std::max((s.coarse+s.fine)[0],0.);
+            const double mean=c.warmC-(y.warm-y.mean)-.3e-3*look.bands.lapse*high; c.coldC=mean-(y.mean-y.cold); c.yearC=mean<14 ? mean : std::min(mean,std::max(14.,c.coldC+14));      // 17 is where hot lands begin for the herbarium: there no month is colder than three
+        }
+        return c;
     }
     /// What the maps say about a place, for whoever puts something there (Vistas.h).
     struct Site { double warmC=0, trees=0, herbs=0, sand=0, ice=0, mountain=0; };
