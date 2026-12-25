@@ -51,6 +51,10 @@ int main() {
     const Vec old=normalize(from+e*(3.1/R)); double before[41]; for (int k=0;k<41;++k) before[k]=g->height(normalize(old+n*((k-20)*.01/R)),.004);
     for (int i=0;i<4000;++i) { f.step(.05,R,flat,open); for (const auto& [p,b]:f.trail()) tracks->tread(p,b); }
     double moved=0; for (int k=0;k<41;++k) moved=std::max(moved,std::fabs(before[k]-g->height(normalize(old+n*((k-20)*.01/R)),.004))); check(moved==0,"old prints stay",moved);
+    // The print of a heavy foot: shown again after it was taken away it is the same one, not one twice as deep.
+    const auto deep=[&] { double least=1e9; for (int k=-20;k<=20;++k) least=std::min(least,g->height(normalize(old+n*((k*.01+30)/R)),.004)); return least; }; const Vec there=normalize(old+n*(30/R));
+    const double level=deep(); tracks->paw(there,0,false,1,1); const double once=deep(); tracks->unpaw(); check(deep()==level,"a print is taken away",deep()-level); tracks->paw(there,0,false,1,1);
+    check(once<level-.01 && deep()==once,"a step shown again",deep()-once);
     if (!bad) std::printf("foot: ok, %.0f m, %.0f prints\n",whole,prints);
     return bad!=0;
 }

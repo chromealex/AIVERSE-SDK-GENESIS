@@ -620,7 +620,9 @@ async function mount(canvas, o) {
   const arrived = [], lay = () => {
     const t = performance.now(), most = !shown ? 30 : arrived.length > 60 ? 8 : 3; let few = o.lean && shown ? 4 : 1e9;
     while (arrived.length && few-- > 0) {
-      const [m, w] = arrived.shift(); heap(new Uint8Array(m.sheet), p => M._world_sheet_in(m.body, m.face, m.level, m.x, m.y, p)); w.postMessage({ spare: m.sheet }, [m.sheet]);
+      const [m, w] = arrived.shift(), { body, face, level, x, y, rank, draft, hold, again = 0 } = m;
+      if (again < 4 && M._world_sheet_old(body, face, level, x, y, m.prints || 0)) { w.postMessage({ spare: m.sheet }, [m.sheet]); give(w, { body, face, level, x, y, rank, draft, hold, again: again + 1 }); continue; }      // a foot came down here while it was made
+      heap(new Uint8Array(m.sheet), p => M._world_sheet_in(m.body, m.face, m.level, m.x, m.y, p)); w.postMessage({ spare: m.sheet }, [m.sheet]);
       if (m.whole && !(m.rough && coarse !== m.body)) { poor.delete(name(m)); if (loose.size) measuredAfterAll(m); } else { poor.add(name(m)); M._world_sheet_poor(m.body, m.face, m.level, m.x, m.y); } if (m.rough && coarse === m.body) rough.set(name(m), m); if (m.draft) M._world_sheet_draft(m.body, m.face, m.level, m.x, m.y); if (performance.now() - t > most) break;
     }
   };
@@ -896,8 +898,8 @@ async function mount(canvas, o) {
     drop(layer, body, face, level, x, y) { const t = flying.get([layer, body, face, level, x, y].join()); if (t && !t.off) { t.off = true; t.w.postMessage({ drop: t.m.key }); } else if (!t) for (let i = waiting.length; i-- > 0;) if (!layer && waiting[i].slice(0, 5).join() === [body, face, level, x, y].join()) waiting.splice(i, 1); },
     /// Soles in the dust: every worker presses the same walk.
     tread(body, lat, lon, begins) { tell({ tread: body, lat, lon, begins }); },
-    /// The print of a heavy foot (planet/Tracks.h paw()).
-    paw(body, lat, lon, heading, hind, side, size) { tell({ paw: body, lat, lon, heading, hind, side, size }); },
+    /// The print of a heavy foot (planet/Tracks.h paw()); size 0 takes all of them away.
+    paw(body, lat, lon, heading, hind, side, size, count) { tell({ paw: body, lat, lon, heading, hind, side, size, count }); },
     /// The ice of the sea changes with the season; a worker that comes later opens the body with it.
     frozen(body, ice, wide) { const m = opens.get(body); ices[body] = { ice, wide }; if (m) m.cold = ices[body]; tell({ frozen: body, ice, wide }); },
     /// Models of the sea come one by one, long before the water is reached.
