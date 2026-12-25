@@ -207,6 +207,8 @@ function rehearse() {
   if (view.lean || calm || visit) return () => {}; const me = opening; let on = true; (async () => { for (const f of [prepare, gather]) { begin(f); const v = visit; while (on && visit === v && v && !v.ready && !v.never) await wait(100); if (!on || me !== opening || visit !== v) return; part(true); } })();
   return () => { on = false; if (me === opening) part(true); };
 }
+/// Over a visit that cannot be: the teller ends the line he is in.
+function leap(to) { s = to; voice.leap(to); }
 /// A visit that ends without a place (no such list, no net) is never waited for.
 function begin(f) { f().catch(e => console.warn(e)); const v = visit; if (v && !v.was) v.never = true; }
 /// Each place the film visits, and how long it stays there. If the place is not ready by then, the film waits over it, PATIENCE seconds at most, instead of leaving it out: always just before the visit, or right where somebody has wound to.
@@ -245,7 +247,7 @@ async function ripen(k) {
 function tour(k) {
   const { at, long, shots } = TOURS[k], t = s - at, w = $('.mist'), end = long - .9; if (visit && visit.kind !== k) part(); if (!visit && !calm) begin(() => ripen(k));
   if (visit && (t < .1 || visit.ready && !playing)) visit.goes = visit.ready;
-  if (t > 0 && playing && (!visit || !visit.goes && (visit.late || visit.never))) { s = at + long; return false; }
+  if (t > 0 && playing && (!visit || !visit.goes && (visit.late || visit.never))) { leap(at + long); return false; }
   const seen = !!visit && !!visit.goes && t >= shots[0][0] && t < end; if (visit) { if (seen) { const i = shots.findLastIndex(q => q[0] <= t), [a, id, from, to] = shots[i], b = i + 1 < shots.length ? shots[i + 1][0] : end, g = (t - a) / (b - a), base = visit.bases[id], go = n => (from[n] || 0) + ((to[n] || 0) - (from[n] || 0)) * g;
       if (visit.at !== id) { visit.at = id; view.show(id, false); }
       view.ride({ body: id, lat: clamp(base.lat + go('up') * (base.lat > 45 ? -1 : 1) + hand.tilt, -89.9, 89.9), lon: base.lon + go('round') + hand.turn, distance: from.far * (to.far / from.far) ** g * Math.max(1, 1.3 * el.clientHeight / el.clientWidth) * hand.near, tilt: 0, heading: 0 }); }
@@ -256,7 +258,7 @@ function round() {
   const t = s - C.RING, d = C.below(s), g = C.among(s), w = $('.mist'); if (visit && visit.kind !== 'rings') part(); if (!visit && !calm) begin(gather);
   if (visit && (t < .1 || visit.ready && t < C.RVEIL[0] && !playing || (d >= 0 || g >= 0) && !playing && visit.ready)) visit.goes = visit.ready;
   // The rings did not come in time: the film leaves these seconds out. The story stands in them, so nothing jumps in the picture.
-  if (t > 0 && playing && (!visit || !visit.goes && (visit.late || visit.never))) { s = C.RING + C.RLONG; return false; }
+  if (t > 0 && playing && (!visit || !visit.goes && (visit.late || visit.never))) { leap(C.RING + C.RLONG); return false; }
   const seen = !!visit && !!visit.goes && (d >= 0 || g >= 0); if (visit) { if (seen && d >= 0) { cloudy(); view.ride(drift(d)); } else if (seen) { light('rings'); float(g); } if (visit.seen !== seen) { visit.seen = seen; view.aside(seen ? 2 : 1); el.classList.toggle('ground', seen); } }
   const o = String(+(visit && visit.goes ? C.veiled(s) : 0).toFixed(3)); w.classList.remove('night'); w.classList.add('ice'); if (w.style.opacity !== o) w.style.opacity = o; return seen;
 }
@@ -298,17 +300,24 @@ for (const n of ['keydown', 'keyup']) addEventListener(n, e => {
 // ---- in and out --------------------------------------------------------------------------------------------------------
 const wait = ms => new Promise(ok => setTimeout(ok, ms)), veil = async on => { el.classList.toggle('dark', on); await wait(calm ? 0 : on ? 450 : 60); };
 async function scene() { for (let i = 0; i < 600; i++) { const x = window.GENESIS_EXPLORE, v = x && x.flight && x.flight.view; if (v && v.cosmos) return v; await wait(100); } throw new Error('no scene'); }
+// What the film visits (Saturn, the galaxies, the dinosaurs) sets out from the Earth of the common scene. Opened over another world, the film would leave all of it out: so the page goes to the Earth
+// first, under the words, and back to that world when the film is shut.
+let from = null;
+async function home(v) {
+  const x = window.GENESIS_EXPLORE, was = x.at; if (was === 'earth') return; await Promise.race([x.go('earth'), wait(15000)]); if (x.at !== 'earth') return; from = was;
+  const d = new Date(), noon = (12 - d.getUTCHours() - d.getUTCMinutes() / 60) * 15; v.go({ body: 'earth', lat: 18, lon: (noon % 360 + 540) % 360 - 180, distance: 2.74e7, tilt: 0, heading: 0, fly: false });
+}
 async function open(at = 0, curtain = null) {
   const me = ++opening; if (!el.hidden && view) { if (curtain) curtain.drop(); seek(at); return true; } back = document.activeElement; const e = window.GenesisEpochs; if (e && e.t != null) e.set(null);
   el.hidden = false; el.classList.add('dark'); box.classList.add('cosmos'); dispatchEvent(new Event('genesis:universe')); sound.open(curtain && curtain.sound); voice.open(CHAPTERS.map(c => c.s));
-  try { view = await scene(); if (me !== opening) return false; await view.cosmos(true); if (me !== opening) { if (el.hidden) (part(), view.cosmos(false)); return false; } } catch (x) { if (me === opening) leave(); throw x; }
+  try { view = await scene(); if (me !== opening) return false; from = null; await home(view); if (me !== opening) return false; await view.cosmos(true); if (me !== opening) { if (el.hidden) (part(), view.cosmos(false)); return false; } } catch (x) { if (me === opening) leave(); throw x; }
   view.roam(); s = 0; tick.x = -1; seek(at); view.moment(C.moment(s), 0);
   if (at < 1) { await voice.ready(); if (me !== opening) return false; }      // the teller begins with the picture
   if (curtain && curtain.said) { const over = rehearse(); while (!curtain.read) { await wait(60); if (me !== opening) return false; } over(); curtain.hush(); if (at < 1) await voice.ready(); if (me !== opening) return false; await wait(calm ? 0 : 900); if (me !== opening) return false; }
   then = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); play(at < C.END - 1 && (!calm || !!curtain), true); words(true); el.classList.remove('dark'); if (curtain) curtain.lift(calm ? 0 : 500); $('.run').focus({ preventScroll: true }); return true;
 }
 function leave() { opening++; visit = null; crossed(); voice.close(); sound.close(); cancelAnimationFrame(raf); raf = 0; playing = false; el.hidden = true; el.classList.remove('dark'); box.classList.remove('cosmos'); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; dispatchEvent(new Event('genesis:universe')); }
-async function close() { if (el.hidden) return; const me = opening; await veil(true); if (me !== opening) return; if (view) (part(), view.cosmos(false)); await wait(120); if (me === opening) leave(); }
+async function close() { if (el.hidden) return; const me = opening; await veil(true); if (me !== opening) return; if (view) (part(), view.cosmos(false)); await wait(120); if (me !== opening) return; const back_ = from; from = null; leave(); if (back_) window.GENESIS_EXPLORE.go(back_); }
 // To the Earth of the common scene: the last picture of the film stays over it until the scene stands, and fades.
 async function onward() {
   if (el.hidden || el.classList.contains('dark')) return; const me = opening, x = window.GENESIS_EXPLORE; play(false); cancelAnimationFrame(raf); const still = await photo(); if (me !== opening) return; if (still) box.append(still); else await veil(true);
