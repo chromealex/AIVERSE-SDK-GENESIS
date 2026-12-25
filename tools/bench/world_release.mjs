@@ -47,7 +47,7 @@ export function table(r) {
   out.push(`${r.card ? 'Настоящая видеокарта' : 'Программная видеокарта: миллисекунды годятся только для сравнения двух сборок'} (${r.renderer}), ${r.size}${r.phone ? ', настройки телефона' : ''}. Было: ${r.now}. Стало: ${r.next}.`, '');
   out.push('| Место | Кадр, мс | Разница | Итог | Работа процессора | Команд рисования | Тысяч треугольников | Загрузка, с | Память, МБ | Отдано карте, МБ |', '|---|---|---|---|---|---|---|---|---|---|');
   for (const q of rows) out.push(`| ${q.name} | ${q.now.toFixed(1)} → ${q.next.toFixed(1)} | ${sign(q.by)} ± ${q.spread.toFixed(0)} | ${word(q)}${q.whole ? '' : ', место не догрузилось'}${q.other ? ', картинка другая' : ''}${q.again ? `, дважды: ${q.again.map(sign).join(' и ')}` : ''} | ${sign(q.work)} | ${q.draws.join(' → ')} | ${q.kTris.join(' → ')} | ${q.load.map(x => x.toFixed(1)).join(' → ')} | ${q.memory.join(' → ')} | ${q.given.join(' → ')} |`);
-  out.push('', `Все места вместе: кадр ${sign(whole.all)} ± ${whole.doubt.toFixed(0)}, запуск ${whole.start.map(x => x.toFixed(1)).join(' → ')} с, загрузка мест ${whole.load.map(x => x.toFixed(0)).join(' → ')} с, память в пике ${whole.memory.join(' → ')} МБ.`);
+  if (rows.length) out.push('', `Все места вместе: кадр ${sign(whole.all)} ± ${whole.doubt.toFixed(0)}, запуск ${whole.start.map(x => x.toFixed(1)).join(' → ')} с, загрузка мест ${whole.load.map(x => x.toFixed(0)).join(' → ')} с, память в пике ${whole.memory.join(' → ')} МБ.`);
   for (const b of broken) out.push(`Не измерено: ${b}`);
   out.push('', stops.length ? `Выпуск остановить: ${stops.join('; ')}.` : broken.length ? 'Решать рано: измерены не все места.' : 'Можно выпускать: ни один порог не превышен.'); return out.join('\n');
 }
