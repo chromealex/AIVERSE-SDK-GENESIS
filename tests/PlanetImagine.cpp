@@ -52,8 +52,8 @@ int main(int argc, char** argv) {
     check(from!=std::string::npos,"the planet with mountains is in the list");
     if (from!=std::string::npos) {
         std::size_t to=from; for (int deep=0;to<all.size();++to) { deep+=(all[to]=='{')-(all[to]=='}'); if (!deep) break; }
-        // The page reads the seed as a number of 53 bits, so its planet is that of the rounded one.
-        std::string body=all.substr(from,to-from+1); const auto seed=body.find("4450912626212365782"); check(seed!=std::string::npos,"the seed of Lethe"); if (seed!=std::string::npos) body.replace(seed,19,"4450912626212366000");
+        // The page reads the seed as a number of 53 bits: the file holds the one that it keeps.
+        const std::string body=all.substr(from,to-from+1); check(body.find("\"seed\":4450912626212366000")!=std::string::npos,"the seed of Lethe is as the page reads it");
         auto o=imagine(body,1024); const auto s=open({o.globe,o.width,o.width/2,o.relief.data(),{o.width/2,o.width/4,nullptr,o.life},{o.width/2,o.width/4,nullptr,o.ground},{},{}});
         double a, b; const int face=faceOf(direction(-29.861016,-12.656779),a,b); const double q=std::ldexp(1.,23); const Tile t{face,24,int((a+1)*q),int((b+1)*q)};
         s->fill(t,n,h.data(),c.data()); check(h[row+1]>11000,"the mountain is there",h[row+1]);

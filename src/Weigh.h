@@ -11,6 +11,7 @@
 //   const auto p=weigh::pick(all,purse);     // p.best, p.order, p.worth[i]: use, ease, charm and cost apart, all in work a year
 //
 // Who fills what: parts, cost, lasts, use, no and why: whoever thought the thing up. ease: src/Ease.h. charm: src/Taste.h. No engine, no files, no chance.
+#include "Bonds.h"
 #include "Craftwork.h"
 #include "DetMath.h"
 #include <algorithm>
@@ -23,22 +24,25 @@ namespace aiverse::genesis::weigh {
 using nation::Said;
 
 /// What a people can do; a level takes four times the work of the one before.
-// GIVEN(skills): six crafts and their levels, and which level a thing asks for; to come out of what has to be known for it.
+// Each is a scale of something that can be measured (Reach.h); what level a thing asks for is counted from the thing.
 enum class Skill : std::uint8_t { Heat, Fine, Living, Spin, Reckon, Sky }; inline constexpr int kSkills=6;
 inline constexpr std::array<Said,kSkills> kSkillSaid{{{"жар","heat"},{"точность","fineness"},{"живое","living things"},{"нить","thread"},{"счёт","reckoning"},{"небо","the sky"}}};
 
 enum class Stuff : std::uint8_t { Earth, Living, Thread, Iron, Glass, Light, Carbon }; inline constexpr int kStuffs=7;
 /// heatK: to make it; work: for a kilogram in the thing, by hand, when they first can; strong: Pa in pull, for Earth in pressure; hotK: it bears; shines: throws light back; leads: a current; level: of `skill`, from which they have it.
 struct Matter { Said name; double heatK, work, joule, strong, dense, hotK; bool shines, leads; Skill skill; int level; double lasts; };
-// GIVEN(stuffs): eight stuffs with numbers of their own; to come out of what the ground and the living hold.
-inline constexpr Matter kMatter[kStuffs]{
-    {{"земли и камня","earth and stone"},0,.0004,1e5,2e6,2000,1200,false,false,Skill::Fine,0,60},
-    {{"живой ткани","living tissue"},0,.002,1e6,3e7,800,420,false,true,Skill::Living,3,20},
-    {{"нити и плёнки","thread and film"},0,.006,3e6,6e8,1350,420,false,false,Skill::Spin,2,15},
-    {{"железа","iron"},1450,.006,2.5e7,5e8,7800,900,true,true,Skill::Heat,3,40},
-    {{"стекла","glass"},1450,.005,1.5e7,5e7,2500,900,true,false,Skill::Heat,4,40},
-    {{"лёгкого металла","light metal"},1200,.008,2e8,4e8,2700,700,true,true,Skill::Heat,7,40},
-    {{"угольной нити","carbon thread"},1200,.03,2e8,5e9,1560,800,false,true,Skill::Spin,6,50}};
+/// What they are held by gives strength, heat, force and level (Bonds.h). What is left here is the look of a thing, what a hand takes for it and how long it serves: estimates of hours and years. Living tissue that grows into a shape is asked of breeders: level 3, an estimate too.
+inline const std::array<Matter,kStuffs> kMatter=[] {
+    std::array<Matter,kStuffs> o{{
+        {{"земли и камня","earth and stone"},0,.0004,0,0,0,0,false,false,Skill::Fine,0,60},
+        {{"живой ткани","living tissue"},0,.002,0,0,0,0,false,true,Skill::Living,3,20},
+        {{"нити и плёнки","thread and film"},0,.006,0,0,0,0,false,false,Skill::Spin,0,15},
+        {{"железа","iron"},0,.006,0,0,0,0,true,true,Skill::Heat,0,40},
+        {{"стекла","glass"},0,.005,0,0,0,0,true,false,Skill::Heat,0,40},
+        {{"лёгкого металла","light metal"},0,.008,0,0,0,0,true,true,Skill::Heat,0,40},
+        {{"угольной нити","carbon thread"},0,.03,0,0,0,0,false,true,Skill::Spin,0,50}}};
+    for (std::size_t i=0;i<o.size();++i) { const auto& b=bonds::kBond[i]; auto& m=o[i]; m.heatK=b.current ? 1200 : b.winK; m.joule=bonds::force(b); m.strong=bonds::strong(b); m.dense=b.dense; m.hotK=bonds::bears(b); if (m.skill==Skill::Heat || m.skill==Skill::Spin) m.level=bonds::level(b); }
+    return o; }();
 
 /// Why a thing cannot be. Learn: not yet, they do not know enough; Way: they cannot get there yet. What learning can mend is Learn or Way, all others are for good.
 enum class No : std::uint8_t { None, Learn, Way, Absent, Heat, Weak, Dull, Melts, Source, Senseless, Air, Full }; inline constexpr int kNos=12;

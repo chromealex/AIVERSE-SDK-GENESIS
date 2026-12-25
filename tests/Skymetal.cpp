@@ -43,9 +43,9 @@ int main(int argc, char** argv) {
     // Those who stay. The rest is the same, one number is other.
     { auto c=cases[0]; c.rubble=0; need(sky::decide(c).why==sky::Why::NoRubble,"no small bodies","goes"); }
     { auto c=cases[0]; c.rubble=1e-9; need(!sky::decide(c,200,0).goes,"hardly any small bodies","goes"); }
-    { auto h=all[0].home; h.ground.gravityG=2.5; h.ground.radius*=1.8; h.ground.of(); need(sky::decide(sky::caseOf(h,all[0].seed)).why==sky::Why::Bound,"heavy","leaves"); }
+    { auto h=all[0].home; h.ground.gravityG=2.5; h.ground.radius*=1.8; h.ground.of(); need(sky::decide(sky::caseOf(h,all[0].seed,1,-6000)).why==sky::Why::Bound,"early","gathers metal beyond a planet they have not left"); }
     // In the count of Choice.h: they leave the planet when they did, take the metal later and by themselves, and the rocks near by run out.
-    { auto h=all[0].home; const auto in=sky::quarry(h,all[0].seed); double first=0, sum=0, last=0, most=0, dear=0, cheap=1e30; h.quarry=[&](const weigh::Purse& p, const Beyond& b) { const auto q=in(p,b); if (q.kgYear>0) { if (first<=0) first=p.year+1e6; sum+=q.kgYear*5; most=std::max(most,q.kgYear); cheap=std::min(cheap,q.work); dear=std::max(dear,q.work); } last=q.kgYear; return q; };
+    { auto h=phenomena::with(all[0].home,all[0].seed); const auto in=sky::quarry(h,all[0].seed); double first=0, sum=0, last=0, most=0, dear=0, cheap=1e30; h.quarry=[&](const weigh::Purse& p, const Beyond& b) { const auto q=in(p,b); if (q.kgYear>0) { if (first<=0) first=p.year+1e6; sum+=q.kgYear*5; most=std::max(most,q.kgYear); cheap=std::min(cheap,q.work); dear=std::max(dear,q.work); } last=q.kgYear; return q; };
       const auto s=live(h,-10000,9000); const double up=upYear(s); need(up==upYear(cases[0].story),"quarry","moves the year they leave"); need(first-1e6>up,"quarry","metal before the way up"); need(sum>1e9 && sum<1e15 && last<most*.5 && dear>cheap*1.5,"quarry","never gets scarcer"); }
     { const auto near=sky::rock(metals::Rubble::Core,60), next=sky::rock(metals::Rubble::Core,60,1,1000); need(next.dv>near.dv*5,"rocks","the taken come back"); }
     { const auto far=sky::rock(metals::Rubble::Core,170), near=sky::rock(metals::Rubble::Core,20); need(far.dv>near.dv && far.mass>near.mass*500 && far.spinS>near.spinS,"rocks","the bigger the rarer"); }
