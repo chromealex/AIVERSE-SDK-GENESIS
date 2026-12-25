@@ -402,6 +402,7 @@ void mcBed(vec4 A,vec4 B,vec4 M,float lay,vec3 own,ivec2 block,vec2 p,float px,v
   float all_=grain?seen:max(fine*lay,foot*gran); sky*=mix(1.,open,all_); lit*=mix(1.,shade,grain?seen:fine*lay)*mix(1.,cast_,gran); alb/=max(1.,max(alb.r,max(alb.g,alb.b))/.97); }
 #endif
 // What brings a material back to the brightness it has from afar, for pixels of 32, 8, 2, 1/2, 1/8, 1/16, 1/32 and 1/64 mm; from 128 mm on it needs nothing.
+bool mcFalls(int i){ float k=mcLeafA[i].x; return k>0.&&k<4.5||k>5.5; }      // something lies on it as bodies; 5: moss, which stands
 float mcSame(int i,float px){ float t=log2(.032/max(px,1e-7)),far=clamp(1.+t*.5,0.,1.); t=clamp(t<8.?t*.5:t-4.,0.,7.);
 #ifdef MC_GRAINS
   bool near_=mcThrift.x>0;
@@ -465,7 +466,7 @@ R"glsl(    float w8=flow*(1.-wet)*(1.-rough_)*(1.-skin); float w9=flow*(1.-wet)*
   vec2 pure=vec2(w[i],j<0?0.:w[j]),slow=pure*exp2(1.5*vec2(dot(vec2(cos(float(i)*2.4),sin(float(i)*2.4)),broad_),dot(vec2(cos(float(j)*2.4),sin(float(j)*2.4)),broad_)));
 #endif
   // Fallen leaves lie over the border of their ground too, ever fewer: by the shares without the torn edge, or it would cut them.
-  int fell=mcLeafA[i].x>0.&&mcLeafA[i].x<4.5?i:j>=0&&mcLeafA[j].x>0.&&mcLeafA[j].x<4.5?j:-1; MC_P float many=fell<0?0.:smoothstep(-.35,.75,(fell==i?pure.x-pure.y:pure.y-pure.x)/max(pure.x+pure.y,.001)+(n1-.5)*1.1); bool leafy=many>.02;      // kind 5: moss, whose shoots stand as bodies, Moss.h
+  int fell=mcFalls(i)?i:j>=0&&mcFalls(j)?j:-1; MC_P float many=fell<0?0.:smoothstep(-.35,.75,(fell==i?pure.x-pure.y:pure.y-pure.x)/max(pure.x+pure.y,.001)+(n1-.5)*1.1); if(fell>=0&&(mcLeafA[fell].x>5.5||abs(mcLeafA[fell].x-3.)<.5)) many=smoothstep(-.35,.45,(fell==i?pure.x-pure.y:pure.y-pure.x)/max(pure.x+pure.y,.001))*(.75+.25*smoothstep(-.4,.3,n1)); bool leafy=many>.02;      // kind 5: moss, whose shoots stand as bodies, Moss.h
   // How far inside its own ground a pixel is, 0 on the border, 1 where nothing else lies: single leaves thin out towards it.
   MC_P float inside=smoothstep(0.,.55,(wi-wj)/(wi+wj)); MC_P float whose=(slow.x-slow.y)/max(slow.x+slow.y,.0001);      // the same without the finest tears, -1 to 1: single stones thin out by it on both sides of the border, and none is cut
   float cover=(1.-lie.w)*(MC_LEAN==1?1.-smoothstep(.03,.06,px):1.);
@@ -484,7 +485,7 @@ R"glsl(    float w8=flow*(1.-wet)*(1.-rough_)*(1.-skin); float w9=flow*(1.-wet)*
 #if MC_LEAN
   if(j>=0){ float whole_=mix(.2,1.,inside); N1*=whole_; ci=mix(mix(ci,cj,.5),ci,.5+.5*inside); F.w=mix(1.,F.w,whole_); }      // one sheet a pixel: the relief of both sinks towards the border
 #endif
-  if(mcLeafA[i].x>4.5){ float bodies=MC_LEAN==1?1.-smoothstep(.0007,.0018,px):1.-smoothstep(.0016,.0032,px); ci=mix(ci,dot(ci,vec3(.3,.59,.11))*vec3(1.28,.93,.59),bodies*.35)*(1.-.2*bodies); N1*=1.-.8*bodies; F.w=mix(F.w,1.,bodies*.5); }      // near by its shoots stand as bodies (Moss.h) and this is their floor: hardly darker than the crust from afar, for where winter or a road leaves none it is all there is
+  if(mcLeafA[i].x>4.5&&mcLeafA[i].x<5.5){ float bodies=MC_LEAN==1?1.-smoothstep(.0007,.0018,px):1.-smoothstep(.0016,.0032,px); ci=mix(ci,dot(ci,vec3(.3,.59,.11))*vec3(1.28,.93,.59),bodies*.35)*(1.-.2*bodies); N1*=1.-.8*bodies; F.w=mix(F.w,1.,bodies*.5); }      // near by its shoots stand as bodies (Moss.h) and this is their floor: hardly darker than the crust from afar, for where winter or a road leaves none it is all there is
   if(i>3&&i<8) L.a=mix(.6,1.,L.a);   // blades and leaves lie every way within a pixel
   alb=mix(alb,ci,cover); rough=mix(rough,L.a,cover); sky=mix(1.,F.w,cover); N1-=n*dot(N1,n); n=normalize(n-N1*cover);
 #ifdef MC_GRAINS
@@ -494,7 +495,12 @@ R"glsl(    float w8=flow*(1.-wet)*(1.-rough_)*(1.-skin); float w9=flow*(1.-wet)*
     vec3 m=normalize((dot(mcSlope,mcSlope)>0.?mcSlope:seen)*U),Z=vec3(0,0,1),X=vec3(1,0,0); int ring=int(acos(clamp(m.z,-1.,1.))/.62831853+.5),side=0; if(ring>0){ side=int(floor(atan(m.y,m.x)/.78539816+.5)); float s=float(side)*.78539816,t=float(ring)*.62831853; X=vec3(-sin(s),cos(s),0.); Z=vec3(cos(s)*sin(t),sin(s)*sin(t),cos(t)); }
     vec3 Y=cross(Z,X); ivec3 xi=ivec3(round(X*8192.)),yi=ivec3(round(Y*8192.)); ivec2 far=ivec2(b.x*xi.x+b.y*xi.y+b.z*xi.z,b.x*yi.x+b.y*yi.y+b.z*yi.z); vec2 g=vec2(far&8191)/1024.+vec2(dot(at,vec3(xi)),dot(at,vec3(yi)))/8192.,over=floor(g/8.),hx=vec2(dot(gx,X),dot(gx,Y)),hy=vec2(dot(gy,X),dot(gy,Y)); g-=over*8.; ivec2 c=(far>>13)+ivec2(over)+ivec2(ring*4099,side*2053);
     mat3 R=U*mat3(X,Y,Z); vec3 S=mcMore.yzw,h=n*R,a=alb; float r=rough,l=1.,much=(MC_LEAN==1?1.-smoothstep(.0006,.0011,px):1.-smoothstep(.0025,.005,px))*cover; h.z=max(h.z,.05); h=normalize(h);
-    bool lying=leafy&&mcLeafA[fell].x>2.5&&ring<2; float bare=lying&&fell==i?mcSwept(mcLeafA[i],px):0.; if(bare>0.){ a=alb=mix(alb,mix(base,mcOwn[i].rgb,mcMean[i].w*own)*.62,bare); h=normalize(mix(h,seen*R,bare*.85)); sky=mix(sky,1.,bare); n=R*h; } int under=mcLeafA[i].x<4.5?i:mcBedA[1].x>0.?1:mcBedA[0].x>0.?0:i; bool bed=mcBedA[under].x>0.; vec3 V=normalize(-d*R),L=normalize(S*R); macroMost=mcThrift.x; macroShade=mcSunny>.004?float(mcThrift.y):0.; float open_=1.;
+    if(leafy&&mcLeafA[fell].x>5.5) mcGreen=mix(base,mcOwn[fell].rgb,mcMean[fell].w*own); else if(leafy&&fell!=i) mcGreen=cj; bool lying=leafy&&mcLeafA[fell].x>2.5&&ring<2; float bare=mcFalls(i)&&ring<2?mcSwept(mcLeafA[i],px):0.; if(bare>0.){ vec3 soil=mix(base,mcOwn[i].rgb,mcMean[i].w*own)*.62;
+      // Under grass: brown earth, here and there a green film of moss.
+      if(mcLeafA[i].x>5.5){ float film=smoothstep(-.50,-.05,mcNoise(c,g,.0625,61u)*.6+mcNoise(c,g,.0078125,62u)*.4); soil=mix(dot(soil,vec3(.3,.59,.11))*vec3(1.35,.95,.55),soil*1.25,film*.85); }
+      else if(mcLeafA[i].x<3.5){ mcGreen=alb; soil=dot(soil,vec3(.3,.59,.11))*vec3(1.25,.98,.62); }      // under needles: dark brown earth
+      if(j>=0) soil=mix(cj,soil,smoothstep(-.1,.8,whose));      // towards the border it takes the colour of the earth beyond
+      a=alb=mix(alb,soil,bare); h=normalize(mix(h,seen*R,bare*.85)); sky=mix(sky,1.,bare); n=R*h; } int under=mcLeafA[i].x<4.5||mcLeafA[i].x>5.5&&bare<=0.?i:mcBedA[1].x>0.?1:mcBedA[0].x>0.?0:i; bool bed=mcBedA[under].x>0.; vec3 V=normalize(-d*R),L=normalize(S*R); macroMost=mcThrift.x; macroShade=mcSunny>.004?float(mcThrift.y):0.; float open_=1.;
 #ifndef MC_PLAIN     // Direct3D's compiler works half a minute on the finest skin of solid rock and turf: world.js leaves it out there, loose ground keeps its grains
     if(much>0.&&!bed&&!(lying&&fell==i)&&mcLeafA[i].x<4.5){ vec3 a0=a,h0=h; macroSkin(i,c,g,hx,hy,1.,V,L,a,h,r,l); float k=j>=0?mix(.4,1.,inside):1.; a=mix(a0,a,k); h=normalize(mix(h0,h,k)); l=mix(1.,l,k); }      // its finest relief is worn down towards the border
 #endif
@@ -502,12 +508,12 @@ R"glsl(    float w8=flow*(1.-wet)*(1.-rough_)*(1.-skin); float w9=flow*(1.-wet)*
     int near_=j>=0&&mcBedA[j].x>0.&&mcLeafA[j].x<4.5?j:-1; MC_P float lay=bed?near_>=0||j<0||under!=i?1.:smoothstep(-.7,.05,whose):near_>=0?smoothstep(-.7,.05,-whose):0.;
     if(much>0.&&lay>.02){ int k=bed?under:near_; vec4 A=mcBedA[k],B=mcBedB[k],M=mcBedC[k]; vec3 of=bed?near_>=0||under!=i?a:mix(mix(alb,pi_,cover),a,smoothstep(0.,.5,whose)):mix(base,cj,cover);
       if(!bed){ float over=lay*(1.-smoothstep(1.4,3.6,A.x/px))*cover; a=mix(a,of,over); h=normalize(mix(h,normalize(n*R+vec3(0,0,.6)),over)); l=mix(l,1.,over); }      // grains too small to be seen one by one cover as much
-      if(bed&&near_>=0&&under==i){ float t=smoothstep(-.7,.7,whose); A.zw=mix(mcBedA[near_].zw,A.zw,t); B.yz=mix(mcBedB[near_].yz,B.yz,t); M=mix(mcBedC[near_],M,t); } B.z*=lay;
+      if(bed&&near_>=0&&under==i){ float t=smoothstep(-.7,.7,whose); A.zw=mix(mcBedA[near_].zw,A.zw,t); B.yz=mix(mcBedB[near_].yz,B.yz,t); M=mix(mcBedC[near_],M,t); } if(mcLeafA[i].x>5.5&&under!=i) B.z=max(B.z,.10); B.z*=lay;
       mcBed(A,B,M,lay,of,c,g,px,V,L,a,h,r,open_,l); } sky*=mix(1.,open_,much); float level=max(dot(n,S),0.); n=normalize(mix(n,R*h,much));
     n=normalize(n+S*max(0.,level*(i==3?.6:.32)-dot(n,S))*much*.9);   // grains pass light on: a side turned from the star gets it from its neighbours
     alb=mix(alb,a,much); rough=mix(rough,r,much); lit=mix(1.,l,much);
 #ifndef VOID     // nothing falls from trees where there is no air
-    if(leafy&&(ring<2||lying)){ h=normalize(n*R); vec4 LA=mcLeafA[fell]; LA.w*=many; if(LA.x<2.5) mcLitter(fell,LA,mcLeafB[fell],c,g,px,length(d),V,L,alb,h,rough,sky,lit); else mcFallen(fell,LA,mcLeafB[fell],c,g,px,length(d),V,L,alb,h,rough,sky,lit); n=normalize(R*h); }
+    if(leafy&&(ring<2||lying)){ h=normalize(n*R); vec4 LA=mcLeafA[fell]; LA.w*=many; if(LA.x<2.5||LA.x>5.5) mcLitter(fell,LA,mcLeafB[fell],c,g,px,length(d),V,L,alb,h,rough,sky,lit); else mcFallen(fell,LA,mcLeafB[fell],c,g,px,length(d),V,L,alb,h,rough,sky,lit); n=normalize(R*h); }
 #endif
     }
 #endif
