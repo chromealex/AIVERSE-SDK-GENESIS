@@ -23,22 +23,23 @@ public:
 
     void set(int body, double radius, Township t) {
         const bool other=body!=body_ || t.plan.id!=town_.plan.id; body_=body; radius_=radius; town_=std::move(t); up_=planet::normalize(town_.homes.up); x_=planet::normalize(planet::cross(std::fabs(up_.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up_)); y_=planet::cross(up_,x_);
-        customs_=Customs::of(town_.folk,town_.ways,town_.dayHours,town_.locked); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year); laid_=housed_=false; roofs_.clear(); smoked_=-1e9; if (other) shown_.clear(); ++changes;
-        if (abodes) abodes->set(body_,radius_,town_.land,town_.build,{town_.homes},town_.year);
+        customs_=Customs::of(town_.folk,town_.ways,town_.dayHours,town_.locked); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year); laid_=housed_=false; roofs_.clear(); floor_=0; smoked_=-1e9; if (other) shown_.clear(); ++changes;
+        if (abodes) { abodes->worn=town_.worn; abodes->set(body_,radius_,town_.land,town_.build,{town_.homes},town_.year); }
     }
     void clear() { body_=-1; shown_.clear(); if (bustle) { bustle->haul=nullptr; bustle->reeks.clear(); } if (abodes) abodes->set(-1,1,{},{},{}); ++changes; }
     int body() const { return body_; }
     const Township& town() const { return town_; }
     const Dwellers& life() const { return life_; }
     const Haul& haul() const { return haul_; }
-    /// Metres from the edge of the town, 1e300 on another body.
-    double away(int body, Vec eye) const { return body!=body_ ? 1e300 : std::max(0.,planet::length(eye-up_*radius_)-town_.homes.radius); }
+    /// Metres from the edge of the town, 1e300 on another body. Up from its own ground: a town may stand on a plateau.
+    double away(int body, Vec eye) const { if (body!=body_) return 1e300; const double r=planet::length(eye), side=planet::length(eye*(1/std::max(r,1.))-up_)*(radius_+floor_)-town_.homes.radius; return std::hypot(std::max(0.,side),std::max(0.,r-radius_-floor_)); }
     Point place(Vec at) const { const Vec d=planet::normalize(at); const double u=std::max(planet::dot(d,up_),.1); return {planet::dot(d,x_)*radius_/u,planet::dot(d,y_)*radius_/u}; }
     Vec over(double x, double z) const { return planet::normalize(up_*radius_+x_*x+y_*z); }
 
     /// One frame. look: the bodies as the herd knows them, -1 while they are not here; stride(kind): metres of one cycle of its walk. The list holds until the next call.
     template<class Stride> const std::vector<Beast>& step(double dt, const Now& now, const Ground& ground, const Dwellers::Look& look, const Stride& stride, const std::vector<Vec>& hunters={}) {
-        shown_.clear(); noises_.clear(); if (body_<0 || away(body_,now.eye)>kFar) return shown_;
+        shown_.clear(); noises_.clear(); if (body_>=0) if (const double h=ground.height(up_);std::isfinite(h)) floor_=h;
+        if (body_<0 || away(body_,now.eye)>kFar) return shown_;
         // The hour by the star over the town, so the day of the people is the day one sees.
         const double high=std::asin(std::clamp(planet::dot(now.sun,up_),-1.,1.))*180/planet::kPi; sky_.hour=now.hour; sky_.day=std::int64_t(now.day); sky_.warm=now.warm; sky_.rain=now.rain; sky_.storm=now.storm; sky_.dark=std::clamp(.5-high/12,0.,1.); sky_.star=std::atan2(planet::dot(now.sun,x_),planet::dot(now.sun,y_));
         if (!laid_ && std::isfinite(ground.height(up_))) { laid_=true; const auto h=[g=ground.height,this](double x, double z) { const double v=g(over(x,z)); return std::isfinite(v) ? v : 0; }; haul_.set(town_.plan,town_.era,town_.ways,town_.folk,{h,[w=ground.water,this](double x, double z) { return w(over(x,z)); }},town_.year);
@@ -78,7 +79,7 @@ private:
         life_.words(dt,[&](const Dwellers::One& q, double force, double pitch) { if (noises_.size()<48) noises_.push_back({customs_.speech==Speech::Knock ? Knock : customs_.speech==Speech::Thrum ? Hum : Word,over(q.x,q.z),force,pitch,town_.folk.heightM*q.size}); });
     }
     double lamps() const { return sky_.dark<=0 ? 0 : .85*life_.awake(sky_.hour,sky_.day); }
-    int body_=-1; double radius_=1, seconds_=0, smoked_=-1e9; bool laid_=false, housed_=false; std::unordered_map<std::uint32_t,std::array<double,3>> roofs_; Vec up_{0,1,0}, x_{1,0,0}, y_{0,0,1}; Township town_; Customs customs_; Dwellers life_; Haul haul_; Dwellers::Sky sky_; std::vector<Beast> shown_; std::vector<Noise> noises_; double ground_=0;
+    int body_=-1; double radius_=1, seconds_=0, smoked_=-1e9; bool laid_=false, housed_=false; std::unordered_map<std::uint32_t,std::array<double,3>> roofs_; Vec up_{0,1,0}, x_{1,0,0}, y_{0,0,1}; Township town_; Customs customs_; Dwellers life_; Haul haul_; Dwellers::Sky sky_; std::vector<Beast> shown_; std::vector<Noise> noises_; double ground_=0, floor_=0;      // the ground under the eye and under the middle of the town
 };
 
 } // namespace genesis::world

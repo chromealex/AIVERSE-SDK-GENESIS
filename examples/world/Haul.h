@@ -92,7 +92,8 @@ private:
     void leave(Wain& w) { lay(w); if (w.way.size()<2 || w.kind==Carry::Burrows) return; w.ox=w.out>0 ? w.x-w.way[0].x : 0; w.oz=w.out>0 ? w.z-w.way[0].z : 0; }
     void lay(Wain& w) {
         ++w.trip; w.way.clear(); w.s=0; if (w.kind==Carry::Floats) { sail(w); return; }
-        if (w.kind==Carry::Burrows) { const int n=int(mouths_.size()); w.to=int(dice(w.id,w.trip*3+10)*n)%n; for (int k=0;k<n;++k) { const bool taken=std::any_of(all_.begin(),all_.end(),[&](const Wain& o) { return &o!=&w && o.to==w.to; }); if (!taken && w.to!=w.from) break; w.to=(w.to+1)%n; if (k==n-1) { w.to=w.from; w.wait=8; return; } } const auto a=mouths_[std::size_t(w.from%n)], b=mouths_[std::size_t(w.to)]; w.way={{a.x,a.z,0,0},{b.x,b.z,0,0}}; measure(w.way); return; }
+        if (w.kind==Carry::Burrows) { const int n=int(mouths_.size()); w.to=int(dice(w.id,w.trip*3+10)*n)%n; for (int k=0;k<n;++k) { const bool taken=std::any_of(all_.begin(),all_.end(),[&](const Wain& o) { return &o!=&w && o.to==w.to; }); const auto &p=mouths_[std::size_t(w.from%n)], &q=mouths_[std::size_t(w.to)]; if (!taken && std::hypot(p.x-q.x,p.z-q.z)>12) break;      // it has to be down before it can be elsewhere
+            w.to=(w.to+1)%n; if (k==n-1) { w.to=w.from; w.wait=8; return; } } const auto a=mouths_[std::size_t(w.from%n)], b=mouths_[std::size_t(w.to)]; w.way={{a.x,a.z,0,0},{b.x,b.z,0,0}}; measure(w.way); return; }
         const int n=int(stops_.size()); for (int k=0;k<6 && w.way.empty();++k) { w.to=int(dice(w.id,w.trip*11+20+std::uint32_t(k))*n)%n; if (w.to==w.from) continue; const auto &a=town_.plots[std::size_t(stops_[std::size_t(w.from%n)])], &b=town_.plots[std::size_t(stops_[std::size_t(w.to)])];
             if (w.kind==Carry::Gliders) { fly(w,a,b); continue; }
             for (const auto& p:streets_.way(town_,a.node,b.node)) w.way.push_back({p.x,p.z,0,0}); measure(w.way); if (w.way.size()<2 || w.way.back().at<14*body_) { w.way.clear(); continue; }
