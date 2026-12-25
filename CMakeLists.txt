@@ -452,6 +452,8 @@ foreach(mode IN ITEMS 0 1)
     add_test(NAME core_shipwright COMMAND core_shipwright)
     add_executable(core_skiff tests/Skiff.cpp)
     add_test(NAME core_skiff COMMAND core_skiff)
+    add_executable(core_carrier tests/Carrier.cpp)
+    add_test(NAME core_carrier COMMAND core_carrier)
     # From star to star, and the wave of a people over the galaxy (docs/starfaring.md).
     add_executable(core_shipform tests/Shipform.cpp)
     add_test(NAME core_shipform COMMAND core_shipform)

@@ -1683,20 +1683,20 @@ async function mount(canvas, o) {
     /// passed. Good for some hours, farther away `seconds` counts too little. Null: this body has none.
     dawn(id, at, dayHours) { const p = M._world_dawn ? M._world_dawn(names.indexOf(id), at.lat, at.lon, dayHours * 3600) >> 3 : 0; return p ? { seconds: M.HEAPF64[p], in: M.HEAPF64[p + 1], tall: M.HEAPF64[p + 2] } : null; },
     /// The rockets of a people (docs/spaceflight.md). spaceport(id, {lat, lon, turn, people, tonnes, satellites, station, moons, planets, everyDays, first}) builds a pad on a body.
-    /// launch(12): lift-off in so many seconds, on the clock of the scene, which then runs by itself. False: no pad, or no rocket gets off that planet.
+    /// launch(12): lift-off in so many seconds (of a rocket that is carried or pushed at first: it is let go then, and what carries it starts rocket.lead seconds before), on the clock of the scene, which then runs by itself. False: no pad, or no rocket gets off that planet.
     /// escort('rocket' | 'station' | 'ship' | 'satellite' | 'mine', {which, ground}): the camera stays with it; ground: the rocket from beside the pad. escort(null) lets go.
     /// rocket: how it goes now, null where there is no pad. ship(i): of one of the ships.
     spaceport(id, spec) { const there = !!heapText(JSON.stringify(spec), p => M._world_spaceport(names.indexOf(id), p)); if (there) stuffs_(); return there; },
     /// The nearest date at which the star stands well over a place of a body.
     daylight(id, lat, lon) { const i = names.indexOf(id); return i < 0 ? null : M._world_daylight(i, lat, lon); },
     /// The nearest date at which the station or a ship of the people is in full light: sunlit('ship', 1).
-    sunlit(what, which = 0) { return M._world_sunlit([null, 'rocket', 'station', 'ship', 'satellite', 'mine'].indexOf(what), which); },
+    sunlit(what, which = 0) { return M._world_sunlit([null, 'rocket', 'station', 'ship', 'satellite', 'mine', 'yard'].indexOf(what), which); },
     launch(after = 12) { return !!M._world_launch(after); },
-    escort(what, { which = 0, ground = false } = {}) { return !!M._world_escort([null, 'rocket', 'station', 'ship', 'satellite', 'mine'].indexOf(what || null), which, ground ? 1 : 0); },
+    escort(what, { which = 0, ground = false } = {}) { return !!M._world_escort([null, 'rocket', 'station', 'ship', 'satellite', 'mine', 'yard'].indexOf(what || null), which, ground ? 1 : 0); },
     get rocket() {
-      const p = M._world_rocket ? M._world_rocket() >> 3 : 0; if (!p) return null; const v = M.HEAPF64.subarray(p, p + 29);
+      const p = M._world_rocket ? M._world_rocket() >> 3 : 0; if (!p) return null; const v = M.HEAPF64.subarray(p, p + 32);
       return { body: names[v[0]], seconds: v[1], high: v[2], speed: v[3], push: v[4], ambient: v[5], stage: v[6], stages: v[7], length: v[8], tonnes: v[9], orbit: v[10], climb: v[11], reach: ['easy', 'hard', 'barely', 'never'][v[12]], perTonne: v[13], away: v[14] < 0 ? null : v[14],
-        escort: [null, 'rocket', 'station', 'ship', 'satellite', 'mine'][v[15]], ground: !!v[16], satellites: v[17], station: !!v[18], ships: v[19], lat: v[20], lon: v[21], coming: !!v[22], pad: v[23] < 0 ? null : v[23], air: v[24], width: v[25], way: ['rocket', 'thread', 'river', 'beam'][v[26]], top: v[27], power: v[28] };
+        escort: [null, 'rocket', 'station', 'ship', 'satellite', 'mine', 'yard'][v[15]], ground: !!v[16], satellites: v[17], station: !!v[18], ships: v[19], lat: v[20], lon: v[21], coming: !!v[22], pad: v[23] < 0 ? null : v[23], air: v[24], width: v[25], way: ['rocket', 'thread', 'river', 'beam', 'wings', 'tube'][v[26]], top: v[27], power: v[28], lead: v[29], come: v[30], flights: v[31] };
     },
     ship(i = 0) { const p = M._world_ship(i) >> 3; if (!p) return null; const v = M.HEAPF64.subarray(p, p + 7); return { to: names[v[0]], about: names[v[1]], part: v[2], share: v[3], speed: v[4], burns: v[5], from: v[6] }; },
     /// How far the gate of the refuge of a body stands open, 0..1 (Refuge.h); null: it has none.

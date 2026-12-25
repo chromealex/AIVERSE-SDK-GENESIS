@@ -2,8 +2,8 @@
 
     python3 tools/world/spaceports.py path/to/world_spaceport_told [--check]
 
-Run it after tools/world/alien.py, and when the numbers of a planet, src/Nation.h, src/Craftwork.h, src/Ascent.h, src/Shipwright.h, src/Thrust.h, src/Choice.h or src/Vessel.h change; --check says if that was forgotten.
-What a hand may set stays as it is: people, satellites, station, everyDays, first, turn, fire.
+Run it after tools/world/alien.py, and when the numbers of a planet, src/Nation.h, src/Craftwork.h, src/Ascent.h, src/Shipwright.h, src/Thrust.h, src/Choice.h, src/Upways.h or src/Vessel.h change; --check says if that was forgotten.
+What a hand may set stays as it is: people, satellites, station, everyDays, first, fire; turn where no road of its own gives one.
 """
 import json
 import subprocess
@@ -37,7 +37,7 @@ def main(exe, check):
         t["craft"] = CRAFTS[t["craft"]]
         t["planets"] = int(t["years"][3] <= 0)  # by now one of theirs goes to other planets
         new = {**HAND, "people": i + 1, **(was or {}), **t}
-        print(p["id"], ("rocket", "thread", "river", "beam")[way], new["lat"], new["lon"], new["tonnes"])
+        print(p["id"], {1: "tube", 3: "wings"}.get(t.get("road", {}).get("hold"), ("rocket", "thread", "river", "beam")[way]), new["lat"], new["lon"], new["tonnes"])
         if was and all(k in was for k in GROWN if k in new) and not near(*({k: v for k, v in o.items() if k not in GROWN} for o in (new, was))):
             continue
         wrong += 1

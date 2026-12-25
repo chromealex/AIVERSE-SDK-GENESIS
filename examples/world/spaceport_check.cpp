@@ -4,6 +4,7 @@
 #include "LiftForm.h"
 #include "VesselForm.h"
 #include "MineForm.h"
+#include "RoadForm.h"
 #include <cstdio>
 using namespace genesis::world; namespace fl=aiverse::genesis::rocketry;
 static int bad=0; static void want(bool ok, const char* what, double got=0) { if (!ok) { ++bad; std::printf("FAILED %s (%g)\n",what,got); } }
@@ -15,6 +16,12 @@ int main() {
     double was=0; for (double g:{.4,.7,1.,1.3,1.6,2.}) { const auto l=fl::launch({9.81*g,6.371e6*std::sqrt(g),1e5,288,.029,86400},7); want(l.can() && l.perTonne>was,"more weight, a larger rocket",g); was=l.perTonne; } want(!fl::launch({9.81*6,1.6e7,1e5,288,.029,86400},7).can(),"six times our weight holds everybody down");
     // A climb without a jump that ends round and level.
     for (const auto& l:{earth,moon}) { double high=0; for (double t=0;t<l.way.back().t+600;t+=1) { const auto m=l.at(t); want(std::isfinite(m.high) && std::fabs(m.high-high)<9000 && m.high>=0,"a climb without a jump",t); high=m.high; } want(std::fabs(high-l.orbit)<50,"ends in its orbit",high); }
+    // A rocket that is let go high up and at a pace needs less, and goes on from there without a jump.
+    { const fl::World vihor{7.3,5e6,80000,288,.029,80000}; const auto S=fl::Fuel::Spirit; const auto plain=fl::launch(vihor,2.56,S,S), high=fl::launch(vihor,2.56,S,S,{13696,256,.05}); want(plain.can() && high.can() && high.mass<plain.mass*.95,"wings spare it something",high.mass/plain.mass); double was2=13696; for (double t=0;t<high.way.back().t;t+=1) { const auto m=high.at(t); want(m.high>13696*.6 && std::fabs(m.high-was2)<9000,"it goes on from where it was let go",m.high); was2=m.high; } want(std::fabs(was2-high.orbit)<3000,"up to its orbit",was2);
+        const auto at=rocket::Taste::of(5,0); const auto wings=rocket::carrier::design({7.3,.96,80000,11400},{5e9,1560},{high.mass,25,2},13696,256); want(wings.can,"wings are found"); const auto sl=rocket::carrier::sledge(7.3,.17,high.mass,256,2500);
+        for (int k:{0,1}) { rocket::Lift l; if (k) rocket::field(l,at,rocket::of(at,6),wings,-wings.roll-70,650); else rocket::tubes(l,at,rocket::of(at,3),sl,2500,2,25); want(l.base.triangles()>10000 && l.base.triangles()<700000,"a road is whole",double(l.base.triangles())); for (const auto& p:l.base.points) if (!std::isfinite(p.x+p.y+p.z)) { want(false,"a point that is nowhere",k); break; }
+            std::vector<int> held(l.base.points.size()); for (const auto& r:l.roots) for (auto i=r.from;i<r.to;++i) ++held[i]; for (const auto& r:l.drapes) for (auto i=r.from;i<r.to;++i) ++held[i]; want(*std::max_element(held.begin(),held.end())<=1,"no part of a road held by two places of the ground",k); }
+        const auto c=rocket::carried(at,wings,2,25); want(c.triangles()>5000 && c.high.y-c.low.y>wings.span*.95 && c.high.y-c.low.y<wings.span*1.1,"as wide as the model says",c.high.y-c.low.y); want(rocket::hangs(wings,2)+1<wings.legs-.3,"the rocket does not touch the field",wings.legs); want(rocket::sledge(at,sl,2,25).triangles()>1000,"a sledge"); }
     // Forms: whole, right way up, none too heavy.
     for (unsigned p=1;p<=24;++p) { const auto t=rocket::Taste::of(p); const auto l=fl::launch({},20,t.low,t.high); want(l.can(),"every people finds a rocket",p); const auto r=rocket::build(t,l); const auto pad=rocket::pad(t,r,true); std::size_t n=0; const auto whole=[&](const hamlet::Mesh& m) { n+=m.triangles(); for (auto i:m.index) if (i>=m.points.size()) return false; for (const auto& q:m.points) if (!std::isfinite(q.x+q.y+q.z)) return false; return !m.index.empty(); };
         for (const auto& s:r.stages) want(whole(s.mesh) && s.mesh.low.z>-.6*l.width && s.bell>0,"a stage",p); want(whole(r.top.mesh) && whole(pad.mesh) && whole(pad.arm),"a pad",p); for (int k:{0,1,2}) want(whole(rocket::satellite(t,k,2)),"a satellite",p); for (bool f:{false,true}) want(whole(rocket::ship(t,60,f)),"a ship",p); want(whole(rocket::station(t,40)),"a station",p); want(n<900000,"triangles",double(n)); }

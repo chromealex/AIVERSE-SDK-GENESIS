@@ -4,24 +4,23 @@ How the peoples of invented planets go to space, and what flies there. Nothing i
 
 ## The way up
 
-`src/Ascent.h`, no engine. `ascent::choose(world,means,load)` takes the cheapest way that the planet and the stuffs allow. `Means` holds the strongest fibre, metal within reach, the thinnest tight skin and the power that can be gathered in one place; [nations](nations.md) count them (`src/Craftwork.h`).
+A people whose whole story is known goes up the way it came to by itself: `src/Upways.h` puts roads together out of what holds, what drives and what burns, and `src/Choice.h` weighs them against all else the people wants ([upways.md](upways.md)). `examples/world/spaceport_told.cpp` takes the road the story chose, finds ground for it and writes it as `road` of the spaceport.
 
-| Way | What it is | What forbids it |
-|---|---|---|
-| Thread | a rope from the ground past the height where a satellite stands over one place | a fibre too weak for the weight and the turn of the planet: the rope would have to be thousands of times thicker in the middle |
-| River | iron grains run round inside two tubes and carry them, an arc over the air | no metal |
-| Beam | a bladder lifts the craft through thick air, then light from the ground heats water in it | thin air, no tight skin, too little power |
-| Rocket | `src/Rocketry.h` | heavy planets: no stage carries the next |
+| Planet | Weight | Road | Let go at | Rocket | A start brings |
+|---|---|---|---|---|---|
+| Vihor | 0.74 g | wings | 13.7 km, 256 m/s | 35 t, two stages, 25 m | 2.6 t |
+| Aera | 0.58 g, 2.2 bar | steam in two tubes up a mountain | 13.1 km, 294 m/s | 112 t, two stages, 39 m | 9 t |
+| Lethe | 0.33 g | the rocket alone | the ground | 70 t, two stages, 37 m | 9.3 t |
 
-Three planets of `examples/site/alien/systems.json`:
+All three burn spirit with oxygen. `src/Rocketry.h` flies each rocket second by second from where it is let go (`Start`): it holds its nose up until its way comes after, then follows it. It takes two stages where the estimate of `src/Upways.h` has two to four; the masses agree to a tenth or so.
 
-| Planet | Weight | Way | Numbers of the model |
-|---|---|---|---|
-| Vihor | 0.74 g | river | 126 km high, iron at 12.5 km/s, 60 t a start |
-| Aera | 0.58 g, 2.2 bar | beam | the bladder to 47 km, then 5 GW, 30 t a start |
-| Lethe | 0.33 g, a day of 40 h | thread | stands at 25 442 km, ends at 51 800 km, 58 times thicker there than at the ground; the climb takes 3.7 days |
+`src/Carrier.h` works out what throws the rocket:
 
-With its present fibres the Earth gets no thread, and a load for a river or a beam fails there too.
+- `design()` tries 1 280 craft with wings: one or two pairs, one or two hulls, two to eight fans, sixteen slendernesses, five loads of the wing. The mass of each is counted until it closes, and the cheapest that gets off a field of 3.5 km stays. Vihor's has two pairs of narrow wings, one hull and two fans: 25 m across, 7 t of its own and 44 t with the rocket. Two hulls or one pair cost it a few per cent more.
+- `climb()` is its way from the first move to letting go: 28 minutes.
+- `sledge()` sizes the tubes: half of the road is for gathering pace, half for stopping the sledge. Water kept hot under pressure gives the steam.
+
+Peoples without a story still take the cheapest way of `src/Ascent.h`: a thread, a river of iron, a beam or a rocket. Weights of machines are estimates.
 
 ## Ships
 
@@ -39,7 +38,7 @@ One errand, 60 folk there and back and 200 t of cargo over 0.58 au:
 |---|---|---|---|---|---|
 | Vihor | steel, slag against rays | 220 | 2 300 t | 0.83 km² | turns |
 | Aera | grown | 330 | 7 450 t | 1.93 km² | none |
-| Lethe | thread, thrown from the end of the one at home | 270 | 6 205 t | 1.46 km² | turns |
+| Lethe | thread | 270 | 6 205 t | 1.46 km² | turns |
 
 All throw water, charged and driven by the light of the star at 120 km/s: an engine of their own finding (`src/Thrust.h`, `src/Fit.h`). A sheet weighs more for every metre of its side, for something has to hold it out. The coil of `src/Vessel.h` fails: the wind of a star is too weak for it. Prices of stuffs and work and masses of machines are assumptions, named in the file; the pull of the star is left out.
 
@@ -50,6 +49,10 @@ Then the frame: every bar that could join two places is there at first, the forc
 
 Two ships of each people are grown so, one to planets and one to the nearest moon, and kept as rows of numbers with their planet (`form`, `near` in `systems.json`, by `tools/world/spaceports.py`). `examples/world/GrownHull.h` draws the rows and adds nothing but skin: how a wall is put together follows from its thickness and stuff. Assumed: volumes for each person, the jolt of a berthing (0.05 m/s²), safety factors, a room worth twenty tonnes of spare. Not reckoned: heat inside, noise, fatigue. The station, satellites, the great ships of `src/Vessel.h` and the craft of the launch are still drawn shapes.
 
+## Put together in orbit
+
+No start brings a ship whole. The one to the nearest moon takes 160 flights from Vihor, 64 from Aera and 55 from Lethe (`flights`). `rocket::raised()` says what of it is there after so many: the frame from the middle outwards, the great bodies, what sheds heat, and last the sheets. In the scene every start adds a part beside the station (`view.escort('yard')`); a ship that is whole leaves and the next is begun. The order is ours; what goes into the ship is the model's.
+
 ## The craft of a town
 
 `src/Skiff.h` tries three ways to stay up in the air of a place, at every size and speed: blown rings, two pairs of beating skins, a bag of hydrogen. It takes gravity, the density of the air, the weight of the folk, the load, the berth, the wind that people on the berth can stand, and closes the mass on itself. Costs are joules, as for the ships. In air like ours a slow trip across a town is cheapest in a bag: for three grown-ups of 90 kg a body 6.5 m wide and 14 m long that weighs 90 kg. Rings blow people off the berth or cost three times as much; at a third of our weight beating skins win for made craft. Assumed: 250 W/kg for grown flesh and 2500 W/kg for motors, skins of 0.18 kg/m2, a wind of 6 m/s in the streets. Left out: the ballast a bag takes when a load leaves it.
@@ -59,14 +62,15 @@ Two ships of each people are grown so, one to planets and one to the nearest moo
 ## In the scene
 
 - `examples/world/LiftForm.h`: the launch places. `sit()` puts a part into the ground with `Footing.h`: soil lies against it, stones round it. Hardened ground and tracks follow the ground point by point.
+- `examples/world/RoadForm.h`: the craft with wings and its field, the tubes and their sledge. The road lies on a smooth line over the real ground; banks and legs go down to it.
 - `examples/world/Spaceport.h`: draws them. What stands on the ground is set on the triangles that are drawn (`Ground::Floor`), anew when finer ground comes.
 - `spaceport` of a planet in `systems.json`: place, craft, load, stuffs, years and power of the steps. `tools/world/spaceports.py` writes it from the history; `site_spaceports` tells when that was forgotten.
-- `view.launch(12)` starts in twelve seconds, `view.launch(-60)` a minute ago. `view.rocket` tells where the craft is.
+- `view.launch(12)` starts in twelve seconds, `view.launch(-60)` a minute ago. A rocket that is carried is let go then; its carrier starts `view.rocket.lead` seconds before. `view.rocket` tells where the craft is.
 - `genesis_spaceport_stills` (`examples/world/spaceport_stills.cpp`): pictures without a browser.
 
 ## Checks
 
-`core_shipwright`: parts add up to the ship, nothing is made of what the planet lacks, more to do never costs less. `world_spaceport`: the ways and what forbids them, whole meshes, no part held by two places of the ground, each step larger than the last. `site_spaceports`: the list agrees with the history.
+`core_carrier`: wings bear what they carry, a stronger stuff gives a lighter craft, the climb ends where it should. `core_shipwright`: parts add up to the ship, nothing is made of what the planet lacks, more to do never costs less. `world_spaceport`: the ways and what forbids them, whole meshes, no part held by two places of the ground, each step larger than the last. `site_spaceports`: the list agrees with the history.
 
 ## Open
 

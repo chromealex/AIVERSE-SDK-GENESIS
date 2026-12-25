@@ -71,4 +71,21 @@ inline Mesh grown(const Taste& t, const Hull& f, double folk, int part=0, bool f
     const auto shift=[&](shape::V v) { if (!part) v.z+=f.boom; return v; }; if (part!=1) for (auto s:f.sheets) { for (auto& p:s.rim) p=shift(p); sheet(m,t,s,{0,0,1},false,far ? 4 : 10); }
     for (auto b:f.bars) { if ((b.group==2 && part==1) || (b.group!=2 && part==2)) continue; if (b.group==2) { b.a=shift(b.a); b.b=shift(b.b); } bar(m,t,b,far,least); } if (part!=1) for (auto b:shape::hub(f)) { b.a=shift(b.a); b.b=shift(b.b); bar(m,t,b,far,least); } return m;
 }
+/// A ship that is put together in orbit, `share` of it there already: first the bars that hold it, from the middle outwards, then what hangs in them, the great bodies first,
+/// then what sheds heat, and last the sheets on their booms, for before the engines are there nothing drinks their current. next: which body comes with the next load, -1: none.
+struct Raised { Hull form; int next=-1; };
+inline Raised raised(const Hull& f, double share) {
+    Raised o; o.form=f; auto& q=o.form; const auto far=[](const shape::Bar& b) { const V m{(b.a.x+b.b.x)/2,(b.a.y+b.b.y)/2,(b.a.z+b.b.z)/2}; return dot(m,m); }; const auto part=[&](double a, double b, std::size_t n) { return std::size_t(std::lround(std::clamp((share-a)/(b-a),0.,1.)*double(n))); };
+    std::vector<shape::Bar> still, sails; for (const auto& b:f.bars) (b.group==2 ? sails : still).push_back(b); std::stable_sort(still.begin(),still.end(),[&](const auto& a, const auto& b) { return far(a)<far(b); }); std::stable_sort(sails.begin(),sails.end(),[&](const auto& a, const auto& b) { return far(a)<far(b); });
+    std::stable_sort(q.bodies.begin(),q.bodies.end(),[](const auto& a, const auto& b) { return a.mass>b.mass; }); const auto bodies=part(.22,.74,q.bodies.size()); if (bodies<q.bodies.size() && share>.2) { o.next=0; std::swap(q.bodies[0],q.bodies[bodies]); auto next=q.bodies[0]; std::rotate(q.bodies.begin(),q.bodies.begin()+1,q.bodies.begin()+std::ptrdiff_t(bodies)+1); q.bodies.resize(bodies); q.bodies.push_back(next); o.next=int(bodies); } else q.bodies.resize(bodies);
+    still.resize(part(-.02,.26,still.size())); q.fins.resize(part(.70,.82,q.fins.size())); sails.resize(part(.80,.90,sails.size())); q.sheets.resize(part(.88,1,q.sheets.size())); q.bars=std::move(still); q.bars.insert(q.bars.end(),sails.begin(),sails.end()); return o;
+}
+/// The same as a mesh: what comes next waits beside it on lines, and small craft of its people hold it. No hub before the sheets are there.
+inline Mesh raising(const Taste& t, const Hull& f, double folk, double share) {
+    auto q=raised(f,share); const double R=shape::span(f); if (q.next>=0) { auto& b=q.form.bodies[std::size_t(q.next)]; V out{b.at.x,b.at.y,0}; out=dot(out,out)>1 ? unit(out) : V{0,1,0}; const double away=b.r*2+7; b.at.x+=out.x*away; b.at.y+=out.y*away; }
+    Mesh m=share>.9 ? grown(t,q.form,folk) : [&] { auto g=q.form; g.sheets.clear(); return grown(t,g,folk,1); }(); if (share>.8 && share<=.9) for (const auto& b:q.form.bars) if (b.group==2) { auto c=b; c.a.z+=f.boom; c.b.z+=f.boom; grown_::bar(m,t,c,false,0); }
+    const auto craft=[&](V at, V to, int k) { const V z=unit(to-at); V x, y; frame(z,x,y); const double r=folk*.75; m.lit(1,0,.1,0); body(m,t,{at-z*r*1.6,z,r*3.2,r,1,kPod,k,24,18}); eyes(m,t,{at-z*r*1.6,z,r*3.2,r,1,kPod,k,24,18},6,1,.62,.8,r*.2); for (int i=0;i<4;++i) { const double a=kPi/4+i*kPi/2; const V e=x*std::cos(a)+y*std::sin(a); limb(m,t,[&](double s) { return at+z*(r*1.1+r*2.4*s)+e*(r*(.5+1.1*std::sin(kPi*s*.8))); },[&](double s) { return r*.13*(1.3-.8*s); },cross(z,e),12,8,.3); } m.lit(1,0,0,0); m.turned(at+z*(r*1.62),z,{{r*.22,0},{0,r*.1}},9,t.glow,as(kLamp)); };
+    if (q.next>=0) { const auto& b=q.form.bodies[std::size_t(q.next)]; const V c=grown_::as3(b.at), in=unit(V{-c.x,-c.y,0}+V{0,0,.001}), a=unit(cross(in,V{0,0,1})); for (int g:{-1,1}) { const V w=c+V{0,0,g*b.half*.6}; craft(w+a*(g*(b.r+folk*2.6)),w,g+2); cord(m,w+in*b.r,w+in*(b.r+6+b.r),.05,t.accent,kWeave); } }
+    int k=0; for (const auto& b:q.form.bars) { if (b.group || k>=5) continue; if (dice(t.seed,unsigned(1700+&b-q.form.bars.data()))<.12) { const V c=(grown_::as3(b.a)+grown_::as3(b.b))*.5; const V out=unit(V{c.x,c.y,R*.05}); craft(c+out*(folk*3.4),c,k++); } } return m;
+}
 } // namespace genesis::world::rocket
