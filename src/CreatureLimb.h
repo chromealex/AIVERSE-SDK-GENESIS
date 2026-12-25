@@ -72,10 +72,11 @@ inline Thin hoof(V mid, V ahead, V across, double half, double fore, double rear
     return o;
 }
 
+/// Kind 300; what is seen near by alone (spurs, the small claws behind a hoof) is 301.
 /// A claw: a flattened hook with a ridge on its back. floor: how low it may go.
 inline Thin claw(V at, V way, V up, double L, double r, double hook, int bone, double floor) {
-    Thin o; o.what=2; o.kind=300; way=unit(way); const V across=unit(cross(up,way)); V p=at; const int n=9;
-    for (int i=0;i<=n;++i) { const double u=double(i)/n, k=r*std::pow(std::max(0.,1-u*.985),.72); const V top=unit(cross(way,across)); std::vector<V> v; for (int j=0;j<=10;++j) { const double a=-2*kPi*(j%10)/10, s=std::sin(a), q=std::cos(a); V x=p+across*(q*k*(s>0 ? .62 : .74)*(1-.25*std::max(0.,s)))+top*(s*k*(s>0 ? 1.12 : .72)); x.y=std::max(x.y,floor); v.push_back(x); } o.rows.push_back(std::move(v)); o.weights.push_back({{bone,1.}}); p=p+way*(L/n); way=unit(way-top*(hook/n)); }
+    Thin o; o.what=2; o.kind=300; way=unit(way); const V across=unit(cross(up,way)); V p=at; const int n=7;
+    for (int i=0;i<=n;++i) { const double u=double(i)/n, k=r*std::pow(std::max(0.,1-u*.985),.72); const V top=unit(cross(way,across)); std::vector<V> v; for (int j=0;j<=8;++j) { const double a=-2*kPi*(j%8)/8, s=std::sin(a), q=std::cos(a); V x=p+across*(q*k*(s>0 ? .62 : .74)*(1-.25*std::max(0.,s)))+top*(s*k*(s>0 ? 1.12 : .72)); x.y=std::max(x.y,floor); v.push_back(x); } o.rows.push_back(std::move(v)); o.weights.push_back({{bone,1.}}); p=p+way*(L/n); way=unit(way-top*(hook/n)); }
     return o;
 }
 
@@ -88,7 +89,7 @@ template<class Onto> Thin nail(V root, V edge, V across, V out, double half, dou
 
 /// The web between two toes of those who walk on what gives way: as far as `far` of their length, drawn in between them.
 inline Thin web(const std::vector<Node>& a, const std::vector<Node>& b, double far, double thin, int bone) {
-    Thin o; o.what=0; o.kind=200; double w, h; const double A=double(a.size()-1), B=double(b.size()-1); const V root=mix(a.front().at,b.front().at,.5);
+    Thin o; o.what=0; o.kind=204; double w, h; const double A=double(a.size()-1), B=double(b.size()-1); const V root=mix(a.front().at,b.front().at,.5);
     for (int i=0;i<=6;++i) { const double u=far*i/6; const V p=catmull(a,u*A,w,h), q=catmull(b,u*B,w,h); std::vector<V> top, low; for (int j=0;j<=6;++j) { const double x=j/6.; V at=mix(p,q,x); at=mix(at,root,.30*std::sin(kPi*x)*u); at.y=std::max(at.y*mix(.95,.45,std::sin(kPi*x)),thin*2.5); const V up{0,thin*(i==6 ? .3 : 1),0}; top.push_back(at+up); low.push_back(at-up); }
         std::vector<V> v=low; for (int j=6;j>=0;--j) v.push_back(top[std::size_t(j)]); v.push_back(v.front()); o.rows.push_back(std::move(v)); o.weights.push_back({{bone,1.}}); }
     return o;
@@ -132,7 +133,7 @@ template<class M> void feet(M& m) {
             else for (int e:{1,-1}) { const double open=.05+.06*g.soft, turn=e*(.05+.16*g.soft); const V a=unit(A+X*turn), x=unit(cross(V{0,1,0},a)); m.thin.push_back(hoof(at(.22,e*(.235*k+open*.5),0),a,x,t*.25*k,t*.58*k,t*.40*k,t*.46*k,t*.24*k,e,t*open*.2,l.foot)); }
             if (one) toe({{at(-.03,0,.86),t*.36,t*.40,l.foot},{at(.07,0,.66),t*.35,t*.37,l.foot},{at(.15,0,.50),t*.40*k,t*.39,l.foot},{at(.20,0,.40),t*.37*k,t*.32,l.foot}},0,0,0);      // the pastern, down into the edge of the horn
             else for (double e:{1.,-1.}) toe({{at(-.04,e*.12,.86),t*.25,t*.30,l.foot},{at(.05,e*.18,.66),t*.225,t*.28,l.foot},{at(.13,e*.235*k,.48),t*.215*k,t*.28,l.foot},{at(.18,e*.25*k,.38),t*.19*k,t*.24,l.foot}},0,0,0);
-            if (!one) for (double e:{1.,-1.}) m.thin.push_back(claw(at(-.27,e*.17,.62),V{0,-1,0}-A*.35+X*(e*.18),A*-1,t*.26,t*.10,-.4,l.foot,0)); } break;
+            if (!one) for (double e:{1.,-1.}) { m.thin.push_back(claw(at(-.27,e*.17,.62),V{0,-1,0}-A*.35+X*(e*.18),A*-1,t*.26,t*.10,-.4,l.foot,0)); m.thin.back().kind=301; } } break;
         case Foot::column: { const int n=g.hip>3 ? 5 : 4; const Flesh& f=m.part(l.limb); const auto onto=[&](V p) { for (int q=0;q<8;++q) p=p-f.slope(p,t*.01)*(f.core(p)*.9); return p; }; for (int k=0;k<n;++k) { const double a=(2.*k/(n-1)-1)*1.02, w=n==5 ? .15 : .185; const V d=unit(A*std::cos(a)+X*std::sin(a)), s=unit(cross(V{0,1,0},d)); const double tall=.42-.07*std::fabs(a); m.thin.push_back(nail(at(.06,0,tall)+d*(t*.92),at(.06,0,.055)+d*(t*.95),s,d,t*w,t*.085,t*.02,l.foot,onto)); } } break;
         case Foot::point: break; }
         if ((kind==Foot::talon || kind==Foot::splayed) && g.soft>.4) for (std::size_t k=first;k+1<all.size() && k<first+(kind==Foot::talon ? 2 : 4);++k) m.thin.push_back(web(all[k].path,all[k+1].path,mix(.55,.92,smooth(.4,.75,g.soft)),t*.018,l.foot)); }
@@ -140,15 +141,15 @@ template<class M> void feet(M& m) {
     if (kind==Foot::point && g.plan==Plan::walker) for (const auto& l:m.legs) {      // shell: a hook of two at the end, and spurs down the shin
         const auto& B=m.body.bones; const V K=B[std::size_t(l.b)].at, H=B[std::size_t(l.c)].at, F=B[std::size_t(l.foot)].at; const double t=l.thick; const V A=l.ahead, X=unit(cross(V{0,1,0},A)), shin=unit(H-K), back_=unit(cross(shin,X))*(dot(cross(shin,X),A)>0 ? -1. : 1.);
         for (double e:{1.,-1.}) m.thin.push_back(claw(V{F.x,t*.22,F.z}+A*(t*.02),A+X*(e*.55)+V{0,.10,0},{0,1,0},t*.62,t*.115,.75,l.foot,t*.004));
-        for (int k=0;k<7;++k) { const double u=.18+.12*k, e=k%2 ? 1 : -1; const V p=mix(K,H,u); m.thin.push_back(claw(p+back_*(t*.25)+X*(e*t*.13),back_+shin*.55+X*(e*.45),back_*-1,t*(1.05-.075*k),t*.105,.25,l.b,-1e9)); } }
+        for (int k=0;k<5;++k) { const double u=.18+.17*k, e=k%2 ? 1 : -1; const V p=mix(K,H,u); m.thin.push_back(claw(p+back_*(t*.25)+X*(e*t*.13),back_+shin*.55+X*(e*.45),back_*-1,t*(1.05-.105*k),t*.105,.25,l.b,-1e9)); m.thin.back().kind=301; } }
 
     // The digits as bodies of their own; then the skin of each and that of its limb are told of one another.
     std::vector<int> met; for (auto& d:all) { m.digits_.emplace_back(); Flesh& f=m.digits_.back(); M::cones(f,d.path,0,0); f.join={1e-3}; f.bound(); double r=0; for (const auto& n:d.path) r=std::max(r,n.wide); f.fillet=r*.95; f.touch={&m.part(d.limb)}; met.push_back(int(m.digits_.size())-1); }
     for (std::size_t i=0;i<all.size();++i) { Flesh& own=m.part_(all[i].limb); own.fillet=m.digits_[std::size_t(met[i])].fillet; own.touch.push_back(&m.digits_[std::size_t(met[i])]); }
     for (std::size_t i=0;i<all.size();++i) { const Digit& d=all[i]; const Flesh& f=m.digits_[std::size_t(met[i])]; Thin t; t.what=d.what; t.kind=d.kind; t.on=met[i]; const double last=double(d.path.size()-1); double w, h; V side=unit(cross(d.up,d.path.back().at-d.path.front().at)); if (len(cross(d.up,d.path.back().at-d.path.front().at))<1e-9) side={1,0,0};
-        const double thick=d.leg>=0 ? m.legs[std::size_t(d.leg)].thick : 0; const auto put=[&](V c, V way, double part) { const V s=unit(side-way*dot(side,way)), u=cross(way,s); std::vector<V> v; for (int j=0;j<14;++j) { const double a=-2*kPi*j/14; V x=c+s*(std::cos(a)*w*part)+u*(std::sin(a)*h*part); const double e=w*.04; for (int q=0;q<5;++q) x=x-f.slope(x,e)*(f.at(x)*.92);
+        const double thick=d.leg>=0 ? m.legs[std::size_t(d.leg)].thick : 0; const auto put=[&](V c, V way, double part) { const V s=unit(side-way*dot(side,way)), u=cross(way,s); std::vector<V> v; for (int j=0;j<12;++j) { const double a=-2*kPi*j/12; V x=c+s*(std::cos(a)*w*part)+u*(std::sin(a)*h*part); const double e=w*.04; for (int q=0;q<5;++q) x=x-f.slope(x,e)*(f.at(x)*.92);
                 if (d.leg>=0) { const double low=-.25*thick, top=.07*thick, floor=.012*thick; if (x.y<top) { const double q=std::max(0.,(x.y-low)/(top-low)); x.y=floor+(top-floor)*q*q; } x.y+=m.arch(m.legs[std::size_t(d.leg)],x)*(1-smooth(0,.6*thick,x.y)); } v.push_back(x); } v.push_back(v.front()); t.rows.push_back(std::move(v)); t.weights.push_back({{d.bone,1.}}); };
-        const int n=std::max(11,int(d.path.size()-1)*2); const auto tangent=[&](double q) { double a, b; return unit(catmull(d.path,std::min(q+.05,last),a,b)-catmull(d.path,std::max(q-.05,0.),a,b)); }; for (int k=0;k<=n;++k) { const double q=last*k/n; const V c=catmull(d.path,q,w,h); put(c,tangent(q),1); }
+        const int n=std::max(10,int(d.path.size()-1)*3/2); const auto tangent=[&](double q) { double a, b; return unit(catmull(d.path,std::min(q+.05,last),a,b)-catmull(d.path,std::max(q-.05,0.),a,b)); }; for (int k=0;k<=n;++k) { const double q=last*k/n; const V c=catmull(d.path,q,w,h); put(c,tangent(q),1); }
         const V tip=catmull(d.path,last,w,h), way=tangent(last); for (double a:{.42,.85,1.22,1.50}) put(tip+way*(std::sin(a)*w),way,std::cos(a));
         m.thin.push_back(std::move(t)); const double lift=d.leg>=0 ? m.arch(m.legs[std::size_t(d.leg)],tip) : 0, floor=d.leg>=0 ? thick*.006+lift : -1e9; const V up=unit(d.up-way*dot(d.up,way)), tall=V{0,lift,0};
         if (d.tip==1) m.thin.push_back(claw(tip+up*(h*.30)-way*(w*.15)+tall,way+up*.34,up,d.claw+w*.9,std::max(d.broad,w*.5),1.35,d.bone,floor));
