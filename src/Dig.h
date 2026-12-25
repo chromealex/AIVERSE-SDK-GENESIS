@@ -69,7 +69,7 @@ inline double toughness(const Soil& s) { return 1.3564e5*s.hard; }
 inline Hours hours(const Soil& s, const Folk& f, const Means& m, const Job& j, double g) {
     const double body=power(f), W=std::max(m.watts,body), pull=std::max(m.haulW,body), more=1+m.upkeep; Hours h; h.loosen=toughness(s)/(W*std::max(bites(s,m.edgePa),1e-4))/3600*more;
     // A trip there and back, the loading, and the climb with the load, whatever bears it and those who walk.
-    const double load=m.loadKg>0 ? m.loadKg : f.loadKg, own=m.loadKg>0 ? f.massKg+.4*load : f.massKg, trips=s.density/std::max(load,1.), force=(load+own)*g*kEarthG; double pace=m.mps>0 ? m.mps : f.walkMps; if (m.drag>0) pace=std::min(pace,pull/(force*m.drag)); 
+    const double load=m.loadKg>0 ? m.loadKg : f.loadKg, own=m.loadKg>0 ? f.massKg+.4*load : f.massKg, trips=s.density/std::max(load,1.), force=(load+own)*g*kEarthG; double pace=m.mps>0 ? m.mps : f.walkMps; if (m.drag>0) pace=std::min(pace,pull/(force*m.drag));
     h.carry=trips*(2*j.far/std::max(pace,.05)+25*std::max(1.,load/f.loadKg*body/W)+force*(j.deep*.5+std::max(j.up,0.))/pull)/3600*more; return h;
 }
 
