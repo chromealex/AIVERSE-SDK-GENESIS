@@ -50,12 +50,13 @@ public:
         // Three frames of a tenth of a second in a row say enough, nobody should look at fourteen of them.
         const bool plain=row_>=3 && long_>250;
         if (count_<kWindow && !plain) return false;
+        const int least=even_ ? int(kSteps.size())-1 : least_;      // the film may go one step lower: its time runs on, the teller does not wait
         const int n=late_; ample_=plain || n*4>=kWindow ? std::max(1.,ample_*.5) : n==0 ? std::min(ample_*1.3,std::max(most_,ample_)) : ample_; const double mean=plain ? long_/row_ : n ? sum_/n : 0; count_=late_=row_=0; sum_=long_=0;
         if (plain || n*4>=kWindow) {
-            if (step_>=least_) { spare_=std::max(.4,spare_*std::clamp(goal_/mean,.6,.95)); calm_=0; return false; }
+            if (step_>=least) { spare_=std::max(.4,spare_*std::clamp(goal_/mean,.6,.95)); calm_=0; return false; }
             // Time goes with the number of pixels: straight to the step that should do.
             const double want=kSteps[std::size_t(step_)]*std::sqrt(goal_*.85/mean); int to=step_+1;
-            while (to<least_ && kSteps[std::size_t(to)]>want) ++to;
+            while (to<least && kSteps[std::size_t(to)]>want) ++to;
             // It was tried a moment ago and did not hold: the next try comes later.
             hold_=rose_ && age_<6000 ? std::min(hold_*2,60000.0) : 4000; rose_=false; return set(to);
         }
