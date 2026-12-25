@@ -115,7 +115,7 @@ public:
     }
     /// What somebody bears: a jar or a bundle in the hands, a basket on the back, poles over the shoulder. x, z: metres of the town, lift: over the ground under them; turn: where it looks.
     struct Held { enum What : std::uint8_t { Jar, Bundle, Basket, Poles } what=Jar; double x=0, z=0, lift=0, turn=0, size=1; std::uint32_t id=0; };
-    std::vector<Held> held(Point eye, double within=160) const {
+    std::vector<Held> held(Point eye, double within=110) const {
         std::vector<Held> o; for (auto i:near_) { const auto& q=all_[i]; if (q.inside || std::hypot(q.x-eye.x,q.z-eye.z)>within) continue; const double tall=folk_.heightM*q.size, s=std::sin(q.turn), c=std::cos(q.turn), bob=strides(q.act) ? .008*tall*std::sin(q.walked*7/tall) : 0; const auto put=[&](Held::What w, double ahead, double side, double up, double size) { o.push_back({w,q.x+s*ahead*tall+c*side*tall,q.z+c*ahead*tall-s*side*tall,up*tall+bob,q.turn,size*tall/1.72,q.id}); };
             const double own=dice(q.id,61); if (q.act==Deed::Carry) { if (q.trade==Trade::Build && own<.6) put(Held::Poles,.04,.13,.80,1); else put(own<.5 ? Held::Jar : Held::Bundle,.215,0,.555,own<.5 ? .9 : 1); }
             else if (q.child() || q.act==Deed::Sit || q.act==Deed::Dig || q.act==Deed::Build || q.act==Deed::Run) continue;
