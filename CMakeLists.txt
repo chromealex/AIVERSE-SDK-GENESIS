@@ -1115,6 +1115,12 @@ add_executable(dwell tests/Dwell.cpp)
 target_include_directories(dwell PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(dwell PRIVATE Threads::Threads)
 add_test(NAME dwell COMMAND dwell)
+# A town that grows street by street, or without streets for those who fly, swim or think as one (src/City.h, docs/city.md).
+add_executable(city tests/City.cpp)
+target_include_directories(city PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME city COMMAND city)
+add_executable(city_told examples/world/city_told.cpp)
+target_include_directories(city_told PRIVATE "${CMAKE_SOURCE_DIR}/src")
 # The same without any parts: matter put down and taken away cell by cell, and what comes of it (src/Cells.h, docs/cells.md).
 add_executable(cells tests/Cells.cpp)
 target_include_directories(cells PRIVATE "${CMAKE_SOURCE_DIR}/src")

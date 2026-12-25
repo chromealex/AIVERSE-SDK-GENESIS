@@ -72,6 +72,7 @@ Labels:
 | Collectors round a star up to a Dyson sphere: power, matter, growth by years, light left for the planets | `src/StarSwarm.h` | experimental | [star-swarm.md](star-swarm.md) *RU* |
 | What a people finds beautiful, what it pays for ornament, styles by town and generation | `src/Taste.h` | experimental | [taste.md](taste.md) *RU* |
 | A settlement that grows by itself: places of houses, trodden ways, common places, a wall, fields | `src/Dwell.h` | experimental | [dwell.md](dwell.md) *RU* |
+| A town that grows by itself: streets, squares, walls, quays, the price of ground; other towns for those who fly, swim or think as one | `src/City.h` | experimental | [city.md](city.md) *RU* |
 | Six invented systems with life unlike the Earth's: floating grazers, groves that face a still sun, mirrored colonies | `examples/site/alien` | experimental | [alien-systems.md](alien-systems.md) *RU* |
 | Eola, an invented gas planet one can breathe on, and Verenitsa, the city that hangs in its clouds: walk the terraces, the market, the hall | `examples/world/Skytown.h` | experimental | [eola.md](eola.md) *RU* |
 | Planets of films built anew from what the film says: the black hole of Interstellar as the light of its system, waves as high as mountains | `examples/site/films`, `examples/world/Surge.h` | experimental | [film-planets.md](film-planets.md) *RU* |
