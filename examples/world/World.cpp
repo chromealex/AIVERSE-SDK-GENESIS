@@ -48,6 +48,7 @@
 #include "InsideLayer.h"
 #include "NeutronFile.h"
 #include "Odd.h"
+#include "Omen.h"
 #include "Ground.h"
 #include "Heaven.h"
 #include "Stroll.h"
@@ -291,7 +292,7 @@ class World {
     const Visit* craftAt(int i) const { return i>=kCrafts && std::size_t(i-kCrafts)<visits.size() ? &visits[std::size_t(i-kCrafts)] : nullptr; }
 public:
     Cities* cities=nullptr;
-    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Eruptions* eruptions=nullptr; Melts* melts=nullptr; Surge* surge=nullptr; RidgerLayer* ridger=nullptr; SandWormLayer* sandworm=nullptr; Skytown* skytown=nullptr; Station* station=nullptr; Camp* camp=nullptr; Pillar* pillar=nullptr; Spires* spires=nullptr; Daybreak* daybreak=nullptr; Refuge* refuge=nullptr; Isles* isles=nullptr; OrtheaBall* tides=nullptr;
+    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Eruptions* eruptions=nullptr; Omen* omen=nullptr; Melts* melts=nullptr; Surge* surge=nullptr; RidgerLayer* ridger=nullptr; SandWormLayer* sandworm=nullptr; Skytown* skytown=nullptr; Station* station=nullptr; Camp* camp=nullptr; Pillar* pillar=nullptr; Spires* spires=nullptr; Daybreak* daybreak=nullptr; Refuge* refuge=nullptr; Isles* isles=nullptr; OrtheaBall* tides=nullptr;
     Settlement* settlement=nullptr;
     Traffic* traffic=nullptr; double wall=0;       // wall: Unix seconds of this frame, for what flies now
     /// A craft of the cards, or an airliner: "flight-" and its address in six hexadecimal digits; or a train: "train-" and its number in eight.
@@ -510,7 +511,7 @@ public:
         using course::smooth;
         signs_.clear(); marks_.clear();
         const double there=(1-look.between)*(1-smooth(.02,.3,look.galaxy));
-        if (!craft || there<=.01 || body==aged || submerged) return;
+        if (!craft || there<=.01 || body==aged || submerged || cosmos.on()) return;      // no drawn orbits in the film
         craft->marks(body,jd,marks_);
         const auto& b=space.bodies[std::size_t(body)]; const Axes own=space.axes(body,jd); const bool star=b.look==world::Body::Star;
         const double far=length(eye), focal=h/(2*Course::kLens), aspect=double(w)/h, disc=b.radius/far*focal;
@@ -941,6 +942,8 @@ public:
         // What falls from the clouds, after them.
         auto wet=std::make_unique<Rain>(Rain::Hooks{[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },[this](int body, Vec dir) { return floorAt(body,dir); },clouds,lean ? nullptr : &stood},lean ? RainQuality::phone() : RainQuality{});
         if (rain=wet.get(); !add(std::move(wet))) rain=nullptr;
+        // The fall of the asteroid over the glade of the film, over all the weather.
+        auto fallen_=std::make_unique<Omen>(); if (omen=fallen_.get(); !add(std::move(fallen_))) omen=nullptr;
         auto r=std::make_unique<Rings>(lean ? RingQuality::phone() : RingQuality{});
         if (rings=r.get(); !add(std::move(r))) rings=nullptr;
         // Eruptions of moons and the ring they feed, over the rings of ice.
@@ -1052,6 +1055,7 @@ public:
             for (auto& r:march.renews) if (r.at<=seconds) { r.at=1e30; if (r.due>0) { ground.renewRound(b,r.place,R,.75*march.size,.3,std::max(0.,r.due-seconds)); continue; } if (stones) stones->again(b,r.place,R,.75*march.size); if (grass) grass->again(b,r.place,R,.75*march.size); }
             std::erase_if(march.renews,[](const auto& r) { return r.at>1e29; }); dirty=true;
         }
+        if (here && !drove.empty()) { std::erase_if(all,[&](const Beast& o) { return length(o.dir-drove[0].dir)*R<kDroveRoom; }); all.insert(all.end(),drove.begin(),drove.end()); dirty=true; }
         herd->show(here ? b : -1,std::move(all));
         for (int k:fauna->wishes()) pageAnimal(b,k);
         if (!rules.asks().empty() || seeking) dirty=true;
@@ -1068,6 +1072,19 @@ public:
         Beast beast(double now) const { const double walked=(now-at)*speed; Beast b; b.id=id; b.led=true; b.kind=kind; b.act=b.was=Deed::Walk; b.size=float(size); b.phase=phase+walked/(stride*size)+64; const Vec w=way(); b.dir=normalize(middle+w*(walked/radius));
             const Vec e=normalize(cross(Vec{0,1,0},b.dir)), n=cross(b.dir,e); b.heading=std::atan2(planet::dot(w,e),planet::dot(w,n)); return b; }
     } march;
+    /// A herd whose every step the film gives (world.js: drove()): eight numbers for each, latitude, longitude, heading in degrees, size, metres gone, what it did, what it does, how far
+    /// it has passed from the one to the other. The feet follow from the metres. The herds of the place keep out of the picture meanwhile.
+    std::vector<Beast> drove; std::vector<double> gone_; static constexpr double kDroveRoom=700;
+    bool drive(int kind, const double* p, int n) {
+        if (n<=0 || !herd || !herd->dressed(kind)) { drove.clear(); gone_.clear(); dirty=true; return n<=0; }
+        const bool fresh=drove.size()!=std::size_t(n) || drove[0].kind!=kind; if (fresh) { drove.assign(std::size_t(n),Beast{}); gone_.assign(std::size_t(n),0); }
+        for (int i=0;i<n;++i,p+=8) {
+            Beast& b=drove[std::size_t(i)]; b.id=0x7d000001u+std::uint32_t(i); b.led=true; b.kind=kind; b.dir=planet::direction(p[0],p[1]); b.heading=p[2]*kPi/180; b.size=float(p[3]); b.was=Deed(std::clamp(int(p[5]),0,kDeeds-1)); b.act=Deed(std::clamp(int(p[6]),0,kDeeds-1)); b.blend=float(p[7]);
+            const float shade=.9f+.05f*float(i*7%5); b.tint[0]=b.tint[1]=b.tint[2]=shade; const double step=(b.act==Deed::Run ? herd->runStride(kind) : herd->stride(kind))*b.size;
+            b.phase=fresh ? 64+i*.37+p[4]/step : b.phase+(p[4]-gone_[std::size_t(i)])/step; gone_[std::size_t(i)]=p[4];
+        }
+        return dirty=true;
+    }
     bool hold(int kind) { if (!herd) return false; herd->hold(kind); dirty=true; return herd->sharp(kind); }
     /// after: seconds until the foot stands. Returns whether the animal is here; kind -1 lets it go.
     bool lead(int kind, Vec land, double heading, bool left, double after, double size) {
@@ -2552,6 +2569,7 @@ public:
             const Eclipsed left=int(i)==near || px>30 ? eclipsed(int(i),lamp,to[i]) : Eclipsed{}; const float open=float(left.share), red=float(left.red);
             f.sunColor={power*shine[0]*(open+red),power*.985f*shine[1]*(open+red*.25f),power*.96f*shine[2]*(open+red*.08f)};
             if (int(i)==near && rain && rain->host()==near && rain->gloom()>0) f.sunColor=f.sunColor*float(1-.6*rain->gloom());      // deep in a storm of dust its light hardly comes to the ground
+            if (omen && omen->now.body==int(i)) f.sunColor=omen->light(f.sunColor);
             f.moreCount=0; if (!also.empty() && b.look!=Body::Star && space.root(int(i))==space.root(lit)) {
                 f.sunColor=f.sunColor*float(1/all);
                 for (const int k:also) { const Body& s=space.bodies[std::size_t(k)]; const double off=std::max(length(space.from(int(i),k,jd)),1.);
@@ -3118,6 +3136,12 @@ EMSCRIPTEN_KEEPALIVE const float* world_walkers_seen(int* count) { static std::v
 EMSCRIPTEN_KEEPALIVE int world_march(int kind, double lat, double lon, double heading, int left, double after, double size) { return app->lead(kind,planet::direction(lat,lon),heading*kPi/180,left!=0,after,size) ? 1 : 0; }
 /// This model is kept whole for a shot that is to come. Returns whether all of it is here.
 EMSCRIPTEN_KEEPALIVE int world_hold(int kind) { return app->hold(kind) ? 1 : 0; }
+/// A herd led by the film: World::drive(), eight numbers for each animal. No animals: it goes.
+EMSCRIPTEN_KEEPALIVE int world_drove(int kind, const double* p, int n) { return app->drive(kind,p,n) ? 1 : 0; }
+/// The fall of the asteroid seen from the ground: Omen::Sight, angles in degrees; body -1: nothing. 1: its program stands.
+EMSCRIPTEN_KEEPALIVE int world_omen(int body, double toward, double ago, double azimuth, double high, double wide, double clock) {
+    if (!app->omen) return 0; const double k=kPi/180; app->omen->now={body,toward*k,ago,azimuth*k,high*k,wide*k,clock}; app->dirty=true; const bool stands=app->omen->ready(*app->device()); if (!app->omen->error().empty()) pageFail(app->omen->error().c_str()); return stands ? 1 : 0;
+}
 EMSCRIPTEN_KEEPALIVE const double* world_marching() { static std::array<double,8> o; if (!app->march.on()) return nullptr; o=app->marching(); return o.data(); }
 EMSCRIPTEN_KEEPALIVE void world_sleep(int on) { app->away=on!=0; }
 /// Pictures of animals that wait to be packed.
