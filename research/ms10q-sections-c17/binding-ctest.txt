@@ -1,5 +1,0 @@
-1/4 Test #2: s1_pair_1 ........................***Failed   15.67 sec
-2/4 Test #1: s1_pair_0 ........................***Failed   15.88 sec
-3/4 Test #3: s1_modes .........................   Passed    0.09 sec
-4/4 Test #4: s1_controls ......................   Passed    2.39 sec
-50% tests passed, 2 tests failed out of 4

@@ -1,3 +1,0 @@
-1/2 Test #1: e2_native_0 ......................   Passed    0.48 sec
-2/2 Test #2: e2_native_1 ......................   Passed    0.55 sec
-100% tests passed, 0 tests failed out of 2

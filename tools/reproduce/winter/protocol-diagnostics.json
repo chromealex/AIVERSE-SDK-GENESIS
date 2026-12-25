@@ -1,5 +1,0 @@
-{
-  "stage": "After initial coupled replay. No replacement scores or parameter selection.",
-  "pairs": "Repeat no_feedback at 2x and 4x early with the original 317 migrations. Compare active survival, calendar and counts against its original result, criterion |loss delta| <= 0.05.",
-  "climate": "Re-run the same modern and −6 K adjustment in both modes of ice feedback, then remove the anomaly for another 10000 years. Compare separate n=1 and 2, albedo, mean ice and radiative terms. If ice outlasts the anomaly in the coupled run alone, mark a retained ice state in that experiment, without inferring geological collapse."
-}

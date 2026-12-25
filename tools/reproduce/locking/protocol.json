@@ -1,9 +1,0 @@
-{
-  "question":"If Saturn's dissipation is set by resonance locking rather than a constant k2/Q, how much steady excess does the Enceladus-Dione pair release, and does it cover the S21 and S22 requirements?",
-  "migration":"Keep the S19 orbits and resonance. The locked pair migrates together with a/adot = t_tide, so the total torque is (J_E + J_D)/(2 t_tide) with J = m sqrt(GM a). Use t_tide 5, 10 and 20 Gyr for the observed band (Lainey et al. 2020, within a factor two of 10 Gyr), 3 t_p/2 with t_p = 6 Gyr for inertial-wave locking, and Fuller et al. 2016 Eq. 12 with t_p infinite and t_alpha 50 Gyr evaluated at the Enceladus frequency.",
-  "split":"Share the total torque between the two moons in three ways: all on Enceladus (Fuller et al. Eq. 19, the most favourable), equal k2/Q at both frequencies (the S19 ratio), and the ratio of the Lainey et al. 2020 astrometric 1/Q for each assumed Enceladus heating (3 and 55 GW). The 55 GW solution assumes the heat it is tested against and is reported as circular.",
-  "outputs":"Total and per-moon torque, effective k2/Q at each frequency, steady excess sum (n_i - nbar) tau_i, coverage of the 40 conductive rigid S22 cases, the 12 rock-closed cases and the S22 ceiling rows. Also Saturn's implied dissipation rate.",
-  "controls":"Constant k2/Q 15.9e-5 on both moons reproduces the S19 excess 9.810864 GW. The all-on-Enceladus effective Q equals Fuller Eq. 13 times 1/(1 + J_D/J_E) at the same t_tide. Excess is linear in 1/t_tide. Both numeric modes identical.",
-  "limits":"Steady excess at fixed eccentricity. No locking dynamics, no mode spectrum, no Dione-Rhea or Tethys interactions, no Jupiter. A locking scenario that covers the requirement shows that the orbital objection to S21 can be removed, not that it is.",
-  "sources":["https://arxiv.org/abs/1601.05804","https://arxiv.org/abs/2006.06854","https://arxiv.org/abs/1510.05870"]
-}

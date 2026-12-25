@@ -1,6 +1,0 @@
-# R2 · C17 · rejected
-Base 858c9e01, registration 3e759315, isolated groups a0d6bba8 (r2c7.json and r2c23.json), pins.json at 672a7ec6, assembly 6186c7be. E2 events and relative from 641b3118, adapter a195ca94. Engine c5e0fffd57dd87bfadba64f05ce50342fc02ab11. Run sh research/ms10q-r2-c17/verify.sh for evidence. For live checks use external BUILD_ROOT and AIVERSE_ROOT and append live at the R2 revision. Actual execution was staged in parts, including restoring the missing example before configuring.
-
-f49127bf contains the 12046-point two-direction two-mode preflight (same E2 table, zero thickness failures) and 13/182 midpoint exports per mode vs 7 before. No midpoint passed all recorded gates. Four-process replay ccd62754 matched all 13. Reference evidence 922315f2 gives 12/28 exports and 2/28 accepted per mode, unchanged. Package 6826b483 has 12/17 CTest passes. Both generation tests, both Q1 reference suites and replay failed. Twelve emitted reference cases repeated exactly, 18 refusals including boundary seeds. Three rejected exports differed between CPU architectures. Reference runner CPython 3.12 x86_64, midpoint CPython 3.10 arm64. No architecture qualification.
-
-C13 review 2a478aef flags protected events.py vs 858c9e01. It is the frozen E2 file from 641b3118. No override or independent acceptance. No full-grid GLB or H1 approval.

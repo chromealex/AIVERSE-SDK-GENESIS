@@ -1,5 +1,0 @@
-{
-  "timing":"Exploratory follow-up after the 20 Io points returned two response hits, neither inside the heat interval. The 64 and 128 cell shell sweeps rejected eight Europa cases each.",
-  "inverse":"Convert the heat interval into a required loss using the same orbit and radiogenic term. Intersect it with the loss interval. At the observed central real response, invert the midpoint of any overlap to check whether finite sampling can explain the miss. Forward-check the constructed example separately.",
-  "checks":"Repeat at 256 layers. Record rejection reasons for all three thicknesses of each derivative stencil. Report the ratio of necessary nonradiogenic heat to instantaneous chain excess, assuming no other member consumes any."
-}

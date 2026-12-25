@@ -1,8 +1,0 @@
-{
-  "parent": "4421fb355828838d60c437f0cd3ef553e4a053d3",
-  "purpose": "Extra directional comparison declared after reading schema and G1 group labels, before inspecting post-crisis guild counts and before any coupled simulations. Keep original tests unchanged.",
-  "source": "https://doi.org/10.5281/zenodo.11400588",
-  "sha256": "6f084d8cbc1b3b3f989836511a83e06bb66821abc73711cdf51065d298476bb2",
-  "method": "Count unique Guild rows with strictly positive numeric abundance_detail, excluding primary production and NA. Split feeding_simple=predator from other consumers. Compare relative guild richness losses 1 − G2/G1 in the local early Toarcian Cleveland Basin with paired synthetic predator (tiers 2+3) versus basal (tier 1) losses at end of the emission pulse (300 kyr). Require same strict sign of predator loss minus basal loss, ties inconclusive. Record G3 and G4 counts as context, never equate relative fossil guild richness with survival of individual model species. No tuning. Observe sampling, geography, group label and dating limitations.",
-  "numerics": "Initial year steps 1/24 for five years, then 1/4 to year 20, 64 geometric intervals 20..100000 years, 72 equal intervals 100000..1000000 years. Insert source shutoffs, bisect each interval for refinement. Four seeds. Recovery flags use first 90% ratio after minimum for which paired control is positive. Distinguish no decline and missing denominator."
-}

@@ -1,5 +1,0 @@
-{
-  "status": "After inspecting nominal outcomes. Supplemental test, no changes to primary grid.",
-  "reason": "Enceladus has a small residual liquid layer. Check whether contact survives direct nonlinear integration with no thermal-table interpolation.",
-  "design": "Use the same instantaneous starting profile, orbital model, salinity law and energy equation as full. For Enceladus alone, solve energy balance by bisection on lid depth at each 50/25/12.5 kyr step. Compare minimum and final liquid and end-to-end time with contact to tabulated 1024 and 2048 intervals. Require <=10 m discrepancy in final liquid at matched steps, residual <1e-8 and continuous contact. No extrapolation beyond 100 Myr."
-}

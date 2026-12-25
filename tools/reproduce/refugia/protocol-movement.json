@@ -1,7 +1,0 @@
-{
-  "parent": "e6c9b75b10a362ef5037bc8985120c5567c2b24d",
-  "motivation": "After initial 317/634-step runs, integrated withdrawals and arrival counts were more sensitive to subdivision than paired global losses. Preserve both original outputs. Do not select the better result.",
-  "diagnostics": "fixed_calendar. Same 634 intervals as refined full climate, ocean and biology. Skip migration at each inserted midpoint. At every original right boundary move once, using the whole elapsed interval since the last migration opportunity. Assess suitability on the current demographic step and charge costs only for actual transfers. Colonies receive zero pre-arrival age.",
-  "pairs": "All three events, baseline/forced, seeds 1-4, full model. Compare 634/317 against 317/317 and 634/634 (demographic steps/migration opportunities).",
-  "metrics": "Report mean transport loss, number of recolonizations, established colonies, transient episodes, restored links, final biomass and paired global loss. Check the original absolute 0.05 loss sensitivity screen descriptively. Preserve all resolutions. The fixed calendar does not establish a continuous-time migration limit."
-}

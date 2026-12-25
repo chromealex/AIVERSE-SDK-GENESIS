@@ -1,6 +1,0 @@
-1/5 Test #1: r42_replay_0 .....................   Passed    0.07 sec
-2/5 Test #2: r42_replay_1 .....................   Passed    0.07 sec
-3/5 Test #3: r42_mutations ....................   Passed    0.02 sec
-4/5 Test #4: r42_certificates .................   Passed    0.13 sec
-5/5 Test #5: r42_qualification ................***Failed    0.12 sec
-80% tests passed, 1 tests failed out of 5

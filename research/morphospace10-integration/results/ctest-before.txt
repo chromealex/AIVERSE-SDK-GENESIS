@@ -1,8 +1,0 @@
-1/7 Test #2: snapshot_0 .......................   Passed    0.01 sec
-2/7 Test #1: plugin_0 .........................   Passed    2.90 sec
-3/7 Test #4: snapshot_1 .......................   Passed    0.14 sec
-4/7 Test #3: plugin_1 .........................   Passed    3.02 sec
-5/7 Test #6: morphospace_1 ....................   Passed   11.96 sec
-6/7 Test #5: morphospace_0 ....................   Passed   12.01 sec
-7/7 Test #7: morphospace_replay ...............   Passed  185.38 sec
-100% tests passed, 0 tests failed out of 7

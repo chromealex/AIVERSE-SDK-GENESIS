@@ -1,2 +1,0 @@
-baseline 56 280 {'ok': 56}
-candidate 56 20 {'refused': 52, 'ok': 4}

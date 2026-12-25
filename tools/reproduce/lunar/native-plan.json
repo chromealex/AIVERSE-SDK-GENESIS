@@ -1,5 +1,0 @@
-{
-  "extension": "Show both self-contained meshes directly through AIVERSE Renderer3D and PRISMA. Keep the CPU cartographic plates as separate references.",
-  "build": "Standalone CMake entry point patterned on examples/scene, linked against the engine runtime. No new controls or alternate renderer.",
-  "checks": "Validate materials, UV orientation and lighting on native captures. No overlays or private metadata. No runtime change to the SDK tests."
-}

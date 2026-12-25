@@ -1,7 +1,0 @@
-site,distance_m,width,height,run,pages,strata,samples_per_axis,macro3,grains3,live_known_bytes,pending_known_bytes,unknown_textures,peak_footprint_bytes,max_rss_bytes,wall_s,footprint_pass,rss_warning
-A11_LM,16.0,960,540,cold,0,0,2,0,0,39398404,0,0,1307594816,669892608,5.58,0,0
-A11_LM,16.0,960,540,warm,0,0,2,0,0,39398404,0,0,1311674688,555401216,4.09,0,0
-Copernicus,0.02,960,540,cold,0,0,4,2,2,138931204,0,0,1267470144,432685056,3.31,0,0
-Copernicus,0.02,960,540,warm,0,0,4,2,2,138931204,0,0,1247333888,321159168,2.11,0,0
-Copernicus,4200000.0,960,540,cold,0,0,1,0,0,24883204,0,0,1144196928,742424576,3.32,0,0
-Copernicus,4200000.0,960,540,warm,0,0,1,0,0,24883204,0,0,1155469504,556023808,2.45,0,0

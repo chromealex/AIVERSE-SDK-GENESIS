@@ -1,1 +1,0 @@
-{"cases": 5455, "exported": 17, "groups": {"back-facing corner normal": 16, "branch footprint exceeds host": 1113, "branch has no exposed ring": 2116, "detached": 144, "failed": 4, "invalid or duplicate": 1, "join": 1537, "non-manifold": 133, "pass": 13, "thickness": 378}, "pairsWithFailures": 91, "qualified": 13, "seeds": {"42": 5455}}

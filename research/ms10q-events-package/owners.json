@@ -1,7 +1,0 @@
-{
-  "morphospace/identity.py": "1ac9a24e745f36e364b9556791d751cfb42fe8e6",
-  "morphospace/animal_events.py": "450b635bc46eb286af290e48b3dd280eb7290e8d",
-  "morphospace/plant_events.py": "628a0a75928583faa45af7fefc8eff01303debbd",
-  "morphospace/events.py": "9afdce9a63fed2758948ede4d51f69665903dc8f",
-  "morphospace/transitions.py": "9afdce9a63fed2758948ede4d51f69665903dc8f"
-}

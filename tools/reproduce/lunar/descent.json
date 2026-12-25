@@ -1,6 +1,0 @@
-{
-  "base": "6caf2e94d05437f3ac1b70d2c7ab61db153964e1",
-  "scope": "Investigate the circular landing patch and blurred surroundings during the V2 flight. Preserve measured slopes and add explicitly synthetic detail below source resolution. Maintain persistent rock geometry and reduce granular aliasing using the pinned AIVERSE renderer.",
-  "controls": "Use V2 camera stops, 828 trajectory samples, unchanged light and matched Off control. Retain the same framing around the central peaks for a V2 and V3 pair. Compare detail and tone inside and outside the previous join, including neighbour slopes. Check the continuous approach as well as stops.",
-  "checks": "Monitor STRATA activity, stock MACRO3 counters, rock presence, native sampling, local temporal differences and exposure. Use both plugin numeric configurations. No engine edits."
-}

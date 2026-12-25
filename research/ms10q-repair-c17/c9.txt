@@ -1,8 +1,0 @@
-{'matched archive': 2, 'exported': 4, 'sections measurable': 0, 'detail record unchanged': 4, 'geometry passed': 4, 'detail refused': 4, 'smooth refused': 4, 'materials passed': 4, 'full refused': 4}
-above_before 2323
-above_after 2079
-moved 1505
-locked 2722
-max_before 137.80949098192852
-max_after 137.80808772270439
-max_fraction 0.05999997979754755

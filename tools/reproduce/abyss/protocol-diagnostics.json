@@ -1,4 +1,0 @@
-{
-  "status": "Initial scan inspected. Keep originals, add diagnostics only. Nominal submerged rock heat did not cross the modeled solidus threshold. The no-pressure branch changed starting energy as well as pressure physics. The first implementation used 0.1 and 10 for surface oxygen in place of the additional 0.5 and 1.5. Retain the former as stress_min/max and use the registered multipliers for low/high_surface.",
-  "paired": "At 10× tides add strong_no_volcanism and strong_no_hydro. Record duration with magmatic power during direct seafloor contact and cumulative magmatic work. Add no_pressure_energy control on the same initial column energy as full. This controls the total but phase masses may differ. Both temporal grids for all. Keep the primary thresholds and switches unchanged."
-}

@@ -1,9 +1,0 @@
-{
-  "question":"At the present S19 orbits, can dissipation in the ice sustain a conductive shell at the reported thickness, without a hidden power source?",
-  "io":"Homogeneous complex Maxwell response. Shear moduli 20, 35, 50, 65 GPa, viscosities 1, 2, 3, 5, 10 times 1e15 Pa s. Screen Re(k2) 0.125 +/-0.047 and loss 0.0109 +/-0.0054 jointly, then compare tidal plus radioactive power to 93..117 TW. Do not fit heat.",
-  "moons":"Europa 19,29,39 km and Enceladus 14,20,26 km. S20 mixtures 1,2 at 3.5 and 35 g/kg. 1e13,1e14,1e15,1e16 Pa s at 260 K. Surface 100 and 75 K. Pressure and salinity from S20.",
-  "physics":"Rigid interior and homogeneous ocean. Degree-2 incompressible membrane. Integrate Maxwell modulus with depth, allocate shell loss in proportion to imaginary shear modulus, solve steady spherical conduction with k=566.8/T. No heat credited twice.",
-  "controls":"Zero excitation, uniform elastic and fluid limits, complex versus scalar S20, compare 64/128 layers. Track basal requirement, radioactive shortfall, implied initial freezing rate, orbital steady excess ceiling, 20..35 GW conductive Enceladus comparison. Check local slope at +/-100 m. Reject inverted or superheated profiles and expose failed convergence.",
-  "limits":"Instantaneous sensitivity. No fitted core power. No global trajectory. Intervals describe scales, share data and may be correlated.",
-  "sources":["https://www.nature.com/articles/s41586-024-08442-5","https://arxiv.org/abs/1410.4735","https://doi.org/10.1126/sciadv.adx4338"]
-}

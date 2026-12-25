@@ -1,8 +1,0 @@
-1/7 Test #1: s1_reference_0 ...................   Passed  254.11 sec
-2/7 Test #2: s1_midpoint_0 ....................   Passed  389.18 sec
-3/7 Test #3: s1_reference_1 ...................   Passed  262.98 sec
-4/7 Test #7: s1_controls ......................   Passed    0.94 sec
-5/7 Test #5: s1_reference_modes ...............   Passed    0.07 sec
-6/7 Test #4: s1_midpoint_1 ....................   Passed  426.46 sec
-7/7 Test #6: s1_midpoint_modes ................   Passed    0.10 sec
-100% tests passed, 0 tests failed out of 7

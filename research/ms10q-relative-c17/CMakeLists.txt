@@ -1,7 +1,0 @@
-cmake_minimum_required(VERSION 3.20)
-project(E2 NONE)
-enable_testing()
-foreach(mode IN ITEMS 0 1)
-  add_test(NAME e2_native_${mode} COMMAND "${PY}" -B native.py ${mode})
-  set_tests_properties(e2_native_${mode} PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
-endforeach()
