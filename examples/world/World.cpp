@@ -2178,6 +2178,8 @@ public:
     static constexpr int kShipStops=deck::Cabin+1;
     static int shipStop(int stop) { return stop==0 ? int(ship::Crew::kOut) : stop==deck::Cabin ? int(ship::Crew::kLift) : ship::Crew::kRoom+stop-kShipStops; }
     static int pageStop(int stop) { return stop<0 ? -1 : stop==ship::Crew::kOut ? 0 : stop==ship::Crew::kLift ? int(deck::Cabin) : kShipStops+stop-ship::Crew::kRoom; }
+    /// The whole ship from its lit side: where the way out ends.
+    Spot beside(int body) const { const Vec s=shipSun(body); return {planet::direction(std::clamp(planet::latitude(s)*.6,-40.,20.),planet::longitude(s)+35),3000,0,0}; }
     /// Two of the camera's distances under the opening, looking up into it.
     static Spot under() { return {planet::direction(-70,0),330,0,0}; }
     bool berth(int body, int stop) {
@@ -2207,7 +2209,7 @@ public:
         }
         if (!crew_.on()) return;
         crew_.step(std::min(dt,.1),[&](int room) { return shipRoom(room); }); dirty=true;
-        if (crew_.out()) { const View v=crewView(); const Axes a=space.axes(crewOf,jd); crew_.leave(); lastBody=-1; course.take(worlds,crewOf,a.in(v.eye),{a.in(v.axes.x),a.in(v.axes.y),a.in(v.axes.z)}); }
+        if (crew_.out()) { const View v=crewView(); const Axes a=space.axes(crewOf,jd); const bool own=crew_.own(); crew_.leave(); lastBody=-1; course.take(worlds,crewOf,a.in(v.eye),{a.in(v.axes.x),a.in(v.axes.y),a.in(v.axes.z)}); if (!own) go(crewOf,beside(crewOf),true); }
     }
     /// The rooms of the ship that this picture shows; the hull leaves its openings out for them.
     std::vector<int> shipRooms(int near, Vec eye, double pixel) {
