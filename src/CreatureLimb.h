@@ -6,6 +6,7 @@
 //
 //   paw      hunters under fur and small soft-footed beasts: four toes on pads, hooked claws
 //   talon    scaled and feathered ones: three long toes in joints, a fourth one behind on those who hunt on two legs
+//   (whoever digs has a paw or a talon too, whatever it eats: the claws of CreatureTools.h grow out of toes, not of a hoof)
 //   splayed  legs to the sides: five thin toes of unequal length
 //   cloven, whole   grazers that run on firm ground: two hooves or one, on a slope of the pastern; broad and spread where the ground gives
 //   stout    short legs under armour: broad toes with blunt nails
@@ -20,7 +21,7 @@ namespace aiverse::genesis::creature {
 enum class Foot { paw, talon, splayed, cloven, whole, stout, column, bare, point };
 
 inline Foot footOf(const Genome& g) {
-    if (g.cover==Cover::chitin) return Foot::point; if (g.plan==Plan::upright) return Foot::bare; if (g.pillar>=.7) return Foot::column;
+    if (g.cover==Cover::chitin) return Foot::point; if (g.plan==Plan::upright) return Foot::bare; if (g.pillar>=.7) return Foot::column; if (g.spade>0) return g.cover==Cover::fur || g.cover==Cover::skin ? Foot::paw : Foot::talon;
     const bool eats=g.hunts || g.head==Head::maw || g.head==Head::jaw || g.fangs>0, soft=g.cover==Cover::fur || g.cover==Cover::skin;
     if (eats) return soft ? Foot::paw : Foot::talon; if (g.pillar>=.5 || g.shield>0) return Foot::stout; if (g.sprawl>.38) return Foot::splayed; if (g.cover==Cover::feathers || (g.legs==1 && g.plan==Plan::walker)) return Foot::talon;
     if (g.plan==Plan::radial) return soft ? Foot::paw : Foot::talon; if (g.hip<.32) return Foot::paw; return g.soft<.5 && (g.seed>>9)%3==0 ? Foot::whole : Foot::cloven;
@@ -83,7 +84,7 @@ inline Thin claw(V at, V way, V up, double L, double r, double hook, int bone, d
 
 /// A nail that lies on the skin: from its root to its free edge. onto(place): the skin nearest to it.
 template<class Onto> Thin nail(V root, V edge, V across, V out, double half, double lift, double round, int bone, Onto onto) {
-    Thin o; o.what=2; o.kind=300; const int n=6, m=7; for (int i=0;i<=n;++i) { const double u=double(i)/n, w=half*(i ? std::pow(std::sin(kPi*mix(.20,.62,u)),.5) : .55); std::vector<V> top, low; for (int j=0;j<=m;++j) { const double q=2.*j/m-1; const V x=mix(root,edge,u)+across*(q*w)-out*(round*q*q)+out*lift, s=onto(x); const double dome=std::sqrt(std::max(0.,1-q*q*.96)); const V away=unit(out+across*(q*.55)); top.push_back(s+away*(lift*(.25+.75*dome)*(i ? 1 : -.4)*(i==n ? .55 : 1))); low.push_back(s-away*(lift*(i ? .9 : 2.6))); }
+    Thin o; o.what=2; o.kind=300; const int n=4, m=5; for (int i=0;i<=n;++i) { const double u=double(i)/n, w=half*(i ? std::pow(std::sin(kPi*mix(.20,.62,u)),.5) : .55); std::vector<V> top, low; for (int j=0;j<=m;++j) { const double q=2.*j/m-1; const V x=mix(root,edge,u)+across*(q*w)-out*(round*q*q)+out*lift, s=onto(x); const double dome=std::sqrt(std::max(0.,1-q*q*.96)); const V away=unit(out+across*(q*.55)); top.push_back(s+away*(lift*(.25+.75*dome)*(i ? 1 : -.4)*(i==n ? .55 : 1))); low.push_back(s-away*(lift*(i ? .9 : 2.6))); }
         std::vector<V> v=low; for (int j=m;j>=0;--j) v.push_back(top[std::size_t(j)]); v.push_back(v.front()); o.rows.push_back(std::move(v)); o.weights.push_back({{bone,1.}}); }
     return o;
 }
@@ -161,15 +162,16 @@ template<class M> void feet(M& m) {
 
 
 /// What holds a wing: the arm along its front edge with elbow and wrist, and from the wrist long fingers through the skin, or quills that stand apart at the end.
+/// many: one of three pairs or more, each drawn with fewer rows, or the wings alone would weigh as much as a body.
 /// front(s), rear(s): its edges at a share of its length; own(s): the bones there.
-template<class Front, class Rear, class Own> void wing(std::vector<Thin>& out, bool quills, int fingers, double chord, V up, Front front, Rear rear, Own own) {
+template<class Front, class Rear, class Own> void wing(std::vector<Thin>& out, bool quills, int fingers, double chord, V up, Front front, Rear rear, Own own, bool many=false) {
     const auto tube=[&](auto place, auto thick, auto share, int rows, int cols, int kind) { Thin t; t.what=0; t.kind=kind; for (int i=0;i<=rows;++i) { const double u=double(i)/rows; const V p=place(u), d=unit(place(std::min(1.,u+.02))-place(std::max(0.,u-.02))), a=unit(cross(up,d)), b=cross(d,a); const double r=thick(u)*(i==rows ? .15 : 1); std::vector<V> v; for (int j=0;j<=cols;++j) { const double q=-2*kPi*(j%cols)/cols; v.push_back(p+a*(std::cos(q)*r)+b*(std::sin(q)*r)); } t.rows.push_back(std::move(v)); t.weights.push_back(own(share(u))); } out.push_back(std::move(t)); };
     const auto bump=[](double u, double at, double wide) { return std::exp(-std::pow((u-at)/wide,2.)); }; const double end=quills ? .72 : .985; const auto line=[&](double u) { const double s=u*end; return front(s)-V{0,0,chord*(.055*(1-s)+.10*bump(s,.24,.12))}; };
-    tube(line,[&](double u) { const double s=u*end; return chord*((quills ? .070 : .062)*std::pow(1-u,.8)+.010+.018*bump(s,.24,.035)+.020*bump(s,.47,.035)+.022*bump(s,.10,.09)); },[&](double u) { return u*end; },24,8,201);
+    tube(line,[&](double u) { const double s=u*end; return chord*((quills ? .070 : .062)*std::pow(1-u,.8)+.010+.018*bump(s,.24,.035)+.020*bump(s,.47,.035)+.022*bump(s,.10,.09)); },[&](double u) { return u*end; },many ? 16 : 24,8,201);
     if (!quills) { const double wrist=.47; for (int f=1;f<fingers;++f) { const double s=double(f)/fingers, from=std::min(wrist,.24+.55*s); const V a=line(from/end), b=rear(s), knee=mix(a,b,.40)+(front(s)-rear(s))*.10; tube([&](double u) { const double k=u*.94; return mix(mix(a,knee,k),mix(knee,b,k),k); },[&](double u) { return chord*(.017*(1-.72*u)+.007*bump(u,.42,.05)); },[&](double u) { return mix(from,s,u); },12,6,202); }
         Thin c=claw(line(wrist/end),V{0,0,1}+up*.35,up,chord*.16,chord*.026,1.2,0,-1e9); for (auto& w:c.weights) w=own(wrist); out.push_back(std::move(c)); }
     else { const V along=unit(front(1)-front(0)); for (int k=0;k<9;++k) { const double q=k/8., s=mix(.64,.965,q), L=len(front(s)-rear(s))*mix(.90,.55,q)+chord*(.06+.62*std::sin(kPi*(.05+.60*q)))*std::min(1.,.06+1.5*q), wide=std::max(chord*.070,len(front(1)-front(0))*.405/8*.78); const V way=unit(V{0,0,-1}*(1-.80*q)+along*(.18+.92*q)), side=unit(cross(up,way)); V p=front(s)-V{0,0,chord*.10*(1-q)}+up*(chord*(.004*k)); Thin t; t.what=1; t.kind=203;
-            for (int i=0;i<=8;++i) { const double u=i/8., w=wide*std::pow(std::sin(kPi*mix(.16,.985,u)),.45)*mix(1,.80,u); std::vector<V> v; const V c=p+way*(L*u)+up*(L*.07*u*u); for (int j=0;j<=6;++j) { const double a=2*kPi*(j%6)/6; v.push_back(c+side*(std::cos(a)*w)+up*(std::sin(a)*chord*.006*(1-.6*u))); } t.rows.push_back(std::move(v)); t.weights.push_back(own(s)); } out.push_back(std::move(t)); } }
+            const int rows=many ? 5 : 8; for (int i=0;i<=rows;++i) { const double u=double(i)/rows, w=wide*std::pow(std::sin(kPi*mix(.16,.985,u)),.45)*mix(1,.80,u); std::vector<V> v; const V c=p+way*(L*u)+up*(L*.07*u*u); for (int j=0;j<=6;++j) { const double a=2*kPi*(j%6)/6; v.push_back(c+side*(std::cos(a)*w)+up*(std::sin(a)*chord*.006*(1-.6*u))); } t.rows.push_back(std::move(v)); t.weights.push_back(own(s)); } out.push_back(std::move(t)); } }
 }
 
 } // namespace detail::limb

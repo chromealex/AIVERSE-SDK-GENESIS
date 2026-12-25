@@ -61,7 +61,7 @@ std::string places(const std::string& id, const std::string& numbers, const std:
                 if (now.kind!=int(k)) break; const double a=planet::latitude(now.dir), b=planet::longitude(now.dir); const bool same=any && std::hypot(a-lat,b-lon)<1e-5; at=now; any=true; lat=a; lon=b; if (same) break;
             }
             if (!any) continue;
-            char t[120]; std::snprintf(t,sizeof t,"[%.6f,%.6f,%.1f,%g]",lat,lon,at.distance,at.tilt); if (std::find(rows.begin(),rows.end(),t)==rows.end()) rows.push_back(t);
+            char t[120]; std::snprintf(t,sizeof t,"[%.6f,%.6f,%.1f,%g]",lat,lon,std::max(at.distance,2.1),at.tilt); if (std::find(rows.begin(),rows.end(),t)==rows.end()) rows.push_back(t);
         }
         if (rows.empty()) std::fprintf(stderr,"nobody anywhere: %s\n",file.c_str());
         std::string row="\""+file+"\": ["; for (std::size_t i=0;i<rows.size();++i) row+=(i ? "," : "")+rows[i]; row+="]"; std::fprintf(stderr,"%s\n",row.c_str()); out+=row+",\n";      // a rare kind takes minutes

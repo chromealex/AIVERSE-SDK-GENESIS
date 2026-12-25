@@ -16,3 +16,13 @@
 .explore:not(.slim) .gauges:has(.dwellers){grid-template-rows:clamp(170px,23vh,230px)}
 .explore:not(.slim) .gauges.long .dwellers{flex:0 0 clamp(130px,17vh,180px)}.gauges.long .gauge .dwellers b{font-size:14px}      /* six rows and more are as high as what is in them */
 .gauges:has(.dwellers) .gauge.orbit small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+/* The wave of a people over the galaxy (wave.js). */
+dialog.wave{margin:auto;padding:0;border:0;max-width:none;max-height:none;width:min(1240px,100vw);height:min(820px,100dvh);color:#fff;background:#000;border-radius:24px;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) 340px;align-items:center;font:inherit}
+dialog.wave::backdrop{background:#000b}
+.wave canvas{display:block;width:min(100%,820px,100dvh);aspect-ratio:1;justify-self:center}
+.wave form{position:absolute;right:14px;top:14px;margin:0;z-index:1}.wave form button{width:44px;height:44px;border:0;border-radius:50%;background:#ffffff1c;color:#fff;font-family:inherit;font-size:24px;line-height:1;cursor:pointer}
+.wave .told{display:grid;gap:10px;padding:64px 28px 28px 8px}.wave h2{margin:0;font-size:20px;font-weight:500;color:#c4cee6}.wave .year{font-size:32px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}.wave .share{font-size:18px;color:#ffc37a}
+.wave p{margin:0;font-size:15px;line-height:1.45;color:#dbe2f2}.wave .far{min-height:4.4em}.wave small{font-size:13px;line-height:1.4;color:#a9b4cf}
+.wave .sight{display:flex;gap:4px;justify-self:start;padding:4px;border-radius:24px;background:#ffffff14}.wave .sight button{min-height:44px;padding:0 16px;border:0;border-radius:20px;background:none;color:#dbe2f2;font:inherit;font-size:15px;cursor:pointer}.wave .sight button[aria-pressed=true]{background:#fff;color:#10131c;font-weight:500}
+.wave .run{display:grid;gap:12px}.wave .run input{width:100%;height:32px;accent-color:#ffb04a}.wave .play{justify-self:start;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:#fff;color:#10131c;font:inherit;font-weight:500;cursor:pointer}
+@media (max-width:860px){dialog.wave{width:100vw;height:100dvh;border-radius:0;grid-template-columns:1fr;align-content:start}.wave canvas{width:min(100vw,62dvh)}.wave .told{padding:4px 20px 24px}.wave .far{min-height:3em}.wave .year{font-size:26px}}

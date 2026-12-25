@@ -13,7 +13,6 @@
 #include "Json.h"
 #include "Marsh.h"
 #include "Melt.h"
-#include "MoonGround.h"
 #include "Moonlet.h"
 #include "Plumes.h"
 #include "Razors.h"
@@ -70,7 +69,6 @@ std::unique_ptr<Surface> composed(std::unique_ptr<Ground> g, const Json& of) {
     if (Canyons::suits(own.planet())) land=std::make_unique<Canyons>(std::move(land),own);
     if (of.has("basin.3")) land=std::make_unique<Basin>(std::move(land),own,of.number("basin.0"),of.number("basin.1"),of.number("basin.2"),std::uint32_t(of.number("basin.3")));
     if (of.has("sites.lat")) land=Sites::over(std::move(land),of.number("sites.lat"),of.number("sites.lon"));
-    if (of.has("moonbase.lat")) return settled(std::move(land),[&](const char* k) { return of.number(std::string("moonbase.")+k); });
     return of.has("camp.lat") && !of.has("camp.yard") ? Verdure::over(std::move(land),of.number("camp.lat"),of.number("camp.lon"),own.planet().rainMm) : std::move(land);
 }
 } // namespace
@@ -95,7 +93,7 @@ std::unique_ptr<Surface> open(Maps m) {
     l.measuredRelief=g.word("relief")=="measured"; l.measuredColor=g.word("color")=="measured";
     l.soil=g.color("ground.soil",l.soil); l.rock=g.color("ground.rock",l.rock); l.sand=g.color("ground.sand",l.sand);
     if (l.shell) { l.soil=l.sand={.55,.59,.63}; l.rock={.24,.36,.48}; }      // old snow on it, and bare blue sea ice where the wind took the snow: wide patches from orbit
-    l.canopy=g.has("plants.canopy.habit"); l.herbs=l.canopy || g.has("plants.ground.habit"); l.mat=g.word("plants.ground.habit")=="mat"; l.ferns=g.number("plants.ground.agoMa",0)>30;
+    l.canopy=g.has("plants.canopy.habit") && !waits(g); l.herbs=l.canopy || g.has("plants.ground.habit"); l.mat=g.word("plants.ground.habit")=="mat"; l.ferns=g.number("plants.ground.agoMa",0)>30;
     if (l.canopy) { l.crownM=g.number("plants.canopy.crownM",8); l.leaf=g.color("plants.canopy.leafColor",{});
         const auto stem=g.word("plants.canopy.stem"), flora=g.word("plants.canopy.flora");
         l.wood=Wood::of(g.number("plants.canopy.heightM",20),l.crownM,g.word("plants.canopy.habit"),g.word("plants.canopy.leaf"),l.earth,g.number("plants.canopy.agoMa",0),{l.gravityG,g.number("surfaceC",15),l.rainMm,l.pressurePa,stem,flora}); l.wood.glade=g.number("glade",0);

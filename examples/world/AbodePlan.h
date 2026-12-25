@@ -35,7 +35,7 @@ struct Land {
 };
 struct Folk { double tall=1.7, wide=.5; unsigned seed=1; bool fire=true; int way=-1; };       // way: a Manner told by the history of the people; -1: from the land
 /// The kind of growth that goes on from the first hut to a city (AbodeKinds.h).
-enum class Manner : std::uint8_t { Mound, Grown, Needle, Frozen, Carved, Reef, Canopy };
+enum class Manner : std::uint8_t { Mound, Grown, Needle, Frozen, Carved, Reef, Canopy, Built };      // Built: piece on piece, as on Earth (AbodeStreets.h)
 inline Manner manner(const Land& l, const Folk& f) { return f.way>=0 ? Manner(f.way) : l.gravity<.45 ? Manner::Needle : l.warm+l.cold<-4 ? Manner::Frozen : l.gravity>1.5 ? Manner::Carved : l.rain>1600 ? l.wood>.7 ? Manner::Canopy : Manner::Reef : !f.fire || (l.rain>1000 && l.warm>20) ? Manner::Grown : Manner::Mound; }
 
 enum class Plan : std::uint8_t { Box, Round, Six, Eight };
@@ -54,7 +54,7 @@ struct Style {
     Rgb walls{}, roofs{}, timber{}, foot{}, paint{}, second{};      // main paint and the other
     int finial=0, band=0;                            // what stands on the ridge, the pattern under the eaves
     double snow=0;                                   // how much lies on roofs in the cold half
-    bool stilts=false; Era era=Era::Farm; unsigned seed=1;
+    bool stilts=false, row=false; Era era=Era::Farm; unsigned seed=1;      // row: neighbours stand against both its sides
     aiverse::genesis::fabric::Fabric fabric; bool known=false;      // what it is all made of, once AbodeFabric.h has looked
 };
 
@@ -100,7 +100,7 @@ inline Style style(const Land& l, const Folk& f, Material m, Era era) {
 }
 
 // ----- a settlement ----------------------------------------------------------------------------------------------------------------------------------------------
-struct Plot { std::uint64_t id=0; Kind kind=Kind::Home; double x=0, y=0, heading=0, width=6, depth=5; int storeys=1; double built=-1e9, gone=1e9, progress=1, wealth=.4; unsigned seed=0; int material=-1, era=-1, beds=0, jobs=0, node=0; double sunk=0; };      // sunk: a court cut so many metres into the ground, `width` across (AbodeSunken.h); below 0: the way down of a family whose rooms open to the court of its kin. material, era: of the building, -1 those of the town; heading: radians against the clock from the east, where the door looks; width: along the front
+struct Plot { std::uint64_t id=0; Kind kind=Kind::Home; double x=0, y=0, heading=0, width=6, depth=5; int storeys=1; double built=-1e9, gone=1e9, progress=1, wealth=.4; unsigned seed=0; int material=-1, era=-1, beds=0, jobs=0, node=0; double sunk=0; };      // wealth: of a field what it bears of a full harvest; sunk: a court cut so many metres into the ground, `width` across (AbodeSunken.h); below 0: the way down of a family whose rooms open to the court of its kin. material, era: of the building, -1 those of the town; heading: radians against the clock from the east, where the door looks; width: along the front
 struct Way { std::vector<std::array<double,2>> line; double width=2; int grade=0; bool bridge=false; double built=-1e9, gone=1e9; };       // 0 a path, 1 earth, 2 paved, 3 a highway
 struct Fence { std::vector<std::array<double,2>> line; double height=4; std::vector<std::array<double,2>> gates; double built=-1e9, gone=1e9; };
 struct District { std::uint64_t id=0; std::uint32_t number=0; enum class Use : std::uint8_t { Homes, Craft, Works, Port, Middle } use=Use::Homes; double x=0, y=0, radius=65, density=.5, population=0, jobs=0, built=-1e9, gone=1e9; };      // number: its place in the net of AbodeCity.h
