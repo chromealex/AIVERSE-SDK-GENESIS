@@ -28,8 +28,10 @@ inline void strand(Mesh& m, V a, V b, double sag, double r0, double r1, Colour k
 inline void blade(Mesh& m, V root, V along, V side, V face, double L, double W, double cup, double bow, double tip, Colour k, Stuff s, int nu, int nv) {
     skin(m,nu,nv,[&](double u, double v) { const double w=W*std::pow(std::sin(kPi*std::min(.12+.88*v,.999)),.7)*(1-tip*v)+.02; return root+along*(L*v)+side*(w*u)+face*(cup*W*u*u+bow*L*v*v); },2,L/2,k,s,-1,1);
 }
-struct Hues { Rgb wall, dark, glaze, second, rind, shell; };
-inline Hues hues(const Land& l, const Style& s) { Hues h; h.wall=times(mix(l.soil,{.40,.26,.16},.35),1.15); h.dark=times(h.wall,.55); h.glaze=s.paint; h.second=s.second; h.rind=mix(times(l.leaf,1.5),l.soil,.35); h.shell=mix({.58,.56,.52},mix(l.rock,s.paint,.25),.22); return h; }
+struct Hues { Rgb wall, dark, glaze, second, rind, shell, ice{.46,.60,.68}, bone{.60,.52,.44}, rock{.24,.22,.20}; };
+inline Hues hues(const Land& l, const Style& s) {
+    Hues h; if (s.known) { const auto& a=s.fabric; h.wall=a.wall.colour; h.dark=times(a.frame.colour,.6); h.glaze=a.trim.colour; h.second=s.second; h.rind=a.wall.kind==aiverse::genesis::fabric::Kind::Living ? a.wall.colour : a.frame.colour; h.shell=h.ice=h.bone=h.rock=a.wall.colour; return h; }
+    h.wall=times(mix(l.soil,{.40,.26,.16},.35),1.15); h.dark=times(h.wall,.55); h.glaze=s.paint; h.second=s.second; h.rind=mix(times(l.leaf,1.5),l.soil,.35); h.shell=mix({.58,.56,.52},mix(l.rock,s.paint,.25),.22); return h; }
 
 // ----- Mound -----------------------------------------------------------------------------------------------------------------------------------------------------
 inline void heap(Mesh& m, V c, double R, double H, int lobes, double turns, double seed, double shoulder, const Hues& h, bool fine, bool pores, double unitOf) {

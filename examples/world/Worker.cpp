@@ -330,10 +330,10 @@ EMSCRIPTEN_KEEPALIVE const char* world_vistas(int body, int count) {
 }
 /// A settlement of the people of an invented planet (Township.h) by its numbers, the index-th by people in that year. The history of its people takes seconds and is kept.
 /// Returns the bytes at world_township_bytes(); 0: nobody lives there then.
-EMSCRIPTEN_KEEPALIVE int world_township(int body, const char* json, int length, int moons, int index, double year) {
+EMSCRIPTEN_KEEPALIVE int world_township(int body, const char* json, int length, int moons, int index, double year, int way) {
     static std::unique_ptr<world::Townships> kept; static int of=-1; const std::string text(json,std::size_t(length)); township.clear();
     if (!kept || of!=body || kept->text!=text) { kept.reset(); of=body; kept=std::make_unique<world::Townships>(*bodies[std::size_t(body)],text,moons); townships=&kept; }
-    world::Township t; if (kept->of(index,year,t)) township=t.packed(); return int(township.size());
+    world::Township t; if (kept->of(index,year,t,way)) township=t.packed(); return int(township.size());
 }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_township_bytes() { return township.data(); }
 /// The nearest shallow water with light down to the bed, for a look at who lives in it: "latitude longitude depth"; empty where there is none.
