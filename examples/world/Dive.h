@@ -84,6 +84,12 @@ public:
         const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); ahead_=ahead/l; aside_=aside/l; up_=up/l; fast_=fast;
         if (ahead!=0 || aside!=0 || up!=0) { free(); lifting_=level_=false; reach_=0; }
     }
+    /// A place that somebody else knows better: a camera led along a way, or feet on a floor. The wish of the hand stays.
+    void place(Vec direction, double height) { keep(planet::normalize(direction)); height_=height; known_=false; }
+    void face(Vec to) { const auto [east,north]=axesAt(); heading_=std::atan2(planet::dot(to,east),planet::dot(to,north)); look_=std::clamp(std::asin(std::clamp(planet::dot(to,to_),-1.,1.)),-kUp,kUp); }
+    /// Metres to the nearest thing, also one that is no ground: the keys and the wheel go slower there.
+    void beside(double room) { side_=room; }
+    double rises() const { return up_; }
     bool pushed() const { return ahead_!=0 || aside_!=0 || up_!=0; }
     /// To a height by itself, straight up or down, gently at both ends; `level`: the eyes come to the horizon on the way. A hand on the keys or the wheel ends it.
     void lift(double height, bool level) { free(); lifting_=true; arrived_=false; goal_=height; ramp_=0; reach_=0; level_=level; }
@@ -197,12 +203,12 @@ private:
     bool on_=false, led_=false, sea_=true, level_=false, fast_=false, lifting_=false, arrived_=false, known_=false;
     int body_=-1;
     Vec to_{0,0,1}, by_{0,0,1}, way_{0,0,0}, carry_{0,0,0}; double climb_=0, lean_=0, waits_=0;   // way_: ahead, aside, up, metres a second; lean_: how much more up a metre of the wheel goes than its look
-    double height_=0, owed_=0, heading_=0, look_=0, goal_=0, stay_=0, ramp_=0, reach_=0, bed_=0, ahead_=0, aside_=0, up_=0;
+    double side_=1e30, height_=0, owed_=0, heading_=0, look_=0, goal_=0, stay_=0, ramp_=0, reach_=0, bed_=0, ahead_=0, aside_=0, up_=0;
     /// Water to swim in is under the camera, or it is in it.
     bool open() const { return sea_ && (height_<0 || bed_<kShallow); }
     /// The most a stroke of the wheel is good for, metres a second and metres: a flick of a trackpad is no fall through the surface.
     double hurry() const { return 9+4*std::max(0.,room()); }
-    double room() const { const double over=height_-bed_; return !sea_ ? over : height_>=0 ? std::min(height_,over) : std::min(-height_,over); }
+    double room() const { const double over=height_-bed_; return !sea_ ? std::min(over,side_) : height_>=0 ? std::min(height_,over) : std::min(-height_,over); }
     struct Flat { Vec east, north; };
     Flat axesAt() const { const Vec e=std::fabs(to_.y)>.999999 ? Vec{0,0,1} : planet::normalize(planet::cross(Vec{0,1,0},to_)); return {e,planet::cross(to_,e)}; }
     /// To the next place with the same view: near a pole the north itself turns, the eyes must not.

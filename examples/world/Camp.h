@@ -3,6 +3,7 @@
 // from numbers when somebody comes near, about 5 MB on the video card; they go when he has left. Each thing stands on the ground under it.
 #include "Air.h"
 #include "CampForm.h"
+#include "SmelterForm.h"
 #include "Layer.h"
 #include "Shade.h"
 #include "engine/render/Shaders.h"
@@ -14,7 +15,7 @@
 namespace genesis::world {
 namespace gfx=aiverse::gfx;
 
-struct CampSpec { double lat=0, lon=0, turn=0; float soil[3]{.3f,.2f,.13f}; };
+struct CampSpec { double lat=0, lon=0, turn=0; float soil[3]{.3f,.2f,.13f}; bool smelter=false, polar=false; float glow=0; };      // polar: a station on snow stands there instead of the settlers' camp; smelter: the one of SmelterForm.h stands there; glow: of the melt round it, a share of daylight
 
 class Camp final : public Layer {
 public:
@@ -26,7 +27,7 @@ public:
     void set(int body, double radius, const CampSpec& s) {
         body_=body; spec_=s; radius_=radius; up_=planet::direction(s.lat,s.lon); const double la=s.lat*planet::kPi/180, lo=s.lon*planet::kPi/180;
         east_={-std::sin(lo),0,-std::cos(lo)}; north_={-std::sin(la)*std::cos(lo),std::cos(la),std::sin(la)*std::sin(lo)};
-        things_.clear(); for (const auto& p:camp::plan(s.turn,s.lat>=0 ? -1 : 1)) things_.push_back({p}); for (auto& m:made_) m.known=false;
+        things_.clear(); for (const auto& p:s.smelter ? camp::smelter::plan(s.turn) : s.polar ? camp::polar(s.turn) : camp::plan(s.turn,s.lat>=0 ? -1 : 1)) things_.push_back({p}); for (auto& m:made_) m.known=false;
     }
     int body() const { return body_; }
     const CampSpec& spec() const { return spec_; }
@@ -49,8 +50,8 @@ public:
         draw_.clear(); share_=1; close_=1e300; const double far=planet::length(f.eye-up_*planet::length(f.eye)); if (far>kSeen || f.altitude>kSeen) return;
         const double pixel=2*std::tan(f.camera.fovY*.5)/f.height; std::size_t stood=0; bool built=false;
         for (std::size_t i=0;i<things_.size();++i) {
-            auto& t=things_[i]; auto& m=made_[t.of.kind]; const double off=planet::length(over(t.of.x,t.of.y)*planet::length(f.eye)-f.eye); if (off>4000 && t.of.kind>=camp::kWeather && t.of.kind!=camp::kLander) continue;
-            if (!m.known) { if (built) { share_=0; continue; } make(dev,m,camp::form(t.of.kind,std::clamp(std::fabs(spec_.lat),12.,55.))); built=true; }       // one form a frame
+            auto& t=things_[i]; auto& m=made_[t.of.kind]; const double off=planet::length(over(t.of.x,t.of.y)*planet::length(f.eye)-f.eye); if (off>4000 && ((t.of.kind>=camp::kWeather && t.of.kind<camp::kPod && t.of.kind!=camp::kLander) || (t.of.kind>=camp::kSledge && t.of.kind<camp::kKinds))) continue;
+            if (!m.known) { if (built) { share_=0; continue; } make(dev,m,shape(t.of.kind)); built=true; }       // one form a frame
             stand(t,m); if (!t.stands) continue; ++stood; const auto& b=m; const Vec mid=t.at+t.x*b.mid.x+t.y*b.mid.y+t.z*b.mid.z; const double d=std::max(planet::length(mid-f.eye)-b.size,0.);
             if (2*b.size/std::max(d,1.)/pixel<.7) continue;
             close_=std::min(close_,gap(t,m,f.eye)); draw_.push_back({i,mid,d,f.needed(mid,b.size)>=1});
@@ -89,14 +90,15 @@ public:
         for (auto* s:{&shader_,&cast_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
     }
     /// Without a video card, for checks: the forms and the ground they stand on.
-    std::size_t settle() { std::size_t n=0; for (auto& t:things_) { auto& m=made_[t.of.kind]; if (!m.known) measure(m,camp::form(t.of.kind,std::clamp(std::fabs(spec_.lat),12.,55.))); stand(t,m); n+=t.stands; } return n; }
+    std::size_t settle() { std::size_t n=0; for (auto& t:things_) { auto& m=made_[t.of.kind]; if (!m.known) measure(m,shape(t.of.kind)); stand(t,m); n+=t.stands; } return n; }
 
 private:
     struct Made { bool known=false; gfx::BufferHandle points, index; std::uint32_t count=0; std::size_t bytes=0; camp::V low, high, mid; double size=1; };
     struct Thing { camp::Stand of; bool stands=false, moved=false; Vec at, x, y, z; double level=0; };
     struct Drawn { std::size_t thing; Vec mid; double distance; bool seen; };
     struct Block { float right[4], ahead[4], up[4], at[4], soil[4], more[4], clip[16]; };
-    static bool solid(camp::Kind k) { return k<=camp::kGreen || k==camp::kTank || k==camp::kRover || (k>=camp::kCrateA && k<=camp::kCrateC); }
+    camp::Mesh shape(int k) const { return k<camp::kKinds ? camp::form(camp::Kind(k),std::clamp(std::fabs(spec_.lat),12.,55.)) : camp::smelter::form(k); }
+    static bool solid(int k) { return (k>=camp::kKinds && k!=camp::smelter::kBoom && k!=camp::smelter::kBeacon) || k<=camp::kGreen || k==camp::kTank || k==camp::kRover || (k>=camp::kCrateA && k<=camp::kCrateC) || k==camp::kSledge; }
 
     static void measure(Made& m, const camp::Mesh& q) { m.known=true; m.low=q.low; m.high=q.high; m.mid=(q.low+q.high)*.5; const auto h=(q.high-q.low)*.5; m.size=std::sqrt(camp::dot(h,h)); m.count=std::uint32_t(q.index.size()); }
     static void make(gfx::Device& dev, Made& m, const camp::Mesh& q) {
@@ -122,12 +124,12 @@ private:
         const auto& t=things_[d.thing]; const auto& m=made_[t.of.kind]; if (!m.points.valid()) return; Block b{};
         const auto set=[&](float* o, Vec v, double last) { const auto q=f.toSceneAxis(v); o[0]=float(q.x/f.unit); o[1]=float(q.y/f.unit); o[2]=float(q.z/f.unit); o[3]=float(last); };
         const auto o=f.toScene(t.at); set(b.right,t.x,0); set(b.ahead,t.y,0); set(b.up,t.z,0); b.at[0]=o.x; b.at[1]=o.y; b.at[2]=o.z; b.at[3]=float(f.unit);
-        std::copy(spec_.soil,spec_.soil+3,b.soil); b.soil[3]=float(d.thing); b.more[0]=float(2*std::tan(f.camera.fovY*.5)/f.height); std::memcpy(b.clip,clip.m,sizeof b.clip);
+        std::copy(spec_.soil,spec_.soil+3,b.soil); b.soil[3]=float(d.thing); b.more[0]=float(2*std::tan(f.camera.fovY*.5)/f.height); b.more[1]=spec_.glow; std::memcpy(b.clip,clip.m,sizeof b.clip);
         dev.setUniforms(0,&b,sizeof b); dev.setVertexBuffer(m.points); dev.setIndexBuffer(m.index); dev.drawIndexed(m.count,0);
     }
 
     std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; int body_=-1; double radius_=1; CampSpec spec_; Vec up_, east_, north_; std::string error_;
-    std::vector<Thing> things_; std::array<Made,camp::kKinds> made_; std::vector<Drawn> draw_; CastLog log_; double share_=1, close_=1e300;
+    std::vector<Thing> things_; std::array<Made,camp::smelter::kEnd> made_; std::vector<Drawn> draw_; CastLog log_; double share_=1, close_=1e300;
     gfx::ShaderHandle shader_, cast_; gfx::PipelineHandle pipe_, castPipe_;
 
     static constexpr const char* kBlock=R"(
@@ -145,7 +147,7 @@ void main(){ vec3 s=scene(a_at), n=a_n.xyz/127.5-1.; float dist=length(s)*cAt.w;
   v_pos=s; v_own=a_at; v_n=normalize(cRight.xyz*n.x+cAhead.xyz*n.y+cUp.xyz*n.z); v_c=vec4(a_c.rgb*a_c.rgb,a_c.a); v_uv=a_uv; v_stuff=a_n.w;
   float mu=dot(up,aTo.xyz); v_sun=airSunAt(max(length(s*cAt.w+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(s),dist,v_haze,v_left); gl_Position=u_viewProj*vec4(place(s),1.); }
 )";
-    // Stuffs of CampForm.h: 0 paint, 1 cloth, 2 cells, 3 glass, 4 lamp, 5 metal, 6 rubber, 7 film of the greenhouse.
+    // Stuffs of CampForm.h: 0 paint, 1 cloth, 2 cells, 3 glass, 4 lamp, 5 metal, 6 rubber, 7 film of the greenhouse, 8 what is hot enough to glow by day.
     static constexpr const char* kFragment=R"(
 in vec3 v_pos; in vec3 v_n; in vec3 v_own; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_c; in vec2 v_uv; flat in float v_stuff;
 layout(location=0) out vec4 o_color;
@@ -180,7 +182,8 @@ void main(){
   vec3 c=base*(1.-metal)*diffuse+seen*Fs*mix(.5,1.,deep)+v_sun*3.14159265*min(D*vis,60.)*F*nl*shade*day;
   // After dark: lamps, lit panes, the greenhouse from inside, and what falls from the lamps on the walls round the yard.
   if(night>0.){ vec3 warm=vec3(1.,.72,.42); c+=base*(1.-metal*.6)*warm*night*.030*smoothstep(6.,.5,v_own.z)*(.6+.4*lift); if(s==3) c+=warm*night*.55*(.7+.3*speck(q*5.)); if(s==7) c+=vec3(1.,.80,.78)*night*.11*(.6+.4*smoothstep(3.,.4,v_own.z)); if(s==1) c+=warm*night*.012; }
-  if(s==4) c=v_c.rgb*(diffuse*.6+(night*3.2+.10)*(1.-dust));
+  if(cMore.y>0.) c+=(base*(1.-metal)+F0*.5*metal)*vec3(1.,.30,.07)*cMore.y*(.18+.82*clamp(.5-.6*lift,0.,1.))*exp(-max(v_own.z,0.)/22.);      // the melt round it lights it from below
+  if(s==8){ float skin=many(v_own.xy*.9+v_own.z*.7)*.6+many(v_own.xy*4.+v_own.z*3.)*.4; c=v_c.rgb*v_c.rgb*mix(.5,3.4,smoothstep(.30,.62,skin)); } else if(s==4) c=v_c.rgb*(diffuse*.6+(night*3.2+.10)*(1.-dust));
   if(aTorch.x>0.) c+=(base*(1.-metal)+F0*.4*metal)*torchOn(v_pos,n,face,cAt.w);
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.);
 }
