@@ -53,15 +53,23 @@ function plan(w) {
     it.done = (async () => { await need('forge/terra.js'); const r = rows(w); if (!r || !r.body.numbers) return null; const n = h.nation; it.request = request(r); it.plan = await window.GenesisTerra.plan({ ask: async q => (await ask({ ask: q })).reply, request: it.request, body: n.body, spare: spare(n), start: n.remakes, end: n.to }); send('genesis:nation', { world: h }); return it.plan; })().catch(e => { plans.delete(w.id); console.warn('works: ' + e.message); return null; }); }
   return plans.get(w.id);
 }
+/// Their own planet as terra.js tells a neighbour: from the untouched one on, a moment for every step whose mark can be seen.
+function trace(h) {
+  const n = h.nation, r = rows(h), q = request(r), d = r.body.numbers, at = y => { const m = mark(n, y); return { year: y, pressurePa: d.pressurePa + m.co2Pa, o2: d.pressurePa * d.make.env[2] / 1000, co2: d.pressurePa * d.make.env[8] / 1e6 + m.co2Pa, light: 1, water: d.make.oceans, melted: 1, green: m.woods, native: m.kinds, surfaceC: d.surfaceC + m.warmK, climate: d.climate, stage: d.stage, liquid: d.sea === 'water', ocean: 0, flux: 1, seaM: m.seaM,
+    request: { ...q, temperatureC: d.surfaceC + m.warmK, carbonDioxidePpm: q.carbonDioxidePpm + 1e6 * m.co2Pa / d.pressurePa } }; };
+  const seen = [...n.steps.map(s => s.year), n.to].filter(marked(n)); if (!seen.length) return null; const from = Math.max(n.from, seen[0] - 200), keys = [from, ...seen].map(at); return { start: from, end: n.to, keys, breath: null, at };
+}
+const marked = n => y => { const m = mark(n, y); return !!m && (m.woods < .97 || Math.abs(m.warmK) > .5 || m.ice < .97); };
 /// The body in other years, for view.age(). Its ground is that of the scene.
 function story(w) {
-  const it = plan(w); if (!it) return Promise.resolve(null); return it.telling = it.telling || (async () => {
+  const mine = home(w) === w; if (mine && !plans.has(w.id)) { const p = trace(w); plans.set(w.id, { plan: p, done: Promise.resolve(p), request: request(rows(w)), story: null, telling: null }); }
+  const it = mine ? plans.get(w.id) : plan(w); if (!it) return Promise.resolve(null); return it.telling = it.telling || (async () => {
     const p = await it.done; if (!p || !p.keys || p.keys.length < 2) return null; await Promise.all([need('atlas/time.js'), need('forge/remade.js')]); const view = scene(), g = await view.ground(w.id); if (!g) return null;
     const { body: b } = rows(w), folk = rows(home(w)).body.numbers, leaf = n => folk.plants && folk.plants[n] && folk.plants[n].leafColor || null, height = await (await fetch(g.files['height.bin'])).arrayBuffer(), high = await window.GenesisTime.heights(new Blob([height])), seed = Number(BigInt(Math.round(b.numbers.seed)) % 2147483647n);
     const size = b.radiusEarth ? null : { radiusKm: b.radiusKm, gravityG: b.numbers.gravityG };
     // A worker keeps the relief of one body: its maps are painted one after another, and the relief comes again when it has painted another body.
     const paint = m => { const l = crew(), one = l.reduce((a, c) => (c.queued || 0) < (a.queued || 0) ? c : a); one.queued = (one.queued || 0) + 1; const next = (one.last || Promise.resolve()).then(async () => { if (one.of !== w.id) { await one.ask({ height, width: high.w, seed, drift: null }); one.of = w.id; } return one.ask(m); }).finally(() => { one.queued--; }); one.last = next.catch(() => {}); return next; };
-    return it.story = window.GenesisRemade({ id: w.id, key: 'works', plan: p, request: it.request, info: g.info, files: g.files, high, seed, radiusKm: b.radiusKm || b.radiusEarth * 6371, gravityG: b.numbers.gravityG, hands: few ? 1 : 2, leaf: { canopy: leaf('canopy'), ground: leaf('ground') }, folk, paint: ({ t, level, request, cover }) => paint({ paint: { t, level, cover }, ground: request, size, seed }) });
+    return it.story = window.GenesisRemade({ home: mine, id: w.id, key: 'works', plan: p, request: it.request, info: g.info, files: g.files, high, seed, radiusKm: b.radiusKm || b.radiusEarth * 6371, gravityG: b.numbers.gravityG, hands: few ? 1 : 2, leaf: { canopy: leaf('canopy'), ground: leaf('ground') }, folk, paint: ({ t, level, request, cover }) => paint({ paint: { t, level, cover }, ground: request, size, seed }) });
   })().catch(e => { it.telling = null; console.warn('works: ' + e.message); return null; });
 }
 
@@ -70,7 +78,7 @@ let year = null, shown = null, busy = false, again = false;
 async function show() {
   if (busy) { again = true; return; } busy = true;
   try { do { again = false; const view = scene(), E = window.GenesisEpochs, w = E && E.world; if (!view) break;
-    const want = w && year != null && home(w) && home(w) !== w && year > home(w).nation.remakes ? w : null;
+    const want = w && year != null && home(w) && (home(w) === w ? marked(w.nation)(year) : year > home(w).nation.remakes) ? w : null;
     if (shown && shown !== want) { if (view.state().flying) { await wait(300); again = true; continue; } await view.age(null, null, '', shown.id); if (E && E.world === shown) send('genesis:world'); shown = null; }
     if (!want) continue; const s = await story(want), y = year; if (again || !s || y == null || E.world !== want) continue; const t = s.when(y); if (view.state().body !== want.id) continue; shown = want; await view.age(s, t, s.made.base, want.id); tell(want, y);
     if (!s.busy) { s.busy = true; s.made.onpaint(() => { if (shown === want) show(); }); if (!few) s.made.ahead(); } } while (again); }
@@ -78,7 +86,7 @@ async function show() {
 }
 /// The gauges beside the picture take the numbers of the year.
 function tell(w, y) {
-  const it = plans.get(w.id), s = it && it.plan && it.plan.states.length && it.plan.at(y); if (!s) return; const p = Math.max(s.pressurePa, 1), rest = Math.max(0, 1 - (s.co2 + s.o2) / p);
+  const it = plans.get(w.id), s = it && it.plan && (!it.plan.states || it.plan.states.length) && it.plan.at(y); if (!s) return; const p = Math.max(s.pressurePa, 1), rest = Math.max(0, 1 - (s.co2 + s.o2) / p);
   send('genesis:world', { then: true, was: null, meanC: Math.round(s.surfaceC), minC: null, maxC: null, pressurePa: s.pressurePa, gases: [['N₂', rest], ['O₂', s.o2 / p], ['CO₂', s.co2 / p]].filter(g => g[1] > 1e-3) });
 }
 addEventListener('genesis:year', e => { year = e.detail.year; show(); });
