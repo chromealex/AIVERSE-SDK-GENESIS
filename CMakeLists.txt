@@ -987,6 +987,10 @@ add_test(NAME world_sea_made COMMAND world_sea_made "${CMAKE_SOURCE_DIR}/example
 add_executable(world_ground examples/world/ground_check.cpp "${AIVERSE_ROOT}/engine/gfx/cpu/GfxCpu.cpp")
 target_include_directories(world_ground PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_ground COMMAND world_ground)
+# The shadow of a crater's rim is the same from every height, and the true one.
+add_executable(world_shadow examples/world/shadow_check.cpp "${AIVERSE_ROOT}/engine/gfx/cpu/GfxCpu.cpp")
+target_include_directories(world_shadow PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_shadow COMMAND world_shadow)
 # Stones lie on the ground that is seen, also when its maps change under them.
 add_executable(world_stones tests/WorldStones.cpp "${AIVERSE_ROOT}/engine/gfx/cpu/GfxCpu.cpp")
 target_include_directories(world_stones PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")

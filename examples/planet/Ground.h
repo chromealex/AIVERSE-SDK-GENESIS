@@ -125,7 +125,7 @@ public:
         crater=look.cratered ? std::clamp(1.15-p/1e5,.12,1.)*(look.rainMm>20 || p>2e4 ? .4 : 1)*look.craterShare : 0;
         terraced=18000*.165/std::max(look.gravityG,.02)*(look.icy ? .15 : 1);
         smallest=3000*std::pow(p/9.2e6,.6)+.4;
-        larger=crater>0 && !look.measuredRelief && !look.measuredColor ? 2 : 0;
+        larger=crater>0 && !look.measuredRelief && !look.measuredColor ? 2 : 0; rocky=larger>0;
         airless=p<2000;
         beds=!look.overcast && p>100;               // laid down by water, wind and air: without them craters have ground all to rubble
         bedM=62/std::max(look.gravityG,.4);
@@ -349,7 +349,7 @@ private:
     // All that one size of relief hands to the next. Only numbers: nodes are blended field by field.
     template<class F> struct State {
         F coarse, fine;                              // metres, waves above and below 100 m
-        F hollow, high, steep, dug, laid;            // high: near the crests so far; dug: by craters; laid: how fresh the ground is
+        F hollow, high, steep, dug, laid, rocks;     // high: near the crests so far; dug: by craters; laid: how fresh the ground is; rocks: the walls of fresh craters
         F dune, lee, dunes;
         F map, ice, trees, herbs, sand, warmth, tone, mountain, fold, inland, deep, rolling, levelled;
         F mud;                                       // silt in the water, 0..1
@@ -732,7 +732,7 @@ private:
             const double l=wave(k);
             const auto c=craters(f.plain[std::size_t(k)].c,lattice<F>(f.plain[std::size_t(k)],k,P),turned(k,n),seed+unsigned(k-sizes)*7u+401u,F(crater)*(unit-s.ice),l,step);
             const F on=(unit-F(.85)*s.laid)*(unit-s.deep);
-            s.coarse+=c.height*F(l)*on; s.dug+=c.height*F(l)*on; s.hollow+=c.tone*on; s.laid=most(s.laid,c.laid);
+            s.coarse+=c.height*F(l)*on; s.dug+=c.height*F(l)*on; s.hollow+=c.tone*on; s.laid=most(s.laid,c.laid); if (rocky) s.rocks=most(s.rocks*(unit-c.laid),c.wall);
         }
         if (look.sandSea>0 && k0==0 && !f.nodes && any(s.sand>zero)) skerries(s,f,P,n,step);
         for (int k=k0;k<k1;++k) {
@@ -754,6 +754,8 @@ private:
                 const F range=F(rough)*mix(unit,F(.30)+F(.80)*s.high,F(ramp(1,5,k)));
                 const F plain=mix(F(.0085),F(.017),F(small)*(unit-F(.6)*s.sand))*mix(s.rolling,unit,F(small));
                 slope=mix(plain,range,k<4 ? mix(s.fold,mt,F(k*.25)) : mt)*(F(.45)+F(.55)*calm)*F(airless ? 1.25 : 1);
+                // What broke off lies where it stopped: a wall and a floor that no survey saw are rough at every size, smooth as clay only where they are old.
+                if (rocky) slope+=(s.rocks*F(.085)+s.laid*F(.018))*F(ramp(6000,2000,l));
             }
             const F quiet=unit-s.levelled*F(.965*ramp(1500,450,l));
             // Rubble rests at some 35 degrees: on a slope as steep nothing more is piled up, and no crater keeps its rim.
@@ -795,7 +797,7 @@ private:
                 if (share>.004) {
                     const auto c=craters(from.c,x,turned(k,n),id+5u,F(share)*unknown(s,l*.3)*mix(unit,F(.06)+F(.94)*smooth(.004,.06,s.fold),F(young))*(unit-F(.75)*s.sand)*(unit-s.ice),l,step);
                     const F on=(unit-F(.85)*s.laid)*smooth(.95,.45,lean)*(unit-s.deep)*(look.earth ? unit : unit-F(.9)*s.strat*smooth(.22,.45,s.scarp)), high=c.height*F(l)*on;
-                    add+=high; s.dug+=high; s.hollow+=c.tone*on; s.laid=most(s.laid,c.laid);
+                    add+=high; s.dug+=high; s.hollow+=c.tone*on; s.laid=most(s.laid,c.laid); if (rocky) s.rocks=most(s.rocks*(unit-c.laid),c.wall);
                 }
             }
             if (paved && k==5) {
