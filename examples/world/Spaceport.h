@@ -35,7 +35,7 @@ public:
 
     void set(int body, double radius, const SpaceportSpec& s) {
         body_=body; radius_=radius; spec_=s; spec_.world.radius=radius; taste_=rocket::Taste::of(s.people); launch_=rocket::flight::launch(spec_.world,s.load,taste_.low,taste_.high); up_=planet::direction(s.lat,s.lon);
-        const Vec east=planet::normalize(planet::cross({0,1,0},up_)), north=planet::cross(up_,east); const double a=s.turn*planet::kPi/180; x_=east*std::sin(a)+north*std::cos(a); y_=planet::cross(up_,x_); level_=NAN; made_=false; falls_.clear();
+        const Vec east=planet::normalize(planet::cross({0,1,0},up_)), north=planet::cross(up_,east); const double a=s.turn*planet::kPi/180; x_=east*std::sin(a)+north*std::cos(a); y_=planet::cross(up_,x_); level_=NAN; stoodAt_=1e30; made_=false; falls_.clear();
         if (launch_.can()) { form_=rocket::build(taste_,launch_); pad_=rocket::pad(taste_,form_,spec_.world.pressure>100); fall(); }
     }
     /// What flies besides. into(body, jd, v): a direction or a way of space in the turning axes of a body; pole: of its planet, axes of space.
@@ -54,7 +54,20 @@ public:
         Seen o; if (!into_) return o; if (kind==2) { if (i>=ships()) return o; o.where=ships_[std::size_t(i)].when(sky_,jd); o.body=o.where.about; o.at=into_(o.body,jd,o.where.at); o.nose=into_(o.body,jd,o.where.nose); o.size=kShip/2; return o; }
         if (kind==1 ? !reach_.station : i>=int(round_.size())) return o; const auto& c=kind==1 ? home_ : round_[std::size_t(i)]; const double t=jd-2451545; o.body=body_; o.at=into_(body_,jd,c.at(t)); o.nose=into_(body_,jd,c.way(t)); o.size=kind==1 ? wide_ : 6; return o; }
 
+    /// The part of the rocket that still flies: its middle and half its length.
+    Seen rocket(double t) const { const auto p=pose(t); const double foot=form_.stages.empty() ? 0 : form_.stages[std::size_t(std::clamp(p.now.stage,0,int(form_.stages.size())-1))].foot; Seen o; o.body=body_; o.nose=p.nose; o.size=std::max((form_.length-foot)/2,4.); o.at=p.at+p.nose*((form_.length+foot)/2); return o; }
+    /// A place on the ground to watch a launch from: aside, on a rise if there is one, with nothing between it and the pad.
+    Vec stand() {
+        const auto on=[&](double x, double y, double up) { const Vec d=planet::normalize(place(x,y,0)); const double h=height_(body_,d); return d*(radius_+(std::isfinite(h) ? h : stands() ? level_ : 0)+up); };
+        if (!(std::fabs(stoodAt_-level_)<1) && stands()) { stoodAt_=level_; const double far=form_.length*5+160; double best=-1e9; for (int i=-5;i<=5;++i) for (int g:{-1,1}) { const double a=g*(planet::kPi/2+i*.14), x=far*std::cos(a), y=far*std::sin(a); const Vec e=on(x,y,2.2), to=place(0,0,form_.length*.25); double open=1e9; for (int k=1;k<8;++k) { const double q=k/8.; const Vec m=e+(to-e)*q; const Vec d=planet::normalize(m); const double h=height_(body_,d); if (std::isfinite(h)) open=std::min(open,planet::length(m)-radius_-h-form_.length*.25*q); } const double s=std::min(open,0.)*4+std::min(planet::length(e)-planet::length(place(0,0,0)),12.)-std::fabs(i)*.4; if (s>best) { best=s; watch_[0]=x; watch_[1]=y; } } }
+        return on(watch_[0],watch_[1],2.2);
+    }
+    /// Is something of it on its way now, or its smoke still there?
+    bool busy() const { return t_>-20 && t_<(launch_.way.empty() ? 0 : launch_.way.back().t+120); }
+
     int body() const { return body_; }
+    const SpaceportSpec& spec() const { return spec_; }
+    const orbits::Reach& reach() const { return reach_; }
     bool roams(int body) const override { return body==body_ || flocks_.count(body); }
     const rocket::flight::Launch& launch() const { return launch_; }
     const rocket::Taste& taste() const { return taste_; }
@@ -223,7 +236,7 @@ private:
 
     std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool lean_=false, paged_=false, instant_=false; int air_at_=1, body_=-1; double radius_=1, level_=NAN, t_=-60, glow_=0; SpaceportSpec spec_; rocket::Taste taste_; rocket::flight::Launch launch_; rocket::Rocket form_; rocket::Pad pad_; std::string error_;
     Vec up_, x_, y_, fireAt_, was_; Pose now_; bool made_=false, shown_=false, moved_=false, smoky_=false, fresh_=true, stood_=true; std::vector<Fall> falls_; std::vector<Made> stages_; Made nose_[2], base_, arm_, load_; std::vector<Item> list_; std::size_t bytes_=0; Fire fire_{}; CastLog log_;
-    bool flies_=true; orbits::Reach reach_; orbits::Sky sky_; std::function<Vec(int,double,Vec)> into_; std::vector<orbits::Circle> round_; orbits::Circle home_; std::vector<orbits::Voyage> ships_; double wide_=30; std::array<Made,6> craft_; std::map<int,Flock> flocks_;
+    double watch_[2]{200,300}, stoodAt_=1e30; bool flies_=true; orbits::Reach reach_; orbits::Sky sky_; std::function<Vec(int,double,Vec)> into_; std::vector<orbits::Circle> round_; orbits::Circle home_; std::vector<orbits::Voyage> ships_; double wide_=30; std::array<Made,6> craft_; std::map<int,Flock> flocks_;
     gfx::ShaderHandle shader_, cast_, dot_; gfx::PipelineHandle pipe_, castPipe_, dotPipe_; Noise noise_; VolumePass march_; Program place_, flame_;
 
     static constexpr const char* kBlock=R"(
