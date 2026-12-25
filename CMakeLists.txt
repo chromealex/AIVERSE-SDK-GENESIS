@@ -1125,10 +1125,22 @@ target_include_directories(city_told PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_executable(cells tests/Cells.cpp)
 target_include_directories(cells PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME cells COMMAND cells)
+# A house of many places, storey upon storey, out of what people do in it and what stands between (src/Rooms.h, docs/rooms.md).
+add_executable(rooms tests/Rooms.cpp)
+target_include_directories(rooms PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME rooms COMMAND rooms)
+# Wood round a settlement: how much grows, who cuts it, how far one walks for it (src/Woods.h, docs/woods.md).
+add_executable(woods tests/Woods.cpp)
+target_include_directories(woods PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME woods COMMAND woods)
 # Of what size to cut or mould what is laid, out of hands, drying, fire and joints (src/Pieces.h, docs/pieces.md).
 add_executable(pieces tests/Pieces.cpp)
 target_include_directories(pieces PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME pieces COMMAND pieces)
+# Houses out of long poles and flat sheets, whose frame grows from what it bears (src/Poles.h, src/Frames.h, src/Raised.h, docs/frames.md).
+add_executable(frames tests/Frames.cpp)
+target_include_directories(frames PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME frames COMMAND frames)
 # Trials and errors that know nothing of their subject, and how a body of cells gives (src/Seek.h, src/Elastic.h).
 add_executable(seek tests/Seek.cpp)
 target_include_directories(seek PRIVATE "${CMAKE_SOURCE_DIR}/src")

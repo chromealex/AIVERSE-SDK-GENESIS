@@ -62,7 +62,7 @@ inline const Matter& matter(int f) { return kFabric[std::size_t(f)]; }
 /// The weather and the ground of a place. seasonC, dayC: half of the swing over the year and over the day.
 struct Place {
     double gravity=9.81, airDense=1.22, airPa=101325, warmC=15, seasonC=9, dayC=5, windMps=3.5, stormMps=28, rainMm=900, clear=.5, sunK=8, dayHours=24;
-    double soilM=3, rock=.3, quake=.06, beasts=.5, column=1033, magnet=1, trees=0, grow=.6, oxygen=.21, groundC=-1e3, waterM=-1;      // soilM: loose ground over the rock; quake: of the weight, sideways; beasts: 0..1; column: g/cm2 of air overhead; groundC: deep in the ground, where it is not warmC, as under a winter camp; waterM: how deep under the ground water stands, -1: nobody has said, the rain tells
+    double soilM=3, rock=.3, quake=.06, beasts=.5, column=1033, magnet=1, trees=0, grow=.6, oxygen=.21, groundC=-1e3, waterM=-1, treeM=-1, stemM=0, waterKm=-1; bool ribs=false;      // soilM: loose ground over the rock; quake: of the weight, sideways; beasts: 0..1; column: g/cm2 of air overhead; groundC: deep in the ground, where it is not warmC, as under a winter camp; waterM: how deep under the ground water stands, -1: nobody has said, the rain tells; treeM, stemM: how tall the tallest plants of the place grow and how thick at the foot, -1: nobody has said; ribs: they are flesh that holds itself by water, with nothing in it but thin ribs of wood; waterKm: to the nearest stream or lake, -1: nobody has said, the rain tells
 };
 inline Place place(const Ground& g0, double tiltDeg=23, double yearDays=365) {
     Ground g=g0; g.of(); Place p; const auto ramp=&Ground::ramp; p.gravity=9.81*g.gravityG; p.airDense=g.air; p.airPa=g.airPa; p.warmC=g.warmC; p.rainMm=g.rainMm; p.clear=1-g.cloud; p.dayHours=g.dayHours; const double thick=std::max(.05,g.airPa/101325);
@@ -85,6 +85,7 @@ struct Time {
     double spare=.1, ease=.25, charm=0;     // as in weigh::Purse
     double fuelHours=0, foodHours=0;        // for a megajoule of heat: burnt or led into a room; eaten
     double digs=0, carryHours=0, lumen=0, cools=kNone;            // for Cells.h: how many times faster than with a stick they dig, hours of their own for a ton a kilometre, 0 not told: as their force lets them; light out of a watt, 0 as lamps say; hours for a megajoule carried out of a hot room
+    double woodKm=-1, stalkKm=-1, woodMore=0, stalkMore=0;      // how far the next wood and the next stalks stand, and how many km farther for each kg more that a head builds with in a year (Woods.h); -1: nobody has looked
     bool lifts=false, lamps=false; double haulKm=1; double digSoil=2.2, digRock=45;       // hours a m3
     double byHand(double machine) const { return dmath::pow(hand,1-machine); }       // an hour of one's own is worth `hand` hours of bare hands
 };
