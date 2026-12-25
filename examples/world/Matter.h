@@ -90,7 +90,7 @@ vec2 mtCourse(vec3 p,vec2 size,float loose){
   return vec2(min(e,dot(.5*(A+B),normalize(B-A+1e-6))*size.x),num);
 }
 /// What walls are laid of, before a call of matter(): metres along, across, high, of the joint; mtOff: how untrue a piece is; mtRaw: dried, not burnt. All 0: as this file has them.
-vec4 mtPiece=vec4(0.); float mtOff=0., mtRaw=0., mtFlat=0., mtShape=0., mtSlant=0., mtBulge=0., mtFace=0.;      // mtFlat: 1 where uv.x runs in metres along flat walls, so boards stand side by side and not round a trunk
+vec4 mtPiece=vec4(0.); float mtOff=0., mtRaw=0., mtFlat=0., mtShape=0., mtSlant=0., mtBulge=0., mtFace=0.;      // mtFlat: 2: the same, and round bends and up domes too; 1 where uv.x runs in metres along flat walls, so boards stand side by side and not round a trunk
 /// Pieces of other outlines than a box, on the wall as it is unrolled. mtShape: 1 combs, 2 scales that hang over the row below, 3 plates as they broke, 4 lozenges, 5 wedges, each second one upside down, 6 cushions, 7 waves.
 /// mtSlant: tangent by which the beds of 1 and 4 go up and down, 0: as fits the piece; mtBulge: 0 flat faces, 1 round ones, mtFace: how far the face stands out here.
 vec2 mtShaped(vec2 w,vec2 size){
@@ -105,7 +105,7 @@ vec2 mtShaped(vec2 w,vec2 size){
 float mtCushion(float d,vec2 size){ if(mtBulge<=0.) return 0.; float h=min(size.x,size.y)*.5, t=1.-clamp(d/h,0.,1.); return mtBulge*h*.45*sqrt(max(1.-t*t,0.)); }
 /// The same as mtCourse for pieces of one size: each course shifted by half, on top as they lie. at: metres along the wall and up it, on a slope up its fall.
 vec2 mtRow(vec3 p,vec2 at,float lift){
-  bool top=abs(lift)>.62; vec2 size=top?mtPiece.xy:mtPiece.xz, w=at+vec2(0.,mtOff*.8*(mtNoise(vec3(p.xy*1.1,1.))-.5)); size=max(size,vec2(.02)); if(mtShape>.5){ vec2 o=mtShaped(w,size); mtFace=mtCushion(o.x,size); return o; } w/=size; float r=floor(w.y), x=w.x+.5*mod(r,2.)+.10*(mtDice(vec3(r,3.,1.))-.5), i=floor(x), f=x-i, j=clamp(mtOff*1.5/size.x,.0,.12), a=(mtDice(vec3(i,r,2.))-.5)*j, b=1.+(mtDice(vec3(i+1.,r,2.))-.5)*j; if(f<a){ i-=1.; b=a; a=-9.; } else if(f>b){ i+=1.; a=b; b=9.; }
+  bool top=abs(lift)>(mtFlat>1.5?.985:.62); vec2 size=top?mtPiece.xy:mtPiece.xz, w=at+vec2(0.,mtOff*.8*(mtNoise(vec3(p.xy*1.1,1.))-.5)); size=max(size,vec2(.02)); if(mtShape>.5){ vec2 o=mtShaped(w,size); mtFace=mtCushion(o.x,size); return o; } w/=size; float r=floor(w.y), x=w.x+.5*mod(r,2.)+.10*(mtDice(vec3(r,3.,1.))-.5), i=floor(x), f=x-i, j=clamp(mtOff*1.5/size.x,.0,.12), a=(mtDice(vec3(i,r,2.))-.5)*j, b=1.+(mtDice(vec3(i+1.,r,2.))-.5)*j; if(f<a){ i-=1.; b=a; a=-9.; } else if(f>b){ i+=1.; a=b; b=9.; }
   float e=w.y-r, d=min(min(e,1.-e)*size.y,min(f-a,b-f)*size.x); mtFace=mtCushion(d,size); return vec2(d,mtDice(vec3(i,r,7.)));
 }
 /// How deep in the joint, for what mtRow gives.

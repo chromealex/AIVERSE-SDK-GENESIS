@@ -15,12 +15,13 @@ layout(location=0) in vec3 a_at; layout(location=1) in vec4 a_n; layout(location
 out vec3 v_pos; out vec3 v_n; out vec3 v_own; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec4 v_c; out vec4 v_l; out vec2 v_uv; flat out vec3 v_stuff; flat out vec2 v_turn;
 void main(){ vec4 o=cOne[gl_InstanceID], t=cTwo[gl_InstanceID]; vec3 p=a_at, n=a_n.xyz/127.5-1.; if(p.z<0.) p.z*=t.w; p*=o.w; if(a_n.w>41.5&&a_n.w<44.5){ vec4 e=cThree[gl_InstanceID]; p=a_at*o.w; p.z+=e.w+dot(e.yz,p.xy); if(a_n.w<42.5){ float k=max(a_uv.x-.45,0.)*1.82; p.z-=k*k*(.55+.9*length(e.yz)); } } v_own=p; int s=int(a_n.w+.5);
   if(s==20) p.xy+=.10*max(p.z,0.)*vec2(sin(cMore.z*5.+p.z*4.),cos(cMore.z*4.3+p.z*3.)); if(s==23||s==24||s==29) p.x+=.05*max(p.z,0.)*sin(cMore.z*1.7+o.x*.4+o.y*.3+p.z);
+  float sunk=a_at.z<0.&&cJoin[0].w>.5&&abs(n.z)<.5?a_at.z*(t.w-1.):0.;      // what goes down to lower ground goes on in its courses
   p=vec3(p.x*t.x-p.y*t.y,p.x*t.y+p.y*t.x,p.z)+o.xyz; n=vec3(n.x*t.x-n.y*t.y,n.x*t.y+n.y*t.x,n.z); vec3 w=cAt.xyz+cRight.xyz*p.x+cAhead.xyz*p.y+cUp.xyz*p.z, up=normalize(cAt.xyz*cAt.w+aEye.xyz); float mu=dot(up,aTo.xyz);
 #ifdef SUNS
   airUp=up;
 #endif
   v_pos=w; v_n=normalize(cRight.xyz*n.x+cAhead.xyz*n.y+cUp.xyz*n.z); v_c=vec4(a_c.rgb*a_c.rgb,a_c.a); v_l=a_l; if(a_at.z<0.&&t.w!=1.&&(a_n.w<41.5||a_n.w>44.5)) v_l=vec4(max(a_l.r,.85),a_l.g,1.,a_l.a);      // under its own floor a house on a slope is earth down to the ground, lit as what stands in the open
-  v_uv=a_uv*(s==17?1.:o.w); v_stuff=vec3(a_n.w,t.z,cThree[gl_InstanceID].x); v_turn=t.xy;
+  v_uv=(a_uv+vec2(0.,sunk))*(s==17?1.:o.w); v_stuff=vec3(a_n.w,t.z,cThree[gl_InstanceID].x); v_turn=t.xy;
   v_sun=airSun(max(length(w*cAt.w+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(w),length(w)*cAt.w,v_haze,v_left); gl_Position=u_viewProj*vec4(place(w),1.); }
 )";
     static constexpr const char* kGrain=R"(
