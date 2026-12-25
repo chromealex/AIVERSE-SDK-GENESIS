@@ -50,14 +50,14 @@
 ],
 "no sheets": [
 [
-"mcCoat(three,l<3?i:j,c,g,M,hx,hy,f,v);",
+"mcCoat(three,l<3?i:j,c,g,M,hx,hy,l<3?keen:1.,f,v);",
 "f=vec4(0,0,.5,1); v=vec4(.2,.2,.2,.9);"
 ]
 ],
 "one material": [
 [
-"bool two=MC_LEAN==0&&mcThrift.z>0&&j>=0&&wj>wi*.35;",
-"bool two=false;"
+"bool two=MC_LEAN==0&&",
+"bool two=false&&"
 ]
 ],
 "no grit": [
