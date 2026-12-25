@@ -124,8 +124,9 @@ inline constexpr const char* kFreshMain=R"(
         } else body*=lit;
         // The sky where the wave throws the look, and low over the far bank the land itself.
         vec3 to=reflect(-v,wave); float rise=dot(to,up); to=normalize(to-up*min(rise,0.0)*1.8+up*0.02);
-        vec4 round_=textureLod(tex3,v_uv,5.0); vec3 land_=textureLod(tex2,v_uv,5.0).rgb; float bank=smoothstep(0.24,0.03,abs(rise))*0.6*(1.0-min(round_.g,round_.a))*smoothstep(3.0,0.6,px);
-        vec3 sky_=mix(freshSky(to,up),mix(land_*land_,vec3(0.7),min(white,1.0))*lit*0.45,bank);
+        // The bank is of one tone everywhere: what the pictures of a tile say of the land around ends with the tile, and a straight line stood on the water there.
+        float bank=smoothstep(0.16,0.02,abs(rise))*0.30*smoothstep(3.0,0.6,px);
+        vec3 sky_=mix(freshSky(to,up),mix(vec3(0.10,0.095,0.075),vec3(0.7),min(white,1.0))*lit*0.45,bank);
         float rough_=sqrt(sqrt(2.0*lost+0.0006));
         fw*=mix(0.25,1.0,skin); vec3 w=body*(1.0-fw)+sky_*fw+glint(wave,v,rough_)*shade*skin;
         vec3 glow=deep<900.0?own:look.rgb*look.rgb;

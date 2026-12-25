@@ -1596,8 +1596,8 @@ public:
         const double R=space.bodies[std::size_t(later.body)].radius, deep=std::max(later.depth,.35); const bool sure=ground.settled(later.body,later.to,R,-deep);
         // A river is known by the finest tiles only: until they are here its bank and its bed are one land.
         if (Ground::Pool p; pool(later.body,later.to,p) && p.deep()>0) wade(later.body,later.to,p.level);      // its level first: the depth that was named counts from there
-        const double bed=brinkAt(later.body,later.to); if (sure && bed>shallow(later.body) && later.waited<15 && !dive.on()) return;
-        later.on=false; if (!undersea || dive.on() || !extra[std::size_t(later.body)].sea || (sure && bed>shallow(later.body))) return;
+        const double bed=brinkAt(later.body,later.to); const bool land=bed>(sure ? shallow(later.body) : 20); if (land && later.waited<(sure ? 15 : 40) && !dive.on()) return;
+        later.on=false; if (!undersea || dive.on() || !extra[std::size_t(later.body)].sea || land) return;
         after_={}; dive.start(later.body,later.to,sure ? -clampd(deep,std::min(.35,-bed*.4),std::max(-bed-.4,-bed*.6)) : -deep,later.heading,later.look,true,sure ? bed : std::min(bed,-deep-1.5)); dive.lead(-deep); if (!sure) dive.await(); dirty=true;
     }
 
