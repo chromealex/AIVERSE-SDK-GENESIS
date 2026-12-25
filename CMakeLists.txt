@@ -1156,6 +1156,9 @@ add_test(NAME skymetal COMMAND skymetal)
 # Engines out of phenomena, not only chemical ones; energy and momentum are kept (src/Thrust.h, docs/engines.md).
 add_executable(thrust tests/Thrust.cpp)
 add_test(NAME thrust COMMAND thrust)
+# Ways off a planet, put together of what holds, what drives and what is thrown back (src/Ascent.h, docs/ascent.md).
+add_executable(ascent tests/Ascent.cpp)
+add_test(NAME ascent COMMAND ascent)
 add_executable(goods tests/Goods.cpp)
 add_test(NAME goods COMMAND goods)
 add_executable(carriage tests/Carriage.cpp)
