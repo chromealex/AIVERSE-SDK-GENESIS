@@ -68,6 +68,7 @@ Labels:
 | Trunks that are built under what hangs high; ways, ropes and common feet between them | `src/Spire.h`, `src/SpireShape.h` | experimental | [spire.md](spire.md) *RU* |
 | Even walls and roofs, no thicker than they need be | `src/True.h` | experimental | [cells.md](cells.md) *RU* |
 | Dwellings that bodies put out of themselves: hives, living walls | `src/Accrete.h` | experimental | [accrete.md](accrete.md) *RU* |
+| Houses grown, frozen, settled and spun; the hill of old houses; walkways of thread | `src/Bred.h`, `src/BredTown.h` | experimental | [bred.md](bred.md) *RU* |
 | What is high or wide: towns that grow into the air, halls without a post | `src/Tall.h` | experimental | [tall.md](tall.md) *RU* |
 | What the model of peoples is still given by hand, and what is to take its place | marks `GIVEN(` in `src/` | list | [given.md](given.md) *RU* |
 | Technology out of what nature does: what takes the place of electricity | `src/Phenomena.h` | experimental | [phenomena.md](phenomena.md) *RU* |

@@ -1160,6 +1160,7 @@ add_test(NAME cells COMMAND cells)
 # Where all ways of building meet and are weighed alike (src/Ways.h, docs/ways.md).
 add_executable(ways tests/Ways.cpp)
 target_include_directories(ways PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(ways PRIVATE Threads::Threads)
 add_test(NAME ways COMMAND ways)
 # Houses of any outline, out of the body, the life and the place (src/Hollows.h, docs/hollows.md).
 add_executable(hollows tests/Hollows.cpp)
@@ -1204,6 +1205,12 @@ target_include_directories(tall PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(tall PRIVATE Threads::Threads)
 add_test(NAME tall COMMAND tall)
 set_tests_properties(tall PROPERTIES TIMEOUT 300)
+# Houses grown, frozen, settled and spun, the hill of old houses and walkways of thread (src/Bred.h, src/BredTown.h, docs/bred.md).
+add_executable(bred tests/Bred.cpp)
+target_include_directories(bred PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(bred PRIVATE Threads::Threads)
+add_test(NAME bred COMMAND bred)
+set_tests_properties(bred PROPERTIES TIMEOUT 300)
 # Dwellings that bodies put out of themselves, swarm by swarm (src/Accrete.h, docs/accrete.md).
 add_executable(accrete tests/Accrete.cpp)
 target_include_directories(accrete PRIVATE "${CMAKE_SOURCE_DIR}/src")
