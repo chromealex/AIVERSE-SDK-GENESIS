@@ -889,8 +889,13 @@ void main(){
       smoothstep(130000.,95000.,sMore.z);
 #endif
        known=m.b*fade; cover=a.a*fade; } }
-#if defined(THIN) || defined(MID)
-  if(max(cover,built*1.3*dry)<.004&&(night<=0.||max(shine*shine*.03,m.r)*night<1e-5)) discard;     // bare land, nearly all of the Earth: nothing below is worked out for it
+#ifndef WHOLE
+  // Bare land, nearly all of the Earth: nothing below is worked out for it. The bank of a pond in open country is painted where the sheet itself is silent.
+#if defined(FINE) && !defined(KERB)
+  if(max(cover,built*1.3*dry)<.002&&(night<=0.||max(shine*shine*.03,m.r)*night<1e-6)&&(!got||foot>=.05)) discard;
+#elif defined(THIN) || defined(MID)
+  if(max(cover,built*1.3*dry)<.004&&(night<=0.||max(shine*shine*.03,m.r)*night<1e-5)) discard;
+#endif
 #endif
   // Built land seen from afar keeps the mean colour of roofs and streets.
   vec3 web=vec3(1.,0.,.5); float close=

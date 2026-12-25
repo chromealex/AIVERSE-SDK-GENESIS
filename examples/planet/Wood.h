@@ -31,6 +31,7 @@ struct WoodKind {
     double metres=0;                    // above 0: a plant with a height of its own and the proportions of its model; `tall` and `wide` are not asked then
     int storey=0;                       // of such a plant: 0 a tree, 1 between and under the trees, 2 on the floor, seen near the eye only (floorLevel())
     bool mild=false;                    // of a temperate wood: where the year is hot it stands in closed woods only, never among the thorns of a savanna
+    bool yearly=false;                  // the four are means of the year (Climate::yearC), as the herbarium has them, not of the warm month
     double rocks=-1;                    // the share on rocks that float (Isles.h); below 0: as on the ground
 };
 
@@ -115,7 +116,8 @@ inline double Wood::share(const WoodKind& k, const Climate& c) const {
     const double few=wood::smooth(.50,.25,c.trees);
     const double leaf=c.broad<0 ? 1 : (k.model==std::string_view("spruce") || k.model==std::string_view("pine") ? 1-c.broad : k.bush ? 1 : 6*c.broad);
     const double rule=c.broad>=0 ? wood::smooth(.2,.1,c.broad) : 0, hardy=k.model==std::string_view("spruce") ? 9*rule : 0, rare=k.model==std::string_view("pine") ? 1-.65*rule : 1;       // where conifers rule, firs of this shape stand in the mild valleys too and hold most of the ground
-    return k.share*rare*leaf*wood::smooth(k.from,k.full,c.warmC)*(1-wood::smooth(k.fade,k.to,c.warmC-hardy))*(k.open>0 ? few : k.open<0 ? 1-few : k.mild ? 1-few*wood::smooth(18,22,c.warmC) : 1);
+    const double warm=k.yearly && std::isfinite(c.yearC) ? c.yearC : c.warmC, tender=!k.yearly && k.from>=16 && std::isfinite(c.coldC) ? wood::smooth(-1,5,c.coldC) : 1;      // plants of hot countries die in a frost
+    return k.share*rare*leaf*tender*wood::smooth(k.from,k.full,warm)*(1-wood::smooth(k.fade,k.to,warm-hardy))*(k.open>0 ? few : k.open<0 ? 1-few : k.mild ? 1-few*wood::smooth(18,22,c.warmC) : 1);
 }
 
 /// The one broad exception to the Earth's woods by warmth alone: from the Rocky Mountains to the Pacific, 38 to 61 degrees north, conifers hold
@@ -259,7 +261,7 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
             const Vec foot=d*(R+h)-out.middle, wide=d*(R/w.crownM);
             const double r=double(p.h&255)/255, own=double(hash(w.seed+5,int(p.h),1,2)>>8)/16777216;
             const auto blend=[&](double Climate::* m) { return mix(mix(corner[0].*m,corner[1].*m,p.u),mix(corner[2].*m,corner[3].*m,p.u),p.v); };
-            const Climate here{blend(&Climate::warmC),blend(&Climate::trees),blend(&Climate::broad)};
+            const Climate here{blend(&Climate::warmC),blend(&Climate::trees),blend(&Climate::broad),blend(&Climate::yearC),blend(&Climate::coldC)};
             int kind=0; double sum=0;                                       // kinds keep to patches of their own
             for (std::size_t k=0;k<shares.size();++k) {
                 const auto& q=w.kinds[k]; double s=w.share(q,here);
@@ -306,7 +308,7 @@ inline Grove stands(const Surface& ground, const Tile& tile, const Wood& w, int 
         const double ha=(height(u+step,v)-height(u-step,v))/R, hb=(height(u,v+step)-height(u,v-step))/R, ax=dot(a,x), az=dot(a,z), bx=dot(b,x), bz=dot(b,z), det=ax*bz-az*bx;
         const double gx=std::clamp((ha*bz-hb*az)/det,-1.45,1.45), gz=std::clamp((hb*ax-ha*bx)/det,-1.45,1.45);
         const auto blend=[&](double Climate::* m) { return mix(mix(corner[0].*m,corner[1].*m,u),mix(corner[2].*m,corner[3].*m,u),v); };
-        const Climate here{blend(&Climate::warmC),blend(&Climate::trees),blend(&Climate::broad)}; const Vec wide=d*(R/w.crownM);
+        const Climate here{blend(&Climate::warmC),blend(&Climate::trees),blend(&Climate::broad),blend(&Climate::yearC),blend(&Climate::coldC)}; const Vec wide=d*(R/w.crownM);
         double best=0, next=0; int one=-1, two=-1;
         for (std::size_t k=0;k<w.kinds.size();++k) { const auto& q=w.kinds[k]; if (q.bush || q.storey>0) continue; double s=w.share(q,here); if (s>0 && k) s*=3*smooth(.45,.75,soft(wide*(1/17.0),w.seed+3000+int(k)*11))+.12; if (s>best) { next=best; two=one; best=s; one=int(k); } else if (s>next) { next=s; two=int(k); } }
         if (one<0) continue;
