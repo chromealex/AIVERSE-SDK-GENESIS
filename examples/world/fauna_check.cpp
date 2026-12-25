@@ -162,7 +162,7 @@ int main(int argc, char** argv) {
         auto own=kinds; for (std::size_t i=0;i<own.size();++i) { own[i].beast=int(i); for (std::size_t j=0;j<own[i].forms.size();++j) if (own[i].forms[j].own) own[i].forms[j].beast=int(i+100*(j+1)); }
         for (int at=0;at<160 && lion<kinds.size();++at) { const Vec p=planet::direction(-24+at%16*1.4,14+at/16*2.4); Fauna f; f.set(toy.radius(),7,own); for (int i=0;i<3;++i) { f.step(p,p,20,0,ground); answer(f,toy); }
             const auto& list=f.step(p,p,20,0,ground); for (const auto& b:list) if (b.kind%100==int(lion)) ++(b.kind<100 ? males : b.kind<300 ? others : calves);
-            const auto near=f.herds(); for (std::size_t i=0;i<near.size();++i) { ++herds; if (i && near[i].kind!=near[i-1].kind && metres(near[i].over,near[i-1].over)<60) ++mixed; } }
+            const auto near=f.herds(); for (std::size_t i=0;i<near.size();++i) { const auto who=f.about(near[i].id); check(near[i].id && who.kind==near[i].kind && who.count==near[i].count,"the one a herd names is of another kind"); ++herds; if (i && near[i].kind!=near[i-1].kind && metres(near[i].over,near[i-1].over)<60) ++mixed; } }
         check(herds>50 && mixed>5,"no mixed herds: "+std::to_string(mixed)+" of "+std::to_string(herds)); check(males>0 && others>males && calves>0,"a pride of "+std::to_string(males)+", "+std::to_string(others)+", "+std::to_string(calves));
         // Before their models are here nobody is drawn with a wrong body.
         auto bare=kinds; for (std::size_t i=0;i<bare.size();++i) bare[i].beast=int(i); Fauna f; f.set(toy.radius(),7,bare); const Vec p=planet::direction(-3,35); for (int i=0;i<3;++i) { f.step(p,p,20,0,ground); answer(f,toy); }

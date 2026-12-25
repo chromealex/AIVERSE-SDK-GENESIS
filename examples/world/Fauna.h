@@ -54,7 +54,7 @@ public:
     };
     struct Ask { planet::Tile tile; double weight=0; };
     struct Found { int kind=-1; Vec dir; double distance=30, tilt=80; };
-    struct Near { int kind=0, count=0; double distance=0; Vec over; double lift=0; };     // over, lift: the middle of the herd, above the highest head
+    struct Near { int kind=0, count=0; double distance=0; Vec over; double lift=0; std::uint32_t id=0; };     // over, lift: the middle of the herd, above the highest head; id: the grown animal next to it
     using Height=std::function<bool(Vec,double&)>;               // of the loaded ground over the radius
 
     /// Metres: places and models are made ready from this height down, so that a herd stands there before it can be seen.
@@ -115,7 +115,16 @@ public:
     std::vector<int> present() const { std::vector<int> v; for (const auto* h:near_) for (int k:{h->kind,h->guests}) if (k>=0 && std::find(v.begin(),v.end(),k)==v.end()) v.push_back(k); return v; }
     std::vector<Near> herds() const {
         std::vector<Near> v; for (const auto* h:near_) for (int who:{h->kind,h->guests}) { if (who<0 || h->out==0 || (h->out<0 && kinds_[std::size_t(who)].dark)) continue; const Kind& k=kinds_[std::size_t(who)]; if (h->far>(k.rooted() ? k.spread*2 : 2600)) continue; double x=0, y=0, up=0, n=0; for (const auto& m:h->all) { if (m.kind!=who) continue; x+=m.x; y+=m.y; up=std::max(up,k.flies() && m.high>-1e29 ? m.high-h->base : m.lift); ++n; }
-            if (n>0) v.push_back({who,int(n),h->far,at(*h,x/n,y/n),h->base+up+k.tall*1.15}); } return v;
+            if (n>0) { std::uint32_t id=0; double best=1e30; for (const auto& m:h->all) if (m.kind==who && modelOf(m)>=0) if (const double d=std::hypot(m.x-x/n,m.y-y/n)+(m.own.calf ? 1e6 : 0);d<best) { best=d; id=m.id; }
+                v.push_back({who,int(n),h->far,at(*h,x/n,y/n),h->base+up+k.tall*1.15,id}); } } return v;
+    }
+
+    /// One animal in sight by its number: its kind, its look (Kind::forms, -1: none), what it does, a calf or not, how many of its kind are with it.
+    struct About { int kind=-1, form=-1, count=0; Deed act=Deed::Stand; bool calf=false; double size=1; };
+    About about(std::uint32_t id) const {
+        for (const auto* h:near_) for (const auto& m:h->all) if (m.id==id) {
+            About a{m.kind,m.form,0,m.act,m.own.calf,m.size}; for (const auto& o:h->all) a.count+=o.kind==m.kind; return a; }
+        return {};
     }
 
     /// Tiles the workers still have to look at.

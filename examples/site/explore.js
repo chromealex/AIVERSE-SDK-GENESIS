@@ -292,6 +292,7 @@ const stopped=(m,like)=>{m=String(m||'');if(like.test(m))setTimeout(()=>{if(sky.
 addEventListener('error',e=>stopped(e.message,/RuntimeError|Aborted|out of memory|unreachable/i));
 // A browser that gives up its own crossfade between pages, or a request called off, is no stop of the engine, though its words say "aborted".
 addEventListener('unhandledrejection',e=>/^(AbortError|InvalidStateError)$/.test(e.reason&&e.reason.name)||stopped(e.reason&&e.reason.message||e.reason,/Aborted|out of memory|unreachable/i));
+let leading=false;addEventListener('genesis:follow',e=>{leading=!!e.detail;lay();});
 let reading=false,aside=0;                  // the «Atlas» tab, and how far the planet has moved aside for it
 function anchor(){const a=middle();if(!aside)return a;const k=(p,q)=>p+(q-p)*aside;if(thin())return {x:.5,y:k(a.y,.53),radius:k(a.radius,Math.min(.36,sky.clientWidth*.43/sky.clientHeight))};return {x:k(a.x,.65),y:k(a.y,.46),radius:k(a.radius,Math.min(.37,innerWidth*.29/sky.clientHeight))};}
 function middle(){
@@ -301,6 +302,8 @@ function middle(){
       const l=Math.max(w*.46,330),q=h-60-foot;const R=Math.max(50,Math.min((q-up)/2-4,(w-70-l)/2));return {x:(w-64-R)/w,y:(up+q)/2/h,radius:R/h};}
     const q=h-foot-250;return {x:.5,y:(up+q)/2/h,radius:Math.max(60,Math.min((q-up)/2-4,w/2-50))/h};}
   if(thin()){const h=sky.clientHeight,w=sky.clientWidth;return {x:.5,y:.56,radius:Math.min(.37,w*.4/h)};}
+  // An animal is led: it stands in what the panel, the instruments beside it and the clock leave free.
+  if(leading&&!reading){const w=sky.clientWidth,h=sky.clientHeight,free=w-clamp(w*.28,340,450)-175;return {x:free/2/w,y:.6,radius:Math.min(.3,free*.4/h)};}
   const w=innerWidth,h=sky.clientHeight,g=(innerWidth>1100?clamp(innerWidth*.27,330,430):300)+edge()+70,l=w*.33,room=w-l-g;const top=innerWidth>1360&&innerHeight>830?200:142,r=Math.max(60,Math.min(.37*h,room*.52,(h-top-(set==='mine'?250:window.GenesisEpochs?228:150))/2));return {x:(l+room*.5)/w,y:set==='mine'?(top+r)/h:clamp((top+r)/h,.5,.6),radius:r/h};   // clear of the clock above and of the places below
 }
 function lay(){const a=anchor(),h=sky.clientHeight,w=sky.clientWidth,ph=a.radius*h/.4,pw=still.dataset.square?ph:ph*16/9;

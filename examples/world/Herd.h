@@ -226,18 +226,27 @@ public:
         // Places of animals that are gone.
         if (places_.size()>all_.size()*2+64) { for (auto i=places_.begin();i!=places_.end();) i=i->second.seen<f.seconds-5 ? places_.erase(i) : std::next(i); }
     }
-    /// The wheel comes to an animal under the pointer, not to the ground far behind it. Its trunk is taken as a ball drawn out along its back.
-    double solidHit(int body, Vec eye, Vec dir, double far) const override {
-        if (body!=body_) return -1; double best=far; bool any=false;
+    /// The wheel comes to an animal under the pointer, not to the ground far behind it.
+    double solidHit(int body, Vec eye, Vec dir, double far) const override { return struck(body,eye,dir,far).way; }
+    struct Struck { double way=-1; std::uint32_t id=0; };
+    /// The first animal on a ray. Its trunk is taken as a ball drawn out along its back, wider by `slack` radians: a finger is not as sharp as a mouse.
+    Struck struck(int body, Vec eye, Vec dir, double far, double slack=0) const {
+        Struck o; if (body!=body_) return o; double best=far;
         for (const auto& b:all_) {
             const auto i=places_.find(b.id); if (b.rooted || i==places_.end() || i->second.asked<0) continue;
             const Kind& k=*kinds_[std::size_t(b.kind)]; const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading), side=cross(b.dir,way);
-            const Vec o=eye-b.dir*(radius_+i->second.height+b.lift+k.top*b.size*.58); const double m=dot(o,dir), out=k.reach*b.size; if (dot(o,o)-m*m>out*out || -m>best+out) continue;
-            const double x=.46*k.length*b.size, y=.42*k.top*b.size, z=.28*std::min(k.length,k.top)*b.size; const Vec p{dot(o,way)/x,dot(o,b.dir)/y,dot(o,side)/z}, d{dot(dir,way)/x,dot(dir,b.dir)/y,dot(dir,side)/z};
+            const Vec o_=eye-middle(b,i->second.height); const double m=dot(o_,dir), more=slack*std::max(-m,0.), out=k.reach*b.size+more; if (dot(o_,o_)-m*m>out*out || -m>best+out) continue;
+            const double x=.46*k.length*b.size+more, y=.42*k.top*b.size+more, z=.28*std::min(k.length,k.top)*b.size+more; const Vec p{dot(o_,way)/x,dot(o_,b.dir)/y,dot(o_,side)/z}, d{dot(dir,way)/x,dot(dir,b.dir)/y,dot(dir,side)/z};
             const double A=dot(d,d), B=dot(p,d), C=dot(p,p)-1, q=B*B-A*C; if (C<=0 || q<0) continue;
-            const double t=(-B-std::sqrt(q))/A; if (t>1e-4 && t<best) { best=t; any=true; }
+            const double t=(-B-std::sqrt(q))/A; if (t>1e-4 && t<best) { best=t; o={t,b.id}; }
         }
-        return any ? best : -1;
+        return o;
+    }
+    /// The middle of one animal of the last picture and a ball round it, metres in the axes of the body. False: it is not there.
+    bool where(std::uint32_t id, Vec& at, double& radius) const {
+        const auto i=places_.find(id); if (i==places_.end() || i->second.asked<0) return false;
+        for (const auto& b:all_) if (b.id==id) { const Kind& k=*kinds_[std::size_t(b.kind)]; at=middle(b,i->second.height); radius=.5*std::hypot(k.length,k.top)*b.size; return true; }
+        return false;
     }
     void casts(const Frame& f, Casts& out) override { if (f.body==body_ && trample) for (const auto& t:trample->told()) out.changed.push_back({t.at,t.radius}); if (f.body==body_ && rows_) out.moving.insert(out.moving.end(),stand_.begin(),stand_.end()); }
     void shadow(gfx::Device& dev, const Frame& f) override {
@@ -475,6 +484,7 @@ private:
     static void gapes(const Kind& k, float open, Pose& p) {
         if (k.jaw.node<0 || k.head<0) return; turn(k,p,k.head,pitch(-.22f*k.jaw.wide*open)); turn(k,p,k.jaw.node,pitch(k.jaw.wide*open));
     }
+    Vec middle(const Beast& b, double height) const { return b.dir*(radius_+height+b.lift+kinds_[std::size_t(b.kind)]->top*b.size*.58); }
     Vec east(Vec dir) const { Vec e=cross({0,1,0},dir); return length(e)>1e-9 ? normalize(e) : Vec{1,0,0}; }
     /// The ground under an animal; asked again only while it moves or finer tiles may have come.
     Place& place(const Beast& b, const Frame& f) {

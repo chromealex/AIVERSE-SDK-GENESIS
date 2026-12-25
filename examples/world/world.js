@@ -16,6 +16,7 @@ const CAVES = ['out', 'hall', 'nest'];     // stops in the caves under the tower
 const GROTTO = ['out', 'hall', 'water', 'nook'], GROTTOS = ['glow', 'ice', 'deep', 'crystal', 'kelp', 'garden', 'vents', 'abyss'];     // stops and kinds of the places under the ground of own planets, in the order of Grotto.h and GrottoForm.h
 const CISTERN = ['out', 'shore', 'water', 'ring'];     // stops in the settlement in the rock of Arrakis, in the order of Cistern.h
 const HALLS = ['out', 'tunnel', 'hall', 'lake', 'blue'];     // stops in the halls under an icefall, in the order of Hoar.h
+const DEEDS = ['stand', 'walk', 'graze', 'look', 'fly', 'glide', 'run', 'forage', 'alert', 'shake', 'groom', 'spar', 'lie', 'work'];     // what an animal does, in the order of Beast.h
 const TIDE = ['out', 'station', 'eddy', 'crown', 'loops', 'columns'];     // places on the living ocean of Orthea, in the order of Orthea.h
 const ROOMS = ['hold', 'hall', 'workshop', 'gears', 'furnace', 'core', 'cabins', 'bridge', 'seat', 'yonder'];     // stops in the rusty machine of the small folk, in the order of CrawlerPlan.h; 'yonder': out, over its ramp
 const ICE = ['out', 'glacier', 'clouds', 'hole', 'hollow', 'brine', 'deep'];     // stops on the glacier of Mann, in the order of Rime.h
@@ -1475,7 +1476,8 @@ async function mount(canvas, o) {
     /// The same of one that is known by its address, of a train by its number.
     flight(icao) { return flightOf(M._world_flight(-1, 0, parseInt(icao, 16), 0)); }, train(number) { return flightOf(M._world_train(parseInt(number, 16))); },
     /// To an airliner (its address) or a train ('train-' and its number) and on beside it. False when there is none.
-    follow(id, fly = true) { const t = id.startsWith('train-'); return !!(t ? this.train(id.slice(6)) : this.flight(id)) && !!heapText(t ? id : 'flight-' + id, p => M._world_visit(names.indexOf('earth'), p, fly ? 1 : 0)); },
+    /// A number (Beast of `beastAt` or `herds`): the camera goes along with that animal; 0 lets it go where it is.
+    follow(id, fly = true) { if (typeof id !== 'string') return !!M._world_follow(id || 0); const t = id.startsWith('train-'); return !!(t ? this.train(id.slice(6)) : this.flight(id)) && !!heapText(t ? id : 'flight-' + id, p => M._world_visit(names.indexOf('earth'), p, fly ? 1 : 0)); },
     sources: { aircraft: 'Самолёты: adsb.lol (ODbL), место сейчас рассчитано по курсу', trains: 'Поезда: движение расчётное, пути © OpenStreetMap contributors', ice: 'Вид льда вблизи расчётный: снимков с такого расстояния нет' },
     /// On foot, on any solid ground from thirty metres down: ahead and aside -1..1, for as long as it is called. False: nobody can walk here.
     step(ahead, aside = 0, fast = false) { return !!M._world_step(ahead, aside, fast ? 1 : 0); }, jump() { M._world_jump(); return this; }, stand() { M._world_stand(); return this; }, get afoot() { return !!M._world_afoot(); },
@@ -1734,14 +1736,23 @@ async function mount(canvas, o) {
     omen(q) { return !!(q ? M._world_omen(names.indexOf(q.body), q.toward, q.ago, q.azimuth, q.high, q.wide, q.clock) : M._world_omen(-1, 0, -9, 0, 0, 0, 0)); },
     /// Null: nobody is led. {land: seconds until the foot stands, below zero since then, lat, lon, height over the sphere, normal: [x, y, z] in the axes of the body, down}. Before the first picture of it the place is the one asked for.
     marching() { const p = M._world_marching() >> 3; if (!p) return null; const [land, lat, lon, height, x, y, z, down] = M.HEAPF64.subarray(p, p + 8); return { land, lat, lon, height, normal: [x, y, z], down: !!down }; },
-    /// Herds in the picture, the nearest first: {file, name, latin, real, count, distance, x, y in shares of the page, above the heads}.
+    /// Herds in the picture, the nearest first: {id: of one of them for follow(), file, name, latin, real, count, distance, x, y in shares of the page, above the heads}.
     herds() {
       const l = this.living, p = l && l.table.planets[this.state().body]; if (!p || p.past && !(ages.twin && ages.twin.wild === l)) return [];
       const n = M._malloc(4), a = M._world_herds(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n);
-      for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(a + i * 5, a + i * 5 + 5), k = p.kinds[r[0]]; out.push({ file: k.file, name: k.name, latin: k.latin || null, real: p.real, past: !!p.past, count: r[1], distance: r[2], x: r[3], y: r[4] }); } return out;
+      for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(a + i * 6, a + i * 6 + 6), k = p.kinds[r[0]]; out.push({ id: r[5], file: k.file, name: k.name, latin: k.latin || null, real: p.real, past: !!p.past, count: r[1], distance: r[2], x: r[3], y: r[4] }); } return out;
     },
     /// Animals that have begun to call since the last question: {mass in kg, length, distance in metres, side -1..1, force 0..1, seconds, mouth}. Who fights roars in turn.
     cries() { const n = M._malloc(4), a = M._world_cries(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n); for (let i = 0; i + 6 < c; i += 7) { const [mass, length, distance, side, force, seconds, mouth] = M.HEAPF32.subarray(a + i, a + i + 7); out.push({ mass, length, distance, side, force, seconds, mouth: mouth > 0 }); } return out; },
+    /// The animal under a point of the page (shares of it), null: none. slack: how far beside it one may press, in shares of the height. {id, file, name, latin, calf, count, act: one of DEEDS, size, body, distance: metres from the eye to its middle}.
+    beastAt(x, y, slack = 0) { const id = M._world_beast_at(x, y, slack) >>> 0; return id ? this.beastOf(id) : null; },
+    /// The same of an animal by its number; 0: of the one the camera goes along with, with speed (m/s). {id, gone: true}, once: that one is gone and the camera stands.
+    beastOf(id) {
+      const f = M._world_beast_of(id) >> 3; if (!f) return null; const [n, kind, form, act, calf, count, size, distance, speed] = M.HEAPF64.subarray(f, f + 10); if (kind === -1) return { id: n, gone: true };
+      const body = this.state().body, l = this.living, p = l && l.table.planets[body], k = p && p.kinds[kind]; if (kind === -2) return { id: n }; if (!k) return null;
+      return { id: n, file: k.id || k.file, name: k.name, latin: k.latin || null, form, calf: !!calf, count, act: DEEDS[act], size, body, distance, ...id ? {} : { speed } };
+    },
+    get following() { return this.beastOf(0); },
     /// Models of animals in memory: {all, fine}. Out of the picture a model keeps only its far copies and small pictures, and comes whole again when it is seen.
     beasts_() { const n = M._malloc(4), all = M._world_beasts(n), fine = M.HEAP32[n >> 2]; M._free(n); return { all, fine }; },
     /// The engine's number of an animal, its file fetched once for as long as the scene keeps it.
@@ -2049,6 +2060,7 @@ function gestures(c, view) {
   const catchIt = e => {
     if (e === pushed || !from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 5 || view.captured || !free(view.mode) || !c.requestPointerLock) return;
     const r = c.getBoundingClientRect(), n = view.pick && view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, 0); if (view.mode !== 'swim' && view.mode !== 'inside' && !view.aboard && n && n.id && (n.craft || n.id !== view.state().body)) return;      // a craft or another world was meant
+    if (view.mode !== 'inside' && view.beastAt && view.beastAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, .008)) return;      // or an animal
     try { const p = c.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
   };
   let caught = 0;                     // Infinity until the first movement after a capture: the browser puts the pointer elsewhere as it captures it and reports that as a movement of the mouse

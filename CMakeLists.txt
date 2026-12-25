@@ -821,6 +821,10 @@ add_test(NAME world_course COMMAND world_course)
 # Puddles after a rain stay where they are when the eye moves (docs/weather.md).
 add_executable(world_puddles examples/world/puddles_check.cpp)
 add_test(NAME world_puddles COMMAND world_puddles)
+# The one that goes along with an animal.
+add_executable(world_follow examples/world/follow_check.cpp)
+target_include_directories(world_follow PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_follow COMMAND world_follow)
 # How often it is drawn and with how many pixels.
 add_executable(world_tempo examples/world/tempo_check.cpp)
 add_test(NAME world_tempo COMMAND world_tempo)
@@ -1092,6 +1096,7 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     add_test(NAME site_ancient COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/ancient.js")
     add_test(NAME site_own_animals COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own_animals.js")
     add_test(NAME site_own_places COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own_places.js")
+    add_test(NAME site_why COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/why.js")      # why an animal is so, the camera beside it
     add_test(NAME site_article COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_article.js")   # stories, places of the camera, words
 endif()
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")
