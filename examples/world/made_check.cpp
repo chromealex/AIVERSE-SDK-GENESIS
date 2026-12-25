@@ -56,14 +56,26 @@ Rough rough(const made::C::Body& b, const made::C::Skin& k) {
             sum/=met; o.slope+=area*sum; if (sum<.06) o.blank+=area; all+=area; } }
     o.slope/=std::max(all,1e-12); o.blank/=std::max(all,1e-12); return o; }
 
+/// Feet of every copy that is seen near by: a sole on the ground, nothing below it, and a leg that comes down to it as a leg. A round bulge under the foot once held
+/// the toes in the air, and the legs of the coarser copies ran out into spikes beside their toes.
+std::string feet(const made::C::Body& b) {
+    using P=made::C::Plan; const auto& g=b.genome; if ((g.plan!=P::walker && g.plan!=P::radial) || g.cover==made::C::Cover::chitin) return {};
+    const double t=g.thick; for (std::size_t l=0;l<3;++l) for (std::size_t foot=0;foot<b.bones.size();++foot) { if (b.bones[foot].name.rfind("toe",0)) continue; double low=1e9, x0=1e9, x1=-1e9, z0=1e9, z1=-1e9;
+        for (const auto& s:b.copies[l]) for (const auto& p:s.points) { double own=0; for (int k=0;k<4;++k) if (p.joint[k]==foot) own+=p.weight[k]; if (own<.5) continue; low=std::min(low,p.p.y); if (s.what==0 && s.limb>0 && s.limb<100 && p.p.y<t*.45) { x0=std::min(x0,p.p.x); x1=std::max(x1,p.p.x); z0=std::min(z0,p.p.z); z1=std::max(z1,p.p.z); } }
+        char say[160]; if (low<-.03*t || low>.06*t) { std::snprintf(say,sizeof say,"copy %zu, %s: its lowest place is %.2f of a leg's thickness over the ground",l,b.bones[foot].name.c_str(),low/t); return say; }
+        if (std::min(x1-x0,z1-z0)<.45*t) { std::snprintf(say,sizeof say,"copy %zu, %s: the leg ends in a spike, %.2f by %.2f of its thickness",l,b.bones[foot].name.c_str(),(x1-x0)/t,(z1-z0)/t); return say; } }
+    return {};
+}
+
 /// The bodies of all planets with a table of their speeds, for world_tread (do their feet stand on the ground?) and world_skin (is their skin whole when they move?).
 int bodies(const std::vector<std::pair<std::string,std::string>>& living, const std::string& to) {
-    std::filesystem::create_directories(to); std::vector<std::string> rows(living.size()); std::atomic<int> smooth{0}; std::vector<std::thread> hands;
+    std::filesystem::create_directories(to); std::vector<std::string> rows(living.size()); std::atomic<int> smooth{0}, lame{0}; std::vector<std::thread> hands;
     for (std::size_t p=0;p<living.size();++p) hands.emplace_back([&,p] { made::List l; const planet::Json j(living[p].second); if (!made::read(j,l.in)) return; l.kinds=made::kinds(l.in);
         for (std::size_t i=0;i<l.kinds.size();++i) { const auto& k=l.kinds[i]; const std::string name=living[p].first+"-"+std::to_string(i); auto body=made::C::make(k.genome); const auto& g=k.genome; using P=made::C::Plan;
             if (!g.guise && g.plan!=P::upright && g.plan!=P::home && g.plan!=P::seed && g.plan!=P::whirl) { static constexpr double least[]{.17,.27,.30,.17,.21,.38}; const auto look=rough(body,made::C::paint(body)); if (look.slope<least[int(g.cover)] || look.blank>.12) { ++smooth; std::printf("FAIL %s: the hide is too smooth, slope %.3f of %.3f, blank on %.1f %%\n",name.c_str(),look.slope,least[int(g.cover)],100*look.blank); } }
+            if (const auto fault=feet(body);!fault.empty()) { ++lame; std::printf("FAIL %s: %s\n",name.c_str(),fault.c_str()); }
             std::ofstream(to+"/"+name+".glb.gz",std::ios::binary)<<made::C::glb(body); rows[p]+="{\"file\":\""+name+"\",\"speed\":"+std::to_string(k.genome.speed)+"}\n"; } });
-    for (auto& h:hands) h.join(); std::ofstream out(to+"/table.json"); int n=0; for (const auto& r:rows) { out<<r; n+=int(std::count(r.begin(),r.end(),'\n')); } std::printf("%d bodies, %d too smooth\n",n,smooth.load()); return n==0 || smooth>0;
+    for (auto& h:hands) h.join(); std::ofstream out(to+"/table.json"); int n=0; for (const auto& r:rows) { out<<r; n+=int(std::count(r.begin(),r.end(),'\n')); } std::printf("%d bodies, %d too smooth, %d with bad feet\n",n,smooth.load(),lame.load()); return n==0 || smooth>0 || lame>0;
 }
 
 int main(int argc, char** argv) {
