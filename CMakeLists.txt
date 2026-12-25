@@ -436,6 +436,11 @@ foreach(mode IN ITEMS 0 1)
     target_include_directories(planet_fires PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_fires PRIVATE Threads::Threads)
     add_test(NAME planet_fires COMMAND planet_fires "${CMAKE_SOURCE_DIR}/examples/world/worlds.json" "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
+    # A sea of molten rock: under a near star, or on a planet not yet set after its birth (examples/planet/Melt.h, docs/own-system.md).
+    add_executable(planet_lava_sea tests/PlanetLavaSea.cpp $<TARGET_OBJECTS:planet_open>)
+    target_include_directories(planet_lava_sea PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(planet_lava_sea PRIVATE Threads::Threads)
+    add_test(NAME planet_lava_sea COMMAND planet_lava_sea "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
     # A bowl among rocks on Arrakis, the ground of our town there (examples/planet/Basin.h).
     add_executable(planet_basin tests/PlanetBasin.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_basin PRIVATE "${CMAKE_SOURCE_DIR}/src")
