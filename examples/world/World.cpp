@@ -2221,7 +2221,7 @@ public:
     bool escort(int what, int which, bool ground) {
         port_.on=false; dirty=true; if (what<=0) { unescort(); return true; } if (!spaceport || aged>=0) return false;
         const auto kind=what==1 ? Escort::Rocket : what==2 ? Escort::Station : what==3 ? Escort::Ship : Escort::Satellite; if (kind==Escort::Rocket && !spaceport->can()) return false;
-        if (kind!=Escort::Rocket) { const auto q=spaceport->seen(what==4 ? 0 : what-1,which,jd); if (q.body<0) return false; go(q.body,Spot{},false); escort_.watch(q.body,kind,false,.9,which); if (kind==Escort::Ship) escort_.away(std::max(3.4,spaceport->wide(which)*2.4/q.size)); return true; }
+        if (kind!=Escort::Rocket) { const auto q=spaceport->seen(what==4 ? 0 : what-1,which,jd); if (q.body<0) return false; go(q.body,Spot{},false); escort_.watch(q.body,kind,false,.9,which); if (kind==Escort::Ship) { escort_.away(std::max(3.4,spaceport->wide(which)*1.5/q.size)); escort_.lit(space.axes(q.body,jd).in(starward(q.body,sunOf(q.body)))); } return true; }
         if (escort_.on() && escort_.what()==Escort::Rocket) { escort_.ground(ground); return true; }
         const int body=spaceport->body(); const Vec pad=spaceport->place(0,0,0); if (spaceport->busy() && !ground) { go(body,Spot{},false); escort_.watch(body,kind,false); return true; }
         if (pose_.body!=body || !loose() || length(pose_.eye-pad)>4000) { go(body,Spot{normalize(pad),1100,spaceport->spec().turn*kPi/180+kPi/2,1.32},true); port_={true,ground,0}; return true; }

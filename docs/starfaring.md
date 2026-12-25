@@ -27,9 +27,9 @@ Lives, births, urge and power come from the general model of a people (`src/Choi
 
 | People | To the next star | Then the colony grows | Half of the galaxy | All of it | Sagittarius dwarf | Andromeda |
 |---|---|---|---|---|---|---|
-| Vihor | 29 ly, 1413 years, asleep | 1761 years | 3.1 My | 6.3 My | 0.44 My | 7.4 My |
-| Aera | 30 ly, 1772 years, asleep | 2279 years | 3.7 My | 7.4 My | 0.50 My | 7.5 My |
-| Lethe | 32 ly, 1520 years, asleep | 1614 years | 3.0 My | 6.3 My | 0.45 My | 7.4 My |
+| Vihor | 29 ly, 1693 years, asleep | 3103 years | 4.2 My | 8.3 My | 0.53 My | 7.5 My |
+| Aera | 30 ly, 4410 years, asleep | 4836 years | 8.2 My | 15.4 My | 0.80 My | 54.2 My |
+| Lethe | 32 ly, 1520 years, asleep | 2522 years | 3.6 My | 7.3 My | 0.50 My | 7.5 My |
 
 Years count from the first ship. Without the drift of births the wave of Vihor takes about twice as long: those who breed fastest lead it.
 
@@ -46,7 +46,9 @@ A people hangs sheets round its star that stop the light (`src/StarWork.h`). The
 
 The wind of a star carries sheets off, and the matter to mend them with runs out: so the galaxy darkens as the wave goes over it and does not stay dark for a billion years. Behind the wave of Lethe stars shine again before its front has crossed the galaxy.
 
-Assumed: one star in four has homes; at the others machines alone gather light, one hop later; one star in twenty has a world with life of its own, which keeps three quarters of its light. Left out: matter brought from other systems, stars that are born and die, dust. Stars by mass after Kroupa (2001), giants as one kind.
+A people stops only the light it wants. How much that is in a year follows from its own story (`src/Choice.h`), told on to the year 100 000: a colony grows as the people did at home. Vihor and Lethe want all the light of a star some 20 000 years after they come to it, Aera some 70 000.
+
+Assumed: one star in four has homes; at the others machines alone gather light, from the time when the light at home is not enough; one star in twenty has a world with life of its own, where only moons may be dug, so its star comes back sooner. Left out: matter brought from other systems, stars that are born and die, dust. Stars by mass after Kroupa (2001), giants as one kind.
 
 ## On the page
 
