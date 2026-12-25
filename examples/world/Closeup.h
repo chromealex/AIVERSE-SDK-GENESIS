@@ -49,7 +49,7 @@ public:
         strip(dev,{0,.08f,.3f,.65f,.9f,1},2); strip(dev,{0,.12f,.85f,1},1);
         return program(dev,leaf_,"leaves close up",head+kData+kLeafVs,light+kSkin+kLeafFs,error) &&
                program(dev,stem_,"stems close up",head+kData+kStemVs,light+kSkin+kStemFs,error) &&
-               program(dev,rind_,"bark close up",head+kNoise+kRindSkin+kRind+kRindVs,light+kSkin+kRindSkin+kRind+kRindLit+kRindFs,error) &&
+               program(dev,rind_,"bark close up",head+kNoise+kRind+kRindVs,light+kSkin+kRind+kRindFs,error) &&
                program(dev,own_,"bark of its own close up",head+kNoise+kBarkPlace+kOwnVs,light+kSkin+kOwnBark+kOwnFs,error);
     }
     static bool load(gfx::Device& dev, const std::uint8_t* b, std::size_t size, Leaves& out) {
@@ -195,10 +195,8 @@ uint mixed(uint h){ h^=h>>15u; h*=0x2c1b3c6du; h^=h>>12u; h*=0x297a2d39u; h^=h>>
 float dice(ivec2 p,int s){ return float(mixed(uint(p.x)*0x9E3779B1u^uint(p.y)*0x85EBCA77u^uint(s)*0xC2B2AE3Du)>>8u)/16777216.; }
 float dice(ivec3 p,int s){ return dice(p.xy,p.z*31+s); }
 float fuzz(vec2 p,int s){ vec2 f=floor(p), u=p-f; ivec2 i=ivec2(f); u*=u*(3.-2.*u); return mix(mix(dice(i,s),dice(i+ivec2(1,0),s),u.x),mix(dice(i+ivec2(0,1),s),dice(i+ivec2(1,1),s),u.x),u.y); }
-uvec4 mixed(uvec4 h){ h^=h>>15u; h*=0x2c1b3c6du; h^=h>>12u; h*=0x297a2d39u; return h^h>>15u; }
-// The eight corners share their products: half the work of eight dice, the same number.
-float fuzz(vec3 p,int s){ vec3 f=floor(p), u=p-f; ivec3 i=ivec3(f); u*=u*(3.-2.*u); uvec2 x=uvec2(ivec2(i.x,i.x+1))*0x9E3779B1u, y=uvec2(ivec2(i.y,i.y+1))*0x85EBCA77u, z=uvec2(ivec2(i.z,i.z+1)*31+s)*0xC2B2AE3Du; uvec4 h=x.xyxy^y.xxyy;
-  vec4 a=mix(vec4(mixed(h^z.x)>>8u),vec4(mixed(h^z.y)>>8u),u.z); vec2 b=mix(a.xy,a.zw,u.y); return mix(b.x,b.y,u.x)/16777216.; }
+float fuzz(vec3 p,int s){ vec3 f=floor(p), u=p-f; ivec3 i=ivec3(f); u*=u*(3.-2.*u); ivec2 e=ivec2(0,1);
+  return mix(mix(mix(dice(i,s),dice(i+e.yxx,s),u.x),mix(dice(i+e.xyx,s),dice(i+e.yyx,s),u.x),u.y),mix(mix(dice(i+e.xxy,s),dice(i+e.yxy,s),u.x),mix(dice(i+e.xyy,s),dice(i+e.yyy,s),u.x),u.y),u.z); }
 )";
     /// What the vertices of such a bark need as well: which places of the picture lie where, and its height.
     static constexpr const char* kBarkPlace=R"(
@@ -286,8 +284,8 @@ void main(){
   { vec3 b=h.foot; LIGHT(vP,up); } SHOW }
 )";
     // The light of a leaf and of bark, as kModelFs has it, for a skin worked out at the pixel.
-public:
-    static constexpr const char* kGloss=R"(
+    static inline const std::string kSkin=std::string(kNoise)+R"(
+in vec3 vP; in vec3 vN; in vec3 vUp; in vec3 vTint; in vec2 vAo;
 // The normal of a surface raised by h metres.
 vec3 raised(vec3 N,float h){ vec3 dx=dFdx(vP), dy=dFdy(vP), r1=cross(dy,N), r2=cross(N,dx); float det=dot(dx,r1), hx=dFdx(h), hy=dFdy(h); vec3 g=sign(det)*(hx*r1+hy*r2); float lim=2.2*abs(det)/max(length(g),1e-20); return normalize(abs(det)*N-g*min(lim,1.)); }
 float seen(float size,float px){ return 1.-smoothstep(.14,.42,px/size); }      // details smaller than two pixels go
@@ -295,8 +293,6 @@ float shine(vec3 N,vec3 V,float rough){ vec3 h=normalize(V+w_sun.xyz); float a=r
 vec3 mirrored(vec3 N,vec3 V,vec3 up,float rough){ vec3 R=reflect(-V,N); float f=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(N,V),0.),5.); return vSky*mix(.18,1.,smoothstep(-.25,.35,dot(R,up)))*f; }
 float cell(vec2 p,int s,out float id){ ivec2 c=ivec2(floor(p)); float a=9., b=9.; ivec2 w=c; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ ivec2 q=c+ivec2(i,j); vec2 d=vec2(q)+.15+.7*vec2(dice(q,s),dice(q,s+7))-p; float l=dot(d,d); if(l<a){ b=a; a=l; w=q; } else b=min(b,l); } id=dice(w,s+13); return sqrt(b)-sqrt(a); }
 )";
-    static inline const std::string kSkin=std::string(kNoise)+"in vec3 vP; in vec3 vN; in vec3 vUp; in vec3 vTint; in vec2 vAo;\n"+kGloss;
-private:
     static constexpr const char* kLeafFs=R"(
 in vec4 vU; flat in vec4 vLeaf; flat in ivec2 vNo; uniform highp sampler2D tex1;
 void main(){
@@ -362,26 +358,11 @@ void main(){ float d=length(vP); fade(clamp((d_form.w-d)/(d_form.w*.22),0.,.9999
   float rough=green>.5?.42:.72; put(alb*(vSun*max(nl,0.)*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)+vec3(1.,.62,.32)*vAo.y*(.62-.38*dot(N,up)))+vSun*sh*shine(N,V,rough)*ao+mirrored(N,V,up,rough)*ao*.7); }
 )";
     // Bark: metres round the stem and along it, no seam anywhere. Returns the height in mm; look: brightness, colour, lichen, cavity.
-public:
-    // How large what makes each kind of bark is, cm, and the mean of its look: brightness (of its square), colour, lichen, cavity. In the order of the kinds below. What a skin has for a colour from that; tint: of the tree.
-    static constexpr const char* kRindSkin=R"(
-const float kRindSize[10]=float[10](5.,3.5,5.,1.8,3.,9.,1.,14.,6.,9.);
-const vec4 kRindMean[10]=vec4[10](vec4(.602,.111,.061,.94),vec4(.447,.178,.061,.52),vec4(.490,.42,.061,.70),vec4(.518,.10,.061,.80),vec4(.700,.079,0.,.97),vec4(.615,.186,.061,.96),vec4(.621,.211,0.,1.),vec4(.764,.052,.025,.95),vec4(.605,.21,.061,.80),vec4(.484,-.131,0.,.82));
-vec3 rindSkin(int kind,vec4 k,vec3 q,float R,vec3 tint){
-  float b=mix(.62,clamp(k.x,.08,1.),mix(.6,1.,min(1.,R*9.))); vec3 alb=young(barked(w_bark.rgb*(.30+2.7*b*b*.62)*tint),tint*(.6+.65*b),R);
-  alb*=kind==2?mix(vec3(.86,.95,1.05),vec3(1.55,.86,.50),clamp(k.y,0.,1.)):kind==5?mix(vec3(1.),k.y>0.?vec3(.78,.86,.62):vec3(1.25,1.22,1.),min(abs(k.y),1.)):kind==4?mix(vec3(1.),vec3(1.18,.90,.68),k.y):mix(vec3(1.),vec3(1.22,.92,.66),clamp(k.y,-.3,1.));
-  if(kind==6) alb=mix(greens()*tint*vec3(1.75,1.55,1.05)*b*1.6,vec3(.26,.17,.085)*b*1.6,k.y*.7);
-  if(kind==0) alb=mix(alb,vec3(dot(alb,vec3(.33)))*vec3(1.08,1.02,.92),.45);
-  if(kind==7) alb=mix(alb,vec3(dot(alb,vec3(.33)))*vec3(1.08,1.,.93),.5);
-  return k.z>0.?mix(alb,mix(vec3(.30,.33,.27),vec3(.42,.33,.10),smoothstep(.62,.70,fuzz(q*9.,31)))*(.55+.8*b),min(k.z,1.)*.8):alb; }
-)";
     static constexpr const char* kRind=R"(
-float bit(vec3 p,int s,float w){ return w>0.?(fuzz(p,s)-.5)*w:0.; }
 float many(vec3 p,int s){ return fuzz(p,s)*.55+fuzz(p*2.13+7.,s+1)*.29+fuzz(p*4.41+3.,s+2)*.16; }
-float some(vec3 p,int s,float w){ return w>0.?(many(p,s)-.5)*w:0.; }
 float ridged(vec3 p,int s){ return 1.-abs(fuzz(p,s)*2.-1.); }
 // Plates between cracks: distance to the crack, number of the plate.
-vec2 plates(vec3 p,int s){ ivec3 c=ivec3(floor(p)), w=c; float a=9., b=9.; for(int k=-1;k<=1;k++) for(int j=-1;j<=1;j++){ uint row=uint(c.y+j)*0x85EBCA77u^uint((c.z+k)*31+s)*0xC2B2AE3Du; for(int i=-1;i<=1;i++){ ivec3 q=c+ivec3(i,j,k); uint h=mixed(uint(q.x)*0x9E3779B1u^row); vec3 d=vec3(q)+.12+.76*vec3(h&1023u,h>>10u&1023u,h>>20u&1023u)/1023.-p; float l=dot(d,d); if(l<a){ b=a; a=l; w=q; } else b=min(b,l); } } return vec2(sqrt(b)-sqrt(a),dice(w,s+13)); }
+vec2 plates(vec3 p,int s){ ivec3 c=ivec3(floor(p)); float a=9., b=9., id=0.; for(int k=-1;k<=1;k++) for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ ivec3 q=c+ivec3(i,j,k); vec3 d=vec3(q)+.12+.76*vec3(dice(q,s),dice(q,s+5),dice(q,s+9))-p; float l=dot(d,d); if(l<a){ b=a; a=l; id=dice(q,s+13); } else b=min(b,l); } return vec2(sqrt(b)-sqrt(a),id); }
 float rind(int kind,vec3 q,float R,float px,out vec4 look){
   float h=0., big=smoothstep(.02,.16,R); look=vec4(.62,0.,0.,1.); vec3 c=q*100.;      // centimetres
   #define SEEN(x) (1.-smoothstep(.22,.6,px*100./(x)))
@@ -390,81 +371,55 @@ float rind(int kind,vec3 q,float R,float px,out vec4 look){
     float warp=1.7*(fuzz(vec3(c.xy*.045,c.z*.06),1)-.5)*2.+.55*(fuzz(vec3(c.xy*.21,c.z*.10),2)-.5)*2.+.16*(fuzz(vec3(c.xy*1.3,c.z*.2),3)-.5)*2., s=(c.z+warp)/6.2, n=floor(s), f=s-n, own=dice(ivec2(int(n),3),4), at=.16+.62*own;
     s=f<at?f/at:(f-at)/(1.-at); int ring=int(n)*2+(f<at?0:1); float len=6.2*(f<at?at:1.-at), up=s*len, down=(1.-s)*len;      // cm over the lower scar, under the next
     float ledge=smoothstep(0.,.28,up)*exp(-down*.30)*.0+exp(-up*.55)*3.2*smoothstep(0.,.10,up), lip=exp(-pow((up-.32)/.22,2.))*1.2, under_=exp(-down*down/.02)*-1.7;
-    float strands=bit(vec3(c.xy*7.5,c.z*.33+float(ring)*3.),5,SEEN(.13)), fine=bit(vec3(c.xy*26.,c.z*1.1),6,SEEN(.038)), torn=smoothstep(.0,.9,up)*(1.-smoothstep(.9,1.8,up));
+    float strands=(fuzz(vec3(c.xy*7.5,c.z*.33+float(ring)*3.),5)-.5)*SEEN(.13), fine=(fuzz(vec3(c.xy*26.,c.z*1.1),6)-.5)*SEEN(.038), torn=smoothstep(.0,.9,up)*(1.-smoothstep(.9,1.8,up));
     float gap_=fuzz(vec3(c.xy*.95,c.z*.055+float(ring)*.35),7), crack=smoothstep(.055,.0,abs(gap_-.5))*smoothstep(.45,.62,fuzz(vec3(c.xy*.33,c.z*.13),8))*SEEN(.25), pits=smoothstep(.72,.80,fuzz(vec3(c.xy*3.3,c.z*1.7),9))*exp(-pow((up-.55)/.32,2.))*SEEN(.3), swell=many(vec3(c.xy*.16,c.z*.12),10)-.5;
     h=ledge+lip+under_+strands*(1.1+1.6*torn)+fine*.42-crack*3.6-pits*1.5+swell*3.;
     float old=fuzz(vec3(c.xy*.12,c.z*.10),11), grime=fuzz(vec3(c.xy*.6,c.z*.22),12);
     look.x=.60+.12*(old-.5)+.30*strands+.22*fine+.10*(grime-.5)-.30*crack-.22*exp(-down*down/.05)-.20*pits+.07*exp(-up*.8)+.10*(dice(ivec2(ring,1),6)-.5); look.y=.35*(grime-.4)+.3*exp(-up*1.2); look.w=1.-.65*crack-.55*exp(-down*down/.03)-.4*pits;
   } else if(kind==1){
     // An oak: long ridges that part and join again, deep furrows, the ridges broken across.
-    float n1=SEEN(1.8), n2=SEEN(1.6); vec3 w=c+vec3(fuzz(c*vec3(.34,.34,.11),1)-.5,fuzz(c*vec3(.34,.34,.11)+9.,1)-.5,0.)*4.4+vec3(bit(c*vec3(1.4,1.4,.5),11,n1),bit(c*vec3(1.4,1.4,.5)+9.,11,n1),0.)*.9; vec2 k=plates(vec3(w.xy*.36,w.z*.062),2), k2=SEEN(1.1)>0.?mix(vec2(.3,.5),plates(vec3(w.xy*.95,w.z*.30)+7.,3),SEEN(1.1)):vec2(.3,.5);
-    float f=1.-smoothstep(.03,.42,k.x), g=(1.-smoothstep(.0,.20,k2.x))*(1.-f), deep=max(f,g*.42), scale=some(vec3(c.xy*1.7,c.z*.55),5,SEEN(.9)), fine=bit(vec3(c.xy*9.,c.z*2.2),6,SEEN(.11)), dust=bit(c*24.,7,SEEN(.042)), leaf_=n2>0.?many(vec3(c.xy*1.9,c.z*.5)+k2.y*9.,8)*6.:0., flake=(floor(leaf_)+smoothstep(.8,1.,fract(leaf_)))/6.*n2;
+    vec3 w=c+vec3(fuzz(c*vec3(.34,.34,.11),1)-.5,fuzz(c*vec3(.34,.34,.11)+9.,1)-.5,0.)*4.4+vec3(fuzz(c*vec3(1.4,1.4,.5),11)-.5,fuzz(c*vec3(1.4,1.4,.5)+9.,11)-.5,0.)*.9; vec2 k=plates(vec3(w.xy*.36,w.z*.062),2), k2=plates(vec3(w.xy*.95,w.z*.30)+7.,3);
+    float f=1.-smoothstep(.03,.42,k.x), g=(1.-smoothstep(.0,.20,k2.x))*(1.-f), deep=max(f,g*.42), scale=many(vec3(c.xy*1.7,c.z*.55),5)-.5, fine=(fuzz(vec3(c.xy*9.,c.z*2.2),6)-.5)*SEEN(.11), dust=(fuzz(c*24.,7)-.5)*SEEN(.042), leaf_=many(vec3(c.xy*1.9,c.z*.5)+k2.y*9.,8), flake=(floor(leaf_*6.)+smoothstep(.8,1.,fract(leaf_*6.)))/6.;
     h=big*(-13.*f*f-3.*g+2.2*(k2.y-.5)+3.5*flake)+2.4*scale*mix(.4,1.,big)+.9*fine+.28*dust; look.x=.68-.40*f-.16*g+.22*scale+.20*fine+.15*dust+.10*(k2.y-.5); look.y=.3*(scale+.1)+.25*f+.3*(k2.y-.5); look.w=1.-.75*f*big-.3*g;
   } else if(kind==2){
     // A pine: thick plates of thin leaves of bark, orange where they have come off.
-    vec3 w=c+(vec3(fuzz(c*.33,1),fuzz(c*.33+5.,1),fuzz(c*.33+9.,1))-.5)*2.6; vec2 k=plates(vec3(w.xy*.24,w.z*.115),2); float crack=1.-smoothstep(.0,.24,k.x), lay=many(vec3(c.xy*.55,c.z*.33)+k.y*30.,3), step_=floor(lay*9.)+smoothstep(.75,1.,fract(lay*9.)), rim=smoothstep(.70,.98,fract(lay*9.))*SEEN(.35), fine=bit(vec3(c.xy*7.,c.z*4.),4,SEEN(.14)), dust=bit(c*26.,5,SEEN(.038));
+    vec3 w=c+(vec3(fuzz(c*.33,1),fuzz(c*.33+5.,1),fuzz(c*.33+9.,1))-.5)*2.6; vec2 k=plates(vec3(w.xy*.24,w.z*.115),2); float crack=1.-smoothstep(.0,.24,k.x), lay=many(vec3(c.xy*.55,c.z*.33)+k.y*30.,3), step_=floor(lay*9.)+smoothstep(.75,1.,fract(lay*9.)), rim=smoothstep(.70,.98,fract(lay*9.))*SEEN(.35), fine=(fuzz(vec3(c.xy*7.,c.z*4.),4)-.5)*SEEN(.14), dust=(fuzz(c*26.,5)-.5)*SEEN(.038);
     h=big*(-9.*crack*crack+step_*.75)+.6*fine+.22*dust+1.4*(k.y-.5)*big; look.x=.62-.42*crack+.05*(fract(step_*.37)-.5)*2.+.16*fine+.13*dust+.12*(k.y-.5)-.10*rim; look.y=.75*fract(step_*.618)+.2*(k.y-.5)+.5*crack; look.w=1.-.75*crack*big-.2*rim;
   } else if(kind==3){
     // A spruce: small round scales that lift at one side.
-    vec2 k=plates(vec3(c.xy*.62,c.z*.52),1); float crack=1.-smoothstep(0.,.22,k.x), curl=smoothstep(0.,.55,k.x), fine=bit(vec3(c.xy*8.,c.z*5.),2,SEEN(.12)), dust=bit(c*27.,3,SEEN(.037)), broad=many(c*.12,4)-.5;
+    vec2 k=plates(vec3(c.xy*.62,c.z*.52),1); float crack=1.-smoothstep(0.,.22,k.x), curl=smoothstep(0.,.55,k.x), fine=(fuzz(vec3(c.xy*8.,c.z*5.),2)-.5)*SEEN(.12), dust=(fuzz(c*27.,3)-.5)*SEEN(.037), broad=many(c*.12,4)-.5;
     h=mix(.45,1.,big)*(-2.6*crack+1.3*(k.y-.5)+.9*(1.-curl)*(1.-crack))+.45*fine+.18*dust+4.*broad*big; look.x=.60-.30*crack+.20*(k.y-.5)+.17*fine+.13*dust+.18*broad; look.y=.5*(k.y-.3); look.w=1.-.6*crack;
   } else if(kind==4){
     // A birch: white paper, dark dashes across, thin curls; black rifts on old wood.
-    float w=(fuzz(c*vec3(.2,.2,.5),1)-.5)*1.6; vec3 p=vec3(c.xy*.42,(c.z+w)*3.3); float row=floor(p.z), at=fract(p.z), long_=fuzz(vec3(p.xy,row*7.3),2), dash=smoothstep(.70,.76,long_)*smoothstep(.36,.18,abs(at-.5))*SEEN(.22), peel=fuzz(vec3(c.xy*.13,(c.z+w)*.8),3), edge_=smoothstep(.035,.0,abs(peel-.60))*SEEN(.3), paper=bit(vec3(c.xy*.8,c.z*16.),4,SEEN(.062)), dust=bit(c*30.,5,SEEN(.033));
-    float rift=big*smoothstep(.62,.74,many(vec3(c.xy*.085,c.z*.035),6)), rough_=many(vec3(c.xy*1.1,c.z*.7),7)-.5, z_=(c.z+w*1.6)*.34, scar=big*smoothstep(.70,.77,fuzz(vec3(c.xy*.17,floor(z_)*5.3),8))*smoothstep(.36,.14,abs(fract(z_)-.5+.3*(fuzz(c*.5,9)-.5)))*SEEN(1.6); h=.8*scar+.5*dash+.55*edge_+.10*paper+.06*dust+.35*smoothstep(.58,.62,peel)+rift*(5.*rough_-2.); look.x=.74-.36*scar-.40*dash*(1.-scar)+.10*edge_+.07*paper+.05*dust+.06*(peel-.5); look.x=mix(look.x,.30+.5*rough_,rift); look.y=.4*smoothstep(.60,.70,peel)*(1.-rift); look.w=1.-.35*rift;
+    float w=(fuzz(c*vec3(.2,.2,.5),1)-.5)*1.6; vec3 p=vec3(c.xy*.42,(c.z+w)*3.3); float row=floor(p.z), at=fract(p.z), long_=fuzz(vec3(p.xy,row*7.3),2), dash=smoothstep(.70,.76,long_)*smoothstep(.36,.18,abs(at-.5))*SEEN(.22), peel=fuzz(vec3(c.xy*.13,(c.z+w)*.8),3), edge_=smoothstep(.035,.0,abs(peel-.60))*SEEN(.3), paper=(fuzz(vec3(c.xy*.8,c.z*16.),4)-.5)*SEEN(.062), dust=(fuzz(c*30.,5)-.5)*SEEN(.033);
+    float rift=big*smoothstep(.62,.74,many(vec3(c.xy*.085,c.z*.035),6)), rough_=many(vec3(c.xy*1.1,c.z*.7),7)-.5; h=.5*dash+.55*edge_+.10*paper+.06*dust+.35*smoothstep(.58,.62,peel)+rift*(5.*rough_-2.); look.x=.74-.40*dash+.10*edge_+.07*paper+.05*dust+.06*(peel-.5); look.x=mix(look.x,.30+.5*rough_,rift); look.y=.4*smoothstep(.60,.70,peel)*(1.-rift); look.w=1.-.35*rift;
   } else if(kind==6){
     // The stalk of a palm leaf: fine ribs, wax, brown scurf where it is old.
-    float rib=bit(vec3(c.xy*9.,c.z*.12),1,SEEN(.11)), fine=bit(vec3(c.xy*32.,c.z*1.3),2,SEEN(.031)), scurf=smoothstep(.58,.74,fuzz(vec3(c.xy*11.,c.z*5.),3)*.45+.22*fuzz(vec3(c.xy*3.,c.z*1.2),3)+.4*fuzz(vec3(c.xy*.5,c.z*.09),4)), wide=many(vec3(c.xy*.4,c.z*.05),5)-.5;
+    float rib=(fuzz(vec3(c.xy*9.,c.z*.12),1)-.5)*SEEN(.11), fine=(fuzz(vec3(c.xy*32.,c.z*1.3),2)-.5)*SEEN(.031), scurf=smoothstep(.58,.74,fuzz(vec3(c.xy*11.,c.z*5.),3)*.45+.22*fuzz(vec3(c.xy*3.,c.z*1.2),3)+.4*fuzz(vec3(c.xy*.5,c.z*.09),4)), wide=many(vec3(c.xy*.4,c.z*.05),5)-.5;
     h=.30*rib+.05*fine+.12*scurf+.8*wide; look.x=.62+.28*rib+.12*fine+.25*wide; look.y=clamp(scurf+smoothstep(.62,.8,many(vec3(c.xy*.2,c.z*.03),6)),0.,1.);
   } else if(kind==7){
     // A baobab: a smooth skin that sags in folds round the trunk, dented, with corky pores and healed scars.
-    vec3 w=c+vec3(0.,0.,(fuzz(c*.035,1)-.5)*26.+(fuzz(c*.16,2)-.5)*5.); float place_=fuzz(c*.022,3), here_=smoothstep(.35,.65,place_), fold=here_>0.?ridged(vec3(w.xy*.022,w.z*.11),4):0., tuck=here_>0.?pow(smoothstep(.66,1.,ridged(vec3(w.xy*.040,w.z*.17)+9.,5)),2.)*here_*smoothstep(.40,.62,fuzz(vec3(w.xy*.06,w.z*.04),14)):0., dent=many(c*vec3(.030,.030,.018),6)-.5;
-    float skin=some(vec3(w.xy*.8,w.z*1.5),7,SEEN(1.2)), n3=SEEN(.3), line_=n3>0.?smoothstep(.80,1.,ridged(vec3(c.xy*1.9,c.z*2.6),8))*n3:0., fine=bit(c*7.,9,SEEN(.14)), dust=bit(c*25.,10,SEEN(.04)), n5=SEEN(.5), pore=n5>0.?smoothstep(.79,.85,fuzz(vec3(c.xy*1.1,c.z*1.9),11))*n5:0., scar=smoothstep(.76,.80,fuzz(vec3(c.xy*.12,c.z*.07),12));
-    h=big*(34.*dent+9.*fold*here_-9.*tuck)+1.8*skin-.22*line_+.35*fine+.13*dust+.9*pore+scar*(2.5+3.*skin); look.x=.80+.10*skin+.06*dent-.17*tuck-.08*line_+.07*fine+.06*dust-.12*pore-.10*scar; look.y=.35*(place_-.45)+.25*scar+.2*tuck; look.w=1.-.5*tuck-.12*line_;
+    vec3 w=c+vec3(0.,0.,(fuzz(c*.035,1)-.5)*26.+(fuzz(c*.16,2)-.5)*5.); float here_=smoothstep(.35,.65,fuzz(c*.022,3)), fold=ridged(vec3(w.xy*.022,w.z*.11),4), tuck=pow(smoothstep(.66,1.,ridged(vec3(w.xy*.040,w.z*.17)+9.,5)),2.)*here_*smoothstep(.40,.62,fuzz(vec3(w.xy*.06,w.z*.04),14)), dent=many(c*vec3(.030,.030,.018),6)-.5;
+    float skin=many(vec3(w.xy*.8,w.z*1.5),7)-.5, net=ridged(vec3(c.xy*1.9,c.z*2.6),8), line_=smoothstep(.80,1.,net)*SEEN(.3), fine=(fuzz(c*7.,9)-.5)*SEEN(.14), dust=(fuzz(c*25.,10)-.5)*SEEN(.04), pore=smoothstep(.79,.85,fuzz(vec3(c.xy*1.1,c.z*1.9),11))*SEEN(.5), scar=smoothstep(.76,.80,fuzz(vec3(c.xy*.12,c.z*.07),12));
+    h=big*(34.*dent+9.*fold*here_-9.*tuck)+1.8*skin-.22*line_+.35*fine+.13*dust+.9*pore+scar*(2.5+3.*skin); look.x=.80+.10*skin+.06*dent-.17*tuck-.08*line_+.07*fine+.06*dust-.12*pore-.10*scar; look.y=.35*(fuzz(c*.05,13)-.45)+.25*scar+.2*tuck; look.w=1.-.5*tuck-.12*line_;
   } else if(kind==8){
     // A conifer giant: soft red fibre in long strips, deep furrows that part and meet.
     vec3 w=c+vec3(fuzz(c*vec3(.05,.05,.012),1)-.5,fuzz(c*vec3(.05,.05,.012)+9.,1)-.5,0.)*14.; float cut_=fuzz(vec3(w.xy*.13,w.z*.011),2)-.5, f=exp(-cut_*cut_/.0030), less=fuzz(vec3(w.xy*.42,w.z*.035),3)-.5, g=exp(-less*less/.0016)*(1.-f);
-    float strand=bit(vec3(w.xy*1.9,w.z*.07),4,SEEN(.5)), hair=bit(vec3(c.xy*9.,c.z*.45),5,SEEN(.11)), dust=bit(vec3(c.xy*26.,c.z*3.),6,SEEN(.038)), loose=smoothstep(.63,.72,fuzz(vec3(w.xy*.9,w.z*.05),7))*SEEN(.5);
+    float strand=(fuzz(vec3(w.xy*1.9,w.z*.07),4)-.5)*SEEN(.5), hair=(fuzz(vec3(c.xy*9.,c.z*.45),5)-.5)*SEEN(.11), dust=(fuzz(vec3(c.xy*26.,c.z*3.),6)-.5)*SEEN(.038), loose=smoothstep(.63,.72,fuzz(vec3(w.xy*.9,w.z*.05),7))*SEEN(.5);
     h=big*(-26.*f-7.*g)+3.2*strand+1.1*hair+.25*dust+2.2*loose; look.x=.64-.40*f-.18*g+.22*strand+.24*hair+.12*dust+.10*loose; look.y=.5*strand+.35*(1.-f)*fuzz(c*.06,8)+.25*loose; look.w=1.-.8*f*big-.4*g;
   } else if(kind==9){
     // A green stem with ribs: cushions of short spines along each edge, wax between them.
-    float a=atan(q.y,q.x)*1.90986, n=floor(a+.5), e=a-n, z=c.z/3.5+.5*mod(n,2.), k=fract(z)-.5, wool=exp(-(e*e/.010+k*k/.050))*SEEN(1.5), pale=bit(vec3(c.xy*13.,c.z*9.),2,SEEN(.08)), skin=bit(vec3(c.xy*24.,c.z*24.),3,SEEN(.042)), scar=smoothstep(.72,.80,fuzz(c*vec3(.5,.5,.35),4))*SEEN(1.);
+    float a=atan(q.y,q.x)*1.90986, n=floor(a+.5), e=a-n, z=c.z/3.5+.5*mod(n,2.), k=fract(z)-.5, wool=exp(-(e*e/.010+k*k/.050))*SEEN(1.5), pale=(fuzz(vec3(c.xy*13.,c.z*9.),2)-.5)*SEEN(.08), skin=(fuzz(vec3(c.xy*24.,c.z*24.),3)-.5)*SEEN(.042), scar=smoothstep(.72,.80,fuzz(c*vec3(.5,.5,.35),4))*SEEN(1.);
     h=R*1000.*.10*(pow(.5+.5*cos(e*6.2831853),.8)-.6)+wool*(2.6+3.*pale)+.10*skin+.6*scar; look.x=.42+.16*cos(e*6.2831853)+.38*wool+.3*pale*wool+.07*skin+.12*scar; look.y=.3*wool-.15; look.w=1.-.35*(.5-.5*cos(e*6.2831853));
   } else {
     // A plane: plates fall and leave pale and olive maps, each a sheet lower than the last.
-    vec3 w=c*vec3(.105,.105,.075); w+=(vec3(fuzz(w*3.,1),fuzz(w*3.+4.,1),fuzz(w*3.+8.,1))-.5)*.55; float a=many(w,2), b=many(w*1.7+11.,5), one=smoothstep(.50,.508,a), two=smoothstep(.53,.538,b), rim=max(smoothstep(.02,.0,abs(a-.504)),smoothstep(.02,.0,abs(b-.534)))*SEEN(.25), fine=bit(c*5.,6,SEEN(.2)), dust=bit(c*22.,7,SEEN(.045)), pore=smoothstep(.77,.83,fuzz(c*2.6,8))*SEEN(.3);
+    vec3 w=c*vec3(.105,.105,.075); w+=(vec3(fuzz(w*3.,1),fuzz(w*3.+4.,1),fuzz(w*3.+8.,1))-.5)*.55; float a=many(w,2), b=many(w*1.7+11.,5), one=smoothstep(.50,.508,a), two=smoothstep(.53,.538,b), rim=max(smoothstep(.02,.0,abs(a-.504)),smoothstep(.02,.0,abs(b-.534)))*SEEN(.25), fine=(fuzz(c*5.,6)-.5)*SEEN(.2), dust=(fuzz(c*22.,7)-.5)*SEEN(.045), pore=smoothstep(.77,.83,fuzz(c*2.6,8))*SEEN(.3);
     h=1.6*one+1.2*two+.3*fine+.12*dust+.35*pore+3.*(many(c*.05,9)-.5); look.x=.80-.24*one-.16*two+.07*fine+.06*dust-.10*pore-.14*rim; look.y=.6*two-.5*(1.-one)*(1.-two)+.1; look.w=1.-.3*rim;
   }
-  return h; }
-// The same at any distance: what a pixel cannot show any more goes over into its mean, so the bark far away has the colour of the bark within reach, and what is still seen of it lies where it lay.
-float g_keep;
-float bark(int kind,vec3 q,float R,float px,out vec4 look){
-  vec3 c=q*100.; float size=kind==9?R*100.:kRindSize[kind], h=0.; look=kRindMean[kind]; look.w=mix(1.,look.w,smoothstep(.02,.16,R)); g_keep=(1.-smoothstep(.10,.42,px*100./size))*smoothstep(2.,6.,R/px);      // a limb a few pixels wide shows no pattern
-  if(g_keep>0.){ vec4 near_; h=rind(kind,q,R,px,near_)*g_keep; look=vec4(mix(look.xy,near_.xy,g_keep),look.z,mix(look.w,near_.w,g_keep)); }
-  look.x*=1.+.20*(fuzz(q*vec3(2.3,2.3,.9)+5.,35)-.5)*smoothstep(.03,.12,R)*(1.-smoothstep(.2,.5,px));
   // Lichen: grey and mustard crusts with a paler rim, on the older wood.
-  float crusts=1.-smoothstep(1.2,4.,px*100.), old=smoothstep(.03,.09,R); look.z*=old*(1.-crusts); if(kind==4||kind==6||kind==9||R<.03||crusts<=0.) return h;
-  float torn=SEEN(1.4); vec3 lp=c+vec3(bit(c*1.1,24,torn),bit(c*1.1+9.,24,torn),bit(c*1.1+5.,24,torn))*2.4, lq=vec3(lp.xy*.21,lp.z*.17)+40.; float l=fuzz(lq,20)*.55; if(l<.255) return h;      // most places have none
-  l+=fuzz(lq*2.13+7.,21)*.29; if(l<.44) return h;
-  l+=fuzz(lq*4.41+3.,22)*.16+.10*bit(c*2.7,21,SEEN(.4))+.05*bit(c*8.,22,SEEN(.12)); if(l<.64) return h;
-  float crust=smoothstep(.655,.685,l)*old*smoothstep(.25,.5,fuzz(c*4.,25)+.6*(l-.6)*6.)*crusts, warts=bit(c*6.5,23,SEEN(.15)); if(kind==7) crust*=smoothstep(.70,.74,l);
-  h+=crust*(.5+.9*warts); look.z+=crust*(.75+.5*warts); return h; }
+  vec3 lp=c+(vec3(fuzz(c*1.1,24),fuzz(c*1.1+9.,24),fuzz(c*1.1+5.,24))-.5)*2.4; float l=many(vec3(lp.xy*.21,lp.z*.17)+40.,20)+.10*(fuzz(c*2.7,21)-.5)+.05*(fuzz(c*8.,22)-.5), crust=smoothstep(.655,.685,l)*smoothstep(.03,.09,R)*smoothstep(.25,.5,fuzz(c*4.,25)+.6*(l-.6)*6.), warts=(fuzz(c*6.5,23)-.5)*SEEN(.15); if(kind==7) crust*=smoothstep(.70,.74,l); if(kind!=4&&kind!=6&&kind!=9) { h+=crust*(.5+.9*warts); look.z=crust*(.75+.5*warts); }
+  return h; }
 )";
-    // The light on bark, for the relief within reach and for the models beyond it (kModelFs). q: metres round the stem and along it; coarse: how much larger than it is a pixel counts;
-    // open: how much sky; lamp: of a street; a: the number of the tree.
-    static constexpr const char* kRindLit=R"(
-vec3 barkLit(int kind,vec3 q,float R,float coarse,vec3 G,vec3 up,float open,float lamp,float a,out vec3 N,out vec3 alb,out float ao){
-  float away=length(vP), far=smoothstep(8.,40.,away), px=length(vec2(length(dFdx(vP)),length(dFdy(vP))))*.75*coarse; vec3 V=vP/-away; vec4 k; float h=bark(kind,q,R,px,k)*min(1.,R*9.); N=raised(G,h*.001);
-  float mu=dot(up,w_sun.xyz), nl=dot(N,w_sun.xyz), sh=nl>0.?sunShade(toScene(vP),toScene(G)/w_turn[0].w)*mix(1.,smoothstep(.15,.75,k.w+nl*.4),.7):0.;      // the side away from the sun asks no shadow map
-  ao=(.2+.8*clamp(open,0.,1.))*mix(1.,k.w,.85);
-  float dust=smoothstep(.1,.8,dot(N,up))*.55+.22*smoothstep(.55,.2,k.w); alb=white(mix(rindSkin(kind,k,q,R,vTint),vec3(.30,.215,.14),clamp(dust,0.,.6)*(kind==4?.4:.8)),N,up,.7);
-  float rough=kind==6?.42:.86; vec3 L=alb*(vSun*max(nl,0.)*sh*mix(mix(.55,1.,ao),mix(.3,1.,smoothstep(.4,.8,open)),far)+skyOn(N,up,ao)+bounce(mu,ao)*1.3+vec3(1.,.62,.32)*lamp*.5*(.62-.38*dot(N,up))*mix(.35,1.,ao))+vSun*sh*shine(N,V,rough)*ao+mirrored(N,V,up,rough)*ao*.5;
-  // Threads of light in the cracks, most of them near the root. What is lit so lights the leaves around.
-  float dark=1.8*lifeDark(mu); if(dark>0.){ float low=exp(-max(q.z,0.)*.35), veins=mix(.12,smoothstep(.12,.55,1.-k.w),g_keep)*smoothstep(.42,.62,fuzz(q*vec3(3.,3.,1.1)+11.,33));
-    L+=dark*mix(lifeTone(.80+.2*fuzz(q*9.,31))*veins*(.22+1.5*low)+alb*lifeTone(.4)*.7,lifeOf(a)*(lifeTone(.80+.2*fract(a*5.3))*veins*(.25+1.9*low)+alb*lifeTone(.12+.55*fract(a*23.7))*.9),far); }
-  return L; }
-)";
-private:
     static constexpr const char* kRindVs=R"(
 layout(location=0) in vec2 a_at; uniform highp sampler2D tex4;
 out vec3 vP; out vec3 vN; out vec3 vUp; out vec3 vTint; out vec4 vU; out vec2 vAo;
@@ -475,9 +430,9 @@ void main(){
   // A round stem, not a prism: each corner's own plane pulls the point out.
   vec3 q=P.xyz; q+=(N0.xyz*dot(P0.xyz-q,N0.xyz)*k.x+N1.xyz*dot(P1.xyz-q,N1.xyz)*k.y+N2.xyz*dot(P2.xyz-q,N2.xyz)*k.z)*.75;
   vec3 up=normalize(F.xyz+w_eye.xyz), x, z; axes(up,F.w,x,z); float d=length(q), in_=smoothstep(0.,.35,1.-d/d_form.w); vec4 look; vec3 c=vec3(normalize(U.xy+1e-6)*R,U.z);
-  float h=bark(int(d_form.y),c,R,.004,look); q+=N*(h*.001*min(1.,R*9.)*in_);
+  float h=rind(int(d_form.y),c,R,.004,look); q+=N*(h*.001*min(1.,R*9.)*in_);
   float T=w_turn[2].w, gust=(sin(T*.9+dot(F.xyz+w_eye.xyz,x)*.05)*.6+sin(T*.37+F.w*9.)*.5)*.5; q+=x*gust*M.x*.014*P.w*P.w;
-  vP=q; vN=N; vUp=up; vU=vec4(U.xy,U.z,R); vTint=toned(M.y,d_form.z); vAo=vec2(U.w,M.z*lamps(up,max(dot(vP-F.xyz,up),0.))); { vec3 b=F.xyz; LIGHT(vP,up); } vec3 s=toScene(vP); gl_Position=w_clip*vec4(place(s),1.); }
+  vP=q; vN=N; vUp=up; vU=vec4(U.xy,U.z,R); vTint=toned(M.y,d_form.z); vAo=vec2(U.w,M.z); { vec3 b=F.xyz; LIGHT(vP,up); } vec3 s=toScene(vP); gl_Position=w_clip*vec4(place(s),1.); }
 )";
     // Bark with pictures of its own: their relief stands out as vertices, and where a texel grows larger than a pixel fibres, grains and pores go on inside it,
     // laid in the plane of the picture. Their lattices repeat with the tile, so there is no seam round a trunk.
@@ -514,8 +469,17 @@ void main(){ float d=length(vP); fade(clamp((d_form.w-d)/(d_form.w*.22),0.,.9999
 )";
     static constexpr const char* kRindFs=R"(
 in vec4 vU;
-void main(){ float d=length(vP); fade(clamp((d_form.w-d)/(d_form.w*.22),0.,.9999)); if(d>d_form.w) discard; vec3 G=normalize(vN), N, alb; if(dot(G,normalize(-vP))<-.2) G=-G; float ao;
-  put(barkLit(int(d_form.y+.5),vec3(normalize(vU.xy)*vU.w,vU.z),vU.w,1.,G,normalize(vUp),vAo.x,vAo.y,0.,N,alb,ao)); }
+void main(){ float d=length(vP); fade(clamp((d_form.w-d)/(d_form.w*.22),0.,.9999)); if(d>d_form.w) discard; vec3 V=normalize(-vP), up=normalize(vUp), G=normalize(vN); if(dot(G,V)<-.2) G=-G;
+  float R=vU.w; vec3 q=vec3(normalize(vU.xy)*R,vU.z); float px=length(vec2(length(dFdx(vP)),length(dFdy(vP))))*.75; vec4 k; int kind=int(d_form.y+.5); float small=min(1.,R*9.), h=rind(kind,q,R,px,k)*small; vec3 N=raised(G,h*.001);
+  float mu=dot(up,w_sun.xyz), ao=(.2+.8*clamp(vAo.x,0.,1.))*mix(1.,k.w,.85), nl=dot(N,w_sun.xyz), sh=sunShade(toScene(vP),toScene(G)/w_turn[0].w)*mix(1.,smoothstep(.15,.75,k.w+nl*.4),.7);
+  float b=clamp(k.x,.08,1.); b=mix(.62,b,mix(.6,1.,small)); vec3 alb=young(barked(w_bark.rgb*(.30+2.7*b*b*.62)*vTint),vTint*(.6+.65*b),R);
+  float veins=smoothstep(.12,.55,1.-k.w)*smoothstep(.42,.62,fuzz(q*vec3(3.,3.,1.1)+11.,33)); alb*=kind==2?mix(vec3(.86,.95,1.05),vec3(1.55,.86,.50),clamp(k.y,0.,1.)):kind==5?mix(vec3(1.),k.y>0.?vec3(.78,.86,.62):vec3(1.25,1.22,1.),min(abs(k.y),1.)):kind==4?mix(vec3(1.),vec3(1.18,.90,.68),k.y):mix(vec3(1.),vec3(1.22,.92,.66),clamp(k.y,-.3,1.));
+  if(kind==6) alb=mix(greens()*vTint*vec3(1.75,1.55,1.05)*b*1.6,vec3(.26,.17,.085)*b*1.6,k.y*.7);
+  if(kind==0) alb=mix(alb,vec3(dot(alb,vec3(.33)))*vec3(1.08,1.02,.92),.45);
+  if(kind==7) alb=mix(alb,vec3(dot(alb,vec3(.33)))*vec3(1.08,1.,.93),.5);
+  float hue=fuzz(q*9.,31); vec3 crust=mix(vec3(.30,.33,.27),vec3(.42,.33,.10),smoothstep(.62,.70,hue)); alb=mix(alb,crust*(.55+.8*b),min(k.z,1.)*.8);
+  float dust=smoothstep(.1,.8,dot(N,up))*.55+.22*smoothstep(.55,.2,k.w); alb=mix(alb,vec3(.30,.215,.14),clamp(dust,0.,.6)*(kind==4?.4:.8));
+  float rough=kind==6?.42:.86; put(alb*(vSun*max(nl,0.)*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)*1.3+vec3(1.,.62,.32)*vAo.y*.5*(.62-.38*dot(N,up))*mix(.35,1.,ao))+vSun*sh*shine(N,V,rough)*ao+mirrored(N,V,up,rough)*ao*.5+1.8*lifeDark(mu)*(lifeTone(.80+.2*hue)*veins*(.22+1.5*exp(-max(q.z,0.)*.35))+alb*lifeTone(.4)*.7)); }
 )";
 };
 
