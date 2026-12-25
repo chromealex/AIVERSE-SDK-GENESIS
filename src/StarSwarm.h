@@ -128,20 +128,45 @@ inline Light homeLight(const Sheet& sheet, const Swarm& s, double albedo=.3, dou
 /// The densest swarm that leaves a planet outside it `keep` of its starlight at the same warmth.
 inline double coverFor(const Sheet& sheet, double keep=.7, double albedo=.3) { return std::min(1.,(1-keep)*(1-albedo)/(1-sheet.dark*sheet.turns)); }
 
-/// For a picture. The star as it is seen from outside, and the bands of orbits that the sheets keep to.
-struct Band { double au=0, tilt=0, node=0, wide=0, cover=0, built=1, turnDays=0; };      // tilt, node, wide: radians; wide: half of its width seen from the star; cover: of the ground of the band; built: how much of its round has sheets
-struct Look { double visible=1, heatK=0, heatW=0; std::vector<Band> bands; };       // visible: light of the star that comes through
-inline Look swarmLook(const Sun& sun, const Sheet& sheet, const Swarm& s, std::uint64_t seed) {
-    Look o; o.visible=1-s.cover; o.heatK=s.kelvin; o.heatW=sun.watts*s.cover*(1-sheet.dark*orbitAt(sun,sheet,s.au,s.cover).turns); if (s.m2<=0) return o;
+/// For a picture. The star as it is seen from outside, the bands that the sheets keep to, one shell over another, and the knots where bands are joined.
+/// The first shell lies where the sheets pay best, the next ones farther out: bands at one height would run into each other. A shell k times as far takes k*k of
+/// the sheets for the same share of the light; up to a third of the light it is less than twice in all, no more than what such counts are good for.
+///
+/// framed: their stuff leads a current and is strong (iron, not glass). Then a river of iron runs inside a band faster than its orbit and bears it, and the band
+/// itself stands still. Only such bands may be joined where they cross. Without it every sheet has to fall round the star by itself, each band at a height of its own.
+struct Band { double au=0, tilt=0, node=0, wide=0, cover=0, built=1, turnDays=0, phase=0; };      // tilt, node, wide: radians; wide: half of its width seen from the star; cover: of the ground of the band; built: how much of its round has sheets; phase: where the building began
+struct Knot { double x=0, y=0, z=0, au=0; int a=0, b=0; };      // the way to it from the star; the two bands
+struct Look { double visible=1, heatK=0, heatW=0; std::vector<Band> bands; std::vector<Knot> knots; };       // visible: light of the star that comes through
+/// How far out a sheet lies, against the first, with so much light (as a depth) stopped below it.
+inline double shellAt(double depth) { return 1+3*depth/(1+1.2*depth); }
+inline Look swarmLook(const Sun& sun, const Sheet& sheet, const Swarm& s, std::uint64_t seed, bool framed=false) {
+    Look o; o.visible=1-s.cover; o.heatK=s.kelvin; o.heatW=sun.watts*s.cover*(1-sheet.dark*orbitAt(sun,sheet,s.au,s.cover).turns); if (s.m2<=0) return o; framed=framed && sheet.make==Make::Mirror;
     const auto chance=[&](std::uint64_t k) { std::uint64_t z=seed+k*0x9e3779b97f4a7c15ull; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return double((z^z>>31)>>11)*0x1p-53; };
-    const auto tilted=[](double c) { return dmath::atan2(std::sqrt(std::max(1-c*c,0.)),c); }; const double year=orbitAt(sun,sheet,s.au,s.cover).days;
-    // Mirrors stand in close ranks and fill one ring after another; leaves drift in crowds at any tilt; sails cross like the threads of a web. The light
-    // that n bands stop together is 1-exp(-sum of sin(wide)*cover*built), for a band is over sin(wide) of the ball.
-    const double depth=-dmath::log(std::max(1-s.cover,1e-12)), dense=sheet.make==Make::Mirror ? .9 : sheet.make==Make::Leaf ? .55 : .75; constexpr int most=40; double wide=sheet.make==Make::Mirror ? .03 : sheet.make==Make::Leaf ? .10 : .035;
+    const double year=orbitAt(sun,sheet,s.au,s.cover).days, depth=-dmath::log(std::max(1-s.cover,1e-12)); struct Way { double x, y, z; };
+    // The light that n bands stop together is 1-exp(-sum of sin(wide)*cover*built), for a band is over sin(wide) of the ball. They fill one after another.
+    const double dense=sheet.make==Make::Mirror ? .9 : sheet.make==Make::Leaf ? .55 : .75; constexpr int most=40; double wide=sheet.make==Make::Leaf ? .10 : sheet.make==Make::Sail ? .035 : framed ? .021 : .017;
     if (const double all=most*dense*dmath::sin(wide);depth>all) wide=std::min(depth/all*wide,.45);
-    const double each=dmath::sin(wide)*dense; const int n=std::clamp(sheet.make==Make::Leaf ? int(most*std::sqrt(s.cover)*1.2)+1 : int(std::ceil(depth/each)),std::min(most,int(std::ceil(depth/each-1e-9))),most); double left=depth;
-    for (int i=0;i<n;++i) { Band b; b.tilt=sheet.make==Make::Leaf ? tilted(1-chance(2*std::uint64_t(i)+1)) : sheet.make==Make::Sail && i%2 ? -tilted(1-(i+.5)/most) : tilted(1-(i+.5)/most); b.node=sheet.make==Make::Leaf ? 2*kPi*chance(2*std::uint64_t(i)+2) : i*2.399963229728653; b.wide=wide; b.au=s.au*(1+.004*i); b.turnDays=year*(1+.006*i);
-        if (sheet.make==Make::Leaf) b.cover=std::min(depth/n/dmath::sin(wide),1.); else { b.cover=std::min(std::max(dense,depth/n/dmath::sin(wide)),1.); b.built=std::clamp(left/(dmath::sin(wide)*b.cover),0.,1.); } left-=dmath::sin(wide)*b.cover*b.built; o.bands.push_back(b); }
+    const double sine=dmath::sin(wide), each=sine*dense, full=std::ceil(depth/each-1e-9); const int n=std::clamp(sheet.make==Make::Leaf ? int(most*std::sqrt(s.cover)*1.2)+1 : int(full),std::min(most,std::max(int(full),1)),most); double left=depth;
+    // Six rounds square to the six axes of a ball of twenty faces cross by twos in thirty places: the evenest frame of whole rounds with no three in one place. Every shell of a frame is one, turned its own way.
+    constexpr double g=.8506508083520400, h=.5257311121191336; constexpr Way axes[6]={{0,h,g},{h,g,0},{g,0,h},{0,-h,g},{-h,g,0},{g,0,-h}}; std::vector<Way> across;
+    for (int i=0;i<n;++i) {
+        const auto k=std::uint64_t(i); Way w; double under=depth-left;
+        if (framed) {
+            const std::uint64_t shell=k/6; under=double(shell*6)*each; const auto& q=axes[i%6]; const double a=2*kPi*chance(3*shell+1), b=2*kPi*chance(3*shell+2), c=2*kPi*chance(3*shell+3), ca=dmath::cos(a), sa=dmath::sin(a), cb=dmath::cos(b), sb=dmath::sin(b), cc=dmath::cos(c), sc=dmath::sin(c);
+            const Way u{q.x*ca-q.z*sa,q.y,q.x*sa+q.z*ca}, v{u.x,u.y*cb-u.z*sb,u.y*sb+u.z*cb}; w={v.x*cc-v.y*sc,v.x*sc+v.y*cc,v.z};
+        } else if (sheet.make==Make::Mirror && (seed&1)) { const double lean=.35+1.1*double((k/5*7)%8)/7, turn=2*kPi*(double(k%5)/5+chance(k/5+1)); w={dmath::sin(lean)*dmath::sin(turn),dmath::cos(lean),-dmath::sin(lean)*dmath::cos(turn)}; }       // five to a rose: one lean, a fifth of a round apart
+        else { const bool leaf=sheet.make==Make::Leaf; const double up=leaf ? 1-chance(2*k+1) : 1-((i+.5)*.6180339887498949-int((i+.5)*.6180339887498949)), turn=leaf ? 2*kPi*chance(2*k+2) : i*2.399963229728653, out=std::sqrt(std::max(1-up*up,0.))*(sheet.make==Make::Sail && i%2 ? -1 : 1); w={out*dmath::sin(turn),up,-out*dmath::cos(turn)}; }
+        Band b; b.tilt=dmath::atan2(std::sqrt(w.x*w.x+w.z*w.z),w.y); b.node=dmath::atan2(w.x,-w.z); b.wide=wide; const double out=shellAt(under); b.au=s.au*out; b.turnDays=framed ? 0 : year*out*std::sqrt(out);
+        if (sheet.make==Make::Leaf) b.cover=std::min(depth/n/sine,1.); else { b.cover=std::min(std::max(dense,depth/n/sine),1.); b.built=std::clamp(left/(sine*b.cover),0.,1.); } left-=sine*b.cover*b.built; across.push_back(w); o.bands.push_back(b);
+    }
+    if (!framed) return o;
+    const auto round=[&](const Band& b, const Way& p) { const double cn=dmath::cos(b.node), sn=dmath::sin(b.node), ct=dmath::cos(b.tilt), st=dmath::sin(b.tilt); return dmath::atan2(-p.x*sn*ct+p.y*st+p.z*cn*ct,p.x*cn+p.z*sn); };      // where on the round of a band a place is
+    const auto meet=[&](int i, int j) { const Way &a=across[std::size_t(i)], &b=across[std::size_t(j)]; Way p{a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x}; const double l=std::sqrt(p.x*p.x+p.y*p.y+p.z*p.z); return Way{p.x/l,p.y/l,p.z/l}; };
+    for (int i=0;i<n;++i) if (const int with=i%6 ? i-1 : i+1;with<n) o.bands[std::size_t(i)].phase=round(o.bands[std::size_t(i)],meet(i,with));      // a band is begun at a knot
+    for (int i=0;i<n;++i) for (int j=i/6*6;j<i;++j) for (int side=-1;side<2;side+=2) {
+        Way p=meet(i,j); p={p.x*side,p.y*side,p.z*side}; bool stands=true; for (const int k:{i,j}) { const Band& b=o.bands[std::size_t(k)]; double at=(round(b,p)-b.phase)/(2*kPi); at-=std::floor(at+1e-9); stands=stands && at<=b.built; }
+        if (stands) o.knots.push_back({p.x,p.y,p.z,o.bands[std::size_t(i)].au,j,i});
+    }
     return o;
 }
 }
