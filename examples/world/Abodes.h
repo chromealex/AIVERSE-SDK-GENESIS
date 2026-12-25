@@ -59,7 +59,10 @@ public:
         const std::string l=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(5)+kShadowGlsl+kLandBlock+kLensGlsl+kGrain+Matter::glsl(kMatter,true)+kLay; if (!lay_.init(dev,"abodes, ground",{l,kMatter+2,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true,false,false,false,true})) { error_=lay_.error(); return false; } return true;
     }
     /// The pictures the walls are made of: names of examples/world/materials; NAME_form.webp and NAME_look.webp of each, opened, go to sheet(). Until then walls are plain.
-    static std::vector<std::string> sheets() { std::vector<std::string> o; for (const auto& s:Matter::kSheets) o.emplace_back(s.name); return o; }
+    static std::vector<std::string> sheets(bool lean=false) { std::vector<std::string> o; for (const auto& s:Matter::kSheets) if (!lean || int(o.size())<Matter::kFew) o.emplace_back(s.name); return o; }
+    std::vector<std::string> wants() const { return sheets(lean_); }
+    /// What its first town is made of and where that comes from, for a page (told() of src/Fabric.h); empty: nobody looked.
+    std::string built() const { if (!land_.known || sites_.empty()) return {}; const auto& t=sites_.front().town; return abode::fabric::told(abode::clad(abode::style(land_,folk_,t.material,t.era),land_,folk_).fabric); }
     bool sheet(gfx::Device& dev, const std::string& name, const std::uint8_t* form, const std::uint8_t* look) { const int i=Matter::sheet(name); if (i<0) return false; matter_.lay(dev,i,form,look); return true; }
     const Matter& matter() const { return matter_; }
     /// The houses as they stand, for who lives there: metres from the middle of the town, x east, y north, z over its middle; out: the way out of the door, radians from the east against the clock.

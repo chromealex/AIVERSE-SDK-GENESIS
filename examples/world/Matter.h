@@ -36,6 +36,8 @@ public:
         if (i>=many_) return; std::vector<std::uint8_t> part; for (int k=0;k<2;++k) { const auto* p=k ? look : form; for (int m=0;m<kMips;++m) { const int s=std::max(kSize>>m,1), row=2*kSize-2*s; part.resize(std::size_t(s*s*4)); for (int y=0;y<s;++y) std::copy_n(p+(std::size_t(row+y)*kSize)*4,s*4,part.begin()+y*s*4); put(dev,k ? look_ : form_,m,i,part.data()); } } here_|=1u<<i;
     }
     static int sheet(const std::string& name) { for (std::size_t i=0;i<kSheets.size();++i) if (name==kSheets[i].name) return int(i); return -1; }
+    /// The sheets this one keeps, in order.
+    int many() const { return many_; }
     bool ready() const { return here_==(1u<<many_)-1; }
     void bind(gfx::Device& dev, int first) const { dev.setTexture(first,form_); dev.setTexture(first+1,look_); }
     void shutdown(gfx::Device& dev) { for (auto* t:{&form_,&look_}) { if (t->valid()) dev.destroyTexture(*t); *t={}; } here_=0; }
