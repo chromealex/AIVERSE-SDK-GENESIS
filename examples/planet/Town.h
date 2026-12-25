@@ -74,6 +74,7 @@ namespace detail { struct Course; }
 struct Sapling { Point at; float a=0, age=.5f; std::uint32_t kind=0; };
 struct Tree { Vec at; float a, age; std::uint32_t kind, part; };
 struct Patch { Area kind=NoArea; std::vector<Ring> rings; bool made=false, bare=false; std::uint8_t look=0; Color paint{}; bool flows=false; };       // flows: a river, a canal or a dock, not a pond; made: by hand (Places.h), in its own colour and stuff; bare: only people walk there, nothing is drawn
+inline constexpr std::uint8_t kPan=40, kPans=8;      // Patch::look of waste where water stands for some weeks a year and is gone the rest: one patch in another, from the trodden silt of the rim to the crust that the water leaves
 inline constexpr std::uint8_t kBrine=1;      // Patch::look of a salt pond: `paint` is the colour of its water
 /// Sea water goes from pond to pond and grows thicker: grey green at first, then milky, pink with the microbes of brine, and in the end a white crust with little over it.
 inline Color brineOf(std::uint32_t h) { static constexpr Color kinds[8]={{104,116,104},{116,122,106},{146,142,124},{158,150,130},{152,140,124},{164,138,126},{176,152,140},{204,194,182}}; h^=h>>15; h*=0x2C1B3C6Du; h^=h>>13; return kinds[h&7]; }
@@ -133,6 +134,7 @@ struct Bytes {
     std::size_t count() { const auto v=u(); if (v>std::uint64_t(end-p)) { bad=true; return 0; } return std::size_t(v); }
 };
 inline float area2(const Ring& r) { double s=0; for (std::size_t i=0,j=r.size()-1;i<r.size();j=i++) s+=double(r[j].x)*r[i].y-double(r[i].x)*r[j].y; return float(s); }
+inline double around(const Ring& r) { double s=0; for (std::size_t i=0,j=r.size()-1;i<r.size();j=i++) s+=std::hypot(double(r[i].x)-r[j].x,double(r[i].y)-r[j].y); return s; }
 inline void measure(House_& h, double unit) {
     double a=0; for (std::size_t i=0;i<h.rings.size();++i) { const double s=std::fabs(double(area2(h.rings[i])))*.5*unit*unit; a+=i ? -s : s; }
     h.area=float(std::max(a,0.0));
@@ -750,6 +752,23 @@ public:
     double wave(double x, double y, double metres, std::uint32_t seed) const {
         const double w=std::max(1.,std::round(c_.metres/metres)), u=(c_.x+x/kUnit)*w, v=(c_.y+y/kUnit)*w; const double i=std::floor(u), j=std::floor(v); double a=u-i, b=v-j; a=a*a*(3-2*a); b=b*b*(3-2*b);
         const auto h=[&](int p, int q) { return double(chance(std::uint32_t(std::int64_t(i)+p)*73856093u^std::uint32_t(std::int64_t(j)+q)*19349663u^seed)); }; return ((h(0,0)*(1-a)+h(1,0)*a)*(1-b)+(h(0,1)*(1-a)+h(1,1)*a)*b)*2-1; }
+    /// A whole outline drawn in by so many metres, more here and less there, its corners rounder; an island grows.
+    Ring within(const Ring& r, double in, bool island) const {
+        Ring o; const std::size_t n=r.size(); const double turn=(detail::area2(r)>0 ? 1 : -1)*(island ? -1. : 1.);
+        for (std::size_t i=0;i<n;++i) { const Point a=r[(i+n-1)%n], p=r[i], b=r[(i+1)%n]; const double dx=b.x-a.x, dy=b.y-a.y, l=std::max(std::hypot(dx,dy),1e-9), off=in*(1+.7*wave(p.x,p.y,19,95)+.45*wave(p.x,p.y,6,96))/unit_, soft=l*unit_<12 ? .25 : 0;
+            o.push_back({std::int32_t(std::lround(p.x+(a.x+b.x-2.*p.x)*soft-dy/l*turn*off)),std::int32_t(std::lround(p.y+(a.y+b.y-2.*p.y)*soft+dx/l*turn*off))}); }
+        return o;
+    }
+    /// The outline of a lake or a pond that nobody has dug: the map draws one with a point every ten or twenty metres. The corners are cut and the banks wind, by `much` of three metres. The whole
+    /// line, before a cell cuts it, so that its two halves meet; far outside the cell it stays as it was.
+    Ring worn(const Ring& r, double much) const {
+        std::vector<std::array<double,2>> p; for (const auto& q:r) p.push_back({double(q.x),double(q.y)}); const double all=detail::around(r)*unit_, step=std::max(1.2,all/1500)/unit_, margin=60/unit_, turn=detail::area2(r)>0 ? 1 : -1;
+        const auto near=[&](const std::array<double,2>& a) { return a[0]>-margin && a[1]>-margin && a[0]<kUnit+margin && a[1]<kUnit+margin; };
+        for (int k=0;k<3;++k) { std::vector<std::array<double,2>> s; const std::size_t n=p.size(); for (std::size_t i=0;i<n;++i) { const auto &a=p[(i+n-1)%n], &b=p[i], &d=p[(i+1)%n]; for (const auto* e:{&a,&d}) { const double l=std::max(std::hypot((*e)[0]-b[0],(*e)[1]-b[1]),1e-9), t=std::min(.25,12/unit_/l); s.push_back({b[0]+((*e)[0]-b[0])*t,b[1]+((*e)[1]-b[1])*t}); } } p=std::move(s); }
+        Ring t; const std::size_t n=p.size(); for (std::size_t i=0;i<n;++i) { const auto &a=p[i], &b=p[(i+1)%n]; const double dx=b[0]-a[0], dy=b[1]-a[1], l=std::hypot(dx,dy); if (l<1e-6) continue; const bool here=near(a) || near(b); const int m=here ? std::max(1,int(l/step)) : 1;
+            for (int k=0;k<m;++k) { const double u=double(k)/m, x=a[0]+dx*u, y=a[1]+dy*u, off=here ? (wave(x,y,31,91)*1.9+wave(x,y,11,92)*.9+wave(x,y,4.1,93)*.45+wave(x,y,1.7,94)*.18)*much/unit_ : 0; t.push_back({std::int32_t(std::lround(x+dy/l*turn*off)),std::int32_t(std::lround(y-dx/l*turn*off))}); } }
+        return t;
+    }
     std::vector<Ring> grown(const std::vector<Ring>& rings, double out, std::uint32_t seed) const {
         std::vector<Ring> o; if (rings.empty()) return o; const double turn=detail::area2(rings[0])>0 ? 1 : -1; double all=0; for (const auto& r:rings) for (std::size_t i=0;i<r.size();++i) all+=std::hypot(r[(i+1)%r.size()].x-r[i].x,r[(i+1)%r.size()].y-r[i].y)*unit_; const double step=std::max(3.,all/1600)/unit_;
         for (const auto& r:rings) {
@@ -817,6 +836,7 @@ inline Flat flat(const Cell& c) {
     const Beaches beaches(c);
     for (const auto& a:c.patches) {
         if (a.kind==Water || a.kind==Ruins || a.made) continue;
+        if (a.look>=kPan && a.look<kPan+kPans) { fill(a.rings,a.paint,122+a.look-kPan); continue; }
         if (a.kind==Sand && c.z>=14) { fill(beaches.grown(a.rings,2.6,71),Color{132,128,88},120); fill(beaches.grown(a.rings,.9,72),Color{158,143,108},120); fill(beaches.grown(a.rings,-1,73),sand,120); continue; }     // thin grass, then sand
         const Color k=a.kind==Lawn ? lawn : a.kind==Wood_ ? wood : a.kind==Pitch ? Color{72,90,56} : a.kind==Playground ? Color{128,88,64} : a.kind==Plaza ? pave : a.kind==Parking ? gray(86,1) : a.kind==Railway ? gray(98,7) : a.kind==Sand ? sand : earth;
         fill(a.rings,k,a.kind<=Pitch ? 80 : a.kind==Plaza ? (stones ? 50 : 40) : a.kind==Parking ? 0 : 120);
