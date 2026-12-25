@@ -7,10 +7,11 @@
 // How many animals swim together is a choice for the picture, not a count.
 #include "Bestiary.h"
 #include "SeaCreature.h"
+#include "Swimming.h"
 
 namespace aiverse::genesis::waters {
-enum class Go { roam, school, cruise, drift, walk, sit };       // as Swims of examples/world/SeaKinds.h, and what is seated on the bed
-struct Dweller { std::string name, line; bool film=false; Shape shape; Go go=Go::roam; double speed=.3; int count=1; double deep[2]{1,100}, off[2]{.5,9e3}; std::vector<bestiary::Box> lands; int realm=-1; };      // metres down, metres over the bed
+enum class Go { roam, school, cruise, drift, walk, sit, glide };       // as Swims of examples/world/SeaKinds.h; sit: is seated on the bed; glide: sinks and rises on its wings
+struct Dweller { std::string name, line; bool film=false; Shape shape; Go go=Go::roam; double speed=.3; int count=1; double deep[2]{1,100}, off[2]{.5,9e3}; std::vector<bestiary::Box> lands; int realm=-1; double beat=0; };      // metres down, metres over the bed; beat: strokes in a second where Swimming.h gives them
 
 /// 0: one body twice, 1: nothing in common.
 inline double unlike(const Shape& a, const Shape& b) {
@@ -85,6 +86,33 @@ inline std::vector<Dweller> dwellers(const bestiary::Input& in) {
             else { auto& s=kind({{"Иглобрюх","Шароплав"},"Круглое тело в иглах трудно проглотить, поэтому он никуда не спешит.",Form::puffer,d.in(.14,.8),d.in(.52,.78),d.in(.46,.72),Go::roam,.14,1+int(d()*4),1,90,.3,6}); s.arms=8+int(d()*11); s.dorsal=d.in(.5,1.5); s.fork=0; s.eye=.12; dress(s,.13,1.4); }
             auto& k=all.back(); const auto& q=parts[r]; k.realm=int(r); const double over=(q.north-q.south)*.12, side=(q.east-q.west)*.12; k.lands={{std::max(-90.,q.south-over*d.in(.3,1.6)),std::min(90.,q.north+over*d.in(.3,1.6)),q.west-side*d.in(.3,1.6),q.east+side*d.in(.3,1.6)}};
             double near=1; for (std::size_t i=0;i+1<all.size();++i) near=std::min(near,unlike(all[i].shape,k.shape)); if (near>=.10) break; all.pop_back(); } } }
+    // Lives that a tail or a bell serves badly. Six of them, each at a place in the water; Swimming.h says by what it moves there. They have dice of their own, so nobody above changes.
+    if (in.cast.empty()) {
+        detail::Dice r{in.seed^0x5717ull}; const auto parts=bestiary::realms(in,true); const double age=bestiary::ripe(in); using Food=swimming::Food; using Way=swimming::Way;
+        const swimming::Water water{double(e.gravity_mg)*.00981,t,double(bodyplan::surfaceWind(e,bodyplan::factors(e).density))/1000};
+        struct Place { Food food; double small, large, high, low, room, over, under; };      // lengths; depths; water to move up and down in; metres over the bed from and to
+        static constexpr Place places[]{{Food::hunt,.35,6,3,220,40,2,9e3},{Food::graze,.2,1.4,1,60,2.5,.4,7},{Food::sift,.07,8,4,500,60,2,9e3},{Food::scavenge,.85,5,60,900,350,6,9e3},{Food::scavenge,.4,2.6,3,4000,2,0,0},{Food::mire,.5,3.2,8,3000,1,.25,2}};
+        const auto dweller=[&](const Place& q) -> bool {
+            swimming::Life l; l.food=q.food; l.length=q.small*std::pow(q.large/q.small,r())*big; l.depth=q.high+(q.low-q.high)*.35*r(); l.room=q.room; const auto ways=swimming::ways(l,water); if (ways.empty()) return false;
+            const bool other=r()<.5; const Way way=ways.size()>1 && other && swimming::worth(ways[1],l,water)>.6*swimming::worth(ways[0],l,water) ? ways[1] : ways[0]; const auto p=swimming::pace(way,l,water);
+            all.emplace_back(); auto& k=all.back(); auto& s=k.shape; s.form=Form(int(Form::wings)+int(way)); s.seed=in.seed^(0xc2b2ae3d27d4eb4full*all.size()); s.length=l.length; k.speed=p.speed; k.beat=p.beat; k.deep[0]=q.high; k.deep[1]=q.low; k.off[0]=q.over; k.off[1]=q.under; if (way==Way::strider) k.off[0]=k.off[1]=0; if (q.under<=0 && way!=Way::strider) { k.off[0]=.4; k.off[1]=4; } k.go=Go::cruise;
+            const auto call=[&](const char* a, const char* b, const char* line) { k.name=r()<.5 ? a : b; k.line=line; }; const double h=kin+r.in(-.9,.9), dim=mix(1,.55,red);
+            const auto coat=[&](double light, double rich) { s.back=tone(h+r.in(1.6,2.6),rich*.7,light*dim); s.belly=tone(h+r.in(-.3,.3),.35,std::min(.62,light*5+.18)); const bool pale=r()<.35; s.mark=tone(h+r.in(2,4),rich*.6,light*dim*(pale ? 3.2 : .30)); s.accent=tone(h+r.in(-.6,.9),rich*1.35,r.in(.16,.34)); s.coat=Coat(int(r()*5)); };
+            switch (way) {
+                case Way::wings: call("Четырёхкрыл","Веслокрыл","Летит под водой на четырёх ластах. Задняя пара ловит вихри передней, поэтому сил уходит меньше."); s.deep=r.in(.20,.28); s.wide=r.in(.26,.36); s.dorsal=1; s.eye=.07; k.count=1+int(r()*3); coat(.07,1); break;
+                case Way::ribbon: call("Волнопёр","Каймовник","Тело неподвижно, а по плавникам вдоль боков бежит волна. Может замереть на месте и плыть хвостом вперёд."); s.deep=r.in(.17,.28); s.wide=r.in(.24,.36); s.dorsal=r.in(.2,1); s.arms=r()<.5 ? 0 : 6+2*int(r()*2); s.eye=.15; k.count=2+int(r()*5); k.go=Go::roam; coat(.13,1.6); break;
+                case Way::screw: call("Живой винт","Буравчик","Скручен штопором и ввинчивается в густой ил. Оси у него нет: по телу бежит изгиб, поэтому сосуды не перекручиваются."); s.deep=s.wide=r.in(.050,.075); s.dorsal=r.in(.4,1.2); s.eye=.16; k.count=1+int(r()*3); k.go=Go::roam; coat(.12,1.4); break;
+                case Way::chain: call("Живой поезд","Насосная цепь","Колония прозрачных насосов. Пока одни набирают воду, другие её выталкивают, и цепочка идёт ровно, заодно процеживая корм."); s.arms=6+int(r()*7); s.wide=r.in(.60,.85)/s.arms; s.deep=s.wide; s.gloss=.8; k.count=1+int(r()*3); coat(.22,1.5); s.organs=r()<.5; break;
+                case Way::strider: call("Донный прыгун","Ходулоног","Отталкивается от дна длинными ногами и парит до следующего толчка. В воде он почти ничего не весит."); s.deep=r.in(.17,.25); s.wide=r.in(.20,.30); s.arms=2+int(r()*2); s.gloss=.6; k.count=2+int(r()*4); k.go=Go::walk; coat(.11,1.2); break;
+                case Way::glider: call("Глубинный планёр","Пузырекрыл","Не машет ничем. Сжимает пузырь и планирует вниз, раздувает и планирует вверх, поэтому почти не тратит сил."); s.deep=r.in(.14,.20); s.wide=r.in(.15,.21); s.dorsal=r.in(0,1); s.eye=.10; k.count=1+int(r()*3); k.go=Go::glide; coat(.06,.8); break;
+                case Way::comb: call("Радужный гребневик","Реснитчатка","Гребёт восемью рядами крошечных пластинок. Свет дробится на них и бежит радугой, сам он при этом не светится."); s.wide=r.in(.50,.68); s.deep=s.wide*r.in(.8,1); s.gloss=.8; k.count=5+int(r()*8); k.go=Go::roam; coat(.24,1.2); break; }
+            if (q.high>=60 && way!=Way::chain) s.organs=r()<.5 ? 5 : 0;
+            return true; };
+        for (const auto& q:places) if (dweller(q)) for (const auto& at:parts) if (r()<.5) { const double over=(at.north-at.south)*.1, side=(at.east-at.west)*.1; all.back().lands.push_back({std::max(-90.,at.south-over),std::min(90.,at.north+over),at.west-side,at.east+side}); }
+        for (std::size_t i=0;i<parts.size();++i) for (const auto& q:places) for (int again=0;r()<.55*age && again<4;++again) {
+            if (!dweller(q)) break; auto& k=all.back(); const auto& at=parts[i]; k.realm=int(i); const double over=(at.north-at.south)*.12, side=(at.east-at.west)*.12; k.lands={{std::max(-90.,at.south-over*r.in(.3,1.6)),std::min(90.,at.north+over*r.in(.3,1.6)),at.west-side*r.in(.3,1.6),at.east+side*r.in(.3,1.6)}};
+            double near=1; for (std::size_t j=0;j+1<all.size();++j) near=std::min(near,unlike(all[j].shape,k.shape)); if (near>=.12) break; all.pop_back(); }
+    }
     for (auto& k:all) if (k.deep[0]>=180) k.shape.accent=mix(k.shape.accent,creature::V{.10,.45,.60},.6);       // blue light goes farthest in water
     return all;
 }
