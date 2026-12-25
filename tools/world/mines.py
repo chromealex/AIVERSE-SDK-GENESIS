@@ -6,7 +6,6 @@ Run it after tools/world/spaceports.py and when src/Skymetal.h, src/Choice.h or 
 counted from the first start of the people on the page, for the calendar of src/Choice.h is another one.
 """
 import json
-import re
 import subprocess
 import sys
 
@@ -27,8 +26,9 @@ def main(exe, check):
         if port.get("mine") == new:
             continue
         wrong += 1
-        at = text.index('"spaceport":{', text.index(f'"id":"{p["id"]}",')) + len('"spaceport":{')
-        text = text[:at] + '"mine":' + json.dumps(new, separators=(",", ":")) + "," + re.sub(r'^"mine":\{[^{}]*\},', "", text[at:])
+        at = text.index('"spaceport":{', text.index(f'"id":"{p["id"]}",')) + len('"spaceport":')
+        was, end = json.JSONDecoder().raw_decode(text, at)
+        text = text[:at] + json.dumps({"mine": new, **{k: v for k, v in was.items() if k != "mine"}}, separators=(",", ":")) + text[end:]
     json.loads(text)
     if check:
         return wrong
