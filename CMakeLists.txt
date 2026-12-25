@@ -377,6 +377,8 @@ foreach(mode IN ITEMS 0 1)
     # Places of the Earth with a ground of their own: ruins (examples/planet/Patches.h).
     add_executable(planet_patches tests/PlanetPatches.cpp)
     add_test(NAME planet_patches COMMAND planet_patches)
+    add_executable(planet_stoneworks tests/PlanetStoneworks.cpp)
+    add_test(NAME planet_stoneworks COMMAND planet_stoneworks)
     # Rocky planets of the catalogue made on the page from their numbers (examples/planet/Imagine.h, examples/world/worlds.json).
     add_executable(planet_imagine tests/PlanetImagine.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_imagine PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -515,7 +517,7 @@ foreach(mode IN ITEMS 0 1)
     # MSVC takes gigabytes for each of these: one at a time, and only what is marked inline goes into its caller.
     if(MSVC)
         set_property(GLOBAL APPEND PROPERTY JOB_POOLS genesis_heavy=1)
-        foreach(heavy planet_open planet_patches planet_vistas planet_courses sea_volcanoes)
+        foreach(heavy planet_open planet_patches planet_stoneworks planet_vistas planet_courses sea_volcanoes)
             set_property(TARGET ${heavy} PROPERTY JOB_POOL_COMPILE genesis_heavy)
             target_compile_options(${heavy} PRIVATE /Ob1)
         endforeach()

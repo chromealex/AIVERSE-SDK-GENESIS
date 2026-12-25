@@ -3,6 +3,7 @@
 #include "../examples/planet/EarthPatches.h"
 #include "../examples/planet/Stoneworks.h"
 #include <cstdio>
+#include <functional>
 #include <map>
 #include <set>
 
@@ -45,6 +46,11 @@ int main() {
     // Two bays that meet have the same corners: along the rebuilt wall every end of a side is met by another one.
     { const auto r=[&] { int best=0; for (int i=0;i<st::kChains;++i) if (st::chain(i).kept && st::chain(i).count>st::chain(best).count) best=i; for (int i=0;i<st::kChains;++i) if (st::chain(i).kept) best=i; return best; }(); const auto c=st::chain(r); const auto s=st::stand(c,20.4); const auto q=read(land,tileOf(st::over(st::kAreas[c.area],s.x,s.y),st::kFine)); std::map<std::array<long,3>,int> met; int alone=0, all=0;
         for (std::uint32_t i=0;i<q.points.size();++i) if (q.points[i].stuff==st::Courses) { const auto& p=q.points[i].at; ++met[{std::lround(p[0]*50),std::lround(p[1]*50),std::lround(p[2]*50)}]; } for (const auto& [k,n]:met) { ++all; alone+=n<2; } check(all>20 && alone<all/3,"bays that do not meet",alone); }
+    // What a view costs: every tile the rule of world/Stoneworks.h draws round an eye, all round and not only in the picture.
+    { struct Eye { const char* name; int area; double x, y, up; }; for (const Eye e:{Eye{"foot of the Great Pyramid",0,328,470,62},Eye{"before the Sphinx",0,740,-90,27},Eye{"over Giza",0,200,-900,700},Eye{"on the wall at Mutianyu",2,-453,49,640},Eye{"over Mutianyu",2,-453,-250,900}}) for (const double k:{1.55,.95}) {
+        const auto& a=st::kAreas[e.area]; const Vec eye=st::over(a,e.x,e.y)*(R+e.up); std::size_t triangles=0, bytes=0, tiles=0; const std::function<void(const Tile&)> go=[&](const Tile& t) { if (e.area && !std::binary_search(held[e.area].begin(),held[e.area].end(),st::code(t))) return; const double side=t.side(R), way=std::max(length(normalize(t.at(.5,.5))*(R+e.up*.7)-eye)-side*.75,0.); if (e.area && way>15000) return;
+            if (t.level<st::kFine && way<side*k) { for (int q=0;q<4;++q) go({t.face,t.level+1,t.x*2+(q&1),t.y*2+(q>>1)}); return; } const auto r=read(land,t); if (r.index.empty()) return; ++tiles; triangles+=r.index.size()/3; bytes+=r.points.size()*sizeof(st::Point)+r.index.size()*4; };
+        const auto m=st::tileAt(direction(a.lat,a.lon),st::kCoarse); const int n=int(a.reach/900)+2; for (int y=-n;y<=n;++y) for (int x=-n;x<=n;++x) go({m.face,m.level,m.x+x,m.y+y}); std::printf("%s, %s: %zu tiles, %zu thousand triangles, %.1f MB\n",e.name,k>1 ? "computer" : "phone",tiles,triangles/1000,bytes/1048576.); check(bytes<(k>1 ? 64e6 : 34e6),"a view too heavy",bytes/1e6); } }
     // Trees keep off the wall.
     { const auto c=st::chain(6); const auto s=st::stand(c,40); const auto t=tileOf(st::over(st::kAreas[c.area],s.x,s.y),16); constexpr int n=32; std::vector<double> h((n+3)*(n+3)); std::vector<Cover> v(h.size()); land.fill(t,n,h.data(),v.data()); int bare=0, wood=0; for (const auto& o:v) { bare+=o.trees==0; wood+=o.trees==200; } check(bare>20 && wood>200,"trees on the wall",bare); }
     std::printf(failures ? "%d failures\n" : "ok\n",failures); return failures!=0;

@@ -90,7 +90,7 @@ class GizaPatch final : public Patch {
 public:
     GizaPatch() : Patch(kAreas[0].lat,kAreas[0].lon,1180) {}
     double lay(double x, double y, double step, double h, Cover* c) const override {
-        const auto* g=table::kGizaNet; const double in=std::min({x-g[0],g[0]+(g[3]-1)*g[2]-x,y-g[1],g[1]+(g[4]-1)*g[2]-y}); const double w=ramp(0,1,(in-20+75*cloud(x,y,160,11)+30*cloud(x,y,37,12))/230); if (w<=0 || in<=0) return h;
+        const auto* g=table::kGizaNet; const double in=std::min({x-g[0],g[0]+(g[3]-1)*g[2]-x,y-g[1],g[1]+(g[4]-1)*g[2]-y}); const double w=ramp(0,1,(in-10+45*cloud(x,y,160,11)+20*cloud(x,y,37,12))/130); if (w<=0 || in<=0) return h;
         double land=gizaLand(x,y), foot=1e9; bool deep=false; const Pyramid* own=nullptr;
         for (const auto& p:kPyramids) if (const double d=apart(p,x,y); d<foot) foot=d, own=&p;
         // Wind has laid sand against the walls, more of it in the lee; under the pyramid itself the ground stays below its stones.
@@ -153,7 +153,7 @@ public:
         const auto ch=chain(n.chain); const auto s=stand(ch,n.t); const double wide=topWide(ch)/2+.6, off=n.away-wide;
         // The saddle under the wall, then the slope as it was; earth has gathered at the foot, unevenly.
         const double bank=off>-1 && step<8 ? (.45+.45*cloud(x,y,9,31)+.18*cloud(x,y,2.3,32))*ramp(3.6,-.2,off) : 0, w=ramp(24,wide+1.2,n.away);
-        if (c) { const double bare=ramp(5.5,1.5,off+1.8*cloud(x,y,7,33)); c->trees=std::uint8_t(c->trees*ramp(10,21,off+4*cloud(x,y,13,34))); lie(*c,{.soil=.42,.rock=.10,.grass=.48},bare*.75); }
+        if (c) { const double bare=ramp(16,3,off+4*cloud(x,y,9,33)); c->trees=std::uint8_t(c->trees*ramp(10,21,off+4*cloud(x,y,13,34))); lie(*c,{.soil=.17+.20*std::max(0.,cloud(x,y,5,35)),.rock=.06,.grass=.77},bare*.7); }
         return h+(s.ground-(off<-1 ? 1.2 : 0)-h)*w+bank;
     }
 private:
@@ -309,12 +309,12 @@ inline double sphinx(P3 p, bool fine) {
     d+=worn; if (z<11) return d;
     // The neck, thinner than it was; the cloth of a king over the head; the face.
     double h=join(brick(q,{45.6,0,13},{2.6,2.55,2.6},1.6)+.12*cloud(p.x*2,z*4+p.y,2.4,63),ball(q,{46.6,0,17.1},{3.0,2.45,3.3}),.8);
-    const double flare=std::clamp((18.9-z)/4.6,0.,1.); double cloth=brick(q,{45.0,0,16.6},{1.75,1.95+1.55*flare,2.6},.7); cloth=join(cloth,ball(q,{45.2,0,18.2},{3.1,2.65,2.25}),.6); if (fine) cloth+=.035*std::sin(z*13)*ease(1.6,2.2,q.y); cloth=join(cloth,brick(q,{47.4,2.75,14.4},{.8,.5,1.5},.35),.3);
-    h=join(h,cloth,.25); h=join(h,brick(q,{47.9,0,19.15},{1.05,2.25,.22},.2),.25);      // the band over the brow
+    const double flare=std::clamp((18.9-z)/4.4,0.,1.); double cloth=brick(q,{45.4,0,16.4},{1.75,2.05+1.65*flare,2.6},.6); cloth=join(cloth,ball(q,{45.2,0,18.2},{3.1,2.65,2.25}),.6); if (fine) cloth+=.045*std::sin(z*11)*ease(1.6,2.2,q.y); cloth=join(cloth,brick(q,{47.2,2.72,14.5},{.7,.55,1.45},.4),.5);
+    h=join(h,cloth,.25); h=join(h,ball(q,{46.75,0,18.62},{2.85,2.42,.30}),.22);      // the band over the brow
     double face=join(ball(q,{47.7,0,16.8},{2.35,2.0,2.75}),ball(q,{48.35,0,15.0},{1.55,1.35,1.05}),.7); face=join(face,ball(q,{48.75,1.05,16.45},{.95,.75,.7}),.5);
-    face=join(face,brick(q,{49.45,.92,18.02},{.42,.68,.13},.12),.28); face=carve(face,ball(q,{50.15,.88,17.45},{.55,.60,.36}),.18); face=join(face,ball(q,{49.42,.88,17.43},{.42,.47,.25}),.06); if (fine) { face=join(face,brick(q,{49.80,.88,17.68},{.12,.50,.045},.04),.07); face=join(face,brick(q,{49.80,.88,17.20},{.10,.46,.035},.03),.07); }
+    face=join(face,ball(q,{49.12,.92,18.00},{.55,.80,.17}),.30); face=carve(face,ball(q,{50.15,.88,17.45},{.55,.60,.36}),.18); face=join(face,ball(q,{49.22,.86,17.42},{.42,.46,.24}),.05); if (fine) { face=join(face,ball(q,{49.32,.87,17.66},{.40,.56,.075}),.09); face=join(face,ball(q,{49.30,.87,17.20},{.37,.50,.060}),.09); }
     face=join(face,ball(q,{49.55,0,16.75},{.52,.42,.75}),.25); face=carve(face,brick(q,{50.35,0,16.55},{.40,.62,.62},.15),.12);      // the nose has been struck off
-    face=join(face,ball(q,{49.72,0,15.78},{.34,1.02,.16}),.12); face=join(face,ball(q,{49.66,0,15.45},{.36,.92,.17}),.12); face=carve(face,brick(q,{50.05,0,15.62},{.20,.98,.028},.02),.06); h=join(h,face,.18);
+    const double lip=15.66-.10*q.y*q.y; face=join(face,ball(q,{49.72,0,lip+.15},{.30,.74,.13}),.16); face=join(face,ball(q,{49.67,0,lip-.15},{.31,.62,.14}),.16); if (fine) face=carve(face,brick(q,{50.02,0,lip},{.16,.70,.018},.015),.07); face=join(face,ball(q,{49.15,0,14.75},{.75,.62,.50}),.35); h=join(h,face,.18);
     double ear=ball(q,{47.55,2.28,17.1},{.42,.36,.88}); ear=carve(ear,ball(q,{47.72,2.62,17.15},{.22,.20,.58}),.1); h=join(h,ear,.1); h+=.05*cloud(p.x*2+p.y*3,z*3,2.2,64)+(fine ? .012*cloud(p.x*2+p.y*3,z*9,1,65) : 0);
     return join(d,h,.9);
 }
@@ -334,7 +334,7 @@ template<class F, class Put> void netted(const F& f, P3 lo, P3 hi, double s, con
         if (a!=(v[id(i,j,k+1)]<0)) sheet(own[id(i-1,j-1,k)],own[id(i,j-1,k)],own[id(i,j,k)],own[id(i-1,j,k)]); }
 }
 inline void sphinxBody(Masonry& m, const Own& own, int detail) {
-    if (!own(kSphinxX+37,kSphinxY)) return; static constexpr double body[6]{.24,.42,.7,1.1,1.8,3}, head[6]{.075,.14,.3,.7,1.8,3}; const bool fine=detail<2; m.ground=kSphinxFloor; m.wear=.5; m.tone=.5; m.sky=1; constexpr double neck=13.2;
+    if (!own(kSphinxX+37,kSphinxY)) return; static constexpr double body[6]{.28,.42,.7,1.1,1.8,3}, head[6]{.092,.14,.3,.7,1.8,3}; const bool fine=detail<2; m.ground=kSphinxFloor; m.wear=.5; m.tone=.5; m.sky=1; constexpr double neck=13.2;
     for (int part=0;part<2;++part) { if (part && detail>3) break; const double s=part ? head[detail] : body[detail]; const bool split=detail<=3; const auto f=[&](P3 p) { return sphinx(p,fine); };
         // The head has finer cubes; both nets go a little past the cut.
         const auto g=[&](P3 p) { return f(p); }; const auto put=[&](P3 p) { const double e=std::max(s*.35,.03); const double h=f(p); P3 n{f(p+P3{e,0,0})-h,f(p+P3{0,e,0})-h,f(p+P3{0,0,e})-h}; n=n*(1/std::max(std::sqrt(dotted(n,n)),1e-9));

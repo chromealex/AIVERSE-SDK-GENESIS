@@ -38,6 +38,7 @@ Labels:
 | The whole planet from orbit down to the ground: maps from the model and a WebGL viewer | `genesis_globe`, `examples/atlas/orbit.js` | experimental | [globe.md](globe.md) *RU* |
 | Macro materials for close-up views: sand, soil, rock, snow, litter, bark | `examples/atlas/macro.js`, `tools/macro/pack.py` | experimental | [macro-materials.md](macro-materials.md) *RU* |
 | Places of known disasters on the Earth, wrecks on the sea floor to dive to | `examples/places`, `tools/places/wrecks.py` | experimental | [places.md](places.md) *RU* |
+| The pyramids of Giza and the Great Wall, stone by stone on the ground of the Earth | `examples/planet/Stoneworks.h`, `examples/world/Stoneworks.h` | experimental | [stoneworks.md](stoneworks.md) *RU* |
 | Under the sea of a planet: light, pressure and temperature by depth, life of the Earth by place, computed life elsewhere | `examples/atlas/sea.js`, `sea-life.js`, `tools/blender/sea.py` | experimental | [sea.md](sea.md) *RU* |
 | Inside an icy moon: the crack, the ice, the ocean and the bed of Enceladus, what is known and what is drawn | `examples/world/Inside.h`, `InsideField.h`, `InsideLayer.h`, `inside.js` | experimental | [inside.md](inside.md) *RU* |
 | A planet from its birth to the death of its star under one slider | `examples/evolution.py`, `examples/atlas/time.js` | experimental | [planet-time.md](planet-time.md) *RU* |
