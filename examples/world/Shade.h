@@ -86,7 +86,8 @@ float sunSoft(vec2 m,float d,float texel,float deep,ivec2 lo,ivec2 hi,float hard
         float r=sqrt((float(j)+0.5)/float(SHADE_DISC))*wide;
         lit+=step(d-r*lean*0.35,texelFetch(tex0,clamp(ivec2(floor(m+r*at)),lo,hi),0).r); at=kNext*at;
     }
-    return mix(hard,lit/float(SHADE_DISC),smoothstep(1.5,3.0,wide));
+    // The ends of the edge run out softly: a pixel with two looks of sixteen in the light beside one that found none was a grid of bright dots along the shadow.
+    return mix(hard,smoothstep(0.1,0.9,lit/float(SHADE_DISC)),smoothstep(1.5,3.0,wide));
 }
 #endif
 #ifdef SHADE_PAGES
