@@ -39,12 +39,12 @@ int main(int argc, char** argv) {
         say<<", nearest at "<<latitude(at)<<" "<<longitude(at)<<" in "<<took<<" s, warm "<<warm; check(share<.25,id+": all is marsh",share);
         const Surface* bare=m->under(); int lakes=0, points=0; double deepest=0;
         for (const int level:{12,14,16,18,20}) {
-            const Tile t=over(at,level), next{t.face,level,t.x+1,t.y}, down{t.face,level,t.x,t.y+1}; const double step=t.side(R)/n; const Baked a=bake(*s,t), b=bake(*s,next), c=bake(*twin,down), e=bake(*bare,t), g=bake(*bare,next), z=bake(*bare,down); bool same=true; double gap=0;
+            const Tile t=over(at,level), next{t.face,level,t.x+1,t.y}, down{t.face,level,t.x,t.y+1}; const double step=t.side(R)/n; const Baked a=bake(*m,t), b=bake(*m,next), c=bake(*marshOf(twin.get()),down), e=bake(*bare,t), g=bake(*bare,next), z=bake(*bare,down); bool same=true; double gap=0;
             for (int j=0;j<row;++j) { const auto p=std::size_t(j*row+n+1), q=std::size_t(j*row+1), u=std::size_t((n+1)*row+j), v=std::size_t(row+j); gap=std::max({gap,std::fabs(a.h[p]-b.h[q]),std::fabs(a.h[u]-c.h[v])}); same=same && (a.h[p]==b.h[q] || e.h[p]!=g.h[q]) && (a.h[u]==c.h[v] || e.h[u]!=z.h[v]) && !std::memcmp(a.c[p].color,b.c[q].color,3) && a.c[p].lake==b.c[q].lake && a.c[p].deep==b.c[q].deep && a.c[u].lake==c.c[v].lake; }
             check(gap<1e-3,id+": a step between tiles of level "+std::to_string(level),gap);
             check(same,id+": tiles do not meet at level "+std::to_string(level),gap); double off=0, tilt=0, edge=0;
             for (int j=1;j<=n+1;++j) for (int i=1;i<=n+1;++i) { const auto k=std::size_t(j*row+i); const auto& q=a.c[k]; const Vec d=t.at(double(i-1)/n,double(j-1)/n);
-                if (!(i%16) && !(j%16)) { off=std::max(off,std::fabs(s->height(d,step)-a.h[k])); if (q.lake>127 && q.shoal && q.flow[0]==128 && m->mire(d).share>.5) check(std::fabs(s->water(d,step)-a.h[k])<.02,id+": the water lies elsewhere than it says",s->water(d,step)-a.h[k]); }
+                if (!(i%16) && !(j%16)) { off=std::max(off,std::fabs(m->height(d,step)-a.h[k])); if (q.lake>127 && q.shoal && q.flow[0]==128 && m->mire(d).share>.5) check(std::fabs(m->water(d,step)-a.h[k])<.02,id+": the water lies elsewhere than it says",m->water(d,step)-a.h[k]); }
                 if (step<8) { ++points; if (q.lake>127 && q.shoal) { ++lakes; deepest=std::max(deepest,double(q.deep)); check(q.deep>0 && q.deep<=Marsh::kDeepest+2,id+": depth",q.deep); if (a.c[k+1].lake>127) tilt=std::max(tilt,std::fabs(a.h[k+1]-a.h[k])/step); else edge=std::max(edge,std::fabs(a.h[k+1]-a.h[k])/std::max(step,.4)); } }
                 if (!m->touches(d,step)) check(a.h[k]==e.h[k] && !std::memcmp(a.c[k].color,e.c[k].color,3),id+": land beside a marsh changed",a.h[k]-e.h[k]);
                 check(int(q.sand)+q.rock+q.snow<=258,id+": shares over the whole",q.sand+q.rock+q.snow); }
@@ -59,7 +59,7 @@ int main(int argc, char** argv) {
         if (const Wood* w=s->wood()) { int wading=0, dry=0; const int level=woodLevel(R,*w); const Tile c=over(at,level-2); for (int j=0;j<4;++j) for (int i=0;i<4;++i) { const Tile t{c.face,level,c.x*4+i,c.y*4+j}; const Grove g=plant(*s,t,*w,true); for (const auto& q:g.trees) { const Vec p=normalize(g.middle+Vec{q.x,q.y,q.z}); (s->height(p,.5)<s->water(p,.5)+.02 ? wading : dry)++; } }
             say<<", trees "<<dry<<" and "<<wading<<" in water"; if (warm<.3) check(wading==0,id+": trees in the pools of a peat bog",wading); }
         // What it costs, tiles of a marsh against the same without.
-        double with=0, without=0; for (int k=0;k<6;++k) { const Tile t=over(normalize(at+Vec{k*200/R,0,k*150/R}),16); auto a=std::chrono::steady_clock::now(); bake(*s,t); auto b=std::chrono::steady_clock::now(); bake(*bare,t); auto c=std::chrono::steady_clock::now(); with+=std::chrono::duration<double,std::milli>(b-a).count(); without+=std::chrono::duration<double,std::milli>(c-b).count(); }
+        double with=0, without=0; for (int k=0;k<6;++k) { const Tile t=over(normalize(at+Vec{k*200/R,0,k*150/R}),16); auto a=std::chrono::steady_clock::now(); bake(*m,t); auto b=std::chrono::steady_clock::now(); bake(*bare,t); auto c=std::chrono::steady_clock::now(); with+=std::chrono::duration<double,std::milli>(b-a).count(); without+=std::chrono::duration<double,std::milli>(c-b).count(); }
         say<<", a tile "<<with/6<<" ms, without "<<without/6<<"\n"; const std::lock_guard<std::mutex> hold(one_); std::cout<<say.str(); });
     }
     for (auto& h:hands) h.join();

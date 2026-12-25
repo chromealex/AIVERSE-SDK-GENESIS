@@ -143,7 +143,7 @@ private:
         if (s>.01) {
             const auto before=survey_ ? survey_->guesses() : 0; const bool drafts=survey_ && survey_->sketch(false);
             std::array<double,8> h; land_->heights(around(d,level),asked(level),h); std::array<double,8> r=h; std::sort(r.begin(),r.end()); const double flat=r[6]-r[1], wide=level<near_ ? 1.8 : 1; o.high=float((r[2]+r[3]+r[4])/3);
-            s*=ramp((earth_ ? 13 : 17)*wide,(earth_ ? 5 : 6)*wide,flat)*ramp(.7,2.2,o.high)*ramp(1900,1100,o.high);
+            s*=ramp(13*wide,5*wide,flat)*ramp(.7,2.2,o.high)*ramp(1900,1100,o.high);
             if (s>.01) { const auto at=ground_.site(d); const double warm=at.warmC, need=250+34*std::max(warm,0.);        // what the air takes back in a year, mm
                 o.warm=float(ramp(7,16,warm)); s*=ramp(-11,-6,warm)*(1-ramp(.25,.6,at.sand))*(1-ramp(.2,.5,at.ice));
                 if (!earth_) s*=ramp(.72,1.05,l.rainMm*(.65+.5*std::clamp(at.trees+at.herbs,0.,1.))/need)*ramp(.04,.2,at.trees+at.herbs)*(1-ramp(.3,.7,at.mountain)); }
@@ -155,8 +155,8 @@ private:
         const int level=levelOf(step); const Lattice at=lattice(d,level); const double x=at.fx, y=at.fy, w[4]={(1-x)*(1-y),x*(1-y),(1-x)*y,x*y}; Node q[4]; const auto id=key(level,at.face,at.x,at.y); const auto known=survey_ ? survey_->arrivals() : 0;
         if (id!=lastKey_ || known!=lastKnown_) { for (int k=0;k<4;++k) last_[k]=node(level,at.face,at.x+(k&1),at.y+(k>>1)); lastKey_=id; lastKnown_=known; }
         std::copy(last_,last_+4,q); Slow o; double sum=0; for (int k=0;k<4;++k) o.share+=w[k]*q[k].share; if (o.share<=0) return {};
-        // A node without marsh knows no level: the others tell it, those with more of it louder.
-        for (int k=0;k<4;++k) { const double u=(w[k]+1e-9)*q[k].share; sum+=u; o.high+=u*q[k].high; o.warm+=u*q[k].warm; } o.high/=sum; o.warm/=sum; return o;
+        // A node without marsh knows no level: the others tell it.
+        for (int k=0;k<4;++k) { const double u=(w[k]+1e-9)*std::min(q[k].share*5.,1.); sum+=u; o.high+=u*q[k].high; o.warm+=u*q[k].warm; } o.high/=sum; o.warm/=sum; return o;
     }
     bool reaches(const Tile& t, double step) const { const int m=std::max(2,int(std::ceil(t.side(R_)/(R_*kPi/2/(1<<levelOf(step)))*1.5))+1); for (int j=0;j<=m;++j) for (int i=0;i<=m;++i) if (slow(normalize(t.at(-.02+1.04*i/m,-.02+1.04*j/m)),step).share>0) return true; return false; }
 
