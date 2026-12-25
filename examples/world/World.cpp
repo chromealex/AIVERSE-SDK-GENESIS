@@ -668,7 +668,7 @@ public:
     int blunt_=0; double moved_=-100, stood_=0, tuning_=0; int tuned_=-1;      // pageBlunt(); when the eye last moved
     /// Share of the light of a star that its works let by, towards an eye that sees it in the direction `to`.
     double letsBy(int body, const Vec& to) const { return collectors && collectors->has(body) ? collectors->open(body,space.axes(body,jd).in(normalize(to))) : 1; }
-    void infrared(bool on) { heat_=on; if (collectors) collectors->heat=on; dirty=true; } bool heat_=false;
+    void infrared(bool on) { heat_=on; if (collectors) collectors->heat=on; dirty=true; } bool heat_=false; int litBack_=-1;
     double gather(int body, const aiverse::genesis::starwork::Design& design, double cover, double seed) {
         namespace ss=aiverse::genesis::starswarm; if (body<0 || std::size_t(body)>=space.bodies.size() || space.bodies[std::size_t(body)].look!=Body::Star) return 0;
         if (!collectors) { if (cover<=0) return 0; auto q=std::make_unique<Collectors>(); q->lean=lean; q->heat=heat_; if (collectors=q.get(); !add(std::move(q))) { collectors=nullptr; return 0; } }
@@ -3051,7 +3051,7 @@ public:
             const float power=lonely(int(i)) ? float(extra[i].dim) : float(clampd(reference*reference/(far*far),.02,30)*exposure)*.85f;
             const Eclipsed left=int(i)==near || px>30 ? eclipsed(int(i),lamp,to[i]) : Eclipsed{}; const float open=float(left.share), red=float(left.red);
             f.sunColor={power*shine[0]*(open+red),power*.985f*shine[1]*(open+red*.25f),power*.96f*shine[2]*(open+red*.08f)};
-            if (int(i)!=lamp) f.sunColor=f.sunColor*float(letsBy(lamp,light));      // what a people has hung about its star takes light from its planets as well
+            if (int(i)!=lamp && int(i)!=litBack_) f.sunColor=f.sunColor*float(letsBy(lamp,light));      // what a people has hung about its star takes light from its planets as well; to its own it sends it back with mirrors
             if (int(i)==near && rain && rain->host()==near && rain->gloom()>0) f.sunColor=f.sunColor*float(1-.6*rain->gloom());      // deep in a storm of dust its light hardly comes to the ground
             if (omen && omen->now.body==int(i)) { f.sunColor=omen->light(f.sunColor); if (grass) grass->breeze=std::max(grass->breeze,omen->gust()); }
             f.moreCount=0; if (!also.empty() && b.look!=Body::Star && space.root(int(i))==space.root(lit)) {
@@ -4096,8 +4096,8 @@ EMSCRIPTEN_KEEPALIVE const float* world_spotted() { static std::vector<float> o;
 EMSCRIPTEN_KEEPALIVE int world_swarm(int body, const float* rows, int count, double epoch, double j2) { app->dirty=true; return app->swarm ? app->swarm->put(*app->device(),body,rows,count,epoch,j2) : -1; }
 /// What a people has hung about a star (Collectors.h): the numbers of a starwork::Design as StarWork.h found it; cover: the share of the light it takes, 0: none is left. Returns its radius, au.
 EMSCRIPTEN_KEEPALIVE void world_infrared(int on) { app->infrared(on!=0); }
-EMSCRIPTEN_KEEPALIVE double world_collectors(int body, int bears, int way, int stuff, double grams, double au, double pieceM, double coldM2, double coldK, double push, double cover, double seed, double kelvin) {
-    namespace sw=aiverse::genesis::starwork; sw::Design d; d.bears=sw::Bears(std::clamp(bears,0,2)); d.way=sw::Way(std::clamp(way,0,2)); d.stuff=sw::Stuff(std::clamp(stuff,0,sw::kStuffs-1)); d.gramsM2=grams; d.au=au; d.pieceM=pieceM; d.coldM2=coldM2; d.coldK=coldK; d.push=push; d.kelvin=kelvin; return app->gather(body,d,cover,seed);
+EMSCRIPTEN_KEEPALIVE double world_collectors(int body, int bears, int way, int stuff, double grams, double au, double pieceM, double coldM2, double coldK, double push, double cover, double seed, double kelvin, double most, int home) {
+    namespace sw=aiverse::genesis::starwork; sw::Design d; d.bears=sw::Bears(std::clamp(bears,0,2)); d.way=sw::Way(std::clamp(way,0,2)); d.stuff=sw::Stuff(std::clamp(stuff,0,sw::kStuffs-1)); d.gramsM2=grams; d.au=au; d.pieceM=pieceM; d.coldM2=coldM2; d.coldK=coldK; d.push=push; d.kelvin=kelvin; d.cover=std::clamp(most,0.,sw::kMost); app->litBack_=home; return app->gather(body,d,cover,seed);
 }
 EMSCRIPTEN_KEEPALIVE void world_swarm_drop(int list, int index) { if (app->swarm) app->swarm->drop(*app->device(),list,index); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_swarm_kinds(int bits) { if (app->swarm) app->swarm->show(unsigned(bits)); app->dirty=true; }
