@@ -385,12 +385,17 @@ window.GenesisFilms = async o => {
   function bright() {
     if (!at || at.world.id !== 'film-m6-117') return; const v = whole(at.view), q = systems.find(s => s.star.id === 'film-m6-117-star'); if (!v.jd || !v.time) return; was = was || [v, v.jd]; run++; v.time(q.jd + CALM);
   }
+  /// The warship goes round the station in 14 hours and half of them its near side is black: whoever comes then finds it by day, as with an hour set by hand. The true light comes back on leaving.
+  function lit() {
+    if (!at || at.world.id !== 'film-star-destroyer') return; const v = whole(at.view), s = v.state(), q = s.sun, R = Math.PI / 180; if (!v.sunOver || !q || q.lat == null || !Number.isFinite(s.lat)) return;
+    if (Math.sin(s.lat * R) * Math.sin(q.lat * R) + Math.cos(s.lat * R) * Math.cos(q.lat * R) * Math.cos((s.lon - q.lon) * R) < .35) { shone = v; v.sunOver(Math.min(s.lat + 20, 80), (s.lon - 35 + 540) % 360 - 180); }
+  }
   let late = null;
   /// For beasts that shun every sun (site/wildlife.js): to the middle of the eclipse, and the place under the near sun, which is covered then, with the far pair below the horizon.
   function darken() {
     const id = at.world.id, v = whole(at.view), q = systems.find(s => s.planets.some(p => p.id === id)); run++; if (!v.suns || !q.jd) return null; was = was || [v, v.jd]; if (v.sunOver) v.sunOver(null); v.time(q.jd); const s = v.suns(id)[0]; return s && { lat: s.lat, lon: s.lon };
   }
-  addEventListener('genesis:land', e => { at = e.detail; if (at.world.id === 'film-m6-117') at.darken = darken; bright(); buttons(); if (years) grow(); if (late && late.id === at.world.id) { const k = late.k; late = null; visit(k); } });
+  addEventListener('genesis:land', e => { at = e.detail; if (at.world.id === 'film-m6-117') at.darken = darken; bright(); lit(); buttons(); if (years) grow(); if (late && late.id === at.world.id) { const k = late.k; late = null; visit(k); } });
   addEventListener('genesis:leave', () => { if (cabin) { cabin.then(c => c && c.stop()); cabin = null; } home(); trip++; if (shone) { if (shone.sky) shone.sky(null); if (shone.sunOver) shone.sunOver(null); } shone = null; at = null; });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-film]'); if (!b) return; if (b.closest('.films')) { late = { id: b.dataset.world, k: b.dataset.film }; o.dive(b.dataset.world, () => { if (!at || at.world.id !== b.dataset.world) return; late = null; visit(b.dataset.film); }); } else visit(b.dataset.film); });
   if (T.onchange) T.onchange(buttons);
