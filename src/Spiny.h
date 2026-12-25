@@ -1,7 +1,7 @@
 #pragma once
 // Those with quills: hairs grown stiff. They pay for a small slow one where there are hunters, and are light, so gravity hardly says a word: from the
 // size of a hedgehog to that of a large porcupine. The small ones roll up, the large ones raise their quills.
-#include "../Bestiary.h"
+#include "Bestiary.h"
 
 namespace aiverse::genesis::builds {
 inline void spiny(const bestiary::Ground& at, creature::Dice& d, const bestiary::Give& give) {
