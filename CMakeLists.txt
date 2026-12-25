@@ -983,6 +983,10 @@ add_test(NAME world_caves COMMAND world_caves)
 add_executable(world_shell_town examples/world/shell_town_check.cpp)
 target_include_directories(world_shell_town PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_shell_town COMMAND world_shell_town)
+# The settlement round a lake in the rock beside it (examples/world/CisternForm.h, Cistern.h).
+add_executable(world_cistern examples/world/cistern_check.cpp)
+target_include_directories(world_cistern PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_cistern COMMAND world_cistern)
 # A battle station as large as a small moon, from the same film pages.
 add_executable(world_station examples/world/station_check.cpp)
 target_include_directories(world_station PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
