@@ -1034,6 +1034,8 @@ async function mount(canvas, o) {
   let sown = null; const worlds = () => sown = sown || json(o.worlds).catch(e => { sown = null; console.warn('world: ' + e.message); return {}; }), made = {}, tried = new Set(), hinted = new Set(); let making = null;      // making: the world on the way to which the camera is while its ground is made
   const planetOf = async id => { const all = (await systems()).filter(q => within(q, id)), v = view.others[id], q = all.find(q => v && q.star.id === v.star) || all[0]; return q ? [q, within(q, id)] : [null, null]; };       // a page may bring a system that systems.json knows under another star
   /// The ground alone, once for each: whoever asks again waits for the same one. The scene does not know of it yet.
+  /// The stuffs of the walls of a settlement (Matter.h), once: they come one by one, until then the walls are plain.
+  const walls = async () => { for (const n of M.UTF8ToString(M._world_settle_sheets()).split('\n').filter(Boolean)) try { const [form, look] = await Promise.all(['_form', '_look'].map(k => pixels(o.materials + n + k + '.webp'))); heap(new TextEncoder().encode(n + '\0'), a => heap(form.data, f => heap(look.data, l => M._world_settle_sheet(a, f, l)))); } catch (e) { console.warn('world: wall ' + n + ': ' + e.message); } };
   const seeds = new Map(), seed = id => { if (!seeds.has(id)) seeds.set(id, (async () => {
     const [, p] = await planetOf(id); if (!p || p.globe || p.gas) return; const numbers = p.numbers || (await worlds())[id]; if (!numbers) return;      // an invented planet brings its own numbers
     try { const { info, relief, pictures, clouds } = await imagine(flowering(p, numbers)); if (p.camp) info.camp = p.camp; made[id] = { info, files: { ready: { relief, pictures, clouds } } }; } catch (e) { console.warn('world: ' + id + ': ' + e.message); }
@@ -1312,7 +1314,7 @@ async function mount(canvas, o) {
       for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 600 || this.towning !== turn) return null; await new Promise(ok => setTimeout(ok, 100)); }
       const w = pool.filter(w => !w.dead).at(-1); if (!w) return null; for (let k = 0; sought.has('township'); k++) { if (k > 600) return null; await new Promise(ok => setTimeout(ok, 100)); }      // always the same one: it keeps the history
       const bytes = await new Promise(ok => { sought.set('township', ok); w.postMessage({ township: body, numbers: JSON.stringify(p.numbers), moons: (p.moons || []).length, index, year }); }); if (this.towning !== turn) return null;
-      if (!bytes || !heap(bytes, a => M._world_settle(body, a, bytes.length))) return null; return this.townState();
+      if (!bytes || !heap(bytes, a => M._world_settle(body, a, bytes.length))) return null; this.walled ||= walls(); return this.townState();
     },
     townState() { const p = M._world_settled() >> 3, [people, outside, carriers, ready, lat, lon, radius, houses, carts] = M.HEAPF64.subarray(p, p + 9); return people ? { people, outside, carriers, ready, lat, lon, radius, triangles: { houses, carts } } : null; },
     /// Who lives in the water of an invented planet: [{name, line, film}]; empty where nobody does, and for real worlds.

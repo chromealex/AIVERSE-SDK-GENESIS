@@ -15,7 +15,8 @@ const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.
   for (let i = 0; i + 1 < shots.length; i += 2) {
     const [hour, east, north, distance, tilt, heading] = shots[i + 1].split(' ').map(Number), k = 180 / Math.PI / (system.planets.find(p => p.id === id).numbers.radiusKm * 1000), lat = town.lat + north * k, lon = town.lon + east * k / Math.cos(town.lat / 180 * Math.PI);
     await p.evaluate(([body, lat, lon, distance, tilt, heading, sun]) => { view.go({ body, lat, lon, distance, tilt, heading }); view.sunOver(0, sun); }, [id, lat, lon, distance, tilt, heading, ((lon - (hour - 12) * 15 + 540) % 360) - 180]);
-    try { await p.waitForFunction('(() => { const s = view.state(), t = view.townState(); return !s.flying && s.share >= .97 && t && t.ready >= .99; })()', null, { timeout: wait, polling: 1000 }); } catch (e) { console.log('not settled'); }
+    const tick = setInterval(() => p.evaluate('({ ...view.townState(), share: view.state().share, altitude: view.state().altitude, tiles: view.state().tiles, waits: view.waits(), lost: view.lost })').then(q => console.log(at(), JSON.stringify(q)), () => {}), 30000);
+    try { await p.waitForFunction('(() => { const s = view.state(), t = view.townState(); return !s.flying && s.share >= .97 && t && t.ready >= .99; })()', null, { timeout: wait, polling: 1000 }); } catch (e) { console.log('not settled'); } clearInterval(tick);
     await p.waitForTimeout(1000 * (+process.env.STAY || 20)); console.log(at(), shots[i], JSON.stringify(await p.evaluate('({ ...view.townState(), share: view.state().share, altitude: view.state().altitude, ms: view.ms, lost: view.lost, beasts: view.beasts_(), waits: view.waits() })')));
     await p.screenshot({ path: path.join(process.env.OUT || '.', shots[i] + '.jpg'), type: 'jpeg', quality: 90, timeout: 180000 });
   }
