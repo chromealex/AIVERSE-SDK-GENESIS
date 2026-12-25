@@ -174,6 +174,8 @@ struct Spot { short x, y, z; };
 inline const Spot* spots(const Block& b) { static thread_local std::vector<Spot> all; static thread_local int nx=0, ny=0, nz=0; if (nx!=b.nx || ny!=b.ny || nz!=b.nz) { nx=b.nx; ny=b.ny; nz=b.nz; all.resize(std::size_t(b.size())); for (int i=0;i<b.size();++i) all[std::size_t(i)]={short(i%nx),short(i/nx%ny),short(i/(nx*ny))}; } return all.data(); }
 } // namespace detail
 
+/// Who digs under a roof of earth works bent, at one narrow face, and drags all of it out by the way they came: so many times the hours of an open pit. An estimate.
+inline constexpr double kUnder=2.5;
 /// Hours for a square metre of a wall that was made before and is only put up: two put up a round tent of 47 m2, lattice and felt, in three hours (doi.org/10.3390/su11030687).
 inline constexpr double kSpread=.065;
 /// Everything about a block of cells. turns: how long the fields are worked at; few are enough when little changed since `f`. bears: ask also whether it stands, which takes longest.
@@ -195,7 +197,7 @@ inline Verdict judge(const Site& s, const Block& b, Fields& f, int turns=60, boo
         double cold=0, days=0; for (int m=0;m<12;++m) { const double T=p.warmC-p.seasonC*dmath::cos(kPi*m/6); if (T<0) { cold-=T*30.4; days+=1/12.; } } const double deep=.035*std::sqrt(cold); if (days>0) for (int z=low;z<std::min(b.ground,64);++z) if ((b.ground-z-.5)*c<deep) { const double hard=dig::hours(dig::soil(dig::Kind::Frozen),digger,dig::Tool::Stick,{(b.ground-z-.5)*c,3*h,0},G).all(); work[0][z]+=days*std::max(0.,hard-work[0][z]); } }
     const double spade=t.digs>0 ? t.hand/t.digs : t.byHand(.8);
     const double lay_=t.byHand(.7), make_=t.byHand(.6); double price=0, spoil=0, wear=0, heaved=0, stalks=0, straw=0; for (int z=low;z<=high;++z) for (int k=y0*b.nx;k<(y1+1)*b.nx;++k) { const int i=z*sheet+k, was=b.born(z), is=b.s[std::size_t(i)]; if (is==was) continue; const double m3=c*c*c;
-        if (was) { v.dug+=m3; price+=m3*work[was-1][z]*spade; spoil+=m3*1700; }
+        if (was) { bool roofed=false; for (int q=i+sheet;q<b.ground*sheet && !roofed;q+=sheet) roofed=solid(q) && b.s[std::size_t(q)]==b.born(q/sheet); v.dug+=m3; price+=m3*work[was-1][z]*spade*(roofed ? kUnder : 1); spoil+=m3*1700; }
         if (is) { const auto& m=s.have[std::size_t(is-1)]; const double kg=m.dense*m3, up=std::max(0.,(z-b.ground+.5)*c); v.kg+=kg; v.laid+=m3; const bool made=m.piece[0]>0, earth=m.kind==Kind::Cob || m.kind==Kind::Turf || m.kind==Kind::Adobe || (made && m.kind==Kind::Fired); const double grew=stalk(m), fetch=earth || grew>0 ? 0 : t.carryHours>0 ? t.haulKm/1000*t.carryHours*t.hand : 2*t.haulKm*1000/(B.walkMps*3600*B.loadKg)*(m.kind==Kind::Rubble ? .4 : .7);
             // Who moves on takes along what is lighter to carry for a day than to make again. It comes made: cut, sewn and tied once in its life, and only spread out and lashed at every camp.
             const double load=t.carryHours>0 ? 20*t.carryHours/1000*t.hand : 2e4/(B.walkMps*3600*B.loadKg), anew=m.hours*make_+fetch, again=load+anew*std::max(t.stay,.003)/std::max(m.lasts,.1); const bool takes=t.stay<2 && !earth && again<anew; if (earth) heaved+=kg; { const double cut=kg*grew*(takes ? std::max(t.stay,.003)/std::max(m.lasts,.1) : 1); stalks+=cut; if (m.kind==Kind::Thatch) straw+=cut; }
