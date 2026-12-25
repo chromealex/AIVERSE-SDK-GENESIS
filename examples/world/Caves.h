@@ -7,6 +7,7 @@
 //
 // Metres; x east, y north, z up, as in CaveForm.h. Headings from the north by the east, radians.
 #include "CaveForm.h"
+#include "Reach.h"
 
 namespace genesis::world::cave {
 using planet::Vec;
@@ -27,11 +28,11 @@ public:
     const Field& field() const { return field_; }
     bool on() const { return on_; }
     /// From where the camera is, in the axes of the place; the tower whose shaft it is in or over, by hand (`free`) or on the way that to() leads.
-    void enter(Vec eye, double heading, double pitch, int tower=0) { on_=true; since_=0; tower_=tower; eye_=eye; heading_=heading; look_=pitch; going_=own_=rising_=falls_=false; push_=way_=off_={}; reach_=pace_=gone_=speed_=0; goal_=Hall; at_=nearest(eye); }
+    void enter(Vec eye, double heading, double pitch, int tower=0) { on_=true; since_=0; tower_=tower; eye_=eye; heading_=heading; look_=pitch; going_=own_=rising_=falls_=false; push_=way_=off_={}; reach_.left=pace_=gone_=speed_=0; goal_=Hall; at_=nearest(eye); }
     void leave() { on_=false; }
     /// Down the shaft one is in, whichever tower it belongs to, to where it ends in the vault; from there on by hand.
     void fall() { falls_=true; pace_=0; }
-    void to(Stop s) { if (s==Away && eye_.z>kSwap) { rising_=true; return; } rising_=falls_=false; goal_=s; going_=true; own_=false; gone_=pace_=0; at_=nearest(eye_); off_=eye_-track(at_); push_={}; reach_=0; }
+    void to(Stop s) { if (s==Away && eye_.z>kSwap) { rising_=true; return; } rising_=falls_=false; goal_=s; going_=true; own_=false; gone_=pace_=0; at_=nearest(eye_); off_=eye_-track(at_); push_={}; reach_.left=0; }
     bool going() const { return going_ || rising_ || falls_; }
     Stop goal() const { return goal_; }
     Stop stop() const { return eye_.z>-9 ? Away : eye_.z<-41 ? Nest : Hall; }
@@ -44,10 +45,11 @@ public:
     int tower() const { return tower_; }
 
     void look(double dx, double dy) { heading_+=dx*.0032; look_=std::clamp(look_+dy*.0032,-1.5607,1.5607); own_=true; }
-    void stroke(double ahead, double aside, double up, bool fast) { const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); push_={aside/l,ahead/l,up/l}; fast_=fast; if (pushed()) { going_=false; reach_=0; } }
+    void stroke(double ahead, double aside, double up, bool fast) { const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); push_={aside/l,ahead/l,up/l}; fast_=fast; if (pushed()) { going_=false; reach_.left=0; } }
     bool pushed() const { return push_.x!=0 || push_.y!=0 || push_.z!=0; }
-    void wheel(double f) { going_=false; reach_-=f*(1.5+std::min(room(eye_)*1.6,9.)); }
-    bool moving() const { return on_ && (going() || reach_!=0 || planet::length(way_)>1e-3); }
+    /// by: the look through the pointer, right, up and ahead.
+    void wheel(double f, Vec by={0,0,1}) { going_=false; const Turn t=axes(); reach_.wheel(f,eye_,planet::normalize(t.right*by.x+t.up*by.y+t.back*-by.z),kBody,[this](Vec p) { return room(p); }); }
+    bool moving() const { return on_ && (going() || reach_.left!=0 || planet::length(way_)>1e-3); }
     void step(double dt) {
         if (!on_) return;
         dt=std::min(dt,.1); since_+=dt; const Vec was=eye_;
@@ -73,7 +75,7 @@ public:
 
 private:
     Field field_; std::vector<Vec> nodes_; std::size_t hall_=0, nest_=0; bool on_=false, going_=false, rising_=false, falls_=false, fast_=false, own_=false; Stop goal_=Hall; int tower_=0;
-    Vec eye_{}, way_{}, push_{}, off_{}; double heading_=0, look_=0, reach_=0, speed_=0, pace_=0, gone_=0, at_=0, since_=9;
+    Vec eye_{}, way_{}, push_{}, off_{}; Reach reach_; double heading_=0, look_=0, speed_=0, pace_=0, gone_=0, at_=0, since_=9;
 
     double top() const { return field_.towers()[std::size_t(tower_)].tall; }
     double swap() const { return std::min(kSwap,top()-2); }
@@ -93,7 +95,7 @@ private:
     }
     void fly(double dt) {
         const double full=std::clamp(std::max(room(eye_),.6)*(fast_ ? 3.2 : 1.3),fast_ ? 4. : 1.6,fast_ ? 16. : 6.); const Turn t=axes(); const Vec want=t.right*(push_.x*full)+t.back*(-push_.y*full)+Vec{0,0,1}*(push_.z*full); way_=way_+(want-way_)*(1-std::exp(-dt*4)); if (!pushed() && planet::length(way_)<1e-3) way_={};
-        const double part=reach_*std::min(1.,dt*7); reach_-=part; if (std::fabs(reach_)<1e-3) reach_=0; const Vec go=way_*dt+t.back*-part; const double l=planet::length(go); if (l<1e-7) return;
+        const Vec go=way_*dt+reach_.step(dt); const double l=planet::length(go); if (l<1e-7) return;
         const int n=std::clamp(int(std::ceil(l/.35)),1,60); for (int i=0;i<n;++i) { eye_=eye_+go*(1./n); keep(); }
     }
     // Out of the wall along its normal: one slides, nobody sticks.

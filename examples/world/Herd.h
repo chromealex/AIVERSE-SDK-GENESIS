@@ -76,6 +76,8 @@ public:
     bool alive(int kind) const { return kind>=0 && kind<int(kinds_.size()) && !kinds_[std::size_t(kind)]->gone; }
     /// Somebody of it is near or on the way: the model stays.
     void need(int kind) { if (alive(kind)) kinds_[std::size_t(kind)]->unused=0; }
+    /// How many pictures wait to be packed, four megabytes each till then.
+    int jobs() const { return int(jobs_.size()); }
     /// Pictures are still being packed: the page has to go on drawing.
     bool busy() const { if (!jobs_.empty()) return true; for (const auto& k:kinds_) if ((k->pelt && !k->bald.empty()) || k->furred<k->locks()) return true; return false; }
     /// Once a frame, whoever is shown. Returns the models that have just been given back.
@@ -150,6 +152,7 @@ public:
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
+        radius_=f.radius;
         if (trample) trample->step(f.body,f.seconds);
         rows_=0; stand_.clear(); float large=0; for (auto& k:kinds_) for (auto& l:k->levels) l.count=0;
         if (all_.empty() || kinds_.empty()) return;
@@ -191,6 +194,19 @@ public:
         }
         // Places of animals that are gone.
         if (places_.size()>all_.size()*2+64) { for (auto i=places_.begin();i!=places_.end();) i=i->second.seen<f.seconds-5 ? places_.erase(i) : std::next(i); }
+    }
+    /// The wheel comes to an animal under the pointer, not to the ground far behind it. Its trunk is taken as a ball drawn out along its back.
+    double solidHit(int body, Vec eye, Vec dir, double far) const override {
+        if (body!=body_) return -1; double best=far; bool any=false;
+        for (const auto& b:all_) {
+            const auto i=places_.find(b.id); if (b.rooted || i==places_.end() || i->second.asked<0) continue;
+            const Kind& k=*kinds_[std::size_t(b.kind)]; const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading), side=cross(b.dir,way);
+            const Vec o=eye-b.dir*(radius_+i->second.height+b.lift+k.top*b.size*.58); const double m=dot(o,dir), out=k.reach*b.size; if (dot(o,o)-m*m>out*out || -m>best+out) continue;
+            const double x=.46*k.length*b.size, y=.42*k.top*b.size, z=.28*std::min(k.length,k.top)*b.size; const Vec p{dot(o,way)/x,dot(o,b.dir)/y,dot(o,side)/z}, d{dot(dir,way)/x,dot(dir,b.dir)/y,dot(dir,side)/z};
+            const double A=dot(d,d), B=dot(p,d), C=dot(p,p)-1, q=B*B-A*C; if (C<=0 || q<0) continue;
+            const double t=(-B-std::sqrt(q))/A; if (t>1e-4 && t<best) { best=t; any=true; }
+        }
+        return any ? best : -1;
     }
     void casts(const Frame& f, Casts& out) override { if (f.body==body_ && trample) for (const auto& t:trample->told()) out.changed.push_back({t.at,t.radius}); if (f.body==body_ && rows_) out.moving.insert(out.moving.end(),stand_.begin(),stand_.end()); }
     void shadow(gfx::Device& dev, const Frame& f) override {
@@ -568,7 +584,7 @@ void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec3 p=texelFetch(BONES,ivec2(0,q.y
     else { vec3 s=airSky(mu); float shut=max(1.0-open.x,0.6*(1.0-smoothstep(0.05,0.35,mu))); o=vec4((mix(s,vec3(dot(s,vec3(0.2126,0.7152,0.0722))),0.35+0.4*clamp(shut,0.0,1.0))+sun*open.y*0.5*max(mu,0.0))*0.31830989,1.0); } } }
 )";
     Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_, error_; std::function<bool(int,Vec,double&)> height_; std::function<bool(Vec,double&,Vec*)> drawn_;
-    std::vector<std::unique_ptr<Kind>> kinds_; std::vector<Beast> all_; int body_=-1; std::uint32_t rows_=0; bool settling_=false; float least_=kFaint;
+    std::vector<std::unique_ptr<Kind>> kinds_; std::vector<Beast> all_; int body_=-1; double radius_=1; std::uint32_t rows_=0; bool settling_=false; float least_=kFaint;
     std::unordered_map<std::uint32_t,Place> places_; Pose now_, then_; std::vector<mat4> world_; std::vector<float> rowsData_;
     std::deque<Job> jobs_; std::vector<std::uint8_t> square_;
     gfx::TextureHandle bones_, light_; Program lightDraw_; gfx::ShaderHandle skinShader_, castShader_; gfx::PipelineHandle skinPipe_, hairPipe_, castPipe_, furPipe_; gfx::BufferHandle furIb_;

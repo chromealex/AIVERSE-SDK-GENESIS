@@ -63,10 +63,10 @@ public:
             "vec3 seaLamp(vec3 p,vec3 n){ return 3.14159*torchLight(p,n); }\n"
             "vec3 seaLampShine(vec3 p,vec3 n,float k){ return aTorch.x>0.?torchShine(p,n,k):vec3(0.); }\n"
             // A number out of its range would leave a black field in the smoothed picture (Ground.h asks the same): plain water instead.
-            "\n#ifdef SEA_FRAGMENT\nfloat shoreAt(vec2 uv);\n"
+            "\n#ifdef SEA_FRAGMENT\nfloat shoreAt(vec2 uv);\n"+CloudAir::kWaveMetres+
             // Before a giant wave the sea has run off the shoals (Surge.h lays the wet of it over them): within 2.6 km the ground itself shows there, as far as a third of a metre under what is left of the water.
             "void seaBare_(){ if(aHot.w<=1.||length(aEye.xyz)<aSize.x) return; vec3 d=lensRay(seaRows(gl_FragCoord.xy/uSize.xy)), up=normalize(aEye.xyz); float t=hit(aEye.xyz,d,aSize.x).x; if(t<=0.||t>2600.) return;"
-            " float s=(aHot.w-2.)*2e4+dot(d*t,normalize(vec3(up.z,0.,-up.x))); if(s>0.) return; if(shoreAt(gl_FragCoord.xy/uSize.xy)+4.*smoothstep(-13000.,-6000.,s)*(1.-smoothstep(.87,1.26,abs(asin(up.y))))>-.3) discard; }\n"
+            " float s=waveMetres()+dot(d*t,normalize(vec3(up.z,0.,-up.x))); if(s>0.) return; if(shoreAt(gl_FragCoord.xy/uSize.xy)+4.*smoothstep(-13000.,-6000.,s)*(1.-smoothstep(.87,1.26,abs(asin(up.y))))>-.3) discard; }\n"
             "#else\nvoid seaBare_(){}\n#endif\n"
             "vec3 seaOut(vec3 L){ seaBare_(); if(any(equal(floatBitsToUint(L)&uvec3(0x7f800000u),uvec3(0x7f800000u)))) L=airSky(dot(normalize(aEye.xyz),aTo.xyz))*vec3(.02,.03,.035); return rtsEncodeScene(L); }\n"
             // The light under the clouds: the engine does not say at which place it asks for the star, so it is that of the still sea in this pixel, over the eye when it is under water.
@@ -99,11 +99,11 @@ public:
         const bool ready=sea_->ready(); far_=phone_ && !instant_ && thin_<=0 && (f.altitude>kFar || (!ready && !rests_ && f.altitude>kNear));
         if (far_ && (ready ? f.altitude>kFar*1.5 : !rests_)) return;
         clear(f); drop_=whirl_ && whirl_->body==body_ ? -whirl_->heightAt(planet::normalize(f.eye)) : 0; if (auto* b=air_.block ? air_.block() : nullptr) { if (whirl_ && whirl_->body==body_) whirl_->pack(*b,f.eye+planet::normalize(f.eye)*drop_,drop_); else for (auto& v:b->whirl) v={}; }
-        sea_->setWaveInterval(unseen_ ? 1<<20 : phone_ ? 2 : 1);              // a phone moves the water in every second frame
-        sea_->prepare(dev,look(f)); if (unseen_) u_={}; else shade(dev,f);
+        sea_->setWaveInterval(unseen_ || within_ ? 1<<20 : phone_ ? 2 : 1);              // a phone moves the water in every second frame
+        sea_->prepare(dev,look(f)); if (unseen_ || within_) u_={}; else shade(dev,f);
     }
     void blend(gfx::Device& dev, const Frame& f) override {
-        if (!shown_ || f.body!=body_ || unseen_) return;
+        if (!shown_ || f.body!=body_ || unseen_ || within_) return;
         if (far_) { distant(dev,f); return; }
         sea_->draw(dev,look(f));
         if (u_.on.x>0 && shown()) { shaded_.use(dev); bind(dev,f); dev.setTexture(textures(),shade_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(3); }
@@ -129,6 +129,8 @@ public:
     void thin(double k) { thin_=k; }              // a drawing, to see a whole wreck: say so beside the picture
     /// So deep that nothing the day lights comes to the eye: the waves stand still and the water is not drawn, all of it would be black.
     void unseen(bool on) { unseen_=on; }
+    /// The eye is inside a giant wave (Surge.h), which has its own surface: the still sea far below its top is part of the same water and is not drawn.
+    void within(bool on) { within_=on; }
     double litDepth() const { return sea_->litDepth(); }
     Vec lossDown() const { const auto v=sea_->lossDown(); return {v.x,v.y,v.z}; }
     Vec lossAlong() const { const auto v=sea_->lossAlong(); return {v.x,v.y,v.z}; }
@@ -224,7 +226,7 @@ void main(){
         s.seconds=f.seconds; s.width=f.width; s.height=f.height; s.depth=f.groundDepth; s.sheet=f.groundSheet; s.marks=f.groundMarks;
         return s;
     }
-    SeaAir air_; SeaIce ice_; Heights heights_; bool phone_=false, far_=false, rests_=false, shown_=false, instant_=false, polar_=false, unseen_=false; int body_=-1; double frozen_=-1, thin_=0, drop_=0; const Whirl* whirl_=nullptr;
+    SeaAir air_; SeaIce ice_; Heights heights_; bool phone_=false, far_=false, rests_=false, shown_=false, instant_=false, polar_=false, unseen_=false, within_=false; int body_=-1; double frozen_=-1, thin_=0, drop_=0; const Whirl* whirl_=nullptr;
     struct { float4 x, y, z, on; } u_{}; gfx::TextureHandle shade_; Program shaded_, afar_; SeaModel model_; std::unique_ptr<nereid::NereidSea> sea_=std::make_unique<nereid::NereidSea>();
 };
 
