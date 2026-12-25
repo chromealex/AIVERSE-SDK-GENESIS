@@ -9,6 +9,7 @@
 // on posts; wind presses a house low; a heavy planet makes walls thick at the foot, spans short and storeys few. The size of doors, steps and storeys is that of the
 // bodies. What the seed of the people decides: the shape of its plans and openings, the bend of its roofs, its paints and what stands on a ridge. These stay from the
 // first hut to the last tower, so a town is known by them in every age.
+#include "../../src/Fabric.h"
 #include "../planet/Tile.h"
 #include <algorithm>
 #include <array>
@@ -29,6 +30,7 @@ struct Land {
     double rain=800, wind=5;                        // mm a year; m/s
     double wood=.6, stone=.5, clay=.5;              // how much of it lies at hand, 0..1
     Rgb soil{.20,.14,.09}, rock{.24,.23,.21}, leaf{.05,.09,.03}, bark{.13,.09,.06};
+    aiverse::genesis::fabric::Place place; bool known=false;      // known: `place` tells what lies there, and houses are built of that (AbodeFabric.h)
 };
 struct Folk { double tall=1.7, wide=.5; unsigned seed=1; bool fire=true; int way=-1; };       // way: a Manner told by the history of the people; -1: from the land
 /// The kind of growth that goes on from the first hut to a city (AbodeKinds.h).
@@ -52,6 +54,7 @@ struct Style {
     int finial=0, band=0;                            // what stands on the ridge, the pattern under the eaves
     double snow=0;                                   // how much lies on roofs in the cold half
     bool stilts=false; Era era=Era::Farm; unsigned seed=1;
+    aiverse::genesis::fabric::Fabric fabric; bool known=false;      // what it is all made of, once AbodeFabric.h has looked
 };
 
 /// 0..1 from two numbers, the same everywhere.

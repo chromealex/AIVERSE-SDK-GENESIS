@@ -16,7 +16,7 @@ namespace genesis::world {
 namespace nation=aiverse::genesis::nation; namespace kindred=aiverse::genesis::kindred;
 
 struct Township {
-    static constexpr std::uint32_t kMark=0x33535754u;      // "TWS3": another one with every change of what is written
+    static constexpr std::uint32_t kMark=0x34535754u;      // "TWS4": another one with every change of what is written
     enum Who { Man, Woman, Elder, Child, Tame, kWho };
     nation::Town plan; nation::Era era=nation::Era::Rooted; nation::Ways ways; kindred::Traits folk; double year=0, dayHours=24; bool locked=false;
     abode::Town homes; abode::Land land; abode::Folk build;

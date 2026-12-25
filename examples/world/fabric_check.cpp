@@ -1,0 +1,37 @@
+// What people build of (src/Fabric.h) on made-up planets, without a picture: the ground, the plants and the air decide, not a list by hand; what they can do decides
+// how; nothing is built of what does not lie there; the same place tells the same; numbers stay in the range of known masonry (docs/building-stuffs.md).
+//   c++ -std=c++20 -O2 -Isrc examples/world/fabric_check.cpp -o fabric_check && ./fabric_check
+#include "Fabric.h"
+#include <cstdio>
+
+using namespace aiverse::genesis; using namespace fabric;
+
+namespace {
+int bad=0;
+void check(bool ok, const std::string& what) { if (!ok && ++bad<=40) std::printf("FAIL %s\n",what.c_str()); }
+Place earth(std::uint64_t site=1) {
+    Place p; p.soilMix[std::size_t(mineral::M::felsic)]=600; p.soilMix[std::size_t(mineral::M::goethite)]=30; p.soilMix[std::size_t(mineral::M::humus)]=20; p.rockMix[std::size_t(mineral::M::felsic)]=700; p.rockMix[std::size_t(mineral::M::basalt)]=200;
+    p.here={.6,.5,.6,.4,.4,0}; p.far={1,1,1,.9,.9,0}; p.trees=true; p.planet=7; p.site=site; return p;
+}
+People people(Way w, int age) { People o; o.way=w; o.age=age; return o; }
+bool same(const Fabric& a, const Fabric& b) { return told(a)==told(b) && a.wall.colour==b.wall.colour; }
+}
+
+int main() {
+    int all=0; for (int way=0;way<7;++way) for (int age=0;age<10;++age) for (std::uint64_t site=1;site<40;++site) {
+        Place p=earth(site); p.trees=site%3!=0; p.mats=site%3==1; p.lifeless=site%7==0; if (p.lifeless) p.trees=p.mats=false; p.oxygenPa=site%5==0 ? 200 : 21000; p.here.clay=double(site%4)/4; p.here.stone=double(site%5)/5; p.here.ice=site%6==0; p.warm=site%6==0 ? -12 : 22; p.cold=p.warm-18; p.rain=site%4 ? 900 : 0; p.gravity=.3+.05*double(site);
+        const People who=people(Way(way),age); const Fabric f=weave(p,who); ++all; const std::string at=std::to_string(way)+"/"+std::to_string(age)+"/"+std::to_string(site)+" "+told(f); check(same(f,weave(p,who)),"twice the same "+at);
+        for (const auto* s:{&f.wall,&f.frame,&f.roof,&f.woven,&f.cord,&f.trim,&f.clear}) {
+            const auto& k=kKinds[std::size_t(s->kind)]; check(!k.fire || burns(p,who),"burnt without a fire: "+at); check(k.from<=age || s->kind==Kind::Living || s->kind==Kind::Thread,"before its time: "+at); check(!(s->kind==Kind::Timber || s->kind==Kind::Thatch) || p.trees,"wood without trees: "+at); check(s->kind!=Kind::Living || p.trees || p.mats,"living walls where nothing lives: "+at);
+            check(s->kind!=Kind::Lime || !p.lifeless,"lime without small beings: "+at); check(s->kind!=Kind::Ice || p.warm<8,"ice in the heat: "+at); check(s->from!=From::Trade || age>=3,"trade before the roads: "+at); check(s->years>0 && s->mostM>=1 && s->thickM>0,"numbers: "+at); for (double c:s->colour) check(c>=0 && c<=1,"colour: "+at);
+        }
+        check(f.trim.kind!=Kind::Glaze || (f.glaze!=Paint::Leafdye && f.glaze!=Paint::Flowerdye && f.glaze!=Paint::Azurite),"a dye in a kiln: "+at);
+    }
+    // The ground shows in the wall: red earth makes a redder brick than pale earth, and the seed has no part in it.
+    { Place a=earth(), b=earth(); b.soil={.42,.36,.28}; b.soilMix[std::size_t(mineral::M::goethite)]=2; const auto red=[](Rgb c) { return c[0]/c[2]; }; const auto x=weave(a,people(Way::Cast,2)), y=weave(b,people(Way::Cast,2)); check(x.wall.kind==Kind::Fired && y.wall.kind==Kind::Fired,"potters with clay and wood burn bricks"); check(red(x.wall.colour)>red(y.wall.colour)*1.3,"iron in the earth reddens the brick"); }
+    { Place p=earth(); p.here.clay=0; p.here.stone=1; check(weave(p,people(Way::Cast,1)).wall.kind==Kind::Rubble,"stones where there are stones and no clay"); p.here.wood=p.here.fuel=p.far.wood=p.far.fuel=0; p.here.clay=1; p.here.stone=0; check(weave(p,people(Way::Cast,2)).wall.kind==Kind::Cob,"no fuel, no bricks"); }
+    { Place p=earth(); const double one=stuff(p,people(Way::Cast,2),Kind::Fired).mostM; p.gravity=2; check(std::fabs(stuff(p,people(Way::Cast,2),Kind::Fired).mostM*2-one)<1,"twice the weight, half the height"); }
+    { Place p=earth(); const double dry=stuff(p,people(Way::Cast,2),Kind::Cob).years; p.rain=2400; check(stuff(p,people(Way::Cast,2),Kind::Cob).years<dry*.6,"rain washes earth away"); }
+    { Place p=earth(); p.oxygenPa=50; const auto f=weave(p,people(Way::Cast,2)); check(f.wall.kind!=Kind::Fired && f.trim.kind!=Kind::Glaze,"no oxygen, no kiln"); }
+    std::printf("%d fabrics, %d wrong\n",all,bad); return bad ? 1 : 0;
+}

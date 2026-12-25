@@ -42,8 +42,8 @@ void main(){
   if(v_stuff.z<.999&&v_own.z>v_stuff.z*cHue.w) discard; float old=clamp(v_stuff.z-2.,0.,1.); if(v_stuff.z>1.5&&v_own.z>cHue.w*(1.05-old*.8)+.5*sin(v_own.x*2.1+seed)*sin(v_own.y*1.7)) discard;
   vec3 p=v_own+vec3(seed*3.7,seed*1.3,0.), base=v_c.rgb; vec2 q=v_uv; float rough=mix(.95,.3,v_c.a), metal=0., dirt=v_l.b, a=many(p*.55), b=many(p*3.1), z=v_own.z, lift=dot(n,up), stand=1.-smoothstep(.5,.85,abs(lift)), glow=0., bump=0., mossy=0.; vec3 light=vec3(0.), shine=vec3(0.);
   float runs=speck(vec3(p.xy*5.,p.z*.35))*.6+speck(vec3(p.xy*17.,p.z*.8))*.4, own=fract(seed*.377);
-  vec3 always=vec3(0.); bool made=s==23||(s>=38&&s<43)?false:s>=25&&s!=30; float thin=0., clear=1.; if(made){      // the stuffs of Matter.h
-    int way=int(cGlow.w+.5), what=s==25?0:s==26?1:s==27?3:s==28?4:s==29?8:s==32?5:s==33?6:s==34?7:s==35?9:s==36?10:s==37?11:s==43?6:way==0?0:way==6?11:way==1?2:way==2?3:way==3?5:way==4?6:7; vec3 X=normalize(cRight.xyz*v_turn.x+cAhead.xyz*v_turn.y), Y=normalize(cAhead.xyz*v_turn.x-cRight.xyz*v_turn.y); mat3 M=mat3(X,Y,up); Stuff m=matter(what,v_own,v_uv,n*M,v*M,v_c.rgb,seed,foot,vec4(cWet.x*(what==5?0.:1.),cWet.y*(what==5?.35:1.),smoothstep(.55,1.,v_l.b)*cWet.z,cWet.w),cSoil.rgb);
+  vec3 always=vec3(0.); int over=s>=128?s-128:s; if(s>=128) s=31; bool made=s==23||(s>=38&&s<43)?false:s>=25&&s!=30; float thin=0., clear=1.; if(made){      // the stuffs of Matter.h
+    int way=int(cGlow.w+.5), what=over>=45?over-33:s==25?0:s==26?1:s==27?3:s==28?4:s==29?8:s==32?5:s==33?6:s==34?7:s==35?9:s==36?10:s==37?11:s==43?6:way==0?0:way==6?11:way==1?2:way==2?3:way==3?5:way==4?6:7; vec3 X=normalize(cRight.xyz*v_turn.x+cAhead.xyz*v_turn.y), Y=normalize(cAhead.xyz*v_turn.x-cRight.xyz*v_turn.y); mat3 M=mat3(X,Y,up); Stuff m=matter(what,v_own,v_uv,n*M,v*M,v_c.rgb,seed,foot,vec4(cWet.x*(what==5?0.:1.),cWet.y*(what==5?.35:1.),smoothstep(.55,1.,v_l.b)*cWet.z,cWet.w),cSoil.rgb);
     base=m.tint; n=normalize(M*m.n); rough=m.rough; thin=m.thin; clear=m.open; if(s==32||what==5) shine=mix(cGlow.rgb,base,.35)*m.glow*.30*cMore.y; else if(m.glow>0.&&s!=31) shine=cGlow.rgb*m.glow*.07*cMore.y; }
   if(s==42){      // soil banked against the wall, out of the ground it lies on
     float edge=clamp(v_uv.x,0.,1.)+.45*(many(v_own*vec3(1.3,1.3,.2)+3.)-.5)+.25*(speck(v_own*vec3(7.,7.,.5))-.5);
@@ -112,7 +112,7 @@ void main(){
   vec3 warm=vec3(1.,.60,.27); if(s!=17&&s<25&&s!=23) c+=base*warm*v_l.g*(.10+.8*night)*.5;
   if(s==17){ float lit=step(fract(v_l.g*17.31+seed*.731),cMore.y); vec2 e=q-.5; float room=1.-.55*smoothstep(.1,.6,length(e))+.15*sin(q.x*9.+seed); c+=(cGlow.w>-.5?cGlow.rgb:mix(warm,vec3(1.,.78,.5),fract(v_l.g*7.7+seed)))*lit*night*.55*room; }
   c+=shine*night+always; if(s==19) c=v_c.rgb*(.35+2.4*night); if(s==20){ float x=(q.x/max(1.,1.)-.5), t2=cMore.z; float f=clamp(1.-z/1.35,0.,1.), w=.42*f*f+.05, m=many(vec3(v_own.xy*5.,z*4.-t2*5.)); float core=smoothstep(w,w*.2,length(v_own.xy)+.25*(m-.5)); if(core*f<.12) discard; c=mix(vec3(1.4,.28,.04),vec3(2.2,1.2,.35),core*f)*(.8+1.2*night)*core; }
-  if(s>=38){ c+=base*(.5+.5*lift)*vec3(1.,.74,.52)*.15*night*exp(-max(z,0.)/900.)+base*(1.-metal)*v_sky*.30*(1.-open); float k=1.-exp(-far*(1./17000.+exp(-z/300.)/6500.)); vec3 mist=(v_sky*.62+v_sun*day*(.05+.22*pow(max(dot(-v,aTo.xyz),0.),5.)))*(.45+.55*smoothstep(0.,900.,z))+vec3(1.,.72,.50)*.010*night; c=mix(c,mist,k); }      // a city over all the land breathes: its own haze lies in its depths
+  if(s>=38&&s<45){ c+=base*(.5+.5*lift)*vec3(1.,.74,.52)*.15*night*exp(-max(z,0.)/900.)+base*(1.-metal)*v_sky*.30*(1.-open); float k=1.-exp(-far*(1./17000.+exp(-z/300.)/6500.)); vec3 mist=(v_sky*.62+v_sun*day*(.05+.22*pow(max(dot(-v,aTo.xyz),0.),5.)))*(.45+.55*smoothstep(0.,900.,z))+vec3(1.,.72,.50)*.010*night; c=mix(c,mist,k); }      // a city over all the land breathes: its own haze lies in its depths
   if(aTorch.x>0.) c+=base*(1.-metal)*torchOn(v_pos,n,face,cAt.w);
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.);
 }
