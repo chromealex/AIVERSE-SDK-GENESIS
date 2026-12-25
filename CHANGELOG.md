@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: [Orthros](docs/alien-systems.md), an invented planet of black ridges where the dawn comes as a wall of ash and fire 3.2 km high (`Razors.h`, `DawnFront.h`, `Daybreak.h`). It walks around the planet with the star, by the planet's own clock: `view.dawn` says how long until it is over a place. A refuge in a lava tube has a gate that shuts before it and a clock that counts down to it (`Refuge.h`, `view.refuge`).
 - World viewer: [muddy water at coasts](docs/sea.md) is where it was measured (`examples/planet/Murk.h`, `tools/silt/pack.py`, a year of Sentinel-2): port channels and heads of muddy gulfs that a map calls open sea are no longer turquoise, clear seas stay clear.
 - World viewer: grass and flowers give way to animals ([docs/world-viewer.md](docs/world-viewer.md#животные), `Trample.h`). What a foot stands on lies down and rises again over half a minute, so a herd leaves a trail; flowers and low shrubs taller than a belly bow under the trunk instead of sticking through it, the bell flowers of Pandora stalk by stalk. Test `world_trample`.
 - World viewer: while the floating islands of Pandora load, the wood of each rock is laid out once and kept, a few rocks in a picture. Before, all 220 rocks near the eye were planted anew whenever one more came, which took the page 45 to 70 ms in every frame (`Isles.h`); now it takes 2 to 4.
