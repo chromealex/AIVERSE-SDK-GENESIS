@@ -5,7 +5,11 @@
 //
 //   Bc7 p(w,h);  p.add(x,y,pw,ph,rgba) for every square of the picture;  p.bytes(), p.size(): all levels, the largest first
 //
+// A card that does not know BC7 but ETC2, a phone's, gets that (Etc2.h): fits() finds out, what is packed after it is packed so. Until Dec 25 2026 such pictures lay
+// there plain, four times as large, and nobody saw it: the count was made on a card with BC7.
+//
 // Squares are of any size that is a power of two not less than 8, at multiples of it; the last ones of a row or column may be cut by the edge.
+#include "Etc2.h"
 #include "engine/gfx/Gfx.h"
 #include <algorithm>
 #include <array>
@@ -31,9 +35,10 @@ public:
     aiverse::gfx::TextureHandle texture(aiverse::gfx::Device& dev, const char* label, bool repeat=false) {
         finish(); std::vector<const void*> at; std::vector<std::size_t> sizes;
         for (const Level& l:levels_) { at.push_back(out_.data()+l.at); sizes.push_back(std::size_t((l.w+3)/4)*std::size_t((l.h+3)/4)*16); }
-        aiverse::gfx::TextureDesc d; d.width=w_; d.height=h_; d.format=aiverse::gfx::PixelFormat::BC7; d.repeat=repeat; d.levelCount=int(at.size()); d.levelData=at.data(); d.levelSize=sizes.data(); d.label=label; return dev.createTexture(d);
+        aiverse::gfx::TextureDesc d; d.width=w_; d.height=h_; d.format=etc_ ? aiverse::gfx::PixelFormat::ETC2_RGBA8 : aiverse::gfx::PixelFormat::BC7; d.repeat=repeat; d.levelCount=int(at.size()); d.levelData=at.data(); d.levelSize=sizes.data(); d.label=label; return dev.createTexture(d);
     }
-    static bool fits(const aiverse::gfx::Device& dev) { return dev.supports(aiverse::gfx::PixelFormat::BC7); }
+    static bool fits(const aiverse::gfx::Device& dev) { const bool bc=dev.supports(aiverse::gfx::PixelFormat::BC7); phone=!bc && dev.supports(aiverse::gfx::PixelFormat::ETC2_RGBA8); return bc || phone; }
+    inline static bool phone=false;
     /// A whole picture at once: packed where the card knows how, else plain, with levels in both cases.
     static aiverse::gfx::TextureHandle picture(aiverse::gfx::Device& dev, int w, int h, const std::uint8_t* rgba, const char* label, bool repeat=false) {
         if (w>=1024 && fits(dev)) { Bc7 p(w,h); p.add(0,0,w,h,rgba); if (const auto t=p.texture(dev,label,repeat); t.valid()) return t; }
@@ -114,7 +119,7 @@ private:
         const Level& l=levels_[level]; const int wide=(l.w+3)/4; std::uint8_t q[64];
         for (int j=0;j<h;j+=4) for (int i=0;i<w;i+=4) {
             for (int b=0;b<4;++b) for (int a=0;a<4;++a) std::memcpy(q+(b*4+a)*4,p+(std::size_t(std::min(j+b,h-1))*w+std::min(i+a,w-1))*4,4);
-            block(q,out_.data()+l.at+(std::size_t((y+j)/4)*wide+(x+i)/4)*16);
+            auto* to=out_.data()+l.at+(std::size_t((y+j)/4)*wide+(x+i)/4)*16; if (etc_) etc2::block(q,to); else block(q,to);
         }
     }
     void keep(std::size_t level, int x, int y, int w, int h, const std::uint8_t* p) {
@@ -123,7 +128,7 @@ private:
         for (int j=0;j<h;++j) std::memcpy(tail_.data()+(std::size_t(y+j)*l.w+x)*4,p+std::size_t(j)*w*4,std::size_t(w)*4);
     }
     std::set<std::pair<int,int>> seen_; std::size_t covered_=0;
-    int w_, h_; std::vector<Level> levels_; std::vector<std::uint8_t> out_, tail_; std::size_t tailLevel_=0;
+    int w_, h_; bool etc_=phone; std::vector<Level> levels_; std::vector<std::uint8_t> out_, tail_; std::size_t tailLevel_=0;
 };
 
 } // namespace genesis::world
