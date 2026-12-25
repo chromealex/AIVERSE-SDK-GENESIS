@@ -12,7 +12,7 @@ using planet::Vec;
 
 class Escort {
 public:
-    enum What { Nothing, Rocket, Station, Ship, Satellite };
+    enum What { Nothing, Rocket, Station, Ship, Satellite, Mine };
     /// at: its middle; size: half its length, m; stand: a place on the ground from which it is watched, used while ground() is on.
     struct Target { Vec at, up, along; double size=30; Vec stand; bool there=true; };
 

@@ -200,10 +200,10 @@ window.GenesisAlien = async o => {
     for (const b of document.querySelectorAll('#spots [data-sight]')) b.setAttribute('aria-pressed', +b.dataset.sight === i); at.view.go({ lat, lon, distance, tilt, heading, hour });
   }
   /// How a people goes to space (docs/spaceflight.md): the start seen from the ground, then the camera flies along; its station; its ship to other planets.
-  const SKY = { launch: 'Старт в космос', along: 'Лететь следом', station: 'Станция на орбите', ship: 'Корабль к планетам', stars: 'К другим звёздам' };
+  const SKY = { launch: 'Старт в космос', along: 'Лететь следом', station: 'Станция на орбите', ship: 'Корабль к планетам', mine: 'Металл с астероида', stars: 'К другим звёздам' };
   const WAYS = { thread: 'С земли до орбиты натянута нить. Кабина поднимается по ней несколько дней и ничего не сжигает.', river: 'В двух трубах по кругу бежит железо и само держит их над воздухом. Корабль цепляется за него магнитами и разгоняется.', beam: 'Пузырь поднимает корабль выше облаков. Дальше луч с земли греет в нём воду, и пар толкает его на орбиту.', rocket: 'Ракета сжигает топливо и бросает пустые ступени.' };
   const pad = () => { const p = at && systems.flatMap(s => s.planets).find(p => p.id === at.world.id); return p && p.spaceport; };
-  function skies() { const p = pad(), v = at && (at.view.view || at.view); return !p || !v.launch ? [] : ['launch', 'along', ...(p.station ? ['station'] : []), ...(p.planets ? ['ship'] : []), ...(window.GenesisWave && GenesisWave.has(at.world.id) ? ['stars'] : [])]; }
+  function skies() { const p = pad(), v = at && (at.view.view || at.view); return !p || !v.launch ? [] : ['launch', 'along', ...(p.station ? ['station'] : []), ...(p.planets ? ['ship'] : []), ...(p.mine && p.mine.from <= 0 ? ['mine'] : []), ...(window.GenesisWave && GenesisWave.has(at.world.id) ? ['stars'] : [])]; }
   /// Its first ship that goes to another planet, not to a moon.
   function abroad(v) { const far = new Set(systems.flatMap(s => s.planets).map(p => p.id)); for (let i = 0, q; i < 24 && (q = v.ship(i)); i++) if (far.has(q.to) && q.to !== at.world.id) return i; return 0; }
   function rise_(k) {
@@ -211,9 +211,9 @@ window.GenesisAlien = async o => {
     const v = at && (at.view.view || at.view); if (!v || !v.escort) return; run++; last = null; mark(null); const port = pad(), now = v.rocket, flying = now && now.seconds > -30 && !now.orbit, p = at.spots.querySelector('p');
     const which = k === 'ship' ? abroad(v) : 0;
     // By day, or there is nothing to see: the clock goes on to the light.
-    if (k === 'station' || k === 'ship') v.time(v.sunlit(k, which)); else if (now && (k === 'launch' || !flying)) v.time(v.daylight(at.world.id, now.lat, now.lon));
+    if (k === 'station' || k === 'ship' || k === 'mine') v.time(v.sunlit(k, which)); else if (now && (k === 'launch' || !flying)) v.time(v.daylight(at.world.id, now.lat, now.lon));
     if (k === 'launch' || k === 'along') { if (k === 'launch' || !flying) v.launch(k === 'launch' ? 12 : 4); v.escort('rocket', { ground: k === 'launch' }); } else v.escort(k, { which });
-    if (p) p.textContent = k === 'station' ? T('Она вращается, чтобы у пола был вес.') : k === 'ship' ? T('Корабль собрала модель: перебрала двигатели, корпуса и крылья и оставила самое дешёвое для этого народа.') + (port && port.engine && window.GenesisWave ? ' ' + GenesisWave.engine(port.engine, port.ship[7] / 1000) : '') : T(WAYS[now && now.way || 'rocket']);
+    if (p) p.textContent = k === 'station' ? T('Она вращается, чтобы у пола был вес.') : k === 'ship' ? T('Корабль собрала модель: перебрала двигатели, корпуса и крылья и оставила самое дешёвое для этого народа.') + (port && port.engine && window.GenesisWave ? ' ' + GenesisWave.engine(port.engine, port.ship[7] / 1000) : '') : k === 'mine' ? T(pad().mine.skin ? 'Осколок железного ядра, {n} м. Он в оболочке, зеркало за ним плавит металл светом звезды.' : 'Осколок железного ядра, {n} м. Витки с током держат его и греют, пока металл не потечёт. Ток дают живые листья.', { n: pad().mine.wide }) : T(WAYS[now && now.way || 'rocket']);
     for (const b of document.querySelectorAll('#spots [data-sky]')) b.setAttribute('aria-pressed', b.dataset.sky === k);
   }
   /// Before the wall of the dawn: it is always somewhere, so the camera goes to a place of the high north where it comes in a few minutes. The clock stays as it is.

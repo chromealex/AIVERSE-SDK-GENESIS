@@ -8,6 +8,7 @@
 #include "GrownHull.h"
 #include "HullForm.h"
 #include "VesselForm.h"
+#include "MineForm.h"
 #include "Matter.h"
 #include "Orbits.h"
 #include "RocketForm.h"
@@ -55,6 +56,10 @@ public:
     void yard(std::vector<rocket::fleet::Vessel> v) { yard_=std::move(v); stale_=aged_=true; }
     /// Ships that the model has worked out (src/Shipwright.h), berths after those of the yard; the first of them is the one that goes to other planets.
     void built(std::vector<rocket::Hull> v, double tall) { built_=std::move(v); tall_=tall; stale_=aged_=true; }
+    /// What they have at a small body (MineForm.h). One that was brought goes round their planet, forty of its radii out or under `room`, clear of the nearest moon; one that was not stays near on its own year round the star, `days` long.
+    void mine(const rocket::Mine& q, double days, Vec pole, double room=1e30) { mine_=q; aged_=true; if (!q.can || body_<0) return; const double r=q.far ? 1.2e9 : std::min(radius_*40,room), n=2*planet::kPi/(std::max(days,1.)*86400); lode_=orbits::circle(q.far ? n*n*r*r*r : sky_.mu(body_),r,pole,.35,1.7*spec_.people,.8*spec_.people+1); }
+    bool mines() const { return mine_.can; }
+    double gathered() const { return rocket::gathered(taste_,mine_); }
     struct Berth { int hull=0; Vec at, nose, side; }; void berths(std::vector<Berth> b) { berths_=std::move(b); }
     /// Does its people go up without fire, and how?
     bool other() const { return lift_.go.can; }
@@ -69,8 +74,9 @@ public:
     static constexpr double kShip=74;      // m, length of a ship
     /// A thing in orbit at a date: the body it is told from, its place and the way it flies in the axes of that body, half its size.
     struct Seen { int body=-1; Vec at, nose; double size=1; orbits::Voyage::Where where; };
-    Seen seen(int kind, int i, double jd) const {      // 0 a satellite, 1 the station, 2 a ship
-        Seen o; if (!into_) return o; if (kind==2) { if (i>=ships()) return o; o.where=ships_[std::size_t(i)].when(sky_,jd); o.body=o.where.about; o.at=into_(o.body,jd,o.where.at); o.nose=into_(o.body,jd,o.where.nose); o.size=kShip/2; return o; }
+    Seen seen(int kind, int i, double jd) const {      // 0 a satellite, 1 the station, 2 a ship, 3 the rock they take metal from
+        Seen o; if (!into_) return o; if (kind==3) { if (!mine_.can) return o; const double t=jd-2451545; o.body=body_; o.at=into_(body_,jd,lode_.at(t)); o.nose=into_(body_,jd,lode_.way(t)); o.size=mine_.wide*1.1; return o; }
+        if (kind==2) { if (i>=ships()) return o; o.where=ships_[std::size_t(i)].when(sky_,jd); o.body=o.where.about; o.at=into_(o.body,jd,o.where.at); o.nose=into_(o.body,jd,o.where.nose); o.size=kShip/2; return o; }
         if (kind==1 ? !reach_.station : i>=int(round_.size())) return o; const auto& c=kind==1 ? home_ : round_[std::size_t(i)]; const double t=jd-2451545; o.body=body_; o.at=into_(body_,jd,c.at(t)); o.nose=into_(body_,jd,c.way(t)); o.size=kind==1 ? wide_ : 6; return o; }
 
     /// How far out a ship reaches, m: one of the model has skins much wider than its hull, and they face the star.
@@ -241,13 +247,15 @@ private:
     /// The satellites, the station and the ships that are told from this body.
     void flock(gfx::Device& dev, const Frame& f) {
         flocks_.erase(f.body); if (!into_ || body_<0) return; Flock o; const double jd=f.julianDay, R=f.radius; const Vec sun=planet::normalize(f.toBodyAxis(f.sun)); const double pixel=2*std::tan(f.camera.fovY*.5)/f.height;
-        if (aged_) { for (auto& m:craft_) free(dev,m); aged_=false; } enum { kBall, kLong, kDish, kWheel, kNear, kFar, kWing, kWingNear, kOff };      // kOff: the same four as they look from far away
-        const auto grown=[&](int k) { k-=k>=kOff ? kOff-kNear : 0; return k==kFar || k==kWing ? 0 : 1; }; const auto made=[&](int k) { return k>=kNear && std::size_t(grown(k))<built_.size(); }; const auto along_=[&](int k) { return made(k) ? rocket::span(built_[std::size_t(grown(k))])*2 : yard_.empty() ? kShip : yard_[k==kFar ? 3 : 2].length; }; const auto form=[&](int k) -> const Made& { auto& m=craft_[std::size_t(k)]; if (!m.points.valid()) { auto mesh=k<=kDish ? rocket::satellite(taste_,k,k ? 2.6 : 1.) : k==kWheel ? rocket::station(taste_,wide_) : made(k) ? rocket::grown(taste_,built_[std::size_t(grown(k))],tall_,(k-kNear)%4>=2 ? 2 : 1,k>=kOff) : yard_.empty() ? rocket::ship(taste_,kShip,k==kFar) : rocket::vessel(taste_,yard_[k==kFar ? 3 : 2]); m=load(dev,mesh); } return m; };
+        if (aged_) { for (auto& m:craft_) free(dev,m); aged_=false; } enum { kBall, kLong, kDish, kWheel, kNear, kFar, kWing, kWingNear, kOff, kMine=kOff+4 };      // kOff: the same four as they look from far away
+        const auto grown=[&](int k) { k-=k>=kOff ? kOff-kNear : 0; return k==kFar || k==kWing ? 0 : 1; }; const auto made=[&](int k) { return k>=kNear && k!=kMine && std::size_t(grown(k))<built_.size(); }; const auto along_=[&](int k) { return made(k) ? rocket::span(built_[std::size_t(grown(k))])*2 : yard_.empty() ? kShip : yard_[k==kFar ? 3 : 2].length; }; const auto form=[&](int k) -> const Made& { auto& m=craft_[std::size_t(k)]; if (!m.points.valid()) { auto mesh=k<=kDish ? rocket::satellite(taste_,k,k ? 2.6 : 1.) : k==kWheel ? rocket::station(taste_,wide_) : k==kMine ? rocket::mined(taste_,mine_,tall_) : made(k) ? rocket::grown(taste_,built_[std::size_t(grown(k))],tall_,(k-kNear)%4>=2 ? 2 : 1,k>=kOff) : yard_.empty() ? rocket::ship(taste_,kShip,k==kFar) : rocket::vessel(taste_,yard_[k==kFar ? 3 : 2]); m=load(dev,mesh); } return m; };
         const auto add=[&](int k, Vec at, Vec x, Vec y, Vec z, double seen, float seed) { const double far=planet::length(at-f.eye), size=k<=kDish ? 3 : k==kWheel ? wide_ : along_(k)/2; if (far>seen) return false; const double along=planet::dot(at,sun), off=planet::length(at-sun*along); const bool lit=along>0 || off>R;
             if (size*2/std::max(far-size,1.)>pixel*1.2) { Item i; i.form=&form(made(k) && far>size*.9 ? k+kOff-kNear : k); i.at=at-(k>=kNear && !made(k) ? z*(along_(k)/2) : Vec{}); i.x=x; i.y=y; i.z=z; i.seed=seed; o.items.push_back(i); }
             else if (o.dots.size()<std::size_t(kDots)) { const auto p=f.toScene(at); const double fade=std::min(1.,(seen-far)/(seen*.3)); o.dots.push_back({p.x,p.y,p.z,float((lit ? 1 : k==kWheel ? .25 : 0)*fade*(k<=kDish ? .55 : 1.1))}); } return true; };
         if (f.body==body_) { for (std::size_t i=0;i<round_.size();++i) { const auto q=seen(0,int(i),jd); const Vec up=planet::normalize(q.at), y=planet::cross(up,q.nose); add(i==0 ? kBall : i%3 ? kLong : kDish,q.at,y,q.nose*-1.,up,R*7,float(50+i)); }
             if (reach_.station) { const auto q=seen(1,0,jd); const Vec up=planet::normalize(q.at), z=planet::normalize(planet::cross(up,q.nose)), x0=q.nose, y0=planet::cross(z,x0); const double rate=std::sqrt(.35*spec_.world.gravity/wide_), a=std::fmod(rate*std::remainder(jd-2451545,1.)*86400,2*planet::kPi); add(kWheel,q.at,x0*std::cos(a)+y0*std::sin(a),y0*std::cos(a)-x0*std::sin(a),z,R*30,49); } }
+        if (f.body==body_ && mine_.can) { const auto q=seen(3,0,jd); const double far=planet::length(q.at-f.eye), wide=rocket::gathered(taste_,mine_); if (wide*2/std::max(far-wide,1.)>pixel*1.5) { Item i; i.form=&form(kMine); i.at=q.at; i.z=sun; i.x=planet::normalize(planet::cross(std::fabs(planet::dot(q.nose,sun))<.95 ? q.nose : planet::normalize(q.at),sun)); i.y=planet::cross(i.z,i.x); i.seed=70; o.items.push_back(i); }
+            else if (far<R*400 && o.dots.size()<std::size_t(kDots)) { const auto p=f.toScene(q.at); o.dots.push_back({p.x,p.y,p.z,.9f}); } }
         for (int i=0;i<ships();++i) { const auto q=seen(2,i,jd); if (q.body!=f.body) continue; const Vec side=planet::normalize(planet::cross(q.nose,std::fabs(planet::dot(q.nose,sun))<.98 ? sun : planet::normalize(q.at))), x=planet::cross(side,q.nose); const bool far=ships_[std::size_t(i)].planet; const int body=far ? kFar : kNear; const bool turned=made(body); const std::size_t before=o.items.size(); const bool there=add(far ? kFar : kNear,q.at,turned ? x : side,turned ? side : x*-1.,q.nose,R*400,float(60+i));
             if (turned && o.items.size()>before && !built_[std::size_t(grown(body))].sheets.empty()) { Item w; const int wing=far ? kWing : kWingNear; w.form=&form(planet::length(q.at-f.eye)>rocket::span(built_[std::size_t(grown(body))])*.9 ? wing+kOff-kNear : wing); w.at=q.at+q.nose*built_[std::size_t(grown(body))].boom; w.x=planet::cross(side,sun); w.y=side; w.z=planet::cross(w.x,w.y); w.seed=float(60+i); o.items.push_back(w); }      // its skins turn about their booms to the star
             if (!there || q.where.burns<=0 || !yard_.empty() || !built_.empty()) continue;
@@ -314,7 +322,7 @@ private:
 
     std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool lean_=false, paged_=false, instant_=false; int air_at_=1, body_=-1; double radius_=1, level_=NAN, t_=-60, glow_=0; SpaceportSpec spec_; rocket::Taste taste_; rocket::flight::Launch launch_; rocket::Rocket form_; rocket::Pad pad_; std::string error_;
     Vec up_, x_, y_, fireAt_, was_; Pose now_; bool made_=false, shown_=false, moved_=false, smoky_=false, fresh_=true, stood_=true; std::vector<Fall> falls_; std::vector<Made> stages_; Made nose_[2], base_, arm_, load_; std::vector<Item> list_; std::size_t bytes_=0; Fire fire_{}; CastLog log_;
-    double raised_=-1, watch_[2]{200,300}, stoodAt_=1e30; bool flies_=true; orbits::Reach reach_; orbits::Sky sky_; std::function<Vec(int,double,Vec)> into_; std::vector<orbits::Circle> round_; orbits::Circle home_; std::vector<orbits::Voyage> ships_; double wide_=30; std::array<Made,12> craft_; std::vector<float> laidLow_; std::vector<double> probe_; std::size_t asked_=0; Vec eye_; std::vector<rocket::fleet::Vessel> yard_; std::vector<rocket::Hull> built_; double tall_=1.7; std::vector<Berth> berths_; std::vector<Made> hulls_; bool stale_=true, aged_=false; std::map<int,Flock> flocks_;
+    double raised_=-1, watch_[2]{200,300}, stoodAt_=1e30; bool flies_=true; orbits::Reach reach_; orbits::Sky sky_; std::function<Vec(int,double,Vec)> into_; std::vector<orbits::Circle> round_; orbits::Circle home_; std::vector<orbits::Voyage> ships_; double wide_=30; std::array<Made,13> craft_; rocket::Mine mine_; orbits::Circle lode_; std::vector<float> laidLow_; std::vector<double> probe_; std::size_t asked_=0; Vec eye_; std::vector<rocket::fleet::Vessel> yard_; std::vector<rocket::Hull> built_; double tall_=1.7; std::vector<Berth> berths_; std::vector<Made> hulls_; bool stale_=true, aged_=false; std::map<int,Flock> flocks_;
     gfx::ShaderHandle shader_, cast_, dot_, line_; gfx::PipelineHandle pipe_, castPipe_, dotPipe_, linePipe_; rocket::Lift lift_; std::vector<Line> lines_; std::vector<double> sunk_; std::vector<float> upright_; double settled_=-1; Matter matter_; bool laid_=false; static constexpr int kMatter=8; Noise noise_; VolumePass march_; Program place_, flame_;
 
     static constexpr const char* kBlock=R"(
@@ -327,15 +335,15 @@ void main(){ gl_Position=cClip*vec4(cAt.xyz+cRight.xyz*a_at.x+cAhead.xyz*a_at.y+
     static constexpr const char* kVertex=R"(
 layout(location=0) in vec3 a_at; layout(location=1) in vec4 a_n; layout(location=2) in vec4 a_c; layout(location=3) in vec2 a_uv; layout(location=4) in vec4 a_l;
 out vec3 v_pos; out vec3 v_n; out vec3 v_own; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec4 v_c; out vec4 v_l; out vec2 v_uv; flat out float v_stuff;
-// The sheet of the air ends where the air does. Farther out a sun that stands low, even under the feet, shines past the planet: its ray is followed to the rim of the air, or misses it.
-float atRim(float r,float mu){ if(r<=aSize.y||mu>=0.) return mu; float q=r/aSize.y*sqrt(1.-mu*mu); return q>=1.?1.:-sqrt(1.-q*q); }
+// The table of the air ends at its top. Farther out a star that stands under the level may be clear of the planet: what counts is where its ray comes into the air.
+vec3 starAt(float r,float mu){ float y=aSize.y, b=r*sqrt(max(1.-mu*mu,0.)); if(r<=y) return airSunAt(r,mu); return mu>=0.||b>=y?airSunAt(y,1.):airSunAt(y,-sqrt(max(1.-b*b/(y*y),0.))); }
 void main(){ vec3 n=a_n.xyz/127.5-1., s=cAt.xyz+cRight.xyz*a_at.x+cAhead.xyz*a_at.y+cUp.xyz*a_at.z, up=normalize(s*cAt.w+aEye.xyz); float mu=dot(up,aTo.xyz), r=max(length(s*cAt.w+aEye.xyz),aSize.x);
 #ifdef SUNS
   airUp=up;
 #endif
   v_pos=s; v_own=a_at; v_n=normalize(cRight.xyz*n.x+cAhead.xyz*n.y+cUp.xyz*n.z); v_c=vec4(a_c.rgb*a_c.rgb,a_c.a); v_l=a_l; v_uv=a_uv; v_stuff=a_n.w;
   // Over the air the sky is black and only the lit planet below shines back.
-  float dip=sqrt(max(1.-aSize.x*aSize.x/(r*r),0.)), thin=airy()?exp(-max(r-aSize.x,0.)/20000.):0.; v_sun=airSunAt(r,atRim(r,mu))*.31830989*smoothstep(-.012,.012,mu+dip); v_sky=(airy()?airSky(mu):vec3(0.))*thin*.31830989; airThrough(normalize(s),length(s)*cAt.w,v_haze,v_left); gl_Position=u_viewProj*vec4(place(s),1.); }
+  float dip=sqrt(max(1.-aSize.x*aSize.x/(r*r),0.)), thin=airy()?exp(-max(r-aSize.x,0.)/20000.):0.; v_sun=starAt(r,mu)*.31830989*smoothstep(-.012,.012,mu+dip); v_sky=(airy()?airSky(mu):vec3(0.))*thin*.31830989; airThrough(normalize(s),length(s)*cAt.w,v_haze,v_left); gl_Position=u_viewProj*vec4(place(s),1.); }
 )";
     // Stuffs of RocketForm.h: 0 poured glass, 1 living skin, 2 threads, 3 ice, 4 cut rock, 5 reef, 6 burnt, 7 hard ground, 8 lamp, 9 glass, 10 sail, 11 dark.
     static constexpr const char* kFragment=R"(
@@ -368,6 +376,10 @@ void main(){
     if(v_uv.x>.44+.40*many(v_own*vec3(1.3,1.3,.2)+3.)+.22*speck(v_own*vec3(7.,7.,.5))) discard; vec3 z=vec3(length(cRight.xyz),length(cAhead.xyz),length(cUp.xyz)); mat3 B=mat3(cRight.xyz/z.x,cAhead.xyz/z.y,cUp.xyz/z.z); Stuff m=mtGround(v_own,n*B,cSoil.rgb,vec3(0.),0.,0.,cHow.w*.37); base=cSoil.rgb*clamp(dot(m.tint,vec3(.3,.6,.1))/max(dot(cSoil.rgb,vec3(.3,.6,.1)),.004),.25,1.5)*mix(1.,.74,v_l.a); n=normalize(B*m.n); rough=m.rough; }
   else if(s==12){ // a thin skin blown tight: veins, and the light behind it comes through
     vec2 q=v_uv*vec2(1.,1.4); float net=min(abs(speck(vec3(q*.9,1.))-.5),abs(speck(vec3(q*2.3,4.))-.5)*1.4); base*=1.-.45*smoothstep(.05,.0,net); base*=.86+.28*a; rough=.24; wrap=1.5; }
+  else if(s==15){ // a small body: dust in its hollows, bare metal where it was broken
+    float g=many(p*.11), h=many(p*.9+5.), k=speck(p*7.); vec3 d=vec3(speck(p*.33),speck(p*.33+9.),speck(p*.33+17.))+.5*vec3(speck(p*1.7+3.),speck(p*1.7+13.),speck(p*1.7+23.))*smoothstep(3.,.4,foot)-.75; n=normalize(n+d*.55); float bare=smoothstep(.52,.66,g+.25*(h-.5))*v_c.a; base*=mix(.55+.7*h,1.5,bare)*(.85+.3*k*near); metal=.75*bare; rough=mix(.95,.42,bare); }
+  else if(s==16){ base*=.0; rough=.9; }
+  else if(s==17){ metal=.85; rough=.34; base*=.8+.4*speck(vec3(v_uv*.7,3.)); }
   else if(s==9) rough=.07; else if(s==10){ float g=max(line(v_uv.x,.55,.012,foot),line(v_uv.y,.55,.012,foot)); base*=.6+.9*speck(vec3(v_uv*2.2,2.)); base=mix(base,vec3(.30,.26,.20),g*.35); rough=.18; metal=.3; }
   if(s<6&&v_l.b>.62&&cSoil.w>.5){ // soil that slid down the wall and dust thrown on it
     float k=(v_l.b-.62)*2.6316+.62*(a-.5)+.40*(b-.5)+.18*(speck(p*9.)-.5), d=clamp(smoothstep(.62,.90,k)*.92+.35*smoothstep(.25,.8,k)*smoothstep(.40,.65,many(p*1.4+11.)),0.,1.); base=mix(base,cSoil.rgb*(.86+.28*speck(p*21.)),d); rough=mix(rough,.96,d); metal*=1.-d; own_*=1.-d; }
@@ -393,6 +405,7 @@ void main(){
   if(cHow.y>0.||cSoil.w>.5) c+=base*(1.-metal*.6)*vec3(1.,.90,.74)*(.035+.05*smoothstep(.9,-.2,lift))*night*open*smoothstep(400.,60.,v_own.z);
   if(own_>0.&&(s==1||s==12)) c+=base*own_*night*.012;
   if(s==8) c=v_c.rgb*(.50+1.7*night);
+  if(s==16){ vec3 m=v_own*.10+cHow.w; float skin=many(m+.35*many(m*2.3)), crack=smoothstep(.10,.0,abs(skin-.5)); float edge=.45+.55*max(dot(n,v),0.); c=v_c.rgb*mix(.45,2.1,max(crack,smoothstep(.64,.46,skin)*.6))*edge; }
   if(aTorch.x>0.) c+=(base*(1.-metal)+F0*.4*metal)*torchOn(v_pos,n,face,cAt.w);
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.);
 }
@@ -401,9 +414,11 @@ void main(){
     // A strand from knot to knot, turned to the eye, never thinner than a point of the picture: where it would be, it lets through what is behind.
     static constexpr const char* kLineVertex=R"(
 out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec3 v_side; out vec3 v_to; out float v_over; out float v_v; out float v_thin; out float v_long; flat out vec3 v_star;
+// The table of the air ends at its top. Farther out a star that stands under the level may be clear of the planet: what counts is where its ray comes into the air.
+vec3 starAt(float r,float mu){ float y=aSize.y, b=r*sqrt(max(1.-mu*mu,0.)); if(r<=y) return airSunAt(r,mu); return mu>=0.||b>=y?airSunAt(y,1.):airSunAt(y,-sqrt(max(1.-b*b/(y*y),0.))); }
 void main(){ v_star=aTo.xyz; int q=gl_VertexID/6, k=gl_VertexID%6, i=q+(k==1||k==4||k==5?1:0); float g=k==0||k==1||k==4?-1.:1.;
   vec4 a=lAt[i], b=lSide[i]; vec3 s=a.xyz+b.xyz*a.w*g; vec3 e=s*lHow.x+aEye.xyz; float r=max(length(e),aSize.x), mu=dot(e/length(e),aTo.xyz), dip=sqrt(max(1.-aSize.x*aSize.x/(r*r),0.)), thin=airy()?exp(-max(r-aSize.x,0.)/20000.):0.;
-  v_sun=airSunAt(r,mu)*.31830989*smoothstep(-.012,.012,mu+dip); v_sky=(airy()?airSky(mu):vec3(0.))*thin*.31830989+v_sun*.08*dip; airThrough(normalize(s),length(s)*lHow.x,v_haze,v_left); v_side=b.xyz; v_to=-normalize(s); v_over=b.w; v_v=g; v_long=float(i); v_thin=lHow.z>0.?1.:exp(-max(length(e)-lTone.y,0.)/lTone.x); gl_Position=lClip*vec4(place(s),1.); }
+  v_sun=starAt(r,mu)*.31830989*smoothstep(-.012,.012,mu+dip); v_sky=(airy()?airSky(mu):vec3(0.))*thin*.31830989+v_sun*.08*dip; airThrough(normalize(s),length(s)*lHow.x,v_haze,v_left); v_side=b.xyz; v_to=-normalize(s); v_over=b.w; v_v=g; v_long=float(i); v_thin=lHow.z>0.?1.:exp(-max(length(e)-lTone.y,0.)/lTone.x); gl_Position=lClip*vec4(place(s),1.); }
 )";
     static constexpr const char* kLineFragment=R"(
 flat in vec3 v_star; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec3 v_side; in vec3 v_to; in float v_over; in float v_v; in float v_thin; in float v_long; layout(location=0) out vec4 o;
