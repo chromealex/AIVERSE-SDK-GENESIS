@@ -75,6 +75,9 @@ public:
         paws_.push_back({place,ahead,cross(place,ahead)*double(side),size,.62*size,hind,0xb0b5u+2654435761u*++trodden_}); if (paws_.size()>64) paws_.erase(paws_.begin());
     }
 
+    /// None of them was ever here: the same step shown again must not go down into its own old print.
+    void unpaw() { trodden_-=std::uint32_t(paws_.size()); paws_.clear(); }
+
     double trodden(Vec d, double around=0) const override {
         double most=0; for (const auto& c:paws_) if (length(d-c.middle)*radius()<c.reach+around) { if (around>0) return 1; const Vec p=(d-c.middle)*(radius()/c.size); double hoof=0; most=std::max(most,ease(outline(c,dot(p,c.ahead),dot(p,c.out),hoof)/.02+.5)); }
         return std::max(most,ground_->trodden(d,around));
