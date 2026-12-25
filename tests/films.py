@@ -65,12 +65,16 @@ def main():
     assert all(k in text for k in ("2,3 часа", "в 35 раз шире Луны", "до 25 м", "18 %"))
     station, giant = moons["film-death-star"]
     assert station["station"] and station["radiusKm"] == 80 and giant["radiusEarth"] * 6371 * 2 < station["km"] < moons["film-yavin-4"][0]["km"] / 2
+    # The warship keeps within the reach of the station's own pull, clear of its walls, and the page tells the length destroyer.bin has.
+    ship, _ = moons["film-star-destroyer"]
+    reach = station["km"] * (4 / 3 * math.pi * 80000 ** 3 * 1000 / (3 * 600 * 5.972e24)) ** (1 / 3)
+    assert ship["ship"] and ship["round"] == "film-death-star" and 1.5 * station["radiusKm"] < ship["km"] < reach and abs(ship["days"] * 24 - 14) < .2 and "'2,6 км'" in text and "14 часов" in text, (ship, reach)
     # A body is as large as its map: with three kilometres between the two all of Yavin 4 stood dry above its sea.
     for q in list(planets.values()) + [m for m, _ in moons.values()]:
         if "numbers" in q:
             assert abs(q["numbers"]["radiusKm"] - q.get("radiusKm", q.get("radiusEarth", 0) * 6371)) < .05, q["id"]
     for m, p in moons.values():
-        assert abs((m["days"] * 86400) ** 2 * 3.986004e14 * (p["gas"]["massEarth"] if "gas" in p else p["massEarth"]) / (4 * 3.14159265 ** 2 * (m["km"] * 1000) ** 3) - 1) < .01, m["id"]
+        assert abs((m["days"] * 86400) ** 2 * (3.986004e14 * (p["gas"]["massEarth"] if "gas" in p else p["massEarth"]) if "round" not in m else 6.6743e-11 * 4 / 3 * math.pi * 80000 ** 3 * 1000) / (4 * 3.14159265 ** 2 * (m["km"] * 1000) ** 3) - 1) < .01, m["id"]
     form = (ROOT / "examples/world/Station.h").read_text(encoding="utf-8")
     half, narrow, dish = (float(re.search(rf"\b{k}=([\d.]+)", form).group(1)) for k in ("half", "narrow", "dish"))
     assert half * 2 == 1400 and narrow * 2 == 75 and abs(2 * 80 * math.sin(math.radians(dish)) - 47) < 1 and all(k in text for k in ("1,4 км шириной", "75 м шириной", "'47 км'"))

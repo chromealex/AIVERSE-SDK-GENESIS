@@ -50,7 +50,7 @@ Look wallAt(vec3 p,vec3 n,float px){
   Look m; m.shine=vec3(0.); m.gloss=0.; m.bend=vec2(0.); m.sheen=.14; m.sharp=22.; if(p.x>263.9&&lift(vec3(266.-p.x,p.y,-p.z),vec3(-n.x,n.y,-n.z),px,m)) return m; vec3 a=abs(n); float z=abs(p.z), ez=70.-z, near=.05+gNear*2.;
   if(p.x>250.) return passageLook(p,n,px,every(p.x-250.,3.));
   vec3 f=vec3(p.x-place(p.x),p.y-rise(p.y),abs(z-56.)); if(z>50.&&max(max(abs(f.x)-3.6,abs(f.y)-4.2),f.z-3.4)<0.&&ship(f)<near){ fighterLook(m,f,a,px); gOn=vec2(-1e9); return m; }
-  f=vec3(150.-p.x,p.y,-p.z); if(abs(f.x)<11.&&z<5.&&p.y>.02+gNear&&shuttle(f)<near){ shuttleLook(m,f,vec3(-n.x,n.y,-n.z),px); gOn=vec2(-1e9); return m; }
+  f=vec3(150.-p.x,p.y,-p.z); if(abs(f.x)<11.&&z<8.9&&p.y>.02+gNear&&shuttle(f)<near){ shuttleLook(m,f,vec3(-n.x,n.y,-n.z),px); gOn=vec2(-1e9); return m; }
   if(n.y>.8&&p.y<.05+gNear){ glassDeck(m,p,1.,px); float lane=mark(abs(ez-9.),.07,px)*step(4.,p.x)*step(p.x,244.); m.color+=vec3(.30)*lane; return m; }
   float o=portal(p); if(p.x<3.9&&o>-.1&&o<3.){ frameLook(m,o,1.5,p.x); if(p.x<1.4) m.shine=vec3(.80,.90,1.)*2.; return m; }
   m.color=vec3(.085,.095,.115); m.sheen=.2; m.sharp=40.;

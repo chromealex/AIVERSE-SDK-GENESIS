@@ -1,21 +1,22 @@
 // The lift of the Death Star on the page (world/Lift.h): the levels on its buttons in the language of the page, the keys 1 to 9, its sounds.
-//   const lift = GenesisLift({view, name, note});    name(stop, row): what a button says, note(stop, row): what there is on that level, small on the screen over the door      lift.words(): in another language      lift.stop()
+//   const lift = GenesisLift({view, name, note, plates});    name(stop, row): what a button says, note(stop, row): what there is on that level, small on the screen over the door; plates(): what stands over the doors of the warship, or null      lift.words(): in another language      lift.stop()
 // The board and the cabin are drawn by the scene; a press by mouse or finger comes to it through the picture itself (gestures() in world.js).
 // The sounds are sums, no recordings, and are heard only while the sound of the page is on (sound.js).
 (() => {
 'use strict';
 const WIDE = 640, HIGH = 96, ROWS = 20, NOTES = 10;      // deck::lift in Lift.h
 /// The picture of the words: one byte a pixel, a row a button from the top, and from row NOTES on what is on that level.
-function paint(names, notes, family) {
-  const c = document.createElement('canvas'); c.width = WIDE; c.height = HIGH * ROWS; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'center';
+/// signs: what stands over the doors of the warship, a row each after the notes (ShipLayer.h); the picture is higher then.
+function paint(names, notes, family, signs = []) {
+  const c = document.createElement('canvas'); c.width = WIDE; c.height = HIGH * (ROWS + signs.length); const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'center';
   // wide: what a row may take of its width; a button is narrower than the screen.
   const row = (text, at, wide, high) => { let px = high; do g.font = `600 ${px}px ${family}`; while (g.measureText(text).width > wide && --px > 30); g.fillText(text, WIDE / 2, (at + .5) * HIGH + 2, wide); };
-  names.slice(0, NOTES).forEach((n, i) => row(n, i, 480, 60)); notes.slice(0, NOTES).forEach((n, i) => row(n, i + NOTES, WIDE - 12, 56));
-  const a = g.getImageData(0, 0, c.width, c.height).data, out = new Uint8Array(WIDE * HIGH * ROWS); for (let i = 0; i < out.length; i++) out[i] = a[i * 4]; return out;
+  names.slice(0, NOTES).forEach((n, i) => row(n, i, 480, 60)); notes.slice(0, NOTES).forEach((n, i) => row(n, i + NOTES, WIDE - 12, 56)); signs.forEach((n, i) => row(n, i + ROWS, WIDE - 12, 60));
+  const a = g.getImageData(0, 0, c.width, c.height).data, out = new Uint8Array(WIDE * c.height); for (let i = 0; i < out.length; i++) out[i] = a[i * 4]; return out;
 }
-window.GenesisLift = ({ view, name, note = () => '' }) => {
+window.GenesisLift = ({ view, name, note = () => '', plates = () => null }) => {
   let done = false, raf = 0, was = null, told = '', hum = null;
-  const words = () => { const l = view.cabin; if (!l) { told = ''; return; } const names = l.buttons.map(name), notes = l.buttons.map(note), key = [...names, ...notes].join('\n'); if (key === told) return; if (view.cabinNames(paint(names, notes, getComputedStyle(document.body).fontFamily || 'sans-serif'))) told = key; };
+  const words = () => { const l = view.cabin; if (!l) { told = ''; return; } const names = l.buttons.map(name), notes = l.buttons.map(note), signs = plates() || [], key = [...names, ...notes, ...signs].join('\n'); if (key === told) return; if (view.cabinNames(paint(names, notes, getComputedStyle(document.body).fontFamily || 'sans-serif', signs))) told = key; };
 
   // ---- what is heard
   const heard = () => { const s = window.GenesisSound; return s && s.site && s.site.on && s.context && s.out ? s : null; };

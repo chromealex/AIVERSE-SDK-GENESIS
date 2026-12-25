@@ -232,7 +232,7 @@ public:
     /// A hand presses a button: the doors shut and the lift goes; that of this level lets one out. False: it goes already, or nobody is there to press.
     bool press(int button) {
         if (!on_ || button<0 || button>=kButtonCount || trip_.on() || kDoors[level_]<0 || inCabin(eye_).x>3.4) return false;
-        trip_.push(button); going_=false; own_=false; push_=way_={}; reach_=0; legs_.clear(); leg_=0; if (button==buttonOf(level_)) { out_=1e-6; return true; }
+        trip_.push(button); going_=false; own_=false; push_=way_={}; reach_.left=0; legs_.clear(); leg_=0; if (button==buttonOf(level_)) { out_=1e-6; return true; }
         to_=kButtons[button].level; trip_.go(buttonOf(level_),button); const Vec e=inCabin(eye_); if (e.x>.6) drawn_=true; return true;
     }
     const lift::Trip& trip() const { return trip_; }

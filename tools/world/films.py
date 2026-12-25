@@ -43,6 +43,8 @@ GIANT_MASS = 600                        # Earths
 MOONS = [
     {"id": "film-yavin-4", "name": "Yavin 4", "radiusKm": 5100, "km": 1500000, "phase": .9, "mass": .5, "light": 1.0, "color": [.05, .09, .04], "bright": .2, "rain": 2400, "air": {"pressurePa": 125000, "oxygenPpm": 200000, "carbonDioxidePpm": 700, "oceanPermille": 620}},
     {"id": "film-death-star", "name": "Death Star", "radiusKm": 80, "km": 420000, "phase": 5.2, "station": True, "turn": 104, "color": [.2, .2, .2]},
+    # A warship on watch round the station, 2.6 km long (examples/world/Destroyer.h): the length is ours, the reference books say 1.6. The station pulls as if it were of water.
+    {"id": "film-star-destroyer", "name": "Star Destroyer", "radiusKm": 1.331, "km": 210, "phase": 2.4, "ship": True, "round": "film-death-star", "color": [.2, .2, .2]},
 ]
 
 # "Pitch Black" (2000): a dry world of three suns where night falls only when a neighbour hides the sun, once in 22 years. In the film the planet stands between
@@ -196,7 +198,10 @@ def yavin(numbers):
     row = {**YAVIN, "drawn": ["place", "orbit", "planet"], "planets": []}
     p = {**GIANT, "days": round(365.25 * math.sqrt(GIANT["au"] ** 3 / s["massSun"]), 4), "gas": {"massEarth": GIANT_MASS, "gravityG": round(GIANT_MASS / GIANT["radiusEarth"] ** 2, 2), "fluxEarth": round(sun / GIANT["au"] ** 2, 3), "teqK": 262, "locked": False, "hours": GIANT["dayHours"], "estimated": ["mass"]}, "moons": []}
     for m in MOONS:
-        days = 2 * math.pi * math.sqrt((m["km"] * 1000) ** 3 / (3.986004e14 * GIANT_MASS)) / 86400
+        pull = 3.986004e14 * GIANT_MASS
+        if "round" in m:
+            pull = 6.6743e-11 * 4 / 3 * math.pi * (next(h["radiusKm"] for h in MOONS if h["id"] == m["round"]) * 1000) ** 3 * 1000
+        days = 2 * math.pi * math.sqrt((m["km"] * 1000) ** 3 / pull) / 86400
         o = {**{k: m[k] for k in ("id", "name", "radiusKm", "km", "phase", "color")}, "e": 0, "days": round(days, 4)}
         if "air" in m:
             o["bright"] = m["bright"]
@@ -208,6 +213,8 @@ def yavin(numbers):
             n["plants"]["generated"] = True      # its jungle is grown from its numbers (examples/planet/Herbs.h)
             o["numbers"], o["radiusKm"] = n, n["radiusKm"]      # the map is a few kilometres off what was asked for, and the ball must be as large
             print(f"{m['id']}: {n['climate']} {n['surfaceC']} C, {n['gravityG']} g, sea {n['sea']}, {o['days']} days")
+        elif "ship" in m:
+            o["ship"], o["round"] = True, m["round"]
         else:
             o["station"], o["turn"] = True, m["turn"]
         p["moons"].append(o)
