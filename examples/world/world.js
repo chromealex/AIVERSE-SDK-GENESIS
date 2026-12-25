@@ -96,7 +96,7 @@ function other(q, infos, epoch = 0) {
   const late = q.jd ? q.jd - epoch : 0, since = (phase, days) => (phase - 2 * Math.PI / days * late) % (2 * Math.PI);
   const ra = q.ra * RAD, dec = q.dec * RAD, to = [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)], east = [-Math.sin(ra), Math.cos(ra), 0], n = lean(east, cross(to, east), (q.turn ?? drawn((q.star.name || q.star.id) + ' turn')) * 2 * Math.PI), aside = cross(n, to);
   const pit = q.star.hole, S = window.GenesisStar, k = q.star.kelvin, shine = k => { const c = S.linear(k), w = S.balance(c), light = c.map((v, i) => v * w[i]), full = .2126 * light[0] + .7152 * light[1] + .0722 * light[2]; return light.map(v => v / full); };
-  const out = [{ id: q.star.id, parent: -1, radius: q.star.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: [...poleOf(n), 0, q.star.turns ?? 4], color: [1, 1, 1], at: to.map((v, i) => v * q.pc * PC + (q.variantOf ? n[i] * .005 * PC : 0)), kelvin: k, gravity: 274 * q.star.massSun / q.star.radiusSun ** 2, light: shine(k) }];
+  const out = [{ id: q.star.id, parent: -1, radius: q.star.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: [...poleOf(n), 0, q.star.turns ?? 4], color: [1, 1, 1], at: to.map((v, i) => v * q.pc * PC + (q.variantOf ? n[i] * .005 * PC : 0)), crowd: q.crowd || 0, kelvin: k, gravity: 274 * q.star.massSun / q.star.radiusSun ** 2, light: shine(k) }];
   // The middle may be a black hole whose gas shines on the planets (docs/film-planets.md): hole {outer: of the gas, in GM/c2, kelvin: of its hottest ring, even: 0..1, how much is taken off the difference between the side that comes nearer and the one that goes away, leans: degrees from the gas to the orbits}.
   if (pit) { const metre = 1476.625 * q.star.massSun; Object.assign(out[0], { radius: 2 * metre, look: 'hole', lit: true, pole: [...poleOf(n), 0, 0], fit: 12, gas: 'thin', outer: pit.outer, peak: pit.kelvin, even: pit.even || 0, crowd: pit.crowd || 0, spin: pit.spin }); delete out[0].gravity; }
   // Other suns of the same planets (docs/film-planets.md): companions [{id, name, radiusSun, massSun, kelvin, au, e, phase, apsis, tilt: degrees off the plane of the planets, days,
@@ -151,7 +151,7 @@ const DUST = { miePermille: 8890, mieHeightM: 11500, mieTint: [1010, 873, 726], 
 const herbals = new Map(), hash_ = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
 const flowering = (p, n) => !n || !n.make || !n.plants || !n.plants.canopy || n.plants.generated !== undefined || !p.animals || n.stage !== 'animals' ? n : { ...n, plants: { ...n.plants, generated: true } };
 const herbal = (b, g) => { const p = g.plants; if (!p || !(p.generated || p.undergrowth) || !p.canopy || p.canopy.agoMa || !g.make || b.id === 'earth') return; const own = JSON.stringify(g), name = b.id + '~' + hash_(own); herbals.set(name, own); b.canopy = { ...p.canopy, own, name }; };
-const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'; b.sea = g.sea === 'water'; if (g.shallowM) b.shallow = g.shallowM; if (g.stormVeil) b.veil = g.stormVeil; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) { b.coldC = g.warmC[0]; b.hotC = g.warmC[1]; } b.rain = g.rainMm; if (g.precipitation !== undefined) b.precipitation = g.precipitation; b.canopy = g.plants && g.plants.canopy || undefined; if (b.canopy && g.vale) b.canopy = { ...b.canopy, vale: g.vale }; herbal(b, g); b.mat = !!(g.plants && g.plants.ground && g.plants.ground.habit === 'mat'); if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals', hotC: g.surfaceC }; if (g.clouds) b.clouds = g.clouds; else if (g.pressurePa > 100 && g.shares && g.shares.cloud > .02) { const k = (g.air && g.air.rayleighHeightM || 8000) / 8000; b.clouds = { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3, ...(b.id === 'venus' ? { windMS: -100, cells: 0 } : {}) }; }      // maps made before the clouds had a thickness; the sky of Venus goes west as a whole, measured by its probes
+const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'; b.sea = g.sea === 'water'; if (g.shallowM) b.shallow = g.shallowM; if (g.stormVeil) b.veil = g.stormVeil; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) { b.coldC = g.warmC[0]; b.hotC = g.warmC[1]; } if (g.make && g.make.env) b.bands = g.make.env; b.rain = g.rainMm; if (g.precipitation !== undefined) b.precipitation = g.precipitation; b.canopy = g.plants && g.plants.canopy || undefined; if (b.canopy && g.vale) b.canopy = { ...b.canopy, vale: g.vale }; herbal(b, g); b.mat = !!(g.plants && g.plants.ground && g.plants.ground.habit === 'mat'); if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals', hotC: g.surfaceC }; if (g.clouds) b.clouds = g.clouds; else if (g.pressurePa > 100 && g.shares && g.shares.cloud > .02) { const k = (g.air && g.air.rayleighHeightM || 8000) / 8000; b.clouds = { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3, ...(b.id === 'venus' ? { windMS: -100, cells: 0 } : {}) }; }      // maps made before the clouds had a thickness; the sky of Venus goes west as a whole, measured by its probes
   if (/\bmelt\b/.test(g.vistas || '')) b.melt = true, b.meltSea = g.meltSea ?? 2;      // rivers and seas of molten rock (Melts.h)
   if (g.glow) b.glow = g.glow;      // what lives there gives light at night (docs/film-planets.md)
   if (g.isles) b.isles = g.isles;      // rocks that float over a valley (Isles.h)
@@ -200,20 +200,71 @@ function smaller(p, most) {
   }
   return { data, width, height };
 }
-// The worker for pictures, as text: a file in, its bytes out, the way opened() of the page does it. One at a time, so that few are held.
-function opens_(smaller) {
-  let g = null, line = Promise.resolve();
-  const open = async ({ n, blob, most }) => {
-    let im = null;
+// Reads a file in a worker, to the byte: a canvas for what has no alpha (soft), a card of its own for what may have, as pixels() and opened() of the page do it.
+function reads_(smaller) {
+  let g = null;
+  return async (blob, most, soft) => {
+    const im = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
     try {
-      if (!g || g.isContextLost()) g = new OffscreenCanvas(1, 1).getContext('webgl2'); if (!g) return postMessage({ n, none: true });
-      im = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); const width = im.width, height = im.height, data = new Uint8Array(width * height * 4), from = g.createTexture(), to = g.createFramebuffer();
+      const flat = k => { const c = new OffscreenCanvas(im.width * k, im.height * k), q = c.getContext('2d', { willReadFrequently: true }); q.drawImage(im, 0, 0, c.width, c.height); const p = q.getImageData(0, 0, c.width, c.height), out = { data: p.data, width: c.width, height: c.height }; c.width = c.height = 1; return out; };
+      if (soft) return flat(Math.min(1, most / im.width));
+      if (!g || g.isContextLost()) g = new OffscreenCanvas(1, 1).getContext('webgl2'); if (!g) throw new Error('no WebGL2 beside the page');
+      if (Math.max(im.width, im.height) > g.getParameter(g.MAX_TEXTURE_SIZE)) return smaller(flat(1), most);      // past.webp is 16128 high, many cards stop at 8192
+      const width = im.width, height = im.height, data = new Uint8Array(width * height * 4), from = g.createTexture(), to = g.createFramebuffer();
       g.bindTexture(g.TEXTURE_2D, from); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im); g.bindFramebuffer(g.FRAMEBUFFER, to); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, from, 0);
       g.readPixels(0, 0, width, height, g.RGBA, g.UNSIGNED_BYTE, data); g.deleteFramebuffer(to); g.deleteTexture(from); if (g.isContextLost()) throw new Error('the context for pictures is lost');
-      const p = smaller({ data, width, height }, most); postMessage({ n, data: p.data, width: p.width, height: p.height }, [p.data.buffer]);
-    } catch (e) { postMessage({ n, why: String(e && e.message || e) }); } finally { if (im) im.close(); }
+      return smaller({ data, width, height }, most);
+    } finally { im.close(); }
   };
+}
+// The worker for pictures, as text: a file in, its bytes out. One at a time, so that few are held.
+function opens_(read) {
+  let line = Promise.resolve();
+  const open = async ({ n, blob, most, soft }) => { try { const p = await read(blob, most, soft); postMessage({ n, data: p.data, width: p.width, height: p.height }, [p.data.buffer]); } catch (e) { postMessage({ n, why: String(e && e.message || e) }); } };
   onmessage = e => { line = line.then(() => open(e.data)); };
+}
+// The worker that packs large pictures for the card (Bc7.h through ground.wasm), as text: a file or pixels in, the levels out. The Milky Way held the page for 1.2 s, a photo of
+// the Earth for a tenth and more with every square. The pixels go back only to who asks for them (keep), so the heap of the page, which never gets smaller, does not hold them.
+function presses_(read, cutter, squares) {
+  const S = 512; let etc = 0, line = null;
+  const work = async (g, m) => {
+    let p = 0, room = 0; const add = (w, h, x, y, a, b, data) => { if (!p) { p = g._world_press(w, h, etc); room = g._malloc(S * S * 4); m.width = w; m.height = h; } if (typeof data === 'function') data(room); else g.HEAPU8.set(data, room); g._world_press_add(p, x, y, a, b, room); };
+    try {
+      if (m.photo) await squares(cutter, new OffscreenCanvas(1, 1), m.blob, m.most, add);
+      else {
+        const { data, width, height } = m.blob ? await read(m.blob, m.most, m.soft) : m; if (m.keep) m.whole = data; if (width < 1024) return postMessage({ n: m.n, width, height, data }, [data.buffer]);      // a small one goes to the card as it is
+        for (let y = 0; y < height; y += S) for (let x = 0; x < width; x += S) { const a = Math.min(S, width - x), b = Math.min(S, height - y); add(width, height, x, y, a, b, room => { for (let j = 0; j < b; j++) { const at = ((y + j) * width + x) * 4; g.HEAPU8.set(data.subarray(at, at + a * 4), room + j * a * 4); } }); } if (!m.whole && data.buffer.transfer) data.buffer.transfer(0);
+      }
+      const at = g._world_press_all(p), packed = g.HEAPU8.slice(at, at + g._world_press_size(p)), out = { n: m.n, width: m.width, height: m.height, packed }, all = [packed.buffer]; if (m.whole) { out.data = m.whole; all.push(m.whole.buffer); } postMessage(out, all);
+    } catch (e) { postMessage({ n: m.n, why: String(e && e.message || e) }); } finally { if (p) { g._free(room); g._world_press_end(p); } }
+  };
+  onmessage = ({ data: m }) => {      // first the module, compiled by the page, and what the card wants; then pictures, one at a time
+    if (line) { line = line.then(g => work(g, m).then(() => g)); return; }
+    etc = m.etc; importScripts(m.at + 'ground.js' + m.pair); line = GenesisGround({ locateFile: f => m.at + f + m.pair, ...(m.wasm ? { instantiateWasm: (info, done) => { WebAssembly.instantiate(m.wasm, info).then(i => done(i, m.wasm)); return {}; } } : {}) }); line.catch(e => { setTimeout(() => { throw e; }); });      // the page hears it as an error of the worker
+  };
+}
+// A tall JPEG opened a strip at a time. Decoded whole, a map of 8192 x 4096 takes 134 MB of a page and as much again while it is drawn; a phone has
+// not got them. strips() of site.py puts a restart mark after every so many rows: each strip between two marks, with the head of the file before it and
+// its own height written there, is a JPEG of its own. {wide, tall, high: rows of a strip, count}, called with a number it gives the strip. null: no marks.
+async function cuts_(blob) {
+  const b = new Uint8Array(await blob.arrayBuffer()), two = i => b[i] << 8 | b[i + 1]; let at = 2, every = 0, size = 0, wide = 0, tall = 0, mw = 8, mh = 8; if (two(0) !== 0xffd8) return null;
+  for (; at < b.length && b[at + 1] !== 0xda; at += 2 + two(at + 2)) { const m = b[at + 1]; if (b[at] !== 0xff || m === 0xc2) return null; if (m === 0xdd) every = two(at + 4);
+    if (m === 0xc0 || m === 0xc1) { size = at + 5; tall = two(size); wide = two(size + 2); for (let i = 0, p = at + 11; i < b[at + 9]; i++) { mw = Math.max(mw, 8 * (b[p + 3 * i] >> 4)); mh = Math.max(mh, 8 * (b[p + 3 * i] & 15)); } } }
+  const row = Math.ceil(wide / mw); if (!every || !size || every % row) return null; const from = at + 2 + two(at + 2), high = every / row * mh, cuts = [from], head = b.slice(0, from);
+  for (let i = b.indexOf(0xff, from); i >= 0 && i < b.length - 1; i = b.indexOf(0xff, i + 1)) if (b[i + 1] >= 0xd0 && b[i + 1] <= 0xd7) cuts.push(i + 2); else if (b[i + 1] === 0xd9) { cuts.push(i + 2); break; }
+  const count = Math.ceil(tall / high); if (cuts.length !== count + 1) return null;
+  return Object.assign(i => { const own = head.slice(), rows = Math.min(high, tall - i * high); own[size] = rows >> 8; own[size + 1] = rows & 255; return createImageBitmap(new Blob([own, blob.slice(cuts[i], cuts[i + 1] - 2), new Uint8Array([0xff, 0xd9])], { type: 'image/jpeg' }), { colorSpaceConversion: 'none' }); }, { wide, tall, high, count });
+}
+// A large picture twice as wide as high in squares, for a canvas of all of it is more than a phone allows. give(w, h, x, y, wide, high, bytes); what it returns is waited for.
+// The bytes of a square are given back at once (transfer(0)): left to the browser, those of a whole picture lay there together, 60 MB on the way down to a place.
+async function squares_(cutter, c, blob, most, give) {
+  const cut = await cutter(blob), whole = cut ? null : await createImageBitmap(blob, { colorSpaceConversion: 'none' }), wide = cut ? cut.wide : whole.width, w = Math.min(wide, most), h = w / 2, k = wide / w, S = Math.min(512, h); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true });
+  for (let n = 0, top = 0; top < h; n++) {
+    const im = whole || await cut(n), tall = im.height / k;
+    for (let y = 0; y < tall; y += S) for (let x = 0; x < w; x += S) { const H = Math.min(S, tall - y); g.drawImage(im, x * k, y * k, S * k, H * k, 0, 0, S, H); const b = g.getImageData(0, 0, S, H).data, rest = give(w, h, x, top + y, S, H, b); if (rest) await rest; if (b.buffer.transfer) b.buffer.transfer(0); }
+    im.close(); top += tall;
+  }
+  c.width = c.height = 1;
 }
 
 // An iPad with a keyboard or a mouse says that it is a Mac with a fine pointer. It has the memory of a phone all the same: a page that takes more is ended.
@@ -320,6 +371,15 @@ function thrift(gl) {
   own('bindTexture', (t, x) => { const m = units[wanted]; if (!m) { choose(); raw.bindTexture(t, x); return; } if (m.get(t) === x) return; choose(); raw.bindTexture(t, x); m.set(t, x); });
   for (const k of ['texImage2D', 'texImage3D', 'texSubImage2D', 'texSubImage3D', 'texStorage2D', 'texStorage3D', 'compressedTexImage2D', 'compressedTexImage3D', 'compressedTexSubImage2D', 'compressedTexSubImage3D', 'copyTexImage2D', 'copyTexSubImage2D', 'copyTexSubImage3D', 'texParameteri', 'texParameterf', 'getTexParameter', 'generateMipmap'])
     own(k, (...a) => { choose(); return raw[k](...a); });
+  // Metal behind ANGLE (every browser of a Mac, an iPhone) writes into a picture only when the card has done all it was given to draw with it: the page and the
+  // card take turns instead of working side by side, and bones of animals, stones, tiles of the ground in packs are written while the last frame is still drawn.
+  // Bytes that lie in a buffer are copied by the card itself, in its turn, and nobody waits. ?upload=0 and ?upload=1 say it by hand.
+  const say = (location.search.match(/[?&]upload=([01])/) || [])[1], staged = say === '1';
+  if (staged) { const pile = gl.createBuffer(), parts = { [gl.RGBA]: 4, [gl.RGBA_INTEGER]: 4, [gl.RGB]: 3, [gl.RG]: 2, [gl.RED]: 1 };
+    for (const [k, many] of [['texSubImage2D', 6], ['texSubImage3D', 8]]) { const plain = gl[k]; gl[k] = (...a) => {
+      const flat = k === 'texSubImage2D', src = a[a.length - 2], from = a[a.length - 1], w = a[flat ? 4 : 5], h = a[flat ? 5 : 6], d = flat ? 1 : a[7], row = gl.getParameter(gl.UNPACK_ROW_LENGTH), n = parts[a[many]];
+      if (a.length !== many + 4 || !ArrayBuffer.isView(src) || typeof from !== 'number' || !n || a[many + 1] === gl.HALF_FLOAT && src.BYTES_PER_ELEMENT !== 2 || (row && row !== w) || w * n * src.BYTES_PER_ELEMENT % 4 || bound.get(gl.PIXEL_UNPACK_BUFFER)) return plain(...a);
+      choose(); raw.bindBuffer(gl.PIXEL_UNPACK_BUFFER, pile); gl.bufferData(gl.PIXEL_UNPACK_BUFFER, src, gl.STREAM_DRAW, from, w * h * d * n); raw[k](...a.slice(0, -2), 0); raw.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null); }; } }
   own('deleteTexture', x => { for (const m of units) for (const [t, y] of m) if (y === x) m.set(t, null); raw.deleteTexture(x); });
   own('bindSampler', (u, x) => { if (samplers[u] === x) return; samplers[u] = x; raw.bindSampler(u, x); });
   own('deleteSampler', x => { samplers.forEach((y, u) => { if (y === x) samplers[u] = null; }); raw.deleteSampler(x); });
@@ -329,7 +389,8 @@ function thrift(gl) {
   const on = new Map(); own('enable', k => { if (on.get(k) !== true) { on.set(k, true); raw.enable(k); } }); own('disable', k => { if (on.get(k) !== false) { on.set(k, false); raw.disable(k); } });
   // Safari 27.3 answers this only when the card has done all it was given: eight milliseconds of a frame.
   own('isEnabled', k => { if (!on.has(k)) on.set(k, raw.isEnabled(k)); return on.get(k); });
-  own('getParameter', k => k === gl.DRAW_FRAMEBUFFER_BINDING ? into : k === gl.READ_FRAMEBUFFER_BINDING ? out : k === gl.ACTIVE_TEXTURE ? gl.TEXTURE0 + wanted : k === gl.TEXTURE_BINDING_2D || k === gl.TEXTURE_BINDING_3D || k === gl.TEXTURE_BINDING_2D_ARRAY || k === gl.TEXTURE_BINDING_CUBE_MAP ? (choose(), raw.getParameter(k)) : raw.getParameter(k));
+  const sides = { [gl.TEXTURE_BINDING_2D]: gl.TEXTURE_2D, [gl.TEXTURE_BINDING_3D]: gl.TEXTURE_3D, [gl.TEXTURE_BINDING_2D_ARRAY]: gl.TEXTURE_2D_ARRAY, [gl.TEXTURE_BINDING_CUBE_MAP]: gl.TEXTURE_CUBE_MAP };
+  own('getParameter', k => k === gl.DRAW_FRAMEBUFFER_BINDING ? into : k === gl.READ_FRAMEBUFFER_BINDING ? out : k === gl.ACTIVE_TEXTURE ? gl.TEXTURE0 + wanted : k === gl.TEXTURE_BINDING_2D || k === gl.TEXTURE_BINDING_3D || k === gl.TEXTURE_BINDING_2D_ARRAY || k === gl.TEXTURE_BINDING_CUBE_MAP ? units[wanted] && units[wanted].has(sides[k]) ? units[wanted].get(sides[k]) : (choose(), raw.getParameter(k)) : raw.getParameter(k));
   // Which buffer of indices is bound belongs to the vertex array object, so that one is always said.
   const bound = new Map(); own('bindBuffer', (t, x) => { if (t !== gl.ELEMENT_ARRAY_BUFFER) { if (bound.get(t) === x) return; bound.set(t, x); } raw.bindBuffer(t, x); });
   own('bindBufferRange', (t, i, x, from, size) => { bound.set(t, x); raw.bindBufferRange(t, i, x, from, size); }); own('bindBufferBase', (t, i, x) => { bound.set(t, x); raw.bindBufferBase(t, i, x); });
@@ -505,7 +566,7 @@ async function mount(canvas, o) {
   // The lighter maps of the first body: they stand for the first picture, the whole ones take their place after it (refine()).
   const lighter = u => PACKED && typeof u === 'string' && !!o.infos && !!(o.infos(u) || {}).first, cloudsOf = u => partOf(u, o.lean && lighter(u) ? 'cloud-light.jpg' : 'cloud-layer.jpg'), facePhoto = o.lean && PACKED ? HERE + 'earth-small.webp' : HERE + 'earth-half.jpg';
   { const u = o.globes(o.start), k = lighter(u) ? 'first-' : ''; if (typeof u === 'string') { for (const n of ['height.bin', 'life.jpg', 'ground.jpg']) hurry(u + k + n); if (o.start === 'earth') { hurry(facePhoto); if (o.places) hurry(o.places + 'earth.json'); } } }
-  const engineCode = compiled('engine.wasm'), groundCode = compiled('ground.wasm'); engineCode.catch(() => {}); groundCode.catch(() => {});
+  const engineCode = compiled('engine.wasm'), groundCode = compiled('ground.wasm'); let groundReady = null; engineCode.catch(() => {}); groundCode.then(m => { groundReady = m; }, () => {});
   const digger = () => { const w = new Worker(HERE + 'ground-worker.js' + PAIR), give = wasm => w.postMessage({ wasm }); groundCode.then(give, () => give(null)); return w; };      // without the module it fetches its own
   const scene = await solar(o), names = scene.bodies.map(b => b.id), globes = {};
   await Promise.all(scene.bodies.map(async (b, i) => {
@@ -654,10 +715,12 @@ async function mount(canvas, o) {
     };
     return w;
   };
+  // The list of towns: no worker opens the Earth without it, and each asked for it only once it had the maps.
+  if (o.start === 'earth' && o.heights) archive.ask({ dead: true }, 0, new URL(o.cities + 'index.bin', location.href).href, 0, null, 0, 45000);
   let light = 0; archive.opening.then(() => { light = Math.max(archive.top, 0); for (const w of [...pool, ...hired]) w.postMessage({ light }); });
   while (pool.length < few) pool.push(hire());
   // Craft: the cards of examples/craft and the daily feed of the working ones (sky.yml). Files go into the engine's own store.
-  const veil = {}, rest = { free: 0 }, files = new Map(), GM = 6.6743e-11, crafts = [], decks = {};
+  const veil = {}, rest = { free: 0 }, files = new Map(), shots = new Map(), GM = 6.6743e-11, crafts = [], decks = {};
   // Craft with models of their own in the Solar System's viewer; tools/craft/probes.py turns them into packed GLB files.
   const PROBES = ['iss', 'webb', 'hubble', 'lro'], packed = new Set(PROBES.map(p => `models/${p}.glb`));
   const inflate = async b => { const u = new Uint8Array(b); return u[0] === 31 && u[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; };   // some servers unpack it themselves
@@ -666,8 +729,9 @@ async function mount(canvas, o) {
     // The site has no room for the models: `o.models` is the address where they lie, craft/ and places/ (away() of examples/site.py).
     const at = packed.has(name) ? o.craft + name + '.gz' : name.startsWith('traffic/') ? HERE + name : o.models && /^models\/[^/]*\.glb$/.test(name) ? o.models + 'craft/' + name.slice(7) : o.craft + name;
     const ask = (left = 2) => fetch(at).then(r => { if (!r.ok) throw new Error(name + ': ' + r.status); return r.arrayBuffer(); }).catch(async e => { if (!left || / 404$/.test(e.message)) throw e; await new Promise(r => setTimeout(r, left > 1 ? 1500 : 6000)); return ask(left - 1); });
-    const raw = async () => { const p = await exact(at, 1024), b = new Uint8Array(12 + p.data.length); b.set([82, 65, 87, 80]); new DataView(b.buffer).setUint32(4, p.width, true); new DataView(b.buffer).setUint32(8, p.height, true); b.set(p.data, 12); return b.buffer; };      // Traffic::picture
-    (o.lean && /^traffic\/.*\.jpg$/.test(name) ? raw().catch(() => new Promise(r => setTimeout(r, 3000)).then(raw)) : ask().then(inflate)).then(b => { const dir = '/craft/' + name.replace(/[^/]*$/, ''); M.FS.mkdirTree(dir); M.FS.writeFile('/craft/' + name, new Uint8Array(b)); files.set(name, 1); }).catch(e => { console.warn('world: ' + e.message); files.set(name, -1); }).then(() => M._world_traffic(moving.planes ? 1 : 0, moving.trains ? 1 : 0));      // the scene sleeps four seconds after the last arrival: a model that took longer was not drawn until a touch
+    // Pictures of trains and airliners: opened beside the page, as large as they are wanted, and kept till the scene takes them (Traffic::picture).
+    const wide = o.lean || name.endsWith('_f.jpg') && !name.endsWith('/far_f.jpg') ? 1024 : 2048, shoot = () => wide > 1024 ? forCard(at, wide, false) : exact(at, wide);
+    (/^traffic\/.*\.jpg$/.test(name) ? shoot().catch(() => new Promise(r => setTimeout(r, 3000)).then(shoot)).then(p => { shots.set(name, p); }) : ask().then(inflate).then(b => { const dir = '/craft/' + name.replace(/[^/]*$/, ''); M.FS.mkdirTree(dir); M.FS.writeFile('/craft/' + name, new Uint8Array(b)); })).then(() => { files.set(name, 1); }).catch(e => { console.warn('world: ' + e.message); files.set(name, -1); }).then(() => M._world_traffic(moving.planes ? 1 : 0, moving.trains ? 1 : 0));      // the scene sleeps four seconds after the last arrival: a model that took longer was not drawn until a touch
     return 0;
   };
   const heapText = (s, call) => heap(new TextEncoder().encode(s + '\0'), call);
@@ -706,7 +770,9 @@ async function mount(canvas, o) {
   const text = s => { const b = new TextEncoder().encode(s + '\0'); return heap(b, p => M._world_scene(p)); };
   const owed = new Set(); let shown = false;      // shown: the first picture stands
   // Pictures that may have alpha go by exact(): Safari's canvas returns their colours brighter, and the slopes of a material lean.
-  const pixels = async (url, most = 1 << 20) => { if (/\.(webp|png)(\?|$)/.test(url)) return exact(url, most); const r = await grab(url); if (!r.ok) throw new Error(url + ': ' + r.status); const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = document.createElement('canvas'), k = Math.min(1, most / im.width); c.width = im.width * k; c.height = im.height * k; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, c.width, c.height); const out = g.getImageData(0, 0, c.width, c.height); im.close(); c.width = c.height = 1; return out; };
+  const soft = url => !/\.(webp|png)(\?|$)/.test(url), taken = async url => { const r = await grab(url); if (!r.ok) throw new Error(url + ': ' + r.status); return r.blob(); };
+  const pixels = async (url, most = 1 << 20) => { if (!soft(url)) return exact(url, most); return drawn(await taken(url), most); };
+  const drawn = async (file, most) => { if (shown) try { return await opener({ blob: file, most, soft: true }); } catch (e) { /* the page does it itself */ } const im = await createImageBitmap(file, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = document.createElement('canvas'), k = Math.min(1, most / im.width); c.width = im.width * k; c.height = im.height * k; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, c.width, c.height); const out = g.getImageData(0, 0, c.width, c.height); im.close(); c.width = c.height = 1; return out; };
   // A canvas keeps colour multiplied by alpha: the dense rings, nearly closed to light, would lose theirs. WebGL gives the bytes as they are.
   /// The bytes of a file, `tell` hears the share that has come. A line that says nothing for twenty seconds is given up.
   const fetched = async (url, tell) => {
@@ -718,29 +784,41 @@ async function mount(canvas, o) {
     const b = new Uint8Array(got); let at = 0; for (const p of parts) { b.set(p, at); at += p.length; } return b.buffer;
   };
   // A picture is opened away from the page: reading it back holds whoever asks for 20 to 50 ms, and dozens come on the way down to a world.
-  const opener = (() => {
+  // made: gives the worker; it is let go when it has had nothing to do for `rest` ms.
+  const aside = (made, rest) => {
     let w = null, n = 0, dead = false, end = 0; const wait = new Map(), fail = e => { dead = true; if (w) w.terminate(); w = null; for (const [, no] of wait.values()) no(e); wait.clear(); };
-    return (blob, most) => new Promise((ok, no) => {
+    return m => new Promise((ok, no) => {
       if (dead || !window.OffscreenCanvas) return no(new Error('no worker for pictures'));
       if (!w) try {
-        const u = URL.createObjectURL(new Blob([`const smaller = ${smaller}; (${opens_})(smaller);`], { type: 'text/javascript' })); w = new Worker(u); setTimeout(() => URL.revokeObjectURL(u), 10000);
-        w.onerror = () => fail(new Error('the worker for pictures failed')); w.onmessage = e => { const q = wait.get(e.data.n); wait.delete(e.data.n); if (!q) return; if (!wait.size) end = setTimeout(() => { if (w) w.terminate(); w = null; }, 4000); if (e.data.none) fail(new Error('no WebGL2 beside the page')); if (e.data.data) q[0](e.data); else q[1](new Error(e.data.why || 'no picture')); };
+        w = made(); w.onerror = () => fail(new Error('the worker for pictures failed'));
+        w.onmessage = e => { const q = wait.get(e.data.n); wait.delete(e.data.n); if (!q) return; if (!wait.size) end = setTimeout(() => { if (w) w.terminate(); w = null; }, rest); if (e.data.why) q[1](new Error(e.data.why)); else q[0](e.data); };
       } catch (e) { return no(e), fail(e); }
-      clearTimeout(end); wait.set(++n, [ok, no]); w.postMessage({ n, blob, most });
+      clearTimeout(end); wait.set(++n, [ok, no]); w.postMessage({ ...m, n });
     });
-  })();
-  let bench = null;      // one context for all pictures: a browser allows few
-  const exact = async (url, most = 1 << 20) => {
-    const r = await grab(url); if (!r.ok) throw new Error(url + ': ' + r.status);
-    const file = await r.blob(); if (shown) try { return await opener(file, most); } catch (e) { /* the page does it itself */ }
-    return smaller(await opened(file), most);
   };
+  const written = text => { const u = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })), w = new Worker(u); setTimeout(() => URL.revokeObjectURL(u), 10000); return w; };
+  const opener = aside(() => written(`(${opens_})((${reads_})(${smaller}));`), 4000);
+  /// A picture together with its levels packed for the card, {width, height, data, packed}, for lend(). src: an address or {data, width, height}; keep: the pixels too are wanted.
+  /// Where the card knows no packing, the picture is narrower than 1024 or the worker fails, there are only the pixels and the scene does the rest.
+  const presser = aside(() => { const w = written(`(${presses_})((${reads_})(${smaller}), ${cuts_}, ${squares_});`); w.postMessage({ wasm: groundReady, at: new URL(HERE, location.href).href, pair: PAIR, etc: M._world_presses() === 2 ? 1 : 0 }); return w; }, o.lean ? 300 : 4000), press = async m => { await groundCode.catch(() => {}); return presser(m); };
+  const forCard = async (src, most = 1 << 20, keep = true) => {
+    if (typeof src !== 'string') { if (src.width < 1024 || !M._world_presses()) return src; try { return { ...src, packed: (await press({ data: src.data, width: src.width, height: src.height })).packed }; } catch (e) { return src; } }
+    if (!M._world_presses()) return pixels(src, most); const file = await taken(src);
+    try { return await press({ blob: file, most, soft: soft(src), keep }); } catch (e) { return soft(src) ? drawn(file, most) : unfold(file, most); }
+  };
+  /// call(address of the pixels) with the packed levels lying ready for the scene (Bc7::ready).
+  const lend = (p, call) => { const run = () => p.data ? heap(p.data, call) : call(0); return p.packed ? heap(p.packed, q => { M._world_pressed(p.width, p.height, q, p.packed.length); try { return run(); } finally { M._world_pressed(0, 0, 0, 0); } }) : run(); };
+  let bench = null;      // one context for all pictures: a browser allows few
+  const exact = async (url, most = 1 << 20) => unfold(await taken(url), most);
+  const unfold = async (file, most) => { if (shown) try { return await opener({ blob: file, most }); } catch (e) { /* the page does it itself */ } return smaller(await opened(file), most); };
   // Decoded by a card of its own beside the scene's, and fetched back without waiting for it: on a phone readPixels() held the page four seconds of a landing.
   const opened = async file => {
     const im = await createImageBitmap(file, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); if (bench && bench.g.isContextLost()) bench = null;
+    const drawn = () => { const c = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height }).getContext('2d', { willReadFrequently: true }); c.drawImage(im, 0, 0); im.close(); return c.getImageData(0, 0, c.canvas.width, c.canvas.height); };
     if (!bench) { const g = document.createElement('canvas').getContext('webgl2');
-      if (!g) { const c = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height }).getContext('2d', { willReadFrequently: true }); c.drawImage(im, 0, 0); im.close(); return c.getImageData(0, 0, c.canvas.width, c.canvas.height); }
+      if (!g) return drawn();
       g.canvas.width = g.canvas.height = 1; bench = { g, n: 0, into: g.createFramebuffer() }; }
+    if (Math.max(im.width, im.height) > bench.g.getParameter(bench.g.MAX_TEXTURE_SIZE)) return drawn();      // past.webp is 16128 high, many cards stop at 8192: the Earth of the past had no land there
     const b = bench, g = b.g, wide = im.width, high = im.height, data = new Uint8Array(wide * high * 4), t = g.createTexture(), p = g.createBuffer(); b.n++; clearTimeout(b.end);
     g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im); im.close(); g.bindFramebuffer(g.FRAMEBUFFER, b.into); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0);
     g.bindBuffer(g.PIXEL_PACK_BUFFER, p); g.bufferData(g.PIXEL_PACK_BUFFER, data.length, g.STREAM_READ); g.readPixels(0, 0, wide, high, g.RGBA, g.UNSIGNED_BYTE, 0); const s = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); g.flush();
@@ -749,30 +827,13 @@ async function mount(canvas, o) {
     if (!--b.n) b.end = setTimeout(() => { if (b.n) return; if (bench === b) bench = null; const lose = g.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); }, 4000);
     if (lost) throw new Error('the card is gone'); return { data, width: wide, height: high };
   };
-  /// A tall JPEG opened a strip at a time. Decoded whole, a map of 8192 x 4096 takes 134 MB of a page and as much again while it is drawn; a phone has
-  /// not got them. strips() of site.py puts a restart mark after every so many rows: each strip between two marks, with the head of the file before it and
-  /// its own height written there, is a JPEG of its own. {wide, tall, high: rows of a strip, count}, called with a number it gives the strip. null: no marks.
-  const cutter = async blob => {
-    const b = new Uint8Array(await blob.arrayBuffer()), two = i => b[i] << 8 | b[i + 1]; let at = 2, every = 0, size = 0, wide = 0, tall = 0, mw = 8, mh = 8; if (two(0) !== 0xffd8) return null;
-    for (; at < b.length && b[at + 1] !== 0xda; at += 2 + two(at + 2)) { const m = b[at + 1]; if (b[at] !== 0xff || m === 0xc2) return null; if (m === 0xdd) every = two(at + 4);
-      if (m === 0xc0 || m === 0xc1) { size = at + 5; tall = two(size); wide = two(size + 2); for (let i = 0, p = at + 11; i < b[at + 9]; i++) { mw = Math.max(mw, 8 * (b[p + 3 * i] >> 4)); mh = Math.max(mh, 8 * (b[p + 3 * i] & 15)); } } }
-    const row = Math.ceil(wide / mw); if (!every || !size || every % row) return null; const from = at + 2 + two(at + 2), high = every / row * mh, cuts = [from], head = b.slice(0, from);
-    for (let i = b.indexOf(0xff, from); i >= 0 && i < b.length - 1; i = b.indexOf(0xff, i + 1)) if (b[i + 1] >= 0xd0 && b[i + 1] <= 0xd7) cuts.push(i + 2); else if (b[i + 1] === 0xd9) { cuts.push(i + 2); break; }
-    const count = Math.ceil(tall / high); if (cuts.length !== count + 1) return null;
-    return Object.assign(i => { const own = head.slice(), rows = Math.min(high, tall - i * high); own[size] = rows >> 8; own[size + 1] = rows & 255; return createImageBitmap(new Blob([own, blob.slice(cuts[i], cuts[i + 1] - 2), new Uint8Array([0xff, 0xd9])], { type: 'image/jpeg' }), { colorSpaceConversion: 'none' }); }, { wide, tall, high, count });
-  };
-  // A large picture goes over in squares, for a canvas of all of it is more than a phone allows; half the size where memory is short.
+  // A photo of a whole world: packed by the worker and handed over at once. Where that can not be it goes over in squares, half the size where memory is short.
   const photo = async (body, url, first) => {
-    const r = await grab(url); if (!r.ok) throw new Error(url + ': ' + r.status); const b = await r.blob(), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
-    const cut = await cutter(b), whole = cut ? null : await createImageBitmap(b, { colorSpaceConversion: 'none' }), wide = cut ? cut.wide : whole.width, most = SPARE || o.lean && (navigator.deviceMemory || 8) < 6 ? 2048 : o.lean || (navigator.deviceMemory || 8) < 8 ? 4096 : 8192, w = Math.min(wide, most, first ? 4096 : 8192), h = w / 2, k = wide / w, S = Math.min(512, h); c.width = c.height = S;
+    const file = await taken(url), most = Math.min(SPARE || o.lean && (navigator.deviceMemory || 8) < 6 ? 2048 : o.lean || (navigator.deviceMemory || 8) < 8 ? 4096 : 8192, first ? 4096 : 8192);
+    if (M._world_presses()) try { const p = await press({ blob: file, most, photo: true }); await gently(() => lend(p, () => M._world_photo(body, p.width, p.height, 0, 0, p.width, p.height, 0))); return; } catch (e) { /* the page does it itself */ }
     // Until the first picture stands there is nothing to hold up, so more of it goes in one turn.
-    let t = performance.now(); const turn = () => performance.now() - t > (shown ? 6 : 40);
-    for (let n = 0, top = 0; top < h; n++) {
-      const im = whole || await cut(n), tall = im.height / k;
-      for (let y = 0; y < tall; y += S) for (let x = 0; x < w; x += S) { const H = Math.min(S, tall - y); g.drawImage(im, x * k, y * k, S * k, H * k, 0, 0, S, H); heap(g.getImageData(0, 0, S, H).data, a => M._world_photo(body, w, h, x, top + y, S, H, a)); if (turn()) { await new Promise(f => setTimeout(f, 0)); t = performance.now(); } }
-      im.close(); top += tall;
-    }
-    c.width = c.height = 1;
+    let t = performance.now();
+    await squares_(cuts_, document.createElement('canvas'), file, most, (w, h, x, y, a, b, data) => { heap(data, p => M._world_photo(body, w, h, x, y, a, b, p)); if (performance.now() - t > (shown ? 6 : 40)) return new Promise(f => setTimeout(f, 0)).then(() => { t = performance.now(); }); });
   };
   // Trees: models and pictures of plants/, each once for all planets.
   const plants = {}, once = (name, load) => plants[name] || (plants[name] = load().catch(e => { delete plants[name]; throw e; }));
@@ -974,7 +1035,7 @@ async function mount(canvas, o) {
       if (what === 512) { const b = new Uint8Array(await new Response(new Blob([await fetched(HERE + 'seasons/earth.bin')]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); if (!heap(b, p => M._world_years(p, b.length))) throw new Error('seasons do not open'); return; }
       if (what === 128) { const p = await pixels(partOf(globes[body], 'color.jpg'), 1024); heap(p.data, a => M._world_picture(body, 128, p.width, p.height, a)); return; }
       if (what === 32) return void await photo(body, names[body] === 'earth' && typeof globes[body] === 'string' ? shown ? HERE + 'earth-half.jpg' : facePhoto : partOf(globes[body], 'photo.jpg'), true).catch(() => photo(body, partOf(globes[body], 'photo.jpg'), true)); if (what === 256) return void await photo(body, partOf(globes[body], 'photo.jpg'));
-      const p = await (what === 1 ? scene.bodies[body].map || pixels(o.solar + names[body] + '/color.jpg', big) : scene.bodies[body].ringPicture || exact(o.solar + names[body] + '/rings.png')); heap(p.data, a => M._world_picture(body, what, p.width, p.height, a));
+      const p = await (what === 1 ? forCard(await scene.bodies[body].map || o.solar + names[body] + '/color.jpg', big) : scene.bodies[body].ringPicture || exact(o.solar + names[body] + '/rings.png')); await gently(() => lend(p, a => M._world_picture(body, what, p.width, p.height, a)));
     },
     /// The engine sees a kind for the first time: its model is fetched.
     async sharpen(id) { const again = fine.get(id); if (again) try { await again(); } catch (e) { console.warn('world: animal: ' + e.message); } },
@@ -993,7 +1054,9 @@ async function mount(canvas, o) {
     idle() { if (!rest.on) { rest.on = setInterval(() => { const n = performance.now(); if (n - rest.at < 12) rest.free += n - rest.at; rest.at = n; }, 4); rest.at = performance.now(); } const f = rest.free; rest.free = 0; return f; },
     frame(drawn) { if (drawn) veil.age = (veil.age || 0) + 1;
       view.drawn = !!drawn; if (o.onFrame) o.onFrame(view); },
-    file, forget(name) { files.delete(name); M.FS.unlink('/craft/' + name); },
+    file,
+    /// The pixels of an opened picture in memory of the scene, which frees it; asked for once more, it is fetched anew.
+    take(name, size) { const p = shots.get(name); if (!p) return 0; shots.delete(name); files.delete(name); const b = p.packed || p.data, at = M._malloc(b.length); M.HEAPU8.set(b, at); M.HEAP32.set([p.width, p.height, p.packed ? b.length : 0], size >> 2); return at; },
     fail(why) { view.lost = why; console.error('world: ' + why); if (page.no) page.no(new Error(why)); },
     started() { page.ok(); }
   };
@@ -1108,7 +1171,7 @@ async function mount(canvas, o) {
     if (!drawn) return null;
     const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; const g = c.getContext('2d'); if (!g) return null; g.drawImage(canvas, 0, 0);
     c.style.cssText = `position:absolute;pointer-events:none;left:${canvas.offsetLeft}px;top:${canvas.offsetTop}px;width:${canvas.offsetWidth}px;height:${canvas.offsetHeight}px;transition:opacity .6s ease-in-out`; c.setAttribute('aria-hidden', 'true');
-    return { lay() { canvas.after(c); }, async fade() { const f = view.state().frames; for (const t = performance.now(); view.state().frames < f + 3 && performance.now() - t < 700;) { M._world_touch(); await frame(); } c.style.opacity = 0; setTimeout(() => { c.remove(); c.width = c.height = 0; }, 700); } };
+    return { lay() { canvas.after(c); }, async fade(seconds = .6) { const f = view.state().frames; for (const t = performance.now(); view.state().frames < f + 3 && performance.now() - t < 700;) { M._world_touch(); await frame(); } c.style.transitionDuration = seconds + 's'; c.style.opacity = 0; setTimeout(() => { c.remove(); c.width = c.height = 0; }, seconds * 1000 + 100); } };
   }
   async function ground_(a) {
     if (ages.busy) { clearTimeout(ages.late); ages.late = setTimeout(() => ground_(a), 200); return; } if (!ages.era || a.failed) return;
@@ -1117,7 +1180,7 @@ async function mount(canvas, o) {
       const { parts, info, warm, ...ready } = await numbers_(a); ages.made = null;       // its sheets are given away below
       // A dry old surface that has not been made anew since keeps its measured colours, as in age.js.
       const colour = !parts.drift && parts.photo > .5 ? a.base + 'globe/color.jpg' : null; if (colour) { ready.pictures[2] = (await pack('then', new Blob([]), [null, null, await (await fetch(colour)).blob()])).pictures[2]; info.color = 'measured'; }
-      if (!held()) return; const old = ages.twin ? ages.twin.old : names.indexOf(a.body), b = scene.bodies[old], q = { ...b, id: a.body + '-then', info, map: null }; for (const k of ['clouds', 'canopy', 'air', 'coldC']) delete q[k]; known(q, info);
+      if (!held()) return; const old = ages.twin ? ages.twin.old : names.indexOf(a.body), b = scene.bodies[old], q = { ...b, id: a.body + '-then', info, map: null }; for (const k of ['clouds', 'canopy', 'air', 'coldC', 'bands']) delete q[k]; known(q, info);
       n = names.length; globes[n] = { ready, ...(colour ? { 'color.jpg': colour } : {}) }; names.push(q.id); ages.hidden.add(n); scenery([{ ...q, host: b.parent }]); scene.bodies.push(q); again_();
       for (const from = performance.now(); !M._world_await(n) && performance.now() - from < 20000;) { await new Promise(ok => setTimeout(ok, 50)); if (!held()) return; }
       const cover = await still_().catch(() => null), s = view.state(), last = ages.twin; if (!held() || s.flying || s.body !== a.body) return;
@@ -1134,7 +1197,7 @@ async function mount(canvas, o) {
     list.forEach((b, i) => {
       const n = names.indexOf(b.id), old = scene.bodies[n]; if (n < 0 || !quick && i && old.sign !== b.sign) { if (!quick) fresh.push([b, i]); return; }
       at[i] = n; left.delete(n); const { look, sign, info, map, ringPicture, ...shape } = b, maps = quick && (old.look === 'globe' || old.look === 'giant');
-      if (maps) { shape.radius = old.radius; delete shape.color; if (old.look === 'giant') { shape.flat = old.flat; } if (old.rings) delete shape.rings; } if (b.at) delete shape.at;
+      if (maps) { shape.radius = old.radius; delete shape.color; if (old.look === 'giant') { shape.flat = old.flat; } if (old.rings) delete shape.rings; } if (b.at && old.at && b.at.every((v, k) => Math.abs(v - old.at[k]) < 1e9)) delete shape.at;      // to another place only when it was given one
       edits.push([n, shape, b]);
     });
     if (fresh.length) {
@@ -1154,8 +1217,10 @@ async function mount(canvas, o) {
     const worn = fresh.length ? names.map((n, i) => i).filter(i => !names[i] && !scene.bodies[i].gone) : []; if (worn.length) reshape(worn.map(i => ({ i, gone: true }))); names.forEach((n, i) => { if (!n && !scene.bodies[i].gone) { scene.bodies[i].gone = true; scene.bodies[i].parent = -1; scene.bodies[i].map = null; if (globes[i]) delete globes[i]; } });
     zone(q);
   }
+  /// The camera is at a system that stands in a cluster of stars (q.among).
+  const crowdy = {}, dwells = () => { const id = view.state().body, host = view.others[id]; return !!crowdy[id] || !!(host && host.star && crowdy[host.star]); };
   /// The ring where water can be liquid: q.zone = [four distances, au]; without one it is worked out by the page's caller.
-  const zone = q => { const i = names.indexOf(q.star.id), z = q.zone; if (i >= 0) M._world_zone(i, ...(z ? z.map(v => v * AU) : [0, 0, 0, 0])); };
+  const zone = q => { crowdy[q.star.id] = !!q.among; const i = names.indexOf(q.star.id), z = q.zone; if (i >= 0) M._world_zone(i, ...(z ? z.map(v => v * AU) : [0, 0, 0, 0])); };
   // Where all nebulae stand is told to the scene once, their bodies of gas come later, one at a time.
   let gases = null; const nebulae = () => gases = gases || json(o.nebulae).then(s => { for (const q of s.nebulae) view.others[q.id] = { name: q.name.ru, star: null, drawn: ['depth'], spread: true, nebula: q };
     const rows = new Float32Array(s.nebulae.flatMap(q => [...q.frame.at, q.half, ...q.frame.right, q.bright, ...q.frame.up, q.calm || 0, ...(q.heart || [0, 0, 0]), 0])); heap(new Uint8Array(rows.buffer), p => M._world_nebulae(p, s.nebulae.length)); return s.nebulae; }, e => { gases = null; throw e; });
@@ -1366,11 +1431,11 @@ async function mount(canvas, o) {
     season(ls) { if (ls === null) return this.sunOver(null); M._world_season((ls % 360 + 360) % 360); return this; },
     /// The weather at the place under the eye, null where a body has none (docs/weather.md). kind: what this air can bring, 'water', 'methane', 'acid', 'dust', 'ammonia' or 'carbonDioxide'; chosen: what was asked for by
     /// sky(), null: it is what the clouds and the climate give; fall 0..1 and mmH: how hard something falls, snow: share of flakes; storm, fog, dust 0..1; wind, m/s; wet, white: the ground;
-    /// temperatureC: the mean of the season; strike: {km, ago} the last lightning; haze: how many times the usual dust of Mars; tornado: {km} to it, or null;
+    /// temperatureC: at the ground there, these weeks; local: by the model's climate of the place and its hour (planet/Bands.h), the same by which snow lies and plants grow; strike: {km, ago} the last lightning; haze: how many times the usual dust of Mars; tornado: {km} to it, or null;
     /// layer: null or what falls from a layer of its own (planet/Showers.h): of 'water', 'acid', 'methane', 'ammonia' or 'carbonDioxide', km: its lower side, endKm: where the last drops dry up, 0: they reach the ground; choices: what sky() takes here.
     get weather() {
-      if (this.past || this.aged || this.under) return null; const p = M._world_weather() >> 3, s = M.HEAPF64.subarray(p, p + 22), of = [null, 'water', 'acid', 'methane', 'ammonia', 'carbonDioxide'][s[18]], kind = [null, 'water', 'methane', 'acid', 'dust', of][s[0]]; if (!kind) return null;
-      return { kind, chosen: SKIES[s[1]], fall: s[2], mmH: s[3], snow: s[4], storm: s[5], fog: s[6], dust: s[7], wind: s[8], wet: s[9], white: s[10], temperatureC: s[11], strike: s[13] >= 0 ? { km: s[12] / 1000, ago: s[13] } : null, haze: s[14], speed: s[15], cover: s[16], tornado: s[17] >= 0 ? { km: s[17] / 1000 } : null,
+      if (this.past || this.aged || this.under) return null; const p = M._world_weather() >> 3, s = M.HEAPF64.subarray(p, p + 23), of = [null, 'water', 'acid', 'methane', 'ammonia', 'carbonDioxide'][s[18]], kind = [null, 'water', 'methane', 'acid', 'dust', of][s[0]]; if (!kind) return null;
+      return { kind, chosen: SKIES[s[1]], fall: s[2], mmH: s[3], snow: s[4], storm: s[5], fog: s[6], dust: s[7], wind: s[8], wet: s[9], white: s[10], temperatureC: s[11], local: !!s[22], strike: s[13] >= 0 ? { km: s[12] / 1000, ago: s[13] } : null, haze: s[14], speed: s[15], cover: s[16], tornado: s[17] >= 0 ? { km: s[17] / 1000 } : null,
         layer: of ? { of, frozen: !!s[21], km: s[19] / 1000, endKm: s[20] / 1000 } : null,
         choices: { water: ['clear', 'cloudy', 'fall', 'storm', 'fog', 'tornado', 'hurricane'], methane: ['fall'], acid: s[20] > 0 ? [] : ['clear'], ammonia: s[20] > 0 ? [] : ['clear'], carbonDioxide: s[20] > 0 ? [] : ['clear'], dust: ['dust'] }[kind] };
     },
@@ -1500,7 +1565,7 @@ async function mount(canvas, o) {
     get whirl() { const p = M._world_whirl() >> 3; return p ? { lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1], core: M.HEAPF64[p + 2], pit: M.HEAPF64[p + 3], bed: M.HEAPF64[p + 4], speed: M.HEAPF64[p + 5], away: M.HEAPF64[p + 6], body: names[M.HEAPF64[p + 7]] } : null; },
     /// Where a wave as high as a mountain comes next to a planet that has them (Surge.h): the place so many metres before it, in so many seconds, for go(). Null: none here.
     /// The giant wave nearest to the camera: {metres: to the crest that comes, below zero it has passed, times: how much faster than in truth the waves go in this picture, spin: of the hole by which the clocks of the planet go, or null, under: metres of its water over the eye, 0: out of it}. null: no such waves here.
-    get wave() { const p = M._world_wave() >> 3, i = names.indexOf(this.state().body), b = p && M.HEAPF64[p + 2] === i && scene.bodies[i]; return b ? { metres: M.HEAPF64[p], times: M.HEAPF64[p + 1], under: M.HEAPF64[p + 3], spin: b.clock ? b.clock.spin.a : null } : null; },
+    get wave() { const p = M._world_wave() >> 3, i = names.indexOf(this.state().body), b = p && M.HEAPF64[p + 2] === i && scene.bodies[i]; return b ? { metres: M.HEAPF64[p], times: M.HEAPF64[p + 1], under: M.HEAPF64[p + 3], up: M.HEAPF64[p + 4], spin: b.clock ? b.clock.spin.a : null } : null; },
     surge(id, metres = 5000, seconds = 0) { const p = M._world_surge(names.indexOf(id), metres, seconds) >> 3; return p ? { body: id, lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1], heading: M.HEAPF64[p + 2], speed: M.HEAPF64[p + 3] } : null; },
     /// Where the giant that swims in the sand is seen from (RidgerLayer.h): the middle of its ring and the heading for go(); it comes out in so many seconds. Null: none here.
     ridger(id, seconds = 12) { const p = M._world_ridger(names.indexOf(id), seconds) >> 3; return p ? { body: id, lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1], heading: M.HEAPF64[p + 2] } : null; },
@@ -1535,6 +1600,8 @@ async function mount(canvas, o) {
     /// Who is near under water: {name, latin, distance, x, y: place in the picture, 0..1; line, film: of a made kind why it is so and whether a film shows it}.
     /// Share of the sides of the picture that is drawn: less than one while the video card is busy. sharp(.5) holds it for a measurement, sharp(0) lets go.
     sharp(fix = -1) { return M._world_scale(fix); },
+    /** How much of the ground's finery a slow card is spared: 0 none, 3 all of it. */
+    thrift(level = -1) { return M._world_thrift(level); },
     /// Where the time of a picture goes on the processor: the next `frames` pictures through the flight recorder of the engine, a promise of its lines
     /// (JSONL, for tools/pulse/analyze.py of the engine and tools/bench/pulse_table.py). Means only: Safari's clock steps by a millisecond.
     async pulse(frames = 300) { M._world_pulse(frames); for (;;) { await new Promise(r => setTimeout(r, 200)); const t = M.UTF8ToString(M._world_pulse_text()); if (t) return t; } },
@@ -1657,7 +1724,7 @@ async function mount(canvas, o) {
     async ready(story, base, body = this.state().body) {
       const i = names.indexOf(body); if (ages.next && ages.next.base === base) return ages.next.made;
       const next = ages.next = { base, made: (async () => { if (!window.GenesisAge) await script(HERE + 'age.js'); const a = await GenesisAge.open(story, base, s => a && a.mute || heap(new Uint8Array(s.buffer), p => M._world_age(i, p)), (k, w, h, b) => heap(b, p => M._world_age_map(k, w, h, p)),
-        (b, n) => b ? heap(b, p => M._world_age_sheets(p, n)) : M._world_age_sheets(0, 0), (b, n, fine) => heap(b, p => M._world_age_turns(p, n, fine)), cutter); return a; })() };
+        (b, n) => b ? heap(b, p => M._world_age_sheets(p, n)) : M._world_age_sheets(0, 0), (b, n, fine) => heap(b, p => M._world_age_turns(p, n, fine)), cuts_); return a; })() };
       next.made.catch(() => { if (ages.next === next) ages.next = null; }); return next.made;
     },
     /// The whole system of the body the camera is at, at another age (Era.h, era.js): {size, kelvin, light, dust, hole, today, rings, mass, bodies: {id: [size, orbit]}}
@@ -1902,7 +1969,7 @@ async function mount(canvas, o) {
       const drop = () => { box = null; }; if (window.ResizeObserver) new ResizeObserver(drop).observe(canvas); for (const n of ['pointerdown', 'pointermove', 'mousedown', 'mousemove', 'touchstart', 'wheel', 'scroll', 'resize', 'transitionend']) addEventListener(n, drop, { capture: true, passive: true }); }
     starts(true);
     const begin = (info, ok) => { engineCode.then(m => WebAssembly.instantiate(m, info).then(i => ok(i, m))).catch(async e => { if (!(window.GENESIS_FRESH && await GENESIS_FRESH(true))) page.fail('engine.wasm: ' + e.message); }); return {}; };
-    window.Module = M = { canvas, world: page, instantiateWasm: begin, locateFile: f => HERE + f + PAIR, printErr: s => console.warn(s), onAbort: w => page.fail('engine: ' + w) };
+    window.Module = M = { canvas, world: page, preRun: [() => { if (/[?&]packs=1/.test(location.search)) ENV.GROUND_PACKS = '1'; }], instantiateWasm: begin, locateFile: f => HERE + f + PAIR, printErr: s => console.warn(s), onAbort: w => page.fail('engine: ' + w) };
     const s = document.createElement('script'); s.src = HERE + 'world.js'.replace('world', 'engine') + PAIR; s.onerror = () => no(new Error('engine.js')); document.head.append(s);
   });
   started();
@@ -1934,12 +2001,12 @@ async function mount(canvas, o) {
   (async () => {      // the sky behind everything
     await stood; try {
       const b = new Uint8Array(await (await fetch(o.sky + 'stars.bin')).arrayBuffer()); heap(b, p => M._world_stars(p, b.length));
-      for (const [i, u] of [[0, o.sky + 'milkyway.jpg'], [1, o.galaxy]]) { const p = await pixels(u, big); heap(p.data, a => M._world_picture(-1, i, p.width, p.height, a)); }
-      { await nebulae(); const p = await pixels(o.mists + 'far.webp'); heap(p.data, a => M._world_nebulae_far(p.width, p.height, a)); }      // the nebulae of the distant sky
+      for (const [i, u] of [[0, o.sky + 'milkyway.jpg'], [1, o.galaxy]]) { const p = await forCard(u, big, i === 1); await gently(() => lend(p, a => M._world_picture(-1, i, p.width, p.height, a))); }
+      { await nebulae(); const p = await forCard(o.mists + 'far.webp'); await gently(() => lend(p, a => M._world_nebulae_far(p.width, p.height, a))); }      // the nebulae of the distant sky
     } catch (e) { console.warn('world: sky ' + e.message); }
     // Stars of clusters: brought when somebody flies to one, given back half a minute after nobody is there.
     let here = false, idle = 0, busy = false; crowded = setInterval(async () => {
-      if (busy || document.hidden) return; const at = M._world_airy(), want = at === -2 || at >= 0 && !!view.others[names[at]]?.cluster; if (want) idle = 0;
+      if (busy || document.hidden) return; const at = M._world_airy(), want = at === -2 || at >= 0 && !!view.others[names[at]]?.cluster || dwells(); if (want) idle = 0;
       if (!want) { if (here && ++idle > 120) { here = false; idle = 0; M._world_clusters(0, 0); } return; }
       if (here) return; busy = true;
       try { const b = new Uint8Array(await fetched(HERE + 'clusters/clusters.bin')); heap(b, p => M._world_clusters(p, b.length)); here = true; }
@@ -1952,8 +2019,8 @@ async function mount(canvas, o) {
       if (want < 0) { if (inside >= 0 && ++gone > 240) { inside = -1; gone = 0; M._world_nebula(0, 0, 0, 0, 0, 0, 0, 0); } return; }
       if (want === inside) return; asks = true;
       try {
-        const q = (await gases)[want], at = o.mists + q.id, [bin, gas, dust, fine] = await Promise.all([fetched(at + '.bin'), pixels(at + '-gas.webp'), pixels(at + '-dust.webp'), pixels(at + '.webp', TOUCH ? 512 : 1024)]), b = new Uint8Array(bin);
-        heap(b, p => heap(gas.data, g => heap(dust.data, d => heap(fine.data, f => M._world_nebula(want, p, b.length, g, d, f, fine.width, fine.height))))); inside = want;
+        const q = (await gases)[want], at = o.mists + q.id, [bin, gas, dust, fine] = await Promise.all([fetched(at + '.bin'), pixels(at + '-gas.webp'), pixels(at + '-dust.webp'), forCard(at + '.webp', TOUCH ? 512 : 1024)]), b = new Uint8Array(bin);
+        heap(b, p => heap(gas.data, g => heap(dust.data, d => lend(fine, f => M._world_nebula(want, p, b.length, g, d, f, fine.width, fine.height))))); inside = want;
       } catch (e) { clearInterval(misted); console.warn('world: nebula ' + e.message); }
       asks = false;
     }, 250);
@@ -1962,13 +2029,13 @@ async function mount(canvas, o) {
       const at = others_ ? M._world_galaxy_in() : -1; if (at !== isle.row) { const now = isle = { row: at, q: null }; if (at >= 0) book().then(b => b.row(at)).then(q => { now.q = galaxy(q); }).catch(e => console.warn('world: ' + e.message)); }
       // The famous ones have a disc from a photograph of their own: only that of the galaxy one flies to or is at.
       const goal = others_ ? M._world_galaxy_goal() : -1; if (goal !== disc_) {
-        disc_ = goal; if (goal >= 0) book().then(b => b.row(goal)).then(async q => { if (!q || !q.disc || disc_ !== goal || held_ === goal) return; const p = await pixels(q.disc, TOUCH ? 384 : 640); if (disc_ === goal && others_ && held_ !== goal) heap(p.data, a => M._world_galaxy_own(held_ = goal, p.width, p.height, a)); }).catch(e => console.warn('world: ' + e.message)); }
+        disc_ = goal; if (goal >= 0) book().then(b => b.row(goal)).then(async q => { if (!q || !q.disc || disc_ !== goal || held_ === goal) return; const p = await forCard(q.disc, TOUCH ? 384 : 640); if (disc_ === goal && others_ && held_ !== goal) lend(p, a => M._world_galaxy_own(held_ = goal, p.width, p.height, a)); }).catch(e => console.warn('world: ' + e.message)); }
       if (asked || document.hidden) return; const want = M._world_abroad(); if (want) left = 0;
       if (!want) { if (others_ && ++left > 240) { others_ = null; left = 0; held_ = -1; M._world_galaxies(0, 0, 0, 0, 0); } return; }
       if (others_) return; asked = true;
       try {
-        const [bin, disc, list] = await Promise.all([fetched(o.galaxies + 'galaxies.bin'), pixels(o.galaxies + 'galaxies.webp', TOUCH ? 1024 : 2048), book().then(async b => { const all = await b.named(); return (await b.keys()).map(k => all.find(q => q.key === k) || null); })]), b = new Uint8Array(bin);
-        others_ = list.map(q => q && { id: q.id, name: q }); heap(b, p => heap(disc.data, a => M._world_galaxies(p, b.length, disc.width, disc.height, a)));
+        const [bin, disc, list] = await Promise.all([fetched(o.galaxies + 'galaxies.bin'), forCard(o.galaxies + 'galaxies.webp', TOUCH ? 1024 : 2048, false), book().then(async b => { const all = await b.named(); return (await b.keys()).map(k => all.find(q => q.key === k) || null); })]), b = new Uint8Array(bin);
+        others_ = list.map(q => q && { id: q.id, name: q }); heap(b, p => lend(disc, a => M._world_galaxies(p, b.length, disc.width, disc.height, a)));
       } catch (e) { others_ = null; clearInterval(abroad); console.warn('world: galaxies ' + e.message); }
       asked = false;
     }, 250);
@@ -1990,7 +2057,7 @@ async function mount(canvas, o) {
     } catch (e) { console.warn('world: belts ' + e.message); }
   })();
   for (const [layer, f] of [...Object.entries(LAYER_FILES).map(([l, f]) => [l, HERE + f]), ['cities', o.cities + 'index.bin']]) stood.then(() => fetch(f)).then(async r => {
-    if (!r.ok) throw new Error(r.status); const b = new Uint8Array(await r.arrayBuffer()), name = new TextEncoder().encode(layer + '\0'); if (!heap(name, n => heap(b, p => M._world_file(n, p, b.length)))) throw new Error('does not open');
+    if (!r.ok) throw new Error(r.status); const b = new Uint8Array(await r.arrayBuffer()), name = new TextEncoder().encode(layer + '\0'); let open = 0; await gently(() => { open = heap(name, n => heap(b, p => M._world_file(n, p, b.length))); }); if (!open) throw new Error('does not open');
     if (layer === 'giants') { view.giants = JSON.parse(new TextDecoder().decode(b)); if (storm) storm(); }
   }).catch(e => console.warn(`world: ${f} ${e.message}`));
   if (o.aircraft) {     // a new snapshot comes every quarter of an hour; a page that nobody looks at does not ask
