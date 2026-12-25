@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- A settlement in the wood stands in the scene ([docs/grove.md](docs/grove.md)): `world_found` takes the trees its people counted on (`# tree`), and the forest puts a trunk of the planet's own kinds through the floor of every house that hangs on one, as thick there as it was reckoned. Files of poles and sheets alone, as built trunks are, are taken too.
+- Joints of masonry and lifts of earth no longer break into dashes from afar (`mtLine`, `mtRise` in `examples/world/Matter.h`): a line thinner than a pixel gets as wide as the pixel and as much fainter.
 - Houses of any outline stand in the scene ([docs/hollows.md](docs/hollows.md), `src/HollowsCast.h`, `src/Cast.h`): one closed skin with sharp edges, courses that go level round every bend and up every dome and close with a whole piece, posts, ladders, leaves of doors and shutters as poles and sheets. `tools/world/hollows_told.cpp` writes the house of any people of the project; `abodes_stills` puts bodies beside it (`WHO`).
 - Found houses are made true (`src/True.h`, [docs/cells.md](docs/cells.md)): planes, edges and places where rain stands cost labour, so pits, bumps and stray lumps go, and walls thicker than strength and warmth ask for are thinned. Every change is weighed by `cells::judge()`. `Line.h`, `cells_told` and `line_told` do it after `opened()`; `truing::Truer` does it in portions.
 - The surface out of cells (`examples/world/AbodeMass.h`) shows a sheet as thick as it is instead of as wide as its cell, no longer loses thin matter, keeps the edges of what is cut or laid, and draws a stair of cells as the slope it stands for.
