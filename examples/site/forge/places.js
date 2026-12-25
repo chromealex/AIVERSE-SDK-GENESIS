@@ -30,8 +30,8 @@ const LIST = [
   { key: 'edge', name: 'Край Галактики', told: 'Дальше почти нет звёзд, за спиной вся Галактика', ...disc(9, -12.5, .1), look: disc(0, 0), speed: 40, myr: null },
   { key: 'above', name: 'Над диском Галактики', told: 'Одинокая звезда, которую выбросило из диска: вся Галактика видна целиком', ...disc(6, -13, 15), look: disc(0, 0), speed: 200, myr: null },
   { key: 'lmc', name: 'Большое Магелланово Облако', told: 'Маленькая галактика рядом с нашей, а в ней туманность Тарантул', ra: 84.4, dec: -69.35, pc: 49250, look: { ra: 84.6286, dec: -69.0733, pc: 49590 }, dense: null, crowd: 1, speed: 30, myr: null },
-  { key: 'andromeda', name: 'Туманность Андромеды', told: 'Соседняя большая галактика, вдвое шире нашей', gal: [10.684583, 41.269167, 765000, .25, 35, 22], rise: [1, .5], dense: null, crowd: .03, speed: 60, myr: null },
-  { key: 'whirlpool', name: 'Водоворот', told: 'Спиральная галактика М51: 27 млн световых лет от нас', gal: [202.4696, 47.1952, 8.4e6, .85, 170, 16], rise: [1, .8], dense: null, crowd: .03, speed: 60, myr: null },
+  { key: 'andromeda', name: 'Туманность Андромеды', told: 'Соседняя большая галактика, шире нашей', gal: [10.684583, 41.269167, 765000, .25, 35, 22], rise: [1, .8], dense: null, crowd: .03, speed: 60, myr: null },
+  { key: 'whirlpool', name: 'Водоворот', told: 'Спиральная галактика М51: 27 млн световых лет от нас', gal: [202.4696, 47.1952, 8.4e6, .85, 170, 16], rise: [1, 1.2], dense: null, crowd: .03, speed: 60, myr: null },
   { key: 'void', name: 'Между галактиками', told: 'Полпути до Андромеды: ни одной соседней звезды, вместо них далёкие галактики', ra: 10.684583, dec: 41.269167, pc: 382000, look: { ra: 10.684583, dec: 41.269167, pc: 765000 }, dense: 0, speed: 0, myr: null },
 ];
 // A place in another galaxy, `rise` of its radii from the middle along the longer axis and over the disc; its plane lies as Galaxies.h draws it. gal: ra, dec, pc, ratio of the axes seen, turn, radius in kpc.

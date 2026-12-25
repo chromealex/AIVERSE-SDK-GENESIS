@@ -335,11 +335,13 @@ void main(){ vec3 d=normalize(vD), c=vec3(0.); float px=uBack.w;
     if(D>0. && t1>t0){ const int N=26; float in_=smoothstep(1.2,.3,abs(e.z)), dust=0.; float s=(t1-t0)/float(N), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 L=vec3(0.);
       for(int i=0;i<N;++i){ float t=t0+s*(float(i)+j); vec3 p=e+r*t; float q=length(p.xy);
         vec3 m=textureLod(tex1,p.xy*vec2(1.,-1.)/36.+.5,max(log2(max(t*px,s*length(r.xy)*.35)*42.7),0.)).rgb; m=m*m;
-        dust+=in_*exp(-abs(p.z)/.07)*.8*s; L+=(m*exp(-abs(p.z)/.12)*4.2*s + vec3(1.,.80,.56)*exp(-length(vec3(p.xy,p.z*1.7))*1.9)*1.1*s*smoothstep(3.,1.,q))*exp(-vec3(.8,1.,1.25)*dust*(.6+.8*value(vec2(atan(r.y,r.x)*14.,r.z*30.)+vec2(0.,t*.3),9u))); }      // inside the disc its dust hides what is far, as along the Milky Way of our own sky
+        dust+=in_*exp(-abs(p.z)/.07)*(.8+2.2*exp(-q/.35))*s; L+=(m*exp(-abs(p.z)/.12)*4.2*s + vec3(1.,.80,.56)*exp(-length(vec3(p.xy,p.z*1.7))*1.9)*1.1*s*smoothstep(3.,1.,q))*exp(-vec3(.8,1.,1.25)*dust*(.6+.8*value(vec2(atan(r.y,r.x)*14.,r.z*30.)+vec2(0.,t*.3),9u))); }      // inside the disc its dust hides what is far, as along the Milky Way of our own sky
       // Where the picture is stretched, clouds of its own go on inside it: each size appears only when it is wider than a pixel
       // and than the way of the ray through the disc: seen from its edge the pattern of a plane would lie in stripes.
       float t=clamp(-e.z/z,t0,t1), w=t*px, k=0., g=1.; vec2 p=e.xy+r.xy*t+64.; w=max(w,.03*length(r.xy)/abs(z)-.03); for(int i=0;i<7;++i){ float f=8.*exp2(float(i)); k+=g*value(p*f,uint(i))*smoothstep(.5,.15,w*f); g*=.75; }
-      L*=exp(.26*k)*mix(.09,.42,smoothstep(3.,34.,length(e))); c+=(1.-exp(-L))*uMore.z; } }
+      L*=exp(.26*k)*mix(.09,.42,smoothstep(3.,34.,length(e)));
+      // Among the stars the eye gets used to their light: the thin glow of the near ones over and under the disc gives way to the band, and the old stars of the middle are yellow.
+      { float l=max(L.r,max(L.g,L.b)); L*=mix(vec3(1.),l/(l+.14-.09*exp(-length(e)/1.6))*mix(vec3(1.),vec3(.95,.72,.46),exp(-length(e)/1.6)),in_); } c+=(1.-exp(-L))*uMore.z; } }
   o=vec4(rtsEncodeScene(c*uMore.y),0.); }
 )";
     static constexpr const char* kLineV=GENESIS_SKY_BLOCK R"(
