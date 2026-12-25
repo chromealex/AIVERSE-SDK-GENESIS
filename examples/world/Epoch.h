@@ -78,6 +78,10 @@ public:
     void set(int body, const EpochState& s) { body_at_=body; now_=s; }
     void off() { body_at_=-1; }
     const EpochState& now() const { return now_; }
+    /// For what is laid over it (CityShell.h): heights and clouds, the noise of the clouds and their clock.
+    gfx::TextureHandle map(int which) const { return maps_[which].at; }
+    gfx::TextureHandle noise() const { return noise_; }
+    double clock() const { return clock_; }
     bool stands() const { for (int i=0;i<(corners_ ? 5 : 4);++i) if (!maps_[i].at.valid()) return false; return true; }
 
     void prepare(gfx::Device&, const Frame& f) override { if (f.body==body_at_) clock_=std::fmod(clock_+std::min(double(f.dt),.1),36000.0); }
