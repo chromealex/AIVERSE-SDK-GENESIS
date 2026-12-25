@@ -410,7 +410,8 @@ void main(){
     static constexpr const char* kStill=R"(
 in vec3 vRay; layout(location=0) out vec4 o;
 void main(){ vec3 d=normalize(vRay); float R=sX.w, H=max(sZ.w,.02), b=dot(d,sZ.xyz)*(R+H), q0=b*b-H*(2.*R+H); if(b>=0.||q0<0.) discard; float dist=H*(2.*R+H)/(-b+sqrt(q0)); vec3 vPos=d*dist/sY.w;
-  vec2 way=wavePlace(vPos); float s=waveFrom(way), Y=way.x+sAt.z; vec3 wx=dFdx(vec3(way,s)), wy=dFdy(vec3(way,s)); if(s>-100.||s<-22.*sForm.x||abs(way.x)>sAt.w||waveHigh(s,Y)>.45) discard;
+  vec2 way=wavePlace(vPos); float s=waveFrom(way), Y=way.x+sAt.z; vec3 wx=dFdx(vec3(way,s)), wy=dFdy(vec3(way,s)); if(s>-100.||s<-22.*sForm.x||abs(way.x)>sAt.w||waveHigh(s,Y)>clamp(.02*H,.45,8.)) discard;
+  // Up to there it goes over the foot of the wave: the sea of the scene knows the foot from a sheet of half the points only, and its own waves came up over it as a pale strip with steps.
   // The water of the scene has waves of its own: this lies a little before it, the lower the eye the more.
   { float l=length(place(vPos*mix(.70,.97,smoothstep(2.,60.,H)))); gl_FragDepth=clamp(1.-(sLens.z/max(l*max(dot(d,sColumns[3].xyz),1e-4),1e-6)-sLens.w),0.,.9999999); }
   vec3 up=normalize(vPos*sY.w+aEye.xyz), north=normalize(sY.xyz-up*dot(sY.xyz,up)), east=cross(north,up);
