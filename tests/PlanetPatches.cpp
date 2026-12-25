@@ -3,6 +3,7 @@
 #include "../examples/planet/EarthPatches.h"
 #include "../examples/planet/Seabed.h"
 #include "../examples/planet/Town.h"
+#include "../examples/planet/Vortices.h"
 #include <cstdio>
 
 using namespace genesis;
@@ -44,6 +45,10 @@ int main() {
     // The Great Blue Hole: as wide and as deep as measured, a reef under the water round it, no land left and no step where the lagoon ends.
     { const auto hole=[&](double x, double y) { return land.height(from(17.31528,-87.53444,x,y),1); }; check(std::fabs(hole(0,0)+124)<4,"depth of the Great Blue Hole",hole(0,0)); double wide=0;
       for (double a=0;a<6.28;a+=.05) { double last=1e9; for (double s=0;s<2400;s+=1) { const double h=hole(s*std::cos(a),s*std::sin(a)); if (h<-20) wide=std::max(wide,s); if (s<1500) check(h<-.3,"land in the lagoon",h); if (s>260 && last<1e8) check(std::fabs(h-last)<1.2,"a step round the Great Blue Hole",h-last); last=h; } } check(std::fabs(wide-159)<9,"radius of the Great Blue Hole",wide); }
+    // The straits with whirlpools: open and deep where the whirlpool is and round it, never higher than the ground was, no step, no wall steeper than rock.
+    for (const auto& v:earthVortices()) { const auto at=[&](double x, double y) { return land.height(from(v.lat,v.lon,x,y),1); }; check(at(0,0)<-v.speed*v.speed/9.81*kPi/2/.55,"water enough for the pit",at(0,0));
+        for (double a=0;a<6.28;a+=.1) { double last=at(0,0); for (double s=0;s<9000;s+=2) { const double x=s*std::cos(a), y=s*std::sin(a), h=at(x,y); if (s<v.core*5) check(h<-3,"land in the whirlpool",h); if (last<1e8) check(std::fabs(h-last)<8,"a step in the strait",h-last); last=h; check(h<=plain.height(from(v.lat,v.lon,x,y),1)+1e-9,"nothing grows",h); } } }
+
     // The hills the sea bed grows by itself leave the measured floor of the hole alone; one height and a tile agree on it.
     { Seabed::Model m; m.reefY=.5; Seabed bed(std::make_unique<Patches>(std::make_unique<Plain>(),earthPatches()),m); bed.stills({{BlueHolePatch().at(),125,BlueHolePatch::kRadius}});
       const Vec d=from(17.31528,-87.53444,0,0); check(std::fabs(bed.height(d,1)+124)<4,"depth of the hole under the sea bed",bed.height(d,1));

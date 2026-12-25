@@ -18,14 +18,32 @@ def main():
     moons = [(p["radiusEarth"], p["numbers"]["gravityG"] * p["radiusEarth"] ** 2 if "numbers" in p else p["gas"]["massEarth"], p["id"], m) for s in systems for p in s["planets"] for m in p.get("moons", [])]
     ids = [p["id"] for s in systems for p in s["planets"]] + [s["star"]["id"] for s in systems] + [m["id"] for *_, m in moons]
     assert len(set(ids)) == len(ids) and all(i.startswith("life-") for i in ids), "ids"
-    assert len(life) == len(systems) == 12, (len(life), len(systems))
+    assert len(life) == len(systems) == 14, (len(life), len(systems))
     forms = set()
     for s in systems:
         living = [p for p in s["planets"] if p["id"] in life]
         living += [m for p in s["planets"] for m in p.get("moons", []) if m["id"] in life]
         assert len(living) == 1, s["star"]["id"]
         p = living[0]
+        if "skytown" in p:              # nobody but people: a city in the air of a giant (examples/world/Skytown.h), and the page leads to its places
+            town, air = p["skytown"], p["gas"]["breath"]
+            stops = re.search(r"const TOWN = \[([^\]]+)\]", (ROOT / "examples/world/world.js").read_text(encoding="utf-8")).group(1).replace("'", "").split(", ")
+            assert air == {"bar": 1.3, "kelvin": 288} and .8 < p["gas"]["gravityG"] < 1.2 and -5000 < town["heightM"] < 0 and abs(town["lat"]) < 30 and "у настоящих газовых планет нет" in text, p["id"]
+            assert len(life[p["id"]]) == 8 and all(f.startswith("town.") and f[5:] in stops for f, _ in life[p["id"]]), life[p["id"]]
+            assert all((ALIEN / "pictures" / f"{f}.webp").stat().st_size < 120000 for f, _ in life[p["id"]]) and (ALIEN / "pictures" / f"{p['id']}.webp").stat().st_size < 40000
+            continue
         m, here = p["numbers"], fauna.get(p["id"])
+        if "tides" in p:                # one ocean without land that is the life itself (examples/world/Orthea.h): its places are pictures and buttons, not animals
+            way = (ROOT / "examples/world/world.js").read_text(encoding="utf-8")
+            stops = re.findall(r"'(\w+)'", re.search(r"const TIDE = \[(.*?)\]", way).group(1))
+            assert m["climate"] == "temperate" and m["sea"] == "water" and 0 < m["surfaceC"] < 50 and not any(m["plants"].values()) and not p.get("moons"), p["id"]
+            assert [f"tide:{s}" for s in stops[1:]] == [f for f, _ in life[p["id"]]] and "придумали мы, в природе такое неизвестно" in text, stops
+            for file, _ in life[p["id"]]:
+                assert (ALIEN / "pictures" / f"{file.replace(':', '-')}.webp").stat().st_size < 120000, file
+            assert (ALIEN / "pictures" / f"{p['id']}.webp").stat().st_size < 40000, p["id"]
+            a, b = s["star"], s["star"]["companions"][0]
+            assert a["around"] == "main" and abs((b["days"] / 365.25) ** 2 * (a["massSun"] + b["massSun"]) / b["au"] ** 3 - 1) < .01 and p["au"] < .2 * b["au"], "the orbits stand"
+            continue
         if "ridger" in p:               # one giant in a sea of sand (examples/planet/Ridger.h): the page says its length and speed as the scene has them
             way = (ROOT / "examples/planet/Ridger.h").read_text(encoding="utf-8")
             long, pace = (float(re.search(rf"\b{k}=([\d.]+)", way).group(1)) for k in ("kLong", "kSpeed"))

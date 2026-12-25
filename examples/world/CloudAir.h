@@ -25,7 +25,7 @@ struct AirModel {
 class CloudAir {
 public:
     static constexpr int kTextures=3;
-    struct Block { float4 size, ray, haze, lost, ozone, sun, eye, to, torch[4], season, roofX, roofY, roof, roofMap, pixel[3], mist, fall, tint, hot, dust, life; Suns suns; };
+    struct Block { float4 size, ray, haze, lost, ozone, sun, eye, to, torch[4], season, roofX, roofY, roof, roofMap, pixel[3], mist, fall, tint, hot, dust, whirl[9], life; Suns suns; };
     /// What the clouds let through, drawn by Clouds::roof() into the sheet of the sky, so that no shader needs one more texture: squares across
     /// the rays, each `ratio` times wider than the last. A place on the ground, on a slope or in the air finds its own ray in them.
     struct Roof {
@@ -55,6 +55,8 @@ public:
     static float waveMark(double metres) { return float(1.5+.5*std::clamp(metres/kWaveReach,-1.0,1.0)); }
     static constexpr const char* kWaveMetres="float waveMetres(){ return (aHot.w-1.5)*40000.; }\n";       // the way back, twice kWaveReach
     void wave(double metres) { if (knee_) at_.hot.w=waveMark(metres); }
+    /// For the whirlpools of the sea (Whirl.h), which write their numbers themselves.
+    Block& own() { return at_; }
     void set(const AirModel& a, double radius) {
         const double k=a.rayleighPermille/1000, mie=a.miePermille/1000*4.4e-6;
         at_.size={float(radius),float(radius+std::clamp(std::max(a.rayleighHeightM,a.mieHeightM)*8.5,12000.0,160000.0)),float(a.rayleighHeightM),float(a.mieHeightM)};

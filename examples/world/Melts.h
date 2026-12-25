@@ -78,11 +78,12 @@ private:
     static constexpr const char* kMelt=R"(
 float back(ivec2 i){ return 1.-texelFetch(tex0,clamp(i,ivec2(0),textureSize(tex0,0)-1),0).r; }
 float metres(ivec2 i,out vec3 p){ vec2 z=vec2(textureSize(tex0,0)); vec3 d=lensRay((vec2(i)+.5)/z); float t=lensFar(back(i),lensAlong(d)); p=d*t; return t; }
-// Where a ray meets the ground; at an edge the near place, and in `far` the one behind it, else 0; near: the nearest of what stands about the pixel, for the depth.
+// Where a ray meets the ground; at an edge the near place, and in `far` the one behind it, else 0, and in gFar how much of the pixel that one has; near: the nearest of what stands about the pixel, for the depth.
+float gFar=0.;
 float meets(vec3 d,out vec3 n,out float far,out float near){ vec2 z=vec2(textureSize(tex0,0)), g=vUv*z-.5, f=fract(g); ivec2 b=ivec2(floor(g)); vec3 p0,p1,p2,p3; vec4 t=vec4(metres(b,p0),metres(b+ivec2(1,0),p1),metres(b+ivec2(0,1),p2),metres(b+ivec2(1,1),p3));
   far=max(max(t.x,t.y),max(t.z,t.w)); near=min(min(t.x,t.y),min(t.z,t.w)); n=normalize(cross(p1-p0,p2-p0)); if(dot(n,d)>0.) n=-n; vec4 k=1./t; float flat_=1./mix(mix(k.x,k.y,f.x),mix(k.z,k.w,f.x),f.y);
   if(far>1e29&&near<1e29){ n=rUp.xyz; far=0.; return near; }
-  if(far>near*1.12+1.){ n=rUp.xyz; return near; } far=0.; return flat_; }
+  if(far>near*1.12+1.){ n=rUp.xyz; vec4 w=step(vec4(near*1.06+.5),t); gFar=mix(mix(w.x,w.y,f.x),mix(w.z,w.w,f.x),f.y); return near; } far=0.; return flat_; }
 float over(vec3 p){ float a=dot(p,rUp.xyz), s=max(dot(p,p)-a*a,0.), r=rFine.z+rUp.w+a; return rUp.w+a+s/(r+sqrt(r*r+s)); }      // height over the radius
 // The finest map that holds a place and is no finer than a pixel needs; -1: none.
 int ringOf(vec3 p,float foot,out vec2 q){ for(int i=0;i<7;i++){ q=vec2(dot(p,rEast[i].xyz)+rEast[i].w,dot(p,rNorth[i].xyz)+rNorth[i].w)/rMap[i].x; if(rMap[i].w>.5&&max(abs(q.x),abs(q.y))<.985&&(i==6||rMap[i].x/128.>foot*.35)) return i; } return -1; }
@@ -124,7 +125,7 @@ vec4 molten(vec3 p,vec3 d,vec3 n,float t,out float share){ share=0.; float time=
 void main(){ vec3 d=lensRay(vUv), n, A, T; float far, near, share=0., along=lensAlong(d), t=meets(d,n,far,near), end=min(t,9e4); vec4 c=vec4(0.);
   // Ash over the melt, lit from below.
   vec3 ash=vec3(0.); if(rUp.w<2.5e4&&rFine.w>0.&&airy()){ float was=0., sum=0.; for(int i=0;i<10;i++){ float s=end*pow((float(i)+.5)/10.,2.6), next=end*pow((float(i)+1.)/10.,2.6); vec3 p=d*s; float h=over(p); vec2 q; int k=ringOf(p,s*.012+20.,q); float up=k<0?1e4:max(h-(mapAt(k,q,1.).g*255.-128.)*rMap[k].z-rMap[k].y,0.); sum+=(next-was)*glowAt(p,s*.012+20.)*exp(-up/170.)*exp(-s/2.2e4); was=next; } ash=vec3(1.,.30,.07)*sum*7.5e-5*rFine.w; }
-  if(t<1e29){ c=molten(d*t,d,n,t,share); if(far>0.&&share<=0.){ vec4 b=molten(d*far,d,n,far,share); if(share>0.){ c=b; t=near=far; } } }      // the depth of the pixel says which of the two it is
+  if(t<1e29){ c=molten(d*t,d,n,t,share); if(far>0.&&share<=0.){ vec4 b=molten(d*far,d,n,far,share); if(share>0.){ c=mix(c,b,gFar); if(gFar>.5) t=far; } } }      // at the depth of the near place all the same: else the ash is missing there, black strokes along every bank
   if(c.a<.002&&max(c.r,ash.r)<.0004) discard; if(t<1e29){ airThrough(d,t,A,T); gl_FragDepth=lensDepth(near*(1.-4e-3)-.01,along); } else { A=vec3(0.); T=vec3(1.); gl_FragDepth=lensDepth(1e12,along); } vec3 L=c.rgb*T+A*c.a+ash; o=vec4(rtsEncodeScene(L),c.a); }
 )";
 };

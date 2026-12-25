@@ -9,8 +9,8 @@
 // whose heights are shaken by a few metres. Where many of them pass, lava lies; where nearly all do, it runs in an open channel. Cells 10 to 20 m wide; the
 // shader breaks the edges finer. How far it has come is chosen, to look like flows of basalt some days old.
 #include "Ground.h"
-#include "Lake.h"
 #include "Melt.h"
+#include "Lake.h"
 #include "Tile.h"
 #include "Vistas.h"
 #include <cstring>
