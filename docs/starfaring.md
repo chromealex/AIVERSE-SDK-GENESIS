@@ -41,7 +41,7 @@ A people hangs sheets round its star that stop the light (`src/StarWork.h`). The
 
 | | After the wave has passed | The stars come back after |
 |---|---|---|
-| Vihor, Aera (mirrors) | a fifth of the visible light is left, three quarters of all energy leaves as heat | 20 to 150 My |
+| Vihor, Aera (mirrors) | a fifth of the visible light is left, three quarters of all energy leaves as heat | 3 to 110 My, most of them after 20 |
 | Lethe (lenses) | a fifth of the visible light is left | 1.5 to 10 My |
 
 The wind of a star carries sheets off, and the matter to mend them with runs out: so the galaxy darkens as the wave goes over it and does not stay dark for a billion years. Behind the wave of Lethe stars shine again before its front has crossed the galaxy.

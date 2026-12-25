@@ -337,7 +337,8 @@ layout(location=0) in vec3 a_at; layout(location=1) in vec4 a_n; layout(location
 out vec3 v_pos; out vec3 v_n; out vec3 v_own; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec4 v_c; out vec4 v_l; out vec2 v_uv; flat out float v_stuff;
 // The table of the air ends at its top. Farther out a star that stands under the level may be clear of the planet: what counts is where its ray comes into the air.
 vec3 starAt(float r,float mu){ float y=aSize.y, b=r*sqrt(max(1.-mu*mu,0.)); if(r<=y) return airSunAt(r,mu); return mu>=0.||b>=y?airSunAt(y,1.):airSunAt(y,-sqrt(max(1.-b*b/(y*y),0.))); }
-void main(){ vec3 n=a_n.xyz/127.5-1., s=cAt.xyz+cRight.xyz*a_at.x+cAhead.xyz*a_at.y+cUp.xyz*a_at.z, up=normalize(s*cAt.w+aEye.xyz); float mu=dot(up,aTo.xyz), r=max(length(s*cAt.w+aEye.xyz),aSize.x);
+void main(){ vec3 n=a_n.xyz/127.5-1., s=cAt.xyz+cRight.xyz*a_at.x+cAhead.xyz*a_at.y+cUp.xyz*a_at.z, up; if(abs(a_l.g-.5)<.05) s+=normalize(cRight.xyz*n.x+cAhead.xyz*n.y+cUp.xyz*n.z)*length(s)*cHow.x*.55;      // a thread is never thinner than a point of the picture
+  up=normalize(s*cAt.w+aEye.xyz); float mu=dot(up,aTo.xyz), r=max(length(s*cAt.w+aEye.xyz),aSize.x);
 #ifdef SUNS
   airUp=up;
 #endif
@@ -355,6 +356,7 @@ float many(vec3 p){ return speck(p)*.55+speck(p*2.13+7.)*.28+speck(p*4.7+3.)*.17
 float line(float x,float step,float w,float foot){ float d=abs(fract(x/step+.5)-.5)*step, a=max(foot,w); return smoothstep(a,a*.35,d)*min(w/a,1.); }
 void main(){
   int s=int(v_stuff+.5); vec3 up=normalize(v_pos*cAt.w+aEye.xyz), v=-normalize(v_pos), n=normalize(v_n), skew=cross(dFdx(v_pos)*cAt.w*256.,dFdy(v_pos)*cAt.w*256.), face=dot(skew,skew)>1e-24?normalize(skew):n;
+  if(v_l.g>.95&&dot(n,v)<0.) discard;      // the other side of a sheet
   float foot=length(v_pos)*cAt.w*cHow.x; if(dot(face,v)<0.) face=-face; if(dot(n,face)<0.) n=-n;
   vec3 p=v_own+cHow.w*13.7, base=v_c.rgb; float near=smoothstep(.12,.02,foot), rough=mix(.9,.18,v_c.a), metal=0., a=many(p*.4), b=many(p*2.7), dirt=v_l.b, frost=0., lift=dot(n,up);
   float wrap=0.; vec3 bump=vec3(speck(p*1.1),speck(p*1.1+9.),speck(p*1.1+17.))-.5;
