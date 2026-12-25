@@ -19,7 +19,7 @@ inline void hoop(const bestiary::Ground& at, creature::Dice& d, const bestiary::
 inline void tumbler(const bestiary::Ground& at, creature::Dice& d, const bestiary::Give& give) {
     using namespace bestiary; if (!(at.dry || at.npp<650) || at.npp<15 || !d.luck(.6)) return; const double kg=std::exp(d.in(-2.6,.9))*std::pow(at.G,-.5), R=std::cbrt(kg/(4.19*4.2)), gust=at.wind*1.5, push=.5*at.in.airKg*.7*creature::kPi*R*R*gust*gust; if (push<.10*kg*9.8*at.G) return;
     give({Way::small,kg,[=](Species& s, creature::Dice& e) {
-        auto& c=s.genome; bare(c); const double r=std::cbrt(kg*.45/1000/4.19)*2; c.roll=2; c.cover=creature::Cover::skin; c.gloss=.8; c.legs=0; c.eyes=4+e.pick(3); c.hip=R*e.in(.94,1.06); c.wide=c.deep=c.trunk=r; c.thick=R*.017; c.fingers=26+e.pick(11); c.skull=r*.5; c.neck=0; c.tail=0; c.eye=r*.10; c.speed=std::max(.2,.45*at.wind);
+        auto& c=s.genome; bare(c); const double r=std::cbrt(kg*.45/1000/4.19)*2; c.roll=2; c.cover=creature::Cover::chitin; c.gloss=.8; c.legs=0; c.eyes=4+e.pick(3); c.hip=R*e.in(.94,1.06); c.wide=c.deep=c.trunk=r; c.thick=R*.024; c.fingers=26+e.pick(11); c.skull=r*.5; c.neck=0; c.tail=0; c.eye=r*.10; c.speed=std::max(.2,.45*at.wind);
         c.base=creature::mix(c.base,{.42,.31,.15},.6); c.mark=creature::mix(c.base,{.10,.065,.035},.5); c.belly=creature::mix(c.belly,{.60,.48,.27},.6);
         s.trees={0,.12}; s.woods=false; s.rise=30; s.least=1; s.most=5; s.share=1.3; s.called={"Перекати-поле","Ветрокат","Шар-бродяга"}; s.line="Лёгкий упругий шар: ветер гонит его по открытой земле туда, где есть корм. В затишье он цепляется за землю и ждёт."; s.telling=18; }});
 }

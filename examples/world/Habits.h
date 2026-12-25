@@ -36,7 +36,7 @@ struct Habits {
         for (std::size_t i=0;i<h.all.size();++i) { auto& m=h.all[i]; const Ways k=ways(m); auto& o=m.own; auto& g=h.bands[o.band];
             if (k.wheel.as==Rolling::As::Ball) { blown(h,m,k,dt,ways,dry,slope); continue; }
             m.left-=dt; m.blend=std::min(1.0,m.blend+dt/change(m.was,m.act)); if (o.wait>0) o.wait-=dt; if (o.role!=Role::None) pair(h,m,k,dt,ways,dry); voice(m,dt);
-            if (k.wheel.as==Rolling::As::Hoop && m.act==Deed::Walk && o.task && o.role==Role::None && m.blend>=1 && std::hypot(m.toX-m.x,m.toY-m.y)>4*Rolling::round(k.wheel.radius*m.size)) { const auto s=slope(m.x,m.y); if (s.x*std::sin(m.yaw)+s.y*std::cos(m.yaw)<-.08) go(m,Deed::Run,40); }      // downhill it need not walk
+            if (k.wheel.as==Rolling::As::Hoop && m.act==Deed::Walk && o.task && o.role==Role::None && m.blend>=1 && std::hypot(m.toX-m.x,m.toY-m.y)>4*Rolling::round(k.wheel.radius*m.size)) { const auto s=under(m,slope); if (s.x*std::sin(m.yaw)+s.y*std::cos(m.yaw)<-.08) go(m,Deed::Run,40); }      // downhill it need not walk
             if (k.wheel.as==Rolling::As::Hoop && (m.act==Deed::Run || o.ride.on())) { rolls(h,m,k,dt,ways,dry,slope); continue; }
             if (strides(m.act)) {
                 const double dx=m.toX-m.x, dy=m.toY-m.y, off=std::hypot(dx,dy); double want=std::atan2(dx,dy); bool shut=false;
@@ -66,15 +66,21 @@ private:
     /// Closed to a wheel: Deed::Run of a hoop. It rolls from fright, or because its way leads down.
     template<class Flock, class One, class Can, class Dry, class Slopes> static void rolls(Flock& h, One& m, const Ways& k, double dt, const Can& ways, const Dry& dry, const Slopes& slope) {
         auto& o=m.own; auto& r=o.ride; if (m.act!=Deed::Run && !r.on()) return; if (m.blend<1) return; const double dx=m.toX-m.x, dy=m.toY-m.y, far=std::hypot(dx,dy), C=Rolling::round(k.wheel.radius*m.size); const bool was=r.on(), goes=o.task && far>C*1.5;
-        Rolling::hoop(r,m.x,m.y,m.yaw,std::atan2(dx,dy),far,goes,m.size,dt,of(k,m),slope,[&](double x, double y) { return free(h,m,x,y,m.yaw,ways) && dry(m.x,m.y,x,y); });
+        Rolling::hoop(r,m.x,m.y,m.yaw,std::atan2(dx,dy),far,goes,m.size,dt,of(k,m),[&](double, double) { return under(m,slope); },[&](double x, double y) { return free(h,m,x,y,m.yaw,ways) && ahead(m,x,y,dry); });
         if (r.on() || (goes && !was)) return;      // open again: it goes on upon its feet if it wanted farther, and looks back if not
         if (goes && was) { if (h.bands[o.band].mood!=Mood::Flee) go(m,Deed::Walk,70); return; } o.task=false; go(m,Deed::Alert,2+3*h.roll()); }
+    /// The slope under one that rolls, asked anew when it has come half a metre.
+    template<class One, class Slopes> static Rolling::Slope under(One& m, const Slopes& slope) { auto& r=m.own.ride; if (!r.asked || std::hypot(m.x-r.x,m.y-r.y)>.5) { r.asked=true; r.x=m.x; r.y=m.y; r.under=slope(m.x,m.y); } return r.under; }
+    /// Whether the ground lets it go there: a stretch ahead is asked about at once.
+    template<class One, class Dry> static bool ahead(One& m, double x, double y, const Dry& dry) {
+        auto& r=m.own.ride; const double dx=x-m.x, dy=y-m.y, l=std::hypot(dx,dy); if (l<1e-9) return true; const double way=std::atan2(dx,dy); if (std::cos(way-r.sureWay)>.97 && std::hypot(x-r.fromX,y-r.fromY)<=r.sure) return true;
+        const double k=(l+1.2)/l; if (dry(m.x,m.y,m.x+dx*k,m.y+dy*k)) { r.fromX=m.x; r.fromY=m.y; r.sure=l+1.2; r.sureWay=way; return true; } r.sure=0; return l>.4 && dry(m.x,m.y,x,y); }
     template<class One> static Rolling::Ways of(const Ways& k, const One& m) { auto w=k.wheel; w.drag/=std::max(.1,double(m.size)); return w; }
     /// A ball of rods: the wind carries it, now and then it holds on and feeds. Far from its place it waits.
     template<class Flock, class One, class Can, class Dry, class Slopes> static void blown(Flock& h, One& m, const Ways& k, double dt, const Can& ways, const Dry& dry, const Slopes& slope) {
         auto& r=m.own.ride; m.own.spent+=dt; m.act=m.was=Deed::Stand; m.blend=1; if ((m.left-=dt)<0) { const bool held=r.hold>0; r.hold=held ? 0 : 5+14*h.roll(); m.left=held ? 9+22*h.roll() : r.hold; } if (std::hypot(m.x,m.y)>kDrift) r.hold=1;
-        Rolling::ball(r,m.x,m.y,m.yaw,m.own.spent,dt,of(k,m),slope,[&](double x, double y) { const double l=std::max(1e-9,std::hypot(x-m.x,y-m.y)), a=.6*k.length*m.size/l; return free(h,m,x,y,m.yaw,ways) && dry(m.x,m.y,m.x+(x-m.x)*(1+a),m.y+(y-m.y)*(1+a)); }); }
-    template<class One, class Slopes> static double rides(One& m, const Ways& k, double pushes, double dt, const Slopes& slope) { const auto s=slope(m.x,m.y); return Rolling::ride(m.own.ride,pushes,s.x*std::sin(m.yaw)+s.y*std::cos(m.yaw),dt,of(k,m),std::max(pushes,k.speed*3.2)); }
+        Rolling::ball(r,m.x,m.y,m.yaw,m.own.spent,dt,of(k,m),[&](double, double) { return under(m,slope); },[&](double x, double y) { return free(h,m,x,y,m.yaw,ways) && ahead(m,x,y,dry); }); }
+    template<class One, class Slopes> static double rides(One& m, const Ways& k, double pushes, double dt, const Slopes& slope) { const auto s=under(m,slope); return Rolling::ride(m.own.ride,pushes,s.x*std::sin(m.yaw)+s.y*std::cos(m.yaw),dt,of(k,m),std::max(pushes,k.speed*3.2)); }
 
     /// Of its length, the least there is between two bodies.
     static constexpr double kHand=.05, kClose=.015;      // kClose: between two heads in a fight

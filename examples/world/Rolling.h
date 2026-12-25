@@ -19,8 +19,8 @@ struct Rolling {
     /// the ground holds back (hard earth .03, dry grass under a cage of rods .10); drag: m/s² for every (m/s)² of the air past it.
     struct Ways { As as=As::None; double radius=0, gravity=9.8, wind=0, drag=0; double spin() const { return as==As::Hoop ? .5 : as==As::Ball ? 2./3 : .12; } double soft() const { return as==As::Ball ? .10 : .035; } };
     struct Slope { double x=0, y=0; };        // metres up for a metre to the side and ahead on the plane of the herd
-    /// Of one animal. curl: 0 the straight body, 1 the closed one; of a rider how far its legs are drawn up. rolled: metres so far, v: metres a second.
-    struct Ride { enum class At : unsigned char { Out, Closing, Rolling, Halting, Opening } at=At::Out; double curl=0, rolled=0, v=0, vx=0, vy=0, goal=0, span=1, slows=1, hold=0; bool on() const { return at!=At::Out; } };
+    /// Of one animal. under: the slope at x, y; sure: metres from fromX, fromY on the way sureWay where it may go: the ground costs dear and is asked every half metre. curl: 0 the straight body, 1 the closed one; of a rider how far its legs are drawn up. rolled: metres so far, v: metres a second.
+    struct Ride { enum class At : unsigned char { Out, Closing, Rolling, Halting, Opening } at=At::Out; double curl=0, rolled=0, v=0, vx=0, vy=0, goal=0, span=1, slows=1, hold=0; Slope under; bool asked=false; double x=0, y=0, fromX=0, fromY=0, sure=0, sureWay=0; bool on() const { return at!=At::Out; } };
 
     static constexpr double kPush=2.6;      // metres a second: what the muscles of a small body can throw it at, the same for a flea and a cat
     /// Metres a second for every second: slope (rise over run along the way), ground and air, for one that already moves at v.
