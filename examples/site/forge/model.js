@@ -6,7 +6,7 @@
 //                                                                                   with info and maps {life, clouds, ground} these are taken in place of the model's
 //   {future: system, orbits}                -> {years, goal, fate, events, done}, several times; the next one stops the last
 'use strict';
-importScripts('orbits.js');
+importScripts('orbits.js', 'places.js');
 const core = {}, load = (name, make) => core[name] = core[name] || (importScripts(name + '.js'), self[make]({ locateFile: f => f }));
 // The heights in metres as examples/Globe.cpp packs them: rows from the north, columns from 180 W, differences along a row, low bytes and then high ones.
 async function heights(packed, w) {
@@ -28,6 +28,11 @@ async function face(files, info, z) {
     o.data[4 * i + 3] = 255;
   }
   const c = new OffscreenCanvas(w, h); c.getContext('2d').putImageData(o, 0, 0); return new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: .9 })).arrayBuffer());
+}
+// How much ice lies on the ground at a place, 0..1 (blue of life.jpg).
+async function white(files) {
+  const b = await createImageBitmap(new Blob([files['life.jpg']])), w = b.width, h = b.height, x = new OffscreenCanvas(w, h).getContext('2d'); x.drawImage(b, 0, 0); const d = x.getImageData(0, 0, w, h).data;
+  return (lat, lon) => d[4 * (Math.min(h - 1, (90 - lat) / 180 * h | 0) * w + Math.min(w - 1, (lon + 180) / 360 * w | 0)) + 2] / 255;
 }
 // Where to come down: a low shore with hills behind it, not far from the equator; on a dry world the foot of the highest slope near.
 function shore(z, w) {
@@ -86,6 +91,7 @@ onmessage = async e => {
     const F = await globe(m, m.width);
     const files = {}; for (const n of F.readdir('/globe')) if (/\.(bin|jpg)$/.test(n)) files[n] = F.readFile('/globe/' + n).slice();
     const info = JSON.parse(F.readFile('/globe/globe.json', { encoding: 'utf8' })), z = await heights(files['height.bin'], info.width), spot = shore(z, info.width);
+    try { info.grottos = GenesisPlaces.of(info, z, info.width, await white(files)); } catch (x) { console.warn('places: ' + x.message); }
     try { files['face.jpg'] = await face(files, info, z); } catch (_) { delete files['face.jpg']; }      // an old browser: the small ball stays plain
     postMessage({ id: m.id, info, spot, files }, Object.values(files).map(f => f.buffer));
   } catch (x) { postMessage({ id: m.id, error: String(x && x.message || x) }); }

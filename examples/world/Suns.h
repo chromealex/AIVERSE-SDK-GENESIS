@@ -31,7 +31,7 @@ struct Suns {
 
 /// Block U2 with the suns at its end.
 inline std::string sunsBlock() {
-    std::string s=kAirBlock; const auto at=s.find("aLife; };"); s.replace(at,9,"aLife,aMore[2],aMoreSun[2],aMoreFold[6],aMoreMap[8],aMoreHow[2]; };");
+    std::string s=kAirBlock; const auto at=s.find("aFoot[2]; };"); s.replace(at,12,"aFoot[2],aMore[2],aMoreSun[2],aMoreFold[6],aMoreMap[8],aMoreHow[2]; };");
     return "#define SUNS "+std::to_string(Suns::many)+"\n"+s;
 }
 
