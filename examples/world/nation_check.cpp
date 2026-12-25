@@ -35,6 +35,9 @@ int main() {
         std::set<int> open{0}; for (const auto& r:t.roads) { check(open.count(r.from)==1,at+": a road that hangs on nothing"); open.insert(r.to); }
     }
     check(plans>40,"plans to look at");
+    // The road between two towns keeps out of the water where it can, and the pad is dry.
+    { auto n=nation::at(h,h.since[3]+200); check(!n.links.empty(),"towns are linked"); int wet=0, straight=0, points=0; for (std::size_t i=0;i<n.links.size();++i) { auto& k=n.links[i]; const V a=k.path.front(), b=k.path.back(); nation::route(land,k,2000); check(nation::length(k.path.front()-a)<1e-9 && nation::length(k.path.back()-b)<1e-9,"a road ends at its towns"); for (std::size_t j=0;j<k.path.size();++j) { ++points; wet+=k.wet[j]; const double t=double(j)/double(k.path.size()-1); const V m=nation::unit(a*(1-t)+b*t); straight+=land.high(m,40)<0; } } check(wet<=straight,"a road through more water than the straight line"); std::printf("roads: %d of %d points over water, %d on the straight line\n",wet,points,straight);
+      const auto s=nation::at(h,h.since[int(Era::Rocket)]+20).space; check(s.padTown>0 && nation::length(s.pad)>.99 && land.high(s.pad,8)>0,"the pad stands on dry land"); }
     // What stops them.
     { auto f=folk(); f.fire=false; const auto q=nation::history(land,f,12000); check(q.stalled==nation::Stall::NoFire && q.since[int(Era::Metal)]==nation::kNever,"no metal without fire"); }
     { auto l=toy(); l.rocket=3; const auto q=nation::history(l,folk()); check(q.stalled==nation::Stall::Heavy && q.since[int(Era::Electric)]<nation::kNever,"no rocket from a planet that is too heavy"); }

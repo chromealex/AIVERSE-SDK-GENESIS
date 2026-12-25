@@ -83,8 +83,8 @@ struct Town {
     std::uint64_t version=0;                // another one: plots or roads have changed. This and all below only from plan()
     std::vector<Point> nodes; std::vector<Plot> plots; std::vector<Road> roads; std::vector<Wall> walls; std::vector<District> districts;
 };
-struct Link { std::uint32_t a=0, b=0; int kind=0; double load=0, built=0; std::vector<V> path; };      // ids of towns; kind: 0 path, 1 trade road, 2 rail
-struct Space { double firstLaunch=kNever, launchesPerYear=0, station=kNever, firstLanding=kNever, shipsFrom=kNever, cargoTonnes=0, broadLoad=0; std::uint32_t padTown=0; int satellites=0; };
+struct Link { std::uint32_t a=0, b=0; int kind=0; double load=0, built=0; std::vector<V> path; std::vector<char> wet; };      // ids of towns; kind: 0 path, 1 trade road, 2 rail. path: straight over the ball from at(); route() leads it over the ground; wet: 1 where a point of it needs a bridge or a ferry
+struct Space { double firstLaunch=kNever, launchesPerYear=0, station=kNever, firstLanding=kNever, shipsFrom=kNever, cargoTonnes=0, broadLoad=0; std::uint32_t padTown=0; int satellites=0; V pad; };      // pad: where the rockets leave, some kilometres from padTown; no rockets: (0, 0, 0)
 
 struct Nation {
     std::uint64_t seed=0; double year=0, ended=kNever; Era era=Era::Camp; std::array<double,kEras> since{}; Stall stalled=Stall::None;
@@ -117,7 +117,7 @@ struct Life { mutable std::shared_ptr<const Layout> ground; std::uint32_t id=0; 
 struct History {
     std::uint64_t seed=0; kindred::Traits folk; bool any=false; double from=0, to=0, ended=kNever, gravityG=1; int rocket=0, moons=0;
     std::array<double,kEras> since{}; Stall stalled=Stall::None; std::vector<detail::Site> sites; std::vector<detail::Life> lives; std::vector<float> knowledge;      // knowledge: every step
-    std::uint32_t padTown=0;
+    std::uint32_t padTown=0; V pad;
     Era era(double year) const { int e=0; while (e+1<kEras && since[std::size_t(e+1)]<=year) ++e; return Era(e); }
 };
 
@@ -147,6 +147,12 @@ inline bool settle(const Land& land, const kindred::Traits& folk, V near, Site& 
 }
 /// Can one go there on foot?
 inline bool byLand(const Land& land, V a, V b) { for (int i=1;i<8;++i) { const V m=unit(a*(1-i/8.)+b*(i/8.)); if (land.sea>land.high(m,kRough)) return false; } return true; }
+/// Dry level ground for a launch pad: 3 to 9 km from the town, half a kilometre of it, rather to the east, where the rockets go.
+inline V padFor(const Land& land, V town) {
+    const double R=land.radius; V best=over(town,R,4000,0); double least=1e18; for (int k=0;k<48;++k) { const double a=kPi/2+(k%12-5.5)*kPi/6*(k%2 ? 1 : -1), r=3200+1500*(k/12); const V d=over(town,R,r*dmath::sin(a),r*dmath::cos(a)); const double h=land.high(d,30); double worst=0; bool wet=land.water(d,30)>h-1.5;
+        for (int i=0;i<8 && !wet;++i) { const V p=over(d,R,260*dmath::sin(i*kPi/4),260*dmath::cos(i*kPi/4)); const double y=land.high(p,30); wet=land.water(p,30)>y-1; worst=std::max(worst,std::fabs(y-h)); } if (wet) continue; const double cost=worst+r*.0012+2*std::fabs(dmath::sin(a*.5-kPi/4)); if (cost<least) { least=cost; best=d; } }
+    return best;
+}
 /// People of one town that its land can feed.
 inline double room(const Site& s, Era e, double massKg) {
     static constexpr double most[kEras]{130,900,16000,260000,1.6e6,2.4e6,3e6,3.4e6,3.8e6}; return std::max(30.,most[int(e)]*(.12+.88*s.food)*power(66/std::max(massKg,10.),.6)*(int(e)>=2 && s.harbour ? 1.4 : 1));
@@ -199,6 +205,7 @@ inline History history(const Land& land, const kindred::Traits& folk, double tod
             if (p<7) { own_.ended=y+kStep*chance(k,t,4); held[std::size_t(own_.site)]=-1; rest[std::size_t(own_.site)]=y; } else own_.people.push_back(float(p)); }
     }
     { double most=-1; for (const auto& l:h.lives) if (h.since[int(Era::Rocket)]<kNever) { const double p=alive(l,h.since[int(Era::Rocket)]), w=p>0 ? power(p,.25)*(1.4-std::fabs(l.founded>h.to ? 1 : h.sites[std::size_t(l.site)].dir.y)) : 0; if (w>most) { most=w; h.padTown=l.id; } } }      // near the equator the planet itself helps
+    if (h.padTown) h.pad=padFor(land,h.sites[std::size_t(h.lives[h.padTown-1].site)].dir);
     return h;
 }
 
@@ -222,8 +229,18 @@ inline Nation at(const History& h, double year) {
     if (!n.towns.empty()) std::max_element(n.towns.begin(),n.towns.end(),[](const Town& a, const Town& b) { return a.population<b.population; })->capital=true;
     if (n.era>=Era::Farm) for (std::size_t i=1;i<n.towns.size();++i) { std::size_t to=0; double near=1e9; for (std::size_t j=0;j<i;++j) if (const double d=length(n.towns[i].dir-n.towns[j].dir); d<near) { near=d; to=j; }
         Link k; k.a=n.towns[to].id; k.b=n.towns[i].id; k.kind=n.era>=Era::Machine ? 2 : n.era>=Era::Metal ? 1 : 0; k.built=std::max(n.towns[i].founded,h.since[1]); k.load=std::sqrt(double(n.towns[i].population)*n.towns[to].population); const int m=std::clamp(int(near*200),2,48); for (int q=0;q<=m;++q) k.path.push_back(unit(n.towns[to].dir*(1-double(q)/m)+n.towns[i].dir*(double(q)/m))); n.links.push_back(std::move(k)); }
-    auto& s=n.space; s.firstLaunch=h.since[int(Era::Rocket)]; if (s.firstLaunch<kNever) { const double old=std::max(year-s.firstLaunch,0.), hard=h.rocket==0 ? 1 : h.rocket==1 ? .35 : .08; s.padTown=h.padTown; s.station=h.since[int(Era::Orbit)]; s.firstLanding=h.since[int(Era::Moon)]; s.shipsFrom=h.since[int(Era::Ships)]; s.broadLoad=year<s.firstLaunch ? 0 : std::min(1+old*.35,60.); s.launchesPerYear=year<s.firstLaunch ? 0 : hard*std::min(3+old*1.6,400.); s.cargoTonnes=s.broadLoad*s.launchesPerYear*.8; s.satellites=int(std::min(s.launchesPerYear*std::min(old,15.)*.7,6000.)); }
+    auto& s=n.space; s.firstLaunch=h.since[int(Era::Rocket)]; if (s.firstLaunch<kNever) { const double old=std::max(year-s.firstLaunch,0.), hard=h.rocket==0 ? 1 : h.rocket==1 ? .35 : .08; s.padTown=h.padTown; s.pad=h.pad; s.station=h.since[int(Era::Orbit)]; s.firstLanding=h.since[int(Era::Moon)]; s.shipsFrom=h.since[int(Era::Ships)]; s.broadLoad=year<s.firstLaunch ? 0 : std::min(1+old*.35,60.); s.launchesPerYear=year<s.firstLaunch ? 0 : hard*std::min(3+old*1.6,400.); s.cargoTonnes=s.broadLoad*s.launchesPerYear*.8; s.satellites=int(std::min(s.launchesPerYear*std::min(old,15.)*.7,6000.)); }
     return n;
+}
+
+/// Leads the way of a link over the ground: round water and steep slopes where that is no great detour. Pieces of about `step` metres; the ends stay.
+/// A road of a hundred kilometres takes some tenths of a second, so ask for those one sees. The same land gives the same road.
+inline void route(const Land& land, Link& k, double step=500) {
+    using namespace detail; if (k.path.size()<2) return; const double R=land.radius; std::vector<V> way{k.path.front(),k.path.back()}; const double all=length(way[1]-way[0])*R; int halves=0; while (all/double(1<<halves)>step && halves<11) ++halves;
+    for (int n=0;n<halves;++n) { std::vector<V> next; next.reserve(way.size()*2); for (std::size_t i=0;i+1<way.size();++i) { const V a=way[i], b=way[i+1], up=unit(a+b); const double far=length(b-a)*R, mesh=far>30000 ? kRough : far>3000 ? 200. : 40.; const V side=unit(cross(up,b-a)); const double ha=land.high(a,mesh), hb=land.high(b,mesh); V best=up; double least=1e300;
+            for (int o=-4;o<=4;++o) { const V m=unit(up*R+side*(o*.07*far)); const double y=land.high(m,mesh); const bool wet=(mesh>=200 ? land.sea : land.water(m,mesh))>y; const double cost=std::fabs(y-(ha+hb)*.5)+std::max(0.,std::max(std::fabs(y-ha),std::fabs(y-hb))-.06*far)*4+far*.004*o*o*.25+(wet ? far : 0); if (cost<least) { least=cost; best=m; } }
+            next.push_back(a); next.push_back(best); } next.push_back(way.back()); way=std::move(next); }
+    k.path=std::move(way); k.wet.assign(k.path.size(),0); for (std::size_t i=0;i<k.path.size();++i) k.wet[i]=land.water(k.path[i],40)>land.high(k.path[i],40);
 }
 
 namespace detail {
