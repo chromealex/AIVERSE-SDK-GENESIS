@@ -3252,7 +3252,7 @@ public:
         { const auto t=pulse.scope("render"); renderer.render(pass,&prisma); } pagePatient(0);
         { const auto t=pulse.scope("prisma"); renderer.resolvePrisma(); }
         dev->endPass();
-        if (melted) { const auto t=pulse.scope("macro.lens"); macroLens_.gather(*dev,Lens::of(front.frame),gazesDown_); gfx::PassDesc glass; glass.clearColorEnabled=false; if (wet || hot) glass.colorTarget=onward; dev->beginPass(glass); macroLens_.lay(*dev,!wet && !hot && (outW!=allW || outH!=allH)); dev->endPass(); }
+        if (melted) { const auto t=pulse.scope("macro.lens"); macroLens_.gather(*dev,Lens::of(front.frame),gazesDown_,altitude); gfx::PassDesc glass; glass.clearColorEnabled=false; if (wet || hot) glass.colorTarget=onward; dev->beginPass(glass); macroLens_.lay(*dev,!wet && !hot && (outW!=allW || outH!=allH)); dev->endPass(); }
         if (blown) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); blow_.draw(*dev); dev->endPass(); }
         if (wet) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); lens_.draw(*dev,onward,outW,outH); dev->endPass(); } else lens_.forget(*dev);
         if (hot) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); vents->haze(*dev,views[std::size_t(seaOf)].frame,onward); dev->endPass(); } else if (vents) vents->hazeOff(*dev);

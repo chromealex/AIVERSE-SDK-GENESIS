@@ -27,12 +27,14 @@ int main() {
     for(double tilt=0;tilt<=1.5;tilt+=.01) {
         const double down=std::cos(tilt), slant=L::slant(down,half), focus=high/down;
         const auto ground=[&](double y) { const double k=down-std::sin(tilt)*half*y; return k>1e-6 ? high/k : 1e9; };
-        double low=0; for(double y=0;y<=1;y+=.002) if(L::blur(ground(-y),focus,-y,slant)==0) low=y; else break;
-        const double edge=std::fabs(L::blur(ground(-1),focus,-1,slant));
-        if(tilt==0) { check(L::blur(ground(-.7),focus,-.7,slant)==L::blur(ground(-.7),focus,-.7) && slant==0,"from above it is the lens it was"); band=low; }
+        double low=0; for(double y=0;y<=1;y+=.002) if(L::blur(ground(-y),focus,-y,slant,half,high)==0) low=y; else break;
+        const double edge=std::fabs(L::blur(ground(-1),focus,-1,slant,half,high));
+        if(tilt==0) { check(L::blur(ground(-.7),focus,-.7,slant,half,high)==L::blur(ground(-.7),focus,-.7) && slant==0,"from above it is the lens it was"); band=low; }
         check(low>band-.03,"no narrower a sharp band than from above"); check(edge<foot+.03,"the foot melts no more than from above"); if(before>=0) check(std::fabs(edge-before)<.05,"no step between two tilts");
         if(tilt>1.3) { check(low>.33,"along the ground a third of the lower half is sharp"); check(edge<.4,"and its foot is melted by less than half"); check(L::blur(ground(-1),focus,-1)==-1,"where one plane of focus melted it whole");
-            check(L::blur(focus,focus,-.3,slant)==0,"a stone that stands up there is sharp as well"); check(L::blur(1e9,focus,.6,slant)==1,"what is far behind still melts"); }
+            check(L::blur(focus,focus,-.3,slant,half,high)==0,"a stone that stands up there is sharp as well"); check(L::blur(1e9,focus,.6,slant,half,high)==1,"what is far behind still melts"); }
+        // Ground that falls away before the eye: the middle is five times as far, what is at hand stays as sharp.
+        if(tilt>1.3) check(std::fabs(L::blur(ground(-1),focus*5,-1,slant,half,high))<.4 && L::blur(ground(-.3),focus*5,-.3,slant,half,high)==0,"with the middle far off the foreground is no softer");
         if(tilt==0) foot=edge; before=edge;
     }
     if(!bad) std::puts("macro lens: fine");
