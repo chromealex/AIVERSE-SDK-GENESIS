@@ -1,9 +1,16 @@
 # Сайт GENESIS
 
-Адрес: <https://chromealex.github.io/AIVERSE-SDK-GENESIS/>. Главная, [атлас планет](atlas.md) (`atlas/`)
+Адрес: <https://nemi.space/>. Главная, [атлас планет](atlas.md) (`atlas/`)
 и страница TOI-715 b ([showcase.md](showcase.md), `toi-715b/`). [Лунная демка](lunar-web/README.md) живёт в `moon/`,
 её публикует лунный тред, сайт эту папку не трогает. До 22 декабря 2026 было наоборот (демка в корне, сайт в `genesis/`), поэтому
 со старых страниц `genesis/` и `vsm/` стоят перенаправления, а ссылки на демку с параметрами (`?site=`, `?track=`…) корень открывает у себя: Луна и карточка названного места.
+
+**Новый и старый адрес.** Файлы сайта лежат в ветке `gh-pages` репозитория [nemi.space](https://github.com/chromealex/nemi.space), домен записан там в
+файле `CNAME`: публикация его не трогает, без него домен отключится. Свежие орбиты (`live/`, `moon/lro.json`) по-прежнему пишутся в `gh-pages` этого репозитория,
+страница читает их оттуда. По старому адресу `chromealex.github.io/AIVERSE-SDK-GENESIS/` стоит `examples/site/carry/moved.html`, она же `404.html` для любого пути:
+браузер хранит журнал открытий, собранные системы и настройки для каждого адреса отдельно, поэтому страница один раз передаёт их на `nemi.space/carry.html`
+и открывает то же место. То, что на новом адресе уже есть, не меняется, добавляется недостающее. `carry.html` слушает только старый адрес. Поставить эту страницу:
+`python3 examples/site.py --leave` (с `--trial` только покажет, что получится).
 
 ## Собрать и опубликовать
 
@@ -13,7 +20,7 @@ python3 examples/atlas.py --bin "$BUILD_ROOT/genesis" --out atlas --stage STAGE 
 python3 examples/site.py --atlas atlas --out site --stage STAGE --world WORLD \
   --gltfpack NODE/node_modules/gltfpack/cli.js --showcase page
 python3 -m http.server                            # посмотреть: http://127.0.0.1:8000/site/
-python3 examples/site.py --out site --publish     # в ветку gh-pages, всё, кроме папки moon/
+python3 examples/site.py --out site --publish     # в ветку gh-pages репозитория chromealex/nemi.space, всё, кроме папки moon/
 ```
 
 `WORLD` — [общая сцена на AIVERSE](world-viewer.md) (`examples/world/build.sh`), животные для неё уже внутри.

@@ -316,7 +316,7 @@ void older(const std::filesystem::path& dir) {
 
 // ---------------------------------------------------------------- builds
 
-void builds() {
+void oldBuilds() {
     CHECK(save::stamped());   // this repository's CMake stamps what it builds
     CHECK(save::build().rfind(api::sdkVersion,0)==0);
     sync::Ticket t;
@@ -338,7 +338,7 @@ int main(int argc,char** argv) {
             CHECK(save::store(argv[2],pack(g,reply,setup,71)));
             return 0;
         }
-        builds();
+        oldBuilds();
         versions();
         roundTrip(argv[2]);
         older(argv[1]);

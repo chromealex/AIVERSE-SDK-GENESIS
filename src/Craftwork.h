@@ -22,6 +22,7 @@
 
 namespace aiverse::genesis::nation {
 
+// GIVEN(eras): ten steps of a history, the same for everybody; to come out of what they have found and what they do with it.
 /// What a people has mastered, one after another: to stay in one place, a stuff of their own to build with, a force that is not their own body, speech over
 /// any distance, a leap over the air, a home up there, another body, ships between worlds, and
 /// in the end one city over all the dry land (Whole).
@@ -29,6 +30,7 @@ enum class Era : std::uint8_t { Wander, Rooted, Shaped, Driven, Woven, Leap, Alo
 inline constexpr int kEras=10;
 struct Said { const char *ru, *en; };
 
+// GIVEN(crafts): ready ways to build, to do work, to carry, to talk, to light and to lay out a town (the six lists below); to come out of phenomena, stuffs and what a place asks for.
 /// What they build and make things with, and with it the look of everything of theirs.
 enum class Craft : std::uint8_t { Cast, Grown, Spun, Frozen, Carved, Reef };      // poured from molten ground; grown alive; spun of threads and hung; blown from ice; cut into rock; settled out of water
 enum class Force : std::uint8_t { Sun, Heat, Sap, Wind, Tide };                   // what does the work: caught light; the heat of the depths; living tissue; wind; the pull of a moon on the sea
@@ -77,6 +79,7 @@ struct Fact { Said name; std::string ru, en; };
 /// The numbers of Metals.h for that planet: ores of every metal and the work a kilogram costs there.
 inline std::array<metals::Lode,metals::kMetals> lode(const Ground& g) { metals::World w; w.seed=g.seed; w.gravityG=g.gravityG; w.radiusM=g.radius; w.ageGyr=g.ageGyr; w.iron=g.iron; w.rust=g.rust; w.heat=g.heat; w.rainMm=g.rainMm; w.warmC=g.warmC; w.seaShare=g.sea; w.oxygenPa=g.oxygenPa; w.flux=g.flux;
     const double flame=g.tame ? g.fuel : 0; w.fuel=std::max(flame,flame>.1 ? g.clear*std::min(1.,g.flux)*std::min(1.,.5*g.rust+.5*Ground::ramp(.05,.35,g.iron)) : 0); return metals::lode(w); }      // fuel: fire, or a mirror that a first small fire has made
+// GIVEN(crafts): what a kilogram of metal may cost in work before it is spared; to come out of the choice of what pays (Choice.h).
 inline constexpr double kDear=.05;          // years of work by hand for a kilogram: a metal that costs more is spared for what nothing else will do
 
 struct Craftwork {
@@ -92,6 +95,7 @@ inline std::string number(double v, int digits, bool comma) { char b[40]; std::s
 struct Told { std::string ru, en; Told& with(double v, int digits=0) { const std::string key="{"+std::to_string(n++)+"}"; for (int i=0;i<2;++i) { auto& s=i ? en : ru; for (std::size_t at;(at=s.find(key))!=std::string::npos;) s.replace(at,key.size(),number(v,digits,!i)); } return *this; } int n=0; };
 } // namespace making
 
+// GIVEN(crafts): the list of discoveries, what each rests on, what stands in for it and the weights by which ways are compared; the ground only opens and closes them. To come out of phenomena and of what pays.
 inline Craftwork craftwork(Ground g) {
     using making::Told; g.of(); Craftwork o; const auto ramp=&Ground::ramp; const double G=g.gravityG; o.metal=lode(g); using metals::Metal; const auto of=[&](Metal m) -> const metals::Lode& { return o.metal[std::size_t(m)]; };
     const auto fact=[&](Said name, Told t) { o.facts.push_back({name,std::move(t.ru),std::move(t.en)}); };
@@ -220,6 +224,7 @@ struct Means {
     double placeW=0; Said power{"",""};                        // the most power that is brought to one place, W, and from where
     bool rocketFuel=false; Said fuel{"",""}, hull{"",""};
 };
+// GIVEN(crafts): what makes and moves ships, by era; to come out of phenomena and engines.
 inline Means means(const Craftwork& t, Era e) {
     Means m; const int i=int(e), c=int(t.ways.craft); const auto step=[&](Era a) { return i>=int(a); }; m.iron=t.has("iron",e) && t.ironRiver; m.copper=t.has("copper",e) && t.find("copper")->state>State::Late;
     constexpr double tons[]{0,0,3e2,3e5,4e8,1e9,2e9,3e9,6e9,2e10}, watts[]{0,2e3,1e5,2e7,1e9,3e10,1e11,3e11,2e12,1e15}, pull[]{.3,.6,.9,1.4,3.2,5.8,12,20,30,50}; if (m.iron) m.ironTonsYear=tons[i]*std::min(1.,.3+2*t.ground.iron);

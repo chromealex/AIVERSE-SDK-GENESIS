@@ -26,6 +26,7 @@ inline constexpr const char* kShadowGlsl=R"(
 #define SHADE_TAPS 4
 #define SHADE_AT(j) ((vec2(float(j&1),float(j>>1))-0.5)*1.5)
 #endif
+#define SHADE_STARK (u_sunFarViewProj[3].w>0.5)      // no air that could be seen: SunShade::hills
 uniform highp sampler2D tex0;
 float sunCompare(vec2 p,float d,ivec2 lo,ivec2 hi) {
     vec2 f=fract(p); ivec2 a=ivec2(floor(p));
@@ -86,7 +87,8 @@ float sunSoft(vec2 m,float d,float texel,float deep,ivec2 lo,ivec2 hi,float hard
         float r=sqrt((float(j)+0.5)/float(SHADE_DISC))*wide;
         lit+=step(d-r*lean*0.35,texelFetch(tex0,clamp(ivec2(floor(m+r*at)),lo,hi),0).r); at=kNext*at;
     }
-    return mix(hard,lit/float(SHADE_DISC),smoothstep(1.5,3.0,wide));
+    // The ends of the edge run out softly: a pixel with two looks of sixteen in the light beside one that found none was a grid of bright dots along the shadow.
+    return mix(hard,smoothstep(0.1,0.9,lit/float(SHADE_DISC)),smoothstep(1.5,3.0,wide));
 }
 #endif
 #ifdef SHADE_PAGES
@@ -168,6 +170,23 @@ float sunMaps(vec3 p,vec3 n,float off) {
 #else
     float k=0.5+2.0*(1.0-clamp(dot(n,aTo.xyz),0.0,1.0)),sum=0.0,left=1.0;
     int c=int(u_sunFar.x+0.5); ivec2 side=textureSize(tex0,0); if(c>0)side/=2;
+#ifndef SHADE_HARD
+    // [3].w: hills far off throw shadows here. The half shadow of a rim thirty kilometres away is hundreds of metres wide, more than a fine map can look round for: the widest
+    // map is asked first who stands that far, and the first map that is wide enough for it answers.
+    if(c>1&&SHADE_STARK) {
+        vec4 l=u_sunFarViewProj[c-1],q=u_lightViewProj*vec4(p+n*off*k*u_sunFar.y/l.z,1.0); vec2 at=(q.xy-l.xy)*l.z; float d=q.z*u_shadow.y+u_shadow.z,sun=u_sunFar.z*aTo.w,per=float(side.x)*0.5;      // sun: half the width of the half shadow from depth 0 to 1
+        if(max(abs(at.x),abs(at.y))<0.95&&d<1.0) {
+            if(u_shadow.x>0.5)at.y=-at.y;
+            ivec2 lo=ivec2((c-1)&1,(c-1)>>1)*side; vec2 m=vec2(lo)+(at*0.5+0.5)*vec2(side)-0.5;
+            const mat2 kNext=mat2(-0.73736888,0.67549029,-0.67549029,-0.73736888); float turn=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715)))),least=SHADE_WIDE/(u_sunFarViewProj[from].z*per*sun),way=0.0,met=0.0; vec2 look=vec2(cos(turn),sin(turn)); m+=0.5;
+            for(int j=0;j<8;++j) {
+                float r=(float(j)+0.6)*(SHADE_WIDE/8.0),h=d-texelFetch(tex0,clamp(ivec2(floor(m+r*look)),lo,lo+side-1),0).r; look=kNext*look;
+                if(h>max(least,r*0.7/(l.z*per*sun))){way+=h;met+=1.0;}
+            }
+            if(met>0.5)for(int i=from;i<c-1&&way/met*sun*u_sunFarViewProj[i].z*per>SHADE_WIDE;++i)from=i+1;
+        }
+    }
+#endif
     for(int i=from;i<max(c,1);++i) {
         vec4 l=c>0?u_sunFarViewProj[i]:vec4(0.0,0.0,1.0,0.0);
         vec4 q=u_lightViewProj*vec4(p+n*off*k*(c>0?u_sunFar.y/l.z:u_quality.w),1.0);
@@ -243,7 +262,8 @@ public:
 
     /// Where the maps lie this frame. way: where the eye looks, axes of the scene. on: false when the sun gives no shadows here. near: false where the
     /// virtual maps would not do, as in the streets of a city, whose shaders have no room for them.
-    void look(const Frame& f, float3 way, bool on, bool near=true) {
+    /// tall: how high the ground that throws shadows here stands towards the sun, over the eye, m (Ground::shaders).
+    void look(const Frame& f, float3 way, bool on, bool near=true, double tall=0) {
         paged_=on && near && pages_ && use && f.altitude>-1 && f.altitude<(was_ ? kTop : kTop*.9); if (!paged_ || !was_) whole_=settled_=false; was_=paged_;
         const bool stood=lean_ && live_ && drawn_ && !lamp_ && ++age_<kKeep && body_==f.body && planet::length(f.eye-eye_)<half_[0]*.15;
         const bool whole=!lean_ && wipe && live_ && drawn_ && !lamp_ && body_==f.body;      // the maps of the frame before are all there
@@ -256,15 +276,17 @@ public:
         age_=0;
         const Vec sun=planet::normalize(f.toBodyAxis(f.sun)), pole=std::fabs(sun.z)>.99 ? Vec{1,0,0} : Vec{0,0,1};
         // The sun moves on every frame. Its maps lie by the sun they were drawn in until the tip of the longest shadow has gone a tenth of a texel.
-        const bool still=whole && planet::length(sun-z_)<std::clamp(.2*half_[first_]/side_/std::max(deep_,1.),2e-6,5e-5); Vec X=x_, Y=y_;
+        const bool still=whole && planet::length(sun-z_)<std::clamp(.2*half_[first_]/side_/std::max(flat_,1.),2e-6,5e-5); Vec X=x_, Y=y_;
         if (!still) { X=planet::normalize(planet::cross(pole,sun)); Y=planet::cross(sun,X); z_=sun; } x_=X; y_=Y;
         double was[kLevels], ox[kLevels], oy[kLevels]; for (int i=0;i<count_;++i) { was[i]=half_[i]; ox[i]=cx_[i]-planet::dot(x_,went); oy[i]=cy_[i]-planet::dot(y_,went); }
         const double mid0=mid_-planet::dot(z_,went), deep0=deep_;
         const double alt=std::max(f.altitude,.02), flat=std::hypot(double(way.x),double(way.z)), far=way.y<-1e-3f ? alt*flat/-double(way.y) : 1e12;
         const double first=std::min(far,alt*2.2), slant=std::hypot(alt,first);
         // Sizes go in steps, and every map moves over the ground by whole texels: a shadow does not crawl when the eye moves.
-        half_[0]=std::exp2(std::round(2*std::log2(std::min(slant*.75,4e4)))*.5);
-        const double wide=std::clamp(half_[0]*std::pow(4.,count_-1),160.,3e5), step=std::pow(std::max(wide/half_[0],1.2),1./(count_-1));
+        // From far above they grow with the height, till the widest holds the whole body.
+        const double body=std::max(f.radius*1.05,1.), top=std::clamp(alt*1.5,3e5,std::max(3e5,body));
+        half_[0]=std::exp2(std::round(2*std::log2(std::min(slant*.75,std::clamp(alt*.2,4e4,std::max(4e4,body*.5)))))*.5);
+        const double wide=std::clamp(half_[0]*std::pow(4.,count_-1),160.,top), step=std::pow(std::max(wide/half_[0],1.2),1./(count_-1));
         for (int i=1;i<count_;++i) half_[i]=half_[i-1]*step;
         const float3 ahead=flat>1e-6 ? float3{float(way.x/flat),0,float(way.z/flat)} : float3{0,0,0}; const Vec to=f.toBodyAxis(ahead), down=f.toBodyAxis({0,-1,0})*alt;
         for (int i=0;i<count_;++i) {
@@ -273,10 +295,11 @@ public:
             cx_[i]=at(x_); cy_[i]=at(y_);
         }
         // Towards the sun as far as hills and trees that may throw a shadow here.
-        deep_=half_[count_-1]*1.5+600; mid_=planet::dot(z_,down+to*std::min(far,half_[count_-1]*.75));
+        // The rim of a crater stands tens of kilometres off when the sun is low: as far as the depth still tells a twentieth of the finest texel. What stands farther is pressed on the near end (Ground).
+        flat_=half_[count_-1]*1.5+600; deep_=std::max(flat_,std::min(std::exp2(std::ceil(2*std::log2(std::max(tall,1.)))*.5),half_[0]/side_*8e5)); mid_=planet::dot(z_,down+to*std::min(far,half_[count_-1]*.75));
         // A computer draws the finest map every frame and of the others one in turn: they stay where they were till then, or till the eye has left their middle.
         // From high above no texel is fine enough to show wind in leaves or a walking animal: then one map every other frame does, the finest every other time.
-        bool same=still && std::fabs(mid0-mid_)<deep_*.05; for (int i=0;i<count_;++i) same=same && was[i]==half_[i];
+        bool same=still && std::fabs(mid0-mid_)<flat_*.05 && deep_<=deep0 && deep_>deep0*.4; for (int i=0;i<count_;++i) same=same && was[i]==half_[i];
         if (same) {
             mid_=mid0; deep_=deep0; const int t=turn_++, k=1+t%(count_-1); const auto coarse=[&](int i) { return 2*half_[i]/side_>kCoarse; };
             if (fresh_) due_=~0u; else if (coarse(0) && !models_) due_=t&1 ? 0u : 1u<<(t&2 ? 1+(t>>2)%(count_-1) : 0); else due_=1u|(coarse(k) && !models_ && t/(count_-1)&1 ? 0u : 1u<<k);
@@ -303,6 +326,11 @@ public:
     const aiverse::render::SunVirtualShadowsStats* stats() const { return paged_ ? &pages_->stats() : nullptr; }
     double blunt() const { return blunt_; }
     static constexpr double kPage=15./2048;           // metres in a texel of the finest page
+    /// Metres over the ground up to which its shadows are drawn: without an air there is no height from which a crater would look other than from the next,
+    /// under one they fade out from 250 km on (Ground); a phone's pixel there is wider than the shade of a mountain.
+    bool hills=false;           // a world without an air that could be seen (AirModel::veils): nothing but the disc of the star softens the shadows of its far hills
+    static constexpr double kAirTop=4e5, kAirTopPhone=25e3;
+    static bool shown(double altitude, bool airy, bool phone) { return !airy || altitude<(phone ? kAirTopPhone : kAirTop); }
     static constexpr double kReach=2500, kTop=1200;     // metres from the eye that the virtual maps reach, and the height over the ground up to which they serve
     /// The virtual maps, before draw() and in the same callback. cast(frame) as there, for the pieces that are missing; false: the ground is not there yet.
     template<class Cast> void keep(gfx::Device& dev, Frame& f, const Casts& told, const Cast& cast) {
@@ -413,7 +441,7 @@ public:
         if (frame_.fence!=dev_->gpuSubmissionFence() || !frame_.size) {
             renderer_.bindCustomSunFrame(&frame_); if (frame_.size<kFar+16) { drawn_=false; return; }
             float l[kLevels][4]{}; for (int i=0;i<count_;++i) { l[i][0]=float(cx_[i]/unit_); l[i][1]=float(cy_[i]/unit_); l[i][2]=float(unit_/half_[i]); }
-            l[0][3]=float(first_); l[1][3]=whole_ && models_ ? 1.f : 0.f; l[2][3]=feet_ ? 1.f : 0.f;
+            l[0][3]=float(first_); l[1][3]=whole_ && models_ ? 1.f : 0.f; l[2][3]=feet_ ? 1.f : 0.f; l[3][3]=hills ? 1.f : 0.f;
             // more, z: from depth 0 to 1; w: twenty metres of it.
             const float more[4]={float(count_),2.f/float(side_)*1.5f,float(2*deep_/unit_),float(20/(2*deep_))};
             auto* to=frame_.bytes.data();
@@ -445,7 +473,7 @@ private:
     unsigned due_=~0u; int turn_=0; bool fresh_=false;       // which maps are drawn this frame
     bool lean_=false, kept_=false; int age_=0, body_=-1; Vec eye_{};
     int count_=kLevels, side_=2048; bool on_=false, live_=false, drawn_=false, zero_=false, lamp_=false; float near_=0, far_=1, wide_=0; double within_=0;
-    double half_[kLevels]{}, cx_[kLevels]{}, cy_[kLevels]{}, deep_=1, mid_=0, unit_=1; Vec x_, y_, z_; float3 sx_, sy_, sz_; mat4 base_; Renderer::CustomSunFrame frame_;
+    double half_[kLevels]{}, cx_[kLevels]{}, cy_[kLevels]{}, deep_=1, flat_=1, mid_=0, unit_=1; Vec x_, y_, z_; float3 sx_, sy_, sz_; mat4 base_; Renderer::CustomSunFrame frame_;
 };
 
 /// The sun's block and its shadow for a shader with kShadowGlsl; also restores slot 1 after a pass that took it.

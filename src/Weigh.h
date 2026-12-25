@@ -23,12 +23,14 @@ namespace aiverse::genesis::weigh {
 using nation::Said;
 
 /// What a people can do; a level takes four times the work of the one before.
+// GIVEN(skills): six crafts and their levels, and which level a thing asks for; to come out of what has to be known for it.
 enum class Skill : std::uint8_t { Heat, Fine, Living, Spin, Reckon, Sky }; inline constexpr int kSkills=6;
 inline constexpr std::array<Said,kSkills> kSkillSaid{{{"жар","heat"},{"точность","fineness"},{"живое","living things"},{"нить","thread"},{"счёт","reckoning"},{"небо","the sky"}}};
 
 enum class Stuff : std::uint8_t { Earth, Living, Thread, Iron, Glass, Light, Carbon }; inline constexpr int kStuffs=7;
 /// heatK: to make it; work: for a kilogram in the thing, by hand, when they first can; strong: Pa in pull, for Earth in pressure; hotK: it bears; shines: throws light back; leads: a current; level: of `skill`, from which they have it.
 struct Matter { Said name; double heatK, work, joule, strong, dense, hotK; bool shines, leads; Skill skill; int level; double lasts; };
+// GIVEN(stuffs): eight stuffs with numbers of their own; to come out of what the ground and the living hold.
 inline constexpr Matter kMatter[kStuffs]{
     {{"земли и камня","earth and stone"},0,.0004,1e5,2e6,2000,1200,false,false,Skill::Fine,0,60},
     {{"живой ткани","living tissue"},0,.002,1e6,3e7,800,420,false,true,Skill::Living,3,20},
