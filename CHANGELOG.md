@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Bench: `tools/bench/world_release.mjs` puts the scene of the site and the next one side by side at twelve places and says whether the next one is slower: time of a picture, work of the page, drawing calls, memory and loading, with the limits at which a release waits ([how](docs/world-viewer.md#скорость-перед-выпуском)).
 - Site: animals the model makes from the numbers of a planet are labelled «Выведено моделью» instead of «придумано», those drawn by hand for a planet «Смоделировано»; invented worlds, moons and systems are «смоделированные», in all eight languages.
 - World viewer: a small hooded folk who gather scrap, the [clinkers](docs/film-planets.md#звяки) (`examples/world/Clinkers.h`, `tools/blender/scrappers.py`): dark blue sackcloth that falls as real cloth, one shining slit in a head wound in strips. They work, look round and walk between places, on the ground or on a deck. No place has them yet.
 - World viewer: on Tatooine one can visit a home in the ground with its rooms, the rusty crawler whose nose lets down a ramp when one comes near, with a working claw crane under it and dusty glass before its cabin, eight lit rooms inside that one flies into over the ramp (`examples/world/CrawlerPlan.h`), a port town of three thousand buildings with docking bays and a cantina, and gorges cut through an upland (`examples/planet/Sites.h`, `examples/world/Settlement.h`, [docs/film-planets.md](docs/film-planets.md)). All forms are counted from numbers.
