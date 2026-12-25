@@ -30,7 +30,10 @@ struct Land {
     double wood=.6, stone=.5, clay=.5;              // how much of it lies at hand, 0..1
     Rgb soil{.20,.14,.09}, rock{.24,.23,.21}, leaf{.05,.09,.03}, bark{.13,.09,.06};
 };
-struct Folk { double tall=1.7, wide=.5; unsigned seed=1; };
+struct Folk { double tall=1.7, wide=.5; unsigned seed=1; bool fire=true; };
+/// The kind of growth that goes on from the first hut to a city (AbodeKinds.h).
+enum class Manner : std::uint8_t { Mound, Grown, Needle, Frozen, Carved, Reef };
+inline Manner manner(const Land& l, const Folk& f) { return l.gravity<.45 ? Manner::Needle : l.warm+l.cold<-4 ? Manner::Frozen : l.gravity>1.5 ? Manner::Carved : l.rain>1600 ? Manner::Reef : !f.fire || (l.rain>1000 && l.warm>20) ? Manner::Grown : Manner::Mound; }
 
 enum class Plan : std::uint8_t { Box, Round, Six, Eight };
 enum class Arch : std::uint8_t { Square, Round, Pointed, Narrow, Wide, Hexagon };      // Narrow: closer at the top; Wide: round, wider than its foot

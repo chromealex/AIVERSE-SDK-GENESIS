@@ -7,7 +7,7 @@
 namespace genesis::world::abode {
 namespace nation=aiverse::genesis::nation;
 
-inline Folk folk(const aiverse::genesis::kindred::Traits& t) { Folk f; f.tall=std::clamp(t.heightM,.5,3.); f.wide=.30*t.heightM*t.girth; f.seed=unsigned(t.seed^t.seed>>32); return f; }
+inline Folk folk(const aiverse::genesis::kindred::Traits& t) { Folk f; f.tall=std::clamp(t.heightM,.5,3.); f.wide=.30*t.heightM*t.girth; f.seed=unsigned(t.seed^t.seed>>32); f.fire=t.fire; return f; }
 /// Radians from north towards east, as src/Nation.h counts, to those from the east against the clock.
 inline double turned(double heading) { return planet::kPi/2-heading; }
 inline bool town(const nation::History& h, const nation::Land& land, std::size_t index, double year, Town& out) {
@@ -22,7 +22,7 @@ inline bool town(const nation::History& h, const nation::Land& land, std::size_t
         for (int g:w.gates) { const auto& r=n.roads[std::size_t(g)].way; for (std::size_t i=0;i+1<r.size();++i) for (std::size_t j=0;j+1<f.line.size();++j) { const double ax=r[i].x, ay=r[i].z, bx=r[i+1].x-ax, by=r[i+1].z-ay, cx=f.line[j][0], cy=f.line[j][1], dx=f.line[j+1][0]-cx, dy=f.line[j+1][1]-cy, det=bx*dy-by*dx; if (std::fabs(det)<1e-9) continue; const double s=((cx-ax)*dy-(cy-ay)*dx)/det, k=((cx-ax)*by-(cy-ay)*bx)/det; if (s>=0 && s<=1 && k>=0 && k<=1) f.gates.push_back({ax+bx*s,ay+by*s}); } } t.walls.push_back(std::move(f)); }
     // The common houses, and none of them where the old town has something or water stands.
     if (!t.districts.empty()) { const auto old=t.plots; const auto ways=t.ways; const nation::V up=n.dir; const auto free=[&](double x, double y, double half) { if (x*x+y*y<520*520) { for (const auto& p:old) if (p.kind!=Kind::Field && std::hypot(p.x-x,p.y-y)<std::hypot(p.width,p.depth)*.5+half+1) return false; for (const auto& w:ways) for (std::size_t i=0;i+1<w.line.size();++i) { const auto a=w.line[i], b=w.line[i+1]; const double dx=b[0]-a[0], dy=b[1]-a[1], k=std::clamp(((x-a[0])*dx+(y-a[1])*dy)/std::max(dx*dx+dy*dy,1e-9),0.,1.); if (std::hypot(a[0]+dx*k-x,a[1]+dy*k-y)<w.width/2+half) return false; } } const auto d=nation::over(up,land.radius,x,y); return land.high(d,20)>land.water(d,20)+.8; };
-        for (const auto& d:t.districts) fill(t,d,year,u,free,t.plots); streets(t,year,t.ways); t.radius=std::max(t.radius,far); }
+        for (const auto& d:t.districts) fill(t,d,year,u,std::clamp(std::pow(h.gravityG,-.8),.5,3.2),free,t.plots); streets(t,year,t.ways); t.radius=std::max(t.radius,far); }
     else for (const auto& p:t.plots) if (p.kind==Kind::Field || p.kind==Kind::Dock) t.radius=std::max(t.radius,std::hypot(p.x,p.y)+30);
     for (const auto& w:t.ways) for (const auto& p:w.line) t.radius=std::max(t.radius,std::hypot(p[0],p[1])*.88+6); out=std::move(t); return true;
 }
