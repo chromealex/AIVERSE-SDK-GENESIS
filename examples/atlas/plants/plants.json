@@ -6,6 +6,7 @@
   "birch": {"leaves": "leaves-north", "relief": "leaves-north-relief", "bark": "bark-birch"},
   "cocos": {"leaves": "leaves-palm", "relief": "leaves-palm-relief", "bark": "bark-palm"},
   "umbrella-acacia": {"leaves": "leaves-savanna", "relief": "leaves-savanna-relief", "bark": "bark-oak"},
+  "elder": {"leaves": "leaves-elder", "relief": "leaves-elder-relief", "bark": "bark-oak"},
   "baobab": {"leaves": "leaves-baobab", "relief": "leaves-baobab-relief", "bark": "bark-baobab"},
   "fever-tree": {"leaves": "leaves-savanna", "relief": "leaves-savanna-relief", "bark": "bark-birch"},
   "thorn-bush": {"leaves": "leaves-savanna", "relief": "leaves-savanna-relief", "bark": "bark-oak"},
