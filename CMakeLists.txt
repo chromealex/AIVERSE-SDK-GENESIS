@@ -1112,6 +1112,10 @@ add_test(NAME shelter COMMAND shelter)
 add_executable(cells tests/Cells.cpp)
 target_include_directories(cells PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME cells COMMAND cells)
+# Of what size to cut or mould what is laid, out of hands, drying, fire and joints (src/Pieces.h, docs/pieces.md).
+add_executable(pieces tests/Pieces.cpp)
+target_include_directories(pieces PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME pieces COMMAND pieces)
 # Trials and errors that know nothing of their subject, and how a body of cells gives (src/Seek.h, src/Elastic.h).
 add_executable(seek tests/Seek.cpp)
 target_include_directories(seek PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1123,6 +1127,10 @@ target_include_directories(tall PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(tall PRIVATE Threads::Threads)
 add_test(NAME tall COMMAND tall)
 set_tests_properties(tall PROPERTIES TIMEOUT 300)
+# Dwellings that bodies put out of themselves, swarm by swarm (src/Accrete.h, docs/accrete.md).
+add_executable(accrete tests/Accrete.cpp)
+target_include_directories(accrete PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME accrete COMMAND accrete)
 # One wall as different peoples adorn it (docs/taste.md); its stuffs and paints are those of src/Fabric.h.
 if(EXISTS "${CMAKE_SOURCE_DIR}/src/Fabric.h" AND TARGET planet_open)
   add_executable(world_taste_sheet EXCLUDE_FROM_ALL examples/world/taste_sheet.cpp $<TARGET_OBJECTS:planet_open>)
