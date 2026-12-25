@@ -1,5 +1,6 @@
 // The shared viewer of worlds on AIVERSE for the browser: one scene in true scale, see docs/world-viewer.md.
 #include "Cities.h"
+#include "CityShell.h"
 #include "Landmarks.h"
 #include "Traces.h"
 #include "Traffic.h"
@@ -312,6 +313,7 @@ public:
         p.at=s.at; p.x=s.x; p.y=s.y; p.z=s.z; p.size=s.size; return true;
     }
     Space space;
+    CityShell* shell=nullptr;               // the city of a people as wide as their planet
     Stones* stones=nullptr; Macro macro; StarBody* star=nullptr; Vents* vents=nullptr; Plumes* plumes=nullptr; Bergs* bergs=nullptr; Wrecks* wrecks=nullptr; Epoch* epoch=nullptr;
     Eyes worlds{*this};
     Course course;
@@ -939,6 +941,9 @@ public:
             stones->shown=[this](int i, Vec d, double r, double& h) { return ground.drawn(i,d,r,h); };
             stones->pictures=[this](int i) { return macro.lying(i); }; stones->lean=lean; }
         auto spray=std::make_unique<Fountains>(-1,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (fountains=spray.get(); !add(std::move(spray))) fountains=nullptr;
+        auto wide=std::make_unique<CityShell>(lean,[this](gfx::Device& g, int body, int n) { views[std::size_t(body)].air.bind(g,n); },[this](int body, CityShell::Aged& a) {
+            if (body!=aged || !epoch || !epoch->stands()) return false; a={epoch->map(0),epoch->map(2),epoch->noise(),epoch->now().level,epoch->now().wet,float(epoch->clock())}; return true; });
+        if (shell=wide.get(); !add(std::move(wide))) shell=nullptr;
         auto sky=lean ? CloudQuality::phone() : CloudQuality{}; if (const int turns=pageTurns()) sky.turns=turns; auto c=std::make_unique<Clouds>(sky);
         if (clouds=c.get(); !add(std::move(c))) clouds=nullptr; else clouds->hurry(lately), clouds->veil=[] { pageVeil(Clouds::kVeilWide,Clouds::kVeilHigh); },
             clouds->stood=lean ? nullptr : &stood, clouds->land=[this](const Frame& f) {       // seas count as their level
@@ -1704,7 +1709,7 @@ public:
     bool shows(const Layer& l, int body) const { if ((&l==tides)!=living(body) && (&l==tides || !craft || &l!=craft)) return false; if (space.bodies[std::size_t(body)].look==Body::Neutron && &l!=neutrons) return false; if ((&l==station)!=(space.bodies[std::size_t(body)].look==Body::Station) || (&l==destroyer)!=(space.bodies[std::size_t(body)].look==Body::Ship)) return false; if (space.airy(body)) return false;      // no grass there: it would wait for ground that never comes
         if (space.bodies[std::size_t(body)].look==Body::Giant && (&l==grass || &l==moss || &l==fallen || &l==forest)) return false;      // nor in the depths of a giant, where the height is below zero
         if (&l==grass && extra[std::size_t(body)].mat) return false;      // what grows there is a crust without blades
-        return open(l) && !(era.on && ((!era.today && ours_(l)) || (!era.rings && &l==rings))) && (&l!=swarm || (!craftAt(course.wanted()) && (satellites || space.bodies[std::size_t(body)].id!="earth"))) && (aged<0 ? &l!=epoch : body==aged ? &l==epoch : &l!=craft); }
+        return open(l) && !(era.on && ((!era.today && ours_(l)) || (!era.rings && &l==rings))) && (&l!=swarm || (!craftAt(course.wanted()) && (satellites || space.bodies[std::size_t(body)].id!="earth"))) && (aged<0 ? &l!=epoch : body==aged ? &l==epoch || &l==shell : &l!=craft); }
 
     /// Is it the ship, and is its form there (Destroyer.h).
     bool ship(int body) const { return destroyer && body>=0 && body==destroyer->body() && destroyer->there(); }
@@ -1982,8 +1987,8 @@ public:
     bool spaceports(int body, const Json& c) {
         if (body<0 || std::size_t(body)>=space.bodies.size()) return false; const auto& b=space.bodies[std::size_t(body)]; const auto& x=extra[std::size_t(body)]; dirty=true;
         if (!spaceport) { auto l=std::make_unique<Spaceport>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; const auto& w=views[std::size_t(i)]; const double R=space.bodies[std::size_t(i)].radius; return Ground::Floor{&w,w.frame.eye,w.frame.unit,ground.stride}.height(d,R,h) || ground.height(i,d,R,h) ? h : NAN; },lean,true); l->instant(atOnce); if (spaceport=l.get(); !add(std::move(l))) { spaceport=nullptr; return false; } }
-        SpaceportSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.turn=c["turn"].toDouble(90); w.people=unsigned(c["people"].toDouble(1)); for (int k=0;k<rocket::kCrafts;++k) if (c["craft"].str()==rocket::kCraftNames[std::size_t(k)]) w.craft=k; w.load=c["tonnes"].toDouble(7); w.fire=c["fire"].boolean(); w.wet=x.sea; if (x.soil) { w.soil[0]=x.soil->x; w.soil[1]=x.soil->y; w.soil[2]=x.soil->z; }
-        w.world={x.gravity,b.radius,x.pressure,x.middleC+273.15,c["molar"].toDouble(.02896),x.day*3600}; spaceport->set(body,b.radius,w); every_=c["everyDays"].toDouble(0); first_=c["first"].toDouble(2451545); liftoff_=0;
+        SpaceportSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.turn=c["turn"].toDouble(90); w.people=unsigned(c["people"].toDouble(1)); for (int k=0;k<rocket::kCrafts;++k) if (c["craft"].str()==rocket::kCraftNames[std::size_t(k)]) w.craft=k; w.load=c["tonnes"].toDouble(7); if (c.has("stuffs")) { const auto& m=c["stuffs"]; rocket::ascent::Means q; q.fibre={m["fibrePa"].toDouble(4e8),m["fibreDensity"].toDouble(1300),1.5}; q.metal=m["metal"].toDouble(); q.film=m["film"].toDouble(); q.power=m["power"].toDouble(3e10); w.means=q; } w.fire=c["fire"].boolean(); w.wet=x.sea; if (x.soil) { w.soil[0]=x.soil->x; w.soil[1]=x.soil->y; w.soil[2]=x.soil->z; }
+        w.world={x.gravity,b.radius,x.pressure,x.middleC+273.15,c["molar"].toDouble(.02896),x.day*3600}; spaceport->set(body,b.radius,w); { std::vector<rocket::fleet::Vessel> ships; if (c.has("watts") && spaceport->other()) { const auto drive=rocket::fleet::driveOf(spaceport->lift().go.way,w.means ? *w.means : rocket::ascent::Means{}); for (int k=0;k<rocket::fleet::kSteps;++k) ships.push_back(rocket::fleet::ship(rocket::fleet::Step(k),drive,c["watts"][std::size_t(k)].toDouble(),1361,w.load*1000)); } spaceport->yard(std::move(ships)); } every_=c["everyDays"].toDouble(0); first_=c["first"].toDouble(2451545); liftoff_=0;
         orbits::Reach r; r.satellites=std::clamp(int(c["satellites"].toDouble(0)),0,240); r.station=c["station"].boolean(); int moons=int(c["moons"].toDouble(0)), planets=int(c["planets"].toDouble(0)), away=0; const int star=space.starOf(body);
         for (std::size_t i=0;i<space.bodies.size() && moons>0;++i) { const auto& m=space.bodies[i]; if (m.parent==body && !m.gone && !m.stands && m.a>0 && m.e<.9 && (m.look==Body::Rock || m.look==Body::Globe || m.look==Body::Point) && m.radius>5e4) { r.targets.push_back(int(i)); --moons; } }
         std::vector<std::pair<double,int>> near; for (std::size_t i=0;i<space.bodies.size();++i) { const auto& m=space.bodies[i]; if (int(i)!=body && m.parent==b.parent && !m.gone && m.a>0 && m.e<.9 && m.look!=Body::Giant && !Space::shines(m) && m.radius>1e6 && b.a>0) near.push_back({std::fabs(std::log(m.a/b.a)),int(i)}); } std::sort(near.begin(),near.end());
@@ -3117,6 +3122,7 @@ public:
                 if (extra[k].airy && v.frame.pixels>3 && !(submerged && i.body==near)) { Frame f=v.frame; f.camera=jittered.camera; heaven.air(d,f,v.air,cx,cy,cz,zero); }
                 for (const auto& l:layers) if (shows(*l,i.body)) { const auto own=pulse.scope("blend.layers",l->name()); if (l.get()==clouds && surge && shows(*surge,i.body)) surge->under(d,v.frame,altitude>surge->height()*1.3); l->blend(d,v.frame); if (l.get()==sea && i.body==near && !line_.split()) linePass_.draw(d,*sea,v.frame,line_);
                     if (whirlPass && i.body==whirl.body && i.body==seaOf && l.get()==(submerged && undersea ? static_cast<Layer*>(undersea) : sea)) { whirlPass->draw(d,*sea,v.frame,whirl,-whirlBed,submerged,submerged && undersea ? undersea->white() : Vec{1,1,1}); if (!whirlPass->error().empty()) { pageFail(whirlPass->error().c_str()); whirlPass.reset(); } } }
+                if (shell && i.body==shell->body() && !submerged) shell->rings(d,v.frame);
                 if (line_.split() && sea && i.body==seaOf && i.body==near) linePass_.draw(d,*sea,v.frame,line_,undersea ? undersea->white() : Vec{1,1,1});
             }
             if (sparks.ready() && !holes.on()) for (std::size_t k=0;k<n;++k) {
@@ -3280,6 +3286,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_waits() { static std::string s; s=app->wa
 /// The whole system at another age, numbers of Era::set. Null: today.
 EMSCRIPTEN_KEEPALIVE void world_era(int body, const double* p, int count) { app->setEra(body,p,count); }
 EMSCRIPTEN_KEEPALIVE void world_age(int body, const float* p) { EpochState s; if (p) std::memcpy(&s,p,sizeof s); app->age(body,p ? &s : nullptr); }
+/// The city of a people round their planet in a year: floats of CityShell::State; body -1: none.
+EMSCRIPTEN_KEEPALIVE void world_shell(int body, const float* p, int n) { app->dirty=true; if (app->shell) app->shell->set(body,p,n); }
 EMSCRIPTEN_KEEPALIVE int world_age_map(int which, int w, int h, const std::uint8_t* p) { app->dirty=true; if (which<0) { if (app->epoch) app->epoch->empty(*app->device()); return 1; } return app->epoch && app->epoch->map(*app->device(),which,w,h,p); }
 /// Plates of another age, see Epoch: their sheets (null: none), and where they are now (`n` turns x, y, z, w).
 EMSCRIPTEN_KEEPALIVE int world_age_sheets(const float* v, int corners) { app->dirty=true; return app->epoch && app->epoch->sheets(*app->device(),v,corners); }
