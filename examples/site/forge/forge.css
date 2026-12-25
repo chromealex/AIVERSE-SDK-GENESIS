@@ -34,3 +34,5 @@
 @media(max-width:820px){.explore.mine.looking:not(.reading) .gauges{display:grid;grid-template-rows:none;grid-auto-rows:minmax(150px,max-content);margin:0 16px 20px}}
 /* A low window: the panel and the row of planets end where the window ends, not below it */
 @media(min-width:821px) and (max-height:639px){.explore.mine{min-height:0}.explore.mine:not(.near) .lift{top:calc(50% - 78px)}}
+/* Near the ground the panel is gone: the line of the place gives the link, and says so */
+@media(min-width:821px){.explore.mine .spot:not(.done)::after{content:attr(data-share);padding-left:10px;border-left:1px solid #ffffff38}}
