@@ -9,16 +9,16 @@
 // gets in the end does not depend on their computer, only how soon. The tries of who is being flown to go first, and the first of them before the second.
 (() => {
 'use strict';
-const TRIES = 8, FORMS = 3, LINE = 6, MOST = 60;      // tries at a house; forms of them that a place shows; orders in line; places kept
+const TRIES = 5, LINE = 6, MOST = 60;      // forms of a house that a place has, a search for each; orders in line; places kept
 const once = q => new Promise(ok => { q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => ok(null); });
 const join = list => { const all = new Uint8Array(list.reduce((n, a) => n + a.length, 0)); let at = 0; for (const a of list) { all.set(a, at); at += a.length; } return all; };
 /// Those of a village are of one worth: what a try left far behind the best is not built. The same tries give the same houses in whatever order they ended.
-const good = tries => { const by = tries.filter(t => t.house).sort((a, b) => b.found - a.found || a.k - b.k); return by.filter(t => t.found > by[0].found * .6).slice(0, FORMS); };
+const good = tries => { const by = tries.filter(t => t.house).sort((a, b) => b.found - a.found || a.k - b.k); return by.filter(t => t.found > by[0].found * .6); };
 /// Cores for it: a page needs one for its pictures and some for the ground. On a phone memory and warmth count for more.
 const cores = (lean, n = navigator.hardwareConcurrency || 4) => lean ? (n > 4 ? 2 : 1) : Math.max(1, Math.min(8, Math.floor(n * .75) - 1));
 
 window.GenesisHomesPool = ({ at = '', pair = '', wasm = null, lean = false, count = cores(lean), tries = TRIES, trials = 0 } = {}) => {
-  let base = null, next = 0, still = false, idle = 0; const orders = [], crew = [], keys = new Map(), store = () => base = base || new Promise(ok => { try { const q = indexedDB.open('genesis.homes', 1); q.onupgradeneeded = () => q.result.createObjectStore('homes', { keyPath: 'key' }); once(q).then(ok); } catch (_) { ok(null); } });      // no room for it in this browser: they are looked for anew
+  let base = null, next = 0, still = false, idle = 0; const orders = [], crew = [], keys = new Map(), store = () => base = base || new Promise(ok => { try { const q = indexedDB.open('genesis.homes', 1); q.onupgradeneeded = () => q.result.createObjectStore('homes', { keyPath: 'key' }); once(q).then(b => { if (b) b.onversionchange = () => b.close(); ok(b); }); setTimeout(ok, 2000, null); } catch (_) { ok(null); } });      // no room for it in this browser: they are looked for anew; a store that does not open holds nobody up
   const kept = async key => { const b = await store(); try { return b && await once(b.transaction('homes').objectStore('homes').get(key)); } catch (_) { return null; } };
   const keep = async o => { const b = await store(); if (b) try { const s = b.transaction('homes', 'readwrite').objectStore('homes'), row = { key: o.key, tries: [...o.done.values()], when: Date.now() }, all = await once(s.getAllKeys()); s.put(row); if (all && all.length >= MOST) { const rows = await once(s.getAll()); if (rows) rows.filter(r => r.key !== o.key).sort((a, b) => b.when - a.when).slice(MOST - 1).forEach(r => s.delete(r.key)); } } catch (_) {} };
   const show = o => { const list = good([...o.done.values()]), over = o.done.size >= tries; if (list.length) { o.shown = true; o.tell({ houses: join(list.map(t => t.house)), stage: over ? 'done' : 'some' }); } else if (over) o.tell({ stage: 'none' }); };
@@ -50,7 +50,7 @@ window.GenesisHomesPool = ({ at = '', pair = '', wasm = null, lean = false, coun
       const o = { id: ++next, numbers, who, year, rank: ahead ? 1 : 0, tell, key: '', done: new Map(), shown: false, failed: 0 }; orders.push(o);
       const last = orders.filter(o => o.rank).sort((a, b) => b.rank - a.rank || a.id - b.id); while (orders.length > LINE && last.length) { const x = last.shift(); if (x !== o) end(x); } begin(o); return { leave: () => ahead ? undefined : leave(o) };
     },
-    close() { orders.length = 0; document.removeEventListener('visibilitychange', pause); for (const c of crew.splice(0)) { c.off = true; c.w.terminate(); } }
+    close() { orders.length = 0; clearTimeout(idle); if (base) base.then(b => b && b.close()); document.removeEventListener('visibilitychange', pause); for (const c of crew.splice(0)) { c.off = true; c.w.terminate(); } }
   };
 };
 })();
