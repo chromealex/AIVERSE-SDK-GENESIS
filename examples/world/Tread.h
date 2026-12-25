@@ -127,7 +127,8 @@ public:
         double sag=0;
         for (std::size_t i=0;i<n;++i) { aim(i); const Leg& l=rig.legs[i]; const Vec c=goals[i].to, hip=point(world[std::size_t(l.a)]); const double r=l.reach*kStraight, x=c.x-hip.x, z=c.z-hip.z;
             if (st.legs[i].down) sag=std::max(sag,hip.y-c.y-std::sqrt(std::max(0.0,r*r-x*x-z*z))); }
-        sag=std::min(sag,kSag*rig.top)*size; st.sag+=(sag-st.sag)*(fresh ? 1 : 1-std::exp(-dt*(sag>st.sag ? 11 : 4))); ax.root=ax.root-ax.up*st.sag;
+        sag=std::min(sag,kSag*rig.top)*size; st.sag+=fresh ? sag-st.sag : std::max((sag-st.sag)*(1-std::exp(-dt*(sag>st.sag ? 11 : 4))),-.4*dt*rig.top*size);      // up again no faster than a heavy body is lifted
+        ax.root=ax.root-ax.up*st.sag;
 
         // ---- the legs
         for (std::size_t i=0;i<n;++i) { aim(i); const Leg& l=rig.legs[i]; const Goal& g=goals[i]; const Vec hip=point(world[std::size_t(l.a)]), knee=point(world[std::size_t(l.b)]), end=point(world[std::size_t(l.c)]), pole=knee+(knee-(hip+end)*.5)*4;

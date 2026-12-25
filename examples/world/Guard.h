@@ -25,7 +25,7 @@ struct Guard {
         const auto pitch=[](float a) { return quat::axisAngle({1,0,0},a); };
         if (shell) { for (int n:neck) if (n!=neck.front()) p[std::size_t(n)].t=p[std::size_t(n)].t*(1-.80f*much); if (head>=0) p[std::size_t(head)].t=p[std::size_t(head)].t*(1-.80f*much); if (!neck.empty()) turn(neck[0],pitch(.10f*much)); if (head>=0) turn(head,pitch((.05f+.02f*std::sin(t*.9f))*much)); }
         const float shiver=.05f*std::sin(t*23.f)*std::max(0.f,std::sin(t*1.3f)); for (std::size_t i=0;i<quills.size();++i) turn(quills[i],pitch((.50f+shiver)*much));
-        if (curls) { for (std::size_t i=1;i<back.size();++i) turn(back[i],pitch(.36f*much)); for (int n:neck) turn(n,pitch(.48f/float(neck.size())*much)); if (head>=0) turn(head,pitch(.30f*much)); if (!back.empty()) p[std::size_t(back[0])].t.y+=float(lift*.12)*much; }
+        if (curls) { for (std::size_t i=1;i<back.size();++i) turn(back[i],pitch(.36f*much)); for (int n:neck) turn(n,pitch(.42f/float(neck.size())*much)); if (head>=0) turn(head,pitch(.30f*much)); if (!back.empty()) p[std::size_t(back[0])].t.y+=float(lift*.12)*much; }
         else if (!quills.empty()) for (int n:neck) turn(n,pitch(.30f/float(neck.size())*much));
     }
 };
