@@ -16,8 +16,8 @@ static void check() {
     // From outside: the hangars from below, the bridge from ahead, nothing from behind and above.
     { float shut[kLevelCount][6]{}; const auto sees=[&](Point p, std::vector<int> want) { return seen(p,shut,.0012)==want; }; must(sees({130,-600,0},{Hangar,Fighters}) && sees({-600,420,30},{Bridge}) && sees({-2500,900,0},{}) && sees({0,-3e6,0},{}),"what is seen from outside"); }
     // In: from below the opening to the deck, never nearer than half a metre to a wall of the hangar.
-    for (const genesis::planet::Vec from:{genesis::planet::Vec{134.9,-460,0},{60,-420,120},{300,-380,-90}}) {
-        Crew c; c.enter(from,{0,1,0}); double near=1e9; int n=0; for (;c.room()<0 && n<3000;++n) { c.step(dt,all); if (c.room()<0) { const auto e=c.eye(); const Point p=inRoom(Hangar,{e.x,e.y,e.z}); if (p.y>-6 && p.y<60) near=std::min(near,double(field(Hangar,vec3(float(p.x),float(p.y),float(p.z))))); } }
+    for (const genesis::planet::Vec from:{genesis::planet::Vec{134.9,-460,0},{60,-420,120},{300,-380,-90},{480,-1700,0}}) {
+        Crew c; c.enter(from,{0,1,0}); double near=1e9; int n=0; for (;c.room()<0 && n<3000;++n) { c.step(dt,all); if (c.room()<0) { const auto e=c.eye(); const Point p=inRoom(Hangar,{e.x,e.y,e.z}); must(p.y<4 || roomAt({e.x,e.y,e.z})==Hangar,"in through the ceiling"); if (p.y>-6) near=std::min(near,double(field(Hangar,vec3(float(p.x),float(p.y),float(p.z))))); } }
         std::printf("in after %.1f s, %.2f m from a wall\n",n*dt,near); must(c.room()==Hangar && near>.5,"the way in"); must(c.free(c.at())>.3,"stands free after the way in"); const auto s=c.seen(); must(s==std::vector<int>{Hangar} && !Crew::whole(s),"what is seen on the deck");
         c.to(Crew::kOut); for (n=0;!c.out() && n<3000;++n) c.step(dt,all); must(c.out() && c.eye().y<Crew::mouth().y-60,"the way out");
     }

@@ -32,7 +32,7 @@ public:
     bool able(gfx::Device& dev, int room) { return ready(dev,ship::kRooms[room].kind); }
     bool ready(gfx::Device& dev, int kind) {
         Program& p=kinds_[kind]; if (p.broken()) { if (error_.empty()) error_=p.error(); return false; }
-        if (!p.valid()) { const std::string t=text(kind,phone_); Program::Desc d{t,1,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true,false,true}; if (!p.init(dev,"inside the ship",std::move(d))) { error_=p.error(); return false; } }
+        if (!p.valid()) { const std::string t=text(kind,phone_); Program::Desc d{t,1,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true,false,true}; d.scene=true; if (!p.init(dev,"inside the ship",std::move(d))) { error_=p.error(); return false; } }
         return p.ready(dev);
     }
     const std::string& error() const { return error_; }

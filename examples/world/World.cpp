@@ -1726,9 +1726,10 @@ public:
         if (!cabins) return; if (!cabins->error().empty()) { shipFailed(); return; }
         if (wanted && ship(near)) shipRoom(ship::Hangar);      // the way in: a browser builds it for half a minute the first time, so it begins as soon as one is near
         if (pier_.on && !course.flying() && course.body()==pier_.body && frames>2 && pose_.body==pier_.body) {
-            pier_.waited+=std::min(dt,.5); dirty=true;
-            if (shipRoom(ship::Hangar)) {
-                if (planet::length(pose_.eye-ship::Crew::mouth())>900) { if (course.moving()) pier_.waited=0; else if (pier_.waited>20) pier_.on=false; return; }
+            dirty=true;
+            if (shipRoom(ship::Hangar)) {      // while it is built one waits under the opening
+                pier_.waited+=std::min(dt,.5);
+                if (planet::length(pose_.eye-ship::Crew::mouth())>2200) { if (course.moving()) pier_.waited=0; else if (pier_.waited>20) pier_.on=false; return; }
                 crewOf=pier_.body; hold(); crew_.enter(pose_.eye,pose_.look.z*-1,pier_.stop); pier_.on=false;
             }
         }
