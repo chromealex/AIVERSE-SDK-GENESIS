@@ -116,18 +116,23 @@ vec3 glint(vec3 n,vec3 v,float rough) {
     }
     /// Noise in space, and rock on steep sides; before `land` and `landFar`.
     static constexpr const char* crag=R"(
+// Whatever is wide enough to be seen from above may not repeat: from three kilometres one looks over fifty copies of 64 m at once, and spots of snow stood in rows like print. Its cells are counted
+// from the middle of the planet. The lattice of 4096 m keeps the digits, landBlock() says which copy of it this is; no uniform tells it, for the tile's middle and the way to it do, to a metre of 4096.
+ivec3 landBlock(mat3 turn) { return ivec3(round((g_centre.xyz-g_offset.xyz*turn*(g_offset.w*g_offset.w)-g_cliff.xyz)/4096.0)); }
 #ifndef VOID
 float yearHash(ivec3 c) { uvec3 u=uvec3(c); uint h=u.x*0x85EBCA77u; h^=h>>15; h=(h^u.y)*0xC2B2AE3Du; h^=h>>13; h=(h^u.z)*0x27D4EB2Fu; h^=h>>16; return float(h>>8)/8388607.5-1.0; }
 // wrap: cells after which it repeats, a power of two.
 float yearNoise(vec3 p,int wrap) { vec3 k=floor(p),f=p-k; f=f*f*(3.0-2.0*f); ivec3 i=ivec3(k); wrap-=1;
     return mix(mix(mix(yearHash((i)&wrap),yearHash((i+ivec3(1,0,0))&wrap),f.x),mix(yearHash((i+ivec3(0,1,0))&wrap),yearHash((i+ivec3(1,1,0))&wrap),f.x),f.y),mix(mix(yearHash((i+ivec3(0,0,1))&wrap),yearHash((i+ivec3(1,0,1))&wrap),f.x),mix(yearHash((i+ivec3(0,1,1))&wrap),yearHash((i+ivec3(1,1,1))&wrap),f.x),f.y),f.z); }
+float yearNoise(vec3 p,ivec3 from) { vec3 k=floor(p),f=p-k; f=f*f*(3.0-2.0*f); ivec3 i=ivec3(k)+from;
+    return mix(mix(mix(yearHash(i),yearHash(i+ivec3(1,0,0)),f.x),mix(yearHash(i+ivec3(0,1,0)),yearHash(i+ivec3(1,1,0)),f.x),f.y),mix(mix(yearHash(i+ivec3(0,0,1)),yearHash(i+ivec3(1,0,1)),f.x),mix(yearHash(i+ivec3(0,1,1)),yearHash(i+ivec3(1,1,1)),f.x),f.y),f.z); }
 // How level a place is for the snow of the year, -2 where cragged() was not asked. By the bumps of the rock alone it lay in smooth white ribbons over a whole wall.
 float cragLies=-2.0;
-// Noise with its gradient: x the number, yzw how it grows. Every corner of the lattice has a direction and not a number, for numbers draw round blobs. wrap: cells after which it repeats, a power of two.
+// Noise with its gradient: x the number, yzw how it grows. Every corner of the lattice has a direction and not a number, for numbers draw round blobs. from: the cell at which the place is counted, so that it never repeats.
 float bedPart(float bed,int way) { return yearHash(ivec3(int(bed),way,1117))*0.5+0.5; }
 vec3 cragWay(ivec3 c) { uvec3 u=uvec3(c); uint h=u.x*0x85EBCA77u; h^=h>>15; h=(h^u.y)*0xC2B2AE3Du; h^=h>>13; h=(h^u.z)*0x27D4EB2Fu; h^=h>>16; return vec3(uvec3(h,h>>10,h>>20)&1023u)/511.5-1.0; }
-vec4 cragFold(vec3 p,int wrap) { vec3 k=floor(p),f=p-k,u=f*f*(3.0-2.0*f),du=6.0*f*(1.0-f); ivec3 i=ivec3(k); wrap-=1;
-    vec3 A=cragWay(i&wrap),B=cragWay((i+ivec3(1,0,0))&wrap),C=cragWay((i+ivec3(0,1,0))&wrap),D=cragWay((i+ivec3(1,1,0))&wrap),E=cragWay((i+ivec3(0,0,1))&wrap),G=cragWay((i+ivec3(1,0,1))&wrap),H=cragWay((i+ivec3(0,1,1))&wrap),O=cragWay((i+ivec3(1,1,1))&wrap);
+vec4 cragFold(vec3 p,ivec3 from) { vec3 k=floor(p),f=p-k,u=f*f*(3.0-2.0*f),du=6.0*f*(1.0-f); ivec3 i=ivec3(k)+from;
+    vec3 A=cragWay(i),B=cragWay(i+ivec3(1,0,0)),C=cragWay(i+ivec3(0,1,0)),D=cragWay(i+ivec3(1,1,0)),E=cragWay(i+ivec3(0,0,1)),G=cragWay(i+ivec3(1,0,1)),H=cragWay(i+ivec3(0,1,1)),O=cragWay(i+ivec3(1,1,1));
     float a=dot(A,f),b=dot(B,f-vec3(1,0,0)),c=dot(C,f-vec3(0,1,0)),d=dot(D,f-vec3(1,1,0)),e=dot(E,f-vec3(0,0,1)),g=dot(G,f-vec3(1,0,1)),h=dot(H,f-vec3(0,1,1)),o=dot(O,f-1.0);
     float xy=a-b-c+d,yz=a-c-e+h,zx=a-b-e+g,all=b+c-a-d+e-g-h+o; vec3 way=mix(mix(mix(A,B,u.x),mix(C,D,u.x),u.y),mix(mix(E,G,u.x),mix(H,O,u.x),u.y),u.z);
     return 1.7*vec4(a+(b-a)*u.x+(c-a)*u.y+(e-a)*u.z+xy*u.x*u.y+yz*u.y*u.z+zx*u.z*u.x+all*u.x*u.y*u.z,way+du*(vec3(b-a,c-a,e-a)+u.yzx*vec3(xy,yz,zx)+u.zxy*vec3(zx,xy,yz)+all*u.yzx*u.zxy)); }
@@ -147,20 +152,20 @@ void cragged(float bare,vec3 at,vec3 rise,float z,vec3 up,vec4 mean,vec3 lie,flo
 #else
     const int kMost=5;
 #endif
-    // Each scale is a third of the one before and turned against it, by whole numbers, so the lattice still repeats. The wide ones are pressed flat, as beds lie; where the beds themselves
+    // Each scale is a third of the one before and turned against it, by whole numbers, so the cells of all of them are counted from the middle of the planet. The wide ones are pressed flat, as beds lie; where the beds themselves
     // are drawn they are drawn out upright instead: joints that cut a wall into pillars.
     bool laid=g_beds.x>0.5; float flat_=laid?-0.82:0.6;
     const mat3 kTurn=mat3(2.0,2.0,-1.0,-1.0,2.0,2.0,2.0,-1.0,2.0);
-    vec3 p=(at+rise*z*flat_)/64.0,g=vec3(0.0); mat3 back=mat3(1.0); float size=64.0,tone=0.0,rough=0.0,share=0.0,warm=0.0,last=0.0; vec3 bend=vec3(0.0); int done=0;
+    vec3 p=(at+rise*z*flat_)/64.0,g=vec3(0.0); ivec3 cell=landBlock(turn)*64; mat3 back=mat3(1.0); float size=64.0,tone=0.0,rough=0.0,share=0.0,warm=0.0,last=0.0; vec3 bend=vec3(0.0); int done=0;
     for(int i=0;i<9;++i) {
         float a=smoothstep(1.2,4.0,size/px); if(a<=0.0||done>=kMost)break;
         if(size<px*160.0) {
-            ++done; vec4 q=cragFold(p+bend,64); float s=q.x<0.0?-1.0:1.0,k=abs(q.x),e=smoothstep(0.0,0.10,k);
+            ++done; vec4 q=cragFold(p+bend,cell); float s=q.x<0.0?-1.0:1.0,k=abs(q.x),e=smoothstep(0.0,0.10,k);
             vec3 d=back*q.yzw*(s*e); if(i<3)d+=flat_*rise*dot(rise,d);
             float much=a*(i<2?0.4+0.6*wall:1.0)*(0.75+0.5*last);
             g+=d*(0.10*much*(0.55+0.45*smoothstep(4.0,14.0,size/px))); tone+=much*(k-0.28); rough+=a*q.x; share+=a; if(i<2)warm+=q.x*0.5; last=q.x; bend=0.12*q.zwy;
         }
-        p=kTurn*p; if(i==2)p=kTurn*kTurn*kTurn*(at/64.0); back=back*(transpose(kTurn)/3.0); size/=3.0;
+        p=kTurn*p; cell=ivec3(2*cell.x-cell.y+2*cell.z,2*cell.x+2*cell.y-cell.z,2*cell.y+2*cell.z-cell.x); if(i==2)p=kTurn*kTurn*kTurn*(at/64.0); back=back*(transpose(kTurn)/3.0); size/=3.0;
     }
     share=max(share,1.0); tone*=0.55/sqrt(share); rough/=sqrt(share);
     if(laid) {      // beds of unlike thickness, each with its own tone, a groove where two meet and a lip over it
@@ -234,22 +239,22 @@ vec3 yearOn(vec3 c,vec4 y,float trees,float grass) {
     c=mix(c,vec3(1.30,1.10,0.90)*light,green*trees*y.z*0.8);
     return mix(c,vec3(0.70,1.12,0.40)*light,(1.0-green)*max(-y.y,0.0)*grass*0.7);
 }
-// The light of what lives on the ground: threads of fungi in patches among grass and moss, and from afar the mean of the woods. grass, trees: shares; crowns: how much of a place is covered by crowns too small to be drawn; at: from the lattice of 64 m; tone: a slow noise, -1..1.
-vec3 lifeGround(vec3 at,float grass,float trees,float crowns,float tone,float px,float mu) {
+// The light of what lives on the ground: threads of fungi in patches among grass and moss, and from afar the mean of the woods. grass, trees: shares; crowns: how much of a place is covered by crowns too small to be drawn; at: from the lattice of 64 m; wide_: from that of 4096 m, block: which copy of it; tone: a slow noise, -1..1.
+vec3 lifeGround(vec3 at,vec3 wide_,ivec3 block,float grass,float trees,float crowns,float tone,float px,float mu) {
     float dark=lifeDark(mu); if(dark<=0.0)return vec3(0.0);
     vec3 c=lifeTone(0.38+0.40*tone)*crowns*trees*(0.040+0.030*tone);      // a wood of trees each with its dots, seen as one
     float floor_=max(grass*0.45,trees)*(1.0-crowns); if(floor_<=0.01)return c*dark;
     float wide=0.5+0.5*tone;
-    float patched=smoothstep(12.0,3.0,px); if(patched>0.0)wide=mix(wide,smoothstep(-0.12,0.60,yearNoise(at*0.0625,4)*0.6+yearNoise(at*0.25+3.0,16)*0.4)*1.15,patched);      // beds of moss some metres wide
+    float patched=smoothstep(12.0,3.0,px); if(patched>0.0)wide=mix(wide,smoothstep(-0.12,0.60,yearNoise(wide_*0.0625,block*256)*0.6+yearNoise(wide_*0.25+3.0,block*1024)*0.4)*1.15,patched);      // beds of moss some metres wide
 #ifdef NEAR
-    float near=smoothstep(0.6,0.05,px); if(near>0.0){ float n=yearNoise(at*0.5,32)*0.6+yearNoise(at*2.0+7.0,128)*0.4, m=abs(yearNoise(at*8.0,512)), thread=smoothstep(0.16,0.02,m)*smoothstep(0.045,0.012,px); wide=mix(wide,mix(wide*0.5,1.0,smoothstep(0.0,0.45,n))*(0.62+1.9*thread),near); }
+    float near=smoothstep(0.6,0.05,px); if(near>0.0){ float n=yearNoise(wide_*0.5,block*2048)*0.6+yearNoise(wide_*2.0+7.0,block*8192)*0.4, m=abs(yearNoise(at*8.0,512)), thread=smoothstep(0.16,0.02,m)*smoothstep(0.045,0.012,px); wide=mix(wide,mix(wide*0.5,1.0,smoothstep(0.0,0.45,n))*(0.62+1.9*thread),near); }
 #endif
     return (c+lifeTone(0.30+0.62*wide)*(0.10+0.90*wide*sqrt(wide))*floor_*0.105)*dark;
 }
 // A phone takes its patches from the picture of the ground itself, dark places above zero: an octave of noise is eight hashes of whole numbers a pixel.
 float patches() { const vec3 w=vec3(0.3,0.59,0.11); vec3 fine=textureLod(tex2,v_uv,1.0).rgb,wide=textureLod(tex2,v_uv,4.0).rgb; return clamp(dot(wide*wide,w)/max(dot(fine*fine,w),0.002)-1.0,-1.0,1.0)*0.5; }
-// How much of a place is white. Thin snow lies in patches, long in hollows and on gentle slopes; deep snow leaves only cliffs. far: from the middle of the planet, metres; near: from the lattice of 64 m.
-float snowOn(float share,vec3 far,vec3 near,float level,float px) {
+// How much of a place is white. Thin snow lies in patches, long in hollows and on gentle slopes; deep snow leaves only cliffs. far: from the middle of the planet, metres; near: from the lattice of 4096 m, block: which copy of it.
+float snowOn(float share,vec3 far,vec3 near,ivec3 block,float level,float px) {
     if(share<0.004)return 0.0;
     float n=0.0,known=0.0,a;
     if(share<0.985) {
@@ -258,8 +263,12 @@ float snowOn(float share,vec3 far,vec3 near,float level,float px) {
 #else
         a=smoothstep(3000.0,900.0,px)*0.35; if(a>0.0)n+=a*yearNoise(far/9000.0,65536); known+=a;
         a=smoothstep(260.0,80.0,px)*0.45; if(a>0.0)n+=a*yearNoise(far/800.0,65536); known+=a;
-        a=smoothstep(5.0,1.5,px)*0.4; if(a>0.0)n+=a*yearNoise(near/16.0,4); known+=a;
-        a=smoothstep(0.6,0.15,px)*0.3; if(a>0.0)n+=a*yearNoise(near/2.0,32); known+=a;
+        // Every size is bent by the one before it: patches with bays and islands, not a crumb of one size.
+        float k=0.0;
+        a=smoothstep(70.0,25.0,px)*0.36; if(a>0.0){k=yearNoise(far/210.0,65536);n+=a*k;} known+=a;
+        a=smoothstep(20.0,7.0,px)*0.32; if(a>0.0){k=yearNoise(near/64.0+vec3(k,-k,k*0.6)*0.5,block*64);n+=a*k;} known+=a;
+        a=smoothstep(5.0,1.5,px)*0.28; if(a>0.0){k=yearNoise(near/16.0+vec3(k,-k,k*0.6)*0.9,block*256);n+=a*k;} known+=a;
+        a=smoothstep(0.6,0.15,px)*0.22; if(a>0.0)n+=a*yearNoise(near/2.0+vec3(k,-k,k*0.6),block*2048); known+=a;
 #endif
     }
     float soft=0.5-0.38*min(known,1.0),line=0.5-n*0.62+smoothstep(0.02,0.30,1.0-level)*0.35;
@@ -313,7 +322,7 @@ void main() {
         woodTone=mix(mix(woodTone,vec3(0.24,0.135,0.028)/leaf,v_season.w*0.85),vec3(0.088,0.075,0.062)/leaf,v_season.z);
         float px=max(length(dFdx(v_pos)),length(dFdy(v_pos)))*g_offset.w;
         float share=v_season.x; if(g_season.x>1.5&&px>300.0){ vec3 d=normalize(up*turn); share=1.0-textureLod(tex12,vec2(atan(-d.z,d.x)*0.15915494+0.5,0.5-asin(clamp(d.y,-1.0,1.0))*0.31830989),0.0).x; }      // the knots of far tiles stand too wide for the edge of the frost
-        white=snowOn(share,normalize(up*turn)*g_centre.w,g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,cragLies>-1.5?cragLies:dot(n,up),px);
+        white=snowOn(share,normalize(up*turn)*g_centre.w,g_cliff.xyz+v_pos*g_offset.w*g_offset.w*turn,landBlock(turn),cragLies>-1.5?cragLies:dot(n,up),px);
 #ifdef WET
         white*=max(smoothstep(0.504,0.499,form.w)*smoothstep(0.1,-0.4,v_sea),step(0.5,lake)*freezes);      // nor on the wet sand
 #endif
@@ -376,7 +385,7 @@ void main() {
     macroGround(v_pos,up,vec4(kind.r,kind.b,look.a,kind.g),vec2(kind.a,deep),base,n,rough,open,grain);
 #ifdef FROST
     vec3 way=v_pos*g_offset.w,ice=g_place.xyz+way*g_offset.w*turn;
-    float frost=max(kind.g,ever);
+    float frost=max(kind.g,ever); iceFrom=landBlock(turn)*64+ivec3(round((g_cliff.xyz-g_place.xyz)/64.0)); iceEndless=1;
 #ifdef AIRY
     const bool crust=false;
 #else
@@ -394,7 +403,7 @@ R"(#ifndef VOID
     if(!crust)
 #endif
     snowMuch=g_season.x>1.5?ever:look.a;      // the winter frost of Mars is a thin film: it has no drifts
-    if(snowMuch>0.25)snowOpen=snowSkin(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,turn,up,snowMuch,length(fwidth(v_pos))*g_offset.w*0.7,base,n,rough);
+    if(snowMuch>0.25)snowOpen=snowSkin(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,g_cliff.xyz+v_pos*g_offset.w*g_offset.w*turn,landBlock(turn),turn,up,snowMuch,length(fwidth(v_pos))*g_offset.w*0.7,base,n,rough);
 #endif
 #endif
     open*=sky*footShade(v_pos*g_offset.w,up);
@@ -421,7 +430,7 @@ R"(#ifndef VOID
     if(snowMuch>0.3)c+=v_sun*shade*9.0*snowSpark(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,n,v,aTo.xyz,snowMuch,length(fwidth(v_pos))*g_offset.w*0.7);
 #endif
 #ifndef VOID
-    if(aLife.x>0.0) { float far=lifeFar(),mu=dot(up,aTo.xyz); vec3 own=vec3(0.0); if(far<1.0)own=lifeGround(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,kind.a*step(kind.g,0.02),form.z,form.z*max(max(smoothstep(g_far.x,g_far.y,length(v_pos)*g_offset.w),1.0-g_far.w)*step(0.001,g_leaf.a),smoothstep(60.0,400.0,length(fwidth(v_pos))*g_offset.w)),patches()*2.0,length(fwidth(v_pos))*g_offset.w,dot(up,aTo.xyz))*(1.0-far);
+    if(aLife.x>0.0) { float far=lifeFar(),mu=dot(up,aTo.xyz); vec3 own=vec3(0.0); if(far<1.0)own=lifeGround(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,g_cliff.xyz+v_pos*g_offset.w*g_offset.w*turn,landBlock(turn),kind.a*step(kind.g,0.02),form.z,form.z*max(max(smoothstep(g_far.x,g_far.y,length(v_pos)*g_offset.w),1.0-g_far.w)*step(0.001,g_leaf.a),smoothstep(60.0,400.0,length(fwidth(v_pos))*g_offset.w)),patches()*2.0,length(fwidth(v_pos))*g_offset.w,dot(up,aTo.xyz))*(1.0-far);
         if(far>0.0)own+=far*lifeWoods(normalize(v_up*mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz))*aSize.x,form.z,length(fwidth(v_pos))*g_offset.w,mu); c+=own*(1.0-white); }
 #endif
     if(g_misc.z>0.3)c+=base*v_sun*0.16*dot(base,vec3(0.3,0.59,0.11))*max(dot(up,aTo.xyz),0.0);     // no sky here: a shadow is lit by the ground around it
@@ -1333,7 +1342,9 @@ public:
     /// Height over the radius of the mesh that is loaded there; false when there is none.
     /// `sea`: how high the level of the sea lies over the ground there; below zero no sea, on sunken land too.
     /// `from`: of a folded body, how far from its middle somebody asks who wants the ground under him and not the outermost, m.
-    bool height(int body, Vec dir, double radius, double& out, double* sea=nullptr, double from=0) const {
+    /// fine: how fine the tile is it was read from; a draft counts as a wider one.
+    bool height(int body, Vec dir, double radius, double& out, double* sea=nullptr, double from=0, int* fine=nullptr) const {
+        if (fine) *fine=0;
         if (folds(body)) { Hit hit; double r; if (!under(body,dir,from,hit,r)) return false; out=r-radius; if (sea) *sea=-1e6; return true; }
         double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2;
         const Node* best=nullptr; int level=0;
@@ -1349,6 +1360,7 @@ public:
             if (i->second.ready) { best=&i->second; level=l; }
         }
         if (!best) return false;
+        if (fine) *fine=std::max(0,level-(best->draft ? 3 : 0));
         if (fresh) {
             const auto& t=best->tile; bool finer=false; for (int c=0;c<4 && !finer;++c) { const auto i=nodes.find({body,face,level+1,2*t.x+(c&1),2*t.y+(c>>1)}); finer=i!=nodes.end() && i->second.ready; }
             if (!finer) { known[knownAt]={{body,face,level,t.x,t.y},best,epoch}; knownAt=(knownAt+1)%known.size(); }

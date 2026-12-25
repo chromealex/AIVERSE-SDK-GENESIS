@@ -801,6 +801,9 @@ set_tests_properties(site_course PROPERTIES SKIP_RETURN_CODE 77)
 add_executable(world_course examples/world/course_check.cpp)
 target_include_directories(world_course PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_course COMMAND world_course)
+# Puddles after a rain stay where they are when the eye moves (docs/weather.md).
+add_executable(world_puddles examples/world/puddles_check.cpp)
+add_test(NAME world_puddles COMMAND world_puddles)
 # How often it is drawn and with how many pixels.
 add_executable(world_tempo examples/world/tempo_check.cpp)
 add_test(NAME world_tempo COMMAND world_tempo)
@@ -1030,6 +1033,7 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     add_test(NAME system_era COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/era.js")
     add_test(NAME system_lives COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/lives.js")   # double stars grow old (docs/odd-stars.md)
     add_test(NAME site_arc COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_arc.js")
+    add_test(NAME site_tabs COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/tabs.js")   # a press on a tab: the menu and the camera at once
     add_test(NAME site_skies COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_skies.js")   # constellations, words of black holes
     add_test(NAME world_gas_giants COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/gas_giants.js")   # giants of other stars (docs/giants.md)
     add_test(NAME world_gas_check COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tools/world/gas_check.mjs")

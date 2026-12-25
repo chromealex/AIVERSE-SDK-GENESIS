@@ -303,12 +303,12 @@ public:
         speed_=0; aimed_=false; glide_={}; climb_={true,quick,0,course::clamp(std::fabs(std::log(far_/spot_.distance))/(quick ? .45 : 2.2),1.2,quick ? 12. : 6.)}; toDay_=!quick;
     }
     /// The wheel: logarithm of the distance, positive outwards. Spent smoothly.
-    void wheel(double f) { if(!busy()) { speed_=course::clamp(speed_+f,-2.4,2.4); aimed_=false; still_=.8; } }
+    void wheel(double f) { if(!busy()) { speed_=course::clamp(speed_+f,-2.4,2.4); aimed_=near_ && middle_; still_=.8; } }
     /// Where the pointer is: -1..1 from the middle of the picture, to the right and up; tangents of half its width and height.
     struct Aim { double x=0, y=0, wide=1, tall=1; };
     /// The same to the point under the pointer: what is there stays there, on the way in and out. Beside the body the wheel goes to the body.
-    void wheel(double f, const Aim& at) { if(busy()) return; const bool same=hold(at); wheel(f); aimed_=true; if(!same) grip_=None; }
-    void zoom(const Worlds& w, double f, const Aim& at) { if(busy() && !climb_.on) return; if(!hold(at)) grip_=None; aimed_=true; grab(w); zoom(w,f); }
+    void wheel(double f, const Aim& at) { if(busy()) return; const bool same=hold(at); wheel(f); aimed_=true; middle_=false; if(!same) grip_=None; }
+    void zoom(const Worlds& w, double f, const Aim& at) { if(busy() && !climb_.on) return; if(!hold(at)) grip_=None; aimed_=true; middle_=false; grab(w); zoom(w,f); }
     /// What the pointer holds, in the axes of the body; false: nothing.
     bool held(Vec& at) const { at=point_; return aimed_ && (grip_==Ground || grip_==Loose); }
     /// The camera looks at a point of its own, not at the ground under it: at a part of a craft, at a ring, near a black hole.
@@ -318,8 +318,10 @@ public:
     /// Another distance at once, without the smoothing of wheel(): fingers on a screen.
     void zoom(const Worlds& w, double f) {
         if(busy() && !climb_.on) return;
-        if(near_) { placed_=false; close(w,f); return; }
         const Anchor b=w.anchor(on_);
+        // Without a pointer (the buttons, the slider) low over the ground it is the middle of the picture that is held: a foot that slides over ridges would throw the eye about.
+        if(!near_ && !aimed_ && !climb_.on && low(b)) { aim_={view_.lens[0],view_.lens[1],1,1}; aimed_=middle_=true; still_=.8; grip_=None; grab(w); }
+        if(near_) { placed_=false; close(w,f); return; }
         if(open_ && f<1) {
             if(b.bare && grip_!=Beside) beside(b);      // without a pointer too: the buttons and the slider
             if(grip_==Beside) {
@@ -492,6 +494,7 @@ private:
     enum Grip { None, Nothing, Beside, Ground, Loose } grip_=None;
     Aim aim_; bool near_=false; Vec eye_, ray_; Axes own_; double lift_=0, rise_=0, nod_=0, keep_=1e30, from_=1, floor_=0;     // from_: how far the held point was when it was taken; keep_: whoever came lower over the ground than the foot would let it is not pushed up
         // the straight way close to the ground
+    bool middle_=false;         // no pointer: the middle of the picture is held
     bool aimed_=false, free_=false, open_=false;       // open_: free among the planets and belts of a star
     double still_=0; Vec point_, aside_;
     double level_=0, gaze_=0, push_[2]{}, sail_[2]{};    // gaze_: how far above the point the camera hangs on the eyes look
@@ -633,8 +636,11 @@ private:
     /// Back from a point of its own to the ground, eye and look as they are.
     void back(const Worlds& w) { const Axes a=w.anchor(on_).axes; take(w,on_,a.in(view_.eye),{a.in(view_.axes.x),a.in(view_.axes.y),a.in(view_.axes.z)}); }
     void grab(const Worlds& w) {
-        if((grip_!=None && grip_!=Nothing) || view_.body!=on_) return;
+        if(view_.body!=on_) return;
         const Anchor b=w.anchor(on_);
+        // Taken hold of from high above, the point stays held all the way down; close to the ground the eye goes straight to it from here on.
+        if(grip_==Ground && !near_ && low(b)) { const Vec eye=b.axes.in(view_.eye), d=point_-eye; const double t=length(d); if(t>0 && dot(d,b.axes.in(view_.axes.z))<0) approach(w,b,eye,d*(1/t),t); }
+        if(grip_!=None && grip_!=Nothing) return;
         // What was beside the pointer may have grown under it. Stars, giants and craft are come to by their middle.
         if(grip_==Nothing && (speed_>=0 || free_ || b.craft || b.gas>0 || b.span>0 || b.level>0 || b.rings[1]>0)) return;
         const Vec eye=b.axes.in(view_.eye); Vec d=look(b); const Vec ahead=b.axes.in(view_.axes.z)*-1; grip_=Nothing;
@@ -642,7 +648,7 @@ private:
         if(b.craft || b.gas>0) {
             other=b.craft ? w.touch(on_,eye,d) : NAN; const double t=-dot(eye,ahead)/dot(d,ahead);      // unknown: the plane through its middle
             if(std::isnan(other)) other=length(eye+d*t)<(b.craft ? b.radius : b.gas) ? t : -1;
-        } else if(b.level<=0 && b.span<=0 && !free_ && !gaze_ && spot_.distance<b.radius*kNear) {
+        } else if(near_ || low(b)) {      // whoever is close to the ground stays so until land()
             solid=meet(w,b,eye,d);
             // Over the horizon: ahead on that side, to ground that is not far for the height, or a few clicks would lead beyond the mountains.
             if(solid<=0 && speed_<=0) if(const Vec up=course::unit(eye), side=cross(d,up);length(side)>1e-3) {
@@ -651,7 +657,7 @@ private:
                 if(land) { for(int k=0;k<7;++k) { const double a=(sky+land)/2; (lands(a) ? land : sky)=a; } d=down(land); solid=meet(w,b,eye,d); }
             }
             if(solid<=0) { if(near_) { land(w); grip_=Nothing; } return; }      // over the horizon: to the ground in the middle
-            point_=eye+d*solid; grip_=Ground; sink_=0; climb_={}; turning_=false; eye_=eye; ray_=d; lift_=nod_=0; if(!near_) rise_=0; keep_=std::max(view_.altitude,.012); from_=solid; floor_=under(w); near_=true; own_={b.axes.in(view_.axes.x),b.axes.in(view_.axes.y),b.axes.in(view_.axes.z)}; return;
+            point_=eye+d*solid; approach(w,b,eye,d,solid); return;
         } else {
             double R=b.radius+w.skin(on_,course::unit(eye),clamp_(spot_.distance));
             if(const double seen=w.see(on_,eye,d);!std::isnan(seen)) solid=seen;
@@ -674,6 +680,12 @@ private:
     // the axes stay, and only where a slope is in the way it rises over it, early and gently, and looks down at the point by as much.
     static constexpr double kNear=.03;
     static constexpr double kStep=10;       // no step of the wheel is longer than that many heights over the ground
+    /// The wheel is that of the straight way.
+    bool low(const Anchor& b) const { return !b.craft && b.gas<=0 && b.level<=0 && b.span<=0 && !free_ && !gaze_ && !overview_ && (spot_.distance<b.radius*kNear || (spot_.tilt>.9 && view_.body==on_ && length(view_.eye)<b.radius*(1+kNear*.8))); }
+    /// Onto the straight way to point_, t metres along d.
+    void approach(const Worlds& w, const Anchor& b, Vec eye, Vec d, double t) {
+        grip_=Ground; sink_=0; climb_={}; turning_=false; eye_=eye; ray_=d; lift_=nod_=0; if(!near_) rise_=0; keep_=std::max(view_.altitude,.012); from_=t; floor_=under(w); near_=true; own_={b.axes.in(view_.axes.x),b.axes.in(view_.axes.y),b.axes.in(view_.axes.z)};
+    }
     /// The way along d to the first ground that is seen; below zero: none.
     double meet(const Worlds& w, const Anchor& b, Vec eye, Vec d) const {
         if(const double seen=w.see(on_,eye,d);!std::isnan(seen)) return seen;
@@ -724,7 +736,8 @@ private:
         // Where that is, for the page and for the detail that is loaded.
         const Vec q=eye-a.z*deep, z=a.z; const Vec on=course::unit(q), e=east(on); Vec f=on*dot(on,z)-z; if(length(f)<1e-7) f=a.y-on*dot(a.y,on); f=course::unit(f);
         spot_.direction=on; spot_.distance=deep; spot_.tilt=std::acos(course::clamp(dot(on,z),-1,1)); spot_.heading=std::atan2(dot(f,e),dot(f,cross(on,e)));
-        if(s>b.radius*kNear*2) land(w);
+        // By the height too: along a flat look the point is far while the ground is near, and there the whole camera must not go round the body after it.
+        if(s>b.radius*kNear*2 && r-b.radius>b.radius*kNear) land(w);
     }
     /// Back to the foot on the ground: the same picture, and whatever had been asked for goes on.
     void land(const Worlds& w) {
