@@ -8,7 +8,7 @@ namespace genesis::world::abode {
 
 using hamlet::V; using hamlet::Colour; using hamlet::Mesh; using camp::cross; using camp::dot; using camp::unit; using camp::operator+; using camp::operator-; using camp::operator*; using hamlet::operator*;
 /// The shader of Abodes.h draws the grain of each. kPane: uv 0..1 over the pane; kFacade: uv count bays and storeys, a window in each.
-enum Stuff : std::uint8_t { kEarth, kTurf, kSkin, kThatch, kDaub, kLog, kPlank, kMud, kBrick, kRubble, kAshlar, kTile, kShake, kSnow, kIron, kSheet, kConcrete, kPane, kPaint, kLamp, kFire, kDark, kFacade, kLeaf, kCloth, kClay, kGlaze, kShell, kRind, kVeil, kGlow, kPores, kIce, kHewn, kCoral, kStuffs };      // from kClay on: AbodeKinds.h; kPores: a wall with holes one lives behind, in the way of the people
+enum Stuff : std::uint8_t { kEarth, kTurf, kSkin, kThatch, kDaub, kLog, kPlank, kMud, kBrick, kRubble, kAshlar, kTile, kShake, kSnow, kIron, kSheet, kConcrete, kPane, kPaint, kLamp, kFire, kDark, kFacade, kLeaf, kCloth, kClay, kGlaze, kShell, kRind, kVeil, kGlow, kPores, kIce, kHewn, kCoral, kTimber, kRope, kWeave, kStuffs };      // from kClay on: AbodeKinds.h; kPores: a wall with holes one lives behind, in the way of the people
 struct Any { std::uint8_t v; constexpr operator hamlet::Stuff() const { return hamlet::Stuff(v); } constexpr operator camp::Stuff() const { return camp::Stuff(v); } };      // both meshes only carry the number
 constexpr Any as(Stuff s) { return {std::uint8_t(s)}; }
 inline Colour tone(Rgb c, double gloss=.1) { return {c[0],c[1],c[2],gloss}; }
@@ -24,6 +24,13 @@ inline void sky(Form& f, double u) {
     static const std::array<V,12> way=[] { std::array<V,12> w; for (int i=0;i<12;++i) { const double z=1-(i+.5)/12, r=std::sqrt(1-z*z), g=i*2.399963; w[std::size_t(i)]={r*std::cos(g),r*std::sin(g),z}; } return w; }();
     for (Mesh* m:{&f.near,&f.far}) { m->settle(); for (std::size_t i=0;i<m->points.size();++i) { const auto& q=m->points[i]; if (m->light[i][0]<200) continue; if (Stuff(q.n[3])==kLeaf && q.v>.5f && i>=2) { m->light[i][0]=m->light[i-2][0]; continue; }      // both ends of a leaf see the same
             const V n=unit(V{q.n[0]/127.5-1,q.n[1]/127.5-1,q.n[2]/127.5-1}), X=unit(cross(std::fabs(n.z)<.9 ? V{0,0,1} : V{1,0,0},n)), Y=cross(n,X), o=P(q)+n*(cell*1.8); double sum=0, all=0; for (const V& w:way) { const V g=X*w.x+Y*w.y+n*w.z; double s=0, step=cell; bool shut=false; double far=0; for (int k=0;k<11 && !shut;++k) { s+=step; step*=1.32; const V p=o+g*s; if (p.z<-.02) { shut=true; far=s; break; } const auto c=at(p); if (c>=0 && full[std::size_t(c)]) { shut=true; far=s; } } all+=w.z; if (!shut) sum+=w.z; else sum+=w.z*std::min(far/(6*u),1.)*.55; } m->light[i][0]=std::uint8_t(std::clamp(.10+.90*sum/all,0.,1.)*255); } }
+}
+
+/// Hands and weather, not a lathe: everything of a form drifts a little, one and the same way at one place, so what touches goes on touching.
+inline void settleDown(Form& f, double u, double much, unsigned seed) {
+    const auto at=[seed](int x, int y, int z, unsigned k) { return chance(unsigned(x*73856093)^unsigned(y*19349663)^unsigned(z*83492791)^(seed*2654435761u),k)-.5; };
+    const auto drift=[&](V p) { V o{}; for (int k=0;k<2;++k) { const double size=(k ? .75 : 2.6)*u, high=(k ? .030 : .095)*u*much*2; const V q=p*(1/size); const int x=int(std::floor(q.x)), y=int(std::floor(q.y)), z=int(std::floor(q.z)); const auto e=[](double t) { return t*t*(3-2*t); }; const double a=e(q.x-x), b=e(q.y-y), c=e(q.z-z); for (int i=0;i<8;++i) { const double w=(i&1 ? a : 1-a)*(i&2 ? b : 1-b)*(i&4 ? c : 1-c)*high; o=o+V{at(x+(i&1),y+(i>>1&1),z+(i>>2),unsigned(k*3)),at(x+(i&1),y+(i>>1&1),z+(i>>2),unsigned(k*3+1)),at(x+(i&1),y+(i>>1&1),z+(i>>2),unsigned(k*3+2))*.6}*w; } } return o; };
+    for (Mesh* m:{&f.near,&f.far}) for (auto& q:m->points) { const V p{q.x,q.y,q.z}, d=drift(p), n{q.n[0]/127.5-1,q.n[1]/127.5-1,q.n[2]/127.5-1}; const double h=.12*u; V g{}; if (Stuff(q.n[3])!=kLeaf) g=V{dot(drift(p+V{h,0,0})-d,n),dot(drift(p+V{0,h,0})-d,n),dot(drift(p+V{0,0,h})-d,n)}*(1/h); const V N=unit(n-g); q.x+=float(d.x); q.y+=float(d.y); q.z+=float(d.z); q.n[0]=std::uint8_t(std::lround(N.x*127.5+127.5)); q.n[1]=std::uint8_t(std::lround(N.y*127.5+127.5)); q.n[2]=std::uint8_t(std::lround(N.z*127.5+127.5)); }
 }
 
 // ----- outlines --------------------------------------------------------------------------------------------------------------------------------------------------
