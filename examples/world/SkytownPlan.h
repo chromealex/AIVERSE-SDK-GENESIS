@@ -151,7 +151,8 @@ public:
     }
     void step(double dt) {
         if (!on_) return; const double room=std::max(solid(at(way_)),.3), left=length_-way_, fast=std::clamp(room*1.5+3,4.2,260.), v=std::min({fast,std::sqrt(2*std::max(fast*.35,2.)*std::max(left,0.))+.05,speed_+std::max(speed_*.9,3.)*dt}); speed_+=(v-speed_)*(1-std::exp(-dt*6)); way_=std::min(way_+speed_*dt,length_);
-        const double turns=std::clamp(speed_*1.6,2.,60.), near=1-std::clamp((left-turns*.6)/(turns*1.6),0.,1.); V ahead=camp::unit(at(std::min(way_+std::max(speed_*1.1,2.),length_))-at(way_)); if (left<1) ahead=sight(stop_); ahead.z=std::clamp(ahead.z,-.45,.35);
+        const double turns=std::clamp(speed_*1.6,2.,60.), near=1-std::clamp((left-turns*.6)/(turns*1.6),0.,1.); V ahead=camp::unit(at(std::min(way_+std::max(speed_*1.1,2.),length_))-at(way_)); if (left<1) ahead=sight(stop_);
+        { const double flat=std::hypot(ahead.x,ahead.y), own=std::max(.4-flat,0.), k=std::max(std::hypot(look_.x,look_.y),1e-3); ahead.x+=look_.x/k*own; ahead.y+=look_.y/k*own; const double h=std::hypot(ahead.x,ahead.y); ahead.z=std::clamp(ahead.z,-.45*h,.35*h); }      // straight up or down the eyes stay ahead, not at the feet
         const V want=camp::unit(ahead*(1-near)+sight(stop_)*near); const double c=std::clamp(camp::dot(want,look_),-1.,1.), a=std::acos(c), by=std::min(a*(1-std::exp(-dt*2.2)),dt*.95); if (a>1e-5) { V side=want-look_*c; if (hyp(side)<1e-6) side={-look_.y,look_.x,1e-3}; side=camp::unit(side); look_=camp::unit(look_*std::cos(by)+side*std::sin(by)); }
         if (left<.02 && a<.003) on_=false;
     }

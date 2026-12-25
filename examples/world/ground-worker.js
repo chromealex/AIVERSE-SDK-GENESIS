@@ -81,7 +81,7 @@ function bring(body, name, task) {
     if (name.startsWith('built/')) {      // where towns stand the ground is level (Cities.h)
       const n = name.slice(6), [j, i] = n.split('-').map(Number), b = squares.has(n) ? await single('world/' + name + '.png', 1440, 1440, own.turn) : new Uint8Array(0); held([b], p => ground._world_built(bodies[body], j, i, p, b.length)); return;
     }
-    if (name.startsWith('lola/')) { const [, id, from, size] = name.split('/').map(Number), url = measured[body] + 'heights.bin', whole = e => { if (!/: 200$/.test(e && e.message)) throw e; return part(url, from, size); };      // a server that knows no ranges
+    if (name.startsWith('lola/')) { const [, id, from, size] = name.split('/').map(Number), url = measured[body] + (name.split('/')[4] || 'heights.bin'), whole = e => { if (!/: 200$/.test(e && e.message)) throw e; return part(url, from, size); };      // a server that knows no ranges
       const raw = await inflate(/^https:/.test(url) ? await archive(url, stop, own.turn, from, size, 45000).then(r => r[0], whole) : await part(url, from, size)); held([raw], p => ground._world_moon_piece(bodies[body], id, p, raw.length)); return; }
     if (name.startsWith('plot/')) {      // a piece of land as a satellite sees it (planet/Scars.h)
       const id = name.slice(5); let a = null, got; try { got = await load('plots/' + id + '.webp'); } catch (x) { if (!/: 4\d\d$/.test(x.message)) throw x; }      // a slow net is asked again, a missing file is not

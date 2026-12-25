@@ -1362,7 +1362,7 @@ public:
         if (land && dive.pushed() && dive.air() && dive.height()-dive.bed()<Foot::kEye && dive.height()<=was+1e-6) this->land();
     }
     // ---- in the city that hangs in the clouds (Skytown.h): the free camera, its feet on the floors there, and the ways it is led
-    skytown::Ride tour_; struct Berth { bool on=false; int body=0, stop=0; } quay_; bool feet_=false;
+    skytown::Ride tour_; struct Berth { bool on=false; int body=0, stop=0; Vec seen{}; } quay_; bool feet_=false;
     /// The eye is so near to the city that the free camera is the better one.
     bool inTown(int body, double far) const { return skytown && body>=0 && body==skytown->body() && pose_.body==body && aged<0 && !course.flying() && skytown->away(pose_.eye)<far; }
     /// The free camera from the eye as it is.
@@ -1376,13 +1376,13 @@ public:
         if (!fly) { go(body,Spot{normalize(to),1e4,0,1.4},false); const double r=length(to); dive.start(body,to*(1/r),r-R,0,0,false,-1e9); dive.face(look); dive.lead(r-R); tour_.quit(); quay_.on=false; feet_=false; return true; }
         if (dive.on() || inTown(body,6000)) { if (!dive.on()) board(false); quay_.on=false; tour_.start(skytown->in(dive.eye(R)),skytown->turned(dive.axes().back*-1),stop); dive.lead(dive.height()); return true; }
         // The flight ends where the way begins, over the clouds, with the whole string in the picture.
-        const Vec eye=skytown->out(skytown::Ride::place(skytown::Out)), up=normalize(eye), ahead=skytown->turn(skytown::Ride::sight(skytown::Out)), flat=normalize(ahead-up*dot(ahead,up)), east=normalize(cross(Vec{0,1,0},up)), north=cross(up,east);
-        const double tilt=1.42, far=worlds.reach(body,length(eye)-R-giant->level(body,up),tilt), a=std::atan2(far*std::sin(tilt),R); go(body,Spot{normalize(up*std::cos(a)+flat*std::sin(a)),far,std::atan2(dot(flat,east),dot(flat,north)),tilt},true); quay_={true,body,stop}; return true;
+        const Vec eye=skytown->out(skytown::Ride::place(skytown::Out)), up=normalize(eye), ahead=skytown->turn(skytown::Ride::sight(skytown::Out)), flat=normalize(ahead-up*dot(ahead,up));
+        go(body,spotOf(eye,flat*.9886-up*.1504,100.,2e6,[&](Vec p, double far) { const double r=length(p); return r-R-giant->level(body,p*(1/r))+giant->sunk(body,far); }),true); quay_={true,body,stop,{}}; return true;
     }
     void wander(double dt) {
         const int i=dive.body(); const double R=space.bodies[std::size_t(i)].radius;
         if (tour_.on() && (!dive.led() || dive.pushed())) tour_.quit();
-        if (tour_.on()) { tour_.step(std::min(dt,.1)); const Vec e=skytown->out(tour_.eye()); const double r=length(e); dive.place(e*(1/r),r-R); dive.face(skytown->turn(tour_.look())); dive.lead(r-R); }
+        if (tour_.on()) { for (double left=std::min(dt,2.);left>0 && tour_.on();left-=.05) tour_.step(std::min(left,.05)); const Vec e=skytown->out(tour_.eye()); const double r=length(e); dive.place(e*(1/r),r-R); dive.face(skytown->turn(tour_.look())); dive.lead(r-R); }
         else if (!dive.led()) {
             const Vec was=dive.eye(R); skytown::V from=skytown->in(was); dive.beside(std::max(skytown->gap(was),.3));
             feet_=dive.rises()==0 && from.z-skytown::floorUnder(from)<skytown::kEye+(feet_ ? .9 : .4);
@@ -1394,8 +1394,9 @@ public:
         if (dive.arrived() && after_.what) { const After q=after_; hold(); if (q.what==1) course.rise(); else course.fly(worlds,q.body,q.spot); course.step(worlds,0); return; }
         if (!tour_.on() && skytown->away(pose_.eye)>9000) { hold(); course.step(worlds,0); }
     }
-    /// The flight to the city has come to its end: from there on it is led.
-    void berth() { if (!quay_.on) return; if (course.flying() || course.body()!=quay_.body || course.moving() || pose_.body!=quay_.body) { dirty=true; return; } const Berth b=quay_; quay_.on=false; moor(b.body,b.stop,true); }
+    /// The flight to the city has come to its end: from there on it is led. Not before the eye stands still: the foot of the camera sinks in the air of a giant
+    /// for some pictures more, and a way begun a kilometre too high was a long descent that lost the city out of sight.
+    void berth() { if (!quay_.on) return; if (course.flying() || course.body()!=quay_.body || course.moving() || pose_.body!=quay_.body || length(pose_.eye-quay_.seen)>.05) { quay_.seen=pose_.eye; dirty=true; return; } const Berth b=quay_; quay_.on=false; moor(b.body,b.stop,true); }
     Swarm::Found circling(double x, double y, double far) const {
         const std::size_t b=std::size_t(hostOf(course.body())); if (!swarm || b>=views.size() || !shows(*swarm,int(b)) || submerged || open_<.3) return {};
         return swarm->pick(views[b].frame,x,y,far);

@@ -45,6 +45,12 @@ int main(int argc, char** argv) {
         m.at(direction(43.7645,40.9061),3,q); check(q.spacing<470,"the mesa country is measured finely",q.spacing);
         m.at(direction(18.65,-133.8),100,q); check(q.spacing<240,"Olympus Mons is measured finely",q.spacing);
         line(direction(18.6,-141.5),direction(18.6,-126.5),30,"no step over Olympus Mons"); line(direction(11,-134),direction(27,-134),30,"no step over Olympus Mons, northwards");
+        // The canyons, whose pieces lie in a file of their own: the floor and the northern rim of Coprates Chasma, no step where the fine pieces end on the plateau.
+        check(m.file(0).empty() && m.file(m.heights()-1)=="canyons.bin" && m.file(m.pieces()-1)=="canyons.bin" && m.file(m.heights()).empty(),"the canyons have their own file",m.heights());
+        check(height(-12.08,-66,100)<-4500 && height(-10,-66,100)>5000,"Coprates Chasma is ten kilometres deep",height(-10,-66,100)-height(-12.08,-66,100)); check(q.spacing>0 && m.at(direction(-11.2,-66),50,q) && q.spacing<240,"its walls are measured finely",q.spacing);
+        line(direction(-8,-66),direction(-16,-66),30,"no step across Coprates Chasma"); line(direction(-13,-109),direction(-13,-95),30,"no step into the canyons from the west");
+        { double most=0, least=0, jump=0, before=0; for (double la=-15;la<-8;la+=1e-4) { m.at(direction(la,-66),50,q); most=std::max(most,q.over); least=std::min(least,q.over); if (la>-15) jump=std::max(jump,std::fabs(q.over-before)); before=q.over; }
+          check(most>150 && least<-150,"spurs stand over the wide mesh, hollows lie under it",most); check(jump<16,"and nothing jumps between them",jump); m.at(direction(-30,-150),50,q); check(q.over==0,"where there is one mesh nothing does",q.over); }
         // What the cameras saw: the map keeps its brightness, the flanks of Olympus Mons have their flows, nothing jumps from level to level or at a rim.
         check(m.toned() && m.pieces()>m.heights(),"the pictures are there",m.pieces());
         const auto seen=[&](double south, double west, double side, double step, double& mean, double& spread) {

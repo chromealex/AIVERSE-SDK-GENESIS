@@ -180,6 +180,14 @@ struct Spot {
     double heading=0, tilt=0;   // from north, eastwards; from straight down
     bool whole=false;           // the overview from this side: as far as the free part of the picture asks, also when that part changes on the way
 };
+/// The spot from which the eye stands just there and looks just so, whatever the shape of the ground: the foot lies where the gaze meets it.
+/// over(foot, distance): metres of a point over the ground as it is for a camera so far away. Not longer than `most`.
+template<class Over> Spot spotOf(Vec eye, Vec look, double least, double most, const Over& over) {
+    look=normalize(look);
+    double a=std::log(least), b=std::log(most); for (int i=0;i<60;++i) { const double m=(a+b)/2, d=std::exp(m); (over(eye+look*d,d)>0 ? a : b)=m; }
+    const double far=std::exp((a+b)/2); const Vec foot=normalize(eye+look*far), east=normalize(cross(Vec{0,1,0},foot)), north=cross(foot,east);
+    return {foot,far,std::atan2(dot(look,east),dot(look,north)),std::acos(std::max(-1.,std::min(1.,-dot(look,foot))))};
+}
 
 class Course {
 public:
