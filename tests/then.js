@@ -12,7 +12,7 @@ const cell = [64, 32], N = 64 * 32, id = { w: 256, h: 128, at: new Uint8Array(25
 for (let y = 0; y < 128; y++) for (let x = 0; x < 256; x++) { const lat = 90 - (y + .5) * 180 / 128, lon = (x + .5) * 360 / 256 - 180; if (Math.abs(lat) < 20 && Math.abs(lon) < 20) id.at[y * 256 + x] = 0; }
 const now = new Float32Array(N * 8); for (let i = 0; i < N; i++) { now[i * 8] = 200; now[i * 8 + 3] = code(1500); now[i * 8 + 4] = 128; }
 const state = more => ({ t: 4.2, wet: 1, firn: 0, level: 0, warm: [-30, 30], stage: 'animals', climate: 'temperate', surfaceC: 15, pressurePa: 1e5, soil: [.2, .2, .2], rock: [.1, .1, .1], sand: [.3, .3, .3], leafC: [0, .1, 0], herbC: [0, .1, 0], ...more });
-const parts = (s, more) => ({ state: state(s), nowGyr: 4.57, cell, now, z: { w: 256, h: 128, v: new Float32Array(256 * 128).fill(300) }, tone: { w: 64, h: 32, rgba: new Uint8Array(N * 4).fill(128) }, globe: { name: 'Earth', pressurePa: 101325, seed: 1, air: {}, plants: { canopy: {}, ground: {} } },
+const parts = (s, more) => ({ state: state(s), nowGyr: 4.57, cell, now, z: { w: 256, h: 128, v: new Float32Array(256 * 128).fill(300) }, tone: { w: 64, h: 32, at: new Uint8Array(N).fill(128) }, globe: { name: 'Earth', pressurePa: 101325, seed: 1, air: {}, plants: { canopy: {}, ground: {} } },
   air: [1000, 8000, 1000, 1200, 1000, 1000, 1000], drift: { plates: 1, id, turns: new Float32Array([0, Math.SQRT1_2, 0, Math.SQRT1_2]), fine: new Float32Array(256 * 128), share: .06 }, ...more });
 (async () => {
   let r = globe(parts(), 512), h = await heights(r);

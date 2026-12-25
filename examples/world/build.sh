@@ -19,5 +19,5 @@ rm -rf "$out/bygone"; cp -r "$src/bygone" "$out/bygone"; cp "$src/bygone.js" "$s
 mkdir -p "$out/sky"; cp "$src/data/stars.bin" "$src/data/milkyway.jpg" "$src/../site/galaxy.webp" "$out/sky/"
 rm -rf "$out/materials"; cp -r "$src/materials" "$out/materials"; cp "$src/../atlas/ground/stones.bin" "$out/"
 rm -rf "$out/traffic"; cp -r "$src/traffic" "$out/traffic"
-mkdir -p "$out/seasons"; cp "$src/seasons/earth.bin" "$out/seasons/"
+mkdir -p "$out/seasons" "$out/silt"; cp "$src/seasons/earth.bin" "$out/seasons/"; cp "$src/silt/earth.bin" "$out/silt/"
 cp "$src/../solar/dive.json" "$out/giants.json"; cp "$src/traces.txt" "$out/"; cp "$src/../planets/earth-photo-half.jpg" "$out/earth-half.jpg"
