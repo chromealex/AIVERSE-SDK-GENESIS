@@ -63,7 +63,9 @@ struct Pads {
         const auto look=[&](double u, double v) {
             Spot o; const int i=std::clamp(int(std::lround(u*N)),0,N)+1, k=(std::clamp(int(std::lround(v*N)),0,N)+1)*W+i; const auto& c=cover[std::size_t(k)]; const planet::Vec d=t.at(u,v); double water; if (c.snow>90 || c.ice>90 || !wet(c,d,high[std::size_t(k)],water)) return o;
             o.on=true; o.water=water; o.bog=c.wet>=250 ? 1 : 0; o.calm=1-ramp(.16,.42,std::hypot(c.flow[0]-128.,c.flow[1]-128.)/127); if (c.froth>90) o.calm=0;
-            if (c.lake>127) o.deep=c.deep>-1e8f ? c.deep : 1;
+            if (c.lake>127) { o.deep=c.deep>-1e8f ? c.deep : 1;
+                // Under a steep shore the shallows are narrower than a cell: nobody lives there who would be seen from afar.
+                if (wide && c.deep>-1e8f) { float low=c.deep, high=c.deep; for (const int q:{-1,1,-W,W}) if (const float e=cover[std::size_t(k+q)].deep;e>-1e8f) low=std::min(low,e), high=std::max(high,e); if (high-low>5) return Spot{}; } }
             else {      // of a lake of the Earth the outline is known, seldom the bed: near the shore it is taken to be shallow
                 o.deep=water-high[std::size_t(k)]; if (o.deep>2.4) { const planet::Vec e=planet::normalize(t.at(u+.01,v)-t.at(u-.01,v)), n=planet::cross(d,e); int dry=0; double l; for (int q=0;q<8;++q) { const double w=q*planet::kPi/4; for (const double r:{9.,20.}) dry+=!lakes(planet::normalize(d+e*(std::cos(w)*r/R)+n*(std::sin(w)*r/R)),-1e4,l); } if (dry) o.deep=std::clamp(2.6-dry*.35,.3,2.4); }
             }
