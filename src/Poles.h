@@ -119,6 +119,27 @@ inline double lasting(const Skin& m, double tilt, double wet, double bare, const
 /// How far a sheet reaches from pole to pole under so many Pa across it.
 inline double reach(const Skin& m, double thick, double Pa) { if (m.soft) return std::clamp(8*m.pull/kMargin*thick*.08/std::max(Pa,1.),.2,1.5); const double by=std::sqrt(8*m.pull/kMargin*thick*thick/6/std::max(Pa,1.)), sag=dmath::pow(m.stiff*thick*thick*thick/12*76.8/(120*std::max(Pa,1.)),1/3.); return std::clamp(std::min(by,sag),.12,3.); }      // a skin hangs through by an eighth of a twelfth and pulls; a board bends
 
+// ---- water that is kept -------------------------------------------------------------------------------------------------------------------------------
+/// Hours for a litre at home: carried from the stream, or drawn from a well a band has dug, whichever is less.
+// GIVEN(stream): where nobody says (Place::waterKm), a stream some 150 m off in a rainy land and three kilometres and more in a desert, as the rain tells; by the rivers of the map.
+inline double water(const Place& p, const Time& t, const Body& B) {
+    const double km=p.waterKm>=0 ? p.waterKm : .15+4*dmath::exp(-p.rainMm/220), walk=t.carryHours>0 ? km/1000*t.carryHours*t.hand : 2*km*1000/(B.walkMps*3600*B.loadKg), deep=p.waterM>=0 ? p.waterM : 1.5+25*dmath::exp(-p.rainMm/600), rocky=std::clamp((deep-p.soilM)/std::max(deep,.1),0.,1.);
+    const double dig=t.digs>0 ? t.digs : 1, folk=std::max(5,t.people), own=B.kg/65*15*365*folk, well=1.3*deep*((1-rocky)*t.digSoil+rocky*t.digRock)*(1+deep/10)/dig*t.byHand(.5)/std::max(t.patience,.1)/own+(deep+1)*p.gravity/(75*.25*3600)*t.byHand(.7)+100/(B.walkMps*3600*B.loadKg); return t.stay<2 ? walk : std::min(walk,well);
+}
+/// Share of the rain that comes off a sheet and can be drunk.
+// GIVEN(catch): nine tenths off metal, eight off tiles and boards, half off mats and thatch, which stains it, a fifth off earth, by roofs measured on the Earth; by how much a stuff soaks up.
+inline double yields(const Skin& m) { switch (m.kind) { case Kind::Metal: return .9; case Kind::Fired: case Kind::Timber: return .8; case Kind::Felt: case Kind::Hide: return .7; case Kind::Cob: case Kind::Turf: return .2; case Kind::Woven: return m.sheds==Sheds::Soaks ? .2 : .5; default: return .5; } }
+struct Caught { double litres=0, tank=0, work=0, worn=0, saves=0; };      // a year; tank: m3; saves: hours a year they need not go for it
+/// Rain off `m2` of level ground, times what comes off the sheet, into a tank of the size that pays best, for `heads`; led there costs `work` once and `worn` a year.
+// GIVEN(thirst): 15 litres a day for one of 65 kg, washing and cooking with it, as where water is carried home; by body and warmth.
+// GIVEN(dry-months): the wettest month has nearly twice the mean in dry lands and a fifth more in the wettest; by the weather of the map.
+inline Caught caught(double m2, double heads, double work, double worn, const Place& p, const Time& t, const Body& B) {
+    Caught best; const double drink=B.kg/65*15*365/12*heads, each=water(p,t,B), swing=.2+.7*ramp(2000,400,p.rainMm), life=std::max(.1,std::min(t.patience,std::max(t.stay,.003))); if (m2<=0 || drink<=0 || t.stay<2) return best; double least=0;
+    for (double V:{.2,.5,1.,2.,4.,8.,16.,32.}) { double in=V/2, used=0; for (int k=0;k<24;++k) { const double T=p.warmC-p.seasonC*dmath::cos(kPi*k/6); in=std::min(V,in+(T>0 ? m2*p.rainMm/12000*(1+swing*dmath::cos(kPi*k/6)) : 0)+0.); /* fills and is drunk from in the same month */ const double q=std::min(in,drink/1000); in-=q; if (k>=12) used+=q; }
+        const double dig=V*t.digSoil/(t.digs>0 ? t.digs : 1)*t.byHand(.5)+4.8*dmath::pow(V,2/3.)*1.2*t.byHand(.6), saves=used*1000*each, net=saves-(work+dig)/life-worn-dig/25; if (net>least) { least=net; best={used*1000,V,work+dig,worn+dig/25,saves}; } }       // dug, and smeared with clay all round
+    return best;
+}
+
 // ---- poles side by side --------------------------------------------------------------------------------------------------------------------------------
 /// The thinnest that holds a bending moment (Nm) with a pull or press along it (N, less than 0 pressed) over L metres that nothing holds sideways, 0: none does.
 inline double thick(const Rod& r, double moment, double along, double L) {
