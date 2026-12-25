@@ -420,6 +420,10 @@ foreach(mode IN ITEMS 0 1)
     target_link_libraries(planet_vistas PRIVATE Threads::Threads)
     add_test(NAME planet_vistas COMMAND planet_vistas "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
     set_tests_properties(planet_vistas PROPERTIES TIMEOUT 900)
+    # A dawn that comes as a wall, and the ridges of the planet it burns (examples/planet/DawnFront.h, Razors.h, docs/alien-systems.md).
+    add_executable(planet_dawn tests/PlanetDawn.cpp)
+    target_include_directories(planet_dawn PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    add_test(NAME planet_dawn COMMAND planet_dawn)
     # Volcanoes at work on land: who erupts, and where the lava runs (examples/planet/Heat.h, Fires.h, docs/volcanoes.md).
     add_executable(planet_fires tests/PlanetFires.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_fires PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -846,6 +850,16 @@ target_compile_options(world_tread PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffu
 target_link_options(world_tread PRIVATE $<$<PLATFORM_ID:Linux>:-Wl,--gc-sections> $<$<PLATFORM_ID:Darwin>:-Wl,-dead_strip>)      # the baking of clips for a video card is not used here
 add_test(NAME world_tread COMMAND world_tread "${CMAKE_SOURCE_DIR}/examples/world/fauna.json" "${CMAKE_SOURCE_DIR}/examples/world/animals"
          "${CMAKE_SOURCE_DIR}/examples/world/bygone.json" "${CMAKE_SOURCE_DIR}/examples/world/bygone")
+# The skin of every animal in every clip and on hills: no holes, no limbs that leave the body, no tears (docs/world-viewer.md).
+find_package(Threads REQUIRED)
+add_executable(world_skin examples/world/skin_check.cpp "${AIVERSE_ROOT}/engine/render/Animation.cpp")
+target_include_directories(world_skin PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}" "${AIVERSE_ROOT}/libraries/include")
+target_link_libraries(world_skin PRIVATE Threads::Threads)
+target_compile_options(world_skin PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffunction-sections -fdata-sections>)
+target_link_options(world_skin PRIVATE $<$<PLATFORM_ID:Linux>:-Wl,--gc-sections> $<$<PLATFORM_ID:Darwin>:-Wl,-dead_strip>)
+add_test(NAME world_skin COMMAND world_skin "${CMAKE_SOURCE_DIR}/examples/world/fauna.json" "${CMAKE_SOURCE_DIR}/examples/world/animals"
+         "${CMAKE_SOURCE_DIR}/examples/world/bygone.json" "${CMAKE_SOURCE_DIR}/examples/world/bygone")
+set_tests_properties(world_skin PROPERTIES TIMEOUT 600)
 # Grass and flowers under feet and trunks: they lie down, rise again, and neither jump nor sink into the ground.
 add_executable(world_trample examples/world/trample_check.cpp)
 target_include_directories(world_trample PRIVATE "${CMAKE_SOURCE_DIR}")
@@ -864,6 +878,10 @@ if(TARGET world_made)
     set_tests_properties(world_made_film_tread PROPERTIES FIXTURES_REQUIRED film_bodies TIMEOUT 600)
     add_test(NAME world_made_tread COMMAND world_tread "${CMAKE_BINARY_DIR}/made-bodies/table.json" "${CMAKE_BINARY_DIR}/made-bodies")
     set_tests_properties(world_made_tread PROPERTIES FIXTURES_REQUIRED made_bodies TIMEOUT 600)
+    add_test(NAME world_made_skin COMMAND world_skin "${CMAKE_BINARY_DIR}/made-bodies/table.json" "${CMAKE_BINARY_DIR}/made-bodies")
+    set_tests_properties(world_made_skin PROPERTIES FIXTURES_REQUIRED made_bodies TIMEOUT 1200)
+    add_test(NAME world_made_film_skin COMMAND world_skin "${CMAKE_BINARY_DIR}/film-bodies/table.json" "${CMAKE_BINARY_DIR}/film-bodies")
+    set_tests_properties(world_made_film_skin PROPERTIES FIXTURES_REQUIRED film_bodies TIMEOUT 1200)
 endif()
 # The diver and the schools of fish (docs/sea.md).
 add_executable(world_sea examples/world/sea_check.cpp)
