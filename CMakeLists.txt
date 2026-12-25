@@ -427,6 +427,11 @@ foreach(mode IN ITEMS 0 1)
     target_link_libraries(planet_vistas PRIVATE Threads::Threads)
     add_test(NAME planet_vistas COMMAND planet_vistas "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
     set_tests_properties(planet_vistas PROPERTIES TIMEOUT 900)
+    add_executable(planet_courses tests/PlanetCourses.cpp $<TARGET_OBJECTS:planet_open>)
+    target_include_directories(planet_courses PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(planet_courses PRIVATE Threads::Threads)
+    add_test(NAME planet_courses COMMAND planet_courses "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
+    set_tests_properties(planet_courses PROPERTIES TIMEOUT 900)
     # A dawn that comes as a wall, and the ridges of the planet it burns (examples/planet/DawnFront.h, Razors.h, docs/alien-systems.md).
     add_executable(planet_dawn tests/PlanetDawn.cpp)
     target_include_directories(planet_dawn PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -501,7 +506,7 @@ foreach(mode IN ITEMS 0 1)
     # MSVC takes gigabytes for each of these: one at a time, and only what is marked inline goes into its caller.
     if(MSVC)
         set_property(GLOBAL APPEND PROPERTY JOB_POOLS genesis_heavy=1)
-        foreach(heavy planet_open planet_patches planet_vistas sea_volcanoes)
+        foreach(heavy planet_open planet_patches planet_vistas planet_courses sea_volcanoes)
             set_property(TARGET ${heavy} PROPERTY JOB_POOL_COMPILE genesis_heavy)
             target_compile_options(${heavy} PRIVATE /Ob1)
         endforeach()
@@ -801,6 +806,9 @@ set_tests_properties(site_course PROPERTIES SKIP_RETURN_CODE 77)
 add_executable(world_course examples/world/course_check.cpp)
 target_include_directories(world_course PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_course COMMAND world_course)
+# Puddles after a rain stay where they are when the eye moves (docs/weather.md).
+add_executable(world_puddles examples/world/puddles_check.cpp)
+add_test(NAME world_puddles COMMAND world_puddles)
 # How often it is drawn and with how many pixels.
 add_executable(world_tempo examples/world/tempo_check.cpp)
 add_test(NAME world_tempo COMMAND world_tempo)
@@ -896,6 +904,12 @@ add_test(NAME world_tread COMMAND world_tread "${CMAKE_SOURCE_DIR}/examples/worl
          "${CMAKE_SOURCE_DIR}/examples/world/bygone.json" "${CMAKE_SOURCE_DIR}/examples/world/bygone"
          "${CMAKE_SOURCE_DIR}/examples/world/animals/clinker.ink.glb.gz" 0.48 "${CMAKE_SOURCE_DIR}/examples/world/animals/clinker.slate.glb.gz" 0.48)
 # The skin of every animal in every clip and on hills: no holes, no limbs that leave the body, no tears (docs/world-viewer.md).
+# Mouths of animals: the lower jaw is parted when a model is loaded (examples/world/Jaw.h).
+add_executable(world_jaw examples/world/jaw_check.cpp "${AIVERSE_ROOT}/engine/render/Animation.cpp")
+target_include_directories(world_jaw PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}" "${AIVERSE_ROOT}/libraries/include")
+target_compile_options(world_jaw PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffunction-sections -fdata-sections>)
+target_link_options(world_jaw PRIVATE $<$<PLATFORM_ID:Linux>:-Wl,--gc-sections> $<$<PLATFORM_ID:Darwin>:-Wl,-dead_strip>)
+add_test(NAME world_jaw COMMAND world_jaw "${CMAKE_SOURCE_DIR}/examples/world/animals" "${CMAKE_SOURCE_DIR}/examples/world/bygone")
 find_package(Threads REQUIRED)
 add_executable(world_skin examples/world/skin_check.cpp "${AIVERSE_ROOT}/engine/render/Animation.cpp")
 target_include_directories(world_skin PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}" "${AIVERSE_ROOT}/libraries/include")
