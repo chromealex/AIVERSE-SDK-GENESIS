@@ -5,11 +5,13 @@
 #include "Air.h"
 #include "Layer.h"
 #include "LiftForm.h"
+#include "GrownHull.h"
 #include "HullForm.h"
 #include "VesselForm.h"
 #include "MineForm.h"
 #include "Matter.h"
 #include "Orbits.h"
+#include "RoadForm.h"
 #include "RocketForm.h"
 #include "Shade.h"
 #include "Volume.h"
@@ -28,6 +30,8 @@ struct SpaceportSpec {
     unsigned people=1; int craft=-1; double load=7;       // tonnes to a low orbit; craft: rocket::Craft, below zero: by the number of the people
     rocket::flight::World world; float soil[3]{.30f,.22f,.14f};
     std::optional<rocket::ascent::Means> means;       // the stuffs of its planet; without them: what its craft has
+    /// The way its people found by itself (src/Upways.h): hold: 0 the rocket's own push, 1 a tube on a slope, 3 wings; gives: what burns (1 powder, 2 spirit, 3 oil, 4 gas, 5 hydrogen); high, speed, tilt: where the rocket is let go, m over the mean ground, m/s; length: of the road; stuff: weigh::Stuff of it all.
+    struct Road { int hold=0, gives=3, stuff=-1; double high=0, speed=0, tilt=0, length=0; }; std::optional<Road> road;
     bool fire=false;                        // a rocket, also where its people have a better way (LiftForm.h)
     bool wet=true;                          // there is water to throw under the flame: the cloud at the pad is steam, else dust
 };
@@ -42,10 +46,18 @@ public:
     void instant(bool on) { instant_=on; }
 
     void set(int body, double radius, const SpaceportSpec& s) {
-        body_=body; radius_=radius; spec_=s; spec_.world.radius=radius; taste_=rocket::Taste::of(s.people,s.craft); launch_=rocket::flight::launch(spec_.world,s.load,taste_.low,taste_.high); up_=planet::direction(s.lat,s.lon);
-        const Vec east=planet::normalize(planet::cross({0,1,0},up_)), north=planet::cross(up_,east); const double a=s.turn*planet::kPi/180; x_=east*std::sin(a)+north*std::cos(a); y_=planet::cross(up_,x_); level_=NAN; stoodAt_=1e30; raised_=-1; made_=false; falls_.clear(); sunk_.clear(); probe_.clear(); settled_=-1; lift_=s.fire ? rocket::Lift{} : rocket::lift(taste_,spec_.world,s.load*1000,s.means ? *s.means : rocket::meansOf(taste_.craft));
-        if (other()) { form_={}; form_.length=lift_.length; form_.width=lift_.width; pad_={}; pad_.deck=lift_.deck; pad_.reach=lift_.reach; } else if (launch_.can()) { form_=rocket::build(taste_,launch_); pad_=rocket::pad(taste_,form_,spec_.world.pressure>100); fall(); }
+        body_=body; radius_=radius; spec_=s; spec_.world.radius=radius; taste_=rocket::Taste::of(s.people,s.craft); up_=planet::direction(s.lat,s.lon); wear_=taste_; hold_=0; rocket::flight::Start from; if (s.road) { using F=rocket::flight::Fuel; static constexpr F fuels[]{F::Powder,F::Spirit,F::Oil,F::Methane,F::Hydrogen}; taste_.low=taste_.high=fuels[std::clamp(s.road->gives,1,5)-1]; wear_=rocket::of(taste_,s.road->stuff); if (s.road->hold) from={s.road->high,s.road->speed,s.road->tilt}; hold_=s.road->hold; } launch_=rocket::flight::launch(spec_.world,s.load,taste_.low,taste_.high,from);
+        const Vec east=planet::normalize(planet::cross({0,1,0},up_)), north=planet::cross(up_,east); const double a=s.turn*planet::kPi/180; x_=east*std::sin(a)+north*std::cos(a); y_=planet::cross(up_,x_); level_=NAN; stoodAt_=1e30; raised_=-1; made_=false; falls_.clear(); sunk_.clear(); probe_.clear(); settled_=-1; lift_=s.fire || s.road ? rocket::Lift{} : rocket::lift(taste_,spec_.world,s.load*1000,s.means ? *s.means : rocket::meansOf(taste_.craft));
+        if (other()) { form_={}; form_.length=lift_.length; form_.width=lift_.width; pad_={}; pad_.deck=lift_.deck; pad_.reach=lift_.reach; } else if (launch_.can()) { form_=rocket::build(wear_,launch_,!hold_); if (hold_) thrown(); if (!hold_) pad_=rocket::pad(taste_,form_,spec_.world.pressure>100); fall(); }
     }
+    /// The rocket gets its first height and pace from something else, that stays behind or flies on.
+    bool helped() const { return hold_!=0; }
+    bool winged() const { return hold_==3; }
+    /// Seconds before the rocket is let go in which something moves already.
+    double lead() const { return winged() ? climb_.ends-climb_.starts+kDrop : helped() ? sledge_.seconds+2 : 0; }
+    const rocket::carrier::Design& carrier() const { return carrier_; }
+    /// What of x is taken by the road, m.
+    std::array<double,2> strip() const { return winged() ? std::array<double,2>{-carrier_.roll-70,650.} : helped() ? std::array<double,2>{-spec_.road->length/2-60,spec_.road->length/2+30} : std::array<double,2>{0,0}; }
     /// What flies besides. into(body, jd, v): a direction or a way of space in the turning axes of a body; pole: of its planet, axes of space.
     void fleet(const orbits::Reach& r, orbits::Sky sky, std::function<Vec(int,double,Vec)> into, Vec pole, int planets=0) {
         reach_=r; sky_=std::move(sky); into_=std::move(into); ships_.clear(); round_.clear(); const double mu=sky_.mu(body_), low=sky_.low(body_); round_=orbits::satellites(spec_.people,r.satellites,mu,low,spec_.world.day,pole); home_=orbits::circle(mu,low*1.02,pole,std::fabs(spec_.lat)*planet::kPi/180+.12,1.1*spec_.people,2.3);
@@ -54,11 +66,17 @@ public:
     /// The ships of its people by the steps of its history, and where some of them lie together: `at` is the middle, axes of the body.
     void yard(std::vector<rocket::fleet::Vessel> v) { yard_=std::move(v); stale_=aged_=true; }
     /// Ships that the model has worked out (src/Shipwright.h), berths after those of the yard; the first of them is the one that goes to other planets.
-    void built(std::vector<rocket::wright::Ship> v, double tall) { built_=std::move(v); tall_=tall; stale_=aged_=true; }
+    void built(std::vector<rocket::Hull> v, double tall) { built_=std::move(v); tall_=tall; stale_=aged_=true; }
     /// What they have at a small body (MineForm.h). One that was brought goes round their planet, forty of its radii out or under `room`, clear of the nearest moon; one that was not stays near on its own year round the star, `days` long.
     void mine(const rocket::Mine& q, double days, Vec pole, double room=1e30) { mine_=q; aged_=true; if (!q.can || body_<0) return; const double r=q.far ? 1.2e9 : std::min(radius_*40,room), n=2*planet::kPi/(std::max(days,1.)*86400); lode_=orbits::circle(q.far ? n*n*r*r*r : sky_.mu(body_),r,pole,.35,1.7*spec_.people,.8*spec_.people+1); }
     bool mines() const { return mine_.can; }
     double gathered() const { return rocket::gathered(taste_,mine_); }
+    /// A ship that is being put together beside the station: so many flights bring all of it, one starts every so many days, at `first` three of five parts of them had come.
+    void raise(int flights, double every, double first) { flights_=built_.empty() ? 0 : flights; every_=std::max(every,.01); began_=first; aged_=true; }
+    bool raising() const { return flights_>0; }
+    int flights() const { return flights_; }
+    /// How many had come at a date. A ship that is whole leaves, and the next is begun.
+    int come(double jd) const { if (flights_<=0) return 0; const double n=std::floor((jd-began_)/every_)+std::floor(flights_*.6); return int(n-std::floor(n/(flights_+1))*(flights_+1)); }
     struct Berth { int hull=0; Vec at, nose, side; }; void berths(std::vector<Berth> b) { berths_=std::move(b); }
     /// Does its people go up without fire, and how?
     bool other() const { return lift_.go.can; }
@@ -73,25 +91,29 @@ public:
     static constexpr double kShip=74;      // m, length of a ship
     /// A thing in orbit at a date: the body it is told from, its place and the way it flies in the axes of that body, half its size.
     struct Seen { int body=-1; Vec at, nose; double size=1; orbits::Voyage::Where where; };
-    Seen seen(int kind, int i, double jd) const {      // 0 a satellite, 1 the station, 2 a ship, 3 the rock they take metal from
-        Seen o; if (!into_) return o; if (kind==3) { if (!mine_.can) return o; const double t=jd-2451545; o.body=body_; o.at=into_(body_,jd,lode_.at(t)); o.nose=into_(body_,jd,lode_.way(t)); o.size=mine_.wide*1.1; return o; }
+    Seen seen(int kind, int i, double jd) const {      // 0 a satellite, 1 the station, 2 a ship, 3 the rock they take metal from, 4 the ship that is put together
+        Seen o; if (!into_) return o; if (kind==4) { if (!raising() || !reach_.station) return o; o=seen(1,0,jd); const auto& h=built_[built_.size()>1]; o.at=o.at-o.nose*(wide_+rocket::span(h)*3+60); o.size=rocket::span(h); if (come(jd)<flights_*.88) { double core=4; for (const auto& b:h.bodies) core=std::max(core,std::sqrt(b.at.x*b.at.x+b.at.y*b.at.y+b.at.z*b.at.z)+b.r+b.half); o.size=std::min(o.size,core); } return o; } if (kind==3) { if (!mine_.can) return o; const double t=jd-2451545; o.body=body_; o.at=into_(body_,jd,lode_.at(t)); o.nose=into_(body_,jd,lode_.way(t)); o.size=mine_.wide*1.1; return o; }
         if (kind==2) { if (i>=ships()) return o; o.where=ships_[std::size_t(i)].when(sky_,jd); o.body=o.where.about; o.at=into_(o.body,jd,o.where.at); o.nose=into_(o.body,jd,o.where.nose); o.size=kShip/2; return o; }
         if (kind==1 ? !reach_.station : i>=int(round_.size())) return o; const auto& c=kind==1 ? home_ : round_[std::size_t(i)]; const double t=jd-2451545; o.body=body_; o.at=into_(body_,jd,c.at(t)); o.nose=into_(body_,jd,c.way(t)); o.size=kind==1 ? wide_ : 6; return o; }
 
     /// How far out a ship reaches, m: one of the model has skins much wider than its hull, and they face the star.
-    double wide(int i) const { return i>=0 && i<ships() && ships_[std::size_t(i)].planet && !built_.empty() ? rocket::span(built_[0]) : kShip/2; }
+    double wide(int i) const { if (i<0 || i>=ships()) return kShip/2; const std::size_t k=ships_[std::size_t(i)].planet ? 0 : 1; return k<built_.size() ? rocket::span(built_[k]) : kShip/2; }
     /// The part of the rocket that still flies: its middle and half its length.
-    Seen rocket(double t) const { const auto p=pose(t); if (other()) { Seen o; o.body=body_; o.nose=p.nose; o.at=p.at; o.size=form_.length/2; if (lift_.go.way==rocket::ascent::Way::Beam && p.now.stage==0) { const auto b=blown(t); o.at=o.at+up_*(b[1]*.5); o.size=std::max(o.size,b[1]*.75); } return o; } const double foot=form_.stages.empty() ? 0 : form_.stages[std::size_t(std::clamp(p.now.stage,0,int(form_.stages.size())-1))].foot; Seen o; o.body=body_; o.nose=p.nose; o.size=std::max((form_.length-foot)/2,4.); o.at=p.at+p.nose*((form_.length+foot)/2); return o; }
+    Seen rocket(double t) const { const auto p=pose(t); if (winged() && t<0) { const auto c=carried(t); const double k=std::clamp(t/kDrop+1,0.,1.); Seen o; o.body=body_; o.nose=c.nose; o.at=c.at*(1-k)+(p.at+p.nose*(form_.length/2))*k; o.size=std::max(carrier_.length,carrier_.span)*.5*(1-k)+form_.length/2*k; return o; } if (other()) { Seen o; o.body=body_; o.nose=p.nose; o.at=p.at; o.size=form_.length/2; if (lift_.go.way==rocket::ascent::Way::Beam && p.now.stage==0) { const auto b=blown(t); o.at=o.at+up_*(b[1]*.5); o.size=std::max(o.size,b[1]*.75); } return o; } const double foot=form_.stages.empty() ? 0 : form_.stages[std::size_t(std::clamp(p.now.stage,0,int(form_.stages.size())-1))].foot; Seen o; o.body=body_; o.nose=p.nose; o.size=std::max((form_.length-foot)/2,4.); o.at=p.at+p.nose*((form_.length+foot)/2); return o; }
     /// A place on the ground to watch a launch from: aside, on a rise if there is one, with nothing between it and the pad.
     Vec stand() {
         const auto on=[&](double x, double y, double up) { const Vec d=planet::normalize(place(x,y,0)); const double h=height_(body_,d); return d*(radius_+(std::isfinite(h) ? h : stands() ? level_ : 0)+up); };
         // How far under the line of sight the ground keeps, m; below zero: something hides the foot of the rocket.
-        const auto open=[&](Vec e) { const Vec to=place(0,0,pad_.deck); double o=1e9; for (int k=1;k<14;++k) { const Vec m=e+(to-e)*(k/15.), d=planet::normalize(m); const double h=height_(body_,d); if (std::isfinite(h)) o=std::min(o,planet::length(m)-radius_-h); } return o; };
-        if (stands() && !(std::fabs(stoodAt_-level_)<5)) { stoodAt_=level_; double best=-1e9; for (double near:{2.6,3.4,4.4}) for (int i=-5;i<=5;++i) for (int g:{-1,1}) { const double a=g*(planet::kPi/2+i*.14), far=form_.length*near+pad_.reach*.45, x=far*std::cos(a), y=far*std::sin(a); const Vec e=on(x,y,2.2); const double s=std::min(open(e),1.)*3+std::min(planet::length(e)-planet::length(place(0,0,0)),14.)*.7-std::fabs(i)*.4-(near-2.6)*2; if (s>best) { best=s; watch_[0]=x; watch_[1]=y; } } }
+        const auto sees=[&](Vec e, Vec to) { double o=1e9; for (int k=1;k<14;++k) { const Vec m=e+(to-e)*(k/15.), d=planet::normalize(m); const double h=height_(body_,d); if (std::isfinite(h)) o=std::min(o,planet::length(m)-radius_-h); } return o; };
+        // What is pushed up a mountain comes from far below and leaves over the top: all of that way has to be seen.
+        const bool pushed=helped() && !winged(); const auto open=[&](Vec e) { if (!pushed) return sees(e,place(0,0,pad_.deck)); double o=1e9; for (double t:{-3.,-1.5,0.,3.,7.}) o=std::min(o,sees(e,pose(t).at)); return o; };
+        if (stands() && !(std::fabs(stoodAt_-level_)<5)) { stoodAt_=level_; double best=-1e9; if (pushed) { for (double x:{-20.,30.,90.,160.}) for (double y:{-60.,-85.,-120.,-170.,-230.}) { const Vec e=on(x,y,6); const double s=std::clamp(open(e),-40.,2.)+y*.012-std::fabs(x-60)*.004; if (s>best) { best=s; watch_[0]=x; watch_[1]=y; } } } else for (double near:{2.6,3.4,4.4}) for (int i=-5;i<=5;++i) for (int g:{-1,1}) { const double a=g*(planet::kPi/2+i*.14), far=form_.length*near+pad_.reach*.45, x=far*std::cos(a), y=far*std::sin(a); const Vec e=on(x,y,2.2); const double s=std::min(open(e),1.)*3+std::min(planet::length(e)-planet::length(place(0,0,0)),14.)*.7-std::fabs(i)*.4-(near-2.6)*2; if (s>best) { best=s; watch_[0]=x; watch_[1]=y; } } }
         double up=2.2; for (;up<24 && open(on(watch_[0],watch_[1],up))<.5;up+=2) {} raised_=raised_<0 ? up : raised_+(up-raised_)*.04; return on(watch_[0],watch_[1],raised_);
     }
+    /// Has what flies gone behind the ground for who stands there? Then he can only follow it.
+    bool hidden(Vec from, Vec at) const { if (!helped() || t_<(winged() ? 90-lead() : 1.)) return false; for (int k=1;k<20;++k) { const Vec m=from+(at-from)*(k/20.), d=planet::normalize(m); const double h=height_(body_,d); if (std::isfinite(h) && planet::length(m)-radius_-h<-4) return true; } return false; }
     /// Is something of it on its way now, or its smoke still there?
-    bool busy() const { return t_>-20 && t_<lasts()+120; }
+    bool busy() const { return t_>-20-lead() && t_<lasts()+120; }
 
     int body() const { return body_; }
     const SpaceportSpec& spec() const { return spec_; }
@@ -112,7 +134,7 @@ public:
     /// Where the rocket is at a time and how it stands: its nose, and the side that was towards the lean on the pad.
     struct Pose { Vec at, nose, side; rocket::flight::Moment now; };
     Pose pose(double t) const {
-        if (other()) return risen(t);
+        if (other()) return risen(t); if (helped()) return let(t);
         const auto m=launch_.at(t); const double c=std::cos(m.along), s=std::sin(m.along); const Vec d=up_*c+x_*s, e=x_*c-up_*s; Pose p; p.now=m; p.nose=d*std::sin(m.tilt)+e*std::cos(m.tilt); p.side=e*std::sin(m.tilt)-d*std::cos(m.tilt);
         const double base=radius_+(stands() ? level_ : 0)+pad_.deck; p.at=d*(base+m.high); return p; }
 
@@ -130,6 +152,12 @@ public:
         { const std::string q=std::string(kPlaceGlsl)+airGlsl(0)+kLineBlock+kLineVertex, w=std::string(kLineBlock)+kLineFragment; gfx::ShaderDesc e; e.glslVertex=q.c_str(); e.glslFragment=w.c_str(); e.uniformSlots=3; e.textureSlots=3; e.label="spaceport, strands"; line_=dev.createShader(e); if (!line_.valid()) return broken(dev,"spaceport, strands"); gfx::PipelineDesc o; o.shader=line_; o.indexType=gfx::IndexType::None; o.cull=gfx::CullMode::None; o.blend=gfx::BlendMode::Premultiplied; o.depthWrite=false; o.label="spaceport, strands"; linePipe_=dev.createPipeline(o); if (!linePipe_.valid()) return broken(dev,"spaceport, strands"); }
         return true;
     }
+    /// Where the craft with wings is and how it stands: its nose, and what is under it.
+    struct Stand { Vec at, nose, side; }; static constexpr double kDrop=3;
+    Stand carried(double t) const {
+        const auto& c=carrier_; const double s=t+kDrop, floor=radius_+(stands() ? level_ : 0)+bed(0)+.36+c.legs, goal=releaseHigh(); auto p=climb_.at(std::min(s,0.)+climb_.ends); double left=0, turn=0, roll=0, along=p.along; if (s>0) { const double g=spec_.world.gravity, R=p.speed*p.speed/(g*.42), q=std::max(s-1.5,0.), w=p.speed/R; turn=w*(q-6*(1-std::exp(-q/6))); along+=p.speed*std::min(s,1.5)+R*std::sin(turn); left=R*(1-std::cos(turn)); roll=-.40*(1-std::exp(-q/5)); }
+        const double a=along/radius_, C=std::cos(a), S=std::sin(a), up=std::clamp(p.high/std::max(spec_.road->high,1.),0.,1.); const Vec d=up_*C+x_*S, e0=x_*C-up_*S, e=e0*std::cos(turn)+y_*std::sin(turn), y=y_*std::cos(turn)-e0*std::sin(turn); const double tilt=p.tilt+std::atan(slopeOf(p.along))*(p.high<=0); Stand o; o.nose=d*std::sin(tilt)+e*std::cos(tilt); const Vec down=e*std::sin(tilt)-d*std::cos(tilt); o.side=down*std::cos(roll)+y*std::sin(roll);
+        o.at=p.high<=0 ? place(p.along,0,bed(p.along)+.36+c.legs) : d*(floor+(goal-floor)*up)+y_*left; return o; }
     /// The rocket and its pad: off, only what is in orbit is there.
     void flies(bool on) { flies_=on; }
     /// The pictures of its stuffs (Matter.h), by name.
@@ -139,14 +167,14 @@ public:
     void prepare(gfx::Device& dev, const Frame& f) override {
         flock(dev,f); lines_.clear(); if (f.body!=body_) return; shown_=false; smoky_=false; if (!can() || !flies_) return; if (!made_) make(dev);
         const double off=planet::length(f.eye-place(0,0,0)); if (off<150000) { const double h=ground(); if (std::isfinite(h) && !(std::fabs(h-level_)<.01)) { level_=h; moved_=true; } } if (!stands()) { if (off<60000) return; level_=0; }
-        now_=pose(t_); if (other()) { if (off<20000) settle(dev,f); trace(f); if (std::min(off,planet::length(f.eye-now_.at))<kSeen) { shown_=true; present(f); } return; } if (std::min(off,planet::length(f.eye-now_.at))>kSeen) return; shown_=true; stage(f); burn(f); smoke(dev,f);
+        if (helped() && off<20000) { lay(); settle(dev,f); } now_=pose(t_); if (other()) { if (off<20000) settle(dev,f); trace(f); if (std::min(off,planet::length(f.eye-now_.at))<kSeen) { shown_=true; present(f); } return; } if (std::min(off,planet::length(f.eye-now_.at))>kSeen) return; shown_=true; stage(f); burn(f); smoke(dev,f);
     }
     void casts(const Frame& f, Casts& out) override {
         if (f.body!=body_ || !shown_) return; const Vec p=place(0,0,0); if (moved_) { log_.again(1); moved_=false; } const double r=pad_.reach+form_.length; if (planet::length(p-f.eye)<r+8000 && log_.tell(1,f.eye,300)) out.changed.push_back({p,r});
-        const bool on=t_<kArms-20; if (on!=stood_) { stood_=on; out.changed.push_back({now_.at+up_*(form_.length*.5),form_.length*.7+20}); } if (!on && planet::length(now_.at-f.eye)<12000) out.moving.push_back({now_.at+now_.nose*(form_.length*.5),form_.length*.7+20}); log_.sweep();
+        const bool on=parked(); if (on!=stood_) { stood_=on; out.changed.push_back({now_.at+up_*(form_.length*.5),form_.length*.7+20}); } if (!on && planet::length(now_.at-f.eye)<12000) out.moving.push_back({now_.at+now_.nose*(form_.length*.5),form_.length*.7+20}); if (winged() && t_<300) { const auto c=carried(t_); if (planet::length(c.at-f.eye)<12000) out.moving.push_back({c.at,carrier_.span*.6+carrier_.length*.6}); } log_.sweep();
     }
     void shadow(gfx::Device& dev, const Frame& f) override {
-        if (f.body!=body_ || !shown_) return; dev.setPipeline(castPipe_); const bool still=t_<kArms-20;
+        if (f.body!=body_ || !shown_) return; dev.setPipeline(castPipe_); const bool still=parked();
         for (const auto& i:list_) { if (!((i.stands || still) ? f.column.still() : f.column.moves())) continue; const double r=i.size(); const Vec c=mid(i); if (planet::length(c-f.eye)>12000+r || r<f.column.texel || !f.column.meets(c-f.eye,r)) continue; put(dev,f,i,f.sunClip); }
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
@@ -162,7 +190,7 @@ public:
         if (planet::length(f.eye-place(0,0,40))<planet::length(f.eye-fireAt_)) { flame(); smoke(); } else { smoke(); flame(); }
     }
     double nearest(int body, Vec eye, double) override { double best=1e300; if (const auto q=flocks_.find(body); q!=flocks_.end()) for (const auto& i:q->second.items) best=std::min(best,std::max(planet::length(mid(i)-eye)-i.size(),2.)); if (body!=body_ || !shown_) return best; for (const auto& i:list_) best=std::min(best,std::max(planet::length(mid(i)-eye)-i.size(),2.)); return best; }
-    double ready() const override { return !shown_ || other() || smoky_ || t_<kIgnite ? 1 : .9*noise_.share(); }
+    double ready() const override { return !shown_ || other() || smoky_ || t_<(helped() ? 0 : kIgnite) ? 1 : .9*noise_.share(); }
     void rest(gfx::Device& dev, int body) override { if (body==body_) { if (made_) release(dev); for (auto& m:craft_) free(dev,m); for (auto& m:hulls_) free(dev,m); stale_=true; flocks_.clear(); } }
     void shutdown(gfx::Device& dev) override { release(dev); for (auto& m:craft_) free(dev,m); for (auto& m:hulls_) free(dev,m); stale_=true; flocks_.clear(); drop(dev); matter_.shutdown(dev); laid_=false; }
     std::size_t triangles() const { std::size_t n=0; for (const auto& i:list_) n+=i.form->count/3; return n; }
@@ -182,6 +210,35 @@ private:
     struct Burning { Fire fire; Vec at, nose; }; static constexpr int kDots=240;
     struct Flock { std::vector<Item> items; std::vector<float4> dots; std::vector<Burning> fires; };
 
+    bool parked() const { return helped() ? t_<-lead()-1 : t_<kArms-20; }
+    /// What throws the rocket, worked out for the rocket as it is drawn.
+    void thrown() {
+        const auto& r=*spec_.road; const auto& w=spec_.world; const double H=rocket::flight::airScale(w), dense=w.pressure*w.molar/(8.314*w.temperature); const auto& m=rocket::weigh::kMatter[std::size_t(std::clamp(r.stuff,0,rocket::weigh::kStuffs-1))]; pad_={}; bed_={}; lift_={};
+        if (winged()) { const rocket::carrier::Air a{w.gravity,dense,w.pressure,H}; carrier_=rocket::carrier::design(a,{m.strong,m.dense},{launch_.mass,form_.length,form_.width},r.high,r.speed); if (!carrier_.can) { hold_=0; return; } climb_=rocket::carrier::climb(carrier_,r.high,r.speed,r.tilt); pad_.reach=62; pad_.deck=1+carrier_.legs; }
+        else { sledge_=rocket::carrier::sledge(w.gravity,r.tilt,launch_.mass,r.speed,r.length); pad_.reach=80; pad_.deck=rocket::kTubes+rocket::rides(sledge_,form_.width); } }
+    /// The road lies on a smooth line over the real ground: m over the ground at its zero.
+    double bed(double x) const { return bed_[0]+bed_[1]*x+bed_[2]*x*x; }
+    double slopeOf(double x) const { return bed_[1]+2*bed_[2]*x; }
+    double releaseHigh() const { return radius_+spec_.road->high+4.5*spec_.world.gravity+rocket::hangs(carrier_,form_.width)+std::sin(spec_.road->tilt)*form_.length/2; }
+    /// Turned round the planet from the pad to where the rocket is let go.
+    double ahead() const { return winged() ? (climb_.along+climb_.at(climb_.ends).speed*kDrop-form_.length/2)/radius_ : 0; }
+    /// Metres from the middle of the planet at which a height of the flight that was counted is drawn.
+    double drawn(double high) const { return winged() ? radius_+high : helped() ? radius_+(stands() ? level_ : 0)+bed(0)+pad_.deck+high-spec_.road->high : radius_+(stands() ? level_ : 0)+pad_.deck+high; }
+    /// The rocket that is carried or pushed, and after it is let go.
+    Pose let(double t) const {
+        const auto& r=*spec_.road; Pose p; const auto way=[&](double angle, double tilt, double at) { const double c=std::cos(angle), s=std::sin(angle); const Vec d=up_*c+x_*s, e=x_*c-up_*s; p.nose=d*std::sin(tilt)+e*std::cos(tilt); p.side=e*std::sin(tilt)-d*std::cos(tilt); p.at=d*at; };
+        const double t0=winged() ? r.tilt : std::atan(slopeOf(0)); if (t>=0) { const auto m=launch_.at(t); p.now=m; const double k=std::clamp(t/(winged() ? 7 : 4),0.,1.), q=k*k*(3-2*k); p.now.tilt=t0+(m.tilt-t0)*q; way(ahead()+m.along,p.now.tilt,drawn(m.high)); return p; }
+        p.now=launch_.at(0); p.now.push=0; p.now.t=t; p.now.stage=0; const double g=spec_.world.gravity; double high=r.high;
+        if (!winged()) { const double a=sledge_.pull, s=std::max(t+sledge_.seconds,0.), x=std::max(-r.length/2+.5*a*s*s,-r.length/2); p.now.speed=a*s; const double tilt=std::atan(slopeOf(x)); p.now.tilt=tilt; p.nose=up_*std::sin(tilt)+x_*std::cos(tilt); p.side=x_*std::sin(tilt)-up_*std::cos(tilt); p.at=place(x,0,bed(x))-p.side*pad_.deck; high+=x*std::sin(tilt); }
+        else if (t>-kDrop) { high+=.5*g*(kDrop*kDrop-(t+kDrop)*(t+kDrop)); const double v=climb_.at(climb_.ends).speed; way(ahead()+v*t/radius_,r.tilt,radius_+high); p.now.speed=v; }
+        else { const auto c=carried(t); p.nose=c.nose; p.side=c.side; p.at=c.at+c.side*rocket::hangs(carrier_,form_.width)-c.nose*(form_.length/2); const auto q=climb_.at(t+kDrop+climb_.ends); p.now.speed=q.speed; p.now.tilt=q.tilt; high=planet::length(p.at)-radius_; }
+        p.now.high=high; p.now.ambient=spec_.world.pressure*std::exp(-std::max(high,0.)/rocket::flight::airScale(spec_.world)); return p; }
+    /// Lays the bed anew when finer ground is known: the best smooth line, lifted until no ground stands over it.
+    void lay() {
+        if (!stands() || asks_++%20) return; const auto q=strip(); constexpr int n=41; double x[n], h[n]; int m=0; const double side=winged() ? carrier_.span*.6 : 3; for (int i=0;i<n;++i) { const double at=q[0]+(q[1]-q[0])*i/(n-1); double most=-1e9, sum=0; int k=0; for (double y:{-side,0.,side}) { const double g=height_(body_,planet::normalize(place(at,y,0)))-level_; if (std::isfinite(g)) { most=std::max(most,g); sum+=g; ++k; } } if (k==3) { x[m]=at; h[m++]=most; } } if (m<n*2/3) return;
+        const double S=std::max(std::fabs(q[0]),std::fabs(q[1])); double a[3][4]{}; for (int i=0;i<m;++i) { const double u=x[i]/S, v[3]{1,u,u*u}; for (int j=0;j<3;++j) { for (int k=0;k<3;++k) a[j][k]+=v[j]*v[k]; a[j][3]+=v[j]*h[i]; } } for (int j=0;j<3;++j) { const double d=a[j][j]; if (std::fabs(d)<1e-9) return; for (int k=j;k<4;++k) a[j][k]/=d; for (int i=0;i<3;++i) if (i!=j) { const double e=a[i][j]; for (int k=j;k<4;++k) a[i][k]-=e*a[j][k]; } }
+        std::array<double,3> b{a[0][3],a[1][3]/S,std::clamp(a[2][3]/(S*S),-2.4e-5,2.4e-5)}; if (b[2]!=a[2][3]/(S*S)) { double sx=0, sy=0, sxx=0, sxy=0; for (int i=0;i<m;++i) { const double y=h[i]-b[2]*x[i]*x[i]; sx+=x[i]; sy+=y; sxx+=x[i]*x[i]; sxy+=x[i]*y; } b[1]=(m*sxy-sx*sy)/(m*sxx-sx*sx); b[0]=(sy-b[1]*sx)/m; }
+        double over=0; for (int i=0;i<m;++i) over=std::max(over,h[i]-(b[0]+b[1]*x[i]+b[2]*x[i]*x[i])); b[0]+=winged() ? std::min(over,4.) : over; double off=0; for (double u:{q[0],0.,q[1]}) off=std::max(off,std::fabs(b[0]+b[1]*u+b[2]*u*u-bed(u))); if (off>.12) { bed_=b; relaid_=true; } }
     /// Where a craft is that goes up without fire.
     Pose risen(double t) const {
         const auto m=lift_.go.at(std::max(t,0.)); Pose p; p.now={}; p.now.t=t; p.now.high=m.high; p.now.along=m.along; p.now.speed=m.speed; p.now.tilt=m.tilt; p.now.push=m.push; p.now.stage=m.part; p.now.ambient=spec_.world.pressure*std::exp(-m.high/(.85*rocket::flight::airScale(spec_.world)));
@@ -195,11 +252,11 @@ private:
     }
     /// What stands on the ground is set on it: anew when finer ground has come.
     void settle(gfx::Device& dev, const Frame& f) {
-        auto& m=lift_.base; eye_=f.eye; if (lift_.roots.empty() || !stirred()) return; if (sunk_.size()!=lift_.roots.size()) { sunk_.assign(lift_.roots.size(),0); laidLow_.clear(); for (const auto& d:lift_.drapes) laidLow_.resize(laidLow_.size()+d.to-d.from,0.f); upright_.clear(); for (const auto& p:m.points) upright_.push_back(p.z); }
-        std::vector<double> now=sunk_; double most=0; for (std::size_t i=0;i<now.size();++i) { const auto& q=lift_.roots[i]; const double h=height_(body_,planet::normalize(place(q.x,q.y,0))); if (std::isfinite(h)) now[i]=std::clamp(h-level_,-60.,60.); most=std::max(most,std::fabs(now[i]-sunk_[i])); }
-        std::vector<float> low=laidLow_; std::size_t at=0; for (const auto& d:lift_.drapes) for (auto k=d.from;k<d.to;++k,++at) { const double h=height_(body_,planet::normalize(place(m.points[k].x,m.points[k].y,0))); if (std::isfinite(h)) low[at]=float(std::clamp(h-level_,-80.,80.)); most=std::max(most,double(std::fabs(low[at]-laidLow_[at]))); }
-        if (most<.02) return; sunk_=std::move(now); laidLow_=std::move(low); at=0; for (const auto& d:lift_.drapes) for (auto k=d.from;k<d.to;++k,++at) m.points[k].z=float(upright_[k])+laidLow_[at];
-        for (std::size_t i=0;i<sunk_.size();++i) { const auto& q=lift_.roots[i]; for (auto k=q.from;k<q.to;++k) { const double z=upright_[k], hold=q.tall>0 ? std::clamp(1-z/q.tall,0.,1.) : 1; m.points[k].z=float(z+sunk_[i]*hold); } }
+        auto& m=lift_.base; eye_=f.eye; if (lift_.roots.empty() || (!stirred() && !relaid_)) return; const auto bedAt=[&](double x) { return hold_ ? bed(x) : 0.; }; const bool all=relaid_; relaid_=false; if (sunk_.size()!=lift_.roots.size()) { sunk_.assign(lift_.roots.size(),0); laidLow_.clear(); for (const auto& d:lift_.drapes) laidLow_.resize(laidLow_.size()+d.to-d.from,0.f); upright_.clear(); for (const auto& p:m.points) upright_.push_back(p.z); }
+        std::vector<double> now=sunk_; double most=0; for (std::size_t i=0;i<now.size();++i) { const auto& q=lift_.roots[i]; const double h=height_(body_,planet::normalize(place(q.x,q.y,0))); if (std::isfinite(h)) now[i]=std::clamp(h-level_-bedAt(q.x),-90.,60.); most=std::max(most,std::fabs(now[i]-sunk_[i])); }
+        std::vector<float> low=laidLow_; std::size_t at=0; for (const auto& d:lift_.drapes) for (auto k=d.from;k<d.to;++k,++at) { const double h=height_(body_,planet::normalize(place(m.points[k].x,m.points[k].y,0))); if (std::isfinite(h)) low[at]=float(std::clamp(h-level_-bedAt(m.points[k].x),-90.,80.)); most=std::max(most,double(std::fabs(low[at]-laidLow_[at]))); }
+        if (most<.02 && !all) return; if (hold_) for (std::size_t k=0;k<m.points.size();++k) m.points[k].z=float(upright_[k]+bed(m.points[k].x)); sunk_=std::move(now); laidLow_=std::move(low); at=0; for (const auto& d:lift_.drapes) for (auto k=d.from;k<d.to;++k,++at) m.points[k].z=float(upright_[k]+bedAt(m.points[k].x))+laidLow_[at];
+        for (std::size_t i=0;i<sunk_.size();++i) { const auto& q=lift_.roots[i]; for (auto k=q.from;k<q.to;++k) { const double z=upright_[k], hold=q.tall>0 ? std::clamp(1-z/q.tall,0.,1.) : 1; m.points[k].z=float(z+sunk_[i]*hold+bedAt(m.points[k].x)); } }
         const auto p=m.packed(); if (base_.points.valid()) dev.destroyBuffer(base_.points); gfx::BufferDesc b; b.type=gfx::BufferType::Vertex; b.size=p.size()*sizeof(hamlet::Point); b.data=p.data(); b.label="spaceport"; base_.points=dev.createBuffer(b); moved_=true;
     }
     void present(const Frame& f) {
@@ -237,29 +294,33 @@ private:
     /// Half of a nose, what lies on the side g of its middle.
     static hamlet::Mesh half(const hamlet::Mesh& m, int g) { hamlet::Mesh o=m; o.settle(); o.index.clear(); for (std::size_t i=0;i+2<m.index.size();i+=3) { double x=0; for (int k=0;k<3;++k) x+=m.points[m.index[i+std::size_t(k)]].x; if (x*g>0) for (int k=0;k<3;++k) o.index.push_back(m.index[i+std::size_t(k)]); } return o; }
     void make(gfx::Device& dev) {
-        made_=true; bytes_=0; stages_.clear(); if (other()) { base_=load(dev,lift_.base); load_=load(dev,lift_.craft); if (!lift_.bladder.index.empty()) arm_=load(dev,lift_.bladder); return; } for (auto& s:form_.stages) stages_.push_back(load(dev,s.mesh)); for (int g:{0,1}) { auto h=half(form_.top.mesh,g ? 1 : -1); nose_[g]=load(dev,h); } base_=load(dev,pad_.mesh); arm_=load(dev,pad_.arm); auto sat=rocket::satellite(taste_,spec_.load<1 ? 0 : 1,std::min(form_.width*.8,3.5)); load_=load(dev,sat);
+        made_=true; bytes_=0; stages_.clear(); if (other()) { base_=load(dev,lift_.base); load_=load(dev,lift_.craft); if (!lift_.bladder.index.empty()) arm_=load(dev,lift_.bladder); return; } for (auto& s:form_.stages) stages_.push_back(load(dev,s.mesh)); for (int g:{0,1}) { auto h=half(form_.top.mesh,g ? 1 : -1); nose_[g]=load(dev,h); } if (hold_) { lift_.base={}; lift_.roots.clear(); lift_.drapes.clear(); sunk_.clear(); if (winged()) rocket::field(lift_,taste_,wear_,carrier_,strip()[0],strip()[1]); else rocket::tubes(lift_,taste_,wear_,sledge_,spec_.road->length,form_.width,form_.length); base_=load(dev,lift_.base); auto m=winged() ? rocket::carried(wear_,carrier_,form_.width,form_.length) : rocket::sledge(taste_,sledge_,form_.width,form_.length); arm_=load(dev,m); if (winged()) for (int g:{0,1}) { auto l=rocket::legs(wear_,carrier_,form_.width,g); legs_[g]=load(dev,l); } relaid_=true; } else { base_=load(dev,pad_.mesh); arm_=load(dev,pad_.arm); } auto sat=rocket::satellite(taste_,spec_.load<1 ? 0 : 1,std::min(form_.width*.8,3.5)); load_=load(dev,sat);
     }
     static void free(gfx::Device& dev, Made& m) { for (auto* b:{&m.points,&m.index}) if (b->valid()) dev.destroyBuffer(*b); m=Made{}; }
-    void release(gfx::Device& dev) { const auto go=[&](Made& m) { free(dev,m); }; for (auto& s:stages_) go(s); stages_.clear(); for (auto* m:{&nose_[0],&nose_[1],&base_,&arm_,&load_}) go(*m); list_.clear(); made_=false; bytes_=0; }
+    void release(gfx::Device& dev) { const auto go=[&](Made& m) { free(dev,m); }; for (auto& s:stages_) go(s); stages_.clear(); for (auto* m:{&nose_[0],&nose_[1],&legs_[0],&legs_[1],&base_,&arm_,&load_}) go(*m); list_.clear(); made_=false; bytes_=0; }
     void drop(gfx::Device& dev) { for (auto* p:{&pipe_,&castPipe_,&dotPipe_,&linePipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* s:{&shader_,&cast_,&dot_,&line_}) { if (s->valid()) dev.destroyShader(*s); *s={}; } noise_.shutdown(dev); march_.shutdown(dev); place_.shutdown(dev); flame_.shutdown(dev); }
 
     /// The satellites, the station and the ships that are told from this body.
     void flock(gfx::Device& dev, const Frame& f) {
         flocks_.erase(f.body); if (!into_ || body_<0) return; Flock o; const double jd=f.julianDay, R=f.radius; const Vec sun=planet::normalize(f.toBodyAxis(f.sun)); const double pixel=2*std::tan(f.camera.fovY*.5)/f.height;
-        if (aged_) { for (auto& m:craft_) free(dev,m); aged_=false; } enum { kBall, kLong, kDish, kWheel, kNear, kFar, kWing, kMine }; const auto made=[&](int k) { return k==kFar && !built_.empty(); }; const auto along_=[&](int k) { return made(k) ? rocket::span(built_[0])*2 : yard_.empty() ? kShip : yard_[k==kFar ? 3 : 2].length; }; const auto form=[&](int k) -> const Made& { auto& m=craft_[std::size_t(k)]; if (!m.points.valid()) { auto mesh=k<=kDish ? rocket::satellite(taste_,k,k ? 2.6 : 1.) : k==kWheel ? rocket::station(taste_,wide_) : k==kMine ? rocket::mined(taste_,mine_,tall_) : k==kWing ? rocket::built(taste_,built_[0],tall_,1.25,2) : made(k) ? rocket::built(taste_,built_[0],tall_,1.25,1) : yard_.empty() ? rocket::ship(taste_,kShip,k==kFar) : rocket::vessel(taste_,yard_[k==kFar ? 3 : 2]); m=load(dev,mesh); } return m; };
+        if (aged_) { for (auto& m:craft_) free(dev,m); aged_=false; } enum { kBall, kLong, kDish, kWheel, kNear, kFar, kWing, kWingNear, kOff, kMine=kOff+4, kRaised };      // kOff: the same four as they look from far away
+        const auto grown=[&](int k) { k-=k>=kOff ? kOff-kNear : 0; return k==kFar || k==kWing ? 0 : 1; }; const auto made=[&](int k) { return k>=kNear && k!=kMine && std::size_t(grown(k))<built_.size(); }; const auto along_=[&](int k) { return made(k) ? rocket::span(built_[std::size_t(grown(k))])*2 : yard_.empty() ? kShip : yard_[k==kFar ? 3 : 2].length; }; const auto form=[&](int k) -> const Made& { auto& m=craft_[std::size_t(k)]; if (!m.points.valid()) { auto mesh=k<=kDish ? rocket::satellite(taste_,k,k ? 2.6 : 1.) : k==kWheel ? rocket::station(taste_,wide_) : k==kMine ? rocket::mined(taste_,mine_,tall_) : made(k) ? rocket::grown(taste_,built_[std::size_t(grown(k))],tall_,(k-kNear)%4>=2 ? 2 : 1,k>=kOff) : yard_.empty() ? rocket::ship(taste_,kShip,k==kFar) : rocket::vessel(taste_,yard_[k==kFar ? 3 : 2]); m=load(dev,mesh); } return m; };
         const auto add=[&](int k, Vec at, Vec x, Vec y, Vec z, double seen, float seed) { const double far=planet::length(at-f.eye), size=k<=kDish ? 3 : k==kWheel ? wide_ : along_(k)/2; if (far>seen) return false; const double along=planet::dot(at,sun), off=planet::length(at-sun*along); const bool lit=along>0 || off>R;
-            if (size*2/std::max(far-size,1.)>pixel*1.2) { Item i; i.form=&form(k); i.at=at-(k>=kNear && !made(k) ? z*(along_(k)/2) : Vec{}); i.x=x; i.y=y; i.z=z; i.seed=seed; o.items.push_back(i); }
+            if (size*2/std::max(far-size,1.)>pixel*1.2) { Item i; i.form=&form(made(k) && far>size*.9 ? k+kOff-kNear : k); i.at=at-(k>=kNear && !made(k) ? z*(along_(k)/2) : Vec{}); i.x=x; i.y=y; i.z=z; i.seed=seed; o.items.push_back(i); }
             else if (o.dots.size()<std::size_t(kDots)) { const auto p=f.toScene(at); const double fade=std::min(1.,(seen-far)/(seen*.3)); o.dots.push_back({p.x,p.y,p.z,float((lit ? 1 : k==kWheel ? .25 : 0)*fade*(k<=kDish ? .55 : 1.1))}); } return true; };
         if (f.body==body_) { for (std::size_t i=0;i<round_.size();++i) { const auto q=seen(0,int(i),jd); const Vec up=planet::normalize(q.at), y=planet::cross(up,q.nose); add(i==0 ? kBall : i%3 ? kLong : kDish,q.at,y,q.nose*-1.,up,R*7,float(50+i)); }
             if (reach_.station) { const auto q=seen(1,0,jd); const Vec up=planet::normalize(q.at), z=planet::normalize(planet::cross(up,q.nose)), x0=q.nose, y0=planet::cross(z,x0); const double rate=std::sqrt(.35*spec_.world.gravity/wide_), a=std::fmod(rate*std::remainder(jd-2451545,1.)*86400,2*planet::kPi); add(kWheel,q.at,x0*std::cos(a)+y0*std::sin(a),y0*std::cos(a)-x0*std::sin(a),z,R*30,49); } }
+        if (f.body==body_ && raising() && reach_.station) { const auto q=seen(4,0,jd); const int n=come(jd); auto& m=craft_[kRaised]; const double far=planet::length(q.at-f.eye); if (q.size*2/std::max(far-q.size,1.)>pixel*1.5) { if (!m.points.valid() || raisedAt_!=n) { free(dev,m); auto mesh=rocket::raising(taste_,built_[built_.size()>1],tall_,double(n)/flights_); m=load(dev,mesh); raisedAt_=n; }
+                Item i; i.form=&m; i.at=q.at; i.z=q.nose; i.y=planet::normalize(planet::cross(sun-i.z*planet::dot(sun,i.z),i.z)); i.x=planet::cross(i.y,i.z); i.seed=61; o.items.push_back(i); }
+            else if (far<R*30 && o.dots.size()<std::size_t(kDots)) { const auto p=f.toScene(q.at); const double along=planet::dot(q.at,sun); if (along>0 || planet::length(q.at-sun*along)>R) o.dots.push_back({p.x,p.y,p.z,.8f}); } }
         if (f.body==body_ && mine_.can) { const auto q=seen(3,0,jd); const double far=planet::length(q.at-f.eye), wide=rocket::gathered(taste_,mine_); if (wide*2/std::max(far-wide,1.)>pixel*1.5) { Item i; i.form=&form(kMine); i.at=q.at; i.z=sun; i.x=planet::normalize(planet::cross(std::fabs(planet::dot(q.nose,sun))<.95 ? q.nose : planet::normalize(q.at),sun)); i.y=planet::cross(i.z,i.x); i.seed=70; o.items.push_back(i); }
             else if (far<R*400 && o.dots.size()<std::size_t(kDots)) { const auto p=f.toScene(q.at); o.dots.push_back({p.x,p.y,p.z,.9f}); } }
-        for (int i=0;i<ships();++i) { const auto q=seen(2,i,jd); if (q.body!=f.body) continue; const Vec side=planet::normalize(planet::cross(q.nose,std::fabs(planet::dot(q.nose,sun))<.98 ? sun : planet::normalize(q.at))), x=planet::cross(side,q.nose); const bool far=ships_[std::size_t(i)].planet; const bool turned=far && !built_.empty(); const std::size_t before=o.items.size(); const bool there=add(far ? kFar : kNear,q.at,turned ? x : side,turned ? side : x*-1.,q.nose,R*400,float(60+i));
-            if (turned && o.items.size()>before && rocket::booms(taste_,built_[0])>0) { Item w; w.form=&form(kWing); w.at=q.at+q.nose*rocket::booms(taste_,built_[0]); w.x=planet::cross(side,sun); w.y=side; w.z=planet::cross(w.x,w.y); w.seed=float(60+i); o.items.push_back(w); }      // its skins turn about their booms to the star
+        for (int i=0;i<ships();++i) { const auto q=seen(2,i,jd); if (q.body!=f.body) continue; const Vec side=planet::normalize(planet::cross(q.nose,std::fabs(planet::dot(q.nose,sun))<.98 ? sun : planet::normalize(q.at))), x=planet::cross(side,q.nose); const bool far=ships_[std::size_t(i)].planet; const int body=far ? kFar : kNear; const bool turned=made(body); const std::size_t before=o.items.size(); const bool there=add(far ? kFar : kNear,q.at,turned ? x : side,turned ? side : x*-1.,q.nose,R*400,float(60+i));
+            if (turned && o.items.size()>before && !built_[std::size_t(grown(body))].sheets.empty()) { Item w; const int wing=far ? kWing : kWingNear; w.form=&form(planet::length(q.at-f.eye)>rocket::span(built_[std::size_t(grown(body))])*.9 ? wing+kOff-kNear : wing); w.at=q.at+q.nose*built_[std::size_t(grown(body))].boom; w.x=planet::cross(side,sun); w.y=side; w.z=planet::cross(w.x,w.y); w.seed=float(60+i); o.items.push_back(w); }      // its skins turn about their booms to the star
             if (!there || q.where.burns<=0 || !yard_.empty() || !built_.empty()) continue;
             Burning b; b.at=q.at-q.nose*(kShip/2); b.nose=q.nose; const float r=float(kShip*.075*.45); b.fire.how={float(q.where.burns),r*2.4f,r*40,.36f}; b.fire.tone={.62f,.60f,1.f,.03f}; b.fire.more={float(std::fmod(f.seconds,1000.)),3,900,1e6f}; b.fire.at.w=r; b.fire.way.w=r*1.38f; if (planet::length(b.at-f.eye)<4e5) o.fires.push_back(b); }
         if (f.body==body_ && !berths_.empty()) { if (stale_) { for (auto& m:hulls_) free(dev,m); hulls_.assign(yard_.size()+built_.size(),{}); stale_=false; }
-            for (const auto& b:berths_) { if (b.hull<0 || b.hull>=int(hulls_.size())) continue; auto& m=hulls_[std::size_t(b.hull)]; if (b.hull>=int(yard_.size())) { if (!m.points.valid()) { auto mesh=rocket::built(taste_,built_[std::size_t(b.hull)-yard_.size()],tall_); m=load(dev,mesh); } Item i; i.form=&m; i.z=b.nose; i.x=b.side; i.y=planet::cross(i.z,i.x); i.at=b.at; i.seed=float(80+b.hull); o.items.push_back(i); continue; } if (!m.points.valid()) { const bool first=yard_[std::size_t(b.hull)].step==rocket::fleet::Step::First; if (first && !other()) continue; auto mesh=first ? lift_.craft : rocket::vessel(taste_,yard_[std::size_t(b.hull)]); m=load(dev,mesh); } Item i; i.form=&m; i.z=b.nose; i.x=b.side; i.y=planet::cross(i.z,i.x); i.at=yard_[std::size_t(b.hull)].step==rocket::fleet::Step::First ? b.at : b.at-i.z*(yard_[std::size_t(b.hull)].length/2); i.seed=float(80+b.hull); i.soot=yard_[std::size_t(b.hull)].length>900 ? -1.f : 0.f; o.items.push_back(i); } }
+            for (const auto& b:berths_) { if (b.hull<0 || b.hull>=int(hulls_.size())) continue; auto& m=hulls_[std::size_t(b.hull)]; if (b.hull>=int(yard_.size())) { if (!m.points.valid()) { auto mesh=rocket::grown(taste_,built_[std::size_t(b.hull)-yard_.size()],tall_); m=load(dev,mesh); } Item i; i.form=&m; i.z=b.nose; i.x=b.side; i.y=planet::cross(i.z,i.x); i.at=b.at; i.seed=float(80+b.hull); o.items.push_back(i); continue; } if (!m.points.valid()) { const bool first=yard_[std::size_t(b.hull)].step==rocket::fleet::Step::First; if (first && !other()) continue; auto mesh=first ? lift_.craft : rocket::vessel(taste_,yard_[std::size_t(b.hull)]); m=load(dev,mesh); } Item i; i.form=&m; i.z=b.nose; i.x=b.side; i.y=planet::cross(i.z,i.x); i.at=yard_[std::size_t(b.hull)].step==rocket::fleet::Step::First ? b.at : b.at-i.z*(yard_[std::size_t(b.hull)].length/2); i.seed=float(80+b.hull); i.soot=yard_[std::size_t(b.hull)].length>900 ? -1.f : 0.f; o.items.push_back(i); } }
         if (!o.items.empty() || !o.dots.empty()) flocks_[f.body]=std::move(o);
     }
     void dots(gfx::Device& dev, const Frame& f, const Flock& o) {
@@ -276,9 +337,12 @@ private:
         const int now=t_<=0 ? 0 : now_.now.stage; for (int k=0;k<int(stages_.size());++k) { Item i; i.form=&stages_[std::size_t(k)]; i.seed=float(10+k); i.frost=cold; const auto& part=form_.stages[std::size_t(k)];
             const bool off=k<int(falls_.size()) && t_>=falls_[std::size_t(k)].from; i.soot=float(k==0 ? std::clamp(t_/60,0.,1.) : 0);
             if (!off) { axes(now_,i); i.at=now_.at+now_.nose*(part.foot-foot()); if (k<now) continue; }
-            else { const auto& q=falls_[std::size_t(k)]; const double s=t_-q.from; const auto n=std::size_t(s); if (n+1>=q.way.size()) continue; const double w=s-double(n); const auto &a=q.way[n], &b=q.way[n+1]; const auto m=[&](int j) { return a[std::size_t(j)]+(b[std::size_t(j)]-a[std::size_t(j)])*w; }; const Pose p0=pose(q.from); const double al=m(1), turn=-m(2)*s/(s+25); const Vec d=up_*std::cos(al)+x_*std::sin(al), e=x_*std::cos(al)-up_*std::sin(al);
-                const double tilt=p0.now.tilt+turn; i.z=d*std::sin(tilt)+e*std::cos(tilt); i.x=e*std::sin(tilt)-d*std::cos(tilt); i.y=planet::cross(i.z,i.x); i.soot=1; const Vec at=d*(radius_+level_+pad_.deck+m(0)); i.at=at-i.z*(std::min(1.2*s*s,14*s)); }      // small motors pull it back
+            else { const auto& q=falls_[std::size_t(k)]; const double s=t_-q.from, A=ahead(); const auto n=std::size_t(s); if (n+1>=q.way.size()) continue; const double w=s-double(n); const auto &a=q.way[n], &b=q.way[n+1]; const auto m=[&](int j) { return a[std::size_t(j)]+(b[std::size_t(j)]-a[std::size_t(j)])*w; }; const Pose p0=pose(q.from); const double al=m(1), turn=-m(2)*s/(s+25); const Vec d=up_*std::cos(al+A)+x_*std::sin(al+A), e=x_*std::cos(al+A)-up_*std::sin(al+A);
+                const double tilt=p0.now.tilt+turn; i.z=d*std::sin(tilt)+e*std::cos(tilt); i.x=e*std::sin(tilt)-d*std::cos(tilt); i.y=planet::cross(i.z,i.x); i.soot=1; const Vec at=d*drawn(m(0)); i.at=at-i.z*(std::min(1.2*s*s,14*s)); }      // small motors pull it back
             list_.push_back(i); }
+        if (winged() && t_<900) { const auto c=carried(t_); Item i; i.form=&arm_; i.seed=20; i.at=c.at; i.z=c.nose; i.x=c.side; i.y=planet::cross(i.z,i.x); list_.push_back(i);
+            const double up=std::clamp((t_+kDrop+climb_.ends-4)/7,0.,1.), fold=up*up*(3-2*up)*1.52; for (int g:{0,1}) { const auto h=rocket::hinge(carrier_,g); const double C=std::cos(fold), S=std::sin(fold)*(g ? -1 : 1); Item l=i; l.form=&legs_[g]; l.at=c.at+c.side*h.x+c.nose*h.z; l.x=c.side*C-c.nose*S; l.z=c.nose*C+c.side*S; list_.push_back(l); } }
+        else if (hold_==1) { const double a=sledge_.pull, L=spec_.road->length/2, x=t_<=0 ? 0 : std::min(spec_.road->speed*t_-.5*a*std::min(t_,sledge_.seconds)*std::min(t_,sledge_.seconds)-std::max(t_-sledge_.seconds,0.)*spec_.road->speed,L); Item i; i.form=&arm_; i.seed=20; if (t_<=0) { axes(now_,i); i.at=now_.at; } else { const double tilt=std::atan(slopeOf(x)); i.z=up_*std::sin(tilt)+x_*std::cos(tilt); i.x=x_*std::sin(tilt)-up_*std::cos(tilt); i.y=planet::cross(i.z,i.x); i.at=place(x,0,bed(x))-i.x*pad_.deck; } list_.push_back(i); }
         // The nose parts where there is no air left to press on what it hides.
         const double open=opens(), s=t_-open; const Vec top=now_.at+now_.nose*(form_.top.foot-foot()); for (int g:{0,1}) { Item i; i.form=&nose_[g]; i.seed=30; axes(now_,i); i.at=top; if (s>0) { if (s>90) continue; const double a=(g ? 1 : -1)*std::min(s*.35,40.); const Vec z=i.z*std::cos(a)+i.x*std::sin(a), x=i.x*std::cos(a)-i.z*std::sin(a); i.at=top+i.x*((g ? 1 : -1)*(form_.width*.1+s*4))-i.z*(s*s*2.2); i.z=z; i.x=x; } list_.push_back(i); }
         if (s>0) { Item i; i.form=&load_; i.seed=40; axes(now_,i); i.at=top+i.z*(form_.width*.5+load_.size*.45+std::max(t_-launch_.way.back().t-20,0.)*.6); list_.push_back(i); }
@@ -288,25 +352,25 @@ private:
     int bells() const { return form_.stages[std::size_t(std::max(now_.now.stage,0))].bells; }
 
     void burn(const Frame& f) {
-        const auto& m=now_.now; fire_=Fire{}; const int k=std::max(m.stage,0); const auto& s=launch_.stages[std::size_t(k)]; const auto& part=form_.stages[std::size_t(k)]; fireAt_=now_.at+now_.nose*(part.foot-foot()); double push=t_<kIgnite ? 0 : t_<0 ? std::clamp((t_-kIgnite)/1.6,0.,1.) : t_>=launch_.way.back().t ? 0 : m.push; const double r=part.ring+part.bell, ambient=std::max(t_<=0 ? spec_.world.pressure : m.ambient,.01), ratio=s.exit/ambient;
+        const auto& m=now_.now; fire_=Fire{}; const int k=std::max(m.stage,0); const auto& s=launch_.stages[std::size_t(k)]; const auto& part=form_.stages[std::size_t(k)]; fireAt_=now_.at+now_.nose*(part.foot-foot()); double push=helped() && t_<1 ? std::clamp(t_/.8,0.,1.) : t_<kIgnite ? 0 : t_<0 ? std::clamp((t_-kIgnite)/1.6,0.,1.) : t_>=launch_.way.back().t ? 0 : m.push; const double r=part.ring+part.bell, ambient=std::max(t_<=0 ? spec_.world.pressure : m.ambient,.01), ratio=s.exit/ambient;
         // Where the engine's gas presses as much as the air the flame stays a column; higher up it opens like a fan and grows pale.
-        const double spread=std::clamp(.028+.16*std::log10(std::max(ratio,1.)),.028,.46), pale=1/(1+std::pow(std::max(ratio,1.),.5)*.5); const auto b=rocket::flight::burn(s.fuel); double lengthy=r*(16+9*std::log10(std::max(ratio,.5)+.5)); static constexpr float tone[4][4]{{1,.62,.30,1.5f},{1,.50,.17,1},{.40,.46,1,.30f},{.55,.50,.95f,.16f}}; const auto* c=tone[int(s.fuel)]; (void)b;
+        const double spread=std::clamp(.028+.16*std::log10(std::max(ratio,1.)),.028,.46), pale=1/(1+std::pow(std::max(ratio,1.),.5)*.5); const auto b=rocket::flight::burn(s.fuel); double lengthy=r*(16+9*std::log10(std::max(ratio,.5)+.5)); static constexpr float tone[5][4]{{1,.62,.30,1.5f},{1,.50,.17,1},{.40,.46,1,.30f},{.55,.50,.95f,.16f},{1,.62,.36f,.46f}}; const auto* c=tone[int(s.fuel)]; (void)b;
         const double high=planet::length(fireAt_)-planet::length(place(0,0,0)); fire_.how={float(push),float(r),float(lengthy),float(spread)}; fire_.tone={c[0],c[1],c[2],float(c[3]*pale)}; fire_.more={float(std::fmod(f.seconds,1000.)),float(part.bells),float(std::clamp(ratio,.05,1e4)),float(high)}; fire_.at.w=float(part.bell); fire_.way.w=float(part.ring);
         glow_=push*c[3]*(k ? .4 : 1); }
 
     void smoke(gfx::Device& dev, const Frame& f) {
-        const Air* air=air_(body_); const auto& w=spec_.world; if (!air || !air->sheets || t_<kIgnite || w.pressure<=300 || t_>1500) { fresh_=true; return; } if (!noise_.step(dev,instant_ ? 1<<20 : 6) || !march_.ready(dev) || !place_.ready(dev)) return;
-        const Vec zero=place(0,0,0), to=f.eye-zero; if (planet::length(to)>400000) return; Cloud u{}; const double H=rocket::flight::airScale(w), high=now_.now.high, L=form_.length, R=form_.width/2, t=t_-kIgnite;
-        u.at={float(planet::dot(to,x_)),float(planet::dot(to,y_)),float(planet::dot(to,up_)),float(std::fmod(f.seconds,3600.))}; u.east=pack(x_); u.north=pack(y_); u.up=pack(up_); u.sun=pack(planet::normalize(f.toBodyAxis(f.sun))); u.eye=pack(f.eye);
+        const Air* air=air_(body_); const auto& w=spec_.world; if (!air || !air->sheets || t_<(helped() ? .05 : kIgnite) || w.pressure<=300 || t_>1500) { fresh_=true; return; } if (!noise_.step(dev,instant_ ? 1<<20 : 6) || !march_.ready(dev) || !place_.ready(dev)) return;
+        const double A=ahead(), h0=helped() ? launch_.start.high : 0, deck=helped() ? 0 : pad_.deck; const Vec X=x_*std::cos(A)-up_*std::sin(A), U=up_*std::cos(A)+x_*std::sin(A), zero=helped() ? U*drawn(h0) : place(0,0,0), to=f.eye-zero; if (planet::length(to)>400000) return; Cloud u{}; const double H=rocket::flight::airScale(w), high=now_.now.high-h0, L=form_.length, R=form_.width/2, t=t_-kIgnite;
+        u.at={float(planet::dot(to,X)),float(planet::dot(to,y_)),float(planet::dot(to,U)),float(std::fmod(f.seconds,3600.))}; u.east=pack(X); u.north=pack(y_); u.up=pack(U); u.sun=pack(planet::normalize(f.toBodyAxis(f.sun))); u.eye=pack(f.eye);
         // The cloud at the pad: thrown out along the trench, then it rises, spreads and thins out.
         const double fed=std::clamp(t/3.,0.,1.), S=(R*5+5)*1.5, grow=1-std::exp(-t/9), out=S*.9+L*1.25*grow, size=(L*.16+R*1.5)*fed+L*.62*grow+std::pow(t,.75)*1.1, tall=(L*.10+R)*fed+L*.42*grow+std::pow(t,.8)*1.3; const double thin=std::exp(-std::max(t-14,0.)/60);
-        u.pad={float(out),float(size),float(size*.92),float(tall)}; u.wide={float(fed*thin*7/size),float(std::max(t-2,0.)*1.6),float(std::max(t-2,0.)*.7),float(t)};
+        u.pad={float(out),float(size),float(size*.92),float(tall)}; u.wide={float(winged() ? 0 : fed*thin*7/size*(helped() ? .6 : 1)),float(std::max(t-2,0.)*1.6),float(std::max(t-2,0.)*.7),float(t)};
         // The way it went up. Knots stand closer near the ground: height = top (i/15)^2.
-        const auto& s=launch_.stages[0]; const double burnt=fire_.how.z*.45, top=t_>0 ? std::min(std::max(high+pad_.deck-burnt,1.),std::min(H*5.2,launch_.orbit*.8)) : 0; static constexpr double thick[]{4.5,2.0,1.0,.9};
-        std::size_t j=0; for (int i=0;i<16;++i) { const double z=top*i*i/225., h=std::max(z-pad_.deck,0.); while (j+1<launch_.way.size() && launch_.way[j+1].high<h) ++j; const auto &a=launch_.way[j], &b=launch_.way[std::min(j+1,launch_.way.size()-1)]; const double k=b.high>a.high ? std::clamp((h-a.high)/(b.high-a.high),0.,1.) : 0, when=a.t+(b.t-a.t)*k, along=(a.along+(b.along-a.along)*k)*radius_, speed=std::max(a.speed+(b.speed-a.speed)*k,25.), age=std::max(t_-when,0.);
-            const double wind=2+13*std::min(z/H,1.6), turn=.4+1.3*z/H+taste_.seed%6, wide=R*2.2+std::min(age,900.)*.25+2.1*std::pow(age,.72)*(1+z/H*.8); const double ice=std::exp(-std::pow((z/H-1.25)/.28,2.))*1.6, tau=(thick[int(s.fuel)]*std::pow(260/speed,.35)*std::exp(-z/H*.22)+ice)*std::exp(-age/(s.fuel==rocket::flight::Fuel::Powder ? 420 : 160));
+        const auto& s=launch_.stages[0]; const double burnt=fire_.how.z*.45, top=t_>0 ? std::min(std::max(high+deck-burnt,1.),std::min(H*5.2,launch_.orbit*.8)) : 0; static constexpr double thick[]{4.5,2.0,1.0,.9,1.1};
+        std::size_t j=0; for (int i=0;i<16;++i) { const double z=top*i*i/225., h=std::max(z-deck,0.)+h0; while (j+1<launch_.way.size() && launch_.way[j+1].high<h) ++j; const auto &a=launch_.way[j], &b=launch_.way[std::min(j+1,launch_.way.size()-1)]; const double k=b.high>a.high ? std::clamp((h-a.high)/(b.high-a.high),0.,1.) : 0, when=a.t+(b.t-a.t)*k, along=(a.along+(b.along-a.along)*k)*radius_, speed=std::max(a.speed+(b.speed-a.speed)*k,25.), age=std::max(t_-when,0.);
+            const double wind=2+13*std::min((z+h0)/H,1.6), turn=.4+1.3*z/H+taste_.seed%6, wide=R*2.2+std::min(age,900.)*.25+2.1*std::pow(age,.72)*(1+z/H*.8); const double ice=std::exp(-std::pow(((z+h0)/H-1.25)/.28,2.))*1.6, tau=(thick[int(s.fuel)]*std::pow(260/speed,.35)*std::exp(-(z+h0)/H*.22)+ice)*std::exp(-age/(s.fuel==rocket::flight::Fuel::Powder ? 420 : 160));
             u.knot[i]={float(along+wind*age*std::cos(turn)),float(wind*age*std::sin(turn)),float(wide),float(tau/(2*wide))}; }
-        u.way={float(top),float(top>1 ? 1/top : 0),float(R*2.2),float(planet::length(f.eye))}; const Vec fire=fireAt_-now_.nose*(fire_.how.z*.18)-zero; u.fire={float(planet::dot(fire,x_)),float(planet::dot(fire,y_)),float(planet::dot(fire,up_)),float(R*3)}; const float g=float(glow_*R*R*fed*90); u.glow={fire_.tone.x*g,fire_.tone.y*g,fire_.tone.z*g,float(R*R*6)};
+        u.way={float(top),float(top>1 ? 1/top : 0),float(R*2.2),float(planet::length(f.eye))}; const Vec fire=fireAt_-now_.nose*(fire_.how.z*.18)-zero; u.fire={float(planet::dot(fire,X)),float(planet::dot(fire,y_)),float(planet::dot(fire,U)),float(R*3)}; const float g=float(glow_*R*R*fed*90); u.glow={fire_.tone.x*g,fire_.tone.y*g,fire_.tone.z*g,float(R*R*6)};
         const bool steam=spec_.wet; u.tint={steam ? .93f : .35f+spec_.soil[0]*1.1f,steam ? .93f : .33f+spec_.soil[1]*1.1f,steam ? .93f : .30f+spec_.soil[2]*1.1f,s.fuel==rocket::flight::Fuel::Oil ? .55f : .90f};
         const Lens lens=Lens::of(f); VolumePass::Shot q; q.lens=lens; q.move=fresh_ ? Vec{} : f.eye-was_; q.reset=fresh_; const double part=lean_ ? 3 : 2; q.width=std::max(2,int(f.width/part)); q.height=std::max(2,int(f.height/part)); q.steps=lean_ ? 40 : 84; q.most=t<30 ? .75f : .9f;
         for (int i=instant_ ? 12 : 1;i>0;--i) { smoky_=march_.draw(dev,noise_,q,[&] { dev.setTexture(1,f.groundDepth); air->bind(dev,2); dev.setUniforms(1,&u,sizeof u); }); q.move={}; q.reset=false; } was_=f.eye; fresh_=false;
@@ -319,9 +383,9 @@ private:
     }
 
     std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool lean_=false, paged_=false, instant_=false; int air_at_=1, body_=-1; double radius_=1, level_=NAN, t_=-60, glow_=0; SpaceportSpec spec_; rocket::Taste taste_; rocket::flight::Launch launch_; rocket::Rocket form_; rocket::Pad pad_; std::string error_;
-    Vec up_, x_, y_, fireAt_, was_; Pose now_; bool made_=false, shown_=false, moved_=false, smoky_=false, fresh_=true, stood_=true; std::vector<Fall> falls_; std::vector<Made> stages_; Made nose_[2], base_, arm_, load_; std::vector<Item> list_; std::size_t bytes_=0; Fire fire_{}; CastLog log_;
-    double raised_=-1, watch_[2]{200,300}, stoodAt_=1e30; bool flies_=true; orbits::Reach reach_; orbits::Sky sky_; std::function<Vec(int,double,Vec)> into_; std::vector<orbits::Circle> round_; orbits::Circle home_; std::vector<orbits::Voyage> ships_; double wide_=30; std::array<Made,8> craft_; rocket::Mine mine_; orbits::Circle lode_; std::vector<float> laidLow_; std::vector<double> probe_; std::size_t asked_=0; Vec eye_; std::vector<rocket::fleet::Vessel> yard_; std::vector<rocket::wright::Ship> built_; double tall_=1.7; std::vector<Berth> berths_; std::vector<Made> hulls_; bool stale_=true, aged_=false; std::map<int,Flock> flocks_;
-    gfx::ShaderHandle shader_, cast_, dot_, line_; gfx::PipelineHandle pipe_, castPipe_, dotPipe_, linePipe_; rocket::Lift lift_; std::vector<Line> lines_; std::vector<double> sunk_; std::vector<float> upright_; double settled_=-1; Matter matter_; bool laid_=false; static constexpr int kMatter=8; Noise noise_; VolumePass march_; Program place_, flame_;
+    Vec up_, x_, y_, fireAt_, was_; Pose now_; bool made_=false, shown_=false, moved_=false, smoky_=false, fresh_=true, stood_=true; std::vector<Fall> falls_; std::vector<Made> stages_; Made nose_[2], legs_[2], base_, arm_, load_; std::vector<Item> list_; std::size_t bytes_=0; Fire fire_{}; CastLog log_;
+    double raised_=-1, watch_[2]{200,300}, stoodAt_=1e30; bool flies_=true; orbits::Reach reach_; orbits::Sky sky_; std::function<Vec(int,double,Vec)> into_; std::vector<orbits::Circle> round_; orbits::Circle home_; std::vector<orbits::Voyage> ships_; double wide_=30; std::array<Made,14> craft_; int flights_=0, raisedAt_=-1; double every_=5, began_=2451545; rocket::Mine mine_; orbits::Circle lode_; std::vector<float> laidLow_; std::vector<double> probe_; std::size_t asked_=0; Vec eye_; std::vector<rocket::fleet::Vessel> yard_; std::vector<rocket::Hull> built_; double tall_=1.7; std::vector<Berth> berths_; std::vector<Made> hulls_; bool stale_=true, aged_=false; std::map<int,Flock> flocks_;
+    gfx::ShaderHandle shader_, cast_, dot_, line_; gfx::PipelineHandle pipe_, castPipe_, dotPipe_, linePipe_; rocket::Lift lift_; rocket::Taste wear_; int hold_=0; unsigned asks_=0; bool relaid_=false; std::array<double,3> bed_{}; rocket::carrier::Design carrier_; rocket::carrier::Climb climb_; rocket::carrier::Sledge sledge_; std::vector<Line> lines_; std::vector<double> sunk_; std::vector<float> upright_; double settled_=-1; Matter matter_; bool laid_=false; static constexpr int kMatter=8; Noise noise_; VolumePass march_; Program place_, flame_;
 
     static constexpr const char* kBlock=R"(
 layout(std140) uniform U0 { vec4 cRight, cAhead, cUp, cAt, cSoil, cHow, cFire, cGlow; mat4 cClip; };
@@ -335,7 +399,8 @@ layout(location=0) in vec3 a_at; layout(location=1) in vec4 a_n; layout(location
 out vec3 v_pos; out vec3 v_n; out vec3 v_own; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec4 v_c; out vec4 v_l; out vec2 v_uv; flat out float v_stuff;
 // The table of the air ends at its top. Farther out a star that stands under the level may be clear of the planet: what counts is where its ray comes into the air.
 vec3 starAt(float r,float mu){ float y=aSize.y, b=r*sqrt(max(1.-mu*mu,0.)); if(r<=y) return airSunAt(r,mu); return mu>=0.||b>=y?airSunAt(y,1.):airSunAt(y,-sqrt(max(1.-b*b/(y*y),0.))); }
-void main(){ vec3 n=a_n.xyz/127.5-1., s=cAt.xyz+cRight.xyz*a_at.x+cAhead.xyz*a_at.y+cUp.xyz*a_at.z, up=normalize(s*cAt.w+aEye.xyz); float mu=dot(up,aTo.xyz), r=max(length(s*cAt.w+aEye.xyz),aSize.x);
+void main(){ vec3 n=a_n.xyz/127.5-1., s=cAt.xyz+cRight.xyz*a_at.x+cAhead.xyz*a_at.y+cUp.xyz*a_at.z, up; if(abs(a_l.g-.5)<.05) s+=normalize(cRight.xyz*n.x+cAhead.xyz*n.y+cUp.xyz*n.z)*length(s)*cHow.x*.55;      // a thread is never thinner than a point of the picture
+  up=normalize(s*cAt.w+aEye.xyz); float mu=dot(up,aTo.xyz), r=max(length(s*cAt.w+aEye.xyz),aSize.x);
 #ifdef SUNS
   airUp=up;
 #endif
@@ -353,6 +418,7 @@ float many(vec3 p){ return speck(p)*.55+speck(p*2.13+7.)*.28+speck(p*4.7+3.)*.17
 float line(float x,float step,float w,float foot){ float d=abs(fract(x/step+.5)-.5)*step, a=max(foot,w); return smoothstep(a,a*.35,d)*min(w/a,1.); }
 void main(){
   int s=int(v_stuff+.5); vec3 up=normalize(v_pos*cAt.w+aEye.xyz), v=-normalize(v_pos), n=normalize(v_n), skew=cross(dFdx(v_pos)*cAt.w*256.,dFdy(v_pos)*cAt.w*256.), face=dot(skew,skew)>1e-24?normalize(skew):n;
+  if(v_l.g>.95&&dot(n,v)<0.) discard;      // the other side of a sheet
   float foot=length(v_pos)*cAt.w*cHow.x; if(dot(face,v)<0.) face=-face; if(dot(n,face)<0.) n=-n;
   vec3 p=v_own+cHow.w*13.7, base=v_c.rgb; float near=smoothstep(.12,.02,foot), rough=mix(.9,.18,v_c.a), metal=0., a=many(p*.4), b=many(p*2.7), dirt=v_l.b, frost=0., lift=dot(n,up);
   float wrap=0.; vec3 bump=vec3(speck(p*1.1),speck(p*1.1+9.),speck(p*1.1+17.))-.5;

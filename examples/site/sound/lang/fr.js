@@ -111,5 +111,9 @@ GENESIS_LANG({
 "Пузырь уходит вверх":"La vessie s’élève",
 "Слышен только воздух вокруг пузыря. Пар вырывается на высоте в десятки километров, и до земли его звук не доходит.":"On n’entend que l’air autour de la vessie. La vapeur jaillit à des dizaines de kilomètres d’altitude et son bruit n’atteint pas le sol.",
 "Старт ракеты":"Décollage d’une fusée",
-"Рёв струи приходит позже огня: звуку нужно время. С высотой он слабеет вместе с воздухом.":"Le grondement du jet arrive après le feu : le son a besoin de temps. En altitude il faiblit avec l’air."
+"Рёв струи приходит позже огня: звуку нужно время. С высотой он слабеет вместе с воздухом.":"Le grondement du jet arrive après le feu : le son a besoin de temps. En altitude il faiblit avec l’air.",
+"Слышна крылатая машина":"On entend un engin ailé",
+"Шумят её вентиляторы, а после пуска двигатель ракеты. Громкость падает с расстоянием и с высотой, где воздух реже.":"Ses soufflantes grondent, puis le moteur de la fusée après le largage. Le son faiblit avec la distance et l'altitude, où l'air est plus rare.",
+"Пар гонит сани":"La vapeur pousse le traîneau",
+"Шипит пар, который поршни выталкивают из труб, потом включается двигатель ракеты. Звук приходит с опозданием на расстояние.":"La vapeur que les pistons chassent des tubes siffle, puis le moteur de la fusée s'allume. Le son arrive avec le retard de la distance."
 });

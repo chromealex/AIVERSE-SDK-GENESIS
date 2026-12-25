@@ -23,7 +23,8 @@ inline double ramp(double a, double b, double x) { const double k=std::clamp((x-
 struct Taste {
     unsigned seed=1; Craft craft=Craft::Grown; Colour hull, second, accent, glow; int lobes=9, bells=5, bundle=1, feet=5, claws=6; double turn=0, belly=0, phase=0;
     flight::Fuel low=flight::Fuel::Oil, high=flight::Fuel::Hydrogen;
-    Stuff stuff() const { return Stuff(std::uint8_t(craft)); }
+    int skin=-1;      // Stuff of what is made, below zero: of its craft
+    Stuff stuff() const { return Stuff(std::uint8_t(skin>=0 ? skin : int(craft))); }
     static Taste of(unsigned seed, int craft=-1) {
         static constexpr Colour k[kCrafts][3][4]{
             {{{.045,.038,.042,.9},{.16,.055,.035,.8},{.70,.17,.03,.7},{1,.42,.10,1}}, {{.18,.065,.035,.85},{.05,.03,.03,.9},{.55,.36,.10,.8},{1,.55,.18,1}}, {{.035,.085,.075,.92},{.10,.16,.10,.85},{.50,.42,.16,.7},{1,.62,.22,1}}},
@@ -118,7 +119,8 @@ inline double mouths(const flight::Stage& s) { const auto b=flight::burn(s.fuel)
 
 struct Part { Mesh mesh; double foot=0, length=0, bell=0, ring=0; int bells=1; };      // foot: where it begins on the rocket; bell: radius of one mouth; ring: how far out they stand
 struct Rocket { std::vector<Part> stages; Part top; double length=0, width=0; };      // top: the load under its hood
-inline Rocket build(const Taste& t, const flight::Launch& l) {
+/// feet: it stands on them; one that is thrown off a road or hangs under a wing has none.
+inline Rocket build(const Taste& t, const flight::Launch& l, bool feet=true) {
     static constexpr double stout[kCrafts]{1.22,1.40,1.05,1.45,1.35,1.32}; const double fat=stout[int(t.craft)]*(.94+.12*t.belly);      // the same fill in a stouter body
     Rocket o; o.width=l.width*fat; double z=0; const double R=o.width/2; const int count=int(l.stages.size());
     for (int i=0;i<count;++i) { const auto& s=l.stages[std::size_t(i)]; Part p; p.foot=z; const double L=std::max(s.length/(fat*fat),R*3.4); p.length=L; Mesh& m=p.mesh; const bool first=i==0; const double gap=first ? R*.6 : R*.9;      // the engines hang in `gap`
@@ -130,7 +132,7 @@ inline Rocket build(const Taste& t, const flight::Launch& l) {
         m.lit(.5,0,.6,0); m.turned({0,0,gap*1.02},{0,0,1},{{0,0},{R*.86,0},{R*.80,R*.12}},36,{.05,.045,.04,.2},as(kDark)); m.lit(.55,0,.6,0);
         for (int j=0;j<p.bells;++j) { const bool mid=(p.bells==7 && j==6) || (p.bells==5 && j==4) || p.bells==1; const int round=p.bells==7 ? 6 : p.bells==5 ? 4 : p.bells; const double a=2*kPi*j/round+(round==4 ? kPi/4 : 0); throat(m,t,mid ? V{} : V{p.ring*std::cos(a),p.ring*std::sin(a),0},p.bell,!first); }
         // Feet: the first stage stands on them and keeps its way by them.
-        if (first) { m.lit(1,0,.35,0); const int n=t.feet; for (int j=0;j<n;++j) { const double a=2*kPi*(j+.5)/n; const V x{std::cos(a),std::sin(a),0}, y{-x.y,x.x,0};
+        if (first && feet) { m.lit(1,0,.35,0); const int n=t.feet; for (int j=0;j<n;++j) { const double a=2*kPi*(j+.5)/n; const V x{std::cos(a),std::sin(a),0}, y{-x.y,x.x,0};
                 if (t.craft==Craft::Carved) for (int h=0;h<4;++h) m.block(x*(R*(1.02+.10*(3-h)))+V{0,0,gap*.55+R*(.45+h*.8)},{R*(.34-.05*h),R*.13,R*.42},h%2 ? t.second : t.hull,as(kCut),x,y,.04);
                 else if (t.craft==Craft::Frozen) { for (int h=0;h<3;++h) body(m,t,{x*(R*(1.16-.06*h))+V{0,0,gap*.3+R*h*.75},{0,0,1},R*(.8-.14*h),R*(.34-.07*h),1,kPod,h,20,12}); }
                 else if (t.craft==Craft::Reef) sail(m,t,x*(R*.85)+V{0,0,gap+R*3.2},unit(x*.42-V{0,0,1}),y,R*3.4,R*.75,-.10,false);

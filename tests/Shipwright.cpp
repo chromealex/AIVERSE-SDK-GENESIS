@@ -7,7 +7,7 @@ static int bad=0; static void ok(bool yes, const char* what) { if (!yes) { ++bad
 static w::Yard yard(int craft) {      // 0 poured of metal, 1 grown, 2 spun
     w::Yard y; const double g[]{.744,.579,.333}, km[]{5224,4587,3823}, pa[]{8e4,2.2e5,9e4}, day[]{24,24,40}, load[]{6e4,3e4,2e5}; y.home={g[craft]*9.81,km[craft]*1000,pa[craft],290,.029,day[craft]*3600};
     y.up=craft==0 ? a::river(y.home,load[0]) : craft==1 ? a::beam(y.home,load[1]) : a::thread(y.home,{5.8e9,1560,1.5},load[2]); y.folk={craft==0 ? 33. : craft==1 ? 107. : 141.,craft==0 ? 1.4 : 2.5,y.home.gravity,pa[craft],4000};
-    y.stuffs={{2e10,1560,1.5},craft==0,craft==1,craft==0,craft==2,true,craft==0 ? .00375 : .0015,2800,craft==1 ? 420. : 800.,3e10}; return y;
+    y.stuffs={{2e10,1560,1.5},craft==0,craft==1,craft==2,craft==0 ? .00375 : .0015,2800,craft==1 ? 420. : 800.,3e10}; y.engines=w::today(2800,y.stuffs.film,craft==0); return y;
 }
 int main() {
     for (int c=0;c<3;++c) {
