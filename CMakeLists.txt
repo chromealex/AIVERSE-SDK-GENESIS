@@ -427,6 +427,11 @@ foreach(mode IN ITEMS 0 1)
     target_link_libraries(planet_vistas PRIVATE Threads::Threads)
     add_test(NAME planet_vistas COMMAND planet_vistas "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
     set_tests_properties(planet_vistas PROPERTIES TIMEOUT 900)
+    add_executable(planet_courses tests/PlanetCourses.cpp $<TARGET_OBJECTS:planet_open>)
+    target_include_directories(planet_courses PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(planet_courses PRIVATE Threads::Threads)
+    add_test(NAME planet_courses COMMAND planet_courses "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
+    set_tests_properties(planet_courses PROPERTIES TIMEOUT 900)
     # A dawn that comes as a wall, and the ridges of the planet it burns (examples/planet/DawnFront.h, Razors.h, docs/alien-systems.md).
     add_executable(planet_dawn tests/PlanetDawn.cpp)
     target_include_directories(planet_dawn PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -485,6 +490,10 @@ foreach(mode IN ITEMS 0 1)
     # Where trees stand on a planet: no rows, the same ones from near and far (examples/planet/Wood.h).
     add_executable(planet_wood tests/Wood.cpp)
     add_test(NAME planet_wood COMMAND planet_wood)
+    # The foot of a tree and its roots follow the slope they stand on, the crown does not (examples/world/Roots.h).
+    add_executable(world_roots tests/Roots.cpp)
+    target_include_directories(world_roots PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    add_test(NAME world_roots COMMAND world_roots)
     # Plants grown at run time: their bytes, the list of a planet, the storeys of its wood (src/FloraFile.h, examples/planet/Herbs.h).
     add_executable(plant_grown tests/PlantGrown.cpp)
     add_test(NAME plant_grown COMMAND plant_grown)
@@ -501,7 +510,7 @@ foreach(mode IN ITEMS 0 1)
     # MSVC takes gigabytes for each of these: one at a time, and only what is marked inline goes into its caller.
     if(MSVC)
         set_property(GLOBAL APPEND PROPERTY JOB_POOLS genesis_heavy=1)
-        foreach(heavy planet_open planet_patches planet_vistas sea_volcanoes)
+        foreach(heavy planet_open planet_patches planet_vistas planet_courses sea_volcanoes)
             set_property(TARGET ${heavy} PROPERTY JOB_POOL_COMPILE genesis_heavy)
             target_compile_options(${heavy} PRIVATE /Ob1)
         endforeach()
@@ -555,6 +564,9 @@ foreach(mode IN ITEMS 0 1)
     add_test(NAME atlas_evolution COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/evolution.py"
              "$<TARGET_FILE:genesis_exoplanet>" "$<TARGET_FILE:genesis_globe>")
     set_tests_properties(atlas_evolution PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+    # The short tasks of «Собрать свою систему»: each can be solved, by the model's own answers (needs node).
+    add_test(NAME site_tasks COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/tasks.py" "$<TARGET_FILE:genesis_exoplanet>")
+    set_tests_properties(site_tasks PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
     # The column's profile as JSON for the line-by-line reference (tools/validation).
     add_executable(genesis_column tools/validation/ColumnDump.cpp)
     target_include_directories(genesis_column PRIVATE src)
@@ -899,6 +911,12 @@ add_test(NAME world_tread COMMAND world_tread "${CMAKE_SOURCE_DIR}/examples/worl
          "${CMAKE_SOURCE_DIR}/examples/world/bygone.json" "${CMAKE_SOURCE_DIR}/examples/world/bygone"
          "${CMAKE_SOURCE_DIR}/examples/world/animals/clinker.ink.glb.gz" 0.48 "${CMAKE_SOURCE_DIR}/examples/world/animals/clinker.slate.glb.gz" 0.48)
 # The skin of every animal in every clip and on hills: no holes, no limbs that leave the body, no tears (docs/world-viewer.md).
+# Mouths of animals: the lower jaw is parted when a model is loaded (examples/world/Jaw.h).
+add_executable(world_jaw examples/world/jaw_check.cpp "${AIVERSE_ROOT}/engine/render/Animation.cpp")
+target_include_directories(world_jaw PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}" "${AIVERSE_ROOT}/libraries/include")
+target_compile_options(world_jaw PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffunction-sections -fdata-sections>)
+target_link_options(world_jaw PRIVATE $<$<PLATFORM_ID:Linux>:-Wl,--gc-sections> $<$<PLATFORM_ID:Darwin>:-Wl,-dead_strip>)
+add_test(NAME world_jaw COMMAND world_jaw "${CMAKE_SOURCE_DIR}/examples/world/animals" "${CMAKE_SOURCE_DIR}/examples/world/bygone")
 find_package(Threads REQUIRED)
 add_executable(world_skin examples/world/skin_check.cpp "${AIVERSE_ROOT}/engine/render/Animation.cpp")
 target_include_directories(world_skin PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}" "${AIVERSE_ROOT}/libraries/include")
@@ -1034,6 +1052,7 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     add_test(NAME system_lives COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/lives.js")   # double stars grow old (docs/odd-stars.md)
     add_test(NAME site_arc COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_arc.js")
     add_test(NAME site_tabs COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/tabs.js")   # a press on a tab: the menu and the camera at once
+    add_test(NAME site_places COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/places.js")   # names of places go with the ground they were on
     add_test(NAME site_skies COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_skies.js")   # constellations, words of black holes
     add_test(NAME world_gas_giants COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/gas_giants.js")   # giants of other stars (docs/giants.md)
     add_test(NAME world_gas_check COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tools/world/gas_check.mjs")
@@ -1046,6 +1065,7 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     add_test(NAME world_fauna_past COMMAND world_fauna "${CMAKE_BINARY_DIR}/bygone-67.json" earth)
     set_tests_properties(world_fauna_past PROPERTIES DEPENDS bygone)
     add_test(NAME site_ancient COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/ancient.js")
+    add_test(NAME site_own_animals COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own_animals.js")
     add_test(NAME site_article COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_article.js")   # stories, places of the camera, words
 endif()
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")
