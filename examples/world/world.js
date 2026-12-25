@@ -1308,7 +1308,7 @@ async function mount(canvas, o) {
     wade(id = this.state().body) { return this.sound(id, false, bed => ({ depth: bed - 5, look: -6 })); },
     /// Down into its nearest open deep, where a giant comes by (docs/leviathans.md); which: 0 grazer, 1 ribbon, 2 bell, -1: whoever is next. False where none lives or no sea is so deep.
     async abyss(which = -1, id = this.state().body) {
-      const p = await this.sound(id, true, bed => ({ depth: Math.min(bed - 180, 320), look: -2 })); if (!p) return false;
+      const p = await this.sound(id, true, bed => ({ depth: Math.min(bed - 180, 240), look: -2 })); if (!p) return false;
       for (let k = 0; k < 300; k++) { if (this.state().body === id && this.under && M._world_leviathan_call(which)) return p; await new Promise(ok => setTimeout(ok, 100)); } return false;
     },
     /// The giant that is near: {name, plan, length, metres to its skin, calls: how many times it has raised its voice, state: 'comes', 'beside', 'leaves'}; null: none. leviathans: how many kinds live in the sea at hand.

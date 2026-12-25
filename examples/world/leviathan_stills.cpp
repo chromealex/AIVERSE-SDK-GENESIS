@@ -49,7 +49,7 @@ int main(int argc, char** argv) {
         gfx::RenderTargetPassDesc r; r.colorCount=2; r.colors[0].texture=f.groundSheet; r.colors[0].clearColor[3]=60000; r.colors[1].texture=f.groundMarks; r.depth.texture=f.groundDepth; dev->beginRenderTargets(r); dev->endPass();
         sea.prepare(*dev,f); under.prepare(*dev,f); giants.prepare(*dev,f); if (!draw) return;
         gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); sea.blend(*dev,f); under.blend(*dev,f); giants.blend(*dev,f); dev->endPass();
-        const float gain[4]={2.35f,0,0,0}; gfx::PassDesc q; q.colorTarget=shot; dev->beginPass(q); film.use(*dev); dev->setTexture(0,color); dev->setUniforms(0,gain,sizeof gain); dev->draw(3); dev->endPass(); };
+        const float gain[4]={float(env("GAIN",1)),0,0,0}; gfx::PassDesc q; q.colorTarget=shot; dev->beginPass(q); film.use(*dev); dev->setTexture(0,color); dev->setUniforms(0,gain,sizeof gain); dev->draw(3); dev->endPass(); };
     // The camera looks to where it comes from, or after it: the pose follows with a delay, as an eye does.
     const auto aim=[&](double dt) {
         const auto& s=giants.seen(); if (!s.on) return; const Vec d=s.at-f.eye; const double y=std::atan2(gp::dot(d,east),gp::dot(d,north)), q=std::atan2(gp::dot(d,up),std::hypot(gp::dot(d,east),gp::dot(d,north))), k=aimed ? 1-std::exp(-dt/1.4) : 1; aimed=true;
