@@ -78,10 +78,10 @@ void run(std::string name, const std::string& path, double speed, bool raw, bool
             if (t>1) { jump=std::max(jump,least/leg); air+=!down[i]; downs+=1; if (!down[i] && !st.legs[(i+1)%n].down && going<.02 && n>2) ++pairs; } }
         if (t>1) still=std::max(still,planet::length(ax.root-root)-speed*going*dt); root=ax.root; before=feet; was=down;
     }
-    if (!raw) {     // four pictures a second, and a film that is wound: the body is far on in the next one, and whoever stands there stands on the ground
+    if (!raw) {     // four pictures a second, and a film that is wound: the body is far on in the next one, and whoever stands there stands on the ground, or on the edge of a stone, half of the sole beside it
         double high=-1e9; const Vec from=b.up, way=b.way; for (int i=1;i<=24;++i) { const double gone=i<=12 ? speed*i*.25 : speed*3+i*7.3*leg, ph=phase+gone/stride, at=10+legTime*4+(i<=12 ? i*.25 : 3+(i-12)*dt); now=rest; sampleClip(clip,float((ph-std::floor(ph))*clip.duration),now); worldMatrices(m,now,w);
             b.up=planet::normalize(from+way*(gone/R)); Tread::Axes ax=Tread::tread(m,rig,st,b,1,ph,at,hills,now,w); for (std::size_t k=0;k<rig.legs.size();++k) if (st.legs[k].down) { double low=1e9; for (const auto& e:rig.legs[k].edge) { const float3 q=w[std::size_t(rig.legs[k].foot)].transformPoint(e); const Vec p=ax.root+ax.side*double(q.x)+ax.up*double(q.y)+ax.fore*double(q.z); low=std::min(low,(planet::length(p)-R-hills.at(planet::normalize(p)))/leg); } if (low<1e8) high=std::max(high,low); } }
-        check(high<.10,name+": feet hang after a leap, "+std::to_string(high)); b.up=from; st={};
+        check(high<(strewn ? .15 : .10),name+": feet hang after a leap, "+std::to_string(high)); b.up=from; st={};
         for (int i=0;i<3;++i) { now=rest; worldMatrices(m,now,w); Tread::tread(m,rig,st,b,0,phase,10+legTime*4-dt*(3-i),hills,now,w); }
     }
     if (!raw) {     // finer ground arrives under a standing body: it is up there at once, not wading in it

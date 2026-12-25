@@ -167,7 +167,7 @@ private:
     struct Goal { Vec to; quat shank, foot; };
     static Vec sole(const std::vector<mat4>& w, const Leg& l) { const float3 p=w[std::size_t(l.foot)].transformPoint(l.tip); return {p.x,p.y,p.z}; }
     static std::vector<Goal>& aims(std::size_t n) { static thread_local std::vector<Goal> v; v.resize(n); return v; }
-    static constexpr double kLeap=.45, kFar=4;      // of a leg: between two pictures more than a tenth of a second apart, between any two
+    static constexpr double kLeap=.2, kFar=4;      // of a leg: between two pictures more than a tenth of a second apart, between any two
     static constexpr double kGiven=.9;      // seconds a leg may be too short after the ground gave way under it: the foot goes down, it does not step anew
     static constexpr double kSteep=.7;            // no slope that anybody walks on
     static constexpr double kStray=.10, kLate=.42, kAgain=.12, kStraight=.97, kSag=.22, kUpright=.5;   // shares of a leg; seconds; of a leg; of the height; of the slope to the side that the trunk of a light four-legged body takes
