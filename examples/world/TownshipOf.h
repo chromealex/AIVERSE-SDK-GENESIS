@@ -32,7 +32,8 @@ public:
         if (way>=0) o.build.way=way; l.place=abode::place(j,h,life,year); abode::hands(l,h); l.known=true; o.homes.dress=tastes_.of(j,h,people.land.radius,life,year,l,o.build); if (found && found->at(year)) found->into(o.homes);
         { auto s=sunken(land_,h,people.land,year,o.plan,o.homes,numbers_,o.dayHours); auto d=diggings(land_,h,people.land,life,year,o.plan,numbers_,s.share); trail(d,o.plan,o.homes,year,h.folk.heightM); o.works=std::move(d.works); o.works.insert(o.works.end(),s.works.begin(),s.works.end()); o.house=s.cost; o.digs=std::move(d.all);
           const auto w=openings(land_,o.homes,year); o.works.insert(o.works.end(),w.begin(),w.end()); }
-        bodies(in,o); o.worn.clear(); if (o.homes.radius<1200) { Dwellers d; d.dig(o.pit()); d.set(o.plan,o.era,o.folk,Customs::of(o.folk,o.ways,o.dayHours,o.locked),year); o.worn=d.worn(o.homes.radius*Township::kRound,Township::kWorn); } return true;
+        bodies(in,o); o.worn.clear(); if (o.homes.radius<1200 && o.homes.works.empty()) {      // their day still goes by the plan, not by the houses they came to: no trace of it where nothing stands
+            Dwellers d; d.dig(o.pit()); d.set(o.plan,o.era,o.folk,Customs::of(o.folk,o.ways,o.dayHours,o.locked),year); o.worn=d.worn(o.homes.radius*Township::kRound,Township::kWorn); } return true;
     }
 private:
     planet::Json numbers_; const planet::Surface& land_; Peopled people; mutable abode::Tastes tastes_;
