@@ -1,0 +1,61 @@
+#pragma once
+// The last step of a people: one city over all the dry land (Era::Whole of src/Nation.h), built by what it knows and not by what we do. Cells of a net of six corners, each with a
+// great growth a kilometre or two high that goes on with the bodies of its villages (AbodeHomes.h), decks between them at several depths, ways through the air, moorings for ships.
+// Here for those who pour their houses: coils, bottles and combs of iron. Metres, z over the ground; no renderer. docs/folk-houses.md
+#include "AbodeHomes.h"
+
+namespace genesis::world::abode {
+
+inline constexpr double kCell=520;                 // from the middle of a cell to the next
+struct Steel { Rgb hull{.150,.128,.118}, deep{.060,.054,.054}, trim{.36,.21,.115}; };
+/// uv in metres: what the hull of the shader measures its plates and windows by.
+template<class F> void hull(Mesh& m, int nu, int nv, const F& P, double round, double up, Rgb k, double lit, Stuff s=kHull) { skin(m,nu,nv,P,std::max(std::round(round/46),1.)*46,up,tone(k,lit),s); }
+/// strand() and blade() of AbodeKinds.h with their uv in metres.
+inline void metres(Mesh& m, std::size_t from, double across, double along) { for (std::size_t i=from;i<m.points.size();++i) { m.points[i].u*=float(across); m.points[i].v*=float(along); } }
+inline void beam(Mesh& m, V a, V b, double sag, double r0, double r1, Colour k, int n, int sides) { const auto from=m.points.size(); strand(m,a,b,sag,r0,r1,k,kHull,n,sides); metres(m,from,kPi*(r0+r1)/4,2.5); }
+inline void vane(Mesh& m, V root, V along, V side, V face, double L, double W, double cup, double bow, double tip, Colour k, int nu, int nv) { const auto from=m.points.size(); blade(m,root,along,side,face,L,W,cup,bow,tip,k,kHull,nu,nv); metres(m,from,W,2); }
+template<class R> auto lathe(V c, const R& r, double H) { return [=](double a, double t) { return c+ring(a,r(a,t),H*t); }; }
+/// The mouth of a mooring: a trumpet open to the sky, its throat alight.
+inline void mooring(Mesh& m, V at, double R, double H, const Hues& h, const Steel& k, bool fine) {
+    const auto r=[=](double t) { return R*(.26+.74*std::pow(t,2.4)); }; hull(m,fine ? 60 : 14,fine ? 16 : 5,[=](double a, double t) { return at+ring(a,r(t)*(1+.012*std::cos(12*a)),H*t); },2*kPi*R*.6,H*1.3,mix(k.hull,h.glaze,.35),.55); hull(m,fine ? 60 : 14,fine ? 12 : 4,[=](double a, double t) { return at+ring(a,r(1-t*.9)*.965,H*(1-t*.9)); },2*kPi*R*.6,H*1.3,k.deep,.9,kDeck);
+    for (int i=0;i<(fine ? 3 : 1);++i) { const double z=1-.16*i, q=r(z); skin(m,fine ? 60 : 14,fine ? 6 : 3,[=](double a, double t) { const double g=2*kPi*t; return at+ring(a,q*1.01+R*.022*std::cos(g),H*z+R*.022*std::sin(g)); },2*kPi*q,4,tone(i ? h.glaze : k.trim,.8),i ? kGlow : kGlaze); } skin(m,fine ? 30 : 8,1,[=](double a, double t) { return at+ring(a,r(.12)*(1-t)+.1,H*.12); },4,1,tone(h.second,.9),kGlow);
+    if (fine) for (int i=0;i<6;++i) { const double a=2*kPi*i/6; beam(m,at+ring(a,r(.5),H*.5),at+ring(a+.25,R*1.45,H*1.02),-H*.10,R*.035,R*.012,tone(k.trim,.6),8,6); }
+}
+/// kinds: 0 a coil, 1 a bottle, 2 a comb, 3 rings round a shaft of light, 4 a thicket of lesser ones
+inline Form wholeCast(const Land& l, const Style& s, int kind, unsigned seed) {
+    Form f; const Hues h=hues(l,s); Steel k; k.hull=mix(k.hull,times(h.wall,.55),.30); k.trim=mix(k.trim,h.wall,.4); const auto q=[&](unsigned i) { return chance(seed*811ull+unsigned(kind)*31,i); }; f.high=1000;
+    for (int far=0;far<2;++far) { Mesh& m=far ? f.far : f.near; const bool fine=!far; const auto n=[&](int a, int b) { return fine ? a : b; }; m.lit(1,0,.3,.4);
+        if (kind==0) { const double H=1500+700*q(1), R=74; f.high=H; const double turns=4.5+2*q(2), sg=q(3)<.5 ? 1 : -1; const auto r=[=](double a, double t) { return R*(1.35-.85*t)*(1+.10*std::pow(std::fabs(std::cos(3*a)),3.))+90*std::pow(std::max(1-t*7,0.),2); }; hull(m,n(64,12),n(60,14),lathe({},r,H),2*kPi*R,H,k.hull,.5);
+            const auto C=[=](double t) { const double a=sg*turns*2*kPi*t; return ring(a,(R*(1.30-.85*(.05+.80*t))+38*(1-.55*t)),H*(.03+.78*t)); }; hull(m,n(20,6),n(360,70),along(C,[=](double a, double t) { return 47*(1-.62*t)*(1+.07*std::cos(3*a)); }),46*5,turns*2*kPi*R*1.3,mix(k.hull,k.trim,.30),.6);
+            m.lit(1,1,.2,.2); skin(m,n(6,3),n(360,70),along([=](double t) { const V c=C(t); const double g=std::atan2(c.y,c.x); return c+ring(g,48*(1-.62*t),-6); },[=](double, double t) { return 3.4*(1-.5*t); }),3,900,tone(h.second,.9),kGlow); m.lit(1,0,.3,.4); mooring(m,{0,0,H*.93},150+40*q(4),190,h,k,fine); for (int i=0;i<n(5,3);++i) { const double a=2*kPi*i/5+q(5)*6; beam(m,ring(a,R*.5,H*.9),ring(a+.2,R*.9,H*1.32+120*q(unsigned(10+i))),20,5,.8,tone(k.trim,.7),n(12,4),n(6,3)); } }
+        else if (kind==1) { const double H=1050+500*q(1), R=165; f.high=H; const auto r=[=](double a, double t) { return R*(.24+.76*soft(.60,.16,t))*(1+.035*std::cos(14*a)*soft(.7,.2,t)+.02*std::sin(t*60))+30*std::max(1-t*9,0.); }; hull(m,n(96,16),n(70,14),lathe({},r,H),2*kPi*R*.8,H,k.hull,.5);
+            for (int j=0;j<n(3,2);++j) { const double t=.17+.13*j, z=H*t, q2=r(0,t); skin(m,n(80,16),n(8,4),[=](double a, double v) { const double g=2*kPi*v; return ring(a,q2*1.02+(16-3*j)*std::cos(g),z+9*std::sin(g)); },2*kPi*q2,40,tone(j%2 ? h.glaze : k.trim,.75),kGlaze); m.lit(1,1,.2,.2); skin(m,n(80,16),n(4,3),[=](double a, double v) { const double g=2*kPi*v; return ring(a,q2*1.05+15+2.5*std::cos(g),z-7+2.5*std::sin(g)); },2*kPi*q2,8,tone(h.second,.9),kGlow); m.lit(1,0,.3,.4); }
+            const int hn=n(16,8); for (int i=0;i<hn;++i) { const double a=2*kPi*i/hn+.2, t=.30+.20*q(unsigned(20+i)), b=r(a,t); beam(m,ring(a,b*.9,H*t),ring(a,b+90+130*q(unsigned(40+i)),H*t+60+90*q(unsigned(60+i))),-25,11,1.2,tone(mix(k.trim,h.glaze,.45),.75),n(12,4),n(8,3)); } mooring(m,{0,0,H*.94},135,150,h,k,fine); }
+        else if (kind==2) { const int ribs=9; const double L=430; f.high=820; for (int i=0;i<ribs;++i) { const double x=(double(i)/(ribs-1)-.5)*L, H=(430+390*q(1))*(.55+.45*std::sin(kPi*(i+.8)/(ribs+.6)))*(.88+.24*q(unsigned(70+i))), W=118*(.8+.3*std::sin(kPi*(i+.5)/ribs)); const auto P=[=](double a, double t) { const double g=kPi*t, w=std::pow(std::max(std::cos(g*.5),0.),.42); return V{x+31*std::cos(a)*(.35+.65*w),W*std::sin(a)*(w*.97+.03),t<=0 ? -1 : H*std::sin(g*.5)}; }; hull(m,n(40,10),n(44,9),P,300,H,i%3==1 ? mix(k.hull,k.trim,.35) : k.hull,.5); if (fine) { m.lit(1,1,.2,.2); for (int g:{-1,1}) strand(m,V{x+24,g*W*.99,20},V{x+24,g*W*.55,H*.80},0,2.2,1.6,tone(h.second,.9),kGlow,10,4); m.lit(1,0,.3,.4); } }
+            vane(m,V{0,0,600},unit(V{.25,0,1}),V{0,1,0},unit(V{1,0,-.25}),620,105,-.5,.12,.35,tone(mix(k.hull,h.glaze,.30),.65),n(12,3),n(30,6)); vane(m,V{-90,0,560},unit(V{-.35,0,1}),V{0,1,0},unit(V{1,0,.35}),430,80,.5,-.12,.35,tone(k.hull,.6),n(12,3),n(24,6)); }
+        else if (kind==3) { const int rings=11; f.high=1150; const double R=178; for (int i=0;i<rings;++i) { const double t=double(i)/rings, z=70+f.high*.92*t, big=R*(1-.42*t)*(.86+.22*q(unsigned(30+i))), th=(38-14*t), off=22*(q(unsigned(50+i))-.5); hull(m,n(84,14),n(14,5),[=](double a, double v) { const double g=2*kPi*v; return V{off,0,0}+ring(a,big+th*.8*std::cos(g)*(1+.1*std::cos(9*a)),z+th*1.05*std::sin(g)); },2*kPi*big,th*6,i%4==2 ? mix(k.hull,h.glaze,.25) : k.hull,.55); }
+            m.lit(1,1,.2,.2); skin(m,n(18,6),n(20,4),lathe({},[=](double, double t) { return 15*(1-.5*t)+3*std::sin(t*40); },f.high),40,900,tone(mix(h.second,{1,.9,.7},.4),.9),kGlow); m.lit(1,0,.3,.4); for (int i=0;i<6;++i) { const double a=2*kPi*i/6; beam(m,ring(a,R*1.12,-1),ring(a+.5,R*.52,f.high*1.04),-60,17,8,tone(k.trim,.6),n(26,6),n(8,4)); } mooring(m,{0,0,f.high},120,120,h,k,fine); }
+        else { f.high=520; const int all=n(15,9); for (int i=0;i<all;++i) { const double a=i*2.39996+q(1)*6, d=(26+190*std::sqrt((i+.5)/15.)), H=130+430*std::pow(q(unsigned(100+i)),1.6), R=19+26*q(unsigned(130+i)); const V c=ring(a,d); const int form=int(q(unsigned(160+i))*3); const double w=q(unsigned(190+i))*6; const auto r=[=](double g, double t) { return R*(form==0 ? 1.15-.85*std::pow(t,1.7) : form==1 ? .42+.58*soft(.75,.35,t)+.35*soft(.88,1.,t) : .8+.25*std::sin(t*9+w)*(1-t))*(1+.05*std::cos(5*g+t*8+w)); }; hull(m,n(26,7),n(22,5),lathe(c,r,H),2*kPi*R,H,i%4==1 ? mix(k.hull,k.trim,.5) : i%5==2 ? mix(k.hull,h.glaze,.35) : k.hull,.5); hull(m,n(26,7),1,[=](double g, double t) { return c+ring(g,r(g,1)*(1-t)+.05,H); },2*kPi*R,R,k.deep,.6,kDeck); } }
+        if (kind<4) for (int d=0;d<2;++d) { const double z=95+120*d, R=(kind==2 ? 262 : 236)-30*d; hull(m,n(72,12),1,[=](double a, double t) { return ring(a,R*(1-.62*t)*(1+.05*std::cos(6*a+d)),z); },900,150,k.deep,.6,kDeck); hull(m,n(72,12),n(4,2),[=](double a, double t) { return ring(a,(R-26*t*t)*(1+.05*std::cos(6*a+d)),z-26*t); },2*kPi*R,30,k.hull,.6); }
+        m.settle(); for (std::size_t i=0;i<m.points.size();++i) { const double z=m.points[i].z; m.light[i][2]=std::uint8_t(60); (void)z; } }
+    sky(f,8); for (Mesh* m:{&f.near,&f.far}) for (std::size_t i=0;i<m->points.size();++i) if (m->light[i][0]>0) m->light[i][0]=std::uint8_t(m->light[i][0]*(.22+.78*soft(-40,620,m->points[i].z)));      // the neighbours take the sky away below
+    f.walls={{{0,0,f.high*.4},{120,0,f.high*.4}}}; f.until=2600; return f;
+}
+/// What lies under all of it: a deck with six corners.
+inline Form wholeFloor(const Land& l, const Style& s) { Form f; const Hues h=hues(l,s); const Steel k; for (int far=0;far<2;++far) { Mesh& m=far ? f.far : f.near; m.lit(.35,0,.3,.4); hull(m,6,far ? 2 : 6,[=](double a, double t) { return ring(a+kPi/6,kCell/std::sqrt(3.)*(1-t)+.1,34); },900,300,k.deep,.6,kDeck); hull(m,6,1,[=](double a, double t) { return ring(a+kPi/6,kCell/std::sqrt(3.),-90+124*t); },900,124,k.hull,.6); } f.high=6; f.until=2600; (void)h; return f; }
+/// A way through the air from cell to cell, and above it those who fly.
+inline Form wholeWay(const Land& l, const Style& s, int kind) {
+    Form f; const Hues h=hues(l,s); Steel k; k.hull=mix(k.hull,times(h.wall,.55),.30); const double L=kCell; for (int far=0;far<2;++far) { Mesh& m=far ? f.far : f.near; const auto n=[&](int a, int b) { return far ? b : a; }; m.lit(.7,0,.3,.4); const double r=kind ? 9 : 15;
+        if (kind<2) { hull(m,n(14,5),n(40,5),[=](double a, double t) { return V{L*(t-.5),r*1.5*std::cos(a),(kind ? 30 : 0)+-26*4*t*(1-t)*(kind ? -1 : 1)+r*std::sin(a)}; },r*8,L,mix(k.hull,k.trim,.25*kind),.55); m.lit(1,1,.2,.2); if (!far) for (int g:{-1,1}) strand(m,V{-L/2,g*r*1.55,kind ? 30. : 0.},V{L/2,g*r*1.55,kind ? 30. : 0.},kind ? 26 : -26,1.1,1.1,tone(h.second,.9),kGlow,30,4); }
+        else for (int g:{-1,1}) skin(m,1,n(12,3),[=](double a, double t) { return V{L*(t-.5),g*16.+(a/kPi-1)*9,14*std::sin(t*kPi*2)*0}; },18,L,tone(g>0 ? h.second : Rgb{1,.93,.8},.9),kStream); }
+    f.high=30; f.until=2600; return f;
+}
+struct Whole { int kind; unsigned own; double x, y, turn, scale, high; };       // kind: 0..4 as above, 5 floor, 6..8 ways; high: over the ground
+/// What stands within `far` metres of a place of the net, the great ones where many meet.
+inline void whole(double far, unsigned seed, const std::function<void(const Whole&)>& put) {
+    const int n=int(far/kCell/.8660254)+2; for (int j=-n;j<=n;++j) for (int i=-n;i<=n;++i) { const double x=(i+j*.5)*kCell, y=j*kCell*.8660254; if (std::hypot(x,y)>far) continue; const auto q=[&](unsigned k) { return chance((std::uint64_t(unsigned(i+4096))<<20^std::uint64_t(unsigned(j+4096)))*2654435761ull+seed,k); };
+        const double crowd=.5+.5*std::sin(x*.00115+seed)*std::cos(y*.00131+seed*.7), v=q(1); const int kind=v<.10+.16*crowd ? 0 : v<.36+.10*crowd ? 1 : v<.55 ? 2 : v<.70 ? 3 : 4; const double scale=(kind==4 ? .85 : .62)+.55*crowd*(.6+.6*q(2)); put({kind,unsigned(q(3)*2),x+30*(q(4)-.5),y+30*(q(5)-.5),q(6)*6.283,scale,0}); put({5,0,x,y,0,1,0});
+        if (kind<4 && std::hypot(x,y)<far*.6) put({4,unsigned(q(3)*2),x,y,q(7)*6.283,.62,0});      // the thicket at the feet of the great ones
+        for (int e=0;e<3;++e) { const double a=e*kPi/3, mx=x+std::cos(a)*kCell/2, my=y+std::sin(a)*kCell/2; const double p=q(unsigned(10+e)); if (p<.62) put({6+(p<.25),0,mx,my,a,1,240+130*std::floor(q(unsigned(20+e))*4)}); if (q(unsigned(30+e))<.60) put({8,0,mx,my,a,1,180+90*std::floor(q(unsigned(40+e))*9)}); } }
+}
+} // namespace genesis::world::abode

@@ -100,7 +100,8 @@ struct Plot { std::uint64_t id=0; Kind kind=Kind::Home; double x=0, y=0, heading
 struct Way { std::vector<std::array<double,2>> line; double width=2; int grade=0; bool bridge=false; double built=-1e9, gone=1e9; };       // 0 a path, 1 earth, 2 paved, 3 a highway
 struct Fence { std::vector<std::array<double,2>> line; double height=4; std::vector<std::array<double,2>> gates; double built=-1e9, gone=1e9; };
 struct District { std::uint64_t id=0; std::uint32_t number=0; enum class Use : std::uint8_t { Homes, Craft, Works, Port, Middle } use=Use::Homes; double x=0, y=0, radius=65, density=.5, population=0, jobs=0, built=-1e9, gone=1e9; };      // number: its place in the net of AbodeCity.h
-struct Town { std::uint64_t id=0; planet::Vec up{0,1,0}; double radius=200, population=100, power=0; Material material=Material::Wood; Era era=Era::Farm; unsigned seed=1; std::uint64_t version=0; std::array<double,9> since{}; std::vector<Plot> plots; std::vector<Way> ways; std::vector<Fence> walls; std::vector<District> districts; };      // since: the years in which the ages of AbodePlan.h came; those to come lie far ahead
+struct Town { std::uint64_t id=0; planet::Vec up{0,1,0}; double radius=200, population=100, power=0; Material material=Material::Wood; Era era=Era::Farm; unsigned seed=1; std::uint64_t version=0; std::array<double,9> since{}; std::vector<Plot> plots; std::vector<Way> ways; std::vector<Fence> walls; std::vector<District> districts; double whole=0; };      // whole: metres to which the one city over all the land is built round it, AbodeWhole.h
+         // since: the years in which the ages of AbodePlan.h came; those to come lie far ahead
 inline std::array<double,9> ages(Era now) { std::array<double,9> a; for (int i=0;i<9;++i) a[std::size_t(i)]=i<=int(now) ? -1e9 : 1e9; return a; }
 
 } // namespace genesis::world::abode
