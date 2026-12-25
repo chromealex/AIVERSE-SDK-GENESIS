@@ -457,7 +457,7 @@ function ahead(gl) {
   };
   const alone = q => { const w = q.twin; if (!w) return; q.twin = null; if (real === w.p) { raw.useProgram(null); real = null; } raw.deleteProgram(w.p); };
   // In the picture itself (gl.patient) a thing whose program is not built yet comes a moment later instead of holding everything for it.
-  const use = () => { const q = made.get(want); if (q && !q.done) { const can = gl.patient || slow && q.long; if (later && can && !full(q)) { short(q); if (!q.twin || q.twin.bad || instead(q)) send(want, q); } if (later ? can && (slow && !q.sent || !raw.getProgramParameter(want, later.COMPLETION_STATUS_KHR)) : (gl.patient || q.long) && (built === document.timeline.currentTime || !gl.calm && performance.now() - ended < 2500)) { gl.late = (gl.late || 0) + 1; return instead(q); } settle(want, q); ended = performance.now(); } if (q && q.broken) return instead(q); if (real !== want) { raw.useProgram(want); real = want; } return true; };
+  const use = () => { const q = made.get(want); if (q && !q.done) { if (gl.trial && !gl.patient) q.must = true; const can = gl.patient || gl.trial || slow && q.long; if (later && can && !full(q)) { short(q); if (!q.twin || q.twin.bad || instead(q)) send(want, q); } if (later ? can && (slow && !q.sent || gl.trial || !raw.getProgramParameter(want, later.COMPLETION_STATUS_KHR)) : (gl.patient || q.long) && (built === document.timeline.currentTime || !gl.calm && performance.now() - ended < 2500)) { gl.late = (gl.late || 0) + 1; return instead(q); } settle(want, q); ended = performance.now(); } if (q && q.broken) return instead(q); if (real !== want) { raw.useProgram(want); real = want; } return true; };
   // The scene has no grid of fixed lamps (StaticLightGrid.h of the engine), so its code goes: it is half of what the shader of a craft is built from, and the compiler of Direct3D
   // now and then breaks on it, "X8000 Internal Compiler Error: Index Dimension 1 out of range" (cloud Windows, Dec 25 2026: two runs of four; none of three without it).
   own('shaderSource', (s, t) => { t = spare(t).replace(/if ?\(useStaticLightGrid\(\)\)/g, 'if (false)'); if (slow) t = t.replace(/^#define HLSL 0$/m, '#define HLSL 1'); if (gl.slim) t = slim(t, gl.slim); texts.set(s, t); raw.shaderSource(s, t); });
@@ -472,11 +472,15 @@ function ahead(gl) {
   own('uniform1i', (l, v) => { if (!l || !l.late) { use(); raw.uniform1i(l, v); return; } const q = open(l.late); if (q) q.units.set(l.name, v); else { use(); raw.uniform1i(raw.getUniformLocation(l.late, l.name), v); } });
   own('getUniformBlockIndex', (p, n) => { const q = open(p); if (!q) return raw.getUniformBlockIndex(p, n); q.blocks.push([n, null]); return 1e6 + q.blocks.length - 1; });
   own('uniformBlockBinding', (p, i, v) => { const q = made.get(p); if (i < 1e6) raw.uniformBlockBinding(p, i, v); else if (q && !q.done) q.blocks[i - 1e6][1] = v; });
-  own('compileShader', s => { if (!texts.has(s)) raw.compileShader(s); }); own('linkProgram', p => { const q = open(p); if (!q) raw.linkProgram(p); else if (gl.eager) { if (later) send(p, q); else settle(p, q); gl.eager.push(p); } else if (later && q.parts.some(s => FIRST.test((texts.get(s) || '').slice(-400)))) send(p, q); });
+  own('compileShader', s => { if (!texts.has(s)) raw.compileShader(s); }); own('linkProgram', p => { const q = open(p); if (!q) raw.linkProgram(p); else if (gl.eager) { if (later) send(p, q); else settle(p, q); gl.eager.push(p); } else if (later && q.parts.some(s => FIRST.test((texts.get(s) || '').slice(-400)))) { q.must = true; send(p, q); } });
   own('detachShader', (p, s) => { const w = open(p) && waits.get(s); if (w) w.off = true; else raw.detachShader(p, s); }); own('deleteShader', s => { const w = waits.get(s); if (w) w.gone = true; else raw.deleteShader(s); });
   own('useProgram', p => { want = p; });
   own('deleteProgram', p => { const q = open(p); if (made.has(p)) alone(made.get(p)); if (q) for (const s of q.parts) { const w = waits.get(s); waits.delete(s); if (w && w.gone) raw.deleteShader(s); } made.delete(p); if (real === p) { raw.useProgram(null); real = null; } if (want === p) want = null; raw.deleteProgram(p); });
   for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) own(k, (...a) => { if (!use()) return; if (gl.behind && gl.patient) { const q = made.get(real); if (q && q.done && !q.drawn && gl.fresh++) { gl.held++; gl.late = (gl.late || 0) + 1; return; } } const now = document.timeline.currentTime; if (now !== beat) { beat = now; beats.push(performance.now()); if (beats.length > 8) beats.shift(); } const q = made.get(real); if (q && q.done && !q.drawn) { q.drawn = true; first_.push([q.sign, performance.now()]); } raw[k](...a); });
+  // How many of those the first picture can not do without (q.must) are not built yet. Where the driver can not tell, none: asking would be waiting.
+  // gl.trial: a picture nobody sees, drawn only to learn what else it needs. What is not built is asked for and left out.
+  gl.canTry = !!later;
+  gl.building = () => { let n = 0; if (later) for (const [p, q] of made) if (q.must && !q.done && q.sent && !raw.getProgramParameter(p, later.COMPLETION_STATUS_KHR)) n++; return n; };
   // At most `most` are with the driver at a time. How many are left.
   return most => {
     if (!later) return 0; let busy = 0, left = 0;
@@ -1994,6 +1998,8 @@ async function mount(canvas, o) {
     async galaxy(row) { return galaxy(await (await book()).row(row)); },
     get island() { return isle.q; },
     /// Satellites, debris and nameless moons, a point each: which kinds of SWARM are drawn (numbers; null: all) ...
+    /// Collectors round a star that is in the scene, up to a Dyson sphere (docs/star-swarm.md): {make: 0 mirrors | 1 leaves | 2 sails, grams: of a m2, hotK, cover: share of the light 0..1, au, seed, leads: their stuff bears a current and a load, as iron does: bands are joined}; null: none. The orbit in au, 0: it cannot be.
+    collectors(id, c) { const i = names.indexOf(id); return i < 0 ? 0 : M._world_collectors(i, c ? c.make || 0 : 0, c && c.grams || 4, c && c.hotK || 900, c && c.au || 0, c ? c.cover : 0, c && c.seed || 1, c && c.leads ? 1 : 0); },
     kinds(list) { M._world_swarm_kinds(list ? list.reduce((a, k) => a | 1 << k, 0) : -1); return this; },
     /// ... and the one within `px` pixels of a place: {id (of a moon: show(id) goes there), name, kind, altitudeKm, periodMin, inclinationDeg, x, y, old}; null: none. old: the elements are of a snapshot.
     circling(x, y, px = 9) {
