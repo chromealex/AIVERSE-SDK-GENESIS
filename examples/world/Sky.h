@@ -76,6 +76,7 @@ public:
         using namespace course;
         for(int i=0;i<3;++i) scene_[i]=scene[i];
         const int top=space.root(view.body); own_=top>=0 && space.breadth(top)>0 ? worlds.place(top)*(1/kPc) : Vec{};
+        crowd_=top>=0 ? space.bodies[std::size_t(top)].crowd : 0; if(crowd_>0) around_=view.from(worlds,top)*(1/kPc);
         eye_=worlds.place(view.body)+view.eye; galaxy_=view.galaxy; vertices_.clear(); indices_.clear(); orbits_=0;
         const double radius=worlds.anchor(view.body).radius; if(lines<0) lines=std::max(view.between,smooth(std::log(6.),std::log(20.),std::log(view.focus/radius)));
         lines*=1-smooth(.02,.3,view.galaxy); if(lines<=.003) return;
@@ -104,7 +105,8 @@ public:
         const auto turned=[&](Vec v) { return float4{float(dot(scene_[0],v)),float(dot(scene_[1],v)),float(dot(scene_[2],v)),0}; };
         const Vec axis[3]{{1,0,0},{0,1,0},{0,0,1}}; for(int i=0;i<3;++i) store(u.turn[i],clip*turned(axis[i]));
         const double kpc=1/(1000*kPc); const Vec g=galactic(eye_)*kpc;       // from the Sun: to the centre, along the rotation, up
-        const double out=have_[Galaxy] ? smooth(.25,1.6,std::fabs(g.z)) : 0; const bool gone=length(g)>4e4;       // the Galaxy is less than a dot
+        // The picture of the Milky Way was taken from the Sun: far from it in the disc, where a system has been put, its light is counted from the picture of the Galaxy instead.
+        const double out=have_[Galaxy] ? std::max(smooth(.25,1.6,std::fabs(g.z)),crowd_>0 ? smooth(.8,3,std::hypot(g.x,g.y)) : 0.) : 0; const bool gone=length(g)>4e4;       // the Galaxy is less than a dot
         for(int i=0;i<3;++i) u.eye[i]=float(at(eye_,i)/kPc);
         u.eye[3]=float(Dot::size(height)*2/height); u.more[0]=asp; u.more[1]=float(night); u.more[2]=float(out); u.more[3]=float(night*(1-smooth(1,6,length(g))));
         // Rays: the camera's axes in the Galaxy.
@@ -114,11 +116,16 @@ public:
         if((have_[MilkyWay] || have_[Galaxy]) && night>.003 && !lines && !gone) {
             dev.setPipeline(farPipe_); dev.setTexture(0,maps_[MilkyWay]); dev.setTexture(1,maps_[Galaxy]); dev.setUniforms(0,&u,sizeof u); dev.draw(3);
         }
-        const auto cloud=[&](const Cloud& c, float strength) {
+        const auto cloud=[&](const Cloud& c, float strength, bool home) {
             if(!c.count || strength<=.003f) return;
-            u.more[3]=strength; dev.setPipeline(starPipe_); dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,c.places); dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,std::max(1u,std::uint32_t(c.count*(keep<1 && &c==&near_ && length(eye_)<kPc ? keep*.4 : keep))));      // at home the brightest seventh is all an eye sees in a small picture
+            u.more[3]=strength; dev.setPipeline(starPipe_); dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,c.places); dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,std::max(1u,std::uint32_t(c.count*(keep<1 && home ? keep*.4 : keep))));      // at home the brightest seventh is all an eye sees in a small picture
         };
-        if(!lines && !gone) { cloud(near_,u.more[3]); cloud(giants_,float(out*night*9)); }
+        if(!lines && !gone) { cloud(near_,u.more[3],length(eye_)<kPc); cloud(giants_,float(out*night*9),false); }
+        if(!lines && crowd_>0) {      // Its neighbours nobody has measured. They are drawn: those of the Sun, turned about, nearer to one another where stars stand closer.
+            const Vec t[3]{{.36,-.8,-.48},{.48,.6,-.64},{.8,0,.6}}; const double k=std::cbrt(crowd_); const Uniforms was=u;      // t: where the axes of the catalogue lie here
+            for(int i=0;i<3;++i) { store(u.turn[i],clip*turned(t[i])); u.eye[i]=float(dot(t[i],around_)*k); }
+            u.right[3]=u.up[3]=u.home[3]=0; cloud(near_,float(night*std::pow(k,1.216)),length(around_)<.05); u=was;
+        }
         if(!indices_.empty()) {
             for(int i=0;i<3;++i) for(int k=0;k<4;++k) u.turn[i][k]=clip.m[i*4+k];
             for(int k=0;k<4;++k) u.home[k]=clip.m[12+k];
@@ -194,6 +201,7 @@ private:
     Vec scene_[3]{{1,0,0},{0,1,0},{0,0,1}}, eye_;
     Vec own_;               // parsecs: the system of several stars the eye is at. Seen from outside of it they would stand there twice, as bodies and in the catalogue
     double galaxy_=0;
+    double crowd_=0; Vec around_;       // of the star the eye is at, see Body::crowd; the eye from it, parsecs
     int orbits_=0;
     std::vector<Zone> zones_;
     std::vector<Vertex> vertices_;
@@ -324,14 +332,16 @@ void main(){ vec3 d=normalize(vD), c=vec3(0.); float px=uBack.w;
   if(uMore.z>0.){ const float H=.55, R=17.5; vec3 e=vec3(-uHome.y,uHome.x-8.15,uHome.z), r=vec3(-d.y,d.x,d.z);
     float z=abs(r.z)<1e-5?1e-5:r.z, a=(-H-e.z)/z, b=(H-e.z)/z, t0=max(min(a,b),0.), t1=max(a,b);
     float A=max(dot(r.xy,r.xy),1e-6), B=dot(e.xy,r.xy), D=B*B-A*(dot(e.xy,e.xy)-R*R); t0=max(t0,(-B-sqrt(max(D,0.)))/A); t1=min(t1,(-B+sqrt(max(D,0.)))/A);
-    if(D>0. && t1>t0){ const int N=26; float s=(t1-t0)/float(N), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 L=vec3(0.);
+    if(D>0. && t1>t0){ const int N=26; float in_=smoothstep(1.2,.3,abs(e.z)), dust=0.; float s=(t1-t0)/float(N), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 L=vec3(0.);
       for(int i=0;i<N;++i){ float t=t0+s*(float(i)+j); vec3 p=e+r*t; float q=length(p.xy);
         vec3 m=textureLod(tex1,p.xy*vec2(1.,-1.)/36.+.5,max(log2(max(t*px,s*length(r.xy)*.35)*42.7),0.)).rgb; m=m*m;
-        L+=m*exp(-abs(p.z)/.12)*4.2*s + vec3(1.,.80,.56)*exp(-length(vec3(p.xy,p.z*1.7))*1.9)*1.1*s*smoothstep(3.,1.,q); }
+        dust+=in_*exp(-abs(p.z)/.07)*(.8+2.2*exp(-q/.35))*s; L+=(m*exp(-abs(p.z)/.12)*4.2*s + vec3(1.,.80,.56)*exp(-length(vec3(p.xy,p.z*1.7))*1.9)*1.1*s*smoothstep(3.,1.,q))*exp(-vec3(.8,1.,1.25)*dust*(.6+.8*value(vec2(atan(r.y,r.x)*14.,r.z*30.)+vec2(0.,t*.3),9u))); }      // inside the disc its dust hides what is far, as along the Milky Way of our own sky
       // Where the picture is stretched, clouds of its own go on inside it: each size appears only when it is wider than a pixel
       // and than the way of the ray through the disc: seen from its edge the pattern of a plane would lie in stripes.
       float t=clamp(-e.z/z,t0,t1), w=t*px, k=0., g=1.; vec2 p=e.xy+r.xy*t+64.; w=max(w,.03*length(r.xy)/abs(z)-.03); for(int i=0;i<7;++i){ float f=8.*exp2(float(i)); k+=g*value(p*f,uint(i))*smoothstep(.5,.15,w*f); g*=.75; }
-      L*=exp(.26*k)*mix(.09,.42,smoothstep(3.,34.,length(e))); c+=(1.-exp(-L))*uMore.z; } }
+      L*=exp(.26*k)*mix(.09,.42,smoothstep(3.,34.,length(e)));
+      // Among the stars the eye gets used to their light: the thin glow of the near ones over and under the disc gives way to the band, and the old stars of the middle are yellow.
+      { float l=max(L.r,max(L.g,L.b)); L*=mix(vec3(1.),l/(l+.14-.09*exp(-length(e)/1.6))*mix(vec3(1.),vec3(.95,.72,.46),exp(-length(e)/1.6)),in_); } c+=(1.-exp(-L))*uMore.z; } }
   o=vec4(rtsEncodeScene(c*uMore.y),0.); }
 )";
     static constexpr const char* kLineV=GENESIS_SKY_BLOCK R"(

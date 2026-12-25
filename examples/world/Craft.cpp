@@ -15,7 +15,6 @@ namespace {
 constexpr double kRad=kPi/180;
 constexpr float kTile=1.44f;                        // metres of one repeat of a finish (kit.py, web_craft.py)
 constexpr int kCells=4, kFinishes=7, kFinishMaps=3;           // mylar, the eighth, is foil of another colour
-constexpr double kKeep=20;                          // seconds a model stays after it was last seen
 constexpr double kPoint=1.2;                        // pixels: smaller is a point of the page
 
 Vec north(Vec d) {
@@ -479,6 +478,12 @@ bool Craft::dress(render::Model& m, const std::string& glb, Shape& shape, double
     shape.face=best;
     const auto size=m.boundsMax-m.boundsMin;
     shape.size=std::max({size.x,size.y,size.z}); shape.middle=(m.boundsMin.y+m.boundsMax.y)/2;
+    double all=0, out=0, high=0;
+    for (const auto& t:shape.skin) {
+        const auto c=(t.a+t.b+t.c)*(1/3.f), n=render::cross(t.b-t.a,t.c-t.a); const double area=std::sqrt(double(render::dot(n,n)));
+        all+=area; out+=area*(double(c.x)*c.x+double(c.z)*c.z); high+=area*c.y;
+    }
+    if (all>0) { shape.wide=std::sqrt(2*out/all); shape.mean=high/all; }
     return true;
 }
 
@@ -500,6 +505,22 @@ Craft::Shape* Craft::shape(gfx::Device& device, const std::string& model) {
     for (auto& image:m->images) spare(image);
     s.model=std::move(m); --waiting_;
     return &s;
+}
+
+void Craft::foot(int index, const Frame& f, float4 out[2]) {
+    out[0]=out[1]={};
+    const auto b=bodies_.find(index);
+    if (b==bodies_.end()) return;
+    double best=600;
+    for (auto& it:b->second.items) {
+        const auto s=shapes_.find(it.model);
+        if (!it.onGround || !it.settled || s==shapes_.end() || !s->second.model) continue;
+        Place p; if (!pose(index,b->second,it,&s->second,p)) continue;
+        const Vec to=p.at-f.eye; const double d=length(to);
+        if (d>=best) continue;
+        best=d; const auto at=f.toSceneAxis(to);
+        out[0]={at.x,at.y,at.z,float(s->second.wide)}; out[1]={float(s->second.mean),0,0,0};
+    }
 }
 
 // The craft at hand decides about the light of the models and, off the ground, about the sun's map: it is alone there.
@@ -602,8 +623,9 @@ void Craft::submit(render::Renderer3D& renderer, const Frame& f) {
     if (now_!=f.seconds) {              // the first body of a frame
         now_=f.seconds; loaded_=false; wanted_=waiting_=0;
         for (auto s=shapes_.begin();s!=shapes_.end();)
-            if (s->second.model && now_-s->second.seen>kKeep) { render::releaseModel(*device_,*s->second.model); s=shapes_.erase(s); }
+            if (s->second.model && now_-s->second.seen>keep_) { render::releaseModel(*device_,*s->second.model); s=shapes_.erase(s); }
             else ++s;
+        if (keep_<20 && dressed_ && !resident()) strip(*device_);
     }
     if (b==bodies_.end()) return;
     if (glows_ && int(standing_>>32)==f.body+1) bounce_.attach(renderer,f.toScene(foot_),f.unit);
@@ -641,6 +663,8 @@ void Craft::submit(render::Renderer3D& renderer, const Frame& f) {
             const float hid=behind(p.at,sun,b->second.radius), dark=f.torch.on() && hid>.5f ? 0.f : hid*.85f;
             draw.tint={1-dark,1-dark,1-dark,1};
         }
+        // At the 460 C of Venus white paint has long been baked brown and dusted over: as white as at the start it glared on that dark ground.
+        if (it.onGround && under_[f.body].air.hot.x>.005f) draw.tint={.40f,.355f,.31f,1};
         renderer.drawModel(draw);
     }
 }
@@ -650,11 +674,16 @@ std::size_t Craft::resident() const {
     return std::size_t(std::count_if(shapes_.begin(),shapes_.end(),[](const auto& s) { return bool(s.second.model); }));
 }
 
+void Craft::strip(gfx::Device& device) {
+    for (auto& image:finish_) if (image.tex.valid()) device.destroyTexture(image.tex);
+    finish_.clear(); means_.clear(); dressed_=false;
+}
+
 void Craft::shutdown(gfx::Device& device) {
     for (auto& [name,s]:shapes_) if (s.model) render::releaseModel(device,*s.model);
-    for (auto& image:finish_) if (image.tex.valid()) device.destroyTexture(image.tex);
+    strip(device);
     bounce_.drop();
-    shapes_.clear(); finish_.clear(); dressed_=false;
+    shapes_.clear();
 }
 
 } // namespace genesis::world

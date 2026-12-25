@@ -20,7 +20,7 @@ const PLACES = {
     ours: 'Свет вокруг дыры изгибается по расчёту. Вращения в расчёте нет, поэтому тень круглая, а планеты стоят дальше, чем в фильме. Разница яркости двух сторон диска ослаблена, как в фильме.' },
   'film-miller': { name: 'Миллер', sub: 'волны 1200 м', line: 'Океан без берегов, по которому ходят волны выше километра',
     told: 'Воды там по колено, суши нет, раз в час проходит волна высотой 1200 метров. Час на этой планете длится семь лет на Земле: так сильно дыра замедляет время.',
-    ours: 'Высота волн и час между ними взяты из фильма. Идея научная: дыра стягивает воду в два горба, планета покачивается, и горбы ходят по ней. Остальное с наукой не сходится. Обычная волна не бывает выше 0,8 глубины под ней, а вал в 1200 метров по воде до колена шёл бы 4 километра в секунду. Здесь он идёт 440 километров в час, это выбрали мы. Дно у нас неровное: отмели по колено и ямы до 30 метров, а перед волной море отступает. Планета нарисована дальше от дыры, чем в фильме, и время на таком расстоянии почти не замедлено. Часы рядом с картинкой считают его для орбиты из фильма.',
+    ours: 'Высота волн и час между ними взяты из фильма. Идея научная: дыра стягивает воду в два горба, планета покачивается, и горбы ходят по ней. Остальное с наукой не сходится. Обычная волна не бывает выше 0,8 глубины под ней, а вал в 1200 метров по воде до колена шёл бы 4 километра в секунду. Здесь он идёт 440 километров в час, это выбрали мы. Дно у нас неровное: отмели по колено и ямы до 30 метров. Планета нарисована дальше от дыры, чем в фильме, и время на таком расстоянии почти не замедлено. Часы рядом с картинкой считают его для орбиты из фильма.',
     life: 'Горячие источники с цветными плёнками микробов на дне придумали мы, в фильме их нет. Своей жизни здесь не хватило бы времени: пока снаружи проходит 10 миллиардов лет, на планете из фильма проходит около 160 тысяч, а на Земле первым микробам понадобились сотни миллионов. К тому же дыра усиливает падающий к ней свет. По расчёту физиков, даже слабое фоновое излучение космоса нагрело бы такую планету почти до 900 градусов.',
     facts: [['Волны', 'до 1200 м', 'В фильме одна в час. Внизу ожидание сокращено: следующая подходит за несколько минут'], ['Волны из космоса', 'до 600 раз быстрее', 'И шире, чем на самом деле, иначе их не разглядеть. Внизу скорость настоящая'], ['Час здесь, в фильме', '7 лет на Земле', 'У нас орбита дальше, и время почти не отстаёт']], go: [['wave', 'К волне'], ['springs', 'Горячие источники'], ['sky', 'Гаргантюа в небе']] },
   'film-mann': { name: 'Манн', sub: 'лёд и аммиак', line: 'Ледяной мир с атмосферой, которой нельзя дышать',
@@ -162,7 +162,8 @@ window.GenesisFilms = async o => {
   const got = await fetch('films/systems.json' + V); if (!got.ok) throw new Error('films/systems.json: ' + got.status); const systems = (await got.json()).systems.map(q => ({ ...q, planets: q.planets.filter(p => !AWAY.includes(p.id)).map(p => ({ ...p, moons: p.moons && p.moons.filter(m => !AWAY.includes(m.id)) })) }));
   const worlds = [], picture = id => `films/pictures/${id}.webp${V}`;
   // On the wheel and in the cells a body is a square: its own small picture, a star is painted from its temperature.
-  const face = id => `films/pictures/${id}-face.webp${V}`, sun = k => { const c = document.createElement('canvas'); c.width = c.height = 192; window.GenesisStar.paint(c.getContext('2d'), 96, 96, 82, k, .25); return c.toDataURL('image/webp', .9); };
+  const face = id => `films/pictures/${id}-face.webp${V}`;
+  const suns = [...new Set(systems.flatMap(q => [q.star, ...q.star.companions || []]).filter(s => s.radiusSun).map(s => s.kelvin))], painted = await window.GenesisFaces(suns.map(kelvin => ({ kelvin }))), sun = k => painted[suns.indexOf(k)];
   systems.forEach((q, n) => {
     const s = q.star, light = { starK: s.kelvin, starL: s.radiusSun ? [s, ...s.around ? [] : s.companions || []].reduce((a, m) => a + m.radiusSun ** 2 * (m.kelvin / 5772) ** 4, 0) : null, starM: s.massSun }, common = { set: 'films', invented: true, film: s.id, calculated: true };
     const middle = { id: s.id, ...common, kind: 'star', parent: null, order: n, ...light, starR: s.radiusSun, main: q.planets[0].id, system: () => q, thumb: s.radiusSun ? sun(s.kelvin) : face(s.id), cls: null, radiusKm: s.radiusSun ? s.radiusSun * 695700 : 2.95325 * s.massSun, massSun: s.massSun, hole: !s.radiusSun, meanC: s.radiusSun ? s.kelvin - 273 : null, moons: q.planets.length + q.planets.flatMap(p => p.moons || []).length, span: Math.max(...q.planets.map(p => p.au)), notes: {} };
@@ -384,12 +385,17 @@ window.GenesisFilms = async o => {
   function bright() {
     if (!at || at.world.id !== 'film-m6-117') return; const v = whole(at.view), q = systems.find(s => s.star.id === 'film-m6-117-star'); if (!v.jd || !v.time) return; was = was || [v, v.jd]; run++; v.time(q.jd + CALM);
   }
+  /// The warship goes round the station in 14 hours and half of them its near side is black: whoever comes then finds it by day, as with an hour set by hand. The true light comes back on leaving.
+  function lit() {
+    if (!at || at.world.id !== 'film-star-destroyer') return; const v = whole(at.view), s = v.state(), q = s.sun, R = Math.PI / 180; if (!v.sunOver || !q || q.lat == null || !Number.isFinite(s.lat)) return;
+    if (Math.sin(s.lat * R) * Math.sin(q.lat * R) + Math.cos(s.lat * R) * Math.cos(q.lat * R) * Math.cos((s.lon - q.lon) * R) < .35) { shone = v; v.sunOver(Math.min(s.lat + 20, 80), (s.lon - 35 + 540) % 360 - 180); }
+  }
   let late = null;
   /// For beasts that shun every sun (site/wildlife.js): to the middle of the eclipse, and the place under the near sun, which is covered then, with the far pair below the horizon.
   function darken() {
     const id = at.world.id, v = whole(at.view), q = systems.find(s => s.planets.some(p => p.id === id)); run++; if (!v.suns || !q.jd) return null; was = was || [v, v.jd]; if (v.sunOver) v.sunOver(null); v.time(q.jd); const s = v.suns(id)[0]; return s && { lat: s.lat, lon: s.lon };
   }
-  addEventListener('genesis:land', e => { at = e.detail; if (at.world.id === 'film-m6-117') at.darken = darken; bright(); buttons(); if (years) grow(); if (late && late.id === at.world.id) { const k = late.k; late = null; visit(k); } });
+  addEventListener('genesis:land', e => { at = e.detail; if (at.world.id === 'film-m6-117') at.darken = darken; bright(); lit(); buttons(); if (years) grow(); if (late && late.id === at.world.id) { const k = late.k; late = null; visit(k); } });
   addEventListener('genesis:leave', () => { if (cabin) { cabin.then(c => c && c.stop()); cabin = null; } home(); trip++; if (shone) { if (shone.sky) shone.sky(null); if (shone.sunOver) shone.sunOver(null); } shone = null; at = null; });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-film]'); if (!b) return; if (b.closest('.films')) { late = { id: b.dataset.world, k: b.dataset.film }; o.dive(b.dataset.world, () => { if (!at || at.world.id !== b.dataset.world) return; late = null; visit(b.dataset.film); }); } else visit(b.dataset.film); });
   if (T.onchange) T.onchange(buttons);

@@ -65,7 +65,7 @@ template<class Task> struct Race {
     Race(std::vector<Task>& tasks, std::uint64_t seed, int n, double part, double least=0) : trials(n), first(int(n*part)) { for (std::size_t i=0;i<tasks.size();++i) all.push_back({tasks[i],dice(seed+i*0x9e3779b97f4a7c15ull),n,least}); }
     /// Goes on for n trials of all together; true at the end. On many cores: every all[i].step(first) by itself, then step() does the choice and the rest.
     bool step(int n) {
-        for (std::size_t i=0;i<all.size() && !chosen;++i) { const int go=std::min(n,first-all[i].k); if (go<=0) continue; all[i].step(go); n-=go; if (all[i].k<first) return false; }
+        for (std::size_t i=0;i<all.size() && !chosen;++i) { if (all[i].k>=first) continue; const int go=std::min(n,first-all[i].k); if (go<=0) return false; all[i].step(go); n-=go; if (all[i].k<first) return false; }
         if (!chosen) { chosen=true; const double at=double(first)/trials; for (std::size_t i=1;i<all.size();++i) if (all[i].task.mark(at)>all[ahead].task.mark(at)) ahead=i; } return all[ahead].step(n);
     }
     Search<Task>& lead() { return all[ahead]; }

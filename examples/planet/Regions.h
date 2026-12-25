@@ -15,6 +15,7 @@
 // Lengths are metres. No renderer here.
 #include "Ground.h"
 #include "Rivers.h"
+#include "Turbid.h"
 #include <functional>
 #include <unordered_map>
 #include <vector>
@@ -99,13 +100,14 @@ public:
             const double rest=(1-gravel)*(1-o.ice); c.trees=byte(c.trees/255.*rest); c.grass=byte(c.grass/255.*rest); c.soil=byte(c.soil/255.*rest); c.rock=byte(c.rock/255.*rest); c.sand=byte(c.sand/255.*rest+gravel*(1-o.ice)); c.snow=byte(c.snow/255.*rest+o.ice*snowed); c.ice=byte(std::max(c.ice/255.,o.ice*(1-snowed)));
         }
         if (o.brink>-1e8) {
-            const double deep=o.brink-o.bed, wet=ramp(-.14,-.02,deep), stones=ramp(-1.4,-.2,deep)*o.own; const double grey[3]={l.rock.r*.75+.03,l.rock.g*.75+.03,l.rock.b*.75+.025};
+            const double deep=o.brink-o.bed; c.deep=float(deep); const double wet=ramp(-.14,-.02,deep), stones=ramp(-1.4,-.2,deep)*o.own; const double grey[3]={l.rock.r*.75+.03,l.rock.g*.75+.03,l.rock.b*.75+.025};
             for (int i=0;i<3;++i) { const double was=lin(c.color[i]); c.color[i]=byte(std::sqrt(mix(was,grey[i]*std::exp(.3*mott),stones)*(1-.45*wet))); }
             c.trees=byte(c.trees/255.*ramp(-1.2,-2.2,deep)); c.grass=byte(c.grass/255.*(1-stones)); c.rock=byte(std::max(c.rock/255.,.7*stones)); c.soil=byte(c.soil/255.*(1-stones));
             const double share=std::clamp(.5+deep/std::max(.05*step,.25),0.,1.);
             if (deep>0) {
                 c.lake=std::uint8_t(std::max(128.,std::ceil(share*255))); c.sand=c.rock=c.snow=c.grass=c.trees=c.ice=c.lava=c.soil=0; c.wet=255; c.shoal=std::uint8_t(std::clamp(254*std::exp(-deep/1.1),0.,254.)+1);
                 const Vec east=normalize(std::fabs(d.y)>.9999 ? Vec{0,0,1} : cross({0,1,0},d)), north=cross(d,east); c.flow[0]=std::uint8_t(std::lround(128+127*o.fast*dot(o.along,east))); c.flow[1]=std::uint8_t(std::lround(128+127*o.fast*dot(o.along,north))); c.froth=std::uint8_t(60*o.fast);
+                c.murk=std::uint8_t(std::lround(255*Turbid::at({p,deep,o.fast,o.kind==Badlands ? .75 : .45,0,seed_,step})));
             } else c.lake=std::uint8_t(std::min(127.,share*255));
         }
     }

@@ -29,6 +29,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -38,20 +39,23 @@ using fabric::Kind; using shelter::Body; using shelter::Time; using shelter::kPi
 // ---- What there is ------------------------------------------------------------------------------------------------------------------------------------
 
 /// A stuff as it lies in a cell. fill: share of the cell that is matter; tight: closed to air, rain and sight, or open like a bundle of sticks tied here and there.
-struct Stuff { Kind kind=Kind::Cob; double fill=1; bool tight=true; double dense=0, press=0, pull=0, stiff=0, leads=0, hours=0, lasts=10; bool clear=false, own=false; double thick=0; };      // dense: kg in a m3 of cell; press, pull: Pa, stiff: GPa, all of the cell; hours: a kg; own: the ground itself; thick: m of matter across the cell
+struct Stuff { Kind kind=Kind::Cob; double fill=1; bool tight=true; double dense=0, press=0, pull=0, stiff=0, leads=0, hours=0, lasts=10; bool clear=false, own=false; double thick=0, leaks=0; };      // dense: kg in a m3 of cell; press, pull: Pa, stiff: GPa, all of the cell; hours: a kg; own: the ground itself; thick: m of matter across the cell; leaks: share of wind and rain it lets by
 /// What hands know, and nothing about ages: 0 is what every people can that grips a thing.
-struct Hands { double heat=0, spin=0, living=0, fine=0; bool fire=false, trees=false, plants=false, ice=false, stone=true; };
+struct Hands { double heat=0, spin=0, living=0, fine=0; bool fire=false, trees=false, plants=false, ice=false, stone=true; double hotK=-1, sheetM=-1, hotHours=-1; bool wool=false; };      // hotK: the heat their ovens hold; sheetM: the widest clear sheet they can make. hotHours: work for a megajoule of it; -1: nobody has said, 0: they have none; wool: beasts that give it
 
 /// The ways a stuff can be put down with those hands, in cells of c metres. First the ground as it lies: soil, then rock.
 /// fuel: hours for a megajoule, for what comes out of a fire.
-inline std::vector<Stuff> stuffs(const Hands& h, double c, double fuel=.1) {
+inline std::vector<Stuff> stuffs(const Hands& h, double c, double fuel=.1, dig::Kind soil=dig::Kind::Loam) {
     std::vector<Stuff> o; const auto add=[&](Kind k, double thick, bool tight, double lasts, double work=1) { const auto& p=fabric::kPhysics[std::size_t(k)]; Stuff s; s.kind=k; s.thick=std::min(thick,c); s.tight=tight; s.fill=tight ? s.thick/c : .25*s.thick/c; const double thin=s.fill<.6 ? .5 : 1;       // a thin skin buckles where a block does not
         s.dense=p.dense*s.fill; s.press=p.press*1e6*s.fill*thin; s.pull=p.pull*1e6*s.fill*thin; s.stiff=std::clamp(p.stiff,.05,10.)*std::max(s.fill,.02); s.leads=p.leads; s.hours=p.hours*work; s.lasts=lasts; s.clear=p.clear; o.push_back(s); };
-    add(Kind::Cob,c,true,1e4); o.back().own=true; { constexpr auto e=dig::soil(dig::Kind::Loam); auto& m=o.back(); m.dense=e.density; m.leads=e.holds; m.pull=.5*e.cohesion; m.press=2*e.cohesion*(e.friction+std::sqrt(1+e.friction*e.friction)); m.stiff=.1; }        // Dig.h: as it holds when nobody has kneaded it
+    add(Kind::Cob,c,true,1e4); o.back().own=true; { const auto e=dig::soil(soil); auto& m=o.back(); m.dense=e.density; m.leads=e.holds; m.pull=.5*e.cohesion; m.press=2*e.cohesion*(e.friction+std::sqrt(1+e.friction*e.friction)); m.stiff=.1; }        // Dig.h: as it holds when nobody has kneaded it
      add(Kind::Hewn,c,true,1e4); o.back().own=true; add(Kind::Cob,c,true,60); if (h.stone) { add(Kind::Rubble,c,true,300); o.back().pull*=.1; }
-    if (h.plants) { add(Kind::Turf,c,true,20); add(Kind::Thatch,c,true,12); o.back().pull*=.04; /* stalks are strong, a heap of them is not: it lies on something */ add(Kind::Woven,.03,true,10); add(Kind::Woven,c,false,12); } add(Kind::Hide,.004,true,6); if (h.trees) { add(Kind::Timber,.08,true,40); add(Kind::Timber,c,false,40); }
-    if (h.ice) add(Kind::Ice,c,true,1); if (h.fire && h.heat>=1) add(Kind::Fired,c,true,200); if (h.heat>=4) add(Kind::Glass,.006,true,100,8); if (h.spin>=5) add(Kind::Film,.0004,true,8); if (h.heat>=5) add(Kind::Concrete,c*.5,true,200); if (h.living>=3) add(Kind::Living,.12,true,90); 
-    std::erase_if(o,[&](Stuff& s) { const bool hot=s.kind==Kind::Fired || s.kind==Kind::Glass || s.kind==Kind::Film || s.kind==Kind::Concrete; if (hot && fuel>1e3) return true; if (hot) s.hours+=fabric::kPhysics[std::size_t(s.kind)].making*fuel; return false; }); return o;
+    if (h.plants) { add(Kind::Turf,c,true,20); add(Kind::Thatch,c,true,12); o.back().pull*=.04; /* stalks are strong, a heap of them is not: it lies on something */ add(Kind::Woven,.03,true,10); o.back().leaks=.3; add(Kind::Woven,.05,true,15); { auto& m=o.back(); m.dense+=1600*.03/c; m.hours=(m.hours*(m.dense-1600*.03/c)+.006*1600*.03/c)/m.dense; }      /* bare, and smeared with clay */ add(Kind::Woven,c,false,12); add(Kind::Woven,.06,false,12); } add(Kind::Hide,.004,true,6); if (h.wool) add(Kind::Felt,.02,true,8); if (h.trees) { add(Kind::Timber,.08,true,40); add(Kind::Timber,c,false,40); }
+    if (h.ice) { add(Kind::Ice,c,true,1); add(Kind::Ice,c,true,.5); auto& m=o.back(); m.dense=330; m.press=5e4; m.pull=2e4; m.stiff=.05; m.leads=.25; m.hours=.002; }      // the second is snow cut in blocks
+    // What a fire makes needs that fire: clay hardens at 1000 K, glass runs at 1450, cement at 1700. Where nobody has said how hot their ovens are, what they know stands for it.
+    const auto hot=[&](double K, double level) { return h.hotK>=0 ? h.hotK>=K : h.heat>=level; };
+    if ((h.fire || h.hotK>0) && hot(1000,1)) add(Kind::Fired,c,true,200); if (hot(1450,4) && h.sheetM!=0) add(Kind::Glass,.006,true,100,8); if (h.spin>=5) add(Kind::Film,.0004,true,8); if (hot(1700,5)) add(Kind::Concrete,c*.5,true,200); if (h.living>=3) add(Kind::Living,.12,true,90); 
+    if (h.hotHours>=0) fuel=h.hotHours; std::erase_if(o,[&](Stuff& s) { const bool hot=s.kind==Kind::Fired || s.kind==Kind::Glass || s.kind==Kind::Film || s.kind==Kind::Concrete; if (hot && fuel>1e3) return true; if (hot) s.hours+=fabric::kPhysics[std::size_t(s.kind)].making*fuel; return false; }); return o;
 }
 
 /// The block. 0 air, else a stuff + 1. ground: layers that lie under the level of the ground; soil: layers of them that can be dug by hand.
@@ -59,7 +63,7 @@ struct Block { int nx=0, ny=0, nz=0, ground=0, soil=0; double c=.4; std::vector<
     int born(int z) const { return z>=ground ? 0 : z>=ground-soil ? 1 : 2; } };
 /// Things that must last: m3 of them; hours: of work in them a year that is all lost if they lie in the open. Nothing says what they lie in.
 struct Store { double m3=0, hours=0; };
-struct Site { shelter::Place place; Body body; Time time; std::vector<Stuff> have; int people=30; double eyes=1; double light=1; int sleeps=-1; Store store{}; };      // people: how many of them there are to build it; sleeps: how many of them to live in it, -1 all, 0 only goods; eyes: size against ours, night eyes more; light: of the star, the Earth's 1
+struct Site { shelter::Place place; Body body; Time time; std::vector<Stuff> have; int people=30; double eyes=1; double light=1; int sleeps=-1; Store store{}; dig::Kind soil=dig::Kind::Loam; double landHours=0; };       // landHours: what a square metre taken up costs the others a year      // people: how many of them there are to build it; sleeps: how many of them to live in it, -1 all, 0 only goods; eyes: size against ours, night eyes more; light: of the star, the Earth's 1
 /// A piece of ground nobody has touched.
 inline Block ground(const Site& s, int wide=20, int high=12, int deep=6) { Block b; b.nx=b.ny=wide; b.nz=high+deep; b.ground=deep; b.c=s.body.heightM/4.5; b.soil=std::min(deep,int(s.place.soilM/b.c+.5)); b.s.resize(std::size_t(b.size())); for (int z=0;z<b.nz;++z) for (int i=0;i<b.nx*b.ny;++i) b.s[std::size_t(z*b.nx*b.ny+i)]=std::uint8_t(b.born(z)); return b; }
 
@@ -96,7 +100,10 @@ inline double stands(const Site& s, const Block& b, Fields& f, int turns, double
             Four t0[7][6], t1[7][6], out[7], in[7]; const auto spread=[&](const Four (&t)[6], Four& m) { m=(t[0]+t[1]+t[2])*third; const Four x=t[0]-m, y=t[1]-m, z=t[2]-m; return elastic::root((x*x+y*y+z*z)*sixth+(t[3]*t[3]+t[4]*t[4]+t[5]*t[5])*third); };
             for (int p=0;p<7;++p) { const int k=p ? (p-1)/2 : 0, end=p ? (p&1 ? -1 : 1) : 0; a.stress(k,end,t0[p]); Four m, m1=four(0), r=spread(t0[p],m); if (push) { d.stress(k,end,t1[p]); r=r+spread(t1[p],m1); } const Four far=r+r+elastic::root(m1*m1); out[p]=far+m; in[p]=far-m; }
             const int z=int(at/std::size_t(body.wide*(b.ny+1))), y=int(at/std::size_t(body.wide))%(b.ny+1), x=int(at%std::size_t(body.wide));
-            for (int l=0;l<4;++l) { if (!(body.stiff[at+std::size_t(l)]>0)) continue; const int i=b.at(x+l,y,z); const auto& m=stuff(i); const double e=m.stiff*1e9/c, pull=m.pull/e/1.5, press=m.press/e/1.5; double most=0;
+            for (int l=0;l<4;++l) { if (!(body.stiff[at+std::size_t(l)]>0)) continue; const int i=b.at(x+l,y,z); const auto& m=stuff(i);
+                // A skin wrinkles where it is pressed; that harms nothing while something stiffer beside it carries the weight. Alone it is no vault.
+                const auto skin=[](Kind k) { return k==Kind::Hide || k==Kind::Film || k==Kind::Felt; }; bool borne=false; if (skin(m.kind)) for (int q=0;q<6 && !borne;++q) { const int X=x+l+(q==0)-(q==1), Y=y+(q==2)-(q==3), Z=z+(q==4)-(q==5); if (X<0 || Y<0 || Z<0 || X>=b.nx || Y>=b.ny || Z>=b.nz) continue; const int o=b.s[std::size_t(b.at(X,Y,Z))]; borne=o && !s.have[std::size_t(o-1)].own && !skin(s.have[std::size_t(o-1)].kind); }
+                const double e=m.stiff*1e9/c, pull=m.pull/e/1.5, press=borne ? 1e30 : m.press/e/1.5; double most=0;
                 for (int p=0;p<7;++p) { const double least=rough ? std::max(most,.999) : most; if (out[p][l]<=least*pull && in[p][l]<=least*press) continue; for (int sign=push ? -1 : 0;sign<=(push ? 1 : 0);++sign) { double t[6]; for (int j=0;j<6;++j) t[j]=double(t0[p][j][l])+(sign ? double(sign)*t1[p][j][l] : 0); const auto v=principal(t); most=std::isfinite(v[0]) && std::isfinite(v[1]) ? std::max({most,v[0]/pull,-v[1]/press}) : 1e9; } }
                 f.load[std::size_t(i)]=float(most); worst=std::max(worst,most); if (most>1) over+=.3+std::min(most-1,4.); } }); };
     for (int side=0;side<2;++side) {
@@ -114,7 +121,7 @@ inline const Ways& ways() { static const Ways w; return w; }
 /// From a cell along a line to the sky: how much light, air and mass there is on the way.
 struct Look { double light=1, air=1, kg=0; };
 inline Look look(const Site& s, const Block& b, int x, int y, int z, int w) {
-    const auto& W=ways(); Look o; for (int k=0;k<64;++k) { x+=W.d[w][0]; y+=W.d[w][1]; z+=W.d[w][2]; if (x<0 || y<0 || z<0 || x>=b.nx || y>=b.ny || z>=b.nz) { if (z<b.ground) o.light=o.air=0; return o; } const int k_=b.s[std::size_t(b.at(x,y,z))]; if (!k_) continue; const auto& m=s.have[std::size_t(k_-1)]; o.kg+=m.dense*b.c*W.len[w]; if (m.tight) { o.air=0; o.light*=m.clear ? .8 : 0; } else { o.air*=.7; o.light*=.7; } if (o.light<=0 && o.kg>3000) break; } return o;
+    const auto& W=ways(); Look o; for (int k=0;k<64;++k) { x+=W.d[w][0]; y+=W.d[w][1]; z+=W.d[w][2]; if (x<0 || y<0 || z<0 || x>=b.nx || y>=b.ny || z>=b.nz) { if (z<b.ground) o.light=o.air=0; return o; } const int k_=b.s[std::size_t(b.at(x,y,z))]; if (!k_) continue; const auto& m=s.have[std::size_t(k_-1)]; o.kg+=m.dense*b.c*W.len[w]; if (m.tight) { o.air*=m.leaks; o.light*=m.clear ? .8 : 0; } else { o.air*=.7; o.light*=.7; } if (o.light<=0 && o.kg>3000) break; } return o;
 }
 /// How much of the sky's air reaches each cell from layer `low` up: the mean over the ways that do not go down. What a cell sees along a way is what the next one sees, less what is in that.
 inline void openness(const Site& s, const Block& b, int low, std::vector<float>& open) {
@@ -133,14 +140,15 @@ inline Verdict judge(const Site& s, const Block& b, Fields& f, int turns=60, boo
     int low=b.nz, high=0, x0=b.nx, x1=-1, y0=b.ny, y1=-1; for (int i=0;i<n;++i) if (b.s[std::size_t(i)]!=b.born(i/sheet)) { const int x=i%b.nx, y=i/b.nx%b.ny, z=i/sheet; low=std::min(low,z); high=std::max(high,z); x0=std::min(x0,x); x1=std::max(x1,x); y0=std::min(y0,y); y1=std::max(y1,y); }
     if (x1<0) return v; if (bears) v.over=stands(s,b,f,turns,v.worst); double bail=0; const int X0=std::max(0,x0-2), X1=std::min(b.nx-1,x1+2), Y0=std::max(0,y0-2), Y1=std::min(b.ny-1,y1+2), Z0=std::max(0,std::min(low,b.ground)-2), Z1=std::min(b.nz-1,std::max(high,b.ground)+2);      // nothing changes farther off
     // ----- labour
-    const dig::Folk digger{B.kg,h,B.loadKg,B.walkMps}; double work[2][64]{}; for (int z=low;z<std::min(b.ground,64);++z) for (int k=0;k<2;++k) work[k][z]=dig::hours(dig::soil(k ? dig::Kind::Rock : dig::Kind::Loam),digger,dig::Tool::Stick,{(b.ground-z-.5)*c,3*h,0},G).all();
+    const dig::Folk digger{B.kg,h,B.loadKg,B.walkMps}; double work[2][64]{}; for (int z=low;z<std::min(b.ground,64);++z) for (int k=0;k<2;++k) work[k][z]=dig::hours(dig::soil(k ? dig::Kind::Rock : s.soil),digger,dig::Tool::Stick,{(b.ground-z-.5)*c,3*h,0},G).all();
+    const double spade=t.digs>0 ? t.hand/t.digs : t.byHand(.8);
     double price=0, spoil=0, wear=0, heaved=0; for (int z=low;z<=high;++z) for (int k=y0*b.nx;k<(y1+1)*b.nx;++k) { const int i=z*sheet+k, was=b.born(z), is=b.s[std::size_t(i)]; if (is==was) continue; const double m3=c*c*c;
-        if (was) { v.dug+=m3; price+=m3*work[was-1][z]*t.byHand(.8); spoil+=m3*1700; }
-        if (is) { const auto& m=s.have[std::size_t(is-1)]; const double kg=m.dense*m3, up=std::max(0.,(z-b.ground+.5)*c); v.kg+=kg; v.laid+=m3; double each=kg*m.hours*t.byHand(.6); if (m.kind==Kind::Cob || m.kind==Kind::Turf) heaved+=kg; else each+=kg*2*t.haulKm*1000/(B.walkMps*3600*B.loadKg)*(m.kind==Kind::Rubble ? .4 : .7);
+        if (was) { v.dug+=m3; price+=m3*work[was-1][z]*spade; spoil+=m3*1700; }
+        if (is) { const auto& m=s.have[std::size_t(is-1)]; const double kg=m.dense*m3, up=std::max(0.,(z-b.ground+.5)*c); v.kg+=kg; v.laid+=m3; const double take=t.stay<2 ? 2e4/(B.walkMps*3600*B.loadKg)+m.hours*std::max(t.stay,.003)/std::max(m.lasts,.1) : shelter::kNone; double each=kg*std::min(m.hours,take)*t.byHand(.6);      /* who moves on takes along what is lighter to carry for a day than to make again */ if (m.kind==Kind::Cob || m.kind==Kind::Turf) heaved+=kg; else each+=t.carryHours>0 ? kg*t.haulKm/1000*t.carryHours*t.hand : kg*2*t.haulKm*1000/(B.walkMps*3600*B.loadKg)*(m.kind==Kind::Rubble ? .4 : .7);
             each+=kg*p.gravity*up/(75*.25*3600)+c*c*.35*t.byHand(.7); if (up>h*1.2) each*=1.35; if (z && !solid(i-sheet)) { bool beside=false; const int x=k%b.nx, y=k/b.nx; for (int q=0;q<4;++q) { const int X=x+(q==0)-(q==1), Y=y+(q==2)-(q==3); if (X>=0 && Y>=0 && X<b.nx && Y<b.ny && solid(b.at(X,Y,z-1))) beside=true; } each+=c*c*(beside ? .5 : 1.6)*t.byHand(.7)+(m.kind==Kind::Cob || m.kind==Kind::Rubble || m.kind==Kind::Turf ? each*(beside ? .3 : 1) : 0); }
             price+=each; wear+=each/std::max(1.,m.lasts*(p.rainMm<350 ? 2 : 1)); } }
     double pool=0; for (int y=y0;y<=y1;++y) for (int x=x0;x<=x1;++x) { int z=b.nz-1; while (z>=0 && !solid(b.at(x,y,z))) --z; if (z<b.ground-1) pool+=c*c*p.rainMm/1000*dig::bail(digger,dig::Tool::Stick,1,(b.ground-z)*c+1,G)*6; }       // rain that runs into what is open has to be carried out again
-    price+=std::max(0.,heaved-spoil)/1700*dig::hours(dig::soil(dig::Kind::Loam),digger,dig::Tool::Stick,{.5,8*h,0},G).all()*t.byHand(.8); v.build=price; bail=pool*t.byHand(.8);
+    price+=std::max(0.,heaved-spoil)/1700*dig::hours(dig::soil(dig::Kind::Loam),digger,dig::Tool::Stick,{.5,8*h,0},G).all()*spade; v.build=price; bail=pool*t.byHand(.8);
     // ----- what hangs on nothing falls
     static thread_local std::vector<std::uint8_t> seen; static thread_local std::vector<int> line; seen.assign(std::size_t(n),0); line.clear(); for (int k=0;k<sheet;++k) { const int i=std::max(0,low-1)*sheet+k; if (solid(i)) { seen[std::size_t(i)]=1; line.push_back(i); } }
     const auto near=[&](int i, auto&& call) { const int x=i%b.nx, y=i/b.nx%b.ny, z=i/sheet; if (x) call(i-1); if (x+1<b.nx) call(i+1); if (y) call(i-b.nx); if (y+1<b.ny) call(i+b.nx); if (z) call(i-sheet); if (z+1<b.nz) call(i+sheet); };
@@ -156,7 +164,7 @@ inline Verdict judge(const Site& s, const Block& b, Fields& f, int turns=60, boo
     // ----- heat. mean: share of the season outside that is felt; re, im: of the swing of the day; warm: degrees for each watt a sleeper gives off
     const double still=4*dmath::pow(p.airDense/1.22,.6), mix=30*p.airDense/1.22, blow=p.airDense*1005*p.windMps*.12*c*c, turn=2*kPi/(p.dayHours*3600);
     static thread_local std::vector<float> K, Gn; static thread_local std::vector<double> cap; K.resize(std::size_t(n)); Gn.resize(std::size_t(n)); cap.resize(std::size_t(n));
-    for (int z=Z0;z<=Z1;++z) for (int y=Y0;y<=Y1;++y) for (int x=X0;x<=X1;++x) { const int i=b.at(x,y,z), k=b.s[std::size_t(i)]; if (!k) { K[std::size_t(i)]=float(mix*c); const double o=f.open[std::size_t(i)]; Gn[std::size_t(i)]=float(o>.93 ? 1e9 : blow*o*o*(kept[std::size_t(i)] ? .15 : 1)); cap[std::size_t(i)]=p.airDense*1005*c*c*c; } else { const auto& m=s.have[std::size_t(k-1)]; K[std::size_t(i)]=float(m.tight ? c/(m.thick/m.leads+(m.thick<c*.6 ? .06 : 0)) : 5.); Gn[std::size_t(i)]=0; cap[std::size_t(i)]=m.dense*900*c*c*c; } }
+    for (int z=Z0;z<=Z1;++z) for (int y=Y0;y<=Y1;++y) for (int x=X0;x<=X1;++x) { const int i=b.at(x,y,z), k=b.s[std::size_t(i)]; if (!k) { K[std::size_t(i)]=float(mix*c); const double o=f.open[std::size_t(i)]; Gn[std::size_t(i)]=float(o>.93 ? 1e9 : blow*o*o*(kept[std::size_t(i)] ? .15 : 1)*(o<.35 ? .1 : 1));      /* a small hole is hung with something for the night */ cap[std::size_t(i)]=p.airDense*1005*c*c*c; } else { const auto& m=s.have[std::size_t(k-1)]; K[std::size_t(i)]=float(m.tight ? c/(m.thick/m.leads+(m.thick<c*.6 ? .06 : 0)) : 5.); Gn[std::size_t(i)]=0; cap[std::size_t(i)]=m.dense*900*c*c*c; } }
     // Sleepers: the best of the floor. First the floor under a roof of any kind, by how open it is.
     static thread_local std::vector<int> beds; beds.clear(); for (int z=std::max(low-1,1);z<=std::min(high,b.nz-1);++z) for (int y=y0;y<=y1;++y) for (int x=x0;x<=x1;++x) { const int i=b.at(x,y,z); if (f.floor[std::size_t(i)] && room[std::size_t(i)]>=3) beds.push_back(i); }
     std::stable_sort(beds.begin(),beds.end(),[&](int i, int j) { return f.open[std::size_t(i)]<f.open[std::size_t(j)]; }); const double each=B.lie()/(c*c); const std::size_t most=std::size_t((s.sleeps<0 ? s.people : s.sleeps)*each); if (beds.size()>most) beds.resize(most);
@@ -177,14 +185,16 @@ inline Verdict judge(const Site& s, const Block& b, Fields& f, int turns=60, boo
             const Four re=G_+round(f.re), im=round(f.im); set(f.mean,(G_+round(f.mean))*o,m); set(f.warm,(load(&q[I])+round(f.warm))*o,m); set(f.re,(re+im*k)*w,less); set(f.im,(im-re*k)*w,less); } }
     // ----- what it is worth to lie, sit and work there
     const double air=dmath::pow(p.airDense/1.22,.6), R0=.155*(1.1+2.2*B.fur), skinC=33.5, rest=.75*B.watts/B.skinM2; const auto lack=[&](double T, double wind) { const double R=R0+1/(4.5+7*air*dmath::pow(std::max(wind,.05),.6)); return std::max(0.,(skinC-T)/R-rest)*B.skinM2*.75; };
-    const double nights=8*365., fire=t.fuelHours*20, MJ=nights/2*3600/1e6; const auto idle=[&](double x) { return 900*ramp(29,46,x)*t.hand; }; const double lux0=11000*s.light*(.25+.75*p.clear), wants=120/(s.eyes*s.eyes);
+    const double nights=8*365., fire=t.fuelHours*20, MJ=nights/2*3600/1e6; 
+    // Damp air takes no sweat, wind takes more: felt heat after Steadman, against half damp air that hardly moves. How damp it is, the rain tells.
+    const double damp=.3+.5*ramp(200,1800,p.rainMm); const auto idle=[&](double T, double wind) { const double x=T+.33*(damp-.5)*6.105*dmath::exp(17.27*T/(237.7+T))-.7*(std::min(wind,4.)-.5); return 900*ramp(29,46,x)*t.hand; }; const double lux0=11000*s.light*(.25+.75*p.clear), wants=120/(s.eyes*s.eyes);
     // Lamps light four square metres before each and cost their force; by them one works three quarters as well as by day. Cold can be made too, for what leaks into the room.
     const double lumen=t.lumen>0 ? t.lumen : t.lamps ? 20 : B.fire ? .3 : 0, lamp=lumen>0 && t.fuelHours<shelter::kNone ? wants*4/lumen*t.indoor*1700*3600/1e6*t.fuelHours : shelter::kNone;
-    double cold0=0, hot0=0; for (int e=-1;e<=1;e+=2) { const double T=p.warmC+e*.7*p.seasonC; cold0+=lack(T-p.dayC,p.windMps)*MJ*std::min(t.foodHours,fire); hot0+=idle(T+p.dayC+p.sunK); }
+    double cold0=0, hot0=0; for (int e=-1;e<=1;e+=2) { const double T=p.warmC+e*.7*p.seasonC; cold0+=lack(T-p.dayC,p.windMps)*MJ*std::min(t.foodHours,fire); hot0+=idle(T+p.dayC+p.sunK,p.windMps); }
     f.lit.assign(std::size_t(n),0); double doors=0; for (int i:beds) { const auto I=std::size_t(i); const int x=i%b.nx, y=i/b.nx%b.ny, z=i/sheet, eye=std::min(z+2,b.nz-1); const int tall=room[I], E=b.at(x,y,eye); const double share=1/each; double wet=0, lit=0, side=0, sun=0, sunAll=0, kg=0, kgAll=0; int sides=0;
         for (int w=0;w<26;++w) { const int dz=W.d[w][2]; if (dz<0) continue; const auto l=look(s,b,x,y,eye,w); const double up=dz/W.len[w]; lit+=l.light*(.35+.65*up)/9.6; if (dz==0) { side+=l.air; ++sides; } else { const double a=W.len[w]<1.1 ? .5 : .0625; wet+=a*l.air; sun+=a*l.light; sunAll+=a; kg+=a*dmath::exp(-l.kg/900); kgAll+=a; } }
-        side/=sides; sun/=sunAll; const double open=f.open[I], T0=p.warmC, still_=.05+p.windMps*side*side, warm=f.warm[I]; double cold=0, hot=0; const bool closed=open<.35;
-        for (int e=-1;e<=1;e+=2) { const double T=T0+e*.7*p.seasonC*f.mean[I], swing=p.dayC*std::sqrt(double(f.re[I]*f.re[I]+f.im[I]*f.im[I])), tn=T-swing+warm, td=T+swing+warm*.4+p.sunK*sun; cold+=lack(tn,still_)*MJ*std::min(t.foodHours,fire); hot+=closed && t.cools<shelter::kNone ? std::min(idle(td),.75*B.watts/std::max(warm,.2)*std::max(0.,td-29)*4*365*3600/1e6*t.cools) : idle(td); if (e<0) v.nightC+=tn/beds.size(); else v.noonC+=td/beds.size(); }
+        side/=sides; sun/=sunAll; const double open=f.open[I], T0=p.groundC>-900 ? p.groundC+(p.warmC-p.groundC)*f.mean[I] : p.warmC, still_=.05+p.windMps*side*side, warm=f.warm[I]; double cold=0, hot=0; const bool closed=open<.35;
+        for (int e=-1;e<=1;e+=2) { const double T=T0+e*.7*p.seasonC*f.mean[I], swing=p.dayC*std::sqrt(double(f.re[I]*f.re[I]+f.im[I]*f.im[I])), tn=T-swing+warm, td=T+swing+warm*.4+p.sunK*sun; cold+=lack(tn,still_)*MJ*std::min(t.foodHours,fire); hot+=closed && t.cools<shelter::kNone ? std::min(idle(td,still_),.75*B.watts/std::max(warm,.2)*std::max(0.,td-29)*4*365*3600/1e6*t.cools) : idle(td,still_); if (e<0) v.nightC+=tn/beds.size(); else v.noonC+=td/beds.size(); }
         // A fire within warms at a third of the wood of one outside, if its smoke gets out over their heads.
         const double kept_=std::min<double>(kept[std::size_t(E)],4), saved=B.fire && t.fuelHours<shelter::kNone && closed && f.floor[I] ? cold*.55 : 0; v.need[int(Need::Warm)]+=(cold0-cold+saved)*share; if (saved>0) v.need[int(Need::Smoke)]-=share*std::min(saved,60.)*std::min(1.,kept_/2);
         v.need[int(Need::Cool)]+=(hot0-hot)*share; v.need[int(Need::Rain)]+=std::min(2500.,p.rainMm/2.2)*.3*(1-std::min(1.,wet))*std::min(t.hand,3.)*share;
@@ -197,7 +207,8 @@ inline Verdict judge(const Site& s, const Block& b, Fields& f, int turns=60, boo
         const double T=p.warmC+.35*p.seasonC*f.mean[I]+.5*p.dayC*std::sqrt(double(f.re[I]*f.re[I]+f.im[I]*f.im[I]))+f.warm[I], share=.75*std::min<int>(room[I],4)*c*c*c/std::max(held,s.store.m3); v.need[int(Need::Keep)]+=s.store.hours*share*(1-std::min(1.,wet))*(.3+.7*dmath::exp(-7*side/sides))*std::min(1.,dmath::pow(2.,(8-T)/10)); }
     for (double g:v.need) v.gives+=g; const double stay=std::max(t.stay,.003), lasts=std::min(stay,60.);
     // It is built in the hours left over from food, by all of them, and does nothing until it is done: who moves on in a week builds what an evening builds.
-    v.waits=v.build/(std::max(s.people,1)*std::max(t.spare,.05)*shelter::kHours); v.gives*=std::max(0.,1-v.waits/stay); v.cost=v.build*(1/lasts+1/std::max(t.patience,.1))+wear+bail; v.net=v.gives-v.cost; return v;
+    v.waits=v.build/(std::max(s.people,1)*std::max(t.spare,.05)*shelter::kHours); v.gives*=std::max(0.,1-v.waits/stay); double taken=0; if (s.landHours>0) for (int y=y0;y<=y1;++y) for (int x=x0;x<=x1;++x) { bool used=false; for (int z=std::max(low,b.ground-1);z<=high && !used;++z) used=int(b.s[std::size_t(b.at(x,y,z))])!=b.born(z); taken+=used*c*c; }
+    v.cost=taken*s.landHours+v.build*(1/lasts+1/std::max(t.patience,.1))+wear+bail; v.net=v.gives-v.cost; return v;
 }
 inline Verdict judge(const Site& s, const Block& b) { Fields f; return judge(s,b,f,400); }
 
@@ -260,13 +271,32 @@ struct Touches : Trials {
     }
 };
 inline constexpr int kStarts=12; inline constexpr double kPart=.06;
-/// Trials and errors of many generations (src/Seek.h). What is given back stands and pays, or it is the untouched ground.
-inline Kept live(const Site& s, const Block& from, std::uint64_t seed, int trials=6000, int polish=300, int again=2) {
-    Kept best; best.block=from; best.verdict=judge(s,from); const auto count=[&](const auto& q) { best.tried+=q.tried; best.stood+=q.weighed; }; 
-    // The last word has a look from nothing, so that it depends on the block alone.
-    const auto keep=[&](auto& q) { for (;q.any() && q.best()>best.verdict.net;q.drop()) { const auto& h=q.shape(); const auto sure=judge(s,h.block); if (Trials::whole(sure) && sure.net>best.verdict.net) { best.block=h.block; best.recipe=h.recipe; best.verdict=sure; return; } } };
+/// Trials and errors of many generations (src/Seek.h), a few at a time: in a worker of a page while somebody flies to the planet, or all at once with live(). There is
+/// something to show long before the end: best() is what stands and pays so far. The size of the steps changes nothing in what comes out.
+///   cells::Life l(site,cells::ground(site),seed);  while (!l.step(20)) { if (l.found()>shown) ...l.best(); }  const auto& k=l.kept();
+class Life {
+public:
+    Life(Site s, Block b, std::uint64_t seed, int trials=6000, int polish=300, int again=2) : site_(std::move(s)), from_(std::move(b)), seed_(seed), trials_(trials), polish_(polish), again_(again) { kept_.block=from_; kept_.verdict=judge(site_,from_); begin(); }
+    Life(const Life&)=delete; Life& operator=(const Life&)=delete;
+    /// n trials more; true when all is done.
+    bool step(int n) {
+        if (race_) { if (!race_->step(n)) return false; auto& a=race_->lead(); for (const auto& q:race_->all) count(q); keep(a); const bool led=!kept_.recipe.empty(); if (!led) for (auto& q:race_->all) keep(q);
+            if (kept_.recipe.empty()) { race_.reset(); if (again_>0) { seed_^=0x6a09e667f3bcc909ull*std::uint64_t(again_--); begin(); return false; } return over_=true; }       // nobody finds everything at the first go
+            Trials::Shape first{kept_.block,kept_.recipe,{},kept_.verdict}; if (led) first=a.shape(); const double much=a.task.scale; const auto luck=a.luck; race_.reset(); hands_.clear(); touches_=std::make_unique<Touches>(site_,std::move(first),much); last_=std::make_unique<seek::Search<Touches>>(*touches_,luck,polish_,kept_.verdict.net); return false; }
+        if (last_) { if (!last_->step(n)) return false; count(*last_); keep(*last_); last_.reset(); touches_.reset(); over_=true; } return over_;
+    }
+    bool done() const { return over_; }
+    /// Labour a year that the best so far saves; 0: nothing yet.
+    double found() const { double v=kept_.verdict.net; if (race_) for (const auto& q:race_->all) if (q.any()) v=std::max(v,q.best()); if (last_ && last_->any()) v=std::max(v,last_->best()); return v; }
+    const Block& best() const { double v=kept_.verdict.net; const Block* b=&kept_.block; if (race_) for (const auto& q:race_->all) if (q.any() && q.best()>v) { v=q.best(); b=&q.shape().block; } if (last_ && last_->any() && last_->best()>v) b=&last_->shape().block; return *b; }
+    /// What came out, looked at from nothing, so that it depends on the block alone. It stands and pays, or it is the untouched ground.
+    const Kept& kept() const { return kept_; }
+private:
+    Site site_; Block from_; std::uint64_t seed_; int trials_, polish_, again_; bool over_=false; Kept kept_; std::vector<Lumps> hands_; std::unique_ptr<seek::Race<Lumps>> race_; std::unique_ptr<Touches> touches_; std::unique_ptr<seek::Search<Touches>> last_;
     // What it will be is decided early, and by luck, so several begin (seek::Race).
-    std::vector<Lumps> hands(std::size_t(kStarts),Lumps(s,from)); seek::Race<Lumps> race{hands,seed,trials,kPart,best.verdict.net}; while (!race.step(trials)) {} for (const auto& q:race.all) count(q); auto& a=race.lead(); const Lumps& lumps=a.task; keep(a); const bool led=!best.recipe.empty(); if (!led) for (auto& q:race.all) keep(q); if (best.recipe.empty()) return again>0 ? live(s,from,seed^0x6a09e667f3bcc909ull*std::uint64_t(again),trials,polish,again-1) : best;       // nobody finds everything at the first go
-    Trials::Shape begin{best.block,best.recipe,{},best.verdict}; if (led) begin=a.shape(); Touches touches(s,std::move(begin),lumps.scale); seek::Search<Touches> b{touches,a.luck,polish,best.verdict.net}; b.step(polish); count(b); keep(b); return best;
-}
+    void begin() { hands_.assign(std::size_t(kStarts),Lumps(site_,from_)); race_=std::make_unique<seek::Race<Lumps>>(hands_,seed_,trials_,kPart,kept_.verdict.net); }
+    template<class Q> void count(const Q& q) { kept_.tried+=q.tried; kept_.stood+=q.weighed; }
+    template<class Q> void keep(Q& q) { for (;q.any() && q.best()>kept_.verdict.net;q.drop()) { const auto& h=q.shape(); const auto sure=judge(site_,h.block); if (Trials::whole(sure) && sure.net>kept_.verdict.net) { kept_.block=h.block; kept_.recipe=h.recipe; kept_.verdict=sure; return; } } }
+};
+inline Kept live(const Site& s, const Block& from, std::uint64_t seed, int trials=6000, int polish=300, int again=2) { Life l(s,from,seed,trials,polish,again); while (!l.step(1000)) {} return l.kept(); }
 } // namespace aiverse::genesis::cells
