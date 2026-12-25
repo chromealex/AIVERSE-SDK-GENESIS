@@ -22,6 +22,9 @@ near(day(55.75, 37.6, 1, 150), 18.5, 2.5, "Moscow in July"); near(day(55.75, 37.
 const noon = H.earth(24.7, 46.7, 0, 15, 610, 610).near, night = H.earth(24.7, 46.7, 0, 4, 610, 610).near; if (!(noon - night > 6 && noon - night < 18)) throw new Error("desert, day and night " + [noon, night]);
 near(H.earth(45, 10, 0, 12, 0, 11000).c, -56, 5, "a flight at 11 km"); near(H.earth(0, 100, 0, 12, 0, 17000).c, -78, 6, "tropical tropopause"); near(H.earth(45, 10, 0, 12, 0, 50000).c, -2.5, 1, "stratopause"); near(H.earth(28, 86.9, 1, 12, 8800, 8800).near, -19, 7, "Everest in summer");
 let was; for (let z = 0; z < 99000; z += 100) { const c = H.earth(50, 30, .3, 9, 120, z).c; if (was !== undefined && Math.abs(c - was) > 1.6) throw new Error("a jump at " + z); was = c; }
+// An invented world: the place in its season where the scene knows it, the planet's mean from afar.
+const aera = { id: "life-aera", kind: "planet", meanC: 23, gravity: .58, pressurePa: 220000 }, snowed = up => H.read(at(-67.4, 15.5, up, dir(12, 0), {}, { year: { ls: 90, tilt: 18 }, weather: up < 6e4 ? { temperatureC: -9 } : null }), aera);
+near(snowed(3).c, -9, 1e-6, "a river in winter"); if (snowed(3).kind !== "near" || snowed(3).basis !== "model") throw new Error("winter " + JSON.stringify(snowed(3))); near(snowed(5000).c, -9 - 6.5 * .58 * 5, .1, "over it"); near(snowed(3e6).c, 23, 1e-6, "from space");
 // Words change with the height, not the place: ground from space, air on the way, air near the ground.
 const E = { id: "earth", kind: "planet" }, sun = dir(0, 0); if (H.read(at(10, 0, 3e6, sun), E).kind !== "below" || H.read(at(10, 0, 9000, sun), E).kind !== "air" || H.read(at(10, 0, 3, sun), E).kind !== "near") throw new Error("kinds");
 near(H.read(at(10, 0, 3, sun), { ...E, shift: 7 }).c - H.read(at(10, 0, 3, sun), E).c, 7, 1e-6, "another age");

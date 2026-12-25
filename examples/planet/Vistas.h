@@ -122,7 +122,7 @@ public:
             paint(f,std::hypot(sx,sy),(q[1]+q[-1]+q[w]+q[-w]-4*q[0])/step,step,height[j*w+i],c);
             if (f.brink<-1e8 || f.of->frozen || f.own<.9) continue;
             // The line of the water runs between the points of the mesh, by how deep it is on one side and how high the land on the other.
-            const Form* at=&forms[std::size_t(b*w+a)]; const double deep=f.brink-f.bed; double most=0;
+            const Form* at=&forms[std::size_t(b*w+a)]; const double deep=f.brink-f.bed; double most=0; c.deep=float(c.lake>127 ? std::max(deep,.001) : std::min(deep,0.));
             if (at->brink>-1e8) for (const Form* o:{at+1,at-1,at+w,at-w}) if (o->of && o->brink>-1e8) most=std::max(most,std::fabs(o->brink-o->bed-(at->brink-at->bed)));
             if (most>0) { const double share=std::clamp(.5+deep/(2*most),0.,1.); c.lake=std::uint8_t(c.lake>127 ? std::max(128.,std::ceil(share*255)) : std::min(127.,share*255)); }
             if (c.lake>127) wade(f,tile.at(double(i-1)/n,double(j-1)/n),deep,step,c); else c.shoal=std::uint8_t(std::clamp(f.river.washed*f.own,0.,1.)*255);
@@ -592,7 +592,7 @@ private:
         const Vista& v=*f.of; const auto& r=f.river; c.shoal=std::uint8_t(std::clamp(254*std::exp(-std::max(deep,0.)/1.1),0.,254.)+1); if (r.run<=.02) return;
         const Vec to=v.ahead*r.rx+v.aside*r.ry, east=normalize(std::fabs(d.y)>.9999 ? Vec{0,0,1} : cross({0,1,0},d)), north=cross(d,east); const double k=127*std::clamp(r.run,.05,1.);
         c.flow[0]=std::uint8_t(std::lround(128+k*dot(to,east))); c.flow[1]=std::uint8_t(std::lround(128+k*dot(to,north)));
-        double froth=.45*r.riffle; if (step<.7) froth=std::max(froth,Rivers::wake(double(f.x),double(f.y),r.rx,r.ry,deep,v.seed)*r.run*1.2);
+        double froth=.45*r.riffle; if (step<.7) froth=std::max(froth,Rivers::wake(double(f.x),double(f.y),r.rx,r.ry,deep,v.seed)*std::max(r.run*1.2,.8*std::sqrt(r.run)));
         c.froth=std::uint8_t(std::clamp(froth,0.,1.)*255);
     }
     /// Beds of rock seen on a wall: a way from top to foot with cliffs and ledges between them. t: 0 at the foot, 1 on top.

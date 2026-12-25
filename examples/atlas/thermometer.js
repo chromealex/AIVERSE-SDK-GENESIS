@@ -114,6 +114,10 @@ function read(v,w,moon){
     const m=warmth(v.stage&&v.stage.g?v.stage:v.g?v:w,g);if(!m)return null;const e=computed(g,m,lat,lon,dec,hour,ground,up),skin=278.5*Math.pow(g.star.fluxEarth*.7,.25)*.841-273.15;
     return say(e.near,e.c,roof(g),'model',around(Math.min(g.warmC[0],skin),g.warmC[1]+10));
   }
+  // An invented world by its numbers: the scene knows the season's mean at the place, the same that lays its snow (planet/Year.h). The year's mean of the whole planet stood here
+  // at 23 degrees over a snowed-up river. From far away the scene has no weather, and only that mean is left.
+  const here=w.meanC!=null&&w.minC==null&&!w.then&&year&&v.weather;
+  if(here&&isFinite(here.temperatureC)){const near=here.temperatureC;return say(near,near-clamp(6.5*(w.gravity||1),0,10)*Math.max(0,up-ground)/1000,60,'model',[-100,60]);}
   if(w.meanC!=null){
     const [cold,hot]=DAY[id]||[w.minC,w.maxC];if(cold==null||hot-cold<4)return {c:warmer(w.meanC),kind:'ground',basis:k===1?'mean':'model',range:around(warmer(w.meanC)-40,warmer(w.meanC)+40)};
     return {c:warmer(bare(cold,hot,lat,dec,hour)),kind:'ground',basis:k===1?'extremes':'model',range:around(Math.max(-273,warmer(cold)-20),warmer(hot))};

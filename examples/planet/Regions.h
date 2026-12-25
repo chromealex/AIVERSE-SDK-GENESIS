@@ -94,7 +94,7 @@ public:
         const double snow=std::max(c.snow/255.*(1-rock*.7),white), stony=std::min(std::max(rock*(1-white),c.rock/255.*left),1-snow), sand=std::min(c.sand/255.*left,1-snow-stony);
         c.snow=byte(snow); c.rock=byte(stony); c.sand=byte(sand); c.soil=byte(std::clamp(left-sand-stony,0.,1-snow-stony-sand)); if (o.salt>0) c.clear=byte(std::max(double(c.clear)/255,std::min(1.,o.salt*2)*.93));
         if (o.brink>-1e8) {
-            const double deep=o.brink-o.bed, wet=ramp(-.14,-.02,deep), stones=ramp(-1.4,-.2,deep)*o.own; const double grey[3]={l.rock.r*.75+.03,l.rock.g*.75+.03,l.rock.b*.75+.025};
+            const double deep=o.brink-o.bed; c.deep=float(deep); const double wet=ramp(-.14,-.02,deep), stones=ramp(-1.4,-.2,deep)*o.own; const double grey[3]={l.rock.r*.75+.03,l.rock.g*.75+.03,l.rock.b*.75+.025};
             for (int i=0;i<3;++i) { const double was=lin(c.color[i]); c.color[i]=byte(std::sqrt(mix(was,grey[i]*std::exp(.3*mott),stones)*(1-.45*wet))); }
             c.trees=byte(c.trees/255.*ramp(-1.2,-2.2,deep)); c.grass=byte(c.grass/255.*(1-stones)); c.rock=byte(std::max(c.rock/255.,.7*stones)); c.soil=byte(c.soil/255.*(1-stones));
             const double share=std::clamp(.5+deep/std::max(.05*step,.25),0.,1.);

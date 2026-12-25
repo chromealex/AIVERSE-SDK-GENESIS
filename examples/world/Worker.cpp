@@ -431,7 +431,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
         return k;
     };
     int n=0;
-    for (int j=0;j<=M;++j) for (int i=0;i<=M;++i) o.knots[n++]=knot(i,j,0);
+    for (int j=0;j<=M;++j) for (int i=0;i<=M;++i) { o.deep[n]=lakes ? -1e9f : cover[at(i*step,j*step)].deep; o.knots[n++]=knot(i,j,0); }
     // While finer tiles are on their way a tile stands beside one several levels wider, whose facets pass metres over or under its rough ground.
     const double skirt=std::max((high-low)*(folded ? .06 : .25),t.side(R)*(folded ? .012 : .06));
     for (int i=0;i<=M;++i) o.knots[n++]=knot(i,0,skirt);

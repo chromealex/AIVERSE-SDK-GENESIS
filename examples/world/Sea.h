@@ -54,7 +54,14 @@ public:
     void rests(bool on) { rests_=on; }  // all that belongs in the picture is there and the eye stands still
     void instant(bool on) { instant_=on; sea_->instant(on); }         // everything at once, for stills
     /// The body that has a sea; `body` as in Frame.
-    void set(int body, const SeaModel& m) { body_=body; model_=m; polar_=false; frozen_=-1; sea_->set(m.engine()); }
+    void set(int body, const SeaModel& m) { body_=body; model_=still_=m; polar_=brook_=false; frozen_=-1; sea_->set(m.engine()); }
+    /// The eye is in a river or a lake whose level lies `level` metres over the radius, or at its skin: the water round it is that of this sea, a breath of wind on it. From above the ground
+    /// draws such water itself (Fresh.h), so here only what is seen from below. The engine starts anew when its sea changes: a level that goes down with a river is told to it as an eye that rises.
+    void brook(bool on, double level=0) {
+        if (!on) { if (brook_) set(body_,still_); return; }
+        if (!brook_ || std::fabs(level-base_)>25) { brook_=true; polar_=false; base_=level; model_=still_; model_.level=level; model_.windMS=std::min(still_.windMS,1.2); sea_->set(model_.engine()); }
+        model_.level=level;
+    }
     bool init(gfx::Device& dev) override {
         nereid::SeaHost h;
         h.ice=[this](nereid::Vec d) { return iced({d.x,d.y,d.z}); };
@@ -100,12 +107,12 @@ public:
         // down before that sees the plain water until it rests or is among the waves.
         const bool ready=sea_->ready(); far_=phone_ && !instant_ && thin_<=0 && (f.altitude>kFar || (!ready && !rests_ && f.altitude>kNear));
         if (far_ && (ready ? f.altitude>kFar*1.5 : !rests_)) return;
-        clear(f); drop_=whirl_ && whirl_->body==body_ ? -whirl_->heightAt(planet::normalize(f.eye)) : 0; if (auto* b=air_.block ? air_.block() : nullptr) { if (whirl_ && whirl_->body==body_) whirl_->pack(*b,f.eye+planet::normalize(f.eye)*drop_,drop_); else for (auto& v:b->whirl) v={}; }
+        clear(f); drop_=brook_ ? base_-model_.level : whirl_ && whirl_->body==body_ ? -whirl_->heightAt(planet::normalize(f.eye)) : 0; if (auto* b=air_.block ? air_.block() : nullptr) { if (!brook_ && whirl_ && whirl_->body==body_) whirl_->pack(*b,f.eye+planet::normalize(f.eye)*drop_,drop_); else for (auto& v:b->whirl) v={}; }
         sea_->setWaveInterval(unseen_ || within_ ? 1<<20 : phone_ ? 2 : 1);              // a phone moves the water in every second frame
         sea_->prepare(dev,look(f)); if (unseen_ || within_) u_={}; else shade(dev,f);
     }
     void blend(gfx::Device& dev, const Frame& f) override {
-        if (!shown_ || f.body!=body_ || unseen_ || within_) return;
+        if (!shown_ || f.body!=body_ || unseen_ || within_ || (brook_ && !sea_->under())) return;
         if (far_) { distant(dev,f); return; }
         sea_->draw(dev,look(f));
         if (u_.on.x>0 && shown()) { shaded_.use(dev); bind(dev,f); dev.setTexture(textures(),shade_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(3); }
@@ -117,7 +124,7 @@ public:
     /// Of the waves alone, without the pit of a whirlpool they run over.
     double waveAt(Vec place) const { return sea_->heightAt({place.x,place.y,place.z}); }
     /// Metres the surface stands over the still sea at a place (from the body's centre); for the eye and for what floats.
-    double heightAt(Vec place) const { return sea_->heightAt({place.x,place.y,place.z})+(whirl_ && whirl_->body==body_ ? whirl_->heightAt(planet::normalize(place)) : 0); }
+    double heightAt(Vec place) const { return sea_->heightAt({place.x,place.y,place.z})+(!brook_ && whirl_ && whirl_->body==body_ ? whirl_->heightAt(planet::normalize(place)) : 0); }
     /// Height of the bed over the still sea at a place, as far as the shoal knows it.
     double bed(Vec place) const { return sea_->bed({place.x,place.y,place.z}); }
     bool under() const { return sea_->under(); }
@@ -155,7 +162,7 @@ private:
     // seen down to 80 m in the Weddell Sea in October 1986. A few percent of ice are enough: bergs drift there. The engine's clearest
     // water is that of a blue ocean; a third of its way to thin water gives a loss of .021 a metre along a ray of blue light. Floes break the short waves and take the wind off the water.
     void clear(const Frame& f) {
-        const double t=ice_.share ? std::clamp(ice_.share(planet::normalize(f.eye))/.05,0.0,1.0) : 0, now=t*t*(3-2*t);
+        const double t=ice_.share && !brook_ ? std::clamp(ice_.share(planet::normalize(f.eye))/.05,0.0,1.0) : 0, now=t*t*(3-2*t);
         if (frozen_<0 || instant_) frozen_=now; else frozen_+=(now-frozen_)*std::min(1.0,f.dt*.7);
         if (polar_ ? frozen_<.1 : frozen_>.3) { polar_=!polar_; auto m=model_.engine(); if (polar_) { m.clarity=1; m.windMS*=.55; } sea_->set(m); }
         sea_->thin(std::max(thin_,.35*frozen_));
@@ -229,7 +236,7 @@ void main(){
         s.seconds=f.seconds; s.width=f.width; s.height=f.height; s.depth=f.groundDepth; s.sheet=f.groundSheet; s.marks=f.groundMarks;
         return s;
     }
-    SeaAir air_; SeaIce ice_; Heights heights_; bool phone_=false, far_=false, rests_=false, shown_=false, instant_=false, polar_=false, unseen_=false, within_=false; int body_=-1; double frozen_=-1, thin_=0, drop_=0; const Whirl* whirl_=nullptr;
+    SeaAir air_; SeaIce ice_; Heights heights_; bool phone_=false, far_=false, rests_=false, shown_=false, instant_=false, polar_=false, unseen_=false, within_=false, brook_=false; int body_=-1; double frozen_=-1, thin_=0, drop_=0, base_=0; SeaModel still_; const Whirl* whirl_=nullptr;
     struct { float4 x, y, z, on; } u_{}; gfx::TextureHandle shade_; Program shaded_, afar_; SeaModel model_; std::unique_ptr<nereid::NereidSea> sea_=std::make_unique<nereid::NereidSea>();
 };
 
