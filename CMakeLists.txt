@@ -806,6 +806,9 @@ set_tests_properties(site_course PROPERTIES SKIP_RETURN_CODE 77)
 add_executable(world_course examples/world/course_check.cpp)
 target_include_directories(world_course PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_course COMMAND world_course)
+# Puddles after a rain stay where they are when the eye moves (docs/weather.md).
+add_executable(world_puddles examples/world/puddles_check.cpp)
+add_test(NAME world_puddles COMMAND world_puddles)
 # How often it is drawn and with how many pixels.
 add_executable(world_tempo examples/world/tempo_check.cpp)
 add_test(NAME world_tempo COMMAND world_tempo)
