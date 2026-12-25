@@ -997,6 +997,10 @@ add_test(NAME world_shell_town COMMAND world_shell_town)
 add_executable(world_cistern examples/world/cistern_check.cpp)
 target_include_directories(world_cistern PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_cistern COMMAND world_cistern)
+# The places under the ground of planets somebody has put together (examples/world/GrottoForm.h, Grotto.h, GrottoPorch.h).
+add_executable(world_grotto examples/world/grotto_check.cpp)
+target_include_directories(world_grotto PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_grotto COMMAND world_grotto)
 # A battle station as large as a small moon, from the same film pages.
 add_executable(world_station examples/world/station_check.cpp)
 target_include_directories(world_station PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
@@ -1054,6 +1058,7 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     set_tests_properties(world_fauna_past PROPERTIES DEPENDS bygone)
     add_test(NAME site_ancient COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/ancient.js")
     add_test(NAME site_own_animals COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own_animals.js")
+    add_test(NAME site_own_places COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own_places.js")
     add_test(NAME site_article COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_article.js")   # stories, places of the camera, words
 endif()
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")

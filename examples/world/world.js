@@ -13,6 +13,7 @@ const POLES = { sun: [286.13, 63.87, 84.176, 14.1844], mercury: [281.0103, 61.41
 const DECKS = ['out', 'hangar', 'duel', 'booth', 'reactor', 'prison', 'rubbish', 'chasm', 'beam', 'dock', 'bay', 'council', 'port', 'bridge', 'gunnery', 'barrel', 'lifts', 'blades', 'passage', 'cargo', 'post', 'pipes', 'old', 'feed', 'service', 'lift', ...Array.from({ length: 34 }, (_, i) => 'ship-' + i)];     // stops inside the Death Star, in the order of Deck.h, then the rooms of the warship (ShipRooms.h)
 const TOWN = ['out', 'front', 'terrace', 'workshop', 'market', 'hall', 'bridge', 'moorings', 'under'];     // places of the city in the clouds, in the order of SkytownPlan.h
 const CAVES = ['out', 'hall', 'nest'];     // stops in the caves under the towers of earth, in the order of Caves.h
+const GROTTO = ['out', 'hall', 'water', 'nook'], GROTTOS = ['glow', 'ice', 'deep', 'crystal', 'kelp', 'garden', 'vents', 'abyss'];     // stops and kinds of the places under the ground of own planets, in the order of Grotto.h and GrottoForm.h
 const CISTERN = ['out', 'shore', 'water', 'ring'];     // stops in the settlement in the rock of Arrakis, in the order of Cistern.h
 const HALLS = ['out', 'tunnel', 'hall', 'lake', 'blue'];     // stops in the halls under an icefall, in the order of Hoar.h
 const TIDE = ['out', 'station', 'eddy', 'crown', 'loops', 'columns'];     // places on the living ocean of Orthea, in the order of Orthea.h
@@ -154,6 +155,7 @@ const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'
   if (g.glow) b.glow = g.glow;      // what lives there gives light at night (docs/film-planets.md)
   if (g.isles) b.isles = g.isles;      // rocks that float over a valley (Isles.h)
   if (b.tides) { b.sea = false; delete b.air; delete b.clouds; }      // the layer of the living ocean draws its haze and its water itself (OrtheaLayer.h)
+  if (g.grottos && g.grottos.length) b.grottos = g.grottos.map(q => ({ ...q, kind: GROTTOS.indexOf(q.kind) }));      // places under its ground (Grotto.h)
   if (g.ground) b.soil = g.ground.soil; if (g.ground && (b.sandworm || b.ridger || b.spires)) b.sand = g.ground.sand;
   if (b.id === 'mars' && b.air) Object.assign(b.air, { mieFarPermille: b.air.miePermille * b.air.mieHeightM / DUST.mieHeightM }, DUST); };
 
@@ -1581,6 +1583,11 @@ async function mount(canvas, o) {
     /// null outside of them; { coming: true } on the way there; else the stop passed, the goal of the movement or null, metres over the ground (below zero under it), and of the flock how many fly and are drawn.
     get hollow() { const p = M._world_hollow() >> 3, s = M.HEAPF64.subarray(p, p + 8); return !s[0] ? null : s[0] === 2 ? { coming: true } : { stop: CAVES[s[1]], goal: s[2] < 0 ? null : CAVES[s[2]], metres: s[3], speed: s[4], flying: s[5], drawn: s[6], ms: s[7] }; },
     /// The settlement round a lake in the rock of Arrakis (docs/film-planets.md): to a stop there: 'shore' | 'water' | 'ring' | 'out'; without one the next. False where there is none.
+    /// Places under the ground of an own planet: grottos lists them ({kind, lat, lon...}), grotto(which, stop) goes there: 'hall', 'water', 'nook', 'out'; without a stop to the next one.
+    get grottos() { const id = this.state().body, b = scene.bodies[names.indexOf(id)]; return b && b.info && b.info.grottos && !this.past && !this.aged ? b.info.grottos : []; },
+    grotto(which, stop, body) { const u = this.grotting, here = u && !u.coming, k = which ?? (u ? u.which : 0), to = stop || (here && u.which === k ? GROTTO[(GROTTO.indexOf(u.goal || u.stop) % 3) + 1] : 'hall'); return !!M._world_grotto(names.indexOf(body || this.state().body), k, GROTTO.indexOf(to)); },
+    /// {coming, which} on the way there; inside {which, stop, goal, metres over the water, speed, day: 0..1, bytes on the video card}; else null.
+    get grotting() { const p = M._world_grotting() >> 3, s = M.HEAPF64.subarray(p, p + 8); return !s[0] ? null : s[0] === 2 ? { coming: true, which: s[6] } : { which: s[6], stop: GROTTO[s[1]], goal: s[2] < 0 ? null : GROTTO[s[2]], metres: s[3], speed: s[4], day: s[5], bytes: s[7] }; },
     cistern(stop, body) { const u = this.seeping, to = stop || (u && !u.coming ? CISTERN[(CISTERN.indexOf(u.goal || u.stop) % 3) + 1] : 'shore'); return !!M._world_cistern(names.indexOf(body || this.state().body), CISTERN.indexOf(to)); },
     /// null when away from it; {coming: true} on the way there; {stop, goal, metres over the lake, speed, day: 0..1, how much of the sun comes through the slit}.
     get seeping() { const p = M._world_seeping() >> 3, s = M.HEAPF64.subarray(p, p + 6); return !s[0] ? null : s[0] === 2 ? { coming: true } : { stop: CISTERN[s[1]], goal: s[2] < 0 ? null : CISTERN[s[2]], metres: s[3], speed: s[4], day: s[5] }; },
@@ -2003,7 +2010,7 @@ function gestures(c, view) {
     fast = e.shiftKey; const m = view.mode;
     if (e.code === 'Escape') {
       if (performance.now() - freed < 400) { e.stopPropagation(); return; }                     // this one only gave the mouse back
-      if (m === 'swim') { e.preventDefault(); e.stopPropagation(); view.surface(); } else if (m === 'walk') { e.preventDefault(); e.stopPropagation(); view.stand(); } else if (m === 'inside') { e.preventDefault(); e.stopPropagation(); view.aboard ? view.aboard.crawler ? view.crawler('yonder') : view.deck('out') : view.descent ? view.glacier('out') : view.beneath ? view.halls('out') : view.hollow ? view.caves('out') : view.seeping ? view.cistern('out') : view.inside('out'); }
+      if (m === 'swim') { e.preventDefault(); e.stopPropagation(); view.surface(); } else if (m === 'walk') { e.preventDefault(); e.stopPropagation(); view.stand(); } else if (m === 'inside') { e.preventDefault(); e.stopPropagation(); view.aboard ? view.aboard.crawler ? view.crawler('yonder') : view.deck('out') : view.descent ? view.glacier('out') : view.beneath ? view.halls('out') : view.hollow ? view.caves('out') : view.grotting ? view.grotto(null, 'out') : view.seeping ? view.cistern('out') : view.inside('out'); }
       return;
     }
     if (!way[e.code] || e.ctrlKey || e.metaKey || e.altKey || /TEXTAREA|SELECT/.test(e.target.tagName) || e.target.tagName === 'INPUT' && (!/^(range|checkbox|radio|button)$/.test(e.target.type) || /^(Arrow|Space)/.test(e.code)) || e.target.isContentEditable || !c.offsetWidth) return;
