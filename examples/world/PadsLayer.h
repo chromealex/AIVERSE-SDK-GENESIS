@@ -193,7 +193,7 @@ void main(){
 #ifdef GENESIS_WIDE
   // v_own.z: the share of the cell that is covered.
   vec2 p=v_uv*0.5*v_own.y, q=p+v_own.x*vec2(3.7,1.9); float px=max(length(dFdx(p)),length(dFdy(p))), leaf=m_vein.w>3.5?0.30:m_vein.w>0.5&&m_vein.w<1.5?2.1:m_heart.w*1.15, seen=smoothstep(0.8,0.25,px/leaf);
-  float edge=smoothstep(1.0,0.45,length(v_uv)+0.55*(padNoise(q*0.45)-0.5)+0.3*(padNoise(q*1.7)-0.5)), cover=clamp(v_own.z*0.9,0.0,1.0)*edge, own=0.5, a=cover*0.62; if(seen>0.0){ vec4 s=padStrewn(q/leaf,cover*0.9,px/leaf); a=mix(a,s.x,seen); own=mix(own,s.y,seen); }
+  float edge=smoothstep(1.0,0.45,length(v_uv)+0.55*(padNoise(q*0.45)-0.5)+0.3*(padNoise(q*1.7)-0.5))*smoothstep(1.0,0.72,max(abs(v_uv.x),abs(v_uv.y))), thick=m_vein.w>3.5?0.9:0.68, cover=clamp(v_own.z*thick,0.0,1.0)*edge, own=0.5, a=cover*0.68; if(seen>0.0){ vec4 s=padStrewn(q/leaf,cover,px/leaf); a=mix(a,s.x,seen); own=mix(own,s.y,seen); }
   a*=smoothstep(m_foot.w,m_foot.w*2.0,away)*(1.0-smoothstep(0.03,0.35,aSeason.x)); if(a<0.004) discard;
   vec3 alb=m_top.rgb*(0.8+0.5*own)*mix(1.0,0.75+0.5*padNoise(q*0.8),0.6), c=padLit(alb,vec3(0.0),up,V,up,m_vein.w>3.5?0.25:0.7,1.0,1.0); o_color=vec4(rtsEncodeScene(c*v_left+v_haze)*a,a); return;
 #else

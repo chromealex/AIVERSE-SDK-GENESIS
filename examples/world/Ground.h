@@ -8,6 +8,7 @@
 #include "Mud.h"
 #include "Layer.h"
 #include "../planet/Murk.h"
+#include "../planet/Turbid.h"
 #include "Macro.h"
 #include "Shade.h"
 #include "Sheet.h"
@@ -300,6 +301,7 @@ void main() {
     // An eye in fresh water has its bed before it (Ground::corners): stones, and no water drawn on them.
     bool bedded=g_beds.y>0.5&&lake>0.004; if(bedded){form.xy=mix(form.xy,vec2(127.0/255.0),min(lake*2.0,1.0));form.zw=vec2(0.0,1.0);kind=mix(kind,vec4(0.0,0.0,0.75,0.0),min(lake*2.0,1.0));lake=0.0;}
     // A river tells more in the same texels: how clearly its bed is seen, where it breaks, the way it runs.
+    float murk=lake>0.004?form.z:0.0; if(lake>0.004)form.z=0.0;      // silt (planet/Turbid.h), where the land has its trees
     float bedSeen=lake>0.004?kind.r:0.0,breaks=lake>0.4?clamp((kind.b-0.64)*2.8,0.0,1.0)*smoothstep(0.75,0.95,lake):0.0; vec2 runs=form.xy*(255.0/254.0)*2.0-1.0; if(lake>0.004)kind.rb/=max(kind.r+kind.b,1.0);
     if(g_misc.y<-0.5&&lake<0.02&&(form.w>0.56&&v_sea<=0.0&&length(v_pos)*g_offset.w>3e3||form.w>0.504&&length(v_pos)*g_offset.w>3e4))discard;
 #endif
@@ -497,7 +499,7 @@ uniform sampler2D tex12;
 void main() {
     vec2 tx=dFdx(v_uv)*121.0,ty=dFdy(v_uv)*121.0; float lod=max(0.5*log2(max(dot(tx,tx),dot(ty,ty))+1e-9),0.0);
     mediump vec4 form=textureLod(tex1,v_uv,lod),look=textureLod(tex2,v_uv,lod),kind=textureLod(tex3,v_uv,lod);
-    mediump float lake=g_turn[1].w>0.5?0.0:min(kind.g,kind.a),freezes=1.0-smoothstep(0.4,0.6,kind.b),grass=kind.a-lake,trees=form.z;
+    mediump float lake=g_turn[1].w>0.5?0.0:min(kind.g,kind.a),freezes=1.0-smoothstep(0.4,0.6,kind.b),grass=kind.a-lake,trees=lake>0.004?0.0:form.z,murk=form.z-trees;
     float x=length(dFdx(v_pos)),y=length(dFdy(v_pos)),px=max(x,y)*g_offset.w,away=length(v_pos)*g_offset.w;
 #ifdef WET
     if(g_misc.y<-0.5&&lake<0.02&&(form.w>0.56&&v_sea<=0.0&&away>3e3||form.w>0.504&&away>3e4))discard;      // as in `land`
@@ -581,7 +583,7 @@ void main() {
     float sea=g_misc.y>0.5?smoothstep(0.5,0.53,form.w+0.012)*step(lake,0.5):0.0,pond=smoothstep(0.46,0.54,lake)*(1.0-(g_season.x<1.5?smoothstep(0.45,0.60,year.x)*freezes:0.0));
     if(max(sea,pond)>0.0) {
         float slant=1.0-max(dot(up,v),0.02),f=slant*slant*slant*slant*slant; bool still=pond>sea;
-        vec3 deep=still?(kind.r>0.002?mix(vec3(0.013,0.034,0.031),raw,pow(vec3(kind.r),vec3(1.06,0.39,0.53))):look.rgb*look.rgb):mix(vec3(0.0035,0.013,0.031),vec3(0.02,0.075,0.085),exp(-max(v_sea,0.0)*0.035));
+        vec3 deep=still?(kind.r>0.002?mix(vec3(0.013,0.034,0.031),raw,pow(vec3(kind.r),vec3(1.06,0.39,0.53))):look.rgb*look.rgb):mix(vec3(0.0035,0.013,0.031),vec3(0.02,0.075,0.085),exp(-max(v_sea,0.0)*0.035)); if(still)deep=mix(deep,vec3(0.115,0.092,0.052),(1.0-exp(-3.0*murk))*0.85);
         vec3 water=deep*(v_sun*max(high,0.0)+v_sky)+v_sky*(still?0.02+0.61*f:0.016+0.48*f)+glint(up,v,0.35)*shade;
 #ifdef SUNS
         water+=deep*moreLight(v_pos,up,up,v,0.0,0.1,1.0)+moreShine(v_pos,up,v,0.35);
@@ -609,7 +611,7 @@ void main() {
         planet::Tile tile;
         Vec centre; double reach=0, pit=0, sill=0, low=0, high=0, bottom=0, top=0, slope=.02, own=0, beds=0, asked=-1, born=0, seen=0, opened=-1;     // opened: when its children were drawn in its place; bottom, top: how low and high stands what is loaded of the tiles in it.
         Vec across, along;
-        gfx::BufferHandle vb, bed; std::vector<float> deep; mutable bool laid=false;     // deep: of fresh water over its bed at the knots, empty where there is none; bed: the same knots down there, made when somebody looks from below; laid: as they are now
+        gfx::BufferHandle vb, bed; std::vector<float> deep; std::vector<std::uint8_t> murk; mutable bool laid=false;     // murk: silt in that water, planet/Turbid.h; deep: of fresh water over its bed at the knots, empty where there is none; bed: the same knots down there, made when somebody looks from below; laid: as they are now
         gfx::TextureHandle form, look, kind; int pack=-1, row=0;      // in a pack instead: which, and its place there
         std::vector<Knot> knots;
         bool snow=false;        // snow or ice at all
@@ -888,7 +890,7 @@ void main() {
     if(g_beds.w>0.5)high=v_high-g_beds.z;      // an eye in fresh water: heights from its level, and the mesh is its bed (Ground::corners)
     else if(lake>0.5&&form.w>0.5)high=min(high,-20.0);      // deep enough for every layer to know: no streets, no stones on it
     o_sheet=vec4(look.rgb*look.rgb,clamp(high,-60000.0,59000.0));
-    o_marks=vec4(kind.g,high<0.0&&lake<0.5?clamp(1.0-kind.r-kind.g-kind.b-kind.a,0.0,1.0)*smoothstep(-80.0,-30.0,high):form.z,look.a,1.0);      // under the sea: silt (SeaHost::murk); the ooze of the deep does not trouble the water
+    o_marks=vec4(kind.g,high<0.0&&lake<0.5?clamp(1.0-kind.r-kind.g-kind.b-kind.a,0.0,1.0)*smoothstep(-80.0,-30.0,high):lake>0.004?0.0:form.z,look.a,1.0);      // under the sea: silt (SeaHost::murk); the ooze of the deep does not trouble the water
     // The sea takes only so much of this colour as the water is thick, while what was measured is all that comes back, and its light is weaker than that of the ground and of the
     // water of towns. 1.5 is measured on the lagoon of Venice, where both lie side by side: with it no edge shows between them.
     if(high<0.0&&g_misc.w<0.5){ float thick=o_marks.g; o_sheet.rgb*=1.0+(min(1.5/max(thick,0.01),2.2)-1.0)*smoothstep(0.0,0.3,thick); }
@@ -1047,6 +1049,7 @@ void main() {
         n.folded=s.folded>0; n.balls.clear(); if (n.folded) shift=0;
         n.reach=s.reach; n.low=n.bottom=s.low+shift; n.high=n.top=s.high+shift; n.slope=s.slope; n.own=s.seen; n.beds=s.beds;
         n.knots.assign(s.knots,s.knots+kKnots); n.moved=n.dirty=n.laid=false; if (!n.folded && std::any_of(std::begin(s.deep),std::end(s.deep),[](float d) { return d>.02f; })) n.deep.assign(std::begin(s.deep),std::end(s.deep)); else n.deep.clear();
+        if (n.deep.empty()) n.murk.clear(); else n.murk.assign(std::begin(s.murk),std::end(s.murk));
         n.pit=n.sill=0; if (!n.deep.empty()) { const auto [least,most]=std::minmax_element(n.deep.begin(),n.deep.end()); n.pit=std::max(*most,0.f); n.sill=std::max(*least,0.f); }
         if (packs) n.ready=pack(dev,n,s);
         else {
@@ -1372,6 +1375,15 @@ public:
         for (int c=0;c<4;++c) { if (n[c]<-1e8f) return false; sum+=n[c]*w[c]; wet+=std::max(n[c],0.f)*w[c]; }
         double h=0; if (!lie(body,dir,radius,h)) return false;
         out.bed=h-wet; out.level=out.bed+sum; return true;
+    }
+    /// How thick with silt the fresh water is there, 0 clear .. 1 as in a flood; below 0 where there is none. For a diver, and for whatever grows or floats in it.
+    double murk(int body, Vec dir) const {
+        double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2; const Node* best=nullptr; double k=1;
+        for (int l=0;l<=kFinest;++l) { const double m=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*m),0.0,m-1)),int(std::clamp(std::floor(b*m),0.0,m-1))}); if (i==nodes.end()) break; if (i->second.ready) { best=&i->second; k=m; } }
+        if (!best || best->murk.empty()) return -1;
+        const double u=std::clamp(a*k-best->tile.x,0.0,1.0)*kMesh, v=std::clamp(b*k-best->tile.y,0.0,1.0)*kMesh; const int i=std::min(int(u),kMesh-1), j=std::min(int(v),kMesh-1); const double x=u-i, y=v-j, w[4]{(1-x)*(1-y),x*(1-y),(1-x)*y,x*y};
+        double sum=0, wet=0; for (int c=0;c<4;++c) { const int at=(j+(c>>1))*(kMesh+1)+i+(c&1); if (best->deep[std::size_t(at)]<=0) continue; wet+=w[c]; sum+=w[c]*best->murk[std::size_t(at)]; }
+        return wet>1e-4 ? sum/wet/255 : -1;
     }
     /// The body whose fresh water the eye is in or at the skin of, -1: none; its level over the radius. The ground without light has the bed then, and heights from that level; `beneath`: so has the picture.
     int wading=-1; double tide=0; bool beneath=false; 
