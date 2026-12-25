@@ -24,7 +24,7 @@ inline double reach(double gravityG, double arid) { return 1.9/(.0098*std::max(g
 /// They take centuries: neither drought nor hard frost nor heat, light enough to feed such a trunk.
 inline double height(double gravityG, double yearC, double rainMm, double arid, double wind=1, double light=1) {
     if (gravityG<=0 || arid>1.5 || rainMm<700 || yearC<4 || yearC>29 || light<.25) return 0;
-    const double k=std::min(1.,.6+.4*(1.5-arid)/.7)*std::min(1.,.7+.3*(yearC-4)/5)*std::min(1.,.6+.4*(light-.25)/.35)*std::pow(std::clamp(wind,.5,8.),-.2);
+    const double k=std::min(1.,.6+.4*(1.5-arid)/.7)*std::min(1.,.7+.3*(yearC-4)/5)*std::min(1.,.6+.4*(light-.25)/.35)*std::pow(std::clamp(wind,.8,8.),-.35);
     const double high=std::min(.88*reach(gravityG,arid)*std::min(k,1.),kHighest); return high<kLeast ? 0 : high;
 }
 /// The same from the numbers every planet has; what the air drinks grows with its warmth.
