@@ -49,13 +49,14 @@ public:
         bool depthTest=false, depthWrite=false;
         bool behind=false;          // built behind the picture: use() only after ready()
         bool alone=false;           // use(dev,true) lays it over the picture instead of blending
+        bool scene=false;           // drawn into the picture alone: ready() builds the engine's twin for linear light, which is what a drawing binds there, and not the one nobody draws
     };
     bool init(gfx::Device& dev, const char* label, Desc d) {
         text_=std::move(d.fragment);
         gfx::ShaderDesc s;
         s.glslVertex=kFullScreen; s.glslFragment=text_.c_str(); s.textureSlots=d.textures; s.uniformSlots=d.uniforms; s.label=label;
         if (d.behind) dev.setDeferredShaderBuild(true);
-        shader_=dev.createShader(s); first_=d.colors[0]; waits_=d.behind;
+        shader_=dev.createShader(s); first_=d.colors[0]; built_=d.scene ? gfx::PixelFormat::RGBA16F : first_; waits_=d.behind;
         if (!shader_.valid()) { error_=std::string(label)+": "+dev.lastError(); if (d.behind) dev.setDeferredShaderBuild(false); return false; }
         gfx::PipelineDesc p;
         p.shader=shader_; p.indexType=gfx::IndexType::None; p.cull=gfx::CullMode::None; p.blend=d.blend;
@@ -71,12 +72,14 @@ public:
     /// One that is built behind the picture: may it be used now. Ask once a frame; broken() when it never will.
     bool ready(gfx::Device& dev) {
         if (!waits_) return valid();
-        dev.setDeferredShaderBuild(true); const auto s=dev.warmPipelineColorStatus(pipeline_,first_); dev.setDeferredShaderBuild(false);
+        dev.setDeferredShaderBuild(true); const auto s=dev.warmPipelineColorStatus(pipeline_,built_); dev.setDeferredShaderBuild(false);
         using S=gfx::Device::PipelineColorWarmStatus; if (s==S::Pending) return false;
         waits_=false; if (s==S::Failed) { error_=dev.lastError(); broken_=true; } return !broken_;
     }
     bool broken() const { return broken_; }
     bool waits() const { return waits_; }
+    /// Still being built. To give such a program back makes a browser finish it first, and the picture stands still as long: ask before shutdown().
+    bool building(gfx::Device& dev) { return waits_ && valid() && !ready(dev) && waits_; }
     void use(gfx::Device& dev, bool alone=false) const { dev.setPipeline(alone && alone_.valid() ? alone_ : pipeline_); }
     /// Builds what a drawing into the picture binds (there it is the engine's twin for linear light), for a phone that has no way to build behind the picture.
     void make(gfx::Device& dev) const { if (!valid()) return; dev.warmPipelineColorStatus(pipeline_,gfx::PixelFormat::RGBA16F); if (first_==gfx::PixelFormat::RGBA16F) { use(dev); dev.draw(0); } }
@@ -94,7 +97,7 @@ private:
     gfx::ShaderHandle shader_;
     gfx::PipelineHandle alone_;
     gfx::PipelineHandle pipeline_;
-    gfx::PixelFormat first_=gfx::PixelFormat::RGBA16F; bool waits_=false, broken_=false;
+    gfx::PixelFormat first_=gfx::PixelFormat::RGBA16F, built_=gfx::PixelFormat::RGBA16F; bool waits_=false, broken_=false;
 };
 
 /// Opens a pass over textures of its own; `keep`: draws once into something that stays, so it waits for its program.

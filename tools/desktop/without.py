@@ -1,4 +1,4 @@
-"""What the published site shows and the desktop application does not: the battle station of the film (the owner, Dec 24 2026).
+"""What the published site shows and the desktop application does not: the battle station of the film (the owner, Dec 24 2026) and the warship beside it.
 
     remove(DATA)      in the unpacked site: its numbers, pictures, buttons and words in every language; then every text is searched for its names,
                       and one that is left stops the build
@@ -7,7 +7,7 @@ A new thing that stays on the site: its id into AWAY, its names into NAMES.
 import json
 import re
 
-AWAY = ("film-death-star",)
+AWAY = ("film-death-star", "film-star-destroyer")
 NAMES = re.compile(r"death.?star|звезд\w+.{0,2}смерти|todesstern|estrella de la muerte|estrela da morte|étoile (?:de la )?mort\b|デス.?スター|死星"
                    r"|star.?destroyer|разрушител\w+ .{0,30}импери|зв[её]здн\w+ разрушител|sternenzerstörer|destructor estelar|destroyer estelar|destroyer stellaire|スター.?デストロイヤー|歼星舰", re.I)
 LANGUAGES = ("en", "de", "es", "fr", "pt", "ja", "zh")
@@ -74,8 +74,9 @@ def remove(out):
                 text = re.sub(re.escape(json.dumps(old, ensure_ascii=False)) + r':"(?:[^"\\]|\\.)*"', lambda _: json.dumps(new[0], ensure_ascii=False) + ":" + json.dumps(new[i], ensure_ascii=False), text)
             return "".join(line for line in text.splitlines(True) if not any(line.startswith(json.dumps(w, ensure_ascii=False) + ":") for w in lost))
         edit(out / "atlas" / "lang" / f"{code}.js", words)
+    (out / "world" / "destroyer.bin").unlink(missing_ok=True)      # the hull of the warship
     # Notes in the code name it too.
-    for name in ("world/world.js", "explore.css", "index.html"):
+    for name in ("world/world.js", "films/films.js", "films/lift.js", "explore.css", "index.html"):
         edit(out / name, lambda t: re.sub(r"Death Star", "station", t))
     for name in ("CREDITS.txt", "solar/CREDITS.md"):
         edit(out / name, lambda t: re.sub(r"Права на фильм и на образ «Звезды смерти» (.*?отношения не имеют\.) Модель станции .*", r"Права на фильм \1", t))

@@ -19,6 +19,7 @@
 #include "Scars.h"
 #include "Seabed.h"
 #include "Shoals.h"
+#include "Sites.h"
 #include "Vale.h"
 #include "Verdure.h"
 #include "Vistas.h"
@@ -66,6 +67,7 @@ std::unique_ptr<Surface> composed(std::unique_ptr<Ground> g, const Json& of) {
     if (Vistas::suits(own.planet())) land=std::make_unique<Vistas>(std::move(land),own);
     if (Canyons::suits(own.planet())) land=std::make_unique<Canyons>(std::move(land),own);
     if (of.has("basin.3")) land=std::make_unique<Basin>(std::move(land),own,of.number("basin.0"),of.number("basin.1"),of.number("basin.2"),std::uint32_t(of.number("basin.3")));
+    if (of.has("sites.lat")) land=Sites::over(std::move(land),of.number("sites.lat"),of.number("sites.lon"));
     return of.has("camp.lat") && !of.has("camp.yard") ? Verdure::over(std::move(land),of.number("camp.lat"),of.number("camp.lon"),own.planet().rainMm) : std::move(land);
 }
 } // namespace
@@ -76,6 +78,7 @@ std::unique_ptr<Surface> open(Maps m) {
     Look l;
     l.radiusM=g.number("radiusKm")*1000; l.gravityG=g.number("gravityG",1); l.rainMm=g.number("rainMm");
     l.pressurePa=g.number("pressurePa"); l.coldC=g.number("warmC.0"); l.hotC=g.number("warmC.1");
+    if (g.has("make.env.13") && g.word("name")!="Earth") { double e[Bands::kNumbers]; for (int i=0;i<Bands::kNumbers;++i) e[i]=g.number("make.env."+std::to_string(i)); l.bands=Bands::of(e); }
     l.craterShare=g.number("craters",1); l.sandSea=g.number("sandSea",0);
     l.heat=innerHeat(l.gravityG,l.radiusM,g.number("make.ageGyr",4.57),g.yes("locked") ? g.number("dayHours") : 0,g.number("make.env.13")/1000);
     if (g.has("heatMw")) l.heat=g.number("heatMw");

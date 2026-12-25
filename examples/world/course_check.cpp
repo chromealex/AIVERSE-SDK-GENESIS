@@ -234,6 +234,25 @@ int main() {
         if(high<10 || high>45) fail(what+": stands at "+std::to_string(high)+" m");
     }
 
+    // A place that is still loading: the camera and the place come together. The way is slower from its beginning on, never stands and never knocks; what does not come holds it for a while only.
+    { double early=0, alone=0; std::string all; Arrival a;
+      for(const bool near:{false,true}) for(const double takes:{0.,.6,2.,3.5,30.,-1.}) for(const int how:{0,1,2}) {      // -1: nothing ever comes; how: evenly, quickly at first, in steps that look like nothing for a while
+          const std::string what="a place that takes "+std::to_string(takes)+" s"+(near ? ", from near by, " : ", from the overview, ")+std::to_string(how);
+          Course c; Spot from, to; from.direction=genesis::planet::direction(44,9); from.distance=9000; from.tilt=.6; to.direction=genesis::planet::direction(46.5,8); to.distance=1500; to.tilt=1; to.heading=1;
+          if(near) c.start(w,earth,from); else c.start(w,earth); for(int k=0;k<30;++k) c.step(w,dt);
+          a.begin(100); c.fly(w,earth,to); c.expect(takes==0 ? 0 : a.usual()); double t=0, v=0, slow=1e9, knock=0, share=0, first=-1; Watch one; Spot was=c.spot(); const double R=s.bodies[std::size_t(earth)].radius, S=std::log(was.distance/1500);
+          const auto here=[&](double t) { if(takes<0) return .1; const double x=takes>0 ? std::min(t/takes,1.) : 1; return how==0 ? x : how==1 ? 1-(1-x)*(1-x) : std::floor(x*5)/5; };
+          for(;c.bound() && t<20;) { t+=dt; c.step(w,dt); one.see(w,c.view(),what); share=here(t); c.expect(c.bound() ? a.left(share,100+t) : 0);
+              const Spot q=c.spot(); const double u=std::hypot(std::log(q.distance/was.distance),length(q.direction-was.direction)*R/was.distance)/dt; was=q; if(first<0 && u>S*.02) first=t; if(!near && t>.5 && q.distance>to.distance*1.6) { slow=std::min(slow,u); if(v>0) knock=std::max(knock,std::fabs(u-v)); } v=u; }
+          if(takes==0) alone=t; if(how==0) { char b[64]; std::snprintf(b,sizeof b," %g:%.1f",takes,t); all+=b; }
+          if(t>Course::kLinger+2.2) fail(what+": there after "+std::to_string(t)+" s only");
+          if(takes==0 && t>2.7) fail(what+": there after "+std::to_string(t)+" s");
+          if(takes>0 && takes<4) { early=std::max(early,takes*Arrival::kEnough-t); if(t<takes*Arrival::kEnough-.45) fail(what+": the camera is there "+std::to_string(takes-t)+" s before it"); if(t>std::max(takes,2.)+1.6) fail(what+": the camera comes "+std::to_string(t-takes)+" s after it"); }
+          if(first<0 || first>.35) fail(what+": sets out after "+std::to_string(first)+" s"); if(!near && slow<S*.02) fail(what+": stands on the way"); if(knock>S*.12) fail(what+": knocks, "+std::to_string(knock/S));
+          if(one.turn>5 || one.jump>.35) fail(what+": "+std::to_string(one.turn)+" degrees, "+std::to_string(one.jump)+" of the distance in a frame");
+      }
+      std::printf("places that load, seconds to load : seconds of the flight:%s; the camera at most %.2f s early\n",all.c_str(),early); }
+
     // Over the poles: a hand drags the overview up to one and beyond, the wheel goes in and out to a point beside it, a glide passes by. North never jumps to the other side.
     for(int i:{earth,saturn,mars}) for(int south=0;south<2;++south) {
         const std::string what=name(i)+(south ? " south pole" : " north pole"); const double side=south ? -1 : 1; const Axes b=w.anchor(i).axes;

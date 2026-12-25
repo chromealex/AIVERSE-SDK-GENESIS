@@ -61,13 +61,15 @@ struct Rivers : Waves {
     static double begins(double full) { return ramp(.03,.40,full); }
     /// One stream in a bed that reaches `half` metres to each side of the line. `full`: how much of the river is left, 0..1; towards its ends it is but a brook.
     /// `calm`: 0 a mountain stream among gravel, 1 a slow river of the plain that fills its bed, sand inside its bends, steep green banks outside.
-    static Bed stream(const Guide& g, double x, double y, double half, double full, std::uint32_t s, double step, double calm=0) {
+    /// `size`: metres, the same all along the river, by which its bends, bars and torn edges are laid out where `half` itself changes on the way; 0: `half`.
+    static Bed stream(const Guide& g, double x, double y, double half, double full, std::uint32_t s, double step, double calm=0, double size=0) {
+        if (size<=0) size=half;
         Bed o; const double u=g.way/half, far=std::fabs(u); if (far>6 || full<=0 || step>half*4) return o;
         // Where in its bed the water runs: to the outside of a bend, in the straights now left, now right.
-        const double swing=std::clamp(.45*g.bend+2.0*wave(x,y,half*6.2,s+161),-1.,1.), at=mix(.50,.38,calm)*swing;
-        const double thin=ramp(.0,.42,wave(x,y,half*5.5,s+162))*(1-.7*std::fabs(swing))*(1-.3*calm), narrow=(mix(.37,.56,calm)+mix(.17,.30,calm)*wave(x,y,half*3.4,s+163)+.07*fine(x,y,half*1.3,s+178,step)+.16*thin)*mix(.18,1,full);
+        const double swing=std::clamp(.45*g.bend+2.0*wave(x,y,size*6.2,s+161),-1.,1.), at=mix(.50,.38,calm)*swing;
+        const double thin=ramp(.0,.42,wave(x,y,size*5.5,s+162))*(1-.7*std::fabs(swing))*(1-.3*calm), narrow=(mix(.37,.56,calm)+mix(.17,.30,calm)*wave(x,y,size*3.4,s+163)+.07*fine(x,y,size*1.3,s+178,step)+.16*thin)*mix(.18,1,full);
         const double b=std::max(std::min(narrow,1.02-std::fabs(at)),step*.75/half), d=std::fabs(u-at), side=u>at ? 1 : -1;
-        const double nibbled=.055*half*wave(x,y,half*.8,s+179)+.026*half*fine(x,y,half*.30,s+180,step)+.8*fine(x,y,8,s+181,step)+.38*fine(x,y,3,s+182,step)+.15*fine(x,y,1.1,s+183,step), edge=(d-b)*half+nibbled;       // metres from the stream, plus on dry ground
+        const double nibbled=.055*half*wave(x,y,size*.8,s+179)+.026*half*fine(x,y,size*.30,s+180,step)+.8*fine(x,y,8,s+181,step)+.38*fine(x,y,3,s+182,step)+.15*fine(x,y,1.1,s+183,step), edge=(d-b)*half+nibbled;       // metres from the stream, plus on dry ground
         const double deep=depth(half)*mix(1.45,.42,thin), outer=ramp(mix(.05,-.60,calm),mix(.75,.25,calm),side*swing);
         double h=edge<0 ? deep*(std::pow(std::max(1+edge/(b*half),0.),mix(1.6,3.2,outer))-1) : 0;
         if (edge>0) {
@@ -76,10 +78,10 @@ struct Rivers : Waves {
         }
         // Bars thrown up in the middle of a riffle, hollows left behind on the bars, the pebbles themselves.
         const double still=ramp(-deep*1.1,-deep*.3,h), loose=1-.75*outer;
-        h+=still*loose*(1-.35*calm)*(depth(half)*(1.7*thin*wave(x,y,half*.95,s+164)*seen(half*.95,step)+.55*fine(x,y,half*.40,s+165,step))+.17*fine(x,y,11,s+166,step));
+        h+=still*loose*(1-.35*calm)*(depth(half)*(1.7*thin*wave(x,y,size*.95,s+164)*seen(size*.95,step)+.55*fine(x,y,size*.40,s+165,step))+.17*fine(x,y,11,s+166,step));
         h+=(.075*fine(x,y,4.3,s+167,step)+.034*fine(x,y,1.7,s+168,step)+.016*fine(x,y,.62,s+169,step)+.007*fine(x,y,.21,s+170,step))*(.35+.65*still);
         // The bank, where the bed ends: slumped here, steep there, never a line.
-        const double torn=(.13*wave(x,y,half*1.9,s+171)+.05*fine(x,y,half*.6,s+172,step))*half+.9*fine(x,y,9,s+173,step)+.35*fine(x,y,2.8,s+174,step)+.12*fine(x,y,.9,s+175,step), out=(far-1)*half+torn;
+        const double torn=(.13*wave(x,y,size*1.9,s+171)+.05*fine(x,y,size*.6,s+172,step))*half+.9*fine(x,y,9,s+173,step)+.35*fine(x,y,2.8,s+174,step)+.12*fine(x,y,.9,s+175,step), out=(far-1)*half+torn;
         o.inside=begins(full)*(1-ramp(-1.2-half*.05*(1-outer),2.5+half*.55*(1-outer)+step,out)); o.height=h;
         o.washed=ramp(1.05,.35,h+.16*fine(x,y,7,s+176,step)+.09*fine(x,y,1.9,s+177,step))*o.inside; o.gravel=o.inside*ramp(1.6,.5,h)*(1-.6*outer*ramp(0,.5,h)); o.sand=calm;
         o.run=h<.1 ? mix(.45,1,std::max(thin,ramp(.5,.0,d/b)))*ramp(1.15,.7,d/b) : 0; o.rx=g.rx; o.ry=g.ry; o.riffle=thin*ramp(-deep*1.3,-.05,h)*ramp(.10,-.02,h);

@@ -11,7 +11,7 @@ public:
     /// A herd: animals of one kind around a middle, metres east and north of the place, all heading one way.
     struct Group { int kind=0, count=1; double east=0, north=0, heading=0, spread=6, speed=1; float grown=1, young=0; bool grazes=true; };
 
-    void open(int body, Vec place, double radius) { body_=body; place_=place; radius_=radius; all_.clear(); }
+    void open(int body, Vec place, double radius) { body_=body; place_=place; radius_=radius; all_.clear(); rocks_.clear(); looked_=0; }
     void close(Herd& herd) { all_.clear(); seen_.clear(); body_=-1; herd.show(-1,{}); }
     /// Its kinds, to be kept while the walk is open and its ground still comes.
     template<class Keep> void keeps(const Keep& keep) const { for (const auto& o:all_) keep(o.kind); }
@@ -36,6 +36,9 @@ public:
     void step(Herd& herd, double dt) {
         if (body_<0) return;
         const Vec e=normalize(cross({0,1,0},place_)), n=cross(place_,e); std::vector<Beast> out; out.reserve(all_.size());
+        // The stones and trunks of the place, looked for anew now and then: they come with the eye.
+        if (double h=0; herd.stones && (looked_-=dt)<=0 && herd.level(body_,place_,h)) { looked_=.7; std::vector<Boulder> found; double low=1e9; for (const auto& o:all_) low=std::min(low,Habits::step(herd.tall(o.kind))*o.size); herd.stones(body_,place_*(radius_+h),170,low,found);
+            std::vector<Rocks::One> all; for (const auto& q:found) { const Vec d=normalize(q.at)-place_; all.push_back({planet::dot(d,e)*radius_,planet::dot(d,n)*radius_,q.round,q.tall}); } rocks_.lay(std::move(all)); }
         for (std::size_t i=0;i<all_.size();++i) { auto& o=all_[i];
             const auto roll=[&](double a, double b) { o.dice=o.dice*1664525u+1013904223u; return a+(b-a)*double(o.dice>>8)/16777216.0; };
             o.blend=std::min(1.,o.blend+dt/1.4);
@@ -55,8 +58,10 @@ public:
             const double w=o.blend*o.blend*(3-2*o.blend), going=(o.act==Deed::Walk ? w : 0)+(o.was==Deed::Walk ? 1-w : 0);
             double push=0; for (std::size_t k=0;k<all_.size();++k) if (k!=i) { const auto& p=all_[k]; const double dx=p.x-o.x, dy=p.y-o.y, ahead=dx*std::sin(o.heading)+dy*std::cos(o.heading), side=dx*std::cos(o.heading)-dy*std::sin(o.heading), room=(herd.long_(p.kind)*p.size+herd.long_(o.kind)*o.size)*.6;
                 if (ahead>0 && ahead<room*2.2 && std::fabs(side)<room*.7) push+=(side>0 ? -1 : 1)*(1-ahead/(room*2.2)); }
-            o.heading+=(std::clamp(o.aim-o.heading,-.25,.25)*.5+std::clamp(push,-1.,1.)*.3)*going*dt;
-            const double way=o.speed*going*dt; o.x+=std::sin(o.heading)*way; o.y+=std::cos(o.heading)*way; o.phase+=way/(herd.stride(o.kind)*o.size);
+            const double facing=o.heading, half=herd.room(o.kind).widest()*o.size+.07*herd.long_(o.kind), far=herd.long_(o.kind)*1.2+o.speed*5; near_.clear(); if (going>0) rocks_.near(o.x,o.y,far+half,Habits::step(herd.tall(o.kind))*o.size,[&](const Rocks::One& q) { near_.push_back(q); });
+            const double aim=near_.empty() ? o.aim : Rocks::way(o.x,o.y,o.aim,far,half,near_,o.side); const bool bends=aim!=o.aim;
+            o.heading+=(std::clamp(aim-o.heading,bends ? -1. : -.25,bends ? 1. : .25)*.5+std::clamp(push,-1.,1.)*.3)*going*dt; if (inside(herd,i,0,0,facing)) o.heading=facing;
+            double way=o.speed*going*dt; if (way>0 && inside(herd,i,std::sin(o.heading)*way,std::cos(o.heading)*way)) { way=0; if (o.act==Deed::Walk && o.blend>=1) { o.was=o.act; o.act=Deed::Stand; o.blend=0; o.left=roll(3,8); } } o.x+=std::sin(o.heading)*way; o.y+=std::cos(o.heading)*way; o.phase+=way/(herd.stride(o.kind)*o.size);
             // Whoever walked far out of the place turns back.
             if (std::hypot(o.x,o.y)>120 && (o.x*std::sin(o.aim)+o.y*std::cos(o.aim))>0) o.base=o.aim=o.heading+planet::kPi*(o.dice&1 ? .9 : -.9);
             Beast b; b.id=std::uint32_t(i+1); b.kind=o.kind; b.dir=normalize(place_+(e*o.x+n*o.y)*(1/radius_)); b.heading=o.heading; b.phase=o.phase; b.size=o.size; for (int c=0;c<3;++c) b.tint[c]=o.tint[c]; b.was=o.was; b.act=o.act; b.blend=float(o.blend); out.push_back(b);
@@ -64,7 +69,15 @@ public:
         seen_=out; herd.show(body_,std::move(out));
     }
 private:
-    struct One { int kind=0; float size=1, tint[3]{1,1,1}; double x=0, y=0, heading=0, aim=0, base=0, speed=1, phase=0, left=0, blend=1; Deed was=Deed::Walk, act=Deed::Walk; bool grazes=true; std::uint32_t dice=1; };
+    /// Whether this step, or this turn from `facing`, takes a body nearer to another than a hand (Room.h).
+    bool inside(const Herd& herd, std::size_t i, double dx, double dy, double facing=NAN) const {
+        const auto& o=all_[i]; const Stand now{o.x,o.y,std::isnan(facing) ? o.heading : facing,double(o.size),&herd.room(o.kind).calm}, then{o.x+dx,o.y+dy,o.heading,double(o.size),now.row}; const double hand=.05*herd.long_(o.kind);
+        for (std::size_t k=0;k<all_.size();++k) if (k!=i) { const auto& p=all_[k]; const Stand q{p.x,p.y,p.heading,double(p.size),&herd.room(p.kind).calm}; const double off=apart(then,q,hand); if (off<hand && off<apart(now,q)-1e-7) return true; }
+        bool in=false; const double tall=herd.tall(o.kind)*o.size; rocks_.near(then.x,then.y,then.row->around*then.size,Habits::step(herd.tall(o.kind))*o.size,[&](const Rocks::One& q) { const double off=Rocks::apart(then,q,tall); in=in || (off<0 && off<Rocks::apart(now,q,tall)-1e-7); });
+        return in;
+    }
+    Rocks rocks_; std::vector<Rocks::One> near_; double looked_=0;
+    struct One { int side=0, kind=0; float size=1, tint[3]{1,1,1}; double x=0, y=0, heading=0, aim=0, base=0, speed=1, phase=0, left=0, blend=1; Deed was=Deed::Walk, act=Deed::Walk; bool grazes=true; std::uint32_t dice=1; };
     int body_=-1; Vec place_; double radius_=1; std::vector<One> all_; std::vector<Beast> seen_;
 };
 
