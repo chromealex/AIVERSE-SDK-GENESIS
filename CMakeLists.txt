@@ -452,6 +452,9 @@ foreach(mode IN ITEMS 0 1)
     # What the model says of a people that thinks has its words in every language (src/Upright.h, src/Minds.h).
     add_executable(people_words tests/PeopleWords.cpp)
     add_test(NAME people_words COMMAND people_words "${CMAKE_SOURCE_DIR}/examples/atlas/lang")
+    # Which branch of the tree of life comes to think, against beasts of the Earth (src/Thought.h).
+    add_executable(world_thought tests/Thought.cpp)
+    add_test(NAME world_thought COMMAND world_thought)
     # Who is told of in a history is who a visitor sees there (src/Kinfolk.h).
     add_executable(kinfolk tests/Kinfolk.cpp)
     add_test(NAME kinfolk COMMAND kinfolk)

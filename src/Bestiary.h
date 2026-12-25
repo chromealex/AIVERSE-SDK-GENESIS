@@ -24,6 +24,7 @@
 #include "Minds.h"
 #include "LivesBody.h"
 #include "Own.h"
+#include "ThoughtTree.h"
 #include "Pelage.h"
 #include <functional>
 #include <string>
@@ -32,7 +33,7 @@
 namespace aiverse::genesis::bestiary {
 using creature::Dice; using creature::V; using creature::Plan; using creature::Head; using creature::Cover; using creature::Marks; using creature::Horn;
 
-struct Input { biome::Planet planet; std::uint64_t seed=1; std::string who; double starK=5772, airKg=1.2; V soil{.18,.12,.08}, sand{.3,.24,.16}, cover{.06,.1,.03}; bool folk=false, homes=false, small=false, upright=false, strange=false, lives=false; std::string cast; double rocks[2]{}; double radiusKm=0, ageGyr=4.5; };       // who: whose world it is (Own.h), for those who think there; folk: a people of the woods lives there; homes: in the crowns of giant trees; small: the leaf-eared folk (Folk.h); cast: beasts of a film in place of those (Pandora.h); rocks: latitude and longitude of rocks in the air; radiusKm: 0 gives the one list of old, a true size a fauna for every part of the planet (realms())
+struct Input { biome::Planet planet; std::uint64_t seed=1; std::string who; double starK=5772, airKg=1.2; V soil{.18,.12,.08}, sand{.3,.24,.16}, cover{.06,.1,.03}; bool folk=false, homes=false, small=false, upright=false, strange=false, lives=false, lineage=false; std::string cast; double rocks[2]{}; double radiusKm=0, ageGyr=4.5; };       // lineage: only those think there whom the tree of life led to it (Thought.h), and where none did nobody does; who: whose world it is (Own.h), for those who think there; folk: a people of the woods lives there; homes: in the crowns of giant trees; small: the leaf-eared folk (Folk.h); cast: beasts of a film in place of those (Pandora.h); rocks: latitude and longitude of rocks in the air; radiusKm: 0 gives the one list of old, a true size a fauna for every part of the planet (realms())
 struct Range { double lo=-1e3, hi=1e3; };
 enum class Way { giant, herd, small, hunter, stalker, soarer, flock, drifter, folk, home };
 enum class Niche { plain, browser, digger, runner, armoured, leaper, strider, fisher, ribbon, swarm };       // how one of a part of the planet makes its living
@@ -198,7 +199,10 @@ inline Family familyFor(const Input& in, const std::vector<Species>& beasts={}) 
 inline std::vector<Species> street(const Family& f) { std::vector<Species> o; for (const auto& q:f.all) if (q.kind.way==Way::folk && !(q.young && f.life.twoBodies()) && !(f.life.castes && q.massKg==f.life.ranks[0].massKg) && std::string_view(q.as)!="перед сном" && std::string_view(q.as)!="после сна") o.push_back(q.kind); return o; }
 
 /// All of them, for a planet that has them; empty else.
-inline std::vector<Species> kindredFor(const Input& in, const std::vector<Species>& beasts={}) { std::vector<Species> o; const auto seed=own::seed(in.seed,in.who);
+inline std::vector<Species> kindredFor(const Input& in, const std::vector<Species>& beasts={}) { std::vector<Species> o; const auto seed=own::seed(in.seed,in.who); constexpr int figures[]{creature::hominid::Man,creature::hominid::Woman,creature::hominid::Elder,creature::hominid::Child};
+    if (in.lineage && (in.upright || in.strange)) { const auto d=thought::descent(in.planet,in.seed,in.airKg,in.ageGyr); if (!d.mind.present) return o; auto u=upright::look(in.planet,seed,in.starK,in.ageGyr,in.airKg,d.alike ? &d.life : nullptr); const auto sized=[&](auto& b) { b.heightM*=std::cbrt(d.massKg/b.massKg); b.massKg=d.massKg; }; std::vector<upright::Reason> why; for (const auto& [trait,reason]:d.mind.why) why.push_back({trait,reason});
+        if (d.alike) { if (u.present) { sized(u); for (int g:figures) o.push_back(uprightOf(in,u,g)); } } else { auto kin=forebears(beasts); kin.insert(kin.begin(),d.forebear); auto m=minds::look(in.planet,seed,in.starK,in.ageGyr,in.airKg,kin); if (m.present) { sized(m); for (int g:figures) o.push_back(strangeOf(in,m,u,g)); } }
+        for (auto& s:o) s.why.insert(s.why.begin(),why.begin(),why.end()); return o; }
     if (const auto t=risen(in);t.present) { for (int g:{creature::hominid::Man,creature::hominid::Woman,creature::hominid::Elder,creature::hominid::Child}) o.push_back(kindredOf(in,t,g)); return o; }
     if (in.lives && (in.strange || in.upright)) return street(familyFor(in,beasts));
     if (in.strange && !(in.upright && standsLikeUs(in))) { const auto m=minds::look(in.planet,seed,in.starK,in.ageGyr,in.airKg,forebears(beasts)); if (m.present) { const auto u=upright::look(in.planet,seed,in.starK,in.ageGyr,in.airKg); for (int g:{creature::hominid::Man,creature::hominid::Woman,creature::hominid::Elder,creature::hominid::Child}) o.push_back(strangeOf(in,m,u,g)); } return o; }
