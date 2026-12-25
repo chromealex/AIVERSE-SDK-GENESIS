@@ -66,7 +66,7 @@ struct Hide {
         on=std::clamp(on,0.,1.)*g.contrast*mix(.10,1,smooth(.18,.5,up+.15*limb)); if (socks>0 && !round && limb>0 && g.plan==Plan::walker) on=std::max(on,.85*smooth(1.1,.7,Y/(g.hip*socks)+.12*mid)); C=mix(C,g.mark*(1+.25*mid+.15*small),on);
         // A row of patches of the accent along the flank, where kin know each other by.
         if (g.glow<=0 && !round && !foot && !lid && limb<1 && g.plan!=Plan::floater && g.cover!=Cover::fur && g.cover!=Cover::chitin) C=mix(C,mix(g.accent,g.base*1.4,.35)*(.85+.2*small),(1-limb)*.42*smooth(.50,.72,up+.05*mid)*smooth(.97,.84,up)*smooth(.05,.60,noise(Z/S*3.4f,3.7f,.5f,s0+14)+.25f*small)*smooth(-.25,.30,noise(X/S*13.f,Y/S*13.f,Z/S*13.f,s0+16)+.5f*small));
-        double at_eye=9; if (g.eyes>0) { for (const V& q:b.eyes) at_eye=std::min(at_eye,len(P-q)/g.eye); if (mask>0) C=mix(C,g.accent*(.9+.2*small),.34*smooth(3.0,1.9,at_eye+.5*mid+.3*small)); if (!lid) { C=mix(C,g.mark*.45,.45*smooth(2.3,1.4,at_eye+.25*mid)); ao*=float(mix(.60,1,smooth(1.1,1.9,at_eye))); } }
+        double at_eye=9; if (g.eyes>0) { for (const V& q:b.eyes) at_eye=std::min(at_eye,len(P-q)/g.eye); if (mask>0) C=mix(C,g.accent*(.9+.2*small),.34*smooth(3.0,1.9,at_eye+.5*mid+.3*small)); { C=mix(C,g.mark*.45,.45*smooth(2.3,1.4,at_eye+.25*mid)*(lid ? smooth(.45,.15,u) : 1)); if (!lid) ao*=float(mix(.60,1,smooth(1.1,1.9,at_eye))); } }
         double bald=0; const V h=(P-b.headAt)*(1/g.skull); const double front=dot(h,ahead_), high=dot(h,up_); const bool face=s.limb<0 && !round && g.plan!=Plan::floater && front>.02 && front<1.7;
         if (face) {      // the line of the mouth between two lips, nostrils, a beak
             if (hard) { C=mix(C,g.mark*.45,.8*smooth(.88,1.22,front)*smooth(.02,-.12,high)); }
