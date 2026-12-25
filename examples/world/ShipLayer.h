@@ -59,6 +59,7 @@ public:
     void clear() { blocks_.clear(); }
     /// kWide x kHigh*kWords pixels, one byte each (Lift.h).
     void write(std::vector<std::uint8_t> names) { names_=std::move(names); fresh_=true; }
+    bool building(gfx::Device& dev) { bool any=false; for (auto& p:kinds_) any|=p.building(dev); return any; }
     void shutdown(gfx::Device& dev) { for (auto& p:kinds_) { p.shutdown(dev); p={}; } if (words_.valid()) dev.destroyTexture(words_); words_={}; blocks_.clear(); }
 
     /// The level a room belongs to.

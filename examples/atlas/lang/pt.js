@@ -3553,7 +3553,7 @@ GENESIS_LANG({
 "сгорела":"queimado",
 "стал кольцом":"virou anel",
 "улетит":"escapará",
-"Помещение загружается. В первый раз это может занять минуту":"A sala está carregando. Na primeira vez, isso pode levar um minuto",
+"Помещение загружается. В первый раз это может занять одну-две минуты":"A sala está carregando. Na primeira vez, isso pode levar um ou dois minutos",
 "Загружается: {x}":"Carregando: {x}",
 "Не удалось загрузить: {x}":"Não foi possível carregar: {x}",
 "на дне, найден в {y}":"no fundo, encontrado em {y}",

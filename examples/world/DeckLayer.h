@@ -32,8 +32,9 @@ public:
         return std::string(kPlaceGlsl)+kBlock+n("STEPS",phone ? 80 : 130)+n("SHADE",phone ? 14 : 34)+n("MIRROR",phone ? 36 : 72)+n("EDGE",phone ? 3 : 4)+(phone ? "#define SHARP .3\n" : "#define SHARP .15\n")+kLiftGlsl+"\n"+kLockGlsl+"\n"+kCommonGlsl+"\n"+first+(dock ? kCraftGlsl : level==0 ? kVisitorGlsl : "")+"\n"+walls[level]+"\n"+"float deck(vec3 p){ return locks(room(p),p); }\n"+kMetalGlsl+kTools+kLiftLook+(own ? "" : kPlainGlsl)+then+(dock ? kCraftLook : level==0 ? kVisitorLook : "")+kLockLook+looks[level]+kDraw;
     }
     bool ready(gfx::Device& dev, int level) { return want(dev,level) && rooms_[level].ready(dev); }
-    /// Gives back the levels nobody is on or going to.
-    void keep(gfx::Device& dev, int a, int b, int c) { for (int i=0;i<deck::kLevels;++i) if (i!=a && i!=b && i!=c && rooms_[i].valid() && !rooms_[i].broken()) { rooms_[i].shutdown(dev); rooms_[i]={}; } }
+    bool building(gfx::Device& dev) { bool any=false; for (auto& p:rooms_) any|=p.building(dev); return any; }
+    /// Gives back the levels nobody is on or going to, once they are built.
+    void keep(gfx::Device& dev, int a, int b, int c) { for (int i=0;i<deck::kLevels;++i) if (i!=a && i!=b && i!=c && rooms_[i].valid() && !rooms_[i].broken() && !rooms_[i].building(dev)) { rooms_[i].shutdown(dev); rooms_[i]={}; } }
     bool broken() const { if (lost_) return true; for (const auto& p:rooms_) if (p.broken()) return true; return false; }
     const std::string& error() const { if (error_.empty()) for (const auto& p:rooms_) if (p.broken()) return p.error(); return error_; }
     static bool whole(const deck::Way& w) { return w.on() && w.eye().x>=0 && !w.gate(); }

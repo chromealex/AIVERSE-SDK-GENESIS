@@ -1959,7 +1959,7 @@ public:
     void shipFailed() { pageFail(cabins->error().c_str()); cabinsBroken=true; pier_.on=false; cabins->shutdown(*dev); cabins.reset(); if (crew_.on()) { crew_.leave(); lastBody=-1; go(crewOf,Spot{planet::direction(-30,0),3000,0,0},false); } }
     void crews(double dt) {
         const int near=home_; const bool wanted=pier_.on || crew_.on() || (ship(near) && altitude<8e3);
-        if (cabins && !wanted && (!ship(near) || altitude>4e4)) { cabins->shutdown(*dev); cabins.reset(); }
+        if (cabins && !wanted && (!ship(near) || altitude>4e4) && !cabins->building(*dev)) { cabins->shutdown(*dev); cabins.reset(); }
         if (wanted && !cabins && !cabinsBroken) { cabins=std::make_unique<ShipLayer>(); cabins->init(lean); cabins->write(shipNames_); }
         if (!cabins) return; if (!cabins->error().empty()) { shipFailed(); return; }
         if (wanted && ship(near)) shipRoom(ship::Hangar);      // the way in: a browser builds it for half a minute the first time, so it begins as soon as one is near
@@ -2031,7 +2031,7 @@ public:
     void late(bool ready, double dt) { late_=ready ? 0 : late_+std::min(dt,.5); if (late_>0) dirty=true; }
     void decks(double dt) {
         const int near=home_; const bool wanted=dock_.on || (hasRooms(near) && altitude<space.bodies[std::size_t(near)].radius*1.5);
-        if (rooms && !wanted && !deck_.on()) { rooms->shutdown(*dev); rooms.reset(); }
+        if (rooms && !wanted && !deck_.on() && !rooms->building(*dev)) { rooms->shutdown(*dev); rooms.reset(); }
         if (wanted && !rooms && !roomsBroken) { rooms=std::make_unique<DeckLayer>(); rooms->init(lean,true); rooms->write(liftNames_); }
         if (dock_.on && !course.flying() && course.body()==dock_.body && frames>2 && pose_.body==dock_.body) {
             dock_.waited+=std::min(dt,.5); dirty=true;
