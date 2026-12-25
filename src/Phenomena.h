@@ -335,8 +335,13 @@ inline choice::Sources sources(const choice::Home& home, std::uint64_t seed) {
             if (ahead) o.option.asks[std::size_t(Skill::Fine)]=std::int8_t(std::min(q.craft,14.)); else o.option.asks={}; m.had.push_back({o.option,o.place,o.mostW,o.stock,o.serves}); } }
         return m.had; };
 }
+/// What of light they know to use in the void, for StarWork.h: the same life of phenomena, lived beside the one of sources().
+inline choice::Skies skies(const choice::Home& home, std::uint64_t seed) {
+    Life first; first.s=stateOf(home,seed); return [m=std::move(first)](const weigh::Purse& p) mutable { double c=0; for (double v:p.skill) c=std::max(c,v); m.step(p.year,p.people,p.watts,c,p.jouleWork*choice::detail::kYearS); const auto k=[&](Turn t) { return m.s.known[std::size_t(t)]; };
+        starwork::Can o; o.mirrors=k(Turn::Mirror); o.drops=k(Turn::Drop); o.seams=k(Turn::Seam); o.frees=k(Turn::Free); o.leaves=k(Turn::Leaf); o.magnets=k(Turn::Induce) && k(Turn::Drive); return o; };
+}
 /// The home with chains of phenomena in place of the list of machines, and with the pace of learning that goes with them (set on Earth, off its planet in 1945).
-inline choice::Home with(choice::Home home, std::uint64_t seed) { home.sources=sources(home,seed); home.pace=.0119; return home; }
+inline choice::Home with(choice::Home home, std::uint64_t seed) { home.sources=sources(home,seed); home.skies=skies(home,seed); home.pace=.0119; return home; }
 /// Goes through the years of a story of Choice.h: people, craft and force are taken from there, and what leads it too if the story was lived with with(); else that is found here. Give the same home
 /// and seed: a story lived without with() has its people and years out of the list of machines in Choice.h.
 inline Tale unfold(const choice::Home& home, const choice::Story& story, std::uint64_t seed, double to=1e9) {
