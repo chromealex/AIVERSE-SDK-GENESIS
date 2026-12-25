@@ -29,6 +29,20 @@ With its present fibres the Earth gets no thread, and a load for a river or a be
 
 `examples/world/VesselForm.h` builds them. A people is known by its craft in all of them. No ship is a warship.
 
+## A ship that the model works out
+
+`src/Shipwright.h`: `design(yard,errand)` tries every drive (steam, hydrogen, charged gas, thrown grains, a sail, a coil in the wind of the star) with every source of power, hull, way of giving weight, garden, landing craft, help from home and pace, 215 000 together, some hundredths of a second. It weighs each from the folk, the stuffs and the way up, adds the price of building, of lifting and of the time of those aboard, all in joules (a person-year is what a head of that people spends in a year), and keeps the cheapest. `rivals` hold what each of the others would cost, or why it cannot be. `service()` gives a year's tonne-kilometres and joules to whoever decides whether a people wants such a ship.
+
+One errand, 60 folk there and back and 200 t of cargo over 0.58 au:
+
+| People | Hull | Days one way | Leaves with | Next best drive |
+|---|---|---|---|---|
+| Vihor | steel, slag against rays | 270 | 2 800 t | grains, 1.9 times the cost |
+| Aera | grown | 400 | 7 700 t | sail, 1.9 |
+| Lethe | thread, thrown from the end of the one at home | 220 | 7 100 t | sail, 1.9 |
+
+All take charged gas driven by the light of the star. The coil of `src/Vessel.h` fails: the wind of a star is too weak for it. Prices of stuffs and work and masses of machines are assumptions, named in the file; the pull of the star is left out. `examples/world/HullForm.h` builds the body from the parts: home and load turn about each other on cables, skins are as large as the power asks.
+
 ## In the scene
 
 - `examples/world/LiftForm.h`: the launch places. `sit()` puts a part into the ground with `Footing.h`: soil lies against it, stones round it. Hardened ground and tracks follow the ground point by point.
@@ -39,10 +53,11 @@ With its present fibres the Earth gets no thread, and a load for a river or a be
 
 ## Checks
 
-`world_spaceport`: the ways and what forbids them, whole meshes, no part held by two places of the ground, each step larger than the last. `site_spaceports`: the list agrees with the history.
+`core_shipwright`: parts add up to the ship, nothing is made of what the planet lacks, more to do never costs less. `world_spaceport`: the ways and what forbids them, whole meshes, no part held by two places of the ground, each step larger than the last. `site_spaceports`: the list agrees with the history.
 
 ## Open
 
+- The ships of `src/Shipwright.h` are in the stills program only, not yet in the scene.
 - The ships of later ages do not fly in the scene yet: today's go to the moon and to planets.
 - Sound, a button on the page, the camera from the ground on the new ways.
 - Triangles of a launch place (up to 660 000) have no coarser form for a phone.
