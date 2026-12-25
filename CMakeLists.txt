@@ -1135,6 +1135,10 @@ add_test(NAME world_wrecks COMMAND world_wrecks "${CMAKE_SOURCE_DIR}/examples/pl
 # A people that decides for itself what pays: three peoples and the Earth, and what keeps them from a sphere (src/Choice.h, docs/choice.md).
 add_executable(choice tests/Choice.cpp)
 add_test(NAME choice COMMAND choice)
+# The same model on planets drawn at random: it holds, and not all come to one end (docs/choice.md).
+add_executable(choice_worlds tests/ChoiceWorlds.cpp)
+target_link_libraries(choice_worlds PRIVATE Threads::Threads)
+add_test(NAME choice_worlds COMMAND choice_worlds)
 # Technology out of phenomena: what leads the force of a people, and why it is not always electricity (src/Phenomena.h, docs/phenomena.md).
 add_executable(phenomena tests/Phenomena.cpp)
 add_test(NAME phenomena COMMAND phenomena)
