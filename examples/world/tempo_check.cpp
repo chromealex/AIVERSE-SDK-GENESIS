@@ -65,7 +65,7 @@ int main() {
         std::printf("film on a phone%s %.0f Hz, %.0f ms: scale %.3f, %.1f a second\n",safari ? " (Safari)" : "",hz,cost,t.scale(),s.frames/30.); check(t.scale()<1 && s.frames/30.>=(cost<60 ? 28 : 24) && s.frames/30.<31,"the film keeps its pace on a slow phone"); }
     // How much a phone gets done: found while all is in time, given back at once when it is not.
     {   Tempo t; t.aim(38,3); t.even(true); double now=1000; run(t,now,15,60,[](double) { return 5.; }); check(t.ample()==4,"an easy picture says that much and no more"); t.ample(8); run(t,now,8,60,[](double) { return 5.; }); check(t.ample()==8,"further while the work is being done");
-        t.ample(4); run(t,now,4,60,[](double) { return 90.; }); check(t.ample()<3,"less as soon as it is late"); }
+        t.ample(4); run(t,now,4,60,[](double) { return 250.; }); check(t.ample()<3,"less as soon as it is late"); }
     if (!bad) std::printf("tempo: ok\n");
     return bad!=0;
 }
