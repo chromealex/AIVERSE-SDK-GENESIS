@@ -242,6 +242,10 @@ EMSCRIPTEN_KEEPALIVE int world_murk(int body, const std::uint8_t* file, int n) {
 EMSCRIPTEN_KEEPALIVE void world_tread(int body, double lat, double lon, int begins) {
     auto& s=bodies[std::size_t(body)]; if (s->folded()) return; s=planet::Tracks::bare(std::move(s)); static_cast<planet::Tracks*>(s.get())->tread(planet::direction(lat,lon),begins);
 }
+/// The print of one heavy foot (planet/Tracks.h paw()).
+EMSCRIPTEN_KEEPALIVE void world_paw(int body, double lat, double lon, double heading, int hind, int side, double size) {
+    auto& s=bodies[std::size_t(body)]; if (s->folded()) return; s=planet::Tracks::bare(std::move(s)); static_cast<planet::Tracks*>(s.get())->paw(planet::direction(lat,lon),heading,hind,side,size);
+}
 /// Ruts and footprints of a body, once, after its heights (planet/Tracks.h).
 EMSCRIPTEN_KEEPALIVE void world_tracks(int body, const std::uint8_t* bytes, int size) { auto& s=bodies[std::size_t(body)]; if (!s->folded()) s=planet::Tracks::press(std::move(s),{bytes,std::size_t(size)}); }
 /// Measured depths, four numbers each: the direction and metres (Wrecks::deeps). Before the tiles are asked for.

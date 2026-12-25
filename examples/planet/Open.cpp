@@ -17,6 +17,7 @@
 #include "Scars.h"
 #include "Seabed.h"
 #include "Shoals.h"
+#include "Vale.h"
 #include "Verdure.h"
 #include "Vistas.h"
 #include "Volcanoes.h"
@@ -138,7 +139,7 @@ std::unique_ptr<Surface> open(Maps m) {
     s.seed=std::uint32_t(std::uint64_t(double(l.seed))%100003); s.coldC=l.coldC; s.hotC=l.hotC; s.rock={l.rock.r,l.rock.g,l.rock.b}; s.width=f.width/2;
     if (l.earth) s.reefY=.5;
     for (std::size_t i=0;i<f.life.size();i+=3) { s.warmth.push_back(f.ground[i+1]); s.ice.push_back(f.life[i+2]); }
-    std::unique_ptr<Surface> ground=composed(std::make_unique<Ground>(l,std::move(f)),g);
+    std::unique_ptr<Surface> ground=composed(std::make_unique<Ground>(l,std::move(f)),g); if (g.has("vale.0")) ground=Vale::over(std::move(ground),g.number("vale.0"),g.number("vale.1"));
     if (l.earth) ground=std::make_unique<Patches>(std::make_unique<Graded>(std::make_unique<Scars>(std::move(ground))),earthPatches());
     const auto own=l.earth ? std::vector<Volcano>() : Volcanoes::imagine(*ground,s.seed,90);
     const bool earth=l.earth;
