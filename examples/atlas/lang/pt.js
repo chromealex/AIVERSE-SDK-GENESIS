@@ -5808,5 +5808,5 @@ GENESIS_LANG({
 "К гигантам глубин":"Aos gigantes das profundezas",
 "Море здесь мелкое, гигантов в нём нет.":"O mar aqui é raso e não tem gigantes.",
 "Колокол":"Sino",
-"Гигант больших глубин. Выведен моделью: размер следует из холода и тяжести этой планеты":"Um gigante das grandes profundezas. Derivado pelo modelo: o tamanho decorre do frio e da gravidade deste planeta",
+"Гигант больших глубин. Облик нарисован нами, размер выведен моделью из холода и тяжести этой планеты":"Um gigante das grandes profundezas. A aparência foi desenhada por nós; o modelo derivou o tamanho do frio e da gravidade deste planeta",
 });
