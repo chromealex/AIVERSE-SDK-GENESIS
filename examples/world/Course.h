@@ -401,6 +401,12 @@ public:
     void cruise(double ahead, double aside) { if(!busy()) { aimed_=false; push_[0]+=ahead; push_[1]+=aside; } }
     /// It goes somewhere by itself: a flight, a glide, or one it is about to begin.
     bool travels() const { return busy(); }
+    /// The date was moved from outside and the body has turned: the last picture goes with it. Whoever takes hold of the ground or lets it go in the next frame
+    /// starts from that picture, and six seconds of the Earth's turning would throw the eye two kilometres to the west.
+    void follow(const Axes& was, const Axes& now) {
+        if(trip_.on) return;
+        for(Vec* v:{&view_.eye,&view_.axes.x,&view_.axes.y,&view_.axes.z}) *v=now.out(was.in(*v));
+    }
     /// The body has turned by `angle` about its axis `up` (in space) since the last picture, and time runs so fast that it is seen. keep 1: the camera hangs over it
     /// among the stars and the ground runs away under it; 0: it goes round with the ground, as whoever stands there does.
     void carry(Vec up, double angle, double keep) {

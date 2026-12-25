@@ -2233,6 +2233,7 @@ public:
         wall=std::fabs(real-wall-dt)>.5 ? real : wall+dt+(real-wall-dt)*.05;       // the true time without the trembling of the page
         const int allW=dev->framebufferWidth(), allH=dev->framebufferHeight(); const double less=(lean ? tempo.scale() : 1)*(cosmos.on() && aside_==1 ? .5 : 1);       // PRISMA gives a computer its pixels back, a phone only stretches
         const int outW=std::max(1,int(std::lround(allW*less))), outH=std::max(1,int(std::lround(allH*less))); int w=outW, h=outH;     // from the light on w and h are what is drawn, a part of the picture where the card is busy
+        if (const int i=course.view().body; jd!=worlds.date && i>=0) { const Axes was=worlds.anchor(i).axes; worlds.date=jd; course.follow(was,worlds.anchor(i).axes); }
         hurry(dt); worlds.date=jd;
         {   // A flight waits far from a world whose ground is not there yet.
             const int to=hostOf(course.wanted()); const bool globe=extra[std::size_t(to)].globe;
