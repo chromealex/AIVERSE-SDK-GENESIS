@@ -256,7 +256,7 @@ struct Maker {
         const int n=std::max(3,g.eyes); for (int i=0;i<n;++i) { const double a=turn+2*kPi*(i+.5)/n, y=g.neck>.02 ? p.y+g.skull*.6 : H+D*.3, r=g.neck>.02 ? g.skull*.48 : R*.85; eyes.push_back({{std::cos(a)*r,y,std::sin(a)*r},g.eye,g.neck>.02 ? up : b0}); }
     }
     void serpents() {       // along the ground, the front raised
-        const int n=14; const double L=g.trunk, R=g.wide/2; bone("root",{0,0,0},-1); Chain c; c.spine=true; int up=0; std::vector<Node> v;
+        const int n=22; const double L=g.trunk, R=g.wide/2; bone("root",{0,0,0},-1); Chain c; c.spine=true; int up=0; std::vector<Node> v;
         for (int i=0;i<=n;++i) { const double f=double(i)/n, r=R*std::pow(std::sin(kPi*std::clamp(.03+f*.80,0.,1.)),.55); const double lift=g.rise*g.neck*smooth(.80,1,f); const V p{0,r*.92+lift,-L*.5+L*f}; const std::string name=f>.78 ? "neck"+std::to_string(int(necks.size())) : "spine"+std::to_string(i); up=bone(name,p,up); if (f>.78) necks.push_back(up); else spine.push_back(up); v.push_back({p,r,r*.92*(g.deep/g.wide),up}); }
         trunkBone=spine[spine.size()/2]; const V p=v.back().at; const double s=g.skull; head=bone("head",p+V{0,0,s*.1},up); body.headAt=p; c.nodes=v; const double w=g.head==Head::hammer ? 1.7 : 1;
         c.nodes.push_back({p+V{0,s*.05,s*.42},s*.40*w,s*.30,head}); c.nodes.push_back({p+V{0,0,s*.85},s*.30*w,s*.2,head}); c.nodes.push_back({p+V{0,-s*.02,s*1.12},s*.12,s*.07,head}); body.mouth=p+V{0,-s*.08,s*.8}; chains.push_back(c);
@@ -526,7 +526,12 @@ struct Maker {
     static void sway(Clip& c, int bone, V axis, double amp, double lag, double turns=1) { for (int k=0;k<kKeys;++k) c.turns[std::size_t(bone)][std::size_t(k)]=c.turns[std::size_t(bone)][std::size_t(k)]*about(axis,amp*std::sin(2*kPi*(turns*k/kKeys)-lag)); }
     void lash(Clip& c, double amp) const { for (std::size_t i=0;i<whips.size();++i) for (std::size_t j=0;j<whips[i].size();++j) { sway(c,whips[i][j],{1,0,0},amp,double(j)*.9+double(i)*.7); sway(c,whips[i][j],{0,0,1},amp*.8,double(j)*.8+double(i)*2.1,2); } }
     void walk() {
-        if (g.plan==Plan::serpent) { const double wave=g.trunk*.62; Clip c=clip("Walk",wave/g.speed); double amp=.34; std::vector<int> all=spine; all.insert(all.end(),necks.begin(),necks.end()); for (std::size_t i=0;i<all.size();++i) sway(c,all[i],{0,1,0},i ? amp*(i>spine.size() ? .45 : 1) : amp*.8,-double(i)*2*kPi/(all.size()*.62)); body.clips.push_back(c); return; }
+        if (g.plan==Plan::serpent) {      // a wave that stands on the ground while the body goes through it; the largest crawl almost straight. On real ground Crawl.h lays the body on its track, by this wave
+            const double L=g.trunk, wave=L*.60, swing=L*.074*std::clamp(std::sqrt(5/L),.40,1.), k=2*kPi/wave; Clip c=clip("Walk",wave/g.speed); std::vector<int> all=spine; all.insert(all.end(),necks.begin(),necks.end()); all.push_back(head);
+            for (int key=0;key<kKeys;++key) { const double gone=wave*key/kKeys; V p{0,0,-L*.5*(1-1.05*(k*swing*k*swing)/4)}; const V first=p; double was=0;
+                for (std::size_t i=0;i<all.size();++i) { double a=std::atan(swing*k*std::cos(k*(p.z+gone))); if (all[i]==head) a*=.45; c.turns[std::size_t(all[i])][std::size_t(key)]=about({0,1,0},a-was); was=a; if (i+1<all.size()) p.z+=(body.bones[std::size_t(all[i+1])].at.z-body.bones[std::size_t(all[i])].at.z)*std::cos(a); }
+                c.root[std::size_t(key)]=V{swing*std::sin(k*(first.z+gone)),0,first.z+L*.5}; }
+            body.clips.push_back(c); return; }
         if (legs.empty()) return;
         // The feet stand still while they are down; what they reach in a step sets how often they step.
         const double duty=g.legs<=1 ? .58 : g.plan==Plan::radial ? .66 : g.legs==2 ? .62 : g.legs==3 ? .58 : .70; double reach=g.hip*.62; if (g.plan==Plan::walker && g.legs>2) reach=std::min(reach,g.trunk*(g.yoke>0 && g.legs==3 ? .315+.10*g.yoke : .67/(g.legs-1))*(g.legs==3 && g.yoke<=0 ? .66 : .85)); if (g.plan==Plan::radial) reach=g.hip*.5; reach*=mix(1,.66,g.pillar); const double seconds=reach/duty/g.speed; Clip c=clip("Walk",seconds);
