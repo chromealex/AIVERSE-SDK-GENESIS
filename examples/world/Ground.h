@@ -6,6 +6,7 @@
 #include "Ice.h"
 #include "Mud.h"
 #include "Layer.h"
+#include "../planet/Murk.h"
 #include "Macro.h"
 #include "Shade.h"
 #include "Sheet.h"
@@ -26,11 +27,11 @@ using aiverse::render::float3; using aiverse::render::mat4;
 
 class Ground {
     struct Uniforms {
-        float turn[3][4], offset[4], centre[4], across[4], along[4], misc[4], clip[16], place[4], season[4], cliff[4];        // season: 0 none, 1 with the height, 2 frost at any height; metres of the snow line, of a unit, of its depth
-        // place: the eye on a lattice of 64 m, for grains of ice, and seconds for the waves of lakes; cliff: on one of 4096 m, for the beds of steep rock, and its height over the radius
+        float turn[3][4], offset[4], centre[4], across[4], along[4], misc[4], clip[16], place[4], season[4], cliff[4], beds[4];        // season: 0 none, 1 with the height, 2 frost at any height; metres of the snow line, of a unit, of its depth
+        // place: the eye on a lattice of 64 m, for grains of ice, and seconds for the waves of lakes; cliff: on one of 4096 m, for the beds of steep rock, and its height over the radius; beds: how far the rock lies in beds that are seen in a wall
     };
     static constexpr const char* block=
-        "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; };\n"
+        "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_beds; };\n"
         "layout(location=0) in vec3 a_pos;\nlayout(location=1) in vec3 a_way;\n"
         // The parent's mesh turns into this one while the eye comes closer, so no ridge ever jumps.
         "float lifted;\n"
@@ -58,9 +59,9 @@ class Ground {
     static std::string packed(std::string s, int first) {
         const auto all=[&](const std::string& a, const std::string& b) { for (std::size_t i=0;(i=s.find(a,i))!=std::string::npos;i+=b.size()) s.replace(i,a.size(),b); };
         const std::string stack="tex"+std::to_string(first), knots="tex"+std::to_string(first+1); const bool corners=s.find("layout(location=0) in vec3 a_pos;")!=std::string::npos;
-        all("vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; };\n",
+        all("vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_beds; };\n",
             "mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_tiles["+std::to_string(kPack*kOwn)+"]; };\n"+(corners ? "out highp float v_tile; int tileAt=0;\n" : "in highp float v_tile;\n#define tileAt int(v_tile+0.5)\n")+
-            "#define TILE(k) g_tiles[tileAt*6+k]\n#define g_offset TILE(0)\n#define g_centre TILE(1)\n#define g_across TILE(2)\n#define g_along TILE(3)\n#define g_misc TILE(4)\n");
+            "#define TILE(k) g_tiles[tileAt*"+std::to_string(kOwn)+"+k]\n#define g_offset TILE(0)\n#define g_centre TILE(1)\n#define g_across TILE(2)\n#define g_along TILE(3)\n#define g_misc TILE(4)\n#define g_beds TILE(6)\n");
         all("g_turn[0].w","TILE(5).x"); all("g_turn[1].w","TILE(5).y"); all("g_turn[2].w","TILE(5).z");
         all("layout(location=0) in vec3 a_pos;\nlayout(location=1) in vec3 a_way;\n","vec3 a_pos,a_way; uniform highp sampler2D "+knots+";\n"
             "void corner() { tileAt=gl_InstanceID; v_tile=float(tileAt); ivec2 at=ivec2(gl_VertexID*2,int(TILE(5).w)); vec4 a=texelFetch("+knots+",at,0); a_pos=a.xyz; a_way=vec3(a.w,texelFetch("+knots+",at+ivec2(1,0),0).xy); }\n");
@@ -100,7 +101,7 @@ void main() {
     }
     static std::string head() {
         return std::string(AIVERSE_GLSL_FRAME)+(Suns::many ? "#define SUNS_APART\n" : "")+airGlsl(4)+
-            "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; };\n"+
+            "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_beds; };\n"+
             pagedShadowGlsl()+sunsShade("g_offset.w")+kAcross+R"(
 in vec3 v_pos; in vec3 v_up; in vec2 v_uv; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in float v_sea; in vec4 v_season;
 layout(location=0) out vec4 o_color;
@@ -121,9 +122,9 @@ float yearHash(ivec3 c) { uvec3 u=uvec3(c); uint h=u.x*0x85EBCA77u; h^=h>>15; h=
 float yearNoise(vec3 p,int wrap) { vec3 k=floor(p),f=p-k; f=f*f*(3.0-2.0*f); ivec3 i=ivec3(k); wrap-=1;
     return mix(mix(mix(yearHash((i)&wrap),yearHash((i+ivec3(1,0,0))&wrap),f.x),mix(yearHash((i+ivec3(0,1,0))&wrap),yearHash((i+ivec3(1,1,0))&wrap),f.x),f.y),mix(mix(yearHash((i+ivec3(0,0,1))&wrap),yearHash((i+ivec3(1,0,1))&wrap),f.x),mix(yearHash((i+ivec3(0,1,1))&wrap),yearHash((i+ivec3(1,1,1))&wrap),f.x),f.y),f.z); }
 // How level a place is for the snow of the year, -2 where cragged() was not asked. By the bumps of the rock alone it lay in smooth white ribbons over a whole wall.
-// How level a place is for the snow of the year, -2 where cragged() was not asked. By the bumps of the rock alone it lay in smooth white ribbons over a whole wall.
 float cragLies=-2.0;
 // Noise with its gradient: x the number, yzw how it grows. Every corner of the lattice has a direction and not a number, for numbers draw round blobs. wrap: cells after which it repeats, a power of two.
+float bedPart(float bed,int way) { return yearHash(ivec3(int(bed),way,1117))*0.5+0.5; }
 vec3 cragWay(ivec3 c) { uvec3 u=uvec3(c); uint h=u.x*0x85EBCA77u; h^=h>>15; h=(h^u.y)*0xC2B2AE3Du; h^=h>>13; h=(h^u.z)*0x27D4EB2Fu; h^=h>>16; return vec3(uvec3(h,h>>10,h>>20)&1023u)/511.5-1.0; }
 vec4 cragFold(vec3 p,int wrap) { vec3 k=floor(p),f=p-k,u=f*f*(3.0-2.0*f),du=6.0*f*(1.0-f); ivec3 i=ivec3(k); wrap-=1;
     vec3 A=cragWay(i&wrap),B=cragWay((i+ivec3(1,0,0))&wrap),C=cragWay((i+ivec3(0,1,0))&wrap),D=cragWay((i+ivec3(1,1,0))&wrap),E=cragWay((i+ivec3(0,0,1))&wrap),G=cragWay((i+ivec3(1,0,1))&wrap),H=cragWay((i+ivec3(0,1,1))&wrap),O=cragWay((i+ivec3(1,1,1))&wrap);
@@ -145,20 +146,32 @@ void cragged(float bare,vec3 at,vec3 rise,float z,vec3 up,vec4 mean,vec3 lie,flo
 #else
     const int kMost=5;
 #endif
-    // Each scale is a third of the one before and turned against it, by whole numbers, so the lattice still repeats. The wide ones are pressed flat, as beds lie.
+    // Each scale is a third of the one before and turned against it, by whole numbers, so the lattice still repeats. The wide ones are pressed flat, as beds lie; where the beds themselves
+    // are drawn they are drawn out upright instead: joints that cut a wall into pillars.
+    bool laid=g_beds.x>0.5; float flat_=laid?-0.82:0.6;
     const mat3 kTurn=mat3(2.0,2.0,-1.0,-1.0,2.0,2.0,2.0,-1.0,2.0);
-    vec3 p=(at+rise*z*0.6)/64.0,g=vec3(0.0); mat3 back=mat3(1.0); float size=64.0,tone=0.0,rough=0.0,share=0.0,warm=0.0,last=0.0; vec3 bend=vec3(0.0); int done=0;
+    vec3 p=(at+rise*z*flat_)/64.0,g=vec3(0.0); mat3 back=mat3(1.0); float size=64.0,tone=0.0,rough=0.0,share=0.0,warm=0.0,last=0.0; vec3 bend=vec3(0.0); int done=0;
     for(int i=0;i<9;++i) {
         float a=smoothstep(1.2,4.0,size/px); if(a<=0.0||done>=kMost)break;
         if(size<px*160.0) {
             ++done; vec4 q=cragFold(p+bend,64); float s=q.x<0.0?-1.0:1.0,k=abs(q.x),e=smoothstep(0.0,0.10,k);
-            vec3 d=back*q.yzw*(s*e); if(i<3)d+=0.6*rise*dot(rise,d);
+            vec3 d=back*q.yzw*(s*e); if(i<3)d+=flat_*rise*dot(rise,d);
             float much=a*(i<2?0.4+0.6*wall:1.0)*(0.75+0.5*last);
             g+=d*(0.10*much*(0.55+0.45*smoothstep(4.0,14.0,size/px))); tone+=much*(k-0.28); rough+=a*q.x; share+=a; if(i<2)warm+=q.x*0.5; last=q.x; bend=0.12*q.zwy;
         }
         p=kTurn*p; if(i==2)p=kTurn*kTurn*kTurn*(at/64.0); back=back*(transpose(kTurn)/3.0); size/=3.0;
     }
     share=max(share,1.0); tone*=0.55/sqrt(share); rough/=sqrt(share);
+    if(laid) {      // beds of unlike thickness, each with its own tone, a groove where two meet and a lip over it
+        float t=14.0; vec2 b=vec2(0.0);
+        for(int i=0;i<4;++i,t*=0.27) {
+            float a=smoothstep(2.5,8.0,t/px)*smoothstep(260.0,130.0,t/px); if(a<=0.0)continue;
+            float y=z/t+0.22*rough,k=floor(y),lo=k+0.7*bedPart(k,i),hi; if(y<lo){hi=lo;k-=1.0;lo=k+0.7*bedPart(k,i);}else hi=k+1.0+0.7*bedPart(k+1.0,i);
+            float u=(y-lo)/(hi-lo),w=0.10+0.16*bedPart(k,i+8),v=min(u,1.0-u)/w,c=min(v,1.0),s4=bedPart(k,i+4),firm=(0.12+0.95*s4*s4)*clamp(0.75+0.8*rough,0.2,1.2);
+            b+=a*vec2((u<0.5?1.0:-1.0)*3.0*c*(1.0-c)*firm,(bedPart(k,i+12)-0.5)*0.34-0.34*firm*(1.0-c*c*(3.0-2.0*c)));
+        }
+        g+=rise*b.x*0.9; tone+=b.y;
+    }
     vec3 m=normalize(mix(n,lie,0.7*foot)); g=turn*g*g_offset.w; g-=m*dot(g,m); g*=min(1.0,0.8/max(length(g),1e-6));
     vec3 r=normalize(m-g);
     const vec3 kWhite=vec3(0.80,0.83,0.87);
@@ -466,7 +479,7 @@ R"(#ifndef VOID
 #else
         float held=0.0;
 #endif
-        float nw=max(dot(wave,v),0.02),fw=0.02+0.98*pow(1.0-nw,5.0)*mix(0.62,0.85,known); vec3 body=vec3(0.006,0.024,0.034);
+        float nw=max(dot(wave,v),0.02),fw=0.02+0.98*pow(1.0-nw,5.0)*mix(0.62,0.85,known); vec3 body=look.rgb*look.rgb;      // of the lake itself (Worker.cpp)
         // Red goes first, and at a slant the light has a longer way to the bed and back.
         if(bedSeen>0.002)body=vec3(0.010,0.026,0.027)*(1.0-bedSeen)+look.rgb*look.rgb*pow(vec3(bedSeen),vec3(1.7,1.0,1.15)*(0.5+0.5/sqrt(1.0-(1.0-nw*nw)*0.565)));
         vec3 w=body*(v_sun*max(dot(up,aTo.xyz),0.0)*shade+v_sky)*(1.0-fw)+v_sky*fw+glint(wave,v,mix(0.34,0.16,known))*shade;
@@ -580,7 +593,7 @@ void main() {
     float sea=g_misc.y>0.5?smoothstep(0.5,0.53,form.w+0.012)*step(lake,0.5):0.0,pond=smoothstep(0.46,0.54,lake)*(1.0-(g_season.x<1.5?smoothstep(0.45,0.60,year.x)*freezes:0.0));
     if(max(sea,pond)>0.0) {
         float slant=1.0-max(dot(up,v),0.02),f=slant*slant*slant*slant*slant; bool still=pond>sea;
-        vec3 deep=still?(kind.r>0.002?vec3(0.010,0.026,0.027)*(1.0-kind.r)+raw*kind.r:vec3(0.006,0.024,0.034)):mix(vec3(0.0035,0.013,0.031),vec3(0.02,0.075,0.085),exp(-max(v_sea,0.0)*0.035));
+        vec3 deep=still?(kind.r>0.002?vec3(0.010,0.026,0.027)*(1.0-kind.r)+raw*kind.r:look.rgb*look.rgb):mix(vec3(0.0035,0.013,0.031),vec3(0.02,0.075,0.085),exp(-max(v_sea,0.0)*0.035));
         vec3 water=deep*(v_sun*max(high,0.0)+v_sky)+v_sky*(still?0.02+0.61*f:0.016+0.48*f)+glint(up,v,0.35)*shade;
 #ifdef SUNS
         water+=deep*moreLight(v_pos,up,up,v,0.0,0.1,1.0)+moreShine(v_pos,up,v,0.35);
@@ -606,12 +619,13 @@ void main() {
 })";
     struct Node {
         planet::Tile tile;
-        Vec centre; double reach=0, low=0, high=0, bottom=0, top=0, slope=.02, own=0, asked=-1, born=0, seen=0, opened=-1;     // opened: when its children were drawn in its place; bottom, top: how low and high stands what is loaded of the tiles in it.
+        Vec centre; double reach=0, low=0, high=0, bottom=0, top=0, slope=.02, own=0, beds=0, asked=-1, born=0, seen=0, opened=-1;     // opened: when its children were drawn in its place; bottom, top: how low and high stands what is loaded of the tiles in it.
         Vec across, along;
         gfx::BufferHandle vb; gfx::TextureHandle form, look, kind; int pack=-1, row=0;      // in a pack instead: which, and its place there
         std::vector<Knot> knots;
         bool snow=false;        // snow or ice at all
         bool lake=false;        // drawn as water by the ground itself
+        float water[7]{};       // Sheet::water
         bool coast=false;       // the sea may stand somewhere in it: low enough, and not a basin that no sea reaches
         bool sunk=false;        // land below the level of the sea with no water over it, somewhere in it
         bool folded=false;      // of a body that hangs over itself: a place of the ball is no direction from its middle, what lies in a direction is found by a ray
@@ -731,7 +745,7 @@ public:
     /// three times: into the shadows, on the sheet, in the light. So tiles share their textures: a row of a picture for the knots, three layers of a stack for the
     /// pictures, and all of one pack with the same shader and the same mesh go in one draw as copies. A phone keeps to one draw a tile: it has few of them.
     /// GROUND_APART in the environment: one draw a tile everywhere, to hold the two pictures against each other.
-    static constexpr int kPack=64, kOwn=6, kRows=128, kSmaller=7;      // copies a draw (a block has 16 KB for sure), numbers of four of a tile's own, tiles in a pack, sizes of a picture
+    static constexpr int kPack=64, kOwn=7, kRows=128, kSmaller=7;      // copies a draw (a block has 16 KB for sure), numbers of four of a tile's own, tiles in a pack, sizes of a picture
     struct Pack { gfx::TextureHandle skins, knots; std::vector<int> free; };
     struct Copies { float turn[3][4], clip[16], place[4], season[4], cliff[4], own[kPack][kOwn][4]; };
     struct Pile { int pack, shape, sort; std::vector<const Shown*> tiles; };       // shape: which part of which mesh
@@ -783,7 +797,7 @@ public:
                 std::memcpy(c.turn,a.turn,sizeof c.turn); std::memcpy(c.clip,clip ? clip->m : a.clip,sizeof c.clip); std::memcpy(c.place,a.place,sizeof c.place); std::memcpy(c.season,a.season,sizeof c.season); std::memcpy(c.cliff,a.cliff,sizeof c.cliff);
                 for (std::size_t j=0;j<n;++j) {
                     const auto& t=*p.tiles[from+j]; auto& o=c.own[j]; std::memcpy(o[0],t.u.offset,16); std::memcpy(o[1],t.u.centre,16); std::memcpy(o[2],t.u.across,16); std::memcpy(o[3],t.u.along,16); std::memcpy(o[4],t.u.misc,16);
-                    for (int l=0;l<3;++l) o[5][l]=t.u.turn[l][3]; o[5][3]=float(t.node->row); own(t,o[4]);
+                    for (int l=0;l<3;++l) o[5][l]=t.u.turn[l][3]; o[5][3]=float(t.node->row); std::memcpy(o[6],t.u.beds,16); own(t,o[4]);
                 }
                 dev.setUniforms(0,&c,sizeof c);
                 dev.drawIndexed(part==5 ? few ? roughs : indices : part==4 ? q*4 : q,part<4 ? q*std::uint32_t(part) : 0,0,std::uint32_t(n));
@@ -883,6 +897,9 @@ void main() {
     if(lake>0.5&&form.w>0.5)high=min(high,-20.0);      // deep enough for every layer to know: no streets, no stones on it
     o_sheet=vec4(look.rgb*look.rgb,clamp(high,-60000.0,59000.0));
     o_marks=vec4(kind.g,high<0.0&&lake<0.5?clamp(1.0-kind.r-kind.g-kind.b-kind.a,0.0,1.0)*smoothstep(-80.0,-30.0,high):form.z,look.a,1.0);      // under the sea: silt (SeaHost::murk); the ooze of the deep does not trouble the water
+    // The sea takes only so much of this colour as the water is thick, while what was measured is all that comes back, and its light is weaker than that of the ground and of the
+    // water of towns. 1.5 is measured on the lagoon of Venice, where both lie side by side: with it no edge shows between them.
+    if(high<0.0&&g_misc.w<0.5){ float thick=o_marks.g; o_sheet.rgb*=1.0+(min(1.5/max(thick,0.01),2.2)-1.0)*smoothstep(0.0,0.3,thick); }
     if(g_misc.w>0.5) {      // the lamp of a diver wants the normal, in the body's axes
         vec3 up=normalize(v_up),a=acrossAt(up),b=cross(up,a);
         vec2 q=(form.xy*(255.0/254.0)*2.0-1.0)*g_across.w;
@@ -892,7 +909,7 @@ void main() {
         o_marks=vec4(n*0.5+0.5,1.0);
     }
 })";
-        const std::string bareFs=text(std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; };\n#define SHORE g_turn[0].w\n")+kAcross+(stride>1 ? "uniform sampler2D tex3;\n#define MUD_SHEET tex3\n"+std::string(kMudPaintGlsl) : std::string(kMudGlsl))+bareF,0);
+        const std::string bareFs=text(std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_beds; };\n#define SHORE g_turn[0].w\n")+kAcross+(stride>1 ? "uniform sampler2D tex3;\n#define MUD_SHEET tex3\n"+std::string(kMudPaintGlsl) : std::string(kMudGlsl))+bareF,0);
         d.glslVertex=bare.c_str(); d.glslFragment=bareFs.c_str(); d.uniformSlots=1; d.textureSlots=stride>1 ? 4 : 3; d.label="World ground sheet"; sheetShader=dev.createShader(d);
         d.glslFragment="in highp float v_high; layout(location=0) out highp vec4 o_sheet; layout(location=1) out vec4 o_marks; void main() { o_sheet=vec4(vec3(0.1),clamp(v_high,-60000.0,59000.0)); o_marks=vec4(0.0,0.0,0.0,1.0); }\n";
         d.textureSlots=packs ? 2 : 0; d.label="World ground sheet, plain"; plainShader=dev.createShader(d);
@@ -1032,7 +1049,7 @@ void main() {
         n.centre={s.centre[0],s.centre[1],s.centre[2]}; n.across={s.across[0],s.across[1],s.across[2]}; n.along={s.along[0],s.along[1],s.along[2]};
         float shift=radius<=0 ? 0 : float(planet::length(n.centre)-(double(s.low)+s.high)/2-radius);
         n.folded=s.folded>0; n.balls.clear(); if (n.folded) shift=0;
-        n.reach=s.reach; n.low=n.bottom=s.low+shift; n.high=n.top=s.high+shift; n.slope=s.slope; n.own=s.seen;
+        n.reach=s.reach; n.low=n.bottom=s.low+shift; n.high=n.top=s.high+shift; n.slope=s.slope; n.own=s.seen; n.beds=s.beds;
         n.knots.assign(s.knots,s.knots+kKnots); n.moved=n.dirty=false;
         if (packs) n.ready=pack(dev,n,s);
         else {
@@ -1040,7 +1057,7 @@ void main() {
             n.form=skin(dev,s.form); n.look=skin(dev,s.look); n.kind=skin(dev,s.kind); n.ready=n.vb.valid() && n.form.valid() && n.look.valid();
         }
         n.sunk=!n.folded && n.low<0 && std::any_of(n.knots.begin(),n.knots.begin()+(kMesh+1)*(kMesh+1),[&](const Knot& k) { return k.sea<0 && planet::length(n.centre+Vec{k.at[0],k.at[1],k.at[2]})<radius; });
-        n.coast=s.coast>0;
+        n.coast=s.coast>0; std::copy(s.water,s.water+7,n.water);
         n.snow=n.lake=false; for (int i=0;i<kTexels*kTexels && !(n.snow && n.lake);++i) { const bool lake=s.knots[0].sea>-9e5f && s.kind[i*4+1]>127 && s.kind[i*4+1]==s.kind[i*4+3] && s.form[i*4+3]>127; n.lake|=lake; n.snow|=(s.kind[i*4+1]>0 && !lake) || s.look[i*4+3]>1; }
     }
     /// The tile in full takes the place of its draft. What it leaves is let go at the next chance: there is no device at hand here.
@@ -1300,6 +1317,13 @@ public:
         for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready && (drafts || !i->second.draft)) best=l; }
         return best;
     }
+    /// The water of the sea or a lake there, by the finest tile that knows of it.
+    WaterAt waters(int body, Vec dir) const {
+        double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2; const float* w=nullptr; WaterAt o;
+        for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready) w=i->second.water; }
+        if (!w || w[0]<=0) return o;
+        planet::WaterLook q; q.thick=w[4]; o.sight=q.sight(); std::copy(w+1,w+4,o.color); o.silt=w[5]; o.algae=w[6]; o.peat=std::max(double(w[4])-w[5]-w[6],0.); return o;
+    }
     /// Height over the radius of the mesh that is loaded there; false when there is none.
     /// `sea`: how high the level of the sea lies over the ground there; below zero no sea, on sunken land too.
     /// `from`: of a folded body, how far from its middle somebody asks who wants the ground under him and not the outermost, m.
@@ -1506,6 +1530,7 @@ public:
             const bool open=sea && step<30 && n.low<0;
             put(s.u.misc,{float(k.level ? young(n) : 0),sea && step>=30 ? 1.f : out.layered ? -1.f : 0.f,!out.air.airy ? .55f : .12f},n.own>0 ? 2.f : out.photo.valid() ? 1.f : 0.f);
             if (open) out.sea=true;
+            s.u.beds[0]=float(n.beds);
             if (picture) { auto& m=const_cast<Node&>(n); const int part=quarter<0 ? 15 : 1<<quarter;
                 if (m.shown!=picture) { m.had=m.shown==before ? m.parts : 0; m.faded=m.fade; m.lifted=m.raised; m.parts=0; const double to=n.draft && !fold && !drafts ? level(n,k,quarter) : 0; m.raised=m.had && n.draft ? m.raised+(to-m.raised)*(1-std::exp((m.put-now)/.3)) : to; m.put=now; m.shown=picture; }
                 m.end=double(s.u.along[3])*f.unit; if (k.level && !fold && before!=~0u && (part & ~m.had)) { arrive(m,k,f.eye,R,pixel,before); s.u.misc[0]=float(young(m)); } m.had|=part; m.parts|=part; const Vec up=planet::normalize(n.centre)*m.raised; const auto lift=f.toSceneAxis(up); for (int i=0;i<3;++i) s.u.offset[i]+=float((i==0 ? lift.x : i==1 ? lift.y : lift.z)/f.unit); m.fade=s.u.misc[0]; }

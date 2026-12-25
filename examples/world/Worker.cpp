@@ -6,6 +6,7 @@
 #include "../planet/Fires.h"
 #include "../planet/Graded.h"
 #include "../planet/Heights.h"
+#include "../planet/SeaTint.h"
 #include "../planet/Iceberg.h"
 #include "../planet/IsleLand.h"
 #include "../planet/Imagine.h"
@@ -50,6 +51,7 @@ using planet::Vec;
 
 namespace {
 std::vector<std::unique_ptr<planet::Surface>> bodies;
+std::vector<std::unique_ptr<planet::SeaTint>> tints;            // by body, the seas of planets nobody has seen
 std::vector<std::unique_ptr<planet::Heights>> heightsOf;        // by body, empty where nothing is measured finer than the map
 std::vector<std::unique_ptr<planet::MoonHeights>> lolaOf;         // the same for the Moon
 std::string words;
@@ -150,6 +152,7 @@ EMSCRIPTEN_KEEPALIVE void world_maps_drop(Incoming* m) { delete m; }
 EMSCRIPTEN_KEEPALIVE int world_open(const char* json, int length, int w, int h, Incoming* maps) {
     const std::unique_ptr<Incoming> m(maps); if (m->relief.size()!=std::size_t(w)*std::size_t(h)*2) return -1;
     bodies.push_back(planet::open({std::string_view(json,std::size_t(length)),w,h,m->relief.data(),std::move(m->pictures[0]),std::move(m->pictures[1]),{},std::move(m->pictures[2])}));
+    tints.resize(bodies.size()); tints.back()=planet::SeaTint::of(planet::Json(std::string_view(json,std::size_t(length))));
     if (auto* g=planet::groundOf(bodies.back().get())) g->afloat();      // the layers Pack and Floes draw the ice of the sea
     return bodies.back() ? int(bodies.size())-1 : -1;
 }
@@ -372,6 +375,19 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     for (int k=0;k<W*W;++k) sunken[k]=measured && heights[k]<0 && heights[k]>-450 && measured->sunken(planet::normalize(points[k]));
     // A few texels beside the outline of a basin are no sea: where there is one, it takes more than a two hundredth of some tile.
     bool coast=false; if (low<0 && !dry) { int wet=0; for (int k=0;k<W*W && !coast;++k) if (heights[k]<-.2 && !sunken[k] && !lake[k] && !(measured && heights[k]>-450 && measured->rim(planet::normalize(points[k])))) coast=++wet>W*W/200; }
+    // What the water looks like was measured by cells of some kilometres: 25 places tell it for a small tile.
+    const auto* waters=!dry && std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)] && heightsOf[std::size_t(body)]->waters() ? heightsOf[std::size_t(body)].get() : nullptr;
+    const auto* tint=!dry && !waters && !folded && low<0 && std::size_t(body)<tints.size() ? tints[std::size_t(body)].get() : nullptr;
+    static planet::WaterLook looks[25]; const bool small=t.side(R)<4e4; const auto look=[&](double u, double v) { const Vec d=t.at(u,v); return tint ? tint->at(d) : waters->water(planet::latitude(d),planet::longitude(d)); };
+    if ((waters || tint) && small) for (int k=0;k<25;++k) looks[k]=look(k%5*.25,k/5*.25);
+    const auto waterAt=[&](int i, int j) {
+        if (!small) return look(double(i)/N,double(j)/N);
+        const double x=std::min(4.*i/N,3.999), y=std::min(4.*j/N,3.999); const int a=int(x), b=int(y); planet::WaterLook w; float sum=0;
+        for (int k=0;k<4;++k) { const auto& q=looks[(b+(k>>1))*5+a+(k&1)]; if (!q.known) continue; const float s=float((k&1 ? x-a : 1-(x-a))*(k&2 ? y-b : 1-(y-b)))+1e-6f; sum+=s; for (int m=0;m<3;++m) w.color[std::size_t(m)]+=q.color[std::size_t(m)]*s; w.thick+=q.thick*s; w.silt+=q.silt*s; w.algae+=q.algae*s; }
+        if (sum>0) { w.known=true; for (auto& c:w.color) c/=sum; w.thick/=sum; w.silt/=sum; w.algae/=sum; }
+        return w;
+    };
+    { const auto w=waters || tint ? waterAt(N/2,N/2) : planet::WaterLook{}; const float all[7]{w.known ? 1.f : 0.f,w.color[0],w.color[1],w.color[2],w.thick,w.silt,w.algae}; std::copy(all,all+7,o.water); }
     const auto brim=[&](int k) { return sunken[k] ? heights[k]-std::max(shore,5.) : sea; };
     bool seen=false; for (int j=0;j<=N && !seen;++j) for (int i=0;i<=N;++i) seen|=cover[at(i,j)].seen>0;
     const auto byte=[&](float v) { return std::uint8_t(std::lround((v/most*.5f+.5f)*254)); };
@@ -388,7 +404,14 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
             const Vec up=ups[at(i,j)], e=planet::normalize(std::fabs(up.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},up)), way=e*((c.flow[0]-128)/127.)+planet::cross(up,e)*((c.flow[1]-128)/127.), a=planet::normalize(across-up*planet::dot(across,up));
             const auto turned=[](double v) { return std::uint8_t(std::lround(127+127*std::clamp(v,-1.,1.))); };
             f[0]=turned(planet::dot(way,a)); f[1]=turned(planet::dot(way,planet::cross(up,a))); f[2]=0; if (heights[at(i,j)]>0) f[3]=255; q[0]=c.shoal; q[2]=std::uint8_t(160+c.froth*95/255); q[1]=q[3]=c.lake; l[3]=0;
-        } else if (lake[at(i,j)]) { f[2]=0; if (heights[at(i,j)]>0) f[3]=255; q[0]=0; q[2]=open[at(i,j)] ? 160 : 0; q[1]=q[3]=255; l[0]=38; l[1]=62; l[2]=72; l[3]=0; }
+        } else if (lake[at(i,j)]) { f[2]=0; if (heights[at(i,j)]>0) f[3]=255; q[0]=0; q[2]=open[at(i,j)] ? 160 : 0; q[1]=q[3]=255; l[0]=20; l[1]=40; l[2]=47; l[3]=0; if (waters) if (const auto w=waterAt(i,j); w.known) for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(std::sqrt(w.color[std::size_t(m)])*255)); }
+        else if (tint && heights[at(i,j)]<0) {
+            const auto w=waterAt(i,j); const double e=std::clamp(-heights[at(i,j)]/1.5,0.,1.)*std::clamp(w.thick*3.,0.,1.); for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(l[m]+(std::sqrt(w.color[std::size_t(m)])*255-l[m])*e));
+            for (const int m:{0,2,3}) q[m]=std::uint8_t(q[m]*(1-w.thick)); const int left=255-q[0]-q[1]-q[2]-q[3], own=int(w.thick*255); if (left>own) q[0]=std::uint8_t(q[0]+left-own);      // what is left over says how thick the water stands (Ground.h, marks)
+        }
+        else if (waters && c.silt && heights[at(i,j)]<0) {      // thick water hides its bed: the engine takes its colour from here (SeaHost::murk). At the very edge the bed stays what it is
+            if (const auto w=waterAt(i,j); w.known) { const double e=std::clamp(-heights[at(i,j)]/1.5,0.,1.)*std::clamp(c.silt/90.,0.,1.); for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(l[m]+(std::sqrt(w.color[std::size_t(m)])*255-l[m])*e)); }
+        }
         else if (c.lake && !lakes) { q[1]=std::max(q[1],c.lake); q[3]=std::uint8_t(c.lake+q[3]*(255-c.lake)/255); }      // the water's edge between two texels
         std::copy(f,f+4,o.form+4*k); std::copy(l,l+4,o.look+4*k); std::copy(q,q+4,o.kind+4*k);
     }
@@ -413,7 +436,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     for (int i=0;i<=M;++i) o.knots[n++]=knot(0,M-i,skirt);
     const auto put=[](double* d, Vec v) { d[0]=v.x; d[1]=v.y; d[2]=v.z; };
     put(o.centre,centre); put(o.across,across); put(o.along,along);
-    o.reach=reach; o.low=float(low); o.high=float(high); o.slope=most; o.seen=seen; o.coast=coast; o.folded=folded;
+    o.reach=reach; o.low=float(low); o.high=float(high); o.slope=most; o.seen=seen; o.beds=float(s.ledged(t.at(.5,.5))); o.coast=coast; o.folded=folded;
     return &o;
 }
 // ---- cities: examples/world/Cities.h, docs/cities.md
@@ -459,7 +482,7 @@ EMSCRIPTEN_KEEPALIVE int world_town_grow(int body, int kind, int detail, int x, 
     const int sub=kind==5 && detail==0 ? (y&3)*4+(x&3) : 0; if (kind==5 && detail==0) x>>=2, y>>=2;       // the nearest houses go by sixteenths
     // Plain houses come first and need no people().
     if (!world_town_known(x,y)) return 0; auto& c=towns.front(); if (!c.peopled && (kind==4 || detail!=2)) { town::people(c); c.lanes.shrink_to_fit(); c.cars.shrink_to_fit(); c.tracks.shrink_to_fit(); } const std::function<double(Vec)> high=[&,step=kind==4 || detail==1 ? kStreets : 30.](Vec v) { return s.height(v,step); };
-    if (kind==4) if (const auto* h=std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr) c.mud=h->murk(c.lat,c.lon);
+    if (kind==4) if (const auto* h=std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr) { for (int k=0;k<4;++k) { const auto d=c.direction(k&1 ? town::kUnit : 0,k&2 ? town::kUnit : 0); if (const auto w=h->water(planet::latitude(d),planet::longitude(d)); w.known) c.water[std::size_t(k)]=w.color; } }
     grown=kind==4 ? town::streets(c,R,high,[&](Vec v) { return s.water(v,kStreets); }) : town::parcel(c,town::mesh(c,detail,R,high,sub),detail,sub); return int(grown.size());
 }
 /// Famous buildings, Landmarks.h: the name of the i-th, the cell of zoom 14 it stands in (y<<16|x), the height of the ground there.
