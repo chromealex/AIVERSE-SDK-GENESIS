@@ -163,7 +163,7 @@ list(APPEND files AtlasId.h)
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Backdrop.h Sapience.h)
 list(APPEND files Coat.h)
 # Generated animals for games: kinds, bodies, pictures, .glb (docs/wildlife.md).
-list(APPEND files Bestiary.h Creature.h CreatureEye.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Png.h GameGlb.h Wildlife.h
+list(APPEND files Bestiary.h Creature.h CreatureEye.h CreatureNoise.h CreatureSkin.h Own.h Hominid.h Upright.h UprightBody.h Minds.h Wits.h MindBody.h MindBand.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Png.h GameGlb.h Wildlife.h
   Flora.h FloraBlade.h FloraFlesh.h FloraGrow.h FloraLeaf.h FloraRind.h FloraWood.h Herbarium.h WildFlora.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
@@ -945,6 +945,12 @@ add_test(NAME world_tread COMMAND world_tread "${CMAKE_SOURCE_DIR}/examples/worl
          "${CMAKE_SOURCE_DIR}/examples/world/animals/clinker.ink.glb.gz" 0.48 "${CMAKE_SOURCE_DIR}/examples/world/animals/clinker.slate.glb.gz" 0.48)
 # The skin of every animal in every clip and on hills: no holes, no limbs that leave the body, no tears (docs/world-viewer.md).
 # Mouths of animals: the lower jaw is parted when a model is loaded (examples/world/Jaw.h).
+# Where the mind of a people lives: one head, a pack, a grown colony or two kinds (src/Wits.h, docs/other-minds.md).
+find_package(Threads REQUIRED)
+add_executable(wits_test tests/Wits.cpp)
+target_include_directories(wits_test PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+target_link_libraries(wits_test PRIVATE Threads::Threads)
+add_test(NAME wits COMMAND wits_test)
 add_executable(world_jaw examples/world/jaw_check.cpp "${AIVERSE_ROOT}/engine/render/Animation.cpp")
 target_include_directories(world_jaw PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}" "${AIVERSE_ROOT}/libraries/include")
 target_compile_options(world_jaw PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffunction-sections -fdata-sections>)
