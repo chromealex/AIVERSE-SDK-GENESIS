@@ -696,6 +696,7 @@ public:
         }
     }
     gfx::ShaderHandle landShader, waterShader, depthShader, sheetShader, plainShader, darkShader;
+    mutable gfx::ShaderHandle kneeShader; mutable gfx::PipelineHandle kneePipe; mutable bool kneeAsked=false; gfx::PipelineDesc kneeDesc; std::string kneeVertex, kneeFragment; int kneeTextures=3;      // the sheet of a body with a sea to the knee, made when one is seen
     gfx::PipelineDesc landDesc;
     gfx::PipelineHandle landPipe, waterPipe, castPipe, sheetPipe, plainPipe, darkPipe;
     gfx::BufferHandle ib, rough; gfx::TextureHandle blank, mud; std::uint32_t indices=0, roughs=0;      // rough: every second knot of the drawn mesh
@@ -891,7 +892,7 @@ public:
         d.glslVertex=night.c_str(); d.glslFragment="layout(location=0) out vec4 o; void main() { o=vec4(0.0,0.0,0.0,1.0); }\n"; d.label="World ground in the dark"; darkShader=dev.createShader(d);
         if (!landShader.valid() || !waterShader.valid() || !depthShader.valid() || !darkShader.valid()) return false;
         const std::string bare=text(std::string(block)+kPlaceGlsl+R"(
-out vec2 v_uv; out highp float v_high; out vec3 v_up; out highp vec3 v_pos;
+out vec2 v_uv; out highp float v_high; out vec3 v_up; out highp vec3 v_pos; out highp vec3 v_place;
 void main() {
     vec3 up,s=knot(up);v_up=up;v_pos=s;
     int k=gl_VertexID,m=41;
@@ -900,13 +901,23 @@ void main() {
     v_uv=(vec2(g)*3.0+0.5)/121.0;v_high=g_turn[1].w>1.5?1e6:lifted-a_way.y;
     // A tile that turns into its parent sinks between the parent's knots to the chord of the sphere, kilometres from orbit. Over a sea to the knee that is no depth: it stood there as a lattice of spots.
     if(g_turn[2].w<0.0)v_high=lifted*(1.0-smoothstep(200.0,800.0,g_turn[0].w))-a_way.y;
-    gl_Position=g_clip*vec4(place(s),1.0); sink(s,g_clip);
+    v_place=place(s); gl_Position=g_clip*vec4(v_place,1.0);
 })",0);
         const char* bareF=R"(
 uniform mediump sampler2D tex0; uniform mediump sampler2D tex1; uniform mediump sampler2D tex2;
 in vec2 v_uv; in highp float v_high; in vec3 v_up; in highp vec3 v_pos;
 layout(location=0) out highp vec4 o_sheet; layout(location=1) out vec4 o_marks;
+#ifdef EXACT
+// A sea to the knee: between the corners of a wide triangle place() is not where the ground is, and half a metre of water is lost in that. Here every point tells where the ray through it
+// meets the plane of its triangle. The clouds read this too: a bed merely pushed back was a cliff to them along the foot of a giant wave, and they drew steps and pale patches there.
+in highp vec3 v_place;
+void exact() { highp vec3 across_=cross(dFdx(v_pos),dFdy(v_pos)),d=normalize(v_place); highp float l=length(v_pos),c=dot(across_,d),far_=abs(c)>1e-4*length(across_)?dot(across_,v_pos)/c:l;
+    highp vec4 b=g_clip*vec4(place(d*clamp(far_,0.3*l,1.5*l)),1.0); gl_FragDepth=clamp(b.z/b.w*DEEP.x+DEEP.y,0.0,0.9999999); }
+#endif
 void main() {
+#ifdef EXACT
+    exact();
+#endif
     vec4 form=texture(tex0,v_uv),look=texture(tex1,v_uv),kind=texture(tex2,v_uv); float lake=g_turn[1].w>0.5?0.0:min(kind.g,kind.a); kind.g-=lake;      // a lake is not ice
     // The texture knows the shore to a texel, the mesh knows the depths.
     float fine=(128.0/255.0-form.w)*2.0*SHORE;
@@ -939,6 +950,7 @@ void main() {
 })";
         const std::string bareFs=text(std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_beds; };\n#define SHORE g_turn[0].w\n")+kAcross+(stride>1 ? "uniform sampler2D tex3;\n#define MUD_SHEET tex3\n"+std::string(kMudPaintGlsl) : std::string(kMudGlsl))+kFreshNoiseGlsl+kFreshBedGlsl+bareF,0);
         d.glslVertex=bare.c_str(); d.glslFragment=bareFs.c_str(); d.uniformSlots=1; d.textureSlots=stride>1 ? 4 : 3; d.label="World ground sheet"; sheetShader=dev.createShader(d);
+        kneeVertex=bare; kneeFragment=std::string("#define EXACT\n#define DEEP vec2(")+(dev.info().clipDepthZeroToOne ? "1.0,0.0" : "0.5,0.5")+")\n"+kPlaceGlsl+bareFs; kneeTextures=d.textureSlots;
         d.glslFragment="in highp float v_high; layout(location=0) out highp vec4 o_sheet; layout(location=1) out vec4 o_marks; void main() { o_sheet=vec4(vec3(0.1),clamp(v_high,-60000.0,59000.0)); o_marks=vec4(0.0,0.0,0.0,1.0); }\n";
         d.textureSlots=packs ? 2 : 0; d.label="World ground sheet, plain"; plainShader=dev.createShader(d);
         if (!sheetShader.valid() || !plainShader.valid()) return false;
@@ -949,7 +961,7 @@ void main() {
         landDesc=p; landPipe=dev.createPipeline(p);
         auto q=p; q.shader=waterShader; q.blend=gfx::BlendMode::Premultiplied; q.depthWrite=false; q.cull=gfx::CullMode::None; waterPipe=dev.createPipeline(q);
         kin[kWet]={landShader,landPipe,2};
-        q=p; q.shader=sheetShader; q.colorFormat=gfx::PixelFormat::RGBA16F; q.colorAttachmentCount=2; q.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; sheetPipe=dev.createPipeline(q); q.shader=plainShader; plainPipe=dev.createPipeline(q);
+        q=p; q.shader=sheetShader; q.colorFormat=gfx::PixelFormat::RGBA16F; q.colorAttachmentCount=2; q.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; sheetPipe=dev.createPipeline(q); kneeDesc=q; q.shader=plainShader; plainPipe=dev.createPipeline(q);
         q=p; q.shader=darkShader; darkPipe=dev.createPipeline(q);
         q=p; q.shader=depthShader; q.depthOnly=true; q.cull=gfx::CullMode::None; q.depthBiasConstant=2; q.depthBiasSlope=4; castPipe=dev.createPipeline(q);
         const std::uint8_t black[4]={0,0,0,255}; gfx::TextureDesc t; t.width=t.height=1; t.data=black; blank=dev.createTexture(t);
@@ -2119,7 +2131,12 @@ public:
     /// few: a mesh of a quarter of the triangles, enough for clouds to end at the ground.
     /// plain: where only the depth is read, over a body without seas and streets: no textures to bind for each tile.
     void sheet(gfx::Device& dev, const View& v, const mat4& clip, bool normals=false, bool few=false, bool plain=false) const {
-        dev.setPipeline(plain ? plainPipe : sheetPipe); if (mud.valid() && !plain) dev.setTexture(3,mud);
+        const bool knee=!plain && std::any_of(v.tiles.begin(),v.tiles.end(),[](const auto& t) { return t.u.turn[2][3]<0; });
+        if (knee && !kneeAsked) {
+            kneeAsked=true; gfx::ShaderDesc d; d.glslVertex=kneeVertex.c_str(); d.glslFragment=kneeFragment.c_str(); d.uniformSlots=1; d.textureSlots=kneeTextures; d.label="World ground sheet, knee-deep"; kneeShader=dev.createShader(d);
+            if (kneeShader.valid()) { auto q=kneeDesc; q.shader=kneeShader; kneePipe=dev.createPipeline(q); }
+        }
+        dev.setPipeline(plain ? plainPipe : knee && kneePipe.valid() ? kneePipe : sheetPipe); if (mud.valid() && !plain) dev.setTexture(3,mud);
         if (packs) { for (const auto& t:v.tiles) heap(t,few || t.few,true); lay(dev,0,&clip,[&](const Shown&, float* misc) { misc[1]=0; misc[3]=normals ? 1.f : 0.f; },[](int) {}); return; }
         for (const auto& t:v.tiles) {
             auto u=t.u; std::memcpy(u.clip,clip.m,sizeof u.clip); u.misc[1]=0; u.misc[3]=normals ? 1.f : 0.f; const auto at=corners(dev,*t.node,wading==v.frame.body,u);
