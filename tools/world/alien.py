@@ -165,6 +165,8 @@ def melt(n, world):
     n["air"].update(miePermille=2700, mieTint=[1000, 610, 280], dustPermille=300, hazeMicroPerM=55)      # ash of the volcanoes, not dust of the ground
 
 
+# Where a people has settled a moon of its own planet by today (src/Lunar.h, docs/moon-bases.md). world_moonbase examples/site/alien/systems.json --tell life-vihor works a record out from its history.
+BASES = {"life-vihor-m1": {"lat": -83.03172, "lon": 21.38173, "lit": 0.542, "iceFar": 5200, "iceWay": 1.634, "landed": 0.273, "night": 1116144, "cargo": 1552, "more": 97.09, "seed": 68169, "year": 35, "manner": 0, "people": 1171401802, "gravity": 0.9973, "farKm": 293700, "icy": 0}}
 # Which throw of the dice a planet's moons come from: those of the six worlds with life were chosen among a few, all of them follow the same laws.
 THROW = {"life-aera": ".4", "life-lethe": ".8", "life-grava": ".8"}
 
@@ -256,6 +258,9 @@ def main():
         for q in r["planets"]:
             if found.get(q["id"]):
                 q["moons"] = found[q["id"]]
+                for m in q["moons"]:
+                    if m["id"] in BASES:
+                        m["moonbase"] = BASES[m["id"]]
     for s, planets in SYSTEMS:
         for q in planets:
             if m := q.get("living"):

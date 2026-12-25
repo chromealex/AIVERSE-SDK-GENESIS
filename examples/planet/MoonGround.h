@@ -2,11 +2,11 @@
 // The ground under a base on a moon (src/Lunar.h; examples/world/MoonBase.h draws what stands there): level places under what is built, ways pressed by many feet and
 // hoops, the coiled furrow in which ore is combed out of the soil, banks thrown up round the landing places. Laid over the ground of the moon; the plan comes from the same
 // numbers as the forms do. Metres: x to the east, z to the north of the middle of the base. No renderer.
-#include "Lunar.h"
-#include "Rivers.h"
+#include "../../src/Lunar.h"
 #include "Tile.h"
 #include <algorithm>
 #include <array>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -49,7 +49,7 @@ private:
     static double off(const Way& w, double x, double z) { const double dx=w.bx-w.ax, dz=w.bz-w.az, l=std::max(std::hypot(dx,dz),1e-6), t=std::clamp(((x-w.ax)*dx+(z-w.az)*dz)/(l*l),0.,1.), side=((x-w.ax)*-dz+(z-w.az)*dx)/l; const double px=w.ax+dx*t, pz=w.az+dz*t; return t>0 && t<1 ? std::fabs(side-bend(w,t)) : std::hypot(x-px,z-pz); }
     static double ease(double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }
     Made made(double x, double z, double step, double h, const std::vector<Bed>& beds, const std::vector<Way>& ways) const {
-        Made o; double sum=0, all=0, open=1; for (const auto& b:beds) { const double d=std::hypot(b.x-x,b.z-z); if (d>=b.r+kEdge) continue; const double w=1-ease(b.r,b.r+kEdge,d); sum+=w*b.level; all+=w; open*=1-w; if (b.kind!=Kind::SolarField && b.kind!=Kind::OreMine) o.trod=std::max(o.trod,.8*(1-ease(b.r*.7,b.r+6,d))); }
+        Made o; double sum=0, all=0, open=1; for (const auto& b:beds) { const double d=std::hypot(b.x-x,b.z-z); if (d>=b.r+kEdge) continue; const double w=1-ease(b.r,b.r+kEdge,d); const double near=std::pow(w,8); sum+=near*b.level; all+=near; open*=1-w; if (b.kind!=Kind::SolarField && b.kind!=Kind::OreMine) o.trod=std::max(o.trod,.8*(1-ease(b.r*.7,b.r+6,d))); }
         o.h=all>0 ? h+(sum/all+(h-sum/all)*.04-h)*(1-open) : h;
         for (const auto& b:beds) { const double d=std::hypot(b.x-x,b.z-z); if (b.kind==Kind::LandingPad && d<b.r+kEdge) { o.h+=2.4*std::exp(-std::pow((d-b.r-3)/2.6,2)); o.baked=std::max(o.baked,1-ease(b.r-6,b.r+1,d)); o.fresh=std::max(o.fresh,std::exp(-std::pow((d-b.r-3)/3.5,2))*.8); }
             if (b.kind==Kind::OreMine && d<b.r+8 && step<4) { const double a=std::atan2(z-b.z,x-b.x), q=d/kTurn-a/(2*kPi), f=q-std::floor(q), in=1-ease(b.r-3,b.r+2,d); o.h+=in*(-kDeep*(1-d/b.r)*.55+(std::fabs(f-.5)*2-.55)*1.5*ease(4,1,step)); o.fresh=std::max(o.fresh,in*(.35+.65*f)); } }
@@ -58,5 +58,8 @@ private:
     }
     std::unique_ptr<Surface> land_; double R_, reach_=0; Vec up_, east_, north_; std::vector<Bed> beds_; std::vector<Way> ways_;
 };
+
+/// The ground of a moon whose numbers tell of a base.
+inline std::unique_ptr<Surface> settled(std::unique_ptr<Surface> land, const std::function<double(const char*)>& number) { const auto s=aiverse::genesis::lunar::stored(number,land->radius()); return std::make_unique<MoonGround>(std::move(land),aiverse::genesis::lunar::base(s.moon,s.told),s.told.year); }
 
 } // namespace genesis::planet

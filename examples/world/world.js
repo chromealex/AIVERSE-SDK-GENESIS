@@ -131,7 +131,7 @@ function other(q, infos, epoch = 0) {
       if (m.ship) Object.assign(c, { look: 'ship', fit: 1.15 });      // round: goes round another moon, its bow to it
       if (m.lean) { c.p = steep(c.p, m.lean, m.node || 0); c.q = steep(c.q, m.lean, m.node || 0); }
       if (m.vortex) c.vortex = m.vortex;
-      if (m.camp) c.camp = m.camp;
+      if (m.camp) c.camp = m.camp; if (m.moonbase) c.moonbase = m.moonbase;
       if (i && p.gas) c.shone = true;      // the giant's light at night (World.cpp nightLight)
       c.sign = [c.look, i && (m.key || i.seed), i && m.radiusKm].join(); out.push(c);
     }
@@ -1033,7 +1033,7 @@ async function mount(canvas, o) {
   /// The ground alone, once for each: whoever asks again waits for the same one. The scene does not know of it yet.
   const seeds = new Map(), seed = id => { if (!seeds.has(id)) seeds.set(id, (async () => {
     const [, p] = await planetOf(id); if (!p || p.globe || p.gas) return; const numbers = p.numbers || (await worlds())[id]; if (!numbers) return;      // an invented planet brings its own numbers
-    try { const { info, relief, pictures, clouds } = await imagine(flowering(p, numbers)); if (p.camp) info.camp = p.camp; made[id] = { info, files: { ready: { relief, pictures, clouds } } }; } catch (e) { console.warn('world: ' + id + ': ' + e.message); }
+    try { const { info, relief, pictures, clouds } = await imagine(flowering(p, numbers)); if (p.camp) info.camp = p.camp; if (p.moonbase) info.moonbase = p.moonbase; made[id] = { info, files: { ready: { relief, pictures, clouds } } }; } catch (e) { console.warn('world: ' + id + ': ' + e.message); }
   })()); return seeds.get(id); };
   async function sow(id) {
     await seed(id); if (!made[id]) return null;

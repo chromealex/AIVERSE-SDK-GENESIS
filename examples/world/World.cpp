@@ -66,6 +66,7 @@
 #include "Stones.h"
 #include "Swarm.h"
 #include "Camp.h"
+#include "MoonBase.h"
 #include "Clinkers.h"
 #include "Settlement.h"
 #include "Pillar.h"
@@ -299,7 +300,7 @@ class World {
 public:
     Cities* cities=nullptr;
     Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Eruptions* eruptions=nullptr; Melts* melts=nullptr; Surge* surge=nullptr; RidgerLayer* ridger=nullptr; SandWormLayer* sandworm=nullptr; Skytown* skytown=nullptr; Station* station=nullptr; Destroyer* destroyer=nullptr; Camp* camp=nullptr; Pillar* pillar=nullptr; Spires* spires=nullptr; Daybreak* daybreak=nullptr; Refuge* refuge=nullptr; Isles* isles=nullptr; OrtheaBall* tides=nullptr;
-    Settlement* settlement=nullptr;
+    Settlement* settlement=nullptr; MoonBase* moonbase=nullptr;
     Traffic* traffic=nullptr; double wall=0;       // wall: Unix seconds of this frame, for what flies now
     /// A craft of the cards, or an airliner: "flight-" and its address in six hexadecimal digits; or a train: "train-" and its number in eight.
     static bool flies(const std::string& id) { return id.starts_with("flight-") || id.starts_with("train-"); }
@@ -706,6 +707,11 @@ public:
             if (q.has("camp") || q.has("station")) {      // people live there, in one place (Camp.h); a station stands on snow and no life spreads from it
                 if (!camp) { auto l=std::make_unique<Camp>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; }); if (camp=l.get(); !add(std::move(l))) camp=nullptr; }
                 const bool snow=q.has("station"); const auto& c=q[snow ? "station" : "camp"]; CampSpec w; w.polar=snow; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.turn=c["turn"].toDouble(); w.smelter=c.has("yard"); w.glow=w.smelter ? 3.f : 0.f; if (q.has("soil")) { const auto s=vec(q["soil"]); w.soil[0]=float(s.x); w.soil[1]=float(s.y); w.soil[2]=float(s.z); } if (camp) camp->set(int(space.bodies.size())-1,b.radius,w);
+            }
+            if (q.has("moonbase")) {      // a people of the planet it goes round lives there (MoonBase.h)
+                if (!moonbase) { auto l=std::make_unique<MoonBase>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; },true); if (moonbase=l.get(); !add(std::move(l))) moonbase=nullptr; }
+                const auto& c=q["moonbase"]; namespace ln=aiverse::genesis::lunar; const auto s=ln::stored([&](const char* k) { return c[k].toDouble(); },b.radius); MoonBaseSpec w; w.base=ln::base(s.moon,s.told); w.manner=s.told.manner; w.year=s.told.year; w.people=s.people; if (q.has("soil")) { const auto t=vec(q["soil"]); w.soil[0]=float(t.x); w.soil[1]=float(t.y); w.soil[2]=float(t.z); }
+                if (b.parent>=0 && b.parent<int(space.bodies.size())-1) { const double wide=std::min(space.bodies[std::size_t(b.parent)].radius/std::max(s.moon.far,1.),1.); for (float& k:w.shine) k=float(.12*wide*wide); } if (moonbase) moonbase->set(int(space.bodies.size())-1,b.radius,std::move(w));      // half of the planet lit, a third of its light given back
             }
             if (q.has("basin")) {      // our town in a bowl among rocks (ShellTown.h, planet/Basin.h): [latitude, longitude, turn, seed]
                 if (!settlement) { auto l=std::make_unique<Settlement>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; },lean,true); if (settlement=l.get(); !add(std::move(l))) settlement=nullptr; }
@@ -3082,7 +3088,7 @@ public:
         ++frames; pageFrame(1); pulse.end();
     }
     /// Under water the clouds are not drawn: what is seen of the sky there is drawn by the surface itself.
-    bool open(const Layer& l) const { return !submerged || (&l!=clouds && &l!=traffic && &l!=surge && &l!=camp && &l!=settlement && &l!=isles); }
+    bool open(const Layer& l) const { return !submerged || (&l!=clouds && &l!=traffic && &l!=surge && &l!=camp && &l!=moonbase && &l!=settlement && &l!=isles); }
     /// A body under a pixel keeps its light and grows to a pixel.
     static Body visible(Body b, const Frame& f, double) {
         if (f.pixels<.9) { const double k=.9/f.pixels; b.radius*=k; for (auto& c:b.color) c=float(std::max(c/(k*k)*40,.002)); }

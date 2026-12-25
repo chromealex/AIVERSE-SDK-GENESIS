@@ -2,7 +2,7 @@
 // What an invented people builds on the moon of its planet, counted from numbers (src/Lunar.h says what and when, MoonBase.h draws it). Nothing of ours is among it: no
 // barrels in rows, no tables of cells, no carts. A people does on the moon what it does well at home (`Manner`), and the moon bends it: where little weight holds, walls
 // grow tall and thin; where there is no air, windows are small and round, and whatever caught the wind at home catches light. Metres, x to the right, y forward, z up.
-#include "Lunar.h"
+#include "../../src/Lunar.h"
 #include "RocketForm.h"
 
 namespace genesis::world::lunar {

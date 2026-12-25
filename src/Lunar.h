@@ -134,8 +134,8 @@ inline Base grow(const Moon& m, const Judged& j, const Site& s, std::uint64_t se
     put(Kind::Lander,120,58,1.1); field(); dwell(Kind::Habitat); put(Kind::RoverPark,64,-40,.4); put(Kind::Mast,30,48); pad(); dwell(Kind::Habitat); put(Kind::IceMine,-ice,20); if (nuclear) reactor(); else field(); dwell(Kind::Habitat); put(Kind::Refinery,-ice*.62,120);
     dwell(Kind::Greenhouse); dwell(Kind::Habitat); if (cave) put(Kind::CaveShelter,-430,250,.6); put(Kind::OreMine,-ice*.7,-230); pad(); dwell(Kind::Habitat); dwell(Kind::Habitat); field(); heart(0); if (nuclear) reactor(); dwell(Kind::Greenhouse);
     for (int r=0;r<16;++r) { for (int i=0;i<3;++i) dwell(Kind::Habitat); field(); dwell(Kind::Greenhouse); for (int i=0;i<3;++i) dwell(Kind::Habitat); if (r%2==0) field(); if (r%4==1) pad(); if (r%3==0) reactor(); if (r%2) heart(std::size_t(r/2+1)); }
-    // What comes down in a year: a tenth to a fifth of what the people lift goes to the moon. The base makes more and more by itself once it melts ore, until ground, hands and heat set a limit.
-    const double share=.10+.10*chance(b.seed,1); double mass=8, own=0, all=0; std::vector<double> need; for (const auto& p:b.plots) { all+=size(p.kind).tonnes; need.push_back(all); }
+    // What comes down in a year: of what the people lift most stays round home; a fiftieth to a thirtieth goes to the moon. The base makes more and more by itself once it melts ore, until ground, hands and heat set a limit.
+    const double share=.018+.016*chance(b.seed,1); double mass=8, own=0, all=0; std::vector<double> need; for (const auto& p:b.plots) { all+=size(p.kind).tonnes; need.push_back(all); }
     const auto whenOf=[&](Kind k) { for (std::size_t i=0;i<b.plots.size();++i) if (b.plots[i].kind==k) return need[i]; return 1e18; }; const double smelts=whenOf(Kind::OreMine), eats=whenOf(Kind::Greenhouse), most=all*1.02; b.mass.push_back(float(mass));
     for (int y=0;y<years;++y) { const double year=landing+y; if (year>=folkEnds) break; mass+=std::clamp(cargo(year)*share*j.landed,2.,4000.); if (mass>smelts) own=std::min(own+.002,.035); mass=std::min(mass*(1+own),most); b.mass.push_back(float(mass)); }
     if (folkEnds<landing+years) b.ended=folkEnds+(mass>smelts ? 12+20*chance(b.seed,2) : mass>eats ? 3 : .6);      // without cargo they last as long as what they grow and mend themselves
@@ -180,8 +180,13 @@ inline double magnitude(double watts, double far) { const double lux=watts*90*.3
 inline double lamps(const nation::Town& t) { double w=0; for (const auto& p:t.plots) if (p.progress>=1) w+=p.kind==Kind::Dome ? 1e6 : p.kind==Kind::LandingPad ? 6e4 : p.kind==Kind::Refinery || p.kind==Kind::OreMine ? 9e4 : p.kind==Kind::Greenhouse ? 2e4 : p.kind==Kind::Habitat ? 2500 : 4000; return t.population>0 ? w*std::max(t.power,.15) : 0; }
 
 /// What the numbers of a moon say of its base, so that the ground (MoonGround.h) and what stands on it (MoonBase.h) come from the same plan.
-struct Told { double lat=0, lon=0, lit=.5, iceFar=1300, iceWay=0, landing=0, landed=.3, night=1e6, cargo=200, more=20; std::uint64_t seed=1; double year=0; Manner manner=Manner::Cast; };      // cargo, more: tonnes in the first year and how many more each year after
+struct Told { double lat=0, lon=0, lit=.5, iceFar=1300, iceWay=0, landing=0, landed=.3, night=1e6, cargo=1500, more=90; std::uint64_t seed=1; double year=0; Manner manner=Manner::Cast; };      // cargo, more: tonnes in the first year and how many more each year after
 inline V direction(double lat, double lon) { const double a=lat*kPi/180, o=lon*kPi/180; return {dmath::cos(a)*dmath::cos(o),dmath::sin(a),-dmath::cos(a)*dmath::sin(o)}; }
 inline Base base(const Moon& m, const Told& t) { Judged j; j.moon=m; j.landed=t.landed; j.night=t.night; Site s; s.dir=direction(t.lat,t.lon); s.lit=t.lit; s.iceFar=t.iceFar; s.iceWay=t.iceWay; return grow(m,j,s,t.seed,t.landing,[&](double y) { return t.cargo+t.more*std::max(y-t.landing,0.); }); }
+/// The record of a base as a file keeps it (`moonbase` of a moon in systems.json): number(name) gives one of its numbers, `radius` is that of the moon. The ground and the forms both read it here.
+struct Stored { Moon moon; Told told; unsigned people=1; };
+inline Stored stored(const std::function<double(const char*)>& number, double radius) {
+    Stored o; auto& t=o.told; auto& m=o.moon; m.radius=radius; m.gravity=number("gravity"); m.far=number("farKm")*1000; m.icy=number("icy")>.5; t.lat=number("lat"); t.lon=number("lon"); t.lit=number("lit"); t.iceFar=number("iceFar"); t.iceWay=number("iceWay"); t.landed=number("landed"); t.night=number("night"); t.cargo=number("cargo"); t.more=number("more"); t.seed=std::uint64_t(number("seed")); t.year=number("year"); t.manner=Manner(std::clamp(int(number("manner")),0,3)); o.people=unsigned(number("people")); return o;
+}
 
 } // namespace aiverse::genesis::lunar
