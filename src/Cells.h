@@ -547,10 +547,12 @@ public:
     Finer(const Finer&)=delete; Finer& operator=(const Finer&)=delete;
     /// n trials more; true when all is done.
     bool step(int n) {
-        for (;n>0 && !over_ && asked_<kLadder;++asked_,--n) { auto r=start_; for (auto& a:r) if (a.skin>0) { if (a.over<=0) a.over=a.skin; a.over+=.5*(asked_%5); a.skin+=.5*(asked_/5); } const auto b=done(site_,from_,r); const auto v=judge(site_,b); if (Trials::whole(v) && v.net>std::max(least_,kept_.verdict.net)) { kept_.block=b; kept_.recipe=r; kept_.verdict=v; } const double m=v.net-30*(v.over+v.loose); if (!asked_ || m>top_) { top_=m; best_=r; } }
+        for (;n>0 && !over_ && asked_<kLadder;++asked_,--n) { auto r=start_; for (auto& a:r) if (a.skin>0) { if (a.over<=0) a.over=a.skin; a.over+=.5*(asked_%5); a.skin+=.5*(asked_/5); } const auto b=done(site_,from_,r); const auto v=judge(site_,b); if (Trials::whole(v) && v.net>std::max(least_,kept_.verdict.net)) { kept_.block=b; kept_.recipe=r; kept_.verdict=v; } const double m=v.net-v.gives/30*(v.over+v.loose); if (!asked_ || m>top_) { top_=m; best_=r; } }
         if (over_ || n<=0) return over_;
-        if (!search_) { hands_=std::make_unique<Calm>(site_,from_); auto& h=*hands_; h.now.recipe=best_; h.now.block=done(site_,from_,best_); h.now.verdict=judge(site_,h.now.block,h.now.fields,400); h.scale=std::max(1.,h.now.verdict.gives/60); search_=std::make_unique<seek::Search<Calm>>(h,luck_,trials_,std::max(least_,kept_.verdict.net)); }
-        if (!search_->step(n)) return false; auto& q=*search_; kept_.tried+=q.tried+asked_; kept_.stood+=q.weighed; for (;q.any();q.drop()) { const auto v=judge(site_,q.shape().block); if (Trials::whole(v) && v.net>std::max(least_,kept_.verdict.net)) { kept_.block=q.shape().block; kept_.recipe=q.shape().recipe; kept_.verdict=v; break; } } search_.reset(); hands_.reset(); return over_=true;
+        if (!search_) { hands_=std::make_unique<Calm>(site_,from_); auto& h=*hands_; h.now.recipe=best_; h.now.block=done(site_,from_,best_); h.now.verdict=judge(site_,h.now.block,h.now.fields,400); h.scale=std::max(1.,h.now.verdict.gives/60); auto luck=luck_; luck.r^=std::uint64_t(again_)*0xa54ff53a5f1d36f1ull; search_=std::make_unique<seek::Search<Calm>>(h,luck,trials_,std::max(least_,kept_.verdict.net)); }
+        if (!search_->step(n)) return false; auto& q=*search_; kept_.tried+=q.tried+(again_ ? 0 : asked_); kept_.stood+=q.weighed; for (;q.any();q.drop()) { const auto v=judge(site_,q.shape().block); if (Trials::whole(v) && v.net>std::max(least_,kept_.verdict.net)) { kept_.block=q.shape().block; kept_.recipe=q.shape().recipe; kept_.verdict=v; break; } } search_.reset(); hands_.reset(); if (!found() && ++again_<3) return false;      // what stands in large cells may need another try
+        // An act that brings less than a hundredth of it all is clutter: a lump on the floor, a dent.
+        for (std::size_t i=kept_.recipe.size();i-->0 && kept_.recipe.size()>1;) { auto r=kept_.recipe; r.erase(r.begin()+std::ptrdiff_t(i)); const auto b=done(site_,from_,r); const auto v=judge(site_,b); ++kept_.tried; if (Trials::whole(v) && v.net>=kept_.verdict.net*(1-1/100.)) { kept_.block=b; kept_.recipe=r; kept_.verdict=v; } } return over_=true;
     }
     bool found() const { return kept_.verdict.net>0; } const Kept& kept() const { return kept_; }
     /// The site with the stuffs of these cells: the numbers in kept().block are theirs.
@@ -558,7 +560,7 @@ public:
 private:
     /// The end of a long search over acts, without its beginning.
     struct Calm : Lumps { Calm(const Site& s, const Block& b) : Lumps(s,b) { calm=true; turns=16; solves=60; } static double late(double at) { return .85+.15*at; } bool change(seek::Dice& d, double at) { return Lumps::change(d,late(at)); } double hope(double at) { return Lumps::hope(late(at)); } double weigh(double at, double least) { return Lumps::weigh(late(at),least); } double mark(double at) const { return Lumps::mark(late(at)); } double heat(double at) const { return Lumps::heat(late(at)); } };
-    static constexpr int kLadder=20; Site site_; Block from_; Recipe start_, best_; Kept kept_; double least_, top_=0; int trials_, asked_=0; bool over_=false; seek::Dice luck_; std::unique_ptr<Calm> hands_; std::unique_ptr<seek::Search<Calm>> search_;
+    static constexpr int kLadder=20; Site site_; Block from_; Recipe start_, best_; Kept kept_; double least_, top_=0; int trials_, asked_=0, again_=0; bool over_=false; seek::Dice luck_; std::unique_ptr<Calm> hands_; std::unique_ptr<seek::Search<Calm>> search_;
 };
 /// All of them one after another, a few trials at a time. fine 1: what opened(tidy(live())) gives, to the bit. More: then in cells so many times smaller, with fewer trials for the openings; if that finds
 /// nothing, in the large ones. What best() and kept() give is made of the stuffs of site(), not of those that were handed in. Used like Life.
