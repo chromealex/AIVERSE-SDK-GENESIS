@@ -44,3 +44,5 @@
 @media(prefers-reduced-motion:reduce){.forge-task-now .run{animation:none}}
 /* The plus in the list of systems */
 .forge-sheet .fresh i{display:grid;place-items:center;aspect-ratio:2.2;border-radius:16px;border:1.5px dashed #ffffff60;background:#ffffff0f;color:#fff;transition:background .2s}.forge-sheet .fresh i svg{width:44px;height:44px}.forge-sheet .fresh>button:hover i{background:#ffffff2e}
+/* Near the ground the panel is gone: the line of the place gives the link, and says so */
+@media(min-width:821px){.explore.mine .spot:not(.done)::after{content:attr(data-share);padding-left:10px;border-left:1px solid #ffffff38}}
