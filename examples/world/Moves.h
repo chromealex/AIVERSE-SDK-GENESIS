@@ -27,7 +27,7 @@ struct Moves {
     /// own: turns of the bones at rest in the model's axes. skin: as for Tread::measure.
     template<class Skin> static Moves make(aiverse::render::Model& m, const Pose& rest, const std::vector<quat>& own, const Tread::Rig& walks, int walk, double pace, const Skin& skin) {
         Moves o; if (walk<0 || !walks.any() || walks.legs.size()<2 || pace<=0) return o;
-        o.runs(m,rest,own,walks,walk,pace,skin); if (o.gait!=Gait::Hurry) o.fold(m,rest,own,walks,skin); return o;      // who stands on pillars sleeps on its feet
+        o.runs(m,rest,own,walks,walk,pace,skin); if (o.gait!=Gait::Hurry || std::any_of(m.nodes.begin(),m.nodes.end(),[](const auto& q) { return q.name=="shell"; })) o.fold(m,rest,own,walks,skin); return o;      // who stands on pillars sleeps on its feet, but for one with a shell to lie on
     }
 
 private:
@@ -106,13 +106,13 @@ private:
         std::vector<mat4> w; aiverse::render::worldMatrices(m,p,w); const auto& s=m.skins[0]; std::vector<mat4> bones; for (std::size_t i=0;i<s.joints.size();++i) bones.push_back(aiverse::render::modelSkinJointMatrix(s,i,w));
         // It comes down until the trunk rests on the ground; what is folded under it may press in a little.
         std::vector<float> trunk, limbs; std::vector<char> limb(m.nodes.size(),0); for (const auto& l:walks.legs) { std::vector<int> all{l.a}; while (!all.empty()) { const int a=all.back(); all.pop_back(); limb[std::size_t(a)]=1; for (int c:m.nodes[std::size_t(a)].children) all.push_back(c); } }
-        skin([&](float3 v, int joint, double share) { if (share<.5) return; const float y=bones[std::size_t(joint)].transformPoint(v).y; const int n=s.joints[std::size_t(joint)]; if (!starts(m.nodes[std::size_t(n)].name,"tail")) (limb[std::size_t(n)] ? limbs : trunk).push_back(y); });
+        skin([&](float3 v, int joint, double share) { if (share<.5) return; const float y=bones[std::size_t(joint)].transformPoint(v).y; const int n=s.joints[std::size_t(joint)]; if (!starts(m.nodes[std::size_t(n)].name,"tail") && !starts(m.nodes[std::size_t(n)].name,"nose")) (limb[std::size_t(n)] ? limbs : trunk).push_back(y); });
         if (trunk.size()<20 || limbs.size()<20) return; const auto part=[](std::vector<float>& v, double q) { const auto i=v.begin()+std::ptrdiff_t(q*double(v.size()-1)); std::nth_element(v.begin(),i,v.end()); return double(*i); };
         const double belly=part(trunk,.02), legs=part(limbs,.03); drop=std::min(belly,legs+.17*walks.top); if (drop<walks.top*.08) { drop=0; return; }
-        // The tail that hung down is laid out behind, its end on the ground.
-        int tail=-1; for (int i=0;i<int(m.nodes.size()) && tail<0;++i) if (starts(m.nodes[std::size_t(i)].name,"tail")) tail=i;
-        if (tail>=0) { const Vec base=at(tail); Vec end=base; double far=0; skin([&](float3 v, int joint, double share) { if (share<.5 || !starts(m.nodes[std::size_t(s.joints[std::size_t(joint)])].name,"tail")) return; const Vec q{v.x,v.y,v.z}; if (const double l=planet::length(q-base);l>far) { far=l; end=q; } });
-            const double high=double(w[std::size_t(tail)].at(1,3))-drop, sink=std::clamp((high-.02*walks.top)/std::max(far,1e-6),0.,.98), now=std::asin(std::clamp((base.y-end.y)/std::max(far,1e-6),-1.,1.)); if (far>0 && end.z<base.z && now>std::asin(sink)) turn(own,p,tail,pitch(now-std::asin(sink))); }
+        // The tail that hung down is laid out behind, its end on the ground; a trunk (of an animal with one) before it. Else it would lie on the tip of its trunk.
+        for (const char* what:{"tail","nose"}) { const bool nose=what[0]=='n'; int tail=-1; for (int i=0;i<int(m.nodes.size()) && tail<0;++i) if (starts(m.nodes[std::size_t(i)].name,what)) tail=i;
+        if (tail>=0) { const Vec base=at(tail); Vec end=base; double far=0; skin([&](float3 v, int joint, double share) { if (share<.5 || !starts(m.nodes[std::size_t(s.joints[std::size_t(joint)])].name,what)) return; const Vec q{v.x,v.y,v.z}; if (const double l=planet::length(q-base);l>far) { far=l; end=q; } });
+            const double high=double(w[std::size_t(tail)].at(1,3))-drop, sink=std::clamp((high-.02*walks.top)/std::max(far,1e-6),0.,.98), now=std::asin(std::clamp((base.y-end.y)/std::max(far,1e-6),-1.,1.)); if (far>0 && (nose || end.z<base.z) && now>std::asin(sink)) turn(own,p,tail,pitch((now-std::asin(sink))*(nose ? -1 : 1))); } }
         const int root=Moves::trunk(m,walks); p[std::size_t(root)].t=p[std::size_t(root)].t+lifted(m,still,root,-drop); down=std::move(p);
     }
 

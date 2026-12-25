@@ -1,0 +1,30 @@
+// Prints in snow (Prints.h): each stays where the foot was, to a millimetre and wherever the eye goes; the table finds all of them; the oldest give way.
+#include "Prints.h"
+#include <cstdio>
+
+using genesis::world::Prints; using Vec=Prints::Vec; namespace gp=genesis::planet;
+static int bad=0;
+static void check(bool ok, const char* what, double is) { std::printf("%s %s: %.4f\n",ok ? "ok  " : "FAIL",what,is); bad+=!ok; }
+
+int main() {
+    for (const double R:{1.7e6,6.371e6,1.2e7}) for (const Vec from:{Vec{.3,.8,-.5},Vec{0,1,0},Vec{-1,0,0},Vec{.57,-.57,.57}}) {
+        const Vec up=gp::normalize(from), way=gp::normalize(gp::cross(up,std::fabs(up.z)<.9 ? Vec{0,0,1} : Vec{1,0,0})), side=gp::cross(up,way); const auto at=[&](double x, double y) { return gp::normalize(up+(way*x+side*y)*(1/R)); };
+        Prints p; p.step(0,1); p.add(at(0,0),way,R,.16,.11,.07);
+        check(std::fabs(p.height(at(0,0),R)+.07)<1e-6,"as deep as it was pressed",p.height(at(0,0),R)); check(p.height(at(.19,0),R)>.008,"a rim round it",p.height(at(.19,0),R)); check(p.height(at(.4,0),R)==0 && p.height(at(0,.3),R)==0,"level beside it",p.height(at(.4,0),R));
+        double jump=0, last=0; for (int i=-400;i<=400;++i) { const double h=p.height(at(i*.001,i*.0006),R); if (i>-400) jump=std::max(jump,std::fabs(h-last)); last=h; } check(jump<.004,"largest step in a millimetre",jump);
+        // A walk of thousands of steps over the borders of the cells: each is found again where it was made, as long as there is room.
+        int lost=0, kept=0; double off=0; for (int i=0;i<3000;++i) p.add(at(1+i%60*1.1,1+i/60*1.1),way,R,.3,.2,.1); for (int i=0;i<3000;++i) { const double h=p.height(at(1+i%60*1.1,1+i/60*1.1),R); lost+=h>-.0999; ++kept; off=std::max(off,std::fabs(h+.1)); } check(lost==0 && kept==3000,"prints lost out of 3000",lost);
+        check(std::fabs(p.height(at(0,0),R)+.07)<1e-6,"and the first is as it was",p.height(at(0,0),R));
+        for (int i=0;i<3000;++i) p.add(at(-1-i%60*1.1,1+i/60*1.1),way,R,.3,.2,.1); check(p.count()==Prints::kMost,"never more than there is room for",p.count()); check(p.height(at(0,0),R)==0,"the oldest is gone",p.height(at(0,0),R)); check(p.height(at(-1-2999%60*1.1,1+2999/60*1.1),R)<-.09,"the newest is there",0);
+    }
+    {   // ---- a body that nobody looks at walks by the times of its clip, one that is met has come from somewhere
+        const double R=6.371e6; const Vec up=gp::normalize({.2,.9,.1}), way=gp::normalize(gp::cross(up,{0,0,1})), side=gp::cross(up,way); const auto at=[&](double x, double y) { return gp::normalize(up+(way*x+side*y)*(1/R)); };
+        const std::vector<Prints::Foot> feet{{.2,.5,.08,.1,.0},{-.2,.5,.08,.1,.5},{.2,-.5,.08,.1,.75},{-.2,-.5,.08,.1,.25}}; const auto all=[](Vec) { return 1.; };
+        Prints p; p.step(0,1); p.walk(7,at(0,0),way,R,1,10,1.4,.05,false,feet,all); const int trail=p.count(); check(trail>30 && trail<60,"a trail behind who is met",trail); p.walk(7,at(0,0),way,R,1,10,1.4,.05,false,feet,all); check(p.count()==trail,"who stands leaves no more",p.count()-trail);
+        for (int i=1;i<=600;++i) { p.step(0,1+i/60.); p.walk(7,at(i*.014,0),way,R,1,10+i*.01,1.4,.05,false,feet,all); } check(std::abs(p.count()-trail-24)<=1,"four prints a cycle",p.count()-trail);
+        check(p.height(at(1.4*3+.5,.2),R)<-.045,"where the foot stands in the middle of its time",p.height(at(1.4*3+.5,.2),R));
+        const int before=p.count(); p.walk(7,at(300,0),way,R,1,11,1.4,0,false,feet,all); check(p.count()==before,"none on bare ground",p.count()-before);
+        p.step(1,20); check(p.count()==0,"another planet has none",p.count()); p.walk(7,at(0,0),way,R,1,10,1.4,.05,false,feet,[](Vec) { return 0.; }); check(p.count()==0,"nor does a trail lie where no snow is",p.count());
+    }
+    std::printf(bad ? "%d failed\n" : "all good\n",bad); return bad!=0;
+}

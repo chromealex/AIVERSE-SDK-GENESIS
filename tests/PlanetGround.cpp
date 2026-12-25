@@ -6,6 +6,7 @@
 #include "../examples/planet/Shoals.h"
 #include "../examples/planet/VentPlaces.h"
 #include <cstdio>
+#include <numbers>
 #include <string>
 
 using namespace genesis::planet;
@@ -557,6 +558,9 @@ void shoals() {
     check(top<-.1 && bed.sea()==0,"shoals: water everywhere, metres",top); check(low<-28 && low>-31.5,"shoals: the deepest hollow",low);
     check(knee>all*.4 && knee<all*.8,"shoals: share to the knee",double(knee)/all); check(deep>all*.1 && deep<all*.45,"shoals: share of hollows",double(deep)/all);
     std::printf("shoals: %.2f to the knee, %.2f deeper than 8 m, %.1f..%.2f m\n",double(knee)/all,double(deep)/all,low,top);
+    // From orbit the bed is wide and soft: along a meridian the shores of the hollows lie far apart, or the planet is covered in spots.
+    int shores=0; bool was=false; for (int m=0;m<12;++m) for (int i=0;i<=1800;++i) { const bool under=bed.height(direction(-90+i*.1,m*30),12000)<-8; if (i) shores+=under!=was; was=under; }
+    const double apart=12*std::numbers::pi*bed.radius()/1000/std::max(shores,1); check(apart>500,"shoals: km between the shores of hollows",apart);
     // The springs lie at the bottom of hollows; their mats are bright, the silt beyond them is not. Their mouths come with the tile they stand in.
     for (int i=0;i<int(std::size(kSprings));++i) {
         const Vec d=bed.at(i,0,0); check(bed.height(d,.05)<-29 && bed.height(d,.05)>-31,"springs: depth",bed.height(d,.05));

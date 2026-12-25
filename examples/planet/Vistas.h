@@ -20,6 +20,7 @@
 #include "Heat.h"
 #include "Lake.h"
 #include "Rivers.h"
+#include "Turbid.h"
 #include <map>
 #include <memory>
 #include <string>
@@ -135,7 +136,7 @@ public:
             paint(f,std::hypot(sx,sy),(q[1]+q[-1]+q[w]+q[-w]-4*q[0])/step,step,height[j*w+i],c);
             if (f.brink<-1e8 || f.of->frozen || f.own<.9) continue;
             // The line of the water runs between the points of the mesh, by how deep it is on one side and how high the land on the other.
-            const Form* at=&forms[std::size_t(b*w+a)]; const double deep=f.brink-f.bed; double most=0;
+            const Form* at=&forms[std::size_t(b*w+a)]; const double deep=f.brink-f.bed; double most=0; c.deep=float(c.lake>127 ? std::max(deep,.001) : std::min(deep,0.));
             if (at->brink>-1e8) for (const Form* o:{at+1,at-1,at+w,at-w}) if (o->of && o->brink>-1e8) most=std::max(most,std::fabs(o->brink-o->bed-(at->brink-at->bed)));
             if (most>0) { const double share=std::clamp(.5+deep/(2*most),0.,1.); c.lake=std::uint8_t(c.lake>127 ? std::max(128.,std::ceil(share*255)) : std::min(127.,share*255)); }
             if (c.lake>127) wade(f,tile.at(double(i-1)/n,double(j-1)/n),deep,step,c); else c.shoal=std::uint8_t(std::clamp(f.river.washed*f.own,0.,1.)*255);
@@ -252,6 +253,7 @@ private:
     }
     struct Form {
         double h=0, lift=0, own=0;                               // height; metres over the land that was; how much of the place is here, 0..1
+        double mouth=0;                                          // of a river that has just run into this lake
         double water=-std::numeric_limits<double>::infinity();   // the level of a lake or a river over this point
         double bare=0, strata=0, tone=0;                         // naked rock whatever the slope; how much its beds show; brightness
         double granite=0, moss=0;                                // rock of a trough of ice; green that hangs on it
@@ -674,7 +676,7 @@ private:
         const double shore=shoreAt(v,p,x,y,step), top=v.base+p.level;
         const double bank=top+(shore<0 ? std::max(shore*.10,-size*.12) : shore*.035+.4*ramp(0,6,shore));
         f.h=mix(bank,f.h,ramp(0,size*steep,shore));
-        if (shore<step*.5 && f.h<top+step*.05) { f.water=top; f.river={}; f.gravel=0; }
+        if (shore<step*.5 && f.h<top+step*.05) { f.water=top; f.mouth=f.river.inside*std::max(f.river.run,.3); f.river={}; f.gravel=0; }
         if (shore<step*4+3) f.brink=top;
         if (shore>0) { f.meadow=std::max(f.meadow,ramp(size*.9,size*.1,shore)*.9); f.wood=std::min(f.wood<0 ? 1. : f.wood,ramp(size*.03,size*.35,shore)); }
     }
@@ -698,11 +700,15 @@ private:
         if (f.h<level+step*2+3) f.brink=level;
     }
     /// What one sees where the water stands: the bed as deep as the light goes, the way it runs, where it breaks.
-    static void wade(const Form& f, Vec d, double deep, double step, Cover& c) {
-        const Vista& v=*f.of; const auto& r=f.river; c.shoal=std::uint8_t(std::clamp(254*std::exp(-std::max(deep,0.)/1.1),0.,254.)+1); if (r.run<=.02) return;
+    void wade(const Form& f, Vec d, double deep, double step, Cover& c) const {
+        const Vista& v=*f.of; const auto& r=f.river;
+        // Rock round a crater gives no mud, gravel little, a meadow much.
+        const double soft=std::clamp(v.kind==Vista::Caldera ? .10 : r.inside>0 ? .42-.25*r.sand-.10*f.gravel : .50,0.,1.);
+        c.murk=std::uint8_t(std::lround(255*Turbid::at({d*R_,deep,r.run,soft,f.mouth,seed_,step})));
+        c.shoal=std::uint8_t(std::clamp(254*std::exp(-std::max(deep,0.)/1.1),0.,254.)+1); if (r.run<=.02) return;
         const Vec to=v.ahead*r.rx+v.aside*r.ry, east=normalize(std::fabs(d.y)>.9999 ? Vec{0,0,1} : cross({0,1,0},d)), north=cross(d,east); const double k=127*std::clamp(r.run,.05,1.);
         c.flow[0]=std::uint8_t(std::lround(128+k*dot(to,east))); c.flow[1]=std::uint8_t(std::lround(128+k*dot(to,north)));
-        double froth=.45*r.riffle; if (step<.7) froth=std::max(froth,Rivers::wake(double(f.x),double(f.y),r.rx,r.ry,deep,v.seed)*r.run*1.2);
+        double froth=.45*r.riffle; if (step<.7) froth=std::max(froth,Rivers::wake(double(f.x),double(f.y),r.rx,r.ry,deep,v.seed)*std::max(r.run*1.2,.8*std::sqrt(r.run)));
         c.froth=std::uint8_t(std::clamp(froth,0.,1.)*255);
     }
     /// Beds of rock seen on a wall: a way from top to foot with cliffs and ledges between them. t: 0 at the foot, 1 on top.
@@ -967,6 +973,7 @@ private:
         if (d<size && s<0) h=std::max(h,deep+(water-deep+size*.34)*std::pow(1-d/size,1.15)*1.25*(1+.22*crag(x,y,size*.42,4,v.seed+56,step))-size*.10*ramp(size*.14,0,d));
         f.h=v.plain(x,y)*(1-ramp(edge*1.6,edge*.9,r))+v.base*ramp(edge*1.6,edge*.9,r)+h+(f.h-v.plain(x,y));
         if (v.wet && s<0 && f.h<v.base+water+step*.05) f.water=v.base+water;
+        if (v.wet && s<0 && f.h<v.base+water+step*4+3) f.brink=v.base+water;
         const double wall=s<0 ? 1 : ramp(120,0,s); f.tint=s<0 ? 1 : ramp(.03,.30,h/v.tall+.12*wave(x,y,1100,v.seed+57)); f.bare=wall*.6; f.strata=.35*wall; f.wood=s>0 ? .95*ramp(.35,.62,.55+.4*wave(x,y,600,v.seed+68)) : .5; f.meadow=.6; if (s<0 && d<size) f.wood=.8;
     }
 

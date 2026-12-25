@@ -12,9 +12,12 @@
 // VISTA="LAT LON X Y TX TY" stands X metres ahead and Y to the left of the middle of the place that lies there and looks to the other two, LAT, LON and HEADING are not read.
 // STATION=LAT,LON,TURN: the station on snow of Camp.h; CAMP: so too, the camp of settlers.
 // HEIGHTS=FOLDER: the Earth on its measured heights, as the page has them; the tiles come from the open archive by curl and stay in that folder. No towns, no roads, no line of the sea.
+// HERD=BODY.glb[.gz],SPEED,AHEAD,ASIDE,WAY,METRES[,COUNT[,SIZE]]: a body of the scene that has walked METRES to a place AHEAD and ASIDE of the eye, WAY degrees to the right of the look; more of them stand
+// beside it. With YEAR it leaves prints where snow lies (Prints.h); UNTROD=1: none. METRES=0: it was only just met.
 // PITCH: degrees above the horizon.
 #include "Stones.h"
 #include "Moss.h"
+#include "Herd.h"
 #include "Camp.h"
 #include "Macro.h"
 #include "MacroLens.h"
@@ -260,7 +263,7 @@ int aiverseMain(int argc, char** argv) {
     stones.instant(true); stones.stand(0,true); stones.light(0,v.air);
     // FLAT=1: the stones of the pictures of the ground stay pictures.
     if (!std::getenv("FLAT")) { const auto raw=file("examples/world/materials/lying.bin"); if (!stones.lying(bytes(raw),raw.size())) { std::fprintf(stderr,"lying.bin\n"); return 1; } stones.pictures=[&](int i) { return macro.lying(i); }; stones.lean=!std::getenv("FULL"); }
-    for (int i=0;i<30;++i) {
+    for (int i=0;i<(std::getenv("BARE") ? 0 : 30);++i) {
         f.seconds=200+i*20; stones.prepare(*dev,f);
         std::vector<gw::Want> w; stones.wants(w); if (w.empty()) break;
         for (const auto& q : w) { fetch.bring({pl::Tile{q.tile.face,q.tile.level,q.tile.x,q.tile.y}},1); const double t=clock(); const int n=world_grow(stones.name(),at,q.tile.face,q.tile.level,q.tile.x,q.tile.y); scree+=clock()-t; ++beds; lain+=(n-24)/int(sizeof(pl::Stone)); stones.give(*dev,0,q.tile,world_grown(),std::size_t(n)); }
@@ -308,19 +311,33 @@ int aiverseMain(int argc, char** argv) {
       const float s=float(reach/f.unit); renderer.setShadowBounds(mid-render::float3{s,s*.35f,s},mid+render::float3{s,s*.35f,s}); }
     gfx::TextureDesc t; t.width=f.width; t.height=f.height; t.renderTarget=true; t.format=gfx::PixelFormat::RGBA8; const auto shot=dev->createTexture(t);
     gw::MacroLens glass; const bool lensed=std::getenv("LENS")!=nullptr; if (lensed) { while (!glass.on() && !dev->lastError()[0] && glass.error().empty()) glass.step(*dev,alt,1,!std::getenv("FULL")); for (int i=0;i<20;++i) glass.step(*dev,alt,1,false); }
+    gw::Herd herd({gw::CloudAir::kTextures,[](int n) { return gw::airGlsl(n); },[&](gfx::Device& d, int n) { v.air.bind(d,n); }},[&] { renderer.bindCustomSunFrame(); },gw::kShadowGlsl,[&](int, Vec d, double& h) { return ground.height(0,d,R,h); }); gw::Prints prints(!std::getenv("FULL")); const bool walks=std::getenv("HERD")!=nullptr;
+    if (walks) {
+        const std::string what=std::getenv("HERD"); std::vector<std::string> part{""}; for (char c:what) if (c==',') part.emplace_back(); else part.back()+=c; part.resize(8); const auto num=[&](int i, double other) { return part[std::size_t(i)].empty() ? other : std::atof(part[std::size_t(i)].c_str()); };
+        const bool zipped=part[0].ends_with(".gz"); const std::string path=zipped ? part[0].substr(0,part[0].size()-3) : part[0], base=path.substr(0,path.rfind('.')), name=base.substr(base.rfind('/')+1);
+        const auto unzip=[](const std::string& in) { std::string out(1<<26,'\0'); z_stream z{}; inflateInit2(&z,31); z.next_in=reinterpret_cast<Bytef*>(const_cast<char*>(in.data())); z.avail_in=uInt(in.size()); z.next_out=reinterpret_cast<Bytef*>(out.data()); z.avail_out=uInt(out.size()); ::inflate(&z,Z_FINISH); out.resize(z.total_out); inflateEnd(&z); return out; };
+        if (!herd.init(*dev) || !prints.init(*dev)) { std::fprintf(stderr,"%s\n",herd.error().c_str()); return 1; } const double speed=num(1,1), way=heading+num(4,90)*rad, gone=num(5,20), size=num(7,1); const int count=int(num(6,1)), k=herd.kind(*dev,name,zipped ? unzip(file(part[0])) : file(path),speed); if (k<0) { std::fprintf(stderr,"%s\n",herd.error().c_str()); return 1; }
+        const char* end[]={".webp",".n.webp",".m.webp"}; for (int i=0;i<3;++i) { int w=0, h=0; const auto data=file(base+end[i]); if (auto* p=WebPDecodeRGBA(bytes(data),data.size(),&w,&h)) { herd.picture(*dev,k,i,w,h,p); WebPFree(p); } }
+        const auto lies=[&](Vec d) { double h=0; ground.height(0,d,R,h); return std::max(inYear && !onMars ? season.here(d,h).snow : 0.,ground.white(0,d)); }; if (!std::getenv("UNTROD")) { ground.prints=herd.prints=&prints; herd.snow=lies; }
+        herd.floor=[&](const gw::Frame& g) { return [q=gw::Ground::Floor{&v,g.eye,g.unit,1},R](Vec d, double& h, Vec* n) { return q.height(d,R,h,n); }; }; herd.settling(true); const double last=f.seconds; const Vec along=north*std::cos(way)+east*std::sin(way), ahead=north*std::cos(heading)+east*std::sin(heading), aside=east*std::cos(heading)-north*std::sin(heading);
+        const int steps=std::max(30,int(gone/(speed*size)*60)); for (int i=0;i<=steps;++i) { f.seconds=last-(steps-i)/60.; const double left=gone*(1-double(i)/steps); std::vector<gw::Beast> all;
+            for (int n=0;n<count;++n) { gw::Beast b; b.id=std::uint32_t(n+1); b.kind=k; b.size=float(size*(1-.07*n)); b.dir=pl::normalize(up*R+ahead*(num(2,6)+n*2.7*size)+aside*(num(3,0)+(n%2 ? 1.9 : 0)*size)-along*left); b.heading=way; b.phase=100+n*.37-left/(herd.stride(k)*b.size); b.was=b.act=gone>0 ? gw::Deed::Walk : gw::Deed::Stand; all.push_back(b); }
+            herd.show(0,all); f.dt=1/60.f; herd.prepare(*dev,f); herd.tend(*dev,1/600.); }
+        std::printf("%d bodies, %d prints, snow %.2f under the eye\n",herd.drawn(),prints.count(),lies(up));
+    }
     // Shaders of the ground are built when a tile first asks for them: drawn again until all are there.
     double spent=1e9; int last=0; for (int round=0;;++round) {
     const double began=clock();
     renderer.beginScene(f.camera,f.width,f.height); const auto across=turn.rotate({1,0,0}), aloft=turn.rotate({0,1,0}), behind=turn.rotate({0,0,1});
-    renderer.drawCustomShadow([&](gfx::Device& d) { ground.cast(d,v,renderer.lightViewProj(),reach*3); f.sunClip=renderer.lightViewProj(); stones.shadow(d,f); if (camp) camp->shadow(d,f); });
+    renderer.drawCustomShadow([&](gfx::Device& d) { ground.cast(d,v,renderer.lightViewProj(),reach*3); f.sunClip=renderer.lightViewProj(); stones.shadow(d,f); if (walks) { f.column.moving=true; herd.shadow(d,f); f.column.moving=false; } if (camp) camp->shadow(d,f); });
     stones.submit(renderer,f);
-    renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,macro.far(v.frame.body,pixel,!std::getenv("FULL")),nullptr); if (!std::getenv("BARE")) stones.opaque(d,f); moss.opaque(d,f); if (camp) camp->opaque(d,f); if (floes) floes->opaque(d,f); if (pack) pack->opaque(d,f); if (v.air.airy) heaven.space(d,f,v.air,across,aloft,behind,1.f); });
+    renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,macro.far(v.frame.body,pixel,!std::getenv("FULL")),nullptr); if (!std::getenv("BARE")) stones.opaque(d,f); if (walks) herd.opaque(d,f); moss.opaque(d,f); if (camp) camp->opaque(d,f); if (floes) floes->opaque(d,f); if (pack) pack->opaque(d,f); if (v.air.airy) heaven.space(d,f,v.air,across,aloft,behind,1.f); });
     if (v.air.airy) renderer.drawCustom([&](gfx::Device& d) { heaven.air(d,f,v.air,across,aloft,behind,d.info().clipDepthZeroToOne); });
     if (sea) renderer.drawCustom([&](gfx::Device& d) { sea->blend(d,f); pack->blend(d,f); });
     if (lensed) renderer.consumeResolvedSceneDepth([&](gfx::Device&, gfx::TextureHandle depth, const render::mat4&, render::float3) { glass.depth(depth); });
     gfx::PassDesc pass; pass.colorTarget=lensed ? glass.target(*dev,f.width,f.height) : shot; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=v.air.airy ? .35f : 0;
     renderer.render(pass,&prisma); renderer.resolvePrisma(); dev->endPass();
-    if (lensed) { glass.gather(*dev,lens); gfx::PassDesc over; over.clearColorEnabled=false; over.colorTarget=shot; dev->beginPass(over); glass.lay(*dev,false); dev->endPass(); }
+    if (lensed) { glass.gather(*dev,lens,std::sin(pitch),alt); gfx::PassDesc over; over.clearColorEnabled=false; over.colorTarget=shot; dev->beginPass(over); glass.lay(*dev,false); dev->endPass(); }
     bool built=false; do built|=ground.warm(*dev,!std::getenv("FULL")); while (ground.warming());
     if (ground.failed()) { std::fprintf(stderr,"close ground: %s\n",std::string(dev->lastError()).c_str()); return 1; }
     if (last) spent=std::min(spent,clock()-began); if (last>4 || round>20) break; if (!built) ++last;      // and five times more, for the time of a frame when all is built

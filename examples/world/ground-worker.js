@@ -4,7 +4,7 @@ importScripts('ground.js' + self.location.search);      // the mark of the build
 let ground = null; const bodies = {}, deeps = {}, colds = {};      // deeps: depths that came before the maps they belong to
 // The page compiles the module once for all workers and sends it; null: this one fetches its own.
 let boot; const ready = new Promise(ok => { boot = ok; }).then(wasm => GenesisGround(wasm ? { instantiateWasm: (info, done) => { WebAssembly.instantiate(wasm, info).then(i => done(i, wasm)); return {}; } } : { locateFile: (f, at) => at + f + self.location.search })).then(m => { ground = m; });
-const lighter = new Set(); let halt = false, light = 0;      // light: zooms of the heights up to this one come packed; lighter: bodies that stand on the maps of the first picture
+const lighter = new Set(); let halt = false, light = 0, prints = 0;      // light: zooms of the heights up to this one come packed; lighter: bodies that stand on the maps of the first picture
 async function pixels(blob, most = Infinity) {
   const image = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), k = Math.min(1, most / image.width), c = new OffscreenCanvas(image.width * k, image.height * k), g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(image, 0, 0, c.width, c.height); const out = g.getImageData(0, 0, c.width, c.height); image.close(); c.width = c.height = 1; return out;      // a worker collects its litter late
@@ -100,9 +100,12 @@ function bring(body, name, task) {
   loading.set(key, t); users.set(key, own); return t;
 }
 const drafting = (m, call) => { if (!m.draft) return call(); ground._world_draft(bodies[m.body], 1); try { return call(); } finally { ground._world_draft(bodies[m.body], 0); } };
+/// A list every worker goes by is asked for until it is here: the one worker that did without the lakes, or without any heights, made other ground than the
+/// rest for as long as the page stood open, and its tiles lay among theirs as plates. What the server does not have (404), it has for none of them.
+const blind = new Set(), sure = async url => { for (let i = 0; ; i++) try { return await load(url); } catch (x) { if (i > 5 || / 4(?!08|29)\d\d$/.test(x && x.message)) throw x; await new Promise(ok => setTimeout(ok, 300 << i)); } };
 /// Everything the tile needs is at hand (true), or the net is silent and the map alone has to do (false). What a server says it does not have is no loss.
 async function at(body, face, level, x, y, task) {      // task.draft: few wide pieces of the heights will do
-  if (!measured[body]) return true;
+  if (!measured[body]) return !blind.has(body);      // blind: it should have them
   const lacks = () => drafting(task, () => ground.UTF8ToString(ground._world_lacks(bodies[body], face, level, x, y, task.grow ? 1 : 0))).split('\n').filter(n => n && !gone.has(body + ' ' + n));
   for (let i = 0; i < 6; i++) {      // the pictures of plots are the site's own: they come though the archives are silent
     const still = performance.now() <= quiet, all = lacks(), list = still ? all.filter(n => n.startsWith('plot/')) : all; if (!list.length) return !all.length;
@@ -265,7 +268,13 @@ onmessage = async e => {
   if (e.data.came) { const f = asked.get(e.data.came); if (f) f(e.data); return; }
   if (e.data.spare) { if (spare.length < 4) spare.push(e.data.spare); return; }
   if (e.data.drop) return drop(e.data.drop); if (e.data.keep) { for (const m of line) if (m.key === e.data.keep) m.rank = e.data.rank; return; }
-  await ready; const m = e.data, g = ground;
+  const m = e.data;
+  // The files of a body are taken apart by the browser alone: that goes on while ground.wasm is still on its way.
+  if (m.pack !== undefined) {
+    try { const pictures = []; for (const [i, b] of m.pictures.entries()) pictures.push(b ? await strips(b, m.most, i === 2) : null); postMessage({ packed: m.pack, relief: m.zipped ? await new Response(m.relief.stream().pipeThrough(new DecompressionStream('deflate'))).blob() : m.relief, pictures }); }
+    catch (x) { postMessage({ packed: m.pack, why: String(x) }); } return;
+  }
+  await ready; const g = ground;
   if (m.press) {
     packed.at = m.press; try { const raw = await inflate((await load(m.press + 'index.bin'))[0]), top = held([raw], p => g._relief_open(p, raw.length, m.stay)); if (top < 0) throw new Error('relief: the index does not open'); postMessage({ top }); setTimeout(early, 1500); }
     catch (x) { postMessage({ top: -1, why: String(x) }); } return;
@@ -285,6 +294,8 @@ onmessage = async e => {
     const o = held([text], p => g._world_creature(p, text.length, m.kind, m.size)); if (!o) { postMessage({ job: m.job, why: 'no such animal' }); return; }
     const [glb, ...pictures] = [0, 1, 2, 3].map(k => { const at = g._world_creature_part(o, k); return g.HEAPU8.slice(at, at + g._world_creature_size(o, k)); }); g._world_creature_drop(o); postMessage({ job: m.job, glb, pictures, size: m.size }, [glb, ...pictures].map(a => a.buffer)); return;
   }
+  // The history of the people of a planet (NationLand.h) by its numbers, a text of JSON. In a worker of its own, which may be stopped at any moment.
+  if (m.nation) { const n = new TextEncoder().encode(m.nation); postMessage({ told: held([n], p => g.UTF8ToString(g._world_nation(p, n.length, m.moons || 0))) }); return; }
   // A plant by the same numbers (Grown.h): its model and four pictures, colour and relief of the leaves and of the rind.
   if (m.plant) {
     const text = new TextEncoder().encode(m.plant), o = held([text], p => g._world_plant(p, text.length, m.kind, m.size, m.variants)); if (!o) { postMessage({ job: m.job, why: 'no such plant' }); return; }
@@ -297,10 +308,6 @@ onmessage = async e => {
     const o = held([text], p => g._world_dweller(p, text.length, m.kind, m.lean ? 1 : 0)); if (!o) { postMessage({ job: m.job, why: 'no such animal' }); return; }
     const parts = [0, 1, 2].map(k => { const at = g._world_dweller_part(o, k); return g.HEAPU8.slice(at, at + g._world_dweller_size(o, k)); }), [width, height] = [3, 4].map(k => g._world_dweller_size(o, k)); g._world_dweller_drop(o); postMessage({ job: m.job, parts, width, height }, parts.map(a => a.buffer)); return;
   }
-  if (m.pack !== undefined) {
-    try { const pictures = []; for (const [i, b] of m.pictures.entries()) pictures.push(b ? await strips(b, m.most, i === 2) : null); postMessage({ packed: m.pack, relief: m.zipped ? await new Response(m.relief.stream().pipeThrough(new DecompressionStream('deflate'))).blob() : m.relief, pictures }); }
-    catch (x) { postMessage({ packed: m.pack, why: String(x) }); } return;
-  }
   const deepen = (body, d) => held([new Uint8Array(d.buffer, d.byteOffset, d.byteLength)], p => g._world_deeps(bodies[body], p, d.length / 4));
   if (m.sink !== undefined) { if (bodies[m.sink] !== undefined) deepen(m.sink, m.deeps); else deeps[m.sink] = m.deeps; return; }
   const freeze = (body, ice, wide) => held([ice], p => g._world_frozen(bodies[body], p, ice.length, wide));
@@ -311,21 +318,21 @@ onmessage = async e => {
     try {
       if (m.cities) CITIES = m.cities;
       // Lists of heights and of towns: asked for now, they are here by the time the maps lie in place.
-      const lists = m.heights ? Promise.all(['heights.json', 'dry.bin', 'geoid.bin', 'lakes.bin'].map(n => load(m.heights + n).then(r => r[0], x => { if (n !== 'lakes.bin') throw x; return null; })).concat(load(new URL('silt/earth.bin', self.location).href).then(r => r[0], () => null))) : null, towns = lists && sites(); if (lists) { lists.catch(() => {}); towns.catch(() => {}); }
-      const peaks = m.lola ? load(m.lola + 'heights.json') : null; if (peaks) peaks.catch(() => {});
+      const lists = m.heights ? Promise.all(['heights.json', 'dry.bin', 'geoid.bin', 'lakes.bin'].map(n => sure(m.heights + n).then(r => r[0], x => { if (n !== 'lakes.bin' || !/ 4\d\d$/.test(x.message)) throw x; return null; })).concat(sure(new URL('silt/earth.bin', self.location).href).then(r => r[0], () => null))) : null, towns = lists && sites(); if (lists) { lists.catch(() => {}); towns.catch(() => {}); }
+      const peaks = m.lola ? sure(m.lola + 'heights.json') : null; if (lists || peaks) blind.add(m.open); else blind.delete(m.open); if (peaks) peaks.catch(() => {});
       const size = m.pictures.flatMap(p => p ? [p.width, p.height] : [0, 0]), maps = g._world_maps(m.relief.size, ...size); let n;
       try { for (const [i, p] of [m.relief, ...m.pictures.map(p => p && p.blob), m.pictures[2] && m.pictures[2].hue].entries()) if (p) await pour(p, g._world_maps_at(maps, i)); } catch (x) { g._world_maps_drop(maps); throw x; }
       const text = new TextEncoder().encode(m.json); if (m.rock) n = held([text], t => g._world_open_rock(t, text.length, maps)); else { const w = JSON.parse(m.json).width; n = held([text], t => g._world_open(t, text.length, w, w / 2, maps)); }
       if (n < 0) throw new Error('the files do not open'); bodies[m.open] = n; if (m.rough) lighter.add(m.open); else lighter.delete(m.open); if (m.rock) { postMessage({ opened: m.open }); return; }
-      if (m.lola) try { const [j] = await peaks; if (held([j], p => g._world_moon(bodies[m.open], p, j.length))) measured[m.open] = m.lola; } catch (x) { console.warn('heights: ' + x.message); }
+      if (m.lola) try { const [j] = await peaks; if (held([j], p => g._world_moon(bodies[m.open], p, j.length))) measured[m.open] = m.lola, blind.delete(m.open); } catch (x) { if (/ 4\d\d$/.test(x.message)) blind.delete(m.open); console.warn('heights: ' + x.message); }
       if (m.heights) try {
         const [j, d, geo, wet, silt] = await lists, n = new DataView(d.buffer).getUint32(0, true), blocks = await inflate(d.subarray(4 + n * 2)), round = await inflate(geo);
         if (held([j, d.subarray(4, 4 + n * 2), blocks, round], (a, b, c, q) => g._world_heights(bodies[m.open], a, j.length, b, n * 2, c, blocks.length, q, round.length))) {
           if (wet) { const k = new DataView(wet.buffer, wet.byteOffset).getUint32(0, true), ponds = await inflate(wet.subarray(4 + k * 2)); if (!held([wet.subarray(4, 4 + k * 2), ponds], (a, b) => g._world_lakes(bodies[m.open], a, k * 2, b, ponds.length))) console.warn('lakes do not open'); }
           if (silt) { const b = await inflate(silt); if (!held([b], p => g._world_murk(bodies[m.open], p, b.length))) console.warn('silt does not open'); }
-          measured[m.open] = m.heights; g._world_packed(bodies[m.open], light); await towns.then(() => g._world_built(bodies[m.open], 0, 0, 0, 0), () => {});
+          measured[m.open] = m.heights; blind.delete(m.open); g._world_packed(bodies[m.open], light); await towns.catch(() => sites()).then(() => g._world_built(bodies[m.open], 0, 0, 0, 0), () => {});
         }
-      } catch (x) { console.warn('heights: ' + x.message); }
+      } catch (x) { if (/ 4\d\d$/.test(x.message)) blind.delete(m.open); console.warn('heights: ' + x.message); }
       const d = m.deeps || deeps[m.open]; delete deeps[m.open]; if (d) deepen(m.open, d);
       const cold = colds[m.open] || m.cold; delete colds[m.open]; if (cold) freeze(m.open, cold.ice, cold.wide);
       if (m.tracks) try { const [b] = await load(m.tracks); held([b], p => g._world_tracks(bodies[m.open], p, b.length)); } catch (x) { console.warn('tracks: ' + x.message); }
@@ -335,12 +342,20 @@ onmessage = async e => {
     return;
   }
   if (m.close !== undefined) { for (const w of [...line, ...doing]) if (w.body === m.close) drop(w.key); if (bodies[m.close] !== undefined) g._world_close(bodies[m.close]); delete bodies[m.close]; delete measured[m.close]; return; }
+  // Who finds a place on the maps of a planet (Census.h): a few parts at a time, tiles go first.
+  if (m.census !== undefined) {
+    let text = ''; try {
+      const enc = new TextEncoder(), c = held([enc.encode(m.table + '\0'), enc.encode(m.sea + '\0')], (t, w) => g._world_census(t, w)), n = g._world_census_parts(); let i = 0;
+      for (; i < n && bodies[m.census] !== undefined; i++) { g._world_census_part(c, bodies[m.census], i); if (i % 4 === 3) await breathe(); }
+      text = g.UTF8ToString(g._world_census_end(c, i === n && bodies[m.census] !== undefined ? bodies[m.census] : -1)); } catch (x) { console.warn('census: ' + x.message); }
+    postMessage({ census: m.census, text }); return; }
   // The finest places of an invented planet (planet/Vistas.h), and where to stand.
-  if (m.shoal !== undefined) { let place = ''; try { if (bodies[m.shoal] !== undefined) place = g.UTF8ToString(g._world_shoal(bodies[m.shoal], m.lat, m.lon)); } catch (x) { console.warn('shoal: ' + x.message); } postMessage({ shoal: m.shoal, place }); return; }
+  if (m.shoal !== undefined) { let place = ''; try { if (bodies[m.shoal] !== undefined) place = g.UTF8ToString(g[m.deep ? '_world_deep' : '_world_shoal'](bodies[m.shoal], m.lat, m.lon)); } catch (x) { console.warn('shoal: ' + x.message); } postMessage({ shoal: m.shoal, place }); return; }
+  if (m.marsh !== undefined) { let place = ''; try { if (bodies[m.marsh] !== undefined) place = g.UTF8ToString(g._world_marsh(bodies[m.marsh], m.lat, m.lon)); } catch (x) { console.warn('marsh: ' + x.message); } postMessage({ marsh: m.marsh, place }); return; }
   if (m.vistas !== undefined) { let list = []; try { if (bodies[m.vistas] !== undefined) list = JSON.parse(g.UTF8ToString(g._world_vistas(bodies[m.vistas], m.count))); } catch (x) { console.warn('vistas: ' + x.message); } postMessage({ vistas: m.vistas, list }); return; }
   if (m.verdure !== undefined) { if (bodies[m.verdure] !== undefined) g._world_verdure(bodies[m.verdure], m.years); postMessage({ verdant: m.verdure }); return; }
   if (m.tread !== undefined) { if (bodies[m.tread] !== undefined) g._world_tread(bodies[m.tread], m.lat, m.lon, m.begins); return; }
-  if (m.paw !== undefined) { if (bodies[m.paw] !== undefined) g._world_paw(bodies[m.paw], m.lat, m.lon, m.heading, m.hind, m.side, m.size); return; }
+  if (m.paw !== undefined) { prints = m.count; if (bodies[m.paw] !== undefined) g._world_paw(bodies[m.paw], m.lat, m.lon, m.heading, m.hind, m.side, m.size); return; }
   if (m.light !== undefined) { light = m.light; for (const b in measured) if (bodies[b] !== undefined) g._world_packed(bodies[b], light); return; }
   if (m.draft && bodies[m.body] !== undefined && !g._world_drafty(bodies[m.body], m.level)) m.draft = 0;
   line.push(m); next();
@@ -366,5 +381,5 @@ async function work(m) {
   // Beside tiles with measured heights one from the map alone stands metres higher or lower: a mosaic of land and water. The coarser one stays instead.
   if (!whole && m.hold) { postMessage({ ...m, later: true, heap: g.HEAPU8.length }); return; }
   const t = performance.now(), p = drafting(m, () => g._world_sheet(bodies[m.body], m.face, m.level, m.x, m.y)), s = sheet(p, g._world_sheet_size());
-  postMessage({ ...m, whole, rough: lighter.has(m.body), sheet: s.buffer, ms: performance.now() - t, heap: g.HEAPU8.length }, [s.buffer]);
+  postMessage({ ...m, prints, whole, rough: lighter.has(m.body), sheet: s.buffer, ms: performance.now() - t, heap: g.HEAPU8.length }, [s.buffer]);
 };

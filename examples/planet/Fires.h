@@ -45,10 +45,12 @@ inline constexpr EarthFire kEarthFires[]{
 
 /// What lies on the ground round a volcano, looked at from above: kSide x kSide points of four bytes, rows from south to north.
 ///   r  over 127: lava lies here   g  how far it has run, 255: `runs`   b  how much still runs here   a  light of what is hot near by
-/// Under them as many again: r, g  which way it runs, east and north, 128: nowhere.
+/// Under them as many again: r, g  which way it runs, east and north, 128: nowhere   b  height of the ground or of the sea over it, `low` + `rise` for each of 255
+///   a  lava that runs into the sea here
 struct FireMap {
     static constexpr int kSide=320; static constexpr std::size_t kBytes=kSide*kSide*8;
     float x=0, y=0, half=0, top=0;          // its middle, half its side; the highest ground of the crater's rim over the radius
+    float low=0, rise=0, sea=-1e9f, spare=0;      // metres over the radius: the lowest ground of the map, a step of its heights, the sea
 };
 namespace fires {
 inline constexpr int kLevel=30, kList=6, kMap=7, kNear=8, kPart=5, kMost=48; inline constexpr double kReach=1.2e5;
@@ -100,9 +102,13 @@ inline void pour(const Surface& ground, Fire f, std::vector<std::uint8_t>& out) 
     const auto blur=[&](std::vector<float>& v, int r, int times) { std::vector<float> o(N); for (int t=0;t<times;++t) for (int pass=0;pass<2;++pass) { const int step=pass ? S : 1; for (int b=0;b<S;++b) { const int from=pass ? b : b*S; float sum=0; const auto get=[&](int i) { return v[std::size_t(from+std::clamp(i,0,S-1)*step)]; }; for (int i=-r;i<=r;++i) sum+=get(i); for (int i=0;i<S;++i) { o[std::size_t(from+i*step)]=sum/float(2*r+1); sum+=get(i+r+1)-get(i-r); } } v.swap(o); } };
     const auto byte=[](float v) { return std::uint8_t(std::clamp(v,0.f,1.f)*255+.5f); };
     blur(lies,1,3); blur(core,1,1); blur(far,3,2); blur(weight,3,2); for (int k=0;k<N;++k) { const auto i=std::size_t(k); const float g=weight[i]>2e-3f ? far[i]/weight[i] : 1; far[i]=g; lies[i]*=1.9f; core[i]=std::min(1.f,core[i]*2.3f); hot[i]=lies[i]>.3f ? core[i]*core[i]*std::exp(-2.2f*g) : 0; } blur(hot,2,2); blur(wx,3,2); blur(wy,3,2);
+    // The heights the fumes start from, and where lava and sea meet: ground of the lava within some metres of the level of the sea.
+    std::vector<float> meets(N,0.f); m.sea=float(std::max(ground.sea(),-1e9)); if (f.runs>0) {
+        float low=1e30f, high=-1e30f; for (int k=0;k<N;++k) { const auto i=std::size_t(k); if (lies[i]>.5f) meets[i]=std::max(0.f,1-std::fabs(h[i]-m.sea)/6); h[i]=std::max(h[i],m.sea); low=std::min(low,h[i]); high=std::max(high,h[i]); }
+        m.low=low; m.rise=std::max(high-low,1.f)/255; blur(meets,2,2); }
     out.resize(sizeof(Fire)+sizeof(FireMap)+FireMap::kBytes); std::memcpy(out.data(),&f,sizeof f); std::memcpy(out.data()+sizeof f,&m,sizeof m); std::uint8_t* p=out.data()+sizeof f+sizeof m;
     for (int k=0;k<N;++k,p+=4) { const auto i=std::size_t(k); p[0]=byte(lies[i]); p[1]=byte(far[i]); p[2]=byte(core[i]); p[3]=byte(std::sqrt(hot[i])); }
-    for (int k=0;k<N;++k,p+=4) { const auto i=std::size_t(k); const float l=std::max(std::hypot(wx[i],wy[i]),1e-3f); p[0]=byte(.5f+.5f*wx[i]/l); p[1]=byte(.5f+.5f*wy[i]/l); p[2]=p[3]=0; }
+    for (int k=0;k<N;++k,p+=4) { const auto i=std::size_t(k); const float l=std::max(std::hypot(wx[i],wy[i]),1e-3f); p[0]=byte(.5f+.5f*wx[i]/l); p[1]=byte(.5f+.5f*wy[i]/l); p[2]=f.runs>0 ? byte((h[i]-m.low)/(m.rise*255)) : 0; p[3]=byte(meets[i]*3); }
 }
 /// One of an invented planet as the layer takes it.
 /// ashy: of a planet with rivers of melt: twice the smoke and nearly all of it ash, so it charges itself and lightning plays in it (Eruptions.h).

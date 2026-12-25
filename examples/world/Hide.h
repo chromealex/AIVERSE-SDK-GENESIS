@@ -11,8 +11,9 @@
 namespace genesis::world {
 
 struct Hide {
-    enum Kind { none=0, fur=1, skin=2, scales=3, feathers=4, shell=5, fish=6 };       // scales: side by side, as on a lizard; fish: in rows, one over the other, hideFish()
-    int kind=none; float size=0, much=1; // metres: width of a hair; a polygon of leather, a scale, a pit of a shell; length of a feather
+    enum Kind { none=0, fur=1, skin=2, scales=3, feathers=4, shell=5, fish=6, leaf=7 };       // scales: side by side, as on a lizard; fish: in rows, one over the other, hideFish()
+    int kind=none; float size=0, much=1; // metres: width of a hair; a polygon of leather, a scale, a pit of a shell; length of a feather; a mesh of the widest veins of a leaf
+    float smooth=.45f;  // what is smoother than this roughness has no hide: tusks, claws, eyes. The skin of many an invented body shines as a whole, and so does a leaf
 
     static Hide hair(float lock) { return {fur,std::clamp(lock*.028f,.00010f,.00022f)}; }
 
@@ -21,7 +22,7 @@ struct Hide {
         struct One { const char* name; Hide hide; };
         static constexpr One known[]{
             {"clinker",{none,.001f}}, {"tapir",{fur,.00014f}}, {"elephant",{skin,.0075f}}, {"ostrich",{feathers,.034f}}, {"macaw",{feathers,.021f}}, {"kite",{feathers,.022f}}, {"vulture",{feathers,.030f}},
-            {"quartz",{shell,.0030f}}, {"nox.dish",{shell,.0030f}}, {"grava",{shell,.0040f}}, {"vihor",{skin,.0040f}}, {"lethe",{skin,.0060f}}, {"aera",{skin,.0040f}}, {"pandora",{skin,.0050f}},
+            {"quartz",{shell,.0030f}}, {"nox.dish",{leaf,.0420f,1,.25f}}, {"grava",{shell,.0040f,1,.30f}}, {"vihor.salt",{skin,.0040f}}, {"vihor",{skin,.0040f,1,.30f}}, {"lethe",{skin,.0060f,1,.25f}}, {"aera",{skin,.0040f,1,.25f}}, {"pandora",{skin,.0050f,1,.30f}},
             {"coelophysis",{scales,.0040f}}, {"lystrosaurus",{skin,.0040f}}, {"dimetrodon",{scales,.0090f}}, {"plateosaurus",{scales,.0110f}}, {"iguanodon",{scales,.0120f}}, {"edmontosaurus",{scales,.0110f}}, {"tyrannosaurus",{scales,.0130f}}, {"allosaurus",{scales,.0110f}},
             {"triceratops",{scales,.0190f}}, {"stegosaurus",{scales,.0140f}}, {"ankylosaurus",{scales,.0170f}}, {"diplodocus",{scales,.0170f}}, {"brachiosaurus",{scales,.0200f}} };
         for (const auto& k:known) if (const std::string n=k.name;name.rfind(n,0)==0) return k.hide;
@@ -40,13 +41,13 @@ struct Hide {
             {"ventcrab",{shell,.0024f,.7f}}, {"ventshrimp",{shell,.0014f,.5f}}, {"ventbarnacle",{shell,.0018f,.6f}}, {"ventmussel",{shell,.0022f,.4f}} };
         for (const auto& k:known) if (file==k.name) return k.hide;
         const bool made=file.rfind("sea:",0)==0 || file.rfind("plan_",0)==0; if (move==1) return {fish,std::clamp(length*.016f,.0012f,.0160f),made ? .8f : .7f}; if (!made) return {};
-        if (move==2 || move==3) return {skin,std::clamp(length*.004f,.0020f,.0160f),.5f}; if (move==5) return {scales,std::clamp(length*.012f,.0030f,.0160f),.6f};
-        if (move==7 || move==9) return {skin,std::clamp(length*.006f,.0015f,.0070f),.5f}; if (move==8) return {shell,std::clamp(length*.010f,.0014f,.0050f),.8f}; return {};
+        if (move==2 || move==3) return {skin,std::clamp(length*.004f,.0020f,.0160f),.5f}; if (move==5 || move==10 || move==15) return {scales,std::clamp(length*.012f,.0030f,.0160f),.6f};
+        if (move==7 || move==9 || move==11 || move==12) return {skin,std::clamp(length*.006f,.0015f,.0070f),.5f}; if (move==8 || move==13) return {shell,std::clamp(length*.010f,.0014f,.0050f),.8f}; return {};
     }
     /// What a made body says of itself (src/CreatureFile.h): a material called "hide COVER SIZE".
     static Hide in(const std::string& material) {
         if (material.rfind("hide ",0)!=0) return {}; const auto cut=material.find(' ',5); if (cut==std::string::npos) return {}; const std::string w=material.substr(5,cut-5); Hide h; h.size=std::strtof(material.c_str()+cut,nullptr);
-        h.kind=w=="fur" ? fur : w=="skin" ? skin : w=="scales" ? scales : w=="feathers" ? feathers : w=="shell" ? shell : none; if (!(h.size>1e-5f && h.size<1)) h={}; return h;
+        h.kind=w=="fur" ? fur : w=="skin" ? skin : w=="scales" ? scales : w=="feathers" ? feathers : w=="shell" ? shell : w=="leaf" ? leaf : none; if (!(h.size>1e-5f && h.size<1)) h={}; return h;
     }
 
     /// hideAt(): p, n, t: place, normal and lie of the coat in the axes of the body at rest, metres; eye: to the eye along t, b=cross(n,t) and n; px: metres in a pixel.
@@ -93,10 +94,13 @@ Hide hideAt(int kind,float size,vec3 p,vec3 n,vec3 t,vec3 eye,float px){
     float gap=step(e.x,0.10)*smoothstep(0.25,0.9,abs(own.y)/max(at.y,1e-3)); float on=fine*k*(1.0-shaft); h.tone*=mix(1.0,(1.0-0.38*w*w)*(0.88+0.24*e.y)*(1.0-0.4*gap),on); h.slope+=vec2(w,-side*w*0.9)*0.42*on; h.tone*=mix(1.0,1.35,shaft*k); h.slope.y+=shaft*k*sign(own.y)*0.6; h.rough=-0.12*fine*k; return h; }
 #endif
   // Leather, scales and shell are one drawing: cells with a groove between them, flat, domed or hollow, and finer ones on them.
-  float mid, edge, who; vec3 away, from; bool scaly=kind==3, hard=kind==5; float s=size; vec2 sum=vec2(0.0);
-  for(int j=0;j<3;j++){ float k=1.0-smoothstep(0.10,0.34,px/s); if(k<=0.0) break; vec3 q=p/s+float(j)*7.7; q+=(scaly?0.10:0.42)*sin(q.yzx*1.3+float(j)+1.4*sin(q.zxy*0.47)); hideCells(q,j+1,mid,edge,away,from,who);
+  float mid, edge, who; vec3 away, from; bool scaly=kind==3, hard=kind==5, leafy=kind==7; float s=size; vec2 sum=vec2(0.0);
+  for(int j=0;j<(leafy?4:3);j++){ float k=1.0-smoothstep(0.10,0.34,px/s); if(k<=0.0) break; vec3 q=p/s+float(j)*7.7; q+=(scaly?0.10:0.42)*sin(q.yzx*1.3+float(j)+1.4*sin(q.zxy*0.47)); hideCells(q,j+1,mid,edge,away,from,who);
     float wide=scaly&&j==0?0.24:0.26, g=clamp(edge/wide,0.0,1.0), groove=1.0-g*g*(3.0-2.0*g), much=j==0?1.0:scaly?0.30:0.60; vec2 a=vec2(dot(away,t),dot(away,b));
     if(hard){ float pit=1.0-smoothstep(0.10,0.30,mid); pit*=step(who,j==0?0.75:0.5); h.tone*=(1.0-k*much*0.45*pit)*(1.0+k*0.10*(who-0.5)); h.open*=1.0-k*0.4*pit; sum+=vec2(dot(from,t),dot(from,b))*k*much*3.0*pit; }
+    // A leaf: a net of veins that stand up and are paler, a finer net in each of its meshes, at last single cells; a mesh bulges a little between its veins.
+    else if(leafy){ float vein=1.0-smoothstep(0.0,j==0?0.13:0.20,edge), deep=j==0?1.0:j==1?0.75:0.55; h.tone*=mix(1.0,(1.0+0.55*vein*deep)*(1.0+0.30*(who-0.5)*deep)*(1.0-0.16*deep*smoothstep(0.35,0.10,edge)*(1.0-vein)),k); h.open*=mix(1.0,1.0-0.25*deep*smoothstep(0.35,0.10,edge)*(1.0-vein),k);
+      float side=smoothstep(0.0,0.05,edge)*vein; sum+=a*side*0.42*deep*k; sum+=vec2(dot(from,t),dot(from,b))*0.15*deep*k*(1.0-vein); h.rough+=k*deep*(0.07+0.08*(who-0.5)); }
     // The folds of a skin are not all as deep: here two polygons have grown together, there a crease runs on over many.
     else if(!scaly){ float fold=0.62+0.38*sin(q.x*0.41+1.9*sin(q.z*0.33)+float(j)*2.0)*sin(q.y*0.37+1.7*sin(q.x*0.29)); much*=fold; h.tone*=mix(1.0,(1.0-0.36*groove*much)*(1.0+0.16*(who-0.5)),k); h.open*=mix(1.0,1.0-0.50*groove*much,k); sum-=a*(6.0*g*(1.0-g)*0.34+0.06)*much*k; sum+=vec2(dot(from,t),dot(from,b))*0.26*much*k; }
     else { h.tone*=mix(1.0,(1.0-0.50*groove*much)*(1.0+0.24*(who-0.5)*much)*(1.06-0.20*mid*much),k); h.open*=mix(1.0,1.0-0.55*groove*much,k); sum-=a*2.0*g*(1.0-g)*much*k; sum+=vec2(dot(from,t)*1.35-0.10,dot(from,b)*1.35)*(j==0?1.0:0.35)*k; if(j==0) h.rough=-0.16*k*(1.0-groove); }
