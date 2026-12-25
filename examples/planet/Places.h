@@ -6,6 +6,7 @@
 // The function runs in a worker, once for every cell of zoom 14 the outline touches, and must do the same each time. Models with a surface
 // of their own go to Landmarks.h; whatever stands on the ground here takes part in the light, the shadows and the levels of the city.
 #pragma once
+#include "Stoneworks.h"
 #include <span>
 namespace genesis::town {
 /// What of the map is taken away inside an outline.
@@ -144,6 +145,23 @@ inline void clearPlaces(Cell& c, std::span<const Place> all=kPlaces) {
         c.kept.places.push_back({area,p.gone}); if (p.dress) p.dress(d);
         for (auto& h:c.houses) if (h.made) measure(h,c.metres/kUnit);
     }
+}
+/// The Great Wall is built by Stoneworks.h: its towers stand on the map as houses, and the way along its top would be paved, lit and walked under it.
+inline void clearWall(Cell& c) {
+    namespace st=planet::stones; if (c.z!=14) return;
+    for (int area=1;area<int(std::size(st::kAreas));++area) {
+        const auto& a=st::kAreas[area]; if (planet::length(c.direction(kUnit/2,kUnit/2)-planet::direction(a.lat,a.lon))*6371000>a.reach+c.metres) continue;
+        static const st::WallMap maps[]{st::WallMap(1),st::WallMap(2)}; const auto away=[&](Point p) { double x, y; st::flat(a,c.direction(p.x,p.y),x,y); return maps[area-1].at(x,y).away; };
+        std::erase_if(c.houses,[&](const House_& h) { if (away({std::int32_t(h.middle.x),std::int32_t(h.middle.y)})<9) return true; for (const auto& q:h.rings) for (const auto& v:q) if (away(v)<4) return true; return false; });
+        std::vector<Road> left; const double metre=c.metres/kUnit;
+        for (auto& q:c.roads) {
+            const auto n=q.line.size(); std::vector<char> on(n); bool any=false; for (std::size_t i=0;i<n;++i) any|=on[i]=away(q.line[i])<4; if (!any || q.way==Rail) { left.push_back(std::move(q)); continue; }
+            // Only what runs along the wall for a while goes: a road through a gate stays whole.
+            for (std::size_t i=0;i<n;) { if (!on[i]) { ++i; continue; } std::size_t k=i; double l=0; while (k+1<n && on[k+1]) { l+=std::hypot(q.line[k+1].x-q.line[k].x,q.line[k+1].y-q.line[k].y)*metre; ++k; } if (l<20) for (std::size_t m=i;m<=k;++m) on[m]=0; i=k+1; }
+            Road part=q; part.line.clear(); const auto put=[&] { if (part.line.size()>1) left.push_back(part); part.line.clear(); };
+            for (std::size_t i=0;i<n;++i) { const bool edge=on[i] && ((i && !on[i-1]) || (i+1<n && !on[i+1])); if (!on[i] || edge) part.line.push_back(q.line[i]); if (on[i]) { const bool begins=i+1<n && !on[i+1]; put(); if (begins) part.line.push_back(q.line[i]); } }
+            put(); }
+        c.roads=std::move(left); }
 }
 /// What the town has put by itself inside a place goes too, and what the place wants comes. what: GoneLamps, or GoneTrees|GoneThings.
 inline void settle(Cell& c, unsigned what) {

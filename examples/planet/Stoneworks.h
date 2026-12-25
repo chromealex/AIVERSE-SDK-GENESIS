@@ -171,8 +171,8 @@ inline std::vector<std::uint64_t> walled(int area) {
 
 // ---- the masonry
 /// What a face is made of; the shader of world/Stoneworks.h draws the joints and the wear of each.
-enum Stuff : std::uint8_t { Block, Casing, Granite, Brick, Paving, Bedrock, Rubble, Stepped, Courses, Tiles };
-/// Block, Rubble: a stone with sides of its own, uv in metres from its corner. Stepped: the courses of a pyramid from afar, on one slope. Courses: walls of cut stone.
+enum Stuff : std::uint8_t { Block, Casing, Granite, Brick, Paving, Bedrock, Rubble, Stepped, Courses, Tiles, Leaves };
+/// Block, Rubble: a stone with sides of its own, uv in metres from its corner. Stepped: the courses of a pyramid from afar, on one slope. Courses: walls of cut stone. Leaves: what grows on a ruin.
 struct Point { float at[3]; std::uint8_t n[3], stuff; float u, v; std::uint8_t foot, sky, tone, wear; };      // foot: metres over the ground, 25 to one; sky: share of it seen
 static_assert(sizeof(Point)==28);
 struct Head { double middle[3]; std::uint32_t points, corners; float radius, spare[3]; };
@@ -396,6 +396,21 @@ inline void towerBody(Masonry& m, const Chain& c, double t, std::uint32_t seed, 
     if (ruin<=0 && dice(seed,4)<.45) { const double a=w.a*.52, b=w.b*.50, h=full+2.5; const double r[5][2]{{-a,-b},{a,-b},{a,b},{-a,b},{-a,-b}}; m.stuff=Brick; for (int e=0;e<4;++e) { const auto p=at(r[e][0],r[e][1]), q=at(r[e+1][0],r[e+1][1]); const double l=std::hypot(q[0]-p[0],q[1]-p[1]); if (detail<3 && e!=1 && e!=3) storey(m,p[0],p[1],q[0],q[1],full,h,.35,{{l/2,1,1.5,0}},true); else m.upright(p[0],p[1],q[0],q[1],full,h,full,h,0); }
         const double A=a+.45, B=b+.55, ridge=h+1.25; const auto k=[&](double u, double v, double z) { const auto o=at(u,v); return P3{o[0],o[1],z}; }; m.stuff=Tiles; m.face(k(-A,-B,h-.12),k(A,-B,h-.12),k(A,0,ridge),k(-A,0,ridge)); m.face(k(A,B,h-.12),k(-A,B,h-.12),k(-A,0,ridge),k(A,0,ridge)); m.sky=.5; m.face(k(A,-B,h-.14),k(-A,-B,h-.14),k(-A,0,ridge-.05),k(A,0,ridge-.05)); m.face(k(-A,B,h-.14),k(A,B,h-.14),k(A,0,ridge-.05),k(-A,0,ridge-.05)); m.sky=1; m.stuff=Brick; for (const double s:{-1.,1.}) { const auto p=k(s*a,-b*s,h-.02), q=k(s*a,b*s,h-.02), o=k(s*a,0,ridge-.06); m.quad({p,0,0},{q,2*b,0},{o,b,1.2},{o,b,1.2}); } }
 }
+/// Grass, bushes and loose bricks on the top of a bay nobody keeps; L, R: its corners at the left and the right hand.
+inline void overgrown(Masonry& m, P3 L0, P3 R0, P3 L1, P3 R1, double ruin, std::uint32_t seed, int detail) {
+    const auto on=[&](double f, double g) { const P3 a=R0+(R1-R0)*f, b=L0+(L1-L0)*f; return a+(b-a)*g; }; const int many=int((detail ? 3 : 7)*ease(.1,.75,ruin)+dice(seed,40));
+    for (int i=0;i<many;++i) {
+        const auto k=std::uint32_t(i*37+50); const double big=dice(seed,k), size=i%3 ? .16+.22*big : .28+.75*big*big; const P3 o=on(dice(seed,k+1),.06+.88*dice(seed,k+2)); m.stuff=Leaves; m.tone=dice(seed,k+3); m.sky=.9;
+        // Leaves look outwards from the middle of the bush; a tuft of grass is a bush of upright blades.
+        const bool tuft=i%3; const int leaves=tuft ? (detail ? 4 : 9) : (detail ? 12 : 44); for (int q=0;q<leaves;++q) {
+            const auto h=k*131+std::uint32_t(q)*5; const double a=2*kPi*dice(seed,h), z=tuft ? .25+.3*dice(seed,h+1) : -.1+1.1*dice(seed,h+1), w=std::sqrt(std::max(0.,1-z*z)), far=size*(.65+.35*dice(seed,h+2)), t=2*kPi*dice(seed,h+3); const P3 out{std::cos(a)*w,std::sin(a)*w,z};
+            if (tuft) { const P3 side{-out.y,out.x,0}, root=o+P3{out.x,out.y,0}*(size*.15), tip=o+P3{out.x*far*.6,out.y*far*.6,far*1.3}; const double b=.018+(detail ? .02 : 0); const P3 n{out.x*.3,out.y*.3,.95}; m.sky=.55; const auto p0=m.point(root-side*b,n,0,0); m.point(root+side*b,n,1,0); m.sky=1; m.point(tip,n,.5,1); for (const auto c:{0u,1u,2u,0u,2u,1u}) m.index.push_back(p0+c); continue; }
+            P3 x=crossed(out,{0,0,1}); x=x*(1/std::max(std::sqrt(dotted(x,x)),1e-6)); const P3 y=crossed(out,x), u=x*std::cos(t)+y*std::sin(t), v=y*std::cos(t)-x*std::sin(t), c=o+P3{out.x,out.y,out.z*.85+.35}*far; const double l=size*(detail ? .42 : .22), b=l*.55; const P3 n=out*.6+P3{0,0,.55}; m.sky=.45+.5*std::clamp(z,0.,1.);
+            const auto p0=m.point(c-u*l,n,0,.5); m.point(c-v*b,n,.5,0); m.point(c+u*l,n,1,.5); m.point(c+v*b,n,.5,1); const bool turned=dotted(crossed(u,v),out)<0; for (const auto e:{0u,1u,2u,0u,2u,3u}) m.index.push_back(p0+(turned ? (4-e)&3 : e)); } }
+    if (!detail) for (int i=0;i<4;++i) if (dice(seed,20+std::uint32_t(i))<ruin) { const double t=2*kPi*dice(seed,24+std::uint32_t(i)); m.stuff=Rubble; m.tone=.35+.4*dice(seed,28+std::uint32_t(i)); m.box(on(dice(seed,32+std::uint32_t(i)),dice(seed,36+std::uint32_t(i)))+P3{0,0,.03},{std::cos(t),std::sin(t),0},{-std::sin(t),std::cos(t),0},{0,0,1},.19,.095,.05); }
+    m.sky=1; m.tone=.5;
+}
+
 inline void wall(Masonry& m, const Own& own, int area, int detail) {
     for (int i=0;i<kChains;++i) {
         const auto c=chain(i); if (c.area!=area) continue; const double per=kPer, wide=topWide(c)/2, base=.6; const int bays=(c.count-1)*int(per), whole=kWide[detail];      // three bays to a step of the table
@@ -422,6 +437,7 @@ inline void wall(Masonry& m, const Own& own, int area, int detail) {
             if (detail<2 && ruin<.45 && std::fabs(rise)/l>.21) { const int n=std::clamp(int(std::lround(std::fabs(rise)/(detail ? .5 : .24))),1,14); const auto on=[&](P3 x, P3 y, double f, double z) { return P3{x.x+(y.x-x.x)*f,x.y+(y.y-x.y)*f,x.z+z}; }; const double dl=L1.z-L0.z, dr=R1.z-R0.z; const bool up=rise>0;
                 for (int s=0;s<n;++s) { const double f=double(s)/n, g=double(s+1)/n, lev=up ? g : f; m.quad({on(R0,R1,f,dr*lev),u+l*f,0},{on(R0,R1,g,dr*lev),u+l*g,0},{on(L0,L1,g,dl*lev),u+l*g,2*wide},{on(L0,L1,f,dl*lev),u+l*f,2*wide}); const double x=up ? f : g; if (up) m.quad({on(L0,L1,x,dl*f),2*wide,0},{on(R0,R1,x,dr*f),0,0},{on(R0,R1,x,dr*g),0,std::fabs(dr)/n},{on(L0,L1,x,dl*g),2*wide,std::fabs(dl)/n}); else m.quad({on(R0,R1,x,dr*g),0,0},{on(L0,L1,x,dl*g),2*wide,0},{on(L0,L1,x,dl*f),2*wide,std::fabs(dl)/n},{on(R0,R1,x,dr*f),0,std::fabs(dr)/n}); } }
             else m.quad({R0,u,0},{R1,u+l,0},{L1,u+l,2*wide},{L0,u,2*wide});
+            if (detail<2 && ruin>.2) overgrown(m,L0,R0,L1,R1,ruin,seed,detail);
             m.sky=1; m.ground=-1e9; m.stuff=Brick;
             if (b==0) m.quad({R0,0,R0.z},{L0,2*wide,L0.z},{foot(p,1,p.ground-kDeep),2*wide,p.ground-kDeep},{foot(p,-1,p.ground-kDeep),0,p.ground-kDeep}); if (b+many>=bays) m.quad({L1,0,L1.z},{R1,2*wide,R1.z},{foot(q,-1,q.ground-kDeep),2*wide,q.ground-kDeep},{foot(q,1,q.ground-kDeep),0,q.ground-kDeep});
             if (detail>4) continue;

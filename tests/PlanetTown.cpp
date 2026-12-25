@@ -117,6 +117,16 @@ int main() {
         for (const auto& [e,m]:{std::pair{0.,0.},std::pair{328.,344.},{-260.,-390.},{728.,-90.},{1000.,-90.},{700.,-500.}}) { town::House_ h; h.rings={d.ring({{e-20,m-20},{e+20,m-20},{e+20,m+20},{e-20,m+20}})}; town::detail::measure(h,q.metres/town::kUnit); q.houses.push_back(h); }
         d.way({{-900,100},{1100,100}},town::Residential,7); const auto ways=q.roads.size(); town::detail::clearPlaces(q); check(q.houses.size()==2,"houses of the map on the plateau",double(q.houses.size())); check(q.roads.size()==ways,"streets at Giza",double(q.roads.size()));
     }
+    {   // The Great Wall: its towers and the way along its top are Stoneworks.h's, a road through it stays whole, a house down the slope stays.
+        namespace st=planet::stones; const auto& a=st::kAreas[2]; int k=0; while (st::chain(k).area!=2 || st::chain(k).count<60) ++k; const auto chain=st::chain(k); const auto s=st::stand(chain,30); const Vec m=st::over(a,s.x,s.y);
+        const double n=16384; town::Cell q; q.z=14; q.x=std::uint32_t((planet::longitude(m)+180)/360*n); q.y=std::uint32_t((.5-std::asinh(std::tan(planet::latitude(m)*planet::kPi/180))/(2*planet::kPi))*n); q.place();
+        const auto at=[&](double x, double y) { const Vec v=st::over(a,x,y); return town::Point{std::int32_t(std::lround(((planet::longitude(v)+180)/360*n-q.x)*town::kUnit)),std::int32_t(std::lround(((.5-std::asinh(std::tan(planet::latitude(v)*planet::kPi/180))/(2*planet::kPi))*n-q.y)*town::kUnit))}; };
+        const auto off=[&](double t, double o) { const auto w=st::stand(chain,t); return at(w.x-w.ay*o,w.y+w.ax*o); };
+        for (const double o:{0.,6.,45.}) { town::House_ h; const auto w=st::stand(chain,30); const double x=w.x-w.ay*o, y=w.y+w.ax*o; h.rings={{at(x-3,y-3),at(x+3,y-3),at(x+3,y+3),at(x-3,y+3)}}; town::detail::measure(h,q.metres/town::kUnit); q.houses.push_back(h); }
+        town::Road along; along.way=town::Residential; for (double t=20;t<=40;t+=1) along.line.push_back(off(t,1)); town::Road through=along; through.line={off(30,-60),off(30,0),off(30,60)}; town::Road leaves=along; leaves.line={off(10,60),off(12,30)}; for (double t=13;t<=30;++t) leaves.line.push_back(off(t,0)); leaves.line.push_back(off(31,40)); q.roads={along,through,leaves};
+        town::detail::clearWall(q); check(q.houses.size()==1,"houses of the map in the wall",double(q.houses.size())); check(q.roads.size()==3 && q.roads[0].line.size()==3,"ways at the wall",double(q.roads.size()));
+        double close=1e9; const st::WallMap map(2); for (const auto& w:q.roads) for (const auto& p:w.line) { double x, y; st::flat(a,q.direction(p.x,p.y),x,y); close=std::min(close,map.at(x,y).away); } check(close<4,"a way ends at the wall",close);
+    }
 
     {   // Where people went away nothing drives and no lamp burns; the towns beside live.
         const double n=16384, la=51.4053, lo=30.0585; town::Cell p; p.z=14; p.metres=1526; p.x=std::uint32_t((lo+180)/360*n); p.y=std::uint32_t((.5-std::asinh(std::tan(la*planet::kPi/180))/(2*planet::kPi))*n); town::detail::Zones zones(p);
