@@ -120,7 +120,13 @@ void climb() {
             const double wide=pl::Tile{0,w.key.level,0,0}.side(R)/kGrid; bake(w.key,0,0,*sheet,[&](Vec d) { return hill(d)+(w.draft && wide<=6 ? 30*std::sin(d.x*R/900+d.z*R/700) : 0); });
             ground.take(dev,w.key,*sheet); if (w.draft) ground.draft(w.key);
         }
-        if (step==899) { double l=0; ground.height(0,up,R,l); check(any && std::fabs(h-hill(up))<.3,"slope: at rest the drawn ground is the true one, off by m",h-hill(up)); check(std::fabs(h-l)<1e-3,"slope: and the loaded one as well",h-l); }
+        if (step==899) { double l=0; ground.height(0,up,R,l); check(any && std::fabs(h-hill(up))<.3,"slope: at rest the drawn ground is the true one, off by m",h-hill(up)); check(std::fabs(h-l)<1e-3,"slope: and the loaded one as well",h-l);
+            // What stands beside an eye is found: the nearest of the drawn places all around it, and it is nearer than the ground below.
+            double steepest=1; for (double high:{3.,40.}) for (double off:{-60.,0.,60.,120.}) {
+                const Vec over=pl::normalize(up+east*(off/R)); double foot=0; if (!ground.drawn(0,over,R,foot)) continue; const Vec eye=over*(R+foot+high); double least=high; for (double x=-high;x<=high;x+=high*.01) for (double y=-high;y<=high;y+=high*.01) { const Vec d=pl::normalize(eye+east*x+north*y); double at=0; if (ground.drawn(0,d,R,at)) least=std::min(least,pl::length(d*(R+at)-eye)); }
+                const double found=ground.beside(0,eye,high); steepest=std::min(steepest,found/high); if (std::fabs(found-least)>high*.01) check(false,"slope: the nearest ground beside an eye "+std::to_string(high)+" m up, instead of "+std::to_string(least)+" m",found);
+            }
+            check(steepest<.95,"slope: the nearest ground beside an eye, in heights over what is under it",steepest); }
     }
     check(loaded+lifts>5,"slope: pictures in which an eye that keeps over the loaded ground would be under the drawn one, of "+std::to_string(frames),loaded+lifts);
     check(under==0,"slope: pictures from under the ground",under);
