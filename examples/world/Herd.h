@@ -17,6 +17,7 @@
 #include "Room.h"
 #include "Moves.h"
 #include "Pelt.h"
+#include "Rolling.h"
 #include "Tail.h"
 #include "Tread.h"
 #include "Trample.h"
