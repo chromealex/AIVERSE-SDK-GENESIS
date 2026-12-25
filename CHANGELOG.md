@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site: whoever comes to the star destroyer while its near side is dark finds it by day; the true light comes back on leaving.
+- World viewer: the fibres of the ice clouds are drawn only from below, for which they were made; from above the clouds cost what they did before.
 - Site: the bead of the height slider taken by its edge stays under the finger; the camera used to leap by as much as the finger was off its middle.
 - World viewer: the glossy leaf of a creature of Nox has veins (`Hide.h`).
 - The film about the Universe on a phone: Saturn is made ready in time. Uranus and Neptune took most of the minute before it, the film stood with «Загружаю данные…» and in the end could leave all three out; now a phone looks at the clouds of these two once and paints faster where it can (`FEWER` in `universe.js`, `Tempo::ample()`). In the clouds the picture of them is new at least every fourth frame, softer, where it was every sixteenth (`Giant::cut()`); the squares they need are painted before the face of the planet. And an iPhone that makes too few pictures draws fewer points: Safari calls no frame while its card is busy, so the wait was never seen (`Tempo.h`, `world_tempo`, also for the 30 Hz of its battery saver). The clouds of Uranus and Neptune are drawn by the program Saturn's have made already (`VolumePass::like()`), so the film no longer stands still at each of them, and the near ground of the planets draws for the first time under the words before the film, not before Mars.
