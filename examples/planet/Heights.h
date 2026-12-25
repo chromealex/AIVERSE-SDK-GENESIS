@@ -223,6 +223,7 @@ public:
             double other=0, wide=0;
             Slope one{}, two{};
             if (look(z.a,s,o.height,finer,one) && (z.a==z.b || look(z.b,s,other,wide,two))) {
+                eased(z.a,s,o.height,one); if (z.b!=z.a) eased(z.b,s,other,two);
                 if (z.b!=z.a) { o.height+=(other-o.height)*z.mix; finer+=(wide-finer)*z.mix; one.east+=(two.east-one.east)*z.mix; one.north+=(two.north-one.north)*z.mix; }
                 if (s.lat<=84) { o.east=one.east; o.north=one.north; }
                 // Where the sea was measured from above that is known better than by the names on a map: a creek may be clear, and a channel of the open sea thick.
@@ -259,7 +260,7 @@ public:
 
 private:
     static constexpr double kRadius=6371000, kEdge=85.05, kSea=1850, kSheet=2000;
-    static constexpr int kFinest=15, kTown=12, kTold=12, kSeam=16;       // pixels on both sides of a border over which the spacing of one tile turns into the other's
+    static constexpr int kFinest=15, kTown=12, kTold=12, kWalls=13, kSeam=16;       // pixels on both sides of a border over which the spacing of one tile turns into the other's
     static constexpr int kNone=-32768;
     struct Spot { double lat, lon, x, y, narrow; };  // degrees; the place on the square map of the tiles, 0..1; cosine of the latitude
     /// Lake Ladoga stands five metres over the sea and was measured as its surface, so it would be land: brown and flat once its ice is gone.
@@ -277,6 +278,7 @@ private:
         double step=30;
         bool rock=false, arctic=false, mixed=false, shore=false;   // coarse sea floor, ArcticDEM, others beside it, a floor measured finely
         bool rough=false;                            // worked out before the line of its shore had come: to be done again
+        std::array<std::uint32_t,32> steep{};        // squares of eight pixels, a bit each, where the ground falls steeply
         int most=kFinest;                            // of zoom kTold: the finest zoom that shows more
         std::uint64_t used=0;
     };
@@ -574,7 +576,8 @@ private:
                 if (code==2 ? v<level+1 && v>level-12 : v<level+15) v=float(level-6);
             }
         }
-        p.height=std::move(h); p.rough=rough;
+        p.height=std::move(h); p.rough=rough; p.steep.fill(0);
+        if (z>=kWalls) { const auto& q=p.height; const float much=float(.6*2*kPi*6378137*std::cos(latitudeOf((yOf(k)+.5)/std::ldexp(1.,z))*kPi/180)/std::ldexp(256.,z)); for (int j=0;j<255;++j) for (int i=0;i<255;++i) if (const std::size_t at=std::size_t(j*256+i); std::fabs(q[at+1]-q[at])>much || std::fabs(q[at+256]-q[at])>much) p.steep[std::size_t(j>>3)]|=1u<<(i>>3); }
         if (z!=8 && z!=9 && !rough) { p.raw.clear(); p.raw.shrink_to_fit(); }
         return true;
     }
@@ -629,6 +632,17 @@ private:
             if (p!=all.end() && !p->second.mud.empty()) o+=p->second.mud[std::size_t((y&255)*256+(x&255))]/255.*((k&1) ? u-i : 1-u+i)*((k>>1) ? v-j : 1-v+j);
         }
         return o;
+    }
+    /// A sheer wall stands between two pixels, so its edge runs in steps from pixel to pixel, and a mesh that crosses such steps is a row of icicles from top to foot.
+    /// There, and only there, the ground is the mean over two pixels around: the wall stays at its place and as high, its edge runs even.
+    void eased(int z,const Spot& s,double& h,Slope& slope) const {
+        if (z<kWalls) return; const int side=256<<z; const double u=s.x*side-.5, v=s.y*side-.5; const int i=int(std::floor(u)), j=int(std::floor(v));
+        bool may=slope.east*slope.east+slope.north*slope.north>.36;
+        for (int k=0;k<9 && !may;++k) { const int x=((i+k%3*4-4)%side+side)%side, y=std::clamp(j+k/3*4-4,0,side-1); if (const Piece* p=whole(key(z,x>>8,y>>8))) may=p->steep[std::size_t((y&255)>>3)]>>((x&255)>>3)&1; }
+        if (!may) return;
+        double sum=0, finer; Slope all{};
+        for (int k=0;k<4;++k) { Spot q=s; q.x+=(k&1 ? 1. : -1.)/side; q.y+=(k>>1 ? 1. : -1.)/side; double a; Slope b; if (!look(z,q,a,finer,b,true)) return; sum+=a/4; all.east+=b.east/4; all.north+=b.north/4; }
+        const double w=smooth(1.,2.2,std::hypot(all.east,all.north)); h+=(sum-h)*w; slope.east+=(all.east-slope.east)*w; slope.north+=(all.north-slope.north)*w;
     }
     bool look(int z,const Spot& s,double& h,double& finer,Slope& slope,bool flat=false) const {
         const int side=256<<z;
