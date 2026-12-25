@@ -56,7 +56,7 @@ public:
         std::stable_sort(seats.begin(),seats.end(),[&](const Seat& a, const Seat& b) { return dice(t.plots[std::size_t(a.plot)].id,std::uint32_t(a.plot)+77)<dice(t.plots[std::size_t(b.plot)].id,std::uint32_t(b.plot)+77); }); std::size_t seat=0;
         for (std::size_t i=0;i<t.plots.size();++i) { const auto& p=t.plots[i]; if (p.gone<=year_ && p.gone<nation::kNever) continue;
             for (int k=0;k<p.sleepers;++k) { One q; q.id=p.id*32u+std::uint32_t(k); q.home=int(i); const double a=dice(q.id,1); const auto life=std::max(folk.lifeYears,10.);
-                q.age=life*(.04+.93*std::pow(a,1.25)); const double grown=folk.grownYears; q.trade=q.age<grown*.8 ? Trade::Child : q.age>life*.78 ? Trade::Elder : Trade::Gather; q.size=q.child() ? .55+.42*q.age/(grown*.8) : .94+.12*dice(q.id,2);
+                q.age=life*(.04+.93*std::pow(a,1.25)); const double grown=folk.grownYears; q.trade=q.age<grown*.8 ? Trade::Child : q.age>life*.78 ? Trade::Elder : Trade::Gather; q.size=q.child() ? .50+.44*q.age/(grown*.8) : .89+.11*(dice(q.id,2)+dice(q.id,22));
                 q.pace=folk.walkMps*(.86+.28*dice(q.id,3))*(q.child() ? .85 : q.trade==Trade::Elder ? .66 : 1); q.early=1.6*dice(q.id,4)-.8+(q.trade==Trade::Elder ? .4 : 0);
                 if (q.trade==Trade::Gather) { if (seat<seats.size() && dice(q.id,5)<.75) { q.work=seats[seat].plot; q.trade=seats[seat++].trade; } else q.trade=roving(dice(q.id,6)); }
                 if (const auto it=old.find(q.id);it!=old.end()) { auto& o=it->second; o.home=q.home; o.work=q.work; o.trade=q.trade; o.todo.clear(); o.at=0; o.left=0; o.slot=o.group=0; o.leads=-1; if (o.node>=int(t.nodes.size())) o.node=0; q=std::move(o); } else { q.node=p.node; q.x=p.door.x; q.z=p.door.z; q.inside=q.indoors=true; if (!other) q.left=2+40*dice(q.id,7); }
@@ -97,7 +97,7 @@ public:
     /// Everybody near the camera who is not behind a door, as Herd.h draws them. up, x, z: the middle of the town, its east and north; stride(kind): metres of one cycle of the walk.
     template<class Stride> std::vector<Beast> beasts(Vec up, Vec x, Vec z, double radius, const Look& look, const Stride& stride, const Haul* haul=nullptr) const {
         std::vector<Beast> out; Point fire; const bool burns=sky_.dark>.05 && this->fire(fire); const auto put=[&](Beast& b, double px, double pz, double turn, double walked) { b.dir=planet::normalize(up*radius+x*px+z*pz); Vec e=planet::cross({0,1,0},b.dir); e=planet::length(e)>1e-9 ? planet::normalize(e) : Vec{1,0,0}; const Vec n=planet::cross(b.dir,e), w=x*std::sin(turn)+z*std::cos(turn); b.heading=std::atan2(planet::dot(w,e),planet::dot(w,n)); b.phase=walked/std::max(stride(b.kind)*b.size,.05); };
-        for (auto i:near_) { const auto& q=all_[i]; if (q.inside) continue; Beast b; b.id=kFirst+(q.id&0x0fffffffu); b.kind=q.child() ? look.child : q.trade==Trade::Elder ? look.elder : look.grown[q.id&1]; if (b.kind<0) b.kind=look.grown[0]; if (b.kind<0) continue; b.size=float(q.child() && look.child>=0 ? .82+.36*(q.size-.55)/.42 : q.size); const double t=.9+.2*dice(q.id,30); b.tint[0]=float(t*(.97+.06*dice(q.id,31))); b.tint[1]=float(t); b.tint[2]=float(t*(.96+.08*dice(q.id,32))); b.was=q.was; b.act=q.act; b.blend=float(q.blend); b.led=true; put(b,q.x,q.z,q.turn,q.walked);
+        for (auto i:near_) { const auto& q=all_[i]; if (q.inside) continue; Beast b; b.id=kFirst+(q.id&0x0fffffffu); b.kind=q.child() ? look.child : q.trade==Trade::Elder ? look.elder : look.grown[q.id&1]; if (b.kind<0) b.kind=look.grown[0]; if (b.kind<0) continue; b.size=float(q.child() && look.child>=0 ? .80+.40*(q.size-.50)/.44 : q.size); const auto coat=this->coat(q); for (int i=0;i<3;++i) b.tint[i]=float(coat[std::size_t(i)]); b.was=q.was; b.act=q.act; b.blend=float(q.blend); b.led=true; put(b,q.x,q.z,q.turn,q.walked);
             double most=0; const auto lamp=[&](double x, double y, double z, double r, double g, double bl) { const double dx=x-q.x, dz=z-q.z, s=std::sin(q.turn), c=std::cos(q.turn), power=std::max({r,g,bl})/(.3+dx*dx+dz*dz); if (power<=most) return; most=power; b.lamp={dz*s-dx*c,y,dx*s+dz*c}; b.glow[0]=float(r); b.glow[1]=float(g); b.glow[2]=float(bl); };
             if (burns && std::hypot(fire.x-q.x,fire.z-q.z)<14*body_) { const double k=sky_.dark*(.9+.1*std::sin(seconds_*9.1)*std::sin(seconds_*5.3+1)); lamp(fire.x,.55*body_,fire.z,1.5*k*heart_[0],1.5*k*heart_[1],1.5*k*heart_[2]); }
             if (customs_.speech==Speech::Flash && q.group && !strides(q.act)) { const auto& l=customs_.light; const double tall=folk_.heightM*q.size, k=says(q)*(.25+.75*sky_.dark); lamp(q.x+.42*body_*std::sin(q.turn),.66*tall,q.z+.42*body_*std::cos(q.turn),.55*k*l[0],.55*k*l[1],.55*k*l[2]); }
@@ -107,6 +107,20 @@ public:
         if (haul) for (const auto& w:haul->all()) { if (!w.led || w.out<=0) continue; Point at; Beast b; b.was=Deed::Stand; b.act=Deed::Walk; b.blend=float(std::clamp(w.pace/.7,0.,1.)); if (haul->walker(w,at)) { b.id=kFirst+0x0c000000u+(w.id*2u&0x03ffffffu); b.kind=look.grown[w.id&1]>=0 ? look.grown[w.id&1] : look.grown[0]; b.size=float(.95+.1*dice(w.id,2)); if (b.kind>=0) { put(b,at.x,at.z,w.turn,w.walked); out.push_back(b); } }
             if (look.tame>=0 && haul->beast(w,at)) { b.id=kFirst+0x0c000000u+(w.id*2u+1u&0x03ffffffu); b.kind=look.tame; b.size=float(w.size/body_); put(b,at.x,at.z,w.turn,w.walked); out.push_back(b); } }
         return out;
+    }
+    /// Families have their colour: light, dark, red or grey, and everybody a shade of their own; the old turn grey.
+    std::array<double,3> coat(const One& q) const {
+        static constexpr double of[6][3]{{1.02,1,.97},{.60,.54,.50},{.98,.70,.52},{1.24,1.22,1.18},{.74,.77,.84},{.86,.74,.58}}; const auto house=std::uint32_t(q.home>=0 ? town_.plots[std::size_t(q.home)].id : q.id); const auto &a=of[std::size_t(dice(house,30)*6)%6], &b=of[std::size_t(dice(q.id,34)*6)%6];
+        const double other=dice(q.id,35)<.3 ? .75 : .18*dice(q.id,36), shade=.88+.24*dice(q.id,31), old=q.trade==Trade::Elder ? .35+.3*dice(q.id,37) : 0; std::array<double,3> o; for (std::size_t i=0;i<3;++i) { const double v=(a[i]+(b[i]-a[i])*other)*shade; o[i]=v+(1.02-v)*old; } return o;
+    }
+    /// What somebody bears: a jar or a bundle in the hands, a basket on the back, poles over the shoulder. x, z: metres of the town, lift: over the ground under them; turn: where it looks.
+    struct Held { enum What : std::uint8_t { Jar, Bundle, Basket, Poles } what=Jar; double x=0, z=0, lift=0, turn=0, size=1; std::uint32_t id=0; };
+    std::vector<Held> held(Point eye, double within=110) const {
+        std::vector<Held> o; for (auto i:near_) { const auto& q=all_[i]; if (q.inside || std::hypot(q.x-eye.x,q.z-eye.z)>within) continue; const double tall=folk_.heightM*q.size, s=std::sin(q.turn), c=std::cos(q.turn), bob=strides(q.act) ? .008*tall*std::sin(q.walked*7/tall) : 0; const auto put=[&](Held::What w, double ahead, double side, double up, double size) { o.push_back({w,q.x+s*ahead*tall+c*side*tall,q.z+c*ahead*tall-s*side*tall,up*tall+bob,q.turn,size*tall/1.72,q.id}); };
+            const double own=dice(q.id,61); if (q.act==Deed::Carry) { if (q.trade==Trade::Build && own<.6) put(Held::Poles,.04,.13,.80,1); else put(own<.5 ? Held::Jar : Held::Bundle,.215,0,.555,own<.5 ? .9 : 1); }
+            else if (q.child() || q.act==Deed::Sit || q.act==Deed::Dig || q.act==Deed::Build || q.act==Deed::Run) continue;
+            const bool roams=q.trade==Trade::Gather || q.trade==Trade::Trade || q.trade==Trade::Herd || q.trade==Trade::Hunt; if (dice(q.id,62)<(roams ? .55 : .12) && !(q.trade==Trade::Build && q.act==Deed::Carry)) put(Held::Basket,-.07,0,.66,.8+.3*dice(q.id,63)); }
+        return o;
     }
     /// How brightly somebody shines who speaks with light, 0..1: in a meeting a wave runs through the figure, among few it is a pattern by turns.
     double says(const One& q) const {
@@ -165,7 +179,9 @@ private:
         const double side=std::min(.42,.12+wide*.12)+wide*.16*dice(q.id,9); Point fire; const bool lit=this->fire(fire);
         for (std::size_t i=0;i<way.size();++i) { const Point a=way[i ? i-1 : 0], b=way[i+1<way.size() ? i+1 : i]; const double dx=b.x-a.x, dz=b.z-a.z, l=std::max(std::hypot(dx,dz),1e-6); Point p{way[i].x+dz/l*side,way[i].z-dx/l*side};
             if (lit) if (const double d=std::hypot(p.x-fire.x,p.z-fire.z), r=square();d<r) { double ux=p.x-fire.x, uz=p.z-fire.z; if (d<.8) { ux=dz/l; uz=-dx/l; } const double m=std::max(std::hypot(ux,uz),1e-6); p={fire.x+ux/m*r,fire.z+uz/m*r}; }      // round the square and those who meet there
-            to(q,p.x,p.z,carry,run); }
+            to(q,p.x,p.z,carry,run);
+            // Not everybody walks straight through: one looks round, puts the load down, waits at the edge of the road for who comes behind.
+            if (!run && i>0 && i+1<way.size() && dice(q.id,600+q.turnNo*23+std::uint32_t(i))<.10) { const double out=(side+.9*body_)*(1+.5*dice(q.id,601+q.turnNo)), u=dice(q.id,602+q.turnNo*5+std::uint32_t(i)); const Point e{way[i].x+dz/l*out,way[i].z-dx/l*out}; if (walled(e,.4*body_)<0 && free(e.x,e.z)) stay(q,e.x,e.z,u<.35 ? Deed::Look : u<.55 ? Deed::Sit : u<.75 ? Deed::Talk : Deed::Stand,5+16*dice(q.id,603+q.turnNo+std::uint32_t(i)),std::atan2(-dz,dx)+2.2*(dice(q.id,604+q.turnNo)-.5),carry && u>.75); } }
         q.node=node;
     }
     void toDoor(One& q, const Plot& p, bool carry=false, bool run=false) { along(q,p.node,carry,run); const auto f=front(p); to(q,p.door.x+f.x*.55,p.door.z+f.z*.55,carry,run); }

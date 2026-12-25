@@ -119,7 +119,7 @@ int main(int argc, char** argv) {
     f.column.half=1e300; f.column.texel=2*env("WIDE",60)/S; if (!none) for (int i=0;i<60;++i) layer.prepare(*dev,f); f.dt=.05; if (!none) for (double t=0;t<env("SECONDS",0);t+=f.dt) layer.prepare(*dev,f);
     lived(env("LIVED",20)); int count=int(env("COUNT",1)), saved=0; herd.settling(true); for (int i=0;i<3000 && (herd.busy() || i<30);++i) { herd.show(3,shown); herd.tend(*dev,.05); herd.prepare(*dev,f); } herd.settling(false);
     for (int n=0;n<count;++n) { if (n) { for (double t=0;t<env("EVERY",2);t+=.05) { lived(.049); herd.show(3,shown); herd.tend(*dev,.05); f.seconds+=.05; f.dt=.05f; herd.prepare(*dev,f); } }
-    if (std::getenv("WHERE")) for (std::size_t i=0;i<haul.all().size() && i<30;++i) { const auto& w=haul.all()[i]; std::printf("  now %.0f %.0f lift %.0f out %.1f\n",w.x,w.z,w.lift,w.out); } bustle.prepare(*dev,f);
+    if (std::getenv("WHERE")) for (std::size_t i=0;i<haul.all().size() && i<30;++i) { const auto& w=haul.all()[i]; std::printf("  now %.0f %.0f lift %.0f out %.1f\n",w.x,w.z,w.lift,w.out); } bustle.held=life.held(eye); bustle.prepare(*dev,f);
     { gfx::PassDesc p; p.depthTarget=shade; dev->beginPass(p); dunes(cast,f.sunClip,true); if (!none) layer.shadow(*dev,f); herd.shadow(*dev,f); bustle.shadow(*dev,f); dev->endPass(); }
     { gfx::PassDesc p; p.colorTarget=sheet; p.depthTarget=bare; dev->beginPass(p); dunes(sheeted,clip,false); dev->endPass(); }
     gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; dev->beginPass(p);
