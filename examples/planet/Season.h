@@ -5,7 +5,9 @@
 // `ls` is the longitude of the star as the planet sees it, degrees from its northern spring: 90 the northern summer, 180 the autumn,
 // 270 the winter. Of the Earth the year is known month by month (tools/seasons/pack.py). Of Mars the edge of the frost of carbon
 // dioxide is. Elsewhere a year is worked out from the tilt, the climate, the air and the length of the year; a planet that stands
-// upright or keeps one side to its star has none.
+// upright or keeps one side to its star has none. Where the model has the climate by latitude (Bands.h), the year goes by that:
+// warmC of globe.json are the coldest and the hottest place of the map, and the coldest is a mountain top, not the pole.
+#include "Bands.h"
 #include "Tile.h"
 #include <algorithm>
 #include <array>
@@ -18,6 +20,7 @@ namespace genesis::planet {
 struct YearOf {
     enum Kind { None, Earth, Mars, Model } kind=None;
     double tiltDeg=0, coldC=-19, hotC=36, rainMm=0, pressurePa=101325, gravityG=1, days=365.25;       // days: of a year, 24 hours each
+    Bands bands;                                                                                   // of a planet that the model has worked out
     /// A year worth drawing: `locked` planets and those that stand upright have one season.
     static YearOf of(double tiltDeg, double coldC, double hotC, double rainMm, double pressurePa, double gravityG, double days, bool locked, bool earth, bool mars) {
         YearOf y{None,std::min(std::fabs(tiltDeg),180-std::fabs(tiltDeg)),coldC,hotC,rainMm,pressurePa,gravityG,days};
@@ -149,6 +152,7 @@ private:
     /// Temperature at the level of the sea on a parallel now and thirty days on, of a planet of which only the climate is known.
     void annual(double lat, double& t, double& then) const {
         // The Earth's continents answer 100 W/m2 more with some nine degrees, a month late. Thick air is slower, a short year leaves no time.
+        if (const auto& b=planet.bands; b.known) { const double deg=lat*180/kPi; t=b.season(deg,ls); then=b.season(deg,ls+360*30/std::max(planet.days,60.)); return; }
         const auto& p=planet; const double tilt=p.tiltDeg*kPi/180, slow=30*std::max(p.pressurePa/101325,.05), turn=2*kPi/p.days*slow, reply=1361*.09/std::sqrt(1+turn*turn), late=std::atan(turn)*180/kPi;
         const auto dec=[&](double l) { return std::asin(std::sin(tilt)*std::sin(l*kPi/180)); };
         double mean=0; for (int i=0;i<24;++i) mean+=sun(lat,dec(i*15))/24;

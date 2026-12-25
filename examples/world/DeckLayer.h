@@ -86,10 +86,13 @@ float mark(float x,float w,float px){ float e=max(px*.75,.0015); return (1.-smoo
 // A room has a long field, and every place it stands in costs a browser on Direct3D seconds at the first building, a room with ships in it a minute and more: so the halving
 // goes through the loop of the steps, and the taps round a point (probe) stand in one.
 // off: a mirror ray, which leaves the floor it starts on. The floor would hold it back for long, so its first steps grow with its way; once it is free of it, it walks as any other.
-float walk(vec3 p,vec3 d,float t,float far,int steps,bool off){ float was=t, last=0., k=1.75, near=1e9, may=9., end=0., slow=mix(.06,.012,smoothstep(.04,.25,d.y)); int halves=0, i=0; bool free=true; if(off){ t=.3; was=.02; }
- for(int m=0;m<steps+MIRROR+9;m++){ if(off&&halves==0&&(t>far||i>=MIRROR)) return t>far?1e9:t; float r=deck(p+d*t);
+// Such a step can be longer than a door is thick, and a shut one showed the room behind it in the floor: so before a long step the field is asked higher up too (mirrorAsks() and its like in
+// DeckField.h; deck_check.cpp walks by them as well). reach: what the field allows where the ray is, below zero when nothing is asked. The first step is no longer than a leaf is thick.
+float walk(vec3 p,vec3 d,float t,float far,int steps,bool off){ float was=t, last=0., k=1.75, near=1e9, may=9., end=0.; int halves=0, i=0; float reach=-1.; bool free=true; if(off){ t=.06; was=.02; }
+ for(int m=0;m<steps+2*MIRROR+9;m++){ if(off&&halves==0&&reach<0.&&(t>far||i>=MIRROR)) return t>far?1e9:t; float r=deck(p+d*t+vec3(0.,reach<0.?0.:mirrorOver(),0.));
+  if(reach>=0.){ t+=mirrorStep(mirrorFar(t,d.y),reach,r); reach=-1.; continue; }
   if(halves>0){ if(r<.001) end=t; else was=t; if(++halves>9) return off?max(was,.02):was; t=(was+end)*.5; continue; }
-  i++; if(off){ if(r<.002){ end=t; halves=1; t=(was+t)*.5; continue; } was=t; float h=d.y*t; if(h>.8){ off=false; i=0; } else t+=max(r,min(.02+slow*(.7+t),(.82-h)/max(d.y,1e-4))); continue; }
+  i++; if(off){ if(r<.002){ end=t; halves=1; t=(was+t)*.5; continue; } was=t; if(d.y*t>.8){ off=false; i=0; } else { float s=mirrorFar(t,d.y); if(mirrorAsks(s,r,d.y)) reach=max(r,0.); else t+=max(r,s); } continue; }
   if(i>steps) return t;
   if(t-was>last+max(r,0.)&&last>0.){ t=was+last; last=0.; k=1.; continue; }
   { float w=t-was, a=(w*w+near*near-r*r)/(2.*max(w,1e-5)); if(near<1e8&&a>0.&&a<w) may=min(may,mix(sqrt(max(near*near-a*a,0.)),max(near+r-w,0.)*.5,.6)/((was+a)*dSize.x)); if(r>near) gThin=min(gThin,min(may,near/(was*dSize.x))), may=9.; near=r; }      // an edge between two steps: how near the ray came to it, counted once it is past

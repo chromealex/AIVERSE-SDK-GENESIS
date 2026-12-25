@@ -217,7 +217,7 @@ function mount(parent,opt){
     else if(Math.abs(dec)>top+.05&&!a.v.sunny){dec=clamp(dec,-top,top);a.s[a.key]=sun=dirOf(dec,lonOf(sun));a.s.still=false;a.v.wake();}
     else if(!driven&&!w.locked&&!a.v.sunny&&!a.v.m&&!held&&!quest&&Math.abs(far)>=.02&&(!(a.v.engine&&a.s.altitude>3e5)||performance.now()-anchor.at>=REST*1000)){if(chosen!=null)chosen=at;put_sun(a,sun);}
     const h=hourAt(lonOf(d),lonOf(sun),s),lit=light(la,dec),up=12-lit/2,down=12+lit/2,high=Math.asin(clamp((d[0]*sun[0]+d[1]*sun[1]+d[2]*sun[2])/Math.hypot(...d)/Math.hypot(...sun),-1,1))/RAD,now=w.locked?!!a.v.now:a.v.real===true&&!a.v.over||real(a);
-    const key=[h.toFixed(3),la.toFixed(1),dec.toFixed(1),w.live||a.v.sunny].join();if(key!==seen||pic.clientWidth&&Math.abs(pic.width/Math.min(devicePixelRatio||1,2)-pic.clientWidth)>1){if(picture(pic,{id:w.id,lat:la,dec,hour:h,air:(w.pressurePa||0)>100,star:colour()}))seen=key;}
+    const key=[h.toFixed(3),la.toFixed(1),dec.toFixed(1),w.live||a.v.sunny].join();const pw=sized?wide:pic.clientWidth;if(key!==seen||pw&&Math.abs(pic.width/Math.min(devicePixelRatio||1,2)-pw)>1){if(picture(pic,{id:w.id,lat:la,dec,hour:h,air:(w.pressurePa||0)>100,star:colour()}))seen=key;}
     const D=w.dayHours,part=x=>span(x/24*D,true),day=x=>x>=up&&x<down,ahead=x=>day(x)?down-x:day24(up-x),told=[key,w.locked?0:face(h),D&&!w.locked?Math.floor(ahead(h)*D*150):0,Math.abs(a.v.away)>4e-4].join();if(told===drawn)return;drawn=told;
     if(!held&&document.activeElement!==knob||rate>1||Math.abs(knob.value-h)>.02)knob.value=h;
     const own=w.set==='solar',air=(w.pressurePa||0)>100;
@@ -246,8 +246,9 @@ function mount(parent,opt){
     clock.title=T(own?'Дата в картине':'Сколько прошло от настоящего времени');today.hidden=false;today.disabled=still;today.title=T(still?'сейчас':'Вернуть настоящее время');today.setAttribute('aria-label',today.title);
     put(long,own&&Math.abs(away)>18262?T('Так далеко от сегодняшнего дня места планет приблизительные.'):'');put(more,'');room(long,[]);room(more,[]);
   }
-  // The star of the page, as #rrggbb.
-  function colour(){const c=getComputedStyle(box).getPropertyValue('--star').trim();return /^#[\da-f]{6}$/i.test(c)?c:'#fff6e0';}
+  // How wide the strip is comes from an observer, and the star of the page, as #rrggbb, is looked up every other second: either question makes the browser lay the page out anew.
+  let wide=0,hue='',hued=-1e9;const sized=window.ResizeObserver&&new ResizeObserver(()=>{wide=pic.clientWidth;});if(sized)sized.observe(pic);
+  function colour(){const t=performance.now();if(t-hued>2000){hued=t;const c=getComputedStyle(box).getPropertyValue('--star').trim();hue=/^#[\da-f]{6}$/i.test(c)?c:'#fff6e0';}return hue;}
   function step(t){raf=0;if(rate===1||!w)return;if(driven){draw();if(rate>1)raf=requestAnimationFrame(step);return;}const a=stage(),dt=Math.min(250,t-then)/1000;then=t;if(a){w.live=false;chosen=lonOf(a.s.cam.dir);put_sun(a,onward(a.s[a.key],gone(a)+dt*(rate-1)*perSecond()));draw();}raf=requestAnimationFrame(step);}
   function pace(r){if(r>1)halt();const a=w&&stage(),runs=a&&a.v.pace;rate=w&&(runs||!w.locked&&!w.star)?r:1;if(driven&&(rate===1||driven!==a.v)){driven.pace(1);driven=null;}if(rate>1&&runs){driven=a.v;w.live=false;driven.pace(rate);}for(const b of rates.children)b.setAttribute('aria-pressed',+b.dataset.rate===rate);cancelAnimationFrame(raf);raf=0;if(rate>1){then=performance.now();raf=requestAnimationFrame(step);}}
   const PACE={1:'Время идёт как в жизни',60:'За секунду проходит минута',600:'За секунду проходит 10 минут',3600:'За секунду проходит час',21600:'За секунду проходит 6 часов',86400:'За секунду проходят земные сутки',864e3:'За секунду проходят 10 земных суток',2592e3:'За секунду проходят 30 земных суток'};
@@ -271,9 +272,9 @@ function mount(parent,opt){
   signs.onclick=()=>signs.setAttribute('aria-expanded',box.classList.toggle('told-all'));
   const beat=setInterval(()=>{if(w&&rate===1&&!document.hidden)draw();},matchMedia('(pointer:coarse)').matches?400:220);
   return {box,hour:turn,pace,get rate(){return rate;},words,toStar,
-    show(world){pace(1);w=world&&!world.rogue&&!/^(belt|ring|craft|hole|companion|cluster|nebula|galaxy)$/.test(world.kind||'')&&!(world.kind==='star'&&world.set==='mine')?{...world,live:false,star:world.kind==='star'}:null;box.classList.toggle('star',!!(w&&w.star));{const a=w&&stage();base=a&&a.v.carried||0;stood='';}rates.dataset.of='-';box.classList.toggle('fixed',!!(w&&w.locked));anchor=null;if(w)words();else box.hidden=true;},
+    show(world){pace(1);hued=-1e9;w=world&&!world.rogue&&!/^(belt|ring|craft|hole|companion|cluster|nebula|galaxy)$/.test(world.kind||'')&&!(world.kind==='star'&&world.set==='mine')?{...world,live:false,star:world.kind==='star'}:null;box.classList.toggle('star',!!(w&&w.star));{const a=w&&stage();base=a&&a.v.carried||0;stood='';}rates.dataset.of='-';box.classList.toggle('fixed',!!(w&&w.locked));anchor=null;if(w)words();else box.hidden=true;},
     hide(){pace(1);w=null;box.hidden=true;},
-    dispose(){pace(1);clearInterval(beat);box.remove();}};
+    dispose(){pace(1);clearInterval(beat);if(sized)sized.disconnect();box.remove();}};
 }
 const api={mount,ratesOf,turnsOf,counted,face,light,hourAt,sunAt,overEarth,latOf,lonOf,dirOf,sense,height,daylight,lean,monthOf,partOf,lunar:m=>lunar(m)};
 if(typeof module!=='undefined')module.exports=api;

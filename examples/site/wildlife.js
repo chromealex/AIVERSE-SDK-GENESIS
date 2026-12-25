@@ -49,14 +49,18 @@ function button(){                          // among the places of the world, by
 }
 // Those in the water of an invented planet: a button of their own beside the first.
 function pool(){shore();if(own())deep();}
-// The giants of the deep of such a planet, once its scene has them (view.abyss()): the camera goes to the nearest deep by itself.
+// Who else lives in the open sea of such a planet, once its scene has them: the camera goes to the nearest place by itself. Each button stands after the one before.
+const OPEN=[['deep','abyss','К гигантам глубин','Море здесь мелкое, гигантов в нём нет.'],['raft','raft','К поплавкам','Поплавков поблизости не нашлось.']];      // [mark, call of the view, words, words when nobody is found]
 function deep(){
-  const v=stage(),scene=v&&v.view||v,f=herds(),is=!!(scene&&scene.abyss&&f&&!f.past&&f.sea&&f.sea.kinds.some(k=>!k.film)),old=at.spots.querySelector('[data-deep]'),by=at.spots.querySelector('[data-shoal]');if(!is||!by){if(old)old.remove();return;}
-  const t=T('К гигантам глубин');if(old){if(old.textContent!==t)old.textContent=t;return;}const b=document.createElement('button');b.type='button';b.dataset.deep='';b.textContent=t;b.addEventListener('click',sink);by.after(b);
+  const v=stage(),scene=v&&v.view||v,f=herds(),sea=!!(f&&!f.past&&f.sea&&f.sea.kinds.some(k=>!k.film));let by=at.spots.querySelector('[data-shoal]');
+  for(const [id,call,name,none] of OPEN){
+    let b=at.spots.querySelector(`[data-${id}]`);if(!sea||!by||!scene[call]){if(b)b.remove();continue;}
+    const t=T(name);if(!b){b=document.createElement('button');b.type='button';b.dataset[id]='';b.addEventListener('click',e=>sink(e,call,none));by.after(b);}if(b.textContent!==t)b.textContent=t;by=b;
+  }
 }
-async function sink(e){
+async function sink(e,call,none){
   const mine=at,v=stage(),b=e.currentTarget,me=++asked;if(!v||b.disabled)return;b.disabled=true;mark(null);say(T('Ищу животных…'));
-  try{const spot=await(v.view||v).abyss();if(at!==mine||me!==asked)return;if(!spot){say(T('Море здесь мелкое, гигантов в нём нет.'));return;}say('');if(mine.view.light)mine.view.light(spot.lat,spot.lon);lit(mine);}catch(e){console.warn(e);if(at===mine&&me===asked)say(T(LOST));}finally{b.disabled=false;}
+  try{const spot=await(v.view||v)[call]();if(at!==mine||me!==asked)return;if(!spot){say(T(none));return;}say('');if(mine.view.light)mine.view.light(spot.lat,spot.lon);lit(mine);}catch(e){console.warn(e);if(at===mine&&me===asked)say(T(LOST));}finally{b.disabled=false;}
 }
 function shore(){
   if(!at||at.world&&at.world.living)return;const f=herds(),is=!!(f&&!f.past&&f.sea&&f.sea.kinds.length),old=at.spots.querySelector('[data-shoal]'),land=own()?[...at.spots.querySelectorAll('[data-folk]')].pop():at.spots.querySelector('[data-herds]');if(!is){if(old)old.remove();return;}if(old){const t=T('К морским животным');if(old.textContent!==t)old.textContent=t;return;}if(!land)return;

@@ -41,6 +41,8 @@ public:
     /// A sea that is knee-deep all over (Surge.h): one lies down in it, the eye goes as near to the bed as there is room.
     void thin(bool is) { shallow_=is ? kThin : kShallow; clear_=is ? .14 : kClear; scrape_=is ? .1 : kScrape; }
     void leave() { on_=false; }
+    /// Heights are told from another level from now on, `by` metres lower: over a river from that of the river. Nothing moves.
+    void rebase(double by) { height_+=by; bed_+=by; stay_+=by; goal_+=by; glide_.height0+=by; glide_.height1+=by; }
     /// What the camera stands on near a shore: the bed, and where that is too shallow to swim a rise to the still water, so nobody is thrown out of it.
     static double shore(double bed, double limit=-1.2) { return bed<=limit || bed>=0 ? bed : bed*(1-soft(limit,limit*(5./12),bed)); }
     /// On to another place in the same water: back from what one looked at, along the bed, over what stands between the two, and up to the
