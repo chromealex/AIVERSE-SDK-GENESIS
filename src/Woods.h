@@ -21,8 +21,14 @@ inline Growth growth(const Place& p, double light=1) {
     if (p.grow<=0 && p.trees<=0) return {};
     const double warm=3/(1+dmath::exp(1.315-.119*p.warmC)), wet=3*(1-dmath::exp(-.000664*p.rainMm)), all=.55*std::min({warm,wet,3*std::max(light,0.)});       // GIVEN(miami): all but the roots, a little more than half
     const double woody=std::max(p.trees,.08); Growth g; g.wood=.5*all*woody; g.stalks=.6*all*(1-.8*woody); g.old=50*g.wood; return g; }       // half of what a tree makes is leaves; shrubs stand where trees do not; an old stand is the wood of some fifty years
-/// Metres of straight stem. Trees give what one wants; shrubs are as high as what stands of them allows: a kilogram on a square metre is some 0.8 m of brush, dwarf shrubs of cold and dry land reach the knee.
-inline double stem(const Place& p, double light=1) { if (p.trees>.08) return 2; return std::clamp(.8*std::sqrt(growth(p,light).old),.05,2.); }      // GIVEN(brush): estimate
+/// The tallest that grows there, m high and m thick at the foot. All who ask how long or thick a piece may be ask here: Hands::stemM for rods of a wattle (Means.h), the trunks and poles of Poles.h.
+struct Tallest { double tall=0, foot=0; };
+// GIVEN(trees): where nobody says what grows (Place::treeM), a trunk of 26 m at our weight and plenty of rain, a sixtieth as thick; by how fast it grows there.
+inline Tallest tallest(const Place& p, double light=1) {
+    if (p.treeM>0) return {p.treeM,p.footM>0 ? p.footM : p.treeM/60}; double tall=2*std::clamp(.8*std::sqrt(growth(p,light).old),.05,2.);      // GIVEN(brush): estimate
+    if (p.treeM<0 && p.trees>.08) tall=26*(.25+.75*std::clamp((p.rainMm-150)/950,0.,1.))/std::sqrt(std::max(.05,p.gravity/9.81)); return {tall,tall/60}; }
+/// Metres of straight stem: half of what stands there. Trees give what one wants; shrubs are as high as what stands of them allows: a kilogram on a square metre is some 0.8 m of brush, dwarf shrubs of cold and dry land reach the knee.
+inline double stem(const Place& p, double light=1) { return .5*tallest(p,light).tall; }
 /// Metres that a living stem gains across in a year: a centimetre in an oakwood, as rain, warmth and light let it; whoever breeds what grows gets up to three, like the best of planted woods. living: what they know of it (Skill::Living).
 inline double thickens(const Place& p, double light=1, double living=0) { const double all=growth(p,light).wood/std::max(p.trees,.08); return all<=0 ? 0 : .01*std::min(all/.31,1.5)*std::clamp(1+.25*(living-3),1.,2.); }      // GIVEN(rings): estimate
 /// Sods hold together where the grass is close: some fifty grams a square metre a year at the least.
