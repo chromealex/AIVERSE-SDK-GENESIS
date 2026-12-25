@@ -152,6 +152,15 @@ inline void ring(const Net& net, const Whole& w, const Bit& b, double along, int
         double a=2*kPi*(k+.5*which)/m, c=T.c[m][2*k+which], s=T.s[m][2*k+which], v=fit(c,s), step=kPi/m*.5;
         for (int t=0;t<4;++t) { const double fc=T.fc[m][t], fs=T.fs[m][t], lc=c*fc+s*fs, ls=s*fc-c*fs, hc=c*fc-s*fs, hs=s*fc+c*fs, l=fit(lc,ls), h=fit(hc,hs); if (l>v+1e-9 && l>h+1e-9) { v=l; a-=step; c=lc; s=ls; } else if (h>v+1e-9 && h>l+1e-9) { v=h; a+=step; c=hc; s=hs; } step*=.5; }
         if (v>0) { r.much[r.count]=v; r.angle[r.count++]=a; r.best=std::max(r.best,v); } } }
+/// Two tissues do not take one place: an outgrowth that would end inside the trunk slides out over its surface, and one that comes from the side stays on its side.
+inline V outside(const Small& o, V p, V n, double thick, double side) {
+    for (int i=0;i<o.trunk;++i) { const Bit& t=o.bits[std::size_t(i)]; const V d=p-t.a; const double z=soma::dot(d,t.way); if (z<(i ? 0 : -t.h) || z>(i+1<o.trunk ? t.L : t.L+t.h)) continue;
+        const V q=d-t.way*z; const double a=soma::dot(q,t.side)/(t.w+.5*thick), c=soma::dot(q,t.up)/(t.h+.5*thick), e=std::sqrt(a*a+c*c); if (e>=1) continue; p=e>1e-3 ? p+q*(1/e-1) : p+n*mean(t.w,t.h); }
+    if (side!=0 && p.x*side<thick) p.x=side*thick; return p; }
+/// How near two rods come, m.
+inline double apart(const Bit& p, const Bit& q) {
+    const V u=p.b-p.a, v=q.b-q.a, w=p.a-q.a; const double a=soma::dot(u,u), b=soma::dot(u,v), c=soma::dot(v,v), d=soma::dot(u,w), e=soma::dot(v,w), D=a*c-b*b; double s=D>1e-12*a*c ? std::clamp((b*e-c*d)/D,0.,1.) : 0, t=(b*s+e)/std::max(c,1e-30);
+    if (t<0 || t>1) { t=std::clamp(t,0.,1.); s=std::clamp((b*t-d)/std::max(a,1e-30),0.,1.); } return soma::len(w+u*s-v*t); }
 inline bool mirrored(double a, double b) { const double s=dmath::sin(a); return std::fabs(s)>1e-6 && std::fabs(s+dmath::sin(b))<1e-6 && std::fabs(dmath::cos(a)-dmath::cos(b))<1e-6; }
 }
 
@@ -180,7 +189,10 @@ inline void grow(const Genome& genome, const Whole& w, Small& o) {
         taken[best]=true; for (int i=0;i<S;++i) if (!taken[i] && std::abs(i-best)*d<w.reach) rows[std::size_t(i)].best=-1; }
     int fold=0;
     for (int i=0;i<S;++i) if (taken[i]) {
-        const Bit trunk=o.bits[std::size_t(i)]; const auto& row=rows[std::size_t(i)]; const V ahead=trunk.way*-1; const double thick0=.35*mean(trunk.w,trunk.h); const int before=o.limbCount, had=o.n; bool room=o.limbCount+row.count<=Small::kLimbs;
+        const Bit trunk=o.bits[std::size_t(i)]; const auto& row=rows[std::size_t(i)]; const V ahead=trunk.way*-1; const double thick0=.35*mean(trunk.w,trunk.h);
+        // Neighbours share the skin there is.
+        double gap=2*kPi; for (int k=1;k<row.count;++k) { double g=std::fabs(row.angle[k]-row.angle[k-1]); g=std::min(g,2*kPi-g); gap=std::min(gap,g); } if (row.count>2) { double g=std::fabs(row.angle[0]-row.angle[row.count-1]); gap=std::min(gap,std::min(g,2*kPi-g)); } const double widest=.45*std::min(gap*mean(trunk.w,trunk.h),std::max(w.reach,trunk.L));
+        const int before=o.limbCount, had=o.n; bool room=o.limbCount+row.count<=Small::kLimbs;
         for (int k=0;k<row.count && room;++k) {
             const double c=dmath::cos(row.angle[k]); double s=dmath::sin(row.angle[k]); if (std::fabs(s)<1e-9) s=0;
             place(w,along(i),c,s,0,false,x); net.all(x,y); const int links=1+int(4.99*upTo(1.2*y[dJoints]-.4)); const double grown=std::max(.02,std::min(1.,2*row.much[k])), length=grown*.55*dmath::exp(2.2*soft(y[dLength]));      // a bud that hardly came grows into a stump: how long it grows depends on how strong its signal is
@@ -189,13 +201,13 @@ inline void grow(const Genome& genome, const Whole& w, Small& o) {
             Limb l; l.first=o.n; l.links=links; l.row=i; l.angle=row.angle[k]; l.length=length; double A=0, B=0, sum=0; const int chain=o.limbCount+1;
             for (int j=0;j<links;++j) {
                 auto& b=o.bits[std::size_t(o.n)]; b=Bit{}; place(w,along(i),c,s,(j+.5)/links,false,x); net.all(x,y); flesh(y,b,false); b.parent=j ? o.n-1 : i; b.chain=chain; b.link=j; b.order=1; b.L=dmath::exp(.8*soft(y[dLength])); sum+=b.L;
-                const double wide=thick0*std::sqrt(grown)*dmath::exp(1.6*soft(y[dGirth])-.35*j), flat=dmath::exp(.45*soft(y[dFlat])); b.w=wide*flat; b.h=wide/flat;
+                const double flat=dmath::exp(.45*soft(y[dFlat])), wide=std::min(thick0*std::sqrt(grown)*dmath::exp(1.6*soft(y[dGirth])-.35*j),widest/flat); b.w=wide*flat; b.h=wide/flat;
                 A=std::clamp(A+1.7*soft(y[dSink])*w.belly,-2.8,2.8); B=std::clamp(B+1.7*soft(y[dAhead]),-1.5,1.5); const double cb=dmath::cos(B); b.way=soma::unit((n*dmath::cos(A)+down*dmath::sin(A))*cb+ahead*dmath::sin(B));
                 b.sheet=std::min(.35,std::max(0.,y[dSheet]-.3)*.18)*length;       // wider, and its free edge hangs loose
                 if (j==links-1) l.ends=int(std::min(6.,std::max(0.,y[dSplit])*flat/w.tips)); ++o.n; }
-            V p=(trunk.a+trunk.b)*.5+trunk.up*(c*trunk.h*.75)+X*(s*trunk.w*.75);
+            const double under=1-std::min(.25,.5*length/mean(trunk.w,trunk.h)); V p=(trunk.a+trunk.b)*.5+trunk.up*(c*trunk.h*under)+X*(s*trunk.w*under);       // a leg roots deep, a stump in the skin
             for (int j=0;j<links;++j) {
-                auto& b=o.bits[std::size_t(l.first+j)]; b.L*=length/sum; b.a=p; p=p+b.way*b.L; b.b=p; V u=ahead-b.way*soma::dot(ahead,b.way); if (soma::len(u)<1e-3) u=n-b.way*soma::dot(n,b.way); b.up=soma::unit(u); b.side=soma::cross(b.up,b.way); }
+                auto& b=o.bits[std::size_t(l.first+j)]; b.L*=length/sum; b.a=p; for (int t=0;t<2;++t) { const V to=outside(o,p+b.way*b.L,n,mean(b.w,b.h),s==0 || w.belly<.02 ? 0 : s>0 ? 1 : -1)-p; if (soma::len(to)>1e-9) b.way=soma::unit(to); } p=p+b.way*b.L; b.b=p; V u=ahead-b.way*soma::dot(ahead,b.way); if (soma::len(u)<1e-3) u=n-b.way*soma::dot(n,b.way); b.up=soma::unit(u); b.side=soma::cross(b.up,b.way); }
             // The end of a wide outgrowth has room for several.
             if (l.ends<2) l.ends=0;
             const Bit last=o.bits[std::size_t(o.n-1)]; const int root=o.n-1;
@@ -203,6 +215,7 @@ inline void grow(const Genome& genome, const Whole& w, Small& o) {
                 auto& b=o.bits[std::size_t(o.n)]; b=last; b.parent=root; b.link=links+e; b.order=2; b.sheet=0; b.L=last.L*.45; b.w=last.w*.8/std::sqrt(double(l.ends)); b.h=std::min(last.h*.8,b.w*1.2);
                 const double f=(e/(l.ends-1.)-.5)*1.3; b.way=soma::unit(last.way*dmath::cos(f)+last.side*dmath::sin(f)); b.a=last.b; b.b=last.b+b.way*b.L; b.side=soma::unit(last.side-b.way*soma::dot(last.side,b.way)); b.up=soma::cross(b.way,b.side); ++o.n; }
             o.limbs[std::size_t(o.limbCount++)]=l; }
+        const int S0=o.trunk; for (int p=had;p<o.n && room;++p) for (int q=S0;q<had && room;++q) { const Bit &a=o.bits[std::size_t(p)], &b=o.bits[std::size_t(q)]; if (a.order==1 && b.order==1 && apart(a,b)<.5*(mean(a.w,a.h)+mean(b.w,b.h))) room=false; }      // nor through the limbs before it
         if (!room) { o.limbCount=before; o.n=had; continue; }       // a ring grows whole or not at all
         fold=std::max(fold,row.count);
         // Who mirrors whom.
