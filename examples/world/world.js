@@ -13,7 +13,7 @@ const POLES = { sun: [286.13, 63.87, 84.176, 14.1844], mercury: [281.0103, 61.41
 const DECKS = ['out', 'hangar', 'duel', 'booth', 'reactor', 'prison', 'rubbish', 'chasm', 'beam', 'dock', 'bay', 'council', 'port', 'bridge', 'gunnery', 'barrel', 'lifts', 'blades', 'passage', 'cargo', 'post', 'pipes', 'old', 'feed', 'service', 'lift', ...Array.from({ length: 34 }, (_, i) => 'ship-' + i)];     // stops inside the Death Star, in the order of Deck.h, then the rooms of the warship (ShipRooms.h)
 const TOWN = ['out', 'front', 'terrace', 'workshop', 'market', 'hall', 'bridge', 'moorings', 'under'];     // places of the city in the clouds, in the order of SkytownPlan.h
 const CAVES = ['out', 'hall', 'nest'];     // stops in the caves under the towers of earth, in the order of Caves.h
-const GROTTO = ['out', 'hall', 'water', 'nook'], GROTTOS = ['glow', 'ice', 'deep', 'crystal'];     // stops and kinds of the places under the ground of own planets, in the order of Grotto.h and GrottoForm.h
+const GROTTO = ['out', 'hall', 'water', 'nook'], GROTTOS = ['glow', 'ice', 'deep', 'crystal', 'kelp', 'garden', 'vents', 'abyss'];     // stops and kinds of the places under the ground of own planets, in the order of Grotto.h and GrottoForm.h
 const CISTERN = ['out', 'shore', 'water', 'ring'];     // stops in the settlement in the rock of Arrakis, in the order of Cistern.h
 const HALLS = ['out', 'tunnel', 'hall', 'lake', 'blue'];     // stops in the halls under an icefall, in the order of Hoar.h
 const TIDE = ['out', 'station', 'eddy', 'crown', 'loops', 'columns'];     // places on the living ocean of Orthea, in the order of Orthea.h

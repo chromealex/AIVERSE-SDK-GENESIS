@@ -44,7 +44,10 @@ public:
             const float a=(p.x)/2.3f, b=(p.z-1.1f)/2.3f; if (p.y>.2f && a*a+b*b<1) open*=std::exp(-std::max(p.y-.4f,0.f)*.85f); const auto byte=[](float x) { return std::uint8_t(std::lround(std::clamp(x,0.f,1.f)*255)); }; cell[id(i,j,k)]=std::int32_t(o.points.size()); o.points.push_back({{p.x,p.y,p.z},{byte(n.x*.5f+.5f),byte(n.y*.5f+.5f),byte(n.z*.5f+.5f),byte(open)}}); }
         const auto quad=[&](std::int32_t a, std::int32_t b, std::int32_t c, std::int32_t d) { if (a<0 || b<0 || c<0 || d<0) return; for (const auto q:{a,b,c,a,c,d}) o.index.push_back(std::uint32_t(q)); };
         for (int k=1;k+1<nz;++k) for (int j=1;j+1<ny;++j) for (int i=1;i+1<nx;++i) { const bool here=v[id(i,j,k)]>0; if (here!=(v[id(i+1,j,k)]>0)) quad(cell[id(i,j-1,k-1)],cell[id(i,j,k-1)],cell[id(i,j,k)],cell[id(i,j-1,k)]); if (here!=(v[id(i,j+1,k)]>0)) quad(cell[id(i-1,j,k-1)],cell[id(i,j,k-1)],cell[id(i,j,k)],cell[id(i-1,j,k)]); if (here!=(v[id(i,j,k+1)]>0)) quad(cell[id(i-1,j-1,k)],cell[id(i,j-1,k)],cell[id(i,j,k)],cell[id(i-1,j,k)]); }
-        return o;
+        // What the bends of the rock have cut off would hang in the air: only the largest piece stays.
+        std::vector<std::uint32_t> root(o.points.size()), many(o.points.size()); for (std::uint32_t i=0;i<root.size();++i) root[i]=i; const auto top=[&](std::uint32_t i) { while (root[i]!=i) i=root[i]=root[root[i]]; return i; };
+        for (std::size_t i=0;i+2<o.index.size();i+=3) for (const auto k:{1u,2u}) { const auto a=top(o.index[i]), b=top(o.index[i+k]); if (a!=b) root[b]=a; } for (const auto i:o.index) ++many[top(i)]; const auto main=std::uint32_t(std::max_element(many.begin(),many.end())-many.begin());
+        std::vector<std::uint32_t> kept; for (std::size_t i=0;i<o.index.size();i+=3) if (top(o.index[i])==main) kept.insert(kept.end(),o.index.begin()+std::ptrdiff_t(i),o.index.begin()+std::ptrdiff_t(i)+3); o.index.swap(kept); return o;
     }
 
     bool init(gfx::Device& dev) override {

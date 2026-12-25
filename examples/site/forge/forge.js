@@ -301,12 +301,17 @@ function lava(p, m) {
   if (box.dataset.said !== h) { box.dataset.said = h; box.innerHTML = h; }
 }
 const dwellers = id => { const v = view(), t = v && v.wild && v.wild.table.planets[id]; return t ? t.kinds.filter(k => k.made) : []; };
+// The main kinds have buttons, all of them a number: the scene counts them (wildlife.js), again when the kinds are others.
+let tolled = {}; const total = id => {
+  const H = window.GENESIS_HERDS, v = view(), t = v && v.wild && v.wild.table.planets[id], key = t && id + '|' + t.kinds.length + (t.kinds[0] || {}).file; if (!H || !t) return 0;
+  if (tolled.key !== key) { const mine = tolled = { key, n: 0 }; H.census(v, id, { kinds: t.kinds, sea: { kinds: v.shoals ? v.shoals(id) : [] } }).then(c => { mine.n = c ? c.animals : 0; if (tolled === mine && mine.n) values(); }).catch(e => console.warn(e)); } return tolled.n; };
 function alive(p, m) {
   const box = side.querySelector('[data-life]'); if (!box || !p) return; const r = known(p, m), b = m || p; if (!r) { if (box.innerHTML) box.innerHTML = ''; return; }
-  const g = made.get(b.id), s = GenesisLife.story(r, g && g.info), kinds = s.stage === 'animals' ? dwellers('my-' + b.id) : [], grown = /animals|plants/.test(s.stage) && g ? GenesisLife.plants(g.info) : [], num = q => q && Object.fromEntries(Object.entries(q).map(([k, v]) => [k, T.num(v, v < 10 && v % 1 ? 1 : 0)])), line = ([t, q]) => T(t, num(q));
+  const g = made.get(b.id), s = GenesisLife.story(r, g && g.info), all = s.stage === 'animals' ? dwellers('my-' + b.id) : [], kinds = window.GENESIS_HERDS ? GENESIS_HERDS.main(all) : all.slice(0, 6), many = all.length ? total('my-' + b.id) : 0, grown = /animals|plants/.test(s.stage) && g ? GenesisLife.plants(g.info) : [], num = q => q && Object.fromEntries(Object.entries(q).map(([k, v]) => [k, T.num(v, v < 10 && v % 1 ? 1 : 0)])), line = ([t, q]) => T(t, num(q));
   const h = `<h3>${T('Жизнь')}</h3>${s.lines.map(l => `<p>${esc(line(l))}</p>`).join('')}${s.advice ? `<p class="forge-why">${esc(line(s.advice))}</p>` : ''}`
     + (grown.length ? `<p>${esc(grown.map(line).join('. '))}</p>` : '') + (s.stage === 'animals' ? `<div class="forge-keep">${button('beasts', 'paw', T('К животным'), 'main')}</div>` : '')
     + (kinds.length ? `<div class="chips folk">${kinds.map(k => `<button type="button" class="chip" data-act="beast:${esc(k.file)}" title="${esc(T(k.line))}"><span>${esc(T(k.name))}</span></button>`).join('')}</div>` : '')
+    + (many ? `<p>${esc(T('Всего {n}', { n: T.n(many, 'вид животных', 0) }))}</p>` : '')
     + (/animals|plants/.test(s.stage) ? `<p class="forge-facts">${T('Это один из возможных вариантов, а не предсказание')}</p>` : '');
   if (box.dataset.said !== h) { box.dataset.said = h; box.innerHTML = h; }
 }
