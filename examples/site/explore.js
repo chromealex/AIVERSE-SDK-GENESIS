@@ -171,6 +171,12 @@ function sets(){box.classList.toggle('stars',set==='far');box.classList.toggle('
 function line(){const e=$('#sets');if(innerWidth<821||slim()){box.classList.remove('line');return;}box.classList.add('line');const from=$('#tabs').getBoundingClientRect().right+28;box.style.setProperty('--sets',from+'px');
   const next=[...document.querySelectorAll('#top .bar>*')].map(x=>x.getBoundingClientRect()).filter(q=>q.width&&q.left>=from-28).reduce((a,q)=>Math.min(a,q.left),innerWidth);box.classList.toggle('line',!!e.lastChild&&e.lastChild.getBoundingClientRect().right<next-20);}
 {const o=new ResizeObserver(()=>line());for(const q of document.querySelectorAll('#top .bar>*'))o.observe(q);o.observe(box);}
+// A page opened before the site was published anew asks for files that belong to a page of today: old and new do not fit together, and the tab would never open. Such a page
+// opens itself anew, on the tab that was pressed. Where the site is the same, something was lost on the way: the page says so.
+const newer=()=>fetch(location.pathname,{cache:'no-store'}).then(r=>r.ok?r.text():'').catch(()=>'').then(t=>{const v=(t.match(/GENESIS_V='([^']+)'/)||[])[1];return !!v&&!!window.GENESIS_V&&v!==window.GENESIS_V;});
+const afresh=k=>{history.replaceState(null,'','#'+(k==='mine'?'my-star':k==='far'?'stars':k));location.reload();};
+let offered=null;function offer(words,run){if(offered)offered.remove();const b=offered=document.createElement('button');b.type='button';b.className='renew';b.say=()=>{b.textContent=T(words);};b.say();b.onclick=run;box.append(b);}
+T.onchange(()=>{if(offered)offered.say();});
 // A press on a tab is answered in the same frame: the menu is the new one and the camera sets out. What is not here yet comes while it flies; until then
 // the menu holds empty places (BLANKS). Another press on the way takes over, and where nothing comes the page goes back to the world it had.
 const SETS={far:{here:()=>stars,load:()=>heavens()},life:{here:()=>alien,load:()=>strange()},films:{here:()=>films,load:()=>cinema()},mine:{here:()=>forge,load:()=>workshop(),near:()=>benches().catch(e=>console.warn(e))}};
@@ -179,8 +185,8 @@ let setOut=false;                           // the camera has left the chosen wo
 function depart(){if(!scene||calm||flat(now))return;setOut=true;mine++;scene.lift(true);}
 function stay(){host=null;if(setOut){setOut=false;stage='';land(now);}else company(now);}
 $('#sets').addEventListener('click',async e=>{const b=e.target.closest('[data-set]');if(!b||b.dataset.set===set)return;if(b.dataset.set==='birth'){universe();return;}const k=set=b.dataset.set,s=SETS[k];sets();
-  if(s&&!s.here()){wheel.fill(BLANKS,'blank-0');moons.fill([]);$('#dial').classList.remove('two');box2();place();depart();const came=await s.load();if(set!==k)return;if(!came){set=host?host.set:'solar';sets();wheel.fill(row(),host&&host.id);stay();return;}}
-  if(k==='far')stars.reset();
+  if(s&&!s.here()){wheel.fill(BLANKS,'blank-0');moons.fill([]);$('#dial').classList.remove('two');box2();place();depart();const came=await s.load();if(set!==k)return;if(!came){const old=await newer();if(set!==k)return;if(old){afresh(k);return;}offer('Вкладка не загрузилась. Открыть её заново',()=>afresh(k));offered.lost=true;set=host?host.set:'solar';sets();wheel.fill(row(),host&&host.id);stay();return;}}
+  if(offered&&offered.lost){offered.remove();offered=null;}if(k==='far')stars.reset();
   if(k==='life'){const w=alien.find(alien.lead);wheel.fill(row(),w.parent);choose(w);return;}
   if(k==='films'){wheel.fill(row(),films.lead);choose(films.find(films.lead));return;}
   const id={solar:'earth',far:stars?stars.lead:S.lead,holes:'sgr-a',mine:'my-star'}[k],w=worlds.find(w=>w.id===id)||stars.find(id);wheel.fill(row(),id);if(w===now)stay();else choose(w);});
@@ -743,6 +749,7 @@ $('#modes').addEventListener('click',e=>{const b=e.target.closest('[data-mode]')
 function open(w){const on=root(w).id;if(set!==w.set||!wheel.has(on)){set=w.set;dealt='';lay();if(stars&&w.set==='far'&&!stars.has(root(w)))stars.reset();sets();wheel.fill(row(),on);}choose(w);}
 async function go(id){
   if(id==='stars'){await heavens();id=stars?stars.lead:S.lead;}
+  if(id==='life'&&S.alien||id==='films'&&S.films){const t=await(id==='life'?strange():cinema());if(!t)return false;id=t.lead;}
   if(/^(mine=|my-)/.test(id)){const f=await workshop(),q=Address.own(id);if(!f)return false;let whole=true;if(q.code)try{await f.load(q.code);}catch(e){whole=false;console.warn(e);}
     const w=whole&&worlds.find(x=>x.id===q.id)||worlds.find(x=>x.id==='my-star'),place=w.id===q.id?q.place:null;standing=arrive=null;if(!place){if(now===w)forge.show(w);else open(w);return true;}
     const trip=standing={id:w.id,hash:'#'+id,place};arrive=place;setTimeout(()=>arrived(trip),2.4e5);if(now===w)forge.show(w);else open(w);if(arrive&&landed===w){arrive=null;settle(w,place,trip).then(()=>dress(place,trip));}return true;}
@@ -789,10 +796,9 @@ $('#tabs').addEventListener('click',e=>{const a=e.target.closest('[data-tab]');i
 box.addEventListener('wheel',e=>{if(!reading||thin()||e.ctrlKey||$('#article').contains(e.target)||e.defaultPrevented)return;e.preventDefault();$('#article').scrollTop+=e.deltaY*(e.deltaMode?30:1);},{passive:false});
 addEventListener('genesis:panel',()=>requestAnimationFrame(()=>paint()));
 // A tab stays open for days while the site goes on. When one comes back to it, or every half hour, the page asks which build is out; another one is offered, with the same view, and never taken by itself.
-{let asked=performance.now(),told=null;const ask=async()=>{if(told||document.hidden||!window.GENESIS_V||performance.now()-asked<6e5)return;asked=performance.now();
-    const t=await fetch(location.pathname,{cache:'no-store'}).then(r=>r.ok?r.text():'').catch(()=>''),v=(t.match(/GENESIS_V='([^']+)'/)||[])[1];if(!v||v===window.GENESIS_V||told)return;
-    told=document.createElement('button');told.type='button';told.className='renew';const say=()=>{told.textContent=T('Сайт обновился. Открыть новую версию');};say();T.onchange(say);
-    told.onclick=()=>{try{const s=active()&&active().state();if(s&&!s.orbit&&isFinite(s.lat))history.replaceState(null,'',new URL(link()).hash);}catch(e){}location.reload();};box.append(told);};
+{let asked=performance.now(),told=false;const ask=async()=>{if(told||document.hidden||!window.GENESIS_V||performance.now()-asked<6e5)return;asked=performance.now();
+    if(!await newer()||told)return;told=true;
+    offer('Сайт обновился. Открыть новую версию',()=>{try{const s=active()&&active().state();if(s&&!s.orbit&&isFinite(s.lat))history.replaceState(null,'',new URL(link()).hash);}catch(e){}location.reload();});};
   document.addEventListener('visibilitychange',ask);addEventListener('pageshow',e=>{if(e.persisted){asked=-1e9;ask();}});setInterval(ask,18e5);window.GENESIS_RENEW=()=>{asked=-1e9;return ask();};}
 // Addresses: #mars, #mars@lat,lon,…, #atlas/mars, #atlas/mars/<species>. The blocks that stood under the first screen are in the article of the Earth now.
 async function route(hash){
