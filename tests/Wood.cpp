@@ -83,10 +83,10 @@ int main() {
         check(jungle=="terrace" && light=="cloudtree" && heavy=="column" && fronds=="frondtree" && needles=="redwood" && named=="woven","every world has a main tree of its own");
         check(thin!=jungle && thin!="oak","thin wet air does not grow the storeys of a thick one");
         for (const auto& r:{Realm{1.1,30.8,2600,180000},Realm{.9,30.8,2600,101325},Realm{.55,30.8,1300,90000},Realm{.85,30.8,4000,101325}}) for (const char* leaf:{"broad","needle"}) {
-            const Wood w=Wood::of(35,12,"branched",leaf,false,0,r); check(w.kinds.size()>=4 && w.kinds.size()<=9,"several storeys, few enough for the pictures",double(w.kinds.size()));
+            const Wood w=Wood::of(35,12,"branched",leaf,false,0,r); check(w.kinds.size()>=4 && w.kinds.size()<=10,"several storeys, few enough for the pictures",double(w.kinds.size()));
             for (const auto& k:w.kinds) if (k.model=="spruce" || k.model=="birch" || k.model=="pine") check(w.share(k,{30.8,.7})<=0,"no tree of the cold at 30.8 degrees",w.share(k,{30.8,.7}));
         }
-        const Wood at=Wood::of(24,15,"branched","broad",true,0,{1,15,900,101325}); for (const auto& k:at.kinds) check(!formed(k.model),"no invented tree on the Earth");
+        const Wood at=Wood::of(24,15,"branched","broad",true,0,{1,15,900,101325}); for (const auto& k:at.kinds) check(k.great>0 ? k.model=="redwood" : !formed(k.model),"no invented tree on the Earth");
     }
     for (const double tall:{8.,31.}) { const Wood hot=Wood::of(tall,12,"branched","broad"); for (const auto& k:hot.kinds) if (k.model=="birch" || k.model=="spruce") check(hot.share(k,{30.8,.6})<.001 && hot.share(k,{8,.6})>.05,"birch and spruce keep to the cool places of another world",hot.share(k,{30.8,.6})); }
     {   // the bed of the sea and its volcanoes lie over the land; the trees must come through them

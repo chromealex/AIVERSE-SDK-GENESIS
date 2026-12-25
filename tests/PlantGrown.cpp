@@ -63,7 +63,8 @@ int main() {
     Wood w=Wood::of(24,9,"branched","broad"); settle(w,all,"nona~1"); Wood again=Wood::of(24,9,"branched","broad"); settle(again,herbs(j),"nona~1");
     check(w.own && w.kinds.size()==all.size() && w.kinds[0].model=="gen:nona~1:plant:0" && w.kinds[0].storey==0,"the main tree comes first");
     for (std::size_t i=0;i<w.kinds.size();++i) check(w.kinds[i].model.data()==again.kinds[i].model.data() && w.kinds[i].share==again.kinds[i].share,"the same list for the worker and for the page",double(i));
-    for (std::size_t i=1;i<w.kinds.size();++i) check(w.kinds[i].storey>=w.kinds[i-1].storey,"trees, then what stands between them, then the floor",double(i));
+    check(w.kinds.back().great>0 && w.kinds.back().storey==0 && w.kinds.back().metres>w.kinds[0].metres,"the giant comes last, a tree above the others",w.kinds.back().metres);
+    for (std::size_t i=1;i+1<w.kinds.size();++i) check(w.kinds[i].storey>=w.kinds[i-1].storey,"trees, then what stands between them, then the floor",double(i));
     // Each storey in its round; the floor has tiles of its own, its plants do not fill the tiles of trees.
     Ball ball; Wood three; three.own=true; three.crownM=9; three.kinds={{.model="a",.metres=20},{.model="b",.metres=3,.storey=1},{.model="c",.metres=.4,.storey=2}}; ball.own=three;
     const int level=woodLevel(ball.radius(),three), low=floorLevel(ball.radius(),three); const auto count=[&](int l) { std::array<int,3> n{}; const int k=(1<<l)/2; for (const auto& t:plant(ball,{4,l,k+3,k+5},three,true).trees) { ++n[std::size_t(kindOf(t))]; check(storeyOf(t.age)==kindOf(t),"the storey is written in the age",t.age); } return n; };

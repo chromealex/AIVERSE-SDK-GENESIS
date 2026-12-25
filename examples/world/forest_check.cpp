@@ -201,6 +201,10 @@ int main(int argc, char** argv) {
     { aiverse::render::float4 u[5]={{lens.wide[0],lens.wide[1],0,0},gw::pack(lens.x),gw::pack(lens.y),gw::pack(lens.z),{}}; sky.use(*dev); air.bind(*dev,5); dev->setUniforms(0,u,sizeof u); dev->draw(3); }
     lay(pipe,false); forest.opaque(*dev,f); dev->endPass();
     p={}; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,big); dev->draw(3); dev->endPass();
+    // TRUNKS=metres: every half metre round the eye at the height of the eyes, who stands in the trunk of a giant and where the forest puts him. Out of it once is out of it for good.
+    if (const char* n=std::getenv("TRUNKS")) { const double far=std::atof(n); int in=0, stuck=0; double most=0;
+        for (double x=-far;x<=far;x+=.5) for (double y=-far;y<=far;y+=.5) { const Vec d=gp::normalize(f.eye+east*x+north*y), at=d*(R+std::max(ground.height(d,.3),ground.sea())+1.7), out=forest.outOfTrunks(0,at,.4); const double moved=gp::length(out-at); if (moved<=0) continue; ++in; most=std::max(most,moved); stuck+=gp::length(forest.outOfTrunks(0,out,.4)-out)>.02; }
+        std::printf("trunks: %d places inside, moved %.2f m at most, %d still inside; ",in,most,stuck); }
     // BENCH=frames: the wood alone over the depth of the ground, the eye standing, then walking 2 m a frame. Milliseconds: prepare() on the processor, the trees with the driver; draw calls are Forest's own.
     if (const char* n=std::getenv("BENCH")) for (const double walk:{0.,2.}) {
         double cpu=0, all=0, idle=0; const int frames=std::atoi(n); const Vec home=f.eye; const auto ms=[&] { return clock()*1000; }; const auto wait=[&] { glFinish(); };
