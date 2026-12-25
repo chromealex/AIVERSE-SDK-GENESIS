@@ -22,7 +22,7 @@ GENESIS_LEVEL(Command,kCommandGlsl,
         float x=p.x-20.f; float z=abs(p.z); float ex=8.f-abs(x); float ez=8.f-z; float ed=8.f-(abs(x)+z)*.7071068f; float e=min(ex,min(ez,ed)); float u=p.z; if (ez<ex) u=x; if (ed<=e) u=(abs(x)-z)*.7071068f; float e2=max(min(ex,ez),min(max(ex,ez),ed));
         float d=min(min(p.y,5.2f-p.y),min(clad(u+.6f,p.y,e),e2-.17f)); float r=sqrt(x*x+p.z*p.z);
         d=min(d,max(abs(r-7.2f)-.25f,4.9f-p.y)); d=min(d,max(max(abs(r-2.7f)-.42f,abs(p.y-4.25f)-.16f),-1.f)); d=min(d,max(abs(abs(x)-1.f)-.04f,max(abs(z-2.45f)-.04f,4.2f-p.y)));      // the ring of light and its rods
-        d=min(d,max(r-2.9f,abs(p.y-.76f)-.045f)); d=min(d,max(r-2.65f,abs(p.y-.66f)-.07f)); d=min(d,max(r-1.05f+.35f*p.y,p.y-.7f));                    // the table
+        d=min(d,max(r-2.9f,abs(p.y-.76f)-.045f)); d=min(d,max(r-2.65f,abs(p.y-.66f)-.07f)); d=min(d,max((r-1.05f+.35f*p.y)*.9438f,p.y-.7f));                    // the table
         // Twelve seats round it, turned to its middle.
         float t=atan(p.z,x)*1.9098593f; t=(t-floor(t)-.5f)*.5235988f; float cx=abs(r*cos(t-1.5707963f)); float cz=r*cos(t)-3.75f;
         float s=max(max(cx-.31f,abs(cz)-.31f),abs(p.y-.45f)-.075f); s=min(s,max(max(cx-.31f,abs(cz-.33f-(p.y-.8f)*.13f)-.055f),abs(p.y-.93f)-.46f)); s=min(s,max(max(abs(cx-.35f)-.045f,abs(cz-.02f)-.27f),abs(p.y-.62f)-.035f)); s=min(s,max(max(cx-.07f,abs(cz)-.07f),p.y-.42f)); s=min(s,max(max(cx-.28f,abs(cz)-.05f),p.y-.05f)); d=min(d,s*.96f);
@@ -30,7 +30,7 @@ GENESIS_LEVEL(Command,kCommandGlsl,
     // The bridge: a deck with a way out into the room, a pit to both sides of it with rows of desks, the great screen before all.
     float desk(vec3 p) { float z=abs(p.z)-7.f; float x=p.x-48.f; x=x-4.6f*clamp(floor(x/4.6f+.5f),-1.f,1.f); float y=p.y+1.5f;
         float far=max(max(abs(x)-1.4f,abs(z)-3.2f),y-1.5f); if (far>.8f) return far-.1f; float w=abs(z)-3.f;
-        float d=max(max(w,abs(x)-.42f),max(y-1.22f,(y-.98f-x*.55f)*.876f)); d=max(d,-max(max(w+.1f,x+.12f),y-.62f)); float s=abs(z-1.3f*clamp(floor(z/1.3f+.5f),-2.f,2.f)); d=min(d,max(max(s-.27f,abs(x+.95f)-.25f),abs(y-.44f)-.06f)); d=min(d,max(max(s-.27f,abs(x+1.22f)-.05f),abs(y-.80f)-.36f)); return min(d,max(max(s-.06f,abs(x+.95f)-.06f),y-.4f)); }
+        float d=max(max(w,abs(x)-.42f),max(y-1.22f,(y-.98f-x*.55f)*.876f)); d=max(d,-max(max(w+.1f,x+.12f),y-.62f)); float s=abs(z-1.3f*clamp(floor(z/1.3f+.5f),-2.f,2.f)); d=min(d,max(max(s-.27f,abs(x+.95f)-.25f),abs(y-.44f)-.06f)); d=min(d,max(max(s-.27f,abs(x+1.22f)-.05f),abs(y-.80f)-.36f)); return min(d,min(max(max(s-.06f,abs(x+.95f)-.06f),y-.4f),3.2f-abs(x))); }      // the next desk may stand so near
     float screen(vec3 p) { float y=p.y-3.1f; float z=abs(p.z); return max(max(abs(y)-2.6f,z-5.2f),(z*.5f+y)*.8944272f-3.6f); }      // five sides: flat below, a roof above
     float bridge(vec3 p) {
         float z=abs(p.z); float d=min(p.y+1.5f,6.8f-p.y); d=min(d,clad(p.x,p.y+1.5f,11.f-z)); d=min(d,min(p.x-31.2f,57.f-p.x));
