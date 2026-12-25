@@ -150,7 +150,7 @@ public:
         // The hand's own way round and the way of the film: the one goes over into the other on the way into the Galaxy.
         const double lead=std::clamp(now.lead,0.,1.), wide=system[4]+side_+round_*vast-yaw_, yaw=yaw_+(wide-std::round(wide/(2*planet::kPi))*2*planet::kPi)*lead, pitch=std::clamp(pitch_+(system[5]+tip_-pitch_)*lead,-1.55,1.55);
         const double cp=std::cos(pitch), sp=std::sin(pitch); Vec back{cp*std::cos(yaw),cp*std::sin(yaw),sp}, right{-std::sin(yaw),std::cos(yaw),0}; const double* aim=system+105+8*kBalls;
-        if(aim[6]>0) {       // beside the asteroid the film gives the camera itself, and the hand turns it from there
+        if(aim[6]!=0) {       // beside the asteroid and on the way through the giants (there below zero) the film gives the camera itself, and the hand turns it from there
             const Vec b=normalize(Vec{aim[0],aim[1],aim[2]}), r=normalize(cross(Vec{aim[3],aim[4],aim[5]},b)), t=cross(b,r); const double cs=std::cos(side_), ss=std::sin(side_), ct=std::cos(tip_), st=std::sin(tip_); right=r*cs-b*ss; back=(b*cs+r*ss)*ct+t*st; }
         const Vec up=cross(back,right);
         const double turned=-2.35-(now.gyr-kBirth)*1.1; home_=Vec{8.15*std::cos(turned),8.15*std::sin(turned),0}*now.slide; const double off=system[3]*closest_*tall;

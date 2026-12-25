@@ -178,27 +178,22 @@ async function prepare() {
 function after(v) {
   const now = performance.now(), k = 1 - Math.exp(-.9 * Math.min(.1, (now - (v.then || now)) / 1000)); v.then = now; if (v.goal) v.spot = { ...v.spot, lat: v.spot.lat + (v.goal.lat - v.spot.lat) * k, lon: v.spot.lon + (v.goal.lon - v.spot.lon) * k };
 }
-/// The same way to the Saturn of today: into its clouds and among the stones of its rings. Both are asked for before, the rings first, the clouds the film comes to last.
-const HELD = 235, OVER = [18, -12], SUNS = { clouds: [12, 38], rings: [16, 177] }; async function gather() {
-  const mine = visit = { kind: 'rings', ready: false, was: null, at: '' }, x = window.GENESIS_EXPLORE, gone = () => visit !== mine; if (x.at !== 'earth') return;
-  const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1); view.go({ body: 'saturn-rings', lat: 12, lon: 40, distance: 400, tilt: 60, heading: 0, fly: false });
-  for (let q; !(q = view.placing()) || q[0] !== 2;) { await wait(100); if (gone()) return; } light('rings');
-  // From the middle height, where all sizes of the stones are asked for.
-  const held = async f => { for (let still = 0; still < 6;) { f(); await wait(150); if (gone() || mine.ready) return; still = view.state().share >= .97 ? still + 1 : 0; } };
-  await held(() => view.place([2, 86300, 40, HELD, -70, -6])); if (gone() || mine.ready) return; cloudy(); await held(() => view.ride(drift(.5))); if (!gone()) { mine.ready = true; if (!mine.seen) view.aside(0); }
+/// The same way to the Saturn, Uranus and Neptune of today: one flight each through the clouds, at Saturn on through the rings (cosmos.js, GIANTS). All three are asked for before, the last one first, each where the film comes by: the rings from the height where
+/// all sizes of the stones are asked for, the clouds from within. One visit for the three, for there are only seconds between them.
+const LINES = { saturn: [29, 24, 21.5, 18.5, 15, 8.5, 5, 2.2], uranus: [17, 8.5, 5, 2.2], neptune: [17, 8.5, 5, 2.2] }; async function gather() {
+  const mine = visit = { kind: 'giants', ready: false, was: null, at: '' }, x = window.GENESIS_EXPLORE, gone = () => visit !== mine; if (x.at !== 'earth') return;
+  const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1);
+  for (const id of Object.keys(LINES).reverse()) {
+    if (id === 'saturn') { view.go({ body: 'saturn-rings', lat: 12, lon: 40, distance: 400, tilt: 60, heading: 0, fly: false }); for (let q; !(q = view.placing()) || q[0] !== 2;) { await wait(100); if (gone()) return; } }
+    else { view.go({ body: id, lat: -20, lon: -20, distance: 9e7, tilt: 0, heading: 0, fly: false }); while (view.state().body !== id) { await wait(80); if (gone()) return; } }
+    for (const t of LINES[id]) { const from = performance.now(); view.rail(C.railed(C.GIANTS[id].at + t)); for (let still = 0; still < 4 && performance.now() - from < 9000;) { await wait(120); if (gone() || mine.seen) return; still = view.state().share >= .97 && !view.building ? still + 1 : 0; } }
+  }
+  mine.at = 'saturn'; mine.ready = true; if (!mine.seen) view.aside(0);
 }
-function light(of) { if (visit.at === of) return false; visit.at = of; view.sunOver(...SUNS[of], true); return true; }
-function cloudy() { if (visit.at === 'clouds') return; view.go({ ...drift(0), fly: false }); light('clouds'); }
-/// Into the clouds of Saturn: from four thousand kilometres to between the towers of ammonia ice, on over them with the wind, and up again till the rings stand over the haze. g: 0..1, C.below().
-function drift(g) {
-  const down = 1 - (1 - clamp(g / .46, 0, 1)) ** 2.4, up = clamp((g - .74) / .26, 0, 1) ** 1.8, far = Math.exp(Math.log(5e6) * (1 - down) + Math.log(2.5e5) * down + up * Math.log(5)) * hand.near;
-  return { body: 'saturn', lat: OVER[0], lon: OVER[1] + .13 * g, distance: far, tilt: clamp(62 + 23.6 * down - 4.5 * up + hand.tilt, 4, 87), heading: 84 + 16 * g + hand.turn };
-}
-/// From outside over all the rings and the planet, inwards over their bands, down to some metres, slowly between the stones, and up. The ring goes round and carries the camera, so its longitude is taken from the scene. g: 0..1, C.among().
-function float(g) {
-  const q = view.placing(), t = g * (C.RVEIL[1] - C.ROUT), slow = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); }, in_ = slow(-3, 11.5, t), k = clamp((t - 6.5) / 8.5, 0, 1), down = 1 - (1 - k * k * (3 - 2 * k)) ** 1.35, up = clamp((g - .915) / .09, 0, 1) ** 2;
-  const high = Math.exp(Math.log(1.7e7) * (1 - down) + Math.log(6.5) * down + up * Math.log(4e4)) * hand.near, on = clamp((t - 11) / 12, 0, 1) * 45;      // m, along the look
-  const head = -86 + 26 * slow(0, 11, t) - 14 * Math.sin(Math.PI * k) + 6 * clamp((t - 12) / 11, 0, 1) + hand.turn, tip = -6 - 16 * slow(3, 9, t) + 21.5 * down - 14 * up + hand.tilt; view.place([2, 162700 + (86300 - 162700) * in_ - on * .9 / 1000, high, q && q[0] === 2 ? q[3] : HELD, head, clamp(tip, -85, 60)]);
+/// The camera of the film at this second, turned by the hand while it stands.
+function borne(at) {
+  const q = C.railed(at); if (!q || !hand.turn && !hand.tilt) return q; const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], turn = (v, n, deg) => { const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), x = cross(n, v), d = (n[0] * v[0] + n[1] * v[1] + n[2] * v[2]) * (1 - c); return v.map((y, i) => y * c + x[i] * s + n[i] * d); };
+  const side = (v => v.map(y => y / Math.hypot(...v)))(cross(q.look, q.up)), up = cross(side, q.look); q.look = turn(turn(q.look, side, clamp(hand.tilt, -80, 80)), up, -hand.turn); q.up = turn(up, side, clamp(hand.tilt, -80, 80)); return q;
 }
 /// From where the film has come to, straight down out of space to the herd, round it, and up a little before the film takes over again. g: 0..1, C.ground(). One even breath down: nothing is hidden on the way, the sky over the place is clear.
 /// For the last seconds, STEP.long, the picture melts into another one a few steps off, low over the bare trail (Vale.h): one of them comes, sets its foot down before the camera and leaves its print.
@@ -229,7 +224,7 @@ function leap(to) { s = Math.min(to, Math.max(s, C.full(C.bare(s) + pace))); voi
 /// A visit that ends without a place (no such list, no net) is never waited for.
 function begin(f) { f().catch(e => console.warn(e)); const v = visit; if (v && !v.was) v.never = true; }
 /// Each place the film visits, and how long it stays there. If the place is not ready by then, the film waits over it, PATIENCE seconds at most, instead of leaving it out: always just before the visit, or right where somebody has wound to.
-const PATIENCE = 30, STAYS = () => [[C.DIVE, C.LONG], [C.RING, C.RLONG], ...Object.values(TOURS).map(q => [q.at, q.long])];
+const PATIENCE = 30, STAYS = () => [[C.DIVE, C.LONG], ...Object.values(C.GIANTS).map(g => [g.at, g.long]), ...Object.values(TOURS).map(q => [q.at, q.long])];
 function holds(now, dt) {
   const due = playing && !calm && STAYS().some(([a, long]) => s >= a - .05 - dt && s < a + long - 3), v = visit, wait_ = due && v && !v.goes && !v.ready && !v.never && !v.late, w = $('.wait');
   if (wait_ && !v.held) v.held = now; if (wait_ && now - v.held > PATIENCE * 1000) v.late = true; if (due && v && v.ready && !v.late) v.goes = true;
@@ -238,7 +233,7 @@ function holds(now, dt) {
 /// The picture that is seen melts into the other one: `change` is made in the moment the old one has been laid over it.
 function melt(v, change) { if (v.melts) return; v.melts = true; view.melt().catch(() => null).then(c => { v.melts = false; if (visit === v) change(); if (c) c.fade(); }); }
 function descend() {
-  if (s > C.RING - ROUND && s < C.RING + C.RLONG) return round(); for (const k in TOURS) if (s > TOURS[k].at - LEAD && s < TOURS[k].at + TOURS[k].long) return tour(k); if (visit && visit.kind) part();
+  if (s > C.RING - ROUND && s < C.NEPTUNE + C.PASS) return round(); for (const k in TOURS) if (s > TOURS[k].at - LEAD && s < TOURS[k].at + TOURS[k].long) return tour(k); if (visit && visit.kind) part();
   const near = DIVES() && s > C.DIVE - AHEAD && s < C.DIVE + C.LONG, g = C.ground(s); if (near && !visit && !calm) begin(prepare); else if (!near && visit) part();
   // Whether it goes all the way down is settled before, once.
   if (visit && !visit.late && (s < C.DIVE + .1 || visit.ready && s < C.DIVE + C.CLOUD[0] && !playing || g >= 0 && !playing && visit.ready)) visit.goes = visit.ready;
@@ -273,13 +268,17 @@ function tour(k) {
     if (visit.seen !== seen) { visit.seen = seen; view.aside(seen ? 2 : 1); el.classList.toggle('ground', seen); } }
   const dip = visit && visit.goes ? Math.max(0, ...[...shots.map(q => q[0]), end].map(e => 1 - Math.max(0, Math.abs(t - e) - .1) / .4)) : 0, o = String(+dip.toFixed(3)); w.classList.add('night'); if (w.style.opacity !== o) w.style.opacity = o; return seen;
 }
+/// Through the giants. The film and the scene stand on the same way (C.railed): the one melts into the other out in space, where both show the same planet from the same place.
 function round() {
-  const t = s - C.RING, d = C.below(s), g = C.among(s), w = $('.mist'); if (visit && visit.kind !== 'rings') part(); if (!visit && !calm) begin(gather);
-  if (visit && (t < .1 || visit.ready && t < C.RVEIL[0] && !playing || (d >= 0 || g >= 0) && !playing && visit.ready)) visit.goes = visit.ready;
-  // The rings did not come in time: the film leaves these seconds out. The story stands in them, so nothing jumps in the picture.
-  if (t > 0 && playing && (!visit || !visit.goes && (visit.late || visit.never))) { leap(C.RING + C.RLONG); return false; }
-  const seen = !!visit && !!visit.goes && (d >= 0 || g >= 0); if (visit) { if (seen && d >= 0) { cloudy(); view.ride(drift(d)); } else if (seen) { light('rings'); float(g); } if (visit.seen !== seen) { visit.seen = seen; view.aside(seen ? 2 : 1); el.classList.toggle('ground', seen); } }
-  const o = String(+(visit && visit.goes ? C.veiled(s) : 0).toFixed(3)); w.classList.remove('night'); w.classList.add('ice'); if (w.style.opacity !== o) w.style.opacity = o; return seen;
+  const [id, g] = Object.entries(C.GIANTS).find(([, q]) => s < q.at + q.long), t = s - g.at, w = $('.mist'); if (w.style.opacity !== '0') w.style.opacity = '0'; if (visit && visit.kind !== 'giants') part(); if (!visit && !calm) begin(gather);
+  const v = visit, on = !!C.rail(s); if (v && (t < .1 || v.ready && !playing)) v.goes = v.ready;
+  // The scene did not come in time: the film leaves these seconds out. The story stands in them, so nothing jumps in the picture.
+  if (t > 0 && playing && (!v || !v.goes && (v.late || v.never))) { leap(g.at + g.long); return false; }
+  if (!v) return false; const wants = !!v.goes && on;
+  if (v.seen) { const q = borne(clamp(s, g.at + .05, g.at + g.long)); if (q && (wants || q.id === v.at)) { v.at = q.id; view.rail(q); } }
+  else if (v.ready && v.at !== id) { v.at = id; view.aside(1); view.rail(C.railed(g.at + g.air[0] + .05)); }      // the next planet is made ready while the film flies there
+  if (!!v.seen !== wants) melt(v, () => { v.seen = wants; if (wants) { v.at = id; view.rail(borne(s) || C.railed(g.at + g.air[0] + .05)); } view.aside(wants ? 2 : 1); el.classList.toggle('ground', wants); });
+  return !!v.seen;
 }
 function play(on, told_) { if (on && !told_ && (s >= C.END - .01 || s < .05)) return void preface(); playing = on; wrote = 0; el.classList.toggle('still', !on); if (on) homeward(); }
 /// The very beginning is the words on the black screen (explore.js), not the point: they stand again whenever the film is wound back to it, and it goes on after them.
