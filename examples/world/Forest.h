@@ -233,6 +233,15 @@ public:
         }
         return false;
     }
+    /// Trunks, not bushes nor what grows on the floor: those bend or are stepped through.
+    void stands(int body, Vec at, double reach, double least, std::vector<Boulder>& out) const override {
+        const auto i=lands_.find(body); if (i==lands_.end()) return; const Land& l=*i->second; if (l.forms.empty() || l.count.empty()) return;
+        for (const auto& [k,p]:l.patches) { if (!p.planted || p.grove.trees.empty() || planet::length(p.grove.middle-at)>reach+std::max(p.reach,300.)) continue;
+            for (const auto& t:p.grove.trees) {
+                if (t.kind<0 || t.age<0 || planet::storeyOf(t.age)) continue; const Vec foot=p.grove.middle+Vec{t.x,t.y,t.z}; if (planet::length(foot-at)>reach+2) continue; const bool street=t.keep>=kStreet;
+                if (!street && l.plan.wood.kinds[std::min(std::size_t(t.kind),l.count.size()-1)].bush) continue; const std::size_t f=std::min(std::size_t(std::max(t.model,0.f)),l.forms.size()-1); const double H=street ? t.keep-kStreet : l.forms[f].size.x*shape(t,l.forms[f].low()).high; if (H<1.5 || H<least) continue;
+                out.push_back({foot,std::clamp(H*.022,.06,1.2),H}); } }
+    }
     /// For stills: nothing grows in, everything stands at once.
     void instant(bool on) { instant_=on; }
     /// For a caller with a shadow map of its own: metres round the eye that it covers. Farther a tree shades itself.

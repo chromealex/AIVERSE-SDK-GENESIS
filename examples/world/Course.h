@@ -448,6 +448,8 @@ public:
     }
     /// Where the body stands in its overview: shares of the picture, radius a share of its height. A panel opens: the body slides aside.
     void layout(double x, double y, double radius) { want_={x,y,radius}; if(fresh_) have_=want_; }
+    /// Somebody is led in the picture near the ground: the middle moves to the free part of the page, as a whole body does, and comes back slowly.
+    void lead(bool yes) { if(yes) slow_=true; leads_=yes; }
     /// The destination may be shown: until then the flight waits far from it. The scene clears it while the body loads.
     void ready(bool yes) { ready_=yes; }
     /// Seconds until the place a glide ends at has come, as far as anybody can tell; 0: it is there, or nobody has to be waited for. The whole way is flown
@@ -509,7 +511,7 @@ public:
     double progress() const { return trip_.on && trip_.path.length>0 ? trip_.s/trip_.path.length : goal_>=0 ? 0 : 1; }
     const Spot& spot() const { return spot_; }
     /// Still moving by itself: frames are needed.
-    bool moving() const { return flying() || glide_.on || climb_.on || sink_>0 || turning_ || toDay_ || slack_ || speed_ || pull_ || aimed_ || homing() || gap_<1 || margin_<1 || late_ || sail_[0] || sail_[1] || std::fabs(want_[0]-have_[0])+std::fabs(want_[1]-have_[1])+std::fabs(want_[2]-have_[2])>1e-4; }
+    bool moving() const { return flying() || slow_ || glide_.on || climb_.on || sink_>0 || turning_ || toDay_ || slack_ || speed_ || pull_ || aimed_ || homing() || gap_<1 || margin_<1 || late_ || sail_[0] || sail_[1] || std::fabs(want_[0]-have_[0])+std::fabs(want_[1]-have_[1])+std::fabs(want_[2]-have_[2])>1e-4; }
 
 private:
     struct Climb { bool on=false, quick=false; double t=0, top=0; };
@@ -531,6 +533,7 @@ private:
     std::optional<Spot> then_;
     bool overview_=true, turning_=false, turnQuick_=false, toDay_=false, ready_=true, fresh_=true; double due_=0;
     bool placed_=false;         // it stands where it was sent, the wheel has not moved it since
+    bool leads_=false, slow_=false;
     double slack_=0, shift_=-1, speed_=0, pull_=0, far_=1, radius_=1, ground_=0, head_=0, tilt_=0;
     double sink_=0, sunk_=0;    // how high the foot still is over the ground after the body changed under it, m, and for how long it has been coming down
     static constexpr double kAir=1.42, kPole=1.48;   // kPole: the overview may be dragged so near a pole
@@ -983,8 +986,8 @@ private:
             v.altitude-=e; keep_=std::max(keep_,v.altitude);
         }
         v.focus=near>0 || free_ ? spot_.distance : spot_.distance+b.radius;
-        const double to=overview_ ? 1 : smooth(std::log(far_*.12),std::log(far_*.6),std::log(spot_.distance));
-        shift_=shift_<0 ? to : shift_+(to-shift_)*(1-std::exp(-7.5*dt)); v.axes=look;
+        const double to=overview_ || leads_ ? 1 : smooth(std::log(far_*.12),std::log(far_*.6),std::log(spot_.distance));
+        shift_=shift_<0 ? to : shift_+(to-shift_)*(1-std::exp((slow_ ? -2.5 : -7.5)*dt)); if(slow_ && !leads_ && std::fabs(to-shift_)<1e-3) slow_=false; v.axes=look;
         air_=level_>0 ? w.height(on_,spot_.distance,spot_.tilt) : 1e30;
         if(const double a=gaze_*airy(air_);a!=0) { v.axes.y=rotate(look.y,look.x,a); v.axes.z=rotate(look.z,look.x,a); } else if(!sail_[0] || overview_) gaze_=0;
         if(left>0) { const Axes g=axes(slerp(Quat{},gapTurn_,left)), l=v.axes; v.axes={l.out(g.x),l.out(g.y),l.out(g.z)}; }

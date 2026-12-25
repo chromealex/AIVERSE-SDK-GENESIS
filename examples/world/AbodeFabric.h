@@ -4,6 +4,7 @@
 //   const Style s=clad(style(land,folk,material,era),land,folk);      its fabric, and paints of what is found there
 //   dress(form,s,way)                                                 a form keeps its shape; its walls, trims and cords become what they are made of
 #include "../planet/Json.h"
+#include "../../src/Building.h"
 #include "AbodeNation.h"
 #include "AbodeForm.h"
 #include "Matter.h"
@@ -48,5 +49,10 @@ inline void dress(Form& f, const Style& s, Manner way) {
     if (!s.known) return; const auto& a=s.fabric; const Stuff wall=worn(a.wall,kClay), trim=worn(a.trim,kGlaze), own=way==Manner::Mound ? kClay : way==Manner::Needle ? kShell : way==Manner::Frozen ? kIce : way==Manner::Carved ? kHewn : way==Manner::Reef ? kCoral : way==Manner::Grown ? kRind : kStuffs;
     std::array<std::uint8_t,256> to{}; for (int i=0;i<256;++i) to[std::size_t(i)]=std::uint8_t(i); to[kGlaze]=trim; if (own!=kStuffs) to[own]=wall; to[kClay]=wall; if (way==Manner::Canopy) { const Stuff light=worn(a.woven,kWeave); to[kPores]=std::uint8_t(light>=kFound ? kHoled+light : kPores); }      // what hangs in a tree is woven, however good the stone is
     else if (wall>=kFound) to[kPores]=std::uint8_t(kHoled+wall); for (Mesh* m:{&f.near,&f.far}) for (auto& p:m->points) p.n[3]=to[p.n[3]];
+}
+/// For assemble() of AbodeParts.h: every part in its own stuff. A part tells it as part(kind,rock).
+inline constexpr int part(fabric::Kind k, fabric::Rock r=fabric::Rock::None) { return int(k)+32*int(r); }
+inline auto parts(const Land& l, const Style& s) {
+    return [l,s](const building::Part& p, Colour& c, Stuff& k) { const int kind=p.fabric%32; if (p.fabric<0 || !s.known || kind>=int(fabric::Kind::count)) return false; fabric::People who; who.age=int(s.era); who.can=l.can[std::size_t(who.age)]; const auto q=fabric::stuff(l.place,who,fabric::Kind(kind),fabric::Rock(std::min(p.fabric/32,4))); k=worn(q,k); c=tone(q.colour,1-q.rough); return true; };
 }
 } // namespace genesis::world::abode

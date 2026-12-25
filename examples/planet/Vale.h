@@ -21,6 +21,7 @@ class Vale final : public Surface {
 public:
     static constexpr double kInner=22e3, kOuter=96e3, kField=520;       // to where this land is whole, to where it reaches at most, the level field
     static constexpr double kTree[2]{-78,30};                           // the tree stands here
+    static constexpr double kTrail[2]{36,-8}, kTrailWay=100*kPi/180;    // the middle of the trail the herd has trodden bare, and where it goes, from north to east: there the film looks at a foot (docs/bygone.md)
 
     static std::unique_ptr<Surface> over(std::unique_ptr<Surface> ground, double lat, double lon) {
         if (!ground || ground->folded()) return ground;
@@ -47,7 +48,7 @@ public:
     }
     double water(Vec d, double step) const override { return spot(d).share()>.5 ? -std::numeric_limits<double>::infinity() : ground_->water(d,step); }
     /// The field has no loose stone: nothing brought any there. On the hills they lie as everywhere.
-    bool swept(Vec d, double r) const override { const Spot p=spot(d); return p.r<kField*2.2+300*cloud(p.x/260,p.y/260,31) || ground_->swept(d,r); }
+    bool swept(Vec d, double r) const override { const Spot p=spot(d); if (r<.05 && trail(p.x,p.y,.1)>.6) return ground_->swept(d,r); return p.r<kField*2.2+300*cloud(p.x/260,p.y/260,31) || ground_->swept(d,r); }
     Climate climate(Vec d) const override { Climate c=ground_->climate(d); if (spot(d).share()>.5) { c.trees=.6; c.broad=.35; } return c; }
     const Wood* wood() const override { return wood_ ? &*wood_ : nullptr; }
 
@@ -129,8 +130,14 @@ private:
             double v=field[i]+(horsetail[i]-field[i])*pale*.75; v+=(damp[i]-v)*low*.7; v+=(heath[i]-v)*std::max(high,m*.45)*.8; v+=(crown[i]-v)*woods*(step>14 ? .92 : .45);
             const double beds=.5+.5*std::sin(h/23+4*(cloud(x/900,y/900,83))); v+=(stone[i]+(dark[i]-stone[i])*(.35*beds+.5*std::clamp(.5+patch(75,84)*1.6,0.,1.))-v)*rock; k[i]=v*(1+.22*fine+.13*finest);
         }
+        const double bare=p.r<200 ? trail(x,y,step) : 0; if (bare>0) for (int i=0;i<3;++i) k[i]+=(soil[i]*(.80+.35*fine+.42*finest)-k[i])*bare;
         c=Cover{}; for (int i=0;i<3;++i) { c.color[i]=byte(std::sqrt(std::clamp(k[i],0.,1.))); c.stone[i]=byte(std::sqrt(wood::mix(soil[i],stone[i],std::max(rock,.35)))); }
-        const double green=(1-rock)*(1-.35*woods*(step<14)); c.grass=byte(green); c.rock=byte(rock); c.soil=byte((1-rock)*(1-green)); c.trees=byte(p.r<6500 ? woods*.8*ramp(6500,5200,p.r) : 0); c.wet=byte(.28+.4*low); c.clear=byte(hills<.5);
+        const double green=(1-rock)*(1-.35*woods*(step<14))*(1-bare); c.grass=byte(green); c.rock=byte(rock); c.soil=byte((1-rock)*(1-green)); c.trees=byte(p.r<6500 ? woods*.8*ramp(6500,5200,p.r) : 0); c.wet=byte(.28+.4*low+.12*bare); c.clear=byte(hills<.5);
+    }
+    /// 0..1: how bare the trail of the herd is, a strip some seven metres wide and sixty long with a ragged edge.
+    static double trail(double x, double y, double step) {
+        const double u=x-kTrail[0], v=y-kTrail[1], along=u*std::sin(kTrailWay)+v*std::cos(kTrailWay), across=u*std::cos(kTrailWay)-v*std::sin(kTrailWay)+2.2*std::sin(along/11); if (std::fabs(across)>9 || std::fabs(along)>46) return 0;
+        const double torn=2.4*(cloud(x/3.1,y/3.1,86)-.5)+seen(.8,step)*1.1*(cloud(x/.8,y/.8,87)-.5)+seen(.23,step)*.4*(cloud(x/.23,y/.23,88)-.5); return ramp(4.6,3.3,std::fabs(across)+torn)*ramp(42,24,std::fabs(along)+4*torn);
     }
     static std::uint8_t byte(double v) { return std::uint8_t(std::clamp(v,0.,1.)*255+.5); }
 

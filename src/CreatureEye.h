@@ -62,6 +62,20 @@ inline Mesh tooth(int sides=8, int rows=5, double thick=.17, double hook=.30, do
     for (std::uint32_t i=0;i<std::uint32_t(rows);++i) for (std::uint32_t j=0;j+1<w;++j) { const auto q=i*w+j; for (auto k:{q,q+w,q+1}) m.faces.push_back(k); if (i+1<std::uint32_t(rows)) for (auto k:{q+1,q+w,q+w+1}) m.faces.push_back(k); } return m;
 }
 
+/// The same eye as a picture, RGBA in sRGB, for engines that draw it with a plain material: x of Point goes from 0 to side, y from side to 0. iris: linear.
+inline std::vector<std::uint8_t> picture(int side, const std::array<double,3>& iris, Pupil kind) {
+    std::vector<std::uint8_t> o; o.reserve(std::size_t(side)*std::size_t(side)*4); const auto step=[](double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }; const double R=kind==Pupil::man ? .52 : .80, w=2./side+.012;
+    const auto luck=[](int a, int b) { std::uint32_t h=std::uint32_t(a)*374761393u+std::uint32_t(b)*668265263u; h=(h^(h>>13))*1274126177u; return double((h^(h>>16))&1023u)/1023; };
+    const auto noise=[&](double x, double y, int around) { const int i=int(std::floor(x)), j=int(std::floor(y)); const double f=x-i, g=y-j, a=f*f*(3-2*f), b=g*g*(3-2*g); const auto at=[&](int p, int q) { return luck(((i+p)%around+around)%around,j+q); }; return (at(0,0)*(1-a)+at(1,0)*a)*(1-b)+(at(0,1)*(1-a)+at(1,1)*a)*b; };
+    for (int j=0;j<side;++j) for (int i=0;i<side;++i) {
+        const double x=(i+.5)*2/side-1, y=1-(j+.5)*2/side, across=std::hypot(x,y), a=x/R, b=y/R, r=std::hypot(a,b), turn=std::atan2(b,a)/6.283185307179586+.5; double hole=r-(kind==Pupil::man ? .36 : kind==Pupil::bead ? .74 : .40);
+        if (kind==Pupil::slit) hole=std::fabs(a)-.20*(1-b*b/.80); else if (kind==Pupil::bar) hole=std::hypot(std::max(std::fabs(a)-.42,0.),std::max(std::fabs(b)-.03,0.))-.22;
+        const double fibre=.6*noise(turn*64,r*3,64)+.4*noise(turn*160,r*5+9,160), tone=(.42+1.15*fibre*fibre+.25*fibre)*(1-.78*step(.70,1.,r))*(1-.45*(1-step(0,.10,hole)))*(1.45-.45*step(.02,.42,hole)), dark=step(-w,w,hole), white=step(.93-w*.5,1.05+w*.5,r);
+        for (int c=0;c<3;++c) { const double pale=kind==Pupil::man ? (c==0 ? .56 : c==1 ? .50 : .46)*(1-.35*step(.75,1.05,across)) : ((c==0 ? .15 : c==1 ? .10 : .07)*.6+iris[std::size_t(c)]*.14)*(1-.5*step(.85,1.05,across)); double v=(.0025+(iris[std::size_t(c)]*tone-.0025)*dark)*(1-white)+pale*white; if (kind==Pupil::facets) v=iris[std::size_t(c)]*(.10+.12*luck(int((x+2)*24),int((y+2)*24)));
+            v=std::clamp(v,0.,1.); o.push_back(std::uint8_t(std::lround(255*(v<=.0031308 ? v*12.92 : 1.055*std::pow(v,1/2.4)-.055)))); } o.push_back(255); }
+    return o;
+}
+
 /// p: a place on the unit eye; v, l: unit, from there to who looks and to the light, along the eye's own axes; iris: linear; kind: Pupil; px: how large a pixel is there, in radii of the eye.
 /// color: to be lit as any surface with this normal; rough: of the wet film over it; open: how much of the sky the lids leave.
 inline constexpr const char* kGlsl=R"(
