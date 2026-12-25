@@ -630,6 +630,7 @@ async function mount(canvas, o) {
     w.onmessage = e => {
       const m = e.data; w.spoke = true; if (m.fetch) return archive.ask(w, m.fetch, m.name, m.turn, m.from, m.size, m.wait); if (m.hurry) return archive.hurry(w, m.hurry, m.turn); if (m.unfetch) return archive.leave(w, m.unfetch); if (m.packed !== undefined) { packs.get(m.packed)(m); packs.delete(m.packed); return; } if (m.refined !== undefined) { if (m.why) { console.warn('world: whole maps: ' + m.why); M._world_bare(m.refined); } refining.delete(w); finer(); return; } if (hired.has(w) && m.failed !== undefined) { console.warn('world: a further ground worker: ' + m.why); hired.delete(w); w.terminate(); tired = performance.now() + 30000; return; } if (hired.has(w) && m.opened !== undefined) { w.need--; joins(w); return; }
       if (m.verdant !== undefined) { const f = turning.get(m.verdant); if (f) f(w); return; }
+      if (m.marsh !== undefined) { const f = sought.get('marsh'); sought.delete('marsh'); if (f) f(m.place); return; }
       if (m.shoal !== undefined) { const f = sought.get('shoal'); sought.delete('shoal'); if (f) f(m.place); return; }
       if (m.vistas !== undefined) { const f = sought.get(m.vistas); sought.delete(m.vistas); if (f) f(m.list); return; }
       if (m.opened !== undefined) { came_(`maps of ${names[m.opened]}, worker ${w.id}`); open[m.opened] = (open[m.opened] || 0) + 1; if (greens.has(m.opened)) w.postMessage({ verdure: m.opened, years: greens.get(m.opened) }); return; }
@@ -1310,6 +1311,13 @@ async function mount(canvas, o) {
       const w = pool.filter(w => !w.dead).reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (!w || sought.has('shoal')) return false;
       const place = await new Promise(ok => { sought.set('shoal', ok); setTimeout(() => { if (sought.get('shoal') === ok) { sought.delete('shoal'); ok(''); } }, 30000); w.postMessage({ shoal: body, lat: s.lat, lon: s.lon }); });
       if (!place || this.state().body !== id) return false; const [lat, lon, bed] = place.split(' ').map(Number); this.dive({ body: id, lat, lon, depth: bed - 5, heading: s.heading || 0, look: -6 }); return { lat, lon, bed };
+    },
+    /// Beside the water of the nearest bog or swamp (planet/Marsh.h): {lat, lon, warm: 0 a peat bog, 1 a swamp with trees in the water}; false where there is none. `how`: of the camera, as for go().
+    async marsh(id = this.state().body, how = {}, from = this.state()) {
+      const body = names.indexOf(id); for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 300) return false; await new Promise(ok => setTimeout(ok, 100)); }
+      const w = pool.filter(w => !w.dead).reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (!w || sought.has('marsh')) return false;
+      const place = await new Promise(ok => { sought.set('marsh', ok); setTimeout(() => { if (sought.get('marsh') === ok) { sought.delete('marsh'); ok(''); } }, 60000); w.postMessage({ marsh: body, lat: from.lat, lon: from.lon }); });
+      if (!place) return false; const [lat, lon, warm] = place.split(' ').map(Number); this.go({ body: id, lat, lon, distance: 14, tilt: 80, ...how }); return { lat, lon, warm };
     },
     /// Named places of a body: [{lat, lon, ...}], replaced by the next call; spotted(): those in sight, {i: its number, x, y in shares of the page, strength, metres}.
     spots(id, list = []) { this.placed = list; const b = names.indexOf(id), a = new Float64Array(list.flatMap(p => [p.lat, p.lon])); heap(new Uint8Array(a.buffer), p => M._world_spots(b, p, list.length)); return this; },

@@ -53,7 +53,7 @@ public:
     double warmth(Vec d) const override { return land_->warmth(d); }
     double sea() const override { return land_->sea(); }
     /// The heights the land was measured with; to be told of when Ground::measure() is.
-    void measure(const Survey* s) { survey_=s; nodes_.clear(); }
+    void measure(const Survey* s) const { survey_=s; lastKey_=~0ull; nodes_.clear(); }
     /// Places whose measured heights a tile needs besides its own, by the step they are asked with (Seabed::leans()).
     std::vector<std::pair<double,std::vector<Vec>>> leans(const Tile& tile, int n) const {
         const double step=tile.side(R_)/n; std::vector<std::pair<double,std::vector<Vec>>> out; if (!earth_ || step>kCoarsest) return out;
@@ -195,12 +195,12 @@ private:
         for (int i=0;i<3;++i) { const double peat=green*kMoss[0][i]+ochre*kMoss[1][i]+red*kMoss[2][i], lush=mix(kSwamp[0][i],kSwamp[1][i],ramp(.1,.4,hue)); static constexpr double mud[3]={.040,.028,.015}; k[i]=mix(cold*peat+s.warm*lush,mud[i],low*mix(.45,.7,s.warm))*tone; c.color[i]=byte(std::sqrt(mix(lin(c.color[i]),k[i],much))); }
         const auto to=[&](std::uint8_t& v, double q) { v=byte(mix(v/255.,q,much)); };
         const double pines=.30*ramp(.24,.42,up)*ramp(.0,.3,value(p,210,seed_+74u)), stand=mix(was*.10+pines*std::min(1.,.4+was),std::max(.82*wood,was*.45),s.warm);
-        to(c.trees,stand); to(c.grass,mix(.86,.92,s.warm)*(1-.55*low)*(1-.35*wood*s.warm)); to(c.sand,0); to(c.rock,0); to(c.ice,0); c.soil=byte(std::min(mix(c.soil/255.,.1+.5*low,much),1-c.snow/255.));
+        to(c.trees,stand); to(c.grass,mix(.58+.30*mott,.92,s.warm)*(1-.55*low)*(1-.35*wood*s.warm)); to(c.sand,0); to(c.rock,0); to(c.ice,0); c.soil=byte(std::min(mix(c.soil/255.,.1+.5*low,much),1-c.snow/255.));
         c.wet=std::uint8_t(std::max(double(c.wet),much*mix(170,255,low)+.5)); to(c.clear,1); if (much>.5) c.stone[0]=c.stone[1]=c.stone[2]=0;
         if (o.share>.42) { c.lake=std::uint8_t(std::min(127.,std::clamp(.5+deep/std::max(.05*step,.25),0.,1.)*255)); c.deep=float(std::max(deep,-2.)); }
     }
 
-    std::unique_ptr<Surface> land_; const Ground& ground_; const Vistas* vistas_; std::vector<Vec> keep_; double R_; bool earth_; std::uint32_t seed_=0; int near_=0; const Survey* survey_=nullptr;
+    std::unique_ptr<Surface> land_; const Ground& ground_; const Vistas* vistas_; std::vector<Vec> keep_; double R_; bool earth_; std::uint32_t seed_=0; int near_=0; mutable const Survey* survey_=nullptr;
     std::vector<std::pair<Vec,const Wetland*>> wet_; mutable std::unordered_map<std::uint64_t,Node> nodes_; mutable Node last_[4]; mutable std::uint64_t lastKey_=~0ull, lastKnown_=~0ull;
 };
 

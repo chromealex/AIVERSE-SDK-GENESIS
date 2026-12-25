@@ -607,7 +607,7 @@ void main() {
 })";
     struct Node {
         planet::Tile tile;
-        Vec centre; double reach=0, pit=0, sill=0, low=0, high=0, bottom=0, top=0, slope=.02, own=0, beds=0, asked=-1, born=0, seen=0, opened=-1;     // opened: when its children were drawn in its place; bottom, top: how low and high stands what is loaded of the tiles in it.
+        Vec centre; double reach=0, pit=0, sill=0, mire=0, low=0, high=0, bottom=0, top=0, slope=.02, own=0, beds=0, asked=-1, born=0, seen=0, opened=-1;     // opened: when its children were drawn in its place; bottom, top: how low and high stands what is loaded of the tiles in it.
         Vec across, along;
         gfx::BufferHandle vb, bed; std::vector<float> deep; mutable bool laid=false;     // deep: of fresh water over its bed at the knots, empty where there is none; bed: the same knots down there, made when somebody looks from below; laid: as they are now
         gfx::TextureHandle form, look, kind; int pack=-1, row=0;      // in a pack instead: which, and its place there
@@ -1043,7 +1043,7 @@ void main() {
         n.centre={s.centre[0],s.centre[1],s.centre[2]}; n.across={s.across[0],s.across[1],s.across[2]}; n.along={s.along[0],s.along[1],s.along[2]};
         float shift=radius<=0 ? 0 : float(planet::length(n.centre)-(double(s.low)+s.high)/2-radius);
         n.folded=s.folded>0; n.balls.clear(); if (n.folded) shift=0;
-        n.reach=s.reach; n.low=n.bottom=s.low+shift; n.high=n.top=s.high+shift; n.slope=s.slope; n.own=s.seen; n.beds=s.beds;
+        n.reach=s.reach; n.low=n.bottom=s.low+shift; n.high=n.top=s.high+shift; n.slope=s.slope; n.own=s.seen; n.beds=s.beds; n.mire=s.mire;
         n.knots.assign(s.knots,s.knots+kKnots); n.moved=n.dirty=n.laid=false; if (!n.folded && std::any_of(std::begin(s.deep),std::end(s.deep),[](float d) { return d>.02f; })) n.deep.assign(std::begin(s.deep),std::end(s.deep)); else n.deep.clear();
         n.pit=n.sill=0; if (!n.deep.empty()) { const auto [least,most]=std::minmax_element(n.deep.begin(),n.deep.end()); n.pit=std::max(*most,0.f); n.sill=std::max(*least,0.f); }
         if (packs) n.ready=pack(dev,n,s);
@@ -1318,6 +1318,11 @@ public:
         for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready) w=i->second.water; }
         if (!w || w[0]<=0) return o;
         planet::WaterLook q; q.thick=w[4]; o.sight=q.sight(); std::copy(w+1,w+4,o.color); o.silt=w[5]; o.algae=w[6]; o.peat=std::max(double(w[4])-w[5]-w[6],0.); return o;
+    }
+    /// How much of a place is a bog or a swamp, 0..1, by the finest tile that is loaded there.
+    double mire(int body, Vec dir) const {
+        if (folds(body)) return 0; double a, b, o=0; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2;
+        for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready) o=i->second.mire; } return o;
     }
     /// Height over the radius of the mesh that is loaded there; false when there is none.
     /// `sea`: how high the level of the sea lies over the ground there; below zero no sea, on sunken land too.

@@ -19,6 +19,7 @@ struct Sheet {
     float coast;                                // above 0: the sea stands over some of it, a basin that no sea reaches does not count
     float beds;                                 // above 0: the rock lies in beds that are seen in a wall (planet::Surface::ledged)
     float seen;                                 // above 0: the colour is a satellite's own picture (planet/Scars.h), crowns and all
+    float mire;                                 // how much of its middle is a bog or a swamp (planet/Marsh.h), 0..1
     float water[7];                             // of the sea and the lakes at the middle: above 0 measured; colour, linear; how thick 0..1; shares of silt, algae (planet/Murk.h). Peat is the rest
     Knot knots[kKnots];
     float deep[(kMesh+1)*(kMesh+1)];            // metres of a river or a lake over its bed, whose mesh lies at the water; on the banks below 0, how far they stand over it; -1e9: nobody knows of any there

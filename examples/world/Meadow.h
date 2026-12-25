@@ -18,6 +18,8 @@ struct Meadow {
     static constexpr double kWide=9;        // metres
     static constexpr double kFern=8*planet::kPi;       // added to the turn of a tuft that is a fern or a horsetail
     static constexpr double kBloom=12*planet::kPi;      // of a low flowering plant
+    static constexpr double kReed=16*planet::kPi;       // of a reed or a cattail, which stand in the water too
+    static constexpr double kCotton=20*planet::kPi;     // of cotton grass, over the peat of a cold bog
     static int level(double radius) { return std::clamp(int(std::lround(std::log2(radius*planet::kPi/2/kWide))),0,24); }
 
     static std::uint32_t mix(std::uint32_t a, std::uint32_t b, std::uint32_t c) { std::uint32_t h=a*0x9E3779B1u^b*0x85EBCA77u^c*0xC2B2AE3Du; h^=h>>15; h*=0x2C1B3C6Du; h^=h>>12; h*=0x297A2D39u; return h^h>>15; }
@@ -31,13 +33,22 @@ struct Meadow {
     static void grow(const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) {
         constexpr int N=32, W=N+3; double high[W*W]; planet::Cover cover[W*W]; s.fill(t,N,high,cover);
         const double R=s.radius(), sea=s.sea(), parched=s.parched(); const bool ferns=s.ferns(); const planet::Wood* wood=s.wood(); const planet::Vec middle=t.at(.5,.5)*(R+high[(N/2+1)*W+N/2+1]);
-        std::vector<Tuft> low, tall;
+        std::vector<Tuft> low, tall; double marshy=0; for (const auto& q:{std::array{.5,.5},std::array{0.,0.},std::array{1.,0.},std::array{0.,1.},std::array{1.,1.}}) marshy=std::max(marshy,s.mire(t.at(q[0],q[1])).share);
         for (int j=0;j<kSide;++j) for (int i=0;i<kSide;++i) {
             // Numbers of the lattice of the whole face, so neighbours know nothing of tiles.
             const std::int64_t X=std::int64_t(t.x)*kSide+i, Y=std::int64_t(t.y)*kSide+j; const std::uint32_t h=mix(std::uint32_t(X),std::uint32_t(Y),std::uint32_t(t.face)), g=mix(h,77,5);
             const double u=(i+.5+(part(h,0)-.5)*.95)/kSide, v=(j+.5+(part(h,1)-.5)*.95)/kSide, x=u*N, y=v*N; const int a=std::min(int(x),N-1), b=std::min(int(y),N-1); const double p=x-a, q=y-b;
             const auto at=[&](int n, int m) { return high[(b+m+1)*W+a+n+1]; }; const auto& c=cover[(b+(q>.5)+1)*W+a+(p>.5)+1];
             const double ground=(at(0,0)*(1-p)+at(1,0)*p)*(1-q)+(at(0,1)*(1-p)+at(1,1)*p)*q; if (ground<sea+.05 || c.snow>60) continue;
+            if (marshy>.3 && c.deep>-1e8f) {        // beds of reeds along the water of a marsh and in it as deep as a knee; cotton grass on wet peat
+                const auto mire=s.mire(t.at(u,v)); const double bed=cloud(X*.021,Y*.021,12)*.7+cloud(X*.09,Y*.09,13)*.3, near=std::clamp((c.deep+.26)*7,0.,1.)*std::clamp((.62-c.deep)*4,0.,1.), rich=.35+.65*mire.warm;
+                const bool reed=mire.share>.45 && part(mix(h,17,9),0)<near*std::clamp((bed-.62+.16*rich)*7,0.,1.)*.8, cotton=!reed && c.lake<=127 && mire.share>.45 && mire.warm<.5 && part(mix(h,19,9),1)<std::clamp((.30+c.deep)*6,0.,1.)*std::clamp((cloud(X*.05,Y*.05,14)-.50)*4,0.,1.)*.55;
+                if (reed || cotton) {
+                    const planet::Vec d=t.at(u,v)*(R+ground)-middle; Tuft o; o.at[0]=float(d.x); o.at[1]=float(d.y); o.at[2]=float(d.z); o.turn=float(part(g,0)*2*planet::kPi+(reed ? kReed : kCotton)); o.rank=float((g>>8&65535)/65535.0);
+                    o.dry=float((reed ? .18+.30*(1-mire.warm) : .25)+.25*part(g,3)); o.color=float((60*65536+72*256+34)); o.size=float(reed ? (1.5+1.1*part(g,1))*(.7+.5*rich) : .8+.5*part(g,1)); tall.push_back(o); continue;
+                }
+            }
+            if (c.lake>127) continue;
             // Bare places between: animals walk there and the rain does not reach.
             const double open=wood && wood->glade>0 && c.trees>0 ? std::clamp((1.25-planet::faunaFar(t.at(u,v),R)/wood->glade)*3,0.,1.) : 0;       // light reaches the grass of a glade
             const double wide=cloud(X*.014,Y*.014,1), fine=cloud(X*.085,Y*.085,2), cover01=std::max(c.grass/255.0,.85*open), share=std::clamp(cover01*1.6-.1,0.,1.)*std::clamp((fine*.6+wide*.7-.18)*2.4,.42,1.);
