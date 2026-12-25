@@ -40,7 +40,7 @@ function shore(z, w) {
   }
   return best && { lat: best.lat, lon: best.lon, heading: best.heading };
 }
-// The relief as height.bin has it, for genesis_globe --relief.
+// The relief as height.bin has it, for genesis_globe --drawn.
 async function packed(z, w) {
   const n = z.length, raw = new Uint8Array(2 * n); for (let i = 0, last = 0; i < n; i++) { if (i % w === 0) last = 0; const v = Math.max(-32768, Math.min(32767, Math.round(z[i] > 0 ? Math.max(z[i] / 2, 1) : z[i] / 8))), d = (v - last) << 16 >> 16, q = (d << 1 ^ d >> 15) & 65535; last = v; raw[i] = q & 255; raw[n + i] = q >> 8; }
   return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());

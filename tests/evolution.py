@@ -54,6 +54,11 @@ def main():
         req = {"planet": "earth"}
         r = subprocess.run([str(tmp / f"genesis_globe{ev.EXE}"), json.dumps(req), str(tmp / "earth" / "globe"), "--width", "512"], capture_output=True, text=True)
         assert r.returncode == 0, r.stderr
+        # An own planet at another age (examples/site/forge/past.js): heights drawn before keep the numbers its animals are made by, measured ones have none.
+        for flag, own in (("--drawn", True), ("--relief", False)):
+            r = subprocess.run([str(tmp / f"genesis_globe{ev.EXE}"), json.dumps(req), str(tmp / flag), "--width", "512", flag, str(tmp / "earth/globe/height.bin")], capture_output=True, text=True)
+            g = json.loads((tmp / flag / "globe.json").read_text(encoding="utf-8")) if not r.returncode else {}
+            assert ("make" in g) == own and g.get("relief") == ("drawn" if own else "measured"), (flag, r.stderr)
         assert ev.build(tmp, tmp / "earth", req, print)
         d = json.loads((tmp / "earth/evolution/evolution.json").read_text(encoding="utf-8"))
         F = d["frames"]
