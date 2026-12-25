@@ -10,6 +10,7 @@
 //         underC   temperature under the star, C;  until: Myr after which a newborn one is set;  steam: its steam keeps it hot;  wet: water lies over what would melt}
 //   GenesisLava.young(system, p, m)       Myr for which such a world stays molten after its birth, and whether steam keeps it so: [Myr, steam]
 //   GenesisLava.molten(system, p, m)      is it still so
+//   GenesisLava.lay(info, answer, pa)     the numbers of a planet for the scene (globe.json) with that melt on it, under air of pa pascals; also for the catalogue (tools/world/melts.mjs)
 //   GenesisLava.story(answer, p, m, light)   {lines, advice} in the words of the page, light: of the star, the Sun's
 //
 // Heat of the depths: 87 mW/m2 on the Earth, as pull and as the age to the power -1/2 (src/ExoplanetSolvent.h, examples/planet/Heat.h). A planet's own number comes from the model,
@@ -43,6 +44,13 @@ function of(q, p, m, r) {
   if (heat >= RIVERS && !wet) return { ...out, melt: 'rivers', cause: 'tide' };
   return out;
 }
+const CLEAR = 3e4;      // Pa: the air over molten rock is drawn no thicker, or nobody would see it; the page says so
+function lay(info, d, pa) {
+  Object.assign(info, { vistas: 'melt,cone', craters: 0, plants: { canopy: null, ground: null, aquatic: null } }); if (d.sea !== null) info.meltSea = d.sea;
+  const a = info.air; if (!a || pa <= 2e4) return info; info.air = { ...a, miePermille: 2500, mieTint: [1000, 640, 400] };      // ash hangs over it where there is air to carry it
+  if (pa > CLEAR) { for (const k of ['densityPermille', 'rayleighPermille', 'columnPermille', 'hazeMicroPerM']) info.air[k] = Math.round(a[k] * CLEAR / pa); Object.assign(info.air, { direct: [900, 800, 475], ground: [904, 801, 621] }); info.overcast = false; }
+  return info;
+}
 /// What stands on the panel: numbers as they are, forge.js writes them out. x: times; w: years in tens of thousands, as some languages count.
 function story(d, p, m, light = 1) {
   const say = (lines, advice = null) => ({ lines, advice }), io = { x: d.tide }, myr = { n: Math.max(1, Math.round(d.until)), w: Math.max(1, Math.round(d.until)) * 100 }, near = { n: +(.08 * Math.sqrt(light)).toPrecision(1) };
@@ -54,5 +62,5 @@ function story(d, p, m, light = 1) {
   if (m) return say([here, ...(d.tide > .005 ? [['Приливы греют его слабо: {x} от нагрева Ио.', io]] : [])], ['Придвиньте спутник к планете или вытяните его орбиту: приливы расплавят камень']);
   return say([here], ['Море лавы бывает у самой звезды, ближе {n} а. е., и у планет моложе {m} млн лет', { ...near, m: myr.n, w: myr.w }]);
 }
-const out = { of, young, molten, story, SOLIDUS, RIVERS, IO }; root.GenesisLava = out; if (typeof module !== 'undefined') module.exports = out;
+const out = { of, young, molten, lay, story, SOLIDUS, RIVERS, IO, CLEAR }; root.GenesisLava = out; if (typeof module !== 'undefined') module.exports = out;
 })(typeof self !== 'undefined' ? self : globalThis);
