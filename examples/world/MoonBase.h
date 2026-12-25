@@ -41,6 +41,8 @@ public:
     /// A place of the base: metres to the east, to the north, over the ground there.
     Vec place(double x, double z, double high) const { const Vec d=planet::normalize(up_*radius_+east_*x+north_*z); return d*(radius_+ground(x,z)+high); }
     Vec east() const { return east_; } Vec north() const { return north_; } Vec up() const { return up_; }
+    /// Where somebody or something that moves is at a time: kind 0 on foot, 1 a hoop, 2 a strider; metres to the east and to the north. False: there is none such.
+    bool moving(int kind, int n, double t, double& x, double& z) const { for (const auto& w:walkers_) if (w.kind==kind && n--==0) { const double whole=w.length*2, s=std::fmod(t*w.pace+w.from*whole,whole); const auto a=planet::MoonGround::along(w.way,s>w.length ? 1-(s-w.length)/w.length : s/w.length); x=a[0]; z=a[1]; return true; } return false; }
     double brightness() const { return magnitude_; }
 
     bool init(gfx::Device& dev) override {
@@ -109,7 +111,7 @@ private:
     const Made& form(gfx::Device& dev, int part, int kind, bool near) {
         const int key=part*64+kind*2+near; auto [i,fresh]=forms_.try_emplace(key); if (!fresh) return i->second; const lunar::Fine f{near ? 1 : 0}; const double g=spec_.base.moon.gravity; const unsigned s=unsigned(spec_.base.seed%100000)+unsigned(kind)*97u+unsigned(part)*7u; hamlet::Mesh m; const auto k=spec_.manner;
         switch (part) { case kPod: m=lunar::pod(k,hue_,g,s,f,false); break; case kGarden: m=lunar::pod(k,hue_,g,s,f,true); break; case kHeart: m=lunar::heart(k,hue_,g,s,f); break; case kPetals: m=lunar::petals(hue_,s,f); break; case kSmelter: m=lunar::smelter(hue_,f); break; case kEmber: m=lunar::ember(hue_,f); break; case kShaft: m=lunar::shaft(hue_,f); break; case kComb: m=lunar::comb(hue_,planet::MoonGround::kPit-4,f); break; case kStem: m=lunar::stem(hue_,g,f); break;
-            case kDrops: m=lunar::ringOfDrops(hue_,22,f); break; case kLander: m=lunar::lander(hue_,taste_,f); break; case kHoops: m=lunar::hoop(hue_,f); break; case kCabin: m=lunar::cabin(hue_,taste_,f); break; case kCarrier: m=lunar::carrier(hue_,taste_,f); break; case kTorso: m=lunar::torso(hue_,taste_,unsigned(kind),f); break; case kLimb: m=lunar::limb(kind%3==0 ? taste_.hull : kind%3==1 ? taste_.accent : lunar::operator*(hue_.wall,1.3),lunar::kSuit,.075,.05,f); break; default: m=lunar::limb(hue_.second,lunar::kGlaze,.17,.07,f); }
+            case kDrops: m=lunar::ringOfDrops(hue_,22,f); break; case kLander: m=lunar::lander(hue_,taste_,f); break; case kHoops: m=lunar::hoop(hue_,f); break; case kCabin: m=lunar::cabin(hue_,taste_,f); break; case kCarrier: m=lunar::carrier(hue_,taste_,f); break; case kTorso: m=lunar::torso(k,hue_,taste_,unsigned(kind),f); break; case kLimb: m=lunar::limb(lunar::operator*(kind%3==0 ? taste_.hull : kind%3==1 ? hue_.wall : taste_.second,kind%3==0 ? .8 : 1.15),lunar::kSuit,.075,.05,f); break; default: m=lunar::limb(hue_.second,lunar::kGlaze,.17,.07,f); }
         i->second=load(dev,m); return i->second;
     }
     /// Covered ways: ribbed tubes half in the ground, all in one mesh from the middle of the base.
@@ -190,6 +192,8 @@ void main(){ vec3 n=a_n.xyz/127.5-1., s=cAt.xyz+cRight.xyz*a_at.x+cAhead.xyz*a_a
 #ifdef SUNS
   airUp=up;
 #endif
+  // A thread is never thinner than the eye can follow it.
+  if(int(a_n.w+.5)==7) s+=normalize(cRight.xyz*n.x+cAhead.xyz*n.y+cUp.xyz*n.z)*max(length(s)*cHow.x*.62-.022/cAt.w,0.);
   v_pos=s; v_own=a_at; v_n=normalize(cRight.xyz*n.x/dot(cRight.xyz,cRight.xyz)+cAhead.xyz*n.y/dot(cAhead.xyz,cAhead.xyz)+cUp.xyz*n.z/dot(cUp.xyz,cUp.xyz)); v_c=vec4(a_c.rgb*a_c.rgb,a_c.a); v_l=a_l; v_uv=a_uv; v_stuff=a_n.w;
   v_sun=airSunAt(r,mu)*.31830989*smoothstep(-.012,.012,mu); v_sky=airy()?airSky(mu)*.31830989:vec3(0.); airThrough(normalize(s),length(s)*cAt.w,v_haze,v_left); gl_Position=u_viewProj*vec4(place(s),1.); }
 )";
@@ -207,9 +211,9 @@ void main(){
   vec3 p=v_own+mod(cHow.y,31.)*3.7, base=v_c.rgb, own=vec3(0.); float near=smoothstep(.10,.015,foot), rough=mix(.92,.12,v_c.a), metal=0., a=many(p*.55), b=many(p*3.1), lamp=v_l.g*cHow.z;
   if(s==0){ // laid down ring upon ring by a stream of molten ground: every ring a little otherwise, runs of glass where it was hottest
     float z=v_own.z+.16*(a-.5), w=.21, ring=line(z,w,.022,foot), lay=dice(vec3(floor(z/w),3.,1.)); base*=(.80+.34*lay*smoothstep(.5,.05,foot))*(.78+.46*a)*(1.-.45*ring); base*=.86+.28*b; float glass=smoothstep(.60,.74,many(vec3(p.xy*1.5,p.z*.35)+9.)); base=mix(base,base*.42,glass); rough=mix(.92,.33,glass); n=normalize(n+(vec3(speck(p*3.3),speck(p*3.3+9.),speck(p*3.3+17.))-.5)*.16*near+up*(fract(z/w)-.5)*.42*near); base=mix(base,cSoil.rgb*1.05,smoothstep(.35,.75,dot(n,up))*smoothstep(.40,.62,a)*.55); }
-  else if(s==1){ base*=.80+.40*a; rough=mix(rough,rough*.6,b); n=normalize(n+(vec3(speck(p*5.),speck(p*5.+9.),speck(p*5.+17.))-.5)*.05*near); }
+  else if(s==1){ base*=.80+.40*a; base*=mix(vec3(1.),vec3(1.12,.94,1.10),smoothstep(.3,.7,many(vec3(p.xy*.4,p.z*.12)))); rough=mix(rough,rough*.6,b); n=normalize(n+(vec3(speck(p*5.),speck(p*5.+9.),speck(p*5.+17.))-.5)*.05*near); }
   else if(s==2){ // light goes through it, less where a vein runs
-    float q=v_uv.x+.22*(many(p*1.3)-.5), side=abs(fract(q)-.5), rib=smoothstep(.44,.5,side), fine=line(v_uv.y+.8*side+.25*(b-.5),.42,.022,foot)*.6; vec2 c=vec2(q*7.,v_uv.y*2.3); float net=smoothstep(.10,.0,abs(speck(vec3(c,1.))-.5))*.45*near; float dark=clamp(rib+fine+net,0.,1.); base*=(1.-.55*dark)*(.8+.4*a); float thick=1./max(abs(dot(n,v)),.25); own=cWall.rgb*lamp*(1.-.82*dark)*(.30+.55*smoothstep(.2,.9,many(p*.6+4.)))/sqrt(thick); rough=.38; }
+    float q=v_uv.x+.22*(many(p*1.3)-.5), side=abs(fract(q)-.5), rib=smoothstep(.44,.5,side), fine=line(v_uv.y+.8*side+.25*(b-.5),.42,.022,foot)*.6; vec2 c=vec2(q*7.,v_uv.y*2.3); float net=smoothstep(.10,.0,abs(speck(vec3(c,1.))-.5))*.45*near; float dark=clamp(rib+fine+net,0.,1.); base*=(1.-.55*dark)*(.8+.4*a); float thick=1./max(abs(dot(n,v)),.25); own=cWall.rgb*lamp*(1.-.82*dark)*(.30+.55*smoothstep(.2,.9,many(p*.6+4.)))/sqrt(thick); rough=.38; base=mix(base,base*vec3(1.9,1.5,.7),smoothstep(.45,.75,many(p*.35+21.))*.6); }
   else if(s==3){ float crack=smoothstep(.035,.0,abs(many(p*.55+2.)-.5)), snow=smoothstep(.45,.75,a); base=mix(base*vec3(.72,.88,1.),vec3(.80,.84,.88),snow*.55+crack*.35); rough=mix(.12,.75,snow); own=mix(cWall.rgb,vec3(.45,.75,1.),.35)*lamp*(.16+.30*many(p*.4+8.))*(1.+crack)*(.35+.65*abs(dot(n,v))); }
   else if(s==4){ float mid=line(v_uv.x,50.,.018,foot), side=line(v_uv.y-abs(v_uv.x)*1.1,.23,.010,foot); base=mix(base,vec3(.10,.075,.05),max(mid,side*.6)); rough=.22; }
   else if(s==5){ metal=1.; rough=.10+.10*b; } else if(s==6){ base*=.75+.40*a; metal=.65; rough=mix(.50,.26,b); }
@@ -222,7 +226,7 @@ void main(){
   vec3 ground=cSoil.rgb*(v_sun*max(mu,0.)+v_sky), home=cShine.rgb*aSun.rgb*.31830989, diffuse=v_sun*nl*shade*day+open*(v_sky*(.5+.5*lift)+ground*(.5-.5*lift)*.85+home*max(dot(n,cHome.xyz),0.));
   if(s==2) diffuse+=v_sun*max(-dot(n,aTo.xyz),0.)*.35*day; vec3 F0=mix(vec3(.04),base,metal), h=normalize(v+aTo.xyz); float al=max(rough*rough,.01), a2=al*al, nh=max(dot(n,h),0.), D=a2/(3.14159265*pow(nh*nh*(a2-1.)+1.,2.)), k=al*.5, vis=.25/((nv*(1.-k)+k)*(max(nl,.001)*(1.-k)+k)); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.);
   vec3 re=reflect(-v,n); float t=dot(re,up), soft=.03+rough*.7; vec3 seen=mix(ground,v_sky,smoothstep(-soft,soft,t))*open, Fs=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
-  vec3 c=base*(1.-metal)*diffuse+seen*Fs+v_sun*3.14159265*min(D*vis,30.)*F*nl*shade*day+own*(.22+1.1*cSoil.w);
+  vec3 c=base*(1.-metal)*diffuse+seen*Fs+v_sun*3.14159265*min(D*vis,30.)*F*nl*shade*day+own*(.07+.42*cSoil.w);
 #ifdef SUNS
   c+=base*(1.-metal)*moreLight(v_pos,n,face,v,.12,1.,1.);
 #endif

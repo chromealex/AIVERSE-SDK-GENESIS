@@ -91,7 +91,8 @@ inline Site site(const Moon& m, const std::function<double(V, double)>& high, V 
 /// Grown: living stalks with swollen chambers, for those who never had fire; Spun: nests hung on needles and threads, where next to nothing weighs them down; Blown: lenses blown from ice.
 enum class Manner : std::uint8_t { Cast, Grown, Spun, Blown };
 inline constexpr std::array<const char*,4> kMannerNames{"cast","grown","spun","blown"};
-inline Manner manner(const Moon& m, bool fire, std::uint64_t seed) { return !fire ? Manner::Grown : m.icy ? Manner::Blown : m.gravity<.62 && detail::chance(seed,77)<.6 ? Manner::Spun : Manner::Cast; }
+/// Those who carve rock at home melt it here, for no cave is waiting; those who let a reef grow bring living skins along; who builds of ice finds it only on a moon of ice.
+inline Manner manner(const Moon& m, nation::Craft c) { switch (c) { case nation::Craft::Grown: case nation::Craft::Reef: return Manner::Grown; case nation::Craft::Spun: return Manner::Spun; case nation::Craft::Frozen: return m.icy ? Manner::Blown : Manner::Cast; default: return m.icy ? Manner::Blown : Manner::Cast; } }
 
 /// A covered way between two doors, or a road.
 struct Way { Point a, b; double built=0; bool tunnel=false; };
