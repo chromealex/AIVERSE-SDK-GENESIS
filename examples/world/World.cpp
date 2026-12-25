@@ -1928,16 +1928,12 @@ public:
     static double planet_smooth(double t) { t=clampd(t,0,1); return t*t*(3-2*t); }
     /// Daylight on snow at the mouth.
     float3 dayAtMouth() const { if (moonOf<0) return {1,1,1}; const int s=sunOf(moonOf); const double k=.12+.8*clampd(dot(planet::normalize(space.axes(moonOf,jd).in(starward(moonOf,s))),door(way.at()).up)*2.2,0,1); return {float(k),float(k*.985),float(k*.96)}; }
-    /// The measured water round the eye, led over from cell to cell: by the way the eye has gone since, so that nothing of the last place comes along on a flight, and by time where only the map got finer.
+    /// The measured water round the eye, led over from place to place.
     WaterAt waterHere(int body, Vec up, double dt) {
-        const WaterAt now=ground.waters(body,up); const double gone=length(up-waterBy_)*space.bodies[std::size_t(body)].radius; waterBy_=up;
-        if (body!=waterOf_ || !(water_.sight>0) || !(now.sight>0) || gone>1500) { waterOf_=body; return water_=now; }
-        const double k=std::min(1.,dt+gone/1500); const auto to=[&](auto& a, auto b) { a=std::remove_reference_t<decltype(a)>(a+(b-a)*k); };
-        double off=std::fabs(std::log(now.sight/water_.sight)); for (int i=0;i<3;++i) off=std::max(off,double(std::fabs(now.color[i]-water_.color[i]))*20);
-        if (off<.01) return water_=now; else dirty=true;      // a picture at rest is not drawn again, and would keep a colour half way
-        water_.sight=std::exp(std::log(water_.sight)+(std::log(now.sight)-std::log(water_.sight))*k); for (int i=0;i<3;++i) to(water_.color[i],now.color[i]); to(water_.silt,now.silt); to(water_.algae,now.algae); to(water_.peat,now.peat); return water_;
+        const double gone=body==waterOf_ ? length(up-waterBy_)*space.bodies[std::size_t(body)].radius : 1e12; waterOf_=body; waterBy_=up;
+        const WaterAt o=water_.lead(ground.waters(body,up),gone,dt); if (water_.turning()) dirty=true; return o;
     }
-    WaterAt water_; int waterOf_=-1; Vec waterBy_{};
+    planet::WaterRound<WaterAt> water_; int waterOf_=-1; Vec waterBy_{};
     Frame inFrame(double dt, int w, int h) const { Frame f; f.camera=camera; f.width=w; f.height=h; f.seconds=seconds; f.dt=float(dt); return f; }
     /// Nothing outside is seen: a picture of the room alone.
     void frameCosmos(double dt) {
