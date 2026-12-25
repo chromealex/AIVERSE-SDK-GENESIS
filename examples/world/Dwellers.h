@@ -99,6 +99,12 @@ public:
         if (!q.group || strides(q.act)) return 0; if (q.group==1) { const double u=q.order*2.2-seconds_*.42, w=.5+.5*std::cos(2*kPi*u); return std::pow(w,5)*(.8+.2*dice(q.id,33)); }
         const auto turn=std::uint32_t(seconds_/4.5), who=std::uint32_t(dice(q.group,turn)*3); if (q.slot%3!=who) return .06; const double t=seconds_*5; const auto n=std::uint32_t(t); const double a=dice(q.group^turn*977u,n)>.42, b=dice(q.group^turn*977u,n+1)>.42, f=t-n; return a+(b-a)*f*f*(3-2*f);
     }
+    /// Words that began within the last `dt` seconds, of a people that is heard when it speaks: f(who, force 0..1, pitch 0..1). In a meeting all speak in a wave, among few one by turns.
+    template<class F> void words(double dt, const F& f) const {
+        if (customs_.speech==Speech::Flash || customs_.speech==Speech::Roots) return; const double each=customs_.speech==Speech::Knock ? .38 : customs_.speech==Speech::Thrum ? 1.7 : .56;
+        for (auto i:near_) { const auto& q=all_[i]; if (q.inside || !q.group || strides(q.act)) continue; const double t=(q.group==1 ? seconds_-q.order*5.2 : seconds_)/each, was=t-dt/each; const auto n=std::int64_t(std::floor(t)); if (n==std::int64_t(std::floor(was))) continue; const auto k=std::uint32_t(n);
+            if (q.group==1) { if (k%8<3 && q.id%5==0) f(q,.55,.35+.3*dice(k%8,5)); continue; } const auto turn=std::uint32_t(seconds_/4.5), who=std::uint32_t(dice(q.group,turn)*3); if (q.slot%3==who && dice(q.group^turn*977u,k)>.3) f(q,.35+.4*dice(q.id,k),dice(q.id,k*3u)); }
+    }
     const Customs& customs() const { return customs_; }
     const std::vector<One>& all() const { return all_; }
     const std::vector<Tame>& tame() const { return tame_; }
@@ -272,12 +278,12 @@ private:
     /// Out of a wall and on along it, the way that is shorter to where they want to go.
     void slide(One& q, const Plot& p, const Step& to, double step) const {
         const double s=std::sin(p.heading), c=std::cos(p.heading), e=.28*body_, W=p.width/2+e, D=p.depth/2+e; const auto in=[&](double x, double z) { const double dx=x-p.x, dz=z-p.z; return Point{c*dx-s*dz,s*dx+c*dz}; }; Point a=in(q.x,q.z), t=in(to.x,to.z); if (W-std::fabs(a.x)<D-std::fabs(a.z)) { a.x=a.x<0 ? -W : W; const double way=t.x*a.x>0 && std::fabs(t.x)>=W ? t.z-a.z : (std::fabs(t.z)>D ? t.z : a.z+t.z*.2); a.z+=way<0 ? -step : step; } else { a.z=a.z<0 ? -D : D; const double way=t.z*a.z>0 && std::fabs(t.z)>=D ? t.x-a.x : (std::fabs(t.x)>W ? t.x : a.x+t.x*.2); a.x+=way<0 ? -step : step; }
-        const double x=p.x+c*a.x+s*a.z-q.x, z=p.z-s*a.x+c*a.z-q.z, k=std::min(1.,3*step/std::max(std::hypot(x,z),1e-9)); q.x+=x*k; q.z+=z*k;
+        const double x=p.x+c*a.x+s*a.z-q.x, z=p.z-s*a.x+c*a.z-q.z, k=std::min(1.,2.2*step/std::max(std::hypot(x,z),1e-9)); q.x+=x*k; q.z+=z*k;
     }
     /// Nobody walks through anybody: who walks gives way, to the right.
     void part(double dt) {
         const double r=.52*body_; cells_.clear(); const auto cell=[&](double x, double z) { return (std::int64_t(std::floor(x/r))<<32)^(std::int64_t(std::floor(z/r))&0xffffffff); }; for (auto i:near_) if (!all_[i].inside) cells_.push_back({cell(all_[i].x,all_[i].z),i}); std::sort(cells_.begin(),cells_.end());
-        for (auto i:near_) { auto& q=all_[i]; if (q.inside || !strides(q.act) || q.ghost>0) continue; for (int a=-1;a<=1;++a) for (int b=-1;b<=1;++b) { const auto key=cell(q.x+a*r,q.z+b*r); for (auto it=std::lower_bound(cells_.begin(),cells_.end(),std::pair<std::int64_t,std::size_t>{key,0});it!=cells_.end() && it->first==key;++it) { if (it->second==i) continue; const auto& p=all_[it->second]; const double dx=q.x-p.x, dz=q.z-p.z, d=std::hypot(dx,dz), least=r*(q.size+p.size)*.5; if (d>=least) continue; const double push=std::min(least-d,1.1*dt), ux=d>1e-4 ? dx/d : std::cos(q.turn), uz=d>1e-4 ? dz/d : -std::sin(q.turn); q.x+=(ux+.6*std::cos(q.turn))*push; q.z+=(uz-.6*std::sin(q.turn))*push; } } }
+        for (auto i:near_) { auto& q=all_[i]; if (q.inside || !strides(q.act) || q.ghost>0) continue; const double hadX=q.x, hadZ=q.z; for (int a=-1;a<=1;++a) for (int b=-1;b<=1;++b) { const auto key=cell(q.x+a*r,q.z+b*r); for (auto it=std::lower_bound(cells_.begin(),cells_.end(),std::pair<std::int64_t,std::size_t>{key,0});it!=cells_.end() && it->first==key;++it) { if (it->second==i) continue; const auto& p=all_[it->second]; const double dx=q.x-p.x, dz=q.z-p.z, d=std::hypot(dx,dz), least=r*(q.size+p.size)*.5; if (d>=least) continue; const double push=std::min(least-d,1.1*dt), ux=d>1e-4 ? dx/d : std::cos(q.turn), uz=d>1e-4 ? dz/d : -std::sin(q.turn); q.x+=(ux+.6*std::cos(q.turn))*push; q.z+=(uz-.6*std::sin(q.turn))*push; } } if (const double d=std::hypot(q.x-hadX,q.z-hadZ), most=1.8*dt;d>most) { q.x=hadX+(q.x-hadX)*most/d; q.z=hadZ+(q.z-hadZ)*most/d; } }
         for (const auto& c:carts_) for (auto i:near_) { auto& q=all_[i]; const double dx=q.x-c.x, dz=q.z-c.z, d=std::hypot(dx,dz), least=1.25*body_; if (q.inside || d>=least || d<1e-4) continue; const double push=std::min(least-d,1.4*dt); q.x+=dx/d*push; q.z+=dz/d*push; }
     }
     void graze(Tame& q, double dt) {

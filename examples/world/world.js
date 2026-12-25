@@ -1316,7 +1316,7 @@ async function mount(canvas, o) {
       const bytes = await new Promise(ok => { sought.set('township', ok); w.postMessage({ township: body, numbers: JSON.stringify(p.numbers), moons: (p.moons || []).length, index, year }); }); if (this.towning !== turn) return null;
       if (!bytes || !heap(bytes, a => M._world_settle(body, a, bytes.length))) return null; this.walled ||= walls(); return this.townState();
     },
-    townState() { const p = M._world_settled() >> 3, [people, outside, carriers, ready, lat, lon, radius, houses, carts] = M.HEAPF64.subarray(p, p + 9); return people ? { people, outside, carriers, ready, lat, lon, radius, triangles: { houses, carts } } : null; },
+    townState() { const p = M._world_settled() >> 3, [people, outside, carriers, ready, lat, lon, radius, houses, carts, bodies] = M.HEAPF64.subarray(p, p + 10); return people ? { people, outside, carriers, ready, bodies, lat, lon, radius, triangles: { houses, carts } } : null; },
     /// Who lives in the water of an invented planet: [{name, line, film}]; empty where nobody does, and for real worlds.
     shoals: id => pools[id] && pools[id].kinds || [],
     /// Down into its nearest water shallow enough for daylight at the bed; false where there is none.
@@ -1709,6 +1709,8 @@ async function mount(canvas, o) {
     },
     /// Animals that have begun to call since the last question: {mass in kg, length, distance in metres, side -1..1, force 0..1, seconds, mouth}. Who fights roars in turn.
     cries() { const n = M._malloc(4), a = M._world_cries(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n); for (let i = 0; i + 6 < c; i += 7) { const [mass, length, distance, side, force, seconds, mouth] = M.HEAPF32.subarray(a + i, a + i + 7); out.push({ mass, length, distance, side, force, seconds, mouth: mouth > 0 }); } return out; },
+    /// What is heard of a settlement (Settlers.h): fire, wheels, engines: how loud they go on beside the camera; blows: what has begun since the last question, {sort, distance in metres, side -1..1, force, pitch 0..1, tall}.
+    noises() { const n = M._malloc(4), a = M._world_noises(n) >> 2, c = M.HEAP32[n >> 2], [fire, wheels, engines] = M.HEAPF32.subarray(a, a + 3), blows = []; M._free(n); for (let i = 3; i + 5 < c; i += 6) { const [sort, distance, side, force, pitch, tall] = M.HEAPF32.subarray(a + i, a + i + 6); blows.push({ sort: ['hammer', 'tool', 'spade', 'word', 'knock', 'hum'][sort], distance, side, force, pitch, tall }); } return { fire, wheels, engines, blows }; },
     /// Models of animals in memory: {all, fine}. Out of the picture a model keeps only its far copies and small pictures, and comes whole again when it is seen.
     beasts_() { const n = M._malloc(4), all = M._world_beasts(n), fine = M.HEAP32[n >> 2]; M._free(n); return { all, fine }; },
     /// The engine's number of an animal, its file fetched once for as long as the scene keeps it.

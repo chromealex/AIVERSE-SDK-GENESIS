@@ -170,7 +170,34 @@ function makeCry({hz,rings,seconds,rough,mouth}){
 }
 // How it comes over to somebody so far off: weaker with the way, duller as the air eats the high tones (thin air eats more), later by the speed of sound.
 const carried=(c,a)=>({gain:dB(voice(c,a).db-3)/(1+c.distance/(3+1.5*c.length)),low:clamp(1000*Math.pow(6/(.005*Math.max(c.distance,1)*101325/Math.max(a.P,1)),1/1.6),150,20000),late:c.distance/a.speed});
-const MAKE={cry:makeCry,tick:makeTick,wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,pulsar:makePulsar,hole:makeHole,rain:makeRain,thunder:makeThunder};
+// ---- a settlement (world/Settlers.h) -------------------------------------------------------------------------------
+// One blow of work or one word. A body so tall has a throat a seventh of its height, open at one end: its rings go by the speed of sound of this air, the voice itself by the size of the one who speaks.
+function makeBlow({sort,hz,rings=[]}){
+  const len={hammer:.32,tool:.16,spade:.42,word:.36,knock:.5,hum:1.9}[sort],n=Math.ceil(len*RATE),x=new Float32Array(n),rnd=dice(53+Math.round(hz)),rust=pink(rnd);
+  if(sort==='word'||sort==='hum'){
+    const w=rings.map(f=>{const a=TAU*Math.min(f,RATE*.42)/RATE,q=Math.exp(-Math.PI*(f*.09+50)/RATE);return {a:2*q*Math.cos(a),b:-q*q,g:1-q,p:0,q:0};});let ph=0;const bend=rnd()*.5-.25;
+    for(let i=0;i<n;i++){const t=i/n,env=sort==='hum'?Math.pow(Math.sin(Math.PI*t),.7):Math.min(1,t/.09)*Math.pow(1-t,.8)*(.75+.25*Math.sin(TAU*t*2.2+hz));ph+=hz*(1+bend*(t-.4)*(sort==='hum'?.15:1))/RATE;ph-=Math.floor(ph);
+      const src=(ph<.35?Math.sin(Math.PI*ph/.35):0)-.22+rust()*(sort==='hum'?.05:.35)*(t<.12?2.5:.6);let y=src*.08;for(const k of w){const v=k.a*k.p+k.b*k.q+src*k.g;k.q=k.p;k.p=v;y+=v;}x[i]=y*env;}
+  }else{
+    // Wood, stone and earth: a click that dies at once, a few tones of the thing that was struck, the dull push of the ground.
+    const set={hammer:[[1,.055,.8],[2.71,.028,.45],[5.1,.012,.25]],tool:[[1,.022,.7],[2.32,.014,.5],[4.2,.007,.35]],knock:[[1,.11,1],[1.62,.06,.45]],spade:[[1,.05,.5]]}[sort];
+    for(let i=0;i<n;i++){const t=i/RATE,on=Math.min(1,i/6);let y=0;for(const [k,d,g] of set)y+=g*Math.sin(TAU*hz*k*t)*Math.exp(-t/d);y+=.5*(rnd()*2-1)*Math.exp(-t/.003);if(sort==='spade')y+=2.2*rust()*Math.min(1,t/.03)*Math.exp(-Math.max(0,t-.04)/.09);x[i]=y*on;}
+  }
+  let top=1e-6;for(const v of x)top=Math.max(top,Math.abs(v));const fade=Math.min(n,Math.round(.02*RATE));for(let i=0;i<n;i++)x[i]*=.8/top*(i>n-fade?(n-i)/fade:1);return x;
+}
+// What goes on beside the ear: a fire that crackles, wheels and feet on earth, the even hum of what a force drives.
+function makeHearth(_,sec=14){const n=(sec+1)*RATE,x=new Float32Array(n),rnd=dice(61),air_=pink(rnd),slow=sway(rnd,.5),low=pole(500);let q=0;for(let i=0;i<n;i++){q+=low*(air_()-q);x[i]=q*(.7+.3*slow());}
+  for(let k=0;k<sec*9;k++){const from=Math.floor(rnd()*(n-900)),a=.25+1.6*Math.pow(rnd(),6),f=900+3800*rnd(),d=.0012+.005*rnd();for(let i=0;i<900;i++){const t=i/RATE;x[from+i]+=a*(rnd()*2-1)*Math.exp(-t/d)*(.5+.5*Math.sin(TAU*f*t));}}return level(loop(x,RATE),.07);}
+function makeRoll(_,sec=12){const n=(sec+1)*RATE,x=new Float32Array(n),rnd=dice(67),dust=pink(rnd),slow=sway(rnd,.22),low=pole(260),high=pole(1500);let a=0,b=0;for(let i=0;i<n;i++){const v=dust(),turn=.6+.4*Math.pow(.5+.5*Math.sin(TAU*i/RATE*1.25),3);a+=low*(v-a);b+=high*(v-b);x[i]=(a*1.7+.25*(b-a))*turn*(.8+.2*slow());}
+  for(let k=0;k<sec*3;k++){const from=Math.floor(rnd()*(n-4000)),f=300+260*rnd();for(let i=0;i<4000;i++){const t=i/RATE;x[from+i]+=.09*Math.sin(TAU*(f+90*Math.sin(TAU*7*t))*t)*Math.sin(Math.PI*i/4000);}}return level(loop(x,RATE),.08);}
+function makeDrive(_,sec=8){const n=(sec+1)*RATE,x=new Float32Array(n),rnd=dice(71),dust=pink(rnd),slow=sway(rnd,.8);let p=0;for(let i=0;i<n;i++){p+=(62+1.5*slow())/RATE;x[i]=.5*Math.sin(TAU*p)+.3*Math.sin(TAU*2*p+.6)+.14*Math.sin(TAU*5*p)+.25*dust();}return level(loop(x,RATE),.08);}
+// How a blow comes to the ear: {hz, rings, gain, low, late}. A thicker air rings lower throats no lower, but carries more.
+const HZ={hammer:420,tool:1150,spade:150,knock:92,word:210,hum:96};
+function heard(b,a){const tall=clamp(b.tall||1.7,.3,4),throat=.1*tall,talks=b.sort==='word'||b.sort==='hum',hz=HZ[b.sort]*Math.pow(1.7/tall,talks?1:.4)*(.8+.45*b.pitch);
+  return {hz,rings:talks?[1,2.6,4.6].map((k,i)=>k*(1+(i?1:-1)*.22*(b.pitch-.5))*a.speed/4/throat):[],gain:b.force*{hammer:1.1,tool:.6,spade:.45,knock:.9,word:.4,hum:.5}[b.sort]*dB(10*Math.log10(Math.max(a.rho*a.speed,1e-6)/416.5))/(1+b.distance/3),low:clamp(1000*Math.pow(6/(.005*Math.max(b.distance,1)*101325/Math.max(a.P,1)),1/1.6),150,20000),late:b.distance/a.speed};}
+// Loops of what goes on, for play(): n is noises() of the scene.
+const homely=n=>[['hearth',n.fire,.9],['roll',n.wheels,.8],['drive',n.engines,.6]].map(([make,k,g])=>({make,with:{},gain:g*(1-Math.exp(-Math.max(k||0,0)*1.4))})).filter(l=>l.gain>.012);
+const MAKE={blow:makeBlow,hearth:makeHearth,roll:makeRoll,drive:makeDrive,cry:makeCry,tick:makeTick,wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,pulsar:makePulsar,hole:makeHole,rain:makeRain,thunder:makeThunder};
 
 // ---- the files: sound/*.mp3, cut by tools/site/sounds.py ------------------------------------------------------------
 const NASA='NASA/JPL-Caltech/LANL/CNES/CNRS/ISAE-Supaéro',IOWA='NASA, The University of Iowa, CC BY 4.0';
@@ -276,7 +303,7 @@ function place(v){
   if(raw){const id=s.craft;s.craft=undefined;if(id){s.altitude=raw.altitude;if(!/^flight-/.test(id))s.craft=raw.distance;}return s;}
   const at=parts.find(x=>x.guest&&x.guest.held),g=at&&at.guest,c=g&&g.held;s.craft=c&&(c.group==='orbit'||c.live)&&at.cam?at.cam.dist*(g.unit||1):undefined;return s;
 }
-const api={voice,carried,pick,place,beside,hole,caught,air,wind,waves,slowed,star,pulsar,make:MAKE,loop,RATE,FILES,KINDS,FASTER};
+const api={heard,homely,voice,carried,pick,place,beside,hole,caught,air,wind,waves,slowed,star,pulsar,make:MAKE,loop,RATE,FILES,KINDS,FASTER};
 if(typeof module!=='undefined'){module.exports=api;return;}
 window.GenesisSound=api;
 
@@ -338,10 +365,22 @@ function herd(){
   const e=E(),v=e&&e.view,f=v&&[v,v.live,v.stage].map(x=>x&&x.fauna).find(x=>x&&x.cries);if(!f)return;let all;try{all=f.cries();}catch(x){return;}      // asked for without sound too, or old calls would come at once when it is turned on
   if(on&&ctx&&world&&!document.hidden&&!(e.flight&&e.flight.flying))for(const c of all)try{cry(c,air(world,null));}catch(x){console.warn(x);}
 }
+// A settlement near the camera: every blow when its arm comes down, a word when it is said, and what goes on without an end.
+const anvils=new Map();let ringing=0,town_=null;
+function blow(b,a){
+  if(ringing>14||!(a.P>THIN))return;const h=heard(b,a);if(h.gain<.008)return;const step=(x,k)=>+Math.pow(2,Math.round(Math.log2(x)*k)/k).toPrecision(3),with_={sort:b.sort,hz:step(h.hz,4),rings:h.rings.map(x=>step(x,3))},id=JSON.stringify(with_);
+  let s=anvils.get(id);if(!s){const x=makeBlow(with_);s=ctx.createBuffer(1,x.length,RATE);s.copyToChannel(x,0);anvils.set(id,s);if(anvils.size>48)anvils.delete(anvils.keys().next().value);}
+  const src=ctx.createBufferSource(),gain=ctx.createGain(),low=ctx.createBiquadFilter(),side=ctx.createStereoPanner?ctx.createStereoPanner():null;src.buffer=s;src.playbackRate.value=clamp(h.hz/with_.hz,.85,1.18)*(.97+.06*Math.random());low.type='lowpass';low.frequency.value=h.low;gain.gain.value=Math.min(h.gain,1.2);
+  src.connect(low).connect(gain);if(side){side.pan.value=clamp(b.side*.8,-1,1);gain.connect(side).connect(out);}else gain.connect(out);ringing++;src.onended=()=>{ringing--;};src.start(ctx.currentTime+h.late);
+}
+function village(){
+  const e=E(),v=e&&e.view,f=v&&[v,v.live,v.stage].map(x=>x&&x.fauna).find(x=>x&&x.noises);if(!f){town_=null;return;}try{town_=f.noises();}catch(x){town_=null;}
+  if(town_&&on&&ctx&&world&&!document.hidden&&!(e.flight&&e.flight.flying))for(const b of town_.blows)try{blow(b,air(world,null));}catch(x){console.warn(x);}
+}
 let retry=0;
 function look(){
   if(!on)return;const e=E(),v=e&&e.view,busy=!world||!v||!v.state||e.flight&&e.flight.flying;let p=null,at=null;if(!busy)try{at=place(v);p=pick(world,at,choice);}catch(x){console.warn(x);}
-  api.now=p;if(ctx){const ls=p?p.layers.filter(l=>!lost||(l.file||'')!==lost||performance.now()>retry):[];play(ls);if(at)thunder(p,at.weather);}
+  api.now=p;if(ctx){const ls=p?p.layers.filter(l=>!lost||(l.file||'')!==lost||performance.now()>retry):[];play(p&&town_&&p.key!=='none'?ls.concat(homely(town_)):ls);if(at)thunder(p,at.weather);}
   const key=p?[p.key,p.kind,p.title,p.text,lost].join('|'):'-';if(key===shown)return;shown=key;if(lost)retry=performance.now()+8000;
   if(!p){tell.hidden=true;card.hidden=true;tell.setAttribute('aria-expanded',false);return;}
   const bad=lost&&p.layers.some(l=>l.file===lost);tell.hidden=false;tell.children[0].textContent=T(KINDS[p.kind]);tell.children[1].textContent=p.title;tell.setAttribute('aria-label',tell.title=T(KINDS[p.kind])+': '+p.title);
@@ -370,6 +409,6 @@ addEventListener('genesis:land',e=>{world=e.detail.world;look();});addEventListe
 // After a call or another app an iPhone gives the sound back only to a finger that is lifted.
 const wake=()=>{if(ctx&&on&&!document.hidden&&ctx.state!=='running')ctx.resume().catch(()=>{});};for(const n of ['pointerup','touchend','click'])addEventListener(n,wake,{capture:true,passive:true});
 document.addEventListener('visibilitychange',()=>{if(ctx&&on)document.hidden?ctx.suspend():wake();});
-setInterval(look,250);setInterval(herd,60);words();if(T.onchange)T.onchange(words);if(T.words){T.words('sound/lang/');addEventListener('DOMContentLoaded',words);}
+setInterval(look,250);setInterval(herd,60);setInterval(village,60);words();if(T.onchange)T.onchange(words);if(T.words){T.words('sound/lang/');addEventListener('DOMContentLoaded',words);}
 api.site={box,look,get on(){return on;},set on(x){if(x!==on)set(!!x);}};
 })();

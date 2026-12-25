@@ -1057,16 +1057,22 @@ public:
         }
         if (body!=settlers.body()) townsmen_.fill(-1); townsAsked_=-100; settlers.set(body,space.bodies[std::size_t(body)].radius,std::move(t)); return true;
     }
+    bool townsman(int who) const { return herd && herd->alive(townsmen_[std::size_t(who)]); }
     void townsman(int who, int beast) { if (who>=0 && who<Township::kWho && herd && herd->alive(beast)) { townsmen_[std::size_t(who)]=beast; herd->need(beast); dirty=true; } }
     const std::vector<Beast>& townsfolk(int near, double dt) {
         static const std::vector<Beast> none; if (settlers.body()!=near || !herd || stroll.on()) return none; const Vec eye=views[std::size_t(near)].frame.eye; const double off=settlers.away(near,eye); if (off>Settlers::kFar) return none; const double R=space.bodies[std::size_t(near)].radius;
         if (off<Settlers::kNear*2 && seconds-townsAsked_>20) for (int i=0;i<Township::kWho;++i) { if (settlers.town().kinds[std::size_t(i)]<0) continue; if (herd->alive(townsmen_[std::size_t(i)])) { herd->need(townsmen_[std::size_t(i)]); continue; } townsAsked_=seconds; pageTownsman(near,i,settlers.town().kinds[std::size_t(i)],settlers.town().speeds[std::size_t(i)]); }
-        Settlers::Now now; now.eye=eye; now.sun=normalize(space.axes(near,jd).in(starward(near,sunOf(near)))); const double hours=std::max(settlers.town().dayHours,.1); now.day=std::floor(jd*24/hours); now.warm=groundC;
+        Settlers::Now now; now.eye=eye; now.sun=normalize(space.axes(near,jd).in(starward(near,sunOf(near)))); const double hours=std::max(settlers.town().dayHours,.1); now.day=std::floor(jd*24/hours); now.warm=groundC; now.seconds=seconds;
         now.hour=settlers.town().locked ? std::fmod(jd*24,24.) : std::fmod(36+std::remainder(planet::longitude(settlers.over(0,0))-planet::longitude(now.sun),360.)/15,24.); if (rain) { now.rain=std::min(rain->now.fall,1.); now.storm=std::min(rain->now.storm,1.); now.wind=rain->now.wind; }
         const Settlers::Ground land{[&,near](Vec d) { double h=0; return ground.height(near,d,R,h) ? h : NAN; },[&,near](Vec d) { double h=0, level=0; return extra[std::size_t(near)].sea && ground.height(near,d,R,h,&level) && level>=0 ? 0. : -1e9; }};
         const Dwellers::Look look{{townsmen_[Township::Man],townsmen_[Township::Woman]},townsmen_[Township::Elder],townsmen_[Township::Child],townsmen_[Township::Tame]};
-        return settlers.step(dt,now,land,look,[&](int k) { return herd->alive(k) ? herd->stride(k) : 1.; });
+        const auto& all=settlers.step(dt,now,land,look,[&](int k) { return herd->alive(k) ? herd->stride(k) : 1.; }); const auto v=camera.view(); const auto& f=views[std::size_t(near)].frame;
+        for (const auto& n:settlers.noises()) { if (noises_.size()>=48*kNoise) break; double h=0; ground.height(near,n.dir,R,h); const Vec at=n.dir*(R+h+.6*n.size); const double metres=length(at-eye); if (metres>400) continue; const float3 c=v.transformPoint(f.toScene(at)); const float l=std::sqrt(c.x*c.x+c.y*c.y+c.z*c.z); noises_.insert(noises_.end(),{float(n.sort),float(metres),l>0 ? c.x/l : 0,float(n.force),float(n.pitch),float(n.size)}); }
+        return all;
     }
+    static constexpr int kNoise=6; std::vector<float> noises_;
+    /// First what goes on in the settlement: fire, wheels, wheels driven by a force; then what has begun since the last question: Settlers::Sort, metres off, -1 left .. 1 right, force, pitch 0..1, metres tall.
+    std::vector<float> noises() { auto o=std::exchange(noises_,{}); Settlers::Murmur m; if (settlers.body()>=0 && settlers.body()==pose_.body) m=settlers.murmur(pose_.body,pose_.eye); o.insert(o.begin(),{float(m.fire),float(m.wheels),float(m.strong)}); return o; }
     /// Everybody who is of a place and not of the wild.
     const std::vector<Beast>& crews(int near, double dt) {
         static std::vector<Beast> both; const auto& folk=townsfolk(near,dt); const auto& small=clinkered(near,dt); if (folk.empty()) return small; if (small.empty()) return folk; both=folk; both.insert(both.end(),small.begin(),small.end()); return both;
@@ -3289,9 +3295,9 @@ EMSCRIPTEN_KEEPALIVE void world_animal(int body, int kind, int beast) { app->ani
 /// A settlement for a body, bytes of Township::packed() as the worker made them; no bytes: it is taken away. 0: not such bytes. Who lives there is asked for with townsman().
 EMSCRIPTEN_KEEPALIVE int world_settle(int body, const std::uint8_t* bytes, int size) { return app->settle(body,bytes,std::size_t(size)); }
 EMSCRIPTEN_KEEPALIVE void world_townsman(int who, int beast) { app->townsman(who,beast); }
-/// {residents, of them outside and near the camera, carriers, share of the houses that stand ready, latitude, longitude, radius, triangles of houses, of carriers}
+/// {residents, of them outside and near the camera, carriers, share of the houses that stand ready, latitude, longitude, radius, triangles of houses, of carriers, how many of the kinds of those who live there have their bodies here}
 EMSCRIPTEN_KEEPALIVE const double* world_settled() {
-    static double s[9]; std::fill(s,s+9,0.); const auto& t=app->settlers; if (t.body()<0) return s; const auto up=t.over(0,0); s[0]=double(t.life().all().size()); s[1]=double(t.life().open().size()); s[2]=double(t.haul().all().size()); s[3]=t.abodes->ready(); s[4]=planet::latitude(up); s[5]=planet::longitude(up); s[6]=t.town().homes.radius; s[7]=double(t.abodes->triangles()); s[8]=t.bustle ? double(t.bustle->triangles()) : 0; return s;
+    static double s[10]; std::fill(s,s+10,0.); const auto& t=app->settlers; if (t.body()<0) return s; const auto up=t.over(0,0); s[0]=double(t.life().all().size()); s[1]=double(t.life().open().size()); s[2]=double(t.haul().all().size()); s[3]=t.abodes->ready(); s[4]=planet::latitude(up); s[5]=planet::longitude(up); s[6]=t.town().homes.radius; s[7]=double(t.abodes->triangles()); s[8]=t.bustle ? double(t.bustle->triangles()) : 0; for (int i=0;i<Township::kWho;++i) s[9]+=t.town().kinds[std::size_t(i)]<0 || app->townsman(i); return s;
 }
 /// What the walls of its houses are made of: names of examples/world/materials, one a line; the pictures of each go to world_settle_sheet(), 512 x 1024, four bytes a pixel.
 EMSCRIPTEN_KEEPALIVE const char* world_settle_sheets() { static std::string s; s.clear(); for (const auto& n:Abodes::sheets()) s+=n+'\n'; return s.c_str(); }
@@ -3315,6 +3321,7 @@ EMSCRIPTEN_KEEPALIVE void world_sleep(int on) { app->away=on!=0; }
 /// Pictures of animals that wait to be packed.
 EMSCRIPTEN_KEEPALIVE int world_packing() { return app->packing(); }
 /// Rows of five floats, see herds().
+EMSCRIPTEN_KEEPALIVE const float* world_noises(int* count) { static std::vector<float> o; o=app->noises(); *count=int(o.size()); return o.data(); }
 EMSCRIPTEN_KEEPALIVE const float* world_cries(int* count) { static std::vector<float> o; o=app->cries(); *count=int(o.size()); return o.data(); }
 EMSCRIPTEN_KEEPALIVE const float* world_herds(int* count) { static std::vector<float> o; o=app->herds(); *count=int(o.size()/5); return o.data(); }
 EMSCRIPTEN_KEEPALIVE void world_cards(int body, double gm, int star, int airless, const char* json) { app->addCards(body,gm,star,airless,json); app->dirty=true; }
