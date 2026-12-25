@@ -16,7 +16,7 @@ using barter::pow;
 inline constexpr int kMedia=3;      // how anything can get from one body to another: through the air, through what is drunk and eaten, through a third that carries it
 inline constexpr std::array<nation::Said,kMedia> kMediaSaid{{{"с дыханием","by breath"},{"через воду","through water"},{"через укусы","by bites"}}};
 // GIVEN(germs): how often one who lives with beasts brings a new germ to his own, and how far the numbers of germs scatter: the Earth; to come out of the beasts of each planet and how near they are to the people.
-inline constexpr double kSpill=5e-9;        // a year for each who lives with beasts, a tenth of that for all others: set by the first crowd illnesses, some five thousand years ago
+inline constexpr double kSpill=1e-9;        // a year for each who lives with beasts, a tenth of that for all others: set by the first illnesses that stayed, some five thousand years ago
 inline constexpr double kKeep=300;          // so many ill at a time, or chance ends it between two waves
 inline constexpr double kInherit=.3;        // share of what sets those apart who live from those who die that their children have
 inline constexpr double kChild=.3;          // of children it kills so much less than of grown ones
@@ -45,7 +45,7 @@ inline bool stays(const Germ& g, double r, double together, double turn) { retur
 inline double settles(const Germ& g) { double s=0; for (double v:g.goes) s+=v; return .01+.12*(1-g.goes[0]/std::max(s,1e-9)); }
 
 // GIVEN(suspects): how many comparisons it takes to tell the cause of an illness from all else the ill have in common: set by the middle of the nineteenth century on the Earth.
-inline constexpr double kSuspects=6e17;
+inline constexpr double kSuspects=1.5e17;
 /// Comparisons made in a year: by clerks who can read, each as quick as their boards allow.
 inline double compares(double clerks, double reckon) { return clerks*1e7*.1*reach::reckonOf(reckon); }
 /// Share of a medium they can shut, when they have made so many comparisons.

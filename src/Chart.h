@@ -26,8 +26,8 @@ inline constexpr int kLands=24, kWide=512;       // how finely it is looked at: 
 inline double ramp(double a, double b, double v) { return nation::Ground::ramp(a,b,v); }
 /// How much of what grows on good ground grows here, 0..1: rain, warmth, and fields that are not too steep (Decline.h).
 inline double worth(double rainMm, double warmC, double slope) { return ramp(150,700,rainMm)*ramp(-8,8,warmC)*(1-ramp(.12,.4,slope)*.7); }
-// GIVEN(rough): ground is rough at every scale, and the shorter the step the steeper: slopes grow as its power of minus three tenths, down to a field of a hundred metres; measured on the Earth.
-inline double slopeOf(double rise, double km) { return rise/(km*1000)*barter::pow(km/.1,.3); }
+// GIVEN(rough): ground is rough at every scale, and the shorter the step the steeper: heights go like a random walk, so slopes grow as the root of how many times the step is shorter, down to a field of a hundred metres; so the spectrum of the Earth's relief has it.
+inline double slopeOf(double rise, double km) { return rise/(km*1000)*std::sqrt(std::max(km/.1,1.)); }
 
 /// rain, warm, slope, wet, dry, flat, trees: as those who live there have it. km2: ground where something grows; gives: worth of all of it, km2 of good ground. lat, lon: its middle, degrees.
 struct Place { double rain=0, warm=0, slope=0, wet=0, dry=0, flat=0, trees=0, km2=0, gives=0, lat=0, lon=0; };
