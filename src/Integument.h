@@ -61,7 +61,7 @@ inline double toCone(const Cone& c, V p, double* along=nullptr) {
 
 
 /// Bones that follow one another without a branch.
-struct Chain { V from; double thick=.01, apart=0, melt=0; std::vector<int> bones; int of=-1, at=-1; double join=.01; std::vector<double> way; double length=0; };      // of: the chain it grows from; at: the bone there; way: metres from its root to every bone
+struct Chain { V from; double thick=.01, apart=0, melt=0, blend=0; std::vector<int> bones; int of=-1, at=-1; double join=.01; std::vector<double> way; double length=0; };      // of: the chain it grows from; at: the bone there; way: metres from its root to every bone
 
 inline double middle(const Bone& b) { return std::min(1.,b.flat)*.5*(b.ra+b.rb); }
 
@@ -80,37 +80,40 @@ inline std::vector<Chain> chains(const Form& f, std::vector<int>& chainOf) {
 class Flesh {
 public:
     struct Piece { Cone cone; double small=0, melt=0, reach=0; V mid; int chain=0, bone=0; };      // small: the least half width, what the mesh has to follow; melt: over how much it goes into those of its own chain
-    std::vector<Piece> pieces; std::vector<Chain> chain; std::vector<int> chainOf; std::vector<int> all; double melt=0, least=1e9;
+    std::vector<Piece> pieces; std::vector<Chain> chain; std::vector<int> chainOf; std::vector<int> all; double melt=0, least=1e9, wide_=0;
 
     explicit Flesh(const Form& f) {
-        chain=chains(f,chainOf); const auto add=[&](V a, V b, double ra, double rb, double flat, V up, int bone, int own, double k) { Piece p; p.cone.a=a; p.cone.b=b; p.cone.ra=ra; p.cone.rb=rb; p.cone.flat=flat; const V d=unit(b-a); V u=up-d*dot(up,d); if (len(u)<.1) u=std::fabs(d.z)<.9 ? V{0,0,1}-d*d.z : V{0,1,0}-d*d.y; p.cone.up=unit(u); p.cone.bone=bone; p.cone.chain=own; p.bone=bone; p.chain=own; p.small=std::max(1e-5,std::min(ra,rb)*.5+.5*std::max(ra,rb))*std::min(1.,flat); p.melt=k; p.mid=(a+b)*.5; p.reach=len(b-a)*.5+std::max(ra,rb)*std::max(1.,flat); pieces.push_back(p); };
+        chain=chains(f,chainOf); const auto add=[&](V a, V b, double ra, double rb, double flat, V up, int bone, int own, double k) { Piece p; const double steep=.7*len(b-a); if (ra>rb) rb=std::max(rb,ra-steep); else ra=std::max(ra,rb-steep); p.cone.a=a; p.cone.b=b;      // a stump that tapers faster is no cone: its distance would jump
+            p.cone.ra=ra; p.cone.rb=rb; p.cone.flat=flat; const V d=unit(b-a); V u=up-d*dot(up,d); if (len(u)<.1) u=std::fabs(d.z)<.9 ? V{0,0,1}-d*d.z : V{0,1,0}-d*d.y; p.cone.up=unit(u); p.cone.bone=bone; p.cone.chain=own; p.bone=bone; p.chain=own; p.small=std::max(1e-5,std::min(ra,rb)*.5+.5*std::max(ra,rb))*std::min(1.,flat); p.melt=k; p.mid=(a+b)*.5; p.reach=len(b-a)*.5+std::max(ra,rb)*std::max(1.,flat); pieces.push_back(p); };
         std::vector<std::vector<int>> of(chain.size()); for (int i=0;i<int(f.muscles.size());++i) { const auto& m=f.muscles[std::size_t(i)]; const int a=chainOf.at(std::size_t(m.from)), b=chainOf.at(std::size_t(m.to)); of[std::size_t(std::max(a,b))].push_back(i); }      // a muscle belongs to the limb it moves
         for (std::size_t c=0;c<chain.size();++c) {
             for (int i:chain[c].bones) { const Bone& b=f.bones[std::size_t(i)]; add(b.a,b.b,b.ra,b.rb,b.flat,b.up,i,int(c),.55*std::min(b.ra,b.rb)*std::min(1.,b.flat)); }
             for (int i:of[c]) { const auto& m=f.muscles[std::size_t(i)]; const V d=m.b-m.a, p=m.a+d*.30, q=m.a+d*.62; const auto near=[&](V x) { const Bone &u=f.bones[std::size_t(m.from)], &w=f.bones[std::size_t(m.to)]; const auto far=[&](const Bone& b) { const V e=b.b-b.a; return len(x-b.a-e*std::clamp(dot(x-b.a,e)/std::max(dot(e,e),1e-12),0.,1.)); }; return far(u)<=far(w) ? m.from : m.to; };
                 const double k=.55*m.r; add(m.a,p,m.r*.30,m.r*.92,1,{0,1,0},near(mix(m.a,p,.5)),int(c),k); add(p,q,m.r*.92,m.r*.86,1,{0,1,0},near(mix(p,q,.5)),int(c),k); add(q,m.b,m.r*.86,m.r*.24,1,{0,1,0},near(mix(q,m.b,.5)),int(c),k); } }
         for (auto& c:chain) { const Bone &r=f.bones[std::size_t(c.bones[0])]; c.from=r.a; c.thick=std::max(r.ra,1e-9); double w=0; for (int i:c.bones) w+=.5*(f.bones[std::size_t(i)].ra+f.bones[std::size_t(i)].rb)*std::min(1.,f.bones[std::size_t(i)].flat); c.apart=c.of>=0 && c.length<2.5*c.thick ? 0 : .34*w/double(c.bones.size()); c.melt=std::max(c.melt,c.of>=0 ? c.join : 0); if (c.of>=0) chain[std::size_t(c.of)].melt=std::max(chain[std::size_t(c.of)].melt,c.join); }      // a stump is a swelling and no limb
-        for (const auto& c:chain) if (c.of>=0) melt=std::max(melt,c.join); for (int i=0;i<int(pieces.size());++i) { all.push_back(i); melt=std::max(melt,pieces[std::size_t(i)].melt); least=std::min(least,pieces[std::size_t(i)].small); }
+        for (const auto& c:chain) { wide_=std::max(wide_,c.apart); if (c.of>=0) melt=std::max(melt,c.join); } for (int i=0;i<int(pieces.size());++i) { all.push_back(i); { auto& c=chain[std::size_t(pieces[std::size_t(i)].chain)]; c.blend=std::max(c.blend,pieces[std::size_t(i)].melt); } melt=std::max(melt,pieces[std::size_t(i)].melt); least=std::min(least,pieces[std::size_t(i)].small); }
     }
     static double blend(double a, double b, double k) { const double h=std::max(k-std::fabs(a-b),0.)/k; return h*h*k*.25; }
     /// of: numbers of the pieces that may matter there, in the order of the list. Below 0 inside.
     double at(V p, const std::vector<int>& of) const {
-        double own[128], sum[128], low[128]; const int n=std::min(int(chain.size()),128); for (int i=0;i<n;++i) { own[i]=low[i]=1e9; sum[i]=0; }
-        for (int i:of) { const Piece& q=pieces[std::size_t(i)]; if (q.chain>=n) continue; double& o=own[q.chain]; const V m=p-q.mid; const double far=o+q.reach+q.melt; if (o<1e8 && far>0 && dot(m,m)>=far*far) continue; const double d=toCone(q.cone,p); o=o>1e8 ? d : std::min(o,d)-blend(o,d,q.melt); }
-        for (int c=n-1;c>=0;--c) { const double t=std::min(own[c],low[c])-std::sqrt(sum[c]); low[c]=t; const int up=chain[std::size_t(c)].of; if (up>=0 && t<1e8) { if (own[up]<1e8) { const double b=blend(own[up],t,chain[std::size_t(c)].join); sum[up]+=b*b; } low[up]=std::min(low[up],t); } }      // limbs of one trunk melt into it, not into each other
+        double own[128], sum[128]; int here[128], n=0;      // here: the chains that have a piece in the list
+        const auto known=[&](int c) { for (int i=0;i<n;++i) if (here[i]==c) return true; return false; };
+        for (int i:of) { const Piece& q=pieces[std::size_t(i)]; const int c=q.chain; if (c>=128) continue; if (!n || here[n-1]!=c) { here[n++]=c; own[c]=1e9; sum[c]=0; } double& o=own[c]; const V m=p-q.mid; const double far=o+q.reach+q.melt; if (o<1e8 && far>0 && dot(m,m)>=far*far) continue; const double d=toCone(q.cone,p); o=o>1e8 ? d : std::min(o,d)-blend(o,d,q.melt); }      // the pieces of a chain lie side by side in the list
+        for (int i=0;i<n;++i) { const int c=here[i], up=chain[std::size_t(c)].of; if (up>=0 && std::fabs(own[c])<1e8 && known(up)) { const double b=blend(own[up],own[c],chain[std::size_t(c)].join); sum[up]+=b*b; } } double f=1e9, d1=1e8; for (int i=0;i<n;++i) { f=std::min(f,own[here[i]]-std::sqrt(sum[here[i]])); d1=std::min(d1,own[here[i]]); }      // limbs of one trunk melt into it, not into each other
         // Limbs stay apart however close they lie, or the skin would grow together there and tear in the first step: along the middle between two of them goes a slit,
         // but for the place where one leaves the other.
-        int a=-1; double d1=1e8; for (int i=0;i<n;++i) if (own[i]<d1) { d1=own[i]; a=i; } if (a<0 || low[0]>4*melt) return low[0]; double f=low[0]; for (int i=0;i<n;++i) if (i!=a && own[i]<1e8 && .5*(chain[std::size_t(a)].apart-(own[i]-d1))>f) if (const double g=gap(p,a,i);g>0) f=std::max(f,.5*(g-(own[i]-d1))); return f;
+        if (f>4*melt) return f; int close[128], k=0; for (int i=0;i<n;++i) if (.5*(wide_-(own[here[i]]-d1))>f) close[k++]=here[i];
+        for (int i=0;i<k;++i) for (int j=i+1;j<k;++j) { const int a=close[i], b=close[j]; const double off=own[a]+own[b]-2*d1; if (.5*(std::min(chain[std::size_t(a)].apart,chain[std::size_t(b)].apart)-off)>f) f=std::max(f,.5*(gap(p,a,b)-off)); } return f;
     }
-    /// How wide the slit between two chains is there, metres.
-    double gap(V p, int a, int b) const { const auto &x=chain[std::size_t(a)], &y=chain[std::size_t(b)]; double q=1e9; if (y.of>=0) q=std::min(q,len(p-y.from)/y.thick); if (x.of>=0) q=std::min(q,len(p-x.from)/x.thick); return std::min(x.apart,y.apart)*smooth(2.2,3.6,q); }
+    /// How wide the slit between two chains is there, metres; below 0 near the joint of one with the other, where there is none.
+    double gap(V p, int a, int b) const { const auto &x=chain[std::size_t(a)], &y=chain[std::size_t(b)]; double q=1e9; if (y.of>=0) q=std::min(q,len(p-y.from)/y.thick); if (x.of>=0) q=std::min(q,len(p-x.from)/x.thick); return std::min(x.apart,y.apart)*std::min(1.,(q-2.6)/.8); }
     double at(V p) const { return at(p,all); }
     V slope(V p, double e, const std::vector<int>& of) const { const V a{e,-e,-e}, b{-e,-e,e}, c{-e,e,-e}, d{e,e,e}; return unit(a*at(p+a,of)+b*at(p+b,of)+c*at(p+c,of)+d*at(p+d,of)); }
     V slope(V p, double e) const { return slope(p,e,all); }
     /// Those that can matter within `r` of a place.
     void near(V p, double r, const std::vector<int>& from, std::vector<int>& to) const {
         double d[1024], own[128], best=1e9; const std::size_t n=std::min<std::size_t>(from.size(),1024); for (std::size_t c=0;c<std::min<std::size_t>(chain.size(),128);++c) own[c]=1e9; for (std::size_t i=0;i<n;++i) { const auto& q=pieces[std::size_t(from[i])]; d[i]=toCone(q.cone,p); best=std::min(best,d[i]); if (q.chain<128) own[q.chain]=std::min(own[q.chain],d[i]); }
-        to.clear(); for (std::size_t i=0;i<n;++i) { const auto& q=pieces[std::size_t(from[i])]; if (q.chain<128 && own[q.chain]<=best+4*r+std::max(chain[std::size_t(q.chain)].melt,chain[std::size_t(q.chain)].apart)*1.5 && d[i]<=own[q.chain]+4*r+q.melt*2) to.push_back(from[i]); } }
+        to.clear(); for (std::size_t i=0;i<n;++i) { const auto& q=pieces[std::size_t(from[i])]; if (q.chain<128 && own[q.chain]<=best+4*r+std::max(chain[std::size_t(q.chain)].melt,chain[std::size_t(q.chain)].apart)*1.5 && d[i]<=own[q.chain]+4*r+chain[std::size_t(q.chain)].blend*2) to.push_back(from[i]); } }
     /// The nearest piece; share: how far along its cone.
     int nearest(V p, const std::vector<int>& of) const { double best=1e9; int own=0; for (int i:of) if (const double d=toCone(pieces[std::size_t(i)].cone,p);d<best) { best=d; own=i; } return own; }
     /// Moves a place onto the skin.
@@ -145,7 +148,7 @@ private:
     static constexpr int kSteps=1<<12;
     struct Cube { int x=0, y=0, z=0, size=0, first=-1, list=-1, point=-1; };      // first: of its eight; list: of the pieces near it, -1: the skin does not come here
     struct Dot { V sum; int n=0, cube=0; };
-    const Flesh& f_; const std::vector<Focus>& focus_; double cell_, side_=1, unit_=1, sure_=5; V from_; std::vector<Cube> cubes_; std::vector<std::vector<int>> lists_; std::vector<Dot> points_; std::vector<std::array<int,3>> faces_; std::unordered_map<std::uint64_t,float> corner_;
+    const Flesh& f_; const std::vector<Focus>& focus_; double cell_, side_=1, unit_=1, sure_=3; V from_; std::vector<Cube> cubes_; std::vector<std::vector<int>> lists_; std::vector<Dot> points_; std::vector<std::array<int,3>> faces_; std::unordered_map<std::uint64_t,float> corner_;
 
     V place(int x, int y, int z) const { return from_+V{double(x),double(y),double(z)}*unit_; }
     void build(int c, const std::vector<int>& of, int depth) {
@@ -392,8 +395,8 @@ struct Maker {
     static constexpr int kNear=21000;      // faces of the skin close by; claws, eyes and lids come to it
     Made make(double detail_) {
         joints(); gaze(); std::vector<Focus> focus; for (const auto& e:eyes) focus.push_back({e.at,e.r*2.2,e.r*.42}); if (f.mouth.ring) focus.push_back({f.mouth.at,f.mouth.wide*1.2,f.mouth.wide*.16});
-        const int most=int(kNear*std::min(1.,detail_/1.5)); double guess=0; for (const auto& b:f.bones) guess+=2*kPi*len(b.b-b.a)/std::max(.5*(b.ra+b.rb)*std::min(1.,b.flat),1e-12)/(.44*.44)*2.2; const double cell=.44*std::max(1.,std::sqrt(guess/(most*3.2)));      // long thin limbs would take a million faces
-        Mesh m=Mesher(flesh,focus,cell).make(); if (int(m.faces.size())>most*4) m=Mesher(flesh,focus,cell*std::sqrt(double(m.faces.size())/most/3.5)).make(); if (int(m.faces.size())>most) m.faces=fewer(m.at,m.normal,std::move(m.faces),most); prune(m);
+        const int most=int(kNear*std::min(1.,detail_/1.5)); double guess=0; for (const auto& b:f.bones) guess+=2*kPi*len(b.b-b.a)/std::max(.5*(b.ra+b.rb)*std::min(1.,b.flat),1e-12)/(.44*.44)*4.5; const double cell=.44*std::max(1.,std::sqrt(guess/(most*3.2)));      // long thin limbs would take a million faces
+        Mesh m=Mesher(flesh,focus,cell).make(); if (int(m.faces.size())>most*5) m=Mesher(flesh,focus,cell*std::sqrt(double(m.faces.size())/most/3.5)).make(); if (int(m.faces.size())>most) m.faces=fewer(m.at,m.normal,std::move(m.faces),most); prune(m);
         std::vector<std::array<std::pair<int,float>,4>> hung; weigh(m,hung); std::vector<float> open; const double wide=S*.22; for (std::size_t i=0;i<m.at.size();++i) { const V p=m.at[i], n=m.normal[i]; open.push_back(float(std::clamp(.5+.5*std::min(flesh.at(p+n*wide)/wide,flesh.at(p+n*wide*.4)/(wide*.4)),.25,1.))); }
         // Scutes and folds large enough for the mesh; the finer ones are in the pictures.
         std::vector<double> edge(m.at.size(),0); for (const auto& t:m.faces) for (int k=0;k<3;++k) edge[std::size_t(t[std::size_t(k)])]=std::max(edge[std::size_t(t[std::size_t(k)])],len(m.at[std::size_t(t[std::size_t(k)])]-m.at[std::size_t(t[std::size_t((k+1)%3)])])); const creature::detail::Relief relief(g,S); std::vector<V> at=m.at; for (std::size_t i=0;i<at.size();++i) { double calm=1; for (const auto& e:eyes) calm=std::min(calm,smooth(1.7,3.4,len(at[i]-e.at)/e.r)); if (f.mouth.beak) calm*=1-made.face[i]; for (const auto& q:f.plates) { const Bone& b=f.bones[std::size_t(q.bone)]; const V d=b.b-b.a, w=at[i]-b.a; const double t=dot(w,d)/std::max(dot(d,d),1e-12); const V o=w-d*t; if (t>-.15 && t<1.15 && dot(unit(o),unit(q.out-d*(dot(q.out,d)/std::max(dot(d,d),1e-12))))>std::cos(std::min(q.wide*1.05,3.1))) calm=0; } float gap, who; at[i]=at[i]+m.normal[i]*(calm*(1-.85*made.limb[i])*relief.at(m.at[i],m.normal[i],float(edge[i]),gap,who)); if (!f.flies && !legs.empty() && at[i].y>-S*.04) at[i].y=std::max(at[i].y,S*.002); }
