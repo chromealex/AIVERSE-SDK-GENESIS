@@ -25,8 +25,8 @@ inline constexpr double kPullN=55;               // seventy-five watts at a walk
 // GIVEN(drags): what a loaded wheel on a dirt road and a slow hull in water hold back, as a share of their weight; to come out of Carriage.h, which knows the real ones.
 inline constexpr double kWheel=.07, kHull=.003;
 
-/// Between two lands. km: from the middle of one to that of the other; gap: of it open water out of sight of land; coast: a shore runs along all of it.
-struct Border { int a=0, b=0; double km=1000, gap=0; bool coast=false; };
+/// Between two lands. km: from the middle of one to that of the other; gap: of it open water out of sight of land; coast: a shore runs along all of it; folk: share of the way where somebody lives.
+struct Border { int a=0, b=0; double km=1000, gap=0; bool coast=false; double folk=1; };
 /// load: what one can carry, kg; fine: how truly they make things; hand: work of one against bare hands.
 struct Means { double load=20, gravityG=1, fine=0, hand=1; };
 struct Way { bool open=false; double work=1e30, loadKg=0, days=1e30; };       // work: years for a kilogram, there and back; loadKg: with one who goes; days: there
