@@ -20,6 +20,7 @@
 #include <cmath>
 #include <iterator>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -51,6 +52,7 @@ inline constexpr double kPace=.6;                           // the fastest a bra
 inline constexpr double kGather=.5;                         // finds gather where less than this is lost
 // GIVEN(lesson): how much one learns from ten about it in twenty years with the brain of a chimpanzee, both hands on the ground: set so that chimpanzees stay short of gathering and an ape who walks upright passes. One known example
 inline constexpr double kLesson=.95, kApeBark=7.4e9;
+inline constexpr double kOurs=16.3/7.4;                      // neurons in our bark against theirs: nobody was seen to learn more from more of them, so nothing is claimed past it
 
 namespace detail {
 inline double ramp(double a, double b, double v) { const double t=std::clamp((v-a)/(b-a),0.,1.); return t*t*(3-2*t); }
@@ -60,17 +62,21 @@ inline double sight(double pupil, double size, double haze, double light) {
     double r=sharp; for (int i=0;i<12;++i) r=.5*(r+sharp*std::exp(-r/(2*haze))); return r; }
 }
 
+/// How warm it is while it lives its days, and how fast flesh works at that, of flesh at 37 degrees: GIVEN(cold): 2.5 times slower for every ten degrees less.
+inline double bodyC(const Kind& k, const Place& p) { if (k.life.restW>0) return std::clamp(k.life.bodyC,0.,40.); return k.life.warm>.5 ? 37 : std::clamp(p.warmC,0.,40.); }
+inline double quick(const Kind& k, const Place& p) { return std::pow(2.5,(bodyC(k,p)-37)/10); }
 /// Power at rest, W: of the body itself where the tree says so.
 inline double rest(const Kind& k, const Place& p) {
-    if (k.life.restW>0) return k.life.restW; const double bodyC=k.life.warm>.5 ? 37 : std::clamp(p.warmC,0.,40.);
-    return 3.4*std::pow(k.mass,.75)*(k.life.warm>.5 ? 1 : .2*std::pow(2.5,(bodyC-37)/10)); }      // GIVEN(cold): a cold body of the same warmth burns a fifth of ours, 2.5 times less for every ten degrees
+    if (k.life.restW>0) return k.life.restW;
+    return 3.4*std::pow(k.mass,.75)*(k.life.warm>.5 ? 1 : .2)*quick(k,p); }      // GIVEN(cold): a cold body of the same warmth burns a fifth of ours
 
 /// The share of its food that has to be found out about: hidden, shut, running away or ripe for a day.
 inline double hard(const Kind& k, const Place& p, double grip) {
-    // GIVEN(hard-food): marks for the food of each place; replaced by what the kinds of the tree eat, once they say
-    double h=0; switch (k.realm) { case Realm::crowns: h=.62+.15*p.lean; break; case Realm::air: h=.45+.2*p.lean; break; case Realm::bed: h=.60; break; case Realm::open: h=.30; break; case Realm::shore: h=.50; break; default: h=grip>.45 ? .25+.30*(1-p.trees)+.35*p.lean : .08; }      // under trees leaves and stems are at hand, in dry open land food lies in the ground, in shells and on the hoof
+    // GIVEN(hard-food): marks for the food of each place, or for what the kind eats where the tree says so (Life::diet, in the order of descent::Food)
+    double h=0, most=.42, of=0, sum=0; const double shut=.62+.15*p.lean; const double marks[]{.03,.3,.5,.08,.08,shut}; for (int i=0;i<6;++i) { of+=k.life.diet[std::size_t(i)]*marks[i]; sum+=k.life.diet[std::size_t(i)]; } const bool told=sum+k.life.diet[6]>.5; if (sum>0) of/=sum;      // what floats, slime on rock, what lies in the ground, grass, leaves, fruits and seeds
+    switch (k.realm) { case Realm::crowns: h=told ? of : shut; break; case Realm::air: h=told ? .7*of : .45+.2*p.lean; break; case Realm::bed: h=told ? of : .60; most=.60; break; case Realm::open: h=told ? of : .30; break; case Realm::shore: h=told ? of : .50; break; default: h=grip>.45 ? std::max(of,.25+.30*(1-p.trees)+.35*p.lean) : .08; }      // under trees leaves and stems are at hand, in dry open land food lies in the ground, in shells and on the hoof
     // What is hard to get is got at 25 kcal M^0.526 an hour, and a body needs 70 M^0.75 a day (Fonseca-Azevedo and Herculano-Houzel 2012): past the weight of a chimpanzee more and more must be leaves.
-    return std::clamp((h*(1-k.meat)+std::max(h,.42)*k.meat)*std::min(1.,std::pow(std::max(k.mass,1e-6)/45,-.224)),0.,1.); }
+    return std::clamp((h*(1-k.meat)+std::max(h,most)*k.meat)*std::min(1.,std::pow(std::max(k.mass,1e-6)/45,-.224)),0.,1.); }
 
 struct Ahead { Sense by=Sense::touch; double metres=0; };
 inline bool wet(const Kind& k) { return k.realm==Realm::open || k.realm==Realm::bed; }
@@ -102,9 +108,10 @@ inline double barkOf(double brainKg, Pack how) { const double kg=.8*brainKg; ret
 inline double brainW(double kg, double q) { return 15.5*std::pow(kg,.86)*q; }
 
 /// A: what thinking brings. Less where food cannot be found from afar, for there is nothing to plan (GIVEN(ahead): full from twenty lengths; Mugan and MacIver 2020 for why), where the air
-/// starves the brain, and for cold bodies on land that wake with the sun (GIVEN(basking): a quarter).
+/// starves the brain, for cold bodies on land that wake with the sun (GIVEN(basking): a quarter),
+/// and by as much as cold nerves are slower than warm ones: what is thought too late is worth nothing. Beasts of our size that stay cold have some twenty times fewer neurons than warm ones (Kverkova et al. 2022).
 inline double pays(const Kind& k, const Place& p, double hard, double grip) {
-    const double length=std::cbrt(std::max(k.mass,1e-6)/1000)*2; return (kPlain+kWorth*hard*grip)*(.2+.8*detail::ramp(.07,.14,p.oxygenBar))*(.4+.6*detail::ramp(2,20,ahead(k,p).metres/length))*(k.life.warm<.5 && !wet(k) ? .25 : 1); }
+    const double length=std::cbrt(std::max(k.mass,1e-6)/1000)*2; return (kPlain+kWorth*hard*grip)*(.2+.8*detail::ramp(.07,.14,p.oxygenBar))*(.4+.6*detail::ramp(2,20,ahead(k,p).metres/length))*(k.life.warm<.5 && !wet(k) ? .25 : 1)*std::min(1.,quick(k,p)); }
 
 /// What a branch hands on: brains grow and dwindle by their logarithm, hands by evenness of the years.
 struct State { double share=.01, grip=0; };
@@ -122,7 +129,7 @@ inline State after(const Ground& g, State s, double my) {      // steps, because
 
 /// A kind with such a brain and such hands, all that follows from them.
 inline Wit wit(const Kind& k, const Place& p, double share, double grip, Pack how) {
-    Wit w; const double R=rest(k,p), warm=k.life.warm>.5 ? 1 : std::pow(2.5,(std::clamp(p.warmC,0.,40.)-37)/10); w.grip=grip; w.share=share; w.hard=hard(k,p,grip); w.free=empty(k,p); w.pays=pays(k,p,w.hard,grip);
+    Wit w; const double R=rest(k,p), warm=quick(k,p); w.grip=grip; w.share=share; w.hard=hard(k,p,grip); w.free=empty(k,p); w.pays=pays(k,p,w.hard,grip);
     const double most=k.headKg>0 ? k.headKg : .065*std::pow(k.mass,.75);      // GIVEN(head): as much as we carry for our weight, where the body does not say
     w.brainKg=std::min(most,std::pow(share*R/(15.5*warm),1/.86)); w.brainW=brainW(w.brainKg,warm); w.share=w.brainW/R; w.bark=barkOf(w.brainKg,how);
     const auto far=ahead(k,p); w.by=far.by; w.aheadM=far.metres;
@@ -130,9 +137,10 @@ inline Wit wit(const Kind& k, const Place& p, double share, double grip, Pack ho
     w.callM=100*std::pow(std::max(k.mass,1e-3)/60,.4)*(wet(k) ? 4 : std::sqrt(std::max(p.airKg,.01)/1.2)); 
     // GIVEN(band): groups are for being many eyes in the open and for food that comes in heaps; hunters and those who hide are few
     const double open=k.realm==Realm::ground ? 1-.6*p.trees : k.realm==Realm::crowns ? .7 : k.realm==Realm::air ? .6 : k.realm==Realm::open ? .8 : k.realm==Realm::shore ? .5 : .08; w.group=1+(k.meat>.6 ? 6 : 16)*open*std::min(1.,w.callM/20);
+    // The tree says how long one lives in the mean; the longest life, which the numbers below are about, is the one that a hundredth reach: at 45 kg 30 years by Descent.h, 25 by the law of mammals.
     // Years: 4.88 g^0.153 for a mammal of plain brain; a brain twice the share, half as many years more. Soft bodies in clear water are eaten before they are old (Amodio et al. 2019).
-    w.spanY=k.life.spanY>0 ? k.life.spanY : 4.88*std::pow(std::max(k.mass,1e-6)*1000,.153)*(1+10*std::max(0.,w.share-.02))*(k.realm==Realm::bed && k.life.warm<.5 ? .12 : 1); w.grownY=k.life.matureY>0 ? k.life.matureY : w.spanY*.22;
-    const double beside=std::min(1.,w.grownY/12)*std::min(1.5,w.spanY/55), taught=kLesson*std::min(1.5,(w.group-1)/9)*beside*w.bark/kApeBark*grip*both(k)*(.6+.4*w.free)*std::min(1.,w.callM/15); w.taught=taught; w.lost=std::exp(-taught); w.help=std::clamp(.15+.35*w.free*w.hard,0.,1.); return w; }
+    w.spanY=k.life.spanY>0 ? std::log(100.)*k.life.spanY : 4.88*std::pow(std::max(k.mass,1e-6)*1000,.153)*(1+10*std::max(0.,w.share-.02))*(k.realm==Realm::bed && k.life.warm<.5 ? .12 : 1); w.grownY=k.life.matureY>0 ? k.life.matureY : w.spanY*.22;
+    const double beside=std::min(1.,w.grownY/12)*std::min(1.5,w.spanY/55), taught=kLesson*std::min(1.5,(w.group-1)/9)*beside*std::min(kOurs,w.bark/kApeBark)*grip*both(k)*(.6+.4*w.free)*std::min(1.,w.callM/15); w.taught=taught; w.lost=std::exp(-taught); w.help=std::clamp(.15+.35*w.free*w.hard,0.,1.); return w; }
 
 /// Why they think, or why nobody does: a trait and its reason, in the words of examples/atlas/lang.
 inline std::vector<std::pair<std::string,std::string>> words(const Tree& t, const Mind& m) {
@@ -143,11 +151,15 @@ inline std::vector<std::pair<std::string,std::string>> words(const Tree& t, cons
     if (k.realm==Realm::ground) say(bear>=6 ? "Ходят, не занимая рук" : "Встали на задние ноги",bear>=6 ? "ног много, и двух можно не ставить на землю" : "еду и орудия можно нести с собой, а падать отсюда не страшно");
     say("Мозг берёт "+num(w.share*100)+" % сил тела","еду здесь надо искать, открывать и ловить, поэтому думать выгодно"); say("Находки не умирают","взрослых рядом: "+num(w.group)+", лет до взрослости: "+num(w.grownY)+"; дети успевают перенять больше половины"); return o; }
 
+/// Where in the list the forebear of each kind stands, -1: it has none. A kind names it by its number.
+inline std::vector<int> forebears(const Tree& t) {
+    std::vector<int> o(t.kinds.size(),-1); std::unordered_map<int,int> at; for (std::size_t i=0;i<o.size();++i) { if (const auto f=at.find(t.kinds[i].parent); t.kinds[i].parent>=0 && f!=at.end()) o[i]=f->second; at[t.kinds[i].number]=int(i); } return o; }
+
 /// Goes down the tree from the oldest to the youngest and finds the first branch whose finds gather. ageMy: now.
 inline Mind find(const Tree& t, const Place& p) {
-    Mind m; const std::size_t n=t.kinds.size(); struct Way { State born; Pack how=Pack::loose; detail::Ground g; }; std::vector<Way> ways(n); std::vector<Wit> wits(n); std::vector<char> leads(n); for (std::size_t i=n;i--;) { leads[i]|=t.kinds[i].alive; const int q=t.kinds[i].parent; if (leads[i] && q>=0 && std::size_t(q)<i) leads[std::size_t(q)]=1; }      // only what leads to the living
+    Mind m; const std::size_t n=t.kinds.size(); struct Way { State born; Pack how=Pack::loose; detail::Ground g; }; std::vector<Way> ways(n); std::vector<Wit> wits(n); std::vector<char> leads(n); const auto up=forebears(t); for (std::size_t i=n;i--;) { leads[i]|=t.kinds[i].alive; const int q=up[i]; if (leads[i] && q>=0 && std::size_t(q)<i) leads[std::size_t(q)]=1; }      // only what leads to the living
     const auto lasts=[&](const Kind& k) { return (k.alive || k.goneMy<0 ? t.ageMy : k.goneMy)-k.bornMy; };
-    int best=-1, near=-1; for (std::size_t i=0;i<n;++i) { if (!leads[i]) continue; const auto& k=t.kinds[i]; Way w; if (k.parent>=0 && std::size_t(k.parent)<i) { const auto& q=t.kinds[std::size_t(k.parent)]; const auto& from=ways[std::size_t(k.parent)]; w.born=detail::after(from.g,from.born,std::max(0.,k.bornMy-q.bornMy)); w.how=from.how; }
+    int best=-1, near=-1; for (std::size_t i=0;i<n;++i) { if (!leads[i]) continue; const auto& k=t.kinds[i]; Way w; if (up[i]>=0) { const auto& q=t.kinds[std::size_t(up[i])]; const auto& from=ways[std::size_t(up[i])]; w.born=detail::after(from.g,from.born,std::max(0.,k.bornMy-q.bornMy)); w.how=from.how; }
         // GIVEN(packing): neurons lie close in lineages of climbers and fliers, for whom a heavy head is a loss, and stay so in all that come of them
         if (k.realm==Realm::air) w.how=Pack::closest; else if (w.how==Pack::loose && (k.realm==Realm::crowns || k.realm==Realm::bed)) w.how=Pack::close; w.g=detail::ground(k,p); ways[i]=w; const double my=lasts(k); if (my<=0) continue; const auto s=detail::after(w.g,w.born,my); Wit v=wit(k,p,s.share,s.grip,w.how);
         if (v.lost<kGather) {      // when it happened: halve the years until it had only just
@@ -156,7 +168,7 @@ inline Mind find(const Tree& t, const Place& p) {
             const double left=my-b; const auto q=detail::after(w.g,w.born,b); const double A=pays(k,p,std::max(.92,v.hard),std::min(1.,q.grip)), purse=kPurse*kShared; const double woke=v.wokeMy;
             v=wit(k,p,detail::toward(q.share,purse*A/(1+A),left),q.grip,w.how); v.wokeMy=woke; v.help=.5; v.hard=.92; v.thinks=k.alive; v.no=k.alive ? No::none : No::time; }
         wits[i]=v; if (v.thinks && (best<0 || v.wokeMy<wits[std::size_t(best)].wokeMy)) best=int(i); if (k.alive && (near<0 || v.taught>wits[std::size_t(near)].taught)) near=int(i); }
-    const int who=best>=0 ? best : near; if (who<0) return m; m.present=best>=0; m.kind=who; m.wit=wits[std::size_t(who)]; for (int k=who;k>=0;k=t.kinds[std::size_t(k)].parent) m.line.push_back(k); std::reverse(m.line.begin(),m.line.end());
+    const int who=best>=0 ? best : near; if (who<0) return m; m.present=best>=0; m.kind=who; m.wit=wits[std::size_t(who)]; for (int k=who;k>=0;k=up[std::size_t(k)]) m.line.push_back(k); std::reverse(m.line.begin(),m.line.end());
     if (!m.present) { const auto& w=m.wit; const auto& k=t.kinds[std::size_t(who)];      // what was furthest from enough
         const std::pair<double,No> want[]{{w.grip*(.6+.4*w.free),No::hands},{w.hard/.8,No::food},{std::min(1.,w.bark/kApeBark),p.oxygenBar<.12 ? No::air : No::brain},{(w.group-1)/9,No::lonely},{w.spanY/55,No::brief}}; m.no=std::min_element(std::begin(want),std::end(want),[](auto& a, auto& b) { return a.first<b.first; })->second; (void)k; m.wit.no=m.no; }
     else m.no=No::none; m.why=words(t,m); return m; }
