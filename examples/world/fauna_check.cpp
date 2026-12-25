@@ -4,6 +4,7 @@
 #include "FaunaTable.h"
 #include <cstdio>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <set>
 #include <sstream>
@@ -44,9 +45,26 @@ struct Bodies {
             if (const double in=-apart(s,t);in>deep) { deep=in; who=std::to_string(a->kind)+" at "+std::to_string(int(a->act))+" and "+std::to_string(b->kind)+" at "+std::to_string(int(b->act)); } }
     }
 };
+
+/// A plain strewn with stones round a place, small ones many, a rock as large as a house now and then, and trunks here and there.
+struct Strewn {
+    Vec up, e, n; static constexpr double kGap=5; explicit Strewn(Vec at) : up(at), e(planet::normalize(planet::cross(Vec{0,1,0},at))), n(planet::cross(at,e)) {}
+    static double dice(int i, int j, int k) { std::uint32_t h=std::uint32_t(i)*73856093u^std::uint32_t(j)*19349663u^std::uint32_t(k)*83492791u; h=(h^h>>15)*0x2c1b3c6du; h=(h^h>>12)*0x297a2d39u; return (h^h>>15)/4294967296.; }
+    void near(double x, double y, double reach, double least, const std::function<void(double,double,double,double)>& say) const {
+        const int a=int(std::floor((x-reach)/kGap))-2, b=int(std::ceil((x+reach)/kGap))+2, c=int(std::floor((y-reach)/kGap))-2, d=int(std::ceil((y+reach)/kGap))+2;
+        for (int j=c;j<=d;++j) for (int i=a;i<=b;++i) { const double u=dice(i,j,1); if (u>.7) continue; const bool trunk=u<.06; const double r=trunk ? .1+.4*dice(i,j,2) : std::min(7.,.11*std::pow(1-dice(i,j,2),-.62)), tall=trunk ? 9 : r*(.7+.5*dice(i,j,5)); if (tall<least) continue; const double px=(i+dice(i,j,3))*kGap, py=(j+dice(i,j,4))*kGap; if (std::hypot(px-x,py-y)<reach+r) say(px,py,r,tall); } }
+};
+/// How animals get on among stones: metres one stood in them, and how sharply they bend their way.
+struct Among { double deep=0; long in=0, looks=0; std::string who;
+    void look(const std::vector<Beast>& list, Fauna& f, const Strewn& s) { for (const auto& b:list) { if (b.flies || b.rooted || metres(b.dir,s.up)>250) continue; const auto& k=f.kind(b.kind%100); const Room& r=b.kind<100 ? k.room : k.forms[std::size_t(b.kind/100-1)].room;
+        const Stand at{planet::dot(b.dir-s.up,s.e)*6371000,planet::dot(b.dir-s.up,s.n)*6371000,b.heading,double(b.size),Habits::swings(b.act) || (Habits::swings(b.was) && b.blend<1) ? &r.swung : &r.calm}; double worst=0; ++looks;
+        s.near(at.x,at.y,at.row->around*at.size,Habits::step(k.tall)*b.size,[&](double x, double y, double round, double tall) { worst=std::max(worst,-Rocks::apart(at,{x,y,round,tall},k.tall*b.size)); }); in+=worst>.02*k.length; if (worst/k.length>deep) { deep=worst/k.length; who=std::to_string(b.kind)+" at "+std::to_string(int(b.act))+" after "+std::to_string(int(b.was)); } } }
+};
 }
 
 int main(int argc, char** argv) {
+    // --rocks before the table: the same among stones and trunks, which they have to go round.
+    const bool rocks=argc>1 && std::string(argv[1])=="--rocks"; if (rocks) { --argc; ++argv; }
     std::ifstream in(argc>1 ? argv[1] : "examples/world/fauna.json"); std::stringstream text; text<<in.rdbuf(); const std::string all=text.str(); const planet::Json table(all);
     const Toy toy; const Fauna::Height ground=[&](Vec d, double& h) { h=toy.height(d,1); return true; };
     int seen=0, fought=0; long calls=0;
@@ -81,10 +99,11 @@ int main(int argc, char** argv) {
                     for (const auto& a:asks) if (turns>40 || !(a.tile==own)) { std::vector<std::uint8_t> b; growFauna(toy,a.tile,b); g.give(a.tile,b.data(),b.size()); } }
                 check(again.kind==k && metres(again.dir,at.dir)<1,name+": the search went off from its own place by "+std::to_string(metres(again.dir,at.dir))+" m"); }
             // Two minutes beside them; beside those who live alone up to six, till all that they do has been seen: what comes when hangs on the last bits of sines, which are not the same everywhere.
+            const Strewn strewn(at.dir); Among among; if (rocks) f.boulders=[&](Vec p, double reach, double least, std::vector<Boulder>& out) { const Vec d=planet::normalize(p)-strewn.up; strewn.near(planet::dot(d,strewn.e)*6371000,planet::dot(d,strewn.n)*6371000,reach,least,[&](double x, double y, double r, double tall) { out.push_back({planet::normalize(strewn.up+(strewn.e*x+strewn.n*y)*(1/6371000.))*6371000,r,tall}); }); };
             std::map<std::uint32_t,Beast> last; double slip=0; long beasts=0, busy=0, ran=0; std::set<Deed> deeds; Bodies bodies_; std::unordered_map<std::uint32_t,std::uint32_t> cries; long called=0, wideOpen=0; const double dt=1/30.;
             for (int i=0;i<3600 || (i<10800 && beasts && deeds.size()<5);++i) {
                 const auto& list=f.step(at.dir,at.dir,5,dt,ground); answer(f,toy); if (i<3) { last.clear(); for (const auto& b:list) last[b.id]=b; continue; }
-                if (i>30 && i%5==0) bodies_.look(list,f,at.dir);
+                if (i>30 && i%5==0) { bodies_.look(list,f,at.dir); if (rocks) among.look(list,f,strewn); }
                 for (const auto& b:list) { const auto c=cries.find(b.id); if (c!=cries.end() && c->second!=b.cry) ++called; cries[b.id]=b.cry; wideOpen+=b.gape>.85f; }
                 bool here=false; for (const auto& b:list) { if (b.kind%100!=k) continue; here=true; deeds.insert(b.act); check(std::isfinite(b.dir.x+b.heading+b.phase+b.lift) && (b.size>.4 || kind.rooted()) && b.size<1.2,name+": numbers");
                     const auto l=last.find(b.id); if (l!=last.end()) { const double way=metres(b.dir,l->second.dir); if (kind.flies()) { check(metres(b.dir,at.dir)>1300 || way<kind.speed*dt*1.5+.01,name+" jumps"); check(b.lift>=1.5 && b.lift<kind.top+510,name+" flies too low or too high"); } else { const double foot=(b.phase-l->second.phase)*(b.kind<100 ? kind.stride : kind.forms[std::size_t(b.kind/100-1)].stride)*b.size; const bool runs=b.act==Deed::Run || b.was==Deed::Run, pushed=b.act==Deed::Spar || l->second.act==Deed::Spar;
@@ -96,6 +115,7 @@ int main(int argc, char** argv) {
             // Two minutes later they have walked on: whoever asks is led to a living animal, not to the place the herd belongs to.
             if (!kind.flies() && !kind.rooted()) { f.seek(k,at.dir); Fauna::Found now; turns=0; std::vector<Beast> all; while (!f.found(now) && ++turns<4000) { all=f.step(at.dir,at.dir,5,0,ground); answer(f,toy); }
                 double off=1e9; for (const auto& b:all) if (b.kind%100==k) off=std::min(off,metres(b.dir,now.dir)); check(now.kind==k && off<.5,name+": the search leads "+std::to_string(off)+" m past them"); }
+            if (rocks) { check(among.deep<.03,name+": in a stone by "+std::to_string(among.deep)+" of its length, "+among.who); if (argc>2 && among.looks) std::printf("    among stones: %ld looks, %ld in them, deepest %.3f, %s\n",among.looks,among.in,among.deep,among.who.c_str()); f.boulders=nullptr; }
             check(bodies_.deep<.01,name+": bodies in one another by "+std::to_string(bodies_.deep)+" m, "+bodies_.who); check(bodies_.meet>.985,name+": heads that fight are in one another, "+std::to_string(bodies_.meet)); check(bodies_.crossed<=bodies_.birds/200,name+": birds in one another "+std::to_string(bodies_.crossed)+" of "+std::to_string(bodies_.birds)); check((called==0)==(wideOpen==0),name+" calls with its mouth shut"); fought+=bodies_.fights>0; calls+=called;
             if (argc>2) std::printf("    fights %.0f, meet %.2f, calls %ld, birds %ld/%ld\n",bodies_.fights,bodies_.meet,called,bodies_.crossed,bodies_.birds);
             check(slip<.004,name+": feet slide "+std::to_string(slip)); check(kind.rooted() || kind.flaps || deeds.size()>=2,name+" does one thing only");

@@ -97,10 +97,12 @@ public:
             if (s.down && (lifted || i==late)) { s.down=false; s.own=!lifted; s.s=0; s.off=flat(s.hold-t); }
             if (!s.down) {
                 const double span=s.own ? std::clamp(.42*std::sqrt(l.reach*size),.16,.9) : l.air/std::max(std::sqrt(size),.3)*.8; const double was=s.s; s.s=std::min(1.0,s.s+dt/span);
-                const double a=1-ease(was), b=1-ease(s.s); s.off=a>1e-6 ? s.off*(b/a) : Vec{}; s.hold=t+s.off; ask(s);
+                const double a=1-ease(was), b=1-ease(s.s); s.off=a>1e-6 ? s.off*(b/a) : Vec{}; const Vec from=s.hold; const double under=s.high; const bool known=s.asked>=0; s.hold=t+s.off;
+                // A foot in the air over the edge of a stone does not leap up on it: what is steeper than any slope it makes up for within a few pictures.
+                if (ask(s) && known) { const double rose=s.high-under, slope=kSteep*planet::length(flat(s.hold-from)); s.sink-=rose-std::clamp(rose,-slope,slope); }
                 if (s.own ? s.s>=1 : !lifted) { s.down=true; s.own=false; s.stood=now; }
             } else if (now-s.asked>kAgain) { const double was=s.high; if (ask(s)) { if (std::fabs(s.high-was)>.03*top) anew=true; else { s.sink+=was-s.high; if (was-s.high>.008*top) s.gave=now; } } }
-            s.sink*=s.down ? std::exp(-dt*16) : 0;
+            s.sink*=std::exp(-dt*(s.down ? 16 : 13)); if (std::fabs(s.sink)<1e-5*top) s.sink=0;
             const Vec k=s.down ? s.normal : body.up; s.lies=planet::normalize(s.lies+(k-s.lies)*(1-std::exp(-dt*14)));
         }
 
@@ -167,6 +169,7 @@ private:
     static std::vector<Goal>& aims(std::size_t n) { static thread_local std::vector<Goal> v; v.resize(n); return v; }
     static constexpr double kLeap=.45, kFar=4;      // of a leg: between two pictures more than a tenth of a second apart, between any two
     static constexpr double kGiven=.9;      // seconds a leg may be too short after the ground gave way under it: the foot goes down, it does not step anew
+    static constexpr double kSteep=.7;            // no slope that anybody walks on
     static constexpr double kStray=.10, kLate=.42, kAgain=.12, kStraight=.97, kSag=.22, kUpright=.5;   // shares of a leg; seconds; of a leg; of the height; of the slope to the side that the trunk of a light four-legged body takes
     static double ease(double s) { return s*s*(3-2*s); }
     static float3 narrow(Vec v) { return {float(v.x),float(v.y),float(v.z)}; }
