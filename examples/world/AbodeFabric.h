@@ -24,7 +24,7 @@ inline fabric::Place place(const planet::Json& j, const nation::History& h, std:
     const double t=h.sites[std::size_t(own.site)].warm; return place(j,here,far,t+8,t-10,own.id);
 }
 /// The metals of the planet of that nation (src/Metals.h), from the same numbers its craft was worked out of.
-inline aiverse::genesis::metals::World metalsOf(const nation::History& h) { const auto& g=h.work.ground; aiverse::genesis::metals::World w; w.seed=h.seed; w.gravityG=g.gravityG; w.radiusM=g.radius; w.ageGyr=g.ageGyr; w.iron=g.iron; w.rust=g.rust; w.heat=g.heat; w.rainMm=g.rainMm; w.warmC=g.warmC; w.seaShare=g.sea; w.oxygenPa=g.oxygenPa; w.flux=g.flux; return w; }
+inline aiverse::genesis::metals::World metalsOf(const nation::History& h) { const auto& g=h.work.ground; aiverse::genesis::metals::World w; w.seed=h.seed; w.gravityG=g.gravityG; w.radiusM=g.radius; w.ageGyr=g.ageGyr; w.iron=g.iron; w.rust=g.rust; w.heat=g.heat; w.rainMm=g.rainMm; w.warmC=g.warmC; w.seaShare=g.sea; w.oxygenPa=g.oxygenPa; w.flux=g.flux; const auto* m=h.work.find("mirror"); w.fuel=std::max(g.tame ? g.fuel : 0.,m ? m->worth : 0.); return w; }
 /// What the hands of that people can do in every age: heats and stuffs from Craftwork.h, metals from what lies there, how deep and how thin.
 inline void hands(Land& l, const nation::History& h) {
     using aiverse::genesis::metals::Metal; const auto all=aiverse::genesis::metals::lode(metalsOf(h)); for (int e=0;e<10;++e) {
