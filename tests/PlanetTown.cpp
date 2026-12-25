@@ -240,8 +240,8 @@ int main() {
         // A creek is as thick with silt as the sea at its mouth; a pond in a park is not.
         { town::Cell e=pair[0]; e.houses.clear(); e.roads.clear(); e.patches.clear(); e.sea.clear(); town::Patch creek, pond; creek.kind=pond.kind=town::Water; creek.flows=true; creek.rings={{{0,8000},{16000,8000},{16000,20000},{0,20000}}}; pond.rings={{{4000,24000},{4900,24000},{4900,24900},{4000,24900}}}; e.patches={creek,pond};
           const auto red=[&](bool mud, int kind) { e.waters(mud ? town::Cell::Tint{.108f,.107f,.072f} : town::Cell::kPond); int r=-1; for (const auto& p:town::flat(e).points) if (p.kind==kind) r=p.color[0]; return r; };
-          check(red(0,255)==48 && red(1,255)==93,"a creek with silt",red(1,255)); check(red(1,236)==48,"a pond without it",red(1,236));
-          e.patches[1].rings={{{4000,21000},{12000,21000},{12000,29000},{4000,29000}}}; check(red(1,236)==93,"a wide creek the map calls a pond",red(1,236));
+          check(red(0,255)==48 && red(1,255)==92,"a creek with silt",red(1,255)); check(red(1,236)==48,"a pond without it",red(1,236));
+          e.patches[1].rings={{{4000,21000},{12000,21000},{12000,29000},{4000,29000}}}; check(red(1,236)==92,"a wide creek the map calls a pond",red(1,236));
           e.water={town::Cell::kPond,town::Cell::Tint{.108f,.107f,.072f},town::Cell::kPond,town::Cell::Tint{.108f,.107f,.072f}}; int low=255, high=0; for (const auto& p:town::flat(e).points) if (p.kind==255) { low=std::min(low,int(p.color[0])); high=std::max(high,int(p.color[0])); }
           check(low==48 && high>70 && high<80,"water goes over from corner to corner",high); }
         // Open country: no pavements, two lanes, nobody parks; beside houses the street stays a street.

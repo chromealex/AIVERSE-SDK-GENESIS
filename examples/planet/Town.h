@@ -102,7 +102,7 @@ struct Cell {
     using Tint=std::array<float,3>; static constexpr Tint kPond{.030f,.036f,.024f};
     std::array<Tint,4> water{kPond,kPond,kPond,kPond};      // what its rivers and wide waters look like, linear (Heights::water), at the corners: north-west, north-east, south-west, south-east. Cells side by side share them, so no edge shows
     void waters(const Tint& t) { water.fill(t); }
-    Tint waterAt(double px, double py) const { const float u=float(std::clamp(px/kUnit,0.,1.)), v=float(std::clamp(py/kUnit,0.,1.)); Tint o; for (std::size_t i=0;i<3;++i) o[i]=(water[0][i]*(1-u)+water[1][i]*u)*(1-v)+(water[2][i]*(1-u)+water[3][i]*u)*v; return o; }
+    Tint waterAt(double px, double py) const { const float u=float(std::clamp(px/kUnit,0.,1.)), v=float(std::clamp(py/kUnit,0.,1.)); Tint o; for (std::size_t i=0;i<3;++i) { const float n=water[0][i]+(water[1][i]-water[0][i])*u, s=water[2][i]+(water[3][i]-water[2][i])*u; o[i]=n+(s-n)*v; } return o; }
     Kept kept;                              // what Places.h took and what it wants
     bool finished=false, peopled=false, live=false;
     void place() {
