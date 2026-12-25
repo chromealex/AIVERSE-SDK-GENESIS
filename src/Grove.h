@@ -126,7 +126,7 @@ inline Perch hang(const Where& w, const Load& l, double h, double r) {
     const double land=w.mover.flies() ? std::min(6.,b.heightM*b.heightM*2) : .6*b.heightM, A=l.m2+land, q=(150+l.kg/std::max(l.m2,1.))*g, out=std::sqrt(A/kPi+r*r)-r, each=std::max(.8,2*kPi*(r+out*.5)/8);
     const double joists=detail::beam(q*.5*each*each/8)/.5+12, kg=joists*A+8*detail::beam(q*A/8*out*.5)*out*1.7, rail=w.mover.flies() ? 0 : 2*kPi*(r+out)*1.5*price, way=w.mover.flies() ? 0 : 3*2.5*std::max(1.,b.kg*g/640)*price*4;       // the way up goes round the stem, from floor to floor
     o.once=kg*price*1.4+16*t.byHand(.4)+kg*g*h/(75*.3*3600)*t.hand+rail+way; o.mends=o.once*.5/20+.5*t.byHand(.4); o.kg=kg; dwells(w,l,h,o);
-    if (t.lifts && h>3) {      // a car in the stem, if machines bear them: half a minute of waiting, a metre and a half in a second, and what it burns
+    if (t.lifts && h>3) {      // GIVEN(ride): a car in the stem, if machines bear them: half a minute of waiting, a metre and a half in a second, and what it burns
         const double both=8*365*2*(30+h/1.5)/3600*t.hand+(8*365*b.kg*1.5+365*.31*b.kg+1200)*g*h/.5/1e6*std::min(t.fuelHours,1.), ride=both*l.heads; if (ride<o.climb) { o.year-=o.climb-ride; o.climb=ride; o.once+=h*3; } }
     return o;
 }

@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- A village in the wood may fell trees and put up stems of its own for several houses over each other ([docs/grove.md](docs/grove.md), `src/Dwell.h`): it does when the middle is dear, houses are heavy and there is a stuff that stands; peoples without these reasons do not. `tools/world/dwell_view.py` shows a village year by year.
 - Trunks that are built, for dwellings that hang high ([docs/spire.md](docs/spire.md), `src/Spire.h`, `src/SpireShape.h`). No breadth is given as a share of height: walls, stuff and foot follow from weight, storm, ground and hours. Several are reckoned as one frame, and ways, stretched ropes or beams between their feet come where they pay; on Aera, Lethe and Vihor held ones stand on feet about half as wide.
 - Houses of any outline ([docs/hollows.md](docs/hollows.md), `src/Hollows.h`): round, long, in heaps, in towers, on trunks, out of the body, the life and the place; habits of parents, a measure of likeness, plots, matter for a scene.
 - Who has fire sleeps round it in the open too (`src/Cells.h`): a house is worth less to them than it was, and a felt house on the steppe is worth more than walls of sod.
