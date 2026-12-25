@@ -69,9 +69,14 @@ inline void lander(Mesh& m, const Taste& t, V at, V up, double tall, double wide
 /// Half of its greatest width, m.
 inline double span(const wright::Ship& s) { double r=30; for (const auto& p:s.parts) if (p.kind==wright::Part::Mirror || p.kind==wright::Part::Sail) r=std::max(r,std::sqrt(p.area)*1.5); else if (p.kind==wright::Part::Coil) r=std::max(r,p.wide/2); return std::max(r,s.spin*2.6); }
 
-/// folk: how tall those aboard are; phase: how far home and load have turned.
-inline Mesh built(const Taste& t, const wright::Ship& s, double folk, double phase=1.25) {
-    using P=wright::Part; using namespace built_; Mesh m; const auto f=laid(t,s); const auto* home=s.find(P::Home); if (!home) return m; const V X{1,0,0}, Y{0,1,0}, Z{0,0,1}, A{std::cos(phase),std::sin(phase),0}, B{-std::sin(phase),std::cos(phase),0}; const double hub=f.hub; const auto* tank=s.find(P::Tank); const auto* engine=s.find(P::Engine); const auto* hold=s.find(P::Hold);
+/// The two skins that drink light stand on booms along +-y and turn about them to the star. How far ahead of the origin their booms are, m; 0 where a ship has none.
+inline double booms(const Taste& t, const wright::Ship& s) { const auto* p=s.find(wright::Part::Mirror); return p && p->count==2 ? laid(t,s).hub*2.2+6 : 0; }
+/// folk: how tall those aboard are; phase: how far home and load have turned; part: 0 all of it, 1 without the skins on booms, 2 these alone, the booms through the origin, their bright side to +z.
+inline Mesh built(const Taste& t, const wright::Ship& s, double folk, double phase=1.25, int part=0) {
+    using P=wright::Part; using namespace built_; Mesh m; const auto f=laid(t,s); const auto* home=s.find(P::Home); if (!home) return m;
+    const auto wings=[&](const wright::Part& p, double z, V tilt) { const double clear=std::max({f.homeOut+f.homeLong*.6,f.load+12,30.}); for (int e:{-1,1}) { const V out=V{0,double(e),0}, from{0,0,z}; limb(m,t,[&](double k) { return from+out*((clear+4)*k); },[&](double k) { return 1.5*(1.2-.5*k); },{0,0,1},40,14,1); collect(m,t,from+out*clear,out,tilt*double(e),p.area/2,false); } };
+    if (part==2) { if (const auto* p=s.find(P::Mirror); p && p->count==2) wings(*p,0,{0,0,1}); return m; }
+    const V X{1,0,0}, Y{0,1,0}, Z{0,0,1}, A{std::cos(phase),std::sin(phase),0}, B{-std::sin(phase),std::cos(phase),0}; const double hub=f.hub; const auto* tank=s.find(P::Tank); const auto* engine=s.find(P::Engine); const auto* hold=s.find(P::Hold);
     const double room=tank ? tank->along : 6, tankR=tank ? tank->wide/2 : 0, machine=std::cbrt((engine ? engine->mass : 5e3)/1400)*.8+2; const double nose=hub*2.2+8, foot=-(hub*1.2+room+machine*2+4); double aft=foot;
     // The axle: what does not turn hangs on it before and behind.
     m.lit(1,0,.03,0); limb(m,t,[&](double k) { return Z*(foot+machine+(nose-foot-machine)*k); },[&](double k) { return hub*(.36+.10*std::sin(kPi*k)); },X,80,40,1); body(m,t,{Z*(-hub*.95),Z,hub*1.9,hub*.92,1,kPod,3,90,50}); streets(m,t,{Z*(-hub*.95),Z,hub*1.9,hub*.92,1,kPod,3,90,50},.3,.7,folk*1.8,folk*.2,.5,77,120);
@@ -98,7 +103,7 @@ inline Mesh built(const Taste& t, const wright::Ship& s, double folk, double pha
     if (const auto* b=s.find(P::Brake)) { m.lit(1,0,.15,0); const double r=b->wide/2, z0=nose+r*.35; for (int g:{0,1}) hide(m,120,16,0,[&](double a, double k) { const double w=2*kPi*(g ? -a : a), q=r*k; return V{q*std::cos(w),q*std::sin(w),z0-r*.34*k*k-(g ? r*.03 : 0)}; },[&](double a, double k) { return g ? t.second : mix({.10,.09,.085,.3},paint(t,a,k,1),.35); },g ? t.stuff() : kBurnt,6*r,r); }
     // The great skins. Their boom stands before the turn, so that nothing strikes them.
     const double clear=std::max({f.homeOut+f.homeLong*.6,f.load+12,30.}); int nth=0; for (const auto& p:s.parts) {
-        if (p.kind==P::Mirror && p.count==2) { for (int e:{-1,1}) { const V out=Y*double(e), from=Z*(nose-2); limb(m,t,[&](double k) { return from+out*((clear+4)*k); },[&](double k) { return 1.5*(1.2-.5*k); },Z,40,14,1); for (int g:{-1,1}) cord(m,Z*(nose-2+g*hub*.8),from+out*(clear*.8),.14,t.accent,kWeave); const V tilt=unit(X*.35+Z*.94); collect(m,t,from+out*clear,out,tilt*double(e),p.area/2,false); } }
+        if (p.kind==P::Mirror && p.count==2) { for (int e:{-1,1}) for (int g:{-1,1}) cord(m,Z*(nose-2+g*hub*.8),Z*(nose-2)+Y*(e*clear*.8),.14,t.accent,kWeave); if (!part) wings(p,nose-2,unit(X*.35+Z*.94)); }
         else if (p.kind==P::Mirror) { const double r=std::sqrt(p.area/kPi); const V at=Z*(nose+r*1.05+6); limb(m,t,[&](double k) { return Z*(nose-3)+(at-Z*(nose-3))*k; },[&](double k) { return 1.3*(1.2-.5*k); },X,40,14,1); collect(m,t,at,Z,X,p.area,true); }
         else if (p.kind==P::Sail) skin(m,t,nose+4,p.wide/2,hub); else if (p.kind==P::Coil) coil(m,t,0,p.wide/2,std::max(.4,p.wide*.0008),12,hub,p.wide*.02); ++nth; }
     (void)nth; return m;

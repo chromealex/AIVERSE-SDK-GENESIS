@@ -1521,6 +1521,8 @@ async function mount(canvas, o) {
     spaceport(id, spec) { const there = !!heapText(JSON.stringify(spec), p => M._world_spaceport(names.indexOf(id), p)); if (there) stuffs_(); return there; },
     /// The nearest date at which the star stands well over a place of a body.
     daylight(id, lat, lon) { const i = names.indexOf(id); return i < 0 ? null : M._world_daylight(i, lat, lon); },
+    /// The nearest date at which the station or a ship of the people is in full light: sunlit('ship', 1).
+    sunlit(what, which = 0) { return M._world_sunlit([null, 'rocket', 'station', 'ship'].indexOf(what), which); },
     launch(after = 12) { return !!M._world_launch(after); },
     escort(what, { which = 0, ground = false } = {}) { return !!M._world_escort([null, 'rocket', 'station', 'ship', 'satellite'].indexOf(what || null), which, ground ? 1 : 0); },
     get rocket() {

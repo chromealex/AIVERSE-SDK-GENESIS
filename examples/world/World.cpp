@@ -3479,6 +3479,12 @@ EMSCRIPTEN_KEEPALIVE double world_daylight(int body, double lat, double lon) {
     }
     return best;
 }
+/// The nearest moment from now on at which the station (what 2) or a ship (3) of the people is well in the light and not behind its planet.
+EMSCRIPTEN_KEEPALIVE double world_sunlit(int what, int which) {
+    const auto* l=app->spaceport; const auto& s=app->space; if (!l || (what!=2 && what!=3)) return app->jd;
+    for (int i=0;i<720;++i) { const double t=app->jd+i/720.; const auto q=l->seen(what-1,which,t); if (q.body<0) return app->jd; const int star=s.starOf(q.body); if (star<0) return app->jd; if (dot(normalize(q.at),s.axes(q.body,t).in(normalize(s.from(q.body,star,t))))>.45) return t; }
+    return app->jd;
+}
 /// Puts the star over a place of the body the camera is at, on 0: back to the true moment. The searchlight: 0..1, shares of the picture.
 EMSCRIPTEN_KEEPALIVE void world_sun(int on, double lat, double lon) { app->sunOver(on ? app->home_ : -1,on ? planet::direction(lat,lon) : Vec{}); }
 /// The same for any body, before the camera is there; and the place under its star now: a direction from its middle, unit.
