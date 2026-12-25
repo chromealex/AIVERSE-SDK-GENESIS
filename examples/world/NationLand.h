@@ -21,6 +21,7 @@ inline planet::Vec vec(nation::V v) { return {v.x,v.y,v.z}; }
 /// `s` has to outlive what this returns. mats: plants.ground.cover of a planet whose plants.ground.habit is "mat", else 0.
 inline nation::Land nationLand(const planet::Surface& s, const made::B::Input& in, double ageGyr, double mats=0, int moons=0) {
     nation::Land l; const auto& e=in.planet.env; l.seed=in.seed; l.radius=s.radius(); l.gravityG=double(e.gravity_mg)/1000; l.oxygenPermille=double(e.oxygen_permille); l.rainMm=double(e.rain_mm); l.ageGyr=ageGyr; l.airPa=double(e.pressure_Pa); l.moons=moons; l.dayHours=double(in.planet.dayHours); l.mats=mats; l.sea=s.sea();
+    { const auto& b=in.soil; l.ground.red=b.x>0 && b.z>0 ? b.x/b.z : 2; l.ground.flux=double(e.light_permille)/1000; l.ground.molar=double(e.molar_mg)*1e-6; }
     namespace r=aiverse::genesis::rocketry; const r::World world{l.gravityG*9.80665,l.radius,double(e.pressure_Pa),double(e.temperature_C)+273.15,double(e.molar_mg)*1e-6,double(in.planet.dayHours)*3600}; l.rocket=int(r::launch(world,7).reach);
     // The craft is chosen by the history and the way up goes with it: threads, a river of iron or a bladder and a beam.
     l.rises=[world](nation::Craft c) { namespace a=aiverse::genesis::ascent; return (c==nation::Craft::Spun ? a::thread(world) : c==nation::Craft::Cast || c==nation::Craft::Carved ? a::river(world) : a::beam(world)).can; };
@@ -38,7 +39,8 @@ inline constexpr int kWide=1024;
 inline Peopled peopled(std::string_view text, int moons=0) {
     Peopled o; const planet::Json numbers(text); made::B::Input in; if (!made::read(numbers,in)) return o; const double age=numbers.number("make.ageGyr",4.57); const auto folk=aiverse::genesis::kindred::look(in.planet,in.seed,in.starK,age,in.folk || in.small); if (!folk.present) return o;
     { const auto m=planet::imagine(text,kWide); if (m.globe.empty()) return o; const int w=m.width; o.ground=planet::open({m.globe,w,w/2,m.relief.data(),{w/2,w/4,nullptr,m.life},{w/2,w/4,nullptr,m.ground},{},{}}); if (!o.ground) return o; }
-    o.land=nationLand(*o.ground,in,age,numbers.word("plants.ground.habit")=="mat" ? numbers.number("plants.ground.cover") : 0,moons); o.history=nation::history(o.land,folk); return o;
+    o.land=nationLand(*o.ground,in,age,numbers.word("plants.ground.habit")=="mat" ? numbers.number("plants.ground.cover") : 0,moons);
+    { auto& g=o.land.ground; g.cloud=numbers.number("make.cloud",g.cloud); if (g.cloud<0) g.cloud=.5; g.haze=numbers.number("air.hazeMicroPerM",120)*1e-6; if (numbers.has("plants.canopy.cover")) g.trees=numbers.number("plants.canopy.cover"); if (numbers.word("plants.ground.habit")!="mat") g.grass=numbers.number("plants.ground.cover",0); } o.history=nation::history(o.land,folk); return o;
 }
 /// The same with the towns on the ground `drawn`, which plans then ask and which has to outlive this. A town that would stand in the water there moves a little.
 inline Peopled peopled(const planet::Surface& drawn, std::string_view text, int moons=0) {
@@ -65,6 +67,15 @@ inline std::string nationTold(const nation::History& h) {
     const auto body=nation::remaking(h,h.to,0); const auto one=[&](const char* name, double v) { return std::string(",\"")+name+"\":"+part(v); };
     o+="],\"body\":{\"coldC\":"+part(body.coldC)+one("bestC",body.bestC)+one("hotC",body.hotC)+one("leastG",body.leastG)+one("mostG",body.mostG)+one("leastPa",body.leastPa)+one("bestPa",body.bestPa)+one("mostPa",body.mostPa)+one("leastO2Pa",body.leastO2Pa)+one("bestO2Pa",body.bestO2Pa)+one("mostO2Pa",body.mostO2Pa)+"},\"power\":["; first=true; for (double y=h.since[1];y<h.to;y+=50) { const auto n=nation::at(h,y); o+=std::string(first ? "" : ",")+"["+num(y)+","+num(n.population)+","+num(n.remaking.allW)+"]"; first=false; }
     return o+"]}";
+}
+/// The discoveries of a people and why, Craftwork.h: {"facts":[["ru","en","ru of it","en of it"], ...],"all":[{"id":"mirror","branch":"heat","state":"main","year":-1950,
+/// "ru":"...","en":"...","why":["ru","en"],"needs":["flame"],"instead":""}, ...],"branches":[["heat","ru","en"], ...]}. No year: never, not needed or not yet.
+inline std::string craftTold(const nation::History& h) {
+    if (!h.any) return {}; std::string o="{\"facts\":["; const auto q=[](const std::string& s) { return "\""+s+"\""; }; bool first=true;
+    for (const auto& f:h.work.facts) { o+=std::string(first ? "" : ",")+"["+q(f.name.ru)+","+q(f.name.en)+","+q(f.ru)+","+q(f.en)+"]"; first=false; } o+="],\"all\":["; first=true;
+    for (const auto& t:h.work.all) { o+=std::string(first ? "" : ",")+"{\"id\":"+q(t.id)+",\"branch\":"+q(nation::kBranchNames[std::size_t(t.branch)])+",\"state\":"+q(nation::kStateNames[std::size_t(t.state)]); first=false; const double year=h.since[std::size_t(t.era)];
+        if (t.state>nation::State::Spare && year<nation::kNever && t.branch!=nation::Branch::Star) o+=",\"year\":"+std::to_string(std::lround(year)); o+=",\"ru\":"+q(t.name.ru)+",\"en\":"+q(t.name.en)+",\"why\":["+q(t.ru)+","+q(t.en)+"],\"needs\":["; bool one=true; for (const char* n:t.needs) { o+=(one ? "" : ",")+q(n); one=false; } o+="],\"instead\":"+q(t.instead)+"}"; }
+    o+="],\"branches\":["; for (std::size_t i=0;i<std::size_t(nation::kBranches);++i) o+=std::string(i ? "," : "")+"["+q(nation::kBranchNames[i])+","+q(nation::kBranchSaid[i].ru)+","+q(nation::kBranchSaid[i].en)+"]"; return o+"]}";
 }
 /// What CityShell.h draws round the planet, small enough to lie beside the words: {"craft":"grown","towns":[[x,y,z,founded,ended,parent], ...],"hearts":[[x,y,z],
 /// ...],"rings":[[since,overKm,wideKm,tilt,node,tethers,docks,turnHours], ...],"years":[[year,reachKm,built,sea,grown,corridors,night,clouds,veil,topM,deepM,
