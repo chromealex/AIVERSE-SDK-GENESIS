@@ -338,7 +338,7 @@ onmessage = async e => {
   // Who finds a place on the maps of a planet (Census.h): a few parts at a time, tiles go first.
   if (m.census !== undefined) {
     let text = ''; try {
-      const enc = new TextEncoder(), c = held([enc.encode(m.table + '\0'), enc.encode(m.waters + '\0')], (t, w) => g._world_census(t, w)), n = g._world_census_parts(); let i = 0;
+      const enc = new TextEncoder(), c = held([enc.encode(m.table + '\0'), enc.encode(m.sea + '\0')], (t, w) => g._world_census(t, w)), n = g._world_census_parts(); let i = 0;
       for (; i < n && bodies[m.census] !== undefined; i++) { g._world_census_part(c, bodies[m.census], i); if (i % 4 === 3) await breathe(); }
       text = g.UTF8ToString(g._world_census_end(c, i === n && bodies[m.census] !== undefined ? bodies[m.census] : -1)); } catch (x) { console.warn('census: ' + x.message); }
     postMessage({ census: m.census, text }); return; }

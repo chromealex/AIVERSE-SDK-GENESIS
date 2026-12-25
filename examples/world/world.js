@@ -1207,7 +1207,7 @@ async function mount(canvas, o) {
     const body = names.indexOf(id), key = 'census ' + body; if (body < 0) return null;
     for (let k = 0; !(open[body] >= 1) || sought.has(key); k++) { if (k > 6000) return null; await new Promise(ok => setTimeout(ok, 100)); }
     const w = pool.filter(w => !w.dead).reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (!w) return null;
-    const text = await new Promise(ok => { sought.set(key, ok); setTimeout(() => { if (sought.get(key) === ok) { sought.delete(key); ok(''); } }, 60000); w.postMessage({ census: body, table, waters }); }); return text ? JSON.parse(text) : null;
+    const text = await new Promise(ok => { sought.set(key, ok); setTimeout(() => { if (sought.get(key) === ok) { sought.delete(key); ok(''); } }, 60000); w.postMessage({ census: body, table, sea: waters }); }); return text ? JSON.parse(text) : null;
   };
   /// One count for both lists, land and water. A film shows whom it shows: there nobody is left out.
   const counts = {}, counted = (id, numbers) => {

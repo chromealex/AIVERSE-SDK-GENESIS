@@ -19,6 +19,7 @@
 // so the kinds of one planet are kin to one another and strangers to the next. Same numbers, same animals. No files, no renderer.
 #include "Biome.h"
 #include "Creature.h"
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -32,10 +33,18 @@ enum class Niche { plain, browser, digger, runner, armoured, leaper, strider, fi
 enum class Kin { none, tyrant, tower, horned, armoured, membrane };      // like a dinosaur or a pterosaur of the Earth, and unlike
 /// A part of the planet, degrees; west may lie below -180 and east over 180.
 struct Box { double south=-90, north=90, west=-180, east=180; };
+enum class Build { none, shelled, spiny };      // bodies with files of their own, see Builds.h: new ones at the end
 struct Species {
     creature::Genome genome; Way way=Way::herd; std::string name, line; double massKg=1, density=1; int biome=0;       // density: animals to a square kilometre, by the model
-    int least=3, most=8; double share=1; Range warm, cover, trees{0,.97}; double low=0, top=0; bool hunts=false; Kin kin=Kin::none; double glade=0, spread=0; std::vector<int> with; double length=1, tall=1; bool dark=false, snow=false; Range sand{0,1}; double roost[4]{}; std::vector<Box> lands; Niche niche=Niche::plain; int realm=-1, zone=0; bool dry=false, woods=false;      // dark: out only when no sun lights the place; snow: at home on ground that is all snow      // roost: latitude, longitude, metres over the ground there from and to: one flock always about that place      // lands: where on the globe, none: everywhere; realm: the part it belongs to, -1: known all over; zone: 0 cold, 1 mild, 2 hot; woods: keeps among trees
+    int least=3, most=8; double share=1; Range warm, cover, trees{0,.97}; double low=0, top=0; bool hunts=false; Kin kin=Kin::none; double glade=0, spread=0; std::vector<int> with; double length=1, tall=1; bool dark=false, snow=false; Range sand{0,1}; double roost[4]{}; std::vector<Box> lands; Niche niche=Niche::plain; int realm=-1, zone=0; bool dry=false, woods=false; Build build=Build::none; std::vector<const char*> called; int telling=-1, one=0;      // dark: out only when no sun lights the place; snow: at home on ground that is all snow      // roost: latitude, longitude, metres over the ground there from and to: one flock always about that place      // lands: where on the globe, none: everywhere; realm: the part it belongs to, -1: known all over; zone: 0 cold, 1 mild, 2 hot; woods: keeps among trees
+    // called: the nouns to choose its name from, when the build knows better than Made.h; telling: its number among ways of life (rank() of Made.h), a new one for a new build; one: kinds with the same number over 0 are one kind for whoever counts, as those of an age or a trade are
 };
+
+/// One land of one part of a planet, as a build sees it.
+struct Ground { const Input& in; const biome::Biome& biome; Box part; int realm, zone; bool dry, hunted; double npp, warmC, G, oxygen, grazerKg, hunterKg, age; };      // hunted: there are hunters; age: how ripe this life is, 0..1
+/// shape: gives the body its form and the kind its words; called again with other dice when the body is too like another.
+struct Offer { Way way; double kg; std::function<void(Species&, Dice&)> shape; };
+using Give=std::function<void(const Offer&)>;
 
 namespace detail {
 inline V tone(V c, double hue, double rich, double light) {       // turned about the grey axis, richer, to a given lightness
@@ -61,7 +70,7 @@ inline double ripe(const Input& in) { return .35+.65*creature::smooth(.5,4.,in.a
 inline double unlike(const creature::Genome& a, const creature::Genome& b, double kgA, double kgB) {
     if (a.plan!=b.plan) return 1; const auto far=[](double x, double y, double full) { return std::min(1.,std::fabs(std::log(std::max(x,1e-3)/std::max(y,1e-3)))/std::log(full)); }; const auto no=[](bool same) { return same ? 0. : 1.; }; const auto on=[&](double x, double y) { return no((x>0)==(y>0)); };
     const auto of=[](double x, const creature::Genome& g) { return x/std::max(g.trunk,1e-3)+.05; }; const auto hue=[](V c, V e) { const V u{std::cbrt(c.x)-std::cbrt(e.x),std::cbrt(c.y)-std::cbrt(e.y),std::cbrt(c.z)-std::cbrt(e.z)}; return std::min(1.,creature::len(u)/.35); };
-    return .16*far(kgA,kgB,12)+.13*no(a.legs==b.legs && a.wings==b.wings)+.10*no(a.head==b.head)+.09*no(a.horn==b.horn)+.09*no(a.cover==b.cover)+.05*no(a.marks==b.marks)+.09*far(of(a.hip+a.span,a),of(b.hip+b.span,b),2.2)+.07*far(of(a.neck,a),of(b.neck,b),3.5)+.05*far(of(a.tail,a),of(b.tail,b),4)+.09*(on(a.sail,b.sail)+on(a.hump,b.hump)+on(a.shield,b.shield)+on(a.spines,b.spines)+on(a.ears,b.ears)+on(a.mane,b.mane)+on(a.foreleg,b.foreleg)+on(a.whip,b.whip))/2+.08*hue(a.base,b.base); }
+    return .16*far(kgA,kgB,12)+.13*no(a.legs==b.legs && a.wings==b.wings)+.10*no(a.head==b.head)+.09*no(a.horn==b.horn)+.09*no(a.cover==b.cover)+.05*no(a.marks==b.marks)+.09*far(of(a.hip+a.span,a),of(b.hip+b.span,b),2.2)+.07*far(of(a.neck,a),of(b.neck,b),3.5)+.05*far(of(a.tail,a),of(b.tail,b),4)+.09*(on(a.sail,b.sail)+on(a.hump,b.hump)+on(a.shield,b.shield)+on(a.spines,b.spines)+on(a.ears,b.ears)+on(a.mane,b.mane)+on(a.foreleg,b.foreleg)+on(a.whip,b.whip))/2+.08*hue(a.base,b.base)+.30*on(a.shell,b.shell)+.10*no(a.shell==b.shell)+.25*on(a.quills,b.quills)+(a.quills>0 && b.quills>0 ? .10*far(of(a.quills,a),of(b.quills,b),3) : 0); }
 
 /// The people of the woods: upright, with two pairs of arms, one to climb and one to work, under a coat of long locks that the rain runs down.
 /// Weight from food as for beasts of that size; legs and arms from gravity, the coat from warmth, its colour from the leaves they hide among. They live in glades and at the edges, where the light comes down.
@@ -93,7 +102,11 @@ inline Species nests(const Input& in) {
     c.base=tone(in.soil,d.in(-.15,.15),.8,.150); c.belly=tone(in.soil,d.in(.0,.2),1.3,.29); c.mark=tone(in.cover,d.in(-.10,.15),1.1,.085); c.accent=tone(in.cover,d.in(1.6,2.6),1.5,.19);
     s.massKg=600*creature::kPi*c.wide*c.wide*H*.5; s.density=.4; s.least=2; s.most=4; s.share=1; s.warm={-5,45}; s.cover={0,1}; s.trees={.30,.85}; s.glade=c.deep*1.15; s.spread=c.deep*2.4; return s; }
 
-inline std::vector<Species> make(const Input& in, int most=14) {
+std::vector<Species> make(const Input& in, int most=14);
+} // namespace aiverse::genesis::bestiary
+#include "Builds.h"
+namespace aiverse::genesis::bestiary {
+inline std::vector<Species> make(const Input& in, int most) {
     using namespace detail; std::vector<Species> all; const auto atlas=biome::atlas(in.planet); const auto& env=in.planet.env; const double G=double(env.gravity_mg)/1000, g9=G*9.80665, bar=double(env.pressure_Pa)/1e5, o2=bar*double(env.oxygen_permille)/1000, red=in.starK<3900 ? 1 : 0, hard=std::clamp((in.starK-6000)/900,0.,1.);
     Dice luck(in.seed^0xbe57);
     // The lands, one of each kind and warmth, the largest first.
@@ -165,8 +178,16 @@ inline std::vector<Species> make(const Input& in, int most=14) {
     // The kinds of every part of the planet. Their forebears are those of the whole planet, changed: the same eyes, other legs, heads and colours.
     const auto parts=realms(in); if (parts.empty()) return all; const double age=ripe(in);
     struct Mark { double mane=0, whip=0, keel=0, fangs=0, glow=0; };      // what all beasts of one part have from their forebear
+    const auto settle=[&](Species& s, int r, bool dry, int zone, Dice& d) { const Box& q=parts[std::size_t(r)]; s.realm=r; s.zone=zone; s.dry=dry; const double over=(q.north-q.south)*.12, side=(q.east-q.west)*.12; s.lands={{std::max(-90.,q.south-over*d.in(.3,1.6)),std::min(90.,q.north+over*d.in(.3,1.6)),q.west-side*d.in(.3,1.6),q.east+side*d.in(.3,1.6)}}; };
+    const auto cover_=[&](Species& s, double npp, Dice& d) { s.woods=!s.dry && npp>700 && s.top==0 && s.massKg<900 && d.luck(.4); if (s.woods) s.trees={.22,1}; else if (s.top>0) s.trees={0,1}; else s.trees={0,s.massKg>1500 ? .8 : s.dry ? .5 : .75}; if (s.zone==0 && d.luck(.5)) { s.snow=true; s.warm.lo=-60; } };
+    const auto strange=[&](const Species& s) { double near=1; for (std::size_t i=0;i+1<all.size();++i) near=std::min(near,unlike(all[i].genome,s.genome,all[i].massKg,s.massKg)); return near>=.15; };
+    /// Is there such a land at these latitudes at all?
+    const auto lies=[&](const Land& land, const Box& q) { bool here=false;
+        for (const auto& b:atlas.biomes) { if (biome::marine(b.kind) || !b.animals[0].present) continue; const double t=double(b.meanMilliC)/1000; const int zone=(t<7 ? 0 : t<20 ? 1 : 2)*2+(b.kind==biome::Kind::desert || b.kind==biome::Kind::shrubland); if (zone!=land.zone) continue; double lo=double(b.latMinTenths)/10, hi=double(b.latMaxTenths)/10; if (lo>hi) std::swap(lo,hi); here|=b.hemisphere==0 || (hi>=q.south && lo<=q.north) || (lo*hi>=0 && b.hemisphere<0 && lo>=0 && -lo>=q.south && -hi<=q.north); }
+        return here; };
+    std::vector<int> forebears;      // of every part: the first of its lines
     for (std::size_t r=0;r<parts.size();++r) {
-        const Box& q=parts[r]; Dice d(in.seed^(0xd6e8feb86659fd93ull*std::uint64_t(r+3))); const int first=int(lines.size());
+        const Box& q=parts[r]; Dice d(in.seed^(0xd6e8feb86659fd93ull*std::uint64_t(r+3))); const int first=int(lines.size()); forebears.push_back(first);
         for (int from=0;from<4;++from) { Line l=lines[std::size_t(from)]; const V tint=lines[std::size_t(d.pick(4))].accent; { const double turn=d.in(-.9,.9), full=d.in(.9,1.2), pale=d.in(.13,.26); l.accent=tone(tint,turn,full,pale); } l.hue+=d.in(-.35,.35); l.tail=d.luck(.2) ? 0 : d.in(.4,1.7); for (auto& h:l.heads) h=Head(d.pick(6));
             if (from<2 && l.plan==Plan::walker) { l.legs=std::clamp(l.legs+d.pick(3)-1,G>1.8 ? 2 : 1,5); l.sprawl=std::clamp(l.sprawl+d.in(-.2,.3),0.,.8); }
             if (from==1 && d.luck(.35)) { const bool star=l.plan==Plan::radial; l.plan=star ? Plan::walker : Plan::radial; l.legs=star ? 2+d.pick(3) : (G>1.8 ? 6 : 3)+d.pick(4); l.sprawl=star ? d.in(0,.4) : d.in(.2,.75); } else if (l.plan==Plan::radial) l.legs=std::clamp(l.legs+d.pick(3)-1,G>1.8 ? 5 : 3,8);
@@ -176,9 +197,7 @@ inline std::vector<Species> make(const Input& in, int most=14) {
         Mark own_; if (d.luck(.28)) own_.mane=d.in(.25,.6); if (d.luck(.25)) own_.whip=d.in(.6,1.4); if (d.luck(.3)) own_.keel=d.in(.18,.4); if (d.luck(.4)) own_.fangs=d.in(.05,.12); if (d.luck(red ? .5 : .15)) own_.glow=d.in(.4,.9);
         const std::size_t begins=all.size();
         for (std::size_t w=0;w<lands.size();++w) {
-            const Land& land=lands[w]; bool here=false;      // is there such a land at these latitudes at all?
-            for (const auto& b:atlas.biomes) { if (biome::marine(b.kind) || !b.animals[0].present) continue; const double t=double(b.meanMilliC)/1000; const int zone=(t<7 ? 0 : t<20 ? 1 : 2)*2+(b.kind==biome::Kind::desert || b.kind==biome::Kind::shrubland); if (zone!=land.zone) continue; double lo=double(b.latMinTenths)/10, hi=double(b.latMaxTenths)/10; if (lo>hi) std::swap(lo,hi); here|=b.hemisphere==0 || (hi>=q.south && lo<=q.north) || (lo*hi>=0 && b.hemisphere<0 && lo>=0 && -lo>=q.south && -hi<=q.north); }
-            if (!here) continue;
+            const Land& land=lands[w]; if (!lies(land,q)) continue;
             const double npp=double(land.b->nppGm2), M=kg(grazer(land)), H=kg(hunter(land)); const bool dry=land.zone%2, mild=land.b->meanMilliC>=12000, air=flyer(land).present; const int many=std::max(2,int(std::lround((2.5+8.5*std::sqrt(std::min(npp,2800.)/2000))*age)));
             struct Guild { Way way; int line; double kg; Niche niche=Niche::plain; Kin kin=Kin::none; }; std::vector<Guild> guilds;
             const auto some=[&](const Guild& g) { guilds.push_back(g); }; const double f=d.in(.7,1.4);      // in braces: their dice then fall from left to right with every compiler
@@ -196,7 +215,7 @@ inline std::vector<Species> make(const Input& in, int most=14) {
             for (std::size_t i=guilds.size()-1;i>0;--i) std::swap(guilds[i],guilds[std::size_t(d.pick(int(i)+1))]); rest.insert(rest.end(),guilds.begin(),guilds.end()); if (int(rest.size())>many) rest.resize(std::size_t(many));
             for (const auto& g:rest) for (int again=0;again<6;++again) {      // a body too like another of the planet is drawn anew, and left out if that does not help
                 salt=std::uint64_t(again)*100003; const auto& a=g.way==Way::flock || g.way==Way::soarer ? flyer(land) : g.way==Way::hunter || g.way==Way::stalker ? hunter(land) : grazer(land); add(g.way,g.line,land,g.kg*(1+.12*again*(again%2 ? 1 : -.5)),a,g.kin); Species& s=all.back(); auto& c=s.genome;
-                s.realm=int(r); s.niche=g.kin==Kin::none ? g.niche : Niche::plain; s.zone=land.zone/2; s.dry=dry; const double over=(q.north-q.south)*.12, side=(q.east-q.west)*.12; s.lands={{std::max(-90.,q.south-over*d.in(.3,1.6)),std::min(90.,q.north+over*d.in(.3,1.6)),q.west-side*d.in(.3,1.6),q.east+side*d.in(.3,1.6)}};
+                s.niche=g.kin==Kin::none ? g.niche : Niche::plain; settle(s,int(r),dry,land.zone/2,d);
                 if (g.kin==Kin::none && c.plan==Plan::walker && !lines[std::size_t(g.line)].hard) switch (g.niche) {      // what it does for its living shows in its legs, neck and back
                     case Niche::browser: c.neck*=1.45; c.rise=std::max(c.rise,.95); c.hip*=1.08; break;
                     case Niche::digger: c.hip*=.72; c.neck*=.6; c.ears*=.5; c.thick*=1.1; break;
@@ -212,11 +231,15 @@ inline std::vector<Species> make(const Input& in, int most=14) {
                 if ((c.plan==Plan::walker || c.plan==Plan::flyer) && c.cover!=Cover::chitin && g.kin==Kin::none && own_.whip>0) c.whip=c.skull*own_.whip;
                 if (own_.glow>0 && c.cover!=Cover::fur) { c.glow=own_.glow; c.lit=tone(lines[std::size_t(first)].accent,0,1.6,.5); }
                 if (c.plan==Plan::walker) c.speed*=g.niche==Niche::digger ? .85 : g.niche==Niche::runner ? 1.07 : 1;
-                s.woods=!dry && npp>700 && s.top==0 && s.massKg<900 && d.luck(.4); if (s.woods) s.trees={.22,1}; else if (s.top>0) s.trees={0,1}; else s.trees={0,s.massKg>1500 ? .8 : dry ? .5 : .75}; if (s.zone==0 && d.luck(.5)) { s.snow=true; s.warm.lo=-60; }
-                double near=1; for (std::size_t i=0;i+1<all.size();++i) near=std::min(near,unlike(all[i].genome,c,all[i].massKg,s.massKg)); if (near>=.15) break; all.pop_back(); }
+                cover_(s,npp,d);
+                if (strange(s)) break; all.pop_back(); }
         }
         for (std::size_t i=begins;i<all.size();++i) for (std::size_t j=begins;j<all.size();++j) if (i!=j && !all[i].hunts && !all[j].hunts && all[i].top==0 && all[j].top==0 && all[i].zone==all[j].zone && all[i].dry==all[j].dry && all[i].woods==all[j].woods) all[i].with.push_back(int(j));
     }
+    // Bodies with files of their own (Builds.h).
+    for (const auto& row:kBuilds) for (std::size_t r=0;r<parts.size();++r) for (const auto& land:lands) { if (!lies(land,parts[r])) continue;
+        Dice d(in.seed^(0xb492b66fbe98f273ull*(std::uint64_t(row.build)*4096+r*8+std::uint64_t(land.zone)))); const Ground at{in,*land.b,parts[r],int(r),land.zone/2,land.zone%2!=0,land.b->animals[1].present,double(land.b->nppGm2),double(land.b->meanMilliC)/1000,G,o2,kg(grazer(land)),kg(hunter(land)),age};
+        row.offers(at,d,[&](const Offer& o) { Dice e(d.next()); for (int again=0;again<6;++again) { salt=std::uint64_t(again)*100003+std::uint64_t(row.build)*7919; add(o.way,forebears[r],land,o.kg*(1+.1*again),grazer(land)); Species& s=all.back(); s.build=row.build; settle(s,int(r),at.dry,at.zone,e); o.shape(s,e); cover_(s,at.npp,e); if (strange(s)) return; all.pop_back(); } }); }
     // Those known all over live in some of the parts only, a half of them each: so a place has as many kinds as before, and others than the next. A people and the flocks of one place stay as they are.
     for (std::size_t i=0;i<known;++i) { auto& s=all[i]; if (s.way>=Way::folk || s.roost[3]>0) continue; Dice d(s.genome.seed^0x9a47ull); for (std::size_t r=0;r<parts.size();++r) if (d.luck(.5)) { const Box& q=parts[r]; const double over=(q.north-q.south)*.1, side=(q.east-q.west)*.1; s.lands.push_back({std::max(-90.,q.south-over),std::min(90.,q.north+over),q.west-side,q.east+side}); } }
     return all;
