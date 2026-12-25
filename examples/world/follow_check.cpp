@@ -37,7 +37,11 @@ int main() {
         double least=1e9, jump=0; Vec was=eye; for (int i=0;i<600;++i) { f.step(1/60.,&t,hill); double h=0; hill(normalize(f.eye()),h); least=std::min(least,length(f.eye())-h); jump=std::max(jump,length(f.eye()-was)); was=f.eye(); }
         must(least>.1,"never under the ground"); must(jump<4,"and no leap over it");
         // Somebody stands between: it looks over that by itself, but not against a hand.
-        const double low=f.pitch(); for (int i=0;i<120;++i) f.step(1/60.,&t,flat,true); must(f.pitch()>low+.3,"it looks over what hides the animal"); f.look(0,-20); const double set=f.pitch(); for (int i=0;i<200;++i) f.step(1/60.,&t,flat,true); must(std::fabs(f.pitch()-set)<.4,"but not against the hand");
+        const double low=f.pitch(); for (int i=0;i<120;++i) f.step(1/60.,&t,flat,true); must(f.pitch()>low+.3,"it looks over what hides the animal");
+        Follow c=f; for (int i=0;i<60*14;++i) c.step(1/60.,&t,flat); must(std::fabs(c.pitch()-low)<.05,"and sinks back once the way is clear");
+        // Behind a hill that stays it does not bob: hidden below half a radian over the start, in a minute it tries only a few times.
+        Follow d=f; int turns=0; bool down=false; for (int i=0;i<60*60;++i) { const double was=d.pitch(); d.step(1/60.,&t,flat,d.pitch()<low+.4); const double go=d.pitch()-was; if (go<-1e-4 && !down) { down=true; ++turns; } else if (go>1e-4) down=false; } must(turns<=6,"and does not bob behind a hill"); must(d.pitch()>low+.3,"nor stay behind it");
+         f.look(0,-20); const double set=f.pitch(); for (int i=0;i<200;++i) f.step(1/60.,&t,flat,true); must(std::fabs(f.pitch()-set)<.4,"but not against the hand");
     }
     {   // Right over a pole and right over the animal there is a picture too; a bird may be looked at from below.
         const Vec pole{0,1,0}; Follow f; Follow::Target t{pole*(R+1),1}; const Vec eye=pole*(R+40); const Axes down{{1,0,0},{0,0,-1},{0,1,0}}; f.start(0,1,t,eye,down,.31,false); for (int i=0;i<600;++i) { t.middle=normalize(Vec{(i-300)*.02/R,1,0})*(R+1); f.step(1/60.,&t,flat); }

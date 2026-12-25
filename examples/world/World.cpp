@@ -1013,10 +1013,12 @@ public:
         if (body>=0) { const double R=space.bodies[std::size_t(body)].radius; const Vec e=normalize(cross({0,1,0},dir)), way=e*std::sin(heading)+cross(dir,e)*std::cos(heading); glades.push_back({normalize(dir-way*(back/R))*R,normalize(dir+way*(ahead/R))*R,r}); }
         if (forest) forest->glade(body,glades);
     }
+    /// The ground as it stands in the picture; what is loaded may lie metres off it for a while, and animals stand on what is seen.
+    bool floorAt(int body, Vec dir, double radius, double& h) const { return ground.drawn(body,dir,radius,h) || ground.height(body,dir,radius,h); }
     /// Whether something of the land stands between the eye and a place: a hill or a crown. For names, which belong to what one sees.
     bool behind(const Frame& f, Vec to) const {
         const Vec way=to-f.eye; const double all=length(way);
-        for (int i=1;i<16;++i) { const Vec p=f.eye+way*(i/16.); double h=0; if (all*i/16>3 && ground.height(f.body,normalize(p),f.radius,h) && length(p)<f.radius+h-.3) return true; }
+        for (int i=1;i<16;++i) { const Vec p=f.eye+way*(i/16.); double h=0; if (all*i/16>3 && floorAt(f.body,normalize(p),f.radius,h) && length(p)<f.radius+h-.3) return true; }
         return forest && forest->hides(f.body,f.eye,to);
     }
     void walkOver() { if (herd) stroll.close(*herd); glade(-1,{},0,0,0,0); }
@@ -1263,7 +1265,7 @@ public:
         const int i=follow.body(); if (course.flying() || course.body()!=i || housed() || fall.on() || dive.on() || foot.on() || raft.on() || !herd) { follow.leave(); return; }
         const double R=space.bodies[std::size_t(i)].radius; Follow::Target t; const bool seen=herd->body()==i && herd->where(follow.id(),t.middle,t.radius);
         if (seconds-peeked_>.25 && seen && std::size_t(i)<views.size()) { peeked_=seconds; hidden_=behind(views[std::size_t(i)].frame,t.middle+normalize(t.middle)*(t.radius*.4)); }
-        follow.step(dt,seen ? &t : nullptr,[&](Vec d, double& h) { if (!ground.height(i,d,R,h)) return false; h=R+(extra[std::size_t(i)].sea ? std::max(h,0.) : h); return true; },hidden_ && seen);
+        follow.step(dt,seen ? &t : nullptr,[&](Vec d, double& h) { if (!floorAt(i,d,R,h)) return false; h=R+(extra[std::size_t(i)].sea ? std::max(h,0.) : h); return true; },hidden_ && seen);
         pose_={i,follow.eye(),follow.axes()}; dirty=true;
         if (follow.lost()) { lost_=true; hold(); course.step(worlds,0); }
     }
@@ -2422,7 +2424,7 @@ public:
             const bool has=to!=making && (!globe || ground.has(to)), built=!globe || blunt_>=0 || !course.flying() || !ground.unbuilt(extra[std::size_t(to)].airy); expected=(has && built) || to!=goal ? 0 : expected+dt; goal=to;
             course.ready((has && (built || expected>3)) || expected>15);
         }
-        course.step(worlds,dt); waitForBed(dt);
+        course.lead(follow.on()); course.step(worlds,dt); waitForBed(dt);
         // The panel of the fall promises true time, also where a frame takes longer than the scene lets it count.
         const double wall=emscripten_get_now()/1000, fell=clampd(wall-wall_,dt,1); wall_=wall;
         if (fall.on() && (fall.body()!=course.body() || !fall.step(fell))) { fall.leave(); course.start(worlds,course.body()); course.step(worlds,0); }

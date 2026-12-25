@@ -47,7 +47,7 @@ public:
         far_.x=std::log(far); high_.x=rise;
         // Whoever is near enough already stays there; from afar the camera comes until the animal fills a third of the picture, and low enough to see it from the side.
         const double good=std::log(std::max(radius_/half_*2.6,1.2)); farGoal_=course::clamp(far_.x,std::log(nearest()),good+.5); if (far_.x>good+.5) farGoal_=good;
-        highGoal_=course::clamp(rise,flies ? -.5 : .1,flies ? .6 : .5);
+        rest_=highGoal_=course::clamp(rise,flies ? -.5 : .1,flies ? .6 : .5);
         pace_=course::clamp(1.8/(1+.25*std::fabs(farGoal_-far_.x)),.8,1.6);
         place(); was_=course::quat({mine(look.x),mine(look.y),mine(look.z)});
         const double turn=2*std::acos(std::min(1.,std::fabs(was_.w))); ease_=0; easeTime_=course::clamp(turn/.8,.6,2.5); eye_=eye; look_=look;
@@ -70,7 +70,11 @@ public:
         } else { gone_+=dt; at_=at_+speed_*dt; speed_=speed_*std::exp(-dt*5); }
         const Vec up=course::unit(at_); back_=course::unit(back_-up*dot(back_,up));      // carried along over the round ground
         const double go=turn_*(1-std::exp(-dt*12)); turn_-=go; back_=course::rotate(back_,up,go);
-        if (hidden && !touched_) highGoal_=std::min(highGoal_+dt*.45,1.2);
+        // What hid the animal is behind it, or the ground has come in finer: the camera sinks back to where it was. Hidden again on the way down, it waits longer before the next try.
+        if (touched_) rest_=highGoal_;
+        else if (hidden) { if (clear_>0 && highGoal_>rest_) wait_=std::min(wait_*2,40.); clear_=0; highGoal_=std::min(highGoal_+dt*.45,std::max(1.,rest_)); }
+        else if ((clear_+=dt)>wait_ && highGoal_>rest_) highGoal_=std::max(highGoal_-dt*.15,rest_);
+        if (clear_>60) wait_=2;
         far_.to(farGoal_,pace_,dt); high_.to(highGoal_,pace_,dt);
         place();
         // Never into the ground nor under it. The eye sees a crest half a second ahead, rises in time and sinks slowly.
@@ -94,7 +98,7 @@ private:
     void face() { const Vec up=course::unit(at_), z=course::unit(eye_-at_), x=course::unit(cross(up,back_)); look_={x,cross(z,x),z}; }
 
     bool on_=false, flies_=false, touched_=false; int body_=-1; std::uint32_t id_=0; double radius_=1, half_=.3, gone_=0, lift_=0;
-    bool run_=false; Vec at_, speed_, back_{1,0,0}, eye_, bare_; Axes look_; Soft far_, high_; double farGoal_=0, highGoal_=0, turn_=0, pace_=2;
+    bool run_=false; Vec at_, speed_, back_{1,0,0}, eye_, bare_; Axes look_; Soft far_, high_; double farGoal_=0, highGoal_=0, turn_=0, pace_=2, rest_=0, clear_=0, wait_=2;
     Quat was_; double ease_=1, easeTime_=1;
 };
 

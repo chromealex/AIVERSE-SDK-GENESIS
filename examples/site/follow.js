@@ -32,7 +32,7 @@ window.GenesisFollow = (canvas, { view, kinds, say }) => {
   }
   async function open(b) {
     const me = ++asked; hover(null); if (!b || !view.follow(b.id)) return false; for (const o of others()) o.close(); for (const p of document.querySelectorAll('.plane-panel:not([hidden]) [data-do=close]')) p.click();
-    gone = false; now = b; shown = { id: b.id, file: b.file, body: b.body || view.state().body, name: T(b.name) }; const mine = shown; tell({ body: shown.body, file: shown.file, id: shown.id, name: b.name });
+    gone = false; now = b; shown = { id: b.id, file: b.file, body: b.body || view.state().body, name: T(b.name), facts: [], why: [] }; const mine = shown; tell({ body: shown.body, file: shown.file, id: shown.id, name: b.name });
     await Promise.all([dress(), need('GenesisWhy', 'why.js')]).then(() => { if (me !== asked || !shown || shown.id !== mine.id) return; card(); box.classList.add('crafts'); if (innerWidth <= 820) scrollTo(0, 0); }).catch(e => console.warn('follow.js: ' + e.message)); return true;
   }
   /// left: the camera has gone its own way already.
