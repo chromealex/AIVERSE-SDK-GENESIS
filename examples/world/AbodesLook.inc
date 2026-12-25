@@ -129,6 +129,21 @@ void main(){
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.);
 }
 )";
+    // Clear glass: what it throws back, a breath of its own colour, dust at its foot, and seams where one pane is joined to the next, for nobody pours a wall in one piece. No room is seen in it that is not there: what stands behind is drawn before.
+    static constexpr const char* kGlass=R"(
+in vec3 v_pos; in vec3 v_n; in vec3 v_own; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_c; in vec4 v_l; in vec2 v_uv; flat in vec3 v_stuff; flat in vec2 v_turn;
+layout(location=0) out vec4 o_color;
+void main(){
+  vec3 up=normalize(cAt.xyz*cAt.w+aEye.xyz), v=-normalize(v_pos), n=normalize(v_n); if(dot(n,v)<0.) n=-n; if(v_stuff.z<.999&&v_own.z>v_stuff.z*cHue.w) discard; float far=length(v_pos)*cAt.w, foot=far*cMore.x, u=cUp.w, seed=v_stuff.y;
+  // Panes as large as two of them carry, none just like the next: each hangs a little otherwise, so the sky breaks at every seam.
+  vec2 size=vec2(1.25,1.55)*u, g=v_uv/size; g.x+=.5*mod(floor(g.y),2.); vec2 i=floor(g), e=min(fract(g),1.-fract(g))*size; float seam=min(e.x,e.y), wide=.022*u, aa=max(foot*.8,.002), line=smoothstep(wide+aa,wide-aa,seam)*min(1.,2.*wide/aa), own=dice(vec3(i,seed+3.));
+  vec3 X=normalize(cross(abs(dot(n,up))>.9?cRight.xyz:up,n)), Y=cross(n,X); vec2 tilt=.012*(vec2(own,dice(vec3(i,seed+5.)))*2.-1.)+.012*(vec2(many(vec3(v_uv*1.7/u,own*9.)),many(vec3(v_uv*1.7/u,own*9.+4.)))-.5)*smoothstep(.2,.02,foot); vec3 m=normalize(n+X*tilt.x+Y*tilt.y);
+  float nv=clamp(dot(m,v),0.,1.), F=.04+.96*pow(1.-nv,5.); F=2.*F/(1.+F); vec3 r=reflect(-v,m); float t=dot(r,up), day=smoothstep(-.03,.06,dot(up,aTo.xyz)), shade=sunShade(v_pos,n), nl=max(dot(n,aTo.xyz),0.);
+  vec3 ground=cSoil.rgb*(v_sun*max(dot(up,aTo.xyz),0.)*day+v_sky)*.7, seen=mix(ground,v_sky*mix(1.7,1.,smoothstep(0.,.7,t)),smoothstep(-.04,.05,t)); float glint=max(dot(r,aTo.xyz),0.); vec3 c=seen*F+v_sun*day*shade*(F*220.*pow(glint,2600.)+.05*pow(glint,60.));
+  float dust=clamp(smoothstep(1.1,.0,v_own.z/u)*.42*many(v_own*vec3(3.,3.,1.2)/u)+.10*many(v_own*1.3/u+9.)+.25*smoothstep(.10,.0,seam/u)*many(v_own*6./u),0.,.6), tint=.07+.05*own; vec3 light=v_sun*day*(shade*(.25+.75*nl))+v_sky;
+  float A=clamp(F+tint+dust,0.,1.); c+=v_c.rgb*vec3(.80,1.,.95)*light*tint+cSoil.rgb*light*dust; vec3 bar=cSoil.rgb*.35*light+seen*.06; c=mix(c,bar,line*.92); A=mix(A,1.,line*.92);
+  o_color=vec4(rtsEncodeScene(c*v_left+v_haze*A),A); }
+)";
     // ----- the ground of a town. Scene axes, metres from the eye. uRight, uAhead: axes of its plane, in w where the eye stands; uTown: half its side, a pixel at a metre, lit windows, power; uSoil.w: size of the people; uStone.w: a texel of the map.
     static constexpr const char* kLandBlock="layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uRight,uAhead,uTop,uTown,uSoil,uStone,uRoof,uLeaf,uGlow,uField[48],uFieldTwo[48]; };\nin vec2 vUv; layout(location=0) out vec4 o;\nuniform highp sampler2D tex1,tex2,tex3,tex4;\n"; static_assert(kFields==48);
     static constexpr const char* kLay=R"(

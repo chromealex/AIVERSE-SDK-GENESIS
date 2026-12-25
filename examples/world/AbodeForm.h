@@ -10,7 +10,7 @@ namespace genesis::world::abode {
 
 using hamlet::V; using hamlet::Colour; using hamlet::Mesh; using camp::cross; using camp::dot; using camp::unit; using camp::operator+; using camp::operator-; using camp::operator*; using hamlet::operator*;
 /// The shader of Abodes.h draws the grain of each. kPane: uv 0..1 over the pane; kFacade: uv count bays and storeys, a window in each.
-enum Stuff : std::uint8_t { kEarth, kTurf, kSkin, kThatch, kDaub, kLog, kPlank, kMud, kBrick, kRubble, kAshlar, kTile, kShake, kSnow, kIron, kSheet, kConcrete, kPane, kPaint, kLamp, kFire, kDark, kFacade, kLeaf, kCloth, kClay, kGlaze, kShell, kRind, kVeil, kGlow, kPores, kIce, kHewn, kCoral, kTimber, kRope, kWeave, kHull, kDeck, kStream, kRay, kBank, kStray, kLump, kPool=60, kFound=64, kStuffs=kFound+25 };      // from kFound on: the stuffs of the planet itself, in the order of Matter::What from kCob on (AbodeFabric.h)
+enum Stuff : std::uint8_t { kEarth, kTurf, kSkin, kThatch, kDaub, kLog, kPlank, kMud, kBrick, kRubble, kAshlar, kTile, kShake, kSnow, kIron, kSheet, kConcrete, kPane, kPaint, kLamp, kFire, kDark, kFacade, kLeaf, kCloth, kClay, kGlaze, kShell, kRind, kVeil, kGlow, kPores, kIce, kHewn, kCoral, kTimber, kRope, kWeave, kHull, kDeck, kStream, kRay, kBank, kStray, kLump, kPool=60, kSheer=61, kFound=64, kStuffs=kFound+25 };      // from kFound on: the stuffs of the planet itself, in the order of Matter::What from kCob on (AbodeFabric.h)
 //      // from kClay on: AbodeKinds.h; kPores: a wall with holes one lives behind, in the way of the people
 struct Any { std::uint8_t v; constexpr operator hamlet::Stuff() const { return hamlet::Stuff(v); } constexpr operator camp::Stuff() const { return camp::Stuff(v); } };      // both meshes only carry the number
 constexpr Any as(Stuff s) { return {std::uint8_t(s)}; }
@@ -19,7 +19,7 @@ constexpr double kPi=planet::kPi;
 
 /// One thing in three weights: near with everything; mid without what is smaller than a hand; far a few dozen triangles.
 struct Form { Mesh near, far; std::vector<V> smoke; std::vector<std::pair<V,V>> doors; std::vector<std::pair<V,double>> panes;      // smoke: where it leaves; doors: the sill, the way out; panes: small openings, their radius
-    std::vector<hamlet::Wall> walls; double until=130; double high=3; std::size_t quiet[2]{}; double bank=1; std::function<bool(double,double)> pit; };      // bank: how much soil lies at its walls; pit: where the ground is open; quiet: near and far, so many of the last indices are soil that throws no shadow
+    std::vector<hamlet::Wall> walls; double until=130; double high=3; std::size_t quiet[2]{}, sheer[2]{}; double bank=1; std::function<bool(double,double)> pit; };      // bank: how much soil lies at its walls; pit: where the ground is open; sheer: near and far, so many of the first indices are clear glass, drawn over all that stands behind it; quiet: near and far, so many of the last indices are soil that throws no shadow
 
 /// How much of the sky every point sees, past the thing itself and the ground: a grid of what is filled, some ways out of each point through it. fine: the same for both.
 inline void sky(Form& f, double u) {
