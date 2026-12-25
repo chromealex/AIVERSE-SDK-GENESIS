@@ -41,7 +41,7 @@ struct Shape {
     double depthM=0, iceKm=0, levelBar=0, bagM=0, sunSkinM2=0;      // where they live, and what was reckoned for them
     std::vector<upright::Reason> why;
     double swims=0; int gills=3;      // the young of some live in the water and have fins of this length (LivesBody.h)
-    Wits wits=Wits::one; double unitM=0, unitKg=0, linkM=0, one=1; int keeps=0, colony=0, zooids[4]{}; std::vector<Shape> mate;      // of a pack or a colony: one body; linkM: metres a thought gets in time; one: how far they are one, 0..1; keeps: bodies without which the mind is lost; zooids: that think, carry, eat, make; mate: the clever one of two kinds
+    Wits wits=Wits::one; double bagM3=0, unitM=0, unitKg=0, linkM=0, one=1; int keeps=0, colony=0, zooids[4]{}; std::vector<Shape> mate;      // of a pack or a colony: one body; linkM: metres a thought gets in time; one: how far they are one, 0..1; keeps: bodies without which the mind is lost; zooids: that think, carry, eat, make; mate: the clever one of two kinds
 };
 
 /// Whether a fire can be kept, and what serves in its place.

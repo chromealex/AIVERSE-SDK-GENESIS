@@ -25,17 +25,18 @@ std::string guest(int i) { return "guest"+std::to_string(i); }
 minds::Shape people(int i) { const auto in=planet(i%kPlanets); return minds::look(in.planet,own::seed(in.seed,guest(i)),in.starK,in.ageGyr,in.airKg,beasts(i%kPlanets)); }
 
 void reckoning() {
-    CHECK(std::fabs(minds::wits::feeds(20,.25)-67)<1 && std::fabs(minds::wits::feeds(20,.60)-21)<1);
+    CHECK(std::fabs(minds::wits::feeds(20,.24)-71)<1 && std::fabs(minds::wits::feeds(20,.60)-21)<1);
     const auto air=minds::wits::link({},false,false), sea=minds::wits::link({},true,false), lit=minds::wits::link({},false,true);
     CHECK(air.metres>8 && air.metres<9 && sea.metres>37 && sea.metres<38 && lit.metres>air.metres);
+    minds::Causes heavy; heavy.G=2; CHECK(std::fabs(minds::wits::flies({})-16)<.1 && std::fabs(minds::wits::flies(heavy)-2)<.1);
 }
 
 struct Found { int count[4]{}, at[4]{-1,-1,-1,-1}; };
 Found many() {
-    Found f; for (int i=0;i<240;++i) { const auto m=people(i), again=people(i); if (!m.present) continue; const int k=int(m.wits); ++f.count[k]; if (f.at[k]<0) f.at[k]=i;
+    Found f; for (int i=0;i<1600;++i) { const auto m=people(i), again=people(i); if (!m.present) continue; const int k=int(m.wits); ++f.count[k]; if (f.at[k]<0) f.at[k]=i;
         CHECK(m.wits==again.wits && m.massKg==again.massKg && m.swarm==again.swarm && m.why.size()==again.why.size()); CHECK(m.massKg>0 && std::isfinite(m.massKg) && m.heightM>0 && std::isfinite(m.heightM)); for (const auto& r:m.why) CHECK(!r.trait.empty() && !r.reason.empty());
-        if (m.wits==minds::Wits::pack) CHECK(m.swarm>=3 && m.swarm<=11 && m.unitKg<minds::wits::feeds(20,.25) && m.linkM>0 && m.keeps<m.swarm && m.why[0].trait.starts_with("Один ум на"));
-        if (m.wits==minds::Wits::colony) CHECK(m.colony==m.zooids[0]+m.zooids[1]+m.zooids[2]+m.zooids[3] && m.zooids[0]>0 && m.zooids[2]>0 && m.zooids[3]>0 && (m.still || m.zooids[1]>0) && m.swarm==1);
+        if (m.wits==minds::Wits::pack) CHECK(m.swarm>=3 && m.swarm<=11 && m.unitKg<minds::wits::feeds(20,.24) && m.lift<=0 && m.linkM>0 && m.keeps<m.swarm && m.why[0].trait.starts_with("Один ум на"));
+        if (m.wits==minds::Wits::colony) CHECK(m.colony==m.zooids[0]+m.zooids[1]+m.zooids[2]+m.zooids[3] && m.zooids[0]>0 && m.zooids[2]>0 && m.zooids[3]>0 && (m.still || m.zooids[1]>0) && m.swarm==1 && (m.lift<=0 || m.bagM3>0));
         if (m.wits==minds::Wits::pair) CHECK(m.mate.size()==1 && m.mate[0].mate.empty() && m.massKg>m.mate[0].massKg*2); else CHECK(m.mate.empty()); }
     return f;
 }
