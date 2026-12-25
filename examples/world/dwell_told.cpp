@@ -13,11 +13,11 @@
 int main(int argc, char** argv) {
     using namespace aiverse::genesis; if (argc<5) { std::fprintf(stderr,"dwell_told SEED YEARS STEP out.json [START]\n"); return 2; }
     const std::string numbers{std::istreambuf_iterator<char>(std::cin),{}}; const auto s=::genesis::world::shelterSite(::genesis::planet::Json(numbers)); if (!s.present) return 0; const auto folk=::genesis::world::dwellFolk(s); if (folk.planted>1e8) { std::puts("they never stay in one place"); return 0; }
-    const ::genesis::world::Valley v{unsigned(std::atoi(argv[1]))}; const auto made=[](const auto& g) { return dwell::land(140,5,[&](double x, double y) { return g.high(x,y); },[&](double x, double y) { return g.water(x,y); },[&](double x, double y) { return g.good(x,y); }); };
+    const ::genesis::world::Valley v{unsigned(std::atoi(argv[1]))};
     dwell::Land land; double lat=0, lon=0; if (std::sscanf(argv[1],"%lf,%lf",&lat,&lon)==2) {
         namespace gp=::genesis::planet; const auto m=gp::imagine(numbers,1024); const auto surface=gp::open({m.globe,m.width,m.width/2,m.relief.data(),{m.width/2,m.width/4,nullptr,m.life},{m.width/2,m.width/4,nullptr,m.ground},{},{}}); if (!surface) { std::fputs("this planet has no surface to stand on\n",stderr); return 1; }
-        land=made(::genesis::world::Ground(*surface,lat,lon));
-    } else land=made(v);
+        land=::genesis::world::Ground(*surface,lat,lon).land(140,5);
+    } else land=dwell::land(140,5,[&](double x, double y) { return v.high(x,y); },[&](double x, double y) { return v.water(x,y); },[&](double x, double y) { return v.good(x,y); });
     const double from=folk.planted+(argc>5 ? std::atof(argv[5]) : 0); std::vector<::genesis::world::DwellMass> masses; auto lives=::genesis::world::dwellLives(s,folk); if (const char* m=std::getenv("MASSES")) { std::ifstream in(m); if (!::genesis::world::dwellMasses(in,masses)) { std::fprintf(stderr,"no houses in %s\n",m); return 1; } lives=::genesis::world::dwellWith(lives,masses); }
     const auto o=dwell::live(land,folk.people,lives,from,from+std::atof(argv[2]),std::atof(argv[3]));
     // For world_found: what stands, the ways and the walls. Common places without a block of their own kind are left out and counted.

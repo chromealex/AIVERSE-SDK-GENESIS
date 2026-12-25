@@ -20,17 +20,17 @@ inline void dwellPrices(aiverse::genesis::shelter::Time& t, const aiverse::genes
             case Fabric::Cast: can=h.heat>=5; late=h.heat-5; break; case Fabric::Grown: can=h.living>=3; late=h.living-3; break; case Fabric::Woven: can=h.spin>=2; late=h.spin-2; break; case Fabric::Film: can=h.spin>=5; late=h.spin-5; break; case Fabric::Iron: can=p.has(weigh::Stuff::Iron) && p.skill[std::size_t(weigh::Skill::Heat)]>=3; late=1; break; case Fabric::Glass: can=h.heat>=4; late=h.heat-4; break; case Fabric::Carbon: can=p.has(weigh::Stuff::Carbon) && p.skill[std::size_t(weigh::Skill::Spin)]>=6; late=1; break; default: break; }
         t.price[std::size_t(i)]=can ? hours*(*m.tech ? 1+3*dmath::exp(-1.2*late) : 1)*t.byHand(m.machine) : kNone; }
 }
-struct DwellFolk { aiverse::genesis::dwell::People people; aiverse::genesis::choice::Story story; double planted=1e9; };      // planted: the first year in which they stay in one place for as long as a house stands, five years
-/// charm: 0..1 of weigh::Purse for this people (src/Taste.h).
-inline DwellFolk dwellFolk(const ShelterSite& s, bool hive=false) {
-    using namespace aiverse::genesis; DwellFolk o; o.people.place=s.place; o.people.body=s.body; o.people.mores=taste::mores(s.folk,taste::kinOf(s.folk,s.place.rainMm,hive)); const auto home=shelterHome(s); o.story=choice::live(home,-10000,3000); o.people.births=.2/home.folk.grown;
-    for (const auto& y:o.story.years) if (means::of(home,o.story,s.body,y.year).time.stay>=5) { o.planted=y.year; break; } return o;
+struct DwellFolk { aiverse::genesis::dwell::People people; std::shared_ptr<const aiverse::genesis::means::People> own; double planted=1e9; };      // planted: the first year in which they stay in one place for as long as a house stands, five years
+/// seed: of this people and its places, one for every teller of the planet (src/Own.h). charm: 0..1 of weigh::Purse for this people (src/Taste.h).
+inline DwellFolk dwellFolk(const ShelterSite& s, bool hive=false, std::uint64_t seed=1) {
+    using namespace aiverse::genesis; DwellFolk o; o.people.place=s.place; o.people.body=s.body; o.people.mores=taste::mores(s.folk,taste::kinOf(s.folk,s.place.rainMm,hive)); o.people.seed=seed; o.own=std::make_shared<const means::People>(shelterHome(s),seed,s.folk); o.people.births=.2/o.own->home.folk.grown;
+    for (const auto& y:o.own->story.years) if (means::of(o.own->home,o.own->story,s.body,y.year).time.stay>=5) { o.planted=y.year; break; } return o;
 }
 /// The house of every year grows out of the one before, so years are to be asked in order. `s` and `f` have to outlive it.
 inline aiverse::genesis::dwell::Lives dwellLives(const ShelterSite& s, const DwellFolk& f) {
-    using namespace aiverse::genesis; const auto home=std::make_shared<choice::Home>(shelterHome(s)); const auto parts=std::make_shared<shelter::Parts>();
-    return [&s,&f,home,parts](double year, double landHours) {
-        auto m=means::of(*home,f.story,s.body,year); auto& t=m.time; const auto p=choice::purse(f.story,year,home->folk); dwellPrices(t,m.hands,home->ground,p); t.charm=taste::weight(f.people.mores); shelter::Asked ask; ask.landHours=landHours; const auto found=shelter::seek(s.place,s.body,t,*parts,ask,12,.02); *parts=found.parts;
+    using namespace aiverse::genesis; const auto own=f.own; const auto parts=std::make_shared<shelter::Parts>();
+    return [&s,&f,own,parts](double year, double landHours) {
+        const auto* home=&own->home; auto m=own->at(year); auto& t=m.time; const auto p=choice::purse(own->story,year,home->folk); dwellPrices(t,m.hands,home->ground,p); t.charm=taste::weight(f.people.mores); shelter::Asked ask; ask.landHours=landHours; const auto found=shelter::seek(s.place,s.body,t,*parts,ask,12,.02); *parts=found.parts;
         dwell::Life q; q.time=t; q.house=dwell::house(found.view,t.hand); q.heat=s.body.fire ? p.skill[std::size_t(weigh::Skill::Heat)] : p.skill[std::size_t(weigh::Skill::Living)]*.5; const double fine=p.skill[std::size_t(weigh::Skill::Fine)], living=p.skill[std::size_t(weigh::Skill::Living)]; q.carry=1+1.5*std::max(0.,fine-1);
         // What a square metre of tended ground gives, W: between the steps of Choice.h (planted, bred), with the ground of a whole planet taken as a half of what is good.
         const double y=.002*dmath::exp(std::clamp(living-1,0.,3.)/3*dmath::log(15.))*std::max(.1,home->ground.grow); q.fieldM2=home->folk.foodW/y*(1-.7*m.gathered); return q; };
@@ -59,8 +59,10 @@ struct Valley { unsigned seed=1; double rough=1;
 struct Ground { const planet::Surface* s=nullptr; planet::Vec up, east, north;
     Ground(const planet::Surface& a, double latDeg, double lonDeg) : s(&a) { up=planet::Sites::frame(latDeg,lonDeg).up; east=planet::normalize(planet::cross({0,1,0},up)); north=planet::cross(up,east); }
     planet::Vec at(double x, double y) const { return planet::normalize(up*s->radius()+east*x+north*y); }
-    double high(double x, double y) const { return s->height(at(x,y),2)-s->height(up,2); }
-    double water(double x, double y) const { const auto d=at(x,y); return std::max(0.,s->water(d,2)-s->height(d,2)); }
+    /// n x n cells of c metres and the fields round them. Heights go eight at once; the ground does not change with the people, so one of these does for all years.
+    aiverse::genesis::dwell::Land land(int n, double c) const {
+        std::vector<double> high(std::size_t(n)*std::size_t(n)), wet(high.size()); const auto m=[&](int i) { return (i+.5-n*.5)*c; }; const double base=s->height(up,2); for (int i=0;i<n*n;i+=8) { std::array<planet::Vec,8> d; std::array<double,8> h{}; for (int k=0;k<8;++k) { const int q=std::min(i+k,n*n-1); d[std::size_t(k)]=at(m(q%n),m(q/n)); } s->heights(d,2,h); for (int k=0;k<8 && i+k<n*n;++k) { const auto I=std::size_t(i+k); high[I]=h[std::size_t(k)]-base; wet[I]=std::max(0.,s->water(d[std::size_t(k)],2)-h[std::size_t(k)]); } }
+        const auto cell=[=](double x, double y) { const auto k=[=](double v) { return std::size_t(std::clamp(int(std::floor(v/c+n*.5)),0,n-1)); }; return k(y)*std::size_t(n)+k(x); }; return aiverse::genesis::dwell::land(n,c,[&](double x, double y) { return high[cell(x,y)]; },[&](double x, double y) { return wet[cell(x,y)]; },[this](double x, double y) { return good(x,y); }); }
     /// How good a field is there, 0..1: soil and what grows on it, warm enough, not steep, not under water.
     double good(double x, double y) const {
         const auto d=at(x,y); if (s->water(d,20)>s->height(d,20)) return 0; double a, b; const int face=planet::faceOf(d,a,b), level=std::clamp(int(std::floor(std::log2(s->radius()*planet::kPi/2/(20.*8)))),1,24); const double m=std::ldexp(1.,level); const auto cell=[&](double q) { return std::int32_t(std::clamp((q+1)/2*m,0.,m-1)); };

@@ -32,13 +32,13 @@ using nation::Said; using shelter::kPi; using shelter::kHours;
 using Map=std::function<double(double,double)>;
 inline constexpr int kSectors=24, kFar=24; inline constexpr double kFarStep=150;       // fields lie in sectors about the place, in steps of that many metres
 /// wet: metres of open water; good: 0..1, how well it bears; stands: metres of height over what lies about it, 60 m round; far: of every sector and step how much of it bears; table: level of the water in the ground.
-struct Land { int n=0; double c=5; std::vector<float> high, wet, good, east, north, stands; std::array<std::array<float,kFar>,kSectors> far{}; double table=0;
+struct Land { int n=0; double c=5; std::vector<float> high, wet, east, north, stands; std::array<std::array<float,kFar>,kSectors> far{}; double table=0;
     int at(int x, int y) const { return y*n+x; } bool in(int x, int y) const { return x>=0 && y>=0 && x<n && y<n; } double m(int i) const { return (i+.5-n*.5)*c; } int cell(double v) const { return std::clamp(int(std::floor(v/c+n*.5)),0,n-1); }
     double steep(int i) const { return std::sqrt(double(east[std::size_t(i)])*east[std::size_t(i)]+double(north[std::size_t(i)])*north[std::size_t(i)]); } };
 /// good is asked out to kFar*kFarStep metres, high and water only on the square.
 inline Land land(int n, double c, const Map& high, const Map& water, const Map& good) {
-    Land l; l.n=n; l.c=c; const auto N=std::size_t(n)*std::size_t(n); for (auto* v:{&l.high,&l.wet,&l.good,&l.east,&l.north,&l.stands}) v->assign(N,0);
-    for (int y=0;y<n;++y) for (int x=0;x<n;++x) { const auto i=std::size_t(l.at(x,y)); l.high[i]=float(high(l.m(x),l.m(y))); l.wet[i]=float(std::max(0.,water(l.m(x),l.m(y)))); l.good[i]=float(good(l.m(x),l.m(y))); }
+    Land l; l.n=n; l.c=c; const auto N=std::size_t(n)*std::size_t(n); for (auto* v:{&l.high,&l.wet,&l.east,&l.north,&l.stands}) v->assign(N,0);
+    for (int y=0;y<n;++y) for (int x=0;x<n;++x) { const auto i=std::size_t(l.at(x,y)); l.high[i]=float(high(l.m(x),l.m(y))); l.wet[i]=float(std::max(0.,water(l.m(x),l.m(y)))); }
     const auto h=[&](int x, int y) { return double(l.high[std::size_t(l.at(std::clamp(x,0,n-1),std::clamp(y,0,n-1)))]); };
     const int r=std::max(1,int(60/c)); for (int y=0;y<n;++y) for (int x=0;x<n;++x) { const auto i=std::size_t(l.at(x,y)); l.east[i]=float((h(x+1,y)-h(x-1,y))/(2*c)); l.north[i]=float((h(x,y+1)-h(x,y-1))/(2*c)); double s=0; for (int k=0;k<8;++k) s+=h(x+int(std::lround(r*dmath::cos(k*kPi/4))),y+int(std::lround(r*dmath::sin(k*kPi/4)))); l.stands[i]=float(h(x,y)-s/8); }
     for (int s=0;s<kSectors;++s) for (int k=0;k<kFar;++k) { double v=0; for (int q=0;q<4;++q) { const double a=2*kPi*(s+.25+.5*(q&1))/kSectors, d=(k+.25+.5*(q>>1))*kFarStep; v+=std::clamp(good(d*dmath::cos(a),d*dmath::sin(a)),0.,1.)/4; } l.far[std::size_t(s)][std::size_t(k)]=float(v); }
@@ -47,7 +47,7 @@ inline Land land(int n, double c, const Map& high, const Map& water, const Map& 
 
 // ---- Who and when -------------------------------------------------------------------------------------------------------------------------------------
 
-struct People { shelter::Place place; shelter::Body body; taste::Mores mores; double births=.012; int most=1500; };      // births: growth a year where there is plenty; most: people that are still told one by one
+struct People { shelter::Place place; shelter::Body body; taste::Mores mores; double births=.012; int most=1500; std::uint64_t seed=1; };      // seed: of what is luck, one for every teller of this planet (src/Own.h), none of our own; births: growth a year where there is plenty; most: people that are still told one by one
 /// The house of a year as Shelter.h or Cells.h found it. wallHours: for a square metre of its outside, what common places are reckoned with; mass: number of its shape, for a scene.
 struct House { double wide=5, deep=5, high=2.5, heads=5, hours=300, lasts=20, wallHours=3, loss=.35, burns=.5; bool roof=true; int mass=-1; int storeys=1; };      // hours: of the whole house; loss: share of a store that spoils in it; burns: 0..1
 /// fieldM2: for one head; carry: harvest is carried that much easier than on a back (beasts, carts); heat: 0..10 as weigh::Skill, how much of their work wants a fire.
@@ -89,8 +89,8 @@ inline std::array<Demand,kNeeds> demands(const People& p, const Life& q, double 
 /// Why a spot was taken: hours a year for a household it saves against the mean spot they looked at.
 enum class Why : std::uint8_t { Water, Field, Company, Quiet, Warmth, Dry, Level, Way, Safe, Shared, Pride }; inline constexpr int kWhys=11;
 inline constexpr std::array<Said,kWhys> kWhySaid{{{"близко вода","water is near"},{"близко поле","the field is near"},{"рядом соседи","neighbours in call"},{"тихо","quiet"},{"теплее","warmer"},{"не зальёт","no flood"},{"ровно","level ground"},{"никому не мешает пройти","in nobody's way"},{"за стеной","behind the wall"},{"общая стена","a shared wall"},{"видно издалека","seen from afar"}}};
-/// A house (needs 0) or a common place. x, y: metres east and north of the middle; turn: of its long side, against the clock from the east; users: heads.
-struct Site { int id=0; double x=0, y=0, turn=0, wide=0, deep=0, high=0, below=0, from=0, to=1e9; int users=0, storeys=1, mass=-1; std::uint8_t needs=0; Shell shell=Shell::Shut; double glory=0, joy=0, saves=0, cost=0, holds=0; int with=-1; std::array<float,kWhys> why{}; std::array<int,2> led{-1,-1};
+/// A house (needs 0) or a common place. renewed: the year it was last built anew on its own spot. x, y: metres east and north of the middle; turn: of its long side, against the clock from the east; users: heads.
+struct Site { int id=0; double x=0, y=0, turn=0, wide=0, deep=0, high=0, below=0, from=0, to=1e9, renewed=0; int users=0, storeys=1, mass=-1; std::uint8_t needs=0; Shell shell=Shell::Shut; double glory=0, joy=0, saves=0, cost=0, holds=0; int with=-1; std::array<float,kWhys> why{}; std::array<int,2> led{-1,-1};
     bool home() const { return needs==0; } bool does(Need n) const { return needs>>int(n)&1; } };        // glory: m3 put up for its looks alone, joy: hours a year for a head it is worth; saves, cost: hours a year for all, of a common place; holds: m3 kept; with: the house whose wall it shares; led: the two strongest of why
 struct Way { std::vector<std::array<float,2>> line; double width=1, passes=0; bool paved=false, bridge=false; double from=0, to=1e9; };
 struct Ring { std::vector<std::array<float,2>> line; std::vector<std::vector<std::array<float,2>>> dry; std::vector<std::array<float,2>> gates; double high=2, from=0, to=1e9; int inside=0; double saves=0, cost=0, free=0; };        // dry: what of the line has to be built, without the stretches that deep water shuts; free: share of it that water and cliffs give
@@ -176,7 +176,7 @@ struct Town {
     /// Others come in years of their own. They take from the stores and kill; behind a wall a quarter of it. Those who saw it remember it as long as they live, and are the fewer.
     void raided(double dt) {
         const double tau=std::max(5.,p.body.lifeYears*.6), others=p.mores.oneMind ? .1 : p.mores.rival, band=soft(people/60)*dmath::exp(-people/6000), store=need[int(Need::Keep)].value, life=p.body.lifeYears*.4*kHours*std::min(q.time.hand,6.); feared*=dmath::exp(-dt/tau);
-        const auto when=std::uint64_t(std::int64_t(std::floor(year*4))+4000000), here=std::uint64_t(std::int64_t(l.table*1000))+std::uint64_t(l.n)*7919; if (taste::detail::chance(when,here,5)>=1-dmath::exp(-kGuess.raid*others*band*dt)) return;
+        const auto when=std::uint64_t(std::int64_t(std::floor(year*4))+4000000), here=p.seed; if (taste::detail::chance(when,here,5)>=1-dmath::exp(-kGuess.raid*others*band*dt)) return;
         double hit=0, all=0, dead=0; for (auto& h:homes) if (!h.gone) { const auto& s=o.sites[std::size_t(h.site)]; const double share=inside(l.at(l.cell(s.x),l.cell(s.y))) ? .25 : 1; all+=h.heads; hit+=h.heads*share; const double lost=h.heads*.12*share; dead+=lost; h.heads-=lost; } if (all<=0) return; feared+=hit/all*(kGuess.robs*store+.12*life)/tau; people=all-dead;
         const auto n=std::to_string(int(std::lround(dead))); say(ring<0 ? "набег: погибших "+n+", запасы унесены" : "набег: погибших "+n+", ограда защитила тех, кто внутри",ring<0 ? "a raid: "+n+" dead, the stores taken" : "a raid: "+n+" dead, the wall kept those inside"); }
     bool fits(const Site& s, double gap) const { bool ok=true; const double edge=n*l.c*.5-l.c*3; if (std::fabs(s.x)>edge || std::fabs(s.y)>edge) return false; under(s,gap*.5,[&](int i) { const auto I=std::size_t(i); if (l.wet[I]>0 || l.steep(i)>.75 || bridge[I] || wall[I]) ok=false; }); under(s,0,[&](int i) { if (paved[std::size_t(i)] || passes[std::size_t(i)]>kGuess.tread*3) ok=false; }); if (!ok) return false; for (const auto& t:o.sites) if (t.to>year && t.id!=s.id && std::fabs(t.x-s.x)<60 && std::fabs(t.y-s.y)<60 && touch(s,t,s.with==t.id ? -.05 : t.shell==Shell::Open ? 1 : gap)) return false; return true; }
@@ -193,18 +193,24 @@ struct Town {
     double settle(Home& h, const Site* old, double most=1e18) {
         const auto [sector,step]=old ? std::pair<int,int>{h.sector,h.step} : pick(middle(),h.heads); if (sector<0) return 1e9; const auto& H=q.house; const double heads=h.heads, gap=std::max(1.,p.body.heightM*(p.mores.oneMind ? .8 : 1.1)); struct At { double v; int i; }; std::vector<At> all; double mean=0; int many=0; Costs sum;
         const auto free=[&](int i) { const auto I=std::size_t(i); return l.wet[I]<=0 && l.steep(i)<=.7 && stood[I]<0 && !wall[I] && !paved[I]; }; const auto first=[](const At& a, const At& b) { return a.v!=b.v ? a.v<b.v : a.i<b.i; };
-        // Every second cell each way, then the cells about the best of them.
+        // On their own spot the feet that pass are their own. Every second cell each way, then the cells about the best of them.
         for (int y=4;y<n-4;y+=2) for (int x=4+(y>>1&1);x<n-4;x+=2) { const int i=l.at(x,y); if (!free(i)) continue; const auto c=costs(i,heads,sector,step); const double v=c.all(); all.push_back({v,i}); mean+=v; ++many; for (int k=0;k<kWhys;++k) sum.v[std::size_t(k)]+=c.v[std::size_t(k)]; }
         if (all.empty()) return 1e9; mean/=many; std::size_t top=std::min<std::size_t>(all.size(),90); std::partial_sort(all.begin(),all.begin()+std::ptrdiff_t(top),all.end(),first); all.resize(top); for (std::size_t k=0;k<std::min<std::size_t>(top,40);++k) for (int e:{-n-1,-n,-n+1,-1,1,n-1,n,n+1}) if (const int i=all[k].i+e; free(i)) all.push_back({costs(i,heads,sector,step).all(),i}); std::sort(all.begin(),all.end(),first); all.erase(std::unique(all.begin(),all.end(),[](const At& a, const At& b) { return a.i==b.i; }),all.end()); top=all.size();
-        double best=1e18; Site take; Costs won; const auto attempt=[&](Site s, double less) { const int i=l.at(l.cell(s.x),l.cell(s.y)); if (l.wet[std::size_t(i)]>0) return; auto c=costs(i,heads,sector,step); const double a=std::fabs(l.east[std::size_t(i)]*dmath::cos(s.turn)+l.north[std::size_t(i)]*dmath::sin(s.turn)); c.v[int(Why::Level)]*=.6+.8*a/std::max(l.steep(i),.02); c.v[int(Why::Shared)]=-less; if (old) { const double dx=s.x-old->x, dy=s.y-old->y; if (dx*dx+dy*dy<4) { c.v[int(Why::Level)]*=.15; c.v[int(Why::Shared)]-=pay(H.hours*.2,H.lasts); } }
-            const double v=c.all(); if (v<best && fits(s,gap)) { best=v; take=s; won=c; } };
+        double best=1e18; Site take; Costs won; bool stays=false; const auto attempt=[&](Site s, double less) { const int i=l.at(l.cell(s.x),l.cell(s.y)); if (l.wet[std::size_t(i)]>0) return; auto c=costs(i,heads,sector,step); const double a=std::fabs(l.east[std::size_t(i)]*dmath::cos(s.turn)+l.north[std::size_t(i)]*dmath::sin(s.turn)); c.v[int(Why::Level)]*=.6+.8*a/std::max(l.steep(i),.02); c.v[int(Why::Shared)]=-less; if (old) { const double dx=s.x-old->x, dy=s.y-old->y; if (dx*dx+dy*dy<4) { c.v[int(Why::Level)]*=.15; c.v[int(Why::Way)]=0;
+                // The ways were reckoned round the house that stood here: from its door it is as far as from beside it.
+                const int X=i%n, Y=i/n; for (int b=-2;b<=2;++b) for (int e=-2;e<=2;++e) if (l.in(X+e,Y+b) && stood[std::size_t(l.at(X+e,Y+b))]<0) { const auto q=costs(l.at(X+e,Y+b),heads,sector,step); for (auto w:{Why::Water,Why::Field}) c.v[int(w)]=std::min(c.v[int(w)],q.v[int(w)]); }
+                 c.v[int(Why::Shared)]-=pay(H.hours*.55,H.lasts); } }
+            const double v=c.all(); if (v<best && ((old && s.id==old->id) || fits(s,gap))) { best=v; take=s; won=c; stays=old && s.x==old->x && s.y==old->y; } };
         // Turned along the slope, like the nearest house that stands, or with its long side to the sun: what is cheapest to stand on.
         const auto turns=[&](int i) { std::array<double,3> t{0,kPi/2,0}; if (l.steep(i)>.015) t[0]=dmath::atan2(l.east[std::size_t(i)],-l.north[std::size_t(i)]); double d=900; for (const auto& h2:homes) if (!h2.gone) { const auto& s=o.sites[std::size_t(h2.site)]; const double dx=s.x-l.m(i%n), dy=s.y-l.m(i/n); if (dx*dx+dy*dy<d) { d=dx*dx+dy*dy; t[1]=s.turn; } } return t; };
-        Site s; s.id=-1; s.wide=broad(heads); s.deep=H.deep; s.high=H.high; s.storeys=H.storeys; s.mass=H.mass; s.users=int(std::lround(heads)); s.shell=H.roof ? Shell::Shut : Shell::Open; s.from=year; if (old) { Site r=s; r.x=old->x; r.y=old->y; r.turn=old->turn; r.id=old->id; attempt(r,0); }
+        Site s; s.id=-1; s.wide=broad(heads); s.deep=H.deep; s.high=H.high; s.storeys=H.storeys; s.mass=H.mass; s.users=int(std::lround(heads)); s.shell=H.roof ? Shell::Shut : Shell::Open; s.from=s.renewed=year; if (old) { Site r=s; r.x=old->x; r.y=old->y; r.turn=old->turn; r.id=old->id; attempt(r,0); }
         int found=0; double lead=1e18; for (std::size_t k=0;k<top && found<24;++k) { if (all[k].v>lead+60*heads) break; const double was=best; for (double t:turns(all[k].i)) { s.x=l.m(all[k].i%n); s.y=l.m(all[k].i/n); s.turn=t; attempt(s,0); } if (best<was) { ++found; lead=std::min(lead,best); } }
         // Against the wall of a neighbour: a wall less to build and to warm, and his noise.
         if (H.roof && q.time.stay>5) { const double saved=pay(H.deep*H.high*H.wallHours,H.lasts)+heads*6*nation::Ground::ramp(14,-6,p.place.warmC-.6*p.place.seasonC), loud=heads*kGuess.disturb*(p.mores.oneMind ? .1 : 1.3-.8*p.mores.bond)*std::min(q.time.hand,4.)*.9; for (const auto& h2:homes) if (!h2.gone && &h2!=&h) { const auto& t=o.sites[std::size_t(h2.site)]; if (t.shell!=Shell::Shut || std::fabs(t.deep-H.deep)>H.deep*.35) continue; for (int side=-1;side<=1;side+=2) { s.turn=t.turn; const double d=side*(t.wide+s.wide)*.5; s.x=t.x+d*dmath::cos(t.turn); s.y=t.y+d*dmath::sin(t.turn); s.with=t.id; attempt(s,saved-loud); } } s.with=-1; }
-        if (best>=1e17) return 1e9; if (best/heads>most) return best/heads; take.id=int(o.sites.size()); for (int k=0;k<kWhys;++k) take.why[std::size_t(k)]=float(sum.v[std::size_t(k)]/many-won.v[std::size_t(k)]); for (int r=0;r<2;++r) { int at=-1; for (int k=0;k<kWhys;++k) if (k!=take.led[0] && take.why[std::size_t(k)]>0 && (at<0 || take.why[std::size_t(k)]>take.why[std::size_t(at)])) at=k; take.led[std::size_t(r)]=at; }
+        if (best>=1e17) return 1e9; if (best/heads>most) return best/heads;
+        // The old spot and the same house: it is mended, not left, and goes on under its name. What was levelled and what has not rotted stays theirs.
+        if (stays && take.mass==old->mass && take.storeys==old->storeys && std::fabs(take.wide-old->wide)<.12*old->wide && std::fabs(take.deep-old->deep)<.12*old->deep) { auto& s2=o.sites[std::size_t(old->id)]; s2.to=1e9; s2.renewed=year; s2.users=take.users; h.site=old->id; h.sector=sector; h.step=step; mark(old->id,1); return best/heads; }
+        take.id=int(o.sites.size()); for (int k=0;k<kWhys;++k) take.why[std::size_t(k)]=float(sum.v[std::size_t(k)]/many-won.v[std::size_t(k)]); for (int r=0;r<2;++r) { int at=-1; for (int k=0;k<kWhys;++k) if (k!=take.led[0] && take.why[std::size_t(k)]>0 && (at<0 || take.why[std::size_t(k)]>take.why[std::size_t(at)])) at=k; take.led[std::size_t(r)]=at; }
         // The door looks where they go most: to the way with the most feet near it, else downhill.
         { double back[2]{}; for (int e=0;e<2;++e) for (int a=-2;a<=2;++a) for (int r=1;r<5;++r) { const double t=take.turn+e*kPi, u=a*l.c, v=take.deep*.5+r*l.c; const int i=l.at(l.cell(take.x+u*dmath::cos(t)+v*dmath::sin(t)),l.cell(take.y+u*dmath::sin(t)-v*dmath::cos(t))); back[e]+=passes[std::size_t(i)]/r-l.high[std::size_t(i)]*.01; } if (back[1]>back[0]) take.turn+=kPi; }
         h.site=take.id; h.sector=sector; h.step=step; o.sites.push_back(take); mark(take.id,1); return best/heads;
@@ -319,20 +325,29 @@ struct Town {
 };
 } // namespace detail
 
-/// From the first who stop here until `to`, in steps of `dt` years. They come as one band; the young stay as long as a year here is not dearer than beginning anew
-/// elsewhere, else they go. Seconds on a computer.
-inline Told live(const Land& l, const People& p, const Lives& life, double from, double to, double dt=10, int first=0) {
-    Told o; detail::Town t(l,p,o); using detail::Home; double born=0, keepsNet=0; bool begun=false; const auto count=[&] { t.people=0; for (const auto& h:t.homes) if (!h.gone) t.people+=h.heads; }; t.walk=p.body.walkMps;
-    for (double year=from;year<=to;year+=dt) {
+/// The history of a place in portions, for a page that must not stand still: step() is `dt` years and takes some tenths of a second; `told` can be read between them.
+/// The first who stop here come as one band; the young stay as long as a year here is not dearer than beginning anew elsewhere, else they go. land and people have to outlive it.
+struct Living {
+    Told told;
+    Living(const Land& land, const People& people, Lives lives, double from, double to, double step=10, int band=0) : l(land), p(people), life(std::move(lives)), year(from), last(to), dt(step), first(band), t(l,p,told) { t.walk=p.body.walkMps; }
+    Living(const Living&)=delete; Living& operator=(const Living&)=delete;
+    bool done() const { return over || year>last; }
+    /// False: there is no more to tell.
+    bool step() { if (done()) return false; over=!on(); year+=dt; return !done(); }
+private:
+    const Land& l; const People& p; Lives life; double year, last, dt; int first; detail::Town t; double born=0, keepsNet=0; bool begun=false, over=false;
+    void count() { t.people=0; for (const auto& h:t.homes) if (!h.gone) t.people+=h.heads; }
+    bool on() {
+        using detail::Home; Told& o=told;
         t.year=year; count(); t.q=life(year,t.landHours); const bool roams=t.q.time.stay<2; if (!begun) t.people=first>0 ? first : p.body.band; t.need=demands(p,t.q,t.people); int left=0; if (!begun) t.feet(dt); t.retake(); t.fields();
-        if (!begun) { begun=true; const double band=t.people; const int n=std::max(1,int(std::lround(band/t.q.house.heads))); for (int k=0;k<n;++k) { Home h; h.heads=band/n; if (t.settle(h,nullptr)>=1e8) break; t.homes.push_back(h); t.take(h); } if (t.homes.empty()) return o; t.fields(); t.say(roams ? "стоянка: здесь остаются, пока есть еда" : "первые дома",roams ? "a camp: they stay while there is food" : "the first houses"); count(); t.feet(dt); }
+        if (!begun) { begun=true; const double band=t.people; const int n=std::max(1,int(std::lround(band/t.q.house.heads))); for (int k=0;k<n;++k) { Home h; h.heads=band/n; if (t.settle(h,nullptr)>=1e8) break; t.homes.push_back(h); t.take(h); } if (t.homes.empty()) return false; t.fields(); t.say(roams ? "стоянка: здесь остаются, пока есть еда" : "первые дома",roams ? "a camp: they stay while there is food" : "the first houses"); count(); t.feet(dt); }
         // Fields grow smaller as they learn: all is counted anew.
         t.awayNet=t.anew();
         // Houses that have had their day are built again, here or where it is better now.
-        double sumNet=0; int counted=0; for (auto& home:t.homes) { if (home.gone) continue; const Site old=o.sites[std::size_t(home.site)]; const double age=year-old.from, lasts=std::max(t.q.house.lasts,dt)*(.7+.6*taste::detail::chance(std::uint64_t(old.id)+77,std::uint64_t(l.n))); if (age<lasts && !(t.q.house.storeys>old.storeys && age>dt*2)) continue;
+        double sumNet=0; int counted=0; for (auto& home:t.homes) { if (home.gone) continue; const Site old=o.sites[std::size_t(home.site)]; const double age=year-std::max(old.from,old.renewed), lasts=std::max(t.q.house.lasts,dt)*(.7+.6*taste::detail::chance(std::uint64_t(old.id)+77,p.seed)); if (age<lasts && !(t.q.house.storeys>old.storeys && age>dt*2)) continue;
             t.mark(old.id,-1); o.sites[std::size_t(old.id)].to=year; home.gone=true; Home h=home; h.gone=false;
             // Where larger houses have become better, those whose houses are just as old move in together.
-            for (auto& other:t.homes) { if (h.heads>=t.q.house.heads*.75) break; if (&other==&home || other.gone || h.heads+other.heads>t.q.house.heads*1.1) continue; const Site& s=o.sites[std::size_t(other.site)]; if (year-s.from<lasts*.8) continue; t.mark(s.id,-1); o.sites[std::size_t(s.id)].to=year; other.gone=true; h.heads+=other.heads; }
+            for (auto& other:t.homes) { if (h.heads>=t.q.house.heads*.75) break; if (&other==&home || other.gone || h.heads+other.heads>t.q.house.heads*1.1) continue; const Site& s=o.sites[std::size_t(other.site)]; if (year-std::max(s.from,s.renewed)<lasts*.8) continue; t.mark(s.id,-1); o.sites[std::size_t(s.id)].to=year; other.gone=true; h.heads+=other.heads; }
             t.retake(); const auto f=t.pick(l.at(l.cell(old.x),l.cell(old.y)),h.heads); h.sector=f.first; h.step=f.second; if (const double c=t.settle(h,&old,1.15*t.awayNet);c<=1.15*t.awayNet) { home=h; t.take(h); sumNet+=c; ++counted; } else left+=int(h.heads); }
         // The young. Growth is what the ground and what they know allow; those who find no spot worth it leave.
         if (!roams) { born+=t.people*(dmath::exp(p.births*dt)-1); while (born>=t.q.house.heads) { born-=t.q.house.heads; Home h; h.heads=t.q.house.heads; if (t.people+h.heads>p.most) { left+=int(h.heads); continue; } const double c=t.settle(h,nullptr,t.awayNet); if (c>t.awayNet) { left+=int(h.heads); keepsNet=c; continue; } t.homes.push_back(h); t.take(h); t.people+=h.heads; sumNet+=c; ++counted; } }
@@ -348,10 +363,12 @@ inline Told live(const Land& l, const People& p, const Lives& life, double from,
         std::vector<Way> ways; t.lines(ways); Year y; y.year=year; y.people=int(std::lround(t.people)); y.houses=int(t.homes.size()); y.shared=int(t.shared.size()); y.left=left; y.hereNet=counted ? sumNet/counted : keepsNet; y.awayNet=t.awayNet; y.landHours=t.landHours; y.walk=t.walked; for (const auto& w:ways) { double m=0; for (std::size_t k=1;k<w.line.size();++k) { const double dx=w.line[k][0]-w.line[k-1][0], dy=w.line[k][1]-w.line[k-1][1]; m+=std::sqrt(dx*dx+dy*dy); } y.wayM+=m; if (w.paved) y.pavedM+=m; } o.years.push_back(y);
         // A way that is where it was goes on; others end.
         for (auto& old:o.ways) if (old.to>=1e9) { bool same=false; for (auto& w:ways) if (!w.line.empty() && w.line==old.line && w.paved==old.paved && w.bridge==old.bridge) { same=true; old.passes=w.passes; old.width=std::max(old.width,w.width); w.line.clear(); break; } if (!same) old.to=year; } for (auto& w:ways) if (!w.line.empty()) o.ways.push_back(std::move(w));
-        if (roams) { const double gone=year+std::max(t.q.time.stay,.02); for (auto& s:o.sites) s.to=std::min(s.to,gone); for (auto& w:o.ways) w.to=std::min(w.to,gone); t.say("ушли: еда рядом кончилась","they left: the food near by is eaten"); break; }
+        if (roams) { const double gone=year+std::max(t.q.time.stay,.02); for (auto& s:o.sites) s.to=std::min(s.to,gone); for (auto& w:o.ways) w.to=std::min(w.to,gone); t.say("ушли: еда рядом кончилась","they left: the food near by is eaten"); return false; }
+        return true;
     }
-    return o;
-}
+};
+/// All at once: seconds on a computer.
+inline Told live(const Land& l, const People& p, const Lives& life, double from, double to, double dt=10, int first=0) { Living a(l,p,life,from,to,dt,first); while (a.step()) {} return std::move(a.told); }
 /// Why a house stands where it does, in words.
 inline Said because(const Site& s, int place=0) { const int k=s.led[std::size_t(place)]; return k<0 ? Said{"",""} : kWhySaid[std::size_t(k)]; }
 } // namespace aiverse::genesis::dwell
