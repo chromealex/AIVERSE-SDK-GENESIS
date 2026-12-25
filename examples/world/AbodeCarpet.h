@@ -11,6 +11,7 @@
 #include "AbodeWorks.h"
 #include <functional>
 
+// GIVEN(verna): the city over all the land, its towers, domes, bridges and decks; src/Tall.h will make what is high and wide, src/Cells.h the houses.
 namespace genesis::world::abode {
 
 inline constexpr double kPiece=520, kStreet=34;            // a piece with half a street round it; the street

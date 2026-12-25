@@ -281,7 +281,7 @@ def main():
             hosts.append({"id": q["id"], "seed": q["id"] + THROW.get(q["id"], ""), "light": light, "star": {"starTemperatureK": s["kelvin"], "starMassSun": s["massSun"], "ageGyr": s["age"], "starLuminositySun": round(light, 6)},
                           "planet": {"m": q["mass"], "r": q["radius"], "a": q["au"], "e": 0, "day": day, "locked": o["gas"]["locked"] if "gas" in o else numbers[q["id"]]["locked"]}})
         out.append(row)
-    found = moons.grow(tool, hosts)
+    found = moons.grow(tool, sorted(hosts, key=lambda h: h["id"].startswith("life-verna")))      # named last: no two moons share a name, and the older ones keep theirs
     for r in out:
         for q in r["planets"]:
             if found.get(q["id"]):

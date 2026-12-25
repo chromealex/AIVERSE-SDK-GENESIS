@@ -9,6 +9,7 @@
 #include <map>
 #include <string>
 
+// GIVEN(verna): the houses and blocks of the towns before that city; src/Cells.h will make them.
 namespace genesis::world::abode {
 
 /// How such a people builds in an age, from what the ground and the weather give: once there are towns, houses stand wall to wall with gables, tiles and limewash; later panes have straight sides.
