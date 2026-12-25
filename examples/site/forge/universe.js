@@ -1,11 +1,11 @@
 // Where in the Universe a system somebody has put together stands: near the Sun, in a cluster of stars, by a nebula, at the centre of the Galaxy, in another galaxy.
 //
-//   GenesisPlaces.LIST                  the ready places: {key, name, told, ra, dec, pc, look, dense, speed, myr, among}
-//   GenesisPlaces.clean(place)          what a file or a link brought: {k: key of the list}, {x, y} of the disc of the Galaxy, or null: the usual place
-//   GenesisPlaces.of(place)             {ra, dec, pc} of it, how close the stars stand there and what else is known; .crowd and .among go to the scene (view.system of docs/world-viewer.md)
-//   GenesisPlaces.far(place)            light years from the Sun
-//   GenesisPlaces.facing(place)         {lat, lon} over the star from where what is worth seeing stands behind it, or null
-//   GenesisPlaces.story(place, sys, star)   what follows from the place: {lines: [[text, numbers]], advice, age} for the panel; age: Gyr of the stars around, when the button may offer it
+//   GenesisUniverse.LIST                  the ready places: {key, name, told, ra, dec, pc, look, dense, speed, myr, among}
+//   GenesisUniverse.clean(place)          what a file or a link brought: {k: key of the list}, {x, y} of the disc of the Galaxy, or null: the usual place
+//   GenesisUniverse.of(place)             {ra, dec, pc} of it, how close the stars stand there and what else is known; .crowd and .among go to the scene (view.system of docs/world-viewer.md)
+//   GenesisUniverse.far(place)            light years from the Sun
+//   GenesisUniverse.facing(place)         {lat, lon} over the star from where what is worth seeing stands behind it, or null
+//   GenesisUniverse.story(place, sys, star)   what follows from the place: {lines: [[text, numbers]], advice, age} for the panel; age: Gyr of the stars around, when the button may offer it
 //
 // Kiloparsecs of the disc: x to the right of the centre and y up in the picture of galaxy.webp, which looks from the north pole of the Galaxy; the Sun is at (0, -8.15).
 // Measured: directions and distances (world/clusters.json, nebulae.json, galaxies.json), ages of the clusters. Estimated: how close the stars stand. What nobody has measured is null, and the panel says so.
@@ -67,5 +67,5 @@ function story(p, sys) {
   return out;
 }
 const out = { LIST, SUN, HALF: 18, RIM, clean, of, far, map, facing, passes, story, density };
-root.GenesisPlaces = out; if (typeof module !== 'undefined') module.exports = out;
+root.GenesisUniverse = out; if (typeof module !== 'undefined') module.exports = out;
 })(typeof self !== 'undefined' ? self : globalThis);

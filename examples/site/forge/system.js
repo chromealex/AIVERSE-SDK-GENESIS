@@ -10,7 +10,7 @@
 //   GenesisSystem.advance(sys, days)     every body goes on along its orbit
 //
 // {v: 1, name, place, star: {m, k, r, age}, planets: [{id, n, m, r, a, e, w, f, water, air, ring, day, tilt, seed, moons: [{id, n, r, a, f, water, air, seed}]}]}
-// place: where in the Universe it stands (places.js), only where somebody has chosen it.
+// place: where in the Universe it stands (universe.js), only where somebody has chosen it.
 // m, r of a planet in the Earth's, a in au, of a moon km; w place of the pericentre and f mean anomaly, radians; water in the Earth's oceans
 // and air in thousandths of the Earth's, both as they are today (inventoryNow of docs/exoplanet.md); day in hours, 0: as the model says; k, r of a star only where they are measured.
 // What only some bodies have (OWN below): without it the model decides. Of both: core: how much of the radius the iron core takes (interior.js; the
@@ -19,7 +19,7 @@
 // tip: degrees of its orbit from the common plane; ringw 0..1, ringd: how wide and how thick its rings are. Of a moon: rho kg/m3, e, w and tip of its orbit (over 90: it goes backwards).
 (root => {
 'use strict';
-const O = root.GenesisOrbits || require('./orbits.js'), L = root.GenesisMoons || require('./moons.js'), A = root.GenesisAir || require('./air.js'), N = root.GenesisNature || require('./nature.js'), D = root.GenesisLava || require('./lava.js'), W = root.GenesisPlaces || require('./places.js'), VERSION = 1, TAU = 2 * Math.PI, MOST = 12, MOONS = 8, YOUNGEST = .003;      // Gyr: half of the young stars have lost their disc by then, a planet stands clear (Haisch, Lada & Lada 2001, ApJ 553, L153)
+const O = root.GenesisOrbits || require('./orbits.js'), L = root.GenesisMoons || require('./moons.js'), A = root.GenesisAir || require('./air.js'), N = root.GenesisNature || require('./nature.js'), D = root.GenesisLava || require('./lava.js'), W = root.GenesisUniverse || require('./universe.js'), VERSION = 1, TAU = 2 * Math.PI, MOST = 12, MOONS = 8, YOUNGEST = .003;      // Gyr: half of the young stars have lost their disc by then, a planet stands clear (Haisch, Lada & Lada 2001, ApJ 553, L153)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), num = (x, a, b, d) => Number.isFinite(+x) && x !== null && x !== '' ? clamp(+x, a, b) : d, turn = x => ((x % TAU) + TAU) % TAU;
 const LIMITS = { m: [.01, 4000], a: [.005, 80], e: [0, .9], water: [0, 2e4], air: [0, 2e5], moonR: [50, 8000], day: [0, 5000], tilt: [0, 180] };
 // Each: least, most, and what it is when nobody has asked (that is not written down).

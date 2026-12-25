@@ -16,7 +16,7 @@
 // choose(id): somebody picked a world here; place(): where the camera stands, for a link; coded(): the link to the system is another. What a system is and how it is written down: system.js. What it obeys: orbits.js. The counting: model.js.
 'use strict';
 window.GenesisForge = async o => {
-const O = GenesisOrbits, S = GenesisSystem, N = GenesisNature, I = GenesisInterior, A = GenesisAir, D = GenesisLava, J = GenesisTasks, W = GenesisPlaces, TAU = 2 * Math.PI, AU = O.AU, HERE = 'forge/', V = window.GENESIS_V || '';
+const O = GenesisOrbits, S = GenesisSystem, N = GenesisNature, I = GenesisInterior, A = GenesisAir, D = GenesisLava, J = GenesisTasks, W = GenesisUniverse, TAU = 2 * Math.PI, AU = O.AU, HERE = 'forge/', V = window.GENESIS_V || '';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sig = (x, n = 2) => T.num(x, Math.max(0, n - 1 - Math.floor(Math.log10(Math.abs(x) || 1)))), el = (tag, cls, html = '') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
 const STAR = 'my-star', KIND = { iron: 'Железная', rock: 'Каменная', water: 'Водная', gas: 'Газовая' }, STAGE = { animals: 'Условия допускают животных', plants: 'Условия допускают растения', microbial: 'Условия допускают микробов', subsurface: 'Микробы возможны под поверхностью', none: 'Условий для жизни нет' }, STAGES = Object.keys(STAGE).reverse();
@@ -272,8 +272,8 @@ function amount(p, m) {
 }
 const groups = GenesisForgeGroups({ dial, chip, swatch, sig, icon, esc, reply: known, air: airOf, system: () => sys, facts: (p, m) => facts(p, m, true), high: b => { const g = made.get(b.id); return g && g.info.heightM ? g.info.heightM[1] : 0; } });
 const aged = v => v < 1 ? (n => T('{n} млн лет', { n: T.num(n), w: T.num(n * 100) }))(v < .1 ? Math.round(v * 1e3) : Math.round(v * 100) * 10) : T('{n} млрд лет', { n: T.num(v, 1), e: T.num(v * 10) });
-// ---- where in the Universe the system stands (places.js) ----------------------------------------------------------------------------
-const placeName = p => p ? p.k ? T(W.LIST.find(q => q.key === p.k).name) : T('Своя точка в Галактике') : T('Недалеко от Солнца'), scenic = p => `background-image:url(${p && !p.k ? 'galaxy.webp' : HERE + 'places/' + (p ? p.k : 'home') + '.webp'}${V})${p && !p.k ? `;background-size:400%;background-position:${[p.x, -p.y].map(v => (clamp((.5 + v / (2 * W.HALF)) * 4 - .5, 0, 3) / 3 * 100).toFixed(1) + '%').join(' ')}` : ''}`;
+// ---- where in the Universe the system stands (universe.js) ----------------------------------------------------------------------------
+const placeName = p => p ? p.k ? T(W.LIST.find(q => q.key === p.k).name) : T('Своя точка в Галактике') : T('Недалеко от Солнца'), scenic = p => `background-image:url(${p && !p.k ? 'galaxy.webp' : HERE + 'universe/' + (p ? p.k : 'home') + '.webp'}${V})${p && !p.k ? `;background-size:400%;background-position:${[p.x, -p.y].map(v => (clamp((.5 + v / (2 * W.HALF)) * 4 - .5, 0, 3) / 3 * 100).toFixed(1) + '%').join(' ')}` : ''}`;
 const lightYears = ly => ly < 1e3 ? T('{n} св. лет', { n: sig(ly) }) : ly < 1e6 ? T('{n} тыс. св. лет', { n: sig(ly / 1e3), w: sig(ly / 1e4) }) : T('{n} млн св. лет', { n: sig(ly / 1e6), w: sig(ly / 1e4, 3) }), remote = p => T('{d} от Солнца', { d: lightYears(W.far(p)) });
 /// The whole system is carried there at once, the camera with it; then the camera turns so that what is worth seeing stands behind the star.
 function stand(p) {

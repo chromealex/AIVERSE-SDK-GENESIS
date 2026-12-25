@@ -80,8 +80,8 @@ is(D.of(sun, { m: 1, r: 1, a: .08, e: 0, water: 0 }, null, reply({ locked: 1, wa
 const born = (age, a, water = 1) => { const q = S.clean({ v: 1, star: { m: 1, age }, planets: [P(1, a, { water, air: 1000 })] }); return [D.of(q, q.planets[0], null, reply()), S.climate(q, q.planets[0])]; };
 is(born(.003, 1)[0].melt === 'all' && born(.003, 1)[1].temperatureC > 1120 && born(.003, 1)[1].ageGyr === .01 && !born(.006, 1)[0].melt && !('temperatureC' in born(.006, 1)[1]), 'the young Earth sets in some million years'); is(born(.05, .6)[0].melt === 'all' && born(.05, .6)[0].steam && !born(.15, .6)[0].melt && !born(.05, .6, 0)[0].melt, 'steam near the star keeps it molten as long as there is water');
 for (const d of [hot, moon, cancri, born(.05, .6)[0], born(1, 1)[0]]) for (const [t, q] of [...D.story(d, earth, null).lines, D.story(d, earth, null).advice].filter(Boolean)) is((t.match(/\{(\w)\}/g) || []).every(k => q && Number.isFinite(q[k[1]])), 'numbers for: ' + t);
-// Where the system stands: places.js.
-const W = need(here + 'places.js'), stood = place => S.clean({ v: 1, ...S.STARTS.first, place }), back = q => S.unpack(JSON.parse(JSON.stringify(S.pack(q))));
+// Where the system stands: universe.js.
+const W = need(here + 'universe.js'), stood = place => S.clean({ v: 1, ...S.STARTS.first, place }), back = q => S.unpack(JSON.parse(JSON.stringify(S.pack(q))));
 is(!('place' in stood(undefined)) && S.pack(stood(undefined)).length === 4 && !('place' in stood({ k: 'nowhere' })) && !('place' in stood({ x: 'a', y: 1 })), 'no place or a broken one: the usual one, and the link is as it was');
 for (const p of [...W.LIST.map(q => ({ k: q.key })), { x: 4, y: -3.25 }]) is(JSON.stringify(back(stood(p)).place) === JSON.stringify(p), 'a link keeps the place ' + JSON.stringify(p));
 is(Math.abs(Math.hypot(...Object.values(W.clean({ x: 90, y: 0 }))) - W.RIM) < .01, 'no farther than the rim');
