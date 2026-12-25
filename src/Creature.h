@@ -79,6 +79,8 @@ struct Genome {
     double yoke=0, broad=1, hind=.72;            // 0..1: the front pairs of legs close together and in step; how much wider a hammer is; the rear pair of wings against the front one
     double glow=0; V lit{.20,.62,.80};           // 0..1: marks that give light of their own at night (the third picture's blue), and their colour
     double gloss=.6, contrast=1;       // roughness; how sharply the marks stand out
+    int shell=0; double shellHigh=.4, moss=0; int scutes=4;      // a shell round the trunk: 1 a dome, 2 flat, 3 with keels, 4 with spikes; its height against its width; 0..1: how much grows on it; plates in a row
+    double quills=0, quillThick=1;     // metres: stiff hairs all over the back
 };
 
 struct Bone { std::string name; int parent=-1; V at; };

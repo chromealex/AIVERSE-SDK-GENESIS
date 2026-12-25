@@ -5,8 +5,10 @@
 //   ./alien_places rounded.json examples/world/fauna.json examples/site/alien/places.json life-lethe life-nox ... > rows.json
 // Rows [lat, lon, distance, tilt] by the file of the kind; three places for a kind made from the numbers, six for one with a file of its own.
 // The places of before are asked first: a rare kind is found beside them, and a search of the whole planet for it takes many minutes.
+#include "Census.h"
 #include "FaunaTable.h"
 #include "Made.h"
+#include "SeaMade.h"
 #include "../planet/Imagine.h"
 #include <array>
 #include <cstdio>
@@ -31,18 +33,22 @@ std::string inside(const std::string& s) { return s.size()<3 ? "" : s.substr(1,s
 
 std::string places(const std::string& id, const std::string& numbers, const std::string& table, const std::string& before) {
     made::List l; if (!made::read(planet::Json(numbers),l.in)) return {};
-    const std::string own=made::table(id,l), mine=after(table,"\""+id+"\":"), drawn=mine.empty() ? "" : inside(after(mine,"\"kinds\":")), more=inside(after(own,"\"kinds\":"));
-    const std::string all="{\"grounds\":{"+inside(after(table,"\"grounds\":"))+","+inside(after(own,"\"grounds\":"))+"},\"planets\":{\""+id+"\":{\"kinds\":["+drawn+(drawn.empty() ? "" : ",")+more+"]}}}";
-    const planet::Json j(all); const auto kinds=faunaKinds(j,id);
     const int W=1024; auto o=planet::imagine(numbers,W); const auto picture=[&](std::vector<std::uint8_t>& p) { planet::Picture q; q.width=W/2; q.height=W/4; q.rgb=std::move(p); return q; };
     const auto ground=planet::open({o.globe,W,W/2,o.relief.data(),picture(o.life),picture(o.ground),{},{}}); if (!ground) return {};
+    // Of hundreds of kinds the page keeps those that find a place, and names those known all over and one of every way of life: only these are looked for here.
+    std::string own=made::table(id,l); std::set<std::string> named; if (l.in.cast.empty()) {
+        auto count=census::count(own,made::waters(id,l.in)); for (int q=0;q<count.kSteps;++q) count.step(*ground,q); const auto living=count.living(); own=made::table(id,l,14,&living.land); std::set<int> ways;
+        for (int k:living.land) { const auto& s=l.kinds[std::size_t(k)]; if (ways.insert(made::rank(s)).second || s.realm<0) named.insert("gen:"+id+":"+std::to_string(k)); } }
+    const std::string mine=after(table,"\""+id+"\":"), drawn=mine.empty() ? "" : inside(after(mine,"\"kinds\":")), more=inside(after(own,"\"kinds\":"));
+    const std::string all="{\"grounds\":{"+inside(after(table,"\"grounds\":"))+","+inside(after(own,"\"grounds\":"))+"},\"planets\":{\""+id+"\":{\"kinds\":["+drawn+(drawn.empty() ? "" : ",")+more+"]}}}";
+    const planet::Json j(all); const auto kinds=faunaKinds(j,id);
     std::uint32_t seed=0; for (char c:id) seed=seed*131+std::uint8_t(c);      // as World::animals() has it
     const Fauna::Height height=[&](Vec d, double& h) { h=ground->height(d,1); return true; }; const bool locked=planet::Json(numbers).yes("locked");
     const std::vector<std::pair<double,double>> from=locked ? std::vector<std::pair<double,double>>{{8,-38},{30,14},{-32,30},{-12,40},{34,-28},{-34,-20}} : std::vector<std::pair<double,double>>{{12,0},{-14,120},{20,-120},{-30,60},{34,180},{-24,-60}};
     std::map<std::array<int,4>,std::vector<std::uint8_t>> known;      // the same tiles are asked for by every kind
     std::string out;
     for (std::size_t k=0;k<kinds.size();++k) {
-        const std::string file=j.word("planets."+id+".kinds."+std::to_string(k)+".file"); std::vector<std::string> rows;
+        const std::string file=j.word("planets."+id+".kinds."+std::to_string(k)+".file"); std::vector<std::string> rows; if (kinds[k].made && !named.empty() && !named.contains(file)) continue;
         const std::size_t want=kinds[k].made ? 3 : from.size(); std::vector<std::pair<double,double>> starts;
         const std::string old=after(before,"\""+file+"\":"); for (std::size_t i=old.find('[',1);i!=std::string::npos;i=old.find('[',i+1)) { char* end=nullptr; const double a=std::strtod(&old[i+1],&end); starts.push_back({a,std::strtod(end+1,nullptr)}); }
         starts.insert(starts.end(),from.begin(),from.begin()+std::ptrdiff_t(want));
