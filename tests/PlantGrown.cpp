@@ -66,7 +66,7 @@ int main() {
     for (std::size_t i=1;i<w.kinds.size();++i) check(w.kinds[i].storey>=w.kinds[i-1].storey,"trees, then what stands between them, then the floor",double(i));
     // Each storey in its round; the floor has tiles of its own, its plants do not fill the tiles of trees.
     Ball ball; Wood three; three.own=true; three.crownM=9; three.kinds={{.model="a",.metres=20},{.model="b",.metres=3,.storey=1},{.model="c",.metres=.4,.storey=2}}; ball.own=three;
-    const int level=woodLevel(ball.radius(),three), low=floorLevel(ball.radius(),three); const auto count=[&](int l) { std::array<int,3> n{}; const int k=(1<<l)/2; for (const auto& t:plant(ball,{4,l,k+3,k+5},three,true).trees) { ++n[std::size_t(t.kind)]; check(storeyOf(t.age)==int(t.kind),"the storey is written in the age",t.age); } return n; };
+    const int level=woodLevel(ball.radius(),three), low=floorLevel(ball.radius(),three); const auto count=[&](int l) { std::array<int,3> n{}; const int k=(1<<l)/2; for (const auto& t:plant(ball,{4,l,k+3,k+5},three,true).trees) { ++n[std::size_t(kindOf(t))]; check(storeyOf(t.age)==kindOf(t),"the storey is written in the age",t.age); } return n; };
     const auto trees=count(level), floor=count(low); check(low>level && trees[0]>100 && trees[1]>100 && !trees[2],"trees and shrubs on a tile of trees",trees[2]); check(!floor[0] && !floor[1] && floor[2]>200 && floor[2]<2400,"a floor on its own, a bounded number",floor[2]);
     for (int s=1;s<3;++s) for (const double g:{0.,.3,.999}) check(storeyOf(float(aged(s,g)))==s,"storeys come back",s);
     check(storeyOf(.7f)==0 && storeyOf(0)==0 && storeyOf(-.42f)==0,"trees and their young have none");
