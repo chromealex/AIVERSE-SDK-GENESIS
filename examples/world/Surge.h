@@ -456,6 +456,8 @@ void main(){ vec3 d=normalize(vRay), up=sZ.xyz; float ds=dot(d,sX.xyz), dy=dot(d
 #endif
         float dh=h1-h0, all=abs(dh)<.05*rise?dt*exp(-.5*(h0+h1)/rise):dt*rise*(exp(-h0/rise)-exp(-h1/rise))/dh, k=all*thick*.0085*(sm<150.?smoothstep(420.,120.,dt):1.)*smoothstep(.34,.74,n)*smoothstep(20.,90.,waveTall(ym)); far0+=k*tm; tau+=k; if(k>.002) near0=min(near0,t0); } }
     if(end||t1>=a.y) break; t0=t1; h0=h1; }
+  // Where the ray ends on the slope close under the crest there is no mist before it: what lay there was what the steps made of it. By the place it ends at, which has no steps.
+  if(gone<1e8){ float yh=Y0+dy*gone, sh=s0+ds*gone-(waveAside(yh)-a0)-waveBend(yh)*sAt.y, on=max(smoothstep(-120.,20.,sh),smoothstep(-450.,-900.,sh)); tau*=on; far0*=on; if(on<.02) near0=1e9; }
   // The rim itself: water thrown up where the crest breaks, torn into drops and blown back. A few sheets of it one behind another.
   if(abs(S1)>.015) for(int k=0;k<RIMS;k++){ float at=float(k)*26.-10., t=(at-s0)/S1, off=1e9; for(int i=0;i<3;i++){ float y=Y0+dy*t, e=ds-dy*waveLean(y); off=s0+ds*t-(waveAside(y)-a0)-waveBend(y)*sAt.y-at; t-=clamp(off/(abs(e)<.02?(e<0.?-.02:.02):e),-3000.,3000.); } if(t<8.||t>30000.||abs(off)>20.||t>gone+80.) continue;
     float y=Y0+dy*t, h=H0+dz*t+t*t*(1.-dz*dz)*.5/sX.w-waveTall(y), foot=t*sForm.w; if(h<-60.||h>190.) continue; float act=smoothstep(.36,.72,waveBreaks(y,T)), jet=calm(vec3(y/58.,T*.21,float(k)*7.+1.),58.,foot), tall=10.+150.*act*smoothstep(.40,.95,jet)+22.*act; if(h>tall*1.3) continue;
