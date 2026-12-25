@@ -752,7 +752,7 @@ async function go(id){
   if(id==='life'&&S.alien||id==='films'&&S.films){const t=await(id==='life'?strange():cinema());if(!t)return false;id=t.lead;}
   if(/^(mine=|my-)/.test(id)){const f=await workshop(),q=Address.own(id);if(!f)return false;let whole=true;if(q.code)try{await f.load(q.code);}catch(e){whole=false;console.warn(e);}
     const w=whole&&worlds.find(x=>x.id===q.id)||worlds.find(x=>x.id==='my-star'),place=w.id===q.id?q.place:null;standing=arrive=null;if(!place){if(now===w)forge.show(w);else open(w);return true;}
-    const trip=standing={id:w.id,hash:'#'+id,place};arrive=place;setTimeout(()=>arrived(trip),2.4e5);if(now===w)forge.show(w);else open(w);if(arrive&&landed===w){arrive=null;settle(w,place,trip).then(()=>dress(place,trip));}return true;}
+    const trip=standing={id:w.id,hash:'#'+id,place};arrive=place;setTimeout(()=>arrived(trip),4e5);if(now===w)forge.show(w);else open(w);if(arrive&&landed===w){arrive=null;settle(w,place,trip).then(()=>dress(place,trip));}return true;}
   if(id==='satellites'){crafts.set(true);id='earth';}
   standing=arrive=null;if(id.includes('@')&&!/^mine=/.test(id)){const q=Address.read(id),hash='#'+id;id=q.id;arrive=q.place;if(arrive){const trip=standing={id,hash};setTimeout(()=>arrived(trip),9e4);}}
   if(landed&&!arrive&&scene&&scene.lift&&!inSight(id)&&(q=>!q||q.set==='far'&&!stars)(worlds.find(x=>x.id===id)))scene.lift();      // it has to be fetched first: the camera sets out all the same
