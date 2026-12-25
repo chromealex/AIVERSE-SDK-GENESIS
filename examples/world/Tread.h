@@ -26,7 +26,7 @@ public:
     static constexpr double kStands=.72;        // the belly over the ground, as a share of the bones of a leg
     struct Rig { std::vector<Leg> legs; double top=1; bool any() const { return !legs.empty(); } };
     struct Step { Vec hold, off, normal, lies; double high=0, asked=-1, s=0, sink=0, gave=-1e9, stood=-1e9; bool down=true, own=false, over=false; };     // over: farther than the leg reaches; hold: metres from the middle of the planet, on the ground; off: how far the foot is from where the clip wants it; sink: metres it has still to go down into a print that was made under it
-    struct State { std::vector<Step> legs; double at=-1e9, rise=0, slope=0, lean=0, sag=0; };
+    struct State { std::vector<Step> legs; Vec from; double at=-1e9, rise=0, slope=0, lean=0, sag=0; };
     /// Where the body is: the unit way up, east of the heading, the heading, metres. height, slope and lean are given and taken.
     struct Body { Vec up, flank, way; double radius=1, size=1, height=0, slope=0, lean=0; };
     struct Axes { Vec side, up, fore, root; };
@@ -76,8 +76,10 @@ public:
     /// One picture. going: how much of the pose is the walk, 0..1; phase: of its clip, in cycles. ground(direction, metres over the radius, normal or null): false where none is loaded.
     /// The pose and its matrices come in as the clips leave them, and go out with the feet on the ground; the body's height and lean likewise.
     template<class Ground> static Axes tread(const aiverse::render::Model& m, const Rig& rig, State& st, Body& body, double going, double phase, double now, const Ground& ground, Pose& pose, std::vector<mat4>& world) {
-        const std::size_t n=rig.legs.size(); double dt=now-st.at; const bool fresh=st.legs.size()!=n || dt>.5 || dt<0; dt=std::clamp(dt,0.0,.1); st.at=now;
-        if (fresh) { st={}; st.at=now; st.legs.resize(n); st.rise=body.height; st.slope=body.slope; st.lean=body.lean; } body.height=st.rise; body.slope=st.slope; body.lean=st.lean;
+        const std::size_t n=rig.legs.size(); double dt=now-st.at; const Vec here=body.up*body.radius; double limb=0; for (const auto& l:rig.legs) limb+=l.reach*body.size/double(std::max<std::size_t>(n,1));
+        // A body that comes a good part of a leg farther in one picture, on a slow computer or in a film that is wound, stands there as the clip has it: its feet cannot be drawn after it.
+        const bool fresh=st.legs.size()!=n || dt>.5 || dt<0 || planet::length(here-st.from)>(dt>.1 ? kLeap : kFar)*limb; dt=std::clamp(dt,0.0,.1); st.at=now;
+        if (fresh) { st={}; st.at=now; st.legs.resize(n); st.rise=body.height; st.slope=body.slope; st.lean=body.lean; } st.from=here; body.height=st.rise; body.slope=st.slope; body.lean=st.lean;
         const double size=body.size, top=rig.top*size; Axes ax=axes(body);
         const auto want=[&](std::size_t i) { const Vec p=sole(world,rig.legs[i]); return ax.root+ax.side*(p.x*size)+ax.fore*(p.z*size); };
         const auto ask=[&](Step& s) { double h=0; Vec k=body.up; if (!ground(planet::normalize(s.hold),h,&k)) return false; s.high=h; s.normal=k; s.asked=now; s.hold=planet::normalize(s.hold)*(body.radius+h); return true; };
@@ -86,7 +88,7 @@ public:
         // ---- where each foot is
         bool anew=fresh; int flying=0; for (const auto& s:st.legs) flying+=!s.down;
         std::vector<double>& far=scratch(n); double worst=0; std::size_t late=n;
-        for (std::size_t i=0;i<n;++i) { Step& s=st.legs[i]; const Vec t=want(i); if (fresh) { s.hold=t; s.lies=s.normal=body.up; if (!ask(s)) s.hold=planet::normalize(t)*(body.radius+body.height); s.lies=s.normal; }
+        for (std::size_t i=0;i<n;++i) { Step& s=st.legs[i]; const Vec t=want(i); if (fresh) { s.hold=t; s.lies=s.normal=body.up; if (!ask(s)) s.hold=planet::normalize(t)*(body.radius+body.height); s.lies=s.normal; if (going>.15 && !rig.legs[i].down(phase)) { s.down=false; s.s=1; } }
             const double reach=rig.legs[i].reach*size; far[i]=s.down ? planet::length(flat(s.hold-t))/reach : 0; if (s.down && s.over && going>.5 && now-s.gave>kGiven && (reach<.3 || now-s.stood>.09*std::sqrt(reach) || rig.legs[i].hurries())) far[i]=std::max(far[i],kLate*1.6);
             // Who stands sets the feet back under the body, one leg after another; who walks waits for the clip as long as the leg can reach.
             const bool beside=!st.legs[(i+1)%n].down || !st.legs[(i+n-1)%n].down; const double bound=going>.5 ? kLate : kStray;
@@ -163,6 +165,7 @@ private:
     struct Goal { Vec to; quat shank, foot; };
     static Vec sole(const std::vector<mat4>& w, const Leg& l) { const float3 p=w[std::size_t(l.foot)].transformPoint(l.tip); return {p.x,p.y,p.z}; }
     static std::vector<Goal>& aims(std::size_t n) { static thread_local std::vector<Goal> v; v.resize(n); return v; }
+    static constexpr double kLeap=.45, kFar=4;      // of a leg: between two pictures more than a tenth of a second apart, between any two
     static constexpr double kGiven=.9;      // seconds a leg may be too short after the ground gave way under it: the foot goes down, it does not step anew
     static constexpr double kStray=.10, kLate=.42, kAgain=.12, kStraight=.97, kSag=.22, kUpright=.5;   // shares of a leg; seconds; of a leg; of the height; of the slope to the side that the trunk of a light four-legged body takes
     static double ease(double s) { return s*s*(3-2*s); }

@@ -33,9 +33,9 @@ public:
     }
     /// Built while the place is made ready, not when it is seen first.
     bool ready(gfx::Device& dev) {
-        if (!made_) { made_=true; Program::Desc d{std::string(kPlaceGlsl)+kBlock+kLensGlsl+kNoise+kSky,1,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true}; d.behind=true;
-            if (!sky_.init(dev,"fall seen from the glade",std::move(d))) error_="omen: "+sky_.error();
-            d.fragment=std::string(kPlaceGlsl)+kBlock+kLensGlsl+kNoise+kWall; if (!wall_.init(dev,"blast over the glade",std::move(d))) error_="omen: "+wall_.error(); }
+        if (!made_) { made_=true; const auto desc=[](const char* body) { Program::Desc d{std::string(kPlaceGlsl)+kBlock+kLensGlsl+kNoise+body,1,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true}; d.behind=true; return d; };
+            if (!sky_.init(dev,"fall seen from the glade",desc(kSky))) error_="omen: "+sky_.error();
+            if (!wall_.init(dev,"blast over the glade",desc(kWall))) error_="omen: "+wall_.error(); }
         const bool sky=sky_.valid() && sky_.ready(dev), wall=wall_.valid() && wall_.ready(dev); for (const Program* p:{&sky_,&wall_}) if (p->broken()) error_="omen: "+p->error(); return sky && wall;
     }
     void blend(gfx::Device& dev, const Frame& f) override {
