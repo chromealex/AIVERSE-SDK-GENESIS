@@ -37,11 +37,11 @@ inline void strange(const bestiary::Input& in, std::vector<bestiary::Species>& a
                  if (hard || c.shell || c.quills>0 || c.shield>0) break; const double r=std::min({.62,(eats ? .34 : .48)*size,.10+.45*c.neck/c.skull}); if (r<.24 || bargain::freezes(b,air) || bargain::bare(b,air,2*pi*r*r*c.skull*c.skull).costs()>.02) break; c.sac=r; has=true; break; } }
             had+=has;
             if (has && !s.gift) { s.gift=gift[k]; s.fed=brings; } } }
-    // What went from two legs to six or to a ball may have come out like a neighbour. Such a one gets another neck, colour and pattern, never another place.
-    for (std::size_t i=0;i<all.size();++i) { auto& s=all[i]; auto& c=s.genome; if (s.realm<0 || s.build!=Build::none || (c.plan!=Plan::walker && c.plan!=Plan::radial)) continue;
+    // What went from two legs to six or to a ball may have come out like a neighbour. Such a one gets another neck, colour and pattern, never another place; one of a trade keeps its shape, and changes its colour alone.
+    for (std::size_t i=0;i<all.size();++i) { auto& s=all[i]; auto& c=s.genome; if (s.realm<0 || (s.build!=Build::none && s.build!=Build::trade) || (c.plan!=Plan::walker && c.plan!=Plan::radial)) continue;
         const auto near=[&](const creature::Genome& g) { double least=1; for (std::size_t j=0;j<all.size();++j) if (j!=i) least=std::min(least,unlike(g,all[j].genome,s.massKg,all[j].massKg)); return least; };
-        if (near(c)>=.16) continue; creature::Dice e(c.seed^0x791dull); auto best=c; double far=near(c);
-        for (int t=0;t<80 && far<.16;++t) { auto g=c; g.neck*=e.in(1.1,2.6); g.tail*=e.in(.5,1.5); g.base=detail::tone(g.base,e.in(-1.2,1.2),1,e.in(.06,.3)); g.mark=detail::tone(g.mark,e.in(-1.,1.),1.1,e.in(.03,.4)); g.marks=creature::Marks(e.pick(4)); if (const double v=near(g);v>far) { far=v; best=g; } }
+        if (near(c)>=(s.build==Build::trade ? .15 : .16)) continue; creature::Dice e(c.seed^0x791dull); auto best=c; double far=near(c);
+        for (int t=0;t<80 && far<.16;++t) { auto g=c; if (s.build==Build::none) { g.neck*=e.in(1.1,2.6); g.tail*=e.in(.5,1.5); } g.base=detail::tone(g.base,e.in(-1.2,1.2),1,e.in(.06,.3)); g.mark=detail::tone(g.mark,e.in(-1.,1.),1.1,e.in(.03,.4)); g.marks=creature::Marks(e.pick(4)); if (const double v=near(g);v>far) { far=v; best=g; } }
         c=best; }
 }
 } // namespace aiverse::genesis::builds
