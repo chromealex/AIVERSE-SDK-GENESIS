@@ -1,0 +1,13 @@
+#pragma once
+// GENESIS, the ways of building there are so far, as Ways.h asks for them. A new one is one function here or in a file of its own; nothing else has to know of it.
+#include "Hollows.h"
+#include "Ways.h"
+
+namespace aiverse::genesis::ways {
+/// Lumps, rooms and slopes of matter in cells (Cells.h).
+inline Way lumps(int houses=2, int trials=1500) { return [=](const Site& s, std::uint64_t seed) { std::vector<Built> o; for (int i=0;i<houses;++i) { cells::Home h(s,cells::ground(s),seed+std::uint64_t(i),trials,100,2); while (!h.step(1000)) {} const auto& k=h.kept(); if (k.verdict.net>0) o.push_back({"lumps",cells::mass(h.site(),k.block,std::uint32_t(seed)+std::uint32_t(i)),{}}); } return o; }; }
+/// Rooms and storeys out of squares (Rooms.h).
+inline Way squares(int people, int houses=2) { return [=](const Site& from, std::uint64_t seed) { std::vector<Built> o; const auto s=rooms::site(from,people); for (int i=0;i<houses;++i) { const auto k=rooms::live(s,seed+std::uint64_t(i)); if (k.sum.net>0) o.push_back({"squares",rooms::mass(s,k.plan,std::uint32_t(seed)+std::uint32_t(i),0,true),{}}); } return o; }; }
+/// Hollows of any outline, pressed against one another (Hollows.h).
+inline Way outlines(hollows::Who who, hollows::Life life, int houses=4, int trials=8000) { return [=](const Site& from, std::uint64_t seed) { std::vector<Built> o; const auto s=hollows::site(from,who,life); for (int i=0;i<houses;++i) { const auto k=hollows::live(s,seed+std::uint64_t(i),trials); if (!k.plan.all.empty() && k.sum.net>0) o.push_back({"outlines",hollows::mass(s,k.plan,std::uint32_t(seed)+std::uint32_t(i)),{}}); } return o; }; }
+} // namespace aiverse::genesis::ways
