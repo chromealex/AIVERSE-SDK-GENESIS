@@ -52,6 +52,8 @@ inline std::vector<Rod> rods(const Hands& h, const Place& p, const Time& t, cons
 }
 /// Hours for what one carries home from where it grows or is made, a kilogram.
 inline double fetch(const Time& t, const Body& B) { return t.carryHours>0 ? t.haulKm/1000*t.carryHours*t.hand : 2*t.haulKm*1000/(B.walkMps*3600*B.loadKg)*.7; }
+/// Who moves on takes along what is lighter to carry for a day than to make again, by the rule of src/Cells.h: hours for one camp of what costs `anew` and lasts so long.
+inline double brought(double anew, double kg, double life, const Time& t, const Body& B) { if (t.stay>=2) return anew; const double load=t.carryHours>0 ? 20*t.carryHours/1000*t.hand : 2e4/(B.walkMps*3600*B.loadKg); return std::min(anew,kg*load+anew*std::max(t.stay,.003)/std::max(life,.1)+.1*anew); }
 /// What burns is wanted for the fire, but only where little grows does taking a trunk leave somebody without: hours a kilogram.
 inline double missed(Kind k, const Place& p, const Time& t) { const bool burns=k==Kind::Timber || k==Kind::Reed || k==Kind::Thatch || k==Kind::Woven; return burns && t.fuelHours<1e3 ? 2.25*t.fuelHours*(1-std::min(1.,p.grow*1.2)) : 0; }
 /// Hours for one piece in its place: felled, cut to length, stripped, carried, raised. Joints are counted where they are.
