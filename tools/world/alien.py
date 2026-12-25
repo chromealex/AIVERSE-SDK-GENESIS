@@ -13,6 +13,7 @@ import math
 from pathlib import Path
 
 import moons
+import orthros
 
 ROOT = Path(__file__).resolve().parents[2]
 SUN, EARTH = 1.32712440018e20, 1.495978707e11
@@ -91,6 +92,9 @@ SYSTEMS = [
         rock("life-zyb-b", "Zyb b", .27, .5, .82, "#8f6f5c"),
         sandy("life-zyb", "Zyb", .78, .16, .66, 27, 14, (.300, .150, .078), (.150, .098, .070), (.500, .292, .150), "#c98e58", .28, .72, RINGS, pressurePa=110000, oxygenPpm=190000, carbonDioxidePpm=30000, oceanPermille=2),
         gas("life-zyb-d", "Zyb d", 2.3, 80, 9.1, "#cdb48f"), gas("life-zyb-e", "Zyb e", 6.4, 16, 4.0, "#86a4bd")]),
+    (star("life-orthros-star", "Orthros's star", orthros.STAR["kelvin"], orthros.STAR["mass"], orthros.STAR["radius"], orthros.STAR["light"], orthros.STAR["age"], 14, 22, 380), [
+        {**rock("life-orthros", "Orthros", orthros.AU, orthros.MASS, orthros.RADIUS, "#4a3830", **orthros.AIR), "day": orthros.DAY, "scorched": True},
+        rock("life-orthros-c", "Orthros c", .52, 1.6, 1.14, "#a08672"), gas("life-orthros-d", "Orthros d", 1.7, 140, 11.0, "#c9a57e")]),
 ]
 
 
@@ -143,6 +147,8 @@ def main():
                     o["animals"] = True      # the scene makes animals only for those in fauna.json and those that ask (world.js, settled())
                 else:
                     n["plants"] = {"canopy": None, "ground": None, "aquatic": None}
+                if q.get("scorched"):
+                    orthros.settle(n, o)
                 if d := q.get("dunes"):
                     if n["climate"] != "dry" or n["sea"] != "none":
                         raise SystemExit(f"{q['id']}: {n['climate']}, {n['sea']}: no sea of sand there")
