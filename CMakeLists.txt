@@ -1149,6 +1149,10 @@ add_test(NAME grove COMMAND grove)
 add_executable(cells tests/Cells.cpp)
 target_include_directories(cells PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME cells COMMAND cells)
+# Holes in a shell, out of the body and the senses of who lives in it (src/Openings.h, docs/openings.md).
+add_executable(openings tests/Openings.cpp)
+target_include_directories(openings PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME openings COMMAND openings)
 # Houses of any outline, out of the body, the life and the place (src/Hollows.h, docs/hollows.md).
 add_executable(hollows tests/Hollows.cpp)
 target_include_directories(hollows PRIVATE "${CMAKE_SOURCE_DIR}/src")
