@@ -31,7 +31,7 @@ using aiverse::render::float3; using aiverse::render::mat4;
 class Ground {
     struct Uniforms {
         float turn[3][4], offset[4], centre[4], across[4], along[4], misc[4], clip[16], place[4], season[4], cliff[4], beds[4];        // season: 0 none, 1 with the height, 2 frost at any height; metres of the snow line, of a unit, of its depth
-        // place: the eye on a lattice of 64 m, for grains of ice, and seconds for the waves of lakes; cliff: on one of 4096 m, for the beds of steep rock, and its height over the radius; beds: how far the rock lies in beds that are seen in a wall
+        // place: the eye on a lattice of 64 m, for grains of ice, and seconds for the waves of lakes; cliff: on one of 4096 m, for the beds of steep rock, and its height over the radius; beds: z: how much of a bog the tile is, in a picture from above the water (Fresh.h); x: how far the rock lies in beds that are seen in a wall
     };
     static constexpr const char* block=
         "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_beds; };\n"
@@ -614,7 +614,7 @@ void main() {
     static constexpr int kWhite=10;
     struct Node {
         planet::Tile tile;
-        Vec centre; double reach=0, pit=0, sill=0, low=0, high=0, bottom=0, top=0, slope=.02, own=0, beds=0, asked=-1, born=0, seen=0, opened=-1;     // opened: when its children were drawn in its place; bottom, top: how low and high stands what is loaded of the tiles in it.
+        Vec centre; double reach=0, pit=0, sill=0, mire=0, low=0, high=0, bottom=0, top=0, slope=.02, own=0, beds=0, asked=-1, born=0, seen=0, opened=-1;     // opened: when its children were drawn in its place; bottom, top: how low and high stands what is loaded of the tiles in it.
         Vec across, along;
         gfx::BufferHandle vb, bed; std::vector<float> deep; std::vector<std::uint8_t> murk; mutable bool laid=false;     // murk: silt in that water, planet/Turbid.h; deep: of fresh water over its bed at the knots, empty where there is none; bed: the same knots down there, made when somebody looks from below; laid: as they are now
         gfx::TextureHandle form, look, kind; int pack=-1, row=0;      // in a pack instead: which, and its place there
@@ -996,6 +996,7 @@ void main() {
     bool close(bool airy) const { if (!airy) return false; const int k=few(kNear); if (kin[std::size_t(k)].state==0) asks|=1u<<k; return kin[std::size_t(k)].state<2; }
     bool warming() const { return building>=0; }      // the driver works on a shader of the ground
     std::size_t spare=800;                             // with fewer tiles than this the ones beside the picture come too, for the next turn of the head
+    static constexpr double kAwash=.12;                // m under the still sea: no ground of such a body is drawn higher, whatever it turns from
     int shoal=-1;                                      // the body whose sea is knee-deep all over (planet/Shoals.h): there a unit of the texture is more water than there is, and the mesh tells the depth
     int keeps=4;                                       // trim(): out of the picture the ground stays down to this level, for the way back
     const Prints* prints=nullptr;                      // what feet have left in the snow
@@ -1056,7 +1057,7 @@ void main() {
         n.centre={s.centre[0],s.centre[1],s.centre[2]}; n.across={s.across[0],s.across[1],s.across[2]}; n.along={s.along[0],s.along[1],s.along[2]};
         float shift=radius<=0 ? 0 : float(planet::length(n.centre)-(double(s.low)+s.high)/2-radius);
         n.folded=s.folded>0; n.balls.clear(); if (n.folded) shift=0;
-        n.reach=s.reach; n.low=n.bottom=s.low+shift; n.high=n.top=s.high+shift; n.slope=s.slope; n.own=s.seen; n.beds=s.beds;
+        n.reach=s.reach; n.low=n.bottom=s.low+shift; n.high=n.top=s.high+shift; n.slope=s.slope; n.own=s.seen; n.beds=s.beds; n.mire=s.mire;
         n.knots.assign(s.knots,s.knots+kKnots); n.moved=n.dirty=n.laid=false; if (!n.folded && std::any_of(std::begin(s.deep),std::end(s.deep),[](float d) { return d>.02f; })) n.deep.assign(std::begin(s.deep),std::end(s.deep)); else n.deep.clear();
         if (n.deep.empty()) n.murk.clear(); else n.murk.assign(std::begin(s.murk),std::end(s.murk));
         n.pit=n.sill=0; if (!n.deep.empty()) { const auto [least,most]=std::minmax_element(n.deep.begin(),n.deep.end()); n.pit=std::max(*most,0.f); n.sill=std::max(*least,0.f); }
@@ -1141,6 +1142,8 @@ void main() {
                 if (n) { was[c]=sum/n*.85f; known[c]=true; ++many; }
             }
         }
+        // What was filled in from neighbours may be the height of a shoal over a hollow and go on past its edge: under a sea without land it would come out of the water.
+        if (k.body==shoal) for (int c=0;c<S*S;++c) { const auto& t=n.knots[std::size_t(c)]; was[c]=std::min(was[c],float(R-kAwash-planet::length(n.centre+Vec{t.at[0],t.at[1],t.at[2]})-std::max(double(t.morph),0.)-n.raised)); }
         for (int c=0;c<S*S;++c) n.knots[std::size_t(c)].was=was[c];
         n.faded=1; n.lifted=n.raised; hem(n); n.born=then_; born_=now;      // of the last picture was the ground it starts from: the tiles beside it have gone on since then
     }
@@ -1236,47 +1239,67 @@ void main() {
         hit.way=1e30; bool met=false;
         inspect(body,[&](Vec c, double reach) { return planet::length(c-from)-reach<hit.way; },
             [&](const Node& n, int i, int j, bool second, Vec a, Vec b, Vec c) {
-                const Vec o=from-n.centre, e=b-a, g=c-a, m=planet::cross(e,g), q=o-a; const double mm=planet::dot(m,m); if (mm<=0) return;
-                double y=planet::dot(planet::cross(q,g),m)/mm, z=planet::dot(planet::cross(e,q),m)/mm;
-                if (y<0 || z<0 || y+z>1) {       // beside it: the nearest of the three sides
-                    double best=1e300; const auto side=[&](Vec p, Vec d, double y0, double z0, double dy, double dz) { const double t=std::clamp(planet::dot(o-p,d)/planet::dot(d,d),0.0,1.0), w=planet::length(o-p-d*t); if (w<best) { best=w; y=y0+dy*t; z=z0+dz*t; } };
-                    side(a,e,0,0,1,0); side(a,g,0,0,0,1); side(b,c-b,1,0,-1,1);
-                }
-                const Vec p=a+e*y+g*z; const double w=planet::length(o-p); if (w>=hit.way) return;
+                const Vec o=from-n.centre; double y, z; const Vec p=foot(o,a,b,c,y,z), m=planet::cross(b-a,c-a); if (planet::dot(m,m)<=0) return;
+                const double w=planet::length(o-p); if (w>=hit.way) return;
                 met=true; hit={w,planet::normalize(m),n.tile.face,n.tile.level,0,0}; place(n,i,j,second,y,z,hit); if (at) *at=n.centre+p;
             });
         return met;
     }
+    /// How far the nearest ground of the last picture is from an eye over it, never more than `far`. Beside a wall that is the wall and not what lies under the feet:
+    /// an eye fifty metres up and two from a table mountain would else have its near plane ten metres off and look through the rock into the hollow of the mesh.
+    double beside(int body, Vec from, double far, Vec* at=nullptr) const {
+        const auto last=pictures_.find(body); if (last==pictures_.end() || !(far>0)) return far; const auto picture=last->second.first;
+        const auto down=[&](auto&& self, const Key& k, const Node& n) -> void {
+            const bool now_=n.shown==picture; const Vec up=now_ ? planet::normalize(n.centre)*n.raised : Vec{}; const Vec o=from-n.centre-up; if (planet::length(o)-n.reach*1.25>=far) return;
+            for (int c=0;c<4;++c) {
+                if (now_ && (n.parts>>c&1)) piece(n,c,[&](Vec q, double reach) { return planet::length(q-n.centre-o)-reach<far; },[&](const Node&, int, int, bool, Vec a, Vec b, Vec g) { double y, z; const Vec p=foot(o,a,b,g,y,z); if (const double w=planet::length(o-p);w<far) { far=w; if (at) *at=n.centre+up+p; } });
+                else if (const Key q{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)};k.level<kFinest) if (const auto i=nodes.find(q); i!=nodes.end() && i->second.ready) self(self,q,i->second);
+            }
+        };
+        for (int f=0;f<6;++f) { const Key k{body,f,0,0,0}; if (const auto i=nodes.find(k); i!=nodes.end() && i->second.ready) down(down,k,i->second); }
+        return far;
+    }
 private:
+    /// The nearest point of a triangle: a+(b-a)*y+(c-a)*z.
+    static Vec foot(Vec o, Vec a, Vec b, Vec c, double& y, double& z) {
+        const Vec e=b-a, g=c-a, m=planet::cross(e,g), q=o-a; const double mm=planet::dot(m,m); y=z=0; if (mm<=0) return a;
+        y=planet::dot(planet::cross(q,g),m)/mm; z=planet::dot(planet::cross(e,q),m)/mm;
+        if (y<0 || z<0 || y+z>1) {       // beside it: the nearest of the three sides
+            double best=1e300; const auto side=[&](Vec p, Vec d, double y0, double z0, double dy, double dz) { const double t=std::clamp(planet::dot(o-p,d)/planet::dot(d,d),0.0,1.0), w=planet::length(o-p-d*t); if (w<best) { best=w; y=y0+dy*t; z=z0+dz*t; } };
+            side(a,e,0,0,1,0); side(a,g,0,0,0,1); side(b,c-b,1,0,-1,1);
+        }
+        return a+e*y+g*z;
+    }
     /// Quads of a mesh are cut along one diagonal, a-e of lattice(): the first triangle turns by i, the second by j.
     static void place(const Node& n, int i, int j, bool second, double y, double z, Hit& hit) {
         const double k=std::ldexp(1.0,n.tile.level)*kMesh; const double u=second ? z : y+z, v=second ? y+z : z;      // of a, a+i, a+i+j or a, a+i+j, a+j
         hit.u=(double(n.tile.x)*kMesh+i+(second ? y : u))/k; hit.v=(double(n.tile.y)*kMesh+j+(second ? v : z))/k;
     }
-    /// The triangles of the finest loaded tiles of a folded body whose balls `may` be of use; corners count from the tile's centre, outwards by their order.
-    template<class May, class Each> void inspect(int body, const May& may, const Each& each) const {
+    /// The triangles of a quarter of a tile, below zero of the whole, whose balls `may` be of use; corners count from the tile's centre, outwards by their order.
+    template<class May, class Each> static void piece(const Node& n, int c, const May& may, const Each& each) {
         constexpr int B=4, S=kMesh+1, side=kMesh/B;
-        const auto piece=[&](const Node& n, int c) {          // a quarter; below zero the whole
-            const auto at=[&](int i, int j) { const auto& p=n.knots[std::size_t(j*S+i)].at; return Vec{p[0],p[1],p[2]}; };
-            if (n.balls.empty()) {
-                n.balls.resize(std::size_t(side*side*4));
-                for (int q=0;q<side;++q) for (int p=0;p<side;++p) {
-                    Vec m; for (int j=0;j<=B;++j) for (int i=0;i<=B;++i) m=m+at(p*B+i,q*B+j)*(1./((B+1)*(B+1)));
-                    double w=0; for (int j=0;j<=B;++j) for (int i=0;i<=B;++i) w=std::max(w,planet::length(at(p*B+i,q*B+j)-m));
-                    float* f=&n.balls[std::size_t(q*side+p)*4]; f[0]=float(m.x); f[1]=float(m.y); f[2]=float(m.z); f[3]=float(w*1.0001);
-                }
+        const auto at=[&](int i, int j) { const auto& p=n.knots[std::size_t(j*S+i)].at; return Vec{p[0],p[1],p[2]}; };
+        if (n.balls.empty()) {
+            n.balls.resize(std::size_t(side*side*4));
+            for (int q=0;q<side;++q) for (int p=0;p<side;++p) {
+                Vec m; for (int j=0;j<=B;++j) for (int i=0;i<=B;++i) m=m+at(p*B+i,q*B+j)*(1./((B+1)*(B+1)));
+                double w=0; for (int j=0;j<=B;++j) for (int i=0;i<=B;++i) w=std::max(w,planet::length(at(p*B+i,q*B+j)-m));
+                float* f=&n.balls[std::size_t(q*side+p)*4]; f[0]=float(m.x); f[1]=float(m.y); f[2]=float(m.z); f[3]=float(w*1.0001);
             }
-            const int half=side/2, p0=c<0 ? 0 : (c&1)*half, q0=c<0 ? 0 : (c>>1)*half, wide=c<0 ? side : half;
-            for (int q=q0;q<q0+wide;++q) for (int p=p0;p<p0+wide;++p) {
-                const float* f=&n.balls[std::size_t(q*side+p)*4]; if (!may(n.centre+Vec{f[0],f[1],f[2]},double(f[3]))) continue;
-                for (int j=q*B;j<q*B+B;++j) for (int i=p*B;i<p*B+B;++i) { const Vec a=at(i,j), e=at(i+1,j+1); each(n,i,j,false,a,at(i+1,j),e); each(n,i,j,true,a,e,at(i,j+1)); }
-            }
-        };
+        }
+        const int half=side/2, p0=c<0 ? 0 : (c&1)*half, q0=c<0 ? 0 : (c>>1)*half, wide=c<0 ? side : half;
+        for (int q=q0;q<q0+wide;++q) for (int p=p0;p<p0+wide;++p) {
+            const float* f=&n.balls[std::size_t(q*side+p)*4]; if (!may(n.centre+Vec{f[0],f[1],f[2]},double(f[3]))) continue;
+            for (int j=q*B;j<q*B+B;++j) for (int i=p*B;i<p*B+B;++i) { const Vec a=at(i,j), e=at(i+1,j+1); each(n,i,j,false,a,at(i+1,j),e); each(n,i,j,true,a,e,at(i,j+1)); }
+        }
+    }
+    /// The same of the finest loaded tiles of a folded body.
+    template<class May, class Each> void inspect(int body, const May& may, const Each& each) const {
         const auto down=[&](auto&& self, const Key& k, const Node& n) -> void {
             if (!may(n.centre,n.reach*1.06)) return;
             const Node* child[4]; int here=0; for (int c=0;c<4;++c) { const auto i=nodes.find({k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)}); child[c]=i!=nodes.end() && i->second.ready ? &i->second : nullptr; here+=child[c]!=nullptr; }
-            if (!here) { piece(n,-1); return; }
-            for (int c=0;c<4;++c) if (child[c]) self(self,{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)},*child[c]); else piece(n,c);
+            if (!here) { piece(n,-1,may,each); return; }
+            for (int c=0;c<4;++c) if (child[c]) self(self,{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)},*child[c]); else piece(n,c,may,each);
         };
         for (int f=0;f<6;++f) { const Key k{body,f,0,0,0}; if (const auto i=nodes.find(k); i!=nodes.end() && i->second.ready) down(down,k,i->second); }
     }
@@ -1339,6 +1362,11 @@ public:
         for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready) w=i->second.water; }
         if (!w || w[0]<=0) return o;
         planet::WaterLook q; q.thick=w[4]; o.sight=q.sight(); std::copy(w+1,w+4,o.color); o.silt=w[5]; o.algae=w[6]; o.peat=std::max(double(w[4])-w[5]-w[6],0.); return o;
+    }
+    /// How much of a place is a bog or a swamp, 0..1, by the finest tile that is loaded there.
+    double mire(int body, Vec dir) const {
+        if (folds(body)) return 0; double a, b, o=0; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2;
+        for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready) o=i->second.mire; } return o;
     }
     /// Height over the radius of one tile, without what the picture does to it; a, b: the place on its face, 0..1.
     static double mesh(const Node& n, double a, double b, double radius) {
@@ -1612,9 +1640,9 @@ public:
             const bool open=sea && step<30 && n.low<0;
             put(s.u.misc,{float(k.level ? young(n) : 0),sea && step>=30 ? 1.f : out.layered ? -1.f : 0.f,!out.air.airy ? .55f : .12f},n.own>0 ? 2.f : out.photo.valid() ? 1.f : 0.f);
             if (open) out.sea=true;
-            s.u.beds[0]=float(n.beds);
+            s.u.beds[0]=float(n.beds); s.u.beds[2]=float(n.mire);
             if (picture) { auto& m=const_cast<Node&>(n); const int part=quarter<0 ? 15 : 1<<quarter;
-                if (m.shown!=picture) { m.had=m.shown==before ? m.parts : 0; m.faded=m.fade; m.lifted=m.raised; m.parts=0; const double to=n.draft && !fold && !drafts ? level(n,k,quarter) : 0; m.raised=m.had && n.draft ? m.raised+(to-m.raised)*(1-std::exp((m.put-now)/.3)) : to; m.put=now; m.shown=picture; }
+                if (m.shown!=picture) { m.had=m.shown==before ? m.parts : 0; m.faded=m.fade; m.lifted=m.raised; m.parts=0; const double to=n.draft && !fold && !drafts && k.body!=shoal ? level(n,k,quarter) : 0; m.raised=m.had && n.draft ? m.raised+(to-m.raised)*(1-std::exp((m.put-now)/.3)) : to; m.put=now; m.shown=picture; }
                 m.end=double(s.u.along[3])*f.unit; if (k.level && !fold && before!=~0u && (part & ~m.had)) { arrive(m,k,f.eye,R,pixel,before); s.u.misc[0]=float(young(m)); } m.had|=part; m.parts|=part; const Vec up=planet::normalize(n.centre)*m.raised; const auto lift=f.toSceneAxis(up); for (int i=0;i<3;++i) s.u.offset[i]+=float((i==0 ? lift.x : i==1 ? lift.y : lift.z)/f.unit); m.fade=s.u.misc[0]; }
             out.tiles.push_back(s);
         };

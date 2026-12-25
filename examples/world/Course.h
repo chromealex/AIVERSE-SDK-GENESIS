@@ -460,7 +460,7 @@ public:
     void step(const Worlds& w, double dt) {
         // A flight waits for an eye that is still climbing out of a trench.
         const double real=course::clamp(dt,0,.05); if(among_>=0 && (trip_.on || glide_.on)) { const double q=std::max(length(asked_-stood_)-flown_*1.05,0.)/std::max(view_.focus*.25,12.); dt/=1+q*q; }
-        go(w,dt); guard(w,real); }
+        go(w,dt); guard(w,real); climb(w,real); }
 private:
     void go(const Worlds& w, double dt) {
         using namespace course;
@@ -512,7 +512,7 @@ public:
     double progress() const { return trip_.on && trip_.path.length>0 ? trip_.s/trip_.path.length : goal_>=0 ? 0 : 1; }
     const Spot& spot() const { return spot_; }
     /// Still moving by itself: frames are needed.
-    bool moving() const { return flying() || slow_ || glide_.on || climb_.on || sink_>0 || turning_ || toDay_ || slack_ || speed_ || pull_ || aimed_ || homing() || gap_<1 || margin_<1 || late_ || sail_[0] || sail_[1] || std::fabs(want_[0]-have_[0])+std::fabs(want_[1]-have_[1])+std::fabs(want_[2]-have_[2])>1e-4; }
+    bool moving() const { return flying() || slow_ || glide_.on || climb_.on || sink_>0 || turning_ || toDay_ || slack_ || speed_ || pull_ || aimed_ || homing() || gap_<1 || margin_<1 || late_ || steep_ || sail_[0] || sail_[1] || std::fabs(want_[0]-have_[0])+std::fabs(want_[1]-have_[1])+std::fabs(want_[2]-have_[2])>1e-4; }
 
 private:
     struct Climb { bool on=false, quick=false; double t=0, top=0; };
@@ -586,6 +586,38 @@ private:
         late_=left>fine && (gone>1e-5 || stuck_>0);
         if(left<=fine && w.room(body,to)>0) stood_=to;
         const double r=length(to); view_.altitude=std::max(view_.altitude+length(stood_)-r,.005); view_.eye=b.axes.out(stood_);
+    }
+
+    // The eye before a steep slope, axes of the body: where the last picture left it and how high the ground was there; steep_: it is still on its way up one.
+    int before_=-1; Vec left_; double low_=0; bool steep_=false;
+    /// Over ground that is one height in every direction the course keeps the eye above it, and where the foot of a wall is followed by its top that was a leap up the whole
+    /// of it from one picture to the next. The eye stays before the wall instead, slides along it and is up in some tenths of a second; into the rock it never comes.
+    void climb(const Worlds& w, double dt) {
+        using namespace course;
+        const int body=view_.body; const auto rest=[&] { before_=-1; steep_=false; };
+        if(body<0 || !footless() || trip_.on || glide_.on || goal_>=0) return rest();
+        const Anchor b=w.anchor(body); const Vec to=b.axes.in(view_.eye); if(!std::isnan(w.see(body,to,unit(to)*-1))) return rest();
+        const double fine=clamp_(spot_.distance); const auto floor=[&](Vec p) { return b.radius+w.beneath(body,p,fine); };
+        const auto stay=[&](Vec p, bool on) { before_=body; left_=p; low_=floor(p); steep_=on; };
+        if(before_!=body) return stay(to,false);
+        left_=left_+unit(left_)*(floor(left_)-low_);        // other ground came under it: with that it goes at once, as the course does (follow())
+        const double r=length(to), high=std::max(view_.altitude,.005); const Vec up=unit(to), way=to-left_; const double rise=dot(way,up), along=length(way-up*rise);
+        // A slope one walks up, and a step no higher than the eye is over the ground, are taken as they are.
+        if(!steep_ && (rise<=std::max(1.6*along,.3*high)+.02 || !(dt>0))) return stay(to,false);
+        // How much air there is about a place: at the place and a little to each side. The rock is only asked for where it stands higher than the eye.
+        const Vec e=east(up), n=cross(up,e); const double wide=std::min(high*.25,.5);
+        const auto free=[&](Vec p, double by) { const double h=length(p)-std::min(high*.5,.3); if(floor(p)>h) return false; if(by>0) for(const Vec& s:{e,n,e*-1,n*-1}) if(floor(p+s*by)>h) return false; return true; };
+        Vec at=left_; if(const double low=floor(at)+std::min(high*.5,.3)-length(at);low>0) at=at+unit(at)*low;       // the ground came higher under it meanwhile
+        const double by=free(at,wide) ? wide : 0;
+        at=at+unit(at)*((r-length(at))*(1-std::exp(-7*dt)));
+        if(const double low=floor(at)+std::min(high*.5,.3)-length(at);low>0) at=at+unit(at)*low;
+        const auto toward=[&](Vec go) { const Vec level=go-unit(at)*dot(go,unit(at)); if(length(level)<1e-9) return; if(free(at+level,by)) { at=at+level; return; } double a=0, z=1; for(int i=0;i<7;++i) { const double m=(a+z)/2; (free(at+level*m,by) ? a : z)=m; } at=at+level*a; };
+        const Vec was=at; toward(to-at);
+        if(const Vec rest_=to-at;length(rest_-up*dot(rest_,up))>fine) {        // along the wall: what is left of the way without the part that leads into it
+            const double q=std::max(wide,.05); Vec in=e*(floor(at+e*q)-floor(at-e*q))+n*(floor(at+n*q)-floor(at-n*q)); if(length(in)>1e-9) { in=unit(in); if(const double k=dot(rest_,in);k>0) toward(rest_-in*k); }
+        }
+        const double l=length(to-at); if(l<=std::max(high*.004,.002) || (length(at-was)<1e-9 && r-length(at)<=high*.004 && free(to,0))) return stay(to,false);
+        stay(at,true); view_.eye=b.axes.out(at); view_.altitude=std::max(length(at)-floor(at),.005);
     }
 
     bool busy() const { return trip_.on || glide_.on || goal_>=0; }

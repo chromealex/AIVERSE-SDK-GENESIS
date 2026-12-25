@@ -8,10 +8,12 @@
 namespace aiverse::genesis::creature {
 
 /// The hair of a body, metres: a lock on the back, its length and width. 0: none grows. round: it hangs down on all sides.
-struct Coat { double length=0, width=0; bool round=false; };
+struct Coat { double length=0, width=0; bool round=false; double hang=0, girth=0, low=0; };      // hang: how long the hair of the flanks is where it hangs (Genome::coat), girth: half the width of the trunk it falls round, low: no hair comes nearer to the ground
 inline Coat coatOf(const Body& b) {
     const Genome& g=b.genome; if (g.cover!=Cover::fur || g.guise || g.plan==Plan::upright || g.plan==Plan::home || g.plan==Plan::seed || g.plan==Plan::whirl || g.plan==Plan::floater) return {};
-    const double S=std::cbrt(g.trunk*g.wide*g.deep), own=double(g.seed>>11&255)/255; return {g.shag>0 ? g.shag : S*mix(.050,.125,own*own),S*mix(.0095,.0130,own),g.plan==Plan::radial};
+    const double S=std::cbrt(g.trunk*g.wide*g.deep), own=double(g.seed>>11&255)/255; if (g.coat>0) return {g.coat*.16,S*mix(.0125,.0145,own),false,g.coat,g.wide*.5,g.hip*.17};
+    if (g.wool>=0) { const double w=std::clamp(g.wool*.85+own*.15,0.,1.), hang=w>.5 ? std::min(g.hip*mix(.10,.34,(w-.5)*2),g.trunk*.22) : 0; return {S*mix(.040,.130,w),S*mix(.0090,.0135,w),false,hang,g.wide*.5,g.hip*.17}; }      // by the climate: from a smooth hide to a coat that hangs
+    return {g.shag>0 ? g.shag : S*mix(.050,.125,own*own),S*mix(.0095,.0130,own),g.plan==Plan::radial};
 }
 
 /// What the hide is made of, for a lens close up (examples/world/Hide.h): the cover and its size in metres, of a hair, a scale, a feather. Empty: bark and leaves.
@@ -23,15 +25,15 @@ inline std::string hideOf(const Body& b) {
 }
 
 inline std::string glb(const Body& b) {
-    std::string bin, views, access, meshes, nodes, clips; int nv=0, na=0; const auto num=[](double v) { char t[32]; std::snprintf(t,sizeof t,"%.6g",std::isfinite(v) ? v : 0.); return std::string(t); };
+    const Coat hair=coatOf(b); std::string bin, views, access, meshes, nodes, clips; int nv=0, na=0; const auto num=[](double v) { char t[32]; std::snprintf(t,sizeof t,"%.6g",std::isfinite(v) ? v : 0.); return std::string(t); };
     const auto put=[&](const void* p, std::size_t bytes, int target) { while (bin.size()%4) bin.push_back('\0'); views+=(nv ? ",{\"buffer\":0,\"byteOffset\":" : "{\"buffer\":0,\"byteOffset\":")+std::to_string(bin.size())+",\"byteLength\":"+std::to_string(bytes)+(target ? ",\"target\":"+std::to_string(target) : "")+"}"; bin.append(static_cast<const char*>(p),bytes); return nv++; };
     const auto accessor=[&](int view, int type, std::size_t count, const char* kind, const std::string& more="") { access+=(na ? ",{" : "{")+std::string("\"bufferView\":")+std::to_string(view)+",\"componentType\":"+std::to_string(type)+",\"count\":"+std::to_string(count)+",\"type\":\""+kind+"\""+more+"}"; return na++; };
     const auto floats=[&](const std::vector<float>& v, int wide, const char* kind, int target, bool bounds=false) { std::string more; if (bounds) { std::string lo, hi; for (int c=0;c<wide;++c) { float a=1e30f, z=-1e30f; for (std::size_t i=std::size_t(c);i<v.size();i+=std::size_t(wide)) { a=std::min(a,v[i]); z=std::max(z,v[i]); } char t[32]; std::snprintf(t,sizeof t,"%.9g",double(a)); lo+=(c ? "," : "")+std::string(t); std::snprintf(t,sizeof t,"%.9g",double(z)); hi+=(c ? "," : "")+std::string(t); } more=",\"min\":["+lo+"],\"max\":["+hi+"]"; } return accessor(put(v.data(),v.size()*4,target),5126,v.size()/std::size_t(wide),kind,more); };
     const bool tinted=b.genome.plan==Plan::home || b.genome.guise>0;      // the vertices hold shade and moss that the pictures, used many times over, cannot
     static constexpr const char* names[]{"near","middle","far","mark"};
-    for (std::size_t l=0;l<b.copies.size();++l) { std::string prims; for (int mat=0;mat<2;++mat) {
+    for (std::size_t l=0;l<b.copies.size();++l) { std::string prims; for (int mat=0;mat<(hair.hang>0 ? 3 : 2);++mat) {
             std::vector<float> pos, nrm, uv, weights, sides; std::vector<std::uint8_t> joints, tints; std::vector<std::uint32_t> index;
-            for (const auto& s:b.copies[l]) { if ((s.what==4)!=(mat==1)) continue; const auto base=std::uint32_t(pos.size()/3); const float size=float(b.canvas);
+            for (const auto& s:b.copies[l]) { if ((s.what==4 ? 1 : s.what==6 && hair.hang>0 ? 2 : 0)!=mat) continue; const auto base=std::uint32_t(pos.size()/3); const float size=float(b.canvas);
                 std::vector<std::uint32_t> to(s.points.size(),s.faces.empty() ? 0u : ~0u); for (const auto& f:s.faces) for (int i:f) to[std::size_t(i)]=0; std::uint32_t used=base; for (auto& i:to) if (!i) i=used++;      // points of a hole are in no triangle and stay out
                 for (const auto& p:s.points) { if (to[std::size_t(&p-s.points.data())]==~0u) continue; for (double v:{p.p.x,p.p.y,p.p.z}) pos.push_back(float(v)); for (double v:{p.n.x,p.n.y,p.n.z}) nrm.push_back(float(v)); if (mat) { uv.push_back(p.v); uv.push_back(p.u); for (double v:{s.side.x,s.side.y,s.side.z,1.}) sides.push_back(float(v)); } else { uv.push_back(float(s.x+p.v*s.w)/size); uv.push_back(float(s.y+p.u*s.h)/size); } for (int k=0;k<4;++k) { joints.push_back(p.joint[k]); weights.push_back(p.weight[k]); } if (tinted || mat==1) { for (double v:{p.tint.x,p.tint.y,p.tint.z}) tints.push_back(std::uint8_t(std::clamp(v,0.,1.)*255+.5)); tints.push_back(255); } }
                 const auto& P=s.points; std::vector<std::array<std::uint32_t,3>> faces; double out=0; const auto face=[&](std::uint32_t x, std::uint32_t y, std::uint32_t z) { const auto& A=P[x]; const auto& B=P[y]; const auto& C=P[z]; const V n=cross(B.p-A.p,C.p-A.p); if (len(n)<1e-10*b.size) return; out+=dot(n,A.n+B.n+C.n); faces.push_back({x,y,z}); };
@@ -43,7 +45,7 @@ inline std::string glb(const Body& b) {
             const int side=sides.empty() ? -1 : floats(sides,4,"VEC4",34962), tint=tints.empty() ? -1 : accessor(put(tints.data(),tints.size(),34962),5121,tints.size()/4,"VEC4",",\"normalized\":true");
             prims+=(prims.empty() ? "" : ",")+std::string("{\"attributes\":{\"POSITION\":")+std::to_string(p)+",\"NORMAL\":"+std::to_string(n)+",\"TEXCOORD_0\":"+std::to_string(t)+",\"JOINTS_0\":"+std::to_string(j)+",\"WEIGHTS_0\":"+std::to_string(w)+(side<0 ? "" : ",\"TANGENT\":"+std::to_string(side))+(tint<0 ? "" : ",\"COLOR_0\":"+std::to_string(tint))+"},\"indices\":"+std::to_string(i)+",\"material\":"+std::to_string(mat)+"}"; }
         meshes+=(l ? "," : "")+std::string("{\"name\":\"")+names[l]+"\",\"primitives\":["+prims+"]}"; }
-    const Coat hair=coatOf(b); const std::string coat=hair.length<=0 ? "" : ",{\"name\":\"coat "+num(hair.length)+" "+num(hair.width)+(hair.round ? " round" : "")+"\"}";      // no face has it: its name tells the scene what hair to grow
+    const std::string coat=hair.length<=0 ? "" : ",{\"name\":\"coat "+num(hair.length)+" "+num(hair.width)+(hair.round ? " round" : "")+(hair.hang>0 ? " hang "+num(hair.hang)+" "+num(hair.girth)+" "+num(hair.low) : "")+"\"}";      // its name tells the scene what hair to grow; the only faces it may have are the broad locks of a hanging coat, which stand for that hair where it has not grown
     const std::string cover=hideOf(b), hide=cover.empty() ? "" : ",{\"name\":\""+cover+"\"}";
     const int nb=int(b.bones.size()); std::vector<float> inverse; std::string joints;
     // Where the lips are painted (CreatureSkin.h), told by a node on the head: the scene parts the lower jaw there (examples/world/Jaw.h). Its scale says 2 across for who bites, 2 up for a beak, 2 ahead for a furry one, whose teeth are those of a beast and not of a lizard.

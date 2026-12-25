@@ -11,6 +11,9 @@
 
 namespace aiverse::genesis::creature::detail {
 
+/// Share of a sheet where a piece of its picture covers over four times the skin it was drawn for.
+inline double drawn(const Sheet& s) { double all=0, bad=0; for (const auto& f:s.faces) { const Point &p=s.points[std::size_t(f[0])], &q=s.points[std::size_t(f[1])], &r=s.points[std::size_t(f[2])]; const double area=len(cross(q.p-p.p,r.p-p.p)), flat=std::fabs((double(q.v)-p.v)*(double(r.u)-p.u)-(double(r.v)-p.v)*(double(q.u)-p.u))*s.round*s.long_; all+=area; if (area>4*flat) bad+=area; } return bad/std::max(all,1e-12); }
+
 /// The trunk of one copy while limbs are let into it.
 class Weld {
 public:
