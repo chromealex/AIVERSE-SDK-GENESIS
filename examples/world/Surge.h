@@ -438,15 +438,17 @@ float calm(vec3 p,float size,float step_){ float k=1.-smoothstep(.25,.9,step_/si
 void main(){ vec3 d=normalize(vRay), up=sZ.xyz; float ds=dot(d,sX.xyz), dy=dot(d,sY.xyz), dz=dot(d,up), Y0=sAt.z, my=waveLean(Y0), S1=ds-my*dy, H0=sZ.w, s0=sRidge.y, a0=waveAside(Y0), T=sPlace.z, blown=T*WIND;
   vec2 a=vec2(0.,30000.); { float v=abs(S1)<1e-4?1e-4:S1; vec2 t=(vec2(-560.,3000.)-s0)/v; a=vec2(max(a.x,min(t.x,t.y)),min(a.y,max(t.x,t.y))); v=abs(dz)<1e-4?1e-4:dz; t=(vec2(min(200.,.12*sForm.x),1700.)-H0)/v; a=vec2(max(a.x,min(t.x,t.y)),min(a.y,max(t.x,t.y))); }
   // A ray that is lower than the crest where it passes it has gone into the slope before: a long step went through the top and hung the mist of the far side before the near one, up to a hard line.
-  if(abs(S1)>.12){ float t=-s0/S1, off=1e9; for(int i=0;i<2;i++){ float y=Y0+dy*t, e=ds-dy*waveLean(y); off=(s0+ds*t-(waveAside(y)-a0)-waveBend(y)*sAt.y)/(abs(e)<.05?(e<0.?-.05:.05):e); t-=clamp(off,-3000.,3000.); } if(abs(off)<150.&&t>0.&&t<a.y&&H0+dz*t+t*t*(1.-dz*dz)*.5/sX.w<waveHigh(0.,Y0+dy*t)) a.y=t; }
+  float shut=1e9; if(abs(S1)>.12){ float t=-s0/S1, off=1e9; for(int i=0;i<2;i++){ float y=Y0+dy*t, e=ds-dy*waveLean(y); off=(s0+ds*t-(waveAside(y)-a0)-waveBend(y)*sAt.y)/(abs(e)<.05?(e<0.?-.05:.05):e); t-=clamp(off,-3000.,3000.); } if(abs(off)<150.&&t>0.&&t<a.y&&H0+dz*t+t*t*(1.-dz*dz)*.5/sX.w<waveHigh(0.,Y0+dy*t)) shut=a.y=t; }
   if(a.y<=a.x) discard;
-  float gone=1e9, tau=0., far0=0., near0=1e9, t0=a.x, h0=1e9; { float y=Y0+dy*t0, s=s0+ds*t0-(waveAside(y)-a0)-waveBend(y)*sAt.y; h0=max(H0+dz*t0+t0*t0*(1.-dz*dz)*.5/sX.w-waveHigh(s,y),0.); }
+  float gone=shut, tau=0., far0=0., near0=1e9, t0=a.x, h0=1e9; { float y=Y0+dy*t0, s=s0+ds*t0-(waveAside(y)-a0)-waveBend(y)*sAt.y; h0=max(H0+dz*t0+t0*t0*(1.-dz*dz)*.5/sX.w-waveHigh(s,y),0.); }
   // A step is as long as the slope is far: many where the ray comes down to the water. Within one the mist thins out upwards as it does in truth, so the end of the last leaves no line.
   for(int i=0;i<WALK;i++){ float left=float(WALK-i), dt=max(max(h0*.55,3.+t0*.05),(a.y-t0)/left*smoothstep(left*2.,left*.5,float(i))), t1=min(t0+dt,a.y); dt=t1-t0; if(dt<=0.) break;
     float y=Y0+dy*t1, s=s0+ds*t1-(waveAside(y)-a0)-waveBend(y)*sAt.y, h1=H0+dz*t1+t1*t1*(1.-dz*dz)*.5/sX.w-waveHigh(s,y); bool end=h1<0.; if(end){ float k=h0/max(h0-h1,1e-3); dt*=k; t1=t0+dt; h1=0.; gone=t1; }
     float tm=mix(t0,t1,h1<h0?.62:.38), ym=Y0+dy*tm, sm=s0+ds*tm-(waveAside(ym)-a0)-waveBend(ym)*sAt.y, Hm=H0+dz*tm, foot=max(dt*.5,tm*sForm.w), low=min(h0,h1);
+    // A long step may go in at the slope and come out behind the crest: what lies there is hidden, the torn water too.
+    if(!end&&dt>20.&&Hm+tm*tm*(1.-dz*dz)*.5/sX.w<waveHigh(sm,ym)-2.){ gone=t0; break; }
     if(low<330.&&sm>-620.&&sm<3200.){ float act=waveBreaks(ym,T), b=max(sm,0.), gust=calm(vec3(ym/420.,(sm-blown)/1300.,3.),420.,foot), puff=calm(vec3((ym+.35*sm)/130.,(sm-blown)/330.,(Hm-T*3.)/120.+8.),130.,foot), rise=14.+.055*b+70.*gust*gust*smoothstep(-20.,300.,sm), thick;
-      if(sm>-40.) thick=smoothstep(-40.,30.,sm)*exp(-b/(260.+1100.*gust*act))*(.10+1.5*smoothstep(.30,.75,act)); else { float u=waveAlong(sm); thick=.55*waveWhite(u,ym)*smoothstep(.40,.7,act); rise=26.; }
+      if(sm>-40.) thick=smoothstep(-40.,30.,sm)*exp(-b/(260.+1100.*gust*act))*(.10+1.5*smoothstep(.30,.75,act)); else { float u=waveAlong(sm); thick=.55*waveWhite(u,ym)*smoothstep(.40,.7,act)*smoothstep(-40.,-190.,sm); rise=26.; }
       if(thick>.004){ float n=.40*gust+.36*puff+.24*calm(vec3((ym+.2*sm)/38.,(sm-blown)/85.,(Hm-T*4.)/34.),38.,foot);
 #ifndef PHONE
         n=n*.8+.2*calm(vec3(ym/10.,(sm-blown)/21.,(Hm-T*4.)/9.),10.,foot);
@@ -455,9 +457,9 @@ void main(){ vec3 d=normalize(vRay), up=sZ.xyz; float ds=dot(d,sX.xyz), dy=dot(d
     if(end||t1>=a.y) break; t0=t1; h0=h1; }
   // The rim itself: water thrown up where the crest breaks, torn into drops and blown back. A few sheets of it one behind another.
   if(abs(S1)>.015) for(int k=0;k<RIMS;k++){ float at=float(k)*26.-10., t=(at-s0)/S1, off=1e9; for(int i=0;i<3;i++){ float y=Y0+dy*t, e=ds-dy*waveLean(y); off=s0+ds*t-(waveAside(y)-a0)-waveBend(y)*sAt.y-at; t-=clamp(off/(abs(e)<.02?(e<0.?-.02:.02):e),-3000.,3000.); } if(t<8.||t>30000.||abs(off)>20.||t>gone+80.) continue;
-    float y=Y0+dy*t, h=H0+dz*t+t*t*(1.-dz*dz)*.5/sX.w-waveTall(y), foot=t*sForm.w; if(h<-18.||h>190.) continue; float act=smoothstep(.36,.72,waveBreaks(y,T)), jet=calm(vec3(y/58.,T*.21,float(k)*7.+1.),58.,foot), tall=10.+150.*act*smoothstep(.40,.95,jet)+22.*act; if(h>tall*1.3) continue;
+    float y=Y0+dy*t, h=H0+dz*t+t*t*(1.-dz*dz)*.5/sX.w-waveTall(y), foot=t*sForm.w; if(h<-60.||h>190.) continue; float act=smoothstep(.36,.72,waveBreaks(y,T)), jet=calm(vec3(y/58.,T*.21,float(k)*7.+1.),58.,foot), tall=10.+150.*act*smoothstep(.40,.95,jet)+22.*act; if(h>tall*1.3) continue;
     float g=foot/max(abs(S1),.25); vec2 c=vec2(y-Y0+sFlow.x+float(k)*411.+h*.35,h*1.15-mod(T*11.,4096.)+float(k)*97.); float n=.46*tapFoam(LAY1,c*vec2(1.,.8),vec2(g+2.,0.),vec2(0.,foot+2.)).x+.30*tapFoam(LAY2,c*vec2(1.,.7),vec2(g+.8,0.),vec2(0.,foot+.8)).x+.24*calm(vec3((c.x+.5*h)/11.,(h-T*12.)/17.,T*.5),11.,foot), v=clamp(h/tall,0.,1.3);
-    float m=smoothstep(.20+.45*v,1.05+.35*v,n)*(1.-smoothstep(.7,1.3,v))*smoothstep(-18.,2.,h)*(.25+.75*act)*smoothstep(.015,.10,abs(S1))*smoothstep(20.,8.,abs(off))*smoothstep(8.,60.,t)*smoothstep(20.,90.,waveTall(y))*smoothstep(-.75,-.2,dz); m=-log(1.-.60*clamp(m,0.,1.)); far0+=m*t; tau+=m; if(m>.004) near0=min(near0,t*.985); }
+    float m=smoothstep(.20+.45*v,1.05+.35*v,n)*(1.-smoothstep(.7,1.3,v))*smoothstep(-55.,0.,h)*(.25+.75*act)*smoothstep(.015,.10,abs(S1))*smoothstep(20.,8.,abs(off))*smoothstep(8.,60.,t)*smoothstep(20.,90.,waveTall(y))*smoothstep(-.75,-.2,dz); m=-log(1.-.60*clamp(m,0.,1.)); far0+=m*t; tau+=m; if(m>.004) near0=min(near0,t*.985); }
   float al=1.-exp(-tau); if(al<.004) discard; float dist=max(far0/max(tau,1e-6),1.); vec3 p=d*dist;
   // What a slope hides is not seen: rags of it hung in the sky and lay on the wave.
   { float l=length(place(d*max(min(near0,dist)*.97,.5)/sY.w)); gl_FragDepth=clamp(1.-(sLens.z/max(l*max(dot(d,sColumns[3].xyz),1e-4),1e-6)-sLens.w),0.,.9999999); }
