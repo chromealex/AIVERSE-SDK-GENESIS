@@ -623,7 +623,7 @@ public:
             // Over a bog it lies while the star is low, and thin rags stay for the day.
             if (bog>0 && misty<0 && !p.out && (!wished || rain->wish==planet::Wish::Fall)) { const double up=dot(space.axes(near,jd).in(starward(near,sunOf(near))),dir); mist->want=std::max(mist->want,bog*W::ramp(-6,4,groundC)*(.16+.44*W::ramp(.34,.10,up))); }
         }
-        billows=nears; const bool on=rain->step(p,c,dt); if (grass) grass->breeze=std::clamp(rain->now.wind/4,.25,3.); return on;
+        billows=nears; const bool on=rain->step(p,c,dt); if (grass) grass->breeze=std::clamp(rain->now.wind/4,.25,3.); if (fauna) fauna->rules.wind=fauna->body()==near ? rain->now.wind : -1; return on;
     }
     /// How many times faster than in truth the clouds of a body move; 0: none.
     double cloudPace(int body) const { return clouds && aged<0 ? clouds->pace(body) : 0; }
@@ -788,7 +788,7 @@ public:
                 const auto stem=c["stem"].str(), flora=c["flora"].str();
                 p.wood=planet::Wood::of(c["heightM"].toDouble(20),c["crownM"].toDouble(8),c["habit"].str(),c["leaf"].str(),b.id=="earth",c["agoMa"].toDouble(0),{e.gravity/9.80665,e.middleC,e.rain,e.pressure,stem,flora}); if (b.id!="earth" && !c.has("agoMa")) p.green=-.3f; e.bygone=c.has("agoMa"); if (c.has("vale")) planet::Vale::dress(p.wood,c["vale"][0].toDouble(0),c["vale"][1].toDouble(0));
                 // Plants of its own, grown on the spot: the same list as in the workers, for the same numbers.
-                if (const auto numbers=c["own"].str();!numbers.empty()) { const planet::Json j(numbers); under=planet::beneath(j); planet::settle(p.wood,planet::herbs(j),c["name"].str(),under); }
+                if (const auto numbers=c["own"].str();!numbers.empty()) { const planet::Json j(numbers); under=planet::beneath(j); planet::settle(p.wood,j,c["name"].str()); }
                 for (std::size_t i=0;i<3;++i) { p.leaf[i]=float(c["leafColor"][i].toDouble(p.leaf[i])); p.bark[i]=float(c["stemColor"][i].toDouble(p.bark[i])); if (p.wood.own && !under) p.leaf[i]=p.wood.leaf[i]; }
             }
             // What falls from its air, worked out from what it is made of; null: nothing does (planet/Showers.h).
@@ -1074,12 +1074,12 @@ public:
     // ---- animals that live on a planet by its own rules
     int animals(int body, const std::string& table, const std::string& key) {
         if (!fauna) return 0;
-        auto k=faunaKinds(planet::Json(table),key); const int n=int(k.size()); std::uint32_t seed=0; for (char c:key) seed=seed*131+std::uint8_t(c);
-        if (n) fauna->kinds(body,seed,std::move(k)); if (n && planet::Json(table).yes("planets."+key+".past")) bygone_.insert(body); else bygone_.erase(body); if (n && seeking && sought.body==body) seek(body,sought.kind,sought.from);      // the list has come anew: the search begins again over it
+        const planet::Json j(table); auto k=faunaKinds(j,key); const int n=int(k.size()); std::uint32_t seed=0; for (char c:key) seed=seed*131+std::uint8_t(c);
+        if (n) fauna->kinds(body,seed,std::move(k)); if (n && j.yes("planets."+key+".past")) bygone_.insert(body); else bygone_.erase(body); if (n && seeking && sought.body==body) seek(body,sought.kind,sought.from);      // the list has come anew: the search begins again over it
         dirty=true; return n;
     }
     void verdant(int body, Vec up) { const double R=space.bodies[std::size_t(body)].radius; ground.renewRound(body,up,R,1500,120); if (grass) grass->again(body,up,R,1500); dirty=true; }
-    void animal(int body, int kind, int beast) { if (fauna && herd) { if (herd->alive(beast)) { fauna->model(body,kind,beast,herd->stride(beast),herd->runs(beast),herd->runStride(beast),herd->lies(beast),&herd->room(beast)); herd->need(beast); } else if (beast>=0) fauna->again(body,kind); } dirty=true; }
+    void animal(int body, int kind, int beast) { if (fauna && herd) { if (herd->alive(beast)) { fauna->model(body,kind,beast,herd->stride(beast),herd->runs(beast),herd->runStride(beast),herd->lies(beast),&herd->room(beast),herd->guards(beast)); herd->need(beast); } else if (beast>=0) fauna->again(body,kind); } dirty=true; }
     bool sharpen(int beast, const std::string& glb) { dirty=true; return herd && herd->sharpen(*dev,beast,glb); }
     std::pair<int,int> beastsKept() const { return herd ? herd->kept() : std::pair{0,0}; }
     bool beastHere(int beast) const { return herd && herd->alive(beast); }

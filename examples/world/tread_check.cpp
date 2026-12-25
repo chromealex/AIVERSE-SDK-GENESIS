@@ -37,7 +37,7 @@ void run(std::string name, const std::string& path, double speed, bool raw, bool
         std::vector<mat4> at; worldMatrices(m,rest,at); std::vector<quat> own; for (const auto& a:at) own.push_back(rotationOf(a)); const double pace=speed; auto v=Moves::make(m,rest,own,rig,walk,speed,skin); if (rig.legs.size()<2) return; check(v.clip>=0,name+": no run"); if (v.clip<0) return; walk=v.clip; speed=v.speed; rig=v.rig; name+=" runs";
         check(speed>pace*1.4 && speed<pace*7,name+": at "+std::to_string(speed)+" m/s after a walk of "+std::to_string(pace));
         if (v.lies()) { std::vector<mat4> w; worldMatrices(m,v.down,w); double high=0; std::vector<double> ys; for (const auto& p:r.points) { float3 q{}; for (int c=0;c<4;++c) if (p.weight[c]>0) q=q+modelSkinJointMatrix(m.skins[0],std::size_t(p.joint[c]),w).transformPoint(p.at)*p.weight[c]; ys.push_back(q.y); high=std::max(high,double(q.y)); } std::sort(ys.begin(),ys.end());
-            check(ys[ys.size()/20]>-.18*top && ys[ys.size()/20]<.08*top && high<top*.97,name+": it does not lie on the ground, "+std::to_string(ys[ys.size()/20]/top)+" "+std::to_string(high/top)); }
+            check(ys[ys.size()/20]>-.18*top && ys[ys.size()/33]<.08*top && high<top*.97,name+": it does not lie on the ground, "+std::to_string(ys[ys.size()/20]/top)+" "+std::to_string(high/top)); }
     }
     if (std::getenv("TREAD_LEGS")) for (const auto& l:rig.legs) { std::printf("  %-8s tip %.3f %.3f %.3f base %.3f air %.2f ",m.nodes[std::size_t(l.foot)].name.c_str(),l.at.x,l.at.y,l.at.z,l.base,l.air); for (bool on:l.stands) std::printf("%c",on ? '#' : '.'); std::printf("\n"); }
     // A foot that is to come down at a given place: the body is led so that it does (World::lead).

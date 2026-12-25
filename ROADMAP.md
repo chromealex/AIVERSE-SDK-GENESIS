@@ -38,6 +38,7 @@ Integration results and follow-up (Dec 16, 2026)
 - [x] 3, 5. [Reduced peak memory in the C++ plant mesher](docs/plant-memory.md) with comparable builds and geometry checks. Full Q1 plant coverage remains open.
 - [x] 3, 5. [Separate overlapping grass stems](docs/plant-memory.md#grass-root-clearance) and measure both reference seeds with the original geometry gates.
 - [x] 2c, 7, 9. [Render distinct body models](docs/living.md#местные-формы-животных) for the same animal niche across biomes.
+- [x] 9. [Three kinds of animals that roll](docs/alien-systems.md#те-кто-катится) on invented planets: a beast that closes to a wheel, a ball in the wind, a rider on two nuts.
 - [~] Stage 2. [Live Studio MCP](docs/studio.md#три-вида-в-открытом-проекте-studio) verified. Check the manual designer workflow and [Unreal Editor import](docs/export.md#проверка-трёх-ролей).
 - [x] Stage 3. [One lineage on six planets](docs/evolution.md#один-предок-шесть-миров) with recorded inputs, a 63-second film and a parity check.
 

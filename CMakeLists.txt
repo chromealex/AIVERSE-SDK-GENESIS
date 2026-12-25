@@ -163,7 +163,7 @@ list(APPEND files AtlasId.h)
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Backdrop.h Sapience.h)
 list(APPEND files Coat.h)
 # Generated animals for games: kinds, bodies, pictures, .glb (docs/wildlife.md).
-list(APPEND files Bestiary.h Creature.h CreatureEye.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Png.h GameGlb.h Wildlife.h
+list(APPEND files Bestiary.h Builds.h Rollers.h Shelled.h Spiny.h Strange.h Bargain.h Woolly.h Creature.h CreatureArmour.h CreatureRoll.h CreatureStrange.h CreatureWool.h CreatureEye.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Swimming.h SeaArmour.h Png.h GameGlb.h Wildlife.h
   Flora.h FloraBlade.h FloraFlesh.h FloraGrow.h FloraLeaf.h FloraRind.h FloraWood.h Herbarium.h WildFlora.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
@@ -416,6 +416,10 @@ foreach(mode IN ITEMS 0 1)
     target_link_libraries(world_made PRIVATE Threads::Threads)
     add_test(NAME world_made COMMAND world_made "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
     set_tests_properties(world_made PROPERTIES TIMEOUT 300)
+    # What strange beasts live by: light, heat and food in watts.
+    add_executable(world_bargain examples/world/bargain_check.cpp $<TARGET_OBJECTS:planet_open>)
+    target_include_directories(world_bargain PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
+    add_test(NAME world_bargain COMMAND world_bargain "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
     # A people of an imagined planet has the same towns on every device (examples/world/NationLand.h).
     add_executable(world_nation_land examples/world/nation_land_check.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(world_nation_land PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -928,6 +932,10 @@ add_test(NAME world_etc2 COMMAND world_etc2)
 add_executable(world_fauna examples/world/fauna_check.cpp)
 target_include_directories(world_fauna PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_fauna COMMAND world_fauna "${CMAKE_SOURCE_DIR}/examples/world/fauna.json")
+# What rolls really rolls: a beast that closes to a wheel, a ball in the wind, a rider on two nuts (examples/world/Rolling.h, src/CreatureRoll.h).
+add_executable(world_rolling examples/world/rolling_check.cpp)
+target_include_directories(world_rolling PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_rolling COMMAND world_rolling)
 # The same on a plain strewn with stones and trunks, which nobody may run through (examples/world/Rocks.h); in two parts, the Earth has most kinds.
 add_test(NAME world_fauna_rocks COMMAND world_fauna --rocks "${CMAKE_SOURCE_DIR}/examples/world/fauna.json" earth)
 add_test(NAME world_fauna_rocks_others COMMAND world_fauna --rocks "${CMAKE_SOURCE_DIR}/examples/world/fauna.json" kepler-452b planet-of-an-f-star-hypothetical super-earth-of-a-k-star-hypothetical life-nox life-grava life-lethe life-vihor life-quartz)
@@ -1004,6 +1012,10 @@ add_executable(world_sea_made examples/world/sea_made_check.cpp)
 target_include_directories(world_sea_made PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
 target_link_libraries(world_sea_made PRIVATE Threads::Threads)
 add_test(NAME world_sea_made COMMAND world_sea_made "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
+# Ways to swim (src/Swimming.h): push against drag, beats against way, who takes which.
+add_executable(world_sea_swim examples/world/sea_swim_check.cpp)
+target_include_directories(world_sea_swim PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME world_sea_swim COMMAND world_sea_swim)
 # Tiles of the ground that come in any order while the eye moves: no holes, no fine drafts beside whole ones (docs/world-viewer.md).
 add_executable(world_ground examples/world/ground_check.cpp "${AIVERSE_ROOT}/engine/gfx/cpu/GfxCpu.cpp")
 target_include_directories(world_ground PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")

@@ -865,6 +865,9 @@ EGL_PLATFORM=surfaceless ./star_check examples/world/sun/spots.bin sun.jpg -17 1
   ([sound.md](sound.md#расчёт)). Что стада, птицы и драки обходятся без наложений, проверяет `world_fauna`.
 - В моделях есть только шаг. Бег и лежание `Moves.h` делает при загрузке из шага и длины ног: галоп, у низких тел рысь, у тяжёлых
   быстрый шаг, бег на двух и на многих ногах. Ступни при беге не скользят, это проверяет `world_tread` на каждом теле.
+- Кто катится, катится честно (`Rolling.h`): поворот тела равен пути, делённому на радиус. Зверь-колесо сворачивается, убегая или под уклон,
+  шар гонит ветер сцены, у ездока крутятся орехи под лапами. Кто это такие: [alien-systems.md](alien-systems.md#те-кто-катится).
+  Проверяет `world_rolling`.
 - Кадры живого стада без видеокарты за десять секунд: `examples/world/herd_stills.cpp` (модели распаковывает
   `tools/world/herd_stills.py`), собирается как `ridger_stills.cpp`, но с загрузкой моделей движка (`engine/render/Model*.cpp`,
   `Image*.cpp`, `TextureCodec.cpp`, `TextureGen.cpp`, `MacroNormal.cpp`, `Animation.cpp`, `data/Json.cpp`, `core/Fixed.cpp`, `zstd.c`).
