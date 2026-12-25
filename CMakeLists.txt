@@ -485,6 +485,10 @@ foreach(mode IN ITEMS 0 1)
     # Where trees stand on a planet: no rows, the same ones from near and far (examples/planet/Wood.h).
     add_executable(planet_wood tests/Wood.cpp)
     add_test(NAME planet_wood COMMAND planet_wood)
+    # The foot of a tree and its roots follow the slope they stand on, the crown does not (examples/world/Roots.h).
+    add_executable(world_roots tests/Roots.cpp)
+    target_include_directories(world_roots PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    add_test(NAME world_roots COMMAND world_roots)
     # Plants grown at run time: their bytes, the list of a planet, the storeys of its wood (src/FloraFile.h, examples/planet/Herbs.h).
     add_executable(plant_grown tests/PlantGrown.cpp)
     add_test(NAME plant_grown COMMAND plant_grown)
