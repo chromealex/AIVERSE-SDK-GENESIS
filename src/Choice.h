@@ -50,6 +50,7 @@ using Sources=std::function<std::vector<Source>(const weigh::Purse&)>;
 struct Haul { double kgYear=0, work=0; };
 struct Beyond { double up=0, away=0, buildKg=0, waste=25; };      // up: the year they left the planet; waste: force of their way up over that of the orbit
 using Quarry=std::function<Haul(const weigh::Purse&, const Beyond&)>;
+// GIVEN(pace): how fast practice teaches: set on the Earth by the year of the first way up; the one number that has to stay until learning itself is worked out.
 struct Home { nation::Ground ground; Folk folk; starswarm::Sun sun; double au=1, land=.5; std::vector<Rock> bodies; double starsLy=5; double ironWork=-1, lightWork=-1; Sources sources{}; double pace=.013; Quarry quarry{}; };       // land: share of the planet that is dry; starsLy: to the next star; ironWork, lightWork: years of bare hands for a kilogram out of its own ground, 0: no ore of it, -1: not told, then as Weigh.h has it (ores() fills them); sources: asked every five years with what they have and know; when given, its answers stand on land and at sea instead of all of Form x Stuff; pace: how fast practice teaches, set once on Earth so that it is off its planet about when it really was: .013 with our own list, .0119 with phenomena::sources, whose first machines are cheaper; quarry: asked every five years once they are off the planet; without it all they build out there comes from home and from bodies
 
 /// What metals lie in the ground of the planet and what they cost there (Metals.h). Light metal is the cheapest of aluminium, magnesium and titanium that lies.
@@ -78,14 +79,18 @@ inline double pow(double x, double y) { return x>0 ? exp(y*dmath::log(x)) : 0; }
 constexpr double kYearS=31557600, kG=9.80665;
 
 struct Shape { Said name; int heat, fine, living, reckon; double kgW, lasts; };         // what it asks to know; kgW: kilograms a watt of the bulk around, at home
+// GIVEN(collectors): ready forms to gather force in the void, and a list of machines for homes without Home::sources; to come out of phenomena (docs/given.md).
 inline constexpr Shape kShape[kForms]{
     {{"живая тяга","living draught"},0,0,2,0,0,12},{{"колёса на реках","wheels on rivers"},0,2,0,0,2,40},{{"колёса на приливе","wheels on the tide"},0,3,0,0,8,30},{{"ветряки","wind sails"},0,2,0,0,1,20},
     {{"скважины к жару недр","bores to the heat below"},6,7,0,4,1.5,30},{{"огненные машины","fire engines"},5,5,0,2,.3,25},{{"зеркала с двигателем","mirrors with an engine"},4,5,0,3,.4,30},{{"листья, дающие ток","leaves that give current"},0,7,9,6,.05,15},{{"полотна, где свет становится током","sheets that turn light into current"},7,9,0,7,.05,30},{{"звезда в магнитном кольце","a star in a ring of magnets"},10,10,0,9,.02,40}};
 inline constexpr Said kPlace[kPlaces]{{"на суше","on land"},{"в море","at sea"},{"на орбите планеты","in orbit of the planet"},{"на своих орбитах у звезды","on orbits of their own round the star"}};
 struct Tend { Said name; int living, fine; double yield, cost; };            // yield: W of food on a square metre of good ground; cost: work for one fed
+// GIVEN(food): five ways to have food; to come out of what plants and animals need.
 inline constexpr Tend kTend[kCares]{{{"собирать дикое","gather what grows wild"},0,0,.00001,0},{{"сажать и ухаживать","plant and tend"},1,0,.0008,.5},{{"выводить сорта","breed the best kinds"},4,1,.03,1.2},{{"вести воду на поля","lead water to the fields"},2,3,.003,1.5},{{"растить под лампами ярусами","grow in tiers under lamps"},6,6,0,3}};
 struct Lift { Said name; int heat, fine, spin, reckon, sky; double work, waste; };      // work: the whole way; waste: energy spent over that of the orbit
+// GIVEN(ways-up): six ways off the planet and the work of each; to come out of engines and loads.
 inline constexpr Lift kLift[kRises]{{{"ракеты","rockets"},7,9,0,8,8,3e6,25},{{"нить до орбиты","a thread to orbit"},0,9,8,8,8,2e7,4},{{"река железа","a river of iron"},8,9,0,8,8,3e7,4},{{"пузырь и луч","a bladder and a beam"},6,10,6,9,8,8e6,30},{{"ракеты с пузыря","rockets from a bladder"},7,9,5,8,8,3.6e6,21},{{"разгон по склону и ракеты","a run up a slope and rockets"},8,9,0,8,8,3e6,18}};      // the beam: a third of its force is light, two fifths of that heat the gas, a fifth is lost on the way
+// GIVEN(rooms): two kinds of homes beyond the planet; to come out of what a body needs in the void.
 inline constexpr Said kRoom[kRooms]{{"дома, что вращаются в пустоте","turning homes in the void"},{"корабли к другим звёздам","ships to other stars"}};
 
 /// Work of one for a year, against bare hands, when so many watts serve everyone.
@@ -205,6 +210,7 @@ inline std::string told(const Story& s, int key, bool ru) { const auto at=s.name
 ///   curious           a bigger head for its body, and more company to tell of what was found.
 ///   saves             more where a dry or cold season has to be lived through; enough: a bigger body wants more force about it.
 /// How strongly each of them works is an estimate (docs/choice.md).
+// GIVEN(temper): the powers in folkOf(), patience as a third of a life and the share that is saved are estimates; to come out of how bodies raise children and store food.
 inline constexpr double kBand=40;      // those who help each other, on the scale of Sapience.h: what comes to think on the Earth itself has 36 to 44
 inline Folk folkOf(const kindred::Traits& t, double rainMm) {
     using detail::pow; Folk f; f.kg=t.massKg; f.lives=t.lifeYears; f.grown=t.grownYears; f.foodW=110*t.foodKgDay/1.7; f.patience=t.lifeYears/3; f.births=.32/t.grownYears;
@@ -227,6 +233,7 @@ inline Story live(const Home& home, double from=-10000, double to=9000, const Se
     constexpr double dt=5; const double first=2500; const auto lore=[&](double l) { return first*(pow(4,l)-1)/3; }; const auto levelOf=[&](double work) { return dmath::log(1+3*work/first)/dmath::log(4.); };
     std::vector<int> seen; const auto fresh=[&](int k) { if (std::find(seen.begin(),seen.end(),k)!=seen.end()) return false; seen.push_back(k); return true; }; Thing goal; bool aims=false; bool starred=false; Thing star; std::vector<Thing> all; int stuck=0;
     // One world can be lost to a rock from the sky or to its own fires below, a star to its age or to another that bursts near by, a galaxy to hardly anything. Shares of a year.
+    // GIVEN(dread): how often a world, a star, a galaxy is lost: rough counts, not worked out for the system they live in.
     const double risk[3]{1e-6*(.3+g.heat),2e-9+1/std::max(1e10*pow(home.sun.gm/1.32712440018e20,-2.5)-g.ageGyr*1e9,1e6),1e-11}; double wrote=1e9, saved=0; if (seed.people>0) { for (std::size_t i=0;i<std::size_t(kSkills);++i) n.learnt[i]=lore(seed.skill[i]); if (seed.remembers>0) wrote=from-seed.remembers; Thing w=power(n,Form::Sheet,Stuff::Thread,Place::Ground); w.no=No::None; n.power.push_back({w,seed.people*seed.watts}); }
     { Thing w=feed(n,Care::Wild,Place::Ground); n.food.push_back({w,w.most}); n.people=seed.people>0 ? seed.people : w.most*.5; if (seed.people>0) n.food.back().second=std::max(w.most,seed.people*1.5); }
     for (double year=from;year<to;year+=dt) {
@@ -261,6 +268,7 @@ inline Story live(const Home& home, double from=-10000, double to=9000, const Se
         }
         // What they have dug up of old deaths, craters and the ages of stars tells them that all can be lost at once. They look as far ahead as they remember back, to their first
         // reckoning, and would give a year what they stand to lose in it. Patience is in it twice over: it is what makes a far loss count.
+        // GIVEN(insight): the levels of reckoning and of the living at which they understand that one world can be lost.
         if (wrote>1e8 && n.level(Skill::Reckon)>=1) wrote=year; double dread[3]{}; if (n.level(Skill::Reckon)>=9 && n.level(Skill::Living)>=4) { if (o.knew>1e8) o.knew=year; for (int i=0;i<3;++i) dread[i]=std::min(risk[i]*(year-wrote)*folk.patience/23,.1); }
         const double urge=o.knew<1e8 ? std::min(folk.curious+dread[1]+dread[2],.1) : 0;
         // What room and force beyond the planet are worth: a third more than all they have, and homes for those who will not fit.
@@ -282,6 +290,7 @@ inline Story live(const Home& home, double from=-10000, double to=9000, const Se
         if (aims) { bool done=true; for (int i=0;i<kSkills;++i) done=done && n.learnt[std::size_t(i)]>=lore(goal.asks[std::size_t(i)])*(1-1e-9); if (done) aims=false; }
         if (!aims && wish.toll>0) { goal=wish; aims=true; if (fresh(goal.key()|1<<14)) note(goal,true); }
         if (aims) { double give=minds*.4; purse*=.6; { const double count=n.skill[std::size_t(Skill::Reckon)], keeps=.03*pow(.0005,1-std::min(count/9,1.)); n.learnt[std::size_t(Skill::Reckon)]+=give*.15*keeps; give*=.85*keeps; } for (int i=0;i<kSkills && give>0;++i) if (const double lacks=lore(goal.asks[std::size_t(i)])-n.learnt[std::size_t(i)];lacks>0) { const double q=std::min(lacks,give); n.learnt[std::size_t(i)]+=q; give-=q; } stuck=0; } else ++stuck;
+        // GIVEN(planting): six billion years of life until seed is planted without aim: set on the Earth.
         if (n.level(Skill::Living)<1) n.learnt[std::size_t(Skill::Living)]+=lore(1)*atHome*dt/6e9;      // seed dropped by the fire comes up: whoever gathers for long enough learns to plant, with no aim at it. Six billion years of life: two thousand years for the three million of the Earth
         { const auto practise=[&](Skill s, double part, double upTo) { if (n.skill[std::size_t(s)]<upTo) n.learnt[std::size_t(s)]+=minds*part*home.pace; }; practise(Skill::Fine,.0004,4); practise(Skill::Living,.0004,4); for (const auto& p:n.power) if (p.second>.05*homeW) { const auto& m=kMatter[int(p.first.stuff)]; practise(m.skill,.002,m.level+(p.first.place>=Place::Orbit ? 6 : 3)); practise(Skill::Fine,.001,6); } if (n.rise>=0) { practise(Skill::Sky,.03,14); practise(Skill::Reckon,.03,14); } }
         // A new craft is learnt by those who grow up with it: a level in some twenty years at the quickest.
