@@ -43,8 +43,8 @@ public:
     Vec place(const System& s, double x, double y) const { return normalize(s.at+s.east*(x/R_)+s.north*(y/R_)); }
 
 private:
-    static constexpr double kCoarse=9000, kBed=230;              // a mesh of wider steps shows nothing of them; metres of one hard bed and the soft one under it
-    struct Cut { double h=0, own=0, t=1, x=0, y=0; std::uint32_t seed=0; };      // height; share of the canyon in what is here; 0 on the floor, 1 at the rim
+    static constexpr double kCoarse=9000, kBed=230, kAcross=2.2;              // a mesh of wider steps shows nothing of them; metres of one hard bed and the soft one under it; metres of wall across for one of depth, about
+    struct Cut { double h=0, own=0, t=1, x=0, y=0, shed=0; std::uint32_t seed=0; };      // height; share of the canyon in what is here; 0 on the floor, 1 at the rim
     std::unique_ptr<Surface> land_; const Ground& ground_; double R_; std::uint32_t seed_; std::vector<System> all_;
 
     static double ramp(double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }
@@ -120,7 +120,7 @@ private:
             for (std::size_t k=s.legs.size()-n+1;k<s.legs.size();++k) mark(int(k));
         }
     }
-    static double spread(int order) { return order==0 ? 3.1 : order==1 ? 2.3 : order==2 ? 1.75 : 1.45; }      // metres of wall across for one of depth
+    static double spread(int order) { return order==0 ? 2.7 : order==1 ? 2.1 : order==2 ? 1.65 : 1.4; }      // metres of wall across for one of depth
     void lay(System& s) const {
         double far=0; const auto reach=[&](const System::Leg& l) { const double land=std::max(top(place(s,l.x0,l.y0)),top(place(s,l.x1,l.y1)))+900-std::min(l.z0,l.z1); return std::max(l.wide0,l.wide1)+std::clamp(land,300.,4200.)*spread(l.order)*1.5+1500; };
         std::vector<double> r; for (const auto& l:s.legs) { r.push_back(reach(l)); far=std::max({far,std::fabs(double(l.x0))+r.back(),std::fabs(double(l.y0))+r.back(),std::fabs(double(l.x1))+r.back(),std::fabs(double(l.y1))+r.back()}); }
@@ -140,21 +140,36 @@ private:
             const double x=dot(to,s.east)*R_, y=dot(to,s.north)*R_, far=s.side*s.cell/2; const int a=int((x+far)/s.cell), b=int((y+far)/s.cell); if (x<-far || y<-far || a>=s.side || b>=s.side) continue;
             const auto& in=s.in[std::size_t(b)*std::size_t(s.side)+std::size_t(a)]; if (in.empty()) continue;
             // Bends of the walls: capes and bays. One field for all branches, so that where two meet no seam shows. Gullies run down the wall: they are
-            // counted along each valley. Every leg gives a slope without a break and the lowest one holds, so no seam shows between legs either.
+            // counted along each valley. Every leg gives a whole wall without a break, beds and all, and the lowest one holds, so no seam shows between legs either:
+            // nothing may be asked of the lowest leg afterwards, for that answer jumps where two valleys meet, and the wall would stand there in teeth.
             const double big=wave(x,y,5200,s.seed+11), mid=wave(x,y,1700,s.seed+12)*seen(1700,step), fine=wave(x,y,130,s.seed+15)*seen(130,step), broad=1+.45*wave(x,y,31000,s.seed+26);
-            const double wx=x+520*wave(x,y,3900,s.seed+16)+110*wave(x,y,900,s.seed+29), wy=y+520*wave(x,y,3900,s.seed+17)+110*wave(x,y,900,s.seed+30); double low=1e9, side=1, deep=0;
-            for (int i:in) { const auto& l=s.legs[std::size_t(i)]; const auto q=away(l,wx,wy); const double z=mix(l.z0,l.z1,q[1]), D=h-z; if (D<=8) continue;
-                const double size=ramp(0,1500,D), half=mix(l.wide0,l.wide1,q[1]), wide=D*spread(l.order)*broad; double t=(q[0]-half*(1+.35*mid))/wide; if (t>1.6 || z+(t-.42)*D>low) continue;
-                const double in_=ramp(0,.25,t), along=l.from+q[1]*std::hypot(l.x1-l.x0,l.y1-l.y0), over=((l.x1-l.x0)*(wy-l.y0)-(l.y1-l.y0)*(wx-l.x0)>0 ? 1 : -1)*q[0];
+            const double wx=x+520*wave(x,y,3900,s.seed+16)+110*wave(x,y,900,s.seed+29), wy=y+520*wave(x,y,3900,s.seed+17)+110*wave(x,y,900,s.seed+30);
+            bool ready=false; double bend=0, joint=0, crumbs=0, sheds=0, ripple=0;
+            const auto line=[&](double i) { return i+.55*(Ledge::part(i,31+int(s.seed%7u)*4)-.5); };
+            for (int i:in) { const auto& l=s.legs[std::size_t(i)]; const auto q=away(l,wx,wy); const double z=mix(l.z0,l.z1,q[1]), D=h-z; if (D<=0) continue;
+                const double size=ramp(0,1500,D), half=mix(l.wide0,l.wide1,q[1]), wide=D*spread(l.order)*broad+1; double t=(q[0]-half*(1+.35*mid))/wide; if (t>1.6 || z+(t-.5)*D-kBed>o.h) continue;
+                const double long_=std::max(double(std::hypot(l.x1-l.x0,l.y1-l.y0)),1.), in_=ramp(0,.25,t), along=l.from+q[1]*long_, over=((l.x1-l.x0)*(wy-l.y0)-(l.y1-l.y0)*(wx-l.x0))/long_;      // without a jump beyond the end of a leg, too
                 const double g1=std::fabs(wave(along,over*.30+60*mid,1500,s.seed+13)), g2=std::fabs(wave(along,over*.28,520,s.seed+27)), g3=std::fabs(wave(along,over*.25,190,s.seed+28));
                 t+=in_*(.15*big+.08*mid+.010*fine+(.4+.6*size)*(.30*(g1-.22)*seen(700,step)+.13*(g2-.22)*seen(260,step)+.05*(g3-.22)*seen(95,step)));
-                const double e=z+std::max(t,0.)*D; if (e<low) { low=e; side=t; deep=D; } }
-            if (!(low<h)) continue;
-            // Hard beds stand as cliffs and soft ones lie as slopes, at one height all over the land: they lean by one part in some hundreds.
-            const double bend=.0025*x+60*wave(x,y,26000,s.seed+18), v=(low+bend)/kBed, k=std::floor(v), u=v-k, hard=.45+.4*part(int(k),5,s.seed), soft=.78-.3*hard, stair=u<soft ? u/soft*(1-hard) : 1-hard+hard*(u-soft)/(1-soft);
-            const double much=ramp(.02,.14,side)*ramp(40,350,deep); double e=mix(low,(k+stair)*kBed-bend,much); if (side<.05) e+=ramp(.05,-.1,side)*(3*wave(x,y,210,s.seed+19)*seen(210,step)+1.2*fine);
-            const double fall=ramp(.0,.12,side)*ramp(0,60,h-e); if (fall>0) e+=fall*(9*(.33-std::fabs(wave(x,y,120,s.seed+31)))*seen(120,step)+4*(.33-std::fabs(wave(x,y,41,s.seed+32)))*seen(41,step)+1.5*(.33-std::fabs(wave(x,y,14,s.seed+33)))*seen(14,step)+.55*(.33-std::fabs(wave(x,y,4.7,s.seed+34)))*seen(4.7,step));
-            if (e<o.h) { o.own=ramp(2,45,h-e); o.h=std::floor(e*1048576+.5)/1048576; o.t=side; o.x=x; o.y=y; o.seed=s.seed; }
+                double low=z+std::max(t,0.)*D; if (low>=h || low-kBed>o.h) continue;
+                if (!ready) { ready=true; bend=.0025*x+60*wave(x,y,26000,s.seed+18); ripple=3*wave(x,y,210,s.seed+19)*seen(210,step)+1.2*fine;
+                    joint=5*(.30-std::fabs(wave(x,y,71,s.seed+37)))*seen(71,step*1.6)+1.9*(.30-std::fabs(wave(x,y,24,s.seed+38)))*seen(24,step*1.6);
+                    crumbs=9*(.33-std::fabs(wave(x,y,120,s.seed+31)))*seen(120,step)+4*(.33-std::fabs(wave(x,y,41,s.seed+32)))*seen(41,step)+1.5*(.33-std::fabs(wave(x,y,14,s.seed+33)))*seen(14,step)+.55*(.33-std::fabs(wave(x,y,4.7,s.seed+34)))*seen(4.7,step);
+                    if (step<4) sheds=ramp(-.15,.35,wave(x,y,90,s.seed+35)+.6*wave(x,y,23,s.seed+36)); }
+                // Joints cut the walls into pillars. Then every bed keeps its height, one all over the land: a shelf on top of the wall below, rubble that leans
+                // on the next wall, and the wall, as steep as the mesh can hold. The beds lean by one part in some hundreds.
+                const double much=ramp(.02,.14,t)*ramp(40,350,D)*ramp(0,70,h-low); low+=much*joint;
+                const double v=(low+bend)/kBed; double k=std::floor(v); if (v<line(k)) k-=1; else if (v>=line(k+1)) k+=1; const double from=line(k), tall=line(k+1)-from, u=(v-from)/tall, hard=.38+.34*part(int(k),5,s.seed);
+                const double cliff=std::clamp(std::max(hard/(3.4*kAcross),9*step/(tall*kBed*kAcross)),.02,.6), rubble=std::min((.94-hard)/(.50*kAcross),.95-cliff), flat=1-cliff-rubble, stair=u<flat ? .06*u/flat : u<1-cliff ? .06+(.94-hard)*(u-flat)/rubble : 1-hard+hard*(u-1+cliff)/cliff;
+                double e=mix(low,(from+stair*tall)*kBed-bend,much); if (e-40>o.h) continue; if (t<.05) e+=ramp(.05,-.1,t)*ripple;
+                // Inside both lie smaller beds, down to a metre: a cliff is a pile of them, and here and there one stands out of the rubble under it.
+                if (const double shown=much*ramp(0,60,h-e); shown>0 && step<4) {
+                    const double firm=ramp(1-cliff*1.5,1-cliff*.9,u)*ramp(1,1-cliff*.12,u), lean=mix(.42,std::min(3.4,hard/cliff/kAcross),firm), bare=std::max(firm,sheds); double y0=e+bend, wall=0;
+                    for (int n=0;n<3;++n) { const double thick=n==0 ? 21 : n==1 ? 5.2 : 1.3, w=ramp(5,9,thick/step); if (w<=0) break; const auto b_=Ledge::of(y0,thick,n+20,mix(.48,.92,firm),n==0 ? .8 : 1.1,lean,step); const double m=.8*w*shown*bare*(1-.4*wall); y0+=b_.lift*m; wall=std::max(wall,b_.face*w); }
+                    e=y0-bend; }
+                e+=ramp(.0,.12,t)*ramp(0,60,h-e)*crumbs;
+                if (e<o.h) { o.own=ramp(2,45,h-e); o.h=std::floor(e*1048576+.5)/1048576; o.t=t; o.x=x; o.y=y; o.seed=s.seed; o.shed=much*ramp(1-cliff-.38,1-cliff-.03,u)*ramp(1-cliff*.2,1-cliff*.9,u); }
+            }
         }
         return o;
     }
@@ -162,12 +177,12 @@ private:
         red=pale=0; double thick=kBed*.5, w=1; for (int k=0;k<3;++k,thick*=.37,w*=.6) { const double at=h/thick+.35*k; const int i=int(std::floor(at)); const double t=ramp(.80,1,at-i); red+=w*(mix(part(i,k,s),part(i+1,k,s),t)-.5); pale+=w*(mix(part(i,k+7,s),part(i+1,k+7,s),t)-.5); }
     }
     void paint(const Cut& c, double slope, double step, Cover& o) const {
-        const Look& l=ground_.planet(); const double x=c.x, y=c.y, floor=ramp(.03,-.02,c.t), bare=c.own*(1-floor)*mix(.62,1,ramp(.35,.95,slope*(1+.6*ramp(20,300,step)))); double red, pale; beds(c.h+.0025*x+60*wave(x,y,26000,c.seed+18)+7*wave(x,y,900,c.seed+21),red,pale,c.seed+22);
-        const double mott=.5*wave(x,y,170,c.seed+23)*seen(170,step)+.4*wave(x,y,2300,c.seed+24), iron=std::clamp(.62+.9*red,0.,1.), bright=std::exp(.55*pale+.25*mott), hue[3]{.27*mix(1.10,1.28,iron),.27*mix(.92,.60,iron),.27*mix(.70,.34,iron)}, sand[3]{l.sand.r,l.sand.g,l.sand.b};
+        const Look& l=ground_.planet(); const double x=c.x, y=c.y, floor=ramp(.03,-.02,c.t), bare=c.own*(1-floor)*mix(.62,1,ramp(.35,.95,slope*(1+.6*ramp(20,300,step)))); const double loose=c.shed*ramp(1.3,.8,slope); double red, pale; beds(c.h+loose*14+.0025*x+60*wave(x,y,26000,c.seed+18)+7*wave(x,y,900,c.seed+21),red,pale,c.seed+22);
+        const double mott=.5*wave(x,y,170,c.seed+23)*seen(170,step)+.4*wave(x,y,2300,c.seed+24), iron=std::clamp(.62+.9*red,0.,1.), streak=.42*ramp(.05,.55,wave(x,y,16,c.seed+40)*seen(16,step)+.6*wave(x,y,5,c.seed+41)*seen(5,step))*ramp(.9,1.9,slope), bright=std::exp(.55*pale+.25*mott)*(1-streak), hue[3]{.27*mix(1.10,1.28,iron),.27*mix(.92,.60,iron),.27*mix(.70,.34,iron)}, sand[3]{l.sand.r,l.sand.g,l.sand.b};
         // The floor: sand and gravel of the last floods, in braids.
         const double braid=ramp(.05,.35,std::fabs(wave(x,y,420,c.seed+25)))*seen(420,step), dry=floor*c.own;
         for (int i=0;i<3;++i) { const double was=o.color[i]/255.; double q=mix(was*was,hue[i]*bright,bare); q=mix(q,sand[i]*(.80+.18*braid+.10*mott),dry*.85); o.color[i]=std::uint8_t(std::sqrt(std::clamp(q,.002,1.))*255+.5); }
-        const double rock=std::max(bare,o.rock/255.*(1-c.own)), sands=std::min(1-rock,mix(o.sand/255.,.35+.5*floor,c.own)); o.rock=std::uint8_t(rock*255); o.sand=std::uint8_t(sands*255); o.soil=std::uint8_t((1-rock-sands)*255);
+        const double rock=std::max({bare*.86,loose*ramp(-.35,.25,wave(x,y,60,c.seed+42)),o.rock/255.*(1-c.own)}), sands=std::min(1-rock,mix(o.sand/255.,.35+.5*floor,c.own)); o.rock=std::uint8_t(rock*255); o.sand=std::uint8_t(sands*255); o.soil=std::uint8_t((1-rock-sands)*255);
     }
 };
 inline const Canyons* canyonsOf(const Surface* s) { for (;s;s=s->under()) if (const auto* o=dynamic_cast<const Canyons*>(s)) return o; return nullptr; }

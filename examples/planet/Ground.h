@@ -13,6 +13,7 @@
 #include "Bergways.h"
 #include "Craters.h"
 #include "Ice.h"
+#include "Ledges.h"
 #include "Noise.h"
 #include "Strata.h"
 #include "Slabs.h"
@@ -149,7 +150,11 @@ public:
         const int x=std::clamp(int((longitude(direction)+180)/360*w),0,w-1), y=std::clamp(int((90-latitude(direction))/180*h),0,h-1);
         return look.coldC+(look.hotC-look.coldC)*maps.ground[(std::size_t(y)*std::size_t(w)+std::size_t(x))*3+1]/255.;
     }
-    double ledged(Vec direction) const override { double base, west, share; return look.earth && Strata::at(direction,base,west,share) ? share : 0; }
+    double ledged(Vec direction) const override {
+        if (look.earth) { double base, west, share; return Strata::at(direction,base,west,share) ? share : 0; }
+        for (const char* word : {"gorges","canyon","buttes","hoodoos"}) if (look.vistas.find(word)!=std::string::npos) return 1;      // lands that are made of beds
+        return 0;
+    }
     double sea() const override { return look.sea ? 0 : -std::numeric_limits<double>::infinity(); }
     double parched() const override { return look.earth ? 1 : 1-.85*std::clamp((look.rainMm-1800)/700,0.,1.); }
     const Look& planet() const { return look; }
@@ -839,19 +844,12 @@ private:
             F lift, face, low;
             for (int l=0;l<kLanes;++l) {
                 using T=std::remove_cvref_t<decltype(y.v[0])>; lift[l]=face[l]=low[l]=T(0); if (!(on[l]>0)) continue;
-                // Beds of unlike thickness: each boundary is moved by up to a third of one.
-                const double a=double(y[l])/thick, b=std::floor(a); const auto line=[&](double i) { return i+.66*(part(i,q)-.5); };
-                double i=b; if (a<line(b)) i=b-1; else if (a>=line(b+1)) i=b+1; const double lo=line(i), tall=line(i+1)-lo, u=(a-lo)/tall, tan=std::max(double(lean[l]),.05);
-                const double firm=std::clamp((double(hard[l])*1.15+(part(i,q+3)-.5)*(q==0 ? .7 : 1.1)-.28)*2.2,0.,1.); if (firm<=0) continue;
-                const double rest=std::min(.50/tan,.92), k=std::min(tan/3.4,.97), e=std::clamp(std::max(k*(1-rest)/(1-k*rest),3.2*step*tan/(tall*thick)),.02,1.);
-                const double rise=rest*(1-e), up=u<1-e ? rise*u/std::max(1-e,1e-6) : rise+(1-rise)*(u-1+e)/e;
-                lift[l]=T((up-u)*tall*thick*firm); face[l]=T(ramp(1-e*1.25,1-e*.8,u)*firm); low[l]=T(ramp(1-e*3,1-e*1.1,u)*(1-ramp(1-e*1.1,1-e*.8,u))*firm);
+                const Ledge o=Ledge::of(double(y[l]),thick,q,double(hard[l]),q==0 ? .7 : 1.1,double(lean[l]),step); lift[l]=T(o.lift); face[l]=T(o.face); low[l]=T(o.foot);
             }
             const F w=F(shown*(q==0 ? .85 : q==1 ? .75 : .6))*on*bare*(q==0 ? unit : unit-F(q==1 ? .35 : .5)*wall); y+=lift*w; wall=most(wall,face*w); foot=most(foot,low*w);
         }
         s.fine+=y-was; s.bedRock=most(s.bedRock,wall*F(.95)); s.hollow+=(deep*joint*F(.8)-foot*F(.30))*on; s.keep=s.keep*(unit-on*wall);
     }
-    static double part(double bed,int way) { return hash(std::uint32_t(std::int32_t(bed)),17u,std::uint32_t(way),1117u)*double(1)/4294967296.; }
     // What the finished relief decides: beds of rock, valley floors, woods.
     template<class F> void land(State<F>& s,const Frame<F>& f,const Three<F>& P,double step) const {
         const F unit(1), zero(0), h=s.map-s.water, base(f.base), level=base-s.water, drawn=pick(s.finer>zero,zero,unit);     // from here on heights count from the water
@@ -1284,7 +1282,7 @@ private:
                 const double lean=std::sqrt(std::max(1/((1-double(steep[l]))*(1-double(steep[l])))-1,0.)), y=double(s.bedAt[l])+double(h[l])-double(s.map[l]), t=s.bedWest[l], loose=1-ramp(.45,1.0,lean), over=y+loose*(9+14*mid[l]);
                 const auto of=[&](int c) { return Strata::soft(over,t,slack*std::max(lean,.3),[&](int k) { const auto& r=Strata::kRocks[std::size_t(k)]; return c==0 ? r.red : c==1 ? r.green : r.blue; }); };
                 const double play=Strata::soft(y,t,4,[](int k) { return Strata::kRocks[std::size_t(k)].play; }); double r=of(0), g=of(1), b=of(2), tone=0;
-                for (int q=0;q<3;++q) { const double thick=q==0 ? 17 : q==1 ? 4.3 : .9, w=ramp(1.2,3,thick/(step*std::max(lean,.3))); if (w<=0) break; const double a=y/thick, i=std::floor(a), u=a-i, e=.5+(u-.5)*.5; const double at0=part(u<.5 ? i-1 : i,q+7), at1=part(u<.5 ? i : i+1,q+7), m=u<.5 ? ramp(0,1,u+.5) : ramp(0,1,u-.5); (void)e; tone+=w*(at0+(at1-at0)*m-.5)*(q==0 ? .7 : .9); }
+                for (int q=0;q<3;++q) { const double thick=q==0 ? 17 : q==1 ? 4.3 : .9, w=ramp(1.2,3,thick/(step*std::max(lean,.3))); if (w<=0) break; const double a=y/thick, i=std::floor(a), u=a-i; const double at0=Ledge::part(u<.5 ? i-1 : i,q+7), at1=Ledge::part(u<.5 ? i : i+1,q+7), m=u<.5 ? ramp(0,1,u+.5) : ramp(0,1,u-.5); tone+=w*(at0+(at1-at0)*m-.5)*(q==0 ? .7 : .9); }
                 // Rain brings red mud from the Supai and the Hermit down the grey Redwall; where it does not reach the stone is pale. Dark varnish hangs in streaks under the ledges.
                 double up, thick; const int k=Strata::find(y,t,up,thick); const double pale=k==Strata::kRed ? ramp(.10,.42,double(mid[l])*.6+double(fine[l])*.6+.3*tone)*ramp(0,.1,up)*ramp(1,.9,up) : 0; r+=(.43-r)*pale; g+=(.385-g)*pale; b+=(.32-b)*pale;
                 // What a wall sheds lies at its foot, in fans that thin out downhill.

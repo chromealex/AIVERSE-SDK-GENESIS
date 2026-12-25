@@ -23,6 +23,7 @@
 #include "Year.h"
 #include "engine/data/Json.h"
 #include "engine/render/Prisma.h"
+#include "../planet/Canyons.h"
 #include "../planet/Drifts.h"
 #include "Worker.cpp"
 #include <EGL/egl.h>
@@ -169,6 +170,12 @@ int aiverseMain(int argc, char** argv) {
         if (std::getenv("SANDY")) bodies[std::size_t(at)]=std::move(even); else bodies[std::size_t(at)]=std::make_unique<pl::Drifts>(std::move(even),j["pressurePa"].toDouble(0)>100); }
     const auto& surface=*bodies[std::size_t(at)];
     if (std::getenv("VISTAS")) { std::puts(world_vistas(at,24)); return 0; }
+    if (std::getenv("GORGES")) {        // places on the floors of the great canyons (planet/Canyons.h) and which way they run down
+        if (const auto* q=pl::canyonsOf(&surface)) for (const auto& y:q->systems()) for (int k=1;k<9;++k) {
+            const auto &t=y.trunk[y.trunk.size()*std::size_t(k)/10], &w=y.trunk[y.trunk.size()*std::size_t(k)/10+3]; const Vec d=q->place(y,t.x,t.y), to=q->place(y,w.x,w.y)-d, e=pl::normalize(pl::cross({0,1,0},d));
+            std::printf("%.5f %.5f heading %.0f, floor %.0f, nine km aside %.0f\n",pl::latitude(d),pl::longitude(d),std::fmod(std::atan2(pl::dot(to,e),pl::dot(to,pl::cross(d,e)))/pl::kPi*180+360,360.),surface.height(d,10),surface.height(q->place(y,t.x,t.y+9000),10)); }
+        return 0;
+    }
     double lat=std::atof(argv[3]), lon=std::atof(argv[4]), heading=std::atof(argv[7])*pl::kPi/180; const double alt=std::atof(argv[5]), rad=pl::kPi/180, pitch=std::atof(argv[6])*rad, high=std::atof(argv[8])*rad;
     if (const char* e=std::getenv("VISTA")) {
         double q[6]{}; std::sscanf(e,"%lf %lf %lf %lf %lf %lf",q,q+1,q+2,q+3,q+4,q+5); const auto* all=pl::vistasOf(&surface); const auto* place=all ? all->near(pl::direction(q[0],q[1])) : nullptr; if (!place) { std::fprintf(stderr,"no place there\n"); return 1; }
