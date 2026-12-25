@@ -320,7 +320,7 @@ function omen(t) {
   const T = -145 + (145 - 43) * t / FLARE, q = C.sighted(Math.min(T, -1)); return view.omen({ body: 'earth', toward: q.toward, ago: t - FLARE, azimuth: q.azimuth, high: q.high, wide: T < -38 ? 1.5 + 1.2 * clamp(t / FLARE, 0, 1) : 0, clock: t });
 }
 /// Everything of it that is drawn for the first time, while the place is made ready: the view to the south, the animals in all their points, the sky.
-async function overture(v, built) { if (visit !== v || !await view.drove('triceratops') || visit !== v) return; view.aside(3); for (const t of [1, FLARE + 6]) { played(v, C.TROD + t); await built(6, 15000); if (visit !== v) return; } forgo(v); view.aside(1); }
+async function overture(v, built) { if (visit !== v || !await view.drove('triceratops').catch(() => false) || visit !== v) return; view.aside(3); for (const t of [1, FLARE + 6]) { played(v, C.TROD + t); await built(6, 15000); if (visit !== v) return; } forgo(v); view.aside(1); }
 /// t: seconds of the whole part.
 function played(v, t) { const u = t - C.TROD; view.ride(v.shot ? tread(v, t) : watch(u)); lowers(); if (v.seen) assure(); view.drove('triceratops', herd(u)); omen(u); }
 function forgo(v) { v.eyes = false; if (v.stands) view.halt(v.stands = false); lower(false); if (v.shot) view.march(null); v.shot = ''; view.omen(null); view.drove('triceratops', []); }
