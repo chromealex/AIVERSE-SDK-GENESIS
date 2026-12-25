@@ -77,8 +77,8 @@ function since(y) {
 }
 const heat = k => k >= 1e9 ? T('{n} К', { n: power(Math.round(Math.log10(k))) }) : k >= 1e6 ? T('{n} млн К', { n: num(k / 1e6), w: num(k / 1e4) }) : T('{n} К', { n: k < 1e4 ? num(k) : T.num(Number(k.toPrecision(2))) });
 function size(mpc) {      // of a piece of space
-  const m = mpc * 3.0857e22, ly = m / 9.4607e15; if (m < 1e-2) return T('{n} м', { n: power(Math.round(Math.log10(m))) }); if (m < 1e3) return T('{n} м', { n: num(m) }); if (m < 1e9) return T('{n} км', { n: T.num(two(m / 1e3)) }); if (ly < .1) return T('{n} млрд км', { n: num(m / 1e12), e: num(m / 1e11) });
-  if (ly < 1e3) return T('{n} св. лет', { n: num(ly) }); if (ly < 1e6) return T('{n} тыс. св. лет', { n: num(ly / 1e3), w: num(ly / 1e4) }); return T('{n} млн св. лет', { n: num(ly / 1e6), w: num(ly / 1e4) });
+  const m = mpc * 3.0857e22, ly = m / 9.4607e15; if (m < 1e-2) return T('{n} м', { n: power(Math.round(Math.log10(m))) }); if (m < 1e3) return T('{n} м', { n: num(m) }); if (m < 1e9) return T('{n} км', { n: T.num(two(m / 1e3)) }); if (m < 1e12) return T('{n} млн км', { n: num(m / 1e9), w: num(m / 1e7) }); if (ly < .1) return T('{n} млрд км', { n: num(m / 1e12), e: num(m / 1e11) });
+  if (ly < 1e3) return T('{n} св. лет', { n: num(ly) }); if (ly < 1e6) return T('{n} тыс. св. лет', { n: num(ly / 1e3), w: num(ly / 1e4) }); if (ly < 1e9) return T('{n} млн св. лет', { n: num(ly / 1e6), w: num(ly / 1e4) }); return T('{n} млрд св. лет', { n: num(ly / 1e9), e: num(ly / 1e8) });
 }
 
 // ---- the panel -----------------------------------------------------------------------------------------------------
@@ -111,7 +111,7 @@ function words(all) {
   const now_ = !!(visit && visit.kind && visit.seen); if ($('.deck').classList.contains('now') !== now_) $('.deck').classList.toggle('now', now_);      // a visit shows what is there today: the clock of the film says nothing about it
   if (all || fold.of !== c) { fold.of = c; fold(); }
   const ours = s > C.SUN - 6; set($('.story em'), FROM[c.from]() + (c === CHAPTERS[0] && voice.able && voice.on && sound.on ? ' · ' + T('голос синтезирован') : '')); $('.story em').className = c.from;
-  const time = ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? since(m.years - C.BIRTH) : since(m.years), home = s > C.HOME, left = C.NOW - m.years; set($('.clock small'), now_ ? T('В кадре') : ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? T('После рождения Солнца') : T('От начала прошло')); figure($('.clock b'), now_ ? T('Сегодня') : time); set($('.hot dt'), ours ? T('До наших дней') : T('Температура света')); figure($('.hot dd'), !ours ? heat(m.kelvin) : left < 2e5 ? T('Сегодня') : since(left)); $('.wide').hidden = s > C.PRE + 115; set($('.wide dt'), home ? T('В кадре') : T('Этот участок космоса')); figure($('.wide dd'), size(home ? q.across / 1e3 : q.box * m.a));
+  const time = ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? since(m.years - C.BIRTH) : since(m.years), home = s > C.HOME, left = C.NOW - m.years; set($('.clock small'), now_ ? T('В кадре') : ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? T('После рождения Солнца') : T('От начала прошло')); figure($('.clock b'), now_ ? T('Сегодня') : time); set($('.hot dt'), ours ? T('До наших дней') : T('Температура света')); figure($('.hot dd'), !ours ? heat(m.kelvin) : left < 2e5 ? T('Сегодня') : since(left)); $('.wide').hidden = s > C.PRE + 115 && s < C.LEAVE; set($('.wide dt'), home ? T('В кадре') : T('Этот участок космоса')); figure($('.wide dd'), size(m.wide || (home ? q.across / 1e3 : q.box * m.a)));
   $('.run').setAttribute('aria-pressed', playing); $('.run').setAttribute('aria-label', playing ? T('Остановить') : T('Показать всю историю')); $('.run').title = $('.run').getAttribute('aria-label');
   for (const b of $('.ways').children) b.disabled = s < C.LOGO + .5;
   $('.hear').setAttribute('aria-pressed', sound.on); $('.hear').title = sound.on ? T('Выключить звук') : T('Включить звук'); $('.hear').setAttribute('aria-label', $('.hear').title);
@@ -244,6 +244,7 @@ function descend() {
   if (visit && !visit.late && (s < C.DIVE + .1 || visit.ready && s < C.DIVE + C.CLOUD[0] && !playing || g >= 0 && !playing && visit.ready)) visit.goes = visit.ready;
   const v = visit, wants = !!v && !!v.goes && g >= 0; if (v) {
     const shot = v.steps && g * STAY >= HERD ? 'step' : ''; if (v.seen && wants && (v.shot || '') !== shot) melt(v, () => { v.shot = shot; if (shot) lead(Math.max(1, STEP.land - (C.ground(s) * STAY - HERD))); });
+    if (v.seen && v.shot) { const m = view.marching(), down = !!m && m.land <= 0; if (down && !v.trod) sound.foot(); v.trod = down; }
     if (v.seen) { after(v); view.ride(pose(v, clamp(g < 0 ? s < C.DIVE + C.CLOUD[0] ? 0 : 1 : g, 0, 1))); }
     if (!!v.seen !== wants) melt(v, () => { v.seen = wants; v.shot = shot; if (wants && shot) lead(Math.max(1, STEP.land - (g * STAY - HERD))); if (wants) view.ride(pose(v, Math.max(0, C.ground(s)))); else v.goal = null; view.aside(wants ? 2 : 0); el.classList.toggle('ground', wants); }); }
   const w = $('.mist'); if (near && w.style.opacity !== '0') w.style.opacity = '0'; return !!v && !!v.seen;

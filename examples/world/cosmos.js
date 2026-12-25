@@ -27,10 +27,10 @@ const PRE = 14, FLASH = 7;
 // After the Galaxy the film is one flight without a cut: down into it, to the cloud, the Sun, its disc, the eight planets in the order they gathered with their moons, and the Earth from
 // melted rock to our day. The age of the Solar System in billions of years against the seconds: births by BORN of era.js, the Earth by rocks and docs/planet-time.md.
 const S = Math.log10(1 / YEAR), KNOTS = [[-PRE, S - 43.27], [0, S - 32], [6, S - 6], [12, S + 2.25], [19, 3.3], [26, 5.35], [32, 5.7], [39, 6.35], [44, 7.1], [50, 8], [62, 8.72], [72, 9.2], [80, Math.log10(3.4e9)]];
-const BIRTH = NOW - 4.57e9, OURS = [[0, 0.0000], [13, 0.0024], [17.5, 0.0030], [26, 0.0036], [32, 0.0045], [38.5, 0.0050], [43.8, 0.0060], [49, 0.0075], [57, 0.0084], [63.5, 0.01], [69, 0.013], [74.5, 0.03], [80, 0.05], [85.5, 0.0585], [92.5, 0.06], [114, 0.066], [120.5, 0.072], [126.5, 0.18], [132.5, 0.57], [138.5, 1.15], [144.5, 2.25], [149.5, 3.78], [153.5, 3.92], [156.5, 4.03], [162.5, 4.32], [163.5, 4.36], [164.8, 4.40], [166, 4.5033], [169, 4.5036], [195.5, 4.5048], [201.5, 4.545], [205.5, 4.5699], [245, 4.56998], [253, 4.57]];
+const BIRTH = NOW - 4.57e9, OURS = [[0, 0.0000], [13, 0.0024], [17.5, 0.0030], [26, 0.0036], [32, 0.0045], [38.5, 0.0050], [43.8, 0.0060], [49, 0.0075], [57, 0.0084], [63.5, 0.01], [69, 0.013], [74.5, 0.03], [80, 0.05], [85.5, 0.0585], [92.5, 0.06], [114, 0.066], [120.5, 0.072], [126.5, 0.18], [132.5, 0.57], [138.5, 1.15], [144.5, 2.25], [149.5, 3.78], [153.5, 3.92], [156.5, 4.03], [162.5, 4.32], [163.5, 4.36], [164.8, 4.40], [166, 4.5033], [169, 4.5036], [195.5, 4.5048], [201.5, 4.545], [205.5, 4.5699], [263, 4.56998], [269, 4.57]];
 // The moons, the birth of ours and the fall of the asteroid are told between the planets: there the story of the planets stands still for so long. told(s): the second of that story; later(t): the way back.
 const MOONS = [[17.2, 9], [21.9, 7], [33, 8], [39.2, 5.5], [58, 4], [60, 22], [113.5, 18], [113.7, 10]], later = t => MOONS.reduce((s, [at, long]) => s + (t > at ? long : 0), t), told = s => { for (const [at, long] of MOONS) { if (s <= at) return s; s = Math.max(at, s - long); } return s; };
-const T1 = 122, SUN = PRE + T1, LEAVE = SUN + 222, LOGO = SUN + 247, END = SUN + 253, HOME = PRE + 71, EVEN = [[80, 3.4e9], [100, 9.0e9], [113, BIRTH - 5e6], ...OURS.map(([s, t]) => [T1 + s, BIRTH + t * 1e9])], line = (k, x, i, j) => { let n = 0; while (n < k.length - 2 && x > k[n + 1][i]) n++; const a = k[n], b = k[n + 1]; return a[j] + (b[j] - a[j]) * clamp((x - a[i]) / (b[i] - a[i]), 0, 1); };
+const T1 = 122, SUN = PRE + T1, LEAVE = SUN + 222, LOGO = SUN + 263, END = SUN + 269, HOME = PRE + 71, EVEN = [[80, 3.4e9], [100, 9.0e9], [113, BIRTH - 5e6], ...OURS.map(([s, t]) => [T1 + s, BIRTH + t * 1e9])], line = (k, x, i, j) => { let n = 0; while (n < k.length - 2 && x > k[n + 1][i]) n++; const a = k[n], b = k[n + 1]; return a[j] + (b[j] - a[j]) * clamp((x - a[i]) / (b[i] - a[i]), 0, 1); };
 const at = s => (s -= PRE) <= 80 ? 10 ** line(KNOTS, s, 0, 1) : line(EVEN, s, 0, 1), second = y => PRE + (y <= 3.4e9 ? line(KNOTS, Math.log10(Math.max(y, 1e-60)), 1, 0) : line(EVEN, y, 1, 0));
 // The way from the web to the Milky Way is one fall without a cut: the distance in kiloparsecs, thirty thousand at first and thirty at the end, shrinks by equal shares.
 const BOX = 118.7648;      // megaparsecs of today across web.bin
@@ -53,7 +53,7 @@ const NAMES = ['sun', ...WORLDS.map(w => w[0]), 'moon', 'theia', ...SMALL.map(m 
 // The camera: second, what it looks at, distance in sizes of it, angle from the Sun's side round it, height over the plane, degrees. Between two worlds it draws back.
 const WAY = [[-22, 'sun', 13, 60, 24], [-4, 'sun', 12, 50, 26], [2, 'sun', 11, 42, 28], [9, 'sun', 62, 20, 40], [12.5, 'sun', 58, 5, 35], [15, 'jupiter', 6.4, 62, 13], [17.4, 'jupiter', 6, 50, 11], [19.2, 'jupiter', 11.5, 47, 25], [21.4, 'io', 24, 41, 16], [23.2, 'io', 12, 37, 9], [26.2, 'io', 8.4, 30, 5], [29, 'saturn', 8.2, 58, 20], [31.6, 'saturn', 7.2, 46, 17], [33.4, 'saturn', 11, 41, 19], [35.4, 'titan', 24, 36, 5], [37, 'titan', 13, 32, -6], [39, 'titan', 8.6, 27, -12],
   [41.2, 'uranus', 6.4, 58, 12], [43.8, 'uranus', 5.2, 42, 8], [46.3, 'neptune', 6.4, 56, 12], [48.8, 'neptune', 7, 46, 14], [51, 'neptune', 9.5, 40, 22], [56.8, 'neptune', 8.6, 22, 20], [60.8, 'mars', 6.4, 62, 13], [63.4, 'mars', 6, 48, 12], [65.4, 'mars', 10.5, 40, 20], [68.4, 'mars', 9, 28, 15], [71.8, 'mercury', 6.4, 60, 13], [74.6, 'mercury', 5.2, 42, 8], [77.4, 'venus', 6.4, 58, 13], [80.2, 'venus', 5.2, 42, 8], [83, 'earth', 6.6, 58, 14], [85.5, 'earth', 6.4, 46, 13],
-  [89.6, 'earth', 5.4, 44, 17], [93.6, 'earth', 5.2, 40, 23], [98, 'earth', 9, 36, 30], [102.5, 'earth', 11, 33, 25], [107, 'moon', 15, 34, 13], [111.6, 'moon', 8.6, 28, 7], [115.6, 'moon', 8.2, 24, 6], [120.4, 'earth', 11.5, 40, 14], [126.5, 'earth', 6.2, 48, 8], [138.5, 'earth', 5.5, 36, 6], [153.5, 'earth', 5.4, 0, 5], [163.5, 'earth', 5.4, -30, 10], [169.2, 'earth', 5.3, -38, 14], [198, 'earth', 5.3, -38, 16], [208, 'earth', 5.0, 32, 20], [222, 'earth', 5.9, 8, 13], [227.5, 'earth', 2600, -4, 24], [231, 'sun', 8500, -20, 34], [245, 'sun', 12000, -26, 36]];
+  [89.6, 'earth', 5.4, 44, 17], [93.6, 'earth', 5.2, 40, 23], [98, 'earth', 9, 36, 30], [102.5, 'earth', 11, 33, 25], [107, 'moon', 15, 34, 13], [111.6, 'moon', 8.6, 28, 7], [115.6, 'moon', 8.2, 24, 6], [120.4, 'earth', 11.5, 40, 14], [126.5, 'earth', 6.2, 48, 8], [138.5, 'earth', 5.5, 36, 6], [153.5, 'earth', 5.4, 0, 5], [163.5, 'earth', 5.4, -30, 10], [169.2, 'earth', 5.3, -38, 14], [198, 'earth', 5.3, -38, 16], [208, 'earth', 5.0, 32, 20], [222, 'earth', 5.9, 8, 13]];
 const PAST = [...Array(55).keys()].map(i => i * 10).concat(600, 700, 800, 1000, 1300, 1600, 2000, 2400);      // the ages of cosmos/past.webp
 // The Earth turns so that the asteroid strikes in full view (STRIKE), and the last picture stands over Africa and Europe.
 const HIT = later(58.7), STRIKE = later(113.6), RAD = Math.PI / 180, spin = (s, w) => WORLDS[w][3] + told(s) * .055 / Math.sqrt(WORLDS[w][1] / 6);
@@ -115,11 +115,26 @@ function chase(s, eye, up) {      // eye, up: those of the film when nothing fal
   const q = quake(T); if (q > 1e-6) { const r = unit(cross(high, look)), v = cross(look, r), a = q * tremble(T, 0, 1.3, 4), b = q * tremble(T, 2.1, 5.2, .7), c = q * .6 * tremble(T, 3.3, .4, 2.2); return { P, w, A, D, E, look: unit(look.map((x, i) => x + r[i] * a + v[i] * b)), up: unit(high.map((x, i) => x + r[i] * c)) }; }
   return { P, w, A, D, E, look, up: high };
 }
+// ---- the way out: one straight flight without a stop, from the Earth to all of the Universe that can be seen. The distance grows by equal shares: some threefold every second, faster where there is nothing between
+// the planets and the stars, a little slower past the Galaxy. The Earth stays in the middle of the picture, all else comes in from the sides and draws together there.
+// SCALE: kiloparsecs in a length of the Solar System (AU). SEEN: how far the relic light has come to us (z 1090), kiloparsecs of today. AWAY: how many times the way has grown, its logarithm; three seconds before the logo all is in the picture, and the camera only creeps on.
+const FROM_ = LEAVE - SUN, SCALE = 4.84814e-9 / AU, SEEN = (() => { let d = 0; for (let i = 0; i < N; i++) { const a = Math.exp(L0 + (i + .5) * step); if (a > 1 / 1091) d += step / (a * E(a)); } return d * 299792.458 / H0 * 1e3; })();
+const NEAR = WAY[WAY.length - 1][2] * WORLDS[7][2], among_ = (l, a, b, c, d) => smooth(Math.log(a), Math.log(b), l) * (1 - smooth(Math.log(c), Math.log(d), l));
+const AWAY = (() => {
+  const T = LOGO - LEAVE - 3, dt = .02, n = Math.round((END - LEAVE) / dt) + 1, n1 = Math.round(T / dt), begin = Math.log(NEAR * SCALE), whole = Math.log(3.95 * SEEN) - begin, run = t => smooth(-.6, 4.2, t) * (1 - .978 * smooth(T - 8.5, T + .5, t)), pace = l => 1 + 1.2 * among_(l, 8e-8, 4e-6, 1e-5, 3e-4) + .35 * among_(l, 1e-6, 1e-4, 3e-3, .3) - .30 * among_(l, 3, 14, 90, 600);
+  const way_ = v => { const x = [0]; for (let i = 0; i < n; i++) x.push(x[i] + v * dt * run((i + .5) * dt) * pace(begin + x[i])); return x; }; let a = .5, b = 4; for (let i = 0; i < 40; i++) { const v = (a + b) / 2; if (way_(v)[n1] < whole) a = v; else b = v; }
+  const x = way_(a); return t => { const q = clamp(t / dt, 0, n - 1e-6), i = Math.floor(q); return mix(x[i], x[i + 1], q - i); };
+})();
+// Where the flight goes: up out of the plane of the planets and past the Sun at a distance; seen along this way the Galaxy lies aslant.
+const WAY_OUT = [-125 * RAD, 23 * RAD];
+function leaving(o, s) {
+  const t = s - FROM_, k = smooth(0, 9.5, t), to = WAY_OUT[0], e = place('earth', s); for (let i = 0; i < 3; i++) o[i] = e[i]; o[3] *= Math.exp(AWAY(t)); o[4] = mix(o[4], to + Math.round((o[4] - to) / 2 / Math.PI) * 2 * Math.PI, k); o[5] = mix(o[5], WAY_OUT[1], k);
+}
 function system(s) {
   const u = told(s), o = new Float64Array(SIZE), n = Math.max(0, WAY.findIndex((k, i) => i < WAY.length - 1 && s < WAY[i + 1][0])), a = WAY[s >= WAY[WAY.length - 1][0] ? WAY.length - 2 : n], b = WAY[WAY.indexOf(a) + 1], x = smooth(a[0], b[0], s), A = place(a[1], s), B = place(b[1], s);
   const round = (k, P) => k[1] === 'sun' ? 1.2 + k[3] * RAD : Math.atan2(P[1], P[0]) + Math.PI + k[3] * RAD; let ya = round(a, A), yb = round(b, B); yb += Math.round((ya - yb) / 2 / Math.PI) * 2 * Math.PI;
   const apart = Math.hypot(A[0] - B[0], A[1] - B[1]), hop = Math.sin(Math.PI * clamp((s - a[0]) / (b[0] - a[0]), 0, 1)) ** 2; for (let i = 0; i < 3; i++) o[i] = mix(A[i], B[i], x);
-  o[3] = Math.exp(mix(Math.log(a[2] * A[3]), Math.log(b[2] * B[3]), x)) + (a[1] === b[1] ? 0 : .30 * apart * hop); o[4] = mix(ya, yb, x); o[5] = mix(a[4], b[4], x) * RAD + (a[1] === b[1] ? 0 : .16 * hop); o[6] = smooth(-9, -2, s) * (1 - .86 * smooth(26, 42, u)) * (1 - smooth(44, 62, u)); o[7] = mix(2.0, 3.6, smooth(20, 42, u)); o[8] = s;
+  o[3] = Math.exp(mix(Math.log(a[2] * A[3]), Math.log(b[2] * B[3]), x)) + (a[1] === b[1] ? 0 : .30 * apart * hop); o[4] = mix(ya, yb, x); o[5] = mix(a[4], b[4], x) * RAD + (a[1] === b[1] ? 0 : .16 * hop); o[6] = smooth(-9, -2, s) * (1 - .86 * smooth(26, 42, u)) * (1 - smooth(44, 62, u)); o[7] = mix(2.0, 3.6, smooth(20, 42, u)); o[8] = s; if (s > FROM_) leaving(o, s);
   // How wide a body is drawn. By it as told in WORLDS; seen from elsewhere as in truth, but not less than a point. While the places are drawn, "by it" goes by what the camera looks at, and a view of the whole disc shows the planets large, too.
   const Z = spread(s), out = Math.hypot(o[0], o[1]), unit_ = unitAt(out, s), eye_ = [Math.cos(o[5]) * Math.cos(o[4]), Math.cos(o[5]) * Math.sin(o[4]), Math.sin(o[5])].map((v, k) => o[k] + v * o[3]), close = 1 - smooth(25, 50, o[3]);
   const seen = (p, km, drawn, k) => Math.exp(mix(Math.log(drawn), Math.log(Math.max(km / KM * unit_, DOT * Math.hypot(p[0] - eye_[0], p[1] - eye_[1], p[2] - eye_[2]))), k));
@@ -139,6 +154,8 @@ function system(s) {
     if (w) o[m + 3] *= less;
     o[q] = grown; o[q + 1] = heat; o[q + 2] = map; o[q + 3] = turn;
   });
+  // From the stars the planets are lost in the light of the Sun.
+  if (s > FROM_) { const k = 1 - smooth(Math.log(3e4), Math.log(3e5), Math.log(o[3])); if (k < 1) for (let i = 1; i < BALLS; i++) o[12 + 4 * i] *= k; }
   const g = 9 + 8 * BALLS, ring = smooth(HIT, HIT + .15, s) * (1 - smooth(GATHERED - 3, GATHERED + 3, s)), ago = Math.max(0, 4570 - 1000 * line(OURS, s, 0, 1)); if (ring > .003) falls.push([8, 1, ring, 1]);
   for (const [i, from, to] of DISCS) { const v = smooth(from, from + (i === 5 ? .6 : 3), s) * (1 - smooth(to - 2.6, to, s)) * (i === 5 ? .7 : 1); if (v > .003) falls.push([i, 1, v, 2]); }
   // Two bodies at most gather at once: the disc of moons is told first, for the balls are drawn with it.
@@ -178,17 +195,21 @@ function dived(s, whole = true) {
   const e = 9 + 32, C0 = [o[e], o[e + 1], o[e + 2]], R = o[e + 3], cp = Math.cos(o[5]), back = [cp * Math.cos(o[4]), cp * Math.sin(o[4]), Math.sin(o[5])], eye = [0, 1, 2].map(i => o[i] + back[i] * o[3] - C0[i]), far = Math.hypot(...eye), over = mapped(HERD, plain(s + SUN) - SUN);
   const way = toward(unit(eye), over, smooth(0, .8, k)), r = Math.exp(mix(Math.log(far), Math.log((whole ? 1.25 : 3.4) * R), k * k)); for (let i = 0; i < 3; i++) o[i] = C0[i]; o[3] = r; o[5] = Math.asin(clamp(way[2], -1, 1)); const a = Math.atan2(way[1], way[0]); o[4] = a + Math.round((o[4] - a) / 2 / Math.PI) * 2 * Math.PI; return o;
 }
-// The way out, t seconds after it begins. The distance grows by equal shares, as on the way in: 19 of the seconds of fall() are gone through at the pace that undoes its smooth(67, 86, s).
-const out = t => 121.5 - 23.5 * smooth(5, 13.5, t) - 12 * smooth(11.5, 15.5, t) - 19 * (.5 - Math.sin(Math.asin(1 - 2 * smooth(12.5, 23, t)) / 3)) - 15 * smooth(21, 25, t);
 // The lumps of the first fog. Space doubled some forty times in the six seconds after the blast: drawn at that rate every picture would have another pattern, a flicker. So as long as the fog
 // is seen its lumps grow at a pace of their own, all in all to twice the size: past a whole doubling the noise of kFogF starts anew. What the page writes stays the true number.
 const lumps = (u, l, a) => l > 5.7 ? a : 2 ** (-60 + .02 + .95 * (1 - Math.exp(-Math.max(0, u + 2) / 9)));
+// What is seen on the way out, by the distance alone. Each picture has come before the one it is seen in goes, so nothing blinks: the Sun is a star among others, the band of the Milky Way opens into the disc, the disc is a galaxy of the web.
+// wide: how much fits into the height, megaparsecs; close to the Earth, which is drawn larger than it is, the true number is given.
+function outwards(s, a) {
+  const o = NEAR * Math.exp(AWAY(s - FROM_)), kpc = o * SCALE, l = Math.log(kpc), by = (x, y) => smooth(Math.log(x), Math.log(y), l), true_ = mix(Math.log(WAY[WAY.length - 1][2] * 6371 / 3.0857e16), l, smooth(Math.log(1), Math.log(60), Math.log(o)));
+  return { drawn: a, bang: 99, fog: 0, relic: 0, web: by(120, 2000), galaxy: kpc < .05 ? 0 : 1 - by(2600, 9000), cloud: 0, early: 0, far: kpc / (BOX * 1e3 * a), farGalaxy: kpc, slide: 1, near: 9, stars: by(1.2e-5, 2e-4) * (1 - by(.5, 3)), sky: 1 - by(.15, 1.6), lead: 1, solar: 1 - by(3e-4, 4e-3), wide: Math.exp(true_) * .6498 / 1e3 };
+}
 function moment(moment_, whole) {
   const second = plain(moment_);
   const u = second - PRE, years = at(second), q = space(years), l = Math.log10(years), K = q.kelvin;
-  // At the end the camera goes the same way back: out of the Solar System, past the stars, until the Galaxy stands whole, and on, until all the web of galaxies of our day is in the picture. s: the second of the way in, on which it is.
-  const s = second < LEAVE ? u : out(second - LEAVE), kpc = fall(s, q.a);
+  const s = u, kpc = fall(s, q.a);
   const dive = smooth(100, 115, s), deep = clamp((s - 100) / 15, 0, 1), near = Math.log(kpc);      // into the Galaxy; how near it is
+  if (second >= LEAVE) return { s: moment_, years, ...q, ...outwards(second - SUN, q.a), system: dived(moment_ - SUN, whole) };
   return { s: moment_, years, ...q, drawn: lumps(u, l, q.a), bang: u < 0 ? second - FLASH : 99, fog: 3 * (1 - smooth(5.36, 5.68, l)), relic: smooth(600, 2500, K) ** 1.4 * smooth(5.3, 5.6, l), web: smooth(6.25, 7.4, l) * mix(1, .30, smooth(Math.log(1500), Math.log(120), near)) * smooth(Math.log(1500), Math.log(15000), near), galaxy: smooth(Math.log(9000), Math.log(1800), near) * (s < 116 ? 1 : 0), cloud: smooth(106.5, 110.5, u) * (1 - smooth(118.8, 122.5, u)),
     early: 1 - smooth(1.8, 8.5, u), far: kpc / (BOX * 1e3 * q.a), farGalaxy: kpc * Math.exp(-9.2 * (deep * deep * (3 - 2 * deep))),
     slide: smooth(99, 107, s), near: 2 + 30 * Math.exp(-(s - 107) * .55) - 1.35 * smooth(115.5, 121, s), stars: smooth(101, 105, s) * (1 - smooth(114, 117, s)), sky: smooth(107, 114, s), lead: dive, solar: smooth(116.5, 121, s), system: u > 95 ? dived(moment_ - SUN, whole) : null };
@@ -217,6 +238,6 @@ const whole_ = moment, pictured = (s, whole = true) => nearing(dived(bare(s + SU
 function film(s, whole) { const m = whole_(bare(s), whole); m.s = s; if (m.system) m.system = pictured(s - SUNF, whole); return m; }
 const put = t => full(shown(SUN + t)) - SUNF;      // seconds after the Sun, on the clock of the film
 // quake: 0..1, how much the camera shakes as the asteroid comes past it, t: seconds before the blow, below 0.
-const api = { quake: t => Math.min(1, quake(t) / .0186), later: t => put(later(t)), told: s => { const b = bare(SUNF + s); return told((b <= DIVE ? b : plain(b)) - SUN); }, WHOLE: WORLDS.map(w => put(w[5])), HIT: put(HIT), STRIKE: put(STRIKE), GATHERED: put(GATHERED), MARS: put(MARS), CLODS: CLODS.map(q => ({ ...q, meets: put(q.meets) })), SWING: put(SWING), space, at: s => at(plain(bare(s))), second: y => full(shown(second(y))), moment: film, system: pictured, NOW, END: full(END + NET), LOGO: full(LOGO + NET), LEAVE: full(LEAVE + NET), SUN: SUNF, BIRTH, PRE, HOME: full(HOME), BOX, FLASH, SIZE, DIVE: full(DIVE), LONG, CLOUD, ground: s => ground(bare(s)), GALAXIES, GLONG: GAPS.galaxies[2], STARS, SLONG: GAPS.stars[2], RING, RLONG, RVEIL, ROUT, below, among, veiled, put, full, bare };
+const api = { quake: t => Math.min(1, quake(t) / .0186), later: t => put(later(t)), told: s => { const b = bare(SUNF + s); return told((b <= DIVE ? b : plain(b)) - SUN); }, WHOLE: WORLDS.map(w => put(w[5])), HIT: put(HIT), STRIKE: put(STRIKE), GATHERED: put(GATHERED), MARS: put(MARS), CLODS: CLODS.map(q => ({ ...q, meets: put(q.meets) })), SWING: put(SWING), space, at: s => at(plain(bare(s))), second: y => full(shown(second(y))), moment: film, system: pictured, NOW, SEEN, SCALE, END: full(END + NET), LOGO: full(LOGO + NET), LEAVE: full(LEAVE + NET), SUN: SUNF, BIRTH, PRE, HOME: full(HOME), BOX, FLASH, SIZE, DIVE: full(DIVE), LONG, CLOUD, ground: s => ground(bare(s)), GALAXIES, GLONG: GAPS.galaxies[2], STARS, SLONG: GAPS.stars[2], RING, RLONG, RVEIL, ROUT, below, among, veiled, put, full, bare };
 if (typeof module !== 'undefined') module.exports = api; else window.GenesisCosmos = api;
 })();
