@@ -27,6 +27,7 @@ inline constexpr std::array<Said,3> kProofSaid{{{"летало","has flown"},{"�
 /// How a push comes about.
 enum class Push : std::uint8_t { Nozzle, Field, Cross, Coil, Bounce, Glow, Flash, Shards, Wind, Wire, Scoop }; inline constexpr int kPushes=11;
 struct Way { Said name; Proof proof; int fine, heat, reckon, sky; };
+// GIVEN(pushes): eleven ways of pushing; to come out of what a field, a gas and a mass can do.
 inline constexpr std::array<Way,kPushes> kPush{{
     {{"горячий газ рвётся в узкое горло","hot gas rushes out of a narrow throat"},Proof::Flown,6,5,4,5},
     {{"поле разгоняет заряженное","a field speeds up what is charged"},Proof::Flown,8,4,7,7},
@@ -43,6 +44,7 @@ inline constexpr std::array<Way,kPushes> kPush{{
 /// Where the force comes from. joule: in a kilogram that takes part; heat: it comes as heat.
 enum class Store : std::uint8_t { Bond, Star, Beam, Split, Fuse, Pair }; inline constexpr int kStores=6;
 struct Hoard { Said name; double joule; Proof proof; int heat, fine, reckon; };
+// GIVEN(stores): six stores of force, and below six fuels and eight things to throw; to come out of the stuffs of the planet.
 inline constexpr std::array<Hoard,kStores> kStore{{
     {{"соединение веществ","a union of stuffs"},0,Proof::Flown,3,3,0},{{"свет звезды","light of the star"},0,Proof::Flown,3,5,3},{{"луч из дома","a beam from home"},0,Proof::Tried,6,9,9},
     {{"распад ядер","splitting of nuclei"},8.2e13,Proof::Tried,8,8,8},{{"слияние ядер","fusion of nuclei"},3.4e14,Proof::Physics,11,11,11},{{"встреча вещества с антивеществом","matter meeting antimatter"},8.98755e16,Proof::Physics,12,12,12}}};

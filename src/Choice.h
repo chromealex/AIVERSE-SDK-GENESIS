@@ -34,7 +34,7 @@ using nation::Said; using weigh::Skill; using weigh::kSkills; using weigh::Stuff
 enum class Form : std::uint8_t { Beasts, Wheel, Tide, Sails, Bore, Engine, Mirror, Leaf, Sheet, Ring }; inline constexpr int kForms=10;
 enum class Place : std::uint8_t { Ground, Sea, Orbit, Star }; inline constexpr int kPlaces=4;
 enum class Care : std::uint8_t { Wild, Tended, Bred, Watered, Lamps }; inline constexpr int kCares=5;                   // food
-enum class Rise : std::uint8_t { Rocket, Thread, River, Beam }; inline constexpr int kRises=4;                          // ways off the planet
+enum class Rise : std::uint8_t { Rocket, Thread, River, Beam, Bladder, Slope }; inline constexpr int kRises=6;                          // ways off the planet
 enum class Room : std::uint8_t { Wheels, OtherStars }; inline constexpr int kRooms=2;                                   // where to live when the planet is full
 enum class Kind : std::uint8_t { Power, Food, Rise, Room, Tools };                                                      // Tools: finer work for what force there is; form: the level
 struct Folk { double kg=65, lives=70, grown=16, foodW=110, patience=23, saves=.35, births=.02, calms=.7, enough=1e5, curious=.001; };          // patience: years in which a thing must give back its work; saves: share of spare work put into new things; births: growth a year in plenty; calms: how much of it ease takes away; enough: W a head past which nothing more is wanted; curious: share of all their force they would give to see what lies beyond
@@ -50,7 +50,8 @@ using Sources=std::function<std::vector<Source>(const weigh::Purse&)>;
 struct Haul { double kgYear=0, work=0; };
 struct Beyond { double up=0, away=0, buildKg=0, waste=25; };      // up: the year they left the planet; waste: force of their way up over that of the orbit
 using Quarry=std::function<Haul(const weigh::Purse&, const Beyond&)>;
-struct Home { nation::Ground ground; Folk folk; starswarm::Sun sun; double au=1, land=.5; std::vector<Rock> bodies; double starsLy=5; double ironWork=-1, lightWork=-1; Sources sources{}; double pace=.019; Quarry quarry{}; };       // land: share of the planet that is dry; starsLy: to the next star; ironWork, lightWork: years of bare hands for a kilogram out of its own ground, 0: no ore of it, -1: not told, then as Weigh.h has it (ores() fills them); sources: asked every five years with what they have and know; when given, its answers stand on land and at sea instead of all of Form x Stuff; pace: how fast practice teaches, set once on Earth so that it is off its planet about when it really was: .019 with our own list, .015 with phenomena::sources, whose first machines are cheaper; quarry: asked every five years once they are off the planet; without it all they build out there comes from home and from bodies
+// GIVEN(pace): how fast practice teaches: set on the Earth by the year of the first way up; the one number that has to stay until learning itself is worked out.
+struct Home { nation::Ground ground; Folk folk; starswarm::Sun sun; double au=1, land=.5; std::vector<Rock> bodies; double starsLy=5; double ironWork=-1, lightWork=-1; Sources sources{}; double pace=.013; Quarry quarry{}; };       // land: share of the planet that is dry; starsLy: to the next star; ironWork, lightWork: years of bare hands for a kilogram out of its own ground, 0: no ore of it, -1: not told, then as Weigh.h has it (ores() fills them); sources: asked every five years with what they have and know; when given, its answers stand on land and at sea instead of all of Form x Stuff; pace: how fast practice teaches, set once on Earth so that it is off its planet about when it really was: .013 with our own list, .0119 with phenomena::sources, whose first machines are cheaper; quarry: asked every five years once they are off the planet; without it all they build out there comes from home and from bodies
 
 /// What metals lie in the ground of the planet and what they cost there (Metals.h). Light metal is the cheapest of aluminium, magnesium and titanium that lies.
 inline void ores(Home& h, std::uint64_t seed) {
@@ -69,7 +70,7 @@ struct Weighed { int key=0; No no=No::None; double pays=0; };
 struct Choice { double year=0; Thing what; bool learnt=false; int looked=0, could=0; std::vector<Weighed> others; double people=0, watts=0, more=0; };     // learnt: a goal is set, not a thing built; others: the best that lost; more: how much of the force it gives in the end, W
 struct Year { double year=0, people=0, away=0, homeW=0, awayW=0, cover=0, spare=0, fed=0, hand=1; std::array<float,kSkills> skill{}; std::array<float,kStuffs> kg{}; int force=-1; std::array<float,3> dread{}; float urge=0; };     // away: those who live off the planet; spare: years of work left when all have eaten; hand: what one at home does against bare hands; kg: work for a kilogram, 0: they cannot have it; force: key of what gives the most; dread: what they reckon to lose in a year, as a share of all they make, while they live on one world, round one star, in one galaxy; urge: share of all their force that goes to ships to other stars for that and out of curiosity
 enum class Held : std::uint8_t { Growing, Few, Dark, Bound, Content, Light, Machines, Matter };
-inline constexpr std::array<Said,8> kHeldSaid{{{"ещё растут","still growing"},{"их слишком мало, чтобы учиться дальше","too few of them to learn more"},{"ни одна сила не окупается: бедная планета или мало терпения","no force pays its way: a poor planet or little patience"},{"с планеты не уйти","no way off the planet"},{"им хватает того, что есть","they have enough"},{"дальше померкнет их собственная планета","more would darken their own planet"},{"рой растёт так быстро, как машины делают машины","the swarm grows as fast as machines make machines"},{"собирать не из чего","nothing to make them of"}}};
+inline constexpr std::array<Said,8> kHeldSaid{{{"ещё растут","still growing"},{"их слишком мало, чтобы учиться дальше","too few of them to learn more"},{"ни одна сила не окупается: бедная планета или мало терпения","no force pays its way: a poor planet or little patience"},{"с планеты не уйти","no way off the planet"},{"им хватает того, что есть","they have enough"},{"весь свет звезды уже собран","all the light of the star is gathered"},{"рой растёт так быстро, как машины делают машины","the swarm grows as fast as machines make machines"},{"собирать не из чего","nothing to make them of"}}};
 struct Story { std::vector<Choice> choices; std::vector<Year> years; Held ends=Held::Growing; std::array<long,kNos> refused{}; long weighed=0; double sheetAu=0; Stuff sheetOf=Stuff::Iron; starswarm::Make make=starswarm::Make::Mirror; std::map<int,std::array<std::string,2>> names; double knew=1e9; };      // names: of what came from Home::sources, ru and en; knew: the year they understood that one world can be lost; 1e9: never
 
 namespace detail {
@@ -78,14 +79,18 @@ inline double pow(double x, double y) { return x>0 ? exp(y*dmath::log(x)) : 0; }
 constexpr double kYearS=31557600, kG=9.80665;
 
 struct Shape { Said name; int heat, fine, living, reckon; double kgW, lasts; };         // what it asks to know; kgW: kilograms a watt of the bulk around, at home
+// GIVEN(collectors): ready forms to gather force in the void, and a list of machines for homes without Home::sources; to come out of phenomena (docs/given.md).
 inline constexpr Shape kShape[kForms]{
     {{"живая тяга","living draught"},0,0,2,0,0,12},{{"колёса на реках","wheels on rivers"},0,2,0,0,2,40},{{"колёса на приливе","wheels on the tide"},0,3,0,0,8,30},{{"ветряки","wind sails"},0,2,0,0,1,20},
     {{"скважины к жару недр","bores to the heat below"},6,7,0,4,1.5,30},{{"огненные машины","fire engines"},5,5,0,2,.3,25},{{"зеркала с двигателем","mirrors with an engine"},4,5,0,3,.4,30},{{"листья, дающие ток","leaves that give current"},0,7,9,6,.05,15},{{"полотна, где свет становится током","sheets that turn light into current"},7,9,0,7,.05,30},{{"звезда в магнитном кольце","a star in a ring of magnets"},10,10,0,9,.02,40}};
 inline constexpr Said kPlace[kPlaces]{{"на суше","on land"},{"в море","at sea"},{"на орбите планеты","in orbit of the planet"},{"на своих орбитах у звезды","on orbits of their own round the star"}};
 struct Tend { Said name; int living, fine; double yield, cost; };            // yield: W of food on a square metre of good ground; cost: work for one fed
+// GIVEN(food): five ways to have food; to come out of what plants and animals need.
 inline constexpr Tend kTend[kCares]{{{"собирать дикое","gather what grows wild"},0,0,.00001,0},{{"сажать и ухаживать","plant and tend"},1,0,.0008,.5},{{"выводить сорта","breed the best kinds"},4,1,.03,1.2},{{"вести воду на поля","lead water to the fields"},2,3,.003,1.5},{{"растить под лампами ярусами","grow in tiers under lamps"},6,6,0,3}};
 struct Lift { Said name; int heat, fine, spin, reckon, sky; double work, waste; };      // work: the whole way; waste: energy spent over that of the orbit
-inline constexpr Lift kLift[kRises]{{{"ракеты","rockets"},7,9,0,8,8,3e6,25},{{"нить до орбиты","a thread to orbit"},0,9,8,8,8,2e7,2},{{"река железа","a river of iron"},8,9,0,8,8,3e7,2.5},{{"пузырь и луч","a bladder and a beam"},0,9,6,8,8,8e6,6}};
+// GIVEN(ways-up): six ways off the planet and the work of each; to come out of engines and loads.
+inline constexpr Lift kLift[kRises]{{{"ракеты","rockets"},7,9,0,8,8,3e6,25},{{"нить до орбиты","a thread to orbit"},0,9,8,8,8,2e7,4},{{"река железа","a river of iron"},8,9,0,8,8,3e7,4},{{"пузырь и луч","a bladder and a beam"},6,10,6,9,8,8e6,30},{{"ракеты с пузыря","rockets from a bladder"},7,9,5,8,8,3.6e6,21},{{"разгон по склону и ракеты","a run up a slope and rockets"},8,9,0,8,8,3e6,18}};      // the beam: a third of its force is light, two fifths of that heat the gas, a fifth is lost on the way
+// GIVEN(rooms): two kinds of homes beyond the planet; to come out of what a body needs in the void.
 inline constexpr Said kRoom[kRooms]{{"дома, что вращаются в пустоте","turning homes in the void"},{"корабли к другим звёздам","ships to other stars"}};
 
 /// Work of one for a year, against bare hands, when so many watts serve everyone.
@@ -160,7 +165,8 @@ inline Thing power(const Now& n, Form f, Stuff s, Place p) {
 inline Thing feed(const Now& n, Care c, Place p) {
     Thing t; t.kind=Kind::Food; t.form=std::uint8_t(c); t.stuff=Stuff::Living; t.place=p; const auto& g=n.home.ground; const auto& q=kTend[int(c)]; ask(n,t,Skill::Living,q.living+(p==Place::Sea ? 2 : 0)); ask(n,t,Skill::Fine,q.fine);
     if (p>=Place::Orbit || (p==Place::Sea && (c==Care::Watered || c==Care::Lamps))) { deny(t,No::Senseless); return t; }
-    const double wet=c==Care::Watered ? std::max(g.grow,.6) : g.grow, ground=p==Place::Sea ? g.sea*n.area*.05*.4 : n.landM2*.35*wet; if (g.grow<.02) deny(t,No::Absent); if (c==Care::Watered && (g.rainMm>650 || g.sea<.05)) deny(t,No::Senseless);
+    const double wet=c==Care::Watered ? std::max(g.grow,.6) : g.grow, shore=c==Care::Wild ? g.sea*n.area*.05*.02 : 0, ground=p==Place::Sea ? g.sea*n.area*.05*.4 : n.landM2*.35*wet+shore; if (g.grow<.02 && p!=Place::Sea && shore<=0) deny(t,No::Absent);      // what the sea leaves in reach of those who stand on its shore feeds them where nothing grows on land
+    if (p==Place::Sea && g.sea<.02) deny(t,No::Absent); if (c==Care::Watered && (g.rainMm>650 || g.sea<.05)) deny(t,No::Senseless);
     t.most=ground*q.yield/n.home.folk.foodW; t.cost=q.cost*(p==Place::Sea ? 1.6 : 1); t.lasts=40;
     if (c==Care::Lamps) { const double each=n.home.folk.foodW/.03; t.most=sheds(n)/(each*1.5); if (n.perHead()<1500) deny(t,No::Source); }
     return t;
@@ -170,7 +176,11 @@ inline Thing rise(const Now& n, Rise r, Stuff s) {
     Thing t; t.kind=Kind::Rise; t.form=std::uint8_t(r); t.stuff=s; t.place=Place::Orbit; const auto& g=n.home.ground; const auto& m=kMatter[int(s)]; const auto& q=kLift[int(r)]; const double vo=std::sqrt(g.gravityG*kG*g.radius);
     made(n,t); ask(n,t,Skill::Heat,q.heat); ask(n,t,Skill::Fine,q.fine); ask(n,t,Skill::Spin,q.spin); ask(n,t,Skill::Reckon,q.reckon); ask(n,t,Skill::Sky,q.sky); double work=q.work;
     if (s==Stuff::Earth || s==Stuff::Glass) deny(t,No::Weak);
-    if (r==Rise::Rocket) { if (m.strong<1e8) deny(t,No::Weak); if (m.hotK<600) deny(t,No::Melts); const double ratio=exp((vo*1.18+900)/3900); if (ratio>25) deny(t,No::Weak); work*=ratio/8*std::sqrt(m.dense/2700); if (!g.lights) work*=1.2; if (g.oxygenPermille>300 && s!=Stuff::Carbon) work*=2.5; }
+    // Hot gas: 3900 m/s on the way. What air and weight take of it: more under a heavy column of air, little from a bladder that hangs above it; a slope with magnets gives the first 1600.
+    if (r==Rise::Rocket || r==Rise::Bladder || r==Rise::Slope) {
+        if (m.strong<1e8) deny(t,No::Weak); if (m.hotK<600) deny(t,No::Melts); const double column=g.airPa/(g.gravityG*kG)/1.033e4, lost=r==Rise::Bladder ? 450 : r==Rise::Slope ? 700+200*column-1600 : 700+200*column, ratio=exp((vo*1.18+lost)/3900); if (ratio>25) deny(t,No::Weak);
+        if (r==Rise::Bladder) { if (g.air<.3) deny(t,No::Air); work*=std::sqrt(1.2/std::max(g.air,.1)); } if (r==Rise::Slope && ((s!=Stuff::Iron && s!=Stuff::Light) || column>2)) deny(t,s==Stuff::Iron || s==Stuff::Light ? No::Air : No::Dull);
+        work*=ratio/8*std::sqrt(m.dense/2700); if (r==Rise::Slope) work+=2.5e6; if (!g.lights) work*=1.2; if (g.oxygenPermille>300 && s!=Stuff::Carbon) work*=2.5; }
     if (r==Rise::Thread) { const double turn=2*starswarm::kPi/(g.dayHours*3600), mu=g.gravityG*kG*g.radius*g.radius, far=dmath::exp(dmath::log(mu/(turn*turn))/3), hang=mu*(1/g.radius-1/far)-.5*turn*turn*(far*far-g.radius*g.radius); const double best=m.strong*pow(1.35,std::max(n.skill[std::size_t(Skill::Spin)]-6,0.)), taper=hang/(best/1.5/m.dense); if (taper>12) deny(t,No::Weak); work*=1+exp(taper)/400; }
     if (r==Rise::River) { if (s!=Stuff::Iron) deny(t,No::Dull); if (vo*2>2.2e4) deny(t,No::Weak); work*=vo/6000; }
     if (r==Rise::Beam) { if (s!=Stuff::Living && s!=Stuff::Thread) deny(t,No::Dull); const double lifts=g.air; if (lifts<.3) deny(t,No::Air); const double ratio=exp(vo/4500); if (ratio>12) deny(t,No::Weak); work*=ratio/3*std::sqrt(1.2/std::max(lifts,.1)); }
@@ -200,11 +210,13 @@ inline std::string told(const Story& s, int key, bool ru) { const auto at=s.name
 ///   curious           a bigger head for its body, and more company to tell of what was found.
 ///   saves             more where a dry or cold season has to be lived through; enough: a bigger body wants more force about it.
 /// How strongly each of them works is an estimate (docs/choice.md).
+// GIVEN(temper): the powers in folkOf(), patience as a third of a life and the share that is saved are estimates; to come out of how bodies raise children and store food.
+inline constexpr double kBand=40;      // those who help each other, on the scale of Sapience.h: what comes to think on the Earth itself has 36 to 44
 inline Folk folkOf(const kindred::Traits& t, double rainMm) {
     using detail::pow; Folk f; f.kg=t.massKg; f.lives=t.lifeYears; f.grown=t.grownYears; f.foodW=110*t.foodKgDay/1.7; f.patience=t.lifeYears/3; f.births=.32/t.grownYears;
-    const double burden=.3*t.massKg/std::max(t.loadKg,1.), care=pow(25./std::max(t.band,4),.5)*pow(burden/.9,.3); f.calms=std::clamp(care,.3,1.1);
+    const double burden=.3*t.massKg/std::max(t.loadKg,1.), care=pow(kBand/std::max(t.band,4),.5)*pow(burden/.9,.3); f.calms=std::clamp(care,.3,1.1);
     f.saves=.35+.1*std::max(nation::Ground::ramp(700,150,rainMm),nation::Ground::ramp(14,-4,t.warmC)); f.enough=1e5*pow(t.massKg/65,.75);
-    f.curious=std::clamp(.001*pow(t.headM/(.23*pow(t.heightM/1.7,.45)),3)*pow(std::max(t.band,4)/25.,.5),.0001,.03); return f;
+    f.curious=std::clamp(.001*pow(t.headM/(.23*pow(t.heightM/1.7,.45)),3)*pow(std::max(t.band,4)/kBand,.5),.0001,.03); return f;
 }
 /// The year they first leave their planet; 1e9: never.
 inline double upYear(const Story& s) { for (const auto& c:s.choices) if (!c.learnt && c.what.kind==Kind::Rise) return c.year; return 1e9; }
@@ -221,11 +233,12 @@ inline Story live(const Home& home, double from=-10000, double to=9000, const Se
     constexpr double dt=5; const double first=2500; const auto lore=[&](double l) { return first*(pow(4,l)-1)/3; }; const auto levelOf=[&](double work) { return dmath::log(1+3*work/first)/dmath::log(4.); };
     std::vector<int> seen; const auto fresh=[&](int k) { if (std::find(seen.begin(),seen.end(),k)!=seen.end()) return false; seen.push_back(k); return true; }; Thing goal; bool aims=false; bool starred=false; Thing star; std::vector<Thing> all; int stuck=0;
     // One world can be lost to a rock from the sky or to its own fires below, a star to its age or to another that bursts near by, a galaxy to hardly anything. Shares of a year.
+    // GIVEN(dread): how often a world, a star, a galaxy is lost: rough counts, not worked out for the system they live in.
     const double risk[3]{1e-6*(.3+g.heat),2e-9+1/std::max(1e10*pow(home.sun.gm/1.32712440018e20,-2.5)-g.ageGyr*1e9,1e6),1e-11}; double wrote=1e9, saved=0; if (seed.people>0) { for (std::size_t i=0;i<std::size_t(kSkills);++i) n.learnt[i]=lore(seed.skill[i]); if (seed.remembers>0) wrote=from-seed.remembers; Thing w=power(n,Form::Sheet,Stuff::Thread,Place::Ground); w.no=No::None; n.power.push_back({w,seed.people*seed.watts}); }
     { Thing w=feed(n,Care::Wild,Place::Ground); n.food.push_back({w,w.most}); n.people=seed.people>0 ? seed.people : w.most*.5; if (seed.people>0) n.food.back().second=std::max(w.most,seed.people*1.5); }
     for (double year=from;year<to;year+=dt) {
         // What there is. The finer a craft, the more heads it takes to keep all its trades.
-        const double met=n.people*std::clamp(std::max(.0005+n.perHead()/1500,seed.people/std::max(n.people,1.)),0.,1.), trades=dmath::log(std::max(met/100,1.))/dmath::log(4.);      // met: those whose work reaches one another; a colony begins as one town
+        const double met=std::max(std::min(n.people,800.),n.people*std::clamp(std::max(.0005+n.perHead()/1500,seed.people/std::max(n.people,1.)),0.,1.)), trades=dmath::log(std::max(met/100,1.))/dmath::log(4.);      // met: those whose work reaches one another: at least the bands that marry each other, some eight hundred, however few live on the planet; a colony begins as one town
         for (int i=0;i<kSkills;++i) n.skill[std::size_t(i)]=std::min({levelOf(n.learnt[std::size_t(i)]),trades,14.});
         double fed=0; for (auto& f:n.food) { if (f.first.form) f.second*=1-dt/200; fed+=f.second; } const double can_=uses(n); double homeW=0, orbitW=0; for (auto& p:n.power) { p.second*=1-dt/std::max(p.first.lasts*3,dt); (p.first.place==Place::Orbit ? orbitW : homeW)+=p.second; } n.homeW=homeW; n.orbitW=orbitW;       // a third of what wears out is not mended out of the daily work
         const double atHome=std::max(n.people-n.away,1.), awayW=orbitW+n.swarm.powerW, x=homeW/atHome, y=awayW/std::max(n.away,1.), h=hand(x,can_), spare=atHome*std::max(h-.9,0.)+(n.away>1 ? n.away*std::max(hand(y,folk.enough)-.9,0.) : 0); double purse=folk.saves*spare*dt; const double full=purse, idle=atHome*std::max(1-.9/std::max(h,.9),0.)+(n.away>1 ? n.away*std::max(1-.9/std::max(hand(y,folk.enough),.9),0.) : 0), minds=folk.saves*idle*dt;      // engines dig and carry, but only people think: learning is counted in years of free people
@@ -255,6 +268,7 @@ inline Story live(const Home& home, double from=-10000, double to=9000, const Se
         }
         // What they have dug up of old deaths, craters and the ages of stars tells them that all can be lost at once. They look as far ahead as they remember back, to their first
         // reckoning, and would give a year what they stand to lose in it. Patience is in it twice over: it is what makes a far loss count.
+        // GIVEN(insight): the levels of reckoning and of the living at which they understand that one world can be lost.
         if (wrote>1e8 && n.level(Skill::Reckon)>=1) wrote=year; double dread[3]{}; if (n.level(Skill::Reckon)>=9 && n.level(Skill::Living)>=4) { if (o.knew>1e8) o.knew=year; for (int i=0;i<3;++i) dread[i]=std::min(risk[i]*(year-wrote)*folk.patience/23,.1); }
         const double urge=o.knew<1e8 ? std::min(folk.curious+dread[1]+dread[2],.1) : 0;
         // What room and force beyond the planet are worth: a third more than all they have, and homes for those who will not fit.
@@ -276,6 +290,8 @@ inline Story live(const Home& home, double from=-10000, double to=9000, const Se
         if (aims) { bool done=true; for (int i=0;i<kSkills;++i) done=done && n.learnt[std::size_t(i)]>=lore(goal.asks[std::size_t(i)])*(1-1e-9); if (done) aims=false; }
         if (!aims && wish.toll>0) { goal=wish; aims=true; if (fresh(goal.key()|1<<14)) note(goal,true); }
         if (aims) { double give=minds*.4; purse*=.6; { const double count=n.skill[std::size_t(Skill::Reckon)], keeps=.03*pow(.0005,1-std::min(count/9,1.)); n.learnt[std::size_t(Skill::Reckon)]+=give*.15*keeps; give*=.85*keeps; } for (int i=0;i<kSkills && give>0;++i) if (const double lacks=lore(goal.asks[std::size_t(i)])-n.learnt[std::size_t(i)];lacks>0) { const double q=std::min(lacks,give); n.learnt[std::size_t(i)]+=q; give-=q; } stuck=0; } else ++stuck;
+        // GIVEN(planting): six billion years of life until seed is planted without aim: set on the Earth.
+        if (n.level(Skill::Living)<1) n.learnt[std::size_t(Skill::Living)]+=lore(1)*atHome*dt/6e9;      // seed dropped by the fire comes up: whoever gathers for long enough learns to plant, with no aim at it. Six billion years of life: two thousand years for the three million of the Earth
         { const auto practise=[&](Skill s, double part, double upTo) { if (n.skill[std::size_t(s)]<upTo) n.learnt[std::size_t(s)]+=minds*part*home.pace; }; practise(Skill::Fine,.0004,4); practise(Skill::Living,.0004,4); for (const auto& p:n.power) if (p.second>.05*homeW) { const auto& m=kMatter[int(p.first.stuff)]; practise(m.skill,.002,m.level+(p.first.place>=Place::Orbit ? 6 : 3)); practise(Skill::Fine,.001,6); } if (n.rise>=0) { practise(Skill::Sky,.03,14); practise(Skill::Reckon,.03,14); } }
         // A new craft is learnt by those who grow up with it: a level in some twenty years at the quickest.
         for (int i=0;i<kSkills;++i) { auto& l=n.learnt[std::size_t(i)]; l=std::min(l,lore(std::max(n.skill[std::size_t(i)],levelOf(before[std::size_t(i)]))+dt/(folk.grown*(1.2+5*(1-nation::Ground::ramp(0,7,n.skill[std::size_t(Skill::Reckon)])))))); }
@@ -308,13 +324,15 @@ inline Story live(const Home& home, double from=-10000, double to=9000, const Se
                 const double price=starred ? each*star.cost/(star.lasts*kYearS)+kgHome*(1e-3*hands+1e-9)*2 : 1e30, own=folk.saves*std::max(hand(y,folk.enough)-.9,0.), seats=price<own*hopes ? std::min(left,std::max(purse,0.)/price) : 0, W=seats*each/(kYearS*dt); want+=W; purse-=seats*price;
                 if (seats>0 && awayW*.3*kYearS*dt>each*1e4 && fresh((int(Kind::Room)<<9)|32)) { Thing t; t.kind=Kind::Room; t.form=1; t.stuff=star.stuff; t.place=Place::Star; t.cost=price; t.gives=own; t.pays=own/price; note(t,false); } }
         }
-        if (starred) { const auto q=sheet(n,Form(star.form),star.stuff); std::vector<starswarm::Body> b; for (const auto& r:home.bodies) if (!r.giant) b.push_back({r.radiusM,6.6743e-11*r.kg/(r.radiusM*r.radiusM),r.icy,std::max(r.liftJkg-6.6743e-11*r.kg/r.radiusM,0.)}); starswarm::Give give; give.years=dt; give.gaveW=.02*homeW+.2*orbitW; give.gaveKg=full*.1/dt/std::max(.02*n.hands(),1e-6); give.gaveKg=std::min(give.gaveKg,1e8+n.haul.kgYear); n.built+=std::max(give.gaveKg,1e8); give.wantW=want*1.3+outNeed; give.mostCover=starswarm::coverFor(q,.7); starswarm::grow(n.swarm,home.sun,q,b,give); }
+        // Their own planet is kept in seven tenths of its light, until the swarm has fifty times all the light that falls on it: from then on mirrors that send it back cost less than stopping.
+        const bool lamps=n.swarm.powerW>50*n.sunW*n.area;
+        if (starred) { const auto q=sheet(n,Form(star.form),star.stuff); std::vector<starswarm::Body> b; for (const auto& r:home.bodies) if (!r.giant) b.push_back({r.radiusM,6.6743e-11*r.kg/(r.radiusM*r.radiusM),r.icy,std::max(r.liftJkg-6.6743e-11*r.kg/r.radiusM,0.)}); starswarm::Give give; give.years=dt; give.gaveW=.02*homeW+.2*orbitW; give.gaveKg=full*.1/dt/std::max(.02*n.hands(),1e-6); give.gaveKg=std::min(give.gaveKg,1e8+n.haul.kgYear); n.built+=std::max(give.gaveKg,1e8); give.wantW=want*1.3+outNeed; give.mostCover=lamps ? 1 : starswarm::coverFor(q,.7); starswarm::grow(n.swarm,home.sun,q,b,give); }
         // People: as many as are fed; ease calms them.
         { const double r=grows*(1-atHome/std::max(fed+grewFood,1.)); n.people+=atHome*(exp(std::clamp(r,-.05,.05)*dt)-1); }
         Year q; for (int i=0;i<3;++i) q.dread[std::size_t(i)]=float(dread[i]); q.urge=float(urge); q.fed=fed; q.year=year; q.people=n.people; q.away=n.away; q.homeW=homeW; q.awayW=awayW; q.cover=n.swarm.cover; q.spare=spare; q.hand=h; for (int i=0;i<kStuffs;++i) { Thing t; t.stuff=Stuff(i); made(n,t); if (t.no==No::None) q.kg[std::size_t(i)]=float(n.kgWork(t.stuff)); } for (int i=0;i<kSkills;++i) q.skill[std::size_t(i)]=float(n.skill[std::size_t(i)]); double top=n.swarm.powerW; if (starred) q.force=star.key(); for (const auto& p:n.power) if (p.second>top) { top=p.second; q.force=p.first.key(); } o.years.push_back(q);
     }
     for (auto& c:o.choices) { for (const auto& p:n.power) if (p.first.key()==c.what.key()) c.more=p.second; if (starred && c.what.key()==star.key()) c.more=n.swarm.powerW; }
-    const auto& e=o.years.back(); using S=starswarm::Held; o.ends=!starred ? n.rise<0 ? stuck>20 ? e.homeW<1e10 ? Held::Dark : Held::Bound : e.spare<1e5 ? Held::Few : Held::Growing : Held::Growing : n.swarm.cover>=starswarm::coverFor(sheet(n,Form(star.form),star.stuff),.7)*.97 ? Held::Light : n.swarm.held==S::Done ? Held::Content : home.bodies.empty() || n.swarm.held==S::Matter ? Held::Matter : Held::Machines; return o;
+    const auto& e=o.years.back(); using S=starswarm::Held; o.ends=!starred ? n.rise<0 ? stuck>20 ? e.homeW<1e10 ? Held::Dark : Held::Bound : e.spare<1e5 ? Held::Few : Held::Growing : Held::Growing : n.swarm.cover>=.95 ? Held::Light : n.swarm.held==S::Done ? Held::Content : home.bodies.empty() || n.swarm.held==S::Matter ? Held::Matter : Held::Machines; return o;
 }
 
 /// What one of them had to spend in a year of the story, for the things they weigh with Weigh.h: houses, streets, tools.

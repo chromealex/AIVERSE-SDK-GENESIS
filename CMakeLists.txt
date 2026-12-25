@@ -1139,6 +1139,10 @@ add_test(NAME world_wrecks COMMAND world_wrecks "${CMAKE_SOURCE_DIR}/examples/pl
 # A people that decides for itself what pays: three peoples and the Earth, and what keeps them from a sphere (src/Choice.h, docs/choice.md).
 add_executable(choice tests/Choice.cpp)
 add_test(NAME choice COMMAND choice)
+# The same model on planets drawn at random: it holds, and not all come to one end (docs/choice.md).
+add_executable(choice_worlds tests/ChoiceWorlds.cpp)
+target_link_libraries(choice_worlds PRIVATE Threads::Threads)
+add_test(NAME choice_worlds COMMAND choice_worlds)
 # Technology out of phenomena: what leads the force of a people, and why it is not always electricity (src/Phenomena.h, docs/phenomena.md).
 add_executable(phenomena tests/Phenomena.cpp)
 add_test(NAME phenomena COMMAND phenomena)
@@ -1148,6 +1152,12 @@ add_test(NAME skymetal COMMAND skymetal)
 # Engines out of phenomena, not only chemical ones; energy and momentum are kept (src/Thrust.h, docs/engines.md).
 add_executable(thrust tests/Thrust.cpp)
 add_test(NAME thrust COMMAND thrust)
+add_executable(goods tests/Goods.cpp)
+add_test(NAME goods COMMAND goods)
+add_executable(carriage tests/Carriage.cpp)
+add_test(NAME carriage COMMAND carriage)
+add_executable(devise tests/Devise.cpp)
+add_test(NAME devise COMMAND devise)
 # Rings and false suns of diamond dust against rays traced through crystals of ice (docs/globe.md, Ice).
 add_executable(world_crystals tests/WorldCrystals.cpp)
 target_include_directories(world_crystals PRIVATE "${CMAKE_SOURCE_DIR}")
