@@ -16,6 +16,7 @@
 #include <string>
 #include <vector>
 #include "CreatureEye.h"
+#include <functional>
 #include "CreatureNoise.h"
 
 namespace aiverse::genesis::creature {
@@ -54,6 +55,9 @@ enum class Cover { fur, feathers, scales, skin, chitin, plates };
 enum class Marks { plain, stripes, spots, rings, net, saddle };
 enum class Horn { none, spikes, curved, branched, nose, fan, brow, blade, veil, flags, spiral };      // brow: two over the eyes and one on the nose; blade: one flat crest back from the head; veil: skin between two thin horns; flags: a row of leaves that stand up; spiral: rolled up at the sides of the head
 
+/// The head and the hands of one like us (Hominid.h). Shares of what is usual among us, 1, unless told otherwise.
+struct Face { double muzzle=0, brow=.4, nose=1, nostril=1, jaw=1, cheek=1, lips=1, broad=1, crown=0, ridge=0, point=0, hand=1, foot=1, marks=0; int fingers=5, hair=0; double thick=.03, length=1.6, beard=0; V dye{.05,.03,.02}, lip{.35,.12,.10}, blood{.55,.20,.15}; };      // muzzle, thick, length, beard: shares of the head; point: 0 a round ear, 1 a pointed one; dye: of the hair
+
 /// What a body is made from. Lengths in metres.
 struct Genome {
     std::uint64_t seed=1;
@@ -80,6 +84,7 @@ struct Genome {
     double yoke=0, broad=1, hind=.72;            // 0..1: the front pairs of legs close together and in step; how much wider a hammer is; the rear pair of wings against the front one
     double glow=0; V lit{.20,.62,.80};           // 0..1: marks that give light of their own at night (the third picture's blue), and their colour
     double gloss=.6, contrast=1;       // roughness; how sharply the marks stand out
+    Face face;                         // of guise 10 and more: trunk is its whole height, skull that of the head, wide its girth against the usual
 };
 
 struct Bone { std::string name; int parent=-1; V at; };
@@ -90,7 +95,7 @@ struct Point { V p, n; float u=0, v=0; std::uint8_t joint[4]{}; float weight[4]{
 /// faces: its triangles; none means all squares of the grid. A limb has points after its grid: copies of the points `rim` of the trunk. root: share of a limb over which it grows out of the trunk. side: the own x of an eye.
 struct Sheet { int rows=0, cols=0, what=0; std::vector<Point> points; double x=0, y=0, w=0, h=0; double long_=1, round=1; int limb=-1;
     std::vector<std::array<int,3>> faces; std::vector<int> rim; float root=0; V side{1,0,0}; };      // what: 0 skin, 1 wing or sail, 2 horn, 3 shield, 4 eye, 5 hoof, 6 lock of hair, 7 feeler or thread, 8 disc of a whirl, 9 tooth, 10 and more: Arbor.h
-struct Clip { std::string name; double seconds=1; std::vector<std::vector<Q>> turns; std::vector<V> root; };        // turns[bone][key]
+struct Clip { std::string name; double seconds=1; std::vector<std::vector<Q>> turns; std::vector<V> root; std::vector<double> size; };        // turns[bone][key]; size: of every bone for the whole clip, empty: 1 (a tool that is not in the hand has none)
 struct Body { std::vector<Bone> bones; std::vector<std::vector<Sheet>> copies; std::vector<Clip> clips; std::vector<V> eyes, nostrils; V mouth; V headAt; double eye=.03, speed=1, length=1, tall=1, wide=1, size=1; Genome genome; int canvas=1024; };        // canvas: side of its pictures, set by paint()
 
 inline constexpr int kKeys=24, kCopies=4;
@@ -134,12 +139,14 @@ inline double toCone(const Cone& c, V p, double* along=nullptr) {
 /// The whole body as one distance.
 struct Flesh {
     std::vector<Cone> cones; std::vector<double> join;       // by chain
+    std::function<double(V,double)> more;       // what is carved by hand and melts into the cones: place, distance to them
     struct Ball { V mid; double r=0; }; struct Run { std::size_t from=0, to=0; Ball all; }; std::vector<Ball> balls; std::vector<Run> runs;      // round every cone and every chain: most of them are too far to matter
     void bound() {
         balls.clear(); runs.clear(); for (const auto& c:cones) balls.push_back({(c.a+c.b)*.5,len(c.b-c.a)*.5+std::max(c.ra,c.rb)*std::max(1.,c.flat)});
         for (std::size_t i=0;i<cones.size();) { Run r; r.from=i; while (i<cones.size() && cones[i].chain==cones[r.from].chain) ++i; r.to=i; V m; for (std::size_t k=r.from;k<i;++k) m=m+balls[k].mid*(1./double(i-r.from)); r.all.mid=m; for (std::size_t k=r.from;k<i;++k) r.all.r=std::max(r.all.r,len(balls[k].mid-m)+balls[k].r); runs.push_back(r); }
     }
-    double at(V p) const {
+    double at(V p) const { const double d=cone(p); return more ? more(p,d) : d; }
+    double cone(V p) const {
         if (!runs.empty()) {
             double all=1e9; bool first=true; for (const auto& r:runs) { const double k=join[std::size_t(cones[r.from].chain)]; if (!first && len(p-r.all.mid)-r.all.r>=all+k) continue; double own=1e9;
                 for (std::size_t i=r.from;i<r.to;++i) { const V d=p-balls[i].mid; const double far=own+balls[i].r; if (own<1e8 && (far<=0 || dot(d,d)>=far*far)) continue; own=std::min(own,toCone(cones[i],p)); }
@@ -597,6 +604,8 @@ struct Maker {
 #include "Arbor.h"
 #include "Nests.h"
 #include "Folk.h"
+#include "Hominid.h"
+#include "Garb.h"
 namespace aiverse::genesis::creature {
 
 /// whole: false gives the bones, the clips and the size over the coarsest copy alone, many times faster.
@@ -604,6 +613,7 @@ namespace aiverse::genesis::creature {
 inline Body make(const Genome& g, bool whole=true, double detail=1.5) {
     if (g.plan==Plan::home && g.guise) return nests::Maker(g).make(whole);
     if (g.plan==Plan::home) return arbor::Maker(g).make(whole);
+    if (g.guise>=10) { hominid::Maker m(g); Body b=m.make(whole); hominid::dress(m,b); return b; }
     detail::Maker m(g); m.detail_=detail; Body b=m.make(whole); if (g.guise) folk::dress(m,b); return b;
 }
 
