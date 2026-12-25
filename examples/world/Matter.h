@@ -90,10 +90,18 @@ vec2 mtCourse(vec3 p,vec2 size,float loose){
   return vec2(min(e,dot(.5*(A+B),normalize(B-A+1e-6))*size.x),num);
 }
 /// What walls are laid of, before a call of matter(): metres along, across, high, of the joint; mtOff: how untrue a piece is; mtRaw: dried, not burnt. All 0: as this file has them.
-vec4 mtPiece=vec4(0.); float mtOff=0., mtRaw=0., mtFlat=0.;      // mtFlat: 1 where uv.x runs in metres along flat walls, so boards stand side by side and not round a trunk
+vec4 mtPiece=vec4(0.); float mtOff=0., mtRaw=0., mtFlat=0., mtShape=0.;      // mtFlat: 1 where uv.x runs in metres along flat walls, so boards stand side by side and not round a trunk
+/// Pieces of other outlines than a box, on the wall as it is unrolled. mtShape: 1 combs, 2 scales that hang over the row below, 3 plates as they broke, 4 lozenges, 5 wedges, each second one upside down, 6 rolls with a full face.
+vec2 mtShaped(vec2 w,vec2 size){
+  float least=min(size.x,size.y); vec2 q=w/size;
+  if(mtShape<1.5||(mtShape>2.5&&mtShape<3.5)){ bool torn=mtShape>2.5; float a=99., b=99., n=0.; vec2 A=vec2(0.), B=vec2(1.), S=torn?vec2(max(size.x,size.y)*1.15):vec2(size.x,size.x*.866); q=w/S; float r0=floor(q.y); for(int k=-1;k<=1;k++){ float r=r0+float(k), i0=floor(q.x-.5*mod(r,2.)); for(int e=-1;e<=1;e++){ float i=i0+float(e), h=mtDice(vec3(i,r,2.)); vec2 o=(vec2(i+.5+.5*mod(r,2.),r+.5)+(torn?.36*(vec2(h,fract(h*57.31))*2.-1.):vec2(0.))-q)*S; float d=dot(o,o); if(d<a){ b=a; B=A; a=d; A=o; n=fract(h*31.7); } else if(d<b){ b=d; B=o; } } } return vec2(dot(.5*(A+B),normalize(B-A+1e-6)),n); }
+  if(mtShape<2.5){ float r=floor(q.y)+1., e=99.; for(int k=0;k<3;k++,r-=1.){ float s=.5*mod(r,2.), i=floor(q.x-s); vec2 o=vec2((q.x-s-i-.5)*2.,(r-q.y)*.72); float l=length(o); if(q.y<r&&l<1.) return vec2(min(e,(1.-l)*least*.62),mtDice(vec3(i,r,7.))); e=min(e,max(l-1.,0.)*least*.62); } return vec2(0.,.5); }
+  if(mtShape<4.5){ vec2 g=vec2(q.x+q.y*.5,q.x-q.y*.5), i=floor(g), f=g-i; f=min(f,1.-f); return vec2(min(f.x,f.y)*size.x*size.y/length(vec2(size.x*.5,size.y)),mtDice(vec3(i,7.))); }
+  float r=floor(q.y), f=q.y-r, x=q.x+.5*mod(r,2.), i=floor(x), lean=mtShape<5.5?.17:0., s=mod(i,2.)<.5?1.:-1., a=i+lean*s*(f-.5), b=i+1.-lean*s*(f-.5); if(x<a){ i-=1.; b=a; a-=1.; } else if(x>b){ i+=1.; a=b; b+=1.; } return vec2(min(min(f,1.-f)*size.y,min(x-a,b-x)*size.x),mtDice(vec3(i,r,7.)));
+}
 /// The same as mtCourse for pieces of one size: each course shifted by half, on top as they lie. at: metres along the wall and up it, on a slope up its fall.
 vec2 mtRow(vec3 p,vec2 at,float lift){
-  bool top=abs(lift)>.62; vec2 size=top?mtPiece.xy:mtPiece.xz, w=at+vec2(0.,mtOff*.8*(mtNoise(vec3(p.xy*1.1,1.))-.5)); size=max(size,vec2(.02)); w/=size; float r=floor(w.y), x=w.x+.5*mod(r,2.)+.10*(mtDice(vec3(r,3.,1.))-.5), i=floor(x), f=x-i, j=clamp(mtOff*1.5/size.x,.0,.12), a=(mtDice(vec3(i,r,2.))-.5)*j, b=1.+(mtDice(vec3(i+1.,r,2.))-.5)*j; if(f<a){ i-=1.; b=a; a=-9.; } else if(f>b){ i+=1.; a=b; b=9.; }
+  bool top=abs(lift)>.62; vec2 size=top?mtPiece.xy:mtPiece.xz, w=at+vec2(0.,mtOff*.8*(mtNoise(vec3(p.xy*1.1,1.))-.5)); size=max(size,vec2(.02)); if(mtShape>.5) return mtShaped(w,size); w/=size; float r=floor(w.y), x=w.x+.5*mod(r,2.)+.10*(mtDice(vec3(r,3.,1.))-.5), i=floor(x), f=x-i, j=clamp(mtOff*1.5/size.x,.0,.12), a=(mtDice(vec3(i,r,2.))-.5)*j, b=1.+(mtDice(vec3(i+1.,r,2.))-.5)*j; if(f<a){ i-=1.; b=a; a=-9.; } else if(f>b){ i+=1.; a=b; b=9.; }
   float e=w.y-r; return vec2(min(min(e,1.-e)*size.y,min(f-a,b-f)*size.x),mtDice(vec3(i,r,7.)));
 }
 /// How deep in the joint, for what mtRow gives.
