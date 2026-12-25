@@ -1036,6 +1036,7 @@ void main() {
     int shoal=-1;                                      // the body whose sea is knee-deep all over (planet/Shoals.h): there a unit of the texture is more water than there is, and the mesh tells the depth
     int keeps=4;                                       // trim(): out of the picture the ground stays down to this level, for the way back
     const Prints* prints=nullptr;                      // what feet have left in the snow
+    double least=.002;                                 // m between two points of the finest tiles
     bool thrifty=false;                                // a phone: a tile beside the picture ages like any other out of it, also when its sisters are drawn
     std::size_t loaded=0;                              // tiles that are here, as of the last sweep of trim()
     static_assert(kMesh==40 && kGrid==120,"the shaders of the ground know these numbers");
@@ -1628,7 +1629,7 @@ public:
             const Vec up=planet::normalize(n.centre); const double z=planet::dot(f.eye,up), beside=planet::length(f.eye-up*z)-n.tile.side(R)*.75;
             return std::max(d,std::hypot(std::max(z-R-n.high,0.0),std::max(beside,0.0)));
         };
-        const auto fits=[&](const Key& k) { return k.level<kFinest && planet::Tile{0,k.level,0,0}.side(R)/kGrid>.002; };
+        const auto fits=[&](const Key& k) { return k.level<kFinest && planet::Tile{0,k.level,0,0}.side(R)/kGrid>least; };
         // How much a tile is missed: the nearer it is within its reach the more, and the wider the more. By nearness alone the finest ones under a swimmer,
         // whom they serve for a second, went before all that would serve him for ten, and the ground around him got coarser and coarser.
         const auto near=[](double reach, double d) { return std::sqrt(reach)*reach/std::max(d,reach*.5); };
@@ -1999,7 +2000,7 @@ public:
     void foresee(int body, Vec dir, double R, double distance) {
         double u, v; int face=planet::faceOf(dir,u,v); u=(u+1)/2; v=(v+1)/2; const double was=std::exchange(over,std::max(distance*.5,1.5)); const bool steep=std::exchange(steep_,folds(body));
         if (steep_) { Hit hit; double r; if (!under(body,dir,0,hit,r)) { over=was; steep_=steep; return; } face=hit.face; u=hit.u; v=hit.v; }
-        for (int level=1;level<=kFinest && planet::Tile{0,level-1,0,0}.side(R)/kGrid>.002 && distance<split(level-1,R,pixel_);++level) {
+        for (int level=1;level<=kFinest && planet::Tile{0,level-1,0,0}.side(R)/kGrid>least && distance<split(level-1,R,pixel_);++level) {
             const double q=std::ldexp(1.0,level-1); const int x=int(std::clamp(std::floor(u*q),0.0,q-1)), y=int(std::clamp(std::floor(v*q),0.0,q-1));
             for (int c=0;c<4;++c) {
                 const Key k{body,face,level,2*x+(c&1),2*y+(c>>1)}; auto& n=nodes[k]; n.seen=now;
@@ -2010,7 +2011,7 @@ public:
     }
     /// The level a place is drawn at from `distance`, for depth() to be held against.
     int depthFor(double R, double distance) {
-        const double was=std::exchange(over,std::max(distance*.5,1.5)); int level=0; while (level<kFinest && planet::Tile{0,level,0,0}.side(R)/kGrid>.002 && distance<split(level,R,pixel_)) ++level; over=was; return level;
+        const double was=std::exchange(over,std::max(distance*.5,1.5)); int level=0; while (level<kFinest && planet::Tile{0,level,0,0}.side(R)/kGrid>least && distance<split(level,R,pixel_)) ++level; over=was; return level;
     }
     /// The same with the eye sent ahead: `f` is the picture at the end of the flight, and its tiles are asked for before those of the picture now, which are
     /// only flown over. All levels at once and as drafts first, so that the place stands when the camera comes; what stays is asked for in full behind them.
