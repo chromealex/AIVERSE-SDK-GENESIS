@@ -47,7 +47,7 @@ inline std::vector<const char*> names(const B::Species& s) {
 }
 /// Why it is so, from the numbers that made it.
 inline const char* reason(const B::Species& s, const B::Input& in) {
-    using W=B::Way; const double g=double(in.planet.env.gravity_mg)/1000; const bool cold=s.warm.hi<15, dry=s.cover.hi<.5;
+    using W=B::Way; const double g=double(in.planet.env.gravity_mg)/1000; const bool cold=s.warm.hi<19, dry=s.cover.hi<.5;
     switch (s.kin) {
         case B::Kin::tyrant: return "Похож на хищных динозавров Земли, но не родня им: крупная добыча и две быстрые ноги дают похожее тело.";
         case B::Kin::tower: return "Похож на длинношеих динозавров: достаёт листву, до которой другим не дотянуться. Высоту головы ограничивает тяжесть: сердцу надо поднять туда кровь.";
@@ -89,7 +89,7 @@ inline std::vector<B::Species> kinds(const B::Input& in, int most=14) { return i
 
 inline std::string table(const std::string& id, List& l, int most=14) {
     l.kinds=kinds(l.in,most); l.bodies.clear(); std::string grounds, kinds; std::set<std::string> taken; const auto num=[](double v) { char t[32]; std::snprintf(t,sizeof t,"%.5g",v); return std::string(t); }; const auto file=[&](int i) { return "gen:"+id+":"+std::to_string(i); };
-    for (int i=0;i<int(l.kinds.size());++i) { auto& s=l.kinds[std::size_t(i)]; auto body=C::make(s.genome,false); s.length=body.length; s.tall=body.tall; const bool cold=s.warm.hi<15;
+    for (int i=0;i<int(l.kinds.size());++i) { auto& s=l.kinds[std::size_t(i)]; auto body=C::make(s.genome,false); s.length=body.length; s.tall=body.tall; const bool cold=s.warm.hi<19;
         if (s.name.empty()) { for (const char* w:names(s)) { s.name=w; if (taken.insert(w).second) break; } s.line=reason(s,l.in); } const std::string ground="gen-"+id+"-"+std::to_string(i);
         grounds+=(i ? "," : "")+std::string("\"")+ground+"\":{\"trees\":["+num(s.trees.lo)+","+(s.way>=B::Way::folk || s.trees.hi==1 || !l.in.cast.empty() ? num(s.trees.hi) : s.top>0 ? "1" : s.way==B::Way::giant ? "0.8" : s.massKg>1500 ? "0.88" : "0.97")+"],"+(s.sand.hi<1 ? "\"sand\":["+num(s.sand.lo)+","+num(s.sand.hi)+"]," : "")+"\"ice\":[0,"+(s.snow ? "1" : cold ? "0.85" : "0.25")+"],\"grass\":["+num(s.cover.lo)+","+num(s.cover.hi)+"],\"warm\":["+num(s.warm.lo)+","+num(s.warm.hi)+"],\"high\":["+(l.in.planet.env.ocean_permille>20 ? "-500" : "-12000")+",6000]}";
         kinds+=(i ? ",{" : "{")+std::string("\"file\":\"")+file(i)+"\",\"made\":true,\"name\":\""+s.name+"\",\"line\":\""+s.line+"\",\"ground\":\""+ground+"\",\"herd\":["+std::to_string(s.least)+","+std::to_string(s.most)+"],\"share\":"+num(s.share)+",\"speed\":"+num(s.genome.speed)+",\"length\":"+num(s.length)+",\"tall\":"+num(s.tall)+",\"massKg\":"+num(s.massKg);
