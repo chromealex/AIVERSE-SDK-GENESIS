@@ -1,6 +1,8 @@
 """«Неземная жизнь» (docs/alien-systems.md): every invented planet has its numbers, its bodies and pictures, and its words in every language."""
 import json
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -19,6 +21,10 @@ def main():
     ids = [p["id"] for s in systems for p in s["planets"]] + [s["star"]["id"] for s in systems] + [m["id"] for *_, m in moons]
     assert len(set(ids)) == len(ids) and all(i.startswith("life-") for i in ids), "ids"
     assert len(life) == len(systems) == 15, (len(life), len(systems))
+    if shutil.which("node"):            # the page makes every moon before it opens the tab: one that fails takes all systems from the wheel
+        make = ("globalThis.window = globalThis; const fs = require('fs'), T = s => s; T.num = String; T.code = 'ru'; window.GenesisLang = { T }; const [code, data] = process.argv.slice(1).map(f => fs.readFileSync(f, 'utf8')); (0, eval)(code);"
+                "for (const s of JSON.parse(data).systems) for (const p of s.planets) for (const m of p.moons || []) { const w = GenesisInvented.world(m, p, 'life'); if (!/fill%3D%22(rgb|%23)/.test(w.thumb)) throw m.id; }")
+        assert subprocess.run(["node", "-e", make, ROOT / "examples/site/invented.js", ALIEN / "systems.json"]).returncode == 0, "moons for the wheel"
     forms = set()
     for s in systems:
         living = [p for p in s["planets"] if p["id"] in life]
