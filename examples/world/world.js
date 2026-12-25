@@ -1895,6 +1895,8 @@ async function mount(canvas, o) {
       const speed = m.speed || (Object.values(w.table.planets).flatMap(p => p.kinds).find(k => k.file === m.file) || {}).speed || LED[m.file] || 1, kind = await this.beast(m.file, w.base, speed);
       for (let i = 0; !M._world_hold(kind) && i < 1200; i++) await new Promise(ok => setTimeout(ok, 100)); if (m.ready) return true; for (let i = 0; i < 200; i++) { if (M._world_march(kind, m.lat, m.lon, m.heading || 0, m.foot === 'right' ? 0 : 1, m.land ?? 6, m.size || 1)) return true; await new Promise(ok => setTimeout(ok, 50)); } return false;
     },
+    /// The one led stands still in the middle of its step, as long as the film does; null of march() does not end that.
+    halt(on) { M._world_march_stands(on ? 1 : 0); return this; },
     /// A herd every step of which the caller gives, one call a picture: drove(file, [{lat, lon, heading, size, gone: metres walked, was, act, blend}, ...]); was, act: 0 stands, 1 walks, 3 looks, 6 runs, 8 all ears.
     /// Its model has to be there: await drove(file). False: it is not. Null: the herds of the place come back.
     drove(file, all) {
