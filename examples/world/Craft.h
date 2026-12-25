@@ -58,6 +58,9 @@ public:
     /// Keeps the model of this one at hand from any distance: the camera is on its way. Empty lets it go.
     void aim(int body, const std::string& id);
 
+    /// For the ground, CloudAir::Block::foot: the craft that stands nearest to the eye. Metres from the eye in axes of the scene and how wide it is; its mean height.
+    void foot(int body, const Frame&, float4 out[2]);
+
     const char* name() const override { return "craft"; }
     bool init(aiverse::gfx::Device&) override;
     void light(aiverse::render::Renderer3D&, const Frame&) override;
@@ -77,7 +80,7 @@ private:
     double rise(int body, const Item& it) const;
     struct Shape {
         std::unique_ptr<aiverse::render::Model> model;
-        double size=1, middle=0;
+        double size=1, middle=0, wide=0, mean=0;     // wide: radius of the level disc with the spread of its skin, mean: height of that skin
         int face=2;     // the side for the Sun: axis*2, plus one for the negative way
         bool broad=false, failed=false;     // broad: the panels look forward, not up
         double seen=-1e9;
