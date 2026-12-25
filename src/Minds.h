@@ -41,7 +41,7 @@ struct Shape {
     double depthM=0, iceKm=0, levelBar=0, bagM=0, sunSkinM2=0;      // where they live, and what was reckoned for them
     std::vector<upright::Reason> why;
     double swims=0; int gills=3;      // the young of some live in the water and have fins of this length (LivesBody.h)
-    Wits wits=Wits::one; double unitM=0, unitKg=0, linkM=0, one=1; int keeps=0, colony=0, zooids[4]{}; std::vector<Shape> mate;      // of a pack or a colony: one body; linkM: metres a thought gets in time; one: how far they are one, 0..1; keeps: bodies without which the mind is lost; zooids: that think, carry, eat, make; mate: the clever one of two kinds
+    Wits wits=Wits::one; double bagM3=0, unitM=0, unitKg=0, linkM=0, one=1; int keeps=0, colony=0, zooids[4]{}; std::vector<Shape> mate;      // of a pack or a colony: one body; linkM: metres a thought gets in time; one: how far they are one, 0..1; keeps: bodies without which the mind is lost; zooids: that think, carry, eat, make; mate: the clever one of two kinds
 };
 
 /// Whether a fire can be kept, and what serves in its place.
@@ -185,6 +185,9 @@ inline Shape look(const biome::Planet& given, std::uint64_t seed, double starK, 
     o.belts=pick(1,2); o.pouches=o.swarm>1 ? 0 : pick(1,3); o.harness=o.swarm==1 && !o.ring && o.shell<=0 && (o.alike || luck(.45)); o.beads=o.swarm==1 && luck(.6); o.bands=luck(.65); o.cloak=o.swarm>1 || o.shell>0 || o.rock>0 || o.alike || first==Bag || first==Mat || o.fin>0 || o.ruff>0 ? 0 : first==Sea && luck(.55) ? 2 : (cold>.3 || luck(.40)) && !under && o.legKind!=4 ? 1 : 0; if (o.cloak) o.harness=false;
     if (o.glass>0 || o.fin>0) { o.harness=false; o.cloak=0; o.belts=1; } const double hung=o.massKg; o.massKg=std::max(.4,1000*tall*tall*tall*(o.axis ? o.wide*o.deep*(o.length+.8)*3.0 : o.wide*o.deep*(1-o.clear)*3.4)*(first==Bag ? std::clamp(airKg/1000*1.25,.002,.12) : first==Swarm ? .35 : 1)); if (giant) o.massKg=hung; else if (first==Mat) o.massKg=10+40*o.sunSkinM2; if (first==Bag && !giant && o.massKg<8) { const double k=std::min(std::cbrt(8/o.massKg),3.4/o.heightM); if (k>1) { o.heightM*=k; o.massKg*=k*k*k; say("Крупное лёгкое тело","меньший мешок не поднял бы мозга, который умеет думать"); } } o.speed=o.still ? .02 : (o.legs ? .40 : .24)*std::sqrt(9.80665*g*tall*std::max(.12,o.clear))*(o.lift>0 ? 1.5 : 1); if (o.craft.heat!=Heat::fire) say("Живут без огня",o.craft.why+"; вместо него "+o.craft.instead);
     if (!plain && world.kind==World::rock && first!=Mat) settle(o,{G,airKg,double(e.pressure_Pa),T,dry,cold,dim,heavy,wet,double(e.oxygen_permille)/1000},[&](int i) { return look(given,seed^(0x9e3779b97f4a7c15ull*std::uint64_t(i+2)),starK,ageGyr,airKgGiven,beasts,world,true); });
+    // Nobody of tens of kilograms hangs in the air on wings; how heavy a body still flies forward on them says wits::flies().
+    if (o.wits==Wits::one && first==Wing && o.lift>0) { Causes c{}; c.airKg=airKg; c.G=G; const double lifts=wits::flies(c); o.lift=0; if (!o.legs) { o.legs=4; o.reach=.12; o.beards=0; o.beard=0; } o.clear=std::max(o.clear,.22); o.speed/=1.5; std::erase_if(o.why,[](const auto& r) { return r.trait.starts_with("Висят в воздухе"); });
+        if (o.massKg<=lifts) say("Летают, но не висят на месте","крылья поднимут здесь тело до "+num(lifts,0)+" кг, это весит "+num(o.massKg,0)+" кг; висеть в воздухе может только совсем малый зверь"); else say("Крылья уже не поднимают","здесь взлетело бы тело до "+num(lifts,0)+" кг, а это весит "+num(o.massKg,0)+" кг: мозг отяжелил его"); }
     return o; }
 
 } // namespace aiverse::genesis::minds
