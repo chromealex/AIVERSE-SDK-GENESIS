@@ -505,6 +505,16 @@ public:
     int wanted() const { return trip_.on ? trip_.to : goal_>=0 ? goal_ : on_; }
     bool flying() const { return trip_.on || goal_>=0; }
     bool inOverview() const { return overview_ && !trip_.on; }
+    /// The place the camera goes to or stands at is to be seen from another side: the way there bends to it little by little, and a camera that has arrived goes round.
+    /// False: it is not there and does not go there.
+    bool face(double heading, double tilt) {
+        if(glide_.on) { turnTo_={true,heading,tilt}; return true; }
+        if(then_ && (trip_.on || goal_>=0)) { then_->heading=heading; then_->tilt=tilt; return true; }
+        if(busy() || near_ || free_ || overview_ || climb_.on) return false;
+        turning_=true; turnQuick_=false; head_=spot_.heading+course::wrap(heading-spot_.heading); tilt_=tilt; return true;
+    }
+    /// The side it will have in the end.
+    std::pair<double,double> facing() const { return glide_.on ? turnTo_.on ? std::pair{turnTo_.heading,turnTo_.tilt} : std::pair{glide_.to.heading,glide_.to.tilt} : turning_ ? std::pair{head_,tilt_} : std::pair{spot_.heading,spot_.tilt}; }
     /// The place on its body a flight ends at; null: none was named, or the camera is there.
     const Spot* bound() const { return glide_.on ? &glide_.to : then_ && (trip_.on || goal_>=0) ? &*then_ : nullptr; }
     /// Where the camera will stand over a place of a body whose ground is `ground` metres above the radius, and its axes, both in the axes of the body.
@@ -559,6 +569,7 @@ private:
     double gap_=1, gapTime_=1, margin_=1; course::Quat gapTurn_; Vec gapWay_;
     std::array<double,3> rate_{}, want_{.5,.5,.37}, have_{.5,.5,.37};
     Climb climb_; Glide glide_; Trip trip_; View view_;
+    struct { bool on=false; double heading=0, tilt=0; } turnTo_;      // where face() bends the end of the glide to
     // The eye beside walls, axes of the body: where it is, where the course wanted it the picture before; late_: it still has a way to go round something.
     int among_=-1; Vec stood_, asked_; double rose_=0, stuck_=0, flown_=0, flew_=0; bool late_=false;
 
@@ -905,12 +916,13 @@ private:
         Glide g; g.on=true; g.from=spot_; g.to=to; const Vec c=cross(spot_.direction,to.direction); const double sn=length(c);
         g.arc=std::atan2(sn,dot(spot_.direction,to.direction)); g.axis=sn>1e-12 ? c*(1/sn) : east(spot_.direction);
         g.path=Path(spot_.distance,to.distance,g.arc*radius_,false); g.seconds=clamp(.9+g.path.length*kRho*.13,1.2,1.9);      // two seconds after the choice the place fills the picture; its ground is asked for meanwhile (Ground::scout)
-        glide_=g; placed_=true; overview_=false; slack_=0;
+        glide_=g; turnTo_.on=false; placed_=true; overview_=false; slack_=0;
     }
     void slide(double dt) {
         using namespace course;
         Glide& g=glide_; const double S=g.path.length; const double h=S*1e-3, swing=g.path.across>0 && h>0 ? g.arc*(g.path.at(std::min(g.s+h,S)).done-g.path.at(std::max(g.s-h,0.)).done)/(g.path.across*2*h) : 0;
         // What is left of the way is spread over the time the place still needs. The speed changes little by little, whatever the guess does, and is full again once it is there.
+        if(turnTo_.on) { const double a=1-std::exp(-dt*3.5); g.to.heading+=wrap(turnTo_.heading-g.to.heading)*a; g.to.tilt+=(turnTo_.tilt-g.to.tilt)*a; }
         g.t+=dt; const double fast=S/g.seconds*1.2, wait=g.to.whole ? 0 : std::min(due_,kLinger-g.t), held=wait>0 ? std::min(fast,(S-g.s)/(wait+g.seconds*.25)) : fast;
         g.slow=g.slow>0 ? g.slow+(held-g.slow)*(1-std::exp(-dt*(held>g.slow ? 3 : 5))) : held;
         pace(g.s,g.v,S,std::min(g.slow,2.4/std::max(swing,1e-9)),g.seconds,dt);       // from high above the body itself must not spin past
@@ -923,7 +935,7 @@ private:
         const Vec end=rotate(bearing(g.from.direction,g.from.heading),g.axis,g.arc), want=bearing(g.to.direction,g.to.heading); const double turn=std::atan2(dot(cross(want,end),g.to.direction),dot(want,end));
         const Vec on=spot_.direction, f=rotate(bearing(g.from.direction,g.from.heading),g.axis,g.arc*(g.path.across>0 ? clamp(p.done/g.path.across,0,1) : k)), way=rotate(f,on,-turn*e), q=east(on);
         spot_.heading=std::atan2(dot(way,q),dot(way,cross(on,q)));
-        if(S-g.s<1e-6) { const Spot to=g.to; glide_={}; spot_=to; spot_.whole=false; overview_=to.whole || atOverview(); if(to.whole) slack_=std::log(spot_.distance/far_); }
+        if(S-g.s<1e-6) { const Spot to=g.to; glide_={}; if(turnTo_.on) { turning_=true; turnQuick_=false; head_=to.heading+wrap(turnTo_.heading-to.heading); tilt_=turnTo_.tilt; turnTo_.on=false; } spot_=to; spot_.whole=false; overview_=to.whole || atOverview(); if(to.whole) slack_=std::log(spot_.distance/far_); }
     }
     /// Speeds up gently, brakes in time, and creeps in at the end.
     static void pace(double& s, double& v, double end, double fast, double seconds, double dt) {

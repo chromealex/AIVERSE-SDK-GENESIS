@@ -158,9 +158,9 @@ window.GenesisAlien = async o => {
   const apart = (a, b) => { const R = Math.PI / 180; return Math.acos(Math.min(1, Math.sin(a.lat * R) * Math.sin(b.lat * R) + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.cos((a.lon - b.lon) * R))); };      // radians
   /// The camera goes to stand beside the body at `to`, with the light from behind one shoulder.
   function lead(mine, d, to) {
-    const view = mine.view, sun = view.state().sun, locked = mine.world.locked, flies = ((view.fauna && view.fauna.kinds || []).find(k => k.file === d[0]) || {}).fly;
+    const view = mine.view, sun = view.state().sun, locked = mine.world.locked, kind = (view.fauna && view.fauna.kinds || []).find(k => k.file === d[0]) || {}, flies = kind.fly;
     const R = Math.PI / 180, up = sun ? sun.lat * R : 0, turn = (locked && sun ? sun.lon - to.lon : 45) * R, la = to.lat * R, az = Math.atan2(Math.sin(turn) * Math.cos(up), Math.cos(la) * Math.sin(up) - Math.sin(la) * Math.cos(up) * Math.cos(turn)) / R;
-    view.go({ lat: to.lat, lon: to.lon, distance: flies ? Math.max(16, d[2] * 4.5) : Math.max(to.distance, 6), tilt: flies ? 88 : to.tilt, heading: az + 140, ...(locked ? {} : { hour: 9 }) });
+    view.go({ lat: to.lat, lon: to.lon, distance: flies ? Math.max(16, d[2] * 4.5) : Math.max(to.distance, 6), tilt: flies ? 88 : to.tilt, heading: az + 140, clear: flies ? [d[2] + 3, d[2] * 2] : [kind.tall || d[2], kind.length || d[2]], ...(locked ? {} : { hour: 9 }) });      // clear: the scene takes another side where a slope would hide it
   }
   /// From beside its ring both of its leaps lie across the picture. It comes out when the camera has just arrived; the star is low on the right.
   function rise(mine, d) {

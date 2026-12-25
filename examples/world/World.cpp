@@ -13,6 +13,7 @@
 #include "Zodiac.h"
 #include "Clouds.h"
 #include "Course.h"
+#include "Prospect.h"
 #include "Giant.h"
 #include "Fallen.h"
 #include "Grass.h"
@@ -2348,7 +2349,7 @@ public:
     /// The pointer is over the name of a place, or a finger is on it: its ground is asked for, behind all that is in the picture. Said again or forgotten.
     void scout(int body, const Spot& at) { if (body<0 || std::size_t(body)>=space.bodies.size() || !(at.distance>0)) return; hinted_={body,at,seconds}; hinted_.at.direction=normalize(at.direction); dirty=true; }
     void go(int body, const Spot& at, bool fly) {
-        rail_.body=-1; later.on=false; fall.leave(); quit(); const auto spot=at.distance>0 ? std::optional<Spot>(at) : std::nullopt;
+        rail_.body=-1; later.on=false; outlook_.on=false; fall.leave(); quit(); const auto spot=at.distance>0 ? std::optional<Spot>(at) : std::nullopt;
         if (fly && ready && surface()) { after_={2,body,spot}; return; }        // up through the water first
         hold();
         worlds.date=jd;
@@ -2360,6 +2361,29 @@ public:
         if (!fly || !ready) cut_=seconds;
         if (spot) landing={body,normalize(spot->direction),spot->distance,seconds,spot->tilt,spot->heading}; else landing.body=-1;
         arrival_.begin(seconds); course.expect(fly && ready && spot && !atOnce ? arrival_.usual() : 0); hinted_.body=-1; dirty=true;
+    }
+
+    /// Somebody `tall` and `wide` metres stands at the place go() was just asked for: he is to be seen whole. The camera comes from the side asked for unless a slope
+    /// is in the way there, then from the nearest one that is free (Prospect.h).
+    struct { bool on=false, there=false; int body=-1; Prospect look; double heading=0, tilt=0, next=0, till=0; } outlook_;
+    void clear(int body, const Spot& at, double tall, double wide) { outlook_={}; if (body<0 || !(at.distance>0) || at.whole || !(tall>0)) return;
+        outlook_.on=true; outlook_.body=body; outlook_.look={normalize(at.direction),at.distance,at.tilt,at.heading,tall,wide}; outlook_.heading=at.heading; outlook_.tilt=at.tilt; }
+    std::vector<Boulder> before_;
+    void outlook() {
+        auto& o=outlook_; if (!o.on || after_.what) return; const auto& q=o.look; const double R=space.bodies[std::size_t(o.body)].radius;
+        if (course.wanted()!=o.body || follow.on() || foot.on() || dive.on() || inCave()) { o.on=false; return; }
+        // Once it is there, the first touch of the hand ends it, and so does the ground when all of it has come.
+        if (!course.bound()) { const auto [h,l]=course.facing(); const Spot& s=course.spot(); if (!o.there) { o.there=true; o.till=seconds+20; }
+            if (seconds>o.till || length(s.direction-q.up)*R>q.distance*.01 || std::fabs(s.distance-q.distance)>q.distance*.01 || std::fabs(course::wrap(h-o.heading))>.002 || std::fabs(l-o.tilt)>.002) { o.on=false; return; } }
+        if (seconds<o.next) return; o.next=seconds+.3; const bool whole=o.there && share>=.97;
+        double h=0; int fine=0; if (!ground.height(o.body,q.up,R,h,nullptr,0,&fine) || (!ground.folds(o.body) && R*kPi/2/std::ldexp(double(kMesh),fine)>q.distance*.5)) return;
+        before_.clear(); standing(o.body,q.up*(R+h),q.distance*2,std::max(.5,q.tall*.25),before_);
+        if (before_.size()>96) { std::nth_element(before_.begin(),before_.begin()+96,before_.end(),[](const Boulder& a, const Boulder& b) { return a.round>b.round; }); before_.resize(96); }
+        const bool sea=extra[std::size_t(o.body)].sea; const auto high=[&](Vec d, double& z) { if (!ground.height(o.body,d,R,z)) return false; if (sea) z=std::max(z,0.); if (!before_.empty()) z+=Boulder::over(before_,d,R+z); return true; };
+        const auto best=q.best(R,high); if (best.cost<0) return;
+        const double now=q.cost(R,o.heading,o.tilt,high)+q.toll(o.heading,o.tilt);
+        if (best.cost<now-(o.there ? .3 : .1) && course.face(best.heading,best.tilt)) { o.heading=best.heading; o.tilt=best.tilt; if (landing.body==o.body) { landing.heading=best.heading; landing.tilt=best.tilt; } dirty=true; }
+        if (whole) o.on=false;
     }
 
     /// The camera of a film: a place for each picture, one following the other, so the smoothing of the picture goes on.
@@ -2626,7 +2650,7 @@ public:
             const bool has=to!=making && (!globe || ground.has(to)), built=!globe || blunt_>=0 || !course.flying() || !ground.unbuilt(extra[std::size_t(to)].airy); expected=(has && built) || to!=goal ? 0 : expected+dt; goal=to;
             course.ready((has && (built || expected>3)) || expected>15);
         }
-        course.lead(follow.on()); course.step(worlds,dt); waitForBed(dt);
+        outlook(); course.lead(follow.on()); course.step(worlds,dt); waitForBed(dt);
         // The panel of the fall promises true time, also where a frame takes longer than the scene lets it count.
         const double wall=emscripten_get_now()/1000, fell=clampd(wall-wall_,dt,1); wall_=wall;
         if (fall.on() && (fall.body()!=course.body() || !fall.step(fell))) { fall.leave(); course.start(worlds,course.body()); course.step(worlds,0); }
@@ -3486,6 +3510,8 @@ EMSCRIPTEN_KEEPALIVE void world_zone(int star, double a, double b, double c, dou
 EMSCRIPTEN_KEEPALIVE void world_go(int body, double lat, double lon, double distance, double tilt, double heading, int fly) {
     app->tele_.free(); const bool whole=distance<0; app->go(body,{planet::direction(lat,lon),whole ? app->space.bodies[std::size_t(body)].radius*4 : distance,heading*kPi/180,tilt*kPi/180,whole},fly);
 }
+/// Right after world_go() to the same place: somebody that tall and wide (metres) stands there and is to be seen whole, see World::clear().
+EMSCRIPTEN_KEEPALIVE void world_clear(int body, double lat, double lon, double distance, double tilt, double heading, double tall, double wide) { app->clear(body,{planet::direction(lat,lon),distance,heading*kPi/180,tilt*kPi/180},tall,wide); }
 /// The same view, now of the body that stands in the place of another (the ground of another age).
 EMSCRIPTEN_KEEPALIVE void world_swap(int from, int to, double lat, double lon, double distance, double tilt, double heading) {
     app->swap(from,to,{planet::direction(lat,lon),distance,heading*kPi/180,tilt*kPi/180});
