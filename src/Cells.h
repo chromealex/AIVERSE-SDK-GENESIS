@@ -402,22 +402,59 @@ private:
 inline Kept live(const Site& s, const Block& from, std::uint64_t seed, int trials=6000, int polish=300, int again=2) { Life l(s,from,seed,trials,polish,again); while (!l.step(1000)) {} return l.kept(); }
 /// What the search left lying because it hardly costs anything: whole layers from above and from the sides, and whatever sticks out, are taken off as long as the
 /// rest stands and is worth no less. Where a lot of it is needed and a little is not, it is asked half by half. Nothing is ever added, and no wish for beauty is in it.
-inline Kept tidy(const Site& s, Kept k, int rounds=8) {
-    if (k.verdict.net<=0) return k; const int sheet=k.block.nx*k.block.ny; int asked=0; const auto part=[&](const Block& b, int i) { return b.s[std::size_t(i)] && int(b.s[std::size_t(i)])!=b.born(i/sheet); };
-    const auto off=[&](auto&& self, const std::vector<int>& what, std::size_t from, std::size_t to, int deep) -> bool {
-        if (from>=to || asked>600) return false; Block b=k.block; for (std::size_t q=from;q<to;++q) b.s[std::size_t(what[q])]=0; ++asked; const auto v=judge(s,b); if (v.over<=0 && v.loose<=0 && v.net>=k.verdict.net) { k.block=std::move(b); k.verdict=v; return true; }
-        if (deep<=0 || to-from<2) return false; const std::size_t mid=(from+to)/2; const bool a=self(self,what,from,mid,deep-1); return self(self,what,mid,to,deep-1) || a; };
-    for (int round=0;round<rounds;++round) { bool any=false; std::vector<int> what; const int nx=k.block.nx, ny=k.block.ny, nz=k.block.nz;
-        for (int z=k.block.ground;z<nz-1;++z) for (int y=1;y<ny-1;++y) for (int x=1;x<nx-1;++x) { const int i=k.block.at(x,y,z); if (!part(k.block,i)) continue; int on=0; for (int j:{i-1,i+1,i-nx,i+nx,i-sheet,i+sheet}) on+=k.block.s[std::size_t(j)]!=0; if (on<=2) what.push_back(i); } any|=off(off,what,0,what.size(),4);
-        for (int side=0;side<5;++side) { what.clear(); const int a=side==0 ? sheet : side<3 ? ny*nz : nx*nz; for (int q=0;q<a;++q) { const int u=side==0 ? q%nx : side<3 ? q%ny : q%nx, w=side==0 ? q/nx : side<3 ? q/ny : q/nx, far=side==0 ? nz : side<3 ? nx : ny; for (int d=0;d<far;++d) { const int i=side==0 ? k.block.at(u,w,far-1-d) : side<3 ? k.block.at(side==1 ? d : far-1-d,u,w) : k.block.at(u,side==3 ? d : far-1-d,w); if (!k.block.s[std::size_t(i)]) continue; if (i/sheet>=k.block.ground && part(k.block,i)) what.push_back(i); break; } } any|=off(off,what,0,what.size(),3); }
-        if (!any) break; }
-    k.tried+=asked; return k;
-}
+class Tidy {
+public:
+    Tidy(const Site& s, Kept k, int rounds=8) : site_(&s), kept_(std::move(k)), rounds_(rounds), over_(kept_.verdict.net<=0 || rounds<=0) {}
+    /// n questions more; true when all is done.
+    bool step(int n) {
+        while (n>0 && !over_) {
+            if (asks_.empty()) { if (side_==5) { if (!any_ || ++round_>=rounds_) { over_=true; kept_.tried+=asked_; break; } side_=-1; any_=false; } gather(side_++); if (!what_.empty()) asks_.push_back({0,what_.size(),side_==0 ? 4 : 3}); continue; }
+            const auto a=asks_.back(); asks_.pop_back(); if (asked_>600) continue; Block b=kept_.block; for (std::size_t q=a.from;q<a.to;++q) b.s[std::size_t(what_[q])]=0; ++asked_; --n; const auto v=judge(*site_,b); if (v.over<=0 && v.loose<=0 && v.net>=kept_.verdict.net) { kept_.block=std::move(b); kept_.verdict=v; any_=true; continue; }
+            if (a.deep<=0 || a.to-a.from<2) continue; const std::size_t mid=(a.from+a.to)/2; asks_.push_back({mid,a.to,a.deep-1}); asks_.push_back({a.from,mid,a.deep-1}); }
+        return over_;
+    }
+    const Kept& kept() const { return kept_; }
+private:
+    struct Ask { std::size_t from, to; int deep; }; const Site* site_; Kept kept_; int rounds_, round_=0, side_=-1, asked_=0; bool any_=false, over_; std::vector<int> what_; std::vector<Ask> asks_;
+    /// side -1: what sticks out; 0: the layer seen from above; 1 to 4: from the sides.
+    void gather(int side) {
+        what_.clear(); const Block& b=kept_.block; const int nx=b.nx, ny=b.ny, nz=b.nz, sheet=nx*ny; const auto part=[&](int i) { return b.s[std::size_t(i)] && int(b.s[std::size_t(i)])!=b.born(i/sheet); };
+        if (side<0) { for (int z=b.ground;z<nz-1;++z) for (int y=1;y<ny-1;++y) for (int x=1;x<nx-1;++x) { const int i=b.at(x,y,z); if (!part(i)) continue; int on=0; for (int j:{i-1,i+1,i-nx,i+nx,i-sheet,i+sheet}) on+=b.s[std::size_t(j)]!=0; if (on<=2) what_.push_back(i); } return; }
+        const int a=side==0 ? sheet : side<3 ? ny*nz : nx*nz; for (int q=0;q<a;++q) { const int u=side==0 ? q%nx : side<3 ? q%ny : q%nx, w=side==0 ? q/nx : side<3 ? q/ny : q/nx, far=side==0 ? nz : side<3 ? nx : ny; for (int d=0;d<far;++d) { const int i=side==0 ? b.at(u,w,far-1-d) : side<3 ? b.at(side==1 ? d : far-1-d,u,w) : b.at(u,side==3 ? d : far-1-d,w); if (!b.s[std::size_t(i)]) continue; if (i/sheet>=b.ground && part(i)) what_.push_back(i); break; } }
+    }
+};
+inline Kept tidy(const Site& s, Kept k, int rounds=8) { Tidy t(s,std::move(k),rounds); while (!t.step(1000)) {} return t.kept(); }
 /// Then only what is narrower than a cell, and what moves: tried where a wall that tidy() has left thin has air on both sides, and taken back wherever it does not pay.
-inline Kept opened(const Site& s, Kept k, std::uint64_t seed, int trials=3000) {
-    if (k.verdict.net<=0 || plain(s.have)==int(s.have.size())) return k; Trials::Shape first{k.block,k.recipe,{},k.verdict}; first.verdict=judge(s,first.block,first.fields,400); Touches t(s,std::move(first),std::max(1.,k.verdict.gives/60)); t.only=true; seek::Search<Touches> q(t,seek::dice(seed^0x3c6ef372fe94f82bull),trials,k.verdict.net); q.step(trials); k.tried+=q.tried; k.stood+=q.weighed;
-    for (;q.any();q.drop()) { const auto v=judge(s,q.shape().block); if (Trials::whole(v) && v.net>k.verdict.net) { k.block=q.shape().block; k.verdict=v; break; } }
-    for (int i=0;i<k.block.size();++i) { const int is=k.block.s[std::size_t(i)]; if (!is || !s.have[std::size_t(is-1)].from) continue; const auto& m=s.have[std::size_t(is-1)]; Block b=k.block; b.s[std::size_t(i)]=std::uint8_t(m.moves && !m.in ? 0 : m.from); const auto v=judge(s,b); ++k.tried; if (Trials::whole(v) && v.net>=k.verdict.net) { k.block=std::move(b); k.verdict=v; } }
-    return k;
-}
+class Opened {
+public:
+    Opened(const Site& s, Kept k, std::uint64_t seed, int trials=3000) : site_(&s), kept_(std::move(k)) {
+        if (kept_.verdict.net<=0 || plain(s.have)==int(s.have.size())) { over_=true; return; } Trials::Shape first{kept_.block,kept_.recipe,{},kept_.verdict}; first.verdict=judge(s,first.block,first.fields,400);
+        touches_=std::make_unique<Touches>(s,std::move(first),std::max(1.,kept_.verdict.gives/60)); touches_->only=true; search_=std::make_unique<seek::Search<Touches>>(*touches_,seek::dice(seed^0x3c6ef372fe94f82bull),trials,kept_.verdict.net); }
+    /// n trials more, or cells looked over at the end; true when all is done.
+    bool step(int n) {
+        if (search_) { if (!search_->step(n)) return false; auto& q=*search_; kept_.tried+=q.tried; kept_.stood+=q.weighed; for (;q.any();q.drop()) { const auto v=judge(*site_,q.shape().block); if (Trials::whole(v) && v.net>kept_.verdict.net) { kept_.block=q.shape().block; kept_.verdict=v; break; } } search_.reset(); touches_.reset(); return false; }
+        for (;!over_ && n>0;++at_) { if (at_>=kept_.block.size()) { over_=true; break; } const int is=kept_.block.s[std::size_t(at_)]; if (!is || !site_->have[std::size_t(is-1)].from) continue; const auto& m=site_->have[std::size_t(is-1)]; Block b=kept_.block; b.s[std::size_t(at_)]=std::uint8_t(m.moves && !m.in ? 0 : m.from); const auto v=judge(*site_,b); ++kept_.tried; --n; if (Trials::whole(v) && v.net>=kept_.verdict.net) { kept_.block=std::move(b); kept_.verdict=v; } }
+        return over_;
+    }
+    const Kept& kept() const { return kept_; }
+private:
+    const Site* site_; Kept kept_; std::unique_ptr<Touches> touches_; std::unique_ptr<seek::Search<Touches>> search_; int at_=0; bool over_=false;
+};
+inline Kept opened(const Site& s, Kept k, std::uint64_t seed, int trials=3000) { Opened o(s,std::move(k),seed,trials); while (!o.step(1000)) {} return o.kept(); }
+/// All three one after another, a few trials at a time: what opened(tidy(live())) gives, to the bit. Used like Life.
+class Home {
+public:
+    Home(Site s, Block b, std::uint64_t seed, int trials=6000, int polish=300) : site_(std::move(s)), seed_(seed), life_(std::make_unique<Life>(site_,std::move(b),seed,trials,polish)) {}
+    Home(const Home&)=delete; Home& operator=(const Home&)=delete;
+    /// n trials more; true when all is done.
+    bool step(int n) {
+        if (life_) { if (!life_->step(n)) return false; tidy_=std::make_unique<Tidy>(site_,life_->kept()); life_.reset(); return false; }
+        if (tidy_) { if (!tidy_->step(n)) return false; opened_=std::make_unique<Opened>(site_,tidy_->kept(),seed_); tidy_.reset(); return false; } return opened_->step(n);
+    }
+    /// What there is to show by now, and labour a year that it saves.
+    const Block& best() const { return life_ ? life_->best() : kept().block; } double found() const { return life_ ? life_->found() : kept().verdict.net; }
+    const Kept& kept() const { return life_ ? life_->kept() : tidy_ ? tidy_->kept() : opened_->kept(); }
+private:
+    Site site_; std::uint64_t seed_; std::unique_ptr<Life> life_; std::unique_ptr<Tidy> tidy_; std::unique_ptr<Opened> opened_;
+};
 } // namespace aiverse::genesis::cells
