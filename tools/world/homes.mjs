@@ -14,7 +14,7 @@ const run = async (asked, count, tries, trials) => {
   const c = document.getElementById('c').getContext('2d'); let last = 0, worst = 0, frames = 0, on = true; const gaps = [], draw = t => { if (last) { gaps.push(t - last); worst = Math.max(worst, t - last); } last = t; ++frames; c.fillRect(Math.random() * 600, Math.random() * 300, 9, 9); if (on) requestAnimationFrame(draw); }; requestAnimationFrame(draw);
   const hash = b => { let h = 0xcbf29ce484222325n; for (const x of b) h = (h ^ BigInt(x)) * 0x100000001b3n & 0xffffffffffffffffn; return h.toString(16).padStart(16, '0'); };
   const out = await Promise.all(asked.map(o => new Promise(ok => { const r = { id: o.id, year: o.year }; pool.ask({ numbers: o.numbers, who: 'test', year: o.year }, m => { const t = (performance.now() - from) / 1000; if (m.plot) r.plot ??= t; if (m.houses) { r.first ??= t; if (m.stage !== 'early') r.whole ??= t; } if (['done', 'none', 'nobody'].includes(m.stage)) ok({ ...r, stage: m.stage, why: m.why, done: t, bytes: m.houses ? m.houses.length : 0, hash: m.houses ? hash(m.houses) : '' }); }); })));
-  on = false; pool.close(); gaps.sort((a, b) => a - b); return { count: pool.count, seconds: (performance.now() - from) / 1000, worst, usual: gaps[gaps.length >> 1], frames, out };
+  on = false; pool.close(); gaps.sort((a, b) => a - b); return { count: pool.count, heap: pool.heap / 1048576, seconds: (performance.now() - from) / 1000, worst, usual: gaps[gaps.length >> 1], frames, out };
 };
 let close, go;
 if (webkit) {
@@ -28,7 +28,7 @@ if (webkit) {
 }
 let bad = false, before = null; try {
   for (const count of counts) {
-    const r = await go(asked, count, tries, trials); if (r.why) throw new Error(r.why); console.log(`${webkit ? 'WebKit' : 'Chromium'}, ${r.count} cores: ${r.seconds.toFixed(1)} s; a picture every ${r.usual?.toFixed(0)} ms, the longest ${r.worst.toFixed(0)}`);
+    const r = await go(asked, count, tries, trials); if (r.why) throw new Error(r.why); console.log(`${webkit ? 'WebKit' : 'Chromium'}, ${r.count} cores: ${r.seconds.toFixed(1)} s, ${r.heap.toFixed(0)} MB each; a picture every ${r.usual?.toFixed(0)} ms, the longest ${r.worst.toFixed(0)}`);
     for (const o of r.out) console.log(`  ${o.id} ${o.year}: ground ${o.plot?.toFixed(1)} s, a house ${o.first?.toFixed(1)}, a try over ${o.whole?.toFixed(1)}, all ${o.done.toFixed(1)}; ${o.stage}, ${o.bytes} bytes, ${o.hash}${o.why ? ', ' + o.why : ''}`);
     const now = r.out.map(o => o.hash).join(); if (before !== null && now !== before || r.out.some(o => o.stage !== 'done')) bad = true; before = now;
   }
