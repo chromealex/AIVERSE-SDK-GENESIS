@@ -19,6 +19,7 @@
 // so the kinds of one planet are kin to one another and strangers to the next. Same numbers, same animals. No files, no renderer.
 #include "Biome.h"
 #include "Creature.h"
+#include "Pelage.h"
 #include <functional>
 #include <string>
 #include <vector>
@@ -39,12 +40,6 @@ struct Species {
     int least=3, most=8; double share=1; Range warm, cover, trees{0,.97}; double low=0, top=0; bool hunts=false; Kin kin=Kin::none; double glade=0, spread=0; std::vector<int> with; double length=1, tall=1; bool dark=false, snow=false; Range sand{0,1}; double roost[4]{}; std::vector<Box> lands; Niche niche=Niche::plain; int realm=-1, zone=0; bool dry=false, woods=false; Build build=Build::none; std::vector<const char*> called; int telling=-1, one=0, gift=0; double fed=0, airC=15, npp=0, rise=0; int motion=0, food=0; const char* from=nullptr;      // dark: out only when no sun lights the place; snow: at home on ground that is all snow      // roost: latitude, longitude, metres over the ground there from and to: one flock always about that place      // lands: where on the globe, none: everywhere; realm: the part it belongs to, -1: known all over; zone: 0 cold, 1 mild, 2 hot; woods: keeps among trees
     // called: the nouns to choose its name from, when the build knows better than Made.h; telling: its number among ways of life (rank() of Made.h), a new one for a new build; one: kinds with the same number over 0 are one kind for whoever counts, as those of an age or a trade are; motion, food: of a trade (Trades.h), from: the second half of its name; rise: metres its ground may rise and fall within 70 m, 0: as for everybody
 };
-
-/// Fur by the climate a kind lives in: short in the heat, long where the middle of its warmth is below frost. The small wear less of it, or they could not walk.
-inline void dressed(Species& s) {
-    auto& c=s.genome; if (c.cover!=creature::Cover::fur || c.plan!=creature::Plan::walker || s.way>=Way::folk || c.coat>0 || c.shag>0 || c.quills>0 || c.shell || c.roll || c.span>0) return;
-    c.wool=std::clamp((20-(s.warm.lo+s.warm.hi)/2)/30,0.,1.)*std::clamp(.55+.25*std::log10(std::max(s.massKg,1.)),.6,1.);
-}
 
 /// One land of one part of a planet, as a build sees it.
 struct Ground { const Input& in; const biome::Biome& biome; Box part; int realm, zone; bool dry, hunted; double npp, warmC, G, oxygen, grazerKg, hunterKg, age, wind; };      // hunted: there are hunters; age: how ripe this life is, 0..1; wind: metres a second over open ground, of a usual day
@@ -78,6 +73,24 @@ inline double unlike(const creature::Genome& a, const creature::Genome& b, doubl
     const auto of=[](double x, const creature::Genome& g) { return x/std::max(g.trunk,1e-3)+.05; }; const auto hue=[](V c, V e) { const V u{std::cbrt(c.x)-std::cbrt(e.x),std::cbrt(c.y)-std::cbrt(e.y),std::cbrt(c.z)-std::cbrt(e.z)}; return std::min(1.,creature::len(u)/.35); };
     return .16*far(kgA,kgB,12)+.13*no(a.legs==b.legs && a.wings==b.wings)+.10*no(a.head==b.head)+.09*no(a.horn==b.horn)+.09*no(a.cover==b.cover)+.05*no(a.marks==b.marks)+.09*far(of(a.hip+a.span,a),of(b.hip+b.span,b),2.2)+.07*far(of(a.neck,a),of(b.neck,b),3.5)+.05*far(of(a.tail,a),of(b.tail,b),4)+.09*(on(a.sail,b.sail)+on(a.hump,b.hump)+on(a.shield,b.shield)+on(a.spines,b.spines)+on(a.ears,b.ears)+on(a.mane,b.mane)+on(a.foreleg,b.foreleg)+on(a.whip,b.whip))/2+.08*hue(a.base,b.base)+.30*on(a.shell,b.shell)+.10*no(a.shell==b.shell)+.25*on(a.quills,b.quills)+(a.quills>0 && b.quills>0 ? .10*far(of(a.quills,a),of(b.quills,b),3) : 0)+.12*on(a.fans,b.fans)+.07*on(a.pipes,b.pipes)+.07*on(a.feelers,b.feelers)+.05*on(a.sac,b.sac)+.03*on(a.ocelli,b.ocelli)
         +.16*no(a.tailForm==b.tailForm)+.14*no(a.nip==b.nip)+.12*on(a.comb,b.comb)+.10*on(a.spade,b.spade)+.10*on(a.probe,b.probe)+.20*on(a.web,b.web)+.10*on(a.gills,b.gills)+.35*on(a.coil,b.coil)+.08*on(a.brood,b.brood); }
+
+/// Fur by the place a kind lives in, its colour by Pelage.h and its length by the climate: short in the heat, long where the middle of its warmth is below frost. The small wear less of it, or they could not walk.
+inline void dressed(Species& s, const Input& in, std::uint64_t other=0) {
+    auto& c=s.genome; if (c.cover==creature::Cover::fur && c.plan==creature::Plan::walker && s.way<Way::folk && !c.shell && !c.roll) {
+        const auto& env=in.planet.env; const pelage::World w{in.starK,double(env.light_permille)/1000,in.soil,in.sand,in.cover}; const double warm=s.airC*.5+(std::max(s.warm.lo,-60.)+std::min(s.warm.hi,45.))*.25;
+        const auto p=pelage::of(w,{s.massKg,warm,s.npp,s.dry,s.woods,s.snow,s.dark,c.quills>0},c.seed+other*0x9e3779b97f4a7c15ull); c.base=p.back; c.belly=p.belly; c.mark=p.mark; c.contrast*=p.contrast; c.dye=p.dye; c.bleach=p.bleach; c.winter=p.winter;
+        if (s.gift==7) { c.base=creature::mix(c.base,in.cover,.50); c.mark=creature::mix(c.mark,in.cover*.5,.4); c.winter=0; }      // algae live in it
+    }
+    if (c.cover!=creature::Cover::fur || c.plan!=creature::Plan::walker || s.way>=Way::folk || c.coat>0 || c.shag>0 || c.quills>0 || c.shell || c.roll || c.span>0) return;
+    c.wool=std::clamp((20-(s.warm.lo+s.warm.hi)/2)/30,0.,1.)*std::clamp(.55+.25*std::log10(std::max(s.massKg,1.)),.6,1.);
+}
+/// All kinds of a planet. Those that were told apart by colour alone must be so in their new one: whoever comes too near to another tries further draws of its lot.
+inline void dressed(std::vector<Species>& all, const Input& in) {
+    std::vector<std::size_t> furred; for (std::size_t i=0;i<all.size();++i) { const Species was=all[i]; dressed(all[i],in); if (all[i].genome.dye.x<=0) continue;
+        const auto near=[&](const Species& s) { double d=1; for (std::size_t k:furred) d=std::min(d,unlike(s.genome,all[k].genome,s.massKg,all[k].massKg)); return d; };
+        double best=was.realm<0 ? 1 : near(all[i]); for (std::uint64_t n=1;best<.15 && n<=40;++n) { Species s=was; dressed(s,in,n); if (const double d=near(s);d>best) { best=d; all[i]=std::move(s); } }
+        furred.push_back(i); }
+}
 
 /// The people of the woods: upright, with two pairs of arms, one to climb and one to work, under a coat of long locks that the rain runs down.
 /// Weight from food as for beasts of that size; legs and arms from gravity, the coat from warmth, its colour from the leaves they hide among. They live in glades and at the edges, where the light comes down.
