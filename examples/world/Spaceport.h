@@ -55,8 +55,8 @@ public:
     void yard(std::vector<rocket::fleet::Vessel> v) { yard_=std::move(v); stale_=aged_=true; }
     /// Ships that the model has worked out (src/Shipwright.h), berths after those of the yard; the first of them is the one that goes to other planets.
     void built(std::vector<rocket::wright::Ship> v, double tall) { built_=std::move(v); tall_=tall; stale_=aged_=true; }
-    /// What they have at a small body (MineForm.h). One that was brought goes round their planet, forty of its radii out; one that was not stays near on its own year round the star, `days` long.
-    void mine(const rocket::Mine& q, double days, Vec pole) { mine_=q; aged_=true; if (!q.can || body_<0) return; const double r=q.far ? 1.2e9 : radius_*40, n=2*planet::kPi/(std::max(days,1.)*86400); lode_=orbits::circle(q.far ? n*n*r*r*r : sky_.mu(body_),r,pole,.35,1.7*spec_.people,.8*spec_.people+1); }
+    /// What they have at a small body (MineForm.h). One that was brought goes round their planet, forty of its radii out or under `room`, clear of the nearest moon; one that was not stays near on its own year round the star, `days` long.
+    void mine(const rocket::Mine& q, double days, Vec pole, double room=1e30) { mine_=q; aged_=true; if (!q.can || body_<0) return; const double r=q.far ? 1.2e9 : std::min(radius_*40,room), n=2*planet::kPi/(std::max(days,1.)*86400); lode_=orbits::circle(q.far ? n*n*r*r*r : sky_.mu(body_),r,pole,.35,1.7*spec_.people,.8*spec_.people+1); }
     bool mines() const { return mine_.can; }
     double gathered() const { return rocket::gathered(taste_,mine_); }
     struct Berth { int hull=0; Vec at, nose, side; }; void berths(std::vector<Berth> b) { berths_=std::move(b); }
@@ -333,13 +333,15 @@ void main(){ gl_Position=cClip*vec4(cAt.xyz+cRight.xyz*a_at.x+cAhead.xyz*a_at.y+
     static constexpr const char* kVertex=R"(
 layout(location=0) in vec3 a_at; layout(location=1) in vec4 a_n; layout(location=2) in vec4 a_c; layout(location=3) in vec2 a_uv; layout(location=4) in vec4 a_l;
 out vec3 v_pos; out vec3 v_n; out vec3 v_own; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec4 v_c; out vec4 v_l; out vec2 v_uv; flat out float v_stuff;
+// The table of the air ends at its top. Farther out a star that stands under the level may be clear of the planet: what counts is where its ray comes into the air.
+vec3 starAt(float r,float mu){ float y=aSize.y, b=r*sqrt(max(1.-mu*mu,0.)); if(r<=y) return airSunAt(r,mu); return mu>=0.||b>=y?airSunAt(y,1.):airSunAt(y,-sqrt(max(1.-b*b/(y*y),0.))); }
 void main(){ vec3 n=a_n.xyz/127.5-1., s=cAt.xyz+cRight.xyz*a_at.x+cAhead.xyz*a_at.y+cUp.xyz*a_at.z, up=normalize(s*cAt.w+aEye.xyz); float mu=dot(up,aTo.xyz), r=max(length(s*cAt.w+aEye.xyz),aSize.x);
 #ifdef SUNS
   airUp=up;
 #endif
   v_pos=s; v_own=a_at; v_n=normalize(cRight.xyz*n.x+cAhead.xyz*n.y+cUp.xyz*n.z); v_c=vec4(a_c.rgb*a_c.rgb,a_c.a); v_l=a_l; v_uv=a_uv; v_stuff=a_n.w;
   // Over the air the sky is black and only the lit planet below shines back.
-  float dip=sqrt(max(1.-aSize.x*aSize.x/(r*r),0.)), thin=airy()?exp(-max(r-aSize.x,0.)/20000.):0.; v_sun=airSunAt(r,mu)*.31830989*smoothstep(-.012,.012,mu+dip); v_sky=(airy()?airSky(mu):vec3(0.))*thin*.31830989; airThrough(normalize(s),length(s)*cAt.w,v_haze,v_left); gl_Position=u_viewProj*vec4(place(s),1.); }
+  float dip=sqrt(max(1.-aSize.x*aSize.x/(r*r),0.)), thin=airy()?exp(-max(r-aSize.x,0.)/20000.):0.; v_sun=starAt(r,mu)*.31830989*smoothstep(-.012,.012,mu+dip); v_sky=(airy()?airSky(mu):vec3(0.))*thin*.31830989; airThrough(normalize(s),length(s)*cAt.w,v_haze,v_left); gl_Position=u_viewProj*vec4(place(s),1.); }
 )";
     // Stuffs of RocketForm.h: 0 poured glass, 1 living skin, 2 threads, 3 ice, 4 cut rock, 5 reef, 6 burnt, 7 hard ground, 8 lamp, 9 glass, 10 sail, 11 dark.
     static constexpr const char* kFragment=R"(
@@ -401,7 +403,7 @@ void main(){
   if(cHow.y>0.||cSoil.w>.5) c+=base*(1.-metal*.6)*vec3(1.,.90,.74)*(.035+.05*smoothstep(.9,-.2,lift))*night*open*smoothstep(400.,60.,v_own.z);
   if(own_>0.&&(s==1||s==12)) c+=base*own_*night*.012;
   if(s==8) c=v_c.rgb*(.50+1.7*night);
-  if(s==16){ vec3 m=v_own*.10+cHow.w; float skin=many(m+.35*many(m*2.3)), crack=smoothstep(.10,.0,abs(skin-.5)); c=v_c.rgb*v_c.rgb*mix(1.1,4.2,max(crack,smoothstep(.62,.50,skin)*.55)); }
+  if(s==16){ vec3 m=v_own*.10+cHow.w; float skin=many(m+.35*many(m*2.3)), crack=smoothstep(.10,.0,abs(skin-.5)); float edge=.45+.55*max(dot(n,v),0.); c=v_c.rgb*mix(.45,2.1,max(crack,smoothstep(.64,.46,skin)*.6))*edge; }
   if(aTorch.x>0.) c+=(base*(1.-metal)+F0*.4*metal)*torchOn(v_pos,n,face,cAt.w);
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.);
 }
@@ -410,9 +412,11 @@ void main(){
     // A strand from knot to knot, turned to the eye, never thinner than a point of the picture: where it would be, it lets through what is behind.
     static constexpr const char* kLineVertex=R"(
 out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec3 v_side; out vec3 v_to; out float v_over; out float v_v; out float v_thin; out float v_long; flat out vec3 v_star;
+// The table of the air ends at its top. Farther out a star that stands under the level may be clear of the planet: what counts is where its ray comes into the air.
+vec3 starAt(float r,float mu){ float y=aSize.y, b=r*sqrt(max(1.-mu*mu,0.)); if(r<=y) return airSunAt(r,mu); return mu>=0.||b>=y?airSunAt(y,1.):airSunAt(y,-sqrt(max(1.-b*b/(y*y),0.))); }
 void main(){ v_star=aTo.xyz; int q=gl_VertexID/6, k=gl_VertexID%6, i=q+(k==1||k==4||k==5?1:0); float g=k==0||k==1||k==4?-1.:1.;
   vec4 a=lAt[i], b=lSide[i]; vec3 s=a.xyz+b.xyz*a.w*g; vec3 e=s*lHow.x+aEye.xyz; float r=max(length(e),aSize.x), mu=dot(e/length(e),aTo.xyz), dip=sqrt(max(1.-aSize.x*aSize.x/(r*r),0.)), thin=airy()?exp(-max(r-aSize.x,0.)/20000.):0.;
-  v_sun=airSunAt(r,mu)*.31830989*smoothstep(-.012,.012,mu+dip); v_sky=(airy()?airSky(mu):vec3(0.))*thin*.31830989+v_sun*.08*dip; airThrough(normalize(s),length(s)*lHow.x,v_haze,v_left); v_side=b.xyz; v_to=-normalize(s); v_over=b.w; v_v=g; v_long=float(i); v_thin=lHow.z>0.?1.:exp(-max(length(e)-lTone.y,0.)/lTone.x); gl_Position=lClip*vec4(place(s),1.); }
+  v_sun=starAt(r,mu)*.31830989*smoothstep(-.012,.012,mu+dip); v_sky=(airy()?airSky(mu):vec3(0.))*thin*.31830989+v_sun*.08*dip; airThrough(normalize(s),length(s)*lHow.x,v_haze,v_left); v_side=b.xyz; v_to=-normalize(s); v_over=b.w; v_v=g; v_long=float(i); v_thin=lHow.z>0.?1.:exp(-max(length(e)-lTone.y,0.)/lTone.x); gl_Position=lClip*vec4(place(s),1.); }
 )";
     static constexpr const char* kLineFragment=R"(
 flat in vec3 v_star; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec3 v_side; in vec3 v_to; in float v_over; in float v_v; in float v_thin; in float v_long; layout(location=0) out vec4 o;

@@ -2200,7 +2200,7 @@ public:
         if (body<0 || std::size_t(body)>=space.bodies.size()) return false; const auto& b=space.bodies[std::size_t(body)]; const auto& x=extra[std::size_t(body)]; dirty=true;
         if (!spaceport) { auto l=std::make_unique<Spaceport>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; const auto& w=views[std::size_t(i)]; const double R=space.bodies[std::size_t(i)].radius; return Ground::Floor{&w,w.frame.eye,w.frame.unit,ground.stride}.height(d,R,h) || ground.height(i,d,R,h) ? h : NAN; },lean,true); l->instant(atOnce); if (spaceport=l.get(); !add(std::move(l))) { spaceport=nullptr; return false; } }
         SpaceportSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.turn=c["turn"].toDouble(90); w.people=unsigned(c["people"].toDouble(1)); for (int k=0;k<rocket::kCrafts;++k) if (c["craft"].str()==rocket::kCraftNames[std::size_t(k)]) w.craft=k; w.load=c["tonnes"].toDouble(7); if (c.has("stuffs")) { const auto& m=c["stuffs"]; rocket::ascent::Means q; q.fibre={m["fibrePa"].toDouble(4e8),m["fibreDensity"].toDouble(1300),1.5}; q.metal=m["metal"].toDouble(); q.film=m["film"].toDouble(); q.power=m["power"].toDouble(3e10); w.means=q; } w.fire=c["fire"].boolean(); w.wet=x.sea; if (x.soil) { w.soil[0]=x.soil->x; w.soil[1]=x.soil->y; w.soil[2]=x.soil->z; }
-        w.world={x.gravity,b.radius,x.pressure,x.middleC+273.15,c["molar"].toDouble(.02896),x.day*3600}; spaceport->set(body,b.radius,w); { std::vector<rocket::fleet::Vessel> ships; if (c.has("watts") && spaceport->other()) { const auto drive=rocket::fleet::driveOf(spaceport->lift().go.way,w.means ? *w.means : rocket::ascent::Means{}); for (int k=0;k<rocket::fleet::kSteps;++k) ships.push_back(rocket::fleet::ship(rocket::fleet::Step(k),drive,c["watts"][std::size_t(k)].toDouble(),1361,w.load*1000)); } spaceport->yard(std::move(ships)); std::vector<double> row; if (c.has("ship")) for (const auto& q:c["ship"].items()) row.push_back(q.toDouble()); const auto ship=rocket::wright::unpack(row); spaceport->built(ship.can ? std::vector{ship} : std::vector<rocket::wright::Ship>{},c["tall"].toDouble(1.7)); } every_=c["everyDays"].toDouble(0); first_=c["first"].toDouble(2451545); liftoff_=0;
+        w.world={x.gravity,b.radius,x.pressure,x.middleC+273.15,c["molar"].toDouble(.02896),x.day*3600}; spaceport->set(body,b.radius,w); { std::vector<rocket::fleet::Vessel> ships; if (c.has("watts") && spaceport->other()) { const auto drive=rocket::fleet::driveOf(spaceport->lift().go.way,w.means ? *w.means : rocket::ascent::Means{}); for (int k=0;k<rocket::fleet::kSteps;++k) ships.push_back(rocket::fleet::ship(rocket::fleet::Step(k),drive,c["watts"][std::size_t(k)].toDouble(),1361,w.load*1000)); } spaceport->yard(std::move(ships)); std::vector<double> row; if (c.has("ship")) for (const auto& q:c["ship"].items()) row.push_back(q.toDouble()); const auto ship=rocket::wright::unpack(row); spaceport->built(ship.can ? std::vector{ship} : std::vector<rocket::wright::Ship>{},c["tall"].toDouble(1.7)); } starts_=c["everyDays"].toDouble(0); first_=c["first"].toDouble(2451545); liftoff_=0;
         orbits::Reach r; r.satellites=std::clamp(int(c["satellites"].toDouble(0)),0,240); r.station=c["station"].boolean(); int moons=int(c["moons"].toDouble(0)), planets=int(c["planets"].toDouble(0)), away=0; const int star=space.starOf(body);
         for (std::size_t i=0;i<space.bodies.size() && moons>0;++i) { const auto& m=space.bodies[i]; if (m.parent==body && !m.gone && !m.stands && m.a>0 && m.e<.9 && (m.look==Body::Rock || m.look==Body::Globe || m.look==Body::Point) && m.radius>5e4) { r.targets.push_back(int(i)); --moons; } }
         std::vector<std::pair<double,int>> near; for (std::size_t i=0;i<space.bodies.size();++i) { const auto& m=space.bodies[i]; if (int(i)!=body && m.parent==b.parent && !m.gone && m.a>0 && m.e<.9 && m.look!=Body::Giant && !Space::shines(m) && m.radius>1e6 && b.a>0) near.push_back({std::fabs(std::log(m.a/b.a)),int(i)}); } std::sort(near.begin(),near.end());
@@ -2208,21 +2208,21 @@ public:
         orbits::Sky s; s.star=star; s.from=[this](int a, int t, double when) { return space.from(a,t,when); }; s.mu=[this](int i) { return weight(i); }; const double low=b.radius+(spaceport->other() ? std::max(spaceport->lift().go.way==rocket::ascent::Way::Thread ? 6e5 : spaceport->lift().go.orbit,2e5) : spaceport->launch().orbit);
         s.low=[this,body,low](int i) { if (i==body) return low; const auto& q=space.bodies[std::size_t(i)]; const auto& e=extra[std::size_t(i)]; return q.radius+rocket::flight::orbitHeight({weight(i)/(q.radius*q.radius),q.radius,e.airy ? e.pressure : 0,e.middleC+273.15,.02896,e.day*3600}); };
         spaceport->fleet(r,std::move(s),[this](int i, double when, Vec v) { return space.axes(i,when).in(v); },Space::still(b).y,away);
-        { rocket::Mine q; if (c.has("mine")) { const auto& m=c["mine"]; q.can=true; q.kind=int(m["kind"].toDouble(2)); q.wide=std::clamp(m["wide"].toDouble(100),4.,400.); q.light=m["light"].toDouble(1e6); q.plant=m["plant"].toDouble(1e7); q.skin=m["skin"].boolean(); q.loop=m["loop"].boolean(); q.drinks=m["drinks"].boolean(); q.leaf=m["leaf"].boolean(); q.far=m["far"].boolean(); } spaceport->mine(q,365,Space::still(b).y); }
+        { rocket::Mine q; if (c.has("mine")) { const auto& m=c["mine"]; q.can=true; q.kind=int(m["kind"].toDouble(2)); q.wide=std::clamp(m["wide"].toDouble(100),4.,400.); q.light=m["light"].toDouble(1e6); q.plant=m["plant"].toDouble(1e7); q.skin=m["skin"].boolean(); q.loop=m["loop"].boolean(); q.drinks=m["drinks"].boolean(); q.leaf=m["leaf"].boolean(); q.far=m["far"].boolean(); } double moon=1e30; for (const auto& m:space.bodies) if (m.parent==body && !m.gone && !m.stands && m.radius>5e4 && m.a>low*3) moon=std::min(moon,m.a*(1-m.e)); spaceport->mine(q,365,Space::still(b).y,moon*.6); }
         return true;
     }
-    double every_=0, first_=0;
+    double starts_=0, first_=0;
     /// Seconds from the lift-off that is shown: the one that was asked for, or the last or next of the schedule.
     double sinceLiftoff() const {
-        if (liftoff_>0) { const double t=(jd-liftoff_)*86400; if (std::fabs(t)<std::max(3*3600.,spaceport ? spaceport->lasts() : 0.)) return t; } if (every_<=0) return -1e5;
-        const double n=std::floor((jd-first_)/every_), t=(jd-first_-n*every_)*86400; return t<std::min(2.*3600,every_*43200) ? t : std::max(t-every_*86400,-1e5);
+        if (liftoff_>0) { const double t=(jd-liftoff_)*86400; if (std::fabs(t)<std::max(3*3600.,spaceport ? spaceport->lasts() : 0.)) return t; } if (starts_<=0) return -1e5;
+        const double n=std::floor((jd-first_)/starts_), t=(jd-first_-n*starts_)*86400; return t<std::min(2.*3600,starts_*43200) ? t : std::max(t-starts_*86400,-1e5);
     }
     bool launching() const { return spaceport && spaceport->can() && spaceport->busy() && home_==spaceport->body(); }
     /// what: 1 the rocket, 2 the station, 3 a ship, 4 a satellite; 0 lets go. ground: the rocket from a place beside the pad.
     bool escort(int what, int which, bool ground) {
         port_.on=false; dirty=true; if (what<=0) { unescort(); return true; } if (!spaceport || aged>=0) return false;
         const auto kind=what==1 ? Escort::Rocket : what==2 ? Escort::Station : what==3 ? Escort::Ship : what==5 ? Escort::Mine : Escort::Satellite; if (kind==Escort::Rocket && !spaceport->can()) return false;
-        if (kind!=Escort::Rocket) { const auto q=spaceport->seen(what==4 ? 0 : what==5 ? 3 : what-1,which,jd); if (q.body<0) return false; go(q.body,Spot{},false); escort_.watch(q.body,kind,false,.9,which); if (kind==Escort::Ship) escort_.away(std::max(3.4,spaceport->wide(which)*2.4/q.size)); if (kind==Escort::Mine) escort_.away(spaceport->gathered()*2.1/q.size); return true; }
+        if (kind!=Escort::Rocket) { const auto q=spaceport->seen(what==4 ? 0 : what==5 ? 3 : what-1,which,jd); if (q.body<0) return false; go(q.body,Spot{},false); escort_.watch(q.body,kind,false,.9,which); if (kind==Escort::Ship) escort_.away(std::max(3.4,spaceport->wide(which)*2.4/q.size)); if (kind==Escort::Mine) escort_.away(spaceport->gathered()*2.7/q.size); return true; }
         if (escort_.on() && escort_.what()==Escort::Rocket) { escort_.ground(ground); return true; }
         const int body=spaceport->body(); const Vec pad=spaceport->place(0,0,0); if (spaceport->busy() && !ground) { go(body,Spot{},false); escort_.watch(body,kind,false); return true; }
         if (pose_.body!=body || !loose() || length(pose_.eye-pad)>4000) { go(body,Spot{normalize(pad),1100,spaceport->spec().turn*kPi/180+kPi/2,1.32},true); port_={true,ground,0}; return true; }
@@ -2854,6 +2854,7 @@ public:
             const double r=length(to[i])-space.bodies[i].radius; if (r<0 && int(i)!=e.body && space.bodies[i].look==Body::Place) continue;      // inside a galaxy or a nebula one is with its star or hole, not put out of its ball
             if (r<best) { best=r; near=int(i); }
         }
+        if (escort_.on()) near=e.body;      // a ship or a rock that passes a moon is still told from its own body, and so is its light
         const Axes own=space.axes(near,jd);
         const Vec dir=normalize(own.in(to[std::size_t(near)]));
         if (surge) surge->stand(near==surge->body() ? length(to[std::size_t(near)])-space.bodies[std::size_t(near)].radius : 1e9,dir,jd,dt); if (surge && sea) sea->within(seaOf==surge->body() && surge->under()>.3);
@@ -3131,7 +3132,8 @@ public:
                     star->exposure(float(std::exp(std::log(glare_(as))*(1-clampd(std::log(wide/from(b))/std::log(4.),0,1))))); }      // in a close pair both show their shape
             }
             if (int(i)==beacon) continue;
-            if (((!in || (px<.02 && !gassy(int(i),d))) && !space.heavy(int(i))) || (aged>=0 && b.parent==aged && epoch->now().moons<.5f)) continue;     // before the birth of its moons there are none
+            const bool told=escort_.on() && int(i)==escort_.body();      // what the camera stays with is drawn with its body, though that lies behind the camera
+            if (((!in || (px<.02 && !gassy(int(i),d))) && !told && !space.heavy(int(i))) || (aged>=0 && b.parent==aged && epoch->now().moons<.5f)) continue;     // before the birth of its moons there are none
             x.seen=true;
             if (sea && x.sea && seaOf!=int(i) && (seaOf<0 || int(i)==near)) { seaOf=int(i); sea->shoals(x.knee>0); sea->set(seaOf,{.radius=b.radius,.gravity=x.gravity,.pressurePa=x.pressure,.windMS=x.knee>0 ? 3. : 7.,.dayHours=x.day,.locked=x.locked}); if (floes) floes->set(*dev,seaOf); if (pack) pack->set(*dev,seaOf); if (bergs) bergs->set(seaOf);
                 if (vents) vents->set(seaOf); inhabit(); }
