@@ -91,6 +91,7 @@
 #include "Melts.h"
 #include "Plumes.h"
 #include "Pulse.h"
+#include "LeviathanLayer.h"
 #include "Undersea.h"
 #include "WetLens.h"
 #include "WaterlinePass.h"
@@ -324,7 +325,7 @@ public:
     int aside_{}, turn_{}; double behind_{};      // aside()
     Cosmos cosmos;                              // the history of the Universe: while it is on, nothing else is drawn
     Glow glow;                                  // comas and tails of comets, cores and jets of quasars
-    Undersea* undersea=nullptr; bool submerged=false;
+    Undersea* undersea=nullptr; LeviathanLayer* leviathans=nullptr; bool submerged=false;
     Sky stars;
     Belt belt; int ours=-1;                     // ours: our Sun, the only star whose small bodies are known
     Zodiac zodiac; Oort oort; float oortSign[3]{0,0,0};      // the sign: where the name of the Oort cloud stands, shares of the page, and how strong it is
@@ -927,6 +928,7 @@ public:
                     undersea->stage.ahead=[this](const Frame& f) { return wrecks->ahead(f); }; }
                 auto v=std::make_unique<Vents>(*sea,*undersea,lean); if (vents=v.get(); !add(std::move(v))) vents=nullptr;
                 undersea->guests=[this](const Frame& f, const SeaLife::Put& put) { if (vents) vents->life(f,put); };
+                auto g=std::make_unique<LeviathanLayer>(*undersea,[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; },lean); if (leviathans=g.get(); !add(std::move(g))) leviathans=nullptr;
             }
         }
         auto t=std::make_unique<Stones>(lean ? StonesQuality::phone() : StonesQuality{}); if (stones=t.get(); !add(std::move(t))) stones=nullptr;
@@ -1127,6 +1129,9 @@ public:
     std::string swimmers() const {
         std::string o; if (!undersea || !submerged || views.empty()) return o;
         const auto v=camera.view(); const auto& f=views[std::size_t(dive.body())].frame; const double th=std::tan(camera.fovY*.5), asp=double(f.width)/f.height;
+        if (leviathans && leviathans->seen().on && leviathans->seen().metres<undersea->sight()*1.5) {      // the largest first
+            const auto& q=leviathans->seen(); const float3 c=v.transformPoint(f.toScene(q.at)); const bool ahead=c.z<0; static constexpr const char* names[]{"Громада","Лента","Колокол"};
+            o+=std::string(names[q.plan])+"\t\t"+std::to_string(q.metres)+"\t"+std::to_string(ahead ? .5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x) : -1.)+"\t"+std::to_string(ahead ? .5-.5*(c.y/(-c.z*th)+camera.lensShift.y) : -1.)+"\tГигант больших глубин. Облик нарисован нами, размер выведен моделью из холода и тяжести этой планеты\t0\n"; }
         for (const auto& q:undersea->life().seen()) { const float3 c=v.transformPoint(f.toScene(f.eye+q.top)); const bool ahead=c.z<0; const auto& k=*q.kind;
             o+=k.name+"\t"+k.latin+"\t"+std::to_string(q.distance)+"\t"+std::to_string(ahead ? .5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x) : -1.)+"\t"+std::to_string(ahead ? .5-.5*(c.y/(-c.z*th)+camera.lensShift.y) : -1.)+"\t"+k.line+"\t"+(k.film ? "1" : "0")+"\n"; }
         return o;
@@ -1182,6 +1187,15 @@ public:
         const auto& x=extra[std::size_t(seaOf)]; undersea->set(seaOf,x.coldC,x.middleC);
         if (x.id=="earth") undersea->life().earth(); else if (!x.life.empty()) undersea->life().computed(x.life); else undersea->life().none();
         if (x.sstWidth) undersea->temperatures(x.sstWidth,int(x.sst.size())/x.sstWidth,x.sst.data(),x.sstScale,x.sstLow);
+        if (leviathans) leviathans->set(seaOf,0,giants(x));
+    }
+    /// The giants of the deep of a planet (planet/Leviathan.h): where the model gives its seas swimming animals. Not on the Earth, whose animals are real, nor where a film says who lives there.
+    static std::vector<planet::Leviathan::Kind> giants(const Extra& x) {
+        if (x.id=="earth" || x.bygone) return {}; bool swims=false; std::istringstream lines(x.life);
+        for (std::string l;std::getline(lines,l);) {
+            if (l.starts_with("kind ")) { std::istringstream all(l), in(l); std::string part[4], word, file; for (auto& p:part) std::getline(all,p,'|'); if (part[3]=="1") return {}; double q=0; int way=5; if (in>>word>>file>>q>>q>>q>>way) swims|=way<4; continue; }      // SeaKinds.h: those that swim, the last word tells of a film
+            std::istringstream in(l); std::string word, plan, id; double share=0; if (in>>word>>plan>>id>>share && word=="body" && share>=100) for (const char* p:{"plan_finned","plan_tentacled","plan_radial","plan_flippered"}) swims|=plan==p; }
+        if (!swims) return {}; std::uint32_t seed=0; for (char c:x.id) seed=seed*131+std::uint8_t(c); return planet::Leviathan::of({x.gravity,x.middleC,seed});
     }
     // ---- the free camera (Dive.h): over land and sea and under water
     /// The camera of the last frame in the axes of the body it is at: whoever takes over starts from here, so nothing jumps.
@@ -1629,7 +1643,7 @@ public:
     /// The animals and the trees of a ground of another age (animals() of a table with `past`, the canopy of then.js) are of its own time.
     bool ours_(const Layer& l) const {
         if (home_>=0 && ((&l==herd || &l==fauna) ? bygone_.contains(home_) : (&l==forest || &l==grass) && extra[std::size_t(home_)].bygone)) return false;
-        const Layer* now[]{craft,swarm,traffic,cities,landmarks,wrecks,fountains,smokes,eruptions,traces,fallen,herd,fauna,grass,moss,forest,vents,undersea};
+        const Layer* now[]{craft,swarm,traffic,cities,landmarks,wrecks,fountains,smokes,eruptions,traces,fallen,herd,fauna,grass,moss,forest,vents,undersea,leviathans};
         return std::find(std::begin(now),std::end(now),&l)!=std::end(now);
     }
 
@@ -3711,6 +3725,12 @@ EMSCRIPTEN_KEEPALIVE const double* world_under() {
     s[1]=std::max(-d.height(),0.0); s[2]=d.bed(); s[3]=r.pressurePa; s[4]=r.temperatureC; s[5]=r.light; s[6]=r.measured; s[7]=d.level(); s[8]=d.pitch()*180/kPi; s[9]=d.heading()*180/kPi; s[10]=planet::latitude(d.direction()); s[11]=planet::longitude(d.direction());
     return s;
 }
+/// The giants of the deep (LeviathanLayer.h) of the sea at hand: how many kinds, is one there, which plan (0 grazer, 1 ribbon, 2 bell), its length, metres to its skin, how many times it has called, what it does (1 comes, 2 beside the eye, 3 leaves).
+EMSCRIPTEN_KEEPALIVE const double* world_leviathan() {
+    static double s[7]; std::fill(s,s+7,0.); const auto* l=app->leviathans; if (!l) return s; s[0]=double(l->kinds().size()); if (!app->submerged) return s; const auto& q=l->seen(); s[1]=q.on; s[2]=q.plan; s[3]=q.length; s[4]=q.metres; s[5]=q.calls; s[6]=q.state; return s;
+}
+/// Calls one, as soon as the eye is deep enough: which of its kinds, -1 the next. 0: nobody lives here.
+EMSCRIPTEN_KEEPALIVE int world_leviathan_call(int which) { app->dirty=true; return app->leviathans && app->leviathans->meet(which); }
 /// Who swims and grows near by, the nearest first: name, Latin name or id, metres; a line each.
 EMSCRIPTEN_KEEPALIVE const char* world_near() {
     static std::string o; o=app->swimmers();

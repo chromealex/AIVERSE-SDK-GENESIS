@@ -336,7 +336,7 @@ onmessage = async e => {
   }
   if (m.close !== undefined) { for (const w of [...line, ...doing]) if (w.body === m.close) drop(w.key); if (bodies[m.close] !== undefined) g._world_close(bodies[m.close]); delete bodies[m.close]; delete measured[m.close]; return; }
   // The finest places of an invented planet (planet/Vistas.h), and where to stand.
-  if (m.shoal !== undefined) { let place = ''; try { if (bodies[m.shoal] !== undefined) place = g.UTF8ToString(g._world_shoal(bodies[m.shoal], m.lat, m.lon)); } catch (x) { console.warn('shoal: ' + x.message); } postMessage({ shoal: m.shoal, place }); return; }
+  if (m.shoal !== undefined) { let place = ''; try { if (bodies[m.shoal] !== undefined) place = g.UTF8ToString(g[m.deep ? '_world_deep' : '_world_shoal'](bodies[m.shoal], m.lat, m.lon)); } catch (x) { console.warn('shoal: ' + x.message); } postMessage({ shoal: m.shoal, place }); return; }
   if (m.vistas !== undefined) { let list = []; try { if (bodies[m.vistas] !== undefined) list = JSON.parse(g.UTF8ToString(g._world_vistas(bodies[m.vistas], m.count))); } catch (x) { console.warn('vistas: ' + x.message); } postMessage({ vistas: m.vistas, list }); return; }
   if (m.verdure !== undefined) { if (bodies[m.verdure] !== undefined) g._world_verdure(bodies[m.verdure], m.years); postMessage({ verdant: m.verdure }); return; }
   if (m.tread !== undefined) { if (bodies[m.tread] !== undefined) g._world_tread(bodies[m.tread], m.lat, m.lon, m.begins); return; }

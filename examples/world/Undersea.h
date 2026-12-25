@@ -212,6 +212,8 @@ public:
     // For whoever is drawn in this light after it (Vents.h): Sea::optics() with lampOn, dayAt, lit, seen and the block U3 of kBlock.
     std::string optics() const { const auto n=std::to_string(sea_.textures()); return sea_.optics()+kBlock+"uniform sampler2D tex"+n+";\n#define SKIN tex"+n+"\n"+kLit; }
     int textures() const { return sea_.textures()+1; }
+    /// The block U3 for a vertex shader of whoever is drawn after it: lClip, lUnit and the rest, see kBlock.
+    static const char* words() { return kBlock; }
     void bind(gfx::Device& dev, const Frame& f) const { sea_.bind(dev,f); dev.setTexture(sea_.textures(),rays_); dev.setUniforms(3,&u_,sizeof(u_)); }
     /// The lamp (metres from the eye, body axes; w its light), where it aims (w: 1 in the dark), how far one sees.
     float4 lampAt() const { return u_.lamp; }
