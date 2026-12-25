@@ -139,8 +139,8 @@ inline Pelt::Style peltOf(const std::string& name) {
         {"lion",{.0300f,.0053f,28000}}, {"jaguar",{.0200f,.0040f,28000}}, {"capybara",{.0607f,.0040f,28000}},
         {"zebra",{.0150f,.0056f,28000}}, {"horse",{.0150f,.0056f,28000}}, {"wildebeest",{.0210f,.0056f,28000}}, {"gazelle",{.0180f,.0037f,28000}}, {"giraffe",{.0200f,.0081f,28000}},
         {"deer",{.0405f,.0056f,28000}},
-        // Long hair of the cold and of deserts with cold nights: a bison has it on the forehand, a reindeer under the neck, the wool of a guanaco is of one length.
-        {"bison",{.0675f,.0110f,20000,false,.27f,.42f,.18f,.24f}}, {"reindeer",{.0621f,.0072f,20000,false,.20f,.26f,.17f,.28f}}, {"guanaco",{.0607f,.0068f,20000,false,.15f,.20f,.17f,.80f}}, {"dromedary",{.0486f,.0081f,20000,false,.18f,.38f,.25f,.27f}} };
+        // Long hair of the cold: a bison has it on the forehand, a reindeer under the neck, the wool of a guanaco is of one length.
+        {"bison",{.0675f,.0110f,20000,false,.27f,.42f,.18f,.24f}}, {"reindeer",{.0621f,.0072f,20000,false,.20f,.26f,.17f,.28f}}, {"guanaco",{.0607f,.0068f,20000,false,.15f,.20f,.17f,.80f}}, {"dromedary",{.0486f,.0081f,28000}} };
     for (const auto& c:coats) if (const std::string n=c.name;name==n || name.rfind(n+'.',0)==0) return c.style;
     const auto ends=[&](const char* q) { const std::string t=q; return name.size()>t.size() && name.compare(name.size()-t.size(),t.size(),t)==0; };
     if (ends(".woolly")) return {.1215f,.0085f,20000,false,.26f,.17f,.05f,.9f};
