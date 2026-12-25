@@ -64,6 +64,8 @@ public:
         gfx::TextureDesc d; d.width=w; d.height=h; d.format=which==4 ? gfx::PixelFormat::R8 : which ? gfx::PixelFormat::RGBA8 : gfx::PixelFormat::R16F; d.repeat=true; d.data=data; d.label="epoch map";
         t={dev.createTexture(d),w,h}; return t.at.valid();
     }
+    /// Gives the maps back; nothing is drawn until all of them have come again.
+    void empty(gfx::Device& dev) { for (auto& t:maps_) if (t.at.valid()) { dev.destroyTexture(t.at); t={}; } }
     /// The sheets: four floats a corner (direction of today, plate), four corners a sheet: north west, south west, north east, south east; null: the planet has none.
     bool sheets(gfx::Device& dev, const float* v, int corners) {
         if (sheet_.valid()) dev.destroyBuffer(sheet_); if (list_.valid()) dev.destroyBuffer(list_); sheet_={}; list_={}; corners_=0; if (!v || corners<=0 || corners>65535) return !v;
