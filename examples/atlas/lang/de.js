@@ -3554,6 +3554,7 @@ GENESIS_LANG({
 "сгорела":"verbrannt",
 "стал кольцом":"wurde Ring",
 "улетит":"fliegt davon",
+"Помещение загружается. В первый раз это может занять минуту":"Der Raum wird geladen. Beim ersten Mal kann das eine Minute dauern",
 "Загружается: {x}":"Wird geladen: {x}",
 "Не удалось загрузить: {x}":"Konnte nicht geladen werden: {x}",
 "на дне, найден в {y}":"am Grund, gefunden {y}",

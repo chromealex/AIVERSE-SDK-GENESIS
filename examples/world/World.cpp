@@ -1965,7 +1965,7 @@ public:
         if (wanted && ship(near)) shipRoom(ship::Hangar);      // the way in: a browser builds it for half a minute the first time, so it begins as soon as one is near
         if (pier_.on && !course.flying() && course.body()==pier_.body && frames>2 && pose_.body==pier_.body) {
             dirty=true;
-            if (shipRoom(ship::Hangar)) {
+            late(shipRoom(ship::Hangar),dt); if (late_<=0) {
                 pier_.waited+=std::min(dt,.5);      // the clock starts once the hangar is there: a browser may build it for longer than the wait
                 if (planet::length(pose_.eye-ship::Crew::mouth())>2200) { if (course.moving()) pier_.waited=0; else if (pier_.waited>20) pier_.on=false; return; }
                 crewOf=pier_.body; hold(); crew_.enter(pose_.eye,pose_.look.z*-1,pier_.stop); pier_.on=false;
@@ -2027,6 +2027,8 @@ public:
     Rim rimInRooms(int level) const {
         if (level!=6 || !station) return {}; const Hatch h=hatch(level); const auto& t=station->spec(); const Vec s=sunInRooms(level), run=planet::direction(0,t.lon), k{dot(run,h.in),dot(run,h.up),dot(run,h.right)}; if (s.x>-.02) return {0,0,-1,.01};
         const double way=t.low/-s.x, drift=dot(s,k)*way, side=drift<0 ? -1 : 1; return {-side*k.y,-side*k.z,t.narrow-side*(drift-k.x*h.radius),.004*way+.05}; }
+    double late_=0;      // seconds a browser has been building the room one waits for; 0: nothing is waited for
+    void late(bool ready, double dt) { late_=ready ? 0 : late_+std::min(dt,.5); if (late_>0) dirty=true; }
     void decks(double dt) {
         const int near=home_; const bool wanted=dock_.on || (hasRooms(near) && altitude<space.bodies[std::size_t(near)].radius*1.5);
         if (rooms && !wanted && !deck_.on()) { rooms->shutdown(*dev); rooms.reset(); }
@@ -2034,7 +2036,7 @@ public:
         if (dock_.on && !course.flying() && course.body()==dock_.body && frames>2 && pose_.body==dock_.body) {
             dock_.waited+=std::min(dt,.5); dirty=true;
             if (rooms && rooms->broken()) { pageFail(rooms->error().c_str()); roomsBroken=true; dock_.on=false; return; }
-            if (rooms && rooms->ready(*dev,dock_.level)) {
+            late(rooms && rooms->ready(*dev,dock_.level),dt); if (late_<=0) {
                 stationOf=dock_.body; const Hatch h=hatch(dock_.level); const Vec e=pose_.eye, to=pose_.look.z*-1; const Vec at{dot(e,h.in)+h.radius,dot(e,h.up),dot(e,h.right)};
                 if (planet::length(at)>900) { if (course.moving()) dock_.waited=0; else if (dock_.waited>20) dock_.on=false; return; }
                 hold(); deck_.enter(at,std::atan2(dot(to,h.right),dot(to,h.in)),std::asin(clampd(dot(to,h.up),-1,1)),h.radius,dock_.level); deck_.to(deck::Stop(dock_.stop)); dock_.on=false; emerge_=0;
@@ -2043,7 +2045,7 @@ public:
         if (!deck_.on()) return;
         if (rooms) {      // the level the lift goes to is made on the way there; one that cannot be made is not gone to
             const int to=deck_.next(); if (!rooms->want(*dev,to) || rooms->broken()) { pageFail(rooms->error().c_str()); roomsBroken=true; rooms->shutdown(*dev); rooms.reset(); deck_.leave(); lastBody=-1; go(stationOf,Spot{planet::direction(0,20),2600,0,0},false); return; }
-            deck_.wait(!rooms->ready(*dev,to)); rooms->keep(*dev,deck_.level(),to,0);
+            const bool there=rooms->ready(*dev,to); deck_.wait(!there); late(!deck_.held(),dt); rooms->keep(*dev,deck_.level(),to,0);
         }
         deck_.step(std::min(dt,.1)); dirty=true;
         if (deck_.out()) { const View v=deckView(); const Axes a=space.axes(stationOf,jd); deck_.leave(); lastBody=-1; course.take(worlds,stationOf,a.in(v.eye),{a.in(v.axes.x),a.in(v.axes.y),a.in(v.axes.z)}); }
@@ -3455,6 +3457,8 @@ EMSCRIPTEN_KEEPALIVE const float* world_deck_signs() {
     for (const auto& s:marks) { const Vec d=s.to; const double z=-dot(d,t.back); if (z<=.1) continue; const float x=float(.5+.5*(dot(d,t.right)/(z*k*wide)+c.lensShift.x)), y=float(.5-.5*(dot(d,t.up)/(z*k)+c.lensShift.y)); if (x<0 || x>1 || y<0 || y>1) continue; ++o[0]; o.insert(o.end(),{float(s.stop),s.lift ? 1.f : 0.f,x,y,float(length(d))}); }
     return o.data();
 }
+/// Seconds one has been waiting for a room of the station or the warship that the browser still builds; 0: none.
+EMSCRIPTEN_KEEPALIVE double world_room_late() { return app->dock_.on || app->pier_.on || app->deck_.on() ? app->late_ : 0; }
 EMSCRIPTEN_KEEPALIVE const double* world_aboard() { static double s[6]; if (const auto& c=app->crew_; c.on() || app->pier_.on) { const double v[]={c.on() ? 1. : 2.,double(World::pageStop(c.stop())),double(World::pageStop(c.goal())),std::max(length(c.eye()-ship::Crew::mouth()),.1),c.speed(),-1}; std::copy(std::begin(v),std::end(v),s); return s; } const auto& w=app->deck_; const double v[]={w.on() ? 1. : app->dock_.on ? 2. : 0.,double(w.stop()),w.going() ? double(w.goal()) : -1.,w.depth(),w.speed(),w.level()==deck::kCore ? w.middle()-w.eye().x : -1}; std::copy(std::begin(v),std::end(v),s); return s; }
 /// The lift of the Death Star (Lift.h): [one is inside or in its doorway (2: in the cabin), buttons, the button of this level, the one that is lit or -1, the one held down or -1, how far the door is open, speed 0..1, seconds of the ride, the button passed].
 EMSCRIPTEN_KEEPALIVE const double* world_cabin() {
