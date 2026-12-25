@@ -5,6 +5,7 @@
 // Needs from the frame: groundDepth, groundSheet (reflectance, height over the sea), groundMarks (r: small ice). From the host:
 // the air (CloudAir's functions airSun, airSky, airHaze, airWalk, hit; block U2) and heights of the ground for the shoal.
 #include "Layer.h"
+#include "Surf.h"
 #include "Volume.h"
 #include "Whirl.h"
 #include "engine/render/NereidSea.h"
@@ -54,7 +55,7 @@ public:
     void rests(bool on) { rests_=on; }  // all that belongs in the picture is there and the eye stands still
     void instant(bool on) { instant_=on; sea_->instant(on); }         // everything at once, for stills
     /// The body that has a sea; `body` as in Frame.
-    void set(int body, const SeaModel& m) { body_=body; model_=m; polar_=false; frozen_=-1; sea_->set(m.engine()); }
+    void set(int body, const SeaModel& m) { body_=body; model_=m; polar_=false; frozen_=-1; sea_->set(m.engine()); surf_.reset(); }
     bool init(gfx::Device& dev) override {
         nereid::SeaHost h;
         h.ice=[this](nereid::Vec d) { return iced({d.x,d.y,d.z}); };
@@ -89,7 +90,7 @@ public:
     }
     /// Other words for the air (Suns.h): the sea is made anew, its waves too, as the engine has no way to change the shaders alone.
     bool suns(gfx::Device& dev) override {
-        dev.waitIdle(); sea_->shutdown(dev); shaded_.shutdown(dev); afar_.shutdown(dev); sea_=std::make_unique<nereid::NereidSea>(); sea_->instant(instant_);
+        dev.waitIdle(); sea_->shutdown(dev); shaded_.shutdown(dev); afar_.shutdown(dev); sea_=std::make_unique<nereid::NereidSea>(); sea_->instant(instant_); surf_.reset();
         if (!init(dev)) return false;
         if (body_>=0) sea_->set(model_.engine());
         return true;
@@ -103,7 +104,7 @@ public:
         if (far_ && (ready ? f.altitude>kFar*1.5 : !rests_)) return;
         clear(f); drop_=whirl_ && whirl_->body==body_ ? -whirl_->heightAt(planet::normalize(f.eye)) : 0; if (auto* b=air_.block ? air_.block() : nullptr) { if (whirl_ && whirl_->body==body_) whirl_->pack(*b,f.eye+planet::normalize(f.eye)*drop_,drop_); else for (auto& v:b->whirl) v={}; }
         sea_->setWaveInterval(unseen_ || within_ ? 1<<20 : phone_ ? 2 : 1);              // a phone moves the water in every second frame
-        sea_->prepare(dev,look(f)); if (unseen_ || within_) u_={}; else shade(dev,f);
+        sea_->prepare(dev,look(f)); if (shoals_) surf_.settle(f.eye,f.seconds); if (unseen_ || within_) u_={}; else shade(dev,f);
     }
     void blend(gfx::Device& dev, const Frame& f) override {
         if (!shown_ || f.body!=body_ || unseen_ || within_) return;
@@ -116,7 +117,15 @@ public:
     std::string error() const { return sea_->error().empty() ? shaded_.error()+afar_.error() : sea_->error(); }
 
     /// Of the waves alone, without the pit of a whirlpool they run over.
-    double waveAt(Vec place) const { return sea_->heightAt({place.x,place.y,place.z}); }
+    /// Over a sea that is knee-deep all over with the fronts of its surf, see Surf.h.
+    double waveAt(Vec place) const {
+        const nereid::Vec p{place.x,place.y,place.z}; const double wave=sea_->heightAt(p); if (!shoals_) return wave;
+        const double depth=-sea_->bed(p); return std::max(wave+surf_.height(place,depth,sea_->open(p),model_.gravity),-.6*std::max(depth,0.));
+    }
+    /// How much lower or higher the engine takes the water to stand than waveAt(): by this it says on which side of it an eye is.
+    double apart(Vec place) const { return shoals_ ? sea_->heightAt({place.x,place.y,place.z})-waveAt(place) : 0; }
+    /// The bed of this sea is level and near all over.
+    void shoals(bool on) { shoals_=on; }
     /// Metres the surface stands over the still sea at a place (from the body's centre); for the eye and for what floats.
     double heightAt(Vec place) const { return sea_->heightAt({place.x,place.y,place.z})+(whirl_ && whirl_->body==body_ ? whirl_->heightAt(planet::normalize(place)) : 0); }
     /// Height of the bed over the still sea at a place, as far as the shoal knows it.
@@ -230,7 +239,7 @@ void main(){
         s.seconds=f.seconds; s.width=f.width; s.height=f.height; s.depth=f.groundDepth; s.sheet=f.groundSheet; s.marks=f.groundMarks;
         return s;
     }
-    SeaAir air_; SeaIce ice_; Heights heights_; bool phone_=false, far_=false, rests_=false, shown_=false, instant_=false, polar_=false, unseen_=false, within_=false; int body_=-1; double frozen_=-1, thin_=0, drop_=0; const Whirl* whirl_=nullptr;
+    SeaAir air_; SeaIce ice_; Heights heights_; bool phone_=false, far_=false, rests_=false, shown_=false, instant_=false, polar_=false, unseen_=false, within_=false; int body_=-1; double frozen_=-1, thin_=0, drop_=0; const Whirl* whirl_=nullptr; Surf surf_; bool shoals_=false;
     struct { float4 x, y, z, on; } u_{}; gfx::TextureHandle shade_; Program shaded_, afar_; SeaModel model_; std::unique_ptr<nereid::NereidSea> sea_=std::make_unique<nereid::NereidSea>();
 };
 
