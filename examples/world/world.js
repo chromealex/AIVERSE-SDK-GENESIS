@@ -109,7 +109,8 @@ function other(q, infos, epoch = 0) {
   for (const p of q.planets) {
     const g = infos[p.id], a = drawn(p.id + ' apsis') * 2 * Math.PI, days = 360 / p.days, b = { id: p.id, parent: 0, radius: g ? g.radiusKm * 1000 : p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: g ? [1, .95, .9].map(c => c * (p.bright || .2)) : p.radiusEarth > 1.64 ? [.34, .36, .38] : [.2, .16, .13],
       ...bodyOf(p.au * AU, p.e, p.phase != null ? since(p.phase, p.days) : drawn(p.id + ' phase') * 2 * Math.PI, 2 * Math.PI / p.days, p.apsis ?? a), info: g, assumed: ['phase', 'tiltDeg', 'dayHours', 'radiusEarth'].filter(k => p[k] == null || (p.estimated || []).includes(k)) };       // in the plane of the star's equator
-    if (round) b.round = true; if (q.cinema) b.cinema = true; if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.lean) { b.p = steep(b.p, p.lean, p.node || 0); b.q = steep(b.q, p.lean, p.node || 0); } if (p.surge) b.surge = p.surge; if (p.clock && pit) b.clock = { orbit: p.clock, spin: pit.spin }; if (p.camp) b.camp = p.camp; if (g && g.basin) b.basin = g.basin; if (p.sandworm) b.sandworm = p.sandworm; if (p.ridger) b.ridger = p.ridger; if (p.pillar) b.pillar = p.pillar; if (p.spires) b.spires = p.spires;
+    if (round) b.round = true; if (q.cinema) b.cinema = true; if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.lean) { b.p = steep(b.p, p.lean, p.node || 0); b.q = steep(b.q, p.lean, p.node || 0); } if (p.surge) b.surge = p.surge; if (p.clock && pit) b.clock = { orbit: p.clock, spin: pit.spin }; if (p.camp) b.camp = p.camp; if (p.sandworm) b.sandworm = p.sandworm; if (p.ridger) b.ridger = p.ridger; if (p.pillar) b.pillar = p.pillar; if (p.spires) b.spires = p.spires; if (p.dawn) b.dawn = p.dawn; if (p.refuge) b.refuge = p.refuge;
+    if (g && g.basin) b.basin = g.basin;
     if (Array.isArray(p.color)) b.color = p.color; else if (p.color && !p.bright) b.color = linear(p.color); if (p.rings) { b.rings = [p.rings.inner * b.radius, p.rings.outer * b.radius]; b.ringPicture = p.rings.picture || rubble(p.rings.seed || 1, p.rings.depth || 2, p.rings.bright); }
     if (p.dayHours === 0 || p.dayHours == null && (g ? g.locked : !p.gas || p.gas.locked)) Object.assign(b, { pole: [...poleOf(n), 0, 0], faces: true });
     else b.pole = [...poleOf(lean(n, lean(to, aside, (p.season ?? drawn(p.id + ' season')) * 2 * Math.PI), (p.tiltDeg ?? (g && g.tiltDeg || 0)) * RAD)), 0, 360 / ((p.dayHours || (g ? g.dayHours || 24 : p.gas && p.gas.hours || 10)) / 24) + days];
@@ -1440,6 +1441,11 @@ async function mount(canvas, o) {
     ridger(id, seconds = 12) { const p = M._world_ridger(names.indexOf(id), seconds) >> 3; return p ? { body: id, lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1], heading: M.HEAPF64[p + 2] } : null; },
     /// Where the giant that swims in the sand is seen from (SandWormLayer.h): the middle of its ring and the heading for go(); it comes out in so many seconds. Null: none here.
     /// The flock of the towers of earth (Spires.h): how many are in the air and in the picture, and what they cost the processor. skip: as if it had been dark for so many seconds more.
+    /// A dawn that comes as a wall (Daybreak.h) at a place {lat, lon}: {seconds until it is there, on the planet's own clock; in: metres behind its foot; tall}. Below zero: it has
+    /// passed. Good for some hours, farther away `seconds` counts too little. Null: this body has none.
+    dawn(id, at, dayHours) { const p = M._world_dawn ? M._world_dawn(names.indexOf(id), at.lat, at.lon, dayHours * 3600) >> 3 : 0; return p ? { seconds: M.HEAPF64[p], in: M.HEAPF64[p + 1], tall: M.HEAPF64[p + 2] } : null; },
+    /// How far the gate of the refuge of a body stands open, 0..1 (Refuge.h); null: it has none.
+    refuge(id) { const a = M._world_refuge ? M._world_refuge(names.indexOf(id)) : -1; return a < 0 ? null : a; },
     spires(id, skip = 0) { const p = M._world_spires(names.indexOf(id), skip) >> 3; return p ? { out: M.HEAPF64[p], drawn: M.HEAPF64[p + 1], ms: M.HEAPF64[p + 2] } : null; },
     sandworm(id, seconds = 12) { const p = M._world_sandworm(names.indexOf(id), seconds) >> 3; return p ? { body: id, lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1], heading: M.HEAPF64[p + 2] } : null; },
     smoke(id = '') { return !!heapText(id, p => M._world_smoke(p)); },
