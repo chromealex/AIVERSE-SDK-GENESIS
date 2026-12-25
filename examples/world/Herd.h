@@ -212,7 +212,7 @@ public:
         std::stable_sort(seen.begin(),seen.end(),[&](const Seen& a, const Seen& b) { const int x=all_[std::size_t(a.beast)].kind*kCopies+a.level, y=all_[std::size_t(b.beast)].kind*kCopies+b.level; return x<y; });
         for (const auto& s:seen) {
             const Beast& b=all_[std::size_t(s.beast)]; Kind& k=*kinds_[std::size_t(b.kind)]; auto& l=k.levels[std::size_t(s.level)];
-            if (!l.count++) l.first=int(rows_);
+            if (!l.count++) { l.first=int(rows_); l.gapes=false; } l.gapes=l.gapes || b.gape>.019f;
             if (f.kept) stand_.push_back({b.dir*(f.radius+place(b,f).height+b.lift+k.top*b.size*.5),double(k.reach*b.size)});
             float* row=rowsData_.data()+std::size_t(rows_)*kWide*4; pose(k,b,f,s.level,row); row[7]=s.fade; ++rows_;
         }
@@ -243,7 +243,7 @@ public:
     void shadow(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || !rows_ || !f.column.moves()) return;
         Uniform u=uniform(f); std::memcpy(u.clip,f.sunClip.m,sizeof u.clip);
-        dev.setPipeline(castPipe_); dev.setTexture(4,bones_); draw(dev,u,[](const Part&) { return true; },false);
+        dev.setPipeline(castPipe_); dev.setTexture(4,bones_); draw(dev,u,[](const Part& p) { return p.look!=5; },false);
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || !rows_) return;
@@ -282,7 +282,7 @@ private:
     /// The copy for a size in pixels; `now` stays a little longer, so that nothing flickers at a border.
     static int copy(float px, int now) { static constexpr float edge[kCopies-1]{210,60,15}; int l=0; while (l<kCopies-1 && px<=edge[l]*(now<0 ? 1.f : now<=l ? .9f : 1.1f)) ++l; return l; }
     struct Part { std::uint32_t first=0, count=0; int look=0; bool two=false; float color[4]{1,1,1,1}; float rough=.8f; };    // look: 0 skin, 1 hair, 2 eye, 4 what shines by itself, 5 the inside of a mouth (3 is a lock of fur)
-    struct Level { std::vector<Part> parts; int first=0, count=0; };
+    struct Level { std::vector<Part> parts; int first=0, count=0; bool gapes=false; };       // gapes: one of them has its mouth open, the others show nothing of its inside
     struct Kind {
         std::string name; std::unique_ptr<aiverse::render::Model> model; Jaw jaw; Room room;
         gfx::BufferHandle vb, ib, farVb, farIb; gfx::TextureHandle tex[3], small[3];      // the fine part comes and goes, the light one stays while anybody is near
@@ -574,7 +574,7 @@ private:
         if ((level<kFine || near(k,b,p,f)) && k.rig.any() && b.lift<=0 && b.act!=Deed::Fly && b.act!=Deed::Glide) {
             const double w=eased, going=(strides(is) ? w : 0)+(strides(had) ? 1-w : 0), races=(is==Deed::Run ? w : 0)+(had==Deed::Run ? 1-w : 0);
             // Small stones it steps on, not through; round the others it goes (Habits.h).
-            if (stones && !b.led) { const Vec at=b.dir*(f.radius+p.height); if (f.seconds-p.pebbledAt>.5 || f.seconds<p.pebbledAt || length(at-p.pebbled)>.3*k.reach*size) { p.pebbledAt=f.seconds; p.pebbled=at; p.pebbles.clear(); stones(f.body,at,1.5*k.reach*size,std::max(.02,.02*k.top*size),p.pebbles); const double step=Habits::step(k.top)*size; std::erase_if(p.pebbles,[&](const Boulder& q) { return q.tall>step; }); } }
+            if (stones && !b.led) { const Vec at=b.dir*(f.radius+p.height); if (f.seconds-p.pebbledAt>.5 || f.seconds<p.pebbledAt || length(at-p.pebbled)>.3*k.reach*size) { p.pebbledAt=f.seconds-(p.pebbledAt<0 ? (b.id%16)/32. : 0); p.pebbled=at; p.pebbles.clear(); stones(f.body,at,1.5*k.reach*size,std::max(.02,.02*k.top*size),p.pebbles); const double step=Habits::step(k.top)*size; std::erase_if(p.pebbles,[&](const Boulder& q) { return q.tall>step; }); } }
             ax=Tread::tread(m,races>.5 && k.moves.clip>=0 ? k.moves.rig : k.rig,p.tread,body,going,b.phase,f.seconds,[&](Vec d, double& h, Vec* up) { if (!(drawn_ && drawn_(d,h,up)) && !height_(f.body,d,h)) return false; const double rise=Boulder::over(p.pebbles,d,f.radius+h); h+=rise>0 ? rise : -p.soft; return true; },now_,world_);
             p.height=body.height; p.slope=body.slope; p.lean=body.lean;
         }
@@ -601,7 +601,7 @@ private:
     }
     template<class Pick> void draw(gfx::Device& dev, Uniform u, const Pick& pick, bool lit) const {
         for (const auto& k:kinds_) { int bound=0;
-            for (const auto& l:k->levels) if (const int part=k->light && &l-k->levels>=kFine ? 2 : 1;l.count && (part==2 || k->vb.valid())) for (const auto& p:l.parts) { if (!pick(p)) continue;
+            for (const auto& l:k->levels) if (const int part=k->light && &l-k->levels>=kFine ? 2 : 1;l.count && (part==2 || k->vb.valid())) for (const auto& p:l.parts) { if (!pick(p) || (p.look==5 && !l.gapes)) continue;
                 if (bound!=part) { if (!bound && lit) for (int i=0;i<3;++i) dev.setTexture(1+i,k->tex[i].valid() ? k->tex[i] : k->small[i]); bound=part; dev.setVertexBuffer(part==2 ? k->farVb : k->vb); dev.setIndexBuffer(part==2 ? k->farIb : k->ib); }
                 u.misc[0]=float(l.first); u.misc[1]=float(p.look); u.misc[2]=p.rough; for (int i=0;i<4;++i) u.color[i]=p.color[i]; u.hide[0]=part==2 || p.look==2 || p.look==5 ? 0.f : float(k->hide.kind); u.hide[1]=p.look ? k->hide.kind==Hide::feathers ? .0005f : .0002f : k->hide.size; u.hide[2]=k->combed && part==1 && !p.look;
                 dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(p.count,p.first,0,std::uint32_t(l.count)); } }
