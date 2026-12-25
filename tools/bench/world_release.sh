@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the scenes of several commits and compares them in pairs with world_release.mjs, one after another. With the pinned emsdk active (AGENTS.md), in a folder where playwright is found.
 #   AIVERSE_ROOT=... WORK=/empty/folder tools/bench/world_release.sh LIST          PREPARE=1: only builds. A second run builds and measures only what is not there yet.
-# LIST, a line for a pair: NAME NOW NEXT [options of world_release.mjs], NOW and NEXT are commits, or `site`: what is published (SITE: the branch or commit of a whole built site, gh-pages); either may carry an address, 6db062663?packs=1, a commit also a patch, 6db062663+/path/soil.patch.
+# LIST, a line for a pair: NAME NOW NEXT [options of world_release.mjs], NOW and NEXT are commits, or `site`: what is published (SITE: the commit of the last release, unless WORK/site is there); either may carry an address, 6db062663?packs=1, a commit also a patch, 6db062663+/path/soil.patch.
 #   lethe  6db062663 58af7f29d --card --only "лес Леты,лес Аэры"
 # On a Mac nothing starts, and no pair begins, while somebody is there: IDLE seconds without a hand on the machine (300), no call and no open microphone. It waits up to WAIT seconds (0) and then ends with 3.
 set -euo pipefail
@@ -16,7 +16,7 @@ busy() {
 }
 free() { local until=$(( $(date +%s) + ${WAIT:-0} )) why; while why=$(busy); do [ "$(date +%s)" -ge "$until" ] && { echo "Not now: $why"; exit 3; }; sleep 30; done; }
 site() {        # a stub that only leads elsewhere has no maps and no models
-  [ -d "$WORK/site" ] || { git init -q "$WORK/site"; git -C "$WORK/site" fetch -q --depth 1 "$(git -C "$repo" remote get-url origin)" "${SITE:-gh-pages}"; git -C "$WORK/site" checkout -q FETCH_HEAD; }
+  [ -d "$WORK/site" ] || { git init -q "$WORK/site"; git -C "$WORK/site" fetch -q --depth 1 "$(git -C "$repo" remote get-url origin)" "${SITE:?Set SITE to the commit of the last release of the site}"; git -C "$WORK/site" checkout -q FETCH_HEAD; }
   [ -f "$WORK/site/world/engine.wasm" ] || { echo "$WORK/site is not a whole site: put one there, or name its commit in SITE"; exit 2; }
 }
 name() { local c=${1%%\?*} p=; [ "$c" = site ] && { echo site; return; }; [ "$c" = "${c%%+*}" ] || p=+$(basename "${c#*+}" .patch); echo "$(git -C "$repo" rev-parse --short=9 "${c%%+*}^{commit}")$p"; }
