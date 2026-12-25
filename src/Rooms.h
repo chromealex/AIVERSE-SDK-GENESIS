@@ -229,6 +229,12 @@ struct Trials {
         for (int z=1;z<std::min(storeys,p.nz);++z) { for (int i=0;i<sheet;++i) if (p.built[std::size_t(i)]) { const int j=i+z*sheet; raise(p,j); p.use[std::size_t(j)]=p.use[std::size_t(i)]; } p.rises.push_back({std::int8_t(at%p.nx+(z&1)),std::int8_t(at/p.nx),std::int8_t(z-1),0,0}); }
         now.sum=judge(*site,p,desk);
     }
+    /// A piece of a side moves out by a square, and what is done behind it goes along; or it moves in, and all that stood on it goes.
+    static bool side(Plan& p, int lo, int hi, int k, bool more) {
+        const int sheet=p.sheet(), z=lo/sheet, along=k<2 ? 2 : 0, s_=p.step(along); bool any=false;
+        for (int j=lo;j<=hi;j+=s_) { if (more) { const int b=j+p.step(k); if (!p.inner(b) || p.built[std::size_t(b)] || (z && !p.built[std::size_t(b-sheet)])) continue; const auto use=p.use[std::size_t(j)]; const auto was=p.between(j,k); raise(p,b); p.use[std::size_t(b)]=use; (void)was; for (int e=0;e<2;++e) { const int side=along+e; const int nb=b+p.step(side); if (p.built[std::size_t(nb)]) p.between(b,side,p.between(j,side)); } p.between(b,k,p.built[std::size_t(b+p.step(k))] ? Edge::Wall : was==Edge::None ? Edge::Wall : was); any=true; } else { const Edge was=p.between(j,k); raze(p,j); const int b=j-p.step(k); if (p.built[std::size_t(b)] && was!=Edge::None) p.between(b,k,was); any=true; } }
+        return any;
+    }
     static void raise(Plan& p, int i) { if (p.built[std::size_t(i)] || !p.inner(i)) return; p.built[std::size_t(i)]=1; for (int k=0;k<4;++k) p.between(i,k,p.built[std::size_t(i+p.step(k))] ? Edge::None : Edge::Wall); }
     static void raze(Plan& p, int i) { for (int j=i;j<p.size();j+=p.sheet()) { if (!p.built[std::size_t(j)]) continue; p.built[std::size_t(j)]=0; p.use[std::size_t(j)]=0; for (int k=0;k<4;++k) p.between(j,k,p.built[std::size_t(j+p.step(k))] ? Edge::Wall : Edge::None); } }
     /// What breaks a little is broken: a step besides the slope, or a wall a finger too thin would pay for itself to the end.
@@ -244,7 +250,7 @@ struct Trials {
         const auto one=[&]() -> bool { const double how=d.roll();
             if (how<.13) { // More floor or less, along a side.
                 const int i=some(true); if (i<0) return false; const int k=d.pick(4), z=i/sheet; int a=i; while (p.inner(a) && p.built[std::size_t(a+p.step(k))]) a+=p.step(k); const int along=k<2 ? 2 : 0; const bool more=d.roll()<.5; int lo=a, hi=a; const auto rim=[&](int j) { return p.inner(j) && p.built[std::size_t(j)] && !p.built[std::size_t(j+p.step(k))]; }; const int most=d.roll()<.6 ? 30 : d.pick(3); for (int q=0;q<most && rim(hi+p.step(along));++q) hi+=p.step(along); for (int q=0;q<most && rim(lo+p.step(along+1));++q) lo+=p.step(along+1); bool any=false; const int s_=p.step(along);
-                for (int j=lo;j<=hi;j+=s_) { if (more) { const int b=j+p.step(k); if (!p.inner(b) || (z && !p.built[std::size_t(b-sheet)])) continue; const auto use=p.use[std::size_t(j)]; const auto was=p.between(j,k); raise(p,b); p.use[std::size_t(b)]=use; (void)was; for (int e=0;e<2;++e) { const int side=along+e; const int nb=b+p.step(side); if (p.built[std::size_t(nb)]) p.between(b,side,p.between(j,side)); } p.between(b,k,p.built[std::size_t(b+p.step(k))] ? Edge::Wall : was==Edge::None ? Edge::Wall : was); any=true; } else { const Edge was=p.between(j,k); raze(p,j); const int b=j-p.step(k); if (p.built[std::size_t(b)] && was!=Edge::None) p.between(b,k,was); any=true; } } return any; }
+                any=side(p,lo,hi,k,more); if (d.roll()<.5) for (int z_=z+1;z_<tops;++z_) { const int up=(z_-z)*sheet; bool same=true; for (int j=lo;j<=hi && same;j+=s_) same=p.built[std::size_t(j+up)] && (more ? !p.built[std::size_t(j+up+p.step(k))] : true); if (!same || !more) break; any|=side(p,lo+up,hi+up,k,true); } return any; }
             if (how<.30) { // Another doing on some floor, or one less.
                 const int i=some(d.roll()<.93); if (i<0) return false; const auto b=bit(); const double what=d.roll(); std::vector<int> all; if (d.roll()<.6 && p.built[std::size_t(i)]) all=hollow(i); else { const int w=1+d.pick(3), e=1+d.pick(3); for (int y=0;y<e;++y) for (int x=0;x<w;++x) { const int j=i+y*p.nx+x; if (i%p.nx+x<p.nx-1 && i/p.nx%p.ny+y<p.ny-1 && p.built[std::size_t(j)]==p.built[std::size_t(i)]) all.push_back(j); } } if (what<.35) { if (!p.built[std::size_t(i)] && all.size()>20) return false; for (int j:all) p.use[std::size_t(j)]|=b; } else if (what<.65) for (int j:all) p.use[std::size_t(j)]&=~b; else { if (d.roll()<.6) for (auto& u:p.use) u&=~b; for (int j:all) p.use[std::size_t(j)]=b; } return true; }
             if (how<.44) { // Matter from side to side through a hollow, with a way through; what is done goes to one side or the other.
@@ -320,10 +326,22 @@ inline ::genesis::world::mass::Mass mass(const Site& s, const Plan& p, std::uint
     if (s.fire) if (const int at=detail::hearth(s,p);at>=0) { const int x=at%p.nx, y=at/p.nx%p.ny, z=at/sheet, w=std::max(3,q/2), Z=below+z*H; Kind k=Kind::Cob; for (const auto& a:s.from.have) if (!a.own && !a.from && (a.kind==Kind::Rubble || a.kind==Kind::Fired)) k=a.kind; const int e=cells_(std::max(O.thick,I.thick))/2+1; for (int v=0;v<w;++v) for (int u=0;u<w;++u) { const bool rim=!u || !v || u==w-1 || v==w-1; const int gx=X(x)+e+u, gy=Y(y)+e+v; if (rim) for (int h=0;h<std::max(1,int(.2*tall/f));++h) put(gx,gy,Z+h,k); if (p.pick.flue) { int top=m.nz-1; while (top>Z && !m.get(gx,gy,top).stuff) --top; for (int h=int(1.05*tall/f);Z+h<std::min(m.nz,std::max(top+1,below+highest*H)+int(.7/f));++h) if (rim) put(gx,gy,Z+h,k); else cut(gx,gy,Z+h,Air::Smoke); } } }
     return m;
 }
+/// Every side as a whole, a storey of it or all of them, a square out or in: what a search by chance seldom does at the very end.
+template<class Ask> inline bool straight(Kept& k, const Ask& ask) {
+    bool any=false;
+    for (int i=0;i<k.plan.size();++i) for (int e=0;e<4;++e) {
+        const auto rim=[&](const Plan& p, int j) { return p.inner(j) && p.built[std::size_t(j)] && !p.built[std::size_t(j+p.step(e))]; };
+        const int along=k.plan.step(e<2 ? 2 : 0), sheet=k.plan.sheet(); if (!rim(k.plan,i) || rim(k.plan,i-along)) continue;
+        int hi=i; while (rim(k.plan,hi+along)) hi+=along;
+        for (int way=0;way<3;++way) { Plan p=k.plan; bool did=Trials::side(p,i,hi,e,way<2); if (way==1) { int n=0; for (int up=sheet;i+up<p.size();up+=sheet) for (int j=i;j<=hi;j+=along) if (rim(p,j+up)) { did|=Trials::side(p,j+up,j+up,e,true); ++n; } if (!n) continue; } if (did && ask(std::move(p))) { any=true; break; } }
+    }
+    return any;
+}
 /// What is of no use goes: matter in the open, gaps, ways up and squares without which life is no worse. Nothing is added.
 inline Kept tidy(const Site& s, Kept k) {
     if (k.sum.net<=0) return k; Desk d; const auto ask=[&](Plan&& p) { ++k.tried; const auto v=judge(s,p,d); if (v.over>0 || v.net<k.sum.net-1e-9) return false; k.plan=std::move(p); k.sum=v; return true; };
-    for (int round=0;round<3;++round) { bool any=false; for (int q=int(k.plan.rises.size());q-->0;) { Plan p=k.plan; p.rises.erase(p.rises.begin()+q); any|=ask(std::move(p)); } for (int i=0;i<k.plan.size();++i) { if (!k.plan.inner(i)) continue; for (int e=0;e<4;++e) { const Edge was=k.plan.between(i,e); const bool A=k.plan.built[std::size_t(i)], D=k.plan.built[std::size_t(i+k.plan.step(e))]; if (was==Edge::None || (e&1 && A==D)) continue; if (was!=Edge::Wall) { Plan p=k.plan; p.between(i,e,Edge::Wall); any|=ask(std::move(p)); } if (A==D && k.plan.between(i,e)!=Edge::None) { Plan p=k.plan; p.between(i,e,Edge::None); any|=ask(std::move(p)); } } if (k.plan.built[std::size_t(i)]) { int open=0; for (int e=0;e<4;++e) open+=!k.plan.built[std::size_t(i+k.plan.step(e))]; if (open>1) { Plan p=k.plan; Trials::raze(p,i); any|=ask(std::move(p)); } } }
+    for (int round=0;round<3;++round) { bool any=false; for (int q=int(k.plan.rises.size());q-->0;) { Plan p=k.plan; p.rises.erase(p.rises.begin()+q); any|=ask(std::move(p)); } for (int i=0;i<k.plan.size();++i) { if (!k.plan.inner(i)) continue; for (int e=0;e<4;++e) { const Edge was=k.plan.between(i,e); const bool A=k.plan.built[std::size_t(i)], D=k.plan.built[std::size_t(i+k.plan.step(e))]; if (was==Edge::None) continue; if (was!=Edge::Wall) { Plan p=k.plan; p.between(i,e,Edge::Wall); any|=ask(std::move(p)); } if (A==D && k.plan.between(i,e)!=Edge::None) { Plan p=k.plan; p.between(i,e,Edge::None); any|=ask(std::move(p)); } } if (k.plan.built[std::size_t(i)]) { int open=0; for (int e=0;e<4;++e) open+=!k.plan.built[std::size_t(i+k.plan.step(e))]; if (open>1) { Plan p=k.plan; Trials::raze(p,i); any|=ask(std::move(p)); } } }
+        any|=straight(k,ask);
         if (!any) break; }
     return k; }
 /// The search trusts simple rules of strength; here the whole house is put on the elastic body, and where it does not hold, the same plan is built of other stuffs or thicker: the best that stands.
