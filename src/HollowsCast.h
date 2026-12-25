@@ -9,7 +9,9 @@
 namespace aiverse::genesis::hollows {
 namespace gm=::genesis::world::mass;
 inline std::array<double,2> middle(const Solid& q) { return {(q.box[0]+q.box[3])/2,(q.box[1]+q.box[4])/2}; }
-inline gm::Raised raised(Solid& q, double cell=.1) {
+/// cell: metres; 0: as fine as its thinnest wall asks.
+inline gm::Raised raised(Solid& q, double cell=0) {
+    if (cell<=0) cell=std::clamp(.55*std::min(q.outT,q.inT),.06,.1);
     gm::Raised o; const auto [X,Y]=middle(q); const auto stuff=[](Kind k) { return std::uint8_t(int(k)+1); }; const auto P=[&](double x, double y, double z) { return gm::Point{float(x-X),float(y-Y),float(z)}; }; q.bare=true;
     auto box=q.box; box[2]=q.loft>0 ? std::min(q.loft-.6,-.05) : std::min(q.box[2],-.35); o.skin=gm::cast([&](double x, double y, double z, std::uint8_t& s) { Kind k; const double d=q.at(x,y,z,k); s=std::uint8_t(int(k)+1); return d; },[&](double x, double y, double z) { return q.room(x,y,z); },box,cell); for (auto& p:o.skin.p) { p[0]-=float(X); p[1]-=float(Y); }
     for (const auto& b:q.bars) o.poles.push_back({P(b.ax,b.ay,b.az+q.loft-(b.az+q.loft<.1 ? .5 : 0)),P(b.ax,b.ay,b.bz+q.loft),float(b.r),0,stuff(q.beam),0}); for (const auto& s:q.stems) if (s.top<100) o.poles.push_back({P(s.x,s.y,-.6),P(s.x,s.y,s.top),float(s.r),0,stuff(Kind::Timber),0});
