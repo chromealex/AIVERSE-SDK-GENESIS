@@ -67,15 +67,31 @@ std::string feet(const made::C::Body& b) {
     return {};
 }
 
+/// Whether what grows on a body grows out of it: every horn, tine and claw starts inside something else (the tines of a branching horn once hung beside its stem, which
+/// bends; a claw may cap the end of its toe), and no leg has a place where the picture of its skin is drawn out (the top of a thick thigh once ran together to one point, a fan with the picture smeared
+/// over it, that from afar was a dark hole at the hip).
+struct Roots { int loose=0; double smeared=0; };
+Roots roots(const made::C::Body& b) {
+    using made::C::V; struct Face { V a, b, c; }; const auto cut=[](const auto& s) { auto f=s.faces; if (f.empty()) for (int i=0;i+1<s.rows;++i) for (int j=0;j+1<s.cols;++j) { const int q=i*s.cols+j, w=q+s.cols; f.push_back({q,w,q+1}); f.push_back({q+1,w,w+1}); } return f; };
+    Roots o; const auto& all=b.copies[0]; std::vector<std::vector<Face>> faces; for (const auto& s:all) { faces.emplace_back(); for (const auto& f:cut(s)) faces.back().push_back({s.points[std::size_t(f[0])].p,s.points[std::size_t(f[1])].p,s.points[std::size_t(f[2])].p}); }
+    // How much of the sky round a place a closed sheet covers: all of it from inside.
+    const auto covers=[&](std::size_t sheet, V p) { double sum=0; for (const auto& f:faces[sheet]) { const V a=f.a-p, c=f.b-p, d=f.c-p; const double x=len(a), y=len(c), z=len(d); sum+=std::atan2(dot(a,cross(c,d)),x*y*z+dot(a,c)*z+dot(c,d)*x+dot(d,a)*y); } return std::fabs(sum)/(2*3.14159265358979); };
+    const auto off=[&](std::size_t sheet, V p) { double least=1e9; for (const auto& f:faces[sheet]) for (const V q:{f.a,f.b,f.c,(f.a+f.b)*.5,(f.b+f.c)*.5,(f.a+f.c)*.5,(f.a+f.b+f.c)*(1/3.)}) least=std::min(least,len(q-p)); return least; };
+    for (std::size_t i=0;i<all.size();++i) { const auto& s=all[i]; if (s.what!=2) continue; V p; for (int j=0;j+1<s.cols;++j) p=p+s.points[std::size_t(j)].p; p=p*(1./(s.cols-1)); bool in=false; for (std::size_t k=0;k<all.size() && !in;++k) in=k!=i && (covers(k,p)>.5 || (all[k].what!=2 && off(k,p)<.75*len(s.points[0].p-p))); o.loose+=!in; }
+    for (const auto& s:all) { if (s.what!=0 || s.limb<=0 || s.limb>=100 || s.long_<=0) continue; double sum=0, bad=0; for (const auto& f:cut(s)) { const auto &p=s.points[std::size_t(f[0])], &q=s.points[std::size_t(f[1])], &r=s.points[std::size_t(f[2])]; const V a=q.p-p.p, c=r.p-p.p; const double area=len(cross(a,c)), x1=(q.v-p.v)*s.round, y1=(q.u-p.u)*s.long_, x2=(r.v-p.v)*s.round, y2=(r.u-p.u)*s.long_, flat=std::fabs(x1*y2-x2*y1); sum+=area; if (area>4*flat) bad+=area; } o.smeared=std::max(o.smeared,bad/std::max(sum,1e-12)); }
+    return o;
+}
+
 /// The bodies of all planets with a table of their speeds, for world_tread (do their feet stand on the ground?) and world_skin (is their skin whole when they move?).
 int bodies(const std::vector<std::pair<std::string,std::string>>& living, const std::string& to) {
-    std::filesystem::create_directories(to); std::vector<std::string> rows(living.size()); std::atomic<int> smooth{0}, lame{0}; std::vector<std::thread> hands;
+    std::filesystem::create_directories(to); std::vector<std::string> rows(living.size()); std::atomic<int> smooth{0}, lame{0}, torn{0}; std::vector<std::thread> hands;
     for (std::size_t p=0;p<living.size();++p) hands.emplace_back([&,p] { made::List l; const planet::Json j(living[p].second); if (!made::read(j,l.in)) return; l.kinds=made::kinds(l.in);
         for (std::size_t i=0;i<l.kinds.size();++i) { const auto& k=l.kinds[i]; const std::string name=living[p].first+"-"+std::to_string(i); auto body=made::C::make(k.genome); const auto& g=k.genome; using P=made::C::Plan;
             if (!g.guise && g.plan!=P::upright && g.plan!=P::home && g.plan!=P::seed && g.plan!=P::whirl) { static constexpr double least[]{.17,.27,.30,.17,.21,.38}; const auto look=rough(body,made::C::paint(body)); if (look.slope<least[int(g.cover)] || look.blank>.12) { ++smooth; std::printf("FAIL %s: the hide is too smooth, slope %.3f of %.3f, blank on %.1f %%\n",name.c_str(),look.slope,least[int(g.cover)],100*look.blank); } }
             if (const auto fault=feet(body);!fault.empty()) { ++lame; std::printf("FAIL %s: %s\n",name.c_str(),fault.c_str()); }
+            if (const auto r=roots(body);r.loose || r.smeared>.28) { ++torn; std::printf("FAIL %s: %d horns, tines or claws start in the air, the skin is drawn out on %.0f %% of a leg\n",name.c_str(),r.loose,100*r.smeared); }
             std::ofstream(to+"/"+name+".glb.gz",std::ios::binary)<<made::C::glb(body); rows[p]+="{\"file\":\""+name+"\",\"speed\":"+std::to_string(k.genome.speed)+"}\n"; } });
-    for (auto& h:hands) h.join(); std::ofstream out(to+"/table.json"); int n=0; for (const auto& r:rows) { out<<r; n+=int(std::count(r.begin(),r.end(),'\n')); } std::printf("%d bodies, %d too smooth, %d with bad feet\n",n,smooth.load(),lame.load()); return n==0 || smooth>0 || lame>0;
+    for (auto& h:hands) h.join(); std::ofstream out(to+"/table.json"); int n=0; for (const auto& r:rows) { out<<r; n+=int(std::count(r.begin(),r.end(),'\n')); } std::printf("%d bodies, %d too smooth, %d with bad feet, %d with parts that do not grow out of them\n",n,smooth.load(),lame.load(),torn.load()); return n==0 || smooth>0 || lame>0 || torn>0;
 }
 
 int main(int argc, char** argv) {
