@@ -1145,6 +1145,10 @@ add_test(NAME truing COMMAND truing)
 add_executable(world_skin examples/world/skin_check.cpp)
 target_include_directories(world_skin PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
 add_test(NAME world_skin COMMAND world_skin)
+# Wood round a settlement: how much grows, who cuts it, how far one walks for it (src/Woods.h, docs/woods.md).
+add_executable(woods tests/Woods.cpp)
+target_include_directories(woods PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME woods COMMAND woods)
 # Of what size to cut or mould what is laid, out of hands, drying, fire and joints (src/Pieces.h, docs/pieces.md).
 add_executable(pieces tests/Pieces.cpp)
 target_include_directories(pieces PRIVATE "${CMAKE_SOURCE_DIR}/src")

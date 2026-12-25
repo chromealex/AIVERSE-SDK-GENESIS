@@ -9,9 +9,10 @@
 #include "Cells.h"
 #include "Choice.h"
 #include "Devise.h"
+#include "Woods.h"
 
 namespace aiverse::genesis::means {
-struct Means { shelter::Time time; cells::Hands hands; double dense=0, reach=0, gathered=1; double liftHoursJ=0, ropePa=0; };      // dense: people a km2 of land; reach: how many the land within a walk feeds; gathered: share of food that nobody planted; liftHoursJ, ropePa: what raising costs by machine and what their ropes bear, 0 till somebody has them
+struct Means { shelter::Time time; cells::Hands hands; double dense=0, reach=0, gathered=1; double liftHoursJ=0, ropePa=0; woods::Round woods{}; };      // dense: people a km2 of land; reach: how many the land within a walk feeds; gathered: share of food that nobody planted; liftHoursJ, ropePa: what raising costs by machine and what their ropes bear, 0 till somebody has them
 
 inline Means of(const choice::Home& home, const choice::Story& s, const shelter::Body& b, double year) {
     Means m; if (s.years.empty()) return m; const choice::Year* y=&s.years.front(); for (const auto& q:s.years) if (q.year<=year) y=&q;
@@ -38,6 +39,8 @@ struct People {
     Means at(double year) const {
         Means m=of(home,story,body,year); const auto n=numbers(year); auto& t=m.time; auto& h=m.hands; const double hand=t.hand;       // Devise.h counts hours of their own, here an hour is one of bare hands
         h.hotK=n.hotK; h.hotHours=n.hotK>0 ? n.heatHoursMJ*hand : 0; h.sheetM=n.sheetM; h.liftKg=n.liftM>3 ? n.liftKg : 0; h.fineM=n.fineM>0 ? n.fineM : 3e-3; { const auto can=life.at(year); const auto k=std::size_t(devise::Need::Shape); h.rock=can.hours[k]>0 ? std::max(1.,can.bare[k]/can.hours[k]) : 1; }       /* a stone wants shaping, which is slower than breaking rock */ t.digs=near(year); t.carryHours=n.carryHoursTkm; t.lumen=0; t.cools=n.coolHoursMJ>0 ? n.coolHoursMJ*hand : shelter::kNone; t.lifts=n.liftM>5; t.lamps=n.lumenW>0; if (n.lumenW>0) { t.lumen=n.lumenW; const double watt=years.at(year).watt*1e6/3.156e7*shelter::kHours; if (watt>0) t.fuelHours=std::min(t.fuelHours,watt); }
+        // Wood and stalks about the place: hearths and houses take from the same, and the land of a people is not wider than their number leaves it. Who has lamps burns no wood any more; what is dug out gets cheap with what a hand does, as in Decline.h.
+        { woods::Take take; const auto& g=home.ground; const auto p=shelter::place(g); take.people=t.people; take.years=t.stay; take.fire=h.fire && !t.lamps && t.fuelHours<1e3 ? 5.25*body.watts : 0; take.build=take.straw=25; take.roomKm2=t.people/std::max(m.dense,1e-6); take.fields=(1-m.gathered)*.4; if (g.coal) take.dug=10/std::max(hand,.5); m.woods=woods::settle(t,p,body,take,g.flux); }      // GIVEN(fields): 0.4 ha feed a head; 25 kg a head a year: a house of two tons for eight that lasts ten years
         m.liftHoursJ=n.liftHoursJ*hand; m.ropePa=n.ropePa; return m;
     }
 };
