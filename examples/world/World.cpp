@@ -1109,14 +1109,16 @@ public:
     /// A settlement of a thinking people (Settlers.h), one at a time: the page brings it as bytes of Township.h, and the bodies of those who live there when somebody comes near.
     Settlers settlers; std::array<int,Township::kWho> townsmen_{-1,-1,-1,-1,-1}; double townsAsked_=-100;
     unsigned settledChanges() const { return settlers.changes*31+(settlers.abodes ? settlers.abodes->changes : 0); }
+    /// The workers have dug there or filled it in: the ground, its stones and its grass are asked for again.
+    void delved(int body, const planet::Work& w) { const double R=space.bodies[std::size_t(body)].radius, far=std::max(w.along,w.across)*1.35+10; ground.renewRound(body,w.at,R,far,far*.5); if (stones) stones->again(body,w.at,R,far); if (grass) grass->again(body,w.at,R,far); if (forest) forest->again(body,nullptr); }
     bool settle(int body, const std::uint8_t* bytes, std::size_t size) {
-        dirty=true; if (!size) { settlers.clear(); townsmen_.fill(-1); return true; } Township t; if (body<0 || body>=int(space.bodies.size()) || !t.unpack(bytes,size)) return false;
+        dirty=true; const auto turned=[this] { for (const auto& w:settlers.town().works) if (settlers.body()>=0) delved(settlers.body(),w); }; if (!size) { turned(); settlers.clear(); townsmen_.fill(-1); return true; } Township t; if (body<0 || body>=int(space.bodies.size()) || !t.unpack(bytes,size)) return false;
         if (!settlers.abodes) {      // roads and yards lie on the bare ground, so their layer stands right after the cities; carriers and smoke come after what stands
             const auto sunny=[this] { bindSun(renderer); }; const auto airOf=[this](int i) -> const Air* { return i>=0 ? &views[std::size_t(i)].air : nullptr; }; const auto high=[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; };
             auto a=std::make_unique<Abodes>(sunny,airOf,high,lean,true); Abodes* own=a.get(); if (!add(std::move(a))) return false; settlers.abodes=own; std::size_t at=0; for (std::size_t i=0;i+1<layers.size();++i) if (layers[i].get()==cities) at=i+1; std::rotate(layers.begin()+std::ptrdiff_t(at),layers.end()-1,layers.end());
             auto b=std::make_unique<Bustle>(sunny,airOf,high,lean,true); if (settlers.bustle=b.get(); !add(std::move(b))) settlers.bustle=nullptr;
         }
-        if (body!=settlers.body()) townsmen_.fill(-1); townsAsked_=-100; settlers.set(body,space.bodies[std::size_t(body)].radius,std::move(t)); return true;
+        if (body!=settlers.body()) townsmen_.fill(-1); townsAsked_=-100; turned(); settlers.set(body,space.bodies[std::size_t(body)].radius,std::move(t)); turned(); return true;
     }
     bool townsman(int who) const { return herd && herd->alive(townsmen_[std::size_t(who)]); }
     void townsman(int who, int beast) { if (who>=0 && who<Township::kWho && herd && herd->alive(beast)) { townsmen_[std::size_t(who)]=beast; herd->need(beast); dirty=true; } }

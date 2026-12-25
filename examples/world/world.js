@@ -584,10 +584,10 @@ async function mount(canvas, o) {
   // Every worker costs a hundred megabytes, so from afar a few of them do. The others come when the camera goes down, and stand in the pool
   // once they hold the same bodies; they go when it has been far away for half a minute, and their heaps with them.
   const hands = () => o.lean && window.GenesisWorld.view?.cosmic ? 1 : Math.min(o.workers, o.lean ? 2 : 3);      // a phone that shows the film of the Universe gets its places ready with one: there is a minute and a half for it, and no room for two
-  let few = hands(); const hired = new Set(), opens = new Map(), treads = []; let low = 0, toil = 0, rush = 0, tired = 0, least = few;
+  let few = hands(); const hired = new Set(), opens = new Map(), treads = [], dug = new Map(); let low = 0, toil = 0, rush = 0, tired = 0, least = few;
   const ices = {};      // the ice of the sea by body, kept while its maps are away
-  const tell = m => { if (m.open !== undefined) { if (ices[m.open] && !m.cold) m.cold = ices[m.open]; opens.set(m.open, m); for (const w of hired) w.need++; } if (m.close !== undefined) opens.delete(m.close); if (m.tread !== undefined && treads.push(m) > 4000) treads.shift(); for (const w of pool.concat([...hired])) w.postMessage(m); };
-  const joins = w => { if (w.need > 0 || !hired.delete(w)) return; for (const m of treads) w.postMessage(m); for (const [body, years] of greens) if (opens.has(body)) w.postMessage({ verdure: body, years }); pool.push(w); for (const b of opens.keys()) open[b] = (open[b] || 0) + 1; retire(); };
+  const tell = m => { if (m.open !== undefined) { if (ices[m.open] && !m.cold) m.cold = ices[m.open]; opens.set(m.open, m); for (const w of hired) w.need++; } if (m.close !== undefined) { opens.delete(m.close); dug.delete(m.close); } if (m.dig !== undefined) dug.set(m.dig, m); if (m.tread !== undefined && treads.push(m) > 4000) treads.shift(); for (const w of pool.concat([...hired])) w.postMessage(m); };
+  const joins = w => { if (w.need > 0 || !hired.delete(w)) return; for (const m of treads) w.postMessage(m); for (const m of dug.values()) w.postMessage(m); for (const [body, years] of greens) if (opens.has(body)) w.postMessage({ verdure: body, years }); pool.push(w); for (const b of opens.keys()) open[b] = (open[b] || 0) + 1; retire(); };
   // The one a fresh worker came for leaves as soon as it has nothing in hand.
   const retire = () => { for (const w of pool) if (w.old) { const i = pool.indexOf(w.old); if (i < 0) w.old = null; else if (!w.old.jobs && !packs.size && !Object.keys(open).some(b => open[b] < pool.length)) { pool.splice(i, 1); w.old.terminate(); w.old = null; for (const b in open) open[b]--; return; } } };
   const bound = { high: 1e30, until: 0 };      // a flight to a place calls the hands together while the camera is still far up
@@ -696,7 +696,7 @@ async function mount(canvas, o) {
     w.onerror = e => {
       console.warn('world: ground worker: ' + (e.message || 'did not load')); if (w.spoke) return; w.terminate(); w.dead = true; for (const [b, f] of packs) if (f.w === w) { packs.delete(b); f({ why: 'the worker did not load' }); }
       if (hired.delete(w)) { tired = performance.now() + 30000; return; }
-      const key = 'ground worker ' + w.id; miss(key, 'did not load', () => { const i = pool.indexOf(w); came_(key); if (i < 0) return; const x = pool[i] = hire(); for (const m of treads) x.postMessage(m); for (const m of opens.values()) x.postMessage(m); });
+      const key = 'ground worker ' + w.id; miss(key, 'did not load', () => { const i = pool.indexOf(w); came_(key); if (i < 0) return; const x = pool[i] = hire(); for (const m of treads) x.postMessage(m); for (const m of dug.values()) x.postMessage(m); for (const m of opens.values()) x.postMessage(m); });
     };
     if (light) w.postMessage({ light });
     w.onmessage = e => {
@@ -704,7 +704,7 @@ async function mount(canvas, o) {
       if (m.verdant !== undefined) { const f = turning.get(m.verdant); if (f) f(w); return; }
       if (m.marsh !== undefined) { const f = sought.get('marsh'); sought.delete('marsh'); if (f) f(m.place); return; }
       if (m.shoal !== undefined) { const f = sought.get('shoal'); sought.delete('shoal'); if (f) f(m.place); return; }
-      if (m.township !== undefined) { const f = sought.get('township'); sought.delete('township'); if (f) f(m.bytes); return; }
+      if (m.township !== undefined) { const f = sought.get('township'); sought.delete('township'); if (f) f(m); return; }
       if (m.census !== undefined) { const f = sought.get('census ' + m.census); sought.delete('census ' + m.census); if (f) f(m.text); return; }
       if (m.vistas !== undefined) { const f = sought.get(m.vistas); sought.delete(m.vistas); if (f) f(m.list); return; }
       if (m.opened !== undefined) { came_(`maps of ${names[m.opened]}, worker ${w.id}`); open[m.opened] = (open[m.opened] || 0) + 1; if (greens.has(m.opened)) w.postMessage({ verdure: m.opened, years: greens.get(m.opened) }); return; }
@@ -1445,10 +1445,11 @@ async function mount(canvas, o) {
     /// A settlement of the people of an invented planet in a year of their history, below zero the past; index: 0 the most peopled of that year. It stands in the scene until another is
     /// asked for or folktown(null). Answers {people, carriers, lat, lon, radius}, null where nobody lives then. The first of a planet takes seconds.
     async folktown(id, { year = 0, index = 0 } = {}) {
-      const turn = this.towning = {}; if (id === null) return void M._world_settle(-1, 0, 0); const body = names.indexOf(id); if (body < 0) return null; const [, p] = await planetOf(id); if (!p || !p.numbers) return null;
+      const turn = this.towning = {}, nothing = new Uint8Array(0), whole = but => { for (const [b, m] of [...dug]) if (b !== but && m.works.length) tell({ dig: b, works: nothing }); }; if (id === null) { whole(-1); return void M._world_settle(-1, 0, 0); } const body = names.indexOf(id); if (body < 0) return null; const [, p] = await planetOf(id); if (!p || !p.numbers) return null;
       for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 600 || this.towning !== turn) return null; await new Promise(ok => setTimeout(ok, 100)); }
       const w = pool.filter(w => !w.dead).at(-1); if (!w) return null; for (let k = 0; sought.has('township'); k++) { if (k > 600) return null; await new Promise(ok => setTimeout(ok, 100)); }      // always the same one: it keeps the history
-      const bytes = await new Promise(ok => { sought.set('township', ok); w.postMessage({ township: body, numbers: JSON.stringify(p.numbers), moons: (p.moons || []).length, index, year }); }); if (this.towning !== turn) return null;
+      const { bytes, works } = await new Promise(ok => { sought.set('township', ok); w.postMessage({ township: body, numbers: JSON.stringify(p.numbers), moons: (p.moons || []).length, index, year }); }); if (this.towning !== turn) return null;
+      whole(body); if (works) tell({ dig: body, works });      // the workers have the pits before the scene asks for the ground anew
       if (!bytes || !heap(bytes, a => M._world_settle(body, a, bytes.length))) return null; this.walled ||= walls(); return this.townState();
     },
     townState() { const p = M._world_settled() >> 3, [people, outside, carriers, ready, lat, lon, radius, houses, carts, bodies] = M.HEAPF64.subarray(p, p + 10); return people ? { people, outside, carriers, ready, bodies, lat, lon, radius, triangles: { houses, carts } } : null; },

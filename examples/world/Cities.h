@@ -819,6 +819,10 @@ vec3 net(vec2 p,float foot){ vec2 q=p+(vec2(grain(p/512.,16.),grain(p/512.+7.5,1
   vec2 b=abs(fract(q/vec2(128.,81.92))-.5)*vec2(128.,81.92); float f=max(foot,3.); vec2 B=1.-smoothstep(vec2(4.),vec2(4.+f*1.5),vec2(64.,40.96)-b); float small=max(B.x,B.y), ms=(8.+f*1.5)*(1./128.+1./81.92);
   return vec3(.70+.30*small/max(ms,.05),small*.6,grain(q/11.,8192./11.)*.5+grain(q/29.,8192./29.)*.5); }
 bool river(int l,vec2 c){ vec2 uv; for(;l<13;l++) if(inside(l,c,uv)) return textureLod(tex7,vec3(uv,float(l)),0.).a>.885; return true; }
+// The share of water round a place, metres: .5 at a bank, 1 as far from it. Even in steps of a twentieth, and those are lost in the grain of the ground.
+float soak(int l,vec2 c,float r,float turn){ float s=0.; for(int i=0;i<18;i++){ float w=float(i)*2.39996+turn; vec2 p=c+vec2(cos(w),sin(w))*sqrt((float(i)+.5)/18.)*r*uAt.w, uv; float a=1.; for(int k=l;k<13;k++) if(inside(k,p,uv)){ a=smoothstep(.80,.93,textureLod(tex7,vec3(uv,float(k)),0.).a); break; } s+=a; } return s/18.; }
+// Plates of dried ground, `wrap` of them before they come again: how far their joints are, and the tone of each.
+vec2 plates(vec2 p,float wrap){ vec2 i=floor(p),f=p-i; float a=9.,b=9.,t=0.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 k=vec2(x,y), id=mod(i+k,wrap), q=k+.15+.7*vec2(hash(id),hash(id+31.7))-f; float e=length(q); if(e<a){ b=a; a=e; t=hash(id+7.3); } else b=min(b,e); } return vec2(b-a,t); }
 // How far along a way over the water, 0..1, its bank stands; 2 where none does.
 float bank(int l,vec2 c,vec2 way,float steps){ float a=0.; for(float i=1.;i<=steps;i++){ float b=i/steps; b*=.35+.65*b; if(!river(l,c+way*b)){ for(int k=0;k<6;k++){ float n=(a+b)*.5; if(river(l,c+way*n)) a=n; else b=n; } return b; } a=b; } return 2.; }
 // Dressed stone of an embankment: metres along it, down from its edge and up from the water.
@@ -888,7 +892,15 @@ void main(){
 #else
       smoothstep(130000.,95000.,sMore.z);
 #endif
-       known=m.b*fade; cover=a.a*fade; } }
+       known=m.b*fade; cover=a.a*fade;
+#ifdef FINE
+       // Close by, the dots of the sheet are larger than those of the frame, and the kind of a place cannot be mixed with its neighbour's: the water ended in steps, with a rim of what lies between
+       // water and nothing. Its line goes through the middle of the dots, and on either side stands what is there.
+       if(m.a>.02&&foot<.03125*exp2(float(lev))&&lev<12){ vec2 at=((c-uLevel[lev].xy)*uLevel[lev].z+.5)*float(textureSize(tex7,0).x)-.5, f=fract(at); ivec2 b=ivec2(floor(at)); vec4 wx=vec4((1.-f.x)*(1.-f.x)*(1.-f.x),f.x*f.x*(3.*f.x-6.)+4.,0.,f.x*f.x*f.x)/6., wy=vec4((1.-f.y)*(1.-f.y)*(1.-f.y),f.y*f.y*(3.*f.y-6.)+4.,0.,f.y*f.y*f.y)/6.; wx.z=1.-wx.x-wx.y-wx.w; wy.z=1.-wy.x-wy.y-wy.w;
+         float s=0., best0=0., best1=0.; ivec2 dryAt=b, wetAt=b; for(int y=0;y<4;y++) for(int x=0;x<4;x++){ ivec2 k=b+ivec2(x-1,y-1); float w=wx[x]*wy[y]; if(texelFetch(tex7,ivec3(k,lev),0).a>.885){ s+=w; if(w>best1){ best1=w; wetAt=k; } } else if(w>best0){ best0=w; dryAt=k; } }
+         if(best1>0.&&best0>0.){ vec2 g9=c*uGrain.x+uGeo.zw; bool in9=s+(grain(g9*11.,2816.)-.5)*.30>.5; vec4 t=texelFetch(tex6,ivec3(in9?wetAt:dryAt,lev),0); a=vec4(t.rgb*t.rgb,in9?1.:t.a); m.a=texelFetch(tex7,ivec3(in9?wetAt:dryAt,lev),0).a; cover=a.a*fade; } }
+#endif
+     } }
 #ifndef WHOLE
   // Bare land, nearly all of the Earth: nothing below is worked out for it. The bank of a pond in open country is painted where the sheet itself is silent.
 #if defined(FINE) && !defined(KERB)
@@ -917,6 +929,9 @@ void main(){
   if(dirt) A*=.94;      // a dirt road (Town.h, dirt): the ground of the place shows through it
 #endif
 #ifdef WHOLE
+  // The rim of a dry lake is torn, and the line of the water runs between the dots (below): the ground stays under both.
+  if(kind>121.&&kind<126.) A=0.;
+  if(kind>30.&&foot<.1&&lev<12){ vec2 o7=vec2(1.7*.03125*exp2(float(lev))*uAt.w,0.); int n7=int(river(lev,c+o7))+int(river(lev,c-o7))+int(river(lev,c+o7.yx))+int(river(lev,c-o7.yx)); if(n7!=(wet?4:0)) A=0.; }
   o=vec4(step(.998,A),0.,0.,1.);
 #else
   // Between the streets and the houses the map is silent: worn grass where it rains, trodden earth where it does not.
@@ -924,12 +939,16 @@ void main(){
   float gap=known*(1.-cover)*smoothstep(.015,.07,built)*dry*(1.-smoothstep(.5,2.,foot)); if(gap>0.&&cover<.5){ vec2 g2=vec2(c.x,c.y)*uGrain.x+uGeo.zw; float bald=smoothstep(.40,.62,grain(g2*.13,256.)*.6+grain(g2*.9,256.)*.4+.32-.40*sLook.z); base=mix(vec3(.052,.078,.022),vec3(.175,.138,.094),bald); kind=bald>.5?150.:80.; float paved=smoothstep(.44,.56,grain(g2*.045+5.,256.)*.55+grain(g2*.31,256.)*.15+.62*smoothstep(.12,.62,built)-.05); base=mix(base,vec3(.165,.158,.146),paved); if(paved>.5) kind=40.; A=max(A,gap); cover=max(cover,gap); }
 #ifdef FINE
   // A lake or a pond in open country ends in wet mud, torn by the lie of the ground, not along a cut.
-  if(got&&!wet&&gap<=0.&&cover<.5&&built<.07&&foot<.05){ vec2 g3=vec2(c.x,c.y)*uGrain.x+uGeo.zw; float rag=.35+3.6*pow(grain(g3*.35,256.)*.6+grain(g3*1.6,512.)*.4,1.6), near3=0.;
-    for(int i=0;i<6;i++){ float w=float(i)*1.0472+.3; vec2 o2=vec2(cos(w),sin(w))*rag*uAt.w; near3+=float(river(lev,c+o2*.45))*.6+float(river(lev,c+o2*1.3))*.4; }
-    float damp3=smoothstep(.01,.30,near3/6.)*(1.-smoothstep(.02,.05,foot))*.78, all3=max(A,damp3); if(damp3>0.){ base=mix(vec3(.058,.046,.032)*(.75+.5*grain(g3*9.,2048.)),base,clamp(A/max(all3,1e-4),0.,1.)); A=all3; } }
+  if(got&&!wet&&gap<=0.&&cover<.5&&built<.07&&foot<.05){ vec2 g3=vec2(c.x,c.y)*uGrain.x+uGeo.zw; float near3=0.; for(int i=0;i<4;i++){ vec2 o2=vec2(i<2?1.:-1.,i==0||i==3?1.:-1.)*2.2*uAt.w; near3+=float(river(lev,c+o2)); }
+    if(near3>0.){ near3=soak(lev,c,3.4,grain(g3*7.,2048.)*.8); near3+=(grain(g3*.35,256.)*.5+grain(g3*1.6,512.)*.3+grain(g3*6.,1536.)*.2-.5)*.42*smoothstep(0.,.08,near3); }
+    float damp3=smoothstep(.10,.34,near3)*(1.-smoothstep(.02,.05,foot))*.78, all3=max(A,damp3); if(damp3>0.){ base=mix(vec3(.058,.046,.032)*(.75+.5*grain(g3*9.,2048.)),base,clamp(A/max(all3,1e-4),0.,1.)); A=all3; } }
 #endif
 #endif
   vec2 pm=vec2(c.x,c.y)*uGrain.x+uGeo.zw;            // metres, the pattern repeats every 256
+  // What a lake leaves when it is gone for the season: a crust in plates with raised joints, whiter where the last water stood; fine cracks in the silt.
+  if(kind>0.&&kind<121.&&cover>0.&&cover<.99&&lev<12){ vec2 u6=(c-uLevel[lev].xy)*uLevel[lev].z+.5; float t6=1.2/float(textureSize(tex7,0).x), l6=float(lev), k6=255.*max(max(textureLod(tex7,vec3(u6+vec2(t6,0.),l6),0.).a,textureLod(tex7,vec3(u6-vec2(t6,0.),l6),0.).a),max(textureLod(tex7,vec3(u6+vec2(0.,t6),l6),0.).a,textureLod(tex7,vec3(u6-vec2(0.,t6),l6),0.).a)); if(k6>121.&&k6<130.) A=0.; }      // between its first dot and nothing
+  if(kind>121.&&kind<130.&&cover>.05){ vec3 q=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6)*(P+aEye.xyz)*.045; float wide=mix(rafts(q),.5,smoothstep(3.,14.,foot)), torn=mix(rafts(q*7.),.5,smoothstep(.6,3.,foot)), in5=clamp((kind-122.)/7.,0.,1.); vec2 w2=pm+(vec2(grain(pm*.5,128.),grain(pm*.5+9.,128.))-.5)*1.7, p1=plates(w2*.5,128.), p2=plates(w2*3.,768.); float f5=max(foot,foot/nv*.4); float n1=(1.-smoothstep(.10,.40,f5))*smoothstep(.35,.9,in5+(torn-.5)*.8), n2=1.-smoothstep(.015,.07,f5);
+    A*=smoothstep(.30,.62,in5*1.6+torn*.7); base*=mix(vec3(.74,.71,.66),vec3(1.06),smoothstep(.30,.68,wide*.6+torn*.4)); base*=1.+n1*((p1.y-.5)*.22+.20*(1.-smoothstep(.05+f5,.20+f5,p1.x))-.45*(1.-smoothstep(.012+f5*.5,.035+f5,p1.x))*(1.-smoothstep(.02,.08,f5))); base*=1.-n2*.40*(1.-smoothstep(.02+f5*2.,.07+f5*3.,p2.x))*smoothstep(.72,.44,wide); }
   // A river of a town lies deeper than its streets. The ground of the planet does not know that: the eye's ray goes on under the
 )"
 R"(  // sheet until it meets the water or the wall where the sheet's water ends. Piers stand in the sheet as islands.
@@ -1044,7 +1063,17 @@ R"(#endif
     float f=.02+.98*pow(1.-max(nv,.03),5.), nh=max(dot(up,normalize(aTo.xyz-d)),0.); r=body*(sun*max(mu,0.)+sky+e*.5)+sky*(1.25-.45*nv)*f*1.1+sun*f*pow(nh,600.)*50.+e*f*.6;
     float ice=smoothstep(.55,.8,aSeason.x); r=mix(r,vec3(.655,.696,.747)*(sun*max(mu,0.)+sky+e),ice); }
 #else
-  if(wet){ vec2 q=low*uGrain.x+uGeo.zw; float w=sMore.y, fine=1.-smoothstep(.05,.8,foot); vec2 k=vec2(0.); if(foot<6.) k=(vec2(grain(q*.5+vec2(w*.12,0.),128.),grain(q*.5+vec2(9.,-w*.10),128.))-.5)*.10+(vec2(grain(q*2.+vec2(-w*.35,w*.2),512.),grain(q*2.+vec2(17.,w*.4),512.))-.5)*.10*fine;
+  // The pattern of the ground comes again after 256 m, and on a pond the copies stood in rows: gusts fixed to the planet push it aside, and between them the water is a mirror.
+  if(wet){ vec2 q=low*uGrain.x+uGeo.zw; float w=sMore.y, fine=1.-smoothstep(.05,.8,foot), tiny=1.-smoothstep(.012,.10,foot); vec2 k=vec2(0.);
+    vec3 far3=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6)*(P+aEye.xyz); float gust=mix(rafts(far3*.021+vec3(w*.03,0.,0.))*.65+rafts(far3*.083-vec3(0.,w*.05,0.))*.35,.5,smoothstep(12.,60.,foot)); q+=vec2(rafts(far3*.013+3.),rafts(far3*.013+40.))*70.; gust=mix(.30,1.35,smoothstep(.34,.66,gust));
+    if(foot<6.){ vec2 t2=vec2(q.x+q.y,q.y-q.x); k=(vec2(grain(q*.5+vec2(w*.12,0.),128.),grain(q*.5+vec2(9.,-w*.10),128.))-.5)*.055+(vec2(grain(t2+vec2(w*.31,w*.1),256.),grain(t2+vec2(5.,-w*.29),256.))-.5)*.065*(1.-smoothstep(.15,1.6,foot))+(vec2(grain(q*3.+vec2(-w*.7,w*.4),768.),grain(q*3.+vec2(17.,w*.8),768.))-.5)*.085*fine;
+      if(tiny>0.) k+=(vec2(grain(t2*5.+vec2(w*1.6,-w*.9),1280.),grain(t2*5.+vec2(31.,w*1.7),1280.))-.5)*.10*tiny; k*=gust; }
+#ifdef FINE
+    // A pond has a bank that goes on under the water: its bed is seen as far as the light comes back.
+    if(deep<=.2&&foot<.35&&(kind<238.||kind>=246.)){ vec2 b2=low*uGrain.x+uGeo.zw; float s4=soak(lev,low,5.,grain(b2*5.,1280.)*.9), in4=clamp((s4-.46)*1.95,0.,1.), wade=1.7*in4*in4*(.8+.4*grain(b2*.6,154.))+.35*in4; if(in4<.97){ vec2 on=b2+dir*vec2(1.)*wade*.75+k*wade*3.;
+      float g4=grain(on*1.5,384.)*.45+grain(on*7.,1792.)*.35*(1.-smoothstep(.04,.2,foot))+grain(on*31.,7936.)*.20*tiny; vec3 bed=mix(vec3(.27,.205,.125),vec3(.105,.085,.055),clamp(sLook.z,0.,1.))*(.62+.76*g4);
+      vec3 left=exp(-vec3(2.3,1.55,1.9)*wade*(1.+1./max(nv,.25))*.62); body=mix(body,bed*.62,left*(1.-smoothstep(.12,.35,foot))*(1.-smoothstep(.85,.97,in4))); k*=smoothstep(0.,.10,in4); } }
+#endif
     vec3 n=normalize(up+(normalize(uEast.xyz)*k.x-normalize(uNorth.xyz)*k.y)*(1.-smoothstep(1.,6.,foot))); float c1=max(-dot(d,n),.03), f=.02+.98*pow(1.-c1,5.); vec3 b=reflect(d,n); float bu=max(dot(b,up),.03); vec3 back=sky*(1.25-.45*bu);
 #ifdef FINE
     if(deep>.2){ vec3 bh=b-up*dot(b,up); vec2 way=vec2(dot(bh,uEast.xyz)/length(uEast.xyz),-dot(bh,uNorth.xyz)/length(uNorth.xyz)); float h=bank(lev,low,way*min(deep/bu,120.)*uAt.w,10.); if(h<1.5) back=ashlar(vec2(dot(low+way,vec2(37.,61.)),deep*(1.-h)),deep*h,1.)*(sky*.62+sun*max(mu,0.)*.3);
