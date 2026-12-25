@@ -83,10 +83,10 @@ inline Pelt::Bone peltBone(const std::string& name, Pelt::float3 at, Pelt::float
     using float3=Pelt::float3; const auto is=[&](const char* p) { return name.rfind(p,0)==0; }; Pelt::Bone b; b.at=at; b.lie={0,-.45f,-1};
     if (upright && is("tail")) { b.lie={0,.8f,-.6f}; b.part=1.9f; return b; }
     if (upright && is("ear")) { b.lie={0,.4f,-.4f}; b.part=.22f; return b; }
-    if (upright && is("head")) { b.lie={0,.25f,-1}; b.part=.42f; return b; }
+    if (upright && (is("head") || is("jaw"))) { b.lie={0,.25f,-1}; b.part=.42f; return b; }
     if (upright) { b.lie={0,-1,-.1f}; b.part=is("toe") ? .3f : is("arm") || is("cannon") ? .55f : is("tibia") ? .75f : 1; return b; }
     if (is("neck")) { b.lie={0,-.75f,-1}; b.part=1.05f; }
-    else if (is("head")) { const float3 d=head-muzzle; const float l=std::sqrt(d.x*d.x+d.y*d.y+d.z*d.z); b.lie=l>1e-4f ? d*(1/l) : b.lie; b.part=.38f; }
+    else if (is("head") || is("jaw")) { const float3 d=head-muzzle; const float l=std::sqrt(d.x*d.x+d.y*d.y+d.z*d.z); b.lie=l>1e-4f ? d*(1/l) : b.lie; b.part=.38f; }
     else if (is("ear")) { b.lie={0,1,-.2f}; b.part=.30f; }
     else if (is("scapula") || is("femur") || is("mfemur")) { b.lie={0,-1,-.45f}; b.part=.9f; }
     else if (is("humerus") || is("tibia") || is("mtibia")) { b.lie={0,-1,-.30f}; b.part=.66f; }

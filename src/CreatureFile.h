@@ -3,6 +3,7 @@
 // The same shape as the files of tools/world/herd.mjs --apart, so the scene opens it by the same way (examples/world/Herd.h).
 #include "Creature.h"
 #include <cstring>
+#include <string_view>
 
 namespace aiverse::genesis::creature {
 
@@ -45,8 +46,11 @@ inline std::string glb(const Body& b) {
     const Coat hair=coatOf(b); const std::string coat=hair.length<=0 ? "" : ",{\"name\":\"coat "+num(hair.length)+" "+num(hair.width)+(hair.round ? " round" : "")+"\"}";      // no face has it: its name tells the scene what hair to grow
     const std::string cover=hideOf(b), hide=cover.empty() ? "" : ",{\"name\":\""+cover+"\"}";
     const int nb=int(b.bones.size()); std::vector<float> inverse; std::string joints;
-    for (int i=0;i<nb;++i) { const auto& q=b.bones[std::size_t(i)]; const V at=q.parent<0 ? q.at : q.at-b.bones[std::size_t(q.parent)].at; std::string kids; for (int k=0;k<nb;++k) if (b.bones[std::size_t(k)].parent==i) kids+=(kids.empty() ? "" : ",")+std::to_string(k); nodes+=(i ? "," : "")+std::string("{\"name\":\"")+q.name+"\",\"translation\":["+num(at.x)+","+num(at.y)+","+num(at.z)+"]"+(kids.empty() ? "" : ",\"children\":["+kids+"]")+"}"; joints+=(i ? "," : "")+std::to_string(i); for (float v:{1.f,0.f,0.f,0.f,0.f,1.f,0.f,0.f,0.f,0.f,1.f,0.f,float(-q.at.x),float(-q.at.y),float(-q.at.z),1.f}) inverse.push_back(v); }
+    // Where the lips are painted (CreatureSkin.h), told by a node on the head: the scene parts the lower jaw there (examples/world/Jaw.h). Its scale says 2 across for who bites, 2 up for a beak.
+    const Genome& g=b.genome; const bool eats=g.head==Head::maw || g.head==Head::jaw, lips=(g.plan==Plan::walker || g.plan==Plan::flyer) && !g.guise && g.cover!=Cover::chitin && (eats || g.head==Head::snout || g.head==Head::blunt || g.head==Head::beak); const int mouth=nb+int(b.copies.size());
+    for (int i=0;i<nb;++i) { const auto& q=b.bones[std::size_t(i)]; const V at=q.parent<0 ? q.at : q.at-b.bones[std::size_t(q.parent)].at; std::string kids; for (int k=0;k<nb;++k) if (b.bones[std::size_t(k)].parent==i) kids+=(kids.empty() ? "" : ",")+std::to_string(k); if (lips && std::string_view(q.name)=="head") kids+=(kids.empty() ? "" : ",")+std::to_string(mouth); nodes+=(i ? "," : "")+std::string("{\"name\":\"")+q.name+"\",\"translation\":["+num(at.x)+","+num(at.y)+","+num(at.z)+"]"+(kids.empty() ? "" : ",\"children\":["+kids+"]")+"}"; joints+=(i ? "," : "")+std::to_string(i); for (float v:{1.f,0.f,0.f,0.f,0.f,1.f,0.f,0.f,0.f,0.f,1.f,0.f,float(-q.at.x),float(-q.at.y),float(-q.at.z),1.f}) inverse.push_back(v); }
     std::string scene="0"; for (std::size_t l=0;l<b.copies.size();++l) { nodes+=",{\"name\":\"body"+std::to_string(l)+"\",\"mesh\":"+std::to_string(l)+",\"skin\":0}"; scene+=","+std::to_string(nb+int(l)); }
+    if (lips) { const V at=b.mouth-b.headAt; nodes+=std::string(",{\"name\":\"mouth\",\"translation\":[")+num(at.x)+","+num(at.y)+","+num(at.z)+"],\"scale\":["+(eats ? "2" : "1")+","+(g.head==Head::beak ? "2" : "1")+",1]}"; }
     const int bind=floats(inverse,16,"MAT4",0);
     for (std::size_t c=0;c<b.clips.size();++c) { const auto& q=b.clips[c]; std::vector<float> time; for (int k=0;k<=kKeys;++k) time.push_back(float(q.seconds*k/kKeys)); const int t=floats(time,1,"SCALAR",0,true); std::string samplers, channels; int n=0; const auto add=[&](int node, const char* path, int out) { samplers+=(n ? "," : "")+std::string("{\"input\":")+std::to_string(t)+",\"output\":"+std::to_string(out)+"}"; channels+=(n ? "," : "")+std::string("{\"sampler\":")+std::to_string(n)+",\"target\":{\"node\":"+std::to_string(node)+",\"path\":\""+path+"\"}}"; ++n; };
         std::vector<float> root; for (int k=0;k<=kKeys;++k) { const V v=b.bones[0].at+q.root[std::size_t(k%kKeys)]; for (double x:{v.x,v.y,v.z}) root.push_back(float(x)); } add(0,"translation",floats(root,3,"VEC3",0));

@@ -11,7 +11,10 @@
 // Fur (Pelt.h) grows on the fine part by itself, a few hundred locks a frame, once the picture of roughness has told where the skin is bare.
 #include "Bc7.h"
 #include "Beast.h"
+#include "Grain.h"
 #include "Hide.h"
+#include "Jaw.h"
+#include "Room.h"
 #include "Moves.h"
 #include "Guard.h"
 #include "Pelt.h"
@@ -48,7 +51,7 @@ public:
     /// Adds a model, speed in metres a second at which its clip Walk keeps the feet still. -1: broken.
     int kind(gfx::Device& dev, const std::string& name, const std::string& glb, double speed) {
         try {
-            auto k=std::make_unique<Kind>(); std::vector<std::string> warnings;
+            auto k=std::make_unique<Kind>(); k->name=name; std::vector<std::string> warnings;
             k->model=aiverse::render::loadGltf(name+".glb",glb,[](const std::string&, std::string&) { return false; },&warnings);
             k->style=peltOf(name); if (k->style.locks<=0) for (const auto& m:k->model->materials) if (const auto own=peltIn(m.name);own.locks>0) k->style=own;
             k->hide=k->style.locks>0 ? Hide::hair(k->style.width) : Hide::of(name); for (const auto& m:k->model->materials) if (const auto own=Hide::in(m.name);own.kind) k->hide=own;
@@ -68,7 +71,7 @@ public:
         if (!alive(kind)) return false; Kind& k=*kinds_[std::size_t(kind)]; if (k.vb.valid()) return true;
         try {
             std::vector<std::string> warnings; auto m=aiverse::render::loadGltf("again.glb",glb,[](const std::string&, std::string&) { return false; },&warnings);
-            join(*m); comb(*m,k); lie(*m,k); blades(*m); return cut(dev,*m,0,kFine,k,k.vb,k.ib) && pictures(dev,*m,k,kind);
+            join(*m); Jaw::make(*m,k.name); comb(*m,k); lie(*m,k); blades(*m); return cut(dev,*m,0,kFine,k,k.vb,k.ib) && pictures(dev,*m,k,kind);
         } catch (const std::exception& e) { error_=e.what(); return false; }
     }
     /// Kinds that are in the picture at a size where the light form no longer does: the page brings the fine part again.
@@ -124,6 +127,9 @@ public:
     double runs(int kind) const { const auto& v=kinds_[std::size_t(kind)]->moves; return v.clip<0 ? 0 : v.speed; }
     double runStride(int kind) const { const auto& v=kinds_[std::size_t(kind)]->moves; return v.clip<0 ? stride(kind) : v.stride; }
     bool guards(int kind) const { return kinds_[std::size_t(kind)]->guard.any(); }
+    bool mouthed(int kind) const { return kinds_[std::size_t(kind)]->jaw.node>=0; }
+    /// What a body of it takes of the ground, in all its poses.
+    const Room& room(int kind) const { return kinds_[std::size_t(kind)]->room; }
     bool lies(int kind) const { return kinds_[std::size_t(kind)]->moves.lies(); }
     double long_(int kind) const { return kinds_[std::size_t(kind)]->length; }
     double tall(int kind) const { return kinds_[std::size_t(kind)]->top; }
@@ -264,10 +270,10 @@ private:
     static constexpr float kSharp=30, kBeside=210; static constexpr int kFine=2, kSmall=256, kFurry=200, kNearLocks=42000, kHerdLocks=28000;      // pixels of half the body from which the fine part is wanted; copies that belong to it; side of the small pictures; roughness of a hide with hair; locks of fur in all animals of one copy together
     /// The copy for a size in pixels; `now` stays a little longer, so that nothing flickers at a border.
     static int copy(float px, int now) { static constexpr float edge[kCopies-1]{210,60,15}; int l=0; while (l<kCopies-1 && px<=edge[l]*(now<0 ? 1.f : now<=l ? .9f : 1.1f)) ++l; return l; }
-    struct Part { std::uint32_t first=0, count=0; int look=0; bool two=false; float color[4]{1,1,1,1}; float rough=.8f; };    // look: 0 skin, 1 hair, 2 eye, 4 what shines by itself (3 is a lock of fur)
+    struct Part { std::uint32_t first=0, count=0; int look=0; bool two=false; float color[4]{1,1,1,1}; float rough=.8f; };    // look: 0 skin, 1 hair, 2 eye, 4 what shines by itself, 5 the inside of a mouth (3 is a lock of fur)
     struct Level { std::vector<Part> parts; int first=0, count=0; };
     struct Kind {
-        std::unique_ptr<aiverse::render::Model> model;
+        std::string name; std::unique_ptr<aiverse::render::Model> model; Jaw jaw; Room room;
         gfx::BufferHandle vb, ib, farVb, farIb; gfx::TextureHandle tex[3], small[3];      // the fine part comes and goes, the light one stays while anybody is near
         bool light=false, close=false; double unseen=0, asked=0;
         int finest() const { return vb.valid() ? 0 : kFine; }
@@ -347,10 +353,10 @@ private:
         std::vector<aiverse::render::ModelVertex> vertices; std::vector<std::uint32_t> indices;
         for (int level=from;level<to && level<int(m.meshes.size());++level) { auto& parts=k.levels[level].parts; parts.clear();
             for (const auto& p:m.meshes[std::size_t(level)].primitives) {
-                const auto& mat=m.materials[std::size_t(p.material)]; Part part; part.first=std::uint32_t(indices.size()); part.count=p.indexCount; part.two=mat.doubleSided; part.look=mat.name=="hair" ? 1 : mat.name=="eye" ? 2 : mat.name=="glow" ? 4 : 0; part.rough=mat.roughness;
+                const auto& mat=m.materials[std::size_t(p.material)]; Part part; part.first=std::uint32_t(indices.size()); part.count=p.indexCount; part.two=mat.doubleSided; part.look=mat.name=="hair" ? 1 : mat.name=="eye" ? 2 : mat.name=="glow" ? 4 : mat.name=="mouth" ? 5 : 0; part.rough=mat.roughness;
                 part.color[0]=mat.baseColor.x; part.color[1]=mat.baseColor.y; part.color[2]=mat.baseColor.z; parts.push_back(part);
                 const std::uint32_t base=std::uint32_t(vertices.size()); for (std::uint32_t i=0;i<p.indexCount;++i) indices.push_back(m.indices[p.firstIndex+i]-p.firstVertex+base);
-                vertices.insert(vertices.end(),m.vertices.begin()+p.firstVertex,m.vertices.begin()+p.firstVertex+p.vertexCount); } }
+                vertices.insert(vertices.end(),m.vertices.begin()+p.firstVertex,m.vertices.begin()+p.firstVertex+p.vertexCount); if (!part.look) grain(vertices,indices,part.first,part.count); } }
         if (indices.empty()) return true;
         gfx::BufferDesc b; b.size=vertices.size()*sizeof(vertices[0]); b.data=vertices.data(); vb=dev.createBuffer(b);
         b={}; b.type=gfx::BufferType::Index; b.size=indices.size()*4; b.data=indices.data(); ib=dev.createBuffer(b); return vb.valid() && ib.valid();
@@ -368,7 +374,7 @@ private:
     }
     bool prepare(gfx::Device& dev, Kind& k, double speed) {
         auto& m=*k.model; if (m.skins.empty() || m.skins[0].joints.size()>std::size_t(kJoints)) { error_="needs one skin of up to 64 bones"; return false; }
-        aiverse::render::bindPose(m,k.rest); std::vector<mat4> world; aiverse::render::worldMatrices(m,k.rest,world);
+        join(m); k.jaw=Jaw::make(m,k.name); aiverse::render::bindPose(m,k.rest); std::vector<mat4> world; aiverse::render::worldMatrices(m,k.rest,world);
         for (const auto& w:world) k.own.push_back(aiverse::render::rotationOf(w));
         const auto at=[&](int n) { const auto& w=world[std::size_t(n)]; return float3{w.at(0,3),w.at(1,3),w.at(2,3)}; };
         const auto starts=[](const std::string& s, const char* p) { return s.rfind(p,0)==0; };
@@ -384,7 +390,7 @@ private:
             if (const auto s=Tail::across({way.x,way.y,way.z});s.any) { k.across={float(s.axis[0]),float(s.axis[1]),float(s.axis[2])}; k.swing.heavy=s.level; } k.swing.length=double(aiverse::render::length(way))*double(k.tail.size()+1)/double(k.tail.size()); }
         k.speed=speed; k.stride=k.walk>=0 ? std::max(.05,speed*double(m.clips[std::size_t(k.walk)].duration)) : 1;
 
-        join(m); float3 lo{1e9f,1e9f,1e9f}, hi{-1e9f,-1e9f,-1e9f}, muzzle{0,0,-1e9f};
+        float3 lo{1e9f,1e9f,1e9f}, hi{-1e9f,-1e9f,-1e9f}, muzzle{0,0,-1e9f};
         for (std::size_t level=0;level<std::size_t(kCopies) && level<m.meshes.size();++level) for (const auto& p:m.meshes[level].primitives)
             for (std::uint32_t v=p.firstVertex;v<p.firstVertex+p.vertexCount;++v) { const auto& x=m.vertices[v];
                 lo={std::min(lo.x,x.pos.x),std::min(lo.y,x.pos.y),std::min(lo.z,x.pos.z)}; hi={std::max(hi.x,x.pos.x),std::max(hi.y,x.pos.y),std::max(hi.z,x.pos.z)};
@@ -399,12 +405,27 @@ private:
             const auto low=[&](float bend) { Pose p=k.rest; stoop(k,p,bend); std::vector<mat4> w; aiverse::render::worldMatrices(m,p,w); const quat r=aiverse::render::rotationOf(w[std::size_t(k.head)])*back(k.own[std::size_t(k.head)]); const float3 v=r.rotate(off); return w[std::size_t(k.head)].at(1,3)+v.y; };
             if (low(b)<k.top*.02) { for (int i=0;i<18;++i) { const float c=(a+b)/2; (low(c)>k.top*.012 ? a : b)=c; } k.bend=b; }
         }
+        measure(k);
         // A model without far copies of its own stays whole.
         comb(m,k); lie(m,k); blades(m); k.light=m.meshes.size()>std::size_t(kFine); if (!cut(dev,m,0,kFine,k,k.vb,k.ib) || (k.light && !cut(dev,m,kFine,kCopies,k,k.farVb,k.farIb)) || !k.vb.valid()) return false;
         for (int l=1;l<kCopies;++l) if (k.levels[l].parts.empty()) k.levels[l]=k.levels[l-1];
         if (!pictures(dev,m,k,int(kinds_.size()))) return false;      // the number this model is about to get
         m.images.clear(); m.vertices={}; m.indices={};
         return true;
+    }
+
+    void measure(Kind& k) const {
+        const auto& m=*k.model; const std::size_t level=std::min<std::size_t>(kFine,m.meshes.size()-1); const auto& skin=m.skins[0]; std::vector<std::array<float,2>> calm, swung; std::vector<mat4> world; std::vector<mat4> bones(skin.joints.size()); Pose p; Room r; r.low=1e9f; r.high=-1e9f;
+        const bool rooted=k.walk<0 && k.fly<0 && k.glide<0, flies=k.fly>=0 || k.glide>=0; const float tallest=rooted ? std::max(3.f,float(k.top)*.3f) : 1e9f;      // under a crown one walks
+        const auto pose=[&](Deed d, float t, double phase, float gape, float butts, bool wide) {
+            Beast b; b.phase=phase; b.butts=butts; b.id=std::uint32_t(t*7); act(k,b,d,t,p); if (gape>0) gapes(k,gape,p); aiverse::render::worldMatrices(m,p,world); for (std::size_t j=0;j<bones.size();++j) bones[j]=aiverse::render::modelSkinJointMatrix(skin,j,world);
+            for (const auto& q:m.meshes[level].primitives) for (std::uint32_t v=q.firstVertex;v<q.firstVertex+q.vertexCount;++v) { const auto& x=m.vertices[v]; float3 a{0,0,0}; for (int i=0;i<4;++i) if (x.weights[i]) a=a+bones[x.joints[i]].transformPoint(x.pos)*(x.weights[i]/255.f); if (a.y>tallest) continue;
+                if (d==Deed::Spar) { r.fore=std::max(r.fore,a.z); if (butts>.99f) r.butt=std::max(r.butt,a.z); } (wide ? swung : calm).push_back({a.x,a.z}); if (flies) { r.low=std::min(r.low,a.y); r.high=std::max(r.high,a.y); } } };
+        if (flies) for (int i=0;i<6;++i) { if (k.fly>=0) pose(Deed::Fly,m.clips[std::size_t(k.fly)].duration*i/6.f,0,0,1,false); if (k.glide>=0) pose(Deed::Glide,float(i),0,0,1,false); }
+        else if (rooted) pose(Deed::Stand,0,0,0,1,false);
+        else { for (int i=0;i<4;++i) { pose(Deed::Walk,float(i),i*.25,0,1,false); pose(Deed::Graze,float(i)*1.7f,0,0,1,false); pose(Deed::Alert,float(i)*1.4f,0,1,1,false); pose(Deed::Shake,.33f*float(i)/4,0,0,1,false); pose(Deed::Look,float(i)*6.8f,0,0,1,true); pose(Deed::Groom,float(i)*1.3f,0,0,1,true); }
+            if (k.moves.lies()) for (int i=0;i<3;++i) pose(Deed::Lie,float(i)*3,0,0,1,false); if (k.guard.any()) pose(Deed::Guard,0,0,0,1,false); if (k.moves.clip>=0) for (int i=0;i<4;++i) pose(Deed::Run,float(i),i*.25,0,1,false); for (int i=0;i<8;++i) for (float u:{0.f,.5f,1.f}) pose(Deed::Spar,float(i)*.31f,0,u>.9f ? .4f : 1.f,u,false); }
+        Room::lay(r.calm,calm); swung.insert(swung.end(),calm.begin(),calm.end()); Room::lay(r.swung,swung); r.open=!k.stalks.empty(); r.known=true; k.room=r;
     }
 
     /// Turns a bone about an axis of the model as it stands at rest.
@@ -430,7 +451,8 @@ private:
         if (d==Deed::Guard) k.guard.pose(p,[&](int n, quat q) { turn(k,p,n,q); },1,t+s);
         if (d==Deed::Shake) { const float w=std::sin(t*19.f+s); for (int n:k.neck) turn(k,p,n,quat::axisAngle({0,0,1},.34f*each*w)*yaw(.20f*each*w)*pitch(.18f*each)); if (k.head>=0) turn(k,p,k.head,quat::axisAngle({0,0,1},.16f*w)); }
         if (d==Deed::Groom && k.neck.size()>1) { const float side=b.id%2 ? 1.f : -1.f; for (int n:k.neck) turn(k,p,n,yaw(side*(1.75f+.05f*quick)*each)*pitch(.45f*each)); if (k.head>=0) turn(k,p,k.head,yaw(side*.45f)*pitch(.25f+.10f*std::sin(t*9.f+s))); }
-        if (d==Deed::Spar) { if (k.bend>0) stoop(k,p,k.bend*.42f); for (int n:k.neck) turn(k,p,n,yaw(.16f*each*std::sin(t*2.6f+float(b.id&1)*3.f))); }
+        // The horns down against the other's; thrown up and shaken to roar.
+        if (d==Deed::Spar) { const float low=std::clamp(b.butts,0.f,1.f); if (k.bend>0) stoop(k,p,k.bend*.42f*low); for (int n:k.neck) turn(k,p,n,pitch(-.30f*each*(1-low))*yaw(each*(.16f*low*std::sin(t*2.6f+float(b.id&1)*3.f)+.12f*(1-low)*std::sin(t*5.3f+s)))); }
         if (lies && d==Deed::Lie) for (int n:k.neck) turn(k,p,n,yaw(.35f*each*slow)*pitch(.10f*each));
         if (d==Deed::Look) { const float side=std::sin(t*.23f+s*1.7f); const float a=.55f*std::clamp(side*2.2f,-1.f,1.f); for (int n:k.neck) turn(k,p,n,yaw(a/float(k.neck.size()))); if (!k.neck.empty()) turn(k,p,k.neck[0],pitch(-.12f)); }
         if (d==Deed::Stand) for (int n:k.neck) turn(k,p,n,yaw(.05f*slow));
@@ -439,6 +461,10 @@ private:
         for (std::size_t i=0;i<k.tail.size();++i) if (const double a=k.swing.turn(b.id,t,i,k.tail.size());a!=0) turn(k,p,k.tail[i],quat::axisAngle(k.across,float(a)*(steps ? .4f : lies ? 0.f : 1.f)));      // the walk moves it by itself
         // An ear now and then.
         for (std::size_t i=0;i<k.ears.size();++i) { const float w=std::max(0.f,std::sin(t*.7f+s*3+float(i)*2.1f)-.86f)*7; turn(k,p,k.ears[i],yaw((i%2 ? -.3f : .3f)*w*std::sin(t*14.f))); }
+    }
+    /// The lower jaw goes down and the skull a little up, as in everybody who roars.
+    static void gapes(const Kind& k, float open, Pose& p) {
+        if (k.jaw.node<0 || k.head<0) return; turn(k,p,k.head,pitch(-.22f*k.jaw.wide*open)); turn(k,p,k.jaw.node,pitch(k.jaw.wide*open));
     }
     Vec east(Vec dir) const { Vec e=cross({0,1,0},dir); return length(e)>1e-9 ? normalize(e) : Vec{1,0,0}; }
     /// The ground under an animal; asked again only while it moves or finer tiles may have come.
@@ -492,6 +518,8 @@ private:
                 m.m[12]=float(to.x); m.m[13]=float(to.y); m.m[14]=float(to.z); }
         }
     }
+    /// Large in the picture though only its light form is here, until the page brings the fine part: it stands on its feet like the others.
+    static bool near(const Kind& k, const Beast& b, const Place& p, const Frame& f) { if (k.vb.valid() || p.level==kCopies-1) return false; const double far=planet::length(b.dir*(f.radius+p.height)-f.eye), pixel=2*std::tan(double(f.camera.fovY)*.5)/double(f.height); return k.reach*b.size>far*pixel*kSharp; }
     void pose(Kind& k, const Beast& b, const Frame& f, int level, float* out) {
         const auto& m=*k.model; const float t=float(std::fmod(f.seconds,4096.0)), blend=std::clamp(b.blend,0.f,1.f); const bool mark=level==kCopies-1;
         // Who lies has its feet nowhere: it stands on them as it did before or will after, and is laid down from there.
@@ -499,11 +527,12 @@ private:
         const Deed is=rests>0 && low(b.act) ? (low(b.was) ? Deed::Stand : b.was) : b.act, had=rests>0 && low(b.was) ? is : b.was;
         if (!mark) act(k,b,is,t,now_);
         if (!mark && blend<1 && had!=is) { act(k,b,had,t,then_); const float w=eased; for (std::size_t i=0;i<now_.size();++i) { now_[i].t=then_[i].t+(now_[i].t-then_[i].t)*w; now_[i].r=aiverse::render::nlerp(then_[i].r,now_[i].r,w); } }
+        if (!mark && b.gape>0) gapes(k,b.gape,now_);
         if (!mark) aiverse::render::worldMatrices(m,now_,world_);
         Place& p=place(b,f); const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading); const double size=b.size;
         // The trunk lies along the slope, the legs stand on what is under each of them.
         Tread::Body body{b.dir,cross(b.dir,way),way,f.radius,size,p.height+b.lift,p.slope,p.lean}; Tread::Axes ax=Tread::axes(body);
-        if (level<kFine && k.rig.any() && b.lift<=0 && b.act!=Deed::Fly && b.act!=Deed::Glide) {
+        if ((level<kFine || near(k,b,p,f)) && k.rig.any() && b.lift<=0 && b.act!=Deed::Fly && b.act!=Deed::Glide) {
             const double w=eased, going=(strides(is) ? w : 0)+(strides(had) ? 1-w : 0), races=(is==Deed::Run ? w : 0)+(had==Deed::Run ? 1-w : 0);
             ax=Tread::tread(m,races>.5 && k.moves.clip>=0 ? k.moves.rig : k.rig,p.tread,body,going,b.phase,f.seconds,[&](Vec d, double& h, Vec* up) { return (drawn_ && drawn_(d,h,up)) || height_(f.body,d,h); },now_,world_);
             p.height=body.height; p.slope=body.slope; p.lean=body.lean;
@@ -515,7 +544,7 @@ private:
         const float3 X=f.toSceneAxis(side), Y=f.toSceneAxis(up), Z=f.toSceneAxis(fore), at=f.toScene(root); const float s=float(size/f.unit);
         const float3 middle=f.toScene(root+b.dir*(k.top*size*.5));
         out[0]=middle.x; out[1]=middle.y; out[2]=middle.z; out[3]=float(b.id%61); for (int i=0;i<3;++i) out[4+i]=b.tint[i]; out[7]=0;
-        { const float3 l=f.toScene(root+side*b.lamp.x+up*b.lamp.y+fore*b.lamp.z); out[8]=l.x; out[9]=l.y; out[10]=l.z; out[11]=b.open; for (int i=0;i<3;++i) out[12+i]=b.glow[i]; out[15]=0; }
+        { const float3 l=f.toScene(root+side*b.lamp.x+up*b.lamp.y+fore*b.lamp.z); out[8]=l.x; out[9]=l.y; out[10]=l.z; out[11]=b.open; for (int i=0;i<3;++i) out[12+i]=b.glow[i]; out[15]=mark ? 0 : b.gape; }
         const auto& skin=m.skins[0]; const std::vector<mat4>* bones=mark ? &beat(k,b,t) : nullptr;
         for (std::size_t j=0;j<skin.joints.size();++j) {
             const mat4 q=mark ? (*bones)[j] : aiverse::render::modelSkinJointMatrix(skin,j,world_); float* o=out+(kHead+int(j)*3)*4;
@@ -529,7 +558,7 @@ private:
         for (const auto& k:kinds_) { int bound=0;
             for (const auto& l:k->levels) if (const int part=k->light && &l-k->levels>=kFine ? 2 : 1;l.count && (part==2 || k->vb.valid())) for (const auto& p:l.parts) { if (!pick(p)) continue;
                 if (bound!=part) { if (!bound && lit) for (int i=0;i<3;++i) dev.setTexture(1+i,k->tex[i].valid() ? k->tex[i] : k->small[i]); bound=part; dev.setVertexBuffer(part==2 ? k->farVb : k->vb); dev.setIndexBuffer(part==2 ? k->farIb : k->ib); }
-                u.misc[0]=float(l.first); u.misc[1]=float(p.look); u.misc[2]=p.rough; for (int i=0;i<4;++i) u.color[i]=p.color[i]; u.hide[0]=part==2 || p.look==2 ? 0.f : float(k->hide.kind); u.hide[1]=p.look ? k->hide.kind==Hide::feathers ? .0005f : .0002f : k->hide.size; u.hide[2]=k->combed && part==1 && !p.look;
+                u.misc[0]=float(l.first); u.misc[1]=float(p.look); u.misc[2]=p.rough; for (int i=0;i<4;++i) u.color[i]=p.color[i]; u.hide[0]=part==2 || p.look==2 || p.look==5 ? 0.f : float(k->hide.kind); u.hide[1]=p.look ? k->hide.kind==Hide::feathers ? .0005f : .0002f : k->hide.size; u.hide[2]=k->combed && part==1 && !p.look;
                 dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(p.count,p.first,0,std::uint32_t(l.count)); } }
     }
 
@@ -551,7 +580,8 @@ void main(){
   vec4 own=texelFetch(tex4,ivec2(1,row),0); v_haze.a=own.a; bool lock=h_misc.y>2.5&&h_misc.y<3.5, combed=h_hide.z>0.5, blade=h_misc.y>0.5&&h_misc.y<1.5; v_col=(lock?a_col.rrr:combed?vec3(1.0):a_col.rgb)*own.rgb*h_color.rgb;
   v_rest=a_pos; v_own=a_nrm; v_lay=lock?vec3(a_col.gb,a_col.r):blade?a_tan.xyz:combed?a_col.rgb*(255.0/127.0)-1.0:vec3(0.0,-0.45,-0.9); v_way=m*v_lay;
   gl_Position=u_viewProj*vec4(place(v_pos),1.0);
-  if(h_misc.y>3.5){ vec4 q=u_viewProj*vec4(place(v_pos*(1.0-min(0.0022,0.012/(length(v_pos)*h_misc.w)))),1.0); gl_Position.z=q.z/q.w*gl_Position.w; } }      // what shines lies up to a centimetre nearer than it is, less close by: in the light copies the head round it is coarser
+  if(h_misc.y>4.5&&texelFetch(tex4,ivec2(3,row),0).a<0.02) gl_Position=vec4(2.0,2.0,2.0,1.0);      // nothing of a shut mouth shows
+  if(h_misc.y>3.5&&h_misc.y<4.5){ vec4 q=u_viewProj*vec4(place(v_pos*(1.0-min(0.0022,0.012/(length(v_pos)*h_misc.w)))),1.0); gl_Position.z=q.z/q.w*gl_Position.w; } }      // what shines lies up to a centimetre nearer than it is, less close by: in the light copies the head round it is coarser
 )";
     static constexpr const char* kCast=GENESIS_HERD_SKIN R"(
 void main(){ int row=int(h_misc.x+0.5)+gl_InstanceID; float fade=texelFetch(tex4,ivec2(1,row),0).a; if(fade>0.0 ? fade<0.5 : fade<=-0.5){ gl_Position=vec4(2.0,2.0,2.0,1.0); return; }
