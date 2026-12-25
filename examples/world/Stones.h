@@ -97,9 +97,18 @@ public:
         };
         for (int face=0;face<6;++face) look(look,{face,0,0,0}); return all;
     }
+    /// A check: how far the stones that were set on the drawn ground stand from it at most, m.
+    double hangs(int body, double radius) const {
+        double most=0; for (const auto& [id,b]:beds_) if (std::get<0>(id)==body && !b.off) for (std::size_t k=0;k<b.felt.size();++k) {
+            const auto& s=b.stones[k]; const auto& e=b.felt[k]; if (e.last!=now_ || std::abs(int(s.under))>=127) continue; const double w[4]{s.turn[0]/32767.,s.turn[1]/32767.,s.turn[2]/32767.,s.turn[3]/32767.}, l=planet::length(b.middle);
+            const Vec y{2*(w[0]*w[1]-w[2]*w[3]),1-2*(w[0]*w[0]+w[2]*w[2]),2*(w[1]*w[2]+w[0]*w[3])}, at=b.middle*(1+e.fall/l)+Vec{s.at[0],s.at[1],s.at[2]}+y*(s.size*(s.deep/200.+planet::Stone::footing(s.under))); const double r=planet::length(at); double h=0;
+            if (shown(body,at*(1/r),radius,h)) most=std::max(most,std::fabs(radius+h-r));
+        }
+        return most;
+    }
     void give(int body, const planet::Tile& tile, Vec middle, const planet::Stone* s, std::size_t n) {
         Bed& b=beds_[key(body,tile)]; const bool again=b.ready; if (again) gone(body,b,tile);      // who lay there already does not come out of the ground once more
-        b.middle=middle; b.town=0; b.lamp.clear(); b.stones.assign(s,s+n); b.widest=0; for (const auto& q:b.stones) b.widest=std::max(b.widest,double(q.size)); b.ground.clear(); b.ready=true; b.old=b.off=false; b.looked=-1; b.seen=now_; b.again=again; if (!again) b.born=now_;
+        b.middle=middle; b.town=0; b.lamp.clear(); b.stones.assign(s,s+n); b.widest=0; for (const auto& q:b.stones) b.widest=std::max(b.widest,double(q.size)); b.felt.clear(); b.ground.clear(); b.ready=true; b.old=b.off=false; b.looked=-1; b.seen=now_; b.again=again; if (!again) b.born=now_;
     }
     /// The same from the bytes of a worker, Scree::grow().
     void give(gfx::Device&, int body, const planet::Tile& tile, const std::uint8_t* bytes, std::size_t size) override {
@@ -163,7 +172,7 @@ public:
     }
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (over_>=0 && ready_==f.seconds && readyBody_==f.body) return;
-        if (f.seconds!=now_) { now_=f.seconds; wants_.clear(); wanted_=have_=0; trim(); left_=instant_ ? 1<<20 : 24; changes_=town_.changes ? town_.changes() : 0; }
+        if (f.seconds!=now_) { now_=f.seconds; wants_.clear(); wanted_=have_=0; trim(); left_=instant_ ? 1<<20 : 24; feels_=12; sinks_=120; changes_=town_.changes ? town_.changes() : 0; }
         auto& v=views_[f.body];
         v.drawn=v.hidden=0; v.close=1e300; v.eye=f.eye;
         if (!points_.valid() || !grounds_.contains(f.body) || f.altitude>quality_.reach*planet::Scree::kLargest || (f.altitude<-1 && over_<0)) return;
@@ -295,7 +304,8 @@ private:
     struct Instance { float at[4], turn[4], look[4], up[4], foot[4]; };         // scene units; look: colour, plants and chance; up: of the ground; sand, depth and sky as three numbers in one; foot: the ground round it, three bytes a number: Stone::foot from the first on, then Stone::under
     struct Block { float sun[4], view[4], clip[16], body[3][4], lamp[4]; };
     static constexpr int kTexels=sizeof(Instance)/16;
-    struct Bed { double widest=0; Vec middle, next; bool again=false; std::vector<planet::Stone> stones; std::vector<std::uint8_t> ground; double born=0, seen=0; bool ready=false, old=false, off=false; double looked=-1; unsigned town=0; std::vector<std::uint8_t> lamp; };       // ground: of a tile whose pictures have not been asked for their stones; lamp: light of the street on a stone, 255: it is not there; old: laid on a ground that is no more, others are on their way; off: they do not lie on the ground that is drawn
+    struct Felt { double at=-1, sank=-1, last=0; float want=0, fall=0, cast=0; std::int8_t foot[9]; };       // at, sank: when the ground round it and under it was felt; want, fall: metres it goes up to lie on the drawn ground, and has gone; cast: where its kept shadow was thrown
+    struct Bed { std::vector<Felt> felt; double widest=0; Vec middle, next; bool again=false; std::vector<planet::Stone> stones; std::vector<std::uint8_t> ground; double born=0, seen=0; bool ready=false, old=false, off=false; double looked=-1; unsigned town=0; std::vector<std::uint8_t> lamp; };       // ground: of a tile whose pictures have not been asked for their stones; lamp: light of the street on a stone, 255: it is not there; old: laid on a ground that is no more, others are on their way; off: they do not lie on the ground that is drawn
     using Key=std::tuple<int,int,int,int,int>;
     static Key key(int body, const planet::Tile& t) { return {body,t.face,t.level,t.x,t.y}; }
     struct View {
@@ -317,7 +327,7 @@ private:
     std::set<int> grounds_;
     std::vector<Want> wants_;
     std::vector<std::pair<int,Casts::Ball>> gone_;
-    double now_=-1; int wanted_=0, have_=0, left_=0; unsigned changes_=0; Paving town_; std::vector<Vec> near_;
+    double now_=-1; int wanted_=0, have_=0, left_=0, feels_=0, sinks_=0; unsigned changes_=0; Paving town_; std::vector<Vec> near_;
     bool instant_=false; bool lampOnly_=true; double over_=-1, ready_=-1; int readyBody_=-1; CastLog log_;
 
     // Down the tree to the tiles that stand near enough to the eye. `foot`: how far from the middle of the body the ground is.
@@ -376,6 +386,32 @@ private:
         const double r=planet::length(b.middle); double h=0; if (!(r>0) || !shown(f.body,b.middle*(1/r),f.radius,h)) return;
         const bool off=std::fabs(r-f.radius-h)>std::max(cell*.1,1.)+px*3; b.looked=now_; if (b.off && !off) b.born=now_; else if (off && !b.off) gone(f.body,b,t); b.off=off;
     }
+    /// How far a stone goes up or down to lie on the ground of the picture: it was laid on the true one, and where a tile stands in for others or its edge is drawn to
+    /// its neighbour's the stone hung in the air. One look a stone, twice a second at most, a small one more seldom, and it glides there.
+    double sink(const Frame& f, Bed& b, std::size_t k, Vec y, Vec up, bool small) {
+        if (b.felt.size()!=b.stones.size()) b.felt.assign(b.stones.size(),{}); auto& e=b.felt[k]; const bool first=e.sank<0;
+        if ((first || now_-e.sank>(small ? 1.8 : .5)+(k%7)*.03) && (sinks_>0 || instant_)) {
+            --sinks_; const auto& s=b.stones[k]; const Vec at=b.middle+Vec{s.at[0],s.at[1],s.at[2]}+y*(s.size*(s.deep/200.+planet::Stone::footing(s.under))); const double l=planet::length(at); double h=0;
+            if (shown(f.body,at*(1/l),f.radius,h)) { const double w=f.radius+h-l; e.want=std::fabs(w)<4+s.size && std::abs(int(s.under))<127 ? float(w) : 0; e.sank=now_; if (first) { e.fall=e.cast=e.want; e.last=now_; } }
+        }
+        if (e.last!=now_) { e.fall=instant_ ? e.want : e.fall+(e.want-e.fall)*float(1-std::exp(-8*std::clamp(now_-e.last,0.,1.))); e.last=now_; }
+        if (const auto& s=b.stones[k]; std::fabs(e.fall-e.cast)>s.size*.12+.02) { e.cast=e.fall; const Vec at=b.middle+Vec{s.at[0],s.at[1],s.at[2]}; if (gone_.size()<512) gone_.push_back({f.body,{at,s.size*3.+std::fabs(double(e.fall))}}); }
+        return e.fall;
+    }
+    /// The ground round a stone near by, as it stands in the picture: a worker feels the true one, and by the difference of a finger's width the foot of a boulder was
+    /// drawn nowhere and its triangles cut the ground along straight lines. Felt anew twice a second, a few in a picture; null: nobody can tell.
+    const std::int8_t* feel(const Frame& f, Bed& b, std::size_t k, Vec x, Vec y, Vec up) {
+        auto& e=b.felt[k]; if (e.at>=0 && now_-e.at<.5+(k%7)*.03) return e.foot;
+        if (feels_<=0 && !instant_) return e.at>=0 ? e.foot : nullptr;
+        --feels_; const auto& s=b.stones[k]; const Vec z=planet::cross(x,y), at=b.middle+Vec{s.at[0],s.at[1],s.at[2]}+up*double(e.fall)+y*(s.size*s.deep/200.); double g[9], in[8];
+        for (int i=0;i<9;++i) {
+            const double t=i*planet::kPi/4; const Vec p=i<8 ? at+(x*std::cos(t)+z*std::sin(t))*double(s.size) : at; const double l=planet::length(p); double h;
+            if (!shown(f.body,p*(1/l),f.radius,h)) { e.at=-1; return nullptr; } g[i]=planet::dot(p*((f.radius+h)/l)-p,y)/s.size;
+            if (i<8) { const Vec q=at+(p-at)*.55; const double m=planet::length(q); if (shown(f.body,q*(1/m),f.radius,h)) in[i]=planet::dot(q*((f.radius+h)/m)-q,y)/s.size; else in[i]=g[i]; }
+        }
+        for (int i=0;i<9;++i) e.foot[i]=planet::Stone::footing(i<8 ? std::min(g[i],g[8]+(in[i]-g[8])/.55) : g[i]);      // never over the ground, or the stone would end above it (Scree::around)
+        e.at=now_; return e.foot;
+    }
     void settle(int body, Bed& b) {
         b.town=changes_; b.lamp.assign(b.stones.size(),0); if (!changes_ || b.stones.empty()) return; double wide=0; for (const auto& s:b.stones) wide=std::max(wide,double(std::hypot(s.at[0],s.at[1],s.at[2]))); near_.clear(); town_.lamps(body,b.middle,wide+Paving::kReach,near_);
         for (std::size_t k=0;k<b.stones.size();++k) { const auto& s=b.stones[k]; const Vec at=b.middle+Vec{s.at[0],s.at[1],s.at[2]}; if (town_.what(body,planet::normalize(at))!=Paving::Wild) b.lamp[k]=255; else if (!near_.empty()) b.lamp[k]=std::uint8_t(std::min(Paving::code(Paving::light(at,near_)),254)); }
@@ -387,7 +423,7 @@ private:
     }
     /// lying: metres to the tile of stones that belong to pictures of the ground, below zero for all others.
     void place(View& v, const Frame& f, const Lens& lens, double pixel, double reach, const Bed& b, const planet::Tile& t, double lying=-1) {
-        const Vec from=b.middle-f.eye;
+        const Vec from=b.middle-f.eye, up=planet::normalize(b.middle);
         const double age=instant_ ? 1 : std::clamp((now_-b.born)/.4,0.,1.);
         const float unit=float(1/f.unit);
         const double farther=lying>=0 ? quality_.reach/.22 : reach/(planet::Scree::kLargest*.22)*(planet::Scree::kLargest/(t.side(f.radius)/planet::Scree::kSide)), wideX=lens.wide[0]*(1+std::fabs(lens.wide[2])), wideY=lens.wide[1]*(1+std::fabs(lens.wide[3]));
@@ -406,13 +442,14 @@ private:
             const double r=s.size*grow, px=r/std::max(d,r)/pixel;
             const int level=px>400 ? 5 : px>150 ? 4 : px>55 ? 3 : px>20 ? 2 : px>7 ? 1 : 0;
             Instance i;
-            const auto q=f.toScene(f.eye+p);
-            i.at[0]=q.x; i.at[1]=q.y; i.at[2]=q.z; i.at[3]=float(r)*unit;
+            i.at[3]=float(r)*unit;
             // A stone that hardly shows hides no sky from the ground: below zero, no dark under it.
             const bool buried=s.deep/200.>planet::Scree::tall(s.kind)*.55; if (buried) i.at[3]=-i.at[3];
             const double w[4]{s.turn[0]/32767.,s.turn[1]/32767.,s.turn[2]/32767.,s.turn[3]/32767.};
             // The model's x and y in the scene; z is their cross product, so eight numbers carry the whole turn.
             const Vec ax{1-2*(w[1]*w[1]+w[2]*w[2]),2*(w[0]*w[1]+w[2]*w[3]),2*(w[0]*w[2]-w[1]*w[3])}, ay{2*(w[0]*w[1]-w[2]*w[3]),1-2*(w[0]*w[0]+w[2]*w[2]),2*(w[1]*w[2]+w[0]*w[3])};
+            Bed& own=const_cast<Bed&>(b); const double fall=shown && px>1.5 && !out ? sink(f,own,k0,ay,up,px<25) : k0<b.felt.size() ? b.felt[k0].fall : 0;
+            const auto q=f.toScene(f.eye+p+up*fall); i.at[0]=q.x; i.at[1]=q.y; i.at[2]=q.z;
             const auto X=f.toSceneAxis(ax), Y=f.toSceneAxis(ay);
             i.turn[0]=X.x; i.turn[1]=X.y; i.turn[2]=X.z; 
             // Loose ground is banked up against its foot (not where the picture under it shows the ground as it is): half of what shows, most of it where little does, or that lies on the ground as a plate with a sharp rim.
@@ -421,7 +458,8 @@ private:
             const float tall=s.kind>=planet::Scree::kFlat ? .38f : 1.f;       // its length is the height of the model
             i.up[0]=Y.x*tall; i.up[1]=Y.y*tall; i.up[2]=Y.z*tall; i.up[3]=std::floor(s.sand/2.56f)+128*std::floor(s.deep/2.f)+16384*std::floor(s.open/2.f)+2097152*float(s.dark);      // whole numbers a float keeps
             for (int k=0;k<3;++k) { const float c=s.color[k]/255.f; i.look[k]=c*c; }
-            { const auto e=[&](int k) { return float(int(k<8 ? s.foot[k] : s.under)+128); }; for (int k=0;k<3;++k) i.foot[k]=e(k*3)+256*e(k*3+1)+65536*e(k*3+2); i.foot[3]=0; }
+            { const std::int8_t* felt=shown && !out && px>30 && lying<0 ? feel(f,own,k0,ax,ay,up) : nullptr; if (felt) i.turn[3]=-i.turn[3];
+              const auto e=[&](int k) { return float(int(felt ? felt[k] : k<8 ? s.foot[k] : s.under)+128); }; for (int k=0;k<3;++k) i.foot[k]=e(k*3)+256*e(k*3+1)+65536*e(k*3+2); i.foot[3]=0; }
             i.look[3]=float(s.green)+float(s.chance[1])/256+256*float(lamp);
             (out ? v.beside : v.lists)[(s.kind%kModels)*kLevels+level].push_back(i);
             ++(out ? v.hidden : v.drawn);      // those that only throw shadows take no room from those that are seen
@@ -455,7 +493,7 @@ float ground(vec4 c,vec2 p) { float t=atan(p.y,p.x)*1.27323954; t=t<0.0?t+8.0:t;
 // Place in the scene; n: normal in the scene; s: place in the model in radii of the stone, openness.
 vec3 stone(out vec3 n,out vec4 s) {
     int k=gl_InstanceID+int(s_view.z+0.5); ivec2 t=ivec2((k&255)*5,k>>8);
-    a_at=texelFetch(tex1,t,0); a_seen=step(0.0,a_at.w); a_at.w=abs(a_at.w); a_turn=texelFetch(tex1,t+ivec2(1,0),0); a_look=texelFetch(tex1,t+ivec2(2,0),0); a_lamp=floor(a_look.w/256.0); a_look.w-=256.0*a_lamp; a_up=texelFetch(tex1,t+ivec2(3,0),0); a_bank=floor(a_turn.w)*0.005; a_turn.w=fract(a_turn.w);
+    a_at=texelFetch(tex1,t,0); a_seen=step(0.0,a_at.w); a_at.w=abs(a_at.w); a_turn=texelFetch(tex1,t+ivec2(1,0),0); a_look=texelFetch(tex1,t+ivec2(2,0),0); a_lamp=floor(a_look.w/256.0); a_look.w-=256.0*a_lamp; a_up=texelFetch(tex1,t+ivec2(3,0),0); float told=a_turn.w<0.0?-1.0:1.0; a_turn.w=abs(a_turn.w); a_bank=floor(a_turn.w)*0.005; a_turn.w=fract(a_turn.w);
     float three=a_up.w,dark=floor(three/2097152.0); three-=dark*2097152.0; float sky=floor(three/16384.0); three-=sky*16384.0; float deep=floor(three/128.0); a_up.w=(three-deep*128.0)/99.0; a_lies=vec3(deep*0.01,sky/127.0,dark/7.0);
     s=a_point; vec3 m=normalize(a_normal.xyz*255.0-128.0);
     vec3 high=normalize(a_up.xyz);
@@ -472,13 +510,13 @@ vec3 stone(out vec3 n,out vec4 s) {
     q.xz+=out_*min(a_foot*a_foot,1.0+a_foot*0.2)*a_bank*1.1; s.xz=q.xz;
 #endif
     n=r*m;
-    return a_at.xyz+r*q*a_at.w;
+    a_bank*=told; return a_at.xyz+r*q*a_at.w;
 }
 )";
     // The foot in a pixel: between the corners of a boulder's triangles lies more than its whole bank. `lost`: so far under the ground as it was felt that
     // it cannot be seen there, and yet it is: the ground is lower than that, and what is seen is the bare stone.
     static constexpr const char* kFoot=R"(
-float footAt(float high,float bank,out float lost) { float f=max((bank-high)/max(bank,0.01),0.0); lost=smoothstep(1.7,2.4,f); return min(f,1.5); }
+float footAt(float high,float bank,out float lost) { float b=abs(bank),f=max((b-high)/max(b,0.01),0.0); lost=bank<0.0?smoothstep(4.0,6.0,f):smoothstep(1.7,2.4,f); return min(f,1.5); }      // bank below zero: the ground is felt as it is drawn (feel())
 vec3 footTurn(vec3 n,float f,float lost,vec4 s,mat3 r) { vec2 o=s.xz/max(length(s.xz),1e-3); return normalize(mix(n,r*vec3(0.12*o.x,1.0,0.12*o.y),smoothstep(0.1,0.8,f)*(1.0-lost))); }
 )";
     static constexpr const char* kVertex=R"(
@@ -551,8 +589,10 @@ void main() {
 }
 )";
     static constexpr const char* kFragment=R"(
-// What the stone is made of, by the millimetre: crystals dark and pale in a finer mass, bubbles of old lava in some, cracks in most.
-// Returns the tint and how open it is; adds to the slope. Only what is wider than two pixels is worked out.
+// What the stone is made of, by the millimetre, by its kind: old lava, a fine mass with bubbles and pale needles; granite, a mosaic of glassy, pale and dark
+// crystals, each broken along a plane of its own; sandstone, round grains with pores between them. Chips and cracks in all of them.
+// Returns the tint and how open it is; adds to the slope. Only what is wider than two pixels is worked out. spark: how much of it is a plane that shines.
+float spark=0.0;
 const mat3 kTurn=mat3(0.36,0.48,-0.8,-0.8,0.6,0.0,0.48,0.64,0.6);
 float cells(vec3 p,out uint id,out vec3 to) {
     ivec3 c=ivec3(floor(p-0.5)); float a=9.0,b=9.0; id=0u; to=vec3(0.0);
@@ -560,16 +600,22 @@ float cells(vec3 p,out uint id,out vec3 to) {
     return sqrt(b)-sqrt(a);
 }
 vec4 minerals(vec3 m,float size,float px,float chance,inout vec3 g) {
-    vec4 o=vec4(1.0); float kind=fract(chance*17.3),wide=min(mix(0.0009,0.0026,fract(chance*5.7)),size*0.3); uint id; vec3 to;
-    float seen=smoothstep(2.0,5.0,wide/px); vec3 bent=vec3(0.0);
+    vec4 o=vec4(1.0); float kind=fract(chance*17.3),much=fract(chance*5.7); uint id; vec3 to,h; bool lava=kind<0.34,sand=kind>0.70;
+    float wide=min(lava?mix(0.0012,0.0030,much):sand?mix(0.0005,0.0011,much):mix(0.0016,0.0042,much),size*0.3),seen=smoothstep(2.0,5.0,wide/px); vec3 bent=vec3(0.0);
     if(seen>0.0) {
         bent=grain(m*kTurn/(wide*0.45)+5.3).yzw*0.055;       // no crystal has straight sides
-        cells(kTurn*m/wide+bent*1.6,id,to); float which=float(id>>24)/255.0,r=length(to),edge=1.0-smoothstep(0.28,0.28+max(0.08,px/wide),r+0.10*sin(float(id&63u)+to.x*9.0));
-        if(kind<0.4) { float in_=step(which,0.34)*edge*seen; g+=(to*kTurn)*in_*1.6; o.w*=1.0-0.62*in_; o.rgb*=1.0-0.25*in_; }                       // bubbles
-        else { float pale=step(which,0.22),dark=step(0.80,which); o.rgb*=mix(vec3(1.0),pale>0.5?vec3(1.42,1.40,1.36):vec3(0.58,0.58,0.60),(pale+dark)*edge*seen*0.85); g+=(vec3(uvec3(id,id>>8,id>>16)&255u)/255.0-0.5)*(pale+dark)*edge*seen*0.5; }
+        float gap=cells(kTurn*m/wide+bent*1.6,id,to),line=1.0-smoothstep(0.02,0.07+px/wide,gap),which=float(id>>24)/255.0,r=length(to); h=vec3(uvec3(id,id>>8,id>>16)&255u)/255.0-0.5;
+        if(lava) { float in_=step(which,0.30)*(1.0-smoothstep(0.26,0.26+max(0.08,px/wide),r+0.10*sin(float(id&63u)+to.x*9.0)))*seen; g+=(to*kTurn)*in_*1.9; o.w*=1.0-0.66*in_; o.rgb*=1.0-0.28*in_; }
+        else if(sand) { g-=(to*kTurn)*seen*1.25*(1.0-line); o.rgb*=mix(vec3(1.0),mix(vec3(0.80,0.74,0.68),vec3(1.20,1.19,1.15),which),seen*0.9); o.w*=1.0-seen*max(0.55*line,step(which,0.09)*0.6); spark=seen*step(0.90,which)*0.6; }
+        else { vec3 of=which<0.46?vec3(1.13,1.10,1.05):which<0.85?vec3(0.92,0.93,0.95):vec3(0.50,0.50,0.52); o.rgb*=mix(vec3(1.0),of*(1.0+h.x*0.14+bent.x*1.6),seen); g+=h*seen*(1.0-line)*0.55; o.w*=1.0-0.34*line*seen; spark=seen*(1.0-line)*(which<0.42?0.5:which<0.76?0.25:0.9); }
     }
-    wide*=0.17; seen=smoothstep(2.0,5.0,wide/px);
-    if(seen>0.0) { float e=cells(m*kTurn/wide+bent*4.0,id,to); vec3 f=vec3(uvec3(id,id>>8,id>>16)&255u)/255.0-0.5; float in_=smoothstep(0.0,0.30,e); g+=f*seen*in_*0.40; o.rgb*=1.0+(float(id>>24)/255.0-0.5)*0.40*seen*in_; o.w*=1.0-0.22*seen*(1.0-in_); }
+    wide*=sand?0.30:lava?0.14:0.17; seen=smoothstep(2.0,5.0,wide/px);
+    if(seen>0.0) { float e=cells(m*kTurn/wide+bent*4.0,id,to); h=vec3(uvec3(id,id>>8,id>>16)&255u)/255.0-0.5; float in_=smoothstep(0.0,0.22,e),pale=lava?step(0.86,float(id>>24)/255.0):0.0; g+=h*seen*in_*0.42; o.rgb*=1.0+seen*in_*((float(id>>24)/255.0-0.5)*0.36+pale*0.55); o.w*=1.0-0.30*seen*(1.0-in_); spark=max(spark,pale*seen*0.5); }
+    // Chips: shallow shells broken out of the skin, their floor fresher than the rest.
+#if SHADE_TAPS>1      // not on a phone
+    wide=clamp(size*0.30,0.006,0.05); seen=smoothstep(4.0,12.0,wide/px);
+    if(seen>0.0) { cells(m*kTurn/wide+bent*0.4+3.7,id,to); float which=float(id>>24)/255.0,r=length(to*vec3(1.0,1.3,0.9))+0.05*sin(to.x*31.0+to.z*23.0),in_=step(which,0.30)*(1.0-smoothstep(0.30,0.33,r))*seen; g+=(kTurn*to)*in_*0.9; o.rgb*=1.0+0.12*in_; o.w*=1.0-0.30*in_*smoothstep(0.24,0.31,r); }
+#endif
     float l=clamp(size*0.8,0.012,0.35),gap=min(l*0.012,0.0012); vec4 q=grain(m*kTurn/l+31.7); float away=abs(q.x+0.12)/max(length(q.yzw),0.35)*l,line=(1.0-smoothstep(gap*0.5,gap+px,away))*smoothstep(0.25,1.0,gap/px)*step(0.35,fract(chance*9.1))*smoothstep(-0.25,0.15,grain(m/l*1.7).x);
     o.w*=1.0-0.75*line; o.rgb*=1.0-0.35*line; return o;
 }
@@ -616,6 +662,7 @@ void main() {
 #ifdef SUNS
     c+=base*moreLight(v_pos+sun*v_at.w*(1.0-smoothstep(30.0,120.0,size/px)),N,G,v,airy()?0.12:0.55,1.0,mix(1.0,open,0.35));
 #endif
+    if(spark>0.0) { float q=max(dot(N,normalize(sun+v)),0.0); q*=q; q*=q; q*=q; q*=q; c+=v_sun*nl*shade*spark*q*q*0.45*(1.0-bank); }      // planes of crystals that catch the sun
     // Where the bank runs out the ground itself shows through, with its own grain and colour.
     o_color=vec4(rtsEncodeScene(c*v_left+v_haze),max(1.0-smoothstep(0.42,0.95,feet+tone*0.2),lost));
 }
