@@ -194,7 +194,7 @@ inline Craftwork craftwork(Ground g) {
 
     // One city over the world.
     if (metal) {
-        add("tower",Branch::City,{"Башни на железных потоках","Towers on streams of iron"},State::Main,Era::Ships,.9,Told{"Та же река железа держит дома выше облаков: прочность материала больше не предел.","The same river of iron holds houses above the clouds: strength of stuff is no limit any more."},{"river","fusion"});
+        add("tower",Branch::City,{"Башни на железных потоках","Towers on streams of iron"},State::Main,Era::Ships,.9,Told{"Та же река железа держит дома выше облаков: прочность материала больше не предел.","The same river of iron holds houses above the clouds: strength of stuff is no limit any more."},{"river",star ? "fusion" : "swarm"});
         add("print",Branch::City,{"Город льют машины","Machines pour the city"},State::Main,Era::Ships,.7,Told{"Лучи плавят грунт и льют из него целые кварталы.","Beams melt the ground and pour whole quarters of it."},{"cast","chips"});
         add("cool",Branch::City,{"Холод через башни","Cold through the towers"},State::Main,Era::Whole,.6,Told{"Лишний жар расплав уносит по башням вверх и излучает над облаками.","Melt carries spare heat up the towers and sheds it above the clouds."},{"tower"});
     } else if (c==2) {
