@@ -202,9 +202,11 @@ window.GenesisAlien = async o => {
   const WAYS = { thread: 'С земли до орбиты натянута нить. Кабина поднимается по ней несколько дней и ничего не сжигает.', river: 'В двух трубах по кругу бежит железо и само держит их над воздухом. Корабль цепляется за него магнитами и разгоняется.', beam: 'Пузырь поднимает корабль выше облаков. Дальше луч с земли греет в нём воду, и пар толкает его на орбиту.', rocket: 'Ракета сжигает топливо и бросает пустые ступени.' };
   const pad = () => { const p = at && systems.flatMap(s => s.planets).find(p => p.id === at.world.id); return p && p.spaceport; };
   function skies() { const p = pad(), v = at && (at.view.view || at.view); return !p || !v.launch ? [] : ['launch', 'along', ...(p.station ? ['station'] : []), ...(p.planets ? ['ship'] : [])]; }
+  /// Its first ship that goes to another planet, not to a moon.
+  function abroad(v) { const far = new Set(systems.flatMap(s => s.planets).map(p => p.id)); for (let i = 0, q; i < 24 && (q = v.ship(i)); i++) if (far.has(q.to) && q.to !== at.world.id) return i; return 0; }
   function rise_(k) {
     const v = at && (at.view.view || at.view); if (!v || !v.escort) return; run++; last = null; mark(null); const now = v.rocket, flying = now && now.seconds > -30 && !now.orbit, p = at.spots.querySelector('p');
-    if (k === 'launch' || k === 'along') { if (k === 'launch' || !flying) v.launch(k === 'launch' ? 12 : 4); v.escort('rocket', { ground: k === 'launch' }); } else v.escort(k);
+    if (k === 'launch' || k === 'along') { if (k === 'launch' || !flying) v.launch(k === 'launch' ? 12 : 4); v.escort('rocket', { ground: k === 'launch' }); } else v.escort(k, { which: k === 'ship' ? abroad(v) : 0 });
     if (p) p.textContent = k === 'station' ? T('Она вращается, чтобы у пола был вес.') : k === 'ship' ? T('Корабль собрала модель: перебрала двигатели, корпуса и крылья и оставила самое дешёвое для этого народа.') : T(WAYS[now && now.way || 'rocket']);
     for (const b of document.querySelectorAll('#spots [data-sky]')) b.setAttribute('aria-pressed', b.dataset.sky === k);
   }

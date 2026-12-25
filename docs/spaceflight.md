@@ -43,6 +43,12 @@ One errand, 60 folk there and back and 200 t of cargo over 0.58 au:
 
 All take charged gas driven by the light of the star. The coil of `src/Vessel.h` fails: the wind of a star is too weak for it. Prices of stuffs and work and masses of machines are assumptions, named in the file; the pull of the star is left out. `examples/world/HullForm.h` builds the body from the parts: home and load turn about each other on cables, skins are as large as the power asks.
 
+## The craft of a town
+
+`src/Skiff.h` tries three ways to stay up in the air of a place, at every size and speed: blown rings, two pairs of beating skins, a bag of hydrogen. It takes gravity, the density of the air, the weight of the folk, the load, the berth, the wind that people on the berth can stand, and closes the mass on itself. Costs are joules, as for the ships. In air like ours a slow trip across a town is cheapest in a bag: for three grown-ups of 90 kg a body 6.5 m wide and 14 m long that weighs 90 kg. Rings blow people off the berth or cost three times as much; at a third of our weight beating skins win for made craft. Assumed: 250 W/kg for grown flesh and 2500 W/kg for motors, skins of 0.18 kg/m2, a wind of 6 m/s in the streets. Left out: the ballast a bag takes when a load leaves it.
+
+`examples/world/SkiffForm.h` draws it: `rocket::skiff(taste, craft, tall, seats, beat, tuck, far)`. The craft takes a spike 1.1 m thick with its mouth, folk go in and out through it; at a berth the fins lie along the body.
+
 ## In the scene
 
 - `examples/world/LiftForm.h`: the launch places. `sit()` puts a part into the ground with `Footing.h`: soil lies against it, stones round it. Hardened ground and tracks follow the ground point by point.
@@ -57,7 +63,8 @@ All take charged gas driven by the light of the star. The coil of `src/Vessel.h`
 
 ## Open
 
-- The ships of `src/Shipwright.h` are in the stills program only, not yet in the scene.
+- The ship of `src/Shipwright.h` flies in the scene where the year of planet ships has come, only Lethe so far; the ships of the later ages are still those of `src/Vessel.h`.
+- The craft of a town are in no town yet.
 - The ships of later ages do not fly in the scene yet: today's go to the moon and to planets.
-- Sound, a button on the page, the camera from the ground on the new ways.
+- The camera from the ground on the new ways.
 - Triangles of a launch place (up to 660 000) have no coarser form for a phone.

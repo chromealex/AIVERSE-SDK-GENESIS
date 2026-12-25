@@ -19,6 +19,8 @@ public:
     void watch(int body, What what, bool ground, double yaw=.9, int which=0) { body_=body; what_=what; which_=which; ground_=ground; yaw_=yaw; pitch_=what==Rocket ? .10 : .30; reach_=want_=what==Rocket ? 4.2 : 3.4; fresh_=true; zoom_=1; }
     /// From where the camera is now, instead of a cut: its eye and the way back from its gaze, in the axes of the body.
     void join(Vec eye, Vec back, Vec up) { from_=eye; fromBack_=back; fromUp_=up; join_=0; }
+    /// From so many of its sizes away at first.
+    void away(double reach) { reach_=want_=std::clamp(reach,1.35,4000.); }
     void leave() { what_=Nothing; join_=1; }
     /// It has passed to the neighbourhood of another body.
     void move(int body) { body_=body; }
