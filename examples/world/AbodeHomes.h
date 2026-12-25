@@ -14,14 +14,28 @@
 namespace genesis::world::abode {
 
 /// A small opening waits until all is built: it is left out where something would stand in front of it.
-struct Eye { V p, n; double r, deep; Rgb lip; Stuff s; double id; };
+struct Eye { V p, n; double r, deep; Rgb lip; Stuff s; double id; bool door=false; std::vector<double> hug{}; };       // hug: how deep the wall lies round it, turn by turn, out of the plane of p
 struct Build { Mesh& m; bool fine; double u, R; const Style& s; Hues h; unsigned seed; Rgb leaf{.05,.09,.03}; mutable std::vector<Eye> eyes{}; mutable std::vector<std::pair<V,V>> doors{}; double q(unsigned i) const { return chance(seed*131ull+7,i); } int n(int near, int far) const { return fine ? (near>=18 ? near*3/2 : near) : far; } };
 
 /// The place and the way out of a skin.
 template<class F> std::pair<V,V> spot(const F& P, double a, double t) { const double e=.004; const V x=P(a+e,t)-P(a-e,t), y=P(a,std::min(t+e,1.))-P(a,std::max(t-e,0.)); V n=cross(x,y); return {P(a,t),dot(n,n)>1e-18 ? unit(n) : V{0,0,1}}; }
-inline void cut(const Build& b, const Eye& e) {
-    const V X=unit(cross(V{0,0,1},e.n)), Z=cross(e.n,X); const double r=e.r; if (b.fine || r>.6*b.u) { b.m.lit(1,0,.3,.5); skin(b.m,b.n(18,8),b.n(8,2),[&](double g, double v) { const double w=v<.5 ? 1.32-.10*v : 1.27-.54*(v-.5), z=v<.5 ? e.deep*(1-2*v)+.10*r*2*v : .10*r*std::cos((v-.5)*kPi); return e.p+(X*std::cos(g)+Z*std::sin(g))*(r*w)+e.n*z; },8,2,tone(e.lip,.6),e.s); }
-    port(b.m,e.p-e.n*(.03*b.u),e.n,r*1.02,tone(e.lip,.6),e.s,e.id,b.fine);
+/// A round hole through all that was built up to `until`: every triangle in the way is cut along the hole, not left out, so the frame that follows covers a clean edge.
+inline void carve(Mesh& m, std::size_t& until, V at, V X, V Z, V n, double r, double from, double to) {
+    m.settle(); constexpr int kSides=24; std::vector<std::uint32_t> out; out.reserve(m.index.size()+600); const auto flat=[&](std::uint32_t i) { const auto& p=m.points[i]; const V d=V{p.x,p.y,p.z}-at; return std::array<double,3>{dot(d,X),dot(d,Z),dot(d,n)}; };
+    const auto between=[&](std::uint32_t a, std::uint32_t b, double k) { auto p=m.points[a]; const auto q=m.points[b]; const auto f=[&](auto& x, auto y) { x=std::remove_reference_t<decltype(x)>(x+(double(y)-x)*k); }; f(p.x,q.x); f(p.y,q.y); f(p.z,q.z); f(p.u,q.u); f(p.v,q.v); for (int i=0;i<3;++i) f(p.n[i],q.n[i]); for (int i=0;i<4;++i) f(p.c[i],q.c[i]); auto l=m.light[a]; const auto h=m.light[b]; for (int i=0;i<4;++i) f(l[std::size_t(i)],h[std::size_t(i)]); m.points.push_back(p); m.light.push_back(l); return std::uint32_t(m.points.size()-1); };
+    for (std::size_t i=0;i<until;i+=3) { const std::uint32_t t[3]{m.index[i],m.index[i+1],m.index[i+2]}; const auto a=flat(t[0]), b=flat(t[1]), c=flat(t[2]); const auto low=[&](int k) { return std::min({a[std::size_t(k)],b[std::size_t(k)],c[std::size_t(k)]}); }; const auto high=[&](int k) { return std::max({a[std::size_t(k)],b[std::size_t(k)],c[std::size_t(k)]}); };
+        if (low(0)>r || high(0)<-r || low(1)>r || high(1)<-r || low(2)>to || high(2)<from) { out.insert(out.end(),t,t+3); continue; }
+        std::vector<std::uint32_t> left(t,t+3); for (int k=0;k<kSides && left.size()>2;++k) { const double g=2*kPi*(k+.5)/kSides, cx=std::cos(g), cz=std::sin(g), edge=r*std::cos(kPi/kSides); std::vector<std::uint32_t> in, off; for (std::size_t q=0;q<left.size();++q) { const auto p0=left[q], p1=left[(q+1)%left.size()]; const auto f0=flat(p0), f1=flat(p1); const double d0=f0[0]*cx+f0[1]*cz-edge, d1=f1[0]*cx+f1[1]*cz-edge; (d0>0 ? off : in).push_back(p0); if ((d0>0)!=(d1>0)) { const auto x=between(p0,p1,d0/(d0-d1)); in.push_back(x); off.push_back(x); } } for (std::size_t q=2;q<off.size();++q) out.insert(out.end(),{off[0],off[q-1],off[q]}); left.swap(in); } }
+    const std::size_t now=out.size(); out.insert(out.end(),m.index.begin()+std::ptrdiff_t(until),m.index.end()); m.index.swap(out); until=now;
+}
+/// An opening: the hole, and one frame that lies on the wall as it curves, goes round the edge and in to the dark of the room.
+inline void cut(const Build& b, const Eye& e, std::size_t& until) {
+    const V X=unit(cross(V{0,0,1},e.n)), Z=cross(e.n,X); const double r=e.r;
+    if (!b.fine) { if (r>.6*b.u) { b.m.lit(1,0,.3,.5); skin(b.m,8,2,[&](double g, double v) { return e.p+(X*std::cos(g)+Z*std::sin(g))*(r*(1.30-.3*v))+e.n*(v<.4 ? e.deep*.6 : .08*r); },8,2,tone(e.lip,.6),e.s); } port(b.m,e.p-e.n*(.03*b.u),e.n,r*1.02,tone(e.lip,.6),e.s,e.id,false); return; }
+    const int n=int(e.hug.size()); const auto wall=[&](double g) { const double q=(g/(2*kPi)-std::floor(g/(2*kPi)))*n; const int i=int(q)%n; return e.hug[std::size_t(i)]+(e.hug[std::size_t((i+1)%n)]-e.hug[std::size_t(i)])*(q-std::floor(q)); }; double low=0, high=0; for (double d:e.hug) low=std::min(low,d), high=std::max(high,d); const double back=low-std::max(.16*b.u,.22*r);
+    carve(b.m,until,e.p,X,Z,e.n,r*1.10,back-.05*b.u,high+.35*r); b.m.lit(1,0,.3,.5);
+    skin(b.m,e.door ? 24 : 16,e.door ? 14 : 10,[&](double g, double v) { const double d=wall(g); double w, z; if (v<.72) { const double q=kPi*v/.72; w=1.14+.14*std::cos(q); z=d+r*(.13*std::sin(q)-.05*(1-v/.72)); } else { const double q=(v-.72)/.28; w=1.-.03*q; z=d+(back-d)*q; } return e.p+(X*std::cos(g)+Z*std::sin(g))*(r*w)+e.n*z; },8,2,tone(e.lip,.6),e.s);
+    b.m.lit(1,e.id,.2,.4); const Colour dark{.02,.02,.02,.9}; const V o=e.p+e.n*(back+.01*b.u); const auto c=b.m.point(o,e.n,dark,as(kPane),.5,.5); std::uint32_t last=0; for (int i=0;i<=24;++i) { const double g=2*kPi*i/24; const auto q=b.m.point(o+(X*std::cos(g)+Z*std::sin(g))*r,e.n,dark,as(kPane),.5+.5*std::cos(g),.5+.5*std::sin(g)); if (i) b.m.index.insert(b.m.index.end(),{c,last,q}); last=q; } b.m.lit(1,0,.3,.5);
 }
 /// Is a way of `far` metres free?
 inline bool open(const Mesh& m, V from, V d, double far, std::size_t until) {
@@ -30,7 +44,9 @@ inline bool open(const Mesh& m, V from, V d, double far, std::size_t until) {
 /// An opening on a skin: a collar that starts inside the wall, a lip, the dark of the room.
 template<class F> std::pair<V,V> gate(const Build& b, const F& P, double a, double t, double r, Rgb lip, Stuff s, double id) {
     auto [p,n]=spot(P,a,t); const auto dx=P(a+.01,t)-P(a-.01,t), dy=P(a,std::min(t+.01,1.))-P(a,std::max(t-.01,0.)); const double ka=r*.02/std::max(std::sqrt(dot(dx,dx)),1e-4), kt=r*.02/std::max(std::sqrt(dot(dy,dy)),1e-4); double out=0, back=0; for (int i=0;i<12;++i) { const double g=2*kPi*i/12; const double d=dot(P(a+ka*std::cos(g),std::clamp(t+kt*std::sin(g),0.,1.))-p,n); out=std::max(out,d); back=std::min(back,d); } out=std::min(out,r*.6)+.05*b.u; back=std::max(back,-r)-.12*b.u; p=p+n*out;
-    if (r>=b.s.door*.40) b.doors.push_back({p-V{0,0,r},n}); const Eye e{p,n,r,back-out,lip,s,id}; if (r<.6*b.u) b.eyes.push_back(e); else cut(b,e); return {p,n};
+    Eye e{p,n,r,back-out,lip,s,id,r>=.6*b.u}; if (r>=b.s.door*.40) b.doors.push_back({p-V{0,0,r},n});
+    if (b.fine) { const V X=unit(cross(V{0,0,1},n)), Z=cross(n,X); const double ax=dot(dx,X)/.02, az=dot(dx,Z)/.02, span=std::max(std::min(t+.01,1.)-std::max(t-.01,0.),1e-6), tx=dot(dy,X)/span, tz=dot(dy,Z)/span, det=ax*tz-az*tx; for (int i=0;i<24;++i) { const double g=2*kPi*i/24, x=1.14*r*std::cos(g), z=1.14*r*std::sin(g); double A=a, T=t; if (std::fabs(det)>1e-9) for (int k=0;k<5;++k) { const V d=P(A,T)-p; const double fx=x-dot(d,X), fz=z-dot(d,Z); A+=std::clamp((fx*tz-fz*tx)/det*.8,-.3,.3); T=std::clamp(T+std::clamp((ax*fz-az*fx)/det*.8,-.15,.15),0.,1.); } e.hug.push_back(std::clamp(dot(P(A,T)-p,n),-1.1*r,.35*r)); } }
+    b.eyes.push_back(e); return {p,n};
 }
 /// The t at which a skin has a height there.
 template<class F> double level(const F& P, double a, double z) { double lo=0, hi=1; for (int i=0;i<30;++i) { const double t=(lo+hi)/2; (P(a,t).z<z ? lo : hi)=t; } return lo; }
@@ -163,7 +179,7 @@ inline Form hangway(const Land& l, const Style& s, double L) {
         m.lit(1,1,.2,.3); for (int i=0;i<3;++i) { const double t=.27+.23*i; m.turned(C(t)-V{0,0,.05*u},{0,0,-1},{{0,-.06*u},{.13*u,.1*u},{.17*u,.32*u},{0,.55*u}},b.n(9,5),tone(h.second,.5),as(kGlow)); } m.lit(1,0,.3,.6); } f.high=z+1.2*u; f.until=130; return f;
 }
 inline Form home(Manner way, const Land& l, const Style& s, double w, int size, int plan, unsigned seed) {
-    Form f; for (int far=0;far<2;++far) { const Build b{far ? f.far : f.near,!far,s.unit,w*.5,s,hues(l,s),seed,l.leaf}; f.high=way==Manner::Mound ? homeMound(b,plan,size) : way==Manner::Grown ? homeGrown(b,plan,size) : way==Manner::Needle ? homeNeedle(b,plan,size) : way==Manner::Frozen ? homeFrozen(b,plan,size) : way==Manner::Carved ? homeCarved(b,plan,size) : way==Manner::Reef ? homeReef(b,plan,size) : homeCanopy(b,plan,size); const auto until=b.m.index.size(); for (const auto& e:b.eyes) { const V X=unit(cross(V{0,0,1},e.n)); if (open(b.m,e.p+e.n*.05,e.n,1.6,until) && open(b.m,e.p+e.n*.05+X*(e.r*.9),e.n,1.2,until) && open(b.m,e.p+e.n*.05-X*(e.r*.9),e.n,1.2,until)) cut(b,e); } if (!far) f.doors=b.doors; }
+    Form f; for (int far=0;far<2;++far) { const Build b{far ? f.far : f.near,!far,s.unit,w*.5,s,hues(l,s),seed,l.leaf}; f.high=way==Manner::Mound ? homeMound(b,plan,size) : way==Manner::Grown ? homeGrown(b,plan,size) : way==Manner::Needle ? homeNeedle(b,plan,size) : way==Manner::Frozen ? homeFrozen(b,plan,size) : way==Manner::Carved ? homeCarved(b,plan,size) : way==Manner::Reef ? homeReef(b,plan,size) : homeCanopy(b,plan,size); std::vector<const Eye*> done; auto until=b.m.index.size(); for (const auto& e:b.eyes) { const V X=unit(cross(V{0,0,1},e.n)); bool near=false; for (const Eye* o:done) { const V d=o->p-e.p; near|=std::sqrt(dot(d,d))<1.5*(o->r+e.r); } if (e.door || (!near && open(b.m,e.p+e.n*.05,e.n,1.6,until) && open(b.m,e.p+e.n*.05+X*(e.r*.9),e.n,1.2,until) && open(b.m,e.p+e.n*.05-X*(e.r*.9),e.n,1.2,until) )) { cut(b,e,until); done.push_back(&e); } } if (!far) f.doors=b.doors; }
     { V mid{}; double all=0, top=0; for (const auto& q:f.near.points) if (Stuff(q.n[3])!=kLeaf) top=std::max(top,double(q.z)); for (const auto& q:f.near.points) if (Stuff(q.n[3])!=kLeaf && q.z>top*.95) { mid=mid+V{q.x,q.y,q.z}; ++all; } f.smoke={mid*(1/std::max(all,1.))}; std::stable_sort(f.doors.begin(),f.doors.end(),[](const auto& a, const auto& b) { return a.first.z<b.first.z; }); }
     f.walls={{{0,0,f.high*.3},{w*.40,0,f.high*.3}}}; f.until=150;
     // Smoke has gone out at the top for years.
