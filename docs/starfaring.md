@@ -27,7 +27,7 @@ Lives, births, urge and power come from the general model of a people (`src/Choi
 
 | People | To the next star | Then the colony grows | Half of the galaxy | All of it | Sagittarius dwarf | Andromeda |
 |---|---|---|---|---|---|---|
-| Vihor | 29 ly, 1460 years, asleep | 1762 years | 3.1 My | 6.4 My | 0.45 My | 7.4 My |
+| Vihor | 29 ly, 1413 years, asleep | 1761 years | 3.1 My | 6.3 My | 0.44 My | 7.4 My |
 | Aera | 30 ly, 1772 years, asleep | 2279 years | 3.7 My | 7.4 My | 0.50 My | 7.5 My |
 | Lethe | 32 ly, 1520 years, asleep | 1614 years | 3.0 My | 6.3 My | 0.45 My | 7.4 My |
 
