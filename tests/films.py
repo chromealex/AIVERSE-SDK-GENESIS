@@ -73,7 +73,7 @@ def main():
         assert abs((m["days"] * 86400) ** 2 * 3.986004e14 * (p["gas"]["massEarth"] if "gas" in p else p["massEarth"]) / (4 * 3.14159265 ** 2 * (m["km"] * 1000) ** 3) - 1) < .01, m["id"]
     form = (ROOT / "examples/world/Station.h").read_text(encoding="utf-8")
     half, narrow, dish = (float(re.search(rf"\b{k}=([\d.]+)", form).group(1)) for k in ("half", "narrow", "dish"))
-    assert half * 2 == 1400 and narrow * 2 == 75 and abs(2 * 80 * math.sin(math.radians(dish)) - 43) < 1 and all(k in text for k in ("1,4 км шириной", "75 м шириной", "'43 км'"))
+    assert half * 2 == 1400 and narrow * 2 == 75 and abs(2 * 80 * math.sin(math.radians(dish)) - 47) < 1 and all(k in text for k in ("1,4 км шириной", "75 м шириной", "'47 км'"))
     speed = 2 * 3.14159265 * miller["radiusEarth"] * 6371 / miller["surge"]["ridges"] / miller["surge"]["hours"]
     assert abs(speed - 440) < 10 and "440 километров в час" in text, speed
     # The planet of three suns: at the date of the system its neighbour stands right before the near sun, and the far pair on the other side of the sky.

@@ -1745,7 +1745,7 @@ public:
 #endif
     }
     // ---- inside the Death Star (Deck.h): through the opening of a hangar in the floor of its great trench to the reactor
-    deck::Way deck_; std::unique_ptr<DeckLayer> rooms; bool roomsBroken=false;  int stationOf=-1; double emerge_=0;
+    deck::Way deck_; std::unique_ptr<DeckLayer> rooms; bool roomsBroken=false; std::vector<std::uint8_t> liftNames_; int stationOf=-1; double emerge_=0;
     struct Dock { bool on=false; int body=0, stop=0; double waited=0; int level=0; } dock_;      // level: whose opening the camera is to come in by
     bool hasRooms(int body) const { return station && body>=0 && station->body()==body; }
     // ---- the glacier of the planet Mann (Rime.h): once it is built the planet turns into it before one's eyes, never through a white picture; over the ice, down a hole and to the brine under it
@@ -1895,7 +1895,7 @@ public:
         if (!hasRooms(body) || roomsBroken || aged>=0) return false; dirty=true; stop=std::clamp(stop,0,deck::kStops-1);
         if (deck_.on() && stationOf==body) { deck_.to(deck::Stop(stop)); return true; }
         if (!stop) return false;
-        const int level=stop==deck::GreatHangar ? 3 : stop==deck::SmallHangar ? 4 : stop==deck::Port ? 6 : 0;
+        if (deck::nodeOf(deck::Stop(stop))<0) return false; const int level=deck::entryOf(deck::Stop(stop));
         stationOf=body; go(body,Spot{planet::direction(deck::kGates[level].lat,deck::kGates[level].lon),level==6 ? 60. : 260.,0,0},true); dock_={true,body,level==6 ? int(deck::Reactor) : stop,0,level}; return true;      // what falls into the port falls to the reactor
     }
     View deckView() {
@@ -1904,10 +1904,14 @@ public:
     }
     /// To the Sun in the axes of the rooms; x is above zero where it cannot shine in.
     Vec sunInRooms(int level) const { const Hatch h=hatch(level); const Vec s=planet::normalize(space.axes(stationOf,jd).in(starward(stationOf,sunOf(stationOf)))); return {dot(s,h.in),dot(s,h.up),dot(s,h.right)}; }
+    /// The shadow that a wall of the narrow trench throws over the opening in its floor, as Station.h paints it round there.
+    Rim rimInRooms(int level) const {
+        if (level!=6 || !station) return {}; const Hatch h=hatch(level); const auto& t=station->spec(); const Vec s=sunInRooms(level), run=planet::direction(0,t.lon), k{dot(run,h.in),dot(run,h.up),dot(run,h.right)}; if (s.x>-.02) return {0,0,-1,.01};
+        const double way=t.low/-s.x, drift=dot(s,k)*way, side=drift<0 ? -1 : 1; return {-side*k.y,-side*k.z,t.narrow-side*(drift-k.x*h.radius),.004*way+.05}; }
     void decks(double dt) {
         const int near=home_; const bool wanted=dock_.on || (hasRooms(near) && altitude<space.bodies[std::size_t(near)].radius*1.5);
         if (rooms && !wanted && !deck_.on()) { rooms->shutdown(*dev); rooms.reset(); }
-        if (wanted && !rooms && !roomsBroken) { rooms=std::make_unique<DeckLayer>(); rooms->init(lean,true); }
+        if (wanted && !rooms && !roomsBroken) { rooms=std::make_unique<DeckLayer>(); rooms->init(lean,true); rooms->write(liftNames_); }
         if (dock_.on && !course.flying() && course.body()==dock_.body && frames>2 && pose_.body==dock_.body) {
             dock_.waited+=std::min(dt,.5); dirty=true;
             if (rooms && rooms->broken()) { pageFail(rooms->error().c_str()); roomsBroken=true; dock_.on=false; return; }
@@ -1986,7 +1990,7 @@ public:
         finish.set(prisma,{.history=.75f,.unit=1,.reach=8,.corners=false,.film=!hall && !ship && !ice && !tide && !cave && way.wet(),.cinema=hall || ship || cave ? 2 : 0,.lean=lean,.scale=float(tempo.scale()),.shake=goes ? .001f : .35f,.street=0});
         if (goes) prisma.resetMotionHistory();
         const auto [w,h]=prisma.renderSizeForOutput(outW,outH);
-        const auto shaken=prisma.jitteredCamera(camera,w,h); Frame f=inFrame(dt,w,h); f.camera=shaken; if (hall) blue->prepare(halls_,f,dayInHalls()); else if (ship) rooms->prepare(deck_,f,sunInRooms(deck_.level())); else if (ice) glacier->prepare(ice_,f); else if (tide) ocean->prepare(tideView(),f); else if (cave) caves->prepare(*dev,*cave_,f,dayInCaves(),spires->dark(),spires->spec(),cave_->dark()); else deep->prepare(way,f,dayAtMouth());
+        const auto shaken=prisma.jitteredCamera(camera,w,h); Frame f=inFrame(dt,w,h); f.camera=shaken; if (hall) blue->prepare(halls_,f,dayInHalls()); else if (ship) rooms->prepare(deck_,f,sunInRooms(deck_.level()),rimInRooms(deck_.level())); else if (ice) glacier->prepare(ice_,f); else if (tide) ocean->prepare(tideView(),f); else if (cave) caves->prepare(*dev,*cave_,f,dayInCaves(),spires->dark(),spires->spec(),cave_->dark()); else deep->prepare(way,f,dayAtMouth());
         renderer.setShadowQuality(render::ShadowQuality::Off); renderer.beginScene(shaken,w,h);
         renderer.drawCustom([&](gfx::Device& d) { const Patient patient; bindSun(renderer); if (hall) blue->draw(d); else if (ship) rooms->draw(d); else if (ice) glacier->draw(d); else if (tide) ocean->draw(d); else if (cave) caves->draw(d,[this] { bindSun(renderer); }); else deep->draw(d); });
         gfx::PassDesc pass; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0; renderer.render(pass,&prisma); renderer.resolvePrisma(); dev->endPass();
@@ -2783,7 +2787,7 @@ public:
         if (bay) {
             stationOf=near; const Hatch q=hatch(behind); DeckLayer::Place p; if (deck_.on()) p=DeckLayer::Place::of(deck_); else {
                 const auto of=[&](Vec v) { const Vec b=own.in(v); return Vec{dot(b,q.in),dot(b,q.up),dot(b,q.right)}; }; p.eye=of(eye); p.eye.x+=q.radius; p.axes={of(e.turn.x),of(e.turn.y),of(e.turn.z)}; p.level=behind; }
-            bay=p.eye.x<0 || deck_.on(); Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); if (bay) rooms->prepare(p,f,sunInRooms(behind));
+            bay=p.eye.x<0 || deck_.on(); Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); if (bay) rooms->prepare(p,f,sunInRooms(behind),rimInRooms(behind));
         }
         if (roomToo) { Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); deep->prepare(way,f,dayAtMouth(),way.on() ? -1 : veil_); }
         const bool mist=glacier && white_>0 && glacier->ready(*dev); if (mist) { Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); f.camera.fovY=.95f; glacier->prepare(ice_,f,planet_smooth(white_)); }
@@ -3287,7 +3291,23 @@ EMSCRIPTEN_KEEPALIVE const float* world_deck_signs() {
     for (const auto& s:way.signs()) { const Vec d=s.at-way.eye(); const double z=-dot(d,t.back); if (z<=.1) continue; const float x=float(.5+.5*(dot(d,t.right)/(z*k*wide)+c.lensShift.x)), y=float(.5-.5*(dot(d,t.up)/(z*k)+c.lensShift.y)); if (x<0 || x>1 || y<0 || y>1) continue; ++o[0]; o.insert(o.end(),{float(s.stop),s.lift ? 1.f : 0.f,x,y,float(length(d))}); }
     return o.data();
 }
-EMSCRIPTEN_KEEPALIVE const double* world_aboard() { static double s[6]; const auto& w=app->deck_; const double v[]={w.on() ? 1. : app->dock_.on ? 2. : 0.,double(w.stop()),w.going() ? double(w.goal()) : -1.,w.depth(),w.speed(),w.level() ? -1 : w.middle()-w.eye().x}; std::copy(std::begin(v),std::end(v),s); return s; }
+EMSCRIPTEN_KEEPALIVE const double* world_aboard() { static double s[6]; const auto& w=app->deck_; const double v[]={w.on() ? 1. : app->dock_.on ? 2. : 0.,double(w.stop()),w.going() ? double(w.goal()) : -1.,w.depth(),w.speed(),w.level()==deck::kCore ? w.middle()-w.eye().x : -1}; std::copy(std::begin(v),std::end(v),s); return s; }
+/// The lift of the Death Star (Lift.h): [one is inside or in its doorway (2: in the cabin), buttons, the button of this level, the one that is lit or -1, the one held down or -1, how far the door is open, speed 0..1, seconds of the ride, the button passed].
+EMSCRIPTEN_KEEPALIVE const double* world_cabin() {
+    static double s[9]; const auto& w=app->deck_; const auto& t=w.trip(); const bool there=w.on() && deck::kDoors[w.level()]>=0; const double v[]={!there ? 0. : w.aboard() ? 2. : w.inCabin(w.eye()).x<3.4 && w.inCabin(w.eye()).x>-2 ? 1. : 0.,double(deck::kButtonCount),double(deck::buttonOf(w.level())),t.on() ? double(t.to()) : -1.,double(t.held()),w.door(),t.speed(),t.seconds(),t.where()};
+    std::copy(std::begin(v),std::end(v),s); return s;
+}
+/// The stop that names a button, from the top of the board; -1 past the last.
+EMSCRIPTEN_KEEPALIVE int world_cabin_stop(int button) { return button>=0 && button<deck::kButtonCount ? int(deck::kButtons[button].stop) : -1; }
+/// The button under a point of the page, shares of it; x below zero: where the camera looks. -1: none.
+EMSCRIPTEN_KEEPALIVE int world_cabin_at(double x, double y) {
+    const auto& w=app->deck_; if (!w.on()) return -1; const auto t=w.axes(); const auto& c=app->camera; const double k=std::tan(c.fovY*.5), wide=double(app->device()->framebufferWidth())/app->device()->framebufferHeight();
+    const Vec d=x<0 ? t.back*-1 : t.right*((2*x-1-c.lensShift.x)*k*wide)+t.up*((1-2*y-c.lensShift.y)*k)-t.back; return w.buttonAt(d);
+}
+EMSCRIPTEN_KEEPALIVE void world_cabin_hover(int button) { if (app->deck_.hovered()!=button) { app->deck_.hover(button); app->dirty=true; } }
+EMSCRIPTEN_KEEPALIVE int world_cabin_press(int button) { app->dirty=true; return app->deck_.press(button); }
+/// The names on the board, one byte a pixel, deck::lift::kWide x kHigh*kWords. They outlive the rooms.
+EMSCRIPTEN_KEEPALIVE int world_cabin_names(const std::uint8_t* names, int n) { if (n!=deck::lift::kWide*deck::lift::kHigh*deck::lift::kWords) return 0; app->liftNames_.assign(names,names+n); if (app->rooms) app->rooms->write(app->liftNames_); app->dirty=true; return 1; }
 /// The living ocean of Orthea: to a stop there, 0: out, 1: the station, 2: the eddy, 3: the crown, 4: the loops, 5: the columns; light: -1 as it is, 0: night, 1: day of the first sun, 2: of the other. 0 where there is none.
 EMSCRIPTEN_KEEPALIVE int world_tide(int body, int stop, int light) { return app->wade(body,stop,light); }
 /// [there (2: on the way), stop passed, goal or -1, metres over the ocean, m/s, how far the columns have risen]
