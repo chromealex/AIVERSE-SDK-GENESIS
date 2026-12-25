@@ -621,6 +621,7 @@ void main() {
         std::vector<Knot> knots;
         bool snow=false;        // snow or ice at all
         std::array<std::uint8_t,(kWhite+1)*(kWhite+1)> white{};      // the snow that stays all year, at every few knots
+        bool wood=true;         // trees at all, so leaves may lie there
         bool lake=false;        // drawn as water by the ground itself
         float water[7]{};       // Sheet::water
         bool coast=false;       // the sea may stand somewhere in it: low enough, and not a basin that no sea reaches
@@ -1066,6 +1067,7 @@ void main() {
         }
         n.sunk=!n.folded && n.low<0 && std::any_of(n.knots.begin(),n.knots.begin()+(kMesh+1)*(kMesh+1),[&](const Knot& k) { return k.sea<0 && planet::length(n.centre+Vec{k.at[0],k.at[1],k.at[2]})<radius; });
         n.coast=s.coast>0; std::copy(s.water,s.water+7,n.water);
+        n.wood=false; for (int i=0;i<kTexels*kTexels && !n.wood;++i) n.wood=s.form[i*4+2]>3;       // under .02 macroGround() lays no wood
         n.snow=n.lake=false; for (int i=0;i<kTexels*kTexels && !(n.snow && n.lake);++i) { const bool lake=s.knots[0].sea>-9e5f && s.kind[i*4+1]>127 && s.kind[i*4+1]==s.kind[i*4+3] && s.form[i*4+3]>127; n.lake|=lake; n.snow|=(s.kind[i*4+1]>0 && !lake) || s.look[i*4+3]>1; }
         for (int j=0;j<=kWhite;++j) for (int i=0;i<=kWhite;++i) n.white[std::size_t(j*(kWhite+1)+i)]=s.look[std::size_t((j*kGrid/kWhite*kTexels+i*kGrid/kWhite)*4+3)];
     }
@@ -1878,6 +1880,7 @@ public:
             if (near) macro.bind(dev,v.frame,9,3,stands,chart);
             const auto trod=prints && near ? prints->texture(v.frame.body) : gfx::TextureHandle{}; dev.setTexture(Prints::kSlot,trod.valid() ? trod : blank);
         };
+        const double treeless=grains*macro.bare(v.frame.body,lean_);
         struct Sort { gfx::PipelineHandle pipe; bool close; int chart; }; std::vector<Sort> sorts; std::size_t seen=0;
         for (const auto& t:v.tiles) {
             if (t.deep) continue;
@@ -1885,7 +1888,7 @@ public:
             const double away=std::max(planet::length(t.ball.centre-at)-t.ball.reach,planet::length(at)-v.frame.radius-t.node->high); close=away<within;
             // Before they are needed, for the driver takes its time.
             if (over<2e5 && &t==&v.tiles.front()) { int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (blunt) k=few(k); if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (!blunt && grains>0 && away<grains*(lean_ ? 1.1 : 8)+(lean_ ? 0 : 20) && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
-            const auto pipe=high(fit(t.kind|(close ? kNear|(t.node->snow ? kFrost : 0)|((blunt ? above<1.2 : away<grains) ? kGrains : 0) : 0)));
+            const auto pipe=high(fit(t.kind|(close ? kNear|(t.node->snow ? kFrost : 0)|((blunt ? above<1.2 : away<(t.node->wood ? grains : treeless)) ? kGrains : 0) : 0)));
             const int was=chart; if (fold && close) { double x, y; chart=planet::faceOf(planet::cross(t.node->across,t.node->along),x,y); }
             if (packs) {      // near before far, roughly: what stands in front hides the rest before it is painted
                 std::size_t k=0; while (k<sorts.size() && !(sorts[k].pipe.id==pipe.id && sorts[k].close==close && sorts[k].chart==chart)) ++k; if (k==sorts.size()) sorts.push_back({pipe,close,chart});
