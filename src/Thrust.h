@@ -9,6 +9,7 @@
 // Never more jet than force: exhaust^2/2 is at most fuelJkg*efficiency, and nothing pushes itself without throwing or leaning on something, so there is no engine without recoil and none
 // that bends space: that would take negative energy, which nobody has. `proof` says whether we have flown the phenomenon, only tried it, or know it from physics alone.
 // Paces are physics; what an engine weighs is an estimate, for what was never built good to a factor of ten (docs/engines.md). No engine code, no files, no chance.
+#include "Fuels.h"
 #include "Phenomena.h"
 #include <algorithm>
 #include <array>
@@ -18,12 +19,8 @@
 
 namespace aiverse::genesis::thrust {
 using nation::Said; using weigh::Skill;
-constexpr double kC=299792458, kGas=8.314462, kU=1.66054e-27, kE=1.602177e-19;
 
 enum class From : std::uint8_t { Own, Star, Beam, Around };       // force out of its own fuel; the light of its star; a beam from home; what is about it
-enum class Proof : std::uint8_t { Flown, Tried, Physics };        // on the Earth of today
-inline constexpr std::array<Said,3> kProofSaid{{{"летало","has flown"},{"испытано на земле","tried on the ground"},{"известно только физике","known to physics alone"}}};
-
 /// How a push comes about.
 enum class Push : std::uint8_t { Nozzle, Field, Cross, Coil, Bounce, Glow, Flash, Shards, Wind, Wire, Scoop }; inline constexpr int kPushes=11;
 struct Way { Said name; Proof proof; int fine, heat, reckon, sky; };
@@ -44,19 +41,10 @@ inline constexpr std::array<Way,kPushes> kPush{{
 /// Where the force comes from. joule: in a kilogram that takes part; heat: it comes as heat.
 enum class Store : std::uint8_t { Bond, Star, Beam, Split, Fuse, Pair }; inline constexpr int kStores=6;
 struct Hoard { Said name; double joule; Proof proof; int heat, fine, reckon; };
-// GIVEN(stores): six stores of force, and below six fuels and eight things to throw; to come out of the stuffs of the planet.
+// GIVEN(stores): six stores of force; to come out of the stuffs of the planet. The fuels and the things to throw are in Fuels.h.
 inline constexpr std::array<Hoard,kStores> kStore{{
     {{"соединение веществ","a union of stuffs"},0,Proof::Flown,3,3,0},{{"свет звезды","light of the star"},0,Proof::Flown,3,5,3},{{"луч из дома","a beam from home"},0,Proof::Tried,6,9,9},
     {{"распад ядер","splitting of nuclei"},8.2e13,Proof::Tried,8,8,8},{{"слияние ядер","fusion of nuclei"},3.4e14,Proof::Physics,11,11,11},{{"встреча вещества с антивеществом","matter meeting antimatter"},8.98755e16,Proof::Physics,12,12,12}}};
-/// Unions of stuffs: joule in a kilogram of both; share that becomes pace in a good throat; tank: kg for a kg.
-struct Bond { Said name; double joule, share, work, tank; int fine; bool living, metal; };
-inline constexpr std::array<Bond,6> kBond{{{{"порошок, что горит без воздуха","a powder that burns without air"},3e6,.35,.0004,.12,3,false,false},{{"спирт из сока и жидкий кислород","spirit of sap and liquid oxygen"},8.6e6,.55,.0005,.06,6,true,false},{{"масло и жидкий кислород","oil and liquid oxygen"},9.9e6,.58,.0005,.05,7,false,false},
-    {{"газ гниения и жидкий кислород","gas of rot and liquid oxygen"},1e7,.67,.0005,.06,7,true,false},{{"водород и кислород из воды","hydrogen and oxygen out of water"},1.33e7,.75,.0012,.13,8,false,false},{{"лёгкий металл и кислород","light metal and oxygen"},1.6e7,.25,.003,.05,8,false,true}}};
-/// What can be thrown. u: mass of one piece; eV: to charge it; cp: J/kg/K when hot, 0: does not make a gas to speak of; work: for a kilogram by hand; hot: it bears no more than that without eating the wall.
-struct Thrown { Said name; double u, eV, cp, work, tank; Proof proof; };
-inline constexpr std::array<Thrown,8> kThrown{{{{"вода","water"},18,220,3600,.00002,.03,Proof::Flown},{{"водород","hydrogen"},2,160,16500,.002,.16,Proof::Flown},{{"тяжёлый газ из воздуха","heavy gas out of the air"},131,170,0,.4,.1,Proof::Flown},{{"лёгкий газ из воздуха","light gas out of the air"},40,190,520,.003,.12,Proof::Flown},
-    {{"летучий металл","a metal that boils"},65,140,0,.01,.02,Proof::Flown},{{"сажа","soot"},720,120,0,.05,.02,Proof::Tried},{{"заряженные капли","charged drops"},6000,40,0,.002,.03,Proof::Flown},{{"каменная пыль","dust of rock"},1e9,0,0,.0004,.02,Proof::Physics}}};
-
 /// exhaust: m/s, 0: nothing is thrown; wattsPerKg: jet a kilogram of engine gives; thrustPerKg: most pull, N/kg; efficiency: share of the force that is in the jet; fuelJkg: in a kilogram of what is thrown, 0: the force comes from elsewhere; fuelWork: work a year for that
 /// kilogram, as in Weigh.h; tank: kg for a kg; sheetKgM2, hotK: of a sheet in the light; powerHeat: it wants heat, not current; no: why not, nullptr: they have it.
 struct Engine {
@@ -65,8 +53,6 @@ struct Engine {
 };
 namespace why { inline constexpr Said learn{"пока не умеют","not known yet"}, met{"этого явления они ещё не встречали","they have not met this yet"}, stuff{"нет нужного вещества","no stuff for it"}, field{"у планеты нет магнитного поля","the planet has no magnetic field"}, air{"воздух слишком редкий","the air is too thin"}, coil{"не из чего сделать магнит","nothing to make a magnet of"}, thin{"полотно ещё слишком тяжёлое","the sheet is still too heavy"}; }
 
-/// What a hot gas reaches when it widens into nothing. Water and hydrogen fall apart at great heat and carry more; that is left out.
-inline double throat(double cp, double hotK) { return std::sqrt(2*cp*hotK*.82); }
 /// Share of the force that ends as pace when every piece has to be charged first.
 inline double charged(const Thrown& t, double v) { const double eV=.5*t.u*kU*v*v/kE; return .9*eV/(eV+t.eV); }
 

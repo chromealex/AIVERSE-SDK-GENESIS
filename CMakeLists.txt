@@ -1186,6 +1186,11 @@ add_test(NAME choice COMMAND choice)
 add_executable(choice_worlds tests/ChoiceWorlds.cpp)
 target_link_libraries(choice_worlds PRIVATE Threads::Threads)
 add_test(NAME choice_worlds COMMAND choice_worlds)
+add_test(NAME choice_worlds_years COMMAND choice_worlds 40 years)
+# Lore that is handed on, set down and lost, and land that tires: towns that fall and rise again (src/Lore.h, src/Decline.h, docs/lore.md).
+add_executable(decline tests/Decline.cpp)
+target_link_libraries(decline PRIVATE Threads::Threads)
+add_test(NAME decline COMMAND decline)
 # Technology out of phenomena: what leads the force of a people, and why it is not always electricity (src/Phenomena.h, docs/phenomena.md).
 add_executable(phenomena tests/Phenomena.cpp)
 add_test(NAME phenomena COMMAND phenomena)
@@ -1195,6 +1200,12 @@ add_test(NAME skymetal COMMAND skymetal)
 # Engines out of phenomena, not only chemical ones; energy and momentum are kept (src/Thrust.h, docs/engines.md).
 add_executable(thrust tests/Thrust.cpp)
 add_test(NAME thrust COMMAND thrust)
+# What a stuff can do out of what holds its atoms, against measured stuffs (src/Bonds.h, docs/derived.md).
+add_executable(bonds tests/Bonds.cpp)
+add_test(NAME bonds COMMAND bonds)
+# Ways off a planet, put together of what holds, what drives and what is thrown back (src/Upways.h, docs/upways.md).
+add_executable(upways tests/Upways.cpp)
+add_test(NAME upways COMMAND upways)
 add_executable(goods tests/Goods.cpp)
 add_test(NAME goods COMMAND goods)
 add_executable(carriage tests/Carriage.cpp)
