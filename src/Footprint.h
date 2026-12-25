@@ -7,6 +7,7 @@
 //
 // The way they live decides: who grows houses keeps woods as gardens, who melts the ground burns them. Balances of land, carbon and heat are counted;
 // shares of land for one head, losses of soil and the will to mend are assumed and named so below. Plausible for a game, not a forecast.
+#include "DetMath.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -37,9 +38,10 @@ inline constexpr std::array<double,kEras> kTakes{0,20000,15000,14000,8000,6000,4
 inline constexpr std::array<double,6> kWild{1,.25,.5,.4,.7,.35}, kFire{1,0,.15,.05,.3,.1}, kWear{1,.15,.6,.3,.8,.2};
 
 namespace detail {
+inline double log2(double v) { return dmath::log(v)/0.6931471805599453; }
 inline double ramp(double a, double b, double v) { const double t=std::clamp((v-a)/(b-a),0.,1.); return t*t*(3-2*t); }
 /// Towards a goal, e times nearer in `years`.
-inline double nearer(double v, double goal, double dt, double years) { return goal+(v-goal)*std::exp(-dt/years); }
+inline double nearer(double v, double goal, double dt, double years) { return goal+(v-goal)*dmath::exp(-dt/years); }
 }
 
 inline Back step(Mark& m, const Place& p, const Deeds& d, double years) {
@@ -49,13 +51,13 @@ inline Back step(Mark& m, const Place& p, const Deeds& d, double years) {
     m.woods=nearer(m.woods,std::clamp(1-1.15*m.cleared*(1-.35*m.mend),.02,1.),years,60);
     m.soil=std::clamp(m.soil-years*4e-4*m.cleared*kWear[c]*(1-m.mend)+years*(1-m.soil)*(1-m.cleared)/900+years*(1-m.soil)*m.mend/250,.2,1.);
     // Carbon: ten kilograms of it in a square metre of woods, and what is burnt, 10.6 MJ for a kilogram of carbon dioxide (coal). Seas and rock take nine tenths of it back in some three centuries, the last tenth stays for longer than any history here.
-    const double kg=(was-m.woods)*p.woods*dry*10*44/12+d.watts*kBurns[e]*kFire[c]*(1-m.mend)*year*years/1.06e7, over=kg*p.gravity/ball*29/44; m.co2Pa=nearer(m.co2Pa,.1*m.co2Pa,years,3000)+over; m.co2Pa=m.co2Pa>0 ? m.co2Pa-m.co2Pa*(1-std::exp(-years/300))*.9 : nearer(m.co2Pa,0,years,300);
+    const double kg=(was-m.woods)*p.woods*dry*10*44/12+d.watts*kBurns[e]*kFire[c]*(1-m.mend)*year*years/1.06e7, over=kg*p.gravity/ball*29/44; m.co2Pa=nearer(m.co2Pa,.1*m.co2Pa,years,3000)+over; m.co2Pa=m.co2Pa>0 ? m.co2Pa-m.co2Pa*(1-dmath::exp(-years/300))*.9 : nearer(m.co2Pa,0,years,300);
     m.co2Pa=std::max(m.co2Pa-m.mend*m.co2Pa*years/200,-.35*p.co2Pa);
     // Warmth: three degrees for twice the gas (IPCC AR6, 2.5 to 4), and their own heat at 1.2 W/m2 a degree; the seas delay it by decades.
-    m.heatWm2=d.watts/ball; m.warmK=nearer(m.warmK,3*std::log2(std::max(1+m.co2Pa/std::max(p.co2Pa,1.),.3))+m.heatWm2/1.2,years,45);
+    m.heatWm2=d.watts/ball; m.warmK=nearer(m.warmK,3*log2(std::max(1+m.co2Pa/std::max(p.co2Pa,1.),.3))+m.heatWm2/1.2,years,45);
     m.ice=nearer(m.ice,1-ramp(.8,7,m.warmK),years,2500); m.seaM=p.iceM*(1-m.ice)+.35*std::max(m.warmK,-3.);
     // Wild kinds by the law of areas (a quarter power), over a few centuries; what is gone does not come back. Hunters take the largest first. Warming adds its part.
-    const double room=std::pow(std::max(.02,1-m.cleared),.25)*(e>0 || d.people>1e5 ? .96 : 1)*(1-.03*std::max(0.,m.warmK-1)); m.kinds=std::min(m.kinds,nearer(m.kinds,std::clamp(room,.05,1.),years,250));
+    const double room=dmath::pow(std::max(.02,1-m.cleared),.25)*(e>0 || d.people>1e5 ? .96 : 1)*(1-.03*std::max(0.,m.warmK-1)); m.kinds=std::min(m.kinds,nearer(m.kinds,std::clamp(room,.05,1.),years,250));
     m.tamed=nearer(m.tamed,ramp(0,.5,m.cleared)*(e>=2 ? .8 : .25),years,60); m.lit=e<3 ? 0 : nearer(m.lit,std::min(1.,d.people*(e>=9 ? 900. : 500.)/dry),years,30);
     // Who can speak over any distance sees the whole planet, and begins to mend it as the harm grows.
     const double harm=std::max({ramp(.8,3,std::fabs(m.warmK)),ramp(.9,.6,m.soil),ramp(.9,.6,m.kinds)}); m.mend=nearer(m.mend,e<4 ? 0 : harm*(.35+.65*ramp(4,8,double(e))),years,60);
