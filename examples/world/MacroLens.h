@@ -3,6 +3,9 @@
 // of the picture is sharp, a band across it with it, and what is nearer or farther melts away. From a metre and a half down it comes in
 // with the distance to what is looked at, so it neither starts nor ends at once. The grain under the eye is never touched: where the
 // lens is in focus the pixels of the picture pass through as they are.
+// Along a flat look the ground at the foot of the picture is a third or a tenth as far as its middle: with one plane of focus half the
+// picture was melted. There all is in focus that lies between an upright plane through the middle and the level ground that runs through
+// it, so the band is as wide as from above or wider, and its edges are melted less. From above both planes are one and nothing changes.
 //
 // The engine has lenses too: its depthOfField has no tilt and reads fifty texels for every pixel, its macro lens (MacroFocus.h) opens
 // only over the engine's own macro materials. This one gathers in a picture of half the sides, a tenth of that work, and none at all
@@ -22,12 +25,21 @@ public:
     static constexpr double kReady=6;                   // m: the programs are built from here on
     static constexpr double kTilt=.45;                  // the plane of focus: nearer by this share at the top of the picture, farther at the foot
     static constexpr double kSharp=.10, kSoft=.50;      // how far out of focus is still sharp, and how much more until all is melted
+    static constexpr double kFlat=.28;                  // the tilt along a flat look
+    static constexpr double kBeyond=.35;                // how much of the way of the ground is followed beyond the middle: the far end still melts
     static constexpr double kRadius=.013;               // of the largest circle, share of the height of the picture
 
     /// How much of the lens there is over something so far away, 0..1.
     static double share(double metres) { const double t=std::clamp(std::log(kFrom/std::max(metres,1e-6))/std::log(kFrom/kFull),0.,1.); return t*t*(3-2*t); }
+    /// How the level ground runs away from the middle of the picture to its top: 0 from above, 1 where its foot is half as far as the middle.
+    /// down: cosine between the look and straight down; half: tangent of half the height of the picture.
+    static double slant(double down, double half) { down=std::clamp(down,0.,1.); return std::min(half*std::sqrt(1-down*down)/std::max(down,.02),8.); }
     /// Out of focus: -1 near .. 0 sharp .. 1 far. `y`: height in the picture, -1 at the foot, 1 at the top. The shader does the same.
-    static double blur(double metres, double focus, double y) { const double c=1-focus*(1-kTilt*y)/std::max(metres,1e-6), t=std::clamp((std::fabs(c)-kSharp)/kSoft,0.,1.); return std::copysign(t*t*(3-2*t),c); }
+    static double blur(double metres, double focus, double y, double slant=0) {
+        const double ground=1-slant*y*(y>0 ? kBeyond : 1), q=focus/std::max(metres,1e-6), way=q/std::clamp(q,std::min(std::max(ground,.2),1.),std::max(ground,1.));
+        const double f=std::clamp((slant-.25)/.75,0.,1.), tilt=kTilt+(kFlat-kTilt)*f*f*(3-2*f), c=1-way*(1-tilt*y);
+        const double t=std::clamp((std::fabs(c)-kSharp)/kSoft,0.,1.); return std::copysign(t*t*(3-2*t),c);
+    }
 
     /// Once a frame. nearest: metres to the nearest thing, anything large while nobody looks at the ground. True: draw on, it is coming or going.
     bool step(gfx::Device& dev, double nearest, double dt, bool lean) {
@@ -57,12 +69,13 @@ public:
         return picture_;
     }
     /// After the picture is finished, between passes.
-    void gather(gfx::Device& dev, const Lens& lens) {
+    /// down: cosine between the look and straight down.
+    void gather(gfx::Device& dev, const Lens& lens, double down) {
         good_=false; gfx::TextureInfo t{}; if (!picture_.valid() || !depth_.valid() || !dev.textureInfo(depth_,t) || t.width<2) { depth_={}; return; }
         struct { float lens[4], clip[4], how[4], size[4]; } u{};
         std::copy(lens.wide,lens.wide+4,u.lens); std::copy(lens.clip,lens.clip+4,u.clip);
         u.how[0]=float(have_); u.how[1]=met_ ? float(1-std::exp(-dt_/.16)) : 1.f; u.how[2]=float(kRadius*h_); u.how[3]=float(sw_)/float(w_);
-        u.size[0]=float(sw_); u.size[1]=float(sh_);
+        u.size[0]=float(sw_); u.size[1]=float(sh_); u.size[2]=float(slant(down,lens.wide[1]));
         const auto pass=[&](const Program& p, gfx::TextureHandle to, gfx::TextureHandle a, gfx::TextureHandle b, gfx::TextureHandle c) {
             if (!openTargets(dev,{to},false,false)) return false;
             p.use(dev); dev.setTexture(0,a); if (b.valid()) dev.setTexture(1,b); if (c.valid()) dev.setTexture(2,c); dev.setUniforms(0,&u,sizeof(u)); dev.draw(3); dev.endPass(); return true;
@@ -82,7 +95,7 @@ public:
 private:
     void build(gfx::Device& dev, bool lean) {
         built_=true; lean_=lean; const auto number=[](double v) { return std::to_string(v); };
-        const std::string head=std::string(kPlaceGlsl)+kBlock+"const float kTilt="+number(kTilt)+",kSharp="+number(kSharp)+",kSoft="+number(kSoft)+",kFrom="+number(kFrom)+",kFull="+number(kFull)+";\n#define TAPS "+(lean ? "12" : "22")+"\n";
+        const std::string head=std::string(kPlaceGlsl)+kBlock+"const float kTilt="+number(kTilt)+",kSharp="+number(kSharp)+",kSoft="+number(kSoft)+",kFlat="+number(kFlat)+",kBeyond="+number(kBeyond)+",kFrom="+number(kFrom)+",kFull="+number(kFull)+";\n#define TAPS "+(lean ? "12" : "22")+"\n";
         const auto make=[&](Program& p, const char* name, std::string text, int textures, gfx::PixelFormat to) { Program::Desc d{std::move(text),textures,1,{to}}; d.behind=true; return p.init(dev,name,d); };
         if (!make(meter_,"macro lens: focus",head+kMeter,2,gfx::PixelFormat::RGBA16F) || !make(half_,"macro lens: half",head+kHalf,3,gfx::PixelFormat::RGBA8) || !make(disk_,"macro lens: disk",head+kDisk,1,gfx::PixelFormat::RGBA8) || !make(lay_,"macro lens",kLay,2,gfx::PixelFormat::RGBA8)) broken_=true;
         if (broken_) std::fprintf(stderr,"macro lens: %s\n",error().c_str());
@@ -90,7 +103,7 @@ private:
     Program meter_, half_, disk_, lay_; gfx::TextureHandle picture_, small_, soft_, focus_[2], depth_;
     int w_=0, h_=0, sw_=0, sh_=0, at_=0; bool built_=false, ready_=false, broken_=false, lean_=false, held_=false, met_=false, good_=false; double have_=0, asked_=1, idle_=0, dt_=0;
 
-    // uHow: how much of the lens, how fast the focus follows, largest circle in pixels of the picture, pixels of the small picture in one of those.
+    // uHow: how much of the lens, how fast the focus follows, largest circle in pixels of the picture, pixels of the small picture in one of those. uSize: sides of the small picture, slant().
     static constexpr const char* kBlock=R"(
 layout(std140) uniform U0 { vec4 uLens,uClip,uHow,uSize; }; in vec2 vUv;
 // Metres along the view to what the depth shows.
@@ -106,8 +119,8 @@ void main(){ float d[9]; vec2 mid=.5+.5*uLens.zw, a=vec2(uLens.y/uLens.x,1.)*.02
     // Half the sides: light, squared and back so that bright grains stay bright, and in the last number how far out of focus.
     static constexpr const char* kHalf=R"(
 uniform sampler2D tex0; uniform highp sampler2D tex1; uniform highp sampler2D tex2; layout(location=0) out vec4 o;
-void main(){ float focus=exp2(texelFetch(tex2,ivec2(0),0).r), k=clamp(log(kFrom/focus)/log(kFrom/kFull),0.,1.); k*=k*(3.-2.*k)*uHow.x; float y=vUv.y*2.-1.-uLens.w; vec2 e=.25/uSize.xy; vec3 c=vec3(0.); float s=0.;
-  for(int i=0;i<4;++i){ vec2 uv=vUv+e*vec2((i&1)==0?-1.:1.,i<2?-1.:1.); vec3 q=textureLod(tex0,uv,0.).rgb; c+=q*q; float f=1.-focus*(1.-kTilt*y)/along(textureLod(tex1,uv,0.).r,uv); s+=sign(f)*smoothstep(kSharp,kSharp+kSoft,abs(f)); }
+void main(){ float focus=exp2(texelFetch(tex2,ivec2(0),0).r), k=clamp(log(kFrom/focus)/log(kFrom/kFull),0.,1.); k*=k*(3.-2.*k)*uHow.x; float y=vUv.y*2.-1.-uLens.w, ground=1.-uSize.z*y*(y>0.?kBeyond:1.), low=min(max(ground,.2),1.), high=max(ground,1.), tilt=mix(kTilt,kFlat,smoothstep(.25,1.,uSize.z)); vec2 e=.25/uSize.xy; vec3 c=vec3(0.); float s=0.;
+  for(int i=0;i<4;++i){ vec2 uv=vUv+e*vec2((i&1)==0?-1.:1.,i<2?-1.:1.); vec3 q=textureLod(tex0,uv,0.).rgb; c+=q*q; float q0=focus/along(textureLod(tex1,uv,0.).r,uv), f=1.-q0/clamp(q0,low,high)*(1.-tilt*y); s+=sign(f)*smoothstep(kSharp,kSharp+kSoft,abs(f)); }
   o=vec4(sqrt(c*.25),.5+.5*k*s*.25); }
 )";
     // The finest grain is gone in a circle of a pixel already, so the picture passes over into the melted one slowly: no line where the band ends.

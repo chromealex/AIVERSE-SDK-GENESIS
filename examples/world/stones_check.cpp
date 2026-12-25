@@ -337,7 +337,7 @@ int aiverseMain(int argc, char** argv) {
     if (lensed) renderer.consumeResolvedSceneDepth([&](gfx::Device&, gfx::TextureHandle depth, const render::mat4&, render::float3) { glass.depth(depth); });
     gfx::PassDesc pass; pass.colorTarget=lensed ? glass.target(*dev,f.width,f.height) : shot; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=v.air.airy ? .35f : 0;
     renderer.render(pass,&prisma); renderer.resolvePrisma(); dev->endPass();
-    if (lensed) { glass.gather(*dev,lens); gfx::PassDesc over; over.clearColorEnabled=false; over.colorTarget=shot; dev->beginPass(over); glass.lay(*dev,false); dev->endPass(); }
+    if (lensed) { glass.gather(*dev,lens,std::sin(pitch)); gfx::PassDesc over; over.clearColorEnabled=false; over.colorTarget=shot; dev->beginPass(over); glass.lay(*dev,false); dev->endPass(); }
     bool built=false; do built|=ground.warm(*dev,!std::getenv("FULL")); while (ground.warming());
     if (ground.failed()) { std::fprintf(stderr,"close ground: %s\n",std::string(dev->lastError()).c_str()); return 1; }
     if (last) spent=std::min(spent,clock()-began); if (last>4 || round>20) break; if (!built) ++last;      // and five times more, for the time of a frame when all is built
