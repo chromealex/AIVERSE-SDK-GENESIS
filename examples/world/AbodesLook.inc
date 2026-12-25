@@ -141,6 +141,34 @@ void main(){
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.);
 }
 )";
+    // The same some dozen pixels wide: a pixel covers more than a third of a metre, so stones, courses, stalks and stains are only their mean, and of the noise what is wider than a pixel is left. Four fifths of the time of a city seen from above went into finding details nobody could see.
+    static constexpr const char* kDim=R"(
+in vec3 v_pos; in vec3 v_n; in vec3 v_own; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_c; in vec4 v_l; in vec2 v_uv; flat in vec3 v_stuff; flat in vec2 v_turn;
+layout(location=0) out vec4 o_color;
+// What every stuff of Matter.h makes of a colour on average before the weather, a measured mean of matter() over 48 metres: times and how open, plus.
+const vec4 dimTimes[37]=vec4[](vec4(1.147,.659,.412,.76),vec4(.882,.878,.863,1.),vec4(.745,.682,.552,.84),vec4(.983,.974,.881,.92),vec4(.851,.768,.708,.79),vec4(.201,.337,.392,.96),vec4(1.068,.886,.689,.92),vec4(.906,.894,.843,.92),vec4(.923,.915,.907,.92),vec4(.811,.673,.462,.87),vec4(.456,.456,.456,.9),vec4(.279,.279,.279,.8),vec4(1.022,.969,.912,.92),vec4(.925,.925,.925,.91),vec4(1.009,.992,.979,.92),vec4(1.009,.992,.979,.92),vec4(1.113,.846,.651,.91),vec4(.989,.981,.944,.92),vec4(1.009,.992,.979,.92),vec4(1.009,.992,.978,.92),vec4(1.114,.846,.651,.91),vec4(.989,.98,.944,.92),vec4(.997,.98,.967,.92),vec4(.997,.98,.967,.92),vec4(1.076,.818,.63,.91),vec4(.954,.945,.91,.92),vec4(.97,.94,.925,.95),vec4(.971,.967,.959,.85),vec4(.998,.998,.998,.92),vec4(.7,.7,.7,.92),vec4(.86,.86,.86,.94),vec4(.969,.969,.969,.96),vec4(.861,.861,.861,1.),vec4(1.,1.,1.,1.),vec4(.989,.989,.989,.92),vec4(.962,.962,.962,1.),vec4(.882,.785,.658,1.));
+const vec3 dimPlus[37]=vec3[](vec3(.016,.01,.007),vec3(.01,.005,.002),vec3(.048,.036,.017),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(.486,.535,.561),vec3(0.,0.,0.),vec3(.029,.026,.022),vec3(0.,0.,0.),vec3(.121,.11,.086),vec3(.129,.091,.049),vec3(.095,.079,.042),vec3(0.,0.,0.),vec3(.009,.008,.008),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(.001,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(.031,.02,.013),vec3(.016,.01,.007),vec3(0.,0.,0.),vec3(.038,.01,.002),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(.057,.054,.048));
+void main(){
+  int s=int(v_stuff.x+.5); if(s==62) discard; vec3 up=normalize(cAt.xyz*cAt.w+aEye.xyz), v=-normalize(v_pos), n=normalize(v_n); if(dot(n,v)<0.) n=-n; float seed=v_stuff.y, z=v_own.z, lift=dot(n,up);
+  if(v_stuff.z<.999&&z>v_stuff.z*cHue.w) discard; float old=clamp(v_stuff.z-2.,0.,1.); if(v_stuff.z>1.5&&z>cHue.w*(1.05-old*.8)+.5*sin(v_own.x*2.1+seed)*sin(v_own.y*1.7)) discard;
+  vec3 p=v_own+vec3(seed*3.7,seed*1.3,seed*.7), base=v_c.rgb; float slow=speck(p*.45), mid=speck(p*1.9); int over=s>=128?s-128:s, way=int(cGlow.w+.5); if(s>=128) s=31; bool made=s>=25&&s!=30&&s!=60&&!(s>=38&&s<43); int what=over>=64?over-52:s==25?0:s==26?1:s==27?3:s==28?4:s==29?8:s==32?5:s==33?6:s==34?7:s==35?9:s==36?10:s==37?11:s==43?6:way==0?0:way==6?11:way==1?2:way==2?3:way==3?5:way==4?6:7; float clear=.94;
+  if(made){ what=min(what,36); clear=dimTimes[what].a; base=(base*dimTimes[what].rgb+dimPlus[what])*mix(.86,1.14,slow*.55+mid*.45);
+    if(cTrim.x>0.&&s!=31&&z>.02&&(what==0||what==1||what==3||(what>=6&&what<=7)||(what>=12&&what<=26)||(what>=30&&what<=33))){      // the paint of the town: no pattern is seen from here, only what it makes of the wall
+      vec4 mark=mix(cBelt.z>0.?textureLod(tex12,vec2(.5),12.):vec4(0.),textureLod(tex13,vec2(.5),12.),clamp(cTrim.y/max(cBelt.y,.01),0.,1.))*smoothstep(.62,.40,abs(lift)); float all=mark.r+mark.g+mark.b; if(all>.002){ vec3 dye=(cDye[0].rgb*mark.r+cDye[1].rgb*mark.g+cDye[2].rgb*mark.b)/all; float k=clamp(dot(base,vec3(.33))/max(dot(v_c.rgb,vec3(.33)),.01),.35,1.6); base=mix(base,dye*k,min(all,1.)*cDye[0].w*.8*(1.-.5*v_l.b)*(1.-old)); } }
+    float column=speck(vec3(p.xy*1.1,p.z*.22)), k=(1.-smoothstep(.55,.95,abs(lift)))*smoothstep(.52,.78,column)*(.35+.65*cWet.w); base*=1.-.42*k*max(cWet.x,.35*cWet.y); base=mix(base,vec3(.022,.019,.017),smoothstep(.55,1.,v_l.b)*cWet.z*.6);      // the same weather as near: water that ran down, soot, moss, dust at the foot
+    if(cWet.x>0.&&what!=5){ float wet=cWet.x*(smoothstep(-.1,.9,lift)*.55+.55*smoothstep(1.6,.0,z))+.35*(mid-.5)+.45*(slow-.5)+.17; k=smoothstep(.36,.60,wet); base=mix(base,vec3(.060,.075,.022)*mix(vec3(1.),vec3(1.7,1.4,.7),slow),k); }
+    k=cWet.y*(what==5?.35:1.); k=max(k*smoothstep(.62,.02,z*.85-.42*(column-.35)),k*.55*smoothstep(.55,.95,lift)*smoothstep(.45,.7,slow)); base=mix(base,cSoil.rgb*.95,clamp(k*1.05,0.,1.)); } else if(s==3) base*=.80; else if(s==17) base=vec3(.05,.036,.024); else if(s==21) base*=.27; else base*=mix(.80,1.20,slow*.55+mid*.45);
+  float laid=s==17||s==19||s==20||s==21||s==60?0.:smoothstep(.36,1.02,v_l.b*1.04)*smoothstep(.32,.48,v_l.b); base=mix(base,cSoil.rgb*vec3(.50,.47,.44)*1.1,laid*.8);
+  float white=clamp(cSoil.w*1.1,0.,1.)*smoothstep(.38,.62,lift+.22*(slow-.5))*step(.4,v_l.r)*(s==17||s==19||s==20||s==21?0.:1.); base=mix(base,vec3(.80,.84,.89),white); base=snowed(base,n,up,1.);
+  float open=v_l.r*mix(1.,clear,.85), mu=dot(up,aTo.xyz), day=smoothstep(-.02,.04,mu), night=smoothstep(.08,-.05,mu), nl=max(dot(n,aTo.xyz),0.)*smoothstep(-.02,.10,dot(n,aTo.xyz)), shade=nl>0.&&open>.02?sunShade(v_pos,n):0.;
+  vec3 ground=cSoil.rgb*(v_sun*max(mu,0.)+v_sky), diffuse=v_sun*nl*shade*day+open*v_sky*(.5+.5*lift)*(.55+.45*smoothstep(-.3,1.3,z))+ground*open*(.5-.5*lift)*.8, c=base*diffuse; { vec3 re=reflect(-v,n); float t=dot(re,up); c+=mix(ground,v_sky*mix(1.5,1.05,smoothstep(0.,.7,t)),smoothstep(-.85,.85,t))*open*.8*(.04+.08*pow(1.-clamp(dot(n,v),.02,1.),5.)); }      // the sky on a rough wall: it is what makes a dark one grey
+#ifdef SUNS
+  c+=base*moreLight(v_pos,n,n,v,.12,1.,1.)*smoothstep(.02,.2,open);
+#endif
+  vec3 warm=vec3(1.,.60,.27); if(s==17){ float lit=step(fract(v_l.g*17.31+seed*.731),cMore.y); c+=(cGlow.w>-.5?cGlow.rgb:mix(warm,vec3(1.,.78,.5),fract(v_l.g*7.7+seed)))*lit*night*.55*.72; } else if(s<25&&s!=23) c+=base*warm*v_l.g*(.10+.8*night)*.5;
+  if(s==19||s==20) c=v_c.rgb*(.35+2.4*night); o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.);
+}
+)";
     // Clear glass: what it throws back, a breath of its own colour, dust at its foot, and seams where one pane is joined to the next, for nobody pours a wall in one piece. No room is seen in it that is not there: what stands behind is drawn before.
     static constexpr const char* kGlass=R"(
 in vec3 v_pos; in vec3 v_n; in vec3 v_own; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_c; in vec4 v_l; in vec2 v_uv; flat in vec3 v_stuff; flat in vec2 v_turn;

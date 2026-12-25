@@ -755,8 +755,8 @@ async function mount(canvas, o) {
   const formKept = async key => { const b = key && await forms(); try { return b && ((await asks(b.transaction('forms').objectStore('forms').get(key))) || {}).form; } catch (_) { return null; } };
   const formKeep = async (key, form) => { const b = await forms(); if (b) try { const s = b.transaction('forms', 'readwrite').objectStore('forms'); s.put({ key, form, when: Date.now() }); let over = await asks(s.count()) - FORMS; if (over > 0) s.index('when').openKeyCursor().onsuccess = e => { const c = e.target.result; if (c && over-- > 0) { s.delete(c.primaryKey); c.continue(); } }; } catch (_) {} };
   const grow = async (seeds, rules, still) => {
-    let going = 0; const failed = new Map(), one = async k => {
-      const seed = seeds[k], key = await formKey(seed, rules); let form = await formKept(key);
+    let going = 0; const failed = new Map(), keys = seeds.map(seed => seed.length ? formKey(seed, rules) : null), one = async k => {      // the keys at once: where pictures are slow every wait costs one
+      const seed = seeds[k], key = await keys[k]; let form = await formKept(key);
       if (!form && still()) {
         const all = pool.filter(w => !w.dead), w = o.lean ? all.at(-1) : all.reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (w) form = await new Promise(ok => { const no = ++growNo, late = setTimeout(() => sought.get('form ' + no)?.({}), 90000); w.jobs++; sought.set('form ' + no, m => { sought.delete('form ' + no); clearTimeout(late); w.jobs--; ok(m.form); }); w.postMessage({ house: no, seed }); });
         if (form && key) formKeep(key, form);
