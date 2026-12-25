@@ -23,6 +23,7 @@ inline Swatch swatch(const Genome& g, int what, int kind) {
         case Leaf: return {.22,.12,1.2};
         case Lamp: return {.09,.09,1.4};
         case Rope: return kind ? Swatch{.05,.12,1.6} : Swatch{.50,.030,1.4};
+        case Hide: return {.40,.40,1};
         default: return {.09,.09,1};
     }
     switch (what) {
