@@ -1,12 +1,12 @@
 // Pictures of a settlement of a thinking people in the real scene, without a window or a video card (docs/town-life.md): slow, but the same shaders.
 //   SITE=dir OUT=dir [W=1280 H=720 LEAN=0 LAYER=name,..off] node tools/world/town.js PLANET YEAR NAME "HOUR EAST NORTH DISTANCE TILT HEADING" [NAME "..."]...
 // SITE: what examples/world/build.sh made; the solar system is taken from examples/solar. EAST, NORTH: metres from the middle of the town to where the camera looks; DISTANCE to it, TILT from straight
-// down, HEADING where it looks, degrees. HOUR 0..24 by the star. INDEX: which of the towns of that year. FOLK=1: a people is put where none has come up. WAIT: seconds a picture may take.
+// down, HEADING where it looks, degrees. HOUR 0..24 by the star. INDEX: which of the towns of that year. OWN=1: those who came from elsewhere are left out, so the planet's own people show. WAIT: seconds a picture may take.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const root = process.env.SITE, repo = path.join(__dirname, '../..'), T = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
 const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), f = u.startsWith('/solar/') ? path.join(repo, 'examples', u) : path.join(root, u); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }).listen(0, async () => {
   const [id, year, ...shots] = process.argv.slice(2), { systems } = JSON.parse(fs.readFileSync(path.join(repo, 'examples/site/alien/systems.json'))), system = systems.find(s => s.planets.some(p => p.id === id)), wait = 1000 * (+process.env.WAIT || 240); if (!system) { console.error('no such planet'); process.exit(2); }
-  if (process.env.FOLK) system.planets.find(p => p.id === id).numbers.folk = true;
+  if (process.env.OWN) for (const k of ['folk', 'homes', 'small']) delete system.planets.find(p => p.id === id).numbers[k];
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: +(process.env.W || 1280), height: +(process.env.H || 720) } }), t0 = Date.now(), at = () => ((Date.now() - t0) / 1000).toFixed(0) + ' s';
   p.on('console', m => { const t = m.text(); if (!/404/.test(t)) console.log('>', t.slice(0, 500)); }); p.on('pageerror', e => console.log('!', e.message));
   await p.goto(`http://localhost:${server.address().port}/index.html?body=moon&lean=${process.env.LEAN || 0}`); await p.waitForFunction('window.view', null, { timeout: 60000 }); await p.addStyleTag({ content: 'body>*:not(canvas){visibility:hidden!important}' });
