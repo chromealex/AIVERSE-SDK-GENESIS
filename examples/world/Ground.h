@@ -132,11 +132,14 @@ float cragLies=-2.0;
 // Noise with its gradient: x the number, yzw how it grows. Every corner of the lattice has a direction and not a number, for numbers draw round blobs. from: the cell at which the place is counted, so that it never repeats.
 float bedPart(float bed,int way) { return yearHash(ivec3(int(bed),way,1117))*0.5+0.5; }
 vec3 cragWay(ivec3 c) { uvec3 u=uvec3(c); uint h=u.x*0x85EBCA77u; h^=h>>15; h=(h^u.y)*0xC2B2AE3Du; h^=h>>13; h=(h^u.z)*0x27D4EB2Fu; h^=h>>16; return vec3(uvec3(h,h>>10,h>>20)&1023u)/511.5-1.0; }
-vec4 cragFold(vec3 p,ivec3 from) { vec3 k=floor(p),f=p-k,u=f*f*(3.0-2.0*f),du=6.0*f*(1.0-f); ivec3 i=ivec3(k)+from;
-    vec3 A=cragWay(i),B=cragWay(i+ivec3(1,0,0)),C=cragWay(i+ivec3(0,1,0)),D=cragWay(i+ivec3(1,1,0)),E=cragWay(i+ivec3(0,0,1)),G=cragWay(i+ivec3(1,0,1)),H=cragWay(i+ivec3(0,1,1)),O=cragWay(i+ivec3(1,1,1));
+// mask: -1, or a power of two less one, the cells after which it comes again: what moves with a clock that starts anew wants that (Fresh.h).
+vec4 cragFold(vec3 p,ivec3 from,int mask) { vec3 k=floor(p),f=p-k,u=f*f*(3.0-2.0*f),du=6.0*f*(1.0-f); ivec3 i=ivec3(k)+from;
+    vec3 A=cragWay((i)&mask),B=cragWay((i+ivec3(1,0,0))&mask),C=cragWay((i+ivec3(0,1,0))&mask),D=cragWay((i+ivec3(1,1,0))&mask),E=cragWay((i+ivec3(0,0,1))&mask),G=cragWay((i+ivec3(1,0,1))&mask),H=cragWay((i+ivec3(0,1,1))&mask),O=cragWay((i+ivec3(1,1,1))&mask);
     float a=dot(A,f),b=dot(B,f-vec3(1,0,0)),c=dot(C,f-vec3(0,1,0)),d=dot(D,f-vec3(1,1,0)),e=dot(E,f-vec3(0,0,1)),g=dot(G,f-vec3(1,0,1)),h=dot(H,f-vec3(0,1,1)),o=dot(O,f-1.0);
     float xy=a-b-c+d,yz=a-c-e+h,zx=a-b-e+g,all=b+c-a-d+e-g-h+o; vec3 way=mix(mix(mix(A,B,u.x),mix(C,D,u.x),u.y),mix(mix(E,G,u.x),mix(H,O,u.x),u.y),u.z);
     return 1.7*vec4(a+(b-a)*u.x+(c-a)*u.y+(e-a)*u.z+xy*u.x*u.y+yz*u.y*u.z+zx*u.z*u.x+all*u.x*u.y*u.z,way+du*(vec3(b-a,c-a,e-a)+u.yzx*vec3(xy,yz,zx)+u.zxy*vec3(zx,xy,yz)+all*u.yzx*u.zxy)); }
+vec4 cragFold(vec3 p,ivec3 from) { return cragFold(p,from,-1); }
+vec4 cragFold(vec3 p,int wrap) { return cragFold(p,ivec3(0),wrap-1); }
 // A steep side. The pictures of a tile lie flat, so on a wall one texel is drawn out over metres of it: stripes, folds like those of a curtain, snow that ends in teeth.
 // There only their mean stays, and the rock is worked out in space: folds with sharp edges from 64 m down to a centimetre, each size a third of the one before, no more than five of them
 // at a time, those that a pixel can show and the picture can hold; snow where a ledge holds it. at: metres on the lattice of 4096 m, turned with the body; z: height, metres;
