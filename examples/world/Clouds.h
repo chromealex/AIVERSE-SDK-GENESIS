@@ -165,6 +165,7 @@ public:
     /// point; A: how hard it rains round the eye, a map of 120 km.
     static constexpr int kVeilWide=96, kVeilHigh=54;
     std::function<void()> veil;
+    static constexpr float kBesideShafts=40;            // metres of air that a moving thing may get too much of
     /// Metres of the land around the eye over the radius, a mean of some tens of kilometres: clouds lie over it, not over the level of the sea.
     static constexpr double kOver=800;                  // metres of the lower side over the land
     std::function<double(const Frame&)> land;
@@ -190,7 +191,9 @@ public:
             const bool known=stood && stood->valid(); dev.setTexture(2,known ? stood->picture() : shafts_[3]);
             const auto lay=[&](int i, float from, float to) { w.eye.more={from,to,p->slab[1],0}; dev.setTexture(0,shafts_[std::size_t(3+i)]); dev.setUniforms(0,&w,sizeof(w)); dev.draw(3); };
             lay(2,p->slab[2],140e3f); lay(1,p->slab[1],p->slab[2]);
-            if (known || p->slab[1]>12000) lay(0,0,p->slab[1]); else { const float near=p->slab[1]/1500, parts[]={0,50*near,200*near,600*near,p->slab[1]}; for (int k=3;k>=0;--k) lay(0,parts[k],parts[k+1]); }
+            // What moves was elsewhere in the last picture: the leg of an animal that comes before the sky would get the shafts of a kilometre of air and turn red. Beside the ground
+            // the nearest slab therefore goes in two parts, and the farther one is hidden by whatever stands before it now.
+            if (known && f.altitude<200) { lay(0,kBesideShafts,p->slab[1]); lay(0,0,kBesideShafts); } else if (known || p->slab[1]>12000) lay(0,0,p->slab[1]); else { const float near=p->slab[1]/1500, parts[]={0,50*near,200*near,600*near,p->slab[1]}; for (int k=3;k>=0;--k) lay(0,parts[k],parts[k+1]); }
         }
     }
 
@@ -448,7 +451,7 @@ void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0
             if (openTargets(dev,{p.spare},false,true)) {
                 Block b=p.block; b.gale.z=0; b.blow={float(p.nextTwo[0]),float(p.nextTwo[1]),float(p.nextTwo[2]),float(p.nextTwo[3])};
                 dev.setScissor({0,p.row,W,h}); paint(dev,p,b,whole); dev.setScissor({0,0,0,0}); dev.endPass();
-                if ((p.row+=h)>=H) { std::swap(p.world,p.spare); p.worldAge=p.nextAge; p.row=-1; }
+                if ((p.row+=h)>=H) { std::swap(p.world,p.spare); p.worldAge=p.nextAge; p.row=-1; if (CloudAir::lean) drop(dev,p.spare); }
             }
         }
         if (f.altitude>R*1.2) { p.middle=false; p.part=-1; return; }
@@ -699,7 +702,7 @@ void main(){ vec2 z=vec2(textureSize(tex0,0)), q=vUv*z-.5, b=floor(q); q-=b; flo
 #else
   o=vec4(rtsEncodeScene(max(c.rgb,vec3(0.))),c.a);
 #endif
-  gl_FragDepth=x>0.||uMore.x<=0.?0.:lensDepth(uMore.x,along); }
+  gl_FragDepth=uMore.x<=0.?0.:lensDepth(uMore.x,along); }
 )";
     // The same clouds as one sheet in the middle of the layer, for a phone: what the weather says about a place, lit by the star; where they rise
     // towards it they are bright, behind a higher neighbour they lie in its shade.
