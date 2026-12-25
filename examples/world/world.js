@@ -1462,9 +1462,9 @@ async function mount(canvas, o) {
     async folktown(id, { year = 0, index = 0, way = -1, found = null, who = null, homes = null } = {}) {      // way: houses in the manner of another people (Manner of AbodePlan.h), of what lies here; found: a file of houses they came to by themselves (Found.h), as bytes
       const turn = this.towning = {}, nothing = new Uint8Array(0), whole = but => { for (const [b, m] of [...dug]) if (b !== but && m.works.length) tell({ dig: b, works: nothing }); }; if (this.seeker) { this.seeker.leave(); this.seeker = null; } if (id === null) { whole(-1); return void M._world_settle(-1, 0, 0); } const body = names.indexOf(id); if (body < 0) return null; const [, p] = await planetOf(id); if (!p || !p.numbers) return null;
       for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 600 || this.towning !== turn) return null; await new Promise(ok => setTimeout(ok, 100)); }
-      const settle = async found => {
+      const settle = async found => {      // counted among the jobs of its worker, or a quiet page would let it go in the middle
         const w = pool.filter(w => !w.dead).at(-1); if (!w) return null; for (let k = 0; sought.has('township'); k++) { if (k > 600) return null; await new Promise(ok => setTimeout(ok, 100)); }      // always the same one: it keeps the history
-        const { bytes, works } = await new Promise(ok => { sought.set('township', ok); w.postMessage({ township: body, numbers: JSON.stringify(p.numbers), moons: (p.moons || []).length, index, year, way, found }); }); if (this.towning !== turn) return null;
+        const { bytes, works } = await new Promise(ok => { w.jobs++; sought.set('township', m => { w.jobs--; ok(m); }); w.postMessage({ township: body, numbers: JSON.stringify(p.numbers), moons: (p.moons || []).length, index, year, way, found }); }); if (this.towning !== turn) return null;
         whole(body); if (works) tell({ dig: body, works });      // the workers have the pits before the scene asks for the ground anew
         if (!bytes || !heap(bytes, a => M._world_settle(body, a, bytes.length))) return null; this.walled ||= walls(); return this.townState();
       };

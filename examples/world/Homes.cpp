@@ -4,6 +4,7 @@
 #include "Cells.h"
 #include "Means.h"
 #include "Own.h"
+#include "Pieces.h"
 #include <emscripten.h>
 #include <memory>
 
@@ -24,7 +25,7 @@ EMSCRIPTEN_KEEPALIVE const char* homes_people(const char* numbers, const char* w
 /// A try of their own at a house of that year, after homes_people(). Each has luck of its own, stirred: seek::Race steps its dozen beginnings evenly, and tries set apart by the same step would share eleven of them and come to one house. trials: 0 as many as it takes. Seconds for the first year of a people, then none. Returns for how many a house is.
 EMSCRIPTEN_KEEPALIVE int homes_begin(const char* who, double year, int attempt, int trials) {
     if (!people || !people->at.present) return 0; const auto& at=people->at; if (!people->all || people->to<year) { people->to=std::max(year,300.); people->all=std::make_unique<means::People>(gw::shelterHome(at),at.seed,at.folk,people->to); }
-    const auto m=people->all->at(year); site=cells::Site{}; site.place=at.place; site.body=at.body; site.time=m.time; site.light=at.work.ground.flux; site.eyes=at.folk.bigEyes*(at.folk.day ? 1 : 3); site.people=std::min(at.folk.band,30); site.have=cells::stuffs(m.hands,site.body.heightM/4.5,site.time.fuelHours,site.soil,site.place.rainMm);
+    const auto m=people->all->at(year); site=cells::Site{}; site.place=at.place; site.body=at.body; site.time=m.time; site.light=at.work.ground.flux; site.eyes=at.folk.bigEyes*(at.folk.day ? 1 : 3); site.people=std::min(at.folk.band,30); site.have=cells::stuffs(m.hands,site.body.heightM/4.5,site.time.fuelHours,site.soil,site.place.rainMm); pieces::lay(site,m.hands,site.body.heightM/4.5);
     over=false; luck=own::seed(own::seed(at.seed,who,own::Of::houses),std::to_string(attempt),own::Of::houses); life=trials>0 ? std::make_unique<cells::Home>(site,cells::ground(site,22),luck,trials,trials/20) : std::make_unique<cells::Home>(site,cells::ground(site,22),luck); return site.people;
 }
 /// So many trials more; 1 when nothing better will come.
