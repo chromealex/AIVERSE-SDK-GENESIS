@@ -33,7 +33,7 @@ struct Meadow {
     static void grow(const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) {
         constexpr int N=32, W=N+3; double high[W*W]; planet::Cover cover[W*W]; s.fill(t,N,high,cover);
         const double R=s.radius(), sea=s.sea(), parched=s.parched(); const bool ferns=s.ferns(); const planet::Wood* wood=s.wood(); const planet::Vec middle=t.at(.5,.5)*(R+high[(N/2+1)*W+N/2+1]);
-        std::vector<Tuft> low, tall; double marshy=0; for (const auto& q:{std::array{.5,.5},std::array{0.,0.},std::array{1.,0.},std::array{0.,1.},std::array{1.,1.}}) marshy=std::max(marshy,s.mire(t.at(q[0],q[1])).share);
+        std::vector<Tuft> low, tall; const planet::Cover* green=cover; for (const auto& c:cover) if (c.lake<=127 && (green->lake>127 || c.grass>green->grass)) green=&c; const float reeds=green->lake>127 ? 60*65536+72*256+34 : green->color[0]*65536+green->color[1]*256+green->color[2]; double marshy=0; for (const auto& q:{std::array{.5,.5},std::array{0.,0.},std::array{1.,0.},std::array{0.,1.},std::array{1.,1.}}) marshy=std::max(marshy,s.mire(t.at(q[0],q[1])).share);
         for (int j=0;j<kSide;++j) for (int i=0;i<kSide;++i) {
             // Numbers of the lattice of the whole face, so neighbours know nothing of tiles.
             const std::int64_t X=std::int64_t(t.x)*kSide+i, Y=std::int64_t(t.y)*kSide+j; const std::uint32_t h=mix(std::uint32_t(X),std::uint32_t(Y),std::uint32_t(t.face)), g=mix(h,77,5);
@@ -45,7 +45,7 @@ struct Meadow {
                 const bool reed=mire.share>.45 && part(mix(h,17,9),0)<near*std::clamp((bed-.62+.16*rich)*7,0.,1.)*.8, cotton=!reed && c.lake<=127 && mire.share>.45 && mire.warm<.5 && part(mix(h,19,9),1)<std::clamp((.30+c.deep)*6,0.,1.)*std::clamp((cloud(X*.05,Y*.05,14)-.50)*4,0.,1.)*.55;
                 if (reed || cotton) {
                     const planet::Vec d=t.at(u,v)*(R+ground)-middle; Tuft o; o.at[0]=float(d.x); o.at[1]=float(d.y); o.at[2]=float(d.z); o.turn=float(part(g,0)*2*planet::kPi+(reed ? kReed : kCotton)); o.rank=float((g>>8&65535)/65535.0);
-                    o.dry=float((reed ? .18+.30*(1-mire.warm) : .25)+.25*part(g,3)); o.color=float((60*65536+72*256+34)); o.size=float(reed ? (1.5+1.1*part(g,1))*(.7+.5*rich) : .8+.5*part(g,1)); tall.push_back(o); continue;
+                    o.dry=float((reed ? .18+.30*(1-mire.warm) : .25)+.25*part(g,3)); o.color=reeds; o.size=float(reed ? (1.5+1.1*part(g,1))*(.7+.5*rich) : .8+.5*part(g,1)); tall.push_back(o); continue;
                 }
             }
             if (c.lake>127) continue;

@@ -3793,7 +3793,7 @@ EMSCRIPTEN_KEEPALIVE double world_scale(double fix) { if (fix>=0) { app->tempo.h
 /// body, lat, lon, distance, tilt, heading, altitude, share of detail, flying, frames, tiles, between, galaxy;
 /// has it a star in the sky, the place under the star, is that the true one, is the craft in shadow; the place under the eye, radius of the body there
 EMSCRIPTEN_KEEPALIVE const double* world_state() {
-    static double s[27]; const auto& p=app->course.spot();
+    static double s[28]; const auto& p=app->course.spot();
     const Vec d=app->beside() || app->foot.on() || app->dive.on() || app->raft.on() ? app->eyeOver : normalize(p.direction);      // the way round a craft is not a place
     s[0]=app->hostOf(app->course.body()); s[1]=planet::latitude(d); s[2]=planet::longitude(d); s[3]=p.distance; s[4]=p.tilt*180/kPi; s[5]=p.heading*180/kPi;
     if (app->foot.on()) { s[3]=app->foot.height(); s[4]=90+app->foot.pitch()*180/kPi; s[5]=app->foot.heading()*180/kPi; }
@@ -3806,6 +3806,7 @@ EMSCRIPTEN_KEEPALIVE const double* world_state() {
     s[22]=app->cloudPace(near); s[23]=app->overSea(); s[24]=app->low_;
     s[25]=app->seaDepth(d);      // depth of the sea at the place the coordinates name, m
     s[26]=app->paved_;           // streets and houses under the eye, 0..1: there the lamps of the town give light
+    s[27]=app->mist ? app->mist->bog() : 0;      // is it a bog, 0..1
     return s;
 }
 }

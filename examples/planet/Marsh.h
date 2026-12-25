@@ -110,6 +110,8 @@ private:
 
     Marsh(std::unique_ptr<Surface> land, const Ground& ground, std::vector<Vec> keep) : land_(std::move(land)), ground_(ground), vistas_(vistasOf(land_.get())), keep_(std::move(keep)), R_(land_->radius()), earth_(ground.planet().earth) {
         seed_=std::uint32_t(std::uint64_t(double(ground.planet().seed))%100003)+7100u; near_=std::max(0,int(std::lround(std::log2(R_*kPi/2/kNode))));
+        // Elsewhere what grows is of the colour that the plants of the planet have.
+        if (!earth_) { const Look& l=ground.planet(); const double herb[3]={l.herb.r,l.herb.g,l.herb.b}, soil[3]={l.soil.r,l.soil.g,l.soil.b}; for (int i=0;i<3;++i) { moss_[0][i]=herb[i]*1.15+.004; moss_[1][i]=herb[i]*.85+soil[i]*.28; moss_[2][i]=herb[i]*.45+soil[i]*(i ? .12 : .32); moss_[3][i]=herb[i]*.95+.003; moss_[4][i]=herb[i]*1.1+soil[i]*.10; } }
         if (earth_) for (const auto& w:kWetlands) wet_.push_back({direction(w.lat,w.lon),&w});
     }
     /// Noise in space, about -1..1.
@@ -191,8 +193,8 @@ private:
         }
         // The kinds of peat moss keep to their own heights over the water: green in the hollows, ochre above, wine red on the hummocks; heather and sedge between.
         const double up=std::max(o.up,0.), hue=up+.10*mott+.07*fine, low=ramp(.16,.03,up), red=ramp(.20,.40,hue)*ramp(-.25,.25,value(p,57,seed_+73u)), ochre=ramp(.05,.17,hue)*(1-red), green=1-std::max(red,ochre);
-        static constexpr double kMoss[3][3]={{.075,.110,.024},{.175,.145,.046},{.135,.052,.030}}, kSwamp[2][3]={{.052,.080,.020},{.105,.110,.034}}; double k[3];
-        for (int i=0;i<3;++i) { const double peat=green*kMoss[0][i]+ochre*kMoss[1][i]+red*kMoss[2][i], lush=mix(kSwamp[0][i],kSwamp[1][i],ramp(.1,.4,hue)); static constexpr double mud[3]={.040,.028,.015}; k[i]=mix(cold*peat+s.warm*lush,mud[i],low*mix(.45,.7,s.warm))*tone; c.color[i]=byte(std::sqrt(mix(lin(c.color[i]),k[i],much))); }
+        double k[3];
+        for (int i=0;i<3;++i) { const double peat=green*moss_[0][i]+ochre*moss_[1][i]+red*moss_[2][i], lush=mix(moss_[3][i],moss_[4][i],ramp(.1,.4,hue)); static constexpr double mud[3]={.040,.028,.015}; k[i]=mix(cold*peat+s.warm*lush,mud[i],low*mix(.45,.7,s.warm))*tone; c.color[i]=byte(std::sqrt(mix(lin(c.color[i]),k[i],much))); }
         const auto to=[&](std::uint8_t& v, double q) { v=byte(mix(v/255.,q,much)); };
         const double pines=.30*ramp(.24,.42,up)*ramp(.0,.3,value(p,210,seed_+74u)), stand=mix(was*.10+pines*std::min(1.,.4+was),std::max(.82*wood,was*.45),s.warm);
         to(c.trees,stand); to(c.grass,mix(.58+.30*mott,.92,s.warm)*(1-.55*low)*(1-.35*wood*s.warm)); to(c.sand,0); to(c.rock,0); to(c.ice,0); c.soil=byte(std::min(mix(c.soil/255.,.1+.5*low,much),1-c.snow/255.));
@@ -201,6 +203,7 @@ private:
     }
 
     std::unique_ptr<Surface> land_; const Ground& ground_; const Vistas* vistas_; std::vector<Vec> keep_; double R_; bool earth_; std::uint32_t seed_=0; int near_=0; mutable const Survey* survey_=nullptr;
+    double moss_[5][3]={{.075,.110,.024},{.175,.145,.046},{.135,.052,.030},{.052,.080,.020},{.105,.110,.034}};       // of peat moss in the hollows, over them and on the hummocks; of the green of a swamp, low and high
     std::vector<std::pair<Vec,const Wetland*>> wet_; mutable std::unordered_map<std::uint64_t,Node> nodes_; mutable Node last_[4]; mutable std::uint64_t lastKey_=~0ull, lastKnown_=~0ull;
 };
 
