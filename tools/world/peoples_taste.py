@@ -11,10 +11,10 @@ ways = {'shell': 'цельная оболочка', 'outlines': 'слитые к
 W, H, top = 440, 340, 74; cell = 2 * H + 62; sheet = Image.new('RGB', (W * cols + 8 * (cols - 1), top + (cell + 10) * ((len(ids) + cols - 1) // cols)), (24, 27, 33)); d = ImageDraw.Draw(sheet); d.text((14, 20), title, font=font(26), fill='white')
 for n, who in enumerate(ids):
     x, y = n % cols * (W + 8), top + n // cols * (cell + 10); t = info[who]; a, b = map(float, t['use'].split('>')); kind = t['crown'].split('/')[0]; k = float(t['k']); painted = t['coat'] != '-1/-1/0'
-    d.text((x + 8, y + 2), names[who] + ': ' + ways.get(t['way'].split('>')[1], 'выращен'), font=font(19), fill=(240, 170, 90))
+    d.text((x + 8, y + 2), names[who], font=font(19), fill=(240, 170, 90))
     said = 'один разум, красота не нужна' if k == 0 else 'тот же дом' + (', окрашен' if painted else '') if a == b and kind == '-' else (f'польза меньше на {100 * (1 - b / a):.0f}%' if b < a * .995 else 'польза та же') + (f', {crowns[kind]}' if kind != '-' else '')
-    said += f"; стоят {t['stands'].replace('/', ' из ')}"
-    d.text((x + 8, y + 28), said, font=font(16, False), fill=(215, 215, 215))
+    said = ways.get(t['way'].split('>')[1], 'выращенный дом') + '; ' + said + f"; стоят {t['stands'].replace('/', ' из ')}"
+    d.text((x + 8, y + 28), said, font=font(13, False), fill=(215, 215, 215))
     for i, part in enumerate('ab'):
         f = f'{pictures}/{who}.{part}.ppm'
         if os.path.exists(f): sheet.paste(Image.open(f), (x, y + 56 + i * (H + 3)))
