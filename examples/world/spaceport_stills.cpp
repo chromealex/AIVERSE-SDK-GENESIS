@@ -2,7 +2,7 @@
 // air of the planet, with one map for the sun's shadow. Not the shaders of the ground of the viewer.
 //   genesis_spaceport_stills examples/site/films/systems.json OUT PEOPLE X Y Z SUN_HEIGHT SUN_AZIMUTH WIDTHxHEIGHT SECONDS...
 // Writes OUT-SECONDS.jpg. The eye: X along the lean of the climb, Y to its left, Z over the ground of the pad, metres; it looks at the rocket. SEE=0 a satellite (WHICH), 1 the station, 2 the ship at SECONDS from its start, 4 one that is put together (BUILT), 3 the ships of YARD where BERTHS puts them, or the one whose height of folk and row of numbers (shipform::pack) the file BUILT holds; FOLLOW=1: X, Y, Z from the rocket.
-// PLANET (film-edmunds), LAT, LON, LOAD (tonnes), LOOK=metres up the rocket, AIM=x,y,z of the pad instead, FOV=radians, GAIN, CRAFT (0..5), MATTER (where NAME_form.rgba and NAME_look.rgba of examples/world/materials lie unpacked), G (weight in that of the Earth), BARS, DRY=1, ROUGH=1 in the environment.
+// PLANET (film-edmunds), LAT, LON, LOAD (tonnes), LOOK=metres up the rocket, AIM=x,y,z of the pad instead, FOV=radians, GAIN, CRAFT (0..6), MATTER (where NAME_form.rgba and NAME_look.rgba of examples/world/materials lie unpacked), G (weight in that of the Earth), BARS, DRY=1, ROUGH=1 in the environment.
 #include "../planet/Imagine.h"
 #include "Spaceport.h"
 #include <EGL/egl.h>
