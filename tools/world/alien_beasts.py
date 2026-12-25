@@ -85,6 +85,64 @@ def cells(shape, rng, n, stretch=1.):
     return d[:, 0].reshape(shape), d[:, 1].reshape(shape), (k[:, 0] % n).reshape(shape)
 
 
+class Skin:
+    """The surface limbs grow out of: grids as Body.grid() takes them, looked up by the nearest of many points."""
+
+    def __init__(self, *grids):
+        self.p, self.n = (np.concatenate(a) for a in zip(*(self.points(P) for P in grids)))
+        self.tree = cKDTree(self.p)
+
+    @staticmethod
+    def points(P, fine=6):
+        r, c = P.shape[:2]
+        at = lambda n: (lambda x: (np.minimum(x.astype(int), n - 2), x - np.minimum(x.astype(int), n - 2)))(np.linspace(0, n - 1, (n - 1) * fine + 1))
+        (i, f), (j, g) = at(r), at(c)
+        f, g = f[:, None, None], g[None, :, None]
+        Q = (P[i][:, j] * (1 - g) + P[i][:, j + 1] * g) * (1 - f) + (P[i + 1][:, j] * (1 - g) + P[i + 1][:, j + 1] * g) * f
+        n = np.cross(np.gradient(Q, axis=0), np.gradient(Q, axis=1)).reshape(-1, 3)
+        some = np.linalg.norm(n, axis=1) > 1e-12
+        return Q.reshape(-1, 3)[some], unit(n[some])
+
+    def near(self, x):
+        """The nearest place of the skin, its normal, and how far outside x is."""
+        k = self.tree.query(x)[1]
+        return self.p[k], self.n[k], ((x - self.p[k]) * self.n[k]).sum(-1)
+
+    def sprout(self, G, wide, rows=9):
+        """A limb (rows x columns x 3) whose root lies in this body, let into it: what is inside is dropped, and round the way out the limb
+        spreads over the skin in a hollow curve `wide` metres long, with its edge just under it. Gives the grid, the row of the old one at
+        every point, and by row how much of it hangs on the limb and not on the body."""
+        r, c = G.shape[:2]
+        x = np.linspace(0, r - 1, (r - 1) * 8 + 1)
+        i = np.minimum(x.astype(int), r - 2)
+        fine = G[i] * (1 - (x - i))[:, None, None] + G[i + 1] * (x - i)[:, None, None]
+        way = np.concatenate([np.zeros((1, c)), np.cumsum(np.linalg.norm(np.diff(fine, axis=0), axis=-1), 0)])
+        away = self.near(fine)[2]
+        cross, clear, ring, end = np.zeros(c), np.zeros(c), np.zeros((c, 3)), np.zeros((c, 3))
+        corner = np.zeros((c, 3))
+        for j in range(c - 1):
+            o = int(np.argmax(away[:, j] > 0))
+            e = min(int(np.searchsorted(way[:, j], way[o, j] + wide)), len(x) - 1)
+            cross[j], clear[j], end[j] = x[o], x[e], fine[e, j]
+            corner[j], n, _ = self.near(fine[o, j])
+            to = corner[j] - fine[o].mean(0)
+            q, n, _ = self.near(corner[j] + unit(to - n * (to @ n)) * wide)
+            ring[j] = q - n * wide * .04
+        for a in (cross, clear, ring, end, corner):
+            a[-1] = a[0]
+        whole = min(int(np.ceil(clear.max())) + 3, r - 2)           # from here on the rows are the old ones
+        t = np.linspace(0, 1, rows)[:, None]
+        root = (1 - t)[..., None] ** 2 * ring + 2 * (t * (1 - t))[..., None] * corner + t[..., None] ** 2 * end
+        n = whole - int(np.floor(clear.min())) + 1
+        row = clear + (whole - clear) * np.linspace(0, 1, n + 1)[1:, None]
+        i = np.minimum(row.astype(int), r - 2)
+        f = (row - i)[..., None]
+        j = np.arange(c)[None]
+        rest = G[i, j] * (1 - f) + G[i + 1, j] * f
+        old = np.repeat(np.arange(whole + 1, r, dtype=float)[:, None], c, 1)
+        return np.concatenate([root, rest, G[whole + 1:]]), np.concatenate([clear * t, row, old]), np.concatenate([smooth(0, 1.15, t[:, 0]), np.ones(len(rest) + len(old))])
+
+
 class Body:
     def __init__(self, seed):
         self.rng, self.parts, self.paints = np.random.default_rng(seed), [], {}
@@ -130,15 +188,16 @@ class Body:
             k, order = np.concatenate([k, np.zeros((r, c, pad))], -1), np.concatenate([order, np.zeros((r, c, pad), int)], -1)
         names = list(self.rig)
         ids = A([names.index(b) for b in bones])
-        U, V = np.meshgrid(np.linspace(*u, r), np.linspace(*v, c), indexing="ij")
+        U, V = np.meshgrid(np.linspace(*u, r), np.linspace(*v, c), indexing="ij") if isinstance(u, tuple) else (u, np.repeat(np.linspace(*v, c)[None], r, 0))
+        self.last = P
         a = (np.arange(r - 1)[:, None] * c + np.arange(c - 1)[None]).ravel()
         f = np.concatenate([np.stack([a, a + c, a + 1], 1), np.stack([a + 1, a + c, a + c + 1], 1)])
         p = P.reshape(-1, 3)
         area = np.linalg.norm(np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]), axis=1)
         self.parts.append(dict(v=p, n=n.reshape(-1, 3), f=f[area > 1e-10], uv=np.stack([U, V], -1).reshape(-1, 2), paint=paint, joints=ids[order].reshape(-1, 4), weights=(k / k.sum(-1, keepdims=True)).reshape(-1, 4)))
 
-    def tube(self, path, radius, paint, bones, weights=None, sides=10, up=(0, 0, 1), u=(0, 1), v=(0, 1), shape=None):
-        """radius: one, per row, or rows x 2 (across, along `up`); shape(u, angle): multiplies it."""
+    def tube(self, path, radius, paint, bones, weights=None, sides=10, up=(0, 0, 1), u=(0, 1), v=(0, 1), shape=None, out=None):
+        """radius: one, per row, or rows x 2 (across, along `up`); shape(u, angle): multiplies it. out: (Skin, bone, width): the tube grows out of that skin."""
         P = np.asarray(path, float)
         t = unit(np.gradient(P, axis=0))
         side = np.cross(t[0], up)
@@ -154,6 +213,12 @@ class Body:
         k = np.ones((len(P), sides + 1)) if shape is None else shape(np.linspace(0, 1, len(P))[:, None], -a[None])
         G = P[:, None] + S[:, None] * (np.cos(a)[None] * r[:, :1] * k)[..., None] + N[:, None] * (np.sin(a)[None] * r[:, 1:] * k)[..., None]
         w = np.ones((len(P), 1)) if weights is None else np.asarray(weights, float)
+        if out is not None:
+            skin, bone, wide = out
+            G, row, own = skin.sprout(G, wide)
+            i = np.minimum(row.astype(int), len(P) - 2)
+            f = (row - i)[..., None]
+            w, bones, u = np.concatenate([(w[i] * (1 - f) + w[i + 1] * f) * own[:, None, None], np.broadcast_to(1 - own[:, None, None], (*row.shape, 1))], -1), [*bones, bone], (u[0] + (u[1] - u[0]) * row / (len(P) - 1))[:, ::-1]
         self.grid(G[:, ::-1], paint, bones, w[:, ::-1] if w.ndim == 3 else w, u, v[::-1])         # round the other way: grid() wants the outside to the right, else the wall behind shows
 
     def turned(self, profile, paint, bones, weights=None, sides=32, at=(0, 0, 0), shape=None, fine=1, u=(0, 1), v=(0, 1), lean=None):
@@ -315,6 +380,7 @@ def drifter(b):
     b.bone("bag", (0, 0, 3.2))
     prof = [(.001, 6.5), (.62, 6.40), (1.25, 6.0), (1.66, 5.3), (1.72, 4.6), (1.45, 3.8), (.98, 3.15), (.62, 2.75), (.50, 2.50), (.66, 2.32), (.74, 2.22), (.55, 2.24), (.30, 2.35), (.001, 2.42)]
     b.turned(prof, "skin", ["bag"], sides=64, fine=4, shape=lambda u, a: 1 - .055 * (1 - np.abs(np.sin(a * 8))) * smooth(0, .15, u) * smooth(.85, .5, u) + .10 * np.sin(a * 8) * smooth(.62, .8, u))
+    bag = Skin(b.last)
     fly, glide = {"bag": sway(0, .05)}, {"bag": sway(0, .07)}
     for i in range(8):
         a = i / 8 * TAU + .2
@@ -322,7 +388,7 @@ def drifter(b):
         path = curve([d * .5 + (0, 0, 2.34), d * .72 + (0, 0, 1.7), d * .62 + (0, 0, 1.0), d * .8 + (0, 0, .45), d * 1.05 + (0, 0, .06)], 22)
         c = b.chain(f"arm{i}_", path, 5, "bag")
         s = np.linspace(0, 1, 22)
-        b.tube(path, .085 * (1 - s) ** .7 + .018 + .03 * np.exp(-((s - .93) / .05) ** 2), "arm", ["bag"] + c, np.concatenate([np.exp(-s[:, None] * 40), chained(22, 5)], 1), sides=8)
+        b.tube(path, .085 * (1 - s) ** .7 + .018 + .03 * np.exp(-((s - .93) / .05) ** 2), "arm", ["bag"] + c, np.concatenate([np.exp(-s[:, None] * 40), chained(22, 5)], 1), sides=8, out=(bag, "bag", .10))
         out = np.cross(d, (0, 0, 1))
         for k, q in enumerate(c):
             fly[q] = times(sway(k, .16, .9 + i * .02, out), sway(k + i, .10, .7, d))
@@ -451,6 +517,7 @@ def tripod(b):
     b.paint("leg", .4, .5, lambda u, v, N: (mix(mix((.36, .29, .36), (.10, .07, .10), smooth(.3, 1, u)), (.62, .33, .27), smooth(.85, 1, np.sin(u * 44)) * .7) * (1 + .15 * N(10))[..., None], np.sin(u * 88) * 1.5 + N(20), .7))
     b.bone("trunk", (0, 0, 1.5))
     b.turned([(.001, 2.16), (.10, 2.14), (.19, 2.02), (.22, 1.86), (.33, 1.74), (.36, 1.62), (.30, 1.48), (.34, 1.36), (.30, 1.2), (.16, 1.08), (.07, 1.02), (.05, .92), (.001, .95)], "skin", ["trunk"], sides=54, fine=4, shape=lambda u, a: 1 + .05 * np.cos(a * 3) * smooth(.3, .7, u))
+    trunk = Skin(b.last)
     legs = []
     for i in range(3):
         a = i / 3 * TAU
@@ -460,7 +527,7 @@ def tripod(b):
         p = np.concatenate([curve([H - d * .05, (H + K) / 2 + (0, 0, .07), K], 12), curve([K + d * .03 - (0, 0, .06), (K + F) / 2 + d * .05, F], 16)])
         x = np.linspace(0, 1, 28)
         w = np.stack([smooth(.46, .40, x), smooth(.40, .46, x) * smooth(.99, .93, x), smooth(.93, .99, x)], 1) + 1e-6
-        b.tube(p, .105 - .075 * x + .045 * np.exp(-((x - .43) / .05) ** 2), "leg", [u, l, f], w, sides=12)
+        b.tube(p, .105 - .075 * x + .045 * np.exp(-((x - .43) / .05) ** 2), "leg", [u, l, f], w, sides=12, out=(trunk, "trunk", .11))
         b.turned([(.001, .16), (.045, .13), (.07, .06), (.14, .015), (.15, 0), (.001, 0)], "leg", [f], sides=12, at=(*F[:2], 0), u=(.8, 1), shape=lambda s, t: 1 + .35 * np.cos(t * 3 + a) * smooth(.3, .8, s))
         legs.append((u, l, f, i / 3))
     b.legs(legs, SPEED["nox.tripod"], 1.5, .70, .22, .02, {"trunk": times(sway(0, .05), sway(1.5, .05, 1, (1, 0, 0)))})
@@ -479,6 +546,7 @@ def rotor(b):
     b.turned([(.001, .86), (.05, .85), (.09, .78), (.07, .70), (.001, .69)], "skin", ["hub"], sides=16, fine=3)
     b.bone("trunk", (0, 0, .7))
     b.turned([(.001, .70), (.05, .68), (.11, .56), (.12, .44), (.07, .30), (.03, .2), (.001, .18)], "skin", ["trunk"], sides=20, fine=3, shape=lambda u, a: 1 + .1 * np.cos(a * 6))
+    trunk = Skin(b.last)
     turns, slow = {}, {}
     for i in range(3):
         a = i / 3 * TAU
@@ -491,7 +559,7 @@ def rotor(b):
         turns[q] = slow[q] = sway(i * 2, .06, 1, o)
         p = curve([d * .06 + (0, 0, .3), d * .10 + (0, 0, .1), d * .05 + (0, 0, -.25), d * .12 + (0, 0, -.55)], 12)
         c = b.chain(f"thread{i}_", p, 3, "trunk")
-        b.tube(p, np.linspace(.018, .005, 12), "skin", c, chained(12, 3), sides=6)
+        b.tube(p, np.linspace(.018, .005, 12), "skin", c, chained(12, 3), sides=6, out=(trunk, "trunk", .035))
         for k, e in enumerate(c):
             turns[e] = slow[e] = sway(k + i, .18, .9, o)
     spin = lambda n: about((0, 0, 1), np.arange(KEYS) / KEYS * TAU * n)
@@ -515,6 +583,7 @@ def disc(b):
     b.paint("eye", .2, .2, lambda u, v, N: (mix((.05, .05, .05), (.55, .8, .6), smooth(.5, .3, u)), 0, .3))
     b.bone("trunk", (0, 0, .2))
     b.turned([(.001, .37), (.14, .365), (.30, .34), (.46, .295), (.60, .23), (.70, .165), (.73, .13), (.70, .115), (.5, .12), (.25, .11), (.001, .11)], "shell", ["trunk"], sides=72, fine=4, shape=lambda u, a: 1 + (.02 * np.abs(np.sin(a * 6)) + .06 * np.cos(a)) * smooth(.3, .6, u))
+    trunk = Skin(b.last)
     legs = []
     for i in range(12):
         a = (i + .5) / 12 * TAU
@@ -528,7 +597,7 @@ def disc(b):
         p = np.concatenate([H + (q - H) * np.linspace(0, 1, 4)[:-1, None], (1 - t) ** 2 * q + 2 * t * (1 - t) * k + t * t * r, r + (e - r) * np.linspace(0, 1, 6)[1:, None]])
         x = np.linspace(0, 1, 15)
         w = np.stack([smooth(.5, .42, x), smooth(.42, .5, x) * smooth(1, .9, x), smooth(.9, 1, x)], 1) + 1e-6
-        b.tube(p, .058 - .037 * x + .014 * np.exp(-((x - .46) / .07) ** 2), "leg", n, w, sides=8)
+        b.tube(p, .058 - .037 * x + .014 * np.exp(-((x - .46) / .07) ** 2), "leg", n, w, sides=8, out=(trunk, "trunk", .035))
         b.pad(F, d, .052, .05, "leg", n[2], sides=12, fine=1)
         legs.append((*n, (i % 2) * .5 + (i // 2 % 3) * .1))
     for y in range(-3, 4):
@@ -587,15 +656,22 @@ def dome(b):
 
 def strider(b):
     """Nine metres of legs: at a third of a g five stilts carry a body as large as a cow. A single trunk feeds it from above."""
-    b.paint("skin", 1, .38, lambda u, v, N: (mix(mix((.88, .90, .84), (.32, .50, .56), smooth(.25, .85, u + .10 * N(4))), (.10, .20, .28), smooth(.25, .7, N(7, 2)) * smooth(.1, .5, u) * .8), N(20) * 1.6 + smooth(.2, .6, N(7)) * 1.2, .55))
-    b.paint("leg", .4, .5, lambda u, v, N: (mix(mix((.80, .84, .78), (.18, .32, .38), smooth(.05, .5, u)), (.92, .74, .42), smooth(.7, .95, np.sin(u * 52)) * smooth(.95, .5, u)) * (1 + .1 * N(9))[..., None], np.sin(u * 104) * 1.2, .6))
-    b.paint("trunk", .4, .5, lambda u, v, N: (mix((.70, .78, .74), (.80, .45, .40), smooth(.4, 1, u)) * (1 - .2 * np.sin(u * 150) ** 8)[..., None], np.sin(u * 150) * 2.5, .6))
+    def skin(u, v, N):
+        c = mix(mix((.88, .90, .84), (.32, .50, .56), smooth(.25, .85, u + .10 * N(4))), (.10, .20, .28), smooth(.25, .7, N(7, 2)) * smooth(.1, .5, u) * .8)
+        lump = N(20) * 1.6 + smooth(.2, .6, N(7)) * 1.2
+        fold = np.abs(np.sin(u * 58 + N(5) * 2.2 + np.cos(v * TAU * 2) * .8)) ** .5                # loose skin lies in folds across the body, deepest on the belly and the throat
+        fold = (1 - fold) * (.45 + .55 * smooth(.35, .0, np.abs(v - .5))) * smooth(.03, .10, u)
+        return mix(c, c * .62, fold * .8), lump - fold * 6, .55 + .2 * fold
+    b.paint("skin", 1, .38, skin)
+    b.paint("leg", .4, .5, lambda u, v, N: (mix(mix((.80, .84, .78), (.18, .32, .38), smooth(.05, .5, u)), (.92, .74, .42), smooth(.7, .95, np.sin(u * 52)) * smooth(.95, .5, u) * smooth(.08, .13, u)) * (1 + .1 * N(9))[..., None], np.sin(u * 104) * 1.2, .6))
+    b.paint("trunk", .4, .5, lambda u, v, N: (mix(mix((.86, .88, .82), (.70, .78, .74), smooth(.02, .2, u)), (.80, .45, .40), smooth(.4, 1, u)) * (1 - .2 * np.sin(u * 150) ** 8 * smooth(.03, .10, u))[..., None], np.sin(u * 150) * 2.5, .6))
     b.paint("eye", .12, .12, lambda u, v, N: (mix((.02, .02, .02), (.9, .7, .2), smooth(.35, .5, u)), 0, .3))
     b.bone("body", (0, 0, 8.6))
     path = curve([(1.45, 0, 8.7), (1.2, 0, 8.78), (.5, 0, 8.95), (-.4, 0, 8.9), (-1.2, 0, 8.75), (-1.9, 0, 8.95), (-2.3, 0, 9.35)], 40)
     s = np.linspace(0, 1, 40)
     r = np.interp(s, [0, .05, .14, .3, .5, .68, .84, .97, 1], [.0, .22, .42, .62, .60, .38, .16, .05, 0])
     b.tube(path, np.stack([r, r * .85], 1), "skin", ["body"], sides=28, shape=lambda u, a: 1 + .03 * np.sin(a * 9))
+    trunk = Skin(b.last)
     for y in (-1, 1):
         for i in range(3):
             b.turned(swell(.065, .065, -.065), "eye", ["body"], sides=10, at=(1.28 - .24 * i, y * (.29 + .10 * i), 8.98 + .03 * i))
@@ -609,13 +685,13 @@ def strider(b):
         p = np.concatenate([curve([H, (H + K) / 2 + d * .15 + (0, 0, .1), K], 14), curve([K + d * .02 - (0, 0, .2), (K + F) / 2 + d * .12, F], 18)])
         x = np.linspace(0, 1, 32)
         w = np.stack([smooth(.47, .41, x), smooth(.41, .47, x) * smooth(1, .96, x), smooth(.96, 1, x)], 1) + 1e-6
-        b.tube(p, .19 * np.exp(-x * 5) + .062 - .025 * x + .055 * np.exp(-((x - .44) / .025) ** 2), "leg", n, w, sides=10)
+        b.tube(p, .19 * np.exp(-x * 5) + .035 * np.exp(-((x - .17) / .08) ** 2) + .062 - .025 * x + .055 * np.exp(-((x - .44) / .025) ** 2), "leg", n, w, sides=12, out=(trunk, "body", .34))
         b.turned([(.001, .2), (.05, .18), (.08, .1), (.30, .03), (.34, 0), (.001, 0)], "leg", [n[2]], sides=18, at=(*F[:2], 0), u=(.8, 1), shape=lambda u, t: 1 + .3 * np.cos(t * 3) * smooth(.3, .8, u))
         legs.append((*n, (i * 2 % 5) / 5))
-    p = curve([(1.38, 0, 8.6), (1.75, 0, 7.6), (1.55, 0, 5.4), (1.75, 0, 2.6), (1.9, 0, .16)], 44)
+    p = curve([(1.0, 0, 8.66), (1.42, 0, 8.45), (1.75, 0, 7.6), (1.55, 0, 5.4), (1.75, 0, 2.6), (1.9, 0, .16)], 44)
     c = b.chain("feeler", p, 9, "body")
     s = np.linspace(0, 1, 44)
-    b.tube(p, .16 * (1 - s) + .045 + .05 * np.exp(-((s - .98) / .025) ** 2), "trunk", ["body"] + c, np.concatenate([np.exp(-s[:, None] * 60), chained(44, 9)], 1), sides=12)
+    b.tube(p, .16 * (1 - s) + .045 + .05 * np.exp(-((s - .98) / .025) ** 2), "trunk", ["body"] + c, np.concatenate([np.exp(-s[:, None] * 60), chained(44, 9)], 1), sides=14, out=(trunk, "body", .30))
     hang = lambda amp: {q: times(sway(i, amp, .6), sway(i, amp, .5, (1, 0, 0))) for i, q in enumerate(c)}
     b.legs(legs, SPEED["lethe.strider"], 3.2, .68, .8, .05, {"body": sway(0, .025), **hang(.05)})
     b.clip("Idle", 8, {"body": sway(0, .008), **hang(.09)})
@@ -782,6 +858,7 @@ def mirror(b):
     b.paint("leg", .3, .45, lambda u, v, N: (mix((.90, .50, .30), (.50, .12, .26), u) * (1 + .15 * N(9))[..., None], np.sin(u * 80) * 2, .5))
     b.bone("body", (0, 0, .95))
     b.turned([(.001, 1.30), (.55, 1.22), (.95, 1.05), (1.02, .92), (.80, .78), (.4, .70), (.001, .68)], "under", ["body"], sides=44, fine=3, shape=lambda u, a: 1 + .16 * np.cos(a) * smooth(.1, .5, u))
+    trunk = Skin(b.last)
     k = 0
     for ring, (n, r, z, tilt) in enumerate([(1, 0, 1.46, 0), (6, .52, 1.38, .18), (12, .98, 1.20, .40), (18, 1.32, .98, .62)]):
         for i in range(n):
@@ -807,7 +884,7 @@ def mirror(b):
         P = np.concatenate([curve([H, (H + K) / 2 + (0, 0, .06), K], 9), curve([K - (0, 0, .07), (K + F) / 2 + d * .04, F + (0, 0, .03)], 11)])
         x = np.linspace(0, 1, 20)
         w = np.stack([smooth(.5, .42, x), smooth(.42, .5, x) * smooth(1, .92, x), smooth(.92, 1, x)], 1) + 1e-6
-        b.tube(P, .13 - .075 * x + .022 * np.exp(-((x - .47) / .06) ** 2), "leg", n, w, sides=12)
+        b.tube(P, .13 - .075 * x + .022 * np.exp(-((x - .47) / .06) ** 2), "leg", n, w, sides=12, out=(trunk, "body", .12))
         b.pad(F, d, .135, .13, "leg", n[2])
         legs.append((*n, (i % 2) * .5))
     lids = {f"plate{r}_{i}": sway(i, .07, TAU / n, (np.sin(i / n * TAU), np.cos(i / n * TAU), 0)) for r, n in ((1, 6), (2, 12)) for i in range(n)}
@@ -1022,12 +1099,14 @@ def scaler(b):
     b.bone("trunk", (0, 0, 1.25))
     oval = lambda u, a: 1 / np.sqrt((np.cos(a) / 1.62) ** 2 + (np.sin(a) / .92) ** 2) * (1 + .05 * np.cos(a * 2) - .04 * np.cos(a))
     b.turned([(.001, 2.18), (.24, 2.15), (.52, 2.02), (.78, 1.78), (.95, 1.46), (1.02, 1.16), (.985, 1.02), (.93, .99)], "slates", ["trunk"], sides=96, fine=9, shape=lambda u, a: oval(u, a) * (1 + .020 * (np.modf(u * 9)[0] - .5) * smooth(.05, .3, u)))
+    shell = b.last
     b.turned([(.945, 1.06), (.90, .92), (.70, .78), (.40, .72), (.001, .70)], "hide", ["trunk"], sides=48, fine=4, shape=oval)
+    trunk = Skin(shell, b.last)
     neck = [b.bone("neck", (1.42, 0, 1.22), "trunk")]
     neck.append(b.bone("head", (1.86, 0, 1.02), "neck"))
     x = np.linspace(0, 1, 18)
     path = curve([(1.25, 0, 1.30), (1.55, 0, 1.22), (1.86, 0, 1.02), (2.12, 0, .80), (2.30, 0, .66)], 18)
-    b.tube(path, np.stack([.40 - .10 * smooth(0, .6, x) + .10 * smooth(.62, .95, x), .36 - .10 * smooth(0, .6, x) - .13 * smooth(.6, 1, x)], 1) * np.sqrt(np.clip(1 - (1 - (1 - x) / .12).clip(0) ** 2, 1e-4, 1))[:, None], "hide", ["trunk", *neck], np.stack([smooth(.35, .1, x), smooth(.1, .35, x) * smooth(.75, .5, x), smooth(.5, .75, x)], 1) + 1e-6, sides=20)
+    b.tube(path, np.stack([.40 - .10 * smooth(0, .6, x) + .10 * smooth(.62, .95, x), .36 - .10 * smooth(0, .6, x) - .13 * smooth(.6, 1, x)], 1) * np.sqrt(np.clip(1 - (1 - (1 - x) / .12).clip(0) ** 2, 1e-4, 1))[:, None], "hide", ["trunk", *neck], np.stack([smooth(.35, .1, x), smooth(.1, .35, x) * smooth(.75, .5, x), smooth(.5, .75, x)], 1) + 1e-6, sides=20, out=(trunk, "trunk", .14))
     t = np.linspace(0, 1, 9)                                                                     # a blade of horn before the mouth, to scrape the rock with
     for k in (1, -1):
         a = np.linspace(-1.15, 1.15, 17)
@@ -1047,7 +1126,7 @@ def scaler(b):
             n = f"femur{i}{y}", f"tibia{i}{y}", f"toe{i}{y}"
             b.bone(n[0], H, "trunk"), b.bone(n[1], K, n[0]), b.bone(n[2], F, n[1])
             p, s = curve([H + (0, 0, .16), (H + K) / 2 + (0, y * .05, .05), K, (K + F) / 2, F + (0, 0, .02)], 25), np.linspace(0, 1, 25)
-            b.tube(p, (.25 - .10 * smooth(0, .75, s) + .03 * np.exp(-((s - .5) / .1) ** 2)) * shut(s), "hide", n, np.stack([smooth(.58, .42, s), smooth(.42, .58, s) * smooth(1, .88, s), smooth(.88, 1, s)], 1) + 1e-6, sides=16)
+            b.tube(p, (.25 - .10 * smooth(0, .75, s) + .03 * np.exp(-((s - .5) / .1) ** 2)) * shut(s), "hide", n, np.stack([smooth(.58, .42, s), smooth(.42, .58, s) * smooth(1, .88, s), smooth(.88, 1, s)], 1) + 1e-6, sides=16, out=(trunk, "trunk", .13))
             b.pad(F, A([.25, y, 0]), .19, .20, "horn", n[2], toes=4, sides=28)
             legs.append((*n, (.5 if (i % 2) ^ (y > 0) else 0) + i * .04))
     nod = lambda a, w=0.: {"neck": sway(w, a, 1), "head": sway(w + .6, a * .8, 1)}
@@ -1086,6 +1165,7 @@ def ashwing(b):
     G = np.stack([X[:, None] + chord[:, None] * (c[None] * .5 - .12), np.repeat(side[:, None] * span / 2, m, 1), .66 + .28 * side[:, None] ** 2 + .035 * d[None] * chord[:, None] + .16 * chord[:, None] * (1 - c[None] ** 2) * .5 - .05 * np.cos(side * 14 * np.pi)[:, None] * smooth(.2, -1, c)[None]], -1)
     b.grid(G, "sail", names, w)
     b.tube(curve([(.95, 0, .60), (.70, 0, .63), (.2, 0, .62), (-.6, 0, .60), (-1.1, 0, .62)], 26), .05 + .17 * np.sin(np.linspace(.12, np.pi * .97, 26)) ** .8, "body", ["trunk"], sides=16)
+    trunk = Skin(b.last)
     tail = b.chain("tail", A([(-1.0 - .28 * i, 0, .62) for i in range(14)], float), 8, "trunk")
     s = np.linspace(0, 1, 28)
     b.tube(np.stack([-1.0 - 3.64 * s, 0 * s, .62 + 0 * s], 1), np.stack([.055 - .042 * s, .055 - .042 * s + .16 * np.exp(-((s - .93) / .05) ** 2)], 1), "body", tail, chained(28, 8), sides=9)
@@ -1093,7 +1173,7 @@ def ashwing(b):
     for i, q in enumerate(comb):
         for y in (-1, 1):
             t = np.linspace(0, 1, 9)
-            b.tube(np.stack([.45 - .16 * i - .20 * t ** 2, y * (.06 + .22 * t ** .7), .50 - (.62 - .05 * i) * t], 1), .020 * (1 - .8 * t), "body", [q], sides=6)
+            b.tube(np.stack([.45 - .16 * i - .20 * t ** 2, y * (.06 + .22 * t ** .7), .50 - (.62 - .05 * i) * t], 1), .020 * (1 - .8 * t), "body", [q], sides=6, out=(trunk, "trunk", .03))
     for y in (-1, 1):
         for i in range(2):
             b.turned(swell(.035, .035, -.035), "eye", ["trunk"], sides=9, at=(.84 - i * .11, y * (.10 + i * .035), .67))
