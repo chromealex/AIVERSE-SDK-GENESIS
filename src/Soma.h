@@ -107,7 +107,7 @@ struct Limb { int chain=0; bool bears=false; double length=0, reach=0, grip=0; i
 struct Kind {
     int number=0, parent=-1; double bornMy=0, goneMy=-1; bool alive=true;       // goneMy: -1 while it lives
     Realm realm=Realm::open; double mass=0, perKm2=0, meat=0; Life life; std::vector<Limb> limbs; int eyes=0; double pupil=0; double headKg=0;       // pupil: diameter of the largest eye, m; headKg: what the body can carry as brain and pay for
-    int mirror=1, fold=1; std::string genome;      // the genome as text: embryo::grow() makes the body out of it
+    int mirror=1, fold=1; double hard=0, shell=0; bool chitin=false; double seenY=0; std::string genome;      // the genome as text: embryo::grow() makes the body out of it; hard: share of the weight, 0: held by its own pressure; shell: 0 bones inside .. 1 outside; seenY: height of its eyes, m
 };
 struct Tree { std::uint64_t seed=0; double ageMy=0; std::vector<Kind> kinds; };
 
