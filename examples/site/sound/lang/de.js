@@ -103,5 +103,13 @@ GENESIS_LANG({
 "Смерч рядом":"Ein Tornado in der Nähe",
 "Звезды у этой планеты нет, поэтому звучать нечему.":"Dieser Planet hat keinen Stern, also gibt es nichts, was klingen könnte.",
 "Между звёздами пустота, звуку не в чем идти.":"Zwischen den Sternen ist Leere, der Schall hat kein Medium.",
-"Газ здесь реже, чем в лучшем вакууме на Земле. Человек ничего бы не услышал.":"Das Gas ist hier dünner als das beste Vakuum auf der Erde. Ein Mensch würde nichts hören."
+"Газ здесь реже, чем в лучшем вакууме на Земле. Человек ничего бы не услышал.":"Das Gas ist hier dünner als das beste Vakuum auf der Erde. Ein Mensch würde nichts hören.",
+"Нить поёт на ветру":"Der Faden singt im Wind",
+"Ветер срывается с нити то с одной, то с другой стороны, и она гудит. Высота рассчитана по её толщине и ветру. Кабина поднимается почти бесшумно.":"Der Wind löst sich mal auf der einen, mal auf der anderen Seite vom Faden, und er summt. Die Tonhöhe ist aus seiner Dicke und dem Wind berechnet. Die Kabine steigt fast lautlos.",
+"Гудит железная река":"Der Eisenfluss summt",
+"Железо пробегает мимо катушек около 125 раз в секунду, это и слышно. Когда корабль уходит, шумит воздух, который он раздвигает.":"Das Eisen läuft etwa 125-mal pro Sekunde an Spulen vorbei, das ist zu hören. Startet ein Schiff, rauscht die Luft, die es verdrängt.",
+"Пузырь уходит вверх":"Die Blase steigt auf",
+"Слышен только воздух вокруг пузыря. Пар вырывается на высоте в десятки километров, и до земли его звук не доходит.":"Zu hören ist nur die Luft um die Blase. Der Dampf entweicht in Dutzenden Kilometern Höhe, sein Klang erreicht den Boden nicht.",
+"Старт ракеты":"Raketenstart",
+"Рёв струи приходит позже огня: звуку нужно время. С высотой он слабеет вместе с воздухом.":"Das Brüllen des Strahls kommt später als das Feuer: Schall braucht Zeit. Mit der Höhe wird es mit der Luft schwächer."
 });

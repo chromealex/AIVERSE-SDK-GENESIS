@@ -120,6 +120,12 @@ function makeThunder({km,speed}){
   for(let i=0;i<n;i++){p+=k*(x[i]-p);q+=k*(p-q);h+=deep*(q-h);x[i]=(q-h)*Math.min(1,(n-i)/(RATE*tail));top=Math.max(top,Math.abs(x[i]));}
   for(let i=0;i<n;i++)x[i]=.85*Math.tanh(4*x[i]/(top||1));return x;
 }
+// A steady tone with its overtones: a cord in the wind, or iron that runs past one coil after another. It swells and sinks slowly.
+function makeHum({hz,rough=.2},sec=24){
+  const rnd=dice(37),n=(sec+3)*RATE,x=new Float32Array(n),s=sway(rnd,2.4),k=pole(hz*3);let p=0;const tones=[[1,1],[1.004,.6],[2,.42],[3,.24],[4.01,.12]].map(([m,a])=>[TAU*hz*m/RATE,a,TAU*rnd()]);
+  for(let i=0;i<n;i++){p+=k*(rnd()*2-1-p);let y=rough*p*4;for(const [w,a,f] of tones)y+=a*Math.sin(w*i+f);x[i]=y*(1+.3*s());}
+  return level(loop(x,3*RATE));
+}
 function makeDeep(_,sec=24){                                                // under water: the surface far above, five decibels an octave
   const rnd=dice(13),n=(sec+3)*RATE,x=new Float32Array(n),s=sway(rnd,3.5),k=pole(260);let p=0,q=0;
   for(let i=0;i<n;i++){const w=rnd()*2-1;p+=k*(w-p);q+=k*(p-q);x[i]=(q+.12*p)*(1+.45*s());}
@@ -221,7 +227,7 @@ function heard(b,a){const tall=clamp(b.tall||1.7,.3,4),throat=.1*tall,talks=b.so
   return {hz,rings:talks?[1,2.6,4.6].map((k,i)=>k*(1+(i?1:-1)*.22*(b.pitch-.5))*a.speed/4/throat):[],gain:b.force*{hammer:1.1,tool:.6,spade:.45,knock:.9,word:.4,hum:.5}[b.sort]*dB(10*Math.log10(Math.max(a.rho*a.speed,1e-6)/416.5))/(1+b.distance/3),low:clamp(1000*Math.pow(6/(.005*Math.max(b.distance,1)*101325/Math.max(a.P,1)),1/1.6),150,20000),late:b.distance/a.speed};}
 // Loops of what goes on, for play(): n is noises() of the scene.
 const homely=n=>[['hearth',n.fire,.9],['roll',n.wheels,.8],['drive',n.engines,.6]].map(([make,k,g])=>({make,with:{},gain:g*(1-Math.exp(-Math.max(k||0,0)*1.4))})).filter(l=>l.gain>.012);
-const MAKE={blow:makeBlow,hearth:makeHearth,roll:makeRoll,drive:makeDrive,cry:makeCry,tick:makeTick,wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,pulsar:makePulsar,hole:makeHole,rain:makeRain,bog:makeBog,thunder:makeThunder,giant:makeGiant};
+const MAKE={blow:makeBlow,hearth:makeHearth,roll:makeRoll,drive:makeDrive,cry:makeCry,tick:makeTick,wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,pulsar:makePulsar,hole:makeHole,rain:makeRain,bog:makeBog,thunder:makeThunder,giant:makeGiant,hum:makeHum};
 
 // ---- the files: sound/*.mp3, cut by tools/site/sounds.py ------------------------------------------------------------
 const NASA='NASA/JPL-Caltech/LANL/CNES/CNRS/ISAE-Supaéro',IOWA='NASA, The University of Iowa, CC BY 4.0';
@@ -261,6 +267,8 @@ function spin(id,q,whose,slower){
   return {key:'pulsar:'+id,kind:'model',title:T(q.dim?'Вращение нейтронной звезды':'Удары пульсара'),text:[T('В пустоте звука нет. Это вращение звезды, переведённое в звук:')+' '+T(q.dim?'он нарастает, когда к нам поворачивается её горячая сторона.':'удар на каждом обороте, когда её луч проходит мимо нас.'),whose,pace,(slower||7/t)>1.05?T('На экране вращение замедлено, звук не замедлен.'):'',T('Период измерен, сила и форма ударов рассчитаны примерно.')].filter(Boolean).join(' '),
     layers:[{make:'pulsar',with:v,gain:AFAR}]};
 }
+const START={thread:['Нить поёт на ветру','Ветер срывается с нити то с одной, то с другой стороны, и она гудит. Высота рассчитана по её толщине и ветру. Кабина поднимается почти бесшумно.'],river:['Гудит железная река','Железо пробегает мимо катушек около 125 раз в секунду, это и слышно. Когда корабль уходит, шумит воздух, который он раздвигает.'],
+  beam:['Пузырь уходит вверх','Слышен только воздух вокруг пузыря. Пар вырывается на высоте в десятки километров, и до земли его звук не доходит.'],rocket:['Старт ракеты','Рёв струи приходит позже огня: звуку нужно время. С высотой он слабеет вместе с воздухом.']};
 function pick(w,s,choice){
   if(!w||!s)return null;const none=(title,text)=>({key:'none',kind:'none',title,text,layers:[]}),file=(id,o)=>({key:id,kind:'data',...o,layers:[{file:id,gain:1}],...FILES[id]});
   if(w.kind==='hole'){
@@ -293,6 +301,11 @@ function pick(w,s,choice){
     const known=WIND[w.id]===u?T('Скорость ветра у поверхности измеряли посадочные аппараты.'):w.set==='far'?T('Скорость ветра никто не измерял, взято {u} м/с.',{u:T.num(u)}):T('Взят ветер {u} м/с.',{u:T.num(u)});
     const rain=pours?[{make:'rain',with:{heavy:Math.pow(4,clamp(Math.round(Math.log(Math.max(sky.mmH,.3))/Math.log(4)),0,3)),low:methane?2.2:1},gain:dB(clamp(-13+7*Math.log10(Math.max(sky.mmH,.3)),-16,1)-clamp(h/90,0,22))*(1-sky.snow)}]:[];
     if(sky&&sky.tornado)rain.push({make:'wind',with:{cut:150,u:90},gain:dB(clamp(4-14*Math.log10(1+sky.tornado.km*1.5),-26,4))});      // the roar of a tornado: low and everywhere
+    const go=s.start,late=go?go.seconds-go.away/a.speed:0;              // a launch place near by (docs/spaceflight.md): what is heard now left it when the sound set out
+    if(go&&START[go.way]&&go.away<3e4){
+      const off=-clamp(20*Math.log10(Math.max(go.away,150)/150),0,46),up=late>0&&late<900,thin=20*Math.log10(Math.exp(-Math.max(0,go.high||0)/a.scale))*.5,[title,text]=START[go.way];
+      const own=go.way==='thread'?[{make:'hum',with:{hz:68,rough:.5},gain:dB(-6+off+fall)}]:go.way==='river'?[{make:'hum',with:{hz:125,rough:.15},gain:dB(-4+off+fall)},...(up&&late<60?[{make:'wind',with:{cut:1400,u:60},gain:dB(off+thin)}]:[])]:go.way==='beam'?(up&&late<240?[{make:'wind',with:{cut:350,u:11},gain:dB(-2+off+thin)}]:[]):up?[{make:'wind',with:{cut:300,u:90},gain:dB(10+off*.7+thin)}]:[];
+      if(own.length)return {key:'start:'+go.way,kind:'model',title:T(title),text:T(text),layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-6)},...own,...rain]};}
     if(s.wave&&s.wave.spin!=null){                      // Miller's planet: the clock over the sea, louder as the great wave comes, and the roar of the wave itself
       const m=s.wave.metres,k=clamp(1-Math.log(Math.max(Math.abs(m)*(m<0?2.5:1),1200)/1200)/Math.log(25),0,1),period=86400/slowed(s.wave.spin),up=dB(-clamp(h/400,0,18));
       return {key:'tick',kind:'model',title:T('Часы над водой'),text:T('Каждый удар это сутки на Земле, между ударами {t} с. Счёт тот же, что у часов на странице. Когда подходит волна, тиканье и гул громче. Мысль о таких часах из фильма, звук наш.',{t:T.num(period,1)}),
@@ -323,7 +336,7 @@ const near=v=>{const q=x=>+Math.pow(2,Math.round(Math.log2(x)*2)/2).toPrecision(
 // What pick() has to know, from either viewer: the common scene (site/scene.js) or the older one, whose spacecraft are guests of a planet.
 // Beside a spacecraft the scene gives the distance to it for the altitude: the height over the ground comes from the viewer under it.
 function place(v){
-  const s={...v.state()},parts=[v,v.live,v.stage].filter(Boolean),ground=parts.find(x=>x.bedAt!=null),raw=v.engine&&v.view&&v.view.state?v.view.state():null;if(raw){s.fall=v.view.falling||null;s.wave=v.view.wave||null;if(s.wave&&s.wave.under>.3&&!s.dive)s.dive={depthM:s.wave.under};s.slower=v.view.slower||0;}if(s.weather===undefined)s.weather=(raw?v.view.weather:v.weather)||null;
+  const s={...v.state()},parts=[v,v.live,v.stage].filter(Boolean),ground=parts.find(x=>x.bedAt!=null),raw=v.engine&&v.view&&v.view.state?v.view.state():null;if(raw){s.fall=v.view.falling||null;s.wave=v.view.wave||null;if(s.wave&&s.wave.under>.3&&!s.dive)s.dive={depthM:s.wave.under};s.slower=v.view.slower||0;const go=v.view.rocket;s.start=go&&go.away!=null&&go.body===raw.body?go:null;}if(s.weather===undefined)s.weather=(raw?v.view.weather:v.weather)||null;
   if(s.sea===undefined)s.sea=!!ground&&ground.bedAt<0;
   if(raw){const id=s.craft;s.craft=undefined;if(id){s.altitude=raw.altitude;if(!/^flight-/.test(id))s.craft=raw.distance;}return s;}
   const at=parts.find(x=>x.guest&&x.guest.held),g=at&&at.guest,c=g&&g.held;s.craft=c&&(c.group==='orbit'||c.live)&&at.cam?at.cam.dist*(g.unit||1):undefined;return s;

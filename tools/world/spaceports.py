@@ -1,0 +1,55 @@
+"""Where the peoples of the invented planets start for space, with what, and how large their ships grow: `spaceport` of a planet in systems.json.
+
+    python3 tools/world/spaceports.py path/to/world_spaceport_told [--check]
+
+Run it after tools/world/alien.py, and when the numbers of a planet, src/Nation.h, src/Craftwork.h, src/Ascent.h or src/Vessel.h change; --check says if that was forgotten.
+What a hand may set stays as it is: people, satellites, station, everyDays, first, turn, fire.
+"""
+import json
+import re
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+from nations import ALIEN, near, seen
+
+CRAFTS = ("cast", "grown", "spun", "frozen", "carved", "reef")
+HAND = {"turn": 90, "satellites": 24, "station": True, "moons": 1, "planets": 0, "everyDays": 5, "first": 2461391.1}
+
+
+def main(exe, check):
+    path = ALIEN / "systems.json"
+    text = path.read_text(encoding="utf-8")
+    planets = [b for s in json.loads(text)["systems"] for p in s["planets"] for b in [p, *p.get("moons", [])] if b.get("numbers", {}).get("stage") == "animals"]
+
+    def ask(p):
+        r = subprocess.run([exe, str(len(p.get("moons", [])))], input=json.dumps(seen(p["numbers"]), ensure_ascii=False).encode(), capture_output=True, check=True)
+        return json.loads(r.stdout) if r.stdout.strip() else None
+    with ThreadPoolExecutor(3) as pool:
+        told = list(pool.map(ask, planets))
+    wrong = 0
+    for i, (p, t) in enumerate(zip(planets, told)):
+        was = p.get("spaceport")
+        if not t or not was and not t["way"]:
+            continue
+        way = t.pop("way")
+        t["craft"] = CRAFTS[t["craft"]]
+        t["planets"] = int(t["years"][3] <= 0)  # by now one of theirs goes to other planets
+        new = {**HAND, "people": i + 1, **(was or {}), **t}
+        print(p["id"], ("rocket", "thread", "river", "beam")[way], new["lat"], new["lon"], new["tonnes"])
+        if was and not near(new, was):
+            continue
+        wrong += 1
+        said = '"spaceport":' + json.dumps(new, separators=(",", ":"))
+        at = text.index(f'"id":"{p["id"]}",') + len(f'"id":"{p["id"]}",')
+        text = text[:at] + re.sub(r'^"spaceport":\{(?:[^{}]|\{[^{}]*\})*\},', "", text[at:], count=1)
+        text = text[:at] + said + "," + text[at:]
+    json.loads(text)
+    if check:
+        return wrong
+    path.write_text(text, encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1], "--check" in sys.argv))

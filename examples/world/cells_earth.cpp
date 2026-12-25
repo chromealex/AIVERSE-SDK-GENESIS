@@ -31,7 +31,7 @@ const Spot* find(const char* id) { for (const auto& s:kSpots) if (!std::strcmp(s
 Site site(const Spot& k) {
     Site s; auto& p=s.place; p.warmC=k.warm; p.groundC=k.under; p.seasonC=k.season; p.dayC=k.day; p.windMps=k.wind; p.stormMps=k.storm; p.rainMm=k.rain; p.clear=k.clear; p.airPa=k.hPa*100; p.airDense=p.airPa/287/(273.15+k.warm); p.sunK=8*k.clear*1.6; p.soilM=k.soil; p.rock=k.rock; p.quake=k.quake; p.beasts=k.beasts; p.column=p.airPa/p.gravity/10; p.trees=k.trees ? .6 : 0; p.grow=k.trees ? 1 : k.plants ? .4 : 0;
     auto& t=s.time; t.hand=1; t.patience=23; t.stay=k.stay; t.spare=.3; t.indoor=.2; t.people=k.stay>2 ? 120 : 30; t.foodHours=.9*shelter::kHours/(s.body.watts*shelter::kYear/1e6); t.fuelHours=k.fuel; t.haulKm=k.stay<1 ? .4 : .8;
-    s.people=8; cells::Hands h; h.fire=true; h.trees=k.trees; h.plants=k.plants; h.ice=k.ice; h.stone=k.rock>.02; h.wool=k.wool; s.soil=k.ground; s.have=cells::stuffs(h,s.body.heightM/4.5,t.fuelHours,k.ground);
+    s.people=8; cells::Hands h; h.fire=true; h.trees=k.trees; h.plants=k.plants; h.ice=k.ice; h.stone=k.rock>.02; h.wool=k.wool; s.soil=k.ground; s.have=cells::stuffs(h,s.body.heightM/4.5,t.fuelHours,k.ground,k.rain);
     return s;
 }
 
