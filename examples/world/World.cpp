@@ -1594,7 +1594,10 @@ public:
         double known=0; if ((!undersea || !ground.height(later.body,later.to,space.bodies[std::size_t(later.body)].radius,known)) && later.waited<40) return;
         // The first bed is a guess from wide pieces: over the Great Blue Hole 3 m of water instead of 124. The depth that was named is the better word until the true one is here.
         const double R=space.bodies[std::size_t(later.body)].radius, deep=std::max(later.depth,.35); const bool sure=ground.settled(later.body,later.to,R,-deep);
-        later.on=false; const double bed=brinkAt(later.body,later.to); if (!undersea || dive.on() || !extra[std::size_t(later.body)].sea || (sure && bed>shallow(later.body))) return;
+        // A river is known by the finest tiles only: until they are here its bank and its bed are one land.
+        if (Ground::Pool p; pool(later.body,later.to,p) && p.deep()>0) wade(later.body,later.to,p.level);      // its level first: the depth that was named counts from there
+        const double bed=brinkAt(later.body,later.to); if (sure && bed>shallow(later.body) && later.waited<15 && !dive.on()) return;
+        later.on=false; if (!undersea || dive.on() || !extra[std::size_t(later.body)].sea || (sure && bed>shallow(later.body))) return;
         after_={}; dive.start(later.body,later.to,sure ? -clampd(deep,std::min(.35,-bed*.4),std::max(-bed-.4,-bed*.6)) : -deep,later.heading,later.look,true,sure ? bed : std::min(bed,-deep-1.5)); dive.lead(-deep); if (!sure) dive.await(); dirty=true;
     }
 
@@ -2090,7 +2093,8 @@ public:
     }
     /// Over the shoals of a sea to the knee the waves keep the silt of the bed afloat (planet/Shoals.h): grey-green, one sees some ten metres. Assumed, as the bed is; nothing grows there, so no threads and leaves.
     /// Of a river among gravel: clear enough to see over it to the other side of a pool, green with what the mountains grind.
-    static WaterAt brown() { return {6.5,{.020f,.046f,.040f},.25,0,.05}; }
+    /// A deep lake has let that sink: blue, and one sees four times as far. deep: metres of water there.
+    static WaterAt brown(double deep) { const double k=planet_smooth((deep-4)/12); return {6.5+19.5*k,{float(.020-.008*k),float(.046-.012*k),float(.040+.012*k)},.25-.17*k,0,.05*(1-k)}; }
     static WaterAt stirred() { return {11,{.034f,.052f,.050f},.35,0,0}; }
     planet::WaterRound<WaterAt> water_; int waterOf_=-1; Vec waterBy_{};
     Frame inFrame(double dt, int w, int h) const { Frame f; f.camera=camera; f.width=w; f.height=h; f.seconds=seconds; f.dt=float(dt); return f; }
@@ -2713,7 +2717,7 @@ public:
             Frame& f=v.frame; f.body=int(i); f.eye=ax.in(to[i]);
             f.turn[0]=ax.in(scene.x); f.turn[1]=ax.in(scene.y); f.turn[2]=ax.in(scene.z);
             f.unit=unit; f.radius=b.radius; f.altitude=int(i)==near ? (b.look==Body::Giant ? over : altitude) : d-b.radius; f.pixels=px; f.camera=camera; f.width=w; f.height=h; f.seconds=seconds; f.julianDay=jd; f.dt=float(dt);
-            if (int(i)==near && b.look!=Body::Giant && altitude<3000) { f.water=int(i)==ground.wading ? brown() : waterHere(int(i),normalize(f.eye),dt); if (extra[i].knee>0 && f.water.sight<=0) f.water=stirred(); if (undersea && int(i)==seaOf) undersea->murk(f.water.sight>0 ? Murk{f.water.sight,f.water.silt,f.water.algae,f.water.peat} : Murk{}); }
+            if (int(i)==near && b.look!=Body::Giant && altitude<3000) { f.water=int(i)==ground.wading && extra[i].id!="earth" ? brown(dive.on() ? -dive.bed() : 0) : waterHere(int(i),normalize(f.eye),dt); if (extra[i].knee>0 && f.water.sight<=0) f.water=stirred(); if (int(i)==ground.wading && f.water.sight<=0) f.water=brown(dive.on() ? -dive.bed() : 0); if (undersea && int(i)==seaOf) undersea->murk(f.water.sight>0 ? Murk{f.water.sight,f.water.silt,f.water.algae,f.water.peat} : Murk{}); }
             const int lamp=sunOf(int(i)); const auto& shine=space.bodies[std::size_t(lamp)].light;
             const Vec light=space.from(int(i),lamp,jd); const double far=std::max(length(light),1.0);
             f.sun=int(i)==lamp ? float3{0,1,0} : toScene(starward(int(i),lamp)); f.torch=torch;

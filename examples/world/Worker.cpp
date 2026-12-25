@@ -341,9 +341,14 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     std::fill(cover,cover+W*W,planet::Cover{});      // a surface sets only what it knows of: what the planet before had left stood on this one, as the colour of its stones
     if (folded) { s.lay(t,N,points,ups,cover); for (int k=0;k<W*W;++k) heights[k]=planet::length(points[k])-R; } else s.fill(t,N,heights,cover);
     // A lake is drawn by the ground itself: its mesh lies at the water, its texels say so by ice and grass both full, which no other ground has, and by rock where it seldom freezes (Ground.h): 160, for what is over that is foam.
-    static bool lake[W*W], open[W*W]; const planet::Heights* lakes=std::isfinite(sea) && std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr;
+    static bool lake[W*W], open[W*W]; static float fathoms[W*W]; const planet::Heights* lakes=std::isfinite(sea) && std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr;
     const double far=lakes && lakes->spacing(t.side(R)/N)<=0 ? 400 : 0;      // tiles too wide for the measured heights stand on the map of the globe: there the outline alone counts
-    for (int j=0;j<W;++j) for (int i=0;i<W;++i) { const int k=j*W+i; double level=0; if ((lake[k]=lakes && lakes->lake(t.at(double(i-1)/N,double(j-1)/N),heights[k]-far,level,&open[k]))) heights[k]=level; }
+    for (int j=0;j<W;++j) for (int i=0;i<W;++i) { const int k=j*W+i; double level=0; if ((lake[k]=lakes && lakes->lake(t.at(double(i-1)/N,double(j-1)/N),heights[k]-far,level,&open[k]))) { fathoms[k]=float(level-heights[k]); heights[k]=level; } else fathoms[k]=-1e9f; }
+    // The bed of a lake of the Earth is what the heights have under its level (planet/Heights.h: measured in few, assumed in most). Its banks count from the water beside them.
+    if (lakes) for (int j=0;j<W;++j) for (int i=0;i<W;++i) {
+        const int k=j*W+i; if (far>0) { fathoms[k]=-1e9f; continue; } if (lake[k]) continue;
+        for (int by=1;by<=3 && fathoms[k]<-1e8f;++by) for (int b=-1;b<=1;++b) for (int a=-1;a<=1;++a) if (const int x=i+a*by, y=j+b*by; x>=0 && y>=0 && x<W && y<W && lake[y*W+x]) fathoms[k]=float(std::min(heights[y*W+x]-heights[k],0.));
+    }
     if (!lakes) for (int k=0;k<W*W;++k) if ((lake[k]=cover[k].lake>127)) open[k]=true;      // the waters of an invented planet's places (planet/Vistas.h) lie at their level already
     if (!folded) for (int j=0;j<W;++j) for (int i=0;i<W;++i) { const int k=j*W+i; points[k]=t.at(double(i-1)/N,double(j-1)/N)*(R+heights[k]); ups[k]=planet::normalize(points[k]); }
     auto& o=sheet;
@@ -431,7 +436,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
         return k;
     };
     int n=0;
-    for (int j=0;j<=M;++j) for (int i=0;i<=M;++i) { o.deep[n]=lakes ? -1e9f : cover[at(i*step,j*step)].deep; o.knots[n++]=knot(i,j,0); }
+    for (int j=0;j<=M;++j) for (int i=0;i<=M;++i) { o.deep[n]=lakes ? fathoms[at(i*step,j*step)] : cover[at(i*step,j*step)].deep; o.knots[n++]=knot(i,j,0); }
     // While finer tiles are on their way a tile stands beside one several levels wider, whose facets pass metres over or under its rough ground.
     const double skirt=std::max((high-low)*(folded ? .06 : .25),t.side(R)*(folded ? .012 : .06));
     for (int i=0;i<=M;++i) o.knots[n++]=knot(i,0,skirt);

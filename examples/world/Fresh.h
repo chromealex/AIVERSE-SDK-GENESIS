@@ -40,14 +40,14 @@ vec3 cragWay(ivec3 c) { uint h=freshHash(c); return vec3(uvec3(h,h>>10,h>>20)&10
 inline constexpr const char* kFreshGlsl=R"(
 #if defined(WET)&&!defined(VOID)
 // Of a lake at the foot of hills and of a slow river alike: red goes first, and the silt of the mountains gives back a little green.
-const vec3 kFreshLost=vec3(0.46,0.17,0.23),kFreshOwn=vec3(0.013,0.034,0.031);
+const vec3 kFreshLost=vec3(0.46,0.17,0.23),kFreshOwn=vec3(0.013,0.034,0.031),kFreshDeep=vec3(0.006,0.021,0.034);      // the last where the silt has sunk, in a deep lake
 #if !defined(ICE_LEAN)||defined(NEAR)
 // at: from the lattice of 64 m, axes of the body; way: metres a second there; swift: 0 still .. 1; px: metres of a pixel. xyz: the slope, still with its part along the upright; w: noise for the foam.
 // lost: the square of the slopes too fine to be drawn.
-vec4 freshWaves(vec3 at,vec3 way,float swift,float broken,float px,float t,out float lost) {
+vec4 freshWaves(vec3 at,vec3 way,float swift,float broken,float wind,float px,float t,out float lost) {
     vec4 sum=vec4(0.0); lost=0.0; bool runs=swift>0.03; float k=fract(t*0.5),m=runs?1.0-abs(2.0*k-1.0):1.0,even=1.0/sqrt(m*m+(1.0-m)*(1.0-m));
     // Gusts lie on still water in patches, and between them it is a mirror.
-    float gust=mix(0.45+0.75*smoothstep(-0.55,0.55,yearNoise(at*0.0625+vec3(t,0.0,t)*0.03125,4)+0.5*yearNoise(at*0.25-vec3(0.0,t,t)*0.125,16)),1.0,min(swift*1.6,1.0));
+    float gust=mix(wind*(0.45+0.75*smoothstep(-0.55,0.55,yearNoise(at*0.0625+vec3(t,0.0,t)*0.03125,4)+0.5*yearNoise(at*0.25-vec3(0.0,t,t)*0.125,16))),1.0,min(swift*1.6,1.0));
 #ifdef ICE_LEAN
     const int all=3; float f=1.0;
 #else
@@ -90,20 +90,24 @@ inline constexpr const char* kFreshMain=R"(
         // Once snow stays on the land a still lake lies under ice.
         float px=length(fwidth(v_pos))*g_offset.w,foam=0.0,lost=0.004,held=0.0,over=dot(up,aTo.xyz); vec3 wave=up,body=look.rgb*look.rgb,lit=v_sun*max(over,0.0)*shade+v_sky;
 #ifndef VOID
-        vec3 at=g_place.xyz+v_pos*g_offset.w*g_offset.w*turn; float swift=0.0;
+        vec3 at=g_place.xyz+v_pos*g_offset.w*g_offset.w*turn; float swift=bedSeen>0.002?smoothstep(0.03,0.55,length(runs)):0.0;
+        // Squalls on a lake, from fifty metres to a kilometre: dull streaks where they press on the water and a mirror between them, all that is left of the waves from afar.
+        vec3 far=(g_cliff.xyz+v_pos*g_offset.w*g_offset.w*turn-vec3(8.0*g_place.w,0.0,0.0))*0.001953125; vec4 blow=smoothstep(vec4(256.0,64.0,16.0,4.0),vec4(64.0,16.0,4.0,1.0),vec4(px));
+        float wind=clamp(0.72+0.62*(0.9*yearNoise(far,8)*blow.x+0.8*yearNoise(far*4.0,32)*blow.y+0.55*yearNoise(far*16.0,128)*blow.z),0.30,1.4); lost=mix(0.0075*wind*wind,0.012,swift);
 #if !defined(ICE_LEAN)||defined(NEAR)
         if(px<2.5) {
             // Its lattice comes again after 64 m, and on a wide lake the copies would stand in rows: every one is pushed aside in its own way.
-            vec3 far=(g_cliff.xyz+v_pos*g_offset.w*g_offset.w*turn)*0.015625; vec3 torn=vec3(yearNoise(far,64),yearNoise(far.yzx+17.0,64),0.0); torn.z=torn.x-torn.y; at+=torn*22.0;
-            swift=bedSeen>0.002?smoothstep(0.03,0.55,length(runs)):0.0; vec4 s=freshWaves(at,(a*runs.x+b*runs.y)*1.7*g_offset.w*turn,swift,breaks,px,g_place.w,lost); vec3 slope=turn*s.xyz*g_offset.w; foam=s.w;
+            vec3 far=(g_cliff.xyz+v_pos*g_offset.w*g_offset.w*turn)*0.015625,torn=vec3(yearNoise(far,64),yearNoise(far.yzx+17.0,64),0.0); torn.z=torn.x-torn.y; at+=torn*22.0;
+            vec4 s=freshWaves(at,(a*runs.x+b*runs.y)*1.7*g_offset.w*turn,swift,breaks,wind,px,g_place.w,lost); vec3 slope=turn*s.xyz*g_offset.w; foam=s.w;
             wave=normalize(up-(slope-up*dot(slope,up)));
         }
 #endif
         held=g_season.x>0.5&&g_season.x<1.5?smoothstep(0.45,0.60,v_season.x)*freezes:0.0;
-        float nw=max(dot(wave,v),0.02),steep=sqrt(lost),fw=0.02+0.98*pow(1.0-nw,5.0*exp(-2.69*steep))/(1.0+22.7*steep*sqrt(steep)),deep=1e3,skin=1.0;
+        float nw=max(dot(wave,v),0.02),steep=sqrt(lost),fw=0.02+0.98*pow(1.0-nw,5.0*exp(-2.69*steep))/(1.0+22.7*steep*sqrt(steep)),deep=1e3,skin=1.0; vec3 own=kFreshOwn;
         if(bedSeen>0.002) {
             // Beside the bank a texel of the water and one of the land are mixed: there it is as deep as the edge is far.
             deep=-1.1*log(clamp((bedSeen*255.0-1.0)/254.0,0.0025,1.0))*smoothstep(0.5,0.70,lake); skin=smoothstep(0.0,0.05,deep);
+            own=mix(kFreshOwn,kFreshDeep,smoothstep(3.0,6.0,deep)*(1.0-swift));
             float down=sqrt(1.0-(1.0-nw*nw)*0.565),in_=sqrt(1.0-(1.0-min(over*over,1.0))*0.565); vec3 bed=body,sun=v_sun*max(over,0.0)*shade;
 #ifdef NEAR
             if(deep<5.0) {
@@ -116,7 +120,7 @@ inline constexpr const char* kFreshMain=R"(
             }
 #endif
             vec3 left=exp(-kFreshLost*deep/down),far=exp(-kFreshLost*deep/max(in_,0.7));
-            body=bed*left*(sun*far+v_sky*sqrt(far))+kFreshOwn*(1.0-left*far)*lit;
+            body=bed*left*(sun*far+v_sky*sqrt(far))+own*(1.0-left*far)*lit;
         } else body*=lit;
         // The sky where the wave throws the look, and low over the far bank the land itself.
         vec3 to=reflect(-v,wave); float rise=dot(to,up); to=normalize(to-up*min(rise,0.0)*1.8+up*0.02);
@@ -124,7 +128,7 @@ inline constexpr const char* kFreshMain=R"(
         vec3 sky_=mix(freshSky(to,up),mix(land_*land_,vec3(0.7),min(white,1.0))*lit*0.45,bank);
         float rough_=sqrt(sqrt(2.0*lost+0.0006));
         fw*=mix(0.25,1.0,skin); vec3 w=body*(1.0-fw)+sky_*fw+glint(wave,v,rough_)*shade*skin;
-        vec3 glow=deep<900.0?kFreshOwn:look.rgb*look.rgb;
+        vec3 glow=deep<900.0?own:look.rgb*look.rgb;
 #else
         vec3 w=body*lit*0.98+v_sky*0.05,glow=body; const float rough_=0.3;
 #endif

@@ -288,7 +288,7 @@ void main() {
     // An eye in fresh water has its bed before it (Ground::corners): stones, and no water drawn on them.
     bool bedded=g_beds.y>0.5&&lake>0.004; if(bedded){form.xy=mix(form.xy,vec2(127.0/255.0),min(lake*2.0,1.0));form.zw=vec2(0.0,1.0);kind=mix(kind,vec4(0.0,0.0,0.75,0.0),min(lake*2.0,1.0));lake=0.0;}
     // A river tells more in the same texels: how clearly its bed is seen, where it breaks, the way it runs.
-    float bedSeen=lake>0.004?kind.r:0.0,breaks=lake>0.4?clamp((kind.b-0.64)*2.8,0.0,1.0):0.0; vec2 runs=form.xy*(255.0/254.0)*2.0-1.0; if(lake>0.004)kind.rb/=max(kind.r+kind.b,1.0);
+    float bedSeen=lake>0.004?kind.r:0.0,breaks=lake>0.4?clamp((kind.b-0.64)*2.8,0.0,1.0)*smoothstep(0.75,0.95,lake):0.0; vec2 runs=form.xy*(255.0/254.0)*2.0-1.0; if(lake>0.004)kind.rb/=max(kind.r+kind.b,1.0);
     if(g_misc.y<-0.5&&lake<0.02&&(form.w>0.56&&v_sea<=0.0&&length(v_pos)*g_offset.w>3e3||form.w>0.504&&length(v_pos)*g_offset.w>3e4))discard;
 #endif
 #ifdef NEAR
@@ -595,7 +595,7 @@ void main() {
 })";
     struct Node {
         planet::Tile tile;
-        Vec centre; double reach=0, low=0, high=0, bottom=0, top=0, slope=.02, own=0, beds=0, asked=-1, born=0, seen=0, opened=-1;     // opened: when its children were drawn in its place; bottom, top: how low and high stands what is loaded of the tiles in it.
+        Vec centre; double reach=0, pit=0, sill=0, low=0, high=0, bottom=0, top=0, slope=.02, own=0, beds=0, asked=-1, born=0, seen=0, opened=-1;     // opened: when its children were drawn in its place; bottom, top: how low and high stands what is loaded of the tiles in it.
         Vec across, along;
         gfx::BufferHandle vb, bed; std::vector<float> deep; mutable bool laid=false;     // deep: of fresh water over its bed at the knots, empty where there is none; bed: the same knots down there, made when somebody looks from below; laid: as they are now
         gfx::TextureHandle form, look, kind; int pack=-1, row=0;      // in a pack instead: which, and its place there
@@ -879,7 +879,8 @@ void main() {
     // The sea takes only so much of this colour as the water is thick, while what was measured is all that comes back, and its light is weaker than that of the ground and of the
     // water of towns. 1.5 is measured on the lagoon of Venice, where both lie side by side: with it no edge shows between them.
     if(high<0.0&&g_misc.w<0.5){ float thick=o_marks.g; o_sheet.rgb*=1.0+(min(1.5/max(thick,0.01),2.2)-1.0)*smoothstep(0.0,0.3,thick); }
-    if(g_beds.y>0.5&&lake>0.3) { highp vec3 way=v_pos*g_offset.w; mat3 turn=mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz); o_sheet.rgb=freshBed(g_place.xyz+way*g_offset.w*turn,normalize(v_up*turn),o_sheet.rgb,max(length(dFdx(way)),length(dFdy(way)))); }
+    if(g_beds.y>0.5&&lake>0.3) { highp vec3 way=v_pos*g_offset.w; if(kind.r<0.002)o_sheet.rgb=vec3(0.13,0.115,0.085);      // a lake of the Earth: the colour there is that of its water
+        mat3 turn=mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz); o_sheet.rgb=freshBed(g_place.xyz+way*g_offset.w*turn,normalize(v_up*turn),o_sheet.rgb,max(length(dFdx(way)),length(dFdy(way)))); }
     if(g_misc.w>0.5) {      // the lamp of a diver wants the normal, in the body's axes
         vec3 up=normalize(v_up),a=acrossAt(up),b=cross(up,a);
         vec2 q=(form.xy*(255.0/254.0)*2.0-1.0)*g_across.w;
@@ -1032,6 +1033,7 @@ void main() {
         n.folded=s.folded>0; n.balls.clear(); if (n.folded) shift=0;
         n.reach=s.reach; n.low=n.bottom=s.low+shift; n.high=n.top=s.high+shift; n.slope=s.slope; n.own=s.seen; n.beds=s.beds;
         n.knots.assign(s.knots,s.knots+kKnots); n.moved=n.dirty=n.laid=false; if (!n.folded && std::any_of(std::begin(s.deep),std::end(s.deep),[](float d) { return d>.02f; })) n.deep.assign(std::begin(s.deep),std::end(s.deep)); else n.deep.clear();
+        n.pit=n.sill=0; if (!n.deep.empty()) { const auto [least,most]=std::minmax_element(n.deep.begin(),n.deep.end()); n.pit=std::max(*most,0.f); n.sill=std::max(*least,0.f); }
         if (packs) n.ready=pack(dev,n,s);
         else {
             gfx::BufferDesc b; b.size=sizeof s.knots; b.data=s.knots; n.vb=dev.createBuffer(b);
@@ -1350,7 +1352,7 @@ public:
         out.bed=h-wet; out.level=out.bed+sum; return true;
     }
     /// The body whose fresh water the eye is in or at the skin of, -1: none; its level over the radius. The ground without light has the bed then, and heights from that level; `beneath`: so has the picture.
-    int wading=-1; double tide=0; bool beneath=false; static constexpr double kPit=4;       // no river here is deeper, m
+    int wading=-1; double tide=0; bool beneath=false; 
     /// The knots of a tile for a pass: at the water, or down on its bed.
     gfx::BufferHandle corners(gfx::Device& dev, const Node& n, bool low, Uniforms& u) const {
         if (!low) return n.vb; u.beds[2]=float(tide); u.beds[3]=1; if (n.deep.empty() || packs) return n.vb;
@@ -1412,9 +1414,8 @@ public:
         const auto feet=[&](int face, int level, int x, int y) { const double k=std::ldexp(1.0,level); return !fold && face==footFace && std::floor(footA*k)==x && std::floor(footB*k)==y; };
         // tall: how much higher or lower than it is known the thing may stand.
         double upright[4]; for (int i=0;i<4;++i) upright[i]=std::fabs(planet::dot(f.turn[0],f.eye)*planes[i].x+planet::dot(f.turn[1],f.eye)*planes[i].y+planet::dot(f.turn[2],f.eye)*planes[i].z)/eye;
-        const double pit=wading==f.body ? kPit : 0;      // in a river the mesh a tile is chosen by is the water, over the eye, and what is drawn is the bed
         const auto side=[&](Vec c, double reach, double tall=0) {
-            const Vec d=c-f.eye; reach+=pit;
+            const Vec d=c-f.eye;
             for (int i=0;i<4;++i) { const auto& p=planes[i]; if (planet::dot(f.turn[0],d)*p.x+planet::dot(f.turn[1],d)*p.y+planet::dot(f.turn[2],d)*p.z<-reach-tall*upright[i]) return false; }
             return true;
         };
@@ -1456,8 +1457,11 @@ public:
         // A tile with floes over the deep reaches from their tops to the bed, kilometres of it, and its ball holds the eye all over the
         // sea around: everything was split down to millimetres, and nothing of it was ever out of sight. What the water hides is left out.
         const auto afloat=[&](const Node& n) { return wet && !n.sunk && n.low<-60 && n.high>=-60; };
+        // An eye in a river or a lake sees the bed of a tile, and what stands over it there is only the water (corners()). The bed of a crater lies hundreds of metres under it.
+        const bool bathing=wading==f.body && eye<R+tide+.5;
+        const auto lies=[&](const Node& n) { return bathing && n.pit>0 ? Ball{n.centre-planet::normalize(n.centre)*((n.pit+n.sill)*.5),n.reach+(n.pit-n.sill)*.5} : Ball{n.centre,n.reach}; };
         const auto ball=[&](const Node& n) {
-            if (!afloat(n)) return Ball{n.centre,n.reach};
+            if (!afloat(n)) return lies(n);
             const double half=n.tile.side(R)*.75, thick=(n.high+60)*.5; return Ball{planet::normalize(n.centre)*(R+n.high-thick),std::min(n.reach,std::hypot(half,thick+half*half/(2*R)))};
         };
         const auto aside=[&](const Node& n) { if (feet(n.tile.face,n.tile.level,n.tile.x,n.tile.y)) return false; const auto b=ball(n); return !side(b.centre,b.reach*1.05,loose(n)); };
@@ -1478,7 +1482,7 @@ public:
             if (feet(k.face,k.level,k.x,k.y)) return false;
             const planet::Tile t{k.face,k.level,k.x,k.y};
             if (fold) { const auto b=quarter(in,(k.x&1)+2*(k.y&1)); const double half=b.reach*1.25+t.side(R)*.04+1, r=R+floor, top=planet::length(b.centre)+half; return !side(b.centre,half) || planet::length(b.centre-f.eye)-half>std::sqrt(std::max(eye*eye-r*r,0.0))+std::sqrt(std::max(top*top-r*r,0.0)); }
-            const double wide=t.side(R), more=(in.high-in.low)*.3+wide*.04+1, half=wide*.75+(in.high-in.low)*.5+more, high=in.high+more+off(in), low=R+floor, top=R+high; const Vec at=t.at(.5,.5)*(R+(in.low+in.high)*.5);
+            const double wide=t.side(R), more=(in.high-in.low)*.3+wide*.04+1, half=wide*.75+(in.high-in.low)*.5+more+(bathing ? in.pit : 0), high=in.high+more+off(in), low=R+floor, top=R+high; const Vec at=t.at(.5,.5)*(R+(in.low+in.high)*.5);
             return !side(at,half*1.05,off(in)) || skyline.hides(at-f.eye,half,high) || planet::length(at-f.eye)-half>std::sqrt(std::max(eye*eye-low*low,0.0))+std::sqrt(std::max(top*top-low*low,0.0));
         };
         const bool drafts=ahead_ || rough_.try_emplace(f.body,true).first->second;
@@ -1488,7 +1492,7 @@ public:
         };
         const auto reach=[&](const Key& k, double high) { return split(k.level,R,pixel)*(wet && high<-60 ? .25 : 1); };
         const auto away=[&](const Node& n) {
-            const double d=std::max(planet::length(n.centre-f.eye)-n.reach,0.0);
+            const Ball b=lies(n); const double d=std::max(planet::length(b.centre-f.eye)-b.reach,0.0);
             if (!afloat(n)) return d;
             const Vec up=planet::normalize(n.centre); const double z=planet::dot(f.eye,up), beside=planet::length(f.eye-up*z)-n.tile.side(R)*.75;
             return std::max(d,std::hypot(std::max(z-R-n.high,0.0),std::max(beside,0.0)));
@@ -1552,6 +1556,7 @@ public:
         // a guess may cost a tile, never a hole in the ground.
         const auto seenQuarter=[&](const Node& n, int c) {
             constexpr int H=kMesh/2, S=kMesh+1; const int i0=(c&1)*H, j0=(c>>1)*H; const auto at=[&](int i, int j) { const auto& a=n.knots[std::size_t((j0+j)*S+i0+i)].at; return n.centre+Vec{a[0],a[1],a[2]}; };
+            if (bathing && n.pit>0) return true;
             const Vec mid=at(H/2,H/2); double wide=0, low=1e30, high=-1e30;
             for (int j=0;j<=H;j+=4) for (int i=0;i<=H;i+=4) { const Vec v=at(i,j); const double h=planet::length(v)-R; wide=std::max(wide,planet::length(v-mid)); low=std::min(low,h); high=std::max(high,h); }
             wide*=1.15; high=std::min(high+(high-low)*.25+1,n.high+1)+off(n); const double r=R+floor, top=R+high;

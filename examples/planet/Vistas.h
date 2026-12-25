@@ -862,6 +862,7 @@ private:
         if (d<size && s<0) h=std::max(h,deep+(water-deep+size*.34)*std::pow(1-d/size,1.15)*1.25*(1+.22*crag(x,y,size*.42,4,v.seed+56,step))-size*.10*ramp(size*.14,0,d));
         f.h=v.plain(x,y)*(1-ramp(edge*1.6,edge*.9,r))+v.base*ramp(edge*1.6,edge*.9,r)+h+(f.h-v.plain(x,y));
         if (v.wet && s<0 && f.h<v.base+water+step*.05) f.water=v.base+water;
+        if (v.wet && s<0 && f.h<v.base+water+step*4+3) f.brink=v.base+water;
         const double wall=s<0 ? 1 : ramp(120,0,s); f.tint=s<0 ? 1 : ramp(.03,.30,h/v.tall+.12*wave(x,y,1100,v.seed+57)); f.bare=wall*.6; f.strata=.35*wall; f.wood=s>0 ? .95*ramp(.35,.62,.55+.4*wave(x,y,600,v.seed+68)) : .5; f.meadow=.6; if (s<0 && d<size) f.wood=.8;
     }
 
