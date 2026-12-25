@@ -748,7 +748,7 @@ async function mount(canvas, o) {
     (/^traffic\/.*\.jpg$/.test(name) ? shoot().catch(() => new Promise(r => setTimeout(r, 3000)).then(shoot)).then(p => { shots.set(name, p); }) : ask().then(inflate).then(b => { const dir = '/craft/' + name.replace(/[^/]*$/, ''); M.FS.mkdirTree(dir); M.FS.writeFile('/craft/' + name, new Uint8Array(b)); })).then(() => { files.set(name, 1); }).catch(e => { console.warn('world: ' + e.message); files.set(name, -1); }).then(() => M._world_traffic(moving.planes ? 1 : 0, moving.trains ? 1 : 0));      // the scene sleeps four seconds after the last arrival: a model that took longer was not drawn until a touch
     return 0;
   };
-  // The forms of a settlement's houses, found by the workers of the ground (AbodeGrown.h): first the one that stands nearest to the camera, two at a time, one on a phone. The browser keeps them.
+  // The forms of a settlement's houses, found by the workers of the ground (AbodeGrown.h): first the one that stands nearest to the camera, two at a time; on a phone one, always by the worker that has told the history: its memory has grown already. The browser keeps them.
   const FORMS = o.lean ? 80 : 400, asks = q => new Promise((ok, no) => { q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
   let shelf = null, growNo = 0; const forms = () => shelf ||= new Promise(ok => { try { const q = indexedDB.open('genesis.forms', 1); q.onupgradeneeded = () => q.result.createObjectStore('forms', { keyPath: 'key' }).createIndex('when', 'when'); q.onsuccess = () => { q.result.onversionchange = () => q.result.close(); ok(q.result); }; q.onerror = () => ok(null); setTimeout(ok, 2000, null); } catch (_) { ok(null); } });
   const formKey = async (seed, rules) => { try { return rules && rules + ' ' + [...new Uint8Array(await crypto.subtle.digest('SHA-1', seed))].map(b => b.toString(16).padStart(2, '0')).join(''); } catch (_) { return null; } };
@@ -758,7 +758,7 @@ async function mount(canvas, o) {
     let going = 0; const failed = new Map(), one = async k => {
       const seed = seeds[k], key = await formKey(seed, rules); let form = await formKept(key);
       if (!form && still()) {
-        const w = pool.filter(w => !w.dead).reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (w) form = await new Promise(ok => { const no = ++growNo, late = setTimeout(() => sought.get('form ' + no)?.({}), 90000); w.jobs++; sought.set('form ' + no, m => { sought.delete('form ' + no); clearTimeout(late); w.jobs--; ok(m.form); }); w.postMessage({ house: no, seed }); });
+        const all = pool.filter(w => !w.dead), w = o.lean ? all.at(-1) : all.reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (w) form = await new Promise(ok => { const no = ++growNo, late = setTimeout(() => sought.get('form ' + no)?.({}), 90000); w.jobs++; sought.set('form ' + no, m => { sought.delete('form ' + no); clearTimeout(late); w.jobs--; ok(m.form); }); w.postMessage({ house: no, seed }); });
         if (form && key) formKeep(key, form);
       }
       if (!still() || form && heap(form, a => M._world_settle_form(k, a, form.length))) return; failed.set(k, (failed.get(k) || 0) + 1); if (failed.get(k) < 3) M._world_settle_form(k, 0, 0); else console.warn('form of a house: none');

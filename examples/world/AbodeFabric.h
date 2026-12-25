@@ -40,6 +40,6 @@ inline constexpr int kHoled=128;      // added to the number of a wall in the sh
 inline void dress(Form& f, const Style& s, Manner way) {
     if (!s.known) return; const auto& a=s.fabric; const Stuff wall=worn(a.wall,kClay), trim=worn(a.trim,kGlaze), own=way==Manner::Mound ? kClay : way==Manner::Needle ? kShell : way==Manner::Frozen ? kIce : way==Manner::Carved ? kHewn : way==Manner::Reef ? kCoral : way==Manner::Grown ? kRind : kStuffs;
     std::array<std::uint8_t,256> to{}; for (int i=0;i<256;++i) to[std::size_t(i)]=std::uint8_t(i); to[kGlaze]=trim; if (own!=kStuffs) to[own]=wall; to[kClay]=wall; if (way==Manner::Canopy) { const Stuff light=worn(a.woven,kWeave); to[kPores]=std::uint8_t(light>=kFound ? kHoled+light : kPores); }      // what hangs in a tree is woven, however good the stone is
-    else if (wall>=kFound) to[kPores]=std::uint8_t(kHoled+wall); for (Mesh* m:{&f.near,&f.far}) for (auto& p:m->points) p.n[3]=to[p.n[3]];
+    else if (wall>=kFound) to[kPores]=std::uint8_t(kHoled+wall); for (Mesh* m:{&f.near,&f.far,&f.remote,&f.middle}) for (auto& p:m->points) p.n[3]=to[p.n[3]];
 }
 } // namespace genesis::world::abode
