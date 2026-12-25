@@ -287,7 +287,7 @@ onmessage = async e => {
   }
   // A plant by the same numbers (Grown.h): its model and four pictures, colour and relief of the leaves and of the rind.
   if (m.plant) {
-    const text = new TextEncoder().encode(m.plant), o = held([text], p => g._world_plant(p, text.length, m.kind, m.size, m.variants)); if (!o) { postMessage({ job: m.job, why: 'no such plant' }); return; }
+    const text = new TextEncoder().encode(m.plant), o = held([text], p => g._world_plant(p, text.length, m.kind, m.size, m.variants, m.card | 0)); if (!o) { postMessage({ job: m.job, why: 'no such plant' }); return; }
     const parts = [0, 1, 2, 3, 4].map(k => { const at = g._world_plant_part(o, k); return g.HEAPU8.slice(at, at + g._world_plant_size(o, k)); }), sides = [1, 2, 3, 4].map(k => g._world_plant_side(o, k)); g._world_plant_drop(o);
     const [bin, ...pictures] = parts; postMessage({ job: m.job, bin, pictures, sides }, parts.map(a => a.buffer)); return;
   }

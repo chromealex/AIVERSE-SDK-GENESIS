@@ -1,5 +1,6 @@
 // Plants grown at run time on their way into the scene: the bytes of src/FloraFile.h, the list of examples/planet/Herbs.h, the storeys of Wood.h.
-#include "../examples/world/Grown.h"
+#include "../examples/world/Etc.h"
+#include "../examples/world/GrownPack.h"
 #include <cstdio>
 #include <limits>
 
@@ -80,5 +81,10 @@ int main() {
     for (std::size_t i=0;i<mixed.kinds.size();++i) check((mixed.kinds[i].model.substr(0,4)=="gen:")==(i>=files) && (i<files || mixed.kinds[i].storey>0),"trees of files first, no grown tree among them",double(i));
     struct Lawn : Ball { void fill(const Tile& t, int n, double* h, Cover* c) const override { Ball::fill(t,n,h,c); if (c) for (int i=0;i<(n+3)*(n+3);++i) { c[i].trees=0; c[i].grass=220; } } } lawn; const Tile here{4,low,(1<<low)/2+3,(1<<low)/2+5};
     lawn.own=three; check(plant(lawn,here,three,true).trees.empty(),"a plain floor keeps to the wood"); three.lush=.3; lawn.own=three; const auto bed=plant(lawn,here,three,true).trees.size(); check(bed>120 && bed<2400,"a flowering one covers the grass",double(bed));
+    {   // packed for the card where they grew (GrownPack.h): every level of each picture, a quarter of the memory; the model stays as it was
+        const auto all=herbs(Json(yes)); const auto plain=genesis::world::grown(all[0].genome,256,1);
+        for (const int how:{0,1,2}) { auto g=genesis::world::grown(all[0].genome,256,1); genesis::world::pack(*g,how); check(g->bin==plain->bin,"packing leaves the model alone");
+            for (int k=1;k<genesis::world::Grown::kParts;++k) { const int side=g->side(k); check(side==plain->side(k) && g->size(k)==(how ? int(genesis::world::etcSize(side)) : side*side*4),"a packed picture has all its levels",g->size(k)); } }
+    }
     if (!bad) std::puts("plant_grown: ok"); return bad!=0;
 }

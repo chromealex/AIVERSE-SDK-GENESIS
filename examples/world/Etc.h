@@ -18,11 +18,11 @@ inline bool etcFits(const aiverse::gfx::Device& dev) { return dev.supports(aiver
 inline std::size_t etcLevel(int n) { const std::size_t b=std::size_t(std::max(n,1)+3)/4; return b*b*16; }
 inline std::size_t etcSize(int side) { std::size_t all=0; for (int n=side;n;n/=2) all+=etcLevel(n); return all; }
 
-/// One picture with its levels; no texture if the bytes are not one.
-inline aiverse::gfx::TextureHandle etcPicture(aiverse::gfx::Device& dev, int side, const std::uint8_t* bytes, std::size_t size, bool repeat, const char* label) {
+/// One picture with its levels; no texture if the bytes are not one. BC7 has squares of the same size.
+inline aiverse::gfx::TextureHandle etcPicture(aiverse::gfx::Device& dev, int side, const std::uint8_t* bytes, std::size_t size, bool repeat, const char* label, aiverse::gfx::PixelFormat format=aiverse::gfx::PixelFormat::ETC2_RGBA8) {
     if (side<1 || size!=etcSize(side)) return {};
     std::vector<const void*> at; std::vector<std::size_t> sizes; for (int n=side;n;n/=2) { at.push_back(bytes); sizes.push_back(etcLevel(n)); bytes+=etcLevel(n); }
-    aiverse::gfx::TextureDesc d; d.width=d.height=side; d.format=aiverse::gfx::PixelFormat::ETC2_RGBA8; d.repeat=repeat; d.levelCount=d.mipLevels=int(at.size()); d.levelData=at.data(); d.levelSize=sizes.data(); d.label=label; return dev.createTexture(d);
+    aiverse::gfx::TextureDesc d; d.width=d.height=side; d.format=format; d.repeat=repeat; d.levelCount=d.mipLevels=int(at.size()); d.levelData=at.data(); d.levelSize=sizes.data(); d.label=label; return dev.createTexture(d);
 }
 
 /// Binds one of a pair of arrays: through its view and sampler, and a packed one as it is, for the engine's WebGL makes no view of a packed texture.

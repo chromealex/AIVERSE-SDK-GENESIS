@@ -492,6 +492,7 @@ foreach(mode IN ITEMS 0 1)
     add_test(NAME planet_wood COMMAND planet_wood)
     # Plants grown at run time: their bytes, the list of a planet, the storeys of its wood (src/FloraFile.h, examples/planet/Herbs.h).
     add_executable(plant_grown tests/PlantGrown.cpp)
+    target_include_directories(plant_grown PRIVATE "${AIVERSE_ROOT}" "${AIVERSE_ROOT}/libraries/include")
     add_test(NAME plant_grown COMMAND plant_grown)
     add_executable(planet_isles tests/PlanetIsles.cpp)
     add_test(NAME planet_isles COMMAND planet_isles)

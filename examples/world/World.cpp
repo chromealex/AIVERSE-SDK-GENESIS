@@ -2240,7 +2240,7 @@ public:
     bool treeMore(const char* name) { if (!forest) return false; if (!forest->more(*dev,name)) pageFail(forest->error().c_str()); return forest->making(name); }
     /// Whether this page takes its pictures packed (Etc.h): a phone whose card knows the format.
     bool packs() const { return lean && etcFits(*dev); }
-    void bark(const char* name, int side, const std::uint8_t* levels, std::size_t size, bool repeat) { if (forest) forest->packed(*dev,name,side,levels,size,repeat); }
+    void bark(const char* name, int side, const std::uint8_t* levels, std::size_t size, bool repeat, bool bc7) { if (forest) forest->packed(*dev,name,side,levels,size,repeat,bc7); }
     void bark(const char* name, int w, int h, const std::uint8_t* rgba, bool repeat) { if (forest) forest->picture(*dev,name,{w,h,rgba},repeat); }
     void plant(int i) { if (const auto& w=extra[std::size_t(i)].wood; forest && w && (extra[std::size_t(i)].asked&64) && forest->stocked(*w) && !forest->add(i,*w)) pageFail(forest->error().c_str()); if (isles && isles->body()==i && forest && !forest->hosts(i)) isles->replant(); dirty=true; }
     /// How bright the land is by place, linear: 512 by 256 means of the body's picture, coarse enough to change smoothly on the way.
@@ -3564,8 +3564,10 @@ EMSCRIPTEN_KEEPALIVE void world_wood_model(const char* text, const std::uint8_t*
 /// The file of a tree once more, for the leaves and the bark in front of the eye; then world_wood_more(NAME*).
 EMSCRIPTEN_KEEPALIVE int world_wood_crown(const char* name, const std::uint8_t* p, int size) { return app->crown(name,p,size); }
 EMSCRIPTEN_KEEPALIVE int world_wood_more(const char* name) { return app->treeMore(name); }
+/// How the card takes packed pictures made in a worker: 1 BC7, 2 ETC2, 0 plain only (GrownPack.h).
+EMSCRIPTEN_KEEPALIVE int world_card() { return genesis::world::Bc7::card(*app->device()); }
 EMSCRIPTEN_KEEPALIVE int world_packs() { return app->packs(); }
-EMSCRIPTEN_KEEPALIVE void world_wood_packed(const char* name, int side, const std::uint8_t* p, int size, int repeat) { app->bark(name,side,p,std::size_t(size),repeat); }
+EMSCRIPTEN_KEEPALIVE void world_wood_packed(const char* name, int side, const std::uint8_t* p, int size, int repeat, int bc7) { app->bark(name,side,p,std::size_t(size),repeat,bc7); }
 EMSCRIPTEN_KEEPALIVE void world_wood_start(int body) { app->plant(body); }
 EMSCRIPTEN_KEEPALIVE void world_picture(int body, int what, int w, int h, const std::uint8_t* p) { app->picture(body,what,w,h,p); }
 /// The materials of a body: names to fetch, by spaces. Then each as two pictures 512 x 1024.

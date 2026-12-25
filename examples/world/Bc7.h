@@ -24,7 +24,7 @@ namespace genesis::world {
 
 class Bc7 {
 public:
-    Bc7(int w, int h) : w_(w), h_(h) {
+    Bc7(int w, int h, bool etc=phone) : w_(w), h_(h), etc_(etc) {
         std::size_t at=0; for (int x=w,y=h;;x=std::max(x/2,1),y=std::max(y/2,1)) { levels_.push_back({x,y,at}); at+=std::size_t((x+3)/4)*std::size_t((y+3)/4)*16; if (x==1 && y==1) break; }
         out_.resize(at);
     }
@@ -38,6 +38,8 @@ public:
         aiverse::gfx::TextureDesc d; d.width=w_; d.height=h_; d.format=etc_ ? aiverse::gfx::PixelFormat::ETC2_RGBA8 : aiverse::gfx::PixelFormat::BC7; d.repeat=repeat; d.levelCount=int(at.size()); d.levelData=at.data(); d.levelSize=sizes.data(); d.label=label; return dev.createTexture(d);
     }
     static bool fits(const aiverse::gfx::Device& dev) { const bool bc=dev.supports(aiverse::gfx::PixelFormat::BC7); phone=!bc && dev.supports(aiverse::gfx::PixelFormat::ETC2_RGBA8); return bc || phone; }
+    /// What the card knows: 1 BC7, 2 ETC2, 0 neither.
+    static int card(const aiverse::gfx::Device& dev) { return !fits(dev) ? 0 : phone ? 2 : 1; }
     inline static bool phone=false;
     /// A whole picture at once: packed where the card knows how, else plain, with levels in both cases.
     static aiverse::gfx::TextureHandle picture(aiverse::gfx::Device& dev, int w, int h, const std::uint8_t* rgba, const char* label, bool repeat=false) {
@@ -128,7 +130,7 @@ private:
         for (int j=0;j<h;++j) std::memcpy(tail_.data()+(std::size_t(y+j)*l.w+x)*4,p+std::size_t(j)*w*4,std::size_t(w)*4);
     }
     std::set<std::pair<int,int>> seen_; std::size_t covered_=0;
-    int w_, h_; bool etc_=phone; std::vector<Level> levels_; std::vector<std::uint8_t> out_, tail_; std::size_t tailLevel_=0;
+    int w_, h_; bool etc_; std::vector<Level> levels_; std::vector<std::uint8_t> out_, tail_; std::size_t tailLevel_=0;
 };
 
 } // namespace genesis::world

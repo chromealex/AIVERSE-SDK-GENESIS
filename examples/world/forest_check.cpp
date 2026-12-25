@@ -2,13 +2,13 @@
 //   genesis_forest_check MAPS PLANTS OUT.jpg LAT LON ALTITUDE_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT [LENS_DEG [LEVEL]]]
 // MAPS: a folder written by genesis_globe. PLANTS: examples/atlas/plants with its pictures turned into png:
 //   for f in examples/atlas/plants/*.webp; do python3 -c "import sys;from PIL import Image;Image.open(sys.argv[1]).save(sys.argv[2])" $f PLANTS/$(basename $f .webp).png; done
-// MAPS may be FILE.json#ID: an invented planet of such a list, made from its numbers. FLORA=1: with plants grown on the spot (planet/Herbs.h), FLORA=n: only the first n of them. PHONE=1: as a phone has it.
+// MAPS may be FILE.json#ID: an invented planet of such a list, made from its numbers. FLORA=1: with plants grown on the spot (planet/Herbs.h), FLORA=n: only the first n of them. PHONE=1: as a phone has it. PLAIN=1: the pictures of those plants as they grew, not packed.
 // A seed above 2^53 is rounded by a page: to see its world, not a neighbour, pass the list through JSON.parse and JSON.stringify first.
 // LEVEL: every tree as this model, 0 the finest .. 2, 3 as a card; to compare the distances side by side.
 // GLADE="ahead,radius", metres: open ground before the camera, as a walk has it.
 // ALTITUDE_M: above the ground. PITCH: degrees above the horizon, -90 looks down. SUN_ELEVATION at that place.
 #include "Forest.h"
-#include "Grown.h"
+#include "GrownPack.h"
 #include "../planet/Imagine.h"
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
@@ -43,7 +43,7 @@ struct Image { int w=0, h=0; std::uint8_t* p=nullptr; explicit Image(const std::
 
 /// A plant grown on the spot, with its four pictures, for a forest that asks for it by `name`.
 static bool grow(gfx::Device& dev, gw::Forest& forest, const std::string& name, const aiverse::genesis::flora::Genome& g, int side) {
-    const auto p=gw::grown(g,side,3); for (int k=1;k<gw::Grown::kParts;++k) forest.picture(dev,gw::pictureOf(name,k),{p->side(k),p->side(k),p->part(k)},k>2);
+    const auto p=gw::grown(g,side,3); const int card=std::getenv("PLAIN") ? 0 : gw::Bc7::card(dev); gw::pack(*p,card); for (int k=1;k<gw::Grown::kParts;++k) if (p->size(k)!=p->side(k)*p->side(k)*4) forest.packed(dev,gw::pictureOf(name,k),p->side(k),p->part(k),std::size_t(p->size(k)),k>2,card==1); else forest.picture(dev,gw::pictureOf(name,k),{p->side(k),p->side(k),p->part(k)},k>2);
     return forest.model(dev,name,{p->bin,gw::pictureOf(name,1),gw::pictureOf(name,2),gw::pictureOf(name,3),gw::pictureOf(name,4)});
 }
 /// The object with this "id" in a list of systems, and in it the one under "numbers".

@@ -782,7 +782,7 @@ async function mount(canvas, o) {
         ...[q.leaves, q.relief, q.bark].map(p => once(p + '.webp', async () => {
           if (M._world_packs()) {      // for a phone packed by tools/world/etc.py: "ETC2", side and count, then the levels
             const b = await etc(HERE + 'plants/' + p + '.etc'), side = b[4] | b[5] << 8;
-            return gently(() => heapText(p, n => heap(b.subarray(8), a => M._world_wood_packed(n, side, a, b.length - 8, p === q.bark ? 1 : 0))));
+            return gently(() => heapText(p, n => heap(b.subarray(8), a => M._world_wood_packed(n, side, a, b.length - 8, p === q.bark ? 1 : 0, 0))));
           }
           const i = await pixels(HERE + 'plants/' + p + '.webp', o.lean ? 1024 : undefined);      // whole they are 22 megabytes each with their smaller copies
          await gently(() => heapText(p, n => heap(i.data, a => M._world_wood_picture(n, i.width, i.height, a, p === q.bark ? 1 : 0)))); }))]);
@@ -795,15 +795,15 @@ async function mount(canvas, o) {
   /// Plants grown on the spot, one after another in the worker that makes the animals: the main trees first. The wood stands as soon as there are three of them,
   /// till then the ground has its colour; the others join it. One that fails is left out, but for the main tree.
   async function sprout(body, names, under = false) {
-    const first = Math.min(3, names.length), ahead = nests.length + 1, sown = [];      // the next ones grow while this one goes to the card; no more of them, each is fifteen megabytes
-    const sow = i => { const name = names[i]; if (sown[i] || !name || plants[name]) return; const [, of, , kind] = name.split(':'), plant = herbals.get(of); if (!plant) return; (sown[i] = breed({ plant, kind: +kind, size: o.lean ? 512 : 1024, variants: o.lean ? 2 : 3 })).catch(() => {}); };
+    const first = Math.min(3, names.length), ahead = nests.length + 1, sown = [], card = M._world_card();      // the next ones grow while this one goes to the card; no more of them, each is fifteen megabytes
+    const sow = i => { const name = names[i]; if (sown[i] || !name || plants[name]) return; const [, of, , kind] = name.split(':'), plant = herbals.get(of); if (!plant) return; (sown[i] = breed({ plant, kind: +kind, size: o.lean ? 512 : 1024, variants: o.lean ? 2 : 3, card })).catch(() => {}); };
     for (const [i, name] of names.entries()) {
       try {
         for (let k = 0; k < ahead; ++k) sow(i + k);
         await once(name, async () => {
           sow(i); if (!sown[i]) throw new Error('no such planet ' + name);
           const { bin, pictures, sides } = await sown[i], parts = ['-leaves', '-relief', '-rind', '-ridges'].map(k => name + k);
-          for (const [k, p] of parts.entries()) await gently(() => heapText(p, n => heap(pictures[k], a => M._world_wood_picture(n, sides[k], sides[k], a, k > 1 ? 1 : 0))));
+          for (const [k, p] of parts.entries()) await gently(() => heapText(p, n => heap(pictures[k], a => pictures[k].length === sides[k] * sides[k] * 4 ? M._world_wood_picture(n, sides[k], sides[k], a, k > 1 ? 1 : 0) : M._world_wood_packed(n, sides[k], a, pictures[k].length, k > 1 ? 1 : 0, card === 1 ? 1 : 0))));
           await gently(() => heapText(JSON.stringify({ name, leaves: parts[0], relief: parts[1], bark: parts[2], rind: parts[3] }), t => heap(bin, a => M._world_wood_model(t, a, bin.byteLength))));
           await limbs(name);
         }); sown[i] = null;

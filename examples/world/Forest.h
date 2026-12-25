@@ -108,8 +108,8 @@ public:
         gfx::TextureDesc d; d.width=p.width; d.height=p.height; d.data=p.rgba; d.mipmaps=true; d.repeat=repeat; d.label="forest picture"; pictures_[name]=dev.createTexture(d);
     }
     /// The same, packed (Etc.h).
-    void packed(gfx::Device& dev, const std::string& name, int side, const std::uint8_t* bytes, std::size_t size, bool repeat) {
-        if (auto& t=pictures_[name]; !t.valid()) t=etcPicture(dev,side,bytes,size,repeat,"forest picture");
+    void packed(gfx::Device& dev, const std::string& name, int side, const std::uint8_t* bytes, std::size_t size, bool repeat, bool bc7=false) {
+        if (auto& t=pictures_[name]; !t.valid()) t=etcPicture(dev,side,bytes,size,repeat,"forest picture",bc7 ? gfx::PixelFormat::BC7 : gfx::PixelFormat::ETC2_RGBA8);
     }
     /// A species for every planet that asks for it by name; its pictures must be there. The bytes may go away after the call.
     bool model(gfx::Device& dev, const std::string& name, const ForestModel& m) {
