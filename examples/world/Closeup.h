@@ -438,7 +438,7 @@ float rind(int kind,vec3 q,float R,float px,out vec4 look){
 // The same at any distance: what a pixel cannot show any more goes over into its mean, so the bark far away has the colour of the bark within reach, and what is still seen of it lies where it lay.
 float g_keep;
 float bark(int kind,vec3 q,float R,float px,out vec4 look){
-  vec3 c=q*100.; float size=kind==9?R*100.:kRindSize[kind], h=0.; look=kRindMean[kind]; look.w=mix(1.,look.w,smoothstep(.02,.16,R)); g_keep=1.-smoothstep(.25,.8,px*100./size);
+  vec3 c=q*100.; float size=kind==9?R*100.:kRindSize[kind], h=0.; look=kRindMean[kind]; look.w=mix(1.,look.w,smoothstep(.02,.16,R)); g_keep=1.-smoothstep(.10,.42,px*100./size);
   if(g_keep>0.){ vec4 near_; h=rind(kind,q,R,px,near_)*g_keep; look=vec4(mix(look.xy,near_.xy,g_keep),look.z,mix(look.w,near_.w,g_keep)); }
   look.x*=1.+.20*(fuzz(q*vec3(2.3,2.3,.9)+5.,35)-.5)*smoothstep(.03,.12,R)*(1.-smoothstep(.2,.5,px));
   // Lichen: grey and mustard crusts with a paler rim, on the older wood.

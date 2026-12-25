@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: the bark of a tree is the same from afar as within reach ([docs/world-viewer.md](docs/world-viewer.md#лес)). Beyond 3.4 m a trunk wore a picture repeated every 1.2 m, so spots stood in rows and the colour changed as one came near; now the bark is computed at every distance from its place on the stem, and what is finer than a pixel fades into its mean colour. The pictures `bark-*.webp` are no longer loaded.
 - World viewer: trees stand on slopes by their roots ([docs/world-viewer.md](docs/world-viewer.md#лес), `examples/world/Roots.h`). The foot of a trunk was cut level and hung over the ground below it; now it follows the slope, roots reach farther downhill and run into the hill above, and models that came without roots have some of their kind.
 - Site: the tabs over the main screen answer the press itself. The menu on the left changes and the camera sets out at once; what the tab needs comes while it flies, with empty places in the menu until then, and small tabs are fetched ahead in quiet moments (`SETS` in `examples/site/explore.js`, `view.lift(true)`, `view.prepare()`). Before, both waited until all files of the tab had come. Test `site_tabs`.
 - Site: animals the model makes from the numbers of a planet are labelled «Выведено моделью» instead of «придумано», those drawn by hand for a planet «Смоделировано»; invented worlds, moons and systems are «смоделированные», in all eight languages.
