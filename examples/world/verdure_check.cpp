@@ -36,9 +36,9 @@ void edmunds(const char* file) {
         need(g->water()>80 && g->water()<200,"metres from the camp to its river",g->water()); double low=1e9, high=-1e9; for (int a=0;a<24;++a) for (const double r:{0.,20.,40.,60.}) { const double h=s->height(g->place(r*std::cos(a*kPi/12),r*std::sin(a*kPi/12)),1); low=std::min(low,h); high=std::max(high,h); } need(high-low<4,"the yard is level, metres",high-low);
         double wall=0; for (int a=0;a<24;++a) for (const double r:{1000.,2000.,3000.}) wall=std::max(wall,s->height(g->place(r*std::cos(a*kPi/12),r*std::sin(a*kPi/12)),20)-low); need(wall>500,"walls of the canyon, metres",wall);
         // The rivers of the wide canyons round it (planet/Regions.h): two points a centimetre apart on a bank are as high, no spikes stand there. A wall is steep too, so only places by the water count.
-        const Vec there=direction(-5.9335,179.9602), east=normalize(cross({0,1,0},there)), north=cross(there,east); const double R=s->radius(); std::vector<Vec> wet; const auto beside=[&](Vec d, double x, double y) { return normalize(d+east*(x/R)+north*(y/R)); };
+        const Vec there=direction(32.0197,-87.4809), east=normalize(cross({0,1,0},there)), north=cross(there,east); const double R=s->radius(); std::vector<Vec> wet; const auto beside=[&](Vec d, double x, double y) { return normalize(d+east*(x/R)+north*(y/R)); };
         for (int j=-40;j<=40;++j) for (int i=-40;i<=40;++i) if (const Vec d=beside(there,i*50.,j*50.); s->water(d,1)>s->sea()+1) wet.push_back(d);
-        if (width==1024) need(wet.size()>5,"places in a river near 6 S, 180 E",double(wet.size())); double leap=0; int shores=0;
+        if (width==1024) need(wet.size()>5,"places in a river near 32 N, 87 W",double(wet.size())); double leap=0; int shores=0;
         for (std::size_t k=0;k<wet.size();k+=std::max<std::size_t>(wet.size()/40,1)) for (int i=0;i<150;++i) { const double a=i*2.4, r=i*.8; const Vec d=beside(wet[k],r*std::cos(a),r*std::sin(a)); const double h=s->height(d,.01), level=s->water(wet[k],.01); if (std::fabs(h-level)>2) continue;
             ++shores; leap=std::max({leap,std::fabs(s->height(beside(d,.01,0),.01)-h),std::fabs(s->height(beside(d,0,.01),.01)-h)}); }
         if (shores) need(leap<.05,"metres between two points of a bank a centimetre apart",leap);
