@@ -702,7 +702,9 @@ async function mount(canvas, o) {
     w.onmessage = e => {
       const m = e.data; w.spoke = true; if (m.fetch) return archive.ask(w, m.fetch, m.name, m.turn, m.from, m.size, m.wait); if (m.hurry) return archive.hurry(w, m.hurry, m.turn); if (m.unfetch) return archive.leave(w, m.unfetch); if (m.packed !== undefined) { packs.get(m.packed)(m); packs.delete(m.packed); return; } if (m.refined !== undefined) { if (m.why) { console.warn('world: whole maps: ' + m.why); M._world_bare(m.refined); } refining.delete(w); finer(); return; } if (hired.has(w) && m.failed !== undefined) { console.warn('world: a further ground worker: ' + m.why); hired.delete(w); w.terminate(); tired = performance.now() + 30000; return; } if (hired.has(w) && m.opened !== undefined) { w.need--; joins(w); return; }
       if (m.verdant !== undefined) { const f = turning.get(m.verdant); if (f) f(w); return; }
+      if (m.marsh !== undefined) { const f = sought.get('marsh'); sought.delete('marsh'); if (f) f(m.place); return; }
       if (m.shoal !== undefined) { const f = sought.get('shoal'); sought.delete('shoal'); if (f) f(m.place); return; }
+      if (m.census !== undefined) { const f = sought.get('census ' + m.census); sought.delete('census ' + m.census); if (f) f(m.text); return; }
       if (m.vistas !== undefined) { const f = sought.get(m.vistas); sought.delete(m.vistas); if (f) f(m.list); return; }
       if (m.opened !== undefined) { came_(`maps of ${names[m.opened]}, worker ${w.id}`); open[m.opened] = (open[m.opened] || 0) + 1; if (greens.has(m.opened)) w.postMessage({ verdure: m.opened, years: greens.get(m.opened) }); return; }
       if (m.failed !== undefined) { const b = m.failed; miss(`maps of ${names[b]}, worker ${w.id}`, m.why, () => { if (opens.has(b) && pool.includes(w)) w.postMessage(opens.get(b)); else came_(`maps of ${names[b]}, worker ${w.id}`); }, () => M._world_bare(b)); return; }
@@ -1274,7 +1276,8 @@ async function mount(canvas, o) {
     })().catch(e => { delete coming[q.star.id]; throw e; }));
   }
   const said = {}; let turns = Promise.resolve();
-  const herdsOf = ids => { const t = view.wild.table, enc = new TextEncoder(); heap(enc.encode(JSON.stringify(t) + '\0'), p => { for (const id of ids) if (t.planets[id]) heap(enc.encode(id + '\0'), k => M._world_animals(names.indexOf(id), p, k)); }); };
+  const herdsOf = ids => { let t = view.wild.table; const enc = new TextEncoder(); if (ids.length === 1 && t.planets[ids[0]]) { const p = t.planets[ids[0]]; t = { grounds: Object.fromEntries(p.kinds.map(k => [k.ground, t.grounds[k.ground]])), planets: { [ids[0]]: p } }; }      // of hundreds of kinds the others' are not read again
+    heap(enc.encode(JSON.stringify(t) + '\0'), p => { for (const id of ids) if (t.planets[id]) heap(enc.encode(id + '\0'), k => M._world_animals(names.indexOf(id), p, k)); }); };
   // Animals by the numbers of an invented planet (Made.h, docs/alien-systems.md): the list comes with the ground, each body when somebody is near. One
   // worker for all, which goes when it has had nothing to do for a while. Files of such kinds are called gen:PLANET:NUMBER.
   // Two of them for plants, where the machine has the cores: a wood is sixteen species of half a second to a second each.
@@ -1290,21 +1293,47 @@ async function mount(canvas, o) {
     const had = view.wild && view.wild.table.planets[id]; if (had && !had.invented) return;
     const [, p] = await planetOf(id).catch(() => [null, null]), numbers = p && (had || p.animals || p.numbers && p.numbers.cast) && (p.numbers || (await worlds())[id]); if (numbers && (numbers.stage === 'animals' || numbers.cast) && numbers.make) return numbers;
   };
+  /// Who of them all finds a place on the maps of the planet (Census.h): {land: numbers, sea: numbers, plants: how many kinds}; null: nobody could count. Waits for the maps.
+  const tally = async (id, table = '', waters = '') => {
+    const body = names.indexOf(id), key = 'census ' + body; if (body < 0) return null;
+    for (let k = 0; !(open[body] >= 1) || sought.has(key); k++) { if (k > 6000) return null; await new Promise(ok => setTimeout(ok, 100)); }
+    const w = pool.filter(w => !w.dead).reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (!w) return null;
+    const text = await new Promise(ok => { sought.set(key, ok); setTimeout(() => { if (sought.get(key) === ok) { sought.delete(key); ok(''); } }, 60000); w.postMessage({ census: body, table, sea: waters }); }); return text ? JSON.parse(text) : null;
+  };
+  /// One count for both lists, land and water. A film shows whom it shows: there nobody is left out.
+  const counts = {}, counted = (id, numbers) => {
+    const sign = JSON.stringify(numbers), old = counts[id]; if (old && old.sign === sign) return old.done; const own = counts[id] = { sign };
+    return own.done = Promise.all([lands(id, numbers).raw, waters(id, numbers).raw.catch(() => '')]).then(([table, water]) => tally(id, table, water)).then(c => { if (!c && counts[id] === own) delete counts[id]; return c; });
+  };
+  /// How many kinds a list has for a reader: forms of one people are one kind (`one`), and a tree they live in is nobody.
+  const heads = kinds => { const had = new Set(); return kinds.filter(k => !k.grove && (!k.one || !had.has(k.one) && had.add(k.one))).length; };
+  /// The most telling kinds of a list, one of each way of life: a page has room for a few. Every kind of a film is one.
+  const telling = (kinds, film, most = 8) => { const had = new Set(), best = kinds.filter(k => k.rank === undefined || !had.has(k.rank) && had.add(k.rank)).sort((a, b) => a.rank - b.rank).slice(0, film ? 1e9 : most); for (const k of film ? kinds : best) k.main = true; return kinds; };
   /// Those in the water of such a planet (SeaMade.h): {numbers, text, kinds}, null for others. A planet whose numbers were changed gets others, under other names.
-  const pond = async id => {
-    const numbers = await numbersOf(id); if (!numbers) return null; const sign = JSON.stringify(numbers), old = pools[id]; if (old && old.sign === sign) return old.done;
+  const waters = (id, numbers) => {
+    const sign = JSON.stringify(numbers), old = pools[id]; if (old && old.sign === sign) return old;
     const own = pools[id] = { sign, numbers, turn: old ? old.turn + 1 : 1, kinds: [] }; own.name = id + (own.turn > 1 ? '~' + own.turn : ''); pools[own.name] = own;
-    return own.done = breed({ waters: numbers, id: own.name }).then(({ text }) => { own.text = text; own.kinds = text.split('\n').filter(Boolean).map(l => { const [, name, line, film] = l.split('|'); return { name, line, film: film === '1' }; }); return own; }).catch(e => { if (pools[id] === own) delete pools[id]; throw e; });
+    own.raw = breed({ waters: numbers, id: own.name }).then(({ text }) => text); own.raw.catch(() => { if (pools[id] === own) delete pools[id]; }); return own;
+  };
+  const pond = async id => {
+    const numbers = await numbersOf(id); if (!numbers) return null; const own = waters(id, numbers);
+    return own.done = own.done || Promise.all([own.raw, numbers.cast ? null : counted(id, numbers)]).then(([text, c]) => {
+      const here = c && new Set(c.sea), lines = text.split('\n').filter(l => l && (!here || here.has(parseInt(l.split(' ', 2)[1].split(':')[2])))); own.text = lines.map(l => l + '\n').join('');
+      own.kinds = telling(lines.map(l => { const [, name, line, film, , rank] = l.split('|'); return { name, line, film: film === '1', rank: +rank }; }), numbers.cast, 7); return own; });
   };
   /// The kinds of a planet are in the table of the page; a planet whose numbers were changed gets others, under other names.
+  const lands = (id, numbers) => {
+    const sign = JSON.stringify([numbers.cast, numbers.seed, numbers.radiusKm, numbers.make.ageGyr, numbers.make.env, numbers.star, numbers.air]), f = folk[id]; if (f && f.sign === sign) return f;
+    const own = folk[id] = { sign, numbers, turn: f ? f.turn + 1 : 1 }; own.name = id + (own.turn > 1 ? '~' + own.turn : ''); folk[own.name] = own;
+    own.raw = breed({ breed: numbers, id: own.name }).then(({ text }) => text); own.raw.catch(() => { if (folk[id] === own) delete folk[id]; }); return own;
+  };
   const settled = async id => {
     if (!view.wild || !id) return; const had = view.wild.table.planets[id]; if (had && !had.invented) return;
     // Those with an entry in the table and those that ask (animals: true), by what the model gives or by a film (numbers.cast). Not a real planet.
     const numbers = await numbersOf(id); if (!numbers) return;
-    const sign = JSON.stringify([numbers.cast, numbers.seed, numbers.make.env, numbers.star, numbers.air]), f = folk[id]; if (f && f.sign === sign) return f.done;
-    const own = folk[id] = { sign, numbers, turn: f ? f.turn + 1 : 1 }; own.name = id + (own.turn > 1 ? '~' + own.turn : '');
-    return own.done = Promise.all([breed({ breed: numbers, id: own.name }), pond(id).catch(() => null)]).then(([{ text }]) => {
-      if (folk[id] !== own || !text) return; folk[own.name] = own; const t = view.wild.table, more = JSON.parse(text), now = t.planets[id] || { real: false, invented: true, kinds: [] };
+    const own = lands(id, numbers); return own.done = own.done || Promise.all([own.raw, numbers.cast ? null : counted(id, numbers), pond(id).catch(() => null)]).then(([text, c]) => {
+      if (folk[id] !== own || !text) return; const t = view.wild.table, more = JSON.parse(text), now = t.planets[id] || { real: false, invented: true, kinds: [] };
+      if (c) { more.kinds = c.land.map(i => more.kinds[i]); more.grounds = Object.fromEntries(more.kinds.map(k => [k.ground, more.grounds[k.ground]])); } telling(more.kinds, numbers.cast);
       view.wild = { ...view.wild, table: { grounds: { ...t.grounds, ...more.grounds }, planets: { ...t.planets, [id]: { ...now, kinds: [...now.kinds.filter(k => !k.made), ...more.kinds] } } } };
       herdsOf([id]); dispatchEvent(new CustomEvent('genesis:kinds', { detail: { body: id } }));
     }).catch(e => { delete folk[id]; console.warn('world: animals of ' + id + ': ' + e.message); });
@@ -1331,11 +1360,11 @@ async function mount(canvas, o) {
     /// A check: the highest wall between two tiles of the last frame, in pixels, and the steps of their meshes in metres, below zero for drafts.
     walls() { const p = M._malloc(16), n = M._world_walls(p), at = [...M.HEAPF64.subarray(p >> 3, (p >> 3) + 2)]; M._free(p); return { pixels: n, between: at }; },
     holes() { const p = M._malloc(16), n = M._world_holes(p), at = [...M.HEAPF64.subarray(p >> 3, (p >> 3) + 2)]; M._free(p); return { n, lat: at[0], lon: at[1] }; },
-    state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 27); return { body: names[s[0]], craft: M.UTF8ToString(M._world_craft()) || null, lat: s[1], lon: s[2], distance: s[3], ground: ages.now && names[s[0]] === ages.now.body ? 0 : s[21], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10], between: s[11], galaxy: s[12],
+    state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 28); return { body: names[s[0]], craft: M.UTF8ToString(M._world_craft()) || null, lat: s[1], lon: s[2], distance: s[3], ground: ages.now && names[s[0]] === ages.now.body ? 0 : s[21], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10], between: s[11], galaxy: s[12],
         // For the panel of the hour (atlas/daytime.js) and the searchlight (atlas/lamp.js): the place under the star, null at the star itself; the place under the eye.
         starless: s[13] === 2, sun: s[13] === 1 ? { lat: s[14], lon: s[15], real: !!s[16] } : null, shadow: !!s[17], eye: { lat: s[18], lon: s[19] }, radius: s[20],
         // How many times faster than in truth the clouds move, null where there are none: the page has to say so.
-        cloudPace: s[22] || null, orbit: s[3] > s[20] * .6, sea: !!s[23], bed: s[25] || null, near: !!s[24], town: ages.now && names[s[0]] === ages.now.body ? 0 : s[26] }; },
+        cloudPace: s[22] || null, orbit: s[3] > s[20] * .6, sea: !!s[23], bed: s[25] || null, near: !!s[24], town: ages.now && names[s[0]] === ages.now.body ? 0 : s[26], mire: ages.now && names[s[0]] === ages.now.body ? 0 : s[27] }; },
     /// In the air of a giant: {pressurePa, temperatureC, windMs, light, layer (its name in giants.json or null), basis: 'measured' | 'computed', altitude, end}; null elsewhere.
     get depth() {
       const p = M._world_depth() >> 3; if (!p) return null; const s = M.HEAPF64.subarray(p, p + 8), b = airs(this.state().body), l = b && (b.layers[s[4]] || b.inside && b.inside.layers[s[4] - b.layers.length]);
@@ -1394,14 +1423,51 @@ async function mount(canvas, o) {
       const w = pool.filter(w => !w.dead).reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (!w || sought.has(body)) return [];
       return new Promise(ok => { sought.set(body, ok); setTimeout(() => { if (sought.get(body) === ok) { sought.delete(body); ok([]); } }, 30000); w.postMessage({ vistas: body, count }); });
     },
-    /// Who lives in the water of an invented planet: [{name, line, film}]; empty where nobody does, and for real worlds.
+    /// Who lives in the water of an invented planet: [{name, line, film, main: one of the few to name}]; empty where nobody does, and for real worlds.
     shoals: id => pools[id] && pools[id].kinds || [],
+    /// How many kinds a planet has, before anybody lands: {animals, plants: both with those of the water, seaAnimals, seaPlants, stage: how far its life went, 'none', 'subsurface',
+    /// 'microbial', 'plants' or 'animals'}. Only kinds that can be met there (Census.h). Null for the Earth, for stars, and where nobody has counted. Waits until the maps of the planet are here.
+    async census(id = this.state().body) {
+      const none = stage => ({ animals: 0, plants: 0, seaAnimals: 0, seaPlants: 0, stage }), b = scene.bodies[names.indexOf(id)]; if (id === 'earth' || !b || /^(star|hole|neutron|ship|station)$/.test(b.look)) return null;
+      const [, p] = await planetOf(id).catch(() => [null, null]), numbers = p && !p.gas ? p.numbers || (await worlds())[id] : null; if (!numbers) return this.wild && this.wild.table.planets[id] ? null : none('none');
+      const stage = numbers.cast ? 'animals' : numbers.stage || 'none'; if (stage !== 'animals' && stage !== 'plants') return none(stage);
+      if (stage === 'plants') { const c = await tally(id); return c && { ...none(stage), plants: c.plants }; }
+      const living = await numbersOf(id); if (!living) return null; if (living.cast) { const [table, pool, c] = await Promise.all([lands(id, living).raw, pond(id), tally(id)]), sea = pool ? pool.kinds.length : 0; return { ...none(stage), animals: (table ? heads(JSON.parse(table).kinds) : 0) + sea, seaAnimals: sea, plants: c ? c.plants : 0 }; }
+      const [c, table] = await Promise.all([counted(id, living), lands(id, living).raw]); if (!c) return null; const all = JSON.parse(table).kinds;
+      return { ...none(stage), animals: heads(c.land.map(i => all[i])) + c.sea.length, seaAnimals: c.sea.length, plants: c.plants };
+    },
     /// Down into its nearest water shallow enough for daylight at the bed; false where there is none.
-    async wade(id = this.state().body) {
+    wade(id = this.state().body) { return this.sound(id, false, bed => ({ depth: bed - 5, look: -6 })); },
+    /// Down into its nearest open deep, where a giant comes by (docs/leviathans.md); which: 0 grazer, 1 ribbon, 2 bell, -1: whoever is next. False where none lives or no sea is so deep.
+    async abyss(which = -1, id = this.state().body) {
+      const p = await this.sound(id, true, bed => ({ depth: Math.min(bed - 180, 240), look: -2 })); if (!p) return false;
+      for (let k = 0; k < 300; k++) { if (this.state().body === id && this.under && M._world_leviathan_call(which)) return p; await new Promise(ok => setTimeout(ok, 100)); } return false;
+    },
+    /// The giant that is near: {name, plan, length, metres to its skin, calls: how many times it has raised its voice, state: 'comes', 'beside', 'leaves'}; null: none. leviathans: how many kinds live in the sea at hand.
+    get giant() { const p = M._world_leviathan() >> 3, s = M.HEAPF64; return s[p + 1] ? { name: ['Громада', 'Лента', 'Колокол'][s[p + 2]], plan: s[p + 2], length: s[p + 3], metres: s[p + 4], calls: s[p + 5], state: ['', 'comes', 'beside', 'leaves'][s[p + 6]] } : null; },
+    get leviathans() { return M.HEAPF64[M._world_leviathan() >> 3]; },
+    /// To the floaters, animals under a roof of stone (docs/drifters.md), over the nearest open deep of a planet; the largest dives in so many seconds, 200 at most. under: to them from below. False where none live.
+    async raft(id = this.state().body, { seconds = 45, under = false } = {}) {
+      let p = null; if (!await this.sound(id, true, () => null, q => p = q)) return false; const s = this.state(), at = { body: id, lat: p.lat, lon: p.lon, heading: s.heading || 0 };
+      const there = () => M._world_drifter_call(names.indexOf(id), p.lat, p.lon, seconds); for (let k = 0; !there(); k++) { if (k > 100 || this.state().body !== id) return false; if (k === 0) this.go({ ...at, distance: 260, tilt: 74 }); await new Promise(ok => setTimeout(ok, 100)); }
+      if (under) this.dive({ ...at, lat: p.lat - Math.cos(at.heading * Math.PI / 180) * 78 / p.metres, lon: p.lon - Math.sin(at.heading * Math.PI / 180) * 78 / p.metres / Math.max(Math.cos(p.lat * Math.PI / 180), .05), depth: 30, look: 24 }); else this.go({ ...at, distance: 260, tilt: 74 });
+      return p;
+    },
+    /// The floater nearest to the camera: {metres, wide, down: metres of water over its stone, state: 'afloat', 'closes', 'dives', 'below', 'rises', count: how many are in the picture}; null: none. drifters: do they live in the sea at hand.
+    get drifter() { const p = M._world_drifter() >> 3, s = M.HEAPF64; return s[p + 1] ? { count: s[p + 1], metres: s[p + 2], wide: s[p + 3], down: s[p + 4], state: ['afloat', 'closes', 'dives', 'below', 'rises'][s[p + 5]] } : null; },
+    get drifters() { return !!M.HEAPF64[M._world_drifter() >> 3]; },
+    async sound(id, deep, pose, only) {
       const body = names.indexOf(id), s = this.state(); for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 300) return false; await new Promise(ok => setTimeout(ok, 100)); }
       const w = pool.filter(w => !w.dead).reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (!w || sought.has('shoal')) return false;
-      const place = await new Promise(ok => { sought.set('shoal', ok); setTimeout(() => { if (sought.get('shoal') === ok) { sought.delete('shoal'); ok(''); } }, 30000); w.postMessage({ shoal: body, lat: s.lat, lon: s.lon }); });
-      if (!place || this.state().body !== id) return false; const [lat, lon, bed] = place.split(' ').map(Number); this.dive({ body: id, lat, lon, depth: bed - 5, heading: s.heading || 0, look: -6 }); return { lat, lon, bed };
+      const place = await new Promise(ok => { sought.set('shoal', ok); setTimeout(() => { if (sought.get('shoal') === ok) { sought.delete('shoal'); ok(''); } }, 30000); w.postMessage({ shoal: body, deep, lat: s.lat, lon: s.lon }); });
+      if (!place || this.state().body !== id) return false; const [lat, lon, bed] = place.split(' ').map(Number); if (only) { only({ lat, lon, bed, metres: scene.bodies[body].radius * Math.PI / 180 }); return true; } this.dive({ body: id, lat, lon, heading: s.heading || 0, ...pose(bed) }); return { lat, lon, bed };
+    },
+    /// Beside the water of the nearest bog or swamp (planet/Marsh.h): {lat, lon, warm: 0 a peat bog, 1 a swamp with trees in the water}; false where there is none. `how`: of the camera, as for go().
+    async marsh(id = this.state().body, how = {}, from = this.state()) {
+      const body = names.indexOf(id); for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 300) return false; await new Promise(ok => setTimeout(ok, 100)); }
+      const w = pool.filter(w => !w.dead).reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (!w || sought.has('marsh')) return false;
+      const place = await new Promise(ok => { sought.set('marsh', ok); setTimeout(() => { if (sought.get('marsh') === ok) { sought.delete('marsh'); ok(''); } }, 60000); w.postMessage({ marsh: body, lat: from.lat, lon: from.lon }); });
+      if (!place) return false; const [lat, lon, warm, heading] = place.split(' ').map(Number); this.go({ body: id, lat, lon, distance: 8, tilt: 80, heading, ...how }); return { lat, lon, warm, heading };
     },
     /// Named places of a body: [{lat, lon, ...}], replaced by the next call; spotted(): those in sight, {i: its number, x, y in shares of the page, strength, metres}.
     spots(id, list = []) { this.placed = list; const b = names.indexOf(id), a = new Float64Array(list.flatMap(p => [p.lat, p.lon])); heap(new Uint8Array(a.buffer), p => M._world_spots(b, p, list.length)); return this; },
@@ -1753,6 +1819,14 @@ async function mount(canvas, o) {
     },
     /// All bodies of the system a body belongs to, rows [id, what it goes round]; the star first, round null.
     kin(body = this.state().body) { const B = scene.bodies, root = i => { while (B[i].parent >= 0) i = B[i].parent; return i; }, i = names.indexOf(body); if (i < 0) return []; const r = root(i); return B.flatMap((b, k) => root(k) === r && called(k) ? [[called(k), b.parent >= 0 ? called(b.parent) : null]] : []); },
+    /// The ground of a planet that came with its numbers alone, as the files of a globe: {info, files: {'height.bin', 'ground.jpg'}, maps: {life, ground, clouds}, each {w, h, data: RGBA}}, addresses
+    /// good until free(). Made here if nobody has been there, a second or two; null: it has none, or its files lie on the server.
+    async ground(id) {
+      await seed(id); const g = made[id]; if (!g) return null; const { relief, pictures, clouds } = g.files.ready, wide = (rgb, w, h) => { const data = new Uint8ClampedArray(w * h * 4).fill(255); for (let i = 0, n = rgb ? w * h : 0; i < n; i++) { data[i * 4] = rgb[i * 3]; data[i * 4 + 1] = rgb[i * 3 + 1]; data[i * 4 + 2] = rgb[i * 3 + 2]; } return { w, h, data }; };
+      const [life, ground] = await Promise.all(pictures.slice(0, 2).map(async p => wide(new Uint8Array(await p.blob.arrayBuffer()), p.width, p.height))), sky = clouds ? wide(clouds.data, clouds.width, clouds.height) : { w: 2, h: 1, data: new Uint8ClampedArray(8) };
+      const c = new OffscreenCanvas(ground.w, ground.h); c.getContext('2d').putImageData(new ImageData(ground.data, ground.w, ground.h), 0, 0); const files = { 'height.bin': URL.createObjectURL(await new Response(relief.stream().pipeThrough(new CompressionStream('deflate'))).blob()), 'ground.jpg': URL.createObjectURL(await c.convertToBlob()) };
+      return { info: g.info, files, maps: { life, ground, clouds: sky }, free: () => Object.values(files).forEach(u => URL.revokeObjectURL(u)) };
+    },
     /// Is the body there at the age shown?
     there(id) { const q = this.past && this.past.bodies && this.past.bodies[id]; return !q || q[0] > 0; },
     layout(a) { const n = this.anchor = { x: .5, y: .5, radius: .37, ...this.anchor, ...a }; M._world_layout(n.x, n.y, n.radius); return this; },

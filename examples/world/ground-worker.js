@@ -337,8 +337,16 @@ onmessage = async e => {
     return;
   }
   if (m.close !== undefined) { for (const w of [...line, ...doing]) if (w.body === m.close) drop(w.key); if (bodies[m.close] !== undefined) g._world_close(bodies[m.close]); delete bodies[m.close]; delete measured[m.close]; return; }
+  // Who finds a place on the maps of a planet (Census.h): a few parts at a time, tiles go first.
+  if (m.census !== undefined) {
+    let text = ''; try {
+      const enc = new TextEncoder(), c = held([enc.encode(m.table + '\0'), enc.encode(m.sea + '\0')], (t, w) => g._world_census(t, w)), n = g._world_census_parts(); let i = 0;
+      for (; i < n && bodies[m.census] !== undefined; i++) { g._world_census_part(c, bodies[m.census], i); if (i % 4 === 3) await breathe(); }
+      text = g.UTF8ToString(g._world_census_end(c, i === n && bodies[m.census] !== undefined ? bodies[m.census] : -1)); } catch (x) { console.warn('census: ' + x.message); }
+    postMessage({ census: m.census, text }); return; }
   // The finest places of an invented planet (planet/Vistas.h), and where to stand.
-  if (m.shoal !== undefined) { let place = ''; try { if (bodies[m.shoal] !== undefined) place = g.UTF8ToString(g._world_shoal(bodies[m.shoal], m.lat, m.lon)); } catch (x) { console.warn('shoal: ' + x.message); } postMessage({ shoal: m.shoal, place }); return; }
+  if (m.shoal !== undefined) { let place = ''; try { if (bodies[m.shoal] !== undefined) place = g.UTF8ToString(g[m.deep ? '_world_deep' : '_world_shoal'](bodies[m.shoal], m.lat, m.lon)); } catch (x) { console.warn('shoal: ' + x.message); } postMessage({ shoal: m.shoal, place }); return; }
+  if (m.marsh !== undefined) { let place = ''; try { if (bodies[m.marsh] !== undefined) place = g.UTF8ToString(g._world_marsh(bodies[m.marsh], m.lat, m.lon)); } catch (x) { console.warn('marsh: ' + x.message); } postMessage({ marsh: m.marsh, place }); return; }
   if (m.vistas !== undefined) { let list = []; try { if (bodies[m.vistas] !== undefined) list = JSON.parse(g.UTF8ToString(g._world_vistas(bodies[m.vistas], m.count))); } catch (x) { console.warn('vistas: ' + x.message); } postMessage({ vistas: m.vistas, list }); return; }
   if (m.verdure !== undefined) { if (bodies[m.verdure] !== undefined) g._world_verdure(bodies[m.verdure], m.years); postMessage({ verdant: m.verdure }); return; }
   if (m.tread !== undefined) { if (bodies[m.tread] !== undefined) g._world_tread(bodies[m.tread], m.lat, m.lon, m.begins); return; }

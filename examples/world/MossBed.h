@@ -51,19 +51,21 @@ struct MossBed {
         const double R=s.radius(), sea=s.sea(), cell=t.side(R)/kSide; const auto& F=planet::kFaces[t.face]; const planet::Vec middle=t.at(.5,.5)*(R+high[(N/2+1)*W+N/2+1]);
         // Where moss thins out the colour of the ground is half that of soil; the moss itself keeps its own.
         const planet::Cover* green=cover; for (const auto& c:cover) if (c.grass>green->grass) green=&c;
-        std::vector<Sprig> all;
+        std::vector<Sprig> all; const bool boggy=s.mire(t.at(.5,.5)).share>.3;
         for (int j=0;j<kSide;++j) for (int i=0;i<kSide;++i) {
             const std::int64_t X=std::int64_t(t.x)*kSide+i, Y=std::int64_t(t.y)*kSide+j; const auto h=Meadow::mix(std::uint32_t(X),std::uint32_t(Y),std::uint32_t(t.face)+31u), g=Meadow::mix(h,77,5);
             const double u=(i+.5+(Meadow::part(h,0)-.5)*.55)/kSide, v=(j+.5+(Meadow::part(h,1)-.5)*.55)/kSide, x=u*N, y=v*N; const int a=std::min(int(x),N-1), b=std::min(int(y),N-1); const double p=x-a, q=y-b;
-            const auto at=[&](int n, int m) { return high[(b+m+1)*W+a+n+1]; }; const auto& c=cover[(b+(q>.5)+1)*W+a+(p>.5)+1]; if (c.grass<8 && c.trees<8) continue;
+            const auto at=[&](int n, int m) { return high[(b+m+1)*W+a+n+1]; }; const auto& c=cover[(b+(q>.5)+1)*W+a+(p>.5)+1]; if ((c.grass<8 && c.trees<8) || c.lake>127) continue;
             const double ground=(at(0,0)*(1-p)+at(1,0)*p)*(1-q)+(at(0,1)*(1-p)+at(1,1)*p)*q; if (ground<sea+.03) continue;
             const planet::Vec d=t.at(u,v), P=d*(R+ground); const auto w=sure(c,planet::dot(P,F.across),planet::dot(P,F.along));
             // Beyond the border stand fewer and fewer, small ones; inside it hardly any place is bare.
             const double luck=Meadow::part(h,2); const auto chance=[&](double e) { return luck<.997*std::pow(smooth(-.60,.25,e),1.5) ? std::clamp(.5+.5*e,.02,1.) : 0.; };
-            Sprig o; o.mat=float(chance(w[0])); o.wood=float(chance(w[1])); if (o.mat<=0 && o.wood<=0) continue;
+            Sprig o; o.mat=float(chance(w[0])); o.wood=float(chance(w[1])); 
+            const double peat=boggy ? [&] { const auto m=s.mire(t.at(u,v)); return m.share*(1-m.warm); }() : 0;      // peat moss closes over the whole bog
+            if (peat>.3 && luck<peat*.97) o.wood=std::max(o.wood,.92f); if (o.mat<=0 && o.wood<=0) continue;
             const double step=t.side(R)/N; const planet::Vec X1=planet::normalize(t.at(u+.02,v)-t.at(u-.02,v)), Y1=planet::normalize(t.at(u,v+.02)-t.at(u,v-.02)), n=planet::normalize(d-X1*((at(1,0)-at(0,0))/step)-Y1*((at(0,1)-at(0,0))/step)), e=P-middle;
             o.at[0]=float(e.x); o.at[1]=float(e.y); o.at[2]=float(e.z); o.up[0]=float(n.x); o.up[1]=float(n.y); o.up[2]=float(n.z); o.turn=float(Meadow::part(g,0)*2*planet::kPi); o.dice=float((g>>8&65535)/65535.);
-            o.size=float(cell/.0234*(.80+.50*Meadow::part(g,3))); { const double own=c.grass>=8 ? std::clamp(1.2-1.2*c.grass/std::max<double>(green->grass,1),0.,1.) : 0; double q=0; for (int k=0;k<3;++k) q=q*256+std::round(c.color[k]+(green->color[k]-c.color[k])*own); o.color=float(q); } all.push_back(o);
+            o.size=float(cell/.0234*(.80+.50*Meadow::part(g,3))); { const double own=c.grass>=8 && peat<=.3 ? std::clamp(1.2-1.2*c.grass/std::max<double>(green->grass,1),0.,1.) : 0; double q=0; for (int k=0;k<3;++k) q=q*256+std::round(c.color[k]+(green->color[k]-c.color[k])*own); o.color=float(q); } all.push_back(o);
         }
         if (all.empty()) return;
         const double head[4]{middle.x,middle.y,middle.z,0}; out.resize(sizeof head+all.size()*sizeof(Sprig)); std::memcpy(out.data(),head,sizeof head); std::memcpy(out.data()+sizeof head,all.data(),all.size()*sizeof(Sprig));

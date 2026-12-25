@@ -10,8 +10,8 @@ using planet::Vec;
 /// Forage: the walk with the muzzle in the grass; Alert: the head up, all ears; Shake: head and neck, rain or flies off; Groom: the teeth at its own
 /// flank; Spar: the head down against another's; Lie: the legs folded under the body;
 /// Work: hands busy with a thing before it, of folk whose model has a clip of that name.
-enum class Deed : std::uint8_t { Stand, Walk, Graze, Look, Fly, Glide, Run, Forage, Alert, Shake, Groom, Spar, Lie, Work };
-constexpr int kDeeds=14;
+enum class Deed : std::uint8_t { Stand, Walk, Graze, Look, Fly, Glide, Run, Forage, Alert, Shake, Groom, Spar, Lie, Work, Guard };      // Guard: armed ones draw in, curl up or raise their quills (Guard.h)
+constexpr int kDeeds=15;
 /// The feet carry it on: the pose goes by `phase`.
 constexpr bool strides(Deed d) { return d==Deed::Walk || d==Deed::Run || d==Deed::Forage; }
 
@@ -30,6 +30,7 @@ struct Beast {
     bool rooted=false;              // stands upright on any slope and never steps
     bool low=false;                 // rooted and wider than tall: lies along the ground instead
     bool led=false;                 // sent by hand: may appear before the eye
+    double rolled=0; float curl=0;  // metres it has rolled, over its size; how far it has closed to a wheel (Rolling.h), or drawn up the legs it pushes with
     float gape=0;                   // how far its mouth is open: 0 shut, 1 as wide as it goes
     float butts=1;                  // in a fight: 1 the head down against the other's, 0 thrown up to roar
     std::uint32_t cry=0;            // how many times it has called so far; another number than before: it begins to call now

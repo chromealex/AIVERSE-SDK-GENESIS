@@ -7,7 +7,8 @@
 //   GenesisEpochs.year         of a planet with a people: the year of their history while the age is today's, null is now, the past is negative
 //   GenesisEpochs.setYear(y)   another year; the age goes back to today, and the ground, the climate and the stars stay as they are
 //   genesis:year               {world, year} after each change. genesis:nation {world}: its world.nation has come or changed (nationTold() of world/NationLand.h):
-//                              {from, to, ended, stalled, steps: [{year, name, ru, life: {ru}}]}; without it there is no scale of years
+//                              {from, to, ended, stalled, steps: [{year, name, ru, life: {ru}}]}; without it there is no scale of years. The neighbours such a people can come to have
+//                              the same scale (works.js), and a body with no story of its own has that scale alone
 //
 // Numbers: world/era.js (the star, orbits, which bodies are there), atlas/<planet>/evolution/ by atlas/time.js (the planet itself).
 // Drawing: view.era() and view.age() of world/world.js. A body without a story of its own keeps today's look, and the panel says so.
@@ -25,6 +26,7 @@ el.innerHTML = `<button type="button" class="fold" aria-expanded="false">${icon(
 <div class="rail"><canvas width="900" height="1"></canvas><canvas class="sunny" width="900" height="1"></canvas><div class="marks"></div><i class="today"></i><div class="dots"></div><i class="knob"></i><input type="range" min="0" max="10000" step="1"></div>
 <div class="say" aria-live="polite"><button type="button" class="step" data-step="-1">${icon('<path d="M14.500 6 8.500 12l6 6"/>')}</button><p><b></b> <em></em> <span></span></p><button type="button" class="step" data-step="1">${icon('<path d="m9.500 6 6 6-6 6"/>')}</button></div>
 <div class="years" hidden><div class="told"><button type="button" class="step" data-stage="-1">${icon('<path d="M14.500 6 8.500 12l6 6"/>')}</button><p aria-live="polite"><small></small><b></b> <span></span></p><button type="button" class="step" data-stage="1">${icon('<path d="m9.500 6 6 6-6 6"/>')}</button></div>
+<details><summary></summary><small></small></details>
 <div class="stages"></div><div class="rail"><div class="line"></div><div class="dots"></div><i class="today"></i><i class="knob"></i><input type="range"></div></div>`;
 const $ = s => el.querySelector(s), rail = $('.rail'), input = $('input');
 document.querySelector('#spots').after(el);
@@ -50,8 +52,8 @@ const calmDay = t => t < .06 ? null : t < 4.57 ? [T('Молодое Солнце
 // ---- the moment ---------------------------------------------------------------------------------------
 let world = null, story = null, base = '', view = null, t = null, playing = false, raf = 0, then = 0, turn = 0, told = null, events = [], kin = {}, busy = 0;
 const stories = {}, tale = b => stories[b] = stories[b] || window.GenesisTime.story(b).catch(e => { delete stories[b]; throw e; });
-const solar = () => world && world.set === 'solar', stars = () => !!(story && story.set), END = () => solar() ? GenesisEra.END : story.endGyr, NOW = () => solar() ? GenesisEra.NOW : story.nowGyr;
-const toX = q => solar() ? GenesisEra.toX(q) : story.x(q), toT = x => solar() ? GenesisEra.toT(x) : story.t(x), age = () => t ?? NOW();
+const solar = () => world && world.set === 'solar', stars = () => !!(story && story.set), folk = () => !!world && !solar() && !story, END = () => solar() ? GenesisEra.END : story ? story.endGyr : 0, NOW = () => solar() ? GenesisEra.NOW : story ? story.nowGyr : 0;
+const toX = q => folk() ? 0 : solar() ? GenesisEra.toX(q) : story.x(q), toT = x => solar() ? GenesisEra.toT(x) : story.t(x), age = () => t ?? NOW();
 const where = w => w && w.maps && w.atlas && w.atlas.ages ? `atlas/${w.atlas.slug}/` : '';
 const scene = () => window.GENESIS_EXPLORE && window.GENESIS_EXPLORE.flight;
 const era = () => solar() ? GenesisEra.solar(age(), kin[world.id] = kin[world.id] || view.kin(world.id)) : GenesisEra.other(story, age());
@@ -99,7 +101,7 @@ let quiet = true; function gauges(e) {
   dispatchEvent(new CustomEvent('genesis:world', { detail: d }));
 }
 function set(q, still) {
-  if (!world) return; turnYear(null); if (!still) cancelAnimationFrame(way_); if (q != null) { q = clamp(q, 0, END()); if (Math.abs(q - NOW()) < 1e-6) q = null; } t = q; if (!still) play(false);
+  if (!world) return; if (folk()) { turnYear(null); return; } turnYear(null); if (!still) cancelAnimationFrame(way_); if (q != null) { q = clamp(q, 0, END()); if (Math.abs(q - NOW()) < 1e-6) q = null; } t = q; if (!still) play(false);
   if (q == null) draw();      // at once: a flight that is asked for next starts from the world of today
   else if (!busy) busy = requestAnimationFrame(() => { busy = 0; draw(); }); words(); if (stars()) return; clearTimeout(set.late); set.late = setTimeout(away, 700);
 }
@@ -132,7 +134,9 @@ function line() {      // what is told of the moment: [title, text, from]
   return [a, b + (same ? ' ' + (q > NOW() ? T('Сама поверхность показана сегодняшней: какой она станет, точно не известно.') : T('Сама поверхность показана сегодняшней: какой она была, точно не известно.')) : ''), 'papers'];
 }
 function words() {
-  if (!world) return; const q = age(), d = NOW() - q, x = toX(q);
+  if (!world) return; el.classList.toggle('folk', folk());
+  if (folk()) { years(); $('.fold span').textContent = year ? ago(year) : T('История народа'); $('.fold b').textContent = ''; $('.fold').setAttribute('aria-label', T('История народа')); el.classList.remove('past'); box.classList.remove('epoch', 'adrift'); return; }
+  const q = age(), d = NOW() - q, x = toX(q);
   $('.age small').textContent = solar() ? T('Возраст Солнечной системы') : stars() ? T('Возраст звёзд') : T('Возраст звезды и планеты'); $('.age b').textContent = span(q);
   $('.when').textContent = t == null ? T('Сегодня') : d > 0 ? T('{span} назад', { span: span(d) }) : T('Через {span}', { span: span(-d) });
   const [a, b, from] = line(); $('.say b').textContent = a + (/[.!?]$/.test(a) ? '' : '.'); $('.say span').textContent = b; $('.say em').textContent = MADE[from] ? MADE[from]() : ''; $('.say p').title = a + '. ' + b;
@@ -148,6 +152,7 @@ const before = () => solar() && window.GENESIS_UNIVERSE ? { words: () => [T('И�
 const near = way => { const q = age(), least = stars() ? 1e-13 : 1e-6, l = [...events, { t: NOW(), words: () => [T('Сегодня')] }].sort((a, b) => a.t - b.t); return way < 0 ? l.filter(e => e.t < q - least).pop() : l.find(e => e.t > q + least); };
 let dressed = 0;
 function dress() {      // the track: the planet from afar above, the light of its star below
+  if (folk()) { words(); return; }
   const N = 900, me = ++dressed, when = Array.from({ length: N }, (_, i) => toT((i + .5) / N)), story_ = story, w = world, ours = solar(), rgb = k => `rgb(${GenesisStar.colour(k).map(v => Math.round(255 * v))})`;
   // A few milliseconds at a time: some lines take a tenth of a second and more to work out.
   const paint = (c, f) => { const g = c.getContext('2d'); let i = 0; (function go() { if (me !== dressed) return; for (const t = performance.now(); i < N && performance.now() - t < 6; i++) { g.fillStyle = f(when[i]); g.fillRect(i, 0, 1, 1); } if (i < N) setTimeout(go); })(); };
@@ -172,7 +177,7 @@ const stepped = s => s.ru ? T(s.ru) : s.name;      // every people has steps of 
 const STALLS = { time: () => T('Дальше они ещё не продвинулись: нужно больше времени.'), barren: () => T('Дальше не пройти: земля почти ничего не родит.'), heavy: () => T('Дальше не пройти: с этой планеты не взлетит ни один корабль.'), noMoon: () => T('Дальше не пройти: у планеты нет луны, на которой можно поселиться.'),
   hot: () => T('Дальше не пройти: городу на всю сушу некуда деть тепло.'), narrow: () => T('Дальше не пройти: суши слишком мало для города во всю планету.') };
 const STAGES = ['wander', 'rooted', 'shaped', 'driven', 'woven', 'leap', 'aloft', 'landed', 'ships', 'whole'];      // kEraNames of src/Nation.h
-let year = null; const Y = $('.years'), yearIn = Y.querySelector('input'), nation = () => { const n = world && world.nation; return n && n.steps && n.steps.length && Math.max(n.to || 0, 0) > n.from ? n : null; }, lastOf = n => Math.max(n.to || 0, 0);
+let year = null; const Y = $('.years'), yearIn = Y.querySelector('input'), works = () => window.GenesisWorks || null, whose = w => works() ? works().home(w) : w && w.nation ? w : null, nation = () => { const h = whose(world), n = h && h.nation; return n && n.steps && n.steps.length && Math.max(n.to || 0, 0) > n.from ? n : null; }, lastOf = n => Math.max(n.to || 0, 0);
 const ago = y => { const n = Math.max(10, Math.round(Math.abs(y) / 10) * 10); return y < 0 ? T('{n} лет назад', { n: num(n, 0) }) : T('Через {n} лет', { n: num(n, 0) }); }, when = y => y ? ago(y) : T('Сегодня');
 function turnYear(y) { if (y === year) return; year = y; if (world) words(); dispatchEvent(new CustomEvent('genesis:year', { detail: { world, year } })); }
 function setYear(y) {
@@ -180,8 +185,10 @@ function setYear(y) {
 }
 function years() {
   const n = nation(); Y.hidden = !n || t != null; if (Y.hidden) return; const y = year || 0, a = n.from, b = lastOf(n), at = v => clamp((v - a) / (b - a), 0, 1) * 100, dead = n.ended != null && y >= n.ended, i = n.steps.reduce((k, s, j) => s.year <= y ? j : k, 0), step = n.steps[i], more = STALLS[n.stalled];
-  const word = dead ? T('Этот народ вымер') : stepped(step), q = f => Y.querySelector(f), tail = !dead && more && i === n.steps.length - 1 ? ' ' + more() : '';
-  q('small').textContent = when(y) + (dead ? '' : ' · ' + T('Этап {n} из {m}', { n: STAGES.indexOf(step.name) + 1, m: STAGES.length })); q('b').textContent = word + '.'; q('span').textContent = dead ? '' : (step.life ? T(step.life.ru) : '') + tail;
+  const told = works() && works().line(world, y), word = dead ? T('Этот народ вымер') : told && told.title || stepped(step), full = v => v + (/[.!?…]$/.test(v) ? '' : '.');
+  const q = f => Y.querySelector(f), tail = !dead && !(told && told.title) && more && i === n.steps.length - 1 ? ' ' + more() : '';
+  q('small').textContent = when(y) + (dead ? '' : ' · ' + T('Этап {n} из {m}', { n: STAGES.indexOf(step.name) + 1, m: STAGES.length })); q('b').textContent = full(word); q('span').textContent = dead ? '' : (told && told.text || (step.life ? T(step.life.ru) : '')) + tail;
+  q('details').hidden = !(told && told.more); q('summary').textContent = T('Как это посчитано'); q('details small').textContent = told && told.more || '';
   // The steps come ever closer to each other: on the scale the last ones lie side by side, so each has a button of its own as well.
   const html = STAGES.map((name, k) => { const s = n.steps.find(s => s.name === name), what = s ? stepped(s) + '. ' + when(s.year) : T('Сюда они не дошли'); return `<button type="button" ${s ? `data-year="${s.year}"` : 'disabled'} ${s === step && !dead ? 'aria-current="step"' : ''} title="${esc(what)}" aria-label="${k + 1}. ${esc(what)}">${k + 1}</button>`; }).join('');
   if (years.html !== html) { const held = q('.stages').contains(document.activeElement) && document.activeElement.textContent; q('.stages').innerHTML = years.html = html; if (held) q('.stages').children[held - 1].focus(); }
@@ -195,7 +202,9 @@ Y.addEventListener('click', e => { const b = e.target.closest('button[data-year]
 yearIn.addEventListener('input', () => { const n = nation(); if (!n) return; const v = +yearIn.value, near = (lastOf(n) - n.from) * .006, hit = [0, ...n.steps.map(s => s.year)].filter(q => Math.abs(q - v) < near).sort((p, q) => Math.abs(p - v) - Math.abs(q - v))[0]; setYear(hit ?? v); });
 yearIn.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key], n = nation(); if (!d || !n) return; e.preventDefault(); const y = year || 0;
   if (e.shiftKey) { const l = [0, ...n.steps.map(s => s.year)].sort((p, q) => p - q), q = d < 0 ? l.filter(v => v < y).pop() : l.find(v => v > y); if (q != null) setYear(q); } else setYear(y + d * Math.max(10, Math.round((lastOf(n) - n.from) / 100))); });
-addEventListener('genesis:nation', e => { if (world && e.detail && e.detail.world && e.detail.world.id === world.id) { if (!nation()) turnYear(null); else if (year != null) setYear(year); years(); } });
+addEventListener('genesis:nation', e => { const h = e.detail && e.detail.world, at = window.GENESIS_EXPLORE && window.GENESIS_EXPLORE.at; if (!h) return;
+  if (el.hidden || !world || world.id !== at) { const w = window.GENESIS_EXPLORE && window.GENESIS_EXPLORE.worlds.find(w => w.id === at); if (w && whose(w) && whose(w).id === h.id) come(w).catch(x => console.warn(x)); return; }
+  if (whose(world) && whose(world).id === h.id) { if (!nation()) turnYear(null); else if (year != null) setYear(year); years(); } });
 
 input.addEventListener('input', () => { const x = input.value / 1e4, n = toX(NOW()); set(Math.abs(x - n) < .006 ? null : toT(x)); });      // today catches the knob
 input.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; e.preventDefault();
@@ -231,22 +240,22 @@ function tick(now) {      // the whole history in a minute and a half, slower be
 
 // ---- the world on the screen ------------------------------------------------------------------------------
 async function come(w) {
-  const me = ++turn, s = scene(), sunny = w && w.sun && !w.candidate && window.GenesisStarLives, known = w && (w.set === 'solar' || where(w) || sunny || w.past) && !(w.kind === 'craft'); if (!w || !s || !s.view || !s.view.era) return;
-  if (w !== world) turnYear(null);
+  const me = ++turn, s = scene(), sunny = w && w.sun && !w.candidate && window.GenesisStarLives, known = w && (w.set === 'solar' || where(w) || sunny || w.past || whose(w)) && !(w.kind === 'craft'); if (!w || !s || !s.view || !s.view.era) return;
+  const kin_ = !!w && !!world && w !== world && whose(w) && whose(w) === whose(world); if (w !== world && !kin_) turnYear(null);      // among the worlds of one people its year stays
   if (w.kind === 'craft') { if (t != null) set(null); el.hidden = true; return; }      // craft belong to our days
   if (!known) { if (t != null) { set(null); } el.hidden = true; return; }
   if (w.past && w !== world) { if (t != null) set(null); el.hidden = true; }      // the history of a planet of one's own takes seconds to work out
   if (t != null && solar() && w.set === 'solar' && gone(w.id, t)) set(null);      // who asks for a world that is no more gets it as it is today
   await Promise.all([script('world/era.js'), script(sunny ? 'world/lives.js' : 'atlas/time.js')]); let b = where(w); const next = sunny ? GenesisStarLives.story(w) : w.past ? await w.past() : b ? await tale(b).catch(() => null) : null; if (me !== turn) return;
   if (w.past) { if (!next) { el.hidden = true; world = null; return; } b = next.made.base; mine(next); }
-  if (sunny && !next) { if (t != null) set(null); el.hidden = true; return; }      // a star of another sort: nobody has worked out its life here
+  if (sunny && !next || !next && !sunny && w.set !== 'solar' && !whose(w)) { if (t != null) set(null); el.hidden = true; return; }      // a star of another sort: nobody has worked out its life here
   if (sunny && next === story && world) { world = w; shine.R = (w.radiusKm || 0) * 1000; shine.since = 0; el.hidden = false; dress(); if (t != null) draw(); else words(); return; }      // from star to star of one system the moment stays
   if (stars()) { story.set(null); view.lives(null); t = null; }
   if (t != null && next && !sunny && w !== world) s.view.ready(next, b, w.id).catch(() => {});
   // the planet left behind keeps its age until the camera is over half way: one body at a time stands at another age
   if (t != null && world && w !== world && s.view.state().flying) { const t0 = performance.now(); while (s.view.state().flying && s.view.state().body !== w.id && performance.now() - t0 < 25000) { await new Promise(ok => setTimeout(ok, 120)); if (me !== turn) return; } }
   const same = world && (world.set === 'solar') === (w.set === 'solar') && (w.set === 'solar' || world.id === w.id), left = world; if (!same && t != null) { view.era(null, left.id); t = null; }
-  view = s.view; world = w; shine.R = (w.radiusKm || 0) * 1000; shine.since = 0; story = next; base = b; el.hidden = false; dress(); if (t != null) draw(); else { told = null; quiet = true; } words();
+  view = s.view; world = w; shine.R = (w.radiusKm || 0) * 1000; shine.since = 0; story = next; base = b; el.hidden = false; dress(); if (t != null) draw(); else { told = null; quiet = true; } words(); if (kin_ && year != null) dispatchEvent(new CustomEvent('genesis:year', { detail: { world, year } }));
 }
 // A planet put together on the page (forge/past.js): its maps are made here, one after another; the track takes its colours from them as they come.
 let still = null; function mine(next) {
