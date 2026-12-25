@@ -124,6 +124,10 @@ add_executable(world_abodes examples/world/abodes_check.cpp)
 target_include_directories(world_abodes PRIVATE ${CMAKE_SOURCE_DIR} src examples/world ${AIVERSE_ROOT})
 target_link_libraries(world_abodes PRIVATE Threads::Threads)
 add_test(NAME world_abodes COMMAND world_abodes)
+# Any heap of matter gets a surface (examples/world/AbodeMass.h).
+add_executable(world_mass examples/world/mass_check.cpp)
+target_include_directories(world_mass PRIVATE ${CMAKE_SOURCE_DIR} src examples/world ${AIVERSE_ROOT})
+add_test(NAME world_mass COMMAND world_mass)
 # C++ export (skeleton, skin, UV, materials, GLB, gait clips): byte-identical GLBs
 # with morphospace/{uv,rig,materials,glb}.py on the 14 references; walkers checked
 # by forward kinematics. Set GLTF_VALIDATOR_DIR to a folder with
