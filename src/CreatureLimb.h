@@ -135,7 +135,7 @@ template<class M> void feet(M& m) {
             if (one) toe({{at(-.03,0,.86),t*.36,t*.40,l.foot},{at(.07,0,.66),t*.35,t*.37,l.foot},{at(.15,0,.50),t*.40*k,t*.39,l.foot},{at(.20,0,.40),t*.37*k,t*.32,l.foot}},0,0,0);      // the pastern, down into the edge of the horn
             else for (double e:{1.,-1.}) toe({{at(-.04,e*.12,.86),t*.25,t*.30,l.foot},{at(.05,e*.18,.66),t*.225,t*.28,l.foot},{at(.13,e*.235*k,.48),t*.215*k,t*.28,l.foot},{at(.18,e*.25*k,.38),t*.19*k,t*.24,l.foot}},0,0,0);
             if (!one) for (double e:{1.,-1.}) { m.thin.push_back(claw(at(-.27,e*.17,.62),V{0,-1,0}-A*.35+X*(e*.18),A*-1,t*.26,t*.10,-.4,l.foot,0)); m.thin.back().kind=301; } } break;
-        case Foot::column: { const int n=g.hip>3 ? 5 : 4; const Flesh& f=m.part(l.limb); const auto onto=[&](V p) { for (int q=0;q<8;++q) p=p-f.slope(p,t*.01)*(f.core(p)*.9); return p; }; for (int k=0;k<n;++k) { const double a=(2.*k/(n-1)-1)*1.02, w=n==5 ? .15 : .185; const V d=unit(A*std::cos(a)+X*std::sin(a)), s=unit(cross(V{0,1,0},d)); const double tall=.42-.07*std::fabs(a); m.thin.push_back(nail(at(.06,0,tall)+d*(t*.92),at(.06,0,.055)+d*(t*.95),s,d,t*w,t*.085,t*.02,l.foot,onto)); } } break;
+        case Foot::column: if (!m.rough_) { const int n=g.hip>3 ? 5 : 4; const Flesh& f=m.part(l.limb); const auto onto=[&](V p) { for (int q=0;q<8;++q) p=p-f.slope(p,t*.01)*(f.core(p)*.9); return p; }; for (int k=0;k<n;++k) { const double a=(2.*k/(n-1)-1)*1.02, w=n==5 ? .15 : .185; const V d=unit(A*std::cos(a)+X*std::sin(a)), s=unit(cross(V{0,1,0},d)); const double tall=.42-.07*std::fabs(a); m.thin.push_back(nail(at(.06,0,tall)+d*(t*.92),at(.06,0,.055)+d*(t*.95),s,d,t*w,t*.085,t*.02,l.foot,onto)); } } break;
         case Foot::point: break; }
         if ((kind==Foot::talon || kind==Foot::splayed) && g.soft>.4) for (std::size_t k=first;k+1<all.size() && k<first+(kind==Foot::talon ? 2 : 4);++k) m.thin.push_back(web(all[k].path,all[k+1].path,mix(.55,.92,smooth(.4,.75,g.soft)),t*.018,l.foot)); }
     for (const auto& d:m.fingers) all.push_back(d);
@@ -144,6 +144,8 @@ template<class M> void feet(M& m) {
         for (double e:{1.,-1.}) m.thin.push_back(claw(V{F.x,t*.22,F.z}+A*(t*.02),A+X*(e*.55)+V{0,.10,0},{0,1,0},t*.62,t*.115,.75,l.foot,t*.004));
         for (int k=0;k<5;++k) { const double u=.18+.17*k, e=k%2 ? 1 : -1; const V p=mix(K,H,u); m.thin.push_back(claw(p+back_*(t*.25)+X*(e*t*.13),back_+shin*.55+X*(e*.45),back_*-1,t*(1.05-.105*k),t*.105,.25,l.b,-1e9)); m.thin.back().kind=301; } }
 
+    // Whoever asks for the size alone needs no skin on the toes: only how far they reach (measure() of Creature.h, for hundreds of kinds at once).
+    if (m.rough_) { for (const auto& d:all) { Thin t; for (const auto& n:d.path) { const double floor=d.leg>=0 ? 0 : -1e9; t.rows.push_back({{n.at.x-n.wide,std::max(floor,n.at.y-n.deep),n.at.z-n.wide},{n.at.x+n.wide,n.at.y+n.deep,n.at.z+n.wide}}); } m.thin.push_back(std::move(t)); } return; }
     // The digits as bodies of their own; then the skin of each and that of its limb are told of one another.
     std::vector<int> met; for (auto& d:all) { m.digits_.emplace_back(); Flesh& f=m.digits_.back(); M::cones(f,d.path,0,0); f.join={1e-3}; f.bound(); double r=0; for (const auto& n:d.path) r=std::max(r,n.wide); f.fillet=r*.95; f.touch={&m.part(d.limb)}; met.push_back(int(m.digits_.size())-1); }
     for (std::size_t i=0;i<all.size();++i) { Flesh& own=m.part_(all[i].limb); own.fillet=m.digits_[std::size_t(met[i])].fillet; own.touch.push_back(&m.digits_[std::size_t(met[i])]); }
