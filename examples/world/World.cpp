@@ -198,6 +198,7 @@ class World {
     Sea* sea=nullptr; bool waved=false; int seaOf=-1;
     std::set<int> bygone_;                      // bodies whose animals belong to another age
     Trample trample;      // what the herd has laid down; grass and forest ask it
+    std::unique_ptr<Prints> prints;      // and what it has left in the snow; the ground draws it
     Herd* herd=nullptr; Stroll stroll; FaunaLayer* fauna=nullptr; Grass* grass=nullptr; Moss* moss=nullptr; Fallen* fallen=nullptr;
     std::vector<Name> labels;
     std::vector<Extra> extra;
@@ -1005,6 +1006,7 @@ public:
         if (herd=a.get(); !add(std::move(a))) herd=nullptr;
         if (herd) { herd->trample=&trample; if (forest) forest->trample=&trample; }
         if (herd) herd->solid=[this](int i, Vec from, Vec way, double far) { double t=-1; for (const auto& l:layers) if (l.get()!=herd) if (const double q=l->solidHit(i,from,way,t>0 ? t : far);q>0) t=q; return t; };
+        if (herd) { if (prints=std::make_unique<Prints>(lean); prints->init(*dev)) { ground.prints=herd->prints=prints.get(); herd->snow=[this](Vec d) { const auto& v=views[std::size_t(herd->body())]; return std::max(double(v.air.block.season.x),ground.white(herd->body(),d)); }; } else prints.reset(); }
         if (herd) herd->floor=[this](const Frame& f) { return [g=Ground::Floor{&views[std::size_t(f.body)],f.eye,f.unit,ground.stride},R=f.radius](Vec d, double& h, Vec* n) { return g.height(d,R,h,n); }; };
         auto w=std::make_unique<FaunaLayer>();
         if (fauna=w.get(); !add(std::move(w))) fauna=nullptr;
@@ -1109,7 +1111,7 @@ public:
         if (here && !drove.empty()) { std::erase_if(all,[&](const Beast& o) { return length(o.dir-drove[0].dir)*R<kDroveRoom; }); all.insert(all.end(),drove.begin(),drove.end()); dirty=true; }
         if (here && march.on()) {
             const Beast m=march.beast(seconds); std::erase_if(all,[&](const Beast& o) { const double both=herd->room(o.kind).swung.around*o.size+herd->room(m.kind).calm.around*m.size; return length(o.dir-m.dir)*R<std::max(march.room,both) || length(o.dir-march.land)*R<march.room; }); all.push_back(m);      // the others keep out of its way
-            for (auto& s:march.steps) if (!s.pressed && seconds>s.at-March::kAhead) { s.pressed=true; pagePaw(b,planet::latitude(s.place),planet::longitude(s.place),s.heading,s.hind,s.left ? 1 : -1,march.size,++ground.prints); march.renews.push_back({s.place,seconds+.02,s.at-.03}); march.renews.push_back({s.place,s.at-.12}); }
+            for (auto& s:march.steps) if (!s.pressed && seconds>s.at-March::kAhead) { s.pressed=true; pagePaw(b,planet::latitude(s.place),planet::longitude(s.place),s.heading,s.hind,s.left ? 1 : -1,march.size,++ground.heavy); march.renews.push_back({s.place,seconds+.02,s.at-.03}); march.renews.push_back({s.place,s.at-.12}); }
             for (auto& r:march.renews) if (r.at<=seconds) { r.at=1e30; if (r.due>0) { ground.renewRound(b,r.place,R,.75*march.size,.3,std::max(0.,r.due-seconds)); continue; } if (stones) stones->again(b,r.place,R,.75*march.size); if (grass) grass->again(b,r.place,R,.75*march.size); }
             std::erase_if(march.renews,[](const auto& r) { return r.at>1e29; }); dirty=true;
         }
@@ -1147,7 +1149,7 @@ public:
     /// The walk that ends takes its prints along, or the next one would press the same place twice and sink into it.
     void unmarch() {
         const int b=march.body; if (b<0 || std::none_of(march.steps.begin(),march.steps.end(),[](const auto& s) { return s.pressed; })) return; const double R=march.radius, round=.75*march.size;
-        pagePaw(b,0,0,0,0,0,0,++ground.prints); for (const auto& s:march.steps) if (s.pressed) { ground.renewRound(b,s.place,R,round,.3); if (stones) stones->again(b,s.place,R,round); if (grass) grass->again(b,s.place,R,round); }
+        pagePaw(b,0,0,0,0,0,0,++ground.heavy); for (const auto& s:march.steps) if (s.pressed) { ground.renewRound(b,s.place,R,round,.3); if (stones) stones->again(b,s.place,R,round); if (grass) grass->again(b,s.place,R,round); }
     }
     /// after: seconds until the foot stands. Returns whether the animal is here; kind -1 lets it go.
     bool lead(int kind, Vec land, double heading, bool left, double after, double size) {
