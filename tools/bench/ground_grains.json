@@ -50,7 +50,7 @@
 ],
 "no sheets": [
 [
-"mcCoat(three,l<3?i:j,c,g,M,hx,hy,f,v);",
+"mcCoat(three,l<3?i:j,c,g,M,hx,hy,l<3?keen:1.,f,v);",
 "f=vec4(0,0,.5,1); v=vec4(.2,.2,.2,.9);"
 ]
 ],
