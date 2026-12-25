@@ -64,7 +64,8 @@ public:
     }
     void shadow(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return; dev.setPipeline(castPipe_);
-        for (auto& s:sites_) if (s.shown && f.column.meets(s.at-f.eye,s.reach+40)) for (std::size_t k=0;k<s.forms.size();++k) { some_.clear(); int lod=f.column.texel>.12 ? 1 : 0; const auto& m=s.forms[k]; if (!s.now(m) || m.glass || !f.column.still()) continue; if (!m.count[1]) lod=0;
+        for (auto& s:sites_) if (s.shown && f.column.meets(s.at-f.eye,s.reach+40)) for (std::size_t k=0;k<s.forms.size();++k) { some_.clear(); const auto& m=s.forms[k]; int lod=f.column.texel>.12 && m.size<40 ? 1 : 0;      // a great thing throws the shadow of the form that is drawn: the light one would lie on it in patches
+            if (!s.now(m) || m.glass || !f.column.still()) continue; if (!m.count[1]) lod=0;
             for (const auto& o:s.list[k]) { const Vec mid=s.at+s.x*o.x+s.y*o.y+s.up*(o.z+m.mid.z*o.scale); const double r=m.size*o.scale; if (r>f.column.texel*.75 && planet::length(mid-f.eye)<5000 && f.column.meets(mid-f.eye,r)) some_.push_back(o); }
             put(dev,f,s,m,lod,some_,f.sunClip); }
     }
