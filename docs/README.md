@@ -61,6 +61,7 @@ Labels:
 | Houses of any outline, for any body | `src/Hollows.h` | experimental | [hollows.md](hollows.md) *RU* |
 | Buildings without parts: matter put down and taken away cell by cell | `src/Cells.h` | experimental | [cells.md](cells.md) *RU* |
 | A house of many places: rooms, storeys, stairs, hearth and yard out of noise, smoke, eyes, work and the price of land | `src/Rooms.h` | experimental | [rooms.md](rooms.md) *RU* |
+| Where all ways of building meet: each brings matter, one reckoning weighs it | `src/Ways.h` | experimental | [ways.md](ways.md) *RU* |
 | Wood and stalks round a settlement: growth, felling for fires and houses, the walk for the next load | `src/Woods.h` | experimental | [woods.md](woods.md) *RU* |
 | Of what size to cut what is laid: dried mud, burnt clay, stone, turf, snow | `src/Pieces.h` | experimental | [pieces.md](pieces.md) *RU* |
 | Houses out of long poles and flat sheets; roofs over any walls; rain that is kept | `src/Frames.h`, `src/Poles.h`, `src/Raised.h` | experimental | [frames.md](frames.md) *RU* |
@@ -80,6 +81,7 @@ Labels:
 | What a people finds beautiful, what it pays for ornament, styles by town and generation | `src/Taste.h` | experimental | [taste.md](taste.md) *RU* |
 | A settlement that grows by itself: places of houses, trodden ways, common places, a wall, fields | `src/Dwell.h` | experimental | [dwell.md](dwell.md) *RU* |
 | A town that grows by itself: streets, squares, walls, quays, the price of ground; other towns for those who fly, swim or think as one | `src/City.h` | experimental | [city.md](city.md) *RU* |
+| A town of fliers in a wood that grows together: trunks, then spires, then one building | `src/Spires.h` | experimental | [spires.md](spires.md) *RU* |
 | Living in a wood and up on trunks or posts: what height saves and costs each kind of body | `src/Grove.h` | experimental | [grove.md](grove.md) *RU* |
 | Six invented systems with life unlike the Earth's: floating grazers, groves that face a still sun, mirrored colonies | `examples/site/alien` | experimental | [alien-systems.md](alien-systems.md) *RU* |
 | Eola, an invented gas planet one can breathe on, and Verenitsa, the city that hangs in its clouds: walk the terraces, the market, the hall | `examples/world/Skytown.h` | experimental | [eola.md](eola.md) *RU* |

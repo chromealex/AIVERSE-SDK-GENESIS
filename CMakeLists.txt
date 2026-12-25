@@ -1148,6 +1148,10 @@ target_include_directories(city PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME city COMMAND city)
 add_executable(city_told examples/world/city_told.cpp)
 target_include_directories(city_told PRIVATE "${CMAKE_SOURCE_DIR}/src")
+# Fliers in a wood: from trunks to spires to one building (src/Spires.h, docs/spires.md).
+add_executable(spires tests/Spires.cpp)
+target_include_directories(spires PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME spires COMMAND spires)
 # Living in a wood and up in it: trunks that bear, the way up by body, beasts, no fence for who flies (src/Grove.h, docs/grove.md).
 add_executable(grove tests/Grove.cpp)
 target_include_directories(grove PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1157,6 +1161,10 @@ add_test(NAME grove COMMAND grove)
 add_executable(cells tests/Cells.cpp)
 target_include_directories(cells PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME cells COMMAND cells)
+# Where all ways of building meet and are weighed alike (src/Ways.h, docs/ways.md).
+add_executable(ways tests/Ways.cpp)
+target_include_directories(ways PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME ways COMMAND ways)
 # Houses of any outline, out of the body, the life and the place (src/Hollows.h, docs/hollows.md).
 add_executable(hollows tests/Hollows.cpp)
 target_include_directories(hollows PRIVATE "${CMAKE_SOURCE_DIR}/src")

@@ -2,6 +2,7 @@
 //   c++ -std=c++20 -O2 -ffp-contract=off -Isrc tests/Pieces.cpp -o pieces && ./pieces
 #include "Pieces.h"
 #include <cstdio>
+#include <cstring>
 
 using namespace aiverse::genesis; using namespace aiverse::genesis::pieces;
 namespace {
@@ -25,6 +26,14 @@ int main() {
     // Stone: with hammers of stone it is out of the question for a house, with hard edges and a crane it is not, and the blocks grow.
     { auto iron=t, crane=t; iron.rock=8; crane.rock=100; crane.liftKg=3000; const auto a=of(t,Kind::Ashlar), b=of(iron,Kind::Ashlar), c=of(crane,Kind::Ashlar); check(a.hours>3*b.hours && c.hours<b.hours && c.machine && c.kg>b.kg,"tools do not matter",a.hours,b.hours); check(b.hours>30 && b.hours<300,"labour of cut stone",b.hours); }
     { const auto snow=of(t,Kind::Ice), sod=of(t,Kind::Turf); check(snow.any() && snow.kg<1.6*t.load*snow.crew,"snow",snow.kg); check(sod.any() && std::min(sod.b,sod.h)<=.2,"turf thicker than its roots",sod.h); }
+    // The form is not told. With a frame and at our weight straight pieces come out; without a frame cushions, for nobody smooths their sides for nothing; where clay weighs little a deep frame
+    // holds it, and the rows grip one another. An arm that winds round leaves clay round where fingers would still make it flat; a pincer cannot take what is wide.
+    { const auto best=[](const Task& q, Kind k, bool whole) { return pieces::detail::best(q,k,whole); }; auto bare_=dry; bare_.frames=false; auto light=dry; light.g=3.3; light.load=60; const auto a=best(dry,Kind::Adobe,false), b=best(bare_,Kind::Adobe,true), c=best(light,Kind::Adobe,true); check(a.shape()==0,"our dried mud is not straight",a.shape(),a.slant); check(b.any() && b.shape()==6 && !b.framed,"no cushions without a frame",b.shape(),b.bulge); check(c.any() && c.shape()==1 && c.tooth()>0,"light clay is laid as ours",c.shape(),c.slant);
+      auto coil=dry, claw=dry; coil.hold=1; claw.hold=2; claw.load=coil.load=dry.load; const auto d=best(coil,Kind::Ice,true), e=best(dry,Kind::Ice,true), f=best(claw,Kind::Ashlar,true); check(d.any() && e.any() && d.shape()!=e.shape(),"it does not matter what takes the snow",d.shape(),e.shape()); check(f.any() && std::min(f.a,f.b)<=.45*claw.arm+1e-9,"a pincer opens too wide",f.b);
+      auto round=light, flat=light; round.charm=flat.charm=.15; round.curvy=1; flat.curvy=0; const auto g=best(round,Kind::Turf,true), h=best(flat,Kind::Turf,true); check(g.any() && h.any() && g.shape()!=h.shape(),"taste does not show",g.shape(),h.shape()); }
+    { ::genesis::world::mass::Mass m, r; m.make(.5,0,0,0,2,2,2); m.cells[0].stuff=7; m.cells[0].fill=255; m.pieces.push_back({7,.4f,.2f,.3f,.01f,.002f,1,30.f,.5f,0.f}); std::vector<std::uint8_t> file; m.write(file); std::size_t at=0; check(r.read(file.data(),file.size(),at) && at==file.size() && r.pieces.size()==1 && r.pieces[0].shape==1 && r.pieces[0].slant==30.f && r.pieces[0].bulge==.5f,"the form in a file");
+      // As it was written before pieces had a form: the same without the last four numbers.
+      auto old=file; const std::uint32_t mark=::genesis::world::mass::Mass::kPieced; std::memcpy(old.data(),&mark,4); old.resize(old.size()-16); at=0; check(r.read(old.data(),old.size(),at) && at==old.size() && r.pieces.size()==1 && r.pieces[0].shape==0 && r.pieces[0].along==.4f,"an older file"); }
     // In the site: a stuff like the others. Wet earth waits for every layer, dry pieces once; burnt clay comes only in pieces; the size goes to the scene, and through a file.
     { Site s; s.place.quake=0; Hands h; h.fire=h.plants=true; h.hotK=1300; h.hotHours=.01; const double c=s.body.heightM/4.5; s.have=cells::stuffs(h,c); s.time.stay=30; lay(s,h,c); int adobe=0, cob=0, whole=0; for (std::size_t i=0;i<s.have.size();++i) { const auto& q=s.have[i]; if (q.kind==Kind::Adobe) adobe=int(i)+1; if (q.kind==Kind::Cob && !q.own) cob=int(i)+1; whole+=q.kind==Kind::Fired && !(q.piece[0]>0); } check(adobe && cob && !whole,"what they can lay",adobe,whole);
       auto b=cells::ground(s,16,10,5); const auto wall=[&](int k) { auto o=b; for (int z=5;z<9;++z) for (int y=4;y<12;++y) for (int x=4;x<12;++x) if (x==4 || x==11 || y==4 || y==11) o.s[std::size_t(o.at(x,y,z))]=std::uint8_t(k); for (int z=5;z<8;++z) o.s[std::size_t(o.at(4,7,z))]=o.s[std::size_t(o.at(4,8,z))]=0; for (int y=4;y<12;++y) for (int x=4;x<12;++x) o.s[std::size_t(o.at(x,y,9))]=std::uint8_t(k); return o; };
