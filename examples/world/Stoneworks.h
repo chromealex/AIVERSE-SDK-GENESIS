@@ -16,7 +16,8 @@ namespace gfx=aiverse::gfx;
 
 class Stoneworks final : public Layer {
 public:
-    Stoneworks(std::function<void()> sun, std::function<const Air*(int)> air, bool lean) : sun_(std::move(sun)), air_(std::move(air)), lean_(lean) {}
+    /// land: metres over the radius of the ground as it is drawn now, NaN where there is none.
+    Stoneworks(std::function<void()> sun, std::function<const Air*(int)> air, std::function<double(int,Vec)> land, bool lean) : sun_(std::move(sun)), air_(std::move(air)), land_(std::move(land)), lean_(lean) {}
     const char* name() const override { return "stoneworks"; }
     void body(int b) { body_=b; }
     const std::string& error() const { return error_; }
@@ -39,7 +40,8 @@ public:
         // What this distance asks for; a tile stands until all of its four can take its place.
         walk(f,true,[&](const planet::Tile& t, double way, double need) { any=true; ++all; if (const auto i=map_.find(planet::stones::code(t)); i!=map_.end()) { ++have; i->second.used=now_; } else open_.push_back({body_,t,(need>0 ? 40 : 8)/(1+way*.004)}); });
         for (auto i=map_.begin();i!=map_.end();) { auto& p=i->second; const float was=p.part; p.part=std::clamp(p.part+(p.aim ? step : -step),0.f,1.f); if (!p.met && p.aim) { p.met=true; if (calm_) p.part=1; } if (p.part>0) p.used=now_; if (p.part!=(p.aim ? 1.f : 0.f)) melts=true; if (was!=p.part && (p.part==0 || was==0)) log_.again(i->first);
-            if (p.corners && p.part>0) { const double d=std::max(planet::length(p.middle-f.eye)-p.radius,0.); draw_.push_back({&p,i->first,d}); close_=std::min(close_,std::max(d,.2)); }
+            if (p.corners && p.part>0 && hangs(p,f)) melts=true;
+            else if (p.corners && p.part>0) { const double d=std::max(planet::length(p.middle-f.eye)-p.radius,0.); draw_.push_back({&p,i->first,d}); close_=std::min(close_,std::max(d,.2)); }
             if (now_>p.used+(p.level>16 ? 20 : 60)) { drop(dev,p); i=map_.erase(i); } else ++i; }
         std::sort(draw_.begin(),draw_.end(),[](const Drawn& a, const Drawn& b) { return a.way<b.way; }); if (any) last_=now_; calm_=!any || map_.empty(); share_=all>0 ? have/all : 1; if (melts) share_=std::min(share_,.995);
     }
@@ -49,7 +51,7 @@ public:
     }
     void give(gfx::Device& dev, int body, const planet::Tile& t, const std::uint8_t* b, std::size_t size) override {
         if (body!=body_) return; const auto key=planet::stones::code(t); if (map_.count(key)) return; Piece p; p.level=t.level; p.used=now_; planet::stones::Head h; if (size>=sizeof h) { std::memcpy(&h,b,sizeof h); if (size!=sizeof h+std::size_t(h.points)*sizeof(planet::stones::Point)+std::size_t(h.corners)*4) return;
-            p.middle={h.middle[0],h.middle[1],h.middle[2]}; p.radius=h.radius; p.corners=h.corners; p.bytes=size-sizeof h; gfx::BufferDesc q; q.type=gfx::BufferType::Vertex; q.size=std::size_t(h.points)*sizeof(planet::stones::Point); q.data=b+sizeof h; q.label="stoneworks"; p.points=dev.createBuffer(q); q.type=gfx::BufferType::Index; q.data=b+sizeof h+q.size; q.size=std::size_t(h.corners)*4; p.index=dev.createBuffer(q); if (!p.points.valid() || !p.index.valid()) { drop(dev,p); return; } }
+            p.middle={h.middle[0],h.middle[1],h.middle[2]}; p.radius=h.radius; p.corners=h.corners; p.bytes=size-sizeof h; gfx::BufferDesc q; q.type=gfx::BufferType::Vertex; q.size=std::size_t(h.points)*sizeof(planet::stones::Point); q.data=b+sizeof h; q.label="stoneworks"; p.points=dev.createBuffer(q); q.type=gfx::BufferType::Index; q.data=b+sizeof h+q.size; q.size=std::size_t(h.corners)*4; p.index=dev.createBuffer(q); if (!p.points.valid() || !p.index.valid()) { drop(dev,p); return; } foot(p); }
         map_.emplace(key,std::move(p));
     }
     void casts(const Frame& f, Casts& out) override { if (f.body==body_) for (const auto& d:draw_) if (d.of->aim && d.way<kShade && log_.tell(d.key,f.eye,1e300,{d.of->middle,d.of->radius})) out.changed.push_back({d.of->middle,d.of->radius}); log_.sweep(&out.changed); }
@@ -79,13 +81,21 @@ public:
 
 private:
     static constexpr double kHigh=60000, kShade=6000, kMelt=.35, kWallSeen=15000;      // metres of height; how far shadows go; seconds one level takes to melt into another; five metres of wall are half a pixel there
-    struct Piece { gfx::BufferHandle points, index; Vec middle; double radius=0, used=0, seen=-1e9; std::uint32_t corners=0; std::size_t bytes=0; int level=0; float part=0; bool aim=false, met=false; };
+    struct Piece { gfx::BufferHandle points, index; Vec middle; double radius=0, used=0, seen=-1e9; std::uint32_t corners=0; std::size_t bytes=0; int level=0; float part=0; bool aim=false, met=false, stood=false; Vec foot; double land=NAN; };      // foot, land: a place under it and the height the ground has there once it is laid to the stones
     struct Drawn { Piece* of; std::uint64_t key; double way; };
     struct Block { float right[4], ahead[4], up[4], at[4], more[4], clip[16]; };
 
     static int areaOf(Vec d) { for (int i=0;i<3;++i) { const auto& a=planet::stones::kAreas[i]; const Vec m=heart(i); if (planet::dot(d,m)>1-.5*std::pow(a.reach*1.02/6371000,2)) return i; } return -1; }
     static Vec heart(int i) { static const std::array<Vec,3> h{planet::direction(planet::stones::kAreas[0].lat,planet::stones::kAreas[0].lon),planet::direction(planet::stones::kAreas[1].lat,planet::stones::kAreas[1].lon),planet::direction(planet::stones::kAreas[2].lat,planet::stones::kAreas[2].lon)}; return h[std::size_t(i)]; }
     const planet::stones::WallMap& lines(int i) const { auto& m=lines_[std::size_t(i)]; if (!m) m=std::make_unique<planet::stones::WallMap>(i); return *m; }
+    /// While the ground is still rough, it may lie far below the foot of the stones: near by they wait for it and do not hang in the air.
+    bool hangs(Piece& p, const Frame& f) const {
+        if (!std::isfinite(p.land) || !land_) return false; const double way=std::max(planet::length(p.middle-f.eye)-p.radius,0.), least=std::max(4.,way*.02)*(p.stood ? 2 : 1); const double h=land_(body_,p.foot); const bool off=!std::isfinite(h) || h<p.land-least; p.stood=!off; return off;
+    }
+    void foot(Piece& p) const {
+        namespace st=planet::stones; const Vec d=planet::normalize(p.middle); const int i=areaOf(d); if (i<0) return; double x, y; st::flat(st::kAreas[i],d,x,y); if (!i) { p.foot=d; p.land=st::gizaLand(x,y); return; }
+        const auto n=lines(i).at(x,y); if (n.away>40) return; const auto s=st::stand(st::chain(n.chain),n.t); p.foot=st::over(st::kAreas[i],s.x,s.y); p.land=s.ground;
+    }
     /// Whether a tile can hold anything, without asking a worker.
     bool holds(int area, const planet::Tile& t) const {
         if (!area) return planet::length(planet::normalize(t.at(.5,.5))-heart(0))*6371000<planet::stones::kAreas[0].reach+t.side(6371000)*.75; auto& h=held_[std::size_t(area)]; if (h.empty()) h=planet::stones::walled(area); return std::binary_search(h.begin(),h.end(),planet::stones::code(t)); }
@@ -112,7 +122,7 @@ private:
         dev.setUniforms(0,&b,sizeof b); dev.setVertexBuffer(d.of->points); dev.setIndexBuffer(d.of->index); dev.drawIndexed(d.of->corners,0);
     }
 
-    std::function<void()> sun_; std::function<const Air*(int)> air_; bool lean_=false, calm_=true; int body_=-1; std::string error_; double now_=0, last_=-1e9, share_=1, close_=1e300; std::unordered_map<std::uint64_t,Piece> map_; std::vector<Drawn> draw_; std::vector<Want> open_; CastLog log_;
+    std::function<void()> sun_; std::function<const Air*(int)> air_; std::function<double(int,Vec)> land_; bool lean_=false, calm_=true; int body_=-1; std::string error_; double now_=0, last_=-1e9, share_=1, close_=1e300; std::unordered_map<std::uint64_t,Piece> map_; std::vector<Drawn> draw_; std::vector<Want> open_; CastLog log_;
     mutable std::array<std::unique_ptr<planet::stones::WallMap>,3> lines_; mutable std::array<std::vector<std::uint64_t>,3> held_; std::array<std::vector<planet::Tile>,3> roots_; gfx::ShaderHandle shader_, cast_; gfx::PipelineHandle pipe_, castPipe_;
 
     static constexpr const char* kBlock=R"(

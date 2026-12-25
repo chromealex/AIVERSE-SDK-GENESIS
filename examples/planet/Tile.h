@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <string_view>
 #include <vector>
@@ -75,7 +76,9 @@ struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, we
     // Of running water (Rivers.h). `shoal`: under water how clearly the bed is seen, 1..255 (0: not at all, or nobody knows), and `color` is then that of the bed; on land
     // how often the river washes the place, so that nothing roots there. `flow`: the way the water runs, east and north, 128 is still. `froth`: where it breaks.
     std::uint8_t shoal=0, flow[2]{128,128}, froth=0;
-    std::uint8_t stone[3]{}; };      // the colour without the plants, for the stones that lie there; black: `color` is it
+    std::uint8_t stone[3]{};      // the colour without the plants, for the stones that lie there; black: `color` is it
+    std::uint8_t murk=0;          // of fresh water: how thick with silt it is here (Turbid.h), 0 clear .. 255
+    float deep=-1e9f; };      // metres of a river or a lake over its bed; on its banks, below 0, how far the ground stands over the water; -1e9: far from any whose bed is known
 
 /// A coloured map as a JPEG keeps it: the tone of every pixel, the hue of every two by two. Half of the bytes, and nothing is lost that
 /// the file had. Even sides.
@@ -107,6 +110,8 @@ struct Climate {
     double warmC=15;            // of the warm half of the year, at the ground's own height
     double trees=1;             // share of the land under trees for tens of kilometres round it; small in savannas and steppes
     double broad=-1;            // share of broad leaves where a satellite has told them from needles; below 0: nobody has
+    double yearC=std::numeric_limits<double>::quiet_NaN();       // what the plants of a herbarium go by: the mean of the year, lower where a frost comes that hot lands never know; NaN: not known
+    double coldC=std::numeric_limits<double>::quiet_NaN();       // of the coldest month
 };
 
 /// Trees keep so many metres above the water: a wave runs up the land.
