@@ -147,7 +147,7 @@ public:
         const int n=air_.textures;
         if (!lightDraw_.init(dev,"herd light",{air_.glsl(0)+"uniform highp sampler2D tex"+std::to_string(n)+";\n#define BONES tex"+std::to_string(n)+kLight,n+1,3})) { error_=lightDraw_.error(); return false; }
         const std::string head=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+kBlock;
-        vs_=head+kVertex; fs_=head+(air_.phone ? "#define HIDE_LAYERS 2\n" : "#define HIDE_LAYERS 4\n")+Hide::kGlsl+aiverse::genesis::creature::eye::kGlsl+kLifeTone+kTorchGlsl+"float cloudLit(vec3 p,float lit){ return lit; }      // the clouds are in the light of the animal, see kLight\n"+shade_+kFragment; cast_=std::string(kBlock)+kCast;
+        vs_=head+kVertex; fs_=head+(air_.phone ? "#define HIDE_LAYERS 2\n" : "#define HIDE_LAYERS 4\n")+Hide::kGlsl+aiverse::genesis::creature::eye::kGlsl+Jaw::kFlesh+kLifeTone+kTorchGlsl+"float cloudLit(vec3 p,float lit){ return lit; }      // the clouds are in the light of the animal, see kLight\n"+shade_+kFragment; cast_=std::string(kBlock)+kCast;
         gfx::ShaderDesc s; s.glslVertex=vs_.c_str(); s.glslFragment=fs_.c_str(); s.textureSlots=16; s.uniformSlots=7; s.label="herd"; skinShader_=dev.createShader(s);
         s={}; s.glslVertex=cast_.c_str(); s.glslFragment="void main(){}"; s.textureSlots=6; s.uniformSlots=1; s.label="herd shadow"; castShader_=dev.createShader(s);
         gfx::PipelineDesc p; p.shader=skinShader_; p.stride=sizeof(aiverse::render::ModelVertex); p.attrCount=7; p.indexType=gfx::IndexType::UInt32; p.label="herd";
@@ -598,14 +598,14 @@ void main(){
   if(abs(v_fade)<0.999){ float grain=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(0.06711056,0.00583715)))); if(v_fade>0.0 ? grain>=v_fade : grain<-v_fade) discard; }
   vec3 N=normalize(v_nrm), V=-normalize(v_pos), L=aTo.xyz, base=v_col; int look=int(h_misc.y+0.5);
   if(look==4){ o_color=vec4(rtsEncodeScene(v_col*(1.3+1.9*max(1.0-v_lamp.w,smoothstep(0.06,-0.06,dot(v_up,L))))*v_left.rgb+v_haze.rgb),1.0); return; }      // a light of its own, seen by day too
-  if(!gl_FrontFacing && look!=3) N=-N; vec3 flatN=N; float ao=1.0, rough=h_misc.z, own=0.0, px=max(length(dFdx(v_rest)),length(dFdy(v_rest)))*0.75; vec2 over=fwidth(v_lay.xy); vec3 dx=dFdx(v_pos), dy=dFdy(v_pos); vec2 dl=vec2(dFdx(v_lay.x),dFdy(v_lay.x));
+  if(look==5 ? dot(N,V)<0.0 : !gl_FrontFacing && look!=3) N=-N; vec3 flatN=N; float ao=1.0, rough=h_misc.z, own=0.0, px=max(length(dFdx(v_rest)),length(dFdy(v_rest)))*0.75; vec2 over=fwidth(v_lay.xy); vec3 dx=dFdx(v_pos), dy=dFdy(v_pos); vec2 dl=vec2(dFdx(v_lay.x),dFdy(v_lay.x));
   bool live=look==2&&v_uv.x>2.0;      // an eye of CreatureEye.h: its place on the ball lies in the coordinates of the picture, with the pupil and the colour of the lids packed over it
   if(live){ float kind=floor((v_uv.x+2.0)*0.25), lid=floor((v_uv.y+2.0)*0.25); vec2 q=v_uv.xy-4.0*vec2(kind,lid), qx=dFdx(q), qy=dFdy(q); vec3 S=normalize(v_tan.xyz), M=N-S*dot(N,S), p=vec3(q,sqrt(max(1.0-dot(q,q),1e-4))), F=normalize(M*p.z+cross(S,M)*q.y), U=cross(F,S); mat3 eye=mat3(S,U,F);
     EyeDot e=eyeAt(p,V*eye,L*eye,v_col,kind-1.0,max(length(qx),length(qy))); float shut=smoothstep(0.03,-0.03,min(mix(0.95,-0.12,v_wink)-q.y,q.y-mix(-0.95,-0.12,v_wink)))*step(0.01,v_wink); vec3 hide=vec3(floor(lid/64.0),floor(mod(lid,64.0)/8.0),mod(lid,8.0))/7.0;
     base=mix(e.color,hide*hide*0.8,shut); N=normalize(mix(eye*e.normal,flatN,shut)); ao=mix(e.open,0.8,shut); rough=mix(e.rough,0.5,shut); }
   bool wet=look==5&&v_uv.x<2.5; if(look==5){ float a=v_uv.y, what=v_uv.x; vec3 q=v_rest*(1.0/max(h_hide.y,1e-4));      // the inside of a mouth: flesh under spittle, the enamel of teeth
-    if(what<0.5||(what>1.5&&what<2.5)){ float k=1.0-smoothstep(0.15,0.7,px/max(h_hide.y,1e-4)); vec3 m=fleshAt(q,what); base*=m.x; vec3 e=vec3(dFdx(m.y),dFdy(m.y),0.0)*h_hide.y*k; vec3 r1=cross(dy,N), r2=cross(N,dx); float det=dot(dx,r1); N=normalize(abs(det)*N-sign(det)*(e.x*r1+e.y*r2)/max(h_misc.w,1e-9)); rough=m.z; ao=mix(0.35,1.0,smoothstep(-0.30,0.45,a)); }
-    else if(what<1.5){ rough=0.24; ao=0.55+0.45*smoothstep(0.0,0.5,a); base*=0.90+0.2*eyeNoise(vec2(q.x+q.z,q.y)*1.4); } else rough=0.45; }
+    if(what<0.75||(what>1.5&&what<2.5)){ float k=1.0-smoothstep(0.15,0.7,px/max(h_hide.y,1e-4)); vec2 m=fleshIn(base,q,a,what); vec3 e=vec3(dFdx(m.x),dFdy(m.x),0.0)*h_hide.y*k; vec3 r1=cross(dy,N), r2=cross(N,dx); float det=dot(dx,r1); N=normalize(abs(det)*N-sign(det)*(e.x*r1+e.y*r2)/max(h_misc.w,1e-9)); rough=m.y; ao=what>0.5&&what<1.0?0.8:mix(0.35,1.0,smoothstep(-0.30,0.45,a)); }
+    else if(what<1.5){ rough=0.24; ao=0.55+0.45*smoothstep(0.0,0.5,a); base*=(0.82+0.30*eyeNoise(vec2((q.x+q.z)*5.0,a*2.0)))*mix(vec3(0.62,0.46,0.30),vec3(1.0),smoothstep(0.02,0.40,a+0.25*eyeNoise(q.xz*2.0)-0.1)); } else rough=0.45; }
   if(look==0){
     vec3 t=v_tan.xyz-N*dot(v_tan.xyz,N); if(dot(t,t)>1e-9){ t=normalize(t); vec3 b=cross(N,t)*v_tan.w, q=texture(tex2,v_uv.xy).xyz*2.0-1.0; N=normalize(t*q.x+b*q.y+N*max(q.z,0.1)); }
     vec3 c=texture(tex1,v_uv.xy).rgb, o=texture(tex3,v_uv.xy).rgb; base*=pow(c,vec3(2.2)); ao=o.r; rough=clamp(o.g,0.3,1.0); own=o.b;
@@ -621,7 +621,7 @@ void main(){
   float spec=f*a2/(d*d*4.0*max(l*nv+0.5*a*(l+nv),1e-3))*l;
   float up=dot(N,v_up)*0.5+0.5, edge=pow(1.0-nv,4.0)*(look==2?0.0:0.10);
   vec3 bounce=h_bounce.rgb*(v_sun.rgb*h_bounce.w*0.75+v_sky.rgb), round=mix(bounce,v_sky.rgb,smoothstep(0.0,1.0,up))*ao;
-  if(wet) round=mix(round,dot(round,vec3(0.3,0.5,0.2))*(v_uv.x>0.5&&v_uv.x<1.5?vec3(1.35,0.95,0.80):vec3(2.1,0.80,0.66)),0.75);      // in a mouth what the sky sends comes back from flesh, not from the sky
+  if(wet) round=mix(round,dot(round,vec3(0.3,0.5,0.2))*(v_uv.x>0.5&&v_uv.x<1.5?vec3(1.35,0.95,0.80):vec3(1.75,0.88,0.76)),0.92);      // in a mouth what the sky sends comes back from flesh, not from the sky
   vec3 R=reflect(-V,N), mirror=mix(bounce,v_sky.rgb,smoothstep(-0.2,0.3,R.y))*(f0+(max(1.0-rough,f0)-f0)*pow(1.0-nv,5.0))*mix(1.0,0.5,rough)*ao*(wet?0.5:1.0);
   if(live) mirror=mix(bounce*0.6,v_sky.rgb*(1.0+1.2*smoothstep(0.1,0.9,R.y)),smoothstep(-0.04,0.08,R.y))*(0.035+0.75*pow(1.0-nv,5.0))*3.14159*ao*(1.0-0.7*smoothstep(0.3,0.5,rough));      // the wet film shows the sky and the edge of the ground sharply
   vec3 c=base*(v_sun.rgb*lit*shade*mix(1.0,ao,0.4)+round)+edge*(v_sky.rgb+v_sun.rgb*0.3*shade)*sqrt(max(base,vec3(0.0)))+v_sun.rgb*spec*shade+mirror;
