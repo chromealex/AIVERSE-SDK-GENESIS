@@ -45,6 +45,7 @@ public:
         const double step=tile.side(radius())/n;
         for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) {
             const auto at=std::size_t((j+1)*(n+3)+i+1); auto& h=height[at]; const double own=h; h=graded(normalize(tile.at(double(i)/n,double(j)/n)),own,step);
+            if (cover && h>own+.05 && cover[at].lake>127) { auto& c=cover[at]; c.lake=c.shoal=0; c.deep=-1e9f; c.trees=0; c.soil=200; }        // a dam through a marsh (Marsh.h)
             // What the ground painted there is a bed seen through water. Out of the water stand the stones of the bank.
             if (cover && h!=own && own<=sea() && h>sea() && ground_->water(normalize(tile.at(double(i)/n,double(j)/n)),step)>own) { auto& c=cover[at]; c.color[0]=112; c.color[1]=99; c.color[2]=85; c.rock=235; c.sand=20; c.soil=c.grass=c.trees=0; c.wet=std::uint8_t(std::clamp(255*(1-(h-sea())/2.5),0.,255.)); }
         }

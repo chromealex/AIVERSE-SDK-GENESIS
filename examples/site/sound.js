@@ -100,6 +100,16 @@ function makeRain({heavy,low},sec=17){
   }
   return level(loop(x,3*RATE));
 }
+// A bog: gas of the peat comes up in bubbles that burst, one by one and in strings. A bubble of 3 to 12 mm rings at 3.26/r Hz under one bar (Minnaert), higher under more, and rises a little as it opens.
+function makeBog({bar},sec=23){
+  const rnd=dice(37),n=(sec+3)*RATE,x=new Float32Array(n),up=Math.sqrt(bar);
+  for(let at=.2;at<sec+3;at-=Math.log(1-rnd()*.999)*.95){
+    const many=rnd()<.35?2+Math.floor(rnd()*7):1,size=.003+.009*Math.pow(rnd(),1.6),far=.12+.88*rnd()*rnd();let t=at;
+    for(let k=0;k<many;k++,t+=.05+.13*rnd()){const hz=3.26/(size*(.8+.4*rnd()))*up,long=.010+3.2*size,from=Math.floor(t*RATE);let turn=0;
+      for(let i=0;i<long*7*RATE&&from+i<n;i++){const s=i/RATE;turn+=TAU*hz*(1+.55*s/long)/RATE;x[from+i]+=far*Math.sin(turn)*Math.min(1,s/.0015)*Math.exp(-s/long);}}
+  }
+  return level(loop(x,3*RATE));
+}
 // Thunder: every piece of a crooked channel cracks at once and is heard when its own sound arrives; the air eats the high tones on the way. Heard once, from the first arrival.
 function makeThunder({km,speed}){
   const rnd=dice(31+Math.round(km*10)),pieces=170,at=[];let u=0,v=0;
@@ -184,7 +194,7 @@ function makeCry({hz,rings,seconds,rough,mouth}){
 }
 // How it comes over to somebody so far off: weaker with the way, duller as the air eats the high tones (thin air eats more), later by the speed of sound.
 const carried=(c,a)=>({gain:dB(voice(c,a).db-3)/(1+c.distance/(3+1.5*c.length)),low:clamp(1000*Math.pow(6/(.005*Math.max(c.distance,1)*101325/Math.max(a.P,1)),1/1.6),150,20000),late:c.distance/a.speed});
-const MAKE={cry:makeCry,tick:makeTick,wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,pulsar:makePulsar,hole:makeHole,rain:makeRain,thunder:makeThunder,giant:makeGiant};
+const MAKE={cry:makeCry,tick:makeTick,wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,pulsar:makePulsar,hole:makeHole,rain:makeRain,bog:makeBog,thunder:makeThunder,giant:makeGiant};
 
 // ---- the files: sound/*.mp3, cut by tools/site/sounds.py ------------------------------------------------------------
 const NASA='NASA/JPL-Caltech/LANL/CNES/CNRS/ISAE-Supaéro',IOWA='NASA, The University of Iowa, CC BY 4.0';
@@ -260,8 +270,9 @@ function pick(w,s,choice){
       const m=s.wave.metres,k=clamp(1-Math.log(Math.max(Math.abs(m)*(m<0?2.5:1),1200)/1200)/Math.log(25),0,1),period=86400/slowed(s.wave.spin),up=dB(-clamp(h/400,0,18));
       return {key:'tick',kind:'model',title:T('Часы над водой'),text:T('Каждый удар это сутки на Земле, между ударами {t} с. Счёт тот же, что у часов на странице. Когда подходит волна, тиканье и гул громче. Мысль о таких часах из фильма, звук наш.',{t:T.num(period,1)}),
         layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-7)},{make:'waves',with:waves(w,a,u),gain:dB(-4+fall)*up},{make:'wind',with:{cut:120,u:45},gain:dB(-34+34*k)*up},{make:'tick',with:{period:+period.toFixed(5)},gain:dB(-17+14*k)*up}]};}
-    return {key:(sea?'sea':'wind')+(sky&&sky.tornado?':tornado':storm?':storm':pours?':rain':''),kind:'model',title:T(sky&&sky.tornado?'Смерч рядом':storm?'Гроза рядом':pours?'Дождь и ветер':sea?'Ветер и волны':'Ветер у поверхности'),text:T('Рассчитано по плотности и составу атмосферы, скорость звука здесь {c} м/с.',{c:T.num(a.speed)})+' '+known+(loud&&' '+loud)+(storm?' '+T('Гром приходит позже молнии: звук идёт сюда столько секунд, сколько нужно по скорости звука в этой атмосфере.'):''),speed:a.speed,
-      layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-(sea?5:0))},...(sea?[{make:'waves',with:waves(w,a,u),gain:dB(-clamp(h/100,0,24)+fall)}]:[]),...rain]};
+    const bog=!sea&&s.mire>.4&&h<120&&s.mire;                // the state of the viewer says how much of a bog the place is
+    return {key:(sea?'sea':bog?'bog':'wind')+(sky&&sky.tornado?':tornado':storm?':storm':pours?':rain':''),kind:'model',title:T(sky&&sky.tornado?'Смерч рядом':storm?'Гроза рядом':pours?'Дождь и ветер':sea?'Ветер и волны':bog?'Болото':'Ветер у поверхности'),text:T('Рассчитано по плотности и составу атмосферы, скорость звука здесь {c} м/с.',{c:T.num(a.speed)})+' '+known+(loud&&' '+loud)+(bog?' '+T('Булькает газ, который выходит из торфа и лопается у поверхности. Голосов животных в расчёте нет.'):'')+(storm?' '+T('Гром приходит позже молнии: звук идёт сюда столько секунд, сколько нужно по скорости звука в этой атмосфере.'):''),speed:a.speed,
+      layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-(sea?5:0))},...(sea?[{make:'waves',with:waves(w,a,u),gain:dB(-clamp(h/100,0,24)+fall)}]:[]),...(bog?[{make:'bog',with:{bar:+clamp(a.P/101325,.1,20).toPrecision(2)},gain:dB(-9-clamp(h/5,0,24)+fall)*bog}]:[]),...rain]};
   }
   if(body&&!giant&&a.P<=THIN&&h<R*.05)return none(T('Здесь тихо'),T(a.P>.01?'Атмосфера слишком разрежена, звук в ней не слышен.':'Здесь нет атмосферы, поэтому нет и звука.'));
   if(w.pulsar)return spin(w.pulsar.id,w.pulsar,T('Это слышна звезда, вокруг которой ходит планета.'));
