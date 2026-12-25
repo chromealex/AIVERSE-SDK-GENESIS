@@ -13,7 +13,8 @@
 // the page makes the maps itself (examples/planet/Imagine.h). Planets without a surface are left out.
 //
 // `--relief`: measured heights, a height.bin or a 16-bit big-endian PGM (32768 = sea level, metres); else
-// the relief is drawn from the seed.
+// the relief is drawn from the seed. `--drawn`: such heights drawn before, those of the same planet at another
+// age: laid on like measured ones, and the planet stays one of the seed (`make`, by which its animals are made).
 // `--photo`: the land as it looks from above, black where unknown; goes along as photo.jpg for the viewer on AIVERSE.
 // `--cover`: what covers the land, an equirectangular JPEG: red trees, green herbs, blue ice, each a share of the ground.
 // `--color`: the measured colour of the ground, an equirectangular JPEG of square roots of the reflectance;
@@ -209,14 +210,14 @@ int numbers(const char* list) {
 
 int main(int argc,char** argv) try {
     if (argc==3 && std::string(argv[1])=="--numbers") return numbers(argv[2]);
-    if (argc<3) { std::cerr<<"usage: genesis_globe '<planet request>' OUT [--seed N] [--width 2048] [--relief height.bin|file.pgm] [--color file.jpg] [--cover file.jpg] [--photo file.jpg]\n       genesis_globe --numbers FILE\n"; return 2; }
+    if (argc<3) { std::cerr<<"usage: genesis_globe '<planet request>' OUT [--seed N] [--width 2048] [--relief height.bin|file.pgm | --drawn height.bin] [--color file.jpg] [--cover file.jpg] [--photo file.jpg]\n       genesis_globe --numbers FILE\n"; return 2; }
     std::uint64_t seed=1; int width=0;
-    std::string relief, color, cover, photo;
+    std::string relief, color, cover, photo; bool drawn=true;
     for (int i=3;i+1<argc;i+=2) {
         const std::string k=argv[i];
         if (k=="--seed") seed=std::stoull(argv[i+1]);
         else if (k=="--width") width=std::clamp(std::stoi(argv[i+1])/4*4,64,8192);
-        else if (k=="--relief") relief=argv[i+1];
+        else if (k=="--relief" || k=="--drawn") { relief=argv[i+1]; drawn=k=="--drawn"; }
         else if (k=="--color") color=argv[i+1];
         else if (k=="--cover") cover=argv[i+1];
         else if (k=="--photo") photo=argv[i+1];
@@ -280,7 +281,7 @@ int main(int argc,char** argv) try {
     if (!files.clouds.empty()) jpeg(out/"cloud-layer.jpg",files.clouds,m.w,m.h,91);
 
     const auto word=[](bool measured,const char* other) { return measured ? "\"measured\"" : other; };
-    const std::string j=fixed+",\"relief\":"+word(!relief.empty(),"\"drawn\"")+",\"color\":"+word(!color.empty(),"\"model\"")+",\"cover\":"+word(!cover.empty(),"\"model\"")+",\"photo\":"+(photo.empty() ? "false" : "true")+(in.rocky && relief.empty() ? ",\"make\":"+g::globe::recipe(in) : std::string())+","+files.globe+"}\n";      // make: the numbers its animals come from (src/Bestiary.h)
+    const std::string j=fixed+",\"relief\":"+word(!drawn,"\"drawn\"")+",\"color\":"+word(!color.empty(),"\"model\"")+",\"cover\":"+word(!cover.empty(),"\"model\"")+",\"photo\":"+(photo.empty() ? "false" : "true")+(in.rocky && drawn ? ",\"make\":"+g::globe::recipe(in) : std::string())+","+files.globe+"}\n";      // make: the numbers its animals come from (src/Bestiary.h)
     save(out/"globe.json",j);
     std::cout<<name<<": sea "<<fix(m.oceanShare*100,3)<<" %, ice "<<fix(m.iceShare*100,3)<<" %, cloud "<<fix(m.cloudShare*100,3)<<" %, trees "<<fix(m.treeShare*100,3)
              <<" %, heights "<<fix(m.low)<<".."<<fix(m.high)<<" m, craters "<<m.craters<<"\n";
