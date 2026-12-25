@@ -433,7 +433,8 @@ async function open(at = 0, curtain = null) {
 /// The Earth of today is given back.
 function today() { const e = window.GenesisEpochs; if (!aged) return; aged = false; if ((!visit || visit.kind) && e && e.t != null) e.set(null); }
 function leave() { opening++; visit = null; today(); crossed(); voice.close(); sound.close(); cancelAnimationFrame(raf); raf = 0; playing = false; el.hidden = true; el.classList.remove('dark'); box.classList.remove('cosmos'); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; dispatchEvent(new Event('genesis:universe')); }
-async function close() { if (el.hidden) return; const me = opening; await veil(true); if (me !== opening) return; if (view) (today(), part(), view.cosmos(false)); await wait(120); if (me !== opening) return; const back_ = from; from = null; leave(); if (back_) window.GENESIS_EXPLORE.go(back_); }
+/// No picture of the film after part(): beside a visit it would begin the next one, and the Earth would keep the age of the glade.
+async function close() { if (el.hidden) return; const me = opening; await veil(true); if (me !== opening) return; cancelAnimationFrame(raf); if (view) (today(), part(), view.cosmos(false)); await wait(120); if (me !== opening) return; const back_ = from; from = null; leave(); if (back_) window.GENESIS_EXPLORE.go(back_); }
 // To the Earth of the common scene: the last picture of the film stays over it until the scene stands, and fades.
 async function onward() {
   if (el.hidden || el.classList.contains('dark')) return; const me = opening, x = window.GENESIS_EXPLORE; play(false); cancelAnimationFrame(raf); const still = await photo(); if (me !== opening) return; if (still) box.append(still); else await veil(true);
