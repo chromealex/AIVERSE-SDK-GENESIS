@@ -97,7 +97,7 @@ struct Eye { int row=0; double angle=0, radius=0; int twin=-1; };
 struct Small {
     static constexpr int kBits=160, kLimbs=40, kEyes=8;
     std::array<Bit,kBits> bits; int n=0, trunk=0; std::array<Limb,kLimbs> limbs; int limbCount=0; std::array<Eye,kEyes> eyes; int eyeCount=0;
-    double kg=0, L=0, area=0, low=0, high=0, wide=0; V centre; int fold=1; bool mirror=true;       // L: of the trunk; area: of the skin with membranes on both sides; low, high: y
+    double kg=0, L=0, area=0, sheets=0, low=0, high=0, wide=0; V centre; int fold=1; bool mirror=true;       // L: of the trunk; area: of the skin with membranes on both sides; low, high: y
 };
 
 namespace detail {
@@ -147,8 +147,8 @@ inline bool mirrored(double a, double b) { const double s=dmath::sin(a); return 
 
 inline double denseHard(double mineral) { return 1200+1250*mineral; }       // kg/m3: cuticle and gristle 1200, bone of .67 about 2040
 inline constexpr double kMuscleKg=1060, kFatKg=920, kFleshKg=1050;
-/// Thickness of a membrane on a limb that long: a bat's wing .05 mm at 5 cm, a fish fin more; it must not tear.
-inline double sheetThick(double length) { return 2e-5+6e-4*length; }
+/// Thickness of a membrane that size: a bat's wing .05 to .1 mm at some cm; it must not tear.
+inline double sheetThick(double size) { return 2e-5+1e-3*size; }
 
 /// Grows a body straight in memory: no strings, no allocation.
 inline void grow(const Genome& genome, const Whole& w, Small& o) {
@@ -180,7 +180,8 @@ inline void grow(const Genome& genome, const Whole& w, Small& o) {
                 auto& b=o.bits[std::size_t(o.n)]; b=Bit{}; place(w,along(i),c,s,(j+.5)/links,false,x); net.all(x,y); flesh(y,b,false); b.parent=j ? o.n-1 : i; b.chain=chain; b.link=j; b.order=1; b.L=dmath::exp(.8*soft(y[dLength])); sum+=b.L;
                 const double wide=thick0*dmath::exp(1.6*soft(y[dGirth])-.35*j), flat=dmath::exp(.45*soft(y[dFlat])); b.w=wide*flat; b.h=wide/flat;
                 A=std::clamp(A+1.7*soft(y[dSink])*w.belly,-2.8,2.8); B=std::clamp(B+1.7*soft(y[dAhead]),-1.5,1.5); const double cb=dmath::cos(B); b.way=soma::unit((n*dmath::cos(A)+down*dmath::sin(A))*cb+ahead*dmath::sin(B));
-                b.sheet=std::max(0.,y[dSheet]-.3)*.18*length; if (j==links-1) l.ends=int(std::min(6.,std::max(0.,y[dSplit])*flat/w.tips)); ++o.n; }
+                b.sheet=std::min(.35,std::max(0.,y[dSheet]-.3)*.18)*length;       // wider, and its free edge hangs loose
+                if (j==links-1) l.ends=int(std::min(6.,std::max(0.,y[dSplit])*flat/w.tips)); ++o.n; }
             V p=(trunk.a+trunk.b)*.5+trunk.up*(c*trunk.h*.75)+X*(s*trunk.w*.75);
             for (int j=0;j<links;++j) {
                 auto& b=o.bits[std::size_t(l.first+j)]; b.L*=length/sum; b.a=p; p=p+b.way*b.L; b.b=p; V u=ahead-b.way*soma::dot(ahead,b.way); if (soma::len(u)<1e-3) u=n-b.way*soma::dot(n,b.way); b.up=soma::unit(u); b.side=soma::cross(b.up,b.way); }
@@ -204,10 +205,10 @@ inline void grow(const Genome& genome, const Whole& w, Small& o) {
         for (int p=0;p<o.eyeCount;++p) for (int q=p+1;q<o.eyeCount;++q) if (mirrored(o.eyes[std::size_t(p)].angle,o.eyes[std::size_t(q)].angle)) { o.eyes[std::size_t(p)].twin=q; o.eyes[std::size_t(q)].twin=p; } }
     // To the weight the genes ask for.
     double unit=0; for (int i=0;i<o.n;++i) { const auto& b=o.bits[std::size_t(i)]; unit+=kPi*b.w*b.h*b.L*(b.q*denseHard(b.mineral)+b.muscle*kMuscleKg+b.fat*kFatKg+(1-b.q-b.muscle-b.fat)*kFleshKg); }
-    const double k=power(w.kg/unit,1./3); o.kg=0; o.L=k; o.low=1e18; o.high=-1e18; o.wide=0; o.area=0; o.centre={};
+    const double k=power(w.kg/unit,1./3); o.kg=0; o.L=k; o.low=1e18; o.high=-1e18; o.wide=0; o.area=0; o.sheets=0; o.centre={}; double ends=0;
     for (int i=0;i<o.n;++i) {
         auto& b=o.bits[std::size_t(i)]; b.a=b.a*k; b.b=b.b*k; b.L*=k; b.w*=k; b.h*=k; b.sheet*=k; const double v=kPi*b.w*b.h*b.L; b.hardKg=v*b.q*denseHard(b.mineral); b.muscleKg=v*b.muscle*kMuscleKg; b.fatKg=v*b.fat*kFatKg;
-        b.kg=b.hardKg+b.muscleKg+b.fatKg+v*(1-b.q-b.muscle-b.fat)*kFleshKg+b.sheet*b.L*sheetThick(b.L)*kFleshKg; o.kg+=b.kg; o.centre=o.centre+(b.a+b.b)*(.5*b.kg); o.area+=2*kPi*mean(b.w,b.h)*b.L+2*b.sheet*b.L;
+        b.kg=b.hardKg+b.muscleKg+b.fatKg+v*(1-b.q-b.muscle-b.fat)*kFleshKg+b.sheet*b.L*sheetThick(b.L+b.sheet)*kFleshKg; o.kg+=b.kg; o.centre=o.centre+(b.a+b.b)*(.5*b.kg); o.area+=2*kPi*mean(b.w,b.h)*b.L+2*b.sheet*b.L; o.sheets+=b.sheet*b.L; if (i<S) { const double end=kPi*b.w*b.h; o.area+=i ? std::fabs(end-ends) : end; ends=end; if (i==S-1) o.area+=end; }
         const double r=std::sqrt(b.side.y*b.side.y*b.w*b.w+b.up.y*b.up.y*b.h*b.h), rx=std::sqrt(b.side.x*b.side.x*b.w*b.w+b.up.x*b.up.x*b.h*b.h); o.low=std::min(o.low,std::min(b.a.y,b.b.y)-r); o.high=std::max(o.high,std::max(b.a.y,b.b.y)+r); o.wide=std::max(o.wide,2*(std::max(std::fabs(b.a.x),std::fabs(b.b.x))+rx)); }
     o.centre=o.centre*(1/o.kg); for (int i=0;i<o.limbCount;++i) o.limbs[std::size_t(i)].length*=k;
     for (int i=0;i<o.eyeCount;++i) { auto& e=o.eyes[std::size_t(i)]; const auto& b=o.bits[std::size_t(e.row)]; e.radius=w.eye*.45*std::min(b.w,b.h); }
