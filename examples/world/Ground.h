@@ -11,6 +11,7 @@
 #include "Shade.h"
 #include "Sheet.h"
 #include "Snow.h"
+#include "Prints.h"
 #include "Space.h"
 #include "engine/render/Renderer3D.h"
 #include "engine/render/Shaders.h"
@@ -406,9 +407,12 @@ R"(#ifndef VOID
     if(snowMuch>0.25)snowOpen=snowSkin(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,g_cliff.xyz+v_pos*g_offset.w*g_offset.w*turn,landBlock(turn),turn,up,snowMuch,length(fwidth(v_pos))*g_offset.w*0.7,base,n,rough);
 #endif
 #endif
-    open*=sky;
+    open*=sky*footShade(v_pos*g_offset.w,up);
 #if defined(NEAR)&&!defined(VOID)
     open*=snowOpen;
+#endif
+#if defined(NEAR)&&!defined(VOID)
+    if(snowMuch>0.25){ vec3 way=v_pos*g_offset.w,upB=normalize(up*turn); snowPrints(g_place.xyz+way*g_offset.w*turn,upB,g_cliff.w+dot(way,normalize(aEye.xyz))+0.5*dot(way,way)/g_centre.w,turn,v,aTo.xyz,snowMuch,length(fwidth(v_pos))*g_offset.w*0.7,base,n,rough,open,shade); }
 #endif
     float nl=max(dot(n,aTo.xyz),0.0),nv=max(dot(n,v),0.0);
     // Dust without air throws light back the way it came, soil under a sky is nearer to Lambert.
@@ -627,6 +631,7 @@ void main() {
     float a=1.0-keep;
     o_color=vec4(rtsEncodeScene(c*v_left+v_haze*a),a);
 })";
+    static constexpr int kWhite=10;
     struct Node {
         planet::Tile tile;
         Vec centre; double reach=0, low=0, high=0, bottom=0, top=0, slope=.02, own=0, beds=0, asked=-1, born=0, seen=0, opened=-1;     // opened: when its children were drawn in its place; bottom, top: how low and high stands what is loaded of the tiles in it.
@@ -635,6 +640,7 @@ void main() {
         std::vector<Knot> knots;
         bool snow=false;        // snow or ice at all
         bool wood=true;         // trees at all, so leaves may lie there
+        std::array<std::uint8_t,(kWhite+1)*(kWhite+1)> white{};      // the snow that stays all year, at every few knots
         bool lake=false;        // drawn as water by the ground itself
         float water[7]{};       // Sheet::water
         bool coast=false;       // the sea may stand somewhere in it: low enough, and not a basin that no sea reaches
@@ -643,6 +649,7 @@ void main() {
         mutable std::vector<float> balls;       // round every four by four quads: middle and reach, for rays; made when first asked for
         bool ready=false, stale=false;      // stale: shown until the same tile comes anew
         double due=-1, later=-1;            // the new one is not to be seen before; the one after that
+        std::uint32_t since=0;  // the last print pressed into it (Ground::heavy)
         std::uint32_t made=0;   // how many times its mesh has been built
         std::uint32_t shown=0; int parts=0; float fade=0; double end=1e30, raised=0, put=0;      // the picture it was last drawn in, which quarters of it, how much of Knot::was it had then, and how much higher it was put, and when: for drawn()
         int had=0; float faded=0; double lifted=0; bool moved=false, dirty=false;      // of the picture before that: the quarters of it, fade and raised; Knot::was is not zero; the card does not know it yet
@@ -972,7 +979,7 @@ void main() {
             asks=0;
             if (building>=0) {
                 const int k=building; auto& n=kin[std::size_t(k)];
-                const auto v=text(vertex()), f=text(lean && !lit_ && !(k&(kNear|kVoid)) ? head()+words(k)+Forest::groundGlsl(4)+"#define LAND_FAR 1\n"+crag+lifeHigh+landFar : head()+words(k)+(lean ? lit_ ? "#define ICE_LEAN 1\n" : "#define ICE_LEAN 1\n#define LAMPLESS 1\n" : "")+(k&kFrost ? kIceGlsl : "")+((k&kNear) && !(k&kVoid) ? std::string(lean ? "#define SNOW_LEAN 1\n" : "")+kSnowGlsl : std::string())+(k&kNear ? Macro::glsl(9,3,lean,k&kGrains) : std::string())+Forest::groundGlsl(4)+(k&kVoid ? aged_ ? mariaGlsl() : "#define YOUNG 1\n" : std::string())+crag+lifeHigh+land);
+                const auto v=text(vertex()), f=text(lean && !lit_ && !(k&(kNear|kVoid)) ? head()+words(k)+Forest::groundGlsl(4)+"#define LAND_FAR 1\n"+crag+lifeHigh+landFar : head()+words(k)+(lean ? lit_ ? "#define ICE_LEAN 1\n" : "#define ICE_LEAN 1\n#define LAMPLESS 1\n" : "")+(k&kFrost ? kIceGlsl : "")+((k&kNear) && !(k&kVoid) ? std::string(lean ? "#define SNOW_LEAN 1\n" : "")+kSnowGlsl+Prints::kGlsl : std::string())+(k&kNear ? Macro::glsl(9,3,lean,k&kGrains) : std::string())+Forest::groundGlsl(4)+(k&kVoid ? aged_ ? mariaGlsl() : "#define YOUNG 1\n" : std::string())+crag+lifeHigh+land);
                 gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=kSunUniforms; d.textureSlots=kSunTextures; d.label=k&kNear ? "World ground, close" : "World ground"; n.shader=dev.createShader(d);
                 auto p=landDesc; p.shader=n.shader; n.pipe=dev.createPipeline(p); n.state=n.shader.valid() && n.pipe.valid() ? 1 : 3;
             }
@@ -1005,6 +1012,7 @@ void main() {
     std::size_t spare=800;                             // with fewer tiles than this the ones beside the picture come too, for the next turn of the head
     int shoal=-1;                                      // the body whose sea is knee-deep all over (planet/Shoals.h): there a unit of the texture is more water than there is, and the mesh tells the depth
     int keeps=4;                                       // trim(): out of the picture the ground stays down to this level, for the way back
+    const Prints* prints=nullptr;                      // what feet have left in the snow
     bool thrifty=false;                                // a phone: a tile beside the picture ages like any other out of it, also when its sisters are drawn
     std::size_t loaded=0;                              // tiles that are here, as of the last sweep of trim()
     static_assert(kMesh==40 && kGrid==120,"the shaders of the ground know these numbers");
@@ -1073,10 +1081,11 @@ void main() {
         n.coast=s.coast>0; std::copy(s.water,s.water+7,n.water);
         n.wood=false; for (int i=0;i<kTexels*kTexels && !n.wood;++i) n.wood=s.form[i*4+2]>3;       // under .02 macroGround() lays no wood
         n.snow=n.lake=false; for (int i=0;i<kTexels*kTexels && !(n.snow && n.lake);++i) { const bool lake=s.knots[0].sea>-9e5f && s.kind[i*4+1]>127 && s.kind[i*4+1]==s.kind[i*4+3] && s.form[i*4+3]>127; n.lake|=lake; n.snow|=(s.kind[i*4+1]>0 && !lake) || s.look[i*4+3]>1; }
+        for (int j=0;j<=kWhite;++j) for (int i=0;i<=kWhite;++i) n.white[std::size_t(j*(kWhite+1)+i)]=s.look[std::size_t((j*kGrid/kWhite*kTexels+i*kGrid/kWhite)*4+3)];
     }
     /// The tile in full takes the place of its draft. What it leaves is let go at the next chance: there is no device at hand here.
     void swap(Node& n) {
-        auto full=std::move(n.next); full->asked=n.asked; full->stale=n.stale; full->born=n.born; full->seen=n.seen; full->opened=n.opened; full->made=n.made+1; full->shown=n.shown; full->parts=n.parts; full->end=n.end; full->split=n.split; full->due=n.later;
+        auto full=std::move(n.next); full->asked=n.asked; full->stale=n.stale; full->born=n.born; full->seen=n.seen; full->opened=n.opened; full->made=n.made+1; full->shown=n.shown; full->parts=n.parts; full->end=n.end; full->split=n.split; full->due=n.later; full->since=n.since;
         // Both have the same knots: the new one starts where the draft stood.
         if (n.shown && !n.folded && n.shown==before_) {
             for (int i=0;i<(kMesh+1)*(kMesh+1);++i) {
@@ -1173,8 +1182,11 @@ void main() {
     /// after: seconds until it is to be seen, all of it at once; below zero: each tile as it comes.
     void renewRound(int body, Vec dir, double R, double metres, double coarsest, double after=-1) {
         if (after>=0) dues_.push_back({now+after,true});
-        for (auto& [k,n]:nodes) if (k.body==body && n.ready && k.level>0) if (const planet::Tile t{k.face,k.level,k.x,k.y}; t.side(R)/kGrid<=coarsest && planet::length(t.at(.5,.5)-dir)*R<metres+t.side(R)*.8) { n.stale=true; n.asked=-1; (n.next && n.due>now ? n.later : n.due)=after<0 ? -1 : now+after; }
+        for (auto& [k,n]:nodes) if (k.body==body && n.ready && k.level>0) if (const planet::Tile t{k.face,k.level,k.x,k.y}; t.side(R)/kGrid<=coarsest && planet::length(t.at(.5,.5)-dir)*R<metres+t.side(R)*.8) { n.stale=true; n.asked=-1; n.since=heavy; (n.next && n.due>now ? n.later : n.due)=after<0 ? -1 : now+after; }
     }
+    std::uint32_t heavy=0;     // heavy prints pressed and taken away so far, every worker counts them too
+    /// A sheet made before the last print here was pressed: whoever took it for the new one would never see that print.
+    bool old(const Key& k, std::uint32_t knows) const { const auto n=nodes.find(k); return n!=nodes.end() && n->second.ready && n->second.stale && n->second.since>knows; }
     /// Tiles that show one change of the ground come together, or it would gape between them; who is late by a third of a second is not waited for.
     bool comes(const Node& n) const { if (n.due<0) return true; if (now<n.due) return false; for (const auto& d:dues_) if (d.at==n.due) return !d.waits || now>d.at+.33; return true; }
     void gather() {
@@ -1376,6 +1388,13 @@ public:
         if (sea) { const double k=std::ldexp(1.0,level), u=std::clamp(a*k-best->tile.x,0.0,1.0)*kMesh, v=std::clamp(b*k-best->tile.y,0.0,1.0)*kMesh; const int i=std::min(int(u),kMesh-1), j=std::min(int(v),kMesh-1); const double x=u-i, y=v-j;
             const auto w=[&](int p, int q) { return double(best->knots[std::size_t(q*(kMesh+1)+p)].sea); }; *sea=w(i,j)*(1-x)*(1-y)+w(i+1,j)*x*(1-y)+w(i,j+1)*(1-x)*y+w(i+1,j+1)*x*y; }
         return true;
+    }
+    /// How much of the ground that is loaded there is under snow that stays all year, 0..1. The snow of the season is Year.h's.
+    double white(int body, Vec dir) const {
+        if (folds(body)) return 0; double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2; const Node* best=nullptr; double u=0, v=0;
+        for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l), x=std::clamp(std::floor(a*k),0.0,k-1), y=std::clamp(std::floor(b*k),0.0,k-1); const auto i=nodes.find({body,face,l,int(x),int(y)}); if (i==nodes.end()) break; if (i->second.ready) { best=&i->second; u=std::clamp(a*k-x,0.,1.); v=std::clamp(b*k-y,0.,1.); } }
+        if (!best || !best->snow) return 0; u*=kWhite; v*=kWhite; const int i=std::min(int(u),kWhite-1), j=std::min(int(v),kWhite-1); u-=i; v-=j; const auto w=[&](int p, int q) { return best->white[std::size_t(q*(kWhite+1)+p)]/255.; };
+        return (w(i,j)*(1-u)+w(i+1,j)*u)*(1-v)+(w(i,j+1)*(1-u)+w(i+1,j+1)*u)*v;
     }
     /// Height over the radius of the ground as it stands in the picture, false where no tile of it is drawn. What is loaded may be another: finer tiles
     /// wait for their neighbours or are drafts, on a steep slope tens of metres off, and an eye that keeps over those ends up under what is seen.
@@ -1828,6 +1847,7 @@ public:
         const auto bound=[&](bool near) {
             bindSun(r); v.air.bind(dev,4); dev.setTexture(11,near ? hidden.valid() ? hidden : blank : v.photo.valid() ? v.photo : blank); dev.setTexture(12,v.season.valid() ? v.season : blank); Forest::bindGround(dev,forest,v.frame.body,4);
             if (near) macro.bind(dev,v.frame,9,3,stands,chart);
+            const auto trod=prints && near ? prints->texture(v.frame.body) : gfx::TextureHandle{}; dev.setTexture(Prints::kSlot,trod.valid() ? trod : blank);
         };
         const double treeless=grains*macro.bare(v.frame.body,lean_);
         struct Sort { gfx::PipelineHandle pipe; bool close; int chart; }; std::vector<Sort> sorts; std::size_t seen=0;

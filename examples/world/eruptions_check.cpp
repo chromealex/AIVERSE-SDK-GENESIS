@@ -1,5 +1,5 @@
 // Stills of volcanoes at work (Eruptions.h, planet/Fires.h) on invented planets; the ground as in vistas_check.cpp, whose text and variables it shares.
-//   genesis_eruptions_check worlds.json ID - OUT.jpg NUMBER [WIDTH HEIGHT [LENS_DEG]]      TIME=seconds, EXPOSE=factor
+//   genesis_eruptions_check worlds.json ID - OUT.jpg NUMBER [WIDTH HEIGHT [LENS_DEG]]      TIME=seconds, EXPOSE=factor, BARE=1 no trees
 // Stills of the unique places of invented planets (planet/Vistas.h) from their points of view, on a headless GLES 3 context: the ground is
 // a coloured mesh with plain water, the trees are those of the forest layer. Not the shaders of the ground of the viewer.
 //   genesis_vistas_check worlds.json ID                                   the finest places of a planet
@@ -8,6 +8,7 @@
 // view, PLAIN=1 the land as it is without the place. SEED=number another planet of the same numbers. FINE=1 four samples a pixel.
 #include "Forest.h"
 #include "Eruptions.h"
+#include "Fumes.h"
 #include "../planet/Imagine.h"
 #include "../planet/Vistas.h"
 #include <EGL/egl.h>
@@ -81,7 +82,7 @@ int main(int argc, char** argv) {
     const auto surfaceOf=[&] { return gp::open({text,width,width/2,made.relief.data(),{width/2,width/4,life.data()},{width/2,width/4,soil.data()},{},{}}); };
     const auto surface=surfaceOf(); const auto* vistas=gp::vistasOf(surface.get()); if (!vistas) { std::fprintf(stderr,"no places there\n"); return 1; }
     const auto finest=vistas->finest(24);
-    if (argc<6) { const auto t=std::chrono::steady_clock::now(); int n=0; for (const auto* v:finest) std::printf("%2d %-8s %8.3f %8.3f  %6.0f m, %5.0f C, trees %.2f, herbs %.2f, tilt %.1f from %.0f m\n",n++,gp::Vista::kNames[v->kind],gp::latitude(v->at),gp::longitude(v->at),v->base,v->warmC,v->trees,v->herbs,vistas->pose(*v).tilt,vistas->pose(*v).distance); (void)t; std::printf("%.2f s\n",clock()); return 0; }
+    if (argc<6) { const auto t=std::chrono::steady_clock::now(); int n=0; for (const auto* v:finest) std::printf("%2d %-8s %8.3f %8.3f  %6.0f m, %5.0f C, trees %.2f, herbs %.2f, tilt %.1f from %.0f m%s\n",n++,gp::Vista::kNames[v->kind],gp::latitude(v->at),gp::longitude(v->at),v->base,v->warmC,v->trees,v->herbs,vistas->pose(*v).tilt,vistas->pose(*v).distance,v->fire.awake ? ", awake" : ""); (void)t; std::printf("%.2f s\n",clock()); return 0; }
     gp::Vista place=*finest[std::size_t(std::clamp(std::atoi(argv[5]),0,int(finest.size())-1))]; auto& eye=place.eye; eye=vistas->seat(place);
     if (const char* v=std::getenv("VIEW")) std::sscanf(v,"%lf,%lf,%lf,%lf,%lf,%lf",&eye.x,&eye.y,&eye.up,&eye.tx,&eye.ty,&eye.tup);
     const bool plain=std::getenv("PLAIN");
@@ -91,7 +92,7 @@ int main(int argc, char** argv) {
     const std::string plants=std::string(argv[3])+"/";
     const auto number=[&](const std::string& key, double other, std::size_t from=0) { const auto i=text.find("\""+key+"\":",from); return i==std::string::npos ? other : std::atof(text.c_str()+i+key.size()+3+(text[i+key.size()+3]=='[')); };
     const auto triple=[&](const std::string& key, std::size_t from, float* to) { const char* s=text.c_str()+text.find("\""+key+"\":[",from)+key.size()+4; for (int i=0;i<3;++i) { char* e; to[i]=std::strtof(s,&e); s=e+1; } };
-    const auto canopy=text.find("\"canopy\":{"); const bool wooded=canopy!=std::string::npos && surface->wood();
+    const auto canopy=text.find("\"canopy\":{"); const bool wooded=canopy!=std::string::npos && surface->wood() && !std::getenv("BARE");
     gw::ForestPlan plan; if (!wooded) plan.wood.kinds.clear(); else { plan.wood=*surface->wood(); triple("leafColor",canopy,plan.leaf); triple("stemColor",canopy,plan.bark); } gw::AirModel gas;
     gas.rayleighPermille=number("rayleighPermille",1000); gas.rayleighHeightM=number("rayleighHeightM",8000); gas.miePermille=number("miePermille",1000); gas.mieHeightM=number("mieHeightM",1200); gas.ozone=true;
 
@@ -102,7 +103,11 @@ int main(int argc, char** argv) {
     if (double dist=0, tilt=0, way=pose.heading; const char* v=std::getenv("LAKE")) if (std::sscanf(v,"%lf,%lf,%lf",&dist,&tilt,&way)>1) {      // over the lake, as the page's button looks at it: dist in radii of the crater
         const Vec m=place.at, e=gp::normalize(gp::cross(Vec{0,1,0},m)), n=gp::cross(m,e); const double a=way*gp::kPi/180, t=tilt*gp::kPi/180, r=dist*place.fire.mouth; std::printf("heading %.1f; ",way);
         f.eye=m*(R+ground.height(m,4)+r*std::cos(t))-(e*std::sin(a)+n*std::cos(a))*(r*std::sin(t)); pose.lat=gp::latitude(m); pose.lon=gp::longitude(m);
-    } const Vec up=gp::normalize(f.eye), middle=gp::direction(pose.lat,pose.lon), aim=std::getenv("VIEW") ? vistas->at(place,eye.tx,eye.ty)*(R+place.plain(eye.tx,eye.ty)+eye.tup)-f.eye : middle*(R+std::max(ground.height(middle,4),std::max(ground.sea(),-1e5)))-f.eye, look=gp::normalize(aim), east=gp::normalize(gp::cross(Vec{0,1,0},up)), north=gp::cross(up,east);
+    }
+    Vec there{}; if (double e=0, n=0, h=0, te=0, tn=0, th=0; const char* v=std::getenv("AT")) if (std::sscanf(v,"%lf,%lf,%lf,%lf,%lf,%lf",&e,&n,&h,&te,&tn,&th)==6) {      // metres east and north of the crater and over the ground: the eye, what it looks at
+        const Vec m=place.at, x=gp::normalize(gp::cross(Vec{0,1,0},m)), y=gp::cross(m,x); const auto stand=[&](double a, double b, double up) { const Vec d=gp::normalize(m+x*(a/R)+y*(b/R)); return d*(R+ground.height(d,2)+up); }; f.eye=stand(e,n,h); there=stand(te,tn,th); eye.up=h;
+    }
+    const Vec up=gp::normalize(f.eye), middle=gp::direction(pose.lat,pose.lon), aim=std::getenv("AT") ? there-f.eye : std::getenv("VIEW") ? vistas->at(place,eye.tx,eye.ty)*(R+place.plain(eye.tx,eye.ty)+eye.tup)-f.eye : middle*(R+std::max(ground.height(middle,4),std::max(ground.sea(),-1e5)))-f.eye, look=gp::normalize(aim), east=gp::normalize(gp::cross(Vec{0,1,0},up)), north=gp::cross(up,east);
     const double alt=eye.up, pitch=std::asin(gp::dot(look,up)), heading=std::atan2(gp::dot(look,east),gp::dot(look,north)), high=(std::getenv("SUN") ? std::atof(std::getenv("SUN")) : 24)*rad;
     f.body=0; f.radius=R; f.altitude=alt; f.pixels=1e6; f.unit=std::max(1.0,alt/50); f.seconds=std::getenv("TIME") ? std::atof(std::getenv("TIME")) : 100; f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
     f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},float(pitch)));
@@ -181,10 +186,17 @@ int main(int argc, char** argv) {
     gw::Eruptions fires([&](int, Vec d) { return ground.height(d,4); },[&](int) { return &lit; },[](int) { return true; }); fires.pull=[&](int) { return number("gravityG",1)*9.80665; }; fires.instant(true); if (!fires.init(*dev)) { std::fprintf(stderr,"%s\n",fires.error().c_str()); return 1; }
     for (int k=0;k<60;++k) { fires.prepare(*dev,f); std::vector<gw::Want> need; fires.wants(need); if (need.empty() && k>4 && (fires.settled() || k>40)) break; for (const auto& w:need) { std::vector<std::uint8_t> bytes; if (w.tile==gw::kGasTape) gw::growGas(bytes); else gp::growFires(*surface,w.tile,bytes); fires.give(*dev,0,w.tile,bytes.data(),bytes.size()); } std::this_thread::sleep_for(std::chrono::milliseconds(60)); }
     { std::vector<std::uint8_t> b; gp::growFires(*surface,gp::fires::list(),b); std::vector<gw::Want> w; fires.wants(w); std::printf("list %zu wants %zu air %d ",b.size()/sizeof(gp::Fire),w.size(),int(lit.sheets!=nullptr)); std::printf("eye %.0f over %.0f, aim over %.0f pitch %.1f; ",gp::length(f.eye)-R,alt,place.plain(eye.tx,eye.ty)+eye.tup,pitch/rad); }
+    // AIR="Pa,C at the ground,mm a year,mm an hour now,wind m/s": what rises from the lava (Fumes.h); by default the planet's own air and climate, dry weather. NOFUMES=1: the lava alone.
+    gp::FumesAir breath; { breath.pressurePa=number("pressurePa",101325); breath.gravity=number("gravityG",1)*9.80665; breath.rainMm=number("rainMm",0); breath.water=breath.rainMm>20; if (const char* v=std::getenv("AIR")) { breath.fallMmh=0; std::sscanf(v,"%lf,%lf,%lf,%lf,%lf",&breath.pressurePa,&breath.groundC,&breath.rainMm,&breath.fallMmh,&breath.wind); breath.water=breath.rainMm>20; } }
+    fires.hold=[&](int) { return gp::Fumes::holds(breath.pressurePa); }; fires.prepare(*dev,f);
+    gw::LavaFumes fumes({[&](int) { return &lit; },[&](int) { return breath; },&fires,nullptr}); fumes.instant(true); if (!fumes.init(*dev)) { std::fprintf(stderr,"%s\n",fumes.error().c_str()); return 1; }
+    if (!std::getenv("NOFUMES")) for (int k=0;k<400 && !fumes.drawn();++k) { fumes.prepare(*dev,f); std::this_thread::sleep_for(std::chrono::milliseconds(20)); }
+    if (const auto l=fires.lava(0); l.fire) std::printf("vent %.0f %.0f, flow to %.0f %.0f; ",l.fire->east,l.fire->north,l.frame.x*2-l.fire->east,l.frame.y*2-l.fire->north);
+    std::printf("fumes %d: hold %.2f steam %.2f smoke %.2f tall %.0f lean %.1f %s, ",int(fumes.drawn()),fumes.now().hold,fumes.now().steam,fumes.now().smoke,fumes.now().tall,fumes.now().lean,fumes.error().c_str());
     std::printf("fire %d %s %.1f s, ",fires.shown(),fires.error().c_str(),clock());
     gfx::PassDesc p; p.colorTarget=big; p.depthTarget=depth; dev->beginPass(p);
     { aiverse::render::float4 u[5]={{lens.wide[0],lens.wide[1],0,0},gw::pack(lens.x),gw::pack(lens.y),gw::pack(lens.z),{}}; sky.use(*dev); air.bind(*dev,5); dev->setUniforms(0,u,sizeof u); dev->draw(3); }
-    lay(pipe,false); forest.opaque(*dev,f); fires.blend(*dev,f); dev->endPass();
+    lay(pipe,false); forest.opaque(*dev,f); fires.blend(*dev,f); fumes.blend(*dev,f); dev->endPass();
     p={}; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); { const aiverse::render::float4 e{float(2.35*(std::getenv("EXPOSE") ? std::atof(std::getenv("EXPOSE")) : 1)),0,0,0}; dev->setUniforms(0,&e,sizeof e); } dev->setTexture(0,big); dev->draw(3); dev->endPass();
     bool saved=false; dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> out) { saved=w>0 && stbi_write_jpg(argv[4],w,h,4,out.data(),93); }); dev->endFrame();
     std::printf("picture %.1f s: %d models, %d cards%s%s\n",clock(),forest.trees(),forest.cards(),dev->lastError().empty() ? "" : ", ",dev->lastError().c_str());
