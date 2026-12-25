@@ -32,7 +32,8 @@ inline void strange(const bestiary::Input& in, std::vector<bestiary::Species>& a
             case 2: { if (c.feelers>0 || c.head==creature::Head::beak || c.head==creature::Head::trunk || c.head==creature::Head::hammer) break; const int arms=3+n+(hard ? 0 : 2); const double L=c.skull*(eats ? .7 : 1.05)*size; if (bargain::freezes(b,air) || bargain::bare(b,air,arms*2*pi*c.skull*.035*L).costs()>.02) break; c.feelers=arms; c.feeler=L; has=true; break; }
             case 3: { if (eats || hides) break; const int pairs=3+n%2; double L=c.trunk*.5*size; auto deal=bargain::leaves(b,air,pairs*2*.42*L*L); if (deal.brings()>.7) { L*=std::sqrt(.7/deal.brings()); deal=bargain::leaves(b,air,pairs*2*.42*L*L); } if (bargain::freezes(b,air) || deal.net()<.10) break; c.fans=pairs; c.fan=L; c.leaf=in.cover; c.spines=0; c.sail=0; c.pipes=0; brings=deal.net(); has=true; break; }
             case 4: if (hides) break; c.ocelli=3+2*n; if (red || luck<.2) c.glow=std::max(c.glow,.55*size); has=true; break;      // an eye of a few millimetres costs next to nothing; under long hair it would see nothing
-            case 5: { if (hard) break; const double r=std::min(.62,(eats ? .34 : .48)*size); if (bargain::freezes(b,air) || bargain::bare(b,air,2*pi*r*r*c.skull*c.skull).costs()>.02) break; c.sac=r; has=true; break; } }
+            case 5: {      // room for it is the length of the neck; one that rolls up or has a frill has none
+                 if (hard || c.shell || c.quills>0 || c.shield>0) break; const double r=std::min({.62,(eats ? .34 : .48)*size,.10+.45*c.neck/c.skull}); if (r<.24 || bargain::freezes(b,air) || bargain::bare(b,air,2*pi*r*r*c.skull*c.skull).costs()>.02) break; c.sac=r; has=true; break; } }
             had+=has;
             if (has && !s.gift) { s.gift=gift[k]; s.fed=brings; } } }
     // What went from two legs to six or to a ball may have come out like a neighbour. Such a one gets another neck, colour and pattern, never another place.
