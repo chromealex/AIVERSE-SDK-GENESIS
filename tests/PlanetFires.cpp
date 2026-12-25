@@ -30,6 +30,11 @@ void planet(const std::string& all, const std::string& id, bool hot) {
     // The melt fills its pit: under it the ground is lower, at the wall it is higher.
     const auto seat=fires::seat(f); const auto at=[&](double x, double y) { return normalize(seat.up+seat.east*(x/s->radius())+seat.north*(y/s->radius())); };
     check(s->height(at(0,0),2)<f.level,id+": a pit under the lake",s->height(at(0,0),2)-f.level); int over=0; for (int k=0;k<16;++k) over+=s->height(at(f.lake*1.5*std::cos(k*kPi/8),f.lake*1.5*std::sin(k*kPi/8)),2)>f.level+3; check(over==16,id+": walls all round it",over);
+    // One stands on the melt and not on its bed, on the land beside it as before; no stone lies in it.
+    const double R=s->radius(), bed=f.level-3; check(std::fabs(fires::skin(f,seat.up,R,f.level,bed)-f.level)<.3,id+": the lake carries",fires::skin(f,seat.up,R,f.level,bed)-f.level);
+    check(fires::skin(f,at(f.lake*1.6,0),R,f.level,bed)==bed && fires::skin(f,seat.up*-1,R,f.level,bed)==bed && fires::skin(f,seat.up,R,f.level,f.level+5)==f.level+5,id+": the land is left alone");
+    { double a, c; const int face=faceOf(seat.up,a,c), l=15, n=1<<l; const Tile t{face,l,std::clamp(int((a+1)*.5*n),0,n-1),std::clamp(int((c+1)*.5*n),0,n-1)}; constexpr int N=120, W=N+3; std::vector<double> h(W*W); std::vector<Cover> cover(W*W); s->fill(t,N,h.data(),cover.data());
+      int wet=0, stony=0; for (int k=0;k<W*W;++k) if (h[std::size_t(k)]<f.level-2.9) { ++wet; stony+=cover[std::size_t(k)].clear<250 && fires::skin(f,t.at(double(k%W-1)/N,double(k/W-1)/N),R,f.level,h[std::size_t(k)])>f.level; } check(wet>100,id+": the bed is found",wet); check(stony<=wet/20,id+": no stones in the lake",stony); }
     std::vector<std::uint8_t> b, twin; growFires(*s,fires::map(f),b); growFires(*s,fires::map(f),twin); check(b==twin,id+": the same twice"); check(b.size()==sizeof(Fire)+sizeof(FireMap)+FireMap::kBytes,id+": size",double(b.size())); if (b.size()<sizeof(Fire)+sizeof(FireMap)+FireMap::kBytes) return;
     FireMap m; std::memcpy(&m,b.data()+sizeof(Fire),sizeof m); const auto* p=b.data()+sizeof(Fire)+sizeof m; constexpr int S=FireMap::kSide; const double cell=2*m.half/S; check(m.top>f.level,id+": the rim stands over the lake",m.top-f.level);
     int whole=0, edge=0; for (int k=0;k<S*S;++k) if (p[4*k]>127) { ++whole; edge+=k%S<2 || k%S>S-3 || k/S<2 || k/S>S-3; }

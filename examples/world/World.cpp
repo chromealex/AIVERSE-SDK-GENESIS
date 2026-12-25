@@ -1532,6 +1532,7 @@ public:
         if (giant && space.bodies[std::size_t(body)].look==Body::Giant) return giant->level(body,dir)-(course.body()==body && !course.flying() && !course.free() ? giant->sunk(body,course.spot().distance) : 0);
         if (station && body==station->body()) return station->heightAt(dir);
         if (x.globe) ground.lie(body,dir,space.bodies[std::size_t(body)].radius,h,from);
+        if (eruptions) h=eruptions->skin(body,dir,h);
         if (!x.sea || (h<0 && sunken(body,dir))) return h;
         if (surge && body==surge->body()) h=std::max(h,surge->heightAt(dir,jd)-surge->deep());      // within a wave the water carries the eye up and down with it
         h=std::max(h,iceTop(body,dir));
