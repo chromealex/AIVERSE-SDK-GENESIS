@@ -176,7 +176,7 @@ private:
         if (cold>0) f+=cold*field({p.x,p.y*2.6,p.z},40u); if (cold<1) f+=(1-cold)*field(p,50u);
         double up=(.035+.30*open+f)*2.4+(1-seen(74,step))*.8; if (up<0) return std::max(up*1.15,-kDeepest*(1-std::exp(up)));
         up=.40*(1-std::exp(-up/.34)); const double dry=ramp(.05,.22,up), hump=std::max(0.,felt(p,1.25,seed_+60u,step)+.4*felt(p,.46,seed_+61u,step)-.06);
-        return up+dry*(.55*cold+.22)*hump+.03*felt(p,.17,seed_+62u,step)*dry;
+        return up+dry*(.30*cold+.14)*(1-std::exp(-2.4*hump))+.03*felt(p,.17,seed_+62u,step)*dry;
     }
     Spot spot(const Slow& s, Vec d, double step, double h) const {
         const Vec p=d*R_; Spot o; o.height=h; o.share=own(s,p,step); if (earth_ && o.share>0) { const double w=land_->water(d,step); if (std::isfinite(w)) o.share*=ramp(.3,1.6,h-w); }      // lakes and rivers of the map stay
@@ -205,7 +205,7 @@ private:
     }
 
     std::unique_ptr<Surface> land_; const Ground& ground_; const Vistas* vistas_; std::vector<Vec> keep_; double R_; bool earth_; std::uint32_t seed_=0; int near_=0; mutable const Survey* survey_=nullptr;
-    double moss_[5][3]={{.075,.110,.024},{.175,.145,.046},{.135,.052,.030},{.052,.080,.020},{.105,.110,.034}};       // of peat moss in the hollows, over them and on the hummocks; of the green of a swamp, low and high
+    double moss_[5][3]={{.075,.110,.024},{.150,.128,.048},{.135,.052,.030},{.052,.080,.020},{.105,.110,.034}};       // of peat moss in the hollows, over them and on the hummocks; of the green of a swamp, low and high
     std::vector<std::pair<Vec,const Wetland*>> wet_; mutable std::unordered_map<std::uint64_t,Node> nodes_; mutable Node last_[4]; mutable std::uint64_t lastKey_=~0ull, lastKnown_=~0ull;
 };
 
