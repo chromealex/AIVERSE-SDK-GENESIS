@@ -335,7 +335,7 @@ inline choice::Sources sources(const choice::Home& home, std::uint64_t seed) {
         return m.had; };
 }
 /// The home with chains of phenomena in place of the list of machines, and with the pace of learning that goes with them (set on Earth, off its planet in 1945).
-inline choice::Home with(choice::Home home, std::uint64_t seed) { home.sources=sources(home,seed); home.pace=.0158; return home; }
+inline choice::Home with(choice::Home home, std::uint64_t seed) { home.sources=sources(home,seed); home.pace=.0119; return home; }
 /// Goes through the years of a story of Choice.h: people, craft and force are taken from there, and what leads it too if the story was lived with with(); else that is found here. Give the same home
 /// and seed: a story lived without with() has its people and years out of the list of machines in Choice.h.
 inline Tale unfold(const choice::Home& home, const choice::Story& story, std::uint64_t seed, double to=1e9) {
