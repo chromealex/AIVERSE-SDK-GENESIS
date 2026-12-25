@@ -129,18 +129,21 @@ inline void flesh(const double* y, Bit& b, bool trunk) {
     const double most=trunk ? .85 : .95; if (b.q+b.muscle+b.fat>most) { const double k=std::max(0.,most-b.q)/(b.muscle+b.fat); b.muscle*=k; b.fat*=k; }
     const double core=std::sqrt(b.q); b.ro=core+(1-core)*b.shell; b.ri=std::sqrt(std::max(0.,b.ro*b.ro-b.q)); }
 struct Row { double best=-1; int count=0; double angle[8]; };
+/// Cosines and sines of the steps round a ring of 1 to 8, whole, half and finer: reckoned once.
+struct Turns { double c[9][16]{}, s[9][16]{}, fc[9][4]{}, fs[9][4]{}; Turns() { for (int m=1;m<9;++m) { for (int k=0;k<2*m;++k) { c[m][k]=dmath::cos(kPi*k/m); s[m][k]=dmath::sin(kPi*k/m); } double step=kPi/m*.5; for (int t=0;t<4;++t,step*=.5) { fc[m][t]=dmath::cos(step); fs[m][t]=dmath::sin(step); } } } };
+inline const Turns& turns() { static const Turns t; return t; }
 /// Buds round one segment: as many as there is room for, each moved to the best place near it.
 inline void ring(const Net& net, const Whole& w, const Bit& b, double along, int act, double room, int most, Row& r) {
     double x[reads]; r.count=0; r.best=-1; const int m=std::clamp(int(2*kPi*mean(b.w,b.h)/room),1,most); const bool alike=w.belly<.02 && w.side==0;
-    const auto fit=[&](double a) { place(w,along,dmath::cos(a),dmath::sin(a),0,true,x); return net.one(x,act)-.6; };
-    if (alike) { const double v=fit(0); if (v>0) { r.best=v; r.count=m; for (int k=0;k<m;++k) r.angle[k]=2*kPi*k/m; } return; }
+    const auto& T=turns(); const auto fit=[&](double c, double s) { place(w,along,c,s,0,true,x); return net.one(x,act)-.6; };
+    if (alike) { const double v=fit(1,0); if (v>0) { r.best=v; r.count=m; for (int k=0;k<m;++k) r.angle[k]=2*kPi*k/m; } return; }
     // The ring begins at the back or half a step from it: both are alike on the left and on the right.
     double top=0; int which=-1;
-    for (int p=0;p<2;++p) { double sum=0; for (int k=0;k<m;++k) sum+=std::max(0.,fit(2*kPi*(k+.5*p)/m)); if (sum>top+1e-9) { top=sum; which=p; } }
+    for (int p=0;p<2;++p) { double sum=0; for (int k=0;k<m;++k) sum+=std::max(0.,fit(T.c[m][2*k+p],T.s[m][2*k+p])); if (sum>top+1e-9) { top=sum; which=p; } }
     if (which<0) return;
     for (int k=0;k<m;++k) {
-        double a=2*kPi*(k+.5*which)/m, v=fit(a), step=kPi/m*.5;
-        for (int t=0;t<4;++t) { const double l=fit(a-step), h=fit(a+step); if (l>v+1e-9 && l>h+1e-9) { v=l; a-=step; } else if (h>v+1e-9 && h>l+1e-9) { v=h; a+=step; } step*=.5; }
+        double a=2*kPi*(k+.5*which)/m, c=T.c[m][2*k+which], s=T.s[m][2*k+which], v=fit(c,s), step=kPi/m*.5;
+        for (int t=0;t<4;++t) { const double fc=T.fc[m][t], fs=T.fs[m][t], lc=c*fc+s*fs, ls=s*fc-c*fs, hc=c*fc-s*fs, hs=s*fc+c*fs, l=fit(lc,ls), h=fit(hc,hs); if (l>v+1e-9 && l>h+1e-9) { v=l; a-=step; c=lc; s=ls; } else if (h>v+1e-9 && h>l+1e-9) { v=h; a+=step; c=hc; s=hs; } step*=.5; }
         if (v>0) { r.angle[r.count++]=a; r.best=std::max(r.best,v); } } }
 inline bool mirrored(double a, double b) { const double s=dmath::sin(a); return std::fabs(s)>1e-6 && std::fabs(s+dmath::sin(b))<1e-6 && std::fabs(dmath::cos(a)-dmath::cos(b))<1e-6; }
 }
