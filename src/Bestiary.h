@@ -23,13 +23,14 @@
 #include "Upright.h"
 #include "Minds.h"
 #include "Own.h"
+#include "ThoughtTree.h"
 #include <string>
 #include <vector>
 
 namespace aiverse::genesis::bestiary {
 using creature::Dice; using creature::V; using creature::Plan; using creature::Head; using creature::Cover; using creature::Marks; using creature::Horn;
 
-struct Input { biome::Planet planet; std::uint64_t seed=1; std::string who; double starK=5772, airKg=1.2, ageGyr=4.6; V soil{.18,.12,.08}, sand{.3,.24,.16}, cover{.06,.1,.03}; bool folk=false, homes=false, small=false, upright=false, strange=false; std::string cast; double rocks[2]{}; };       // who: whose world it is (Own.h), for those who think there; folk: a people of the woods lives there; homes: in the crowns of giant trees; small: the leaf-eared folk (Folk.h); cast: beasts of a film in place of those (Pandora.h); rocks: latitude and longitude of rocks in the air
+struct Input { biome::Planet planet; std::uint64_t seed=1; std::string who; double starK=5772, airKg=1.2, ageGyr=4.6; V soil{.18,.12,.08}, sand{.3,.24,.16}, cover{.06,.1,.03}; bool folk=false, homes=false, small=false, upright=false, strange=false, lineage=false; std::string cast; double rocks[2]{}; };       // lineage: only those think there whom the tree of life led to it (Thought.h), and where none did nobody does; who: whose world it is (Own.h), for those who think there; folk: a people of the woods lives there; homes: in the crowns of giant trees; small: the leaf-eared folk (Folk.h); cast: beasts of a film in place of those (Pandora.h); rocks: latitude and longitude of rocks in the air
 struct Range { double lo=-1e3, hi=1e3; };
 enum class Way { giant, herd, small, hunter, stalker, soarer, flock, drifter, folk, home };
 enum class Kin { none, tyrant, tower, horned, armoured, membrane };      // like a dinosaur or a pterosaur of the Earth, and unlike
@@ -129,7 +130,10 @@ inline std::vector<minds::Forebear> forebears(const std::vector<Species>& all) {
 /// Whether those who think here stand as we do: a share of the planets, more where the forebears could rise on two legs.
 inline bool standsLikeUs(const Input& in) { creature::Dice d(own::seed(in.seed,in.who)^0x71d5ull); return d.luck(.36); }
 /// All of them, for a planet that has them; empty else.
-inline std::vector<Species> kindredFor(const Input& in, const std::vector<Species>& beasts={}) { std::vector<Species> o; const auto seed=own::seed(in.seed,in.who);
+inline std::vector<Species> kindredFor(const Input& in, const std::vector<Species>& beasts={}) { std::vector<Species> o; const auto seed=own::seed(in.seed,in.who); constexpr int figures[]{creature::hominid::Man,creature::hominid::Woman,creature::hominid::Elder,creature::hominid::Child};
+    if (in.lineage && (in.upright || in.strange)) { const auto d=thought::descent(in.planet,in.seed,in.airKg,in.ageGyr); if (!d.mind.present) return o; auto u=upright::look(in.planet,seed,in.starK,in.ageGyr,in.airKg,d.alike ? &d.life : nullptr); const auto sized=[&](auto& b) { b.heightM*=std::cbrt(d.massKg/b.massKg); b.massKg=d.massKg; }; std::vector<upright::Reason> why; for (const auto& [trait,reason]:d.mind.why) why.push_back({trait,reason});
+        if (d.alike) { if (u.present) { sized(u); for (int g:figures) o.push_back(uprightOf(in,u,g)); } } else { auto kin=forebears(beasts); kin.insert(kin.begin(),d.forebear); auto m=minds::look(in.planet,seed,in.starK,in.ageGyr,in.airKg,kin); if (m.present) { sized(m); for (int g:figures) o.push_back(strangeOf(in,m,u,g)); } }
+        for (auto& s:o) s.why.insert(s.why.begin(),why.begin(),why.end()); return o; }
     // Where any body may come, those that Evolution.h leads to thought on two legs (Kindred.h) have their share too.
     if (in.strange && in.upright && creature::Dice(seed^0x4b1fdull).luck(.2)) if (const auto t=kindred::look(in.planet,seed,in.starK,in.ageGyr);t.present) { for (int g:{creature::hominid::Man,creature::hominid::Woman,creature::hominid::Elder,creature::hominid::Child}) o.push_back(kindredOf(in,t,g)); return o; }
     if (in.strange && !(in.upright && standsLikeUs(in))) { const auto m=minds::look(in.planet,seed,in.starK,in.ageGyr,in.airKg,forebears(beasts)); if (m.present) { const auto u=upright::look(in.planet,seed,in.starK,in.ageGyr,in.airKg); for (int g:{creature::hominid::Man,creature::hominid::Woman,creature::hominid::Elder,creature::hominid::Child}) o.push_back(strangeOf(in,m,u,g)); } return o; }

@@ -16,7 +16,7 @@ namespace aiverse::genesis::minds {
 inline constexpr double kPi=3.14159265358979323846;
 
 /// A beast of the planet, as far as it says what its thinking kin would be built like.
-struct Forebear { enum Kind { walker, radial, serpent, flyer, floater } kind=walker; int legs=2, eyes=2; bool hard=false, shield=false, stalk=false; double share=1; };      // legs: pairs, of a radial one single
+struct Forebear { enum Kind { walker, radial, serpent, flyer, floater } kind=walker; int legs=2, eyes=2; bool hard=false, shield=false, stalk=false; double share=1; int way=-1; };      // way: this one's branch came to think (Thought.h), and by which life, in the order of Ways; legs: pairs, of a radial one single
 /// How far each life leads to a mind here, 0..1; the strongest is 1.
 struct Ways { double sea=0, ring=0, herd=0, hard=0, crawl=0, wing=0, root=0, bag=0, swarm=0; };
 enum class Home { land, shore, seabed, air };
@@ -50,7 +50,8 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
     // ---- whose descendants: the beasts of this planet, its sea, and what stands still
     Forebear of[5]; bool has[5]{}; for (const auto& b:beasts) { const int k=b.hard && b.kind==Forebear::walker ? 4 : b.kind==Forebear::radial ? 1 : b.kind==Forebear::serpent ? 2 : b.kind==Forebear::flyer ? 3 : 0; if (b.kind==Forebear::floater) continue; if (!has[k]) { of[k]=b; has[k]=true; } }
     Ways& w=o.ways; double* v[]{&w.sea,&w.ring,&w.herd,&w.hard,&w.crawl,&w.wing,&w.root,&w.bag,&w.swarm};
-    const double pays[]{.55+.75*ramp(.45,.95,sea)-.45*dry,has[1] ? .95-.25*heavy : 0,has[0] ? .72+.40*heavy+.15*dry : 0,has[4] ? .80+.35*ramp(.18,.32,o2)+.15*dry : 0,(has[2] ? .85 : .45)+.35*heavy+.25*wet-.4*cold,has[3] ? .30+.65*light+.45*ramp(1.4,2.6,air) : 0,.30+.42*wet+.25*light+.30*dim-.7*cold-.5*dry,air>1.9 ? .9+.3*light : 0,.42+.25*ramp(.18,.32,o2)+.25*light-.3*cold};
+    double pays[]{.55+.75*ramp(.45,.95,sea)-.45*dry,has[1] ? .95-.25*heavy : 0,has[0] ? .72+.40*heavy+.15*dry : 0,has[4] ? .80+.35*ramp(.18,.32,o2)+.15*dry : 0,(has[2] ? .85 : .45)+.35*heavy+.25*wet-.4*cold,has[3] ? .30+.65*light+.45*ramp(1.4,2.6,air) : 0,.30+.42*wet+.25*light+.30*dim-.7*cold-.5*dry,air>1.9 ? .9+.3*light : 0,.42+.25*ramp(.18,.32,o2)+.25*light-.3*cold};
+    for (const auto& b:beasts) if (b.way>=0) for (int i=0;i<9;++i) pays[i]=i==b.way ? 5 : pays[i]*.5;      // no throw of the dice turns it from the life that led there
     double top=1e-6; for (int i=0;i<9;++i) { *v[i]=std::max(0.,pays[i])*roll(.35,1.45); top=std::max(top,*v[i]); } for (double* k:v) *k=std::pow(*k/top,2.2); int first=0, second=0; for (int i=0;i<9;++i) if (*v[i]>*v[first]) first=i; second=first ? 0 : 1; for (int i=0;i<9;++i) if (i!=first && *v[i]>*v[second]) second=i;
     enum { Sea, Ring, Herd, Hard, Crawl, Wing, Root, Bag, Swarm };
     const bool ice=T<-24; if (ice && sea<.05) { o.present=false; o.no=upright::No::air; return o; } if (ice) { second=first; first=Sea; }      // where all is frozen only the sea under the ice is left
