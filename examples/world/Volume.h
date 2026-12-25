@@ -78,6 +78,8 @@ public:
     }
     bool broken() const { return broken_; }
     bool waits() const { return waits_; }
+    /// Still being built. To give such a program back makes a browser finish it first, and the picture stands still as long: ask before shutdown().
+    bool building(gfx::Device& dev) { return waits_ && valid() && !ready(dev) && waits_; }
     void use(gfx::Device& dev, bool alone=false) const { dev.setPipeline(alone && alone_.valid() ? alone_ : pipeline_); }
     /// Builds what a drawing into the picture binds (there it is the engine's twin for linear light), for a phone that has no way to build behind the picture.
     void make(gfx::Device& dev) const { if (!valid()) return; dev.warmPipelineColorStatus(pipeline_,gfx::PixelFormat::RGBA16F); if (first_==gfx::PixelFormat::RGBA16F) { use(dev); dev.draw(0); } }

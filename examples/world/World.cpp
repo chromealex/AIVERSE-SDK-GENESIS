@@ -886,8 +886,9 @@ public:
         if (forest=trees.get(); !add(std::move(trees))) forest=nullptr;
         // No wild tree stands in a house or on a road, and those of the streets come from the map. One more, for 0 is no town at all.
         if (forest) { forest->felled=[] { pageFelled(); }; forest->bare=[](const std::string& tree) { pageCrown(tree.c_str()); }; }
-        if (cities && forest) forest->town({[this] { return cities->changes+1; },[this](int body, Vec d) { return body==cities->body() && cities->taken(d); },
-            [this](int body, Vec d, double m, const std::function<void(const ForestTown::Tree&)>& f) { if (body==cities->body()) cities->trees(d,m,[&](const town::Tree& t) { f({t.at,t.age,int(t.kind)}); }); },cities->lamps});
+        if (cities && forest) forest->town({[this] { return cities->changes+1+(eruptions ? eruptions->changes*104729 : 0); },[this](int body, Vec d) { return body==cities->body() && cities->taken(d); },
+            [this](int body, Vec d, double m, const std::function<void(const ForestTown::Tree&)>& f) { if (body==cities->body()) cities->trees(d,m,[&](const town::Tree& t) { f({t.at,t.age,int(t.kind)}); }); },
+            [this](int body, Vec d) { return eruptions && eruptions->covers(body,d); },cities->lamps});
         if (!belt.init(d)) pageFail(belt.error().c_str());
         if (!era.init(d)) pageFail(era.error().c_str());
         // The lower sides of the floes, for the sea to lie over them.
@@ -1122,7 +1123,9 @@ public:
     }
     /// {seconds until it stands (below zero: since), latitude, longitude, metres over the sphere, normal x y z, 1: it stands}; nothing: nobody is led.
     std::array<double,8> marching() const { std::array<double,8> o{}; Vec at=march.land*march.radius, n=march.land; bool down=false; const bool seen=herd && herd->footing(march.id,march.leg,at,n,down); o={march.at-seconds,planet::latitude(normalize(at)),planet::longitude(normalize(at)),seen ? length(at)-march.radius : 0,n.x,n.y,n.z,down ? 1. : 0.}; return o; }
-    bool seeking=false; struct { int body=-1, kind=0; Vec from; } sought; static constexpr double kArrival=15; double cut_=-100; struct { int body=-1; Vec dir; double distance=0, at=-100, tilt=0, heading=0; } landing; struct { int body=-1; double distance=0, at=0, rate=0; } nearing;      // the place a flight ends at
+    bool seeking=false; struct { int body=-1, kind=0; Vec from; } sought; static constexpr double kArrival=15; double cut_=-100; struct { int body=-1; Vec dir; double distance=0, at=-100, tilt=0, heading=0; } landing; struct { int body=-1; double distance=0, at=0, rate=0; } nearing;
+    Arrival arrival_; std::optional<Frame> place_; double ahead_=1, aheadLayers_=1; struct { int body=-1; Spot at; double since=-1e9; } hinted_;      // the picture at the end of the flight, how much of its ground and of what stands on it is here; a place that may be chosen next
+        // the place a flight ends at
     int packing() const { return herd ? herd->jobs() : 0; }
     // ---- their voices: Habits.h says who begins to call, the page gives it a sound
     std::unordered_map<std::uint32_t,std::uint32_t> called_; std::vector<float> cries_;
@@ -1174,9 +1177,9 @@ public:
     }
     // ---- under water
     /// Height of the bed that is loaded there; land and unknown places are above the sea.
-    /// What the streets do to grass and stones.
+    /// What the streets do to grass and stones, and lava that lies on the ground.
     Paving paving() {
-        return {[this] { return (cities->changes*4099+cities->lit)+1+(refuge ? refuge->changes*7919 : 0); },[this](int body, Vec d) { if (refuge && refuge->paved(body,d)) return Paving::Hard; return body==cities->body() ? Paving::What(cities->ground(d)) : Paving::Wild; },
+        return {[this] { return (cities->changes*4099+cities->lit)+1+(refuge ? refuge->changes*7919 : 0)+(eruptions ? eruptions->changes*104729 : 0); },[this](int body, Vec d) { if (eruptions && eruptions->covers(body,d)) return Paving::Hard; if (refuge && refuge->paved(body,d)) return Paving::Hard; return body==cities->body() ? Paving::What(cities->ground(d)) : Paving::Wild; },
             [this](int body, Vec at, double reach, std::vector<Vec>& out) { if (body==cities->body()) cities->lampsNear(at,reach,out); },[this](float* c) { c[0]=cities->lampGlow; c[1]=cities->lampGlow*.70f; c[2]=cities->lampGlow*.40f; },
             [this](int body, Vec d, double& h) { return ground.height(body,d,space.bodies[std::size_t(body)].radius,h); }};
     }
@@ -1998,13 +2001,13 @@ public:
     void shipFailed() { pageFail(cabins->error().c_str()); cabinsBroken=true; pier_.on=false; cabins->shutdown(*dev); cabins.reset(); if (crew_.on()) { crew_.leave(); lastBody=-1; go(crewOf,Spot{planet::direction(-30,0),3000,0,0},false); } }
     void crews(double dt) {
         const int near=home_; const bool wanted=pier_.on || crew_.on() || (ship(near) && altitude<8e3);
-        if (cabins && !wanted && (!ship(near) || altitude>4e4)) { cabins->shutdown(*dev); cabins.reset(); }
+        if (cabins && !wanted && (!ship(near) || altitude>4e4) && !cabins->building(*dev)) { cabins->shutdown(*dev); cabins.reset(); }
         if (wanted && !cabins && !cabinsBroken) { cabins=std::make_unique<ShipLayer>(); cabins->init(lean); cabins->write(shipNames_); }
         if (!cabins) return; if (!cabins->error().empty()) { shipFailed(); return; }
         if (wanted && ship(near)) shipRoom(ship::Hangar);      // the way in: a browser builds it for half a minute the first time, so it begins as soon as one is near
         if (pier_.on && !course.flying() && course.body()==pier_.body && frames>2 && pose_.body==pier_.body) {
             dirty=true;
-            if (shipRoom(ship::Hangar)) {
+            late(shipRoom(ship::Hangar),dt); if (late_<=0) {
                 pier_.waited+=std::min(dt,.5);      // the clock starts once the hangar is there: a browser may build it for longer than the wait
                 if (planet::length(pose_.eye-ship::Crew::mouth())>2200) { if (course.moving()) pier_.waited=0; else if (pier_.waited>20) pier_.on=false; return; }
                 crewOf=pier_.body; hold(); crew_.enter(pose_.eye,pose_.look.z*-1,pier_.stop); pier_.on=false;
@@ -2066,14 +2069,16 @@ public:
     Rim rimInRooms(int level) const {
         if (level!=6 || !station) return {}; const Hatch h=hatch(level); const auto& t=station->spec(); const Vec s=sunInRooms(level), run=planet::direction(0,t.lon), k{dot(run,h.in),dot(run,h.up),dot(run,h.right)}; if (s.x>-.02) return {0,0,-1,.01};
         const double way=t.low/-s.x, drift=dot(s,k)*way, side=drift<0 ? -1 : 1; return {-side*k.y,-side*k.z,t.narrow-side*(drift-k.x*h.radius),.004*way+.05}; }
+    double late_=0;      // seconds a browser has been building the room one waits for; 0: nothing is waited for
+    void late(bool ready, double dt) { late_=ready ? 0 : late_+std::min(dt,.5); if (late_>0) dirty=true; }
     void decks(double dt) {
         const int near=home_; const bool wanted=dock_.on || (hasRooms(near) && altitude<space.bodies[std::size_t(near)].radius*1.5);
-        if (rooms && !wanted && !deck_.on()) { rooms->shutdown(*dev); rooms.reset(); }
+        if (rooms && !wanted && !deck_.on() && !rooms->building(*dev)) { rooms->shutdown(*dev); rooms.reset(); }
         if (wanted && !rooms && !roomsBroken) { rooms=std::make_unique<DeckLayer>(); rooms->init(lean,true); rooms->write(liftNames_); }
         if (dock_.on && !course.flying() && course.body()==dock_.body && frames>2 && pose_.body==dock_.body) {
             dock_.waited+=std::min(dt,.5); dirty=true;
             if (rooms && rooms->broken()) { pageFail(rooms->error().c_str()); roomsBroken=true; dock_.on=false; return; }
-            if (rooms && rooms->ready(*dev,dock_.level)) {
+            late(rooms && rooms->ready(*dev,dock_.level),dt); if (late_<=0) {
                 stationOf=dock_.body; const Hatch h=hatch(dock_.level); const Vec e=pose_.eye, to=pose_.look.z*-1; const Vec at{dot(e,h.in)+h.radius,dot(e,h.up),dot(e,h.right)};
                 if (planet::length(at)>900) { if (course.moving()) dock_.waited=0; else if (dock_.waited>20) dock_.on=false; return; }
                 hold(); deck_.enter(at,std::atan2(dot(to,h.right),dot(to,h.in)),std::asin(clampd(dot(to,h.up),-1,1)),h.radius,dock_.level); deck_.to(deck::Stop(dock_.stop)); dock_.on=false; emerge_=0;
@@ -2082,7 +2087,7 @@ public:
         if (!deck_.on()) return;
         if (rooms) {      // the level the lift goes to is made on the way there; one that cannot be made is not gone to
             const int to=deck_.next(); if (!rooms->want(*dev,to) || rooms->broken()) { pageFail(rooms->error().c_str()); roomsBroken=true; rooms->shutdown(*dev); rooms.reset(); deck_.leave(); lastBody=-1; go(stationOf,Spot{planet::direction(0,20),2600,0,0},false); return; }
-            deck_.wait(!rooms->ready(*dev,to)); rooms->keep(*dev,deck_.level(),to,0);
+            const bool there=rooms->ready(*dev,to); deck_.wait(!there); late(!deck_.held(),dt); rooms->keep(*dev,deck_.level(),to,0);
         }
         deck_.step(std::min(dt,.1)); dirty=true;
         if (deck_.out()) { const View v=deckView(); const Axes a=space.axes(stationOf,jd); deck_.leave(); lastBody=-1; course.take(worlds,stationOf,a.in(v.eye),{a.in(v.axes.x),a.in(v.axes.y),a.in(v.axes.z)}); }
@@ -2100,10 +2105,11 @@ public:
     Frame inFrame(double dt, int w, int h) const { Frame f; f.camera=camera; f.width=w; f.height=h; f.seconds=seconds; f.dt=float(dt); return f; }
     /// Nothing outside is seen: a picture of the room alone.
     void frameCosmos(double dt) {
-        const Patient patient; tempo.rest(false); cosmos.frame(*dev,dev->framebufferWidth(),dev->framebufferHeight(),dt);
+        const Patient patient; tempo.rest(false); cosmos.frame(*dev,dev->framebufferWidth(),dev->framebufferHeight(),dt,tempo.scale()*(tempo.effort()<.75 ? .75 : 1));
         prior=std::exchange(submitted,dev->gpuSubmissionFence()); still=0; dirty=true; ++frames; pageFrame(1);
     }
     /// Beside the film: 0 the film alone, 1 the common scene gets ready behind it in a quarter of the points, 3 in all of them (the fine rest of a place is asked for only then), 2 the common scene is seen and the film waits.
+    bool tight_=false;      // a phone in the film: the ground has less room
     void aside(int k) { if (cosmos.on() && k!=aside_) { aside_=k; behind_=0; turn_=0; dirty=true; } }
     /// The history of the Universe comes or goes; what the common scene holds stays as it is.
     // ---- the halls under the icefall of an icy planet of our own (Hoar.h): from the foot of the ice in through its mouth, and out there again
@@ -2181,6 +2187,8 @@ public:
         gfx::PassDesc pass; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0; renderer.render(pass,&prisma); renderer.resolvePrisma(); dev->endPass();
         prior=std::exchange(submitted,dev->gpuSubmissionFence()); renderer.collectRetiredTargets(); if (pageLate()) dirty=true; lastBody=-1; ++frames; pageFrame(1);
     }
+    /// The pointer is over the name of a place, or a finger is on it: its ground is asked for, behind all that is in the picture. Said again or forgotten.
+    void scout(int body, const Spot& at) { if (body<0 || std::size_t(body)>=space.bodies.size() || !(at.distance>0)) return; hinted_={body,at,seconds}; hinted_.at.direction=normalize(at.direction); dirty=true; }
     void go(int body, const Spot& at, bool fly) {
         later.on=false; fall.leave(); quit(); const auto spot=at.distance>0 ? std::optional<Spot>(at) : std::nullopt;
         if (fly && ready && surface()) { after_={2,body,spot}; return; }        // up through the water first
@@ -2193,7 +2201,7 @@ public:
         if (fly && ready) course.fly(worlds,body,spot); else course.start(worlds,body,spot);
         if (!fly || !ready) cut_=seconds;
         if (spot) landing={body,normalize(spot->direction),spot->distance,seconds,spot->tilt,spot->heading}; else landing.body=-1;
-        dirty=true;
+        arrival_.begin(seconds); course.expect(fly && ready && spot && !atOnce ? arrival_.usual() : 0); hinted_.body=-1; dirty=true;
     }
 
     /// The camera of a film: a place for each picture, one following the other, so the smoothing of the picture goes on.
@@ -2378,7 +2386,7 @@ public:
     int sizedW_=0, sizedH_=0; double sizedAt_=0;
     double held=0;                              // seconds the picture has stood while only the clouds move
     double drew_=0, back_=0; int slow_=0, quick_=0, scale_=0, patience_=40;
-    Tempo tempo;                                // a computer: how often to draw and with how many pixels
+    Tempo tempo; double own_=0;                 // how often to draw and with how many pixels; own_: ms of the page the last picture took
     Pulse pulse;       // where the time of a picture goes, view.pulse()
 
     /// Water under the camera, or over it.
@@ -2402,10 +2410,12 @@ public:
         if (!ready || !dev->framebufferWidth() || !dev->framebufferHeight()) return;
         elapsed=std::min(.1,elapsed+dt);
         const double tick=emscripten_get_now();
+        tempo.even(lean && cosmos.on());
         if (tempo.early(tick)) return;                                  // a screen of 240 Hz does not need 240 pictures a second
         if (prior && dev->gpuCompletedFence()<prior) { tempo.wait(tick); return; }      // two frames wait for the GPU, not more
         dt=elapsed; elapsed=0; seconds+=dt; if (surge) surge->run(dt,surgeHigh); if (whirlPass) spin(home_,pose_.eye,dt); if (ridger) ridger->run(dt); if (sandworm) sandworm->run(dt); pace(); pageBefore(); const double stood=tempo.stood(tick); pulse.begin(altitude); if (pulse.left()) { dirty=true; pulse.note("page.idle",pageIdle()); pulse.note("page.stood",stood); pulse.note("side.percent",tempo.scale()*100); }
-        if (tempo.draw(tick)) dirty=true;
+        if (tempo.draw(tick,own_)) dirty=true;
+        const struct Own { double& ms; double from; ~Own() { ms=emscripten_get_now()-from; } } own{own_,tick};
         if (cosmos.on() && aside_!=2) {
             // The place the film comes down to is made ready behind it: every third picture is drawn twice, and the film lies on top.
             behind_+=dt; if (aside_ && ++turn_%3==0) { const auto sent=submitted; common(std::min(.1,std::exchange(behind_,0.))); submitted=sent; } frameCosmos(dt); return;
@@ -2567,7 +2577,7 @@ public:
         dt+=held; held=0;
         // A picture drawn anew because an airliner has crept on by a part of a pixel is still one at rest: were it taken for a moving one, it alone would
         // have fewer pixels and another history, and the whole planet would twitch with its shores every time.
-        tempo.rest(steady>.35 && !stirs);
+        tempo.rest(steady>.35 && !stirs && !(cosmos.on() && aside_!=2));
         // An own shader has no motion vectors, so whatever walks leaves a trail unless the frames before weigh little. Beside a craft
         // the corners the sky does not reach are darker, and so they are under a large animal or a house tree: the foot of a trunk, a stone in the grass; a phone goes without.
         // The camera is shaken by a part of a pixel only over a picture that stands: the frames before take it out again. With
@@ -2696,13 +2706,16 @@ public:
         struct Item { int body; double distance; };
         std::vector<Item> items;
         if (near_.body!=near) near_={near,seconds}; seasons(near);
+        // A flight to another star makes room for the world it goes to: what was left behind goes a moment after it is out of sight, before the arrival. A phone
+        // does so on the way to a neighbour as well; anyone else keeps it for ten seconds, for the way back.
+        const int aim=course.flying() ? course.wanted() : -1;
         for (std::size_t i=0;i<n;++i) {
             const Body& b=space.bodies[i]; Extra& x=extra[i]; auto& v=views[i]; if (era.gone(int(i))) { v.tiles.clear(); v.sea=x.seen=false; continue; }
             v.tiles.clear(); v.sea=false; x.seen=false;
             const double d=length(to[i]), size=std::max({b.radius,b.rings[1],b.wide});
             const double px=d>b.radius ? std::asin(b.radius/d)/pixel : 1e9;
             const Vec c=to[i]*-1; bool in=true;
-            if (px>30 || int(i)==near || int(i)==goal) { x.last=seconds; x.behind=false; } else if (x.asked && !x.behind && seconds-x.last>10) { x.behind=true; leave(int(i)); }
+            if (px>30 || int(i)==near || int(i)==goal) { x.last=seconds; x.behind=false; } else if (x.asked && !x.behind && seconds-x.last>(aim>=0 && (lean || sunOf(int(i))!=sunOf(aim)) ? 1.5 : 10)) { x.behind=true; leave(int(i)); }
             // The face of a giant is 45 MB; as small as this it is a dot of its colour, as before it was visited.
             if (px>10 || int(i)==near || int(i)==goal) x.close=seconds; else if (b.look==Body::Giant && (x.asked&1) && seconds-x.close>10) unmask(int(i));
             for (const auto& p:planes) in&=dot(c,scene.x)*p.x+dot(c,scene.y)*p.y+dot(c,scene.z)*p.z>-size*x.uneven-(x.airy ? 160000 : 0);
@@ -2832,18 +2845,22 @@ public:
         if (fauna && fauna->rules.seeking()) grow();      // somebody waits for the answer
         // Where the eye is going the ground is asked for on the way, not on arrival: the end of a flight is known, a wheel that turns nearer goes on for a while.
         if (landing.body>=0 && course.flying() && ground.has(landing.body)) ground.foresee(landing.body,landing.dir,space.bodies[std::size_t(landing.body)].radius,landing.distance);
-        else if (landing.body>=0 && course.body()==landing.body && course.bound() && ground.has(landing.body)) {}
+        else if (course.bound()) {}
         else if (!course.flying() && !submerged && !dive.on() && course.body()==near && near>=0 && ground.has(near)) {
             const auto to=course.spot(); const double d=std::max(to.distance,1.0);
             if (nearing.body==near && seconds>nearing.at) { const double rate=std::log(nearing.distance/d)/std::max(seconds-nearing.at,1e-3); nearing.rate+=(rate-nearing.rate)*std::min(1.0,(seconds-nearing.at)*5); } else nearing.rate=0;
             nearing={near,d,seconds,nearing.rate}; if (nearing.rate>.25) ground.foresee(near,normalize(to.direction),space.bodies[std::size_t(near)].radius,std::max(d*std::exp(-2.5*std::min(nearing.rate,1.2)),2.0));
         }
-        if (const auto* to=course.bound(); to && landing.body>=0 && ground.has(landing.body)) {
-            const auto a=worlds.anchor(landing.body); double lie=0; ground.height(landing.body,normalize(to->direction),a.radius,lie); if (extra[std::size_t(landing.body)].sea) lie=std::max(lie,0.);
-            const auto [eye_,look_]=course.over(a,*to,lie); Frame f=views[std::size_t(landing.body)].frame; f.body=landing.body; f.radius=a.radius; f.eye=eye_; f.turn[0]=look_.x; f.turn[1]=look_.y; f.turn[2]=look_.z; f.altitude=length(eye_)-a.radius-lie;
-            const int tall_=views[std::size_t(landing.body)].frame.height; const float th=std::tan(camera.fovY*.5f), wide=th*float(w)/float(tall_); const float3 ahead{0,0,-1}, sides[4]={normalize(float3{1,0,0}+ahead*wide),normalize(float3{-1,0,0}+ahead*wide),normalize(float3{0,1,0}+ahead*th),normalize(float3{0,-1,0}+ahead*th)};
-            ground.scout(f,pixel,sides,views[std::size_t(landing.body)]);
+        place_.reset(); ahead_=1;
+        const bool bound=course.bound()!=nullptr, hint=!bound && hinted_.body>=0 && seconds-hinted_.since<6 && !course.moving() && share>=1; const int there_=bound ? hostOf(course.wanted()) : hint ? hinted_.body : -1;      // not `landing`, which the herds let go of before the camera is there
+        if (const auto* to=bound ? course.bound() : &hinted_.at; there_>=0 && ground.has(there_)) {
+            const auto a=worlds.anchor(there_); double lie=0; ground.height(there_,normalize(to->direction),a.radius,lie); if (extra[std::size_t(there_)].sea) lie=std::max(lie,0.);
+            const auto [eye_,look_]=course.over(a,*to,lie); Frame f=views[std::size_t(there_)].frame; f.body=there_; f.radius=a.radius; f.eye=eye_; f.turn[0]=look_.x; f.turn[1]=look_.y; f.turn[2]=look_.z; f.altitude=length(eye_)-a.radius-lie;
+            const int tall_=views[std::size_t(there_)].frame.height; const float th=std::tan(camera.fovY*.5f), wide=th*float(w)/float(tall_); const float3 ahead{0,0,-1}, sides[4]={normalize(float3{1,0,0}+ahead*wide),normalize(float3{-1,0,0}+ahead*wide),normalize(float3{0,1,0}+ahead*th),normalize(float3{0,-1,0}+ahead*th)};
+            f.camera=camera; f.camera.setPose({0,0,0},{0,0,0,1}); f.seconds=seconds; ahead_=ground.scout(f,pixel,sides,views[std::size_t(there_)],to->direction); place_=f;
         }
+        // The camera and the place come together: a place that is still on its way is flown to more slowly from the start (Course::expect). Not behind a film, whose clock is its own.
+        course.expect(bound && place_ && !atOnce && !cosmos.on() && aged<0 ? arrival_.left(ahead_*.75+.25*aheadLayers_,seconds) : 0); if (!place_) aheadLayers_=1; if (hint && place_ && ahead_*.75+.25*aheadLayers_<Arrival::kEnough) dirty=true;
         { const auto t=pulse.scope("ask"); ask(); }
         tiles=0; for (const auto& i:items) tiles+=int(views[std::size_t(i.body)].tiles.size());
 
@@ -3102,7 +3119,9 @@ public:
         // Prisma keeps its targets for three sizes of the picture, 90 to 110 MB each. Once the size holds, the others go; inside a frame, or they stay for good.
         if (w!=sizedW_ || h!=sizedH_) { sizedW_=w; sizedH_=h; sizedAt_=seconds; } else if (seconds-sizedAt_>.6) prisma.retireUnreferencedSizeCaches();
         renderer.collectRetiredTargets();
-        { const auto t=pulse.scope("trim"); ground.trim(*dev,lean ? 90 : 800,lean ? 230 : 570,home_,home_>=0 ? views[std::size_t(home_)].frame.eye : Vec{}); }
+        // Behind the film of the Universe a phone keeps little but the picture: the camera is led, nobody looks back, and the film's own pictures need the room. Its ground is coarser, too: on the way down five hundred tiles were in the picture, 150 MB.
+        { const auto t=pulse.scope("trim"); const bool tight=lean && cosmos.on(); if (tight!=tight_) { tight_=tight; ground.keeps=tight ? 1 : 4; ground.fine=tight ? .36 : .56; ground.spare=tight ? 90 : 250; }
+          ground.trim(*dev,tight ? 24 : lean ? 90 : 800,tight ? 90 : lean ? 230 : 570,home_,home_>=0 ? views[std::size_t(home_)].frame.eye : Vec{}); }
         if (pageLate()) dirty=true;                 // go on drawing until all of it is there
         ++frames; pageFrame(1); pulse.end();
     }
@@ -3129,23 +3148,27 @@ public:
         std::erase_if(growing,[&](const Asked& a) { return seconds-a.at>20; });
         // Weights compare tiles of one layer only, so the layers take turns. Trees are seen from kilometres, grass and stones from metres: three turns; a town without its streets and houses is no town: four.
         struct Turn { double at; const Layer* first; Want second; };
-        std::vector<Turn> all; std::vector<Want> some;
+        std::vector<Turn> all; std::vector<Want> some; int due=0, lack=0;
         for (const auto& l:layers) {
             // Herds are looked for from orbit too, and while a flight goes to them.
             if (!counts(*l) && !(l.get()==fauna && (fauna->rules.seeking() || (landing.body>=0 && seconds-landing.at<60)))) continue;
             // From tens of kilometres herds are only being got ready, and they stand on the finest heights there are: the ground in the picture goes first.
             if (bare_ && l.get()==fauna && !fauna->rules.seeking() && home_>=0 && views[std::size_t(home_)].frame.altitude>18000) continue;
-            some.clear(); l->wants(some); std::sort(some.begin(),some.end(),[](const Want& a, const Want& b) { return a.weight>b.weight; });
+            some.clear(); l->wants(some);
+            // What stands at the end of a flight is asked for during it, before what is only flown over.
+            if (place_ && fed.contains(l.get()) && open(*l) && shows(*l,place_->body)) { std::vector<Want> far_; const int n=l->ahead(*dev,*place_,far_); due+=n; lack+=int(far_.size()); for (auto& w:far_) if (std::none_of(some.begin(),some.end(),[&](const Want& q) { return q.body==w.body && q.tile==w.tile; })) { w.weight*=100; some.push_back(w); } }
+            std::sort(some.begin(),some.end(),[](const Want& a, const Want& b) { return a.weight>b.weight; });
             for (auto& a:growing) if (a.layer==l->name() && std::any_of(some.begin(),some.end(),[&](const Want& w) { return w.body==a.want.body && w.tile==a.want.tile; })) a.seen=seconds;
             for (std::size_t i=0;i<some.size();++i) all.push_back({double(i+1)/(l.get()==forest || l.get()==isles ? 3 : l.get()==cities ? 4 : 1),l.get(),some[i]});
         }
+        if (place_) aheadLayers_=due ? 1-double(lack)/due : 1;
         std::erase_if(growing,[&](const Asked& a) {
             if (seconds-a.seen<=kPatience) return false;
             const auto& t=a.want.tile; pageDrop(a.layer.c_str(),a.want.body,t.face,t.level,t.x,t.y); return true; });
         std::stable_sort(all.begin(),all.end(),[](const Turn& a, const Turn& b) { return a.at<b.at; });
         hungry=!all.empty(); int room=pageRoom();
         // What stands on the ground waits for the ground, so while some of it in the picture is missing two of three places are the ground's.
-        if (bare_) room=std::min(room,std::max(1,(room+int(growing.size()+flying.size()))/3)-int(growing.size()));
+        if (bare_) room=std::min(room,std::max(1,(room+int(growing.size()+flying.size()))/(place_ && ahead_<.6 ? 6 : 3))-int(growing.size()));      // on the way to a place its first ground goes before all that stands on it
         for (const auto& [at,l,w]:all) {
             if (room<=0) break;
             if (std::any_of(growing.begin(),growing.end(),[&](const Asked& a) { return a.want.body==w.body && a.want.tile==w.tile && a.layer==l->name(); })) continue;
@@ -3218,12 +3241,15 @@ EMSCRIPTEN_KEEPALIVE int world_holes(double* place) { return app->gaps(place); }
 EMSCRIPTEN_KEEPALIVE double* world_laid(int body, double lat, double lon, double distance) {
     static double s[2]; const auto [there,due]=app->laid(body,planet::direction(lat,lon),distance); s[0]=there; s[1]=due; return s;
 }
+EMSCRIPTEN_KEEPALIVE void world_scout(int body, double lat, double lon, double distance, double tilt, double heading) { app->scout(body,{planet::direction(lat,lon),distance,heading*kPi/180,tilt*kPi/180}); }
+/// For checks: how much of the place a flight goes to is here, of its ground and of what stands on it; 1 where none is under way.
+EMSCRIPTEN_KEEPALIVE double* world_ahead() { static double s[2]; s[0]=app->ahead_; s[1]=app->aheadLayers_; return s; }
 EMSCRIPTEN_KEEPALIVE const char* world_waits() { static std::string s; s=app->waits(); return s.c_str(); }
 /// Another age of a body: forty numbers of EpochState, null for today; its maps before that, see Epoch::map().
 /// The whole system at another age, numbers of Era::set. Null: today.
 EMSCRIPTEN_KEEPALIVE void world_era(int body, const double* p, int count) { app->setEra(body,p,count); }
 EMSCRIPTEN_KEEPALIVE void world_age(int body, const float* p) { EpochState s; if (p) std::memcpy(&s,p,sizeof s); app->age(body,p ? &s : nullptr); }
-EMSCRIPTEN_KEEPALIVE int world_age_map(int which, int w, int h, const std::uint8_t* p) { app->dirty=true; return app->epoch && app->epoch->map(*app->device(),which,w,h,p); }
+EMSCRIPTEN_KEEPALIVE int world_age_map(int which, int w, int h, const std::uint8_t* p) { app->dirty=true; if (which<0) { if (app->epoch) app->epoch->empty(*app->device()); return 1; } return app->epoch && app->epoch->map(*app->device(),which,w,h,p); }
 /// Plates of another age, see Epoch: their sheets (null: none), and where they are now (`n` turns x, y, z, w).
 EMSCRIPTEN_KEEPALIVE int world_age_sheets(const float* v, int corners) { app->dirty=true; return app->epoch && app->epoch->sheets(*app->device(),v,corners); }
 EMSCRIPTEN_KEEPALIVE void world_age_turns(const float* q, int n, float fine) { app->dirty=true; if (app->epoch) app->epoch->turns(q,n,fine); }
@@ -3495,6 +3521,8 @@ EMSCRIPTEN_KEEPALIVE const float* world_deck_signs() {
     for (const auto& s:marks) { const Vec d=s.to; const double z=-dot(d,t.back); if (z<=.1) continue; const float x=float(.5+.5*(dot(d,t.right)/(z*k*wide)+c.lensShift.x)), y=float(.5-.5*(dot(d,t.up)/(z*k)+c.lensShift.y)); if (x<0 || x>1 || y<0 || y>1) continue; ++o[0]; o.insert(o.end(),{float(s.stop),s.lift ? 1.f : 0.f,x,y,float(length(d))}); }
     return o.data();
 }
+/// Seconds one has been waiting for a room of the station or the warship that the browser still builds; 0: none.
+EMSCRIPTEN_KEEPALIVE double world_room_late() { return app->dock_.on || app->pier_.on || app->deck_.on() ? app->late_ : 0; }
 EMSCRIPTEN_KEEPALIVE const double* world_aboard() { static double s[6]; if (const auto& c=app->crew_; c.on() || app->pier_.on) { const double v[]={c.on() ? 1. : 2.,double(World::pageStop(c.stop())),double(World::pageStop(c.goal())),std::max(length(c.eye()-ship::Crew::mouth()),.1),c.speed(),-1}; std::copy(std::begin(v),std::end(v),s); return s; } const auto& w=app->deck_; const double v[]={w.on() ? 1. : app->dock_.on ? 2. : 0.,double(w.stop()),w.going() ? double(w.goal()) : -1.,w.depth(),w.speed(),w.level()==deck::kCore ? w.middle()-w.eye().x : -1}; std::copy(std::begin(v),std::end(v),s); return s; }
 /// The lift of the Death Star (Lift.h): [one is inside or in its doorway (2: in the cabin), buttons, the button of this level, the one that is lit or -1, the one held down or -1, how far the door is open, speed 0..1, seconds of the ride, the button passed].
 EMSCRIPTEN_KEEPALIVE const double* world_cabin() {

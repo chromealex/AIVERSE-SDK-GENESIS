@@ -49,6 +49,7 @@ public:
     void leave() {}
     void to(Stop) {}
     void wait(bool) {}
+    bool held() const { return false; }
     void step(double) {}
     void look(double, double) {}
     void stroke(double, double, double, bool) {}
@@ -130,6 +131,7 @@ public:
     static Place of(const ship::Crew&) { return {}; }
     void init(bool) {}
     bool able(aiverse::gfx::Device&, int) { return false; }
+    bool building(aiverse::gfx::Device&) { return false; }
     std::string error() const { return {}; }
     void prepare(const Place&, const Frame&, Vec, const std::vector<int>&) {}
     void draw(aiverse::gfx::Device&) {}
@@ -144,6 +146,7 @@ public:
     void init(bool, bool) {}
     bool want(aiverse::gfx::Device&, int) { return false; }
     bool ready(aiverse::gfx::Device&, int) { return false; }
+    bool building(aiverse::gfx::Device&) { return false; }
     void keep(aiverse::gfx::Device&, int, int, int) {}
     bool broken() const { return false; }
     std::string error() const { return {}; }

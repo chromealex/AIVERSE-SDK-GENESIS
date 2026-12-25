@@ -496,6 +496,10 @@ foreach(mode IN ITEMS 0 1)
     # Where trees stand on a planet: no rows, the same ones from near and far (examples/planet/Wood.h).
     add_executable(planet_wood tests/Wood.cpp)
     add_test(NAME planet_wood COMMAND planet_wood)
+    # The foot of a tree and its roots follow the slope they stand on, the crown does not (examples/world/Roots.h).
+    add_executable(world_roots tests/Roots.cpp)
+    target_include_directories(world_roots PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    add_test(NAME world_roots COMMAND world_roots)
     # Plants grown at run time: their bytes, the list of a planet, the storeys of its wood (src/FloraFile.h, examples/planet/Herbs.h).
     add_executable(plant_grown tests/PlantGrown.cpp)
     add_test(NAME plant_grown COMMAND plant_grown)
@@ -566,6 +570,9 @@ foreach(mode IN ITEMS 0 1)
     add_test(NAME atlas_evolution COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/evolution.py"
              "$<TARGET_FILE:genesis_exoplanet>" "$<TARGET_FILE:genesis_globe>")
     set_tests_properties(atlas_evolution PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+    # The short tasks of «Собрать свою систему»: each can be solved, by the model's own answers (needs node).
+    add_test(NAME site_tasks COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/tasks.py" "$<TARGET_FILE:genesis_exoplanet>")
+    set_tests_properties(site_tasks PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
     # The column's profile as JSON for the line-by-line reference (tools/validation).
     add_executable(genesis_column tools/validation/ColumnDump.cpp)
     target_include_directories(genesis_column PRIVATE src)
@@ -1051,6 +1058,7 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     add_test(NAME system_lives COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/lives.js")   # double stars grow old (docs/odd-stars.md)
     add_test(NAME site_arc COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_arc.js")
     add_test(NAME site_tabs COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/tabs.js")   # a press on a tab: the menu and the camera at once
+    add_test(NAME site_places COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/places.js")   # names of places go with the ground they were on
     add_test(NAME site_skies COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_skies.js")   # constellations, words of black holes
     add_test(NAME world_gas_giants COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/gas_giants.js")   # giants of other stars (docs/giants.md)
     add_test(NAME world_gas_check COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tools/world/gas_check.mjs")
@@ -1063,6 +1071,7 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     add_test(NAME world_fauna_past COMMAND world_fauna "${CMAKE_BINARY_DIR}/bygone-67.json" earth)
     set_tests_properties(world_fauna_past PROPERTIES DEPENDS bygone)
     add_test(NAME site_ancient COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/ancient.js")
+    add_test(NAME site_own_animals COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own_animals.js")
     add_test(NAME site_article COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_article.js")   # stories, places of the camera, words
 endif()
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")
