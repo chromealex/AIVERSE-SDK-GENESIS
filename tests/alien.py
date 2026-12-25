@@ -18,7 +18,7 @@ def main():
     moons = [(p["radiusEarth"], p["numbers"]["gravityG"] * p["radiusEarth"] ** 2 if "numbers" in p else p["gas"]["massEarth"], p["id"], m) for s in systems for p in s["planets"] for m in p.get("moons", [])]
     ids = [p["id"] for s in systems for p in s["planets"]] + [s["star"]["id"] for s in systems] + [m["id"] for *_, m in moons]
     assert len(set(ids)) == len(ids) and all(i.startswith("life-") for i in ids), "ids"
-    assert len(life) == len(systems) == 11, (len(life), len(systems))
+    assert len(life) == len(systems) == 12, (len(life), len(systems))
     forms = set()
     for s in systems:
         living = [p for p in s["planets"] if p["id"] in life]
@@ -41,6 +41,15 @@ def main():
                 assert len(homes[file]) >= 3 and all(abs(a) <= 90 and abs(o) <= 180 and 2 < d < 500 for a, o, d, _ in homes[file]), file
                 assert (ALIEN / "pictures" / f"{file.replace(':', '-')}.webp").stat().st_size < 120000, file
             assert (ALIEN / "pictures" / f"{p['id']}.webp").stat().st_size < 40000, p["id"]
+            continue
+        if "dawn" in p:                 # nobody lives there: a dawn that comes as a wall (tools/world/orthros.py, examples/planet/DawnFront.h), and the page says its height and speeds as the scene has them
+            speed = 2 * 3.14159265 * m["radiusKm"] / m["dayHours"]
+            assert m["stage"] != "animals" and p["dawn"]["tallM"] > 1000 and m["razors"]["tallM"] > 100 and not here and f"'Рассвет', {p['dawn']['tallM']}," in text, p["id"]
+            assert 650 < speed < 700 and abs(speed * .1736 - 120) < 1 and "почти 700 километров в час, на 80-й широте 120" in text and f"за {m['dayHours']} часа" in text and "Стену огня придумали мы" in text, speed
+            shelter = p["refuge"]        # the gate stands in the middle of the level ground the numbers of the planet lay for it
+            assert (shelter["lat"], shelter["lon"]) == (m["razors"]["lat"], m["razors"]["lon"]) and m["razors"]["flatM"] > 60 and "'Убежище', 21," in text and "'Внутри', 92," in text, p["id"]
+            assert all((ALIEN / f"pictures/{f}.webp").stat().st_size < 120000 for f in ("refuge", "hall"))
+            assert (ALIEN / "pictures/dawn.webp").stat().st_size < 120000 and (ALIEN / "pictures" / f"{p['id']}.webp").stat().st_size < 40000
             continue
         # Water stays liquid under this air, and the model itself allows animals there.
         assert m["stage"] == "animals" and 0 < m["surfaceC"] < 50 and m["pressurePa"] > 5e4, p["id"]
