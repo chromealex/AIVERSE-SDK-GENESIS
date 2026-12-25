@@ -5813,4 +5813,9 @@ GENESIS_LANG({
 "Пока пусто. Спуститесь к животному, подойдите ближе и задержите на нём взгляд: оно попадёт сюда само.":"Noch leer. Fliegen Sie zu einem Tier hinunter, gehen Sie näher heran und behalten Sie es im Blick: Es erscheint hier von selbst.",
 "В браузере кончилось место: последние находки пропадут, когда вы закроете страницу.":"Der Browser hat keinen Platz mehr: Die letzten Funde gehen verloren, wenn Sie die Seite schließen.",
 "Журнал хранится только в этом браузере. Нажмите на находку, чтобы вернуться туда, где вы её увидели.":"Das Journal liegt nur in diesem Browser. Tippen Sie auf einen Fund, um dorthin zurückzukehren, wo Sie ihn gesehen haben.",
+"настоящее место":"echter Ort",
+"Исследовано {p} %":"Erforscht: {p} %",
+"Открыто видов: {a} из {b}":"Entdeckte Arten: {a} von {b}",
+"Планет и лун в счёте: {n}. Это готовые миры и те, где вы уже были.":"Gezählte Planeten und Monde: {n}. Das sind die fertigen Welten und jene, auf denen Sie schon waren.",
+"Планеты и луны без находок: {n}":"Planeten und Monde ohne Funde: {n}",
 });
