@@ -28,24 +28,25 @@ const compare = (a, b) => { const by = percent(price(a), price(b)), n = a.length
 export function judge(r) {
   const rows = r.places.filter(p => !p.error).map(p => {
     const { by, spread } = compare(p.now.rounds, p.next.rounds), now = price(p.now.rounds), next = price(p.next.rounds);
-    return { name: p.name, now, next, by, spread, work: percent(p.now.work, p.next.work), draws: [p.now.draws, p.next.draws], kTris: [p.now.kTris, p.next.kTris], load: [p.now.load, p.next.load], memory: [p.now.memory, p.next.memory], whole: p.now.share >= .98 && p.next.share >= .98, other: p.differs > LIMIT.picture, again: p.again };
+    return { name: p.name, now, next, by, spread, work: percent(p.now.work, p.next.work), draws: [p.now.draws, p.next.draws], kTris: [p.now.kTris, p.next.kTris], load: [p.now.load, p.next.load], memory: [p.now.memory, p.next.memory], given: [p.now.given ?? 0, p.next.given ?? 0], whole: p.now.share >= .98 && p.next.share >= .98, other: p.differs > LIMIT.picture, again: p.again };
   }), broken = [...r.places.filter(p => p.error).map(p => `${p.name}: ${p.error}`), ...rows.filter(q => q.spread > LIMIT.place && q.by - q.spread <= LIMIT.place && q.by + q.spread > LIMIT.place).map(q => `${q.name}: разброс ${q.spread.toFixed(0)} % больше порога`)], stops = [];
   for (const q of rows) {
     if (q.by - q.spread > LIMIT.place) stops.push(`${q.name}: кадр дольше на ${q.by.toFixed(0)} %`);
     if (r.card && q.next > LIMIT.card && q.now <= LIMIT.card) stops.push(`${q.name}: меньше 30 кадров в секунду`);
   }
-  const all = (Math.exp(rows.reduce((s, q) => s + Math.log1p(q.by / 100), 0) / rows.length) - 1) * 100, sum = (k, i) => rows.reduce((s, q) => s + q[k][i], 0), top = i => Math.max(...rows.map(q => q.memory[i])), start = [r.start.now, r.start.next];
-  const doubt = Math.hypot(...rows.map(q => q.spread)) / rows.length, whole = { all, doubt, load: [sum('load', 0), sum('load', 1)], memory: [top(0), top(1)], start };
+  const all = (Math.exp(rows.reduce((s, q) => s + Math.log1p(q.by / 100), 0) / rows.length) - 1) * 100, sum = (k, i) => rows.reduce((s, q) => s + q[k][i], 0), top = (k, i) => Math.max(...rows.map(q => q[k][i])), start = [r.start.now, r.start.next];
+  const doubt = Math.hypot(...rows.map(q => q.spread)) / rows.length, whole = { all, doubt, load: [sum('load', 0), sum('load', 1)], memory: [top('memory', 0), top('memory', 1)], given: [top('given', 0), top('given', 1)], start };
   if (all - doubt > LIMIT.all) stops.push(`все места в среднем: кадр дольше на ${all.toFixed(0)} %`);
   if (percent(...whole.memory) > LIMIT.memory && whole.memory[1] - whole.memory[0] > LIMIT.memoryMB) stops.push(`память: больше на ${percent(...whole.memory).toFixed(0)} %`);
+  if (percent(...whole.given) > LIMIT.memory && whole.given[1] - whole.given[0] > LIMIT.memoryMB) stops.push(`память карты: больше на ${percent(...whole.given).toFixed(0)} %`);
   if (percent(...whole.load) > LIMIT.load && whole.load[1] - whole.load[0] > LIMIT.loadS) stops.push(`загрузка мест: дольше на ${percent(...whole.load).toFixed(0)} %`);
   return { rows, whole, stops, broken };
 }
 export function table(r) {
   const { rows, whole, stops, broken } = judge(r), out = [], word = q => q.by - q.spread > LIMIT.place ? '**СТОП**' : Math.abs(q.by) <= Math.max(q.spread, 3) ? 'так же' : q.by > 0 ? 'медленнее' : 'быстрее';
   out.push(`${r.card ? 'Настоящая видеокарта' : 'Программная видеокарта: миллисекунды годятся только для сравнения двух сборок'} (${r.renderer}), ${r.size}${r.phone ? ', настройки телефона' : ''}. Было: ${r.now}. Стало: ${r.next}.`, '');
-  out.push('| Место | Кадр, мс | Разница | Итог | Работа процессора | Команд рисования | Тысяч треугольников | Загрузка, с | Память, МБ |', '|---|---|---|---|---|---|---|---|---|');
-  for (const q of rows) out.push(`| ${q.name} | ${q.now.toFixed(1)} → ${q.next.toFixed(1)} | ${sign(q.by)} ± ${q.spread.toFixed(0)} | ${word(q)}${q.whole ? '' : ', место не догрузилось'}${q.other ? ', картинка другая' : ''}${q.again ? `, дважды: ${q.again.map(sign).join(' и ')}` : ''} | ${sign(q.work)} | ${q.draws.join(' → ')} | ${q.kTris.join(' → ')} | ${q.load.map(x => x.toFixed(1)).join(' → ')} | ${q.memory.join(' → ')} |`);
+  out.push('| Место | Кадр, мс | Разница | Итог | Работа процессора | Команд рисования | Тысяч треугольников | Загрузка, с | Память, МБ | Отдано карте, МБ |', '|---|---|---|---|---|---|---|---|---|---|');
+  for (const q of rows) out.push(`| ${q.name} | ${q.now.toFixed(1)} → ${q.next.toFixed(1)} | ${sign(q.by)} ± ${q.spread.toFixed(0)} | ${word(q)}${q.whole ? '' : ', место не догрузилось'}${q.other ? ', картинка другая' : ''}${q.again ? `, дважды: ${q.again.map(sign).join(' и ')}` : ''} | ${sign(q.work)} | ${q.draws.join(' → ')} | ${q.kTris.join(' → ')} | ${q.load.map(x => x.toFixed(1)).join(' → ')} | ${q.memory.join(' → ')} | ${q.given.join(' → ')} |`);
   out.push('', `Все места вместе: кадр ${sign(whole.all)} ± ${whole.doubt.toFixed(0)}, запуск ${whole.start.map(x => x.toFixed(1)).join(' → ')} с, загрузка мест ${whole.load.map(x => x.toFixed(0)).join(' → ')} с, память в пике ${whole.memory.join(' → ')} МБ.`);
   for (const b of broken) out.push(`Не измерено: ${b}`);
   out.push('', stops.length ? `Выпуск остановить: ${stops.join('; ')}.` : broken.length ? 'Решать рано: измерены не все места.' : 'Можно выпускать: ни один порог не превышен.'); return out.join('\n');
@@ -87,6 +88,17 @@ const before = () => {
   const run = t => { const q = queue; queue = new Map(); for (const f of q.values()) try { f(t); } catch (e) { setTimeout(() => { throw e; }); } };
   const loop = () => { if (B.free) run(page()); raf(loop); }; raf(loop);
   const P = WebGL2RenderingContext.prototype; for (const [k, n, m] of [['drawArrays', 2], ['drawElements', 1], ['drawArraysInstanced', 2, 3], ['drawElementsInstanced', 1, 4], ['drawRangeElements', 3]]) { const f = P[k]; P[k] = function (...a) { if (B.skip && k !== 'drawArrays') return; B.draws++; B.corners += a[n] * (m ? a[m] : 1); return f.apply(this, a); }; }
+  // What the page gave the card to keep, byte for byte: textures with their levels, depth and buffers. A processor that plays the card keeps packed pictures unpacked too, so its own memory says little.
+  const kept = new WeakMap(), C = WebGL2RenderingContext, wide = { [C.R8]: 1, [C.R8UI]: 1, [C.RG8]: 2, [C.R16F]: 2, [C.R16UI]: 2, [C.DEPTH_COMPONENT16]: 2, [C.RGBA16F]: 8, [C.RG32F]: 8, [C.RGBA16UI]: 8, [C.RGBA16I]: 8, [C.RGBA32F]: 16, [C.RGBA32UI]: 16, [C.LUMINANCE]: 1, [C.ALPHA]: 1, [C.RED]: 1 }; B.given = 0;
+  const bytes = (f, w, h, d) => { const half = [0x83F0, 0x83F1, 0x8C4C, 0x8C4D, 0x8DBB, 0x8DBC, 0x9270, 0x9271, 0x9274, 0x9275, 0x9276, 0x9277].includes(f), packed = half || f >= 0x83F0 && f <= 0x83F3 || f >= 0x8C4C && f <= 0x8C4F || f >= 0x8DBB && f <= 0x8E8F || f >= 0x9270 && f <= 0x9279; return packed ? Math.ceil(w / 4) * Math.ceil(h / 4) * d * (half ? 8 : 16) : w * h * d * (wide[f] || 4); };
+  const bound = { [C.TEXTURE_2D]: C.TEXTURE_BINDING_2D, [C.TEXTURE_3D]: C.TEXTURE_BINDING_3D, [C.TEXTURE_2D_ARRAY]: C.TEXTURE_BINDING_2D_ARRAY, [C.RENDERBUFFER]: C.RENDERBUFFER_BINDING, [C.ARRAY_BUFFER]: C.ARRAY_BUFFER_BINDING, [C.ELEMENT_ARRAY_BUFFER]: C.ELEMENT_ARRAY_BUFFER_BINDING, [C.UNIFORM_BUFFER]: C.UNIFORM_BUFFER_BINDING, [C.PIXEL_UNPACK_BUFFER]: C.PIXEL_UNPACK_BUFFER_BINDING, [C.PIXEL_PACK_BUFFER]: C.PIXEL_PACK_BUFFER_BINDING, [C.COPY_WRITE_BUFFER]: C.COPY_WRITE_BUFFER_BINDING, [C.COPY_READ_BUFFER]: C.COPY_READ_BUFFER_BINDING, [C.TRANSFORM_FEEDBACK_BUFFER]: C.TRANSFORM_FEEDBACK_BUFFER_BINDING };
+  const keep = (g, target, part, size) => { const o = g.getParameter(bound[target] || C.TEXTURE_BINDING_CUBE_MAP); if (!o) return; const all = kept.get(o) || new Map(); kept.set(o, all); B.given += size - (all.get(part) || 0); all.set(part, size); };
+  const levels = (n, f, w, h, d, solid) => { let sum = 0; for (let i = 0; i < n; i++) sum += bytes(f, Math.max(w >> i, 1), Math.max(h >> i, 1), solid ? Math.max(d >> i, 1) : d); return sum; };
+  for (const [k, size] of Object.entries({
+    texStorage2D: (t, n, f, w, h) => ['', levels(n, f, w, h, t === C.TEXTURE_CUBE_MAP ? 6 : 1)], texStorage3D: (t, n, f, w, h, d) => ['', levels(n, f, w, h, d, t === C.TEXTURE_3D)], renderbufferStorage: (t, f, w, h) => ['', bytes(f, w, h, 1)], renderbufferStorageMultisample: (t, n, f, w, h) => ['', bytes(f, w, h, Math.max(n, 1))],
+    texImage2D: (t, l, f, w, h) => typeof h === 'number' && typeof w === 'number' && [t + ':' + l, bytes(f, w, h, 1)], texImage3D: (t, l, f, w, h, d) => [t + ':' + l, bytes(f, w, h, d)], compressedTexImage2D: (t, l, f, w, h) => [t + ':' + l, bytes(f, w, h, 1)], compressedTexImage3D: (t, l, f, w, h, d) => [t + ':' + l, bytes(f, w, h, d)],
+    bufferData: (t, x, use, at, n) => ['', typeof x === 'number' ? x : n ? n * (x.BYTES_PER_ELEMENT || 1) : x ? x.byteLength - (at || 0) * (x.BYTES_PER_ELEMENT || 1) : 0] })) { const f = P[k]; P[k] = function (...a) { const s = size(...a); if (s) keep(this, a[0], ...s); return f.apply(this, a); }; }
+  for (const k of ['deleteTexture', 'deleteBuffer', 'deleteRenderbuffer']) { const f = P[k]; P[k] = function (o) { if (o && kept.has(o)) { for (const n of kept.get(o).values()) B.given -= n; kept.delete(o); } return f.call(this, o); }; }
   const wait = ms => new Promise(r => setTimeout(r, ms)), px = new Uint8Array(4);
   /// Waits until the card has drawn everything.
   const done = () => { const g = window.view.canvas.getContext('webgl2'), was = g.getParameter(g.READ_FRAMEBUFFER_BINDING), pack = g.getParameter(g.PIXEL_PACK_BUFFER_BINDING); g.bindFramebuffer(g.READ_FRAMEBUFFER, null); g.bindBuffer(g.PIXEL_PACK_BUFFER, null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); g.bindFramebuffer(g.READ_FRAMEBUFFER, was); g.bindBuffer(g.PIXEL_PACK_BUFFER, pack); };
@@ -118,7 +130,7 @@ const serve = (dirs, page, port = 0) => new Promise(ok => { const s = http.creat
 const layers = (dir, under) => fs.existsSync(path.join(dir, 'world', 'world.js')) ? [[dir, ''], ...under] : [[dir, 'world/'], ...under];
 const split = a => { const i = a.indexOf('?'); return i < 0 ? [a, ''] : [a.slice(0, i), a.slice(i)]; };
 const about = dir => { const f = [path.join(dir, 'world', 'COMMIT.txt'), path.join(dir, 'COMMIT.txt')].find(f => fs.existsSync(f)); return f ? fs.readFileSync(f, 'utf8').slice(0, 9) : path.basename(path.resolve(dir)); };
-/// Megabytes of the page and the card's process together, as the system counts them.
+/// Megabytes as the system counts them: of the page and the card's process together; without a card, of the page, and what it gave the card is added.
 const weigh = pids => pids.reduce((sum, pid) => { try { if (process.platform === 'darwin') { const m = /Footprint:\s*([\d.]+)\s*(KB|MB|GB)/i.exec(execFileSync('footprint', ['-p', String(pid)], { encoding: 'utf8', maxBuffer: 1 << 26 })); return sum + m[1] * { KB: 1 / 1024, MB: 1, GB: 1024 }[m[2].toUpperCase()] * 1.048576; }
   return sum + [...fs.readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8').matchAll(/Private_\w+:\s+(\d+)/g)].reduce((s, m) => s + +m[1], 0) * 1024 / 1e6; } catch { return sum; } }, 0);
 
@@ -128,7 +140,7 @@ async function open(chromium, dirs, o, query = '') {
   page.on('pageerror', e => side.errors.push(e.message)); page.on('crash', () => side.errors.push('the page has crashed')); await page.addInitScript(before); if (!o.card) await page.addInitScript(() => { __bench.soft = true; }); const t = Date.now(); await page.goto(`http://127.0.0.1:${server.address().port}/bench.html${query}`);
   await page.waitForFunction(() => window.view || window.failed, null, { timeout: 300000, polling: 200 }); const bad = await page.evaluate(() => window.failed); if (bad) throw new Error(bad); side.start = (Date.now() - t) / 1000;
   side.do = (f, x) => page.evaluate(f, x); side.shot = file => page.evaluate(() => { __bench.free = false; __bench.look = true; return __bench.frames(1, () => view.turn(.01, 0)).then(() => [__bench.seen, __bench.small]); }).then(([d, small]) => { if (file) fs.writeFileSync(file, Buffer.from(d.split(',')[1], 'base64')); return small; });
-  side.weigh = async () => weigh((await root.send('SystemInfo.getProcessInfo')).processInfo.filter(p => p.type === 'renderer' || p.type === 'GPU').map(p => p.id)); side.close = async () => { await browser.close(); server.close(); }; return side;
+  side.weigh = async () => { const given = (await side.do(() => __bench.given)) / 1e6, all = (await root.send('SystemInfo.getProcessInfo')).processInfo.filter(p => p.type === 'renderer' || o.card && p.type === 'GPU').map(p => p.id); return { given: Math.round(given), memory: Math.round(weigh(all) + (o.card ? 0 : given)) }; }; side.close = async () => { await browser.close(); server.close(); }; return side;
 }
 const arrive = async (side, p, limit) => side.do(async ([p, limit]) => {
   const v = window.view, B = window.__bench, film = p.at !== undefined || p.born !== undefined; B.free = true; v.sharp(1);
@@ -160,7 +172,7 @@ else if (main) {
         const warm = {}; for (const k of order) warm[k] = await measure(sides[k], 12); const n = 12 * Math.min(10, Math.max(1, Math.round(4000 / 12 / mean(warm.now.f.map(x => x[0])))));
         for (let i = 0; i < rounds; i++) for (const k of i % 2 ? ['next', 'now'] : ['now', 'next']) { const m = await measure(sides[k], n); row[k].rounds.push(m.f.map(x => +x[0].toFixed(2))); row[k].works.push(...m.f.map(x => x[1])); row[k].size = m.size; row[k].draws = m.draws; row[k].kTris = m.kTris; }
         if (row.now.size !== row.next.size) throw new Error(`the pictures are not of one size: ${row.now.size} and ${row.next.size}`);
-        for (const k of order) { row[k].work = mid(row[k].works); delete row[k].works; row[k].memory = Math.round(await sides[k].weigh()); }
+        for (const k of order) { row[k].work = mid(row[k].works); delete row[k].works; Object.assign(row[k], await sides[k].weigh()); }
         return row;
       };
       try {

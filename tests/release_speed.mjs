@@ -10,6 +10,7 @@ assert.match(table(run([place('лес', slow)])), /Выпуск останови
 assert.equal(stops([place('a', [1, 1.6, 1.8, 1.5]), place('b', same)]), 0); assert.match(table(run([place('a', [1, 1.6, 1.8, 1.5])])), /Решать рано/);      // somebody else was busy in the other rounds
 assert.equal(stops(Array(10).fill(0).map((_, i) => place('p' + i, same.map(x => x * 1.07)))), 1);      // a little everywhere
 assert.equal(stops([place('a', same, { memory: 1200 })]), 1); assert.equal(stops([place('a', same, { memory: 1040 })]), 0);
+const held = (a, b) => { const p = place('a', same, { given: b }); p.now.given = a; return p; }; assert.equal(stops([held(500, 700)]), 1); assert.equal(stops([held(500, 530)]), 0);
 assert.equal(stops([place('a', same, { load: 14 })]), 1); assert.equal(stops([place('a', same, { load: 11 })]), 0);
 assert.equal(stops([place('a', slow.map(x => x / 1.2)), place('b', same)], { card: true }), 0);
 assert.equal(judge(run([{ ...place('a', same), now: { ...place('a', same).now, rounds: Array(3).fill(Array(12).fill(32)) }, next: { ...place('a', same).next, rounds: Array(3).fill(Array(12).fill(34.5)) } }, place('b', same), place('c', same)], { card: true })).stops.length, 1);      // 30 pictures a second are lost
