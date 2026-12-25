@@ -77,6 +77,20 @@ public:
     void yield(std::vector<Point> to) { carts_=std::move(to); }
     /// Places of those near the camera who are in the open.
     std::vector<Point> open() const { std::vector<Point> o; for (auto i:near_) if (!all_[i].inside) o.push_back({all_[i].x,all_[i].z}); return o; }
+    /// Where their feet have worn the ground: a square map of the town, `half` metres to its edge, x east, rows from south to north; 255: bare. The errands of some days of everybody
+    /// are laid over each other, so a trail is where many go, and a field, a well, the fire have their bare places. The roads are in it too.
+    std::vector<std::uint8_t> worn(double half, int side, int turns=6) const {
+        Dwellers d=*this; const Free anywhere; d.free_=&anywhere; d.threats_.clear(); d.sky_=Sky{}; std::vector<float> sum(std::size_t(side*side),0.f); const double cell=2*half/side;
+        const auto tread=[&](double x, double z, float much) {      // a foot is smaller than a cell: shared among four
+            const double u=(x/half*.5+.5)*side-.5, v=(z/half*.5+.5)*side-.5; const int i=int(std::floor(u)), j=int(std::floor(v)); if (i<0 || j<0 || i+1>=side || j+1>=side) return; const float a=float(u-i), b=float(v-j); auto* q=&sum[std::size_t(j*side+i)];
+            q[0]+=much*(1-a)*(1-b); q[1]+=much*a*(1-b); q[side]+=much*(1-a)*b; q[side+1]+=much*a*b; };
+        for (int t=0;t<turns;++t) { d.slots_.clear(); for (auto& q:d.all_) {
+            const auto& home=d.town_.plots[std::size_t(q.home)]; const auto f=d.front(home); q.x=home.door.x+f.x*.55; q.z=home.door.z+f.z*.55; q.node=home.node; q.inside=q.indoors=false; q.leads=-1; q.turnNo=std::uint32_t(5000+t*7); q.aim=t%6==4 ? Aim::Meal : t%6==5 ? Aim::Rest : Aim::Work; d.plan(q);
+            double x=q.x, z=q.z; const double own=(dice(q.id,81+std::uint32_t(t))+dice(q.id,91+std::uint32_t(t))-1)*.7*body_;      // nobody treads in the very same line
+            for (const auto& s:q.todo) { const double dx=s.x-x, dz=s.z-z, l=std::hypot(dx,dz); if (l>1e-3) for (double w=0;w<l;w+=cell*.5) { const double k=w/l, px=x+dx*k, pz=z+dz*k, bend=own+.6*body_*(std::sin(px*.23+pz*.11)+std::sin(pz*.31-px*.17+1.3))*std::sin(kPi*k)*std::min(1.,l/12); tread(px+dz/l*bend,pz-dx/l*bend,float(cell*.5/1.1)); }
+                if (!s.inside && s.seconds>4) for (int k=0;k<7;++k) { const double a=k*2.4+q.id, r=.32*body_*std::sqrt(double(k)); tread(s.x+r*std::sin(a),s.z+r*std::cos(a),.22f); } x=s.x; z=s.z; } } }
+        std::vector<std::uint8_t> out(sum.size()); for (std::size_t i=0;i<sum.size();++i) out[i]=std::uint8_t(255*(1-std::exp(-sum[i]*1.1f/float(cell))+.5f/255)); return out;
+    }
     /// The models of the page: numbers of Herd::kind(), -1: not here yet.
     struct Look { std::array<int,2> grown{-1,-1}; int elder=-1, child=-1, tame=-1; };
     static constexpr std::uint32_t kFirst=0xd0000000u;
