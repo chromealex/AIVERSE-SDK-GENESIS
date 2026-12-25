@@ -16,6 +16,7 @@
 #include "Shelled.h"
 #include "Spiny.h"
 #include "Woolly.h"
+#include "Trades.h"      // one kind for every way to move and food: asked once for the whole planet
 #include "Strange.h"      // not a build: what all of one planet have in common
 
 namespace aiverse::genesis::bestiary {
