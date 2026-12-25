@@ -4,7 +4,7 @@
 #include <cstring>
 #include <string>
 
-using namespace aiverse::genesis::starswarm;
+using namespace aiverse::genesis::starswarm; namespace dmath=aiverse::genesis::dmath;
 namespace { int bad=0; void check(bool ok, const std::string& what) { if (!ok) { ++bad; std::printf("BROKEN: %s\n",what.c_str()); } } bool near(double a, double b, double part) { return std::fabs(a-b)<=std::fabs(b)*part; } }
 
 int main(int argc, char** argv) {
@@ -40,6 +40,7 @@ int main(int argc, char** argv) {
         Swarm t; t.au=o.au; grow(t,p.sun,p.sheet,p.bodies,{5,0,1e6,1e30}); check(t.m2==0 && t.held!=Held::Done,"without power nothing is made");
         Swarm w; w.au=o.au; for (int y=0;y<400;++y) grow(w,p.sun,p.sheet,p.bodies,{1,.02*p.homeW,1e6,1e17}); check(near(w.powerW,1e17,.05) && w.held==Held::Done,std::string(p.name)+": it stops at the power that was asked for");
         const Look k=swarmLook(p.sun,p.sheet,s,7); check(!k.bands.empty() && k.visible<1 && k.heatW<p.sun.watts,"there is something to draw");
+        for (double c:{1e-4,.01,.05,.29,.6,.95}) { Swarm q; q.au=o.au; q.cover=c; q.m2=m2Of(c,o.au); double depth=0; const Look m=swarmLook(p.sun,p.sheet,q,7); for (const auto& b:m.bands) depth+=dmath::sin(b.wide)*b.cover*b.built; check(near(1-dmath::exp(-depth),c,.02) && m.bands.size()<=40,std::string(p.name)+": the bands stop as much light as the swarm, "+std::to_string(c)); }
     }
     // Full: in the dark behind it a planet can have only the heat.
     Swarm full; full.cover=1; check(homeLight(all[0].sheet,full).sees==0 && homeLight(all[0].sheet,full).warmK>20,"a whole sphere takes the day away and still heats the planet");

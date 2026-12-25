@@ -129,16 +129,19 @@ inline Light homeLight(const Sheet& sheet, const Swarm& s, double albedo=.3, dou
 inline double coverFor(const Sheet& sheet, double keep=.7, double albedo=.3) { return std::min(1.,(1-keep)*(1-albedo)/(1-sheet.dark*sheet.turns)); }
 
 /// For a picture. The star as it is seen from outside, and the bands of orbits that the sheets keep to.
-struct Band { double au=0, tilt=0, node=0, wide=0, cover=0, turnDays=0; };      // tilt, node, wide: radians; wide: half of its width seen from the star; cover: of the ground of the band
+struct Band { double au=0, tilt=0, node=0, wide=0, cover=0, built=1, turnDays=0; };      // tilt, node, wide: radians; wide: half of its width seen from the star; cover: of the ground of the band; built: how much of its round has sheets
 struct Look { double visible=1, heatK=0, heatW=0; std::vector<Band> bands; };       // visible: light of the star that comes through
 inline Look swarmLook(const Sun& sun, const Sheet& sheet, const Swarm& s, std::uint64_t seed) {
     Look o; o.visible=1-s.cover; o.heatK=s.kelvin; o.heatW=sun.watts*s.cover*(1-sheet.dark*orbitAt(sun,sheet,s.au,s.cover).turns); if (s.m2<=0) return o;
     const auto chance=[&](std::uint64_t k) { std::uint64_t z=seed+k*0x9e3779b97f4a7c15ull; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return double((z^z>>31)>>11)*0x1p-53; };
-    const auto tilted=[](double c) { return dmath::atan2(std::sqrt(std::max(1-c*c,0.)),c); };
-    // Ranks of mirrors fill one ring after another, tilts at even steps; leaves drift in crowds at any tilt; sails cross like the threads of a web.
-    const int most=sheet.make==Make::Mirror ? 18 : sheet.make==Make::Leaf ? 40 : 28; const double wide=sheet.make==Make::Mirror ? .075 : sheet.make==Make::Leaf ? .11 : .035, year=orbitAt(sun,sheet,s.au,s.cover).days;
-    const double depth=-dmath::log(std::max(1-s.cover,1e-12)); const int n=std::clamp(int(std::sqrt(s.cover)*most*1.2+1),1,most);      // of one band dmath::sin(wide) of the ball is under it
-    for (int i=0;i<n;++i) { Band b; const double k=(i+.5)/most, turn=i*2.399963229728653; b.tilt=sheet.make==Make::Mirror ? tilted(1-k) : sheet.make==Make::Leaf ? tilted(1-chance(2*i+1)) : (i%2 ? 1 : -1)*(.35+1.1*double(i/2)/(most/2)); b.node=sheet.make==Make::Leaf ? 2*kPi*chance(2*i+2) : turn; b.wide=wide; b.au=s.au*(1+.012*i); b.cover=1-dmath::exp(-depth/(n*dmath::sin(wide))); b.turnDays=year*(1+.018*i); o.bands.push_back(b); }
+    const auto tilted=[](double c) { return dmath::atan2(std::sqrt(std::max(1-c*c,0.)),c); }; const double year=orbitAt(sun,sheet,s.au,s.cover).days;
+    // Mirrors stand in close ranks and fill one ring after another; leaves drift in crowds at any tilt; sails cross like the threads of a web. The light
+    // that n bands stop together is 1-exp(-sum of sin(wide)*cover*built), for a band is over sin(wide) of the ball.
+    const double depth=-dmath::log(std::max(1-s.cover,1e-12)), dense=sheet.make==Make::Mirror ? .9 : sheet.make==Make::Leaf ? .55 : .75; constexpr int most=40; double wide=sheet.make==Make::Mirror ? .03 : sheet.make==Make::Leaf ? .10 : .035;
+    if (const double all=most*dense*dmath::sin(wide);depth>all) wide=std::min(depth/all*wide,.45);
+    const double each=dmath::sin(wide)*dense; const int n=std::clamp(sheet.make==Make::Leaf ? int(most*std::sqrt(s.cover)*1.2)+1 : int(std::ceil(depth/each)),std::min(most,int(std::ceil(depth/each-1e-9))),most); double left=depth;
+    for (int i=0;i<n;++i) { Band b; b.tilt=sheet.make==Make::Leaf ? tilted(1-chance(2*std::uint64_t(i)+1)) : sheet.make==Make::Sail && i%2 ? -tilted(1-(i+.5)/most) : tilted(1-(i+.5)/most); b.node=sheet.make==Make::Leaf ? 2*kPi*chance(2*std::uint64_t(i)+2) : i*2.399963229728653; b.wide=wide; b.au=s.au*(1+.004*i); b.turnDays=year*(1+.006*i);
+        if (sheet.make==Make::Leaf) b.cover=std::min(depth/n/dmath::sin(wide),1.); else { b.cover=std::min(std::max(dense,depth/n/dmath::sin(wide)),1.); b.built=std::clamp(left/(dmath::sin(wide)*b.cover),0.,1.); } left-=dmath::sin(wide)*b.cover*b.built; o.bands.push_back(b); }
     return o;
 }
 }

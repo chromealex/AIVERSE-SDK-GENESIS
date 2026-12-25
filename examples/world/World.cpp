@@ -67,6 +67,7 @@
 #include "Era.h"
 #include "Stones.h"
 #include "Swarm.h"
+#include "Collectors.h"
 #include "Camp.h"
 #include "Clinkers.h"
 #include "Settlement.h"
@@ -321,7 +322,7 @@ public:
     Stones* stones=nullptr; Macro macro; StarBody* star=nullptr; Vents* vents=nullptr; Plumes* plumes=nullptr; Bergs* bergs=nullptr; Wrecks* wrecks=nullptr; Epoch* epoch=nullptr;
     Eyes worlds{*this};
     Course course;
-    Dive dive; Foot foot; Swarm* swarm=nullptr;
+    Dive dive; Foot foot; Swarm* swarm=nullptr; Collectors* collectors=nullptr;
     Supergiants* supers=nullptr; Dwarfs* dwarfs=nullptr; Pairs* pairs=nullptr; Sparks sparks;      // stars unlike the Sun, Odd.h: made when the first of them comes
     Neutrons* neutrons=nullptr; bool unseen=true;       // unseen: beams and fields of neutron stars, which no eye would see, are drawn
     Fall fall; Holes holes; bool pits=false; double swirl=0;      // pits: the layer of black holes stands
@@ -650,6 +651,13 @@ public:
         parts_.clear(); bindSun(renderer);
     }
     int blunt_=0; double moved_=-100, stood_=0, tuning_=0; int tuned_=-1;      // pageBlunt(); when the eye last moved
+    double gather(int body, int make, double gramsM2, double hotK, double au, double cover, double seed) {
+        namespace ss=aiverse::genesis::starswarm; if (body<0 || std::size_t(body)>=space.bodies.size() || space.bodies[std::size_t(body)].look!=Body::Star) return 0;
+        if (!collectors) { if (cover<=0) return 0; auto q=std::make_unique<Collectors>(); if (lean) q->turns=64; if (collectors=q.get(); !add(std::move(q))) { collectors=nullptr; return 0; } }
+        const Body& b=space.bodies[std::size_t(body)]; const auto sun=ss::sunOf(b.starK,b.radius/ss::kSunR,b.starG*b.radius*b.radius/ss::kSunGM); const auto sheet=ss::sheetOf(ss::Make(std::clamp(make,0,2)),gramsM2,hotK);
+        ss::Swarm s; s.au=au>0 ? au : ss::bestOrbit(sun,sheet,std::clamp(cover,0.,1.)).au; if (s.au<=0) return 0; s.m2=cover>0 ? ss::m2Of(std::min(cover,.999),s.au) : 0; s.cover=cover; s.kelvin=ss::orbitAt(sun,sheet,s.au,cover).kelvin;
+        collectors->set(body,sun,sheet,s,std::uint64_t(std::max(seed,0.))); dirty=true; return s.au;
+    }
     void instant(bool on) { atOnce=on; if (clouds) clouds->instant(on); if (eruptions) eruptions->instant(on); if (fumes) fumes->instant(on); if (mist) mist->instant(on); if (haboob) haboob->instant(on); if (daybreak) daybreak->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (neutrons) neutrons->instant(on); if (supers) supers->instant(on); if (dwarfs) dwarfs->instant(on); if (pairs) pairs->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); if (plumes) plumes->instant(on); if (fountains) fountains->instant(on); if (smokes) smokes->instant(on); if (bergs) bergs->instant(on); if (forest) forest->instant(on); }
     void load(const std::string& text) {
         // The Solar System first; systems of other stars are added when somebody goes there, each with parents of its own.
@@ -1785,7 +1793,8 @@ public:
         if (star) { StarSpec q=specOf(light); q.kelvin=s->kelvin; q.gravity*=std::pow(today.star/light.radius,2); q.spots=false; star->change(sun,q); }
     }
     bool living(int body) const { return tides && tides->has(body); }
-    bool shows(const Layer& l, int body) const { if ((&l==tides)!=living(body) && (&l==tides || !craft || &l!=craft)) return false; if (space.bodies[std::size_t(body)].look==Body::Neutron && &l!=neutrons) return false; if ((&l==station)!=(space.bodies[std::size_t(body)].look==Body::Station) || (&l==destroyer)!=(space.bodies[std::size_t(body)].look==Body::Ship)) return false; if (space.airy(body)) return false;      // no grass there: it would wait for ground that never comes
+    bool shows(const Layer& l, int body) const { if (&l==star && collectors && collectors->has(body) && views[std::size_t(body)].frame.pixels<from(space.bodies[std::size_t(body)])) return false;      // the sky draws a small star, only its collectors come here
+        if ((&l==tides)!=living(body) && (&l==tides || !craft || &l!=craft)) return false; if (space.bodies[std::size_t(body)].look==Body::Neutron && &l!=neutrons) return false; if ((&l==station)!=(space.bodies[std::size_t(body)].look==Body::Station) || (&l==destroyer)!=(space.bodies[std::size_t(body)].look==Body::Ship)) return false; if (space.airy(body)) return false;      // no grass there: it would wait for ground that never comes
         if (space.bodies[std::size_t(body)].look==Body::Giant && (&l==grass || &l==moss || &l==fallen || &l==forest)) return false;      // nor in the depths of a giant, where the height is below zero
         if (&l==grass && extra[std::size_t(body)].mat) return false;      // what grows there is a crust without blades
         return open(l) && !(era.on && ((!era.today && ours_(l)) || (!era.rings && &l==rings))) && (&l!=swarm || (!craftAt(course.wanted()) && (satellites || space.bodies[std::size_t(body)].id!="earth"))) && (aged<0 ? &l!=epoch : body==aged ? &l==epoch : &l!=craft); }
@@ -2888,7 +2897,7 @@ public:
                 if (star && b.mate>=0 && b.drop) star->partner(int(i),ax.in(space.from(int(i),b.mate,jd)),Odd::mass(space.bodies[std::size_t(b.mate)]),b.fill,b.mate);
                 const bool gas=pairs && gassy(int(i),d) && b.mate>=0; if (gas) { const Vec way=space.from(int(i),b.mate,jd); pairs->partner(int(i),ax.in(normalize(way)),{0,1,0},length(way)); }
                 // The sky draws the star at hand while it is small, sparks the others of its system.
-                if (px<(!star ? 4000 : (int(i)==sun && !paired(sun)) || (b.more && Suns::many && near!=sun && !space.bodies[std::size_t(near)].more) || !sparks.ready() ? from(b) : 8) && !gas) continue;
+                if (px<(!star ? 4000 : (int(i)==sun && !paired(sun)) || (b.more && Suns::many && near!=sun && !space.bodies[std::size_t(near)].more) || !sparks.ready() ? from(b) : 8) && !gas && !(collectors && collectors->has(int(i)))) continue;
                 { const float e=float(std::exp(std::log(glare_(sun))*(1-clampd(std::log(px/kStarFrom)/std::log(4.),0,1)))); if (supers && int(i)==near) supers->exposure(e); if (dwarfs) dwarfs->exposure(1); if (pairs) pairs->exposure(1); }
                 // A small disc blinds, a large one has to show its cells.
                 if (star) { const bool less=b.fill>0 && b.mate>=0 && space.bodies[std::size_t(b.mate)].radius>b.radius; const int as=less ? b.mate : int(i); const double wide=less ? px*space.bodies[std::size_t(as)].radius/b.radius : px;       // one envelope, one exposure
@@ -3882,6 +3891,9 @@ EMSCRIPTEN_KEEPALIVE const float* world_spotted() { static std::vector<float> o;
 /// Points on orbits round a body (Swarm.h): the number of the list. Then the kinds that are drawn, and the one at a place of the picture:
 /// list, index, height in km, period in min, inclination in degrees, x, y, kind; list -1: none.
 EMSCRIPTEN_KEEPALIVE int world_swarm(int body, const float* rows, int count, double epoch, double j2) { app->dirty=true; return app->swarm ? app->swarm->put(*app->device(),body,rows,count,epoch,j2) : -1; }
+/// The swarm of collectors round a star (Collectors.h, src/StarSwarm.h). make: 0 mirrors, 1 leaves, 2 sails; cover: the share of the light it takes, 0: none is left.
+/// au 0: on the best orbit for such sheets. Gives that orbit, 0: it cannot be.
+EMSCRIPTEN_KEEPALIVE double world_collectors(int body, int make, double gramsM2, double hotK, double au, double cover, double seed) { return app->gather(body,make,gramsM2,hotK,au,cover,seed); }
 EMSCRIPTEN_KEEPALIVE void world_swarm_drop(int list, int index) { if (app->swarm) app->swarm->drop(*app->device(),list,index); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_swarm_kinds(int bits) { if (app->swarm) app->swarm->show(unsigned(bits)); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE const double* world_swarm_pick(double x, double y, double far) {
