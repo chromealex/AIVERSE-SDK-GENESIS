@@ -5,7 +5,7 @@
 // BODY: FOLDER/NAME, files NAME.glb, NAME.0, NAME.1, NAME.2 (width, height as 32-bit numbers, then RGBA), or systems.json#PLANET#NUMBER, a body made from the numbers of a
 // planet. METRES: from the eye to the hide. AROUND: degrees from the left flank to the face. UP, ALONG: which place is looked at, shares of the height and of the length from
 // the tail. SLANT: degrees between the look and the upright on the hide. In the environment: SUN=degrees of height, SIDE=degrees from the look, PHONE=1, BARE=1 without hair, TIME=1.
-// FACE=head or FACE=eye looks at that instead, METRES is then in lengths of the head or radii of the eye; GAPE=0..1 opens the mouth, SECONDS=n is the time shown.
+// FACE=head or FACE=eye looks at that instead, METRES is then in lengths of the head or radii of the eye; GAPE=0..1 opens the mouth, DEED=n and PHASE=0..1 is what it does (Beast.h), SECONDS=n is the time shown.
 #include "Herd.h"
 #include "Air.h"
 #include "Clouds.h"
@@ -86,7 +86,7 @@ int main(int argc, char** argv) {
     gw::Herd herd({gw::CloudAir::kTextures,[](int n) { return gw::airGlsl(n); },[&](gfx::Device& g, int n) { sheetsOfAir.bind(g,n); },phone},[&] { dev->setTexture(0,shade); dev->setUniforms(1,frame.data(),sizeof frame); },gw::kShadowGlsl,[](int, Vec, double& h) { h=0; return true; });
     if (!herd.init(*dev)) { std::fprintf(stderr,"%s\n",herd.error().c_str()); return 1; }
     if (std::getenv("BARE")) name="bare"; const int kind=herd.kind(*dev,name,glb,1); if (kind<0) { std::fprintf(stderr,"%s\n",herd.error().c_str()); return 1; } for (int i=0;i<3;++i) if (sheets[i].w && !herd.picture(*dev,kind,i,sheets[i].w,sheets[i].h,sheets[i].rgba.data())) { std::fprintf(stderr,"picture %d\n",i); return 1; }
-    one.id=1; one.kind=kind; one.gape=float(env("GAPE",0)); herd.settling(true); for (int i=0;i<4000 && (herd.busy() || i<40);++i) { herd.show(3,{one}); herd.tend(*dev,.05); herd.prepare(*dev,f); }      // it comes, turns into its fine form and its hair grows
+    one.id=1; one.kind=kind; one.gape=float(env("GAPE",0)); one.act=one.was=gw::Deed(int(env("DEED",0))); one.phase=env("PHASE",0); herd.settling(true); for (int i=0;i<4000 && (herd.busy() || i<40);++i) { herd.show(3,{one}); herd.tend(*dev,.05); herd.prepare(*dev,f); }      // it comes, turns into its fine form and its hair grows
 
     const auto color=gw::target(*dev,W,H,gfx::PixelFormat::RGBA16F,false,"scene"), shot=gw::target(*dev,W,H,gfx::PixelFormat::RGBA8,false,"shot"); const auto z=depth(W,H); gw::Program sky, film;
     if (!sky.init(*dev,"sky",{gw::airGlsl(1)+kSkyFs,4,3}) || !film.init(*dev,"film",{kFilm,1,1,{gfx::PixelFormat::RGBA8}})) { std::fprintf(stderr,"%s\n",std::string(dev->lastError()).c_str()); return 1; }

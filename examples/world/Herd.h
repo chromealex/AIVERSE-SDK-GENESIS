@@ -53,7 +53,7 @@ public:
             auto k=std::make_unique<Kind>(); k->name=name; std::vector<std::string> warnings;
             k->model=aiverse::render::loadGltf(name+".glb",glb,[](const std::string&, std::string&) { return false; },&warnings);
             k->style=peltOf(name); if (k->style.locks<=0) for (const auto& m:k->model->materials) if (const auto own=peltIn(m.name);own.locks>0) k->style=own;
-            k->hide=k->style.locks>0 ? Hide::hair(k->style.width) : Hide::of(name); for (const auto& m:k->model->materials) if (const auto own=Hide::in(m.name);own.kind) k->hide=own;
+            k->hide=k->style.locks>0 ? Hide::hair(k->style.width) : Hide::of(name); for (const auto& m:k->model->materials) if (const auto own=Hide::in(m.name);own.kind) k->hide=own; else if (m.name=="hide bare") k->hide={};
             if (air_.phone) { k->style.locks/=4; k->style.width*=1.7f; k->style.length*=1.2f; }
             if (prepare(dev,*k,speed)) { kinds_.push_back(std::move(k)); return int(kinds_.size())-1; }
             error_=name+": "+std::string(dev.lastError()); release(dev,*k);
@@ -379,7 +379,7 @@ private:
         for (int i=0;i<int(m.nodes.size());++i) {
             const auto& n=m.nodes[std::size_t(i)].name;
             if (starts(n,"neck")) k.neck.push_back(i); else if (starts(n,"nose")) k.nose.push_back(i); else if (starts(n,"tail")) k.tail.push_back(i); else if (starts(n,"ear")) k.ears.push_back(i); else if (n=="head") k.head=i;
-            Tread::leg(m,i,k.rig);
+            Tread::leg(m,i,k.rig); if (starts(n,"grip")) k.rig.straight=.994;
             if (const auto& s=m.nodes[std::size_t(i)].name; s.rfind("stalk",0)==0) { const auto n=std::size_t(std::atoi(s.c_str()+5)); if (n<32) { if (k.stalks.size()<=n) k.stalks.resize(n+1); k.stalks[n].push_back(i); } }
         }
         for (int i=0;i<int(m.clips.size());++i) { const auto& n=m.clips[std::size_t(i)].name; if (n=="Walk") k.walk=i; if (n=="Fly") k.fly=i; if (n=="Glide") k.glide=i; if (n=="Idle") k.idle=i; if (n=="Work") k.work=i; for (const auto& [d,s]:{std::pair{Deed::Carry,"Carry"},{Deed::Dig,"Dig"},{Deed::Build,"Build"},{Deed::Sit,"Sit"},{Deed::Talk,"Talk"}}) if (n==s) k.busy[int(d)-int(Deed::Carry)]=i; }

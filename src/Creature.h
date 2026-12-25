@@ -56,7 +56,7 @@ enum class Marks { plain, stripes, spots, rings, net, saddle };
 enum class Horn { none, spikes, curved, branched, nose, fan, brow, blade, veil, flags, spiral };      // brow: two over the eyes and one on the nose; blade: one flat crest back from the head; veil: skin between two thin horns; flags: a row of leaves that stand up; spiral: rolled up at the sides of the head
 
 /// The head and the hands of one like us (Hominid.h). Shares of what is usual among us, 1, unless told otherwise.
-struct Face { double muzzle=0, brow=.4, nose=1, nostril=1, jaw=1, cheek=1, lips=1, broad=1, crown=0, ridge=0, point=0, hand=1, foot=1, marks=0; int fingers=5, hair=0; double thick=.03, length=1.6, beard=0; V dye{.05,.03,.02}, lip{.35,.12,.10}, blood{.55,.20,.15}; };      // muzzle, thick, length, beard: shares of the head; point: 0 a round ear, 1 a pointed one; dye: of the hair
+struct Face { double muzzle=0, brow=.4, nose=1, nostril=1, jaw=1, cheek=1, lips=1, broad=1, crown=0, ridge=0, point=0, hand=1, foot=1, marks=0; int fingers=5, hair=0, garb=0, strap=0, furs=0; double thick=.03, length=1.6, beard=0; V dye{.05,.03,.02}, lip{.35,.12,.10}, blood{.55,.20,.15}; };      // muzzle, thick, length, beard: shares of the head; garb: 0 hides, 1 cloth; strap 1: over one shoulder; point: 0 a round ear, 1 a pointed one; dye: of the hair
 
 /// What a body is made from. Lengths in metres.
 struct Genome {
@@ -397,9 +397,9 @@ struct Maker {
     /// Lids: a ring of hide that rises from the skin round the eye, folds and lies down on the ball with a moist edge.
     void lids() {
         if (g.stalk>0 || g.cover==Cover::chitin || (g.guise<10 && (g.guise || g.plan==Plan::upright))) return; const bool eats=pupilOf(g)==eye::Pupil::slit, coat=g.cover==Cover::fur || g.cover==Cover::feathers;      // under a coat the edge of the ring goes down among the roots of the hair
-        for (const auto& e:eyes) { const V side=unit(cross(std::fabs(e.look.y)<.9 ? V{0,1,0} : V{0,0,1},e.look)), up=cross(e.look,side); eye::Opening o; o.front=side.z>0 ? 1 : -1; if (g.guise>=10) { o.wide=.98; o.up=.52; o.down=.40; } if (eats) { o.stern=.62; o.up=.80; o.down=.60; }
+        for (const auto& e:eyes) { const V side=unit(cross(std::fabs(e.look.y)<.9 ? V{0,1,0} : V{0,0,1},e.look)), up=cross(e.look,side); eye::Opening o; o.front=side.z>0 ? 1 : -1; if (g.guise>=10) { o.wide=.95; o.up=.43; o.down=.36; } if (eats) { o.stern=.62; o.up=.80; o.down=.60; }
             Thin t; t.what=0; t.kind=210; const int n=24; const auto out=[&](V p, double least) { for (int k=0;k<6;++k) { const double d=flesh.at(p)-least; if (d>=0) break; p=p-flesh.slope(p,e.r*.2)*(d*.9); } return p; }; const auto onto=[&](V p, double at) { for (int k=0;k<8;++k) p=p-flesh.slope(p,e.r*.2)*((flesh.at(p)-at)*.9); return p; };
-            for (int i=-2;i<eye::kLidRows;++i) { std::vector<V> r; for (int j=0;j<=n;++j) { const double c=-2*kPi*(j%n)/n; const auto q=eye::lid(std::max(i,0),c,o); V p=e.at+(side*q[0]+up*q[1]+e.look*q[2])*e.r; if (i<0) { const V d=side*std::cos(c)+up*std::sin(c); const double over=std::max(0.,flesh.at(p)/e.r); p=onto(p+d*(e.r*((i<-1 ? .70 : .30)*(coat ? .55 : 1.)+over*(i<-1 ? 1.5 : .8))),e.r*(i<-1 ? (coat ? -.55 : -.16) : coat ? -.16 : .01)); } else if (i<6) p=out(p,e.r*(i<1 ? .07 : .05)); r.push_back(p); } t.rows.push_back(r); t.weights.push_back({{e.bone,1.}}); }
+            for (int i=-2;i<eye::kLidRows;++i) { std::vector<V> r; for (int j=0;j<=n;++j) { const double c=-2*kPi*(j%n)/n; const auto q=eye::lid(std::max(i,0),c,o); V p=e.at+(side*q[0]+up*q[1]+e.look*q[2])*e.r; if (i<0) { const V d=side*std::cos(c)+up*std::sin(c); const double over=std::max(0.,flesh.at(p)/e.r); p=onto(p+d*(e.r*((i<-1 ? .70 : .30)*(g.guise>=10 ? 1.5 : coat ? .55 : 1.)+over*(i<-1 ? 1.5 : .8))),e.r*(g.guise>=10 ? (i<-1 ? -.10 : .004) : i<-1 ? (coat ? -.55 : -.16) : coat ? -.16 : .01)); } else if (i<6) p=out(p,e.r*(g.guise>=10 ? .022 : i<1 ? .07 : .05)); r.push_back(p); } t.rows.push_back(r); t.weights.push_back({{e.bone,1.}}); }
             thin.push_back(std::move(t)); }
     }
     void ornaments() {

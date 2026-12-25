@@ -174,8 +174,8 @@ inline Skin paint(Body& b, int size=1024) {
             // Grain, in pixels; `fine` is the light and dark of single hairs and scales.
             float fine=0;
             const auto tiles=[&](float dx, float dy, float& dome, float& own) { const float R=std::max(1.f,std::round(float(s.w)/dx)), W=float(s.w)/R, ry=py/dy, k0=std::floor(ry); dome=0; for (int k=0;k<2;++k) { const float row=k0+float(k), shift=std::fmod(row+1000,2.f)*.5f, cx=px/W-shift, n=std::floor(cx+.5f), ux=cx-n, uy=ry-row-.5f+.0f; const float q=1.f-std::sqrt(ux*ux*3.6f+(uy)*(uy)*1.15f); if (q>dome) { dome=q; own=unitOf(hash(int(n+R*4)%int(R),int(row),3,s0)); } } dome=std::clamp(dome*1.5f,0.f,1.f); };
-            if (s.what==6) { const float q=flat(px/1.9f,py/22.f,s0+5), k=flat(px/6.f,py/40.f,s0+6); H+=q*.9f+k*1.2f; fine=q*.16f+k*.14f; rough=std::max(rough,.72f); }
-            if (s.what==0) switch (g.cover) {
+            if (s.what==6 && g.guise<10) { const float q=flat(px/1.9f,py/22.f,s0+5), k=flat(px/6.f,py/40.f,s0+6); H+=q*.9f+k*1.2f; fine=q*.16f+k*.14f; rough=std::max(rough,.72f); }
+            if (s.what==0 && g.guise<10) switch (g.cover) {
                 case Cover::fur: { const float q=flat(px/2.1f,py/15.f+3*flat(px/30.f,py/30.f,s0+9),s0+5), k=flat(px/7.f+flat(px/22.f,py/22.f,s0+8)*2,py/34.f,s0+6); const bool bare=g.guise && rough<.77f; const float hair=bare ? .12f : 1; H+=(q*.75f+k*.8f)*hair; fine=(q*.13f+k*.09f)*hair; if (g.guise) rough=bare ? rough : .90f; else rough=std::max(rough,.72f); } break;
                 case Cover::feathers: { float dome=0, own=0; tiles(grain*1.3f,grain*1.9f,dome,own); const float barb=flat(px/1.8f,py/9.f,s0+5); H+=std::sqrt(dome)*2.6f+barb*.6f; fine=(own-.5f)*.22f+barb*.07f-(dome<.12f ? .16f : 0); rough=std::max(rough,.6f); } break;
                 case Cover::scales: { float dome=0, own=0; const float k=std::clamp(std::pow(1.1f/size0,.45f),.5f,1.f), q=std::max(grain*k,5.f); tiles(q,q*1.15f,dome,own); H+=std::sqrt(dome)*3.2f*k*k; fine=(own-.5f)*.24f-.30f*(1-float(smooth(.0,.22,dome))); ao*=.75f+.25f*float(smooth(0,.3,dome)); } break;
