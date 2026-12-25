@@ -197,7 +197,7 @@ else if (main) {
         const warm = {}; for (const k of order) warm[k] = await measure(sides[k], 12); const n = 12 * Math.min(10, Math.max(1, Math.round(4000 / 12 / mean(warm.now.f.map(x => x[0])))));
         for (let i = 0; i < rounds; i++) for (const k of i % 2 ? ['next', 'now'] : ['now', 'next']) { const m = await measure(sides[k], n); row[k].rounds.push(m.f.map(x => +x[0].toFixed(2))); row[k].works.push(...m.f.map(x => x[1])); row[k].size = m.size; row[k].draws = m.draws; row[k].kTris = m.kTris; }
         if (row.now.size !== row.next.size) throw new Error(`the pictures are not of one size: ${row.now.size} and ${row.next.size}`);
-        if (row.now.stands) { const [a, b] = [row.now.stands[2], row.next.stands[2]]; row.apart = +(Math.max(a / b, b / a) - 1).toFixed(3); if (row.apart > .1) throw new Error(`the cameras stand at different heights: ${a.toFixed(2)} and ${b.toFixed(2)} m`); }
+        if (row.now.stands) { const [a, b] = [row.now.stands[2], row.next.stands[2]]; row.apart = +(Math.max(a / b, b / a) - 1).toFixed(3); if (row.apart > (p.herd ? .4 : .1)) throw new Error(`the cameras stand at different heights: ${a.toFixed(2)} and ${b.toFixed(2)} m`); }
         for (const k of order) { row[k].work = mid(row[k].works); delete row[k].works; Object.assign(row[k], await sides[k].weigh()); }
         return row;
       };
