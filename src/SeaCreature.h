@@ -15,7 +15,7 @@ namespace aiverse::genesis::waters {
 using creature::V;
 constexpr double kPi=creature::kPi;
 
-enum class Form { fish, eel, whale, ray, jelly, walker, squid, swimmer, flower, tubes, turtle, urchin, spined, wings, ribbon, screw, chain, strider, glider, comb };       // swimmer: a long neck and paddles; turtle, urchin, spined: places kept for bodies that are not made yet; from wings on: the ways of Swimming.h
+enum class Form { fish, eel, whale, ray, jelly, walker, squid, swimmer, flower, tubes, turtle, urchin, puffer, wings, ribbon, screw, chain, strider, glider, comb };       // swimmer: a long neck and paddles; turtle, urchin, puffer: SeaArmour.h; from wings on: the ways of Swimming.h
 enum class Coat { plain, stripes, bands, spots, net };
 struct Shape {
     Form form=Form::fish; std::uint64_t seed=1; double length=.3, deep=.3, wide=.15;            // metres; shares of the length
@@ -60,7 +60,7 @@ struct Body { Shape s; Dice dice{1}; double peak=.35, tail=.1, face=.5, wave=0;
     double line(double t) const {
         if (s.form==Form::swimmer) { const double neck=mix(.20,1,step(.30,.55,t)), head=.17+.16*std::exp(-std::pow((t-.055)/.05,2)); return t<.02 ? std::sqrt(t/.02)*.24 : t<.30 ? head*mix(1,1.15,t/.3) : mix(neck,.06,step(.62,1,t)); }
         if (t<peak) return std::pow(std::max(0.,1-std::pow(1-t/peak,2.1)),face); return mix(tail,1,.5+.5*std::cos(kPi*std::pow((t-peak)/(1-peak),s.form==Form::eel || s.form==Form::screw ? 1.6 : .92))); }
-    double span() const { return s.form==Form::fish || s.form==Form::whale ? .84 : 1; }         // of the length without the tail fin
+    double span() const { return s.form==Form::fish || s.form==Form::whale || s.form==Form::puffer ? .84 : 1; }         // of the length without the tail fin
     double x(double t) const { return s.length*(.5-t*span()); }
     double high(double t) const { return s.length*s.deep*.5*line(t); }
     double broad(double t) const { return s.length*s.wide*.5*line(t)*mix(1,s.form==Form::fish ? .45 : .8,step(.45,1,t)); }
@@ -73,11 +73,17 @@ inline void paddle(Mesh& m, V from, double long_, double broad, double sweep, do
     // Two faces with a little room between them: a paddle is not a leaf.
     for (int f:{1,-1}) m.sheet(m.many(10),m.many(8),false,[&](double a, double b) { const double w=broad*(std::pow(1-b,.42)*(.55+.45*std::sin(std::min(1.,b*2.2)*kPi/2))+.02), x=(.5-a)*w-sweep*long_*b*b; return Point{from+V{x,-droop*long_*b+f*broad*.07*std::sin(a*kPi)*(1-b),side*long_*b},{},b,part,.02+.56*a,.70+.27*b}; }); }
 
+}
+} // namespace aiverse::genesis::waters
+#include "SeaArmour.h"
+namespace aiverse::genesis::waters {
+namespace detail {
 /// A long wing with a round tip: the rows stand closer together towards it.
 inline void wing(Mesh& m, V from, double long_, double broad, double sweep, double droop, int side, int part) {
     for (int f:{1,-1}) m.sheet(m.many(8),m.many(14,5),false,[&](double a, double b) { const double t=std::sin(b*kPi/2), w=broad*(std::sqrt(std::max(0.,1-t*t*t))*(.62+.38*std::sin(std::min(1.,t*2.4)*kPi/2))+.004), x=(.5-a)*w-sweep*long_*t*t; return Point{from+V{x,-droop*long_*t+f*broad*.08*std::sin(a*kPi)*(1-t),side*long_*t},{},t,part,.02+.56*a,.70+.27*t}; }); }
 
 inline void build(Mesh& m, const Body& B) {
+    if (armoured(m,B)) return;
     const Shape& s=B.s; const double L=s.length; Dice d{s.seed^0x51u};
     const auto trunk=[&](int rows, int round) { m.sheet(m.many(rows,8),m.many(round,8),true,[&](double a, double b) { const double t=std::pow(a,1.15); Point p{B.skin(t,b*2*kPi),{},0,0,t,(b<.5 ? b*2 : 2-b*2)*kBody}; return p; }); };
     const auto eyes=[&](double t, double up) { const double r=std::max(s.eye*L*s.deep,.0015); for (int side:{1,-1}) { const V p=B.skin(t,up*kPi); m.ball({p.x,p.y,side*(std::fabs(p.z)-r*.35)},r,3,kEyeU,kEyeV,.085); } };
@@ -141,7 +147,6 @@ inline void build(Mesh& m, const Body& B) {
         const int n=5+int(d()*5); for (int i=0;i<n;++i) { const double q=i*2.4, r=L*s.wide*.30*std::sqrt((i+.2)/n), h=L*d.in(.45,1.)*(i ? 1 : 1/.98), w=L*.055*d.in(.8,1.3), lean=d.in(.1,.35); const V o{std::cos(q)*r,-L*.03,std::sin(q)*r}, out{std::cos(q)*lean,1,std::sin(q)*lean};
             for (double in:{1.,.80}) m.limb([&](double a) { return o+out*(h*a); },[&](double a) { return w*in*(.72+.35*a+.10*std::sin(a*9+i)+.20*step(.9,1,a)); },0,.25,12,12,in<1 ? .75 : .15); }
         break; }
-    case Form::turtle: case Form::urchin: case Form::spined: break;
     case Form::wings: {      // four alike, long and narrow, on a stiff body
         trunk(40,24); eyes(.075,.36); lights(.62);
         for (int k=0;k<2;++k) for (int side:{1,-1}) { const V p=B.skin(k ? .66 : .27,.56*kPi); wing(m,{p.x,p.y,side*std::fabs(p.z)*.82},L*(k ? .31 : .36),L*.115,.34,.10,side,1); }
@@ -179,6 +184,7 @@ inline void build(Mesh& m, const Body& B) {
         for (int i=0;i<8;++i) { const double q=2*kPi*i/8; m.sheet(m.many(44,14),2,false,[&](double a, double b) { return Point{egg(mix(.12,.90,a),q+(b-.5)*.17,1.018),{},a,8,.02+.56*a,.70+.27*b}; }); }
         for (int side:{1,-1}) { const double turn=d()*6; m.limb([&](double a) { return V{-L*(.12+.62*a),side*R*(.35+.5*a)+R*.12*std::sin(a*9+turn)*a,R*.12*std::cos(a*7+turn)*a}; },[&](double a) { return L*.006*(1-.6*a); },2,1,22,4); }
         break; }
+    default: break;
     }
 }
 
@@ -196,6 +202,7 @@ inline Paint hide(const Body& B, double t, double v) {
     c=mix(c,s.mark,m*.9)*(.82+.36*fine); Paint p{c,s.gloss,.5+.25*(fine-.5),0}; const double scale=std::fmod(v*30+(int(t*90)%2)*.5,1.)-.5, along=std::fmod(t*90,1.)-.5;
     if (s.form==Form::fish || s.form==Form::eel || s.form==Form::swimmer || s.form==Form::wings || s.form==Form::glider) { const double r=std::hypot(scale,along*.9-.1); p.high+=.30*(1-r*1.6); p.c=p.c*(1.08-.28*step(.35,.62,r)); }
     if (s.form==Form::walker || s.form==Form::strider) { const double seam=step(.10,.02,std::fabs(std::fmod(t*9,1.)-.5)); p.high+=.35*fine-.45*seam; p.c=p.c*(1-.5*seam); p.c=mix(p.c,s.accent,.55*step(.62,.8,cloud(t*22,v*12,k+11))); }
+    if (s.form==Form::turtle) shelled(s,t,v,fine,p.c,p.high);
     if (soft) { p.c=mix(p.c,s.accent,.5*step(.52,.70,cloud(t*34,v*18,k+12))); p.thin=clear ? .8 : .25; }
     if (clear) { const double rib=std::fabs(std::fmod(v*8,1.)-.5); p.c=mix(p.c,s.accent,.6*step(.10,.02,rib)*step(.15,.5,t)); p.c=mix(p.c,s.accent,.8*step(.90,.97,t)); }
     if (s.form==Form::fish || s.form==Form::eel || s.form==Form::whale || s.form==Form::swimmer || s.form==Form::wings || s.form==Form::glider || s.form==Form::screw) {
@@ -203,7 +210,7 @@ inline Paint hide(const Body& B, double t, double v) {
         if (s.form==Form::fish) { const double gill=std::exp(-std::pow((t-(.215+.035*std::sin(v*kPi)))/.006,2))*step(.2,.32,v)*step(.85,.75,v); p.c=p.c*(1-.55*gill); p.high-=.4*gill; }
         if (s.form==Form::whale) { const double fold=step(.72,.8,v)*step(.10,.14,t)*step(.55,.45,t); p.high+=fold*.4*std::sin(v*260); p.c=p.c*(1-.25*fold*(.5+.5*std::sin(v*260+1.6))); }
         const double line=std::exp(-std::pow((v-.46-.05*std::cos(t*3))/.007,2))*step(.24,.3,t); p.c=p.c*(1-.25*line); }
-    if (t>.975 && v>.94) p={{.72,.70,.62},.6,.5,0};        // teeth
+    if (t>.975 && v>.94 && s.form<Form::turtle) p={{.72,.70,.62},.6,.5,0};        // teeth
     return p; }
 inline Model model(const Shape& s, int width=1024) {
     Model o; const Body B(s); Mesh all[3]; double half=0; for (int l=0;l<3;++l) { all[l].fine=l==0 ? 1 : l==1 ? .5 : .28; build(all[l],B); for (const auto& p:all[l].points) half=std::max({half,std::fabs(p.p.x),std::fabs(p.p.y),std::fabs(p.p.z)}); }

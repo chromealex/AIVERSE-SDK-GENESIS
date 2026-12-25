@@ -78,6 +78,14 @@ inline std::vector<Dweller> dwellers(const bestiary::Input& in) {
                 auto& k=all.back(); k.realm=int(r); const double over=(q.north-q.south)*.12, side=(q.east-q.west)*.12; k.lands={{std::max(-90.,q.south-over*d.in(.3,1.6)),std::min(90.,q.north+over*d.in(.3,1.6)),q.west-side*d.in(.3,1.6),q.east+side*d.in(.3,1.6)}};
                 double near=1; for (std::size_t i=0;i+1<all.size();++i) near=std::min(near,unlike(all[i].shape,k.shape)); if (near>=.12) break; all.pop_back(); } }
     }
+    // Those with a shell or spines (SeaArmour.h), after all others: so nobody's number, body or name changes.
+    if (in.cast.empty()) { const auto parts=bestiary::realms(in,true); for (std::size_t r=0;r<parts.size();++r) for (int form=0;form<3;++form) { if (d()>(form==0 ? .55*creature::smooth(2,12,t) : .62)) continue;
+        for (int again=0;again<6;++again) {
+            if (form==0) { auto& s=kind({{"Щитоласт","Куполоплав"},"Гребёт передними ластами, как крыльями. Панцирь бережёт от зубов, а вода держит его вес.",Form::turtle,std::exp(d.in(-.2,1.7)),d.in(.20,.34),d.in(.52,.72),Go::cruise,d.in(.4,.9),1+int(d()*3),1,d.in(40,160),.6,9e3}); s.arms=4+int(d()*4); s.fork=d()<.45 ? d.in(.5,1.2) : 0; dress(s,.10,1.1); if (s.coat==Coat::stripes || s.coat==Coat::bands) s.coat=Coat::net; s.gloss=.6; }
+            else if (form==1) { auto& s=kind({{"Морской ёж","Иглоцвет"},"Сидит на камне среди своих игл и соскребает с него корм.",Form::urchin,d.in(.14,.75),1,d.in(.5,1.5),Go::sit,0,1,1,d.in(120,900),0,0}); s.arms=8+int(d()*11); s.dorsal=d.in(.35,2.2); dress(s,.05,1.5); if (s.dorsal>1.2) s.accent=s.back*.6; }
+            else { auto& s=kind({{"Иглобрюх","Шароплав"},"Круглое тело в иглах трудно проглотить, поэтому он никуда не спешит.",Form::puffer,d.in(.14,.8),d.in(.52,.78),d.in(.46,.72),Go::roam,.14,1+int(d()*4),1,90,.3,6}); s.arms=8+int(d()*11); s.dorsal=d.in(.5,1.5); s.fork=0; s.eye=.12; dress(s,.13,1.4); }
+            auto& k=all.back(); const auto& q=parts[r]; k.realm=int(r); const double over=(q.north-q.south)*.12, side=(q.east-q.west)*.12; k.lands={{std::max(-90.,q.south-over*d.in(.3,1.6)),std::min(90.,q.north+over*d.in(.3,1.6)),q.west-side*d.in(.3,1.6),q.east+side*d.in(.3,1.6)}};
+            double near=1; for (std::size_t i=0;i+1<all.size();++i) near=std::min(near,unlike(all[i].shape,k.shape)); if (near>=.10) break; all.pop_back(); } } }
     // Lives that a tail or a bell serves badly. Six of them, each at a place in the water; Swimming.h says by what it moves there. They have dice of their own, so nobody above changes.
     if (in.cast.empty()) {
         detail::Dice r{in.seed^0x5717ull}; const auto parts=bestiary::realms(in,true); const double age=bestiary::ripe(in); using Food=swimming::Food; using Way=swimming::Way;

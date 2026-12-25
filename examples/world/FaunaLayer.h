@@ -17,10 +17,10 @@ public:
     void turnTo(int body, double radius) { if (body==body_) return; body_=body; const auto& b=bodies_.at(body); rules.set(radius,b.seed,b.kinds); wished_.clear(); }
     /// The model of a kind has come; kLook for each look: the model of its first look with one of its own is kind + kLook, and so on.
     static constexpr int kLook=1000;
-    void model(int body, int code, int beast, double stride, double run=0, double runStride=0, bool lies=false) {
+    void model(int body, int code, int beast, double stride, double run=0, double runStride=0, bool lies=false, const Room* room=nullptr, bool guards=false) {
         const int kind=code%kLook, form=code/kLook-1; const auto i=bodies_.find(body); if (code<0 || i==bodies_.end() || std::size_t(kind)>=i->second.kinds.size()) return;
         for (auto* k:{&i->second.kinds[std::size_t(kind)],body==body_ ? &rules.kind(kind) : nullptr}) { if (!k) continue;
-            const auto can=[&](auto& o) { o.beast=beast; if (stride>0) o.stride=stride; o.run=run; o.runStride=runStride; o.lies=lies; }; if (form<0) can(*k); else if (std::size_t(form)<k->forms.size()) can(k->forms[std::size_t(form)]); }
+            const auto can=[&](auto& o) { o.beast=beast; if (stride>0) o.stride=stride; o.run=run; o.runStride=runStride; o.lies=lies; o.guards=guards; if (room && room->known) o.room=*room; }; if (form<0) can(*k); else if (std::size_t(form)<k->forms.size()) can(k->forms[std::size_t(form)]); }
     }
     /// Models in sight that were not asked for yet.
     std::vector<int> wishes() {

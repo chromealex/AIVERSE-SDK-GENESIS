@@ -1214,6 +1214,8 @@ async function mount(canvas, o) {
     const sign = JSON.stringify(numbers), old = counts[id]; if (old && old.sign === sign) return old.done; const own = counts[id] = { sign };
     return own.done = Promise.all([lands(id, numbers).raw, waters(id, numbers).raw.catch(() => '')]).then(([table, water]) => tally(id, table, water)).then(c => { if (!c && counts[id] === own) delete counts[id]; return c; });
   };
+  /// How many kinds a list has for a reader: forms of one people are one kind (`one`), and a tree they live in is nobody.
+  const heads = kinds => { const had = new Set(); return kinds.filter(k => !k.grove && (!k.one || !had.has(k.one) && had.add(k.one))).length; };
   /// The most telling kinds of a list, one of each way of life: a page has room for a few. Every kind of a film is one.
   const telling = (kinds, film, most = 8) => { const had = new Set(), best = kinds.filter(k => k.rank === undefined || !had.has(k.rank) && had.add(k.rank)).sort((a, b) => a.rank - b.rank).slice(0, film ? 1e9 : most); for (const k of film ? kinds : best) k.main = true; return kinds; };
   /// Those in the water of such a planet (SeaMade.h): {numbers, text, kinds}, null for others. A planet whose numbers were changed gets others, under other names.
@@ -1337,8 +1339,9 @@ async function mount(canvas, o) {
       const [, p] = await planetOf(id).catch(() => [null, null]), numbers = p && !p.gas ? p.numbers || (await worlds())[id] : null; if (!numbers) return this.wild && this.wild.table.planets[id] ? null : none('none');
       const stage = numbers.cast ? 'animals' : numbers.stage || 'none'; if (stage !== 'animals' && stage !== 'plants') return none(stage);
       if (stage === 'plants') { const c = await tally(id); return c && { ...none(stage), plants: c.plants }; }
-      const living = await numbersOf(id); if (!living) return null; if (living.cast) { const [table, pool, c] = await Promise.all([lands(id, living).raw, pond(id), tally(id)]), sea = pool ? pool.kinds.length : 0; return { ...none(stage), animals: (table ? JSON.parse(table).kinds.length : 0) + sea, seaAnimals: sea, plants: c ? c.plants : 0 }; }
-      const c = await counted(id, living); return c && { ...none(stage), animals: c.land.length + c.sea.length, seaAnimals: c.sea.length, plants: c.plants };
+      const living = await numbersOf(id); if (!living) return null; if (living.cast) { const [table, pool, c] = await Promise.all([lands(id, living).raw, pond(id), tally(id)]), sea = pool ? pool.kinds.length : 0; return { ...none(stage), animals: (table ? heads(JSON.parse(table).kinds) : 0) + sea, seaAnimals: sea, plants: c ? c.plants : 0 }; }
+      const [c, table] = await Promise.all([counted(id, living), lands(id, living).raw]); if (!c) return null; const all = JSON.parse(table).kinds;
+      return { ...none(stage), animals: heads(c.land.map(i => all[i])) + c.sea.length, seaAnimals: c.sea.length, plants: c.plants };
     },
     /// Down into its nearest water shallow enough for daylight at the bed; false where there is none.
     async wade(id = this.state().body) {
@@ -1728,6 +1731,8 @@ async function mount(canvas, o) {
       const n = M._malloc(4), a = M._world_herds(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n);
       for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(a + i * 5, a + i * 5 + 5), k = p.kinds[r[0]]; out.push({ file: k.file, name: k.name, latin: k.latin || null, real: p.real, past: !!p.past, count: r[1], distance: r[2], x: r[3], y: r[4] }); } return out;
     },
+    /// Animals that have begun to call since the last question: {mass in kg, length, distance in metres, side -1..1, force 0..1, seconds, mouth}. Who fights roars in turn.
+    cries() { const n = M._malloc(4), a = M._world_cries(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n); for (let i = 0; i + 6 < c; i += 7) { const [mass, length, distance, side, force, seconds, mouth] = M.HEAPF32.subarray(a + i, a + i + 7); out.push({ mass, length, distance, side, force, seconds, mouth: mouth > 0 }); } return out; },
     /// Models of animals in memory: {all, fine}. Out of the picture a model keeps only its far copies and small pictures, and comes whole again when it is seen.
     beasts_() { const n = M._malloc(4), all = M._world_beasts(n), fine = M.HEAP32[n >> 2]; M._free(n); return { all, fine }; },
     /// The engine's number of an animal, its file fetched once for as long as the scene keeps it.
