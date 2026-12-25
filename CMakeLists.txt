@@ -1113,6 +1113,9 @@ add_test(NAME footprint COMMAND footprint)
 # What the ground bears and what digging costs a people.
 add_executable(dig tests/Dig.cpp)
 add_test(NAME dig COMMAND dig)
+add_executable(planet_delve tests/Delve.cpp)
+target_include_directories(planet_delve PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME planet_delve COMMAND planet_delve)
 # The camp on Edmunds and the life that spreads from it (docs/film-planets.md).
 add_executable(world_settlement examples/world/settlement_check.cpp)
 target_include_directories(world_settlement PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
