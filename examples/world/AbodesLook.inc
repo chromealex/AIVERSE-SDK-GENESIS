@@ -19,7 +19,8 @@ void main(){ vec4 o=cOne[gl_InstanceID], t=cTwo[gl_InstanceID]; vec3 p=a_at, n=a
 #ifdef SUNS
   airUp=up;
 #endif
-  v_pos=w; v_n=normalize(cRight.xyz*n.x+cAhead.xyz*n.y+cUp.xyz*n.z); v_c=vec4(a_c.rgb*a_c.rgb,a_c.a); v_l=a_l; v_uv=a_uv*(s==17?1.:o.w); v_stuff=vec3(a_n.w,t.z,cThree[gl_InstanceID].x); v_turn=t.xy;
+  v_pos=w; v_n=normalize(cRight.xyz*n.x+cAhead.xyz*n.y+cUp.xyz*n.z); v_c=vec4(a_c.rgb*a_c.rgb,a_c.a); v_l=a_l; if(a_at.z<0.&&t.w!=1.&&(a_n.w<41.5||a_n.w>44.5)) v_l=vec4(max(a_l.r,.85),a_l.g,1.,a_l.a);      // under its own floor a house on a slope is earth down to the ground, lit as what stands in the open
+  v_uv=a_uv*(s==17?1.:o.w); v_stuff=vec3(a_n.w,t.z,cThree[gl_InstanceID].x); v_turn=t.xy;
   v_sun=airSun(max(length(w*cAt.w+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(w),length(w)*cAt.w,v_haze,v_left); gl_Position=u_viewProj*vec4(place(w),1.); }
 )";
     static constexpr const char* kGrain=R"(
