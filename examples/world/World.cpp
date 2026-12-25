@@ -1173,6 +1173,7 @@ public:
     /// No way through floating ice: off the walls of a berg, and down from the lower side of a floe.
     Vec outOfIce(int body, Vec place) const {
         if (settlement) place=settlement->outOfWalls(body,place,.22);      // the machine of the small folk: its walls, inside and outside
+        if (forest) place=forest->outOfTrunks(body,place,.4);             // nor through the trunk of a giant (planet/GreatTrees.h)
         if (body!=seaOf) return place;
         if (bergs) place=bergs->push(place,.5);
         const double R=space.bodies[std::size_t(body)].radius, r=length(place); double low=0; const Vec dir=place*(1/r);
@@ -1469,8 +1470,8 @@ public:
         const auto away=[&](Vec d) { return craft ? craft->nearest(b,d*(R+height(d)+1),jd) : 1e9; };
         // Out of a craft's way; who already stands too near may still go away from it.
         const double now=away(foot.direction());
-        const Vec from=foot.direction();
-        foot.step(dt,R,height,[&](Vec d) { const double k=away(d); return (k>.4 || k>now) && !(extra[std::size_t(b)].sea && height(d)<-.35 && !sunken(b,d)); });
+        const Vec from=foot.direction(); const auto trunk=[&](Vec d) { const Vec at=d*(R+height(d)+1); return forest && length(forest->outOfTrunks(b,at,.5)-at)>.02 && length(forest->outOfTrunks(b,from*(R+height(from)+1),.5)-from*(R+height(from)+1))<.01; };      // who stands in one may leave it
+        foot.step(dt,R,height,[&](Vec d) { const double k=away(d); return (k>.4 || k>now) && !trunk(d) && !(extra[std::size_t(b)].sea && height(d)<-.35 && !sunken(b,d)); });
         drop_*=std::exp(-dt*3.2); if (std::fabs(drop_)<.002) drop_=0;
         // At the edge of a sea the walker cannot go on, the free camera can: over the water and into it.
         if (undersea && extra[std::size_t(b)].sea && foot.pushed()>0 && length(foot.direction()-from)*R<.02*dt) {
@@ -2220,7 +2221,7 @@ public:
     /// The trees of a body: names of its models with commas, then those its towns lack; empty when they stand already or none grow.
     std::string wood(int i) const {
         std::string o; const auto& w=extra[std::size_t(i)].wood; if (!forest || !w) return o; if (forest->grows(i)) return forest->lacks(i);
-        for (const auto& k:w->wood.kinds) { if (!o.empty()) o+=','; o+=k.model; }
+        for (const auto& k:w->wood.kinds) if (!Forest::rare(w->wood,k)) { if (!o.empty()) o+=','; o+=k.model; }
         return o;
     }
     void tree(const char* text, const std::uint8_t* bin, int size) {

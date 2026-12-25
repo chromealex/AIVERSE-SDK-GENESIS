@@ -5,6 +5,7 @@
 // wood there: Cover::trees, worked out by Ground.h (groves, hollows, rivers, cliffs, shores, the cold). A change of climate
 // or season changes the density, never the places, and every distance shows the same trees.
 #include "Flora.h"
+#include "GreatTrees.h"
 #include "Spot.h"
 #include "Tile.h"
 #include <algorithm>
@@ -32,6 +33,8 @@ struct WoodKind {
     int storey=0;                       // of such a plant: 0 a tree, 1 between and under the trees, 2 on the floor, seen near the eye only (floorLevel())
     bool mild=false;                    // of a temperate wood: where the year is hot it stands in closed woods only, never among the thorns of a savanna
     bool yearly=false;                  // the four are means of the year (Climate::yearC), as the herbarium has them, not of the warm month
+    double great=0;                     // above 0: giants (GreatTrees.h) with a height of their own, `metres`; in their groves this share of the trees seen from afar, nowhere else
+    giants::Land land=giants::Anywhere; // the only land where such giants grow
     double rocks=-1;                    // the share on rocks that float (Isles.h); below 0: as on the ground
 };
 
@@ -64,7 +67,9 @@ struct Wood {
             {.model="umbrella-acacia",.tall=.47,.wide=.95,.tint=1.05,.hue=.2,.from=19,.full=25,.open=1},
             {.model="fever-tree",.share=.35,.tall=.75,.wide=.85,.tint=1.25,.hue=.35,.from=22,.full=27,.open=1},
             {.model="baobab",.share=.07,.tall=.66,.wide=1.05,.tint=1.05,.from=20,.full=25,.open=1},      // one among many
-            {.model="thorn-bush",.share=.45,.tall=.12,.wide=.5,.tint=.95,.hue=.15,.from=18,.full=24,.open=1,.bush=true},shrub};
+            {.model="thorn-bush",.share=.45,.tall=.12,.wide=.5,.tint=.95,.hue=.15,.from=18,.full=24,.open=1,.bush=true},shrub,
+            // The giants of California. Of two kinds, but one model: broader and with a stouter trunk in the mountains. From .75 of `metres` to a quarter more.
+            {.model="redwood",.tint=1.02,.metres=90,.great=.38,.land=giants::Coast},{.model="redwood",.wide=1.55,.tint=1.06,.metres=70,.great=.26,.land=giants::Sierra}};
         else if (heightM<3.5) { w.kinds={shrub}; w.kinds[0].share=w.kinds[0].tall=w.kinds[0].wide=w.kinds[0].tint=1; w.kinds[0].bush=false; }
         else if (leaf=="frond" || habit=="rosette") { w.kinds={{.model="cocos"},shrub}; w.kinds[1].share=.3; }
         else if (needles(habit,leaf)) w.kinds={{.model="spruce"},{.model="pine",.share=.35,.tall=.9,.tint=1.05},{.model="oak",.share=.12,.tall=.8,.wide=.95,.tint=1.12},shrub};
@@ -91,6 +96,10 @@ struct Wood {
     /// Whether the planet's main tree is a conifer.
     static bool needles(std::string_view habit, std::string_view leaf) { return leaf=="needle" || (habit=="columnar" && leaf!="frond"); }
     double share(const WoodKind& k, const Climate& c) const;
+    /// Giants of this wood that may stand near a place of the planet: the height of the highest there; 0: none.
+    double giant(Vec d) const { double top=0; for (const auto& k:kinds) if (k.great>0 && giants::near(k.land,latitude(d),longitude(d))) top=std::max(top,k.metres*1.2); return top; }
+    /// How many of a hundred grown trees at a place, `high` metres over the sea, are giants of that kind: 0 to 1. Exact for every tree, not blended over a tile.
+    double groves(const WoodKind& k, Vec d, double R, double high, const Climate& c) const;
 };
 
 namespace wood {
@@ -113,7 +122,12 @@ inline double soft(Vec p, int seed) {
     return sum;
 }
 } // namespace wood
+inline double Wood::groves(const WoodKind& k, Vec d, double R, double high, const Climate& c) const {
+    if (k.great<=0) return 0; const double g=giants::grove(d,R,high,k.land,seed+4100,wood::soft); if (g<=0 || k.land!=giants::Anywhere) return k.great*g;
+    const double warm=k.yearly && std::isfinite(c.yearC) ? c.yearC : c.warmC; return k.great*g*wood::smooth(k.from,k.full,warm)*(1-wood::smooth(k.fade,k.to,warm))*wood::smooth(.25,.55,c.trees);
+}
 inline double Wood::share(const WoodKind& k, const Climate& c) const {
+    if (k.great>0) return 0;                                                // chosen by its groves
     const double few=wood::smooth(.50,.25,c.trees);
     const double leaf=c.broad<0 ? 1 : (k.model==std::string_view("spruce") || k.model==std::string_view("pine") ? 1-c.broad : k.bush ? 1 : 6*c.broad);
     const double rule=c.broad>=0 ? wood::smooth(.2,.1,c.broad) : 0, hardy=k.model==std::string_view("spruce") ? 9*rule : 0, rare=k.model==std::string_view("pine") ? 1-.65*rule : 1;       // where conifers rule, firs of this shape stand in the mild valleys too and hold most of the ground
@@ -186,6 +200,12 @@ inline constexpr double kFloorGap=1.05;            // metres between places ther
 inline constexpr double kSparseStand=.30;           // density of a stand (stands()) that stands for them
 inline constexpr double kLone=.10;                 // of the places for grown trees, on open land where it is fullest
 
+/// Nothing stands in the trunk of a giant: what would, goes, of two giants the one with the larger number.
+inline void clear(const Wood& w, Grove& g) {
+    struct Trunk { float x, y, z, r, a; }; std::vector<Trunk> all; const auto great=[&](const Tree& t) { return t.age>=0 && w.kinds[std::size_t(t.kind)].great>0; };
+    for (const auto& t:g.trees) if (great(t)) { const auto& k=w.kinds[std::size_t(t.kind)]; all.push_back({t.x,t.y,t.z,float(k.metres*.036*std::max(k.wide,1.)),t.a}); }
+    if (!all.empty()) std::erase_if(g.trees,[&](const Tree& t) { const bool giant=great(t); for (const auto& q:all) { const float x=t.x-q.x, y=t.y-q.y, z=t.z-q.z, r=giant ? q.r*2 : q.r; if (x*x+y*y+z*z<r*r && !(giant && t.a<=q.a)) return true; } return false; });
+}
 /// The trees whose places lie on a tile. `close`: with undergrowth, the thinned half and exact feet; else what is seen from afar. A tile of
 /// floorLevel() holds the plants of the floor and nothing else.
 inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool close) {
@@ -209,7 +229,7 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
     // The plants of open land, at every knot.
     const std::vector<double> thin=w.scrub>0 ? sparse(w,tile,R,n,high,cover) : std::vector<double>{};
     const Climate corner[4]={ground.climate(tile.at(0,0)),ground.climate(tile.at(1,0)),ground.climate(tile.at(0,1)),ground.climate(tile.at(1,1))};
-    std::vector<double> shares(w.kinds.size());
+    std::vector<double> shares(w.kinds.size()); const bool great=w.giant(tile.at(.5,.5))>0;
     // Places fill their cells evenly, edge to edge: the lattice leaves no rows and no beat behind it.
     struct Place { double u, v; float a; std::uint32_t h; };
     struct Stand { Place p; Vec d; double keep, h; }; std::vector<Stand> stand;
@@ -277,12 +297,15 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
             }
             if (sum<=0) continue;
             for (double left=own*sum;kind+1<int(shares.size()) && left>=shares[std::size_t(kind)];++kind) left-=shares[std::size_t(kind)];
+            bool giant=false;                                               // a tree that stays however far one is, so its giant is seen from everywhere
+            if (great && round==0 && keep>=.12 && woodStays(p.a)) { double left=double(hash(w.seed+9,int(p.h),5,3)>>8)/16777216; for (std::size_t k=0;k<w.kinds.size() && !giant;++k) if (w.kinds[k].great>0) { left-=w.groves(w.kinds[k],d,R,h,here); if ((giant=left<0)) kind=int(k); } }
             const bool bush=w.kinds[std::size_t(kind)].bush;
             if (round==3 && !needled(w.kinds[std::size_t(kind)].model) && w.kinds[std::size_t(kind)].open>=0) continue;
-            const double age=w.kinds[std::size_t(kind)].storey ? aged(w.kinds[std::size_t(kind)].storey,.15*r+.85*double(hash(w.seed+6,int(p.h),3,1)>>8)/16777216) : round==1 ? (bush ? -.24 : -.42)+(bush ? .23 : .3)*r : std::clamp(soft(wide*(1/9.0),w.seed+7000)*1.1-.25+(r-.35)*.9+.35*smooth(.45,.1,keep),0.0,1.0);      // a tree alone has had time and light
-            out.trees.push_back({float(foot.x),float(foot.y),float(foot.z),p.a,float(age),float(kind),float(keep),0});
+            const double age=giant ? .62+.38*r : w.kinds[std::size_t(kind)].storey ? aged(w.kinds[std::size_t(kind)].storey,.15*r+.85*double(hash(w.seed+6,int(p.h),3,1)>>8)/16777216) : round==1 ? (bush ? -.24 : -.42)+(bush ? .23 : .3)*r : std::clamp(soft(wide*(1/9.0),w.seed+7000)*1.1-.25+(r-.35)*.9+.35*smooth(.45,.1,keep),0.0,1.0);      // a tree alone has had time and light
+            out.trees.push_back({float(foot.x),float(foot.y),float(foot.z),p.a,float(age),float(kind),giant ? 1.f : float(keep),0});
         }
     }
+    if (great) clear(w,out);
     return out;
 }
 
@@ -304,7 +327,7 @@ inline Grove stands(const Surface& ground, const Tile& tile, const Wood& w, int 
     };
     const auto height=[&](double u, double v) { return at(u,v,[&](std::size_t k) { return high[k]; }); };
     const double side=tile.side(R), step=std::min(gap/side,.9/n);
-    const std::vector<double> thin=w.scrub>0 ? sparse(w,tile,R,n,high,cover) : std::vector<double>{};
+    const std::vector<double> thin=w.scrub>0 ? sparse(w,tile,R,n,high,cover) : std::vector<double>{}; const bool great=w.giant(tile.at(.5,.5))>0;
     for (auto j=std::int64_t(std::floor(tile.y*lo));double(j)<(tile.y+1)*lo;++j) for (auto i=std::int64_t(std::floor(tile.x*lo));double(i)<(tile.x+1)*lo;++i) {
         const std::uint32_t h=hash(w.seed+611+tile.face+(far ? 40 : 0),int(i),int(j),0), g=hash(w.seed+8219,int(h),int(i),int(j));
         const double u=(double(i)+double(h&65535)/65536)/lo-tile.x, v=(double(j)+double(h>>16)/65536)/lo-tile.y; if (u<0 || u>=1 || v<0 || v>=1) continue;
@@ -322,6 +345,8 @@ inline Grove stands(const Surface& ground, const Tile& tile, const Wood& w, int 
         double best=0, next=0; int one=-1, two=-1;
         for (std::size_t k=0;k<w.kinds.size();++k) { const auto& q=w.kinds[k]; if (q.bush || q.storey>0) continue; double s=w.share(q,here); if (s>0 && k) s*=3*smooth(.45,.75,soft(wide*(1/17.0),w.seed+3000+int(k)*11))+.12; if (s>best) { next=best; two=one; best=s; one=int(k); } else if (s>next) { next=s; two=int(k); } }
         if (one<0) continue;
+        // In a grove the second kind are its giants, as many as stand there: only half of the trees may be some.
+        if (great) for (std::size_t k=0;k<w.kinds.size();++k) if (const double s=.5*w.groves(w.kinds[k],d,R,top,here);s>.02) { two=int(k); next=s; best=1-s; }
         const Vec foot=d*(R+top)-out.middle; const float share=float(next/(best+next));
         out.trees.push_back({float(foot.x),float(foot.y),float(foot.z),float(g>>8)/16777216.f,float(std::lround((gx/3+.5)*4095)+4096*std::lround((gz/3+.5)*4095)),float(one),float(keep),two<0 ? 0.f : float(two)+std::min(share,.49f)});
     }

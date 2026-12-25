@@ -138,16 +138,16 @@ int main(int argc, char** argv) {
     if (const char* q=std::getenv("SHOOTS")) { const double m=std::atof(q); quality.shoots*=m; quality.round*=m; }
     gw::Forest forest(light,quality); forest.instant(true); forest.shadowReach(shadow);
     if (!forest.init(*dev)) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; }
-    for (const auto& k:plan.wood.kinds) {
-        const std::string name(k.model); if (forest.has(name)) continue;
-        if (gw::Forest::grown(name)) { const auto n=std::size_t(std::atoi(name.c_str()+name.rfind(':')+1)); if (herbs<2 || int(n)<herbs) { if (!grow(*dev,forest,name,species[n].genome,gw::sideOf(k.metres,std::getenv("PHONE") ? 512 : 1024))) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; } } continue; }
+    const auto bring=[&](const std::string& name, double metres) {
+        if (gw::Forest::grown(name)) { const auto n=std::size_t(std::atoi(name.c_str()+name.rfind(':')+1)); if (herbs<2 || int(n)<herbs) { if (!grow(*dev,forest,name,species[n].genome,gw::sideOf(metres,std::getenv("PHONE") ? 512 : 1024))) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return false; } } return true; }
         const std::string raw=file(plants+name+".bin"), list=file(plants+"plants.json"); const auto at=list.find("\""+name+"\":"); int n=0; char* bin=stbi_zlib_decode_malloc(raw.data(),int(raw.size()),&n);
         const auto part=[&](const std::string& key) { const auto i=list.find("\""+key+"\": \"",at)+key.size()+5; return list.substr(i,list.find('"',i)-i); };
         const std::string p[3]={part("leaves"),part("relief"),part("bark")};
-        for (int i=0;i<3;++i) { Image a(plants+p[i]+".png"); if (!a.p) { std::fprintf(stderr,"no picture %s\n",p[i].c_str()); return 1; } forest.picture(*dev,p[i],a.view(),i==2); }
-        if (!bin || !forest.model(*dev,name,{{bin,std::size_t(n)},p[0],p[1],p[2]})) { std::fprintf(stderr,"no model %s: %s\n",name.c_str(),forest.error().c_str()); return 1; }
-        std::free(bin);
-    }
+        for (int i=0;i<3;++i) { Image a(plants+p[i]+".png"); if (!a.p) { std::fprintf(stderr,"no picture %s\n",p[i].c_str()); return false; } forest.picture(*dev,p[i],a.view(),i==2); }
+        if (!bin || !forest.model(*dev,name,{{bin,std::size_t(n)},p[0],p[1],p[2]})) { std::fprintf(stderr,"no model %s: %s\n",name.c_str(),forest.error().c_str()); return false; }
+        std::free(bin); return true;
+    };
+    for (const auto& k:plan.wood.kinds) if (const std::string name(k.model); !forest.has(name) && !gw::Forest::rare(plan.wood,k) && !bring(name,k.metres)) return 1;
     if (!forest.add(0,plan)) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; }
     if (const char* g=std::getenv("GLADE")) { double ahead=110, r=30; std::sscanf(g,"%lf,%lf",&ahead,&r); const Vec way=north*std::cos(heading)+east*std::sin(heading); forest.glade(0,{{gp::normalize(up-way*(4/R))*R,gp::normalize(up+way*(ahead/R))*R,r}}); }      // World::glade()
     gw::Air year; if (const char* y=std::getenv("YEAR")) std::sscanf(y,"%f,%f,%f,%f",&year.block.season.x,&year.block.season.y,&year.block.season.z,&year.block.season.w); forest.light(0,year);      // snow, withered grass, fallen leaves, yellow ones
@@ -155,7 +155,9 @@ int main(int argc, char** argv) {
     std::printf("models %.1f s, ",clock());
     std::size_t planted=0, tiles=0;
     std::vector<gw::Want> wants;
-    for (;;) { forest.prepare(*dev,f); wants.clear(); forest.wants(wants); if (wants.empty()) break; {
+    for (;;) { forest.prepare(*dev,f); wants.clear(); forest.wants(wants);
+        if (wants.empty()) { const std::string more=forest.lacks(0); if (more.empty()) break; for (std::size_t i=0;i<more.size();) { const auto end=std::min(more.find(',',i),more.size()); if (!bring(more.substr(i,end-i),0)) return 1; i=end+1; } forest.add(0,plan); forest.prepare(*dev,f); continue; }      // giants, whose model comes when they are near
+        {
         std::vector<std::vector<std::uint8_t>> grown(wants.size()); share(wants.size(),[&](const gp::Surface& g, std::size_t i) { gp::growWood(g,wants[i].tile,grown[i]); });
         for (std::size_t i=0;i<wants.size();++i) { planted+=grown[i].size()/sizeof(gp::Tree); ++tiles; forest.give(*dev,0,wants[i].tile,grown[i].data(),grown[i].size()); } } }
     std::printf("%zu trees planted in %zu tiles %.2f s, ",planted,tiles,clock());

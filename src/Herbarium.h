@@ -39,6 +39,7 @@ struct Species {
     double warmFrom=-60, warmTo=80, rainFrom=0, rainTo=1e5;        // yearly means, degrees and millimetres
     int open=0;                             // 1: wants the open, -1: only under others, 0: both
     bool bush=false;                        // many stems or leaves from the ground, nothing to walk under
+    bool giant=false;                       // far above every roof, in groves of its own: colossus()
     int land=0, kin=0;                      // which land of the planet (0: the one that has most) and which lineage
 };
 
@@ -353,6 +354,19 @@ inline std::vector<Species> make(const Input& in, int most=16) {
         s.rainFrom=hi==2 ? 0 : .9*mm/arid[hi+1]; s.rainTo=has([&](const Land& q) { return q.zone==l.zone && q.dry<l.dry; }) ? 1.1*mm/arid[l.dry] : 1e5; }
     for (std::size_t i=0;i<L.size();++i) for (int z=0;z<kStoreys;++z) { double sum=0; for (const auto& o:all) if (o.land==int(i) && int(o.storey)==z) sum+=o.share; for (auto& o:all) if (o.land==int(i) && int(o.storey)==z) o.share/=sum; }
     return all;
+}
+
+/// The giant of a planet, `high` metres tall: the tallest tree of a land in its great age, by the same laws. The trunk is as thick as that weight and
+/// that wind ask, bare to half its height; the crown stays narrow, for no bough grows with the trunk. An empty list has none, nor a land without trees.
+inline std::vector<Species> colossus(const Input& in, const std::vector<Species>& all, const Land& l, int land, double high) {
+    using namespace detail; const Species* from=nullptr; const auto fits=[](const Species& s) { return s.genome.wood.present && s.genome.wood.orders>0 && s.genome.wood.fork<2 && s.genome.wood.trunks<2 && s.genome.wood.outline!=Outline::weeping && s.genome.wood.swell<=0; };
+    for (const auto& s:all) if ((s.storey==Storey::emergent || s.storey==Storey::roof) && s.land==land && (!from || std::pair{fits(s),s.tallM}>std::pair{fits(*from),from->tallM})) from=&s;
+    if (!from) return {};
+    Species s=*from; s.giant=true; s.storey=Storey::emergent; s.name+="-исполин"; s.open=0; s.bush=false; auto& g=s.genome; auto& w=g.wood; g.seed^=0x61a27ull; Dice d(g.seed); const double G=double(in.planet.env.gravity_mg)/1000;
+    w.height=high; w.radius=std::clamp(stem(high,G,l.wind)*d.in(1.45,1.7),.018*high,.034*high); w.trunks=1; w.fused=0; w.fork=0; w.orders=3; w.lean=std::min(w.lean,.02); w.crook=std::min(w.crook,.04); w.coil=std::min(w.coil,.3); w.props=0; w.lianas*=.5; w.taper=.8; w.rootHigh=std::min(w.rootHigh,.09); w.rootWide=std::min(w.rootWide,.06);
+    if (w.root==Root::props || w.root==Root::stilts) w.root=Root::buttress; if (w.outline==Outline::umbrella) w.outline=Outline::dome; w.axis[0].from=d.in(.42,.52); w.axis[0].count=std::max(w.axis[0].count,16); g.leaf.tuft=false;
+    const double want=high*d.in(.26,.32); for (int i=0;i<6;++i) w.axis[0].length*=std::clamp(want/std::max(wide(g),.1),.4,2.); g.rind.tile=std::max(g.rind.tile,1.8);
+    s.line="Старейшие деревья планеты, рощами вдали друг от друга. Выше они не растут: воду на такую высоту уже не поднять."; s.tallM=tall(g); s.wideM=wide(g); return {std::move(s)};
 }
 
 /// Showy flowers of the warm wet floor for a world that is known for them, up to `most`, no two of one colour: great heads over low leaves, spikes, bushes in

@@ -14,7 +14,9 @@
 //
 // `plants.canopy.flora` names a wood outright, for a world whose look is known (a film): "woven".
 // Those are the trees of the planet's warm lands; its cold ones have broad trees that shed their leaves and conifers, by the mean of the year.
+// Over them, in groves far apart, giants of a hundred metres (GreatTrees.h) where a tree can lift water so high.
 // The trees themselves: tools/plants/otherworld.h. Between them stands the savanna of Wood::of() where a planet is dry.
+#include "GreatTrees.h"
 #include <algorithm>
 #include <string_view>
 #include <vector>
@@ -121,6 +123,11 @@ template<class K> std::vector<K> flora(double heightM, std::string_view habit, s
             if (r.warmC<26) add({.model="spruce",.tall=.85,.wide=.75,.tint=.84,.from=-12,.full=-8,.fade=4,.to=8,.yearly=true});
             if (!pine && r.warmC<28) add({.model="pine",.share=.45,.tall=.8,.wide=.8,.tint=.9,.from=-9,.full=-5,.fade=8,.to=13,.yearly=true});
         }
+    }
+    // Where the sky allows it (GreatTrees.h), groves of giants far above the roof: conifers where conifers rule or little weight lets them, else the main tree grown old.
+    if (r.flora!="woven" && heightM>=15) if (const double high=giants::height(r.gravityG,r.warmC,r.rainMm); high>0) {
+        double top=0; for (const auto& k:v) top=std::max(top,k.tall*heightM); const std::string_view main=v.front().model;
+        if (high>=giants::kAbove*top) add({.model=main=="terrace" || main=="skyroof" ? main : std::string_view("redwood"),.wide=1.1,.tint=.95,.from=2,.full=6,.fade=27,.to=30,.metres=high/1.1,.yearly=true,.great=.3});
     }
     // Dry open country has forms of its own on any world: flat crowns that shade their roots, trunks that store water, thorns.
     if (heightM>=8 && r.rainMm<2200) for (const K& k:{K{.model="umbrella-acacia",.share=.8,.tall=.5,.wide=.95,.from=16,.full=23,.open=1},K{.model="baobab",.share=.12,.tall=.7,.wide=1.05,.tint=1.05,.from=18,.full=25,.open=1},
