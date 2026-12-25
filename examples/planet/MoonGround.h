@@ -36,9 +36,9 @@ public:
         land_->fill(tile,n,height,cover); const double side=tile.side(R_), step=side/n; if (step>kCoarse) return; double x, z; const Vec mid=tile.at(.5,.5); const double far=length(mid-up_)*R_; if (far>reach_+side) return; if (!flat(mid,x,z)) return;
         std::vector<Bed> beds; std::vector<Way> ways; for (const auto& b:beds_) if (std::hypot(b.x-x,b.z-z)<side+b.r+kEdge) beds.push_back(b); for (const auto& w:ways_) if (off(w,x,z)<side+8) ways.push_back(w); if (beds.empty() && ways.empty()) return;
         const int w=n+3; for (int j=0;j<w;++j) for (int i=0;i<w;++i) { const auto k=std::size_t(j*w+i); if (!flat(normalize(tile.at(double(i-1)/n,double(j-1)/n)),x,z)) continue; const Made m=made(x,z,step,height[k],beds,ways); height[k]=m.h;
-            if (cover) { auto& c=cover[k]; const double dim=(1-.34*m.trod)*(1-.30*m.baked)*(1+.22*m.fresh); for (auto& q:c.color) q=std::uint8_t(std::clamp(q*std::sqrt(dim),0.,255.)); if (m.trod>.4 || m.baked>.4) c.clear=255; } }
+            if (cover) { auto& c=cover[k]; const double dim=(1-.52*m.trod)*(1-.40*m.baked)*(1+.22*m.fresh); for (auto& q:c.color) q=std::uint8_t(std::clamp(q*std::sqrt(dim),0.,255.)); if (m.trod>.4 || m.baked>.4) c.clear=255; } }
     }
-    bool swept(Vec d, double r) const override { double x, z; if (r>.06 && plan(normalize(d),x,z)) { for (const auto& b:beds_) if (std::hypot(b.x-x,b.z-z)<b.r+3) return true; for (const auto& w:ways_) if (off(w,x,z)<2.6) return true; } return land_->swept(d,r); }
+    bool swept(Vec d, double r) const override { double x, z; if (r>.06 && plan(normalize(d),x,z)) { for (const auto& b:beds_) if (std::hypot(b.x-x,b.z-z)<b.r+3) return true; for (const auto& w:ways_) if (off(w,x,z)<3.6) return true; } return land_->swept(d,r); }
     Vec at(double x, double z) const { return normalize(up_*R_+east_*x+north_*z); }
 private:
     struct Bed { double x, z, r, level; Kind kind; };
@@ -53,7 +53,7 @@ private:
         o.h=all>0 ? h+(sum/all+(h-sum/all)*.04-h)*(1-open) : h;
         for (const auto& b:beds) { const double d=std::hypot(b.x-x,b.z-z); if (b.kind==Kind::LandingPad && d<b.r+kEdge) { o.h+=2.4*std::exp(-std::pow((d-b.r-3)/2.6,2)); o.baked=std::max(o.baked,1-ease(b.r-6,b.r+1,d)); o.fresh=std::max(o.fresh,std::exp(-std::pow((d-b.r-3)/3.5,2))*.8); }
             if (b.kind==Kind::OreMine && d<b.r+8 && step<4) { const double a=std::atan2(z-b.z,x-b.x), q=d/kTurn-a/(2*kPi), f=q-std::floor(q), in=1-ease(b.r-3,b.r+2,d); o.h+=in*(-kDeep*(1-d/b.r)*.55+(std::fabs(f-.5)*2-.55)*1.5*ease(4,1,step)); o.fresh=std::max(o.fresh,in*(.35+.65*f)); } }
-        if (step<6) for (const auto& w:ways) { const double d=off(w,x,z); if (d>7) continue; const double on=1-ease(1.7,3.4,d); o.h-=.10*on; o.h+=.07*std::exp(-std::pow((d-2.9)/.6,2)); o.trod=std::max(o.trod,.75*on); }
+        if (step<6) for (const auto& w:ways) { const double d=off(w,x,z); if (d>8) continue; const double on=1-ease(2.2,4.2,d), rut=std::exp(-std::pow((d-1.25)/.38,2))*ease(1.2,.3,step); o.h-=.12*on+.09*rut; o.h+=.12*std::exp(-std::pow((d-3.9)/.8,2)); o.trod=std::max(o.trod,on*(.72+.28*rut)); o.fresh=std::max(o.fresh,.5*std::exp(-std::pow((d-4.2)/1.1,2))); }
         return o;
     }
     std::unique_ptr<Surface> land_; double R_, reach_=0; Vec up_, east_, north_; std::vector<Bed> beds_; std::vector<Way> ways_;
