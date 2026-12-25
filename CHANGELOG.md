@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: a computer that makes fewer than thirty pictures a second for some seconds on end draws fewer points, on the planets and in the film about the Universe, and all of them again when it has room to spare. Short stops while something loads change nothing (`Tempo.h`, checked on made up cards by `world_tempo`). Till now only phones did so.
 - The film about the Universe: winding it no longer stops the page for long. The film goes on by itself once the slider is let go, nothing is made ready while the slider is led, every program of the film draws its first point ahead of time, and behind the film at most one new program draws in a picture. The places made ready behind a playing film take about a quarter of its time, and whoever winds to Venus waits for Venus alone.
 - World viewer: whoever has left the ground of another age, seen that body from afar and comes down again gets the ground back. The camera used to hang 190 km over the coarse ball for good, and the film about the Universe showed the sky in place of the glade.
 - World viewer: animals no longer hang over the ground where pictures come seldom, on a slow computer or in a film that is wound. Their feet were drawn after a body that was already metres away; now a body that leaps stands where it is (`Tread.h`, checked for every animal by `world_tread`).
