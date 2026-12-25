@@ -17,6 +17,7 @@
 #include "Fallen.h"
 #include "Grass.h"
 #include "Moss.h"
+#include "PadsLayer.h"
 #include "Craft.h"
 #include "FaunaLayer.h"
 #include "Finish.h"
@@ -192,7 +193,7 @@ class World {
     Sea* sea=nullptr; bool waved=false; int seaOf=-1;
     std::set<int> bygone_;                      // bodies whose animals belong to another age
     Trample trample;      // what the herd has laid down; grass and forest ask it
-    Herd* herd=nullptr; Stroll stroll; FaunaLayer* fauna=nullptr; Grass* grass=nullptr; Moss* moss=nullptr; Fallen* fallen=nullptr;
+    Herd* herd=nullptr; Stroll stroll; FaunaLayer* fauna=nullptr; Grass* grass=nullptr; Moss* moss=nullptr; PadsLayer* pads=nullptr; Fallen* fallen=nullptr;
     std::vector<Name> labels;
     std::vector<Extra> extra;
     std::vector<Ground::View> views;
@@ -990,6 +991,13 @@ public:
         if (moss=pad.get(); !add(std::move(pad))) moss=nullptr;
         if (cities && moss) moss->town(paving());
         if (moss && lean) moss->quality(.75f,1.5f,2e5);
+        // Water lilies and all that floats on quiet fresh water.
+        auto lily=std::make_unique<PadsLayer>(Grass::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(pads->body())].air.bind(g,n); }},[this] { bindSun(renderer); },pagedShadowGlsl("#define SHADE_HARD\n"),
+            [this](int body, Vec dir, bool drafts) { return ground.depth(body,dir,drafts); },[this] { return submerged; });
+        lily->kinds=[this](int body) { const auto& x=extra[std::size_t(body)]; if (!x.wood || x.bygone || x.mat) return std::vector<flat::Species>{}; if (body==earth) return flat::earth();
+            flat::Input in; in.seed=1469598103934665603ull; for (const char c:x.id) in.seed=(in.seed^std::uint8_t(c))*1099511628211ull; in.gravityG=x.gravity/9.80665; in.leaf={x.wood->leaf[0],x.wood->leaf[1],x.wood->leaf[2]}; return flat::invented(in); };
+        if (pads=lily.get(); !add(std::move(lily))) { std::fprintf(stderr,"%s\n",pads->error().c_str()); pads=nullptr; }
+        if (pads && lean) pads->quality(60,500,1.7f,1.2e5);
         auto l=std::make_unique<Fallen>(Fallen::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(earth)].air.bind(g,n); }},[this] { bindSun(renderer); },pagedShadowGlsl());
         if (fallen=l.get(); !add(std::move(l))) fallen=nullptr;
         if (fallen && lean) fallen->quality(350,2.5f);
@@ -1664,7 +1672,7 @@ public:
     /// The animals and the trees of a ground of another age (animals() of a table with `past`, the canopy of then.js) are of its own time.
     bool ours_(const Layer& l) const {
         if (home_>=0 && ((&l==herd || &l==fauna) ? bygone_.contains(home_) : (&l==forest || &l==grass) && extra[std::size_t(home_)].bygone)) return false;
-        const Layer* now[]{craft,swarm,traffic,cities,landmarks,wrecks,fountains,smokes,eruptions,traces,fallen,herd,fauna,grass,moss,forest,vents,undersea};
+        const Layer* now[]{craft,swarm,traffic,cities,landmarks,wrecks,fountains,smokes,eruptions,traces,fallen,herd,fauna,grass,moss,pads,forest,vents,undersea};
         return std::find(std::begin(now),std::end(now),&l)!=std::end(now);
     }
 
@@ -1716,7 +1724,7 @@ public:
     }
     bool living(int body) const { return tides && tides->has(body); }
     bool shows(const Layer& l, int body) const { if ((&l==tides)!=living(body) && (&l==tides || !craft || &l!=craft)) return false; if (space.bodies[std::size_t(body)].look==Body::Neutron && &l!=neutrons) return false; if ((&l==station)!=(space.bodies[std::size_t(body)].look==Body::Station) || (&l==destroyer)!=(space.bodies[std::size_t(body)].look==Body::Ship)) return false; if (space.airy(body)) return false;      // no grass there: it would wait for ground that never comes
-        if (space.bodies[std::size_t(body)].look==Body::Giant && (&l==grass || &l==moss || &l==fallen || &l==forest)) return false;      // nor in the depths of a giant, where the height is below zero
+        if (space.bodies[std::size_t(body)].look==Body::Giant && (&l==grass || &l==moss || &l==pads || &l==fallen || &l==forest)) return false;      // nor in the depths of a giant, where the height is below zero
         if (&l==grass && extra[std::size_t(body)].mat) return false;      // what grows there is a crust without blades
         return open(l) && !(era.on && ((!era.today && ours_(l)) || (!era.rings && &l==rings))) && (&l!=swarm || (!craftAt(course.wanted()) && (satellites || space.bodies[std::size_t(body)].id!="earth"))) && (aged<0 ? &l!=epoch : body==aged ? &l==epoch : &l!=craft); }
 

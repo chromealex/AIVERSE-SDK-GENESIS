@@ -21,6 +21,7 @@
 #include "SeaMade.h"
 #include "Meadow.h"
 #include "MossBed.h"
+#include "Pads.h"
 #include "../planet/Felled.h"
 #include "GasGrow.h"
 #include "SeaKinds.h"
@@ -70,6 +71,9 @@ constexpr Grow kGrow[]{
     {"fauna",world::growFauna},
     {"grass",world::Meadow::grow},
     {"moss",world::MossBed::grow},
+    {"pads",[](const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) {
+        const planet::Heights* h=nullptr; for (std::size_t i=0;i<bodies.size() && i<heightsOf.size();++i) if (bodies[i].get()==&s) h=heightsOf[i].get();
+        world::Pads::grow(s,t,out,h ? world::Pads::Lakes([h](Vec d, double height, double& level) { return h->lake(d,height,level); }) : world::Pads::Lakes{}); }},
     {"fallen",planet::felled::grow},
     {"vents",world::growVentTile},
     {"inside",world::growTape},
