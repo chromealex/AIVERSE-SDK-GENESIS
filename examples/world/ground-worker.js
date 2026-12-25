@@ -291,6 +291,8 @@ onmessage = async e => {
     const o = held([text], p => g._world_creature(p, text.length, m.kind, m.size)); if (!o) { postMessage({ job: m.job, why: 'no such animal' }); return; }
     const [glb, ...pictures] = [0, 1, 2, 3].map(k => { const at = g._world_creature_part(o, k); return g.HEAPU8.slice(at, at + g._world_creature_size(o, k)); }); g._world_creature_drop(o); postMessage({ job: m.job, glb, pictures, size: m.size }, [glb, ...pictures].map(a => a.buffer)); return;
   }
+  // The history of the people of a planet (NationLand.h) by its numbers, a text of JSON. In a worker of its own, which may be stopped at any moment.
+  if (m.nation) { const n = new TextEncoder().encode(m.nation); postMessage({ told: held([n], p => g.UTF8ToString(g._world_nation(p, n.length, m.moons || 0))) }); return; }
   // A plant by the same numbers (Grown.h): its model and four pictures, colour and relief of the leaves and of the rind.
   if (m.plant) {
     const text = new TextEncoder().encode(m.plant), o = held([text], p => g._world_plant(p, text.length, m.kind, m.size, m.variants)); if (!o) { postMessage({ job: m.job, why: 'no such plant' }); return; }

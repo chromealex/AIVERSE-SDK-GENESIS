@@ -40,6 +40,12 @@ struct Species {
     // called: the nouns to choose its name from, when the build knows better than Made.h; telling: its number among ways of life (rank() of Made.h), a new one for a new build; one: kinds with the same number over 0 are one kind for whoever counts, as those of an age or a trade are; rise: metres its ground may rise and fall within 70 m, 0: as for everybody
 };
 
+/// Fur by the climate a kind lives in: short in the heat, long where the middle of its warmth is below frost. The small wear less of it, or they could not walk.
+inline void dressed(Species& s) {
+    auto& c=s.genome; if (c.cover!=creature::Cover::fur || c.plan!=creature::Plan::walker || s.way>=Way::folk || c.coat>0 || c.shag>0 || c.quills>0 || c.shell || c.roll || c.span>0) return;
+    c.wool=std::clamp((20-(s.warm.lo+s.warm.hi)/2)/30,0.,1.)*std::clamp(.55+.25*std::log10(std::max(s.massKg,1.)),.6,1.);
+}
+
 /// One land of one part of a planet, as a build sees it.
 struct Ground { const Input& in; const biome::Biome& biome; Box part; int realm, zone; bool dry, hunted; double npp, warmC, G, oxygen, grazerKg, hunterKg, age, wind; };      // hunted: there are hunters; age: how ripe this life is, 0..1; wind: metres a second over open ground, of a usual day
 /// shape: gives the body its form and the kind its words; called again with other dice when the body is too like another.

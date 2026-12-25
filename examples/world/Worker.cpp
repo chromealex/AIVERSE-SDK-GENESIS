@@ -25,6 +25,7 @@
 #include "Made.h"
 #include "SeaMade.h"
 #include "Meadow.h"
+#include "NationLand.h"
 #include "MossBed.h"
 #include "../planet/Felled.h"
 #include "GasGrow.h"
@@ -177,6 +178,15 @@ EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_imagined(const planet::Imagined* 
     return which==0 ? reinterpret_cast<const std::uint8_t*>(o->globe.data()) : which==1 ? o->relief.data() : which==2 ? o->life.data() : which==3 ? o->ground.data() : o->clouds.data();
 }
 EMSCRIPTEN_KEEPALIVE int world_imagined_size(const planet::Imagined* o, int which) { return int(which==0 ? o->globe.size() : which==1 ? o->relief.size() : which==2 ? o->life.size() : which==3 ? o->ground.size() : o->clouds.size()); }
+/// The history of the people of a planet of these numbers with `moons` moons: nationTold() of NationLand.h, some ten seconds of work; {"no": word} where there is none, known at once
+/// (kindred::No, "beasts": no beasts at all, "place": no ground for a camp). The text is good until the next call.
+EMSCRIPTEN_KEEPALIVE const char* world_nation(const char* json, int length, int moons) {
+    static std::string text; static constexpr const char* why[]{"place","young","never","limbs","taken"}; const std::string_view numbers(json,std::size_t(length)); const planet::Json n(numbers); made::B::Input in;
+    if (!made::read(n,in)) return "{\"no\":\"beasts\"}";
+    const auto folk=aiverse::genesis::kindred::look(in.planet,in.seed,in.starK,n.number("make.ageGyr",4.57),in.folk || in.small);
+    if (folk.present) text=genesis::world::allTold(genesis::world::peopled(numbers,moons)); else text.clear();
+    if (text.empty()) text=std::string("{\"no\":\"")+why[std::size_t(folk.no)]+"\"}"; return text.c_str();
+}
 EMSCRIPTEN_KEEPALIVE void world_imagined_drop(planet::Imagined* o) { delete o; }
 /// The kinds of the planet that was asked about last: a second for the whole list, and its bodies are asked for one after another.
 const made::List* listed(const char* json, int length) {
