@@ -24,7 +24,7 @@ inline DwellFolk dwellFolk(const ShelterSite& s, bool hive=false) {
 inline aiverse::genesis::dwell::Lives dwellLives(const ShelterSite& s, const DwellFolk& f) {
     using namespace aiverse::genesis; const auto home=std::make_shared<choice::Home>(shelterHome(s)); const auto parts=std::make_shared<shelter::Parts>();
     return [&s,&f,home,parts](double year, double landHours) {
-        auto m=means::of(*home,f.story,s.body,year); auto& t=m.time; const auto p=choice::purse(f.story,year,home->folk); dwellPrices(t,m.hands,home->ground,p); t.charm=taste::weight(f.people.mores); shelter::Asked ask; ask.landHours=landHours; const auto found=shelter::seek(s.place,s.body,t,*parts,ask,12); *parts=found.parts;
+        auto m=means::of(*home,f.story,s.body,year); auto& t=m.time; const auto p=choice::purse(f.story,year,home->folk); dwellPrices(t,m.hands,home->ground,p); t.charm=taste::weight(f.people.mores); shelter::Asked ask; ask.landHours=landHours; const auto found=shelter::seek(s.place,s.body,t,*parts,ask,12,.02); *parts=found.parts;
         dwell::Life q; q.time=t; q.house=dwell::house(found.view,t.hand); q.heat=s.body.fire ? p.skill[std::size_t(weigh::Skill::Heat)] : p.skill[std::size_t(weigh::Skill::Living)]*.5; const double fine=p.skill[std::size_t(weigh::Skill::Fine)], living=p.skill[std::size_t(weigh::Skill::Living)]; q.carry=1+1.5*std::max(0.,fine-1);
         // What a square metre of tended ground gives, W: between the steps of Choice.h (planted, bred), with the ground of a whole planet taken as a half of what is good.
         const double y=.002*dmath::exp(std::clamp(living-1,0.,3.)/3*dmath::log(15.))*std::max(.1,home->ground.grow); q.fieldM2=home->folk.foodW/y*(1-.7*m.gathered); return q; };

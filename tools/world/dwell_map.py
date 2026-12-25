@@ -24,7 +24,7 @@ def panel(d, base, year, half, px):
     for w in filter(now, d["ways"]):
         g.line([at(q) for q in w["line"]], fill=(206, 202, 194) if w["paved"] or w["bridge"] else (176, 148, 106), width=max(2, int(w["w"]*f)), joint="curve")
     for r in filter(now, d["rings"]):
-        l = [at(q) for q in r["line"]]; g.line(l+l[:1], fill=(58, 44, 36), width=max(3, int(2.4*f)), joint="curve")
+        for l in r["dry"]: g.line([at(q) for q in l], fill=(58, 44, 36), width=max(3, int(2.4*f)), joint="curve")
         for q in r["gates"]: x, y = at(q); e = 3.2*f; g.ellipse((x-e, y-e, x+e, y+e), fill=(206, 184, 140))
     for s in filter(now, d["sites"]):
         c, z = math.cos(s["turn"]), math.sin(s["turn"]); a, b = s["wide"]/2, s["deep"]/2; box = [at((s["x"]+u*c-v*z, s["y"]+u*z+v*c)) for u, v in ((-a, -b), (a, -b), (a, b), (-a, b))]
