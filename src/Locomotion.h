@@ -6,7 +6,7 @@
 //
 // Two depths over the same physics:
 //   quick()   for selection: some tens of microseconds, no memory taken once a Frame is made
-//   stroll()  the gait of a body at ease, a foot always down
+//   stroll()  the gait of a body at ease, a foot always down; run() the one in a hurry, if it has any
 //   search()  for the scene: milliseconds, every leg free to choose its own moment, with the path of the body and the force under every foot
 //
 // The price of a step (all from the body, none by kind):
@@ -106,7 +106,8 @@ inline Frame frame(const Body& b) {
             const V moment=soma::cross((at-rod.a)*part,{0,1,0}); const auto hinge=[&](V axis,bool main) { const double M=soma::dot(axis,moment); double hold=0, muscle=0, soft=0;      // the turn a newton under the foot makes, and what muscles hold against it
                 for (const auto& m:b.muscles) if (m.joint==r && m.lever>0 && (!main || m.sign*M<0)) { hold+=m.force*m.lever; muscle+=m.force*m.fibre; if (m.tendonArea>0) soft+=m.force*m.force*m.tendon/(kSinew*m.tendonArea); }
                 if (hold<=0 && rod.bendPa>0) { const double r1=.5*(rod.wideA+rod.highA); hold=rod.bendPa*kPi*r1*r1*r1/4; muscle=hold/std::max(r1,1e-9)*soma::len(rod.b-rod.a); }      // flesh that stiffens itself
-                const double a=std::fabs(M); if (a<1e-4*g.h) return; if (hold<=0) { g.most=0; return; } need=a/hold; g.most=std::min(g.most,1/need); volume+=need*muscle; give+=need*need*soft; pulls=std::max(pulls,need*hold/std::max(.5*(rod.wideA+rod.highA),1e-9)); };
+                const double a=std::fabs(M); if (a<1e-4*g.h) return; const bool toe=rod.order>1; if (hold<=0) { if (!toe) g.most=0; return; } need=a/hold; if (toe) need=std::min(need,f.legs/std::max(b.mass*9.81,1e-30)); else g.most=std::min(g.most,1/need);      // under more weight than a toe can hold the ground presses nearer to its root, so a toe does not set the limit
+                 volume+=need*muscle; give+=need*need*soft; pulls=std::max(pulls,need*hold/std::max(.5*(rod.wideA+rod.highA),1e-9)); };
             hinge(rod.axis,true); g.volume+=volume; g.spring+=give; g.bone=std::min(g.bone,detail::outlasts(rod,at,pulls/part)/part); }
         for (int r=tip;;r=b.rods[std::size_t(r)].parent) { const auto& rod=b.rods[std::size_t(r)]; straight+=soma::len(rod.b-rod.a); const V arm=foot-rod.a;
             const double turn=std::fabs(soma::dot(soma::cross(rod.axis,arm),{0,0,1})), side=std::fabs(soma::dot(soma::cross(rod.up,arm),{0,0,1})), roll=std::fabs(soma::dot(soma::cross(soma::unit(rod.b-rod.a),arm),{0,0,1})); excursion+=.5*(rod.high-rod.low)*turn+rod.swing*side+rod.twist*roll; g.lean+=.5*(rod.high-rod.low)*std::fabs(soma::cross(rod.axis,arm).x)+rod.swing*std::fabs(soma::cross(rod.up,arm).x); if (r==g.root) break; }
@@ -245,6 +246,9 @@ inline Gait search(const Frame& f, const World& w, double v, double least=.08) {
 
 /// Going at ease: of the gaits with a foot always down, the one and the speed at which a metre costs least with life itself paid.
 inline Gait stroll(const Frame& f, const World& w) { Gait best; double cost=1e300; if (f.legs<1) return best; double h=0; for (int k=0;k<f.legs;++k) h+=f.leg[std::size_t(k)].h/f.legs; for (double fr:{.2,.27,.35,.45,.57,.7}) { const double v=fr*std::sqrt(w.g*h); const Gait g=search(f,w,v,.51); const double c=g.cost+std::max(f.restW,0.)/(f.mass*v); if (g.can && c<cost) { cost=c; best=g; } } return best; }
+
+/// In a hurry: the cheapest gait with moments off the ground, two fifths faster than `walk` at least. can: false if it has no such gait, then it only walks.
+inline Gait run(const Frame& f, const World& w, const Gait& walk) { Gait best; double cost=1e300; if (f.legs<1 || !walk.can) return best; for (double fast:{1.45,1.8,2.3,3.,4.}) { const Gait g=search(f,w,fast*walk.speed); const double c=g.cost+std::max(f.restW,0.)/(f.mass*g.speed); if (g.can && g.duty<.5 && c<cost) { cost=c; best=g; } } return best; }
 
 /// What we would call it. Only for people to read: nothing is chosen by it.
 inline const char* name(const Frame& f, const Gait& t) { if (f.legs<1) return ""; const Order o=order(f); const auto gap=[&](int a,int b) { double d=std::fabs(t.phase[std::size_t(a)]-t.phase[std::size_t(b)]); return std::min(d,1-d); }; const bool air=t.duty<.5; double side=0; int n=0; for (int i=0;i<f.legs;++i) for (int j=i+1;j<f.legs;++j) if (o.pair[std::size_t(i)]==o.pair[std::size_t(j)] && o.right[std::size_t(i)]!=o.right[std::size_t(j)]) { side+=gap(i,j); ++n; } if (n) side/=n;
