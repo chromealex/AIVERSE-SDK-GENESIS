@@ -19,7 +19,7 @@ namespace genesis::world {
 
 struct MoonBaseSpec {
     aiverse::genesis::lunar::Base base; aiverse::genesis::lunar::Manner manner=aiverse::genesis::lunar::Manner::Cast; double year=0;       // manner: how the people builds; year: of its history
-    unsigned people=1; float soil[3]{.12f,.11f,.10f}; Vec planet{1,0,0}; float shine[3]{0,0,0};       // seed of the people's colours; way to its planet in the axes of the moon; light of the planet on the ground, share of the star's
+    unsigned people=1; float soil[3]{.12f,.11f,.10f}; Vec planet{1,0,0}; float shine[3]{0,0,0}; double wide=0, starHalf=.00465, flux=1;       // seed of the people's colours; way to its planet in the axes of the moon; light of the planet on the ground, share of the star's; angular radius of the planet and of the star, rad; light of the star beside that on the Earth
 };
 
 class MoonBase final : public Layer {
@@ -93,7 +93,7 @@ private:
     double ground(double x, double z) const { const double h=height_(body_,planet::normalize(up_*radius_+east_*x+north_*z)); return std::isfinite(h) ? h : std::isfinite(level_[0]) ? level_[0] : 0; }
 
     void plan() {
-        town_=aiverse::genesis::lunar::town(spec_.base,spec_.year); magnitude_=aiverse::genesis::lunar::magnitude(aiverse::genesis::lunar::lamps(town_),spec_.base.moon.far); feet_.assign(town_.plots.size(),NAN); stale_=true; moved_=true; walkers_.clear(); if (town_.population<=0) return;
+        town_=aiverse::genesis::lunar::town(spec_.base,spec_.year); magnitude_=aiverse::genesis::lunar::magnitude(aiverse::genesis::lunar::lamps(town_),spec_.base.moon.far); feet_.assign(town_.plots.size(),NAN); stale_=true; moved_=true; smelts_=false; for (const auto& p:town_.plots) smelts_|=p.kind==Kind::Refinery && p.progress>=1; walkers_.clear(); if (town_.population<=0) return;
         // Who goes where: people between the dwellings and to what they tend, hoops and striders on the long ways.
         std::vector<planet::MoonGround::Way> roads; for (const auto& w:spec_.base.ways) if (w.built<=spec_.year && !w.tunnel) roads.push_back({w.a.x,w.a.z,w.b.x,w.b.z}); const auto d=[&](std::size_t i, unsigned k) { return hamlet::dice(unsigned(spec_.base.seed)+unsigned(i)*31,k); }; const auto g=aiverse::genesis::lunar::gait(spec_.base.moon.gravity); const double ride=aiverse::genesis::lunar::roverSpeed(spec_.base.moon.gravity)*1.6;
         const int hoops=std::min(int(roads.size()),1+town_.population/60), striders=std::min(int(roads.size())/2,town_.population/40); for (int i=0;i<hoops+striders && !roads.empty();++i) { const auto& w=roads[std::size_t(i)%roads.size()]; const double l=std::hypot(w.bx-w.ax,w.bz-w.az); if (l>40) walkers_.push_back({w,l,d(std::size_t(i),1),i<hoops ? ride : ride*.45,unsigned(i),i<hoops ? 1 : 2}); }
@@ -155,7 +155,10 @@ private:
     }
     /// From afar all of it is one point, as bright as its lamps are.
     void far(const Frame& f) {
-        if (town_.population<=0) return; const Vec at=up_*(radius_+std::max(town_.radius,20.)); const double d=planet::length(at-f.eye); if (planet::dot(at,f.eye-at)<0 && planet::length(planet::cross(f.eye,planet::normalize(at-f.eye)))<radius_) return; const double m=aiverse::genesis::lunar::magnitude(aiverse::genesis::lunar::lamps(town_),d), shine=std::clamp(std::pow(10,-.4*(m-3.2)),0.,1.6)*night_; if (shine<.02) return; const auto p=f.toScene(at); dots_.push_back({p.x,p.y,p.z,float(shine)});
+        if (town_.population<=0) return; const Vec at=up_*(radius_+std::max(town_.radius,20.)); const double d=planet::length(at-f.eye); if (planet::dot(at,f.eye-at)<0 && planet::length(planet::cross(f.eye,planet::normalize(at-f.eye)))<radius_) return; const double m=aiverse::genesis::lunar::magnitude(aiverse::genesis::lunar::lamps(town_),d), glow=std::clamp(std::pow(10,-.4*(m-3.2)),0.,1.6)*night_;
+        // By day the mirror of the smelter greets the planet: seen only from there, as a star that comes and goes on the edge of the moon.
+        double greet=0; if (night_<.5 && smelts_ && spec_.wide>0 && planet::dot(planet::normalize(f.eye-at),planet::normalize(spec_.planet))>std::cos(spec_.wide)) greet=std::clamp(std::pow(10,-.4*(aiverse::genesis::lunar::glint(aiverse::genesis::lunar::kGlass,spec_.flux,spec_.starHalf,d)-3.2)),0.,1.6)*aiverse::genesis::lunar::sweep(f.seconds,spec_.starHalf,spec_.wide);
+        const double shine=std::max(glow,greet); if (shine<.02) return; const auto p=f.toScene(at); dots_.push_back({p.x,p.y,p.z,float(shine)});
     }
 
     void points(gfx::Device& dev, const Frame& f) {
@@ -173,7 +176,7 @@ private:
     void release(gfx::Device& dev) { items_.clear(); for (auto& [k,m]:forms_) free(dev,m); forms_.clear(); free(dev,tubes_); stale_=true; }
     void drop(gfx::Device& dev) { for (auto* p:{&pipe_,&castPipe_,&dotPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* s:{&shader_,&cast_,&dot_}) { if (s->valid()) dev.destroyShader(*s); *s={}; } pool_.shutdown(dev); }
 
-    std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool paged_=false, shown_=false, stale_=true, moved_=true; int air_at_=1, body_=-1; unsigned tick_=0; double radius_=1, off_=0, night_=0, magnitude_=99, level_[1]{NAN}; MoonBaseSpec spec_; rocket::Taste taste_; lunar::Hue hue_; std::string error_; Vec up_, east_, north_;
+    std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool paged_=false, shown_=false, smelts_=false, stale_=true, moved_=true; int air_at_=1, body_=-1; unsigned tick_=0; double radius_=1, off_=0, night_=0, magnitude_=99, level_[1]{NAN}; MoonBaseSpec spec_; rocket::Taste taste_; lunar::Hue hue_; std::string error_; Vec up_, east_, north_;
     aiverse::genesis::nation::Town town_; std::vector<double> feet_; std::vector<Walker> walkers_; std::vector<Item> items_; std::vector<Pool> pools_; std::vector<float4> dots_; std::map<int,Made> forms_; Made tubes_; CastLog log_;
     gfx::ShaderHandle shader_, cast_, dot_; gfx::PipelineHandle pipe_, castPipe_, dotPipe_; Program pool_;
 

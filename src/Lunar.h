@@ -179,6 +179,13 @@ inline double magnitude(double watts, double far) { const double lux=watts*90*.3
 /// Watts of light a base burns outside and through its domes.
 inline double lamps(const nation::Town& t) { double w=0; for (const auto& p:t.plots) if (p.progress>=1) w+=p.kind==Kind::Dome ? 1e6 : p.kind==Kind::LandingPad ? 6e4 : p.kind==Kind::Refinery || p.kind==Kind::OreMine ? 9e4 : p.kind==Kind::Greenhouse ? 2e4 : p.kind==Kind::Habitat ? 2500 : 4000; return t.population>0 ? w*std::max(t.power,.15) : 0; }
 
+/// The mirror that melts the soil can be turned to the planet instead: `area` m2 of it send there a piece of the star itself, spread as wide as the star is seen, `half` rad.
+/// flux: light of the star there beside that of the Sun on the Earth. In magnitudes; lamps are lost at such a distance, this is not.
+inline double glint(double area, double flux, double half, double far) { const double r=half*far, lux=128000*flux*area*.85/(kPi*r*r); return lux>0 ? -14.18-2.5*dmath::log(lux)/2.302585092994046 : 99; }
+/// It goes over the whole planet, so that every place there sees it once in kSweep seconds, for as long as the spot takes to pass. t: seconds; 0 dark .. 1.
+inline constexpr double kSweep=24, kGlass=80;
+inline double sweep(double t, double half, double wide) { const double p=t/kSweep-std::floor(t/kSweep), w=std::clamp(half/std::max(wide,1e-6)*.5,.03,.2), k=std::clamp(1-std::fabs(p-.5)/w,0.,1.); return k*k*(3-2*k); }
+
 /// What the numbers of a moon say of its base, so that the ground (MoonGround.h) and what stands on it (MoonBase.h) come from the same plan.
 struct Told { double lat=0, lon=0, lit=.5, iceFar=1300, iceWay=0, landing=0, landed=.3, night=1e6, cargo=1500, more=90; std::uint64_t seed=1; double year=0; Manner manner=Manner::Cast; };      // cargo, more: tonnes in the first year and how many more each year after
 inline V direction(double lat, double lon) { const double a=lat*kPi/180, o=lon*kPi/180; return {dmath::cos(a)*dmath::cos(o),dmath::sin(a),-dmath::cos(a)*dmath::sin(o)}; }
