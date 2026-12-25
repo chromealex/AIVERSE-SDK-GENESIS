@@ -1220,6 +1220,11 @@ add_executable(ways tests/Ways.cpp)
 target_include_directories(ways PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(ways PRIVATE Threads::Threads)
 add_test(NAME ways COMMAND ways)
+# A people takes one of the houses that stand (src/Chosen.h, docs/liking.md).
+add_executable(chosen tests/Chosen.cpp)
+target_include_directories(chosen PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(chosen PRIVATE Threads::Threads)
+add_test(NAME chosen COMMAND chosen)
 # Houses of any outline, out of the body, the life and the place (src/Hollows.h, docs/hollows.md).
 add_executable(hollows tests/Hollows.cpp)
 target_include_directories(hollows PRIVATE "${CMAKE_SOURCE_DIR}/src")
