@@ -42,7 +42,7 @@ class Ground {
         "vec3 upright(float q) { float w=floor(q/4096.0); vec2 e=vec2(w,q-w*4096.0)/4095.0*2.0-1.0; vec3 d=vec3(e.x,1.0-abs(e.x)-abs(e.y),e.y); float t=max(-d.y,0.0); d.x+=d.x<0.0?t:-t; d.z+=d.z<0.0?t:-t; return normalize(d); }\n"
         // The bed of a sea that is knee-deep all over lies half a metre under it. place() draws far things together, corner by corner, and a wide triangle of a coarse tile comes out nearer between
         // its corners than it is: seen from above it hid the water, a pale strip without sea before the giant waves of Miller. Nothing of that body stands before its bed, so from up there the bed goes farther back.
-        "void sink(vec3 s,mat4 clip) { if(g_turn[2].w<0.0) { vec4 b=clip*vec4(place(s*(1.0+0.6*smoothstep(15.0,90.0,g_cliff.w))),1.0); gl_Position.z=b.z/b.w*gl_Position.w; } }\n"
+        "vec3 place(vec3 s);\nvoid sink(vec3 s,mat4 clip) { if(g_turn[2].w<0.0) { vec4 b=clip*vec4(place(s*(1.0+0.6*smoothstep(15.0,90.0,g_cliff.w))),1.0); gl_Position.z=b.z/b.w*gl_Position.w; } }\n"
         "vec3 knot(out vec3 up) {\n"
         "    bool folded=g_turn[1].w>1.5;\n"
         "    up=folded?upright(a_way.y):normalize(g_centre.xyz+a_pos);\n"
