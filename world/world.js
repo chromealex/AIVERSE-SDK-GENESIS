@@ -11,7 +11,10 @@ const HERE = document.currentScript.src.replace(/[^/]*$/, ''), RAD = Math.PI / 1
 const POLES = { sun: [286.13, 63.87, 84.176, 14.1844], mercury: [281.0103, 61.4155, 329.5988, 6.1385108], venus: [272.76, 67.16, 160.2, -1.4813688], earth: [0, 90, 190.46061837, 360.98564736629], moon: [269.9949, 66.5392, 38.3213, 13.17635815], mars: [317.681, 52.887, 176.63, 350.89198226],
   jupiter: [268.057, 64.495, 284.95, 870.536], saturn: [40.589, 83.537, 38.9, 810.7939024], uranus: [257.311, -15.175, 203.81, -501.1600928], neptune: [299.36, 43.46, 249.978, 541.1397757], pluto: [132.993, -6.163, 302.695, 56.3625225] };
 const DECKS = ['out', 'hangar', 'corridor', 'shaft', 'reactor', 'prison', 'rubbish', 'chasm', 'beam', 'dock', 'bay', 'council', 'port'];     // stops inside the Death Star, in the order of Deck.h
+const TOWN = ['out', 'front', 'terrace', 'workshop', 'market', 'hall', 'bridge', 'moorings', 'under'];     // places of the city in the clouds, in the order of SkytownPlan.h
 const CAVES = ['out', 'hall', 'nest'];     // stops in the caves under the towers of earth, in the order of Caves.h
+const HALLS = ['out', 'tunnel', 'hall', 'lake', 'blue'];     // stops in the halls under an icefall, in the order of Hoar.h
+const TIDE = ['out', 'station', 'eddy', 'crown', 'loops', 'columns'];     // places on the living ocean of Orthea, in the order of Orthea.h
 const ICE = ['out', 'glacier', 'clouds', 'hole', 'hollow', 'brine', 'deep'];     // stops on the glacier of Mann, in the order of Rime.h
 const SWARM = ['active', 'starlink', 'navigation', 'geostationary', 'retired', 'rocket', 'debris', 'inner', 'prograde', 'retrograde'];
 // The unit of a in orbits.json: the host's equatorial radius, km.
@@ -79,10 +82,10 @@ const poleOf = v => [((Math.atan2(v[1], v[0]) / RAD) + 360) % 360, Math.asin(Mat
 const bodyOf = (a, e, m, n, w) => ({ a, e, m, n, p: [Math.cos(w), 0, -Math.sin(w)], q: [-Math.sin(w), 0, -Math.cos(w)] });
 const linear = c => [1, 3, 5].map(i => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2);      // '#rrggbb'
 const steep = (v, lean, node) => { const t = lean * RAD, k = [Math.cos(node), 0, -Math.sin(node)], x = cross(k, v), d = (k[0] * v[0] + k[1] * v[1] + k[2] * v[2]) * (1 - Math.cos(t)); return v.map((c, i) => c * Math.cos(t) + x[i] * Math.sin(t) + k[i] * d); };
-// Rings nobody has photographed: bands and gaps of rust-grey rubble from a number; alpha is the light let through.
-const rubble = (seed, depth, bright = 1) => {
+// Rings nobody has photographed: bands and gaps of rust-grey rubble, or of another `tint`, from a number; alpha is the light let through.
+const rubble = (seed, depth, bright = 1, tint = [108, 95, 80]) => {
   const W = 2048, data = new Uint8Array(W * 4), rnd = i => { const x = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return x - Math.floor(x); }, wave = (x, f) => { const i = Math.floor(x * f), t = x * f - i, u = t * t * (3 - 2 * t); return rnd(i + f * 13) * (1 - u) + rnd(i + 1 + f * 13) * u; };
-  for (let i = 0; i < W; i++) { const x = i / W, thick = depth * Math.min(1, .35 + .5 * wave(x, 7) + .35 * wave(x, 41) + .2 * wave(x, 190)) * Math.min(1, x * 12, (1 - x) * 18) * (Math.abs(x - .7) < .012 ? .04 : 1), tone = bright * (.8 + .2 * wave(x, 23)); [108, 95, 80].forEach((v, k) => { data[i * 4 + k] = v * tone; }); data[i * 4 + 3] = 255 * Math.exp(-thick); }
+  for (let i = 0; i < W; i++) { const x = i / W, thick = depth * Math.min(1, .35 + .5 * wave(x, 7) + .35 * wave(x, 41) + .2 * wave(x, 190)) * Math.min(1, x * 12, (1 - x) * 18) * (Math.abs(x - .7) < .012 ? .04 : 1), tone = bright * (.8 + .2 * wave(x, 23)); tint.forEach((v, k) => { data[i * 4 + k] = v * tone; }); data[i * 4 + 3] = 255 * Math.exp(-thick); }
   return { width: W, height: 1, data };
 };
 function other(q, infos, epoch = 0) {
@@ -109,8 +112,9 @@ function other(q, infos, epoch = 0) {
   for (const p of q.planets) {
     const g = infos[p.id], a = drawn(p.id + ' apsis') * 2 * Math.PI, days = 360 / p.days, b = { id: p.id, parent: 0, radius: g ? g.radiusKm * 1000 : p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: g ? [1, .95, .9].map(c => c * (p.bright || .2)) : p.radiusEarth > 1.64 ? [.34, .36, .38] : [.2, .16, .13],
       ...bodyOf(p.au * AU, p.e, p.phase != null ? since(p.phase, p.days) : drawn(p.id + ' phase') * 2 * Math.PI, 2 * Math.PI / p.days, p.apsis ?? a), info: g, assumed: ['phase', 'tiltDeg', 'dayHours', 'radiusEarth'].filter(k => p[k] == null || (p.estimated || []).includes(k)) };       // in the plane of the star's equator
-    if (round) b.round = true; if (q.cinema) b.cinema = true; if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.lean) { b.p = steep(b.p, p.lean, p.node || 0); b.q = steep(b.q, p.lean, p.node || 0); } if (p.surge) b.surge = p.surge; if (p.clock && pit) b.clock = { orbit: p.clock, spin: pit.spin }; if (p.camp) b.camp = p.camp; if (p.sandworm) b.sandworm = p.sandworm; if (p.ridger) b.ridger = p.ridger; if (p.pillar) b.pillar = p.pillar; if (p.spires) b.spires = p.spires;
-    if (Array.isArray(p.color)) b.color = p.color; else if (p.color && !p.bright) b.color = linear(p.color); if (p.rings) { b.rings = [p.rings.inner * b.radius, p.rings.outer * b.radius]; b.ringPicture = p.rings.picture || rubble(p.rings.seed || 1, p.rings.depth || 2, p.rings.bright); }
+    if (round) b.round = true; if (q.cinema) b.cinema = true; if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.lean) { b.p = steep(b.p, p.lean, p.node || 0); b.q = steep(b.q, p.lean, p.node || 0); } if (p.surge) b.surge = p.surge; if (p.vortex) b.vortex = p.vortex; if (p.clock && pit) b.clock = { orbit: p.clock, spin: pit.spin }; if (p.tides) b.tides = true; if (p.camp) b.camp = p.camp; if (p.station) b.station = p.station; if (p.halls) b.halls = p.halls; if (p.sandworm) b.sandworm = p.sandworm; if (p.ridger) b.ridger = p.ridger; if (p.skytown) b.skytown = p.skytown; if (p.pillar) b.pillar = p.pillar; if (p.spires) b.spires = p.spires; if (p.dawn) b.dawn = p.dawn; if (p.refuge) b.refuge = p.refuge;
+    if (g && g.basin) b.basin = g.basin;
+    if (Array.isArray(p.color)) b.color = p.color; else if (p.color && !p.bright) b.color = linear(p.color); if (p.rings) { b.rings = [p.rings.inner * b.radius, p.rings.outer * b.radius]; b.ringPicture = p.rings.picture || rubble(p.rings.seed || 1, p.rings.depth || 2, p.rings.bright, p.rings.tint); }
     if (p.dayHours === 0 || p.dayHours == null && (g ? g.locked : !p.gas || p.gas.locked)) Object.assign(b, { pole: [...poleOf(n), 0, 0], faces: true });
     else b.pole = [...poleOf(lean(n, lean(to, aside, (p.season ?? drawn(p.id + ' season')) * 2 * Math.PI), (p.tiltDeg ?? (g && g.tiltDeg || 0)) * RAD)), 0, 360 / ((p.dayHours || (g ? g.dayHours || 24 : p.gas && p.gas.hours || 10)) / 24) + days];
     // A planet without a ground: its clouds, colours and map are worked out from its numbers by gas.js; until that is here it is a plain ball.
@@ -123,6 +127,8 @@ function other(q, infos, epoch = 0) {
     for (const m of p.moons || []) {
       const i = infos[m.id], w = drawn(m.id + ' apsis') * 2 * Math.PI, c = { id: m.id, parent: host, radius: (i || m).radiusKm * 1e3, look: i ? 'globe' : 'point', flat: 0, gain: 1, color: i && m.bright ? [1, .95, .9].map(c => c * m.bright) : Array.isArray(m.color) ? m.color : m.color ? linear(m.color) : [.13, .125, .12], ...bodyOf(m.km * 1e3, m.e || 0, m.phase != null ? since(m.phase, m.days) : drawn(m.id + ' phase') * 2 * Math.PI, 2 * Math.PI / m.days, m.apsis ?? w), pole: [b.pole[0], b.pole[1], 0, 0], faces: true, info: i }; if (m.station) Object.assign(c, { look: 'station', faces: false, pole: [b.pole[0], b.pole[1], m.turn || 0, days] });      // it keeps one side to the star
       if (m.lean) { c.p = steep(c.p, m.lean, m.node || 0); c.q = steep(c.q, m.lean, m.node || 0); }
+      if (m.vortex) c.vortex = m.vortex;
+      if (m.camp) c.camp = m.camp;
       if (i && p.gas) c.shone = true;      // the giant's light at night (World.cpp nightLight)
       c.sign = [c.look, i && (m.key || i.seed), i && m.radiusKm].join(); out.push(c);
     }
@@ -140,9 +146,11 @@ const DUST = { miePermille: 8890, mieHeightM: 11500, mieTint: [1010, 873, 726], 
 const herbals = new Map(), hash_ = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
 const flowering = (p, n) => !n || !n.make || !n.plants || !n.plants.canopy || n.plants.generated !== undefined || !p.animals || n.stage !== 'animals' ? n : { ...n, plants: { ...n.plants, generated: true } };
 const herbal = (b, g) => { const p = g.plants; if (!p || !(p.generated || p.undergrowth) || !p.canopy || p.canopy.agoMa || !g.make || b.id === 'earth') return; const own = JSON.stringify(g), name = b.id + '~' + hash_(own); herbals.set(name, own); b.canopy = { ...p.canopy, own, name }; };
-const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'; b.sea = g.sea === 'water'; if (g.shallowM) b.shallow = g.shallowM; if (g.stormVeil) b.veil = g.stormVeil; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) { b.coldC = g.warmC[0]; b.hotC = g.warmC[1]; } b.rain = g.rainMm; if (g.precipitation !== undefined) b.precipitation = g.precipitation; b.canopy = g.plants && g.plants.canopy || undefined; herbal(b, g); b.mat = !!(g.plants && g.plants.ground && g.plants.ground.habit === 'mat'); if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals', hotC: g.surfaceC }; if (g.clouds) b.clouds = g.clouds; else if (g.pressurePa > 100 && g.shares && g.shares.cloud > .02) { const k = (g.air && g.air.rayleighHeightM || 8000) / 8000; b.clouds = { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3, ...(b.id === 'venus' ? { windMS: -100, cells: 0 } : {}) }; }      // maps made before the clouds had a thickness; the sky of Venus goes west as a whole, measured by its probes
+const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'; b.sea = g.sea === 'water'; if (g.shallowM) b.shallow = g.shallowM; if (g.stormVeil) b.veil = g.stormVeil; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) { b.coldC = g.warmC[0]; b.hotC = g.warmC[1]; } b.rain = g.rainMm; if (g.precipitation !== undefined) b.precipitation = g.precipitation; b.canopy = g.plants && g.plants.canopy || undefined; if (b.canopy && g.vale) b.canopy = { ...b.canopy, vale: g.vale }; herbal(b, g); b.mat = !!(g.plants && g.plants.ground && g.plants.ground.habit === 'mat'); if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals', hotC: g.surfaceC }; if (g.clouds) b.clouds = g.clouds; else if (g.pressurePa > 100 && g.shares && g.shares.cloud > .02) { const k = (g.air && g.air.rayleighHeightM || 8000) / 8000; b.clouds = { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3, ...(b.id === 'venus' ? { windMS: -100, cells: 0 } : {}) }; }      // maps made before the clouds had a thickness; the sky of Venus goes west as a whole, measured by its probes
+  if (/\bmelt\b/.test(g.vistas || '')) b.melt = true, b.meltSea = g.meltSea ?? 2;      // rivers and seas of molten rock (Melts.h)
   if (g.glow) b.glow = g.glow;      // what lives there gives light at night (docs/film-planets.md)
   if (g.isles) b.isles = g.isles;      // rocks that float over a valley (Isles.h)
+  if (b.tides) { b.sea = false; delete b.air; delete b.clouds; }      // the layer of the living ocean draws its haze and its water itself (OrtheaLayer.h)
   if (g.ground) b.soil = g.ground.soil; if (g.ground && (b.sandworm || b.ridger || b.spires)) b.sand = g.ground.sand;
   if (b.id === 'mars' && b.air) Object.assign(b.air, { mieFarPermille: b.air.miePermille * b.air.mieHeightM / DUST.mieHeightM }, DUST); };
 
@@ -256,6 +264,14 @@ void main(){ vec3 vP=vPos, V=-normalize(vPos), up=normalize(uUp.xyz*(uUp.w+uA.w)
   float fr=.02+.98*pow(1.-nv,5.*exp(-2.69*sg))/(1.+22.7*pow(sg,1.5)); vec3 R=reflect(-V,W); R=normalize(R+up*max(0.,.01-dot(R,up))*1.4); vec3 mir=skyAt(R,up,clamp(log2(1.+sg*28.),0.,4.));
   float a2=var+3e-5, ch=max(dot(M,normalize(V+uSun.xyz)),1e-3), c2=ch*ch, D=exp(-(1.-c2)/(c2*a2))/(3.14159*a2*c2*c2), ns=max(dot(M,uSun.xyz),0.), F=.02+.98*pow(1.-max(dot(V,normalize(V+uSun.xyz)),0.),5.);
   vec3 glit=E*min(F*D*step(0.,dot(M,uSun.xyz)+sg*2.)/(4.*max(nu,sg*.75)*max(mu,sg*.75)+.004)*max(ns,sg*.35),24.)*sh, Ed=E*max(mu,0.)*.95+skyE, k=vec3(.34,.055,.022), deepC=vec3(.0028,.0125,.0245)*mix(vec3(1.),vec3(1.5,1.6,.95),smoothstep(120.,8.,dep));
+#ifdef SEA_MURK
+  float murk=uMore.y>0.?textureLod(tex7,uv,0.).g:0.; k*=exp(vec3(.9,2.5,4.1)*murk); 
+#ifdef SEA_MURK_SHEET
+  deepC=mix(deepC,murkOf(sheet),murk);
+#else
+  deepC=mix(deepC,vec3(.108,.107,.072),murk);
+#endif
+#endif
   float swell=dot(vP-vStill,up), crest=clamp((swell+.25)*1.1,0.,1.6)*wState.x, back=max(dot(-V,normalize(uSun.xyz-up*mu+1e-4)),0.); vec3 thin=vec3(.004,.034,.026)*crest*(back*back*back*1.1+.12)*(1.-.6*nv);
   vec3 body=(deepC+vec3(.02,.075,.07)*clamp(foam,0.,1.)*.45)/3.14159*Ed+thin*(E+skyE)/3.14159, Lw=body; float film=1.;
   if(uMore.y>0.&&dist<6e3&&sheet.a>-3e3&&sheet.a<4.&&textureLod(tex7,uv,0.).a<.5){ float hitAt=clamp(groundFar(uv,-V)-dist,.05,70.), dv=max(swell-max(sheet.a,-80.),0.); Lw=seaBed(sheet.rgb,Ed)*.8*exp(-(k+vec3(0.,.006,.016))*(dv*1.1+hitAt)-.02*hitAt)*smoothstep(60.,8.,hitAt)+body*(1.-exp(-(k*2.+.03)*max(dv,hitAt*.5))); }
@@ -375,7 +391,9 @@ function ahead(gl) {
   const alone = q => { const w = q.twin; if (!w) return; q.twin = null; if (real === w.p) { raw.useProgram(null); real = null; } raw.deleteProgram(w.p); };
   // In the picture itself (gl.patient) a thing whose program is not built yet comes a moment later instead of holding everything for it.
   const use = () => { const q = made.get(want); if (q && !q.done) { const can = gl.patient || slow && q.long; if (later && can && !full(q)) { short(q); if (!q.twin || q.twin.bad || instead(q)) send(want, q); } if (later ? can && (slow && !q.sent || !raw.getProgramParameter(want, later.COMPLETION_STATUS_KHR)) : (gl.patient || q.long) && (built === document.timeline.currentTime || !gl.calm && performance.now() - ended < 2500)) { gl.late = (gl.late || 0) + 1; return instead(q); } settle(want, q); ended = performance.now(); } if (q && q.broken) return instead(q); if (real !== want) { raw.useProgram(want); real = want; } return true; };
-  own('shaderSource', (s, t) => { t = spare(t); if (slow) t = t.replace(/^#define HLSL 0$/m, '#define HLSL 1'); if (gl.slim) t = slim(t, gl.slim); texts.set(s, t); raw.shaderSource(s, t); });
+  // The scene has no grid of fixed lamps (StaticLightGrid.h of the engine), so its code goes: it is half of what the shader of a craft is built from, and the compiler of Direct3D
+  // now and then breaks on it, "X8000 Internal Compiler Error: Index Dimension 1 out of range" (cloud Windows, Dec 25 2026: two runs of four; none of three without it).
+  own('shaderSource', (s, t) => { t = spare(t).replace(/if ?\(useStaticLightGrid\(\)\)/g, 'if (false)'); if (slow) t = t.replace(/^#define HLSL 0$/m, '#define HLSL 1'); if (gl.slim) t = slim(t, gl.slim); texts.set(s, t); raw.shaderSource(s, t); });
   own('getShaderParameter', (s, k) => k === gl.COMPILE_STATUS && texts.has(s) ? true : raw.getShaderParameter(s, k));
   own('attachShader', (p, s) => { const q = made.get(p) || { names: new Set(), parts: [], units: new Map(), blocks: [], done: false }; made.set(p, q); q.parts.push(s); q.long = q.long || (texts.get(s) || '').length > 6e4; waits.set(s, {}); for (const n of (texts.get(s) || '').match(/\btex\d+\b/g) || []) q.names.add(n); raw.attachShader(p, s); });
   own('getProgramParameter', (p, k) => { const q = open(p); if (q && k === gl.LINK_STATUS) { if (!gl.demand) return true; settle(p, q); return !q.broken; }
@@ -498,20 +516,21 @@ async function mount(canvas, o) {
   const heap = (bytes, call) => { const p = M._malloc(bytes.length); M.HEAPU8.set(bytes, p); try { return call(p); } finally { M._free(p); } };
   // Every worker costs a hundred megabytes, so from afar a few of them do. The others come when the camera goes down, and stand in the pool
   // once they hold the same bodies; they go when it has been far away for half a minute, and their heaps with them.
-  const few = Math.min(o.workers, o.lean ? 2 : 3), hired = new Set(), opens = new Map(), treads = []; let low = 0, toil = 0, rush = 0, tired = 0, least = few;
+  const hands = () => o.lean && window.GenesisWorld.view?.cosmic ? 1 : Math.min(o.workers, o.lean ? 2 : 3);      // a phone that shows the film of the Universe gets its places ready with one: there is a minute and a half for it, and no room for two
+  let few = hands(); const hired = new Set(), opens = new Map(), treads = []; let low = 0, toil = 0, rush = 0, tired = 0, least = few;
   const ices = {};      // the ice of the sea by body, kept while its maps are away
   const tell = m => { if (m.open !== undefined) { if (ices[m.open] && !m.cold) m.cold = ices[m.open]; opens.set(m.open, m); for (const w of hired) w.need++; } if (m.close !== undefined) opens.delete(m.close); if (m.tread !== undefined && treads.push(m) > 4000) treads.shift(); for (const w of pool.concat([...hired])) w.postMessage(m); };
   const joins = w => { if (w.need > 0 || !hired.delete(w)) return; for (const m of treads) w.postMessage(m); for (const [body, years] of greens) if (opens.has(body)) w.postMessage({ verdure: body, years }); pool.push(w); for (const b of opens.keys()) open[b] = (open[b] || 0) + 1; retire(); };
   // The one a fresh worker came for leaves as soon as it has nothing in hand.
   const retire = () => { for (const w of pool) if (w.old) { const i = pool.indexOf(w.old); if (i < 0) w.old = null; else if (!w.old.jobs && !packs.size && !Object.keys(open).some(b => open[b] < pool.length)) { pool.splice(i, 1); w.old.terminate(); w.old = null; for (const b in open) open[b]--; return; } } };
   const crew = high => {
-    const now = performance.now(); if (high < 2e6) low = now; retire(); if (now < tired) return;
+    const now = performance.now(); few = hands(); if (high < 2e6) low = now; retire(); if (now < tired) return;
     const load = pool.reduce((n, w) => n + w.jobs, 0), far = now - low > 30000; if (load || packs.size) toil = now; if (load < pool.length * 2) rush = now;
     const all = pool.length + hired.size, calm = !hired.size && now - toil > 12000;
     // One is left to a picture that asks for nothing from afar; the others are back on the way down and as soon as work lasts.
     if (high < 1e7 || now - rush > 800) least = few; else if (calm && now - low > 10000) least = 1;
     // More hands for work that lasts, not for a handful of tiles.
-    if (now - low < 100 && all < o.workers && now - rush > 1000) while (pool.length + hired.size < o.workers) { const w = hire(); w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); }
+    if (few > 1 && now - low < 100 && all < o.workers && now - rush > 1000) while (pool.length + hired.size < o.workers) { const w = hire(); w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); }
     else if (all < least) { const w = hire(); w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); }
     else if (pool.length > least && (far || calm)) { for (const w of pool.slice().sort((a, b) => (b.heap || 0) - (a.heap || 0))) if (pool.length > least && !w.jobs && !packs.size && !Object.keys(open).some(b => open[b] < pool.length)) { pool.splice(pool.indexOf(w), 1); w.terminate(); for (const b in open) open[b]--; } }       // the most swollen first
     // A heap never gets smaller: one that has swollen over a town is let go in a quiet minute, once a fresh worker holds the same bodies.
@@ -579,7 +598,7 @@ async function mount(canvas, o) {
       ask(w, id, name, turn = 0, from, size, wait = 15000) {
         if (!open && /^terrarium\/\d\//.test(name)) return void opening.then(() => this.ask(w, id, name, turn, from, size, wait));
         const url = name, far = /^https?:/.test(url); if (far) name = `${url} ${from} ${size}`; let t = all.get(name); if (t && t.got) { all.delete(name); all.set(name, t); return tell(t, w, id); }      // the last asked for goes last
-        if (!t) { t = { name, turn, zoom: far ? 0 : +name.split('/')[1], url, far, tile: far ? null : small(name), many: far && url.endsWith('/heights.bin'), from, size, wait, asks: new Set(), stop: new AbortController() }; all.set(name, t); queue.push(t); } t.turn = Math.min(t.turn, turn); t.asks.add({ w, id }); next();
+        if (!t) { t = { name, turn, zoom: far ? 0 : +name.split('/')[1], url, far, tile: far ? null : small(name), many: far && /\/heights\/\w+\.bin$/.test(url), from, size, wait, asks: new Set(), stop: new AbortController() }; all.set(name, t); queue.push(t); } t.turn = Math.min(t.turn, turn); t.asks.add({ w, id }); next();
       },
       hurry(w, id, turn) { for (const t of queue) for (const a of t.asks) if (a.w === w && a.id === id) t.turn = Math.min(t.turn, turn); },
       leave(w, id) { for (const [n, t] of all) for (const a of t.asks) if (a.w === w && (!id || a.id === id)) { t.asks.delete(a); if (!t.asks.size) { all.delete(n); if (t.runs) t.stop.abort(); else queue.splice(queue.indexOf(t), 1); } if (id) return; } },
@@ -716,19 +735,38 @@ async function mount(canvas, o) {
     if (!--b.n) b.end = setTimeout(() => { if (b.n) return; if (bench === b) bench = null; const lose = g.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); }, 4000);
     if (lost) throw new Error('the card is gone'); return { data, width: wide, height: high };
   };
+  /// A tall JPEG opened a strip at a time. Decoded whole, a map of 8192 x 4096 takes 134 MB of a page and as much again while it is drawn; a phone has
+  /// not got them. strips() of site.py puts a restart mark after every so many rows: each strip between two marks, with the head of the file before it and
+  /// its own height written there, is a JPEG of its own. {wide, tall, high: rows of a strip, count}, called with a number it gives the strip. null: no marks.
+  const cutter = async blob => {
+    const b = new Uint8Array(await blob.arrayBuffer()), two = i => b[i] << 8 | b[i + 1]; let at = 2, every = 0, size = 0, wide = 0, tall = 0, mw = 8, mh = 8; if (two(0) !== 0xffd8) return null;
+    for (; at < b.length && b[at + 1] !== 0xda; at += 2 + two(at + 2)) { const m = b[at + 1]; if (b[at] !== 0xff || m === 0xc2) return null; if (m === 0xdd) every = two(at + 4);
+      if (m === 0xc0 || m === 0xc1) { size = at + 5; tall = two(size); wide = two(size + 2); for (let i = 0, p = at + 11; i < b[at + 9]; i++) { mw = Math.max(mw, 8 * (b[p + 3 * i] >> 4)); mh = Math.max(mh, 8 * (b[p + 3 * i] & 15)); } } }
+    const row = Math.ceil(wide / mw); if (!every || !size || every % row) return null; const from = at + 2 + two(at + 2), high = every / row * mh, cuts = [from], head = b.slice(0, from);
+    for (let i = b.indexOf(0xff, from); i >= 0 && i < b.length - 1; i = b.indexOf(0xff, i + 1)) if (b[i + 1] >= 0xd0 && b[i + 1] <= 0xd7) cuts.push(i + 2); else if (b[i + 1] === 0xd9) { cuts.push(i + 2); break; }
+    const count = Math.ceil(tall / high); if (cuts.length !== count + 1) return null;
+    return Object.assign(i => { const own = head.slice(), rows = Math.min(high, tall - i * high); own[size] = rows >> 8; own[size + 1] = rows & 255; return createImageBitmap(new Blob([own, blob.slice(cuts[i], cuts[i + 1] - 2), new Uint8Array([0xff, 0xd9])], { type: 'image/jpeg' }), { colorSpaceConversion: 'none' }); }, { wide, tall, high, count });
+  };
   // A large picture goes over in squares, for a canvas of all of it is more than a phone allows; half the size where memory is short.
   const photo = async (body, url, first) => {
     const r = await grab(url); if (!r.ok) throw new Error(url + ': ' + r.status); const b = await r.blob(), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
-    const im = await createImageBitmap(b, { colorSpaceConversion: 'none' }); const most = SPARE || o.lean && (navigator.deviceMemory || 8) < 6 ? 2048 : o.lean || (navigator.deviceMemory || 8) < 8 ? 4096 : 8192, w = Math.min(im.width, most, first ? 4096 : 8192), h = w / 2, S = Math.min(512, h); c.width = c.height = S;
+    const cut = await cutter(b), whole = cut ? null : await createImageBitmap(b, { colorSpaceConversion: 'none' }), wide = cut ? cut.wide : whole.width, most = SPARE || o.lean && (navigator.deviceMemory || 8) < 6 ? 2048 : o.lean || (navigator.deviceMemory || 8) < 8 ? 4096 : 8192, w = Math.min(wide, most, first ? 4096 : 8192), h = w / 2, k = wide / w, S = Math.min(512, h); c.width = c.height = S;
     // Until the first picture stands there is nothing to hold up, so more of it goes in one turn.
     let t = performance.now(); const turn = () => performance.now() - t > (shown ? 6 : 40);
-    for (let y = 0; y < h; y += S) for (let x = 0; x < w; x += S) { const k = im.width / w; g.drawImage(im, x * k, y * k, S * k, S * k, 0, 0, S, S); heap(g.getImageData(0, 0, S, S).data, a => M._world_photo(body, w, h, x, y, S, S, a)); if (turn()) { await new Promise(f => setTimeout(f, 0)); t = performance.now(); } }
-    im.close(); c.width = c.height = 1;
+    for (let n = 0, top = 0; top < h; n++) {
+      const im = whole || await cut(n), tall = im.height / k;
+      for (let y = 0; y < tall; y += S) for (let x = 0; x < w; x += S) { const H = Math.min(S, tall - y); g.drawImage(im, x * k, y * k, S * k, H * k, 0, 0, S, H); heap(g.getImageData(0, 0, S, H).data, a => M._world_photo(body, w, h, x, top + y, S, H, a)); if (turn()) { await new Promise(f => setTimeout(f, 0)); t = performance.now(); } }
+      im.close(); top += tall;
+    }
+    c.width = c.height = 1;
   };
   // Trees: models and pictures of plants/, each once for all planets.
   const plants = {}, once = (name, load) => plants[name] || (plants[name] = load().catch(e => { delete plants[name]; throw e; }));
   const etc = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status); return new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); };
   const treeFile = name => fetch(HERE + 'plants/' + name + '.bin').then(r => { if (!r.ok) throw new Error(name + ': ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(); });
+  // On a phone the models of trees and animals are opened one after another, whatever came first: a heap never gets smaller, and nine trees and three animals unpacked side by side
+  // had left it fifty megabytes larger for good (the way down to the dinosaurs, Dec 25 2026). A computer opens them all at once.
+  let last = Promise.resolve(); const inTurn = f => { if (!o.lean) return f(); const p = last.then(f); last = p.catch(() => {}); return p; };
   const limbs = async name => { while (await gently(() => heapText(name, n => { const t = performance.now(); let left; do left = M._world_wood_more(n); while (left && canvas.getContext('webgl2').calm && performance.now() - t < 5); return left; }))); };
   async function woods(body) {
     const all = M.UTF8ToString(M._world_wood(body)).split(',').filter(Boolean), grown = all.filter(n => n.startsWith('gen:')), names = all.filter(n => !n.startsWith('gen:')); if (!all.length) return;
@@ -736,6 +774,7 @@ async function mount(canvas, o) {
     const list = await once('plants.json', () => json(HERE + 'plants/plants.json'));
     await Promise.all(names.map(name => once(name, async () => {
       const q = list[name]; if (!q) throw new Error('no tree ' + name);
+      await inTurn(async () => {
       const [bin] = await Promise.all([treeFile(name),
         ...[q.leaves, q.relief, q.bark].map(p => once(p + '.webp', async () => {
           if (M._world_packs()) {      // for a phone packed by tools/world/etc.py: "ETC2", side and count, then the levels
@@ -746,6 +785,7 @@ async function mount(canvas, o) {
          await gently(() => heapText(p, n => heap(i.data, a => M._world_wood_picture(n, i.width, i.height, a, p === q.bark ? 1 : 0)))); }))]);
       await gently(() => heapText(JSON.stringify({ name, ...q }), t => heap(new Uint8Array(bin), a => M._world_wood_model(t, a, bin.byteLength))));
       await limbs(name);      // a mesh in a picture, a few milliseconds of them while the eye rests
+      });
     })));
     M._world_wood_start(body); if (grown.length) await sprout(body, grown, true);      // under trees that have files: these stand already
   }
@@ -844,6 +884,8 @@ async function mount(canvas, o) {
     drop(layer, body, face, level, x, y) { const t = flying.get([layer, body, face, level, x, y].join()); if (t && !t.off) { t.off = true; t.w.postMessage({ drop: t.m.key }); } else if (!t) for (let i = waiting.length; i-- > 0;) if (!layer && waiting[i].slice(0, 5).join() === [body, face, level, x, y].join()) waiting.splice(i, 1); },
     /// Soles in the dust: every worker presses the same walk.
     tread(body, lat, lon, begins) { tell({ tread: body, lat, lon, begins }); },
+    /// The print of a heavy foot (planet/Tracks.h paw()).
+    paw(body, lat, lon, heading, hind, side, size) { tell({ paw: body, lat, lon, heading, hind, side, size }); },
     /// The ice of the sea changes with the season; a worker that comes later opens the body with it.
     frozen(body, ice, wide) { const m = opens.get(body); ices[body] = { ice, wide }; if (m) m.cold = ices[body]; tell({ frozen: body, ice, wide }); },
     /// Models of the sea come one by one, long before the water is reached.
@@ -939,6 +981,7 @@ async function mount(canvas, o) {
     started() { page.ok(); }
   };
   let storm = null;
+  const LED = { 'triceratops-macro': 1.077 };      // walkers that no table names: metres a second of their files
   const ages = { turn: 0, now: null, next: null, raf: 0, last: 0, era: null, twin: null, busy: false, late: 0, made: null, high: 0, share: 0, hidden: new Set() }, script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
   // Systems of other stars join the scene when somebody asks for a planet of theirs, at their true distances, and stay.
   const scenery = list => text(JSON.stringify({ epoch: scene.epoch, bodies: list.map(({ info, map, ringPicture, sign, assumed, ...b }) => b) })), coming = {}; let far = null, asked = 0;
@@ -1318,7 +1361,7 @@ async function mount(canvas, o) {
       const i = names.indexOf(id), b = scene.bodies[i], u = globes[i]; if (!b) return null; if (b.map) return { of: b.map, map: b.map };
       if (u && b.info) return { of: u, info: b.info, files: u }; return Array.isArray(b.color) ? { of: b.color.join(), color: b.color } : null;
     },
-    go(q) { if (q.body && !this.ready_(q.body, q.fly)) return this.fetch(q.body, () => this.go(q), q.fly); asked++; if (q.body) this.ripe_(q.body); const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, fly: false }, q); M._world_go(names.indexOf(n.body), n.lat, n.lon, n.distance, n.tilt, n.heading, n.fly ? 1 : 0); return this; },
+    go(q) { if (q.body && !this.ready_(q.body, q.fly)) return this.fetch(q.body, () => this.go(q), !!q.fly); asked++; if (q.body) this.ripe_(q.body); const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, fly: false }, q); M._world_go(names.indexOf(n.body), n.lat, n.lon, n.distance, n.tilt, n.heading, n.fly ? 1 : 0); return this; },
     /// A planet of another star joins the scene, then `on` runs, unless the visitor has asked for something else meanwhile.
     /// One more system, in the words of systems.json, before anybody asks for a body of it: the page makes them from its catalogue.
     /// The same star again: its system changes in place, without a flight. quick: see change().
@@ -1405,14 +1448,21 @@ async function mount(canvas, o) {
     look(x, y) { M._world_look(x, y); return this; }, get captured() { return document.pointerLockElement === canvas; },
     /// Down to a wreck of places/earth.json, to a part of it. False: there is nothing to dive to.
     /// The trail of a meteor in the sky, while the card of its place is open; no name: none. True: it has one (Smokes.h).
+    /// The whirlpool next to the eye (Whirl.h): its place, metres of its core, its pit and the water there, speed at the rim (m/s), metres to the eye. Null: none.
+    get whirl() { const p = M._world_whirl() >> 3; return p ? { lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1], core: M.HEAPF64[p + 2], pit: M.HEAPF64[p + 3], bed: M.HEAPF64[p + 4], speed: M.HEAPF64[p + 5], away: M.HEAPF64[p + 6], body: names[M.HEAPF64[p + 7]] } : null; },
     /// Where a wave as high as a mountain comes next to a planet that has them (Surge.h): the place so many metres before it, in so many seconds, for go(). Null: none here.
-    /// The giant wave nearest to the camera: {metres: to the crest that comes, below zero it has passed, times: how much faster than in truth the waves go in this picture, spin: of the hole by which the clocks of the planet go, or null}. null: no such waves here.
-    get wave() { const p = M._world_wave() >> 3, i = names.indexOf(this.state().body), b = p && M.HEAPF64[p + 2] === i && scene.bodies[i]; return b ? { metres: M.HEAPF64[p], times: M.HEAPF64[p + 1], spin: b.clock ? b.clock.spin.a : null } : null; },
+    /// The giant wave nearest to the camera: {metres: to the crest that comes, below zero it has passed, times: how much faster than in truth the waves go in this picture, spin: of the hole by which the clocks of the planet go, or null, under: metres of its water over the eye, 0: out of it}. null: no such waves here.
+    get wave() { const p = M._world_wave() >> 3, i = names.indexOf(this.state().body), b = p && M.HEAPF64[p + 2] === i && scene.bodies[i]; return b ? { metres: M.HEAPF64[p], times: M.HEAPF64[p + 1], under: M.HEAPF64[p + 3], spin: b.clock ? b.clock.spin.a : null } : null; },
     surge(id, metres = 5000, seconds = 0) { const p = M._world_surge(names.indexOf(id), metres, seconds) >> 3; return p ? { body: id, lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1], heading: M.HEAPF64[p + 2], speed: M.HEAPF64[p + 3] } : null; },
     /// Where the giant that swims in the sand is seen from (RidgerLayer.h): the middle of its ring and the heading for go(); it comes out in so many seconds. Null: none here.
     ridger(id, seconds = 12) { const p = M._world_ridger(names.indexOf(id), seconds) >> 3; return p ? { body: id, lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1], heading: M.HEAPF64[p + 2] } : null; },
     /// Where the giant that swims in the sand is seen from (SandWormLayer.h): the middle of its ring and the heading for go(); it comes out in so many seconds. Null: none here.
     /// The flock of the towers of earth (Spires.h): how many are in the air and in the picture, and what they cost the processor. skip: as if it had been dark for so many seconds more.
+    /// A dawn that comes as a wall (Daybreak.h) at a place {lat, lon}: {seconds until it is there, on the planet's own clock; in: metres behind its foot; tall}. Below zero: it has
+    /// passed. Good for some hours, farther away `seconds` counts too little. Null: this body has none.
+    dawn(id, at, dayHours) { const p = M._world_dawn ? M._world_dawn(names.indexOf(id), at.lat, at.lon, dayHours * 3600) >> 3 : 0; return p ? { seconds: M.HEAPF64[p], in: M.HEAPF64[p + 1], tall: M.HEAPF64[p + 2] } : null; },
+    /// How far the gate of the refuge of a body stands open, 0..1 (Refuge.h); null: it has none.
+    refuge(id) { const a = M._world_refuge ? M._world_refuge(names.indexOf(id)) : -1; return a < 0 ? null : a; },
     spires(id, skip = 0) { const p = M._world_spires(names.indexOf(id), skip) >> 3; return p ? { out: M.HEAPF64[p], drawn: M.HEAPF64[p + 1], ms: M.HEAPF64[p + 2] } : null; },
     sandworm(id, seconds = 12) { const p = M._world_sandworm(names.indexOf(id), seconds) >> 3; return p ? { body: id, lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1], heading: M.HEAPF64[p + 2] } : null; },
     smoke(id = '') { return !!heapText(id, p => M._world_smoke(p)); },
@@ -1469,6 +1519,18 @@ async function mount(canvas, o) {
     glacier(stop = 'hollow', body) { return !!M._world_glacier(names.indexOf(body || this.state().body), ICE.indexOf(stop)); },
     /// null when away from it; {coming: true} on the way there; {stop, goal, metres over the ice (below zero under it), brineM: metres down to the brine, speed}.
     get descent() { const p = M._world_descent() >> 3, s = M.HEAPF64.subarray(p, p + 6); return !s[0] ? null : s[0] === 2 ? { coming: true } : { stop: ICE[s[1]], goal: s[2] < 0 ? null : ICE[s[2]], metres: s[3], brineM: s[4], speed: s[5] }; },
+    /// The halls under the icefall of an icy planet of ours (docs/alien-systems.md): to a stop there: 'tunnel' | 'hall' | 'lake' | 'blue' | 'out'; without one the next. False where there are none.
+    halls(stop, body) { const u = this.beneath, to = stop || (u && !u.coming ? HALLS[(HALLS.indexOf(u.goal || u.stop) % 4) + 1] : 'hall'); return !!M._world_halls(names.indexOf(body || this.state().body), HALLS.indexOf(to)); },
+    /// Where one is under the ice: the stop, the one one is on the way to, metres over the lake; null outside.
+    get beneath() { const p = M._world_beneath() >> 3, s = M.HEAPF64.subarray(p, p + 5); return !s[0] ? null : s[0] === 2 ? { coming: true } : { stop: HALLS[s[1]], goal: s[2] < 0 ? null : HALLS[s[2]], metres: s[3], speed: s[4] }; },
+    /// The city in the clouds of Eola (docs/eola.md): the camera is led to a place of TOWN; fly false: there at once. False where there is no city.
+    skytown(stop = 'terrace', fly = true, body) { asked++; return !!M._world_skytown(names.indexOf(body || this.state().body), TOWN.indexOf(stop), fly ? 1 : 0); },
+    get town() { const p = M._world_town() >> 3, s = M.HEAPF64.subarray(p, p + 8); return !s[0] ? null : s[0] === 2 ? { coming: true, goal: TOWN[s[1]] } : { goal: s[1] < 0 ? null : TOWN[s[1]], walks: !!s[2], over: s[3] > 1e6 ? null : s[3], at: [s[4], s[5], s[6]], ready: s[7] }; },
+    /// The living ocean of Orthea (docs/living-ocean.md): to a place there: one of TIDE, 'out' leaves it; light: 'night' | 'amber' | 'white', without it as it is. False where there is none.
+    tide(stop = 'station', light, body) { if (light) this.sunOver(null);      // an hour chosen by hand would take the sun along to the new place
+      return !!M._world_tide(names.indexOf(body || this.state().body), TIDE.indexOf(stop), ['night', 'amber', 'white'].indexOf(light)); },
+    /// null when away from it; {coming: true} on the way there; {stop, goal, metres over the ocean, speed, grown: 0..1, how far the columns have risen}.
+    get tiding() { const p = M._world_tiding() >> 3, s = M.HEAPF64.subarray(p, p + 6); return !s[0] ? null : s[0] === 2 ? { coming: true } : { stop: s[1] ? TIDE[s[1]] : null, goal: s[2] < 0 ? null : TIDE[s[2]], metres: s[3], speed: s[4], grown: s[5] }; },
     /// The caves under the towers of earth of M6-117 (docs/film-planets.md): to a stop there: 'hall' | 'nest' | 'out'; without one to the hall, and from there to the nest and back. False where there are none.
     caves(stop, body) { const h = this.hollow, to = stop || (h && !h.coming && (h.goal || h.stop) === 'hall' ? 'nest' : 'hall'); return !!M._world_caves(names.indexOf(body || this.state().body), CAVES.indexOf(to)); },
     /// null outside of them; { coming: true } on the way there; else the stop passed, the goal of the movement or null, metres over the ground (below zero under it), and of the flock how many fly and are drawn.
@@ -1504,27 +1566,27 @@ async function mount(canvas, o) {
     async age(story, t, base, body = this.state().body) {
       const today = t == null || Math.abs(t - story.nowGyr) < 1e-6, b = ages.twin;
       if (b) {      // low over the ground of an age: it stays until that of the new one is ready
-        const s = this.state(), a = b.maps; if (!today && b.id === body && b.base === base) { if (a.t === t && s.body === body && s.altitude < REACH * scene.bodies[b.now].radius) return this; a.mute = true; a.go(t); a.step(1); a.mute = false; if (a.solid && s.body === body && s.altitude < REACH * scene.bodies[b.now].radius) { clearTimeout(ages.late); ages.late = setTimeout(() => ground_(a), 350); return this; } }
-        up_(); if (!today && b.id === body && b.base === base) { ages.now = a; a.begin(); a.go(t); a.step(1); return this; }
+        const s = this.state(), a = b.maps; if (!today && b.id === body && b.base === base) { if (a.t === t && s.body === body && s.altitude < REACH * scene.bodies[b.now].radius) return this; await a.go(t); if (a.t !== t || ages.twin !== b) return this; a.mute = true; a.step(1); a.mute = false; if (a.solid && s.body === body && s.altitude < REACH * scene.bodies[b.now].radius) { clearTimeout(ages.late); ages.late = setTimeout(() => ground_(a), 350); return this; } }
+        if (!today && b.id === body && b.base === base) { await a.go(t); if (a.t !== t || ages.twin !== b) return this; up_(); ages.now = a; a.begin(); a.step(1); return this; } up_();
       }
       const i = names.indexOf(body); if (i < 0) return this;
       if (!today && ages.wait === body && ages.next && ages.next.base === base) { ages.want = t; return this; }
       if (t == null || Math.abs(t - story.nowGyr) < 1e-6) { ages.turn++; ages.now = ages.wait = ages.made = null; M._world_age(i, 0); return this; }
       if (!ages.now || ages.now.base !== base) {
-        const turn = ++ages.turn; ages.wait = body; ages.want = t; let a; try { a = await this.ready(story, base, body); } finally { if (turn === ages.turn) ages.wait = null; } if (turn !== ages.turn) return this;
-        ages.now = a; a.body = names[i]; ages.next = null; t = ages.want; a.go(t); a.step(1); ages.last = performance.now(); clearInterval(ages.eye); ages.eye = setInterval(down_, 250);
+        const turn = ++ages.turn; ages.wait = body; ages.want = t; let a; try { a = await this.ready(story, base, body); do { t = ages.want; await a.go(t); } while (t !== ages.want); } finally { if (turn === ages.turn) ages.wait = null; } if (turn !== ages.turn) return this;
+        ages.now = a; a.body = names[i]; ages.next = null; a.step(1); ages.last = performance.now(); clearInterval(ages.eye); ages.eye = setInterval(down_, 250);
         // Who is low by now stays there over the ground of today till that of the age is made; the ball of age.js, coarse from near, would throw the camera up.
         for (let n = 0; n < 9 && ages.now === a && !a.failed && low_(a); n++) { while (ages.busy) await new Promise(ok => setTimeout(ok, 60)); if (ages.now === a) { a.step(1); await ground_(a); } }
         if (ages.now !== a) return this; a.begin(); t = a.t;
       }
-      ages.now.go(t); const tick = now => { const a = ages.now; if (!a) { ages.raf = 0; return; } const more = a.step(Math.min(.1, (now - ages.last) / 1000)); ages.last = now; ages.raf = more ? requestAnimationFrame(tick) : 0; };
+      const p = ages.now.go(t); if (p) p.catch(e => console.warn('world: ' + e.message)); const tick = now => { const a = ages.now; if (!a) { ages.raf = 0; return; } const more = a.step(Math.min(.1, (now - ages.last) / 1000)); ages.last = now; ages.raf = more ? requestAnimationFrame(tick) : 0; };
       if (!ages.raf) { ages.last = performance.now() - 16; ages.raf = requestAnimationFrame(tick); } return this;
     },
     /// The maps of a body's other ages, opened ahead: age() of the same base takes them at once.
     async ready(story, base, body = this.state().body) {
       const i = names.indexOf(body); if (ages.next && ages.next.base === base) return ages.next.made;
       const next = ages.next = { base, made: (async () => { if (!window.GenesisAge) await script(HERE + 'age.js'); const a = await GenesisAge.open(story, base, s => a && a.mute || heap(new Uint8Array(s.buffer), p => M._world_age(i, p)), (k, w, h, b) => heap(b, p => M._world_age_map(k, w, h, p)),
-        (b, n) => b ? heap(b, p => M._world_age_sheets(p, n)) : M._world_age_sheets(0, 0), (b, n, fine) => heap(b, p => M._world_age_turns(p, n, fine))); return a; })() };
+        (b, n) => b ? heap(b, p => M._world_age_sheets(p, n)) : M._world_age_sheets(0, 0), (b, n, fine) => heap(b, p => M._world_age_turns(p, n, fine)), cutter); return a; })() };
       next.made.catch(() => { if (ages.next === next) ages.next = null; }); return next.made;
     },
     /// The whole system of the body the camera is at, at another age (Era.h, era.js): {size, kelvin, light, dust, hole, today, rings, mass, bodies: {id: [size, orbit]}}
@@ -1583,6 +1645,16 @@ async function mount(canvas, o) {
     },
     /// Resolves when the kinds that the numbers of the planet give stand in the table (Made.h).
     settled() { return settled(this.state().body); },
+    /// One animal led along a straight line, so that its forefoot comes down at a place in `land` seconds of the scene: {file, lat, lon, heading in degrees,
+    /// foot: 'left' or 'right', land, size: 1, speed: of its file (the table knows those of the herds)}. The camera is already there. It walks on by itself; null lets it go.
+    /// Resolves to true once it is on its way (its files are fetched and packed first, some ten seconds, so ask for them before with ready: true; they stay until march(null)), to false where nobody can be led.
+    async march(m) {
+      if (!m) { M._world_march(-1, 0, 0, 0, 0, 0, 1); return true; } const w = this.living || this.wild; if (!w) return false;
+      const speed = m.speed || (Object.values(w.table.planets).flatMap(p => p.kinds).find(k => k.file === m.file) || {}).speed || LED[m.file] || 1, kind = await this.beast(m.file, w.base, speed);
+      for (let i = 0; !M._world_hold(kind) && i < 1200; i++) await new Promise(ok => setTimeout(ok, 100)); if (m.ready) return true; for (let i = 0; i < 200; i++) { if (M._world_march(kind, m.lat, m.lon, m.heading || 0, m.foot === 'right' ? 0 : 1, m.land ?? 6, m.size || 1)) return true; await new Promise(ok => setTimeout(ok, 50)); } return false;
+    },
+    /// Null: nobody is led. {land: seconds until the foot stands, below zero since then, lat, lon, height over the sphere, normal: [x, y, z] in the axes of the body, down}. Before the first picture of it the place is the one asked for.
+    marching() { const p = M._world_marching() >> 3; if (!p) return null; const [land, lat, lon, height, x, y, z, down] = M.HEAPF64.subarray(p, p + 8); return { land, lat, lon, height, normal: [x, y, z], down: !!down }; },
     /// Herds in the picture, the nearest first: {file, name, latin, real, count, distance, x, y in shares of the page, above the heads}.
     herds() {
       const l = this.living, p = l && l.table.planets[this.state().body]; if (!p || p.past && !(ages.twin && ages.twin.wild === l)) return [];
@@ -1602,7 +1674,8 @@ async function mount(canvas, o) {
           const [glb, ...pics] = await Promise.all([got('.glb.gz', 'arrayBuffer').then(inflate), ...['.webp', '.n.webp', '.m.webp'].map(n => pixels(base + file + n, o.lean ? 1024 : 1 << 20))]), b = new Uint8Array(glb), id = put(b);
           for (let i = 0; i < 3 && id >= 0; i++) { await rest(); heap(pics[i].data, p => M._world_beast_picture(id, i, pics[i].width, pics[i].height, p)); } return id;
         };
-        const id = await bring(b => heap(new TextEncoder().encode(file + '\0'), n => heap(b, p => M._world_beast(n, p, b.length, speed)))); if (id < 0) throw new Error('does not open');
+        // Its pictures wait unpacked in the engine; the next one comes once they are done, or after some seconds: behind the film of the Universe nothing may be drawn for a while.
+        const id = await inTurn(async () => { const id = await bring(b => heap(new TextEncoder().encode(file + '\0'), n => heap(b, p => M._world_beast(n, p, b.length, speed)))); for (let i = 0; o.lean && M._world_packing() > 1 && i < 80; i++) await new Promise(r => setTimeout(r, 50)); return id; }); if (id < 0) throw new Error('does not open');
         fine.set(id, () => bring(b => heap(b, p => M._world_beast_sharpen(id, p, b.length)) ? id : -1)); return id;
       })().catch(e => { delete all[file]; throw e; });
     },
@@ -1691,7 +1764,8 @@ async function mount(canvas, o) {
     /// m: GenesisCosmos.moment(); spin: how fast the camera goes round by itself, radians a second.
     moment(m, spin = .02) { heap8(new Float64Array([m.years / 1e9, m.drawn ?? m.a, m.kelvin, m.growth, m.fog, m.relic, m.web, m.galaxy, m.cloud, m.early, m.far, m.farGalaxy, spin, m.bang, m.slide, m.near, m.stars, m.sky, m.lead, m.solar, ...(m.system || [])]), (p, n) => M._world_cosmos_set(p, m.system ? 1 : 0)); return this; },
     /// The hand in it: shares of the height, zoom as a factor of the distance; nothing: back to how the film shows it.
-    roam(dx, dy, zoom = 1) { dx === undefined ? M._world_cosmos_hand(0, 0, 0) : M._world_cosmos_hand(dx, dy, zoom); return this; },
+    /// x, y: shares of the picture under the pointer, zoom leads there.
+    roam(dx, dy, zoom = 1, x = .5, y = .5) { dx === undefined ? M._world_cosmos_hand(0, 0, 0, .5, .5) : M._world_cosmos_hand(dx, dy, zoom, x, y); return this; },
     /// {across: what fits into the height, kpc, box: Mpc, sun: {x, y, strength}}
     get cosmoState() { const p = M._world_cosmos_state() >> 3, s = M.HEAPF64.subarray(p, p + 5); return { across: s[0], box: s[1], sun: { x: s[2], y: s[3], strength: s[4] } }; },
     sleep(on) { M._world_sleep(on ? 1 : 0); return this; },
@@ -1867,7 +1941,7 @@ function gestures(c, view) {
     fast = e.shiftKey; const m = view.mode;
     if (e.code === 'Escape') {
       if (performance.now() - freed < 400) { e.stopPropagation(); return; }                     // this one only gave the mouse back
-      if (m === 'swim') { e.preventDefault(); e.stopPropagation(); view.surface(); } else if (m === 'walk') { e.preventDefault(); e.stopPropagation(); view.stand(); } else if (m === 'inside') { e.preventDefault(); e.stopPropagation(); view.aboard ? view.deck('out') : view.descent ? view.glacier('out') : view.hollow ? view.caves('out') : view.inside('out'); }
+      if (m === 'swim') { e.preventDefault(); e.stopPropagation(); view.surface(); } else if (m === 'walk') { e.preventDefault(); e.stopPropagation(); view.stand(); } else if (m === 'inside') { e.preventDefault(); e.stopPropagation(); view.aboard ? view.deck('out') : view.descent ? view.glacier('out') : view.beneath ? view.halls('out') : view.hollow ? view.caves('out') : view.inside('out'); }
       return;
     }
     if (!way[e.code] || e.ctrlKey || e.metaKey || e.altKey || /TEXTAREA|SELECT/.test(e.target.tagName) || e.target.tagName === 'INPUT' && (!/^(range|checkbox|radio|button)$/.test(e.target.type) || /^(Arrow|Space)/.test(e.code)) || e.target.isContentEditable || !c.offsetWidth) return;

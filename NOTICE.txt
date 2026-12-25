@@ -153,6 +153,9 @@ fonts Barlow Semi Condensed and UnifrakturMaguntia, SIL Open Font License 1.1.
 examples/world/plots/*.webp contain modified Copernicus Sentinel data processed by ESA,
 opened from the Sentinel-2 cloud-optimised archive on AWS, and classes of ESA WorldCover
 2021 v200 (© ESA WorldCover project, contains modified Copernicus Sentinel data), CC BY 4.0.
+examples/world/silt/earth.bin, the colour of the water at the coasts and in lakes, is worked out by tools/silt/pack.py from the Sentinel-2
+RGBNIR composite of ESA WorldCover 2021: (c) ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021)
+processed by ESA WorldCover consortium. CC BY 4.0; averaged, glint and haze taken away.
 examples/planet/Pompeii*.inc, examples/world/landmarks/pompeii*.bin, the outline of the cenote in examples/planet/EarthPatches.h
 and the pools of chicxulub in examples/world/traces.txt are made from Overture Maps, © OpenStreetMap contributors, ODbL 1.0.
 

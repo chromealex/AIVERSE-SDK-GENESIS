@@ -25,7 +25,7 @@ function packed(z, w, h) {
 }
 
 /// parts: {id, state: the moment by GenesisTime, globe: today's globe.json, cell: [w, h], now: eight channels of a cell (age.js), z: today's heights
-/// {v, w, h}, tone {w, h, rgba}, air: the seven numbers of the air as drawn, drift: null or {plates, id: {w, h, at}, turns, fine: small relief, share},
+/// {v, w, h}, tone {w, h, at}: lightness of the ground, air: the seven numbers of the air as drawn, drift: null or {plates, id: {w, h, at}, turns, fine: small relief, share},
 /// finds: [latitude, longitude, degrees around] of the places where animals of that moment are found: what fed them grew there, though the climate of
 /// so coarse a map may call the place a desert (docs/bygone.md)}.
 function globe(q, width = 2048) {
@@ -34,7 +34,7 @@ function globe(q, width = 2048) {
   // u, v: shares of the map. Between the middles of cells, round the back, still at the poles.
   const mix = (get, w, h, u, v) => { const x = u * w - .5, y = clamp(v * h - .5, 0, h - 1), x0 = Math.floor(x), y0 = Math.floor(y), y1 = Math.min(y0 + 1, h - 1), a = (x0 + w) % w, b = (x0 + 1 + w) % w, fx = x - x0, fy = y - y0;
     return lerp(lerp(get(y0 * w + a), get(y0 * w + b), fx), lerp(get(y1 * w + a), get(y1 * w + b), fx), fy); };
-  const channel = c => i => now[i * 8 + c], T = channel(0), G = channel(1), I = channel(2), C = channel(3), S = channel(6), F = channel(7), bare = i => z.v[i], small = drift && (i => drift.fine[i]), shade = i => tone.rgba[i * 4 + 2];
+  const channel = c => i => now[i * 8 + c], T = channel(0), G = channel(1), I = channel(2), C = channel(3), S = channel(6), F = channel(7), bare = i => z.v[i], small = drift && (i => drift.fine[i]), shade = i => tone.at[i];
   // Which plates may lie over a place: by a coarse net of it, a few candidates each, the later one on top as in Epoch.h.
   let find = null;
   if (drift) {
@@ -82,6 +82,7 @@ function globe(q, width = 2048) {
       rayleighPermille: air[0], rayleighHeightM: air[1], miePermille: air[2], mieHeightM: air[3], mieTint: air.slice(4, 7) } };
   const ago = q.id === 'earth' ? (q.nowGyr - s.t) * 1000 : 0;      // trees are known since 385 million years ago (Stein et al. 2020, doi:10.1016/j.cub.2019.11.067); Wood.h takes the kinds by the age
   if (green && plants) info.plants = Object.fromEntries(Object.entries(plants).map(([k, p]) => [k, { ...p, leafColor: k === 'canopy' ? s.leafC : k === 'ground' ? s.herbC : p.leafColor, ...(ago > 0 ? { agoMa: +ago.toFixed(1) } : {}) }]).filter(([k]) => k !== 'canopy' || !(ago > 385)));
+  if (ago > 66 && ago < 69) info.vale = [53.703037, -66.66825];      // the field of the triceratops, planet/Vale.h: latitude, longitude
   if (cover > .02 && press > 100) { const k = (air[1] || 8000) / 8000; info.clouds = clouds || { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3 }; }
   // The mean of the year at every place, coarse, for the thermometer: the same share the ground is drawn by.
   const wn = 4, ww = hw / wn, wh = hh / wn, warm = { w: ww, h: wh, t: new Float32Array(ww * wh) }; for (let y = 0; y < wh; y++) for (let x = 0; x < ww; x++) { let sum = 0; for (let j = 0; j < wn; j++) for (let i = 0; i < wn; i++) sum += soil[((y * wn + j) * hw + x * wn + i) * 3 + 1]; warm.t[y * ww + x] = cold + (hot - cold) * sum / (255 * wn * wn); }
