@@ -16,6 +16,7 @@
 namespace aiverse::genesis::carriage {
 using goods::Frame; using goods::Make; using goods::Then; using goods::kMakes; using nation::Said; using weigh::No; namespace ph=phenomena;
 
+// GIVEN(bears): nine ways to hold a load, nine to push it, ten stores of force, nine kinds of way, and in ways() the levels they ask for; what turns, winds and rolls to come out of Devise.h.
 enum class Bear : std::uint8_t { Back, Slide, Roll, Swim, Lift, Wing, Hang, Cushion, Field }; inline constexpr int kBears=9;
 inline constexpr std::array<Said,kBears> kBearSaid{{{"на спине","on the back"},{"скользит","slides"},{"катится","rolls"},{"плывёт","swims"},{"висит в воздухе на лёгком газе","hangs in the air by light gas"},{"держится крыльями","is held by wings"},{"висит на нити","hangs from a thread"},{"лежит на сжатом воздухе","lies on pressed air"},{"держит магнит","a magnet holds it"}}};
 enum class Push : std::uint8_t { Walk, Beasts, Pull, Turn, Sail, Drift, Stream, Tube, Coil }; inline constexpr int kPushes=9;

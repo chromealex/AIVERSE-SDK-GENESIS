@@ -37,6 +37,7 @@ template<class S> Frame frameOf(const S& s, double gravityG, bool underWater, bo
 enum class Make : std::uint8_t { Timber, Reed, Bone, Hide, Flint, Earth, Living, Thread, Film, Iron, Copper, Light, Glass, Carbon, Crystal }; inline constexpr int kMakes=15, kRaw=5;
 /// hard: Pa, what an edge of it bears; work: a year by hand for a kilogram in the thing; warm: W/m/K of a layer that holds still air.
 struct Known { Said name; double dense, pa, hard, hotK, work, warm; int level; double lasts; bool tight; };
+// GIVEN(raw-stuffs): five stuffs that lie about, with numbers of their own, and below what an edge of each made stuff bears; to come out of what the ground and the living hold.
 inline constexpr std::array<Known,kRaw> kLies{{
     {{"дерево","timber"},600,4e7,3e7,500,.0006,.12,0,8,true},{{"стебли и кора","stalks and bark"},250,2e7,1e7,450,.0008,.05,0,2,false},{{"кость и панцирь","bone and shell"},1900,1e8,5e8,500,.003,.3,0,5,true},
     {{"шкура","hide"},900,2e7,5e6,380,.004,.045,0,6,true},{{"колотый камень","split stone"},2600,3e7,6e9,900,.001,1,0,1.5,false}}};
@@ -74,6 +75,7 @@ enum class Work : std::uint8_t { Dig, Cut, Shape, Hold }; inline constexpr int k
 inline constexpr std::array<Said,kWorks> kWorkSaid{{{"рыть землю","to dig"},{"резать мягкое","to cut what is soft"},{"тесать твёрдое","to shape what is hard"},{"держать и варить","to hold and to cook"}}};
 /// What is worked: how hard, Pa; joules for a cubic metre; share of a year that bare hands spend on it.
 struct Task { double hard, joule, share; }; inline constexpr std::array<Task,kWorks> kTask{{{1e6,3e6,.16},{4e7,4e7,.14},{2.5e9,3e8,.10},{0,0,.08}}};
+// GIVEN(acts): twelve ways to work a stuff and the levels they ask for; those that press, strike, draw, turn and are driven to come out of Devise.h, the rest out of phenomena.
 enum class Act : std::uint8_t { Bare, Press, Swing, Draw, Turn, Drive, Burn, Jet, Tremor, Eat, Spark, Grow, Bowl }; inline constexpr int kActs=13;
 inline constexpr std::array<Said,kActs> kActSaid{{{"голыми руками","with bare hands"},{"край, который жмут рукой","an edge pressed by hand"},{"тяжёлая голова на рукояти","a heavy head on a shaft"},{"край, который тянет зверь","an edge drawn by a beast"},{"вертят рукой или ногой","turned by hand or foot"},{"движет сила города","driven by the force of the town"},{"жжёт собранный свет","gathered light burns"},{"бьёт струя","a jet strikes"},{"дрожащий край","an edge that trembles"},
     {"живой сок разъедает","a living juice eats it away"},{"искра плавит","a spark melts it"},{"сразу выращивают нужной формы","grown in its shape from the first"},{"сосуд","a vessel"}}};
@@ -111,7 +113,7 @@ inline std::vector<Tool> tools(const Then& t, const Frame& f, Work work) {
             const double W=300*pow(1.35,std::max(c-4,0.)); put(Act::Drive,e,true,!moves ? No::Source : c<from ? No::Learn : No::None,flow(W,m.hard,.9),kg*4,t.watt*W*.1+task.share*.15,.03*pow(.72,c-4)); }
         const bool carried=t.net; const auto form=t.led.carrier; const auto special=[&](Act a, Make e, bool ways, No why, int level, double skill, double W, double soak, double soft) { put(a,e,false,!ways ? why : skill<level ? No::Learn : No::None,W*soak*(work==Work::Cut ? 1 : soft),1,t.watt*W*.15+task.share*.1,.05*pow(.72,std::max(c-level,0.))); };
         if (work!=Work::Dig) {
-            const bool sun=(t.knows(ph::Turn::Mirror) || t.knows(ph::Turn::Drop)) && g.clear>.3; special(Act::Burn,t.of(Make::Iron).price>0 ? Make::Iron : Make::Film,sun,No::Source,6,c,900*g.clear*(carried && form==ph::Form::Light ? 2.5 : 1),.55,.5);
+            const bool sun=(t.knows(ph::Turn::Mirror) || t.knows(ph::Turn::Drop)) && g.clear>.3 && !f.wet; special(Act::Burn,t.of(Make::Iron).price>0 ? Make::Iron : Make::Film,sun,No::Source,6,c,900*g.clear*(carried && form==ph::Form::Light ? 2.5 : 1),.55,.5);
             special(Act::Tremor,Make::Glass,t.knows(ph::Turn::Rock) && carried,No::Learn,7,c,700*(form==ph::Form::Sound ? 2 : 1),.75,.8); special(Act::Spark,Make::Carbon,t.knows(ph::Turn::Spark) && carried && !f.wet,No::Learn,7,c,1500*(form==ph::Form::Current ? 1.5 : .8),.6,.7);
             special(Act::Eat,Make::Living,g.grow>.1,No::Absent,7,life,120*pow(1.4,std::max(life-7,0.)),.9,g.grow); }
         special(Act::Jet,Make::Crystal,t.knows(ph::Turn::Squeeze) && carried,No::Learn,7,c,1200*(form==ph::Form::Pressure ? 2.2 : .8),.6,work==Work::Dig ? 1.4 : .55);
@@ -120,6 +122,7 @@ inline std::vector<Tool> tools(const Then& t, const Frame& f, Work work) {
     std::stable_sort(out.begin(),out.end(),[](const Tool& a, const Tool& b) { if ((a.no==No::None)!=(b.no==No::None)) return a.no==No::None; return a.net>b.net; }); return out;
 }
 
+// GIVEN(lays): seven ways to lay a stuff on a body; to come out of its shape and the air held in it.
 enum class Lay : std::uint8_t { Bare, Loose, Close, Padded, Sealed, Shade, Warmed }; inline constexpr int kLays=7;
 inline constexpr std::array<Said,kLays> kLaySaid{{{"ничего","nothing"},{"свободно накинуто","thrown over, loose"},{"плотно по телу","close to the body"},{"в слоях с воздухом между ними","in layers with air between"},{"глухой слой от ветра и воды","a tight skin against wind and water"},{"навес над телом от света","a shade held over the body"},{"греет или холодит сила из запаса","warmed or cooled out of a store"}}};
 /// cover: trunk, legs, arms, head, 0..1; mm: thickness; clo: 1 is a suit of ours; winter, summer: C, the air it is made for.
