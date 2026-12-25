@@ -2,6 +2,7 @@
 // The houses a people came to by itself, for the scene: matter without parts (src/Mass.h), where each stands and in which years, the ways they have trodden or paved and the walls round them. One file for a people.
 //   std::vector<std::uint8_t> o; found.write(o);        world_found writes such a file out of masses and a list of places
 //   Found f; if (f.read(bytes, size) && f.at(year)) f.into(town);        then these stand instead of all that is planned on the plots
+//   f.place={-2.99, 148.40, 27288};        a whole city with a place of its own on the planet: it does not ask where the history of the people has a town
 #include "AbodePlan.h"
 #include <cstring>
 
@@ -9,6 +10,7 @@ namespace genesis::world::abode {
 
 struct Found {
     std::vector<mass::Mass> masses; std::vector<mass::Raised> raised; std::vector<Work> works; std::vector<Way> ways; std::vector<Fence> walls; bool loose=false;      // loose: houses only, nobody said where; on the plane of the settlement, metres east and north of its middle
+    struct Place { double lat=0, lon=0; std::int32_t people=0; } place;      // degrees; people 0: it stands where the town of that year does
     /// Something of it stands in that year.
     bool at(double year) const { if (loose) return !masses.empty(); for (const auto& w:works) if (year>=w.from && year<w.to) return true; return false; }
     /// each: how many live in one house. Without places of their own the houses go to those of the plan that are old enough and far enough from each other, back from the way, until everybody has a bed.
@@ -20,7 +22,8 @@ struct Found {
     }
     void into(Town& t) const { t.masses=masses; t.raised=raised; t.works=works; t.ways=ways; t.walls=walls; double far=0; for (const auto& w:works) far=std::max(far,std::hypot(w.x,w.y)+12); for (const auto& w:walls) for (const auto& p:w.line) far=std::max(far,std::hypot(p[0],p[1])+8); t.radius=std::max(t.radius,far); clear(t); }      // the map of its ground reaches as far as they built
     void write(std::vector<std::uint8_t>& o) const { const auto put=[&](const auto& v) { const auto* b=reinterpret_cast<const std::uint8_t*>(&v); o.insert(o.end(),b,b+sizeof v); }; put(kMark); put(std::uint32_t(works.size())); put(std::uint32_t(masses.size())); for (const auto& w:works) { put(w.x); put(w.y); put(w.turn); put(w.from); put(w.to); put(std::int32_t(w.mass)); }
-        const auto line=[&](const std::vector<std::array<double,2>>& l) { put(std::uint32_t(l.size())); for (const auto& p:l) { put(p[0]); put(p[1]); } }; put(std::uint32_t(ways.size())); for (const auto& w:ways) { put(w.width); put(std::int32_t(w.grade)); put(w.built); put(w.gone); line(w.line); } put(std::uint32_t(walls.size())); for (const auto& w:walls) { put(w.height); put(w.built); put(w.gone); line(w.line); line(w.gates); } for (std::size_t i=0;i<masses.size();++i) { masses[i].write(o); if (i<raised.size() && !raised[i].empty()) raised[i].write(o); } }
+        const auto line=[&](const std::vector<std::array<double,2>>& l) { put(std::uint32_t(l.size())); for (const auto& p:l) { put(p[0]); put(p[1]); } }; put(std::uint32_t(ways.size())); for (const auto& w:ways) { put(w.width); put(std::int32_t(w.grade)); put(w.built); put(w.gone); line(w.line); } put(std::uint32_t(walls.size())); for (const auto& w:walls) { put(w.height); put(w.built); put(w.gone); line(w.line); line(w.gates); } for (std::size_t i=0;i<masses.size();++i) { masses[i].write(o); if (i<raised.size() && !raised[i].empty()) raised[i].write(o); }
+        if (place.people>0 || std::any_of(works.begin(),works.end(),[](const Work& w) { return w.scale!=1; })) { put(kCity); put(place.lat); put(place.lon); put(place.people); for (const auto& w:works) put(w.scale); } }
     /// No field lies under a house.
     static void clear(Town& t) { std::erase_if(t.plots,[&](const Plot& p) { if (p.kind!=Kind::Field) return false; for (const auto& w:t.works) if (std::hypot(w.x-p.x,w.y-p.y)<.5*std::hypot(p.width,p.depth)+9) return true; return false; }); }
     /// Back: false if it is damaged, and nothing is kept of it.
@@ -30,8 +33,9 @@ struct Found {
         for (std::uint32_t i=0;i<n;++i) { Work w; std::int32_t m=0; if (!get(w.x) || !get(w.y) || !get(w.turn) || !get(w.from) || !get(w.to) || !get(m) || m<0 || std::uint32_t(m)>=k || !std::isfinite(w.x+w.y+w.turn)) return bad(); w.mass=m; works.push_back(w); }
         std::uint32_t c=0; if (!get(c) || c>kMost) return bad(); for (std::uint32_t i=0;i<c;++i) { Way w; std::int32_t g=0; if (!get(w.width) || !get(g) || g<0 || g>3 || !get(w.built) || !get(w.gone) || !line(w.line)) return bad(); w.grade=g; ways.push_back(std::move(w)); }
         if (!get(c) || c>kMost) return bad(); for (std::uint32_t i=0;i<c;++i) { Fence w; if (!get(w.height) || !get(w.built) || !get(w.gone) || !line(w.line) || !line(w.gates)) return bad(); walls.push_back(std::move(w)); }
-        for (std::uint32_t i=0;i<k;++i) { mass::Mass m; if (!m.read(from,size,at)) return bad(); masses.push_back(std::move(m)); mass::Raised r; if (!over(r)) return bad(); raised.push_back(std::move(r)); } return true;
+        for (std::uint32_t i=0;i<k;++i) { mass::Mass m; if (!m.read(from,size,at)) return bad(); masses.push_back(std::move(m)); mass::Raised r; if (!over(r)) return bad(); raised.push_back(std::move(r)); }
+        if (at<size) { if (!get(mark) || mark!=kCity || !get(place.lat) || !get(place.lon) || !get(place.people) || place.people<0 || !(std::fabs(place.lat)<=90) || !(std::fabs(place.lon)<=360)) return bad(); for (auto& w:works) if (!get(w.scale) || !(w.scale>.2f && w.scale<5)) return bad(); } return true;
     }
-    static constexpr std::uint32_t kMark=0x32444E46u, kMost=20000;      // "FND2"
+    static constexpr std::uint32_t kMark=0x32444E46u, kCity=0x31595443u, kMost=20000;      // "FND2", "CTY1"
 };
 } // namespace genesis::world::abode
