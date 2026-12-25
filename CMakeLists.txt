@@ -1142,9 +1142,13 @@ add_executable(truing tests/True.cpp)
 target_include_directories(truing PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME truing COMMAND truing)
 # The surface out of cells: as thick as the matter is, edges, slopes (examples/world/AbodeMass.h).
-add_executable(world_skin examples/world/skin_check.cpp)
-target_include_directories(world_skin PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
-add_test(NAME world_skin COMMAND world_skin)
+add_executable(world_cell_skin examples/world/cell_skin_check.cpp)
+target_include_directories(world_cell_skin PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME world_cell_skin COMMAND world_cell_skin)
+# A house of many places, storey upon storey, out of what people do in it and what stands between (src/Rooms.h, docs/rooms.md).
+add_executable(rooms tests/Rooms.cpp)
+target_include_directories(rooms PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME rooms COMMAND rooms)
 # Wood round a settlement: how much grows, who cuts it, how far one walks for it (src/Woods.h, docs/woods.md).
 add_executable(woods tests/Woods.cpp)
 target_include_directories(woods PRIVATE "${CMAKE_SOURCE_DIR}/src")
