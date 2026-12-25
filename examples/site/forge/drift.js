@@ -114,6 +114,8 @@ function make({ z, w, h, seed = 1, radiusKm = EARTH, now, from, to }) {
       const seam = new Uint8Array(N); let any = false; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, p = plate[i]; if (p === 255) continue; const a = plate[y * W + (x + 1) % W], b = y + 1 < H ? plate[i + W] : p; if (a < 255 && a !== p || b < 255 && b !== p) { seam[i] = 1; any = true; } }
       if (any) { const belt = nearest(seam, W, H), lift = new Float32Array(N); for (let i = 0; i < N; i++) if (plate[i] < 255) { const km = belt.km(i); if (km < 900) lift[i] = (1 - keep) * (.25 + 1.1 * rough[i]) * 2600 * Math.exp(-((km / 260) ** 2)); high[i] += high[i] > -1500 ? lift[i] : 0; } for (let i = 0; i < N; i++) if (own[i] < 255 && plate[at[i]] === own[i] && there[i] > -1500) there[i] += lift[at[i]]; }
     }
+    // Crust that has gone under another plate shows the heights of the upper one: from orbit two sheets in one place flicker through each other, and so nobody sees which is which.
+    for (let i = 0; i < N; i++) { const p = plate[at[i]]; if (own[i] < 255 && p < 255 && p !== own[i]) there[i] = high[at[i]]; }
     return { t, high, there, at, far: out, plate };
   }
   return { n, id: { w: IW, h: IH, at: id }, ages, turns, turned, world, today };
