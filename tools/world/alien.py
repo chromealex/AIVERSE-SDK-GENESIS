@@ -165,6 +165,11 @@ def melt(n, world):
     n["air"].update(miePermille=2700, mieTint=[1000, 610, 280], dustPermille=300, hazeMicroPerM=55)      # ash of the volcanoes, not dust of the ground
 
 
+# JavaScript keeps 53 bits of a number, so the page would build another planet than the checks. Of these planets the towns were looked at: Vihor keeps its seed as text, the
+# other two carry the number that the page makes of it.
+PAGE_SEED = {"life-vihor": {"seed": "11341461096369591362"}, "life-aera": {"seed": 1753362629165262000}, "life-lethe": {"seed": 4450912626212366000}}
+# Where a people has settled a moon of its own planet by today (src/Lunar.h, docs/moon-bases.md). world_moonbase examples/site/alien/systems.json --tell life-vihor works a record out from its history.
+BASES = {"life-vihor-m1": {"lat": 81.01359, "lon": -26.9613, "lit": 0.542, "iceFar": 5200, "iceWay": 1.634, "landed": 0.273, "night": 1116144, "cargo": 1300, "more": 92.61, "seed": 68169, "year": 35, "manner": 0, "people": 1171401802, "gravity": 0.9973, "farKm": 293700, "icy": 0, "wearer": "0 5 1.45 0.258 0.264 0.923 0.0296 0.331 0.19 0.0562 0 677 0 0 919 -9 0 1133 -20 0 1244 10 0 1322 44 72 638 -3 75 374 58 69 141 -73 75 27 26 133 1066 -15 180 829 -34 200 625 11 202 569 17 52 1392 31 0 638 -67 0 553 -145 0 416 -223 0 299 -315 0 260 -445"}, "life-lethe-m1": {"lat": -83.13283, "lon": 7.13115, "lit": 0.542, "iceFar": 1129, "iceWay": 2.4, "landed": 0.52, "night": 813330, "cargo": 10999, "more": 82.84, "seed": 62387, "year": 158, "manner": 2, "people": 3781068133, "gravity": 0.3207, "farKm": 147500, "icy": 0, "wearer": "2 4 2.76 0.413 0.173 0.724 0.0588 0.193 0.228 0.287 0 1518 0 0 1854 -17 0 2153 -39 0 2432 29 0 2556 83 105 1464 -6 111 859 110 100 465 -138 111 47 50 193 2060 -28 286 1595 -65 326 1198 23 329 1088 34 83 2680 91 0 1507 -138 0 1507 -138 0 1507 -138 0 1507 -138 0 1507 -138"}}
 # How far the trees stay off the middle of a grove, metres: most of its radius in fauna.json, so that its ragged edge meets the wood.
 GLADES = {"life-aera": 150, "life-nox": 120, "life-grava": 95, "life-lethe": 190, "life-vihor": 135, "life-quartz": 120}
 
@@ -250,6 +255,7 @@ def main():
                     if not grown:
                         raise SystemExit(f"{q['id']}: the model lets no trees grow there")
                     n["plants"].update(canopy={**grown, "leafColor": q["cover"]}, generated=True, glade=GLADES[q["id"]])
+                n.update(PAGE_SEED.get(q["id"], {}))
                 o["numbers"] = n
             row["planets"].append(o)
             day = q.get("day") or (o["gas"]["hours"] if "gas" in o else 24)
@@ -263,6 +269,9 @@ def main():
         for q in r["planets"]:
             if found.get(q["id"]):
                 q["moons"] = found[q["id"]]
+                for m in q["moons"]:
+                    if m["id"] in BASES:
+                        m["moonbase"] = BASES[m["id"]]
     for s, planets in SYSTEMS:
         for q in planets:
             if m := q.get("living"):

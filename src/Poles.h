@@ -10,6 +10,7 @@
 //
 // Strength is that of src/Fabric.h with the margin of src/Cells.h, a half more. Rough: a pole is round and even, a joint carries what the pole carries, nothing creeps.
 #include "Cells.h"
+#include "Woods.h"
 
 namespace aiverse::genesis::poles {
 using cells::Hands; using cells::Kind; using fabric::kPhysics; using shelter::Body; using shelter::Place; using shelter::Time; using shelter::kPi;
@@ -31,18 +32,18 @@ inline double through(const Tools& t, double d) { const double a=kPi*d*d/4, axe=
 struct Trunk { double tall=0, foot=0, dense=550, pull=0, press=0, stiff=0; };
 /// A tree stands by itself: one as tall as that on a foot as thick as that must be so stiff, or it would bend away under its own weight (Greenhill, 1881), and trees keep about a tenth
 /// of the weight that would do it. So how stiff and strong the wood is follows from the shape of what grows there; ours comes out at 10 GPa.
-// GIVEN(trees): where nobody says what grows (Place::treeM), a trunk of 26 m at our weight and plenty of rain, a sixtieth as thick; wood of 550 kg/m3 everywhere; by how fast it grows there.
-inline Trunk trunk(const Place& p) {
-    Trunk o; const double G=std::max(.05,p.gravity/9.81); o.tall=p.treeM>=0 ? p.treeM : 26*(.25+.75*ramp(150,1100,p.rainMm))/std::sqrt(G); o.foot=p.treeM>=0 && p.stemM>0 ? p.stemM : o.tall/60; if (o.tall<=0) return o;
+// GIVEN(wood): 550 kg/m3 everywhere; by how fast it grows there. How tall and thick is woods::tallest().
+inline Trunk trunk(const Place& p, double light=1) {
+    Trunk o; const auto grows=woods::tallest(p,light); o.tall=grows.tall; o.foot=grows.foot; if (o.tall<=0) return o;
     const double q=o.tall/.79; o.stiff=std::clamp(11*o.dense*p.gravity*q*q*q/(o.foot*o.foot),2e9,2.5e10); o.pull=of(Kind::Timber).pull*1e6*o.stiff/1e10; o.press=of(Kind::Timber).press*1e6*o.stiff/1e10; return o;
 }
 /// Something long. most: the longest piece, m; slim: how many times longer than thick it may be as it comes; wide: the thickest; wall: of a tube against its width, 0 for a full one; tied: many thin ones held together by cords; hours: for a kilogram, besides the cutting.
 struct Rod { Kind kind=Kind::Timber; double most=0, slim=60, wide=.3, thin=.03, wall=0, dense=0, pull=0, press=0, stiff=0, lasts=30, hours=0; bool tied=false;
     double area(double d) const { return wall>0 ? kPi*d*d*wall*(1-wall) : kPi*d*d/4; } double bends(double d) const { return wall>0 ? kPi*d*d*d*d*wall*(1-wall)*(1-2*wall+2*wall*wall)/8 : kPi*d*d*d*d/64; }      // second moment
     double thick(double L) const { return std::max(thin,L/slim); } };
-inline std::vector<Rod> rods(const Hands& h, const Place& p, const Time& t, const Tools& w) {
+inline std::vector<Rod> rods(const Hands& h, const Place& p, const Time& t, const Tools& w, double light=1) {
     std::vector<Rod> o; const double G=std::max(.05,p.gravity/9.81); const auto add=[&](Kind k, double most, double slim, double wide, double thin, double wall, double lasts) { const auto& q=of(k); Rod r; r.kind=k; r.most=most; r.slim=slim; r.wide=wide; r.thin=thin; r.wall=wall; r.dense=q.dense; r.pull=q.pull*1e6; r.press=q.press*1e6; r.stiff=q.stiff*1e9; r.lasts=lasts; o.push_back(r); };
-    if (h.trees && p.treeM!=0) { const auto w_=trunk(p); add(Kind::Timber,.5*w_.tall,90,w_.foot*.85,.025,0,40); auto& r=o.back(); r.dense=w_.dense; r.pull=w_.pull; r.press=w_.press; r.stiff=w_.stiff; if (p.ribs) { r.wide=std::min(.045,w_.foot*.2); r.slim=70; }
+    if (h.trees) { const auto w_=trunk(p,light); add(Kind::Timber,woods::stem(p,light),90,w_.foot*.85,.025,0,40); auto& r=o.back(); r.dense=w_.dense; r.pull=w_.pull; r.press=w_.press; r.stiff=w_.stiff; if (p.ribs) { r.wide=std::min(.045,w_.foot*.2); r.slim=70; }
         if (!w.edge) { r.wide=std::min(r.wide,dmath::pow(32*w.snap/(kPi*4e7),1/3.)); r.most=std::min(r.most,r.wide*r.slim); } if (r.wide<r.thin*1.2) o.pop_back(); }      // half of a trunk is straight, young ones are ninety times longer than thick; who has no edge has only what he can break
     // Stalks tied into a bundle: any thickness, as long as the stalks overlap. Half of it is air, and cords give before stalks do.
     if (h.plants && p.grow>.03) { add(Kind::Reed,5/std::sqrt(G)*(.4+.6*ramp(100,900,p.rainMm)),45,.35,.05,0,12); auto& r=o.back(); r.dense*=.55; r.pull*=.12; r.press*=.12; r.stiff*=.15; r.tied=true; r.hours=of(Kind::Reed).hours; }
@@ -50,15 +51,15 @@ inline std::vector<Rod> rods(const Hands& h, const Place& p, const Time& t, cons
     if (h.hotK>=0 ? h.hotK>=1800 : h.heat>=5) { add(Kind::Metal,12,120,.5,.03,.05,60); auto& q=o.back(); const double MJ=h.hotHours>=0 ? h.hotHours : t.fuelHours<shelter::kNone ? t.fuelHours : 1e3; if (MJ<1e2) q.hours=of(Kind::Metal).hours*t.byHand(.9)+of(Kind::Metal).making*MJ; else o.pop_back(); }
     return o;
 }
-/// Hours for what one carries home from where it grows or is made, a kilogram.
-inline double fetch(const Time& t, const Body& B) { return t.carryHours>0 ? t.haulKm/1000*t.carryHours*t.hand : 2*t.haulKm*1000/(B.walkMps*3600*B.loadKg)*.7; }
+/// Hours for what one carries home from where it grows or is made, a kilogram. Wood and stalks stand as far off as those who live there have left them (Woods.h).
+inline double fetch(const Time& t, const Body& B, Kind k=Kind::Cob) { const double km=std::max(t.haulKm,k==Kind::Timber ? t.woodKm : k==Kind::Reed || k==Kind::Thatch || k==Kind::Woven ? t.stalkKm : 0); return woods::carry(t,B,km); }
 /// Who moves on takes along what is lighter to carry for a day than to make again, by the rule of src/Cells.h: hours for one camp of what costs `anew` and lasts so long.
 inline double brought(double anew, double kg, double life, const Time& t, const Body& B) { if (t.stay>=2) return anew; const double load=t.carryHours>0 ? 20*t.carryHours/1000*t.hand : 2e4/(B.walkMps*3600*B.loadKg); return std::min(anew,kg*load+anew*std::max(t.stay,.003)/std::max(life,.1)+.1*anew); }
 /// What burns is wanted for the fire, but only where little grows does taking a trunk leave somebody without: hours a kilogram.
 inline double missed(Kind k, const Place& p, const Time& t) { const bool burns=k==Kind::Timber || k==Kind::Reed || k==Kind::Thatch || k==Kind::Woven; return burns && t.fuelHours<1e3 ? 2.25*t.fuelHours*(1-std::min(1.,p.grow*1.2)) : 0; }
 /// Hours for one piece in its place: felled, cut to length, stripped, carried, raised. Joints are counted where they are.
 inline double piece(const Rod& r, double d, double L, double up, const Place& p, const Time& t, const Tools& w, const Body& B) {
-    const double kg=r.dense*r.area(d)*L; double h=kg*(r.hours*(r.kind==Kind::Metal ? 1 : t.byHand(.5))+fetch(t,B)+missed(r.kind,p,t))+kg*p.gravity*std::max(0.,up)/(75*.25*3600)*t.byHand(.7)+(.05+.02*L)*t.byHand(.6);
+    const double kg=r.dense*r.area(d)*L; double h=kg*(r.hours*(r.kind==Kind::Metal ? 1 : t.byHand(.5))+fetch(t,B,r.kind)+missed(r.kind,p,t))+kg*p.gravity*std::max(0.,up)/(75*.25*3600)*t.byHand(.7)+(.05+.02*L)*t.byHand(.6);
     if (r.kind==Kind::Timber) h+=(w.edge ? 2*through(w,d) : .1)+.08*kPi*d*L*t.byHand(.6); return h;
 }
 /// Hours for two poles that hold on to each other: a lashing, or a notch and a peg; thick ones take longer.
@@ -70,7 +71,7 @@ enum class Sheds : std::uint8_t { Runs, Laps, Soaks };
 /// A sheet. alone: it stands by itself and wants no poles; its thickness then is what holds it. up: m of a piece along the fall. air: share of wind it lets by. pull: Pa for its bending between poles.
 struct Skin { Kind kind=Kind::Thatch; double thick=.2, up=1, dense=130, leads=.06, hours=1, lasts=12, pull=0, press=0, stiff=0, air=0, shows=0; Sheds sheds=Sheds::Runs; bool alone=false, soft=false; double holds=90; };      // holds: degrees it lies on without sliding down; hours: a square metre in place, carried there, not raised
 inline std::vector<Skin> skins(const Hands& h, const Place& p, const Time& t, const Tools& w, const Body& B, const std::vector<Rod>& rods) {
-    std::vector<Skin> o; const double haul=fetch(t,B); const auto add=[&](Kind k, double thick, Sheds s, double up, double air, double lasts, double own=0) -> Skin& { const auto& q=of(k); Skin m; m.kind=k; m.thick=thick; m.sheds=s; m.up=up; m.air=air; m.lasts=lasts; m.dense=q.dense; m.leads=q.leads; m.pull=q.pull*1e6; m.press=q.press*1e6; m.stiff=q.stiff*1e9; const double kg=q.dense*thick; const bool earth=k==Kind::Cob || k==Kind::Turf; m.hours=own>0 ? own : kg*q.hours*t.byHand(.6); if (k==Kind::Turf) { const double open=std::max(.15,1-p.trees); m.hours=m.hours/open+kg*haul*(1/open-1); } m.hours+=kg*((earth ? 0 : haul)+missed(k,p,t))+.15*t.byHand(.7); /* sods are cut from meadows, and under trees there are few */ if (earth) { m.pull*=.05; m.holds=k==Kind::Turf ? 45 : 35; } o.push_back(m); return o.back(); };
+    std::vector<Skin> o; const double haul=fetch(t,B); const auto add=[&](Kind k, double thick, Sheds s, double up, double air, double lasts, double own=0) -> Skin& { const auto& q=of(k); Skin m; m.kind=k; m.thick=thick; m.sheds=s; m.up=up; m.air=air; m.lasts=lasts; m.dense=q.dense; m.leads=q.leads; m.pull=q.pull*1e6; m.press=q.press*1e6; m.stiff=q.stiff*1e9; const double kg=q.dense*thick; const bool earth=k==Kind::Cob || k==Kind::Turf; m.hours=own>0 ? own : kg*q.hours*t.byHand(.6); if (k==Kind::Turf) { const double open=std::max(.15,1-p.trees); m.hours=m.hours/open+kg*haul*(1/open-1); } m.hours+=kg*((earth ? 0 : fetch(t,B,k))+missed(k,p,t))+.15*t.byHand(.7); /* sods are cut from meadows, and under trees there are few */ if (earth) { m.pull*=.05; m.holds=k==Kind::Turf ? 45 : 35; } o.push_back(m); return o.back(); };
     const Rod* tree=nullptr; for (const auto& r:rods) if (r.kind==Kind::Timber) tree=&r;
     if (h.plants) { for (double q:{.12,.2,.32}) add(Kind::Thatch,q,Sheds::Runs,1.2,.04,12).pull*=.6; add(Kind::Woven,.02,Sheds::Laps,1.5,.3,10); auto& m=add(Kind::Woven,.06,Sheds::Soaks,9,.01,20,.02*500*.3*t.byHand(.6)+.04*1600*.006*t.byHand(.6)); m.dense=1230; m.leads=.4; add(Kind::Turf,.25,Sheds::Soaks,9,0,25); }      // mats; mats smeared with clay on both sides
     // Trunks are split along the grain, a twelfth of the work of cutting through them, and what is split is smoothed; with a saw boards come thin and even.
