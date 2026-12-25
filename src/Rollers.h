@@ -2,7 +2,7 @@
 // Those that roll (CreatureRoll.h): one that closes to a wheel, one the wind blows about, one that rides on two nuts. No animal of the Earth has a wheel
 // on an axle, and none here: a thing that turns for ever cannot be fed by vessels. Rolling pays only where the ground is even and open, so each of them
 // says how uneven its land may be (Species::rise) and how many trees may stand there.
-#include "../Bestiary.h"
+#include "Bestiary.h"
 
 namespace aiverse::genesis::builds {
 /// What every plain body has and none of these: horns, sails, ears.

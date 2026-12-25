@@ -8,6 +8,7 @@
 // What does so at rest already (the inside of a mouth) is its look, not a hole; locks of hair and feathers, single leaves with two sides, are left out. That needs nothing known of how a model is made.
 #include "BodyFile.h"
 #include "Moves.h"
+#include "Guard.h"
 #include <atomic>
 #include <cstdio>
 #include <map>
@@ -83,7 +84,9 @@ Found run(const std::string& name, const std::string& path, double speed, const 
     // At a run and lying down, as Moves.h makes them from the walk.
     { std::vector<mat4> at; worldMatrices(m,rest,at); std::vector<quat> own; for (const auto& q:at) own.push_back(rotationOf(q)); const auto v=Moves::make(m,rest,own,rig,walk,speed,[&](const auto& take) { for (const auto& p:r.points) for (int c=0;c<4;++c) if (p.weight[c]>0) take(p.at,p.joint[c],double(p.weight[c])); });
         if (v.clip>=0) { const auto& fast=m.clips[std::size_t(v.clip)]; for (int i=0;i<12;++i) { Pose p=rest; sampleClip(fast,fast.duration*float(i)/12,p); worldMatrices(m,p,w); hide.pose(bones(),"run "+std::to_string(i*100/12)+" %"); } }
-        if (v.lies()) { worldMatrices(m,v.down,w); hide.pose(bones(),"lying"); } }
+        if (v.lies()) { worldMatrices(m,v.down,w); hide.pose(bones(),"lying"); }
+        // An armed one in danger: drawn into its shell, or curled up with its quills on end.
+        if (const auto g=Guard::find(m,rest);g.any()) for (float much:{.5f,1.f}) { Pose p=v.lies() ? v.down : rest; g.pose(p,[&](int n, quat q) { const quat o=own[std::size_t(n)]; auto& t=p[std::size_t(n)].r; t=qnormalize(t*quat{-o.x,-o.y,-o.z,o.w}*q*o); },much,0); worldMatrices(m,p,w); hide.pose(bones(),much<1 ? "on guard by half" : "on guard"); } }
     // Up a slope, then round in a curve, then down it, and to a stand.
     Vec dir{0,0,1}; double yaw=.4, phase=0; Tread::State st; Tread::Body b; const double time=clip.duration*6, dt=std::max(1/60.,time/600); int frame=0; for (double t=0;t<time;t+=dt,++frame) { const double going=t>time*.8 ? 0 : 1; if (t>time*.3 && going>0) yaw+=turn*dt; const Vec east=planet::normalize(planet::cross({0,1,0},dir)), north=planet::cross(dir,east), way=north*std::cos(yaw)+east*std::sin(yaw); dir=planet::normalize(dir+way*(speed*going*dt/R)); phase+=speed*going*dt/stride;
         Pose p=rest; sampleClip(clip,float((phase-std::floor(phase))*clip.duration),p); worldMatrices(m,p,w); const Vec E=planet::normalize(planet::cross({0,1,0},dir)), N=planet::cross(dir,E), W=N*std::cos(yaw)+E*std::sin(yaw); b.up=dir; b.way=W; b.flank=planet::cross(dir,W); b.radius=R; b.size=1; if (!frame) b.height=hills.at(dir); Tread::tread(m,rig,st,b,going,phase,10+t,hills,p,w); if (frame%30==17) hide.pose(bones(),"on hills "+std::to_string(int(t/time*100))+" %"); }

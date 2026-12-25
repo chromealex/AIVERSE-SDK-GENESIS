@@ -243,6 +243,7 @@ inline std::vector<Species> make(const Input& in, int most) {
         row.offers(at,d,[&](const Offer& o) { Dice e(d.next()); for (int again=0;again<6;++again) { salt=std::uint64_t(again)*100003+std::uint64_t(row.build)*7919; add(o.way,forebears[r],land,o.kg*(1+.1*again),grazer(land)); Species& s=all.back(); s.build=row.build; settle(s,int(r),at.dry,at.zone,e); o.shape(s,e); cover_(s,at.npp,e); if (strange(s)) return; all.pop_back(); } }); }
     // Those known all over live in some of the parts only, a half of them each: so a place has as many kinds as before, and others than the next. A people and the flocks of one place stay as they are.
     for (std::size_t i=0;i<known;++i) { auto& s=all[i]; if (s.way>=Way::folk || s.roost[3]>0) continue; Dice d(s.genome.seed^0x9a47ull); for (std::size_t r=0;r<parts.size();++r) if (d.luck(.5)) { const Box& q=parts[r]; const double over=(q.north-q.south)*.1, side=(q.east-q.west)*.1; s.lands.push_back({std::max(-90.,q.south-over),std::min(90.,q.north+over),q.west-side,q.east+side}); } }
+    for (auto& s:all) if (auto& c=s.genome; s.realm>=0 && c.cover==Cover::chitin && c.plan==Plan::walker) c.neck=std::max(c.neck,c.skull*.75);      // a head set right against the chest folds the shell under it
     return all;
 }
 

@@ -24,6 +24,9 @@ inline std::string waters(const std::string& id, const B::Input& in) {
             case F::swimmer: move=5; rate=std::clamp(3/std::sqrt(L),.5,2.4); stroke=1; break;
             case F::flower: move=6; rate=1; stroke=.09; break;
             case F::tubes: move=6; rate=1; stroke=.015; break;
+            case F::turtle: move=5; rate=std::clamp(2.6/std::sqrt(L),.5,2.6); stroke=1; break;
+            case F::urchin: move=6; rate=.7; stroke=.02; break;
+            case F::puffer: rate=2.6/std::sqrt(L); stroke=.35; break;
         }
         std::snprintf(t,sizeof t,"kind sea:%s:%d%s %d %.3g %.3g %d %.3g %d %.5g %.5g %.5g %.5g %.4g %d|",id.c_str(),n++,s.form==F::jelly ? "~" : "",move,rate,stroke,int(k.go),k.speed,k.count,k.deep[0],k.deep[1],k.off[0],k.off[1],L,int(s.form==F::fish && k.count>20 && k.deep[0]>150));
         text+=t+(k.realm<0 ? k.name : named({k.name.c_str()},k.deep[0]>=180 || (k.go==S::Go::walk && s.seed%2) ? 9 : 8,s.seed>>7,taken))+"|"+k.line+"|"+(k.film ? "1" : "0")+"|";

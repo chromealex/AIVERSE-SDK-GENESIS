@@ -27,7 +27,7 @@ public:
         bool made=false;                                        // given by the numbers of an invented planet or by a film, see Fauna::shore
         double low=0, top=0;                                    // metres over the ground between which it flies; 0: it walks
         double speed=1, length=1, tall=1, stride=1;             // of the grown animal; metres a second, metres
-        double run=0, runStride=0; bool lies=false;             // of its model: metres a second, 0: it only walks; metres; whether it can lie down
+        double run=0, runStride=0; bool lies=false, guards=false;             // of its model: metres a second, 0: it only walks; metres; whether it can lie down
         float tone=1;
         double sight=2600;                                      // metres, by the picture's pixels
         bool flaps=false;                                       // a flyer that never glides: pairs and small flocks in straight lines with wide turns, not circles
@@ -45,7 +45,7 @@ public:
             float tint[3]{1,1,1};
             int least=0, most=1000;                             // in one herd; `least` come before all others
             bool young=false, own=false;                        // a calf; a model of its own
-            int beast=-1; double speed=1, stride=1, run=0, runStride=0; bool lies=false; Room room;       // of that model
+            int beast=-1; double speed=1, stride=1, run=0, runStride=0; bool lies=false, guards=false; Room room;       // of that model
         };
         bool roosts=false; double roost[2]{}, above[2]{};       // one flock more, always about this place (latitude, longitude), metres over its ground: between cliffs, at rocks in the air
         std::vector<Form> forms;                                // none: all look alike
@@ -404,7 +404,7 @@ private:
     void live(Flock& h, double dt, const Height& height) { neighbours(h);
         const auto ways=[&](const One& m) { const Kind& k=kinds_[std::size_t(m.kind)]; const Kind::Form* f=m.form>=0 && k.forms[std::size_t(m.form)].own ? &k.forms[std::size_t(m.form)] : nullptr;
             auto wheel=k.wheel; if (roomOf(m).wheel>0) wheel.radius=roomOf(m).wheel; if (wheel.as==Rolling::As::Ball && wind>=0) wheel.wind=wind;
-            return f ? Habits::Ways{f->speed,f->run,f->stride,f->runStride>0 ? f->runStride : f->stride,k.length,k.hunts,f->lies,k.folk,&f->room,wheel} : Habits::Ways{k.speed,k.run,k.stride,k.runStride>0 ? k.runStride : k.stride,k.length,k.hunts,k.lies,k.folk,&k.room,wheel}; };
+            return f ? Habits::Ways{f->speed,f->run,f->stride,f->runStride>0 ? f->runStride : f->stride,k.length,k.hunts,f->lies,k.folk,&f->room,f->guards,wheel} : Habits::Ways{k.speed,k.run,k.stride,k.runStride>0 ? k.runStride : k.stride,k.length,k.hunts,k.lies,k.folk,&k.room,k.guards,wheel}; };
         const auto dry=[&](double x0, double y0, double x, double y) { double a, b, c; if (!height(at(h,x0,y0),a) || !height(at(h,(x0+x)/2,(y0+y)/2),b) || !height(at(h,x,y),c)) return false; const double l=std::max(1.,std::hypot(x-x0,y-y0)); return std::min(b,c)>shore+.3 && std::fabs(b-a)<.3*l && std::fabs(c-b)<.3*l; };
         const auto slope=[&](double x, double y) { constexpr double e=.6; double a, b, c, d; if (!height(at(h,x-e,y),a) || !height(at(h,x+e,y),b) || !height(at(h,x,y-e),c) || !height(at(h,x,y+e),d)) return Rolling::Slope{}; return Rolling::Slope{(b-a)/(2*e),(d-c)/(2*e)}; };
         Habits::live(h,dt,ways,dry,light ? light(h.dir) : .5,slope);
