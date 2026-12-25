@@ -434,6 +434,12 @@ R"glsl(    float w8=flow*(1.-wet)*(1.-rough_)*(1.-skin); float w9=flow*(1.-wet)*
   vec2 rag=vec2(n1,n2); { vec2 e=q+.010*vec2(mcNoise(bb,q,.0625,21u),mcNoise(bb,q,.0625,22u)); float size=.03125,much=.34; for(int o=0;o<2+mcBlock.w;o++){ float on=smoothstep(1.5,4.,size/px); if(on<=0.) break; rag+=much*on*vec2(mcNoise(bb,e,size,23u+uint(o)),mcNoise(bb,e,size,27u+uint(o))); size*=.25; much*=.8; } }
   int i=-1,j=-1; float wi=0.,wj=0.; for(int k=0;k<12;k++) if(mcHas(k)&&w[k]>0.){ float a=float(k)*2.4,v=w[k]*exp2(1.5*dot(vec2(cos(a),sin(a)),rag)); if(v>wi){ j=i; wj=wi; i=k; wi=v; } else if(v>wj){ j=k; wj=v; } }
 #endif
+  // Snow whose sheet is still on its way keeps its place all the same: the ground under it would come through the white, but only on tiles that draw these sheets already.
+#if MC_LEAN
+  if(!mcHas(3)&&lie.z*max(.75+.5*n2-rag*.8,.05)>wi) return;
+#else
+  if(!mcHas(3)&&w[3]*exp2(1.5*dot(vec2(cos(7.2),sin(7.2)),rag))>wi) return;
+#endif
   if(i<0||wi<.02) return;
 #if MC_LEAN==0
   vec2 pure=vec2(w[i],j<0?0.:w[j]);
