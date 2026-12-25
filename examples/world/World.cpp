@@ -2394,7 +2394,7 @@ public:
         ground.begin(seconds);
         // Where each new program holds the page for seconds, none is built while the eye moves if anything can stand in; and the ground one flies down to
         // is made ready while the whole planet is still looked at.
-        if (!blunt_) { blunt_=pageBlunt() ? 1 : -1; ground.blunt=blunt_>0; } ground.above=altitude;
+        if (!blunt_) { blunt_=pageBlunt() ? 1 : -1; ground.blunt=blunt_>0; } ground.above=altitude; ground.staged=cosmos.on() && blunt_<0 && !lean;
         // A finger that zooms goes past the course: what counts is that the eye is elsewhere than in the last picture.
         const bool strode=std::fabs(altitude-stood_)>std::max(std::fabs(altitude),1.0)*2e-3; stood_=altitude; if (course.moving() || dive.on() || strode) moved_=seconds;
         const bool rested=blunt_<0 || seconds-moved_>1 || seconds<moved_, early=blunt_>0 && rested && altitude>=2e5 && near>=0 && ground.has(near) && share>=1 && ground.close(extra[std::size_t(near)].airy); pageCalm(rested); const bool stands=frames>60 && share>=1 && seconds-moved_>1.5; if (sea) sea->rests(stands);

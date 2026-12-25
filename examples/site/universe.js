@@ -148,7 +148,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) cross
 // ready behind the film (view.aside) from AHEAD seconds before. A scene that is not ready in time, or a phone, keeps the film over the Earth from outside: nothing waits.
 // A phone does not go down: Safari on an iPhone gave the page up there (Dec 25 2026), and then the whole film is lost. ?dive=1 goes down all the same, to look for the cause.
 const GLADE = { body: 'earth', lat: 53.703037, lon: -66.66825 }, AHEAD = 100, ROUND = 60, DIVES = () => !view.lean || /[?&]dive=1\b/.test(location.search); let visit = null; const hand = { on: false, turn: 0, tilt: 0, near: 1 };      // what the hand has added while the film stands
-async function prepare() {
+async function prepare(brief) {
   const mine = visit = { ready: false, spot: null, was: null }, x = window.GENESIS_EXPLORE, e = window.GenesisEpochs, gone = () => visit !== mine; if (!e || !window.GenesisEra || x.at !== 'earth') return;
   const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1); e.set(window.GenesisEra.NOW - .067);
   while (view.aged !== 'earth' || !view.living) { await wait(100); if (gone()) return; }
@@ -162,7 +162,7 @@ async function prepare() {
   // After that nothing is drawn behind the film any more: it has the card for itself till the dive.
   const built = async (n, most) => { const from = performance.now(); for (let k = 0; k < n && performance.now() - from < most;) { await wait(150); if (gone()) return; k = view.state().share >= .97 && !view.building ? k + 1 : 0; } };
   view.aside(3); for (const t of [10, STAY - 2, 10]) { stand(t); await built(8, 15000); if (gone()) return; }
-  view.aside(1); for (const t of [9.8, 9.4, 9, 8.5, 7.9, 7.3, 6.6, 5.9, 5.2, 4.4, 3.6, 0]) { stand(t); await still(3, 6000); if (gone()) return; }
+  if (!brief) view.aside(1); if (!brief) for (const t of [9.8, 9.4, 9, 8.5, 7.9, 7.3, 6.6, 5.9, 5.2, 4.4, 3.6, 0]) { stand(t); await still(3, 6000); if (gone()) return; }
   if (gone()) return; mine.ready = true; if (!mine.seen) view.aside(0);
   // And it walks on: once the film has come down the camera goes softly after the same animal.
   while (!gone()) { await wait(400); if (gone()) return; if (!mine.seen) continue; const { lat, lon } = mine.goal || mine.spot, q = await view.find('triceratops', { body: mine.spot.body, lat, lon, quiet: true }).catch(() => null); if (gone()) return; if (!q) continue;
@@ -202,9 +202,9 @@ function pose(v, g) {
 function part(quiet) { if (!visit) return; const v = visit; visit = null; if (!v.was) return; view.sunOver(null); view.fair(null); const e = window.GenesisEpochs; if (!v.kind && e && e.t != null) e.set(null); view.go({ ...v.was, fly: false });
   if (quiet) return void view.aside(0); view.aside(1); setTimeout(() => { if (!visit) view.aside(0); }, 4000); }      // some pictures more, so that the ground of that age is given back
 /// Under the words before the film the picture stands dark, and nobody sees it stop: a computer goes through the preparations of both descents there once. What is drawn for the first time holds a Mac for .2 to .4 s
-/// a piece, and at the second time, behind the running film, it is no longer the first. Whatever is not done when the words are over is left. Gives what ends it.
+/// a piece, and at the second time, behind the running film, it is no longer the first. The way down is not gone through here: it asks for tiles, not for programs. Whatever is not done when the words are over is left. Gives what ends it.
 function rehearse() {
-  if (view.lean || calm || visit) return () => {}; const me = opening; let on = true; (async () => { for (const f of [prepare, gather]) { begin(f); const v = visit; while (on && visit === v && v && !v.ready && !v.never) await wait(100); if (!on || me !== opening || visit !== v) return; part(true); } })();
+  if (view.lean || calm || visit) return () => {}; const me = opening; let on = true; (async () => { for (const f of [() => prepare(true), gather]) { begin(f); const v = visit; while (on && visit === v && v && !v.ready && !v.never) await wait(100); if (!on || me !== opening || visit !== v) return; part(true); } })();
   return () => { on = false; if (me === opening) part(true); };
 }
 /// A visit that ends without a place (no such list, no net) is never waited for.

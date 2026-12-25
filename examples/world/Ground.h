@@ -668,10 +668,14 @@ public:
         const int i=over>kHigh[1] ? 1 : 0; return over>kHigh[i] && highPipe[i].valid() ? highPipe[i] : p; }
     /// Two sorts of ground cover all bodies, with air and without; each has one for the orbit and one for the way down.
     static std::array<int,2> sort(bool airy) { return airy ? std::array<int,2>{kWet,few(kNear)} : std::array<int,2>{kVoid,few(kNear|kVoid)}; }
+    /// The film of the Universe comes down to one place, and a program that no tile has asked for before draws there for the first time while the film runs: 1.5 s on a Mac that has never seen it.
+    /// Which ones are asked for hangs on where the herd stands. So the film has three of the near ground and no others, all of them asked for and drawn behind it (stage()).
+    static constexpr int kStaged[3]={kNear|kWet|kFrost,kNear|kWet,kNear|kWet|kGrains}; bool staged=false;
+    static int stage(int kind) { return !(kind&kNear) || (kind&kVoid) ? kind : kind&kFrost ? (kind|kWet)&~kGrains : kind|kWet; }
     static int few(int kind) { return kind&kVoid ? kind : kind|kWet|(kind&kNear ? kFrost : 0); }
     /// The ready one that knows all this tile needs, else one that draws no single grains, else the plain ground.
     gfx::PipelineHandle fit(int kind) const {
-        if (blunt) kind=few(kind);
+        if (blunt) kind=few(kind); else if (staged) kind=stage(kind);
         if (kin[std::size_t(kind)].state==0) asks|=1u<<kind;
         // The first drawing with a shader holds the picture for a second and more on a Mac that has never seen it, though the driver has called it ready.
         // So while the eye moves one that has drawn before and knows as much stands in, and the new one is taken when the eye rests.
@@ -1796,7 +1800,7 @@ public:
             // The ball of a wide tile holds the eye that is a hundred metres over it: no nearer than its highest place is below.
             const double away=std::max(planet::length(t.ball.centre-at)-t.ball.reach,planet::length(at)-v.frame.radius-t.node->high); close=away<within;
             // Before they are needed, for the driver takes its time.
-            if (over<2e5 && &t==&v.tiles.front()) { int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (blunt) k=few(k); if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (!blunt && grains>0 && away<grains*(lean_ ? 1.1 : 8)+(lean_ ? 0 : 20) && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
+            if (over<2e5 && &t==&v.tiles.front()) { int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (blunt) k=few(k); else if (staged) k=stage(k); if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (!blunt && !staged && grains>0 && away<grains*(lean_ ? 1.1 : 8)+(lean_ ? 0 : 20) && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
             const auto pipe=high(fit(t.kind|(close ? kNear|(t.node->snow ? kFrost : 0)|((blunt ? above<1.2 : away<grains) ? kGrains : 0) : 0)));
             const int was=chart; if (fold && close) { double x, y; chart=planet::faceOf(planet::cross(t.node->across,t.node->along),x,y); }
             if (packs) {      // near before far, roughly: what stands in front hides the rest before it is painted
@@ -1808,6 +1812,7 @@ public:
             mesh(dev,t,t.few);
         }
         if (packs) lay(dev,1,nullptr,[](const Shown&, float*) {},[&](int k) { chart=sorts[std::size_t(k)].chart; dev.setPipeline(sorts[std::size_t(k)].pipe); bound(sorts[std::size_t(k)].close); });
+        if (staged && calm && over<2e5 && !(v.tiles.front().kind&kVoid)) for (const int k:kStaged) { const int s=kin[std::size_t(k)].state; if (!s) asks|=1u<<k; else if (s==2 && !(tried>>k&1) && rehearsal<0) rehearsal=k; }
         // One corner of nothing, so that a shader has drawn once before anybody comes down, or goes to a body of the other sort. One in a picture.
         if (rehearsal>=0 && !blunt && !v.tiles.empty()) {
             const auto& t=v.tiles.front(); const int k=rehearsal; rehearsal=-1; const decltype(t.u) nothing{};
