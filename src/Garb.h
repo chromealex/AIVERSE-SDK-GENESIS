@@ -20,7 +20,7 @@ inline void dress(const Maker& m, Body& b) {
         double legs=0; std::vector<std::pair<int,float>> own; for (int k=0;k<4;++k) if (p.weight[k]>0) { if (of(L,p.joint[k]) || of(R2,p.joint[k])) legs+=double(p.weight[k]); else own.push_back({p.joint[k],p.weight[k]}); }
         if (legs<=0) return;
         // In the middle half of it hangs from the hips and falls between the thighs.
-        const double one=smooth(-apart,apart,p.p.x), slack=.55*(1-smooth(0,apart,std::fabs(p.p.x)))*legs; legs-=slack; while (own.size()>2) own.pop_back(); if (auto at=std::find_if(own.begin(),own.end(),[&](const auto& o) { return o.first==pelvis; });at!=own.end()) at->second+=float(slack); else { if (own.size()==2) own.pop_back(); own.push_back({pelvis,float(slack)}); }  double sum=legs; for (const auto& o:own) sum+=double(o.second);
+        const double one=smooth(-apart,apart,p.p.x), slack=(f.kin==Furred ? .55 : .3)*(1-smooth(0,apart,std::fabs(p.p.x)))*legs; legs-=slack; while (own.size()>2) own.pop_back(); if (auto at=std::find_if(own.begin(),own.end(),[&](const auto& o) { return o.first==pelvis; });at!=own.end()) at->second+=float(slack); else { if (own.size()==2) own.pop_back(); own.push_back({pelvis,float(slack)}); }  double sum=legs; for (const auto& o:own) sum+=double(o.second);
         for (int k=0;k<4;++k) { p.joint[k]=0; p.weight[k]=0; } int n=0; for (const auto& [j,w]:own) { p.joint[n]=std::uint8_t(j); p.weight[n++]=float(double(w)/sum); }
         for (const auto& [j,w]:{std::pair{L.a,legs*one},{R2.a,legs*(1-one)}}) if (w>0) { p.joint[n]=std::uint8_t(j); p.weight[n++]=float(w/sum); }
     };
