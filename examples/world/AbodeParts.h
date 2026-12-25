@@ -2,7 +2,7 @@
 // A house out of its parts (src/Building.h), whoever thought of them: walls of any outline and profile with openings cut in them, posts, floors, roofs with their eaves, ways
 // and ramps. How a part is joined gives its grain and the shape of its edges. Rooting, light and the openings are those of AbodeHomes.h.
 #include "AbodeHomes.h"
-#include "src/Building.h"
+#include "../../src/Building.h"
 
 namespace genesis::world::abode {
 
