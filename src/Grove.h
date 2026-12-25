@@ -92,6 +92,13 @@ namespace detail {
 /// kg of a beam of poles for that bending, for a metre; three times as high as wide.
 inline double beam(double moment) { const auto& m=shelter::matter(int(shelter::Fabric::Pole)); const double d=std::max(.05,power(18*moment*3/m.pull,1./3)); return m.dense*d*d/3; }
 }
+/// Hours a year for those who live that high: the way up, falls, mending, less what they are spared.
+inline void dwells(const Where& w, const Load& l, double h, Perch& o) {
+    const auto& t=w.time; const auto& p=w.place; const auto& b=w.body; const auto& s=w.stand;
+    // What is got for it. Danger on the ground about the house, for those who sit, play and work there; damp and the small things that live in it.
+    const double danger=p.beasts*(b.fire ? .6 : 1)*.004*b.lifeYears*.5*kHours*.35*.3*t.hand*(t.people>400 ? .35 : 1), damp=26*nation::Ground::ramp(300,1800,p.rainMm)*std::min(t.hand,4.);       // GIVEN(prowl): three tenths of the danger waits about the house; twenty-six hours of fever a year from wet ground
+    o.climb=climbs(w,h)*l.heads; o.falls=fallen(w,h)*l.heads; o.spared=(danger*(1-reached(w.beasts,p,s,h))+damp*soft(h/2.5))*l.heads; o.year=o.climb+o.falls+o.mends-o.spared;
+}
 /// h: metres from the ground to the floor; living: on trunks that stand there, else on posts of their own.
 // GIVEN(props): four ways to bear a floor: about one trunk with braces, on beams between two, between as many as stand under it, on posts of their own; by the frames that grow out of loads.
 inline Perch perch(const Where& w, const Load& l, double h, bool living) {
@@ -110,9 +117,18 @@ inline Perch perch(const Where& w, const Load& l, double h, bool living) {
     } else {
         const auto& m=shelter::matter(int(Fabric::Pole)); const int side=std::max(2,int(std::ceil(a/2.5))+1), n=side*side; const double P=q*A/n, sideways=.5*p.airDense*p.stormMps*p.stormMps*1.2*face*h/n, bends=power(32*sideways*.35*3/(kPi*m.pull),1./3), d=std::max({.08,power(64*P*3*h*h/(kPi*kPi*kPi*1e10),.25),bends}), span=a/(side-1);
         take(n*m.dense*kPi/4*d*d*(h*1.5+1)+detail::beam(q*span*span*span/8)/span*A,n*3,std::max(3.,m.wet),0,n,0); }
-    // What is got for it. Danger on the ground about the house, for those who sit, play and work there; damp and the small things that live in it.
-    const double danger=p.beasts*(b.fire ? .6 : 1)*.004*b.lifeYears*.5*kHours*.35*.3*t.hand*(t.people>400 ? .35 : 1), damp=26*nation::Ground::ramp(300,1800,p.rainMm)*std::min(t.hand,4.);       // GIVEN(prowl): three tenths of the danger waits about the house; twenty-six hours of fever a year from wet ground
-    o.climb=climbs(w,h)*l.heads; o.falls=fallen(w,h)*l.heads; o.spared=(danger*(1-reached(w.beasts,p,s,h))+damp*soft(h/2.5))*l.heads; o.year=o.climb+o.falls+o.mends-o.spared; return o;
+    dwells(w,l,h,o); return o;
+}
+
+/// The same floor round a stem that was built (Spire.h), r metres thick there from its middle: it does not grow, nor sway to speak of. once: without the stem.
+inline Perch hang(const Where& w, const Load& l, double h, double r) {
+    Perch o; o.h=h; const auto& t=w.time; const auto& b=w.body; const double price=t.price[std::size_t(shelter::Fabric::Pole)], g=w.place.gravity; if (w.mover.still) { o.no=No::Still; return o; } if (!(price<kNone)) { o.no=No::Poles; return o; }
+    const double land=w.mover.flies() ? std::min(6.,b.heightM*b.heightM*2) : .6*b.heightM, A=l.m2+land, q=(150+l.kg/std::max(l.m2,1.))*g, out=std::sqrt(A/kPi+r*r)-r, each=std::max(.8,2*kPi*(r+out*.5)/8);
+    const double joists=detail::beam(q*.5*each*each/8)/.5+12, kg=joists*A+8*detail::beam(q*A/8*out*.5)*out*1.7, rail=w.mover.flies() ? 0 : 2*kPi*(r+out)*1.5*price, way=w.mover.flies() ? 0 : 3*2.5*std::max(1.,b.kg*g/640)*price*4;       // the way up goes round the stem, from floor to floor
+    o.once=kg*price*1.4+16*t.byHand(.4)+kg*g*h/(75*.3*3600)*t.hand+rail+way; o.mends=o.once*.5/20+.5*t.byHand(.4); o.kg=kg; dwells(w,l,h,o);
+    if (t.lifts && h>3) {      // a car in the stem, if machines bear them: half a minute of waiting, a metre and a half in a second, and what it burns
+        const double both=8*365*2*(30+h/1.5)/3600*t.hand+(8*365*b.kg*1.5+365*.31*b.kg+1200)*g*h/.5/1e6*std::min(t.fuelHours,1.), ride=both*l.heads; if (ride<o.climb) { o.year-=o.climb-ride; o.climb=ride; o.once+=h*3; } }
+    return o;
 }
 
 // ---- The wood about them -----------------------------------------------------------------------------------------------------------------------------------
