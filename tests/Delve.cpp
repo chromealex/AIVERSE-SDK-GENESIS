@@ -1,6 +1,7 @@
 // The ground that a people has opened (examples/planet/Delve.h), over a smooth toy world: a mesh and a camera see the same ground, a pit meets the meadow without a step, a ramp can be walked,
 // an old pit is shallower, and the land under it is told as it was.
 #include "../examples/planet/Delve.h"
+#include "../examples/world/Openings.h"
 #include <cstdio>
 #include <cstdlib>
 using namespace genesis::planet;
@@ -23,5 +24,11 @@ int main() {
         Work old=w; old.old=1; REQUIRE(Delve::volume(old)<.8*Delve::volume(w)); Work heap=w; heap.kind=Work::Heap; heap.deep=4; heap.side=.5; REQUIRE(Delve::shape(heap,0,0,0)>3 && Delve::shape(heap,60,0,0)==0); }
     // A coarse mesh sees a hollow of about the same size, not single benches.
     double fine=0, coarse=0; for (double u=-30;u<30;u+=.5) for (double v=-30;v<30;v+=.5) { fine+=Delve::shape(pit,u,v,.05); coarse+=Delve::shape(pit,u,v,6); } std::printf("volume of a pit: %.0f m3, seen by a mesh of 6 m: %.0f m3\n",-fine/4,-coarse/4); REQUIRE(coarse/fine>.7 && coarse/fine<1.3);
+    // What a people dug under something it built of matter: a room of 3 by 2 m, 1.2 deep, with a way in; a hollow under whole ground stays out of sight.
+    { namespace mass=genesis::world::mass; mass::Mass m; m.make(.2,-3,-2,-2,30,20,20); const auto fill=[&](double x0, double x1, double y0, double y1, double z0, double z1, mass::Cell c) { for (int k=0;k<m.nz;++k) for (int j=0;j<m.ny;++j) for (int i=0;i<m.nx;++i) if (m.x(i)>x0 && m.x(i)<x1 && m.y(j)>y0 && m.y(j)<y1 && m.z(k)>z0 && m.z(k)<z1) m.cells[m.at(i,j,k)]=c; };
+      fill(-1.5,1.5,-1,1,-1.2,0,{0,1,0}); fill(-1.7,1.7,-1.2,1.2,0,.2,{3,255,1}); fill(-2.8,-2,-1,1,-1.4,-.8,{0,1,0}); struct Town { Vec up; std::vector<mass::Mass> masses; struct W { double x,y,turn,from,to; int mass; }; std::vector<W> works; } town{pit.at,{m},{{12,5,.6,0,100,0},{-20,0,0,50,100,0}}};
+      const auto w=genesis::world::openings(Delve::untouched(*s),town,10); REQUIRE(w.size()==1 && w[0].deep>1.2 && w[0].deep<1.45); const auto& q=w[0]; REQUIRE(Delve::shape(q,0,0,0)<-1.2 && Delve::shape(q,1.4,.9,0)<-1.2 && Delve::shape(q,2.2,0,0)>-.05 && Delve::shape(q,-2.4,0,0)==0);
+      Delve::of(s.get())->dig(w); const auto at=[&](double e, double n) { const Vec x=normalize(cross(Vec{0,1,0},pit.at)), y=cross(pit.at,x); return s->height(normalize(pit.at*3e6+x*e+y*n),.1); }; const double level=q.level; REQUIRE(std::fabs(at(12,5)-level+q.deep)<.02); REQUIRE(std::fabs(at(12+2.6*std::cos(.6),5+2.6*std::sin(.6))-level)<.01);      // level at the wall, whole ten metres away
+      double was=at(12,5+9); for (double r=9;r>3.2;r-=.1) { const double y=at(12,5+r); REQUIRE(std::fabs(y-was)<.12); was=y; } REQUIRE(s->swept(q.at,.1)); }
     Delve::of(s.get())->dig({}); REQUIRE(s->height(pit.at,.1)==before); std::puts("delve: ok"); return 0;
 }
