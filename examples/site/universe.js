@@ -210,7 +210,7 @@ function lead(land, on = 0) { return view.march({ file: STEP.file, ...footfall(o
 /// t: seconds since the picture of the step has come. It creeps nearer, and at the end goes up out of there.
 function tread(v, t, on = 0) {
   const k = clamp(t / STEP.long, 0, 1), up = clamp((t - STEP.long + 1.8) / 1.8, 0, 1) ** 2;
-  return { body: GLADE.body, ...footfall(on), distance: (2.7 - .5 * k) * Math.exp(up * Math.log(12)) * hand.near, tilt: clamp(83.5 - 14 * up + hand.tilt, 0, 87), heading: 334 - 9 * k + hand.turn };
+  return { body: GLADE.body, ...footfall(on), distance: (2 - .45 * k) * Math.exp(up * Math.log(12)) * hand.near, tilt: clamp(82 - 14 * up + hand.tilt, 0, 87), heading: 334 - 9 * k + hand.turn };
 }
 function herd(v, t) {
   const g = t / HERD, end = v.steps ? 1e9 : STAY, even = (a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); }, down = even(-1.2, 9), up = clamp((t - end + 1.8) / 1.8, 0, 1) ** 2, far = Math.exp(Math.log(HIGH) * (1 - down) + Math.log(30 - 8 * g) * down) * Math.exp(up * Math.log(5)) * Math.max(1, .95 * el.clientHeight / Math.max(el.clientWidth, 1)) ** down;      // on an upright phone it stays further off, so that the whole animal is in the picture
