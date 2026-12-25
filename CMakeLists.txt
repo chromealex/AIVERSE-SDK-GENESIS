@@ -436,6 +436,11 @@ foreach(mode IN ITEMS 0 1)
     target_include_directories(planet_fires PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_fires PRIVATE Threads::Threads)
     add_test(NAME planet_fires COMMAND planet_fires "${CMAKE_SOURCE_DIR}/examples/world/worlds.json" "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
+    # Steam and smoke over open lava: by the air, the water and the wind (examples/planet/Fumes.h, docs/volcanoes.md).
+    add_executable(planet_fumes tests/LavaFumes.cpp $<TARGET_OBJECTS:planet_open>)
+    target_include_directories(planet_fumes PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(planet_fumes PRIVATE Threads::Threads)
+    add_test(NAME planet_fumes COMMAND planet_fumes "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
     # A sea of molten rock: under a near star, or on a planet not yet set after its birth (examples/planet/Melt.h, docs/own-system.md).
     add_executable(planet_lava_sea tests/PlanetLavaSea.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_lava_sea PRIVATE "${CMAKE_SOURCE_DIR}/src")
