@@ -1023,8 +1023,8 @@ public:
     // ---- animals that live on a planet by its own rules
     int animals(int body, const std::string& table, const std::string& key) {
         if (!fauna) return 0;
-        auto k=faunaKinds(planet::Json(table),key); const int n=int(k.size()); std::uint32_t seed=0; for (char c:key) seed=seed*131+std::uint8_t(c);
-        if (n) fauna->kinds(body,seed,std::move(k)); if (n && planet::Json(table).yes("planets."+key+".past")) bygone_.insert(body); else bygone_.erase(body); if (n && seeking && sought.body==body) seek(body,sought.kind,sought.from);      // the list has come anew: the search begins again over it
+        const planet::Json j(table); auto k=faunaKinds(j,key); const int n=int(k.size()); std::uint32_t seed=0; for (char c:key) seed=seed*131+std::uint8_t(c);
+        if (n) fauna->kinds(body,seed,std::move(k)); if (n && j.yes("planets."+key+".past")) bygone_.insert(body); else bygone_.erase(body); if (n && seeking && sought.body==body) seek(body,sought.kind,sought.from);      // the list has come anew: the search begins again over it
         dirty=true; return n;
     }
     void verdant(int body, Vec up) { const double R=space.bodies[std::size_t(body)].radius; ground.renewRound(body,up,R,1500,120); if (grass) grass->again(body,up,R,1500); dirty=true; }

@@ -554,6 +554,12 @@ struct Maker {
             if (!glide && !bag) for (int k=0;k<kKeys;++k) c.root[std::size_t(k)]={0,-.05*g.span*std::sin(2*kPi*k/kKeys+.6),0}; body.clips.push_back(c); }
     }
 
+    /// Length and height without a skin, within a few parts of a hundred: a list of hundreds of kinds asks for nothing else.
+    void measure(double& length, double& tall) {
+        switch (g.plan) { case Plan::walker: walkers(); break; case Plan::radial: radials(); break; case Plan::serpent: serpents(); break; case Plan::flyer: flyers(); break; case Plan::floater: floaters(); break; case Plan::upright: uprights(); break; case Plan::whirl: whirls(); break; case Plan::seed: seeds(); break; case Plan::home: break; }
+        cones(); V lo{1e9,1e9,1e9}, hi{-1e9,-1e9,-1e9}; const auto take=[&](V p, double r) { lo={std::min(lo.x,p.x-r),std::min(lo.y,p.y-r),std::min(lo.z,p.z-r)}; hi={std::max(hi.x,p.x+r),std::max(hi.y,p.y+r),std::max(hi.z,p.z+r)}; };
+        ornaments(); for (const auto& k:flesh.cones) { take(k.a,k.ra); take(k.b,k.rb); } for (const auto& t:thin) for (const auto& row:t.rows) for (const auto& p:row) take(p,0);
+        length=hi.z-lo.z; tall=hi.y-std::max(std::min(lo.y,0.),-g.hip*.05); }
     double detail_=1.5; bool smoothOnly() const { return g.guise || g.plan==Plan::upright || g.plan==Plan::seed || g.plan==Plan::whirl; }
     Body make(bool whole) {
         switch (g.plan) { case Plan::walker: walkers(); break; case Plan::radial: radials(); break; case Plan::serpent: serpents(); break; case Plan::flyer: flyers(); break; case Plan::floater: floaters(); break; case Plan::upright: uprights(); break; case Plan::whirl: whirls(); break; case Plan::seed: seeds(); break; case Plan::home: break; }
@@ -582,6 +588,8 @@ struct Maker {
 #include "Folk.h"
 namespace aiverse::genesis::creature {
 
+/// Length and height of a body in metres, a hundred times faster than the body itself. Not for trees with homes.
+inline void measure(const Genome& g, double& length, double& tall) { detail::Maker(g).measure(length,tall); }
 /// whole: false gives the bones, the clips and the size over the coarsest copy alone, many times faster.
 /// detail: how much finer the nearest copy is than the smooth body needs, each way; 1 for a phone.
 inline Body make(const Genome& g, bool whole=true, double detail=1.5) {

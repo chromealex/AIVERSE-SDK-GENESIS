@@ -631,6 +631,7 @@ async function mount(canvas, o) {
       const m = e.data; w.spoke = true; if (m.fetch) return archive.ask(w, m.fetch, m.name, m.turn, m.from, m.size, m.wait); if (m.hurry) return archive.hurry(w, m.hurry, m.turn); if (m.unfetch) return archive.leave(w, m.unfetch); if (m.packed !== undefined) { packs.get(m.packed)(m); packs.delete(m.packed); return; } if (m.refined !== undefined) { if (m.why) { console.warn('world: whole maps: ' + m.why); M._world_bare(m.refined); } refining.delete(w); finer(); return; } if (hired.has(w) && m.failed !== undefined) { console.warn('world: a further ground worker: ' + m.why); hired.delete(w); w.terminate(); tired = performance.now() + 30000; return; } if (hired.has(w) && m.opened !== undefined) { w.need--; joins(w); return; }
       if (m.verdant !== undefined) { const f = turning.get(m.verdant); if (f) f(w); return; }
       if (m.shoal !== undefined) { const f = sought.get('shoal'); sought.delete('shoal'); if (f) f(m.place); return; }
+      if (m.census !== undefined) { const f = sought.get('census ' + m.census); sought.delete('census ' + m.census); if (f) f(m.text); return; }
       if (m.vistas !== undefined) { const f = sought.get(m.vistas); sought.delete(m.vistas); if (f) f(m.list); return; }
       if (m.opened !== undefined) { came_(`maps of ${names[m.opened]}, worker ${w.id}`); open[m.opened] = (open[m.opened] || 0) + 1; if (greens.has(m.opened)) w.postMessage({ verdure: m.opened, years: greens.get(m.opened) }); return; }
       if (m.failed !== undefined) { const b = m.failed; miss(`maps of ${names[b]}, worker ${w.id}`, m.why, () => { if (opens.has(b) && pool.includes(w)) w.postMessage(opens.get(b)); else came_(`maps of ${names[b]}, worker ${w.id}`); }, () => M._world_bare(b)); return; }
@@ -1184,7 +1185,8 @@ async function mount(canvas, o) {
     })().catch(e => { delete coming[q.star.id]; throw e; }));
   }
   const said = {}; let turns = Promise.resolve();
-  const herdsOf = ids => { const t = view.wild.table, enc = new TextEncoder(); heap(enc.encode(JSON.stringify(t) + '\0'), p => { for (const id of ids) if (t.planets[id]) heap(enc.encode(id + '\0'), k => M._world_animals(names.indexOf(id), p, k)); }); };
+  const herdsOf = ids => { let t = view.wild.table; const enc = new TextEncoder(); if (ids.length === 1 && t.planets[ids[0]]) { const p = t.planets[ids[0]]; t = { grounds: Object.fromEntries(p.kinds.map(k => [k.ground, t.grounds[k.ground]])), planets: { [ids[0]]: p } }; }      // of hundreds of kinds the others' are not read again
+    heap(enc.encode(JSON.stringify(t) + '\0'), p => { for (const id of ids) if (t.planets[id]) heap(enc.encode(id + '\0'), k => M._world_animals(names.indexOf(id), p, k)); }); };
   // Animals by the numbers of an invented planet (Made.h, docs/alien-systems.md): the list comes with the ground, each body when somebody is near. One
   // worker for all, which goes when it has had nothing to do for a while. Files of such kinds are called gen:PLANET:NUMBER.
   // Two of them for plants, where the machine has the cores: a wood is sixteen species of half a second to a second each.
@@ -1200,21 +1202,45 @@ async function mount(canvas, o) {
     const had = view.wild && view.wild.table.planets[id]; if (had && !had.invented) return;
     const [, p] = await planetOf(id).catch(() => [null, null]), numbers = p && (had || p.animals || p.numbers && p.numbers.cast) && (p.numbers || (await worlds())[id]); if (numbers && (numbers.stage === 'animals' || numbers.cast) && numbers.make) return numbers;
   };
+  /// Who of them all finds a place on the maps of the planet (Census.h): {land: numbers, sea: numbers, plants: how many kinds}; null: nobody could count. Waits for the maps.
+  const tally = async (id, table = '', waters = '') => {
+    const body = names.indexOf(id), key = 'census ' + body; if (body < 0) return null;
+    for (let k = 0; !(open[body] >= 1) || sought.has(key); k++) { if (k > 6000) return null; await new Promise(ok => setTimeout(ok, 100)); }
+    const w = pool.filter(w => !w.dead).reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (!w) return null;
+    const text = await new Promise(ok => { sought.set(key, ok); setTimeout(() => { if (sought.get(key) === ok) { sought.delete(key); ok(''); } }, 60000); w.postMessage({ census: body, table, waters }); }); return text ? JSON.parse(text) : null;
+  };
+  /// One count for both lists, land and water. A film shows whom it shows: there nobody is left out.
+  const counts = {}, counted = (id, numbers) => {
+    const sign = JSON.stringify(numbers), old = counts[id]; if (old && old.sign === sign) return old.done; const own = counts[id] = { sign };
+    return own.done = Promise.all([lands(id, numbers).raw, waters(id, numbers).raw.catch(() => '')]).then(([table, water]) => tally(id, table, water)).then(c => { if (!c && counts[id] === own) delete counts[id]; return c; });
+  };
+  /// The most telling kinds of a list, one of each way of life: a page has room for a few. Every kind of a film is one.
+  const telling = (kinds, film, most = 8) => { const had = new Set(), best = kinds.filter(k => k.rank === undefined || !had.has(k.rank) && had.add(k.rank)).sort((a, b) => a.rank - b.rank).slice(0, film ? 1e9 : most); for (const k of film ? kinds : best) k.main = true; return kinds; };
   /// Those in the water of such a planet (SeaMade.h): {numbers, text, kinds}, null for others. A planet whose numbers were changed gets others, under other names.
-  const pond = async id => {
-    const numbers = await numbersOf(id); if (!numbers) return null; const sign = JSON.stringify(numbers), old = pools[id]; if (old && old.sign === sign) return old.done;
+  const waters = (id, numbers) => {
+    const sign = JSON.stringify(numbers), old = pools[id]; if (old && old.sign === sign) return old;
     const own = pools[id] = { sign, numbers, turn: old ? old.turn + 1 : 1, kinds: [] }; own.name = id + (own.turn > 1 ? '~' + own.turn : ''); pools[own.name] = own;
-    return own.done = breed({ waters: numbers, id: own.name }).then(({ text }) => { own.text = text; own.kinds = text.split('\n').filter(Boolean).map(l => { const [, name, line, film] = l.split('|'); return { name, line, film: film === '1' }; }); return own; }).catch(e => { if (pools[id] === own) delete pools[id]; throw e; });
+    own.raw = breed({ waters: numbers, id: own.name }).then(({ text }) => text); own.raw.catch(() => { if (pools[id] === own) delete pools[id]; }); return own;
+  };
+  const pond = async id => {
+    const numbers = await numbersOf(id); if (!numbers) return null; const own = waters(id, numbers);
+    return own.done = own.done || Promise.all([own.raw, numbers.cast ? null : counted(id, numbers)]).then(([text, c]) => {
+      const here = c && new Set(c.sea), lines = text.split('\n').filter(l => l && (!here || here.has(parseInt(l.split(' ', 2)[1].split(':')[2])))); own.text = lines.map(l => l + '\n').join('');
+      own.kinds = telling(lines.map(l => { const [, name, line, film, , rank] = l.split('|'); return { name, line, film: film === '1', rank: +rank }; }), numbers.cast, 7); return own; });
   };
   /// The kinds of a planet are in the table of the page; a planet whose numbers were changed gets others, under other names.
+  const lands = (id, numbers) => {
+    const sign = JSON.stringify([numbers.cast, numbers.seed, numbers.radiusKm, numbers.make.ageGyr, numbers.make.env, numbers.star, numbers.air]), f = folk[id]; if (f && f.sign === sign) return f;
+    const own = folk[id] = { sign, numbers, turn: f ? f.turn + 1 : 1 }; own.name = id + (own.turn > 1 ? '~' + own.turn : ''); folk[own.name] = own;
+    own.raw = breed({ breed: numbers, id: own.name }).then(({ text }) => text); own.raw.catch(() => { if (folk[id] === own) delete folk[id]; }); return own;
+  };
   const settled = async id => {
     if (!view.wild || !id) return; const had = view.wild.table.planets[id]; if (had && !had.invented) return;
     // Those with an entry in the table and those that ask (animals: true), by what the model gives or by a film (numbers.cast). Not a real planet.
     const numbers = await numbersOf(id); if (!numbers) return;
-    const sign = JSON.stringify([numbers.cast, numbers.seed, numbers.make.env, numbers.star, numbers.air]), f = folk[id]; if (f && f.sign === sign) return f.done;
-    const own = folk[id] = { sign, numbers, turn: f ? f.turn + 1 : 1 }; own.name = id + (own.turn > 1 ? '~' + own.turn : '');
-    return own.done = Promise.all([breed({ breed: numbers, id: own.name }), pond(id).catch(() => null)]).then(([{ text }]) => {
-      if (folk[id] !== own || !text) return; folk[own.name] = own; const t = view.wild.table, more = JSON.parse(text), now = t.planets[id] || { real: false, invented: true, kinds: [] };
+    const own = lands(id, numbers); return own.done = own.done || Promise.all([own.raw, numbers.cast ? null : counted(id, numbers), pond(id).catch(() => null)]).then(([text, c]) => {
+      if (folk[id] !== own || !text) return; const t = view.wild.table, more = JSON.parse(text), now = t.planets[id] || { real: false, invented: true, kinds: [] };
+      if (c) { more.kinds = c.land.map(i => more.kinds[i]); more.grounds = Object.fromEntries(more.kinds.map(k => [k.ground, more.grounds[k.ground]])); } telling(more.kinds, numbers.cast);
       view.wild = { ...view.wild, table: { grounds: { ...t.grounds, ...more.grounds }, planets: { ...t.planets, [id]: { ...now, kinds: [...now.kinds.filter(k => !k.made), ...more.kinds] } } } };
       herdsOf([id]); dispatchEvent(new CustomEvent('genesis:kinds', { detail: { body: id } }));
     }).catch(e => { delete folk[id]; console.warn('world: animals of ' + id + ': ' + e.message); });
@@ -1302,8 +1328,18 @@ async function mount(canvas, o) {
       const w = pool.filter(w => !w.dead).reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (!w || sought.has(body)) return [];
       return new Promise(ok => { sought.set(body, ok); setTimeout(() => { if (sought.get(body) === ok) { sought.delete(body); ok([]); } }, 30000); w.postMessage({ vistas: body, count }); });
     },
-    /// Who lives in the water of an invented planet: [{name, line, film}]; empty where nobody does, and for real worlds.
+    /// Who lives in the water of an invented planet: [{name, line, film, main: one of the few to name}]; empty where nobody does, and for real worlds.
     shoals: id => pools[id] && pools[id].kinds || [],
+    /// How many kinds a planet has, before anybody lands: {animals, plants: both with those of the water, seaAnimals, seaPlants, stage: how far its life went, 'none', 'subsurface',
+    /// 'microbial', 'plants' or 'animals'}. Only kinds that can be met there (Census.h). Null for the Earth, for stars, and where nobody has counted. Waits until the maps of the planet are here.
+    async census(id = this.state().body) {
+      const none = stage => ({ animals: 0, plants: 0, seaAnimals: 0, seaPlants: 0, stage }), b = scene.bodies[names.indexOf(id)]; if (id === 'earth' || !b || /^(star|hole|neutron|ship|station)$/.test(b.look)) return null;
+      const [, p] = await planetOf(id).catch(() => [null, null]), numbers = p && !p.gas ? p.numbers || (await worlds())[id] : null; if (!numbers) return this.wild && this.wild.table.planets[id] ? null : none('none');
+      const stage = numbers.cast ? 'animals' : numbers.stage || 'none'; if (stage !== 'animals' && stage !== 'plants') return none(stage);
+      if (stage === 'plants') { const c = await tally(id); return c && { ...none(stage), plants: c.plants }; }
+      const living = await numbersOf(id); if (!living) return null; if (living.cast) { const [table, pool, c] = await Promise.all([lands(id, living).raw, pond(id), tally(id)]), sea = pool ? pool.kinds.length : 0; return { ...none(stage), animals: (table ? JSON.parse(table).kinds.length : 0) + sea, seaAnimals: sea, plants: c ? c.plants : 0 }; }
+      const c = await counted(id, living); return c && { ...none(stage), animals: c.land.length + c.sea.length, seaAnimals: c.sea.length, plants: c.plants };
+    },
     /// Down into its nearest water shallow enough for daylight at the bed; false where there is none.
     async wade(id = this.state().body) {
       const body = names.indexOf(id), s = this.state(); for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 300) return false; await new Promise(ok => setTimeout(ok, 100)); }

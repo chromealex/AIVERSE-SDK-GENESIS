@@ -7,9 +7,10 @@
 namespace genesis::world::made {
 namespace S=aiverse::genesis::waters;
 
-/// A line for each kind, see life::Computed. files: sea:PLANET:NUMBER, with ~ at the end for a body one sees through.
+/// A line for each kind, see life::Computed; behind the last of its words where it lives (pieces of the globe, south north west east) and what it is among those
+/// a page names when it has room for a few only: one of each number. files: sea:PLANET:NUMBER, with ~ at the end for a body one sees through.
 inline std::string waters(const std::string& id, const B::Input& in) {
-    std::string text; int n=0; char t[400];
+    std::string text; int n=0; char t[400]; std::set<std::string> taken;
     for (const auto& k:S::dwellers(in)) {
         const auto& s=k.shape; const double L=s.length; using F=S::Form; int move=1; double rate=3.6/std::sqrt(L), stroke=.55;
         switch (s.form) {
@@ -25,7 +26,8 @@ inline std::string waters(const std::string& id, const B::Input& in) {
             case F::tubes: move=6; rate=1; stroke=.015; break;
         }
         std::snprintf(t,sizeof t,"kind sea:%s:%d%s %d %.3g %.3g %d %.3g %d %.5g %.5g %.5g %.5g %.4g %d|",id.c_str(),n++,s.form==F::jelly ? "~" : "",move,rate,stroke,int(k.go),k.speed,k.count,k.deep[0],k.deep[1],k.off[0],k.off[1],L,int(s.form==F::fish && k.count>20 && k.deep[0]>150));
-        text+=t+k.name+"|"+k.line+"|"+(k.film ? "1" : "0")+"\n";
+        text+=t+(k.realm<0 ? k.name : named({k.name.c_str()},k.deep[0]>=180 || (k.go==S::Go::walk && s.seed%2) ? 9 : 8,s.seed>>7,taken))+"|"+k.line+"|"+(k.film ? "1" : "0")+"|";
+        for (std::size_t q=0;q<k.lands.size();++q) { const auto& b=k.lands[q]; std::snprintf(t,sizeof t,"%s%.4g %.4g %.5g %.5g",q ? "," : "",b.south,b.north,b.west,b.east); text+=t; } text+="|"+std::to_string(s.lure>0 ? 10 : int(s.form))+"\n";
     }
     return text;
 }

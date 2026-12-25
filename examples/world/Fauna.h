@@ -16,6 +16,7 @@ class Fauna {
 public:
     struct Range { double lo=-1e30, hi=1e30; bool in(double v) const { return v>=lo && v<=hi; } };
     struct Land { double south=-90, north=90, west=-180, east=180; };
+    static bool within(const Land& l, double lat, double lon) { return lat>=l.south && lat<=l.north && ((lon>=l.west && lon<=l.east) || (lon-360>=l.west && lon-360<=l.east) || (lon+360>=l.west && lon+360<=l.east)); }
     struct Kind {
         std::vector<Land> lands;                                // none: anywhere
         Range trees, grass, ice, sand, warm, high;              // shares 0..1, degrees Celsius of the year, metres above the sea
@@ -145,6 +146,9 @@ public:
     bool seeking() const { return seek_.on; }
     /// Once, when the search is over; kind -1: nobody anywhere.
     bool found(Found& f) { if (!seek_.done) return false; f=seek_.found; seek_={}; return true; }
+    /// Whether a kind lives on such a place: slot, see Kind::slot().
+    static bool fits(const Kind& k, int slot, double lat, double lon, const Site& s) { return k.slot()==slot && (k.lands.empty() || std::any_of(k.lands.begin(),k.lands.end(),[&](const Land& l) { return within(l,lat,lon); })) &&
+        k.trees.in(s.trees/255.) && k.grass.in(s.grass/255.) && k.ice.in(s.ice/255.) && k.sand.in(s.sand/255.) && k.warm.in(s.warm) && k.high.in(s.height); }
 
 private:
     struct One { std::uint32_t id=0; int kind=0, form=-1; double x=0, y=0, yaw=0, toX=0, toY=0, phase=0, left=0, blend=1, beat=1, lift=0, round=30, high=-1e30, climb=0, over=0; float size=1, tint=1; Deed was=Deed::Stand, act=Deed::Stand; Habits::Own own; };
@@ -157,7 +161,6 @@ private:
     struct Seek { bool on=false, done=false; int kind=0; Vec from; std::vector<Place> tiles, near; std::vector<planet::Tile> wait; std::size_t next=0; int tried=0; Found found; };
 
     static std::uint64_t key(const planet::Tile& t) { return std::uint64_t(t.face)<<60^std::uint64_t(std::uint32_t(t.x))<<30^std::uint64_t(std::uint32_t(t.y)); }
-    static bool within(const Land& l, double lat, double lon) { return lat>=l.south && lat<=l.north && ((lon>=l.west && lon<=l.east) || (lon-360>=l.west && lon-360<=l.east) || (lon+360>=l.west && lon+360<=l.east)); }
     static planet::Tile tile(Vec d, int level) { double a, b; const int f=planet::faceOf(d,a,b); const double m=std::ldexp(1.0,level); return {f,level,std::int32_t(std::clamp((a+1)/2*m,0.0,m-1)),std::int32_t(std::clamp((b+1)/2*m,0.0,m-1))}; }
     Vec at(const Flock& h, double x, double y) const { return planet::normalize(h.dir+(h.e*x+h.n*y)*(1/radius_)); }
     static double turned(double a) { return std::atan2(std::sin(a),std::cos(a)); }
@@ -165,8 +168,6 @@ private:
     std::uint32_t dice(const planet::Tile& t, int slot) const { std::uint32_t h=faunaDice(t)^seed_*2654435761u^std::uint32_t(slot)*0x5bd1e995u; h^=h>>15; h*=0x2c1b3c6du; h^=h>>12; return h ? h : 1; }
     /// The model of one animal, -1 until it is here.
     int modelOf(const One& m) const { const Kind& k=kinds_[std::size_t(m.kind)]; return m.form>=0 && k.forms[std::size_t(m.form)].own ? k.forms[std::size_t(m.form)].beast : k.beast; }
-    static bool fits(const Kind& k, int slot, double lat, double lon, const Site& s) { return k.slot()==slot && (k.lands.empty() || std::any_of(k.lands.begin(),k.lands.end(),[&](const Land& l) { return within(l,lat,lon); })) &&
-        k.trees.in(s.trees/255.) && k.grass.in(s.grass/255.) && k.ice.in(s.ice/255.) && k.sand.in(s.sand/255.) && k.warm.in(s.warm) && k.high.in(s.height); }
     bool roostsIn(const Kind& k, const planet::Tile& t) const { return k.roosts && k.flies() && tile(planet::direction(k.roost[0],k.roost[1]),level_)==t; }
     /// The kind that lives in a cell, -1 for none. Hangs on the tile and its site only.
     int pick(const planet::Tile& t, const Site& s, int slot) const {

@@ -1,5 +1,6 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
 #include "CaveForm.h"
+#include "Census.h"
 #include "CisternForm.h"
 #include "Archon.h"
 #include "FaunaPlace.h"
@@ -172,13 +173,18 @@ EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_imagined(const planet::Imagined* 
 }
 EMSCRIPTEN_KEEPALIVE int world_imagined_size(const planet::Imagined* o, int which) { return int(which==0 ? o->globe.size() : which==1 ? o->relief.size() : which==2 ? o->life.size() : which==3 ? o->ground.size() : o->clouds.size()); }
 EMSCRIPTEN_KEEPALIVE void world_imagined_drop(planet::Imagined* o) { delete o; }
+/// The kinds of the planet that was asked about last: a second for the whole list, and its bodies are asked for one after another.
+const made::List* listed(const char* json, int length) {
+    static std::string of; static made::List l; const std::string_view text(json,std::size_t(length)); if (of==text) return &l;
+    of.clear(); l={}; if (!made::read(planet::Json(text),l.in)) return nullptr; l.kinds=made::kinds(l.in); of=text; return &l;
+}
 /// Who lives on a planet by its numbers (Made.h): the kinds as a piece of fauna.json, a text for UTF8ToString() good until the next call; empty: nobody.
 EMSCRIPTEN_KEEPALIVE const char* world_kinds(const char* json, int length, const char* id) {
     static std::string text; text.clear(); made::List l; if (made::read(planet::Json({json,std::size_t(length)}),l.in)) text=made::table(id,l); return text.c_str();
 }
 /// One of them whole. `which` of the parts: 0 the .glb without pictures, 1 to 3 its pictures, size x size x 4 bytes: colour, normals, roughness. 0: there is none.
 EMSCRIPTEN_KEEPALIVE made::Whole* world_creature(const char* json, int length, int kind, int size) {
-    made::List l; if (!made::read(planet::Json({json,std::size_t(length)}),l.in)) return nullptr; l.kinds=made::kinds(l.in); return kind>=0 && kind<int(l.kinds.size()) ? new made::Whole(made::whole(l,kind,size)) : nullptr;
+    const auto* l=listed(json,length); return l && kind>=0 && kind<int(l->kinds.size()) ? new made::Whole(made::whole(*l,kind,size)) : nullptr;
 }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_creature_part(const made::Whole* o, int which) { return which==0 ? reinterpret_cast<const std::uint8_t*>(o->glb.data()) : which==1 ? o->skin.colour.data() : which==2 ? o->skin.normal.data() : o->skin.orm.data(); }
 EMSCRIPTEN_KEEPALIVE int world_creature_size(const made::Whole* o, int which) { return int(which==0 ? o->glb.size() : o->skin.colour.size()); }
@@ -326,6 +332,11 @@ EMSCRIPTEN_KEEPALIVE const char* world_vistas(int body, int count) {
     }
     words+="]"; return words.c_str();
 }
+/// Who of the kinds of world_kinds() and world_waters() finds a place on the maps of a body (Census.h): begun, fed with its parts one by one, read and let go.
+EMSCRIPTEN_KEEPALIVE world::census::Count* world_census(const char* table, const char* water) { return new world::census::Count(world::census::count(table,water)); }
+EMSCRIPTEN_KEEPALIVE int world_census_parts() { return world::census::Count::kSteps; }
+EMSCRIPTEN_KEEPALIVE void world_census_part(world::census::Count* c, int body, int part) { c->step(*bodies[std::size_t(body)],part); }
+EMSCRIPTEN_KEEPALIVE const char* world_census_end(world::census::Count* c, int body) { words=body<0 ? std::string() : c->text(*bodies[std::size_t(body)]); delete c; return words.c_str(); }
 /// The nearest shallow water with light down to the bed, for a look at who lives in it: "latitude longitude depth"; empty where there is none.
 EMSCRIPTEN_KEEPALIVE const char* world_shoal(int body, double lat, double lon) {
     words.clear(); planet::Shoal p; if (!planet::shoal(*bodies[std::size_t(body)],planet::direction(lat,lon),p)) return words.c_str();
