@@ -1,0 +1,316 @@
+[
+  {
+    "id": "Luna2",
+    "name": "Luna 2 (impact region)",
+    "lat": 30,
+    "lon": 0,
+    "approx": true,
+    "source": "https://science.nasa.gov/wp-content/uploads/2023/09/DSC_monograph24.pdf#page=35"
+  },
+  {
+    "id": "Ranger4",
+    "name": "Ranger 4",
+    "lat": -15.5,
+    "lon": -130.7,
+    "approx": true,
+    "source": "https://science.nasa.gov/mission/ranger-4/"
+  },
+  {
+    "id": "Luna5",
+    "name": "Luna 5",
+    "lat": -1.35,
+    "lon": -25.48,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "Luna7",
+    "name": "Luna 7",
+    "lat": 9,
+    "lon": -49,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "Luna8",
+    "name": "Luna 8",
+    "lat": 9.1,
+    "lon": -63.3,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "Luna9",
+    "name": "Luna 9 (candidate)",
+    "lat": 7.02907,
+    "lon": -64.32867,
+    "approx": true,
+    "source": "https://www.nature.com/articles/s44453-025-00020-x"
+  },
+  {
+    "id": "Surveyor2",
+    "name": "Surveyor 2",
+    "lat": 5.5,
+    "lon": -12,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "LunarOrbiter1",
+    "name": "Lunar Orbiter 1",
+    "lat": 6.35,
+    "lon": 160.71,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "Luna13",
+    "name": "Luna 13",
+    "lat": 18.87,
+    "lon": -62.05,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "LunarOrbiter3",
+    "name": "Lunar Orbiter 3",
+    "lat": 14.3,
+    "lon": -92.7,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "LunarOrbiter2",
+    "name": "Lunar Orbiter 2",
+    "lat": 3,
+    "lon": 119.1,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "LunarOrbiter5",
+    "name": "Lunar Orbiter 5",
+    "lat": -2.79,
+    "lon": -83.04,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "Luna15",
+    "name": "Luna 15",
+    "lat": 17,
+    "lon": 60,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "A14_LMAS",
+    "name": "Apollo 14 LM ascent stage",
+    "lat": -3.42,
+    "lon": -19.67,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo_impact.html"
+  },
+  {
+    "id": "A15_LMAS",
+    "name": "Apollo 15 LM ascent stage",
+    "lat": 26.36,
+    "lon": 0.25,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo_impact.html"
+  },
+  {
+    "id": "Luna18",
+    "name": "Luna 18 (candidate)",
+    "lat": 3.76,
+    "lon": 56.66,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "A16_PFS2",
+    "name": "Apollo 16 PFS-2",
+    "lat": 10.16,
+    "lon": 111.9,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "A17_LMAS",
+    "name": "Apollo 17 LM ascent stage",
+    "lat": 19.97,
+    "lon": 30.49,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo_impact.html"
+  },
+  {
+    "id": "Hiten",
+    "name": "Hiten",
+    "lat": -34,
+    "lon": 55.3,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "LunarProspector",
+    "name": "Lunar Prospector",
+    "lat": -87.7,
+    "lon": 42,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "SMART1",
+    "name": "SMART-1",
+    "lat": -34.262,
+    "lon": -46.193,
+    "approx": false,
+    "source": "https://www.esa.int/media/smart-1-s-crash-site"
+  },
+  {
+    "id": "Chandrayaan1_MIP",
+    "name": "Chandrayaan-1 Moon Impact Probe",
+    "lat": -89,
+    "lon": -30,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "Okina",
+    "name": "SELENE Okina",
+    "lat": 28.213,
+    "lon": -159.033,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "ChangE1",
+    "name": "Chang'e 1",
+    "lat": -1.5,
+    "lon": 52.36,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "Kaguya",
+    "name": "Kaguya",
+    "lat": -65.5,
+    "lon": 80.4,
+    "approx": true,
+    "source": "https://science.nasa.gov/mission/kaguya/"
+  },
+  {
+    "id": "LCROSS_SSC",
+    "name": "LCROSS Shepherding Spacecraft",
+    "lat": -84.719,
+    "lon": -49.61,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "Yutu2",
+    "name": "Yutu-2 Rover (estimated place, October 2020)",
+    "lat": -45.4518568,
+    "lon": 177.5715905,
+    "approx": true,
+    "source": "https://lroc.im-ldi.com/images/1109",
+    "kind": "yutu"
+  },
+  {
+    "id": "Rashid",
+    "name": "Rashid (Hakuto-R 1 impact site)",
+    "lat": 47.58,
+    "lon": 44.0938,
+    "approx": true,
+    "source": "https://www.nasa.gov/wp-content/uploads/2023/01/fy-2023-report-of-the-president.pdf#page=227"
+  },
+  {
+    "id": "SoraQ_M1",
+    "name": "SORA-Q (Hakuto-R 1 impact site)",
+    "lat": 47.58,
+    "lon": 44.0938,
+    "approx": true,
+    "source": "https://www.nasa.gov/wp-content/uploads/2023/01/fy-2023-report-of-the-president.pdf#page=227"
+  },
+  {
+    "id": "Pragyan",
+    "name": "Pragyan Rover (estimated parking place)",
+    "lat": -69.3736504,
+    "lon": 32.3152924,
+    "approx": true,
+    "source": "https://www.isro.gov.in/ISRO_EN/ch3_Discovery_of_a_buried_crater_on_the_moon.html",
+    "kind": "pragyan"
+  },
+  {
+    "id": "LEV1",
+    "name": "LEV-1 (SLIM landing site)",
+    "lat": -13.316,
+    "lon": 25.251,
+    "approx": true,
+    "source": "https://global.jaxa.jp/press/2024/01/file/jaxa_doc01_20240125_e.pdf#page=25"
+  },
+  {
+    "id": "LEV2",
+    "name": "LEV-2 SORA-Q (SLIM landing site)",
+    "lat": -13.316,
+    "lon": 25.251,
+    "approx": true,
+    "source": "https://global.jaxa.jp/press/2024/01/file/jaxa_doc01_20240125_e.pdf#page=25"
+  },
+  {
+    "id": "ChangE6_Rover",
+    "name": "Chang'e 6 mini rover (landing site)",
+    "lat": -41.6383,
+    "lon": -153.9857,
+    "approx": true,
+    "source": "https://english.news.cn/20240613/060c80d212fe4c1dbcabcdab5669b1cd/c.html"
+  },
+  {
+    "id": "MAPP",
+    "name": "MAPP (Athena landing site)",
+    "lat": -84.7906,
+    "lon": 29.19567,
+    "approx": true,
+    "source": "https://www.lunaroutpost.com/post/lunar-voyage-1-update"
+  },
+  {
+    "id": "YAOKI",
+    "name": "YAOKI (Athena landing site)",
+    "lat": -84.7906,
+    "lon": 29.19567,
+    "approx": true,
+    "source": "https://dymon.co.jp/en/news/yaoki_on_the_moon_20250307/"
+  },
+  {
+    "id": "Grace",
+    "name": "Grace hopper (Athena landing site)",
+    "lat": -84.7906,
+    "lon": 29.19567,
+    "approx": true,
+    "source": "https://www.intuitivemachines.com/missions/lunar/im-2-mission"
+  },
+  {
+    "id": "Tenacious",
+    "name": "TENACIOUS (Hakuto-R 2 impact site)",
+    "lat": 60.4445,
+    "lon": -4.588,
+    "approx": true,
+    "source": "https://www.ispace-inc.com/mission-2/"
+  },
+  {
+    "id": "Surveyor4",
+    "name": "Surveyor 4 (estimated region)",
+    "lat": 0.5,
+    "lon": -1.5,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  },
+  {
+    "id": "ChangE5_Ascent",
+    "name": "Chang'e 5 Ascent Craft (impact region)",
+    "lat": -30,
+    "lon": 0,
+    "approx": true,
+    "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_artifact_impacts.html"
+  }
+]

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<script>// Shared links to the lunar demo, which had a page of its own: they open the Moon here, at the landing place they name
+if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(location.search)){window.GENESIS_LUNAR=new URLSearchParams(location.search);const q=new URLSearchParams();for(const k of ['gfx','profile'])if(GENESIS_LUNAR.has(k))q.set('moon-'+k,GENESIS_LUNAR.get(k));history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+'#moon');}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script src="pinch.js"></script>
+<title>GENESIS: другие миры вблизи</title>
+<meta name="description" content="Атлас планет GENESIS: по измеренным числам планеты модель считает её атмосферу, климат и тела, которые могли бы там жить.">
+<meta property="og:title" content="GENESIS: какая жизнь возможна на других планетах">
+<meta property="og:description" content="Климат и возможные существа настоящих экзопланет: дерево жизни, 3D-модели и причины каждого признака.">
+<meta name="theme-color" content="#070b1d">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@100..900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="explore.css">
+<link rel="stylesheet" href="article.css">
+<link rel="stylesheet" href="alive.css">
+<link rel="stylesheet" href="stars.css">
+<link rel="stylesheet" href="epochs.css">
+<link rel="stylesheet" href="forge/forge.css"><link rel="stylesheet" href="alien/alien.css"><link rel="stylesheet" href="films/films.css"><link rel="stylesheet" href="ancient/ancient.css">
+<link rel="stylesheet" href="phone.css">
+<script>/* Everybody gets the scene on AIVERSE at the plain address (the owner's word of Dec 23 2026). ?scene=old: the viewer before it, for this visit; nothing is remembered, and what a browser remembered of the trial is forgotten. */
+window.GENESIS_SCENE=new URLSearchParams(location.search).get('scene')==='old'?'old':'new';try{localStorage.removeItem('genesis-scene');}catch(_){}
+/* What the new scene needs is asked for at once, not link by link: its engine is ready when the page is. The addresses are the ones world.js asks for. */
+if(GENESIS_SCENE==='new'){const v=window.GENESIS_V||'',add=(href,as,open)=>{const l=document.createElement('link');l.rel='preload';l.href=href;l.as=as;if(open)l.crossOrigin='anonymous';document.head.append(l);};
+for(const f of ['explore.js'+v,'world/world.js'+v,'scene.js'+v,'world/engine.js'+(window.GENESIS_PAIR||'')])add(f,'script');
+/* A built site has lighter files for a first visit (lighten() of examples/site.py): the names are chosen as world.js does. */
+const light=window.GENESIS_PACKED,g='atlas/earth/globe/'+(light?'first-':'');let br='';if(light)try{new DecompressionStream('brotli');br='.br';}catch(_){}
+const lean=matchMedia('(pointer:coarse)').matches||/iPhone|iPad/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1;
+for(const f of ['globes.json'+v,'solar/bodies.json'+v,'solar/moons.json'+v,'world/holes.json'+v])add(f,'fetch',true);
+/* The scripts of the ground workers and their lists of heights: a worker's own requests are the last in the queue and stood behind all the megabytes. They wait for the workers in the browser's cache. */
+const pair=window.GENESIS_PAIR||'';const warm=l=>{for(const f of l)fetch(f).then(r=>r.arrayBuffer()).catch(()=>{});};warm(['world/ground-worker.js'+pair,'world/ground.js'+pair]);
+/* The megabytes wait for the still picture (opening.js), a second and a half at most: it is what a visitor sees first. The scripts of the page say fetchpriority="high": over HTTP/2 the megabytes would go ahead of them, twenty seconds on a slow line. */
+const early=window.GENESIS_EARLY=new Map();let gone=false;const heavy=()=>{if(gone||window.GenesisWorld)return;gone=true;if(/^#?(earth.*)?$/.test(location.hash))warm(['heights.json','dry.bin','geoid.bin'].map(f=>'world/heights/'+f));for(const f of ['world/engine.wasm'+br+pair,'world/ground.wasm'+br+pair,...(/^#?(earth.*)?$/.test(location.hash)?[g+'height.bin',g+'life.jpg',g+'ground.jpg',light&&lean?'world/earth-small.webp':'world/earth-half.jpg','atlas/earth/globe/'+(light&&lean?'cloud-light.jpg':'cloud-layer.jpg')]:[])])early.set(new URL(f,location.href).href,fetch(f).catch(()=>null));};
+setTimeout(heavy,1500);document.addEventListener('load',e=>{if(e.target.id==='still')heavy();},true);}
+/* Never a black screen without a word: a script that did not come is asked for again (load), and a start that failed or takes too long says so (halt). */
+window.GENESIS_LOAD=(src,name,left=3)=>new Promise((ok,no)=>{const s=document.createElement('script'),again=()=>{s.remove();if(left>1)setTimeout(()=>GENESIS_LOAD(src,name,left-1).then(ok,no),400*(4-left));else no(new Error(src));};
+s.src=src+(window.GENESIS_V||'')+(left<3?(window.GENESIS_V?'&':'?')+'again='+(3-left):'');s.onload=()=>!name||window[name]?ok():again();s.onerror=again;s.fetchPriority='high';document.head.append(s);});      // somebody waits for it: Chrome otherwise keeps it behind the tiles of heights, for up to a minute
+/* What the scene cannot do without: vectors in WebAssembly, DecompressionStream and OffscreenCanvas, all three in Safari since 16.4. The page itself works without them and says what is missing. */
+window.GENESIS_OLD=(()=>{try{return !WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]))||!window.DecompressionStream||!window.OffscreenCanvas;}catch(_){return true;}})();
+/* Starts anew with files from the server, not from the cache: an engine and a module of two builds do not fit each other. once: by itself, and not again within two minutes; then it answers false. */
+window.GENESIS_FRESH=async once=>{if(once&&GENESIS_OLD)return false;if(once)try{const was=+sessionStorage.getItem('genesis-fresh')||0;if(Date.now()-was<12e4)return false;sessionStorage.setItem('genesis-fresh',Date.now());}catch(_){return false;}
+const p=window.GENESIS_PAIR||'',v=window.GENESIS_V||'',files=[location.pathname+location.search,'explore.js'+v,'scene.js'+v,'world/world.js'+v,...['engine.js','engine.wasm','ground.js','ground.wasm','ground-worker.js',...(window.GENESIS_PACKED?['engine.wasm.br','ground.wasm.br']:[])].map(f=>'world/'+f+p)];
+await Promise.race([Promise.all(files.map(f=>fetch(f,{cache:'reload'}).then(r=>r.arrayBuffer()).catch(()=>0))),new Promise(ok=>setTimeout(ok,2e4))]);location.reload();return true;};
+// Why the scene stands, in words, and a short code for a letter to us. A page whose picture the browser took away is often refused another one,
+// so an empty getContext says nothing about the browser: only a browser that does not know WebGL 2 is told to be changed.
+window.GENESIS_WHY=(why,lost)=>{const T=window.T||(t=>t);
+if(typeof WebGL2RenderingContext!=='function')return ['GL-NONE',T('Нужен браузер с WebGL 2.')];
+if(lost)return ['GL-LOST',T('Браузер отключил страницу от видеокарты: ей не хватило памяти или сбился драйвер.')];
+if(/out of memory|allocation failed|could not allocate|cannot enlarge/i.test(why))return ['MEM',T('Не хватило памяти. Закройте лишние вкладки и попробуйте ещё раз.')];
+// A refusal comes with the browser's own words (blocked after earlier losses, or no hardware at all): they go into the report.
+const probe=document.createElement('canvas');let says='';probe.addEventListener('webglcontextcreationerror',e=>{says=String(e.statusMessage||'').slice(0,300);});
+if(!probe.getContext('webgl2')){const a=navigator.userAgent,own=/Mobi|Android|iPhone|iPad/.test(a)?'':/Edg\//.test(a)?'edge://restart':/Chrome\//.test(a)?'chrome://restart':'';
+return ['GL-OFF',own?T('Браузер не даёт странице видеокарту. Наберите в адресной строке {address} и нажмите Enter: он перезапустится целиком и вернёт вкладки. Закрыть окно мало, браузер часто остаётся работать в фоне. Если не помогло, включите в настройках аппаратное ускорение.',{address:own}):T('Браузер не даёт странице видеокарту. Перезапустите его и проверьте, что в настройках включено аппаратное ускорение.'),says];}
+return /memory access|unreachable|RuntimeError|table index/i.test(why)?['WASM','']:['',''];};
+// What the scene wrote down when it lost its picture (world.js): the page opened again is refused one, and says only that. The first cause is the news.
+// The panel tells of the last ten minutes; the report also carries an older note (old).
+window.GENESIS_NOTE=old=>{try{const n=JSON.parse(localStorage.getItem('genesis:lost-note'));return n&&Date.now()-Date.parse(n.at)<6e5!==!!old?n:null;}catch(_){return null;}};
+window.GENESIS_HALT=(why,title,soft,lost)=>{const box=document.querySelector('#top');let d=document.querySelector('#halt');const T=window.T||(t=>t);if(!box)return;why=String(why&&why.message||why).slice(0,300);
+if(!soft)try{localStorage.setItem('genesis-scene-error',new Date().toISOString()+' '+(window.GENESIS_V||'')+' '+why);}catch(_){}
+if(!d){d=document.createElement('div');d.id='halt';d.className='stopped glass';d.setAttribute('role','alert');d.innerHTML='<b></b><small></small><button type="button"></button><button type="button" class="report"></button>';d.children[2].onclick=()=>{d.children[2].disabled=true;GENESIS_FRESH();};box.append(d);}
+if(GENESIS_OLD&&GENESIS_SCENE==='new'){title=T('Живое 3D не запустится на этой версии системы или браузера');why=/iPhone|iPad/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1?T('Обновите устройство: «Настройки», «Основные», «Обновление ПО». Нужна iPadOS или iOS 16.4 и новее.'):T('Обновите браузер: нужен свежий Safari, Chrome, Edge или Firefox.');d.children[2].hidden=true;}
+const [code,say,says]=soft||d.children[2].hidden?['','']:GENESIS_WHY(why,lost);const note=GENESIS_NOTE(),first=code==='GL-OFF'&&note,build=String(window.GENESIS_V||'');
+if(say)why=(first?T('Браузер отключил страницу от видеокарты: ей не хватило памяти или сбился драйвер.')+' ':'')+say+(lost&&why?' '+why:'');
+if(code)why+=' '+T('Код: {code}',{code:(first?'GL-LOST '+Math.round(note.after||0)+' s, ':'')+code+' '+String(window.GENESIS_V||'').replace(/^\?v=/,'').slice(0,7)});
+d.dataset.soft=soft?1:'';d.children[0].textContent=title||T('Живой вид остановился');d.children[1].textContent=why;d.children[2].textContent=T('Попробовать ещё раз');
+const b=d.children[3];b.hidden=!code;b.textContent=T('Скопировать отчёт');b.onclick=async()=>{const text=JSON.stringify({code,build,why,says,note,older:GENESIS_NOTE(true),agent:navigator.userAgent},null,1);let ok=true;try{await navigator.clipboard.writeText(text);}catch(_){const a=document.createElement('textarea');a.value=text;d.append(a);a.select();ok=document.execCommand('copy');a.remove();}b.textContent=ok?T('Скопировано'):T('Скопировать отчёт');};};
+if(GENESIS_SCENE==='new'){let left=35;const on=()=>document.querySelector('#sky.on'),t=setInterval(()=>{const d=document.querySelector('#halt');if(on()){clearInterval(t);if(d&&d.dataset.soft)d.remove();return;}if(!d&&left===33&&GENESIS_OLD)GENESIS_HALT('');if(!d&&left===31&&!document.createElement('canvas').getContext('webgl2'))GENESIS_HALT('',T('Живой вид не запустился'));if(document.hidden||--left||d)return;GENESIS_HALT(T('Связь медленная или файл не пришёл'),T('Живой вид запускается дольше обычного'),true);},1000);}
+</script>
+</head>
+<body>
+<header class="explore" id="top">
+  <div class="sky" id="sky"><img id="still" alt="" hidden></div>
+<script src="opening.js"></script>
+<script fetchpriority="high" src="atlas/i18n.js"></script>
+  <nav class="bar" aria-label="Разделы">
+    <a class="logo" href="./" aria-label="GENESIS, главная"><img src="genesis.svg" alt="GENESIS" width="126" height="48"></a>
+    <div class="tabs" id="tabs"><a href="./" data-tab="planets" aria-current="page">Планеты</a><a href="#atlas/earth" data-tab="atlas">Атлас</a></div>
+    <a class="code" href="https://github.com/chromealex/AIVERSE-SDK-GENESIS">GitHub</a>
+  </nav>
+  <div class="dial" id="dial">
+    <div class="sets" id="sets" role="group" aria-label="Какие миры показать"></div>
+    <form class="seek" id="seek" role="search"></form>
+    <svg class="arc" id="arc" aria-hidden="true"><circle/><circle class="second"/></svg>
+    <div class="wheel" id="wheel" role="listbox" aria-label="Колесо миров" tabindex="0"></div>
+    <div class="wheel moons" id="moons" role="listbox" aria-label="Спутники" tabindex="0"></div>
+  </div>
+  <div class="where glass" id="where" hidden><img alt="" width="30" height="30"><span><b></b><small></small></span></div>
+  <div class="name" id="name" aria-live="polite"><h1 id="h1"></h1><p id="stage"></p><div class="modes" id="modes" hidden></div></div>
+  <div class="lift" id="lift"><div class="pull glass">
+    <button type="button" data-zoom="0.45" aria-label="Приблизить">+</button>
+    <div class="rod" id="rod"><i></i><span data-km="1e7">орбита</span><span data-km="1e5">100 км</span><span data-km="1e3">1 км</span><span data-km="10">10 м</span></div>
+    <button type="button" data-zoom="2.2" aria-label="Отдалить">−</button></div>
+    <output id="high"><b></b><small></small><small class="pace"></small></output>
+  </div>
+  <button type="button" class="spot glass" id="spot" hidden title="Скопировать ссылку на это место"><span></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 5.5v-.5a1.5 1.5 0 0 0-1.5-1.5H6A2.5 2.5 0 0 0 3.5 6v8A1.5 1.5 0 0 0 5 15.5h.5"/></svg></button>
+  <div class="galaxy" id="galaxy"></div>
+  <button type="button" class="here glass" id="here" hidden></button>
+  <div class="spots" id="spots" hidden><div class="clock" id="clock" hidden><span></span></div></div>
+  <aside class="gauges" id="gauges" aria-label="Показания"></aside>
+  <p class="terms"><a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/examples/solar/CREDITS.md">Источники</a> <a href="LICENSE.txt">Условия</a></p>
+  <div class="foot" id="foot"><p class="guess" id="guess" hidden>Облик условный: жизнь здесь не обнаружена</p><details id="about"><summary>Что измерено</summary><p><span id="cap"></span> <span id="how" hidden>Измерены только размер или масса планеты, её орбита и звезда. Атмосферу, температуру, моря и рельеф посчитала модель. Растения и животные нарисованы по земному образцу.</span> <a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/examples/solar/CREDITS.md">Авторы снимков, карт и каталогов</a> · <a href="LICENSE.txt">Условия использования: продавать нельзя</a></p></details><button type="button" id="home" hidden>Вернуться на орбиту</button></div>
+  <article class="article" id="article" tabindex="-1"></article>
+</header>
+<script>T.live=true;T.page();document.querySelector('nav.bar').append(T.menu())</script>
+<script fetchpriority="high" src="site.js"></script>
+<script fetchpriority="high" src="atlas/star.js"></script>
+<script fetchpriority="high" src="atlas/glass.js"></script><script fetchpriority="high" src="atlas/slide.js"></script>
+<script fetchpriority="high" src="atlas/daytime.js"></script>
+<script fetchpriority="high" src="atlas/lamp.js"></script>
+<script fetchpriority="high" src="atlas/weather.js"></script>
+<script fetchpriority="high" src="atlas/touch.js"></script>
+<script fetchpriority="high" src="atlas/detail.js"></script>
+<script fetchpriority="high" src="atlas/manometer.js"></script>
+<script fetchpriority="high" src="atlas/gases.js"></script>
+<script fetchpriority="high" src="atlas/thermometer.js"></script>
+<script fetchpriority="high" src="article.js"></script>
+<script fetchpriority="high" src="satellites.js"></script>
+<script fetchpriority="high" src="arc.js"></script>
+<script fetchpriority="high" src="skies.js"></script>
+<script fetchpriority="high" src="holes.js"></script>
+<script fetchpriority="high" src="neutrons.js"></script>
+<script fetchpriority="high" src="suns.js"></script>
+<script fetchpriority="high" src="nest.js"></script>
+<script src="lives.js"></script>
+<script fetchpriority="high" src="rogues.js"></script>
+<script fetchpriority="high" src="guests.js"></script>
+<script fetchpriority="high" src="clusters.js"></script>
+<script fetchpriority="high" src="nebulae.js"></script>
+<script fetchpriority="high" src="galaxies.js"></script>
+<script fetchpriority="high" src="address.js"></script>
+<script>document.write((GENESIS_SCENE==='new'?'<script>GENESIS_LOAD("explore.js","GENESIS_BEGUN").catch(e=>GENESIS_HALT(e))<\/script>':'<script fetchpriority="high" src="explore-old.js'+(window.GENESIS_V||'')+'"><\/script>')+(GENESIS_SCENE==='new'?'<script fetchpriority="high" src="epochs.js'+(window.GENESIS_V||'')+'"><\/script><script fetchpriority="high" src="phone.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
+<script fetchpriority="high" src="sound.js"></script>
+<script fetchpriority="high" src="wildlife.js"></script>
+<script src="ancient/ancient.js"></script>
+</body>
+</html>

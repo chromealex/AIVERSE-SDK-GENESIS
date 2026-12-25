@@ -1,0 +1,16 @@
+{
+  "parent": "c8de8d15363e41721c1ce12c37629a5f3bbf17d5",
+  "moons": "Use S2 JPL geometry, k2/Q=.01 and radiogenic rock budget at 4.5 Ga, eccentricity held, no shell thickness or observed power as input. Integrate 100 Myr with 50 and 25 kyr steps and dissipation multipliers 0,.1,1,10. Half initial water-equivalent depth frozen, initial ice fractions .1,1 as controls. S2 spherical inventory, S4 viscosity-dependent ice Nusselt multiplier on surface loss. Diagnostic surface leads using eccentricity strain only, no assumed hydraulic connection.",
+  "web": "Five 1 m2 isolated illustrative patches for Earth, snowball, Mars, Europa and Enceladus at held endpoint conditions. No aquatic colony if no liquid. Export E sets accessible solar carbon .07*4E. As S17 take 5 percent of the numerical heat flux as scale for independent incoming donor free energy, no heat conversion or second warming. Oxygen from annual replacement of 1 m, at most a quarter for S17 chemosynthesis, half the fixed C accessible. No uptake without oxygen. Consumer respiration at 32/12 per g C oxidized, oxygen cap before feeding. No claim of extraterrestrial life.",
+  "design": "1200 yr, dt=1 and full dt=.5, seed=1..4. Start four consumers (primary, omnivore, middle specialist, apex). Annual request one body mass, yield .5 less .1 p(1-p) with inherited attack fraction p, turnover .2*2^((T-283.15)/20) per year, food caps from integrated turnover. At 100 yr remove middle specialist except no_change. Every 25 yr after removal, split 5 percent of a live mass-weighted omnivore-family donor, retaining 90 percent. Daughter inherits attack share perturbed uniformly +/-0.45 and clipped to [0,1]. No restored original identity or outside colonization. Explicit cohort floor 1e-10 g C. No splitting if either stock would breach floor.",
+  "outcomes": "Assess only a vacated function that had sustained positive feeding before removal. A daughter must use primary prey for a majority of its actual carbon diet and at least 10 percent of the removed specialist's final annual draw. Require 50 consecutive years of such flow for sustained replacement. Count separately supply to living apex from the replacement. Report original survivors, daughter births, active descendants, occupancy, actual mass flow, energy and carbon closure. Compare full, no_innovation, clones (no diet change), no_vent, no_oxygen, no_change (no removal), oxygen_low and oxygen_high (*0.1 and *10), fine. No retrospective parameter selection.",
+  "sources": [
+    "https://ssd.jpl.nasa.gov/sats/elem/",
+    "https://ssd.jpl.nasa.gov/sats/phys_par/",
+    "https://doi.org/10.1007/s11214-023-01007-4",
+    "https://doi.org/10.1029/2021JE006963",
+    "https://doi.org/10.1029/2024JE008928",
+    "https://pubmed.ncbi.nlm.nih.gov/18164730/",
+    "https://www.sciencedirect.com/science/article/pii/S1439179111001186"
+  ]
+}

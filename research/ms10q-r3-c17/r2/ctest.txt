@@ -1,0 +1,7 @@
+1/6 Test #1: s11_reference_0 ..................   Passed  296.83 sec
+2/6 Test #2: s11_midpoint_0 ...................   Passed  461.00 sec
+3/6 Test #3: s11_reference_1 ..................   Passed  278.72 sec
+4/6 Test #5: s11_reference_modes ..............   Passed    0.07 sec
+5/6 Test #4: s11_midpoint_1 ...................   Passed  452.53 sec
+6/6 Test #6: s11_midpoint_modes ...............   Passed    0.07 sec
+100% tests passed, 0 tests failed out of 6

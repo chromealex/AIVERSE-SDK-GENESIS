@@ -1,0 +1,4 @@
+{"body": "planet-of-an-f-star-hypothetical", "lat": -18.193, "lon": -138.604, "distance": 7.5, "tilt": 81, "heading": 280, "hour": 9.2, "without": ["stones"], "herds": [
+ {"file": "planet-of-an-f-star-hypothetical.grazer", "count": 5, "east": -13.0, "north": 1.0, "heading": 15, "spread": 6.2, "young": 0.2},
+ {"file": "planet-of-an-f-star-hypothetical.grazer", "count": 6, "east": -19.6, "north": 11.1, "heading": 0, "spread": 10.0, "young": 0.25},
+ {"file": "planet-of-an-f-star-hypothetical.predator", "count": 2, "east": -38.4, "north": -2.1, "heading": 20, "spread": 6.2, "young": 0, "grazes": false}]}

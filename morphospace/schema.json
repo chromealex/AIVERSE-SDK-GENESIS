@@ -1,0 +1,513 @@
+{
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "morphospace/1",
+      "default": "morphospace/1",
+      "description": "Exact wire version. Unknown versions are rejected."
+    },
+    "plant": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0,
+      "unit": "ratio",
+      "description": "Plant allocation. Animal allocation is 1 minus this value."
+    },
+    "symmetry": {
+      "type": "string",
+      "enum": [
+        "bilateral",
+        "radial",
+        "asymmetric"
+      ],
+      "default": "bilateral",
+      "description": "Global symmetry of the axial body plan."
+    },
+    "rays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64,
+      "default": 8,
+      "unit": "count",
+      "description": "Radial repetitions of the body, independent of appendage counts."
+    },
+    "segments": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 128,
+      "default": 8,
+      "unit": "count",
+      "description": "Longitudinal subdivisions along an axis."
+    },
+    "length": {
+      "type": "number",
+      "minimum": 0.001,
+      "maximum": 200,
+      "default": 1,
+      "unit": "m",
+      "description": "Primary axial length."
+    },
+    "width": {
+      "type": "number",
+      "minimum": 0.001,
+      "maximum": 100,
+      "default": 0.25,
+      "unit": "m",
+      "description": "Full transverse width."
+    },
+    "depth": {
+      "type": "number",
+      "minimum": 0.001,
+      "maximum": 100,
+      "default": 0.3,
+      "unit": "m",
+      "description": "Full second cross-section dimension."
+    },
+    "tilt": {
+      "type": "number",
+      "minimum": -3.141592653589793,
+      "maximum": 3.141592653589793,
+      "default": 0,
+      "unit": "rad",
+      "description": "Axis inclination, animal +Z toward +Y."
+    },
+    "bend": {
+      "type": "number",
+      "minimum": -3.141592653589793,
+      "maximum": 3.141592653589793,
+      "default": 0,
+      "unit": "rad",
+      "description": "Signed axial curvature control."
+    },
+    "taper": {
+      "type": "number",
+      "minimum": 0.001,
+      "maximum": 2,
+      "default": 0.2,
+      "unit": "ratio",
+      "description": "Relative terminal section, posterior or radial apex on the animal axis."
+    },
+    "head": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 2,
+      "default": 0.2,
+      "unit": "ratio",
+      "description": "Head length relative to length."
+    },
+    "neck": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 2,
+      "default": 0.1,
+      "unit": "ratio",
+      "description": "Neck length relative to length."
+    },
+    "tail": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 4,
+      "default": 0.2,
+      "unit": "ratio",
+      "description": "Axial extension relative to length."
+    },
+    "cover": {
+      "type": "string",
+      "enum": [
+        "smooth",
+        "scales",
+        "fur",
+        "feathers",
+        "shell",
+        "cloth",
+        "bark",
+        "ribs",
+        "skin",
+        "leaf",
+        "chitin",
+        "mucous"
+      ],
+      "default": "smooth",
+      "description": "Opaque surface intent, refined by organ role. Leaf blade, woody bark, hard chitin and wet mucous film are distinct. Cloth stays opaque. No geometry, label or asset lookup."
+    },
+    "ribs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 64,
+      "default": 0,
+      "unit": "count",
+      "description": "Longitudinal relief repetitions."
+    },
+    "color": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0,
+        "unit": "ratio"
+      },
+      "default": [
+        0.45,
+        0.32,
+        0.21
+      ],
+      "description": "Linear RGB, opaque"
+    },
+    "accent": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0,
+        "unit": "ratio"
+      },
+      "default": [
+        0.75,
+        0.62,
+        0.45
+      ],
+      "description": "Linear RGB, opaque"
+    },
+    "sensors": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 64,
+      "default": 2,
+      "unit": "count",
+      "description": "Number of sensory elements."
+    },
+    "sensorSize": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.06,
+      "unit": "ratio",
+      "description": "Relative to the smaller transverse body dimension."
+    },
+    "sensorPosition": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.9,
+      "unit": "ratio",
+      "description": "Fraction along head when present, otherwise along body."
+    },
+    "appendages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "limb",
+              "fin",
+              "wing",
+              "tentacle",
+              "antenna",
+              "spine",
+              "blade",
+              "tail",
+              "beak",
+              "digit",
+              "horn",
+              "flap",
+              "membrane",
+              "plate",
+              "trap",
+              "pitcher"
+            ],
+            "default": "limb",
+            "description": "Organ construction, never a reference label. membrane: gliding sheet along each flank; plate: armour band across the back; trap and pitcher: plant organs at leaf tips (animals ignore them, plants ignore animal kinds)."
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "paired",
+              "single",
+              "ring"
+            ],
+            "default": "paired",
+            "description": "Paired across X, unpaired, or a ring."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32,
+            "default": 1,
+            "unit": "count",
+            "description": "Pairs for paired, individual axes for single and ring."
+          },
+          "position": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0.5,
+            "unit": "ratio",
+            "description": "Attachment fraction from posterior 0 to anterior 1."
+          },
+          "spacing": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0,
+            "unit": "ratio",
+            "description": "Axial step as a fraction of body length around position."
+          },
+          "length": {
+            "type": "number",
+            "minimum": 0.0001,
+            "maximum": 100,
+            "default": 0.25,
+            "unit": "m",
+            "description": "Length of one appendage."
+          },
+          "width": {
+            "type": "number",
+            "minimum": 0.0001,
+            "maximum": 100,
+            "default": 0.05,
+            "unit": "m",
+            "description": "Full width of one appendage."
+          },
+          "depth": {
+            "type": "number",
+            "minimum": 0.0001,
+            "maximum": 100,
+            "default": 0.05,
+            "unit": "m",
+            "description": "Full second dimension of one appendage."
+          },
+          "segments": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32,
+            "default": 3,
+            "unit": "count",
+            "description": "Longitudinal subdivisions."
+          },
+          "yaw": {
+            "type": "number",
+            "minimum": -3.141592653589793,
+            "maximum": 3.141592653589793,
+            "default": 1.5707963267948966,
+            "unit": "rad",
+            "description": "From +Z toward +X, or phase of a ring."
+          },
+          "pitch": {
+            "type": "number",
+            "minimum": -3.141592653589793,
+            "maximum": 3.141592653589793,
+            "default": 0,
+            "unit": "rad",
+            "description": "From horizontal toward +Y."
+          },
+          "bend": {
+            "type": "number",
+            "minimum": -3.141592653589793,
+            "maximum": 3.141592653589793,
+            "default": 0,
+            "unit": "rad",
+            "description": "Signed curvature along the appendage."
+          },
+          "taper": {
+            "type": "number",
+            "minimum": 0.001,
+            "maximum": 2,
+            "default": 0.15,
+            "unit": "ratio",
+            "description": "Relative terminal section."
+          },
+          "digits": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 12,
+            "default": 0,
+            "unit": "count",
+            "description": "Terminal rays per appendage."
+          },
+          "color": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 0,
+              "unit": "ratio"
+            },
+            "default": [
+              0.45,
+              0.32,
+              0.21
+            ],
+            "description": "Linear RGB, opaque"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 32,
+      "default": [],
+      "description": "Ordered groups. Empty removes all appendages."
+    },
+    "axes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64,
+      "default": 1,
+      "unit": "count",
+      "description": "Primary plant axes at the base."
+    },
+    "spread": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 3.141592653589793,
+      "default": 0.4,
+      "unit": "rad",
+      "description": "Basal axis spread."
+    },
+    "orders": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 6,
+      "default": 0,
+      "unit": "count",
+      "description": "Branch recursion depth. Zero disables branching."
+    },
+    "branches": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32,
+      "default": 0,
+      "unit": "count",
+      "description": "Branch multiplicity control per axis."
+    },
+    "branchStart": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.3,
+      "unit": "ratio",
+      "description": "Fraction along parent where lateral branching begins."
+    },
+    "branchAngle": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 3.141592653589793,
+      "default": 0.7,
+      "unit": "rad",
+      "description": "Inclination of a branch to its parent."
+    },
+    "branchScale": {
+      "type": "number",
+      "minimum": 0.01,
+      "maximum": 1,
+      "default": 0.55,
+      "unit": "ratio",
+      "description": "Daughter length relative to parent length."
+    },
+    "leaves": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 128,
+      "default": 0,
+      "unit": "count",
+      "description": "Leaf multiplicity control. Zero disables leaves."
+    },
+    "leafLength": {
+      "type": "number",
+      "minimum": 0.0001,
+      "maximum": 100,
+      "default": 0.12,
+      "unit": "m",
+      "description": "Full leaf length."
+    },
+    "leafWidth": {
+      "type": "number",
+      "minimum": 0.0001,
+      "maximum": 100,
+      "default": 0.04,
+      "unit": "m",
+      "description": "Full blade width."
+    },
+    "leafAngle": {
+      "type": "number",
+      "minimum": -3.141592653589793,
+      "maximum": 3.141592653589793,
+      "default": 0.6,
+      "unit": "rad",
+      "description": "Leaf insertion angle."
+    },
+    "leafBend": {
+      "type": "number",
+      "minimum": -3.141592653589793,
+      "maximum": 3.141592653589793,
+      "default": 0.3,
+      "unit": "rad",
+      "description": "Signed blade curvature control."
+    },
+    "leafDivisions": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32,
+      "default": 0,
+      "unit": "count",
+      "description": "Lateral divisions of the blade, zero for an undivided blade."
+    },
+    "leafColor": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0,
+        "unit": "ratio"
+      },
+      "default": [
+        0.12,
+        0.48,
+        0.07
+      ],
+      "description": "Linear RGB, opaque"
+    },
+    "variation": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.1,
+      "unit": "ratio",
+      "description": "Strength of seed-dependent variation."
+    }
+  },
+  "required": [
+    "version",
+    "plant"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295,
+      "default": 42,
+      "description": "External uint32 seed, passed separately, never a vector property"
+    }
+  },
+  "title": "morphospace/1",
+  "description": "Full dimensions in m, radians, ratios dimensionless. Y up, +Z forward."
+}

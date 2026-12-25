@@ -1,0 +1,9 @@
+{
+  "question":"At a specified common migration rate, what minimum share of external torque must act on Enceladus to supply each S22 heat requirement after paying for Dione?",
+  "inputs":"Use the S19 pair and S23 torque law. Invert all three sets of requirements from locking/summary.py. Nominal 9 Gyr from Nimmo et al. 2023 Table 1, plus S23 5 and 20 Gyr sensitivity cases. Dione sinks of 0, 5 and 25 GW are scenarios, not measurements.",
+  "conditional_fits":"Lainey et al. 2020 Table 1 in units of 10^-4 for inverse Q at each moon. Keep the four imposed Enceladus heating rates separate. Propagate each marginal +/- one reported error as a rectangle clipped to nonnegative torque. Report the resulting time span, feasibility at the three times and the Dione residual at the central values. No probability or independent validation.",
+  "columns":["imposed_gw","e","e_error","d","d_error"],
+  "fits":[[3,3.1,1.2,3.9,2.2],[10,4.7,1.2,3.6,2.2],[33,8.7,1.3,3.0,2.2],[55,13.0,1.3,2.3,2.2]],
+  "controls":"Zero power share equals angular momentum fraction. Round-trip all S23 records, reject nonphysical inputs, independently reconstruct the inverse using S19 constants and both numerical modes. Compare drift in cm/yr. Counts refer to discrete grid cases only.",
+  "sources":["https://doi.org/10.1007/s11214-023-01007-4","https://arxiv.org/abs/2006.06854"]
+}

@@ -1,0 +1,61 @@
+{
+ "asis": [],
+ "no macro": [
+  [
+   "  mat3 A=mat3(mcAxis[0].xyz,mcAxis[1].xyz,mcAxis[2].xyz); vec3 at=d*A",
+   "  if(d.x<1e30) return;\n  mat3 A=mat3(mcAxis[0].xyz,mcAxis[1].xyz,mcAxis[2].xyz); vec3 at=d*A"
+  ]
+ ],
+ "no noise": [
+  [
+   "float n1=mcNoise(bb,q,2.,11u)*.55+.2,n2=mcNoise(bb,q,.8,14u)*.55+.2,",
+   "float n1=.5,n2=.5,"
+  ]
+ ],
+ "no textures": [
+  [
+   "vec4 f=textureGrad(MC_FORM,vec3(uv,float(i)),G*gx,G*gy),l=textureGrad(MC_LOOK,vec3(uv,float(i)),G*gx,G*gy);",
+   "vec4 f=vec4(.5),l=vec4(.5);"
+  ]
+ ],
+ "lod by hand": [
+  [
+   "vec4 f=textureGrad(MC_FORM,vec3(uv,float(i)),G*gx,G*gy),l=textureGrad(MC_LOOK,vec3(uv,float(i)),G*gx,G*gy);",
+   "vec3 qq=vec3(uv,float(i)); vec2 g1=G*gx*float(textureSize(MC_FORM,0).x),g2=G*gy*float(textureSize(MC_FORM,0).x); float lod=.5*log2(max(max(dot(g1,g1),dot(g2,g2)),1e-6)); vec4 f=textureLod(MC_FORM,qq,lod),l=textureLod(MC_LOOK,qq,lod);"
+  ]
+ ],
+ "one copy": [
+  [
+   "if(w.y>0.) mcLay(",
+   "if(false) mcLay("
+  ],
+  [
+   "if(w.z>0.) mcLay(",
+   "if(false) mcLay("
+  ]
+ ],
+ "no shadow": [
+  [
+   "shade=sunShadeOff(v_pos,up,0.1)",
+   "shade=1.0"
+  ]
+ ],
+ "flat plane only": [
+  [
+   "if(planes.x>.5) mcCoat(",
+   "if(planes.x>-1.) mcCoat("
+  ]
+ ],
+ "nothing": [
+  [
+   "    float fade=g_misc.z>0.3?",
+   "    if(g_misc.z>-9.0){o_color=vec4(v_sun*0.2,1.0);return;}\n    float fade=g_misc.z>0.3?"
+  ]
+ ],
+ "no light of lamp": [
+  [
+   "torchOn(v_pos,n,up,g_offset.w)",
+   "vec3(0.0)"
+  ]
+ ]
+}

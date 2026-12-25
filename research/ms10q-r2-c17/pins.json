@@ -1,0 +1,47 @@
+{
+  "morphospace/junctions.py": {
+    "owner": 7,
+    "sha": "4f934efc10753e1e99640a68845d4ca262a873ca",
+    "sha256": "6cb892e8fee96fa88b2c64641c6de33a9bdb3dd124b09eedc2e030f8d4edf394"
+  },
+  "morphospace/source_components.py": {
+    "owner": 1,
+    "sha": "53214fd3f9263244020b256e8daa4acdd80b480b",
+    "sha256": "feb28ce80762bba82254e6013786d5a136ec02ac728fa33c35bf5ad3bee8a91d"
+  },
+  "morphospace/crossing_graph.py": {
+    "owner": 18,
+    "sha": "484459c9306a79dbf290ecf85efd0693d1e2c649",
+    "sha256": "518aa3390a6979c30c1d9dbb144e0dd0976a1044f4d9751002fe1470771eb5c1"
+  },
+  "morphospace/contact_regions.py": {
+    "owner": 12,
+    "sha": "f66b7240e81468a5bef65b5903796ddd6586d7c2",
+    "sha256": "42161296f24bc1f70c3c9787977179d46792bd30077731d94b23498c53747cb8"
+  },
+  "morphospace/root_contacts.py": {
+    "owner": 19,
+    "sha": "88cc0e767b2779b8d9f56afb7e3e1ee3a0adfd95",
+    "sha256": "50759c72dca5407bbacf182552ee03a21fcd1cdcd4dbba9013d3f188f49f97a4"
+  },
+  "morphospace/branch_contacts.py": {
+    "owner": 20,
+    "sha": "4380591195dd29e5044c2115bbd6c5c8ec6815d9",
+    "sha256": "21d333334a0eba4754916765bebee676b4b8b064de1fd64dd29b032392c915cc"
+  },
+  "morphospace/mesh.py": {
+    "owner": 23,
+    "sha": "af837dda99fb9dda673cd1aae84544f65e5dc8d7",
+    "sha256": "456d117b4199ff6d156c40e2530af04a4b054914529a4c6ea19c01928bf9bf6c"
+  },
+  "morphospace/fillets.py": {
+    "owner": 9,
+    "sha": "9895a1fbe19b8547ba61d4f252ef85109c6daff9",
+    "sha256": "49f391ba4590bceb16d723746c46db125baffee6508cf12d100fa07ee1d00024"
+  },
+  "morphospace/sections.py": {
+    "owner": 6,
+    "sha": "c271aa9089c3ceffea7af9c8d94b597a81edfbd1",
+    "sha256": "ca58d5db2b2cd12c45725d7b0fd1b90443ba655718333bd0dfeaa15867fcb28e"
+  }
+}

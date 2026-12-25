@@ -1,0 +1,6 @@
+{
+  "base": "72c4e095cf5446f2907ca9d2a44d2d543c61379c",
+  "scope": "AIVERSE-only flight to Copernicus using V1 imagery, measured surfaces, dynamic level of detail and streamed STRATA geometry. Local rocks and MACRO3 grains are modelled, outside the resolution of the measured data.",
+  "frame": "Anchor at the measured centre of Copernicus, east +X, outward +Y, south +Z. One shared camera scale with distances in metres.",
+  "checks": "Capture native frames over multiple decades of altitude, compare same-camera detail controls, verify active renderer counters and page residency transitions, test the packaged plugin in both numerical modes. Preserve V1 assets. No changes to the engine."
+}

@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>slider</title>
+<style>body{margin:0;height:600px}input{position:absolute;left:100px;top:100px;width:416px;height:40px;margin:0;opacity:0}canvas{position:absolute;left:0;top:200px;width:800px;height:300px;background:#123}</style>
+<canvas></canvas><input type="range" min="0" max="400" step="1" value="0"><script src="../examples/atlas/slide.js"></script>
+<script>
+// The canvas takes the pointer for itself, as the scene does. The slider writes down all it hears.
+const i = document.querySelector('input'), c = document.querySelector('canvas'); window.heard = [];
+for (const n of ['pointerdown', 'pointerup', 'pointercancel', 'input', 'change', 'click']) i.addEventListener(n, () => heard.push(n));
+c.addEventListener('pointerdown', e => c.setPointerCapture(e.pointerId));
+</script>

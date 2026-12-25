@@ -1,0 +1,42 @@
+{
+  "calls": 56,
+  "gained": 0,
+  "lost": 0,
+  "modesAgree": true,
+  "qualifiedBothSeeds": 1,
+  "replayComplete": false,
+  "seeds": {
+    "42": {
+      "exported": 6,
+      "first": {
+        "incomplete root seam": 1,
+        "inconsistent triple crossing": 1,
+        "join: inconsistent contact side": 1,
+        "join: no oriented float32 triangulation": 1,
+        "no transverse contact": 1,
+        "open seam at previous contact": 1,
+        "pass": 1,
+        "self-touching contour": 1,
+        "smoothness": 5,
+        "unmatched crossing incidence": 1
+      },
+      "sameBaselineBytes": 1
+    },
+    "43": {
+      "exported": 6,
+      "first": {
+        "inconsistent triple crossing": 1,
+        "join: inconsistent contact side": 1,
+        "join: no oriented float32 triangulation": 1,
+        "no oriented float32 triangulation": 1,
+        "no transverse contact": 1,
+        "open seam at previous contact": 1,
+        "pass": 1,
+        "self-touching contour": 1,
+        "smoothness": 5,
+        "unmatched crossing incidence": 1
+      },
+      "sameBaselineBytes": 1
+    }
+  }
+}

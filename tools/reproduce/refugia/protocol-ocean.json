@@ -1,0 +1,34 @@
+{
+  "experiment": "Science S14. Gas exchange, vertical transport and the marine carbon pump",
+  "base": "e5c1ea5d",
+  "inputs": "Use the S13 forcing, S12 annual water temperature, pressure-adjusted O2 saturation, S10 geology, current PAR and the exact same export as the web for this interval. Export is 20 percent of surplus after algal replacement. No feedback on imposed atmospheric ppm. No fossil or diversity data enter these equations.",
+  "layers": {
+    "thicknessM": [
+      50,
+      450
+    ],
+    "waterKgM3": 1025,
+    "tempC": "Surface = S12 water. Lower starts 8 K colder and relaxes toward the surface anomaly on its mixing turnover time with a prescribed 8 K contrast and 0 C lower bound. No closed heat budget here.",
+    "exchangeMYear": 25,
+    "exchangeFormula": "25 times mixing times (1+4 times local ventilation) for equal and opposite tracer transport. Nominal ventilation is 1 on 64 sites and 0 elsewhere. Mixing factors 0.5, 1, 2. Transport includes renewal, not molecular diffusivity."
+  },
+  "gas": {
+    "rmsWindMs": 5,
+    "reference": "Wanninkhof 2014, gas-specific Sc(S=35,T) and 0.251 U^2 (Sc/660)^(-1/2) cm/h. Transfer multiplier 0.5, 1, 2. Atmospheric ppm/1e6 at 1 atm for equilibrium dissolved CO2. Carbonate alkalinity 0.0022 mol/kg, temperature bounded to 5..35 C per S13. Fast sulfide oxidation. No sulfide gas transfer."
+  },
+  "pump": {
+    "organic": "Prescribed net organic export fixes surface DIC and releases oxygen, 32/12 g O2/g C. Remaining community assimilation and breathing outside the net-export ledger.",
+    "toSeafloor": "5^(-0.858) of export, Martin et al. 1987 from nominal 100 m reference to 500 m. Passage to 100 m has no additional loss. The remainder is remineralized in lower water.",
+    "activeSedimentTurnoverYears": 10,
+    "permanentFractionOfTurnover": 0.1,
+    "controls": "Mass entering deposits, active stock, release and burial retained separately. The other 90 percent of turnover returns as lower DIC and consumes oxygen equivalents."
+  },
+  "numerics": "Implicit Euler for vertical and surface exchange, exact active-sediment turnover and analytic carbonate quadratic. Time averaged organic rate held over each block. S13 10000-year initial block followed by event blocks and split-step sensitivity in joint protocol.",
+  "checks": [
+    "Before crisis measurements report background surface and deep oxygen, sulfide and carbon using nominal atmospheric input. Retain all failing cases.",
+    "Closed-column carbon, redox-equivalent and sediment residuals below 1e-8 scaled to total throughput with a 1 g/m2 floor on reference runs.",
+    "No exchange and no export preserve stocks. No transport isolates the deep reservoir in a short pulse. Increasing ventilation lowers deep oxygen debt. Test gas flux direction for oxygen and CO2 independently.",
+    "Decreasing errors with 24, 48, 96 substeps versus 192 for a loaded year. Repeatability. Check large and small time steps."
+  ],
+  "integration": "61457eb1"
+}

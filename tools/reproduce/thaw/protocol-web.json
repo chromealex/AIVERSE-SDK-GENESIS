@@ -1,0 +1,16 @@
+{
+  "parent": "8075e99d0024b2b4f0dd4717abaf421ef2a0d302",
+  "scope": "S16 two habitats, same initial stock, capacities, meal order, migration dates and three dormancy cohorts. Hypothetical assumptions independent of observation screens. Use standard thermal adaptation and sea-ice productivity.",
+  "energy": "External source q=.1 W per m2 on S14 corridor cells, zero elsewhere, distinct from the existing 2 W per m2 ocean exchange. At most .95 q for a subgrid warm patch and .05 q in chemical free energy from independent donors. Unused power exits, never transferred between channels. Lower habitat alone accesses the patch. Heat exchange coefficient 5 W m-2 K-1 on a 0.001 footprint. Warming reaches at most 12 C or ambient if warmer. Effective increment limited by available thermal power. No injection back into the climate grid.",
+  "chemo": "For each square metre and 365-day year limit spent donor energy by its 5 percent allocation, by oxygen from 1 m of incoming water at ambient concentration using 12500 J per g O2, and by 1 g entering inorganic carbon. Net storage yield 15 percent of spent energy at 40000 J per g C. No aerobic fixation without oxygen. Allocate at most half of fixed carbon to primary consumers in contact habitat after ordinary food. Keep the donor stream external to S14 chemistry. For the food cue include local production in the corresponding lower habitat half, without adding it to the exported or detrital stock.",
+  "omnivory": "Ordinary S14 guild switching costs 10 percent of substitutions. With omnivory, middle predators may eat unclaimed accessible algae after primary consumers and S16 supplementary feeding. Apex predators may eat unused accessible primary turnover in their block after middle predation. Give priority to native prey, then S16 alternative rations, then these bypasses. Charge 20 percent of bypass intake. Debit all sources by actual gross usage. no_switching disables within-tier substitution only; no_omnivory disables both bypasses only. Preserve all original stock and turnover limits.",
+  "links": "Count positive flow and live endpoints on 960 ordinary directed links after each step. A return requires prior use, an interruption, renewed use and at least ten more observed years of feeding. Record separate active bypass links between apex and primary consumers. New rations cannot resurrect extinct populations. Compare full and fixed-albedo paths and individual ablations on paired controls. No parameter tuning.",
+  "tests": "Bound heat plus donor energy, chemical carbon and oxygen. Verify no-vent, no-heat, no-chemical, oxygen-free, no-switching and no-omnivory limits; positive consumption after interruption, disappearance, carbon closure, temporal refinement and viable backgrounds.",
+  "sources": [
+    "https://doi.org/10.5194/se-1-5-2010",
+    "https://doi.org/10.1073/pnas.1804351115",
+    "https://pubmed.ncbi.nlm.nih.gov/11541662/",
+    "https://pubmed.ncbi.nlm.nih.gov/23422235/",
+    "https://doi.org/10.1007/s00227-010-1602-6"
+  ]
+}

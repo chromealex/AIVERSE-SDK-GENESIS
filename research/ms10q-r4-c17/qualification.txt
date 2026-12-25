@@ -1,0 +1,5 @@
+1/4 Test #1: r4_synthetic_0 ...................   Passed    0.46 sec
+2/4 Test #2: r4_qualification_0 ...............***Failed    0.13 sec
+3/4 Test #3: r4_synthetic_1 ...................   Passed    0.46 sec
+4/4 Test #4: r4_qualification_1 ...............***Failed    0.14 sec
+50% tests passed, 2 tests failed out of 4

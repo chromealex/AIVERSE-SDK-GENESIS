@@ -1,0 +1,50 @@
+# Which licence covers which file of ours. The last line that matches a path wins; `folder/` means all in it.
+# `code` and `media` split a folder by the kind of file: see tests/licences.py.
+# Work of other people keeps its own licence: NOTICE.
+*                              Apache-2.0
+docs/                          Apache-2.0 | media CC-BY-NC-4.0
+brand/                         none
+paper/                         Apache-2.0 | media CC-BY-4.0
+examples/atlas/                PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+examples/atlas/words.js        Apache-2.0
+examples/catalog/              PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+examples/craft/                PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+examples/places/               PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+examples/planet/               PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+examples/planets/              PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+examples/showcase/             PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+examples/site/                 PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+examples/solar/                PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+examples/stage/                PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+examples/world/                PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+examples/scene/WildScene.cpp   PolyForm-Noncommercial-1.0.0
+examples/scene/Scene.cpp       PolyForm-Noncommercial-1.0.0
+examples/scene/kit/            PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+examples/atlas.py              PolyForm-Noncommercial-1.0.0
+examples/catalog.py            PolyForm-Noncommercial-1.0.0
+examples/coats.py              PolyForm-Noncommercial-1.0.0
+examples/evolution.py          PolyForm-Noncommercial-1.0.0
+examples/drift.py              PolyForm-Noncommercial-1.0.0
+examples/herds.py              PolyForm-Noncommercial-1.0.0
+examples/showcase.py           PolyForm-Noncommercial-1.0.0
+examples/site.py               PolyForm-Noncommercial-1.0.0
+tools/blender/                 PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/cities/                  PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/craft/                   PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/desktop/                 PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/eola/                    PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/globe/                   PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/landmarks/               PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/macro/                   PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/mars/                    PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/moon/                    PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/places/                  PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/plants/                  PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/seasons/                 PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/silt/                    PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/site/                    PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/solar/                   PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/street/                  PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/traffic/                 PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/world/                   PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0
+tools/reproduce/lunar/         PolyForm-Noncommercial-1.0.0 | media CC-BY-NC-4.0

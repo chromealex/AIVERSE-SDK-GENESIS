@@ -1,0 +1,88 @@
+{
+  "stage": "Science S7",
+  "scope": "Conditional productivity and maintenance ceilings for independent one-square-metre patches. No reconstruction of living ecosystems.",
+  "baseline": "d615c73b50d0a3a4e827df1d1fc75a8e0d2f96d3",
+  "input": {
+    "file": "docs/absorption/scan.csv",
+    "sha256_lf": "0fe5ef8e200b704de6a771c76fee207e37cdd9b396cf41cfd4618789fc3d3784",
+    "band": "par",
+    "step_nm": 0.25,
+    "angles": 32,
+    "endpoints": {
+      "resolved": "passed_photons_m2_s",
+      "upper": "passed_upper_photons_m2_s"
+    },
+    "sources": [
+      "solar",
+      "near",
+      "miller"
+    ],
+    "columns": [
+      "bare",
+      "ozone30",
+      "ozone300",
+      "oxygen",
+      "mixed"
+    ],
+    "depths_m": [
+      0,
+      0.1,
+      1,
+      10,
+      100
+    ]
+  },
+  "grid": {
+    "nutrient_scale": [
+      1,
+      0.25
+    ],
+    "light_fraction": [
+      1,
+      0.5
+    ],
+    "animal_mass_g": [
+      10,
+      100
+    ],
+    "background_g_o2_m2_day": [
+      0,
+      0.37
+    ]
+  },
+  "plants": {
+    "seconds_per_day": 86400,
+    "illumination": "Equal integrated photon count. Constant irradiance or twice the rate for half a model day and dark otherwise. Not a physical day at Kerr.",
+    "law": "Saturating hyperbolic tangent, prescribed stock, no photoinhibition. Maximum slope bounded by 8 PAR photons per C. Respiration throughout. Daily net O2 equals signed net C times 32/12.",
+    "replacement_days": 10,
+    "food": "Reserve standing biomass / 10 per day. Only excess net carbon after replacement is available. Report 10-day equivalents independently, never add them to the flow."
+  },
+  "animals": {
+    "oxygen_volume_m3_per_m2": 1,
+    "initial_g_o2_m2": 8,
+    "reserve_g_o2_m2": 5,
+    "duration_days": 365,
+    "assimilation_fraction": 0.5,
+    "metabolism": "Resting teleost regression, ln(mmol O2/h) = 0.80 ln(mass in g) - 5.43.",
+    "limits": "Minimum of ration and oxygen budgets for one model year. Vent above initial, track unmet deficit below reserve. Background sink is independent of new production. No import."
+  },
+  "checks": {
+    "relative": 1e-8,
+    "absolute": 1e-11,
+    "expected_rows": 2400,
+    "requires": [
+      "S6 checksum and schema including both light endpoints",
+      "both local numeric modes agree",
+      "fixed photons when light fraction changes",
+      "PAR cap, carbon, oxygen and animal maintenance budgets",
+      "no output above either ceiling",
+      "no gain from less light or nutrients or greater background demand",
+      "no double counting of the standing stock or separate depths"
+    ]
+  },
+  "references": [
+    "https://doi.org/10.4319/lo.1976.21.4.0540",
+    "https://doi.org/10.1046/j.1365-2656.1999.00337.x",
+    "https://doi.org/10.1002/rra.70011"
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "data": "Amirian et al., Zenodo 21908199 v1, pi-14C-raw-data.csv, CC BY 4.0",
+  "url": "https://zenodo.org/records/21908199/files/pi-14C-raw-data.csv?download=1",
+  "sha256": "6651640ae5ff607f7fc82e13429741ac7507b8134e3c38894fd5f4c23b2b429f",
+  "target": "14C photosynthesis_rate in mg C (mg chlorophyll a)^-1 h^-1 at experimental irradiance W m^-2. Not a field daily production or a mortality outcome.",
+  "scope": "Rows grouped by reportName. Use metadata to split before reading responses for modelling. Hold out entire reports and whole 1 degree cells. No imputation, curve fits or labels from other files.",
+  "sample": "Reject missing report, invalid coordinate, out-of-range latitude or longitude. Cell=floor(lat),floor(lon), pole +90 maps to 89 and longitude +180 to -180. Remove every cell occupied by multiple reports. For each remaining cell keep all trials from the smallest SHA256 of latitude|longitude|date|depth in the original strings. Use only finite rates and finite nonnegative light. Retain negative rates. No target-dependent outlier exclusions.",
+  "ids": "First 16 hex characters of SHA256 of UTF-8 reportName. Sorted groups, first nine test, next nine calibration, remaining eleven train. Groups and cells checked disjoint.",
+  "groups": {
+    "test": [
+      "07688a1253a704fb",
+      "255e67d1a71c0e1b",
+      "2d7f672e7d74daa9",
+      "38c8812dc19f0f05",
+      "3a2c8693ee04ad03",
+      "3bef0746beaf9620",
+      "3cbb7abf50ec59b6",
+      "3cce3bdb70ccd89a",
+      "41b69b68b6fbd223"
+    ],
+    "calibration": [
+      "510956fb24cb49c4",
+      "558e443c3698eae3",
+      "5dd246395e0e3284",
+      "74a1640b875cbc15",
+      "7a41a7a6f2de5dfa",
+      "7f7bb3c7778c7175",
+      "81c69bb85eaeba8d",
+      "87c1405104db8ed7",
+      "89126615cd2a5900"
+    ],
+    "train": [
+      "8bb5a95bc5c15c52",
+      "a1feb15830ea1d00",
+      "accf55abc1355310",
+      "b0dd13c3d8804cea",
+      "c00011c71d016935",
+      "dc2dc73f4aafc6a5",
+      "dfcad0fbf2267e29",
+      "f42d0983c1faeede",
+      "f45214082a098e72",
+      "f5caee5dad64c71e",
+      "ff68792fe174f4c5"
+    ]
+  },
+  "model": "S7 tanh. Reference 1 g carbon/m2 with mass C:Chl=50, interception .25, conversion 4.57 micromol photons per joule, 10 intercepted photons/C. Fixed initial slope 0.24678 in target units per W m^-2. Pmax=4 times scale. Only scale passes to regional simulation.",
+  "fit": "Minimise train-only row MSE averaged equally across reports, scale from .05 to 3 inclusive in .01 steps, lowest on tie. Fit all rows before averaging predictions within each report.",
+  "models": "full calibrated, no_scaling scale=1, no_light fixed at pooled train median irradiance with fitted scale, median fixed at median train report-average rate.",
+  "prediction": "Target is mean rate over the trial set of a new report. Nine calibration group residuals observed minus predicted yield nine equally weighted forecast draws by addition. Unclipped 90% two-sided split conformal PI uses order ceil((n+1)*.90) of absolute group residuals. No rowwise coverage guarantee.",
+  "metrics": "Unweighted test report MAE, RMSE, signed mean residual (observed minus predicted), ensemble CRPS, empirical PI coverage and mean width. Secondary report-balanced row MAE and RMSE. Report absolute full error minus alternative for each held-out report. No tuning on test. Report any misses.",
+  "uncertainty": "Resample test reports with replacement in matched draws, n=9, Python Random(10), 5000 replicates. Central percentile 95% bootstrap CI (nearest lower order statistic) for mean signed residual and paired MAE deltas, conditional on fixed fitted parameters."
+}

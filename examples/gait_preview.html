@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<!-- Headless viewer driven by examples/gait_preview.py. Not meant to be opened by hand,
+     though it works: gait_preview.py --serve prints its URL. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>GENESIS gait preview</title>
+<style>
+  html,body{margin:0;padding:0;background:#dfe3e6;overflow:hidden}
+  canvas{display:block}
+  #hud{position:absolute;left:8px;top:6px;font:13px/1.35 monospace;color:#1d2428;
+       background:rgba(255,255,255,.72);padding:3px 7px;border-radius:3px;white-space:pre}
+</style>
+<script type="importmap">
+{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="hud"></div>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+
+const q = new URLSearchParams(location.search);
+const W = +(q.get('w') || 640), H = +(q.get('h') || 420);
+const renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(1);
+renderer.setSize(W, H);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+const hud = document.getElementById('hud');
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xdfe3e6);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6b6250, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(2, 5, 4);
+scene.add(sun);
+
+let S = null;  // state of the loaded creature
+const tmp = new THREE.Vector3();
+
+function bonesOf(root){ const b=[]; root.traverse(o=>{ if(o.isBone) b.push(o); }); return b; }
+
+function bindBox(root){
+  // Lowest/highest vertex of the bind pose: raw positions through the mesh node transform.
+  const box = new THREE.Box3();
+  root.updateMatrixWorld(true);
+  root.traverse(o=>{
+    if(!o.isMesh) return;
+    const p = o.geometry.attributes.position;
+    for(let i=0;i<p.count;i++){ tmp.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld); box.expandByPoint(tmp); }
+  });
+  return box;
+}
+
+window.loadCreature = async function(url, clipName){
+  if(S){ scene.remove(S.group); S.markers.forEach(m=>scene.remove(m)); S=null; }
+  const gltf = await new GLTFLoader().loadAsync(url);
+  const model = gltf.scene;
+  const group = new THREE.Group(); group.add(model); scene.add(group);
+  model.traverse(o=>{ if(o.isMesh) o.frustumCulled=false; });
+  const clips = gltf.animations.map(a=>({name:a.name, duration:a.duration}));
+  const clip = gltf.animations.find(a=>a.name===clipName);
+  const box = bindBox(model);  // before any animation is applied
+  const bones = bonesOf(model);
+  const size = box.getSize(new THREE.Vector3());
+  // Feet: leaf bones whose rest height is close to the ground.
+  const ground = box.min.y;
+  const feet = bones.filter(b=>!b.children.some(c=>c.isBone)).filter(b=>{
+    b.getWorldPosition(tmp); return tmp.y - ground < 0.12*size.y; });
+  // Body bone: the one carrying the largest translation track (root motion), else the skeleton root.
+  let body = bones.find(b=>!(b.parent && b.parent.isBone)) || model;
+  if(clip){
+    let best=0;
+    for(const tr of clip.tracks){
+      if(!tr.name.endsWith('.position')) continue;
+      const v=tr.values, n=v.length/3;
+      const d=Math.hypot(v[3*(n-1)]-v[0], v[3*(n-1)+2]-v[2]);
+      const b=model.getObjectByName(tr.name.slice(0,-9));
+      if(b && d>best){ best=d; body=b; }
+    }
+  }
+  // Grid spacing: a power of ten near a quarter of the creature size.
+  const step = Math.pow(10, Math.round(Math.log10(Math.max(size.x,size.y)/4)));
+  scene.remove(scene.getObjectByName('grid'));
+  // Ground grid: a long strip along the walking axis, narrow across it.
+  const R = Math.max(size.x, size.y), ex = Math.ceil(25*R/step)*step, ez = Math.ceil(1.5*R/step)*step;
+  const pts = [], major = [];
+  for(let i=-Math.round(ex/step); i<=Math.round(ex/step); i++) (i%5 ? pts : major).push(i*step,0,-ez, i*step,0,ez);
+  for(let i=-Math.round(ez/step); i<=Math.round(ez/step); i++) (i%5 ? pts : major).push(-ex,0,i*step, ex,0,i*step);
+  const g2 = new THREE.Group();
+  for(const [p,c] of [[pts,0x8f9aa1],[major,0x3e4850]]){
+    const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(p,3));
+    g2.add(new THREE.LineSegments(gg, new THREE.LineBasicMaterial({color:c})));
+  }
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(2*ex, 2*ez).rotateX(-Math.PI/2),
+    new THREE.MeshBasicMaterial({color:0xc4cacf, polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1}));
+  g2.add(plane);
+  g2.name='grid'; g2.position.set((box.min.x+box.max.x)/2, ground, (box.min.z+box.max.z)/2); scene.add(g2);
+  const markers = feet.map(()=>{
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.018*Math.max(size.x,size.y),16,8),
+                             new THREE.MeshBasicMaterial({color:0x22aa44, depthTest:false}));
+    m.renderOrder = 10; scene.add(m); return m; });
+  const mixer = new THREE.AnimationMixer(model);
+  let action = null;
+  if(clip){ action = mixer.clipAction(clip); action.setLoop(THREE.LoopOnce); action.clampWhenFinished=true; action.play(); }
+  S = {group, model, mixer, action, clip, box, size, ground, feet, markers, body, bones, step,
+       cycle: new THREE.Vector3(), name: url.split('/').pop()};
+  // Displacement of the body bone over one cycle (root motion), applied per completed cycle.
+  if(clip){
+    const p0 = poseAt(0), p1 = poseAt(clip.duration);
+    S.cycle.subVectors(p1, p0); S.cycle.y = 0;
+    if(S.cycle.length() < 1e-4) S.cycle.set(0,0,0);
+  }
+  // Lowest height each foot bone reaches during the clip: contact is judged against it,
+  // because a foot bone may sit above the sole (e.g. inside a hoof).
+  S.footMin = feet.map(()=>Infinity);
+  for(let i=0; i<=64; i++){
+    poseAt(clip ? i*clip.duration/64 : 0);
+    feet.forEach((b,k)=>{ S.footMin[k] = Math.min(S.footMin[k], b.getWorldPosition(tmp).y); });
+  }
+  return {clips, found: !!clip, duration: clip ? clip.duration : 0,
+          bind: {min: box.min.toArray(), max: box.max.toArray()},
+          feet: feet.map(b=>b.name), footMin: S.footMin, body: body.name, cycleShift: S.cycle.toArray()};
+};
+
+function poseAt(t){
+  S.group.position.set(0,0,0);
+  if(S.action){ S.action.reset(); S.action.play(); }  // LoopOnce actions pause when finished
+  S.mixer.setTime(t);
+  S.model.updateMatrixWorld(true);
+  return S.body.getWorldPosition(new THREE.Vector3());
+}
+
+const camSide = new THREE.OrthographicCamera(-1,1,1,-1,0.01,1000);
+const camQ = new THREE.PerspectiveCamera(30, W/H, 0.01, 1000);
+
+window.renderFrame = function(t, view, label, contactEps){
+  const T = S.clip ? S.clip.duration : 0;
+  let k = 0, local = 0;
+  if(T > 0){ k = Math.floor(t/T + 1e-9); local = t - k*T; if(local < 0) local = 0; }
+  const body = poseAt(local);
+  S.group.position.copy(S.cycle).multiplyScalar(k);
+  S.model.updateMatrixWorld(true);
+  S.group.updateMatrixWorld(true);
+  const bodyW = S.body.getWorldPosition(new THREE.Vector3());
+  const {box, size, ground} = S;
+  const cx = S.cycle.lengthSq() > 0 ? bodyW.x : (box.min.x + box.max.x)/2;
+  const cz = S.cycle.lengthSq() > 0 ? bodyW.z : (box.min.z + box.max.z)/2;
+  const cy = ground + size.y*0.5;
+  const span = Math.max(size.x*1.35, size.y*1.35*W/H, 0.1);
+  let cam;
+  if(view === 'side'){
+    cam = camSide;
+    const hw = span/2, hh = hw*H/W;
+    cam.left=-hw; cam.right=hw; cam.top=hh; cam.bottom=-hh;
+    // Slightly elevated so the ground grid reads as a plane, still close to a true side view.
+    // Wide, sprawling bodies get a flatter view so near and far feet stay near the ground line.
+    const el = Math.min(THREE.MathUtils.degToRad(12), Math.atan(0.06*size.y/Math.max(size.z/2, 1e-6)));
+    cam.position.set(cx, cy + 10*span*Math.sin(el), cz + 10*span*Math.cos(el)); cam.lookAt(cx, cy, cz);
+    cam.near = 0.01; cam.far = 40*span; cam.updateProjectionMatrix();
+  } else if(view === 'top'){
+    cam = camSide;
+    const hw = Math.max(size.x, size.z*W/H, 0.8*size.y)*0.65, hh = hw*H/W;
+    cam.left=-hw; cam.right=hw; cam.top=hh; cam.bottom=-hh;
+    cam.up.set(0,0,-1);  // +X right, creature's right side (+Z) at the bottom
+    cam.position.set(cx, ground + 10*span, cz); cam.lookAt(cx, ground, cz);
+    cam.near = 0.01; cam.far = 40*span; cam.updateProjectionMatrix();
+    cam.up.set(0,1,0);
+  } else {
+    cam = camQ;
+    const half = THREE.MathUtils.degToRad(15);  // half of the vertical field of view
+    const d = Math.max(0.4*size.length()/Math.sin(half), 0.62*size.y/Math.tan(half));
+    const dir = new THREE.Vector3(0.75, 0.45, 1).normalize();
+    cam.position.set(cx, cy, cz).addScaledVector(dir, d); cam.lookAt(cx, cy - size.y*0.1, cz);
+    cam.near = d/50; cam.far = d*50; cam.updateProjectionMatrix();
+  }
+  const eps = contactEps * size.y;
+  const feet = S.feet.map((b,i)=>{
+    const p = b.getWorldPosition(new THREE.Vector3());
+    const on = p.y - S.footMin[i] < eps;
+    S.markers[i].position.copy(p).setY(p.y - S.footMin[i] + ground);  // drawn on the sole
+    S.markers[i].material.color.set(on ? 0x18b04a : 0xd04040);
+    return {name:b.name, p:p.toArray(), contact:on};
+  });
+  hud.textContent = label;
+  renderer.render(scene, cam);
+  return {t, local, cycle:k, feet, body: bodyW.toArray()};
+};
+window.ready = true;
+</script>
+</body>
+</html>

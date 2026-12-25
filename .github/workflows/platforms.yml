@@ -1,0 +1,141 @@
+# GENESIS on Linux (x64 and arm64), macOS and Windows with the same CTest suite, then a cross-platform
+# determinism check: the deterministic (Fixed, *_0) outputs of every platform must be
+# byte-identical, because multiplayer peers on different OSes replay the same world.
+name: Platforms
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: One platform instead of all (no comparison of the worlds then)
+        type: choice
+        options: [all, windows, macos, linux-arm64]
+        default: all
+      targets:
+        description: Build only these targets (empty = everything)
+        default: ''
+      tests:
+        description: Run only the tests of this pattern (empty = everything)
+        default: ''
+
+concurrency:
+  group: platforms-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ctest:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150   # Windows: 40 minutes to build, 40 to 70 for the tests
+    strategy:
+      fail-fast: false
+      matrix:
+        # arm64 like phones and tablets (Android, iOS): the same world bit for bit on their CPU
+        include: ${{ fromJSON(
+          inputs.only == 'windows' && '[{"name":"Windows MSVC","os":"windows-2022","id":"windows-x64-msvc"}]' ||
+          inputs.only == 'macos' && '[{"name":"macOS AppleClang","os":"macos-15","id":"macos-arm64-clang"}]' ||
+          inputs.only == 'linux-arm64' && '[{"name":"Linux arm64 GCC","os":"ubuntu-24.04-arm","id":"linux-arm64-gcc"}]' ||
+          '[{"name":"Linux GCC","os":"ubuntu-24.04","id":"linux-x64-gcc"},
+            {"name":"Linux arm64 GCC","os":"ubuntu-24.04-arm","id":"linux-arm64-gcc"},
+            {"name":"macOS AppleClang","os":"macos-15","id":"macos-arm64-clang"},
+            {"name":"Windows MSVC","os":"windows-2022","id":"windows-x64-msvc"}]') }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      AIVERSE_ROOT: ${{ github.workspace }}/aiverse
+      BUILD_ROOT: ${{ github.workspace }}/build
+      TARGETS: ${{ inputs.targets }}
+      TESTS: ${{ inputs.tests }}
+      PYTHONUTF8: '1'   # Windows: sources and docs are UTF-8, not the ANSI code page
+      GENESIS_TIME_SCALE: '4'   # shared runners, ctest --parallel 4: wall-clock budgets x4 (morph_blend)
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: genesis
+
+      - name: Read engine pin from AGENTS.md
+        id: pin
+        run: |
+          rev=$(grep -oE '[0-9a-f]{40}' genesis/AGENTS.md | head -1)
+          test -n "$rev"
+          echo "rev=$rev" >> "$GITHUB_OUTPUT"
+
+      - name: Cache engine checkout
+        id: engine-cache
+        uses: actions/cache@v4
+        with:
+          path: aiverse
+          key: aiverse-${{ runner.os }}-${{ steps.pin.outputs.rev }}
+
+      - name: Fetch AIVERSE at the pin
+        if: steps.engine-cache.outputs.cache-hit != 'true'
+        run: |
+          git init -q aiverse
+          git -C aiverse config core.autocrlf false
+          git -C aiverse remote add origin https://github.com/chromealex/AIVERSE.git
+          git -C aiverse fetch -q --depth 1 origin ${{ steps.pin.outputs.rev }}
+          git -C aiverse checkout -q FETCH_HEAD
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install tools
+        run: python -m pip install numpy
+
+      - name: Ninja (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build
+
+      - name: Ninja (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: MSVC environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Configure
+        run: >
+          cmake -S genesis -B "$BUILD_ROOT" -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DPython3_EXECUTABLE="$(command -v python)"
+
+      - name: Build
+        # -k 0: report every compile error of a platform in one run
+        run: cmake --build "$BUILD_ROOT" --parallel ${TARGETS:+--target $TARGETS} -- -k 0
+
+      - name: CTest
+        run: ctest --test-dir "$BUILD_ROOT" ${TESTS:+-R "$TESTS"} --parallel 4 --output-on-failure --timeout 1200
+
+      - name: Determinism checksums
+        if: ${{ !cancelled() && !inputs.targets }}
+        run: python genesis/tests/platform_checksums.py "$BUILD_ROOT" "checksums-${{ matrix.id }}.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && !inputs.targets }}
+        with:
+          name: checksums-${{ matrix.id }}
+          path: checksums-*.txt
+
+      - name: Upload test log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ctest-log-${{ matrix.id }}
+          path: build/Testing/Temporary/LastTest.log
+
+  determinism:
+    name: Same world on every platform
+    needs: ctest
+    if: ${{ !cancelled() && !inputs.targets && (inputs.only == 'all' || !inputs.only) }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: checksums-*, merge-multiple: true }
+      - name: Compare checksums
+        run: python3 tests/platform_checksums.py --compare checksums-*.txt

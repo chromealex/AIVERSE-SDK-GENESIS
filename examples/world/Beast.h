@@ -1,0 +1,34 @@
+#pragma once
+// One animal as Herd.h draws it. Apart from the drawing, so that the rules of who lives where are checked without a renderer.
+#include "../planet/Tile.h"
+#include <cstdint>
+
+namespace genesis::world {
+using planet::Vec;
+
+/// What an animal does; the pose goes from `was` to `act` with `blend`.
+/// Forage: the walk with the muzzle in the grass; Alert: the head up, all ears; Shake: head and neck, rain or flies off; Groom: the teeth at its own
+/// flank; Spar: the head down against another's; Lie: the legs folded under the body.
+enum class Deed : std::uint8_t { Stand, Walk, Graze, Look, Fly, Glide, Run, Forage, Alert, Shake, Groom, Spar, Lie };
+constexpr int kDeeds=13;
+/// The feet carry it on: the pose goes by `phase`.
+constexpr bool strides(Deed d) { return d==Deed::Walk || d==Deed::Run || d==Deed::Forage; }
+
+struct Beast {
+    std::uint32_t id=0;             // the same animal in every frame: keeps its place on the ground while it stands
+    int kind=0;                     // index given by Herd::kind()
+    Vec dir{0,1,0};                 // unit, own axes of the body
+    double lift=0;                  // metres over the ground, for birds
+    bool flies=false; double high=0;        // a bird: metres over the radius, its own way, whatever ground is drawn under it
+    double heading=0;               // radians from north towards east
+    double phase=0;                 // steps walked, whole cycles: metres walked / Herd::stride(kind) / size
+    float size=1;                   // of the grown animal
+    float tint[3]{1,1,1};
+    Deed was=Deed::Stand, act=Deed::Stand;
+    float blend=1;
+    bool rooted=false;              // stands upright on any slope and never steps
+    bool low=false;                 // rooted and wider than tall: lies along the ground instead
+    bool led=false;                 // sent by hand: may appear before the eye
+};
+
+} // namespace genesis::world

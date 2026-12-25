@@ -1,0 +1,8 @@
+{
+  "source": "https://geology.er.usgs.gov/egpsc/prism/prism_1_23/data/PRISM3_MASST_anomaly_nc.zip",
+  "archive": "3663fca4e26ecce48549aa6b60563a77b1d97b112b46520ddc3d7b2471ae504c",
+  "member": "PRISM3_MASST_anomaly_nc/PRISM3_MASST_anomaly.nc",
+  "sha256": "5ef78b1e4c1690cb266cb474d4f8937401219421d7f825cf2353f243fe6e58fd",
+  "method": "Read all finite values within NetCDF valid_range [-2,50] K from 90x180 array. Each occupied 2-degree bin equal weight. No area extrapolation. Match bin centers to 16x16 equal-sine model grid as MARGO. Mid-Piacenzian minus modern, observed sites as published by Dowsett et al. (2010), some partly reconstructed, modern baselines differ by proxy. Report high latitudes separately and count unique matched grid cells. Score modern against +2 K under both step sizes, principal is 100 x 100 years. Compare S15 and zero and uniform anomaly. Fail on missing domain and preserve all results.",
+  "additional": "Before runs include legacy_exit at n=1 to compare the original S15 threshold against synchronous revised thresholds and staggered thresholds. Consumer O2 including detrital demand is an external diagnostic."
+}

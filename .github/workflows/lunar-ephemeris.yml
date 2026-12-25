@@ -1,0 +1,35 @@
+name: Lunar ephemeris
+on:
+  schedule:
+    - cron: '21 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/reproduce/lunar/lro_feed.py > "$RUNNER_TEMP/lro.json"
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: published
+          sparse-checkout: |
+            moon/lro.json
+            moon/vsm/lro.json
+          sparse-checkout-cone-mode: false
+      - working-directory: published
+        run: |
+          mkdir -p moon/vsm
+          cp "$RUNNER_TEMP/lro.json" moon/lro.json
+          cp moon/lro.json moon/vsm/
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add moon/lro.json moon/vsm/lro.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Refresh lunar orbiter ephemeris"
+          git push origin HEAD:gh-pages

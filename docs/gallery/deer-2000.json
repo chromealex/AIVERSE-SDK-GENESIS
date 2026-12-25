@@ -1,0 +1,30 @@
+{
+  "recipe": {
+    "schema": 1,
+    "lineage": "deer",
+    "generation": 192,
+    "reachMilli": 744,
+    "supportMilli": 1419,
+    "morphPermille": {
+      "GenesisShort": 427,
+      "GenesisTall": 0,
+      "GenesisLight": 0,
+      "GenesisHeavy": 698
+    },
+    "height10000": 8661,
+    "width10000": 10698,
+    "taper10000": -675,
+    "input": {
+      "lineage": "deer",
+      "gravityMilliG": 2000
+    },
+    "sourceSha256": "09b893d95df9ab8657879bce4bc18943a49737714c6b93ecd858bdb6a70c26ce"
+  },
+  "sizeMetres": [
+    0.5961382389068604,
+    1.4723700284957886,
+    1.6104164123535156
+  ],
+  "glbSha256": "d928bdf1d774c742dc43a23d87fab1082481ad3ea4e0f1e41c6c8ed51a9a5d2b",
+  "pngSha256": "070908af84e2f23c39522352dfaeb653c072c683f2cb511f813d65712ee9d562"
+}

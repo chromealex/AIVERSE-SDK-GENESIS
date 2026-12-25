@@ -1,0 +1,5 @@
+{
+  "stage": "Following first coupled run, before external comparison. Keep original results and carbon criterion.",
+  "problem": "The integrated column check using S14 exchange velocity times a difference of two near-identical CO2 concentrations reached 1.21649e-8 over one Myr in the forced refined case. The scale is max(1 g C/m2, accumulated exported carbon).",
+  "method": "Retain raw gas C. Re-evaluate the exact carbonate flux via the H increment from equilibrium, using the chord slope of DIC with respect to dissolved CO2. Compare independent new flux to stock change with unchanged 1e-8 threshold. No changes to marine chemistry state, physical trajectory or food. Retain all original experiments. Sum open fractions before division to avoid an apparent value of 1+roundoff."
+}

@@ -1,0 +1,14 @@
+{
+  "parent": "f69f0bc53093e5a3b6e296247fa5f7fb8b284432",
+  "registration": "After the original control and forced runs. Full produced total loss by approximately year 39 in the first seed, differing interim counts at year 10 under bisection. Do not select or refit parameters. Archive all original tests.",
+  "tests": "K–Pg only. Keep the four seeds, 317 dates for migration and the matched control. Divide each original interval through the first original endpoint >=40 years into 4 and 8 equal parts. Thereafter return to the original schedule to 1 Myr. Record first zero by seed and bracket, transient alive/active/biomass, time of peak ice, ice area, photosynthetic export and endpoint. Compare to 317 and 634. Additional input sensitivities at n=1, with identical driver and control otherwise.",
+  "sensitivities": {
+    "thin_dust": "Initial optical depth 6 instead of 12",
+    "thick_dust": "Initial optical depth 24 instead of 12",
+    "short_dust": "Exponential e-folding time 0.75 instead of 1.5 yr",
+    "long_dust": "Exponential e-folding time 3 instead of 1.5 yr",
+    "clear_ice": "Ice attenuation coefficient 0.75 instead of 1.5 per m",
+    "dim_ice": "Ice attenuation coefficient 3 instead of 1.5 per m"
+  },
+  "scope": "One parameter at a time, half and twice the reference. These are scale checks, not inferred probability intervals. Assess sensitivity to an earlier extinction time separately from irreversibility at final census."
+}

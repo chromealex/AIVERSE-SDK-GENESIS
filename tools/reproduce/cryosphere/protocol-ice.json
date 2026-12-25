@@ -1,0 +1,31 @@
+{
+  "experiment": "Science S15. Marine phase transition and transport",
+  "base": "b0f3ec9b",
+  "integration": "f69f0bc5",
+  "interface": "Use unclipped S12 temperature as an external reservoir. No change to its radiation budget or feedback to atmospheric forcing. Setup with energy C*T_S12, phase adjust at constant energy. One specified forcing update per block.",
+  "state": {
+    "heatCapacityJm2K": 210000000,
+    "waterColumnM": 500,
+    "waterDensityKgM3": 1025,
+    "iceDensityKgM3": 917,
+    "latentJkg": 334000,
+    "conductivityWmK": 2.03,
+    "initialSalinity": 35,
+    "freezing": "UNESCO 1983 surface formula at salinity 4..40, pure water at zero. Fresh ice rejects all salt into a 500 m liquid-column inventory. Fixed 50 m thermal capacity. No brine pocket energetics."
+  },
+  "thermal": {
+    "reservoirWm2K": 2.09,
+    "basalWm2": 2,
+    "fullCoverIceM": 0.5,
+    "method": "Implicit surface energy balance per thermal half-step, mixed layer storage C*T minus latent energy. Ice area min(1,h/0.5), thickness h/area. Ice skin from conduction and reservoir exchange on cooling, isothermal at the local melt point on warming. Basal input only under ice."
+  },
+  "motion": {
+    "velocityMs": 0.02,
+    "method": "Prescribed eastward drift along each periodic longitude ring. Conservative implicit upwind ice transport with equal-mass reverse liquid transport of dissolved salt. Sensible heat capacity anchored to grid. Drift between two thermal half-steps. No-drift control and no ice-albedo feedback. Volume moved is gross integrated volume passing faces."
+  },
+  "checks": [
+    "Relative energy, mass and salt residuals below 1e-8, report local phase change and global transport.",
+    "Check freezing point near -1.92 C at salinity 35, freshwater limit, water at -1 C remains ice-free. No use of external paleodata in parameters.",
+    "Check temperature-dependent growth, salt rejection, complete melt and refreezing, nonnegative drift with cyclic seam transfer and no-drift control. Compare 24, 48, 96 annual subdivisions to 192 on prescribed cold exposure. Repeat a 10000 year block and check bounded stocks."
+  ]
+}

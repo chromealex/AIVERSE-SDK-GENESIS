@@ -1,0 +1,149 @@
+{
+  "baseline": "dad167fe535a6d058b64eca3dc07e61231bb63b2",
+  "protocol": "6eff224254d07d0205f1783bd83e3b717f470907",
+  "scope": "Conditional one-year regional forcing. Event windows have different physical durations. No tuning to extinction magnitude.",
+  "temperature": {
+    "source": "https://doi.org/10.1038/s41467-021-25019-2",
+    "file": "41467_2021_25019_MOESM6_ESM.xlsx",
+    "sha256": "ea0d49daae295542d28474f27c0ee35c15b499764442855cfbc89a08e68108f2",
+    "columns": "Age at end of source bin B minus C in Ma. D and E give signed temperature change and SD. F is the temperature excursion window in Myr, converted to kyr. Ignore extinction columns."
+  },
+  "forcingFields": [
+    "id",
+    "bin",
+    "row",
+    "ageMa",
+    "durationKyr",
+    "deltaK",
+    "sigmaK",
+    "lightFraction"
+  ],
+  "forcing": [
+    [
+      "ordovician",
+      "O5",
+      46,
+      442.67,
+      227.291714,
+      -8.395416,
+      2.722784,
+      1
+    ],
+    [
+      "devonian",
+      "D4",
+      39,
+      372.2,
+      90.038781,
+      -5.243779,
+      0.637394,
+      1
+    ],
+    [
+      "permian",
+      "P5",
+      27,
+      251.9,
+      87.401435,
+      9.445458,
+      0.336107,
+      1
+    ],
+    [
+      "triassic",
+      "T5",
+      22,
+      201.3,
+      374.227215,
+      7.402822,
+      1.388542,
+      1
+    ],
+    [
+      "kpg",
+      "K8",
+      8,
+      66,
+      121.026427,
+      -5.233276,
+      1.64721,
+      0.01
+    ]
+  ],
+  "light": "Prescribed K-Pg soot scenario at 1% of background for one local model year, inspired by Bardeen et al. (2017), https://doi.org/10.1073/pnas.1708980114. Others retain full light.",
+  "atmosphere": {
+    "source": "https://academic.oup.com/view-large/431413523",
+    "fields": [
+      "ageMa",
+      "co2Ppm",
+      "geocarbO2Pct",
+      "geocarbTempK",
+      "copseO2Pct",
+      "copseTempK"
+    ],
+    "knots": [
+      [
+        0,
+        280,
+        20.95,
+        288.15,
+        20.95,
+        288.15
+      ],
+      [
+        100,
+        1000,
+        20,
+        288.3,
+        30,
+        288.6
+      ],
+      [
+        200,
+        1000,
+        15,
+        287.9,
+        20,
+        288.1
+      ],
+      [
+        300,
+        1000,
+        30,
+        288.6,
+        30,
+        288.6
+      ],
+      [
+        400,
+        2000,
+        15,
+        291.6,
+        10,
+        291.1
+      ],
+      [
+        500,
+        3000,
+        15,
+        292.7,
+        5,
+        292.8
+      ]
+    ],
+    "interpretation": "0 Ma is an imposed preindustrial anchor. Linear interpolation. GEOCARB for event runs. Alternate COPSE trace. Sample every 5 Myr and at exact event ages."
+  },
+  "ocean": "Single surface parcel. Salinity 35, one atmosphere. Garcia & Gordon equilibrium O2, scaled to the O2 mixing ratio, 1.42903 mg/mL. Fixed carbonate alkalinity 0.0022 mol/kg, Weiss K0 and Lueker K1,K2. No tuning to fossil targets.",
+  "targets": {
+    "marineGenera": [
+      0.6,
+      0.57,
+      0.82,
+      0.53,
+      0.47
+    ],
+    "source": "Jablonski (1994), as tabulated at https://www.saltworkconsultants.com/downloads/46.%20Igneous%20evap_part%202.pdf#page=1",
+    "order": "forcing order. Reporting only. S9 already used Permian and K-Pg selectivity. All targets visible at design time."
+  },
+  "metrics": "Inherit paired global loss, secondary local loss, residuals, five-event MAE, Spearman with tied ranks and ablations from protocol.json. No event omitted. These are descriptive comparisons of different taxonomic and temporal supports, not independent validation."
+}

@@ -1,0 +1,75 @@
+{
+  "python": "3.10.22",
+  "system": "Darwin",
+  "machine": "arm64",
+  "compiler": "Apple clang version 17.0.0 (clang-1700.6.4.2)",
+  "flags": "-O1 -DNDEBUG",
+  "warmups": 1,
+  "concurrent_system_load": true,
+  "rows": [
+    {
+      "case": 9,
+      "seed": 42,
+      "mode": 0,
+      "elapsed_ns": [
+        6979125375,
+        8345567166,
+        6692231000,
+        5750142708,
+        4183685375
+      ],
+      "median_ms": 6692.231,
+      "max_ms": 8345.567166,
+      "bytes": 774672,
+      "sha256": "95133322661a231263a5b5b2cdfdf85f1b3e4e4ce5e138b3afa13e3b917276cc"
+    },
+    {
+      "case": 9,
+      "seed": 42,
+      "mode": 1,
+      "elapsed_ns": [
+        2952527833,
+        2669786875,
+        2456112250,
+        2260298500,
+        2663597667
+      ],
+      "median_ms": 2663.597667,
+      "max_ms": 2952.527833,
+      "bytes": 774672,
+      "sha256": "95133322661a231263a5b5b2cdfdf85f1b3e4e4ce5e138b3afa13e3b917276cc"
+    },
+    {
+      "case": 9,
+      "seed": 43,
+      "mode": 0,
+      "elapsed_ns": [
+        2365825416,
+        2622020042,
+        2496547208,
+        2177728625,
+        2590378208
+      ],
+      "median_ms": 2496.547208,
+      "max_ms": 2622.020042,
+      "bytes": 774660,
+      "sha256": "aea8e99005c5b34d2d7398d4712713af61a7045804bac83cf1561f0d2ed6f3c0"
+    },
+    {
+      "case": 9,
+      "seed": 43,
+      "mode": 1,
+      "elapsed_ns": [
+        2601304125,
+        2652269708,
+        2215727125,
+        1885521667,
+        2068618583
+      ],
+      "median_ms": 2215.727125,
+      "max_ms": 2652.269708,
+      "bytes": 774660,
+      "sha256": "aea8e99005c5b34d2d7398d4712713af61a7045804bac83cf1561f0d2ed6f3c0"
+    }
+  ]
+}

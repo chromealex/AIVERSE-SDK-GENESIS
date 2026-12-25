@@ -1,0 +1,6 @@
+{
+  "time": "Before running coupled S19 or computing ocean tables. These secondary comparisons do not replace any primary criterion.",
+  "callisto": "Check nominal terminal upper ice with residual water against the approximate 10–120 km range from the 2026 reanalysis (gravity and induction, conditional basin treatment). Shared Galileo data. https://doi.org/10.1029/2025GL120812",
+  "supply": "Add low_surface and high_surface (production scale 0.5 and 1.5) on both grids. Juno Europa 12±6 kg O2/s is an input. Additional sensitivities are not independent validation.",
+  "tables": "Piecewise linear thermal profiles in stored energy. Nominal 1024 lid intervals, 2048 on separate fine run. Salt g/kg of water with dilute NaCl-equivalent liquidus depression. Enforced solution domain 0..35 with remaining salt segregated. At each step use opening wet mask for partition, closing phases and mean powers for vent model. Heat from all layers enters one budget without lag. Compare coarse and fine longest consecutive favorable time as well as cumulative duration."
+}

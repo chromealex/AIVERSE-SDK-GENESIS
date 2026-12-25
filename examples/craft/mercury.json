@@ -1,0 +1,131 @@
+{
+ "body": "mercury",
+ "module": null,
+ "pole": [
+  281.01,
+  61.414
+ ],
+ "craft": [
+  {
+   "id": "mariner-10-mercury",
+   "name": {
+    "ru": "«Маринер-10»",
+    "en": "Mariner 10"
+   },
+   "country": "США",
+   "kind": "flyby",
+   "launch": "1973-11-03",
+   "arrival": "1974-03-29",
+   "end": "1975-03-24",
+   "worked": "три пролёта за год",
+   "state": "left",
+   "fate": "Кончился газ для ориентации, и передатчик выключили. Молча кружит вокруг Солнца, точное место неизвестно.",
+   "found": "Первые снимки Меркурия вблизи: снято до 45 % поверхности. Нашёл магнитное поле и следы гелиевой атмосферы.",
+   "at": null,
+   "pass": {
+    "km": 703,
+    "kmS": 11.1
+   },
+   "model": "mariner_10",
+   "sizeM": 9.8,
+   "sources": [
+    "https://science.nasa.gov/mission/mariner-10/",
+    "https://en.wikipedia.org/wiki/Mariner_10"
+   ]
+  },
+  {
+   "id": "messenger",
+   "name": {
+    "ru": "«Мессенджер»",
+    "en": "MESSENGER"
+   },
+   "country": "США",
+   "kind": "orbiter",
+   "launch": "2004-08-03",
+   "arrival": "2011-03-18",
+   "end": "2015-04-30",
+   "worked": "4 года на орбите",
+   "state": "wreck",
+   "fate": "Топливо кончилось, и аппарат врезался в равнину со скоростью почти 4 км/с. Там должен быть новый кратер шириной около 16 метров.",
+   "found": "Снял всю планету. Нашёл водяной лёд в вечной тени полярных кратеров и огромное железное ядро.",
+   "at": {
+    "lat": 54.44,
+    "lon": 210.12,
+    "errorKm": 1
+   },
+   "orbit": {
+    "periKm": 7,
+    "apoKm": 11000,
+    "inc": 84
+   },
+   "model": "messenger",
+   "sizeM": 7,
+   "sources": [
+    "https://science.nasa.gov/mission/messenger/",
+    "https://lightsinthedark.com/2015/07/09/this-is-where-messenger-impacted-mercury/"
+   ],
+   "path": {
+    "jd": 2457140.999199,
+    "els": [
+     7961.86527,
+     0.69265743,
+     109.14287,
+     345.03149,
+     45.25202,
+     128.92959
+    ]
+   }
+  },
+  {
+   "id": "bepicolombo",
+   "name": {
+    "ru": "«Бепи-Коломбо»",
+    "en": "BepiColombo MPO"
+   },
+   "country": "Европа и Япония",
+   "kind": "orbiter",
+   "launch": "2018-10-20",
+   "arrival": "2026-11-21",
+   "end": null,
+   "worked": null,
+   "state": "active",
+   "fate": "21 ноября 2026 года вышел на орбиту Меркурия, в декабре отделил японский «Мио». Научная работа начнётся в апреле 2027 года.",
+   "found": "Составит карту состава поверхности и измерит поле тяжести точнее «Мессенджера».",
+   "at": null,
+   "live": "bepicolombo",
+   "model": "bepicolombo",
+   "sizeM": 10,
+   "sources": [
+    "https://www.esa.int/articles/about-us/directorates/science/bepicolombo/latest-updates-bepicolombo-s-arrival-at-mercury"
+   ]
+  },
+  {
+   "id": "mio",
+   "name": {
+    "ru": "«Мио»",
+    "en": "Mio"
+   },
+   "country": "Япония",
+   "kind": "orbiter",
+   "launch": "2018-10-20",
+   "arrival": "2026-11-21",
+   "end": null,
+   "worked": null,
+   "state": "active",
+   "fate": "Отделился от «Бепи-Коломбо» в ночь на 10 декабря 2026 года. Показана плановая рабочая орбита.",
+   "found": "Изучит магнитное поле Меркурия и солнечный ветер вокруг него.",
+   "at": null,
+   "orbit": {
+    "periKm": 590,
+    "apoKm": 11640,
+    "inc": 90
+   },
+   "model": "mio",
+   "sizeM": 1.9,
+   "modelNote": "Антенны длиной 15 метров показаны короче.",
+   "sources": [
+    "https://www.isas.jaxa.jp/en/topics/004702.html"
+   ]
+  }
+ ]
+}

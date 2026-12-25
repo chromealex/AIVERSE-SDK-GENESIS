@@ -1,0 +1,58 @@
+{
+  "recipe": {
+    "schema": 3,
+    "lineage": "tree",
+    "generation": 192,
+    "reachMilli": 872,
+    "supportMilli": 1048,
+    "growth": {
+      "leaderMm": 3591,
+      "radiusMm": 73,
+      "branchCount": 17,
+      "lateralMm": 1041,
+      "shootsPerTwig": 4,
+      "leafMm": 66,
+      "spreadingPermille": 30
+    },
+    "allocationMilli": 872,
+    "atmosphere": {
+      "oxygenPpm": 210000,
+      "nitrogenPpm": 780480,
+      "carbonDioxidePpm": 180,
+      "argonPpm": 9340,
+      "waterVaporPpm": 10000,
+      "oxygenMilliPa": 21065468,
+      "carbonDioxideMilliPa": 18056,
+      "waterVaporMilliPa": 1013250,
+      "productivityMilli": 600,
+      "spreadingPermille": 30,
+      "compactPermille": 970
+    },
+    "ecology": {
+      "diet": "producer",
+      "perihelionMilliAU": 983,
+      "aphelionMilliAU": 1017,
+      "meanFluxMilli": 1000,
+      "plantMilli": 507,
+      "herbivoreMilli": 101,
+      "foodMilli": 507,
+      "absorptionMilli": 1000,
+      "exchangeMilli": 1024,
+      "energyMilli": 519,
+      "membraneMilli": 1128,
+      "digestionMilli": 1000
+    },
+    "input": {
+      "carbonDioxidePpm": 180,
+      "lineage": "tree"
+    },
+    "seed": 17
+  },
+  "sizeMetres": [
+    1.812781359505315,
+    5.509444288087621,
+    1.8669641755020079
+  ],
+  "glbSha256": "ac1eb36990d9a7c1c8f466f03a72e484a985fb489c86d7323ed4c1fe9ebbf8f2",
+  "pngSha256": "7d750961bc459b52bd07f82e92f902d644057566ff596ad191a83a050565f7c2"
+}

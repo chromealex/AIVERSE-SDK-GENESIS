@@ -1,0 +1,253 @@
+AIVERSE GENESIS SDK
+Copyright 2026 The AIVERSE GENESIS SDK authors
+
+The SDK is licensed under the Apache License, Version 2.0 (LICENSE-APACHE.txt). The site, the
+common scene, the demos and their models and pictures, which lie in the same repository but not
+in the plugin, are for noncommercial use only: LICENSE in the repository says which folder is
+which.
+
+These licences cover the work of the GENESIS authors. Maps, pictures, recordings, models,
+catalogues and code of other people named below and in examples/solar/CREDITS.md and
+examples/site/sound/CREDITS.md keep their own terms and are not relicensed. Files under a
+share-alike licence (CC BY-SA, ODbL) stay under it, in changed form too.
+
+Names and logos. GENESIS and AIVERSE, their logos and the artwork in brand/ are not covered
+by these licences (see section 6, Trademarks, of the Apache License). You may use the names to say truthfully
+where the work comes from, not as the name or the mark of your own product, nor in a way
+that suggests approval by the authors.
+
+The 30 source models used by the offline examples (examples/sources.json) are
+CC0 1.0 and are not covered by this licence.
+
+docs/lunar/craft/lm.glb is derived from the "Apollo Lunar Module" model of
+NASA 3D Resources (https://github.com/nasa/NASA-3D-Resources), used under the
+NASA media usage guidelines; it is not covered by this licence and does not
+imply NASA endorsement.
+
+docs/lunar/craft/astronaut.glb is Astronaut by DigitalSpace Corporation from
+NASA 3D Resources. The GENESIS adaptation in astronaut-rig.glb adds a skeleton,
+skin weights and new garment materials. No endorsement is implied.
+
+examples/planets/earth-relief.bin and examples/atlas/heights/ are made by
+tools/globe/earth_heights.py from the Terrain Tiles below, Copernicus DEM GLO-90 (ice
+sheets), the EGM96 geoid (NGA, through the npm package egm96-universal) and Natural Earth
+coastlines (public domain). The source files are not included. No endorsement is implied.
+
+Produced using Copernicus WorldDEM-90 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and
+Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights
+reserved. The organisations in charge of the Copernicus programme by law or by delegation do
+not incur any liability for any use of the Copernicus WorldDEM-90. Whoever passes these
+heights on must pass on this notice and these conditions.
+
+examples/planets/earth-cover.jpg, earth-color.jpg and earth-photo.jpg, and the maps of the
+Earth built from them, are made by tools/site/earth_cover.py: (c) ESA WorldCover project 2021 /
+Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium.
+CC BY 4.0; averaged, resampled and recoloured.
+
+The viewer reads heights of the Earth from Terrain Tiles (Mapzen, AWS Open Data) while it
+runs; the tiles are not part of this repository, but for the branch `relief`, which holds
+their zooms 0 to 9 packed with losses (tools/globe/earth_relief.py). Their sources, by
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md:
+3DEP, SRTM, GMTED2010 courtesy of the U.S. Geological Survey; ETOPO1 - NOAA; ArcticDEM -
+Polar Geospatial Center, DigitalGlobe, NSF awards 1043681, 1559691, 1542736; EU-DEM -
+produced using Copernicus data and information funded by the European Union; Kartverket
+(CC BY 4.0); Geoscience Australia (CC BY 4.0); LINZ (CC BY 3.0 NZ); offene Daten
+Österreichs (CC BY 3.0 AT); Environment Agency (OGL v3); Open Government Licence -
+Canada; INEGI.
+
+examples/planets/mars-relief.bin (MGS MOLA DEM 463 m, Goddard Space Flight Center, MOLA
+Team), mars-color.jpg (Viking Global Color Mosaic 925 m, NASA/JPL/USGS) and
+venus-relief.bin (Magellan Global Topography 4641 m, Ford, Pettengill, Liu and Quigley,
+Magellan Team) are resampled from public domain products of the USGS Astrogeology
+Science Center. The colour is brought to natural hues from the red channel; gaps of the
+Magellan altimeter are filled from their surroundings.
+
+examples/world/data/stars.bin is derived from the HYG Database 4.1 by David Nash
+(github.com/astronexus/HYG-Database) and is distributed under CC BY-SA 4.0.
+examples/world/data/milkyway.jpg is made from "Milky Way 360 equirectangular rendering
+with foreground stars removed" by Kevin Loch (Kevinmloch, bsrender) from Gaia EDR3,
+ESA/Gaia/DPAC, and is distributed under CC BY-SA 4.0: smoothed where dark, less saturated.
+
+examples/site/skies.js holds the borders of constellations of "Identification of a Constellation
+From a Position" (Roman 1987, PASP 99, 695; CDS catalogue VI/42).
+
+examples/world/galaxies/galaxies.bin is made from the 2MASS Redshift Survey (Huchra and
+others 2012, ApJS 199, 26) and the Updated Nearby Galaxy Catalog (Karachentsev and others
+2013, AJ 145, 101), both by way of NASA HEASARC, and position angles of OpenNGC by Mattia
+Verga (github.com/mattiaverga/OpenNGC, CC BY-SA 4.0); it is distributed under CC BY-SA 4.0.
+examples/world/clusters.json and examples/world/clusters/ are made from Gaia DR3 (European
+Space Agency mission Gaia, https://www.cosmos.esa.int/gaia, processed by the Gaia Data
+Processing and Analysis Consortium, DPAC, https://www.cosmos.esa.int/web/gaia/dpac/consortium),
+from the Fundamental parameters of Galactic globular clusters, version 4, by Holger
+Baumgardt (Baumgardt and Hilker 2018, MNRAS 478, 1520; Baumgardt and Vasiliev 2021, MNRAS
+505, 5957), from the Catalog of Parameters for Milky Way Globular Clusters by William E.
+Harris (Harris 1996, AJ 112, 1487, 2010 edition, https://physics.mcmaster.ca/~harris/mwgc.dat),
+which may be passed on only free of charge and with this reference, and, for bright stars,
+from the HYG Database 4.1. They are distributed under CC BY-SA 4.0.
+
+examples/world/nebulae/ is made from photographs of 15 nebulae under CC BY 4.0 by
+ESA/Hubble (esahubble.org), NOIRLab (noirlab.edu) and ESO (eso.org). They are changed:
+stars are taken out, the light is spread through a volume, colours are kept. The addresses
+of the photographs are in examples/world/nebulae.json. Credits: Orion Nebula (heic0601a):
+NASA, ESA, M. Robberto (STScI/ESA) and the Hubble Space Telescope Orion Treasury Project
+Team; Pillars of Creation (heic1501a): NASA, ESA/Hubble and the Hubble Heritage Team;
+Rosette Nebula (noirlab2424a): CTIO/NOIRLab/DOE/NSF/AURA. Image processing: T.A. Rector
+(University of Alaska Anchorage/NSF NOIRLab), D. de Martin & M. Zamani (NSF NOIRLab);
+Tarantula Nebula (heic1206a): NASA, ESA, ESO, D. Lennon and E. Sabbi (ESA/STScI), J.
+Anderson, S. E. de Mink, R. van der Marel, T. Sohn, and N. Walborn (STScI), N. Bastian
+(Excellence Cluster, Munich), L. Bedin (INAF, Padua), E. Bressert (ESO), P. Crowther
+(Sheffield), A. de Koter (Amsterdam), C. Evans (UKATC/STFC, Edinburgh), A. Herrero (IAC,
+Tenerife), N. Langer (AifA, Bonn), I. Platais (JHU) and H. Sana (Amsterdam); Merope Nebula
+(noao-m45): NOIRLab/NSF/AURA/T.A. Rector (University of Alaska Anchorage), R. Cool
+(University of Arizona) and WIYN; Ring Nebula (heic1310a): NASA, ESA, and C. Robert O’Dell
+(Vanderbilt University); Cat's Eye Nebula (heic0414a): ESA, NASA, HEIC and The Hubble
+Heritage Team (STScI/AURA); Butterfly Nebula (heic0910h): NASA, ESA and the Hubble SM4 ERO
+Team; Crab Nebula (heic0515a): NASA, ESA and Allison Loll/Jeff Hester (Arizona State
+University). Acknowledgement: Davide De Martin (ESA/Hubble); Cassiopeia A (heic0609a):
+NASA, ESA, and the Hubble Heritage (STScI/AURA)-ESA/Hubble Collaboration. Acknowledgement:
+Robert A. Fesen (Dartmouth College, USA) and James Long (ESA/Hubble); Veil Nebula
+(noao1209a): T.A. Rector (University of Alaska Anchorage) and WIYN/NOIRLab/NSF/AURA; Helix
+Nebula (eso0907a): ESO; Horsehead Nebula (eso0202a): ESO; Carina Nebula (eso0905a):
+ESO/IDA/Danish 1.5 m/R.Gendler, J-E. Ovaldsen, C. Thone, and C. Feron; Trifid Nebula
+(eso0930a): ESO.
+
+examples/world/galaxies/galaxies.webp is made from pictures of 16 galaxies of the Sloan
+Digital Sky Survey (sdss.org), CC BY 4.0: foreground stars removed, the discs turned to
+face the viewer, reduced. It is distributed under CC BY 4.0.
+
+examples/world/galaxies/own/ (discs of famous galaxies: foreground stars removed, turned to
+face the viewer, missing edges filled from the other side, reduced) and
+examples/world/galaxies/photos/ (reduced) are made from photographs on Wikimedia Commons in
+the public domain or under CC BY 2.0, 3.0, 4.0 and CC BY-SA 2.5, 3.0, 3.0 US, 4.0. Every one
+keeps the licence of its photograph: author, licence and file name stand in
+tools/world/galaxy_photos.json and examples/world/galaxies/photos.json, those of the discs in
+examples/solar/CREDITS.md too.
+
+examples/world/galaxies/facts/ is made from the same catalogues as galaxies.bin, from the
+Third Reference Catalogue of Bright Galaxies (de Vaucouleurs and others 1991), the Asiago
+Supernova Catalogue (Barbon and others) and the Catalog of Globular Cluster Systems (Harris
+and others 2013), by way of NASA HEASARC, and from Wikidata (CC0); it is distributed under
+CC BY-SA 4.0.
+
+examples/atlas/milkyway.jpg is made from "Milky Way 360 equirectangular rendering with
+foreground stars removed" by Kevin Loch (Kevinmloch, bsrender) from Gaia EDR3,
+ESA/Gaia/DPAC, and is distributed under CC BY-SA 4.0: smoothed where dark, less
+saturated, reduced.
+
+The bodies in examples/world/town/street/people.bin are derived from the base mesh and
+targets of MakeHuman (github.com/makehumancommunity/makehuman), released under CC0 1.0.
+How they walk is captured from people: the data used in this project was obtained from
+mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217 (Carnegie Mellon
+University Graphics Lab Motion Capture Database; free to use, also in products that are sold,
+but not to be resold as motion data; BVH conversion by B. Hahne). Trials: see GAITS in
+tools/street/people.py.
+
+examples/world/traces.txt: the searched sea floor, the 7th arc and the finds of flight MH370
+are taken from mh370-open-search-map (github.com/lilani-dk/mh370-open-search-map), CC BY 4.0,
+which contains data of Geoscience Australia, CC BY 4.0; simplified. The points of Challenger
+and the strip of Columbia are read from the reports of the Presidential Commission (1986) and
+of the Columbia Accident Investigation Board (2003), works of the U.S. Government. The letters
+on the hull of the airship in examples/world/landmarks/hindenburg-*.bin are shapes from the
+fonts Barlow Semi Condensed and UnifrakturMaguntia, SIL Open Font License 1.1.
+
+examples/world/plots/*.webp contain modified Copernicus Sentinel data processed by ESA,
+opened from the Sentinel-2 cloud-optimised archive on AWS, and classes of ESA WorldCover
+2021 v200 (© ESA WorldCover project, contains modified Copernicus Sentinel data), CC BY 4.0.
+examples/world/silt/earth.bin, the colour of the water at the coasts and in lakes, is worked out by tools/silt/pack.py from the Sentinel-2
+RGBNIR composite of ESA WorldCover 2021: (c) ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021)
+processed by ESA WorldCover consortium. CC BY 4.0; averaged, glint and haze taken away.
+examples/planet/Pompeii*.inc, examples/world/landmarks/pompeii*.bin, the outline of the cenote in examples/planet/EarthPatches.h
+and the pools of chicxulub in examples/world/traces.txt are made from Overture Maps, © OpenStreetMap contributors, ODbL 1.0.
+
+Positions of the continents of the past (examples/planets/earth-plates.json and
+earth-plates.png, made by tools/globe/earth_plates.py) are derived from the plate model of
+Cao, Collins, Pisarevsky, Flament, Li, Hasterok and Mueller (2024), "Earth's tectonic and
+plate boundary evolution over 1.8 billion years", Geoscience Frontiers 15, 101922,
+https://doi.org/10.5281/zenodo.13628813, CC BY 4.0: small plates are joined to their
+neighbours and turns are given against today's places. Heights of the past
+(examples/planets/earth-past.png) are derived from the PaleoDEMs of Scotese and Wright
+(2018), https://doi.org/10.5281/zenodo.5460860, CC BY 4.0: resampled and moved to the
+places of today. Relief before 540 million years ago, positions before 1.8 billion years
+ago and all of the future are assumptions of this project, not of those authors.
+
+Spacecraft models in examples/craft/models and examples/solar that come from NASA 3D
+Resources, and the maps, shapes, orbits and catalogues of the Solar System, are listed one
+by one, with authors and licences, in examples/solar/CREDITS.md. These files there are
+share-alike: sun/color.jpg (Ruslan Kabatsayev) with examples/world/sun/spots.bin made from it,
+globe/color.jpg of miranda, ariel, umbriel, titania and oberon (ItzImcool), lutetia/color.jpg,
+steins/color.jpg and the map of churyumov-gerasimenko (ItzImcool): CC BY-SA 4.0; the shape of
+churyumov-gerasimenko (ESA/Rosetta/NAVCAM): CC BY-SA 3.0 IGO. Their thumb.webp follow them.
+
+The rings of Saturn in examples/solar/saturn/rings.png: optical depth from the occultation of
+Beta Centauri, Cassini UVIS, data set CO-SR-UVIS-HSP-2/4-OCC-V3.0, NASA Planetary Data System,
+Ring-Moon Systems Node (Colwell et al., 2010, Astron. J. 140, 1569); tint from PIA08389,
+NASA/JPL/Space Science Institute. Names in examples/solar/names.json: Wikidata, CC0 1.0.
+
+Buildings and monuments. Our models of existing buildings are ours, but a licence for the model
+gives no right to the building's or monument's own design. The authors or their heirs may still
+hold rights to these: One World Trade Center, the National Theatre in Lagos, Tokyo Tower, the
+Palais de Chaillot, the rebuilt Transfiguration Cathedral in Tver and Kazan Cathedral in Moscow
+(examples/world/landmarks), and the memorial of Osutaka, if a version of the scene holds it.
+Clear these rights yourself before any use beyond this viewer. Figures of our own stand where the
+Palais de Chaillot and the Trocadero have their sculptures; the monument on Mesa Mota, Tenerife,
+by Rudi van de Wint is not shown, a plain sign of ours marks the place. The night lighting of the
+Eiffel Tower is protected and is not shown.
+
+Recordings in examples/site/sound: NASA, and NASA / The University of Iowa (CC BY 4.0);
+see examples/site/sound/CREDITS.md.
+
+The Moon in docs/lunar and examples/solar/moon: CGI Moon Kit, NASA's Scientific
+Visualization Studio, Ernie Wright (USRA), Noah Petro (NASA/GSFC), LRO LROC WAC and LOLA
+teams; LOLA LDEM 118 m, USGS Astrogeology; SLDEM2015, LOLA and SELENE Terrain Camera teams,
+NASA/GSFC/MIT and JAXA. Places of spacecraft and walks: NASA/GSFC/Arizona State University
+(LROC). Rover routes are positions read from the publications named in docs/lunar-sites.md.
+The heights in examples/solar/mars/heights: MOLA Mission Experiment Gridded Data Record, 463 m,
+MOLA Team, NASA/GSFC, mosaic of USGS Astrogeology, public domain; around Olympus Mons "HRSC and
+MOLA Blended Digital Elevation Model at 200 m v2" (Fergason, Hare and Laura, 2018, USGS
+Astrogeology), stereo pictures of HRSC on Mars Express, ESA/DLR/FU Berlin: CC BY-SA 3.0 IGO,
+resampled, gaps filled from MOLA. heights.bin and heights.json stay under that licence. The tones
+in them: Viking Colorized Global Mosaic 925 m, NASA/JPL/USGS, and THEMIS-IR Day Global
+Mosaic 100 m v12 of Mars Odyssey, NASA/JPL/ASU, public domain.
+tools/reproduce/lunar/EarthSamples.inc holds colours of examples/planets/earth-photo.jpg,
+made from Copernicus Sentinel data as above.
+
+Aircraft shown by the viewer (tools/traffic/aircraft.py, branch `aircraft`): adsb.lol, Open
+Database License 1.0; the derived file aircraft.bin is under the same licence.
+
+Cities shown by the viewer (tools/cities, examples/planet/Tiles.h) and the plans of
+examples/world/landmarks: (c) OpenStreetMap contributors, Overture Maps Foundation, Open
+Database License 1.0; also Microsoft, Google, Esri Community Maps contributors. Ready cells
+published with the site are a derived database under the same licence. Built-up land: ESA
+WorldCover, as above. Night lights: Black Marble, NASA Earth Observatory.
+
+examples/catalog/archive.csv: NASA Exoplanet Archive, operated by the California Institute
+of Technology under contract with NASA. Contents of examples/atlas/climate.js (through
+WeatherBench 2) and of examples/world/seasons/earth.bin (through ARCO-ERA5): modified
+Copernicus Climate Change Service information (ERA5), CC BY 4.0;
+neither the European Commission nor ECMWF is responsible for any use of it. Sea temperature
+in examples/atlas/sea/surface.json: NOAA OISST v2.1.
+
+Measured samples in tools/reproduce: diversity/marine.csv and
+regions/observation-sample.csv from M. Amirian, E. Devred, S. Clay, Z. Finkel and A. Irwin,
+doi:10.5281/zenodo.21908199; crises/guilds.csv from A. Beckerman,
+doi:10.5281/zenodo.11400588; refugia/antarctic.csv from Witts et al. 2016,
+doi:10.1038/ncomms11738 (all CC BY 4.0, filtered and regrouped); cryosphere/margo.csv
+(MARGO), thaw/syntrace.csv (SYNTRACE) and geologic/ocean.csv (OI SST V2) from NOAA;
+winter/prism.csv from PRISM3, U.S. Geological Survey.
+
+The tables of light and air in src/Exoplanet*.h are computed from HITRAN lines and collision
+pairs, the MT_CKD water continuum, runs of PyRADS, RRTMG and ExoRT, BT-Settl spectra, BHAC15
+tracks and the cross sections collected in the VPL atmos model. Each header names its
+sources; none of those programs is included.
+
+examples/stage/meshopt is part of meshoptimizer, Copyright (c) 2016-2026 Arseny Kapoulkine,
+MIT License (examples/stage/meshopt/LICENSE.md).
+
+docs/lunar/craft/enamel.png and docs/lunar/craft/foil/folds.png are pictures made with an
+image generator of OpenAI; examples/craft/finish is partly made from them.
+
+The published site also carries three.js (MIT License, three/LICENSE) and GSAP (Copyright
+GreenSock, standard "no charge" license, https://gsap.com/standard-license; it is not open
+source and is not part of this repository), and asks Google Fonts for Geologica (SIL Open
+Font License 1.1). The AIVERSE engine and its components: THIRD_PARTY_NOTICES.txt beside
+every build.

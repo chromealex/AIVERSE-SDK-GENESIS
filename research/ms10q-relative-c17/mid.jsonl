@@ -1,0 +1,364 @@
+{"mode": 0, "pair": 0, "seed": 42, "status": "exported", "sha256": "8773f1e6e7829d033cae88b9f057567f3f1cdef204fd80912125f96ff677b488", "checks": {"materials": "pass", "smooth": "smoothness face_angle", "detail": "ambiguous endpoint a0", "geometry": "pass"}}
+{"mode": 1, "pair": 0, "seed": 42, "status": "exported", "sha256": "8773f1e6e7829d033cae88b9f057567f3f1cdef204fd80912125f96ff677b488", "checks": {"materials": "pass", "smooth": "smoothness face_angle", "detail": "ambiguous endpoint a0", "geometry": "pass"}}
+{"mode": 0, "pair": 1, "seed": 42, "status": "rejected", "reason": "face 6620 has back-facing corner normal"}
+{"mode": 1, "pair": 1, "seed": 42, "status": "rejected", "reason": "face 6620 has back-facing corner normal"}
+{"mode": 0, "pair": 2, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 2, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 3, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 3, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 4, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 4, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 5, "seed": 42, "status": "rejected", "reason": "join a0/ar10: separate contact bounds"}
+{"mode": 1, "pair": 5, "seed": 42, "status": "rejected", "reason": "join a0/ar10: separate contact bounds"}
+{"mode": 0, "pair": 6, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 6, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 7, "seed": 42, "status": "exported", "sha256": "bbef74c4e08805f4e7a59173de630897a88bc14e83cdc5c3409bb1049d1493b2", "checks": {"materials": "pass", "smooth": "smoothness face_angle", "detail": "ambiguous endpoint a0", "geometry": "pass"}}
+{"mode": 1, "pair": 7, "seed": 42, "status": "exported", "sha256": "bbef74c4e08805f4e7a59173de630897a88bc14e83cdc5c3409bb1049d1493b2", "checks": {"materials": "pass", "smooth": "smoothness face_angle", "detail": "ambiguous endpoint a0", "geometry": "pass"}}
+{"mode": 0, "pair": 8, "seed": 42, "status": "rejected", "reason": "join a0/a1: separate contact bounds"}
+{"mode": 1, "pair": 8, "seed": 42, "status": "rejected", "reason": "join a0/a1: separate contact bounds"}
+{"mode": 0, "pair": 9, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 9, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 10, "seed": 42, "status": "rejected", "reason": "join a0/ar4: separate contact bounds"}
+{"mode": 1, "pair": 10, "seed": 42, "status": "rejected", "reason": "join a0/ar4: separate contact bounds"}
+{"mode": 0, "pair": 11, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 11, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 12, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 12, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 13, "seed": 42, "status": "rejected", "reason": "open seam at previous contact"}
+{"mode": 1, "pair": 13, "seed": 42, "status": "rejected", "reason": "open seam at previous contact"}
+{"mode": 0, "pair": 14, "seed": 42, "status": "rejected", "reason": "forked crossing"}
+{"mode": 1, "pair": 14, "seed": 42, "status": "rejected", "reason": "forked crossing"}
+{"mode": 0, "pair": 15, "seed": 42, "status": "rejected", "reason": "forked crossing"}
+{"mode": 1, "pair": 15, "seed": 42, "status": "rejected", "reason": "forked crossing"}
+{"mode": 0, "pair": 16, "seed": 42, "status": "rejected", "reason": "forked crossing"}
+{"mode": 1, "pair": 16, "seed": 42, "status": "rejected", "reason": "forked crossing"}
+{"mode": 0, "pair": 17, "seed": 42, "status": "exported", "sha256": "473fed00e359dc38b389cac99b020a95fc6cfe7da0cb8e20d9692dcfd8a545a9", "checks": {"materials": "pass", "smooth": "smoothness face_angle", "detail": "ambiguous endpoint a0", "geometry": "pass"}}
+{"mode": 1, "pair": 17, "seed": 42, "status": "exported", "sha256": "473fed00e359dc38b389cac99b020a95fc6cfe7da0cb8e20d9692dcfd8a545a9", "checks": {"materials": "pass", "smooth": "smoothness face_angle", "detail": "ambiguous endpoint a0", "geometry": "pass"}}
+{"mode": 0, "pair": 18, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 18, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 19, "seed": 42, "status": "exported", "sha256": "c37321c9197c4cb2313a33aebbe3366a425b1e64e0bdb49e0dadd0d2b41b56bd", "checks": {"materials": "pass", "smooth": "smoothness face_angle", "detail": "missing section a0@21 u", "geometry": "pass"}}
+{"mode": 1, "pair": 19, "seed": 42, "status": "exported", "sha256": "c37321c9197c4cb2313a33aebbe3366a425b1e64e0bdb49e0dadd0d2b41b56bd", "checks": {"materials": "pass", "smooth": "smoothness face_angle", "detail": "missing section a0@21 u", "geometry": "pass"}}
+{"mode": 0, "pair": 20, "seed": 42, "status": "rejected", "reason": "join a0/ar1: separate contact bounds"}
+{"mode": 1, "pair": 20, "seed": 42, "status": "rejected", "reason": "join a0/ar1: separate contact bounds"}
+{"mode": 0, "pair": 21, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 21, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 22, "seed": 42, "status": "rejected", "reason": "join a0/a15: open seam at previous contact"}
+{"mode": 1, "pair": 22, "seed": 42, "status": "rejected", "reason": "join a0/a15: open seam at previous contact"}
+{"mode": 0, "pair": 23, "seed": 42, "status": "rejected", "reason": "forked crossing"}
+{"mode": 1, "pair": 23, "seed": 42, "status": "rejected", "reason": "forked crossing"}
+{"mode": 0, "pair": 24, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 24, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 25, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 25, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 26, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 26, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 27, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 27, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 28, "seed": 42, "status": "rejected", "reason": "unclassified contact patch"}
+{"mode": 1, "pair": 28, "seed": 42, "status": "rejected", "reason": "unclassified contact patch"}
+{"mode": 0, "pair": 29, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 29, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 30, "seed": 42, "status": "rejected", "reason": "open seam at previous contact"}
+{"mode": 1, "pair": 30, "seed": 42, "status": "rejected", "reason": "open seam at previous contact"}
+{"mode": 0, "pair": 31, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 31, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 32, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 32, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 33, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 33, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 34, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 34, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 35, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 35, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 36, "seed": 42, "status": "rejected", "reason": "forked crossing"}
+{"mode": 1, "pair": 36, "seed": 42, "status": "rejected", "reason": "forked crossing"}
+{"mode": 0, "pair": 37, "seed": 42, "status": "rejected", "reason": "no oriented float32 triangulation"}
+{"mode": 1, "pair": 37, "seed": 42, "status": "rejected", "reason": "no oriented float32 triangulation"}
+{"mode": 0, "pair": 38, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 38, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 39, "seed": 42, "status": "rejected", "reason": "non-manifold crease"}
+{"mode": 1, "pair": 39, "seed": 42, "status": "rejected", "reason": "non-manifold crease"}
+{"mode": 0, "pair": 40, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 40, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 41, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 41, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 42, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 42, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 43, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 43, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 44, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 44, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 45, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 45, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 46, "seed": 42, "status": "rejected", "reason": "forked crossing"}
+{"mode": 1, "pair": 46, "seed": 42, "status": "rejected", "reason": "forked crossing"}
+{"mode": 0, "pair": 47, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 47, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 48, "seed": 42, "status": "rejected", "reason": "forked crossing"}
+{"mode": 1, "pair": 48, "seed": 42, "status": "rejected", "reason": "forked crossing"}
+{"mode": 0, "pair": 49, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 49, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 50, "seed": 42, "status": "rejected", "reason": "join a0/a3: separate contact bounds"}
+{"mode": 1, "pair": 50, "seed": 42, "status": "rejected", "reason": "join a0/a3: separate contact bounds"}
+{"mode": 0, "pair": 51, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 51, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 52, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 52, "seed": 42, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 53, "seed": 42, "status": "rejected", "reason": "forked crossing"}
+{"mode": 1, "pair": 53, "seed": 42, "status": "rejected", "reason": "forked crossing"}
+{"mode": 0, "pair": 54, "seed": 42, "status": "rejected", "reason": "forked crossing"}
+{"mode": 1, "pair": 54, "seed": 42, "status": "rejected", "reason": "forked crossing"}
+{"mode": 0, "pair": 55, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 55, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 56, "seed": 42, "status": "rejected", "reason": "join p0/p29: no transverse contact"}
+{"mode": 1, "pair": 56, "seed": 42, "status": "rejected", "reason": "join p0/p29: no transverse contact"}
+{"mode": 0, "pair": 57, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 57, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 58, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 58, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 59, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 59, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 60, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 60, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 61, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 61, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 62, "seed": 42, "status": "rejected", "reason": "join p0/pr5: unclassified contact patch"}
+{"mode": 1, "pair": 62, "seed": 42, "status": "rejected", "reason": "join p0/pr5: unclassified contact patch"}
+{"mode": 0, "pair": 63, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 63, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 64, "seed": 42, "status": "rejected", "reason": "unclassified contact patch"}
+{"mode": 1, "pair": 64, "seed": 42, "status": "rejected", "reason": "unclassified contact patch"}
+{"mode": 0, "pair": 65, "seed": 42, "status": "rejected", "reason": "join a0/a4: separate contact bounds"}
+{"mode": 1, "pair": 65, "seed": 42, "status": "rejected", "reason": "join a0/a4: separate contact bounds"}
+{"mode": 0, "pair": 66, "seed": 42, "status": "rejected", "reason": "unclassified contact patch"}
+{"mode": 1, "pair": 66, "seed": 42, "status": "rejected", "reason": "unclassified contact patch"}
+{"mode": 0, "pair": 67, "seed": 42, "status": "rejected", "reason": "inconsistent triple crossing"}
+{"mode": 1, "pair": 67, "seed": 42, "status": "rejected", "reason": "inconsistent triple crossing"}
+{"mode": 0, "pair": 68, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 68, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 69, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 69, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 70, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 70, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 71, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 71, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 72, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 72, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 73, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 73, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 74, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 74, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 75, "seed": 42, "status": "rejected", "reason": "join p0/p5: unclassified contact patch"}
+{"mode": 1, "pair": 75, "seed": 42, "status": "rejected", "reason": "join p0/p5: unclassified contact patch"}
+{"mode": 0, "pair": 76, "seed": 42, "status": "rejected", "reason": "join a0/a1: separate contact bounds"}
+{"mode": 1, "pair": 76, "seed": 42, "status": "rejected", "reason": "join a0/a1: separate contact bounds"}
+{"mode": 0, "pair": 77, "seed": 42, "status": "rejected", "reason": "face 2776 has back-facing corner normal"}
+{"mode": 1, "pair": 77, "seed": 42, "status": "rejected", "reason": "face 2776 has back-facing corner normal"}
+{"mode": 0, "pair": 78, "seed": 42, "status": "rejected", "reason": "join a0/a6: separate contact bounds"}
+{"mode": 1, "pair": 78, "seed": 42, "status": "rejected", "reason": "join a0/a6: separate contact bounds"}
+{"mode": 0, "pair": 79, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 79, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 80, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 80, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 81, "seed": 42, "status": "rejected", "reason": "join a0/a1: separate contact bounds"}
+{"mode": 1, "pair": 81, "seed": 42, "status": "rejected", "reason": "join a0/a1: separate contact bounds"}
+{"mode": 0, "pair": 82, "seed": 42, "status": "rejected", "reason": "join a0/a1: separate contact bounds"}
+{"mode": 1, "pair": 82, "seed": 42, "status": "rejected", "reason": "join a0/a1: separate contact bounds"}
+{"mode": 0, "pair": 83, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 83, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 84, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 84, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 85, "seed": 42, "status": "rejected", "reason": "face 265 has back-facing corner normal"}
+{"mode": 1, "pair": 85, "seed": 42, "status": "rejected", "reason": "face 265 has back-facing corner normal"}
+{"mode": 0, "pair": 86, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 86, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 87, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 87, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 88, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 88, "seed": 42, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 89, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 89, "seed": 42, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 90, "seed": 42, "status": "rejected", "reason": "join p15/p38: no oriented float32 triangulation"}
+{"mode": 1, "pair": 90, "seed": 42, "status": "rejected", "reason": "join p15/p38: no oriented float32 triangulation"}
+{"mode": 0, "pair": 0, "seed": 43, "status": "rejected", "reason": "join a0/a5: unclassified contact patch"}
+{"mode": 1, "pair": 0, "seed": 43, "status": "rejected", "reason": "join a0/a5: unclassified contact patch"}
+{"mode": 0, "pair": 1, "seed": 43, "status": "rejected", "reason": "face 6570 has back-facing corner normal"}
+{"mode": 1, "pair": 1, "seed": 43, "status": "rejected", "reason": "face 6570 has back-facing corner normal"}
+{"mode": 0, "pair": 2, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 2, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 3, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 3, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 4, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 4, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 5, "seed": 43, "status": "rejected", "reason": "join a0/ar10: separate contact bounds"}
+{"mode": 1, "pair": 5, "seed": 43, "status": "rejected", "reason": "join a0/ar10: separate contact bounds"}
+{"mode": 0, "pair": 6, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 6, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 7, "seed": 43, "status": "exported", "sha256": "77fa034adc0b81015d61569a66fc846c57fe3ba7c424a26639b1305d9597204a", "checks": {"materials": "pass", "smooth": "smoothness face_angle", "detail": "ambiguous endpoint a0", "geometry": "pass"}}
+{"mode": 1, "pair": 7, "seed": 43, "status": "exported", "sha256": "77fa034adc0b81015d61569a66fc846c57fe3ba7c424a26639b1305d9597204a", "checks": {"materials": "pass", "smooth": "smoothness face_angle", "detail": "ambiguous endpoint a0", "geometry": "pass"}}
+{"mode": 0, "pair": 8, "seed": 43, "status": "rejected", "reason": "join a0/a1: separate contact bounds"}
+{"mode": 1, "pair": 8, "seed": 43, "status": "rejected", "reason": "join a0/a1: separate contact bounds"}
+{"mode": 0, "pair": 9, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 9, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 10, "seed": 43, "status": "rejected", "reason": "join a0/ar4: separate contact bounds"}
+{"mode": 1, "pair": 10, "seed": 43, "status": "rejected", "reason": "join a0/ar4: separate contact bounds"}
+{"mode": 0, "pair": 11, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 11, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 12, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 12, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 13, "seed": 43, "status": "rejected", "reason": "open seam at previous contact"}
+{"mode": 1, "pair": 13, "seed": 43, "status": "rejected", "reason": "open seam at previous contact"}
+{"mode": 0, "pair": 14, "seed": 43, "status": "rejected", "reason": "forked crossing"}
+{"mode": 1, "pair": 14, "seed": 43, "status": "rejected", "reason": "forked crossing"}
+{"mode": 0, "pair": 15, "seed": 43, "status": "rejected", "reason": "forked crossing"}
+{"mode": 1, "pair": 15, "seed": 43, "status": "rejected", "reason": "forked crossing"}
+{"mode": 0, "pair": 16, "seed": 43, "status": "rejected", "reason": "forked crossing"}
+{"mode": 1, "pair": 16, "seed": 43, "status": "rejected", "reason": "forked crossing"}
+{"mode": 0, "pair": 17, "seed": 43, "status": "exported", "sha256": "26014fc55f1faed727faaac86b89493a1b46e7c2f730e26c080195dacd66366c", "checks": {"materials": "pass", "smooth": "smoothness face_angle", "detail": "ambiguous endpoint a0", "geometry": "pass"}}
+{"mode": 1, "pair": 17, "seed": 43, "status": "exported", "sha256": "26014fc55f1faed727faaac86b89493a1b46e7c2f730e26c080195dacd66366c", "checks": {"materials": "pass", "smooth": "smoothness face_angle", "detail": "ambiguous endpoint a0", "geometry": "pass"}}
+{"mode": 0, "pair": 18, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 18, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 19, "seed": 43, "status": "exported", "sha256": "6665348b4ae30f19f665ff47788f85434d80697d04cc4737ca2563ebcaa6087c", "checks": {"materials": "pass", "smooth": "smoothness face_angle", "detail": "missing section a0@21 u", "geometry": "pass"}}
+{"mode": 1, "pair": 19, "seed": 43, "status": "exported", "sha256": "6665348b4ae30f19f665ff47788f85434d80697d04cc4737ca2563ebcaa6087c", "checks": {"materials": "pass", "smooth": "smoothness face_angle", "detail": "missing section a0@21 u", "geometry": "pass"}}
+{"mode": 0, "pair": 20, "seed": 43, "status": "rejected", "reason": "join a0/ar1: separate contact bounds"}
+{"mode": 1, "pair": 20, "seed": 43, "status": "rejected", "reason": "join a0/ar1: separate contact bounds"}
+{"mode": 0, "pair": 21, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 21, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 22, "seed": 43, "status": "rejected", "reason": "join a0/a15: open seam at previous contact"}
+{"mode": 1, "pair": 22, "seed": 43, "status": "rejected", "reason": "join a0/a15: open seam at previous contact"}
+{"mode": 0, "pair": 23, "seed": 43, "status": "rejected", "reason": "forked crossing"}
+{"mode": 1, "pair": 23, "seed": 43, "status": "rejected", "reason": "forked crossing"}
+{"mode": 0, "pair": 24, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 24, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 25, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 25, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 26, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 26, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 27, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 27, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 28, "seed": 43, "status": "rejected", "reason": "unclassified contact patch"}
+{"mode": 1, "pair": 28, "seed": 43, "status": "rejected", "reason": "unclassified contact patch"}
+{"mode": 0, "pair": 29, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 29, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 30, "seed": 43, "status": "rejected", "reason": "open seam at previous contact"}
+{"mode": 1, "pair": 30, "seed": 43, "status": "rejected", "reason": "open seam at previous contact"}
+{"mode": 0, "pair": 31, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 31, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 32, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 32, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 33, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 33, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 34, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 34, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 35, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 35, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 36, "seed": 43, "status": "rejected", "reason": "forked crossing"}
+{"mode": 1, "pair": 36, "seed": 43, "status": "rejected", "reason": "forked crossing"}
+{"mode": 0, "pair": 37, "seed": 43, "status": "rejected", "reason": "open seam at previous contact"}
+{"mode": 1, "pair": 37, "seed": 43, "status": "rejected", "reason": "open seam at previous contact"}
+{"mode": 0, "pair": 38, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 38, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 39, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 39, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 40, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 40, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 41, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 41, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 42, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 42, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 43, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 43, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 44, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 44, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 45, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 45, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 46, "seed": 43, "status": "rejected", "reason": "forked crossing"}
+{"mode": 1, "pair": 46, "seed": 43, "status": "rejected", "reason": "forked crossing"}
+{"mode": 0, "pair": 47, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 47, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 48, "seed": 43, "status": "rejected", "reason": "forked crossing"}
+{"mode": 1, "pair": 48, "seed": 43, "status": "rejected", "reason": "forked crossing"}
+{"mode": 0, "pair": 49, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 49, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 50, "seed": 43, "status": "rejected", "reason": "join a0/a3: separate contact bounds"}
+{"mode": 1, "pair": 50, "seed": 43, "status": "rejected", "reason": "join a0/a3: separate contact bounds"}
+{"mode": 0, "pair": 51, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 51, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 52, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 1, "pair": 52, "seed": 43, "status": "rejected", "reason": "no transverse contact"}
+{"mode": 0, "pair": 53, "seed": 43, "status": "rejected", "reason": "forked crossing"}
+{"mode": 1, "pair": 53, "seed": 43, "status": "rejected", "reason": "forked crossing"}
+{"mode": 0, "pair": 54, "seed": 43, "status": "rejected", "reason": "forked crossing"}
+{"mode": 1, "pair": 54, "seed": 43, "status": "rejected", "reason": "forked crossing"}
+{"mode": 0, "pair": 55, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 55, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 56, "seed": 43, "status": "rejected", "reason": "join p0/p29: no transverse contact"}
+{"mode": 1, "pair": 56, "seed": 43, "status": "rejected", "reason": "join p0/p29: no transverse contact"}
+{"mode": 0, "pair": 57, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 57, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 58, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 58, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 59, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 59, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 60, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 60, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 61, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 61, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 62, "seed": 43, "status": "rejected", "reason": "join p0/pr5: unclassified contact patch"}
+{"mode": 1, "pair": 62, "seed": 43, "status": "rejected", "reason": "join p0/pr5: unclassified contact patch"}
+{"mode": 0, "pair": 63, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 63, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 64, "seed": 43, "status": "rejected", "reason": "unclassified contact patch"}
+{"mode": 1, "pair": 64, "seed": 43, "status": "rejected", "reason": "unclassified contact patch"}
+{"mode": 0, "pair": 65, "seed": 43, "status": "rejected", "reason": "join a0/a4: separate contact bounds"}
+{"mode": 1, "pair": 65, "seed": 43, "status": "rejected", "reason": "join a0/a4: separate contact bounds"}
+{"mode": 0, "pair": 66, "seed": 43, "status": "rejected", "reason": "unclassified contact patch"}
+{"mode": 1, "pair": 66, "seed": 43, "status": "rejected", "reason": "unclassified contact patch"}
+{"mode": 0, "pair": 67, "seed": 43, "status": "rejected", "reason": "non-manifold crease"}
+{"mode": 1, "pair": 67, "seed": 43, "status": "rejected", "reason": "non-manifold crease"}
+{"mode": 0, "pair": 68, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 68, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 69, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 69, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 70, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 70, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 71, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 71, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 72, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 72, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 73, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 73, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 74, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 74, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 75, "seed": 43, "status": "rejected", "reason": "join p0/p5: unclassified contact patch"}
+{"mode": 1, "pair": 75, "seed": 43, "status": "rejected", "reason": "join p0/p5: unclassified contact patch"}
+{"mode": 0, "pair": 76, "seed": 43, "status": "rejected", "reason": "join a0/a1: separate contact bounds"}
+{"mode": 1, "pair": 76, "seed": 43, "status": "rejected", "reason": "join a0/a1: separate contact bounds"}
+{"mode": 0, "pair": 77, "seed": 43, "status": "rejected", "reason": "face 2776 has back-facing corner normal"}
+{"mode": 1, "pair": 77, "seed": 43, "status": "rejected", "reason": "face 2776 has back-facing corner normal"}
+{"mode": 0, "pair": 78, "seed": 43, "status": "rejected", "reason": "join a0/a6: separate contact bounds"}
+{"mode": 1, "pair": 78, "seed": 43, "status": "rejected", "reason": "join a0/a6: separate contact bounds"}
+{"mode": 0, "pair": 79, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 79, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 80, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 80, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 81, "seed": 43, "status": "rejected", "reason": "join a0/a1: separate contact bounds"}
+{"mode": 1, "pair": 81, "seed": 43, "status": "rejected", "reason": "join a0/a1: separate contact bounds"}
+{"mode": 0, "pair": 82, "seed": 43, "status": "rejected", "reason": "join a0/a1: separate contact bounds"}
+{"mode": 1, "pair": 82, "seed": 43, "status": "rejected", "reason": "join a0/a1: separate contact bounds"}
+{"mode": 0, "pair": 83, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 83, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 84, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 84, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 85, "seed": 43, "status": "rejected", "reason": "face 265 has back-facing corner normal"}
+{"mode": 1, "pair": 85, "seed": 43, "status": "rejected", "reason": "face 265 has back-facing corner normal"}
+{"mode": 0, "pair": 86, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 86, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 87, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 87, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 88, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 1, "pair": 88, "seed": 43, "status": "rejected", "reason": "detached root"}
+{"mode": 0, "pair": 89, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 1, "pair": 89, "seed": 43, "status": "rejected", "reason": "split source patch"}
+{"mode": 0, "pair": 90, "seed": 43, "status": "rejected", "reason": "join p18/p47: no transverse contact"}
+{"mode": 1, "pair": 90, "seed": 43, "status": "rejected", "reason": "join p18/p47: no transverse contact"}

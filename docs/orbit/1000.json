@@ -1,0 +1,86 @@
+{
+  "recipe": {
+    "schema": 2,
+    "lineage": "deer",
+    "generation": 192,
+    "reachMilli": 517,
+    "supportMilli": 1041,
+    "morphPermille": {
+      "GenesisShort": 805,
+      "GenesisTall": 0,
+      "GenesisLight": 0,
+      "GenesisHeavy": 68
+    },
+    "height10000": 7829,
+    "width10000": 10068,
+    "taper10000": -524,
+    "stations": [
+      {
+        "name": "foot",
+        "level": 0,
+        "stretch": 10000,
+        "width": 10041,
+        "depth": 10000
+      },
+      {
+        "name": "leg",
+        "level": 2000,
+        "stretch": 6091,
+        "width": 10095,
+        "depth": 9791
+      },
+      {
+        "name": "body",
+        "level": 5100,
+        "stretch": 8262,
+        "width": 10150,
+        "depth": 9477
+      },
+      {
+        "name": "back",
+        "level": 7000,
+        "stretch": 9320,
+        "width": 10068,
+        "depth": 9718
+      },
+      {
+        "name": "upper",
+        "level": 7900,
+        "stretch": 10000,
+        "width": 10000,
+        "depth": 10000
+      }
+    ],
+    "allocationMilli": 517,
+    "ecology": {
+      "diet": "predator",
+      "perihelionMilliAU": 983,
+      "aphelionMilliAU": 1017,
+      "meanFluxMilli": 1000,
+      "plantMilli": 844,
+      "herbivoreMilli": 169,
+      "foodMilli": 169,
+      "absorptionMilli": 820,
+      "exchangeMilli": 1032,
+      "energyMilli": 143,
+      "membraneMilli": 1207,
+      "digestionMilli": 1207
+    },
+    "input": {
+      "orbitMilliAU": 1000,
+      "gravityMilliG": 1000,
+      "lineage": "deer",
+      "diet": "predator"
+    },
+    "sourceSha256": "7d29ef51fadb4e11d87471d25dea39638e9badcdbec64421ce6be924684a0ae6",
+    "specimen": "tiger",
+    "form": "quadruped"
+  },
+  "sizeMetres": [
+    1.4800485372543335,
+    1.0495214462280273,
+    1.8825114965438843
+  ],
+  "glbSha256": "88353f0ce0dc5b80ef7ed886e716b66b921c5fcc59d55db728c857479ce7fe77",
+  "pngSha256": "fc930a3e36c620b7b244348172355f290cdf1a71d8d6fa50c90d5d64e35d440f"
+}

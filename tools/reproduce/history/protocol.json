@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "ages_myr": [100, 1000, 4500],
+  "comparison": "All scenarios, inclusive endpoints at final age. Independent observational screens never set model parameters. No best-case selection or aggregate score.",
+  "invariants": ["finite quantities", "ordered ages", "mass closure", "nonnegative inventories", "monotone loss and dose", "bounded ice and melt", "heat budget", "same-runner reproducibility", "numeric mode parity"],
+  "screens": [
+    {"body":"earth","field":"water_kg","min":1.332e21,"unit":"kg","meaning":"Ocean volume converted at 1000 kg/m3, approximate floor for total water","source":"https://tos.org/oceanography/assets/docs/23-2_charette.pdf"},
+    {"body":"mars","field":"water_gel_m","min":11,"unit":"m","meaning":"South polar radar inventory only, approximate floor","source":"https://pubmed.ncbi.nlm.nih.gov/17363628/"},
+    {"body":"venus","field":"water_kg","above":0,"unit":"kg","meaning":"VIRTIS detects vapour at 30–40 km. Only complete depletion is tested","source":"https://doi.org/10.1029/2009GL041770"},
+    {"body":"europa","field":"ice_km","min":19,"max":39,"unit":"km","meaning":"Juno flyby footprint, pure conductive ice with no convection. Regional comparison only","source":"https://www.nature.com/articles/s41550-025-02718-0"},
+    {"body":"enceladus","field":"ice_km","min":18,"max":22,"unit":"km","meaning":"Cassini gravity, shape and libration inversion, mean shell","source":"https://doi.org/10.1002/2016GL068634"},
+    {"body":"titan","field":"tidal_gw","min":3000,"max":4000,"unit":"GW","meaning":"Cassini dissipation inversion. Melt equivalent does not determine ocean connectivity","source":"https://www.nature.com/articles/s41586-025-09818-x"}
+  ],
+  "context": [
+    {"body":"mars","field":"initial_water_gel_m","reference":137,"unit":"m","meaning":"D/H lower bound on early reservoir, different start epoch","source":"https://pubmed.ncbi.nlm.nih.gov/25745065/"},
+    {"body":"mars","field":"lost_water_gel_m","reference":23,"unit":"m","meaning":"MAVEN extrapolation, different escape channels and time span","source":"https://doi.org/10.1016/j.icarus.2018.05.030"},
+    {"body":"venus","field":"initial_water_kg","reference":3.996e18,"unit":"kg","meaning":"0.003 terrestrial oceans outgassed under a D/H interpretation, neither an initial inventory nor measured escape","source":"https://doi.org/10.1126/science.216.4546.630"}
+  ]
+}

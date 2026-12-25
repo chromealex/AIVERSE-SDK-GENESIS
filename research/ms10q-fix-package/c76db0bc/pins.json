@@ -1,0 +1,10 @@
+{
+  "morphospace/junctions.py": {
+    "sha": "73d434c1ea8a71c8499ea9261b90e90572f9dcbf",
+    "sha256": "1405d2ddcfcebe1409499177970dc70dbab9f314a957bb0ce365bb465f1dce85"
+  },
+  "morphospace/mesh.py": {
+    "sha": "f03643ae65c8d0e241bb369eb6041dd89225d087",
+    "sha256": "ae72308bf0dd2743cf665fa18018440afd9ff72aeedd3ab07c985a46057a6443"
+  }
+}

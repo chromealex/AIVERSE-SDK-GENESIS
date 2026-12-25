@@ -1,0 +1,8 @@
+truncated GLB header
+NORMAL normal length
+POSITION nonfinite attribute
+JOINTS_0 skin joint index
+WEIGHTS_0 skin weights
+inverseBind inverse bind
+degenerate degenerate (0, 0, 0)
+index triangle indices

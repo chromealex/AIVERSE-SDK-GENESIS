@@ -1,0 +1,215 @@
+#pragma once
+// The way of the camera inside the Death Star. Its places stand on levels that know nothing of each other: the way from the opening of a hangar along a corridor and over a
+// bridge in a shaft to the reactor in the middle, and those of Levels.h. A lift goes from any level to any other. Only numbers, no renderer.
+//
+//   deck::Way way;  way.enter(eye, heading, look, radius);  way.to(deck::Reactor);     // by itself, one movement; a hand on the keys or the wheel takes over
+//   way.stroke(ahead,aside,up,fast);  way.look(dx,dy);  way.wheel(-.16);      each frame: way.wait(theLevelToComeIsNotReady); way.step(dt)
+//   way.eye(), way.axes(), way.level();  way.out(): the camera has come out of an opening
+//
+// The film shows the hangar, corridors, the shaft, the cells, the column of the tractor beam; how they lie to each other, the tunnel and the reactor are made up, and the page says so.
+#include "Levels.h"
+#include "Reach.h"
+#include "../planet/Tile.h"
+#include <array>
+#include <vector>
+
+namespace genesis::world::deck {
+using planet::Vec;
+enum Stop { Mouth, Hangar, Corridor, Shaft, Reactor, Prison, Rubbish, Abyss, Tractor, GreatHangar, SmallHangar, Meeting, Port };
+inline constexpr int kStops=13, kLevels=7;      // levels: the way to the reactor, the cells, the chasm and the column, the great hangar, the small one, the council, the shaft of the exhaust port
+/// An opening in the floor of the great trench, the last one in that of the narrow trench: its longitude and latitude, degrees, its height and half its width, metres; how far in the room behind it ends. wide 0: the level has none.
+struct Gate { double lon, high, wide, deep, lat=0; };
+inline constexpr Gate kGates[kLevels]={{20,22,30,110},{20,0,0,0},{20,0,0,0},{24,40,46,248},{22,9,10,42},{20,0,0,0},{90,2,1,24,26}};
+/// Middle of the lift's floor on a level, and where its door looks, a turn from +x towards +z.
+struct Lift { double x, z, yaw; };
+inline constexpr Lift kLifts[kLevels]={{150,3.95,-planet::kPi/2},{0,0,0},{0,0,0},{266,0,planet::kPi},{56,0,planet::kPi},{0,0,0},{-1e6,0,0}};      // the shaft of the port has none
+
+// The ways are one tree: every node knows the one nearer to the first opening. A step to another level is a ride of the lift, but for the shaft of the port, which goes over into the tunnel. round: how wide the way turns there, metres.
+struct Node { int level, parent; double x, y, z, round=3; };
+inline constexpr int kEnd=15, kCabin=16;            // the hall of the reactor; the lift on level 0, over which all others hang
+inline constexpr Node kNodes[]={
+    {0,-1,-90,11,0},{0,0,4,10,0},{0,1,16,6,15},{0,2,78,3,8},{0,3,100,1.75,0},{0,4,118,1.7,0},{0,5,150,1.7,0,1},{0,6,196,1.7,0},{0,7,207,1.75,0},{0,8,216,1.75,1.2},{0,9,224,1.7,6.4},{0,10,230,1.75,7.9},{0,11,236,1.7,6.4},{0,12,245,1.8,0},{0,13,300,4.2,0},{0,14,0,34,0},
+    {0,6,150,1.65,3.95,.3},
+    {1,16,0,1.65,0,.3},{1,17,2.9,1.7,-.5,.8},{1,18,4,1.75,-3.2,1.2},{1,19,8.9,1.8,-3.2,1.5},{1,20,11.2,2.3,-.3,1},{1,21,38.2,2.45,.35},{1,22,66.9,2.4,0,.5},{1,23,67.2,1.95,1.05,.35},{1,24,67.2,-11.2,14.2,.35},{1,25,66.2,-12.6,15.4,.4},
+    {2,16,0,1.65,0,.3},{2,27,20,1.65,0},{2,28,22.4,1.7,0},{2,29,52,1.65,0},{2,30,67.6,1.75,0,.6},
+    {3,16,266,1.65,0,.3},{3,32,244,1.8,0,1},{3,33,226,7,20},{3,34,197,9,25},{3,35,130,11,17},{3,36,6,14,0},{3,37,-90,14,0},
+    {4,16,56,1.65,0,.3},{4,39,41,1.8,0,.8},{4,40,38.5,3.4,-7.5,2},{4,41,12,5,-6.5},{4,42,3,4.6,0},{4,43,-90,6,0},
+    {5,16,0,1.65,0,.3},{5,45,9.6,1.75,0,1},{5,46,12.2,1.95,-2.6,1},
+    {6,14,300-kJoin,4.2,0},{6,48,92,3.6,0,2},{6,49,55,2.6,0,2},{6,50,22,1.1,0,1},{6,51,0,1,0,.5},{6,52,-90,1,0}};
+inline constexpr int kCount=int(sizeof kNodes/sizeof *kNodes);
+
+class Way {
+public:
+    struct Turn { Vec right, up, back; };
+    static constexpr double kHall=900, kFrames=264, kStep=24, kBody=.34;     // radius of the hall of the reactor; where the frames of the tunnel begin and how far apart they stand
+
+    bool on() const { return on_; }
+    int level() const { return level_; }
+    const Gate& opening() const { return kGates[std::size_t(level_)]; }
+    /// radius: metres from the opening to the middle of the station. level: whose opening it is.
+    void enter(Vec eye, double heading, double look, double radius, int level=0) { *this={}; on_=true; level_=level; eye_=eye; heading_=heading; look_=look; middle_=kFrames+kStep*std::round((radius-kHall-kFrames)/kStep)+kHall; }
+    void leave() { on_=false; }
+    /// At a stop at once, for stills.
+    void set(Stop s) { going_=false; ride_=0; way_=push_={}; reach_.left=0; goal_=s; const Node& n=kNodes[std::size_t(nodeOf(s))]; level_=n.level; eye_=at(nodeOf(s)); const auto [h,p]=gazeAt(s,eye_); heading_=h; look_=p; door_=0; }
+    void to(Stop s) { goal_=s; going_=true; own_=false; push_={}; reach_.left=0; if (ride_<=0) plan(); else again_=true; }
+    bool going() const { return going_; }
+    Stop goal() const { return goal_; }
+    /// The level the lift goes to, or will on this way; its walls and lamps are made while the doors are still shut.
+    int next() const { if (ride_>0) return to_; for (std::size_t i=leg_+1;going_ && i<legs_.size();++i) return legs_[i].level; return level_; }
+    void wait(bool yes) { wait_=yes; }
+    bool leaving() const { return going_ && goal_==Mouth; }
+    bool out() const { return on_ && opening().wide>0 && eye_.x<-70 && (leaving() || !going_); }
+    /// The opening may be in the picture: what is seen through it is the scene outside.
+    bool gate() const {
+        const Gate& g=opening(); if (!on_ || g.wide<=0 || eye_.x>g.deep+92) return false;
+        if (eye_.x<8) return true;
+        const Vec to=axes().back*-1; for (double y=0;y<=g.high;y+=g.high/4) for (double z=-g.wide;z<=g.wide;z+=g.wide/4) { const Vec d=Vec{0,y,z}-eye_; if (planet::dot(d,to)>.50*planet::length(d)) return true; }
+        return false;
+    }
+    double middle() const { return middle_; }
+    /// Metres of the station over the eye, about: the levels of Levels.h have no place of their own in the film.
+    double depth() const { static constexpr double k[]={0,1400,2600,0,0,800,0}; return eye_.x+k[level_]; }
+    /// The last stop passed on the way in.
+    Stop stop() const {
+        const double x=eye_.x; if (opening().wide>0 && x<0) return Mouth;
+        switch (level_) { case 0: return x<108 ? Hangar : x<196 ? Corridor : x<middle_-kHall-60 ? Shaft : Reactor; case 1: return eye_.y<-9 ? Rubbish : Prison; case 2: return x<51 ? Abyss : Tractor; case 3: return GreatHangar; case 4: return SmallHangar; case 6: return Port; } return Meeting;
+    }
+
+    void look(double dx, double dy) { heading_+=dx*.0032; look_=std::clamp(look_+dy*.0032,-1.5607,1.5607); own_=true; }
+    void stroke(double ahead, double aside, double up, bool fast) { const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); push_={aside/l,up/l,ahead/l}; fast_=fast; if (pushed()) { going_=false; reach_.left=0; } }
+    bool pushed() const { return push_.x!=0 || push_.y!=0 || push_.z!=0; }
+    /// `by`: along which look, right, up and ahead of the eyes: to what is seen there.
+    void wheel(double f, Vec by={0,0,1}) { going_=false; const Turn t=axes(); reach_.wheel(f,eye_,planet::normalize(t.right*by.x+t.up*by.y+t.back*-by.z),kBody,[this](Vec p) { return room(p); }); }
+    bool moving() const { return on_ && (going_ || ride_>0 || (level_==1 && eye_.y<-6) || reach_.left!=0 || planet::length(way_)>1e-3); }
+    void step(double dt) {
+        if (!on_) return;
+        press_=.5-.5*std::cos((clock_=std::fmod(clock_+dt,40.))*planet::kPi/20); doors(dt);
+        const Vec was=eye_; const int before=level_; if (ride_>0) ride(dt); else if (going_) travel(dt); else { fly(dt); if (level_==6 && eye_.x>300-kJoin+4) join(0); }
+        const double v=dt>0 && level_==before ? planet::length(eye_-was)/dt : 0, want=std::clamp((v-60)/300,0.,1.); rush_+=(want-rush_)*(1-std::exp(-dt*(want>rush_ ? 5 : 3))); if (rush_<1e-3 && want<=0) rush_=0;
+        speed_=v;
+    }
+
+    /// Where one can go from here: a stop and the farthest place on the way to it that is in sight. One that is reached has none. lift: the way there is a ride.
+    struct Sign { Stop stop; Vec at; bool lift=false; };
+    std::vector<Sign> signs() const {
+        std::vector<Sign> out; if (!on_ || ride_>0 || (eye_.x<0 && opening().wide>0)) return out;
+        const auto add=[&](Stop s, int goal, bool lift) { Vec from; int child; if (planet::length(at(goal)-eye_)<(lift ? 3 : 7)) return; const auto way=route(goal,from,child);
+            for (std::size_t i=way.size();i-->0;) if (const Vec p=at(way[i]);kNodes[std::size_t(way[i])].level==level_ && planet::length(p-eye_)>2.5 && seen(p)) { out.push_back({s,p,lift}); return; } };
+        for (int s=Hangar;s<kStops;++s) if (const int n=nodeOf(Stop(s));kNodes[std::size_t(n)].level==level_ && s!=Corridor && Stop(s)!=stop() && (hall()==0 || s==Shaft || s==Reactor)) add(Stop(s),n,false);
+        if (level_==6) add(Reactor,48,false); else if (hall()==0 && eye_.x<kFrames+200) { static constexpr Stop next[]={Prison,Abyss,GreatHangar,SmallHangar,Meeting,Hangar}; static constexpr int door[]={kCabin,17,27,32,39,45}; add(next[level_],door[level_],true); }
+        if (opening().wide>0 && eye_.x<3000) add(Mouth,nodeOf(Mouth),false);
+        return out;
+    }
+    Vec eye() const { return eye_; }
+    double heading() const { return heading_; }
+    double pitch() const { return look_; }
+    double speed() const { return speed_; }
+    /// 0..1: so fast that frames of the tunnel are a streak; they are not drawn one by one then and nothing flickers.
+    double rush() const { return rush_; }
+    Turn axes() const { const Vec a{std::cos(heading_),0,std::sin(heading_)}, up{0,1,0}, right{-std::sin(heading_),0,std::cos(heading_)}, back=(a*std::cos(look_)+up*std::sin(look_))*-1.; return {right,planet::cross(back,right),back}; }
+    /// The room that is drawn and where its x counts from.
+    int hall() const { return hallAt(eye_.x); }
+    int hallAt(double x) const { return level_ ? 0 : x<kFrames+936 ? 0 : x>middle_-kHall-1200 ? 2 : 1; }
+    double from(int hall, double x) const { return hall==0 ? 0 : hall==2 ? middle_ : kFrames+kStep*std::floor((x-kFrames)/kStep); }
+    double from() const { return from(hall(),eye_.x); }
+    /// How far the doors of the lift stand open, how near the walls of the press are, 0..1; how fast the lift goes, 0..1, and what of its way is left over whole lamps.
+    vec4 state() const { return {float(door_),float(press_),float(lift_),float(shift_)}; }
+    double room(Vec p) const {
+        if (opening().wide>0 && p.x<-10) return std::max(-10-p.x,.5); const auto ask=[&](auto f) { f.dRoom=state(); return double(f.room(vec3(float(p.x),float(p.y),float(p.z)))); };
+        switch (level_) { case 1: return ask(Ward{}); case 2: return ask(Well{}); case 3: return ask(Dock{}); case 4: return ask(Bay{}); case 5: return ask(Council{}); case 6: return ask(Duct{}); }
+        const int h=hallAt(p.x); Field f; f.dPlan={float(h),0,0,0}; f.dRoom=state(); return f.deck(vec3(float(p.x-from(h,p.x)),float(p.y),float(p.z)));
+    }
+
+private:
+    int nodeOf(Stop s) const { static constexpr int k[]={0,2,5,8,kEnd,22,26,29,31,35,41,47,50}; return s==Mouth ? level_==3 ? 38 : level_==4 ? 44 : level_==6 ? 53 : 0 : k[s]; }
+    Vec at(int i) const { const Node& n=kNodes[std::size_t(i)]; return {i==kEnd ? middle_-kHall+110 : n.x,n.y,n.z}; }
+    struct Leg {
+        int level=0; bool last=false; std::vector<Vec> at; std::vector<double> round, far;      // far: metres of way up to each point
+        bool climbs=false, falls=false;                  // the last piece goes up into the hall of the reactor; the first one comes down from it
+        double length() const { return far.empty() ? 0 : far.back(); }
+        Vec corner(double s) const {
+            std::size_t i=0; while (i+2<at.size() && s>far[i+1]) ++i; if (at.size()<2) return at[0]; const double l=std::max(far[i+1]-far[i],1e-9), t=std::clamp((s-far[i])/l,0.,1.); Vec p=at[i]+(at[i+1]-at[i])*t;
+            // In the tunnel the way keeps its height and rises only in the hall.
+            if (climbs && i+2==at.size()) p.y=at[i].y+(at[i+1].y-at[i].y)*ease(1-(1-t)*l/75); if (falls && i==0) p.y=at[1].y+(at[0].y-at[1].y)*ease(1-t*l/75); return p;
+        }
+        /// Rounded at its corners: free of walls, held by a test.
+        Vec track(double s) const {
+            std::size_t i=0; while (i+2<at.size() && s>far[i+1]) ++i; double w=3; if (at.size()>1) w=round[i]+(round[i+1]-round[i])*std::clamp((s-far[i])/std::max(far[i+1]-far[i],1e-9),0.,1.);
+            w=std::min(w,std::min(std::max(s,0.),std::max(length()-s,0.)+w)+.25); Vec sum{}; for (int k=-3;k<=3;++k) sum=sum+corner(std::clamp(s+w*k/3,0.,length())); return sum*(1./7);
+        }
+        void add(Vec p, double r) { far.push_back(at.empty() ? 0 : far.back()+planet::length(p-at.back())); at.push_back(p); round.push_back(r); }
+    };
+    // From where the eye is to the goal: to the nearest way of this level, along it, by the lift if need be.
+    void plan() {
+        Vec from; int child; const std::vector<int> way=route(nodeOf(goal_),from,child);
+        legs_.clear(); leg_=0; Leg l; l.level=level_; l.add(from,.5); l.falls=child==kEnd && from.x>middle_-kHall-80 && way[0]!=kEnd;
+        for (const int k:way) { const Node& n=kNodes[std::size_t(k)]; if (n.level!=l.level) { legs_.push_back(l); l={}; l.level=n.level; } l.add(at(k),n.round); if (k==kEnd) l.climbs=true; } l.last=true; legs_.push_back(l); start();
+    }
+    /// The nodes between the eye and one of them; from: where the eye comes on the way, child: the farther end of that piece.
+    std::vector<int> route(int goal, Vec& from, int& child) const {
+        double best=1e18; child=goal; from=eye_;
+        for (int i=0;i<kCount;++i) { const Node& n=kNodes[std::size_t(i)]; if (n.level!=level_ || n.parent<0 || kNodes[std::size_t(n.parent)].level!=level_) continue; const Vec a=at(n.parent); Vec b=at(i); if (i==kEnd && eye_.x<middle_-kHall-80) b.y=a.y;
+            const Vec d=b-a; const double t=std::clamp(planet::dot(eye_-a,d)/planet::dot(d,d),0.,1.), q=planet::length(eye_-a-d*t); if (q<best) { best=q; child=i; from=a+d*t; } }
+        std::vector<int> down, way; for (int i=goal;i>=0;i=kNodes[std::size_t(i)].parent) down.push_back(i);
+        const auto among=[&](int i) { return std::find(down.begin(),down.end(),i); }; auto it=among(child); int i=child; if (it==down.end()) { while ((it=among(i=kNodes[std::size_t(i)].parent))==down.end()) way.push_back(i); }
+        for (;;) { way.push_back(*it); if (it==down.begin()) break; --it; }
+        for (std::size_t k=1;k+1<way.size();++k) if (way[k]==kCabin && kNodes[std::size_t(way[k-1])].level && kNodes[std::size_t(way[k+1])].level) way.erase(way.begin()+std::ptrdiff_t(k));      // the lift does not stop at level 0
+        return way;
+    }
+    /// Nothing stands between the eye and a place.
+    bool seen(Vec p) const {
+        const Vec d=p-eye_; const double l=planet::length(d); double t=.05; for (int i=0;i<90 && t<l-.4;++i) { const double r=room(eye_+d*(t/l)); if (r<.02) return false; t+=std::max(r,.04); } return t>=l-.4 || t>150;
+    }
+    void start() { gone_=pace_=at_=0; off_=eye_-legs_[leg_].track(0); }
+    Vec cabin() const { const Lift& l=kLifts[level_]; return {l.x,1.65,l.z}; }
+    void doors(double dt) { const double d=planet::length(eye_-cabin()), v=dt/.75; const bool open=ride_>0 ? ride_>kRide-1.1 : d<12; door_=std::clamp(door_+(open ? v : -v),0.,1.); }
+    static constexpr double kRide=4.6, kChange=2.4;      // seconds of a ride, and when the level changes: nothing of it is seen behind shut doors
+    void ride(double dt) {
+        const bool held=ride_<kChange && ride_+dt>=kChange && wait_; if (!held) ride_+=dt; const double go=ease(std::min((ride_-.9)/.7,(kRide-1.2-ride_)/.6)); lift_=std::max(go,0.); shift_=std::fmod(shift_+dt*lift_*7,2.2);
+        if (level_!=to_ && ride_>=kChange) {
+            const Lift a=kLifts[level_], b=kLifts[to_]; const auto turned=[&](Vec v) { const double c=std::cos(b.yaw-a.yaw), s=std::sin(b.yaw-a.yaw); return Vec{v.x*c-v.z*s,v.y,v.x*s+v.z*c}; };
+            eye_=turned(eye_-Vec{a.x,0,a.z})+Vec{b.x,0,b.z}; heading_=turnTo(0,heading_+b.yaw-a.yaw); level_=to_;
+        }
+        if (!own_) face(kLifts[level_].yaw,0,dt,2.4);
+        if (ride_<kRide) return; ride_=lift_=shift_=0; if (again_) { again_=false; plan(); } else if (going_ && leg_+1<legs_.size()) { ++leg_; start(); } else going_=false;
+    }
+    // The shaft of the port and the tunnel are one tube there: the way changes its level at full speed.
+    bool joined(int to) const { return (level_==6 && !to) || (!level_ && to==6); }
+    void join(int to) { if (wait_) return; eye_.x+=to ? -kJoin : kJoin; level_=to; if (!going_) return; const double v=pace_, g=gone_; ++leg_; start(); pace_=v; gone_=g; }
+    void face(double h, double p, double dt, double quick=1.5) { const double k=1-std::exp(-dt*quick); heading_+=std::clamp(turnTo(heading_,h)*k,-1.4*dt,1.4*dt); look_=std::clamp(look_+(p-look_)*k,-1.56,1.56); }
+
+    bool on_=false, going_=false, fast_=false, own_=false, wait_=false, again_=false; Stop goal_=Hangar; int level_=0, to_=0; std::vector<Leg> legs_; std::size_t leg_=0;
+    Vec eye_{}, way_{}, push_{}, off_{}; Reach reach_; double heading_=0, look_=0, gone_=0, rush_=0, speed_=0, pace_=0, middle_=79000, at_=0, ride_=0, lift_=0, shift_=0, door_=0, press_=0, clock_=0;
+
+    std::pair<double,double> gazeAt(Stop s, Vec e) const {
+        const Vec at[]={{-400,e.y,0},{74,5.5,-9},{170,1.6,0},{240,-30,22},{middle_,0,0},{60,1.9,-.5},{70.5,-15.4,13.4},{44,1.2,.4},{74,1.35,0},{120,9,-8},{22,4.6,1.2},{26,1.3,.8},{200,4,0}}; const Vec d=at[s]-e; return {std::atan2(d.z,d.x),std::atan2(d.y,std::hypot(d.x,d.z))};
+    }
+    static double ease(double t) { t=std::clamp(t,0.,1.); return t*t*(3-2*t); }
+    static double turnTo(double from, double to) { return std::remainder(to-from,2*planet::kPi); }
+    void travel(double dt) {
+        dt=std::min(dt,.1); const Leg& l=legs_[leg_]; const double goal=l.length(), left=goal-at_, x=eye_.x, side=l.at.back().x>x ? 1 : -1, free=room(eye_);
+        const double most=opening().wide>0 && x<-2 ? 6+std::fabs(x)*.5 : level_ ? std::clamp(2.5+free*2.4,3.2,24.) : x<kFrames+20 ? 11 : x>middle_-kHall-10 ? 30 : 1e9;
+        const double want=std::min({(gone_+2.2)*1.05,l.last || !joined(legs_[leg_+1].level) ? left*.85+.2 : 1e9,most,5+std::max(level_==0 && kFrames+20<x ? side<0 ? x-kFrames : middle_-kHall-x : 1e9,0.)*.8}), v=pace_=std::min(want,pace_+(want*1.2+4)*dt); const double go=std::min(v*dt,left);
+        gone_+=go; at_+=go; off_=off_*std::exp(-dt*1.1); eye_=l.track(at_)+off_; if (planet::length(off_)>.05) keep();
+        if (!own_) {      // the head goes ahead of the way, and at a stop to what is there
+            const double near=std::exp(-left/(l.last ? level_ ? 4. : 9. : .8)); Vec d=l.track(std::min(at_+std::clamp(v*.9,level_ ? 1.6 : 5.,60.),goal))-l.track(at_); if (planet::length(d)<1e-3) d=axes().back*-1; double h=heading_;
+            const auto [h1,p1]=l.last ? gazeAt(goal_,eye_) : joined(legs_[leg_+1].level) ? std::pair{level_ ? 0. : planet::kPi,0.} : std::pair{kLifts[level_].yaw,0.}; h+=turnTo(h,std::atan2(d.z,d.x))*(1-near); h+=turnTo(h,h1)*near; face(h,std::atan2(d.y,std::hypot(d.x,d.z))*(1-near)+p1*near,dt);
+        }
+        if (left-go<.02) { if (!l.last && joined(legs_[leg_+1].level)) join(legs_[leg_+1].level); else if (!l.last) { ride_=1e-6; to_=legs_[leg_+1].level; } else if (goal_!=Mouth) { going_=false; way_={}; pace_=0; } }
+    }
+    void fly(double dt) {
+        const double free=std::max(room(eye_),.4), full=fast_ ? std::clamp(free*2.6,6.,900.) : std::clamp(free*.7,1.6,40.); const Turn t=axes();
+        const Vec want=t.right*(push_.x*full)+Vec{0,1,0}*(push_.y*full)+t.back*(-push_.z*full); way_=way_+(want-way_)*(1-std::exp(-dt*4)); if (!pushed() && planet::length(way_)<1e-3) way_={};
+        const Vec go=way_*dt+reach_.step(dt); const double l=planet::length(go); if (l<1e-7) return;
+        const int n=std::clamp(int(std::ceil(l/.25)),1,80); for (int i=0;i<n;++i) { eye_=eye_+go*(1./n); keep(); }
+    }
+    // Out of the wall along its normal: one slides, nobody sticks.
+    void keep() {
+        for (int i=0;i<4;++i) {
+            const double d=room(eye_); if (d>=kBody) return; const double e=.08;
+            const Vec n{room(eye_+Vec{e,0,0})-room(eye_-Vec{e,0,0}),room(eye_+Vec{0,e,0})-room(eye_-Vec{0,e,0}),room(eye_+Vec{0,0,e})-room(eye_-Vec{0,0,e})}; const double l=planet::length(n); if (l<1e-9) { eye_.y+=.05; return; }
+            eye_=eye_+n*((kBody-d+.01)/l);
+        }
+    }
+};
+} // namespace genesis::world::deck

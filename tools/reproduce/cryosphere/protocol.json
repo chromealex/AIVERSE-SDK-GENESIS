@@ -1,0 +1,27 @@
+{
+  "experiment": "Science S15 marine ice and consumer responses",
+  "base": "b0f3ec9b434fd1df32614f34df91ee519ed4c4dc",
+  "inputs": "S11 annual solar PAR and flux, S12 calibration, S13 K-Pg and paired no-dust history over 1 Myr, S14 ventilation and access corridors, organic and two-layer oxygen and carbonate ledgers. Surface thermal reservoir is unclipped S12 temperature. Ice, liquid and consumers use native subzero water temperature. Document any residual bounds of old gas algorithms. No additional biological forcing from fossil observations.",
+  "seeds": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "variants": [
+    "full",
+    "no_drift",
+    "transparent",
+    "no_regulation",
+    "no_rest",
+    "no_migration",
+    "no_access",
+    "no_vent",
+    "fixed_temperature",
+    "no_adaptation"
+  ],
+  "resolution": "317 intervals and 634 full with transfers held at original 317 dates, plus a diagnostic 634/634. Check viability prior to forced runs. S14 criterion of at least 128 species with top consumers in both habitats at 1 Myr. No scoring if failed. Keep all runs and record baseline mortality and any failures. Screen global paired loss shift <=0.05, report changes in transfers, living reserves, recovery of biomass and links. Require relative energy, salt and organic transfer residuals below 1e-8. Temperature forcing and oxygen costs remain outside one another's ledgers.",
+  "optics": "Transmit PAR through the open fraction and an exponential ice path with surface loss. The unmodified S12/S13 surplus is a nonlinear response. Apply it separately to ice and open water with equal nutrient conditions and area-weight their output. Test clear-water limit, darkness, monotonicity and photon budget. Fixed parameters to be registered from literature before calculation.",
+  "comparison": "Retest the S14 Seymour Island cross-boundary proxy unchanged, anchor rows 0 and 15 and low 6..9, basal primary, 13/25, absolute discrepancy <=0.15. This is a repeat. Compare links, survivor counts, convergence and transport costs with the archived S14 runs. Distinguish biological recovery from survival of resting lines.",
+  "external": "New holdout NOAA/WDS noaa-recon-12034 (MARGO 23–19 kyr BP). For a hypothetical -6K reservoir anomaly vs modern (0 Ma, fixed solar map, 10000 years adjustment) compare annual SST cooling, modern minus LGM, to held-out marine reconstructions. Primary area or site mean absolute discrepancy <=2 K and improvement over a zero-anomaly control. Evaluate old 0 C clipping separately. Register reductions and metrics from metadata before any run or scoring. No tuning. A specified climate offset cannot validate its own magnitude. Companion protocols register component checks."
+}

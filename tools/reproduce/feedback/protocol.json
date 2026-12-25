@@ -1,0 +1,67 @@
+{
+  "experiment": "Science S9, two patches after one S8 local day, no calibration",
+  "input": "docs/persistence/scan.csv",
+  "sha256_lf": "218dd5bfa0ba100d07c08c5e833524ba859d11b62735c64a51401f3902809fce",
+  "s8_steps": 8,
+  "s8_day": 1,
+  "sources": [
+    "solar",
+    "near",
+    "miller"
+  ],
+  "cases": [
+    "control",
+    "swapped",
+    "warm",
+    "warm_swap",
+    "dark",
+    "dark_swap",
+    "no_migration",
+    "no_symbiosis",
+    "algae_only",
+    "fixed_traits",
+    "random_mating",
+    "fixed_air",
+    "near",
+    "miller"
+  ],
+  "steps": [
+    4,
+    8
+  ],
+  "days": [
+    1,
+    30,
+    180,
+    365,
+    730,
+    3650,
+    36500
+  ],
+  "design": "Two equal 1 m² closed nutrient columns per source. Right patch receives 1/4 of left irradiance. One model generation is 365 d. 10 and 100 g founders with weak and strong buffering and detritivory, assignments reversed in paired swap runs. Never score patches as species. Annual selection and migration. Count incipient isolation separately.",
+  "air": "Shared finite reservoirs, 280 ppm and 4.16 g C/m²/ppm, 2.3e6 g O2/m². Air CO2 relaxes temperature towards 5.35 log(C/C0) × 0.8 K with 365 d response. Local metabolism and gas saturation feed back. Fixed-air control excludes feedback.",
+  "events": {
+    "warm": "Days 1–3650 inclusive, +8 K external forcing, oxygen exchange target halved. No imposed mortality.",
+    "dark": "Days 1–365 inclusive, PAR and UV ×0.001, no imposed mortality."
+  },
+  "comparisons": [
+    {
+      "case": "warm",
+      "doi": "10.1130/G32223.1",
+      "hypothesis": "End-Permian preferential loss of poorly buffered marine genera. Weak minus strong excess global founder extinction >0 at day 3650, averaged over both size assignments versus matched controls."
+    },
+    {
+      "case": "dark",
+      "doi": "10.1038/s41586-026-10541-4",
+      "hypothesis": "K-Pg multiple energy pathways among survivors. Low minus high detritivory excess global founder extinction >0 at day 365, averaged over both size assignments versus matched controls."
+    }
+  ],
+  "limits": "Ties and reversals fail. Two linked trait bundles are proxies, no claim of causal identification, actual extinction fractions, radiative reconstruction or independent phylogenies. Secondary biomass differences cannot replace missing extinction selectivity.",
+  "checks": {
+    "mass_g_m2": 0.000001,
+    "final_stock_g_m2": 0.01,
+    "require_same_extinction": true,
+    "require_same_isolation": true,
+    "misses": "publish even if unresolved at 4 vs 8 steps, never adjust historical criteria."
+  }
+}

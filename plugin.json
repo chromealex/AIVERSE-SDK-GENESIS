@@ -1,0 +1,9 @@
+{
+  "name": "genesis",
+  "description": "AIVERSE GENESIS SDK. Worlds that grow their own creatures: evolve populations under planet conditions and get recipes for textured, rigged GLB creatures and plants.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "notices": ["NOTICE", "LICENSE-APACHE.txt"],
+  "provides": ["genesis"],
+  "cpp": { "sources": ["src/*.cpp"] }
+}

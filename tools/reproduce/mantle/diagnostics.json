@@ -1,0 +1,6 @@
+{
+  "stage":"After the 36 cases. Keep the primary suite unchanged. Neither held-out target passes. Effective scenario count is low. Upwind vertical flux varies with resolution.",
+  "extra":"Add a separate H2 competition ledger for two oxygen-free sinks. CO2 (30 kJ/mol methane) and sulfate (40 kJ/mol sulfate) require 4 mol hydrogen each. Illustrative acceptance capacities of 1e-3 and 1e-4 mol/kg circulated respectively. Sulfate can take at most half the available H2. Report total separately from the original all-methane bound. No recycling or organism yields.",
+  "flow":"Export a reproducible 16-cubed local state for ice and ocean of Europa including velocities at cell centres. Assess centred heat covariance separately from upwind numerical transport. Transmit the final normalised ocean roof flux pattern into a separate ice calculation at fixed mean supply. This diagnostic is one-way. No revision to orbital or thermal history.",
+  "reference":"https://doi.org/10.1029/2002JE001966"
+}

@@ -1,0 +1,5 @@
+/* Places of known disasters: the list and one card. The panel itself is craft/craft.css. */
+.place-list button{display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:8px 4px;text-align:left;border-bottom:1px solid #ffffff1f}.place-list button:hover{background:#ffffff14}.place-list b{display:block;font-weight:500;line-height:1.25}.place-list small{display:block;margin-top:2px;color:#a9b4cf;font-size:13px}
+.place-list img,.place-list i{display:none}.place-list.seen img,.place-list.seen i{display:block;flex:none;width:92px;height:62px;object-fit:contain}
+.explore.crafts .spots div>.place-button{display:inline-block}
+@media(max-width:820px){.place-panel.deep{max-height:40svh}}

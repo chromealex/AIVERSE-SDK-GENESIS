@@ -1,0 +1,14 @@
+{
+  "protocol_sha256_lf": "252112982d5671b1c9522c062b8c5c4055a37e59eb79017bc2c305255d12724a",
+  "erratum": "Clapham & Payne (2011) DOI 10.1130/G32230.1, Fig. 1A. Corrects the mistyped DOI for warm. No change to endpoints.",
+  "sensitivity": "Before computing outcomes repeat each primary comparison with only the initial diet reversed (strong buffering paired with low detritivory). Keep primary comparisons separate.",
+  "cases": [
+    "control_flip",
+    "swapped_flip",
+    "warm_flip",
+    "warm_swap_flip",
+    "dark_flip",
+    "dark_swap_flip"
+  ],
+  "isolation": "Relative compatibility ≤0.10, maximum genetic contribution ≤0.005 with both populations present for 20 successive annual observations. Reversible candidate, never increase the initial species count."
+}

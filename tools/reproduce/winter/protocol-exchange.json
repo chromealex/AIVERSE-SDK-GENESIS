@@ -1,0 +1,6 @@
+{
+  "stage": "After first unforced check and physical pilot, before coupled comparisons. Keep original tests unchanged.",
+  "issue": "A direct S14 exchange step over up to 12500 years has reduced precision for globally cold, low-export patches. Native unforced no_currents and no_diffusion reach scaled local residuals 1.25521e-8 and 1.19918e-8. Failed 1e-8 gate.",
+  "resolution": "Uniform subdivisions of each S14 chemistry interval to at most 1250 years with constant instantaneous organic rate. Sum transferred masses and audit each subdivision. No changes to the physical, ecological or migration clocks or thresholds.",
+  "interaction": "The physical pilot exhibits prolonged ice cover. Measure biological controls without ice-albedo amplification as a diagnostic only, to distinguish a lack of light from other causes. Compare legacy_exit, no_stagger, no_detritus and no_alternative under no_feedback at n=1."
+}

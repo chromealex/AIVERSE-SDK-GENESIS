@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.22)
+project(R4Checks NONE)
+enable_testing()
+foreach(mode IN ITEMS 0 1)
+  add_test(NAME r4_synthetic_${mode} COMMAND "${PY}" -B "${STAGE}/research/ms10q-r4-c23/controls.py")
+  add_test(NAME r4_qualification_${mode} COMMAND "${PY}" -B "${CMAKE_CURRENT_SOURCE_DIR}/score.py" "${STAGE}" ${mode})
+endforeach()
+set_tests_properties(r4_qualification_0 r4_qualification_1 PROPERTIES WORKING_DIRECTORY "${STAGE}")

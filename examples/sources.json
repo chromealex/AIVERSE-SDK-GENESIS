@@ -1,0 +1,627 @@
+{
+  "tree": {
+    "group": "plants",
+    "lineage": "tree",
+    "form": "tree",
+    "origin": "https://polyhaven.com/a/tree_small_02",
+    "files": {
+      "tree.gltf": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/tree_small_02/tree_small_02_2k.gltf",
+        "size": 9075,
+        "sha256": "a1a7c8a145c811392457c111bff8192146f655a75b5de163ec659cd32af17726"
+      },
+      "textures/tree_small_02_branch_nor_gl_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/tree_small_02/tree_small_02_branch_nor_gl_2k.jpg",
+        "size": 1781975,
+        "sha256": "368505992d867bb50eccc00d77940a7a3eaf32f42de9f536d105407b0d6df3fd"
+      },
+      "textures/tree_small_02_branch_diff_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/tree_small_02/tree_small_02_branch_diff_2k.jpg",
+        "size": 1425692,
+        "sha256": "9032de9e063ee7e3763a6b10d19d89302f5776e85a966b6dd1c3a5634b2a80e1"
+      },
+      "textures/tree_small_02_branch_arm_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/tree_small_02/tree_small_02_branch_arm_2k.jpg",
+        "size": 1147503,
+        "sha256": "82da928cc4e8a45c559f6abe8053227c7ae6cc14eb8d026a30c203aedd087042"
+      },
+      "textures/tree_small_02_leaves_nor_gl_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/tree_small_02/tree_small_02_leaves_nor_gl_2k.jpg",
+        "size": 2395771,
+        "sha256": "40c956e345430562cdb4d0470c7d499aa160f1fa3dd7555d88be2dedf0d7ff2e"
+      },
+      "textures/tree_small_02_leaves_diff_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/tree_small_02/tree_small_02_leaves_diff_2k.jpg",
+        "size": 961870,
+        "sha256": "6c984a46861562f2a20381c54106aa5e07ce0d3fce785907f8d263157e7561af"
+      },
+      "textures/tree_small_02_leaves_arm_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/tree_small_02/tree_small_02_leaves_arm_2k.jpg",
+        "size": 2191542,
+        "sha256": "a126c0d92b60c44c0664e4d3651831970e259b0d5a1fb39ebb67081cbecaca96"
+      },
+      "textures/tree_small_02_nor_gl_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/tree_small_02/tree_small_02_nor_gl_2k.jpg",
+        "size": 4555311,
+        "sha256": "cb7897fc0aea602964836116ecf631614ece2970f579647fe1070bccb428fe89"
+      },
+      "textures/tree_small_02_diff_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/tree_small_02/tree_small_02_diff_2k.jpg",
+        "size": 3170612,
+        "sha256": "4ab3210b6ec6bb1181145500bca71d1c1f81ead6baaa8600f5979c2cec50c6a4"
+      },
+      "textures/tree_small_02_arm_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/tree_small_02/tree_small_02_arm_2k.jpg",
+        "size": 2586815,
+        "sha256": "e96b4e84e9786b982d01562e0d249f6e58db1b656dd511db7c034d6ed60b1c92"
+      },
+      "tree_small_02.bin": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/tree_small_02/tree_small_02.bin",
+        "size": 95102324,
+        "sha256": "8da6c3c389ad8748286d1b7488cd827f75ebdad9d8f59ef7dfb0916df5edc634"
+      }
+    },
+    "diet": "producer"
+  },
+  "quiver_tree_01": {
+    "group": "plants",
+    "lineage": "tree",
+    "form": "tree",
+    "origin": "https://polyhaven.com/a/quiver_tree_01",
+    "files": {
+      "tree.gltf": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/quiver_tree_01/quiver_tree_01_2k.gltf",
+        "size": 5080,
+        "sha256": "c04c3695eb768bcca3b8a87d40a981cae276f4ae7b503685514a658b61fbe65d"
+      },
+      "textures/quiver_tree_01_trunk_diff_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/quiver_tree_01/quiver_tree_01_trunk_diff_2k.jpg",
+        "size": 2734373,
+        "sha256": "6a0aab7949ef08d95f8a7bdd8dd9a1cd97dc402de3e370745aa6f0f37b301fef"
+      },
+      "textures/quiver_tree_01_leaf_nor_gl_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/quiver_tree_01/quiver_tree_01_leaf_nor_gl_2k.jpg",
+        "size": 3559481,
+        "sha256": "2152aee0f5294975122e7a4279a75ad9bec2ccd097cfa4d503d13cb7fda942b3"
+      },
+      "textures/quiver_tree_01_trunk_arm_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/quiver_tree_01/quiver_tree_01_trunk_arm_2k.jpg",
+        "size": 1871432,
+        "sha256": "55cf601fae48706c0feed6d0b2afd3a4a2f3460b3c17bc84f0e7b03c5bb320dd"
+      },
+      "textures/quiver_tree_01_trunk_nor_gl_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/quiver_tree_01/quiver_tree_01_trunk_nor_gl_2k.jpg",
+        "size": 4045445,
+        "sha256": "360292a6c8d7602dcc15d352d48690f3aac61fbbedc5fb9f6be6309abfb76075"
+      },
+      "textures/quiver_tree_01_leaf_diff_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/quiver_tree_01/quiver_tree_01_leaf_diff_2k.jpg",
+        "size": 2276970,
+        "sha256": "5eb0e781faec82c65cfa2da646a08763f1ccd99b4f8d0a90cf6dd216d05b8a45"
+      },
+      "quiver_tree_01.bin": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/quiver_tree_01/quiver_tree_01.bin",
+        "size": 4413204,
+        "sha256": "20efdf4aa14825ffd01abb21535afd485a00022c96ad04c1269bb01c137bbe08"
+      },
+      "textures/quiver_tree_01_leaf_arm_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/quiver_tree_01/quiver_tree_01_leaf_arm_2k.jpg",
+        "size": 2654551,
+        "sha256": "ac5b970173996617523250a597fa9bdee420db5783bdeec1bca1e42bfca027e3"
+      }
+    },
+    "diet": "producer"
+  },
+  "fern_02": {
+    "group": "plants",
+    "lineage": "tree",
+    "form": "herb",
+    "origin": "https://polyhaven.com/a/fern_02",
+    "files": {
+      "tree.gltf": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/fern_02/fern_02_2k.gltf",
+        "size": 6899,
+        "sha256": "50540d37531f93fd693d5340d5b3095c9d6d2834fa05c74bea797d54f290cb6a"
+      },
+      "textures/fern_02_diff_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/fern_02/fern_02_diff_2k.jpg",
+        "size": 993703,
+        "sha256": "9ee18172170728050871772e2cd6d8d37b52f9138e61b49b04486623f9caf84b"
+      },
+      "textures/fern_02_arm_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/fern_02/fern_02_arm_2k.jpg",
+        "size": 850856,
+        "sha256": "1eaf9bd29e2d83a77ca5d89bdddebcd9216b8b4ba244644580fe5b89bbe713f1"
+      },
+      "fern_02.bin": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/fern_02/fern_02.bin",
+        "size": 176176,
+        "sha256": "fe1abb762bcbbc7ad9e86925c8080437a62add257d9280e9142fdc85c226e64c"
+      },
+      "textures/fern_02_nor_gl_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/fern_02/fern_02_nor_gl_2k.jpg",
+        "size": 1365615,
+        "sha256": "dfe1ac4a428d21f7c134411500177d66b8dd800c8fec6f0040c50f44414a777b"
+      }
+    },
+    "diet": "producer"
+  },
+  "nettle_plant": {
+    "group": "plants",
+    "lineage": "tree",
+    "form": "herb",
+    "origin": "https://polyhaven.com/a/nettle_plant",
+    "files": {
+      "tree.gltf": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/nettle_plant/nettle_plant_2k.gltf",
+        "size": 10450,
+        "sha256": "75e1debf2fce510fb119847ec4a427d6dea4de33a1aac3e6484d880845e4047b"
+      },
+      "textures/nettle_plant_nor_gl_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/nettle_plant/nettle_plant_nor_gl_2k.jpg",
+        "size": 2356297,
+        "sha256": "90d75c7ac70df26d6abb938e14676b0ecc08e35a596034a47f54865a5ab283a2"
+      },
+      "nettle_plant.bin": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/nettle_plant/nettle_plant.bin",
+        "size": 956560,
+        "sha256": "24810f9d80b5fafdd71e1599b0cc81afa3eb9b744cfa8bf388c5e9f30271ba46"
+      },
+      "textures/nettle_plant_diff_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/nettle_plant/nettle_plant_diff_2k.jpg",
+        "size": 1197929,
+        "sha256": "7baf0c5bf0695ddbba590baba686e284803244703959092526eb2bc226724351"
+      },
+      "textures/nettle_plant_arm_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/nettle_plant/nettle_plant_arm_2k.jpg",
+        "size": 1566589,
+        "sha256": "94a5bcfdb6c00f3f44105e06eef9cc759e6826bf30bd3ef56c4991b18691d230"
+      }
+    },
+    "diet": "producer"
+  },
+  "periwinkle_plant": {
+    "group": "plants",
+    "lineage": "tree",
+    "form": "herb",
+    "origin": "https://polyhaven.com/a/periwinkle_plant",
+    "files": {
+      "tree.gltf": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/periwinkle_plant/periwinkle_plant_2k.gltf",
+        "size": 15189,
+        "sha256": "cda329e19910e9db4ba9917fbd011747932e56c200caa6a857ceccceeaa0ffc2"
+      },
+      "textures/periwinkle_plant_nor_gl_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/periwinkle_plant/periwinkle_plant_nor_gl_2k.jpg",
+        "size": 1321652,
+        "sha256": "79de7d76a4c25fc2676fb831abe850420c10834539557da895fa9299a237df05"
+      },
+      "textures/periwinkle_plant_diff_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/periwinkle_plant/periwinkle_plant_diff_2k.jpg",
+        "size": 1025276,
+        "sha256": "015ae7b001fa72a2be9a4297590e30d9e29ec4d686ca1f19d8a313671ac3d137"
+      },
+      "textures/periwinkle_plant_arm_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/periwinkle_plant/periwinkle_plant_arm_2k.jpg",
+        "size": 923660,
+        "sha256": "af1d10211821e872a98f4496c40311bdd84793b96ca7b5b09ec782d0bf057f22"
+      },
+      "periwinkle_plant.bin": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/periwinkle_plant/periwinkle_plant.bin",
+        "size": 1859752,
+        "sha256": "f039855d84d59f764838285c2b041a5cf255d103afc856e219a62482826d9655"
+      }
+    },
+    "diet": "producer"
+  },
+  "shrub_03": {
+    "group": "plants",
+    "lineage": "tree",
+    "form": "tree",
+    "origin": "https://polyhaven.com/a/shrub_03",
+    "files": {
+      "tree.gltf": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/shrub_03/shrub_03_2k.gltf",
+        "size": 7296,
+        "sha256": "68c6c0d1f0866a08ade5cdcd0e7db4c70416415c95e719d4ae38d119402d1fd4"
+      },
+      "shrub_03.bin": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/shrub_03/shrub_03.bin",
+        "size": 238684,
+        "sha256": "bf4df21e6d2a2bc5f00b4c9142f776171fe7da00cf960001825748067af542b6"
+      },
+      "textures/shrub_03_nor_gl_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_03/shrub_03_nor_gl_2k.jpg",
+        "size": 1526365,
+        "sha256": "d6ca015d7a283c772be266925fa4a4de6b133791c1f54a7606f6349f2fd9d451"
+      },
+      "textures/shrub_03_diff_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_03/shrub_03_diff_2k.jpg",
+        "size": 1520137,
+        "sha256": "66290b6c5366dd0259f5a2a7d84deaac1dfe35f6be661c97752d98dbcdb427ed"
+      },
+      "textures/shrub_03_arm_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/shrub_03/shrub_03_arm_2k.jpg",
+        "size": 1205240,
+        "sha256": "008b06b8dc1f49a4b38aa7c5b3fdd70754a66009645283fed921ddc178dab067"
+      }
+    },
+    "diet": "producer"
+  },
+  "dandelion_01": {
+    "group": "plants",
+    "lineage": "tree",
+    "form": "herb",
+    "origin": "https://polyhaven.com/a/dandelion_01",
+    "files": {
+      "tree.gltf": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/dandelion_01/dandelion_01_2k.gltf",
+        "size": 8915,
+        "sha256": "06f560226c9a54fa29c60cb7cb3f6b508c07f5787ceaf0ab9146da291d00ed57"
+      },
+      "dandelion_01.bin": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/dandelion_01/dandelion_01.bin",
+        "size": 1676648,
+        "sha256": "ccff5a564f56a69374c09c25ae86c3684c46329309b4eef4569255b1ad54bdd0"
+      },
+      "textures/dandelion_01_arm_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/dandelion_01/dandelion_01_arm_2k.jpg",
+        "size": 1499438,
+        "sha256": "3bee6803f9b0775901524da1a7feb711c0857c0305eef4cd2d721ae3d3e50a60"
+      },
+      "textures/dandelion_01_nor_gl_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/dandelion_01/dandelion_01_nor_gl_2k.jpg",
+        "size": 1684671,
+        "sha256": "d709fa1f58abc1d3e6c3b5b023122a06bf10f7b3e32f6ea547dd7e2e1c155f96"
+      },
+      "textures/dandelion_01_diff_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/dandelion_01/dandelion_01_diff_2k.jpg",
+        "size": 1466191,
+        "sha256": "565a926562a7a2e7b4af99b85da2a7aabff70d7e2238511245a601901fab182f"
+      }
+    },
+    "diet": "producer"
+  },
+  "flower_ursinia": {
+    "group": "plants",
+    "lineage": "tree",
+    "form": "herb",
+    "origin": "https://polyhaven.com/a/flower_ursinia",
+    "files": {
+      "tree.gltf": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/flower_ursinia/flower_ursinia_2k.gltf",
+        "size": 8902,
+        "sha256": "0bca33893025bf18adcf6b813b714f1d6d6e3497bd34af637189824efca7fe1a"
+      },
+      "textures/flower_ursinia_nor_gl_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_ursinia/flower_ursinia_nor_gl_2k.jpg",
+        "size": 2064581,
+        "sha256": "7257dbfdfadd05bb72e75f9faa43d1fc7e7be394ded622071825dc2d1adf6393"
+      },
+      "flower_ursinia.bin": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/flower_ursinia/flower_ursinia.bin",
+        "size": 768644,
+        "sha256": "40ff08d800264713ef4895c01fbb1cdf1979d8d27a80e392e8669623da2c2ab8"
+      },
+      "textures/flower_ursinia_diff_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_ursinia/flower_ursinia_diff_2k.jpg",
+        "size": 1090834,
+        "sha256": "ff00510db3d794f1cdf36e547a673a740404ea2e8733345d2db4c340893bafa5"
+      },
+      "textures/flower_ursinia_arm_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_ursinia/flower_ursinia_arm_2k.jpg",
+        "size": 1075329,
+        "sha256": "55b18452d3d204467dee85cf0fff7ba533d55f06f0edc0cbdf681534a7a3bc41"
+      }
+    },
+    "diet": "producer"
+  },
+  "crystalline_iceplant": {
+    "group": "plants",
+    "lineage": "tree",
+    "form": "herb",
+    "origin": "https://polyhaven.com/a/crystalline_iceplant",
+    "files": {
+      "tree.gltf": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/crystalline_iceplant/crystalline_iceplant_2k.gltf",
+        "size": 13607,
+        "sha256": "fe3e8a64296a95a1229a44efaec68191e92c656e2bfd68d7e032ffd42b5c0f96"
+      },
+      "textures/crystalline_iceplant_diff_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/crystalline_iceplant/crystalline_iceplant_diff_2k.jpg",
+        "size": 1913680,
+        "sha256": "84f90a2a51d4f635e25451b5b33492ae88e88bfb1beebaa62cc7193615e45130"
+      },
+      "textures/crystalline_iceplant_arm_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/crystalline_iceplant/crystalline_iceplant_arm_2k.jpg",
+        "size": 2931374,
+        "sha256": "1bf390532f77d4dee6847e9202fc15d6fc8ff3ebb97baded284a6df813eeacd8"
+      },
+      "crystalline_iceplant.bin": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/crystalline_iceplant/crystalline_iceplant.bin",
+        "size": 330436,
+        "sha256": "f51b43e9235e1765eb44495edf4f68e53c693a4ea1bab93830ac2e9f8e0d183a"
+      },
+      "textures/crystalline_iceplant_nor_gl_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/crystalline_iceplant/crystalline_iceplant_nor_gl_2k.jpg",
+        "size": 3209491,
+        "sha256": "db62188ea40bcfafe6dfb58d05c2c6eae97dddf20fae3caf8afb6ff6dd6dc529"
+      }
+    },
+    "diet": "producer"
+  },
+  "flower_gazania": {
+    "group": "plants",
+    "lineage": "tree",
+    "form": "herb",
+    "origin": "https://polyhaven.com/a/flower_gazania",
+    "files": {
+      "tree.gltf": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/flower_gazania/flower_gazania_2k.gltf",
+        "size": 19686,
+        "sha256": "a92ff97fd582aed5ad14450febf834cc034d5e134d95c77f1586254b6be0c4e4"
+      },
+      "textures/flower_gazania_diff_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_gazania/flower_gazania_diff_2k.jpg",
+        "size": 1313843,
+        "sha256": "46f0a1a7dde2c3f7e9fb09f674bea7841484a3b21c1b184daccd441256741080"
+      },
+      "flower_gazania.bin": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/flower_gazania/flower_gazania.bin",
+        "size": 848136,
+        "sha256": "a3864c51fce2dacb01629a0c364730e5988ac5a7a937acc0e2635c946d786797"
+      },
+      "textures/flower_gazania_arm_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_gazania/flower_gazania_arm_2k.jpg",
+        "size": 2297432,
+        "sha256": "afe21f44b21d2a51b54f699e88df80c552f16e64d6dd4569c7416c76b40a3153"
+      },
+      "textures/flower_gazania_nor_gl_2k.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/flower_gazania/flower_gazania_nor_gl_2k.jpg",
+        "size": 2997513,
+        "sha256": "76acffaebc7197d807b2481021a6077b3c20d079574545af94b0157443afd37a"
+      }
+    },
+    "diet": "producer"
+  },
+  "deer": {
+    "group": "animals",
+    "lineage": "deer",
+    "form": "deer",
+    "origin": "https://grab3d.com/models/animals/deer/",
+    "files": {
+      "url": "https://grab3d.com/dl/deer/deer.glb",
+      "size": 29908068,
+      "sha256": "09b893d95df9ab8657879bce4bc18943a49737714c6b93ecd858bdb6a70c26ce"
+    },
+    "diet": "grazer"
+  },
+  "bear": {
+    "group": "animals",
+    "lineage": "deer",
+    "form": "quadruped",
+    "origin": "https://grab3d.com/models/animals/bear/",
+    "files": {
+      "url": "https://grab3d.com/dl/bear/bear.glb",
+      "size": 32152808,
+      "sha256": "ce332154a6bc4f21b553f4186e2469844d1207bb04fd781a97f81e66984b2b8d"
+    },
+    "diet": "omnivore"
+  },
+  "fox": {
+    "group": "animals",
+    "lineage": "deer",
+    "form": "quadruped",
+    "origin": "https://grab3d.com/models/animals/fox/",
+    "files": {
+      "url": "https://grab3d.com/dl/fox/fox.glb",
+      "size": 30527212,
+      "sha256": "e1af1489623f46476ba9ee79396eb53b631d26578123a4b2cf071bde0dfda5f5"
+    },
+    "diet": "omnivore"
+  },
+  "rabbit": {
+    "group": "animals",
+    "lineage": "deer",
+    "form": "upright",
+    "origin": "https://grab3d.com/models/animals/rabbit/",
+    "files": {
+      "url": "https://grab3d.com/dl/rabbit/rabbit.glb",
+      "size": 32892432,
+      "sha256": "64775e30af953a1e3007508efb8ec39fbdf4b46269f193cd9c9211e994aeba59"
+    },
+    "diet": "grazer"
+  },
+  "elephant": {
+    "group": "animals",
+    "lineage": "deer",
+    "form": "quadruped",
+    "origin": "https://grab3d.com/models/animals/elephant/",
+    "files": {
+      "url": "https://grab3d.com/dl/elephant/elephant.glb",
+      "size": 29491268,
+      "sha256": "02fceeb656e02aa812215c7471ffa53835119fbf1af8691a1519fb0d653ce159"
+    },
+    "diet": "grazer"
+  },
+  "tiger": {
+    "group": "animals",
+    "lineage": "deer",
+    "form": "quadruped",
+    "origin": "https://grab3d.com/models/animals/tiger/",
+    "files": {
+      "url": "https://grab3d.com/dl/tiger/tiger.glb",
+      "size": 29274464,
+      "sha256": "7d29ef51fadb4e11d87471d25dea39638e9badcdbec64421ce6be924684a0ae6"
+    },
+    "diet": "predator"
+  },
+  "swan": {
+    "group": "animals",
+    "lineage": "deer",
+    "form": "upright",
+    "origin": "https://grab3d.com/models/animals/swan/",
+    "files": {
+      "url": "https://grab3d.com/dl/swan/swan.glb",
+      "size": 27538724,
+      "sha256": "73cd91cce0a56889dfbfabc8187c16cb2f70a817dcc82dee7306492a541930bf"
+    },
+    "diet": "omnivore"
+  },
+  "snowy-owl": {
+    "group": "animals",
+    "lineage": "deer",
+    "form": "upright",
+    "origin": "https://grab3d.com/models/animals/snowy-owl/",
+    "files": {
+      "url": "https://grab3d.com/dl/snowy-owl/snowy-owl.glb",
+      "size": 30561932,
+      "sha256": "2142ca304fe0be7600159a06f5fb7bb63dec65fbdd5c9da1e9fb6f116f513be9"
+    },
+    "diet": "predator"
+  },
+  "kangaroo": {
+    "group": "animals",
+    "lineage": "deer",
+    "form": "upright",
+    "origin": "https://grab3d.com/models/animals/kangaroo/",
+    "files": {
+      "url": "https://grab3d.com/dl/kangaroo/kangaroo.glb",
+      "size": 31802892,
+      "sha256": "348c6298f58226f3c696c589d001bf394d7c7fb6026b70053c6eecb1aa790b7d"
+    },
+    "diet": "grazer"
+  },
+  "goat": {
+    "group": "animals",
+    "lineage": "deer",
+    "form": "quadruped",
+    "origin": "https://grab3d.com/models/animals/goat/",
+    "files": {
+      "url": "https://grab3d.com/dl/goat/goat.glb",
+      "size": 38140584,
+      "sha256": "3d75d99da1fc96616dc2385f85e8198fe3e242b7e137593f9802a50bac79c3cb"
+    },
+    "diet": "grazer"
+  },
+  "human": {
+    "group": "people",
+    "lineage": "human",
+    "form": "human",
+    "origin": "https://grab3d.com/models/characters/man-in-t-shirt/",
+    "files": {
+      "url": "https://grab3d.com/dl/man-in-t-shirt/man-in-t-shirt.glb",
+      "size": 16745328,
+      "sha256": "32cab2f58c91be24c973537fa69f7a9f42c156e9981a9c403bc0dce821475e73"
+    },
+    "diet": "omnivore"
+  },
+  "woman-in-sweater": {
+    "group": "people",
+    "lineage": "human",
+    "form": "human",
+    "origin": "https://grab3d.com/models/characters/woman-in-sweater/",
+    "files": {
+      "url": "https://grab3d.com/dl/woman-in-sweater/woman-in-sweater.glb",
+      "size": 32946032,
+      "sha256": "9022baab74347992b5de1e84456ea2957f610c65061ca98fec72497e03f59be8"
+    },
+    "diet": "omnivore"
+  },
+  "judge": {
+    "group": "people",
+    "lineage": "human",
+    "form": "human",
+    "origin": "https://grab3d.com/models/characters/judge/",
+    "files": {
+      "url": "https://grab3d.com/dl/judge/judge.glb",
+      "size": 18104736,
+      "sha256": "1b7c60e9dea5a1d8def85e0eff4ef4fbf2457177a80ef5421b6d10b1d80781a4"
+    },
+    "diet": "omnivore"
+  },
+  "ice-skater": {
+    "group": "people",
+    "lineage": "human",
+    "form": "human",
+    "origin": "https://grab3d.com/models/characters/ice-skater/",
+    "files": {
+      "url": "https://grab3d.com/dl/ice-skater/ice-skater.glb",
+      "size": 19404892,
+      "sha256": "6affd7e2003b770c31a1bd90823305c53799de7de5b489deabaa6b631ed5e314"
+    },
+    "diet": "omnivore"
+  },
+  "teacher": {
+    "group": "people",
+    "lineage": "human",
+    "form": "human",
+    "origin": "https://grab3d.com/models/characters/teacher/",
+    "files": {
+      "url": "https://grab3d.com/dl/teacher/teacher.glb",
+      "size": 20856684,
+      "sha256": "c259fd53d1b589ca35a65346b3ed94fb4c34c18a9159eec0a3c407d35301023f"
+    },
+    "diet": "omnivore"
+  },
+  "mechanic": {
+    "group": "people",
+    "lineage": "human",
+    "form": "human",
+    "origin": "https://grab3d.com/models/characters/mechanic/",
+    "files": {
+      "url": "https://grab3d.com/dl/mechanic/mechanic.glb",
+      "size": 24094684,
+      "sha256": "03fc2daffa760a69860f4571d124d79212192d5eaebed49d8fc63c784d6ef965"
+    },
+    "diet": "omnivore"
+  },
+  "jungle-explorer": {
+    "group": "people",
+    "lineage": "human",
+    "form": "human",
+    "origin": "https://grab3d.com/models/characters/jungle-explorer/",
+    "files": {
+      "url": "https://grab3d.com/dl/jungle-explorer/jungle-explorer.glb",
+      "size": 23722220,
+      "sha256": "d6d6731131709b8b5684c8a644c77ebea69a506240b085c6554881da1f9d64f9"
+    },
+    "diet": "omnivore"
+  },
+  "female-pilot": {
+    "group": "people",
+    "lineage": "human",
+    "form": "human",
+    "origin": "https://grab3d.com/models/characters/female-pilot/",
+    "files": {
+      "url": "https://grab3d.com/dl/female-pilot/female-pilot.glb",
+      "size": 27973008,
+      "sha256": "899bd3f548c5244baa0199971a45e204f31999713d8d4858af8c4255be12de58"
+    },
+    "diet": "omnivore"
+  },
+  "hiker": {
+    "group": "people",
+    "lineage": "human",
+    "form": "human",
+    "origin": "https://grab3d.com/models/characters/hiker/",
+    "files": {
+      "url": "https://grab3d.com/dl/hiker/hiker.glb",
+      "size": 29012956,
+      "sha256": "55e69118bbed382061b5af435ec063ae87286928664e2db3e3e06837b6b1ea15"
+    },
+    "diet": "omnivore"
+  },
+  "guitarist": {
+    "group": "people",
+    "lineage": "human",
+    "form": "human",
+    "origin": "https://grab3d.com/models/characters/guitarist/",
+    "files": {
+      "url": "https://grab3d.com/dl/guitarist/guitarist.glb",
+      "size": 24190736,
+      "sha256": "a50119b839064d4699b972750701e77faa355a12fa03989592dad4886f389169"
+    },
+    "diet": "omnivore"
+  }
+}

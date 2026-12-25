@@ -1,0 +1,10 @@
+const {chromium}=require('playwright'),fs=require('fs');const A=+process.argv[2],B=+process.argv[3],out=process.argv[4];(async()=>{const b=await chromium.launch();const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>console.log(m.text()));
+const C=require('/home/claude/fix/examples/world/cosmos.js'),page=fs.readFileSync('/home/claude/fix/examples/site/universe.js','utf8');const starts=[...page.matchAll(/^  \[([^',]+), '(\w+)'/gm)].map(m=>{const y=Function('YEAR','C','return '+m[1])(3.15576e7,C);return y?C.second(y):0;});
+await p.goto('http://127.0.0.1:8171/universe.css');await p.evaluate(()=>{document.documentElement.lang='ru';window.T=x=>x;window.GENESIS_FILM_TONGUE={code:'ru',onchange(){}};T.onchange=()=>{};window.__t=0;performance.now=()=>__t*1000;});
+for(const f of ['world/cosmos.js','universe-sound.js','universe-voice.js'])await p.addScriptTag({url:'http://127.0.0.1:8171/'+f});
+const d=await p.evaluate(async({A,B,starts})=>{const V=GenesisUniverseVoice,S=GenesisUniverseSound,R=48000,N=B-A,ctx=new OfflineAudioContext(2,Math.ceil(N*R),R);ctx.close=()=>{};S.open(ctx);V.open(starts);const real=ms=>new Promise(ok=>setTimeout(ok,ms));for(let i=0;i<100&&!V.able;i++)await real(50);
+ const step=1/30;let k=0;const n=Math.floor(N/step)-1;const res=ctx.resume.bind(ctx);ctx.resume=()=>Promise.resolve();
+ for(let i=0;i<n;i++)ctx.suspend(i*step+.001).then(async()=>{__t=i*step+10;const s=A+i*step;S.at(s,true);V.at(s,true);if(i%15===0)await real(i<30?150:4);res();});
+ const buf=await ctx.startRendering();const L=buf.getChannelData(0),Q=buf.getChannelData(1),o=new Int16Array(L.length*2);let peak=0;for(let i=0;i<L.length;i++){peak=Math.max(peak,Math.abs(L[i]));o[2*i]=Math.max(-1,Math.min(1,L[i]))*32767;o[2*i+1]=Math.max(-1,Math.min(1,Q[i]))*32767;}console.log('peak',peak,'voice',V.able);
+ let s='';const u=new Uint8Array(o.buffer);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s);},{A,B,starts});
+fs.writeFileSync(out,Buffer.from(d,'base64'));await b.close();})().catch(e=>{console.log(String(e).slice(0,500));process.exit(1);});

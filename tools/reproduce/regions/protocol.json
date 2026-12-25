@@ -1,0 +1,52 @@
+{
+  "experiment": "Science S10. Connected water regions, held-out production and extinction contrasts. No live SDK changes.",
+  "base": "dad167fe535a6d058b64eca3dc07e61231bb63b2",
+  "sources": {
+    "s8": "docs/persistence/scan.csv",
+    "s8_sha256_lf": "218dd5bfa0ba100d07c08c5e833524ba859d11b62735c64a51401f3902809fce",
+    "s8_row": "solar, 8 steps, day one, validated through S6/S7. S9 Column, stress, web and air budgets.",
+    "modern": "Training groups alone fit the light response and supply a scalar production sensitivity. Separate calibration groups estimate interval width. Unseen test groups never inform scaling or model selection. observations-protocol.json fixes groups, data and transforms before fitting.",
+    "geology": "Independent published marine-loss targets never enter the dynamics. geology-protocol.json fixes driver values, source versions and event ages before outcomes. All five events reported, previous S9 comparisons are not blind."
+  },
+  "grid": {
+    "shape": [
+      16,
+      16
+    ],
+    "patch_m2": 1,
+    "edges": "nearest neighbors, periodic longitude and closed latitude, conservative synchronous dispersal every 30 days",
+    "days": 365,
+    "steps_per_day": [
+      4,
+      8
+    ],
+    "cases": [
+      "background",
+      "full",
+      "no_temperature",
+      "no_light",
+      "no_oxygen",
+      "no_migration",
+      "no_scaling"
+    ],
+    "sensitivity": "Paired runs with background conditions and event forcing. For structural ablations (migration, modern scale) compare each against its own background. Finite air, fixed annual trait profiles, two shared consumer founders per patch. Spatial light, temperature and oxygen gradients are synthetic. One-year stress test, no direct mortality imposed."
+  },
+  "metrics": {
+    "modern": [
+      "held-out MAE",
+      "held-out RMSE",
+      "90% interval coverage and mean width",
+      "95% group bootstrap of signed residuals",
+      "paired changes in absolute residuals against prespecified simpler models"
+    ],
+    "geology": "Global loss is fraction of two founders absent everywhere, minus matched background. Secondary local loss is fraction of 512 empty populations minus background, never equated to fossil taxa. Report signed residuals, five-event MAE and Spearman rank correlation with ties and constant vector undefined. Descriptive only.",
+    "diagnosis": "Within each held-out observation or event score each single ablation by |full minus target| - |ablation minus target|, positive means improvement. Ties retained. Compare directions across groups and both time grids. Diagnostic ranking only, no causal or historical inference, no tuning.",
+    "numerics": {
+      "budget_g_m2": 0.000001,
+      "max_local_loss_fraction_shift": 0.02,
+      "max_mean_stock_difference_g_c_m2": 0.02,
+      "global_founder_set_must_agree": true,
+      "failures": "Preserve all misses, repeat flagged event pairs at 16 and 32 steps if needed."
+    }
+  }
+}

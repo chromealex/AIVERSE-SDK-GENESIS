@@ -1,0 +1,5 @@
+cd /tmp/v; A=/home/claude/fix/examples/site/universe-voice/ru
+python3 make.py 4820 5075 & wait
+[ $(ls o | wc -l) = 6137 ] || { echo frames $(ls o | wc -l); exit 1; }
+ffmpeg -v error -y -loop 1 -framerate 12 -t 9.5 -i card0.png -loop 1 -framerate 12 -t 12.0833 -i card1.png -framerate 12 -i o/%05d.jpg -i $A/t0.mp3 -i $A/t1.mp3 -f s16le -ar 48000 -ac 2 -i film2.pcm -filter_complex "[0:v]format=yuv420p,setsar=1,fade=in:0:6,fade=out:108:6[a];[1:v]format=yuv420p,setsar=1,fade=in:0:6,fade=out:139:6[b];[2:v]scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1[c];[a][b][c]concat=n=3:v=1[v];[3:a]aresample=48000,aformat=channel_layouts=stereo,adelay=300|300,apad,atrim=0:9.5[d];[4:a]aresample=48000,aformat=channel_layouts=stereo,adelay=300|300,apad,atrim=0:12.0833[e];[5:a]atrim=0:511.4167[f];[d][e][f]concat=n=3:v=0:a=1[s]" -map "[v]" -map "[s]" -c:v libx264 -preset veryfast -crf 21 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:a aac -b:a 160k -movflags +faststart draft.mp4
+ffprobe -v error -show_entries stream=codec_type,duration,nb_frames -of csv=p=0 draft.mp4; ls -la draft.mp4
