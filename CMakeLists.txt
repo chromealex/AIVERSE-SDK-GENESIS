@@ -1156,6 +1156,12 @@ target_include_directories(tall PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(tall PRIVATE Threads::Threads)
 add_test(NAME tall COMMAND tall)
 set_tests_properties(tall PROPERTIES TIMEOUT 300)
+# What stands free, as a smooth outline from the ground to the top, and the low houses between (src/Rise.h, docs/tall.md).
+add_executable(rise tests/Rise.cpp)
+target_include_directories(rise PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(rise PRIVATE Threads::Threads)
+add_test(NAME rise COMMAND rise)
+set_tests_properties(rise PROPERTIES TIMEOUT 300)
 add_test(NAME world_township_city COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor 0)
 # What a people does to its own planet, and what of it comes back (src/Footprint.h).
 add_executable(footprint tests/Footprint.cpp)

@@ -6,7 +6,7 @@
 //   grownPiece(c,rank,own)       520 m of it with a node at its corner towards +x +y; rank: how many flights a day that node saves, 0..2
 //   grownCoarse(c,rank)          sixteen of them from afar
 //   grownTower(c,which)          one of grown::rises()
-//   grownCity(far,seed,put)      what stands where, kind by kind
+//   grownCity(far,seed,turns,put)      what stands where, kind by kind
 // GIVEN(verna-crowns): how steep the shell over the last floor of a tower is; the model ends with a flat floor and hardly minds what lies on it.
 // GIVEN(verna-nodes): a node every 1040 m and how many towers stand about it; src/Seats.h knows how centres of ranks come to be, but has not been asked for a planet without open land.
 #include "AbodeCarpet.h"
@@ -105,11 +105,12 @@ inline Form grownCoarse(const Tint& c, int rank) {
     m.settle(); f.high=80; f.until=1e9; f.roots=false; return f;
 }
 /// kind 0 a piece, 1 a coarse one, 2 a hall, 3 a tower, 5 those who fly.
-inline void grownCity(double far, unsigned seed, const std::function<void(const Stand&)>& put) {
+/// turns: so many different pieces of each rank; a telephone has little room.
+inline void grownCity(double far, unsigned seed, int turns, const std::function<void(const Stand&)>& put) {
     std::array<std::vector<Tower>,3*kTurns> stand; for (int k=0;k<3*kTurns;++k) stand[std::size_t(k)]=towers(k/kTurns,k%kTurns);
     const double wide=kPiece*kCoarse; const int n=int(far/wide)+1; for (int j=-n;j<=n;++j) for (int i=-n;i<=n;++i) { const double ax=i*wide, ay=j*wide; if (std::hypot(ax,ay)>far+wide*.5) continue; put({1,unsigned(stopOf(i*2,j*2,seed).rank),ax,ay,0,1,0,ax,ay});
         for (int b=0;b<kCoarse;b+=2) for (int a=0;a<kCoarse;a+=2) if (stopOf(i*2+a/2,j*2+b/2,seed).rank) put({2,0,ax+(a-1)*kPiece,ay+(b-1)*kPiece,0,1,0,ax,ay});
-        for (int b=0;b<kCoarse;++b) for (int a=0;a<kCoarse;++a) { const auto t=stopOf(i*2+a/2,j*2+b/2,seed); const int turn=turnOf(a,b), own=t.rank*kTurns+(t.own+turn)%kTurns; const double x=ax+(a-(kCoarse-1)*.5)*kPiece, y=ay+(b-(kCoarse-1)*.5)*kPiece; put({0,unsigned(own),x,y,kPi/2*turn,1,0,ax,ay});
+        for (int b=0;b<kCoarse;++b) for (int a=0;a<kCoarse;++a) { const auto t=stopOf(i*2+a/2,j*2+b/2,seed); const int turn=turnOf(a,b), own=t.rank*kTurns+(t.own+turn)%turns; const double x=ax+(a-(kCoarse-1)*.5)*kPiece, y=ay+(b-(kCoarse-1)*.5)*kPiece; put({0,unsigned(own),x,y,kPi/2*turn,1,0,ax,ay});
             unsigned k=0; for (const auto& s:stand[std::size_t(own)]) { const V p=turned(s.at,turn); const auto q=[&](unsigned v) { return chance(std::uint64_t(unsigned(int(x+p.x)+90000))*7919+unsigned(int(y+p.y)+90000),seed+v); }; put({3,unsigned(s.level*grown::kKinds+int(q(1)*grown::kKinds)),x+p.x,y+p.y,q(2)*2*kPi,1,0,ax,ay}); ++k; } } }
     lanes(far,seed,put);
 }
