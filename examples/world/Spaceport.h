@@ -19,7 +19,7 @@ namespace genesis::world {
 
 struct SpaceportSpec {
     double lat=0, lon=0, turn=90;           // of the pad; degrees from north the rocket leans to: 90 is where the planet turns to
-    unsigned people=1; double load=7;       // tonnes to a low orbit
+    unsigned people=1; int craft=-1; double load=7;       // tonnes to a low orbit; craft: rocket::Craft, below zero: by the number of the people
     rocket::flight::World world; float soil[3]{.30f,.22f,.14f};
     bool wet=true;                          // there is water to throw under the flame: the cloud at the pad is steam, else dust
 };
@@ -34,7 +34,7 @@ public:
     void instant(bool on) { instant_=on; }
 
     void set(int body, double radius, const SpaceportSpec& s) {
-        body_=body; radius_=radius; spec_=s; spec_.world.radius=radius; taste_=rocket::Taste::of(s.people); launch_=rocket::flight::launch(spec_.world,s.load,taste_.low,taste_.high); up_=planet::direction(s.lat,s.lon);
+        body_=body; radius_=radius; spec_=s; spec_.world.radius=radius; taste_=rocket::Taste::of(s.people,s.craft); launch_=rocket::flight::launch(spec_.world,s.load,taste_.low,taste_.high); up_=planet::direction(s.lat,s.lon);
         const Vec east=planet::normalize(planet::cross({0,1,0},up_)), north=planet::cross(up_,east); const double a=s.turn*planet::kPi/180; x_=east*std::sin(a)+north*std::cos(a); y_=planet::cross(up_,x_); level_=NAN; stoodAt_=1e30; made_=false; falls_.clear();
         if (launch_.can()) { form_=rocket::build(taste_,launch_); pad_=rocket::pad(taste_,form_,spec_.world.pressure>100); fall(); }
     }
@@ -257,7 +257,7 @@ void main(){ vec3 n=a_n.xyz/127.5-1., s=cAt.xyz+cRight.xyz*a_at.x+cAhead.xyz*a_a
   // Over the air the sky is black and only the lit planet below shines back.
   float dip=sqrt(max(1.-aSize.x*aSize.x/(r*r),0.)), thin=airy()?exp(-max(r-aSize.x,0.)/20000.):0.; v_sun=airSunAt(r,mu)*.31830989*smoothstep(-.012,.012,mu+dip); v_sky=(airy()?airSky(mu):vec3(0.))*thin*.31830989; airThrough(normalize(s),length(s)*cAt.w,v_haze,v_left); gl_Position=u_viewProj*vec4(place(s),1.); }
 )";
-    // Stuffs of RocketForm.h: 0 painted sheets, 1 steel, 2 burnt metal, 3 stone, 4 lamp, 5 glass, 6 cells, 7 foil, 8 dark.
+    // Stuffs of RocketForm.h: 0 poured glass, 1 living skin, 2 threads, 3 ice, 4 cut rock, 5 reef, 6 burnt, 7 hard ground, 8 lamp, 9 glass, 10 sail, 11 dark.
     static constexpr const char* kFragment=R"(
 in vec3 v_pos; in vec3 v_n; in vec3 v_own; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_c; in vec4 v_l; in vec2 v_uv; flat in float v_stuff;
 layout(location=0) out vec4 o_color;
@@ -269,20 +269,31 @@ void main(){
   int s=int(v_stuff+.5); vec3 up=normalize(v_pos*cAt.w+aEye.xyz), v=-normalize(v_pos), n=normalize(v_n), skew=cross(dFdx(v_pos)*cAt.w*256.,dFdy(v_pos)*cAt.w*256.), face=dot(skew,skew)>1e-24?normalize(skew):n;
   float foot=length(v_pos)*cAt.w*cHow.x; if(dot(face,v)<0.) face=-face; if(dot(n,face)<0.) n=-n;
   vec3 p=v_own+cHow.w*13.7, base=v_c.rgb; float near=smoothstep(.12,.02,foot), rough=mix(.9,.18,v_c.a), metal=0., a=many(p*.4), b=many(p*2.7), dirt=v_l.b, frost=0., lift=dot(n,up);
-  if(s==0){ // sheets, welded; each reflects a little otherwise
-    vec2 cell=floor(vec2(v_uv.x/1.9,v_uv.y/2.4)+.5); float own=dice(vec3(cell,3.)), seam=max(line(v_uv.x,1.9,.010,foot),line(v_uv.y,2.4,.010,foot)); base*=(.90+.14*own)*(.90+.18*a); base*=1.-.42*seam; rough=mix(rough,rough+.16,own); metal=.08; n=normalize(n+(vec3(speck(p*1.1),speck(p*1.1+9.),speck(p*1.1+17.))-.5)*.035*near);
-    float runs=speck(vec3(v_uv.x*2.3,v_uv.y*.12,cHow.w))*.6+speck(vec3(v_uv.x*8.,v_uv.y*.25,1.))*.4; base*=1.-dirt*.55*smoothstep(.52,.80,runs); base=mix(base,vec3(.028,.025,.023),cHow.z*smoothstep(.36,.75,runs*.5+.45-v_own.z*.012)*.85);
-    frost=cHow.y*v_l.a*smoothstep(.34,.62,many(vec3(v_uv*vec2(.8,.35),2.))+.20*(b-.5)); base=mix(base,vec3(.80,.84,.88),frost*.72); rough=mix(rough,.85,frost); }
-  else if(s==1){ base*=.80+.35*a; metal=.55*v_c.a; base=mix(base,vec3(.15,.07,.035),dirt*smoothstep(.55,.75,many(p*1.3))*.7); rough=mix(.65,.38,v_c.a); }
-  else if(s==2){ float h=v_uv.y; base=mix(base,vec3(.30,.20,.30),.35*smoothstep(.3,.7,speck(vec3(h*3.,1.,1.)))); base*=.8+.3*a; metal=.85; rough=.38; }
-  else if(s==3){ // slabs poured one beside another, stained by fire about the middle
-    vec2 q=v_own.xy; float cut=max(line(q.x,6.,.03,foot),line(q.y,6.,.03,foot))*cSoil.w*smoothstep(.8,.95,lift); vec2 cell=floor(q/6.+.5); base*=.74+.30*dice(vec3(cell,5.))*step(.5,lift)+.40*(a-.5)+.18*(b-.5)+.12; base*=1.-.55*cut; float burn=smoothstep(62.,8.,length(q*vec2(.55,1.4))+22.*(a-.5)); base=mix(base,vec3(.055,.050,.047),burn*.72); base=mix(base,cSoil.rgb*1.05,smoothstep(.52,.80,many(p*.09+4.))*.45*smoothstep(.6,.9,lift)*(1.-burn)); rough=.93; }
-  else if(s==5) rough=.07; else if(s==6){ vec2 q=fract(v_uv/.42); float g=max(line(v_uv.x,.42,.012,foot),line(v_uv.y,.42,.012,foot)); base=mix(base*(.8+.5*dice(vec3(floor(v_uv/.42),2.))),vec3(.32,.30,.24),g*.7); rough=.16; metal=.3; }
-  else if(s==7){ float fine=smoothstep(.09,.01,foot); vec3 e=vec3(speck(p*7.),speck(p*7.+5.),speck(p*7.+11.))-.5; n=normalize(n+e*.9*fine); metal=.9; rough=mix(.52,.25,fine); }
+  float wrap=0.; vec3 bump=vec3(speck(p*1.1),speck(p*1.1+9.),speck(p*1.1+17.))-.5;
+  if(s==0){ // poured and gone hard: a dark glass with streams in it, fine cracks, embers' colour in its seams
+    float flow=speck(vec3(v_uv.x*1.6,v_uv.y*.22,cHow.w))*.6+speck(vec3(v_uv.x*5.,v_uv.y*.6,3.))*.4; base*=.55+.9*flow; float net=abs(speck(p*1.7)-.5)+.6*abs(speck(p*3.9+5.)-.5); base*=1.-.5*smoothstep(.05,.0,net)*near; n=normalize(n+bump*.10); rough=mix(.10,.42,smoothstep(.45,.75,flow)); metal=.06; }
+  else if(s==1){ // a living skin: scales with dark lines between them, spots
+    vec2 q=v_uv*vec2(2.6,1.7); q.x+=.5*mod(floor(q.y),2.); vec2 e=abs(fract(q)-.5); float edge=max(e.x+e.y*.55,e.y), own=dice(vec3(floor(q),2.)); base*=(.80+.32*own)*mix(1.,1.-.5*smoothstep(.36,.50,edge),smoothstep(.30,.06,foot)); base*=.72+.5*a; base=mix(base,base*vec3(.45,.40,.42),smoothstep(.56,.70,many(p*.9+11.))*.6); n=normalize(n+bump*.10*near); rough=mix(.62,.34,own); wrap=.45; }
+  else if(s==2){ // threads, crosswise
+    vec2 q=vec2(v_uv.x+v_uv.y,v_uv.x-v_uv.y)/.16; float g=smoothstep(.10,.02,foot), over=step(.5,fract((floor(q.x)+floor(q.y))*.5)); vec2 w=abs(fract(q)-.5)*2.; float h=over>.5?1.-w.x*w.x:1.-w.y*w.y; base*=mix(.82,.45+.65*h,g); base*=.78+.4*a; base*=.92+.16*speck(vec3(q*.25,1.)); rough=.88; wrap=.55; }
+  else if(s==3){ // ice: clear in depth, with white planes of old cracks
+    float crack=smoothstep(.035,.0,abs(many(p*.55)-.5))*.8+smoothstep(.02,.0,abs(many(p*1.6+4.)-.5))*.5*near, cloud=smoothstep(.40,.72,many(p*.35+8.)); base=mix(base,vec3(.86,.92,.95),clamp(crack*.6+cloud*.45,0.,.9)); n=normalize(n+bump*.07); rough=mix(.06,.34,cloud); wrap=.9; }
+  else if(s==4){ // cut out of a rock: layers, the marks of the tool, dust
+    float lay=speck(vec3(v_own.xy*.15,v_own.z*1.3+a)); base*=(.62+.55*lay)*(.82+.32*b); float cut=line(v_uv.y,1.35,.02,foot)*.6+line(v_uv.x+floor(v_uv.y/1.35)*.9,1.9,.018,foot)*.6; base*=1.-.5*cut; float tool=sin((v_uv.x*.8+v_uv.y)*38.)*smoothstep(.02,.004,foot); n=normalize(n+bump*.12*near+face.yzx*tool*.02); rough=mix(.92,.40,v_c.a*v_c.a); }
+  else if(s==5){ // settled out of water: chalk with pores and small ridges
+    float pore=smoothstep(.60,.72,speck(p*2.6)), small=smoothstep(.58,.72,speck(p*7.3+3.))*near; base*=(.74+.45*a)*(1.-.62*pore)*(1.-.45*small); n=normalize(n+bump*.34*near+(vec3(speck(p*4.1),speck(p*4.1+7.),speck(p*4.1+13.))-.5)*.30*near); rough=.93; wrap=.25; }
+  else if(s==6){ float h=v_uv.y; base*=.7+.6*speck(vec3(v_uv.x*3.,h*.6,1.)); base=mix(base,vec3(.30,.20,.30),.25*smoothstep(.4,.8,speck(vec3(h*3.,1.,1.)))); metal=.25; rough=.55; }
+  else if(s==7){ // ground made hard, burnt about the middle
+    vec2 q=v_own.xy; base*=.70+.45*(a-.5)+.30*(b-.5)+.25*speck(vec3(q*.12,2.)); float net=abs(speck(vec3(q*.35,1.))-.5)+.5*abs(speck(vec3(q*.9,6.))-.5); base*=1.-.45*smoothstep(.045,.0,net)*smoothstep(.4,.05,foot); base=mix(base,cSoil.rgb*1.05,smoothstep(.52,.80,many(p*.09+4.))*.5*smoothstep(.6,.9,lift)); rough=.9; }
+  else if(s==9) rough=.07; else if(s==10){ float g=max(line(v_uv.x,.55,.012,foot),line(v_uv.y,.55,.012,foot)); base*=.6+.9*speck(vec3(v_uv*2.2,2.)); base=mix(base,vec3(.30,.26,.20),g*.35); rough=.18; metal=.3; }
+  if(s<6){ // the breath of the flame and of the cold tank behind it
+    float runs=speck(vec3(v_uv.x*2.3,v_uv.y*.12,cHow.w))*.6+speck(vec3(v_uv.x*8.,v_uv.y*.25,1.))*.4; base=mix(base,vec3(.028,.025,.023),cHow.z*smoothstep(.36,.75,runs*.5+.45-v_own.z*.012)*.85); base*=1.-dirt*.35*smoothstep(.52,.80,runs);
+    frost=cHow.y*v_l.a*smoothstep(.42,.70,many(vec3(v_uv*vec2(.8,.35),2.))+.20*(b-.5)); base=mix(base,vec3(.80,.84,.88),frost*.6); rough=mix(rough,.85,frost); }
+  if(cSoil.w>.5&&(s<6||s==7)){ float burn=smoothstep(64.,8.,length(v_own.xy)+22.*(a-.5))*smoothstep(9.,2.,v_own.z); base=mix(base,vec3(.050,.045,.042),burn*.72); }
   float open=v_l.r, mu=dot(up,aTo.xyz), far=length(v_pos*cAt.w+aEye.xyz), dip=sqrt(max(1.-aSize.x*aSize.x/(far*far),0.)), day=smoothstep(-.012,.03,mu+dip), night=smoothstep(.10,-.05,mu), nl=max(dot(n,aTo.xyz),0.)*smoothstep(-.02,.08,dot(face,aTo.xyz)), shade=nl>0.?sunShade(v_pos,face):0., nv=clamp(dot(n,v),.02,1.);
   // The ground gives light back, also to a craft high over it: less, the smaller the planet in its sky.
   float wide=aSize.x*aSize.x/(far*far); vec3 ground=mix(cSoil.rgb,vec3(.30,.31,.33),dip)*(v_sun*max(mu,0.)+v_sky)*wide, diffuse=v_sun*nl*shade*day+open*(v_sky*(.5+.5*lift)+ground*(.5-.5*lift));
-  vec3 F0=mix(vec3(.04),base,metal), h=normalize(v+aTo.xyz); float al=max(rough*rough,.01), a2=al*al, nh=max(dot(n,h),0.), D=a2/(3.14159265*pow(nh*nh*(a2-1.)+1.,2.)), k=al*.5, vis=.25/((nv*(1.-k)+k)*(max(nl,.001)*(1.-k)+k)); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.);
+  diffuse+=v_sun*day*wrap*.22*pow(.5+.5*dot(n,aTo.xyz),2.)*(.35+.65*shade+.0); vec3 F0=mix(vec3(.04),base,metal), h=normalize(v+aTo.xyz); float al=max(rough*rough,.01), a2=al*al, nh=max(dot(n,h),0.), D=a2/(3.14159265*pow(nh*nh*(a2-1.)+1.,2.)), k=al*.5, vis=.25/((nv*(1.-k)+k)*(max(nl,.001)*(1.-k)+k)); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.);
   vec3 re=reflect(-v,n); float t=dot(re,up)+dip, soft=.05+rough*.9; vec3 seen=mix(ground,v_sky*mix(1.6,1.05,smoothstep(0.,.7,t)),smoothstep(-soft,soft,t))*open, Fs=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
   vec3 c=base*(1.-metal)*diffuse+seen*Fs+v_sun*3.14159265*min(D*vis,40.)*F*nl*shade*day;
 #ifdef SUNS
@@ -292,7 +303,7 @@ void main(){
   { vec3 l=(cFire.xyz-v_pos)*cAt.w; float d2=dot(l,l)+cFire.w*cFire.w; l*=inversesqrt(d2); vec3 e=normalize(l+v); c+=cGlow.rgb/d2*(base*(1.-metal)*(max(dot(n,l),0.)*.9+.06)+F0*pow(max(dot(n,e),0.),mix(60.,6.,rough))*1.5)*open; }
   // Lamps on masts look at the rocket when it is dark.
   if(cHow.y>0.||cSoil.w>.5) c+=base*(1.-metal*.6)*vec3(1.,.90,.74)*(.035+.05*smoothstep(.9,-.2,lift))*night*open*smoothstep(400.,60.,v_own.z);
-  if(s==4) c=v_c.rgb*(.55+1.6*night);
+  if(s==8) c=v_c.rgb*(.50+1.7*night);
   if(aTorch.x>0.) c+=(base*(1.-metal)+F0*.4*metal)*torchOn(v_pos,n,face,cAt.w);
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.);
 }

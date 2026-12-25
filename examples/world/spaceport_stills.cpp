@@ -2,7 +2,7 @@
 // air of the planet, with one map for the sun's shadow. Not the shaders of the ground of the viewer.
 //   genesis_spaceport_stills examples/site/films/systems.json OUT PEOPLE X Y Z SUN_HEIGHT SUN_AZIMUTH WIDTHxHEIGHT SECONDS...
 // Writes OUT-SECONDS.jpg. The eye: X along the lean of the climb, Y to its left, Z over the ground of the pad, metres; it looks at the rocket. SEE=0 a satellite (WHICH), 1 the station, 2 the ship at SECONDS from its start; FOLLOW=1: X, Y, Z from the rocket.
-// PLANET (film-edmunds), LAT, LON, LOAD (tonnes), LOOK=metres up the rocket, AIM=x,y,z of the pad instead, FOV=radians, GAIN, G (weight in that of the Earth), BARS, DRY=1, ROUGH=1 in the environment.
+// PLANET (film-edmunds), LAT, LON, LOAD (tonnes), LOOK=metres up the rocket, AIM=x,y,z of the pad instead, FOV=radians, GAIN, CRAFT (0..5), G (weight in that of the Earth), BARS, DRY=1, ROUGH=1 in the environment.
 #include "../planet/Imagine.h"
 #include "Spaceport.h"
 #include <EGL/egl.h>
@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
     if (!context()) { std::fprintf(stderr,"no GLES 3 context\n"); return 77; }
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3); gw::Frame f; f.body=3; f.width=std::atoi(argv[9]); f.height=std::atoi(std::strchr(argv[9],'x')+1); const int fine=std::getenv("ROUGH") ? 1 : 2, W=f.width*fine, H=f.height*fine, w0=f.width, h0=f.height;
     gw::Air sheets; const auto sheetsOf=[&](int) -> const gw::Air* { return &sheets; }; std::function<void()> sun; gw::Spaceport layer([&] { sun(); },sheetsOf,[&](int, Vec d) { return surface->height(d,1); }); layer.instant(true);
-    gw::SpaceportSpec spec; spec.lat=lat; spec.lon=lon; spec.people=unsigned(std::atoi(argv[3])); spec.load=env("LOAD",7); spec.wet=!std::getenv("DRY"); spec.world={env("G",given.number("gravityG",1))*9.81,R,env("BARS",given.number("pressurePa",101325)/1e5)*1e5,given.number("surfaceC",15)+273.15,given.number("air.molarMg",28960)/1e6,given.number("dayHours",24)*3600}; const char* tone[3]{"ground.soil.0","ground.soil.1","ground.soil.2"}; for (int i=0;i<3;++i) spec.soil[i]=float(given.number(tone[i],.2));
+    gw::SpaceportSpec spec; spec.lat=lat; spec.lon=lon; spec.people=unsigned(std::atoi(argv[3])); spec.load=env("LOAD",7); spec.craft=int(env("CRAFT",-1)); spec.wet=!std::getenv("DRY"); spec.world={env("G",given.number("gravityG",1))*9.81,R,env("BARS",given.number("pressurePa",101325)/1e5)*1e5,given.number("surfaceC",15)+273.15,given.number("air.molarMg",28960)/1e6,given.number("dayHours",24)*3600}; const char* tone[3]{"ground.soil.0","ground.soil.1","ground.soil.2"}; for (int i=0;i<3;++i) spec.soil[i]=float(given.number(tone[i],.2));
     layer.set(3,R,spec); const auto& l=layer.launch(); std::printf("%.2f g, %.2f bar: %d stages, %.0f m, %.0f t, %.1f t for one, orbit %.0f km in %.0f s\n",spec.world.gravity/9.81,spec.world.pressure/1e5,int(l.stages.size()),l.length,l.mass/1000,l.perTonne,l.orbit/1000,l.way.empty() ? 0 : l.way.back().t); if (!l.can()) return 3;
     // Above it: satellites, a station and a ship to a moon that the planet of this still is given.
     const double mu=spec.world.gravity*R*R, spin=2*gp::kPi/spec.world.day; const auto moonAt=[&](double jd) { const double a=std::fmod(std::sqrt(mu/std::pow(R*40,3))*(jd-2461400)*86400,2*gp::kPi)+1; return Vec{std::cos(a),0,-std::sin(a)}*(R*40); };
