@@ -11,8 +11,8 @@ namespace genesis::world::rocket {
 using hamlet::V; using hamlet::Colour; using hamlet::Mesh; using hamlet::Point; using hamlet::dice; using camp::dot; using camp::cross; using camp::unit; using camp::operator+; using camp::operator-; using camp::operator*; using hamlet::operator*;
 namespace flight=aiverse::genesis::rocketry;
 inline constexpr double kPi=planet::kPi;
-/// The shader of Spaceport.h draws the grain of each. The first six are the ways of making; Burnt: what a flame has licked; Sail: a skin that drinks light; Dark: inside of a throat; Veil: a thin skin with light behind it.
-enum Stuff : std::uint8_t { kGlaze, kShell, kWeave, kIce, kCut, kCoral, kBurnt, kGround, kLamp, kGlass, kSail, kDark, kVeil };
+/// The shader of Spaceport.h draws the grain of each. The first six are the ways of making; Burnt: what a flame has licked; Sail: a skin that drinks light; Dark: inside of a throat; Veil: a thin skin with light behind it; Track: soil worn by feet; Earth: soil heaped against a wall (Footing.h).
+enum Stuff : std::uint8_t { kGlaze, kShell, kWeave, kIce, kCut, kCoral, kBurnt, kGround, kLamp, kGlass, kSail, kDark, kVeil, kTrack, kEarth };
 constexpr hamlet::Stuff as(Stuff s) { return hamlet::Stuff(std::uint8_t(s)); }
 enum class Craft : std::uint8_t { Cast, Grown, Spun, Frozen, Carved, Reef }; inline constexpr int kCrafts=6;
 inline constexpr std::array<const char*,kCrafts> kCraftNames{"cast","grown","spun","frozen","carved","reef"};
