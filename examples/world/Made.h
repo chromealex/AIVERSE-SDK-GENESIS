@@ -139,7 +139,7 @@ inline int rank(const B::Species& s) {
 }
 /// {"grounds":{...},"kinds":[...]} for the table of fauna.json. id: of the body; tag: other for a planet that was changed.
 /// Everybody of a planet: by its numbers, or those a film shows there (src/FilmBeasts.h).
-inline std::vector<B::Species> kinds(const B::Input& in, int most=14) { return in.cast.empty() ? B::make(in,most) : B::cast(in); }
+inline std::vector<B::Species> kinds(const B::Input& in, int most=14) { if (!in.cast.empty()) return B::cast(in); auto all=B::make(in,most); for (auto& s:all) B::dressed(s); return all; }
 
 /// only: numbers of those to write (census::Living, as the page leaves them), none: all. Files and names are the same either way.
 inline std::string table(const std::string& id, List& l, int most=14, const std::vector<int>* only=nullptr) {

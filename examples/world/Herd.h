@@ -275,7 +275,7 @@ private:
     static constexpr int kSquare=128; static constexpr double kTreads=30;      // metres from the eye to which grass shows who went there
     static constexpr float kTiny=2.5f, kEntry=6, kFaint=.8f;        // pixels of half the body: nobody notices it come; so small it may still take shape in the eye, slowly; it is gone
     bool fills_=false; int held_=-1; long posed_=0;
-    static constexpr float kSharp=30, kBeside=210; static constexpr int kFine=2, kSmall=256, kFurry=200, kNearLocks=42000, kHerdLocks=28000;      // pixels of half the body from which the fine part is wanted; copies that belong to it; side of the small pictures; roughness of a hide with hair; locks of fur in all animals of one copy together
+    static constexpr float kSharp=30, kBeside=210; static constexpr float kShaggy=.5f; static constexpr int kFine=2, kSmall=256, kFurry=200, kNearLocks=42000, kHerdLocks=28000;      // pixels of half the body from which the fine part is wanted; copies that belong to it; side of the small pictures; roughness of a hide with hair; locks of fur in all animals of one copy together
     /// The copy for a size in pixels; `now` stays a little longer, so that nothing flickers at a border.
     static int copy(float px, int now) { static constexpr float edge[kCopies-1]{210,60,15}; int l=0; while (l<kCopies-1 && px<=edge[l]*(now<0 ? 1.f : now<=l ? .9f : 1.1f)) ++l; return l; }
     struct Part { std::uint32_t first=0, count=0; int look=0; bool two=false, slab=false; float color[4]{1,1,1,1}; float rough=.8f; };    // look: 0 skin, 1 hair, 2 eye, 4 what shines by itself, 5 the inside of a mouth (3 is a lock of fur); slab: broad locks that stand for a coat where it has not grown (src/CreatureWool.h); they go on throwing its shadow
@@ -348,8 +348,9 @@ private:
     static std::vector<Pelt::Bone> lies(const aiverse::render::Model& m, const Kind& k) {
         std::vector<Pelt::Bone> bones; if (k.head<0) return bones; const auto& s=m.skins[0]; const float3 muzzle=snout(m,k);
         std::vector<mat4> w; aiverse::render::worldMatrices(m,k.rest,w); const auto at=[&](int n) { const auto& q=w[std::size_t(n)]; return float3{q.at(0,3),q.at(1,3),q.at(2,3)}; };
+        float hips=1e9f, shoulders=-1e9f; for (int j:s.joints) { const auto& name=m.nodes[std::size_t(j)].name; if (name.rfind("femur",0)==0) hips=std::min(hips,at(j).z); if (name.rfind("scapula",0)==0 || name.rfind("humerus",0)==0) shoulders=std::max(shoulders,at(j).z); } if (hips>shoulders) { hips=0; shoulders=.01f; }
         for (int j:s.joints) { bones.push_back(peltBone(m.nodes[std::size_t(j)].name,at(j),at(k.head),muzzle)); if (k.style.hang<=0) continue;
-            float3 next; const float3* there=nullptr; for (int c:s.joints) if (m.nodes[std::size_t(c)].parent==j) { next=at(c); there=&next; } if (const int up=m.nodes[std::size_t(j)].parent;!there && up>=0) { next=at(j)*2.f-at(up); there=&next; } bones.back()=peltHang(m.nodes[std::size_t(j)].name,bones.back(),there); }
+            float3 next; const float3* there=nullptr; for (int c:s.joints) if (m.nodes[std::size_t(c)].parent==j) { next=at(c); there=&next; } if (const int up=m.nodes[std::size_t(j)].parent;!there && up>=0) { next=at(j)*2.f-at(up); there=&next; } bones.back()=peltHang(m.nodes[std::size_t(j)].name,bones.back(),there,k.style.mane,std::clamp((at(j).z-hips)/std::max(shoulders-hips,.01f),0.f,1.f)); }
         return bones;
     }
     /// The skin and the bones a coat grows on. After join() and before the model is given back.
@@ -577,7 +578,7 @@ private:
     }
     /// Locks every animal of this copy wears: beside the eye the whole coat, a herd shares what one coat costs.
     int worn(const Kind& k, int level) const {
-        const int n=k.levels[level].count; if (level>=kFine || !n || k.fur.empty()) return 0; const bool hangs=k.style.hang>0;      // whose coat hangs has nothing else on: a herd keeps more of it
+        const int n=k.levels[level].count; if (level>=kFine || !n || k.fur.empty()) return 0; const bool hangs=k.style.hang>kShaggy;      // a coat this long hides broad locks that have to be made up for: a herd keeps more of it
         return level ? air_.phone ? hangs ? std::min(k.furred/2,kHerdLocks/5/n) : 0 : std::min(k.furred/(hangs ? 4 : 6),kHerdLocks/n) : std::min(k.furred,(air_.phone ? kNearLocks/4 : kNearLocks)/n);
     }
     bool dressedInFur(const Kind& k, int level) const { return k.style.hang>0 && !k.pelt && k.furred>=k.locks() && worn(k,level)>0; }

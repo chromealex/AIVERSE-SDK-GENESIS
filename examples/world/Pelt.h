@@ -23,7 +23,7 @@ public:
     struct Vertex { float3 pos, nrm; float2 uv; std::uint32_t color=0xffffffffu, side=0xff808080u; std::uint8_t joints[4]{}, weights[4]{}; };      // side: which way across the lock is, and in the last byte its width, 255: twice Style::width
     static constexpr int kVertices=9, kLongVertices=15;      // of a lock; of one that hangs
     /// length and width of a lock on the back in metres; locks: how many grow. 0: a bare animal.
-    struct Style { float length=0, width=0; int locks=0; bool upright=false; float hang=0, girth=0, low=0; int points() const { return hang>0 ? kLongVertices : kVertices; } };       // upright: it stands on two legs, so the hair falls down its back
+    struct Style { float length=0, width=0; int locks=0; bool upright=false; float hang=0, girth=0, low=0, mane=1; int points() const { return hang>0 ? kLongVertices : kVertices; } };       // upright: it stands on two legs, so the hair falls down its back; mane: what part of the length of the neck and shoulders the hair has behind them
     struct Bone { float3 at, lie; float part=1, hang=0; };       // hang: the same of a coat that hangs; where the hair lies at this bone and what part of the length it has
     struct Ball { float3 at; float r=0; Ball() {} Ball(float3 p, float q) : at(p), r(q) {} };
     static constexpr int kIndices=21, kLongIndices=45, kPack=7000;      // kPack: locks of one buffer and of one draw; what a herd wears further off fits into one
@@ -137,10 +137,12 @@ inline Pelt::Style peltOf(const std::string& name) {
     static constexpr Coat coats[]{
         {"lion",{.0300f,.0053f,28000}}, {"jaguar",{.0200f,.0040f,28000}}, {"capybara",{.0607f,.0040f,28000}},
         {"zebra",{.0150f,.0056f,28000}}, {"horse",{.0150f,.0056f,28000}}, {"wildebeest",{.0210f,.0056f,28000}}, {"gazelle",{.0180f,.0037f,28000}}, {"giraffe",{.0200f,.0081f,28000}},
-        {"bison",{.0675f,.0093f,28000}}, {"dromedary",{.0486f,.0081f,28000}}, {"guanaco",{.0607f,.0068f,28000}}, {"deer",{.0405f,.0056f,28000}}, {"reindeer",{.0621f,.0068f,28000}} };
+        {"deer",{.0405f,.0056f,28000}},
+        // Long hair of the cold and of deserts with cold nights: a bison has it on the forehand, a reindeer under the neck, the wool of a guanaco is of one length.
+        {"bison",{.0675f,.0110f,20000,false,.27f,.42f,.42f,.24f}}, {"reindeer",{.0621f,.0072f,20000,false,.20f,.26f,.45f,.28f}}, {"guanaco",{.0607f,.0068f,20000,false,.15f,.20f,.40f,.80f}}, {"dromedary",{.0486f,.0081f,20000,false,.18f,.38f,.80f,.27f}} };
     for (const auto& c:coats) if (const std::string n=c.name;name==n || name.rfind(n+'.',0)==0) return c.style;
     const auto ends=[&](const char* q) { const std::string t=q; return name.size()>t.size() && name.compare(name.size()-t.size(),t.size(),t)==0; };
-    if (ends(".woolly")) return {.1215f,.0093f,28000};
+    if (ends(".woolly")) return {.1215f,.0085f,20000,false,.26f,.17f,.05f,.9f};
     if (ends(".prowler")) return {.0405f,.0053f,28000};
     return {};
 }
@@ -152,10 +154,12 @@ inline Pelt::Style peltIn(const std::string& material) {
 }
 
 /// The same of a coat that hangs: longest on the trunk, trousers on the thighs, less and less down to the feet. next: where the bone after this one is, for a trunk or an arm at the mouth.
-inline Pelt::Bone peltHang(const std::string& name, Pelt::Bone b, const Pelt::float3* next) {
+/// mane: Style::mane; fore: how far to the shoulders this bone is, 0 at the hips, 1 there.
+inline Pelt::Bone peltHang(const std::string& name, Pelt::Bone b, const Pelt::float3* next, float mane=1, float fore=1) {
     const auto is=[&](const char* p) { return name.rfind(p,0)==0; }; b.hang=.85f; if (is("neck")) { b.lie={0,-1,-.35f}; b.hang=.80f; } else if (is("head") || is("jaw")) b.hang=.46f; else if (is("ear")) b.hang=.09f; else if (is("scapula") || is("femur") || is("mfemur")) { b.lie={0,-1,-.20f}; b.hang=.60f; }
     else if (is("humerus") || is("tibia") || is("mtibia")) { b.lie={0,-1,-.10f}; b.hang=.24f; } else if (is("cannon") || is("radius") || is("metatarsus") || is("mmetatarsus")) { b.lie={0,-1,0}; b.hang=.15f; } else if (is("toe") || is("hoof") || is("mtoe")) { b.lie={0,-1,.2f}; b.hang=.07f; }
     else if (is("tail")) { b.lie={0,-1,-.4f}; b.hang=.34f; } else if (is("nose") || is("feeler")) { b.lie={0,-1,.2f}; b.hang=.11f; if (next) { const Pelt::float3 d=*next-b.at; const float l=std::sqrt(d.x*d.x+d.y*d.y+d.z*d.z); if (l>1e-4f) b.lie=d*(1/l); } } else if (is("wing")) b.hang=0; else b.lie={0,-1,-.30f};
+    if (!is("neck") && !is("head") && !is("jaw") && !is("tail")) { const float q=std::clamp((fore-.6f)/.4f,0.f,1.f); b.hang*=mane+(1-mane)*q*q*(3-2*q); }
     return b;
 }
 
