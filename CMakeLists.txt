@@ -987,6 +987,10 @@ add_test(NAME world_shell_town COMMAND world_shell_town)
 add_executable(world_cistern examples/world/cistern_check.cpp)
 target_include_directories(world_cistern PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_cistern COMMAND world_cistern)
+# The places under the ground of planets somebody has put together (examples/world/GrottoForm.h, Grotto.h, GrottoPorch.h).
+add_executable(world_grotto examples/world/grotto_check.cpp)
+target_include_directories(world_grotto PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_grotto COMMAND world_grotto)
 # A battle station as large as a small moon, from the same film pages.
 add_executable(world_station examples/world/station_check.cpp)
 target_include_directories(world_station PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
