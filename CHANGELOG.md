@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Thinking peoples ([docs/peoples.md](docs/peoples.md)): who lives on a planet with beasts is reckoned from its numbers and from the lives of the forebears, with the reason for every trait in eight languages; some stand as we do (`src/Upright.h`), most do not (`src/Minds.h`). The planet is one for all, its people are each visitor's own and the same at every visit (`src/Own.h`, `examples/site/own.js`). Four of a people: two grown ones, an elder and a child.
 - The site moves to https://nemi.space/, a repository of its own. The old address hands the journal, the systems people put together and their settings over to the new one, once, and opens the same place there (`examples/site/carry/`, `site.py --leave`). A publication keeps the `CNAME` file.
 - Site: whoever comes to the star destroyer while its near side is dark finds it by day; the true light comes back on leaving.
 - World viewer: the fibres of the ice clouds are drawn only from below, for which they were made; from above the clouds cost what they did before.
