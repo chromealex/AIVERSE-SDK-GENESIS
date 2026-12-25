@@ -7,6 +7,12 @@ uvec2 mcDice(ivec2 c,uint k){ uint h=(uint(c.x)*0x9E3779B1u)^(uint(c.y)*0x85EBCA
 vec4 mcBytes(uint h){ return vec4(uvec4(h,h>>8,h>>16,h>>24)&255u)/255.; }
 struct McHit { float t; vec3 n; uvec2 id; float r, z; };
 float mcPitch=8.;        // metres of a block that a whole number of cells fills
+#ifdef MC_SEAT
+// Loose ground (Macro.h). A grain has the height the dice gave it only as long as it touches what lies under it; mcSeat 1: single stones, each lies on the ground
+// at its own place, mcFloor(), sunk into it by a part of its own height; 2: the uppermost of a pile, never higher than half its height over the pile. mcGrow: grains
+// that only just had room, by the share `keep`, are smaller: where the share falls they dwindle and none is cut. mcFoot: how near the ground under the ray is to a stone.
+int mcSeat=0; float mcGrow=0.,mcFoot=0.; float mcFloor(ivec2 block,vec2 p);
+#endif
 // Grains of one size along the ray o + v t, t from a to b; keeps the last one the ray leaves, which is the first the eye meets.
 // angular: how deep faces are cut into them; below nothing: only whether something stands in the way, asked of balls that much smaller, for a shadow of half
 // a millimetre does not tell the faces that threw it, and they are the dearest part of a grain.
@@ -17,10 +23,17 @@ void mcPile(ivec2 block,float cell,float keep,vec2 wide,vec2 lies,float angular,
   for(int s=0;s<steps;s++){ float ts=mix(t1,t0,(float(s)+.5)/float(steps)); if(hit.t>0.&&hit.t/cell>ts+(t1-t0)/float(steps)) break; vec2 c0=floor(o.xy+v.xy*ts-.5),past=was; was=c0; if(c0==past) continue;
     for(int k=0;k<4;k++){ vec2 c=c0+vec2(k&1,k>>1),off=c-past; if(min(off.x,off.y)>-.5&&max(off.x,off.y)<1.5) continue; uvec2 id=mcDice(ivec2(c)+start,key); vec4 e=mcBytes(id.x),g=mcBytes(id.y); if(g.w>keep) continue;
       float r=mix(wide.x,wide.y,e.x*e.x); if(angular<0.) r*=-angular; vec3 m=vec3(c+.5+(e.yz-.5)*.62,mix(lies.x,lies.y,e.w));
-      vec3 w=o-m,c1=w-v*dot(w,v); float over=r*r*1.02-dot(c1,c1); if(over<0.||(sqrt(over)-dot(w,v))*cell<=max(hit.t,a)) continue;      // past its ball, or all of the ball behind the grain that is there
       // Turned by a quaternion; flat ones lie rather than stand.
-      vec4 q=vec4(g.xyz*2.-1.,.9+flat_); q.xz*=1.-.6*flat_; q=normalize(q); vec3 R=r*vec3(1.,1.-.45*g.y*flat_-.18*g.x,1.-.62*flat_-.22*g.z*(1.-flat_)).xzy;
+      vec4 q=vec4(g.xyz*2.-1.,.9+flat_); q.xz*=1.-.6*flat_; q=normalize(q); vec3 shape=vec3(1.,1.-.45*g.y*flat_-.18*g.x,1.-.62*flat_-.22*g.z*(1.-flat_)).xzy;
       #define MCQ(x) ((x)+2.*cross(cross((x),q.xyz)+q.w*(x),q.xyz))
+#ifdef MC_SEAT
+      if(mcGrow>0.) r*=smoothstep(0.,mcGrow,keep-g.w);
+      if(mcSeat>0){ vec2 to=o.xy-m.xy; if(abs(to.x*v.y-to.y*v.x)>r*1.6*max(length(v.xy),1e-3)) continue;
+        float tall=length(shape.xzy*MCQ(vec3(0,0,1)))*r/(angular<0.?-angular:1.);      // half its height as it lies
+        if(mcSeat==1){ m.z=mcFloor(block,m.xy*cell)/cell; if(angular>=0.) mcFoot=max(mcFoot,1.-smoothstep(r*.7,r*1.6,length(to+v.xy*((m.z-o.z)/v.z)))); m.z+=tall*mix(.50,.15,e.w); } else m.z=min(m.z,tall*.45-.05); }
+#endif
+      vec3 w=o-m,c1=w-v*dot(w,v); float over=r*r*1.02-dot(c1,c1); if(over<0.||(sqrt(over)-dot(w,v))*cell<=max(hit.t,a)) continue;      // past its ball, or all of the ball behind the grain that is there
+      vec3 R=r*shape;
       vec3 Q=MCQ(w)/R,D=MCQ(v)/R; Q=Q.xzy; D=D.xzy; vec3 RR=R.xzy; float A=dot(D,D),B=dot(Q,D),C=dot(Q,Q)-1.,d=B*B-A*C; if(d<=0.) continue; d=sqrt(d); float in_=(-B-d)/A,out_=(-B+d)/A; vec3 face=vec3(0); if(out_*cell<=max(hit.t,a)) continue;
       if(angular<0.){ if(out_<=t1+2.){ hit.t=out_*cell; hit.id=id; } continue; }
       if(angular>0.){ vec4 z=mcBytes(id.x*0x9E3779B1u^id.y); for(int f=0;f<6;f++){ float h=6.2831853*(z[f&3]+float(f)*.31),y=1.-(float(f)+.5+(g[f&3]-.5)*.9)/3.; vec3 pn=vec3(sqrt(max(1.-y*y,0.))*vec2(cos(h),sin(h)),y); float l=dot(pn,D),k_=(mix(1.02,.55+.33*z[(f+1)&3],angular)-dot(pn,Q))/l; if(l>0.){ if(k_<out_){ out_=k_; face=pn; } } else in_=max(in_,k_); } }
