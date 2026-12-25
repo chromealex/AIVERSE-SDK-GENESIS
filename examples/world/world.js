@@ -1676,9 +1676,7 @@ async function mount(canvas, o) {
     nation(id) {
       if (!told_.has(id)) told_.set(id, (async () => {
         const [, p] = await planetOf(id), n = p && (p.numbers || p.globe && p.globe.info || (await worlds())[id]); if (!n || !n.make || n.stage !== 'animals') return null;
-        // JSON.parse() rounds a seed of twenty digits, and another seed is another people: its digits are taken from the text. The ground stays the one the page draws.
-        let seed = String(n.seed); if (p.numbers && +n.seed > Number.MAX_SAFE_INTEGER) { const all = await (await fetch(o.systems)).text(), at = all.indexOf('"id":"' + id + '"'), m = at < 0 ? null : /"seed":"?(\d+)/.exec(all.slice(at)); if (m && Number(m[1]) === Number(n.seed)) seed = m[1]; }
-        const text = await new Promise((ok, no) => { const w = digger(), end = f => x => { w.terminate(); f(x); }; w.onmessage = e => 'told' in e.data ? end(ok)(e.data.told) : e.data.why && end(no)(new Error(e.data.why)); w.onerror = e => end(no)(new Error(e.message)); w.postMessage({ nation: n, people: { ...n, seed }, moons: (p.moons || []).length }); });
+        const text = await new Promise((ok, no) => { const w = digger(), end = f => x => { w.terminate(); f(x); }; w.onmessage = e => 'told' in e.data ? end(ok)(e.data.told) : e.data.why && end(no)(new Error(e.data.why)); w.onerror = e => end(no)(new Error(e.message)); w.postMessage({ nation: n, moons: (p.moons || []).length }); });
         return text ? JSON.parse(text) : null;
       })().catch(e => { told_.delete(id); throw e; })); return told_.get(id);
     },
