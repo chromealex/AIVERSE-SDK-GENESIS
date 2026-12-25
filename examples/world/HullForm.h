@@ -22,8 +22,8 @@ namespace built_ {
 /// A place on a wing: along it, across it; both in metres. One leaf, cloth or facet with a skin on both sides: bright to the star, plain behind.
 struct Wing { V at, along, across; double length, half; };
 /// Cells in a hoop: rings of plates on spokes, as a caster of glass and iron does it.
-inline void hoop(Mesh& m, const Taste& t, V at, V x, V y, double r, bool mirror) {
-    const V n=cross(x,y); const Colour dark=mirror ? Colour{.62,.66,.72,.98} : mix({.045,.085,.19,.92},t.accent,.05); const int sectors=24, rings=7; m.lit(1,0,0,0);
+inline void hoop(Mesh& m, const Taste& t, V at, V x, V y, double r, bool mirror, int sectors=24, int rings=7) {
+    const V n=cross(x,y); const Colour dark=mirror ? Colour{.62,.66,.72,.98} : mix({.045,.085,.19,.92},t.accent,.05); m.lit(1,0,0,0);
     for (int j=0;j<rings;++j) for (int i=0;i<sectors;++i) { const double r0=r*(.07+.93*j/rings)+r*.004, r1=r*(.07+.93*(j+1)/rings)-r*.004, a0=2*kPi*(i+.03)/sectors, a1=2*kPi*(i+.97)/sectors; const int c=6; for (int g:{1,-1}) { const auto base=std::uint32_t(m.points.size());
         for (int k=0;k<=c;++k) for (int q=0;q<2;++q) { const double a=a0+(a1-a0)*k/c, w=q ? r1 : r0, tip=dice(t.seed*7u+unsigned(j*31+i),3)*.02-.01; const V d=x*std::cos(a)+y*std::sin(a); m.point(at+d*w+n*(r*(mirror ? .16*(w/r)*(w/r) : .015*std::sin(a*3)*(w/r)))+n*(tip*r*.05*(q ? 1 : -1))-n*(r*.0012*(g<0)),unit(n*double(g)-d*(mirror ? .32*w/r*g : tip*2)),g>0 ? dark : mix(t.hull,t.second,.4),camp::Stuff(g>0 && !mirror ? kSail : t.stuff()),a*w,w); }
         for (int k=0;k<c;++k) { const auto q=base+std::uint32_t(k*2); if (g>0) m.face(q,q+1,q+3,q+2); else m.face(q,q+2,q+3,q+1); } } }
