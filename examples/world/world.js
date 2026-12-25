@@ -863,13 +863,13 @@ async function mount(canvas, o) {
       const q = list[name]; if (!q) throw new Error('no tree ' + name);
       await inTurn(async () => {
       const [bin] = await Promise.all([treeFile(name),
-        ...[q.leaves, q.relief, q.bark].map(p => once(p + '.webp', async () => {
+        ...[q.leaves, q.relief].map(p => once(p + '.webp', async () => {
           if (M._world_packs()) {      // for a phone packed by tools/world/etc.py: "ETC2", side and count, then the levels
             const b = await etc(HERE + 'plants/' + p + '.etc'), side = b[4] | b[5] << 8;
-            return gently(() => heapText(p, n => heap(b.subarray(8), a => M._world_wood_packed(n, side, a, b.length - 8, p === q.bark ? 1 : 0))));
+            return gently(() => heapText(p, n => heap(b.subarray(8), a => M._world_wood_packed(n, side, a, b.length - 8, 0))));
           }
           const i = await pixels(HERE + 'plants/' + p + '.webp', o.lean ? 1024 : undefined);      // whole they are 22 megabytes each with their smaller copies
-         await gently(() => heapText(p, n => heap(i.data, a => M._world_wood_picture(n, i.width, i.height, a, p === q.bark ? 1 : 0)))); }))]);
+         await gently(() => heapText(p, n => heap(i.data, a => M._world_wood_picture(n, i.width, i.height, a, 0)))); }))]);
       await gently(() => heapText(JSON.stringify({ name, ...q }), t => heap(new Uint8Array(bin), a => M._world_wood_model(t, a, bin.byteLength))));
       await limbs(name);      // a mesh in a picture, a few milliseconds of them while the eye rests
       });
