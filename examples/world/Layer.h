@@ -48,6 +48,10 @@ struct Dot {
     static double size(double height) { return std::max(1.,height/part/1080)*part; }
 };
 
+/// The water round the eye. sight: metres until a diver sees nothing any more, tens in clear water, less than one in thick silt; 0: nobody measured it, the sea
+/// goes by its own rule. color: of deep water seen from above, linear. silt, algae, peat: what is in it, 0..1.
+struct WaterAt { double sight=0; float color[3]{0,0,0}; double silt=0, algae=0, peat=0; };
+
 /// Everything stands in one scene at its true size and place: the Sun, planets, moons, rings, craft. A frame shows it to a
 /// layer from one body. Scene floats count from the eye: scene = turn * (point - eye) / unit, +Y is up at the camera.
 /// Depth reaches from millimetres to the far planets because every vertex shader ends with place() of kPlaceGlsl.
@@ -66,6 +70,7 @@ struct Frame {
     struct More { aiverse::render::float3 way{0,1,0}, colour{0,0,0}; double wide=0, power=1; int body=-1; bool planet=false; };      // planet: a lit planet, no disc of a star is drawn for it
     More more[2]; int moreCount=0;
     Torch torch;
+    WaterAt water;              // of the body at hand, near its surface
     double seconds=0, julianDay=0;
     float dt=0;
     int width=1, height=1;      // pixels of the scene
