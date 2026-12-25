@@ -95,7 +95,7 @@ public:
         const bool snaps=snap_.init(dev,"forest pictures",wood+kModelHead+kSnapVs,wood+Closeup::kNoise+Closeup::kRindSkin+kModelIn+kSpray+kSnapFs,snap,error_) &&
                full(dev,hollow_,"forest hollows",{std::string(kHollowFs),3,1,two}) && full(dev,half_,"forest halves",{std::string(kHalfFs),2,1,two});
         dev.setDeferredShaderBuild(false);
-        bool ready=snaps && model_.init(dev,"forest models",lit+kAirOn+kModelHead+kModelVs,lit+Closeup::kNoise+Closeup::kOwnBark+kModelIn+kSpray+kDither+(q_.coarse ? "#define COARSE 1.8\n" : "#define COARSE 1.\n")+kModelFs,p,error_) &&
+        bool ready=snaps && model_.init(dev,"forest models",lit+kAirOn+kModelHead+kModelVs,lit+Closeup::kNoise+Closeup::kOwnBark+kModelIn+kSpray+kDither+(q_.coarse ? "#define COARSE 3.2\n" : "#define COARSE 1.\n")+kModelFs,p,error_) &&
                modelCast_.init(dev,"forest model shadows",wood+kAirOff+kModelHead+kModelVs,wood+kModelIn+kSpray+kDither+kModelCastFs,cast,error_) &&
                card_.init(dev,"forest cards",lit+kAirOn+kCardVs,lit+kCardIn+kDither+kCardFs,card,error_) &&
                cardCast_.init(dev,"forest card shadows",wood+kAirOff+kCardVs,wood+kCardIn+kDither+kCardCastFs,cardCast,error_) &&

@@ -396,8 +396,8 @@ float rind(int kind,vec3 q,float R,float px,out vec4 look){
     look.x=.60+.12*(old-.5)+.30*strands+.22*fine+.10*(grime-.5)-.30*crack-.22*exp(-down*down/.05)-.20*pits+.07*exp(-up*.8)+.10*(dice(ivec2(ring,1),6)-.5); look.y=.35*(grime-.4)+.3*exp(-up*1.2); look.w=1.-.65*crack-.55*exp(-down*down/.03)-.4*pits;
   } else if(kind==1){
     // An oak: long ridges that part and join again, deep furrows, the ridges broken across.
-    vec3 w=c+vec3(fuzz(c*vec3(.34,.34,.11),1)-.5,fuzz(c*vec3(.34,.34,.11)+9.,1)-.5,0.)*4.4+vec3(fuzz(c*vec3(1.4,1.4,.5),11)-.5,fuzz(c*vec3(1.4,1.4,.5)+9.,11)-.5,0.)*.9; vec2 k=plates(vec3(w.xy*.36,w.z*.062),2), k2=SEEN(1.1)>0.?mix(vec2(.3,.5),plates(vec3(w.xy*.95,w.z*.30)+7.,3),SEEN(1.1)):vec2(.3,.5);
-    float f=1.-smoothstep(.03,.42,k.x), g=(1.-smoothstep(.0,.20,k2.x))*(1.-f), deep=max(f,g*.42), scale=some(vec3(c.xy*1.7,c.z*.55),5,SEEN(.9)), fine=bit(vec3(c.xy*9.,c.z*2.2),6,SEEN(.11)), dust=bit(c*24.,7,SEEN(.042)), leaf_=many(vec3(c.xy*1.9,c.z*.5)+k2.y*9.,8), flake=(floor(leaf_*6.)+smoothstep(.8,1.,fract(leaf_*6.)))/6.;
+    float n1=SEEN(1.8), n2=SEEN(1.6); vec3 w=c+vec3(fuzz(c*vec3(.34,.34,.11),1)-.5,fuzz(c*vec3(.34,.34,.11)+9.,1)-.5,0.)*4.4+vec3(bit(c*vec3(1.4,1.4,.5),11,n1),bit(c*vec3(1.4,1.4,.5)+9.,11,n1),0.)*.9; vec2 k=plates(vec3(w.xy*.36,w.z*.062),2), k2=SEEN(1.1)>0.?mix(vec2(.3,.5),plates(vec3(w.xy*.95,w.z*.30)+7.,3),SEEN(1.1)):vec2(.3,.5);
+    float f=1.-smoothstep(.03,.42,k.x), g=(1.-smoothstep(.0,.20,k2.x))*(1.-f), deep=max(f,g*.42), scale=some(vec3(c.xy*1.7,c.z*.55),5,SEEN(.9)), fine=bit(vec3(c.xy*9.,c.z*2.2),6,SEEN(.11)), dust=bit(c*24.,7,SEEN(.042)), leaf_=n2>0.?many(vec3(c.xy*1.9,c.z*.5)+k2.y*9.,8)*6.:0., flake=(floor(leaf_)+smoothstep(.8,1.,fract(leaf_)))/6.*n2;
     h=big*(-13.*f*f-3.*g+2.2*(k2.y-.5)+3.5*flake)+2.4*scale*mix(.4,1.,big)+.9*fine+.28*dust; look.x=.68-.40*f-.16*g+.22*scale+.20*fine+.15*dust+.10*(k2.y-.5); look.y=.3*(scale+.1)+.25*f+.3*(k2.y-.5); look.w=1.-.75*f*big-.3*g;
   } else if(kind==2){
     // A pine: thick plates of thin leaves of bark, orange where they have come off.
@@ -417,9 +417,9 @@ float rind(int kind,vec3 q,float R,float px,out vec4 look){
     h=.30*rib+.05*fine+.12*scurf+.8*wide; look.x=.62+.28*rib+.12*fine+.25*wide; look.y=clamp(scurf+smoothstep(.62,.8,many(vec3(c.xy*.2,c.z*.03),6)),0.,1.);
   } else if(kind==7){
     // A baobab: a smooth skin that sags in folds round the trunk, dented, with corky pores and healed scars.
-    vec3 w=c+vec3(0.,0.,(fuzz(c*.035,1)-.5)*26.+(fuzz(c*.16,2)-.5)*5.); float here_=smoothstep(.35,.65,fuzz(c*.022,3)), fold=ridged(vec3(w.xy*.022,w.z*.11),4), tuck=here_>0.?pow(smoothstep(.66,1.,ridged(vec3(w.xy*.040,w.z*.17)+9.,5)),2.)*here_*smoothstep(.40,.62,fuzz(vec3(w.xy*.06,w.z*.04),14)):0., dent=many(c*vec3(.030,.030,.018),6)-.5;
+    vec3 w=c+vec3(0.,0.,(fuzz(c*.035,1)-.5)*26.+(fuzz(c*.16,2)-.5)*5.); float place_=fuzz(c*.022,3), here_=smoothstep(.35,.65,place_), fold=here_>0.?ridged(vec3(w.xy*.022,w.z*.11),4):0., tuck=here_>0.?pow(smoothstep(.66,1.,ridged(vec3(w.xy*.040,w.z*.17)+9.,5)),2.)*here_*smoothstep(.40,.62,fuzz(vec3(w.xy*.06,w.z*.04),14)):0., dent=many(c*vec3(.030,.030,.018),6)-.5;
     float skin=some(vec3(w.xy*.8,w.z*1.5),7,SEEN(1.2)), n3=SEEN(.3), line_=n3>0.?smoothstep(.80,1.,ridged(vec3(c.xy*1.9,c.z*2.6),8))*n3:0., fine=bit(c*7.,9,SEEN(.14)), dust=bit(c*25.,10,SEEN(.04)), n5=SEEN(.5), pore=n5>0.?smoothstep(.79,.85,fuzz(vec3(c.xy*1.1,c.z*1.9),11))*n5:0., scar=smoothstep(.76,.80,fuzz(vec3(c.xy*.12,c.z*.07),12));
-    h=big*(34.*dent+9.*fold*here_-9.*tuck)+1.8*skin-.22*line_+.35*fine+.13*dust+.9*pore+scar*(2.5+3.*skin); look.x=.80+.10*skin+.06*dent-.17*tuck-.08*line_+.07*fine+.06*dust-.12*pore-.10*scar; look.y=.35*(fuzz(c*.05,13)-.45)+.25*scar+.2*tuck; look.w=1.-.5*tuck-.12*line_;
+    h=big*(34.*dent+9.*fold*here_-9.*tuck)+1.8*skin-.22*line_+.35*fine+.13*dust+.9*pore+scar*(2.5+3.*skin); look.x=.80+.10*skin+.06*dent-.17*tuck-.08*line_+.07*fine+.06*dust-.12*pore-.10*scar; look.y=.35*(place_-.45)+.25*scar+.2*tuck; look.w=1.-.5*tuck-.12*line_;
   } else if(kind==8){
     // A conifer giant: soft red fibre in long strips, deep furrows that part and meet.
     vec3 w=c+vec3(fuzz(c*vec3(.05,.05,.012),1)-.5,fuzz(c*vec3(.05,.05,.012)+9.,1)-.5,0.)*14.; float cut_=fuzz(vec3(w.xy*.13,w.z*.011),2)-.5, f=exp(-cut_*cut_/.0030), less=fuzz(vec3(w.xy*.42,w.z*.035),3)-.5, g=exp(-less*less/.0016)*(1.-f);
@@ -438,12 +438,13 @@ float rind(int kind,vec3 q,float R,float px,out vec4 look){
 // The same at any distance: what a pixel cannot show any more goes over into its mean, so the bark far away has the colour of the bark within reach, and what is still seen of it lies where it lay.
 float g_keep;
 float bark(int kind,vec3 q,float R,float px,out vec4 look){
-  vec3 c=q*100.; float size=kind==9?R*100.:kRindSize[kind], h=0.; look=kRindMean[kind]; look.w=mix(1.,look.w,smoothstep(.02,.16,R)); g_keep=1.-smoothstep(.10,.42,px*100./size);
+  vec3 c=q*100.; float size=kind==9?R*100.:kRindSize[kind], h=0.; look=kRindMean[kind]; look.w=mix(1.,look.w,smoothstep(.02,.16,R)); g_keep=(1.-smoothstep(.10,.42,px*100./size))*smoothstep(2.,6.,R/px);      // a limb a few pixels wide shows no pattern
   if(g_keep>0.){ vec4 near_; h=rind(kind,q,R,px,near_)*g_keep; look=vec4(mix(look.xy,near_.xy,g_keep),look.z,mix(look.w,near_.w,g_keep)); }
   look.x*=1.+.20*(fuzz(q*vec3(2.3,2.3,.9)+5.,35)-.5)*smoothstep(.03,.12,R)*(1.-smoothstep(.2,.5,px));
   // Lichen: grey and mustard crusts with a paler rim, on the older wood.
   float crusts=1.-smoothstep(1.2,4.,px*100.), old=smoothstep(.03,.09,R); look.z*=old*(1.-crusts); if(kind==4||kind==6||kind==9||R<.03||crusts<=0.) return h;
-  vec3 lp=c+(vec3(fuzz(c*1.1,24),fuzz(c*1.1+9.,24),fuzz(c*1.1+5.,24))-.5)*2.4; vec3 lq=vec3(lp.xy*.21,lp.z*.17)+40.; float l=fuzz(lq,20)*.55+fuzz(lq*2.13+7.,21)*.29; if(l<.40) return h;
+  float torn=SEEN(1.4); vec3 lp=c+vec3(bit(c*1.1,24,torn),bit(c*1.1+9.,24,torn),bit(c*1.1+5.,24,torn))*2.4, lq=vec3(lp.xy*.21,lp.z*.17)+40.; float l=fuzz(lq,20)*.55; if(l<.255) return h;      // most places have none
+  l+=fuzz(lq*2.13+7.,21)*.29; if(l<.44) return h;
   l+=fuzz(lq*4.41+3.,22)*.16+.10*bit(c*2.7,21,SEEN(.4))+.05*bit(c*8.,22,SEEN(.12)); if(l<.64) return h;
   float crust=smoothstep(.655,.685,l)*old*smoothstep(.25,.5,fuzz(c*4.,25)+.6*(l-.6)*6.)*crusts, warts=bit(c*6.5,23,SEEN(.15)); if(kind==7) crust*=smoothstep(.70,.74,l);
   h+=crust*(.5+.9*warts); look.z+=crust*(.75+.5*warts); return h; }
@@ -453,7 +454,8 @@ float bark(int kind,vec3 q,float R,float px,out vec4 look){
     static constexpr const char* kRindLit=R"(
 vec3 barkLit(int kind,vec3 q,float R,float coarse,vec3 G,vec3 up,float open,float lamp,float a,out vec3 N,out vec3 alb,out float ao){
   float away=length(vP), far=smoothstep(8.,40.,away), px=length(vec2(length(dFdx(vP)),length(dFdy(vP))))*.75*coarse; vec3 V=vP/-away; vec4 k; float h=bark(kind,q,R,px,k)*min(1.,R*9.); N=raised(G,h*.001);
-  float mu=dot(up,w_sun.xyz), nl=dot(N,w_sun.xyz), sh=sunShade(toScene(vP),toScene(G)/w_turn[0].w)*mix(1.,smoothstep(.15,.75,k.w+nl*.4),.7); ao=(.2+.8*clamp(open,0.,1.))*mix(1.,k.w,.85);
+  float mu=dot(up,w_sun.xyz), nl=dot(N,w_sun.xyz), sh=nl>0.?sunShade(toScene(vP),toScene(G)/w_turn[0].w)*mix(1.,smoothstep(.15,.75,k.w+nl*.4),.7):0.;      // the side away from the sun asks no shadow map
+  ao=(.2+.8*clamp(open,0.,1.))*mix(1.,k.w,.85);
   float dust=smoothstep(.1,.8,dot(N,up))*.55+.22*smoothstep(.55,.2,k.w); alb=white(mix(rindSkin(kind,k,q,R,vTint),vec3(.30,.215,.14),clamp(dust,0.,.6)*(kind==4?.4:.8)),N,up,.7);
   float rough=kind==6?.42:.86; vec3 L=alb*(vSun*max(nl,0.)*sh*mix(mix(.55,1.,ao),mix(.3,1.,smoothstep(.4,.8,open)),far)+skyOn(N,up,ao)+bounce(mu,ao)*1.3+vec3(1.,.62,.32)*lamp*.5*(.62-.38*dot(N,up))*mix(.35,1.,ao))+vSun*sh*shine(N,V,rough)*ao+mirrored(N,V,up,rough)*ao*.5;
   // Threads of light in the cracks, most of them near the root. What is lit so lights the leaves around.
