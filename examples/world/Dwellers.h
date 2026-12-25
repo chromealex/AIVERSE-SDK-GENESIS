@@ -34,6 +34,8 @@ public:
     using Point=nation::Point; using Free=std::function<bool(double x, double z)>;      // may somebody stand there: dry, not too steep
     static constexpr double kReach=420, kHurry=2.1;                                      // metres from the camera from which on nobody is counted; a run against the walk
     static constexpr std::size_t kMost=600;
+    /// Of a house, and of the hands of a workplace, so many are counted at most: a tower holds thousands, who would all need errands of their own, and One::id has room for no more.
+    static constexpr int kHouse=32, kCamp=256;      // round the one fire of a camp without houses there may be more
     /// The weather and the hour. hour: 0..24, 12 when the sun is highest, however long the day; warm: degrees C now; rain, storm: 0..1; dark: 0 day .. 1 night; star: where it stands, radians from north to east.
     struct Sky { double hour=12, warm=15, rain=0, storm=0, dark=0; std::int64_t day=0; double star=0; };
     struct Step { double x=0, z=0; Deed deed=Deed::Stand; double seconds=0, face=NAN; bool carry=false, run=false, inside=false; int slot=-1; };      // face: radians from north to east, NAN: as they came
@@ -55,10 +57,10 @@ public:
         for (std::size_t i=0;i<t.plots.size();++i) { const auto& p=t.plots[i]; if (p.kind==nation::Kind::Hearth && hearth_<0) hearth_=int(i); if (p.kind==nation::Kind::Well && well_<0 && stands(p)) well_=int(i); }
         streets_.set(t);
         // Trades: the workers of a place first, then the shares of the town; who is a child or old is told by the number.
-        struct Seat { int plot; Trade trade; }; std::vector<Seat> seats; for (std::size_t i=0;i<t.plots.size();++i) { const auto& p=t.plots[i]; if (stands(p)) for (int k=0;k<p.workers;++k) seats.push_back({int(i),tradeOf(p.kind)}); }
+        struct Seat { int plot; Trade trade; }; std::vector<Seat> seats; for (std::size_t i=0;i<t.plots.size();++i) { const auto& p=t.plots[i]; if (stands(p)) for (int k=0;k<std::min(p.workers,kHouse);++k) seats.push_back({int(i),tradeOf(p.kind)}); }
         std::stable_sort(seats.begin(),seats.end(),[&](const Seat& a, const Seat& b) { return dice(t.plots[std::size_t(a.plot)].id,std::uint32_t(a.plot)+77)<dice(t.plots[std::size_t(b.plot)].id,std::uint32_t(b.plot)+77); }); std::size_t seat=0; int digs=pit_.node>=0 && pit_.node<int(t.nodes.size()) && pit_.spots>0 ? pit_.crew : 0; const double called=3.*digs/std::max(t.population,1);
         for (std::size_t i=0;i<t.plots.size();++i) { const auto& p=t.plots[i]; if (p.gone<=year_ && p.gone<nation::kNever) continue;
-            for (int k=0;k<p.sleepers;++k) { One q; q.id=p.id*32u+std::uint32_t(k); q.home=int(i); const double a=dice(q.id,1); const auto life=std::max(folk.lifeYears,10.);
+            for (int k=0;k<std::min(p.sleepers,p.kind==nation::Kind::Hearth ? kCamp : kHouse);++k) { One q; q.id=p.id*std::uint32_t(kHouse)+std::uint32_t(k); q.home=int(i); const double a=dice(q.id,1); const auto life=std::max(folk.lifeYears,10.);
                 q.age=life*(.04+.93*std::pow(a,1.25)); const double grown=folk.grownYears; q.trade=q.age<grown*.8 ? Trade::Child : q.age>life*.78 ? Trade::Elder : Trade::Gather; q.size=q.child() ? .50+.44*q.age/(grown*.8) : .89+.11*(dice(q.id,2)+dice(q.id,22));
                 q.pace=folk.walkMps*(.86+.28*dice(q.id,3))*(q.child() ? .85 : q.trade==Trade::Elder ? .66 : 1); q.early=1.6*dice(q.id,4)-.8+(q.trade==Trade::Elder ? .4 : 0);
                 if (q.trade==Trade::Gather && digs>0 && dice(q.id,23)<called) { q.trade=Trade::Digger; --digs; } else if (q.trade==Trade::Gather) { if (seat<seats.size() && dice(q.id,5)<.75) { q.work=seats[seat].plot; q.trade=seats[seat++].trade; } else q.trade=roving(dice(q.id,6)); }

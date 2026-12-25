@@ -12,7 +12,7 @@ namespace ln=aiverse::genesis::lunar; using ln::Manner; using Kind=aiverse::gene
 using hamlet::Mesh; using hamlet::V; using hamlet::Colour; using hamlet::dice; using hamlet::noise; using hamlet::operator*; using camp::operator+; using camp::operator-; using camp::operator*; using camp::cross; using camp::dot; using camp::unit;
 inline constexpr double kPi=planet::kPi;
 /// The shader of MoonBase.h draws the grain of each. Baked: uv is (metres round, metres up). Skin: lit from within, uv along its veins. Petal: drinks light. Hot: glows by itself.
-enum Stuff : std::uint8_t { kBaked, kGlaze, kSkin, kIce, kPetal, kMirror, kMetal, kThread, kLamp, kSuit, kPane, kHot, kWoven, kEarth, kStone, kStuffs };
+enum Stuff : std::uint8_t { kBaked, kGlaze, kSkin, kIce, kPetal, kMirror, kMetal, kThread, kLamp, kSuit, kPane, kHot, kWoven, kEarth, kStone, kVisor, kPlate, kCord, kCrust, kStuffs };      // the last four: of suits (Suit.h)
 constexpr hamlet::Stuff as(Stuff s) { return hamlet::Stuff(std::uint8_t(s)); }
 
 /// Colours of a base: walls out of its own ground, the rest as the people paints its rockets.
@@ -160,21 +160,12 @@ inline Mesh cabin(const Hue& h, const rocket::Taste& t, Fine f) { Mesh m; m.lit(
 inline Mesh carrier(const Hue& h, const rocket::Taste& t, Fine f) { Mesh m; m.lit(1,0,.3,.3); coat(m,f(40,12),f(24,8),[&](double u, double v) { const double a=2*kPi*u, b=kPi*(v-.5), c=std::cos(b), y=std::sin(b); return V{1.45*c*std::cos(a),3.4*y,(std::sin(a)>0 ? .95 : .42)*c*std::sin(a)*(1+.10*std::cos(18*y))}; },[&](double u, double v, V p) { return Dab{p.z>0 ? t.hull : h.second,kGlaze,u*8,v*10}; }); for (int i=0;i<3;++i) { ball(m,{0,-1.7+1.7*i,-.75},{.82,.72,.62},f(18,7),h.wall*(.8+.2*i),kBaked); } for (int g:{-1,1}) { pore(m,{g*.55,2.95,.36},{g*.5,1,.35},.20,h,f(12)); } m.lit(1,1,.2,.2); ball(m,{0,3.42,.05},{.24,.12,.12},f(10,5),h.light,kLamp,1); m.lit(1,0,.3,.3); return m; }
 /// A limb a metre long along z, thick at its root.
 inline Mesh limb(Colour c, Stuff s, double r0, double r1, Fine f) { Mesh m; m.lit(1,0,.3,.3); tube(m,[](double t) { return V{0,0,t}; },[=](double t) { return (r0+(r1-r0)*t)*(1+.25*std::sin(kPi*std::min(t*1.6,1.))); },f(10,5),f(10,3),c,s,8,.10); ball(m,{0,0,0},{r0*1.12,r0*1.12,r0*1.12},f(10,5),c,s); ball(m,{0,0,1},{r1*1.05,r1*1.05,.05},f(10,5),c,s); return m; }
-/// Somebody in the shell worn outside, hips at 0, a metre and a hand from hip to crown: rings one over another, a long head with a slit of light round it, no face to be seen. What each people wears on it
-/// is what it builds: ears that gather light, a cap that throws shade, a ruff of feathers that sheds heat.
-inline Mesh torso(Manner k, const Hue& h, const rocket::Taste& t, unsigned seed, Fine f) {
-    Mesh m; m.lit(1,0,.3,.3); const Colour c=seed%3==0 ? t.hull*.85 : seed%3==1 ? h.wall*1.15 : t.second*1.4; coat(m,f(28,9),f(42,8),[&](double u, double v) { const double a=2*kPi*u, w=(.105+.125*std::sin(kPi*std::pow(v,1.5)*.90))*(1+.09*std::pow(std::fabs(std::sin(kPi*v*7)),.6)); return V{w*std::cos(a)*1.10,w*std::sin(a)*.90-.05*v*v,-.08+.66*v}; },[&](double u, double v, V) { return Dab{c,kSuit,u*1.2,v*.7}; });
-    const V tip=unit({0,-.62,.78}), front=unit({0,.78,.62}); const V o{0,.05,.74}; const auto skull=[&](double u, double v, double out) { const double a=2*kPi*u, q=v, w=(.128*std::sin(kPi*std::pow(q,.62)))*(1-.22*q)+out; return o+tip*(.52*q-.12)+V{1,0,0}*(w*std::cos(a))+front*(w*1.05*std::sin(a)); };
-    coat(m,f(28,9),f(26,8),[&](double u, double v) { return skull(u,v,0); },[&](double u, double v, V) { return Dab{c*1.1,kGlaze,u,v}; }); m.lit(1,.9,.2,.2); coat(m,f(20,6),2,[&](double u, double v) { return skull(.04+.42*u,.235+.05*v,.004); },[&](double, double, V) { return Dab{h.light,kLamp,0,0,1,.9}; }); m.lit(1,0,.3,.3);
-    ball(m,{0,-.20,.34},{.15,.12,.22},f(16,6),h.second,kGlaze); if (k==Manner::Cast || k==Manner::Blown) for (int g:{-1,1}) ear(m,{g*.10,-.25,.34},kPi/2+g*.5,.86,.13,h,f); else if (k==Manner::Grown) { cap(m,{0,-.10,1.13},.46,.16,11,h,f,.35); m.pipe({0,-.22,.45},{0,-.10,1.2},.022,h.wall,as(kSkin),6); }
-    else for (int i=0;i<f(15,7);++i) { const double a=kPi*(1.0+(i+.5)/f(15,7)); const V n{std::cos(a),std::sin(a),0}, y{-n.y,n.x,0}; const double l=.34+.22*dice(seed,unsigned(i)); coat(m,2,f(7,3),[&](double u, double v) { return V{0,-.04,.52}+n*(.13+l*(.75*v))+y*((u-.5)*.085*std::sin(kPi*std::min(v*.9+.08,1.)))+V{0,0,l*(.95*v-.8*v*v)}; },[&](double u, double v, V) { return Dab{v>.7 ? h.second : h.wall,kWoven,u*.1,v*l}; }); }
-    return m; }
-
 /// What was built takes root in the ground (Footing.h): a bank of soil, lumps and shards of the wall, stones; the wall learns where the soil on it ends (the third light).
-inline void rooted(Mesh& m, footing::Ask ask, const Hue& h, Stuff wall) {
-    m.settle(); if (ask.feet.empty()) ask.feet=footing::contours(m.index,[&](std::uint32_t i) { const auto& p=m.points[i]; return footing::P{p.x,p.y,p.z}; },.12,.25); if (ask.feet.empty()) return;
+/// Gives back how many of the last indices throw no shadow.
+inline std::size_t rooted(Mesh& m, footing::Ask ask, const Hue& h, Stuff wall) {
+    m.settle(); if (ask.feet.empty()) ask.feet=footing::contours(m.index,[&](std::uint32_t i) { const auto& p=m.points[i]; return footing::P{p.x,p.y,p.z}; },.12,.25); if (ask.feet.empty()) return 0;
     for (std::size_t i=0;i<m.points.size();++i) { const auto& p=m.points[i]; m.light[i][2]=std::uint8_t(std::lround(255*footing::near(ask,p.x,p.y,p.z))); }
-    const auto s=footing::skirt(ask); const auto base=std::uint32_t(m.points.size()); for (const auto& g:s.points) { m.lit(g.open,0,1,g.trod); m.point({g.at.x,g.at.y,g.at.z},{g.n.x,g.n.y,g.n.z},g.what==footing::kWall ? h.wall : Colour{.12f,.11f,.10f,.1f},camp::Stuff(g.what==footing::kSoil ? kEarth : g.what==footing::kStone ? kStone : wall),g.u,g.v); m.settle(); } for (auto i:s.index) m.index.push_back(base+i); m.lit(1,0,.3,.3);
+    const auto s=footing::skirt(ask); const auto base=std::uint32_t(m.points.size()); for (const auto& g:s.points) { m.lit(g.open,0,1,g.trod); m.point({g.at.x,g.at.y,g.at.z},{g.n.x,g.n.y,g.n.z},g.what==footing::kWall ? h.wall : Colour{.12f,.11f,.10f,.1f},camp::Stuff(g.what==footing::kSoil ? kEarth : g.what==footing::kStone ? kStone : wall),g.u,g.v); m.settle(); } for (auto i:s.index) m.index.push_back(base+i); m.lit(1,0,.3,.3); return s.quiet;
 }
 
 } // namespace genesis::world::lunar
