@@ -42,3 +42,5 @@
 .forge-sheet .card>button small{display:block;line-height:1.35;margin-top:3px}.forge-sheet .card>button em{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:5px;padding:3px 10px 3px 7px;border-radius:99px;background:#0c1224d9;color:#8fe6b8;font-style:normal;font-size:13px}.forge-sheet .card>button em svg{width:15px;height:15px}.forge-sheet .card:has(>button:only-child) b{padding-right:0;white-space:normal}
 @media(max-width:820px){.forge-task{max-height:none}}
 @media(prefers-reduced-motion:reduce){.forge-task-now .run{animation:none}}
+/* The plus in the list of systems */
+.forge-sheet .fresh i{display:grid;place-items:center;aspect-ratio:2.2;border-radius:16px;border:1.5px dashed #ffffff60;background:#ffffff0f;color:#fff;transition:background .2s}.forge-sheet .fresh i svg{width:44px;height:44px}.forge-sheet .fresh>button:hover i{background:#ffffff2e}

@@ -5842,7 +5842,7 @@ GENESIS_LANG({
 "Следующая задача":"Défi suivant",
 "Все задачи":"Tous les défis",
 "Решена":"Résolu",
-"Цель проверяет тот же расчёт, что и ползунки, поэтому подходит любое решение. Если вы уже что-то собрали, это сохранится в «Моих системах».":"Le but est vérifié par le même calcul que les curseurs, donc toute solution compte. Si vous avez déjà construit quelque chose, cela reste dans « Mes systèmes ».",
+"Цель проверяет тот же расчёт, что и ползунки, поэтому подходит любое решение. Если вы уже что-то собрали, это останется среди сохранённых систем.":"Le but est vérifié par le même calcul que les curseurs, donc toute solution compte. Si vous avez déjà construit quelque chose, cela reste parmi les systèmes enregistrés.",
 "Растопить ледяной мир":"Faire fondre un monde glacé",
 "Сделайте так, чтобы на планете Норис появилось открытое море.":"Faites apparaître une mer libre sur la planète Noris.",
 "Кольца и две луны":"Des anneaux et deux lunes",
@@ -5899,4 +5899,8 @@ GENESIS_LANG({
 "Спутник получает от звезды столько же света, сколько его планета, поэтому тёплый пояс у них общий.":"Une lune reçoit de l’étoile autant de lumière que sa planète, elles partagent donc la même zone tempérée.",
 "Удержать атмосферу и море может только достаточно тяжёлое тело: отсюда улетает лишь то, что быстрее {n} км/с.":"Seul un corps assez lourd garde une atmosphère et une mer : d’ici ne s’échappe que ce qui dépasse {n} km/s.",
 "Приливный нагрев: {x} от прежнего.":"Chaleur des marées : {x} de la valeur de départ.",
+"Сохранённые":"Enregistrés",
+"Сохранённые системы":"Systèmes enregistrés",
+"Пустая, со звездой как Солнце":"Vide, avec une étoile comme le Soleil",
+"Создать систему":"Créer un système",
 });
