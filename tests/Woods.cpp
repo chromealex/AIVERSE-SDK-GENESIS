@@ -1,0 +1,16 @@
+// Wood round a settlement (src/Woods.h): that it grows as on the Earth, thins where it is cut, comes back, and that who has none pays for it.
+#include "Woods.h"
+#include <cstdio>
+using namespace aiverse::genesis;
+namespace { int bad=0; void check(bool ok, const char* what, double a=0, double b=0) { if (!ok) { ++bad; std::printf("FAIL %s: %g, %g\n",what,a,b); } }
+shelter::Place place(double warm, double rain, double trees, double grow) { shelter::Place p; p.warmC=warm; p.rainMm=rain; p.trees=trees; p.grow=grow; return p; } }
+int main() {
+    const auto oak=woods::growth(place(10,700,1,1)), wet=woods::growth(place(27,2300,1,1)), dry=woods::growth(place(24,20,0,.01)), none=woods::growth(place(10,700,0,0));
+    check(oak.old>8 && oak.old<30,"an old wood holds some twenty kilograms on a square metre",oak.old); check(wet.wood>oak.wood && oak.wood>50*dry.wood,"rain and warmth",wet.wood,dry.wood); check(none.wood==0 && none.stalks==0,"something grows where nothing does",none.wood);
+    const auto sahel=woods::growth(place(28,400,.15,.4)); woods::Take t; t.people=200; t.years=100; t.build=25; const auto few=woods::round(sahel,t); check(few.woodKm>.4 && few.woodKm<3,"a village on dry land walks a kilometre or two",few.woodKm);
+    { auto camp=t; camp.years=.2; const auto c=woods::round(sahel,camp); check(c.woodKm<few.woodKm*.6 && c.left>few.left,"a camp has it at the door",c.woodKm,few.woodKm); auto town=t; town.people=20000; const auto o=woods::round(sahel,town); check(o.woodKm>3*few.woodKm && o.left<.5*few.left,"a town cuts no farther",o.woodKm,few.woodKm); town.roomKm2=60; check(woods::round(sahel,town).lacks>.3,"neighbours leave them enough",woods::round(sahel,town).lacks); auto coal=town; coal.dug=1; check(woods::round(sahel,coal).lacks<woods::round(sahel,town).lacks,"what is dug spares no wood"); auto bare=t; bare.stand=.2; check(woods::round(sahel,bare).woodKm>few.woodKm,"a land cut bare is as good as a wood",woods::round(sahel,bare).woodKm); }
+    { auto cleared=t; cleared.years=1; const double before=woods::round(sahel,cleared).woodKm; cleared.given=2*t.people*(t.fire+t.build); check(woods::round(sahel,cleared).woodKm==0,"wood that lies there is fetched from afar",before); auto perch=t; perch.keepsKm2=2; check(woods::round(sahel,perch).woodKm>few.woodKm,"they fell the trees they live on",woods::round(sahel,perch).woodKm); check(few.kgM2>0 && few.kgM2<=sahel.old,"more stands than can",few.kgM2,sahel.old); }
+    // What a century has cut stands again when nobody takes more: the walk grows more slowly than the years.
+    { auto longer=t; longer.years=400; check(woods::round(sahel,longer).woodKm<2*few.woodKm,"it never comes back",woods::round(sahel,longer).woodKm,few.woodKm); }
+    { shelter::Time a, b; a.fuelHours=b.fuelHours=.05; const shelter::Body body; auto town=t; town.people=20000; woods::settle(a,place(10,700,1,1),body,t); woods::settle(b,place(24,20,0,.01),body,town); check(a.fuelHours<.06 && b.fuelHours>3*a.fuelHours,"fire costs the same in a wood and in a desert",a.fuelHours,b.fuelHours); shelter::Time c; c.fuelHours=.05; woods::settle(c,place(10,700,0,0),body,t); check(c.woodKm<0 && c.fuelHours==.05,"no plants, and still a walk for them",c.woodKm); }
+    std::puts(bad ? "FAILED" : "ok"); return bad!=0; }
