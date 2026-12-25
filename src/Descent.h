@@ -4,12 +4,12 @@
 //
 //   const auto world=descent::world(environment);          // bodyplan::Environment, the planet as the rest of the model knows it
 //   auto d=descent::Descent(world,seed); d.run(30000);      // tries that many children; a second or so
-//   const auto tree=d.tree(); const auto body=descent::body(d,number);
+//   const auto tree=descent::tree(d); const auto body=descent::body(d,number);      // Flesh.h
 //
 // What a body can do is reckoned from its rods and never from a name:
 //   stands   the feet are the ends of whatever reaches lower than the trunk; the middle of the mass must lie over them; the moments at every joint against the
 //            muscle beside it, the stress in the hard parts against their strength
-//   walks    the harder the muscles can push, the shorter a foot may stay down (Weyand et al. 2000); the cost is the force over the time it is needed (Kram & Taylor 1990)
+//   walks    the harder the muscles can push, the shorter a foot may stay down (Weyand et al. 2000), but no shorter than a muscle needs to pull and let go, 12 ms when warm; the cost is the force over the time it is needed (Kram & Taylor 1990)
 //   swims    drag of the skin and of the form against what pushes water, body or sheets of skin
 //   flies    induced, parasite and profile power (Pennycuick 2008) against the muscle at the roots of the sheets
 //   eats     what it reaches and finds, no more than its gut works through (Demment & Van Soest 1985)
@@ -69,14 +69,25 @@ inline double stiff(double mineral, bool chitin) { return chitin ? 9e9*(.6+.8*mi
 
 struct Trait {
     double kg=0, C=15, pace=1, restW=0, needW=0, oxygenW=0, area=0, gutKg=0, brainKg=0;
-    double height=0, walk=0, run=0, swim=0, fly=0, go=0, best=0, cost=0, load=1, stress=0, break_=0; int feet=0; bool stands=false;      // height: from the ground to the roots of its legs; go: speed of its days; best: its fastest; cost: J/kg/m; load: share of the muscle that standing takes; stress: standing, share of the strength
-    double sight=0, near=0, bite=0, tough=0, mouth=0, hardMouth=0, reach=0, filter=0, length=0, climbs=0, turn=1;       // sight: radius of the pupil, m; near: m it notices without eyes; bite: N; tough: N to get through; filter: m2 that catches motes
+    double height=0, walk=0, run=0, swim=0, fly=0, go=0, best=0, cost=0, load=1, stress=0, break_=0; int feet=0; bool stands=false; std::uint64_t steps=0;      // height: from the ground to the roots of its legs; go: speed of its days; best: its fastest; cost: J/kg/m; load: share of the muscle that standing takes; stress: standing, share of the strength; steps: a bit for every limb of Small that reaches the ground
+    double sight=0, near=0, bite=0, tough=0, mouth=0, hardMouth=0, reach=0, filter=0, length=0, climbs=0, turn=1, lifts=0;       // sight: radius of the pupil, m; near: m it notices without eyes; bite: N; tough: N to get through; filter: m2 that catches motes; lifts: power of its wings over what level flight takes
     double deaths=0, young=0, youngLeast=0, tissue=7e6, roam=0; std::array<double,foods> finds{}, gut{}, keeps{};       // deaths: a year, without hunters; finds: W it comes upon at full stock; gut: W its gut takes; keeps: share kept
 };
 
 namespace detail {
 struct Foot { V at; int limb=0; double clear=0; };
 inline double radius(const Bit& b) { return std::sqrt(b.w*b.h); }
+/// Of the muscle at a joint two thirds hold the body up, a third brings the limb back.
+inline constexpr double kBearing=.65;
+/// Muscle a limb finds in the trunk at its root, m2 across.
+// GIVEN(roots): a leg finds room for muscle three times its own section, a limb with a sheet twelve times, as a breast does under a wing; by where on the trunk muscles take hold.
+inline double rootArea(const Bit& b, const Bit& seat) { return std::min((b.sheet>0 ? 12 : 3)*kPi*b.w*b.h,(b.sheet>0 ? .7 : .35)*power(seat.muscleKg*3/1060,2./3)); }
+/// How many segments of the trunk give their muscle to one limb: a wing takes from its neighbours too.
+inline int seats(const Bit& b, int trunk) { return b.sheet>0 ? std::min(3,trunk) : 1; }
+/// And its weight, when `mates` limbs share one segment.
+inline double rootKg(const Bit& b, const Bit& seat, int mates, int trunk) { return std::min(rootArea(b,seat)*1.2*radius(seat)*embryo::kMuscleKg,.6*seats(b,trunk)*seat.muscleKg/mates); }
+/// How far from the joint the muscle pulls: under a shell it has less room, without anything hard still less.
+inline double lever(const Bit& b) { return radius(b)*(b.q>.01 ? .8*(b.shell>.5 ? .8 : 1) : .4); }
 /// Section modulus of the hard tube, m3.
 inline double bends(const Bit& b) { const double r=radius(b), a=b.ro*r, i=b.ri*r; return a>0 ? kPi*(a*a*a*a-i*i*i*i)/(4*a) : 0; }
 }
@@ -100,17 +111,17 @@ inline Trait judge(const World& w, const Place& p, const Small& o, const Whole& 
    
     for (int i=0;i<o.limbCount;++i) { const auto& l=o.limbs[std::size_t(i)]; const auto& e=o.bits[std::size_t(l.first+l.links-1)]; const double c=floor-(e.b.y-radius(e)*.5); if (c>0) { feet[n++]={e.b,i,c}; most=std::max(most,c); } if (e.b.y<o.centre.y) { const auto& b=o.bits[std::size_t(l.first)]; oars+=kPull*b.muscle*kPi*b.w*b.h*radius(b)*.6/l.length/(.35*M*g); }
         const auto& b=o.bits[std::size_t(l.first)]; double own=0; for (int j=0;j<l.links+l.ends;++j) own+=o.bits[std::size_t(l.first+j)].kg; const double bent=own*(under ? .1*w.g+2 : w.g*3)*l.length*.5, holds=b.q>.01 ? bends(b)*strong(b.mineral,G.chitin) : .2*kPull*radius(b)*b.w*b.h; const double slack=bent/std::max(holds,1e-30); t.break_+=std::min(5.,slack*slack); }      // each carries itself, and three times that when it moves
-    int m=0; for (int i=0;i<n;++i) if (feet[i].clear>.6*most) feet[m++]=feet[i]; n=m; 
+    int m=0; for (int i=0;i<n;++i) if (feet[i].clear>.6*most) feet[m++]=feet[i]; n=m; for (int i=0;i<n;++i) t.steps|=std::uint64_t(1)<<feet[i].limb;
     if (n>0) {
         double height=1e18, root=0, z0=1e18, z1=-1e18, x0=1e18, x1=-1e18, sole=0; for (int i=0;i<n;++i) { const auto& l=o.limbs[std::size_t(feet[i].limb)]; const auto& e=o.bits[std::size_t(l.first+l.links-1)]; height=std::min(height,feet[i].clear); root+=(o.bits[std::size_t(l.first)].a.y-feet[i].at.y)/n; z0=std::min(z0,feet[i].at.z); z1=std::max(z1,feet[i].at.z); x0=std::min(x0,feet[i].at.x); x1=std::max(x1,feet[i].at.x); sole=std::max(sole,radius(e)+(l.ends ? .45*e.L : 0)+std::fabs(e.way.z)*e.L*.5); }
         const bool over=o.centre.z>z0-sole && o.centre.z<z1+sole && o.centre.x>x0-sole && o.centre.x<x1+sole; const double each=M*g/n; double load=0, stress=0, longest=0;
         for (int i=0;i<n;++i) { const auto& l=o.limbs[std::size_t(feet[i].limb)]; longest+=l.length/n; const auto& seat=o.bits[std::size_t(l.row)];
             for (int j=0;j<l.links;++j) { const auto& b=o.bits[std::size_t(l.first+j)]; const auto& up=j ? o.bits[std::size_t(l.first+j-1)] : seat; const double dx=feet[i].at.x-b.a.x, dz=feet[i].at.z-b.a.z, arm=std::max(std::sqrt(dx*dx+dz*dz),.12*root);
-                const double room=j ? up.muscle*kPi*up.w*up.h : std::min(3*kPi*b.w*b.h,.35*power(seat.muscleKg*3/1060,2./3)); const double lever=radius(b)*(b.q>.01 ? .8*(b.shell>.5 ? .8 : 1) : .4), has=kPull*room*lever; load=std::max(load,each*arm/std::max(has,1e-30));
+                const double room=kBearing*(j ? up.muscle*kPi*up.w*up.h : rootArea(b,seat)); const double has=kPull*room*lever(b); load=std::max(load,each*arm/std::max(has,1e-30));
                 const double r=radius(b), across=std::sqrt(b.way.x*b.way.x+b.way.z*b.way.z), pull=each*arm/std::max(r,1e-9); if (b.q>.01) stress=std::max(stress,((each+pull)/(b.q*kPi*b.w*b.h)+each*across*b.L*.5/std::max(bends(b),1e-30))/strong(b.mineral,G.chitin)); else stress=std::max(stress,(each/(kPi*b.w*b.h)+each*across*b.L*.5/(kPi*r*r*r*.25))/(.5*kPull*b.muscle)); } }
         t.load=load; t.stress=stress; t.feet=n; t.stands=n>1 && over && load<.45 && stress<.3; bears=t.stands ? 0 : std::min({1.,.45/std::max(load,1e-9),.3/std::max(stress,1e-9)})*(over ? .9 : .5); rootAt=root; farAt=longest;
         if (t.stands) { t.height=std::max(height,1e-6); const double swing=.3*std::sqrt(root)*std::sqrt(std::clamp(9.81/w.g,.5,2.)), quick=std::sqrt(std::min(1.,.35+.65*std::min(t.pace/4.1,1.))); const double duty=std::clamp(std::max(kPi/2*load/quick,kPi/2*stress*2),.18,.95);
-            const double by=root*(1-duty)/(duty*swing), snap=6*quick*1.5*.4*longest/o.limbs[std::size_t(feet[0].limb)].links/std::max(radius(o.bits[std::size_t(o.limbs[std::size_t(feet[0].limb)].first)])*.8,1e-9)*root; t.run=std::min(by,snap*4); t.walk=std::min(.5*std::sqrt(w.g*root),.5*t.run); t.cost=.183*g/(.5*(root+longest))*(.6+1.5*load); for (int i=0;i<n;++i) steps[feet[i].limb]=true; const double lean=std::min(std::min(o.centre.x-x0,x1-o.centre.x)+sole*.5,std::min(o.centre.z-z0,z1-o.centre.z)+sole)/std::max(o.centre.y-(floor-t.height),1e-9); if (!under && lean<.18) t.break_+=(1-std::max(0.,lean)/.18)*(1-.8*std::min(1.,G.brain*3))*.8; } }       // a narrow stance falls unless nerves hold it
+            const double down=std::max(duty*swing/(1-duty),.012/quick), by=root/down, snap=6*quick*1.5*.4*longest/o.limbs[std::size_t(feet[0].limb)].links/std::max(radius(o.bits[std::size_t(o.limbs[std::size_t(feet[0].limb)].first)])*.8,1e-9)*root; t.run=std::min(by,snap*4); t.walk=std::min(.5*std::sqrt(w.g*root),.5*t.run); t.cost=.183*g/(.5*(root+longest))*(.6+1.5*load); for (int i=0;i<n;++i) steps[feet[i].limb]=true; const double lean=std::min(std::min(o.centre.x-x0,x1-o.centre.x)+sole*.5,std::min(o.centre.z-z0,z1-o.centre.z)+sole)/std::max(o.centre.y-(floor-t.height),1e-9); if (!under && lean<.18) t.break_+=(1-std::max(0.,lean)/.18)*(1-.8*std::min(1.,G.brain*3))*.8; } }       // a narrow stance falls unless nerves hold it
     double girth=0; for (int i=0;i<o.trunk;++i) girth+=o.bits[std::size_t(i)].w/o.trunk;
     double flex=0; for (int i=0;i<o.trunk;++i) { const auto& b=o.bits[std::size_t(i)]; flex+=(1.25-1./o.trunk)*(1-std::min(1.,b.q*5)*b.shell)/o.trunk; } const double trunkMuscle=[&] { double k=0; for (int i=0;i<o.trunk;++i) k+=o.bits[std::size_t(i)].muscleKg; return k; }(), quick=t.pace/4.1;
     if (!t.stands && p.realm!=Realm::open) { // on its belly
@@ -126,12 +137,15 @@ inline Trait judge(const World& w, const Place& p, const Small& o, const Whole& 
         if (p.realm==Realm::open || t.swim*.5>t.walk) { if (p.realm==Realm::open || cruise/c>t.walk/std::max(t.cost,1e-9)) { t.go=cruise; t.cost=c; } } if (under) { const double grip=std::sqrt(.8*g*M/(.5*rho*cda(.5*v))); t.run=std::min(t.run,grip); t.walk=std::min(t.walk,.5*grip); if (t.walk>0) t.cost+=.5*rho*cda(t.walk)*t.walk*t.walk/(.8*kWork*M); } t.best=std::max(t.swim,t.run); if (p.realm==Realm::open) { t.run=0; t.walk=0; t.best=t.swim; } }
     if (t.go==0) t.go=t.walk; t.best=std::max(t.best,t.run);
     // ---- flight: sheets on both sides
-    if (!under) { double S=0, span=0, z=0, power_=0, root=1e30; int pairs=0; for (int i=0;i<o.limbCount;++i) { const auto& l=o.limbs[std::size_t(i)]; if (l.twin<0) continue; double s=0, out=0; for (int j=0;j<l.links;++j) { const auto& b=o.bits[std::size_t(l.first+j)]; s+=b.sheet*b.L*std::fabs(b.way.x); out=std::max(out,std::fabs(b.b.x)); power_+=b.muscleKg*(b.sheet>0); } if (s<=0) continue; const auto& b=o.bits[std::size_t(l.first)]; S+=s; span=std::max(span,2*out); z+=b.a.z*s; power_+=.3*o.bits[std::size_t(l.row)].muscleKg; root=std::min(root,bends(b)*strong(b.mineral,G.chitin)); ++pairs; }
-        if (S>0) { z/=S; const double W=M*w.g, rho=w.air; double front=0; for (int i=0;i<o.trunk;++i) front=std::max(front,kPi*o.bits[std::size_t(i)].w*o.bits[std::size_t(i)].h); front+=.1*S*0; const double A=1.1*W*W/(2*rho*kPi*span*span/4), B=.5*rho*front*.15, vmp=power(A/(3*B),.25), stall=std::sqrt(2*W/(rho*S*(M<.001 ? 3 : 1.8))), v=std::max(vmp,stall); const auto ideal=[&](double s) { return A/s+B*s*s*s; }; const double P=ideal(v)+8.4/(span*span/S)*ideal(vmp), beat=power(M,3./8)*std::sqrt(w.g)*power(span,-23./24)*power(S,-1./3)*power(rho,-3./8), gives=power_*quick*std::min(200.,57*beat);
-            if (gives>P*1.15 && std::fabs(z-o.centre.z)<.25*o.L+.3*S/std::max(span,1e-9) && W*.5*span*.25*2<root) { t.fly=v*std::min(2.,power(gives/P,1./3)); const double c=P/(kWork*M*v); t.go=.5*v; t.cost=c*1.3; t.best=std::max(t.best,t.fly); } } }
+    if (!under) { double S=0, span=0, z=0, power_=0, root=1e30; int pairs=0; for (int i=0;i<o.limbCount;++i) { const auto& l=o.limbs[std::size_t(i)]; if (l.twin<0) continue; double s=0, out=0; for (int j=0;j<l.links;++j) { const auto& b=o.bits[std::size_t(l.first+j)]; s+=b.sheet*b.L*std::fabs(b.way.x); out=std::max(out,std::fabs(b.b.x)); } if (s<=0) continue; const auto& b=o.bits[std::size_t(l.first)]; S+=s; span=std::max(span,2*out); z+=b.a.z*s; int mates=0; for (int q=0;q<o.limbCount;++q) mates+=o.limbs[std::size_t(q)].row==l.row; power_+=rootKg(b,o.bits[std::size_t(l.row)],mates,o.trunk); root=std::min(root,bends(b)*strong(b.mineral,G.chitin)); ++pairs; }
+        if (S>0) { z/=S; const double W=M*w.g, rho=w.air; double front=0; for (int i=0;i<o.trunk;++i) front=std::max(front,kPi*o.bits[std::size_t(i)].w*o.bits[std::size_t(i)].h); front+=.1*S*0; const double A=1.1*W*W/(2*rho*kPi*span*span/4), B=.5*rho*front*.15, vmp=power(A/(3*B),.25), stall=std::sqrt(2*W/(rho*S*(M<.001 ? 3 : 1.8))), v=std::max(vmp,stall); const auto ideal=[&](double s) { return A/s+B*s*s*s; }; const double cd=.014+2.6/std::sqrt(std::max(1.,rho*v*S/span/w.airMu)), P=1.2*ideal(v)+.5*rho*S*cd*3*v*v*v, beat=power(M,3./8)*std::sqrt(w.g)*power(span,-23./24)*power(S,-1./3)*power(rho,-3./8), gives=power_*std::sqrt(std::min(1.,quick))*std::min(200.,57*beat);      // four fifths of what flight muscle burns is heat and warms it
+           
+            const double lifts=gives/P; t.lifts=lifts; const bool holds=std::fabs(z-o.centre.z)<.25*o.L+.3*S/std::max(span,1e-9) && W*.5*span*.25*2*std::min(1.,lifts)<root;
+            if (holds && lifts>.05 && lifts<=1.15) { t.best*=1+.5*lifts; t.climbs=std::max(t.climbs,.5*lifts); }       // too weak to fly, wings still lengthen a leap and help up a slope (Dial 2003)
+            if (holds && lifts>1.15) { t.fly=v*std::min(2.,power(gives/P,1./3)); const double c=P/(kWork*M*v); t.go=.5*v; t.cost=c*1.3; t.best=std::max(t.best,t.fly); } } }
     // ---- its day
     const double tissueW=t.restW+t.brainKg*11*std::min(1.,t.pace/4.1)+eyes*5+outside*2e7*1.5/3.156e7; double spare=std::max(0.,t.oxygenW-tissueW); const double wants=t.cost*M*t.go; if (wants>.7*spare) t.go*=.7*spare/std::max(wants,1e-30); if (wants>9*t.restW) t.go=std::min(t.go,9*t.restW/(t.cost*M)); const double moves=t.cost*M*t.go*G.roam*.5; t.needW=std::max(tissueW+moves,lost)+1e-30; if (t.oxygenW<tissueW) t.break_+=20*(tissueW/std::max(t.oxygenW,1e-30)-1);
-    if (t.stress>0) { const double k=t.stress*3; t.break_+=2*k*k*k*k; } if (!under && !shore) { t.break_+=(.02+p.dry)*(1-.95*G.seal)*2*o.area/std::max(M,1e-30); const double storm=.5*w.air*400*o.sheets*.15/(M*w.g); t.break_+=.5*storm*storm; }       // a tenth of its water a day through a bare square metre a kilogram; sheets catch the wind even when folded
+    if (t.stress>0) { const double k=t.stress*3; t.break_+=2*k*k*k*k; } if (!under && !shore) { t.break_+=(.02+p.dry)*(1-.95*G.seal)*2*o.area/std::max(M,1e-30); const double storm=.5*w.air*400*o.sheets*.02/(M*w.g); t.break_+=.5*storm*storm; }       // a tenth of its water a day through a bare square metre a kilogram; a fiftieth of a folded sheet still catches the wind
     if (!under && !shore && t.C>p.C+1) { const double sheds=o.area*(40+10*(t.C-p.C)/std::max(shut,.05)*.1); if (t.needW>sheds) t.break_+=2*(t.needW/sheds-1); }
     t.deaths=.04+.30*power(M,-.25)*std::min(t.pace/2,2.)+t.break_;        // droughts, storms and floods ask nobody for its size
     // ---- its food
