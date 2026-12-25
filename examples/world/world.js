@@ -1682,12 +1682,13 @@ async function mount(canvas, o) {
         return text ? JSON.parse(text) : null;
       })().catch(e => { told_.delete(id); throw e; })); return told_.get(id);
     },
-    /// The ground of a planet that came with its numbers alone, as the files of a globe: {info, files: {'height.bin', 'ground.jpg'}}, addresses good until free(). Made here if nobody
-    /// has been there, a second or two; null: it has none, or its files lie on the server.
+    /// The ground of a planet that came with its numbers alone, as the files of a globe: {info, files: {'height.bin', 'ground.jpg'}, maps: {life, ground, clouds}, each {w, h, data: RGBA}}, addresses
+    /// good until free(). Made here if nobody has been there, a second or two; null: it has none, or its files lie on the server.
     async ground(id) {
-      await seed(id); const g = made[id]; if (!g) return null; const { relief, pictures } = g.files.ready, { width: w, height: h, blob } = pictures[1], rgb = new Uint8Array(await blob.arrayBuffer()), o = new ImageData(w, h); for (let i = 0; i < w * h; i++) { o.data.set(rgb.subarray(i * 3, i * 3 + 3), i * 4); o.data[i * 4 + 3] = 255; }
-      const c = new OffscreenCanvas(w, h); c.getContext('2d').putImageData(o, 0, 0); const files = { 'height.bin': URL.createObjectURL(await new Response(relief.stream().pipeThrough(new CompressionStream('deflate'))).blob()), 'ground.jpg': URL.createObjectURL(await c.convertToBlob()) };
-      return { info: g.info, files, free: () => Object.values(files).forEach(u => URL.revokeObjectURL(u)) };
+      await seed(id); const g = made[id]; if (!g) return null; const { relief, pictures, clouds } = g.files.ready, wide = (rgb, w, h) => { const data = new Uint8ClampedArray(w * h * 4).fill(255); for (let i = 0, n = rgb ? w * h : 0; i < n; i++) { data[i * 4] = rgb[i * 3]; data[i * 4 + 1] = rgb[i * 3 + 1]; data[i * 4 + 2] = rgb[i * 3 + 2]; } return { w, h, data }; };
+      const [life, ground] = await Promise.all(pictures.slice(0, 2).map(async p => wide(new Uint8Array(await p.blob.arrayBuffer()), p.width, p.height))), sky = clouds ? wide(clouds.data, clouds.width, clouds.height) : { w: 2, h: 1, data: new Uint8ClampedArray(8) };
+      const c = new OffscreenCanvas(ground.w, ground.h); c.getContext('2d').putImageData(new ImageData(ground.data, ground.w, ground.h), 0, 0); const files = { 'height.bin': URL.createObjectURL(await new Response(relief.stream().pipeThrough(new CompressionStream('deflate'))).blob()), 'ground.jpg': URL.createObjectURL(await c.convertToBlob()) };
+      return { info: g.info, files, maps: { life, ground, clouds: sky }, free: () => Object.values(files).forEach(u => URL.revokeObjectURL(u)) };
     },
     /// Is the body there at the age shown?
     there(id) { const q = this.past && this.past.bodies && this.past.bodies[id]; return !q || q[0] > 0; },

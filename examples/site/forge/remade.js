@@ -14,8 +14,9 @@
 const W = 512, H = 256, MOST = 8, NOW = 1, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, sig = x => +x.toPrecision(4), round = (x, n) => +x.toFixed(n);
 
 /// Patches over a map of world/age.js (cell() of drift.js, no plates: life on the left): green is the share of the ground that has been sown, iced the share of the sea still under ice; woods: does their home have any. cut: green is what is left of
-/// the plants that were there, taken from the water on.
-function cover(data, w, h, high, { green, iced, seed, woods = true, cut = false }) {
+/// the plants that were there, taken from the water on; ice: what is left of the ice on land, the last of it at the poles.
+/// Cleared ground is bare: it takes the colour of the sand, on a planet of mats too, which life.jpg does not have.
+function cover(data, w, h, high, { green, iced, seed, woods = true, cut = false, ice = 1 }) {
   const cw = w / 2, hash = (x, y, z) => { let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1440662683) ^ Math.imul(seed, 974711); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; }, mix = (a, b, t) => a + (b - a) * t;
   const noise = (x, y, z) => { const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), s = v => v * v * (3 - 2 * v), u = s(x - X), v = s(y - Y), t = s(z - Z), row = (j, k) => mix(hash(X, Y + j, Z + k), hash(X + 1, Y + j, Z + k), u); return mix(mix(row(0, 0), row(1, 0), v), mix(row(0, 1), row(1, 1), v), t); };
   const near = Uint8Array.from({ length: cw * h }), reach = 14; for (let i = 0; i < near.length; i++) near[i] = high[i] <= 0 ? 0 : 255;      // cells to the nearest water, up to `reach`
@@ -24,7 +25,9 @@ function cover(data, w, h, high, { green, iced, seed, woods = true, cut = false 
   const rank = new Float32Array(cw * h), list = []; for (let y = 0, i = 0; y < h; y++) { const la = Math.PI * (.5 - (y + .5) / h), c = Math.cos(la); for (let x = 0; x < cw; x++, i++) { const lo = (x + .5) / cw * 2 * Math.PI, a = c * Math.cos(lo), b = Math.sin(la), d = c * Math.sin(lo), n = .6 * noise(a * 5 + 9, b * 5 + 9, d * 5 + 9) + .4 * noise(a * 17 + 31, b * 17 + 31, d * 17 + 31); rank[i] = n + .45 * Math.min(near[i], reach) / reach; if (high[i] > 0 && data[(y * w + x) * 4] + data[(y * w + x) * 4 + 1] > 8) list.push(rank[i]); } }
   list.sort((p, q) => p - q); const least = cut ? 1 - green : green, edge = list.length ? least <= .01 && cut ? -9 : least >= .98 ? 9 : list[Math.min(list.length - 1, Math.floor(least * list.length))] : 0;
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < cw; x++, i++) { const o = (y * w + x) * 4, in_ = 1 - smooth(edge - .03, edge + .03, rank[i]), k = cut ? 1 - in_ : green <= 0 ? 0 : in_;
-    if (!woods) { data[o + 1] = Math.max(data[o + 1], data[o]); data[o] = 0; } data[o] *= cut ? k : k * smooth(.1, .7, green); data[o + 1] *= k; if (iced > 0 && high[i] <= 0) { const lat = Math.abs(.5 - (y + .5) / h) * 2, floe = 1 - smooth(iced - .08, iced + .08, 1 - (.65 * lat + .35 * noise(x / 9, y / 9, 3))); data[o + 2] = Math.max(data[o + 2], 255 * floe); } }
+    if (!woods) { data[o + 1] = Math.max(data[o + 1], data[o]); data[o] = 0; } if (cut && high[i] > 0) data[o + cw * 4 + 2] = Math.max(data[o + cw * 4 + 2], 200 * in_);
+    data[o] *= cut ? k : k * smooth(.1, .7, green); data[o + 1] *= k; if (cut && ice < 1) { const lat = Math.abs(.5 - (y + .5) / h) * 2; data[o + 2] *= smooth(1 - ice - .05, 1 - ice + .05, .8 * lat + .2 * noise(x / 9, y / 9, 3)); }
+    if (iced > 0 && high[i] <= 0) { const lat = Math.abs(.5 - (y + .5) / h) * 2, floe = 1 - smooth(iced - .08, iced + .08, 1 - (.65 * lat + .35 * noise(x / 9, y / 9, 3))); data[o + 2] = Math.max(data[o + 2], 255 * floe); } }
   return data;
 }
 
@@ -57,7 +60,7 @@ function remade(o) {
   const story = root.GenesisTime.tell(data), listeners = new Set(), queue = [], hands = Math.max(1, o.hands || 1); let busy = 0, over = false;
   const next = () => { while (busy < hands && queue.length && !over) { const j = queue.shift(); busy++; work(j.i).then(j.ok, j.no).finally(() => { busy--; next(); }); } };
   async function work(i) {
-    const s = years[i], q = sea[i], ask = i ? { ...s.request, ...(s.request.oceanPermille !== undefined && { oceanPermille: Math.round(1000 * q.share) }) } : o.request || s.request, { info: g, pixels } = await o.paint({ t: cells[i], level: q.level || 0, request: ask, cover: o.home ? i ? { green: s.green, iced: 0, seed: o.seed | 0, cut: true } : null : i || info.stage === 'none' ? { green: i ? s.green : 0, iced: q.iced, seed: o.seed | 0, woods: !o.leaf || !!o.leaf.canopy } : null });
+    const s = years[i], q = sea[i], ask = i ? { ...s.request, ...(s.request.oceanPermille !== undefined && { oceanPermille: Math.round(1000 * q.share) }) } : o.request || s.request, { info: g, pixels } = await o.paint({ t: cells[i], level: o.home ? 0 : q.level || 0, request: ask, cover: o.home ? { green: s.green, iced: 0, ice: s.ice, seed: o.seed | 0, cut: true } : i || info.stage === 'none' ? { green: i ? s.green : 0, iced: q.iced, seed: o.seed | 0, woods: !o.leaf || !!o.leaf.canopy } : null });
     done.set(i, g); frames.forEach(fill); root.GenesisTime.ready(data); for (const f of listeners) f(); return pixels;
   }
   story.when = when; story.plan = plan; story.made = {

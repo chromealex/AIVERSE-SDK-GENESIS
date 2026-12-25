@@ -55,8 +55,8 @@ function plan(w) {
 }
 /// Their own planet as terra.js tells a neighbour: from the untouched one on, a moment for every step whose mark can be seen.
 function trace(h) {
-  const n = h.nation, r = rows(h), q = request(r), d = r.body.numbers, at = y => { const m = mark(n, y); return { year: y, pressurePa: d.pressurePa + m.co2Pa, o2: d.pressurePa * d.make.env[2] / 1000, co2: d.pressurePa * d.make.env[8] / 1e6 + m.co2Pa, light: 1, water: d.make.oceans, melted: 1, green: m.woods, native: m.kinds, surfaceC: d.surfaceC + m.warmK, climate: d.climate, stage: d.stage, liquid: d.sea === 'water', ocean: 0, flux: 1, seaM: m.seaM,
-    request: { ...q, temperatureC: d.surfaceC + m.warmK, carbonDioxidePpm: q.carbonDioxidePpm + 1e6 * m.co2Pa / d.pressurePa } }; };
+  const n = h.nation, r = rows(h), q = request(r), d = r.body.numbers, at = y => { const m = mark(n, y); return { year: y, pressurePa: d.pressurePa + m.co2Pa, o2: d.pressurePa * d.make.env[2] / 1000, co2: d.pressurePa * d.make.env[8] / 1e6 + m.co2Pa, light: 1, water: d.make.oceans, melted: 1, green: m.woods, native: m.kinds, surfaceC: d.surfaceC + m.warmK, climate: d.climate, stage: d.stage, liquid: d.sea === 'water', ocean: 0, flux: 1, seaM: m.seaM, ice: m.ice,
+    request: q }; };      // one ground for all years: what grows and what is frozen follows the mark, whose ice melts over centuries, and not a climate in balance
   const seen = [...n.steps.map(s => s.year), n.to].filter(marked(n)); if (!seen.length) return null; const from = Math.max(n.from, seen[0] - 200), keys = [from, ...seen].map(at); return { start: from, end: n.to, keys, breath: null, at };
 }
 const marked = n => y => { const m = mark(n, y); return !!m && (m.woods < .97 || Math.abs(m.warmK) > .5 || m.ice < .97); };
@@ -69,7 +69,7 @@ function story(w) {
     const size = b.radiusEarth ? null : { radiusKm: b.radiusKm, gravityG: b.numbers.gravityG };
     // A worker keeps the relief of one body: its maps are painted one after another, and the relief comes again when it has painted another body.
     const paint = m => { const l = crew(), one = l.reduce((a, c) => (c.queued || 0) < (a.queued || 0) ? c : a); one.queued = (one.queued || 0) + 1; const next = (one.last || Promise.resolve()).then(async () => { if (one.of !== w.id) { await one.ask({ height, width: high.w, seed, drift: null }); one.of = w.id; } return one.ask(m); }).finally(() => { one.queued--; }); one.last = next.catch(() => {}); return next; };
-    return it.story = window.GenesisRemade({ home: mine, id: w.id, key: 'works', plan: p, request: it.request, info: g.info, files: g.files, high, seed, radiusKm: b.radiusKm || b.radiusEarth * 6371, gravityG: b.numbers.gravityG, hands: few ? 1 : 2, leaf: { canopy: leaf('canopy'), ground: leaf('ground') }, folk, paint: ({ t, level, request, cover }) => paint({ paint: { t, level, cover }, ground: request, size, seed }) });
+    return it.story = window.GenesisRemade({ home: mine, id: w.id, key: 'works', plan: p, request: it.request, info: g.info, files: g.files, high, seed, radiusKm: b.radiusKm || b.radiusEarth * 6371, gravityG: b.numbers.gravityG, hands: few ? 1 : 2, leaf: { canopy: leaf('canopy'), ground: leaf('ground') }, folk, paint: ({ t, level, request, cover }) => paint({ paint: { t, level, cover }, ground: request, size, seed, ...(mine && { info: g.info, maps: g.maps }) }) });
   })().catch(e => { it.telling = null; console.warn('works: ' + e.message); return null; });
 }
 
@@ -99,7 +99,7 @@ function mark(n, y) { const i = n.steps.reduce((k, s, j) => s.year <= y ? j : k,
 function line(w, y) {
   const h = home(w); if (!h) return null; const n = h.nation;
   if (h === w) { const m = mark(n, y || 0); if (!m) return null; const l = []; if (m.woods < .985) l.push(T('лесов и трав меньше на {n} %', { n: num(100 * (1 - m.woods)) })); if (Math.abs(m.warmK) >= .1) l.push(T('теплее на {n} °C', { n: num(m.warmK, 1) })); if (m.seaM >= .3) l.push(T('море выше на {n} м', { n: num(m.seaM, 1) })); if (m.kinds < .97) l.push(T('диких видов осталось {n} %', { n: num(100 * m.kinds) }));
-    return { title: '', text: l.length ? T('След на планете: {list}.', { list: l.join(', ') }) : T('Планета почти такая, какой была до них.'), more: T('Земля на одного жителя, износ почвы и забота о природе приняты нами, остальное посчитано.') }; }
+    return { title: '', text: l.length ? T('След на планете: {list}.', { list: l.join(', ') }) : T('Планета почти такая, какой была до них.'), more: T('Земля на одного жителя, износ почвы и забота о природе приняты нами, остальное посчитано. Где именно расчищена земля, показано условно, снег по временам года в другие годы не показан.') }; }
   if ((y || 0) < n.remakes) return { title: T('Сюда ещё никто не добрался'), text: T('Народ с планеты «{name}» сможет взяться за этот мир: {when}.', { name: h.title, when: T('Через {n} лет', { n: num(Math.round(n.remakes / 10) * 10) }) }) };
   const it = plan(w), p = it && it.plan; if (!p) return { title: T('Считаю, что здесь можно сделать…'), text: '' };
   if (!p.keys) { const k = p.why.find(q => WHY[q]); return { title: p.verdict === 'alive' ? T('Этот мир им подходит') : T('Переделать этот мир нельзя'), text: k ? WHY[k]() : '' }; }

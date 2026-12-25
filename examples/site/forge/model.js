@@ -2,7 +2,8 @@
 //   {id, ask: request}                      -> {id, reply}           docs/exoplanet.md, 0.1-0.2 s
 //   {id, ground: request, size, globe, seed, width} -> {id, info, files}   the files of examples/Globe.cpp, 2-9 s; size: the true one of a small body; globe: what is posed of the ground (GenesisSystem.posed)
 //   {id, drift: numbers, height}            -> {id, drift: {n, id, ages, turns} or null}   the plates of a planet (drift.js) from its height.bin; kept for `paint`
-//   {id, paint: {t, level, cover}, ground, size, globe, seed} -> {id, info, pixels}        the map of another age (past.js) for world/age.js, packed; about 2 s; cover: of a world being remade (remade.js)
+//   {id, paint: {t, level, cover}, ground, size, globe, seed} -> {id, info, pixels}        the map of another age (past.js) for world/age.js, packed; about 2 s; cover: of a world being remade (remade.js);
+//                                                                                   with info and maps {life, clouds, ground} these are taken in place of the model's
 //   {future: system, orbits}                -> {years, goal, fate, events, done}, several times; the next one stops the last
 'use strict';
 importScripts('orbits.js');
@@ -56,10 +57,13 @@ async function shift(m) {
   plates = m.drift ? D.make({ ...m.drift, z, w, h: w / 2 }) : null; return plates && { n: plates.n, id: plates.id, ages: plates.ages, turns: plates.turns };
 }
 async function paint(m) {
-  const D = GenesisDrift, world = plates ? plates.world(m.paint.t) : { high: still, at: null }, F = await globe(m, D.W, await packed(world.high.map(h => h - m.paint.level), D.W));
-  const open = async n => { const b = await createImageBitmap(new Blob([F.readFile('/globe/' + n)]), { colorSpaceConversion: 'none' }), c = new OffscreenCanvas(b.width, b.height), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); return { w: b.width, h: b.height, data: x.getImageData(0, 0, b.width, b.height).data }; };
-  const info = JSON.parse(F.readFile('/globe/globe.json', { encoding: 'utf8' })), [life, clouds, ground] = await Promise.all(['life.jpg', 'clouds.jpg', 'ground.jpg'].map(open)), { data, w, h } = D.cell(world, { life, clouds, ground });
-  if (m.paint.cover) { if (!self.GenesisRemade) importScripts('remade.js'); GenesisRemade.cover(data, w, h, world.high.map(v => v - m.paint.level), m.paint.cover); }
+  const D = GenesisDrift, world = plates ? plates.world(m.paint.t) : { high: still, at: null }; let { info, maps } = m;      // maps: the ground is there already, only its cover changes
+  if (!maps) {
+    const F = await globe(m, D.W, await packed(world.high.map(h => h - m.paint.level), D.W));
+    const open = async n => { const b = await createImageBitmap(new Blob([F.readFile('/globe/' + n)]), { colorSpaceConversion: 'none' }), c = new OffscreenCanvas(b.width, b.height), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); return { w: b.width, h: b.height, data: x.getImageData(0, 0, b.width, b.height).data }; };
+    info = JSON.parse(F.readFile('/globe/globe.json', { encoding: 'utf8' })); const [life, clouds, ground] = await Promise.all(['life.jpg', 'clouds.jpg', 'ground.jpg'].map(open)); maps = { life, clouds, ground };
+  }
+  const { data, w, h } = D.cell(world, maps); if (m.paint.cover) { if (!self.GenesisRemade) importScripts('remade.js'); GenesisRemade.cover(data, w, h, world.high.map(v => v - m.paint.level), m.paint.cover); }
   return { info, pixels: await new Response(new Blob([data]).stream().pipeThrough(new CompressionStream('deflate'))).blob() };
 }
 let turn = 0;
