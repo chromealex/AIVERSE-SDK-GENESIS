@@ -189,7 +189,25 @@ inline Form garden() {
     for (int i=0;i<5;++i) if (i!=2) { const double x=-25+i*10; m.lit(.9,0,.5,.4); m.sheet(10,8,[&](double a, double b) { return V{x+a*9.4,-3.2+b*6.4,3.1-.6*std::sin(a*3.1416)*std::sin(b*3.1416)}; },kCloths[i%2 ? 2 : 0],kCloth); for (double a:{0.,9.4}) for (double y:{-3.2,3.2}) m.pipe({x+a,y,-.2},{x+a,y,3.15},.05,kTimber,kWood,6); } return f;
 }
 
-enum Kind { kHouse=0, kHouses=9, kCourt=9, kCourts=3, kStall=12, kStalls=3, kWalker=15, kWalkers=6, kSail=21, kSails=3, kLampPost=24, kGarden, kFort, kKinds };
+/// The way in to «Капель», the settlement under the rocks (Cistern.h): a tall front of whitewashed clay in the cliff at the end of the yard that planet/Basin.h cuts for it, with a dark
+/// arch, two leaning piers and a band of blue-green round it. x goes into the rock, zero on the face.
+inline Form portal() {
+    Form f; for (int far=0;far<2;++far) { Mesh& m=far ? f.far : f.near; const Colour lime{.56,.50,.41,.12}, teal{.055,.205,.215,.25}; const double h=2.3, up=3.4, W=14, H=13.5, lean=.10; const int n=far ? 8 : 22; m.lit(.95,0,.45,.8); const auto from=m.points.size(); const auto P=[&](double y, double z) { return V{lean*z,y,z}; }; const auto arch=[&](int i) { const double a=planet::kPi*i/n; return std::array<double,2>{-h*std::cos(a),up+h*std::sin(a)}; };
+        const auto pane=[&](double y0, double y1, double a0, double a1, double b0, double b1) { const int k=far ? 1 : 13;      // the same everywhere, so that neighbours meet
+            for (int j=0;j<k;++j) { const double u=double(j)/k, v=double(j+1)/k; m.quad(P(y1,a1+(b1-a1)*u),P(y0,a0+(b0-a0)*u),P(y0,a0+(b0-a0)*v),P(y1,a1+(b1-a1)*v),lime,kPlaster); } };
+        const auto brow=[&](double y) { return H-2.6*std::pow(std::fabs(y)/W,2)+.35*std::sin(y*.9); }; const int side=far ? 3 : 11; for (int g:{-1,1}) for (int i=0;i<side;++i) { const double a=g*(h+(W-h)*i/side), b=g*(h+(W-h)*(i+1)/side); pane(std::min(a,b),std::max(a,b),-1,-1,brow(std::min(a,b)),brow(std::max(a,b))); }
+        for (int i=0;i<n;++i) { const auto a=arch(i), b=arch(i+1); pane(a[0],b[0],a[1],b[1],brow(a[0]),brow(b[0])); } for (int i=0;i<2*side;++i) { const double a=-W+W*i/side, b=-W+W*(i+1)/side; m.quad(P(b,brow(b)),P(a,brow(a)),P(a,brow(a))+V{9,0,.6},P(b,brow(b))+V{9,0,.6},lime*.85,kPlaster); } if (!far) m.uneven(from,.10,2.1,77);
+        for (int g:{-1,1}) { m.lit(.95,0,.4,.8); const auto b=m.points.size(); m.turned({-.6,g*6.2,-1},unit(V{.16,-g*.06,1}),{{2.0,0},{1.75,3},{1.35,7},{.95,11},{.8,13.2},{1.05,13.8},{1.0,14.4},{0,14.7}},far ? 8 : 20,lime*.95,kPlaster); if (!far) m.uneven(b,.12,1.7,78); }
+        m.lit(.12,.45,.4,.5); m.vault({-.02,0,-.02},{1,0,0},far ? 6 : 14,2*h,up+h,lime*.6,kUmber,kPlaster); if (far) continue;
+        m.lit(1,0,.3,.7); const auto edge=[&](double u, double e) { const double A=planet::kPi*h, q=u*(2*up+A); double y, z, ny, nz; if (q<up) { y=-h; z=q; ny=-1; nz=0; } else if (q<up+A) { const double a=(q-up)/h; ny=-std::cos(a); nz=std::sin(a); y=h*ny; z=up+h*nz; } else { y=h; z=2*up+A-q; ny=1; nz=0; } return V{0,y+ny*e,z+nz*e}; };
+        for (int k=0;k<2;++k) m.sheet(36,3,[&](double u, double v) { const V e=edge(u,(k ? .72 : -.02)+(k ? .16 : .46)*v); return V{lean*e.z-(v<.05 || v>.95 ? -.10 : .13),e.y,e.z}; },teal*(k ? 1.3 : .9),kPlaster);
+        for (int i=0;i<4;++i) m.block({-.5-.42*i,0,.38-.15*i-.5},{.55,3.3+.35*i,.5},kLight,kStone,{1,0,0},{0,1,0},.04);
+        for (int g:{-1,1}) { m.lit(1,0,.4,.4); m.pipe({.3,g*3.7,4.1},{-1.0,g*3.7,4.1},.05,kGrate,kMetal,6); m.lit(1,1); m.turned({-.95,g*3.7,3.35},{0,0,1},{{.05,0},{.16,.12},{.16,.42},{.05,.55}},10,kWarm*.9,kLamp); m.lit(1,0,.3,.3); m.turned({-.95,g*3.7,3.88},{0,0,1},{{.27,0},{.06,.17},{.02,.30}},10,kGrate,kMetal); for (int i=0;i<3;++i) m.add(jar(.22+.08*i,.55+.22*i,i%2 ? Colour{.36,.17,.09,.2} : kLight),{-1.2-.3*i,g*(3.4+.75*i),0}); }
+        m.lit(.9,0,.5,.4); m.sheet(14,10,[&](double u, double v) { return V{-.05-.04*std::sin(u*19)-.25*v*(1-v),-h+.1+1.5*u,.35+4.9*v}; },kCloths[1],kCloth); m.add(cloaked(1.74,kCloths[2]*.7,false,91),{-4.2,2.4,0},3.0); m.add(cloaked(1.66,kCloths[0]*.7,false,92),{-5.1,1.6,0},.6); }
+    for (int g:{-1,1}) f.walls.push_back({{4,g*8.4,6},{4.6,5.9,8},0}); f.walls.push_back({{6,0,10},{5,3,4.2},0}); f.walls.push_back({{12,0,3},{1,3,4},0}); f.until=260; return f;
+}
+
+enum Kind { kHouse=0, kHouses=9, kCourt=9, kCourts=3, kStall=12, kStalls=3, kWalker=15, kWalkers=6, kSail=21, kSails=3, kLampPost=24, kGarden, kFort, kPortal, kKinds };
 inline Form form(int k) {
     const auto H=[](double half, double horn, double deep, double tip, double high, double skew=0) { return Hull{half,horn,deep,tip,high,0,.065,skew,.7}; };
     switch (k) {
@@ -202,7 +220,7 @@ inline Form form(int k) {
         case 6: return house({{{H(5.4,3.0,6.4,2.8,4.1),{},0,kWall,1,2,2}},1.8,.05,0,2,1,3.0,1},17);
         case 7: return house({{{H(14,9.5,8.4,3.4,4.6),{},0,kWall,3,7,6},{H(6.2,2.6,5.4,3,3.6),{0,-1.6,3.65},0,kRed,2,3,2}},2.8,.03,1,1,2,4.6,2},18);
         case 8: return house({{{H(7.8,4.4,9,3.6,10.6),{},0,kLight,2,3,3},{H(5.6,2.6,6,2.9,3.6),{-.6,-2.0,9.65},.1,kWall,1,3,2},{H(3.2,1.2,3.6,2.3,3.4),{.8,-3.6,12.35},-.15,kLight,1,1,1}},3.4,.05,0,3,2,5.2,1},19);
-        case kGarden: return garden(); case kFort: return fort(); case kLampPost: return lamp(); default: break;
+        case kGarden: return garden(); case kFort: return fort(); case kPortal: return portal(); case kLampPost: return lamp(); default: break;
     }
     if (k<kStall) return court(unsigned(k)*3+1); if (k<kWalker) return stall(unsigned(k)); if (k<kSail) return walker(unsigned(k)); return sail(unsigned(k));
 }
@@ -214,7 +232,7 @@ inline constexpr double kFortX=planet::Basin::kHillX, kFortY=planet::Basin::kHil
 /// gate to the way out, gardens to the north. Everything stands on Basin::lie(), which rises to the stronghold.
 inline hamlet::Site town(bool shapes=true) {
     hamlet::Site o; if (shapes) for (int k=0;k<kKinds;++k) o.forms.push_back(form(k)); const auto put=[&](int k, double x, double y, double turn, double scale=1) { o.stands.push_back({k,x,y,planet::Basin::lie(x,y),turn*180/planet::kPi,scale}); }; const double c=std::cos(kWay), s=std::sin(kWay); const auto at=[&](double along, double off) { return V{kFortX+along*c-off*s,kFortY+along*s+off*c,0}; };
-    put(kFort,kFortX,kFortY,kWay-planet::kPi/2); int line=0; unsigned id=1;
+    put(kFort,kFortX,kFortY,kWay-planet::kPi/2); { const double r=planet::Basin::kYardEnd-6; put(kPortal,r*std::cos(planet::Basin::kYard),r*std::sin(planet::Basin::kYard),planet::Basin::kYard); } int line=0; unsigned id=1;
     for (double r=178;r<930;r+=24+3*dice(unsigned(line),9),++line) { double a=kWay-1.05+.08*dice(unsigned(line),1); while (a<kWay+.98) { ++id; const double pick=dice(id,1), size=.92+.18*dice(id,2); const int k=pick<.16 ? 0 : pick<.28 ? 1 : pick<.42 ? 2 : pick<.55 ? 3 : pick<.66 ? 4 : pick<.78 ? 5 : pick<.90 ? 6 : pick<.95 ? 7 : 8; const double half=breadth(k)*size, t=a+half/r, R=r+6*(dice(id,3)-.5), off=(t-kWay)*R, x=kFortX+R*std::cos(t), y=kFortY+R*std::sin(t);
         const bool street=std::fabs(off)<6.8+half, bare=dice(unsigned(line/3),unsigned(t*7+50))<.02 || r>640+300*dice(7,unsigned(t*5+50)); if (!street && !bare) { put(k,x,y,t-planet::kPi/2+.20*(dice(id,4)-.5),size); if (dice(id,5)<.42) { const double q=t+.4*(half/r)*(dice(id,6)-.5); put(kCourt+int(id%kCourts),kFortX+(R+13.5)*std::cos(q),kFortY+(R+13.5)*std::sin(q),q-planet::kPi/2); } }
         a+=(2*half+.6+(dice(id,7)<.16 ? 5 : 1.2*dice(id,8)))/r; } }

@@ -20,7 +20,7 @@ struct Hide {
     static Hide of(const std::string& name) {
         struct One { const char* name; Hide hide; };
         static constexpr One known[]{
-            {"tapir",{fur,.00014f}}, {"elephant",{skin,.0075f}}, {"ostrich",{feathers,.034f}}, {"macaw",{feathers,.021f}}, {"kite",{feathers,.022f}}, {"vulture",{feathers,.030f}},
+            {"clinker",{none,.001f}}, {"tapir",{fur,.00014f}}, {"elephant",{skin,.0075f}}, {"ostrich",{feathers,.034f}}, {"macaw",{feathers,.021f}}, {"kite",{feathers,.022f}}, {"vulture",{feathers,.030f}},
             {"quartz",{shell,.0030f}}, {"nox.dish",{shell,.0030f}}, {"grava",{shell,.0040f}}, {"vihor",{skin,.0040f}}, {"lethe",{skin,.0060f}}, {"aera",{skin,.0040f}}, {"pandora",{skin,.0050f}},
             {"coelophysis",{scales,.0040f}}, {"lystrosaurus",{skin,.0040f}}, {"dimetrodon",{scales,.0090f}}, {"plateosaurus",{scales,.0110f}}, {"iguanodon",{scales,.0120f}}, {"edmontosaurus",{scales,.0110f}}, {"tyrannosaurus",{scales,.0130f}}, {"allosaurus",{scales,.0110f}},
             {"triceratops",{scales,.0190f}}, {"stegosaurus",{scales,.0140f}}, {"ankylosaurus",{scales,.0170f}}, {"diplodocus",{scales,.0170f}}, {"brachiosaurus",{scales,.0200f}} };
