@@ -595,7 +595,7 @@ void main() {
     float lie=smoothstep(0.55,0.95,dot(N,up))*(0.25+0.6*v_up.w)*step(0.35,fract(v_look.w*7.7)),low=(1.0-smoothstep(0.0,0.12,v_high+v_lies.x))*smoothstep(-0.30,0.0,v_high);
     base=mix(mix(base,v_look.rgb,clamp(max(lie,low*0.7),0.0,0.65)),v_look.rgb*(1.0+tone*1.5),bank);
     base=snowed(base,N,up,1.0);
-    float open=mix(0.35,1.0,clamp(v_s.w,0.0,1.0))*clamp(1.0+pits,0.5,1.0)*mix(1.0,rock.w,1.0-bank)*v_lies.y;
+    float open=mix(0.35,1.0,clamp(v_s.w,0.0,1.0))*clamp(1.0+pits,0.5,1.0)*mix(1.0,rock.w,1.0-bank)*v_lies.y*footShade(v_pos*s_sun.w,up);
     // Next to the ground half of the sky is hidden, under an overhang all of it.
     open=mix(open*mix(smoothstep(-0.05,0.75,v_high)*0.65+0.35,1.0,clamp(dot(N,up),0.0,1.0)),v_lies.y*mix(0.75,1.0,smoothstep(0.4,1.0,feet)),bank); float given=0.60+0.40*open;       // light from the ground gets where the sky does not: a dark side is never a black slit
     float nl=max(dot(N,sun),0.0)*smoothstep(-0.12,0.10,dot(G,sun)),nv=max(dot(N,v),0.0);
