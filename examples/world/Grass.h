@@ -22,8 +22,9 @@ public:
     const char* name() const override { return "grass"; }
     /// Share of the tufts that is drawn, for slow machines; how far they reach, metres.
     /// near: how much sooner a tuft gives up its finer blades; most: triangles of a frame, past them the tufts thin out by themselves.
+    /// rough: the ground is kept coarse (behind the film), tufts take it so.
     /// close, tufts: metres to which tufts stand blade by blade, and how many of them at most.
-    void quality(float share, float reach, float near=1, double most=1e9, float close=1.4f, int tufts=40) { share_=share; far_=reach; near_=near; most_=most; close_=close; tuftsClose_=tufts; }
+    void quality(float share, float reach, float near=1, double most=1e9, float close=1.4f, int tufts=40, bool rough=false) { share_=share; far_=reach; near_=near; most_=most; close_=close; tuftsClose_=tufts; rough_=rough; }
     /// Feet and trunks that lay it down; null: nobody does.
     const Trample* trample=nullptr;
     /// Towns: no tuft on a pavement, a lawn is mown and full, lamps light both.
@@ -124,7 +125,8 @@ public:
             if (p.row<0) continue;
             // No tuft hangs over a ground that is still coarse.
             // Beside the picture the ground stays a draft, but tall blades at the feet reach into it: there a draft will do, and any quarter of the patch.
-            const int fine=level-(way<20 ? 1 : way<45 ? 2 : 3); for (int n=0;n<4 && p.depth<fine;++n) {
+            // Behind the film the ground is coarser, and the camera stays off it: blades would wait for ground that never comes.
+            const int fine=level-(rough_ ? way<9 ? 2 : way<20 ? 3 : 4 : way<20 ? 1 : way<45 ? 2 : 3); for (int n=0;n<4 && p.depth<fine;++n) {
                 const Vec at=p.tile.at(.25+.5*(n&1),.25+.5*(n>>1)), v=at*length(p.middle)-f.eye; const double ahead=-dot(az,v), room=side*.36, high=std::fabs(dot(ay,v)), across=std::fabs(dot(ax,v));
                 p.depth=std::max(p.depth,depth_(f.body,at,ahead<-room || across>std::max(ahead,0.)*wx+room || high>std::max(ahead,0.)*wy+room)); }
             if (p.depth<fine) continue;
@@ -405,7 +407,7 @@ void main(){ if(grain()>=v_metre.y) discard;
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0); }
 )";
     Paving town_; std::vector<Vec> lampsAt_; double bodyRadius_=0;
-    std::function<int(int,Vec,bool)> depth_; Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_; float share_=1, far_=85, near_=1.6f, thin_=1; double most_=1e9;
+    std::function<int(int,Vec,bool)> depth_; Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_; float share_=1, far_=85, near_=1.6f, thin_=1; double most_=1e9; bool rough_=false;
     std::vector<Model> models_; std::map<std::uint64_t,Patch> map_; std::vector<int> free_; std::vector<Want> missing_; std::vector<std::vector<float>> lists_; std::vector<float> rows_; int body_=-1; double now_=0; std::size_t drawn_=0;
     std::vector<Beside> beside_; std::vector<float> nodes_, balls_; Vec turn_[3];
     gfx::BufferHandle vb_, ib_; std::vector<Piece> grids_; float close_=1.4f, here_=1.4f; int tuftsClose_=40; std::string closeVs_, closeFs_, wholeFs_; gfx::ShaderHandle closeShader_; gfx::PipelineHandle closePipe_; gfx::TextureHandle tufts_, patches_, list_, pieces_; gfx::ShaderHandle shader_, wholeShader_, castShader_; gfx::PipelineHandle pipe_, wholePipe_, castPipe_;
