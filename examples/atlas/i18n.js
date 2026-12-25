@@ -19,7 +19,7 @@ let code=asked||known(store.get())||(navigator.languages||[navigator.language]).
 const LOCALES={ru:'ru-RU',en:'en-GB',es:'es-ES',pt:'pt-BR',fr:'fr-FR',de:'de-DE',zh:'zh-CN',ja:'ja-JP'},books={},folders=new Set(),got=new Map();      // got: the dictionaries asked for, by address
 let LOCALE,words,plural;const say=(words,text,v)=>{let s=words[text];if(s==null){const m=/^(\s*)([^]*?)(\s*)$/.exec(text);s=words[m[2]]!=null?m[1]+words[m[2]]+m[3]:text;}if(v)s=s.replace(/\{(\w+)\}/g,(m,k)=>v[k]??m);return s;};
 const speak=c=>{code=c;LOCALE=LOCALES[c];words=books[c]=books[c]||{};plural=new Intl.PluralRules(LOCALE);};speak(code);
-const RU={'планета':['планета','планеты','планет'],'день':['день','дня','дней'],'год':['год','года','лет'],'нога':['нога','ноги','ног'],'вид животных':['вид животных','вида животных','видов животных'],
+const RU={'планета':['планета','планеты','планет'],'день':['день','дня','дней'],'год':['год','года','лет'],'нога':['нога','ноги','ног'],'вид животных':['вид животных','вида животных','видов животных'],'вид растений':['вид растений','вида растений','видов растений'],
   'вид':['вид','вида','видов'],'форма':['форма','формы','форм'],'форма растений':['форма растений','формы растений','форм растений'],'3D-модель':['3D-модель','3D-модели','3D-моделей'],'крыло':['крыло','крыла','крыльев'],
   'ласт':['ласт','ласта','ластов'],'плавник':['плавник','плавника','плавников'],'щупальце':['щупальце','щупальца','щупалец']};
 // French puts a space before : ; ! ? and inside its quotes: it must not break there, or the sign begins the next line.
