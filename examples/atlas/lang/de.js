@@ -5,6 +5,7 @@ GENESIS_LANG({
 "Ни один вид здесь не стал разумным. Другие вода, воздух или тепло дадут другой исход.":"Keine Art hat hier zu denken begonnen. Anderes Wasser, andere Luft oder Wärme führen zu einem anderen Ausgang.",
 "Разумный вид здесь есть, но руки ему освободить не удалось: городов он не построит.":"Eine denkende Art gibt es hier, aber ihre Hände wurden nie frei: Städte wird sie nicht bauen.",
 "Здесь уже живёт другой народ.":"Hier lebt schon ein anderes Volk.",
+"Народ здесь живёт на дне моря. Как растут подводные города, модель пока не считает.":"Das Volk lebt hier auf dem Meeresgrund. Wie Städte unter Wasser wachsen, berechnet das Modell noch nicht.",
 "Народу негде поселиться: подходящей суши нет.":"Ein Volk kann sich nirgends niederlassen: Es gibt kein geeignetes Land.",
 "Считаю историю народа…":"Die Geschichte des Volkes wird berechnet…",
 "Здесь жил народ, но он вымер. Его годы стоят на шкале под планетой.":"Hier lebte ein Volk, es ist ausgestorben. Seine Jahre stehen auf der Skala unter dem Planeten.",

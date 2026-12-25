@@ -438,6 +438,10 @@ foreach(mode IN ITEMS 0 1)
     # What the model says of a people that thinks has its words in every language (src/Upright.h, src/Minds.h).
     add_executable(people_words tests/PeopleWords.cpp)
     add_test(NAME people_words COMMAND people_words "${CMAKE_SOURCE_DIR}/examples/atlas/lang")
+    # Who is told of in a history is who a visitor sees there (src/Kinfolk.h).
+    add_executable(kinfolk tests/Kinfolk.cpp)
+    add_test(NAME kinfolk COMMAND kinfolk)
+    set_tests_properties(kinfolk PROPERTIES TIMEOUT 300)
     # A people of an imagined planet has the same towns on every device (examples/world/NationLand.h).
     add_executable(world_nation_land examples/world/nation_land_check.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(world_nation_land PRIVATE "${CMAKE_SOURCE_DIR}/src")
