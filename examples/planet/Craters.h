@@ -7,7 +7,7 @@ namespace genesis::planet {
 struct Craters : Lattice {
     double terraced=18000;                           // metres; wider craters have terraces, a flat floor and a peak
     bool airless=false;                              // rays stay
-    bool rocky=false;                                // no finer survey lies over them: chutes of their own down to the mesh
+    bool rocky=false;                                // no finer survey lies over them: chutes of their own
 
     template<class F> static GENESIS_LANES F softMin(const F& a,const F& b,const F& k) { const F m=most(k-planet::size(a-b),F(0))/k; return least(a,b)-m*m*k*F(.25); }
 
@@ -72,9 +72,9 @@ struct Craters : Lattice {
                 const F wall=smooth(tf,mix(tf,unit,half),t)*smooth(1.08,.92,t);
                 F rough=F(.030)*bump(up(p,3.7,sd),8);
                 if (close) rough+=((unit-worn)*F(.022)*bump(v*F(11)+up(p,1.6,sd),9)*most(bump(up(p,1.7,sd),16)+F(.25),zero)+F(.010)*bump(up(p,9,sd),15))*f2;
-                if (rocky) {                         // the wide ones part into narrower ones, as far as the mesh can carry them
+                if (rocky) {                         // the wide ones part into narrower ones; none narrower than the nodes of a tile can carry, smaller sizes are rubble there
                     double wide=11, tall=.022;
-                    for (unsigned q=0;q<4;++q) {
+                    for (unsigned q=0;q<2;++q) {
                         wide*=2.3; tall*=.52;
                         const F f=smooth(wide*.55,wide*1.1,px); if (!any(f>zero)) break;
                         rough+=(unit-worn)*F(tall)*bump(v*F(wide)+up(p,wide*.22,sd),19+q)*f;

@@ -1110,7 +1110,7 @@ private:
         const double finer=survey ? survey->spacing(step) : 0;      // between nodes the survey must be smooth too
         if (m>=3 && side<(look.measuredRelief ? 10000 : 900) && (finer<=0 || step*kLanes*2<finer)) {   // the maps are smooth over a tile; drawn ones only past the bends of their shores, which end at 1.3 km
             // Rims of craters and crests of dunes are sharp: nodes would blunt them unless they are far wider than the tile.
-            while (first<sizes && wave(first)>=side*(crater>0 ? 128 : 8)) ++first;
+            while (first<sizes && wave(first)>=side*(rocky ? 256 : crater>0 ? 128 : 8)) ++first;
             State<Exact> s;
             d.fill(f.middle);
             for (int c=0;c<4;++c) d[std::size_t(c)]=tile.at(c&1,c>>1);
