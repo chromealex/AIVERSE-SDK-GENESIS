@@ -1,17 +1,19 @@
-// The teller of the history of the Universe (universe.js): one recorded line for each chapter (but one, SILENT), in the language of the film (window.GENESIS_FILM_TONGUE, explore.js). The voice is synthetic, the page says so.
+// The teller of the history of the Universe (universe.js): one recorded line for each chapter (but those in SILENT), in the language of the film (window.GENESIS_FILM_TONGUE, explore.js). The voice is synthetic, the page says so.
 //
 //   GenesisUniverseVoice.open(starts)    the film stands; starts: the seconds at which its chapters begin
 //   GenesisUniverseVoice.at(s, plays)    every frame, after the sound: a line begins at its cue, stops with the film and goes on from the same word
 //   await GenesisUniverseVoice.ready()   the first line has come, or there is none, or some seconds have passed
+//   GenesisUniverseVoice.leap(s)         the film itself goes on from another second: the line that is being told is not cut
 //   GenesisUniverseVoice.set(on)         the button of the voice, remembered; the button of the sound silences the voice too
 //
 // Recordings: universe-voice/<language>/<line, two digits>.mp3, their lengths in universe-voice/index.json, both made by tools/site/voice.py from tools/site/voice/<language>.json.
 (() => {
 'use strict';
 // A line begins this long after its chapter; the longer waits leave room for the blow of the asteroid.
-const LATE = { 0: .8, 36: .8, 46: 1, 47: 1.2, 48: 1.6, 50: .3 }, cue = (starts, i) => starts[i] + (LATE[i] ?? .5);
-// The line about the Earth of today is told over two chapters: the second of them, SILENT, changes only the words on the screen. From here on the lines are counted without it.
-const SILENT = 51, told = starts => starts.filter((_, i) => i !== SILENT);
+const LATE = { 0: .8, 44: .8, 54: 1, 55: 1.2, 56: 1.6, 58: .3 }, cue = (starts, i) => starts[i] + (LATE[i] ?? .5);
+// The line about the Earth of today is told over two chapters: the second of them changes only the words on the screen. Nor is anything told over the fall seen from the glade: it has its own sounds.
+// SILENT: both, counted among the chapters. From here on the lines are counted without them.
+const SILENT = [57, 60], told = starts => starts.filter((_, i) => !SILENT.includes(i));
 if (typeof module !== 'undefined') { module.exports = { cue, told }; return; }
 
 const HOME = new URL('universe-voice/', document.baseURI).href, V = window.GENESIS_V || '', S = window.GenesisUniverseSound, T = window.GENESIS_FILM_TONGUE || window.T.tongue(), TARDY = 1.5;      // a line later than this is left out
@@ -40,7 +42,7 @@ async function ready(most = 7000) {
   const end = performance.now() + most; while (open && heard() && performance.now() < end) { if (missing) return; if (index) { if (!lengths()) return; const t = take(0); take(1); if (t && (t.sound || t.failed)) return; } await new Promise(ok => setTimeout(ok, 50)); }
 }
 function turn() { rest(); line = null; takes = []; lang = T.code; }
-window.GenesisUniverseVoice = { at, ready, get on() { return on; }, get able() { return !!lengths(); }, set(x) { on = !!x; if (!on) rest(); try { localStorage.setItem('genesis-film-voice', on ? 'on' : 'off'); } catch (e) {} },
+window.GenesisUniverseVoice = { at, ready, leap(s) { was = s; }, get on() { return on; }, get able() { return !!lengths(); }, set(x) { on = !!x; if (!on) rest(); try { localStorage.setItem('genesis-film-voice', on ? 'on' : 'off'); } catch (e) {} },
   open(at) { starts = told(at); open = true; was = -1; turn(); if (!index) fetch(HOME + 'index.json' + V).then(r => r.ok ? r.json() : null).then(x => { index = x; missing = !x; }).catch(() => { missing = true; }); }, close() { rest(); line = null; open = false; takes = []; } };
 T.onchange(() => { if (open) turn(); });
 })();

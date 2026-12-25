@@ -25,7 +25,7 @@ struct AirModel {
 class CloudAir {
 public:
     static constexpr int kTextures=3;
-    struct Block { float4 size, ray, haze, lost, ozone, sun, eye, to, torch[4], season, roofX, roofY, roof, roofMap, pixel[3], mist, fall, tint, hot, dust, whirl[9], cave{}, life; Suns suns; };
+    struct Block { float4 size, ray, haze, lost, ozone, sun, eye, to, torch[4], season, roofX, roofY, roof, roofMap, pixel[3], mist, fall, tint, hot, dust, whirl[9], cave{}, life, foot[2]; Suns suns; };      // foot: the craft that stands at hand, Craft::foot()
     /// What the clouds let through, drawn by Clouds::roof() into the sheet of the sky, so that no shader needs one more texture: squares across
     /// the rays, each `ratio` times wider than the last. A place on the ground, on a slope or in the air finds its own ray in them.
     struct Roof {
@@ -48,13 +48,9 @@ public:
     /// Diamond dust round an eye so many metres over the ground. Every frame, as the weather.
     void crystals(const Crystals& c, double over) { at_.dust=c.any() ? float4{float(c.depth/c.height),float(over),float(c.height),float(c.plates)} : float4{}; }
     /// The sea is knee-deep from pole to pole (planet/Shoals.h): no surf breaks over a bed that rises nowhere. aHot.w.
-    void shallow(bool on) { knee_=on; at_.hot.w=on ? 1.f : 0.f; }
-    /// And a wave comes over it (Surge.h): metres of the eye from its crest, below zero before it. The sea draws back there, and Sea.h leaves the bare bed free. aHot.w: 1 far before a crest,
-    /// 1.5 at it, 2 far behind: behind one the sea is whole, so a place there must not read as one at the crest.
-    static constexpr double kWaveReach=20000;
-    static float waveMark(double metres) { return float(1.5+.5*std::clamp(metres/kWaveReach,-1.0,1.0)); }
-    static constexpr const char* kWaveMetres="float waveMetres(){ return (aHot.w-1.5)*40000.; }\n";       // the way back, twice kWaveReach
-    void wave(double metres) { if (knee_) at_.hot.w=waveMark(metres); }
+    void shallow(bool on) { knee_=on; marks(); }
+    /// The light comes from the glowing disc round a black hole, so many radians from its middle to its end; 0: from the round face of a star. aHot.w holds it beside the above, a tenth of it.
+    void disc(double half) { half_=float(std::clamp(half,0.,1.5)); marks(); }
     /// For the whirlpools of the sea (Whirl.h), which write their numbers themselves.
     Block& own() { return at_; }
     void set(const AirModel& a, double radius) {
@@ -71,7 +67,7 @@ public:
         at_.ray.w=float(a.groundPermille[0]/most); at_.haze.w=float(a.groundPermille[1]/most); at_.lost.w=float(a.groundPermille[2]/most);
         // At the 460 C of Venus rock glows just below what an eye used to the dark can see; drawn a little brighter than it is. A cold one
         // like that of Titan keeps only what comes round from the day and from the planet in its sky.
-        const double glow=std::clamp((a.hotC-380)/80,0.0,2.0); at_.hot=closed() ? float4{float(.0022+.0078*glow),float(.0015+.0012*glow),.0007f,0} : float4{}; at_.hot.w=knee_ ? 1.f : 0.f;
+        const double glow=std::clamp((a.hotC-380)/80,0.0,2.0); at_.hot=closed() ? float4{float(.0022+.0078*glow),float(.0015+.0012*glow),.0007f,0} : float4{}; marks();
         fresh_=false;
     }
     /// Under so thick an air that its light on the ground is the calculated one.
@@ -134,7 +130,8 @@ public:
     void shutdown(gfx::Device& dev) { drop(dev,trans_); drop(dev,multi_); drop(dev,sky_); drop(dev,next_); }
 private:
     Block at_{};
-    bool fresh_=false, knee_=false;
+    void marks() { at_.hot.w=(knee_ ? 1.f : 0.f)+half_*.1f; }
+    bool fresh_=false, knee_=false; float half_=0;
     float drawn_=0;
     int side_=0, levels_=0;                     // of the squares of the clouds, 0: none
     gfx::TextureHandle trans_, multi_, sky_, next_;
@@ -148,6 +145,11 @@ private:
     static inline Program drawTrans_, drawMulti_, drawSky_;
 
     static constexpr const char* kAir=R"(
+// The disc round a black hole as a lamp (disc() above): how much of its light comes from a way `d`, a steradian; pole: of the disc; blur: radians. Seen almost from its edge: a bar before the
+// shadow and the far side of it bent up round the shadow, with a dark gap between. All of it together is 1.
+float starHalf(){ return fract(aHot.w)*10.; }
+float starDisc(vec3 d,vec3 pole,float blur){ float h=starHalf(); vec3 S=aTo.xyz, side=normalize(cross(pole,S)+1e-5), n=cross(S,side); if(h<=0.||dot(d,S)<=0.) return 0.; float x=dot(d,side), y=dot(d,n), b=blur*blur, sb=sqrt(.0036*h*h+b), sr=sqrt(.012*h*h+b), sx=sqrt(.08*h*h+b), r0=.46*h, r=length(vec2(x,y))-r0;
+  return .6*exp(-x*x/(2.*sx*sx))*exp(-y*y/(2.*sb*sb))/(sx*sb*6.2832)+.4*exp(-r*r/(2.*sr*sr))/(6.2832*(r0*r0+sr*sr)*.5+6.2832*r0*sr); }
 vec2 hit(vec3 o,vec3 d,float r){ float b=dot(o,d), c=(length(o)-r)*(length(o)+r), q=b*b-c; if(q<0.) return vec2(1e30,-1e30); q=sqrt(q); return vec2(-b-q,-b+q); }
 vec3 airDens(float a){ return vec3(exp(-max(a,0.)/aSize.z),exp(-max(a,0.)/aSize.w),max(0.,1.-abs(a-3.1*aSize.z)/(1.9*aSize.z))); }
 vec3 airTrans(float r,float mu){ float x=clamp((r-aSize.x)/(aSize.y-aSize.x),0.,1.); return textureLod(AIR_TRANS,vec2(.5+.5*sign(mu)*sqrt(abs(mu)),sqrt(x)),0.).rgb; }

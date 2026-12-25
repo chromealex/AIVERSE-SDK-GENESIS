@@ -1,7 +1,7 @@
 #pragma once
 // What the world viewer gives to everything that is drawn beside the bare ground: air, clouds, sea, forest, craft, stones.
 // A layer never keeps a camera or a clock of its own and never touches the engine: only its public RHI and Renderer3D.
-#include "../planet/Tile.h"
+#include "Rocks.h"
 #include "engine/gfx/Gfx.h"
 #include "engine/render/Renderer3D.h"
 #include <algorithm>
@@ -130,7 +130,7 @@ inline constexpr const char* kPlaceGlsl=
 /// Block U2 of every shader that has the air. aSize: radius, top of the air, scale heights.
 #define GENESIS_LIFE_TONE "vec3 lifeTone(float k) { return mix(mix(vec3(0.05,0.16,0.95),vec3(0.03,0.48,0.88),smoothstep(0.05,0.30,k)),vec3(0.10,0.86,0.40),smoothstep(0.55,0.92,k)); }\n"
 inline constexpr const char* kLifeTone=GENESIS_LIFE_TONE;
-inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aTorchSpot,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3],aMist,aFall,aTint,aHot,aDust,aWhirl[9],aCave,aLife; };\n"
+inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aTorchSpot,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3],aMist,aFall,aTint,aHot,aDust,aWhirl[9],aCave,aLife,aFoot[2]; };\n"
     // The time of the year where the eye is (planet/Season.h): snow 0..1, withered grass -1..1, fallen leaves, yellow ones. snowed(): a thing of colour c under it.
     // The weather there (Rain.h). aMist: loss of light in fog or dust at the ground, 1/m, the eye over the ground, m, the height the fog thins out in, share of the
     // day under the clouds. aFall: loss of light in what falls, 1/m, how wet the ground is, fresh snow on it, metres up to the cloud. aTint: colour of the fog,
@@ -235,6 +235,8 @@ public:
     virtual double brush(int /*body*/, Vec /*eye*/, double /*seconds*/) const { return 1e300; }
     /// Metres from the eye along `dir` to the first thing of this layer the camera may come to and must not go through, body axes; below zero: none within `far`.
     virtual double solidHit(int /*body*/, Vec /*eye*/, Vec /*dir*/, double /*far*/) const { return -1; }
+    /// What of this layer an animal has to go round, within `reach` metres of a place `at` and at least `least` metres over the ground, added to the list.
+    virtual void stands(int /*body*/, Vec /*at*/, double /*reach*/, double /*least*/, std::vector<Boulder>&) const {}
     /// True: submit() is called for this body also when the body itself is out of sight, its craft may not be.
     virtual bool roams(int /*body*/) const { return false; }
     /// The one body this layer belongs to, -1: any. Out of its sight the layer still holds the numbers of the last time, and nobody asks for them.
