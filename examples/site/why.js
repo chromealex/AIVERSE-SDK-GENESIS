@@ -55,11 +55,15 @@ function rules(k) {
 // A line of Made.h that says in general what one of the rules says with numbers gives way to it.
 const SAID = [[/^Тяжесть (велика|мала), поэтому (тело|ноги)/, 'weight'], [/^Светлая спина/, 'star'], [/^(Размах крыльев|Летает стаей)/, 'wings'], [/^Атмосфера здесь такая/, 'wings']];
 const life = file => { for (const w of Object.values(window.GENESIS_LIFE || {})) for (const b of w.beasts || []) if (b[0] === file && b[3]) return b[3]; return null; };
+// The model tells it with the numbers in place: they are taken out, so that one line of atlas/lang serves for every planet, and written the way of the language.
+const spoken = s => { const v = {}; let n = 0; const key = s.replace(/\u2212?\d+(,\d+)?/g, x => { const name = String.fromCharCode(97 + n++); v[name] = T.num(+x.replace('\u2212', '-').replace(',', '.'), 2); return '{' + name + '}'; }); return T(key, v); };
+const thought = ([part, text]) => ({ topic: spoken(part), text: spoken(text).replace(/^./, c => c.toUpperCase()).replace(/([^.!?。])$/, '$1' + (/^(ja|zh)/.test(T.code) ? '。' : '.')), from: 'model' });
 function reasons(k) {
   const own = life(k.file), one = (topic, text, from) => ({ topic: T(topic), text: T(text), from });
   if (k.known) return [one('Что нашли', k.known, 'found'), ...k.guess ? [one('Чего не знаем', k.guess, 'guess')] : []].map(q => ({ ...q, text: q.text.replace(/^./, c => c.toUpperCase()).replace(/([^.!?。])$/, '$1' + (/[\u3040-\u30ff\u4e00-\u9fff]$/.test(q.text) ? '。' : '.')) }));
   if (REAL[k.file.split('.')[0]] && k.latin) return REAL[k.file.split('.')[0]].map(([a, b]) => one(a, b, 'known'));
   if (own) return [one('Главное', own, 'made'), ...k.body ? rules(k).slice(0, 4) : []];
+  if (k.mind) return [...k.line ? [one('Главное', k.line, 'model')] : [], ...k.mind.map(thought)];      // of a people: what the model says of every part of its body (src/Upright.h, src/Minds.h)
   if (k.film) return [...k.line ? [one('Главное', k.line, 'film')] : [], one('Откуда он', 'Вид придуман для фильма. Тело, кожу и походку сделали мы.', 'film')];
   if (k.body) {
     const all = rules(k), said = k.line && (SAID.find(([re]) => re.test(k.line)) || [])[1], first = said && all.find(r => r.key === said), rest = all.filter(r => r !== first && !(r.key === 'cold' && /^(Живёт в холоде)/.test(k.line || '')));

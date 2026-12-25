@@ -1300,8 +1300,8 @@ async function mount(canvas, o) {
   const settled = async id => {
     if (!view.wild || !id) return; const had = view.wild.table.planets[id]; if (had && !had.invented) return;
     // Those with an entry in the table and those that ask (animals: true), by what the model gives or by a film (numbers.cast). Not a real planet.
-    const numbers = await numbersOf(id); if (!numbers) return;
-    const sign = JSON.stringify([numbers.cast, numbers.seed, numbers.make.env, numbers.star, numbers.air]), f = folk[id]; if (f && f.sign === sign) return f.done;
+    const plain = await numbersOf(id); if (!plain) return; const numbers = window.GenesisOwn ? GenesisOwn.numbers(plain) : plain;      // whoever thinks there is this visitor's own (own.js)
+    const sign = JSON.stringify([numbers.who, numbers.cast, numbers.seed, numbers.make.env, numbers.star, numbers.air]), f = folk[id]; if (f && f.sign === sign) return f.done;
     const own = folk[id] = { sign, numbers, turn: f ? f.turn + 1 : 1 }; own.name = id + (own.turn > 1 ? '~' + own.turn : '');
     return own.done = Promise.all([breed({ breed: numbers, id: own.name }), pond(id).catch(() => null)]).then(([{ text }]) => {
       if (folk[id] !== own || !text) return; folk[own.name] = own; const t = view.wild.table, more = JSON.parse(text), now = t.planets[id] || { real: false, invented: true, kinds: [] };
