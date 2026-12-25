@@ -4,6 +4,7 @@
 #include "FaunaTable.h"
 #include "Made.h"
 #include "../planet/Imagine.h"
+#include <atomic>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -45,12 +46,24 @@ void planet_(const std::string& id, const std::string& numbers, Report& r) {
 }
 }
 
-/// The walking bodies of all planets with a table of their speeds, for world_tread: do their feet stand on the ground?
+/// How rough a hide looks, over every square metre alike: the mean slope of its picture of normals, and the share of skin that is blank. A hide of animals has
+/// folds, scales or hair on it everywhere; smooth as plastic it once became by a change of the mesh, with every other test green.
+struct Rough { double slope=0, blank=0; };
+Rough rough(const made::C::Body& b, const made::C::Skin& k) {
+    Rough o; double all=0; for (const auto& s:b.copies[0]) { if (s.what!=0 || s.w==0) continue; auto faces=s.faces; if (faces.empty()) for (int i=0;i+1<s.rows;++i) for (int j=0;j+1<s.cols;++j) { const int q=i*s.cols+j, w=q+s.cols; faces.push_back({q,w,q+1}); faces.push_back({q+1,w,w+1}); }
+        for (const auto& f:faces) { const auto &p=s.points[std::size_t(f[0])], &q=s.points[std::size_t(f[1])], &r=s.points[std::size_t(f[2])]; const double area=len(cross(q.p-p.p,r.p-p.p)); constexpr int n=6; double sum=0; int met=0;
+            for (int x=0;x<n;++x) for (int y=0;x+y<n;++y) { const double e=(x+.33)/n, h=(y+.33)/n; const int X=std::clamp(int(s.x+(p.v+(q.v-p.v)*e+(r.v-p.v)*h)*s.w),0,k.size-1), Y=std::clamp(int(s.y+(p.u+(q.u-p.u)*e+(r.u-p.u)*h)*s.h),0,k.size-1); const auto* t=&k.normal[(std::size_t(Y)*std::size_t(k.size)+std::size_t(X))*4]; sum+=std::hypot(t[0]/127.5-1,t[1]/127.5-1)/std::max(t[2]/127.5-1,.05); ++met; }
+            sum/=met; o.slope+=area*sum; if (sum<.06) o.blank+=area; all+=area; } }
+    o.slope/=std::max(all,1e-12); o.blank/=std::max(all,1e-12); return o; }
+
+/// The bodies of all planets with a table of their speeds, for world_tread (do their feet stand on the ground?) and world_skin (is their skin whole when they move?).
 int bodies(const std::vector<std::pair<std::string,std::string>>& living, const std::string& to) {
-    std::filesystem::create_directories(to); std::vector<std::string> rows(living.size()); std::vector<std::thread> hands;
+    std::filesystem::create_directories(to); std::vector<std::string> rows(living.size()); std::atomic<int> smooth{0}; std::vector<std::thread> hands;
     for (std::size_t p=0;p<living.size();++p) hands.emplace_back([&,p] { made::List l; const planet::Json j(living[p].second); if (!made::read(j,l.in)) return; l.kinds=made::kinds(l.in);
-        for (std::size_t i=0;i<l.kinds.size();++i) { const auto& k=l.kinds[i]; if (k.top>0) continue; const std::string name=living[p].first+"-"+std::to_string(i); std::ofstream(to+"/"+name+".glb.gz",std::ios::binary)<<made::C::glb(made::C::make(k.genome)); rows[p]+="{\"file\":\""+name+"\",\"speed\":"+std::to_string(k.genome.speed)+"}\n"; } });
-    for (auto& h:hands) h.join(); std::ofstream out(to+"/table.json"); int n=0; for (const auto& r:rows) { out<<r; n+=int(std::count(r.begin(),r.end(),'\n')); } std::printf("%d bodies\n",n); return n==0;
+        for (std::size_t i=0;i<l.kinds.size();++i) { const auto& k=l.kinds[i]; const std::string name=living[p].first+"-"+std::to_string(i); auto body=made::C::make(k.genome); const auto& g=k.genome; using P=made::C::Plan;
+            if (!g.guise && g.plan!=P::upright && g.plan!=P::home && g.plan!=P::seed && g.plan!=P::whirl) { static constexpr double least[]{.17,.27,.30,.17,.21,.38}; const auto look=rough(body,made::C::paint(body)); if (look.slope<least[int(g.cover)] || look.blank>.12) { ++smooth; std::printf("FAIL %s: the hide is too smooth, slope %.3f of %.3f, blank on %.1f %%\n",name.c_str(),look.slope,least[int(g.cover)],100*look.blank); } }
+            std::ofstream(to+"/"+name+".glb.gz",std::ios::binary)<<made::C::glb(body); rows[p]+="{\"file\":\""+name+"\",\"speed\":"+std::to_string(k.genome.speed)+"}\n"; } });
+    for (auto& h:hands) h.join(); std::ofstream out(to+"/table.json"); int n=0; for (const auto& r:rows) { out<<r; n+=int(std::count(r.begin(),r.end(),'\n')); } std::printf("%d bodies, %d too smooth\n",n,smooth.load()); return n==0 || smooth>0;
 }
 
 int main(int argc, char** argv) {

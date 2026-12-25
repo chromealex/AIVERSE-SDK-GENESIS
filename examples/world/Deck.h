@@ -8,6 +8,7 @@
 //
 // The film shows the hangar, corridors, the shaft, the cells, the column of the tractor beam; how they lie to each other, the tunnel and the reactor are made up, and the page says so.
 #include "Levels.h"
+#include "Reach.h"
 #include "../planet/Tile.h"
 #include <array>
 #include <vector>
@@ -49,8 +50,8 @@ public:
     void enter(Vec eye, double heading, double look, double radius, int level=0) { *this={}; on_=true; level_=level; eye_=eye; heading_=heading; look_=look; middle_=kFrames+kStep*std::round((radius-kHall-kFrames)/kStep)+kHall; }
     void leave() { on_=false; }
     /// At a stop at once, for stills.
-    void set(Stop s) { going_=false; ride_=0; way_=push_={}; reach_=0; goal_=s; const Node& n=kNodes[std::size_t(nodeOf(s))]; level_=n.level; eye_=at(nodeOf(s)); const auto [h,p]=gazeAt(s,eye_); heading_=h; look_=p; door_=0; }
-    void to(Stop s) { goal_=s; going_=true; own_=false; push_={}; reach_=0; if (ride_<=0) plan(); else again_=true; }
+    void set(Stop s) { going_=false; ride_=0; way_=push_={}; reach_.left=0; goal_=s; const Node& n=kNodes[std::size_t(nodeOf(s))]; level_=n.level; eye_=at(nodeOf(s)); const auto [h,p]=gazeAt(s,eye_); heading_=h; look_=p; door_=0; }
+    void to(Stop s) { goal_=s; going_=true; own_=false; push_={}; reach_.left=0; if (ride_<=0) plan(); else again_=true; }
     bool going() const { return going_; }
     Stop goal() const { return goal_; }
     /// The level the lift goes to, or will on this way; its walls and lamps are made while the doors are still shut.
@@ -75,10 +76,11 @@ public:
     }
 
     void look(double dx, double dy) { heading_+=dx*.0032; look_=std::clamp(look_+dy*.0032,-1.5607,1.5607); own_=true; }
-    void stroke(double ahead, double aside, double up, bool fast) { const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); push_={aside/l,up/l,ahead/l}; fast_=fast; if (pushed()) { going_=false; reach_=0; } }
+    void stroke(double ahead, double aside, double up, bool fast) { const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); push_={aside/l,up/l,ahead/l}; fast_=fast; if (pushed()) { going_=false; reach_.left=0; } }
     bool pushed() const { return push_.x!=0 || push_.y!=0 || push_.z!=0; }
-    void wheel(double f) { going_=false; reach_-=f*(2+std::min(room(eye_)*2.5,60.)); }
-    bool moving() const { return on_ && (going_ || ride_>0 || (level_==1 && eye_.y<-6) || reach_!=0 || planet::length(way_)>1e-3); }
+    /// `by`: along which look, right, up and ahead of the eyes: to what is seen there.
+    void wheel(double f, Vec by={0,0,1}) { going_=false; const Turn t=axes(); reach_.wheel(f,eye_,planet::normalize(t.right*by.x+t.up*by.y+t.back*-by.z),kBody,[this](Vec p) { return room(p); }); }
+    bool moving() const { return on_ && (going_ || ride_>0 || (level_==1 && eye_.y<-6) || reach_.left!=0 || planet::length(way_)>1e-3); }
     void step(double dt) {
         if (!on_) return;
         press_=.5-.5*std::cos((clock_=std::fmod(clock_+dt,40.))*planet::kPi/20); doors(dt);
@@ -177,7 +179,7 @@ private:
     void face(double h, double p, double dt, double quick=1.5) { const double k=1-std::exp(-dt*quick); heading_+=std::clamp(turnTo(heading_,h)*k,-1.4*dt,1.4*dt); look_=std::clamp(look_+(p-look_)*k,-1.56,1.56); }
 
     bool on_=false, going_=false, fast_=false, own_=false, wait_=false, again_=false; Stop goal_=Hangar; int level_=0, to_=0; std::vector<Leg> legs_; std::size_t leg_=0;
-    Vec eye_{}, way_{}, push_{}, off_{}; double heading_=0, look_=0, gone_=0, reach_=0, rush_=0, speed_=0, pace_=0, middle_=79000, at_=0, ride_=0, lift_=0, shift_=0, door_=0, press_=0, clock_=0;
+    Vec eye_{}, way_{}, push_{}, off_{}; Reach reach_; double heading_=0, look_=0, gone_=0, rush_=0, speed_=0, pace_=0, middle_=79000, at_=0, ride_=0, lift_=0, shift_=0, door_=0, press_=0, clock_=0;
 
     std::pair<double,double> gazeAt(Stop s, Vec e) const {
         const Vec at[]={{-400,e.y,0},{74,5.5,-9},{170,1.6,0},{240,-30,22},{middle_,0,0},{60,1.9,-.5},{70.5,-15.4,13.4},{44,1.2,.4},{74,1.35,0},{120,9,-8},{22,4.6,1.2},{26,1.3,.8},{200,4,0}}; const Vec d=at[s]-e; return {std::atan2(d.z,d.x),std::atan2(d.y,std::hypot(d.x,d.z))};
@@ -198,8 +200,7 @@ private:
     void fly(double dt) {
         const double free=std::max(room(eye_),.4), full=fast_ ? std::clamp(free*2.6,6.,900.) : std::clamp(free*.7,1.6,40.); const Turn t=axes();
         const Vec want=t.right*(push_.x*full)+Vec{0,1,0}*(push_.y*full)+t.back*(-push_.z*full); way_=way_+(want-way_)*(1-std::exp(-dt*4)); if (!pushed() && planet::length(way_)<1e-3) way_={};
-        const double part=reach_*std::min(1.,dt*7); reach_-=part; if (std::fabs(reach_)<1e-3) reach_=0;
-        const Vec go=way_*dt+t.back*-part; const double l=planet::length(go); if (l<1e-7) return;
+        const Vec go=way_*dt+reach_.step(dt); const double l=planet::length(go); if (l<1e-7) return;
         const int n=std::clamp(int(std::ceil(l/.25)),1,80); for (int i=0;i<n;++i) { eye_=eye_+go*(1./n); keep(); }
     }
     // Out of the wall along its normal: one slides, nobody sticks.
