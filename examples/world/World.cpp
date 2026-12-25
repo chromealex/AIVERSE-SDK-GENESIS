@@ -204,7 +204,7 @@ class World {
     Heaven heaven;
     struct Extra { double dim=1e-3; float glows=0; bool mat=false, cinema=false, melt=false; float meltSea=2;      // dim: light on a planet without a star against a star's; not zero, own light is counted beside it
         bool bygone=false, cloudless=false;         // bygone: the ground of another age; cloudless: its clouds were dropped to make room
-        planet::Bands bands; std::vector<float> shades; AirModel model; double mieFar=0; int haze=0, smoke=0; std::optional<float3> soil; std::optional<ForestPlan> wood; CloudSky clouds; std::optional<planet::Showers> showers; std::unique_ptr<CloudAir> sheets; double knee=0, veil=1, uneven=1.03, gravity=9.81, g=9.81, pressure=101325, day=24; double last=0, close=0, low=0, land=0; bool behind=false, airy=false, cloudy=false, globe=false, pictured=false, mapped=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo, finer; int photoWide=0; std::unique_ptr<Bc7> packing; std::string id, life; double coldC=-19, middleC=15, hotC=36, rain=0; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
+        planet::Bands bands; std::vector<float> shades; AirModel model; double mieFar=0; int haze=0, smoke=0; std::optional<float3> soil; std::optional<ForestPlan> wood; CloudSky clouds; std::optional<planet::Showers> showers; std::unique_ptr<CloudAir> sheets; double knee=0, veil=1, uneven=1.03, gravity=9.81, g=9.81, pressure=101325, wind=7, day=24; double last=0, close=0, low=0, land=0; bool behind=false, airy=false, cloudy=false, globe=false, pictured=false, mapped=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo, finer; int photoWide=0; std::unique_ptr<Bc7> packing; std::string id, life; double coldC=-19, middleC=15, hotC=36, rain=0; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
     CloudAir vacuum;                            // the same sheets for all bodies without air
     Air bare;                                   // for the sky at the star
     Clouds* clouds=nullptr; Forest* forest=nullptr;
@@ -804,7 +804,7 @@ public:
             }
 #endif
             if (q.has("soil")) { const auto c=vec(q["soil"]); e.soil=float3{float(c.x),float(c.y),float(c.z)}; }
-            e.gravity=e.g=q["gravity"].toDouble(9.81); e.pressure=q["pressure"].toDouble(101325); e.day=q["day"].toDouble(24);
+            e.gravity=e.g=q["gravity"].toDouble(9.81); e.pressure=q["pressure"].toDouble(101325); e.day=q["day"].toDouble(24); if (q.has("flux")) e.wind=seaWind(q["flux"].toDouble(1),e.pressure,e.middleC);
             if (q.has("canopy")) {
                 const auto& c=q["canopy"]; auto& p=e.wood.emplace(); bool under=false;
                 const auto stem=c["stem"].str(), flora=c["flora"].str();
@@ -3190,7 +3190,7 @@ public:
             const bool flown=spaceport && (escort_.on() ? escort_.body()==int(i) : int(i)==near && spaceport->roams(near));      // a ship may stand before the eye while the body it is told from lies behind
             if (((!in || (px<.02 && !gassy(int(i),d))) && !space.heavy(int(i)) && !flown) || (aged>=0 && b.parent==aged && epoch->now().moons<.5f)) continue;     // before the birth of its moons there are none
             x.seen=true;
-            if (sea && x.sea && seaOf!=int(i) && (seaOf<0 || int(i)==near)) { seaOf=int(i); sea->shoals(x.knee>0); sea->set(seaOf,{.radius=b.radius,.gravity=x.gravity,.pressurePa=x.pressure,.windMS=x.knee>0 ? 3. : 7.,.dayHours=x.day,.locked=x.locked}); if (floes) floes->set(*dev,seaOf); if (pack) pack->set(*dev,seaOf); if (bergs) bergs->set(seaOf);
+            if (sea && x.sea && seaOf!=int(i) && (seaOf<0 || int(i)==near)) { seaOf=int(i); sea->shoals(x.knee>0); sea->set(seaOf,{.radius=b.radius,.gravity=x.gravity,.pressurePa=x.pressure,.windMS=x.knee>0 ? 3. : x.wind,.dayHours=x.day,.locked=x.locked}); if (floes) floes->set(*dev,seaOf); if (pack) pack->set(*dev,seaOf); if (bergs) bergs->set(seaOf);
                 if (vents) vents->set(seaOf); inhabit(); }
             if (undersea && int(i)==seaOf && int(i)==near && altitude<3e4) need(int(i),8);
 

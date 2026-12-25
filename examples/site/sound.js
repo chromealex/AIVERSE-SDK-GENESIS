@@ -28,8 +28,8 @@ function air(w,dive){
 // still sings gives the upper end of the sound: grains of .4 mm in thick air, only pebbles in the air of Mars.
 // The sound pressure of such vortices grows as rho u^3/c (dipoles); it is told against 5 m/s on the Earth.
 function wind(a,u){const d=Math.max(4e-4,50*a.nu/u),p=x=>x.rho*Math.pow(x.u,3)/x.speed;return {u,cut:.2*u/d,db:20*Math.log10(p({...a,u})/p({...air(EARTH),u:USUAL}))};}
-// Waves of a sea grown up under this wind: their period goes as u/g; bubbles of the foam ring higher under pressure (Minnaert).
-const waves=(w,a,u)=>({period:TAU*u/(.87*9.80665*(w.gravity||1)),foam:900*Math.sqrt(a.P/101325)});
+// Waves on a beach: they come as often as the surf in the picture does (kPeriod in examples/world/Surf.h); bubbles of the foam ring higher under pressure (Minnaert).
+const waves=(w,a)=>({period:8.98246,foam:900*Math.sqrt(a.P/101325)});
 
 // ---- the stars -----------------------------------------------------------------------------------------------------
 // The Sun's own tones, microhertz: l=0..3 for n=14..26, 23 years of BiSON (Broomhall et al. 2009, table 1).
@@ -309,10 +309,10 @@ function pick(w,s,choice){
     if(s.wave&&s.wave.spin!=null){                      // Miller's planet: the clock over the sea, louder as the great wave comes, and the roar of the wave itself
       const m=s.wave.metres,k=clamp(1-Math.log(Math.max(Math.abs(m)*(m<0?2.5:1),1200)/1200)/Math.log(25),0,1),period=86400/slowed(s.wave.spin),up=dB(-clamp(h/400,0,18));
       return {key:'tick',kind:'model',title:T('Часы над водой'),text:T('Каждый удар это сутки на Земле, между ударами {t} с. Счёт тот же, что у часов на странице. Когда подходит волна, тиканье и гул громче. Мысль о таких часах из фильма, звук наш.',{t:T.num(period,1)}),
-        layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-7)},{make:'waves',with:waves(w,a,u),gain:dB(-4+fall)*up},{make:'wind',with:{cut:120,u:45},gain:dB(-34+34*k)*up},{make:'tick',with:{period:+period.toFixed(5)},gain:dB(-17+14*k)*up}]};}
+        layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-7)},{make:'waves',with:waves(w,a),gain:dB(-4+fall)*up},{make:'wind',with:{cut:120,u:45},gain:dB(-34+34*k)*up},{make:'tick',with:{period:+period.toFixed(5)},gain:dB(-17+14*k)*up}]};}
     const bog=!sea&&s.mire>.4&&h<120&&s.mire;                // the state of the viewer says how much of a bog the place is
     return {key:(sea?'sea':bog?'bog':'wind')+(sky&&sky.tornado?':tornado':storm?':storm':pours?':rain':''),kind:'model',title:T(sky&&sky.tornado?'Смерч рядом':storm?'Гроза рядом':pours?'Дождь и ветер':sea?'Ветер и волны':bog?'Болото':'Ветер у поверхности'),text:T('Рассчитано по плотности и составу атмосферы, скорость звука здесь {c} м/с.',{c:T.num(a.speed)})+' '+known+(loud&&' '+loud)+(bog?' '+T('Булькает газ, который выходит из торфа и лопается у поверхности. Голосов животных в расчёте нет.'):'')+(storm?' '+T('Гром приходит позже молнии: звук идёт сюда столько секунд, сколько нужно по скорости звука в этой атмосфере.'):''),speed:a.speed,
-      layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-(sea?5:0))},...(sea?[{make:'waves',with:waves(w,a,u),gain:dB(-clamp(h/100,0,24)+fall)}]:[]),...(bog?[{make:'bog',with:{bar:+clamp(a.P/101325,.1,20).toPrecision(2)},gain:dB(-9-clamp(h/5,0,24)+fall)*bog}]:[]),...rain]};
+      layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-(sea?5:0))},...(sea?[{make:'waves',with:waves(w,a),gain:dB(-clamp(h/100,0,24)+fall)}]:[]),...(bog?[{make:'bog',with:{bar:+clamp(a.P/101325,.1,20).toPrecision(2)},gain:dB(-9-clamp(h/5,0,24)+fall)*bog}]:[]),...rain]};
   }
   if(body&&!giant&&a.P<=THIN&&h<R*.05)return none(T('Здесь тихо'),T(a.P>.01?'Атмосфера слишком разрежена, звук в ней не слышен.':'Здесь нет атмосферы, поэтому нет и звука.'));
   if(w.pulsar)return spin(w.pulsar.id,w.pulsar,T('Это слышна звезда, вокруг которой ходит планета.'));
