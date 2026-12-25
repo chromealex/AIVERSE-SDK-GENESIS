@@ -67,8 +67,8 @@ inline void fold(Four (&v)[8]) {
 /// How much a cell is stretched: slope[i][j] of the shift along i on the way along j, in its middle (times its side); bend[i][j][k]: how much more of it at the side
 /// towards +k. At side -k it is as much less; there is nothing where j==k.
 struct Strains { Four slope[3][3], bend[3][3][3];
-    /// Stress over (stiffness/side) in the middle (side 0) or in the middle of a side: end -1 or 1 of axis k. xx yy zz xy yz zx.
-    void stress(int k, int end, Four (&t)[6]) const { constexpr double a=1/((1+kNu)*(1-2*kNu)), l=a*kNu, g=a*(1-2*kNu)/2; Four v[3][3]; const Four e=four(float(end)), L=four(float(l)), G=four(float(g)); for (int i=0;i<3;++i) for (int j=0;j<3;++j) v[i][j]=end && j!=k ? slope[i][j]+e*bend[i][j][k] : slope[i][j]; const Four all=(v[0][0]+v[1][1]+v[2][2])*L, two=G+G; t[0]=all+two*v[0][0]; t[1]=all+two*v[1][1]; t[2]=all+two*v[2][2]; t[3]=G*(v[0][1]+v[1][0]); t[4]=G*(v[1][2]+v[2][1]); t[5]=G*(v[0][2]+v[2][0]); } };
+    /// Stress over (stiffness/side) in the middle (end 0) or in the middle of a side: end -1 or 1 of axis k; more, where a thin sheet in the cell bends sharper than the cell. xx yy zz xy yz zx.
+    void stress(int k, const Four& e, Four (&t)[6]) const { constexpr double a=1/((1+kNu)*(1-2*kNu)), l=a*kNu, g=a*(1-2*kNu)/2; Four v[3][3]; const Four L=four(float(l)), G=four(float(g)); for (int i=0;i<3;++i) for (int j=0;j<3;++j) v[i][j]=j!=k ? slope[i][j]+e*bend[i][j][k] : slope[i][j]; const Four all=(v[0][0]+v[1][1]+v[2][2])*L, two=G+G; t[0]=all+two*v[0][0]; t[1]=all+two*v[1][1]; t[2]=all+two*v[2][2]; t[3]=G*(v[0][1]+v[1][0]); t[4]=G*(v[1][2]+v[2][1]); t[5]=G*(v[0][2]+v[2][0]); } };
 
 // ---- The body -----------------------------------------------------------------------------------------------------------------------------------------
 /// Three numbers for each node: all along x, then all along y, then all along z.
@@ -108,6 +108,7 @@ struct Solid {
         r_.resize(nodes*3); d_.resize(nodes*3); q_.resize(nodes*3); std::fill(d_.begin(),d_.end(),0.f); double all=0, rz=0, rr=0;
         lines([&](std::size_t i, std::size_t n) { Four a=four(0); for (std::size_t k=0;k<n;k+=4) { const Four f=load(&free_[i%nodes+k]); store(&u[i+k],load(&u[i+k])*f); const Four p=load(&F[i+k])*f; a+=p*p; } all+=sum(a); }); if (all<=0) { std::fill(u.begin(),u.end(),0.f); return 0; }
         times(u,q_); lines([&](std::size_t i, std::size_t n) { Four a=four(0), b=four(0); for (std::size_t k=0;k<n;k+=4) { const Four r=(load(&F[i+k])-load(&q_[i+k]))*load(&free_[i%nodes+k]), d=r*load(&inv_[i%nodes+k]); store(&r_[i+k],r); store(&d_[i+k],d); a+=r*d; b+=r*r; } rz+=sum(a); rr+=sum(b); });
+        if (!(rr<1e30*all)) { std::fill(u.begin(),u.end(),0.f); return solve(F,u,turns,rest,stop); }      // it flew apart before: from the beginning
         int t=0; const double enough=rest*rest*all; for (;t<turns && rz>0 && rr>=enough;++t) {
             if (t && stop(t)) break; times(d_,q_); double dq=0; lines([&](std::size_t i, std::size_t n) { Four a=four(0); for (std::size_t k=0;k<n;k+=4) a+=load(&d_[i+k])*load(&q_[i+k]); dq+=sum(a); }); if (dq<=0) break;
             const Four step=four(float(rz/dq)); double next=0; rr=0; lines([&](std::size_t i, std::size_t n) { Four a=four(0), b=four(0); for (std::size_t k=0;k<n;k+=4) { const Four q=load(&q_[i+k])*load(&free_[i%nodes+k]), r=load(&r_[i+k])-step*q, z=r*load(&inv_[i%nodes+k]); store(&u[i+k],load(&u[i+k])+step*load(&d_[i+k])); store(&r_[i+k],r); store(&q_[i+k],z); a+=r*z; b+=r*r; } next+=sum(a); rr+=sum(b); });

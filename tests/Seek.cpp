@@ -21,7 +21,7 @@ int main() {
     elastic::Solid b; const int L=20, H=4; b.shape(L,H,H); const double E=1e9; for (int z=0;z<H;++z) for (int y=0;y<H;++y) for (int x=0;x<L;++x) b.stiff[b.cell(x,y,z)]=float(E); for (int z=0;z<=H;++z) for (int y=0;y<=H;++y) b.held[b.node(0,y,z)]=1; b.ready();
     auto F=b.field(), u=b.field(); const double f=1000; for (int y=0;y<=H;++y) for (int z=0;z<=H;++z) F[b.node(L,y,z)+2*b.nodes]=float(-f/((H+1)*(H+1))); const int turns=b.solve(F,u,2000,1e-5); const double I=H*H*H*H/12., want=f*L*L*L/(3*E*I)+f*L/(5./6*E/2.4*H*H), is=-u[b.node(L,2,2)+2*b.nodes]; check(is>want*.9 && is<want*1.1,"bend of a beam",is,want);
     // Stress at its upper side in the middle of its length: M/W, less what a brick does not see within half its side.
-    double top=0; b.strains(u,u,[&](std::size_t at, const elastic::Strains& s, const elastic::Strains&) { if (at!=b.cell(8,1,H-1)) return; elastic::Four t[6]; s.stress(2,1,t); top=double(t[0][2])*E; }); const double M=f*(L-10.5), pull=M*(H/2.)/I; check(top>pull*.85 && top<pull*1.1,"stress of a beam",top,pull);
+    double top=0; b.strains(u,u,[&](std::size_t at, const elastic::Strains& s, const elastic::Strains&) { if (at!=b.cell(8,1,H-1)) return; elastic::Four t[6]; s.stress(2,elastic::four(1),t); top=double(t[0][2])*E; }); const double M=f*(L-10.5), pull=M*(H/2.)/I; check(top>pull*.85 && top<pull*1.1,"stress of a beam",top,pull);
     auto again=u; const int few=b.solve(F,again,2000,1e-3); check(few<turns/4,"what is known is reckoned again",few,turns);
     std::printf("%s\n",bad ? "FAILED" : "ok"); return bad!=0;
 }

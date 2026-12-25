@@ -1116,6 +1116,13 @@ add_test(NAME cells COMMAND cells)
 add_executable(seek tests/Seek.cpp)
 target_include_directories(seek PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME seek COMMAND seek)
+# What is high or wide: towns that grow into the air and halls without a post, out of weight, light, the climb and the price of the land (src/Tall.h, docs/tall.md).
+find_package(Threads REQUIRED)
+add_executable(tall tests/Tall.cpp)
+target_include_directories(tall PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(tall PRIVATE Threads::Threads)
+add_test(NAME tall COMMAND tall)
+set_tests_properties(tall PROPERTIES TIMEOUT 300)
 # One wall as different peoples adorn it (docs/taste.md); its stuffs and paints are those of src/Fabric.h.
 if(EXISTS "${CMAKE_SOURCE_DIR}/src/Fabric.h" AND TARGET planet_open)
   add_executable(world_taste_sheet EXCLUDE_FROM_ALL examples/world/taste_sheet.cpp $<TARGET_OBJECTS:planet_open>)
