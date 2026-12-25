@@ -656,19 +656,20 @@ float grain(vec3 p,float foot){
   vec2 s=vec2(dot(uSun.xz,uRadial.xy),dot(uSun.xz,vec2(-uRadial.y,uRadial.x))); s=vec2(s.x*uRadial.z+s.y*uRadial.w,-s.x*uRadial.w+s.y*uRadial.z);
   return clamp((1.+a*.85)*(1.-.34*dot(tilt,s)),.18,1.9); }
 // Single blocks too far or too many to be walked to: round, lit from the side, a few pixels large, with holes between. They lie at the depth where the look
-// ends, on shells round the eye that double in size, at rest among the blocks, so they stay round for a look along the plane too. Farther than the largest
-// block is a few pixels wide they stand for heaps of blocks.
+// ends, on shells round the eye that double in size, at rest among the blocks, so they stay whole for a look along the plane too. None is larger than the largest
+// block (cells of eight metres). Farther out only grit of a pixel or two is left, each grain for a heap of blocks: larger ones looked like balls strewn over a sheet.
 float open=1.;                                             // how full the crowd is there: a hole lets the light behind it through
 float pebbles(vec3 d,float t){
-  float n=log2(max(t,1.)), b=floor(n), w=smoothstep(.4,.6,n-b), full=0., lit=0.; int size=int(floor(log2(uGiant.w*5.)));
-  for(int i=0;i<2;i++){ float part=i==0?1.-w:w; if(part<.01) continue; float c0=.15, l0=.4;
-    for(int j=0;j<3;j++){ int s=int(b)+i, l=s+size+j; vec3 x=uCellF[0].xyz+d*exp2(float(s))/16.+vec3(.37,.61,.83)*float(j), q=floor(x), f; ivec3 c=ivec3(q)+uCellB[0].xyz, e; x-=q; split(c.x,x.x,l-4,e.x,f.x); split(c.y,x.y,l-4,e.y,f.y); split(c.z,x.z,l-4,e.z,f.z);
-      uint h=hash(e,uint(120+l)); float r=.2+.27*r01(h); vec3 o=f-mix(vec3(r),vec3(1.-r),vec3(r01(h*0x85EBCA77u),r01(h*0xC2B2AE3Du),r01(h*0x27D4EB2Fu))); vec3 y=o*(1.+.4*vec3(r01(h*0x9E3779B9u),r01(h*0x7F4A7C15u),r01(h*0x94D049BBu))); float g=dot(y,y)/(r*r), k=smoothstep(1.,.6,g)*step(r01(h*7919u),.9); if(k<=0.) continue;
-      vec3 v=normalize(y-d*r*sqrt(max(1.-g,0.))); c0=mix(c0,1.,k); l0=mix(l0,(.75+.95*max(dot(v,uSun.xyz),0.))*(.8+.4*r01(h*0x165667B1u)),k); }
+  float n=log2(max(t,1.)), b=floor(n), w=smoothstep(.4,.6,n-b), full=0., lit=0.; int size=int(floor(log2(uGiant.w*5.))); float grit=smoothstep(1.2e3,4.5e3,t);
+  for(int i=0;i<2;i++){ float part=i==0?1.-w:w; if(part<.01) continue; float c0=mix(.15,.80,grit), l0=mix(.4,.86,grit);
+    for(int j=0;j<3;j++){ int s=int(b)+i, l=s+size+j; uint seed=uint(120+l); if(l>3){ l=s+size; if(j>1) break; seed=uint(120+l+40*j); } vec3 x=uCellF[0].xyz+d*exp2(float(s))/16.+vec3(.37,.61,.83)*float(j), q=floor(x), f; ivec3 c=ivec3(q)+uCellB[0].xyz, e; x-=q; split(c.x,x.x,l-4,e.x,f.x); split(c.y,x.y,l-4,e.y,f.y); split(c.z,x.z,l-4,e.z,f.z);
+      uint h=hash(e,seed); float r=(.2+.27*r01(h))*(l>3?.62:1.); vec3 o=f-mix(vec3(r),vec3(1.-r),vec3(r01(h*0x85EBCA77u),r01(h*0xC2B2AE3Du),r01(h*0x27D4EB2Fu))); vec3 y=o*(1.+.4*vec3(r01(h*0x9E3779B9u),r01(h*0x7F4A7C15u),r01(h*0x94D049BBu))); float g=dot(y,y)/(r*r); if(g>=1.||r01(h*7919u)>.9) continue; vec3 v=normalize(y-d*r*sqrt(1.-g)), m=v; float cut=0.;
+      for(int p=0;p<5;p++){ vec3 n=grad(hash(ivec3(p),h)); float a=dot(v,n)*(1.05+.35*r01(h*uint(p*2+3))); if(a>cut){ cut=a; m=n; } }      // broken ice has faces: the nearest of some planes lends the ball its light and cuts its edge
+      float k=smoothstep(1.,.7,g*max(cut,.8)*max(cut,.8)); if(k<=0.) continue; v=normalize(v+m*2.2); c0=mix(c0,1.,k); l0=mix(l0,(.38+mix(1.45,1.9,grit)*max(dot(v,uSun.xyz),0.))*(.8+.4*r01(h*0x165667B1u)),k); }
     full+=part*c0; lit+=part*l0; }
   open=full; return lit; }
 // What the crowd looks like where no block is drawn: t: way to the plane, deep: where the look ends in the crowd.
-float crowd(vec3 d,float t,float deep,float foot){ float steep=smoothstep(.05,.3,abs(d.y))*smoothstep(200.,900.,t), a=1.; if(steep>0.&&foot<6e3) a=mix(1.,grain(d*t,foot),steep*smoothstep(6e3,2e3,foot)); float w=smoothstep(8e4,1.2e4,deep); a=mix(a,1.,.8*w); if(w>0.){ a*=mix(1.,pebbles(d,deep),w); open=mix(1.,open,w); } return a; }
+float crowd(vec3 d,float t,float deep,float foot){ float steep=smoothstep(.05,.3,abs(d.y))*smoothstep(200.,900.,t), a=1.; if(steep>0.&&foot<6e3) a=mix(1.,grain(d*t,foot),steep*smoothstep(6e3,2e3,foot)); float w=smoothstep(6e4,8e3,deep); a=mix(a,1.,.8*w*(1.-smoothstep(1.2e3,4.5e3,deep))); if(w>0.){ a*=mix(1.,pebbles(d,deep),w); open=mix(1.,open,w); } return a; }
 // Light let through where the crowd is that full.
 float gaps(float T){ return pow(max(T,1e-4),.35+.65*open); }
 float depthOf(float held,float c,float foot){ float t=-log(clamp(pow(clamp(held,.003,.9999),exp(1.7*c-.5*uSlab.w*smoothstep(12.,45.,foot))),.003,.9999)); return t*uMatter.x*(uMatter.z>0.?smoothstep(uMatter.z*.5,uMatter.z,t):1.); }

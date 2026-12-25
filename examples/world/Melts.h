@@ -39,6 +39,7 @@ public:
         const int k=t.x/4000000; if (body!=body_ || t.level!=planet::MeltMap::kLevel || k>=kRings || !(t==ask_[k])) return; held_[k]=t; if (size!=sizeof(planet::MeltMap)+planet::MeltMap::kBytes) { there_[k]=false; return; }
         constexpr int S=planet::MeltMap::kSide; if (!maps_.valid()) { gfx::TextureDesc d; d.width=S*kRings; d.height=S*2; d.label="rivers of melt"; const std::vector<std::uint8_t> none(std::size_t(d.width*d.height)*4); d.data=none.data(); maps_=dev.createTexture(d); }
         std::memcpy(&heads_[k],bytes,sizeof heads_[k]); dev.updateTexture(maps_,k*S,0,S,2*S,bytes+sizeof heads_[k],S*4); there_[k]=true;
+        int top=0; for (std::size_t i=std::size_t(S*S)*4;i<planet::MeltMap::kBytes;i+=4) top=std::max(top,int(bytes[sizeof heads_[k]+i+1])); top_[k]=heads_[k].level+(top-128)*heads_[k].rise;
     }
     void prepare(gfx::Device&, const Frame& f) override {
         on_=false; if (!ok_ || !here_(f.body)) return;
@@ -49,7 +50,7 @@ public:
         const Vec up=planet::normalize(f.eye); const double r=planet::length(f.eye); u.up=turned(up,r-f.radius); u.sun=float4{f.sun.x,f.sun.y,f.sun.z,float(std::fmod(f.seconds,4096.))}; u.fine={float(2*l.wide[1]/f.height),phone_ ? 1.f : 0.f,float(f.radius),glow_};
         for (int i=0;i<kRings;++i) { const auto& m=heads_[i]; const Vec at{m.x,m.y,m.z}, e=planet::normalize(std::fabs(at.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},at)), n=planet::cross(at,e); u.east[i]=turned(e,planet::dot(f.eye,e)); u.north[i]=turned(n,planet::dot(f.eye,n)); u.map[i]={m.half,float(m.level),m.rise,there_[i] ? 1.f : 0.f}; }
         // Where the skin of the melt counts its waves from: a corner far off that seldom changes, or they would leap under the eye.
-        { double a, b; const int face=planet::faceOf(up,a,b); constexpr double kGrid=48; const Vec c=planet::onFace(face,(std::floor((a+1)*.5*kGrid)+.5)/kGrid*2-1,(std::floor((b+1)*.5*kGrid)+.5)/kGrid*2-1), e=planet::normalize(std::fabs(c.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},c)), n=planet::cross(c,e); u.ownE=turned(e,planet::dot(f.eye,e)); u.ownN=turned(n,planet::dot(f.eye,n)); }
+        { double a, b; const int face=planet::faceOf(up,a,b); constexpr double kGrid=48; const Vec c=planet::onFace(face,(std::floor((a+1)*.5*kGrid)+.5)/kGrid*2-1,(std::floor((b+1)*.5*kGrid)+.5)/kGrid*2-1), e=planet::normalize(std::fabs(c.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},c)), n=planet::cross(c,e); ownE_=e; ownN_=n; u.ownE=turned(e,planet::dot(f.eye,e)); u.ownN=turned(n,planet::dot(f.eye,n)); }
         u.sea=turned({1,0,0},shore);
         on_=maps_.valid() && there_[kRings-1];
     }
@@ -59,6 +60,9 @@ public:
     }
     /// How much light the ash over the melt gives back, 1: as on a windless hour.
     void ash(float k) { glow_=k; }
+    /// Where the melt lies, for what rises from it (Fumes.h): the maps, their heads, which are there, the highest melt of each, m over the radius; the plane the skin is counted on.
+    struct Field { gfx::TextureHandle maps; const planet::MeltMap* heads=nullptr; const bool* there=nullptr; const double* top=nullptr; Vec east, north; };
+    Field field(int body) const { return on_ && body==body_ ? Field{maps_,heads_,there_,top_,ownE_,ownN_} : Field{}; }
     int host() const override { return body_; }
     void rest(gfx::Device& dev, int body) override { if (body==body_) { drop(dev,maps_); body_=-1; on_=false; for (int i=0;i<kRings;++i) { ask_[i]=held_[i]={}; there_[i]=false; } } }
     void shutdown(gfx::Device& dev) override { pass_.shutdown(dev); drop(dev,maps_); ok_=on_=false; body_=-1; }
@@ -69,7 +73,7 @@ private:
     static_assert(sizeof(Block)==(11+3*kRings)*16);        // a browser draws nothing with a block larger than what it was given
     bool full() const { for (int i=0;i<kRings;++i) if (!(ask_[i]==held_[i])) return false; return true; }
     std::function<const Air*(int)> air_; std::function<bool(int)> here_; bool phone_, ok_=false, on_=false; int body_=-1; float glow_=1;
-    planet::Tile ask_[kRings]{}, held_[kRings]{}; bool there_[kRings]{}; planet::MeltMap heads_[kRings]{}; gfx::TextureHandle maps_; Program pass_; Block u_{}; std::string error_;
+    planet::Tile ask_[kRings]{}, held_[kRings]{}; bool there_[kRings]{}; double top_[kRings]{}; Vec ownE_{1,0,0}, ownN_{0,0,1}; planet::MeltMap heads_[kRings]{}; gfx::TextureHandle maps_; Program pass_; Block u_{}; std::string error_;
 
     // Scene axes, metres from the eye. rUp.w: the eye over the radius; rSun.w: seconds; rFine: a pixel at a metre, a phone, the radius, light of the ash. rEast, rNorth: axes of a map,
     // in w where the eye stands on it; rMap: half its side, its level, a step of its levels, is it there. rOwnE, rOwnN: the plane the waves of the skin are counted on.
