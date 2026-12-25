@@ -60,6 +60,11 @@ public:
     static std::vector<std::string> sheets() { std::vector<std::string> o; for (const auto& s:Matter::kSheets) o.emplace_back(s.name); return o; }
     bool sheet(gfx::Device& dev, const std::string& name, const std::uint8_t* form, const std::uint8_t* look) { const int i=Matter::sheet(name); if (i<0) return false; matter_.lay(dev,i,form,look); return true; }
     const Matter& matter() const { return matter_; }
+    /// The houses as they stand, for who lives there: metres from the middle of the town, x east, y north, z over its middle; out: the way out of the door, radians from the east against the clock.
+    struct Home { double x, y, turn, wide; bool stands; std::array<double,3> door; double out; std::array<double,3> smoke; };
+    std::vector<Home> homes(std::uint64_t town) const {
+        std::vector<Home> o; for (const auto& s:sites_) if (s.town.id==town && s.planned) for (const auto& m:s.forms) { if (m.flat || m.form.doors.empty()) continue; for (const auto& q:m.all) { const double c=std::cos(q.turn), k=std::sin(q.turn); const auto at=[&](camp::V p) { return std::array<double,3>{q.x+(p.x*c-p.y*k)*q.scale,q.y+(p.x*k+p.y*c)*q.scale,q.z+p.z*q.scale}; }; const auto& [sill,way]=m.form.doors.front(); o.push_back({q.x,q.y,q.turn,2*std::max(q.rx,q.ry),q.stands && q.state>.99,at(sill),q.turn+std::atan2(way.y,way.x),at(m.form.smoke.empty() ? camp::V{0,0,m.high} : m.form.smoke.front())}); } } return o;
+    }
     bool suns(gfx::Device& dev) override { dev.waitIdle(); drop(dev); return init(dev); }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
