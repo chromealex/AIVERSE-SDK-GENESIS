@@ -10,6 +10,7 @@
 #include "AbodeHomes.h"
 #include "Air.h"
 #include "Layer.h"
+#include "Matter.h"
 #include "Shade.h"
 #include "Suns.h"
 #include "Volume.h"
@@ -47,14 +48,18 @@ public:
     }
 
     bool init(gfx::Device& dev) override {
-        const bool many=paged_ || Suns::many>0; at_=many ? 4 : 1; const std::string apart=Suns::many ? "#define SUNS_APART\n" : "", head=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+apart, v=head+airGlsl(at_)+kBlock+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+apart+airGlsl(at_)+kBlock+(many ? pagedShadowGlsl()+sunsShade("cAt.w") : std::string(kShadowGlsl))+kGrain+kFragment, c=std::string(kBlock)+kCast;
-        gfx::ShaderDesc d; d.uniformSlots=many ? kSunUniforms : 3; d.textureSlots=many ? kSunTextures : 4; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.label="abodes"; shader_=dev.createShader(d); if (!shader_.valid()) return fail(dev,"abodes");
+        if (!matter_.init(dev)) return fail(dev,"abodes: matter"); const bool many=paged_ || Suns::many>0; at_=many ? 4 : 1; const std::string apart=Suns::many ? "#define SUNS_APART\n" : "", head=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+apart, v=head+airGlsl(at_)+kBlock+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+apart+airGlsl(at_)+kBlock+(many ? pagedShadowGlsl()+sunsShade("cAt.w") : std::string(kShadowGlsl))+kGrain+Matter::glsl(kMatter,lean_)+kFragment, c=std::string(kBlock)+kCast;
+        gfx::ShaderDesc d; d.uniformSlots=many ? kSunUniforms : 3; d.textureSlots=many ? kSunTextures : kMatter+2; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.label="abodes"; shader_=dev.createShader(d); if (!shader_.valid()) return fail(dev,"abodes");
         d.uniformSlots=1; d.textureSlots=0; const std::string cf=std::string(kBlock)+kCastCut; d.glslVertex=c.c_str(); d.glslFragment=cf.c_str(); d.label="abodes, shadow"; cast_=dev.createShader(d); if (!cast_.valid()) return fail(dev,"abodes, shadow");
         gfx::PipelineDesc p; p.shader=shader_; p.stride=sizeof(hamlet::Point); p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label="abodes"; p.attrCount=5;
         p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4,12}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,16}; p.attrs[3]={3,gfx::VertexFormat::Float2,20}; p.attrs[4]={4,gfx::VertexFormat::UByte4N,28}; pipe_=dev.createPipeline(p);
         p.shader=cast_; p.depthOnly=true; p.depthBiasConstant=2; p.depthBiasSlope=2.5f; p.label="abodes, shadow"; castPipe_=dev.createPipeline(p); if (!pipe_.valid() || !castPipe_.valid()) return fail(dev,"abodes: pipelines");
-        const std::string l=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(5)+kShadowGlsl+kLandBlock+kLensGlsl+kGrain+kLay; if (!lay_.init(dev,"abodes, ground",{l,5+CloudAir::kTextures,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true,false,false,false,true})) { error_=lay_.error(); return false; } return true;
+        const std::string l=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(5)+kShadowGlsl+kLandBlock+kLensGlsl+kGrain+Matter::glsl(kMatter,true)+kLay; if (!lay_.init(dev,"abodes, ground",{l,kMatter+2,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true,false,false,false,true})) { error_=lay_.error(); return false; } return true;
     }
+    /// The pictures the walls are made of: names of examples/world/materials; NAME_form.webp and NAME_look.webp of each, opened, go to sheet(). Until then walls are plain.
+    static std::vector<std::string> sheets() { std::vector<std::string> o; for (const auto& s:Matter::kSheets) o.emplace_back(s.name); return o; }
+    bool sheet(gfx::Device& dev, const std::string& name, const std::uint8_t* form, const std::uint8_t* look) { const int i=Matter::sheet(name); if (i<0) return false; matter_.lay(dev,i,form,look); return true; }
+    const Matter& matter() const { return matter_; }
     bool suns(gfx::Device& dev) override { dev.waitIdle(); drop(dev); return init(dev); }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
@@ -73,7 +78,7 @@ public:
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return; const Air* a=air_(body_); if (!a || !a->sheets) return;
         if (f.groundDepth.valid()) for (auto& s:sites_) if (s.laid) lay(dev,f,s,*a);
-        bool any=false; for (auto& s:sites_) if (s.shown) for (auto& m:s.forms) for (int l=0;l<2;++l) if (!m.drawn[l].empty()) { if (!any) { any=true; dev.setPipeline(pipe_); sun_(); a->bind(dev,at_); } put(dev,f,s,m,l,m.drawn[l],{}); }
+        bool any=false; for (auto& s:sites_) if (s.shown) for (auto& m:s.forms) for (int l=0;l<2;++l) if (!m.drawn[l].empty()) { if (!any) { any=true; dev.setPipeline(pipe_); sun_(); a->bind(dev,at_); matter_.bind(dev,kMatter); } put(dev,f,s,m,l,m.drawn[l],{}); }
     }
     double nearest(int body, Vec, double) override { return body==body_ ? std::max(close_,.12) : 1e300; }
     /// The camera goes round walls.
@@ -92,18 +97,18 @@ public:
     const abode::Style& manner(std::size_t town) const { return sites_[town].style; }
 
 private:
-    static constexpr int kBatch=80, kOwn=3;     // kOwn: how many builds there are of each body and size
+    static constexpr int kMatter=8, kBatch=80, kOwn=3;     // kOwn: how many builds there are of each body and size
     struct One { double x=0, y=0, z=0, turn=0, scale=1, skirt=1, seed=0, state=1, rx=1, ry=1, off=0; bool stands=false; };      // rx, ry: half sizes of the foot that has to stand on the ground; off: over it
     struct Made { std::string key; gfx::BufferHandle points[2], index[2]; std::uint32_t count[2]{}; std::size_t bytes=0; camp::V mid; double size=1, until=130, high=3, storey=2.6; std::vector<hamlet::Wall> walls; abode::Form form; std::vector<One> all; std::vector<const One*> drawn[2]; bool flat=false; };
     struct Field { double x, y, turn, hx, hy; int crop; double seed; };
     struct Site { abode::Town town; abode::Style style; double year=0, half=1, level=0; Vec up, x, y, at; bool planned=false, loaded=false, settled=false, stands=false, shown=false, laid=false, moved=false; std::vector<Made> forms; std::vector<Field> fields; std::vector<std::array<double,3>> lamps; std::vector<std::uint8_t> paint; gfx::TextureHandle map, light; std::size_t next=0; int side=kMap; };
-    struct Block { float right[4], ahead[4], up[4], at[4], soil[4], more[4], hue[4], glow[4], clip[16], one[kBatch][4], two[kBatch][4], three[kBatch][4]; };
+    struct Block { float right[4], ahead[4], up[4], at[4], soil[4], more[4], hue[4], glow[4], wet[4], clip[16], one[kBatch][4], two[kBatch][4], three[kBatch][4]; };
     struct Land { float lens[4]; float x[4], y[4], z[4], clip[4]; float right[4], ahead[4], up[4], more[4], soil[4], stone[4], roof[4], leaf[4], glow[4]; float field[kFields][4], fieldTwo[kFields][4]; };
 
     /// The light a people lives by.
     const abode::Rgb& glow() const { static constexpr abode::Rgb of[]{{1.,.50,.16},{.12,.85,.70},{.62,.70,1.},{.30,.66,1.},{1.,.72,.34},{.95,.30,.62},{.62,.95,.22}}; return of[std::size_t(way_)]; }
     bool fail(gfx::Device& dev, const char* what) { error_=std::string(what)+": "+std::string(dev.lastError()); return false; }
-    void drop(gfx::Device& dev) { for (auto* p:{&pipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* s:{&shader_,&cast_}) { if (s->valid()) dev.destroyShader(*s); *s={}; } lay_.shutdown(dev); }
+    void drop(gfx::Device& dev) { for (auto* p:{&pipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } matter_.shutdown(dev); for (auto* s:{&shader_,&cast_}) { if (s->valid()) dev.destroyShader(*s); *s={}; } lay_.shutdown(dev); }
     static void release(gfx::Device& dev, Site& s) { for (auto& m:s.forms) for (int l=0;l<2;++l) for (auto* b:{&m.points[l],&m.index[l]}) if (b->valid()) dev.destroyBuffer(*b); drain(s.forms); for (auto* t:{&s.map,&s.light}) { if (t->valid()) dev.destroyTexture(*t); *t={}; } }
 
     // ----- what stands where -------------------------------------------------------------------------------------------------------------------------------------
@@ -171,18 +176,18 @@ private:
     }
     void put(gfx::Device& dev, const Frame& f, const Site& s, const Made& m, int l, const std::vector<const One*>& all, const aiverse::render::mat4& clip) {
         if (all.empty() || !m.points[l].valid()) return; Block b{}; const auto set=[&](float* o, Vec v) { const auto q=f.toSceneAxis(v); o[0]=float(q.x/f.unit); o[1]=float(q.y/f.unit); o[2]=float(q.z/f.unit); }; const auto o=f.toScene(s.at); set(b.right,s.x); set(b.ahead,s.y); set(b.up,s.up); b.at[0]=o.x; b.at[1]=o.y; b.at[2]=o.z; b.at[3]=float(f.unit); for (int i=0;i<3;++i) { b.soil[i]=float(land_.soil[std::size_t(i)]); b.hue[i]=float(land_.leaf[std::size_t(i)]); }
-        b.soil[3]=float(s.style.snow); b.more[0]=float(2*std::tan(f.camera.fovY*.5)/f.height); b.more[1]=float(awake); b.more[2]=float(std::fmod(f.seconds,3600.)); b.more[3]=float(m.storey); b.right[3]=float(int(s.style.arch)); b.ahead[3]=float(s.style.window/(2.6*s.style.unit)); b.up[3]=float(s.style.unit); for (std::size_t i=0;i<3;++i) b.glow[i]=float(glow()[i]); b.glow[3]=float(int(way_)); b.hue[3]=float(m.high); std::memcpy(b.clip,clip.m,sizeof b.clip); dev.setVertexBuffer(m.points[l]); dev.setIndexBuffer(m.index[l]);
+        b.soil[3]=float(s.style.snow); b.more[0]=float(2*std::tan(f.camera.fovY*.5)/f.height); b.more[1]=float(awake); b.more[2]=float(std::fmod(f.seconds,3600.)); b.more[3]=float(m.storey); b.right[3]=float(int(s.style.arch)); b.ahead[3]=float(s.style.window/(2.6*s.style.unit)); b.up[3]=float(s.style.unit); for (std::size_t i=0;i<3;++i) b.glow[i]=float(glow()[i]); b.glow[3]=float(int(way_)); b.wet[0]=float(way_==abode::Manner::Frozen ? 0 : std::clamp((land_.rain-450)/1300,0.,.9)); b.wet[1]=.9f; b.wet[2]=folk_.fire ? 1.f : 0.f; b.wet[3]=.7f; b.hue[3]=float(m.high); std::memcpy(b.clip,clip.m,sizeof b.clip); dev.setVertexBuffer(m.points[l]); dev.setIndexBuffer(m.index[l]);
         for (std::size_t i=0;i<all.size();i+=kBatch) { const auto n=std::min<std::size_t>(kBatch,all.size()-i); for (std::size_t j=0;j<n;++j) { const auto& q=*all[i+j]; const float one[4]{float(q.x),float(q.y),float(q.z),float(q.scale)}, two[4]{float(std::cos(q.turn)),float(std::sin(q.turn)),float(q.seed),float(q.skirt)}, three[4]{float(q.state),0,0,0}; std::copy(one,one+4,b.one[j]); std::copy(two,two+4,b.two[j]); std::copy(three,three+4,b.three[j]); } dev.setUniforms(0,&b,sizeof b); dev.drawIndexed(m.count[l],0,0,std::uint32_t(n)); }
     }
     void lay(gfx::Device& dev, const Frame& f, const Site& s, const Air& air) {
         Land u{}; const Lens l=Lens::of(f); const auto turned=[&](float* o, Vec v, double w) { const auto k=f.toSceneAxis(v); o[0]=k.x; o[1]=k.y; o[2]=k.z; o[3]=float(w); }; std::copy(l.wide,l.wide+4,u.lens); std::copy(l.clip,l.clip+4,u.clip); turned(u.x,l.x,0); turned(u.y,l.y,0); turned(u.z,l.z,0);
         const Vec e=f.eye-s.up*radius_; turned(u.right,s.x,planet::dot(e,s.x)); turned(u.ahead,s.y,planet::dot(e,s.y)); turned(u.up,s.up,planet::dot(f.eye,s.up)); u.more[0]=float(s.half); u.more[1]=float(2*std::tan(f.camera.fovY*.5)/f.height); u.more[2]=float(awake); u.more[3]=float(s.town.era>=abode::Era::Electric ? s.town.power : 0); for (std::size_t i=0;i<3;++i) { u.soil[i]=float(land_.soil[i]); u.stone[i]=float(land_.rock[i]); u.roof[i]=float(s.style.roofs[i]); u.leaf[i]=float(land_.leaf[i]); u.glow[i]=float(glow()[i]); } u.glow[3]=float(int(way_)); u.soil[3]=float(s.style.unit); u.stone[3]=float(s.half*2/s.side);
         for (std::size_t i=0;i<s.fields.size();++i) { const auto& q=s.fields[i]; const float a[4]{float(q.x),float(q.y),float(std::cos(q.turn)),float(std::sin(q.turn))}, b[4]{float(q.hx),float(q.hy),float(q.crop),float(q.seed)}; std::copy(a,a+4,u.field[i]); std::copy(b,b+4,u.fieldTwo[i]); }
-        lay_.use(dev); sun_(); dev.setTexture(1,f.groundDepth); dev.setTexture(2,f.groundSheet); dev.setTexture(3,s.map); dev.setTexture(4,s.light); air.bind(dev,5); dev.setUniforms(0,&u,sizeof u); dev.draw(3);
+        lay_.use(dev); sun_(); dev.setTexture(1,f.groundDepth); dev.setTexture(2,f.groundSheet); dev.setTexture(3,s.map); dev.setTexture(4,s.light); air.bind(dev,5); matter_.bind(dev,kMatter); dev.setUniforms(0,&u,sizeof u); dev.draw(3);
     }
 
     std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool lean_=false, paged_=false; int at_=1, body_=-1; double radius_=1, year_=0, share_=1, close_=1e300; abode::Land land_; abode::Manner way_=abode::Manner::Mound; abode::Folk folk_; std::vector<Site> sites_, trash_; std::vector<const One*> some_; CastLog log_; std::string error_;
-    gfx::ShaderHandle shader_, cast_; gfx::PipelineHandle pipe_, castPipe_; Program lay_;
+    Matter matter_; gfx::ShaderHandle shader_, cast_; gfx::PipelineHandle pipe_, castPipe_; Program lay_;
 
 #include "AbodesLook.inc"
 };

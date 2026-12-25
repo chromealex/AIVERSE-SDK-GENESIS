@@ -15,13 +15,13 @@ namespace genesis::world::abode {
 
 /// A small opening waits until all is built: it is left out where something would stand in front of it.
 struct Eye { V p, n; double r, deep; Rgb lip; Stuff s; double id; };
-struct Build { Mesh& m; bool fine; double u, R; const Style& s; Hues h; unsigned seed; Rgb leaf{.05,.09,.03}; mutable std::vector<Eye> eyes{}; double q(unsigned i) const { return chance(seed*131ull+7,i); } int n(int near, int far) const { return fine ? near : far; } };
+struct Build { Mesh& m; bool fine; double u, R; const Style& s; Hues h; unsigned seed; Rgb leaf{.05,.09,.03}; mutable std::vector<Eye> eyes{}; double q(unsigned i) const { return chance(seed*131ull+7,i); } int n(int near, int far) const { return fine ? (near>=18 ? near*3/2 : near) : far; } };
 
 /// The place and the way out of a skin.
 template<class F> std::pair<V,V> spot(const F& P, double a, double t) { const double e=.004; const V x=P(a+e,t)-P(a-e,t), y=P(a,std::min(t+e,1.))-P(a,std::max(t-e,0.)); V n=cross(x,y); return {P(a,t),dot(n,n)>1e-18 ? unit(n) : V{0,0,1}}; }
 inline void cut(const Build& b, const Eye& e) {
     const V X=unit(cross(V{0,0,1},e.n)), Z=cross(e.n,X); const double r=e.r; if (b.fine || r>.6*b.u) { b.m.lit(1,0,.3,.5); skin(b.m,b.n(18,8),b.n(8,2),[&](double g, double v) { const double w=v<.5 ? 1.32-.10*v : 1.27-.54*(v-.5), z=v<.5 ? e.deep*(1-2*v)+.10*r*2*v : .10*r*std::cos((v-.5)*kPi); return e.p+(X*std::cos(g)+Z*std::sin(g))*(r*w)+e.n*z; },8,2,tone(e.lip,.6),e.s); }
-    port(b.m,e.p-e.n*(.03*b.u),e.n,r*1.02,tone(e.lip,.6),e.s,e.id,false);
+    port(b.m,e.p-e.n*(.03*b.u),e.n,r*1.02,tone(e.lip,.6),e.s,e.id,b.fine);
 }
 /// Is a way of `far` metres free?
 inline bool open(const Mesh& m, V from, V d, double far, std::size_t until) {
@@ -75,7 +75,7 @@ inline double homeGrown(const Build& b, int plan, int size) {
 }
 // ----- Needle ----------------------------------------------------------------------------------------------------------------------------------------------------
 /// A way that winds from a rim to the ground, as wide as two bodies.
-inline void winding(const Build& b, V c, double r0, double r1, double z, double a0, double turns, Rgb k, Stuff s) { const double w=.55*b.u; b.m.lit(1,0,.4,.5); skin(b.m,b.n(8,6),b.n(44,14),[&](double e, double t) { const double a=a0+turns*2*kPi*t, r=r0+(r1-r0)*t; return c+ring(a,r+w*std::cos(e),z*(1-t)-1.*t*t*t+.10*b.u*(std::sin(e)-1)); },2,18,tone(k,.4),s); }
+inline void winding(const Build& b, V c, double r0, double r1, double z, double a0, double turns, Rgb k, Stuff s) { const double w=.55*b.u; b.m.lit(1,0,.4,.5); skin(b.m,b.n(8,6),b.n(60,14),[&](double e, double t) { const double a=a0+turns*2*kPi*t, r=r0+(r1-r0)*t; return c+ring(a,r+w*std::cos(e),z*(1-t)-1.*t*t*t+.10*b.u*(std::sin(e)-1)); },2,18,tone(k,.4),s); }
 /// The way into the shell that covers a nest (AbodeKinds.h).
 inline void nestDoor(const Build& b, V c, double R, double seed, double u) { const double a0=seed*6.3, span=3.6; const auto P=[=](double a, double t) { return c+ring(a,R*.93*std::cos(t*1.35),R*.62*std::sin(t*1.35)*(.75+.25*std::sin((a-a0)/span*kPi))); }; const double r=std::min(b.s.door*.44,R*.26); gate(b,P,a0+span/2,level(P,a0+span/2,c.z+r*1.1),r,b.h.glaze,kShell,seed); (void)u; }
 inline double homeNeedle(const Build& b, int plan, int size) {
@@ -121,9 +121,19 @@ inline double homeReef(const Build& b, int plan, int size) {
 // ----- Canopy ----------------------------------------------------------------------------------------------------------------------------------------------------
 /// A giant that stays alive: buttresses, a trunk, boughs that end in clouds of leaves. r: at the breast, H: all of it.
 struct Trunk { double r, H, first, lean, turn; V at(double t) const { return {lean*H*t*t*std::cos(turn),lean*H*t*t*std::sin(turn),t<=0 ? -1 : H*t}; } double wide(double t) const { return r*(1.02-.72*t+.02); } };
+/// Twigs that part from a bough at `from`, each with sprigs of leaves along it; a sprig is a card, uv: its number + across, along.
+inline void spray(Mesh& m, V from, V o, double g, int n, unsigned seed, Rgb green, Rgb bark) {
+    const int twigs=std::max(5,int(4+g*1.5)), each=std::max(n/twigs,4); for (int w=0;w<twigs;++w) { const auto e=[&](unsigned k) { return chance(seed*7717ull+unsigned(w),k); }; const double h=1-2*(w+.5)/twigs, f=w*2.39996+e(1), flat=std::sqrt(1-h*h); const V tip=o+V{flat*std::cos(f)*g*.92,flat*std::sin(f)*g*.92,h*g*.44}; const double thick=.012*g+.012; strand(m,from,tip,0,thick*1.6,thick*.4,tone(bark,.1),kRind,4,3);
+        for (int i=0;i<each;++i) { const auto q=[&](unsigned k) { return chance(seed*1000003ull+unsigned(w*64+i),k); }; const double t=.22+.78*(i+q(1))/each; const V p0=from+(tip-from)*std::min(t,1.), way=unit(tip-from); const double turn=q(2)*6.283; const V out=unit(p0-o+V{.001,0,.001}), along=unit(way*.55+V{std::cos(turn)*.8,std::sin(turn)*.8,.45*(q(3)-.6)}+out*.45); const V side=unit(cross(along,V{.35*(q(4)-.5),.35*(q(5)-.5),1})); const double L=(.75+.65*q(6))*std::clamp(g*.30,.6,1.8), W=L*.42; const V N=unit(out*.8+V{0,0,.6}+cross(side,along)*.35), a=p0-along*(L*.06), b=p0+along*L-V{0,0,L*.12}; const Colour c=tone(times(green,.65+.7*q(7)),.9); const double id=std::floor(q(8)*200);
+            const auto k=m.point(a-side*W,N,c,as(kLeaf),id,0); m.point(a+side*W,N,c,as(kLeaf),id+.9999,0); m.point(b+side*W,N,c,as(kLeaf),id+.9999,1); m.point(b-side*W,N,c,as(kLeaf),id,1); m.index.insert(m.index.end(),{k,k+1,k+2,k,k+2,k+3}); } }
+}
+inline void fern(Mesh& m, V o, double L, int n, double turn, unsigned seed, Rgb green) {
+    for (int i=0;i<n;++i) { const auto q=[&](unsigned k) { return chance(seed*7919ull+unsigned(i),k); }; const double a=turn+2*kPi*(i+.6*q(1))/n, l=L*(.7+.5*q(2)), up=.55+.5*q(3), id=std::floor(q(4)*200); const V d=ring(a,1), s=ring(a+kPi/2,1); const Colour c=tone(times(green,.6+.7*q(5)),.9); std::uint32_t was=0; for (int j=0;j<4;++j) { const double t=j/3., w=l*.20; const V p=o+d*(l*t*(.45+.55*t))+V{0,0,(j ? .75 : 0)+l*(up*t*1.5-(up+.25)*t*t*1.15)}, N=unit(V{-d.x*(.2+t*.0),-d.y*.2,1}); const auto k=m.point(p-s*w,N,c,as(kLeaf),id,t); m.point(p+s*w,N,c,as(kLeaf),id+.9999,t); if (j) m.index.insert(m.index.end(),{was,was+1,k+1,was,k+1,k}); was=k; } }
+}
 inline void giant(const Build& b, const Trunk& k) {
-    Mesh& m=b.m; const Hues& h=b.h; const Rgb bark=mix(h.rind,{.17,.11,.07},.55), leaf=mix(times(b.leaf,1.9),{.05,.10,.02},.35); const int fl=5+int(b.q(400)*3); skin(m,b.n(40,9),b.n(26,8),[&](double a, double t) { const double foot=std::pow(std::max(1-t*k.H/(k.r*4.5),0.),2); return k.at(t)+ring(a,k.wide(t)*(1+.035*std::cos(11*a+t*5))+k.r*foot*(.35+.75*std::pow(std::fabs(std::cos(fl*a*.5+1.3)),3))); },9,k.H/3,tone(bark,.1),kRind);
-    const int n=b.n(9,5); for (int i=0;i<n;++i) { const double t=k.first+(.985-k.first)*i/(n-1), a=i*2.4+b.q(410+unsigned(i)), L=k.H*(.30-.17*(t-k.first)/(1-k.first))*(.85+.3*b.q(420+unsigned(i))); const V c=k.at(t), to=c+ring(a,L*(i==n-1 ? .05 : 1),L*.35); strand(m,c,to,-L*.05,k.wide(t)*.62,k.wide(t)*.2,tone(bark,.1),kRind,b.n(7,2),b.n(8,4)); for (int j=0;j<b.n(4,2);++j) { const double g=L*(.52-.07*j)*(i==n-1 ? 1.25 : 1); const V o=c+(to-c)*(1-.22*j)+ring(a+j*2.1,g*.28,g*.12); const double x=b.q(430+unsigned(i*4+j))*9; skin(m,b.n(22,8),b.n(9,4),[&](double q, double v) { const double e=std::sin(kPi*std::clamp(v,.004,.996)); return o+V{std::cos(q)*g*e*(1+.13*std::sin(4*q+x)+.09*std::sin(9*q+v*7+x)),std::sin(q)*g*e*(1+.13*std::sin(4*q+x)+.09*std::sin(9*q+v*7+x)),-g*.40*std::cos(kPi*v)*(1+.12*std::sin(5*q+x))}; },6,3,tone(times(leaf,.8+.4*b.q(470+unsigned(i*4+j))),.1),kLeaf); } }
+    Mesh& m=b.m; const Hues& h=b.h; const Rgb bark=mix(h.rind,{.17,.11,.07},.55), leaf=mix(times(b.leaf,2.5),{.07,.13,.03},.35); const int fl=5+int(b.q(400)*3); skin(m,b.n(40,9),b.n(26,8),[&](double a, double t) { const double foot=std::pow(std::max(1-t*k.H/(k.r*4.5),0.),2); return k.at(t)+ring(a,k.wide(t)*(1+.035*std::cos(11*a+t*5))+k.r*foot*(.35+.75*std::pow(std::fabs(std::cos(fl*a*.5+1.3)),3))); },9,k.H/3,tone(bark,.1),kRind);
+    if (b.fine) for (int i=0;i<34;++i) { const double g=2*kPi*i/34+b.q(700+unsigned(i))*.3, r=k.r*(1.5+2.6*b.q(740+unsigned(i))*b.q(780+unsigned(i))+.35); const V o=k.at(0)+ring(g,r,-.03); fern(m,V{o.x,o.y,-.75},(.55+.9*b.q(820+unsigned(i)))*(.6+.4*b.u),6+int(5*b.q(860+unsigned(i))),g,unsigned(b.seed*31+i),times(leaf,.9)); }
+    const int n=b.n(9,5); for (int i=0;i<n;++i) { const double t=k.first+(.985-k.first)*i/(n-1), a=i*2.4+b.q(410+unsigned(i)), L=k.H*(.30-.17*(t-k.first)/(1-k.first))*(.85+.3*b.q(420+unsigned(i))); const V c=k.at(t), to=c+ring(a,L*(i==n-1 ? .05 : 1),L*.35); strand(m,c,to,0,k.wide(t)*.62,k.wide(t)*.2,tone(bark,.1),kRind,b.n(7,2),b.n(8,4)); for (int j=0;j<b.n(4,2);++j) { const double g=L*(.52-.07*j)*(i==n-1 ? 1.25 : 1); const V o=c+(to-c)*(1-.22*j)+ring(a+j*2.1,g*.28,g*.12); const Rgb green=times(leaf,.8+.4*b.q(470+unsigned(i*4+j))); if (b.fine) { spray(m,c+(to-c)*(1-.22*j),o,g,std::min(int(100+16*g),200),unsigned(b.seed*97+i*4+j),green,bark); continue; } const double x=b.q(430+unsigned(i*4+j))*9; skin(m,b.n(22,8),b.n(9,4),[&](double q, double v) { const double e=std::sin(kPi*std::clamp(v,.004,.996)); return o+V{std::cos(q)*g*e*(1+.13*std::sin(4*q+x)+.09*std::sin(9*q+v*7+x)),std::sin(q)*g*e*(1+.13*std::sin(4*q+x)+.09*std::sin(9*q+v*7+x)),-g*.40*std::cos(kPi*v)*(1+.12*std::sin(5*q+x))}; },6,3,tone(green,.1),kLeaf); } }
 }
 inline double homeCanopy(const Build& b, int plan, int size) {
     Mesh& m=b.m; const Hues& h=b.h; const double u=b.u, R=b.R, k=1+.25*size; const Rgb flesh=mix(h.rind,b.q(1)<.5 ? h.second : h.glaze,.30); m.lit(1,0,.3,.5); const Trunk T{R*(.30+.10*b.q(2)),R*(7.5+3*b.q(3))*k,.60,.04*b.q(4),b.q(5)*6.3}; giant(b,T); m.lit(1,0,.3,.5);
@@ -154,6 +164,8 @@ inline Form hangway(const Land& l, const Style& s, double L) {
 }
 inline Form home(Manner way, const Land& l, const Style& s, double w, int size, int plan, unsigned seed) {
     Form f; for (int far=0;far<2;++far) { const Build b{far ? f.far : f.near,!far,s.unit,w*.5,s,hues(l,s),seed,l.leaf}; f.high=way==Manner::Mound ? homeMound(b,plan,size) : way==Manner::Grown ? homeGrown(b,plan,size) : way==Manner::Needle ? homeNeedle(b,plan,size) : way==Manner::Frozen ? homeFrozen(b,plan,size) : way==Manner::Carved ? homeCarved(b,plan,size) : way==Manner::Reef ? homeReef(b,plan,size) : homeCanopy(b,plan,size); const auto until=b.m.index.size(); for (const auto& e:b.eyes) { const V X=unit(cross(V{0,0,1},e.n)); if (open(b.m,e.p+e.n*.05,e.n,1.6,until) && open(b.m,e.p+e.n*.05+X*(e.r*.9),e.n,1.2,until) && open(b.m,e.p+e.n*.05-X*(e.r*.9),e.n,1.2,until)) cut(b,e); } }
-    f.smoke={{0,0,f.high*.8}}; f.walls={{{0,0,f.high*.3},{w*.40,0,f.high*.3}}}; f.until=150; return f;
+    f.smoke={{0,0,f.high*.8}}; f.walls={{{0,0,f.high*.3},{w*.40,0,f.high*.3}}}; f.until=150;
+    // Smoke has gone out at the top for years.
+    for (Mesh* m:{&f.near,&f.far}) { m->settle(); if (way==Manner::Mound || way==Manner::Carved) for (std::size_t i=0;i<m->points.size();++i) { const double z=m->points[i].z/f.high; m->light[i][2]=std::uint8_t(std::clamp(.35+.65*soft(.58,.95,z),0.,1.)*255); } } sky(f,s.unit); return f;
 }
 } // namespace genesis::world::abode

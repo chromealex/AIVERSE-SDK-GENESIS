@@ -17,6 +17,15 @@ constexpr double kPi=planet::kPi;
 /// One thing in three weights: near with everything; mid without what is smaller than a hand; far a few dozen triangles.
 struct Form { Mesh near, far; std::vector<V> smoke; std::vector<hamlet::Wall> walls; double until=130; double high=3; };
 
+/// How much of the sky every point sees, past the thing itself and the ground: a grid of what is filled, some ways out of each point through it. fine: the same for both.
+inline void sky(Form& f, double u) {
+    const Mesh& a=f.near; if (a.index.empty()) return; const V lo=a.low, d=a.high-a.low; const double big=std::max({d.x,d.y,d.z}), cell=std::max(big/96,.11*u); const int nx=int(d.x/cell)+3, ny=int(d.y/cell)+3, nz=int(d.z/cell)+3; std::vector<std::uint8_t> full(std::size_t(nx)*ny*nz,0); const auto at=[&](V p) -> std::ptrdiff_t { const int x=int((p.x-lo.x)/cell+1), y=int((p.y-lo.y)/cell+1), z=int((p.z-lo.z)/cell+1); return x<0 || y<0 || z<0 || x>=nx || y>=ny || z>=nz ? -1 : (std::ptrdiff_t(z)*ny+y)*nx+x; };
+    const auto P=[](const camp::Point& p) { return V{p.x,p.y,p.z}; }; for (std::size_t i=0;i<a.index.size();i+=3) { const auto& q=a.points[a.index[i]]; if (Stuff(q.n[3])==kLeaf && i/6%3) continue; const V o=P(q), x=P(a.points[a.index[i+1]])-o, y=P(a.points[a.index[i+2]])-o; const int k=std::clamp(int(std::sqrt(std::max(dot(x,x),dot(y,y)))/cell*1.2)+1,1,60); for (int s=0;s<=k;++s) for (int t=0;t<=k-s;++t) if (const auto c=at(o+x*(double(s)/k)+y*(double(t)/k)); c>=0) full[std::size_t(c)]=1; }
+    static const std::array<V,12> way=[] { std::array<V,12> w; for (int i=0;i<12;++i) { const double z=1-(i+.5)/12, r=std::sqrt(1-z*z), g=i*2.399963; w[std::size_t(i)]={r*std::cos(g),r*std::sin(g),z}; } return w; }();
+    for (Mesh* m:{&f.near,&f.far}) { m->settle(); for (std::size_t i=0;i<m->points.size();++i) { const auto& q=m->points[i]; if (m->light[i][0]<200) continue; if (Stuff(q.n[3])==kLeaf && q.v>.5f && i>=2) { m->light[i][0]=m->light[i-2][0]; continue; }      // both ends of a leaf see the same
+            const V n=unit(V{q.n[0]/127.5-1,q.n[1]/127.5-1,q.n[2]/127.5-1}), X=unit(cross(std::fabs(n.z)<.9 ? V{0,0,1} : V{1,0,0},n)), Y=cross(n,X), o=P(q)+n*(cell*1.8); double sum=0, all=0; for (const V& w:way) { const V g=X*w.x+Y*w.y+n*w.z; double s=0, step=cell; bool shut=false; double far=0; for (int k=0;k<11 && !shut;++k) { s+=step; step*=1.32; const V p=o+g*s; if (p.z<-.02) { shut=true; far=s; break; } const auto c=at(p); if (c>=0 && full[std::size_t(c)]) { shut=true; far=s; } } all+=w.z; if (!shut) sum+=w.z; else sum+=w.z*std::min(far/(6*u),1.)*.55; } m->light[i][0]=std::uint8_t(std::clamp(.10+.90*sum/all,0.,1.)*255); } }
+}
+
 // ----- outlines --------------------------------------------------------------------------------------------------------------------------------------------------
 /// The foot of a wall seen from above, against the clock: x, y and the way out. Sharp corners stand twice.
 struct Outline { std::vector<std::array<double,4>> p; double hx=1, hy=1; bool box=true; double bay=2.6, base=0, rise=2.6; };       // bay, base, rise: for kFacade, whose uv count bays along a side and storeys over the base
