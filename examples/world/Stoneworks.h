@@ -162,7 +162,7 @@ float skin(int s,vec2 p,float tone){ float near=smoothstep(.05,.012,fFoot), clos
   return h; }
 void main(){
   float net_=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))); if(net_<wX.w||net_>=wY.w) discard;
-  int s=int(v_stuff+.5); fChina=wMore.y; vec3 up=normalize(wAt.xyz*wAt.w+aEye.xyz), v=-normalize(v_pos), n=normalize(v_n), px=dFdx(v_pos)*wAt.w, py=dFdy(v_pos)*wAt.w, face=cross(px*64.,py*64.); face=dot(face,face)>1e-20?normalize(face):n; if(dot(face,v)<0.) face=-face; if(dot(n,face)<0.) n=-n;
+  int s=int(v_stuff+.5); fChina=wMore.y; vec3 up=normalize(wAt.xyz*wAt.w+aEye.xyz), v=-normalize(v_pos), n=normalize(v_n), px=dFdx(v_pos)*wAt.w, py=dFdy(v_pos)*wAt.w, face=cross(px*64.,py*64.); face=dot(face,face)>1e-20?normalize(face):n; if(dot(face,v)<0.) face=-face; if(s!=10&&dot(n,face)<0.) n=-n;
   float dist=length(v_pos)*wAt.w, foot=dist*wMore.x; fFoot=foot; float tone=v_l.b, wear=v_l.a, open=v_l.g, high=v_l.r*10.2, stand=1.-smoothstep(.45,.85,abs(dot(face,up))); vec2 p=v_uv, ux=dFdx(p), uy=dFdy(p);
   if(foot<.09){ float e=max(foot*1.1,.003), h0=skin(s,p,tone); vec2 g=vec2(skin(s,p+vec2(e,0.),tone)-h0,skin(s,p+vec2(0.,e),tone)-h0)/e; vec3 r1=cross(py,face), r2=cross(face,px); float det=dot(px,r1); if(abs(det)>1e-12){ vec3 T=(r1*ux.x+r2*uy.x)/det, B=(r1*ux.y+r2*uy.y)/det; g=clamp(g,-1.6,1.6); n=normalize(n-(T*g.x+B*g.y)*smoothstep(.09,.04,foot)); if(dot(n,v)<.02) n=normalize(n+v*(.03-dot(n,v))); } }
   float a=many(p*.16+3.), b=many(p*.83+tone*13.), c=foot<.12?many(p*4.3+tone*51.):.5, lift=dot(n,up), rough=.92; vec3 base=vec3(.4);
@@ -176,15 +176,16 @@ void main(){
   else if(s==3){ vec3 k=stones(3,p); float fade=smoothstep(.09,.02,foot); base=vec3(.245,.228,.202)*(.86+.34*(b-.35)+.10*(c-.5)); base*=mix(1.,.70+.60*k.y,fade); base=mix(base,base*vec3(1.22,1.02,.84),step(.78,k.z)*fade*.8); base=mix(base,vec3(.40,.385,.345),smoothstep(.0075,.003,k.x)*smoothstep(.02,.004,foot)*(.75-.5*wear)); base=mix(base,vec3(.125,.113,.098),smoothstep(.50,.80,runs)*stand*(.22+.35*wear)); base=mix(base,vec3(.42,.40,.36),smoothstep(.66,.8,many(vec2(p.x*1.1,p.y*.5)+40.))*.35*stand); }
   else if(s==4){ vec3 k=stones(4,p); float fade=smoothstep(.10,.025,foot); base=vec3(.185,.170,.146)*(.78+.45*b)*mix(1.,.80+.40*k.y,fade); base*=1.-.45*smoothstep(.016,.004,k.x)*smoothstep(.03,.007,foot); base*=1.+.12*(a-.5); }
   else if(s==8){ vec3 k=stones(8,p); float fade=smoothstep(.16,.035,foot); vec3 lo=fChina>.5?vec3(.185,.165,.138):vec3(.33,.25,.162), hi=fChina>.5?vec3(.375,.345,.295):vec3(.49,.39,.27); base=mix(lo,hi,clamp(mix(.5,k.y,fade)*.75+.5*(b-.3),0.,1.)); base*=.84+.32*c; if(fChina>.5) base=mix(base,base*vec3(1.12,1.,.86),step(.6,k.z)*fade); base*=1.-.5*smoothstep(.030,.006,k.x)*smoothstep(.07,.015,foot); base=mix(base,base*.6,smoothstep(.52,.82,runs)*.38*stand); base=mix(base,vec3(.41,.385,.34)*(fChina>.5?1.:.9),smoothstep(.60,.78,many(p*vec2(.55,.32)+60.))*.30*stand); }
-  else if(s==10){ base=mix(vec3(.060,.090,.022),vec3(.175,.165,.060),clamp(tone*.8+.35*(b-.5)+.3*max(-aSeason.y,0.),0.,1.))*(.75+.5*c); rough=.8; }
+  else if(s==10){ base=mix(vec3(.050,.080,.018),vec3(.120,.135,.040),clamp(tone*.8+.35*(b-.5)+.3*max(-aSeason.y,0.),0.,1.))*(.75+.5*c); rough=.8; }
   else { base=vec3(.085,.088,.086)*(.8+.5*b)*(.7+.6*fract(p.x/.24)); rough=.75; }
   // Sand and soil: thick at the foot with a torn edge, on every ledge, in the lee. In China lichen, moss and grass on what nobody keeps.
   float low=smoothstep(1.,.0,(high-.2)/(.35+1.1*b)+.4*(c-.5)), lies=smoothstep(.55,.95,lift);
   if(s==10) low=lies=0.;
-  if(fChina>.5&&s!=10){ vec3 soil=vec3(.175,.135,.085); base=mix(base,soil,low*.55*stand); float old=wear*wear; vec3 lichen=mix(vec3(.155,.160,.095),vec3(.32,.32,.25),speck(p*1.9)); base=mix(base,lichen,smoothstep(.52,.72,many(p*.7+9.)+.10*(c-.5))*(.12+.45*old)); float grown=lies*(s==6?smoothstep(.15,.6,wear):old)*smoothstep(.30,.56,a*.5+b*.5+.15*c); vec3 grass=mix(vec3(.085,.105,.035),vec3(.20,.17,.085),clamp(.5+.5*aSeason.y,0.,1.)*.8+.2*c); base=mix(base,grass*(.6+.8*c),grown*.92); }
+  if(fChina>.5&&s!=10){ vec3 soil=vec3(.175,.135,.085); base=mix(base,soil,low*.55*stand); float old=wear*wear; vec3 lichen=mix(vec3(.155,.160,.095),vec3(.32,.32,.25),speck(p*1.9)); base=mix(base,lichen,smoothstep(.52,.72,many(p*.7+9.)+.10*(c-.5))*(.12+.45*old)); float grown=lies*(s==6?smoothstep(.15,.6,wear):old)*smoothstep(.30,.56,a*.5+b*.5+.15*c); vec3 grass=mix(vec3(.075,.098,.030),vec3(.17,.15,.070),clamp(.5+.5*aSeason.y,0.,1.)*.40+.25*c); base=mix(base,grass*(.6+.8*c),grown*.92); }
   else if(s!=10){ vec3 sand=vec3(.400,.298,.188)*(.88+.24*c); base=mix(base,sand,clamp(max(low*.75,lies*(.25+.65*b)*(s==1?.3:1.)),0.,.9)*(s==7?.4:1.)); }
   base=snowed(base,n,up,1.);
   float mu=dot(up,aTo.xyz), day=smoothstep(-.02,.04,mu), nl=max(dot(n,aTo.xyz),0.)*(s==7?1.:smoothstep(-.02,.10,dot(face,aTo.xyz))), shade=nl>0.&&open>.02?sunShade(v_pos,face):0., nv=clamp(dot(n,v),.02,1.);
+  if(s==10){ nl=clamp(.42+.58*dot(n,aTo.xyz),0.,1.); vec3 lit=dot(face,aTo.xyz)<0.?-face:face; shade=mix(.35,1.,sunShade(v_pos,lit)); }      // leaves let light through, both sides are bright
   if(s==7) shade*=smoothstep(-.10,.12,dot(face,aTo.xyz));
   vec3 land=fChina>.5?vec3(.11,.10,.06):vec3(.40,.30,.19), back=land*(v_sun*max(mu,0.)*day+v_sky); float crease=mix(.62,1.,smoothstep(0.,1.6,high));
   vec3 light=v_sun*nl*shade*day+open*crease*(v_sky*(.5+.5*lift)+back*(.5-.5*lift)*.8)+back*.05*(1.-open);

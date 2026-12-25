@@ -398,15 +398,15 @@ inline void towerBody(Masonry& m, const Chain& c, double t, std::uint32_t seed, 
 }
 /// Grass, bushes and loose bricks on the top of a bay nobody keeps; L, R: its corners at the left and the right hand.
 inline void overgrown(Masonry& m, P3 L0, P3 R0, P3 L1, P3 R1, double ruin, std::uint32_t seed, int detail) {
-    const auto on=[&](double f, double g) { const P3 a=R0+(R1-R0)*f, b=L0+(L1-L0)*f; return a+(b-a)*g; }; const int many=int((detail ? 3 : 7)*ease(.1,.75,ruin)+dice(seed,40));
+    const auto on=[&](double f, double g) { const P3 a=R0+(R1-R0)*f, b=L0+(L1-L0)*f; return a+(b-a)*g; }; const int many=int((detail ? 4 : 10)*ease(.1,.75,ruin)+dice(seed,40));
     for (int i=0;i<many;++i) {
         const auto k=std::uint32_t(i*37+50); const double big=dice(seed,k), size=i%3 ? .16+.22*big : .28+.75*big*big; const P3 o=on(dice(seed,k+1),.06+.88*dice(seed,k+2)); m.stuff=Leaves; m.tone=dice(seed,k+3); m.sky=.9;
         // Leaves look outwards from the middle of the bush; a tuft of grass is a bush of upright blades.
-        const bool tuft=i%3; const int leaves=tuft ? (detail ? 4 : 9) : (detail ? 12 : 44); for (int q=0;q<leaves;++q) {
-            const auto h=k*131+std::uint32_t(q)*5; const double a=2*kPi*dice(seed,h), z=tuft ? .25+.3*dice(seed,h+1) : -.1+1.1*dice(seed,h+1), w=std::sqrt(std::max(0.,1-z*z)), far=size*(.65+.35*dice(seed,h+2)), t=2*kPi*dice(seed,h+3); const P3 out{std::cos(a)*w,std::sin(a)*w,z};
+        const bool tuft=i%3; const int leaves=tuft ? (detail ? 4 : 12) : (detail ? 30 : 60+int(110*size)); for (int q=0;q<leaves;++q) {
+            const auto h=k*131+std::uint32_t(q)*5; const double a=2*kPi*dice(seed,h), z=tuft ? .25+.3*dice(seed,h+1) : -.1+1.1*dice(seed,h+1), w=std::sqrt(std::max(0.,1-z*z)), far=size*(tuft ? .65+.35*dice(seed,h+2) : std::cbrt(.08+.92*dice(seed,h+2))), t=2*kPi*dice(seed,h+3); const P3 out{std::cos(a)*w,std::sin(a)*w,z};
             if (tuft) { const P3 side{-out.y,out.x,0}, root=o+P3{out.x,out.y,0}*(size*.15), tip=o+P3{out.x*far*.6,out.y*far*.6,far*1.3}; const double b=.018+(detail ? .02 : 0); const P3 n{out.x*.3,out.y*.3,.95}; m.sky=.55; const auto p0=m.point(root-side*b,n,0,0); m.point(root+side*b,n,1,0); m.sky=1; m.point(tip,n,.5,1); for (const auto c:{0u,1u,2u}) m.index.push_back(p0+c); continue; }
-            P3 x=crossed(out,{0,0,1}); x=x*(1/std::max(std::sqrt(dotted(x,x)),1e-6)); const P3 y=crossed(out,x), u=x*std::cos(t)+y*std::sin(t), v=y*std::cos(t)-x*std::sin(t), c=o+P3{out.x,out.y,out.z*.85+.35}*far; const double l=size*(detail ? .42 : .22), b=l*.55; const P3 n=out*.6+P3{0,0,.55}; m.sky=.45+.5*std::clamp(z,0.,1.);
-            const auto p0=m.point(c-u*l,n,0,.5); m.point(c-v*b,n,.5,0); m.point(c+u*l,n,1,.5); m.point(c+v*b,n,.5,1); const bool turned=dotted(crossed(u,v),out)<0; for (const auto e:{0u,1u,2u,0u,2u,3u}) m.index.push_back(p0+(turned ? (4-e)&3 : e)); } }
+            const P3 u{std::cos(t),std::sin(t),dice(seed,h+4)-.35}, v{-std::sin(t)*.9+out.x*.4,std::cos(t)*.9+out.y*.4,.6*z}, c=o+P3{out.x,out.y,out.z*.8+.3}*far; const double l=(.055+.05*dice(seed,h+1))*(detail ? 2 : 1), b=l*.55; const P3 n=out*.55+P3{0,0,.6}; m.sky=.35+.6*std::clamp(z*.6+far/size*.4,0.,1.);
+            const auto p0=m.point(c-u*l-v*b*.5,n,0,0); m.point(c+v*b,n,.5,1); m.point(c+u*l-v*b*.5,n,1,0); for (const auto e:{0u,1u,2u}) m.index.push_back(p0+e); } }
     if (!detail) for (int i=0;i<4;++i) if (dice(seed,20+std::uint32_t(i))<ruin) { const double t=2*kPi*dice(seed,24+std::uint32_t(i)); m.stuff=Rubble; m.tone=.35+.4*dice(seed,28+std::uint32_t(i)); m.box(on(dice(seed,32+std::uint32_t(i)),dice(seed,36+std::uint32_t(i)))+P3{0,0,.03},{std::cos(t),std::sin(t),0},{-std::sin(t),std::cos(t),0},{0,0,1},.19,.095,.05); }
     m.sky=1; m.tone=.5;
 }
