@@ -41,7 +41,11 @@ public:
     void look(double dx, double dy) { heading_+=dx*.0032; look_=std::clamp(look_+dy*.0032,-1.5607,1.5607); own_=true; }
     void stroke(double ahead, double aside, double up, bool fast) { const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); push_={aside/l,up/l,ahead/l}; fast_=fast; if (pushed()) { going_=false; reach_=0; } }
     bool pushed() const { return push_.x!=0 || push_.y!=0 || push_.z!=0; }
-    void wheel(double f) { going_=false; reach_-=f*(6+std::min(room(eye_)*2.5,500.)); }
+    /// `by`: along which look, right, up and ahead of the eyes: to what is seen there (World::aim). The steps are those of an open sea, tens of times wider than in the rooms of Reach.h.
+    void wheel(double f, Vec by={0,0,1}) {
+        going_=false; const Vec a{std::cos(heading_),0,std::sin(heading_)}, ahead=a*std::cos(look_)+Vec{0,std::sin(look_),0}, right{-std::sin(heading_),0,std::cos(heading_)};
+        by_=planet::normalize(right*by.x+planet::cross(right,ahead)*by.y+ahead*by.z); reach_-=f*(6+std::min(room(eye_)*2.5,500.));
+    }
     bool moving() const { return on_ && (going_ || reach_!=0 || planet::length(way_)>1e-3); }
     void step(double dt) {
         dt=std::clamp(dt,0.,.1); t_=std::fmod(t_+dt,36000.); if (!on_) return; const Vec was=eye_;
@@ -61,7 +65,7 @@ public:
 private:
     static constexpr double kTurn=planet::kPi/180;
     bool on_=false, going_=false, fast_=false, own_=false; Stop goal_=Away; double t_=40, born_=0;
-    Vec eye_{}, way_{}, push_{}, from_{}, there_{}; double heading_=0, look_=0, h0_=0, p0_=0, gone_=0, takes_=1, high_=0, reach_=0, speed_=0;
+    Vec eye_{}, way_{}, push_{}, by_{0,0,1}, from_{}, there_{}; double heading_=0, look_=0, h0_=0, p0_=0, gone_=0, takes_=1, high_=0, reach_=0, speed_=0;
 
     static double ease(double t) { t=std::clamp(t,0.,1.); return t*t*(3-2*t); }
     static double turnTo(double from, double to) { return std::remainder(to-from,2*planet::kPi); }
@@ -74,7 +78,7 @@ private:
         const double free=std::max(room(eye_),4.), full=fast_ ? std::clamp(free*3,60.,900.) : std::clamp(free,14.,260.); const Vec a{std::cos(heading_),0,std::sin(heading_)}, ahead=a*std::cos(look_)+Vec{0,std::sin(look_),0}, right{-std::sin(heading_),0,std::cos(heading_)};
         const Vec want=right*(push_.x*full)+Vec{0,push_.y*full,0}+ahead*(push_.z*full); way_=way_+(want-way_)*(1-std::exp(-dt*4)); if (!pushed() && planet::length(way_)<1e-3) way_={};
         const double part=reach_*std::min(1.,dt*7); reach_-=part; if (std::fabs(reach_)<1e-3) reach_=0;
-        const Vec go=way_*dt+ahead*part; const double l=planet::length(go); if (l<1e-7) return;
+        const Vec go=way_*dt+by_*part; const double l=planet::length(go); if (l<1e-7) return;
         for (double left=l;left>1e-6;) { const double s=std::min(left,std::max(room(eye_)*.7,1.)); eye_=eye_+go*(s/l); keep(); left-=s; }      // never farther at once than there is room
         const double r=std::hypot(eye_.x,eye_.z); if (r>kSide) { eye_.x*=kSide/r; eye_.z*=kSide/r; }
     }

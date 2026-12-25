@@ -59,8 +59,8 @@ struct Maker : arbor::Maker {
     /// Bark round a limb: whole pictures one after another, so that no furrow is cut.
     void bark(const std::function<V(double,double,double)>& f, double round, double L, int rows, int cols, const std::function<int(double)>& hold) {
         const int strips=std::max(1,int(std::lround(round/3.0))), n=std::max(1,int(std::lround(L/4.2))); const double cut=copy<2 ? arbor::kFurrow*1.1 : 0;
-        for (int k=0;k<n;++k) for (int i=0;i<strips;++i) { const Skin2 plain=[&](double u, double v) { return f(2*kPi*(i+1-v)/strips,(k+u)/n,0); };
-            const Skin2 rough=[&](double u, double v) { return f(2*kPi*(i+1-v)/strips,(k+u)/n,cut*(1-.6*(k+u)/n)*(arbor::furrows(float(u),float(v),std::uint32_t(g.seed))-.62)); };
+        for (int k=0;k<n;++k) for (int i=0;i<strips;++i) { const Skin2 plain=[&](double u, double v) { return f(2*kPi*(i+v)/strips,(k+u)/n,0); };
+            const Skin2 rough=[&](double u, double v) { return f(2*kPi*(i+v)/strips,(k+u)/n,cut*(1-.6*(k+u)/n)*(arbor::furrows(float(u),float(v),std::uint32_t(g.seed))-.62)); };
             sheet(Bark,0,rows,cols,cut>0 ? rough : plain,{},{1,1,1},[&](double u) { return hold((k+u)/n); },&plain); }
     }
     void wood() {

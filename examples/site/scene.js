@@ -62,11 +62,13 @@ window.GenesisScene = async (canvas, o) => {
     (canvas.closest('.explore') || canvas.parentElement).append(menu); const w = menu.offsetWidth, h = menu.offsetHeight; menu.style.transform = `translate(${Math.round(clamp(n.x * W - w / 2, 8, W - w - 8))}px,${Math.round(clamp(n.y * H + 18 + h > H - 8 ? n.y * H - 18 - h : n.y * H + 18, 8, H - h - 8))}px)`;
     addEventListener('pointerdown', aside, true); addEventListener('keydown', escape, true);
   }
-  /// The wheel or two fingers draw the picture nearer over a star that is not the one at hand: the camera goes to it (gestures() of world.js asks first). k < 0: nearer.
+  /// The wheel or two fingers draw the picture nearer over a star or a world that is not the one at hand: the camera goes to it (gestures() of world.js asks first). k < 0: nearer.
   let drawn = 0, heard = 0, taken = false; view.lead = (k, x, y, fingers) => {
     const t = performance.now(), on = t - heard < 400; heard = t; if (menu) shut(); if (!on) { drawn = 0; taken = false; } if (taken) return k < 0 || fingers; if (k >= 0) { drawn = 0; return false; } drawn += k;
-    const at = view.state().body, me = sunOf({ id: at }); if (!me || drawn > (fingers ? -.12 : -.05) || view.state().flying) return false;
-    let best = null, least = fingers ? 56 : 40; for (const n of seen) { const s = sunOf(n); if (!s || s.root !== me.root) continue; const d = gap(n, { x, y }); if (d < Math.max(least, n.radius * near)) { least = d; best = n; } }
+    const at = view.state().body, me = sunOf({ id: at }); if (drawn > (fingers ? -.12 : -.05) || view.state().flying || shut_()) return false;
+    let best = null, least = fingers ? 56 : 40; if (me) for (const n of seen) { const s = sunOf(n); if (!s || s.root !== me.root) continue; const d = gap(n, { x, y }); if (d < Math.max(least, n.radius * near)) { least = d; best = n; } }
+    // No star there: another world, a planet or a moon, whose name is seen or whose disc is large enough to be one.
+    if (!best && /^(orbit|low|air)$/.test(view.mode)) { least = fingers ? 40 : 26; for (const n of seen) { if (!n.id || n.id === at || n.craft || n.place || n.spot || n.galaxy || n.heap || sunOf(n) || !(tags.get(n.id) || {}).word && n.radius * near < DISC) continue; const d = gap(n, { x, y }); if (d < Math.max(least, n.radius * near)) { least = d; best = n; } } }
     if (!best || best.id === at || best.heap && best.heap.some(q => q.id === at)) return false; taken = true; o.onPick(best); return true;
   };
   function names() {
