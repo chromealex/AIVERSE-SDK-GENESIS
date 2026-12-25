@@ -1040,6 +1040,10 @@ add_test(NAME world_clinkers COMMAND world_clinkers)
 add_executable(world_nation examples/world/nation_check.cpp)
 target_include_directories(world_nation PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME world_nation COMMAND world_nation)
+# How a people comes to its houses, storeys and streets by itself (src/Shelter.h, docs/shelter.md).
+add_executable(shelter tests/Shelter.cpp)
+target_include_directories(shelter PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME shelter COMMAND shelter)
 # What a people does to its own planet, and what of it comes back (src/Footprint.h).
 add_executable(footprint tests/Footprint.cpp)
 add_test(NAME footprint COMMAND footprint)
