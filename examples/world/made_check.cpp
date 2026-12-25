@@ -1,8 +1,10 @@
 // The animals a planet's numbers give (Made.h), on the ground those numbers give: many kinds, each of them met somewhere on it, bodies that
 // the scene can open, the same twice.
 //   c++ -std=c++20 -O2 -I. examples/world/made_check.cpp examples/planet/Open.cpp -o made_check && ./made_check examples/site/alien/systems.json [NAME]
+#include "Census.h"
 #include "FaunaTable.h"
 #include "Made.h"
+#include "SeaMade.h"
 #include "../planet/Imagine.h"
 #include <atomic>
 #include <cstdio>
@@ -34,13 +36,24 @@ void planet_(const std::string& id, const std::string& numbers, Report& r) {
     auto maps=planet::imagine(numbers,256); r.check(!maps.globe.empty(),id+": no ground"); if (maps.globe.empty()) return;
     const auto picture=[&](std::vector<std::uint8_t>& p) { planet::Picture q; q.width=128; q.height=64; q.rgb=std::move(p); return q; };
     const auto s=planet::open({maps.globe,256,128,maps.relief.data(),picture(maps.life),picture(maps.ground),{},{}}); r.check(bool(s),id+": the ground does not open"); if (!s) return;
+    // Who of them all has a place there (Census.h). There are hundreds, they are not one body in many colours, and a page has a few telling ones to name.
+    std::vector<char> here(std::size_t(n),1); if (!film) {
+        const std::string water=made::waters(id,l.in); auto count=census::count(text,water); for (int q=0;q<count.kSteps;++q) count.step(*s,q); const auto living=count.living(); std::fill(here.begin(),here.end(),0); for (int k:living.land) here[std::size_t(k)]=1;
+        std::set<int> ways; for (int k:living.land) ways.insert(made::rank(l.kinds[std::size_t(k)])); const double dryness=double(l.in.planet.env.ocean_permille); char q[200]; std::snprintf(q,sizeof q,"%s: %zu of %d kinds of the land have a place, %zu of the water, %zu ways of life\n",id.c_str(),living.land.size(),n,living.sea.size(),ways.size()); r.text+=q;
+        r.check(living.land.size()>=100 && ways.size()>=6,id+": too few kinds"); r.check(dryness<100 || living.sea.size()>=60,id+": too few kinds in the water");
+        std::set<std::string> said; std::istringstream lines(water); int all_=0; for (std::string one;std::getline(lines,one);++all_) { const auto a=one.find('|')+1; said.insert(one.substr(a,one.find('|',a)-a)); } r.check(int(said.size())==all_,id+": two kinds of the water of one name");
+        double near=1; const made::B::Species *a=nullptr, *b=nullptr; for (std::size_t i=0;i<l.kinds.size();++i) for (std::size_t j=0;j<i;++j) if (l.kinds[i].realm>=0) if (const double d=made::B::unlike(l.kinds[i].genome,l.kinds[j].genome,l.kinds[i].massKg,l.kinds[j].massKg);d<near) { near=d; a=&l.kinds[i]; b=&l.kinds[j]; } r.check(near>=.15,id+": one body twice: "+(a ? a->name+" and "+b->name : ""));
+        // Not everybody everywhere: at one place live a few dozen at most, and those of two far places are others.
+        std::size_t most=0; for (double lat=-60;lat<=60;lat+=30) for (double lon=-180;lon<180;lon+=45) { std::size_t m=0; for (int k:living.land) { const auto& K=kinds[std::size_t(k)]; m+=K.lands.empty() || std::any_of(K.lands.begin(),K.lands.end(),[&](const auto& L) { return Fauna::within(L,lat,lon); }); } most=std::max(most,m); } r.check(most*2<living.land.size(),id+": "+std::to_string(most)+" kinds at one place"); }
     // Sites all over the planet, as the workers answer for a search.
     std::vector<int> fits(std::size_t(n),0); int dry=0, empty=0; std::map<int,int> warm;
     for (int f=0;f<6;++f) for (int y=0;y<2;++y) for (int x=0;x<2;++x) { std::vector<std::uint8_t> bytes; growFauna(*s,{f,1,x,y},bytes);
-        for (std::size_t i=0;i<bytes.size();i+=sizeof(Site)*2) { Site q; std::memcpy(&q,bytes.data()+i,sizeof q); if (!q.dry) continue; ++dry; ++warm[int(std::floor(q.warm/10))*10]; int ground=0;
-            for (int k=0;k<n;++k) { const auto& K=kinds[std::size_t(k)]; if (K.trees.in(q.trees/255.) && K.sand.in(q.sand/255.) && K.ice.in(q.ice/255.) && K.grass.in(q.grass/255.) && K.warm.in(q.warm) && K.high.in(q.height)) { ++fits[std::size_t(k)]; ground+=!K.flies(); } } empty+=!ground && q.ice<100; } }
+        for (std::size_t i=0;i<bytes.size();i+=sizeof(Site)*2) { Site q; std::memcpy(&q,bytes.data()+i,sizeof q); if (!q.dry) continue; ++dry; ++warm[int(std::floor(q.warm/10))*10]; int ground=0; const Vec d=faunaSpot({f,faunaLevel(s->radius()),q.x,q.y}); const double lat=planet::latitude(d), lon=planet::longitude(d);
+            for (int k=0;k<n;++k) { const auto& K=kinds[std::size_t(k)]; if ((K.lands.empty() || std::any_of(K.lands.begin(),K.lands.end(),[&](const auto& L) { return Fauna::within(L,lat,lon); })) && K.trees.in(q.trees/255.) && K.sand.in(q.sand/255.) && K.ice.in(q.ice/255.) && K.grass.in(q.grass/255.) && K.warm.in(q.warm) && K.high.in(q.height)) { ++fits[std::size_t(k)]; ground+=!K.flies(); } } empty+=!ground && q.ice<100; } }
     char t[300]; std::snprintf(t,sizeof t,"%s: %d kinds, %d dry sites, %.0f %% without a ground animal, degrees",id.c_str(),n,dry,100.*empty/std::max(1,dry)); r.text+=t; for (auto [w,c]:warm) r.text+=" "+std::to_string(w)+":"+std::to_string(c*100/std::max(1,dry)); r.text+="\n";
-    for (int k=0;k<n;++k) { const auto& K=l.kinds[std::size_t(k)]; std::snprintf(t,sizeof t,"  %2d %-24s %8.1f kg, %5.2f m long, %5.2f m tall, on %4.1f %% of the land\n",k,K.name.c_str(),K.massKg,K.length,K.tall,100.*fits[std::size_t(k)]/std::max(1,dry)); r.text+=t; r.check(fits[std::size_t(k)]*50>=dry,id+": "+K.name+" has nowhere to live"); }
+    for (int k=0;k<n;++k) { const auto& K=l.kinds[std::size_t(k)]; std::snprintf(t,sizeof t,"  %2d %-24s %8.1f kg, %5.2f m long, %5.2f m tall, on %4.1f %% of the land\n",k,K.name.c_str(),K.massKg,K.length,K.tall,100.*fits[std::size_t(k)]/std::max(1,dry)); if (k<24) r.text+=t; if (film) r.check(fits[std::size_t(k)]*50>=dry,id+": "+K.name+" has nowhere to live"); }
+    // What was counted from afar is so from near as well: hardly anybody who was counted has no place there.
+    if (!film) { int lost=0, all_=0; for (int k=0;k<n;++k) if (here[std::size_t(k)]) { ++all_; lost+=!fits[std::size_t(k)]; } r.text+="  "+std::to_string(lost)+" of "+std::to_string(all_)+" not met in a coarse search\n"; r.check(lost*12<=all_,id+": "+std::to_string(lost)+" kinds were counted that have nowhere to live"); }
     r.check(empty*5<dry || std::any_of(l.kinds.begin(),l.kinds.end(),[](const auto& s) { return s.sand.hi<1; }),id+": too much empty land");
     // One body of each plan, whole.
     std::set<int> plans; for (int k=0;k<n;++k) { if (!plans.insert(int(l.kinds[std::size_t(k)].genome.plan)).second) continue; const auto o=made::whole(l,k,512); const planet::Json g(object(o.glb,20)); const std::string who=id+": "+l.kinds[std::size_t(k)].name;
@@ -86,10 +99,11 @@ Roots roots(const made::C::Body& b) {
 }
 
 /// The bodies of all planets with a table of their speeds, for world_tread (do their feet stand on the ground?) and world_skin (is their skin whole when they move?).
-int bodies(const std::vector<std::pair<std::string,std::string>>& living, const std::string& to) {
+/// Of the kinds of the parts of a planet one in `few`, from `first` on: there are thousands.
+int bodies(const std::vector<std::pair<std::string,std::string>>& living, const std::string& to, int few, int first) {
     std::filesystem::create_directories(to); std::vector<std::string> rows(living.size()); std::atomic<int> smooth{0}, lame{0}, torn{0}; std::vector<std::thread> hands;
     for (std::size_t p=0;p<living.size();++p) hands.emplace_back([&,p] { made::List l; const planet::Json j(living[p].second); if (!made::read(j,l.in)) return; l.kinds=made::kinds(l.in);
-        for (std::size_t i=0;i<l.kinds.size();++i) { const auto& k=l.kinds[i]; const std::string name=living[p].first+"-"+std::to_string(i); auto body=made::C::make(k.genome); const auto& g=k.genome; using P=made::C::Plan;
+        for (std::size_t i=0;i<l.kinds.size();++i) { const auto& k=l.kinds[i]; if (k.realm>=0 && int(i)%(k.genome.roll ? std::min(few,5) : few)!=first%(k.genome.roll ? std::min(few,5) : few)) continue; const std::string name=living[p].first+"-"+std::to_string(i); auto body=made::C::make(k.genome); const auto& g=k.genome; using P=made::C::Plan;
             if (!g.guise && g.plan!=P::upright && g.plan!=P::home && g.plan!=P::seed && g.plan!=P::whirl) { static constexpr double least[]{.17,.27,.30,.17,.21,.38}; const auto look=rough(body,made::C::paint(body)); if (look.slope<least[int(g.cover)] || look.blank>.12) { ++smooth; std::printf("FAIL %s: the hide is too smooth, slope %.3f of %.3f, blank on %.1f %%\n",name.c_str(),look.slope,least[int(g.cover)],100*look.blank); } }
             if (const auto fault=feet(body);!fault.empty()) { ++lame; std::printf("FAIL %s: %s\n",name.c_str(),fault.c_str()); }
             if (const auto r=roots(body);r.loose || r.smeared>.28) { ++torn; std::printf("FAIL %s: %d horns, tines or claws start in the air, the skin is drawn out on %.0f %% of a leg\n",name.c_str(),r.loose,100*r.smeared); }
@@ -100,7 +114,7 @@ int bodies(const std::vector<std::pair<std::string,std::string>>& living, const 
 int main(int argc, char** argv) {
     const std::string all=slurp(argc>1 ? argv[1] : "examples/site/alien/systems.json"), want=argc==3 ? argv[2] : ""; std::vector<std::pair<std::string,std::string>> living;
     for (std::size_t at=0;(at=all.find("\"numbers\"",at))!=std::string::npos;) { const std::string own=object(all,all.find('{',at)); at+=9; const planet::Json j(own); if ((j.word("stage")!="animals" && !j.has("cast")) || (!want.empty() && j.word("name")!=want)) continue; std::string id=(j.has("cast") ? "film-" : "life-")+j.word("name"); for (auto& c:id) c=char(std::tolower(c)); living.push_back({id,own}); }
-    if (argc>3 && std::string(argv[2])=="--bodies") return bodies(living,argv[3]);
+    if (argc>3 && std::string(argv[2])=="--bodies") return bodies(living,argv[3],argc>4 ? std::max(1,std::atoi(argv[4])) : 40,argc>5 ? std::atoi(argv[5]) : 0);
     std::vector<Report> r(living.size()); std::vector<std::thread> hands; for (std::size_t i=0;i<living.size();++i) hands.emplace_back([&,i] { planet_(living[i].first,living[i].second,r[i]); }); for (auto& h:hands) h.join();
     int bad=living.empty(); for (const auto& q:r) { std::fputs(q.text.c_str(),stdout); bad+=q.bad; } std::printf("%zu planets, %d faults\n",living.size(),bad); return bad!=0;
 }

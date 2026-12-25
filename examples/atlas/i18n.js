@@ -17,7 +17,9 @@ const known=c=>{c=String(c||'').slice(0,2).toLowerCase();return NAMES[c]?c:/^(be
 const asked=known(new URLSearchParams(location.search).get('lang'));if(asked)store.set(asked);
 let code=asked||known(store.get())||(navigator.languages||[navigator.language]).map(known).find(Boolean)||'en';
 const LOCALES={ru:'ru-RU',en:'en-GB',es:'es-ES',pt:'pt-BR',fr:'fr-FR',de:'de-DE',zh:'zh-CN',ja:'ja-JP'},books={},folders=new Set(),got=new Map();      // got: the dictionaries asked for, by address
-let LOCALE,words,plural;const say=(words,text,v)=>{let s=words[text];if(s==null){const m=/^(\s*)([^]*?)(\s*)$/.exec(text);s=words[m[2]]!=null?m[1]+words[m[2]]+m[3]:text;}if(v)s=s.replace(/\{(\w+)\}/g,(m,k)=>v[k]??m);return s;};
+// A kind of animal and where it lives, a no-break space between them (named() of examples/world/Made.h): each has an entry of its own.
+const pair=(words,text)=>{const i=text.indexOf('\u00a0'),a=i>0&&words[text.slice(0,i)],b=a&&words[text.slice(i+1)];return !b?text:words['#where']==='first'?b+a:a+' '+b;};
+let LOCALE,words,plural;const say=(words,text,v)=>{let s=words[text];if(s==null){const m=/^(\s*)([^]*?)(\s*)$/.exec(text);s=words[m[2]]!=null?m[1]+words[m[2]]+m[3]:pair(words,text);}if(v)s=s.replace(/\{(\w+)\}/g,(m,k)=>v[k]??m);return s;};
 const speak=c=>{code=c;LOCALE=LOCALES[c];words=books[c]=books[c]||{};plural=new Intl.PluralRules(LOCALE);};speak(code);
 const RU={'планета':['планета','планеты','планет'],'день':['день','дня','дней'],'год':['год','года','лет'],'нога':['нога','ноги','ног'],'вид животных':['вид животных','вида животных','видов животных'],'вид растений':['вид растений','вида растений','видов растений'],
   'вид':['вид','вида','видов'],'форма':['форма','формы','форм'],'форма растений':['форма растений','формы растений','форм растений'],'3D-модель':['3D-модель','3D-модели','3D-моделей'],'крыло':['крыло','крыла','крыльев'],

@@ -5,6 +5,7 @@
 //   globe.json   plants.generated: true      an invented planet, or the world of a film that says so. Never the Earth nor a real planet
 //   plants.undergrowth: true                 the trees of the planet stay (Flora.h), and under them grow kinds of the herbarium: none of its trees
 //   plants.blooming: 1 .. 5                  of those so many are showy flowers near the ground (herbarium::blooming())
+//   plants.glade: metres                     the trees leave the places of herds and groves open that far (Spot.h)
 //   model        gen:PLANET:plant:NUMBER     NUMBER: place in herbs(); main trees come first
 //
 // Same numbers, same list, wherever it is made: the worker that plants the trees and the page that draws them each make their own.
@@ -68,7 +69,7 @@ inline void settle(Wood& w, const std::vector<herbal::Species>& all, const std::
         for (std::size_t i=0;i<all.size();++i) { const auto& s=all[i]; WoodKind k; k.model=named(i); k.share=s.share; k.metres=std::clamp(s.tallM,.02,120.); k.storey=storey(k.metres,w.heightM); k.open=s.open; k.bush=s.bush; k.from=s.warmFrom-1.5; k.full=s.warmFrom+1.5; k.fade=s.warmTo-1.5; k.to=s.warmTo+1.5; k.yearly=true; w.kinds.push_back(k); }
         return;
     }
-    w.kinds.clear(); w.own=true; double sum=0; float mean[3]{};
+    w.kinds.clear(); w.own=true; w.scrub=.9; double sum=0; float mean[3]{};
     // Room for crowns as wide as these have: twice as wide as the planet's plain numbers say, they would stand in one another.
     const double roof=roofOf(all); { double wide=0, n=0; for (const auto& s:all) if (!storey(s.tallM,roof) && s.warmTo>12) { wide+=s.share*s.wideM; n+=s.share; } if (n>0) w.crownM=std::clamp(wide/n*.70,2.,24.); w.heightM=roof; }
     for (std::size_t i=0;i<all.size();++i) {
@@ -79,4 +80,6 @@ inline void settle(Wood& w, const std::vector<herbal::Species>& all, const std::
     }
     for (int i=0;i<3;++i) w.leaf[i]=mean[i]/float(sum);
 }
+/// The same from the numbers of a planet. plants.glade: metres its trees leave open round every place where a herd or a grove may stand (Wood::glade).
+inline void settle(Wood& w, const Json& j, const std::string& id) { settle(w,herbs(j),id,beneath(j)); w.glade=j.number("plants.glade",w.glade); }
 } // namespace genesis::planet
