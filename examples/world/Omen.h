@@ -71,10 +71,14 @@ vec3 streaks(vec2 q,float many,float pace,float len,float share,float seed){ vec
     float body=smoothstep(wide*1.6,wide*.3,off)*exp(-3.2*max(back,0.)/len)*smoothstep(-.004,.0,back), lamp=exp(-off*off/(wide*wide*2.2)-back*back/(wide*wide*26.)), live=smoothstep(0.,.12,fract(t))*smoothstep(1.,.6,fract(t)); sum+=(vec3(1.,.30,.06)*body*1.5+vec3(1.,.62,.26)*lamp*1.5)*live; } return sum; }
 void main(){ vec3 d=lensRay(vUv); float along=lensAlong(d); gl_FragDepth=lensDepth(4.e5,along); float e=dot(d,oUp.xyz); if(e<-.04) discard;
   float el=asin(clamp(e,-1.,1.)), az=atan(dot(d,oSide.xyz),dot(d,oTo.xyz)), t=oUp.w, low=smoothstep(-.02,.012,el); vec3 L=vec3(0.); float A=0.;
-  // The stone and the dust it brings along: a bright body with a faint tail the way it came.
-  if(oStone.w>0.){ float c=dot(d,oStone.xyz); if(c>.8){ vec3 v=d-oStone.xyz*c; float r=length(v)/c, w=oStone.w, disc=smoothstep(w+oMore.y,w-oMore.y,r); vec3 back=normalize(oUp.xyz*.93-oSide.xyz*.36); float y=dot(v,back)/c, x=length(v/c-back*y);
-      float sink=smoothstep(-.012,.004,el), tail=y>0.?exp(-y*11.)*exp(-pow(x/(w*.7+y*.075),2.))*.34:0.; vec3 lit=mix(vec3(1.,.93,.82),vec3(1.,.70,.40),smoothstep(.12,.0,el));
-      L+=lit*(disc*2.6+.55*exp(-r/(w*2.2))+.10*exp(-r/.06)+tail)*sink; A=max(A,disc*sink); } }
+  // The stone: a rough body that turns, lit by the Sun from its side, with dust and splinters behind it; low over the horizon its brow glows and it draws fire after it.
+  if(oStone.w>0.){ float c=dot(d,oStone.xyz); if(c>.8){ vec3 v=d/c-oStone.xyz, back=normalize(oUp.xyz*.93-oSide.xyz*.36), flank=normalize(cross(back,oStone.xyz)); float w=oStone.w, x=dot(v,flank)/w, y=dot(v,back)/w, r=length(vec2(x,y)), sink=smoothstep(-.012,.004,el), hot=smoothstep(.17,.03,asin(dot(oStone.xyz,oUp.xyz)));
+      if(y>-1.5&&abs(x)<9.){ float wide=.62+max(y,0.)*.085, rag=of_(vec2(x*1.1,y*.42-oMore.x*2.6)+3.), tail=exp(-pow(x/wide,2.)*(1.6-rag))*smoothstep(-.6,.5,y)*exp(-max(y,0.)/mix(5.5,9.,hot))*(.35+1.1*rag); vec3 dust=mix(vec3(.80,.76,.70),vec3(1.4,.50,.12)+vec3(1.,.7,.35)*exp(-max(y,0.)/2.2),hot); float a=clamp(tail*mix(.42,.95,hot),0.,.95)*sink; L+=dust*a; A=max(A,a*.75); }
+      L+=vec3(1.,.42,.12)*hot*.55*exp(-max(r-1.,0.)*1.5)*sink;
+      if(r<1.5){ float q=oMore.x*.10, cs=cos(q), sn=sin(q); vec2 p=vec2(x*cs-y*sn,x*sn+y*cs), u=p/max(length(p),1e-3); float R=.74+1.05*(of_(u*.95+11.)-.42), px=oMore.y/w, body=smoothstep(R+px,R-px,r);
+        if(body>0.){ float z=sqrt(max(R*R-r*r,0.)); vec2 g=vec2(0.); float h0=0., pit=0.; for(int k=0;k<3;k++){ vec2 e=k==0?vec2(0.):k==1?vec2(.035,0.):vec2(0.,.035), m=(p+e)*(1.+.35*(1.-z)); float h=of_(m*2.3+5.)*1.1+of_(m*6.5+1.)*.35; for(int n=0;n<5;n++){ vec2 at=vec2(oh(vec2(n,3.)),oh(vec2(n,7.)))*1.5-.75; float s=.14+.20*oh(vec2(n,9.)), b=length(m-at)/s; h-=(1.-smoothstep(.55,1.,b))*s*.75-exp(-pow((b-1.08)*5.,2.))*s*.16; } if(k==0) h0=h; else if(k==1) g.x=h-h0; else g.y=h-h0; }
+          g=vec2(g.x*cs+g.y*sn,-g.x*sn+g.y*cs)/.035; vec3 N=normalize(vec3(x-g.x*.30,y-g.y*.30,z+.12)); float sun=max(dot(N,normalize(vec3(.80,.28,.42))),0.), brow=pow(max(-y/R*.75+.35*(1.-z),0.),1.6);
+          vec3 rock=vec3(.215,.165,.130)*(.45+1.1*of_(p*4.+2.))*(sun*3.1+.12)+vec3(.045,.06,.085)+vec3(2.6,.75,.14)*brow*hot*(.6+.8*of_(p*5.+vec2(0.,oMore.x))); float k=body*sink; L=L*(1.-k)+rock*k; A=A*(1.-k)+k; } } } }
   // The flash behind the edge of the Earth.
   if(oTo.w>0.){ float r=length(vec2(az*.62,el+.05)); L+=(vec3(1.,.95,.86)*7.*exp(-r*r/.035)+vec3(1.,.72,.42)*2.2*exp(-r/.24)+vec3(1.,.80,.62)*.35)*oTo.w*low; }
   // The cloud of fire: it swells over the horizon, bright below and in its folds, its crown cooling to smoke.
