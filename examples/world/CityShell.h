@@ -148,19 +148,28 @@ void spun_(vec2 p, float r, float seed, float px, inout City c) {
     c.glow=vec3(.70,.66,1.)*(threadAt(ray,1.2,px)*1.1+threadAt(round_,.8,px)*.65)*(.3+1.2*id*id)+vec3(1.,.78,.52)*sail*belly*.35*step(.55,dice1(id*17.))+vec3(1.,.86,.62)*knot*2.6+vec3(.75,.70,1.)*threadAt(fine,.25,px)*.25*vis; float n2=dice2(floor(s*4.)+seed+vec2(sector,band)*24.); c.glow+=mix(vec3(1.,.84,.6),vec3(.62,.72,1.),sid)*(step(.80,n2)*told(1.6,px)*1.3+.26*(1.-told(1.6,px)))*(.25+sid)*(.35+.65*(1.-sail))*.8;
     c.tone=mix(vec3(.17,.17,.19),mix(vec3(.62,.60,.58),vec3(.55,.50,.66),dice1(id*91.)),sail)*(.85+.25*belly); c.gloss=.3;
 }
+// Laid in straight streets: quarters turned a little against each other, blocks in blocks between avenues, towers in clumps, domes.
+void laid_(vec2 p, float r, float seed, float px, inout City c) {
+    vec2 far=floor(p/180.+.5); float t0=(dice2(far+seed)-.5)*.9; vec2 q=mat2(cos(t0),-sin(t0),sin(t0),cos(t0))*p; float mid=1e3, way=0.; c.high=0.; float lit=0., cell=52., amp=.42, id=.5; vec2 at=q;
+    for(int i=0;i<4;++i){      // the same street plan at four sizes, each block cut its own way
+        vec2 g=at/cell, k=floor(g), f=fract(g); float h=dice2(k+seed*3.+float(i)*17.), cut=.35+.3*h; vec2 size=vec2(cell); if(h>.5){ float left=step(f.x,cut); size.x*=mix(1.-cut,cut,left); f.x=mix((f.x-cut)/(1.-cut),f.x/cut,left); k.x+=left*.37; } else { float left=step(f.y,cut); size.y*=mix(1.-cut,cut,left); f.y=mix((f.y-cut)/(1.-cut),f.y/cut,left); k.y+=left*.37; }
+        vec2 e=min(f,1.-f)*size; float edge=min(e.x,e.y), v=told(cell*.4,px); id=dice2(k*1.7+seed+float(i)); c.high+=amp*(.35+.65*id)*smoothstep(0.,cell*.06,edge)*v; way+=threadAt(edge,cell*.022,px)*(i==0?1.5:i==1?.75:.30)*(.35+.9*dice2(k.yx+5.)); if(i>0) lit+=smoothstep(0.,cell*.08,edge)*id*id*.45*mix(.45,1.,v); at+=vec2(37.3,11.9)*id; cell*=.27; amp*=.55; }
+    float crowd=smoothstep(.52,.80,blurred(p/38.+seed)); vec2 w=q/1.7; float n=dice2(floor(w)+seed), top=step(.80-.35*crowd,n); c.high+=.55*crowd*top*told(1.7,px)+.16*crowd;
+    float spark=step(.62,dice2(floor(q/.8)+seed))*told(.8,px)*1.9+.55*(1.-told(.8,px)); c.glow=vec3(1.,.70,.40)*way*1.5+mix(vec3(1.,.72,.42),vec3(.86,.92,1.),step(.66,id)*.8)*(lit*.75+crowd*.9*mix(.5,n,told(1.7,px)))*spark; c.tone=mix(vec3(.13,.125,.12),vec3(.30,.275,.24),clamp(c.high,0.,1.))*(.85+.3*id); c.gloss=.3;
+}
 // One place of the city. land: 1 on dry ground, 0 on the sea; shore: 0..1 how near the land is there.
 City cityAt(vec3 d, float land, float shore, float px) {
     City c; c.cover=0.; c.high=0.; c.shine=0.; c.tone=vec3(.1); c.glow=vec3(0); c.gloss=.3; vec2 uv=vec2(atan(d.z,d.x)/(2.*PI)+.5,acos(clamp(d.y,-1.,1.))/PI); ivec2 sz=textureSize(tex1,0); vec4 ids=texelFetch(tex1,ivec2(min(uv*vec2(sz),vec2(sz)-1.)),0)*255.;
     int one=-1; float a=9., b=9.; vec3 hub=vec3(0); float along=0.;
     for (int i=0;i<4;++i) { int k=int(ids[i]+.5); vec3 q=uHub[k].xyz; float s=length(q-d); if (s<a) { b=a; a=s; one=k; hub=q; } else if (s<b) b=s;
         if (uAlong>0.) { int t=int(uHub[k].w); if (t>=0) { vec3 e=uHub[t].xyz, m=normalize(cross(q,e)); float off=abs(dot(d,m))*uKm; vec3 x=normalize(d-m*dot(d,m)); float in_=step(dot(q,e),min(dot(x,q),dot(x,e))); float wob=1.; along=max(along,in_*(threadAt(off,1.3,px)+.35*uAlong*smoothstep(14.*uAlong+px,0.,off))); } } }
-    if(uReach<px*2.5&&uBuilt<=0.){ float w=max(uReach,px*.75), g=exp(-a*uKm*a*uKm/(w*w))*land*min(1.,.35+uReach/w); vec3 lamp=uCraft==0?vec3(1.,.52,.18):uCraft==2?vec3(.95,.88,1.):vec3(.35,1.,.72); c.glow=lamp*(g*1.7+along*.5); c.cover=max(g*.8*smoothstep(1.5,12.,uReach),along*.3); c.tone=uCraft==2?vec3(.45):vec3(.12); return c; }
+    if(uReach<px*2.5&&uBuilt<=0.){ float w=max(uReach,px*.75), g=exp(-a*uKm*a*uKm/(w*w))*land*min(1.,.35+uReach/w); vec3 lamp=uCraft==3?vec3(1.,.74,.44):uCraft==0?vec3(1.,.52,.18):uCraft==2?vec3(.95,.88,1.):vec3(.35,1.,.72); c.glow=lamp*(g*1.7+along*.5); c.cover=max(g*.8*smoothstep(1.5,12.,uReach),along*.3); c.tone=uCraft==2?vec3(.45):vec3(.12); return c; }
     float ragged=1.+.16*(sin(d.x*61.+3.*sin(d.y*47.))+sin(d.z*83.+2.*sin(d.x*71.))*.6), r=a*uKm; float edge=smoothstep(uReach*1.08,uReach*.92,r*ragged); if (uBuilt>.9) edge=1.;
     edge*=mix(clamp(uSeaShare*10.,0.,1.)*smoothstep(.55,.8,shore),1.,land); vec3 E=normalize(vec3(hub.z,0.,-hub.x)+vec3(1e-6)), N=cross(hub,E); vec3 v=d-hub; vec2 p=vec2(dot(v,E),dot(v,N))*uKm; float seed=float(one)+1.;
-    if (edge>0.) { if (uCraft==0) cast_(p,r,seed,px,c); else if (uCraft==2) spun_(p,r,seed,px,c); else grown_(p,r,seed,px,c); c.glow*=busy(p,seed);
+    if (edge>0.) { if (uCraft==0) cast_(p,r,seed,px,c); else if (uCraft==3) laid_(p,r,seed,px,c); else if (uCraft==2) spun_(p,r,seed,px,c); else grown_(p,r,seed,px,c); c.glow*=busy(p,seed);
         // Where two towns meet a gorge is left for the great ways, lit from below.
-        float seam=(b-a)*uKm*.5; float g=smoothstep(9.,2.5,seam); c.high*=1.-g; c.glow=mix(c.glow,(uCraft==0 ? vec3(1.,.42,.10) : uCraft==2 ? vec3(1.,.9,.72) : vec3(.55,1.,.85))*1.7,g*.85); float core=exp(-r/(60.+.15*uReach)); c.high*=.55+.75*core; c.glow*=.45+1.3*core; }
-    c.cover=edge; c.glow*=edge; vec3 lane=uCraft==0 ? vec3(1.,.45,.14) : uCraft==2 ? vec3(.9,.85,1.) : vec3(.3,1.,.75); c.glow+=lane*along*(1.-edge)*1.3; c.cover=max(c.cover,along*.6*(1.-edge)); return c;
+        float seam=(b-a)*uKm*.5; float g=smoothstep(9.,2.5,seam); c.high*=1.-g; c.glow=mix(c.glow,(uCraft==3 ? vec3(1.,.74,.46) : uCraft==0 ? vec3(1.,.42,.10) : uCraft==2 ? vec3(1.,.9,.72) : vec3(.55,1.,.85))*1.7,g*.85); float core=exp(-r/(60.+.15*uReach)); c.high*=.55+.75*core; c.glow*=.45+1.3*core; }
+    c.cover=edge; c.glow*=edge; vec3 lane=uCraft==3 ? vec3(1.,.76,.48) : uCraft==0 ? vec3(1.,.45,.14) : uCraft==2 ? vec3(.9,.85,1.) : vec3(.3,1.,.75); c.glow+=lane*along*(1.-edge)*1.3; c.cover=max(c.cover,along*.6*(1.-edge)); return c;
 }
 )";
     static constexpr const char* kOver=R"(

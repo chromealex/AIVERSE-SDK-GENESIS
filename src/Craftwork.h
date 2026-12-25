@@ -114,8 +114,8 @@ inline Craftwork craftwork(Ground g) {
     // Stuffs. have, can and serve are multiplied: is it there, can it be worked by Era::Shaped, is it any good under this weight.
     const double airy=ramp(.75,.3,G);
     double* w=o.worth; w[0]=forge ? melt : 0; w[1]=.9*g.grow; w[2]=std::sqrt(g.grow)*airy; w[3]=1.2*cold; w[4]=std::max(ramp(25,37,g.warmC),.75*ramp(1.35,2.1,G))+.2*g.rock-.1; w[5]=.95*ramp(.55,.95,g.shore)*(g.rainMm>300 ? 1 : .8);
-    // Weight, warmth, rain, air and timber as on Earth: then the shortest way is ours, piece on piece, and there is no need of any other.
-    w[6]=g.tame && forge ? 1.35*ramp(.70,.85,G)*ramp(1.30,1.12,G)*ramp(4,9,g.warmC)*ramp(27,21,g.warmC)*ramp(350,600,g.rainMm)*ramp(155,185,g.oxygenPermille)*ramp(.05,.15,g.trees) : 0;
+    // Weight, warmth, rain, air and timber as on Earth, neither ice nor bare rock nor sea at every door: then the shortest way is ours, piece on piece, and there is no need of any other.
+    w[6]=g.tame && g.ember && forge ? 1.35*ramp(.40,.15,g.ice)*ramp(.72,.55,g.rock)*ramp(.75,.45,g.shore)*ramp(.70,.85,G)*ramp(1.30,1.12,G)*ramp(4,9,g.warmC)*ramp(27,21,g.warmC)*ramp(350,600,g.rainMm)*ramp(155,185,g.oxygenPermille)*ramp(.05,.15,g.trees) : 0;
     int c=0; for (int i=1;i<7;++i) if (w[i]>w[c]) c=i; const auto craft=Craft(c); o.ways.craft=craft; const auto stuff=[&](int i) { const State q=by(i==c,w[i]>.3); return q==State::Spare && (i==0 || i==3) ? State::Never : q; };
     const bool ore=g.iron>.05 && (g.rust>.1 || g.iron>.2), metal=forge && ore; o.ironRiver=metal;
     add("cast",Branch::Stuff,{"Литой грунт","Poured ground"},stuff(0),Era::Shaped,w[0],w[0]>.3 ? Told{"Грунт под ногами плавится при 1200 °C, а такой жар здесь есть.","The ground underfoot melts at 1200 C, and that heat is to be had here."} : Told{"Грунт плавится при 1200 °C. Такого жара без топлива и зеркал не получить.","The ground melts at 1200 C: no such heat without fuel or mirrors."},{mirror>=flame ? "mirror" : "flame"},w[0]>.3 ? "" : c==2 ? "thread" : "living");
