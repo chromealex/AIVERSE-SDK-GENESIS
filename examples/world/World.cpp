@@ -675,7 +675,7 @@ public:
             if (b.id=="earth" && cities) cities->body(int(space.bodies.size()));
             if (b.id=="earth" && landmarks) landmarks->body(int(space.bodies.size()));
             if (b.id=="earth") { earth=int(space.bodies.size()); if (fountains) fountains->body(earth); if (smokes) smokes->body(earth); if (eruptions) eruptions->earth(earth); if (traffic) traffic->body(earth); if (traces) traces->body(earth); if (fallen) fallen->body(earth); }
-            if (q.has("at")) b.at=vec(q["at"]);
+            if (q.has("at")) b.at=vec(q["at"]); if (b.look==Body::Star) b.crowd=q["crowd"].toDouble();      // of a hole it is a number of Holes.h
             if (q.has("light")) { const auto c=vec(q["light"]); b.light[0]=float(c.x); b.light[1]=float(c.y); b.light[2]=float(c.z); }
             b.paired=q["paired"].boolean(); b.round=q["round"].boolean(); b.more=q["more"].boolean(); b.shone=q["shone"].boolean(); b.lit=q["lit"].boolean(); b.starK=q["kelvin"].toDouble(5772); b.starG=q["gravity"].toDouble(274);
             if (q.has("stand")) { b.stands=true; b.stand=vec(q["stand"]); }
@@ -847,6 +847,7 @@ public:
                 x.globe=x.airy=x.cloudy=x.sea=x.pictured=x.mapped=false; x.wood.reset(); x.shades.clear(); if (x.sheets && i!=seaOf && std::size_t(i)<views.size()) { views[std::size_t(i)].air.sheets=&vacuum; x.sheets->shutdown(*dev); x.sheets.reset(); } x.asked=~0; continue;
             }
             if (q.has("host")) b.parent=int(q["host"].toDouble());
+            if (q.has("at")) { b.at=vec(q["at"]); galaxies.moved(); } if (b.look==Body::Star) b.crowd=q["crowd"].toDouble(b.crowd);      // a system is carried to another place, the camera goes with it
             b.radius=q["radius"].toDouble(b.radius); b.flat=q["flat"].toDouble(b.flat);
             b.a=q["a"].toDouble(b.a); b.e=q["e"].toDouble(b.e); b.m0=q["m"].toDouble(b.m0); b.n=q["n"].toDouble(b.n); if (q.has("p")) { b.p=vec(q["p"]); b.q=vec(q["q"]); }
             if (q.has("pole")) for (int k=0;k<4;++k) b.pole[k]=q["pole"][std::size_t(k)].toDouble(); if (q.has("faces")) b.faces=q["faces"].boolean();

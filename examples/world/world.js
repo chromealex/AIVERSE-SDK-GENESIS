@@ -96,7 +96,7 @@ function other(q, infos, epoch = 0) {
   const late = q.jd ? q.jd - epoch : 0, since = (phase, days) => (phase - 2 * Math.PI / days * late) % (2 * Math.PI);
   const ra = q.ra * RAD, dec = q.dec * RAD, to = [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)], east = [-Math.sin(ra), Math.cos(ra), 0], n = lean(east, cross(to, east), (q.turn ?? drawn((q.star.name || q.star.id) + ' turn')) * 2 * Math.PI), aside = cross(n, to);
   const pit = q.star.hole, S = window.GenesisStar, k = q.star.kelvin, shine = k => { const c = S.linear(k), w = S.balance(c), light = c.map((v, i) => v * w[i]), full = .2126 * light[0] + .7152 * light[1] + .0722 * light[2]; return light.map(v => v / full); };
-  const out = [{ id: q.star.id, parent: -1, radius: q.star.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: [...poleOf(n), 0, q.star.turns ?? 4], color: [1, 1, 1], at: to.map((v, i) => v * q.pc * PC + (q.variantOf ? n[i] * .005 * PC : 0)), kelvin: k, gravity: 274 * q.star.massSun / q.star.radiusSun ** 2, light: shine(k) }];
+  const out = [{ id: q.star.id, parent: -1, radius: q.star.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: [...poleOf(n), 0, q.star.turns ?? 4], color: [1, 1, 1], at: to.map((v, i) => v * q.pc * PC + (q.variantOf ? n[i] * .005 * PC : 0)), crowd: q.crowd || 0, kelvin: k, gravity: 274 * q.star.massSun / q.star.radiusSun ** 2, light: shine(k) }];
   // The middle may be a black hole whose gas shines on the planets (docs/film-planets.md): hole {outer: of the gas, in GM/c2, kelvin: of its hottest ring, even: 0..1, how much is taken off the difference between the side that comes nearer and the one that goes away, leans: degrees from the gas to the orbits}.
   if (pit) { const metre = 1476.625 * q.star.massSun; Object.assign(out[0], { radius: 2 * metre, look: 'hole', lit: true, pole: [...poleOf(n), 0, 0], fit: 12, gas: 'thin', outer: pit.outer, peak: pit.kelvin, even: pit.even || 0, crowd: pit.crowd || 0, spin: pit.spin }); delete out[0].gravity; }
   // Other suns of the same planets (docs/film-planets.md): companions [{id, name, radiusSun, massSun, kelvin, au, e, phase, apsis, tilt: degrees off the plane of the planets, days,
@@ -1134,7 +1134,7 @@ async function mount(canvas, o) {
     list.forEach((b, i) => {
       const n = names.indexOf(b.id), old = scene.bodies[n]; if (n < 0 || !quick && i && old.sign !== b.sign) { if (!quick) fresh.push([b, i]); return; }
       at[i] = n; left.delete(n); const { look, sign, info, map, ringPicture, ...shape } = b, maps = quick && (old.look === 'globe' || old.look === 'giant');
-      if (maps) { shape.radius = old.radius; delete shape.color; if (old.look === 'giant') { shape.flat = old.flat; } if (old.rings) delete shape.rings; } if (b.at) delete shape.at;
+      if (maps) { shape.radius = old.radius; delete shape.color; if (old.look === 'giant') { shape.flat = old.flat; } if (old.rings) delete shape.rings; } if (b.at && old.at && b.at.every((v, k) => Math.abs(v - old.at[k]) < 1e9)) delete shape.at;      // to another place only when it was given one
       edits.push([n, shape, b]);
     });
     if (fresh.length) {
@@ -1154,8 +1154,10 @@ async function mount(canvas, o) {
     const worn = fresh.length ? names.map((n, i) => i).filter(i => !names[i] && !scene.bodies[i].gone) : []; if (worn.length) reshape(worn.map(i => ({ i, gone: true }))); names.forEach((n, i) => { if (!n && !scene.bodies[i].gone) { scene.bodies[i].gone = true; scene.bodies[i].parent = -1; scene.bodies[i].map = null; if (globes[i]) delete globes[i]; } });
     zone(q);
   }
+  /// The camera is at a system that stands in a cluster of stars (q.among).
+  const crowdy = {}, dwells = () => { const id = view.state().body, host = view.others[id]; return !!crowdy[id] || !!(host && host.star && crowdy[host.star]); };
   /// The ring where water can be liquid: q.zone = [four distances, au]; without one it is worked out by the page's caller.
-  const zone = q => { const i = names.indexOf(q.star.id), z = q.zone; if (i >= 0) M._world_zone(i, ...(z ? z.map(v => v * AU) : [0, 0, 0, 0])); };
+  const zone = q => { crowdy[q.star.id] = !!q.among; const i = names.indexOf(q.star.id), z = q.zone; if (i >= 0) M._world_zone(i, ...(z ? z.map(v => v * AU) : [0, 0, 0, 0])); };
   // Where all nebulae stand is told to the scene once, their bodies of gas come later, one at a time.
   let gases = null; const nebulae = () => gases = gases || json(o.nebulae).then(s => { for (const q of s.nebulae) view.others[q.id] = { name: q.name.ru, star: null, drawn: ['depth'], spread: true, nebula: q };
     const rows = new Float32Array(s.nebulae.flatMap(q => [...q.frame.at, q.half, ...q.frame.right, q.bright, ...q.frame.up, q.calm || 0, ...(q.heart || [0, 0, 0]), 0])); heap(new Uint8Array(rows.buffer), p => M._world_nebulae(p, s.nebulae.length)); return s.nebulae; }, e => { gases = null; throw e; });
@@ -1937,7 +1939,7 @@ async function mount(canvas, o) {
     } catch (e) { console.warn('world: sky ' + e.message); }
     // Stars of clusters: brought when somebody flies to one, given back half a minute after nobody is there.
     let here = false, idle = 0, busy = false; crowded = setInterval(async () => {
-      if (busy || document.hidden) return; const at = M._world_airy(), want = at === -2 || at >= 0 && !!view.others[names[at]]?.cluster; if (want) idle = 0;
+      if (busy || document.hidden) return; const at = M._world_airy(), want = at === -2 || at >= 0 && !!view.others[names[at]]?.cluster || dwells(); if (want) idle = 0;
       if (!want) { if (here && ++idle > 120) { here = false; idle = 0; M._world_clusters(0, 0); } return; }
       if (here) return; busy = true;
       try { const b = new Uint8Array(await fetched(HERE + 'clusters/clusters.bin')); heap(b, p => M._world_clusters(p, b.length)); here = true; }
