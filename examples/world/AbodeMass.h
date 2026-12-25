@@ -29,6 +29,8 @@ inline Hand hand(std::uint8_t stuff) {
 inline double matter(const mass::Cell& c, double wide) { const auto k=fabric::Kind(std::min<int>(std::max(int(c.stuff)-1,0),int(fabric::Kind::count)-1)); const double share=c.fill/255.; return share>.93 || ((k==fabric::Kind::Woven || k==fabric::Kind::Timber) && share>.235 && share<.26) ? wide : std::max(.012,share*wide); }
 /// On a face that looks along n: level, and up the fall.
 inline std::pair<V,V> lies(V n) { const V t=std::hypot(n.x,n.y)<.12 ? V{1,0,0} : unit(V{-n.y,n.x,0}); return {t,unit(cross(n,t))}; }
+/// Metres nobody sees: what is flatter than that needs no triangles, however few there are.
+inline constexpr double kPlain=.0025;
 /// Fewer triangles where the skin is flat: edges fall in the order of what is lost. Where two stuffs meet, points move along the seam only.
 inline void thin(Skin& s, std::size_t most, double loss) {
     using Q=std::array<double,10>; const std::size_t np=s.p.size(); std::vector<Q> q(np,Q{}); std::vector<std::vector<std::uint32_t>> on(np); std::vector<std::uint32_t> kinds(np,0); std::vector<char> gone(s.face.size(),0); std::vector<std::uint32_t> age(np,0);
@@ -41,7 +43,7 @@ inline void thin(Skin& s, std::size_t most, double loss) {
     const auto offer=[&](std::uint32_t a, std::uint32_t b) {      // a goes to b
         if (rim[a] && !rim[b]) return; if (mixed(kinds[a]) && kinds[a]!=kinds[b]) return; if (s.mark[a].air!=s.mark[b].air && s.mark[a].air) return; Q t=q[a]; add(t,q[b]); const V d=s.p[a]-s.p[b]; const double w=std::max(size[a]+size[b],1e-9); todo.push({cost(t,s.p[b])/w+2e-5*dot(d,d),a,b,age[a],age[b]}); };
     for (const auto& f:s.face) for (int k=0;k<3;++k) { const auto a=f.v[std::size_t(k)], b=f.v[std::size_t((k+1)%3)]; offer(a,b); offer(b,a); }
-    while (!todo.empty() && left>most) { const auto e=todo.top(); todo.pop(); if (e.c>loss*loss) break; if (age[e.a]!=e.aa || age[e.b]!=e.ab) continue;
+    while (!todo.empty()) { const auto e=todo.top(); todo.pop(); if (e.c>(left>most ? loss*loss : std::min(loss*loss,kPlain*kPlain))) break; if (age[e.a]!=e.aa || age[e.b]!=e.ab) continue;
         // Not where a triangle would turn over, nor where the skin would close on itself.
         bool bad=false; int shared=0; std::vector<std::uint32_t> ra, rb; for (auto i:on[e.a]) if (!gone[i]) { const auto& f=s.face[i]; bool both=false; for (auto v:f.v) { both|=v==e.b; if (v!=e.a && v!=e.b) ra.push_back(v); } if (both) { ++shared; continue; } auto g=f; for (auto& v:g.v) if (v==e.a) v=e.b; const V n0=away(s,f), n1=away(s,g); if (dot(n0,n1)<.35*std::sqrt(dot(n0,n0)*dot(n1,n1))+1e-14) { bad=true; break; } } const int sides=rim[e.a] ? 1 : 2; if (bad || shared!=sides) continue;
         for (auto i:on[e.b]) if (!gone[i]) for (auto v:s.face[i].v) if (v!=e.a && v!=e.b) rb.push_back(v); std::sort(ra.begin(),ra.end()); ra.erase(std::unique(ra.begin(),ra.end()),ra.end()); std::sort(rb.begin(),rb.end()); rb.erase(std::unique(rb.begin(),rb.end()),rb.end()); int common=0; for (auto v:ra) common+=std::binary_search(rb.begin(),rb.end(),v); if (common!=sides) continue;
