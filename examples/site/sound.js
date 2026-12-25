@@ -164,7 +164,27 @@ function makeTick({period}){
     for(let i=0;i<RATE*.35&&from+i<n;i++){const t=i/RATE,on=Math.min(1,i/9);x[from+i]+=size*on*(.62*Math.sin(TAU*1630*low*t)*Math.exp(-t/.016)+.3*Math.sin(TAU*2740*low*t)*Math.exp(-t/.008)+.42*Math.sin(TAU*212*low*t)*Math.exp(-t/.045)+.3*(rnd()*2-1)*Math.exp(-t/.0022));}}
   let top=0;for(const v of x)top=Math.max(top,Math.abs(v));for(let i=0;i<n;i++)x[i]*=.8/top;return x;
 }
-const MAKE={tick:makeTick,wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,pulsar:makePulsar,hole:makeHole,rain:makeRain,thunder:makeThunder,giant:makeGiant};
+// The voice of an animal by its body and its air, as in docs/voice.md: the folds beat at 600 M^-0.4 Hz, a dense gas loads them; the throat rings at (2n-1)c/4L.
+// A roar is pressed: every second beat is weaker, the pitch rises and falls, breath roars along. Without a mouth it is a hum of the whole body.
+function voice({mass,length,force},a){
+  const M=Math.max(.02,mass),f0=600*Math.pow(M,-.4)*Math.pow(Math.max(a.rho,1e-3)/1.225,-1/8),tract=Math.max(.02,length*.17);
+  return {hz:clamp(f0*(force>.6?1.25:.8),22,2600),rings:[1,3,5,7].map(n=>n*a.speed/4/tract),db:clamp(6*Math.log10(M/100),-18,12)+10*Math.log10(a.rho*a.speed/416.5)-(1-force)*14};
+}
+function makeCry({hz,rings,seconds,rough,mouth}){
+  const n=Math.ceil((seconds+.35)*RATE),x=new Float32Array(n),rnd=dice(97+Math.round(hz*7+seconds*100)),slow=sway(rnd,.11),fast=sway(rnd,.013),breath=pink(rnd);let phase=0,beat=0,weak=1,air=0,was=0;
+  const wide=mouth?Math.exp(-TAU*400/RATE):0;let out=0;      // a mouth is small beside a long wave and lets out high tones better, 6 dB an octave: without it the roar of a giant is only a rumble no small speaker plays
+  const tones=[...rings];while(mouth&&tones.length<14&&tones[tones.length-1]<2400)tones.push(tones[tones.length-1]+2*rings[0]);      // a long throat rings many times below the reach of the ear
+  const bank=(mouth?tones:[hz*2]).filter(f=>f<RATE*.42).map((f,i)=>{const w=TAU*f/RATE,r=Math.exp(-Math.PI*(f*(mouth?.16:.5)+45)/RATE);return {a:2*r*Math.cos(w),b:-r*r,g:(1-r)*Math.sqrt(1-2*r*Math.cos(2*w)+r*r),p:0,q:0};});
+  for(let i=0;i<n;i++){
+    const t=i/RATE,u=t/seconds,open=u<1?Math.min(1,u*7,(1-u)*3.5):0,f=hz*(.82+.5*Math.sin(Math.PI*Math.min(1,u*1.15)))*(1+.05*slow()+.05*rough*fast());
+    phase+=f/RATE;if(phase>=1){phase-=1;beat++;weak=1-rough*(beat%2?.45:0)*(.6+.4*rnd());}
+    const s=mouth?(Math.exp(-phase*7)-.14)*weak:Math.sin(TAU*phase)+.3*Math.sin(2*TAU*phase);air+=.8*(breath()-air);let v=(s+rough*1.1*air*(phase<.5?1:.3))*open*open*(3-2*open),y=v*(mouth?.12:.3);
+    for(const k of bank){const z=v*k.g+k.a*k.p+k.b*k.q;k.q=k.p;k.p=z;y+=z*2.2;}out=mouth?wide*(out+y-was):y;was=y;x[i]=out;}
+  let top=0;for(const v of x)top=Math.max(top,Math.abs(v));for(let i=0;i<n;i++)x[i]=.8*Math.tanh(2.2*x[i]/(top||1))/Math.tanh(2.2)*Math.min(1,(n-i)/(RATE*.05));return x;
+}
+// How it comes over to somebody so far off: weaker with the way, duller as the air eats the high tones (thin air eats more), later by the speed of sound.
+const carried=(c,a)=>({gain:dB(voice(c,a).db-3)/(1+c.distance/(3+1.5*c.length)),low:clamp(1000*Math.pow(6/(.005*Math.max(c.distance,1)*101325/Math.max(a.P,1)),1/1.6),150,20000),late:c.distance/a.speed});
+const MAKE={cry:makeCry,tick:makeTick,wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,pulsar:makePulsar,hole:makeHole,rain:makeRain,thunder:makeThunder,giant:makeGiant};
 
 // ---- the files: sound/*.mp3, cut by tools/site/sounds.py ------------------------------------------------------------
 const NASA='NASA/JPL-Caltech/LANL/CNES/CNRS/ISAE-Supaéro',IOWA='NASA, The University of Iowa, CC BY 4.0';
@@ -270,7 +290,7 @@ function place(v){
   if(raw){const id=s.craft;s.craft=undefined;if(id){s.altitude=raw.altitude;if(!/^flight-/.test(id))s.craft=raw.distance;}return s;}
   const at=parts.find(x=>x.guest&&x.guest.held),g=at&&at.guest,c=g&&g.held;s.craft=c&&(c.group==='orbit'||c.live)&&at.cam?at.cam.dist*(g.unit||1):undefined;return s;
 }
-const api={pick,place,beside,hole,caught,air,wind,waves,slowed,star,pulsar,make:MAKE,loop,RATE,FILES,KINDS,FASTER};
+const api={voice,carried,pick,place,beside,hole,caught,air,wind,waves,slowed,star,pulsar,make:MAKE,loop,RATE,FILES,KINDS,FASTER};
 if(typeof module!=='undefined'){module.exports=api;return;}
 window.GenesisSound=api;
 
@@ -326,6 +346,18 @@ function giant(g){
   if(!g){caller='';called=0;return;}const id=g.plan+'-'+Math.round(g.length);if(id!==caller){caller=id;called=0;}if(g.calls<=called)return;called=g.calls;const far=Math.max(g.metres,5);
   sample({make:'giant',with:{plan:g.plan,long:Math.round(g.length)}}).then(b=>{if(!on||!ctx)return;const src=ctx.createBufferSource(),gain=ctx.createGain(),low=ctx.createBiquadFilter();src.buffer=b;src.playbackRate.value=.94+.12*Math.random();low.type='lowpass';low.frequency.value=clamp(26000/far,130,1400);gain.gain.value=clamp(34/(far+20),.16,.8);src.connect(low).connect(gain).connect(out);src.start();}).catch(e=>console.warn(e));
 }
+// Animals near the camera that call: their mouths open in the picture, the sound comes when it has flown the way.
+const throats=new Map();let calling=0;
+function cry(c,a){
+  if(calling>7||!(a.P>THIN))return;const v=voice(c,a),far=carried(c,a);if(far.gain<.01)return;const step=x=>+Math.pow(2,Math.round(Math.log2(x)*3)/3).toPrecision(3),with_={hz:step(v.hz),rings:v.rings.map(step),seconds:+c.seconds.toFixed(1),rough:c.force>.6?1:.6,mouth:c.mouth},id=JSON.stringify(with_);
+  let b=throats.get(id);if(!b){const x=makeCry(with_);b=ctx.createBuffer(1,x.length,RATE);b.copyToChannel(x,0);throats.set(id,b);if(throats.size>24)throats.delete(throats.keys().next().value);}
+  const src=ctx.createBufferSource(),gain=ctx.createGain(),low=ctx.createBiquadFilter(),side=ctx.createStereoPanner?ctx.createStereoPanner():null;src.buffer=b;src.playbackRate.value=clamp(v.hz/with_.hz,.8,1.25)*(.97+.06*Math.random());low.type='lowpass';low.frequency.value=far.low;gain.gain.value=clamp(far.gain,0,1.6);
+  src.connect(low).connect(gain);if(side){side.pan.value=clamp(c.side*.8,-1,1);gain.connect(side).connect(out);}else gain.connect(out);calling++;src.onended=()=>{calling--;};src.start(ctx.currentTime+far.late);
+}
+function herd(){
+  const e=E(),v=e&&e.view,f=v&&[v,v.live,v.stage].map(x=>x&&x.fauna).find(x=>x&&x.cries);if(!f)return;let all;try{all=f.cries();}catch(x){return;}      // asked for without sound too, or old calls would come at once when it is turned on
+  if(on&&ctx&&world&&!document.hidden&&!(e.flight&&e.flight.flying))for(const c of all)try{cry(c,air(world,null));}catch(x){console.warn(x);}
+}
 let retry=0;
 function look(){
   if(!on)return;const e=E(),v=e&&e.view,busy=!world||!v||!v.state||e.flight&&e.flight.flying;let p=null,at=null;if(!busy)try{at=place(v);p=pick(world,at,choice);}catch(x){console.warn(x);}
@@ -358,6 +390,6 @@ addEventListener('genesis:land',e=>{world=e.detail.world;look();});addEventListe
 // After a call or another app an iPhone gives the sound back only to a finger that is lifted.
 const wake=()=>{if(ctx&&on&&!document.hidden&&ctx.state!=='running')ctx.resume().catch(()=>{});};for(const n of ['pointerup','touchend','click'])addEventListener(n,wake,{capture:true,passive:true});
 document.addEventListener('visibilitychange',()=>{if(ctx&&on)document.hidden?ctx.suspend():wake();});
-setInterval(look,250);words();if(T.onchange)T.onchange(words);if(T.words){T.words('sound/lang/');addEventListener('DOMContentLoaded',words);}
+setInterval(look,250);setInterval(herd,60);words();if(T.onchange)T.onchange(words);if(T.words){T.words('sound/lang/');addEventListener('DOMContentLoaded',words);}
 api.site={box,look,get on(){return on;},set on(x){if(x!==on)set(!!x);}};
 })();
