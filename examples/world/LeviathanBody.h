@@ -26,7 +26,7 @@ struct LeviathanBody {
     static Cut cut(const Kind& k, double t) {
         const double L=k.length*k.stout;
         if (k.plan==planet::Leviathan::Ribbon) {
-            static constexpr double z[]{0,.012,.035,.075,.11,.16,.35,.65,.9,1}, w[]{.004,.013,.021,.0225,.0165,.0175,.0190,.0145,.006,.0012}, u[]{.003,.011,.020,.0245,.0200,.0235,.0275,.0205,.0085,.0015}, d[]{.004,.012,.017,.0190,.0165,.0230,.0275,.0205,.0085,.0015};
+            static constexpr double z[]{0,.012,.035,.075,.11,.16,.35,.65,.9,1}, w[]{.004,.013,.021,.0225,.0165,.0175,.0190,.0145,.006,.0012}, u[]{.003,.011,.020,.0245,.0200,.0235,.0275,.0205,.0085,.0015}, d[]{.0025,.0035,.0045,.0160,.0165,.0230,.0275,.0205,.0085,.0015};
             return {L*curve(z,w,10,t),L*curve(z,u,10,t),L*curve(z,d,10,t)};
         }
         // The old lizard: a long heavy skull, whose under side is the roof of the mouth, a neck, a barrel of a trunk, a tail.
@@ -105,9 +105,14 @@ private:
     }
     /// The place on the lower jaw while it is shut; LeviathanLayer.h opens it.
     V jaw(double u, double a) const {
+        if (k.plan==planet::Leviathan::Ribbon) {
+            static constexpr double z[]{0,.10,.35,.6,.85,1}, w[]{.0035,.0095,.0155,.0195,.0208,.0190}, d[]{.0030,.0085,.0095,.0118,.0155,.0130}; const double S=L*k.stout, s=std::sin(a), o=std::cos(a), x=std::copysign(std::pow(std::fabs(s),.85),s), y=std::copysign(std::pow(std::fabs(o),.85),o);
+            return {S*curve(z,w,6,u)*x,S*(-.0045+(y>0 ? .0012 : curve(z,d,6,u))*y),(.003+.064*u)*L};
+        }
         static constexpr double z[]{0,.06,.3,.6,.85,1}, w[]{.007,.0205,.0245,.033,.047,.047}, d[]{.006,.017,.0205,.028,.039,.034}; const double S=L*k.stout, t=.010+.185*u, s=std::sin(a), o=std::cos(a), x=std::copysign(std::pow(std::fabs(s),.8),s), y=std::copysign(std::pow(std::fabs(o),.8),o);
         return {S*curve(z,w,6,u)*x,S*(lift(.1)-.0105)+S*(y>0 ? .003 : curve(z,d,6,u))*y,t*L};
     }
+    void lower() { sheet(lean ? 22 : 60,lean ? 16 : 40,true,solid,[&](double u, double v) { V p=jaw(u,v*2*kPi); if (u<=0) p[0]*=.2; return p; },[&](double u, double v) { return W{Skin,v*2*kPi,.72+.28*std::cos(v*2*kPi),2+u}; }); }
     /// A tooth: out of the gum, bent back, its point turned in. down: 1 hangs, -1 stands.
     void tooth(V at, double side, double down, double high, double thick, double number, double which) {
         sheet(lean ? 4 : 8,lean ? 4 : 7,true,solid,[&](double u, double v) { const double a=v*2*kPi, w=thick*std::pow(1-u,.75)*(1+.25*std::exp(-u*14)); return V{at[0]+side*high*(.30*std::sin(u*2.4)-.05*u)+w*std::cos(a)*.8,at[1]-down*high*(u-.06),at[2]+high*.34*u*u+w*std::sin(a)}; },[&](double u, double) { return W{Thread,u,number,which}; },-down);
@@ -120,7 +125,7 @@ private:
     /// Of the line of the old sea lizards, and none of them: jaws of long teeth that close like a sieve, a neck with open gills, four oars of flippers, two rows of plates, a tail with a sail under it.
     void grazer() {
         trunk(lean ? 80 : 230,lean ? 28 : 72); const double f=k.fins, S=L*k.stout;
-        sheet(lean ? 22 : 60,lean ? 16 : 40,true,solid,[&](double u, double v) { V p=jaw(u,v*2*kPi); if (u<=0) { p[0]*=.2; } return p; },[&](double u, double v) { return W{Skin,v*2*kPi,.72+.28*std::cos(v*2*kPi),2+u}; });
+        lower();
         const int teeth=lean ? 12 : 21; for (double s:{-1.,1.}) for (int i=0;i<teeth;++i) {
             const double u=(i+.3)/teeth, size=S*(.0085+.0125*std::pow(std::sin(kPi*std::min(u*1.15+.10,1.)),1.3))*(.72+.5*luck(11,std::uint32_t(i)*2+(s>0))); const double t=.013+.130*u;
             const V up=hull(t,1.72*s); tooth({up[0]*.93,up[1]+S*.001,up[2]},s,1,size,S*(.0020+.0008*luck(13,std::uint32_t(i))),luck(12,std::uint32_t(i)),0);
@@ -130,13 +135,17 @@ private:
         crest(.77,.995,false,L*.052*f,.75,5,5); crest(.80,.995,true,L*.024*f,.8,4,5);
     }
     void ribbon() {
-        trunk(lean ? 110 : 320,lean ? 18 : 40);
+        trunk(lean ? 110 : 320,lean ? 18 : 40); lower();
         crest(.085,.995,true,L*.030*k.fins,.55,0,6); crest(.30,.995,false,L*.017*k.fins,.55,0,7);
         const int n=lean ? 5 : 11;                                                  // the crown of its head
         for (int i=0;i<n;++i) { const double t=.062+.030*i/n; const V p=hull(t,0); thread(p,{(luck(3,std::uint32_t(i))-.5)*L*.03,L*(.050-.030*i/n),0},L*(.20-.10*i/n),L*.0011,luck(4,std::uint32_t(i)),1,solid); }
         for (double s:{-1.,1.}) { flipper(.128,1.75,s,L*.070*k.fins,L*.040,.9,.45,8,.4);
-            const int teeth=lean ? 7 : 15; for (int i=0;i<teeth;++i) for (double jaw:{-1.,1.}) { const double t=.004+.036*i/teeth+(jaw>0 ? .0012 : 0), l=L*(.0045+.0055*luck(11,std::uint32_t(i)*2+(jaw>0))), a=1.80+.03*jaw; const V q=hull(t,a*s); thread({q[0]*.97,q[1],q[2]},{s*L*.0004,-jaw*l*.6,l*.15},l*.25,L*.00055,0,0,solid,5); } const V p=hull(.17,2.6*s); thread(p,{s*L*.022,-L*.030,0},L*.34,L*.0013,.5+.4*s,1.1,solid,lean ? 24 : 70); }
-        for (double s:{-1.,1.}) eye(.046,1.15*s,L*.0062);
+            // Few and far apart, the longest near the tip: they hold what it has caught.
+            const int teeth=lean ? 6 : 11; const double S=L*k.stout; for (int i=0;i<teeth;++i) {
+                const double u=(i+.35)/teeth, t=.0045+.046*u, size=S*(.0042+.0085*std::pow(std::sin(kPi*std::min(u*.9+.22,1.)),2))*(.7+.55*luck(11,std::uint32_t(i)*2+(s>0)));
+                const V up=hull(t,1.74*s); tooth({up[0]*.93,up[1]+S*.0006,up[2]},s,1,size,S*.0012,luck(12,std::uint32_t(i)),0); const V low=jaw((t+.002-.003)/.064,1.35*s); tooth({low[0]*.90,low[1]-S*.0006,low[2]},s,-1,size*.92,S*.0012,luck(15,std::uint32_t(i)),-1); }
+            const V p=hull(.17,2.6*s); thread(p,{s*L*.022,-L*.030,0},L*.34,L*.0013,.5+.4*s,1.1,solid,lean ? 24 : 70); }
+        for (double s:{-1.,1.}) eye(.045,1.10*s,L*.0036);
     }
     void bell() {
         const double R=L*.17*k.stout, H=L*.155; const int m=lean ? 48 : 128, n=lean ? 16 : 36;

@@ -141,8 +141,8 @@ vec4 onto(vec3 p){ vec3 g=p/lUnit.x; return lClip*vec4(lUnit.y>.5?place(g):g,1.)
     static constexpr const char* kVertex=R"(
 layout(location=0) in vec3 aAt; layout(location=1) in vec3 aN; layout(location=2) in vec4 aOwn; out vec3 vP; out vec3 vN; out vec3 vT; out vec3 vS; out vec4 vOwn; out vec3 vRest;
 void main(){ vec3 p=aAt, n=aN; int part=int(aOwn.x+.5); float t=gLook.x, L=gLook.y, ph=gLook.w; bool bell=gLook.z>1.5;
-  if(gLook.z<.5&&((part==0&&aOwn.w>1.9)||(part==2&&aOwn.w<-.5))){                                                                     // the lower jaw turns about its hinge
-    float open=.13+.085*sin(t*.31)+.10*gSkin.w, c=cos(open), s=sin(open); vec2 h=vec2(.0155*gAccent.w,.183)*L, q=p.yz-h; p.yz=h+vec2(c*q.x+s*q.y,-s*q.x+c*q.y); n.yz=vec2(c*n.y+s*n.z,-s*n.y+c*n.z); }
+  if(gLook.z<1.5&&((part==0&&aOwn.w>1.9)||(part==2&&aOwn.w<-.5))){                                                                     // the lower jaw turns about its hinge
+    bool lizard=gLook.z<.5; float open=.13+.085*sin(t*.31)+(lizard?.10:.22)*gSkin.w, c=cos(open), s=sin(open); vec2 h=(lizard?vec2(.0155*gAccent.w,.183):vec2(-.0045*gAccent.w,.0655))*L, q=p.yz-h; p.yz=h+vec2(c*q.x+s*q.y,-s*q.x+c*q.y); n.yz=vec2(c*n.y+s*n.z,-s*n.y+c*n.z); }
   if(part==1){ float v=aOwn.z, u=aOwn.y; int no=int(aOwn.w+.5);
     if(no<4||no==8){ float r=u*u, w=ph*.5-float(no)*1.1, s=sign(p.x); p.y+=r*L*(no==1||(no==2&&gLook.z<.5)?.050:.028)*sin(w)*(no==8?.4:1.); p.z+=r*L*.012*cos(w)-v*0.; p.x-=s*r*L*.006*(1.+sin(w)); }        // flippers row slowly
     else if(no==6||no==7){ float w=u*46.-ph*1.7+(no==7?1.6:0.); p.x+=v*L*.0100*sin(w)*(.4+.6*v); n.x+=.5*cos(w)*v; }                                                               // the long fin runs in waves
@@ -176,28 +176,25 @@ void main(){
   if(part==0||part==1||part>=6) for(int i=0;i<SIZES;i++,l*=.36){ float w=smoothstep(1.5,4.,l/max(foot,1e-4)); if(w<=0.) break; vec4 e=knots(p*(part==0?vec3(1.,1.,.42):vec3(1.))/l+float(i)*11.); g+=e.xyz*w*(i==0?.10:.17); grain+=e.w*w*(i<2?.5:.3); }
   if(part==0){
     float k=cos(a), belly=smoothstep(-.10,-.62,k+.12*grain); ao=vOwn.z; base=mix(gSkin.rgb*(1.+.55*grain),gBelly.rgb*(1.+.25*grain),belly);
-    if(plan<.5){
-      vec3 T=normalize(vT), S=normalize(vS), U=cross(T,S), D=normalize(S*sin(a)+U*k), A=normalize(S*k-U*sin(a)); bool jaw=vOwn.w>1.9;
-      float flesh=jaw?smoothstep(.10,.45,k):smoothstep(-.12,-.40,k)*(1.-smoothstep(.176,.190,z));
+    if(plan<1.5){
+      vec3 T=normalize(vT), S=normalize(vS), U=cross(T,S), D=normalize(S*sin(a)+U*k), A=normalize(S*k-U*sin(a)); bool jaw=vOwn.w>1.9, lizard=plan<.5; float hinge=lizard?.185:.066;
+      float flesh=jaw?smoothstep(.10,.45,k):smoothstep(-.12,-.40,k)*(1.-smoothstep(.95,1.03,z/hinge));
       // Hide: plates like a mosaic, large on the back and in rows on the belly, each a low dome with a groove about it; dark saddles over the back.
-      float head=1.-smoothstep(.17,.24,z), fine=smoothstep(.50,.12,foot), size=mix(1.,.62,head)*mix(1.,1.35,belly); vec2 q=vec2(z*L/.92,a*7.)/mix(1.,.62,head)+knots(p/3.1).xy*.10, h1=mod(q,vec2(1.,1.732))-vec2(.5,.866), h2=mod(q-vec2(.5,.866),vec2(1.,1.732))-vec2(.5,.866), e=dot(h1,h1)<dot(h2,h2)?h1:h2, cell_=q-e;
+      float head=1.-smoothstep(.92,1.3,z/hinge), fine=smoothstep(.50,.12,foot), size=mix(1.,.62,head)*mix(1.,1.35,belly); vec2 q=vec2(z*L/.92,a*7.)/mix(1.,.62,head)+knots(p/3.1).xy*.10, h1=mod(q,vec2(1.,1.732))-vec2(.5,.866), h2=mod(q-vec2(.5,.866),vec2(1.,1.732))-vec2(.5,.866), e=dot(h1,h1)<dot(h2,h2)?h1:h2, cell_=q-e;
       float id=knot(ivec3(floor(cell_*vec2(2.,1.1547)+.5),4))*.5+.5; vec2 ae=abs(e); float r=max(ae.x,dot(ae,vec2(.5,.866))), groove=smoothstep(.36,.50,r)*fine; fine*=.75+.25*size;
-      float saddle=smoothstep(.25,.7,.5+.5*sin(z*58.+3.*grain+sin(a*2.)))*smoothstep(-.35,.35,k); base*=mix(1.45,.42,saddle)*(.75+.5*id*fine); base*=1.-.65*groove; ao*=1.-.45*groove; vec3 dome=(T*e.x+A*e.y)*fine*(1.-flesh); g-=dome*2.0; gloss=.55;
+      float saddle=smoothstep(.25,.7,.5+.5*sin(z*(lizard?58.:150.)+3.*grain+sin(a*2.)))*smoothstep(-.35,.35,k); base*=mix(1.45,.42,saddle)*(.75+.5*id*fine); base*=1.-.65*groove; ao*=1.-.45*groove; vec3 dome=(T*e.x+A*e.y)*fine*(1.-flesh); g-=dome*2.0; gloss=.55;
       vec4 crust=knots(p/(L*.0065)); float old=smoothstep(.40,.70,crust.w+.5*knots(p/(L*.06)+5.).w)*smoothstep(.0,.8,k); base=mix(base,vec3(.20,.19,.16),old*.45); g+=crust.xyz*old*.2;
-      if(flesh>0.){ float back=smoothstep(.02,.18,z), fold=.5+.5*sin(z*L*2.6+grain*2.); base=mix(base,vec3(.34,.10,.09)*(.35+.65*fold),flesh); ao*=mix(1.,mix(.70,.12,back),flesh); own+=vec3(1.,.20,.10)*flesh*fold*(.012+.055*back*back*back*(.6+.4*sin(time*.42))); g+=T*cos(z*L*2.6+grain*2.)*flesh*.8; }
+      if(flesh>0.){ float back=smoothstep(.10,.97,z/hinge), fold=.5+.5*sin(z*L*2.6+grain*2.); base=mix(base,vec3(.34,.10,.09)*(.35+.65*fold),flesh); ao*=mix(1.,mix(.70,.12,back),flesh); own+=vec3(1.,.20,.10)*flesh*fold*(.012+.055*back*back*back*(.6+.4*sin(time*.42))); g+=T*cos(z*L*2.6+grain*2.)*flesh*.8; }
       // Gills on the neck: clefts cut into the hide, one behind another. The look goes down into them to where it meets a wall; combs of flesh in them, and the blood glows only at the bottom.
       float cell=.0118, no=clamp(floor((z-.236)/cell+.5),-2.,2.), x=(z-.236+.010*(k-.1)*(k-.1))/cell-no, high=(k+.02)/(.62-.05*abs(no)), open=.30*sqrt(max(1.-high*high,0.))*(.80+.20*sin(time*.42-no*.5));
-      if(!jaw&&open>.02&&abs(x)<.62){ float room=cell*L, vn=max(dot(V,D),.12), sx=dot(V,T)/vn/room, sa=dot(V,A)/vn, deep=L*.0170*open/.30, y=0., xx=x;
+      if(lizard&&!jaw&&open>.02&&abs(x)<.62){ float room=cell*L, vn=max(dot(V,D),.12), sx=dot(V,T)/vn/room, sa=dot(V,A)/vn, deep=L*.0170*open/.30, y=0., xx=x;
         if(abs(x)<open){ float step_=deep/16.; for(int i=0;i<16;i++){ if(abs(xx)>=open||y>=deep*(1.-pow(abs(xx)/open,2.5))) break; y+=step_; xx=x-sx*y; } float d=clamp(y/deep,0.,1.), comb=.5+.5*sin((a*L*.075-sa*y)*24.); base=mix(gSkin.rgb*.8,vec3(.34,.07,.06),smoothstep(.1,.5,d))*(.15+.85*comb); ao=mix(.75,.10,d); own+=mix(vec3(1.,.16,.07),gAccent.rgb,.35)*(pow(d,6.)*.34*(.35+.65*comb)+.012*d)*(.55+.45*sin(time*.42+no*.6)); N=normalize(D-T*sign(xx)*1.5*(1.-d*.6)*step(.01,abs(xx))); if(dot(N,V)<.02) N=normalize(N+V*(.05-dot(N,V))); gloss=.9; g*=.15; }
         else { float r=(abs(x)-open)/.10, lip=exp(-r*r); N=normalize(N+T*sign(x)*lip*(r-.35)*1.2); base=mix(base,gBelly.rgb*1.3,.5*lip); own+=vec3(1.,.2,.1)*exp(-r*2.2)*.010; } }
       // A few lights: along the flank under the plates, and under the jaw to draw in what it strains.
-      vec2 r1=lamps(z*52.,(k-.30-.05*sin(z*30.))*5.5,.24,time,1.); own+=gGlow.rgb*(r1.x*1.7+r1.y*.8)*smoothstep(.30,.34,z)*(1.-smoothstep(.93,.97,z)); if(jaw){ vec2 r3=lamps(z*110.,(k+.55)*4.,.24,time,3.); own+=gGlow.rgb*(r3.x*1.5+r3.y); }
-    } else {
-      float band=smoothstep(.25,.75,.5+.5*sin(z*170.+2.*grain+k*2.)); base*=mix(.55,1.35,band*(1.-belly)); gloss=.55;
-      // Scales, plates of the head, the split of its jaws with a dim glow in it.
-      vec2 q=vec2(z*520.,a*9.); q.x+=.5*mod(floor(q.y),2.); vec2 e=fract(q)-.5; float edge=smoothstep(.30,.5,max(abs(e.x),abs(e.y)))*smoothstep(L/520.*.7,L/520.*.2,foot); base*=1.-.4*edge; float mouth=exp(-pow((k+.22-.1*smoothstep(.0,.04,z))/.050,2.))*(1.-smoothstep(.040,.052,z)); base*=1.-.8*mouth; own+=gAccent.rgb*mouth*.10;
-      vec2 r1=lamps(z*150.,(k-.05)*4.2,.36,time*1.7,1.), r2=lamps(z*75.+.5,(k+.72)*6.,.30,time*1.7,2.); float where_=smoothstep(.055,.075,z)*(1.-smoothstep(.97,.995,z)); own+=(gGlow.rgb*(r1.x*2.6+r1.y*1.1)+gAccent.rgb*(r2.x*1.2+r2.y*.4))*where_;
-      float line=exp(-pow((k-.05)/.03,2.))*.10*where_; own+=gGlow.rgb*line; }
+      if(lizard){ vec2 r1=lamps(z*52.,(k-.30-.05*sin(z*30.))*5.5,.24,time,1.); own+=gGlow.rgb*(r1.x*1.7+r1.y*.8)*smoothstep(.30,.34,z)*(1.-smoothstep(.93,.97,z)); if(jaw){ vec2 r3=lamps(z*110.,(k+.55)*4.,.24,time,3.); own+=gGlow.rgb*(r3.x*1.5+r3.y); } }
+      else if(!jaw){
+      vec2 r1=lamps(z*150.,(k-.05)*5.2,.28,time*1.7,1.), r2=lamps(z*75.+.5,(k+.72)*6.,.30,time*1.7,2.); float where_=smoothstep(.055,.075,z)*(1.-smoothstep(.97,.995,z)); own+=(gGlow.rgb*(r1.x*2.6+r1.y*1.1)+gAccent.rgb*(r2.x*1.2+r2.y*.4))*where_;
+      float line=exp(-pow((k-.05)/.03,2.))*.10*where_; own+=gGlow.rgb*line; } }
   } else if(part==1){ float u=vOwn.y, v=vOwn.z; int no=int(vOwn.w+.5); bool long_=no==6||no==7; float rays=long_?abs(sin(z*L*1.6)):abs(sin((v*.6+u*.25)*34.)); base=mix(gSkin.rgb*1.25,mix(gSkin.rgb,gBelly.rgb,.5),.5*rays)*(1.+.4*grain);
     if(long_){ float edge=smoothstep(.78,1.,v); own+=gGlow.rgb*(edge*(.55+.45*sin(u*46.-gLook.w*1.7))*.9+(1.-rays)*(1.-rays)*.05*v); base*=1.-.3*edge; alpha=1.; gloss=.3; g*=.5; }
     else if(no==5){ g*=.6; own+=gGlow.rgb*smoothstep(.90,1.,v)*.20; }
