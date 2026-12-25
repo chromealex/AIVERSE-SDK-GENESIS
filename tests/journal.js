@@ -17,7 +17,7 @@ class Elem {
   constructor(tag) { Object.assign(this, { tag, dataset: {}, attr: {}, kids: [], on: {}, textContent: '', innerHTML: '', hidden: false, style: {}, className: '', parts: {} }); this.classList = { add() {}, remove() {}, toggle() {} }; }
   append(...l) { this.kids.push(...l); } insertBefore(e) { this.kids.push(e); } contains(e) { return e === this; } closest() { return null; } focus() {} setAttribute(k, v) { this.attr[k] = v; } addEventListener(n, f) { this.on[n] = f; }
   part(k) { return this.parts[k] = this.parts[k] || new Elem(k); } querySelector(q) { return this.part(q); } querySelectorAll() { return []; } get children() { return [this.part(0), this.part(1), this.part(2)]; } get lastChild() { return this.part('last'); }
-  getContext() { return { drawImage() {}, getImageData: (x, y, w, h) => ({ data: new Uint8Array(w * h * 4).fill(Elem.light) }) }; } toDataURL() { return 'data:image/jpeg;base64,AAAA'; }
+  getContext() { return { drawImage() {}, getImageData: (x, y, w, h) => ({ data: Elem.light == null ? new Uint8Array(w * h * 4).map((_, i) => (i >> 2) % 48 < 6 ? 90 : 20) : new Uint8Array(w * h * 4).fill(Elem.light) }), putImageData() {} }; } toDataURL() { return 'data:image/jpeg;base64,AAAA'; }
 }
 /// store: 'ok', 'small' (no room for pictures), 'full' (no room at all), 'none' (the browser gives no store).
 function page(store, disk = []) {
@@ -48,6 +48,10 @@ const herd = (n, q) => ({ file: 'gen:' + n, name: n ? 'Плавун' : 'Рога
   p = page('ok'); p.fauna.list = [herd(0, { distance: 80 })]; p.on['genesis:follow'].forEach(f => f({ detail: { file: 'gen:0' } })); await p.wait(3000); assert.equal(p.J.finds.length, 1);
   // Where the scene tells one animal from another, the one in the middle counts, not its herd.
   p = page('ok'); p.fauna.list = [herd(0)]; p.view.beastAt = () => null; p.hand(); await p.wait(3000); assert.equal(p.J.finds.length, 0); p.view.beastAt = () => ({ file: 'gen:1', distance: 20 }); await p.wait(3000); assert.equal(p.J.finds[0].name, 'Плавун');
+  // In murky water a name is not enough: an even picture shows nobody.
+  p = page('ok'); p.view.under = {}; p.view.near = () => [{ name: 'Блёстка', distance: 4, x: .5, y: .5, line: 'Причина' }]; p.hand(); await p.wait(4000); assert.equal(p.J.finds.length, 0); Elem.light = null; await p.wait(9000); assert.equal(p.J.finds.length, 1); assert.equal(p.J.finds[0].sort, 'sea'); Elem.light = 120;
+  // The reason is told by why.js where it is there, from what was written down.
+  p = page('ok'); p.box.GenesisWhy = { of: k => ({ why: [{ text: 'Рост ' + k.tall }] }) }; p.fauna.list = [herd(0)]; p.hand(); await p.wait(3000); await p.J.show(); assert(p.sheet().part('last').innerHTML.includes('Рост 2'));
   // No room: first without the picture, then for this visit only, and never an error.
   for (const [store, kept, said] of [['small', 1, false], ['full', 0, true], ['none', 0, true]]) { p = page(store); p.fauna.list = [herd(0)]; p.hand(); await p.wait(3000); assert.equal(p.J.finds.length, 1, store); assert.equal(p.disk.length, kept, store); if (kept) assert.equal(p.disk[0].pic, null); await p.J.show(); assert.equal(p.sheet().part('last').innerHTML.includes('кончилось место'), said, store); }
   const text = fs.readFileSync(site + 'journal.js', 'utf8'), keys = new Set([...text.matchAll(/T\('((?:[^'\\]|\\.)*)'/g)].map(m => m[1]).concat([...text.matchAll(/(?:latin|known|model|made|film|beast|sea|plant|place):'([^']+)'/g)].map(m => m[1]), text.match(/T\(full\?'([^']+)':'([^']+)'/).slice(1))); assert(keys.size > 18, keys.size);

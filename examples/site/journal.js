@@ -35,13 +35,16 @@ async function way(w,place){
 }
 
 // ---- the picture -------------------------------------------------------------------------------------------------------------------------------------
-/// The canvas can be read only in the frame it was drawn in. at: {x, y, tall}, shares of the page. null: nothing was drawn or it is too dark to see anybody.
+/// The canvas can be read only in the frame it was drawn in. at: {x, y, tall}, shares of the page. null: nothing was drawn or nobody is to be seen there.
 async function shot(scene,at){
   const view=scene.view,c=scene.canvas,frame=()=>new Promise(ok=>{const t=setTimeout(ok,3000);requestAnimationFrame(()=>{clearTimeout(t);ok();});});
   let was=view.state().frames,drawn=false;for(let i=0;i<40&&!drawn;i++){await frame();const n=view.state().frames;drawn=n!==was;was=n;}if(!drawn||!c.width)return null;
   const W=c.width,H=c.height,h=Math.min(H,W*TALL/WIDE,H*clamp((at.tall||.3)*2.4,at.one?.42:.85,1)),w=h*WIDE/TALL,x=clamp(at.x*W-w/2,0,W-w),y=clamp((at.y+(at.tall||0)/2)*H-h/2,0,H-h);
   const p=document.createElement('canvas');p.width=WIDE;p.height=TALL;const g=p.getContext('2d',{willReadFrequently:true});if(!g)return null;g.imageSmoothingQuality='high';g.drawImage(c,x,y,w,h,0,0,WIDE,TALL);
-  const d=g.getImageData(0,0,WIDE,TALL).data;let light=0,n=0;for(let i=0;i<d.length;i+=4*97){light+=d[i]*.3+d[i+1]*.6+d[i+2]*.1;n++;}return light/n<9?null:p.toDataURL('image/jpeg',.74);
+  const im=g.getImageData(0,0,WIDE,TALL),d=im.data,lum=i=>d[i]*.3+d[i+1]*.6+d[i+2]*.1,all=[];for(let i=0;i<d.length;i+=4*97)all.push(lum(i));all.sort((a,b)=>a-b);const bright=all[Math.floor(all.length*.985)],mean=all.reduce((a,b)=>a+b)/all.length;
+  // In murky water an animal some metres away may be no more than a name: there it counts once its outline is seen, by the steps of light from point to point.
+  if(at.murky){let steps=0,n=0;for(let y=8;y<TALL-8;y+=6)for(let x=8;x<WIDE-8;x+=6){const i=(y*WIDE+x)*4,a=lum(i);n++;if(Math.max(Math.abs(lum(i+24)-a),Math.abs(lum(i+24*WIDE)-a))>Math.max(5,bright*.12))steps++;}if(steps/n<.02)return null;}else if(mean<9)return null;
+  const gain=Math.min(2.6,190/Math.max(1,bright));if(gain>1.15){for(let i=0;i<d.length;i+=4)for(let k=0;k<3;k++)d[i+k]=Math.min(255,d[i+k]*gain);g.putImageData(im,0,0);}return p.toDataURL('image/jpeg',.74);      // a longer exposure for what is dark
 }
 
 // ---- a find ------------------------------------------------------------------------------------------------------------------------------------------
@@ -52,7 +55,7 @@ async function add(q){
   try{
     await ready;const world=mark(w);if(!world||found(world,q.sort,q.id))return false;
     const place=window.GenesisAddress.look(scene,w.id),pic=await shot(scene,q.at||{x:.5,y:.4});if(!pic||herds().at!==at||mark(w)!==world)return false;      // the planet was changed or left meanwhile
-    const r={key:keyOf(world,q.sort,q.id),world,sort:q.sort,id:q.id,name:q.name,latin:q.latin||null,why:q.why||null,from:q.from,total:q.total||null,title:w.title,home:w.set==='mine'?null:w.id,when:Date.now(),past:!!q.past,way:await way(w,place).catch(()=>null),pic};
+    const r={key:keyOf(world,q.sort,q.id),world,sort:q.sort,id:q.id,name:q.name,latin:q.latin||null,why:q.why||null,kind:q.kind||null,from:q.from,total:q.total||null,title:w.title,home:w.set==='mine'?null:w.id,when:Date.now(),past:!!q.past,way:await way(w,place).catch(()=>null),pic};
     await keep(r);for(const o of rows.values())if(o.world===world&&o.past===r.past&&o.sort===r.sort&&r.total)o.total=r.total;count();tell(r);if(!sheet.hidden)fill();dispatchEvent(new CustomEvent('genesis:found',{detail:r}));return true;
   }finally{busy=false;}
 }
@@ -64,9 +67,10 @@ for(const n of ['pointerdown','wheel'])addEventListener(n,e=>{if(steers(e))hand=
 addEventListener('keydown',e=>{if(/^(Key[WASDQE]|Arrow)/.test(e.code)&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName||''))hand=true;},{capture:true,passive:true});
 addEventListener('genesis:leave',()=>{hand=false;whom=led=null;});
 addEventListener('genesis:follow',e=>{led=e.detail;});      // somebody chose this one animal and the camera goes after it
+const row=k=>Object.fromEntries(['id','file','name','latin','line','tall','length','massKg','body','known','guess','as','film','folk'].filter(n=>k[n]!=null&&(n!=='body'||typeof k[n]==='object')).map(n=>[n,k[n]]));      // what why.js tells the reasons from, in any language
 const why=k=>k.past?k.known:k.line||null,from=k=>k.film?'film':k.past?'known':k.latin?'latin':k.line||k.made?'model':'made';
 /// The animals in the middle of the picture themselves, not their herds: view.beastAt() of world.js says who stands under a point.
-const aimed=(v,land)=>{const out=new Map();for(const y of [.42,.52,.62])for(const x of [.5,.42,.58,.34,.66]){const b=v.beastAt(x,y),k=b&&land.find(k=>k.file===b.file);if(k&&!out.has(k.file))out.set(k.file,{file:k.file,name:k.name,latin:k.latin,distance:b.distance,x,y:y-.05});}return [...out.values()];};
+const aimed=(v,land)=>{const out=new Map();for(const y of [.42,.52,.62])for(const x of [.5,.42,.58,.34,.66]){const b=v.beastAt(x,y),k=b&&land.find(k=>k.file===b.file);if(k&&!out.has(k.file))out.set(k.file,{file:k.file,name:k.name,latin:k.latin,distance:b.distance,x,y:y-.05});}const f=led&&v.following,k=f&&land.find(k=>k.file===f.file);if(k)out.set(k.file,{file:k.file,name:k.name,latin:k.latin,distance:f.distance,x:.5,y:.45});return [...out.values()];};
 /// The nearest animal in sight that is not in the journal: {q for add(), key}. seen: what the scene says of those in the picture.
 function sight(){
   const H=herds(),f=H&&H.herds,at=H&&H.at,scene=E()&&E().flight;if(!f||!scene||E().reading||scene.flying)return null;const world=mark(at.world);if(!world)return null;const v=scene.view,s=scene.state(),wet=!!v.under;if(s.orbit||!wet&&s.height>3000)return null;
@@ -75,7 +79,7 @@ function sight(){
     const k=wet?(f.sea&&f.sea.kinds.find(k=>k.name===n.name)||n):land.find(k=>k.file===n.file);if(!k)continue;const sort=wet?'sea':'beast',id=wet?n.name:k.id||k.file;if(found(world,sort,id))continue;
     const big=size(k)||(wet?3:1),mine=led&&(led.file===k.file||led.name===k.name);      // the scene does not say how large those of the sea are
     if(n.x<.1||n.x>.9||n.y<.04||n.y>.86||!mine&&(!hand||n.distance>clamp(big*(one?ONE:REACH),one?4:10,260)))continue;
-    return {key:keyOf(world,sort,id),q:{sort,id,name:n.name,latin:n.latin||k.latin||null,why:why(k),from:from({...k,latin:n.latin||k.latin}),past:!!f.past,total:wet?(f.sea&&f.sea.kinds.length)||null:f.past?window.GENESIS_ANCIENT&&window.GENESIS_ANCIENT.count||null:land.length,at:{one:one||wet,x:n.x,y:n.y,tall:clamp((k.tall||big)/(n.distance*2*HALF),.02,1)}}};
+    return {key:keyOf(world,sort,id),q:{sort,id,name:n.name,latin:n.latin||k.latin||null,why:why(k),kind:wet?null:row(k),from:from({...k,latin:n.latin||k.latin}),past:!!f.past,total:wet?(f.sea&&f.sea.kinds.length)||null:f.past?window.GENESIS_ANCIENT&&window.GENESIS_ANCIENT.count||null:land.length,at:{one:one||wet,murky:wet,x:n.x,y:n.y,tall:clamp((k.tall||big)/(n.distance*2*HALF),.02,1)}}};
   }
   return null;
 }
@@ -104,8 +108,10 @@ const day=ms=>new Date(ms).toLocaleDateString(T.locale||T.code,{day:'numeric',mo
 function chapters(){      // the newest world first, in it the newest find
   const out=new Map();for(const r of [...rows.values()].sort((a,b)=>b.when-a.when)){const k=r.world+(r.past?'~':'');if(!out.has(k))out.set(k,[]);out.get(k).push(r);}return [...out.values()];
 }
-const card=r=>{const tag=T(FROM[r.from]||FROM.model);
-  return `<li><button type="button" data-find="${esc(r.key)}"${r.way?'':' disabled'}>${r.pic?`<img src="${esc(r.pic)}" alt="" width="${WIDE}" height="${TALL}" loading="lazy">`:'<i></i>'}<b>${esc(T(r.name))}</b>${r.latin?`<em lang="la">${esc(r.latin)}</em>`:''}${r.why?`<span>${esc(T(r.why))}</span>`:''}<small><mark>${esc(tag)}</mark> <time>${esc(day(r.when))}</time></small></button></li>`;};
+/// The first reason of why.js; without it the line of the table of kinds.
+const because=r=>{let q=null;try{q=r.kind&&window.GenesisWhy&&window.GenesisWhy.of(r.kind);}catch(e){console.warn('journal:',e);}return q&&q.why&&q.why[0]?q.why[0].text:r.why?T(r.why):'';};
+const card=r=>{const tag=T(FROM[r.from]||FROM.model),cause=because(r);
+  return `<li><button type="button" data-find="${esc(r.key)}"${r.way?'':' disabled'}>${r.pic?`<img src="${esc(r.pic)}" alt="" width="${WIDE}" height="${TALL}">`:'<i></i>'}<b>${esc(T(r.name))}</b>${r.latin?`<em lang="la">${esc(r.latin)}</em>`:''}${cause?`<span>${esc(cause)}</span>`:''}<small><mark>${esc(tag)}</mark> <time>${esc(day(r.when))}</time></small></button></li>`;};
 function fill(){
   sheet.setAttribute('aria-label',T('Журнал открытий'));sheet.querySelector('h2').textContent=T('Журнал открытий');sheet.querySelector('[data-shut]').setAttribute('aria-label',T('Закрыть'));const list=chapters();
   sheet.lastChild.innerHTML=(list.length?list.map(l=>{
