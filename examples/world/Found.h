@@ -11,7 +11,7 @@ struct Found {
     std::vector<mass::Mass> masses; std::vector<Work> works; std::vector<Way> ways; std::vector<Fence> walls;      // on the plane of the settlement, metres east and north of its middle
     /// Something of it stands in that year.
     bool at(double year) const { for (const auto& w:works) if (year>=w.from && year<w.to) return true; return false; }
-    void into(Town& t) const { t.masses=masses; t.works=works; t.ways=ways; t.walls=walls; }
+    void into(Town& t) const { t.masses=masses; t.works=works; t.ways=ways; t.walls=walls; double far=0; for (const auto& w:works) far=std::max(far,std::hypot(w.x,w.y)+12); for (const auto& w:walls) for (const auto& p:w.line) far=std::max(far,std::hypot(p[0],p[1])+8); t.radius=std::max(t.radius,far); }      // the map of its ground reaches as far as they built
     void write(std::vector<std::uint8_t>& o) const { const auto put=[&](const auto& v) { const auto* b=reinterpret_cast<const std::uint8_t*>(&v); o.insert(o.end(),b,b+sizeof v); }; put(kMark); put(std::uint32_t(works.size())); put(std::uint32_t(masses.size())); for (const auto& w:works) { put(w.x); put(w.y); put(w.turn); put(w.from); put(w.to); put(std::int32_t(w.mass)); }
         const auto line=[&](const std::vector<std::array<double,2>>& l) { put(std::uint32_t(l.size())); for (const auto& p:l) { put(p[0]); put(p[1]); } }; put(std::uint32_t(ways.size())); for (const auto& w:ways) { put(w.width); put(std::int32_t(w.grade)); put(w.built); put(w.gone); line(w.line); } put(std::uint32_t(walls.size())); for (const auto& w:walls) { put(w.height); put(w.built); put(w.gone); line(w.line); line(w.gates); } for (const auto& m:masses) m.write(o); }
     /// Back: false if it is damaged, and nothing is kept of it.

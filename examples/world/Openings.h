@@ -21,7 +21,7 @@ inline planet::Work opening(const mass::Mass& m) {
 template<class Town> std::vector<planet::Work> openings(const planet::Surface& surface, const Town& town, double year) {
     std::vector<planet::Work> o; const double R=surface.radius(); const planet::Vec up=town.up, x=planet::normalize(planet::cross(std::fabs(up.y)<.9999 ? planet::Vec{0,1,0} : planet::Vec{1,0,0},up)), y=planet::cross(up,x);
     std::vector<planet::Work> kinds; for (const auto& m:town.masses) kinds.push_back(m.good() ? opening(m) : planet::Work{});
-    for (const auto& q:town.works) { if (year<q.from || q.mass<0 || std::size_t(q.mass)>=kinds.size() || kinds[std::size_t(q.mass)].grid<=0) continue; auto w=kinds[std::size_t(q.mass)]; w.at=planet::normalize(up*R+x*q.x+y*q.y); w.heading=planet::kPi/2-q.turn; w.level=surface.height(w.at,.5); if (year>q.to) w.deep*=std::max(0.,1-(year-q.to)/120); o.push_back(w); }
+    for (std::size_t own=0;own<town.works.size();++own) { const auto& q=town.works[own]; if (year<q.from || buried(town,own,year) || q.mass<0 || std::size_t(q.mass)>=kinds.size() || kinds[std::size_t(q.mass)].grid<=0) continue; auto w=kinds[std::size_t(q.mass)]; w.at=planet::normalize(up*R+x*q.x+y*q.y); w.heading=planet::kPi/2-q.turn; w.level=surface.height(w.at,.5); if (year>q.to) w.deep*=std::max(0.,1-(year-q.to)/120); o.push_back(w); }
     return o;
 }
 } // namespace genesis::world

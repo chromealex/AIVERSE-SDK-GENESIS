@@ -49,7 +49,7 @@ public:
     double warmth(Vec d) const override { return ground_->warmth(d); }
     double height(Vec d, double step) const override { return cut(ground_->height(d,step),d,step); }
     void heights(const std::array<Vec,8>& d, double step, std::array<double,8>& h) const override { ground_->heights(d,step,h); if (!pits_.empty()) for (std::size_t i=0;i<8;++i) h[i]=cut(h[i],d[i],step); }
-    bool swept(Vec d, double r) const override { for (const auto& p:pits_) if (p.w.old<.5 && near(p,d)) { const auto [u,v]=on(p,d); if (inside(p.w,u,v)>(p.w.kind==Work::Found ? -.6-r : p.w.kind==Work::Court ? -2 : -3)) return true; } return ground_->swept(d,r); }
+    bool swept(Vec d, double r) const override { for (const auto& p:pits_) if (p.w.old<.5 && near(p,d)) { const auto [u,v]=on(p,d); if (p.w.kind==Work::Found && yard(p.w,u,v)>.5) return true; if (inside(p.w,u,v)>(p.w.kind==Work::Found ? -.6-r : p.w.kind==Work::Court ? -2 : -3)) return true; } return ground_->swept(d,r); }
     void boulders(const Tile& t, double least, double most, std::vector<Boulder>& out) const override { const auto from=out.size(); ground_->boulders(t,least,most,out); if (!pits_.empty()) out.erase(std::remove_if(out.begin()+std::ptrdiff_t(from),out.end(),[&](const Boulder& b) { return swept(b.dir,b.radius); }),out.end()); }
     void fill(const Tile& tile, int n, double* height, Cover* cover) const override {
         ground_->fill(tile,n,height,cover); const double R=radius(), step=tile.side(R)/n;
@@ -84,6 +84,8 @@ public:
     }
     /// The ground round something that was built on a level: its height there where it was `h`.
     static double evened(const Work& w, double u, double v, double h, double much=1) { if (w.kind!=Work::Found) return h; const double x=std::max(std::fabs(u)-w.along,0.), y=std::max(std::fabs(v)-w.across,0.); return std::lerp(h,w.level,much*ease(1-std::hypot(x,y)/std::max(w.ease,.1))); }
+    /// How clear those who live there keep the ground round what they built, 0..1: no trees at the wall, little grass.
+    static double yard(const Work& w, double u, double v) { return ease((4-std::hypot(std::max(std::fabs(u)-w.along,0.),std::max(std::fabs(v)-w.across,0.)))/2.5); }
     /// Metres inside the rim, below zero outside of it: an outline that nobody drew with a cord.
     static double inside(const Work& w, double u, double v) {
         if (w.kind==Work::Found) { const double r=w.grid*.75; double most=0; for (const auto& [a,b]:{std::pair{0.,0.},{r,0.},{-r,0.},{0.,r},{0.,-r}}) most=std::max(most,found(w,u+a,v+b)); return most>.02 ? found(w,u,v)*w.grid : -9.; }
@@ -118,6 +120,7 @@ private:
     /// Behind the walls of a court, under the ring round it, the ground falls to below its floor. The mesh of the ground is three steps wide: a coarse one falls within the court, so it never gapes outside of the ring.
     static double court(const Work& w, double u, double v, double step) { const double out=inside(w,u,v)+1.05; return out<=0 ? 0 : -w.deep*ease(out/std::max(.80,4.5*step)); }
     static Cover open(const Work& w, double u, double v, double lift, double step, Cover c) {
+        if (w.kind==Work::Found) if (const double k=yard(w,u,v); k>0) { c.trees=std::uint8_t(c.trees*(1-k)); c.grass=std::uint8_t(c.grass*(1-.75*k)); if (k>.5) c.clear=255; }
         if (w.kind==Work::Court || w.kind==Work::Found) { const double in=inside(w,u,v), b=w.kind==Work::Found ? ease((in+.6)/.6) : ease((in+2.2+.5*grain(u,v,1.7,step,w.seed+11))/1.2); if (b<=0) return c; const auto fade=[&](std::uint8_t& o, double to) { o=std::uint8_t(std::lerp(double(o),to,b)); }; fade(c.grass,0); fade(c.trees,0); fade(c.rock,0); fade(c.soil,250); fade(c.snow,0); c.clear=255; const bool own=c.stone[0]|c.stone[1]|c.stone[2]; for (int i=0;i<3;++i) fade(c.color[i],own ? c.stone[i] : c.color[i]); c.stone[0]=c.stone[1]=c.stone[2]=0; return c; }
         const double in=inside(w,u,v), down=-lift, blot=grain(u,v,2.7,step,w.seed+11), fine=grain(u,v,.9,step,w.seed+12), wide=grain(u,v,8,step,w.seed+13); const bool up=w.kind==Work::Heap; const double edge=up ? lift*2.6-.5 : in+1.6;
         double bare=ease((edge+1.5*blot+.8*fine+1.3*wide+1.1)/3.4); if (!up && w.way>0 && u>0) { const double x=std::fabs(v-bend(w,u))-w.way; bare=std::max(bare,ease((.7-x+.5*blot)/1.5)*ease((mouth(w)+1.5-u)/3+.4*blot)); }
