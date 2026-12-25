@@ -14,12 +14,12 @@ inline constexpr double kPiece=520;                        // metres of a piece 
 inline constexpr int kCoarse=4;                            // so many of them, across, one coarse piece stands for
 inline constexpr double kPlainFrom=850, kCoarseFrom=3300; // metres
 /// Stuffs of AbodesLook.inc that are only here: a wall of storeys, a roof, a sign, the bottom of a street, a craft that flies along x.
-inline constexpr Stuff kStack=Stuff(61), kTop=Stuff(62), kSign=Stuff(63), kDeep=Stuff(64), kFlyer=Stuff(65);
+inline constexpr Stuff kStack=Stuff(61), kTop=Stuff(62), kSign=Stuff(63), kDeep=Stuff(64), kFlyer=Stuff(65), kPad=Stuff(66), kLawn=Stuff(67);
 
 /// The edge of a piece goes down as a wall, so where the land falls away the city stands in terraces.
 inline void terrace(hamlet::Mesh& m, double e, double down, hamlet::Colour k);
 struct Tint { Rgb stone, dark, warm, paint, second; };
-inline Tint tint(const Land& l, const Style& s) { const Rgb rock=mix(l.rock,{.36,.33,.29},.55), sand=mix(l.soil,{.42,.34,.25},.6); return {mix(mix(rock,sand,.5),{.70,.64,.55},.62),mix(rock,{.12,.13,.15},.55),mix(sand,{.60,.40,.25},.6),s.paint,s.second}; }
+inline Tint tint(const Land& l, const Style& s) { const Rgb rock=mix(l.rock,{.36,.33,.29},.55), sand=mix(l.soil,{.42,.34,.25},.6); return {mix(mix(rock,sand,.5),{.80,.775,.72},.80),mix(rock,{.12,.13,.15},.55),mix(sand,{.74,.58,.42},.7),s.paint,s.second}; }
 
 /// Walls straight up with uv in metres, and a lid.
 inline void slab(Mesh& m, V c, double hx, double hy, double z0, double z1, Colour wall, Colour top, double shade0=.35, double shade1=1, double turn=0) {
