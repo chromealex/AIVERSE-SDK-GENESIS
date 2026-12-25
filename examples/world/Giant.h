@@ -370,7 +370,7 @@ private:
         const Frame f=counted(p,true_);
         struct { float lens[4]; float4 x, y, z; float clip[4]; float4 more; Body body; } v{}; const Lens l=Lens::of(f);
         std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=pack(l.x); v.y=pack(l.y); v.z=pack(l.z); v.more={float(2*l.wide[1]/f.height),0,0,0};
-        v.body=p.body; v.body.more={float(p.share),float(p.z/p.look.radius),0,0};
+        v.body=p.body; v.body.more={float(p.share),float(p.z/p.look.radius),ball ? 0.f : p.look.unit<1 ? 1.f : .4f,0};      // z, not for the ball: clouds hide what stands behind this share of the way to them. A city hangs among the clouds of air one can breathe: there only a cloud before it does
         if (ball && p.open && noisy_ && noise_.ready()) { const auto& d=p.air.decks()[1]; v.body.more.z=float(p.air.scale()); v.body.more.w=float(d.cover); v.body.rings.w=float(.5*(d.low+d.high)); }      // the ball has clouds that stand out
         dev.setUniforms(0,&v,sizeof v);
     }
@@ -572,7 +572,7 @@ void main(){
       S=pow(vec3(.62,.80,1.),vec3(-min(thin,9.)*.10))*exp(-thin*.22)*(1.-exp(-thin))*far*(exp((c-1.)/wide)*.9+exp((c-1.)/(wide*9.))*.25)*smoothstep(-.02,.03,dot(up,bSun.xyz));
       v.a*=mix(exp(-14.*sky)*T,min(2e4*T*T,1.)*min(8.*T*2e3,1.),mark); } else { v.a*=1.-smoothstep(0.,.003,q/(b*b)); if(bMore.y<.0) v.a=0.; }      // behind the horizon there is only the planet
     vec3 c=v.rgb*bWhite.rgb*bTone.x; c=mix(c,vec3(dot(c,vec3(.25,.6,.15)))*vec3(.92,1.,1.08),bTone.y); c+=S; float y=max(c.r,max(c.g,c.b)); c*=mix(1.,1./(1.+max(y-.45,0.)),bWhite.w); L=mix(L,c,bMore.x); A=mix(A,1.-v.a,bMore.x); }
-  if(A<=0.) discard; gl_FragDepth=bMore.x>0.?(away>0.?lensDepth(max(away*.4,60.),lensAlong(d)):.9999999):lensDepth(-b/a*bLight.w,lensAlong(d)); o=vec4(rtsEncodeScene(L*bLight.rgb),A); }      // what stands before the rim or before the clouds hides them: a block of the rings, a probe
+  if(A<=0.) discard; gl_FragDepth=bMore.x>0.?(away>0.?lensDepth(max(away*bMore.z,60.),lensAlong(d)):.9999999):lensDepth(-b/a*bLight.w,lensAlong(d)); o=vec4(rtsEncodeScene(L*bLight.rgb),A); }      // what stands before the rim or before the clouds hides them: a block of the rings, a probe
 )";
     static constexpr const char* kAir=R"(
 layout(std140) uniform U1 { vec4 aUp,aEast,aNorth,aStar,aHub,aLid,aBand,aShare,aWell,aBolt,aPo[3],aPe[3],aPn[3],aNo[6],aDeck[5],aTint[5],aWide[5],aSharp; };
