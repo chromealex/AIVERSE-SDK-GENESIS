@@ -3009,7 +3009,7 @@ public:
         if (clouds) clouds->effort(tempo.effort());
         if (giant && lean) { giant->pace(tempo.ample(),rail_.body>=0); tempo.ample(giant->within() ? 8 : 4); }
         if (fumes) fumes->effort(submerged ? 0 : tempo.effort());
-        ground.share=tempo.share(); if (forest) forest->share(tempo.share());
+        ground.share=tempo.share(); if (forest) forest->share(tempo.share()); if (sea) sea->half(tempo.scale()<1);
         macro.thrift(lean ? (scale_ ? 3 : 2) : cheaper()>0 ? cheaper()+1 : 0);
 
         waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing
