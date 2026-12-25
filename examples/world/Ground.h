@@ -46,6 +46,9 @@ class Ground {
         // A tile that has just taken its place starts as the ground that was drawn there, whatever that was, and turns into itself in a second.
         "    float lift=folded?a_way.x*max(k,g_misc.x):a_way.x*k+a_way.z*g_misc.x;lifted=lift;\n"
         "    if(g_misc.y>1.5)lift=a_way.y;else if(g_misc.y>0.5)lift=max(lift,a_way.y);\n"
+        // A wide tile that stands in for the ones still to come is a metre or two out, for its numbers count over thousands of kilometres. Over a sea to the knee (g_turn[2].w below zero) it
+        // stood out of the water as a dry bed: it lies lower, and the sheet of the ground still tells the true depth.
+        "    if(g_turn[2].w<0.0)lift-=10.0*smoothstep(40.0,700.0,g_turn[0].w);\n"
         "    vec3 s=g_offset.xyz+m*(a_pos+up*lift);\n"
         "    up=normalize(m*up);\n"
         "    return s;\n}\n";
