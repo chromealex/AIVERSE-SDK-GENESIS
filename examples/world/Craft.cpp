@@ -618,15 +618,18 @@ void Craft::light(render::Renderer3D& renderer, const Frame& f) {
     }
 }
 
+void Craft::tend(double seconds) {
+    if (now_==seconds || !device_) return;
+    now_=seconds; loaded_=false; wanted_=waiting_=0;
+    for (auto s=shapes_.begin();s!=shapes_.end();)
+        if (s->second.model && now_-s->second.seen>keep_) { render::releaseModel(*device_,*s->second.model); s=shapes_.erase(s); }
+        else ++s;
+    if (keep_<20 && dressed_ && !resident()) strip(*device_);
+}
+
 void Craft::submit(render::Renderer3D& renderer, const Frame& f) {
     const auto b=bodies_.find(f.body);
-    if (now_!=f.seconds) {              // the first body of a frame
-        now_=f.seconds; loaded_=false; wanted_=waiting_=0;
-        for (auto s=shapes_.begin();s!=shapes_.end();)
-            if (s->second.model && now_-s->second.seen>keep_) { render::releaseModel(*device_,*s->second.model); s=shapes_.erase(s); }
-            else ++s;
-        if (keep_<20 && dressed_ && !resident()) strip(*device_);
-    }
+    tend(f.seconds);
     if (b==bodies_.end()) return;
     if (glows_ && int(standing_>>32)==f.body+1) bounce_.attach(renderer,f.toScene(foot_),f.unit);
     const double focal=f.height/2./std::tan(f.camera.fovY/2.);

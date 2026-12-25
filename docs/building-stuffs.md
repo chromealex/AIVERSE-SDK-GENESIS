@@ -18,6 +18,22 @@ A people builds of what lies on its planet. `src/Fabric.h` reads the ground, the
 
 Grains that lie in one another are mixed by the law of Kubelka and Munk, as the ground itself is, so a brick is its own earth with the iron in it burnt to hematite. Only metals keep their colour in a glaze: iron, copper, cobalt, manganese. Dyes of plants are for paint and cloth.
 
+## Which stuffs are known
+
+Hides, bone, felt, turf, reed, thatch, woven branches, timber; raw earth as cob, sun-dried brick and rammed earth; burnt brick, glaze, lime and gypsum plaster, bitumen; basalt, granite, sandstone, limestone, slate, marble, tuff and rock salt, found, squared or cut where they stood; cast rock, ice, living walls, lime of small beings; concrete, reinforced concrete, concrete of sulfur for worlds without rain; metal, with steel and bronze; glass, tough ceramic, plastic, foam glass; thread, film, carbon thread, and what is put together atom by atom. Not every stuff on the Earth, but one of every group that changes how a house looks, how high it goes or how long it stands. A stuff is offered only where its raw matter lies and the people can make it. Slate, marble, tuff and salt are drawn with the scans of the four other rocks, in their own colours.
+
+## Metals
+
+`src/Metals.h` is the one table of metals: for builders, for `src/Craftwork.h` and for those who fetch metal from asteroids. For each of 19 metals it says whether there is ore, how rich, how much of it can be reached, how deep, and how many years of bare hands a kilogram costs (the unit of `src/Weigh.h`). A planet can be without any of them.
+
+- While a young planet is molten, iron sinks and takes nickel, cobalt, gold and platinum with it. The bigger the core, the less is left above. What fell later brings a little back.
+- Ore is where something gathered it: melts of the depths (chromium, platinum, nickel), hot water in cracks (copper, zinc, lead, tin, gold, silver), rain (aluminium), a sea that takes up oxygen (iron, manganese). Where none of these worked there is no ore, however much metal the rock holds.
+- Work is rock to break, depth to go down and heat to smelt. Metals that only electricity wins wait for it.
+- The metal a people builds of is the strongest for its price that it can smelt. A dear metal goes into fewer houses; without copper and cobalt there are no blue and green glazes.
+- `metals::fragment` gives the same metals in asteroids: rubble never molten, stone, and the iron heart of a broken body.
+
+Shares in the crust and in meteorites are rounded reference values for the Earth and the Solar System. Grades of ore, heat and labour are estimates, good to a factor of two or three. The luck of a planet with each metal, the heat of its birth and what fell late are drawn from its seed.
+
 ## What is assumed
 
 - Which of the possible rocks crops out at a town, and which ore veins there are: drawn from the seed. The first is marked `drawn`.

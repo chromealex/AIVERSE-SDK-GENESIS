@@ -23,7 +23,7 @@
 #include "Breath.h"
 #include "Dig.h"
 #include "Elastic.h"
-#include "Reach.h"
+#include "Through.h"
 #include "Fabric.h"
 #include "Mass.h"
 #include "Seek.h"
@@ -166,11 +166,11 @@ inline double stands(const Site& s, const Block& b, Fields& f, int turns, double
     strain(true); return over;
 }
 
-using reach::ways;
+using through::ways;
 /// From a cell along a line to the sky: how much light, air and mass there is on the way.
 struct Look { double light=1, air=1, kg=0, day=1, way=1; };      // air: by night and in the rain, day: when what can be put aside is; way: for beasts
 /// How the kinds that lie in a block let things by, side by side, for all the questions of one trial. in: where anything was changed; past it over the ground is only air.
-struct Pass { int nx=0, ny=0, nz=0, ground=0; reach::Box in; const std::uint8_t* s=nullptr; bool has[256]{}; double by[256][4], kg[256]; };      // by: light, air, day, way as in Look
+struct Pass { int nx=0, ny=0, nz=0, ground=0; through::Box in; const std::uint8_t* s=nullptr; bool has[256]{}; double by[256][4], kg[256]; };      // by: light, air, day, way as in Look
 inline Look look(const Pass& a, int x, int y, int z, int w) {
     const auto& W=ways(); const int dx=W.d[w][0], dy=W.d[w][1], dz=W.d[w][2]; double q[4]{1,1,1,1}, kg=0; const auto& in=a.in; const auto end=[&] { Look o; o.light=q[0]; o.air=q[1]; o.day=q[2]; o.way=q[3]; o.kg=kg; return o; };
     const std::ptrdiff_t next=(dz*a.ny+dy)*a.nx+dx; const std::uint8_t* k=a.s+(z*a.ny+y)*a.nx+x; for (int n=0;n<256;++n) { x+=dx; y+=dy; z+=dz; k+=next; if (x<0 || y<0 || z<0 || x>=a.nx || y>=a.ny || z>=a.nz) { if (z<a.ground) q[0]=q[1]=q[2]=q[3]=0; return end(); }
@@ -273,7 +273,7 @@ inline Verdict judge(const Site& s, const Block& b, Fields& f, int turns=60, boo
       for (int z=Z1;z>=Z0;--z) { line.clear(); for (int y=Y0;y<=Y1;++y) { const bool rim=z==Z1 || y==Y0 || y==Y1; for (int x=X0, i=at(X0,y,z);x<=X1;++x, ++i) if (!seen[std::size_t(i)] && (rim || x==X0 || x==X1 || seen[std::size_t(i+up)]==1)) { seen[std::size_t(i)]=1; line.push_back(i); } }
         const int floor=at(X0,Y0,z)-w-1, next=floor+up; for (std::size_t q=0;q<line.size();++q) { const int i=line[q]; for (int j:{i-1,i+1,i-w,i+w,i-up,i+up}) if (!seen[std::size_t(j)] && j>=floor) { seen[std::size_t(j)]=1; if (j>=next) rose[std::size_t(j)]=std::uint8_t(j/up-(z-Z0+1)); line.push_back(j); } } }
       for (int z=Z0;z<=Z1;++z) for (int y=Y0;y<=Y1;++y) for (int x=X0, i=at(X0,y,z), to=b.at(X0,y,z);x<=X1;++x, ++i, ++to) kept[std::size_t(to)]=seen[std::size_t(i)] ? rose[std::size_t(i)] : x>=x0 && x<=x1 && y>=y0 && y<=y1 ? 99 : 0; }
-    reach::open(b.s.data(),b.nx,b.ny,b.ground,{X0,X1,Y0,Y1,low,std::max(high,b.ground-1)},leaks_,shows_,f.open.data(),glow.data()); for (int z=low;z<=high;++z) for (int y=y0;y<=y1;++y) for (int x=x0;x<=x1;++x) { const int i=b.at(x,y,z); if (solid(i)) f.open[std::size_t(i)]=0; }
+    through::open(b.s.data(),b.nx,b.ny,b.ground,{X0,X1,Y0,Y1,low,std::max(high,b.ground-1)},leaks_,shows_,f.open.data(),glow.data()); for (int z=low;z<=high;++z) for (int y=y0;y<=y1;++y) for (int x=x0;x<=x1;++x) { const int i=b.at(x,y,z); if (solid(i)) f.open[std::size_t(i)]=0; }
     // Air at one level is changed through an opening by its own weight, warm out over cold in: a fifth of sqrt(g dT/T H) each second, here for eight degrees and an opening as high as they are, over one and a half times that. What is warm and caught over the top of every opening stays: there it only mixes.
     // ----- heat. mean: share of the season outside that is felt; re, im: of the swing of the day; warm: degrees for each watt a sleeper gives off
     const double still=4*dmath::pow(p.airDense/1.22,.6)+4.7, windy=still+6*dmath::pow(p.airDense/1.22,.6)*dmath::pow(p.windMps,.6), unit=std::max(p.dayC,1.), noon=700*s.light*(.25+.75*p.clear), clear_=70*p.clear, calm=30*p.airDense/1.22, mix=std::max(calm,p.airDense*1005*.2*std::sqrt(p.gravity*8/(273+p.warmC)*h)*1.5*h), blow=p.airDense*1005*p.windMps*.12*c*c, plain_=c*fine, turn=2*kPi/(p.dayHours*3600);
@@ -296,8 +296,8 @@ inline Verdict judge(const Site& s, const Block& b, Fields& f, int turns=60, boo
     falls.assign(N,0); sky.assign(N,0); { bool lets[kFar+1]{}; double in_[kFar+1][2]{}; for (int k=1;k<256;++k) if (typeOf[k]) { const int q=typeOf[k]; lets[q]=s.have[std::size_t(k-1)].clear; const double into=2*typeK[q]/c; in_[q][0]=into/(still+into); in_[q][1]=into/(windy+into); }
       for (int z=Z0;z<=Z1;++z) for (int y=Y0;y<=Y1;++y) for (int x=X0;x<=X1;++x) { const int i=b.at(x,y,z); const auto I=std::size_t(i); const int own=type[I]; if (own<4) continue; const auto face=[&](int j, double part) { const auto J=std::size_t(j); const int to=type[J]; const bool air_=to<4; if (!air_ && !lets[to]) return; const double go=in_[own][air_ && (to&1)], w=lets[own] ? 0 : .7*part*glow[J]*c*c, cold=air_ ? .9*part*f.open[J]*c*c : 0; falls[I]+=float(w*go); falls[J]+=float(w*(1-go)); sky[I]+=float(cold*go); sky[J]+=float(cold*(1-go)); };
         face(i+sheet,1); if (x) face(i-1,.3); if (x+1<b.nx) face(i+1,.3); if (y) face(i-b.nx,.3); if (y+1<b.ny) face(i+b.nx,.3); } }
-    { static thread_local reach::Warmth heat; const std::size_t nx=std::size_t(b.nx), up=std::size_t(sheet); heat.begin(b.nx,sheet,{X0,X1,Y0,Y1,Z0,Z1});
-      for (int z=Z0+1;z<Z1;++z) for (int y=Y0+1;y<Y1;++y) for (int x=X0+1;x<X1;++x) { const auto I=std::size_t(b.at(x,y,z)); if (type[I]<4 && (type[I]&1)) { f.mean[I]=1; f.re[I]=float(p.dayC/unit); f.im[I]=f.warm[I]=f.sun[I]=0; continue; } reach::Warmth::Cell e; float (&o)[6]=e.to; o[0]=link(I-1,I); o[1]=link(I,I+1); o[2]=link(I-nx,I); o[3]=link(I,I+nx); o[4]=link(I-up,I); o[5]=link(I,I+up);
+    { static thread_local through::Warmth heat; const std::size_t nx=std::size_t(b.nx), up=std::size_t(sheet); heat.begin(b.nx,sheet,{X0,X1,Y0,Y1,Z0,Z1});
+      for (int z=Z0+1;z<Z1;++z) for (int y=Y0+1;y<Y1;++y) for (int x=X0+1;x<X1;++x) { const auto I=std::size_t(b.at(x,y,z)); if (type[I]<4 && (type[I]&1)) { f.mean[I]=1; f.re[I]=float(p.dayC/unit); f.im[I]=f.warm[I]=f.sun[I]=0; continue; } through::Warmth::Cell e; float (&o)[6]=e.to; o[0]=link(I-1,I); o[1]=link(I,I+1); o[2]=link(I-nx,I); o[3]=link(I,I+nx); o[4]=link(I-up,I); o[5]=link(I,I+up);
             const double g=double(Gn[I])+o[0]+o[1]+o[2]+o[3]+o[4]+o[5], i_=typeCap[type[I]]*turn; e.out=Gn[I]; e.whole=float(1/g); e.lag=float(i_/g); e.over=float(1/(g*(1+i_/g*(i_/g)))); e.day=float(Gn[I]*p.dayC/unit+falls[I]*noon*.5/unit); e.rest=float(falls[I]*noon/kPi-sky[I]*clear_); e.gives=q[I]; e.stores=i_; e.hollow=type[I]<4 && f.open[I]<.6 ? 1+(type[I]>>1) : 0; heat.cell(x,y,z,e); }
       heat.settle(std::max(4,int(turns*fine/3)),{f.mean.data(),f.warm.data(),f.sun.data(),f.re.data(),f.im.data()}); }
     // ----- what it is worth to lie, sit and work there
