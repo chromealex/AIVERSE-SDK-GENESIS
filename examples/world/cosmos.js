@@ -168,7 +168,7 @@ function system(s) {
 }
 // ---- down to the dinosaurs: LONG seconds put into the film before the asteroid comes. All above counts without them; s: the second of the film, plain(s): that of the story above -------
 // The hundred million years up to the time of Hell Creek go by while the film comes down to the clouds.
-const DIVE = SUN + STRIKE - 22.3, LONG = 24.2, RUN = 1.2, NET = LONG - RUN, STEPS = [[0, 0], [3.2, 1.198], [LONG, RUN]], plain = s => s <= DIVE ? s : s < DIVE + LONG ? DIVE + line(STEPS, s - DIVE, 0, 1) : s - NET, shown = s => s <= DIVE ? s : s < DIVE + RUN ? DIVE + line(STEPS, s - DIVE, 1, 0) : s + NET;
+const DIVE = SUN + STRIKE - 22.3, LONG = 33.2, RUN = 1.2, NET = LONG - RUN, STEPS = [[0, 0], [3.2, 1.198], [LONG, RUN]], plain = s => s <= DIVE ? s : s < DIVE + LONG ? DIVE + line(STEPS, s - DIVE, 0, 1) : s - NET, shown = s => s <= DIVE ? s : s < DIVE + RUN ? DIVE + line(STEPS, s - DIVE, 1, 0) : s + NET;
 // Part of the dive: 0..1 how low the eye of the film is, 0..1 the way down to the ground and on it (the scene of world.js is seen, not the film). CLOUD: when one picture melts into the other and back; both stand over the same place then.
 const CLOUD = [3.4, LONG - 3.4], HERD = unit([.241, -.541, .806]);      // Hell Creek on the map of its day
 const low = s => smooth(0, CLOUD[0], s - DIVE) * (1 - smooth(CLOUD[1], LONG, s - DIVE)), ground = s => { const t = s - DIVE; return t > CLOUD[0] && t < CLOUD[1] ? (t - CLOUD[0]) / (CLOUD[1] - CLOUD[0]) : -1; };

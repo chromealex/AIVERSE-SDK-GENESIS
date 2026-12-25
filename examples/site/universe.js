@@ -149,19 +149,26 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) cross
 // A phone does not go down: Safari on an iPhone gave the page up there (Dec 25 2026), and then the whole film is lost. ?dive=1 goes down all the same, to look for the cause.
 const GLADE = { body: 'earth', lat: 53.703037, lon: -66.66825 }, AHEAD = 100, ROUND = 60, DIVES = () => !view.lean || /[?&]dive=1\b/.test(location.search); let visit = null; const hand = { on: false, turn: 0, tilt: 0, near: 1 };      // what the hand has added while the film stands
 async function prepare() {
+  const began = performance.now();
   const mine = visit = { ready: false, spot: null, was: null }, x = window.GENESIS_EXPLORE, e = window.GenesisEpochs, gone = () => visit !== mine; if (!e || !window.GenesisEra || x.at !== 'earth') return;
   const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1); e.set(window.GenesisEra.NOW - .067);
   while (view.aged !== 'earth' || !view.living) { await wait(100); if (gone()) return; }
   // The field is laid out round one place (Vale.h): the animal that stands there is looked at, or the place itself.
   const meet = async () => { const q = await view.find('triceratops', { ...GLADE, quiet: true }).catch(() => null); return q && Math.hypot(q.lat - GLADE.lat, (q.lon - GLADE.lon) * Math.cos(GLADE.lat * Math.PI / 180)) * 111e3 < 14 ? { ...GLADE, lat: q.lat, lon: q.lon } : GLADE; };
   const q = await meet(); if (gone()) return; mine.spot = q; const still = async (n, most = 20000) => { const from = performance.now(); for (let k = 0; k < n && performance.now() - from < most;) { await wait(150); if (gone()) return; k = view.state().share >= .97 ? k + 1 : 0; } };
-  const stand = t => view.ride(pose(mine, t / STAY)); view.go({ ...pose(mine, .7), fly: false }); view.sunOver(-10, GLADE.lon + 40, true); view.fair({ body: q.body, lat: q.lat, lon: q.lon, km: FAIR }); await still(6, 90000); if (gone()) return;
+  const stand = (t, shot) => view.ride(shot ? tread(mine, t - HERD) : herd(mine, t)); view.go({ ...herd(mine, 12), fly: false }); view.sunOver(-10, GLADE.lon + 40, true); view.fair({ body: q.body, lat: q.lat, lon: q.lon, km: FAIR }); await still(6, 90000); if (gone()) return;
   const again = await meet(); if (gone()) return; mine.spot = again;      // the herd has walked on meanwhile
   // The rest of the place in all its points, where the camera comes to stand and where it is lowest: single grains and what else is seen only from there and only at the full size asks for programs of its own, and
   // each holds a Mac for a second at its first drawing. So it is waited for till the last of them is built and has drawn. Then the way it is come down by, from below upwards, in steps so small that no height is new to the film.
   // After that nothing is drawn behind the film any more: it has the card for itself till the dive.
   const built = async (n, most) => { const from = performance.now(); for (let k = 0; k < n && performance.now() - from < most;) { await wait(150); if (gone()) return; k = view.state().share >= .97 && !view.building ? k + 1 : 0; } };
-  view.aside(3); for (const t of [10, STAY - 2, 10]) { stand(t); await built(8, 15000); if (gone()) return; }
+  view.aside(3); for (const t of [10, HERD - 2]) { stand(t); await built(8, 15000); if (gone()) return; }
+  // The step before the camera: the ground there, then the animal itself once, further along the trail, so that no print of it lies in the picture before its time.
+  // A computer that has needed most of the time for the rest goes without it.
+  if (performance.now() - began < 55000 && await view.march({ file: STEP.file, ready: true }).catch(() => false)) { if (gone()) return; const at = t => view.ride(tread(mine, t, 14)); at(0); await built(6, 15000); if (gone()) return; await lead(1.5, 14); if (gone()) return;
+    for (const from = performance.now(); performance.now() - from < 12000;) { at(STEP.land); await wait(100); if (gone()) return; const m = view.marching(); if (!m || m.land < -1.2) break; }
+    await built(3, 6000); if (gone()) return; stand(HERD + .1, 'step'); await built(8, 15000); if (gone()) return; mine.steps = true; }
+  stand(10); await built(8, 15000); if (gone()) return;
   view.aside(1); for (const t of [9.8, 9.4, 9, 8.5, 7.9, 7.3, 6.6, 5.9, 5.2, 4.4, 3.6, 0]) { stand(t); await still(3, 6000); if (gone()) return; }
   if (gone()) return; mine.ready = true; if (!mine.seen) view.aside(0);
   // And it walks on: once the film has come down the camera goes softly after the same animal.
@@ -194,12 +201,22 @@ function float(g) {
   const head = -86 + 26 * slow(0, 11, t) - 14 * Math.sin(Math.PI * k) + 6 * clamp((t - 12) / 11, 0, 1) + hand.turn, tip = -6 - 16 * slow(3, 9, t) + 21.5 * down - 14 * up + hand.tilt; view.place([2, 162700 + (86300 - 162700) * in_ - on * .9 / 1000, high, q && q[0] === 2 ? q[3] : HELD, head, clamp(tip, -85, 60)]);
 }
 /// From where the film has come to, straight down out of space to the herd, round it, and up a little before the film takes over again. g: 0..1, C.ground(). One even breath down: nothing is hidden on the way, the sky over the place is clear.
-const STAY = C.CLOUD[1] - C.CLOUD[0], HIGH = 1.59e6, FAIR = 1500;
-function pose(v, g) {
-  const t = g * STAY, even = (a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); }, down = even(-1.2, 9), up = clamp((t - STAY + 1.8) / 1.8, 0, 1) ** 2, far = Math.exp(Math.log(HIGH) * (1 - down) + Math.log(30 - 8 * g) * down) * Math.exp(up * Math.log(5)) * Math.max(1, .95 * el.clientHeight / Math.max(el.clientWidth, 1)) ** down;      // on an upright phone it stays further off, so that the whole animal is in the picture
+/// For the last seconds, STEP.long, the picture melts into another one a few steps off, low over the bare trail (Vale.h): one of them comes, sets its foot down before the camera and leaves its print.
+const STAY = C.CLOUD[1] - C.CLOUD[0], HIGH = 1.59e6, FAIR = 1500, STEP = { file: 'triceratops-macro', east: 36, north: -8, way: 100, long: 9, land: 4.4 }, HERD = STAY - STEP.long;
+const pose = (v, g) => v.shot === 'step' ? tread(v, g * STAY - HERD) : herd(v, Math.min(g * STAY, v.steps ? HERD : STAY));
+/// The place on the trail, `on` metres further along it.
+function footfall(on = 0) { const a = STEP.way * Math.PI / 180, R = 6.371e6 * Math.PI / 180; return { lat: GLADE.lat + (STEP.north + on * Math.cos(a)) / R, lon: GLADE.lon + (STEP.east + on * Math.sin(a)) / R / Math.cos(GLADE.lat * Math.PI / 180) }; }
+function lead(land, on = 0) { return view.march({ file: STEP.file, ...footfall(on), heading: STEP.way, foot: 'right', land }).catch(() => false); }
+/// t: seconds since the picture of the step has come. It creeps nearer, and at the end goes up out of there.
+function tread(v, t, on = 0) {
+  const k = clamp(t / STEP.long, 0, 1), up = clamp((t - STEP.long + 1.8) / 1.8, 0, 1) ** 2;
+  return { body: GLADE.body, ...footfall(on), distance: (2.7 - .5 * k) * Math.exp(up * Math.log(12)) * hand.near, tilt: clamp(83.5 - 14 * up + hand.tilt, 0, 87), heading: 334 - 9 * k + hand.turn };
+}
+function herd(v, t) {
+  const g = t / HERD, end = v.steps ? 1e9 : STAY, even = (a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); }, down = even(-1.2, 9), up = clamp((t - end + 1.8) / 1.8, 0, 1) ** 2, far = Math.exp(Math.log(HIGH) * (1 - down) + Math.log(30 - 8 * g) * down) * Math.exp(up * Math.log(5)) * Math.max(1, .95 * el.clientHeight / Math.max(el.clientWidth, 1)) ** down;      // on an upright phone it stays further off, so that the whole animal is in the picture
   return { body: v.spot.body, lat: v.spot.lat, lon: v.spot.lon, distance: far * hand.near, tilt: clamp(86.6 * even(3.4, 9.6) - 10 * up + hand.tilt, 0, 87.5), heading: 236 + 31 * even(0, 9) + 9 * g + hand.turn };
 }
-function part(quiet) { if (!visit) return; const v = visit; visit = null; if (!v.was) return; view.sunOver(null); view.fair(null); const e = window.GenesisEpochs; if (!v.kind && e && e.t != null) e.set(null); view.go({ ...v.was, fly: false });
+function part(quiet) { if (!visit) return; const v = visit; visit = null; if (!v.was) return; if (!v.kind) view.march(null); view.sunOver(null); view.fair(null); const e = window.GenesisEpochs; if (!v.kind && e && e.t != null) e.set(null); view.go({ ...v.was, fly: false });
   if (quiet) return void view.aside(0); view.aside(1); setTimeout(() => { if (!visit) view.aside(0); }, 4000); }      // some pictures more, so that the ground of that age is given back
 /// Under the words before the film the picture stands dark, and nobody sees it stop: a computer goes through the preparations of both descents there once. What is drawn for the first time holds a Mac for .2 to .4 s
 /// a piece, and at the second time, behind the running film, it is no longer the first. Whatever is not done when the words are over is left. Gives what ends it.
@@ -226,8 +243,9 @@ function descend() {
   // Whether it goes all the way down is settled before, once.
   if (visit && !visit.late && (s < C.DIVE + .1 || visit.ready && s < C.DIVE + C.CLOUD[0] && !playing || g >= 0 && !playing && visit.ready)) visit.goes = visit.ready;
   const v = visit, wants = !!v && !!v.goes && g >= 0; if (v) {
+    const shot = v.steps && g * STAY >= HERD ? 'step' : ''; if (v.seen && wants && (v.shot || '') !== shot) melt(v, () => { v.shot = shot; if (shot) lead(Math.max(1, STEP.land - (C.ground(s) * STAY - HERD))); });
     if (v.seen) { after(v); view.ride(pose(v, clamp(g < 0 ? s < C.DIVE + C.CLOUD[0] ? 0 : 1 : g, 0, 1))); }
-    if (!!v.seen !== wants) melt(v, () => { v.seen = wants; if (wants) view.ride(pose(v, Math.max(0, C.ground(s)))); else v.goal = null; view.aside(wants ? 2 : 0); el.classList.toggle('ground', wants); }); }
+    if (!!v.seen !== wants) melt(v, () => { v.seen = wants; v.shot = shot; if (wants && shot) lead(Math.max(1, STEP.land - (g * STAY - HERD))); if (wants) view.ride(pose(v, Math.max(0, C.ground(s)))); else v.goal = null; view.aside(wants ? 2 : 0); el.classList.toggle('ground', wants); }); }
   const w = $('.mist'); if (near && w.style.opacity !== '0') w.style.opacity = '0'; return !!v && !!v.seen;
 }
 // ---- the galaxies and stars of today: cuts between bodies of the common scene, each hidden by a dip into the dark ---------------------------------------
