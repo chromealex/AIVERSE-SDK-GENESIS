@@ -6,5 +6,7 @@
 
 int main(int argc, char** argv) {
     const std::string numbers{std::istreambuf_iterator<char>(std::cin),{}};
-    std::cout<<genesis::world::nationTold(genesis::world::peopled(numbers,argc>1 ? std::atoi(argv[1]) : 0).history)<<"\n";
+    const auto p=genesis::world::peopled(numbers,argc>1 ? std::atoi(argv[1]) : 0); auto told=genesis::world::nationTold(p.history); const auto shell=genesis::world::shellTold(p.history,p.land);
+    if (!shell.empty()) { told.pop_back(); told+=",\"shell\":"+shell+"}"; }      // what the scene draws round their planet, CityShell.h
+    std::cout<<told<<"\n";
 }
