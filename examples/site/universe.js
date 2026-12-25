@@ -162,14 +162,12 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) cross
 const GLADE = { body: 'earth', lat: 53.703037, lon: -66.66825 }, AHEAD = 100, ROUND = 60, DIVES = () => !view.lean || /[?&]dive=1\b/.test(location.search); let visit = null; const hand = { on: false, turn: 0, tilt: 0, near: 1 };      // what the hand has added while the film stands
 async function prepare() {
   const began = performance.now();
-  const mine = visit = { ready: false, spot: null, was: null }, x = window.GENESIS_EXPLORE, e = window.GenesisEpochs, gone = () => visit !== mine; if (!e || !window.GenesisEra || x.at !== 'earth') return;
+  const mine = visit = { ready: false, herds: false, was: null }, x = window.GENESIS_EXPLORE, e = window.GenesisEpochs, gone = () => visit !== mine; if (!e || !window.GenesisEra || x.at !== 'earth') return;
   const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1); e.set(window.GenesisEra.NOW - .067);
   while (view.aged !== 'earth' || !view.living) { await wait(100); if (gone()) return; }
-  // The field is laid out round one place (Vale.h): the animal that stands there is looked at, or the place itself.
-  const meet = async () => { const q = await view.find('triceratops', { ...GLADE, quiet: true }).catch(() => null); return q && Math.hypot(q.lat - GLADE.lat, (q.lon - GLADE.lon) * Math.cos(GLADE.lat * Math.PI / 180)) * 111e3 < 14 ? { ...GLADE, lat: q.lat, lon: q.lon } : GLADE; };
-  const q = await meet(); if (gone()) return; mine.spot = q; const still = async (n, most = 20000) => { const from = performance.now(); for (let k = 0; k < n && performance.now() - from < most;) { await wait(150); if (gone()) return; k = view.state().share >= .97 ? k + 1 : 0; } };
-  const stand = (t, shot) => view.ride(shot ? tread(mine, t - WALKS) : beside(mine, t)); view.go({ ...beside(mine, 12), fly: false }); view.sunOver(-10, GLADE.lon + 40, true); view.fair({ body: q.body, lat: q.lat, lon: q.lon, km: FAIR }); await still(6, 90000); if (gone()) return;
-  const again = await meet(); if (gone()) return; mine.spot = again;      // the herd has walked on meanwhile
+  // The field is laid out round one place (Vale.h). Who walks there is told by grazers(): the herds of the page go where they like, and by the time of the film nobody would be in the picture.
+  mine.herds = await view.drove('triceratops').catch(() => false); if (gone()) return; const still = async (n, most = 20000) => { const from = performance.now(); for (let k = 0; k < n && performance.now() - from < most;) { await wait(150); if (gone()) return; k = view.state().share >= .97 ? k + 1 : 0; } };
+  const stand = (t, shot) => { graze(mine, t); view.ride(shot ? tread(mine, t - WALKS) : beside(mine, t)); }; view.go({ ...beside(mine, 12), fly: false }); view.sunOver(-10, GLADE.lon + 40, true); serene(); await still(6, 90000); if (gone()) return; serene();
   // The rest of the place in all its points, where the camera comes to stand and where it is lowest: single grains and what else is seen only from there and only at the full size asks for programs of its own, and
   // each holds a Mac for a second at its first drawing. So it is waited for till the last of them is built and has drawn. Then the way it is come down by, from below upwards, in steps so small that no height is new to the film.
   // After that nothing is drawn behind the film any more: it has the card for itself till the dive.
@@ -183,12 +181,6 @@ async function prepare() {
   stand(10); await built(8, 15000); if (gone()) return;
   view.aside(1); for (const t of [9.8, 9.4, 9, 8.5, 7.9, 7.3, 6.6, 5.9, 5.2, 4.4, 3.6, 0]) { stand(t); await still(3, 6000); if (gone()) return; }
   await overture(mine, built); if (gone()) return; mine.ready = true; if (!mine.seen) view.aside(0);
-  // And it walks on: once the film has come down the camera goes softly after the same animal.
-  while (!gone()) { await wait(400); if (gone()) return; if (!mine.seen) continue; const { lat, lon } = mine.goal || mine.spot, q = await view.find('triceratops', { body: mine.spot.body, lat, lon, quiet: true }).catch(() => null); if (gone()) return; if (!q) continue;
-    if (Math.hypot(q.lat - lat, (q.lon - lon) * Math.cos(lat * Math.PI / 180)) * 111e3 < 12) mine.goal = q; }
-}
-function after(v) {
-  const now = performance.now(), k = 1 - Math.exp(-.9 * Math.min(.1, (now - (v.then || now)) / 1000)); v.then = now; if (v.goal) v.spot = { ...v.spot, lat: v.spot.lat + (v.goal.lat - v.spot.lat) * k, lon: v.spot.lon + (v.goal.lon - v.spot.lon) * k };
 }
 /// The same way to the Saturn, Uranus and Neptune of today: one flight each through the clouds, at Saturn on through the rings (cosmos.js, GIANTS). All three are asked for before, the last one first, each where the film comes by: the rings from the height where
 /// all sizes of the stones are asked for, the clouds from within. One visit for the three, for there are only seconds between them.
@@ -222,9 +214,18 @@ function tread(v, t, on = 0) {
   const k = clamp(t / TREAD.long, 0, 1), up = clamp((t - TREAD.long + 1.8) / 1.8, 0, 1) ** 2;
   return { body: GLADE.body, ...footfall(on), distance: (2 - .45 * k) * Math.exp(up * Math.log(12)) * hand.near, tilt: clamp(82 - 14 * up + hand.tilt, 0, 87), heading: 334 - 9 * k + hand.turn };
 }
+// Metres along the way of the first one and to the left of it, size, what it does: 1 walks, 2 grazes. The first is what the camera goes with; it is at the middle of the place at PASSES.
+const PASSES = 11, BOUND = 345, GRAZERS = [[0, 0, 1, 1], [-6.2, 2.2, .52, 1], [-14, 6, .96, 1], [13, 15, 1.03, 2], [1, 27, .97, 2], [-19, 21, 1.05, 2], [27, 30, 1, 1]];
+function grazers(t) {
+  const a = BOUND * Math.PI / 180, R = 6.371e6 * Math.PI / 180, on = GAIT * (t - PASSES);
+  return GRAZERS.map(([x, left, size, act], i) => { const go = act === 1 ? on * (i === 6 ? .9 : 1) : 0, l = x + go; return { lat: GLADE.lat + (l * Math.cos(a) + left * Math.sin(a)) / R, lon: GLADE.lon + (l * Math.sin(a) - left * Math.cos(a)) / R / Math.cos(GLADE.lat * Math.PI / 180), heading: BOUND + (act === 2 ? [140, -70, 35][i % 3] : 3 * Math.sin(i * 2)), size, gone: 60 + i * 1.3 + go, was: act, act, blend: 1 }; });
+}
+/// A clear sky over the glade. Said again once the place stands: the clouds of that age may not have been there yet when it was said first, and then nobody hears it.
+function serene() { view.fair({ body: GLADE.body, lat: GLADE.lat, lon: GLADE.lon, km: FAIR }); }
+function graze(v, t) { if (v.herds) view.drove('triceratops', grazers(clamp(t, 0, STAY))); }
 function beside(v, t) {
   const g = t / WALKS, end = v.steps ? 1e9 : STAY, even = (a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); }, down = even(-1.2, 9), up = clamp((t - end + 1.8) / 1.8, 0, 1) ** 2, far = Math.exp(Math.log(HIGH) * (1 - down) + Math.log(30 - 8 * g) * down) * Math.exp(up * Math.log(5)) * Math.max(1, .95 * el.clientHeight / Math.max(el.clientWidth, 1)) ** down;      // on an upright phone it stays further off, so that the whole animal is in the picture
-  return { body: v.spot.body, lat: v.spot.lat, lon: v.spot.lon, distance: far * hand.near, tilt: clamp(86.6 * even(3.4, 9.6) - 10 * up + hand.tilt, 0, 87.5), heading: 236 + 31 * even(0, 9) + 9 * g + hand.turn };
+  const at = v.herds ? grazers(clamp(t, 0, WALKS))[0] : GLADE; return { body: GLADE.body, lat: at.lat, lon: at.lon, distance: far * hand.near, tilt: clamp(86.6 * even(3.4, 9.6) - 10 * up + hand.tilt, 0, 87.5), heading: 236 + 31 * even(0, 9) + 9 * g + hand.turn };
 }
 // ---- the asteroid seen by the dinosaurs --------------------------------------------------------------------------------
 // The same field once more (C.EYES, C.EYED seconds): the herd crosses it, the stone goes down behind the horizon, the sky flares up (C.FLARE), the ground shakes and they run from the fire, past the camera.
@@ -267,7 +268,7 @@ function beheld(v, t) {
   const wants = t >= 0; if (!v.eyes) { v.eyes = true; if (!v.seen) view.aside(1); } played(Math.max(t, 0));
   if (!!v.seen !== wants) melt(v, () => { v.seen = wants; view.aside(wants ? 2 : 1); el.classList.toggle('ground', wants); }); const w = $('.mist'); if (w.style.opacity !== '0') w.style.opacity = '0'; return !!v.seen;
 }
-function part(quiet) { if (!visit) return; const v = visit; visit = null; if (v.eyes) forgo(v); if (!v.was) return; if (!v.kind) view.march(null); view.sunOver(null); view.fair(null); const e = window.GenesisEpochs; if (!v.kind && e && e.t != null && !aged) e.set(null); view.go({ ...v.was, fly: false });
+function part(quiet) { if (!visit) return; const v = visit; visit = null; if (v.eyes || v.herds) forgo(v); if (!v.was) return; if (!v.kind) view.march(null); view.sunOver(null); view.fair(null); const e = window.GenesisEpochs; if (!v.kind && e && e.t != null && !aged) e.set(null); view.go({ ...v.was, fly: false });
   if (quiet) return void view.aside(0); view.aside(1); setTimeout(() => { if (!visit) view.aside(0); }, 4000); }      // some pictures more, so that the ground of that age is given back
 /// Under the words before the film the picture stands dark, and nobody sees it stop: a computer goes through the preparations of both descents there once. What is drawn for the first time holds a Mac for .2 to .4 s
 /// a piece, and at the second time, behind the running film, it is no longer the first. Whatever is not done when the words are over is left. Gives what ends it.
@@ -300,8 +301,8 @@ function descend() {
   const v = visit, wants = !!v && !!v.goes && g >= 0; if (v) {
     const shot = v.steps && g * STAY >= WALKS ? 'step' : ''; if (v.seen && wants && (v.shot || '') !== shot) melt(v, () => { v.shot = shot; if (shot) lead(Math.max(1, TREAD.land - (C.ground(s) * STAY - WALKS))); });
     if (v.seen && v.shot) { const m = view.marching(), down = !!m && m.land <= 0; if (down && !v.trod) sound.foot(); v.trod = down; }
-    if (v.seen) { after(v); view.ride(pose(v, clamp(g < 0 ? s < C.DIVE + C.CLOUD[0] ? 0 : 1 : g, 0, 1))); }
-    if (!!v.seen !== wants) melt(v, () => { v.seen = wants; v.shot = shot; if (wants && shot) lead(Math.max(1, TREAD.land - (g * STAY - WALKS))); if (wants) view.ride(pose(v, Math.max(0, C.ground(s)))); else { v.goal = null; if (v.steps) view.march(null); } view.aside(wants ? 2 : 0); el.classList.toggle('ground', wants); }); }
+    if (v.seen) { graze(v, g < 0 ? s < C.DIVE + C.CLOUD[0] ? 0 : STAY : g * STAY); view.ride(pose(v, clamp(g < 0 ? s < C.DIVE + C.CLOUD[0] ? 0 : 1 : g, 0, 1))); }
+    if (!!v.seen !== wants) melt(v, () => { v.seen = wants; v.shot = shot; if (wants) serene(); if (wants && shot) lead(Math.max(1, TREAD.land - (g * STAY - WALKS))); if (wants) { graze(v, Math.max(0, C.ground(s)) * STAY); view.ride(pose(v, Math.max(0, C.ground(s)))); } else { view.drove('triceratops', []); if (v.steps) view.march(null); } view.aside(wants ? 2 : 0); el.classList.toggle('ground', wants); }); }
   const w = $('.mist'); if (near && w.style.opacity !== '0') w.style.opacity = '0'; return !!v && !!v.seen;
 }
 // ---- the galaxies and stars of today: cuts between bodies of the common scene, each hidden by a dip into the dark ---------------------------------------
