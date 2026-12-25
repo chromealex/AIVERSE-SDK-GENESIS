@@ -50,9 +50,10 @@ def scan(name, source, a):
             heights = SOLAR / name / "heights"
             if heights.exists():
                 shutil.copy(heights / "heights.json", t)
-                listed, packed = json.loads((heights / "heights.json").read_text()), (heights / "heights.bin").read_bytes()
-                at = listed["at"] + [b for more in ("closer", "tones") for b in listed.get(more, {"at": [0]})["at"][1:]]
-                (t / "pieces.raw").write_bytes(b"".join(zlib.decompress(packed[i:j]) for i, j in zip(at, at[1:])))
+                listed = json.loads((heights / "heights.json").read_text())
+                lists = [more for part in (listed, listed.get("tones", {})) for more in (part, part.get("closer"), part.get("canyons")) if more]
+                packed = {more.get("file", "heights.bin"): (heights / more.get("file", "heights.bin")).read_bytes() for more in lists}
+                (t / "pieces.raw").write_bytes(b"".join(zlib.decompress(packed[more.get("file", "heights.bin")][i:j]) for more in lists for i, j in zip(more["at"], more["at"][1:])))
         r = subprocess.run([a.scan, str(t), str(a.count), str(a.seed)], capture_output=True, text=True)
         return name, r.returncode, r.stdout or r.stderr
 

@@ -4,7 +4,8 @@
 // Mars by the altimeter MOLA of MGS, 1.9 km between the points and 463 m in chosen country (tools/mars/heights.py); they tell
 // the radius themselves. Places that overlap by twice kEdge make one country without a seam; each may have points of its own fineness.
 // The list may hold "tones" besides, pieces of the same kind with numbers after those of the heights: how much brighter than
-// the colour map a camera saw the ground between its pixels (tools/mars/tones.py), as a logarithm.
+// the colour map a camera saw the ground between its pixels (tools/mars/tones.py), as a logarithm. And "canyons", places whose
+// pieces lie in a file of their own beside it, since heights.bin is as large as may be (tools/mars/canyons.py).
 //
 // No network and no zlib here, as in Heights.h. The page asks wants() what a tile of the ground lacks, fetches those pieces
 // of heights.bin (range(), one zlib stream each), unpacks them and hands them to piece(), until wants() is empty.
@@ -31,7 +32,11 @@ public:
     /// First byte and length of a piece in heights.bin.
     std::pair<std::uint32_t,std::uint32_t> range(int piece) const {
         if (tones && piece>=own()) return tones->range(piece-own());
-        return {starts[std::size_t(piece)],starts[std::size_t(piece)+1]-starts[std::size_t(piece)]};
+        return {starts[std::size_t(piece)]-(piece<apart ? 0 : before),starts[std::size_t(piece)+1]-starts[std::size_t(piece)]};
+    }
+    /// Which file it lies in; empty: heights.bin.
+    const std::string& file(int piece) const {
+        static const std::string first; return tones && piece>=own() ? tones->file(piece-own()) : piece<apart ? first : other;
     }
     int pieces() const { return own()+(tones ? tones->own() : 0); }
     int heights() const { return own(); }           // the pieces before the tones
@@ -72,14 +77,14 @@ public:
             bool found=false; for (int k=0;k<int(levels.size()) && !found;++k) if (k!=z.a) found=read(k,s,a);
             if (!found) return false;
         } else if (z.b!=z.a && read(z.b,s,b)) a.mix(b,z.mix);
-        a.finer=std::log(a.finer);
+        a.finer=std::log(a.finer); const double coarse=a.h;
         if (step<near) for (const int k0:around(s)) {
             const auto p=std::size_t(k0); const Weight w=weight(p,s); if (w.share<=0) continue;
             const double in=std::clamp((near-step)/(near*.6),0.,1.); Value q; if (!place(p,s,q)) continue;
             const double more=q.h-a.h, k=w.share*in;
             a.h+=more*k; a.x+=(q.x-a.x)*k+more*w.x*in; a.y+=(q.y-a.y)*k+more*w.y*in; a.finer+=(std::log(between(places[p]))-a.finer)*k;
         }
-        o.height=a.h; o.water=dry; o.spacing=std::exp(a.finer);
+        o.height=a.h; o.over=a.h-coarse; o.water=dry; o.spacing=std::exp(a.finer);
         // Degrees to metres; at the pole itself there is no east.
         const double m=radius*kPi/180, c=std::hypot(d.x,d.z);
         if (c>.03) { o.east=a.x/(m*c); o.north=a.y/m; } else o.east=o.north=std::numeric_limits<double>::quiet_NaN();
@@ -118,6 +123,12 @@ private:
             for (int k=0;j.has(in+"closer.corners."+std::to_string(2*k+1));++k) places.push_back({j.number(in+"closer.corners."+std::to_string(2*k)),j.number(in+"closer.corners."+std::to_string(2*k+1)),per});
             for (int k=1;j.has(in+"closer.at."+std::to_string(k));++k) starts.push_back(std::uint32_t(j.number(in+"closer.at."+std::to_string(k))));
         }
+        apart=own(); before=starts.empty() ? 0 : starts.back();
+        if (j.has(in+"canyons.at.0") && !starts.empty()) {
+            const double per=j.number(in+"canyons.perDegree"); other=j.word(in+"canyons.file");
+            for (int k=0;j.has(in+"canyons.corners."+std::to_string(2*k+1));++k) places.push_back({j.number(in+"canyons.corners."+std::to_string(2*k)),j.number(in+"canyons.corners."+std::to_string(2*k+1)),per});
+            for (int k=1;j.has(in+"canyons.at."+std::to_string(k));++k) starts.push_back(before+std::uint32_t(j.number(in+"canyons.at."+std::to_string(k))));
+        }
         ready=size==256 && unit>0 && fineUnit>0 && fine>0 && !levels.empty() && firstPlace>0 && radius>0 && near>0 && starts.size()==std::size_t(firstPlace)+places.size()+1;
         for (const auto& p:places) ready=ready && p.fine>0;
         for (const auto& l:levels) ready=ready && l.width>=size && l.height*2==l.width && l.columns*size>=l.width && l.rows*size>=l.height && l.first>=0 && l.first+l.columns*l.rows<=firstPlace;
@@ -140,6 +151,7 @@ private:
     std::size_t keep; bool ready=false; int size=0, firstPlace=0; double unit=2, fineUnit=.5, fine=256;
     std::vector<std::vector<int>> cells;                              // places by whole degrees
     std::vector<Level> levels; std::vector<Corner> places; std::vector<std::uint32_t> starts;
+    int apart=0; std::uint32_t before=0; std::string other;               // from this piece on the other file holds them; `starts` counts on over its beginning
     mutable std::unordered_map<int,Piece> all; mutable std::uint64_t clock=1; mutable const Piece* recent=nullptr; mutable int last=-1;
 
     static Spot spot(Vec d) { return {std::atan2(d.y,std::hypot(d.x,d.z))*180/kPi,longitude(d)}; }
