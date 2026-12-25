@@ -17,7 +17,7 @@ inline planet::Vec vec(nation::V v) { return {v.x,v.y,v.z}; }
 
 /// `s` has to outlive what this returns. mats: plants.ground.cover of a planet whose plants.ground.habit is "mat", else 0.
 inline nation::Land nationLand(const planet::Surface& s, const made::B::Input& in, double ageGyr, double mats=0, int moons=0) {
-    nation::Land l; const auto& e=in.planet.env; l.seed=in.seed; l.radius=s.radius(); l.gravityG=double(e.gravity_mg)/1000; l.oxygenPermille=double(e.oxygen_permille); l.rainMm=double(e.rain_mm); l.ageGyr=ageGyr; l.airPa=double(e.pressure_Pa); l.moons=moons; l.mats=mats; l.sea=s.sea();
+    nation::Land l; const auto& e=in.planet.env; l.seed=in.seed; l.radius=s.radius(); l.gravityG=double(e.gravity_mg)/1000; l.oxygenPermille=double(e.oxygen_permille); l.rainMm=double(e.rain_mm); l.ageGyr=ageGyr; l.airPa=double(e.pressure_Pa); l.moons=moons; l.dayHours=double(in.planet.dayHours); l.mats=mats; l.sea=s.sea();
     namespace r=aiverse::genesis::rocketry; l.rocket=int(r::launch({l.gravityG*9.80665,l.radius,double(e.pressure_Pa),double(e.temperature_C)+273.15,double(e.molar_mg)*1e-6,double(in.planet.dayHours)*3600},7).reach);
     l.high=[&s](nation::V d, double step) { return s.height(vec(d),step); }; l.water=[&s](nation::V d, double step) { return s.water(vec(d),step); };
     l.cover=[&s](nation::V v, double step) { const auto d=vec(v); double a, b; const int face=planet::faceOf(d,a,b), level=std::clamp(int(std::floor(std::log2(s.radius()*planet::kPi/2/(step*4)))),1,24); const double m=std::ldexp(1.,level); const auto at=[&](double q) { return std::int32_t(std::clamp((q+1)/2*m,0.,m-1)); };
