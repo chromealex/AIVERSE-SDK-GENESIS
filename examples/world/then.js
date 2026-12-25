@@ -36,7 +36,8 @@ function globe(q, width = 2048) {
     return lerp(lerp(get(y0 * w + a), get(y0 * w + b), fx), lerp(get(y1 * w + a), get(y1 * w + b), fx), fy); };
   const channel = c => i => now[i * 8 + c], T = channel(0), G = channel(1), I = channel(2), C = channel(3), S = channel(6), F = channel(7), bare = i => z.v[i], small = drift && (i => drift.fine[i]), shade = i => tone.at[i];
   // Which plates may lie over a place: by a coarse net of it, a few candidates each, the later one on top as in Epoch.h.
-  let find = null;
+  // Hills and valleys of today may not turn land into sea or sea into land: where a shallow sea stood over a plain they tore it into thousands of islands. The nearer the moment is to today, the freer they are (metres).
+  const free = drift ? 2 + 8998 * smooth(.6, 1, drift.share) : 0; const firm = drift ? 170 * (1 - smooth(.6, 1, drift.share)) : 0; let find = null;
   if (drift) {
     const P = drift.plates, turn = drift.turns, id = drift.id, B = 3, bw = 360 / B, bh = 180 / B, net = Array.from({ length: bw * bh }, () => new Set());
     const spin = (p, x, y, z, back) => { const o = p * 4, k = back ? -1 : 1, a = turn[o] * k, b = turn[o + 1] * k, c = turn[o + 2] * k, w = turn[o + 3], tx = b * z - c * y + w * x, ty = c * x - a * z + w * y, tz = a * y - b * x + w * z; return [x + 2 * (b * tz - c * ty), y + 2 * (c * tx - a * tz), z + 2 * (a * ty - b * tx)]; };
@@ -47,7 +48,7 @@ function globe(q, width = 2048) {
     find = (n, u, v) => { let first = null; for (const p of near[Math.min(bh - 1, Math.floor(v * bh)) * bw + Math.min(bw - 1, Math.floor(u * bw))]) {
       const m = spin(p, n[0], n[1], n[2], true), a = Math.atan2(-m[2], m[0]) / (2 * Math.PI) + .5, b = Math.acos(clamp(m[1], -1, 1)) / Math.PI;
       if (id.at[Math.min(id.h - 1, Math.floor(b * id.h)) * id.w + Math.min(id.w - 1, Math.floor(a * id.w))] !== p) continue;
-      const h = mix(small, z.w, z.h, a, b) * drift.share + decode(mix(C, cw, ch, a, b)); if (h < -2600) continue;
+      const wide = decode(mix(C, cw, ch, a, b)), most = .8 * Math.abs(wide) + free, h = wide + clamp(mix(small, z.w, z.h, a, b) * drift.share, -most, most); if (h < -2600) continue;
       // Where two plates overlap, the cover of the lower one stands in for the upper one's when that has none.
       if (!first) { first = [h, a, b, m, a, b]; if (h < 0 || mix(T, cw, ch, a, b) + mix(G, cw, ch, a, b) > 8) return first; } else if (h > 0 && mix(T, cw, ch, a, b) + mix(G, cw, ch, a, b) > 8) { first[4] = a; first[5] = b; return first; } } return first; };
   }
@@ -62,7 +63,8 @@ function globe(q, width = 2048) {
       const u = (x + .5) / W, lo = (u - .5) * 2 * Math.PI, n = [c * Math.cos(lo), sy, -c * Math.sin(lo)], at = find && find(torn(n), u, v), a = at ? at[1] : u, b = at ? at[2] : v; let h;
       if (at) { h = at[0]; if (drift.share < 1) { const m = at[3], r = ridge(m[0] * 26, m[1] * 26, m[2] * 26, 4) - .55; h += r * (1 - drift.share) * Math.min(h > 0 ? 160 + .9 * h : 120, 1.7 * Math.abs(h)); } }
       else h = find ? -4300 + 900 * (ridge(n[0] * 3.1, n[1] * 3.1, n[2] * 3.1, 4) - .5) : mix(bare, z.w, z.h, u, v);
-      h -= level; const under = wet && h < 0, i = y * W + x; all += c; if (under) sea += c;
+      h -= level; if (find && at) h += firm * h / (Math.abs(h) + 4);      // the viewer draws hills of its own, a hundred metres and more: a plain two metres over the sea would drown between them
+      const under = wet && h < 0, i = y * W + x; all += c; if (under) sea += c;
       if (frozen && under) h = 4 + 14 * ridge(n[0] * 40, n[1] * 40, n[2] * 40, 2);      // ice over the whole sea: one walks on it
       high[i] = h; if (h < low) low = h; if (h > top) top = h;
       if (half && !(x & 1)) {

@@ -56,6 +56,7 @@ def main():
     else:
         (ROOT / "examples/world/worlds.json").write_text(body, encoding="utf-8")
         subprocess.run(["node", str(ROOT / "tools/world/showers.mjs")], check=True)      # what falls from their air
+        subprocess.run(["node", str(ROOT / "tools/world/melts.mjs")], check=True)        # seas of molten rock
         print(f"{len(lines)} planets of {len(asks)}, {len(body) / 1e6:.1f} MB")
 
 

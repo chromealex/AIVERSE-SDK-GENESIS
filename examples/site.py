@@ -370,6 +370,7 @@ def build(a):
     shutil.copytree(HERE / "site/sound", a.out / "sound")   # recordings and words of sound.js (docs/sound.md)
     shutil.copytree(HERE / "site/fonts", a.out / "fonts")   # AIVERSE Display with its licence: the words before the film (explore.js)
     shutil.copytree(HERE / "site/universe-voice", a.out / "universe-voice")   # the teller of the history of the Universe (docs/cosmos.md)
+    if (HERE / "site/universe-reel").is_dir(): shutil.copytree(HERE / "site/universe-reel", a.out / "universe-reel")     # the dinosaurs of that film as a video, for ?dive=0 (tools/site/reel.js)
     shutil.copytree(HERE / "catalog", a.out / "catalog")   # every known planet (docs/catalog.md), complete as it is
     craft = HERE / "craft"                         # spacecraft around the bodies: craft.js and its models
     if (craft / "craft.js").exists():
