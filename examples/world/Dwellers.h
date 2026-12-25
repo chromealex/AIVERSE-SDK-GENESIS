@@ -13,7 +13,7 @@
 // Nobody is told what to do frame by frame, and the same number of a person gives the same trade, pace and habits.
 #include "Beast.h"
 #include "Customs.h"
-#include "../../src/Nation.h"
+#include "Streets.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -50,7 +50,7 @@ public:
         std::map<std::uint32_t,One> old; if (!other) for (auto& q:all_) old.emplace(q.id,std::move(q)); std::map<std::uint32_t,Tame> herd; if (!other) for (auto& q:tame_) herd.emplace(q.id,q);
         std::vector<std::uint32_t> was; for (const auto& p:town_.plots) was.push_back(p.id); town_=t; era_=era; folk_=folk; customs_=customs; heart_=heart; year_=year; all_.clear(); tame_.clear(); slots_.clear(); if (other) placed_=false; hearth_=well_=-1; body_=std::clamp(folk.heightM/1.72,.6,1.7);
         for (std::size_t i=0;i<t.plots.size();++i) { const auto& p=t.plots[i]; if (p.kind==nation::Kind::Hearth && hearth_<0) hearth_=int(i); if (p.kind==nation::Kind::Well && well_<0 && stands(p)) well_=int(i); }
-        above_.assign(t.nodes.size(),-1); by_.assign(t.nodes.size(),-1); for (std::size_t i=0;i<t.roads.size();++i) { const auto& r=t.roads[i]; if (r.to>0 && r.to<int(t.nodes.size()) && above_[std::size_t(r.to)]<0) { above_[std::size_t(r.to)]=r.from; by_[std::size_t(r.to)]=int(i); } }
+        streets_.set(t);
         // Trades: the workers of a place first, then the shares of the town; who is a child or old is told by the number.
         struct Seat { int plot; Trade trade; }; std::vector<Seat> seats; for (std::size_t i=0;i<t.plots.size();++i) { const auto& p=t.plots[i]; if (stands(p)) for (int k=0;k<p.workers;++k) seats.push_back({int(i),tradeOf(p.kind)}); }
         std::stable_sort(seats.begin(),seats.end(),[&](const Seat& a, const Seat& b) { return dice(t.plots[std::size_t(a.plot)].id,std::uint32_t(a.plot)+77)<dice(t.plots[std::size_t(b.plot)].id,std::uint32_t(b.plot)+77); }); std::size_t seat=0;
@@ -134,10 +134,7 @@ private:
     void stay(One& q, double x, double z, Deed d, double seconds, double face=NAN, bool carry=false, bool run=false) { q.todo.push_back({x,z,d,seconds,face,carry,run,false,-1}); }
     /// Along the roads to a node, on the right hand side.
     void along(One& q, int node, bool carry=false, bool run=false) {
-        if (node<0 || node>=int(above_.size()) || q.node==node) return; std::vector<int> up{q.node}, down{node}; while (above_[std::size_t(up.back())]>=0 && up.size()<400) up.push_back(above_[std::size_t(up.back())]); while (above_[std::size_t(down.back())]>=0 && down.size()<400) down.push_back(above_[std::size_t(down.back())]);
-        if (up.back()!=down.back()) { q.node=node; return; } while (up.size()>1 && down.size()>1 && up[up.size()-2]==down[down.size()-2]) { up.pop_back(); down.pop_back(); }
-        std::vector<Point> way; double wide=1.2; const auto add=[&](int child, bool out) { const auto& r=town_.roads[std::size_t(by_[std::size_t(child)])]; wide=r.width; const std::size_t n=r.way.size(); for (std::size_t i=way.empty() ? 0 : 1;i<n;++i) way.push_back(out ? r.way[i] : r.way[n-1-i]); };
-        for (std::size_t i=0;i+1<up.size();++i) add(up[i],false); for (std::size_t i=down.size()-1;i-->0;) add(down[i],true);
+        if (node<0 || node>=int(town_.nodes.size()) || q.node==node) return; std::vector<int> each; const auto way=streets_.way(town_,q.node,node,&each); if (way.empty()) { q.node=node; return; } const double wide=town_.roads[std::size_t(each.back())].width;
         const double side=std::min(.42,.12+wide*.12)+wide*.16*dice(q.id,9); Point fire; const bool lit=this->fire(fire);
         for (std::size_t i=0;i<way.size();++i) { const Point a=way[i ? i-1 : 0], b=way[i+1<way.size() ? i+1 : i]; const double dx=b.x-a.x, dz=b.z-a.z, l=std::max(std::hypot(dx,dz),1e-6); Point p{way[i].x+dz/l*side,way[i].z-dx/l*side};
             if (lit) if (const double d=std::hypot(p.x-fire.x,p.z-fire.z), r=square();d<r) { double ux=p.x-fire.x, uz=p.z-fire.z; if (d<.8) { ux=dz/l; uz=-dx/l; } const double m=std::max(std::hypot(ux,uz),1e-6); p={fire.x+ux/m*r,fire.z+uz/m*r}; }      // round the square and those who meet there
@@ -181,7 +178,7 @@ private:
     /// A place in the open round the town, reached from the end of a path.
     bool afield(One& q, double least, double most, Point& at, bool carry=false) {
         const auto roll=[&](std::uint32_t i) { return dice(q.id,200+q.turnNo*11+i); }; for (std::uint32_t k=0;k<8;++k) { const double a=2*kPi*(dice(q.id,13)+.12*roll(k)+.13*k), r=least+(most-least)*roll(k+20); at={r*std::sin(a),r*std::cos(a)}; if (!free(at.x,at.z) || walled(at,1)>=0) continue;
-            int best=0; double d=1e18; for (std::size_t i=0;i<town_.nodes.size();++i) if (i==0 || above_[i]>=0) if (const double e=std::hypot(town_.nodes[i].x-at.x,town_.nodes[i].z-at.z)+.02*std::hypot(town_.nodes[i].x,town_.nodes[i].z);e<d) { d=e; best=int(i); } const Point n=town_.nodes.empty() ? Point{} : town_.nodes[std::size_t(best)]; bool dry=true; for (int i=1;i<8 && dry;++i) dry=free(n.x+(at.x-n.x)*i/8,n.z+(at.z-n.z)*i/8); if (!dry) continue; along(q,best,carry); return true; }
+            int best=0; double d=1e18; for (std::size_t i=0;i<town_.nodes.size();++i) if (streets_.joined(int(i))) if (const double e=std::hypot(town_.nodes[i].x-at.x,town_.nodes[i].z-at.z)+.02*std::hypot(town_.nodes[i].x,town_.nodes[i].z);e<d) { d=e; best=int(i); } const Point n=town_.nodes.empty() ? Point{} : town_.nodes[std::size_t(best)]; bool dry=true; for (int i=1;i<8 && dry;++i) dry=free(n.x+(at.x-n.x)*i/8,n.z+(at.z-n.z)*i/8); if (!dry) continue; along(q,best,carry); return true; }
         return false;
     }
     /// What was brought goes to a store, or home where there is none.
@@ -284,7 +281,7 @@ private:
         if ((q.left-=dt)>0) return; ++q.turnNo; const double u=dice(q.id,51+q.turnNo*3), night=sky_.dark; if (u<.28*(1-night)) { const auto s=within(p,dice(q.id,52+q.turnNo*3),dice(q.id,53+q.turnNo*3),1.2); q.tx=s.x; q.tz=s.z; return; } go(night>.5 ? (u<.8 ? Deed::Lie : Deed::Stand) : u<.75 ? Deed::Graze : Deed::Look); q.left=6+16*u;
     }
 
-    nation::Town town_; nation::Era era_=nation::Era::Wander; kindred::Traits folk_; Customs customs_; std::array<double,3> heart_{1,.42,.12}; double year_=0, body_=1, hour_=0, seconds_=0; bool placed_=false; int hearth_=-1, well_=-1; std::vector<int> above_, by_;
+    nation::Town town_; nation::Era era_=nation::Era::Wander; kindred::Traits folk_; Customs customs_; std::array<double,3> heart_{1,.42,.12}; double year_=0, body_=1, hour_=0, seconds_=0; bool placed_=false; int hearth_=-1, well_=-1; Streets streets_;
     std::vector<One> all_; std::vector<Tame> tame_; std::vector<std::size_t> near_; std::map<std::uint32_t,std::uint32_t> slots_; std::vector<std::pair<std::int64_t,std::size_t>> cells_; std::vector<Point> threats_; Sky sky_; const Free* free_=nullptr;
 };
 
