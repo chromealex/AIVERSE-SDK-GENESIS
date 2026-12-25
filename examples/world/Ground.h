@@ -1345,7 +1345,9 @@ public:
     /// Height over the radius of the mesh that is loaded there; false when there is none.
     /// `sea`: how high the level of the sea lies over the ground there; below zero no sea, on sunken land too.
     /// `from`: of a folded body, how far from its middle somebody asks who wants the ground under him and not the outermost, m.
-    bool height(int body, Vec dir, double radius, double& out, double* sea=nullptr, double from=0) const {
+    /// fine: how fine the tile is it was read from; a draft counts as a wider one.
+    bool height(int body, Vec dir, double radius, double& out, double* sea=nullptr, double from=0, int* fine=nullptr) const {
+        if (fine) *fine=0;
         if (folds(body)) { Hit hit; double r; if (!under(body,dir,from,hit,r)) return false; out=r-radius; if (sea) *sea=-1e6; return true; }
         double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2;
         const Node* best=nullptr; int level=0;
@@ -1361,6 +1363,7 @@ public:
             if (i->second.ready) { best=&i->second; level=l; }
         }
         if (!best) return false;
+        if (fine) *fine=std::max(0,level-(best->draft ? 3 : 0));
         if (fresh) {
             const auto& t=best->tile; bool finer=false; for (int c=0;c<4 && !finer;++c) { const auto i=nodes.find({body,face,level+1,2*t.x+(c&1),2*t.y+(c>>1)}); finer=i!=nodes.end() && i->second.ready; }
             if (!finer) { known[knownAt]={{body,face,level,t.x,t.y},best,epoch}; knownAt=(knownAt+1)%known.size(); }
