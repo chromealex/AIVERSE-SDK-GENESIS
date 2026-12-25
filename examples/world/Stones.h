@@ -412,9 +412,14 @@ private:
         for (int i=0;i<9;++i) e.foot[i]=planet::Stone::footing(i<8 ? std::min(g[i],g[8]+(in[i]-g[8])/.55) : g[i]);      // never over the ground, or the stone would end above it (Scree::around)
         e.at=now_; return e.foot;
     }
+    /// Whether it lies where people have built or walk; of a boulder its rim counts too.
+    bool built(int body, Vec at, double size) const {
+        if (town_.what(body,planet::normalize(at))!=Paving::Wild) return true; if (size<.5) return false; const Vec up=planet::normalize(at), x=planet::normalize(planet::cross(std::fabs(up.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},up)), y=planet::cross(up,x);
+        for (const auto& [a,c]:{std::pair{1.,0.},{-1.,0.},{0.,1.},{0.,-1.}}) if (town_.what(body,planet::normalize(at+x*(a*size)+y*(c*size)))!=Paving::Wild) return true; return false;
+    }
     void settle(int body, Bed& b) {
         b.town=changes_; b.lamp.assign(b.stones.size(),0); if (!changes_ || b.stones.empty()) return; double wide=0; for (const auto& s:b.stones) wide=std::max(wide,double(std::hypot(s.at[0],s.at[1],s.at[2]))); near_.clear(); town_.lamps(body,b.middle,wide+Paving::kReach,near_);
-        for (std::size_t k=0;k<b.stones.size();++k) { const auto& s=b.stones[k]; const Vec at=b.middle+Vec{s.at[0],s.at[1],s.at[2]}; if (town_.what(body,planet::normalize(at))!=Paving::Wild) b.lamp[k]=255; else if (!near_.empty()) b.lamp[k]=std::uint8_t(std::min(Paving::code(Paving::light(at,near_)),254)); }
+        for (std::size_t k=0;k<b.stones.size();++k) { const auto& s=b.stones[k]; const Vec at=b.middle+Vec{s.at[0],s.at[1],s.at[2]}; if (built(body,at,s.size)) b.lamp[k]=255; else if (!near_.empty()) b.lamp[k]=std::uint8_t(std::min(Paving::code(Paving::light(at,near_)),254)); }
     }
     /// Whether anything of a ball may be in the picture or throw a shadow into it from `more` metres beside.
     static bool inside(const Lens& lens, Vec p, double half, double more) {

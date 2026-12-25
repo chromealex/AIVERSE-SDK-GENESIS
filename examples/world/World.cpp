@@ -74,6 +74,7 @@
 #include "Camp.h"
 #include "Clinkers.h"
 #include "Settlement.h"
+#include "Settlers.h"
 #include "Pillar.h"
 #include "Spires.h"
 #include "CaveLayer.h"
@@ -153,6 +154,7 @@ EM_JS(void, pageResize, (), { dispatchEvent(new Event('resize')); });
 EM_JS(double, pageShare, (), { const c = Module.canvas; return c && c.clientWidth ? Math.min(1, c.width / (c.clientWidth * devicePixelRatio)) : 1; });
 EM_JS(void, pageSharpen, (int beast), { Module['world'].sharpen(beast); });
 EM_JS(void, pageAnimal, (int body, int kind), { Module['world'].animal(body,kind); });
+EM_JS(void, pageTownsman, (int body, int who, int kind, double speed), { Module['world'].townsman(body,who,kind,speed); });
 EM_JS(void, pageClinker, (int coat), { Module['world'].clinker(coat); });
 EM_JS(void, pageModel, (const char* file), { Module['world'].model(UTF8ToString(file)); });
 EM_JS(void, pageWreck, (const char* name, int whole), { Module['world'].wreck(UTF8ToString(name), !!whole); });
@@ -952,7 +954,7 @@ public:
         co_yield 0;
         // No wild tree stands in a house or on a road, and those of the streets come from the map. One more, for 0 is no town at all.
         if (forest) { forest->felled=[] { pageFelled(); }; forest->bare=[](const std::string& tree) { pageCrown(tree.c_str()); }; }
-        if (cities && forest) forest->town({[this] { return cities->changes+1+(eruptions ? eruptions->changes*104729 : 0); },[this](int body, Vec d) { return body==cities->body() && cities->taken(d); },
+        if (cities && forest) forest->town({[this] { return cities->changes+1+(eruptions ? eruptions->changes*104729 : 0)+settledChanges()*7919; },[this](int body, Vec d) { return (body==cities->body() && cities->taken(d)) || settlers.felled(body,d); },
             [this](int body, Vec d, double m, const std::function<void(const ForestTown::Tree&)>& f) { if (body==cities->body()) cities->trees(d,m,[&](const town::Tree& t) { f({t.at,t.age,int(t.kind)}); }); },
             [this](int body, Vec d) { return eruptions && eruptions->covers(body,d); },cities->lamps});
         if (!belt.init(d)) pageFail(belt.error().c_str());
@@ -1159,7 +1161,41 @@ public:
     /// The small folk at the places of a body (Clinkers.h): their models are fetched when somebody comes near.
     Clinkers clinkers; std::array<int,Clinkers::kCoats> clinkerBeasts_{-1,-1}; std::array<double,Clinkers::kCoats> clinkerAsked_{-100,-100};
     void clinker(int coat, int beast) { if (coat>=0 && coat<Clinkers::kCoats && herd && herd->alive(beast)) { clinkerBeasts_[std::size_t(coat)]=beast; herd->need(beast); dirty=true; } }
+    /// A settlement of a thinking people (Settlers.h), one at a time: the page brings it as bytes of Township.h, and the bodies of those who live there when somebody comes near.
+    Settlers settlers; std::array<int,Township::kWho> townsmen_{-1,-1,-1,-1,-1}; double townsAsked_=-100;
+    unsigned settledChanges() const { return settlers.changes*31+(settlers.abodes ? settlers.abodes->changes : 0); }
+    /// The workers have dug there or filled it in: the ground, its stones and its grass are asked for again.
+    void delved(int body, const planet::Work& w) { const double R=space.bodies[std::size_t(body)].radius, far=std::max(w.along,w.across)*1.35+10; ground.renewRound(body,w.at,R,far,far*.5); if (stones) stones->again(body,w.at,R,far); if (grass) grass->again(body,w.at,R,far); if (forest) forest->again(body,nullptr); }
+    bool settle(int body, const std::uint8_t* bytes, std::size_t size) {
+        dirty=true; const auto turned=[this] { for (const auto& w:settlers.town().works) if (settlers.body()>=0) delved(settlers.body(),w); }; if (!size) { turned(); settlers.clear(); townsmen_.fill(-1); return true; } Township t; if (body<0 || body>=int(space.bodies.size()) || !t.unpack(bytes,size)) return false;
+        if (!settlers.abodes) {      // roads and yards lie on the bare ground, so their layer stands right after the cities; carriers and smoke come after what stands
+            const auto sunny=[this] { bindSun(renderer); }; const auto airOf=[this](int i) -> const Air* { return i>=0 ? &views[std::size_t(i)].air : nullptr; }; const auto high=[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; };
+            auto a=std::make_unique<Abodes>(sunny,airOf,high,lean,true); Abodes* own=a.get(); if (!add(std::move(a))) return false; settlers.abodes=own; std::size_t at=0; for (std::size_t i=0;i+1<layers.size();++i) if (layers[i].get()==cities) at=i+1; std::rotate(layers.begin()+std::ptrdiff_t(at),layers.end()-1,layers.end());
+            auto b=std::make_unique<Bustle>(sunny,airOf,high,lean,true); if (settlers.bustle=b.get(); !add(std::move(b))) settlers.bustle=nullptr;
+        }
+        if (body!=settlers.body()) townsmen_.fill(-1); townsAsked_=-100; turned(); settlers.set(body,space.bodies[std::size_t(body)].radius,std::move(t)); turned(); return true;
+    }
+    bool townsman(int who) const { return herd && herd->alive(townsmen_[std::size_t(who)]); }
+    void townsman(int who, int beast) { if (who>=0 && who<Township::kWho && herd && herd->alive(beast)) { townsmen_[std::size_t(who)]=beast; herd->need(beast); dirty=true; } }
+    const std::vector<Beast>& townsfolk(int near, double dt) {
+        static const std::vector<Beast> none; if (settlers.body()!=near || !herd || stroll.on()) return none; const Vec eye=views[std::size_t(near)].frame.eye; const double off=settlers.away(near,eye); if (off>Settlers::kFar) return none; const double R=space.bodies[std::size_t(near)].radius;
+        if (off<Settlers::kNear*2 && seconds-townsAsked_>20) for (int i=0;i<Township::kWho;++i) { if (settlers.town().kinds[std::size_t(i)]<0) continue; if (herd->alive(townsmen_[std::size_t(i)])) { herd->need(townsmen_[std::size_t(i)]); continue; } townsAsked_=seconds; pageTownsman(near,i,settlers.town().kinds[std::size_t(i)],settlers.town().speeds[std::size_t(i)]); }
+        Settlers::Now now; now.eye=eye; now.sun=normalize(space.axes(near,jd).in(starward(near,sunOf(near)))); const double hours=std::max(settlers.town().dayHours,.1); now.day=std::floor(jd*24/hours); now.warm=groundC; now.seconds=seconds;
+        now.hour=settlers.town().locked ? std::fmod(jd*24,24.) : std::fmod(36+std::remainder(planet::longitude(settlers.over(0,0))-planet::longitude(now.sun),360.)/15,24.); if (rain) { now.rain=std::min(rain->now.fall,1.); now.storm=std::min(rain->now.storm,1.); now.wind=rain->now.wind; }
+        const Settlers::Ground land{[&,near](Vec d) { double h=0; return ground.height(near,d,R,h) ? h : NAN; },[&,near](Vec d) { double h=0, level=0; return extra[std::size_t(near)].sea && ground.height(near,d,R,h,&level) && level>=0 ? 0. : -1e9; }};
+        const Dwellers::Look look{{townsmen_[Township::Man],townsmen_[Township::Woman]},townsmen_[Township::Elder],townsmen_[Township::Child],townsmen_[Township::Tame]};
+        const auto& all=settlers.step(dt,now,land,look,[&](int k) { return herd->alive(k) ? herd->stride(k) : 1.; }); const auto v=camera.view(); const auto& f=views[std::size_t(near)].frame;
+        for (const auto& n:settlers.noises()) { if (noises_.size()>=48*kNoise) break; double h=0; ground.height(near,n.dir,R,h); const Vec at=n.dir*(R+h+.6*n.size); const double metres=length(at-eye); if (metres>400) continue; const float3 c=v.transformPoint(f.toScene(at)); const float l=std::sqrt(c.x*c.x+c.y*c.y+c.z*c.z); noises_.insert(noises_.end(),{float(n.sort),float(metres),l>0 ? c.x/l : 0,float(n.force),float(n.pitch),float(n.size)}); }
+        return all;
+    }
+    static constexpr int kNoise=6; std::vector<float> noises_;
+    /// First what goes on in the settlement: fire, wheels, wheels driven by a force; then what has begun since the last question: Settlers::Sort, metres off, -1 left .. 1 right, force, pitch 0..1, metres tall.
+    std::vector<float> noises() { auto o=std::exchange(noises_,{}); Settlers::Murmur m; if (settlers.body()>=0 && settlers.body()==pose_.body) m=settlers.murmur(pose_.body,pose_.eye); o.insert(o.begin(),{float(m.fire),float(m.wheels),float(m.strong)}); return o; }
+    /// Everybody who is of a place and not of the wild.
     const std::vector<Beast>& crews(int near, double dt) {
+        static std::vector<Beast> both; const auto& folk=townsfolk(near,dt); const auto& small=clinkered(near,dt); if (folk.empty()) return small; if (small.empty()) return folk; both=folk; both.insert(both.end(),small.begin(),small.end()); return both;
+    }
+    const std::vector<Beast>& clinkered(int near, double dt) {
         static const std::vector<Beast> none; if (!herd || stroll.on() || altitude>Clinkers::kFar || !clinkers.any(near)) return none;
         const auto& all=clinkers.step(near,views[std::size_t(near)].frame.eye,dt,clinkerBeasts_,[&](Vec d) { double h=0; return ground.height(near,d,space.bodies[std::size_t(near)].radius,h) ? h : NAN; });
         if (clinkers.near()) for (int i=0;i<Clinkers::kCoats;++i) if (!herd->alive(clinkerBeasts_[std::size_t(i)]) && seconds-clinkerAsked_[std::size_t(i)]>20) { clinkerAsked_[std::size_t(i)]=seconds; pageClinker(i); }
@@ -1204,7 +1240,7 @@ public:
             for (auto& r:march.renews) if (r.at<=seconds) { r.at=1e30; if (r.due>0) { ground.renewRound(b,r.place,R,.75*march.size,.3,std::max(0.,r.due-seconds)); continue; } if (stones) stones->again(b,r.place,R,.75*march.size); if (grass) grass->again(b,r.place,R,.75*march.size); }
             std::erase_if(march.renews,[](const auto& r) { return r.at>1e29; }); dirty=true;
         }
-        listen(b,all);
+        listen(b,all); if (settlers.body()==near) std::erase_if(all,[&](const Beast& o) { return settlers.away(near,o.dir*R)<=0; });      // no herd grazes between houses
         all.insert(all.end(),folk.begin(),folk.end()); herd->show(here || !folk.empty() ? near : -1,std::move(all));
         for (int k:fauna->wishes()) pageAnimal(b,k);
         if (!rules.asks().empty() || seeking) dirty=true;
@@ -1308,7 +1344,7 @@ public:
     /// Height of the bed that is loaded there; land and unknown places are above the sea.
     /// What the streets do to grass and stones, and lava that lies on the ground.
     Paving paving() {
-        return {[this] { return (cities->changes*4099+cities->lit)+1+(refuge ? refuge->changes*7919 : 0)+(eruptions ? eruptions->changes*104729 : 0); },[this](int body, Vec d) { if (eruptions && eruptions->covers(body,d)) return Paving::Hard; if (refuge && refuge->paved(body,d)) return Paving::Hard; return body==cities->body() ? Paving::What(cities->ground(d)) : Paving::Wild; },
+        return {[this] { return (cities->changes*4099+cities->lit)+1+(refuge ? refuge->changes*7919 : 0)+(eruptions ? eruptions->changes*104729 : 0)+settledChanges()*1299709; },[this](int body, Vec d) { if (eruptions && eruptions->covers(body,d)) return Paving::Hard; if (refuge && refuge->paved(body,d)) return Paving::Hard; if (body==settlers.body()) return settlers.paved(body,d); return body==cities->body() ? Paving::What(cities->ground(d)) : Paving::Wild; },
             [this](int body, Vec at, double reach, std::vector<Vec>& out) { if (body==cities->body()) cities->lampsNear(at,reach,out); },[this](float* c) { c[0]=cities->lampGlow; c[1]=cities->lampGlow*.70f; c[2]=cities->lampGlow*.40f; },
             [this](int body, Vec d, double& h) { return ground.height(body,d,space.bodies[std::size_t(body)].radius,h); }};
     }
@@ -3658,6 +3694,16 @@ EMSCRIPTEN_KEEPALIVE void world_walkers(int kind, int count, double east, double
 EMSCRIPTEN_KEEPALIVE int world_animals(int body, const char* table, const char* key) { return app->animals(body,table,key); }
 /// The model a page was asked for with animal(): beast is the answer of world_beast(). kind: the number in fauna.json, and 1000 more for each look of "forms", counted from one.
 EMSCRIPTEN_KEEPALIVE void world_animal(int body, int kind, int beast) { app->animal(body,kind,beast); }
+/// A settlement for a body, bytes of Township::packed() as the worker made them; no bytes: it is taken away. 0: not such bytes. Who lives there is asked for with townsman().
+EMSCRIPTEN_KEEPALIVE int world_settle(int body, const std::uint8_t* bytes, int size) { return app->settle(body,bytes,std::size_t(size)); }
+EMSCRIPTEN_KEEPALIVE void world_townsman(int who, int beast) { app->townsman(who,beast); }
+/// {residents, of them outside and near the camera, carriers, share of the houses that stand ready, latitude, longitude, radius, triangles of houses, of carriers, how many of the kinds of those who live there have their bodies here}
+EMSCRIPTEN_KEEPALIVE const double* world_settled() {
+    static double s[10]; std::fill(s,s+10,0.); const auto& t=app->settlers; if (t.body()<0) return s; const auto up=t.over(0,0); s[0]=double(t.life().all().size()); s[1]=double(t.life().open().size()); s[2]=double(t.haul().all().size()); s[3]=t.abodes->ready(); s[4]=planet::latitude(up); s[5]=planet::longitude(up); s[6]=t.town().homes.radius; s[7]=double(t.abodes->triangles()); s[8]=t.bustle ? double(t.bustle->triangles()) : 0; for (int i=0;i<Township::kWho;++i) s[9]+=t.town().kinds[std::size_t(i)]<0 || app->townsman(i); return s;
+}
+/// What the walls of its houses are made of: names of examples/world/materials, one a line; the pictures of each go to world_settle_sheet(), 512 x 1024, four bytes a pixel.
+EMSCRIPTEN_KEEPALIVE const char* world_settle_sheets() { static std::string s; s.clear(); for (const auto& n:Abodes::sheets()) s+=n+'\n'; return s.c_str(); }
+EMSCRIPTEN_KEEPALIVE void world_settle_sheet(const char* name, const std::uint8_t* form, const std::uint8_t* look) { if (auto* a=app->settlers.abodes) a->sheet(*app->device(),name,form,look); app->dirty=true; }
 /// The model of the small folk a page was asked for with clinker(): beast as in world_animal().
 EMSCRIPTEN_KEEPALIVE void world_clinker(int coat, int beast) { app->clinker(coat,beast); }
 /// Looks for the nearest herd of a kind; the answer comes through world_found().
@@ -3682,6 +3728,8 @@ EMSCRIPTEN_KEEPALIVE const double* world_marching() { static std::array<double,8
 EMSCRIPTEN_KEEPALIVE void world_sleep(int on) { app->away=on!=0; }
 /// Pictures of animals that wait to be packed.
 EMSCRIPTEN_KEEPALIVE int world_packing() { return app->packing(); }
+/// Rows of five floats, see herds().
+EMSCRIPTEN_KEEPALIVE const float* world_noises(int* count) { static std::vector<float> o; o=app->noises(); *count=int(o.size()); return o.data(); }
 /// Rows of six floats, see herds().
 EMSCRIPTEN_KEEPALIVE const float* world_cries(int* count) { static std::vector<float> o; o=app->cries(); *count=int(o.size()); return o.data(); }
 EMSCRIPTEN_KEEPALIVE const float* world_herds(int* count) { static std::vector<float> o; o=app->herds(); *count=int(o.size()/6); return o.data(); }
