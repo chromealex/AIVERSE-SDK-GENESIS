@@ -317,6 +317,15 @@ function thrift(gl) {
   own('bindTexture', (t, x) => { const m = units[wanted]; if (!m) { choose(); raw.bindTexture(t, x); return; } if (m.get(t) === x) return; choose(); raw.bindTexture(t, x); m.set(t, x); });
   for (const k of ['texImage2D', 'texImage3D', 'texSubImage2D', 'texSubImage3D', 'texStorage2D', 'texStorage3D', 'compressedTexImage2D', 'compressedTexImage3D', 'compressedTexSubImage2D', 'compressedTexSubImage3D', 'copyTexImage2D', 'copyTexSubImage2D', 'copyTexSubImage3D', 'texParameteri', 'texParameterf', 'getTexParameter', 'generateMipmap'])
     own(k, (...a) => { choose(); return raw[k](...a); });
+  // Metal behind ANGLE (every browser of a Mac, an iPhone) writes into a picture only when the card has done all it was given to draw with it: the page and the
+  // card take turns instead of working side by side, and bones of animals, stones, tiles of the ground in packs are written while the last frame is still drawn.
+  // Bytes that lie in a buffer are copied by the card itself, in its turn, and nobody waits. ?upload=0 and ?upload=1 say it by hand.
+  const say = (location.search.match(/[?&]upload=([01])/) || [])[1], staged = say === '1';
+  if (staged) { const pile = gl.createBuffer(), parts = { [gl.RGBA]: 4, [gl.RGBA_INTEGER]: 4, [gl.RGB]: 3, [gl.RG]: 2, [gl.RED]: 1 };
+    for (const [k, many] of [['texSubImage2D', 6], ['texSubImage3D', 8]]) { const plain = gl[k]; gl[k] = (...a) => {
+      const flat = k === 'texSubImage2D', src = a[a.length - 2], from = a[a.length - 1], w = a[flat ? 4 : 5], h = a[flat ? 5 : 6], d = flat ? 1 : a[7], row = gl.getParameter(gl.UNPACK_ROW_LENGTH), n = parts[a[many]];
+      if (a.length !== many + 4 || !ArrayBuffer.isView(src) || typeof from !== 'number' || !n || a[many + 1] === gl.HALF_FLOAT && src.BYTES_PER_ELEMENT !== 2 || (row && row !== w) || w * n * src.BYTES_PER_ELEMENT % 4 || bound.get(gl.PIXEL_UNPACK_BUFFER)) return plain(...a);
+      choose(); raw.bindBuffer(gl.PIXEL_UNPACK_BUFFER, pile); gl.bufferData(gl.PIXEL_UNPACK_BUFFER, src, gl.STREAM_DRAW, from, w * h * d * n); raw[k](...a.slice(0, -2), 0); raw.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null); }; } }
   own('deleteTexture', x => { for (const m of units) for (const [t, y] of m) if (y === x) m.set(t, null); raw.deleteTexture(x); });
   own('bindSampler', (u, x) => { if (samplers[u] === x) return; samplers[u] = x; raw.bindSampler(u, x); });
   own('deleteSampler', x => { samplers.forEach((y, u) => { if (y === x) samplers[u] = null; }); raw.deleteSampler(x); });
@@ -326,7 +335,8 @@ function thrift(gl) {
   const on = new Map(); own('enable', k => { if (on.get(k) !== true) { on.set(k, true); raw.enable(k); } }); own('disable', k => { if (on.get(k) !== false) { on.set(k, false); raw.disable(k); } });
   // Safari 27.3 answers this only when the card has done all it was given: eight milliseconds of a frame.
   own('isEnabled', k => { if (!on.has(k)) on.set(k, raw.isEnabled(k)); return on.get(k); });
-  own('getParameter', k => k === gl.DRAW_FRAMEBUFFER_BINDING ? into : k === gl.READ_FRAMEBUFFER_BINDING ? out : k === gl.ACTIVE_TEXTURE ? gl.TEXTURE0 + wanted : k === gl.TEXTURE_BINDING_2D || k === gl.TEXTURE_BINDING_3D || k === gl.TEXTURE_BINDING_2D_ARRAY || k === gl.TEXTURE_BINDING_CUBE_MAP ? (choose(), raw.getParameter(k)) : raw.getParameter(k));
+  const sides = { [gl.TEXTURE_BINDING_2D]: gl.TEXTURE_2D, [gl.TEXTURE_BINDING_3D]: gl.TEXTURE_3D, [gl.TEXTURE_BINDING_2D_ARRAY]: gl.TEXTURE_2D_ARRAY, [gl.TEXTURE_BINDING_CUBE_MAP]: gl.TEXTURE_CUBE_MAP };
+  own('getParameter', k => k === gl.DRAW_FRAMEBUFFER_BINDING ? into : k === gl.READ_FRAMEBUFFER_BINDING ? out : k === gl.ACTIVE_TEXTURE ? gl.TEXTURE0 + wanted : k === gl.TEXTURE_BINDING_2D || k === gl.TEXTURE_BINDING_3D || k === gl.TEXTURE_BINDING_2D_ARRAY || k === gl.TEXTURE_BINDING_CUBE_MAP ? units[wanted] && units[wanted].has(sides[k]) ? units[wanted].get(sides[k]) : (choose(), raw.getParameter(k)) : raw.getParameter(k));
   // Which buffer of indices is bound belongs to the vertex array object, so that one is always said.
   const bound = new Map(); own('bindBuffer', (t, x) => { if (t !== gl.ELEMENT_ARRAY_BUFFER) { if (bound.get(t) === x) return; bound.set(t, x); } raw.bindBuffer(t, x); });
   own('bindBufferRange', (t, i, x, from, size) => { bound.set(t, x); raw.bindBufferRange(t, i, x, from, size); }); own('bindBufferBase', (t, i, x) => { bound.set(t, x); raw.bindBufferBase(t, i, x); });
@@ -1834,7 +1844,7 @@ async function mount(canvas, o) {
       const drop = () => { box = null; }; if (window.ResizeObserver) new ResizeObserver(drop).observe(canvas); for (const n of ['pointerdown', 'pointermove', 'mousedown', 'mousemove', 'touchstart', 'wheel', 'scroll', 'resize', 'transitionend']) addEventListener(n, drop, { capture: true, passive: true }); }
     starts(true);
     const begin = (info, ok) => { engineCode.then(m => WebAssembly.instantiate(m, info).then(i => ok(i, m))).catch(async e => { if (!(window.GENESIS_FRESH && await GENESIS_FRESH(true))) page.fail('engine.wasm: ' + e.message); }); return {}; };
-    window.Module = M = { canvas, world: page, instantiateWasm: begin, locateFile: f => HERE + f + PAIR, printErr: s => console.warn(s), onAbort: w => page.fail('engine: ' + w) };
+    window.Module = M = { canvas, world: page, preRun: [() => { if (/[?&]packs=1/.test(location.search)) ENV.GROUND_PACKS = '1'; }], instantiateWasm: begin, locateFile: f => HERE + f + PAIR, printErr: s => console.warn(s), onAbort: w => page.fail('engine: ' + w) };
     const s = document.createElement('script'); s.src = HERE + 'world.js'.replace('world', 'engine') + PAIR; s.onerror = () => no(new Error('engine.js')); document.head.append(s);
   });
   started();
