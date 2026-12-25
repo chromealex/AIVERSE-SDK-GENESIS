@@ -1177,6 +1177,9 @@ add_executable(carriage tests/Carriage.cpp)
 add_test(NAME carriage COMMAND carriage)
 add_executable(devise tests/Devise.cpp)
 add_test(NAME devise COMMAND devise)
+# Clocks, reckoning and things that mind themselves, out of physics (src/Automat.h, docs/automat.md).
+add_executable(automat tests/Automat.cpp)
+add_test(NAME automat COMMAND automat)
 # Rings and false suns of diamond dust against rays traced through crystals of ice (docs/globe.md, Ice).
 add_executable(world_crystals tests/WorldCrystals.cpp)
 target_include_directories(world_crystals PRIVATE "${CMAKE_SOURCE_DIR}")
