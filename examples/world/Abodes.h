@@ -9,6 +9,7 @@
 #include "AbodeFabric.h"
 #include "AbodeCity.h"
 #include "AbodeHomes.h"
+#include "AbodeMass.h"
 #include "AbodeParts.h"
 #include "AbodeWhole.h"
 #include "Air.h"
@@ -45,6 +46,8 @@ public:
 
     /// The house a people thought of itself (src/Building.h) for a plot so wide, 0..2 large, the own-th of its sort; no parts: one of the bodies of AbodeHomes.h. Set before set().
     std::function<building::Building(const abode::Town&, double, int, unsigned)> think;
+    /// The same, but as matter (src/Mass.h): it comes first; one without cells leaves the house to the others.
+    std::function<mass::Mass(const abode::Town&, double, int, unsigned)> heap;
     void set(int body, double radius, const abode::Land& land, const abode::Folk& folk, std::vector<abode::Town> towns, double year=0) {
         const bool same=body==body_ && land_.soil==land.soil && folk_.seed==folk.seed && folk_.tall==folk.tall; std::vector<Site> old; old.swap(sites_); body_=body; radius_=radius; land_=land; folk_=folk; year_=year; way_=abode::manner(land,folk);
         for (auto& t:towns) { Site* was=nullptr; if (same) for (auto& o:old) if (o.town.id==t.id && o.town.version==t.version && o.town.era==t.era && o.year==year) was=&o; if (was) { sites_.push_back(std::move(*was)); was->town.id=~0ull; was->forms.clear(); was->map={}; was->light={}; continue; }
@@ -137,7 +140,7 @@ private:
             const unsigned v=unsigned(seed*4); const int size2=p.kind==Kind::Hall || p.kind==Kind::Market ? 2 : p.kind==Kind::Tower || p.kind==Kind::Workshop || p.storeys>1 || p.wealth>.6 ? 1 : 0; const auto key="v"+std::to_string(v)+"s"+std::to_string(size2);
             if (p.id>>63 && p.kind!=Kind::Home) {      // the great growth of a district
                 const double R=p.width/2, high=p.depth; const auto big=std::to_string(int(R))+"h"+std::to_string(int(high)); if (p.kind==Kind::Market && way_==Manner::Mound) stand(form("ring"+big+key,[&] { return moundRing(land_,st,R*.86,v+1); },false,&st),p.x,p.y,p.heading,R*.5,R*.5,seed,state); else stand(form("city"+big+key,[&] { return way_==Manner::Needle ? needleCity(land_,st,R,high,v*7+t.seed%5) : way_==Manner::Grown ? grownCity(land_,st,R,high,v*7+t.seed%5) : moundCity(land_,st,R,high,v*7+t.seed%5); },false,&st),p.x,p.y,p.heading,R*.5,R*.5,seed,state); s.lamps.push_back({p.x,p.y,1.6}); continue; }
-            const auto house=[&](double wide, int big, double luck) { const int b=body(way_,folk_,s.style,luck); const unsigned own=unsigned(chance(p.id,77)*kOwn); return form("home"+std::to_string(int(wide*10))+"b"+std::to_string(b)+"s"+std::to_string(big)+"o"+std::to_string(own),[&] { if (think) if (const auto thought=think(t,wide,big,own); !thought.parts.empty()) return assemble(thought,land_,st); return home(way_,land_,st,wide,big,b,own*5+t.seed%7+1); },false,&st); };
+            const auto house=[&](double wide, int big, double luck) { const int b=body(way_,folk_,s.style,luck); const unsigned own=unsigned(chance(p.id,77)*kOwn); return form("home"+std::to_string(int(wide*10))+"b"+std::to_string(b)+"s"+std::to_string(big)+"o"+std::to_string(own),[&] { if (heap) if (const auto matter=heap(t,wide,big,own); matter.good()) return abode::settle(matter,land_,st,folk_); if (think) if (const auto thought=think(t,wide,big,own); !thought.parts.empty()) return assemble(thought,land_,st); return home(way_,land_,st,wide,big,b,own*5+t.seed%7+1); },false,&st); };
             switch (p.kind) {
                 case Kind::Hearth: { const int k=form("heart",[&] { return heart(way_,land_,s.style,p.width); }); stand(k,p.x,p.y,p.heading,p.width*.3,p.width*.3,seed); s.lamps.push_back({p.x,p.y,1.4}); break; }
                 case Kind::Field: if (s.fields.size()<std::size_t(kFields)) s.fields.push_back({p.x,p.y,p.heading,p.depth/2,p.width/2,int(seed*3),seed}); break;
