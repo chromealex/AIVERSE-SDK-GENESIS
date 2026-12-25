@@ -121,6 +121,11 @@ public:
     int ground(int body, Vec d) const {
         if (body!=body_) return 0; for (const auto& s:sites_) { if (s.paint.empty()) continue; const double u=planet::dot(d,s.up); if (u<.5) continue; const double x=planet::dot(d,s.x)*radius_/u, y=planet::dot(d,s.y)*radius_/u; if (std::max(std::fabs(x),std::fabs(y))>=s.half) continue; const int i=int((x/s.half*.5+.5)*s.side), j=int((y/s.half*.5+.5)*s.side); const auto* p=&s.paint[std::size_t((std::min(j,s.side-1)*s.side+std::min(i,s.side-1))*4)]; if (p[0]>122 || p[2]) return 1; if (p[1]>90) return 3; } return 0;
     }
+    /// Who builds and burns wood fells what stands nearest: the middle of a town is a clearing with a tree here and there, and the forest closes again a little way off.
+    bool felled(int body, Vec d) const {
+        if (body!=body_) return false; for (const auto& s:sites_) { if (s.paint.empty()) continue; const double u=planet::dot(d,s.up); if (u<.5) continue; const double x=planet::dot(d,s.x)*radius_/u, y=planet::dot(d,s.y)*radius_/u, r=std::hypot(x,y), full=std::min(120.,s.half*.8); if (r>=full*2.2) continue;
+            const auto cell=std::uint64_t(std::int64_t(std::floor(x/9)))*0x9E3779B97F4A7C15ull^std::uint64_t(std::int64_t(std::floor(y/9)))*0xC2B2AE3D27D4EB4Full; const double dice=double((cell^cell>>29)*0xBF58476D1CE4E5B9ull>>40)/double(1<<24); if (dice<std::clamp((2.2*full-r)/(1.2*full),0.,.96)) return true; } return false;
+    }
     std::vector<std::uint8_t> worn;      // how bare the feet of its people have made the ground of the first town, kMap squared over the same square as its own map (Dwellers::worn); before set()
     unsigned changes=0;      // grows when ground() may answer differently
     const abode::Style& manner(std::size_t town) const { return sites_[town].style; }
