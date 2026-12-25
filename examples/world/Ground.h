@@ -1003,6 +1003,7 @@ void main() {
     bool warming() const { return building>=0; }      // the driver works on a shader of the ground
     std::size_t spare=800;                             // with fewer tiles than this the ones beside the picture come too, for the next turn of the head
     int shoal=-1;                                      // the body whose sea is knee-deep all over (planet/Shoals.h): there a unit of the texture is more water than there is, and the mesh tells the depth
+    int keeps=4;                                       // trim(): out of the picture the ground stays down to this level, for the way back
     bool thrifty=false;                                // a phone: a tile beside the picture ages like any other out of it, also when its sisters are drawn
     std::size_t loaded=0;                              // tiles that are here, as of the last sweep of trim()
     static_assert(kMesh==40 && kGrid==120,"the shaders of the ground know these numbers");
@@ -1203,8 +1204,8 @@ void main() {
         for (int few=4;!idle_.empty() && (idle_.size()>most || (loaded>calm && few>0));--few) {
             const bool hard=idle_.size()>most; const auto [seen,k]=idle_.back(); if (!hard && now-seen<Frame::kIdle) return; idle_.pop_back();
             const auto i=nodes.find(k); if (i==nodes.end() || !i->second.ready || i->second.seen>seen) continue;
-            if (thrifty && k.level<4) continue;
-            if (!hard && (k.level<4 || (k.body==body && planet::length(i->second.centre-eye)<i->second.reach*3))) continue;
+            if (thrifty && k.level<keeps) continue;
+            if (!hard && (k.level<keeps || (k.body==body && planet::length(i->second.centre-eye)<i->second.reach*3))) continue;
             free(dev,i->second); nodes.erase(i); ++epoch; --loaded;
         }
     }
