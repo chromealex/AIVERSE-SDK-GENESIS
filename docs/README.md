@@ -54,6 +54,7 @@ Labels:
 | A people that settles: places, growth, eras from the first fire to ships, plans of its towns, roads between them | `src/Nation.h` | experimental | [nations.md](nations.md) *RU* |
 | Collectors round a star up to a Dyson sphere: power, matter, growth by years, light left for the planets | `src/StarSwarm.h` | experimental | [star-swarm.md](star-swarm.md) *RU* |
 | A people that weighs by itself what to build, and why it stops | `src/Choice.h`, `src/Weigh.h` | experimental | [choice.md](choice.md) *RU* |
+| What the model of peoples is still given by hand, and what is to take its place | marks `GIVEN(` in `src/` | list | [given.md](given.md) *RU* |
 | Technology out of what nature does: what takes the place of electricity | `src/Phenomena.h` | experimental | [phenomena.md](phenomena.md) *RU* |
 | Metal from asteroids: whether it pays a people, and what it does it with | `src/Skymetal.h` | experimental | [skymetal.md](skymetal.md) *RU* |
 | Engines a people comes to by itself, chemical and not | `src/Thrust.h` | experimental | [engines.md](engines.md) *RU* |
