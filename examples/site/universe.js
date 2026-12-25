@@ -167,7 +167,7 @@ async function prepare() {
   while (view.aged !== 'earth' || !view.living) { await wait(100); if (gone()) return; }
   // The field is laid out round one place (Vale.h). Who walks there is told by grazers(): the herds of the page go where they like, and by the time of the film nobody would be in the picture.
   mine.herds = await view.drove('triceratops').catch(() => false); if (gone()) return; const still = async (n, most = 20000) => { const from = performance.now(); for (let k = 0; k < n && performance.now() - from < most;) { await wait(150); if (gone()) return; k = view.state().share >= .97 ? k + 1 : 0; } };
-  const stand = t => { graze(mine, t); view.ride(beside(mine, t)); }; view.go({ ...beside(mine, 12), fly: false }); view.sunOver(-10, GLADE.lon + 40, true); serene(); await still(6, 90000); if (gone()) return; serene();
+  const stand = t => { graze(mine, t); view.ride(beside(mine, t)); }; view.go({ ...beside(mine, 12), fly: false }); view.sunOver(-10, GLADE.lon + 40, true, GLADE.body); serene(); await still(6, 90000); if (gone()) return; serene();
   // The rest of the place in all its points, where the camera comes to stand and where it is lowest: single grains and what else is seen only from there and only at the full size asks for programs of its own, and
   // each holds a Mac for a second at its first drawing. So it is waited for till the last of them is built and has drawn. Then the way it is come down by, from below upwards, in steps so small that no height is new to the film.
   // After that nothing is drawn behind the film any more: it has the card for itself till the dive.
@@ -346,7 +346,7 @@ function flown(id, t) {
     return y(i) * (1 + 2 * k) * (1 - k) ** 2 + y(i + 1) * k * k * (3 - 2 * k) + h * (slope(i) * k * (1 - k) ** 2 - slope(i + 1) * k * k * (1 - k)); });
   return { body: id, lat: clamp(lat + (tilt < 5 ? hand.tilt : 0), -89, 89), lon, distance: Math.max(Math.exp(far_), view.lean ? 2 : 0) * 1e3 * hand.near, tilt: clamp(tilt + (tilt < 5 ? 0 : hand.tilt), 0, 88), heading: heading + hand.turn };      // a phone stays two kilometres over the ground
 }
-function over(id, t) { visit.at = id; view.ride(flown(id, t)); view.sunOver(...NEAR[id].sun, true); }      // the sun each time: it belongs to the body of the last picture, which was another one at first
+function over(id, t) { visit.at = id; view.ride(flown(id, t)); view.sunOver(...NEAR[id].sun, true, id); }
 /// Every row of every way is looked at once behind the film, Mars last: the film comes to it first.
 async function near() {
   const mine = visit = { kind: 'near', ready: false, was: null, at: '' }, x = window.GENESIS_EXPLORE, gone = () => visit !== mine; if (x.at !== 'earth') return;

@@ -1054,6 +1054,8 @@ async function mount(canvas, o) {
     const s = view.state(), R = scene.bodies[names.indexOf(a.body)].radius; if (s.flying || s.body !== a.body) return; if (s.altitude < REACH * R) ground_(a);
     // On the way down, or sent there: ahead of time. Not while the overview is looked at and the slider drawn: that is work for nothing.
     else if (!a.failed && (s.altitude < AHEAD * R || s.altitude < ages.high * .98 || s.distance < REACH * R)) numbers_(a).catch(() => {}); ages.high = s.altitude; };
+  /// down_ stops by itself once a ground stands. The ball of an age that comes back is watched anew, or whoever goes down to it hangs over its coarse maps for good.
+  const watch_ = () => { clearInterval(ages.eye); ages.eye = setInterval(down_, 250); };
   const low_ = a => { const s = view.state(); return a.solid && !s.flying && s.body === a.body && s.altitude < REACH * scene.bodies[names.indexOf(a.body)].radius; };
   const again_ = () => { if (ages.era) view.era(...ages.era); };
   function bury(i) {
@@ -1331,7 +1333,8 @@ async function mount(canvas, o) {
     free(id, at, sun) { const i = names.indexOf(id); if (i < 0 || !M._world_free) return 1; const s = sun || (q => q ? [q.lat, q.lon] : [0, 0])(this.suns(id)[0]); return M._world_free(i, s[0], s[1], at.lat, at.lon); },
     /// Puts the star over a place of the body the camera is at: only its light and its disc move, orbits keep the true time. null: back.
     /// During a walk the Sun is the walk's own: what the page asks of it meanwhile (a chapter that glides somewhere else) is kept and comes after it.
-    sunOver(lat, lon, own = false) { if (this.strolled && !own) { this.strolled.stood = lat === null ? null : { lat, lon }; return this; } if (lat === null) M._world_season(-1); M._world_sun(lat === null ? 0 : 1, lat || 0, lon || 0); return this; },
+    /// body: whose sky it is; else that of the last picture, and a camera that has just been sent to another body has none of it yet.
+    sunOver(lat, lon, own = false, body = '') { if (this.strolled && !own) { this.strolled.stood = lat === null ? null : { lat, lon }; return this; } if (lat === null) M._world_season(-1); if (body && lat !== null) M._world_sun_of(names.indexOf(body), lat, lon); else M._world_sun(lat === null ? 0 : 1, lat || 0, lon || 0); return this; },
     /// The suns of a body: [{id, lat, lon: the place they stand over, gives: light against the first one's, open: share an eclipse leaves at the place under the eye}].
     suns(id) {
       const i = names.indexOf(id); if (i < 0 || !M._world_suns) return []; const p = M._world_suns(i) >> 3, s = M.HEAPF64, out = [];
@@ -1606,14 +1609,14 @@ async function mount(canvas, o) {
       const today = t == null || Math.abs(t - story.nowGyr) < 1e-6, b = ages.twin;
       if (b) {      // low over the ground of an age: it stays until that of the new one is ready
         const s = this.state(), a = b.maps; if (!today && b.id === body && b.base === base) { if (a.t === t && s.body === body && s.altitude < REACH * scene.bodies[b.now].radius) return this; if (!a.spare) { await a.go(t); if (a.t !== t || ages.twin !== b) return this; a.mute = true; a.step(1); a.mute = false; if (a.solid && s.body === body && s.altitude < REACH * scene.bodies[b.now].radius) { clearTimeout(ages.late); ages.late = setTimeout(() => ground_(a), 350); return this; } } }
-        if (!today && b.id === body && b.base === base && !a.spare) { await a.go(t); if (a.t !== t || ages.twin !== b) return this; up_(); ages.now = a; a.begin(); a.step(1); return this; } up_();
+        if (!today && b.id === body && b.base === base && !a.spare) { await a.go(t); if (a.t !== t || ages.twin !== b) return this; up_(); ages.now = a; a.begin(); a.step(1); watch_(); return this; } up_();
       }
       const i = names.indexOf(body); if (i < 0) return this;
       if (!today && ages.wait === body && ages.next && ages.next.base === base) { ages.want = t; return this; }
       if (t == null || Math.abs(t - story.nowGyr) < 1e-6) { ages.turn++; ages.now = ages.wait = ages.made = null; M._world_age(i, 0); return this; }
       if (!ages.now || ages.now.base !== base) {
         const turn = ++ages.turn; ages.wait = body; ages.want = t; let a; try { a = await this.ready(story, base, body); do { t = ages.want; await a.go(t); } while (t !== ages.want); } finally { if (turn === ages.turn) ages.wait = null; } if (turn !== ages.turn) return this;
-        ages.now = a; a.body = names[i]; ages.next = null; a.step(1); ages.last = performance.now(); clearInterval(ages.eye); ages.eye = setInterval(down_, 250);
+        ages.now = a; a.body = names[i]; ages.next = null; a.step(1); ages.last = performance.now(); watch_();
         // Who is low by now stays there over the ground of today till that of the age is made; the ball of age.js, coarse from near, would throw the camera up.
         for (let n = 0; n < 9 && ages.now === a && !a.failed && low_(a); n++) { while (ages.busy) await new Promise(ok => setTimeout(ok, 60)); if (ages.now === a) { a.step(1); await ground_(a); } }
         if (ages.now !== a) return this; a.begin(); t = a.t;

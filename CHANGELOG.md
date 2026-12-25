@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: whoever has left the ground of another age, seen that body from afar and comes down again gets the ground back. The camera used to hang 190 km over the coarse ball for good, and the film about the Universe showed the sky in place of the glade.
 - World viewer: animals no longer hang over the ground where pictures come seldom, on a slow computer or in a film that is wound. Their feet were drawn after a body that was already metres away; now a body that leaps stands where it is (`Tread.h`, checked for every animal by `world_tread`).
 - The film about the Universe: the second screen before it says, in all eight languages and aloud, that one can pause at any moment, turn the picture and look around.
 - The film about the Universe: from the cloud to the newborn Sun the camera falls in one flight without a cut ([docs/cosmos.md](docs/cosmos.md)). The disc used to come up over the cloud at its full size while the camera stood still. Now the way shrinks by about equal shares, gas falls inwards, winds up and lies down flat (`falling()` in `Cosmos.h`), and the disc grows out of a point in the middle of it. The stars of the sky no longer leap twice on the way to the cloud (`Cosmos::away()`). Length and narration are the same.
