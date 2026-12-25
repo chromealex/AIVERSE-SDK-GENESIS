@@ -55,7 +55,8 @@ template<class M> void muscles(M& m, int own, V hip, V k, V h, V to, V bend, dou
 
 /// The end of a leg, from the middle of its last long bone: the nodes of its skin, down to the ground.
 inline std::vector<Node> sole(Foot kind, V h, V to, V ahead, double t, double m, int c, int f) {
-    const auto at=[&](double y, double a) { return to+V{0,t*y,0}+ahead*(t*a); };
+    const double flat=std::clamp((h.y-to.y)/(t*.62),.5,1.); const auto at=[&](double y, double a) { return to+V{0,t*y*flat,0}+ahead*(t*a); };
+    if (flat<.8) return {{at(.40,.08),t*mix(.50,.80,m),t*mix(.44,.62,m),f},{at(.24,.30),t*mix(.54,.77,m),t*.27,f},{at(.17,.50),t*mix(.40,.52,m),t*.165,f}};      // the ankle of a stump is lower than its foot is thick
     switch (kind) {
     case Foot::column: return {{mix(h,to,.45),t*.68,t*.70,c},{mix(h,to,.76),t*.74,t*.76,c},{at(.55,.02),t*.80,t*.82,f},{at(.22,.05),t*.90,t*.92,f},{at(.03,.06),t*.86,t*.88,f}};
     case Foot::cloven: case Foot::whole: return {{mix(h,to,.45),t*.27,t*.33,c},{mix(h,to,.70),t*.31,t*.36,c},{at(.90,-.04),t*.38,t*.41,f},{at(.72,.0),t*.355,t*.38,f},{at(.52,.07),t*.30,t*.32,f},{at(.28,.16),t*.26,t*.29,f},{at(.06,.22),t*.25,t*.27,f}};
