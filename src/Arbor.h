@@ -82,8 +82,15 @@ struct Maker {
 
     /// One sheet of a surface f(u,v); its normal points to where v turns against u by the right hand, as on the bodies of animals. plain: the
     /// same surface without what the picture's own normals already say.
+    int draped=0;      // 1: a sheet laid over a body; 2: and it goes on past its sides, where the next one begins
     void sheet(int what, int kind, int rows, int cols, const Skin2& f, const Window& w={}, const V& tint={1,1,1}, const std::function<int(double)>& bone={}, const Skin2* plain=nullptr) {
         Sheet s=blank(what,kind,rows,cols); const Skin2& q=plain ? *plain : f; const double e=1e-3;
+        if (draped) {      // laid over a body step by step: every place is dear, so the slope comes from the neighbours
+            for (int i=0;i<s.rows;++i) for (int j=0;j<s.cols;++j) { const double u=double(i)/(s.rows-1), v=double(j)/(s.cols-1); Point& o=s.points[std::size_t(i*s.cols+j)]; o.p=f(u,v); o.u=float(mix(w.u0,w.u1,u)); o.v=float(mix(w.v0,w.v1,v)); o.joint[0]=std::uint8_t(bone ? bone(u) : 0); o.weight[0]=1; }
+            const int R=s.rows-1, C=s.cols-1; std::vector<V> side[2]; if (draped==2) for (int i=0;i<=R;++i) { side[0].push_back(f(double(i)/R,-1./C)); side[1].push_back(f(double(i)/R,1+1./C)); }
+            const auto at=[&](int i, int j) { return j<0 ? side[0][std::size_t(i)] : j>C ? side[1][std::size_t(i)] : s.points[std::size_t(i*s.cols+j)].p; }; bool closed=C>2 && draped==1; for (int i=0;i<=R && closed;++i) closed=len(at(i,0)-at(i,C))<1e-6;
+            for (int i=0;i<=R;++i) for (int j=0;j<=C;++j) { const int l=j || draped==2 ? j-1 : closed ? C-1 : 0, r=j<C || draped==2 ? j+1 : closed ? 1 : C; const V n=cross(at(i,r)-at(i,l),at(std::min(R,i+1),j)-at(std::max(0,i-1),j)); s.points[std::size_t(i*s.cols+j)].n=len(n)>1e-14 ? unit(n) : V{0,1,0}; }
+            put(std::move(s),tint); return; }
         for (int i=0;i<s.rows;++i) for (int j=0;j<s.cols;++j) { const double u=double(i)/(s.rows-1), v=double(j)/(s.cols-1); Point& o=s.points[std::size_t(i*s.cols+j)]; o.p=f(u,v); const double a=std::max(u-e,0.), b=std::min(u+e,1.), c=std::max(v-e,0.), d=std::min(v+e,1.);
             const V n=cross(q(u,d)-q(u,c),q(b,v)-q(a,v)); o.n=len(n)>1e-14 ? unit(n) : V{0,1,0}; o.u=float(mix(w.u0,w.u1,u)); o.v=float(mix(w.v0,w.v1,v)); o.joint[0]=std::uint8_t(bone ? bone(u) : 0); o.weight[0]=1; }
         put(std::move(s),tint);

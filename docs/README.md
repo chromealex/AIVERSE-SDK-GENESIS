@@ -69,7 +69,7 @@ Labels:
 | How lore is handed on and lost, how land tires, why towns fall | `src/Lore.h`, `src/Decline.h` | experimental | [lore.md](lore.md) *RU* |
 | Dealing, illness, war and joining between the lands of a planet | `src/Among.h`, `src/Chart.h`, `src/Barter.h`, `src/Plague.h`, `src/Strife.h` | experimental | [among.md](among.md) *RU* |
 | Food, stuffs, scales of craft and works round a star, put together and not listed | `src/Fare.h`, `src/Bonds.h`, `src/Reach.h`, `src/StarWork.h` | experimental | [derived.md](derived.md) *RU* |
-| Every user has peoples of their own: one seed, and in which order it is reckoned in the browser | `src/Own.h` (to come) | rule | [own.md](own.md) *RU* |
+| Every user has peoples of their own: one seed, and in which order it is reckoned in the browser | `src/Own.h`, `src/Kinfolk.h` | experimental | [own.md](own.md) *RU* |
 | Buildings without parts: matter put down and taken away cell by cell | `src/Cells.h` | experimental | [cells.md](cells.md) *RU* |
 | What is high or wide: towns that grow into the air, halls without a post, towers of a smooth outline | `src/Tall.h`, `src/Rise.h` | experimental | [tall.md](tall.md) *RU* |
 | What the model of peoples is still given by hand, and what is to take its place | marks `GIVEN(` in `src/` | list | [given.md](given.md) *RU* |
@@ -102,6 +102,8 @@ Labels:
 | The sea by depth | `depths` | experimental | [depths.md](depths.md) *RU*, [tutorial 7](tutorials/07-hidden-life.md) |
 | Swarms of small animals | `microfauna` | experimental | [microfauna.md](microfauna.md) *RU*, [tutorial 7](tutorials/07-hidden-life.md) |
 | Sapient species, culture and tools | `sapience` | experimental | [sapience.md](sapience.md) *RU*, [tutorial 8](tutorials/08-minds.md) |
+| Thinking peoples of a planet, each visitor's own | `src/Bestiary.h`, `src/Own.h` | experimental | [peoples.md](peoples.md) *RU* |
+| How a people lives its life: bodies of the young, long winters, sexes and castes | `src/Lives.h` | experimental | [lives.md](lives.md) *RU* |
 | Body vector to a draft surface | `morphospace` | experimental | [morphospace-contract.md](morphospace-contract.md) |
 | The contract itself | `api` | stable | [api.md](api.md) |
 

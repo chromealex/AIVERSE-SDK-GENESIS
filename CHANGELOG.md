@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- The history of a people is of those a visitor sees, and is that visitor's own (`src/Kinfolk.h`, `examples/world/NationLand.h`, `examples/site/works.js`): weight, food, life and growth of the bodies go into it, it is reckoned in the background and kept in the browser. Planets with one people for all keep the history they had. Of those who live on the sea floor the page says that no cities are reckoned yet.
+- Thinking peoples ([docs/peoples.md](docs/peoples.md)): who lives on a planet with beasts is reckoned from its numbers and from the lives of the forebears, with the reason for every trait in eight languages; some stand as we do (`src/Upright.h`), most do not (`src/Minds.h`). The planet is one for all, its people are each visitor's own and the same at every visit (`src/Own.h`, `examples/site/own.js`). Four of a people: two grown ones, an elder and a child.
 - Three peoples start for space by the roads they found themselves: a rocket let go from a craft with two pairs of wings, a rocket thrown up a mountain by steam in tubes, a plain rocket on spirit (`src/Carrier.h`, `src/Rocketry.h`). Their ships are put together in orbit, a part with every start.
 - Rockets, launch places, stations and ships of a people that lays piece on piece (`built`): plates in lapped courses, belts of copper, a station of drums joined by collars with gardens under glass (`examples/world/RocketForm.h`)
 - Ships whose form nobody drew (`src/Shipform.h`): rooms, tanks, engines and sheets are placed by a search for the least mass, a frame grows out of the loads and loses what carries nothing. Two ships for each of three peoples in the scene.

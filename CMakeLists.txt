@@ -396,6 +396,10 @@ foreach(mode IN ITEMS 0 1)
     add_executable(world_skytown tests/Skytown.cpp)
     target_include_directories(world_skytown PRIVATE "${CMAKE_SOURCE_DIR}/src")
     add_test(NAME world_skytown COMMAND world_skytown)
+    # How a people lives its life: bodies of its young, long winters, sexes and castes (src/Lives.h, docs/lives.md).
+    add_executable(world_lives tests/Lives.cpp)
+    target_include_directories(world_lives PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    add_test(NAME world_lives COMMAND world_lives)
     add_executable(planet_great_whirl tests/GreatWhirl.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_great_whirl PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_great_whirl PRIVATE Threads::Threads)
@@ -431,6 +435,13 @@ foreach(mode IN ITEMS 0 1)
     add_executable(world_bargain examples/world/bargain_check.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(world_bargain PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
     add_test(NAME world_bargain COMMAND world_bargain "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
+    # What the model says of a people that thinks has its words in every language (src/Upright.h, src/Minds.h).
+    add_executable(people_words tests/PeopleWords.cpp)
+    add_test(NAME people_words COMMAND people_words "${CMAKE_SOURCE_DIR}/examples/atlas/lang")
+    # Who is told of in a history is who a visitor sees there (src/Kinfolk.h).
+    add_executable(kinfolk tests/Kinfolk.cpp)
+    add_test(NAME kinfolk COMMAND kinfolk)
+    set_tests_properties(kinfolk PROPERTIES TIMEOUT 300)
     # A people of an imagined planet has the same towns on every device (examples/world/NationLand.h).
     add_executable(world_nation_land examples/world/nation_land_check.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(world_nation_land PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1311,6 +1322,7 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     add_test(NAME site_ancient COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/ancient.js")
     add_test(NAME site_own_animals COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own_animals.js")
     add_test(NAME site_own_places COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own_places.js")
+    add_test(NAME site_own COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own.js")      # a people for every visitor (docs/peoples.md)
     add_test(NAME site_why COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/why.js")      # why an animal is so, the camera beside it
     add_test(NAME site_journal COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/journal.js")
     add_test(NAME site_article COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_article.js")   # stories, places of the camera, words
