@@ -301,7 +301,7 @@ inline State stateOf(int level, float lift, const float* open) { State s; s.room
 inline int levelOf(int corridor) { return corridor-kFirstCorridor; }
 
 /// Metres to the nearest wall of a room, in its own axes; below zero in the wall.
-inline float field(int room, vec3 p, const State& state={}) {
+inline float field(int room, vec3 p, const State& state=State()) {
     const auto ask=[&](auto f) { f.dRoom=state.room; for (int i=0;i<6;++i) f.dDoor[i]=state.door[i]; if (kRooms[room].kind==Corridor) f.dWay.x=float(kLevels[levelOf(room)].length); return f.room(p); };
     switch (kRooms[room].kind) { case Bridge: return ask(BridgeField{}); case Shaft: return ask(ShaftField{}); case Quarters: return ask(QuartersField{}); case Hangar: return ask(HangarField{});
         case Fighters: return ask(FightersField{}); case Reactor: return ask(ReactorField{}); case Engine: return ask(EngineField{}); case Cargo: return ask(CargoField{}); case Corridor: return ask(CorridorField{});
