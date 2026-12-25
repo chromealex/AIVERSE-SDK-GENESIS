@@ -233,7 +233,7 @@ inline Dot stain(const Body& b, V P, V N, const Sheet& s, double u, double v, fl
     if (w.stripe>0 && s.limb<0) C=mix(C,g.accent,.6*smooth(.022,.012,std::fabs(m.axis && P.y<.5*H ? P.x/H : 9))*back_);
     if (m.sac>0 && s.limb<0) { const double d=len(V{q.x,q.y-(w.low-.29),q.z-.40}*(1/(m.sac*.40))); C=mix(C,mix(g.accent,f.blood,.3),.75*smooth(1.1,.6,d)); if (d<1.1) o.high*=.5f; }
     if (on) { const double l=lipLine(w,x), lip=q.z>.05 && w.mouth>0 ? lipped(w,x) : 0; C=mix(C,blood,.35*lip*smooth(.05,.02,std::fabs(y-l))); C=mix(C,g.mark*.30,.88*lip*smooth(.0085,.0035,std::fabs(y-l))); C=mix(C,g.mark,.5*w.shade*smooth(1.75,1.10,eye)); if (w.eyeband>0) mark(.60*w.eyeband*smooth(.11,.07,std::fabs(y-m.eyeUp))*smooth(-.1,.15,q.z)); }
-    if (g.guise==Elder) C=mix(C,V{.50,.49,.47},.18);
+    if (g.guise==Elder) C=mix(C,V{.50,.49,.47},.34); else if (g.guise==Child) C=mix(C,g.belly,.22);
     return done(C);
 }
 

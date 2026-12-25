@@ -28,6 +28,8 @@ inline double mouthAt(const Face& f, double z) { return f.kin==Furred ? -.232+.0
 inline double mouthEnd(const Face& f) { return f.kin==Furred ? .235+.12*f.muzzle : .080; }
 
 inline double standing(const Face& f, V p);
+/// The middle of a lobe of the skull, x heads out to the side o; from the middle of the head, in heads.
+inline V lobeWay(const Stand& u, int o, double x) { return {o*x,.150+u.skew*.26*o*x+(.10+.22*u.lobes)*std::max(0.,x-.18),-.085-.05*u.back-.10*x}; }
 /// The head as a distance in shares of its height.
 inline double head(const Face& f, V p) {
     if (f.kin==Upright) return standing(f,p);
@@ -103,6 +105,8 @@ struct Maker : detail::Maker {
     void hood(int* t) { const V r=side[1].wr+side[1].way*(g.arm*.09), l=side[0].wr+side[0].way*(g.arm*.09); t[0]=bone("tool_dig",r,side[1].hand); t[1]=bone("tool_hit",r,side[1].hand); t[2]=bone("tool_load",{0,body.bones[std::size_t(spine[2])].at.y,.18*H},spine[2]); t[3]=bone("tool_work",l,side[0].hand); }
 
     // ---- skin of the trunk with the head on it: level rings up to the throat, then a fan of looks out of the middle of the head, closer together on the face; the seam is behind
+    /// How far out of the middle of the head a look starts where the skull is drawn out: into the lobe or the crest, so that its tip gets as many points as the face.
+    static V inner(const Stand& u, V d) { V o; if (u.lobes>0) o=o+(lobeWay(u,d.x>0 ? 1 : -1,.25+.30*u.lobes)-V{0,-.02,.05})*smooth(.20,.95,std::fabs(d.x)); if (u.ridge>0) o=o+V{0,.18+.22*u.ridge,-.15-.06*u.ridge}*smooth(.25,.95,d.y); return o; }
     Sheet trunk(int low, int high, int cols) {
         const int rows=low+high, cap=std::max(1,low/8); Sheet t; t.rows=rows; t.cols=cols+1; t.limb=-1; t.points.resize(std::size_t(rows*(cols+1))); own_.assign(t.points.size(),{}); raw_.resize(chains.size()); const double fine=scale()*2e-3; const Flesh& own=part(0);
         const V nape=body.bones[std::size_t(neck_)].at, joint=body.bones[std::size_t(head)].at, heart=mid+V{0,-.02,.05}*s; const double y0=body.bones[1].at.y-.075*H, y1=mid.y-.43*s; const auto axis=[&](double y) { return V{0,y,y<nape.y ? mix(-.004*H,nape.z,smooth(nape.y-.10*H,nape.y,y)) : mix(nape.z,joint.z,std::clamp((y-nape.y)/(joint.y-nape.y),0.,1.))}; };
@@ -110,7 +114,7 @@ struct Maker : detail::Maker {
         for (int i=0;i<rows;++i) { const double k=double(i-low+1)/(rows-low), w=k+.24*std::sin(2*kPi*k)/(2*kPi), rise=mix(-1.10,kPi/2,w); const V c=i<cap ? axis(y0+.030*H) : axis(mix(y0+.030*H,y1,double(i-cap)/(low-cap))); const double up=i<cap ? -kPi/2*(1-double(i)/cap) : 0, face=i<low ? smooth(y1-.05*H,y1,c.y)*.8 : 1, dense=mix(.10,.60,face);
             for (int j=0;j<=cols;++j) { const std::size_t at=std::size_t(i*(cols+1)+j); Point& o=t.points[at]; if (j==cols) { o=t.points[std::size_t(i*(cols+1))]; o.v=1; own_[at]=own_[std::size_t(i*(cols+1))]; continue; }
                 const double q=2*kPi*j/cols, a=kPi+q+dense*std::sin(q); const V flat{-std::sin(a),0,std::cos(a)}; V d=flat*std::cos(up)+V{0,std::sin(up),0}, from=c;
-                if (i>=low) { const double m=smooth(0,.30,k); from=mix(axis(y1),heart,m); d=unit(mix(axis(y1)+flat*(.18*s),heart+flat*(.42*s*std::cos(rise))+V{0,.42*s*std::sin(rise),0},smooth(0,.22,k))-from); }
+                if (i>=low) { const double m=smooth(0,.30,k); from=mix(axis(y1),heart,m); d=unit(mix(axis(y1)+flat*(.18*s),heart+flat*(.42*s*std::cos(rise))+V{0,.42*s*std::sin(rise),0},smooth(0,.22,k))-from); if (f.kin==Upright) from=from+inner(f.own,d)*(s*m); }
                 else { const double tilt=.75*smooth(.55,-.05,d.z)*std::exp(-std::pow((c.y-nape.y)/(.040*H),2.)); if (tilt>.01) { d=unit(d+V{0,tilt,0}); from.y-=tilt*.050*H; } }
                 V x=ray(from,d); own_[at]=x; if (i<low) lay(flesh,x,fine,6); skin(o,x,fine,0,1); o.u=float(i)/float(rows-1); o.v=float(j)/float(cols); } }
         t.long_=.36*H+s*3.0; t.round=s*3.6; return t;
