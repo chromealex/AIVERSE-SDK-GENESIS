@@ -171,7 +171,7 @@ private:
 public:
     /// The floor of a hive at a place, metres over the radius; false: none there. d: unit, axes of the body.
     bool floor(int body, Vec d, double& h) const {
-        if (body!=body_ || way_!=abode::Manner::Hive) return false; for (const auto& s:sites_) { const double u=planet::dot(d,s.up); if (!s.planned || u<.5) continue; const double r=radius_+s.level, x=planet::dot(d,s.x)*r/u, y=planet::dot(d,s.y)*r/u; if (std::hypot(x,y)>s.half) continue; double z=-1e9;
+        if (body!=body_ || way_!=abode::Manner::Hive) return false; for (const auto& s:sites_) { const double u=planet::dot(d,s.up); if (!s.planned || u<.5) continue; const double r=radius_+s.level, x=planet::dot(d,s.x)*r/u, y=planet::dot(d,s.y)*r/u; if (std::hypot(x,y)>std::max(s.half,s.town.whole+abode::kHiveCell)) continue; double z=-1e9;
             for (const auto& m:s.forms) { const bool cell=m.key=="hive5o0", hall=m.key=="hive6o0"; if (cell || hall) for (const auto& o:m.all) { if (!o.stands) continue; const double dx=x-o.x, dy=y-o.y; if (hall) { if (std::hypot(dx/1130,dy/940)<1) z=std::max(z,o.z+abode::hallFloor(std::hypot(dx/1130,dy/940))); continue; } bool in=true; for (int k=0;k<3;++k) { const double a=o.turn+k*planet::kPi/3; in&=std::fabs(dx*std::cos(a)+dy*std::sin(a))<=abode::kHiveCell/2; } if (!in) continue; const double c=std::cos(o.turn), q=std::sin(o.turn), lx=dx*c+dy*q, ly=dy*c-dx*q; double t=0; for (int k=0;k<3;++k) t=std::max(t,std::fabs(lx*std::cos(k*planet::kPi/3)+ly*std::sin(k*planet::kPi/3))/(abode::kHiveCell/2)); z=std::max(z,o.z+.9+abode::soft(1.,.90,t)*(abode::hiveGround(lx,ly)-.9)); } }
             if (z<-1e8) continue; h=planet::length(s.at+s.x*x+s.y*y+s.up*z)-radius_; return true; } return false;
     }
