@@ -7,6 +7,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 - Walls of what a planet gives are drawn as such again: the parts of the city over all the land (`AbodeCarpet.h`) carried the same numbers as brick, rubble, glass and twigs, so walls of raw brick drove off like craft and ashlar and concrete turned white. They have numbers of their own now, and a `static_assert` keeps it so.
+- Soil at the foot of a building leans only on walls (`footing::Edge::bare`): none lies across the mouth of a porch or between two wings.
 - Poles of timber are round wood with grain, knots and strips of bark (`kPole`), not a row of boards laid across.
 - A settlement in the wood stands in the scene ([docs/grove.md](docs/grove.md)): `world_found` takes the trees its people counted on (`# tree`), and the forest puts a trunk of the planet's own kinds through the floor of every house that hangs on one, as thick there as it was reckoned. Files of poles and sheets alone, as built trunks are, are taken too.
 - Joints of masonry and lifts of earth no longer break into dashes from afar (`mtLine`, `mtRise` in `examples/world/Matter.h`): a line thinner than a pixel gets as wide as the pixel and as much fainter.
