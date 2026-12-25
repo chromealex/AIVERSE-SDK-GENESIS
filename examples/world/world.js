@@ -1653,6 +1653,16 @@ async function mount(canvas, o) {
       const speed = m.speed || (Object.values(w.table.planets).flatMap(p => p.kinds).find(k => k.file === m.file) || {}).speed || LED[m.file] || 1, kind = await this.beast(m.file, w.base, speed);
       for (let i = 0; !M._world_hold(kind) && i < 1200; i++) await new Promise(ok => setTimeout(ok, 100)); if (m.ready) return true; for (let i = 0; i < 200; i++) { if (M._world_march(kind, m.lat, m.lon, m.heading || 0, m.foot === 'right' ? 0 : 1, m.land ?? 6, m.size || 1)) return true; await new Promise(ok => setTimeout(ok, 50)); } return false;
     },
+    /// A herd every step of which the caller gives, one call a picture: drove(file, [{lat, lon, heading, size, gone: metres walked, was, act, blend}, ...]); was, act: 0 stands, 1 walks, 3 looks, 6 runs, 8 all ears.
+    /// Its model has to be there: await drove(file). False: it is not. Null: the herds of the place come back.
+    drove(file, all) {
+      if (!file) { if (this.droves) M._world_drove(-1, 0, 0); this.droves = null; return true; } const w = this.living || this.wild; if (!w) return false;
+      if (!all) { const speed = (Object.values(w.table.planets).flatMap(p => p.kinds).find(k => k.file === file) || {}).speed || LED[file] || 1; return this.beast(file, w.base, speed).then(async kind => { for (let i = 0; !M._world_hold(kind) && i < 1200; i++) await new Promise(ok => setTimeout(ok, 100)); this.droves = { file, kind }; return true; }); }
+      if (!this.droves || this.droves.file !== file) return false; if (!all.length) { M._world_drove(-1, 0, 0); return true; } const v = new Float64Array(all.length * 8); all.forEach((b, i) => v.set([b.lat, b.lon, b.heading, b.size, b.gone, b.was, b.act, b.blend], i * 8)); let ok = false; heap8(v, p => { ok = !!M._world_drove(this.droves.kind, p, all.length); }); return ok;
+    },
+    /// The fall of the asteroid seen from the ground (Omen.h): {body, toward: degrees from north to the place of the blow, ago: seconds since the flash, azimuth, high, wide: of the stone, degrees, clock}; null: nothing.
+    /// True once its program is built.
+    omen(q) { return !!(q ? M._world_omen(names.indexOf(q.body), q.toward, q.ago, q.azimuth, q.high, q.wide, q.clock) : M._world_omen(-1, 0, -9, 0, 0, 0, 0)); },
     /// Null: nobody is led. {land: seconds until the foot stands, below zero since then, lat, lon, height over the sphere, normal: [x, y, z] in the axes of the body, down}. Before the first picture of it the place is the one asked for.
     marching() { const p = M._world_marching() >> 3; if (!p) return null; const [land, lat, lon, height, x, y, z, down] = M.HEAPF64.subarray(p, p + 8); return { land, lat, lon, height, normal: [x, y, z], down: !!down }; },
     /// Herds in the picture, the nearest first: {file, name, latin, real, count, distance, x, y in shares of the page, above the heads}.

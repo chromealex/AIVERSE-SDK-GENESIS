@@ -4679,6 +4679,8 @@ GENESIS_LANG({
   "Летит астероид": "Llega un asteroide",
   "66 млн лет назад к Земле летит каменная глыба шириной около 10 км. Её скорость примерно 20 км в секунду.": "Hace 66 millones de años, una roca de unos 10 km de ancho vuela hacia la Tierra. Va a unos 20 km por segundo.",
   "Он упал в мелкое море у нынешней Мексики и пробил кратер шириной около 180 км. Обломки падали обратно по всей Земле и раскаляли небо.": "Cayó en un mar poco profundo junto al actual México y abrió un cráter de unos 180 km de ancho. Los restos volvieron a caer por toda la Tierra y pusieron el cielo al rojo.",
+  "Глазами динозавров": "Con los ojos de los dinosaurios",
+  "То же падение за 3500 км от удара. Глыба уходит за горизонт, и небо вспыхивает. Дрожит земля, сверху падают раскалённые обломки. На деле это заняло минуты, а глыба нарисована крупнее.": "La misma caída, a 3500 km del impacto. La roca se hunde tras el horizonte y el cielo se enciende. Tiembla la tierra y caen fragmentos ardientes. En realidad esto duró minutos, y la roca está dibujada más grande.",
   "Небо потемнело": "El cielo se oscureció",
   "Пыль и сажа на годы закрыли Солнце, стало холодно. Вымерли все динозавры, кроме птиц.": "El polvo y el hollín taparon el Sol durante años y llegó el frío. Se extinguieron todos los dinosaurios menos las aves.",
   "Рождается Титан": "Nace Titán",
