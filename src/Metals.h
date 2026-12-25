@@ -44,8 +44,8 @@ inline constexpr std::array<Known,kMetals> kKnown{{
     /*Silver*/    {.056,.2,.1,.5,.7,.0005,{0,1,0,0},1230,20,false,0,10490},                /*Gold*/      {.0013,.15,1.5,1,.2,.000008,{0,1,0,0},1340,5,false,0,19300},
     /*Platinum*/  {.0015,.93,10,1,0,.000005,{1,0,0,0},2040,100,false,0,21450}}};
 
-/// iron: share of the planet's mass, 0..1 (the Earth .32); rust: 0..1, how red its ground is; heat: what comes up from the depths against the Earth; seaShare: of its face; flux: light of its star, the Earth 1.
-struct World { std::uint64_t seed=1; double gravityG=1, radiusM=6.371e6, ageGyr=4.6, iron=.32, rust=.4, heat=1, rainMm=900, warmC=15, seaShare=.6, oxygenPa=21000, flux=1; };
+/// iron: share of the planet's mass, 0..1 (the Earth .32); rust: 0..1, how red its ground is; heat: what comes up from the depths against the Earth; seaShare: of its face; flux: light of its star, the Earth 1; fuel: 0..1, how easy great heat is to come by, 1: woods or coal at hand, or a clear sky over a mirror.
+struct World { std::uint64_t seed=1; double gravityG=1, radiusM=6.371e6, ageGyr=4.6, iron=.32, rust=.4, heat=1, rainMm=900, warmC=15, seaShare=.6, oxygenPa=21000, flux=1, fuel=1; };
 /// crust: kg in a kg of plain rock; grade: in its ore; tonnes: that can be reached; depthM: where it mostly lies; work: years by hand for a kilogram; lies: there is ore of it.
 struct Lode { bool lies=false; double crust=0, grade=0, tonnes=0, depthM=0, work=0, drawn=1; };
 
@@ -56,7 +56,7 @@ inline double ramp(double a, double b, double x) { const double t=std::clamp((x-
 /// Hours of one pair of hands: to break, lift and crush a tonne of rock at the face; to feed a furnace of clay and charcoal, which wastes fourteen parts of fifteen, with a MJ. A year of work is 2000 hours.
 inline constexpr double kRockHours=25, kHeatHours=.45, kYear=2000;
 /// Work by hand for a kilogram out of rock of that grade at that depth. With a depth of 0 and no rock to break (a net round an asteroid) only the heat is left.
-inline double work(Metal m, double grade, double depthM, double gravityG=1) { const auto& k=kKnown[std::size_t(m)]; return (kRockHours*(1+depthM/60*(.5+.5*gravityG))/(1000*std::max(grade,1e-9)*.7)+kHeatHours*k.smelt)/kYear; }
+inline double work(Metal m, double grade, double depthM, double gravityG=1, double fuel=1) { const auto& k=kKnown[std::size_t(m)]; return (kRockHours*(1+depthM/60*(.5+.5*gravityG))/(1000*std::max(grade,1e-9)*.7)+kHeatHours*k.smelt/std::clamp(fuel,.08,1.))/kYear; }
 
 inline std::array<Lode,kMetals> lode(const World& w) {
     using namespace detail; std::array<Lode,kMetals> o{}; const double R=w.radiusM/6.371e6, land=std::max(1-w.seaShare,.02)/.29*R*R;
@@ -64,15 +64,17 @@ inline std::array<Lode,kMetals> lode(const World& w) {
     const bool water=w.rainMm>0; const double age=ramp(0,2.5,w.ageGyr), melt=ramp(.05,.9,w.heat)*age, hot=(water ? 1 : .08)*ramp(.1,1,w.heat)*age, rain=ramp(150,1400,w.rainMm)*ramp(-5,20,w.warmC)*age, sea=water ? ramp(0,.3,w.seaShare)*ramp(20,3000,w.oxygenPa)*ramp(1,3,w.ageGyr) : 0;
     const double birth=std::clamp(.35*std::log2(std::max(w.flux,.1))+1.6*(chance(w.seed,9100)-.5),-1.,1.);      // how hot the dust was that it came from, against the Earth's
     const double late=std::pow(10,1.2*(chance(w.seed,9101)-.5));                                                  // how much fell on it after its core had closed
+    // A planet lighter than bare rock did not lose its iron to a core: it was made of dust that had hardly any, and what goes with iron is as rare there.
+    const double poor=std::min(1.,.12+w.iron/.12);
     for (int i=0;i<kMetals;++i) {
-        const auto& k=kKnown[std::size_t(i)]; auto& q=o[std::size_t(i)]; double c=k.crust*1e-6; if (i==0) c=.052*(.45+1.4*w.rust); else c*=std::pow(.32/std::max(w.iron,.03),k.sinks)*(k.sinks>.75 ? late : 1);
+        const auto& k=kKnown[std::size_t(i)]; auto& q=o[std::size_t(i)]; double c=k.crust*1e-6; if (i==0) c=.052*(.45+1.4*w.rust)*poor; else c*=std::pow(.32/std::max(w.iron,.1)*poor,k.sinks)*(k.sinks>.75 ? late : 1);
         c*=std::pow(10,-1.5*k.boils*birth); q.crust=std::min(c,.5);
         const double all=k.by.melt+k.by.hot+k.by.rain+k.by.sea, gathers=std::clamp((k.by.melt*melt+k.by.hot*hot+k.by.rain*rain+k.by.sea*sea)/std::max(all,1.),0.,1.); q.drawn=std::pow(10,.8*(chance(w.seed,9200u+unsigned(i))-.5));
         // Ore is plain rock made richer, on the Earth by k.ore/crust; where little worked on it, by a small part of that.
         const double richer=std::pow(k.ore/(k.crust*1e-6),std::min(1.,.25+.75*std::sqrt(gathers))*(gathers>.03 ? 1 : 0)); q.grade=std::min(q.crust*richer*q.drawn,k.ore>.1 ? .65 : .12);
         q.tonnes=gathers>.03 ? q.crust*1e6*1e10*land*gathers*q.drawn : 0;      // on the Earth about 1e10 tonnes for every ppm of the crust, for every metal
-        q.depthM=(k.by.rain+k.by.sea>.5*(k.by.melt+k.by.hot) ? 10 : 60)*(1.6-gathers); q.work=work(Metal(i),q.grade,q.depthM,w.gravityG);
-        q.lies=q.tonnes>0 && q.grade>k.ore/12; if (!q.lies) { q.tonnes=0; q.grade=q.crust; q.depthM=0; q.work=work(Metal(i),q.crust,0,w.gravityG); }      // no ore: what it would cost out of any rock
+        q.depthM=(k.by.rain+k.by.sea>.5*(k.by.melt+k.by.hot) ? 10 : 60)*(1.6-gathers); q.work=work(Metal(i),q.grade,q.depthM,w.gravityG,w.fuel);
+        q.lies=q.tonnes>0 && q.grade>k.ore/12; if (!q.lies) { q.tonnes=0; q.grade=q.crust; q.depthM=0; q.work=work(Metal(i),q.crust,0,w.gravityG,w.fuel); }      // no ore: what it would cost out of any rock
     }
     return o;
 }

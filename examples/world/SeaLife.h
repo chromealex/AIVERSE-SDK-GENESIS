@@ -179,7 +179,7 @@ public:
 
 private:
     static constexpr int kSide=planet::Seabed::kPatch+1;
-    static constexpr double kTurn=2*planet::kPi;
+    static constexpr double kTurn=2*planet::kPi, kGlide=.42;       // kGlide: how steep a glider goes, as Swimming.h has it
     // Numbers that are the same for the same three seeds.
     struct Dice {
         std::uint32_t h=1;
@@ -192,7 +192,7 @@ private:
     struct Seat { const Sitter* kind; Vec dir, ahead, up; double height, size, phase; };
     struct Patch { planet::Tile tile; std::vector<Bed> bed; std::vector<Seat> seats; bool settled=false; double age=0; };
     using V3=std::array<double,3>;                      // metres east, up from the sea, north of where the dive began
-    struct Body { V3 p{}, v{}, goal{}, home{}; bool aims=false, housed=false; double phase=0, size=1, luck=0; int many=0; Shoal school; };
+    struct Body { V3 p{}, v{}, goal{}, home{}; bool aims=false, housed=false, rises=false; double phase=0, size=1, luck=0; int many=0; Shoal school; };
     struct Herd { std::vector<Body> all; bool gone=false; std::vector<const Seat*> homes; };
     struct Key { std::uint64_t a, b; bool operator<(const Key& o) const { return a!=o.a ? a<o.a : b<o.b; } };
     static Key key(const planet::Tile& t) { return {std::uint64_t(t.face)<<32|std::uint32_t(t.x),std::uint64_t(t.level)<<32|std::uint32_t(t.y)}; }
@@ -434,6 +434,11 @@ private:
         }
         const double l=std::max(1e-4,hyp(a.goal,a.p));
         V3 w{(a.goal[0]-a.p[0])/l,std::clamp((a.goal[1]-a.p[1])/l,-.45,.45),(a.goal[2]-a.p[2])/l};
+        if (s.way==Swims::Glide) {      // down to the bed or to the end of what one sees, then up again; the bladder fills or empties at the turn
+            const double top=std::min(-s.deep.from,here_[1]+std::min(v.sight*.5,22.)), low=std::max({-s.deep.to,bedNear(a.p[0],a.p[2],v)+s.off.from,here_[1]-std::min(v.sight*.5,22.)});
+            if (a.p[1]>=top) a.rises=false; else if (a.p[1]<=low) a.rises=true;
+            const double flat=std::max(std::hypot(w[0],w[2]),1e-4), c=std::cos(kGlide)/flat; w={w[0]*c,std::sin(kGlide)*(a.rises ? 1 : -1),w[2]*c};
+        }
         const double shy=a.many ? life::smooth(3,1,far)*.6 : half<1 && !a.housed ? life::smooth(1.3,.4,far) : half>=1 ? life::smooth(half*1.5+1.2,half,far) : 0;
         if (shy>0) { w={w[0]-d[0]/far*2*shy,w[1]-d[1]/far*shy,w[2]-d[2]/far*2*shy}; speed*=1+1.6*shy; }
         const double turn=1-std::exp(-dt*std::clamp(speed/std::max(length,.08)*1.6,.25,5.));
@@ -443,7 +448,9 @@ private:
         const double b=bedNear(a.p[0],a.p[2],v);
         if (s.way==Swims::Walk) a.p[1]=life::mix(a.p[1],b+s.off.from,.3);
         else { const double lo=b+std::max(s.off.from,half*.35); a.p[1]=std::clamp(a.p[1],lo,std::max(lo,-half*.5-.1)); }
-        a.phase+=dt*s.m.rate*(.7+.6*a.luck)*(1+shy);
+        if (s.way==Swims::Glide) a.phase+=((a.rises ? planet::kPi : 0)-a.phase)*(1-std::exp(-dt*.8));         // 0: heavy, half a turn: light
+        else if (s.m.move>=10) a.phase+=step*s.m.rate/std::max(s.speed*a.size,1e-6);       // a beat carries it as far as Swimming.h says, however fast it goes
+        else a.phase+=dt*s.m.rate*(.7+.6*a.luck)*(1+shy);
     }
 
     void put(const View& v, const LifeModel& kind, const LifeShape& m, bool still, int count, double k, Vec at, Vec ahead, Vec up, double phase, double much, double share=1) {

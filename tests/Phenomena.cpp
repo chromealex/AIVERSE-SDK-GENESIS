@@ -28,7 +28,7 @@ void tell(const People& p, const ph::Tale& t) {
 int main(int argc, char** argv) {
     const auto all=peoples(); int bad=0; const auto need=[&](bool ok, const char* who, const char* what) { if (!ok) { ++bad; std::printf("FAILED %s: %s\n",who,what); } }; std::vector<ph::Tale> tales;
     for (const auto& p:all) {
-        const auto s=live(p.home,-10000,7000); const double up=upYear(s); auto t=ph::unfold(p.home,s,p.seed,up+100); if (argc>1) { if (!std::strcmp(argv[1],p.name) || !std::strcmp(argv[1],"all")) tell(p,t); continue; }
+        const auto s=live(p.home,-10000,7000); const double up=upYear(s); auto t=ph::unfold(p.home,s,p.seed,up+100); if (argc>1) { if (!std::strcmp(argv[1],p.name) || !std::strcmp(argv[1],"all")) { std::printf("%s: off the planet %.0f\n",p.name,up); tell(p,t); } continue; }
         need(!t.turns.empty(),p.name,"nothing leads their force"); if (t.turns.empty()) return 1;
         const auto twice=ph::unfold(p.home,s,p.seed,up+100); need(twice.turns.size()==t.turns.size() && twice.turns.back().net.cost==t.turns.back().net.cost,p.name,"not the same twice");
         const auto when=[&](int turn) { for (const auto& m:t.met) if (int(m.turn)==turn) return m.year; return -1e9; };
@@ -46,7 +46,9 @@ int main(int argc, char** argv) {
     need(led(tales[3],ph::Form::Motion) && tales[3].turns.back().net.carrier==ph::Form::Current && tales[3].turns.back().net.before.back().turn==int(ph::Turn::Induce),"Earth","does not come to electricity");
     // The three go their own ways, each for a reason of its planet.
     need(led(tales[0],ph::Form::Light) && led(tales[2],ph::Form::Light) && !led(tales[1],ph::Form::Light) && !led(tales[3],ph::Form::Light),"all","who leads force as light"); need(!knows(tales[2],ph::Turn::Induce) && !knows(tales[2],ph::Turn::Mirror),"Lethe","magnets and metal bowls without metal");
-    for (std::size_t a=0;a<3;++a) for (std::size_t b=0;b<a;++b) { const auto &x=tales[a].turns.back().net, &y=tales[b].turns.back().net; need(x.carrier!=y.carrier || x.source!=y.source,"all","two peoples end alike"); }
+    for (std::size_t a=0;a<4;++a) for (std::size_t b=0;b<a;++b) { bool same=tales[a].turns.size()==tales[b].turns.size(); for (std::size_t i=0;same && i<tales[a].turns.size();++i) same=tales[a].turns[i].net.id()==tales[b].turns[i].net.id(); need(!same,"all","two peoples go one way"); }
+    // Choice.h decides over chains instead of its own list: they still learn, build and leave their planet, and what stands at home comes from here.
+    for (const auto& p:all) { auto home=p.home; home.sources=ph::sources(p.home,p.seed); const auto s=live(home,-10000,7000); need(upYear(s)<7000,p.name,"goes nowhere with chains of phenomena"); int ours=0; for (const auto& q:s.choices) if (q.what.kind==Kind::Power && q.what.place<Place::Orbit) { need(q.what.own>0 && !told(s,q.what.key(),true).empty(),p.name,"a machine out of the list"); ours+=!q.learnt; } need(ours>=2,p.name,"builds none of it"); }
     // What nature does not allow is never offered.
     { auto s=tales[0].last; s.ground.oxygenPermille=80; s.ground.of(); for (const auto& q:ph::nets(s)) for (const auto& step:q.before) need(step.turn!=int(ph::Turn::Burn) && step.turn!=int(ph::Turn::BurnGas),"no oxygen","burns"); }
     { auto s=tales[0].last; s.ironWork=s.copperWork=s.lightWork=0; for (const auto& q:ph::nets(s)) if (q.no==No::None) for (const auto& step:q.before) need(step.turn!=int(ph::Turn::Induce) && step.turn!=int(ph::Turn::Mirror),"no metal","a magnet or a metal bowl"); }

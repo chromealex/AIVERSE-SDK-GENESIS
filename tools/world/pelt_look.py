@@ -20,7 +20,7 @@ def read(i, real=False):
 
 parts = {G['materials'][p['material']]['name']: p for p in G['meshes'][0]['primitives']}; get = lambda part, what, real=True: read(parts[part]['attributes'][what], real)
 P, N, T = get('skin', 'POSITION'), get('skin', 'NORMAL'), get('skin', 'TEXCOORD_0'); F = read(parts['skin']['indices']).reshape(-1, 3).astype(np.uint32); J = get('skin', 'JOINTS_0', False).astype(np.uint8); W = np.rint(get('skin', 'WEIGHTS_0') * 255).astype(np.uint8)
-V = np.dtype([('pos', '<f4', 3), ('nrm', '<f4', 3), ('uv', '<f4', 2), ('color', '<u4'), ('joints', 'u1', 4), ('weights', 'u1', 4)]); skin = np.zeros(len(P), V)
+V = np.dtype([('pos', '<f4', 3), ('nrm', '<f4', 3), ('uv', '<f4', 2), ('color', '<u4'), ('side', '<u4'), ('joints', 'u1', 4), ('weights', 'u1', 4)]); skin = np.zeros(len(P), V)
 for key, x in dict(pos=P, nrm=N, uv=T, joints=J, weights=W).items(): skin[key] = x
 up = {c: i for i, n in enumerate(G['nodes']) for c in n.get('children', [])}; S = G['skins'][0]; inverse = read(S['inverseBindMatrices']).reshape(-1, 4, 4).transpose(0, 2, 1); at = np.linalg.inv(inverse)[:, :3, 3]; bones = [G['nodes'][j]['name'] for j in S['joints']]
 head = bones.index('head'); mine = (J[:, 0] == head) & (W[:, 0] > 200); muzzle = P[mine][np.argmax(P[mine][:, 2])]; E = get('eye', 'POSITION'); one = E[E[:, 0] > 0]; eye = (one.min(0) + one.max(0)) / 2
