@@ -75,7 +75,7 @@ void striding() {
 /// The numbers as the page has them: JavaScript keeps 53 bits of a seed and prints the shortest digits that tell it, zeros after them. Another seed is another ground.
 std::string asPage(const std::string& all) {
     std::string o; bool text=false; for (std::size_t i=0;i<all.size();) { if (all[i]=='"') text=!text; std::size_t k=i; while (!text && k<all.size() && all[k]>='0' && all[k]<='9') ++k; const bool whole=k-i>15 && (i==0 || (all[i-1]!='.' && all[i-1]!='e')) && (k>=all.size() || (all[k]!='.' && all[k]!='e')); if (!whole) { o.append(all,i,std::max(k-i,std::size_t(1))); i=std::max(k,i+1); continue; }
-        char c[40]; const auto e=std::to_chars(c,c+40,std::stod(all.substr(i,k-i)),std::chars_format::scientific); std::string digits; int tens=0; for (const char* q=c;q<e.ptr;++q) { if (*q=='e') { tens=std::atoi(q+1); break; } if (*q!='.') digits+=*q; } digits.resize(std::size_t(std::max(tens+1,int(digits.size()))),'0'); o+=digits; i=k; }
+        char c[40]{}; const auto e=std::to_chars(c,c+40,std::stod(all.substr(i,k-i)),std::chars_format::scientific); std::string digits; int tens=0; for (const char* q=c;q<e.ptr;++q) { if (*q=='e') { tens=std::atoi(q+1); break; } if (*q!='.') digits+=*q; } digits.resize(std::size_t(std::max(tens+1,int(digits.size()))),'0'); o+=digits; i=k; }
     return o;
 }
 /// The joints of the grown body the people has (src/Bestiary.h), as its suits are cut on them.
