@@ -34,7 +34,10 @@ int main() {
         for (double r=2e3;r<30e3;r*=1.05) { const double x=r*std::cos(a*kPi/180), y=r*std::sin(a*kPi/180), h=vale->height(at(x,y),30)-base; if (x<-.4*r) west=std::max(west,h); else if (x>.3*r) other=std::max(other,h); }
     check(west>1500,"no mountains in the west"); check(other<400,"mountains where only hills should be: "+std::to_string(other));
 
-    for (const double x:{60e3,-80e3}) check(vale->height(at(x,0),30)==plain.height(at(x,0),30),"it changes land far away");
+    // Seen from orbit it is no disc: how far it reaches differs from one bearing to the next.
+    double least=1e9, most=0; for (int a=0;a<360;a+=5) { double r=100e3; while (r>10e3 && !(vale->water(at(r*std::cos(a*kPi/180),r*std::sin(a*kPi/180)),30)<0)) r-=500; least=std::min(least,r); most=std::max(most,r); }
+    check(least>22e3 && most-least>15e3,"its edge is a circle: "+std::to_string(least)+" to "+std::to_string(most));
+    for (const double x:{100e3,-120e3}) check(vale->height(at(x,0),30)==plain.height(at(x,0),30),"it changes land far away");
 
     // Tiles of one level meet, and eight at once say what one by one says.
     constexpr int n=16, w=n+3; for (const int level:{9,13,20}) {

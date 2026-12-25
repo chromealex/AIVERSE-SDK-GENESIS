@@ -19,7 +19,7 @@ namespace genesis::planet {
 
 class Vale final : public Surface {
 public:
-    static constexpr double kInner=34e3, kOuter=52e3, kField=520;       // to where this land is whole, to where it reaches, the level field
+    static constexpr double kInner=22e3, kOuter=96e3, kField=520;       // to where this land is whole, to where it reaches at most, the level field
     static constexpr double kTree[2]{-78,30};                           // the tree stands here
 
     static std::unique_ptr<Surface> over(std::unique_ptr<Surface> ground, double lat, double lon) {
@@ -53,17 +53,27 @@ public:
 
     void fill(const Tile& tile, int n, double* height, Cover* cover) const override {
         const double side=tile.side(R_), step=side/n, far=length(tile.at(.5,.5)-up_)*R_; if (far>kOuter+side) { ground_->fill(tile,n,height,cover); return; }
-        const int w=n+3; const auto place=[&](int i, int j) { return spot(tile.at(double(i-1)/n,double(j-1)/n)); };
+        const int w=n+3; std::vector<std::uint8_t> drowned; if (cover) drowned.assign(std::size_t(w*w),0); const auto place=[&](int i, int j) { return spot(tile.at(double(i-1)/n,double(j-1)/n)); };
         if (far+side*.85>kInner) ground_->fill(tile,n,height,cover); else if (cover) std::fill(cover,cover+w*w,Cover{});
-        for (int j=0;j<w;++j) for (int i=0;i<w;++i) { const Spot p=place(i,j); if (const double k=p.share(); k>0) { double& h=height[j*w+i]; h=k>=1 ? base_+land(p.x,p.y,step) : wood::mix(h,base_+land(p.x,p.y,step),k); } }
+        for (int j=0;j<w;++j) for (int i=0;i<w;++i) { const Spot p=place(i,j); if (const double k=p.share(); k>0) { double& h=height[j*w+i]; if (cover && p.r>kInner) drowned[std::size_t(j*w+i)]=h<ground_->sea() || cover[j*w+i].lake; h=k>=1 ? base_+land(p.x,p.y,step) : wood::mix(h,base_+land(p.x,p.y,step),k); } }
         if (cover) for (int j=0;j<w;++j) for (int i=0;i<w;++i) {
-            const Spot p=place(i,j); if (p.share()<.5+.3*(cloud(p.x/700,p.y/700,33)-.5)) continue;
-            const int a=std::clamp(i,1,w-2), b=std::clamp(j,1,w-2); const double* q=height+b*w+a; paint(p,*q-base_,std::hypot(q[1]-q[-1],q[w]-q[-w])/(2*step),step,cover[j*w+i]);
+            const Spot p=place(i,j); const bool water=drowned[std::size_t(j*w+i)]; const double q0=water ? p.share()>.5 : p.green(); if (q0<=0) continue; Cover& to=cover[j*w+i]; const Cover was=to;
+            const int a=std::clamp(i,1,w-2), b=std::clamp(j,1,w-2); const double* q=height+b*w+a; paint(p,*q-base_,std::hypot(q[1]-q[-1],q[w]-q[-w])/(2*step),step,to); if (q0<1) blend(to,was,q0);
         }
     }
 
 private:
-    struct Spot { double x=0, y=0, r=1e9; double share() const { return ramp(kOuter,kInner,r); } };
+    struct Spot { double x=0, y=0, r=1e9;
+        /// The distance with the edge of this land drawn out into bays and tongues, metres; whole within kInner. Seen from orbit it must not be a disc.
+        double ragged() const { const double k=ramp(kInner,46e3,r); return k<=0 ? r : r+k*(46e3*(cloud(x/31e3,y/31e3,91)-.5)+17e3*(cloud(x/11e3,y/11e3,92)-.5)+7e3*(cloud(x/4100,y/4100,93)-.5)); }
+        double share() const { return r<=kInner ? 1 : r>=kOuter ? 0 : ramp(61e3,30e3,ragged())*ramp(kOuter,78e3,r); }
+        /// How much of the colours is of this land: they thin out in patches, sooner than the heights.
+        double green() const { if (r<=kInner) return 1; if (r>=kOuter) return 0; const double k=ramp(60e3,20e3,ragged())*ramp(kOuter,78e3,r); return std::clamp(k+4*k*(1-k)*(.55*(cloud(x/2600,y/2600,94)-.5)+.45*(cloud(x/900,y/900,95)-.5)),0.,1.); } };
+    static void blend(Cover& to, const Cover& was, double k) {
+        for (const auto part:{&Cover::sand,&Cover::soil,&Cover::rock,&Cover::snow,&Cover::grass,&Cover::trees,&Cover::wet,&Cover::ice}) to.*part=std::uint8_t(wood::mix(was.*part,to.*part,k)+.5);
+        for (int i=0;i<3;++i) { to.color[i]=std::uint8_t(wood::mix(was.color[i],to.color[i],k)+.5); if (was.stone[0]|was.stone[1]|was.stone[2]) to.stone[i]=std::uint8_t(wood::mix(was.stone[i],to.stone[i],k)+.5); }
+        if (k<.5) { to.clear=was.clear; to.open=was.open; to.seen=was.seen; }
+    }
     Vale(std::unique_ptr<Surface> ground, double lat, double lon) : ground_(std::move(ground)), R_(ground_->radius()), up_(direction(lat,lon)) {
         const double la=lat*kPi/180, lo=lon*kPi/180; east_={-std::sin(lo),0,-std::cos(lo)}; north_={-std::sin(la)*std::cos(lo),std::cos(la),std::sin(la)*std::sin(lo)};
         base_=std::max(ground_->height(up_,4000),ground_->sea()>-1e30 ? ground_->sea()+90 : -1e30);
@@ -83,7 +93,7 @@ private:
         return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;
     }
     /// How far a place belongs to the mountains: they stand in the west, half of the skyline, and run out into hills.
-    static double range(double x, double y, double r) { const double west=-x/std::max(r,1.), a=west+.16*(cloud(x/7000,y/7000,3)-.5); return ramp(7.5e3,17e3,r)*ramp(-.10,.62,a); }
+    static double range(double x, double y, double r) { const double west=-x/std::max(r,1.), a=west+.16*(cloud(x/7000,y/7000,3)-.5)+ramp(17e3,34e3,r)*(1.5*(cloud((x*.8+y*.6)/23e3,(y*.8-x*.6)/23e3,4)-.5)+.5*(cloud((x*.6-y*.8)/8e3,(y*.6+x*.8)/8e3,5)-.5)); return ramp(7.5e3,17e3,r)*ramp(-.10,.62,a)*(r<24e3 ? 1 : ramp(66e3,24e3,r+34e3*ramp(24e3,40e3,r)*(cloud(x/19e3,y/19e3,6)-.5))); }
     /// Metres over the field.
     static double land(double x, double y, double step) {
         const double r=std::hypot(x,y); double h=0;
@@ -109,7 +119,7 @@ private:
     void paint(const Spot& p, double h, double slope, double step, Cover& c) const {
         const double x=p.x, y=p.y, m=range(x,y,p.r), hills=ramp(kField*1.15,kField*2.4,p.r+200*(cloud(x/210,y/210,71)-.5));
         const auto patch=[&](double l, std::uint32_t s) { const double on=seen(l,step); return on>0 ? on*(cloud(x/l,y/l,s)-.5) : 0; };
-        const double wide=cloud(x/340,y/340,72)-.5, mid=patch(46,73), fine=patch(9,74), finest=patch(1.7,75)+.6*patch(.42,76), tone=wide*.5+mid*.5+fine*.45+finest*.4;
+        const double wide=cloud(x/340,y/340,72)-.5, mid=patch(46,73), fine=patch(9,74), finest=patch(1.7,75)+.6*patch(.42,76), tone=wide*.5+mid*.5+fine*.45+finest*.12;
         // Rock where it is steep and on the heights; there is no line, ribs come down and green climbs between them.
         const double high=ramp(950,1700,h+500*(cloud(x/800,y/800,77)-.5)), rock=std::clamp(m*ramp(.62,1.02,slope+.55*high+.35*patch(130,78)+.2*patch(37,79)),0.,1.);
         double woods=hills*ramp(.44,.62,cloud(x/520,y/520,81)*.65+cloud(x/170,y/170,82)*.35+.16*m*(1-high))*(1-rock)*(1-high)*ramp(.95,.6,slope);
@@ -117,7 +127,7 @@ private:
         double k[3]; const double pale=ramp(.0,.42,tone+.1), low=ramp(-.02,-.40,tone);
         for (int i=0;i<3;++i) {
             double v=field[i]+(horsetail[i]-field[i])*pale*.75; v+=(damp[i]-v)*low*.7; v+=(heath[i]-v)*std::max(high,m*.45)*.8; v+=(crown[i]-v)*woods*(step>14 ? .92 : .45);
-            const double beds=.5+.5*std::sin(h/23+4*(cloud(x/900,y/900,83))); v+=(stone[i]+(dark[i]-stone[i])*(.35*beds+.5*std::clamp(.5+patch(75,84)*1.6,0.,1.))-v)*rock; k[i]=v*(1+.22*fine+.24*finest);
+            const double beds=.5+.5*std::sin(h/23+4*(cloud(x/900,y/900,83))); v+=(stone[i]+(dark[i]-stone[i])*(.35*beds+.5*std::clamp(.5+patch(75,84)*1.6,0.,1.))-v)*rock; k[i]=v*(1+.22*fine+.13*finest);
         }
         c=Cover{}; for (int i=0;i<3;++i) { c.color[i]=byte(std::sqrt(std::clamp(k[i],0.,1.))); c.stone[i]=byte(std::sqrt(wood::mix(soil[i],stone[i],std::max(rock,.35)))); }
         const double green=(1-rock)*(1-.35*woods*(step<14)); c.grass=byte(green); c.rock=byte(rock); c.soil=byte((1-rock)*(1-green)); c.trees=byte(p.r<6500 ? woods*.8*ramp(6500,5200,p.r) : 0); c.wet=byte(.28+.4*low); c.clear=byte(hills<.5);
