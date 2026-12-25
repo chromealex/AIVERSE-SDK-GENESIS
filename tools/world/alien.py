@@ -163,7 +163,7 @@ def main():
                 if d := q.get("snow"):
                     if n["climate"] != "frozen":
                         raise SystemExit(f"{q['id']}: {n['climate']}: no snow world")
-                    n.update(dayHours=d["day"], tiltDeg=d["tilt"], locked=False, sea="none", rainMm=900, vistas="valley,canyon,towers", craters=.05, icefall=d["icefall"], cast="iven", seed=2457497159838220490)      # the ground on which its places were chosen
+                    n.update(dayHours=d["day"], tiltDeg=d["tilt"], locked=False, sea="none", rainMm=900, vistas="valley,canyon,towers", craters=.05, icefall=d["icefall"], cast="iven", seed="2457497159838220490")      # the ground on which its places were chosen; a string: the page would round the number, and get another ground
                     n["ground"].update(soil=[.80, .84, .88], rock=[.100, .125, .155], sand=[.80, .84, .88])
                     n["make"]["env"][6:8], n["make"]["env"][10:12] = [0, 900], [d["tilt"] * 10, d["day"]]
                     n["air"].update(miePermille=1500, mieTint=[1000, 1000, 1000])      # fine ice in the air is white
