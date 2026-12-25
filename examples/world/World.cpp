@@ -1,5 +1,6 @@
 // The shared viewer of worlds on AIVERSE for the browser: one scene in true scale, see docs/world-viewer.md.
 #include "Cities.h"
+#include "CityShell.h"
 #include "Landmarks.h"
 #include "Traces.h"
 #include "Traffic.h"
@@ -312,6 +313,7 @@ public:
         p.at=s.at; p.x=s.x; p.y=s.y; p.z=s.z; p.size=s.size; return true;
     }
     Space space;
+    CityShell* shell=nullptr;               // the city of a people as wide as their planet
     Stones* stones=nullptr; Macro macro; StarBody* star=nullptr; Vents* vents=nullptr; Plumes* plumes=nullptr; Bergs* bergs=nullptr; Wrecks* wrecks=nullptr; Epoch* epoch=nullptr;
     Eyes worlds{*this};
     Course course;
@@ -938,6 +940,9 @@ public:
             stones->shown=[this](int i, Vec d, double r, double& h) { return ground.drawn(i,d,r,h); };
             stones->pictures=[this](int i) { return macro.lying(i); }; stones->lean=lean; }
         auto spray=std::make_unique<Fountains>(-1,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (fountains=spray.get(); !add(std::move(spray))) fountains=nullptr;
+        auto wide=std::make_unique<CityShell>(lean,[this](gfx::Device& g, int body, int n) { views[std::size_t(body)].air.bind(g,n); },[this](int body, CityShell::Aged& a) {
+            if (body!=aged || !epoch || !epoch->stands()) return false; a={epoch->map(0),epoch->map(2),epoch->noise(),epoch->now().level,epoch->now().wet,float(epoch->clock())}; return true; });
+        if (shell=wide.get(); !add(std::move(wide))) shell=nullptr;
         auto sky=lean ? CloudQuality::phone() : CloudQuality{}; if (const int turns=pageTurns()) sky.turns=turns; auto c=std::make_unique<Clouds>(sky);
         if (clouds=c.get(); !add(std::move(c))) clouds=nullptr; else clouds->hurry(lately), clouds->veil=[] { pageVeil(Clouds::kVeilWide,Clouds::kVeilHigh); },
             clouds->stood=lean ? nullptr : &stood, clouds->land=[this](const Frame& f) {       // seas count as their level
@@ -1734,7 +1739,7 @@ public:
     bool shows(const Layer& l, int body) const { if ((&l==tides)!=living(body) && (&l==tides || !craft || &l!=craft)) return false; if (space.bodies[std::size_t(body)].look==Body::Neutron && &l!=neutrons) return false; if ((&l==station)!=(space.bodies[std::size_t(body)].look==Body::Station) || (&l==destroyer)!=(space.bodies[std::size_t(body)].look==Body::Ship)) return false; if (space.airy(body)) return false;      // no grass there: it would wait for ground that never comes
         if (space.bodies[std::size_t(body)].look==Body::Giant && (&l==grass || &l==moss || &l==fallen || &l==forest)) return false;      // nor in the depths of a giant, where the height is below zero
         if (&l==grass && extra[std::size_t(body)].mat) return false;      // what grows there is a crust without blades
-        return open(l) && !(era.on && ((!era.today && ours_(l)) || (!era.rings && &l==rings))) && (&l!=swarm || (!craftAt(course.wanted()) && (satellites || space.bodies[std::size_t(body)].id!="earth"))) && (aged<0 ? &l!=epoch : body==aged ? &l==epoch : &l!=craft); }
+        return open(l) && !(era.on && ((!era.today && ours_(l)) || (!era.rings && &l==rings))) && (&l!=swarm || (!craftAt(course.wanted()) && (satellites || space.bodies[std::size_t(body)].id!="earth"))) && (aged<0 ? &l!=epoch : body==aged ? &l==epoch || &l==shell : &l!=craft); }
 
     /// Is it the ship, and is its form there (Destroyer.h).
     bool ship(int body) const { return destroyer && body>=0 && body==destroyer->body() && destroyer->there(); }
@@ -3095,6 +3100,7 @@ public:
                 if (extra[k].airy && v.frame.pixels>3 && !(submerged && i.body==near)) { Frame f=v.frame; f.camera=jittered.camera; heaven.air(d,f,v.air,cx,cy,cz,zero); }
                 for (const auto& l:layers) if (shows(*l,i.body)) { const auto own=pulse.scope("blend.layers",l->name()); if (l.get()==clouds && surge && shows(*surge,i.body)) surge->under(d,v.frame,altitude>surge->height()*1.3); l->blend(d,v.frame); if (l.get()==sea && i.body==near && !line_.split()) linePass_.draw(d,*sea,v.frame,line_);
                     if (whirlPass && i.body==whirl.body && i.body==seaOf && l.get()==(submerged && undersea ? static_cast<Layer*>(undersea) : sea)) { whirlPass->draw(d,*sea,v.frame,whirl,-whirlBed,submerged,submerged && undersea ? undersea->white() : Vec{1,1,1}); if (!whirlPass->error().empty()) { pageFail(whirlPass->error().c_str()); whirlPass.reset(); } } }
+                if (shell && i.body==shell->body() && !submerged) shell->rings(d,v.frame);
                 if (line_.split() && sea && i.body==seaOf && i.body==near) linePass_.draw(d,*sea,v.frame,line_,undersea ? undersea->white() : Vec{1,1,1});
             }
             if (sparks.ready() && !holes.on()) for (std::size_t k=0;k<n;++k) {
@@ -3258,6 +3264,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_waits() { static std::string s; s=app->wa
 /// The whole system at another age, numbers of Era::set. Null: today.
 EMSCRIPTEN_KEEPALIVE void world_era(int body, const double* p, int count) { app->setEra(body,p,count); }
 EMSCRIPTEN_KEEPALIVE void world_age(int body, const float* p) { EpochState s; if (p) std::memcpy(&s,p,sizeof s); app->age(body,p ? &s : nullptr); }
+/// The city of a people round their planet in a year: floats of CityShell::State; body -1: none.
+EMSCRIPTEN_KEEPALIVE void world_shell(int body, const float* p, int n) { app->dirty=true; if (app->shell) app->shell->set(body,p,n); }
 EMSCRIPTEN_KEEPALIVE int world_age_map(int which, int w, int h, const std::uint8_t* p) { app->dirty=true; if (which<0) { if (app->epoch) app->epoch->empty(*app->device()); return 1; } return app->epoch && app->epoch->map(*app->device(),which,w,h,p); }
 /// Plates of another age, see Epoch: their sheets (null: none), and where they are now (`n` turns x, y, z, w).
 EMSCRIPTEN_KEEPALIVE int world_age_sheets(const float* v, int corners) { app->dirty=true; return app->epoch && app->epoch->sheets(*app->device(),v,corners); }

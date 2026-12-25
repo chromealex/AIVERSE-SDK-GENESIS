@@ -989,7 +989,7 @@ async function mount(canvas, o) {
       let most = 0; for (let i = 3; i < v.thin.length; i += 28) most = Math.max(most, v.thin[i]); M._world_above(v.thin[1] / 85 - 1, v.thin[2] / 255, most / 255); } },
     // A short timer that comes on time says that the page is free; while it works, or stands in a drawing call, the timer is late.
     idle() { if (!rest.on) { rest.on = setInterval(() => { const n = performance.now(); if (n - rest.at < 12) rest.free += n - rest.at; rest.at = n; }, 4); rest.at = performance.now(); } const f = rest.free; rest.free = 0; return f; },
-    frame(drawn) { if (drawn) veil.age = (veil.age || 0) + 1;
+    frame(drawn) { if (city.at && names.indexOf(city.at.id) !== city.body) city_(); if (drawn) veil.age = (veil.age || 0) + 1;
       view.drawn = !!drawn; if (o.onFrame) o.onFrame(view); },
     file, forget(name) { files.delete(name); M.FS.unlink('/craft/' + name); },
     fail(why) { view.lost = why; console.error('world: ' + why); if (page.no) page.no(new Error(why)); },
@@ -1121,6 +1121,18 @@ async function mount(canvas, o) {
       const cover = await still_().catch(() => null), s = view.state(), last = ages.twin; if (!held() || s.flying || s.body !== a.body) return;
       if (last) { names[last.now] = ''; ages.hidden.add(last.now); } names[old] = a.body + '-now'; names[n] = a.body; ages.hidden.delete(n); ages.twin = { id: a.body, base: a.base, old, now: n, t, maps: a, climate: { g: info, warm } }; settle_(a, n).then(() => spare_(a, n)); ages.now = null; M._world_age(old, 0); again_(); land(last ? last.now : old, n, s, a.made ? a.carry(s, last ? last.t : a.plates.nowGyr, t) : s); if (last) bury(last.now); n = -1; if (cover) { cover.lay(); cover.fade(); }
     } catch (e) { a.failed = true; a.faults = (a.faults || 0) + 1; if (a.faults < 5) setTimeout(() => { a.failed = false; }, 3000 * a.faults); console.warn('world: ground of another age: ' + e.message); } finally { M._world_await(-1); if (n >= 0) bury(n); ages.busy = false; }
+  }
+  // The city of a people (CityShell.h): its numbers between two years of the list, the towns that stand then, and later the hearts that rise between them.
+  const city = { at: null, body: -1 };
+  function city_() {
+    const a = city.at, body = a ? names.indexOf(a.id) : -1; city.body = body; if (body < 0) { M._world_shell(-1, 0, 0); return; }
+    const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), { shell: s, year: y } = a, ys = s.years; if (!ys.length || y < ys[0][0]) { M._world_shell(-1, 0, 0); city.body = body; return; }
+    let i = 0; while (i < ys.length - 2 && ys[i + 1][0] <= y) i++; const p = ys[i], q = ys[Math.min(i + 1, ys.length - 1)], k = q[0] > p[0] ? clamp((y - p[0]) / (q[0] - p[0]), 0, 1) : 0, v = n => p[n] + (q[n] - p[n]) * k, soft = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+    const rings = s.rings.map((r, i) => [r[1], r[2], r[3], r[4], soft((y - r[0]) / (i ? 160 : 260)), r[5], r[6], r[7] ? 0 : 1]).filter(r => r[4] > 0).slice(0, 4), at = new Map(), hubs = [];
+    s.towns.forEach((t, n) => { if (t[3] <= y && t[4] > y) { at.set(n, hubs.length); hubs.push([t[0], t[1], t[2], t[5]]); } }); for (const h of hubs) h[3] = at.has(h[3]) ? at.get(h[3]) : -1;
+    const built = v(2); s.hearts.slice(0, Math.round(s.hearts.length * soft((built - .02) / .4))).forEach(h => hubs.push([...h, -1])); hubs.length = Math.min(hubs.length, 160);
+    const o = new Float32Array(12 + 32 + hubs.length * 4); o.set([{ cast: 0, grown: 1, spun: 2 }[s.craft] ?? 1, v(1), built, v(3), v(4), v(5), v(6), v(7), rings.length, hubs.length]); rings.forEach((r, i) => o.set(r, 12 + i * 8)); hubs.forEach((h, i) => o.set(h, 44 + i * 4));
+    heap8(o, p => M._world_shell(body, p, o.length));
   }
   const reshape = list => heapText(JSON.stringify(list), p => M._world_reshape(p));
   /// A system that is there already changes in place: bodies that look the same move and grow, others are taken out and put in anew under numbers of their own.
@@ -1627,6 +1639,8 @@ async function mount(canvas, o) {
     // rounds(): days of the shortest and the longest way round the body in view, null where nothing goes round it.
     rush(days) { M._world_rush(days); return this; }, get carried() { return M._world_carried(); }, rounds(id = this.state().body) { const i = names.indexOf(id); if (i < 0) return null; const p = M._world_rounds(i) >> 3, a = M.HEAPF64[p], b = M.HEAPF64[p + 1]; return a ? [a, b] : null; },
     /// Where the body stands and how big it is in the overview, shares of the page (radius: of its height). The camera slides there by itself.
+    /// The city of a people round their planet in a year (CityShell.h): shell of alien/nations.json, year: null is today; shell null: nothing is drawn.
+    shell(id, shell, year) { city.at = shell && id ? { id, shell, year: year || 0 } : null; city_(); return this; },
     /// Another age of a body, whole, as from orbit: t is billions of years after birth, null or today's: back to the real one.
     /// story: `await GenesisTime.story(base)` of atlas/time.js, base: the folder with evolution/ and globe/. Pages say what is drawn by eye.
     /// The body that stands at another age, or null. Its craft, airliners, herds and satellites are of today and are not told of then; a page hides its own marks of it too.

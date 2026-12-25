@@ -221,8 +221,9 @@ struct Nation {
 struct Cover { double warm=15, soil=0, grass=0, trees=0, rock=0, sand=0, ice=0; };
 struct Land {
     double mats=0;                          // 0..1: how much of the soil is under low mats of plants that are not told as grass
-    std::uint64_t seed=1; double radius=6.371e6, gravityG=1, oxygenPermille=210, rainMm=900, ageGyr=4.6; int moons=0; double airPa=101325, co2Pa=30;
+    std::uint64_t seed=1; double radius=6.371e6, gravityG=1, oxygenPermille=210, rainMm=900, ageGyr=4.6; int moons=0; double airPa=101325, co2Pa=30, dayHours=24;
     double sea=-std::numeric_limits<double>::infinity();      // metres over the radius
+    std::function<bool(Craft)> rises;       // does the way of that craft lead off this planet (src/Ascent.h)? If not, only rockets do; none: it does
     int rocket=0;                           // rocketry::Reach: 0 easy, 1 hard, 2 barely, 3 never
     std::function<double(V, double step)> high, water; std::function<Cover(V, double step)> cover;
 };
@@ -243,9 +244,9 @@ struct Life { mutable std::shared_ptr<const Layout> ground; std::uint32_t id=0; 
 }
 
 struct History {
-    Ways ways; std::uint64_t seed=0; kindred::Traits folk; bool any=false; double from=0, to=0, ended=kNever, gravityG=1; int rocket=0, moons=0;
+    Ways ways; std::uint64_t seed=0; kindred::Traits folk; bool any=false; double from=0, to=0, ended=kNever, gravityG=1; int rocket=0, moons=0; bool rises=true;
     std::array<double,kEras> since{}; Stall stalled=Stall::None; std::vector<detail::Site> sites; std::vector<detail::Life> lives; std::vector<float> knowledge;      // knowledge: every step
-    std::uint32_t padTown=0; V pad; double landShare=0, radius=0, before=0, cores=0, airPa=0, oxygenPermille=0, remakes=kNever; std::vector<footprint::Mark> marks; std::vector<float> feeds; std::vector<float> dry;      // before: people when Whole began; cores: how many middles its towns have, those that share one counted once; dry: angles from places spread over the dry land to the nearest town then, sorted; marks, feeds: every step, the planet under them and what the land gives of what it gave
+    std::uint32_t padTown=0; V pad; double landShare=0, radius=0, before=0, cores=0, airPa=0, oxygenPermille=0, dayHours=24, remakes=kNever; std::vector<footprint::Mark> marks; std::vector<float> feeds; std::vector<float> dry;      // before: people when Whole began; cores: how many middles its towns have, those that share one counted once; dry: angles from places spread over the dry land to the nearest town then, sorted; marks, feeds: every step, the planet under them and what the land gives of what it gave
     Era era(double year) const { int e=0; while (e+1<kEras && since[std::size_t(e+1)]<=year) ++e; return Era(e); }
 };
 
@@ -332,7 +333,7 @@ inline Land rounded(const Land& land) {
 /// The whole history of the people of a planet. Give it the same ground on every device: other heights make other towns; seat() then puts them on the ground
 /// that is drawn. today: how old it is now, 0: old enough for a city or more, as the seed of the planet says.
 inline History history(const Land& ground, const kindred::Traits& folk, double today=0) {
-    using namespace detail; const Land land=rounded(ground); History h; h.seed=mix(land.seed^0x9a7101ull); h.folk=folk; h.gravityG=land.gravityG; h.rocket=land.rocket; h.moons=land.moons; h.airPa=land.airPa; h.oxygenPermille=land.oxygenPermille; h.since.fill(kNever); if (!folk.present) return h;
+    using namespace detail; const Land land=rounded(ground); History h; h.seed=mix(land.seed^0x9a7101ull); h.folk=folk; h.gravityG=land.gravityG; h.rocket=land.rocket;  h.moons=land.moons; h.airPa=land.airPa; h.oxygenPermille=land.oxygenPermille; h.dayHours=land.dayHours; h.since.fill(kNever); if (!folk.present) return h;
     const std::uint64_t s0=h.seed; const double R=land.radius;
     // The land: places all over the planet, then closer ones round the best of them.
     std::vector<Site> all; int asked=0; const auto look=[&](V d) { Site q; const int key=++asked; if (!settle(land,folk,d,q)) return; q.key=key; q.asked=d; for (const auto& o:all) if (length(o.dir-q.dir)*R<9000) return; all.push_back(q); };
@@ -341,7 +342,7 @@ inline History history(const Land& ground, const kindred::Traits& folk, double t
     if (all.empty()) { h.stalled=Stall::Barren; return h; }
     { const V c=std::max_element(all.begin(),all.end(),[](const Site& a, const Site& b) { return a.score<b.score; })->asked; for (int i=1;i<48;++i) { const double r=14000*std::sqrt(double(i)), a=i*2.399963229728653; look(over(c,R,r*dmath::cos(a),r*dmath::sin(a))); }
       std::stable_sort(all.begin(),all.end(),[](const Site& a, const Site& b) { return a.score>b.score; }); if (all.size()>220) all.resize(220); }
-    h.ways=choose(land,folk,all,s0); h.sites=std::move(all); h.any=true; h.radius=R; std::vector<V> dry; { constexpr int n=1200; for (int i=0;i<n;++i) { const double y=1-(2*i+1.)/n, q=std::sqrt(1-y*y), a=i*2.399963229728653; const V d{q*dmath::cos(a),y,q*dmath::sin(a)}; if (land.high(d,kRough)>land.sea) dry.push_back(d); } h.landShare=double(dry.size())/n; }
+    h.ways=choose(land,folk,all,s0); h.rises=!land.rises || land.rises(h.ways.craft); h.sites=std::move(all); h.any=true; h.radius=R; std::vector<V> dry; { constexpr int n=1200; for (int i=0;i<n;++i) { const double y=1-(2*i+1.)/n, q=std::sqrt(1-y*y), a=i*2.399963229728653; const V d{q*dmath::cos(a),y,q*dmath::sin(a)}; if (land.high(d,kRough)>land.sea) dry.push_back(d); } h.landShare=double(dry.size())/n; }
 
     // The clock runs from the first camp. Unless told how old they are, today is when they know enough for a city or for more, as the seed has it: a people
     // that is few learns slower and is older. At the end the clock is set back so that today is year 0.
@@ -456,7 +457,7 @@ inline Nation at(const History& h, double year) {
     if (!n.towns.empty()) std::max_element(n.towns.begin(),n.towns.end(),[](const Town& a, const Town& b) { return a.population<b.population; })->capital=true;
     if (n.era>=Era::Rooted) for (std::size_t i=1;i<n.towns.size();++i) { std::size_t to=0; double near=1e9; for (std::size_t j=0;j<i;++j) if (const double d=length(n.towns[i].dir-n.towns[j].dir); d<near) { near=d; to=j; }
         Link k; k.a=n.towns[to].id; k.b=n.towns[i].id; k.carry=h.ways.carry; k.kind=n.era>=Era::Driven ? 2 : n.era>=Era::Shaped ? 1 : 0; k.built=std::max(n.towns[i].founded,h.since[1]); k.load=std::sqrt(double(n.towns[i].population)*n.towns[to].population); const int m=std::clamp(int(near*200),2,48); for (int q=0;q<=m;++q) k.path.push_back(unit(n.towns[to].dir*(1-double(q)/m)+n.towns[i].dir*(double(q)/m))); n.links.push_back(std::move(k)); }
-    auto& s=n.space; s.firstLaunch=h.since[int(Era::Leap)]; if (s.firstLaunch<kNever) { const double old=std::max(year-s.firstLaunch,0.), hard=h.rocket==0 ? 1 : h.rocket==1 ? .35 : .08; s.padTown=h.padTown; s.pad=h.pad; s.station=h.since[int(Era::Aloft)]; s.newWay=h.ways.craft==Craft::Spun ? s.station : h.ways.craft==Craft::Built ? h.since[int(Era::Ships)] : s.firstLaunch; s.firstLanding=h.since[int(Era::Landed)]; s.shipsFrom=h.since[int(Era::Ships)]; s.broadLoad=year<s.firstLaunch ? 0 : std::min(1+old*.35,60.); s.launchesPerYear=year<s.firstLaunch ? 0 : hard*std::min(3+old*1.6,400.); s.cargoTonnes=s.broadLoad*s.launchesPerYear*.8; s.satellites=int(std::min(s.launchesPerYear*std::min(old,15.)*.7,6000.)); }
+    auto& s=n.space; s.firstLaunch=h.since[int(Era::Leap)]; if (s.firstLaunch<kNever) { const double old=std::max(year-s.firstLaunch,0.), hard=h.rocket==0 ? 1 : h.rocket==1 ? .35 : .08; s.padTown=h.padTown; s.pad=h.pad; s.station=h.since[int(Era::Aloft)]; s.newWay=!h.rises ? kNever : h.ways.craft==Craft::Spun ? s.station : h.ways.craft==Craft::Built ? h.since[int(Era::Ships)] : s.firstLaunch; s.firstLanding=h.since[int(Era::Landed)]; s.shipsFrom=h.since[int(Era::Ships)]; s.broadLoad=year<s.firstLaunch ? 0 : std::min(1+old*.35,60.); s.launchesPerYear=year<s.firstLaunch ? 0 : hard*std::min(3+old*1.6,400.); s.cargoTonnes=s.broadLoad*s.launchesPerYear*.8; s.satellites=int(std::min(s.launchesPerYear*std::min(old,15.)*.7,6000.)); }
     n.whole=whole(h,year); n.population=std::max(n.population,n.whole.population); n.remaking=remaking(h,year,n.population); n.mark=h.marks[detail::stepOf(h,year)];
     return n;
 }
