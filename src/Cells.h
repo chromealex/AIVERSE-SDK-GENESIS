@@ -19,8 +19,10 @@
 // Rough: cells a fifth of a body across; no cracks, no creep, no joints between stuffs; what weather and beasts cost in hours are the estimates of Shelter.h.
 // The same numbers give the same thing on every machine that rounds alike. No engine, no files.
 #include "Dig.h"
+#include "Elastic.h"
 #include "Fabric.h"
 #include "Mass.h"
+#include "Seek.h"
 #include "Shelter.h"
 #include <algorithm>
 #include <array>
@@ -63,55 +65,45 @@ enum class Need : std::uint8_t { Warm, Cool, Rain, Beasts, Rays, Light, Ease, Sm
 /// Of all together, hours a year. gives: against the open sky; cost: a year, build: once.
 struct Verdict { double net=0, gives=0, cost=0, build=0, dug=0, laid=0, kg=0, over=0, sleepers=0, loose=0, waits=0; std::array<double,kNeeds> need{}; double nightC=0, noonC=0, lux=0, headM=0, doorM=0, worst=0; };      // waits: years until it is done; over: how far beyond its strength, summed over cells; loose: cells that hang on nothing; worst: the highest load against strength
 /// Fields kept between trials: a small change needs little new reckoning.
-struct Fields { std::vector<float> mean, warm, re, im, out; std::vector<double> u, w; std::vector<float> load, open, lit, tempNight; std::vector<std::uint8_t> floor; };
+struct Fields { std::vector<float> mean, warm, re, im, out; elastic::Field u, w; std::vector<float> load, open, lit, tempNight; std::vector<std::uint8_t> floor; };
 
 namespace detail {
 using shelter::detail::soft; inline double ramp(double a, double b, double v) { return nation::Ground::ramp(a,b,v); }
 
 // ----- does it stand -------------------------------------------------------------------------------------------------------------------------------------------------
-/// Brick of eight nodes, side 1, stiffness 1: forces from shifts, and stress in its middle and in the middles of its six sides from shifts.
-struct Brick { double k[24][24]{}, s[7][6][24]{}; float f[24][24]{};
-    Brick() { constexpr double nu=.2, a=1/((1+nu)*(1-2*nu)); double D[6][6]{}; for (int i=0;i<3;++i) for (int j=0;j<3;++j) D[i][j]=a*(i==j ? 1-nu : nu); for (int i=3;i<6;++i) D[i][i]=a*(1-2*nu)/2;
-        const auto strain=[&](double x, double y, double z, double (&B)[6][24]) { std::memset(B,0,sizeof B); for (int n=0;n<8;++n) { const double q[3]{n&1 ? x : 1-x,n&2 ? y : 1-y,n&4 ? z : 1-z}, d[3]{(n&1 ? 1. : -1.)*q[1]*q[2],(n&2 ? 1. : -1.)*q[0]*q[2],(n&4 ? 1. : -1.)*q[0]*q[1]}; const int k=3*n; B[0][k]=d[0]; B[1][k+1]=d[1]; B[2][k+2]=d[2]; B[3][k]=d[1]; B[3][k+1]=d[0]; B[4][k+1]=d[2]; B[4][k+2]=d[1]; B[5][k]=d[2]; B[5][k+2]=d[0]; } };
-        double B[6][24]; const double g[2]{.5-.28867513459481287,.5+.28867513459481287}; for (int i=0;i<8;++i) { strain(g[i&1],g[i>>1&1],g[i>>2],B); for (int r=0;r<24;++r) for (int c=0;c<24;++c) for (int p=0;p<6;++p) for (int q=0;q<6;++q) k[r][c]+=B[p][r]*D[p][q]*B[q][c]/8; }
-        const double at[7][3]{{.5,.5,.5},{0,.5,.5},{1,.5,.5},{.5,0,.5},{.5,1,.5},{.5,.5,0},{.5,.5,1}}; for (int i=0;i<7;++i) { strain(at[i][0],at[i][1],at[i][2],B); for (int p=0;p<6;++p) for (int c=0;c<24;++c) for (int q=0;q<6;++q) s[i][p][c]+=D[p][q]*B[q][c]; }
-        for (int r=0;r<24;++r) for (int c=0;c<24;++c) f[r][c]=float(k[r][c]); } };
-inline const Brick& brick() { static const Brick b; return b; }
 /// Largest and smallest principal stress.
 inline std::array<double,2> principal(const double (&t)[6]) {
     const double m=(t[0]+t[1]+t[2])/3, a=t[0]-m, b=t[1]-m, c=t[2]-m, p=(a*a+b*b+c*c)/6+(t[3]*t[3]+t[4]*t[4]+t[5]*t[5])/3; if (p<=1e-18) return {m,m}; const double r=std::sqrt(p), det=(a*(b*c-t[4]*t[4])-t[3]*(t[3]*c-t[4]*t[5])+t[5]*(t[3]*t[4]-b*t[5]))/(2*p*r), q=std::clamp(det,-1.,1.);
     const double f=(kPi/2-dmath::atan2(q,std::sqrt(std::max(0.,1-q*q))))/3; return {m+2*r*dmath::cos(f),m+2*r*dmath::cos(f+2*kPi/3)};
 }
-/// Weight, and weight with a push from the side. Ground that nobody has touched near by does not move. Returns how far beyond strength all cells together are.
-/// allowed: more than that and it is given up when the weight alone is too much.
+/// The load of a stress against pull and pressure that a stuff bears, if it is more than `most`. The mean and the spread bound both ends from outside, so most of them need no angle.
+inline double strained(const double (&t)[6], double pull, double press, double most) {
+    const double m=(t[0]+t[1]+t[2])/3, a=t[0]-m, b=t[1]-m, c=t[2]-m, r=2*std::sqrt((a*a+b*b+c*c)/6+(t[3]*t[3]+t[4]*t[4]+t[5]*t[5])/3); if (1.5*(m+r)<=most*pull && 1.5*(r-m)<=most*press) return most; const auto v=principal(t); return std::max({most,1.5*v[0]/pull,-1.5*v[1]/press});
+}
+/// Weight, and weight with a push from the side (src/Elastic.h). Ground that nobody has touched near by does not move. Returns how far beyond strength all cells together are.
+/// Begins from the shifts in `f`. allowed: more than that and it is given up when the weight alone is too much.
 inline double stands(const Site& s, const Block& b, Fields& f, int turns, double& worst, double allowed=1e18) {
-    const auto& B=brick(); const int px=b.nx+1, py=b.ny+1, pz=b.nz+1, nodes=px*py*pz; if (f.u.size()!=std::size_t(nodes*3)) { f.u.assign(std::size_t(nodes*3),0); f.w.assign(std::size_t(nodes*3),0); } f.load.assign(std::size_t(b.size()),0); worst=0;
-    static thread_local std::vector<int> el; static thread_local std::vector<std::uint8_t> held; static thread_local std::vector<float> diag, r, d, q, F; el.clear(); held.assign(std::size_t(nodes),1); const auto node=[&](int x, int y, int z) { return (z*py+y)*px+x; };
-    for (int z=0;z<b.nz;++z) for (int y=0;y<b.ny;++y) for (int x=0;x<b.nx;++x) { const int i=b.at(x,y,z), k=b.s[std::size_t(i)]; if (!k) continue; if (s.have[std::size_t(k-1)].own) { bool near=false; for (int Z=z;Z-->0 && !near;) near=!b.s[std::size_t(b.at(x,y,Z))]; for (int dz=-1;dz<=1 && !near;++dz) for (int dy=-1;dy<=1 && !near;++dy) for (int dx=-1;dx<=1;++dx) { if (dx*dx+dy*dy+dz*dz>1) continue; const int X=x+dx, Y=y+dy, Z=z+dz; if (X<0 || Y<0 || Z<0 || X>=b.nx || Y>=b.ny || Z>=b.ground) continue; if (b.s[std::size_t(b.at(X,Y,Z))]!=b.born(Z)) { near=true; break; } } if (!near) continue; } el.push_back(i); }
-    for (int i:el) { const int x=i%b.nx, y=i/b.nx%b.ny, z=i/(b.nx*b.ny); for (int n=0;n<8;++n) held[std::size_t(node(x+(n&1),y+(n>>1&1),z+(n>>2)))]=0; }
+    static thread_local elastic::Solid body; static thread_local elastic::Field F; static thread_local std::vector<int> el; body.shape(b.nx,b.ny,b.nz); if (f.u.size()!=body.nodes*3) { f.u=body.field(); f.w=body.field(); } f.load.assign(std::size_t(b.size()),0); worst=0; el.clear();
+    const int sheet=b.nx*b.ny; const auto stuff=[&](int i) -> const Stuff& { return s.have[std::size_t(b.s[std::size_t(i)]-1)]; }; const auto moved=[&](int x, int y, int z) { return x>=0 && y>=0 && z>=0 && x<b.nx && y<b.ny && z<b.ground && b.s[std::size_t(b.at(x,y,z))]!=b.born(z); };
+    for (int y=0;y<b.ny;++y) for (int x=0;x<b.nx;++x) { bool hollow=false; for (int z=0;z<b.nz;++z) { const int i=b.at(x,y,z); if (!b.s[std::size_t(i)]) { hollow=true; continue; } const auto& m=stuff(i); if (!m.own || hollow || moved(x,y,z) || moved(x-1,y,z) || moved(x+1,y,z) || moved(x,y-1,z) || moved(x,y+1,z) || moved(x,y,z-1) || moved(x,y,z+1)) body.stiff[body.cell(x,y,z)]=float(m.stiff*1e9*b.c); } }
     // Untouched ground holds what lies on it, and the edge of the block holds all.
-    for (int z=0;z<b.ground;++z) for (int y=0;y<b.ny;++y) for (int x=0;x<b.nx;++x) { const int i=b.at(x,y,z), k=b.s[std::size_t(i)]; if (k && s.have[std::size_t(k-1)].own && !std::binary_search(el.begin(),el.end(),i)) for (int n=0;n<8;++n) held[std::size_t(node(x+(n&1),y+(n>>1&1),z+(n>>2)))]=1; }
-    for (int z=0;z<b.ground;++z) for (int y=0;y<py;++y) for (int x=0;x<px;++x) if (!z || !x || !y || x==b.nx || y==b.ny) held[std::size_t(node(x,y,z))]=1;
-    const double c=b.c, g=s.place.gravity, storm=.5*s.place.airDense*s.place.stormMps*s.place.stormMps*1.2; double over=0;
-    // Only nodes that can move are reckoned with; the last place stands for all that cannot.
-    static thread_local std::vector<int> id, back, eight; static thread_local std::vector<float> E; id.assign(std::size_t(nodes),-1); back.clear(); eight.clear(); E.clear(); for (int i:el) { const int x=i%b.nx, y=i/b.nx%b.ny, z=i/(b.nx*b.ny); E.push_back(float(s.have[std::size_t(b.s[std::size_t(i)]-1)].stiff*1e9*c)); for (int n=0;n<8;++n) { const int k=node(x+(n&1),y+(n>>1&1),z+(n>>2)); if (held[std::size_t(k)]) { eight.push_back(-1); continue; } if (id[std::size_t(k)]<0) { id[std::size_t(k)]=int(back.size()); back.push_back(k); } eight.push_back(id[std::size_t(k)]); } }
-    const int M=int(back.size()); for (int& k:eight) k=3*(k<0 ? M : k); const std::size_t N=std::size_t(3*M), all_=N+3; r.assign(all_,0); d.assign(all_,0); q.assign(all_,0); F.assign(all_,0); diag.assign(all_,0); static thread_local std::vector<float> sol; const std::size_t cells=el.size();
-    const auto times=[&](const std::vector<float>& in, std::vector<float>& out) { std::fill(out.begin(),out.end(),0.f); for (std::size_t e=0;e<cells;++e) { const int* at=&eight[e*8]; float a[24], o[24]{}; for (int n=0;n<8;++n) for (int j=0;j<3;++j) a[3*n+j]=in[std::size_t(at[n]+j)]; for (int p=0;p<24;++p) { const float v=a[p]; for (int j=0;j<24;++j) o[j]+=B.f[p][j]*v; } for (int n=0;n<8;++n) for (int j=0;j<3;++j) out[std::size_t(at[n]+j)]+=E[e]*o[3*n+j]; } for (std::size_t k=N;k<all_;++k) out[k]=0; };
-    for (std::size_t e=0;e<cells;++e) for (int n=0;n<8;++n) for (int j=0;j<3;++j) diag[std::size_t(eight[e*8+std::size_t(n)]+j)]+=E[e]*B.f[0][0];
-    const auto strain=[&](int push) { over=0; worst=0;
-    for (int i:el) { const int x=i%b.nx, y=i/b.nx%b.ny, z=i/(b.nx*b.ny); const auto& m=s.have[std::size_t(b.s[std::size_t(i)]-1)]; double a[24], w[24]; for (int n=0;n<8;++n) { const int k=3*node(x+(n&1),y+(n>>1&1),z+(n>>2)); for (int j=0;j<3;++j) { a[3*n+j]=f.u[std::size_t(k+j)]; w[3*n+j]=f.w[std::size_t(k+j)]; } } const double e=m.stiff*1e9/c; double most=0;
-        for (int p=0;p<7;++p) { double t0[6], t1[6]; for (int j=0;j<6;++j) { double v0=0, v1=0; for (int k=0;k<24;++k) { v0+=B.s[p][j][k]*a[k]; v1+=B.s[p][j][k]*w[k]; } t0[j]=v0*e; t1[j]=v1*e; } for (int sign=-push;sign<=push;++sign) { double t[6]; for (int j=0;j<6;++j) t[j]=t0[j]+sign*t1[j]; const auto v=principal(t); most=std::max({most,1.5*v[0]/m.pull,-1.5*v[1]/m.press}); } }
-        f.load[std::size_t(i)]=float(most); worst=std::max(worst,most); if (most>1) over+=.3+std::min(most-1,4.); } };
-    for (int side=0;side<2;++side) { auto& u=side ? f.w : f.u; if (side && allowed<1e17) { strain(0); if (over>allowed) return over; } std::fill(F.begin(),F.end(),0.f);
-        for (std::size_t e=0;e<cells;++e) { const int i=el[e], x=i%b.nx, y=i/b.nx%b.ny, z=i/(b.nx*b.ny); const auto& m=s.have[std::size_t(b.s[std::size_t(i)]-1)]; const auto none=[&](int X, int Y, int Z) { return X<0 || Y<0 || Z>=b.nz || X>=b.nx || Y>=b.ny || !b.s[std::size_t(b.at(X,Y,Z))]; }; double fx=0, fy=0, fz=0;
+    for (int z=0;z<b.nz;++z) for (int y=0;y<b.ny;++y) for (int x=0;x<b.nx;++x) { const int i=b.at(x,y,z); if (!b.s[std::size_t(i)]) continue; if (body.stiff[body.cell(x,y,z)]>0) el.push_back(i); else if (z<b.ground) for (int n=0;n<8;++n) body.held[body.node(x+(n&1),y+(n>>1&1),z+(n>>2))]=1; }
+    for (int z=0;z<b.ground;++z) for (int y=0;y<=b.ny;++y) for (int x=0;x<=b.nx;++x) if (!z || !x || !y || x==b.nx || y==b.ny) body.held[body.node(x,y,z)]=1;
+    body.ready(); const double c=b.c, g=s.place.gravity, storm=.5*s.place.airDense*s.place.stormMps*s.place.stormMps*1.2; double over=0;
+    const auto strain=[&](bool push) { over=0; worst=0; static thread_local std::vector<elastic::Strains> side; if (push) { side.clear(); body.strains(f.w,[&](std::size_t, const elastic::Strains& a) { side.push_back(a); }); } std::size_t n=0;
+        body.strains(f.u,[&](std::size_t at, const elastic::Strains& a) {
+            const int z=int(at/std::size_t(body.wide*(b.ny+1))), y=int(at/std::size_t(body.wide))%(b.ny+1), x=int(at%std::size_t(body.wide)), i=b.at(x,y,z); const auto& m=stuff(i); const double e=m.stiff*1e9/c, pull=m.pull/e, press=m.press/e; double most=0; const elastic::Strains* w=push ? &side[n++] : nullptr;
+            // In the middle, and in the middles of its six sides.
+            for (int k=0;k<4;++k) for (int end=k<3 ? -1 : 1;end<=1;end+=2) { const auto at_=[&](const elastic::Strains& q) { double v[3][3]; for (int p=0;p<3;++p) for (int j=0;j<3;++j) v[p][j]=k<3 ? double(q.slope[p][j])+end*q.bend[p][j][k] : double(q.slope[p][j]); return elastic::stress(v); };
+                const auto t0=at_(a); double t[6]; if (!w) { for (int j=0;j<6;++j) t[j]=t0[std::size_t(j)]; most=strained(t,pull,press,most); continue; } const auto t1=at_(*w); for (int sign=-1;sign<=1;++sign) { for (int j=0;j<6;++j) t[j]=t0[std::size_t(j)]+sign*t1[std::size_t(j)]; most=strained(t,pull,press,most); } }
+            f.load[std::size_t(i)]=float(most); worst=std::max(worst,most); if (most>1) over+=.3+std::min(most-1,4.); }); };
+    for (int side=0;side<2;++side) {
+        if (side && allowed<1e17) { strain(false); if (over>allowed) return over; } F.assign(body.nodes*3,0.f);
+        for (int i:el) { const int x=i%b.nx, y=i/b.nx%b.ny, z=i/sheet; const auto& m=stuff(i); const auto none=[&](int X, int Y, int Z) { return X<0 || Y<0 || Z>=b.nz || X>=b.nx || Y>=b.ny || !b.s[std::size_t(b.at(X,Y,Z))]; }; double fx=0, fy=0, fz=0;
             if (!side) { fz=-m.dense*c*c*c*g-(z>=b.ground && none(x,y,z+1) ? 600*g/9.81*c*c : 0); } else if (z>=b.ground) { const double w=m.dense*c*c*c*g*s.place.quake, face=storm*c*c*(m.tight ? 1 : .3); fx=.8*w+(none(x-1,y,z) ? .5*face : 0)+(none(x+1,y,z) ? .3*face : 0); fy=.4*w+(none(x,y-1,z) ? .25*face : 0)+(none(x,y+1,z) ? .15*face : 0); fz=none(x,y,z+1) ? .4*face : 0; }
-            for (int n=0;n<8;++n) { const auto k=std::size_t(eight[e*8+std::size_t(n)]); F[k]+=float(fx/8); F[k+1]+=float(fy/8); F[k+2]+=float(fz/8); } }
-        for (std::size_t k=N;k<all_;++k) F[k]=0; sol.assign(all_,0); for (int n=0;n<M;++n) for (int j=0;j<3;++j) sol[std::size_t(3*n+j)]=float(u[std::size_t(3*back[std::size_t(n)]+j)]); std::fill(u.begin(),u.end(),0.); double all=0; for (std::size_t k=0;k<N;++k) all+=double(F[k])*F[k]; if (all<=0) continue;
-        times(sol,q); double rz=0; for (std::size_t k=0;k<N;++k) { r[k]=F[k]-q[k]; d[k]=r[k]/diag[k]; rz+=double(r[k])*d[k]; }
-        for (int t=0;t<turns && rz>0;++t) { times(d,q); double dq=0; for (std::size_t k=0;k<N;++k) dq+=double(d[k])*q[k]; if (dq<=0) break; const float a=float(rz/dq); double rr=0, next=0; for (std::size_t k=0;k<N;++k) { sol[k]+=a*d[k]; r[k]-=a*q[k]; rr+=double(r[k])*r[k]; } if (rr<1e-5*all) break; for (std::size_t k=0;k<N;++k) { q[k]=r[k]/diag[k]; next+=double(r[k])*q[k]; } const float w=float(next/rz); rz=next; for (std::size_t k=0;k<N;++k) d[k]=q[k]+w*d[k]; }
-        for (int n=0;n<M;++n) for (int j=0;j<3;++j) u[std::size_t(3*back[std::size_t(n)]+j)]=sol[std::size_t(3*n+j)]; }
-    strain(1);
-    return over;
+            for (int n=0;n<8;++n) { const std::size_t k=body.node(x+(n&1),y+(n>>1&1),z+(n>>2)); F[k]+=float(fx/8); F[k+body.nodes]+=float(fy/8); F[k+2*body.nodes]+=float(fz/8); } }
+        body.solve(F,side ? f.w : f.u,turns); }
+    strain(true); return over;
 }
 
 /// The 26 ways to look from a cell.
@@ -121,6 +113,14 @@ inline const Ways& ways() { static const Ways w; return w; }
 struct Look { double light=1, air=1, kg=0; };
 inline Look look(const Site& s, const Block& b, int x, int y, int z, int w) {
     const auto& W=ways(); Look o; for (int k=0;k<64;++k) { x+=W.d[w][0]; y+=W.d[w][1]; z+=W.d[w][2]; if (x<0 || y<0 || z<0 || x>=b.nx || y>=b.ny || z>=b.nz) { if (z<b.ground) o.light=o.air=0; return o; } const int k_=b.s[std::size_t(b.at(x,y,z))]; if (!k_) continue; const auto& m=s.have[std::size_t(k_-1)]; o.kg+=m.dense*b.c*W.len[w]; if (m.tight) { o.air=0; o.light*=m.clear ? .8 : 0; } else { o.air*=.7; o.light*=.7; } if (o.light<=0 && o.kg>3000) break; } return o;
+}
+/// How much of the sky's air reaches each cell from layer `low` up: the mean over the ways that do not go down. What a cell sees along a way is what the next one sees, less what is in that.
+inline void openness(const Site& s, const Block& b, int low, std::vector<float>& open) {
+    using elastic::Four; using elastic::four; const auto& W=ways(); const int nx=b.nx, ny=b.ny, row=nx+8, wide=row*(ny+2); static thread_local std::vector<float> pass, see, all; const std::size_t size=std::size_t(wide)*std::size_t(b.nz+1); pass.assign(size,1); all.assign(size,0); see.resize(size); int ways_=0;
+    const auto at=[&](int x, int y, int z) { return std::size_t(z*wide+(y+1)*row+x+4); }; for (int z=low;z<b.nz;++z) for (int y=0;y<ny;++y) for (int x=0;x<nx;++x) if (const int k=b.s[std::size_t(b.at(x,y,z))]) pass[at(x,y,z)]=s.have[std::size_t(k-1)].tight ? 0.f : .7f;
+    for (int w=0;w<26;++w) { const int dx=W.d[w][0], dy=W.d[w][1], dz=W.d[w][2]; if (dz<0) continue; ++ways_; for (int z=low;z<=b.nz;++z) std::fill(see.begin()+z*wide,see.begin()+(z+1)*wide,z<b.ground ? 0.f : 1.f); const std::ptrdiff_t next=dz*wide+dy*row+dx;       // past the edge: sky, or ground
+        for (int z=b.nz;z-->low;) for (int q=0;q<ny;++q) { const std::size_t i=at(0,dy>0 ? ny-1-q : q,z); if (!dz && !dy) { for (int k=0;k<nx;++k) { const std::size_t j=i+std::size_t(dx>0 ? nx-1-k : k); see[j]=see[j+std::size_t(next)]*pass[j+std::size_t(next)]; } } else { const float* v=&see[i]+next; const float* p=&pass[i]+next; float o[4]; int x=0; for (;x+4<=nx;x+=4) elastic::store(&see[i+std::size_t(x)],elastic::load(v+x)*elastic::load(p+x)); if (x<nx) { elastic::store(o,elastic::load(v+x)*elastic::load(p+x)); for (int k=x;k<nx;++k) see[i+std::size_t(k)]=o[k-x]; } } for (int x=0;x<nx;x+=4) elastic::store(&all[i+std::size_t(x)],elastic::load(&all[i+std::size_t(x)])+elastic::load(&see[i+std::size_t(x)])); } }
+    for (int z=low;z<b.nz;++z) for (int y=0;y<ny;++y) for (int x=0;x<nx;++x) open[std::size_t(b.at(x,y,z))]=all[at(x,y,z)]/float(ways_);
 }
 } // namespace detail
 
@@ -150,7 +150,7 @@ inline Verdict judge(const Site& s, const Block& b, Fields& f, int turns=60, boo
     // ----- how open every hollow is, and where what rises stays
     f.open.assign(std::size_t(n),1); static thread_local std::vector<std::uint8_t> kept; kept.assign(std::size_t(n),0);
     { seen.assign(std::size_t(n),0); line.clear(); for (int z=Z1+1;z-->Z0;) { for (int k=Y0*b.nx;k<(Y1+1)*b.nx;++k) { const int i=z*sheet+k, x=k%b.nx, y=k/b.nx; if (x<X0 || x>X1 || solid(i) || seen[std::size_t(i)]) continue; bool out=z==Z1 || x==X0 || y==Y0 || x==X1 || y==Y1; if (!out) near(i,[&](int j) { if (j/sheet>=z && seen[std::size_t(j)]==1 && !solid(j)) out=true; }); if (!out) continue; seen[std::size_t(i)]=1; line.push_back(i); std::size_t q=line.size()-1; for (;q<line.size();++q) near(line[q],[&](int j) { if (j/sheet>=z && j/sheet<=Z1 && !solid(j) && !seen[std::size_t(j)]) { seen[std::size_t(j)]=std::uint8_t(j/sheet>z ? 2 : 1); if (j/sheet>z) kept[std::size_t(j)]=std::uint8_t(j/sheet-z); line.push_back(j); } }); } for (int i:line) seen[std::size_t(i)]=1; line.clear(); } for (int z=Z0;z<=Z1;++z) for (int y=y0;y<=y1;++y) for (int x=x0;x<=x1;++x) { const int i=b.at(x,y,z); if (!solid(i) && !seen[std::size_t(i)]) kept[std::size_t(i)]=99; } }
-    for (int z=low;z<=high;++z) for (int y=y0;y<=y1;++y) for (int x=x0;x<=x1;++x) { const int i=b.at(x,y,z); if (solid(i)) { f.open[std::size_t(i)]=0; continue; } double a=0; int m=0; for (int w=0;w<26;++w) if (W.d[w][2]>=0) { a+=look(s,b,x,y,z,w).air; ++m; } f.open[std::size_t(i)]=float(a/m); }
+    openness(s,b,low,f.open); for (int z=low;z<=high;++z) for (int y=y0;y<=y1;++y) for (int x=x0;x<=x1;++x) { const int i=b.at(x,y,z); if (solid(i)) f.open[std::size_t(i)]=0; }
     // ----- heat. mean: share of the season outside that is felt; re, im: of the swing of the day; warm: degrees for each watt a sleeper gives off
     const double still=4*dmath::pow(p.airDense/1.22,.6), mix=30*p.airDense/1.22, blow=p.airDense*1005*p.windMps*.12*c*c, turn=2*kPi/(p.dayHours*3600);
     static thread_local std::vector<float> K, Gn; static thread_local std::vector<double> cap; K.resize(std::size_t(n)); Gn.resize(std::size_t(n)); cap.resize(std::size_t(n));
@@ -158,13 +158,17 @@ inline Verdict judge(const Site& s, const Block& b, Fields& f, int turns=60, boo
     // Sleepers: the best of the floor. First the floor under a roof of any kind, by how open it is.
     static thread_local std::vector<int> beds; beds.clear(); for (int z=std::max(low-1,1);z<=std::min(high,b.nz-1);++z) for (int y=y0;y<=y1;++y) for (int x=x0;x<=x1;++x) { const int i=b.at(x,y,z); if (f.floor[std::size_t(i)] && room[std::size_t(i)]>=3) beds.push_back(i); }
     std::stable_sort(beds.begin(),beds.end(),[&](int i, int j) { return f.open[std::size_t(i)]<f.open[std::size_t(j)]; }); const double each=B.lie()/(c*c); const std::size_t most=std::size_t(s.people*each); if (beds.size()>most) beds.resize(most); v.sleepers=beds.size()/each; if (beds.empty()) { v.cost=v.build*(1/std::max(.05,std::min(t.stay,30.))+1/std::max(t.patience,.1))+bail; v.net=-v.cost; return v; }
-    if (f.mean.size()!=std::size_t(n)) { f.mean.assign(std::size_t(n),0); f.warm.assign(std::size_t(n),0); f.re.assign(std::size_t(n),0); f.im.assign(std::size_t(n),0); const double day=.12*std::sqrt(p.dayHours/24); for (int i=0;i<n;++i) { const double under=(b.ground-i/sheet-.5)*c; f.mean[std::size_t(i)]=float(under<0 ? 1 : dmath::exp(-under/2.6)); f.re[std::size_t(i)]=float(under<0 ? 1 : dmath::exp(-under/day)); } }
+    { // Far off it is as in open ground, whatever was reckoned there before.
+        const std::size_t pad=std::size_t(n)+4; const bool first=f.mean.size()!=pad; if (first) for (auto* a:{&f.mean,&f.warm,&f.re,&f.im}) a->assign(pad,0); const double day=.12*std::sqrt(p.dayHours/24); for (int z=0;z<b.nz;++z) { const double under=(b.ground-z-.5)*c; const float mean=float(under<0 ? 1 : dmath::exp(-under/2.6)), re=float(under<0 ? 1 : dmath::exp(-under/day)); for (int k=0;k<sheet;++k) { const int x=k%b.nx, y=k/b.nx; const auto I=std::size_t(z*sheet+k); if (first || x<=X0 || y<=Y0 || z<=Z0 || x>=X1 || y>=Y1 || z>=Z1) { f.mean[I]=mean; f.re[I]=re; f.warm[I]=f.im[I]=0; } } } }
     static thread_local std::vector<float> q; q.assign(std::size_t(n),0); for (int i:beds) q[std::size_t(i)]=float(B.watts*.8/each);
     const auto link=[&](int i, int j) { const double a=K[std::size_t(i)], d=K[std::size_t(j)]; const bool A=!solid(i), D=!solid(j); return A&&D ? a*c : A ? c*c/(1/still+c/(2*d)) : D ? c*c/(1/still+c/(2*a)) : c*2*a*d/(a+d); };
     static thread_local std::vector<float> lx, ly, lz; lx.assign(std::size_t(n),0); ly.assign(std::size_t(n),0); lz.assign(std::size_t(n),0); for (int z=Z0;z<=Z1;++z) for (int y=Y0;y<=Y1;++y) for (int x=X0;x<=X1;++x) { const int i=b.at(x,y,z); if (x+1<b.nx) lx[std::size_t(i)]=float(link(i,i+1)); if (y+1<b.ny) ly[std::size_t(i)]=float(link(i,i+b.nx)); if (i+sheet<n) lz[std::size_t(i)]=float(link(i,i+sheet)); }
-    const int wx=X1-X0-1, wy=Y1-Y0-1, wz=Z1-Z0-1, in=wx*wy*wz; for (int go=0;go<std::max(5,turns/2);++go) for (int e=0;e<in;++e) { const int a_=go&1 ? in-1-e : e, i=b.at(X0+1+a_%wx,Y0+1+a_/wx%wy,Z0+1+a_/(wx*wy)); const auto I=std::size_t(i); if (Gn[I]>1e8f) { f.mean[I]=f.re[I]=1; f.im[I]=f.warm[I]=0; continue; } const int x=i%b.nx, y=i/b.nx%b.ny; double g=Gn[I], m=g, r=g, im=0, w=q[I]; const auto on=[&](double l, int j) { const auto J=std::size_t(j); g+=l; m+=l*f.mean[J]; r+=l*f.re[J]; im+=l*f.im[J]; w+=l*f.warm[J]; };
-        if (x) on(lx[I-1],i-1); if (x+1<b.nx) on(lx[I],i+1); if (y) on(ly[I-std::size_t(b.nx)],i-b.nx); if (y+1<b.ny) on(ly[I],i+b.nx); if (i>=sheet) on(lz[I-std::size_t(sheet)],i-sheet); if (i+sheet<n) on(lz[I],i+sheet);
-        const double ic=cap[I]*turn, over=1/(g*g+ic*ic); f.mean[I]=float(m/g); f.warm[I]=float(w/g); f.re[I]=float((r*g+im*ic)*over); f.im[I]=float((im*g-r*ic)*over); }
+    // Four cells of a row at once, by turns those that touch only the others; each goes a little past where its neighbours pull it, which gets there sooner. The swing of the day lags behind, and what lags must not go far past: over 1.33 it would never come to rest.
+    { using elastic::Four; using elastic::four; using elastic::load; static thread_local std::vector<float> go[2], over, whole, ic; for (auto* a:{&go[0],&go[1],&over,&whole,&ic}) a->assign(std::size_t(n)+4,0); K.resize(std::size_t(n)+4); q.resize(std::size_t(n)+4,0); Gn.resize(std::size_t(n)+4,0); for (auto* a:{&lx,&ly,&lz}) a->resize(std::size_t(n)+4,0); const std::size_t nx=std::size_t(b.nx), up=std::size_t(sheet);
+        for (int z=Z0+1;z<Z1;++z) for (int y=Y0+1;y<Y1;++y) for (int x=X0+1;x<X1;++x) { const auto I=std::size_t(b.at(x,y,z)); if (Gn[I]>1e8f) { f.mean[I]=f.re[I]=1; f.im[I]=f.warm[I]=0; continue; } const double g=double(Gn[I])+lx[I-1]+lx[I]+ly[I-nx]+ly[I]+lz[I-up]+lz[I], i_=cap[I]*turn; whole[I]=float(1/g); ic[I]=float(i_/g); over[I]=float(1/(g*(1+i_/g*(i_/g)))); go[(x+y+z)&1][I]=1.5f; }
+        for (int t=0;t<std::max(4,turns/3);++t) for (int side=0;side<2;++side) for (int z=Z0+1;z<Z1;++z) for (int y=Y0+1;y<Y1;++y) for (int x=X0+1;x<X1;x+=4) { const auto I=std::size_t(b.at(x,y,z)); const Four m=load(&go[side][I]); if (!(m[0]>0 || m[1]>0 || m[2]>0 || m[3]>0)) continue; const Four a=load(&lx[I-1]), d=load(&lx[I]), e=load(&ly[I-nx]), h_=load(&ly[I]), l=load(&lz[I-up]), u=load(&lz[I]), G_=load(&Gn[I]), k=load(&ic[I]), w=load(&over[I]), o=load(&whole[I]);
+            const auto round=[&](const std::vector<float>& v) { return a*load(&v[I-1])+d*load(&v[I+1])+e*load(&v[I-nx])+h_*load(&v[I+nx])+l*load(&v[I-up])+u*load(&v[I+up]); }; const Four less=m*four(.8f); const auto set=[&](std::vector<float>& v, const Four& to, const Four& far) { const Four was=load(&v[I]); elastic::store(&v[I],was+far*(to-was)); };
+            const Four re=G_+round(f.re), im=round(f.im); set(f.mean,(G_+round(f.mean))*o,m); set(f.warm,(load(&q[I])+round(f.warm))*o,m); set(f.re,(re+im*k)*w,less); set(f.im,(im-re*k)*w,less); } }
     // ----- what it is worth to lie, sit and work there
     const double air=dmath::pow(p.airDense/1.22,.6), R0=.155*(1.1+2.2*B.fur), skinC=33.5, rest=.75*B.watts/B.skinM2; const auto lack=[&](double T, double wind) { const double R=R0+1/(4.5+7*air*dmath::pow(std::max(wind,.05),.6)); return std::max(0.,(skinC-T)/R-rest)*B.skinM2*.75; };
     const double nights=8*365., fire=t.fuelHours*20, MJ=nights/2*3600/1e6; const auto idle=[&](double x) { return 900*ramp(29,46,x)*t.hand; }; const double lux0=11000*s.light*(.25+.75*p.clear), wants=120/(s.eyes*s.eyes);
@@ -209,26 +213,46 @@ inline ::genesis::world::mass::Mass mass(const Site& s, const Block& b, std::uin
         for (int i=0;i<fine*fine*fine;++i) m.cells[m.at(x*fine+i%fine,y*fine+i/fine%fine,z*fine+i/(fine*fine))]=e; } return m;
 }
 struct Kept { Block block; Verdict verdict; Recipe recipe; int tried=0, stood=0; };
-struct Dice { std::uint64_t r; double roll() { r+=0x9e3779b97f4a7c15ull; std::uint64_t z=r; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return double((z^z>>31)>>11)*0x1p-53; } int pick(int n) { return std::min(n-1,int(roll()*n)); } double bell() { return (roll()+roll()+roll()+roll()-2)*1.7; } };
-/// Trials and errors of many generations: an act more, one less, one done otherwise. At first much is let pass that is worse or would not hold, less and less
-/// later. Afterwards hands go over what came out cell by cell. What is given back stands and pays, or it is the untouched ground.
-inline Kept live(const Site& s, const Block& from, std::uint64_t seed, int trials=12000, int polish=4000, int again=2) {
-    Dice d{(seed^0x5851f42d4c957f2dull)*0xd1342543de82ef95ull}; for (int i=0;i<4;++i) d.r^=std::uint64_t(d.roll()*0x1p52)<<11; Kept best; best.block=from; best.verdict=judge(s,from); const int kinds=int(s.have.size()), sheet=from.nx*from.ny; const double scale=60*std::max(1.,s.time.hand)*std::min<double>(s.people,12), mx=(from.nx-1)/2., my=(from.ny-1)/2.;
-    const auto mark=[&](const Verdict& w, double hard) { return w.net-hard*scale*(.35*w.over+.5*w.loose); }; const auto whole=[](const Verdict& w) { return w.over<=0 && w.loose<=0; }; const auto keep=[&](const Verdict& w, const Block& b, const Recipe& r) { if (!whole(w) || w.net<=best.verdict.net) return; const auto sure=judge(s,b); if (whole(sure) && sure.net>best.verdict.net) { best.verdict=sure; best.block=b; best.recipe=r; } };
-    const auto fresh=[&](const Recipe& r) { Act a; a.stuff=d.roll()<.45 ? 0 : 3+d.pick(kinds-2); a.square=d.roll()<.5 ? 2 : d.roll()<.5 ? 4 : 9; if (!r.empty() && d.roll()<.7) { const auto& o=r[std::size_t(d.pick(int(r.size())))]; a.x=o.x+d.bell()*o.rx*.5; a.y=o.y+d.bell()*o.ry*.5; a.z=o.z+d.bell()*1.5; const double k=.45+.8*d.roll(); a.rx=o.rx*k; a.ry=o.ry*k; a.rz=o.rz*(.45+.8*d.roll()); a.turn=o.turn; if (d.roll()<.5) a.square=o.square; } else { a.x=mx+d.bell()*4; a.y=my+d.bell()*4; a.z=from.ground+d.bell()*3; a.rx=.6+d.roll()*7; a.ry=d.roll()<.5 ? a.rx : .6+d.roll()*7; a.rz=.6+d.roll()*5; a.turn=d.roll()<.7 ? 0 : d.roll()*kPi; } return a; };
-    Recipe r; Fields f; Verdict v=best.verdict;
-    for (int k=0;k<trials;++k) {
-        const double at=double(k)/trials, heat=scale*(1.5*(1-at)*(1-at)+.01), hard=.15+2.5*at*at; Recipe t=r; const double how=d.roll();
-        if (t.empty() || (how<.2 && t.size()<14)) { const auto a=fresh(t); if (d.roll()<.7) t.push_back(a); else t.insert(t.begin()+d.pick(int(t.size())+1),a); if (d.roll()<.3 && t.size()<14) t.push_back(fresh(t)); } else if (how<.32) t.erase(t.begin()+d.pick(int(t.size()))); else if (how<.38 && t.size()>1) std::swap(t[std::size_t(d.pick(int(t.size())))],t[std::size_t(d.pick(int(t.size())))]);
-        else if (how<.46) { auto& a=t[std::size_t(d.pick(int(t.size())))]; if (d.roll()<.6 && a.stuff) a.stuff=3+d.pick(kinds-2); else a.square=d.roll()<.4 ? 2 : d.roll()<.5 ? 4 : 9; }
-        else { const double far=.25+1.6*(1-at); const int n=d.roll()<.3 ? 2 : 1; for (int q=0;q<n;++q) { auto& a=t[std::size_t(d.pick(int(t.size())))]; switch (d.pick(8)) { case 0: a.x+=d.bell()*far; break; case 1: a.y+=d.bell()*far; break; case 2: a.z+=d.bell()*far; break; case 3: a.rx+=d.bell()*far; break; case 4: a.ry+=d.bell()*far; break; case 5: a.rz+=d.bell()*far; break; case 6: { const double g=1+.25*d.bell()*far; a.rx*=g; a.ry*=g; a.rz*=g; break; } default: { const double g=1+.2*d.bell()*far, x=a.x, y=a.y; for (auto& o:t) { o.x=x+(o.x-x)*g; o.y=y+(o.y-y)*g; o.rx*=g; o.ry*=g; } } } a.rx=std::clamp(a.rx,.55,9.); a.ry=std::clamp(a.ry,.55,9.); a.rz=std::clamp(a.rz,.55,9.); } }
-        const Block b=done(s,from,t); ++best.tried; const double least=heat*dmath::log(std::max(d.roll(),1e-12)); auto w=judge(s,b,f={},24,false); if (mark(w,hard)-mark(v,hard)<least) continue; ++best.stood; Fields g; w.over=detail::stands(s,b,g,40,w.worst,(mark(w,hard)-mark(v,hard)-least)/(hard*scale*.35)); if (mark(w,hard)-mark(v,hard)<least) continue; r=t; v=w; keep(w,b,r); if (k%97==0 && at>.5 && best.verdict.net>v.net+scale*2) { r=best.recipe; v=best.verdict; }
+/// What both searches of a house share: the state and the trial with their fields, and how strict to be with what would not hold.
+struct Trials {
+    struct Shape { Block block; Recipe recipe; Fields fields; Verdict verdict; };
+    const Site& site; Shape now, trial; int turns, solves; double scale;
+    Trials(const Site& s, int turns_, int solves_) : site(s), turns(turns_), solves(solves_), scale(60*std::max(1.,s.time.hand)*std::min<double>(s.people,12)) {}
+    static bool whole(const Verdict& w) { return w.over<=0 && w.loose<=0; } double marked(const Verdict& w, double hard) const { return w.net-hard*scale*(.35*w.over+.5*w.loose); }
+    /// Without the question whether it stands, which can only make it worse.
+    void look() { auto& t=trial.fields; const auto& n=now.fields; t.mean=n.mean; t.warm=n.warm; t.re=n.re; t.im=n.im; trial.verdict=judge(site,trial.block,t,turns,false); }
+    double stand(double hard, double least) { auto& w=trial.verdict; trial.fields.u=now.fields.u; trial.fields.w=now.fields.w; w.over=detail::stands(site,trial.block,trial.fields,solves,w.worst,(marked(w,hard)-least)/(hard*scale*.35)); return marked(w,hard); }
+    void take() { std::swap(now,trial); } bool good(double& worth) const { worth=now.verdict.net; return whole(now.verdict); } Shape shape() const { return now; } void back(const Shape& s) { now=s; } double slack() const { return scale*2; }
+    bool prove(Shape& s, double& worth) const { s.verdict=judge(site,s.block,s.fields,400); worth=s.verdict.net; return whole(s.verdict); }
+};
+/// First with lumps of stuff: an act more, one less, one done otherwise.
+struct Lumps : Trials {
+    const Block& from; int kinds; double mx, my; Lumps(const Site& s, const Block& b) : Trials(s,24,40), from(b), kinds(int(s.have.size())), mx((b.nx-1)/2.), my((b.ny-1)/2.) { now.block=b; now.verdict=judge(s,b); }
+    double hard(double at) const { return .15+2.5*at*at; } double heat(double at) const { return scale*(1.5*(1-at)*(1-at)+.01); } double mark(double at) const { return marked(now.verdict,hard(at)); } double hope(double at) { look(); return marked(trial.verdict,hard(at)); } double weigh(double at, double least) { return stand(hard(at),least); }
+    Act fresh(seek::Dice& d, const Recipe& r) const { Act a; a.stuff=d.roll()<.45 ? 0 : 3+d.pick(kinds-2); a.square=d.roll()<.5 ? 2 : d.roll()<.5 ? 4 : 9; if (!r.empty() && d.roll()<.7) { const auto& o=r[std::size_t(d.pick(int(r.size())))]; a.x=o.x+d.bell()*o.rx*.5; a.y=o.y+d.bell()*o.ry*.5; a.z=o.z+d.bell()*1.5; const double k=.45+.8*d.roll(); a.rx=o.rx*k; a.ry=o.ry*k; a.rz=o.rz*(.45+.8*d.roll()); a.turn=o.turn; if (d.roll()<.5) a.square=o.square; } else { a.x=mx+d.bell()*4; a.y=my+d.bell()*4; a.z=from.ground+d.bell()*3; a.rx=.6+d.roll()*7; a.ry=d.roll()<.5 ? a.rx : .6+d.roll()*7; a.rz=.6+d.roll()*5; a.turn=d.roll()<.7 ? 0 : d.roll()*kPi; } return a; }
+    bool change(seek::Dice& d, double at) {
+        auto& t=trial.recipe; t=now.recipe; const double how=d.roll(); const auto one=[&]() -> Act& { return t[std::size_t(d.pick(int(t.size())))]; };
+        if (t.empty() || (how<.2 && t.size()<14)) { const auto a=fresh(d,t); if (d.roll()<.7) t.push_back(a); else t.insert(t.begin()+d.pick(int(t.size())+1),a); if (d.roll()<.3 && t.size()<14) t.push_back(fresh(d,t)); } else if (how<.32) t.erase(t.begin()+d.pick(int(t.size()))); else if (how<.38 && t.size()>1) { auto& a=one(); std::swap(a,one()); }
+        else if (how<.46) { auto& a=one(); if (d.roll()<.6 && a.stuff) a.stuff=3+d.pick(kinds-2); else a.square=d.roll()<.4 ? 2 : d.roll()<.5 ? 4 : 9; }
+        else { const double far=.25+1.6*(1-at); const int n=d.roll()<.3 ? 2 : 1; for (int q=0;q<n;++q) { auto& a=one(); switch (d.pick(8)) { case 0: a.x+=d.bell()*far; break; case 1: a.y+=d.bell()*far; break; case 2: a.z+=d.bell()*far; break; case 3: a.rx+=d.bell()*far; break; case 4: a.ry+=d.bell()*far; break; case 5: a.rz+=d.bell()*far; break; case 6: { const double g=1+.25*d.bell()*far; a.rx*=g; a.ry*=g; a.rz*=g; break; } default: { const double g=1+.2*d.bell()*far, x=a.x, y=a.y; for (auto& o:t) { o.x=x+(o.x-x)*g; o.y=y+(o.y-y)*g; o.rx*=g; o.ry*=g; } } } a.rx=std::clamp(a.rx,.55,9.); a.ry=std::clamp(a.ry,.55,9.); a.rz=std::clamp(a.rz,.55,9.); } }
+        trial.block=done(site,from,t); return trial.block.s!=now.block.s;
     }
-    if (best.recipe.empty()) return again>0 ? live(s,from,seed+0x9e3779b97f4a7c15ull,trials,polish,again-1) : best;       // nobody finds everything at the first go
-    Block now=best.block; f={}; v=judge(s,now,f,60); std::vector<std::pair<int,std::uint8_t>> undo; const Recipe held=best.recipe;
-    for (int k=0;k<polish;++k) { const double at=double(k)/polish, heat=scale*(.04*(1-at)+.001); int i=0; for (int go=0;go<400;++go) { i=now.at(1+d.pick(now.nx-2),1+d.pick(now.ny-2),1+d.pick(now.nz-2)); const bool a=now.s[std::size_t(i)]; if (a!=bool(now.s[std::size_t(i+1)]) || a!=bool(now.s[std::size_t(i-1)]) || a!=bool(now.s[std::size_t(i+now.nx)]) || a!=bool(now.s[std::size_t(i-now.nx)]) || a!=bool(now.s[std::size_t(i+sheet)]) || a!=bool(now.s[std::size_t(i-sheet)])) break; }
-        const int side[6]{1,-1,now.nx,-now.nx,sheet,-sheet}; int to=now.s[std::size_t(i+side[d.pick(6)])]; if (d.roll()<.25) to=d.roll()<.5 ? 0 : 3+d.pick(kinds-2); undo.clear(); const auto put=[&](int j) { const int x=j%now.nx, y=j/now.nx%now.ny, z=j/sheet; if (x<1 || y<1 || z<1 || x>now.nx-2 || y>now.ny-2 || z>now.nz-2) return; const int c=to && z<now.ground ? now.born(z) : to==1 || to==2 ? 3 : to; auto& q=now.s[std::size_t(j)]; if (q!=c) { undo.push_back({j,q}); q=std::uint8_t(c); } }; put(i); if (d.roll()<.35) put(i+side[d.pick(6)]); if (undo.empty()) continue;
-        ++best.tried; const double least=heat*dmath::log(std::max(d.roll(),1e-12)); auto w=judge(s,now,f,14,false); bool yes=mark(w,2)-mark(v,2)>=least; if (yes) { ++best.stood; w.over=detail::stands(s,now,f,16,w.worst,(mark(w,2)-mark(v,2)-least)/(2*scale*.35)); yes=mark(w,2)-mark(v,2)>=least; } if (yes) { v=w; keep(w,now,held); } else for (std::size_t q=undo.size();q-->0;) now.s[std::size_t(undo[q].first)]=undo[q].second; }
-    return best;
+};
+/// Then hands go over what came out, cell by cell.
+struct Touches : Trials {
+    int kinds; Touches(const Site& s, Shape first) : Trials(s,14,16), kinds(int(s.have.size())) { now=std::move(first); trial.recipe=now.recipe; }
+    double heat(double at) const { return scale*(.04*(1-at)+.001); } double mark(double) const { return marked(now.verdict,2); } double hope(double) { look(); return marked(trial.verdict,2); } double weigh(double, double least) { return stand(2,least); }
+    bool change(seek::Dice& d, double) {
+        trial.block=now.block; auto& b=trial.block; const int sheet=b.nx*b.ny, side[6]{1,-1,b.nx,-b.nx,sheet,-sheet}; int i=0; for (int go=0;go<400;++go) { i=b.at(1+d.pick(b.nx-2),1+d.pick(b.ny-2),1+d.pick(b.nz-2)); const bool a=b.s[std::size_t(i)]; bool edge=false; for (int q:side) edge=edge || a!=bool(b.s[std::size_t(i+q)]); if (edge) break; }
+        int to=b.s[std::size_t(i+side[d.pick(6)])]; if (d.roll()<.25) to=d.roll()<.5 ? 0 : 3+d.pick(kinds-2); bool any=false; const auto put=[&](int j) { const int x=j%b.nx, y=j/b.nx%b.ny, z=j/sheet; if (x<1 || y<1 || z<1 || x>b.nx-2 || y>b.ny-2 || z>b.nz-2) return; const int c=to && z<b.ground ? b.born(z) : to==1 || to==2 ? 3 : to; auto& q=b.s[std::size_t(j)]; if (q!=c) { any=true; q=std::uint8_t(c); } }; put(i); if (d.roll()<.35) put(i+side[d.pick(6)]); return any;
+    }
+};
+/// Trials and errors of many generations (src/Seek.h). What is given back stands and pays, or it is the untouched ground.
+inline Kept live(const Site& s, const Block& from, std::uint64_t seed, int trials=12000, int polish=4000, int again=2) {
+    Kept best; best.block=from; best.verdict=judge(s,from); const auto count=[&](const auto& q) { best.tried+=q.tried; best.stood+=q.weighed; }; const auto d=seek::dice(seed);
+    // The last word has a look from nothing, so that it depends on the block alone.
+    const auto keep=[&](auto& q) { for (;q.any() && q.best()>best.verdict.net;q.drop()) { const auto& h=q.shape(); const auto sure=judge(s,h.block); if (Trials::whole(sure) && sure.net>best.verdict.net) { best.block=h.block; best.recipe=h.recipe; best.verdict=sure; return; } } };
+    Lumps lumps(s,from); seek::Search<Lumps> a{lumps,d,trials,best.verdict.net}; a.step(trials); count(a); keep(a); if (best.recipe.empty()) return again>0 ? live(s,from,seed+0x9e3779b97f4a7c15ull,trials,polish,again-1) : best;       // nobody finds everything at the first go
+    Touches touches(s,a.shape()); seek::Search<Touches> b{touches,a.luck,polish,best.verdict.net}; b.step(polish); count(b); keep(b); return best;
 }
 } // namespace aiverse::genesis::cells
