@@ -122,10 +122,10 @@ function words(all) {
 // On a phone the picture is the film: of the words two lines stand over it, a touch opens all of them, and the next chapters keep to what was chosen (universe.css: more, whole).
 function fold() { const e = $('.story'), p = $('.story p'); e.classList.toggle('more', e.classList.contains('whole') || p.scrollHeight > p.clientHeight + 3); }
 $('.story').addEventListener('click', () => { if (!$('.story').classList.contains('more')) return; $('.story').classList.toggle('whole'); fold(); }); addEventListener('resize', () => { if (!el.hidden) fold(); });
-let hushed = -1e9, quiet = 0;
+let hushed = -1e9, quiet = 0, pace = 0;
 const step = way => way < 0 ? [...CHAPTERS].reverse().find(c => c.s < s - 1.2) : CHAPTERS.find(c => c.s > s + .05);
 function tick(now) {
-  raf = requestAnimationFrame(tick); const dt = Math.min(.1, Math.max(0, now - then) / 1000), was = s; then = now;
+  raf = requestAnimationFrame(tick); const dt = Math.min(.1, Math.max(0, now - then) / 1000), was = s; then = now; pace = dt;
   if (!hand.on && (hand.turn || hand.tilt || hand.near !== 1)) { const k = Math.exp(-3.2 * dt); hand.turn *= k; hand.tilt *= k; hand.near **= k; if (Math.abs(hand.turn) + Math.abs(hand.tilt) + Math.abs(hand.near - 1) < .01) { hand.turn = hand.tilt = 0; hand.near = 1; } }
   const stands = holds(now, dt); if (playing && !stands) { s = Math.min(C.END, s + dt); if (s >= C.END) play(false); }
   spin += ((playing ? .022 : .008) * (calm ? 0 : 1) - spin) * Math.min(1, dt * 2); const landed = descend(); view.moment(C.moment(s, !!visit && !!visit.goes), spin); sound.at(s, playing); voice.at(s, playing);
@@ -207,8 +207,8 @@ function rehearse() {
   if (view.lean || calm || visit) return () => {}; const me = opening; let on = true; (async () => { for (const f of [prepare, gather]) { begin(f); const v = visit; while (on && visit === v && v && !v.ready && !v.never) await wait(100); if (!on || me !== opening || visit !== v) return; part(true); } })();
   return () => { on = false; if (me === opening) part(true); };
 }
-/// Over a visit that cannot be: the teller ends the line he is in.
-function leap(to) { s = to; voice.leap(to); }
+/// Over a visit that cannot be: the half second of the story it stands for goes by at the pace of the rest, so the picture does not jump, no words of it are shown, and the teller ends the line he is in.
+function leap(to) { s = Math.min(to, Math.max(s, C.full(C.bare(s) + pace))); voice.leap(s); wrote = then; }
 /// A visit that ends without a place (no such list, no net) is never waited for.
 function begin(f) { f().catch(e => console.warn(e)); const v = visit; if (v && !v.was) v.never = true; }
 /// Each place the film visits, and how long it stays there. If the place is not ready by then, the film waits over it, PATIENCE seconds at most, instead of leaving it out: always just before the visit, or right where somebody has wound to.

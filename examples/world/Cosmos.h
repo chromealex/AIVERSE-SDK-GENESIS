@@ -158,7 +158,7 @@ public:
         Vec eye=Vec{system[0],system[1],system[2]}+back*off; if(side_!=0 || tip_!=0 || closest_!=1) for(int k=0;k<kBalls;++k) { const double* B=system+9+4*k; const Vec c{B[0],B[1],B[2]}, v=eye-c; const double far=length(v), least=B[3]*1.012; if(B[3]>0 && far<least && far>0) eye=c+v*(least/far); }
         Block u{}; const double asp=double(w)/h, lens=kLens*(1+(tall-1)*aim[18]); wide_[0]=lens*asp; wide_[1]=lens;
         // The wheel led beside the middle: the eye keeps its place, only the look turns.
-        const Vec ahead=normalize(back+right*beside_[0]+up*beside_[1]), across=normalize(right-ahead*dot(right,ahead)); put(u.right,across,lens*asp); put(u.up,cross(ahead,across),lens); put(u.back,ahead,double(q_.soft)); put(u.view,home_+back*dist_,2*lens/h);
+        const Vec ahead=normalize(back+right*beside_[0]+up*beside_[1]), across=normalize(right-ahead*dot(right,ahead)); put(u.right,across,lens*asp); put(u.up,cross(ahead,across),lens); put(u.back,ahead,double(q_.soft)); put(u.view,home_+back*dist_,2*lens/h); put(u.from,back*dist_,0);      // from: the eye counted from home, for next to it a float of the Galaxy's size is too coarse
         put(u.eye,eye,off); u.sky[0]=float(now.near*(1+(tall-1)*.6)); u.sky[1]=float(now.stars); u.sky[2]=float(now.sky); u.sky[3]=float(now.solar);
         for(int i=0;i<4;++i) { u.sun[i]=float(system[(i==3 ? 8 : 6+i)%9]); u.fall[i]=float(system[9+8*kBalls+i]); u.world[i]=float(system[13+8*kBalls+i]); u.late[i]=float(system[17+8*kBalls+i]); for(int k=0;k<kBalls;++k) { u.ball[k][i]=float(system[9+4*k+i]); u.mood[k][i]=float(system[9+4*(kBalls+k)+i]); } }
         put(u.home,home_,1-smooth(.36,.47,13.797-now.gyr)); put(u.hit,{.317,-.871,.375},0);      // plants on land; where the asteroid struck, on the map of its day
@@ -185,7 +185,7 @@ public:
         // On the way out the Galaxy lies as its band is seen from the Earth, so the one opens into the other: its pictures are drawn with the camera turned into its own axes.
         const bool out=away(); const Vec pole{.36,-.48,.80}, middle{.80,.60,0}, third=cross(pole,middle), inner=out ? normalize(home_*-1.) : middle, side=cross(Vec{0,0,1},inner); const auto own=[&](Vec v) { return inner*dot(v,middle)+side*dot(v,third)+Vec{0,0,1}*dot(v,pole); };
         put(u.middle,inner,out ? 1 : 0); u.vast[0]=out ? 1.f : 0.f; u.vast[1]=float(kSeen/std::max(double(size_[0]),1.)); u.vast[2]=float(out ? smooth(.10,.55,far*size_[0]/kSeen) : 0); u.vast[3]=out ? float(galaxies_) : 0.f;
-        const Block level=u; const auto lying=[&](bool on) { if(!out) return; float *a[]{u.right,u.up,u.back}; const float* b[]{level.right,level.up,level.back}; for(int i=0;i<3;++i) { const Vec v{b[i][0],b[i][1],b[i][2]}; put(a[i],on ? own(v) : v,b[i][3]); } if(on) put(u.view,home_+own(back)*dist_,2*kLens/h); else from(false); };
+        const Block level=u; const auto lying=[&](bool on) { if(!out) return; float *a[]{u.right,u.up,u.back}; const float* b[]{level.right,level.up,level.back}; for(int i=0;i<3;++i) { const Vec v{b[i][0],b[i][1],b[i][2]}; put(a[i],on ? own(v) : v,b[i][3]); } if(on) put(u.view,home_+own(back)*dist_,2*kLens/h); else from(false); put(u.from,(on ? own(back) : back)*dist_,0); };
         const bool blast=now.bang<6.8; u.pass[2]=float(now.bang); u.pass[3]=float(kAfar*std::clamp(close_,.6,1.25));
         const bool solar=now.solar>.003, all=now.solar>.997; into(soft_); if((!blast || now.bang>5) && !all) { run(Fog,noise_,pictures_[Relic]); dev.draw(3); } if(blast) { run(Blast,noise_); dev.draw(3); }
         if(solar) { run(all ? Dust : DustOver,noise_); dev.draw(3); }
@@ -230,7 +230,7 @@ public:
 private:
     enum Part { Fog, Blast, White, Sparks, Web, Lights, Edge, Host, Stars, Field, Dust, DustOver, Balls, Earth, Birth, Fall, Grains, Lift, Blur, Film, kParts };
     static constexpr int kWide=512, kSats=8; static constexpr std::size_t kKeys=8;
-    struct Block { float right[4], up[4], back[4], view[4], focus[4], key[4], fog[4], show[4], more[4], cold[4], hot[4], disc[4], form[4], pass[4], sats[kSats][4], ways[kSats][4], eye[4], sky[4], sun[4], fall[4], world[4], late[4], home[4], hit[4], ball[kBalls][4], mood[kBalls][4], near[4], birth[4], theia[4], tear[4], spot[4], clods[4], clod[16][4], rock[4], point[4], aim[4], middle[4], vast[4]; };
+    struct Block { float right[4], up[4], back[4], view[4], focus[4], key[4], fog[4], show[4], more[4], cold[4], hot[4], disc[4], form[4], pass[4], sats[kSats][4], ways[kSats][4], eye[4], sky[4], sun[4], fall[4], world[4], late[4], home[4], hit[4], ball[kBalls][4], mood[kBalls][4], near[4], birth[4], theia[4], tear[4], spot[4], clods[4], clod[16][4], rock[4], point[4], aim[4], from[4], middle[4], vast[4]; };
     CosmosQuality q_; bool on_=false, homing_=false; std::string error_; double seconds_=0, held_=99, yaw_=.6, pitch_=.35, close_=1, closer_=1, closest_=1, side_=0, tip_=0, round_=0, dist_=1, beside_[2]{0,0}, wide_[2]{kLens,kLens};      // beside_: how far from the middle of the picture the thing looked at stands, tangents
     Vec home_{0,0,0}; int ages_=1; Mark sun_;
     gfx::ShaderHandle shaders_[kParts]; gfx::PipelineHandle pipes_[kParts]; gfx::BufferHandle quad_; gfx::TextureHandle noise_, pictures_[kPictures], past_, dots_, soft_, main_, glow_[2]; std::array<gfx::TextureHandle,kKeys> steps_{};
@@ -264,7 +264,7 @@ private:
         const Vec back{u.back[0],u.back[1],u.back[2]}, v=at-(home_+back*dist_); const double z=-dot(v,back); if(z<=0) return; sun_.x=float(.5+.5*dot(v,{u.right[0],u.right[1],u.right[2]})/(z*u.right[3])); sun_.y=float(.5-.5*dot(v,{u.up[0],u.up[1],u.up[2]})/(z*u.up[3])); sun_.strength=float(smooth(kBirth-.03,kBirth+.1,t)*(1-now.cloud));
     }
 
-    static constexpr const char* kBlock=R"(layout(std140) uniform U0 { vec4 uRight,uUp,uBack,uView,uFocus,uKey,uFog,uShow,uMore,uCold,uHot,uDisc,uForm,uPass,uSats[8],uWays[8],uEye,uSky,uSun,uFall,uWorld,uLate,uHome,uHit,uBall[20],uMood[20],uNear,uBirth,uTheia,uTear,uSpot,uClods,uClod[16],uRock,uPoint,uAim,uMiddle,uVast; };
+    static constexpr const char* kBlock=R"(layout(std140) uniform U0 { vec4 uRight,uUp,uBack,uView,uFocus,uKey,uFog,uShow,uMore,uCold,uHot,uDisc,uForm,uPass,uSats[8],uWays[8],uEye,uSky,uSun,uFall,uWorld,uLate,uHome,uHit,uBall[20],uMood[20],uNear,uBirth,uTheia,uTear,uSpot,uClods,uClod[16],uRock,uPoint,uAim,uFrom,uMiddle,uVast; };
 vec4 seat(vec3 w){ return vec4(dot(w,uRight.xyz)/uRight.w,dot(w,uUp.xyz)/uUp.w,0.,-dot(w,uBack.xyz)); }
 )";
     static constexpr const char* kFull="out vec2 vUv; void main(){ vUv=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); gl_Position=vec4(vUv*2.-1.,0.,1.); }\n";
@@ -280,19 +280,21 @@ vec3 milky(vec3 d){ float b=dot(d,kPole), m=max(dot(d,kMiddle),0.), wob=ns(d*3.1
 #endif
 )";
     // Stars. The first third is the sky for good. The others stand around the place the camera goes to, in cubes each half as large as the one before it, so there are always some to fly past.
+    // A cube keeps its fifth of the points for as long as it is seen: on the way in the largest, faded out by then, becomes the smallest, and no star changes its place.
     static constexpr const char* kFieldV=R"(
 out vec2 vQ; out vec3 vC;
 uint mixed(uint x){ x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; return x^x>>16; } float part(uint x){ return float(x>>8)/16777216.; }
 void main(){ int i=gl_InstanceID; bool sky=i%3==0; uint h=mixed(uint(i)*7u+3u); float oct=0., f=0.;
-  if(!sky){ float base=floor(uSun.z); f=uSun.z-base; oct=float((i/3)%5); h=mixed(uint(i)*7u+3u+uint(int(base+oct)+64)*7919u); }
+  if(!sky){ float base=floor(uSun.z); f=uSun.z-base; oct=mod(float((i/3)%5)-base,5.); h=mixed(uint(i)*7u+3u+uint(int(base+oct)+64)*7919u); }
   vec4 a,b; for(int n=0;n<4;++n){ a[n]=part(h); h=mixed(h+1u); b[n]=part(h); h=mixed(h+1u); }
   float big=pow(b.x,sky?11.:7.), k; vec3 w; if(sky){ float z1=a.x*2.-1., p=a.y*6.2831853; vec3 d=vec3(sqrt(1.-z1*z1)*vec2(cos(p),sin(p)),z1); if(a.z<.55)d=normalize(d-kPole*dot(d,kPole)*(1.-.22*a.w)); w=uMiddle.w>.5?uMiddle.xyz*dot(d,kMiddle)+cross(vec3(0.,0.,1.),uMiddle.xyz)*dot(d,cross(kPole,kMiddle))+vec3(0.,0.,dot(d,kPole)):d; k=uSky.z*(.10+2.6*big); }
-  else { float L=exp2(floor(uSun.z)+oct-.6); vec3 p=(a.xyz-.5)*2.*L; p.z*=min(1.,.32/L); w=p-(uView.xyz-uHome.xyz); float e=oct-f; k=uSky.y*(.10+2.0*big)*smoothstep(-.6,.6,e)*smoothstep(4.2,3.2,e)*smoothstep(1.,.75,length(p.xy)/L); }
+  else { float L=exp2(floor(uSun.z)+oct-.6); vec3 p=(a.xyz-.5)*2.*L; p.z*=min(1.,.32/L); w=p-uFrom.xyz; float e=oct-f; k=uSky.y*(.10+2.0*big)*smoothstep(-.6,.6,e)*smoothstep(4.,3.,e)*smoothstep(1.,.75,length(p.xy)/L); }
   float z=-dot(w,uBack.xyz); vec3 d=normalize(w);
   // The cloud stands before most of them, and its edge is not sharp.
   if(uShow.z>.01){ float g=acos(clamp(dot(d,-uBack.xyz),-1.,1.)), G=asin(min(1.45/max(uSky.x,1.46),1.)); k*=1.-uShow.z*smoothstep(1.05,.62,g/G); }
   if(k<.004||z<=0.){ gl_Position=vec4(0.,0.,-2.,1.); vQ=vec2(0.); vC=vec3(0.); return; }
-  vec3 c=mix(vec3(1.25,.78,.48),vec3(.62,.80,1.35),smoothstep(.15,.85,b.y)); float s=uView.w*z*(.62+1.5*big); vQ=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*2.; vC=c*k; gl_Position=seat(w+(uRight.xyz*vQ.x+uUp.xyz*vQ.y)*s); }
+  vec3 c=mix(vec3(1.25,.78,.48),vec3(.62,.80,1.35),smoothstep(.15,.85,b.y)); float r=.62+1.5*big, wide=max(r,1.), s=uView.w*z*wide;      // a point under a pixel wide would flash and step from pixel to pixel as it moves
+  vQ=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*2.; vC=c*k*(r/wide); gl_Position=seat(w+(uRight.xyz*vQ.x+uUp.xyz*vQ.y)*s); }
 )";
     // The disc the planets come from, lengths as in system() of cosmos.js: gas and dust around the young Sun, wound by its turning, with a gap where a planet has gathered.
     static constexpr const char* kDustF=R"(
