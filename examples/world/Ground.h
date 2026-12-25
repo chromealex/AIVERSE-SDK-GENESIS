@@ -837,6 +837,7 @@ public:
     static void put(float* f, float3 v, float w) { f[0]=v.x; f[1]=v.y; f[2]=v.z; f[3]=w; }
 public:
     std::vector<Wish> wishes;
+    std::function<bool(int body, Vec dir, double round)> roofed;      // whether a city laid over all the land hides the ground there and `round` metres about it: such a tile is not drawn
     /// How many points of the ground a pixel gets, at least, before a tile is split. At 1.25 the mean was over three a pixel:
     /// a thousand tiles on the screen, most of a minute for the workers, and no difference to the eye.
     bool smaller=true;              // pictures of tiles with their smaller ones; the card of a test has none
@@ -1553,6 +1554,7 @@ public:
             return many>1 && top-least<std::fabs(sum/many) ? sum/many : 0.;      // on a slope they are off this way here and that way there: one lift for all of it only makes the steps higher
         };
         const auto show=[&](const Node& n, const Key& k, int quarter) {
+            if (roofed && k.level>7 && roofed(k.body,planet::normalize(n.centre),n.tile.side(R)*.75)) return;
             // Water of the sea layer counts as well: without these words the bed is drawn too and stands through the wide facets of a sea seen from orbit.
             Shown s{&n,{},quarter,ball(n),out.layered && wet && !n.sunk && n.high<-60,(out.air.airy ? 0 : kVoid)|((sea || out.layered) && (n.low<3 || n.lake) ? kWet : 0)};
             s.u=uniforms(f,n,k,pixel,out.ago); std::copy(out.year,out.year+4,s.u.season); ages_|=out.ago>0; const double step=n.tile.side(R)/kGrid;

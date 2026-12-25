@@ -894,6 +894,7 @@ public:
         if (forest=trees.get(); !add(std::move(trees))) forest=nullptr;
         // No wild tree stands in a house or on a road, and those of the streets come from the map. One more, for 0 is no town at all.
         if (forest) { forest->felled=[] { pageFelled(); }; forest->bare=[](const std::string& tree) { pageCrown(tree.c_str()); }; }
+        ground.roofed=[this](int body, Vec dir, double round) { return settlers.abodes && settlers.abodes->roofed(body,dir,round); };
         if (cities && forest) forest->town({[this] { return cities->changes+1+(eruptions ? eruptions->changes*104729 : 0)+settledChanges()*7919; },[this](int body, Vec d) { return (body==cities->body() && cities->taken(d)) || settlers.paved(body,d)!=Paving::Wild; },
             [this](int body, Vec d, double m, const std::function<void(const ForestTown::Tree&)>& f) { if (body==cities->body()) cities->trees(d,m,[&](const town::Tree& t) { f({t.at,t.age,int(t.kind)}); }); },
             [this](int body, Vec d) { return eruptions && eruptions->covers(body,d); },cities->lamps});
@@ -2841,8 +2842,8 @@ public:
                 const bool under=submerged && int(i)==near;
                 // By how dark the water is, little by little, and by nothing the ground itself changes: the lamp grows with the distance of what it falls on. With one
                 // step at `lit` an eye at rest at 90 m had fine ground, the lamp went out over it, asked for coarse, was lit, and so on for ever.
-                const double dim=under ? undersea ? clampd(undersea->dim()*1.6,0,1) : 0 : 0, grain=under ? lean ? 1.3+3.7*dim : 1.8+.8*dim : 1, seen=under ? 260+(std::clamp(undersea ? undersea->sight() : 260.,lean ? 20. : 30.,lean ? 60. : 260.)-260)*dim : 1e30;
-                const auto pick=[&] { const auto t=pulse.scope("choose"); ground.choose(f,pixel*grain,planes,x.sea && !(sea && seaOf==int(i)),v,seen); };
+                const double dim=under ? undersea ? clampd(undersea->dim()*1.6,0,1) : 0 : 0, grain=under ? lean ? 1.3+3.7*dim : 1.8+.8*dim : 1, seen=under ? 260+(std::clamp(undersea ? undersea->sight() : 260.,lean ? 20. : 30.,lean ? 60. : 260.)-260)*dim : 1e30, step=!under && int(i)==near && settlers.abodes && settlers.abodes->roofed(near,planet::normalize(f.eye)) ? 3.5 : grain;      // under the roofs of a city over all the land nobody sees the ground
+                const auto pick=[&] { const auto t=pulse.scope("choose"); ground.choose(f,pixel*step,planes,x.sea && !(sea && seaOf==int(i)),v,seen); };
                 const std::size_t asked=ground.wishes.size(); const int wanted=ground.wanted, have=ground.have; pick();
                 // Tiles that have just come or changed places may stand higher than the ground the eye was kept over. It is lifted before anybody sees
                 // that, by this picture's own eye, for all that is drawn here goes by it; from the next picture on the camera knows the ground itself.
