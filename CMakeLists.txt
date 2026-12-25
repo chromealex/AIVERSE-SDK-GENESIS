@@ -149,6 +149,8 @@ set(files MorphRepair.h Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome
 # Planet history: evolution per biome, catastrophes, tree of life (ROADMAP 2c).
 # The body plans against Earth data (docs/body-validation.md).
 list(APPEND files BodyValidation.h)
+# Bodies grown from genes and chosen by their planet (docs/descent.md).
+list(APPEND files Soma.h Embryo.h Descent.h Flesh.h)
 list(APPEND files History.h)
 list(APPEND files Atlas.h)
 # Can the finished body live on its planet: bones, muscles, flight, heat, stance (docs/mechanics.md).
@@ -210,6 +212,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(bodyplan${mode} tests/BodyPlan.cpp)
   target_link_libraries(bodyplan${mode} PRIVATE genesis_package${mode})
   add_test(NAME bodyplan_${mode} COMMAND bodyplan${mode} "${CMAKE_BINARY_DIR}/evolution-${mode}.txt")
+  # Bodies grown from genes and chosen by their planet (src/Descent.h).
+  add_executable(descent${mode} tests/Descent.cpp)
+  target_link_libraries(descent${mode} PRIVATE genesis_package${mode})
+  add_test(NAME descent_${mode} COMMAND descent${mode})
   # Planet-dependent plant plans (src/PlantPlan.h) and the `plantplan` method.
   add_executable(plantplan${mode} tests/PlantPlan.cpp)
   target_link_libraries(plantplan${mode} PRIVATE genesis_package${mode})
