@@ -13,7 +13,7 @@
 // Nobody is told what to do frame by frame, and the same number of a person gives the same trade, pace and habits.
 #include "Beast.h"
 #include "Customs.h"
-#include "Streets.h"
+#include "Haul.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -73,11 +73,15 @@ public:
         // Far from the camera the errands go on without walls and neighbours, a few times a second.
         std::size_t next=0; for (std::size_t i=0;i<all_.size();++i) { if (next<near_.size() && near_[next]==i) { ++next; live(all_[i],dt+all_[i].owed,true); all_[i].owed=0; } else if ((all_[i].owed+=dt)>.12) { live(all_[i],all_[i].owed,false); all_[i].owed=0; } } part(dt); for (auto& q:tame_) graze(q,dt);
     }
+    /// Places to keep clear of, metres of the town: carriers on their way. Until told otherwise.
+    void yield(std::vector<Point> to) { carts_=std::move(to); }
+    /// Places of those near the camera who are in the open.
+    std::vector<Point> open() const { std::vector<Point> o; for (auto i:near_) if (!all_[i].inside) o.push_back({all_[i].x,all_[i].z}); return o; }
     /// The models of the page: numbers of Herd::kind(), -1: not here yet.
     struct Look { std::array<int,2> grown{-1,-1}; int elder=-1, child=-1, tame=-1; };
     static constexpr std::uint32_t kFirst=0xd0000000u;
     /// Everybody near the camera who is not behind a door, as Herd.h draws them. up, x, z: the middle of the town, its east and north; stride(kind): metres of one cycle of the walk.
-    template<class Stride> std::vector<Beast> beasts(Vec up, Vec x, Vec z, double radius, const Look& look, const Stride& stride) const {
+    template<class Stride> std::vector<Beast> beasts(Vec up, Vec x, Vec z, double radius, const Look& look, const Stride& stride, const Haul* haul=nullptr) const {
         std::vector<Beast> out; Point fire; const bool burns=sky_.dark>.05 && this->fire(fire); const auto put=[&](Beast& b, double px, double pz, double turn, double walked) { b.dir=planet::normalize(up*radius+x*px+z*pz); Vec e=planet::cross({0,1,0},b.dir); e=planet::length(e)>1e-9 ? planet::normalize(e) : Vec{1,0,0}; const Vec n=planet::cross(b.dir,e), w=x*std::sin(turn)+z*std::cos(turn); b.heading=std::atan2(planet::dot(w,e),planet::dot(w,n)); b.phase=walked/std::max(stride(b.kind)*b.size,.05); };
         for (auto i:near_) { const auto& q=all_[i]; if (q.inside) continue; Beast b; b.id=kFirst+(q.id&0x0fffffffu); b.kind=q.child() ? look.child : q.trade==Trade::Elder ? look.elder : look.grown[q.id&1]; if (b.kind<0) b.kind=look.grown[0]; if (b.kind<0) continue; b.size=float(q.child() && look.child>=0 ? .82+.36*(q.size-.55)/.42 : q.size); const double t=.9+.2*dice(q.id,30); b.tint[0]=float(t*(.97+.06*dice(q.id,31))); b.tint[1]=float(t); b.tint[2]=float(t*(.96+.08*dice(q.id,32))); b.was=q.was; b.act=q.act; b.blend=float(q.blend); b.led=true; put(b,q.x,q.z,q.turn,q.walked);
             double most=0; const auto lamp=[&](double x, double y, double z, double r, double g, double bl) { const double dx=x-q.x, dz=z-q.z, s=std::sin(q.turn), c=std::cos(q.turn), power=std::max({r,g,bl})/(.3+dx*dx+dz*dz); if (power<=most) return; most=power; b.lamp={dz*s-dx*c,y,dx*s+dz*c}; b.glow[0]=float(r); b.glow[1]=float(g); b.glow[2]=float(bl); };
@@ -85,6 +89,9 @@ public:
             if (customs_.speech==Speech::Flash && q.group && !strides(q.act)) { const auto& l=customs_.light; const double tall=folk_.heightM*q.size, k=says(q)*(.25+.75*sky_.dark); lamp(q.x+.42*body_*std::sin(q.turn),.66*tall,q.z+.42*body_*std::cos(q.turn),.55*k*l[0],.55*k*l[1],.55*k*l[2]); }
             out.push_back(b); }
         if (look.tame>=0) for (const auto& q:tame_) { Beast b; b.id=kFirst+0x08000000u+(q.id&0x07ffffffu); b.kind=look.tame; b.size=float(q.size); b.was=q.was; b.act=q.act; b.blend=float(q.blend); put(b,q.x,q.z,q.turn,q.walked); out.push_back(b); }
+        // Who walks beside a carrier, and the beast that bears or draws it.
+        if (haul) for (const auto& w:haul->all()) { if (!w.led || w.out<=0) continue; Point at; Beast b; b.was=Deed::Stand; b.act=Deed::Walk; b.blend=float(std::clamp(w.pace/.7,0.,1.)); if (haul->walker(w,at)) { b.id=kFirst+0x0c000000u+(w.id*2u&0x03ffffffu); b.kind=look.grown[w.id&1]>=0 ? look.grown[w.id&1] : look.grown[0]; b.size=float(.95+.1*dice(w.id,2)); if (b.kind>=0) { put(b,at.x,at.z,w.turn,w.walked); out.push_back(b); } }
+            if (look.tame>=0 && haul->beast(w,at)) { b.id=kFirst+0x0c000000u+(w.id*2u+1u&0x03ffffffu); b.kind=look.tame; b.size=float(w.size/body_); put(b,at.x,at.z,w.turn,w.walked); out.push_back(b); } }
         return out;
     }
     /// How brightly somebody shines who speaks with light, 0..1: in a meeting a wave runs through the figure, among few it is a pattern by turns.
@@ -271,6 +278,7 @@ private:
     void part(double dt) {
         const double r=.52*body_; cells_.clear(); const auto cell=[&](double x, double z) { return (std::int64_t(std::floor(x/r))<<32)^(std::int64_t(std::floor(z/r))&0xffffffff); }; for (auto i:near_) if (!all_[i].inside) cells_.push_back({cell(all_[i].x,all_[i].z),i}); std::sort(cells_.begin(),cells_.end());
         for (auto i:near_) { auto& q=all_[i]; if (q.inside || !strides(q.act) || q.ghost>0) continue; for (int a=-1;a<=1;++a) for (int b=-1;b<=1;++b) { const auto key=cell(q.x+a*r,q.z+b*r); for (auto it=std::lower_bound(cells_.begin(),cells_.end(),std::pair<std::int64_t,std::size_t>{key,0});it!=cells_.end() && it->first==key;++it) { if (it->second==i) continue; const auto& p=all_[it->second]; const double dx=q.x-p.x, dz=q.z-p.z, d=std::hypot(dx,dz), least=r*(q.size+p.size)*.5; if (d>=least) continue; const double push=std::min(least-d,1.1*dt), ux=d>1e-4 ? dx/d : std::cos(q.turn), uz=d>1e-4 ? dz/d : -std::sin(q.turn); q.x+=(ux+.6*std::cos(q.turn))*push; q.z+=(uz-.6*std::sin(q.turn))*push; } } }
+        for (const auto& c:carts_) for (auto i:near_) { auto& q=all_[i]; const double dx=q.x-c.x, dz=q.z-c.z, d=std::hypot(dx,dz), least=1.25*body_; if (q.inside || d>=least || d<1e-4) continue; const double push=std::min(least-d,1.4*dt); q.x+=dx/d*push; q.z+=dz/d*push; }
     }
     void graze(Tame& q, double dt) {
         const auto& p=town_.plots[std::size_t(q.pen)]; q.blend=std::min(1.,q.blend+dt/.6);
@@ -282,7 +290,7 @@ private:
     }
 
     nation::Town town_; nation::Era era_=nation::Era::Wander; kindred::Traits folk_; Customs customs_; std::array<double,3> heart_{1,.42,.12}; double year_=0, body_=1, hour_=0, seconds_=0; bool placed_=false; int hearth_=-1, well_=-1; Streets streets_;
-    std::vector<One> all_; std::vector<Tame> tame_; std::vector<std::size_t> near_; std::map<std::uint32_t,std::uint32_t> slots_; std::vector<std::pair<std::int64_t,std::size_t>> cells_; std::vector<Point> threats_; Sky sky_; const Free* free_=nullptr;
+    std::vector<One> all_; std::vector<Tame> tame_; std::vector<std::size_t> near_; std::map<std::uint32_t,std::uint32_t> slots_; std::vector<std::pair<std::int64_t,std::size_t>> cells_; std::vector<Point> threats_, carts_; Sky sky_; const Free* free_=nullptr;
 };
 
 } // namespace genesis::world
