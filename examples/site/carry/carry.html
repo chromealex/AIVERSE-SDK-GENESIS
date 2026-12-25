@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- Takes the journal, the planetary systems and the settings from the old address of the site: carry/moved.html sends them after the #, piece by piece.
-     Only that address is listened to. What this browser already has here stays as it is; only what is missing is added. -->
+     The answer goes back with ?carry, past the browser's cache, which may hold the site that stood there for ten more minutes. Only that address is listened to. What this browser already has here stays as it is; only what is missing is added. -->
 <html lang="ru">
 <head>
 <meta charset="utf-8">
@@ -19,7 +19,7 @@ const OLD='{{OLD}}',from=new URL(OLD).origin,MOST=400,TEXT=['genesis-lang','gene
 const m=/^#([a-z0-9]+)\.(\d+)\.(\d+)\.([zp]?[\w-]*)$/.exec(location.hash);
 let asked='';try{asked=new URL(document.referrer).origin;}catch(_){}
 if(!m||asked!==from)return location.replace('./');
-const say=w=>location.replace(OLD+'#genesis-carry='+w),[,id,i,n,text]=[...m.slice(0,2),+m[2],+m[3],m[4]];
+const say=w=>location.replace(OLD+'?carry#genesis-carry='+w),[,id,i,n,text]=[...m.slice(0,2),+m[2],+m[3],m[4]];
 history.replaceState(null,'',location.pathname);document.querySelector('#bar').value=(i+1)/n;
 const open=(name,v,make)=>new Promise((ok,no)=>{const q=indexedDB.open(name,v);q.onupgradeneeded=()=>make(q.result);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);q.onblocked=()=>no(new Error('blocked'));});
 const done=t=>new Promise((ok,no)=>{t.oncomplete=()=>ok();t.onerror=t.onabort=()=>no(t.error);}),got=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
