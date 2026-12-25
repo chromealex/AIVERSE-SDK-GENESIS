@@ -1112,6 +1112,10 @@ add_test(NAME shelter COMMAND shelter)
 add_executable(cells tests/Cells.cpp)
 target_include_directories(cells PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME cells COMMAND cells)
+# Trials and errors that know nothing of their subject, and how a body of cells gives (src/Seek.h, src/Elastic.h).
+add_executable(seek tests/Seek.cpp)
+target_include_directories(seek PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME seek COMMAND seek)
 # What is high or wide: towns that grow into the air and halls without a post, out of weight, light, the climb and the price of the land (src/Tall.h, docs/tall.md).
 find_package(Threads REQUIRED)
 add_executable(tall tests/Tall.cpp)
