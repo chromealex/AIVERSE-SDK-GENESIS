@@ -219,9 +219,11 @@ public:
 
     /// How far from the eye a single grain or leaf may still show, m; pixel: the angle of one.
     double far(int body, double pixel, bool lean) const {
-        const auto i=bodies_.find(body); bool leaves=false; if (i!=bodies_.end()) for (int k=0;k<kSlots;++k) leaves|=i->second.u.leafA[k][0]>0 && i->second.u.ready[k/4][k%4]>.5f;
+        const auto i=bodies_.find(body); bool leaves=false; if (i!=bodies_.end()) leaves=fallen(i->second);
         return 1.3*(lean ? leaves ? .002 : .0011 : leaves ? .03 : .005)/pixel;
     }
+    /// The share of far() that is enough where no trees stand: leaves show six times as far as grains, and the shader that draws both is the dearest of the ground.
+    double bare(int body, bool lean) const { const auto i=bodies_.find(body); return i==bodies_.end() || !fallen(i->second) ? 1 : lean ? .55 : 1./6; }
 private:
     struct alignas(16) Uniforms {
         float axis[3][4]; std::int32_t block[4]; float flat[3][4], more[4], ready[3][4], form[kSlots][4], mean[kSlots][4], own[kSlots][4];
@@ -234,6 +236,8 @@ private:
     static int layersOf(const Body& b) { return used(b)+(b.bedded ? kBeds : 0); }
     static const std::string& nameOf(const Body& b, int layer) { const int n=used(b); return layer<n ? b.names[std::size_t(layer)] : stoneName(layer-n); }
     static void arrived(Body& b, int layer) { const int n=used(b); if (layer<n) b.u.ready[layer/4][layer%4]=1; else b.stones[std::size_t(layer-n)]=true; }
+    /// Leaves that lie one by one; moss (kind 5) stands as bodies of its own, Moss.h.
+    static bool fallen(const Body& b) { for (int k=0;k<kSlots;++k) if (b.u.leafA[k][0]>0 && b.u.leafA[k][0]<4.5f && b.u.ready[k/4][k%4]>.5f) return true; return false; }
     static void copy(Uniforms& to, const Uniforms& from, int slot) {
         const auto one=[&](auto& a, const auto& b, int rows=1) { std::memcpy(a[slot*rows],b[slot*rows],sizeof(a[0])*std::size_t(rows)); };
         one(to.form,from.form); one(to.mean,from.mean); one(to.own,from.own); one(to.mcA,from.mcA); one(to.mcB,from.mcB); one(to.mcG,from.mcG); one(to.mcS,from.mcS); one(to.mcT,from.mcT); one(to.mcK,from.mcK); one(to.mcL,from.mcL,9);
@@ -326,8 +330,8 @@ void mcLay(int i,ivec2 id,vec2 d,mat2 fit,vec2 gx,vec2 gy,MC_P float w,inout MC_
   float a=i==0?(own.x-.5)*.5:own.x*6.2831853,c=cos(a),s=sin(a),side=mcForm[i].x; mat2 R=mat2(c,-s,-s,-c)*fit; vec2 uv=R*d/side+own.yz; mat2 G=R/side;
   MC_P vec4 f=textureGrad(MC_FORM,vec3(uv,float(i)+mcLeafB[i].w),G*gx,G*gy),l=textureGrad(MC_LOOK,vec3(uv,float(i)+mcLeafB[i].w),G*gx,G*gy);
   MC_P vec2 t=(f.xy*255.-127.5)/127.5*mcForm[i].w; form+=w*vec4(vec2(c*t.x-s*t.y,-s*t.x-c*t.y),(f.z-mcForm[i].z)*mcForm[i].y,f.w); look+=w*vec4(mix(mcMean[i].rgb,4.*l.rgb*l.rgb,mcLeafB[i].w>0.?.3:1.),l.a); }
-// Material i over a plane of the chart: three turned copies meet, so no repeat shows.
-void mcCoat(int three,int i,ivec2 b,vec2 p,mat2 fit,vec2 gx,vec2 gy,out MC_P vec4 form,out MC_P vec4 look){
+// Material i over a plane of the chart: three turned copies meet, so no repeat shows. keen, 0..1: how narrow the strip is where they meet: a pixel in it pays for two copies or three.
+void mcCoat(int three,int i,ivec2 b,vec2 p,mat2 fit,vec2 gx,vec2 gy,MC_P float keen,out MC_P vec4 form,out MC_P vec4 look){
   float n=max(1.,floor(8./(mcForm[i].x*.62)+.5)),cell=8./n; vec2 q=p/cell,c=floor(q),f=q-c; ivec2 a=b*int(n)+ivec2(c); form=look=vec4(0);
   bool low=f.x+f.y<1.; MC_P vec3 w=low?vec3(1.-f.x-f.y,f.x,f.y):vec3(f.x+f.y-1.,1.-f.x,1.-f.y); ivec2 o=low?ivec2(0):ivec2(1),u=low?ivec2(1,0):ivec2(0,1),v=low?ivec2(0,1):ivec2(1,0);
   // The lean kind takes one copy, and two in the narrow strip where they meet: with one alone the ripples of sand end along straight lines.
@@ -337,7 +341,7 @@ void mcCoat(int three,int i,ivec2 b,vec2 p,mat2 fit,vec2 gx,vec2 gy,out MC_P vec
   if(w.y>0.) mcLay(i,a+u,(f-vec2(u))*cell,fit,gx,gy,w.y,form,look);
   if(w.z>0.) mcLay(i,a+v,(f-vec2(v))*cell,fit,gx,gy,w.z,form,look);
 #else
-  w=pow(w,vec3(5.)); w/=w.x+w.y+w.z; w=max(w-.03,0.); w/=w.x+w.y+w.z;
+  w=pow(w,vec3(5.+7.*keen)); w/=w.x+w.y+w.z; w=max(w-.03-.05*keen,0.); w/=w.x+w.y+w.z;
   for(int k=0;k<three;k++) if(w[k]>0.){ ivec2 e=k==0?o:k==1?u:v; mcLay(i,a+e,(f-vec2(e))*cell,fit,gx,gy,w[k],form,look); }
 #endif
 }
@@ -394,7 +398,7 @@ void mcBed(int i,vec4 A,vec4 B,ivec2 block,vec2 p,float px,vec3 v,vec3 sun,inout
   float all_=grain?seen:fine; sky*=mix(1.,open,all_); lit*=mix(1.,shade,all_)*mix(1.,cast_,gran); alb*=mix(1.,1.42,fine*(1.-B.y)); alb/=max(1.,max(alb.r,max(alb.g,alb.b))/.97); }
 #endif
 void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,out float rough,out float sky,out float lit){
-  float flow=clamp(lie.x+lie.y-1.,0.,1.); lie.xy-=flow; rough=.92; sky=1.; lit=1.; vec3 d=p*mcMore.x, gx3=dFdx(d), gy3=dFdy(d); float px=max(length(gx3),length(gy3)); if(mcBlock.w==0||px>(MC_LEAN==1?.06:.6)) return;
+  float flow=clamp(lie.x+lie.y-1.,0.,1.); lie.xy-=flow; rough=.92; sky=1.; lit=1.; vec3 d=p*mcMore.x, gx3=dFdx(d), gy3=dFdy(d); float px=max(length(gx3),length(gy3)); if(mcBlock.w==0||px>(MC_LEAN==1?.06:.4)) return;
   mat3 A=mat3(mcAxis[0].xyz,mcAxis[1].xyz,mcAxis[2].xyz); vec3 at=d*A+vec3(mcAxis[0].w,mcAxis[1].w,mcAxis[2].w), gx=gx3*A, gy=gy3*A, whole=floor(at/8.); at-=whole*8.; ivec3 b=mcBlock.xyz+ivec3(whole);
   // On a steep side the sheet stands upright, on the side of the cube's own axes that faces it most: far from the middle of a face they all lean, and a sheet chosen by the upright of the place was drawn out several times.
   vec3 T1=mcFlat[0].xyz,T2=mcFlat[1].xyz,T3=mcFlat[2].xyz,seen=n,side=dot(mcLie,mcLie)>0.?mcLie:n; float steep=1.-smoothstep(.62,.74,dot(side,up)); vec3 planes=vec3(1,0,0); bool wall=steep>.5; if(steep>0.){ vec3 t=side*A; t*=t; t*=t; t*=t; t/=t.x+t.y+t.z; float o=smoothstep(.5,1.,steep)*t.z,l=max(1.-2.*steep,0.); planes=vec3(l+o,(1.-l-o)*vec2(t.y,t.x)/max(t.x+t.y,1e-6)); }
@@ -431,7 +435,7 @@ R"glsl(    float w8=flow*(1.-wet)*(1.-rough_)*(1.-skin); float w9=flow*(1.-wet)*
 #endif
   // Where two kinds of ground meet the border is torn at every size down to a grain: islands of one lie in the other, and each kind reads the two noises in a
   // direction of its own, so no pair of them meets along a smooth line. mossWeight() of MossBed.h tells the same for the moss that stands as bodies.
-  vec2 rag=vec2(n1,n2); { vec2 e=q+.010*vec2(mcNoise(bb,q,.0625,21u),mcNoise(bb,q,.0625,22u)); float size=.03125,much=.34; for(int o=0;o<2+mcBlock.w;o++){ float on=smoothstep(1.5,4.,size/px); if(on<=0.) break; rag+=much*on*vec2(mcNoise(bb,e,size,23u+uint(o)),mcNoise(bb,e,size,27u+uint(o))); size*=.25; much*=.8; } }
+  vec2 rag=vec2(n1,n2); if(px<.02084){ vec2 e=q+.010*vec2(mcNoise(bb,q,.0625,21u),mcNoise(bb,q,.0625,22u)); float size=.03125,much=.34; for(int o=0;o<2+mcBlock.w;o++){ float on=smoothstep(1.5,4.,size/px); if(on<=0.) break; rag+=much*on*vec2(mcNoise(bb,e,size,23u+uint(o)),mcNoise(bb,e,size,27u+uint(o))); size*=.25; much*=.8; } }
   int i=-1,j=-1; float wi=0.,wj=0.; for(int k=0;k<12;k++) if(mcHas(k)&&w[k]>0.){ float a=float(k)*2.4,v=w[k]*exp2(1.5*dot(vec2(cos(a),sin(a)),rag)); if(v>wi){ j=i; wj=wi; i=k; wi=v; } else if(v>wj){ j=k; wj=v; } }
 #endif
   // Snow whose sheet is still on its way keeps its place all the same: the ground under it would come through the white, but only on tiles that draw these sheets already.
@@ -447,15 +451,18 @@ R"glsl(    float w8=flow*(1.-wet)*(1.-rough_)*(1.-skin); float w9=flow*(1.-wet)*
   // Fallen leaves lie over the border of their ground too, ever fewer: by the shares without the torn edge, or it would cut them.
   int fell=mcLeafA[i].x>0.&&mcLeafA[i].x<4.5?i:j>=0&&mcLeafA[j].x>0.&&mcLeafA[j].x<4.5?j:-1; MC_P float many=fell<0?0.:smoothstep(-.35,.75,(fell==i?pure.x-pure.y:pure.y-pure.x)/max(pure.x+pure.y,.001)+(n1-.5)*1.1); bool leafy=many>.02;      // kind 5: moss, whose shoots stand as bodies, Moss.h
   // How far inside its own ground a pixel is, 0 on the border, 1 where nothing else lies: single leaves thin out towards it.
-  MC_P float inside=smoothstep(0.,.55,(wi-wj)/(wi+wj)); float cover=(1.-lie.w)*(MC_LEAN==1?1.-smoothstep(.03,.06,px):1.);
-  MC_P vec4 F=vec4(0),L=vec4(0),Fj=vec4(0),Lj=vec4(0); vec3 N1=vec3(0),Nj=vec3(0); bool two=MC_LEAN==0&&mcThrift.z>0&&j>=0&&wj>wi*.35;
+  MC_P float inside=smoothstep(0.,.55,(wi-wj)/(wi+wj)); float cover=(1.-lie.w)*(MC_LEAN==1?1.-smoothstep(.03,.06,px):1.-smoothstep(.2,.4,px));
+  MC_P vec4 F=vec4(0),L=vec4(0),Fj=vec4(0),Lj=vec4(0); vec3 N1=vec3(0),Nj=vec3(0);
+  // The second one is worked out where the blend below can come to it at all: the heights of the two differ by one at most, and from afar they do not count.
+  float reach=.1143+.3214*(1.-smoothstep(.02,.2,px)); bool two=MC_LEAN==0&&mcThrift.z>0&&j>=0&&wj*(1.+reach)>wi*(1.-reach);
 #if MC_LEAN
-  { MC_P vec4 f,v; mcUp=planes.x>.5?vec2(dot(T3,T1),dot(T3,T2)):vec2(dot(T3,planes.y>.5?A[0]:A[1]),dot(T3,A[2])); if(planes.x>.5) mcCoat(3,i,b.xy,at.xy,fit,gx.xy,gy.xy,f,v); else if(planes.y>.5) mcCoat(3,i,b.xz,at.xz,mat2(1.),gx.xz,gy.xz,f,v); else mcCoat(3,i,b.yz,at.yz,mat2(1.),gx.yz,gy.yz,f,v);
+  { MC_P vec4 f,v; mcUp=planes.x>.5?vec2(dot(T3,T1),dot(T3,T2)):vec2(dot(T3,planes.y>.5?A[0]:A[1]),dot(T3,A[2])); if(planes.x>.5) mcCoat(3,i,b.xy,at.xy,fit,gx.xy,gy.xy,1.,f,v); else if(planes.y>.5) mcCoat(3,i,b.xz,at.xz,mat2(1.),gx.xz,gy.xz,1.,f,v); else mcCoat(3,i,b.yz,at.yz,mat2(1.),gx.yz,gy.yz,1.,f,v);
     F=f; L=v; N1=(planes.z>.5?A[1]:planes.y>.5?A[0]:T1)*f.x+(planes.x>.5?T2:A[2])*f.y; }
 #else
   int three=2+mcBlock.w;   // always 3, but the compiler cannot know, so it does not unroll the loops: see macroSkin
+  float keen=smoothstep(.006,.025,px);      // where a pebble is a pixel or two a narrow strip looks like a wide one; and the second ground of a border hides under the first one's
   for(int l=0;l<three*(two?2:1);l++){ int k=l%3; if(planes[k]<=.02) continue; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz; mat2 M=k==0?fit:mat2(1.,0.,0.,1.); vec3 X=k==0?T1:A[k-1],Y=k==0?T2:A[2]; vec4 f,v; mcUp=vec2(dot(T3,X),dot(T3,Y));
-    mcCoat(three,l<3?i:j,c,g,M,hx,hy,f,v); vec3 t=planes[k]*(X*f.x+Y*f.y); f*=planes[k]; v*=planes[k]; if(l<3){ F+=f; L+=v; N1+=t; } else { Fj+=f; Lj+=v; Nj+=t; } }
+    mcCoat(three,l<3?i:j,c,g,M,hx,hy,l<3?keen:1.,f,v); vec3 t=planes[k]*(X*f.x+Y*f.y); f*=planes[k]; v*=planes[k]; if(l<3){ F+=f; L+=v; N1+=t; } else { Fj+=f; Lj+=v; Nj+=t; } }
 #endif
   float own=1.-smoothstep(.03,.35,px); MC_P vec3 rel=clamp(L.rgb/max(mcMean[i].rgb,.02),0.,6.),base=alb; if(mcBedA[i].x>0.) rel=mcEven(rel); float dry=clamp((base.r/max(base.g,.004)-.75)*4.,0.,1.);   // a meadow over dry ground is straw, whatever the planet's leaf; fallen leaves keep most of the ground's colour
   MC_P vec3 ci=mix(base,mcOwn[i].rgb,mcMean[i].w*own*(i==4?1.-dry:i==5?.4:1.))*rel;

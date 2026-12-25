@@ -268,7 +268,13 @@ onmessage = async e => {
   if (e.data.came) { const f = asked.get(e.data.came); if (f) f(e.data); return; }
   if (e.data.spare) { if (spare.length < 4) spare.push(e.data.spare); return; }
   if (e.data.drop) return drop(e.data.drop); if (e.data.keep) { for (const m of line) if (m.key === e.data.keep) m.rank = e.data.rank; return; }
-  await ready; const m = e.data, g = ground;
+  const m = e.data;
+  // The files of a body are taken apart by the browser alone: that goes on while ground.wasm is still on its way.
+  if (m.pack !== undefined) {
+    try { const pictures = []; for (const [i, b] of m.pictures.entries()) pictures.push(b ? await strips(b, m.most, i === 2) : null); postMessage({ packed: m.pack, relief: m.zipped ? await new Response(m.relief.stream().pipeThrough(new DecompressionStream('deflate'))).blob() : m.relief, pictures }); }
+    catch (x) { postMessage({ packed: m.pack, why: String(x) }); } return;
+  }
+  await ready; const g = ground;
   if (m.press) {
     packed.at = m.press; try { const raw = await inflate((await load(m.press + 'index.bin'))[0]), top = held([raw], p => g._relief_open(p, raw.length, m.stay)); if (top < 0) throw new Error('relief: the index does not open'); postMessage({ top }); setTimeout(early, 1500); }
     catch (x) { postMessage({ top: -1, why: String(x) }); } return;
@@ -299,10 +305,6 @@ onmessage = async e => {
     const text = new TextEncoder().encode(JSON.stringify(m.waters)); if (m.kind === undefined) { postMessage({ job: m.job, text: held([text, m.id], (p, id) => g.UTF8ToString(g._world_waters(p, text.length, id))) }); return; }
     const o = held([text], p => g._world_dweller(p, text.length, m.kind, m.lean ? 1 : 0)); if (!o) { postMessage({ job: m.job, why: 'no such animal' }); return; }
     const parts = [0, 1, 2].map(k => { const at = g._world_dweller_part(o, k); return g.HEAPU8.slice(at, at + g._world_dweller_size(o, k)); }), [width, height] = [3, 4].map(k => g._world_dweller_size(o, k)); g._world_dweller_drop(o); postMessage({ job: m.job, parts, width, height }, parts.map(a => a.buffer)); return;
-  }
-  if (m.pack !== undefined) {
-    try { const pictures = []; for (const [i, b] of m.pictures.entries()) pictures.push(b ? await strips(b, m.most, i === 2) : null); postMessage({ packed: m.pack, relief: m.zipped ? await new Response(m.relief.stream().pipeThrough(new DecompressionStream('deflate'))).blob() : m.relief, pictures }); }
-    catch (x) { postMessage({ packed: m.pack, why: String(x) }); } return;
   }
   const deepen = (body, d) => held([new Uint8Array(d.buffer, d.byteOffset, d.byteLength)], p => g._world_deeps(bodies[body], p, d.length / 4));
   if (m.sink !== undefined) { if (bodies[m.sink] !== undefined) deepen(m.sink, m.deeps); else deeps[m.sink] = m.deeps; return; }
