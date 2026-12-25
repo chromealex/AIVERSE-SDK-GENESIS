@@ -475,8 +475,12 @@ R"glsl(    float w8=flow*(1.-wet)*(1.-rough_)*(1.-skin); float w9=flow*(1.-wet)*
   { MC_P vec4 f,v; mcUp=planes.x>.5?vec2(dot(T3,T1),dot(T3,T2)):vec2(dot(T3,planes.y>.5?A[0]:A[1]),dot(T3,A[2])); if(planes.x>.5) mcCoat(3,i,b.xy,at.xy,fit,gx.xy,gy.xy,f,v); else if(planes.y>.5) mcCoat(3,i,b.xz,at.xz,mat2(1.),gx.xz,gy.xz,f,v); else mcCoat(3,i,b.yz,at.yz,mat2(1.),gx.yz,gy.yz,f,v);
     F=f; L=v; N1=(planes.z>.5?A[1]:planes.y>.5?A[0]:T1)*f.x+(planes.x>.5?T2:A[2])*f.y; }
 #else
+  int sheets=two?2:1;
+#ifdef MC_GRAINS
+  if(!two&&mcThrift.x>0&&mcSwept(mcLeafA[i],px)>=1.&&dot(normalize(dot(mcSlope,mcSlope)>0.?mcSlope:n),mcNear[2].xyz)>.66){ sheets=0; F.w=1.; L=vec4(mcMean[i].rgb,.9); }      // the picture of the turf has given way to its blades: nobody would see it
+#endif
   int three=2+mcBlock.w;   // always 3, but the compiler cannot know, so it does not unroll the loops: see macroSkin
-  for(int l=0;l<three*(two?2:1);l++){ int k=l%3; if(planes[k]<=.02) continue; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz; mat2 M=k==0?fit:mat2(1.,0.,0.,1.); vec3 X=k==0?T1:A[k-1],Y=k==0?T2:A[2]; vec4 f,v; mcUp=vec2(dot(T3,X),dot(T3,Y));
+  for(int l=0;l<three*sheets;l++){ int k=l%3; if(planes[k]<=.02) continue; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz; mat2 M=k==0?fit:mat2(1.,0.,0.,1.); vec3 X=k==0?T1:A[k-1],Y=k==0?T2:A[2]; vec4 f,v; mcUp=vec2(dot(T3,X),dot(T3,Y));
     mcCoat(three,l<3?i:j,c,g,M,hx,hy,f,v); vec3 t=planes[k]*(X*f.x+Y*f.y); f*=planes[k]; v*=planes[k]; if(l<3){ F+=f; L+=v; N1+=t; } else { Fj+=f; Lj+=v; Nj+=t; } }
 #endif
   float own=1.-smoothstep(.03,.35,px); MC_P vec3 rel=clamp(L.rgb/max(mcMean[i].rgb,.02),0.,6.),base=alb; if(mcBedA[i].x>0.) rel=mcEven(rel); float dry=clamp((base.r/max(base.g,.004)-.75)*4.,0.,1.);   // a meadow over dry ground is straw, whatever the planet's leaf; fallen leaves keep most of the ground's colour
@@ -500,20 +504,22 @@ R"glsl(    float w8=flow*(1.-wet)*(1.-rough_)*(1.-skin); float w9=flow*(1.-wet)*
       if(mcLeafA[i].x>5.5){ float film=smoothstep(-.50,-.05,mcNoise(c,g,.0625,61u)*.6+mcNoise(c,g,.0078125,62u)*.4); soil=mix(dot(soil,vec3(.3,.59,.11))*vec3(1.35,.95,.55),soil*1.25,film*.85); }
       else if(mcLeafA[i].x<3.5){ mcGreen=alb; soil=dot(soil,vec3(.3,.59,.11))*vec3(1.25,.98,.62); }      // under needles: dark brown earth
       if(j>=0) soil=mix(cj,soil,smoothstep(-.1,.8,whose));      // towards the border it takes the colour of the earth beyond
-      a=alb=mix(alb,soil,bare); h=normalize(mix(h,seen*R,bare*.85)); sky=mix(sky,1.,bare); n=R*h; } int under=mcLeafA[i].x<4.5||mcLeafA[i].x>5.5&&bare<=0.?i:mcBedA[1].x>0.?1:mcBedA[0].x>0.?0:i; bool bed=mcBedA[under].x>0.; vec3 V=normalize(-d*R),L=normalize(S*R); macroMost=mcThrift.x; macroShade=mcSunny>.004?float(mcThrift.y):0.; float open_=1.;
+      a=alb=mix(alb,soil,bare); h=normalize(mix(h,seen*R,bare*.85)); sky=mix(sky,1.,bare); n=R*h; } int under=mcLeafA[i].x<4.5||mcLeafA[i].x>5.5&&bare<=0.?i:mcBedA[1].x>0.?1:mcBedA[0].x>0.?0:i; bool bed=mcBedA[under].x>0.&&(bare>0.||abs(mcLeafA[i].x-3.)>.5); vec3 V=normalize(-d*R),L=normalize(S*R); macroMost=mcThrift.x; macroShade=mcSunny>.004?float(mcThrift.y):0.; float open_=1.;
+    // What lies on it, first: only where the eye passes it by is the earth worked out.
+    McLeaf metLeaf; McRod metRod; bool strewn=leafy&&(ring<2||lying)&&mcLies(mcLeafA[fell],px)>0.,flat_=false,covered=false; if(strewn){ vec4 LA=mcLeafA[fell]; LA.w*=many; flat_=LA.x<2.5||LA.x>5.5; if(flat_) metLeaf=mcMet(fell,LA,mcLeafB[fell],c,g,length(d),V); else metRod=mcMetRod(fell,LA,mcLeafB[fell],c,g,length(d),V); covered=mcLies(LA,px)>=1.&&(flat_?metLeaf.t:metRod.t)>0.; }
 #ifndef MC_PLAIN     // Direct3D's compiler works half a minute on the finest skin of solid rock and turf: world.js leaves it out there, loose ground keeps its grains
-    if(much>0.&&!bed&&!(lying&&fell==i)&&mcLeafA[i].x<4.5){ vec3 a0=a,h0=h; macroSkin(i,c,g,hx,hy,1.,V,L,a,h,r,l); float k=j>=0?mix(.4,1.,inside):1.; a=mix(a0,a,k); h=normalize(mix(h0,h,k)); l=mix(1.,l,k); }      // its finest relief is worn down towards the border
+    if(much>0.&&!covered&&!bed&&!(lying&&fell==i)&&mcLeafA[i].x<4.5){ vec3 a0=a,h0=h; macroSkin(i,c,g,hx,hy,1.,V,L,a,h,r,l); float k=j>=0?mix(.4,1.,inside):1.; a=mix(a0,a,k); h=normalize(mix(h0,h,k)); l=mix(1.,l,k); }      // its finest relief is worn down towards the border
 #endif
     // Loose ground, and next to it: its grains lie over the border on whatever is there, one by one and ever fewer; between two kinds of it the stones go over from one mixture to the other.
     int near_=j>=0&&mcBedA[j].x>0.&&mcLeafA[j].x<4.5?j:-1; MC_P float lay=bed?near_>=0||j<0||under!=i?1.:smoothstep(-.7,.05,whose):near_>=0?smoothstep(-.7,.05,-whose):0.;
-    if(much>0.&&lay>.02){ int k=bed?under:near_; vec4 A=mcBedA[k],B=mcBedB[k],M=mcBedC[k]; vec3 of=bed?near_>=0||under!=i?a:mix(mix(alb,pi_,cover),a,smoothstep(0.,.5,whose)):mix(base,cj,cover);
+    if(much>0.&&lay>.02&&!covered){ int k=bed?under:near_; vec4 A=mcBedA[k],B=mcBedB[k],M=mcBedC[k]; vec3 of=bed?near_>=0||under!=i?a:mix(mix(alb,pi_,cover),a,smoothstep(0.,.5,whose)):mix(base,cj,cover);
       if(!bed){ float over=lay*(1.-smoothstep(1.4,3.6,A.x/px))*cover; a=mix(a,of,over); h=normalize(mix(h,normalize(n*R+vec3(0,0,.6)),over)); l=mix(l,1.,over); }      // grains too small to be seen one by one cover as much
-      if(bed&&near_>=0&&under==i){ float t=smoothstep(-.7,.7,whose); A.zw=mix(mcBedA[near_].zw,A.zw,t); B.yz=mix(mcBedB[near_].yz,B.yz,t); M=mix(mcBedC[near_],M,t); } if(mcLeafA[i].x>5.5&&under!=i) B.z=max(B.z,.10); B.z*=lay;
+      if(bed&&near_>=0&&under==i){ float t=smoothstep(-.7,.7,whose); A.zw=mix(mcBedA[near_].zw,A.zw,t); B.yz=mix(mcBedB[near_].yz,B.yz,t); M=mix(mcBedC[near_],M,t); } if(mcLeafA[i].x>5.5&&under!=i) B.z=max(B.z,.10)*smoothstep(.00026,.00014,px); B.z*=lay;
       mcBed(A,B,M,lay,of,c,g,px,V,L,a,h,r,open_,l); } sky*=mix(1.,open_,much); float level=max(dot(n,S),0.); n=normalize(mix(n,R*h,much));
     n=normalize(n+S*max(0.,level*(i==3?.6:.32)-dot(n,S))*much*.9);   // grains pass light on: a side turned from the star gets it from its neighbours
     alb=mix(alb,a,much); rough=mix(rough,r,much); lit=mix(1.,l,much);
 #ifndef VOID     // nothing falls from trees where there is no air
-    if(leafy&&(ring<2||lying)){ h=normalize(n*R); vec4 LA=mcLeafA[fell]; LA.w*=many; if(LA.x<2.5||LA.x>5.5) mcLitter(fell,LA,mcLeafB[fell],c,g,px,length(d),V,L,alb,h,rough,sky,lit); else mcFallen(fell,LA,mcLeafB[fell],c,g,px,length(d),V,L,alb,h,rough,sky,lit); n=normalize(R*h); }
+    if(strewn){ h=normalize(n*R); vec4 LA=mcLeafA[fell]; LA.w*=many; if(flat_) mcLitter(metLeaf,fell,LA,mcLeafB[fell],c,g,px,length(d),V,L,alb,h,rough,sky,lit); else mcFallen(metRod,fell,LA,mcLeafB[fell],c,g,px,length(d),V,L,alb,h,rough,sky,lit); n=normalize(R*h); }
 #endif
     }
 #endif

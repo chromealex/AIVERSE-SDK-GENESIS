@@ -20,11 +20,14 @@ void mcRods(ivec2 block,vec4 A,vec4 B,float base,uint key,vec3 o,vec3 v,float a,
     float ry=y-yc,rz=q.z+v.z*t-zc,qa=d.y*d.y+v.z*v.z,qb=ry*d.y+rz*v.z,D=qb*qb-qa*(ry*ry+rz*rz-r*r); if(D<=0.) continue; float s=(sqrt(D)-qb)/qa; t+=s; if(t<=max(a,hit.t)||t>b) continue; x+=d.x*s; if(abs(x)>L) continue;
     vec2 n=vec2(ry+d.y*s,rz+v.z*s)/r; hit=McRod(t,normalize(vec3(vec2(-X.y,X.x)*n.x-X*lean*n.y,n.y)),id+uvec2(uint(int(mine)+64)*7919u,0u),vec2(x,atan(n.x,n.y)*r),r,L,o.z+v.z*t); } } }
 // The sheets of needles, twigs and turf are pictures of them: where they are bodies only bare soil is left.
-float mcSwept(vec4 A,float px){ if(A.x>5.5) return smoothstep(3.,1.1,px/A.z)*(MC_LEAN==1?smoothstep(.002,.0014,px):1.); return A.x>2.5&&A.x<4.5?smoothstep(1.3,.45,px/A.z):0.; }
-void mcFallen(int i,vec4 A,vec4 B,ivec2 block,vec2 p,float px,float away,vec3 v,vec3 sun,inout vec3 alb,inout vec3 n,inout float rough,inout float sky,inout float lit){
-  float seen=smoothstep(1.3,.45,px/A.z); if(seen<=0.) return; uint key=uint(5000+i*7); vec3 w=normalize(vec3(v.xy,max(v.z,.28))),o=vec3(p,0); bool twig=A.x>3.5; int layers=twig?2:5; float far=.5,step_=B.x/float(layers);
-  McRod hit=McRod(0.,vec3(0,0,1),uvec2(0),vec2(0),0.,1.,0.); for(int k=layers-1;k>=0;k--){ mcRods(block,A,B,step_*(float(k)+.4),key+uint(k),o,w,0.,min(far,away*.92),hit); if(hit.t>0.&&!twig) break; }     // from the top down: the first layer met hides the rest
-  bool rod=hit.t>0.; vec3 at=o+w*hit.t; float s=1.; if(sun.z>.02&&mcSunny>.004){ vec3 l=normalize(vec3(sun.xy,max(sun.z,.28))); McRod z=hit; z.t=A.z*.8; int left=2; for(int k=0;k<layers&&left>0;k++){ float up=step_*(float(k)+.4); if(up<at.z-A.z) continue; left--; mcRods(block,A,B,up,key+uint(k),at,l,A.z*.8,far,z); if(z.t>A.z*.8) break; } if(z.t>A.z*.8&&z.id!=hit.id) s=.2; }
+float mcSwept(vec4 A,float px){ return A.x>5.5||A.x>2.5&&A.x<4.5?mcLies(A,px):0.; }
+McRod mcMetRod(int i,vec4 A,vec4 B,ivec2 block,vec2 p,float away,vec3 v){
+  McRod hit=McRod(0.,vec3(0,0,1),uvec2(0),vec2(0),0.,1.,0.); bool twig=A.x>3.5; int layers=twig||MC_LEAN==1||mcThrift.x<2?2:3; float step_=B.x/float(layers); vec3 w=normalize(vec3(v.xy,max(v.z,.28)));
+  for(int k=layers-1;k>=0;k--){ mcRods(block,A,B,step_*(float(k)+.4),uint(5000+i*7+k),vec3(p,0),w,0.,min(.5,away*.92),hit); if(hit.t>0.&&!twig) break; }     // from the top down: the first layer met hides the rest
+  return hit; }
+void mcFallen(McRod hit,int i,vec4 A,vec4 B,ivec2 block,vec2 p,float px,float away,vec3 v,vec3 sun,inout vec3 alb,inout vec3 n,inout float rough,inout float sky,inout float lit){
+  float seen=mcLies(A,px); if(seen<=0.) return; uint key=uint(5000+i*7); vec3 w=normalize(vec3(v.xy,max(v.z,.28))),o=vec3(p,0); bool twig=A.x>3.5; int layers=twig||MC_LEAN==1||mcThrift.x<2?2:3; float far=.5,step_=B.x/float(layers);
+  bool rod=hit.t>0.; vec3 at=o+w*hit.t; float s=1.; if(!twig&&(MC_LEAN==1||mcThrift.y==0)) s=rod?1.:.7; else if(sun.z>.02&&mcSunny>.004){ vec3 l=normalize(vec3(sun.xy,max(sun.z,.28))); McRod z=hit; z.t=A.z*.8; int left=twig?2:1; for(int k=twig?0:layers-1;k<layers&&left>0;k++){ float up=step_*(float(k)+.4); if(up<at.z-A.z) continue; left--; mcRods(block,A,B,up,key+uint(k),at,l,A.z*.8,far,z); if(z.t>A.z*.8) break; } if(z.t>A.z*.8&&z.id!=hit.id) s=.2; }
   float open=mix(twig?.75:.30,1.,smoothstep(-.1,.85,hit.z/B.x)); if(!rod){ float share=smoothstep(0.,.9,A.w)*seen; if(!twig) alb*=mix(1.,.62,share); sky*=mix(1.,open,twig?seen:share); lit*=mix(1.,s,seen); return; }
   vec4 e=mcBytes(hit.id.x^hit.id.y*0x85EBCA77u); px*=max(1.-hit.t/away,.04); float u=hit.at.x/hit.l,old=clamp(B.z+(e.x-.5)*1.1,0.,1.); vec3 c,N=hit.n; ivec2 own=ivec2(e.yz*255.); vec2 q=hit.at+vec2(3.,1.);
   if(twig){ // Bark: furrows along it, lenticels across, scales that have come off, lichen, and pale wood where it broke.
