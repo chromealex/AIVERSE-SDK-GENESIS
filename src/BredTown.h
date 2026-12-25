@@ -37,7 +37,7 @@ inline Hill hill(const Site& s, const Found& f, const Going& go, std::uint64_t s
 struct Thread { double dense=1300, pull=2.9e8, hoursKg=20, lasts=8; bool there=false; };
 /// Silk of the spinners or of their own bodies, if they have either: orb weavers' breaks at 0.88 GPa, the best known at 1.65 (Agnarsson and others, 2010); a third of the first is trusted.
 // GIVEN(threads): twelve hours to reel and lay a kilogram of rope, beside what the silk costs; eight years in sun and rain. By their spinning (Goods.h).
-inline Thread thread(const Site& s, const Nature& n) { Thread o; for (const auto& w:ways(s,n)) if (w.can() && (w.come==Come::Cocoon || w.come==Come::Silk)) { const double h=w.hoursKg+12; if (!o.there || h<o.hoursKg) o.hoursKg=h; o.there=true; } return o; }
+inline Thread thread(const Site& s, const Nature& n) { Thread o; for (const auto& w:kinds(s,n)) if (w.can() && (w.come==Come::Cocoon || w.come==Come::Silk)) { const double h=w.hoursKg+12; if (!o.there || h<o.hoursKg) o.hoursKg=h; o.there=true; } return o; }
 struct Line { double longM=0, sagM=0, m2=0, kg=0, hours=0, pullN=0, mostM=0; bool can() const { return m2>0; } };      // m2: across; hours: to make and string; mostM: at that sag it could go no farther, for its own weight
 /// A thread over `far` metres that sags by a share of that, with N on every metre, or N in its middle.
 inline Line line(const Site& s, const Thread& t, double far, double sag, double each, double middle=0) {

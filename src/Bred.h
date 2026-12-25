@@ -3,7 +3,7 @@
 // brings the wall. Something on the planet makes it, at the pace the planet allows, and hands only give it a place, food and a shape to follow.
 //
 //   const auto n=bred::Nature::of(site,ground,hands);            // what lives there and could make a wall; Nature::of(site) knows less: no sea, no body
-//   for (const auto& w:bred::ways(site,n)) ...                   // every way with its numbers, and why the others cannot be: w.no
+//   for (const auto& w:bred::kinds(site,n)) ...                   // every way with its numbers, and why the others cannot be: w.no
 //   const auto all=bred::live(site,n,seed);                      // for each way that can be, the best house of it: seconds, done ahead and kept
 //   all[0].house.at(x,y,z)                                        // metres to the skin of it, for a smooth surface; bred::mass(...) as matter in cells
 //
@@ -21,6 +21,7 @@
 //
 // Rough: how strong such walls are is known from small pieces; that whole houses of them last is known only of ice. Estimates are marked GIVEN, see docs/given.md. No engine, no files.
 #include "Cells.h"
+#include "Ways.h"
 #include "Woods.h"
 
 namespace aiverse::genesis::bred {
@@ -63,7 +64,7 @@ inline double makes(const Site& s, double light) { auto p=s.place; p.rainMm=std:
 }
 
 /// Every way, and what bars it here.
-inline std::vector<Way> ways(const Site& s, const Nature& n) {
+inline std::vector<Way> kinds(const Site& s, const Nature& n) {
     std::vector<Way> all; const auto& p=s.place; const auto& t=s.time; const double coldest=p.warmC-p.seasonC, hottest=p.warmC+p.seasonC, best=p.warmC+.7*p.seasonC, heads=std::max(1,s.people), food=t.foodHours, tall=s.body.heightM;
     const auto way=[&](Come c, Kind k, Lay lay) -> Way& { all.emplace_back(); auto& w=all.back(); w.come=c; w.kind=k; w.lay=lay; return w; };
     // To make and mend the skin that is blown up: hide, sewn, and used for twenty houses.
@@ -194,11 +195,12 @@ inline Block laid(const Site& s, const House& h, const Block& bare, double& area
 }
 /// How it would be to live in it; the worth to climb by comes back, breakage and thaw taken off.
 inline double worth(const Site& s, Found& f, const Block& bare, cells::Fields& F, bool bears, Site& own) {
-    double lit=0; const Block b=laid(s,f.house,bare,f.m2,lit); f.more.assign(1,stuff(s,f.way,f.house.s.thick,b.c,f.m2,lit)); f.years=f.more[0].ahead; f.kg=f.m2*f.house.s.thick*f.way.dense; own.have.resize(2); own.have.push_back(f.more[0]); f.verdict=cells::judge(own,b,F,bears ? 160 : 60,true); const auto& p=s.place; auto& v=f.verdict; const double dear=60+.02*std::fabs(v.gives); double lost=(std::min(v.over,3.)*4+std::log1p(v.over)*4+v.loose)*dear;      // what an hour is worth differs a thousandfold between ages
+    double lit=0; const Block b=laid(s,f.house,bare,f.m2,lit); f.more.assign(1,stuff(s,f.way,f.house.s.thick,b.c,f.m2,lit)); f.years=f.more[0].ahead; f.kg=f.m2*f.house.s.thick*f.way.dense; own.have.resize(2); own.have.push_back(f.more[0]); f.verdict=cells::judge(own,b,F,bears ? 160 : 60,true); const auto& p=s.place; auto& v=f.verdict; const double dear=60+.02*std::fabs(v.gives); double lost=(std::min(v.over,3.)*4+std::log1p(v.over)*4+std::min(v.loose,20.)*3)*dear;      // what an hour is worth differs a thousandfold between ages
     // A thin shell folds before it is crushed: a fifth of what the theory of a perfect one gives, against its weight, the storm and somebody on it.
     // GIVEN(folds): a fifth; by the flaws of what grew.
     const double R=f.house.bow(), t=f.house.s.thick, holds=.2*f.way.stiff*1e9*(t/R)*(t/R), load=1.5*(t*f.way.dense*p.gravity+.5*p.airDense*p.stormMps*p.stormMps+400*p.gravity/9.81); if (holds<load) { v.over+=load/holds-1; lost+=dear*8*std::min(load/holds-1,5.); }
     if (f.way.kind==Kind::Ice && !F.mean.empty()) { f.iceC=-99; for (int i=0;i<b.size();++i) if (b.s[std::size_t(i)]==3) { const auto I=std::size_t(i); const double swing=std::max(p.dayC,1.)*std::sqrt(double(F.re[I]*F.re[I]+F.im[I]*F.im[I])); f.iceC=std::max(f.iceC,p.warmC+.7*p.seasonC*F.mean[I]+swing+F.warm[I]+F.sun[I]); } if (f.iceC>0) { v.over+=f.iceC; lost+=dear*4*std::min(f.iceC,20.); } }
+    if (lost>0) lost+=dear;      // what does not quite stand does not stand
     return v.net-lost;
 }
 } // namespace detail
@@ -212,15 +214,18 @@ inline Found live(const Site& s, const Way& w, std::uint64_t seed, int tries=260
     cells::Fields G; worth(s,best,bare,G,true,own); return best;
 }
 /// Every way that can be here, the best house of each, best first; those that do not stand or do not pay are left out.
-inline std::vector<Found> live(const Site& s, const Nature& n, std::uint64_t seed, int tries=260) { std::vector<Found> o; for (const auto& w:ways(s,n)) if (w.can()) { auto f=live(s,w,seed,tries); if (f.verdict.net>0 && f.verdict.over<=0 && f.verdict.loose<=0) o.push_back(std::move(f)); } std::stable_sort(o.begin(),o.end(),[](const Found& a, const Found& b) { return a.verdict.net>b.verdict.net; }); return o; }
+inline std::vector<Found> live(const Site& s, const Nature& n, std::uint64_t seed, int tries=260) { std::vector<Found> o; for (const auto& w:kinds(s,n)) if (w.can()) { auto f=live(s,w,seed,tries); if (f.verdict.net>0 && f.verdict.over<=0 && f.verdict.loose<=0) o.push_back(std::move(f)); } std::stable_sort(o.begin(),o.end(),[](const Found& a, const Found& b) { return a.verdict.net>b.verdict.net; }); return o; }
 
 /// As matter for a scene. size: metres of a cell, 0: as small as a Mass may have. The ground about what was dug is filled with earth; the hollow says what it is (Air).
 inline ::genesis::world::mass::Mass mass(const Found& f, std::uint32_t seed, double size=0) {
     using namespace ::genesis::world::mass; const auto& h=f.house; double wide=1, top=1, deep=0; for (const auto& l:h.s.lobes) { double r=0; for (double q:l.r) r=std::max(r,q); wide=std::max(wide,std::max(std::fabs(l.x),std::fabs(l.y))+r+.5*(l.high+l.deep)*std::max(std::fabs(l.leanX),std::fabs(l.leanY))*2); top=std::max(top,l.high); deep=std::max(deep,l.deep); } wide=std::max({wide,h.s.brim.r,h.s.coil.mouth*(h.s.coil.far+1)}); top=std::max({top,h.s.brim.z,h.s.coil.mouth*(1.75+h.s.coil.climb)}); wide+=.4; top+=.4; deep+=deep>0 ? .4 : .2;
     Mass m; m.seed=seed; double c=size>0 ? size : .06; while (4*wide*wide*(top+deep)/(c*c*c)>Mass::kMost*.95) c*=1.05; const int n=int(std::ceil(2*wide/c)), k=int(std::ceil(top/c)), g=int(std::ceil(deep/c)); m.make(c,-n*c*.5,-n*c*.5,-g*c,n,n,k+g); const double t=h.s.thick;
     for (int z=0;z<m.nz;++z) for (int y=0;y<n;++y) for (int x=0;x<n;++x) { const double X=m.x(x), Y=m.y(y), Z=m.z(z), hull=h.hull(X,Y,Z); Cell e; if (Z<0) { if (hull<0) e.fill=std::uint8_t(Air::Room); else { e.stuff=std::uint8_t(int(Kind::Cob)+1); e.fill=255; } }
-        else { Part part; const double d=h.at(X,Y,Z,&part), full=std::clamp(t/c,0.,1.); const bool thin=t<c*1.2 && std::fabs(hull+t*.5)<c*.62 && h.hole(X,Y,Z)>0; if (d<=0 || thin) { e.stuff=std::uint8_t(int(f.way.kind)+1); e.fill=std::uint8_t(std::clamp(int(255*full),6,255)); e.laid=std::uint16_t(1+std::max(0.,Z)/.1); } else e.fill=std::uint8_t(hull<-t ? Air::Room : hull<=0 ? Air::Way : Air::Outside); }
+        else { Part part; const double d=h.at(X,Y,Z,&part), full=std::clamp(t/c,0.,1.); const bool thin=t<c*1.2 && std::fabs(hull+t*.5)<c*.62 && h.hole(X,Y,Z)>0; if (d<=0 || thin) { e.stuff=std::uint8_t(int(f.way.kind)+1); e.fill=std::uint8_t(std::clamp(int(255*full),6,255)); e.laid=std::uint16_t(1+std::max(0.,Z)/.1); } else { Air a=hull<-t ? Air::Room : hull<=0 ? Air::Smoke : Air::Outside; if (a==Air::Smoke) for (const auto& q:h.s.holes) { House one=h; one.s.holes={q}; if (one.hole(X,Y,Z)<=0) a=q.foot ? Air::Way : Air::Light; } e.fill=std::uint8_t(a); } }
         m.cells[m.at(x,y,z)]=e; }
     return m;
 }
+/// For the common reckoning of src/Ways.h: every way that can be here brings its best house. Without a Nature there is neither sea nor what a body gives.
+inline std::vector<ways::Built> grown(const Site& s, const Nature& n, std::uint64_t seed, int tries=260) { std::vector<ways::Built> o; for (const auto& f:live(s,n,seed,tries)) o.push_back({std::string("bred ")+kNames[std::size_t(f.way.come)],mass(f,std::uint32_t(seed),.09),f.more}); return o; }
+inline std::vector<ways::Built> grown(const Site& s, std::uint64_t seed) { return grown(s,Nature::of(s),seed); }
 } // namespace aiverse::genesis::bred
