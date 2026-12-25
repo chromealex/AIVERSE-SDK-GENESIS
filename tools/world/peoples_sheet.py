@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The sheet of peoples and their houses out of what peoples_homes wrote.  peoples_sheet.py PICTURES-DIR LINES.txt OUT.jpg TITLE [WHY.tsv]"""
+"""The sheet of peoples and their houses out of what peoples_homes wrote.  peoples_sheet.py PICTURES-DIR LINES.txt OUT.jpg TITLE [WHY.tsv [ROWS.tsv]]"""
 import os, re, sys
 from PIL import Image, ImageDraw, ImageFont
 def font(size, bold=True): return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans%s.ttf' % ('-Bold' if bold else ''), size)
@@ -7,6 +7,7 @@ pictures, lines, out, title = sys.argv[1:5]
 why = dict(l.rstrip('\n').split('\t', 1) for l in open(sys.argv[5])) if len(sys.argv) > 5 else {}
 table = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'peoples_table.h')).read()
 rows = re.findall(r'\{"(\w+)","([^"]+)",([\d.]+)', table)
+if len(sys.argv) > 6: rows = [l.rstrip('\n').split('\t') for l in open(sys.argv[6])]
 info = {l.split('\t')[0]: dict(p.split('=', 1) for p in l.rstrip('\n').split('\t') if '=' in p) for l in open(lines)}
 W, H, cols = 460, 740, 7
 def wrap(d, text, f, wide):
