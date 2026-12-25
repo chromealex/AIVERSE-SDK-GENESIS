@@ -2,7 +2,7 @@
 // stands at once in the common scene, on true orbits. GENESIS answers for each world what its climate is, orbits.js whether the orbits hold.
 // Everything here is computed, nothing is measured, and the panel says so.
 //
-//   const forge = await GenesisForge({box, before, scene, now, need, changed, choose, calm, place, coded});
+//   const forge = await GenesisForge({box, before, scene, now, need, changed, stands, choose, calm, place, coded});      need(file): loads a script once
 //   forge.worlds                    what stands on the wheel: the star, its planets and their moons, set 'mine'
 //   forge.system()                  the same for the scene (view.system of docs/world-viewer.md)
 //   forge.show(world), forge.hide() the tab is open and this world is chosen; the tab is closed
@@ -13,6 +13,7 @@
 //   forge.speak()                   the words in another language
 //
 // box: the screen; before: the element the panels stand before; scene(): the 3D scene or null; now(): the chosen world; changed(id): the worlds are others, id is chosen;
+// stands(): the scene has the system as it is now, with its new grounds;
 // choose(id): somebody picked a world here; place(): where the camera stands, for a link; coded(): the link to the system is another. What a system is and how it is written down: system.js. What it obeys: orbits.js. The counting: model.js.
 'use strict';
 window.GenesisForge = async o => {
@@ -26,7 +27,7 @@ function hand(onfuture) {
   const w = new Worker(HERE + 'model.js' + V), wait = new Map(); let n = 0;
   w.onmessage = ({ data: d }) => { if (d.future) { onfuture(d); return; } const p = wait.get(d.id); wait.delete(d.id); if (p) d.error ? p[1](new Error(d.error)) : p[0](d); };
   w.onerror = e => { console.warn('forge: ' + e.message); for (const [, no] of wait.values()) no(new Error(e.message)); wait.clear(); };
-  return { ask: (m) => new Promise((ok, no) => { wait.set(++n, [ok, no]); w.postMessage({ ...m, id: n }); }), tell: m => w.postMessage(m) };
+  return { ask: (m) => new Promise((ok, no) => { wait.set(++n, [ok, no]); w.postMessage({ ...m, id: n }); }), tell: m => w.postMessage(m), end: () => { w.terminate(); for (const [, no] of wait.values()) no(new Error('over')); wait.clear(); } };
 }
 let verdict = null; const thinker = hand(d => { verdict = d; judged(); stability(); }); let painter = null;
 const answers = new Map(), grounds = new Map();      // by the request: the climate; by the request and the seed: the maps
@@ -52,6 +53,10 @@ function shelve(quiet) {      // under its name into the list; the same one agai
 }
 const forget = () => { for (const m of [last, made, looked, paints]) m.clear(); refused = null; tries = rounds = 0; good = null; told = []; };      // numbers of another system went by the same ids
 const store = () => write(STORE, { sid, dirty, sys });
+// The system as a line for a link. It is packed beside the page, so the last one is kept for the address bar.
+let coded = { key: '', text: '' }, coding = 0;
+async function code(q = copy(sys)) { const key = JSON.stringify(S.pack(q)), me = ++coding; if (key === coded.key) return coded.text; const text = await S.encode(q); if (me === coding) coded = { key, text }; return text; }
+const note = () => code().then(() => o.coded && o.coded()).catch(e => console.warn(e)), linked = (text, id, place) => 'mine=' + text + (id === STAR ? '' : '/' + (place ? GenesisAddress.write(id.slice(3), place) : id.slice(3)));
 function replace(q, id = null) { if (dirty && sys.planets.length) shelve(true); leaveTask(); past.push(sys); ahead = []; sys = q; forget(); sid = id; dirty = false; epoch = date(); store(); settle(true); o.choose(STAR); panel(); }
 
 // ---- short tasks (tasks.js): a goal over the same sliders, and the model says whether it is reached. Which ones somebody has solved stays in the browser -----
@@ -68,10 +73,6 @@ async function weigh(me) {
   try { a = await J.judge(t.id, { system: copy(sys), begun: firstOf(t), chosen: w ? w.id.replace(/^my-/, '') : null, ask, over }); } catch (e) { console.warn('forge: ' + e.message); } if (over()) return;
   judging = false; if (a) answer = a; if (a && a.done && !jobs.done[t.id]) { jobs.done[t.id] = Date.now(); write(JOBS, jobs); } taskCard();
 }
-// The system as a line for a link. It is packed beside the page, so the last one is kept for the address bar.
-let coded = { key: '', text: '' }, coding = 0;
-async function code(q = copy(sys)) { const key = JSON.stringify(S.pack(q)), me = ++coding; if (key === coded.key) return coded.text; const text = await S.encode(q); if (me === coding) coded = { key, text }; return text; }
-const note = () => code().then(() => o.coded && o.coded()).catch(e => console.warn(e)), linked = (text, id, place) => 'mine=' + text + (id === STAR ? '' : '/' + (place ? GenesisAddress.write(id.slice(3), place) : id.slice(3)));
 
 // ---- time: the orbits run while the whole system is looked at ---------------------------------------------------------------------
 // The view itself stands: the camera hangs on the star, so the star does not turn (`turns` in system()), and the plane of the orbits is the same whatever the name.
@@ -122,13 +123,32 @@ function look(p, m) {      // the picture on the wheel and the colour from afar,
 let sunFace = {}; function sunPicture(k) { if (sunFace.k !== k) { const c = document.createElement('canvas'); c.width = c.height = 192; GenesisStar.paint(c.getContext('2d'), 96, 96, 82, k, .25); sunFace = { k, url: c.toDataURL('image/webp', .9) }; } return sunFace.url; }
 
 const SIGN = { n2: 'N₂', co2: 'CO₂', o2: 'O₂', h2o: 'H₂O', ch4: 'CH₄', nh3: 'NH₃', so2: 'SO₂', h2: 'H₂', he: 'He', ar: 'Ar' };
+// ---- its past and its future (past.js) -------------------------------------------------------------------------------------------
+// One planet at a time has a history: another one, or other numbers of the same, end the work on the last.
+let tale = null; const endTale = () => { if (!tale) return; const t = tale; tale = null; for (const h of t.hands) h.end(); t.done.then(s => s && s.made.stop(), () => {}); };
+const talked = b => { const { p, m } = body(b), g = p && made.get((m || p).id); return g && !g.failed && g.key === mapKey(p, m) && solid(climate(p, m)) ? { p, m, g } : null; };
+function history(id) {
+  const it = talked(id); if (!it) return null; const { p, m, g } = it, b = m || p; if (tale && tale.key === g.key && tale.id === id) return tale.done; endTale();
+  const few = (navigator.hardwareConcurrency || 4) < 6, hands = Array.from({ length: few ? 1 : 2 }, () => hand(() => {})), size = m ? { radiusKm: m.r, gravityG: O.moonMass(m.r, m.rho) / (m.r / O.RE) ** 2 } : null, own = tale = { key: g.key, id, hands }; let n = 0;
+  const work = async () => {
+    await Promise.all([o.need('atlas/time.js'), o.need('forge/past.js')]); const height = await (await fetch(g.files['height.bin'])).arrayBuffer(), high = await GenesisTime.heights(new Blob([height]));
+    return GenesisPast({ id, key: (++tales).toString(36), request: request(p, m), info: g.info, files: g.files, high, seed: b.seed, radiusKm: m ? m.r : p.r * O.RE, gravityG: g.info.gravityG, hands: hands.length, ask: async q => (await hands[n++ % hands.length].ask({ ask: q })).reply,
+      plates: async drift => (await Promise.all(hands.map(h => h.ask({ height, width: high.w, seed: b.seed, drift }))))[0].drift, paint: ({ t, level, request }) => hands[n++ % hands.length].ask({ paint: { t, level }, ground: request, size, globe: S.posed(b), seed: b.seed }) });
+  };
+  own.done = work().catch(e => { if (tale === own) { console.warn('forge: ' + e.message); endTale(); } return null; }); return own.done;
+}
+let tales = 0;
+/// The numbers of the world whose history is told have changed: the slider goes back to today and starts anew.
+const past_ = id => dispatchEvent(new CustomEvent('genesis:past', { detail: { world: world(id) } })), retell = () => { if (!tale) return; const it = talked(tale.id); if (it && it.g.key === tale.key) return; const id = tale.id; endTale(); past_(id); };
+const today = () => { const E = window.GenesisEpochs; if (E && E.t != null && E.world && E.world.set === 'mine') E.set(null); };
+
 const kept = new Map(); const world = id => kept.get(id) || kept.set(id, { id, set: 'mine' }).get(id);
 function worlds() {
   const s = O.star(sys.star), k = Math.round(s.kelvin), cls = GenesisStar.klass(k, s.radius, sys.star.k ? undefined : s.kind), light = { starK: k, starL: s.light, starM: s.mass }, calc = T('расчёт'), out = [];
   out.push(Object.assign(world(STAR), light, { title: sys.name, sub: '', line: T('Ваша система'), kind: 'star', order: -1, parent: null, kids: [], system: () => system(), thumb: sunPicture(k), cls, type: T(cls.name), badge: cls.letter, radiusKm: s.radius * O.SUN, meanC: k - 273, moons: sys.planets.length, span: Math.max(.02, ...sys.planets.map(p => p.a * (1 + p.e))), gravity: 28 * s.mass / s.radius ** 2, calculated: true, notes: { heat: calc, size: calc, mass: T('Вы выбрали'), light: calc } }));
   const about = (p, m, i, j) => {
     const r = known(p, m), b = m || p, bad = fault(i, j), ground = solid(r), t = r && value(r, ground ? 'surfaceK' : 'equilibriumK'), pa = ground ? value(r, 'pressurePa') : null, air = pa > 1 && airOf(p, m), warm = r && ground ? value(r, 'warmestK') : null;
-    return Object.assign(world('my-' + b.id), light, { title: b.n || T(m ? 'Спутник' : 'Планета') + ' ' + ((m ? j : i) + 1), kind: m ? 'moon' : 'planet', parent: m ? 'my-' + p.id : null, order: p.a, flies: true, calculated: true, face: (made.get(b.id) || { files: {} }).files['color.jpg'] || null, thumb: look(p, m).url, cls: null, kids: null,
+    return Object.assign(world('my-' + b.id), light, { title: b.n || T(m ? 'Спутник' : 'Планета') + ' ' + ((m ? j : i) + 1), kind: m ? 'moon' : 'planet', parent: m ? 'my-' + p.id : null, order: p.a, flies: true, calculated: true, past: ground ? () => history('my-' + b.id) : null, face: (made.get(b.id) || { files: {} }).files['color.jpg'] || null, thumb: look(p, m).url, cls: null, kids: null,
       line: bad ? T({ burnt: 'Звезда сожгла её', ring: 'Планета разорвала его, осталось кольцо', lost: 'Улетит от планеты' }[bad.what]) : r ? ground ? T(STAGE[r.verdict.stage]) : T('Газовая планета, твёрдой земли нет') : T('Считаю климат…'), radiusKm: m ? m.r : p.r * O.RE, gravity: r ? value(r, 'gravityG') : m ? O.moonMass(m.r, m.rho) / (m.r / O.RE) ** 2 : p.m / p.r ** 2,
       meanC: t == null ? null : Math.round(t - 273.15), minC: null, maxC: warm ? Math.round(warm - 273.15) : null, pressurePa: pa, gassy: !!r && !ground, gases: air ? Object.entries(SIGN).map(([g, n]) => [n, air.mix[g] || 0]).filter(g => g[1] > 1e-6).sort((x, y) => y[1] - x[1]) : [], ...(air && { precipitation: air.rain.precipitation }), au: p.a, periodDays: m ? S.moonDays(p, m) : S.days(sys, p), orbitKm: m ? m.a : null, dayHours: m ? S.moonDays(p, m) * 24 : value(r, 'dayHours'), locked: m ? false : !!value(r, 'locked'), ecc: m ? m.e || 0 : p.e, M0: p.f, moons: m ? undefined : p.moons.length || undefined, notes: { heat: T('расчёт GENESIS') },
       sub: bad ? T(bad.what === 'burnt' ? 'сгорела' : bad.what === 'ring' ? 'стал кольцом' : 'улетит') : r && t != null ? T.num(Math.round(t - 273.15)) + ' °C' : '' });
@@ -164,9 +184,11 @@ function system(q = sys, still = true) {
         moons: p.moons.flatMap((m, k) => alive(i, k) ? [{ id: 'my-' + m.id, name: m.n, radiusKm: m.r, km: m.a, days: S.moonDays(p, m), e: m.e || 0, phase: m.f, apsis: m.w || 0, ...(m.tip && { lean: m.tip, node: O.node(m) }), color: (paints.get(m.id) || {}).colour, ...globe(p, m) }] : []) }];
     }) };
 }
-let quickAt = 0, wanted = 0, sent = null; const view = () => { const s = o.scene(); return s && s.view; };
+let quickAt = 0, wanted = 0, later = 0, sent = null; const view = () => { const s = o.scene(); return s && s.view; };
 const there = () => { const v = view(); return v && v.others && v.others[STAR]; };
-function send(quick, q = sys) { const v = view(); if (!open || !there() || !v.system) return; if (!quick) return sent = v.system(system(q)).catch(e => console.warn(e)); wanted = q; const t = performance.now(); if (t - quickAt < 50) return; quickAt = t; v.system(system(q, false), true).catch(e => console.warn(e)); }
+// A world that stands at another age (epochs.js) is not put in anew under the camera: the scene hears of the changes when it is today again.
+function send(quick, q = sys) { const v = view(); if (!open || !there() || !v.system) return;
+  if (v.aged) { clearTimeout(later); later = setTimeout(() => send(quick), 700); return; } if (!quick) return sent = v.system(system(q)).then(() => o.stands && o.stands()).catch(e => console.warn(e)); wanted = q; const t = performance.now(); if (t - quickAt < 50) return; quickAt = t; v.system(system(q, false), true).catch(e => console.warn(e)); }
 
 // ---- after each change ------------------------------------------------------------------------------------------------------------
 let settling = 0, turn = 0, open = false, busy = 0; const made = new Map();
@@ -182,7 +204,7 @@ async function settled() {
   }
   // The answers of the climate say what else cannot be there: a gas that freezes, more air than the star leaves.
   if (!film && !gesture) { const was = JSON.stringify(sys); told.push(...N.settle(sys, { last: touched, known: facts })); if (JSON.stringify(sys) !== was && ++rounds < 7) return settled(); rounds = 0; tell(); if (mode === 'build' && told.length) panel(); }
-  refresh(); send(false); paintGrounds(); if (!film) note(); weigh(me);
+  refresh(); retell(); send(false); paintGrounds(); weigh(me); if (!film) note();
 }
 // ---- no world that could not be ------------------------------------------------------------------------------------------------------
 // nature.js moves what cannot be to the nearest thing that can; here it is said why, in one line. Orbits that break up in the long count get more room, until they hold.
@@ -222,7 +244,7 @@ async function paintGrounds() {
       catch (e) { console.warn('forge: ' + e.message); busy = 0; draw(); grounds.set(key, g = { key, failed: true }); }
       busy = 0;
     }
-    if (g.failed) continue; if (mapKey(p, m) === key) { made.set(b.id, g); const put = send(false); refresh(); values(); if (hungry && hungry[0] === 'my-' + b.id) { const f = hungry[1]; Promise.resolve(put).then(() => { const now = o.now(); if (hungry && now && now.id === hungry[0]) meet(f); else hungry = null; }); } if (wish === 'my-' + b.id) Promise.resolve(put).then(() => { const now = o.now(); if (now && now.id === wish) ACTS.fly(); else wish = null; }); }      // after the new ground is in the scene: a body put in anew stops the camera
+    if (g.failed) continue; if (mapKey(p, m) === key) { made.set(b.id, g); const put = send(false); refresh(); values(); retell(); if ('my-' + b.id === sel) past_(sel); if (hungry && hungry[0] === 'my-' + b.id) { const f = hungry[1]; Promise.resolve(put).then(() => { const now = o.now(); if (hungry && now && now.id === hungry[0]) meet(f); else hungry = null; }); } if (wish === 'my-' + b.id) Promise.resolve(put).then(() => { const now = o.now(); if (now && now.id === wish) ACTS.fly(); else wish = null; }); }      // after the new ground is in the scene: a body put in anew stops the camera
     draw(); setTimeout(paintGrounds, 30); return;
   }
 }
@@ -232,7 +254,7 @@ let gesture = false, base = null, pool = null;
 const give = (o, q) => { const f = o.f; for (const k in o) if (k !== 'moons') delete o[k]; for (const k in q) if (k !== 'moons') o[k] = q[k]; if (f !== undefined) o.f = f; return o; };
 function again() { give(sys.star, base.star); sys.planets = base.planets.map(q => { const p = give(pool.get(q.id), q); p.moons = q.moons.map(m => give(pool.get(m.id), m)); return p; }); }
 function edit(change, quick, field) {
-  rebase(); if (!gesture) { past.push(copy(sys)); if (past.length > 80) past.shift(); ahead = []; base = copy(sys); pool = new Map(sys.planets.flatMap(p => [[p.id, p], ...p.moons.map(m => [m.id, m])])); refused = null; tries = rounds = 0; } else again();
+  today(); rebase(); if (!gesture) { past.push(copy(sys)); if (past.length > 80) past.shift(); ahead = []; base = copy(sys); pool = new Map(sys.planets.flatMap(p => [[p.id, p], ...p.moons.map(m => [m.id, m])])); refused = null; tries = rounds = 0; } else again();
   const w = o.now(); touched = { id: drag ? drag.p : w ? w.id.replace(/^my-/, '') : '', field }; gesture = !!quick; change(); told = N.settle(sys, { last: touched, known: quick ? null : facts }); dirty = true; judging = !!task(); faults = O.check(sys); if (quick) { send(true); values(); draw(); clearTimeout(settling); settling = setTimeout(settled, 700); } else { tell(); settle(); }
 }
 const tidy = () => { sys = S.clean(sys); };
@@ -362,12 +384,17 @@ function lava(p, m) {
   if (box.dataset.said !== h) { box.dataset.said = h; box.innerHTML = h; }
 }
 const dwellers = id => { const v = view(), t = v && v.wild && v.wild.table.planets[id]; return t ? t.kinds.filter(k => k.made) : []; };
+// The main kinds have buttons, all of them a number: the scene counts them (wildlife.js), again when the kinds are others.
+let tolled = {}; const total = id => {
+  const H = window.GENESIS_HERDS, v = view(), t = v && v.wild && v.wild.table.planets[id], key = t && id + '|' + t.kinds.length + (t.kinds[0] || {}).file; if (!H || !t) return 0;
+  if (tolled.key !== key) { const mine = tolled = { key, n: 0 }; H.census(v, id, { kinds: t.kinds, sea: { kinds: v.shoals ? v.shoals(id) : [] } }).then(c => { mine.n = c ? c.animals : 0; if (tolled === mine && mine.n) values(); }).catch(e => console.warn(e)); } return tolled.n; };
 function alive(p, m) {
   const box = side.querySelector('[data-life]'); if (!box || !p) return; const r = known(p, m), b = m || p; if (!r) { if (box.innerHTML) box.innerHTML = ''; return; }
-  const g = made.get(b.id), s = GenesisLife.story(r, g && g.info), kinds = s.stage === 'animals' ? dwellers('my-' + b.id) : [], grown = /animals|plants/.test(s.stage) && g ? GenesisLife.plants(g.info) : [], num = q => q && Object.fromEntries(Object.entries(q).map(([k, v]) => [k, T.num(v, v < 10 && v % 1 ? 1 : 0)])), line = ([t, q]) => T(t, num(q));
+  const g = made.get(b.id), s = GenesisLife.story(r, g && g.info), all = s.stage === 'animals' ? dwellers('my-' + b.id) : [], kinds = window.GENESIS_HERDS ? GENESIS_HERDS.main(all) : all.slice(0, 6), many = all.length ? total('my-' + b.id) : 0, grown = /animals|plants/.test(s.stage) && g ? GenesisLife.plants(g.info) : [], num = q => q && Object.fromEntries(Object.entries(q).map(([k, v]) => [k, T.num(v, v < 10 && v % 1 ? 1 : 0)])), line = ([t, q]) => T(t, num(q));
   const h = `<h3>${T('Жизнь')}</h3>${s.lines.map(l => `<p>${esc(line(l))}</p>`).join('')}${s.advice ? `<p class="forge-why">${esc(line(s.advice))}</p>` : ''}`
     + (grown.length ? `<p>${esc(grown.map(line).join('. '))}</p>` : '') + (s.stage === 'animals' ? `<div class="forge-keep">${button('beasts', 'paw', T('К животным'), 'main')}</div>` : '')
     + (kinds.length ? `<div class="chips folk">${kinds.map(k => `<button type="button" class="chip" data-act="beast:${esc(k.file)}" title="${esc(T(k.line))}"><span>${esc(T(k.name))}</span></button>`).join('')}</div>` : '')
+    + (many ? `<p>${esc(T('Всего {n}', { n: T.n(many, 'вид животных', 0) }))}</p>` : '')
     + (/animals|plants/.test(s.stage) ? `<p class="forge-facts">${T('Это один из возможных вариантов, а не предсказание')}</p>` : '');
   if (box.dataset.said !== h) { box.dataset.said = h; box.innerHTML = h; }
 }
@@ -512,7 +539,7 @@ function run(t) {
 const forge = {
   get worlds() { return list; }, system: () => system(), star: STAR, get film() { return !!film; },
   show(w) { const first = !open; open = true; for (const e of [side, pill, strip]) e.hidden = false; o.box.classList.add('mine'); if (film && w.id !== STAR) stop(true); if (first) { before = performance.now(); settle(true); } if (!running) running = requestAnimationFrame(run); panel(); paintGrounds(); },
-  hide() { if (!open) return; if (film) stop(true); open = false; for (const e of [side, pill, strip, sheet, tip]) e.hidden = true; o.box.classList.remove('mine', 'looking'); cancelAnimationFrame(running); running = 0; thinker.tell({ stop: true }); rebase(); store(); if (held) { held = false; const v = view(); if (v && rushed) v.rush(rushed = 0); if (v) v.time(real()); day = epoch = real(); } },
+  hide() { if (!open) return; if (film) stop(true); open = false; endTale(); for (const e of [side, pill, strip, sheet, tip]) e.hidden = true; o.box.classList.remove('mine', 'looking'); cancelAnimationFrame(running); running = 0; thinker.tell({ stop: true }); rebase(); store(); if (held) { held = false; const v = view(); if (v && rushed) v.rush(rushed = 0); if (v) v.time(real()); day = epoch = real(); } },
   async load(text) {
     let q; try { q = proper(await S.decode(text)); } catch (e) { say(T('Ссылка повреждена или сделана в более новой версии сайта')); throw e; }
     rename(q); if (S.alike(q, sys)) return true;      // the page was only opened again: the past of the system and its place on the shelf stay

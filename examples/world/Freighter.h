@@ -7,6 +7,7 @@
 
 namespace genesis::world::deck {
 GENESIS_LEVEL(Visitor,kVisitorGlsl,
+    float vNear=1e3f;      // how far the ship was from the last place asked for: its paint need not ask again
     float vLen(float a, float b) { return sqrt(a*a+b*b); }
     float vLen3(float a, float b, float c) { return sqrt(a*a+b*b+c*c); }
     // To a line between two points of a plane; of space.
@@ -33,6 +34,7 @@ GENESIS_LEVEL(Visitor,kVisitorGlsl,
         if (d<.5f && r>11.f) { float g=max(-(max(v-.62f,12.28f-r)),d); float a=atan(q.z,x); d=min(g,max(stuff(a*12.4777f,up,r-12.28f,.56f,.62f,.46f,311),v-.63f)); }
         // Plates riveted on its shells, a finger thick.
         if (skin<.6f && r<12.3f) { float i=floor(x/1.55f); float j=floor(z/1.25f); float cx=abs(x-(i+.5f)*1.55f); float cz=abs(z-(j+.5f)*1.25f); float l=dLuck(int(i),int(j)+(q.z>0.f?40:0),312); float e=min(.775f-cx,.625f-cz)+.06f; float plate=max(max(cx-.30f-.40f*l,cz-.25f-.32f*dLuck(int(i),int(j),313)),skin-.045f); if (l<.45f) plate=9.f; d=min(d,max(min(plate,max(e,skin-.045f)),max(-skin-.1f,r-12.4f))); } else d=min(d,max(skin-.05f,max(-skin-.1f,r-12.4f)));
+        d=min(d,max(max(skin-.05f,12.3f-r),max(-skin-.1f,r-12.4f)));      // the plain ring outside them, which the plates have to know of
         // The jaws, open at their sides like the rim.
         if (x>5.f) {
             float w=jaw(x,z); float t=jawHigh(x); float j=max(max(w,(v-t)*.998f),6.f-x); if (j<.5f) { float side=(z-9.55f)*.940f+(x-8.5f)*.342f; float m=t-.26f;
@@ -72,7 +74,7 @@ namespace genesis::world {
 inline constexpr const char* kVisitorLook=R"(
 // The freighter: grey paint worn down over years, soot and oil along the seams, a few red plates, dark things in its open sides.
 bool freighterLook(vec3 q,vec3 n,float px,inout Look m){
-  if((q.y<.02&&n.y>.9)||freighter(q)>.06+px*2.) return false;
+  if((q.y<.02&&n.y>.9)||vNear>.06+px*2.) return false;
   float x=q.x+4.575, up=q.y-5., v=abs(up), z=abs(q.z), r=length(vec2(x,z)), h=vThick(r); vec3 a=abs(n); m.bend=vec2(0.); m.shine=vec3(0.); m.gloss=.03; m.sheen=.16; m.sharp=22.;
   vec2 w=a.y>.6?q.xz:a.x>a.z?q.zy:q.xy; bool top=a.y>.75, jaws=x>9.&&r>12.2;
   float dirt=worn(w*.55,px*.55,321), fine=worn(w*3.1,px*3.1,322), tone=.47*(1.+.75*dirt+.65*fine);
@@ -88,8 +90,8 @@ bool freighterLook(vec3 q,vec3 n,float px,inout Look m){
     float t=atan(q.z,x); if(!jaws&&abs(t)>2.12&&z<11.4){ float g=mark(abs(every(t*12.4777,.5)),.05,px); m.color=mix(vec3(.10,.115,.14),vec3(.03),g); m.gloss=.2; return true; }
     float l=dLuck(int(floor((jaws?x:t*12.4777)*2.6)),int(floor(up*3.4)),325); m.color=mix(vec3(.050,.045,.038),vec3(.20,.185,.165),l*l*l)*(1.+1.1*fine); if(l>.93) m.color=vec3(.20,.10,.05); m.sheen=.3; return true; }
   // ---- its skin: plates in rays round the turret, square ones on the jaws
-  vec2 g=vec2(atan(z,x)*5.09,r), k=r<12.4&&x<9.?plates(g*vec2(max(r*.196,.6),1.)+vec2(floor(r/3.2)*3.,0.),vec2(1.7,1.6),px,326):plates(vec2(x*.94-z*.342,x*.342+z*.94),vec2(2.6,1.35),px,327), k2=plates(vec2(q.x+.35*floor(q.z/.47+.21),q.z+.1),vec2(.83,.47),px,328);
-  if(!top){ k=plates(w,vec2(1.2,.7),px,329); k2=vec2(0.); }
+  vec2 g=vec2(atan(z,x)*5.09,r), k=vec2(0.), k2=vec2(0.); bool ray=r<12.4&&x<9.;
+  for(int i=0;i<(top?2:1);i++){ k2=k; bool big=i==(top?1:0); vec2 at=vec2(q.x+.35*floor(q.z/.47+.21),q.z+.1), size=vec2(.83,.47); int s=328; if(!top){ at=w; size=vec2(1.2,.7); s=329; } else if(big&&ray){ at=g*vec2(max(r*.196,.6),1.)+vec2(floor(r/3.2)*3.,0.); size=vec2(1.7,1.6); s=326; } else if(big){ at=vec2(x*.94-z*.342,x*.342+z*.94); size=vec2(2.6,1.35); s=327; } k=plates(at,size,px,s); }
   m.color=vec3(tone)*vec3(1.,.985,.95)*(1.+.38*k.x)*(1.-.62*k.y)*(1.+.42*k2.x)*(1.-.22*k2.y);
   if(top&&r>2.8){ vec2 i=floor(q.xz/1.15); float l=dLuck(int(i.x),int(i.y),330);
     float run=haze2(vec2(atan(q.z,x)*9.,r*.35),331); m.color*=mix(vec3(1.),vec3(.55,.52,.47),smoothstep(.50,.78,run)*smoothstep(3.,7.,r)); m.color*=mix(vec3(1.),vec3(.64,.59,.52),smoothstep(.06,.30,-dirt)*.8);                                                                             // soot drawn outwards

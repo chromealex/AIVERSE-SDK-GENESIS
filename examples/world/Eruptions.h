@@ -44,6 +44,15 @@ public:
     int shown() const { return on_ ? at_ : -1; }
     /// What the camera stands on over the ground at `ground` metres: the skin of the near lake of lava, not its bed.
     double skin(int body, Vec dir, double ground) const { const auto h=on_ && body==body_ && away_<kLavaFar ? hosts_.find(body) : hosts_.end(); return h==hosts_.end() ? ground : planet::fires::skin(h->second.fires[std::size_t(at_)],dir,radius_,level_,ground); }
+    /// Lava lies there, or stands in a crater: nothing grows on it and no stone lies on it. Of the nearest volcano alone, as it is drawn. changes grows when an answer may be another one.
+    unsigned changes=0;
+    bool covers(int body, Vec dir) const {
+        if (body!=mapOf_.first || cover_.empty()) return false; const Vec d=dir-seat_.up; if (planet::dot(dir,seat_.up)<.9) return false;
+        const double x=planet::dot(d,seat_.east)*radius_, y=planet::dot(d,seat_.north)*radius_; if (x*x+y*y<lake_*lake_) return true; if (!runs_) return false;
+        constexpr int S=planet::FireMap::kSide; const double u=((x-frame_.x)/frame_.half*.5+.5)*S-.5, v=((y-frame_.y)/frame_.half*.5+.5)*S-.5; if (!(u>=0 && v>=0 && u<S-1 && v<S-1)) return false;
+        const int i=int(u), j=int(v); const double a=u-i, b=v-j; const auto at=[&](int p, int q) { return double(cover_[std::size_t(q*S+p)]); };
+        return at(i,j)*(1-a)*(1-b)+at(i+1,j)*a*(1-b)+at(i,j+1)*(1-a)*b+at(i+1,j+1)*a*b>.38*255;      // the ragged edge of the shader lies at .42, give or take
+    }
     /// For stills: everything of the place is in the picture.
     bool settled() const { return on_ && !lava_.waits() && !(at_>=0 && !smoky_ && away_<kSmokeFar); }
 
@@ -76,8 +85,9 @@ public:
         if (t==fires::list()) { hosts_[body].asked=true; join(body,bytes,size); return; }
         if (t.level==fires::kLevel && t.y==fires::kNear) { hosts_[body].part=t; join(body,bytes,size); return; }
         const auto i=hosts_.find(body); if (i==hosts_.end()) return; int which=-1; for (std::size_t k=0;k<i->second.fires.size();++k) if ((body==earth_ ? fires::holds(i->second.fires[k],radius_) : fires::map(i->second.fires[k]))==t) which=int(k); if (which<0) return;
-        drop(dev,map_); mapOf_={body,which}; frame_={}; if (size!=sizeof(Fire)+sizeof(FireMap)+FireMap::kBytes) return;
+        drop(dev,map_); mapOf_={body,which}; frame_={}; cover_.clear(); ++changes; if (size!=sizeof(Fire)+sizeof(FireMap)+FireMap::kBytes) return;
         std::memcpy(&frame_,bytes+sizeof(Fire),sizeof frame_); gfx::TextureDesc d; d.width=FireMap::kSide; d.height=2*FireMap::kSide; d.format=gfx::PixelFormat::RGBA8; d.data=bytes+sizeof(Fire)+sizeof(FireMap); d.label="lava on the ground"; map_=dev.createTexture(d);
+        const auto& q=i->second.fires[std::size_t(which)]; seat_=fires::seat(q); lake_=q.lake*1.1; runs_=q.runs>0; const auto* p=bytes+sizeof(Fire)+sizeof(FireMap); cover_.resize(FireMap::kBytes/8); for (std::size_t k=0;k<cover_.size();++k) cover_[k]=p[k*4];
     }
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) { if (f.altitude>f.radius*12 || !land_(f.body)) return; body_=f.body; at_=-1; fresh_=true; }
@@ -94,13 +104,13 @@ public:
         const bool laid=mapOf_==std::pair{body_,at_} && map_.valid(); u.map={frame_.x,frame_.y,frame_.half,laid && q.runs>0 ? 1.f : 0.f}; u.vent={q.east,q.north,float(vent),q.spatter}; u.burn={q.fountain,float(std::max(laid ? frame_.top-level : 0.,q.mouth*.2)),q.beat,float(q.seed%997)};
         u.sun=f.sun.x*f.sun.x+f.sun.y*f.sun.y+f.sun.z*f.sun.z>0 ? float4{f.sun.x,f.sun.y,f.sun.z,float(gravity(f.radius))} : float4{0,1,0,9.8f}; u.more={float(own*std::cos(a)),float(own*std::sin(a)),.12f,float(std::clamp((kFar-close)/(kFar*.3),0.,1.))};
         away_=close; level_=level; on_=true; lava_.ready(dev);
-        const Air* air=air_(body_); if (q.plume<=0 || !air || !air->sheets || close>kSmokeFar) { fresh_=true; return; }
+        const Air* air=air_(body_); const double kept=hold ? hold(body_) : 1; if (q.plume<=0 || kept<=0 || !air || !air->sheets || close>kSmokeFar) { fresh_=true; return; }
         if (!noise_.step(dev,instant_ ? 1<<20 : 6) || !march_.ready(dev) || !place_.ready(dev) || !tape_.ready()) return;
         SmokeBlock v{}; const float lee=q.fountain*.25f; v.at={u.eye.x-u.more.x*.5f-lee,u.eye.y-u.more.y*.5f-lee*.45f,u.eye.z,float(t)};      // down the wind of the fountain, which it would hide
-        v.east=pack(s.east,q.wide); v.north=pack(s.north,q.plume); v.up=pack(s.up,5+q.plume*.004); v.sun=pack(planet::normalize(f.toBodyAxis(f.sun)),.38+.3*(q.seed%7)/7.); v.eye=pack(f.eye,q.ash); v.heat={q.lake>0 ? q.lake : 6.f,q.fountain,q.beat,u.burn.w};
+        v.east=pack(s.east,q.wide); v.north=pack(s.north,q.plume); v.up=pack(s.up,5+q.plume*.004); v.sun=pack(planet::normalize(f.toBodyAxis(f.sun)),.38+.3*(q.seed%7)/7.); v.eye=pack(f.eye,q.ash); v.heat={q.lake>0 ? q.lake : 6.f,q.fountain,q.beat,u.burn.w}; v.thin={float(kept),0,0,0};
         VolumePass::Shot shot; shot.lens=l; shot.move=fresh_ ? Vec{} : f.eye-was_; shot.reset=fresh_; const double small=phone_ ? 3 : 2; shot.width=std::max(2,int(f.width/small)); shot.height=std::max(2,int(f.height/small)); shot.steps=phone_ ? 30 : 64;
         for (int i=instant_ ? 12 : 1;i>0;--i) { smoky_=march_.draw(dev,noise_,shot,[&] { dev.setTexture(1,f.groundDepth); dev.setTexture(2,tape_.texture()); air->bind(dev,3); dev.setUniforms(1,&v,sizeof v); }); shot.move={}; shot.reset=false; }
-        was_=f.eye; fresh_=false; charge(q,v,f.seconds);
+        was_=f.eye; fresh_=false; if (kept>.5) charge(q,v,f.seconds); else flash_={0,0,0,0};
     }
     void blend(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || !ok_) return; const Air* air=air_(body_); if (!air || !air->sheets) return;
@@ -119,12 +129,20 @@ public:
         }
     }
     int host() const override { return body_; }
-    void rest(gfx::Device& dev, int body) override { if (mapOf_.first==body) { drop(dev,map_); mapOf_={-1,-1}; } if (body_==body) { body_=-1; at_=-1; on_=smoky_=false; } }
+    void rest(gfx::Device& dev, int body) override { if (mapOf_.first==body) { drop(dev,map_); mapOf_={-1,-1}; cover_.clear(); ++changes; } if (body_==body) { body_=-1; at_=-1; on_=smoky_=false; } }
     void shutdown(gfx::Device& dev) override {
-        noise_.shutdown(dev); tape_.shutdown(dev); march_.shutdown(dev); place_.shutdown(dev); lava_.shutdown(dev); drop(dev,map_); mapOf_={-1,-1}; for (auto* p:{&clots_,&glow_,&bolt_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto s:shaders_) dev.destroyShader(s); shaders_.clear(); ok_=on_=smoky_=false;
+        noise_.shutdown(dev); tape_.shutdown(dev); march_.shutdown(dev); place_.shutdown(dev); lava_.shutdown(dev); drop(dev,map_); mapOf_={-1,-1}; cover_.clear(); ++changes; for (auto* p:{&clots_,&glow_,&bolt_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto s:shaders_) dev.destroyShader(s); shaders_.clear(); ok_=on_=smoky_=false;
     }
     /// Gravity of the body under the eye, m/s2; the fountains fall by it.
     std::function<double(int)> pull;
+    /// How far the air of a body keeps smoke together, 0..1 (planet::Fumes::holds): without air there is no plume and no lightning in it. Not set: as on the Earth.
+    std::function<double(int)> hold;
+    /// Where the lava lies that is drawn now, for what rises from it (Fumes.h); fire: null when there is none. level: of the lake over the radius, m; vent: of the mouth of the flow over that.
+    struct Lava { const planet::Fire* fire=nullptr; planet::fires::Seat seat; double level=0, vent=0, away=0; planet::FireMap frame; gfx::TextureHandle map; };
+    Lava lava(int body) const {
+        const auto h=hosts_.find(body); if (!on_ || body!=body_ || h==hosts_.end() || at_<0) return {}; const auto& q=h->second.fires[std::size_t(at_)];
+        Lava l; l.fire=&q; l.seat=planet::fires::seat(q); l.level=level_; l.vent=u_.vent.z; l.away=away_; l.frame=frame_; if (q.runs>0 && mapOf_==std::pair{body_,at_}) l.map=map_; return l;
+    }
 
 private:
     static constexpr double kFar=planet::fires::kReach, kSmokeFar=9e4, kLavaFar=6e4, kClotFar=1.2e4;
@@ -134,10 +152,10 @@ private:
     struct Block { float lens[4]; float4 x, y, z; float clip[4]; float4 east, north, up, eye, fine, map, vent, burn, sun, more; };
     /// at: the eye from the mouth, as in SmokeBlock; bolt: how high its middle hangs, half its length, luck, light 0..1; side: of its middle from the mouth, and its lean.
     struct Charge { float4 at, bolt, side; };
-    struct SmokeBlock { float4 at, east, north, up, sun, eye, heat; };
+    struct SmokeBlock { float4 at, east, north, up, sun, eye, heat, thin; };
     double gravity(double) const { return pull ? std::max(pull(body_),.3) : 9.8; }
     Height height_; std::function<const Air*(int)> air_; std::function<bool(int)> land_; bool phone_, instant_=false, ok_=false, on_=false, smoky_=false, fresh_=true;
-    std::map<int,Host> hosts_; int earth_=-2, body_=-1, of_=-1, at_=-1, chosen_=-1; double radius_=1, away_=0, level_=0; std::pair<int,int> mapOf_{-1,-1}; planet::FireMap frame_; gfx::TextureHandle map_;
+    std::map<int,Host> hosts_; int earth_=-2, body_=-1, of_=-1, at_=-1, chosen_=-1; double radius_=1, away_=0, level_=0; std::pair<int,int> mapOf_{-1,-1}; planet::FireMap frame_; gfx::TextureHandle map_; planet::fires::Seat seat_{}; double lake_=0; bool runs_=false; std::vector<std::uint8_t> cover_;
     Noise noise_; GasTape tape_; VolumePass march_; Program place_, lava_; gfx::PipelineHandle clots_, glow_, bolt_; std::vector<gfx::ShaderHandle> shaders_; Block u_{}; Vec was_{}; planet::Tile part_{0,0,0,0}; std::string error_;
     Charge charge_{}; float4 flash_{0,0,0,0}; double struck_=-1;
 
@@ -210,13 +228,13 @@ void main(){ vec3 d=lensRay(vUv), n, A, T; float along=lensAlong(d), g=meets(d,n
         float grain=foot<3.?(lavaFine(fFine.xy+ray*g,8.,75u)-.5)*.16+(lavaFine(fFine.xy+ray*g,2.,76u)-.5)*.09:0., lies=m.r+grain-.42, cover=smoothstep(-.02-min(foot/cell,1.1)*.35,.02+min(foot/cell,1.1)*.35,lies);
         if(cover>0.){ vec2 way=ways(u);
           // An open channel in the middle, banks that have set on both sides; farther down the skin closes over it.
-          float core=smoothstep(.30,.86,m.b+grain*.5)*smoothstep(.0,.35,lies+.10), far=m.g, open_=core*exp(-far*3.4), age=mix(26000.,14.,pow(open_,.55))*(1.+5.*far*far), stir=clamp(.16+.75*core*(1.-far*.8),0.,1.), pace=5.5*open_+.4*core; vec2 q=fFine.xy+ray*g; Lava L;
-          float k=time/1.4, a0=fract(k), a1=fract(k+.5), w1=abs(a0-.5)*2.; vec2 s0=way*pace*1.4*(a0-.5), s1=way*pace*1.4*(a1-.5)+vec2(37.,11.);
-          if(open_<.02||fFine.w>0.) L=lavaAt(p*4.,q*4.,foot*4.,age,stir); else { L=lavaAt((p-s0)*4.,(q-s0)*4.,foot*4.,age,stir); Lava M=lavaAt((p-s1)*4.,(q-s1)*4.,foot*4.,age,stir); L.glow=mix(L.glow,M.glow,w1); L.skin=mix(L.skin,M.skin,w1); }
+          float core=smoothstep(.30,.86,m.b+grain*.5)*smoothstep(.0,.35,lies+.10), far=m.g, open_=core*exp(-far*3.4), age=mix(26000.,14.,pow(open_,.55))*(1.+5.*far*far), stir=clamp(.16+.75*core*(1.-far*.8),0.,1.); vec2 q=fFine.xy+ray*g; Lava L;
+          // The crust has set: its plates and cracks lie where they lie. Only the open melt moves, with the rafts on it. Its cracks do not shine through the rafts: they would stand still under them. Two pictures of the crust that slid and passed into each other were other cracks every 0.7 s.
+          L=lavaAt(p*4.,q*4.,foot*4.,age,stir);
           // Where it runs open: melt from bank to bank, rafts of dark skin on it that ride along, more of them with every hundred metres.
           float open2=smoothstep(.42,.80,core+(fine(p/(cell*.5),77u)-.5)*.35)*smoothstep(.85,.15,far); if(open2>0.){ 
-            float raft=rafts(u,cell,3.*time,foot), bare=smoothstep(.36+.30*far,.20+.30*far,raft-.30*open2+.12), K=1400.-430.*far-150.*raft; L.glow=mix(L.glow,L.glow*.22+lavaLight(K)*(.10+.90*bare),open2); }
-          vec3 b=folds(q-(w1<.5?s0:s1),foot,max(age,300.)), v=n; if(foot<.6){ vec3 e1=normalize(fEast.xyz-n*dot(fEast.xyz,n)), e2=cross(n,e1); if(dot(e2,fNorth.xyz)<0.) e2=-e2; v=normalize(n-e1*b.x*1.4-e2*b.y*1.4); } float dark=foot<.6?clamp(1.+b.z*2.6,.25,1.):1.;
+            float raft=rafts(u,cell,3.*time,foot), bare=smoothstep(.36+.30*far,.20+.30*far,raft-.30*open2+.12), K=1400.-430.*far-150.*raft; L.glow=mix(L.glow,lavaLight(K)*(.12+.88*bare),open2); }
+          vec3 b=folds(q,foot,max(age,300.)), v=n; if(foot<.6){ vec3 e1=normalize(fEast.xyz-n*dot(fEast.xyz,n)), e2=cross(n,e1); if(dot(e2,fNorth.xyz)<0.) e2=-e2; v=normalize(n-e1*b.x*1.4-e2*b.y*1.4); } float dark=foot<.6?clamp(1.+b.z*2.6,.25,1.):1.;
           float rim=smoothstep(.0,.10,lies)*smoothstep(.34,.14,lies); L.skin*=1.-.25*rim; f=vec4(crust(L,d,n,v,dark,airSunAt(Rf,mu)*smoothstep(-.02,.03,mu),airSky(mu)),1.)*cover; } } }
     // The lake lights the walls it sees, the fountain what lies round it; over the rim only as much of it as stands higher.
     if(R>0.){ vec3 l=fEast.xyz*(-p.x)+fNorth.xyz*(-p.y)-fUp.xyz*z; float s2=dot(l,l)+R*R*.4, in_=smoothstep(fNorth.w*1.35,fNorth.w*.9,length(p))*smoothstep(fBurn.y+15.,fBurn.y-25.,z); l=normalize(l); E1+=vec3(1.,.27,.05)*.85*R*R/s2*max(dot(n,l)+.12,0.)*max(-dot(l,fUp.xyz)+.25,0.)*in_; }
@@ -274,8 +292,8 @@ in vec2 vQ; in vec3 vC; layout(location=0) out vec4 o;
 void main(){ float r=dot(vQ,vQ)*49.; if(r>49.) discard; float k=exp(-r*.5)+.09*exp(-r*.06)*(1.-r/49.); o=vec4(rtsEncodeScene(vC*k),0.); }
 )";
 
-    // sAt: the eye from the mouth, east, north, up; seconds. In w: radius of the mouth, height, speed, wind, ash. sHeat: radius of what glows below, fountain, beat, luck.
-    static constexpr const char* kSmokeBlock="layout(std140) uniform U1 { vec4 sAt,sEast,sNorth,sUp,sSun,sEye,sHeat; };\n";
+    // sAt: the eye from the mouth, east, north, up; seconds. In w: radius of the mouth, height, speed, wind, ash. sHeat: radius of what glows below, fountain, beat, luck. sThin.x: how far the air keeps it together.
+    static constexpr const char* kSmokeBlock="layout(std140) uniform U1 { vec4 sAt,sEast,sNorth,sUp,sSun,sEye,sHeat,sThin; };\n";
     static constexpr const char* kPutBlock="layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,pLit,pShine; };\nin vec2 vUv;\n";
     static constexpr const char* kSmoke=R"(
 vec3 here(vec3 p){ return sAt.xyz+vec3(dot(p,sEast.xyz),dot(p,sNorth.xyz),dot(p,sUp.xyz)); }
@@ -286,7 +304,7 @@ bool volumeSpan(vec3 d,float end,out vec2 s){ vec3 r=vec3(dot(d,sEast.xyz),dot(d
 float puff(){ return sHeat.z>0.?.35+.65*exp(-mod(sAt.w+sHeat.w,sHeat.z)*.12):1.; }
 float matter(vec3 q,float foot){ float H=sNorth.w, r0=sEast.w; if(q.z<-r0||q.z>H*1.1) return 0.; vec2 side=q.xy-bent(q.z); float W=gasWide(q.z,r0), r=length(side); if(r>W*2.6) return 0.;
   vec3 s=vec3(side/W,log(W)*5.88-sAt.w*sUp.w*.012)*.31; float n=textureLod(tex0,s*.9,max(0.,log2(foot/W*40.))).a-.5, b=textureLod(tex0,s*2.3+.4,max(0.,log2(foot/W*90.))).g-.5; side*=exp(-1.2*n-.5*b); float g=gasJet(side,q.z,r0,sUp.w,sAt.w,.37+fract(sHeat.w*.137));
-  return mix(.0050,.034,sEye.w)*puff()*g*(.20+1.5*smoothstep(-.28,.30,n+b*.4))*smoothstep(H*1.08,H*.30,q.z+n*H*.2)*smoothstep(-r0,r0*.4,q.z)*30./(r0+4.); }
+  return sThin.x*mix(.0050,.034,sEye.w)*puff()*g*(.20+1.5*smoothstep(-.28,.30,n+b*.4))*smoothstep(H*1.08,H*.30,q.z+n*H*.2)*smoothstep(-r0,r0*.4,q.z)*30./(r0+4.); }
 float volumeStep(vec3 p,float t,float foot,float last){ vec3 q=here(p); float W=gasWide(q.z,sEast.w), h=max((length(q.xy-bent(q.z))-W*2.6)*.6,W*.16); h=max(h,foot*.6); return last>1e-9?min(h,max(.5/last,foot*.5)):h; }
 vec4 volumeMatter(vec3 p,float foot){ float D=matter(here(p),foot); return D>0.?vec4(mix(vec3(.93,.93,.92),vec3(.20,.18,.165),sEye.w),D):vec4(0.); }
 vec3 volumeLight(vec3 p,vec3 d,vec4 m,float foot){ vec3 c=sEye.xyz+p; float r=length(c), mu=dot(c,sSun.xyz)/r, a=dot(d,sSun.xyz); vec3 q=here(p); float W=gasWide(q.z,sEast.w); vec3 s=vec3(dot(sSun.xyz,sEast.xyz),dot(sSun.xyz,sNorth.xyz),dot(sSun.xyz,sUp.xyz));
