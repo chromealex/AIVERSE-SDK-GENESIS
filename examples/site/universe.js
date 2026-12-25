@@ -180,6 +180,7 @@ async function prepare() {
   const strides = async stop => {
     if (!await view.march({ file: TREAD.file, ready: true }).catch(() => false) || stop()) return; const at = (t, on = 0) => view.ride(tread(mine, t, on)); at(0, 14); await built(6, 15000); if (stop()) return; await lead(1.5, 14); if (stop()) return;
     for (const from = performance.now(); performance.now() - from < 12000;) { at(TREAD.land, 14); await wait(100); if (stop()) return; const m = view.marching(); if (!m || m.land < -1.2) break; }
+    if (stop !== gone) mine.steps = true;      // once it has walked it can be shown; behind the film there is no time for more
     await built(3, 6000); if (stop()) return; at(0); await built(8, 15000); if (!stop()) mine.steps = true; };
   if (past() || !playing || C.DIVE - s > 45) { await strides(gone); if (gone()) return; }
   if (!past()) { stand(10); await built(8, 15000); if (gone()) return; }
