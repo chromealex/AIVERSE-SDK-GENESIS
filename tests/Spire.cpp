@@ -31,7 +31,7 @@ int main() {
     // The higher the wider at the ground, by nothing that was said; more of storm, of weight and of dear hours tell too.
     const auto w=bare(); const auto s=w.site(); double was=0; for (double high:{10.,20.,40.}) { const auto o=raise(s,{{high,20000,40}},high); check(o.stands() && o.at[0].r>was,"wider the higher",o.at[0].r,was); check(o.at[0].r>=o.at[kLevels].r*1.2,"narrower above",o.at[0].r,o.at[kLevels].r); was=o.at[0].r; }
     { auto v=w; v.place.stormMps=45; const auto a=raise(s,loads(20),20), b=raise(v.site(),loads(20),20); check(b.hours>a.hours*1.05,"storm costs",b.hours,a.hours); }
-    { World nothing; check(raise(nothing.site(),loads(20),20).no==No::Stuff,"nothing to build with"); }
+    { World nothing; check(raise(nothing.site(),loads(20),20).no==No::Stuff,"nothing to build with"); nothing.time.price.fill(0); check(raise(nothing.site(),loads(20),20).no==No::Stuff,"prices nobody told are not free"); }
     // Two that see each other: a way high up spares the climb and is there; who flies needs none.
     { const auto a=stand(s,four(20,8)); check(a.stands() && a.year<a.alone,"together pays",a.year,a.alone); int ways=0; for (const auto& b:a.bonds) ways+=b.how==Tie::Way; check(ways>0 && a.saves>0,"ways",ways,a.saves); Wish fly; fly.climbHoursM=0; const auto b=stand(s,four(20,8),fly); check(b.stands() && b.saves==0 && b.year<=b.alone,"who flies",b.saves,b.year); int over=0; for (const auto& t:b.bonds) over+=t.how==Tie::Way; check(over<ways || over==0,"fewer ways for who flies",over,ways); }
     // Far apart they are as alone; the same again is the same.
