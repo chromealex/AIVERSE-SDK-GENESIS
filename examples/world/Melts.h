@@ -106,8 +106,9 @@ float baked(vec3 up){ return rSea.w<=0.||rSea.w>1.?0.:1393.*pow(max(dot(up,rSea.
 vec3 blaze(float k){ return airSunAt(rFine.z,1.)*.3183*exp(vec3(-23587.,-26160.,-30942.)*(1./k-1./5500.))*pow(5500./1393.,4.)*rSea.w; }
 // The ground at p: the melt on it, with its share of the pixel, else what the melt throws on the rock.
 vec4 molten(vec3 p,vec3 d,vec3 n,float t,out float share){ share=0.; float time=rSun.w, foot=t*rFine.x/max(-dot(n,d),.18); vec2 q; int i=ringOf(p,foot*.7,q);
-  // Farther than the maps reach a sea is known from its shore alone, without its bays.
-  if(i<0){ if(rSea.w>1.) return vec4(0.); vec3 o=normalize(p+rUp.xyz*(rFine.z+rUp.w)); float w=max(foot/rFine.z,.012), k=baked(o); share=rSea.w<=-1.?1.:smoothstep(-w,w,dot(o,rSea.xyz)-rSea.w); vec3 C=heat(1360.)*.24; if(k>1400.) C=max(C,blaze(k)); return vec4(C*share,share); }
+  // Farther than the maps reach, and at the rim of the widest, where cells hang over the side of the ball, a sea is known from its shore alone, without its bays.
+  if(i==6&&rSea.w<=1.&&dot(q,q)>.94) i=-1;
+  if(i<0){ if(rSea.w>1.) return vec4(0.); vec3 o=normalize(p+rUp.xyz*(rFine.z+rUp.w)); float w=max(foot/rFine.z,.012), k=baked(o); share=rSea.w<=-1.?1.:smoothstep(-w,w,dot(o,rSea.xyz)-rSea.w); vec3 C=heat(1360.)*.24; if(k>1400.){ vec3 B=blaze(k); C=mix(max(C,B),B,smoothstep(1450.,1750.,k)); } return vec4(C*share,share); }
   vec4 m=mapAt(i,q,0.), l=mapAt(i,q,1.); float cell=rMap[i].x/128., e=(m.r-.5)*cell*16., wide=l.b*cell*8., h=over(p), level=(l.g*255.-128.)*rMap[i].z+rMap[i].y, mu=dot(normalize(p+rUp.xyz*(rFine.z+rUp.w)),rSun.xyz);
   vec2 a=vec2(dot(p,rOwnE.xyz)+rOwnE.w,dot(p,rOwnN.xyz)+rOwnN.w), w=m.ba*2.-1.; w/=max(length(w),.05);
   float f2=max(foot,cell*.25), rag=(fine(a/7.,201u)-.5)*3.2*smoothstep(4.,1.,foot)+(fine(a/1.7,202u)-.5)*1.1*smoothstep(1.,.2,foot); e+=rag;
@@ -126,10 +127,14 @@ vec4 molten(vec3 p,vec3 d,vec3 n,float t,out float share){ share=0.; float time=
   dark*=smoothstep(220.,30.,foot);      // from afar it is one even light
   float k=baked(normalize(p+rUp.xyz*(rFine.z+rUp.w))); if(k>1400.){ vec3 B=blaze(k); float bare=smoothstep(1450.,1750.,k); C=mix(max(C,B*(1.-dark)),B*(1.-.35*dark),bare); }
   return vec4(mix(c.rgb,C,share)+C*share*5.*smoothstep(900.,6000.,foot)*step(1.5,rSea.w),share); }      // from orbit the net of rivers is brighter than it would be, as town lights are; a sea is seen as it is
-void main(){ vec3 d=lensRay(vUv), n, A, T; float far, near, share=0., along=lensAlong(d), t=meets(d,n,far,near), end=min(t,9e4); vec4 c=vec4(0.);
+// From orbit the edge of a sea is that of a ball, to a pixel: the points of the depth are larger, and the edge would have teeth. How much of the pixel the ball has, 1 well within it; the ball stands in for the depth over all of its rim, where low points of it lie far apart.
+float limb(vec3 d,inout float t,inout vec3 n,inout float far,inout float near){ if(rSea.w>1.||rUp.w<rFine.z*.05) return 1.;
+  float r=rFine.z+rUp.w, b=dot(d,rUp.xyz)*r, c=rUp.w*(2.*rFine.z+rUp.w), off=length(d*b-rUp.xyz*r), w=sqrt(c)*rFine.x, on=b<0.?clamp((rFine.z-off)/w+.5,0.,1.):0.;
+  if(on>0.&&(t>1e29||near>1e29||far>1e29||off>rFine.z*.9)){ t=near=-b-sqrt(max(b*b-c,0.)); far=0.; n=normalize(d*t+rUp.xyz*r); } return on; }
+void main(){ vec3 d=lensRay(vUv), n, A, T; float far, near, share=0., along=lensAlong(d), t=meets(d,n,far,near), edge=limb(d,t,n,far,near), end=min(t,9e4); vec4 c=vec4(0.);
   // Ash over the melt, lit from below.
   vec3 ash=vec3(0.); if(rUp.w<2.5e4&&rFine.w>0.&&airy()){ float was=0., sum=0.; for(int i=0;i<10;i++){ float s=end*pow((float(i)+.5)/10.,2.6), next=end*pow((float(i)+1.)/10.,2.6); vec3 p=d*s; float h=over(p); vec2 q; int k=ringOf(p,s*.012+20.,q); float up=k<0?1e4:max(h-(mapAt(k,q,1.).g*255.-128.)*rMap[k].z-rMap[k].y,0.); sum+=(next-was)*glowAt(p,s*.012+20.)*exp(-up/170.)*exp(-s/2.2e4); was=next; } ash=vec3(1.,.30,.07)*sum*7.5e-5*rFine.w; }
-  if(t<1e29){ c=molten(d*t,d,n,t,share); if(far>0.&&share<=0.){ vec4 b=molten(d*far,d,n,far,share); if(share>0.){ c=mix(c,b,gFar); if(gFar>.5) t=far; } } }      // at the depth of the near place all the same: else the ash is missing there, black strokes along every bank
+  if(t<1e29){ c=molten(d*t,d,n,t,share); if(far>0.&&share<=0.){ vec4 b=molten(d*far,d,n,far,share); if(share>0.){ c=mix(c,b,gFar); if(gFar>.5) t=far; } } c*=edge; }      // at the depth of the near place all the same: else the ash is missing there, black strokes along every bank
   if(c.a<.002&&max(c.r,ash.r)<.0004) discard; if(t<1e29){ airThrough(d,t,A,T); gl_FragDepth=lensDepth(near*(1.-4e-3)-.01,along); } else { A=vec3(0.); T=vec3(1.); gl_FragDepth=lensDepth(1e12,along); } vec3 L=c.rgb*T+A*c.a+ash; o=vec4(rtsEncodeScene(L),c.a); }
 )";
 };

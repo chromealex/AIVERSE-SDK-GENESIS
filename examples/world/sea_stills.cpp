@@ -122,6 +122,7 @@ int main(int argc, char** argv) {
     const double R=model.radius; const Vec up=genesis::planet::normalize(oe*x+on*y+o*std::sqrt(R*R-x*x-y*y)), east=genesis::planet::normalize(genesis::planet::cross(Vec{0,1,0},up)), north=genesis::planet::cross(up,east);
     gw::Sea* layer=nullptr;
     const auto ground=[&](Vec d, double) { return coast(genesis::planet::dot(d,oe)*R,genesis::planet::dot(d,on)*R); };
+    if (alt>0) f.unit=std::max(std::max(std::min(alt,alt-ground(up,0))*.2,.002)/gw::kNear,alt/50);      // as World.cpp: the near plane at a fifth of the way to the sand
     gw::CloudAir air; gw::AirModel am; am.ozone=true;
     gw::Sea sea({gw::CloudAir::kTextures,[](int n) { return gw::CloudAir::glsl(n); },[&](gfx::Device& d, int n) { air.bind(d,n); },[&] { return &air.own(); }},ground,std::getenv("PHONE")!=nullptr); layer=&sea; sea.instant(!std::getenv("FLY")); sea.set(3,model);
     gw::Whirl whirl; if (const char* w=std::getenv("WHIRL")) { genesis::planet::VortexPlace p; double south=900; std::sscanf(w,"%lf %lf %lf",&p.core,&p.speed,&south); const Vec c=genesis::planet::normalize(oe*0.+on*-south+o*R); p.lat=std::asin(c.y)/rad; p.lon=genesis::planet::longitude(c); whirl.set(3,R,p,model.gravity,std::atof(std::getenv("BED") ? std::getenv("BED") : "1e4")); whirl.run(f.seconds+100); sea.whirls(&whirl); }

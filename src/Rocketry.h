@@ -19,12 +19,12 @@ inline constexpr double kPi=3.14159265358979323846, kGas=8.314462618;
 /// Pa, K, kg/mol, seconds. pressure 0: no air. day 0: the planet does not turn.
 struct World { double gravity=9.81, radius=6.371e6, pressure=101325, temperature=288, molar=.02896, day=86164; };
 
-/// Powder: solid. Oil, Methane, Hydrogen: with liquid oxygen.
-enum class Fuel { Powder, Oil, Methane, Hydrogen };
+/// Powder: solid. Oil, Methane, Hydrogen, Spirit: with liquid oxygen.
+enum class Fuel { Powder, Oil, Methane, Hydrogen, Spirit };
 /// Of the burnt gas: temperature in the chamber, molar mass, ratio of heats, pressure; kg/m3 of what fills the tanks; tank as a share of its load on Earth.
 struct Burn { double hot, molar, gamma, chamber, dense, tank; };
 inline constexpr Burn burn(Fuel f) {
-    constexpr Burn all[]{{3300,.0275,1.18,6e6,1700,.085},{3600,.0232,1.19,10e6,1030,.040},{3550,.0212,1.19,15e6,830,.045},{3400,.0132,1.21,11e6,360,.085}};
+    constexpr Burn all[]{{3300,.0275,1.18,6e6,1700,.085},{3600,.0232,1.19,10e6,1030,.040},{3550,.0212,1.19,15e6,830,.045},{3400,.0132,1.21,11e6,360,.085},{3150,.0242,1.20,5e6,990,.045}};
     return all[int(f)];
 }
 
@@ -45,8 +45,11 @@ struct Moment { double t=0, high=0, along=0, speed=0, tilt=kPi/2, mass=0, push=0
 
 enum class Reach { Easy, Hard, Barely, Never };
 
+/// Where something else lets the rocket go: wings, a tube on a slope. high: m over the level where the air is World::pressure; speed: over the ground, m/s; tilt: of that way over the horizon.
+struct Start { double high=0, speed=0, tilt=0; bool given() const { return speed>0; } };
+
 struct Launch {
-    World world; double load=1000, orbit=0;                       // kg; m, height of the round orbit
+    World world; Start start; double load=1000, orbit=0;          // kg; m, height of the round orbit
     double need=0, losses=0, spin=0;                              // m/s: all of it; what weight and air take; what the turning planet gives
     double perTonne=0, mass=0;                                    // tonnes on the pad for a tonne in orbit; kg on the pad
     Reach reach=Reach::Never; std::vector<Stage> stages; std::vector<Moment> way;
@@ -76,20 +79,21 @@ namespace detail {
 struct Flown { bool up=false; double used=0, left=0, short_=0; std::vector<Moment> way; std::vector<double> parted; };
 
 /// The climb: straight up, a little push aside, then along its own way through the air; above it the nose is held so that the height comes out right.
-inline Flown fly(const World& w, const std::vector<Stage>& s, double load, double goal, double kick, bool keep) {
+inline Flown fly(const World& w, const std::vector<Stage>& s, double load, double goal, double kick, bool keep, const Start& from={}) {
     Flown o; const double mu=w.gravity*w.radius*w.radius, spin=w.day>0 ? 2*kPi/w.day : 0, H=airScale(w), dense=w.pressure*w.molar/(kGas*w.temperature), round=std::sqrt(mu/(w.radius+goal));
     double wide=0; for (const auto& q:s) wide=std::max(wide,q.width); const double face=kPi/4*wide*wide, sound=std::sqrt(1.4*kGas*w.temperature/w.molar);
-    double r=w.radius, a=0, vr=0, va=spin*r, t=0, m=load, tilt=kPi/2, next=0; for (const auto& q:s) m+=q.fuelMass+q.dry; double fuel=s[0].fuelMass, coast=0; std::size_t k=0; bool turned=false;
+    double r=w.radius, a=0, vr=0, va=spin*r, t=0, m=load, tilt=kPi/2, next=0; for (const auto& q:s) m+=q.fuelMass+q.dry; double fuel=s[0].fuelMass, coast=0; std::size_t k=0; bool turned=false; const bool helped=from.given(); if (helped) { r+=from.high; va+=from.speed*std::cos(from.tilt); vr=from.speed*std::sin(from.tilt); tilt=kPi/2-kick*3; }
     const double start=std::sqrt(w.gravity/9.81)*45;
     while (t<4000) {
         const double h=r-w.radius, dt=h<goal*.02 ? .1 : .25, thin=w.pressure>0 ? std::exp(-h/H) : 0, air=w.pressure*thin, g=mu/(r*r), u=va-spin*r, v=std::sqrt(u*u+vr*vr);
-        if (h<-1 || h>goal*3+50000) { o.short_=round; return o; }
+        if (h<(helped ? from.high*.6 : -1) || h>goal*3+50000) { o.short_=round; return o; }
         const Stage& q=s[k]; double full=exhaust(q.fuel,q.chamber,q.exit,air)*q.flow, part=coast>0 ? 0 : 1; if (part>0 && full/m>std::max(4.5*w.gravity,40.)) part=std::max(4.5*w.gravity,40.)*m/full;
         const double push=part*full/m, rush=.5*dense*thin*v*v, mach=v/sound, cd=.22+.38*std::exp(-(mach-1.15)*(mach-1.15)*4)+.10*std::clamp(mach-1,0.,1.), drag=rush*cd*face/m;
         // Where the nose points.
         const double left=round-va, ve=std::max(exhaust(q.fuel,q.chamber,q.exit,air),1.), T=std::max(m*(1-std::exp(-std::max(left,0.)/ve))/q.flow/std::max(part,.3),1.);
-        if (v<start && !turned) tilt=kPi/2; else if (!turned) { turned=true; tilt=kPi/2-kick; }
-        else if (rush>600+w.pressure*.002 || (k==0 && h<goal*.25)) { const double way=std::atan2(vr,u); tilt=way>tilt && way>kPi/2-kick ? tilt : way; }
+        if (helped && !turned) turned=std::atan2(vr,u)>=tilt || h>goal*.25;      // it pulls its nose up and holds it until its way has come after
+        else if (v<start && !turned) tilt=kPi/2; else if (!turned) { turned=true; tilt=kPi/2-kick; }
+        else if (rush>600+w.pressure*.002 || (k==0 && h<goal*.25)) { const double way=std::atan2(vr,u); tilt=way>tilt && way>kPi/2-kick && !helped ? tilt : way; }
         else if (T>6 && push>0) { const double ask=6*(goal-h)/(T*T)-4*vr/T+g-va*va/r; const double want=std::asin(std::clamp(ask/std::max(push,.1),-.5,.95)); tilt+=std::clamp(want-tilt,-.05*dt,.05*dt); }
         if (keep && t>=next) { o.way.push_back({t,h,a-spin*t,v,tilt,m,part,air,rush,int(k)}); next=t+(t<40 ? .5 : 2); }
         const double c=std::cos(tilt), n=std::sin(tilt); vr+=(push*n-drag*(v>1 ? vr/v : 0)-g+va*va/r)*dt; va+=(push*c-drag*(v>1 ? u/v : 0)-vr*va/r)*dt; r+=vr*dt; a+=va/r*dt; if (h<=0 && r<w.radius) { r=w.radius; vr=std::max(vr,0.); }
@@ -118,15 +122,16 @@ inline std::vector<Stage> build(const World& w, double load, double need, int co
 }
 
 /// The lightest rocket for `load` tonnes. low, high: what its first and its other stages burn.
-inline Launch launch(const World& w, double load=1, Fuel low=Fuel::Oil, Fuel high=Fuel::Hydrogen) {
-    Launch best; best.world=w; best.load=load*1000; best.orbit=orbitHeight(w); if (!(w.gravity>0 && w.radius>0)) return best;
+inline Launch launch(const World& w, double load=1, Fuel low=Fuel::Oil, Fuel high=Fuel::Hydrogen, const Start& from={}) {
+    Launch best; best.world=w; best.start=from; World there=w; if (from.given()) there.pressure*=std::exp(-from.high/airScale(w));      // there: where its engine is lit
+    best.load=load*1000; best.orbit=orbitHeight(w); if (!(w.gravity>0 && w.radius>0)) return best;
     const double round=std::sqrt(w.gravity*w.radius*w.radius/(w.radius+best.orbit)), spin=w.day>0 ? 2*kPi/w.day*w.radius : 0; best.spin=spin; best.need=round-spin+best.orbit*w.gravity/round; if (round<=spin) return best;
     double price=1e300;
-    for (int n=1;n<=4;++n) { double need=round-spin+std::max(.12*round,1.4*best.orbit*w.gravity/round); bool good=false; std::vector<Stage> s; detail::Flown f; double kick=.05;
-        for (int turn=0;turn<9;++turn) { s=detail::build(w,best.load,need,n,low,high); if (s.empty()) break; double mass=best.load; for (const auto& q:s) mass+=q.fuelMass+q.dry; if (mass>best.load*20000) { s.clear(); break; }
-            double least=1e300; for (double k:{.008,.015,.025,.04,.06,.085,.12,.17,.24,.33}) { const auto q=detail::fly(w,s,best.load,best.orbit,k,false); const double cost=q.up ? -q.left : q.short_; if (cost<least) { least=cost; kick=k; } }
+    for (int n=1;n<=4;++n) { double need=round-spin+std::max(.12*round,1.4*best.orbit*w.gravity/round)-from.speed; bool good=false; std::vector<Stage> s; detail::Flown f; double kick=.05;
+        for (int turn=0;turn<9;++turn) { s=detail::build(there,best.load,need,n,low,high); if (s.empty()) break; double mass=best.load; for (const auto& q:s) mass+=q.fuelMass+q.dry; if (mass>best.load*20000) { s.clear(); break; }
+            double least=1e300; for (double k:{.008,.015,.025,.04,.06,.085,.12,.17,.24,.33}) { const auto q=detail::fly(w,s,best.load,best.orbit,k,false,from); const double cost=q.up ? -q.left : q.short_; if (cost<least) { least=cost; kick=k; } }
             good=least<=0; if (good && least>-.02*need) break; need+=good ? least*.75 : std::min(least,.35*need)*.6+.01*need; good=false; }
-        if (s.empty()) continue; f=detail::fly(w,s,best.load,best.orbit,kick,true); if (!f.up) continue;
+        if (s.empty()) continue; f=detail::fly(w,s,best.load,best.orbit,kick,true,from); if (!f.up) continue;
         double mass=best.load; for (const auto& q:s) mass+=q.fuelMass+q.dry; const double cost=mass*std::pow(1.25,n); if (cost>=price) continue;
         price=cost; best.mass=mass; best.stages=s; best.way=std::move(f.way); best.parted=std::move(f.parted); best.need=f.used; best.losses=f.used-round+spin; }
     if (best.stages.empty()) return best;

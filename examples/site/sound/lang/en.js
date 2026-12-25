@@ -103,5 +103,17 @@ GENESIS_LANG({
 "Смерч рядом":"A tornado near by",
 "Звезды у этой планеты нет, поэтому звучать нечему.":"This planet has no star, so there is nothing to sound.",
 "Между звёздами пустота, звуку не в чем идти.":"Between the stars there is emptiness, sound has nothing to travel through.",
-"Газ здесь реже, чем в лучшем вакууме на Земле. Человек ничего бы не услышал.":"The gas here is thinner than the best vacuum on Earth. A human would hear nothing."
+"Газ здесь реже, чем в лучшем вакууме на Земле. Человек ничего бы не услышал.":"The gas here is thinner than the best vacuum on Earth. A human would hear nothing.",
+"Нить поёт на ветру":"The thread sings in the wind",
+"Ветер срывается с нити то с одной, то с другой стороны, и она гудит. Высота рассчитана по её толщине и ветру. Кабина поднимается почти бесшумно.":"The wind breaks away from the thread now on one side, now on the other, and it hums. The pitch is calculated from its thickness and the wind. The cabin climbs almost without a sound.",
+"Гудит железная река":"The river of iron hums",
+"Железо пробегает мимо катушек около 125 раз в секунду, это и слышно. Когда корабль уходит, шумит воздух, который он раздвигает.":"The iron passes the coils about 125 times a second, and that is what is heard. When a ship leaves, the air it pushes aside roars.",
+"Пузырь уходит вверх":"The bladder rises",
+"Слышен только воздух вокруг пузыря. Пар вырывается на высоте в десятки километров, и до земли его звук не доходит.":"Only the air round the bladder is heard. The steam bursts out tens of kilometres up, and its sound does not reach the ground.",
+"Старт ракеты":"A rocket launch",
+"Рёв струи приходит позже огня: звуку нужно время. С высотой он слабеет вместе с воздухом.":"The roar of the jet comes later than the fire: sound needs time. Higher up it fades with the air.",
+"Слышна крылатая машина":"A craft with wings is heard",
+"Шумят её вентиляторы, а после пуска двигатель ракеты. Громкость падает с расстоянием и с высотой, где воздух реже.":"Its fans roar, and after the release the engine of the rocket. It grows fainter with distance and with height, where the air is thinner.",
+"Пар гонит сани":"Steam drives the sledge",
+"Шипит пар, который поршни выталкивают из труб, потом включается двигатель ракеты. Звук приходит с опозданием на расстояние.":"Steam hisses as the pistons push it out of the tubes, then the engine of the rocket starts. The sound comes late by the distance."
 });

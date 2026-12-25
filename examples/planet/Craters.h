@@ -7,18 +7,19 @@ namespace genesis::planet {
 struct Craters : Lattice {
     double terraced=18000;                           // metres; wider craters have terraces, a flat floor and a peak
     bool airless=false;                              // rays stay
+    bool rocky=false;                                // no finer survey lies over them: chutes of their own
 
     template<class F> static GENESIS_LANES F softMin(const F& a,const F& b,const F& k) { const F m=most(k-planet::size(a-b),F(0))/k; return least(a,b)-m*m*k*F(.25); }
 
     // Craters of one size, 0.2 to 0.4 of a cell across; there are four times more of half the size, as on the Moon. Each has
     // its own age: a fresh one is deep, with a sharp uneven rim, streaked walls, hummocky ejecta and rays; an old one is worn
     // down to a shallow dish. Past `terraced` metres walls slump into terraces round a flat floor with a central peak.
-    template<class F> struct Crater { F height, tone, laid; };
+    template<class F> struct Crater { F height, tone, laid, wall; };        // wall: bare rock and rubble of the way down
     template<class F> Crater<F> craters(const std::array<std::uint32_t,3>& from,const Three<F>& at,const Three<F>& n,std::uint32_t s,const F& keep,double l,double step) const {
         const F half(.5), zero(0), unit(1);
         const Three<F> f{at.x-half,at.y-half,at.z-half}, fl{whole(f.x),whole(f.y),whole(f.z)}, w=f-fl;
         const Bits x=cells(fl.x)+Bits(from[0]), y=cells(fl.y)+Bits(from[1]), z=cells(fl.z)+Bits(from[2]);
-        Crater<F> sum{zero,zero,zero};
+        Crater<F> sum{zero,zero,zero,zero};
         const auto up=[](const Three<F>& a,double k,const Three<F>& b) { const F q(k); return Three<F>{a.x*q+b.x,a.y*q+b.y,a.z*q+b.z}; };
         for (unsigned k=0;k<8;++k) {
             const Bits X=x+Bits(k&1), Y=y+Bits((k>>1)&1), Z=z+Bits(k>>2), q=hash(X,Y,Z,s);
@@ -71,6 +72,15 @@ struct Craters : Lattice {
                 const F wall=smooth(tf,mix(tf,unit,half),t)*smooth(1.08,.92,t);
                 F rough=F(.030)*bump(up(p,3.7,sd),8);
                 if (close) rough+=((unit-worn)*F(.022)*bump(v*F(11)+up(p,1.6,sd),9)*most(bump(up(p,1.7,sd),16)+F(.25),zero)+F(.010)*bump(up(p,9,sd),15))*f2;
+                if (rocky) {                         // the wide ones part into narrower ones; none narrower than the nodes of a tile can carry, smaller sizes are rubble there
+                    double wide=11, tall=.022;
+                    for (unsigned q=0;q<2;++q) {
+                        wide*=2.3; tall*=.52;
+                        const F f=smooth(wide*.55,wide*1.1,px); if (!any(f>zero)) break;
+                        rough+=(unit-worn)*F(tall)*bump(v*F(wide)+up(p,wide*.22,sd),19+q)*f;
+                    }
+                    sum.wall=most(sum.wall,walls*smooth(tf-F(.12),tf+F(.08),t)*(unit-worn)*seen*f1);
+                }
                 in+=walls*wall*(unit-e7*worn)*f1*low*rough;
                 bed+=walls*dep*F(.14)*bump(up(p,3.4,sd),10)*f1;
                 if (any(cx>zero)) bed+=cx*mix(unit,F(.4),worn)*dep*F(.62)*exp2(t*t*F(-43.28))*(unit+F(1.1)*bump(up(p,5,sd),11)*f1);

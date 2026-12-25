@@ -17,11 +17,13 @@ inline planet::Work opening(const mass::Mass& m) {
     constexpr int n=planet::Work::kGrid; for (int b=0;b<n;++b) for (int a=0;a<n;++a) { const double x=(a+.5-n*.5)*w.grid, y=(b+.5-n*.5)*w.grid, r=.5*w.grid+d*.4; double most=0; const int i0=std::max(0,int(std::floor((x-r-m.x0)/d))), i1=std::min(m.nx-1,int(std::floor((x+r-m.x0)/d))), j0=std::max(0,int(std::floor((y-r-m.y0)/d))), j1=std::min(m.ny-1,int(std::floor((y+r-m.y0)/d))); for (int j=j0;j<=j1;++j) for (int i=i0;i<=i1;++i) most=std::max(most,deep[std::size_t(j*m.nx+i)]); w.dug[std::size_t(b*n+a)]=std::uint8_t(std::lround(255*most/w.deep)); }
     return w;
 }
+/// Whether another house stands on the place of this one; a town that does not know of such has none.
+template<class Town> bool gone(const Town& town, std::size_t own, double year) { if constexpr (requires { buried(town,own,year); }) return buried(town,own,year); else return false; }
 /// surface: the land as it was before anybody dug. Those that are gone leave a hollow that fills with the years.
 template<class Town> std::vector<planet::Work> openings(const planet::Surface& surface, const Town& town, double year) {
     std::vector<planet::Work> o; const double R=surface.radius(); const planet::Vec up=town.up, x=planet::normalize(planet::cross(std::fabs(up.y)<.9999 ? planet::Vec{0,1,0} : planet::Vec{1,0,0},up)), y=planet::cross(up,x);
     std::vector<planet::Work> kinds; for (const auto& m:town.masses) kinds.push_back(m.good() ? opening(m) : planet::Work{});
-    for (std::size_t own=0;own<town.works.size();++own) { const auto& q=town.works[own]; if (year<q.from || buried(town,own,year) || q.mass<0 || std::size_t(q.mass)>=kinds.size() || kinds[std::size_t(q.mass)].grid<=0) continue; auto w=kinds[std::size_t(q.mass)]; w.at=planet::normalize(up*R+x*q.x+y*q.y); w.heading=planet::kPi/2-q.turn; w.level=surface.height(w.at,.5); if (year>q.to) w.deep*=std::max(0.,1-(year-q.to)/120); o.push_back(w); }
+    for (std::size_t own=0;own<town.works.size();++own) { const auto& q=town.works[own]; if (year<q.from || gone(town,own,year) || q.mass<0 || std::size_t(q.mass)>=kinds.size() || kinds[std::size_t(q.mass)].grid<=0) continue; auto w=kinds[std::size_t(q.mass)]; w.at=planet::normalize(up*R+x*q.x+y*q.y); w.heading=planet::kPi/2-q.turn; w.level=surface.height(w.at,.5); if (year>q.to) w.deep*=std::max(0.,1-(year-q.to)/120); o.push_back(w); }
     return o;
 }
 } // namespace genesis::world

@@ -20,7 +20,7 @@ from pathlib import Path
 
 import without
 
-HOME = "https://chromealex.github.io/AIVERSE-SDK-GENESIS/"
+HOME = "https://nemi.space/"
 RAW = "https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/"
 FONT = "https://fonts.googleapis.com/css2?family=Geologica:wght@100..900&display=swap"
 # The viewer before the one scene and what only it reads; the lunar page of its own.
