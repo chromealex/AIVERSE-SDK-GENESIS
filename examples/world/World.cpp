@@ -91,6 +91,7 @@
 #include "Melts.h"
 #include "Plumes.h"
 #include "Pulse.h"
+#include "DrifterLayer.h"
 #include "LeviathanLayer.h"
 #include "Undersea.h"
 #include "WetLens.h"
@@ -325,7 +326,7 @@ public:
     int aside_{}, turn_{}; double behind_{};      // aside()
     Cosmos cosmos;                              // the history of the Universe: while it is on, nothing else is drawn
     Glow glow;                                  // comas and tails of comets, cores and jets of quasars
-    Undersea* undersea=nullptr; LeviathanLayer* leviathans=nullptr; bool submerged=false;
+    Undersea* undersea=nullptr; LeviathanLayer* leviathans=nullptr; DrifterLayer* drifters=nullptr; bool submerged=false;
     Sky stars;
     Belt belt; int ours=-1;                     // ours: our Sun, the only star whose small bodies are known
     Zodiac zodiac; Oort oort; float oortSign[3]{0,0,0};      // the sign: where the name of the Oort cloud stands, shares of the page, and how strong it is
@@ -896,6 +897,10 @@ public:
         auto i=std::make_unique<Bergs>(Bergs::Hooks{airGlsl(0)+"float bergShade(vec3 p,vec3 n){ return cloudLit(p,1.); }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },
             [this](Vec dir) { return Bergs::Water{brinkAt(seaOf,dir),pack ? pack->share(dir) : 0,seaOf==earth && !(era.on && !era.today) ? planet::bergHaunt(dir) : planet::Haunt{}}; }});
         if (bergs=i.get(); !add(std::move(i))) bergs=nullptr;
+        // Floaters: stone above, a skirt below. As with the bergs, the sea refracts what of them is under it.
+        auto r=std::make_unique<DrifterLayer>(DrifterLayer::Hooks{airGlsl(0)+"float drifterShade(vec3 p){ return cloudLit(p,1.); }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },
+            [this](Vec dir) { double h=0; if (!ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h)) h=NAN; return DrifterLayer::Water{h,pack ? pack->share(dir) : 0,ground.waters(seaOf,dir).algae}; },[this] { return submerged; }},lean);
+        if (drifters=r.get(); !add(std::move(r))) drifters=nullptr;
         // Ships and aircraft on the bed of the sea: a part of the sheet of the ground, so the sea lies over them.
         auto h=std::make_unique<Wrecks>(Wrecks::Hooks{airGlsl(0)+"float wreckShade(vec3 p,vec3 n){ return cloudLit(p,1.); }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); }});
         if (wrecks=h.get(); !add(std::move(h))) wrecks=nullptr;
@@ -910,8 +915,8 @@ public:
         if (pack=q.get(); !add(std::move(q))) pack=nullptr;
         // Clear water among ice, and the shade of floes and bergs in it.
         if (sea) sea->ice({[this](Vec dir) { return pack ? pack->share(dir) : 0; },
-            [this](const Frame& f, double reach) { return (bergs && bergs->around(f,reach)) || (floes && floes->parts()>0); },
-            [this](gfx::Device& g, const Frame& f) { if (bergs) bergs->cast(g,f,700); if (floes) floes->cast(g,f); }});
+            [this](const Frame& f, double reach) { return (bergs && bergs->around(f,reach)) || (drifters && drifters->around(reach)) || (floes && floes->parts()>0); },
+            [this](gfx::Device& g, const Frame& f) { if (bergs) bergs->cast(g,f,700); if (drifters) drifters->cast(g,f,700); if (floes) floes->cast(g,f); }});
         if (sea) {
             if (!linePass_.init(*dev,*sea)) pageFail(linePass_.error().c_str());
             sea->whirls(&whirl); whirlPass=std::make_unique<WhirlPass>(lean);
@@ -928,6 +933,7 @@ public:
                     undersea->stage.ahead=[this](const Frame& f) { return wrecks->ahead(f); }; }
                 auto v=std::make_unique<Vents>(*sea,*undersea,lean); if (vents=v.get(); !add(std::move(v))) vents=nullptr;
                 undersea->guests=[this](const Frame& f, const SeaLife::Put& put) { if (vents) vents->life(f,put); };
+                if (drifters) { drifters->water(undersea); add(std::make_unique<DrifterLayer::Deep>(*drifters)); }
                 auto g=std::make_unique<LeviathanLayer>(*undersea,[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; },lean); if (leviathans=g.get(); !add(std::move(g))) leviathans=nullptr;
             }
         }
@@ -1133,6 +1139,9 @@ public:
         if (leviathans && leviathans->seen().on && leviathans->seen().metres<undersea->sight()*1.5) {      // the largest first
             const auto& q=leviathans->seen(); const float3 c=v.transformPoint(f.toScene(q.at)); const bool ahead=c.z<0; static constexpr const char* names[]{"Громада","Лента","Колокол"};
             o+=std::string(names[q.plan])+"\t\t"+std::to_string(q.metres)+"\t"+std::to_string(ahead ? .5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x) : -1.)+"\t"+std::to_string(ahead ? .5-.5*(c.y/(-c.z*th)+camera.lensShift.y) : -1.)+"\tГигант больших глубин. Облик нарисован нами, размер выведен моделью из холода и тяжести этой планеты\t0\n"; }
+        if (drifters && drifters->seen().on && drifters->seen().metres<undersea->sight()*1.5) {
+            const auto& q=drifters->seen(); const float3 c=v.transformPoint(f.toScene(q.at)); const bool ahead=c.z<0;
+            o+="Поплавок\t\t"+std::to_string(q.metres)+"\t"+std::to_string(ahead ? .5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x) : -1.)+"\t"+std::to_string(ahead ? .5-.5*(c.y/(-c.z*th)+camera.lensShift.y) : -1.)+"\tЖивой остров: сверху камень, под ним колокол, как у медузы. Кормится светом и планктоном. Облик нарисован нами, размер выведен моделью из холода и тяжести этой планеты\t0\n"; }
         for (const auto& q:undersea->life().seen()) { const float3 c=v.transformPoint(f.toScene(f.eye+q.top)); const bool ahead=c.z<0; const auto& k=*q.kind;
             o+=k.name+"\t"+k.latin+"\t"+std::to_string(q.distance)+"\t"+std::to_string(ahead ? .5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x) : -1.)+"\t"+std::to_string(ahead ? .5-.5*(c.y/(-c.z*th)+camera.lensShift.y) : -1.)+"\t"+k.line+"\t"+(k.film ? "1" : "0")+"\n"; }
         return o;
@@ -1165,7 +1174,7 @@ public:
     double bedAt(int body, Vec dir) const { double h=0; return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h) ? h : 0; }
     /// What lives in the seas of a body: lines of SeaKinds.h; Earth has its own list.
     /// The top of the floe or the berg over a place, -1e9 where the water is open.
-    double iceTop(int body, Vec dir) const { double h=-1e9; if (body!=seaOf) return h; if (pack && !pack->top(dir,h)) h=-1e9; return bergs ? std::max(h,bergs->top(dir)) : h; }
+    double iceTop(int body, Vec dir) const { double h=-1e9; if (body!=seaOf) return h; if (pack && !pack->top(dir,h)) h=-1e9; if (drifters) h=std::max(h,drifters->top(dir)); return bergs ? std::max(h,bergs->top(dir)) : h; }
     /// For the free camera: floes and bergs from above are ground, under the water it is the bed.
     double under(int body, Vec dir) const {
         const double bed=bedAt(body,dir); return dive.air() ? std::max(bed,iceTop(body,dir)) : bed;
@@ -1175,6 +1184,7 @@ public:
         if (settlement) place=settlement->outOfWalls(body,place,.22);      // the machine of the small folk: its walls, inside and outside
         if (body!=seaOf) return place;
         if (bergs) place=bergs->push(place,.5);
+        if (drifters) place=drifters->push(place,1);
         const double R=space.bodies[std::size_t(body)].radius, r=length(place); double low=0; const Vec dir=place*(1/r);
         if (floes && r<R && floes->low(dir,R,low) && r-R>low-.35) place=dir*(R+low-.35);
         return place;
@@ -1188,15 +1198,16 @@ public:
         const auto& x=extra[std::size_t(seaOf)]; undersea->set(seaOf,x.coldC,x.middleC);
         if (x.id=="earth") undersea->life().earth(); else if (!x.life.empty()) undersea->life().computed(x.life); else undersea->life().none();
         if (x.sstWidth) undersea->temperatures(x.sstWidth,int(x.sst.size())/x.sstWidth,x.sst.data(),x.sstScale,x.sstLow);
-        if (leviathans) leviathans->set(seaOf,0,giants(x));
+        std::uint32_t seed=0; const bool swims=wild(x,seed); if (leviathans) leviathans->set(seaOf,0,swims ? planet::Leviathan::of({x.gravity,x.middleC,seed}) : std::vector<planet::Leviathan::Kind>{});
+        planet::Drifter::Kind k; if (drifters) drifters->set(seaOf,swims && planet::Drifter::of({x.gravity,x.middleC,seed},k) ? std::optional(k) : std::nullopt);
     }
-    /// The giants of the deep of a planet (planet/Leviathan.h): where the model gives its seas swimming animals. Not on the Earth, whose animals are real, nor where a film says who lives there.
-    static std::vector<planet::Leviathan::Kind> giants(const Extra& x) {
-        if (x.id=="earth" || x.bygone) return {}; bool swims=false; std::istringstream lines(x.life);
+    /// Where the giants of the deep (planet/Leviathan.h) and the floaters (planet/Drifter.h) live: where the model gives the seas of a planet swimming animals. seed: a number of the planet's own. Not on the Earth, whose animals are real, nor where a film says who lives there.
+    static bool wild(const Extra& x, std::uint32_t& seed) {
+        if (x.id=="earth" || x.bygone) return false; bool swims=false; std::istringstream lines(x.life);
         for (std::string l;std::getline(lines,l);) {
-            if (l.starts_with("kind ")) { std::istringstream all(l), in(l); std::string part[4], word, file; for (auto& p:part) std::getline(all,p,'|'); if (part[3]=="1") return {}; double q=0; int way=5; if (in>>word>>file>>q>>q>>q>>way) swims|=way<4; continue; }      // SeaKinds.h: those that swim, the last word tells of a film
+            if (l.starts_with("kind ")) { std::istringstream all(l), in(l); std::string part[4], word, file; for (auto& p:part) std::getline(all,p,'|'); if (part[3]=="1") return false; double q=0; int way=5; if (in>>word>>file>>q>>q>>q>>way) swims|=way<4; continue; }      // SeaKinds.h: those that swim, the last word tells of a film
             std::istringstream in(l); std::string word, plan, id; double share=0; if (in>>word>>plan>>id>>share && word=="body" && share>=100) for (const char* p:{"plan_finned","plan_tentacled","plan_radial","plan_flippered"}) swims|=plan==p; }
-        if (!swims) return {}; std::uint32_t seed=0; for (char c:x.id) seed=seed*131+std::uint8_t(c); return planet::Leviathan::of({x.gravity,x.middleC,seed});
+        seed=0; for (char c:x.id) seed=seed*131+std::uint8_t(c); return swims;
     }
     // ---- the free camera (Dive.h): over land and sea and under water
     /// The camera of the last frame in the axes of the body it is at: whoever takes over starts from here, so nothing jumps.
@@ -1644,7 +1655,7 @@ public:
     /// The animals and the trees of a ground of another age (animals() of a table with `past`, the canopy of then.js) are of its own time.
     bool ours_(const Layer& l) const {
         if (home_>=0 && ((&l==herd || &l==fauna) ? bygone_.contains(home_) : (&l==forest || &l==grass) && extra[std::size_t(home_)].bygone)) return false;
-        const Layer* now[]{craft,swarm,traffic,cities,landmarks,wrecks,fountains,smokes,eruptions,traces,fallen,herd,fauna,grass,moss,forest,vents,undersea,leviathans};
+        const Layer* now[]{craft,swarm,traffic,cities,landmarks,wrecks,fountains,smokes,eruptions,traces,fallen,herd,fauna,grass,moss,forest,vents,undersea,leviathans,drifters};
         return std::find(std::begin(now),std::end(now),&l)!=std::end(now);
     }
 
@@ -3732,6 +3743,12 @@ EMSCRIPTEN_KEEPALIVE const double* world_leviathan() {
 }
 /// Calls one, as soon as the eye is deep enough: which of its kinds, -1 the next. 0: nobody lives here.
 EMSCRIPTEN_KEEPALIVE int world_leviathan_call(int which) { app->dirty=true; return app->leviathans && app->leviathans->meet(which); }
+/// The floaters (DrifterLayer.h) of the sea at hand: do they live there, how many are in the picture; the nearest: metres to it, its width, metres of water over its stone, what it does (0 afloat, 1 closes its skirt, 2 dives, 3 under water, 4 comes up).
+EMSCRIPTEN_KEEPALIVE const double* world_drifter() {
+    static double s[6]; std::fill(s,s+6,0.); const auto* l=app->drifters; if (!l) return s; s[0]=l->kind().has_value(); const auto& q=l->seen(); if (!q.on) return s; s[1]=q.count; s[2]=q.metres; s[3]=q.wide; s[4]=q.down; s[5]=int(q.state); return s;
+}
+/// A herd drifts at that place of a body from now on, its largest dives in so many seconds. 0: nobody lives there, or its sea is not at hand yet.
+EMSCRIPTEN_KEEPALIVE int world_drifter_call(int body, double lat, double lon, double seconds) { app->dirty=true; return app->drifters && app->drifters->host()==body && app->drifters->call(planet::direction(lat,lon),seconds); }
 /// Who swims and grows near by, the nearest first: name, Latin name or id, metres; a line each.
 EMSCRIPTEN_KEEPALIVE const char* world_near() {
     static std::string o; o=app->swimmers();

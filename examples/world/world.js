@@ -1314,11 +1314,21 @@ async function mount(canvas, o) {
     /// The giant that is near: {name, plan, length, metres to its skin, calls: how many times it has raised its voice, state: 'comes', 'beside', 'leaves'}; null: none. leviathans: how many kinds live in the sea at hand.
     get giant() { const p = M._world_leviathan() >> 3, s = M.HEAPF64; return s[p + 1] ? { name: ['Громада', 'Лента', 'Колокол'][s[p + 2]], plan: s[p + 2], length: s[p + 3], metres: s[p + 4], calls: s[p + 5], state: ['', 'comes', 'beside', 'leaves'][s[p + 6]] } : null; },
     get leviathans() { return M.HEAPF64[M._world_leviathan() >> 3]; },
-    async sound(id, deep, pose) {
+    /// To the floaters, animals under a roof of stone (docs/drifters.md), over the nearest open deep of a planet; the largest dives in so many seconds. under: to them from below. False where none live.
+    async raft(id = this.state().body, { seconds = 45, under = false } = {}) {
+      let p = null; if (!await this.sound(id, true, () => null, q => p = q)) return false; const s = this.state(), at = { body: id, lat: p.lat, lon: p.lon, heading: s.heading || 0 };
+      const there = () => M._world_drifter_call(names.indexOf(id), p.lat, p.lon, seconds); for (let k = 0; !there(); k++) { if (k > 100 || this.state().body !== id) return false; if (k === 0) this.go({ ...at, distance: 260, tilt: 74 }); await new Promise(ok => setTimeout(ok, 100)); }
+      if (under) this.dive({ ...at, lat: p.lat - Math.cos(at.heading * Math.PI / 180) * 105 / p.metres, lon: p.lon - Math.sin(at.heading * Math.PI / 180) * 105 / p.metres / Math.max(Math.cos(p.lat * Math.PI / 180), .05), depth: 26, look: 10 }); else this.go({ ...at, distance: 260, tilt: 74 });
+      return p;
+    },
+    /// The floater nearest to the camera: {metres, wide, down: metres of water over its stone, state: 'afloat', 'closes', 'dives', 'below', 'rises', count: how many are in the picture}; null: none. drifters: do they live in the sea at hand.
+    get drifter() { const p = M._world_drifter() >> 3, s = M.HEAPF64; return s[p + 1] ? { count: s[p + 1], metres: s[p + 2], wide: s[p + 3], down: s[p + 4], state: ['afloat', 'closes', 'dives', 'below', 'rises'][s[p + 5]] } : null; },
+    get drifters() { return !!M.HEAPF64[M._world_drifter() >> 3]; },
+    async sound(id, deep, pose, only) {
       const body = names.indexOf(id), s = this.state(); for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 300) return false; await new Promise(ok => setTimeout(ok, 100)); }
       const w = pool.filter(w => !w.dead).reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (!w || sought.has('shoal')) return false;
       const place = await new Promise(ok => { sought.set('shoal', ok); setTimeout(() => { if (sought.get('shoal') === ok) { sought.delete('shoal'); ok(''); } }, 30000); w.postMessage({ shoal: body, deep, lat: s.lat, lon: s.lon }); });
-      if (!place || this.state().body !== id) return false; const [lat, lon, bed] = place.split(' ').map(Number); this.dive({ body: id, lat, lon, heading: s.heading || 0, ...pose(bed) }); return { lat, lon, bed };
+      if (!place || this.state().body !== id) return false; const [lat, lon, bed] = place.split(' ').map(Number); if (only) { only({ lat, lon, bed, metres: scene.bodies[body].radius * Math.PI / 180 }); return true; } this.dive({ body: id, lat, lon, heading: s.heading || 0, ...pose(bed) }); return { lat, lon, bed };
     },
     /// Named places of a body: [{lat, lon, ...}], replaced by the next call; spotted(): those in sight, {i: its number, x, y in shares of the page, strength, metres}.
     spots(id, list = []) { this.placed = list; const b = names.indexOf(id), a = new Float64Array(list.flatMap(p => [p.lat, p.lon])); heap(new Uint8Array(a.buffer), p => M._world_spots(b, p, list.length)); return this; },
