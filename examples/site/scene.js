@@ -191,7 +191,8 @@ window.GenesisScene = async (canvas, o) => {
     sink(level) { view.sink(level); }, dive(q) { const at = view.state(); if (view.airy) this.light(at.lat, at.lon); if (view.airy) view.sink(view.state().body === 'jupiter' ? -9e3 : -4e4);      // among the towers of Jupiter's clouds: farther down the haze is all there is
       else view.dive(q); }, filter(kinds) { if (view.kinds) view.kinds(kinds); }, bare(on) { if (view.bare) view.bare(on); }, sunOver(a, b) { view.sunOver(a, b); }, searchlight(p, x, y) { view.searchlight(p, x, y); }, get animals() { return view.wild; }, find: f => view.find(f),
     places(id, list) { if (view.spots) view.spots(id, list); }, maybe(on) { if (view.plumes) view.plumes(on); },      // the places of the list, as marks in the picture; what is not confirmed is drawn only while it is chosen
-    lift() { if (view.lift && !still) view.lift(); },      // a world is chosen whose files are still on their way
+    lift(hold) { trip += hold ? 1 : 0; if (view.lift && !still) view.lift(hold); },      // a world is chosen whose files are still on their way; hold: which one is not known yet
+    prepare() { return view.prepare ? view.prepare() : null; },
     hint(id) { if (view.hint) view.hint(id); },      // the pointer is over its name
     names: () => seen, words() { names(); }, sleep(on) { view.sleep(on); }, dispose() { trip++; clearInterval(clock); shut(); if (planes_) planes_.dispose(); layer.remove(); credit.remove(); view.dispose(); }
   };
