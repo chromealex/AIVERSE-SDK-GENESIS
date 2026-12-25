@@ -334,6 +334,8 @@ inline choice::Sources sources(const choice::Home& home, std::uint64_t seed) {
         for (int ahead=0;ahead<3;++ahead) { State q=s; if (ahead) q.craft=std::floor(s.craft)+ahead; for (auto& o:offers(q)) { if (o.option.no!=No::None || seen[o.option.id]) continue; seen[o.option.id]=true; if (ahead) o.option.asks[std::size_t(Skill::Fine)]=std::int8_t(std::min(q.craft,14.)); else o.option.asks={}; m->had.push_back({o.option,o.place,o.mostW}); } }
         return m->had; };
 }
+/// The home with chains of phenomena in place of the list of machines, and with the pace of learning that goes with them (set on Earth, off its planet in 1930).
+inline choice::Home with(choice::Home home, std::uint64_t seed) { home.sources=sources(home,seed); home.pace=.015; return home; }
 /// Goes through the years of a story of Choice.h: people, craft and force are taken from there, what leads the force is found here. Give a story that was lived with sources() of the same home
 /// and seed, else its people and years come out of the list of machines in Choice.h.
 inline Tale unfold(const choice::Home& home, const choice::Story& story, std::uint64_t seed, double to=1e9) {
