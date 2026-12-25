@@ -195,7 +195,8 @@ function moment(moment_, whole) {
 }
 // ---- seconds put in later: visits to what is there today (universe.js, the scene of world.js), and room for the teller. All above counts without them. ------------------------------------
 // GAPS: [the second of the story above where it begins, seconds of the story that go by, seconds of the film they take, steps]. s: the second of the film, bare(s): that of the story, full(b): the way back.
-const slowly = (run, long) => [[0, 0], [2.6, run * .6], [long - 1.6, run * .72], [long, run]], GAPS = {
+// The story comes to a stand and sets off again without a jerk: at both ends of a gap its pace is that of the film beside it, EASE seconds long it falls to next to nothing. The page darkens the picture for a cut meanwhile.
+const EASE = .7, slowly = (run, long) => { const n = 24, rest = (run - 2 * EASE / 3) / (long - 2 * EASE / 3), at = t => rest * t + (1 - rest) * EASE / 3 * (1 - (1 - Math.min(1, t / EASE)) ** 3), go = [...Array(n + 1)].map((_, i) => [EASE * i / n, at(EASE * i / n)]); return [...go, ...go.map(([t, v]) => [long - t, run - v]).reverse()]; }, GAPS = {
   galaxies: [PRE + 69.6, .5, 26.2], stars: [PRE + 100.6, .5, 29.8], rings: [SUN + 38.8, .5, 42.9], mars: [SUN + 65, 4, 6, [[0, 0], [1, .8], [5, 3.2], [6, 4]]] };
 const HOLES = Object.values(GAPS).map(([at, run, long, steps]) => ({ at, run, long, steps: steps || slowly(run, long) }));
 const bare = s => { for (const h of HOLES) { if (s <= h.at) return s; if (s < h.at + h.long) return h.at + line(h.steps, s - h.at, 0, 1); s -= h.long - h.run; } return s; };
