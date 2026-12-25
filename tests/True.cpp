@@ -21,6 +21,8 @@ int main() {
     check(m.after.planes<m.before.planes && m.after.hours<m.before.hours*.8,"it is as uneven as before",m.after.hours,m.before.hours); check(again.over==0 && again.loose==0 && again.net==m.house.verdict.net,"what comes out does not stand",again.over,again.loose); check(again.net>=k.verdict.net*(1-truing::kAlike),"it serves worse",again.net,k.verdict.net); check(again.sleepers>=k.verdict.sleepers*.9,"nobody gets in any more",again.sleepers);
     truing::Truer part(s,k); while (!part.step(3)) {} check(part.made().house.block.s==m.house.block.s,"in small steps another house");
     { auto thin=s; const int half=truing::thinner(thin,cob,.5); check(half && std::fabs(thin.have[std::size_t(half-1)].thick-s.have[std::size_t(cob-1)].thick*.5)<1e-9 && truing::thinner(thin,cob,.5)==half,"a thinner wall",half); auto brick=s; brick.have[std::size_t(cob-1)].piece={.4f,float(brick.have[std::size_t(cob-1)].thick),.1f,.01f,.01f}; check(truing::thinner(brick,cob,.5)==0,"half a brick"); }
+    // A cone of single steps is even: pulled taut it is a slope. The same with a lump on it is not.
+    { auto cone=bare; for (int z=0;z<5;++z) box(cone,2+z,11-z,2+z,11-z,g+z,g+z,cob); auto lump=cone; box(lump,3,4,6,7,g+2,g+3,cob); const auto a=truing::rough(s,cone), b=truing::rough(s,lump); check(a.edges<.6*40*bare.c+30*bare.c && a.edges<b.edges && a.planes<=6,"a slope is taken for a stair",a.edges,a.planes); }
     Kept none; none.block=bare; none.verdict=judge(s,bare); check(truing::made(s,none).house.block.s==bare.s,"open ground is changed");
     std::printf("%d planes and %.0f m of edges, then %d and %.0f; %.0f h a year, then %.0f; %d asked\n",m.before.planes,m.before.edges,m.after.planes,m.after.edges,k.verdict.net,again.net,m.asked); return bad ? 1 : 0;
 }

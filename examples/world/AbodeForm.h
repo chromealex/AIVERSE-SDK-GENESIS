@@ -18,7 +18,9 @@ inline Colour tone(Rgb c, double gloss=.1) { return {c[0],c[1],c[2],gloss}; }
 constexpr double kPi=planet::kPi;
 
 /// One thing in three weights: near with everything; mid without what is smaller than a hand; far a few dozen triangles.
-struct Form { Mesh near, far; std::vector<V> smoke; std::vector<std::pair<V,V>> doors; std::vector<std::pair<V,double>> panes;      // smoke: where it leaves; doors: the sill, the way out; panes: small openings, their radius
+/// Of what pieces a stuff of a form is laid: metres along the wall, across, high, of the joint, how untrue; raw: dried, not burnt.
+struct Laid { Stuff of=kStuffs; float along=0, across=0, high=0, joint=0, off=0; bool raw=false; };
+struct Form { std::vector<Laid> laid; Mesh near, far; std::vector<V> smoke; std::vector<std::pair<V,V>> doors; std::vector<std::pair<V,double>> panes;      // smoke: where it leaves; doors: the sill, the way out; panes: small openings, their radius
     std::vector<hamlet::Wall> walls; double until=130; double high=3; std::size_t quiet[2]{}, sheer[2]{}; double bank=1; std::function<bool(double,double)> pit; };      // bank: how much soil lies at its walls; pit: where the ground is open; sheer: near and far, so many of the first indices are clear glass, drawn over all that stands behind it; quiet: near and far, so many of the last indices are soil that throws no shadow
 
 /// How much of the sky every point sees, past the thing itself and the ground: a grid of what is filled, some ways out of each point through it. fine: the same for both.

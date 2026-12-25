@@ -29,7 +29,7 @@ struct Work {
     double rockAt=6;                        // metres down to the hard ground
     double level=0;                         // Found: metres over the radius that the ground round it was brought to, over the length and width; it goes over into the land within `ease` metres
     double ease=4, grid=0;                  // grid: metres of one square of dug, which lies round the middle; dug: how deep, 255: deep. Rows from right to left, each from the back to the way ahead
-    static constexpr int kGrid=32; std::array<std::uint8_t,std::size_t(kGrid*kGrid)> dug{};
+    static constexpr int kGrid=48; std::array<std::uint8_t,std::size_t(kGrid*kGrid)> dug{};
 };
 
 class Delve final : public Surface {
