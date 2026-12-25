@@ -397,7 +397,7 @@ R"(#ifndef VOID
     if(snowMuch>0.25)snowOpen=snowSkin(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,turn,up,snowMuch,length(fwidth(v_pos))*g_offset.w*0.7,base,n,rough);
 #endif
 #endif
-    open*=sky;
+    open*=sky*footShade(v_pos*g_offset.w,up);
 #if defined(NEAR)&&!defined(VOID)
     open*=snowOpen;
 #endif
