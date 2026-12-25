@@ -1502,6 +1502,8 @@ async function mount(canvas, o) {
     /// Who is near under water: {name, latin, distance, x, y: place in the picture, 0..1; line, film: of a made kind why it is so and whether a film shows it}.
     /// Share of the sides of the picture that is drawn: less than one while the video card is busy. sharp(.5) holds it for a measurement, sharp(0) lets go.
     sharp(fix = -1) { return M._world_scale(fix); },
+    /** How much of the ground's finery a slow card is spared: 0 none, 3 all of it. */
+    thrift(level = -1) { return M._world_thrift(level); },
     /// Where the time of a picture goes on the processor: the next `frames` pictures through the flight recorder of the engine, a promise of its lines
     /// (JSONL, for tools/pulse/analyze.py of the engine and tools/bench/pulse_table.py). Means only: Safari's clock steps by a millisecond.
     async pulse(frames = 300) { M._world_pulse(frames); for (;;) { await new Promise(r => setTimeout(r, 200)); const t = M.UTF8ToString(M._world_pulse_text()); if (t) return t; } },
