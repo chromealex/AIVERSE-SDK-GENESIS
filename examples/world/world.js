@@ -203,8 +203,14 @@ function smaller(p, most) {
 // Reads a file in a worker, to the byte: a canvas for what has no alpha (soft), a card of its own for what may have, as pixels() and opened() of the page do it.
 function reads_(smaller) {
   let g = null;
+  // A WebP without alpha says in its first bytes how large it is. One that is wanted smaller by a whole number comes smaller out of the browser: 4096 x 4096 whole, with its
+  // copy on the card and the one read back, took a phone 300 MB for a moment.
+  const less = async (blob, most) => {
+    if (blob.size < 30) return {}; const v = new DataView(await blob.slice(0, 30).arrayBuffer()), w = v.getUint16(26, true) & 16383, h = v.getUint16(28, true) & 16383, k = w / most;
+    return v.getUint32(8) === 0x57454250 && v.getUint32(12) === 0x56503820 && k > 1 && k % 1 === 0 && h % k === 0 ? { resizeWidth: most, resizeHeight: h / k, resizeQuality: 'high' } : {};
+  };
   return async (blob, most, soft) => {
-    const im = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const im = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...await less(blob, most) });
     try {
       const flat = k => { const c = new OffscreenCanvas(im.width * k, im.height * k), q = c.getContext('2d', { willReadFrequently: true }); q.drawImage(im, 0, 0, c.width, c.height); const p = q.getImageData(0, 0, c.width, c.height), out = { data: p.data, width: c.width, height: c.height }; c.width = c.height = 1; return out; };
       if (soft) return flat(Math.min(1, most / im.width));
