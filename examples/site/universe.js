@@ -75,7 +75,7 @@ const CHAPTERS = [
   [C.at(C.EYES + C.EYED + 3.1), 'drawn', () => [T('Небо потемнело'), T('Пыль и сажа на годы закрыли Солнце, стало холодно. Вымерли все динозавры, кроме птиц.')]],
   [C.BIRTH + 4.548e9, 'measured', () => [T('Земля сегодня'), T('От начала прошло 13,8 млрд лет. Материки и облака сняты со спутников.')]],
   [C.at(C.SUN + C.put(211)), 'measured', () => [T('Наш дом'), T('Здесь живут больше 2 млн известных нам видов, около 400 тыс. из них растения. Всего этого могло бы не быть, если бы обстоятельства не сложились именно так.')]],
-  [C.at(C.LEAVE), 'drawn', () => [T('Дальше с GENESIS'), T('Увидьте, какой могла бы быть жизнь на других планетах, и долетите до других галактик. Соберите свою звёздную систему и дайте в ней начало жизни.')]] ].map(([y, from, words]) => ({ s: y ? C.second(y) : 0, y, from, words }));
+  [C.at(C.LEAVE), 'drawn', () => [T('Дальше с Nemi Space'), T('Увидьте, какой могла бы быть жизнь на других планетах, и долетите до других галактик. Соберите свою звёздную систему и дайте в ней начало жизни.')]] ].map(([y, from, words]) => ({ s: y ? C.second(y) : 0, y, from, words }));
 const chapter = s => { let r = CHAPTERS[0]; for (const c of CHAPTERS) if (c.s <= s + 1e-6) r = c; return r; };
 
 // What the last picture is: words on the page only, the teller is silent, so it is no chapter.
@@ -103,7 +103,7 @@ el.innerHTML = `<div class="air"></div><div class="sunmark" hidden><i></i><span>
 <div class="deck glass"><div class="head"><button type="button" class="glass-round run">${icon('<path class="go-on" d="M8 5.500v13l10.500-6.500z" fill="currentColor"/><path class="halt" d="M8.500 6v12M15.500 6v12"/>')}</button>
 <div class="clock"><small></small><b></b></div><dl><div class="hot"><dt></dt><dd></dd></div><div class="wide"><dt></dt><dd></dd></div></dl></div>
 <div class="line"><button type="button" class="step" data-step="-1">${icon('<path d="M14.500 6 8.500 12l6 6"/>')}</button><div class="rail"><i class="track"></i><div class="ticks"></div><i class="knob"></i><input type="range" min="0" max="${Math.round(C.END * 100)}" step="1" data-edge="0"></div><button type="button" class="step" data-step="1">${icon('<path d="m9.500 6 6 6-6 6"/>')}</button></div></div>
-<div class="finale"><img class="ours" src="genesis-own.svg" alt="GENESIS" width="704" height="136"><div class="ways"><button type="button" class="worlds"></button><button type="button" class="mine"></button></div><p class="engine" lang="en">Powered by <img src="aiverse.svg" alt="AIVERSE" width="734" height="108"></p></div>
+<div class="finale"><strong class="ours" translate="no">Nemi Space</strong><div class="ways"><button type="button" class="worlds"></button><button type="button" class="mine"></button></div><p class="engine" lang="en">Powered by <b translate="no">Nemi Engine</b></p></div>
 <div class="veil"></div>`; { const m = document.createElement('div'); m.className = 'mist'; el.prepend(m); const w = document.createElement('div'); w.className = 'wait'; w.hidden = true; el.append(w); }
 const $ = q => el.querySelector(q), input = $('input'); box.append(el);
 $('.ticks').innerHTML = CHAPTERS.slice(1).map(c => `<i style="left:${c.s / C.END * 100}%"></i>`).join('');

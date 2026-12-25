@@ -64,7 +64,7 @@ const C0=273.15,worlds=[],byId=new Map(),own=new Map();       // own: a planet o
 for(const [id,link] of Object.entries(doc.atlas)){const w=atlas.find(w=>link==='atlas/#'+w.id||slug(w.id)===slug(link.replace('/','')));if(w)own.set(id,w);}
 const linesOf=new Map([...own].map(([id,w])=>[w,all.find(p=>p.id===id)]));
 function words(w){const p=w.cat;w.title=p.name;w.sub=T(KIND[p.type]);w.line=say(p);w.caption=p.type==='none'?T('Вид неизвестен'):T('Вид рассчитан, снимков планеты нет');
-  w.notes={heat:p.solid&&p.ground?T('расчёт GENESIS'):p.teq&&!p.est.includes('t')?T('по публикации'):T('оценка'),size:T(how(p,'r')),mass:T(how(p,'m'))};
+  w.notes={heat:p.solid&&p.ground?T('расчёт Nemi Space'):p.teq&&!p.est.includes('t')?T('по публикации'):T('оценка'),size:T(how(p,'r')),mass:T(how(p,'m'))};
   w.massText=p.mass&&limit(p,'m')+T('×{x} Земли',{x:two(p.mass)});w.massName=T(p.kind==='msini'?'Масса, не меньше':'Масса');w.found=method(p);}
 for(const p of all){
   if(wait=rest())await wait;
@@ -202,7 +202,7 @@ sky.addEventListener('wheel',e=>{if(!view.shown)return;e.preventDefault();view.z
 const EARTH={id:'earth-like',surface:'rocky',climate:'temperate',radius:1,ground:288,warm:300,night:270,pa:101325,ocean:700,stageNo:4,stage:4,teff:5772};
 const STAGE=['','Микробы возможны под поверхностью','Условия допускают микробов','Условия допускают растения','Условия допускают животных'];
 function rows(p){
-  const out=[],MOD='расчёт GENESIS',row=(name,value,tag)=>out.push(`<div><dt>${T(name)}</dt>${value==null||value===''||value===false?`<dd class="blank">${T('неизвестно')}</dd>`:`<dd>${value}${tag?`<small${/^(измерено|измерен только предел|по публикации)$/.test(tag)?' class="got"':''}>${T(tag)}</small>`:''}</dd>`}</div>`);
+  const out=[],MOD='расчёт Nemi Space',row=(name,value,tag)=>out.push(`<div><dt>${T(name)}</dt>${value==null||value===''||value===false?`<dd class="blank">${T('неизвестно')}</dd>`:`<dd>${value}${tag?`<small${/^(измерено|измерен только предел|по публикации)$/.test(tag)?' class="got"':''}>${T(tag)}</small>`:''}</dd>`}</div>`);
   row('Радиус',p.radius&&limit(p,'r')+T('×{x} Земли',{x:two(p.radius)}),how(p,'r'));
   row(p.kind==='msini'?'Масса, не меньше':'Масса',p.mass&&limit(p,'m')+T('×{x} Земли',{x:two(p.mass)}),!/[rm]/.test(p.est+p.lim)&&p.mass>2*(p.radius/.77)**3.7?'опубликовано, но тяжелее железного шара того же размера':how(p,'m'));
   if(p.ground&&p.solid)row('На поверхности',ground(p.ground),MOD);

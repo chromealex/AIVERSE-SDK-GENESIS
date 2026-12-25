@@ -1,4 +1,4 @@
-"""The GENESIS site: a home page, the atlas of planets and the page of TOI-715 b, ready for GitHub Pages.
+"""The Nemi Space site: a home page, the atlas of planets and the page of TOI-715 b, ready for GitHub Pages.
 
     python3 examples/atlas.py --bin BUILD --out atlas --stage STAGE examples/planets/atlas.json
     python3 examples/site.py --atlas atlas --out site --world WORLD --stage STAGE --gltfpack GLTFPACK [--showcase page] [--model MODEL]
@@ -8,7 +8,7 @@
 * --stage is a build of examples/stage (docs/stage.md), the engine that draws the cards of creatures;
 * --showcase is a folder written by examples/showcase.py (docs/showcase.md); without it the home page has no card for it;
 * --world is a build of examples/world (docs/world-viewer.md): the scene of all planets; --gltfpack is the npm package `gltfpack` (its cli.js) or the native program.
-* --model is a build of examples/site/forge (docs/own-system.md): the model of GENESIS for systems people put together.
+* --model is a build of examples/site/forge (docs/own-system.md): the model of Nemi Space for systems people put together.
 
 The site lives in the `genesis/` folder of the gh-pages branch, beside the lunar demo that owns the root of the
 address. --publish replaces that folder only, checks that nothing else changes, commits and pushes without force.
@@ -40,8 +40,8 @@ DOMAIN = "CNAME"                                   # GitHub Pages keeps the addr
 AHEAD = re.compile(r"\(\?<[=!]|\bstatic\s*\{")
 PAST = "bygone"                                    # world/bygone/ of the viewer: animals of the Earth's past, asked for in their own age
 ROOM = 950                                         # MB: GitHub Pages takes a gigabyte, and a day of work adds tens of megabytes
-MOVED = """<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><title>GENESIS</title><meta http-equiv="refresh" content="1;url={to}">
-<script>location.replace("{to}"+location.search+location.hash)</script><a href="{to}">Сайт GENESIS переехал</a></html>
+MOVED = """<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><title>Nemi Space</title><meta http-equiv="refresh" content="1;url={to}">
+<script>location.replace("{to}"+location.search+location.hash)</script><a href="{to}">Сайт Nemi Space переехал</a></html>
 """
 URL = "https://nemi.space/"
 HOME = "https://github.com/chromealex/nemi.space"      # the repository GitHub Pages serves the site from, branch gh-pages; the code, the shelf and the fresh orbits stay in this one
@@ -62,18 +62,13 @@ HERDS = {"earth": {"elephant": {"label": "Саванный слон", "lane": 1,
 SLIDER = ("earth", "a.grazer.endo-endotherm-fur-2-0.tundra-polar-n")
 BROAD = ("broad", "frond")        # leaves large enough to see their colour
 TICKS = ["earth", "mars", LEAD, "super-earth-of-a-k-star-hypothetical", "toi-700d", "trappist-1e", "venus"]
-NAV = """<nav class="site" aria-label="Сайт GENESIS"><a href="../" aria-label="GENESIS, главная"><img src="../genesis.svg" alt="GENESIS" width="126" height="48"></a><a href="../">Планеты</a><a href="../#atlas/earth">Атлас</a><a href="../#stars">Другие звёзды</a></nav>"""
+NAV = """<nav class="site" aria-label="Сайт Nemi Space"><a href="../" aria-label="Nemi Space, главная"><img src="../icon.svg" alt="" width="24" height="24"><span translate="no" lang="en">Nemi Space<small class="powered">Powered by Nemi Engine</small></span></a><a href="../">Планеты</a><a href="../#atlas/earth">Атлас</a><a href="../#stars">Другие звёзды</a></nav>"""
 
 ATLAS_MOVED = """<!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><title>Атлас жизни планет</title>
 <script>location.replace('../'+location.search+'#atlas/'+(location.hash.slice(1)||'earth'))</script>
 </head><body><a href="../#atlas/earth">Атлас</a></body></html>
 """
-
-# Under the logo of every page, from the left edge of the sign to the right edge of the word (genesis.svg: 9.7 % and 91.3 % of its width).
-# A product name: never translated. No link: the engine has no public page.
-POWERED = (r'<a\1><span style="position:relative;display:block;line-height:0">\2<span class="powered" translate="no" style="position:absolute;left:9.7%;top:74%;font:400 10.2px/1 Geologica,sans-serif;'
-           r'letter-spacing:0;white-space:nowrap;color:#F3EFE8;opacity:.8">powered by AIVERSE</span></span></a>')
 
 
 def title(entry):
@@ -254,7 +249,7 @@ def card(entry, data, src):
             "crew": [pictures[g] for g in CREW if g in pictures][:3]}
 
 
-# The main screen of phones, with its own viewers, until the scene on AIVERSE runs well there. Without this file they are not on the site.
+# The main screen of phones, with its own viewers, until the scene on Nemi Engine runs well there. Without this file they are not on the site.
 OLD_VIEWER = HERE / "site" / "explore-old.js"
 # What the pages take from examples/atlas: words, panels and the parts of an article. The planets themselves are world/.
 PARTS = ("i18n", "star", "glass", "daytime", "lamp", "weather", "touch", "detail", "thermometer", "climate", "time", "words", "life")
@@ -412,7 +407,7 @@ def build(a):
         for part in ("colour", "normal", "orm"):
             shutil.copy(a.kit / f"{kind}_{part}.jpg", a.out / "ground")
     shutil.copytree(a.stage, a.out / "stage")       # the engine of the cards: creatures, microbes, the grazer beside its pole (docs/stage.md)
-    # Every planet and the walks are drawn by the one viewer on AIVERSE (examples/world/build.sh, site/scene.js)
+    # Every planet and the walks are drawn by the one viewer on Nemi Engine (examples/world/build.sh, site/scene.js)
     shutil.copytree(a.world, a.out / "world")
     if a.cities.startswith("http"):                 # 130 MB of famous buildings lie beside the cells of the cities (ground-worker.js reads them there)
         for f in (a.out / "world" / "landmarks").glob("*.bin"):
@@ -427,8 +422,8 @@ def build(a):
     (a.out / "walk" / "walks.json").write_text(json.dumps(walks, ensure_ascii=False), encoding="utf-8")
     for name in ("LICENSE", "LICENSE-NONCOMMERCIAL.txt", "LICENSE-CC-BY-NC.txt", "LICENSE-CC-BY.txt", "LICENSE-APACHE.txt", "NOTICE"):          # the licences ask for them beside the data
         shutil.copy(ROOT / name, a.out / (name if name.endswith(".txt") else name + ".txt"))
+    # Keep the original asset URL for cached pages and external links.
     shutil.copy(ROOT / "brand" / "symbol-on-dark.svg", a.out / "genesis.svg")
-    shutil.copy(HERE / "site" / "aiverse.svg", a.out / "aiverse.svg"); shutil.copy(HERE / "site" / "genesis-own.svg", a.out / "genesis-own.svg")      # the last picture of the film, wordmark-light.svg of the engine
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
@@ -595,7 +590,6 @@ def stamp(out, engine):
     for p in pages:
         text = own.sub(lambda m: m.group(1) + v + '"', p.read_text(encoding="utf-8"))
         text = text.replace("<head>", f"<head><script>window.GENESIS_V='{v}';window.GENESIS_PAIR='{pair}';window.GENESIS_PACKED=true</script>", 1)
-        text = re.sub(r'<a([^>]*)>(<img[^>]*genesis\.svg[^>]*>)</a>', POWERED, text, count=1)
         p.write_text(text.replace("</body>", mark + "</body>", 1), encoding="utf-8")
 
 
@@ -701,8 +695,8 @@ def main():
     ap.add_argument("--keep-models", action="store_true", help="the site keeps its copies of the heavy models too, for pages of the build before")
     ap.add_argument("--push-models", action="store_true", help="add the heavy models of a built site to that branch")
     ap.add_argument("--room", type=int, default=ROOM, help="publish nothing larger than this, MB")
-    ap.add_argument("--world", type=Path, help="folder written by examples/world/build.sh: the scene of all worlds, on AIVERSE")
-    ap.add_argument("--model", type=Path, help="folder written by examples/site/forge/build.sh: GENESIS for the tab «Собрать свою систему»; without it the site has no such tab")
+    ap.add_argument("--world", type=Path, help="folder written by examples/world/build.sh: the scene of all worlds, on Nemi Engine")
+    ap.add_argument("--model", type=Path, help="folder written by examples/site/forge/build.sh: Nemi Space for the tab «Собрать свою систему»; without it the site has no such tab")
     ap.add_argument("--publish", action="store_true", help=f"push the built site to gh-pages of {HOME}")
     ap.add_argument("--leave", action="store_true", help=f"put the page of site/carry/ at {OLD_URL}, once {URL} works; with --trial nothing is pushed")
     ap.add_argument("--trial", action="store_true", help=f"with --publish: put the commit on the branch {TRIAL} instead, to be opened on Windows before it is served")

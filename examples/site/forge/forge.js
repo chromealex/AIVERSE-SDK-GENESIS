@@ -1,5 +1,5 @@
 // «Собрать свою систему»: the tab where one puts a system together. A star is chosen, planets and moons are hung round it, and all of it
-// stands at once in the common scene, on true orbits. GENESIS answers for each world what its climate is, orbits.js whether the orbits hold.
+// stands at once in the common scene, on true orbits. Nemi Space answers for each world what its climate is, orbits.js whether the orbits hold.
 // Everything here is computed, nothing is measured, and the panel says so.
 //
 //   const forge = await GenesisForge({box, before, scene, now, need, changed, stands, choose, calm, place, coded});      need(file): loads a script once
@@ -150,7 +150,7 @@ function worlds() {
     const r = known(p, m), b = m || p, bad = fault(i, j), ground = solid(r), t = r && value(r, ground ? 'surfaceK' : 'equilibriumK'), pa = ground ? value(r, 'pressurePa') : null, air = pa > 1 && airOf(p, m), warm = r && ground ? value(r, 'warmestK') : null;
     return Object.assign(world('my-' + b.id), light, { title: b.n || T(m ? 'Спутник' : 'Планета') + ' ' + ((m ? j : i) + 1), kind: m ? 'moon' : 'planet', parent: m ? 'my-' + p.id : null, order: p.a, flies: true, calculated: true, past: ground ? () => history('my-' + b.id) : null, face: (made.get(b.id) || { files: {} }).files['color.jpg'] || null, thumb: look(p, m).url, cls: null, kids: null,
       line: bad ? T({ burnt: 'Звезда сожгла её', ring: 'Планета разорвала его, осталось кольцо', lost: 'Улетит от планеты' }[bad.what]) : r ? ground ? T(STAGE[r.verdict.stage]) : T('Газовая планета, твёрдой земли нет') : T('Считаю климат…'), radiusKm: m ? m.r : p.r * O.RE, gravity: r ? value(r, 'gravityG') : m ? O.moonMass(m.r, m.rho) / (m.r / O.RE) ** 2 : p.m / p.r ** 2,
-      meanC: t == null ? null : Math.round(t - 273.15), minC: null, maxC: warm ? Math.round(warm - 273.15) : null, pressurePa: pa, gassy: !!r && !ground, gases: air ? Object.entries(SIGN).map(([g, n]) => [n, air.mix[g] || 0]).filter(g => g[1] > 1e-6).sort((x, y) => y[1] - x[1]) : [], ...(air && { precipitation: air.rain.precipitation }), au: p.a, periodDays: m ? S.moonDays(p, m) : S.days(sys, p), orbitKm: m ? m.a : null, dayHours: m ? S.moonDays(p, m) * 24 : value(r, 'dayHours'), locked: m ? false : !!value(r, 'locked'), ecc: m ? m.e || 0 : p.e, M0: p.f, moons: m ? undefined : p.moons.length || undefined, notes: { heat: T('расчёт GENESIS') },
+      meanC: t == null ? null : Math.round(t - 273.15), minC: null, maxC: warm ? Math.round(warm - 273.15) : null, pressurePa: pa, gassy: !!r && !ground, gases: air ? Object.entries(SIGN).map(([g, n]) => [n, air.mix[g] || 0]).filter(g => g[1] > 1e-6).sort((x, y) => y[1] - x[1]) : [], ...(air && { precipitation: air.rain.precipitation }), au: p.a, periodDays: m ? S.moonDays(p, m) : S.days(sys, p), orbitKm: m ? m.a : null, dayHours: m ? S.moonDays(p, m) * 24 : value(r, 'dayHours'), locked: m ? false : !!value(r, 'locked'), ecc: m ? m.e || 0 : p.e, M0: p.f, moons: m ? undefined : p.moons.length || undefined, notes: { heat: T('расчёт Nemi Space') },
       sub: bad ? T(bad.what === 'burnt' ? 'сгорела' : bad.what === 'ring' ? 'стал кольцом' : 'улетит') : r && t != null ? T.num(Math.round(t - 273.15)) + ' °C' : '', mild: !bad && ground });
   };
   sys.planets.forEach((p, i) => { out.push(about(p, null, i)); p.moons.forEach((m, j) => out.push(about(p, m, i, j))); });
@@ -343,7 +343,7 @@ function panel() {
         + amount(p, m) + LIMITS + LIFE
         + groups.moon(p, m) + `<p class="forge-facts">${T('Ближе красной черты планета разорвала бы спутник, дальше второй он улетел бы')}</p><div class="forge-keep">${button('fly', 'down', T('Подлететь'), 'main')}${button('link', 'link', T('Поделиться'))}${button('twin', 'twin', T('Копия'))}${button('drop', 'bin', T('Убрать'))}</div></div>`;
     }
-    h += `<p class="forge-note">${T('Всё здесь расчёт: климат считает модель GENESIS, движение считается по закону тяготения')}</p>`;
+    h += `<p class="forge-note">${T('Всё здесь расчёт: климат считает модель Nemi Space, движение считается по закону тяготения')}</p>`;
   }
   const at = side.querySelector('.forge-in'), top = at && panel.of === (w && w.id) ? at.scrollTop : 0; const held = side.contains(document.activeElement) && document.activeElement.closest('[data-key]'); const sat = !held && side.contains(document.activeElement) && document.activeElement.dataset.act; panel.of = w && w.id; if (panel.h !== h) side.innerHTML = panel.h = h; if (held || sat) { const i = held ? side.querySelector(`[data-key="${held.dataset.key}"] input`) : side.querySelector(`[data-act="${sat}"]`); if (i && i !== document.activeElement) i.focus({ preventScroll: true }); } const now = side.querySelector('.forge-in'); if (now) now.scrollTop = top; o.box.classList.toggle('looking', mode === 'look'); values(); draw();
 }
@@ -408,7 +408,7 @@ let sought = 0, hungry = null; async function meet(file) {
 }
 side.addEventListener('pointerdown', e => { pressed = !!e.target.closest('button'); });
 side.addEventListener('input', e => {
-  if (e.target.classList.contains('forge-name')) { const w = o.now(), { p, m } = body(w.id), v = e.target.value.replace(/[<>]/g, ''); edit(() => { if (p) (m || p).n = v; else sys.name = v || 'GENESIS'; }, true); return; }
+  if (e.target.classList.contains('forge-name')) { const w = o.now(), { p, m } = body(w.id), v = e.target.value.replace(/[<>]/g, ''); edit(() => { if (p) (m || p).n = v; else sys.name = v || 'Nemi Space'; }, true); return; }
   const row = e.target.closest('[data-key]'), d = row && dials.find(d => d.key === row.dataset.key); if (d) edit(() => d.set(d.from(+e.target.value)), true, d.key.replace(/^own-|^m(?=.)/, ''));
 });
 side.addEventListener('change', e => { gesture = false; tell(); settle(true); if (e.target.type === 'range') panel(); });      // the ends of the other sliders depend on this one
@@ -447,7 +447,7 @@ const ACTS = {
   beasts() { meet(null); }, beast(f, b) { meet(b.dataset.act.slice(6)); },
   fly() { const s = o.scene(), w = o.now(); wish = null; if (!w) return; const g = (made.get(w.id.replace('my-', '')) || {}).spot; if (!g && awaited(w.id)) { wish = w.id; return; } if (!s) return; if (g) s.go({ ...g, distance: 5000, tilt: 74, hour: 10 }); else s.go({ distance: s.view.state().distance * .3 }); },
   start(k) { replace(start(k)); }, save() { shelve(); panel(); }, shelf() { shelfSheet(); }, file() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(sys, null, 1)], { type: 'application/json' })); a.download = (sys.name.replace(/[\\/:*?"|]+/g, ' ').trim() || 'genesis') + '.genesis.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); },
-  load() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { const f = i.files[0]; if (!f) return; try { if (f.size > 1e6) throw new Error('size'); replace(proper(JSON.parse(await f.text()))); dirty = true; sheet.hidden = true; } catch (e) { say(T('В этом файле нет системы GENESIS')); } }; i.click(); },
+  load() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { const f = i.files[0]; if (!f) return; try { if (f.size > 1e6) throw new Error('size'); replace(proper(JSON.parse(await f.text()))); dirty = true; sheet.hidden = true; } catch (e) { say(T('В этом файле нет системы Nemi Space')); } }; i.click(); },
   async link() {
     const w = o.now(), id = w && body(w.id).p ? w.id : STAR, place = id !== STAR && o.place ? o.place() : null, u = new URL(location.href); u.search = ''; u.hash = await forge.address(id, place);
     if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title: id === STAR ? sys.name : w.title, url: u.href }); return; } catch (e) { if (e.name === 'AbortError') return; } }

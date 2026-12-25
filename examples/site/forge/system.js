@@ -36,7 +36,7 @@ const text = (s, n = 40) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, 
 
 function clean(q) {
   if (!q || typeof q !== 'object' || !Array.isArray(q.planets) || !q.star) throw new Error('not a system'); if (q.v > VERSION) throw new Error('newer version');
-  const s = q.star, out = { v: VERSION, name: text(q.name) || 'GENESIS', star: { m: num(s.m, O.LIGHTEST, O.HEAVIEST, 1) }, planets: [] }, ids = new Set();
+  const s = q.star, out = { v: VERSION, name: text(q.name) || 'Nemi Space', star: { m: num(s.m, O.LIGHTEST, O.HEAVIEST, 1) }, planets: [] }, ids = new Set();
   if (s.k) out.star.k = num(s.k, 2000, 5e4, 5772); if (s.r) out.star.r = num(s.r, .05, 30, 1); if (s.age) out.star.age = num(s.age, YOUNGEST, 2e4, 4.57); const place = W.clean(q.place); if (place) out.place = place;
   const name = (id, sign) => { let k = /^[a-z]\d{1,4}$/.test(id) && id[0] === sign && !ids.has(id) ? id : null; for (let i = 1; !k; i++) if (!ids.has(sign + i)) k = sign + i; ids.add(k); return k; };
   for (const p of q.planets.slice(0, MOST)) {

@@ -239,7 +239,7 @@ let telling=null,curtain=null;function darken(at,again){
   // Two screens of words, each read at leisure (READ, milliseconds) while everything loads; a press or a key turns the page. mine.read: both have been read.
   const READ=[6200,8500],nap=ms=>new Promise(ok=>setTimeout(ok,ms));mine.read=!said;if(!said)heard();else(async()=>{const c=await Promise.resolve().then(()=>mine.sound);await Promise.race([Promise.all([takes[0],c&&takes[0]?Promise.race([c.resume().catch(()=>{}),nap(1200)]):0]),nap(HEAR),(async()=>{while(!mine.passed&&!mine.off)await nap(60);})()]);heard();if(mine.off)return;
     for(let i=0;i<2;i++){
-      if(i){tongues.style.opacity=0;tongues.style.pointerEvents='none';p.style.opacity=0;await nap(650);if(mine.off)return;if([...document.fonts].some(f=>/AIVERSE/.test(f.family)&&f.status==='loaded'))p.style.fontFamily=face();p.textContent=film('Это не видеозапись: вся симуляция идёт в реальном времени на движке AIVERSE.')+(/^(zh|ja)$/.test(film.code)?'':' ')+film('В любой момент можно нажать на паузу, повернуть кадр и рассмотреть всё вокруг.');p.style.opacity=1;}
+      if(i){tongues.style.opacity=0;tongues.style.pointerEvents='none';p.style.opacity=0;await nap(650);if(mine.off)return;if([...document.fonts].some(f=>/AIVERSE/.test(f.family)&&f.status==='loaded'))p.style.fontFamily=face();p.textContent=film('Это не видеозапись: вся симуляция идёт в реальном времени на движке Nemi Engine.')+(/^(zh|ja)$/.test(film.code)?'':' ')+film('В любой момент можно нажать на паузу, повернуть кадр и рассмотреть всё вокруг.');p.style.opacity=1;}
       else if(mine.back===null){mine.back=undefined;p.style.opacity=0;await nap(500);if(!mine.busy)p.style.opacity=1;}
       while(mine.busy){await nap(60);if(mine.off)return;}
       const t=performance.now();mine.passed=mine.other=false;read(i);while(!mine.passed&&!mine.other&&performance.now()<Math.max(t+READ[i],until,i?0:mine.held)){await nap(60);if(mine.off)return;}
@@ -276,7 +276,7 @@ addEventListener('genesis:land',()=>{const quiet=()=>new Promise(ok=>window.requ
     for(const f of ahead){do await quiet();while(document.hidden||scene&&scene.flying||telling_());try{await f();}catch(e){console.warn(e);}}})();},{once:true});
 
 // ---- the world itself -----------------------------------------------------------
-const sky=$('#sky'),still=$('#still');let scene=null,mine=0;   // all worlds in one scene on AIVERSE (scene.js)
+const sky=$('#sky'),still=$('#still');let scene=null,mine=0;   // all worlds in one scene on Nemi Engine (scene.js)
 const live=document.createElement('canvas');sky.append(live);
 // The browser took the picture away, as phones do when memory runs out: the still planet comes back and the viewer opens the
 // page again, lighter. If that is not enough either, it stays, with a word about it.
@@ -803,7 +803,7 @@ function tab(on,species,quiet){
   slide(on?1:0);if(on){sheet(now,back?null:species,back&&back.part);if(!thin())$('#article').focus({preventScroll:true});}else{paper.leave();scrollTo(0,0);}
   document.title=on?T('Атлас')+': '+now.title:TITLE();place();paint();if(!quiet)history.pushState(null,'',where2());
 }
-const TITLE=()=>T('GENESIS: другие миры вблизи');
+const TITLE=()=>T('Nemi Space: другие миры вблизи');
 $('#tabs').addEventListener('click',e=>{const a=e.target.closest('[data-tab]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();const on=a.dataset.tab==='atlas';if(on&&now.set==='mine')open(worlds.find(w=>w.id==='earth'));      // an article is written about real planets only
   if(on&&now.kind==='craft'&&!reading){const home=up(now)||worlds.find(w=>w.id==='earth'),c=window.GenesisCraft&&window.GenesisCraft.fleet;if(c&&c.shown)c.close();choose(home);}tab(on);});   // from a craft to the page of the planet it belongs to
 // Over the planet the mouse wheel moves the article: there is nothing else to scroll in this tab.

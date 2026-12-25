@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#07090c">
-<title>GENESIS · Moon</title>
+<title>Nemi Space · Moon</title>
 <script>// The Moon lives on the main screen of the site, which holds this page in a frame. Its own address leads there; ?alone stays.
 {const at=/\/moon\/(vsm\/)?(index\.html)?$/.exec(location.pathname);if(at&&self===top&&!/[?&]alone\b/.test(location.search))location.replace((at[1]?'../../':'../')+location.search+'#moon');}</script>
 <link rel="icon" href="data:,">
@@ -18,9 +18,7 @@ header,footer,.brand,.controls,.group{display:flex;align-items:center}header,foo
 header{align-items:flex-start}
 .signature{flex:none;filter:drop-shadow(0 1px 3px #000b)}
 .powered{display:flex;align-items:center;gap:6px;margin-top:6px;font:500 10px/12px system-ui;color:#eee}
-.powered svg{width:63px;height:auto}
 html.touch .powered{font-size:9px;gap:4px;margin-top:4px}
-html.touch .powered svg{width:53px}
 .brand{font-size:13px;font-weight:650;letter-spacing:.25em;gap:12px}
 .brand:before{content:"";width:20px;height:20px;border-radius:100%;box-shadow:inset 6px -2px 0 #ffc275;border:1px solid #ffc275}
 small,#range,.caption{font:12px ui-monospace,monospace;letter-spacing:.07em;color:#ffca88}
@@ -91,7 +89,6 @@ html.touch #guide{max-width:calc(100vw - 90px);min-height:44px}
 @media(max-width:350px){
   html.touch .brand{font-size:9px}
   html.touch .powered{font-size:8px}
-  html.touch .powered svg{width:45px}
   html.touch #touchHud .hint{font-size:10px}
 }
 @media(max-width:309px){
@@ -151,7 +148,7 @@ html.touch #eva kbd{display:none}
 <div id="lro" hidden><b>➤</b><span></span></div><div id="guide" hidden></div><div id="markers"></div><div id="markerList" hidden></div>
 <div id="visor" hidden aria-hidden="true"><i></i></div>
 <main>
-<header><div class="signature"><div class="brand">GENESIS</div><div class="powered" aria-label="Powered by AIVERSE">Powered by <svg xmlns="http://www.w3.org/2000/svg" width="1468" height="216" viewBox="0 -4 734 108"><g fill="#F3EFE8"><path transform="translate(0 0)" d="M0 100 48 0H80L128 100H97L87.4 80H49L59.56 58H76.84L64 31.25 31 100Z"/><path transform="translate(134 0)" d="M0 0H27V100H0Z"/><path transform="translate(167 0)" d="M0 0H31L64 68.75 97 0H128L80 100H48Z"/><path transform="translate(301 0)" d="M0 0H102L91.44 22H10.56ZM18.72 39H84L73.44 61H18.72L24 50ZM10.56 78H102L91.44 100H0Z"/><path transform="translate(410 0)" d="M0 100V0H62C87 0 100 12 100 32Q100 57 75 63L106 100H72L34 44H59Q73 44 73 33Q73 22 59 22H27V100Z"/><path transform="translate(520 0)" d="M105 31H76Q74 17 51 17C37 17 30 21 30 27C30 43 107 23 107 68C107 92 87 104 54 104Q3 104 0 68H30Q32 83 55 83C70 83 78 79 78 72C78 55 1 76 1 31C1 9 21 -4 52 -4Q101 -4 105 31Z"/><path transform="translate(632 0)" d="M0 0H102L91.44 22H10.56ZM18.72 39H84L73.44 61H18.72L24 50ZM10.56 78H102L91.44 100H0Z"/></g></svg></div></div><div style="text-align:right"><output id="range"></output><div id="level" style="font:11px monospace;margin-top:8px;color:#ddd"></div><div id="clock" aria-label="Local solar time"></div><div id="sun" style="font:11px monospace;color:#ffc275"></div><div id="key"><span data-life="operating">Active</span><span data-life="inactive">Inactive</span><span data-life="failed">Never started</span><span data-life="unknown">Unknown</span></div></div></header>
+<header><div class="signature"><div class="brand">Nemi Space</div><div class="powered" translate="no">Powered by <b>Nemi Engine</b></div></div><div style="text-align:right"><output id="range"></output><div id="level" style="font:11px monospace;margin-top:8px;color:#ddd"></div><div id="clock" aria-label="Local solar time"></div><div id="sun" style="font:11px monospace;color:#ffc275"></div><div id="key"><span data-life="operating">Active</span><span data-life="inactive">Inactive</span><span data-life="failed">Never started</span><span data-life="unknown">Unknown</span></div></div></header>
 <div id="orbitInfo" hidden>NASA · USA · 2009 jun 18<strong>Lunar Reconnaissance Orbiter</strong><output></output><small>Mapping the Moon · Drag to rotate · Scroll out to return to orbit</small></div>
 <div id="eva">
   <span role="button" data-tool="8" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13V9a7 7 0 0 1 14 0v4a7 7 0 0 1-14 0ZM5 9H3v5h2m14-5h2v5h-2M7 18l-2 3h14l-2-3"/><rect x="7.5" y="7" width="9" height="6" rx="2.5"/></svg>Astronaut<kbd>F</kbd></span>

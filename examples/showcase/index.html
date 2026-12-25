@@ -20,7 +20,7 @@ header{position:relative;background:#130406;color:#fde6dc;min-height:100svh;disp
 header>img{position:absolute;inset:0;z-index:-1;width:100%;height:100%;object-fit:cover;object-position:60% 40%;animation:near 9s cubic-bezier(.2,.7,.2,1) both}@keyframes near{from{transform:scale(1.14)}}
 header::before{content:"";position:absolute;inset:18% 0 0;z-index:-1;background:linear-gradient(transparent,#130406b8 45%,#130406 96%)}
 header .band{padding-block:40vh 36px}
-.site{position:absolute;inset:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:0 28px;padding:14px max(20px,3.6vw) 34px;font-size:17px;background:linear-gradient(#1304068c,transparent)}.site a{color:inherit;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}.site a:hover{text-decoration:underline;text-underline-offset:5px}.site a:first-child{margin-right:auto}.site img{display:block;height:48px;width:auto;margin-left:-10px}
+.site{position:absolute;inset:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:0 28px;padding:14px max(20px,3.6vw) 34px;font-size:17px;background:linear-gradient(#1304068c,transparent)}.site a{color:inherit;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}.site a:hover{text-decoration:underline;text-underline-offset:5px}.site a:first-child{margin-right:auto;gap:7px;white-space:nowrap;font:750 19px/1.1 Geologica,sans-serif}.site .powered{display:block;font:400 10px/1.3 Geologica,sans-serif;opacity:.85}
 a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .lead{font-size:clamp(18px,2.2vw,22px);max-width:50ch}
 .key{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:8px 28px;margin-top:22px;font-size:15px}
@@ -47,10 +47,10 @@ ul.plain{padding-left:20px;margin:0}ul.plain li{margin-bottom:8px;max-width:66ch
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-width:520px){.row{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
-<header><img src="hero.jpg" alt="Кадр живой сцены GENESIS: поверхность TOI-715 b с тёмными растениями у воды">
+<header><img src="hero.jpg" alt="Кадр живой сцены Nemi Space: поверхность TOI-715 b с тёмными растениями у воды">
 <div class="band"><h1>TOI-715 b: тёплая, если сохранила воду</h1>
 <p class="lead">Каменистая на вид планета в {{ly}} световых годах от нас. По расчёту на ней могли бы жить микробы и растения. Но воду там никто не видел, а молодая звезда могла её испарить.</p>
-<div class="key"><div><span class="t m"><span>измерено</span></span> получено наблюдениями</div><div><span class="t">модель</span> посчитано GENESIS из измерений, скобки дают разброс от их погрешностей</div><div><span class="t a">предположение</span> данных нет, мы выбрали сами</div></div>
+<div class="key"><div><span class="t m"><span>измерено</span></span> получено наблюдениями</div><div><span class="t">модель</span> рассчитано в Nemi Space по измерениям, скобки дают разброс от их погрешностей</div><div><span class="t a">предположение</span> данных нет, мы выбрали сами</div></div>
 </div></header>
 
 <section class="band"><h2>Известны размер, орбита и звезда. Масса и атмосфера неизвестны</h2>
@@ -141,7 +141,7 @@ ul.plain{padding-left:20px;margin:0}ul.plain li{margin-bottom:8px;max-width:66ch
 <li><b>Атмосфера.</b> Найденный CO₂ докажет, что она есть. О воде и жизни он ничего не скажет.</li></ul>
 <ul class="plain"><li>Скобки учитывают только погрешности измерений. Ошибка самой модели в них не входит.</li>
 <li>Планета считается одним столбом атмосферы. Облака, пояса и течения взяты упрощённо.</li>
-<li>Методы и проверки описаны в <a href="https://github.com/chromealex/aiverse-sdk-genesis/tree/main/docs">документации GENESIS</a>. Числа посчитаны на версии {{revision}}.</li></ul></div></section>
+<li>Методы и проверки описаны в <a href="https://github.com/chromealex/aiverse-sdk-genesis/tree/main/docs">документации Nemi Space</a>. Числа посчитаны на версии {{revision}}.</li></ul></div></section>
 <script>{
 // On the site the words go through examples/atlas/i18n.js; alone the page is in Russian.
 const T=window.T||Object.assign((s,v={})=>s.replace(/\{(\w+)\}/g,(m,k)=>v[k]??m),{locale:'ru-RU'});

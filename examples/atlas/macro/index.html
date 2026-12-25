@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GENESIS: макроматериалы</title>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nemi Space: макроматериалы</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b0d0e;color:#e9e6df;font:14px/1.4 system-ui,sans-serif;overflow:hidden}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
@@ -21,7 +21,7 @@ i{flex:none;width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px 
 const Q = new URLSearchParams(location.search), L = (Q.get("lang") || navigator.language || "en").startsWith("ru") ? "ru" : "en", $ = s => document.querySelector(s);
 const T = { ru: { h: "Макроматериалы", hint: "Крутите колесо или сводите пальцы, чтобы приблизиться от метра до долей миллиметра. Тяните, чтобы повернуть.", z: "Приближение", s: "Высота солнца", err: "Материал не загрузился: ", g: { loose: "Песок и пыль", soil: "Земля и камни", rock: "Скала", snow: "Снег", plants: "Растительность", bark: "Кора и дерево" }, u: ["м", "см", "мм", "мкм"] },
   en: { h: "Macro materials", hint: "Scroll or pinch to come from a metre down to a fraction of a millimetre. Drag to turn.", z: "Closer", s: "Height of the sun", err: "The material did not load: ", g: { loose: "Sand and dust", soil: "Soil and stones", rock: "Rock", snow: "Snow", plants: "Plants", bark: "Bark and wood" }, u: ["m", "cm", "mm", "µm"] } }[L];
-document.documentElement.lang = L; $("#h").textContent = T.h; document.title = "GENESIS: " + T.h; $("#hint").textContent = T.hint; $("#lz").textContent = T.z; $("#ls").textContent = T.s;
+document.documentElement.lang = L; $("#h").textContent = T.h; document.title = "Nemi Space: " + T.h; $("#hint").textContent = T.hint; $("#lz").textContent = T.z; $("#ls").textContent = T.s;
 let FAR = 1.6; const NEAR = .0035, V = { far: +Q.get("d") || .9, turn: +Q.get("turn") || .5, tilt: +Q.get("tilt") || .95, sun: +Q.get("sun") || 32, x: +Q.get("x") || .37, y: +Q.get("y") || .41 }, gl = $("#c").getContext("webgl2", { antialias: false, preserveDrawingBuffer: true }); if (gl) gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float");   // smaller copies of the heights ask for it
 const fine = gl && gl.getExtension("OES_texture_float_linear") && gl.getExtension("EXT_color_buffer_float");   // a half float is too coarse for a view of a few millimetres
 const FS = () => `#version 300 es

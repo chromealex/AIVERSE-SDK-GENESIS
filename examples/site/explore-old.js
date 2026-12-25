@@ -1,4 +1,4 @@
-// The main screen with the viewers before AIVERSE (orbit.js, solar.js, moon.js): for phones, until the common scene runs well there.
+// The main screen with the viewers before Nemi Engine (orbit.js, solar.js, moon.js): for phones, until the common scene runs well there.
 // Nothing new is made here; explore.js is the page.
 // The main screen: wheel of worlds, live planet, instruments. Worlds come from site.js (the atlas) and,
 // when it is there, from solar/bodies.json with its own viewer solar/solar.js.
@@ -493,7 +493,7 @@ function tab(on,species,quiet){
   slide(on?1:0);if(on){sheet(now,species);if(!thin())$('#article').focus({preventScroll:true});}else{paper.leave();scrollTo(0,0);}
   document.title=on?T('Атлас')+': '+now.title:TITLE();place();paint();if(!quiet)history.pushState(null,'',where2());
 }
-const TITLE=()=>T('GENESIS: другие миры вблизи');
+const TITLE=()=>T('Nemi Space: другие миры вблизи');
 $('#tabs').addEventListener('click',e=>{const a=e.target.closest('[data-tab]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();tab(a.dataset.tab==='atlas');});
 // Over the planet the mouse wheel moves the article: there is nothing else to scroll in this tab.
 box.addEventListener('wheel',e=>{if(!reading||thin()||e.ctrlKey||$('#article').contains(e.target)||e.defaultPrevented)return;e.preventDefault();$('#article').scrollTop+=e.deltaY*(e.deltaMode?30:1);},{passive:false});
