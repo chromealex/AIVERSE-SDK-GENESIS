@@ -44,6 +44,7 @@ int main(int argc, char** argv) {
     check(Hide::in("hide scales 0.012").kind==K::scales && std::fabs(Hide::in("hide scales 0.012").size-.012f)<1e-6f && Hide::in("hide skin 0.004").kind==K::skin,"a hide a body names");
     for (const char* bad:{"coat 0.05 0.01","hide","hide ","hide fur","hide wool 0.01","hide shell 0","hide shell 7","hide skin x"}) check(Hide::in(bad).kind==K::none,std::string("not a hide: ")+bad);
     check(Hide::of("elephant").kind==K::skin && Hide::of("macaw").kind==K::feathers && Hide::of("triceratops").kind==K::scales && Hide::of("tapir").kind==K::fur && Hide::of("nobody").kind==K::skin,"hides by name");
+    check(Hide::in("hide leaf 0.04").kind==K::leaf && Hide::of("nox.dish").kind==K::leaf && Hide::of("nox.dish").smooth<.35f && Hide::of("lion").smooth>.4f,"the glossy leaf of a creature that is a plant is no claw");
     check(Hide::hair(.008f).size>=.0001f && Hide::hair(1).size<=.00022f,"a hair is as wide as a hair");
     check(Hide::sea("sea:Lethe:2",1,2).kind==K::fish && Hide::sea("kelp",6,20).kind==K::none && Hide::sea("moonjelly",4,.3f).kind==K::none && Hide::sea("reefshark",1,1.8f).kind==K::skin && Hide::sea("sardine",1,.2f).size<Hide::sea("sergeant",1,9).size,"hides of the sea");
     std::cout<<n<<" locks, "<<faults<<" faults\n"; return faults!=0;
