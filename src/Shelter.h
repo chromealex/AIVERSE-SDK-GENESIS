@@ -84,6 +84,7 @@ struct Time {
     double year=0; Era era=Era::Wander; std::array<double,kFabrics> price{}; double hand=1, patience=23, stay=.5, watts=100, speed=1, farm=.7, indoor=.1; int people=40;      // stay: years in one place; speed: against walking; farm, indoor: shares of their work
     double spare=.1, ease=.25, charm=0;     // as in weigh::Purse
     double fuelHours=0, foodHours=0;        // for a megajoule of heat: burnt or led into a room; eaten
+    double lumen=0, cools=kNone;            // for Cells.h: light out of a watt, 0 as lamps say; hours for a megajoule carried out of a hot room
     bool lifts=false, lamps=false; double haulKm=1; double digSoil=2.2, digRock=45;       // hours a m3
     double byHand(double machine) const { return dmath::pow(hand,1-machine); }       // an hour of one's own is worth `hand` hours of bare hands
 };

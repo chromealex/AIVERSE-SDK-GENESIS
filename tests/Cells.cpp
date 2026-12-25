@@ -9,7 +9,7 @@ using namespace aiverse::genesis; using namespace aiverse::genesis::cells;
 namespace {
 int bad=0; void check(bool ok, const char* what, double a=0, double b=0) { if (!ok) { ++bad; std::printf("FAIL %s: %g, %g\n",what,a,b); } }
 Site site(double G, double warm, double season, double day) {
-    Site s; auto& p=s.place; p.gravity=9.81*G; p.warmC=warm; p.seasonC=season; p.dayC=day; p.quake=0; p.stormMps=0; p.rainMm=700; auto& t=s.time; t.stay=.3; t.foodHours=.9*3000/(100*3.156e7/1e6); t.fuelHours=.1; t.spare=1; t.haulKm=.4; s.people=8; Hands h; h.plants=true; h.fire=true; s.have=stuffs(h,s.body.heightM/4.5); return s; }
+    Site s; auto& p=s.place; p.gravity=9.81*G; p.warmC=warm; p.seasonC=season; p.dayC=day; p.quake=0; p.stormMps=0; p.rainMm=700; auto& t=s.time; t.stay=.3; t.foodHours=.9*3000/(100*3.156e7/1e6); t.fuelHours=.1; t.spare=1; t.haulKm=.4; s.people=8; Hands h; h.plants=true; h.fire=true; s.have=stuffs(h,s.body.heightM/4.5,t.fuelHours); return s; }
 int find(const Site& s, Kind k) { for (std::size_t i=0;i<s.have.size();++i) if (s.have[i].kind==k && !s.have[i].own && s.have[i].tight) return int(i)+1; return 0; }
 void box(Block& b, int x0, int x1, int y0, int y1, int z0, int z1, int k) { for (int z=z0;z<=z1;++z) for (int y=y0;y<=y1;++y) for (int x=x0;x<=x1;++x) b.s[std::size_t(b.at(x,y,z))]=std::uint8_t(k); }
 }
