@@ -14,7 +14,8 @@ inline constexpr double kPiece=520;                        // metres of a piece 
 inline constexpr int kCoarse=4;                            // so many of them, across, one coarse piece stands for
 inline constexpr double kPlainFrom=850, kCoarseFrom=3300; // metres
 /// Stuffs of AbodesLook.inc that are only here: a wall of storeys, a roof, a sign, the bottom of a street, a craft that flies along x.
-inline constexpr Stuff kStack=Stuff(61), kTop=Stuff(62), kSign=Stuff(63), kDeep=Stuff(64), kFlyer=Stuff(65), kPad=Stuff(66), kLawn=Stuff(67);
+inline constexpr Stuff kStack=Stuff(101), kTop=Stuff(102), kSign=Stuff(103), kDeep=Stuff(104), kFlyer=Stuff(105), kPad=Stuff(106), kLawn=Stuff(107);      // clear of the stuffs of the planet, which go up to kStuffs
+static_assert(int(kStack)>=int(kStuffs) && int(kLawn)<128,"a number means one stuff to the shaders");
 
 /// The edge of a piece goes down as a wall, so where the land falls away the city stands in terraces.
 inline void terrace(hamlet::Mesh& m, double e, double down, hamlet::Colour k);
