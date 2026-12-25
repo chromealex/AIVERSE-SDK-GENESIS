@@ -1236,11 +1236,14 @@ add_test(NAME shells COMMAND shells)
 # What the same peoples build in towns with kilns and engines, and how wide a foot must be (src/Later.h, src/Foot.h, docs/later.md).
 add_executable(later tests/Later.cpp)
 target_include_directories(later PRIVATE "${CMAKE_SOURCE_DIR}/src")
+find_package(Threads REQUIRED)
+target_link_libraries(later PRIVATE Threads::Threads)
 add_test(NAME later COMMAND later)
 
 # Roofs that a net of forces shapes (src/Hall.h, docs/hall.md).
 add_executable(hall tests/Hall.cpp)
 target_include_directories(hall PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(hall PRIVATE Threads::Threads)
 add_test(NAME hall COMMAND hall)
 # A found house made true: even planes, walls no thicker than they need be, weighed again (src/True.h, docs/cells.md).
 add_executable(truing tests/True.cpp)
