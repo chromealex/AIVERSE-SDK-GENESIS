@@ -39,13 +39,15 @@ window.GenesisLift = ({ view, name, note = () => '', plates = () => null, wait =
     if (!plate) { plate = document.createElement('p'); plate.className = 'lift-wait'; plate.setAttribute('role', 'status'); (document.querySelector('.explore') || document.body).append(plate); } const t = on ? wait() : ''; if (plate.textContent !== t) plate.textContent = t; plate.hidden = !t;
   };
 
+  // In the cabin the names of the places take one row, so that they do not lie on the board.
+  const cabin = on => { const e = document.querySelector('.explore'); if (e && e.classList.contains('cabin') !== on) e.classList.toggle('cabin', on); };
   const look = () => {
-    if (done) return; making(); const l = view.cabin; if (!l) { if (was) run(null, 0); was = null; raf = setTimeout(look, 300); return; } raf = requestAnimationFrame(look); words(); const s = heard();
+    if (done) return; making(); const l = view.cabin; cabin(!!l && l.inside); if (!l) { if (was) run(null, 0); was = null; raf = setTimeout(look, 300); return; } raf = requestAnimationFrame(look); words(); const s = heard();
     if (s && was) { if (l.held !== null && was.held === null) press(s); if (was.door >= .999 && l.door < .999) doors(s, false); if (was.door <= .001 && l.door > .001) { doors(s, true); if (was.lit !== null) come(s); } } run(s, l.speed); was = l;
   };
   const key = e => { const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code), l = m && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && view.cabin; if (l && m[1] <= l.buttons.length && view.cabinPress(m[1] - 1)) { e.preventDefault(); e.stopPropagation(); } };
   addEventListener('keydown', key, true); look();
-  return { words, stop() { done = true; clearTimeout(raf); cancelAnimationFrame(raf); run(null, 0); if (plate) plate.remove(); removeEventListener('keydown', key, true); } };
+  return { words, stop() { done = true; clearTimeout(raf); cancelAnimationFrame(raf); run(null, 0); cabin(false); if (plate) plate.remove(); removeEventListener('keydown', key, true); } };
 };
 window.GenesisLift.paint = paint;
 })();

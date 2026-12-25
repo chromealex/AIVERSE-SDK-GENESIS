@@ -1507,7 +1507,7 @@ vec4 stand(out vec3 N,out vec4 shape,out vec3 tint){
     float side=floor(h*53.)-8.*floor(floor(h*53.)/8.), row=min(floor(vStand.z+g),2.), cols=w_more.x/8.; vec2 f=vec2(side+mod(float(m),cols)*8.,row+floor(float(m)/cols)*3.), k=.62*vec2(1.,cs)/full/w_more.xy, u=(f+p)/w_more.xy;
     vec4 t=textureGrad(tex1,u,dx*k,dy*k); if(t.a<.42) continue; t.rgb/=t.a; vec4 n=textureGrad(tex2,u,dx*k,dy*k); vec3 o=n.xyz*2.-1.; float w=side*.78539816, C=cos(w), Z=sin(w);
     N=normalize(vM*vec3(o.x*Z-o.z*C,o.y,o.x*C+o.z*Z)); shape=vec4(n.xyz,n.a*smoothstep(-.1,.6,y/H)); tint=turned(toned((.8+.4*h2)*G.z,G.w),fract(h*7.13+h2),w_shed[m/4][m%4]); return t; }
-  if(shade<1.5) discard;
+  if(shade<1.5||vStand.y<.305) discard;      // the lone trees of open land (planet/Wood.h, kSparseStand) have no wood behind them
   N=vM[1]; shape=vec4(.5,.5,1.,.12); tint=vec3(1.); return vec4(sqrt(greens()*.45*F.z),1.); }
 )";
     static constexpr const char* kCardCastFs="void main(){ vec4 s; card(s); }\n";

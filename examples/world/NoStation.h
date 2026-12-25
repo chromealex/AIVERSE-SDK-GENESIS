@@ -90,7 +90,7 @@ public:
     struct Sign { int stop=0; Vec at; };
     template<class Able> void step(double, const Able&) {}
     bool on() const { return false; }
-    bool out() const { return false; }
+    bool out() const { return false; } bool own() const { return false; }
     bool moving() const { return false; }
     int room() const { return -1; }
     int level() const { return 0; }
