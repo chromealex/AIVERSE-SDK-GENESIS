@@ -426,6 +426,11 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
             if (const auto w=waterAt(i,j); w.known) { const double thick=std::min(255.,c.silt*stirred(i,j)), e=std::clamp(-heights[at(i,j)]/1.5,0.,1.)*std::clamp(thick/90.,0.,1.); const int left=255-q[0]-q[1]-q[2]-q[3], more=std::min(int(q[0]),int(left*(thick/c.silt-1))); if (left>0) q[0]=std::uint8_t(q[0]-more); for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(l[m]+(std::sqrt(w.color[std::size_t(m)])*255-l[m])*e)); }
         }
         else if (c.lake && !lakes) { q[1]=std::max(q[1],c.lake); q[3]=std::uint8_t(c.lake+q[3]*(255-c.lake)/255); }      // the water's edge between two texels
+        // The texel on the bank knows the silt of the water beside it, or between the two it would fade and leave a clear seam along every bank. Where it does no tree stands: `lake` over nothing says so.
+        if (const int here=at(i,j); !lake[here] && c.trees<40 && (dry || heights[here]>=0)) {
+            std::uint8_t beside=0; for (const int q2:{here-1,here+1,here-W,here+W,here-W-1,here-W+1,here+W-1,here+W+1}) if (lake[q2]) beside=std::max(beside,cover[q2].murk);
+            if (beside) { f[2]=beside; for (const int m:{1,3}) q[m]=std::max<std::uint8_t>(q[m],2); }
+        }
         std::copy(f,f+4,o.form+4*k); std::copy(l,l+4,o.look+4*k); std::copy(q,q+4,o.kind+4*k);
     }
     constexpr int step=N/world::kMesh, M=world::kMesh;
