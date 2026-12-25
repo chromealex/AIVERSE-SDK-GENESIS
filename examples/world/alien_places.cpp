@@ -1,0 +1,67 @@
+// Where the creatures of the invented planets stand, examples/site/alien/places.json, without a page: the same rules (Fauna.h) on the same ground.
+// tools/world/alien_places.js asks the finished site the same question. After a change of the ground, the plants, the seeds or fauna.json:
+//   c++ -std=c++20 -O2 -I. -Isrc examples/world/alien_places.cpp examples/planet/Open.cpp -lpthread -o alien_places
+//   node -e "console.log(JSON.stringify(JSON.parse(require('fs').readFileSync('examples/site/alien/systems.json'))))" > rounded.json      # a page rounds long seeds
+//   ./alien_places rounded.json examples/world/fauna.json life-lethe life-nox ... > rows.json
+// Rows [lat, lon, distance, tilt] by the file of the kind; three places for a kind made from the numbers, six for one with a file of its own.
+#include "FaunaTable.h"
+#include "Made.h"
+#include "../planet/Imagine.h"
+#include <array>
+#include <cstdio>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <thread>
+
+using namespace genesis;
+using namespace genesis::world;
+
+namespace {
+std::string slurp(const char* p) { std::ifstream f(p); std::stringstream s; s<<f.rdbuf(); return s.str(); }
+/// The object or list that begins at `at`, whole.
+std::string whole(const std::string& s, std::size_t at) {
+    int deep=0; bool text=false; for (std::size_t i=at;i<s.size();++i) { const char c=s[i]; if (text) { if (c=='\\') ++i; else if (c=='"') text=false; } else if (c=='"') text=true; else if (c=='{' || c=='[') ++deep; else if ((c=='}' || c==']') && !--deep) return s.substr(at,i+1-at); }
+    return {};
+}
+std::string after(const std::string& s, const std::string& key, std::size_t from=0) { const auto i=s.find(key,from); return i==std::string::npos ? "" : whole(s,s.find_first_of("{[",i+key.size())); }
+std::string inside(const std::string& s) { return s.size()<3 ? "" : s.substr(1,s.size()-2); }
+
+std::string places(const std::string& id, const std::string& numbers, const std::string& table) {
+    made::List l; if (!made::read(planet::Json(numbers),l.in)) return {};
+    const std::string own=made::table(id,l), mine=after(table,"\""+id+"\":"), drawn=mine.empty() ? "" : inside(after(mine,"\"kinds\":")), more=inside(after(own,"\"kinds\":"));
+    const std::string all="{\"grounds\":{"+inside(after(table,"\"grounds\":"))+","+inside(after(own,"\"grounds\":"))+"},\"planets\":{\""+id+"\":{\"kinds\":["+drawn+(drawn.empty() ? "" : ",")+more+"]}}}";
+    const planet::Json j(all); const auto kinds=faunaKinds(j,id);
+    const int W=1024; auto o=planet::imagine(numbers,W); const auto picture=[&](std::vector<std::uint8_t>& p) { planet::Picture q; q.width=W/2; q.height=W/4; q.rgb=std::move(p); return q; };
+    const auto ground=planet::open({o.globe,W,W/2,o.relief.data(),picture(o.life),picture(o.ground),{},{}}); if (!ground) return {};
+    std::uint32_t seed=0; for (char c:id) seed=seed*131+std::uint8_t(c);      // as World::animals() has it
+    const Fauna::Height height=[&](Vec d, double& h) { h=ground->height(d,1); return true; }; const bool locked=planet::Json(numbers).yes("locked");
+    const std::vector<std::pair<double,double>> from=locked ? std::vector<std::pair<double,double>>{{8,-38},{30,14},{-32,30},{-12,40},{34,-28},{-34,-20}} : std::vector<std::pair<double,double>>{{12,0},{-14,120},{20,-120},{-30,60},{34,180},{-24,-60}};
+    std::map<std::array<int,4>,std::vector<std::uint8_t>> known;      // the same tiles are asked for by every kind
+    std::string out;
+    for (std::size_t k=0;k<kinds.size();++k) {
+        const std::string file=j.word("planets."+id+".kinds."+std::to_string(k)+".file"); std::vector<std::string> rows;
+        for (std::size_t i=0;i<(kinds[k].made ? 3 : from.size());++i) {
+            double lat=from[i].first, lon=from[i].second; Fauna::Found at; bool any=false;
+            for (int again=0;again<6;++again) {      // asked again from what it found, as the page does on the way
+                Fauna f; f.set(ground->radius(),seed,kinds); f.shore=std::max(ground->sea(),-1e5)+1.5; const Vec here=planet::direction(lat,lon); f.seek(int(k),here); Fauna::Found now; int turns=0;
+                while (!f.found(now) && ++turns<4000) { f.step(here,here,1e6,0,height); const auto asks=f.asks(); for (const auto& a:asks) { auto [i,fresh]=known.try_emplace({a.tile.face,a.tile.level,a.tile.x,a.tile.y}); auto& bytes=i->second; if (fresh) growFauna(*ground,a.tile,bytes); f.give(a.tile,bytes.data(),bytes.size()); } }
+                if (now.kind!=int(k)) break; const double a=planet::latitude(now.dir), b=planet::longitude(now.dir); const bool same=any && std::hypot(a-lat,b-lon)<1e-5; at=now; any=true; lat=a; lon=b; if (same) break;
+            }
+            if (!any) { std::fprintf(stderr,"nobody %s from %g %g\n",file.c_str(),from[i].first,from[i].second); continue; }
+            char t[120]; std::snprintf(t,sizeof t,"[%.6f,%.6f,%.1f,%g]",lat,lon,at.distance,at.tilt); if (std::find(rows.begin(),rows.end(),t)==rows.end()) rows.push_back(t);
+        }
+        std::string row="\""+file+"\": ["; for (std::size_t i=0;i<rows.size();++i) row+=(i ? "," : "")+rows[i]; row+="]"; std::fprintf(stderr,"%s\n",row.c_str()); out+=row+",\n";      // a rare kind takes minutes
+    }
+    return out;
+}
+}
+
+int main(int argc, char** argv) {
+    if (argc<4) { std::fprintf(stderr,"alien_places SYSTEMS.json FAUNA.json PLANET ...\n"); return 2; }
+    const std::string systems=slurp(argv[1]), fauna=slurp(argv[2]); std::vector<std::string> rows{std::size_t(argc),std::string{}}; std::vector<std::thread> hands;
+    for (int i=3;i<argc;++i) hands.emplace_back([&,i] { const auto at=systems.find("\"id\":\""+std::string(argv[i])+"\""); if (at!=std::string::npos) rows[std::size_t(i)]=places(argv[i],after(systems,"\"numbers\":",at),fauna); });
+    for (auto& h:hands) h.join();
+    std::string all; for (int i=3;i<argc;++i) { if (rows[std::size_t(i)].empty()) { std::fprintf(stderr,"no numbers of %s\n",argv[i]); return 1; } all+=rows[std::size_t(i)]; }
+    std::printf("{\n%s\n}\n",all.substr(0,all.size()-2).c_str());
+}
