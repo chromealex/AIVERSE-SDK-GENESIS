@@ -294,9 +294,9 @@ struct Tale {
 };
 
 /// Everything that could be built in a year, for Choice.h. mostW: useful watts of it on the whole planet.
-struct Offer { weigh::Option option; choice::Place place=choice::Place::Ground; double mostW=0; Form carrier=Form::Motion; int stock=0; };      // stock: those with the same number live off the same wind, river or land under the sun
+struct Offer { weigh::Option option; choice::Place place=choice::Place::Ground; double mostW=0; Form carrier=Form::Motion; int stock=0, serves=7; };      // stock: those with the same number live off the same wind, river or land under the sun; serves: bits of Need
 constexpr double kTools=.03;       // work for what a watt is put to, millstones and looms, later whole works; less by .72 with every level of craft, as in Choice.h
-inline std::vector<Offer> offers(const State& s) { std::vector<Offer> o; for (const auto& n:nets(s)) if (n.cost>0) { Offer q{option(n),choice::Place::Ground,n.mostW*(n.source==Source::Sun || n.source==Source::Field ? 1 : n.eff),n.carrier,int(n.source)+1}; q.option.cost+=kTools*detail::pow(.72,s.craft); o.push_back(std::move(q)); } return o; }
+inline std::vector<Offer> offers(const State& s) { std::vector<Offer> o; for (const auto& n:nets(s)) if (n.cost>0) { Offer q{option(n),choice::Place::Ground,n.mostW*(n.source==Source::Sun || n.source==Source::Field ? 1 : n.eff),n.carrier,int(n.source)+1,int(n.served[0])|int(n.served[1])<<1|int(n.served[2])<<2}; q.option.cost+=kTools*detail::pow(.72,s.craft); o.push_back(std::move(q)); } return o; }
 
 /// How strongly a phenomenon shows itself where they live, against the Earth; 0: they cannot meet it yet.
 inline double shows(const State& s, const detail::Shop& w, Turn t) {
@@ -327,13 +327,13 @@ struct Life {
     }
 };
 /// Sources for choice::Home: with them Choice.h decides over chains of phenomena instead of over its own list. What would come with one or two levels more of craft is offered too, so that
-/// it can become a goal. The answer remembers whom it serves: take a new one for every life.
+/// it can become a goal. The answer remembers whom it serves; live() asks a copy of it, so every life begins anew.
 inline choice::Sources sources(const choice::Home& home, std::uint64_t seed) {
-    struct Memory { Life life; std::vector<choice::Source> had; int n=0; }; auto m=std::make_shared<Memory>(); m->life.s=stateOf(home,seed);
-    return [m](const weigh::Purse& p) { auto& s=m->life.s; double c=0; for (double v:p.skill) c=std::max(c,v); m->life.step(p.year,p.people,p.watts,c,p.jouleWork*choice::detail::kYearS); if (m->n++%4) return m->had; m->had.clear(); std::array<bool,1024> seen{};
+    struct Memory { Life life; std::vector<choice::Source> had; int n=0; }; Memory first; first.life.s=stateOf(home,seed);
+    return [m=std::move(first)](const weigh::Purse& p) mutable { auto& s=m.life.s; double c=0; for (double v:p.skill) c=std::max(c,v); m.life.step(p.year,p.people,p.watts,c,p.jouleWork*choice::detail::kYearS); if (m.n++%4) return m.had; m.had.clear(); std::array<bool,1024> seen{};
         for (int ahead=0;ahead<3;++ahead) { State q=s; if (ahead) q.craft=std::floor(s.craft)+ahead; for (auto& o:offers(q)) { if (o.option.no!=No::None || seen[o.option.id]) continue; seen[o.option.id]=true; const double tools=kTools*detail::pow(.72,q.craft); o.option.cost=(o.option.cost-tools)*q.wattWork/std::max(o.option.use,1e-30)+tools;      // Choice.h asks for the price of one useful watt and does not read `use`: a net that only turns wheels must not look cheaper than one that lights and heats too
-            if (ahead) o.option.asks[std::size_t(Skill::Fine)]=std::int8_t(std::min(q.craft,14.)); else o.option.asks={}; m->had.push_back({o.option,o.place,o.mostW,o.stock}); } }
-        return m->had; };
+            if (ahead) o.option.asks[std::size_t(Skill::Fine)]=std::int8_t(std::min(q.craft,14.)); else o.option.asks={}; m.had.push_back({o.option,o.place,o.mostW,o.stock,o.serves}); } }
+        return m.had; };
 }
 /// The home with chains of phenomena in place of the list of machines, and with the pace of learning that goes with them (set on Earth, off its planet in 1945).
 inline choice::Home with(choice::Home home, std::uint64_t seed) { home.sources=sources(home,seed); home.pace=.0158; return home; }

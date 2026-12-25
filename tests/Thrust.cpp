@@ -23,7 +23,7 @@ std::vector<People> peoples() {
 int main(int argc, char**) {
     int bad=0; const auto need=[&](bool ok, const std::string& who, const char* what) { if (!ok) { ++bad; std::printf("FAILED %s: %s\n",who.c_str(),what); } };
     for (const auto& p:peoples()) {
-        const auto s=live(p.home,-10000,8500); const double up=upYear(s); const auto tale=phenomena::unfold(p.home,s,p.seed); 
+        const auto home=phenomena::with(p.home,p.seed); const auto s=live(home,-10000,9000); const double up=upYear(s); const auto tale=phenomena::unfold(home,s,p.seed); 
         for (const double year:{-9000.,up-500,up,up+100,up+1000}) { const auto all=th::engines(tale,p.home,s,year); int have=0; std::vector<int> ids;
             if (argc>1) std::printf("== %s %.0f\n",p.name,year); for (const auto& q:all) { have+=!q.no; ids.push_back(q.id); if (argc>1 && !q.no) std::printf("  %4d v %.3g W/kg %.3g N/kg %.3g eff %.2f J/kg %.2g work %.2g tank %.2f T %.0f [%s] %s\n",q.id,q.exhaust,q.wattsPerKg,q.thrustPerKg,q.efficiency,q.fuelJkg,q.fuelWork,q.tank,q.hotK,th::kProofSaid[std::size_t(q.proof)].ru,q.ru.c_str());
                 // Energy and momentum are kept, whatever it is.
