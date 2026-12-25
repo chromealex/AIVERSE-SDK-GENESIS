@@ -152,9 +152,11 @@ private:
 
     // ---- through the opening: a curve from the eye to the deck, or back
     static std::vector<Vec> route(int) { const Vec m=mouth(); const Stand& s=stand(Hangar); return {m+Vec{0,-190,0},m+Vec{10,-20,0},m+Vec{60,22,4},m+Vec{130,34,14},world(Hangar,{s.x,s.y,s.z})}; }
+    /// The bend at a corner, never longer than the leg it is for: after a long way from outside it would throw the camera through the ceiling.
+    static Vec bend(Vec along, Vec leg) { const double l=planet::length(along)*.5, most=planet::length(leg); return l>most && l>0 ? along*(.5*most/l) : along*.5; }
     void path(bool back) { std::vector<Vec> r=route(0); if (back) { std::reverse(r.begin(),r.end()); r.back()=r.back()+Vec{0,-140,0}; std::vector<Vec> k{glide_}; for (const Vec& p:r) if (k.size()>1 || p.y<glide_.y+30) k.push_back(p); r=k; } else r[0]=glide_; path_.clear();
         const int n=int(r.size()); const auto p=[&](int i) { return r[std::size_t(std::clamp(i,0,n-1))]; };
-        for (int i=0;i+1<n;++i) for (int k=0;k<32;++k) { const double t=k/32.; const Vec a=p(i-1), b=p(i), c=p(i+1), d=p(i+2), u=(c-a)*.5, v=(d-b)*.5; path_.push_back(b*(2*t*t*t-3*t*t+1)+u*(t*t*t-2*t*t+t)+c*(3*t*t-2*t*t*t)+v*(t*t*t-t*t)); }
+        for (int i=0;i+1<n;++i) for (int k=0;k<32;++k) { const double t=k/32.; const Vec a=p(i-1), b=p(i), c=p(i+1), d=p(i+2), u=bend(c-a,c-b), v=bend(d-b,c-b); path_.push_back(b*(2*t*t*t-3*t*t+1)+u*(t*t*t-2*t*t+t)+c*(3*t*t-2*t*t*t)+v*(t*t*t-t*t)); }
         path_.push_back(r.back()); far_={0}; for (std::size_t i=1;i<path_.size();++i) far_.push_back(far_.back()+planet::length(path_[i]-path_[i-1])); past_=0; long_=std::clamp(far_.back()/38,5.,14.); from_=heading_; rise_=look_; own_=false; }
     void fly(double dt) {
         if (goal_>=0) return; past_+=dt; const double t=std::min(past_/long_,1.), k=t*t*t*(t*(t*6-15)+10), s=k*far_.back(); std::size_t i=1; while (i+1<far_.size() && far_[i]<s) ++i; const double l=far_[i]-far_[i-1]; glide_=path_[i-1]+(path_[i]-path_[i-1])*(l>0 ? (s-far_[i-1])/l : 1);
