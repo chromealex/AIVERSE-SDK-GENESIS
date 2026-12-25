@@ -1158,6 +1158,11 @@ add_test(NAME hollows COMMAND hollows)
 add_executable(later tests/Later.cpp)
 target_include_directories(later PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME later COMMAND later)
+
+# Roofs that a net of forces shapes (src/Hall.h, docs/hall.md).
+add_executable(hall tests/Hall.cpp)
+target_include_directories(hall PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME hall COMMAND hall)
 # A found house made true: even planes, walls no thicker than they need be, weighed again (src/True.h, docs/cells.md).
 add_executable(truing tests/True.cpp)
 target_include_directories(truing PRIVATE "${CMAKE_SOURCE_DIR}/src")

@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- One roof over many ([docs/hall.md](docs/hall.md), `src/Hall.h`): where a town meets, under a net of forces come to rest, pressed like a hung chain turned over or drawn between masts, whichever takes fewer hours. Late houses: a tower and a cluster are now looked for apart, waists of stacked swellings are reckoned stronger, and `tools/world/later_check.h` can take the best of several searches that the elastic body does not refute.
 - What a people builds later, with kilns and with engines ([docs/later.md](docs/later.md), `src/Later.h`): hollows that stand on one another, sit on stems, reach out on arms or hang, whichever pays with the body, the storm, the light and the price of land of that year. No tower or block is given. How wide a stem and its foot are comes out of weight, storm, shaking and ground (`src/Foot.h`).
 - Houses of any outline ([docs/hollows.md](docs/hollows.md), `src/Hollows.h`): round, long, in heaps, in towers, on trunks, out of the body, the life and the place; habits of parents, a measure of likeness, plots, matter for a scene. What is found is asked of the elastic body and built anew where it breaks (`firm`).
 - Houses up in the wood come out as poles and sheets on a floor round a trunk or on posts (`examples/world/DwellAloft.h`), and `dwell_told` tells of the people a visitor really meets (`WHO`, `examples/world/DwellBody.h`): on Aera six in ten meet one that flies.
