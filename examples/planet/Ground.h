@@ -13,7 +13,9 @@
 #include "Bergways.h"
 #include "Craters.h"
 #include "Ice.h"
+#include "Ledges.h"
 #include "Noise.h"
+#include "Strata.h"
 #include "Slabs.h"
 #include "Wood.h"
 #include <string>
@@ -147,6 +149,11 @@ public:
         const int w=maps.width/2, h=w/2;
         const int x=std::clamp(int((longitude(direction)+180)/360*w),0,w-1), y=std::clamp(int((90-latitude(direction))/180*h),0,h-1);
         return look.coldC+(look.hotC-look.coldC)*maps.ground[(std::size_t(y)*std::size_t(w)+std::size_t(x))*3+1]/255.;
+    }
+    double ledged(Vec direction) const override {
+        if (look.earth) { double base, west, share; return Strata::at(direction,base,west,share) ? share : 0; }
+        for (const char* word : {"gorges","canyon","buttes","hoodoos"}) if (look.vistas.find(word)!=std::string::npos) return 1;      // lands that are made of beds
+        return 0;
     }
     double sea() const override { return look.sea ? 0 : -std::numeric_limits<double>::infinity(); }
     bool ferns() const override { return look.ferns; }
@@ -327,6 +334,7 @@ private:
     bool floating=false;
     int packWidth=0;                                 // of closeness, 0: that of the map
     std::vector<std::uint8_t> closeness;             // the share of ice on the sea alone, as large as the map of life
+    static constexpr double kNamed=1500;             // a mesh of wider steps knows no rock by name
     double bedM=62;                                  // of a bed of rock, metres
     double R=0, wet=0, crater=0, smallest=.4, lapse=6.5;
     std::uint32_t seed=0;
@@ -344,6 +352,7 @@ private:
         F water, finer;                              // the level of the water here; metres between the measurements of a survey, 0 on the map
         F layered;                                   // where beds of rock show
         F table, room;                               // the relief wider than a kilometre, which beds follow; metres the map does not know here
+        F strat, bedAt, bedWest;                     // beds of rock known by name (Strata.h): how much they have the say, metres over their level, which of the two columns
         F rim, scarp;                                // metres above the upper edge of a measured slope, and how steep that is
         F patch[6];                                  // patches of colour, from tens of kilometres to a hand; the last: whole countries
         Three<F> slope, before, earlier, bend;       // slopes now, one and two sizes back; how far the ground is pushed aside
@@ -530,6 +539,7 @@ private:
             s.trees[l]=T(life.x); s.herbs[l]=T(life.y); s.ice[l]=T(life.z); s.pack[l]=T(floating ? packAt(u,v) : life.z);
             s.sand[l]=T(gr.x*(1-life.z)); s.warmth[l]=T(gr.y); s.tone[l]=T(gr.z);
             s.coarse[l]=T(h[l]-base);
+            if (surveyed && look.earth && step<kNamed) { double at, west, share; if (Strata::at(n,at,west,share)) { s.strat[l]=T(share); s.bedAt[l]=T(h[l]-at); s.bedWest[l]=T(west); } }
         }
         s.before=s.earlier=s.broad=s.slope;
         s.map=F(h);
@@ -813,6 +823,34 @@ private:
             if (k<6) { s.broad=s.slope; s.table=s.coarse-s.dug; }
         }
     }
+    // Known beds of rock on a measured slope (Strata.h). The survey has the walls and shelves of whole rocks and rounds everything smaller than its step: joints that
+    // cut a wall into pillars push it to and fro in the plan, then every bed keeps its height and gives its fall to a wall in its hard upper part and to rubble below.
+    // Nothing breaks off: a bed ends at the height where the next begins, whatever its shape, and all that differs from rock to rock is mixed over some metres.
+    template<class F> void ledges(State<F>& s,const Frame<F>& f,const Three<F>& P,double step) const {
+        const F unit(1), zero(0), lean=s.scarp, on=s.strat*smooth(.20,.50,lean); if (!any(on>zero)) return;
+        F y=s.bedAt+(s.coarse+s.fine+F(f.base)-s.map), hard(0), joint(0);
+        for (int l=0;l<kLanes;++l) if (on[l]>0) { using T=std::remove_cvref_t<decltype(y.v[0])>; hard[l]=T(Strata::soft(y[l],s.bedWest[l],5,[](int k) { return Strata::kRocks[std::size_t(k)].hard; })); joint[l]=T(Strata::soft(y[l],s.bedWest[l],5,[](int k) { return Strata::kRocks[std::size_t(k)].joint; })); }
+        F aside(0), deep(0);
+        for (int k=9;k<sizes;++k) {                  // eighty metres to a hand
+            const double l=wave(k), w=ramp(5,9,l/step); if (w<=0 || l<3) break;
+            const F v=value(f,k,P,seed+1101u+unsigned(k)), cut=F(.30)-root(v*v+F(.0025)), much=F(w*l*(k<12 ? .34 : .24))*(k==9 ? unknown(s,l*.6) : unit);
+            aside+=cut*much; deep+=smooth(.10,.0,root(v*v+F(1e-6)))*F(w*(k<12 ? .30 : .12));
+        }
+        const F was=y; y+=least(lean,F(2.2))*aside*joint*on*F(-1);
+        // Rubble lies over the beds of a slope here and there, so no ledge runs on for ever; a wall is bare.
+        F bare=unit; if (step<20) { const F q=value(f,9,P,seed+1131u)+F(.7)*value(f,11,P,seed+1132u)+F(.4*ramp(2,4,wave(13)/step))*value(f,13,P,seed+1133u); bare=most(smooth(-.22,.30,q),smooth(.9,1.6,lean)); }
+        F wall(0), foot(0);
+        for (int q=0;q<3;++q) {
+            const double thick=q==0 ? 17 : q==1 ? 4.3 : .9, shown=ramp(5,9,thick/step); if (shown<=0) break;
+            F lift, face, low;
+            for (int l=0;l<kLanes;++l) {
+                using T=std::remove_cvref_t<decltype(y.v[0])>; lift[l]=face[l]=low[l]=T(0); if (!(on[l]>0)) continue;
+                const Ledge o=Ledge::of(double(y[l]),thick,q,double(hard[l]),q==0 ? .7 : 1.1,double(lean[l]),step); lift[l]=T(o.lift); face[l]=T(o.face); low[l]=T(o.foot);
+            }
+            const F w=F(shown*(q==0 ? .85 : q==1 ? .75 : .6))*on*bare*(q==0 ? unit : unit-F(q==1 ? .35 : .5)*wall); y+=lift*w; wall=most(wall,face*w); foot=most(foot,low*w);
+        }
+        s.fine+=y-was; s.bedRock=most(s.bedRock,wall*F(.95)); s.hollow+=(deep*joint*F(.8)-foot*F(.30))*on; s.keep=s.keep*(unit-on*wall);
+    }
     // What the finished relief decides: beds of rock, valley floors, woods.
     template<class F> void land(State<F>& s,const Frame<F>& f,const Three<F>& P,double step) const {
         const F unit(1), zero(0), h=s.map-s.water, base(f.base), level=base-s.water, drawn=pick(s.finer>zero,zero,unit);     // from here on heights count from the water
@@ -860,6 +898,7 @@ private:
                 s.bedRock=smooth(0,.25,t)*smooth(1,.75,t)*on;
             }
         }
+        if (any(s.strat>zero)) ledges(s,f,P,step);
         // Rivers drain the land: hollows above the sea fill up to a flat floor, they are not holes down to it.
         if (look.sea && open) {
             const F floor=drawn*smooth(12,90,h)*least(h*F(.45),h-F(8));
@@ -1237,7 +1276,25 @@ private:
             const Real k=luma(col)*Real(1/luma(look.soil));
             col=mix(seen,mix(seen,col*(luma(seen)/most(luma(col),Real(.01))),Real(.3*near))*clamp(k,Real(.45),Real(1.7)),Real(lerp(.12,.8,near)));
         }
-        Real grass(0);
+        Real grass(0), named(0), talus(0);
+        if (any(s.strat>zero)) {                    // rocks known by name have their own colours, their rubble that of what stands over it
+            const double slack=std::max(1.2,step*.5); const Real on=s.strat*Real(ramp(kNamed,500,step));
+            for (int l=0;l<kLanes;++l) if (on[l]>0) {
+                const double lean=std::sqrt(std::max(1/((1-double(steep[l]))*(1-double(steep[l])))-1,0.)), y=double(s.bedAt[l])+double(h[l])-double(s.map[l]), t=s.bedWest[l], loose=1-ramp(.45,1.0,lean), over=y+loose*(9+14*mid[l]);
+                const auto of=[&](int c) { return Strata::soft(over,t,slack*std::max(lean,.3),[&](int k) { const auto& r=Strata::kRocks[std::size_t(k)]; return c==0 ? r.red : c==1 ? r.green : r.blue; }); };
+                const double play=Strata::soft(y,t,4,[](int k) { return Strata::kRocks[std::size_t(k)].play; }); double r=of(0), g=of(1), b=of(2), tone=0;
+                for (int q=0;q<3;++q) { const double thick=q==0 ? 17 : q==1 ? 4.3 : .9, w=ramp(1.2,3,thick/(step*std::max(lean,.3))); if (w<=0) break; const double a=y/thick, i=std::floor(a), u=a-i; const double at0=Ledge::part(u<.5 ? i-1 : i,q+7), at1=Ledge::part(u<.5 ? i : i+1,q+7), m=u<.5 ? ramp(0,1,u+.5) : ramp(0,1,u-.5); tone+=w*(at0+(at1-at0)*m-.5)*(q==0 ? .7 : .9); }
+                // Rain brings red mud from the Supai and the Hermit down the grey Redwall; where it does not reach the stone is pale. Dark varnish hangs in streaks under the ledges.
+                double up, thick; const int k=Strata::find(y,t,up,thick); const double pale=k==Strata::kRed ? ramp(.10,.42,double(mid[l])*.6+double(fine[l])*.6+.3*tone)*ramp(0,.1,up)*ramp(1,.9,up) : 0; r+=(.43-r)*pale; g+=(.385-g)*pale; b+=(.32-b)*pale;
+                // What a wall sheds lies at its foot, in fans that thin out downhill.
+                const auto hard=[&](double z) { return Strata::soft(z,t,3,[](int n) { return Strata::kRocks[std::size_t(n)].hard; }); };
+                if (lean>.2 && lean<1.1 && step<60) talus[l]=float(std::clamp(1.9*std::max({hard(y+10),.8*hard(y+28),.55*hard(y+55)})-hard(y)*.8,0.,1.)*ramp(.2,.42,lean)*ramp(1.1,.85,lean)*ramp(-.55,.25,double(mid[l])+.5*double(fine[l]))*on[l]);
+                const double streak=ramp(.05,.55,double(fine[l])+.6*double(finest[l]))*ramp(.8,1.8,lean)*.42, k0=(1+play*1.6*tone)*(1-streak)*(1+.10*double(mott[l])+.10*double(finest[l]))*(1-.10*loose), soil=.35*loose, m=on[l]*ramp(.03,.16,lean);
+                named[l]=float(m); const double q=r*.3+g*.59+b*.11;
+                col.x[l]=float(col.x[l]+(((r*(1-soil)+soil*(q*1.12))*k0)-col.x[l])*m); col.y[l]=float(col.y[l]+(((g*(1-soil)+soil*(q*.98))*k0)-col.y[l])*m); col.z[l]=float(col.z[l]+(((b*(1-soil)+soil*(q*.76))*k0)-col.z[l])*m);
+            }
+            rocky=most(rocky,most(named*smooth(.12,.34,steep),talus)); sandy*=unit-named; herbMap*=unit-named*Real(.55); trees*=unit-named*Real(.8); herbMap*=unit-talus*Real(.7);
+        }
         if (look.herbs) {
             Real straw=smooth(.85,.15,herbMap+mott*Real(.45)+tone*Real(.3));
             straw=most(straw,Real(.85)*smooth(12,21,temp+mott*Real(3))*smooth(.34,.04,trees+mott*Real(.10)));   // hot open country is straw most of the year

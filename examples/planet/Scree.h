@@ -96,7 +96,7 @@ struct Scree {
             for (int j=0;j<n;++j) for (int i=0;i<n;++i) { const Seat p=seat(t,i,j,cell); d[std::size_t(j*n+i)]=t.at(p.u,p.v); }
             swarms=s.litter(d.data(),n*n,litter.data());
         }
-        const bool windy=s.windy();
+        const bool windy=s.windy(); const double foot=s.ledged(t.at(.5,.5))>0 ? 5 : 0;      // where walls stand in beds rock is full only on what they have shed
         const double cobbles=s.cobbles();
         std::vector<Stone> out;
         for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
@@ -105,7 +105,7 @@ struct Scree {
             const double rock=c.rock/255., sand=c.sand/255., green=std::max(c.grass,c.trees)/255.;
             const Seat place=seat(t,i,j,cell,d);
             const double lag=swarms ? share(litter[std::size_t(j*n+i)],cell,cobbles) : 0;
-            const double here=swarms ? std::max(lag,cobbles>0 ? 0 : .12*rock)*(place.a<=lag && place.bank>.06 ? 1 : 1-.45*sand) : slabby ? (cell<2 ? .10+.90*(1-rock) : .06) : (base+.66*rock)*(1-.88*sand);
+            const double here=swarms ? std::max(lag,cobbles>0 ? 0 : .12*rock+foot*std::max(0.,rock-.88))*(place.a<=lag && place.bank>.06 ? 1 : 1-.45*sand) : slabby ? (cell<2 ? .10+.90*(1-rock) : .06) : (base+.66*rock)*(1-.88*sand);
             const double want=many*here*(1-c.snow/255.)*(1-c.ice/255.)*(1-.8*green)*(1-c.wet/255.)*(1-c.clear/255.);
             // The bed of the sea has its own: few stones in the mud, more where rock is bare, and in some fields nodules of manganese, all
             // of the size of a fist. What lies there is half sunk in mud.
