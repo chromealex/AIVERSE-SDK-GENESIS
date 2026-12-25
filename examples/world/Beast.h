@@ -9,11 +9,12 @@ using planet::Vec;
 /// What an animal does; the pose goes from `was` to `act` with `blend`.
 /// Forage: the walk with the muzzle in the grass; Alert: the head up, all ears; Shake: head and neck, rain or flies off; Groom: the teeth at its own
 /// flank; Spar: the head down against another's; Lie: the legs folded under the body;
-/// Work: hands busy with a thing before it, of folk whose model has a clip of that name.
-enum class Deed : std::uint8_t { Stand, Walk, Graze, Look, Fly, Glide, Run, Forage, Alert, Shake, Groom, Spar, Lie, Work, Guard };      // Guard: armed ones draw in, curl up or raise their quills (Guard.h)
-constexpr int kDeeds=15;
+/// Work: hands busy with a thing before it, of folk whose model has a clip of that name;
+/// Carry: walks with a load in its arms; Dig, Build: with a stick in the earth, with a hammer at a wall; Sit: on the ground, hands to the fire; Talk: with its hands.
+enum class Deed : std::uint8_t { Stand, Walk, Graze, Look, Fly, Glide, Run, Forage, Alert, Shake, Groom, Spar, Lie, Work, Guard, Carry, Dig, Build, Sit, Talk };      // Guard: armed ones draw in, curl up or raise their quills (Guard.h)
+constexpr int kDeeds=20;
 /// The feet carry it on: the pose goes by `phase`.
-constexpr bool strides(Deed d) { return d==Deed::Walk || d==Deed::Run || d==Deed::Forage; }
+constexpr bool strides(Deed d) { return d==Deed::Walk || d==Deed::Run || d==Deed::Forage || d==Deed::Carry; }
 
 struct Beast {
     std::uint32_t id=0;             // the same animal in every frame: keeps its place on the ground while it stands

@@ -31,6 +31,7 @@ inline std::vector<const char*> names(const B::Species& s) {
     if (!s.called.empty()) return s.called; using W=B::Way; using P=C::Plan; using H=C::Horn; const auto& g=s.genome; std::vector<const char*> n; const auto say=[&](bool is, const char* w) { if (is) n.push_back(w); };
     using K=B::Kin; const std::vector<std::vector<const char*>> like{{"Страхозуб","Двуногий ловец"},{"Башнешей","Высокошей"},{"Воротничник","Трирог"},{"Булавохвост","Панцирник"},{"Гребнелёт","Пальцекрыл"}}; if (s.kin!=K::none) { n=like[std::size_t(s.kin)-1]; if (g.seed/7%2) std::swap(n[0],n[1]); return n; }
     if (g.guise && g.plan==P::home) return {"Дерево-гнездовье"};
+    if (g.guise>=10) return {std::array{"Житель","Жительница","Старейшина","Ребёнок"}[std::size_t(g.guise-10)%4]};
     if (g.guise) return {std::array{"Листвяк-фонарщик","Листвяк-собиратель","Старейшина листвяков","Маленький листвяк"}[std::size_t(g.guise-1)%4]};
     if (g.plan==P::upright) return {g.gravity<6 ? "Верховники" : "Шелохи"};
     if (g.plan==P::home) return {"Дом-дерево"};
@@ -70,7 +71,7 @@ inline std::string named(const std::vector<const char*>& nouns, int where, std::
 /// Why it is so, from the numbers that made it.
 inline constexpr const char* kGut="Траву и листья для него переваривают микробы в желудке: от них {1} % его пищи.";
 inline const char* reason(const B::Species& s, const B::Input& in) {
-    using W=B::Way; const double g=double(in.planet.env.gravity_mg)/1000; const bool cold=s.warm.hi<15, dry=s.cover.hi<.5;
+    using W=B::Way; const double g=double(in.planet.env.gravity_mg)/1000; const bool cold=s.warm.hi<19, dry=s.cover.hi<.5;
     if (s.gift && s.way!=W::folk && (s.gift==3 || s.gift>5 || s.kin!=B::Kin::none || s.genome.seed%5<3)) switch (s.gift) {      // what it has from the first forebear of all here (Strange.h)
         case 1: return "Дышит трубами на спине: воздух идёт насквозь, и дышать легче. Это бережёт ему {1} % сил.";
         case 2: return "Вокруг рта растут мягкие щупальца. Ими он пробует почву и корм на вкус, ощупывает дорогу и здоровается с сородичами.";
@@ -90,6 +91,9 @@ inline const char* reason(const B::Species& s, const B::Input& in) {
     }
     if (s.genome.guise) { if (s.way==W::home) return "Дом листвяков: под ветвями раскидистого дерева на толстых верёвках висят плетёные гнёзда. На ветру они качаются, но не ломаются, а хищнику до них не достать.";
         switch (s.genome.guise) {
+            case 10: case 11: return "Разумный народ этой планеты. Его предки бегали на четырёх лапах, но встали на две ноги, и руки освободились для орудий.";
+            case 12: return "Самый старый в роду. Учит молодых делать орудия и помнит, где искать еду и воду.";
+            case 13: return "Ребёнок разумного народа. Растёт долго, потому что большому мозгу нужны годы, чтобы научиться всему.";
             case 1: return "Ходит по лесу в сумерках и носит фонарь на шесте. Большие уши похожи на листья: ими он слушает лес и прячется в зелени.";
             case 2: return "Собирает ягоды, семена и травы и носит их домой в корзине. Рост небольшой, поэтому еды ему хватает и под деревьями.";
             case 3: return "Самый старый в роду: шерсть у него поседела. Помнит, где растёт еда и куда уходить от непогоды.";

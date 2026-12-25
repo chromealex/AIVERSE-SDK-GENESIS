@@ -119,6 +119,17 @@ add_test(NAME morph_sheet COMMAND morph_sheet "${CMAKE_SOURCE_DIR}/morphospace/r
 add_executable(animate tests/Animate.cpp)
 target_include_directories(animate PRIVATE src)
 add_test(NAME animate COMMAND animate)
+find_package(Threads REQUIRED)
+add_executable(world_abodes examples/world/abodes_check.cpp)
+target_include_directories(world_abodes PRIVATE ${CMAKE_SOURCE_DIR} src examples/world ${AIVERSE_ROOT})
+target_link_libraries(world_abodes PRIVATE Threads::Threads)
+add_test(NAME world_abodes COMMAND world_abodes)
+# Any heap of matter gets a surface (examples/world/AbodeMass.h).
+add_executable(world_mass examples/world/mass_check.cpp)
+target_include_directories(world_mass PRIVATE ${CMAKE_SOURCE_DIR} src examples/world ${AIVERSE_ROOT})
+add_test(NAME world_mass COMMAND world_mass)
+add_executable(world_found examples/world/found.cpp)
+target_include_directories(world_found PRIVATE ${CMAKE_SOURCE_DIR} src examples/world ${AIVERSE_ROOT})
 # C++ export (skeleton, skin, UV, materials, GLB, gait clips): byte-identical GLBs
 # with morphospace/{uv,rig,materials,glb}.py on the 14 references; walkers checked
 # by forward kinematics. Set GLTF_VALIDATOR_DIR to a folder with
@@ -1104,14 +1115,36 @@ add_test(NAME world_clinkers COMMAND world_clinkers)
 add_executable(world_nation examples/world/nation_check.cpp)
 target_include_directories(world_nation PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME world_nation COMMAND world_nation)
+# What they build of: rocks, earth, plants and paints of the planet itself (src/Fabric.h, docs/building-stuffs.md).
+add_executable(world_fabric examples/world/fabric_check.cpp)
+target_include_directories(world_fabric PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME world_fabric COMMAND world_fabric)
+# Its everyday life: whole days of the people, the carriers of every kind, a settlement on its way from the worker to the scene (docs/town-life.md).
+foreach(town dwellers haul)
+  add_executable(world_${town} examples/world/${town}_check.cpp)
+  target_include_directories(world_${town} PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+  add_test(NAME world_${town} COMMAND world_${town})
+endforeach()
+add_executable(world_township examples/world/township_check.cpp $<TARGET_OBJECTS:planet_open>)
+target_include_directories(world_township PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME world_township COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor -3000)
 # How a people comes to its houses, storeys and streets by itself (src/Shelter.h, docs/shelter.md).
 add_executable(shelter tests/Shelter.cpp)
 target_include_directories(shelter PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME shelter COMMAND shelter)
+add_test(NAME world_township_city COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor 0)
 # The same without any parts: matter put down and taken away cell by cell, and what comes of it (src/Cells.h, docs/cells.md).
 add_executable(cells tests/Cells.cpp)
 target_include_directories(cells PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME cells COMMAND cells)
+# A found house made true: even planes, walls no thicker than they need be, weighed again (src/True.h, docs/cells.md).
+add_executable(truing tests/True.cpp)
+target_include_directories(truing PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME truing COMMAND truing)
+# The surface out of cells: as thick as the matter is, edges, slopes (examples/world/AbodeMass.h).
+add_executable(world_cell_skin examples/world/cell_skin_check.cpp)
+target_include_directories(world_cell_skin PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME world_cell_skin COMMAND world_cell_skin)
 # A house of many places, storey upon storey, out of what people do in it and what stands between (src/Rooms.h, docs/rooms.md).
 add_executable(rooms tests/Rooms.cpp)
 target_include_directories(rooms PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1124,6 +1157,10 @@ add_test(NAME woods COMMAND woods)
 add_executable(pieces tests/Pieces.cpp)
 target_include_directories(pieces PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME pieces COMMAND pieces)
+# Houses out of long poles and flat sheets, whose frame grows from what it bears (src/Poles.h, src/Frames.h, src/Raised.h, docs/frames.md).
+add_executable(frames tests/Frames.cpp)
+target_include_directories(frames PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME frames COMMAND frames)
 # Trials and errors that know nothing of their subject, and how a body of cells gives (src/Seek.h, src/Elastic.h).
 add_executable(seek tests/Seek.cpp)
 target_include_directories(seek PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1148,6 +1185,12 @@ endif()
 # What a people does to its own planet, and what of it comes back (src/Footprint.h).
 add_executable(footprint tests/Footprint.cpp)
 add_test(NAME footprint COMMAND footprint)
+# What the ground bears and what digging costs a people.
+add_executable(dig tests/Dig.cpp)
+add_test(NAME dig COMMAND dig)
+add_executable(planet_delve tests/Delve.cpp)
+target_include_directories(planet_delve PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME planet_delve COMMAND planet_delve)
 # Collectors round a star, up to a Dyson sphere: what they give and cost, how they grow, what the planets see (src/StarSwarm.h).
 add_executable(star_swarm tests/StarSwarm.cpp)
 add_test(NAME star_swarm COMMAND star_swarm)
@@ -1158,6 +1201,10 @@ add_test(NAME world_settlement COMMAND world_settlement)
 add_executable(world_camp examples/world/camp_check.cpp)
 target_include_directories(world_camp PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_camp COMMAND world_camp)
+# Bases of invented peoples on the moons of their planets (src/Lunar.h, docs/moon-bases.md).
+add_executable(world_moonbase examples/world/moonbase_check.cpp $<TARGET_OBJECTS:planet_open>)
+target_include_directories(world_moonbase PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME world_moonbase COMMAND world_moonbase "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
 add_executable(world_verdure examples/world/verdure_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_verdure PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
 find_package(Threads REQUIRED)

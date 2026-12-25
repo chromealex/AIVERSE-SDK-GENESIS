@@ -227,7 +227,7 @@ inline Sum judge(const Site& s, const Plan& p, Desk& d) {
     if (within) o.need[int(Need::Cook)]+=s.people*730*t.fuelHours*.6; if (sleepers>0) o.winterC/=sleepers;
     // ----- all together
     for (double v:o.need) o.gives+=v; o.build=price; o.kg=kg; o.gaps=gaps; o.openM2=0; for (int r=1;r<R;++r) if (d.open[std::size_t(r)]) { o.openM2+=d.area[std::size_t(r)]; ++o.courts; } else { ++o.rooms; bool any=false; for (int a=0;a<nP && !any;++a) any=has[std::size_t(a*R+r)]>0; if (!any) ++o.passages; }
-    const double stay=std::max(t.stay,.003), lasts=std::min(stay,60.); o.waits=price/(std::max(s.people,1)*std::max(t.spare,.05)*shelter::kHours); o.gives*=std::max(0.,1-o.waits/stay); o.cost=o.landM2*f.landHours+price*(1/lasts+1/std::max(t.patience,.1))+wear; o.net=o.gives-o.cost; return o;
+    const double stay=std::max(t.stay,.003), lasts=std::min(stay,60.); o.waits=price/(std::max(s.people,1)*std::max(t.spare,.05)*shelter::kHours); { double first=0; const auto grows=[&](int i) { if (i>=0) first=std::max(first,f.have[std::size_t(i)].ahead); }; grows(out.stuff); if (rooms>2) grows(in.stuff); grows(top[1].bears); grows(top[1].skin); if (highest>1) grows(floor[1].bears); o.waits+=first; } /* what has to grow or to dry before it can be laid */ o.gives*=std::max(0.,1-o.waits/stay); o.cost=o.landM2*f.landHours+price*(1/lasts+1/std::max(t.patience,.1))+wear; o.net=o.gives-o.cost; return o;
 }
 inline Sum judge(const Site& s, const Plan& p) { Desk d; return judge(s,p,d); }
 
