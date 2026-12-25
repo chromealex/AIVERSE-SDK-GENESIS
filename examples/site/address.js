@@ -94,9 +94,11 @@ async function dress(scene, p, still = () => true) {
   if (p.year != null && v.season && await until(() => { v.season(p.year); return v.year && !v.year.real; }, 2e4) && p.sun) v.sunOver(p.sun.lat, p.sun.lon);
   if (p.age == null) return; const ages = id => () => window.GenesisEpochs && GenesisEpochs.world && GenesisEpochs.world.id === id;
   if (!/^my-/.test(body)) { if (await until(ages(body), 2e4)) GenesisEpochs.set(p.age); return; }
-  // The past of a made world is worked out on the page, for minutes on a slow one, and its ground moves with the plates and takes the camera along: the age first, then the place.
-  // Without a ground (melt, steam: view.barred) there is nothing to wait for.
-  if (!await until(ages(body), Infinity)) return; GenesisEpochs.set(p.age); if (await until(() => v.barred ? !/^(load|soon)$/.test(v.barred) : v.aged === body, Infinity)) await stand(scene, p, still);
+  // The past of a made world is worked out on the page. The scene makes the ground of that age only under a camera that is low, and then the plates take the camera along:
+  // so the age first, then a wait at the height of one radius, then the place. A world without a ground then (melt, steam: view.barred) keeps nobody waiting.
+  const known = () => v.barred !== 'load' && (v.barred || v.aged === body), R = v.state().radius; if (!await until(ages(body), Infinity)) return; GenesisEpochs.set(p.age); if (!await until(known, Infinity)) return;
+  if (v.barred === 'soon' && (p.way || p.distance < 1.2 * R)) { v.go({ body, lat: p.lat, lon: p.lon, distance: R, tilt: 0, heading: p.heading, fly: false }); if (!await until(() => v.barred !== 'soon', Infinity)) return; }
+  await stand(scene, p, still);
 }
 
 window.GenesisAddress = { VERSION, read, own, look, write, same, stand, round: round_, dress };

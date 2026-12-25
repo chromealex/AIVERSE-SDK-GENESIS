@@ -17,6 +17,7 @@ class Mist final : public Layer {
 public:
     struct Hooks {
         std::function<bool(int, Vec, double&)> height;      // of the land over the radius, m; false: not known yet
+        std::function<double(int, Vec)> mire;               // how much of a place is a bog, 0..1; may be empty
         Clouds* clouds=nullptr;                             // their noise, their air, their shade
         Stood* stood=nullptr;                               // where the trees are
     };
@@ -30,6 +31,8 @@ public:
     bool drawn() const { return drawn_; }
     /// How far the land around the eye rises over its valley floors, m: without slopes there is nothing for it to lie between.
     double relief() const { return relief_; }
+    /// How much of the land within some hundred metres is a bog, 0..1: there it lies low over the water, without slopes too.
+    double bog() const { return bog_; }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.altitude>kHigh || !hooks_.clouds) { if (f.body==body_) { drawn_=false; body_=-1; have_=0; relief_=0; } return; }
@@ -79,11 +82,11 @@ private:
         const Vec up=planet::normalize(f.eye); age_+=f.dt;
         if (row_<0 && (planet::length(up-mid_)*f.radius>kHalf*.25 || age_>(relief_>0 ? 20 : 4))) row_=0;
         if (row_<0) return;
-        if (row_==0) { next_=up; nx_=planet::normalize(planet::cross(std::fabs(up.y)>.9 ? Vec{1,0,0} : Vec{0,1,0},up)); ny_=planet::cross(up,nx_); raw_.assign(kSide*kSide*2,0); }
+        if (row_==0) { next_=up; nx_=planet::normalize(planet::cross(std::fabs(up.y)>.9 ? Vec{1,0,0} : Vec{0,1,0},up)); ny_=planet::cross(up,nx_); raw_.assign(kSide*kSide*2,0); wet_.assign(raw_.size(),0); }
         for (int n=instant_ ? kSide*2 : 4;n>0 && row_<kSide*2;--n,++row_) for (int i=0;i<kSide;++i) {
             const double half=(row_<kSide ? kHalf : kHalf*kWide)/f.radius, u=((i+.5)/kSide*2-1)*half, v=((row_%kSide+.5)/kSide*2-1)*half; double h=0;
             if (!hooks_.height(body_,planet::normalize(next_+nx_*u+ny_*v),h)) { row_=0; return; }
-            raw_[std::size_t(row_*kSide+i)]=float(h);
+            raw_[std::size_t(row_*kSide+i)]=float(h); if (hooks_.mire) wet_[std::size_t(row_*kSide+i)]=float(hooks_.mire(body_,planet::normalize(next_+nx_*u+ny_*v)));
         }
         if (row_<kSide*2) return;
         row_=-1; age_=0; mid_=next_; x_=nx_; y_=ny_; low_=1e9f; high_=-1e9f; double sum=0;
@@ -95,8 +98,10 @@ private:
             for (const float h:floor[k]) low_=std::min(low_,h), high_=std::max(high_,h);
         }
         for (std::size_t i=0;i<land[0].size();++i) sum+=std::max(land[0][i]-floor[0][i],0.f);
+        std::vector<float> wet[2]; for (int k=0;k<2;++k) wet[k]=mean(std::vector<float>(wet_.begin()+k*kSide*kSide,wet_.begin()+(k+1)*kSide*kSide),1);
+        bog_=0; for (int j=-1;j<1;++j) for (int e=-1;e<1;++e) bog_=std::max(bog_,double(wet[0][std::size_t((kSide/2+j)*kSide+kSide/2+e)]));
         relief_=sum/double(kSide*kSide); base_=(low_+high_)*.5f;
-        std::vector<std::uint16_t> t(raw_.size()*4); for (std::size_t i=0;i<raw_.size();++i) { const std::size_t k=i/(kSide*kSide), j=i%(kSide*kSide); t[i*4]=halfOf(land[k][j]-base_); t[i*4+1]=halfOf(floor[k][j]-base_); t[i*4+2]=halfOf(float(ramp(90,320,wall[k][j]-floor[k][j]))); t[i*4+3]=halfOf(1); }
+        std::vector<std::uint16_t> t(raw_.size()*4); for (std::size_t i=0;i<raw_.size();++i) { const std::size_t k=i/(kSide*kSide), j=i%(kSide*kSide); t[i*4]=halfOf(land[k][j]-base_); t[i*4+1]=halfOf(floor[k][j]-base_); { const float valley=float(ramp(90,320,wall[k][j]-floor[k][j])); t[i*4+2]=halfOf(valley); t[i*4+3]=halfOf(wet[k][j]*(1-valley)); } }
         drop(dev,land_); gfx::TextureDesc d; d.width=kSide; d.height=kSide*2; d.format=gfx::PixelFormat::RGBA16F; d.data=t.data(); d.label="land under the mist"; land_=dev.createTexture(d); laid_=land_.valid();
     }
     // The least (side -1) or the greatest height in a circle of cells: a square one leaves straight edges in the fog.
@@ -127,24 +132,25 @@ private:
 
     Hooks hooks_; MistQuality quality_; VolumePass pass_; Program place_; gfx::TextureHandle land_; Block block_{}; Lens lens_;
     int body_=-1, row_=0; bool laid_=false, seen_=false, drawn_=false, built_=false, broken_=false, instant_=false;
-    double have_=0, relief_=0, time_=0, age_=0; float base_=0, low_=0, high_=0; Vec eye_, mid_, x_, y_, next_, nx_, ny_, wind_, way_; std::vector<float> raw_;
+    double have_=0, relief_=0, bog_=0, time_=0, age_=0; float base_=0, low_=0, high_=0; Vec eye_, mid_, x_, y_, next_, nx_, ny_, wind_, way_; std::vector<float> raw_, wet_;
 
     // gEye: from the middle of the body, w: height over the base; gBand: how much, radius of the base, heights between which there is any.
     static constexpr const char* kBlock="layout(std140) uniform U1 { vec4 gEye,gBand,gX,gY,gAt[3],gUp; };\n";
     static constexpr const char* kHooks=R"(
 float high(vec3 p){ float a=length(gEye.xyz); return gEye.w+(2.*dot(gEye.xyz,p)+dot(p,p))/(length(gEye.xyz+p)+a); }
 float gDeep=0., gFree=0.;
-// The sheets lie one over the other in one texture. x: the land, y: the floor, z: how much of a valley it is.
-vec3 landAt(vec2 q){ vec2 e=abs(q); float far=smoothstep(.40,.48,max(e.x,e.y)); const float c=.5/64.; vec3 l=vec3(0.);
-  if(far<1.) l=textureLod(uLand,vec2(clamp(q.x+.5,c,1.-c),clamp(q.y+.5,c,1.-c)*.5),0.).rgb*(1.-far);
-  if(far>0.){ q*=gUp.w; l+=textureLod(uLand,vec2(clamp(q.x+.5,c,1.-c),clamp(q.y+.5,c,1.-c)*.5+.5),0.).rgb*far; } return l; }
-float mist(vec3 p,float foot,bool fine){ float a=high(p); vec2 q=vec2(dot(p,gX.xyz)+gX.w,dot(p,gY.xyz)+gY.w); vec3 l=landAt(q); float g=a-l.x, v=a-l.y; gDeep=g; gFree=max(v-660.,0.); if(g<-60.||gFree>0.||l.z<=0.) return 0.;
-  float there=l.z*(1.-smoothstep(7000.,30000.,length(p))); if(there<=0.) return 0.;      // thinner and more torn with the distance, no edge anywhere
+// The sheets lie one over the other in one texture. x: the land, y: the floor, z: how much of a valley it is, w: how much of a bog.
+vec4 landAt(vec2 q){ vec2 e=abs(q); float far=smoothstep(.40,.48,max(e.x,e.y)); const float c=.5/64.; vec4 l=vec4(0.);
+  if(far<1.) l=textureLod(uLand,vec2(clamp(q.x+.5,c,1.-c),clamp(q.y+.5,c,1.-c)*.5),0.)*(1.-far);
+  if(far>0.){ q*=gUp.w; l+=textureLod(uLand,vec2(clamp(q.x+.5,c,1.-c),clamp(q.y+.5,c,1.-c)*.5+.5),0.)*far; } return l; }
+float mist(vec3 p,float foot,bool fine){ float a=high(p); vec2 q=vec2(dot(p,gX.xyz)+gX.w,dot(p,gY.xyz)+gY.w); vec4 l=landAt(q); float g=a-l.x, v=a-l.y; gDeep=g; gFree=max(v-660.,0.); if(g<-60.||gFree>0.||l.z+l.w<=.01) return 0.;
+  float there=max(l.z,l.w)*(1.-smoothstep(7000.,30000.,length(p))); if(there<=0.) return 0.;      // thinner and more torn with the distance, no edge anywhere
   const mat3 M=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6); vec3 s=p+gUp.xyz*(a*.9);
   vec4 n=textureLod(uNoise,s*gAt[0].w+gAt[0].xyz,log2(max(foot*gAt[0].w*64.,1.))); vec4 m=textureLod(uNoise,M*(s*gAt[1].w)+gAt[1].xyz+(n.agr-.5)*.25,log2(max(foot*gAt[1].w*64.,1.)));
   v=a-landAt(q+(vec2(n.g,m.g)-.5)*.135).y;      // the edge of the floor is torn too
+  float bog=l.w/(l.z+l.w); v=mix(v,max(g,0.),bog);
   // A bank over the floor of the valley, of uneven height, and what clings to the slopes over it.
-  float tall=mix(20.,300.,smoothstep(.30,.70,n.a)), bank=1.-smoothstep(tall*.35,tall,v), rag=exp(-max(g,0.)/110.)*smoothstep(640.,260.,v)*smoothstep(.38,.62,n.r);
+  float tall=mix(mix(20.,300.,smoothstep(.30,.70,n.a)),mix(5.,16.,smoothstep(.30,.70,m.r)),bog), bank=1.-smoothstep(tall*.35,tall,v), rag=exp(-max(g,0.)/110.)*smoothstep(640.,260.,v)*smoothstep(.38,.62,n.r)*(1.-bog);
   float x=max(bank,rag)*.62+(n.a-.5)*1.1+(m.r-.5)*1.2+(m.a-.5)*.9-mix(.95,.34,gBand.x)-(1.-there)*.8;
   if(fine&&x>-.35&&foot<40.){ vec3 k=textureLod(uNoise,s*gAt[2].w+gAt[2].xyz,log2(max(foot*gAt[2].w*64.,1.))).rgb; x+=((k.g-.5)*.34+(k.b-.5)*.16)*(1.-smoothstep(12.,40.,foot)); }
   float d=smoothstep(0.,.95,x); return (d*d*.0085+d*.0003)*min(there*3.,1.)*gBand.x; }

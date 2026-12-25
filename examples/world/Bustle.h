@@ -59,7 +59,7 @@ public:
         if (f.body!=body_) return; bool any=false; for (int p=0;p<wain::kParts;++p) { some_.clear(); for (const auto& o:list_[std::size_t(p)]) if ((o.moves ? f.column.moves() : f.column.still()) && o.size>f.column.texel*.75 && f.column.meets(o.at-f.eye,o.size)) some_.push_back(&o); if (some_.empty()) continue; if (!any) { any=true; dev.setPipeline(castPipe_); } put(dev,f,p,f.sunClip); }
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
-        if (f.body!=body_) return; const Air* a=air_(body_); if (!a || !a->sheets) return; bool any=false; for (int p=0;p<wain::kParts;++p) { some_.clear(); for (const auto& o:list_[std::size_t(p)]) if (o.seen) some_.push_back(&o); if (some_.empty()) continue; if (!any) { any=true; dev.setPipeline(pipe_); sun_(); a->bind(dev,at_); } drawn_+=some_.size()*count_[std::size_t(p)]/3; put(dev,f,p,{}); }
+        if (f.body!=body_) return; const Air* a=air_(body_); if (!a || !a->sheets) return; bool any=false; for (int p=0;p<wain::kParts;++p) { some_.clear(); for (const auto& o:list_[std::size_t(p)]) if (o.seen) some_.push_back(&o); if (some_.empty()) continue; if (!any) { any=true; dev.setPipeline(pipe_); sun_(); a->bind(dev,at_); } drawn_+=put(dev,f,p,{}); }
     }
     void blend(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || (smoke_.empty() && lights_.empty())) return; const Air* a=air_(body_); if (!a || !a->sheets) return; dev.setPipeline(puffPipe_); sun_(); a->bind(dev,1); dev.setVertexBuffer(corners_); dev.setIndexBuffer(order_); PuffBlock b{}; const auto set=[&](float* o, Vec v) { const auto q=f.toSceneAxis(v); o[0]=float(q.x/f.unit); o[1]=float(q.y/f.unit); o[2]=float(q.z/f.unit); };
@@ -69,7 +69,7 @@ public:
     double nearest(int body, Vec eye, double) override { if (body!=body_) return 1e300; double d=1e300; for (const auto& l:list_) for (const auto& o:l) d=std::min(d,planet::length(o.at-eye)-o.size); return std::max(d,.25); }
 
 private:
-    static constexpr int kBatch=96, kPlumes=48;
+    static constexpr int kBatch=96, kPlumes=48, kLevels=3; static constexpr double kCells[kLevels]{0,24,9};      // kCells: corners along half of a thing, from the finest level on; 0: as it was made
     struct Turn { double w=1, x=0, y=0, z=0; };
     struct One { Vec at; Turn turn; double scale=1, stretch=1, size=1, away=0; float seed=0, light=0; bool moves=true, seen=true; };
     struct Block { float right[4], ahead[4], up[4], at[4], more[4], clip[16], one[kBatch][4], two[kBatch][4], three[kBatch][4]; };
@@ -80,7 +80,11 @@ private:
     bool fail(gfx::Device& dev, const char* what) { error_=std::string(what)+": "+std::string(dev.lastError()); return false; }
     void release(gfx::Device& dev) { for (int p=0;p<wain::kParts;++p) for (auto* b:{&points_[p],&index_[p]}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; } }
     void drop(gfx::Device& dev) { release(dev); for (auto* b:{&corners_,&order_}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; } for (auto* p:{&pipe_,&castPipe_,&puffPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* s:{&shader_,&cast_,&puff_}) { if (s->valid()) dev.destroyShader(*s); *s={}; } }
-    void load(gfx::Device& dev, int p) { auto m=wain::make(wain::Part(p),craft_,strong_); const auto q=m.packed(); gfx::BufferDesc b; b.type=gfx::BufferType::Vertex; b.size=q.size()*sizeof(hamlet::Point); b.data=q.data(); b.label="bustle"; points_[p]=dev.createBuffer(b); b.type=gfx::BufferType::Index; b.size=m.index.size()*4; b.data=m.index.data(); index_[p]=dev.createBuffer(b); count_[std::size_t(p)]=std::uint32_t(m.index.size()); double r=0; for (const auto& o:m.points) r=std::max(r,std::sqrt(double(o.x)*o.x+double(o.y)*o.y+double(o.z)*o.z)); reach_[std::size_t(p)]=r; }
+    void load(gfx::Device& dev, int p) { auto m=wain::make(wain::Part(p),craft_,strong_); const auto q=m.packed(); gfx::BufferDesc b; b.type=gfx::BufferType::Vertex; b.size=q.size()*sizeof(hamlet::Point); b.data=q.data(); b.label="bustle"; points_[p]=dev.createBuffer(b); double r=0; for (const auto& o:m.points) r=std::max(r,std::sqrt(double(o.x)*o.x+double(o.y)*o.y+double(o.z)*o.z)); reach_[std::size_t(p)]=r;
+        auto all=m.index; auto& part=count_[std::size_t(p)]; part[0]={0,std::uint32_t(all.size())}; for (int k=1;k<kLevels;++k) { const auto less=wain::coarse(m,r/kCells[k]); part[std::size_t(k)]={std::uint32_t(all.size()),std::uint32_t(less.size())}; all.insert(all.end(),less.begin(),less.end()); }
+        b.type=gfx::BufferType::Index; b.size=all.size()*4; b.data=all.data(); index_[p]=dev.createBuffer(b); }
+    /// How finely a thing is drawn: a corner less where two of them would fall into one pixel.
+    int level(const One& o) const { const double wide=2*o.size/std::max(o.away,.1)/pixel_; int k=0; while (k+1<kLevels && wide<2*kCells[k+1]) ++k; return k; }
 
     static Turn times(Turn a, Turn b) { return {a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z,a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x,a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w}; }
     static Turn about(V axis, double a) { const double s=std::sin(a/2); return {std::cos(a/2),axis.x*s,axis.y*s,axis.z*s}; }
@@ -127,13 +131,17 @@ private:
         struct Far { double d; Puff p; }; std::vector<Far> all; for (const auto& p:reeks) { const Vec a=at(p.x,p.z,ground(p.x,p.z)+p.lift); const double d=planet::length(a-f.eye); if (d>kSeen || p.much<.02 || f.needed(a,p.sort==Reek::Motes ? 14 : 45)<1) continue; const auto s=f.toScene(a); all.push_back({d,{{s.x,s.y,s.z,float(p.wide)},{float(p.sort),float(p.much),float(Haul::dice(p.id,71)),0}}}); }
         std::sort(all.begin(),all.end(),[](const Far& a, const Far& b) { return a.d>b.d; }); if (all.size()>(lean_ ? 60u : 260u)) all.erase(all.begin(),all.end()-(lean_ ? 60 : 260)); for (const auto& q:all) smoke_.push_back(q.p);
     }
-    void put(gfx::Device& dev, const Frame& f, int p, const aiverse::render::mat4& clip) {
+    /// Those of some_, as many triangles as it says.
+    std::size_t put(gfx::Device& dev, const Frame& f, int p, const aiverse::render::mat4& clip) {
+        std::size_t drawn=0;
         Block b{}; const auto set=[&](float* o, Vec v) { const auto q=f.toSceneAxis(v); o[0]=float(q.x/f.unit); o[1]=float(q.y/f.unit); o[2]=float(q.z/f.unit); }; set(b.right,x_); set(b.ahead,y_); set(b.up,up_); b.at[3]=float(f.unit); b.more[0]=float(pixel_); b.more[2]=float(std::fmod(f.seconds,3600.)); std::memcpy(b.clip,clip.m,sizeof b.clip); dev.setVertexBuffer(points_[p]); dev.setIndexBuffer(index_[p]);
-        for (std::size_t i=0;i<some_.size();i+=kBatch) { const auto n=std::min<std::size_t>(kBatch,some_.size()-i); for (std::size_t j=0;j<n;++j) { const auto& o=*some_[i+j]; const auto s=f.toScene(o.at); const float one[4]{s.x,s.y,s.z,float(o.scale)}, two[4]{float(o.turn.x),float(o.turn.y),float(o.turn.z),float(o.turn.w)}, three[4]{float(o.stretch),o.seed,o.light,0}; std::copy(one,one+4,b.one[j]); std::copy(two,two+4,b.two[j]); std::copy(three,three+4,b.three[j]); } dev.setUniforms(0,&b,sizeof b); dev.drawIndexed(count_[std::size_t(p)],0,0,std::uint32_t(n)); }
+        for (int k=0;k<kLevels;++k) { alike_.clear(); for (const auto* o:some_) if (level(*o)==k) alike_.push_back(o); const auto part=count_[std::size_t(p)][std::size_t(k)]; if (!part.count) continue; drawn+=alike_.size()*part.count/3;
+            for (std::size_t i=0;i<alike_.size();i+=kBatch) { const auto n=std::min<std::size_t>(kBatch,alike_.size()-i); for (std::size_t j=0;j<n;++j) { const auto& o=*alike_[i+j]; const auto s=f.toScene(o.at); const float one[4]{s.x,s.y,s.z,float(o.scale)}, two[4]{float(o.turn.x),float(o.turn.y),float(o.turn.z),float(o.turn.w)}, three[4]{float(o.stretch),o.seed,o.light,0}; std::copy(one,one+4,b.one[j]); std::copy(two,two+4,b.two[j]); std::copy(three,three+4,b.three[j]); } dev.setUniforms(0,&b,sizeof b); dev.drawIndexed(part.count,part.from,0,std::uint32_t(n)); } }
+        return drawn;
     }
 
     std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool lean_=false, paged_=false, strong_=false, stale_=true; int at_=1, body_=-1; nation::Craft craft_=nation::Craft::Cast; double radius_=1, size_=1, pixel_=1e-3; Vec up_{0,1,0}, x_{1,0,0}, y_{0,0,1}; std::size_t drawn_=0; std::string error_;
-    std::array<std::vector<One>,wain::kParts> list_; std::vector<const One*> some_; std::vector<Puff> smoke_, lights_; std::array<double,wain::kParts> reach_{}; std::array<std::uint32_t,wain::kParts> count_{}; gfx::BufferHandle points_[wain::kParts], index_[wain::kParts], corners_, order_; gfx::ShaderHandle shader_, cast_, puff_; gfx::PipelineHandle pipe_, castPipe_, puffPipe_;
+    std::array<std::vector<One>,wain::kParts> list_; std::vector<const One*> some_, alike_; std::vector<Puff> smoke_, lights_; std::array<double,wain::kParts> reach_{}; struct Some { std::uint32_t from=0, count=0; }; std::array<std::array<Some,kLevels>,wain::kParts> count_{}; gfx::BufferHandle points_[wain::kParts], index_[wain::kParts], corners_, order_; gfx::ShaderHandle shader_, cast_, puff_; gfx::PipelineHandle pipe_, castPipe_, puffPipe_;
 
 #include "BustleLook.inc"
 };

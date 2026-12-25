@@ -30,4 +30,18 @@ inline bool shoal(const Surface& s, Vec from, Shoal& out) {
     return best>=3;      // a narrow sea is better than none
 }
 
+/// The nearest open deep to `from`, for the giants (Leviathan.h): from 700 m of water on, the same for half a kilometre around. Where the sea is nowhere so deep, the deepest place
+/// that was met, if it is over 420 m.
+inline bool deep(const Surface& s, Vec from, Shoal& out) {
+    const double R=s.radius(), sea=s.sea(); if (!(sea>-1e5)) return false; constexpr int kRays=20;
+    const Vec e=normalize(cross(std::fabs(from.y)>.99 ? Vec{1,0,0} : Vec{0,1,0},from)), n=cross(from,e); const auto water=[&](Vec d) { return sea-s.height(d,40); };
+    double best=420; bool any=false;
+    for (double far=400;far<R*3.1;far*=1.09) for (int k=0;k<kRays;++k) {
+        const double a=(k+.5*std::fmod(std::log(far)*11,1.))*kPi*2/kRays, b=far/R; const Vec d=normalize(from*std::cos(b)+(e*std::cos(a)+n*std::sin(a))*std::sin(b)); if (std::fabs(latitude(d))>66) continue;      // not under the ice of the poles
+        double least=water(d); if (least<=best) continue; for (int i=0;i<8 && least>best;++i) { const double q=i*kPi/4; least=std::min(least,water(normalize(d+(e*std::cos(q)+n*std::sin(q))*(500/R)))); }
+        if (least<=best) continue; out={d,least}; any=true; best=least; if (best>700) return true;
+    }
+    return any;
+}
+
 } // namespace genesis::planet
