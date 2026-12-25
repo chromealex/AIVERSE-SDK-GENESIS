@@ -166,7 +166,7 @@ def main():
                     n.update(dayHours=d["day"], tiltDeg=d["tilt"], locked=False, sea="none", rainMm=900, vistas="valley,canyon,towers", craters=.05, icefall=d["icefall"], cast="iven", seed="2457497159838220490")      # the ground on which its places were chosen; a string: the page would round the number, and get another ground
                     n["ground"].update(soil=[.80, .84, .88], rock=[.100, .125, .155], sand=[.80, .84, .88])
                     n["make"]["env"][6:8], n["make"]["env"][10:12] = [0, 900], [d["tilt"] * 10, d["day"]]
-                    n["air"].update(miePermille=1500, mieTint=[1000, 1000, 1000])      # fine ice in the air is white
+                    n["air"].update(rayleighPermille=650, dustPermille=0, miePermille=440, hazeMicroPerM=60, mieTint=[1000, 1000, 1000])      # no dust under snow, fine ice in the air is white; with all of its blue scattering the white ground turned yellow from orbit
                     o.update(bright=d["bright"], rings=d["ring"], station=d["station"], halls=d["halls"], animals=True)
                 if "cover" in q:
                     if n["climate"] != "temperate" or n["sea"] != "water":
