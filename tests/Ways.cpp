@@ -21,8 +21,10 @@ int main() {
     // Crumbs in the air are none of it.
     { auto c=dome; c.mass.cells[c.mass.at(1,1,c.mass.nz-2)]={std::uint8_t(int(fabric::Kind::Cob)+1),255,1}; check(ways::weigh(s,c).verdict.loose==0,"a crumb hangs on nothing"); }
     // The best first; a taste decides between what is nearly as good and never lifts what falls.
-    { const std::vector<ways::Built> all{dome,open}; const auto plain=ways::weigh(s,all); const auto liked=ways::weigh(s,all,[&](const ways::Mass& m) { return m.nx==open.mass.nx ? 1. : -1.; },.2); check(plain.size()==2 && plain[0].worth>=plain[1].worth,"the best comes first"); check(liked[0].liked*liked[1].liked<0 && std::fabs(liked[0].worth-liked[0].verdict.net)<=.2001*std::fabs(liked[0].verdict.net),"a taste is worth so much and no more"); }
+    { const std::vector<ways::Built> all{dome,open}; const auto plain=ways::weigh(s,all); const auto liked=ways::weigh(s,all,[&](const ways::Mass& m) { return m.nx==open.mass.nx ? 1. : -1.; },.2); check(plain.size()==2 && plain[0].worth>=plain[1].worth,"the best comes first"); check(liked[0].liked*liked[1].liked<0 && std::fabs(liked[0].worth-liked[0].verdict.net-liked[0].lived)<=.2001*std::fabs(liked[0].verdict.net+liked[0].lived),"a taste is worth so much and no more"); }
     { auto nothing=dome; nothing.mass.cells.clear(); check(ways::weigh(s,std::vector<ways::Built>{nothing}).empty(),"what is damaged is not weighed"); }
+    // More floor is worth more to who lives there, but only as far as they have use for it.
+    { const auto wide=ways::weigh(s,turned("dome",fabric::Kind::Cob,3.6,4.1,.45,[](double z) { return 3.8*std::sqrt(std::max(0.,1-z*z/(3.6*3.6))); })); check(wide.floorM2>1.6*a.floorM2 && wide.lived>a.lived,"room to live in",wide.lived,a.lived); check(a.chambers==1,"one hollow",a.chambers); }
     // A stuff of one's own.
     { auto grown=dome; cells::Stuff q=s.have[2]; q.hours*=.2; grown.more={q}; const auto g=ways::weigh(s,grown); check(g.verdict.build<a.verdict.build,"what costs less is cheaper",g.verdict.build,a.verdict.build); }
     std::printf(bad ? "%d failed\n" : "ways: ok\n",bad); return bad!=0;
