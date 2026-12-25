@@ -130,7 +130,7 @@ inline constexpr const char* kPlaceGlsl=
 /// Block U2 of every shader that has the air. aSize: radius, top of the air, scale heights.
 #define GENESIS_LIFE_TONE "vec3 lifeTone(float k) { return mix(mix(vec3(0.05,0.16,0.95),vec3(0.03,0.48,0.88),smoothstep(0.05,0.30,k)),vec3(0.10,0.86,0.40),smoothstep(0.55,0.92,k)); }\n"
 inline constexpr const char* kLifeTone=GENESIS_LIFE_TONE;
-inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aTorchSpot,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3],aMist,aFall,aTint,aHot,aDust,aWhirl[9],aLife; };\n"
+inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aTorchSpot,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3],aMist,aFall,aTint,aHot,aDust,aWhirl[9],aCave,aLife; };\n"
     // The time of the year where the eye is (planet/Season.h): snow 0..1, withered grass -1..1, fallen leaves, yellow ones. snowed(): a thing of colour c under it.
     // The weather there (Rain.h). aMist: loss of light in fog or dust at the ground, 1/m, the eye over the ground, m, the height the fog thins out in, share of the
     // day under the clouds. aFall: loss of light in what falls, 1/m, how wet the ground is, fresh snow on it, metres up to the cloud. aTint: colour of the fog,

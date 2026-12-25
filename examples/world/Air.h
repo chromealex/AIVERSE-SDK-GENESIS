@@ -20,7 +20,15 @@ inline std::string airGlsl(int first) {
     return CloudAir::glsl(first)+R"(
 #define AIR_WHITE (aSun.rgb*0.31830989)
 bool airy(){ return aRay.x+aLost.x>0.; }
-void airThrough(vec3 d,float t,out vec3 L,out vec3 T){ if(airy()) airHaze(d,t,L,T); else { L=vec3(0.); T=vec3(1.); } }
+// The eye in the hall of a hive (AbodeHall.h): aCave.x 0..1 how much, y what the haze takes in a metre. No star comes in; the light is that of the skins in the vault.
+vec3 caveAir(vec3 d){ float up=dot(d,normalize(aEye.xyz)); return vec3(.030,.400,.440)*(.085+.30*smoothstep(-.25,.45,up)*(1.-.35*smoothstep(.5,1.,up))); }
+void airThrough(vec3 d,float t,out vec3 L,out vec3 T){ if(aCave.x>.99){ T=vec3(exp(-t*aCave.y)); L=caveAir(d)*(1.-T); return; } if(airy()) airHaze(d,t,L,T); else { L=vec3(0.); T=vec3(1.); } if(aCave.x>0.){ vec3 t2=vec3(exp(-t*aCave.y)); L=mix(L,caveAir(d)*(1.-t2),aCave.x); T=mix(T,t2,aCave.x); } }
+vec3 airCaveSun(float r,float mu){ return airSun(r,mu)*(1.-aCave.x); }
+vec3 airCaveSky(float mu){ return mix(airSky(mu),vec3(.12,.33,.37)*.95,aCave.x); }
+void airCaveHaze(vec3 d,float t,out vec3 L,out vec3 T){ if(aCave.x>0.) airThrough(d,min(t,1e5),L,T); else airHaze(d,t,L,T); }
+#define airHaze(d,t,L,T) airCaveHaze(d,t,L,T)
+#define airSun(r,mu) airCaveSun(r,mu)
+#define airSky(mu) airCaveSky(mu)
 vec3 airSunAt(float r,float mu){ return airy()?airSun(r,mu):aSun.rgb; }
 // Share of the sky's light on a surface whose normal makes the cosine c with the vertical; sun, sky: light of both there; mu: height of the star.
 // Under thick clouds the sky is three times brighter overhead than at the horizon, so what stands upright is darker and the ground has a shape without shadows.
