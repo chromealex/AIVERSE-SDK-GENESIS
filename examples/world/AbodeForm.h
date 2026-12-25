@@ -7,7 +7,7 @@
 namespace genesis::world::abode {
 
 using hamlet::V; using hamlet::Colour; using hamlet::Mesh; using camp::cross; using camp::dot; using camp::unit; using camp::operator+; using camp::operator-; using camp::operator*; using hamlet::operator*;
-/// The shader of Abodes.h draws the grain of each. kPane: uv 0..1 over the pane; kFacade: uv in metres, windows by the storey and the bay of the town.
+/// The shader of Abodes.h draws the grain of each. kPane: uv 0..1 over the pane; kFacade: uv count bays and storeys, a window in each.
 enum Stuff : std::uint8_t { kEarth, kTurf, kSkin, kThatch, kDaub, kLog, kPlank, kMud, kBrick, kRubble, kAshlar, kTile, kShake, kSnow, kIron, kSheet, kConcrete, kPane, kPaint, kLamp, kFire, kDark, kFacade, kLeaf, kCloth, kStuffs };
 struct Any { std::uint8_t v; constexpr operator hamlet::Stuff() const { return hamlet::Stuff(v); } constexpr operator camp::Stuff() const { return camp::Stuff(v); } };      // both meshes only carry the number
 constexpr Any as(Stuff s) { return {std::uint8_t(s)}; }
@@ -19,7 +19,7 @@ struct Form { Mesh near, far; std::vector<V> smoke; std::vector<hamlet::Wall> wa
 
 // ----- outlines --------------------------------------------------------------------------------------------------------------------------------------------------
 /// The foot of a wall seen from above, against the clock: x, y and the way out. Sharp corners stand twice.
-struct Outline { std::vector<std::array<double,4>> p; double hx=1, hy=1; bool box=true; };
+struct Outline { std::vector<std::array<double,4>> p; double hx=1, hy=1; bool box=true; double bay=2.6, base=0, rise=2.6; };       // bay, base, rise: for kFacade, whose uv count bays along a side and storeys over the base
 inline Outline box(double hx, double hy, double grain=1e9) {
     Outline o; o.hx=hx; o.hy=hy; const auto side=[&](double x0, double y0, double x1, double y1, double nx, double ny) { const int n=std::max(1,int(std::hypot(x1-x0,y1-y0)/grain)); for (int i=0;i<=n;++i) o.p.push_back({x0+(x1-x0)*i/n,y0+(y1-y0)*i/n,nx,ny}); };
     side(hx,-hy,hx,hy,1,0); side(hx,hy,-hx,hy,0,1); side(-hx,hy,-hx,-hy,-1,0); side(-hx,-hy,hx,-hy,0,-1); o.p.push_back(o.p[0]); return o;
@@ -38,8 +38,8 @@ inline Level in(double i, double z) { return {i,i,z}; }
 inline void loft(Mesh& m, V at, const Outline& o, const std::vector<Level>& l, Colour k, Stuff s, bool shut=false) {
     const auto P=[&](const std::array<double,4>& w, const Level& q) { return at+V{w[0]*(1-q.ix/o.hx),w[1]*(1-q.iy/o.hy),q.z}; }; double v=0;
     for (std::size_t j=0;j+1<l.size();++j) { const auto &a=l[j], &b=l[j+1]; std::uint32_t last=0; double u=0; const double run=std::hypot(std::max(std::fabs(b.ix-a.ix),std::fabs(b.iy-a.iy)),b.z-a.z); if (run<1e-6) continue;
-        for (std::size_t i=0;i<o.p.size();++i) { const auto& w=o.p[i]; if (i) u+=std::hypot(w[0]-o.p[i-1][0],w[1]-o.p[i-1][1]); const double di=std::fabs(w[2])*(b.ix-a.ix)+std::fabs(w[3])*(b.iy-a.iy), dz=b.z-a.z; const V n=unit(V{w[2]*dz,w[3]*dz,di}); const auto soft=[&](std::size_t g) { const double e=std::fabs(w[2])*(l[g+1].ix-l[g].ix)+std::fabs(w[3])*(l[g+1].iy-l[g].iy), h=l[g+1].z-l[g].z; if (std::hypot(e,h)<1e-9) return n; const V o=unit(V{w[2]*h,w[3]*h,e}); return dot(o,n)>.80 ? unit(o+n) : n; };      // a bend under some 37 degrees is round
-            const auto q=m.point(P(w,a),j ? soft(j-1) : n,k,as(s),u,v); m.point(P(w,b),j+2<l.size() ? soft(j+1) : n,k,as(s),u,v+run); if (i && std::hypot(w[0]-o.p[i-1][0],w[1]-o.p[i-1][1])>1e-9) m.face(last,q,q+1,last+1); last=q; }
+        const bool windows=s==kFacade; for (std::size_t i=0;i<o.p.size();++i) { const auto& w=o.p[i]; if (i) { const double side=std::hypot(w[0]-o.p[i-1][0],w[1]-o.p[i-1][1]); u+=windows ? (side<o.bay*.6 ? 0 : std::max(1.,std::round(side/o.bay))) : side; } const double di=std::fabs(w[2])*(b.ix-a.ix)+std::fabs(w[3])*(b.iy-a.iy), dz=b.z-a.z; const V n=unit(V{w[2]*dz,w[3]*dz,di}); const auto soft=[&](std::size_t g) { const double e=std::fabs(w[2])*(l[g+1].ix-l[g].ix)+std::fabs(w[3])*(l[g+1].iy-l[g].iy), h=l[g+1].z-l[g].z; if (std::hypot(e,h)<1e-9) return n; const V o=unit(V{w[2]*h,w[3]*h,e}); return dot(o,n)>.80 ? unit(o+n) : n; };      // a bend under some 37 degrees is round
+            const auto q=m.point(P(w,a),j ? soft(j-1) : n,k,as(s),u,windows ? (a.z-o.base)/o.rise : v); m.point(P(w,b),j+2<l.size() ? soft(j+1) : n,k,as(s),u,windows ? (b.z-o.base)/o.rise : v+run); if (i && std::hypot(w[0]-o.p[i-1][0],w[1]-o.p[i-1][1])>1e-9) m.face(last,q,q+1,last+1); last=q; }
         v+=run; }
     if (shut) { const auto& e=l.back(); const auto c=m.point(at+V{0,0,e.z},{0,0,1},k,as(s),0,0); std::uint32_t last=0; for (std::size_t i=0;i<o.p.size();++i) { const V p=P(o.p[i],e); const auto q=m.point(p,{0,0,1},k,as(s),p.x-at.x,p.y-at.y); if (i) m.index.insert(m.index.end(),{c,last,q}); last=q; } }
 }

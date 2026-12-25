@@ -1,4 +1,4 @@
-    // The shaders of Abodes.h. cMore: a pixel at a metre, share of lit windows, seconds, a storey; cHue: leaves, height of the form; cOne: place, size; cTwo: turn, seed, how far down the foundation goes; cThree.x: below 1 so much of it is built, above 2 it falls to ruin.
+    // The shaders of Abodes.h. cMore: a pixel at a metre, share of lit windows, seconds, a storey; cRight.w, cAhead.w, cUp.w: the shape of openings, a window against its bay, the size of the people; cHue: leaves, height of the form; cOne: place, size; cTwo: turn, seed, how far down the foundation goes; cThree.x: below 1 so much of it is built, above 2 it falls to ruin.
     static constexpr const char* kBlock=R"(
 layout(std140) uniform U0 { vec4 cRight, cAhead, cUp, cAt, cSoil, cMore, cHue; mat4 cClip; vec4 cOne[80], cTwo[80], cThree[80]; };
 )";
@@ -40,7 +40,7 @@ void main(){
   int s=int(v_stuff.x+.5); vec3 up=normalize(cAt.xyz*cAt.w+aEye.xyz), v=-normalize(v_pos), n=normalize(v_n), skew=cross(dFdx(v_pos)*cAt.w*256.,dFdy(v_pos)*cAt.w*256.), face=dot(skew,skew)>1e-24?normalize(skew):n;
   float far=length(v_pos)*cAt.w, foot=far*cMore.x, seed=v_stuff.y; if(foot>.05) face=n; if(dot(face,v)<0.) face=-face; if(dot(n,face)<0.) n=-n; if(s==23) { n=normalize(n*.35+up); face=up; }
   if(v_stuff.z<.999&&v_own.z>v_stuff.z*cHue.w) discard; float old=clamp(v_stuff.z-2.,0.,1.); if(v_stuff.z>1.5&&v_own.z>cHue.w*(1.05-old*.8)+.5*sin(v_own.x*2.1+seed)*sin(v_own.y*1.7)) discard;
-  vec3 p=v_own+vec3(seed*3.7,seed*1.3,0.), base=v_c.rgb; vec2 q=v_uv; float rough=mix(.95,.3,v_c.a), metal=0., dirt=v_l.b, a=many(p*.55), b=many(p*3.1), z=v_own.z, lift=dot(n,up), stand=1.-smoothstep(.5,.85,abs(lift)), glow=0., bump=0., mossy=0.; vec3 light=vec3(0.);
+  vec3 p=v_own+vec3(seed*3.7,seed*1.3,0.), base=v_c.rgb; vec2 q=v_uv; float rough=mix(.95,.3,v_c.a), metal=0., dirt=v_l.b, a=many(p*.55), b=many(p*3.1), z=v_own.z, lift=dot(n,up), stand=1.-smoothstep(.5,.85,abs(lift)), glow=0., bump=0., mossy=0.; vec3 light=vec3(0.), shine=vec3(0.);
   float runs=speck(vec3(p.xy*5.,p.z*.35))*.6+speck(vec3(p.xy*17.,p.z*.8))*.4, own=fract(seed*.377);
   if(s==3){      // straw or reeds in thick coats: stems run down the slope, each coat ends in a ragged edge with a shadow
     float w=q.y*2.2+.45*many(vec3(q.x*1.9,floor(q.y*2.2),seed)), coat=fract(w), stem=speck(vec3(q.x*46.,q.y*2.4,seed)), fine=speck(vec3(q.x*130.,q.y*5.,seed)); float f1=fade(.03,foot), f2=fade(.4,foot);
@@ -57,7 +57,13 @@ void main(){
   else if(s==2){ vec3 c=vec3(cobbles(q*vec2(.8,.62)+.35*speck(vec3(q,seed))),0.); float seam=smoothstep(.06,.02,c.x)*fade(.08,foot); base*=(.66+.55*a)*mix(1.,.72+.55*c.y,.8); base=mix(base,base*.45,seam); base*=mix(1.,.85+.3*speck(p*vec3(9.)),fade(.1,foot)); base*=mix(1.,.55,smoothstep(.75,1.,z/max(cHue.w,.1))); bump=.02*many(p*1.5)-seam*.01; rough=.82; }
   else if(s==13){ vec2 w=vec2(q.x,p.z); vec3 c=course(w,vec2(.85,.42),.5); base*=(.90+.12*a)*mix(1.,.90+.12*c.y,fade(.4,foot)); base*=mix(1.,mix(.80,1.,smoothstep(.0,.04,c.x)),fade(.1,foot)); bump=.03*smoothstep(0.,.08,c.x)*fade(.2,foot)+.01*b; rough=.7; }
   else if(s==14||s==15){ float r=s==15?abs(fract(q.x/.12)-.5)*2.:1., sheet=s==15?dice(vec3(floor(q.x/.9),floor(q.y/2.2),5.)):.5, rust=smoothstep(.55,.72,many(p*1.3+sheet*9.)+.3*(dirt-.4)); base*=(.78+.36*sheet)*(.85+.3*a); base=mix(base,vec3(.17,.075,.035)*(.6+.8*b),rust*.8); base*=mix(1.,.72+.4*r,s==15?fade(.12,foot):0.); bump=s==15?r*.012*fade(.12,foot):0.; metal=.55*(1.-rust); rough=mix(.45,.9,rust); }
-  else if(s==16||s==22){ vec2 w=vec2(q.x,p.z); base*=.82+.26*a; base=mix(base,base*.62,stand*(.3+.5*dirt)*smoothstep(.5,.8,runs)); vec2 e=abs(fract(w/vec2(2.6,cMore.w))-.5)*vec2(2.6,cMore.w); base*=1.-.35*smoothstep(1.3-.02,1.3,e.x)*fade(.05,foot); }
+  else if(s==16||s==22){ vec2 w=vec2(s==22?q.x*2.6*cUp.w:q.x,p.z); base*=.82+.26*a; if(s==22&&v_c.a<.15){ vec3 c=course(w,vec2(.25,.078),.5); base*=mix(1.,.78+.44*c.y,fade(.2,foot)); } base=mix(base,base*.62,stand*(.3+.5*dirt)*smoothstep(.5,.8,runs)); vec2 e=abs(fract(vec2(w.x/2.6,z/cMore.w))-.5)*vec2(2.6,cMore.w); if(s==16) base*=1.-.35*smoothstep(1.3-.02,1.3,e.x)*fade(.05,foot);
+    if(s==22&&stand>.3&&q.y>0.){      // windows by the bay and the storey, in the shape the people gives every opening
+      float bay=2.6*cUp.w, glassy=smoothstep(.5,.75,v_c.a), wide=clamp(cAhead.w*mix(1.15,1.,glassy),.18,.46); vec2 g=q, i=floor(g), f=fract(g)-.5; vec2 half_=mix(vec2(wide*.62,.30),vec2(.475,.40),glassy); f.y-=mix(.03,.0,glassy); int arch=int(cRight.w+.5); float r=half_.x*bay, y=f.y*cMore.w, top=half_.y*cMore.w, x=abs(f.x)*bay, d=max(x-r,abs(y)-top);
+      if(glassy<.5){ if(arch==1||arch==4) d=max(d,length(vec2(x,max(y-(top-r),0.)))-r); else if(arch==2) d=max(d,x-r+max(y-(top-r*1.6),0.)*.62); else if(arch==3) d=max(d,x-r*(1.-.35*(y/top*.5+.5))); else if(arch==5) d=max(d,x-r*(1.-.45*smoothstep(0.,1.,y/top))); }
+      float aa=max(foot*.7,.012), in_=smoothstep(aa,-aa,d), k=fade(bay*.8,foot), mean=4.*half_.x*half_.y*.86; float pane=mix(mean,in_,k), rim=smoothstep(aa,-aa,d-.14)*(1.-in_)*k; base=mix(base,base*1.35+.02,rim*(1.-glassy)); float bars=smoothstep(.03+aa,.03-aa,min(abs(x),abs(y-top*.25)))*fade(.06,foot); vec3 dark=mix(vec3(.018,.024,.03),vec3(.05,.06,.065),glassy);
+      base=mix(base,mix(dark,base*.8,bars*(1.-glassy)*.8),pane); rough=mix(rough,.10,pane); float one=dice(vec3(i,seed+7.)), on=step(one,cMore.y*.85), rate=mix(cMore.y*.8,on,fade(bay*1.6,foot)); float curtain=.5+.5*dice(vec3(i,seed+19.)); vec3 hue=mix(vec3(1.,.62,.28),vec3(1.,.86,.66),dice(vec3(i,seed+3.))); shine=hue*pane*rate*curtain*.55; bump=-in_*.05*fade(.12,foot)*(1.-glassy); }
+  }
   else if(s==18||s==24){ base*=.82+.3*a; base*=mix(1.,.9+.2*speck(p*vec3(60.)),fade(.03,foot)); base=mix(base,base*.6+cSoil.rgb*.15,smoothstep(.55,.75,b)*dirt); }
   else if(s==23){ base*=.55+.9*clamp(z/.5,0.,1.); base*=.8+.4*dice(vec3(floor(p.xy*3.),1.)); }
   else if(s==17) rough=.08; else if(s==0) base*=.7+.6*b;
@@ -74,7 +80,7 @@ void main(){
 #endif
   vec3 warm=vec3(1.,.60,.27); if(s!=17) c+=base*warm*v_l.g*(.10+.8*night)*.5;
   if(s==17){ float lit=step(fract(v_l.g*17.31+seed*.731),cMore.y); vec2 e=q-.5; float room=1.-.55*smoothstep(.1,.6,length(e))+.15*sin(q.x*9.+seed); c+=mix(warm,vec3(1.,.78,.5),fract(v_l.g*7.7+seed))*lit*night*.55*room; }
-  if(s==19) c=v_c.rgb*(.35+2.4*night); if(s==20){ float x=(q.x/max(1.,1.)-.5), t2=cMore.z; float f=clamp(1.-z/1.35,0.,1.), w=.42*f*f+.05, m=many(vec3(v_own.xy*5.,z*4.-t2*5.)); float core=smoothstep(w,w*.2,length(v_own.xy)+.25*(m-.5)); if(core*f<.12) discard; c=mix(vec3(1.4,.28,.04),vec3(2.2,1.2,.35),core*f)*(.8+1.2*night)*core; }
+  c+=shine*night; if(s==19) c=v_c.rgb*(.35+2.4*night); if(s==20){ float x=(q.x/max(1.,1.)-.5), t2=cMore.z; float f=clamp(1.-z/1.35,0.,1.), w=.42*f*f+.05, m=many(vec3(v_own.xy*5.,z*4.-t2*5.)); float core=smoothstep(w,w*.2,length(v_own.xy)+.25*(m-.5)); if(core*f<.12) discard; c=mix(vec3(1.4,.28,.04),vec3(2.2,1.2,.35),core*f)*(.8+1.2*night)*core; }
   if(aTorch.x>0.) c+=base*(1.-metal)*torchOn(v_pos,n,face,cAt.w);
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.);
 }

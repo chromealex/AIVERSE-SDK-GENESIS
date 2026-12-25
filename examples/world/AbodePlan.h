@@ -3,7 +3,7 @@
 //
 //   style(land, folk, material, era)    everything AbodeForm.h asks: the same land and folk always give the same answer
 //   Plot, Way, Fence, District, Town    a settlement as src/Nation.h tells it: metres on the plane of the town, x east, y north; the year of building and of leaving
-//   fill(town, district, year)          the common houses of a large town, which nobody lists: they come with the density and never move
+//   fill(town, district, year)          the common houses of a large town, which nobody lists: they come with the density and never move (AbodeCity.h)
 //
 // What the land decides: rain and snow make a roof steep and its eaves wide, drought makes it flat; cold makes walls thick and windows small, wet heat lifts the floor
 // on posts; wind presses a house low; a heavy planet makes walls thick at the foot, spans short and storeys few. The size of doors, steps and storeys is that of the
@@ -93,10 +93,11 @@ inline Style style(const Land& l, const Folk& f, Material m, Era era) {
 }
 
 // ----- a settlement ----------------------------------------------------------------------------------------------------------------------------------------------
-struct Plot { std::uint64_t id=0; Kind kind=Kind::Home; double x=0, y=0, heading=0, width=6, depth=5; int storeys=1; double built=-1e9, gone=1e9, progress=1, wealth=.4; unsigned seed=0; };      // heading: radians against the clock from the east, where the door looks; width: along the front
+struct Plot { std::uint64_t id=0; Kind kind=Kind::Home; double x=0, y=0, heading=0, width=6, depth=5; int storeys=1; double built=-1e9, gone=1e9, progress=1, wealth=.4; unsigned seed=0; int material=-1, era=-1, beds=0, jobs=0, node=0; };      // material, era: of the building, -1 those of the town; heading: radians against the clock from the east, where the door looks; width: along the front
 struct Way { std::vector<std::array<double,2>> line; double width=2; int grade=0; bool bridge=false; double built=-1e9, gone=1e9; };       // 0 a path, 1 earth, 2 paved, 3 a highway
 struct Fence { std::vector<std::array<double,2>> line; double height=4; std::vector<std::array<double,2>> gates; double built=-1e9, gone=1e9; };
-struct District { std::uint64_t id=0; enum class Use : std::uint8_t { Homes, Craft, Works, Port, Middle } use=Use::Homes; double x=0, y=0, radius=200, density=.5, population=0, built=-1e9, gone=1e9; };
-struct Town { std::uint64_t id=0; planet::Vec up{0,1,0}; double radius=200, population=100, power=0; Material material=Material::Wood; Era era=Era::Farm; unsigned seed=1, version=0; std::vector<Plot> plots; std::vector<Way> ways; std::vector<Fence> walls; std::vector<District> districts; };
+struct District { std::uint64_t id=0; std::uint32_t number=0; enum class Use : std::uint8_t { Homes, Craft, Works, Port, Middle } use=Use::Homes; double x=0, y=0, radius=65, density=.5, population=0, jobs=0, built=-1e9, gone=1e9; };      // number: its place in the net of AbodeCity.h
+struct Town { std::uint64_t id=0; planet::Vec up{0,1,0}; double radius=200, population=100, power=0; Material material=Material::Wood; Era era=Era::Farm; unsigned seed=1; std::uint64_t version=0; std::array<double,9> since{}; std::vector<Plot> plots; std::vector<Way> ways; std::vector<Fence> walls; std::vector<District> districts; };      // since: the years in which the ages of AbodePlan.h came; those to come lie far ahead
+inline std::array<double,9> ages(Era now) { std::array<double,9> a; for (int i=0;i<9;++i) a[std::size_t(i)]=i<=int(now) ? -1e9 : 1e9; return a; }
 
 } // namespace genesis::world::abode
