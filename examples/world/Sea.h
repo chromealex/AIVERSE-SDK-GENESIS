@@ -157,6 +157,7 @@ private:
         if (frozen_<0 || instant_) frozen_=now; else frozen_+=(now-frozen_)*std::min(1.0,f.dt*.7);
         if (polar_ ? frozen_<.1 : frozen_>.3) { polar_=!polar_; auto m=model_.engine(); if (polar_) { m.clarity=1; m.windMS*=.55; } sea_->set(m); }
         sea_->thin(std::max(thin_,.35*frozen_));
+        [&](auto& s) { if constexpr (requires { s.water({}); }) s.water({f.water.sight,{f.water.color[0],f.water.color[1],f.water.color[2]}}); }(*sea_);
     }
     // What hangs in the water, seen from where the light comes: a map of depths across the bent rays.
     void shade(gfx::Device& dev, const Frame& f) {
