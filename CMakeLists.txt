@@ -1115,6 +1115,11 @@ add_executable(dwell tests/Dwell.cpp)
 target_include_directories(dwell PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(dwell PRIVATE Threads::Threads)
 add_test(NAME dwell COMMAND dwell)
+# Living in a wood and up in it: trunks that bear, the way up by body, beasts, no fence for who flies (src/Grove.h, docs/grove.md).
+add_executable(grove tests/Grove.cpp)
+target_include_directories(grove PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(grove PRIVATE Threads::Threads)
+add_test(NAME grove COMMAND grove)
 # The same without any parts: matter put down and taken away cell by cell, and what comes of it (src/Cells.h, docs/cells.md).
 add_executable(cells tests/Cells.cpp)
 target_include_directories(cells PRIVATE "${CMAKE_SOURCE_DIR}/src")

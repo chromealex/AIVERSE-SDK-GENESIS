@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- A settlement may live in the wood and up in it ([docs/grove.md](docs/grove.md), `src/Grove.h`): a floor has a height like any other, on living trunks or on posts, and the body decides whether it pays. In one valley of Aera all houses of a winged people of 12 kg hang 5 to 6 m up without a fence or a trodden way, and walkers of 66 kg live on the ground behind one. Without a word about trees the story is the same to the bit.
 - Warm air leaves a building of cells through its openings by its own weight, five to ten times faster than before, and a pit no longer comes for nothing: climbing out of it and breathing damp earth cost hours. Peoples who dug nearly everywhere now mostly build over the ground.
 - Wood as a stock (`src/Woods.h`, [docs/woods.md](docs/woods.md)): what grows round a settlement follows from rain and warmth, hearths and houses cut the same stand, it grows back, and the walk for the next load sets what fire and timber cost.
 - The search for buildings can lay stuff about an empty place, with another stuff and a slope on top (`cells::Act::skin`, `lid`, `slope`), and not only put down lumps. Nothing says how large the place is or that it is a room. Houses with straight thin walls on the ground are found where there was a lined pit; on a plot of 6 by 8 cells the best house is worth nearly twice as much (16 seeds), and two seeds that found none find one.
