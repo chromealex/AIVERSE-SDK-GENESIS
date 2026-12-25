@@ -144,8 +144,9 @@ public:
     const Mark& sun() const { return sun_; }
     double across() const { return dist_*2*kLens; }       // what fits into the height, kiloparsecs
 
-    void frame(gfx::Device& dev, int outW, int outH, double dt) {
-        seconds_+=dt; held_+=dt; if(homing_) home(dt); if(held_>4) yaw_+=spin*dt*std::min(1.,(held_-4)/3); const double vast=away() ? smooth(3,5,std::log2(std::max(far,1e-6))) : 0; round_=vast>0 ? round_+(held_>4 ? spin*dt : 0) : 0; const int w=std::max(16,int(outW*q_.scale)), h=std::max(16,int(outH*q_.scale)); targets(dev,w,h);
+    /// share: of the sides of the picture, for a card that is behind (Tempo.h); the last pass stretches it over the screen.
+    void frame(gfx::Device& dev, int outW, int outH, double dt, double share=1) {
+        seconds_+=dt; held_+=dt; if(homing_) home(dt); if(held_>4) yaw_+=spin*dt*std::min(1.,(held_-4)/3); const double vast=away() ? smooth(3,5,std::log2(std::max(far,1e-6))) : 0; round_=vast>0 ? round_+(held_>4 ? spin*dt : 0) : 0; const int w=std::max(16,int(outW*q_.scale*share)), h=std::max(16,int(outH*q_.scale*share)); targets(dev,w,h);
         const double tall=std::max(1.,.8*h/w); dist_=away() ? farGalaxy*closest_*tall : farGalaxy*closer_*(1+(tall-1)*(1-now.slide));      // the disc fits an upright screen too
         // The hand's own way round and the way of the film: the one goes over into the other on the way into the Galaxy.
         const double lead=std::clamp(now.lead,0.,1.), wide=system[4]+side_+round_*vast-yaw_, yaw=yaw_+(wide-std::round(wide/(2*planet::kPi))*2*planet::kPi)*lead, pitch=std::clamp(pitch_+(system[5]+tip_-pitch_)*lead,-1.55,1.55);
@@ -176,7 +177,7 @@ public:
         u.fog[0]=float(std::fmod(std::log2(std::max(now.a,1e-30))+200.,4096.)); u.fog[1]=float(now.fog); u.fog[2]=float(now.relic); u.fog[3]=float(std::fmod(seconds_,4096.));
         u.show[0]=float(now.web); u.show[1]=float(now.galaxy*smooth(.12,1.6,dist_)); u.show[2]=float(now.cloud); u.show[3]=float(now.early); u.more[1]=float(now.gyr); u.more[2]=float(size_[0]); u.more[3]=float(outH)/1080;
         body(now.kelvin*.84,u.cold); body(now.kelvin*1.12,u.hot); u.cold[3]=float(now.kelvin); galaxy(u);
-        const auto run=[&](Part p, gfx::TextureHandle a={}, gfx::TextureHandle b={}, gfx::TextureHandle c={}, gfx::TextureHandle d={}) { dev.setPipeline(pipes_[p]); if(a.valid()) dev.setTexture(0,a); if(b.valid()) dev.setTexture(1,b); if(c.valid()) dev.setTexture(2,c); if(d.valid()) dev.setTexture(3,d); dev.setUniforms(0,&u,sizeof u); };
+        const auto run=[&](Part p, gfx::TextureHandle a={}, gfx::TextureHandle b={}, gfx::TextureHandle c={}, gfx::TextureHandle d={}) { drawn_[p]=true; dev.setPipeline(pipes_[p]); if(a.valid()) dev.setTexture(0,a); if(b.valid()) dev.setTexture(1,b); if(c.valid()) dev.setTexture(2,c); if(d.valid()) dev.setTexture(3,d); dev.setUniforms(0,&u,sizeof u); };
         const auto dots=[&](std::uint32_t n) { dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,n); };
         const auto into=[&](gfx::TextureHandle t) { gfx::PassDesc p; p.colorTarget=t; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev.beginPass(p); };
         const bool webby=keys_ && u.show[0]>.003;
@@ -204,9 +205,14 @@ public:
             if(const double* f=system+kSystem-4; f[2]>.003) { float kept[4]; for(int i=0;i<4;++i) { kept[i]=u.fall[i]; u.fall[i]=float(f[i]); } run(Grains); dots(std::uint32_t(q_.grains)); for(int i=0;i<4;++i) u.fall[i]=kept[i]; }
             if(aim[6]>0) { run(Fall,noise_); dev.draw(3); } }
         dev.endPass();
+        // The first drawing of a program holds the page, on a Mac for .2 s to seconds, and one who winds the film came upon several at once. So each draws one point beforehand, one program a picture.
+        if(warms_) for(int i=0;i<kParts;++i) { const Part p=Part(i); if(drawn_[i] || ((p==Web || p==Lights || p==Edge) && !keys_)) continue; into(glow_[1]); dev.setViewport({0,0,1,1});
+            if(p==Web) run(p,steps_[0],steps_[1]); else if(p==Lights) run(p,dots_); else if(p==Fog || p==Edge) run(p,noise_,pictures_[Relic]); else if(p==Host) run(p,noise_,pictures_[Disc]); else if(p==Balls) run(p,noise_,pictures_[Worlds]); else if(p==Birth || p==Earth) run(p,noise_,pictures_[Photo],past_,pictures_[Worlds]); else run(p,noise_);
+            if(p==Sparks || p==Web || p==Lights || p==Stars || p==Field || p==Grains) dots(1); else dev.draw(3); dev.endPass(); break; }
         u.pass[1]=1; into(glow_[0]); run(Blur,main_); dev.draw(3); dev.endPass(); u.pass[1]=2; into(glow_[1]); run(Blur,glow_[0]); dev.draw(3); dev.endPass(); u.pass[1]=3; into(glow_[0]); run(Blur,glow_[1]); dev.draw(3); dev.endPass();
         gfx::PassDesc p; p.colorTarget=screen; p.clearColorEnabled=false; dev.beginPass(p); run(Film,main_,glow_[0]); dev.draw(3); dev.endPass();
     }
+    void warm() { warms_=true; }      // every program is built: they may draw their first point
     gfx::TextureHandle screen;      // where the last pass goes instead of the screen, for checks
 
     void shutdown(gfx::Device& dev) {
@@ -231,7 +237,7 @@ private:
     enum Part { Fog, Blast, White, Sparks, Web, Lights, Edge, Host, Stars, Field, Dust, DustOver, Balls, Earth, Birth, Fall, Grains, Lift, Blur, Film, kParts };
     static constexpr int kWide=512, kSats=8; static constexpr std::size_t kKeys=8;
     struct Block { float right[4], up[4], back[4], view[4], focus[4], key[4], fog[4], show[4], more[4], cold[4], hot[4], disc[4], form[4], pass[4], sats[kSats][4], ways[kSats][4], eye[4], sky[4], sun[4], fall[4], world[4], late[4], home[4], hit[4], ball[kBalls][4], mood[kBalls][4], near[4], birth[4], theia[4], tear[4], spot[4], clods[4], clod[16][4], rock[4], point[4], aim[4], from[4], middle[4], vast[4]; };
-    CosmosQuality q_; bool on_=false, homing_=false; std::string error_; double seconds_=0, held_=99, yaw_=.6, pitch_=.35, close_=1, closer_=1, closest_=1, side_=0, tip_=0, round_=0, dist_=1, beside_[2]{0,0}, wide_[2]{kLens,kLens};      // beside_: how far from the middle of the picture the thing looked at stands, tangents
+    CosmosQuality q_; std::array<bool,kParts> drawn_{}; bool warms_=false; bool on_=false, homing_=false; std::string error_; double seconds_=0, held_=99, yaw_=.6, pitch_=.35, close_=1, closer_=1, closest_=1, side_=0, tip_=0, round_=0, dist_=1, beside_[2]{0,0}, wide_[2]{kLens,kLens};      // beside_: how far from the middle of the picture the thing looked at stands, tangents
     Vec home_{0,0,0}; int ages_=1; Mark sun_;
     gfx::ShaderHandle shaders_[kParts]; gfx::PipelineHandle pipes_[kParts]; gfx::BufferHandle quad_; gfx::TextureHandle noise_, pictures_[kPictures], past_, dots_, soft_, main_, glow_[2]; std::array<gfx::TextureHandle,kKeys> steps_{};
     std::array<float,kKeys> at_{}, grown_{}; float size_[2]{1,1}; int keys_=0, rows_=1, w_=0, h_=0; std::uint32_t tracers_=0, galaxies_=0; std::vector<Vec> places_; std::vector<float> lights_; std::size_t ours_=0;
