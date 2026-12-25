@@ -1419,9 +1419,9 @@ vec4 card(out vec4 shape){ vec2 p=drawn(vU); vec2 g=floor(gl_FragCoord.xy), n=mi
 // Four dice of a tree by its place in the row, its row, its stand.
 vec4 dice4(float c,int row){ uint h=uint(int(c)+4096)*0x9E3779B1u^uint(row+1)*0x85EBCA77u^uint(int(vCell.w*65536.))*0xC2B2AE3Du; h^=h>>15u; h*=0x2c1b3c6du; h^=h>>13u; return vec4(h&255u,h>>8u&255u,h>>16u&255u,h>>24u)/256.; }
 vec4 stand(out vec3 N,out vec4 shape,out vec3 tint){
-  vec2 dx=dFdx(vU), dy=dFdy(vU); vec4 F=w_forms[int(vCell.x)]; float gap=F.y*1.55, sn=sin(radians(8.+28.*vStand.z)), cs=sqrt(1.-sn*sn), g=mix(.5,grain(),min(w_eye.w,1.)), shade=0.;
-  for(int i=0;i<3;i++){ float q=vU.x/gap+float(i)*.37, c=floor(q), h; vec4 R=dice4(c,i); h=R.x; if(h>vStand.y*1.25) continue; float h2=R.y; int m=int(h2<vCell.z?vCell.y:vCell.x); if(w_forms[m].x<=0.) m=int(vCell.x); vec4 G=w_forms[m];
-    float H=G.x*(.62+.5*R.z), W=G.y*(.8+.35*h2), at=(c+.5-float(i)*.37+(h2-.5)*.3)*gap, y=vU.y-vSide*((float(i)+R.w)/3.-.5); if(at<W||at>vStand.x-W) continue;
+  vec2 dx=dFdx(vU), dy=dFdy(vU); vec4 F=w_forms[int(vCell.x)]; float gap=F.y*1.3, sn=sin(radians(8.+28.*vStand.z)), cs=sqrt(1.-sn*sn), g=mix(.5,grain(),min(w_eye.w,1.)), shade=0.;
+  for(int i=0;i<2;i++){ float q=vU.x/gap+float(i)*.37, c=floor(q), h; vec4 R=dice4(c,i); h=R.x; if(h>vStand.y*1.25) continue; float h2=R.y; int m=int(h2<vCell.z?vCell.y:vCell.x); if(w_forms[m].x<=0.) m=int(vCell.x); vec4 G=w_forms[m];
+    float H=G.x*(.62+.5*R.z), W=G.y*(.8+.35*h2), at=(c+.5-float(i)*.37+(h2-.5)*.3)*gap, y=vU.y-vSide*((float(i)+R.w)/2.-.5); if(at<W||at>vStand.x-W) continue;
     shade+=step(abs(vU.x-at),W*1.4)*step(-H*.04,y)*step(y,H*.62);
     vec2 full=vec2(W*2.6,2.*(H*.56*cs+W*1.3*sn)), p=vec2((vU.x-at)/full.x+.5,(y-H*.5)*cs/full.y+.5); if(any(lessThan(p,vec2(.02)))||any(greaterThan(p,vec2(.98)))) continue;
     float side=floor(h*53.)-8.*floor(floor(h*53.)/8.), row=min(floor(vStand.z+g),2.), cols=w_more.x/8.; vec2 f=vec2(side+mod(float(m),cols)*8.,row+floor(float(m)/cols)*3.), k=.62*vec2(1.,cs)/full/w_more.xy, u=(f+p)/w_more.xy;
