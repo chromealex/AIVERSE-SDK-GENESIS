@@ -71,7 +71,6 @@
 #include "Swarm.h"
 #include "Collectors.h"
 #include "Camp.h"
-#include "MoonBase.h"
 #include "Clinkers.h"
 #include "Settlement.h"
 #include "Settlers.h"
@@ -245,8 +244,8 @@ class World {
         if (!dev->beginRenderTargets(p)) return;
         const Patient patient(frames>20);      // drawn anew in every picture: a program that is not built yet is missing for a moment instead of holding it
         const mat4 clip=camera.proj(float(w)/h,dev->info().clipDepthZeroToOne)*camera.view();
-        // Only water, clouds, lava, what grows out of them and the lamps of a base on a moon read it: where there are none in the picture it stays clear.
-        const bool read=submerged || std::any_of(bodies.begin(),bodies.end(),[&](int i) { const auto k=std::size_t(i); return (extra[k].sea || extra[k].cloudy || extra[k].melt || (eruptions && eruptions->host()==i && eruptions->shown()>=0) || (moonbase && moonbase->lights(i))) && extra[k].seen && views[k].frame.pixels>6; });
+        // Only water, clouds, lava and what grows out of them read it: where there are none in the picture it stays clear.
+        const bool read=submerged || std::any_of(bodies.begin(),bodies.end(),[&](int i) { const auto k=std::size_t(i); return (extra[k].sea || extra[k].cloudy || extra[k].melt || (eruptions && eruptions->host()==i && eruptions->shown()>=0)) && extra[k].seen && views[k].frame.pixels>6; });
         if (read) for (int i:bodies) if (!views[std::size_t(i)].tiles.empty()) {
             const auto& f=views[std::size_t(i)].frame; const bool few=lean && !submerged && !(sea && seaOf==i && !sea->dry) && !(cities && cities->taken(planet::normalize(f.eye)));
             ground.sheet(*dev,views[std::size_t(i)],clip,submerged && i==dive.body(),few,!submerged && !extra[std::size_t(i)].sea && !(cities && cities->taken(planet::normalize(f.eye))));
@@ -319,7 +318,7 @@ class World {
 public:
     Cities* cities=nullptr;
     Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Eruptions* eruptions=nullptr; Omen* omen=nullptr; Melts* melts=nullptr; LavaFumes* fumes=nullptr; Surge* surge=nullptr; RidgerLayer* ridger=nullptr; SandWormLayer* sandworm=nullptr; Skytown* skytown=nullptr; Station* station=nullptr; Destroyer* destroyer=nullptr; Camp* camp=nullptr; Pillar* pillar=nullptr; Spires* spires=nullptr; Daybreak* daybreak=nullptr; Refuge* refuge=nullptr; Isles* isles=nullptr; OrtheaBall* tides=nullptr; GrottoPorch* porches=nullptr;
-    Settlement* settlement=nullptr; MoonBase* moonbase=nullptr;
+    Settlement* settlement=nullptr;
     Traffic* traffic=nullptr; double wall=0;       // wall: Unix seconds of this frame, for what flies now
     /// A craft of the cards, or an airliner: "flight-" and its address in six hexadecimal digits; or a train: "train-" and its number in eight.
     static bool flies(const std::string& id) { return id.starts_with("flight-") || id.starts_with("train-"); }
@@ -757,11 +756,6 @@ public:
                 if (!camp) { auto l=std::make_unique<Camp>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; }); if (camp=l.get(); !add(std::move(l))) camp=nullptr; }
                 const bool snow=q.has("station"); const auto& c=q[snow ? "station" : "camp"]; CampSpec w; w.polar=snow; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.turn=c["turn"].toDouble(); w.smelter=c.has("yard"); w.glow=w.smelter ? 3.f : 0.f; if (q.has("soil")) { const auto s=vec(q["soil"]); w.soil[0]=float(s.x); w.soil[1]=float(s.y); w.soil[2]=float(s.z); } if (camp) camp->set(int(space.bodies.size())-1,b.radius,w);
             }
-            if (q.has("moonbase")) {      // a people of the planet it goes round lives there (MoonBase.h)
-                if (!moonbase) { auto l=std::make_unique<MoonBase>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; },true); if (moonbase=l.get(); !add(std::move(l))) moonbase=nullptr; }
-                const auto& c=q["moonbase"]; namespace ln=aiverse::genesis::lunar; const auto s=ln::stored([&](const char* k) { return c[k].toDouble(); },b.radius); MoonBaseSpec w; w.base=ln::base(s.moon,s.told); w.manner=s.told.manner; w.year=s.told.year; w.people=s.people; if (c.has("wearer")) w.wearer=lunar::Wearer::of(std::string(c["wearer"].str())); if (q.has("soil")) { const auto t=vec(q["soil"]); w.soil[0]=float(t.x); w.soil[1]=float(t.y); w.soil[2]=float(t.z); }
-                if (b.parent>=0 && b.parent<int(space.bodies.size())-1) { const double wide=std::min(space.bodies[std::size_t(b.parent)].radius/std::max(s.moon.far,1.),1.); for (float& k:w.shine) k=float(.12*wide*wide); w.wide=wide; const int star=space.starOf(b.parent); if (star>=0) { const double way=std::max(length(space.from(b.parent,star,jd)),1.); w.starHalf=std::min(space.bodies[std::size_t(star)].radius/way,.1); w.flux=std::pow(149.6e9*w.starHalf/6.957e8,2)*std::pow(space.bodies[std::size_t(star)].starK/5772,4); } } if (moonbase) moonbase->set(int(space.bodies.size())-1,b.radius,std::move(w));      // half of the planet lit, a third of its light given back
-            }
             if (q.has("basin")) {      // our town in a bowl among rocks (ShellTown.h, planet/Basin.h): [latitude, longitude, turn, seed]
                 if (!settlement) { auto l=std::make_unique<Settlement>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; },lean,true); if (settlement=l.get(); !add(std::move(l))) settlement=nullptr; }
                 const auto& c=q["basin"]; SettlementSpec w; w.bowl=true; w.lat=c[std::size_t(0)].toDouble(); w.lon=c[std::size_t(1)].toDouble(); w.turn=c[std::size_t(2)].toDouble(); w.soil[0]=.41f; w.soil[1]=.268f; w.soil[2]=.147f; if (settlement) settlement->set(int(space.bodies.size())-1,b.radius,w);
@@ -954,7 +948,7 @@ public:
         co_yield 0;
         // No wild tree stands in a house or on a road, and those of the streets come from the map. One more, for 0 is no town at all.
         if (forest) { forest->felled=[] { pageFelled(); }; forest->bare=[](const std::string& tree) { pageCrown(tree.c_str()); }; }
-        if (cities && forest) forest->town({[this] { return cities->changes+1+(eruptions ? eruptions->changes*104729 : 0)+settledChanges()*7919; },[this](int body, Vec d) { return (body==cities->body() && cities->taken(d)) || settlers.paved(body,d)!=Paving::Wild; },
+        if (cities && forest) forest->town({[this] { return cities->changes+1+(eruptions ? eruptions->changes*104729 : 0)+settledChanges()*7919; },[this](int body, Vec d) { return (body==cities->body() && cities->taken(d)) || settlers.felled(body,d); },
             [this](int body, Vec d, double m, const std::function<void(const ForestTown::Tree&)>& f) { if (body==cities->body()) cities->trees(d,m,[&](const town::Tree& t) { f({t.at,t.age,int(t.kind)}); }); },
             [this](int body, Vec d) { return eruptions && eruptions->covers(body,d); },cities->lamps});
         if (!belt.init(d)) pageFail(belt.error().c_str());
@@ -1164,14 +1158,16 @@ public:
     /// A settlement of a thinking people (Settlers.h), one at a time: the page brings it as bytes of Township.h, and the bodies of those who live there when somebody comes near.
     Settlers settlers; std::array<int,Township::kWho> townsmen_{-1,-1,-1,-1,-1}; double townsAsked_=-100;
     unsigned settledChanges() const { return settlers.changes*31+(settlers.abodes ? settlers.abodes->changes : 0); }
+    /// The workers have dug there or filled it in: the ground, its stones and its grass are asked for again.
+    void delved(int body, const planet::Work& w) { const double R=space.bodies[std::size_t(body)].radius, far=std::max(w.along,w.across)*1.35+10; ground.renewRound(body,w.at,R,far,far*.5); if (stones) stones->again(body,w.at,R,far); if (grass) grass->again(body,w.at,R,far); if (forest) forest->again(body,nullptr); }
     bool settle(int body, const std::uint8_t* bytes, std::size_t size) {
-        dirty=true; if (!size) { settlers.clear(); townsmen_.fill(-1); return true; } Township t; if (body<0 || body>=int(space.bodies.size()) || !t.unpack(bytes,size)) return false;
+        dirty=true; const auto turned=[this] { for (const auto& w:settlers.town().works) if (settlers.body()>=0) delved(settlers.body(),w); }; if (!size) { turned(); settlers.clear(); townsmen_.fill(-1); return true; } Township t; if (body<0 || body>=int(space.bodies.size()) || !t.unpack(bytes,size)) return false;
         if (!settlers.abodes) {      // roads and yards lie on the bare ground, so their layer stands right after the cities; carriers and smoke come after what stands
             const auto sunny=[this] { bindSun(renderer); }; const auto airOf=[this](int i) -> const Air* { return i>=0 ? &views[std::size_t(i)].air : nullptr; }; const auto high=[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; };
             auto a=std::make_unique<Abodes>(sunny,airOf,high,lean,true); Abodes* own=a.get(); if (!add(std::move(a))) return false; settlers.abodes=own; std::size_t at=0; for (std::size_t i=0;i+1<layers.size();++i) if (layers[i].get()==cities) at=i+1; std::rotate(layers.begin()+std::ptrdiff_t(at),layers.end()-1,layers.end());
             auto b=std::make_unique<Bustle>(sunny,airOf,high,lean,true); if (settlers.bustle=b.get(); !add(std::move(b))) settlers.bustle=nullptr;
         }
-        if (body!=settlers.body()) townsmen_.fill(-1); townsAsked_=-100; settlers.set(body,space.bodies[std::size_t(body)].radius,std::move(t)); return true;
+        if (body!=settlers.body()) townsmen_.fill(-1); townsAsked_=-100; turned(); settlers.set(body,space.bodies[std::size_t(body)].radius,std::move(t)); turned(); return true;
     }
     bool townsman(int who) const { return herd && herd->alive(townsmen_[std::size_t(who)]); }
     void townsman(int who, int beast) { if (who>=0 && who<Township::kWho && herd && herd->alive(beast)) { townsmen_[std::size_t(who)]=beast; herd->need(beast); dirty=true; } }
@@ -2915,7 +2911,7 @@ public:
         const bool busy=traffic && earth>=0 && std::size_t(earth)<extra.size() && extra[std::size_t(earth)].seen && shows(*traffic,earth) && traffic->lively();     // something has moved by a part of a pixel
         const bool goes=raft.on() && flowing>0 && raft.rides()>.5;      // the blocks of the rings pass each other
         const bool falls=rains(near,dir,length(own.in(to[std::size_t(near)])),dt); if (falls && rain->still()) dirty=true;      // drying ground needs pictures, not another way to smooth them
-        const bool stirs=rushes_ || withinRooms() || (falls && !rain->still()) || billows || (daybreak && near==daybreak->host() && daybreak->shown() && altitude<5e4) || (refuge && near==refuge->body() && refuge->near()) || goes || era.dusty() || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || (whirl.on() && near==whirl.body && whirl.away(dir)<whirl.pool.place().core*200 && altitude<whirl.pool.place().core*200) || holes.alive() || (surge && near==surge->body() && surge->moves()) || (ridger && near==ridger->body() && ridger->moves()) || (spires && near==spires->body() && spires->out()>0) || (sandworm && near==sandworm->body() && sandworm->moves()) || (moonbase && moonbase->stirs(near,seconds)) || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100) || gassy(near,R+altitude) || gassy(space.bodies[std::size_t(near)].mate,R+altitude), waves=busy || stirs;     // the gas of a star boils
+        const bool stirs=rushes_ || withinRooms() || (falls && !rain->still()) || billows || (daybreak && near==daybreak->host() && daybreak->shown() && altitude<5e4) || (refuge && near==refuge->body() && refuge->near()) || goes || era.dusty() || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || (whirl.on() && near==whirl.body && whirl.away(dir)<whirl.pool.place().core*200 && altitude<whirl.pool.place().core*200) || holes.alive() || (surge && near==surge->body() && surge->moves()) || (ridger && near==ridger->body() && ridger->moves()) || (spires && near==spires->body() && spires->out()>0) || (sandworm && near==sandworm->body() && sandworm->moves()) || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100) || gassy(near,R+altitude) || gassy(space.bodies[std::size_t(near)].mate,R+altitude), waves=busy || stirs;     // the gas of a star boils
         // Safari keeps what is deleted, half a gigabyte and more, as long as the page draws without a stop. After a journey the scene holds its
         // breath for five seconds (it takes one to three) as soon as all has come and nobody touches it, high up where clouds and airliners hardly move (not beside a craft, under which the ground runs), and once more when what was left behind has been given back. Any touch ends that.
         if (course.moving() || dive.on()) breaths=0;
@@ -2935,7 +2931,7 @@ public:
         const bool calm=steady>.05 && !stirs;
         // From afar not even then: a shore or a limb is one hard edge there, and a twentieth of a pixel of trembling was left in it, which the eye sees.
         const bool fine=calm && (beside || altitude<std::min(3e5,R*.05));
-        finish.set(prisma,{.history=falls && rain->now.fall>.01 ? .5f : among || alive || goes || rushes_ || (spires && near==spires->body() && spires->out()>0) || (moonbase && moonbase->walks(near)) ? .6f : calm ? .94f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : follow.on() ? follow.distance() : rail_.body>=0 && ringed(rail_.body) ? std::min(ringRoom(rail_.body),course.spot().distance) : course.spot().distance,.corners=(beside || (herd && alive && !submerged && herd->fills())) && corners,.film=submerged && undersea && undersea->night(),.cinema=hasRooms(near) && altitude<space.bodies[std::size_t(near)].radius*6 ? 2 : near>=0 && extra[std::size_t(near)].cinema ? 1 : 0,.dusk=dusk_,.lean=lean,.scale=float(tempo.scale()),.shake=fine ? .35f : .001f,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
+        finish.set(prisma,{.history=falls && rain->now.fall>.01 ? .5f : among || alive || goes || rushes_ || (spires && near==spires->body() && spires->out()>0) ? .6f : calm ? .94f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : follow.on() ? follow.distance() : rail_.body>=0 && ringed(rail_.body) ? std::min(ringRoom(rail_.body),course.spot().distance) : course.spot().distance,.corners=(beside || (herd && alive && !submerged && herd->fills())) && corners,.film=submerged && undersea && undersea->night(),.cinema=hasRooms(near) && altitude<space.bodies[std::size_t(near)].radius*6 ? 2 : near>=0 && extra[std::size_t(near)].cinema ? 1 : 0,.dusk=dusk_,.lean=lean,.scale=float(tempo.scale()),.shake=fine ? .35f : .001f,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
         if (moved) prisma.resetMotionHistory();
         std::tie(w,h)=prisma.renderSizeForOutput(outW,outH); Dot::part=double(h)/std::max(allH,1);
         if (clouds) clouds->effort(tempo.effort());
@@ -3494,7 +3490,7 @@ public:
         ++frames; pageFrame(1); pulse.end();
     }
     /// Under water the clouds are not drawn: what is seen of the sky there is drawn by the surface itself.
-    bool open(const Layer& l) const { return !submerged || (&l!=clouds && &l!=traffic && &l!=surge && &l!=camp && &l!=moonbase && &l!=settlement && &l!=isles); }
+    bool open(const Layer& l) const { return !submerged || (&l!=clouds && &l!=traffic && &l!=surge && &l!=camp && &l!=settlement && &l!=isles); }
     /// A body under a pixel keeps its light and grows to a pixel.
     static Body visible(Body b, const Frame& f, double) {
         if (f.pixels<.9) { const double k=.9/f.pixels; b.radius*=k; for (auto& c:b.color) c=float(std::max(c/(k*k)*40,.002)); }
@@ -4040,9 +4036,6 @@ EMSCRIPTEN_KEEPALIVE const char* world_materials(int body, const char* globe, co
 }
 /// The same from a file of tools/world/etc.py, where world_packs().
 EMSCRIPTEN_KEEPALIVE void world_material_packed(int body, const char* name, const std::uint8_t* p, int size) { app->macro.give(*app->device(),body,name,p,std::size_t(size),app->seconds); app->dirty=true; }
-/// What walls are made of (Matter.h): asks which pictures are wanted, names with spaces between; takes one.
-EMSCRIPTEN_KEEPALIVE const char* world_matter_wanted() { static std::string s; s.clear(); if (app->moonbase && !app->moonbase->matter().ready()) for (int i=0;i<app->moonbase->matter().many();++i) s+=std::string(s.empty() ? "" : " ")+Matter::kSheets[std::size_t(i)].name; return s.c_str(); }
-EMSCRIPTEN_KEEPALIVE void world_matter(const char* name, const std::uint8_t* form, const std::uint8_t* look) { if (app->moonbase) app->moonbase->sheet(*app->device(),name,form,look); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_material(int body, const char* name, const std::uint8_t* form, const std::uint8_t* look) { app->macro.give(*app->device(),body,name,form,look); app->dirty=true; }
 /// lying.bin: where the stones lie that the pictures of the ground show (Lying.h).
 EMSCRIPTEN_KEEPALIVE void world_lying(const std::uint8_t* p, int size) { if (app->stones) app->stones->lying(p,std::size_t(size)); app->dirty=true; }

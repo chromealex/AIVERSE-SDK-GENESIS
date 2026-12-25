@@ -133,7 +133,7 @@ function other(q, infos, epoch = 0) {
       if (m.ship) Object.assign(c, { look: 'ship', fit: 1.15 });      // round: goes round another moon, its bow to it
       if (m.lean) { c.p = steep(c.p, m.lean, m.node || 0); c.q = steep(c.q, m.lean, m.node || 0); }
       if (m.vortex) c.vortex = m.vortex;
-      if (m.camp) c.camp = m.camp; if (m.moonbase) c.moonbase = m.moonbase;
+      if (m.camp) c.camp = m.camp;
       if (i && p.gas) c.shone = true;      // the giant's light at night (World.cpp nightLight)
       c.sign = [c.look, i && (m.key || i.seed), i && m.radiusKm].join(); out.push(c);
     }
@@ -588,10 +588,10 @@ async function mount(canvas, o) {
   // Every worker costs a hundred megabytes, so from afar a few of them do. The others come when the camera goes down, and stand in the pool
   // once they hold the same bodies; they go when it has been far away for half a minute, and their heaps with them.
   const hands = () => o.lean && window.GenesisWorld.view?.cosmic ? 1 : Math.min(o.workers, o.lean ? 2 : 3);      // a phone that shows the film of the Universe gets its places ready with one: there is a minute and a half for it, and no room for two
-  let few = hands(); const hired = new Set(), opens = new Map(), treads = []; let low = 0, toil = 0, rush = 0, tired = 0, least = few;
+  let few = hands(); const hired = new Set(), opens = new Map(), treads = [], dug = new Map(); let low = 0, toil = 0, rush = 0, tired = 0, least = few;
   const ices = {};      // the ice of the sea by body, kept while its maps are away
-  const tell = m => { if (m.open !== undefined) { if (ices[m.open] && !m.cold) m.cold = ices[m.open]; opens.set(m.open, m); for (const w of hired) w.need++; } if (m.close !== undefined) opens.delete(m.close); if (m.tread !== undefined && treads.push(m) > 4000) treads.shift(); for (const w of pool.concat([...hired])) w.postMessage(m); };
-  const joins = w => { if (w.need > 0 || !hired.delete(w)) return; for (const m of treads) w.postMessage(m); for (const [body, years] of greens) if (opens.has(body)) w.postMessage({ verdure: body, years }); pool.push(w); for (const b of opens.keys()) open[b] = (open[b] || 0) + 1; retire(); };
+  const tell = m => { if (m.open !== undefined) { if (ices[m.open] && !m.cold) m.cold = ices[m.open]; opens.set(m.open, m); for (const w of hired) w.need++; } if (m.close !== undefined) { opens.delete(m.close); dug.delete(m.close); } if (m.dig !== undefined) dug.set(m.dig, m); if (m.tread !== undefined && treads.push(m) > 4000) treads.shift(); for (const w of pool.concat([...hired])) w.postMessage(m); };
+  const joins = w => { if (w.need > 0 || !hired.delete(w)) return; for (const m of treads) w.postMessage(m); for (const m of dug.values()) w.postMessage(m); for (const [body, years] of greens) if (opens.has(body)) w.postMessage({ verdure: body, years }); pool.push(w); for (const b of opens.keys()) open[b] = (open[b] || 0) + 1; retire(); };
   // The one a fresh worker came for leaves as soon as it has nothing in hand.
   const retire = () => { for (const w of pool) if (w.old) { const i = pool.indexOf(w.old); if (i < 0) w.old = null; else if (!w.old.jobs && !packs.size && !Object.keys(open).some(b => open[b] < pool.length)) { pool.splice(i, 1); w.old.terminate(); w.old = null; for (const b in open) open[b]--; return; } } };
   const bound = { high: 1e30, until: 0 };      // a flight to a place calls the hands together while the camera is still far up
@@ -706,7 +706,7 @@ async function mount(canvas, o) {
     w.onerror = e => {
       console.warn('world: ground worker: ' + (e.message || 'did not load')); if (w.spoke) return; w.terminate(); w.dead = true; for (const [b, f] of packs) if (f.w === w) { packs.delete(b); f({ why: 'the worker did not load' }); }
       if (hired.delete(w)) { tired = performance.now() + 30000; return; }
-      const key = 'ground worker ' + w.id; miss(key, 'did not load', () => { const i = pool.indexOf(w); came_(key); if (i < 0) return; const x = pool[i] = hire(); for (const m of treads) x.postMessage(m); for (const m of opens.values()) x.postMessage(m); });
+      const key = 'ground worker ' + w.id; miss(key, 'did not load', () => { const i = pool.indexOf(w); came_(key); if (i < 0) return; const x = pool[i] = hire(); for (const m of treads) x.postMessage(m); for (const m of dug.values()) x.postMessage(m); for (const m of opens.values()) x.postMessage(m); });
     };
     if (light) w.postMessage({ light });
     w.onmessage = e => {
@@ -714,7 +714,7 @@ async function mount(canvas, o) {
       if (m.verdant !== undefined) { const f = turning.get(m.verdant); if (f) f(w); return; }
       if (m.marsh !== undefined) { const f = sought.get('marsh'); sought.delete('marsh'); if (f) f(m.place); return; }
       if (m.shoal !== undefined) { const f = sought.get('shoal'); sought.delete('shoal'); if (f) f(m.place); return; }
-      if (m.township !== undefined) { const f = sought.get('township'); sought.delete('township'); if (f) f(m.bytes); return; }
+      if (m.township !== undefined) { const f = sought.get('township'); sought.delete('township'); if (f) f(m); return; }
       if (m.census !== undefined) { const f = sought.get('census ' + m.census); sought.delete('census ' + m.census); if (f) f(m.text); return; }
       if (m.vistas !== undefined) { const f = sought.get(m.vistas); sought.delete(m.vistas); if (f) f(m.list); return; }
       if (m.opened !== undefined) { came_(`maps of ${names[m.opened]}, worker ${w.id}`); open[m.opened] = (open[m.opened] || 0) + 1; if (greens.has(m.opened)) w.postMessage({ verdure: m.opened, years: greens.get(m.opened) }); return; }
@@ -1031,15 +1031,13 @@ async function mount(canvas, o) {
         stones = stones || (async () => { const b = new Uint8Array(await new Response((await fetch(o.stones)).body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); await gently(() => heap(b, p => M._world_boulders(p, b.length))); })().catch(e => { stones = null; throw e; }); stones.catch(() => {});
         if (!lying) { lying = true; fetched(o.materials + 'lying.bin').then(b => heap(b, p => M._world_lying(p, b.length))).catch(e => { lying = false; console.warn('world: stones of the ground ' + e.message); }); }      // without them the ground is a picture there, as from afar
         layers = layers || fetched(o.materials + 'layers.json').then(b => new TextDecoder().decode(b)).catch(e => { layers = null; throw e; });
-        // Walls of a base are of the same clay, glaze and ice as the ground is (Matter.h). Until they are here it is smooth.
-        const walls = () => Promise.all(M.UTF8ToString(M._world_matter_wanted()).split(' ').filter(Boolean).map(async n => { const [form, look] = await Promise.all([pixels(o.materials + n + '_form.webp'), pixels(o.materials + n + '_look.webp')]); await gently(() => heap(new TextEncoder().encode(n + '\0'), a => heap(form.data, f => heap(look.data, l => M._world_matter(a, f, l))))); })).catch(e => console.warn('world: walls ' + e.message));
         const info = scene.bodies[body].info || { ground: {} }, table = await layers, str = (s, f) => heap(new TextEncoder().encode(s + '\0'), f), names = str(JSON.stringify(info), g => str(table, t => M.UTF8ToString(M._world_materials(body, g, t))));
         // Where moss grows its shoots are needed too (Moss.h), once for all bodies.
         if (!mossy && names.split(' ').includes('moss')) { mossy = true; fetched(HERE + 'plants/moss.bin').then(b => heap(new TextEncoder().encode('moss\0'), n => heap(b, p => M._world_file(n, p, b.length)))).catch(e => { mossy = false; console.warn('world: moss ' + e.message); }); }
         await Promise.all(names.split(' ').filter(Boolean).map(async n => {
           if (M._world_packs()) { const b = await etc(o.materials + n + '.etc'); return gently(() => str(n, a => heap(b.subarray(8), p => M._world_material_packed(body, a, p, b.length - 8)))); }
           const [form, look] = await Promise.all([pixels(o.materials + n + '_form.webp'), pixels(o.materials + n + '_look.webp')]); await gently(() => str(n, a => heap(form.data, f => heap(look.data, l => M._world_material(body, a, f, l))))); }));
-        await stones; walls(); return;
+        await stones; return;
       }
       if (what === 4) {
         const sky = scene.bodies[body].clouds && typeof globes[body] === 'string' ? pixels(cloudsOf(globes[body]), big) : null; if (sky) sky.catch(() => {});
@@ -1127,7 +1125,7 @@ async function mount(canvas, o) {
   const walls = async () => { for (const n of M.UTF8ToString(M._world_settle_sheets()).split('\n').filter(Boolean)) try { const [form, look] = await Promise.all(['_form', '_look'].map(k => pixels(o.materials + n + k + '.webp'))); heap(new TextEncoder().encode(n + '\0'), a => heap(form.data, f => heap(look.data, l => M._world_settle_sheet(a, f, l)))); } catch (e) { console.warn('world: wall ' + n + ': ' + e.message); } };
   const seeds = new Map(), seed = id => { if (!seeds.has(id)) seeds.set(id, (async () => {
     const [, p] = await planetOf(id); if (!p || p.globe || p.gas) return; const numbers = p.numbers || (await worlds())[id]; if (!numbers) return;      // an invented planet brings its own numbers
-    try { const { info, relief, pictures, clouds } = await imagine(flowering(p, numbers)); if (p.camp) info.camp = p.camp; if (p.moonbase) info.moonbase = p.moonbase; made[id] = { info, files: { ready: { relief, pictures, clouds } } }; } catch (e) { console.warn('world: ' + id + ': ' + e.message); }
+    try { const { info, relief, pictures, clouds } = await imagine(flowering(p, numbers)); if (p.camp) info.camp = p.camp; made[id] = { info, files: { ready: { relief, pictures, clouds } } }; } catch (e) { console.warn('world: ' + id + ': ' + e.message); }
   })()); return seeds.get(id); };
   async function sow(id) {
     await seed(id); if (!made[id]) return null;
@@ -1455,10 +1453,11 @@ async function mount(canvas, o) {
     /// A settlement of the people of an invented planet in a year of their history, below zero the past; index: 0 the most peopled of that year. It stands in the scene until another is
     /// asked for or folktown(null). Answers {people, carriers, lat, lon, radius}, null where nobody lives then. The first of a planet takes seconds.
     async folktown(id, { year = 0, index = 0, way = -1 } = {}) {      // way: houses in the manner of another people (Manner of AbodePlan.h), of what lies here
-      const turn = this.towning = {}; if (id === null) return void M._world_settle(-1, 0, 0); const body = names.indexOf(id); if (body < 0) return null; const [, p] = await planetOf(id); if (!p || !p.numbers) return null;
+      const turn = this.towning = {}, nothing = new Uint8Array(0), whole = but => { for (const [b, m] of [...dug]) if (b !== but && m.works.length) tell({ dig: b, works: nothing }); }; if (id === null) { whole(-1); return void M._world_settle(-1, 0, 0); } const body = names.indexOf(id); if (body < 0) return null; const [, p] = await planetOf(id); if (!p || !p.numbers) return null;
       for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 600 || this.towning !== turn) return null; await new Promise(ok => setTimeout(ok, 100)); }
       const w = pool.filter(w => !w.dead).at(-1); if (!w) return null; for (let k = 0; sought.has('township'); k++) { if (k > 600) return null; await new Promise(ok => setTimeout(ok, 100)); }      // always the same one: it keeps the history
-      const bytes = await new Promise(ok => { sought.set('township', ok); w.postMessage({ township: body, numbers: JSON.stringify(p.numbers), moons: (p.moons || []).length, index, year, way }); }); if (this.towning !== turn) return null;
+      const { bytes, works } = await new Promise(ok => { sought.set('township', ok); w.postMessage({ township: body, numbers: JSON.stringify(p.numbers), moons: (p.moons || []).length, index, year, way }); }); if (this.towning !== turn) return null;
+      whole(body); if (works) tell({ dig: body, works });      // the workers have the pits before the scene asks for the ground anew
       if (!bytes || !heap(bytes, a => M._world_settle(body, a, bytes.length))) return null; this.walled ||= walls(); return this.townState();
     },
     /// What its houses are made of: {wall: {of, rock, from, drawn, mostM, years}, frame, roof, trim, paint, glaze, second}; words for it: examples/atlas/built.js. null: nobody lives there.

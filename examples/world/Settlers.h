@@ -23,7 +23,7 @@ public:
 
     void set(int body, double radius, Township t) {
         const bool other=body!=body_ || t.plan.id!=town_.plan.id; body_=body; radius_=radius; town_=std::move(t); up_=planet::normalize(town_.homes.up); x_=planet::normalize(planet::cross(std::fabs(up_.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up_)); y_=planet::cross(up_,x_);
-        customs_=Customs::of(town_.folk,town_.ways,town_.dayHours,town_.locked); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year); laid_=housed_=false; roofs_.clear(); floor_=0; smoked_=-1e9; if (other) shown_.clear(); ++changes;
+        customs_=Customs::of(town_.folk,town_.ways,town_.dayHours,town_.locked); life_.dig(town_.pit()); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year); laid_=housed_=false; roofs_.clear(); floor_=0; smoked_=-1e9; if (other) shown_.clear(); ++changes;
         if (abodes) { abodes->worn=town_.worn; abodes->set(body_,radius_,town_.land,town_.build,{town_.homes},town_.year); }
     }
     void clear() { body_=-1; shown_.clear(); if (bustle) { bustle->haul=nullptr; bustle->reeks.clear(); bustle->held.clear(); } if (abodes) abodes->set(-1,1,{},{},{}); ++changes; }
@@ -34,6 +34,10 @@ public:
     /// Metres from the edge of the town, 1e300 on another body. Up from its own ground: a town may stand on a plateau.
     double away(int body, Vec eye) const { if (body!=body_) return 1e300; const double r=planet::length(eye), side=planet::length(eye*(1/std::max(r,1.))-up_)*(radius_+floor_)-town_.homes.radius; return std::hypot(std::max(0.,side),std::max(0.,r-radius_-floor_)); }
     Point place(Vec at) const { const Vec d=planet::normalize(at); const double u=std::max(planet::dot(d,up_),.1); return {planet::dot(d,x_)*radius_/u,planet::dot(d,y_)*radius_/u}; }
+    /// In a pit that is worked, or on its heap: nothing has had the time to grow there.
+    bool dug(Vec d) const {
+        if (planet::dot(d,up_)<.5) return false; for (const auto& q:town_.digs) for (const int i:{q.pit,q.heap}) if (i>=0 && std::size_t(i)<town_.works.size()) { const auto& w=town_.works[std::size_t(i)]; if (w.old>=.5) continue; const auto p=place(d); const double x=p.x-(i==q.pit ? q.x : q.heapX), z=p.z-(i==q.pit ? q.z : q.heapZ), far=std::max(w.along,w.across)*1.4+4; if (std::fabs(x)>far || std::fabs(z)>far) continue; const double s=std::sin(w.heading), c=std::cos(w.heading), u=s*x+c*z, v=s*z-c*x; if (planet::Delve::inside(w,u,v)>-1.5 || std::fabs(planet::Delve::shape(w,u,v,0))>.15) return true; } return false;
+    }
     Vec over(double x, double z) const { return planet::normalize(up_*radius_+x_*x+y_*z); }
 
     /// One frame. look: the bodies as the herd knows them, -1 while they are not here; stride(kind): metres of one cycle of its walk. The list holds until the next call.
@@ -60,7 +64,13 @@ public:
         if (bustle) for (const auto& r:bustle->reeks) if (r.sort==Reek::Smoke && r.lift<1.5) m.fire+=r.much*near(r.x,r.z,.5); for (const auto& w:haul_.all()) if (w.out>.3 && w.pace>.1) { const double v=near(w.x,w.z,w.level ? up : w.lift)*std::min(w.pace/2,1.5); (k>0 ? m.strong : m.wheels)+=v; } return m;
     }
     /// What it does to grass, stones and the trees of the wild.
-    Paving::What paved(int body, Vec d) const { if (body!=body_ || !abodes) return Paving::Wild; const int g=abodes->ground(body,d); return g==1 ? Paving::Hard : g==3 ? Paving::Hard : Paving::Wild; }
+    /// Where nobody lets a tree stand: on what is paved, and between the houses, where the wood was felled long ago. A few old ones are left for their shade, away from walls; past the rim it thickens again.
+    bool felled(int body, Vec d) const {
+        if (body!=body_ || !abodes) return false; if (paved(body,d)!=Paving::Wild) return true; const auto p=place(d*radius_); const double r=std::hypot(p.x,p.z)/std::max(town_.homes.radius,1.); if (r>1.6) return false;
+        const auto cell=[](double v) { return std::uint32_t(std::int64_t(std::floor(v*4))); }; if (Dwellers::dice(cell(p.x)*7919u+cell(p.z),31)>.03+.97*std::clamp((r-.9)/.7,0.,1.)) return true;
+        for (const auto& q:town_.plan.plots) if (Dwellers::solid(q.kind) && std::hypot(q.x-p.x,q.z-p.z)<(q.width+q.depth)*.35+7) return true; return false;
+    }
+    Paving::What paved(int body, Vec d) const { if (body!=body_ || !abodes) return Paving::Wild; if (dug(d)) return Paving::Hard; const int g=abodes->ground(body,d); return g==1 ? Paving::Hard : g==3 ? Paving::Hard : Paving::Wild; }
 
 private:
     /// The houses stand: from now on everybody goes in where the door is, and smoke leaves where the roof is highest. A house of no plot is a shed.
@@ -69,7 +79,7 @@ private:
         for (auto& p:town_.plan.plots) { const Abodes::Home* own=nullptr; double best=std::max(1.5,.35*std::min(p.width,p.depth)); for (const auto& h:homes) if (const double off=std::hypot(h.x-p.x,h.y-p.z);off<best) { best=off; own=&h; } if (!own) continue;
             roofs_[p.id]={own->smoke[0],own->smoke[1],own->smoke[2]}; const double way=planet::kPi/2-own->out, turn=std::fabs(std::remainder(way-p.heading,2*planet::kPi)); const bool square=std::fabs(p.width-p.depth)<.25*std::max(p.width,p.depth); if (turn>.6 && !square) continue;
             p.door={own->door[0],own->door[1]}; if (square) p.heading=way; moved=true; }
-        if (moved) life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year);
+        if (moved) { life_.dig(town_.pit()); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year); }
     }
     /// A blow falls when the arm in the picture comes down: the clips of src/Hominid.h, their length and where in them it lands, on the clock Herd.h plays them by.
     void heard(const Now& now, double dt) {
