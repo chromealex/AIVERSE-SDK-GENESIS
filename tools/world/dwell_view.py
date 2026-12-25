@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A village of dwell_told seen from a height, year by year.  dwell_view.py out.json picture.png YEAR=words ...   (YEAR counts from the first; numpy, Pillow)
-Places, sizes, heights, trees and the outline of every stem are those of the file; the houses are plain blocks with a roof, for their shape is found elsewhere."""
+Places, sizes, heights, trees and the outline of every stem are those of the file; the houses are plain blocks with a roof, for their shape is found elsewhere. Trees between the eye and the middle are left out."""
 import json,sys
 import numpy as np
 from PIL import Image,ImageDraw,ImageFont
@@ -34,7 +34,8 @@ def view(year,middle,back,up,look):
         if s['foot']>q[0]*1.02: ring(s['x'],s['y'],s['foot'],g-.3,q[0],g+(s['foot']-q[0])*1.2,(150,146,138),14)
     tall,_,thick=told['tree']
     for x,y,gone in told['trunks']:
-        if gone<=year or np.hypot(x-middle[0],y-middle[1])>300: r.uniform(); continue
+        along=(x-middle[0])*np.cos(look)+(y-middle[1])*np.sin(look); aside=abs((y-middle[1])*np.cos(look)-(x-middle[0])*np.sin(look))
+        if gone<=year or np.hypot(x-middle[0],y-middle[1])>300 or (along>6 and aside<(back+8-along)*.75+8): continue
         h=tall*r.uniform(.8,1.1); g=ground(x,y); ring(x,y,thick/2,g-.5,thick*.08,g+h*.85,(104,84,66),6); k=np.array((86,128,68))*r.uniform(.85,1.12); R=h*.17
         for b in range(3):
             o=(x+r.normal(0,R*.4),y+r.normal(0,R*.4)); w=R*r.uniform(.55,.8); z=g+h*.8+r.normal(0,R*.3); a=[(np.sin(j*pi/4)*w,z-np.cos(j*pi/4)*w*.75) for j in range(5)]
@@ -54,10 +55,11 @@ def view(year,middle,back,up,look):
         gx=np.arange(x0,x1,dtype=np.float32); gy=np.arange(y0,y1,dtype=np.float32)[:,None]; u=((b[1]-e[1])*(gx-e[0])+(e[0]-b[0])*(gy-e[1]))/den; v=((e[1]-a[1])*(gx-e[0])+(a[0]-e[0])*(gy-e[1]))/den; t=1-u-v; iz=u/D[i,0]+v/D[i,1]+t/D[i,2]; z=zb[y0:y1,x0:x1]; m=(u>=-1e-6)&(v>=-1e-6)&(t>=-1e-6)&(iz>z); z[m]=iz[m]; im[y0:y1,x0:x1][m]=col[i]
     return Image.fromarray(im).resize((W,H),Image.LANCZOS)
 if __name__=='__main__':
-    shots=[a.split('=',1) for a in sys.argv[3:] if not a.startswith('--')]; last=first+float(shots[-1][0]); on=[s for s in told['stems'] if s['from']<=last<s['to']] or [s for s in told['sites'] if not s['needs'] and s['from']<=last<s['to']]
-    near=lambda s:sum(np.hypot(s['x']-t['x'],s['y']-t['y'])<60 for t in on); best=max(on,key=near); about=[s for s in on if np.hypot(s['x']-best['x'],s['y']-best['y'])<60]; middle=(np.mean([s['x'] for s in about]),np.mean([s['y'] for s in about]))
+    shots=[a.split('=',1) for a in sys.argv[3:]]
+    def middle(year):      # where most stems stand close together in that year, before the first of them where most houses do
+        on=[s for s in told['stems'] if s['from']<=year<s['to']] or [s for s in told['sites'] if not s['needs'] and s['from']<=year<s['to']]; near=lambda s:sum(np.hypot(s['x']-t['x'],s['y']-t['y'])<60 for t in on); best=max(on,key=near); about=[s for s in on if np.hypot(s['x']-best['x'],s['y']-best['y'])<60]; return np.mean([s['x'] for s in about]),np.mean([s['y'] for s in about])
     try: font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',26)
     except OSError: font=ImageFont.load_default()
     across=2 if len(shots)>1 else 1; rows=(len(shots)+across-1)//across; sheet=Image.new('RGB',(W*across,(H+50)*rows),(246,246,242)); pen=ImageDraw.Draw(sheet)
-    for i,(y,words) in enumerate(shots): x,z=i%across*W,i//across*(H+50); sheet.paste(view(first+float(y),middle,105,34,-2.2),(x,z+50)); pen.text((x+16,z+10),words,font=font,fill=(30,30,30))
+    for i,(y,words) in enumerate(shots): x,z=i%across*W,i//across*(H+50); sheet.paste(view(first+float(y),middle(first+float(y)),95,34,-2.2),(x,z+50)); pen.text((x+16,z+10),words,font=font,fill=(30,30,30))
     sheet.save(sys.argv[2])
