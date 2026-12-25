@@ -1,0 +1,47 @@
+{
+ "body": "iapetus",
+ "module": null,
+ "pole": [
+  318.16,
+  75.03
+ ],
+ "craft": [
+  {
+   "id": "cassini-iapetus",
+   "name": {
+    "ru": "«Кассини» у Япета",
+    "en": "Cassini at Iapetus"
+   },
+   "country": "США и Европа",
+   "kind": "flyby",
+   "launch": "1997-10-15",
+   "arrival": "2007-09-10",
+   "end": "2007-09-10",
+   "worked": null,
+   "state": "left",
+   "fate": "Продолжил полёт вокруг Сатурна и сгорел в нём в 2017 году.",
+   "found": "Рассмотрел стену гор вдоль экватора высотой до 20 километров.",
+   "at": null,
+   "pass": {
+    "km": 1630,
+    "kmS": 2.4
+   },
+   "model": "cassini",
+   "sizeM": 11.7,
+   "sources": [
+    "https://science.nasa.gov/mission/cassini/"
+   ],
+   "path": {
+    "jd": 2454354.094338,
+    "els": [
+     -21.9295937,
+     108.853998,
+     153.60524,
+     227.86692,
+     198.12508,
+     58.27521
+    ]
+   }
+  }
+ ]
+}

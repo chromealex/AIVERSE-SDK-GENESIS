@@ -1,0 +1,55 @@
+AIVERSE GENESIS: which licence covers what
+
+Required Notice: Copyright 2026 The AIVERSE GENESIS SDK authors (https://github.com/chromealex/AIVERSE-SDK-GENESIS)
+
+This repository holds four things under four licences.
+
+1. The SDK: Apache License 2.0 (LICENSE-APACHE.txt).
+   You may build games and other products on it, paid ones too.
+
+       src/  studio/  templates/  skills/  morphospace/  research/  tests/
+       tools/android/  tools/bench/  tools/package/  tools/reproduce/ (without lunar/)  tools/validation/
+       examples/game/  examples/netplay/  examples/terraformer/  examples/tutorials/
+       examples/scene/ (without WildScene.cpp, Scene.cpp and kit/)
+       the programs and scripts that lie in examples/ itself, but not the seven named below
+       examples/atlas/words.js (Studio uses it)
+       the text of docs/ and everything else that is not named below
+
+2. The site, the common scene and the demos, their source code: PolyForm Noncommercial
+   License 1.0.0 (LICENSE-NONCOMMERCIAL.txt). You may read, run, change and share it for any
+   noncommercial purpose. You may not sell it, put it in a store or earn with it.
+
+       examples/atlas/  examples/catalog/  examples/craft/  examples/places/  examples/planet/
+       examples/planets/  examples/showcase/  examples/site/  examples/solar/  examples/stage/
+       examples/world/  examples/scene/WildScene.cpp  examples/scene/Scene.cpp
+       examples/atlas.py  examples/catalog.py  examples/coats.py  examples/evolution.py
+       examples/herds.py  examples/showcase.py  examples/site.py
+       tools/blender/  tools/cities/  tools/craft/  tools/globe/  tools/landmarks/  tools/macro/
+       tools/moon/  tools/places/  tools/plants/  tools/site/  tools/solar/  tools/street/
+       tools/traffic/  tools/world/  tools/reproduce/lunar/
+
+3. Models, textures, pictures, sounds, films, maps, texts and data in the folders of point 2, in
+   examples/scene/kit/, and the pictures, films and models in docs/: Creative Commons
+   Attribution-NonCommercial 4.0 International (LICENSE-CC-BY-NC.txt). Name "GENESIS" and link
+   to this repository when you share them.
+
+4. The papers: text, figures and data in paper/: Creative Commons Attribution 4.0 International
+   (LICENSE-CC-BY.txt). You may share, change and use them for any purpose, a commercial one
+   too, if you name the authors, link to the source and say what you changed. The scripts in
+   paper/ are Apache-2.0, as the programs in tools/reproduce/ that compute the data.
+
+LICENSE.map says the same file by file, in a form a program can read. Where the two differ,
+LICENSE.map is right.
+
+Work of other people inside these folders keeps its own licence, and nothing here narrows the
+rights that licence gives you: see NOTICE, the references of the papers, examples/solar/CREDITS.md and
+examples/site/sound/CREDITS.md. The 30 source models of examples/sources.json are CC0 1.0.
+
+The names GENESIS and AIVERSE, their logos and brand/ are not covered by any of these licences.
+
+Everything published before this text came into the main branch (December 2026), release 0.1.0
+among it, came out under the Apache License 2.0 and stays under it. The terms above hold for
+what is published since.
+
+Commercial use of points 2 and 3 needs a separate permission. Ask for it in an issue at
+https://github.com/chromealex/AIVERSE-SDK-GENESIS/issues.

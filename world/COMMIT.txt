@@ -1,0 +1,3 @@
+0dfaa18db7186568f28e4d14c26ecca3d9e732c0
+engine f18acca31b44afee6354142a221785f30477a3be
+Sources: branch claude/project-thread-eqdhbs: 4cda0a58d with the fixes named in CHANGELOG.md.

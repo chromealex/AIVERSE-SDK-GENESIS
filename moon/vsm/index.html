@@ -1,0 +1,1208 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07090c">
+<title>GENESIS · Moon</title>
+<script>// The Moon lives on the main screen of the site, which holds this page in a frame. Its own address leads there; ?alone stays.
+{const at=/\/moon\/(vsm\/)?(index\.html)?$/.exec(location.pathname);if(at&&self===top&&!/[?&]alone\b/.test(location.search))location.replace((at[1]?'../../':'../')+location.search+'#moon');}</script>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07090c;color:#fff;font:14px system-ui,sans-serif}
+canvas{display:block;width:100%;height:100%;outline:0;touch-action:none;
+cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='25' height='25' viewBox='0 0 25 25'%3E%3Cpath id='p' d='M12.5 1V9M12.5 16V24M1 12.5H9M16 12.5H24M12 12.5H13' stroke='black' stroke-width='3'/%3E%3Cpath d='M12.5 1V9M12.5 16V24M1 12.5H9M16 12.5H24M12 12.5H13' stroke='white'/%3E%3C/svg%3E") 12 12,crosshair}
+#clock{font:12px ui-monospace,monospace;color:#ffca88;margin-top:6px;text-shadow:0 1px 4px #000}
+@media(max-width:1100px){.controls{flex-wrap:wrap;justify-content:flex-end;max-width:65vw}}
+main{pointer-events:none;position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(16px,3vw,42px);background:linear-gradient(#0006,transparent 19%,transparent 72%,#000b)}
+header,footer,.brand,.controls,.group{display:flex;align-items:center}header,footer{justify-content:space-between}footer{align-items:flex-end;gap:12px}
+header{align-items:flex-start}
+.signature{flex:none;filter:drop-shadow(0 1px 3px #000b)}
+.powered{display:flex;align-items:center;gap:6px;margin-top:6px;font:500 10px/12px system-ui;color:#eee}
+.powered svg{width:63px;height:auto}
+html.touch .powered{font-size:9px;gap:4px;margin-top:4px}
+html.touch .powered svg{width:53px}
+.brand{font-size:13px;font-weight:650;letter-spacing:.25em;gap:12px}
+.brand:before{content:"";width:20px;height:20px;border-radius:100%;box-shadow:inset 6px -2px 0 #ffc275;border:1px solid #ffc275}
+small,#range,.caption{font:12px ui-monospace,monospace;letter-spacing:.07em;color:#ffca88}
+#range{font-size:14px;text-shadow:0 1px 5px #000}
+h1{font-size:clamp(20px,3vw,38px);font-weight:490;letter-spacing:-.03em;margin:4px 0}
+.controls{gap:20px;color:#eee;font-size:12px;text-shadow:0 1px 4px #000}
+.group{gap:5px;white-space:nowrap}kbd{border:1px solid #fff8;border-radius:4px;font:12px ui-monospace,monospace;background:#15151588;padding:3px 5px}
+#boot{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:20px;background:#07090c}
+#boot[hidden]{display:none}
+#boot:before{content:"";width:65px;height:65px;border:1px solid #61584b;box-shadow:inset 15px -4px 0 #ffca88;border-radius:50%}
+progress{width:186px;height:4px;accent-color:#ffc275}
+@media(max-width:850px){.controls{max-width:100%;justify-content:flex-start}footer{flex-direction:column;align-items:flex-start}.controls{gap:10px;flex-wrap:wrap}.extra{display:none}}
+@media(max-height:460px){h1,.caption{display:none}}
+#markers,#markerList{position:absolute;top:0;left:0;pointer-events:none;z-index:2}
+#markers span{position:absolute;display:grid;place-items:center;top:-8px;left:-8px;width:16px;height:16px;background:#1a1109dd;border:1px solid #ffc275;border-radius:50%;font:10px monospace;color:#ffe4b6;box-shadow:0 1px 5px #000}
+#markers span:empty{top:-4px;left:-4px;width:8px;height:8px;background:#ffc275;border:1px solid #231609}
+#markerList{z-index:3;font:12px/22px system-ui;background:#090e15ee;color:white;border-radius:5px;overflow:hidden}
+#markerList div{padding:0 8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#markerList .active{color:#ffc275;background:#31271c}
+#guide{position:absolute;z-index:1;pointer-events:none;background:#090e15d9;border-left:2px solid #ffc275;color:white;border-radius:4px;padding:5px 8px;line-height:1.4;font-size:12px}
+#guide{width:max-content;max-width:min(242px,75vw);background:#090e15ed;padding:8px 10px}
+#guide .facts{color:#ffd697;font-size:11px;margin-top:6px}
+#guide .note{color:#d9dee4;font-weight:400;margin-top:3px;line-height:1.35}
+#guide .status{color:#ffe0ac;font-weight:500;line-height:1.35;margin-top:5px}
+.walking #guide .status,.walking #guide .facts,.walking #guide .note{display:none}
+#guide small{display:block;font-size:10px;letter-spacing:0}
+#markers span.target{background:transparent;outline:1px solid #ffc275;box-shadow:0 0 0 2px #121212;width:14px;height:14px;left:-7px;top:-7px}
+/* Touch controls are passive geometry. Only InputFlow resolves their actions. */
+#touchHud{display:none;pointer-events:none}
+html.touch main{
+  --top:max(12px,env(safe-area-inset-top));--right:max(12px,env(safe-area-inset-right));
+  --bottom:max(12px,env(safe-area-inset-bottom));--left:max(12px,env(safe-area-inset-left));
+  padding:var(--top) var(--right) var(--bottom) var(--left);
+  z-index:3;background:linear-gradient(#0009,transparent 18%,transparent 65%,#000c)
+}
+html.touch #boot{z-index:5}
+html.walking canvas,html.touch canvas{cursor:none}
+#visor i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:3px;height:3px;border-radius:50%;background:#fffd;box-shadow:0 0 2px #000}
+html.touch .controls{display:none}
+html.touch .brand{gap:6px;letter-spacing:.16em;font-size:10px}
+html.touch .brand:before{width:16px;height:16px}
+html.touch header{align-items:flex-start}
+html.touch #range{font-size:12px}
+html.touch #level,html.touch #sun{font-size:10px!important;margin-top:3px!important}
+html.touch #clock{margin-top:4px;font-size:11px}
+html.touch footer{align-items:flex-start;flex-direction:column;gap:6px}
+html.touch footer>div:first-child{max-width:calc(100% - 54px)}
+html.touch .caption{font-size:10px;letter-spacing:.03em}
+html.touch h1{font-size:19px;margin:2px 0}
+html.touch #touchHud{display:grid;gap:10px;width:100%}
+#touchHud .hint{font-size:11px;line-height:1.55;text-shadow:0 1px 3px #000;max-width:calc(100% - 52px)}
+#touchHud .hint b{font-weight:550;color:#ffca88}
+#touchHud .tools{display:flex;gap:8px;align-items:end}
+#touchHud .rail{display:flex;overflow:hidden;border-radius:16px;background:#0b1019d9;
+  box-shadow:inset 0 0 0 1px #ffffff42,0 2px 12px #0003}
+#touchHud .zoom{position:absolute;bottom:var(--bottom);right:var(--right);flex-direction:column}
+#touchHud [data-tool]{width:44px;height:44px;display:grid;place-items:center;font:23px system-ui}
+#touchHud .time{color:#ffca88}
+#touchHud .rail [data-tool]+[data-tool]{box-shadow:inset 1px 0 #ffffff25}
+#touchHud .zoom [data-tool]+[data-tool]{box-shadow:inset 0 1px #ffffff25}
+#touchHud svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+html.touch #markerList{z-index:4}
+#markerList.chooser{font:14px/44px system-ui;border-radius:13px;
+  box-shadow:0 6px 24px #0006,inset 0 0 0 1px #ffffff42}
+#markerList.chooser div{padding:0 14px;box-shadow:inset 0 -1px #ffffff1a}
+#markerList.chooser .more{color:#ffca88}
+html.touch #guide{max-width:calc(100vw - 90px);min-height:44px}
+@media(max-width:350px){
+  html.touch .brand{font-size:9px}
+  html.touch .powered{font-size:8px}
+  html.touch .powered svg{width:45px}
+  html.touch #touchHud .hint{font-size:10px}
+}
+@media(max-width:309px){
+  html.touch #touchHud .zoom{bottom:calc(var(--bottom) + 52px)}
+}
+@media(max-height:460px){
+  html.touch #touchHud .hint{position:absolute;bottom:var(--bottom);left:calc(var(--left) + 242px);
+    max-width:calc(100% - var(--left) - var(--right) - 298px)}
+}
+@media(max-height:460px) and (max-width:630px){
+  html.touch #touchHud .hint{position:static;max-width:calc(100% - 52px)}
+}
+#eva{position:absolute;top:calc(clamp(16px,3vw,42px) + 52px);left:clamp(16px,3vw,42px);
+  display:flex;gap:8px;align-items:flex-start;color:#fff;z-index:4}
+#eva [data-tool]{display:flex;align-items:center;gap:8px;background:#090e15cc;
+  border:1px solid #ffffff50;border-radius:12px;padding:0 12px;min-height:44px;font:500 13px system-ui}
+#eva [hidden]{display:none}
+body.tracking #eva [data-tool="8"],body.tracking #markers,body.tracking #guide,body.tracking header>div:last-child,body.tracking footer{display:none}
+#orbitInfo{position:absolute;left:clamp(16px,3vw,42px);bottom:5%;font:13px system-ui;color:white;text-shadow:0 1px 5px #000;pointer-events:none}
+#orbitInfo strong{display:block;font-size:clamp(17px,2.4vw,27px);margin:6px 0}
+#orbitInfo output{color:#7decb1;font:12px monospace}
+#orbitInfo small{display:block;color:#ddd;margin-top:8px}
+#eva svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+#eva [aria-pressed=true],#eva .held{color:#ffca88;border-color:#ffc275;background:#24190edd}
+html.touch #eva{top:calc(var(--top) + 44px);left:var(--left);flex-direction:column}
+html.touch #eva kbd{display:none}
+@media(max-width:600px){#eva{flex-direction:column}#eva kbd{display:none}}
+.walking .controls .group:nth-child(4),.walking .controls .group:nth-child(6){display:none}
+#visor{position:absolute;inset:0;pointer-events:none;overflow:hidden;
+ background:radial-gradient(ellipse 66% 70% at 50% 49%,transparent 57%,#ffdb9210 79%,#87583238 89%,#12171dd9 96%,#020406 100%),
+ radial-gradient(ellipse 44% 17% at 50% 103%,rgb(213 230 248 / var(--mist,.02)),transparent);
+ box-shadow:inset 0 0 3vw #010408aa}
+#visor:before,#visor:after{content:"";position:absolute;inset:1% 2%;border-radius:46%;
+ background:radial-gradient(ellipse 62% 69% at 50% 51%,transparent 72%,#ffffff0a 83%,#fffff566 84%,transparent 85%);
+ mask-image:linear-gradient(125deg,#000 4%,transparent 29%,transparent 78%,#000)}
+#visor:after{inset:2% 3%;opacity:.52;transform:rotate(-3deg)}
+[data-life=inactive]{--pin:#ffda4a}
+[data-life=operating]{--pin:#57ed98}
+[data-life=failed]{--pin:#ff6565}
+[data-life=unknown]{--pin:#bcc6d4}
+[data-life=mixed]{--pin:#fff}
+#markers span{border-color:var(--pin);color:var(--pin)}
+#markers span:empty{background:var(--pin)}
+#markers span.target{outline-color:var(--pin);background:transparent}
+#markerList [data-life]::before{content:"●";color:var(--pin);margin-right:5px}
+#guide{border-color:var(--pin)}
+#guide .status{color:var(--pin)}
+#lro{position:absolute;left:0;top:0;z-index:2;pointer-events:none;color:#57ed98;font:11px system-ui}
+#lro b{position:absolute;left:-9px;top:-10px;font:18px/20px system-ui;text-align:center;width:18px;text-shadow:0 1px 3px black}
+#lro span{position:absolute;top:11px;left:-52px;background:#071311dc;white-space:nowrap;padding:2px 6px;border-radius:4px}
+#key{display:flex;gap:8px;font:11px system-ui;justify-content:flex-end;margin-top:6px;flex-wrap:wrap}
+#key span::before{content:"● ";color:var(--pin)}
+.walking #key{display:none}
+@media(max-width:600px){#key{max-width:145px;margin-left:auto;gap:1px 6px;font-size:10px}}
+</style>
+<canvas id="canvas" tabindex="0" aria-label="Moon. Click to select a site. Move with WASD, hold Shift for 5× speed and scroll to zoom. J and L adjust solar time. K resets lighting. F toggles astronaut mode. Press Space to jump."></canvas>
+<div id="lro" hidden><b>➤</b><span></span></div><div id="guide" hidden></div><div id="markers"></div><div id="markerList" hidden></div>
+<div id="visor" hidden aria-hidden="true"><i></i></div>
+<main>
+<header><div class="signature"><div class="brand">GENESIS</div><div class="powered" aria-label="Powered by AIVERSE">Powered by <svg xmlns="http://www.w3.org/2000/svg" width="1468" height="216" viewBox="0 -4 734 108"><g fill="#F3EFE8"><path transform="translate(0 0)" d="M0 100 48 0H80L128 100H97L87.4 80H49L59.56 58H76.84L64 31.25 31 100Z"/><path transform="translate(134 0)" d="M0 0H27V100H0Z"/><path transform="translate(167 0)" d="M0 0H31L64 68.75 97 0H128L80 100H48Z"/><path transform="translate(301 0)" d="M0 0H102L91.44 22H10.56ZM18.72 39H84L73.44 61H18.72L24 50ZM10.56 78H102L91.44 100H0Z"/><path transform="translate(410 0)" d="M0 100V0H62C87 0 100 12 100 32Q100 57 75 63L106 100H72L34 44H59Q73 44 73 33Q73 22 59 22H27V100Z"/><path transform="translate(520 0)" d="M105 31H76Q74 17 51 17C37 17 30 21 30 27C30 43 107 23 107 68C107 92 87 104 54 104Q3 104 0 68H30Q32 83 55 83C70 83 78 79 78 72C78 55 1 76 1 31C1 9 21 -4 52 -4Q101 -4 105 31Z"/><path transform="translate(632 0)" d="M0 0H102L91.44 22H10.56ZM18.72 39H84L73.44 61H18.72L24 50ZM10.56 78H102L91.44 100H0Z"/></g></svg></div></div><div style="text-align:right"><output id="range"></output><div id="level" style="font:11px monospace;margin-top:8px;color:#ddd"></div><div id="clock" aria-label="Local solar time"></div><div id="sun" style="font:11px monospace;color:#ffc275"></div><div id="key"><span data-life="operating">Active</span><span data-life="inactive">Inactive</span><span data-life="failed">Never started</span><span data-life="unknown">Unknown</span></div></div></header>
+<div id="orbitInfo" hidden>NASA · USA · 2009 jun 18<strong>Lunar Reconnaissance Orbiter</strong><output></output><small>Mapping the Moon · Drag to rotate · Scroll out to return to orbit</small></div>
+<div id="eva">
+  <span role="button" data-tool="8" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13V9a7 7 0 0 1 14 0v4a7 7 0 0 1-14 0ZM5 9H3v5h2m14-5h2v5h-2M7 18l-2 3h14l-2-3"/><rect x="7.5" y="7" width="9" height="6" rx="2.5"/></svg>Astronaut<kbd>F</kbd></span>
+  <span role="button" data-tool="10" aria-pressed="true" hidden>Sound on</span>
+  <span role="button" data-tool="9" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M5 20h14"/></svg>Jump<kbd>Space</kbd></span>
+</div>
+<footer>
+<div><div class="caption"></div><h1>Moon</h1><div id="stream" role="status"></div></div>
+<div class="controls">
+<div class="group"><kbd>J</kbd><kbd>L</kbd> time <kbd>K</kbd> reset</div>
+<div class="group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</div>
+<div class="group"><kbd>Shift</kbd> <span id="boost">×5</span></div>
+<div class="group"><svg width="16" height="22" viewBox="0 0 16 22" fill="none" stroke="white"><rect x="1" y="1" width="14" height="20" rx="7"/><path d="M8 5v5" stroke-width="2"/></svg>zoom</div>
+<div class="group extra"><kbd>LMB</kbd> select / look</div><div class="group"><kbd>H</kbd> horizon</div>
+</div>
+<div id="touchHud">
+  <div class="hint"><b>One finger</b> · drag to look, tap to select<br><b>Two fingers</b> · pan and pinch to zoom</div>
+  <div class="tools">
+    <div class="rail">
+      <span data-tool="3" aria-label="Horizon"><svg viewBox="0 0 24 24"><path d="M2 15h20M6 15a6 6 0 0 1 12 0M12 4v2M4 7l2 2m14-2-2 2M7 19h10"/></svg></span>
+      <span data-tool="4" aria-label="Return to orbit"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="12" ry="3.5" transform="rotate(-35 12 12)"/></svg></span>
+    </div>
+    <div class="rail time">
+      <span data-tool="5" aria-label="Rewind time">‹</span>
+      <span data-tool="7" aria-label="Reset solar time"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg></span>
+      <span data-tool="6" aria-label="Advance time">›</span>
+    </div>
+    <div class="rail zoom">
+      <span data-tool="1" aria-label="Zoom in">+</span><span data-tool="2" aria-label="Zoom out">−</span>
+    </div>
+  </div>
+</div></footer>
+</main>
+<div id="boot" role="status"><small id="status">LOADING MOON</small><progress max="3"></progress></div>
+<script>
+'use strict';
+const assets={"size":2155744,"parts":[{"path":"7bebb06196250bd5938f0170854f435f73aebda9a40adaf6f4bf9c5a542a21ba.pack","offset":0,"length":2155744,"integrity":"sha256-e+uwYZYlC9WTjwFwhU9DX3OuvamkCtr29L+cWlQqIbo=","gzip":true}],"script":{"path":"0cc92af034fc1943fc46d7b268a86e468a953c6f5a82e812ebdae5a47771a10d.js","integrity":"sha256-DMkq8DT8GUP8RteyaKhuRoqVPG9agugS69rlpHdxoQ0="},"wasm":{"path":"d09cf5306d0c76aeac4305c6e5d18eae319d9b3cd1d996de2f954a4f6ba6ab90.pack","integrity":"sha256-0Jz1MG0Mdq6sQwXG5dGOrjGdmzzR2ZbeL5VKT2umq5A=","gzip":true},"orbit":[{"path":"0e9f1e728d97eff3a9a0cdc5541a2ff774cf42ce852a05a4f6c2bf953bf15223.jpg","integrity":"sha256-Dp8eco2X7/OpoM3FVBov93TPQs6FKgWk9sK/lTvxUiM=","length":370115,"color":{"path":"24632ad783b0dd78a6dd4d9f49808cdf3bed5d9da033870f5c9a4d1be3c7d83e.jpg","integrity":"sha256-JGMq14Ow3Xim3U2fSYCM3zvtXZ2gM4cPXJpNG+PH2D4=","length":149761}},{"path":"6a19a00c2ea147d1557b9f38c4333cffb6e8c7e1cde25ab9a72b9a4f77d5ec6b.jpg","integrity":"sha256-ahmgDC6hR9FVe584xDM8/7box+HN4lq5pyuaT3fV7Gs=","length":354295,"color":{"path":"d1a8fb7a68a18eb40e7924a2cc09e372c1c8c71ccd1fc37551d970c5bdfa0ab1.jpg","integrity":"sha256-0aj7emihjrQOeSSizAnjcsHIxxzNH8N1Udlwxb36CrE=","length":148373}},{"path":"e2e2b78b5a00f46a357c5594006d594082338d65fcf928db3c5ac6f9aa9f494e.jpg","integrity":"sha256-4uK3i1oA9Go1fFWUAG1ZQIIzjWX8+SjbPFrG+aqfSU4=","length":285654,"color":{"path":"4f45c1862580d3498d347ee7ad7de82f9df04c56bcdd2b11c0eb31efe7347efd.jpg","integrity":"sha256-T0XBhiWA00mNNH7nrX3oL53wTFa83SsRwOsx7+c0fv0=","length":134781}},{"path":"36d85194b2bada6f93a3c5155048e5c4d60570bb9843e48bb100d39aec445b47.jpg","integrity":"sha256-NthRlLK62m+To8UVUEjlxNYFcLuYQ+SLsQDTmuxEW0c=","length":253615,"color":{"path":"a5758f28fa40b467f875c45ce417fa15297a2bfee453630b3d210591f87ff65d.jpg","integrity":"sha256-pXWPKPpAtGf4dcRc5Bf6FSl6K/7kU2MLPSEFkfh/9l0=","length":137844}},{"path":"ec8375e5c32bb7d0bf71117bd534bf921c494ccbcf5f91f2466ffe71658711c0.jpg","integrity":"sha256-7IN15cMrt9C/cRF71TS/khxJTMvPX5HyRm/+cWWHEcA=","length":260742,"color":{"path":"db62be8e18e95b10fdfee311cf186bb64db2c3a97d68c569b9312d5d119ffac5.jpg","integrity":"sha256-22K+jhjpWxD9/uMRzxhrtk2yw6l9aMVpuTEtXRGf+sU=","length":136944}},{"path":"5d142e1bd6b4198ffd00efddf3a2c2bb349e041c4360b48fbb77ea4e56f83f14.jpg","integrity":"sha256-XRQuG9a0GY/9AO/d86LCuzSeBBxDYLSPu3fqTlb4PxQ=","length":345783,"color":{"path":"d7360eead1e35e665ee0b1a7f8170a220ae66282509ced3c0e3588def18876c4.jpg","integrity":"sha256-1zYO6tHjXmZe4LGn+BcKIgrmYoJQnO08DjWI3vGIdsQ=","length":141151}},{"path":"e5bc86b01dec89f30c782e3be5e82f26f97d2e1f00f843d343acf936d744919a.jpg","integrity":"sha256-5byGsB3sifMMeC475egvJvl9Lh8A+EPTQ6z5NtdEkZo=","length":376051,"color":{"path":"68943877cc122a389f9b4ab0d68164d16a4e80e4a508b217e17f2a7aa32e0a28.jpg","integrity":"sha256-aJQ4d8wSKjifm0qw1oFk0WpOgOSlCLIX4X8qeqMuCig=","length":137392}},{"path":"af28eabbfb8b0aaa26bd218f116da71251326a6afe0de635851654d05d6394f1.jpg","integrity":"sha256-ryjqu/uLCqomvSGPEW2nElEyamr+DeY1hRZU0F1jlPE=","length":379527,"color":{"path":"628671f29fbf56a7a7f154bf45aec8ad2822dc46ddbe77ce8a437119e3ab5c07.jpg","integrity":"sha256-YoZx8p+/Vqen8VS/Ra7IrSgi3EbdvnfOikNxGeOrXAc=","length":151074}},{"path":"36907099ca69c0ecef1aecf8c5c28dc628165c5975a9b185b0d6534db7bfa8e8.jpg","integrity":"sha256-NpBwmcppwOzvGuz4xcKNxigWXFl1qbGFsNZTTbe/qOg=","length":430750,"color":{"path":"0cecdb931f421e149400320ca3f71a5b0879a17629116589e7a1ac6707bf84f9.jpg","integrity":"sha256-DOzbkx9CHhSUADIMo/caWwh5oXYpEWWJ56GsZwe/hPk=","length":196264}},{"path":"b06184647228536d5b4a4ccbf57a0e132066522bfe2cc35ddb3c3021ad443c91.jpg","integrity":"sha256-sGGEZHIoU21bSkzL9XoOEyBmUiv+LMNd2zwwIa1EPJE=","length":422548,"color":{"path":"56e5ca5959058ba5fa79a8b65d62a21859cd6fe8d128a7a47135799180da24c4.jpg","integrity":"sha256-VuXKWVkFi6X6eai2XWKiGFnNb+jRKKekcTV5kYDaJMQ=","length":205475}},{"path":"dad34d2068e20d943f73e476271984c0931cc75d1e37d34031949839d2bfba93.jpg","integrity":"sha256-2tNNIGjiDZQ/c+R2JxmEwJMcx10eN9NAMZSYOdK/upM=","length":197550,"color":{"path":"60d3213f7d81464872da71286ae6db8860a9bb3d421e9a28ee658f605f0f08de.jpg","integrity":"sha256-YNMhP32BRkhy2nEoaubbiGCpuz1CHpoo7mWPYF8PCN4=","length":174319}},{"path":"616f47fe8acdb9ba8cbfbc4b4ad4fcf22e995c3473771c582a7694e41d9d1eea.jpg","integrity":"sha256-YW9H/orNubqMv7xLStT88i6ZXDRzdxxYKnaU5B2dHuo=","length":150259,"color":{"path":"b04d9af2b9aab29dd8203c4cb5f8127e3281bf0460c2f42dd36558a03d5b36f9.jpg","integrity":"sha256-sE2a8rmqsp3YIDxMtfgSfjKBvwRgwvQt02VYoD1bNvk=","length":161821}},{"path":"73986ad79686abbc326688616341686655d807d839a408fd5b3ebd99d4941a2d.jpg","integrity":"sha256-c5hq15aGq7wyZohhY0FoZlXYB9g5pAj9Wz69mdSUGi0=","length":229428,"color":{"path":"38ad87ed08e816c44dbff010a47427ef212f106d4d7fd38b88191a93fa6c31e1.jpg","integrity":"sha256-OK2H7QjoFsRNv/AQpHQn7yEvEG1Nf9OLiBkak/psMeE=","length":181912}},{"path":"f7732ff6970658a6bef023ec50aa2f154c40f29adeffddaf1b0f915f33a3e96c.jpg","integrity":"sha256-93Mv9pcGWKa+8CPsUKovFUxA8pre/92vGw+RXzOj6Ww=","length":343468,"color":{"path":"523a0240c82bb3fb5c98679e7c342e1955e25abbd5f4a663fff362812af24000.jpg","integrity":"sha256-UjoCQMgrs/tcmGeefDQuGVXiWrvV9KZj//NigSryQAA=","length":212265}},{"path":"4348e024926802c4d39113da9983d28ca95217f21cf31bf59eea13907a47e01e.jpg","integrity":"sha256-Q0jgJJJoAsTTkRPamYPSjKlSF/Ic8xv1nuoTkHpH4B4=","length":396092,"color":{"path":"e7ab235536618b5c1561766d4f3a387a9aeb5a71eeacc46dcf167fd06526af51.jpg","integrity":"sha256-56sjVTZhi1wVYXZtTzo4eprrWnHurMRtzxZ/0GUmr1E=","length":211404}},{"path":"b40bfea43c5fea4aee978a0aafbc8f04c984e1c1fc5c0db9ff6ded0dce56505f.jpg","integrity":"sha256-tAv+pDxf6krul4oKr7yPBMmE4cH8XA25/23tDc5WUF8=","length":431612,"color":{"path":"7680dc0e22318766bcc706b92715044906dab97ec35e305ea97569ad1b7dcac3.jpg","integrity":"sha256-doDcDiIxh2a8xwa5JxUESQbauX7DXjBeqXVprRt9ysM=","length":208553}},{"path":"bebaba91c1abce7a9f398035bb681b74d4706c4503e0bfd110eba3a790d95945.jpg","integrity":"sha256-vrq6kcGrznqfOYA1u2gbdNRwbEUD4L/REOujp5DZWUU=","length":411546,"color":{"path":"bdfe54035f85c98b1a1818d017e1aa4dd865229dcc87cbab99e183a586277434.jpg","integrity":"sha256-vf5UA1+FyYsaGBjQF+GqTdhlIp3Mh8urmeGDpYYndDQ=","length":208894}},{"path":"6bb0a13c8ea10a6f0a425826f4292df7463c34a5a6ef183066cb2c4a900cb292.jpg","integrity":"sha256-a7ChPI6hCm8KQlgm9Ckt90Y8NKWm7xgwZsssSpAMspI=","length":424535,"color":{"path":"5c09d910b42ec2f0571f73a4d3d1df91c0391cb827b1f561098cc8aa61ed49fc.jpg","integrity":"sha256-XAnZELQuwvBXH3Ok09HfkcA5HLgnsfVhCYzIqmHtSfw=","length":208536}},{"path":"59017a6cef53c6e422f76d82b864c06cd38ece73cd2cdacfa9e48f9f0a95bf9e.jpg","integrity":"sha256-WQF6bO9TxuQi922CuGTAbNOOznPNLNrPqeSPnwqVv54=","length":359121,"color":{"path":"1659a22f984393827119228abb7fa7ad61bdbead7a9dad2a161d16a1cf588051.jpg","integrity":"sha256-FlmiL5hDk4JxGSKKu3+nrWG9vq16na0qFh0Woc9YgFE=","length":219899}},{"path":"01b8b3798d648fe7288571645b457c773b46864a3d2f432d05b167c3ef91b766.jpg","integrity":"sha256-AbizeY1kj+cohXFkW0V8dztGhko9L0MtBbFnw++Rt2Y=","length":254230,"color":{"path":"455fce395c6f82ddf792324f21ed70fc965935a914d7213ac218db1da42dc031.jpg","integrity":"sha256-RV/OOVxvgt33kjJPIe1w/JZZNakU1yE6whjbHaQtwDE=","length":193330}},{"path":"cfe97cf9e4f25aec6e4d374ec2641a95d990e65a3690059bb6be1dcfd8097ad3.jpg","integrity":"sha256-z+l8+eTyWuxuTTdOwmQaldmQ5lo2kAWbtr4dz9gJetM=","length":368587,"color":{"path":"ceb791776721eff3497c0f9e70c0c3785efb3fdc694aff0f58e43beb731b3110.jpg","integrity":"sha256-zreRd2ch7/NJfA+ecMDDeF77P9xpSv8PWOQ763MbMRA=","length":204742}},{"path":"4125933807b33b7d2c9ea662ee6076d46cb96367540a185ca5cbe6a22b15d41f.jpg","integrity":"sha256-QSWTOAezO30snqZi7mB21Gy5Y2dUChhcpcvmoisV1B8=","length":358297,"color":{"path":"d5fe03c3d70d8e0be7a0349c797ccacf439d5c5e638c9a24f40e74aa2e76b70a.jpg","integrity":"sha256-1f4Dw9cNjgvnoDSceXzKz0OdXF5jjJok9A50qi52two=","length":206673}},{"path":"7e37211162b7461ca2323a31791c17666d795e11e6849adc375e1457621a00cc.jpg","integrity":"sha256-fjchEWK3RhyiMjoxeRwXZm15XhHmhJrcN14UV2IaAMw=","length":401068,"color":{"path":"6404e859609359031e2f8f91db0a38cf55dc7c25844cf4956179732ac5d81700.jpg","integrity":"sha256-ZAToWWCTWQMeL4+R2wo4z1XcfCWETPSVYXlzKsXYFwA=","length":217076}},{"path":"3e2bf7c0d7e816c88faeb904fa6aa04c4eaab936aa41f1d0cd0c89e0e44bc105.jpg","integrity":"sha256-Piv3wNfoFsiPrrkE+mqgTE6quTaqQfHQzQyJ4ORLwQU=","length":420639,"color":{"path":"c29d023c789d59156b0dfcc863d6c84de8162c62cdab652f87d5503332ccb7cf.jpg","integrity":"sha256-wp0CPHidWRVrDfzIY9bITegWLGLNq2Uvh9VQMzLMt88=","length":232902}},{"path":"ee16df4fb372ea49bbdd4892a9a8c816ba3d853e0511e0b211de301d841c364c.jpg","integrity":"sha256-7hbfT7Ny6km73UiSqajIFro9hT4FEeCyEd4wHYQcNkw=","length":358274,"color":{"path":"25927793219cc7ac8f69bc01538f63f942e5e7fa0969cc75a68ce0465952e2d2.jpg","integrity":"sha256-JZJ3kyGcx6yPabwBU49j+ULl5/oJacx1pozgRllS4tI=","length":152835}},{"path":"862a9b745c09ebcc84ea28553f86c8c7993e052eae277c4ffc66c49543a19b15.jpg","integrity":"sha256-hiqbdFwJ68yE6ihVP4bIx5k+BS6uJ3xP/GbElUOhmxU=","length":372728,"color":{"path":"5e0c58e4bab1c1d19bcbc77337afe95f4da394b9118ef1883ecf6f3cc80a1b69.jpg","integrity":"sha256-XgxY5LqxwdGby8dzN6/pX02jlLkRjvGIPs9vPMgKG2k=","length":157355}},{"path":"f29f3890f1509db48e98a5ded1d0f585d07a31972cc2809c31096c33bb2076e2.jpg","integrity":"sha256-8p84kPFQnbSOmKXe0dD1hdB6MZcswoCcMQlsM7sgduI=","length":363264,"color":{"path":"6204a563cb18ff2c306f4811d8515e9935c3ecc3263ed4dfeaf641579ea773f6.jpg","integrity":"sha256-YgSlY8sY/ywwb0gR2FFemTXD7MMmPtTf6vZBV56nc/Y=","length":152651}},{"path":"43e0af11f5a82fa514d1170b785fb5cfe4998abd91904746bfc05c64d5c96cee.jpg","integrity":"sha256-Q+CvEfWoL6UU0RcLeF+1z+SZir2RkEdGv8BcZNXJbO4=","length":351560,"color":{"path":"d82a004b6113a323d02b0f666b56af3ab19d61a245d9686d9ce729b2ab0fe307.jpg","integrity":"sha256-2CoAS2EToyPQKw9ma1avOrGdYaJF2WhtnOcpsqsP4wc=","length":137353}},{"path":"fc81db990858b46b521fcc7494430c912980193d0554a9c5c429a189d83719b8.jpg","integrity":"sha256-/IHbmQhYtGtSH8x0lEMMkSmAGT0FVKnFxCmhidg3Gbg=","length":346144,"color":{"path":"b83690d89184d131a734b62674eaddaf26749d47e272bd4f51f3a6aa09417b9e.jpg","integrity":"sha256-uDaQ2JGE0TGnNLYmdOrdryZ0nUficr1PUfOmqglBe54=","length":139805}},{"path":"26861aa5ace9c46c62513f5e8ad2166fa502b7bcd674042f3875c5158e3c0ee9.jpg","integrity":"sha256-JoYapazpxGxiUT9eitIWb6UCt7zWdAQvOHXFFY48Duk=","length":328894,"color":{"path":"53a7d63fe64cdf337c4a4184be46a847727c711e136a74af63e5ffb305bff49d.jpg","integrity":"sha256-U6fWP+ZM3zN8SkGEvkaoR3J8cR4TanSvY+X/swW/9J0=","length":154037}},{"path":"a4a4343116b9d8d45e931acead7215286bf623f954b7f3ecaee7d27000ad7968.jpg","integrity":"sha256-pKQ0MRa52NRekxrOrXIVKGv2I/lUt/PsrufScACteWg=","length":324455,"color":{"path":"0938986e2125c34eaae7ee229f6a01761b1169741eed1c7d004b04fb14ecf695.jpg","integrity":"sha256-CTiYbiElw06q5+4in2oBdhsRaXQe7Rx9AEsE+xTs9pU=","length":157327}},{"path":"b7d3b053d07e7bbb871984fdd02cb3bab85db59cec305bfd203a858736813432.jpg","integrity":"sha256-t9OwU9B+e7uHGYT90CyzurhdtZzsMFv9IDqFhzaBNDI=","length":338248,"color":{"path":"0e03d15ceb394e83675a2b02033a9b7c0cbddbbbf4b8ddb794d68b0a6fe61601.jpg","integrity":"sha256-DgPRXOs5ToNnWisCAzqbfAy927v0uN23lNaLCm/mFgE=","length":157569}}],"tracks":{"boots":{"lat":0.6742585019211955,"lon":23.47271882696621,"yaw":2.656776387417658,"tilt":0.55,"distance":0.79,"mission":"Apollo 11","source":"mapped","section":259},"lrv":{"lat":20.191845954557873,"lon":30.768738602126593,"yaw":1.3555129631840461,"tilt":0,"distance":3.8,"mission":"Apollo 17","source":"stations","section":2105},"lunokhod":{"lat":38.23751331153541,"lon":-35.001572401673215,"yaw":-2.601209889714474,"tilt":0,"distance":3.5,"mission":"Luna 17","source":"reconstructed","section":2126},"yutu":{"lat":44.12155380743149,"lon":-19.511676828988854,"yaw":0.02482401398354214,"tilt":0,"distance":2.4,"mission":"Chang'e 3","source":"chart","section":2128}},"trackCounts":{"mapped":2105,"stations":2,"reconstructed":15,"navigation":8,"chart":2},"craters":{"Copernicus":{"lat":9.6209,"lon":-20.07860000000005,"yaw":0.08,"tilt":0,"distance":142183,"mission":"Copernicus"},"Little West":{"lat":0.6743,"lon":23.475599999999986,"yaw":0.08,"tilt":0,"distance":59,"mission":"Little West"},"Titov":{"lat":28.5505,"lon":150.28520000000003,"yaw":0.08,"tilt":0,"distance":70000,"mission":"Titov"},"Tycho":{"lat":-43.2958,"lon":-11.21530000000007,"yaw":0.08,"tilt":0,"distance":126235,"mission":"Tycho"}},"surface":[{"path":"1fa5953467a61e169c4632d110df3e0b63f1faa1f35a27cec7c8d2dab2f67e0b.pack","integrity":"sha256-H6WVNGemHhacRjLREN8+C2Px+qHzWifOx8jS2rL2fgs=","name":"tracks.bin","gzip":true,"length":297708},{"path":"35f68ced59e80cbdcd366bef7a628d39f03db59e69f9db639f887919d1bd241c.pack","integrity":"sha256-NfaM7VnoDL3NNmvvemKNOfA9tZ5p+dtjn4h5GdG9JBw=","name":"atlas.bin","gzip":true,"length":37329994},{"path":"af49d9c8c9fc548e451a5a540904bba3ec62e1dfc2dfdd89beea9efa7163ed47.pack","integrity":"sha256-r0nZyMn8VI5FGlpUCQS7o+xi4d/C392Jvuqe+nFj7Uc=","name":"landing.glb","gzip":true,"length":611452},{"path":"9f040dead5828ef4ee598f552d75d87467b404de204f50a45d3f169f5ffd8f7c.pack","integrity":"sha256-nwQN6tWCjvTuWY9VLXXYdGe0BN4gT1CkXT8Wn1/9j3w=","name":"landing.bin","gzip":true,"length":528390},{"path":"e7f4fb0dbceae3ff35ce5a5d2a8c7a8875cbe5c1dc25c64aa0102ec73101285b.pack","integrity":"sha256-5/T7Dbzq4/81zlpdKox6iHXL5cHcJcZKoBAuxzEBKFs=","name":"craters.tsv","gzip":true,"length":56365}],"hardware":{"alsep":{"path":"d634fa2f872a62786af60e04b71297998f7e4e2c2914d5ffed7c56d4cb463090.pack","integrity":"sha256-1jT6L4cqYnhq9g4EtxKXmY9+TiwpFNX/7XxW1MtGMJA=","gzip":true,"length":642768},"blue_ghost":{"path":"4a26febb42b04a4e5840730530de45e4538442bd8b50ea26df438d4b93d58c6a.pack","integrity":"sha256-Sib+u0KwSk5YQHMFMN5F5FOEQr2LUOom30ONS5PVjGo=","gzip":true,"length":2859264},"change_lander":{"path":"c3a6d02ba643a75289e318de4d6e8965dcbee2cea3ac008b1f764d02dc86a845.pack","integrity":"sha256-w6bQK6ZDp1KJ4xjeTW6JZdy+4s6jrACLH3ZNAtyGqEU=","gzip":true,"length":2912216},"change_return":{"path":"841be098b226eae0f858f1b0572df3ef5976ea5cb308a60c03a43522cdfe40dd.pack","integrity":"sha256-hBvgmLIm6uD4WPGwVy3z71l26lyzCKYMA6Q1Is3+QN0=","gzip":true,"length":2817604},"impact":{"path":"1935c21a5cce63d641df00d037c08e21842af6bfcb327a5ee00997b330a36b94.pack","integrity":"sha256-GTXCGlzOY9ZB3wDQN8COIYQq9r/LMnpe4AmXszCja5Q=","gzip":true,"length":27368},"lm":{"path":"c5cc2d0ae73f85fd41fc967f2c89bff7c464300ba979129ea3e7b3c3cfe06ec5.pack","integrity":"sha256-xcwtCuc/hf1B/JZ/LIm/98RkMAupeRKeo+ezw8/gbsU=","gzip":true,"length":3648380},"lm11":{"path":"e613f9ead397e997c843a8bd21b34f5065166abed9ffdbca712c82e725bbc910.pack","integrity":"sha256-5hP56tOX6ZfIQ6i9IbNPUGUWar7Z/9vKcSyC5yW7yRA=","gzip":true,"length":3708424},"lro":{"path":"dade4317d44d909e30d6aa0ec5ac28900a02deaed31b817e2eaebdf5fd707aec.pack","integrity":"sha256-2t5DF9RNkJ4w1qoOxawokAoC3q7TG4F+Lq699f1weuw=","gzip":true,"length":2928716},"lrrr":{"path":"f16db4bea4255f9d6cee28399e5fe5381f51cc9e83a7d6dae29f35f52dc247c6.pack","integrity":"sha256-8W20vqQlX51s7ig5nl/lOB9RzJ6Dp9ba4p819S3CR8Y=","gzip":true,"length":601572},"lrv":{"path":"027b790cb68acc31f466b23c2de302381198a7fa963aa166c2b37cd03d0bff1b.pack","integrity":"sha256-Ant5DLaKzDH0ZrI8LeMCOBGYp/qWOqFmwrN80D0L/xs=","gzip":true,"length":4027480},"luna_return":{"path":"ba22b977d15280620ff75134ab184952fc8c1510aa606b1200311dd4d92dd38a.pack","integrity":"sha256-uiK5d9FSgGIP91E0qxhJUvyMFRCqYGsSADEd1Nkt04o=","gzip":true,"length":3293240},"luna_rover":{"path":"55561cee9fa1aa93fa3c38dd5a9d70e914520fb155c887a5ee8b568c66751ae3.pack","integrity":"sha256-VVYc7p+hqpP6PDjdWp1w6RRSD7FVyIel7otWjGZ1GuM=","gzip":true,"length":3787520},"lunokhod":{"path":"cc468c9d9ee646afb624a8dc9f472525b5892c27410f7974547ba437480a521e.pack","integrity":"sha256-zEaMnZ7mRq+2JKjcn0clJbWJLCdBD3l0VHukN0gKUh4=","gzip":true,"length":4612556},"nova_c":{"path":"e7e323a4186fcb0c98fdccebac522f14f693da12a62f96be5304b0662572be8f.pack","integrity":"sha256-5+MjpBhvywyY/czrrFIvFPaT2hKmL5a+UwSwZiVyvo8=","gzip":true,"length":2976696},"pragyan":{"path":"d899fbe4fecac5da07b7cab89a95e1c998aa9074df4bb46a5be63ca061940d4c.pack","integrity":"sha256-2Jn75P7KxdoHt8q4mpXhyZiqkHTfS7RqW+Y8oGGUDUw=","gzip":true,"length":1731964},"pse":{"path":"5c86f413f4e93b3faff2b928cdcb261e7dc71cc347beda528fe19d53bcbba1bb.pack","integrity":"sha256-XIb0E/TpOz+v8rkozcsmHn3HHMNHvtpSj+GdU7y7obs=","gzip":true,"length":1122160},"sep":{"path":"1ad5fbdce6825a07fe72b12eee2ab76a2e62e1f14a0e8ae37fc60c41073bf639.pack","integrity":"sha256-GtX73OaCWgf+crEu7iq3ai5i4fFKDorjf8YMQQc79jk=","gzip":true,"length":304564},"slim":{"path":"8ed4544c163b54b6116a9e1ea28d3fd951b5ed1956992369b86b8d20e4030864.pack","integrity":"sha256-jtRUTBY7VLYRap4eoo0/2VG17RlWmSNpuGuNIOQDCGQ=","gzip":true,"length":2789688},"suit":{"path":"37e62e2b8194b4a5250894a4a1607a2168f60d3d9ffd922ab7fb43ec7ebcc563.pack","integrity":"sha256-N+YuK4GUtKUlCJSkoWB6IWj2DT2f/ZIqt/tD7H68xWM=","gzip":true,"length":1713508},"surveyor":{"path":"a4deae0ad90982e11749756ddfec1e125eafaeb1b1819f31d95916d760bbfe1e.pack","integrity":"sha256-pN6uCtkJguEXSXVt3+weEl6vrrGxgZ8x2VkW12C7/h4=","gzip":true,"length":2173512},"vikram":{"path":"a945b5e97e4a08e8581fcb71a3a589d3103da25c4fe525dd76e1a14858e53daa.pack","integrity":"sha256-qUW16X5KCOhYH8txo6WJ0xA9olxP5SXdduGhSFjlPao=","gzip":true,"length":2708484},"yutu":{"path":"c929822a5793496ec81ef92bb9638894ef0cb941640a81b1030313bb93a2bfee.pack","integrity":"sha256-ySmCKleTSW7IHvkruWOIlO8MuUFkCoGxAwMTu5Oiv+4=","gzip":true,"length":3007340}}};
+const query=new URLSearchParams(location.search);
+const trackKey=query.get("track");
+const craterName=query.get("crater");
+const crater=Object.prototype.hasOwnProperty.call(assets.craters,craterName)?assets.craters[craterName]:null;
+const track=crater || (Object.prototype.hasOwnProperty.call(assets.tracks,trackKey)?assets.tracks[trackKey]:null);
+const trackRange=Number(query.get("distance"));
+const canvas=document.getElementById('canvas'),boot=document.getElementById('boot'),bar=boot.querySelector('progress');
+const label=document.getElementById('status'),range=document.getElementById('range');
+// Tiled phone GPUs resolve four samples in tile memory. This replaces the
+// temporal and morphological passes, which need full-screen targets there.
+if(query.get('profile')==='phone'||(query.get('profile')!=='full'&&matchMedia('(pointer:coarse)').matches)){
+  const open=canvas.getContext;
+  canvas.getContext=function(type,options){return open.call(this,type,{...options,antialias:true});};
+}
+// Opt-in command counters for the WebGL canvas. Keep normal playback
+// free of wrappers, forced readbacks and synchronous driver queries.
+if(new URLSearchParams(location.search).get('gpuStats')==='1' && window.WebGL2RenderingContext){
+  const stats=window.lunarGpuStats={draws:0,indices:0,bufferData:0,bufferSubData:0,indexBytes:0,uniformBytes:0};
+  const gl=WebGL2RenderingContext.prototype;
+  for(const name of ['bufferData','bufferSubData','drawElements','drawElementsInstanced','drawArrays','drawArraysInstanced']){
+    const submit=gl[name];
+    gl[name]=function(...args){
+      if(this.canvas===canvas){
+        if(name.startsWith('draw')){
+          stats.draws++;
+          if(name.startsWith('drawElements'))stats.indices+=args[1]*(args[4]??1);
+        }else{
+          stats[name]++;
+          const src=args[name==='bufferData'?1:2];
+          const stride=src?.BYTES_PER_ELEMENT||1;
+          const bytes=typeof src==='number'?src:args[4]?args[4]*stride:
+            Math.max(0,(src?.byteLength||0)-stride*(args[3]||0));
+          if(args[0]===this.ELEMENT_ARRAY_BUFFER)stats.indexBytes+=bytes;
+          if(args[0]===this.UNIFORM_BUFFER)stats.uniformBytes+=bytes;
+        }
+      }
+      return submit.apply(this,args);
+    };
+  }
+}
+function failed(error) {
+  console.error(error);
+  boot.hidden=false;
+  label.textContent='Unable to open the scene. Check WebGL 2 support and reload.';
+  bar.hidden=true;
+}
+let completed=0;
+function report() {
+  bar.value=++completed;
+  if(completed===3) label.textContent='PREPARING VIEW';
+}
+async function download(file) {
+  const response=await fetch(file.path,{cache:'force-cache',integrity:file.integrity});
+  if (!response.ok) throw Error('HTTP '+response.status);
+  return file.gzip ? response.body.pipeThrough(new DecompressionStream('gzip')) : response.body;
+}
+const wasm=download(assets.wasm).then(stream=>WebAssembly.compileStreaming(new Response(stream,
+  {headers:{'Content-Type':'application/wasm'}}))).then(mod=>{report();return mod});
+const pack=Promise.all(assets.parts.map(async part=>{
+  const bytes=await new Response(await download(part)).arrayBuffer();
+  if(bytes.byteLength!==part.length)throw Error('Incorrect data size');
+  return bytes;
+})).then(parts=>{
+  report();
+  if(parts.length===1)return parts[0];
+  const bytes=new Uint8Array(assets.size);
+  parts.forEach((v,i)=>bytes.set(new Uint8Array(v),assets.parts[i].offset));
+  return bytes.buffer;
+});
+const streamStatus=document.getElementById("stream");
+async function fetchSite(){
+  try {
+    Module.FS.mkdirTree("/craft");
+    await Promise.all(assets.surface.map(async item=>{
+      const bytes=new Uint8Array(await new Response(await download(item)).arrayBuffer());
+      if(bytes.length!==item.length) throw Error("Incomplete landing mesh");
+      Module.FS.writeFile("/"+item.name,bytes,{canOwn:true});
+    }));
+    canvas.dataset.trackCounts=JSON.stringify(assets.trackCounts);
+    Module.siteAvailable=true;
+    performance.mark("lunar-downloaded");
+  } catch(e) {
+    streamStatus.textContent="Surface unavailable. Retrying…";
+    console.warn(e);
+    setTimeout(fetchSite,5000);
+  }
+}
+const orbitStyle=['relief','photo'].includes(query.get('orbit'))?query.get('orbit'):'grey';
+var Module={
+  orbitStyle,
+  track,
+  trackRange:track?(trackRange>=.02&&trackRange<=450?trackRange:track.distance):0,
+  canvas,onAbort:failed,
+  instantiateWasm(imports,receive) {
+    wasm.then(mod=>receive(new WebAssembly.Instance(mod,imports),mod)).catch(failed);
+    return {};
+  },
+  siteReady(){
+    Module.surfaceReady=true;
+    streamStatus.textContent="";
+    performance.mark("lunar-site-ready");
+  },
+  lunarPose(east,south,distance,tier,lo,hi,lat,lon,seed,texel,eyeHeight=distance) {
+    canvas.dataset.shadowTexel=texel;
+    canvas.dataset.eyeHeight=eyeHeight;
+    const metric=value=>{
+      const scale=value>=1000?1000:value<1?.01:1;
+      const unit=scale===1000?" km":scale===1?" m":" cm";
+      return (value/scale).toLocaleString("en-US",{maximumFractionDigits:1})+unit;
+    };
+    range.textContent="↕ "+metric(eyeHeight)+"  ↔ "+metric(distance);
+    document.querySelector("h1").textContent=distance>1500||seed?"Moon":"Apollo 11";
+    const atTrack=!crater&&track&&distance<=450&&Math.hypot(track.lat-lat,track.lon-lon)<.0006;
+    if(atTrack)document.querySelector("h1").textContent=track.mission;
+    const source=atTrack?({mapped:"mapped route",stations:"measured stops",navigation:"navigation log",chart:"route map",reconstructed:"reconstructed route"})[track.source]:"";
+    canvas.dataset.track=atTrack?trackKey:"";
+    document.querySelector(".caption").textContent=lat.toFixed(5)+"°  "+lon.toFixed(5)+"°"+
+      (source?" · "+source:"");
+    canvas.dataset.location=JSON.stringify([lat,lon,seed]);
+    canvas.dataset.strata=lo<0?"OFF":lo+"–"+hi;
+    document.getElementById("level").textContent=(Number(canvas.dataset.orbitWeight)>=1?"ORBIT":"SURFACE")+" · STRATA "+canvas.dataset.strata+" · MACRO "+(tier||"OFF");
+    canvas.dataset.macro=tier;
+    if(distance<=650000&&!Module.surfaceReady)streamStatus.textContent="Loading surface…";
+    canvas.dataset.pose=JSON.stringify([east,south,distance]);
+  },
+  lunarReady() {
+    requestAnimationFrame(()=>{
+      boot.hidden=true;
+      canvas.focus({preventScroll:true});
+      performance.mark('lunar-ready');
+      requestAnimationFrame(fetchSite);
+    });
+  }
+};
+if(matchMedia("(pointer:coarse)").matches)document.documentElement.classList.add("touch");
+const touchTargets=document.querySelectorAll("#touchHud [data-tool],#eva [data-tool]");
+// The native InputFlow action owns mode and mute. Only resume a blocked
+// audio device here, synchronously within a browser activation gesture.
+let soundEnabled=true,helmetActive=false,air=null;
+function unlockAir(){
+  if(air?.ctx.state==="suspended" && helmetActive && soundEnabled)
+    air.ctx.resume().catch(()=>{});
+}
+for(const type of ["pointerup","keydown","touchend"])
+  document.addEventListener(type,unlockAir,{passive:true});
+function updateAir(){
+  const wanted=helmetActive && soundEnabled && !document.hidden;
+  if(!wanted){
+    if(air){
+      clearInterval(air.timer);
+      air.source.stop();
+      air.ctx.close().catch(()=>{});
+      air=null;
+    }
+    return;
+  }
+  if(air)return;
+  const Audio=window.AudioContext||window.webkitAudioContext;
+  if(!Audio)return;
+  const ctx=new Audio(),source=ctx.createBufferSource(),level=ctx.createGain();
+  const noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate);
+  const channel=noise.getChannelData(0);
+  for(let i=0;i<channel.length;i++)channel[i]=Math.random()*2-1;
+  source.buffer=noise;
+  source.loop=true;
+  // The throat, mouth and nasal passages resonate independently.
+  const bands=[[4,.83],[3,.54],[2.5,.19]].map(([q,weight])=>{
+    const f=ctx.createBiquadFilter(),gain=ctx.createGain();
+    f.type="bandpass";f.Q.value=q;gain.gain.value=weight;
+    source.connect(f).connect(gain).connect(level);
+    return f.frequency;
+  });
+  level.gain.value=0;
+  level.connect(ctx.destination);
+  source.start();
+  let phase=0,last=ctx.currentTime,effort=0,rate=1;
+  function tick(){
+    const now=ctx.currentTime,dt=Math.min(.2,now-last);
+    last=now;
+    const [, ,lift,stride]=JSON.parse(canvas.dataset.eva||"[0,0,0,0]");
+    const load=Math.min(1,stride+lift);
+    effort+=(load-effort)*dt*(load>effort?.95:.23);
+    phase+=dt*(.218+.206*effort)*rate;
+    if(phase>=1){phase--;rate=.93+Math.random()*.14;}
+    const inhale=phase<.38;
+    const t=Math.min(1,inhale?phase/.32:(phase-.38)/.46);
+    const wave=Math.min(1,t*(inhale?8:16),(1-t)*5)*Math.exp(-t*(inhale?.5:1.55));
+    const pitch=inhale?[440+160*t,1230+350*t,2450]:[475-160*t,1040-260*t,2030];
+    bands.forEach((f,i)=>f.setTargetAtTime(pitch[i]*(1+.08*effort),now,.042));
+    level.gain.setTargetAtTime((inhale?.24:.32)*(1+.45*effort)*wave*(.94+.12*Math.random()),now,.028);
+    document.querySelector("#visor").style.setProperty("--mist",String(.014+.035*(inhale?0:wave)));
+  }
+  air={ctx,source,timer:setInterval(tick,55)};
+  unlockAir();
+}
+document.addEventListener("visibilitychange",updateAir);
+window.addEventListener("pagehide",()=>{helmetActive=false;updateAir()});
+Module.toggleBreathing=()=>{
+  soundEnabled=!soundEnabled;
+  const control=document.querySelector('#eva [data-tool="10"]');
+  control.textContent=soundEnabled?"Sound on":"Sound off";
+  control.setAttribute("aria-pressed",String(soundEnabled));
+  updateAir();
+};
+
+Module.setAstronaut=active=>{
+  helmetActive=active;
+  document.querySelector("#boost").textContent=active?"run":"×5";
+  document.documentElement.classList.toggle("walking",active);
+  document.querySelector("#visor").hidden=!active;
+  document.querySelector('#eva [data-tool="10"]').hidden=!active;
+  updateAir();
+  document.querySelector('#eva [data-tool="8"]').setAttribute("aria-pressed",String(active));
+  document.querySelector('#eva [data-tool="9"]').hidden=!active;
+};
+Module.highlightTool=id=>{
+  for(const tool of touchTargets)tool.classList.toggle("held",Number(tool.dataset.tool)===id);
+};
+Module.touchTool=(x,y)=>{
+  for(const tool of touchTargets){
+    const r=tool.getBoundingClientRect();
+    if(r.width&&r.height&&x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom)return Number(tool.dataset.tool);
+  }
+  return 0;
+};
+// The C++ consumer polls once per frame. Authorize one immutable JPEG pair in
+// MEMFS at a time; a request is finished only after the renderer accepts it.
+(()=>{
+  const states=assets.orbit.map(()=>({attempt:0,phase:'idle',retry:0}));
+  const rad=Math.PI/180;
+  let active=0,slot=-1,visible=[],cancelled=0,bytes=0;
+  function reportOrbit(){
+    const ids=phase=>states.flatMap((s,id)=>s.phase===phase?[id]:[]);
+    canvas.dataset.orbitTiles=JSON.stringify({
+      orbitStyle,visible,active,slot,bytes,cancelled,loaded:ids('loaded'),failed:ids('failed'),
+      ready:ids('ready'),fetching:ids('fetching'),retries:states.reduce((n,s)=>n+Math.max(0,s.attempt-1),0)
+    });
+  }
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const add=(a,b,t)=>[a[0]+t*b[0],a[1]+t*b[1],a[2]+t*b[2]];
+  const scale=(a,t)=>[a[0]*t,a[1]*t,a[2]*t];
+  const unit=a=>scale(a,1/Math.sqrt(dot(a,a)));
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  // A plane [n,k] keeps the portion of the unit Moon where n.p >= k.
+  // Maximise centre.p on that patch. An extremum is either the centre,
+  // on one clipping circle, or at the intersection of two such circles.
+  function score(planes,centre){
+    let best=-Infinity;
+    function test(p){
+      const value=dot(centre,p);
+      if(value<=best)return;
+      for(const [n,k] of planes)if(dot(n,p)<k-1e-9)return;
+      best=value;
+    }
+    test(centre);
+    if(best>1-1e-12)return best;
+    for(let i=0;i<planes.length;++i){
+      const [a,u]=planes[i];
+      if(Math.abs(u)>1)continue;
+      const tangent=add(centre,a,-dot(a,centre));
+      const length=dot(tangent,tangent);
+      if(length>1e-16)test(add(scale(a,u),tangent,Math.sqrt((1-u*u)/length)));
+      for(let j=0;j<i;++j){
+        const [b,v]=planes[j],line=cross(a,b),det=dot(line,line);
+        if(det<1e-16)continue;
+        const c=dot(a,b);
+        const mid=add(scale(a,(u-c*v)/det),b,(v-c*u)/det);
+        const r2=1-dot(mid,mid);
+        if(r2< -1e-10)continue;
+        const t=Math.sqrt(Math.max(0,r2)/det);
+        test(add(mid,line,t));
+        test(add(mid,line,-t));
+      }
+    }
+    return best;
+  }
+  function prioritize(lat,lon,yaw,pitch,fov,aspect,ex,ey,ez,radius,datum){
+    // ENU with south as +Z. This is the actual pre-orbit camera, before
+    // transforming both eye and target into the Moon-centred frame.
+    const eye=[ex/radius,(ey+radius+datum)/radius,ez/radius];
+    const sx=Math.sin(yaw),cx=Math.cos(yaw),sy=Math.sin(pitch),cy=Math.cos(pitch);
+    const forward=[-sx*cy,-sy,-cx*cy],right=[cx,0,-sx],up=[-sx*sy,cy,-cx*sy];
+    const ty=Math.tan(fov/2),tx=ty*aspect;
+    const planes=[[unit(eye),1/Math.sqrt(dot(eye,eye))]];
+    for(const [axis,t] of [[right,tx],[up,ty]])for(const sign of [-1,1]){
+      const normal=unit(add(scale(forward,t),axis,sign));
+      planes.push([normal,dot(normal,eye)]);
+    }
+    const along=-dot(eye,forward),disc=along*along-dot(eye,eye)+1;
+    const centre=unit(disc>=0&&along>0?add(eye,forward,along-Math.sqrt(disc)):eye);
+    const pole=[0,Math.sin(lat),-Math.cos(lat)],meridian=[0,Math.cos(lat),Math.sin(lat)];
+    const east=angle=>add([Math.cos(angle),0,0],meridian,-Math.sin(angle));
+    const ranked=[];
+    for(let id=0;id<states.length;id++){
+      const west=(45*(id%8)-180)*rad-lon,north=(90-45*Math.floor(id/8))*rad;
+      const tile=planes.concat([[east(west),0],[scale(east(west+45*rad),-1),0],
+        [pole,Math.sin(north-45*rad)],[scale(pole,-1),-Math.sin(north)]]);
+      const value=score(tile,centre);
+      if(Number.isFinite(value))ranked.push({id,value});
+    }
+    return ranked.sort((a,b)=>b.value-a.value).map(t=>t.id);
+  }
+  Module.orbitView=(...camera)=>{
+    const next=camera.length?prioritize(...camera):[];
+    if(next.join()===visible.join())return;
+    for(const id of visible){
+      if(next.includes(id))continue;
+      const s=states[id];
+      if(s.phase==='loaded'||s.phase==='delivered')continue;
+      if(s.controller){s.controller.abort();s.controller=null;cancelled++}
+      s.data=s.color=null;s.phase='idle';s.attempt=s.retry=0;
+    }
+    visible=next;reportOrbit();
+  };
+
+  async function load(id){
+    const s=states[id],item=assets.orbit[id];
+    active++;s.attempt++;s.phase='fetching';
+    const abort=s.controller=new AbortController(),timer=setTimeout(()=>abort.abort(),15000);
+    try{
+      const [data,color]=await Promise.all((orbitStyle==='relief'?[item]:[item,item.color]).map(async tile=>{
+        const response=await fetch(tile.path,{cache:'force-cache',integrity:tile.integrity,
+          priority:'low',signal:abort.signal});
+        if(!response.ok)throw Error('HTTP '+response.status);
+        const data=new Uint8Array(await response.arrayBuffer());
+        if(data.length!==tile.length)throw Error('Incomplete orbit tile');
+        return data;
+      }));
+      if(s.controller!==abort)return;
+      if(color){bytes+=color.length;s.color=color;}
+      bytes+=data.length;s.data=data;s.phase='ready';
+    }catch(error){
+      // A stale completion must not count as a failed retry or release
+      // the replacement request when the camera immediately turns back.
+      if(s.controller!==abort)return;
+      s.phase=s.attempt<3?'idle':'failed';
+      s.retry=performance.now()+500*s.attempt;
+      if(s.phase==='failed')console.warn('Lunar orbit tile unavailable',id,error);
+    }finally{
+      if(s.controller===abort)s.controller=null;
+      clearTimeout(timer);abort.abort();active--;reportOrbit();
+    }
+  }
+  Module.orbitTile=()=>{
+    if(!boot.hidden)return -1;
+    const now=performance.now();
+    // Leave bandwidth for the landing model and the first surface frame.
+    for(const id of visible){
+      if(active>=(Module.siteAvailable?3:1))break;
+      const s=states[id];
+      if(s.phase==='idle'&&s.retry<=now){load(id);reportOrbit()}
+    }
+    if(slot!==-1)return -1;
+    for(const id of visible){
+      const s=states[id];
+      if(s.phase!=='ready')continue;
+      Module.FS.writeFile('/orbit.jpg',s.data,{canOwn:true});
+      if(s.color)Module.FS.writeFile('/color.jpg',s.color,{canOwn:true});
+      slot=id;s.phase='delivered';s.data=s.color=null;reportOrbit();
+      return id;
+    }
+    return -1;
+  };
+  Module.orbitTaken=(id,ok)=>{
+    if(id!==slot||slot<0)return;
+    Module.FS.unlink('/orbit.jpg');
+    if(orbitStyle!=='relief')Module.FS.unlink('/color.jpg');
+    states[id].phase=ok?'loaded':'failed';
+    slot=-1;reportOrbit();
+  };
+})();
+// The engine's SelectSurface action owns clicks. This passive overlay
+// receives only projection data and the viewport's normalized cursor.
+const markerLayer=document.getElementById("markers"), markerList=document.getElementById("markerList");
+const sites=[["A11_LM","Apollo 11 Lunar Module",0.67416,23.47314,0,"lm11",0.3,null,"USA","Mission landing","1969 jul 20","Descent stage of Lunar Module \"Eagle\". The crew used it as a launch platform.","Mission complete","inactive",0.0],["A11_LRRR","Apollo 11 Retroreflector",0.6734487,23.47307,0,"lrrr",0.0,null,"USA","Mission landing","1969 jul 20","A mirror array used to measure the Earth\u2013Moon distance with laser pulses.","In use \u00b7 Passive reflector for laser ranging.","inactive",0.0],["A14_LRRR","Apollo 14 Retroreflector",-3.6441667,-17.4786481,0,"lrrr",0.0,null,"USA","Mission landing","1971 feb 05","A mirror array used to measure the Earth\u2013Moon distance with laser pulses.","In use \u00b7 Passive reflector for laser ranging.","inactive",0.0],["A15_LRRR","Apollo 15 Retroreflector",26.133405,3.6285011,0,"lrrr",0.0,null,"USA","Mission landing","1971 jul 30","A mirror array used to measure the Earth\u2013Moon distance with laser pulses.","In use \u00b7 Passive reflector for laser ranging.","inactive",0.0],["Lunokhod1","Lunokhod 1 Rover",38.3151705,-35.0079815,0,"lunokhod",0.0,null,"USSR","Mission landing","1970 nov 17","Final parking site of an eight-wheeled rover carrying a laser reflector. Its track is reconstructed past the craters named along the way.","Contact ended in 1971 \u00b7 The passive laser reflector remains in use.","inactive",0.0],["Lunokhod2","Lunokhod 2 Rover",25.8323185,30.9221468,0,"lunokhod",0.0,null,"USSR","Mission landing","1973 jan 15","Final parking site of an eight-wheeled rover carrying a laser reflector. The track joins 23 measured positions of its 39 km drive.","Contact ended in 1973 \u00b7 Dust may have caused overheating.","inactive",0.0],["A11_PSE","Apollo 11 Seismometer",0.67322,23.47315,0,"pse",0.4,null,"USA","Mission landing","1969 jul 20","Seismometer designed to detect moonquakes and impacts.","Mission complete","inactive",0.0],["A12_LM","Apollo 12 Lunar Module",-3.0128,-23.4219,0,"lm",2.2,null,"USA","Mission landing","1969 nov 19","Descent stage of Lunar Module \"Intrepid\". The crew used it as a launch platform.","Mission complete","inactive",0.0],["A12_ALSEP","Apollo 12 Central Station",-3.0098,-23.4248,0,"alsep",2.2,null,"USA","Mission landing","1969 nov 19","Central station that powered and relayed data from surface experiments.","Mission complete","inactive",0.0],["A12_PSE","Apollo 12 Seismometer",-3.0099,-23.4249,0,"pse",2.6,null,"USA","Mission landing","1969 nov 19","Seismometer designed to detect moonquakes and impacts.","Mission complete","inactive",0.0],["A14_LM","Apollo 14 Lunar Module",-3.64589,-17.47194,0,"lm",0.4,null,"USA","Mission landing","1971 feb 05","Descent stage of Lunar Module \"Antares\". The crew used it as a launch platform.","Mission complete","inactive",0.0],["A14_ALSEP","Apollo 14 Central Station",-3.64419,-17.47768,0,"alsep",0.4,null,"USA","Mission landing","1971 feb 05","Central station that powered and relayed data from surface experiments.","Mission complete","inactive",0.0],["A14_PSE","Apollo 14 Seismometer",-3.64408,-17.47767,0,"pse",0.4,null,"USA","Mission landing","1971 feb 05","Seismometer designed to detect moonquakes and impacts.","Mission complete","inactive",0.0],["A15_LM","Apollo 15 Lunar Module",26.13239,3.6333,0,"lm",1.0,null,"USA","Mission landing","1971 jul 30","Descent stage of Lunar Module \"Falcon\". The crew used it as a launch platform.","Mission complete","inactive",0.0],["A15_ALSEP","Apollo 15 Central Station",26.13406,3.62991,0,"alsep",0.5,null,"USA","Mission landing","1971 jul 30","Central station that powered and relayed data from surface experiments.","Mission complete","inactive",0.0],["A15_PSE","Apollo 15 Seismometer",26.13411,3.6298,0,"pse",0.3,null,"USA","Mission landing","1971 jul 30","Seismometer designed to detect moonquakes and impacts.","Mission complete","inactive",0.0],["A15_LRV","Apollo 15 Rover",26.13174,3.63803,0,"lrv",0.5,null,"USA","Mission landing","1971 jul 30","Electric rover used by the crew to travel between sampling sites. The tracks follow its navigation readings, good to about 100 m.","Mission complete","inactive",0.0],["A16_LM","Apollo 16 Lunar Module",-8.9734,15.5011,0,"lm",3.0,null,"USA","Mission landing","1972 apr 21","Descent stage of Lunar Module \"Orion\". The crew used it as a launch platform.","Mission complete","inactive",0.0],["A16_ALSEP","Apollo 16 Central Station",-8.9759,15.4986,0,"alsep",3.0,null,"USA","Mission landing","1972 apr 21","Central station that powered and relayed data from surface experiments.","Mission complete","inactive",0.0],["A16_PSE","Apollo 16 Seismometer",-8.9759,15.4986,0,"pse",2.5,null,"USA","Mission landing","1972 apr 21","Seismometer designed to detect moonquakes and impacts.","Mission complete","inactive",0.0],["A16_LRV","Apollo 16 Rover",-8.9729,15.5037,0,"lrv",3.7,null,"USA","Mission landing","1972 apr 21","Electric rover used by the crew to travel between sampling sites. The tracks follow its navigation readings, good to about 100 m.","Mission complete","inactive",0.0],["A17_LM","Apollo 17 Lunar Module",20.1911,30.7723,0,"lm",3.5,null,"USA","Mission landing","1972 dec 11","Descent stage of Lunar Module \"Challenger\". The crew used it as a launch platform.","Mission complete","inactive",0.0],["A17_ALSEP","Apollo 17 Central Station",20.1923,30.7655,0,"alsep",3.5,null,"USA","Mission landing","1972 dec 11","Central station that powered and relayed data from surface experiments.","Mission complete","inactive",0.0],["A17_LRV","Apollo 17 Rover",20.1896,30.7769,0,"lrv",3.2,null,"USA","Mission landing","1972 dec 11","Electric rover used by the crew to travel between sampling sites. The tracks follow its navigation readings, good to about 100 m.","Mission complete","inactive",0.0],["A17_SEP","Apollo 17 SEP Experiment",20.192,30.7768,0,"sep",3.7,null,"USA","Mission landing","1972 dec 11","Radio experiment that probed the electrical properties of the ground.","Mission complete","inactive",0.0],["Surveyor1","Surveyor 1 Lander",-2.4745,-43.3398,0,"surveyor",5.4,null,"USA","Mission landing","1966 jun 02","Robotic station that photographed the terrain and tested landing conditions.","Mission complete","inactive",0.0],["Surveyor3","Surveyor 3 Lander",-3.0162,-23.418,0,"surveyor",2.6,null,"USA","Mission landing","1967 apr 20","Apollo 12 astronauts retrieved its camera and other parts for study.","Mission complete","inactive",0.0],["Surveyor5","Surveyor 5 Lander",1.4551,23.1942,0,"surveyor",9.4,null,"USA","Mission landing","1967 sep 11","Robotic station that photographed the terrain and tested landing conditions.","Mission complete","inactive",0.0],["Surveyor6","Surveyor 6 Lander",0.4743,-1.4275,0,"surveyor",6.6,null,"USA","Mission landing","1967 nov 10","Robotic station that photographed the terrain and tested landing conditions.","Mission complete","inactive",0.0],["Surveyor7","Surveyor 7 Lander",-40.9811,-11.5127,0,"surveyor",2.7,null,"USA","Mission landing","1968 jan 10","Robotic station that photographed the terrain and tested landing conditions.","Mission complete","inactive",0.0],["Luna16","Luna 16 Lander",-0.5137,56.3638,0,"luna_return",3.7,null,"USSR","Mission landing","1970 sep 20","The descent stage stayed behind when lunar samples left for Earth.","Mission complete","inactive",0.0],["Luna17","Luna 17 Lander",38.23764,-35.00163,0,"luna_rover",0.5,null,"USSR","Mission landing","1970 nov 17","Landing platform with folding ramps for the Lunokhod rover.","Mission complete","inactive",0.0],["Luna20","Luna 20 Lander",3.7863,56.6242,0,"luna_return",4.3,null,"USSR","Mission landing","1972 feb 21","The descent stage stayed behind when lunar samples left for Earth.","Mission complete","inactive",0.0],["Luna21","Luna 21 Lander",25.9994,30.4076,0,"luna_rover",13.4,null,"USSR","Mission landing","1973 jan 15","Landing platform with folding ramps for the Lunokhod rover.","Mission complete","inactive",0.0],["Luna23","Luna 23 Lander",12.6667,62.1511,0,"luna_return",3.0,null,"USSR","Mission landing","1974 nov 06","The spacecraft landed on its side and could not return a soil sample.","Sample return failed \u00b7 The hard landing damaged the drill.","inactive",90.0],["Luna24","Luna 24 Lander",12.7142,62.2129,0,"luna_return",3.7,null,"USSR","Mission landing","1976 aug 18","The descent stage stayed behind when lunar samples left for Earth.","Mission complete","inactive",0.0],["ChangE3","Chang'e 3 Lander",44.1214,-19.5117,0,"change_lander",9.1,null,"China","Mission landing","2013 dec 14","Robotic station that deployed a Yutu rover to study the lunar surface.","Rover deployed \u00b7 Current lander status unconfirmed.","unknown",0.0],["Yutu1","Chang'e 3 Yutu Rover",44.1208,-19.5122,0,"yutu",12.9,null,"China","Mission landing","2013 dec 14","Six-wheeled rover equipped with ground-penetrating radar. The track follows its published 114 m route map.","Mission ended \u00b7 A control fault stopped the wheels. Instruments kept working.","inactive",0.0],["Ranger6","Ranger 6 Probe Impact",9.3864,21.4806,0,"impact",4.4,null,"USA","Impact","1964 feb 02","Probe designed to photograph the surface on its way down.","Partial failure \u00b7 A short circuit disabled the cameras.","failed",0.0],["Ranger7","Ranger 7 Probe Impact",-10.634,-20.677,0,"impact",4.8,null,"USA","Impact","1964 jul 31","Probe designed to photograph the surface on its way down.","Mission ended at impact","inactive",0.0],["Ranger8","Ranger 8 Probe Impact",2.6377,24.788,0,"impact",4.6,null,"USA","Impact","1965 feb 20","Probe designed to photograph the surface on its way down.","Mission ended at impact","inactive",0.0],["Ranger9","Ranger 9 Probe Impact",-12.8281,-2.3884,0,"impact",5.8,null,"USA","Impact","1965 mar 24","Probe designed to photograph the surface on its way down.","Mission ended at impact","inactive",0.0],["A13_SIVB","Apollo 13 S-IVB Booster Impact",-2.555,-27.8875,0,"impact",9.8,null,"USA","Impact","1970 apr 15","Saturn V upper stage directed into the Moon for seismic measurements.","Mission ended at impact","inactive",0.0],["A14_SIVB","Apollo 14 S-IVB Booster Impact",-8.181,-26.0305,0,"impact",4.5,null,"USA","Impact","1971 feb 04","Saturn V upper stage directed into the Moon for seismic measurements.","Mission ended at impact","inactive",0.0],["A15_SIVB","Apollo 15 S-IVB Booster Impact",-1.2897,-11.8245,0,"impact",3.8,null,"USA","Impact","1971 jul 29","Saturn V upper stage directed into the Moon for seismic measurements.","Mission ended at impact","inactive",0.0],["A16_SIVB","Apollo 16 S-IVB Booster Impact",1.9213,-24.6231,0,"impact",11.2,null,"USA","Impact","1972 apr 19","Saturn V upper stage directed into the Moon for seismic measurements.","Mission ended at impact","inactive",0.0],["A17_SIVB","Apollo 17 S-IVB Booster Impact",-4.1681,-12.3307,0,"impact",5.6,null,"USA","Impact","1972 dec 10","Saturn V upper stage directed into the Moon for seismic measurements.","Mission ended at impact","inactive",0.0],["GRAIL_A","GRAIL-A Orbiter Impact",75.6088,-26.594,0,"impact",10.7,null,"USA","Impact","2012 dec 17","One of two spacecraft that mapped variations in lunar gravity.","Mission ended at impact","inactive",0.0],["GRAIL_B","GRAIL-B Orbiter Impact",75.6508,-26.8341,0,"impact",12.2,null,"USA","Impact","2012 dec 17","One of two spacecraft that mapped variations in lunar gravity.","Mission ended at impact","inactive",0.0],["LADEE","LADEE Orbiter Impact",11.8493,-93.2493,0,"impact",6.7,null,"USA","Impact","2014 apr 18","Orbiter that investigated lunar dust and the thin exosphere.","Mission ended at impact","inactive",0.0],["A12_LMAS","Apollo 12 Lunar Module Impact",-3.9195,-21.1721,0,"impact",10.0,null,"USA","Impact","1969 nov 20","Ascent stage sent back to the surface after the crew returned to orbit.","Mission ended at impact","inactive",0.0],["S3_Retrorocket","Surveyor 3 Retrorocket",-3.0086,-23.4184,0,"impact",10.0,null,"USA","Impact","1967 apr 20","Braking motor released by the Surveyor lander during descent.","Discarded as planned during descent.","inactive",0.0],["S5_Retrorocket","Surveyor 5 Retrorocket",1.4464,23.1982,0,"impact",7.5,null,"USA","Impact","1967 sep 11","Braking motor released by the Surveyor lander during descent.","Discarded as planned during descent.","inactive",0.0],["S6_Retrorocket","Surveyor 6 Retrorocket",0.4862,-1.4187,0,"impact",6.5,null,"USA","Impact","1967 nov 10","Braking motor released by the Surveyor lander during descent.","Discarded as planned during descent.","inactive",0.0],["ChangE4","Chang'e 4 Lander",-45.4562,177.5886,0,"change_lander",10.0,null,"China","Mission landing","2019 jan 03","Robotic station that deployed a Yutu rover to study the lunar surface.","Reported active \u00b7 The lander continues science observations.","operating",0.0],["ChangE5","Chang'e 5 Lander",43.0576,-51.9161,0,"change_return",10.0,null,"China","Mission landing","2020 dec 01","The descent stage stayed behind when lunar samples left for Earth.","Mission complete","inactive",0.0],["Beresheet","Beresheet Lander Impact",32.5953,19.3495,0,"impact",10.0,null,"Israel","Impact","2019 apr 11","The lander was lost during its final descent.","Lost \u00b7 The main engine restarted too late to slow the descent.","failed",0.0],["Longjiang2","Longjiang-2 Orbiter Impact",16.6956,159.517,0,"impact",7.1,null,"China","Impact","2019 jul 30","Small satellite that photographed the Moon and Earth from lunar orbit.","Mission ended at impact","inactive",0.0],["Vikram1","Chandrayaan-2 Vikram Lander",-70.8811,22.7834,0,"impact",9.1,null,"India","Impact","2019 sep 06","The lander was lost during its final descent.","Lost \u00b7 Excessive braking pushed the lander off its planned trajectory.","failed",0.0],["ChangE5T1_Booster","Chang'e 5-T1 Booster Impact",5.2269,-125.5152,0,"impact",10.0,null,"China","Impact","2022 mar 04","Upper stage attributed to the lunar return test mission.","Spent rocket stage \u00b7 No active mission.","inactive",0.0],["HakutoR1","Hakuto-R 1 Lander Impact",47.58,44.0938,0,"impact",10.0,null,"Japan","Impact","2023 apr 25","The lander was lost during its final descent.","Lost \u00b7 The lander misjudged its altitude and ran out of fuel.","failed",0.0],["Vikram2","Chandrayaan-3 Vikram Lander",-69.374,32.3187,0,"vikram",10.0,null,"India","Mission landing","2023 aug 23","Chandrayaan-3 lander that delivered the Pragyan rover.","Mission complete \u00b7 No signal after the first lunar night.","inactive",0.0],["Luna25","Luna 25 Lander Impact",-57.8651,61.3588,0,"impact",18.5,null,"Russia","Impact","2023 aug 19","The spacecraft struck the Moon during its landing attempt.","Lost \u00b7 The engine fired too long during an orbital manoeuvre.","failed",0.0],["SLIM","SLIM Lander",-13.316,25.251,0,"slim",10.0,null,"Japan","Mission landing","2024 jan 19","Precision landing demonstrator that delivered two small robots.","Mission ended \u00b7 Loss of engine thrust left the lander tilted.","inactive",90.0],["IM1","IM-1 Odysseus Lander",-80.1276,1.4367,0,"nova_c",10.0,null,"USA","Mission landing","2024 feb 22","Nova-C lander carrying scientific instruments and technology demonstrations.","Mission ended \u00b7 A landing leg broke and the lander tipped over.","inactive",30.0],["ChangE6","Chang'e 6 Lander",-41.6383,-153.9857,0,"change_return",10.0,null,"China","Mission landing","2024 jun 01","The descent stage stayed behind when lunar samples left for Earth.","Mission complete","inactive",0.0],["LCROSS","LCROSS Impactor",-84.678,-48.6937,0,"impact",10.0,null,"USA","Impact","2009 oct 09","The Centaur stage excavated a plume in Cabeus crater.","Mission ended at impact","inactive",0.0],["BlueGhost1","Blue Ghost Lander",18.5622,61.8102,0,"blue_ghost",10.0,null,"USA","Mission landing","2025 mar 02","Robotic lander that delivered ten NASA payloads to Mare Crisium.","Mission complete \u00b7 Operations ended after lunar sunset.","inactive",0.0],["IM2","IM-2 Athena Lander",-84.7906,29.19567,0,"nova_c",5.0,null,"USA","Mission landing","2025 mar 06","Nova-C lander carrying scientific instruments and technology demonstrations.","Mission ended early \u00b7 The lander tipped over, limiting solar power.","inactive",90.0],["HakutoR2","Hakuto-R 2 Lander Impact",60.4445,-4.588,0,"impact",10.0,null,"Japan","Impact","2025 jun 05","The lander was lost during its final descent.","Lost \u00b7 The laser rangefinder supplied altitude data too late.","failed",0.0],["F9_2026","Falcon 9 Booster Impact, 2026",19.473,-93.286,0,"impact",30.0,null,"USA","Impact","2026 aug 05","Falcon 9 upper stage from the Blue Ghost and HAKUTO-R launch.","Spent rocket stage \u00b7 No active mission.","inactive",0.0],["Luna2","Luna 2 (impact region)",30,0,1,"",0,null,"USSR","Impact","1959 sep 13","First spacecraft to reach the surface of the Moon.","Mission ended at impact","inactive",0],["Ranger4","Ranger 4",-15.5,-130.7,1,"",0,null,"USA","Impact","1962 apr 26","Probe designed to photograph the surface on its way down.","Failed \u00b7 An onboard timer stopped working.","failed",0],["Luna5","Luna 5",-1.35,-25.48,1,"",0,null,"USSR","Impact","1965 may 12","The spacecraft struck the Moon during its landing attempt.","Lost \u00b7 Attitude control failed before landing.","failed",0],["Luna7","Luna 7",9,-49,1,"",0,null,"USSR","Impact","1965 oct 07","The spacecraft struck the Moon during its landing attempt.","Lost \u00b7 Attitude control failed before landing.","failed",0],["Luna8","Luna 8",9.1,-63.3,1,"",0,null,"USSR","Impact","1965 dec 06","The spacecraft struck the Moon during its landing attempt.","Lost \u00b7 A punctured airbag sent the craft spinning.","failed",0],["Luna9","Luna 9 (candidate)",7.02907,-64.32867,1,"",0,null,"USSR","Mission landing","1966 feb 03","First successful soft landing on the Moon. The probe sent back panoramic images.","Mission complete","inactive",0],["Surveyor2","Surveyor 2",5.5,-12,1,"",0,null,"USA","Impact","1966 sep 23","Contact was lost before the planned soft landing.","Lost \u00b7 One of three steering engines failed to ignite.","failed",0],["LunarOrbiter1","Lunar Orbiter 1",6.35,160.71,1,"",0,null,"USA","Impact","1966 oct 29","Mapping orbiter used to survey potential landing sites.","Mission ended at impact","inactive",0],["Luna13","Luna 13",18.87,-62.05,1,"",0,null,"USSR","Mission landing","1966 dec 24","A robotic station that tested the mechanical properties of lunar soil.","Mission complete","inactive",0],["LunarOrbiter3","Lunar Orbiter 3",14.3,-92.7,1,"",0,null,"USA","Impact","1967 oct 09","Mapping orbiter used to survey potential landing sites.","Partial success \u00b7 The film transport jammed during readout.","inactive",0],["LunarOrbiter2","Lunar Orbiter 2",3,119.1,1,"",0,null,"USA","Impact","1967 oct 11","Mapping orbiter used to survey potential landing sites.","Mission ended at impact","inactive",0],["LunarOrbiter5","Lunar Orbiter 5",-2.79,-83.04,1,"",0,null,"USA","Impact","1968 jan 31","Mapping orbiter used to survey potential landing sites.","Mission ended at impact","inactive",0],["Luna15","Luna 15",17,60,1,"",0,null,"USSR","Impact","1969 jul 21","Sample return mission lost during descent.","Lost during descent \u00b7 Exact cause uncertain.","failed",0],["A14_LMAS","Apollo 14 LM ascent stage",-3.42,-19.67,1,"",0,null,"USA","Impact","1971 feb 07","Ascent stage sent back to the surface after the crew returned to orbit.","Mission ended at impact","inactive",0],["A15_LMAS","Apollo 15 LM ascent stage",26.36,0.25,1,"",0,null,"USA","Impact","1971 aug 03","Ascent stage sent back to the surface after the crew returned to orbit.","Mission ended at impact","inactive",0],["Luna18","Luna 18 (candidate)",3.76,56.66,1,"",0,null,"USSR","Impact","1971 sep 11","Sample return mission lost during descent.","Lost during descent \u00b7 Exact cause uncertain.","failed",0],["A16_PFS2","Apollo 16 PFS-2",10.16,111.9,1,"",0,null,"USA","Impact","1972 may 29","Apollo 16 subsatellite that studied fields and particles around the Moon.","Mission ended early \u00b7 Its low orbit decayed rapidly.","inactive",0],["A17_LMAS","Apollo 17 LM ascent stage",19.97,30.49,1,"",0,null,"USA","Impact","1972 dec 15","Ascent stage sent back to the surface after the crew returned to orbit.","Mission ended at impact","inactive",0],["Hiten","Hiten",-34,55.3,1,"",0,null,"Japan","Impact","1993 apr 10","Lunar orbiter that ended its mission on the surface.","Mission ended at impact","inactive",0],["LunarProspector","Lunar Prospector",-87.7,42,1,"",0,null,"USA","Impact","1999 jul 31","Lunar orbiter that ended its mission on the surface.","Mission ended at impact","inactive",0],["SMART1","SMART-1",-34.262,-46.193,0,"",0,null,"Europe (ESA)","Impact","2006 sep 03","Lunar orbiter that ended its mission on the surface.","Mission ended at impact","inactive",0],["Chandrayaan1_MIP","Chandrayaan-1 Moon Impact Probe",-89,-30,1,"",0,null,"India","Impact","2008 nov 14","Probe released by Chandrayaan-1 to study the lunar environment during descent.","Mission ended at impact","inactive",0],["Okina","SELENE Okina",28.213,-159.033,1,"",0,null,"Japan","Impact","2009 feb 12","Relay satellite for the Kaguya mission on the far side of the Moon.","Mission ended at impact","inactive",0],["ChangE1","Chang'e 1",-1.5,52.36,1,"",0,null,"China","Impact","2009 mar 01","Lunar orbiter that ended its mission on the surface.","Mission ended at impact","inactive",0],["Kaguya","Kaguya",-65.5,80.4,1,"",0,null,"Japan","Impact","2009 jun 10","Lunar orbiter that ended its mission on the surface.","Mission ended at impact","inactive",0],["LCROSS_SSC","LCROSS Shepherding Spacecraft",-84.719,-49.61,1,"",0,null,"USA","Impact","2009 oct 09","This spacecraft analysed the plume from the Centaur impact before following it down.","Mission ended at impact","inactive",0],["Yutu2","Yutu-2 Rover (estimated place, October 2020)",-45.4518568,177.5715905,1,"yutu",0,null,"China","Mission landing","2019 jan 03","Six-wheeled rover equipped with ground-penetrating radar. The track follows the route map to March 2019. The rest to its place in October 2020, 385 m from the lander, is reconstructed.","Current status unconfirmed \u00b7 No confirmed movement since March 2024.","unknown",0],["Rashid","Rashid (Hakuto-R 1 impact site)",47.58,44.0938,1,"",0,null,"UAE","Impact","2023 apr 25","Research rover lost with its carrier during descent.","Lost \u00b7 The lander misjudged its altitude and ran out of fuel.","failed",0],["SoraQ_M1","SORA-Q (Hakuto-R 1 impact site)",47.58,44.0938,1,"",0,null,"Japan","Impact","2023 apr 25","A compact camera robot designed to unfold and roll across the surface.","Lost \u00b7 The lander misjudged its altitude and ran out of fuel.","failed",0],["Pragyan","Pragyan Rover (estimated parking place)",-69.3736504,32.3152924,1,"pragyan",0,null,"India","Mission landing","2023 aug 23","Rover that measured the chemical composition of lunar soil. Track and parking place are reconstructed from the published order of its drives.","Mission complete \u00b7 No signal after the first lunar night.","inactive",0],["LEV1","LEV-1 (SLIM landing site)",-13.316,25.251,1,"",0,null,"Japan","Mission landing","2024 jan 19","Small hopping robot that relayed data from the surface.","Mission complete","inactive",0],["LEV2","LEV-2 SORA-Q (SLIM landing site)",-13.316,25.251,1,"",0,null,"Japan","Mission landing","2024 jan 19","A compact camera robot designed to unfold and roll across the surface.","Mission complete","inactive",0],["ChangE6_Rover","Chang'e 6 mini rover (landing site)",-41.6383,-153.9857,1,"",0,null,"China","Mission landing","2024 jun 01","Small rover carried to the far side by the sample return lander.","Mission complete","inactive",0],["MAPP","MAPP (Athena landing site)",-84.7906,29.19567,1,"",0,null,"USA","Mission landing","2025 mar 06","Compact rover carried aboard the Athena lander.","Not deployed \u00b7 Athena landed on its side.","failed",0],["YAOKI","YAOKI (Athena landing site)",-84.7906,29.19567,1,"",0,null,"Japan","Mission landing","2025 mar 06","Compact rover carried aboard the Athena lander.","Not deployed \u00b7 Athena landed on its side.","failed",0],["Grace","Grace hopper (Athena landing site)",-84.7906,29.19567,1,"",0,null,"USA","Mission landing","2025 mar 06","Rocket-powered hopper carried by Athena to test short flights.","Not deployed \u00b7 Athena landed on its side.","failed",0],["Tenacious","TENACIOUS (Hakuto-R 2 impact site)",60.4445,-4.588,1,"",0,null,"Luxembourg","Impact","2025 jun 05","Research rover lost with its carrier during descent.","Lost \u00b7 The laser rangefinder supplied altitude data too late.","failed",0],["Surveyor4","Surveyor 4 (estimated region)",0.5,-1.5,1,"",0,null,"USA","Contact lost","1967 jul 17","Contact was lost before the planned soft landing.","Signal lost during descent \u00b7 Cause unknown.","failed",0],["ChangE5_Ascent","Chang'e 5 Ascent Craft (impact region)",-30,0,1,"",0,null,"China","Impact","2020 dec 07","The ascent stage returned to the Moon after transferring its samples.","Mission ended at impact","inactive",0]];
+const rad=Math.PI/180;
+function activity(id){
+  const state=sites[id][13]||"unknown";
+  return state==="operating" && Date.now()>Date.UTC(2027,0,20)?"unknown":state;
+}
+let projection=[],pins=[],hoverPin=null,selectedSite=-1;
+Module.sites=sites;
+Module.hardware=assets.hardware;
+Module.startSite=track?-1:sites.findIndex(s=>s[0]===query.get("site"));
+Module.siteRange=trackRange>=.02&&trackRange<=4200000?trackRange:40;
+const guide=document.getElementById("guide");
+const pairs=new Map();
+for(const [a,b] of [["Luna17","Lunokhod1"],["Luna21","Lunokhod2"],["ChangE3","Yutu1"],["ChangE4","Yutu2"],["Vikram2","Pragyan"]]){
+  const i=sites.findIndex(s=>s[0]===a),j=sites.findIndex(s=>s[0]===b);
+  if(i<0||j<0)continue;
+  const p=sites[i],q=sites[j];
+  const distance=3474.8*Math.asin(Math.hypot(Math.sin((p[2]-q[2])*rad/2),
+    Math.sqrt(Math.cos(p[2]*rad)*Math.cos(q[2]*rad))*Math.sin((p[3]-q[3])*rad/2)));
+  for(const [from,to] of [[i,j],[j,i]])pairs.set(from,{to,label:"↗ "+sites[to][1]+" · "+(distance<1?Math.round(distance*1000)+" m":distance.toFixed(2)+" km")});
+}
+const requests=new Map(),resident=new Set();
+let revision=0;
+function inventory(){
+  canvas.dataset.hardware=JSON.stringify([...resident]);
+  ++revision;
+}
+Module.failedCraft=key=>{
+  resident.delete(key);
+  inventory();
+  const ticket={failed:true};
+  requests.set(key,ticket);
+  setTimeout(()=>{
+    if(requests.get(key)===ticket){requests.delete(key);Module.craftWake=true;}
+  },5000);
+};
+Module.consumeCraft=key=>{
+  Module.FS.unlink("/craft/"+key+".glb");
+  requests.delete(key);
+  resident.add(key);
+  inventory();
+};
+Module.requireCraft=(key,wanted)=>{
+  const ticket=requests.get(key);
+  if(!wanted){
+    if(ticket?.ready)Module.FS.unlink("/craft/"+key+".glb");
+    ticket?.controller?.abort();
+    requests.delete(key);
+    if(resident.delete(key))inventory();
+    return 0;
+  }
+  if(ticket)return ticket.ready?1:0;
+  const item=assets.hardware[key],job={controller:new AbortController()};
+  requests.set(key,job);
+  fetch(item.path,{integrity:item.integrity,cache:"force-cache",signal:job.controller.signal}).then(async r=>{
+    if(!r.ok)throw Error("HTTP "+r.status);
+    const data=await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    if(requests.get(key)!==job)return;
+    if(data.byteLength!==item.length)throw Error("Incomplete spacecraft");
+    Module.FS.writeFile("/craft/"+key+".glb",new Uint8Array(data),{canOwn:true});
+    job.ready=true;
+    Module.craftWake=true;
+  }).catch(()=>{
+    if(requests.get(key)===job)Module.failedCraft(key);
+  });
+  return 0;
+};
+inventory();
+Module.projectSites=(lat,lon,yaw,pitch,fov,ex,ey,ez,radius,distance,units,selected,ready,inSight)=>{
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  // Loading an orbital texture can wake a stationary camera. Preserve
+  // the existing popup and its active row across these redraws.
+  const key=[w,h,lat,lon,yaw,pitch,fov,ex,ey,ez,radius,distance,units,selected,ready,revision];
+  if(key.every((v,i)=>v===projection[i]))return;
+  // Keep the touch chooser during background model uploads. InputFlow
+  // closes it on camera gestures. Resize invalidates the CSS bounds.
+  if(touchGroup&&(w!==projection[0]||h!==projection[1]))Module.closePins();
+  projection=key;
+  Module.updateLro?.();
+  const focal=h/(2*Math.tan(fov/2)),sl=Math.sin(lat),cl=Math.cos(lat);
+  const sx=Math.sin(yaw),cx=Math.cos(yaw),sy=Math.sin(pitch),cy=Math.cos(pitch);
+  pins=[]; hoverPin=null; selectedSite=-1;
+  if(!touchGroup)markerList.hidden=true;
+  guide.hidden=true;
+  guide.dataset.site="";
+  for(let i=0;i<sites.length;++i){
+    const phi=sites[i][2]*rad,dl=sites[i][3]*rad-lon;
+    const north=Math.sin(phi),along=Math.cos(phi)*Math.cos(dl);
+    const x=Math.cos(phi)*Math.sin(dl),y=cl*along+sl*north,z=sl*along-cl*north;
+    // A tangent plane separates visible points from the hidden hemisphere.
+    const local=distance<270000&&ready;
+    const target=i===selected;
+    const altitude=sites[i][7];
+    if(local ? altitude==null||altitude<=-3000000 : x*ex+y*(ey+radius)+z*ez<=radius)continue;
+    const R=local?1737400*units:radius;
+    const dx=x*R-ex,dy=(local?altitude*units:(y-1)*R)-ey,dz=z*R-ez;
+    const alongView=sx*dx+cx*dz,depth=-cy*alongView-sy*dy;
+    const right=cx*dx-sx*dz,down=sy*alongView-cy*dy;
+    const u=w/2+focal*right/Math.max(depth,1e-10),v=h/2+focal*down/Math.max(depth,1e-10);
+    const visible=depth>0&&u>=9&&v>=9&&u<=w-9&&v<=h-9;
+    if(!visible || (local && !inSight(i)))continue;
+    if(target){
+      const site=sites[i],range=Math.hypot(dx,dy,dz)/units;
+      const label=range>=1000?(range/1000).toFixed(1)+" km":range.toFixed(range<10?2:0)+" m";
+      const small=document.createElement("small");
+      const kind=site[5];
+      const coverage=assets.hardware[kind]?(resident.has(kind)?(kind==="impact"?"3D · impact reconstruction":"3D"):requests.get(kind)?.failed?"retrying":
+        requests.has(kind)?"loading 3D":"3D on approach"):
+        kind==="impact"?"impact site":"coordinates only";
+      small.textContent=label+" · "+coverage;
+      const facts=document.createElement("div"),note=document.createElement("div");
+      facts.className="facts";note.className="note";
+      facts.textContent=site[8]+" · "+site[9]+" · "+site[10];
+      note.textContent=site[11];
+      guide.replaceChildren((site[4]?"≈ ":"")+site[1],small,facts,note);
+      const state=document.createElement("div");
+      state.className="status";
+      guide.dataset.life=activity(i);
+      state.textContent=site[13]==="operating"?(activity(i)==="unknown"?
+        "Current status unconfirmed · Last reported active in the 2026 dec 20 review.":
+        site[12]+" Stationary · Checked 2026 dec 20"):site[12];
+      guide.append(state);
+      if(pairs.has(i) && !document.documentElement.classList.contains("walking")){
+        const pair=pairs.get(i),row=document.createElement("div");
+        row.textContent=pair.label;
+        row.dataset.destination=pair.to;
+        row.style.cssText="margin-top:4px;padding:7px 0;border-top:1px solid #fff3;color:#ffc275";
+        guide.append(row);
+      }
+      guide.hidden=false;
+      guide.dataset.site=site[0];
+      guide.dataset.index=i;
+      guide.dataset.range=range;
+      const gx=u+guide.offsetWidth+20>w?u-guide.offsetWidth-14:u+14,gy=v+12;
+      guide.style.left=Math.max(8,Math.min(w-guide.offsetWidth-8,gx))+"px";
+      guide.style.top=Math.max(8,Math.min(h-guide.offsetHeight-85,gy))+"px";
+    }
+    const group=pins.find(p=>Math.hypot(u-p.u,v-p.v)<22);
+    if(group)group.ids.push(i);
+    else pins.push({u,v,ids:[i]});
+  }
+  if(touchGroup&&!pins.some(p=>p.ids.length===touchGroup.pin.ids.length&&
+      p.ids.every((id,i)=>id===touchGroup.pin.ids[i])))Module.closePins();
+  while(markerLayer.children.length>pins.length)markerLayer.lastChild.remove();
+  pins.forEach((p,i)=>{
+    const dot=markerLayer.children[i]||markerLayer.appendChild(document.createElement("span"));
+    const states=[...new Set(p.ids.map(activity))];
+    dot.dataset.life=states.length===1?states[0]:"mixed";
+    // A group must not conceal the only operational site at this scale.
+    dot.style.boxShadow=states.includes("operating")?"0 0 0 2px #57ed98":"";
+    dot.style.transform="translate("+p.u+"px,"+p.v+"px)";
+    dot.textContent=p.ids.length>1?p.ids.length:"";
+    const target=p.ids.includes(selected);
+    dot.classList.toggle("target",target && p.ids.length===1);
+    dot.dataset.site=sites[target?selected:p.ids[0]][0];
+  });
+};
+let touchGroup=null;
+Module.closePins=()=>{
+  markerList.hidden=true;
+  markerList.classList.remove("chooser");
+  hoverPin=null;
+  touchGroup=null;
+  selectedSite=-1;
+};
+
+// No native scrolling on the passive overlay. Cycle through long groups
+// with one extra row, keeping every label at least 44 CSS pixels high.
+function showGroup(pin,page=0){
+  const area=document.querySelector("main"),pad=getComputedStyle(area);
+  const x0=parseFloat(pad.paddingLeft),y0=parseFloat(pad.paddingTop);
+  const x1=canvas.clientWidth-parseFloat(pad.paddingRight)-52;
+  const y1=canvas.clientHeight-parseFloat(pad.paddingBottom)-52;
+  const width=Math.min(278,x1-x0),capacity=Math.max(2,Math.floor((y1-y0)/44));
+  const size=pin.ids.length>capacity?capacity-1:capacity;
+  const pages=Math.ceil(pin.ids.length/size);
+  const ids=pin.ids.slice(page*size,(page+1)*size);
+  const left=Math.max(x0,Math.min(x1-width,pin.u+(pin.u<canvas.clientWidth/2?20:-width-20)));
+  const top=Math.max(y0,Math.min(y1-(ids.length+(pages>1?1:0))*44,pin.v-22));
+  markerList.style.cssText="left:"+left+"px;top:"+top+"px;width:"+width+"px";
+  markerList.replaceChildren(...ids.map(siteRow));
+  if(pages>1){
+    const more=document.createElement("div");
+    more.className="more";
+    more.textContent="More  ·  "+(page+1)+" / "+pages+"  ›";
+    markerList.appendChild(more);
+  }
+  touchGroup={pin,ids,next:(page+1)%pages};
+  markerList.classList.add("chooser");
+  markerList.hidden=false;
+}
+function siteRow(id){
+  const el=document.createElement("div");
+  el.dataset.site=sites[id][0];
+  el.dataset.life=activity(id);
+  el.textContent=(sites[id][4]?"≈ ":"")+sites[id][1];
+  return el;
+}
+Module.siteAt=(x,y,tap=false)=>{
+  Module.pairedTarget=false;
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  x*=w/canvas.width;y*=h/canvas.height;
+  if(!guide.hidden && !touchGroup){
+    const row=guide.querySelector("[data-destination]");
+    if(row){
+      const r=row.getBoundingClientRect();
+      if(x>=r.left && x<r.right && y>=r.top && y<r.bottom){
+        Module.pairedTarget=true;
+        return Number(row.dataset.destination);
+      }
+    }
+  }
+  if(touchGroup){
+    if(!tap)return -2;
+    const r=markerList.getBoundingClientRect();
+    if(x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom){
+      const row=Math.floor((y-r.top)/44);
+      if(row===touchGroup.ids.length){
+        showGroup(touchGroup.pin,touchGroup.next);
+        return -2;
+      }
+      const site=touchGroup.ids[row];
+      Module.closePins();
+      return site;
+    }
+    Module.closePins();
+  }
+  if(tap){
+    document.documentElement.classList.add("touch");
+    Module.closePins();
+    let nearest=null,radius=24;
+    for(const p of pins){
+      const d=Math.hypot(x-p.u,y-p.v);
+      if(d<radius){nearest=p;radius=d;}
+    }
+    if(nearest){
+      if(nearest.ids.length===1)return nearest.ids[0];
+      showGroup(nearest);
+      return -2;
+    }
+  }
+  if(!guide.hidden){
+    const box=guide.getBoundingClientRect();
+    if(x>=box.left&&x<box.right&&y>=box.top&&y<box.bottom&&!hoverPin)
+      return Number(guide.dataset.index);
+  }
+  if(tap)return -1;
+  if(hoverPin){
+    const p=hoverPin;
+    const row=Math.floor((y-p.top)/22);
+    if(x>=p.left&&x<p.left+p.width&&row>=0&&row<p.ids.length){
+      const site=p.ids[row];
+      if(selectedSite!==site){
+        Array.from(markerList.children).forEach((el,i)=>el.classList.toggle("active",row===i));
+        selectedSite=site;
+      }
+      return site;
+    }
+  }
+  const pin=pins.find(p=>Math.hypot(x-p.u,y-p.v)<12);
+  if(pin && pin.ids.length===1 && !guide.hidden && pin.ids[0]===Number(guide.dataset.index)){
+    markerList.hidden=true;
+    hoverPin=null;
+    return pin.ids[0];
+  }
+  if(pin!==hoverPin){
+    markerList.hidden=!pin;hoverPin=pin;
+    if(pin){
+      pin.width=Math.min(250,w-12);
+      pin.left=Math.max(6,Math.min(w-pin.width-6,pin.u+(pin.u<w/2?8:-pin.width-8)));
+      pin.top=Math.max(6,Math.min(h-pin.ids.length*22-6,pin.v-11));
+      markerList.style.cssText="left:"+pin.left+"px;top:"+pin.top+"px;width:"+pin.width+"px";
+      markerList.replaceChildren(...pin.ids.map(siteRow));
+    }
+  }
+  selectedSite=pin?pin.ids[0]:-1;
+  return selectedSite;
+};
+
+// Geocentric-style Cartesian interpolation in the Moon-fixed frame avoids
+// both longitude wrapping and the singularity at the poles.
+function lroPosition(feed, seconds){
+  const t=(seconds-feed.start)/60, n=feed.lro.length;
+  if(t<0||t>n-1+.5)return null;
+  const i=Math.min(n-2,Math.floor(t)), f=t-i;
+  function point(index){
+    const [lon,lat,r]=feed.lro[index],p=lat*Math.PI/180,l=lon*Math.PI/180;
+    return [r*Math.cos(p)*Math.cos(l),r*Math.cos(p)*Math.sin(l),r*Math.sin(p)];
+  }
+  const a=point(i),b=point(i+1),prev=point(Math.max(0,i-1));
+  return a.map((v,k)=>v+f*(b[k]-v)+(i?f*(f-1)*.5*(prev[k]-2*v+b[k]):0));
+}
+function projectLro(point,view){
+  const [lat,lon,yaw,pitch,fov,ex,ey,ez,radius,distance]=view;
+  if(distance<270000)return null;
+  const [a,b,c]=point,scale=radius/1737.4;
+  const along=a*Math.cos(lon)+b*Math.sin(lon);
+  const x=(b*Math.cos(lon)-a*Math.sin(lon))*scale-ex;
+  const y=(Math.cos(lat)*along+Math.sin(lat)*c)*scale-radius-ey;
+  const z=(Math.sin(lat)*along-Math.cos(lat)*c)*scale-ez;
+  const t=Math.max(0,Math.min(1,-(x*ex+y*(ey+radius)+z*ez)/(x*x+y*y+z*z)));
+  if(Math.hypot(ex+t*x,ey+radius+t*y,ez+t*z)<radius)return null;
+  const forward=Math.sin(yaw)*x+Math.cos(yaw)*z;
+  const depth=-Math.cos(pitch)*forward-Math.sin(pitch)*y;
+  if(depth<=0)return null;
+  const focal=canvas.clientHeight/(2*Math.tan(fov/2)*depth);
+  return [canvas.clientWidth/2+focal*(Math.cos(yaw)*x-Math.sin(yaw)*z),
+    canvas.clientHeight/2+focal*(Math.sin(pitch)*forward-Math.cos(pitch)*y)];
+}
+function followLro(){
+  const tag=document.getElementById("lro");
+  const info=document.getElementById("orbitInfo");
+  let feed,tracking=false;
+  Module.startLro=query.get("site")==="LRO";
+  Module.hitLro=(x,y)=>{
+    x*=canvas.clientWidth/canvas.width;y*=canvas.clientHeight/canvas.height;
+    const hit=(node,pad)=>{
+      const r=node.getBoundingClientRect();
+      return r.width&&x>=r.left-pad&&x<=r.right+pad&&y>=r.top-pad&&y<=r.bottom+pad;
+    };
+    return !tag.hidden&&(hit(tag.firstElementChild,12)||hit(tag.lastElementChild,8));
+  };
+  Module.showLro=active=>{
+    tracking=active;
+    Module.closePins();
+    document.body.classList.toggle("tracking",active);
+    info.hidden=!active;
+    update();
+  };
+  async function refresh(){
+    for(const url of ["https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/gh-pages/moon/lro.json","lro.json"]){
+      try{
+        const response=await fetch(url,{cache:"no-cache"});
+        if(!response.ok)continue;
+        const data=await response.json();
+        if(!Number.isInteger(data.start)||data.lro?.length!==4381||
+          !data.lro.every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)&&
+            Math.abs(p[0])<=360&&Math.abs(p[1])<=90&&p[2]>1737.4&&p[2]<2300))continue;
+        if(!feed||data.start>feed.start)feed=data;
+        if(lroPosition(feed,Date.now()/1000))break;
+      }catch{} // Offline visits can use the bundled snapshot until it expires.
+    }
+  }
+  function update(){
+    if(document.hidden)return;
+    const now=Date.now()/1000,view=projection.slice(2);
+    const pos=feed&&lroPosition(feed,now);
+    const prior=pos&&lroPosition(feed,now-1);
+    const radius=pos?Math.hypot(...pos):0;
+    Module.lroRadius=radius;
+    if(pos){
+      Module.lroLat=Math.asin(pos[2]/radius);
+      Module.lroLon=Math.atan2(pos[1],pos[0]);
+    }
+    const label=pos?Math.round(radius-1737.4)+" km altitude · "+
+      (prior?Math.hypot(...pos.map((v,i)=>v-prior[i])).toFixed(2)+" km/s · ":"")+
+      (now>feed.start+60*(feed.lro.length-1)?"extrapolated":"JPL estimate"):"Orbit estimate unavailable";
+    if(tracking){
+      tag.hidden=true;
+      info.querySelector("output").textContent=Module.lroLoaded?label:
+        requests.get("lro")?.failed?"Retrying 3D model…":"Loading 3D model…";
+      return;
+    }
+    const xy=pos&&view.length&&projectLro(pos,view);
+    tag.hidden=!xy||xy[0]<0||xy[1]<0||xy[0]>canvas.clientWidth||xy[1]>canvas.clientHeight;
+    if(tag.hidden)return;
+
+    const old=prior&&projectLro(prior,view);
+    tag.style.transform="translate("+xy[0]+"px,"+xy[1]+"px)";
+    tag.firstElementChild.hidden=!old;
+    if(old)tag.firstElementChild.style.transform="rotate("+Math.atan2(xy[1]-old[1],xy[0]-old[0])+"rad)";
+    tag.lastElementChild.textContent="LRO · 3D · "+label;
+  }
+  refresh();
+  setInterval(refresh,3600000);
+  Module.updateLro=update;
+  setInterval(update,100);
+}
+if(typeof window!=="undefined"&&document.getElementById("lro"))followLro();
+
+// Run one STRATA import at a time after the first frame. The worker shares
+// compiled code with the renderer, never its heap or WebGL context.
+(()=>{
+  function openDb(){
+    return new Promise((resolve,reject)=>{
+      const req=indexedDB.open('genesis-lunar-strata',1);
+      req.onupgradeneeded=()=>{
+        for(const store of ['manifest','pages','usage'])req.result.createObjectStore(store);
+      };
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+    });
+  }
+  function cookWorker(openDb) {
+    self.onmessage=async({data:{job,code,script}})=>{
+      const {key,tag}=job;
+      const fail=e=>postMessage({tag,error:String(e)});
+      try {
+        const db=await openDb();
+        self.Module={
+          noInitialRun:true,
+          getPreloadedPackage:(_,size)=>new ArrayBuffer(size),
+          instantiateWasm(imports,receive) {
+            receive(new WebAssembly.Instance(code,imports),code);
+            return {};
+          },
+          savePages(data,payload,offsets){
+            // IDB clones each complete sibling group before returning from put.
+            // Publish roots only once every page has committed.
+            const tx=db.transaction(['manifest','pages','usage'],'readwrite');
+            const pages=tx.objectStore('pages'),manifest=tx.objectStore('manifest'),usage=tx.objectStore('usage');
+            tx.onabort=()=>fail(tx.error);
+            tx.oncomplete=()=>postMessage({tag,data,hit:false},[data.buffer]);
+            try{
+              for(let i=0;i<offsets.length-1;i++)if(offsets[i]<offsets[i+1])
+                pages.put(payload.slice(offsets[i],offsets[i+1]),[key,i]);
+              manifest.put(data,key);
+              usage.put(Date.now(),key);
+              const req=usage.openCursor(),entries=[];
+              req.onsuccess=()=>{
+                const cursor=req.result;
+                if(cursor){entries.push([cursor.key,cursor.value]);cursor.continue();return}
+                let count=entries.length;
+                for(const [old] of entries.sort((a,b)=>a[1]-b[1])){
+                  if(count<=8)break;
+                  if(old===key||job.keep.includes(old))continue;
+                  manifest.delete(old);usage.delete(old);
+                  pages.delete(IDBKeyRange.bound([old,0],[old,0xffffffff]));
+                  count--;
+                }
+              };
+            }catch(e){tx.abort();throw e}
+          },
+          onRuntimeInitialized(){
+            try{
+              let saved=false;
+              const save=Module.savePages;
+              Module.savePages=(...args)=>{save(...args);saved=true};
+              // The worker retains job metadata for cache eviction, but
+              // _lunarCook drops the source payload after copying to WASM.
+              Module.job={v:job.v,i:job.i};
+              job.v=job.i=null;
+              Module._lunarCook(tag,job.nv,job.ni,job.nm,job.material);
+              if(!saved)fail('STRATA cooking failed');
+            }catch(e){fail(e)}
+          }
+        };
+        importScripts(script);
+      }catch(e){fail(e)}
+    };
+  }
+  const jobs=new Map();
+  let dbPromise;
+  function publish(){
+    Module.canvas.dataset.strataPages=JSON.stringify(Object.fromEntries(
+      Array.from(jobs.values(),({stat})=>[stat.name,stat])));
+  }
+  Module.faultPages=(tag,error)=>{
+    const entry=jobs.get(tag);
+    if(!entry)return;
+    Module.strataWake=true;
+    entry.stat.faults++;
+    entry.stat.ready=false;
+    entry.failed=true;
+    entry.source=false;
+    entry.ready.clear();
+    console.warn('STRATA indexed fallback',tag,error);
+    publish();
+  };
+  Module.reportPages=(tag,residentPages,residentNodes,activeBytes,budgetBytes,pinnedBytes,repacks)=>{
+    const s=jobs.get(tag).stat;
+    Object.assign(s,{residentPages,residentNodes,activeBytes,budgetBytes,pinnedBytes,repacks,ready:true});
+    publish();
+  };
+  Module.demandPages=(tag,ids)=>{
+    const entry=jobs.get(tag);
+    if(!entry||entry.failed)return;
+    const {pending,ready,broken,stat}=entry;
+    entry.wanted=new Set(ids);
+    for(const id of ready.keys())if(!entry.wanted.has(id))ready.delete(id);
+    const batch=[];
+    for(const id of ids){
+      if(pending.size>=128)break;
+      if(pending.has(id)||ready.has(id)||broken.has(id))continue;
+      pending.add(id);batch.push(id);
+    }
+    if(!batch.length)return;
+    stat.pending=pending.size;
+    (dbPromise??=openDb()).then(db=>{
+      if(!jobs.has(tag))return;
+      const tx=db.transaction('pages');
+      entry.reads.add(tx);
+      tx.oncomplete=()=>entry.reads.delete(tx);
+      for(const id of batch){
+        const req=tx.objectStore('pages').get([stat.key,id]);
+        req.onsuccess=()=>{
+          if(entry.failed)return;
+          Module.strataWake=true;
+          pending.delete(id);stat.pending=pending.size;
+          const page=req.result;
+          if(page instanceof Uint32Array){
+            stat.pageReads++;stat.readBytes+=page.byteLength;
+            if(entry.wanted.has(id))ready.set(id,page);
+          }else{broken.add(id);stat.faults++}
+        };
+      }
+      tx.onabort=()=>{
+        Module.strataWake=true;
+        entry.reads.delete(tx);
+        for(const id of batch)if(pending.delete(id)){broken.add(id);stat.faults++}
+        stat.pending=pending.size;
+      };
+    }).catch(e=>{pending.clear();stat.pending=0;entry.failed=true;stat.faults++;console.warn('STRATA read',e)});
+  };
+  Module.takePage=(tag,id,n)=>{
+    const {ready,broken,stat}=jobs.get(tag);
+    const page=ready.get(id);
+    if(!page)return;
+    ready.delete(id);
+    if(page.length===n)return page;
+    broken.add(id);stat.faults++;
+  };
+  let pending=[],current=null,worker=null,script=null,stopped=false;
+  // Coalesce wakeups even if the canvas is backgrounded with a result
+  // pending. A superseded patch never needs a second copy of its mesh.
+  let timer=0;
+  function schedule(ms=0){
+    if(timer||stopped||current||!pending.length)return;
+    timer=setTimeout(()=>{timer=0;next()},ms);
+  }
+  async function next() {
+    if(stopped||current||!pending.length)return;
+    if(Module.strataResult){schedule(32);return}
+    const wait=pending[0].after-performance.now();
+    if(wait>0){schedule(Math.ceil(wait));return}
+    const job=current=pending.shift();
+    try {
+      // Check the small directory before spawning a WASM instance or
+      // materializing source bytes. The cook still publishes atomically.
+      const db=await (dbPromise??=openDb());
+      if(job!==current)return;
+      const hit=await new Promise((resolve,reject)=>{
+        const tx=db.transaction(['manifest','usage'],'readwrite');
+        const req=tx.objectStore('manifest').get(job.key);
+        req.onsuccess=()=>{if(req.result)tx.objectStore('usage').put(Date.now(),job.key)};
+        tx.oncomplete=()=>resolve(req.result);
+        tx.onabort=()=>reject(tx.error);
+      });
+      if(job!==current)return;
+      if(hit){
+        const entry=jobs.get(job.tag);
+        entry.source=false;
+        entry.stat.cacheHit=true;
+        Module.strataResult={tag:job.tag,data:hit,hit:true};
+        finish(job);
+        return;
+      }
+      script??=fetch(assets.script.path,{integrity:assets.script.integrity}).then(async res=>{
+        if(!res.ok)throw Error('STRATA runtime unavailable');
+        return URL.createObjectURL(new Blob([await res.arrayBuffer()],{type:'text/javascript'}));
+      });
+      const [code,url]=await Promise.all([wasm,script]);
+      if(job!==current)return;
+      const src=URL.createObjectURL(new Blob(['('+cookWorker.toString()+')('+openDb.toString()+')'],{type:'text/javascript'}));
+      try { worker=new Worker(src); } finally { URL.revokeObjectURL(src); }
+      worker.onerror=e=>{Module.faultPages(job.tag,e.message);finish(job)};
+      worker.onmessage=({data})=>{
+        if(job!==current)return;
+        if(data.data){jobs.get(job.tag).stat.cacheHit=data.hit;Module.strataResult=data}
+        else Module.faultPages(job.tag,data.error);
+        finish(job);
+      };
+      job.keep=Array.from(jobs.values(),j=>j.stat.key);
+      const {snapshot,...meta}=job;
+      const {v,i}=snapshot();
+      jobs.get(job.tag).source=false;
+      Module.strataWake=true;
+      worker.postMessage({code,script:url,job:{...meta,v,i}},[v.buffer,i.buffer]);
+    } catch(e) {Module.faultPages(job.tag,e);finish(job)}
+  }
+  function finish(job){
+    if(job!==current)return;
+    worker?.terminate();worker=current=null;
+    schedule();
+  }
+  Module.strataNeedsSource=tag=>!!jobs.get(tag)?.source;
+  Module.cookStrata=job=>{
+    job.after=performance.now()+(job.name==='ground'?300:0);
+    const stat={name:job.name,key:job.key,cacheHit:false,ready:false,pending:0,pageReads:0,readBytes:0,faults:0};
+    jobs.set(job.tag,{stat,source:true,reads:new Set(),ready:new Map(),pending:new Set(),broken:new Set()});
+    publish();
+    pending.push(job);
+    requestAnimationFrame(()=>schedule());
+  };
+  Module.cancelStrata=tag=>{
+    const entry=jobs.get(tag);
+    if(entry){
+      entry.failed=true;
+      entry.ready.clear();
+      for(const tx of entry.reads)try{tx.abort()}catch{}
+    }
+    jobs.delete(tag);publish();
+    pending=pending.filter(job=>job.tag!==tag);
+    if(current?.tag===tag)finish(current);
+    if(Module.strataResult?.tag===tag)Module.strataResult=null;
+  };
+  Module.stopStrata=()=>{
+    stopped=true;clearTimeout(timer);
+    for(const tag of jobs.keys())Module.cancelStrata(tag);
+    pending=[];worker?.terminate();worker=current=null;
+    Module.strataResult=null;
+    script?.then(url=>URL.revokeObjectURL(url),()=>{});
+  };
+})();
+
+// Show only actual receiver use. A request can still be refused by the
+// renderer or wait for page feedback for several frames.
+const sunLabel=document.getElementById('sun');
+new MutationObserver(()=>{
+  const s=JSON.parse(canvas.dataset.sunVsm||'{}');
+  const label=s.admitted&&s.draws>0?'SUN VSM · '+s.draws:s.requested?'SUN VSM · WAIT':'';
+  if(sunLabel.textContent!==label)sunLabel.textContent=label;
+}).observe(canvas,{attributes:true,attributeFilter:['data-sun-vsm']});
+const runtime=document.createElement('script');
+runtime.src=assets.script.path;
+runtime.integrity=assets.script.integrity;
+runtime.onerror=()=>failed(Error('Runtime unavailable'));
+runtime.onload=report;
+const preload=document.createElement('link');
+preload.rel='preload';preload.as='script';preload.href=runtime.src;preload.integrity=runtime.integrity;
+document.head.append(preload);
+pack.then(data=>{
+  Module.getPreloadedPackage=(_,length)=>{
+    if(!data||length!==data.byteLength)throw Error('Unexpected archive');
+    const buffer=data;
+    data=null;
+    return buffer;
+  };
+  document.body.append(runtime);
+}).catch(failed);
+wasm.catch(failed);
+</script>
+</html>

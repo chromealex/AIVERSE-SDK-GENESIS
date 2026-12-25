@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<!-- Takes the journal, the planetary systems and the settings from the old address of the site: carry/moved.html sends them after the #, piece by piece.
+     Only that address is listened to. What this browser already has here stays as it is; only what is missing is added. -->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>GENESIS</title>
+<meta name="theme-color" content="#070b1d">
+<style>html{background:#070b1d}body{margin:0;min-height:100vh;display:grid;place-items:center}progress{width:220px}</style>
+</head>
+<body>
+<progress id="bar" max="1"></progress>
+<script>
+(async()=>{
+"use strict";
+const OLD='https://chromealex.github.io/AIVERSE-SDK-GENESIS/',from=new URL(OLD).origin,MOST=400,TEXT=['genesis-lang','genesis-volume','genesis-film-sound','genesis-film-voice','genesis-satellites'],JSONS=['genesis.system','genesis.systems'];
+const m=/^#([a-z0-9]+)\.(\d+)\.(\d+)\.([zp]?[\w-]*)$/.exec(location.hash);
+let asked='';try{asked=new URL(document.referrer).origin;}catch(_){}
+if(!m||asked!==from)return location.replace('./');
+const say=w=>location.replace(OLD+'#genesis-carry='+w),[,id,i,n,text]=[...m.slice(0,2),+m[2],+m[3],m[4]];
+history.replaceState(null,'',location.pathname);document.querySelector('#bar').value=(i+1)/n;
+const open=(name,v,make)=>new Promise((ok,no)=>{const q=indexedDB.open(name,v);q.onupgradeneeded=()=>make(q.result);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);q.onblocked=()=>no(new Error('blocked'));});
+const done=t=>new Promise((ok,no)=>{t.oncomplete=()=>ok();t.onerror=t.onabort=()=>no(t.error);}),got=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
+try{
+  if(!n||n>MOST||i>=n)throw new Error('pieces');
+  const base=await open('genesis.carry',1,b=>b.createObjectStore('pieces'));
+  let t=base.transaction('pieces','readwrite');if(!i)t.objectStore('pieces').clear();t.objectStore('pieces').put({id,text},i);await done(t);
+  if(i+1<n)return say(i+1);
+  const list=await got(base.transaction('pieces').objectStore('pieces').getAll());
+  if(list.length!==n||list.some(p=>p.id!==id))throw new Error('pieces of different letters');
+  await take(await unpack(list.map(p=>p.text).join('')));
+  t=base.transaction('pieces','readwrite');t.objectStore('pieces').clear();await done(t);say('done');
+}catch(e){console.warn(e);say('no');}
+
+async function unpack(s){
+  const raw=atob(s.slice(1).replace(/-/g,'+').replace(/_/g,'/')),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  return JSON.parse(s[0]==='z'?await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text():new TextDecoder().decode(bytes));
+}
+async function take(q){
+  const b=await open('genesis.journal',2,b=>{for(const n of ['finds','worlds'])if(!b.objectStoreNames.contains(n))b.createObjectStore(n,{keyPath:'key'});}),t=b.transaction(['finds','worlds'],'readwrite'),end=done(t);
+  for(const name of ['finds','worlds']){const s=t.objectStore(name);for(const r of q[name]||[])if(r&&typeof r.key==='string'&&typeof r.world==='string'){const have=s.getKey(r.key);have.onsuccess=()=>{if(have.result===undefined)s.put(r);};}}
+  await end;b.close();
+  const keys=q.keys||{},read=k=>{try{return JSON.parse(localStorage.getItem(k));}catch(_){return null;}};
+  for(const k of TEXT)if(typeof keys[k]==='string'&&localStorage.getItem(k)===null)localStorage.setItem(k,keys[k]);
+  for(const k of JSONS){if(typeof keys[k]!=='string')continue;let v;try{v=JSON.parse(keys[k]);}catch(_){continue;}
+    const have=read(k);if(!have){localStorage.setItem(k,keys[k]);continue;}
+    if(Array.isArray(have)&&Array.isArray(v)){const ids=new Set(have.map(x=>x&&x.sid));localStorage.setItem(k,JSON.stringify([...have,...v.filter(x=>x&&x.sys&&!ids.has(x.sid))]));}}
+}
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,324 @@
+// The history of the Universe: from a point in the dark to the Earth of today, one flight without a cut, as a video: it plays, stops and is wound to any moment; the camera goes its own way.
+// Sound: universe-sound.js. The black screen with the first words is put up by explore.js at the press, before this file is there.
+//
+//   await GenesisUniverse.open(second)   the mode stands over the whole main screen; close() gives the scene back as it was
+//   GenesisUniverse.seek(second)         a moment of the film; .s the one shown
+//
+// Loaded when it is first asked for (explore.js, epochs.js). Numbers and the camera of the film: world/cosmos.js; the picture: view.cosmos() of
+// world/world.js (Cosmos.h); what is measured and what is not: docs/cosmos.md.
+(() => {
+'use strict';
+const T = window.GENESIS_FILM_TONGUE || window.T.tongue(), V = window.GENESIS_V || '', C = window.GenesisCosmos, box = document.querySelector('#top'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const sound = window.GenesisUniverseSound, voice = window.GenesisUniverseVoice, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), icon = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+
+// ---- the chapters: [years since the beginning, where the picture comes from, title, text] ------------------------
+const YEAR = 3.15576e7, FROM = { measured: () => T('измерено'), model: () => T('рассчитано'), drawn: () => T('условно') };
+const CHAPTERS = [
+  [0, 'drawn', () => [T('Большой взрыв'), T('Белая дыра здесь образ: чёрная дыра наоборот, из неё всё только вырывается. Было ли так, наука не знает, и места у начала не было: пространство расширялось сразу везде.')]],
+  [1e-32 / YEAR, 'drawn', () => [T('Первое мгновение'), T('Плотно и горячо было повсюду, и расширялось само пространство. Самое начало науке пока неизвестно.')]],
+  [1e-6 / YEAR, 'model', () => [T('Рождаются частицы'), T('Вселенная остывает, и из раскалённой смеси собираются протоны и нейтроны.')]],
+  [120 / YEAR, 'model', () => [T('Первые ядра'), T('За несколько минут четверть вещества стала гелием. Остальное почти целиком осталось водородом.')]],
+  [2e4, 'model', () => [T('Светящийся туман'), T('Свет не может пролететь и малой доли пути: его всё время рассеивают свободные электроны.')]],
+  [3.8e5, 'measured', () => [T('Туман рассеялся'), T('Появились атомы, и свет вырвался на свободу. Пятна сняты телескопом «Планк»: их контраст усилен, на деле он равен одной стотысячной.')]],
+  [4e6, 'model', () => [T('Тёмные века'), T('Свет остыл и ушёл из видимых лучей, звёзд ещё нет. Вещество медленно стягивается туда, где его чуть больше.')]],
+  [1.3e8, 'model', () => [T('Первые звёзды'), T('Они загораются в самых плотных местах. Точное время пока неизвестно: примерно от 100 до 200 млн лет.')]],
+  [3.5e8, 'model', () => [T('Первые галактики'), T('Самые ранние из них уже видны телескопу «Джеймс Уэбб».')]],
+  [C.at(C.GALAXIES + 1), 'measured', () => [T('Какими бывают галактики'), T('Спиральные, как М51, круглые, как М87, и неправильные, как Большое Магелланово Облако. Такими они видны сегодня.')]],
+  [C.at(C.GALAXIES + 13), 'measured', () => [T('Сотни миллиардов галактик'), T('Почти в каждой крупной галактике есть огромная чёрная дыра. В М87 она тяжелее Солнца в 6,5 млрд раз.')]],
+  [1.3e9, 'model', () => [T('Космическая паутина'), T('Тяготение вытянуло вещество в нити, а на их пересечениях собрались галактики.')]],
+  [2.6e9, 'drawn', () => [T('Растёт Млечный Путь'), T('Наша Галактика притягивает малых соседок и вплетает их звёзды в себя.')]],
+  [4.1e9, 'drawn', () => [T('Большое столкновение'), T('Около 10 млрд лет назад в неё упала крупная галактика. Её звёзды до сих пор летают вокруг нас, их нашёл телескоп «Гайя».')]],
+  [6e9, 'drawn', () => [T('Спокойный диск'), T('Газ улёгся в тонкий диск, и в нём закрутились рукава. Рождаются поколения звёзд, а с ними железо, кислород и углерод.')]],
+  [C.at(C.STARS + 1), 'measured', () => [T('Какими бывают звёзды'), T('Красный карлик горит триллионы лет, голубой гигант сгорает за несколько миллионов. Такими они видны сегодня.')]],
+  [C.at(C.STARS + 13), 'measured', () => [T('Что остаётся от звёзд'), T('Крабовидная туманность появилась после взрыва, который видели на Земле в 1054 году. В её середине осталась нейтронная звезда.')]],
+  [9.02e9, 'drawn', () => [T('Внутрь Галактики'), T('Летим туда, где появится Солнце: примерно на полпути от центра Галактики к её краю.')]],
+  [9.165e9, 'drawn', () => [T('Облако, из которого вышло Солнце'), T('Холодное облако газа и пыли сжимается под собственной тяжестью.')]],
+  [C.BIRTH - 1.8e6, 'drawn', () => [T('Родилось Солнце'), T('Это случилось 4,57 млрд лет назад: середина облака сжалась и раскалилась, и в ней загорелась звезда.')]],
+  [C.BIRTH + 1.5e6, 'drawn', () => [T('Диск вокруг Солнца'), T('Остатки облака закрутились в диск из газа и пыли. Из него соберутся планеты. Их размеры и расстояния здесь условны.')]],
+  [C.at(C.SUN + 12.2), 'drawn', () => [T('Рождается Юпитер'), T('Он успел первым: собрал большое ядро и стянул на себя газ, пока тот не рассеялся.')]],
+  [C.at(C.SUN + 18.2), 'drawn', () => [T('Рождаются спутники Юпитера'), T('Вокруг планеты крутится свой диск из газа и пыли. Комки в нём сталкиваются и растут, а где прошёл спутник, остаётся пустая дорожка.')]],
+  [C.at(C.SUN + 26.8), 'drawn', () => [T('Рождается Сатурн'), T('Тоже газовый гигант. Когда появились его кольца, точно не известно.')]],
+  [C.at(C.SUN + 32.6), 'drawn', () => [T('Рождается Титан'), T('Спутники Сатурна собрались в таком же диске. Самый большой из них, Титан, окутан плотной атмосферой.')]],
+  [C.at(C.RING + 3.2), 'model', () => [T('В облаках Сатурна'), T('Верхние облака здесь из кристаллов замёрзшего аммиака. У экватора ветер несёт их со скоростью до 1800 км/ч. Такими они видны сегодня.')]],
+  [C.at(C.RING + C.ROUT + .3), 'model', () => [T('Кольца Сатурна'), T('Они шире двадцати Земель, а толщиной всего около десяти метров.')]],
+  [C.at(C.RING + C.ROUT + 9.6), 'model', () => [T('Среди камней в кольцах'), T('Кольца Сатурна почти целиком изо льда. Это глыбы от сантиметров до десяти метров, и каждая летит по своей орбите. Такими они видны сегодня.')]],
+  [C.at(C.RING + C.RLONG - .3), 'drawn', () => [T('Рождается Уран'), T('Дальше от Солнца холодно, поэтому в нём много льдов. Газа ему досталось мало.')]],
+  [C.at(C.SUN + C.put(43.9)), 'drawn', () => [T('Рождается Нептун'), T('Последний из гигантов. Возможно, он родился ближе к Солнцу и отошёл позже.')]],
+  [C.at(C.SUN + C.put(49.6)), 'drawn', () => [T('Нептун захватывает Тритон'), T('Тритон обращается навстречу вращению планеты, поэтому он, скорее всего, пришёл со стороны. Возможно, у него была пара, которая улетела.')]],
+  [C.at(C.SUN + C.put(57.8)), 'drawn', () => [T('Рождается Марс'), T('Рядом с Солнцем планеты собираются из камня и железа. Марс вырос быстро и остался небольшим.')]],
+  [C.at(C.SUN + C.MARS - 1), 'drawn', () => [T('Спутники Марса'), T('Откуда взялись Фобос и Деймос, неизвестно. Здесь в Марс врезается крупное тело, и они собираются из обломков. Но это могут быть и захваченные астероиды.')]],
+  [C.at(C.SUN + C.put(69.2)), 'drawn', () => [T('Рождается Меркурий'), T('Самая маленькая планета, почти вся из железа. Сюда долетали только самые тугоплавкие крупинки.')]],
+  [C.at(C.SUN + C.put(74.8)), 'drawn', () => [T('Рождается Венера'), T('Почти двойник Земли по размеру. Она растёт от удара к удару.')]],
+  [C.at(C.SUN + C.put(80.2)), 'drawn', () => [T('Рождается Земля'), T('Десятки миллионов лет на неё падают тела размером с Луну и Марс. От ударов она плавится.')]],
+  [C.at(C.SUN + C.HIT - 5.5), 'drawn', () => [T('Удар, из которого вышла Луна'), T('В молодую Землю наискось врезалось тело размером с Марс. Оно разрушилось, а расплавленная порода разлетелась дугой.')]],
+  [C.at(C.SUN + C.HIT + 6), 'drawn', () => [T('Собирается Луна'), T('Обломки закружились раскалённым диском. Они сталкивались и слипались, пока не сложились в Луну. Расчёты дают на это от нескольких часов до десятков лет.')]],
+  [C.at(C.SUN + C.GATHERED + 2), 'drawn', () => [T('Луна остывает'), T('Её тоже покрывал океан лавы. С тех пор Луна отходит от Земли, сейчас на 3,8 см в год.')]],
+  [C.BIRTH + 7.4e7, 'drawn', () => [T('Океан лавы'), T('Земля остывает, покрывается корой и закутывается в пар.')]],
+  [C.BIRTH + 4e8, 'drawn', () => [T('Первый океан'), T('Пар пролился дождями. Вода на Земле есть уже больше 4 млрд лет: это видно по древним кристаллам циркона.')]],
+  [C.BIRTH + 1.1e9, 'drawn', () => [T('Появилась жизнь'), T('Самым старым надёжным следам микробов около 3,5 млрд лет. Суши почти нет.')]],
+  [C.BIRTH + 2.15e9, 'drawn', () => [T('Воздух с кислородом'), T('Его выделяют микробы. Небо и море становятся голубыми.')]],
+  [C.BIRTH + 3.8e9, 'drawn', () => [T('Земля во льду'), T('Около 700 млн лет назад ледники дошли почти до экватора.')]],
+  [C.BIRTH + 4.05e9, 'model', () => [T('Жизнь выходит на сушу'), T('Материки стоят там, где их помещают расчёты по горным породам. Сначала суша голая, потом зеленеет.')]],
+  [C.BIRTH + 4.29e9, 'model', () => [T('Время динозавров'), T('Почти вся суша собралась в один материк, Пангею. Потом она раскололась, и открылся Атлантический океан.')]],
+  [C.at(C.DIVE + 6), 'drawn', () => [T('Рядом с трицератопсами'), T('67 млн лет назад, запад Северной Америки. До падения астероида ещё около миллиона лет. Окраска и поведение животных условны.')]],
+  [C.at(C.SUN + C.STRIKE - 17), 'drawn', () => [T('Летит астероид'), T('66 млн лет назад к Земле летит каменная глыба шириной около 10 км. Её скорость примерно 20 км в секунду.')]],
+  [C.at(C.SUN + C.STRIKE - .3), 'drawn', () => [T('Падение астероида'), T('Он упал в мелкое море у нынешней Мексики и пробил кратер шириной около 180 км. Обломки падали обратно по всей Земле и раскаляли небо.')]],
+  [C.at(C.SUN + C.STRIKE + 7), 'drawn', () => [T('Небо потемнело'), T('Пыль и сажа на годы закрыли Солнце, стало холодно. Вымерли все динозавры, кроме птиц.')]],
+  [C.BIRTH + 4.548e9, 'measured', () => [T('Земля сегодня'), T('От начала прошло 13,8 млрд лет. Материки и облака сняты со спутников.')]],
+  [C.at(C.SUN + C.put(211)), 'measured', () => [T('Наш дом'), T('Здесь живут больше 2 млн известных нам видов, около 400 тыс. из них растения. Всего этого могло бы не быть, если бы обстоятельства не сложились именно так.')]],
+  [C.at(C.LEAVE), 'drawn', () => [T('Дальше с GENESIS'), T('Увидьте, какой могла бы быть жизнь на других планетах, и долетите до других галактик. Соберите свою звёздную систему и дайте в ней начало жизни.')]] ].map(([y, from, words]) => ({ s: y ? C.second(y) : 0, y, from, words }));
+const chapter = s => { let r = CHAPTERS[0]; for (const c of CHAPTERS) if (c.s <= s + 1e-6) r = c; return r; };
+
+// ---- numbers -------------------------------------------------------------------------------------------------------
+const UP = '⁰¹²³⁴⁵⁶⁷⁸⁹', power = e => '10' + String(e).replace('-', '⁻').replace(/\d/g, d => UP[d]), two = x => x >= 100 ? Number(x.toPrecision(2)) : x, num = x => T.num(two(x), x < 10 ? 1 : 0);
+function since(y) {
+  const s = y * YEAR; if (s < .01) return T('{n} секунды', { n: power(Math.round(Math.log10(s))) }); if (s < 100) return T('{n} с', { n: num(s) }); if (s < 6e3) return T('{n} мин', { n: num(s / 60) }); if (s < 1.7e5) return T('{n} ч', { n: num(s / 3600) }); if (y < 1.5) return T('{n} сут', { n: num(s / 86400) });
+  if (y < 1e4) return T('{n} лет', { n: num(y) }); if (y < 1e6) return T('{n} тыс. лет', { n: num(y / 1e3), w: num(y / 1e4) }); if (y < .9995e9) return T('{n} млн лет', { n: num(y / 1e6), w: num(y / 1e4) }); return T('{n} млрд лет', { n: T.num(y / 1e9, y < 9.995e9 ? 2 : 1), e: T.num(y / 1e8, 1) });
+}
+const heat = k => k >= 1e9 ? T('{n} К', { n: power(Math.round(Math.log10(k))) }) : k >= 1e6 ? T('{n} млн К', { n: num(k / 1e6), w: num(k / 1e4) }) : T('{n} К', { n: k < 1e4 ? num(k) : T.num(Number(k.toPrecision(2))) });
+function size(mpc) {      // of a piece of space
+  const m = mpc * 3.0857e22, ly = m / 9.4607e15; if (m < 1e-2) return T('{n} м', { n: power(Math.round(Math.log10(m))) }); if (m < 1e3) return T('{n} м', { n: num(m) }); if (m < 1e9) return T('{n} км', { n: T.num(two(m / 1e3)) }); if (ly < .1) return T('{n} млрд км', { n: num(m / 1e12), e: num(m / 1e11) });
+  if (ly < 1e3) return T('{n} св. лет', { n: num(ly) }); if (ly < 1e6) return T('{n} тыс. св. лет', { n: num(ly / 1e3), w: num(ly / 1e4) }); return T('{n} млн св. лет', { n: num(ly / 1e6), w: num(ly / 1e4) });
+}
+
+// ---- the panel -----------------------------------------------------------------------------------------------------
+const el = document.createElement('section'); el.className = 'universe'; el.id = 'universe'; el.hidden = true;
+el.innerHTML = `<div class="air"></div><div class="sunmark" hidden><i></i><span></span></div><p class="quiet" hidden></p>
+<div class="story" aria-live="polite"><h2></h2><p></p><em></em></div>
+<button type="button" class="hear glass"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.5 9.500z"/><path class="waves" d="M15 9.200a4 4 0 0 1 0 5.600M17.6 6.600a7.6 7.6 0 0 1 0 10.8"/><path class="cross" d="M16 9.700l4.6 4.600M20.6 9.700L16 14.3"/></svg></button>
+<button type="button" class="tell glass" hidden>${icon('<circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.500c.5-3.500 3-5.300 6.200-5.300s5.700 1.800 6.200 5.300"/><path class="waves" d="M16.200 5.700a4 4 0 0 1 0 5M18.900 3.700a7.400 7.400 0 0 1 0 9"/><path class="cross" d="M17 6l4.400 4.400M21.400 6L17 10.400"/>')}</button>
+<button type="button" class="shut glass"><span></span>${icon('<path d="M6 6l12 12M18 6 6 18"/>')}</button>
+<div class="deck glass"><div class="head"><button type="button" class="glass-round run">${icon('<path class="go-on" d="M8 5.500v13l10.500-6.500z" fill="currentColor"/><path class="halt" d="M8.500 6v12M15.500 6v12"/>')}</button>
+<div class="clock"><small></small><b></b></div><dl><div class="hot"><dt></dt><dd></dd></div><div class="wide"><dt></dt><dd></dd></div></dl></div>
+<div class="line"><button type="button" class="step" data-step="-1">${icon('<path d="M14.500 6 8.500 12l6 6"/>')}</button><div class="rail"><i class="track"></i><div class="ticks"></div><i class="knob"></i><input type="range" min="0" max="${Math.round(C.END * 100)}" step="1" data-edge="0"></div><button type="button" class="step" data-step="1">${icon('<path d="m9.500 6 6 6-6 6"/>')}</button></div></div>
+<div class="finale"><img class="ours" src="genesis-own.svg" alt="GENESIS" width="704" height="136"><div class="ways"><button type="button" class="worlds"></button><button type="button" class="mine"></button></div><p class="engine" lang="en">Powered by <img src="aiverse.svg" alt="AIVERSE" width="734" height="108"></p></div>
+<div class="veil"></div>`; { const m = document.createElement('div'); m.className = 'mist'; el.prepend(m); const w = document.createElement('div'); w.className = 'wait'; w.hidden = true; el.append(w); }
+const $ = q => el.querySelector(q), input = $('input'); box.append(el);
+$('.ticks').innerHTML = CHAPTERS.slice(1).map(c => `<i style="left:${c.s / C.END * 100}%"></i>`).join('');
+
+let view = null, s = 0, playing = false, raf = 0, then = 0, told = null, wrote = 0, opening = 0, back = null, spin = 0;
+const set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+// Numbers with powers: the typeface has no raised figures of its own, so they are its plain ones, raised.
+const figure = (e, t) => { if (e.told === t) return; e.told = t; e.replaceChildren(...t.split(/([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)/).map((x, i) => { if (!(i % 2)) return x; const up = document.createElement('sup'); up.textContent = x.replace('⁻', '−').replace(/[^−]/g, d => UP.indexOf(d)); return up; })); };
+function words(all) {
+  const m = C.moment(s), c = chapter(s), q = view.cosmoState;
+  if (all) {
+    el.lang = T.code; el.style.fontFamily = T.face();
+    set($('.shut span'), T('Закрыть')); $('.shut').setAttribute('aria-label', T('Закрыть')); set($('.worlds'), T('Смотреть планеты')); set($('.mine'), T('Собрать свою систему')); set($('.sunmark span'), T('Солнце')); set($('.quiet'), T('Нажмите, чтобы включить звук'));
+    input.setAttribute('aria-label', T('Время от начала Вселенной')); el.setAttribute('aria-label', T('История Вселенной')); $('.ticks').querySelectorAll('i').forEach((i, n) => { i.title = CHAPTERS[n + 1].words()[0]; }); told = null;
+  }
+  if (told !== c) { told = c; const [a, b] = c.words(); set($('h2'), a); set($('.story p'), b); $('.story').classList.remove('fresh'); void $('.story').offsetWidth; $('.story').classList.add('fresh'); }
+  const now_ = !!(visit && visit.kind && visit.seen); if ($('.deck').classList.contains('now') !== now_) $('.deck').classList.toggle('now', now_);      // a visit shows what is there today: the clock of the film says nothing about it
+  if (all || fold.of !== c) { fold.of = c; fold(); }
+  const ours = s > C.SUN - 6; set($('.story em'), FROM[c.from]() + (c === CHAPTERS[0] && voice.able && voice.on && sound.on ? ' · ' + T('голос синтезирован') : '')); $('.story em').className = c.from;
+  const time = ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? since(m.years - C.BIRTH) : since(m.years), home = s > C.HOME, left = C.NOW - m.years; set($('.clock small'), now_ ? T('В кадре') : ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? T('После рождения Солнца') : T('От начала прошло')); figure($('.clock b'), now_ ? T('Сегодня') : time); set($('.hot dt'), ours ? T('До наших дней') : T('Температура света')); figure($('.hot dd'), !ours ? heat(m.kelvin) : left < 2e5 ? T('Сегодня') : since(left)); $('.wide').hidden = s > C.PRE + 115; set($('.wide dt'), home ? T('В кадре') : T('Этот участок космоса')); figure($('.wide dd'), size(home ? q.across / 1e3 : q.box * m.a));
+  $('.run').setAttribute('aria-pressed', playing); $('.run').setAttribute('aria-label', playing ? T('Остановить') : T('Показать всю историю')); $('.run').title = $('.run').getAttribute('aria-label');
+  for (const b of $('.ways').children) b.disabled = s < C.LOGO + .5;
+  $('.hear').setAttribute('aria-pressed', sound.on); $('.hear').title = sound.on ? T('Выключить звук') : T('Включить звук'); $('.hear').setAttribute('aria-label', $('.hear').title);
+  $('.tell').hidden = !voice.able; $('.tell').setAttribute('aria-pressed', voice.on && sound.on); $('.tell').title = voice.on && sound.on ? T('Выключить рассказчика') : T('Включить рассказчика'); $('.tell').setAttribute('aria-label', $('.tell').title);
+  const next = $('[data-step="1"]'), prev = $('[data-step="-1"]'), n = step(1), p = step(-1); next.disabled = !n; prev.disabled = !p; next.title = n ? n.words()[0] : ''; prev.title = p ? p.words()[0] : ''; next.setAttribute('aria-label', T('Следующее событие')); prev.setAttribute('aria-label', T('Предыдущее событие'));
+  input.setAttribute('aria-valuetext', time + '. ' + c.words()[0]);
+}
+// On a phone the picture is the film: of the words two lines stand over it, a touch opens all of them, and the next chapters keep to what was chosen (universe.css: more, whole).
+function fold() { const e = $('.story'), p = $('.story p'); e.classList.toggle('more', e.classList.contains('whole') || p.scrollHeight > p.clientHeight + 3); }
+$('.story').addEventListener('click', () => { if (!$('.story').classList.contains('more')) return; $('.story').classList.toggle('whole'); fold(); }); addEventListener('resize', () => { if (!el.hidden) fold(); });
+let hushed = -1e9, quiet = 0;
+const step = way => way < 0 ? [...CHAPTERS].reverse().find(c => c.s < s - 1.2) : CHAPTERS.find(c => c.s > s + .05);
+function tick(now) {
+  raf = requestAnimationFrame(tick); const dt = Math.min(.1, Math.max(0, now - then) / 1000), was = s; then = now;
+  if (!hand.on && (hand.turn || hand.tilt || hand.near !== 1)) { const k = Math.exp(-3.2 * dt); hand.turn *= k; hand.tilt *= k; hand.near **= k; if (Math.abs(hand.turn) + Math.abs(hand.tilt) + Math.abs(hand.near - 1) < .01) { hand.turn = hand.tilt = 0; hand.near = 1; } }
+  const stands = holds(now, dt); if (playing && !stands) { s = Math.min(C.END, s + dt); if (s >= C.END) play(false); }
+  spin += ((playing ? .022 : .008) * (calm ? 0 : 1) - spin) * Math.min(1, dt * 2); const landed = descend(); view.moment(C.moment(s, !!visit && !!visit.goes), spin); sound.at(s, playing); voice.at(s, playing);
+  const x = s / C.END * 100; if (Math.abs(x - tick.x) > .005) { tick.x = x; $('.knob').style.left = $('.track').style.width = x + '%'; if (+input.value !== Math.round(s * 100)) input.value = Math.round(s * 100); }
+  if (sound.on && sound.ctx && sound.ctx.state !== 'running') { hushed = now; quiet = quiet || now; } else quiet = 0; const ask = $('.quiet'), dumb = quiet > 0 && now - quiet > 1200; if (ask.hidden === dumb) ask.hidden = !dumb;
+  const q = view.cosmoState.sun, mark = $('.sunmark'), lit = !landed && q.strength > .05 && s < C.LEAVE; if (mark.hidden === lit) mark.hidden = !lit; if (lit) { mark.style.transform = `translate(${(q.x * el.clientWidth).toFixed(1)}px,${(q.y * el.clientHeight).toFixed(1)}px)`; mark.style.opacity = Math.min(1, q.strength).toFixed(2); }
+  const last = clamp((s - C.LOGO + 1.6) / 1.6, 0, 1), f = $('.finale'); if (f.hidden === last > 0) f.hidden = !(last > 0); if (last > 0) { f.style.opacity = last * last * (3 - 2 * last); f.style.setProperty('--come', clamp((s - C.LOGO + .3) / 1.3, 0, 1)); f.classList.toggle('open', last > .5); } const told_ = String(1 - last); if ($('.story').style.opacity !== told_) $('.story').style.opacity = told_;
+  if (now - wrote > 120) { wrote = now; words(); } if (view.lean && now - noted > 1000) { noted = now; note(); }
+}
+// A phone takes away a page that wants too much of it without a word. So what was going on is written down every second and crossed out when the film ends in order or the page is hidden;
+// what still stands there when the page opens is what it fell with (fell() in explore.js).
+const NOTE = 'genesis:film-note'; let noted = 0;
+function note() {
+  try { const q = view.state(), v = visit; localStorage.setItem(NOTE, JSON.stringify({ at: new Date().toISOString(), film: +s.toFixed(1), plays: playing, visit: v ? [v.kind || 'dinosaurs', v.ready ? 'ready' : 'not ready', v.seen ? 'seen' : 'behind'].join(', ') : '', step: v && v.step || '', body: q.body, altitude: Math.round(q.altitude), share: +(q.share || 0).toFixed(2), frames: q.frames, building: view.building, ...view.memory(), size: [innerWidth, innerHeight, devicePixelRatio].join('x'), page: Math.round(performance.now() / 1000), browser: navigator.userAgent })); } catch (e) {}
+}
+const crossed = () => { try { localStorage.removeItem(NOTE); } catch (e) {} };
+document.addEventListener('visibilitychange', () => { if (document.hidden) crossed(); }); addEventListener('pagehide', crossed);
+// ---- down to the dinosaurs ---------------------------------------------------------------------------------------------
+// For the seconds C.ground() tells of, the common scene is seen: the Earth 67 million years ago at Hell Creek, the same place the button of the triceratops leads to (ancient/). It is made
+// ready behind the film (view.aside) from AHEAD seconds before. A scene that is not ready in time, or a phone, keeps the film over the Earth from outside: nothing waits.
+// A phone does not go down: Safari on an iPhone gave the page up there (Dec 25 2026), and then the whole film is lost. ?dive=1 goes down all the same, to look for the cause.
+const GLADE = { body: 'earth', lat: 53.703037, lon: -66.66825 }, AHEAD = 100, ROUND = 60, DIVES = () => !view.lean || /[?&]dive=1\b/.test(location.search); let visit = null; const hand = { on: false, turn: 0, tilt: 0, near: 1 };      // what the hand has added while the film stands
+async function prepare() {
+  const mine = visit = { ready: false, spot: null, was: null }, x = window.GENESIS_EXPLORE, e = window.GenesisEpochs, gone = () => visit !== mine; if (!e || !window.GenesisEra || x.at !== 'earth') return;
+  const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1); e.set(window.GenesisEra.NOW - .067);
+  while (view.aged !== 'earth' || !view.living) { await wait(100); if (gone()) return; }
+  // The field is laid out round one place (Vale.h): the animal that stands there is looked at, or the place itself.
+  const meet = async () => { const q = await view.find('triceratops', { ...GLADE, quiet: true }).catch(() => null); return q && Math.hypot(q.lat - GLADE.lat, (q.lon - GLADE.lon) * Math.cos(GLADE.lat * Math.PI / 180)) * 111e3 < 14 ? { ...GLADE, lat: q.lat, lon: q.lon } : GLADE; };
+  const q = await meet(); if (gone()) return; mine.spot = q; const still = async (n, most = 20000) => { const from = performance.now(); for (let k = 0; k < n && performance.now() - from < most;) { await wait(150); if (gone()) return; k = view.state().share >= .97 ? k + 1 : 0; } };
+  const stand = t => view.ride(pose(mine, t / STAY)); view.go({ ...pose(mine, .7), fly: false }); view.sunOver(-10, GLADE.lon + 40, true); view.fair({ body: q.body, lat: q.lat, lon: q.lon, km: FAIR }); await still(6, 90000); if (gone()) return;
+  const again = await meet(); if (gone()) return; mine.spot = again;      // the herd has walked on meanwhile
+  // The rest of the place in all its points, where the camera comes to stand and where it is lowest: single grains and what else is seen only from there and only at the full size asks for programs of its own, and
+  // each holds a Mac for a second at its first drawing. So it is waited for till the last of them is built and has drawn. Then the way it is come down by, from below upwards, in steps so small that no height is new to the film.
+  // After that nothing is drawn behind the film any more: it has the card for itself till the dive.
+  const built = async (n, most) => { const from = performance.now(); for (let k = 0; k < n && performance.now() - from < most;) { await wait(150); if (gone()) return; k = view.state().share >= .97 && !view.building ? k + 1 : 0; } };
+  view.aside(3); for (const t of [10, STAY - 2, 10]) { stand(t); await built(8, 15000); if (gone()) return; }
+  view.aside(1); for (const t of [9.8, 9.4, 9, 8.5, 7.9, 7.3, 6.6, 5.9, 5.2, 4.4, 3.6, 0]) { stand(t); await still(3, 6000); if (gone()) return; }
+  if (gone()) return; mine.ready = true; if (!mine.seen) view.aside(0);
+  // And it walks on: once the film has come down the camera goes softly after the same animal.
+  while (!gone()) { await wait(400); if (gone()) return; if (!mine.seen) continue; const { lat, lon } = mine.goal || mine.spot, q = await view.find('triceratops', { body: mine.spot.body, lat, lon, quiet: true }).catch(() => null); if (gone()) return; if (!q) continue;
+    if (Math.hypot(q.lat - lat, (q.lon - lon) * Math.cos(lat * Math.PI / 180)) * 111e3 < 12) mine.goal = q; }
+}
+function after(v) {
+  const now = performance.now(), k = 1 - Math.exp(-.9 * Math.min(.1, (now - (v.then || now)) / 1000)); v.then = now; if (v.goal) v.spot = { ...v.spot, lat: v.spot.lat + (v.goal.lat - v.spot.lat) * k, lon: v.spot.lon + (v.goal.lon - v.spot.lon) * k };
+}
+/// The same way to the Saturn of today: into its clouds and among the stones of its rings. Both are asked for before, the rings first, the clouds the film comes to last.
+const HELD = 235, OVER = [18, -12], SUNS = { clouds: [12, 38], rings: [16, 177] }; async function gather() {
+  const mine = visit = { kind: 'rings', ready: false, was: null, at: '' }, x = window.GENESIS_EXPLORE, gone = () => visit !== mine; if (x.at !== 'earth') return;
+  const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1); view.go({ body: 'saturn-rings', lat: 12, lon: 40, distance: 400, tilt: 60, heading: 0, fly: false });
+  for (let q; !(q = view.placing()) || q[0] !== 2;) { await wait(100); if (gone()) return; } light('rings');
+  // From the middle height, where all sizes of the stones are asked for.
+  const held = async f => { for (let still = 0; still < 6;) { f(); await wait(150); if (gone() || mine.ready) return; still = view.state().share >= .97 ? still + 1 : 0; } };
+  await held(() => view.place([2, 86300, 40, HELD, -70, -6])); if (gone() || mine.ready) return; cloudy(); await held(() => view.ride(drift(.5))); if (!gone()) { mine.ready = true; if (!mine.seen) view.aside(0); }
+}
+function light(of) { if (visit.at === of) return false; visit.at = of; view.sunOver(...SUNS[of], true); return true; }
+function cloudy() { if (visit.at === 'clouds') return; view.go({ ...drift(0), fly: false }); light('clouds'); }
+/// Into the clouds of Saturn: from four thousand kilometres to between the towers of ammonia ice, on over them with the wind, and up again till the rings stand over the haze. g: 0..1, C.below().
+function drift(g) {
+  const down = 1 - (1 - clamp(g / .46, 0, 1)) ** 2.4, up = clamp((g - .74) / .26, 0, 1) ** 1.8, far = Math.exp(Math.log(5e6) * (1 - down) + Math.log(2.5e5) * down + up * Math.log(5)) * hand.near;
+  return { body: 'saturn', lat: OVER[0], lon: OVER[1] + .13 * g, distance: far, tilt: clamp(62 + 23.6 * down - 4.5 * up + hand.tilt, 4, 87), heading: 84 + 16 * g + hand.turn };
+}
+/// From outside over all the rings and the planet, inwards over their bands, down to some metres, slowly between the stones, and up. The ring goes round and carries the camera, so its longitude is taken from the scene. g: 0..1, C.among().
+function float(g) {
+  const q = view.placing(), t = g * (C.RVEIL[1] - C.ROUT), slow = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); }, in_ = slow(-3, 11.5, t), k = clamp((t - 6.5) / 8.5, 0, 1), down = 1 - (1 - k * k * (3 - 2 * k)) ** 1.35, up = clamp((g - .915) / .09, 0, 1) ** 2;
+  const high = Math.exp(Math.log(1.7e7) * (1 - down) + Math.log(6.5) * down + up * Math.log(4e4)) * hand.near, on = clamp((t - 11) / 12, 0, 1) * 45;      // m, along the look
+  const head = -86 + 26 * slow(0, 11, t) - 14 * Math.sin(Math.PI * k) + 6 * clamp((t - 12) / 11, 0, 1) + hand.turn, tip = -6 - 16 * slow(3, 9, t) + 21.5 * down - 14 * up + hand.tilt; view.place([2, 162700 + (86300 - 162700) * in_ - on * .9 / 1000, high, q && q[0] === 2 ? q[3] : HELD, head, clamp(tip, -85, 60)]);
+}
+/// From where the film has come to, straight down out of space to the herd, round it, and up a little before the film takes over again. g: 0..1, C.ground(). One even breath down: nothing is hidden on the way, the sky over the place is clear.
+const STAY = C.CLOUD[1] - C.CLOUD[0], HIGH = 1.59e6, FAIR = 1500;
+function pose(v, g) {
+  const t = g * STAY, even = (a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); }, down = even(-1.2, 9), up = clamp((t - STAY + 1.8) / 1.8, 0, 1) ** 2, far = Math.exp(Math.log(HIGH) * (1 - down) + Math.log(30 - 8 * g) * down) * Math.exp(up * Math.log(5)) * Math.max(1, .95 * el.clientHeight / Math.max(el.clientWidth, 1)) ** down;      // on an upright phone it stays further off, so that the whole animal is in the picture
+  return { body: v.spot.body, lat: v.spot.lat, lon: v.spot.lon, distance: far * hand.near, tilt: clamp(86.6 * even(3.4, 9.6) - 10 * up + hand.tilt, 0, 87.5), heading: 236 + 31 * even(0, 9) + 9 * g + hand.turn };
+}
+function part(quiet) { if (!visit) return; const v = visit; visit = null; if (!v.was) return; view.sunOver(null); view.fair(null); const e = window.GenesisEpochs; if (!v.kind && e && e.t != null) e.set(null); view.go({ ...v.was, fly: false });
+  if (quiet) return void view.aside(0); view.aside(1); setTimeout(() => { if (!visit) view.aside(0); }, 4000); }      // some pictures more, so that the ground of that age is given back
+/// Under the words before the film the picture stands dark, and nobody sees it stop: a computer goes through the preparations of both descents there once. What is drawn for the first time holds a Mac for .2 to .4 s
+/// a piece, and at the second time, behind the running film, it is no longer the first. Whatever is not done when the words are over is left. Gives what ends it.
+function rehearse() {
+  if (view.lean || calm || visit) return () => {}; const me = opening; let on = true; (async () => { for (const f of [prepare, gather]) { begin(f); const v = visit; while (on && visit === v && v && !v.ready && !v.never) await wait(100); if (!on || me !== opening || visit !== v) return; part(true); } })();
+  return () => { on = false; if (me === opening) part(true); };
+}
+/// A visit that ends without a place (no such list, no net) is never waited for.
+function begin(f) { f().catch(e => console.warn(e)); const v = visit; if (v && !v.was) v.never = true; }
+/// Each place the film visits, and how long it stays there. If the place is not ready by then, the film waits over it, PATIENCE seconds at most, instead of leaving it out: always just before the visit, or right where somebody has wound to.
+const PATIENCE = 30, STAYS = () => [[C.DIVE, C.LONG], [C.RING, C.RLONG], ...Object.values(TOURS).map(q => [q.at, q.long])];
+function holds(now, dt) {
+  const due = playing && !calm && STAYS().some(([a, long]) => s >= a - .05 - dt && s < a + long - 3), v = visit, wait_ = due && v && !v.goes && !v.ready && !v.never && !v.late, w = $('.wait');
+  if (wait_ && !v.held) v.held = now; if (wait_ && now - v.held > PATIENCE * 1000) v.late = true; if (due && v && v.ready && !v.late) v.goes = true;
+  const told_ = !!wait_ && now - v.held > 1200; if (w.hidden === told_) { w.hidden = !told_; w.textContent = told_ ? T('Загружаю данные…') : ''; } return !!wait_ && !v.late;
+}
+/// The picture that is seen melts into the other one: `change` is made in the moment the old one has been laid over it.
+function melt(v, change) { if (v.melts) return; v.melts = true; view.melt().catch(() => null).then(c => { v.melts = false; if (visit === v) change(); if (c) c.fade(); }); }
+function descend() {
+  if (s > C.RING - ROUND && s < C.RING + C.RLONG) return round(); for (const k in TOURS) if (s > TOURS[k].at - LEAD && s < TOURS[k].at + TOURS[k].long) return tour(k); if (visit && visit.kind) part();
+  const near = DIVES() && s > C.DIVE - AHEAD && s < C.DIVE + C.LONG, g = C.ground(s); if (near && !visit && !calm) begin(prepare); else if (!near && visit) part();
+  // Whether it goes all the way down is settled before, once.
+  if (visit && !visit.late && (s < C.DIVE + .1 || visit.ready && s < C.DIVE + C.CLOUD[0] && !playing || g >= 0 && !playing && visit.ready)) visit.goes = visit.ready;
+  const v = visit, wants = !!v && !!v.goes && g >= 0; if (v) {
+    if (v.seen) { after(v); view.ride(pose(v, clamp(g < 0 ? s < C.DIVE + C.CLOUD[0] ? 0 : 1 : g, 0, 1))); }
+    if (!!v.seen !== wants) melt(v, () => { v.seen = wants; if (wants) view.ride(pose(v, Math.max(0, C.ground(s)))); else v.goal = null; view.aside(wants ? 2 : 0); el.classList.toggle('ground', wants); }); }
+  const w = $('.mist'); if (near && w.style.opacity !== '0') w.style.opacity = '0'; return !!v && !!v.seen;
+}
+// ---- the galaxies and stars of today: cuts between bodies of the common scene, each hidden by a dip into the dark ---------------------------------------
+// [second of the visit it begins, body, from, to]: far: metres (a narrow screen stands further off), up and round: degrees from the place where the page shows it first.
+const LEAD = 32, TOURS = {
+  galaxies: { at: C.GALAXIES, long: C.GLONG, shots: [[1, 'galaxy-m51', { far: 1.3e21, up: 25 }, { far: 8.1e20, up: 48, round: 12 }], [6, 'galaxy-m87', { far: 2.4e21 }, { far: 1.4e21, up: 10 }], [9.5, 'galaxy-lmc', { far: 3.2e20, up: 12 }, { far: 1.9e20, up: 28, round: 10 }],
+    [13, 'galaxy-m87', { far: 1.2e22, up: 34 }, { far: 5.3e21, up: 20 }], [18, 'm87', { far: 3.7e14, up: 6 }, { far: 1.5e14, up: 2, round: 14 }]] },
+  stars: { at: C.STARS, long: C.SLONG, shots: [[1, 'trappist-1', { far: 4.3e8 }, { far: 2.7e8, round: 10 }], [7, 'rigel', { far: 2.6e11 }, { far: 1.2e11, round: 8 }], [13, 'crab-nebula', { far: 2.4e17 }, { far: 1.2e17, up: 16 }], [18, 'crab', { far: 1.9e5 }, { far: 7.9e4, round: 20 }], [23.4, 'cyg-x-1', { far: 3.6e6, up: 4 }, { far: 1.8e6, round: 16 }]] } };
+/// Every body is looked at once behind the film, till its programs are built (without them a hole is a black point), so that the page has it by the time of its shot; the place it is shown from is remembered.
+async function ripen(k) {
+  const mine = visit = { kind: k, ready: false, was: null, at: '', bases: {} }, x = window.GENESIS_EXPLORE, gone = () => visit !== mine; if (x.at !== 'earth') return;
+  const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1);
+  for (const [, id] of TOURS[k].shots) { if (mine.bases[id]) continue; await view.show(id, false); if (gone()) return; while (view.state().body !== id) { await wait(80); if (gone()) return; }
+    const q = view.state(); mine.bases[id] = { lat: q.lat, lon: q.lon }; const from = performance.now(); for (let still = 0; still < 4 && (performance.now() - from < 5000 || view.state().share < .5 || view.building);) { await wait(120); if (gone()) return; still = view.state().share >= .97 && !view.building ? still + 1 : 0; } }
+  mine.ready = true; if (!mine.seen) view.aside(0);
+}
+function tour(k) {
+  const { at, long, shots } = TOURS[k], t = s - at, w = $('.mist'), end = long - .9; if (visit && visit.kind !== k) part(); if (!visit && !calm) begin(() => ripen(k));
+  if (visit && (t < .1 || visit.ready && !playing)) visit.goes = visit.ready;
+  if (t > 0 && playing && (!visit || !visit.goes && (visit.late || visit.never))) { s = at + long; return false; }
+  const seen = !!visit && !!visit.goes && t >= shots[0][0] && t < end; if (visit) { if (seen) { const i = shots.findLastIndex(q => q[0] <= t), [a, id, from, to] = shots[i], b = i + 1 < shots.length ? shots[i + 1][0] : end, g = (t - a) / (b - a), base = visit.bases[id], go = n => (from[n] || 0) + ((to[n] || 0) - (from[n] || 0)) * g;
+      if (visit.at !== id) { visit.at = id; view.show(id, false); }
+      view.ride({ body: id, lat: clamp(base.lat + go('up') * (base.lat > 45 ? -1 : 1) + hand.tilt, -89.9, 89.9), lon: base.lon + go('round') + hand.turn, distance: from.far * (to.far / from.far) ** g * Math.max(1, 1.3 * el.clientHeight / el.clientWidth) * hand.near, tilt: 0, heading: 0 }); }
+    if (visit.seen !== seen) { visit.seen = seen; view.aside(seen ? 2 : 1); el.classList.toggle('ground', seen); } }
+  const dip = visit && visit.goes ? Math.max(0, ...[...shots.map(q => q[0]), end].map(e => 1 - Math.max(0, Math.abs(t - e) - .1) / .4)) : 0, o = String(+dip.toFixed(3)); w.classList.add('night'); if (w.style.opacity !== o) w.style.opacity = o; return seen;
+}
+function round() {
+  const t = s - C.RING, d = C.below(s), g = C.among(s), w = $('.mist'); if (visit && visit.kind !== 'rings') part(); if (!visit && !calm) begin(gather);
+  if (visit && (t < .1 || visit.ready && t < C.RVEIL[0] && !playing || (d >= 0 || g >= 0) && !playing && visit.ready)) visit.goes = visit.ready;
+  // The rings did not come in time: the film leaves these seconds out. The story stands in them, so nothing jumps in the picture.
+  if (t > 0 && playing && (!visit || !visit.goes && (visit.late || visit.never))) { s = C.RING + C.RLONG; return false; }
+  const seen = !!visit && !!visit.goes && (d >= 0 || g >= 0); if (visit) { if (seen && d >= 0) { cloudy(); view.ride(drift(d)); } else if (seen) { light('rings'); float(g); } if (visit.seen !== seen) { visit.seen = seen; view.aside(seen ? 2 : 1); el.classList.toggle('ground', seen); } }
+  const o = String(+(visit && visit.goes ? C.veiled(s) : 0).toFixed(3)); w.classList.remove('night'); w.classList.add('ice'); if (w.style.opacity !== o) w.style.opacity = o; return seen;
+}
+function play(on, told_) { if (on && !told_ && (s >= C.END - .01 || s < .05)) return void preface(); playing = on; wrote = 0; el.classList.toggle('still', !on); if (on) homeward(); }
+/// The very beginning is the words on the black screen (explore.js), not the point: they stand again whenever the film is wound back to it, and it goes on after them.
+let before = false; async function preface() {
+  if (before) return; before = true; const me = opening, c = window.GENESIS_PREFACE && window.GENESIS_PREFACE(); play(false); seek(0);
+  try { while (c && !c.read) { await wait(60); if (me !== opening || c.off) return; } if (c) c.hush(); await voice.ready(); await wait(calm ? 0 : 700); if (me !== opening) { if (c) c.drop(); return; } if (c) c.lift(calm ? 0 : 500); play(true, true); $('.run').focus({ preventScroll: true }); } finally { before = false; } }
+function seek(to) { s = clamp(to, 0, C.END); if (visit) visit.held = visit.late = 0; wrote = 0; homeward(); }
+function homeward() { if (!hand.on) return; hand.on = false; hand.turn = ((hand.turn + 180) % 360 + 360) % 360 - 180; if (view) view.roam(); }
+
+// ---- the hand: that of a video ----------------------------------------------------------------------------------------
+// A click stops the film and lets it go on. While it stands a drag turns the picture and the wheel or two fingers bring it nearer; when it goes on, or another moment is chosen, the camera goes back to its way.
+const air = $('.air'), down = new Map(); let dragged = false, apart = 0;
+const gap = () => { const [a, b] = [...down.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+function touch(dx, dy, zoom = 1, at) {
+  if (playing || !view) return; hand.on = true; if (visit && visit.seen) { hand.turn -= dx * 150; hand.tilt -= dy * 90; hand.near = clamp(hand.near * zoom, .35, 6); } else if (at) { const r = air.getBoundingClientRect(); view.roam(dx, dy, zoom, (at.x - r.left) / r.width, (at.y - r.top) / r.height); } else view.roam(dx, dy, zoom); }
+air.addEventListener('pointerdown', e => { if (e.button) return; if (!down.size) dragged = false; down.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); if (down.size === 2) { dragged = true; apart = gap(); } try { air.setPointerCapture(e.pointerId); } catch (x) {} });
+air.addEventListener('pointermove', e => { const p = down.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y, far = Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > (e.pointerType === 'touch' ? 10 : 4); if (!dragged && !far) return; dragged = true; p.x = e.clientX; p.y = e.clientY; const h = el.clientHeight || 1;
+  if (down.size === 2) { const g = gap(); if (g > 8 && apart > 8) { const [a, b] = [...down.values()]; touch(0, 0, clamp(apart / g, .7, 1.4), { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }); } apart = g; } else if (down.size === 1) touch(dx / h, dy / h); });
+for (const n of ['pointerup', 'pointercancel']) air.addEventListener(n, e => { down.delete(e.pointerId); if (n === 'pointercancel') dragged = true; });
+air.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); touch(0, 0, Math.exp(clamp(e.deltaY * (e.deltaMode === 1 ? 16 : 1), -120, 120) * (e.ctrlKey ? .008 : .0022)), { x: e.clientX, y: e.clientY }); }, { passive: false });
+air.addEventListener('click', () => { if (dragged) return void (dragged = false); if (playing && performance.now() - hushed < 700) return void (hushed = -1e9); play(!playing); });
+new ResizeObserver(() => el.style.setProperty('--deck', el.clientHeight - $('.deck').offsetTop + 'px')).observe($('.deck'));      // the words «Powered by» stand right above it
+input.addEventListener('input', () => { play(false); seek(input.value / 100); });
+input.addEventListener('change', () => { if (s < 2.5) preface(); });
+el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('shut')) close(); else if (b.classList.contains('worlds')) onward(); else if (b.classList.contains('mine')) close().then(() => { const tab = document.querySelector('#sets [data-set=mine]'); if (tab) tab.click(); }); else if (b.classList.contains('hear')) { const dumb = sound.on && performance.now() - hushed < 700; hushed = -1e9; sound.set(dumb || !sound.on); wrote = 0; }      // silent though it is on: the press brings the sound, it does not switch it off
+  else if (b.classList.contains('tell')) { if (sound.on) voice.set(!voice.on); else { sound.set(true); voice.set(true); } wrote = 0; }
+  else if (b.dataset.step) { const c = step(+b.dataset.step); if (c === CHAPTERS[0]) preface(); else if (c) seek(c.s + .01); } });
+// The keys belong to the film while it stands: the engine under it hears the whole window.
+for (const n of ['keydown', 'keyup']) addEventListener(n, e => {
+  if (document.querySelector('.cosmos-curtain')) return;      // the words before the film have keys of their own
+  if (el.hidden || e.metaKey || e.ctrlKey || e.altKey || e.key === 'Tab') return; e.stopImmediatePropagation(); if (n === 'keyup') return; const b = e.target.closest && e.target.closest('#universe button'), done = () => { delete e.preventDefault; e.preventDefault(); };
+  if (e.key === 'Escape') { done(); close(); } else if (b && (e.key === 'Enter' || e.key === ' ')) { done(); b.click(); } else if (e.key === ' ') { done(); play(!playing); }
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { done(); const w = e.key === 'ArrowLeft' ? -1 : 1; if (e.shiftKey) { const c = step(w); if (c) { play(false); seek(c.s + .01); } } else { play(false); seek(s + w * .5); } }
+}, true);
+
+// ---- in and out --------------------------------------------------------------------------------------------------------
+const wait = ms => new Promise(ok => setTimeout(ok, ms)), veil = async on => { el.classList.toggle('dark', on); await wait(calm ? 0 : on ? 450 : 60); };
+async function scene() { for (let i = 0; i < 600; i++) { const x = window.GENESIS_EXPLORE, v = x && x.flight && x.flight.view; if (v && v.cosmos) return v; await wait(100); } throw new Error('no scene'); }
+async function open(at = 0, curtain = null) {
+  const me = ++opening; if (!el.hidden && view) { if (curtain) curtain.drop(); seek(at); return true; } back = document.activeElement; const e = window.GenesisEpochs; if (e && e.t != null) e.set(null);
+  el.hidden = false; el.classList.add('dark'); box.classList.add('cosmos'); dispatchEvent(new Event('genesis:universe')); sound.open(curtain && curtain.sound); voice.open(CHAPTERS.map(c => c.s));
+  try { view = await scene(); if (me !== opening) return false; await view.cosmos(true); if (me !== opening) { if (el.hidden) (part(), view.cosmos(false)); return false; } } catch (x) { if (me === opening) leave(); throw x; }
+  view.roam(); s = 0; tick.x = -1; seek(at); view.moment(C.moment(s), 0);
+  if (at < 1) { await voice.ready(); if (me !== opening) return false; }      // the teller begins with the picture
+  if (curtain && curtain.said) { const over = rehearse(); while (!curtain.read) { await wait(60); if (me !== opening) return false; } over(); curtain.hush(); if (at < 1) await voice.ready(); if (me !== opening) return false; await wait(calm ? 0 : 900); if (me !== opening) return false; }
+  then = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); play(at < C.END - 1 && (!calm || !!curtain), true); words(true); el.classList.remove('dark'); if (curtain) curtain.lift(calm ? 0 : 500); $('.run').focus({ preventScroll: true }); return true;
+}
+function leave() { opening++; visit = null; crossed(); voice.close(); sound.close(); cancelAnimationFrame(raf); raf = 0; playing = false; el.hidden = true; el.classList.remove('dark'); box.classList.remove('cosmos'); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; dispatchEvent(new Event('genesis:universe')); }
+async function close() { if (el.hidden) return; const me = opening; await veil(true); if (me !== opening) return; if (view) (part(), view.cosmos(false)); await wait(120); if (me === opening) leave(); }
+// To the Earth of the common scene: the last picture of the film stays over it until the scene stands, and fades.
+async function onward() {
+  if (el.hidden || el.classList.contains('dark')) return; const me = opening, x = window.GENESIS_EXPLORE; play(false); cancelAnimationFrame(raf); const still = await photo(); if (me !== opening) return; if (still) box.append(still); else await veil(true);
+  (part(), view.cosmos(false)); leave(); try { if (x.at !== 'earth') await Promise.race([x.go('earth'), wait(9000)]); const d = new Date(), noon = (12 - d.getUTCHours() - d.getUTCMinutes() / 60) * 15, off = ((38 - noon) % 360 + 540) % 360 - 180;      // over the place of the film, or as near to it as there is daylight
+    view.go({ body: 'earth', lat: 18, lon: noon + clamp(off, -50, 50), distance: 2.74e7, tilt: 0, heading: 0, fly: false }); } catch (e) { console.warn(e); }
+  if (still) { await wait(700); still.style.opacity = 0; await wait(1300); still.remove(); }
+}
+// The canvas as it is, while its picture still stands: only between the drawing of a frame and its end.
+const photo = () => new Promise(ok => { const c = document.querySelector('#top .sky canvas'), g = document.createElement('canvas'); let left = 6; if (!c) return ok(null); g.className = 'universe-still'; g.width = c.width; g.height = c.height; const p = g.getContext('2d', { willReadFrequently: true });
+  const take = () => { p.drawImage(c, 0, 0); const d = p.getImageData(g.width >> 1, g.height >> 1, 8, 8).data; if (d.some((v, i) => i % 4 < 3 && v > 8)) return ok(g); if (--left) requestAnimationFrame(take); else ok(null); }; requestAnimationFrame(take); });
+T.onchange(() => { if (!el.hidden && view) words(true); });
+window.GenesisUniverse = { open, close, quit() { if (el.hidden) return; if (view) (part(), view.cosmos(false)); leave(); }, seek(q) { play(false); seek(q); }, onward, get s() { return s; }, get on() { return !el.hidden; }, get playing() { return playing; }, get visit() { return visit; }, chapters: CHAPTERS };
+})();
