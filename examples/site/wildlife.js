@@ -56,7 +56,7 @@ function deep(){
 }
 async function sink(e){
   const mine=at,v=stage(),b=e.currentTarget,me=++asked;if(!v||b.disabled)return;b.disabled=true;mark(null);say(T('Ищу животных…'));
-  try{const spot=await(v.view||v).abyss();if(at!==mine||me!==asked)return;if(!spot){say(T('Море здесь мелкое, гигантов в нём нет.'));return;}say('');lit(mine);}catch(e){console.warn(e);if(at===mine&&me===asked)say(T(LOST));}finally{b.disabled=false;}
+  try{const spot=await(v.view||v).abyss();if(at!==mine||me!==asked)return;if(!spot){say(T('Море здесь мелкое, гигантов в нём нет.'));return;}say('');if(mine.view.light)mine.view.light(spot.lat,spot.lon);lit(mine);}catch(e){console.warn(e);if(at===mine&&me===asked)say(T(LOST));}finally{b.disabled=false;}
 }
 function shore(){
   if(!at||at.world&&at.world.living)return;const f=herds(),is=!!(f&&!f.past&&f.sea&&f.sea.kinds.length),old=at.spots.querySelector('[data-shoal]'),land=own()?[...at.spots.querySelectorAll('[data-folk]')].pop():at.spots.querySelector('[data-herds]');if(!is){if(old)old.remove();return;}if(old){const t=T('К морским животным');if(old.textContent!==t)old.textContent=t;return;}if(!land)return;

@@ -5318,7 +5318,6 @@ GENESIS_LANG({
 "Река лавы шириной 380 метров срывается с уступа высотой 54 метра, рядом падает второй поток.":"Ein 380 Meter breiter Lavafluss stürzt über eine 54 Meter hohe Stufe, daneben fällt ein zweiter Strom.",
 "Завеса":"Der Vorhang",
 "Лава срывается с края равнины стеной шириной почти в два километра.":"Lava stürzt vom Rand der Ebene in einer fast zwei Kilometer breiten Wand.",
-"Плавильня":"Die Schmelze",
 "Станция на берегу черпает лаву ковшом и льёт из неё блоки. Её придумали мы.":"Eine Station am Ufer schöpft Lava mit einer Kelle und gießt daraus Blöcke. Wir haben sie erfunden.",
 "Кузнец":"Der Schmied",
 "Вулкан с озером лавы в кратере. Пепел в его дыму трётся, заряжается, и в столбе бьют молнии.":"Ein Vulkan mit einem Lavasee im Krater. Die Asche in seinem Rauch reibt sich, lädt sich auf, und in der Säule zucken Blitze.",
@@ -5903,4 +5902,5 @@ GENESIS_LANG({
 "Сохранённые системы":"Gespeicherte Systeme",
 "Пустая, со звездой как Солнце":"Leer, mit einem Stern wie die Sonne",
 "Создать систему":"System erstellen",
+"Гигант больших глубин. Выведен моделью: размер следует из холода и тяжести этой планеты":"Ein Riese der großen Tiefen. Vom Modell abgeleitet: Seine Größe folgt aus der Kälte und der Schwerkraft dieses Planeten",
 });

@@ -5903,4 +5903,5 @@ GENESIS_LANG({
 "Сохранённые системы":"Systèmes enregistrés",
 "Пустая, со звездой как Солнце":"Vide, avec une étoile comme le Soleil",
 "Создать систему":"Créer un système",
+"Гигант больших глубин. Выведен моделью: размер следует из холода и тяжести этой планеты":"Un géant des grandes profondeurs. Déduit par le modèle : sa taille découle du froid et de la gravité de cette planète",
 });
