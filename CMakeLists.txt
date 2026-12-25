@@ -1112,6 +1112,10 @@ add_test(NAME shelter COMMAND shelter)
 add_executable(cells tests/Cells.cpp)
 target_include_directories(cells PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME cells COMMAND cells)
+# A house of many places, storey upon storey, out of what people do in it and what stands between (src/Rooms.h, docs/rooms.md).
+add_executable(rooms tests/Rooms.cpp)
+target_include_directories(rooms PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME rooms COMMAND rooms)
 # Wood round a settlement: how much grows, who cuts it, how far one walks for it (src/Woods.h, docs/woods.md).
 add_executable(woods tests/Woods.cpp)
 target_include_directories(woods PRIVATE "${CMAKE_SOURCE_DIR}/src")

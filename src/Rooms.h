@@ -116,6 +116,18 @@ inline Site site(const cells::Site& from, int people=-1) {
     if (f.plotWide>0) s.wide=std::clamp(int(f.plotWide/s.g)+2,4,24); if (f.plotDeep>0) s.deep=std::clamp(int(f.plotDeep/s.g)+2,4,24); return s;
 }
 
+/// What the same people ask of a floor in a house of any height, for who builds higher than this file looks (Tall.h).
+/// roomM2: floor for one, with what stands on it; dark: share of its worth left where no daylight comes; highM: from floor to floor; stairs: share of the floor under ways up.
+struct Asks { double roomM2=0, dark=0, highM=0, stairs=0; };
+inline Asks asks(const Site& s) {
+    const auto& t=s.from.time; const double lumen=t.lumen>0 ? t.lumen : t.lamps ? 20 : s.fire ? .3 : 0, eyes=std::max(1.,s.from.eyes*s.from.eyes); double m2=0, all=0, left=0;
+    for (const auto& a:s.parts) {
+        const auto& q=kDoing[std::size_t(a.does)]; const double burn=lumen>0 && t.fuelHours<shelter::kNone ? a.heads*q.lux/eyes*3/lumen*900*3600/1e6*t.fuelHours : 1e18, lit=q.lux<=0 ? 1 : burn<1e17 ? std::max(0.,.93-burn/std::max(1.,a.worth)) : 0;
+        m2+=a.wantM2; all+=a.worth; left+=a.worth*(a.does==Does::Rest ? .45+.55*lit : a.does==Does::Wash || a.does==Does::Cook ? .6+.4*lit : lit);
+    }
+    Asks o; const double way=4*s.g*s.g; o.stairs=way/std::max(way,m2*1.15+way); o.roomM2=(m2*1.15+way)/s.people; o.dark=all>0 ? left/all : 0; o.highM=s.high; return o;      // 1.15: walls and what is lost beside them
+}
+
 /// Room for a trial's reckoning, kept so that nothing is asked of the memory twice.
 struct Desk { std::vector<int> room, queue, from; std::vector<float> way, lit; std::vector<std::uint8_t> open; std::vector<float> area, night, day, smoke, smell, pass, ua, mass, sunny, heads; std::vector<float> tie, quiet, leak; std::vector<double> T; };
 
