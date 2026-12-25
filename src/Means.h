@@ -1,0 +1,28 @@
+#pragma once
+// GENESIS, what a year is like for those who are about to build, taken from the story of Choice.h: how long they stay in one place, what an hour is worth, what
+// fire and food cost, what their hands can do. No ages, no steps and no dates: everything follows from how many they are, what feeds them and what they have learnt.
+//
+//   const auto life=choice::live(home);  const auto m=means::of(home,life,body,-4000);     // shelter::Time and cells::Hands of that year
+//
+// Rough: a story of a whole people says nothing about one valley, so all live as the mean one does. Reach and the share of work done under a roof are estimates.
+#include "Cells.h"
+#include "Choice.h"
+
+namespace aiverse::genesis::means {
+struct Means { shelter::Time time; cells::Hands hands; double dense=0, reach=0, gathered=1; };      // dense: people a km2 of land; reach: how many the land within a walk feeds; gathered: share of food that nobody planted
+
+inline Means of(const choice::Home& home, const choice::Story& s, const shelter::Body& b, double year) {
+    Means m; if (s.years.empty()) return m; const choice::Year* y=&s.years.front(); for (const auto& q:s.years) if (q.year<=year) y=&q;
+    const auto p=choice::purse(s,year,home.folk); auto& t=m.time; const auto& g=home.ground; const auto skill=[&](weigh::Skill k) { return p.skill[std::size_t(k)]; }; using weigh::Skill; using weigh::Stuff;
+    t.year=year; t.hand=std::max(1.,p.hand); t.spare=p.spare; t.patience=p.patience; t.ease=p.ease; t.charm=p.charm; t.watts=p.watts+b.watts; const double home_=std::max(y->people-y->away,1.);
+    // Food within an hour's walk. What grows wild there keeps so many; a camp of more eats the place bare and moves, one of fewer may stay as long as it likes.
+    const double landKm2=4*shelter::kPi*g.radius*g.radius*home.land/1e6, wild=s.years.front().fed; m.dense=home_/landKm2; m.gathered=std::clamp(wild/std::max(y->fed,wild),0.,1.); const double walk=b.walkMps*3.6; m.reach=std::max(m.dense,1e-4)*shelter::kPi*walk*walk;
+    // Who plants stays by the garden until its soil is tired: a few years at first, longer with all they learn about living things.
+    const double q=m.reach*m.gathered/std::max(b.band,1), life=2*b.lifeYears, roam=std::clamp(q<1 ? q/(1-q) : life,.02,life), garden=std::min(life,3*dmath::pow(2.,skill(Skill::Living))); t.stay=m.gathered*roam+(1-m.gathered)*garden; t.people=int(std::clamp(m.reach,double(std::max(b.band,8)),2e6));
+    // Work: what is left of the year when they have eaten. Of that some two thirds is done by hand in one place, where a roof helps.
+    const double free=1-std::min(1.,.9/t.hand); t.farm=1-free; t.indoor=.08+.65*free; t.speed=1; t.foodHours=.9*shelter::kHours/(b.watts*shelter::kYear/1e6); t.haulKm=t.stay<1 ? .4 : .8;
+    t.fuelHours=std::min(b.fire && g.tame && g.fuel>.05 ? .05/g.fuel : shelter::kNone,p.jouleWork>0 && p.watts>300 ? p.jouleWork*1e6*shelter::kHours+.01 : shelter::kNone); t.lamps=t.lifts=p.watts>300;
+    auto& h=m.hands; h.fire=b.fire && g.tame; h.trees=g.trees>.05; h.plants=std::max({g.trees,g.mats,g.grass})>.05; h.ice=g.warmC<-9; h.stone=g.rock>.02; h.fine=skill(Skill::Fine); h.living=skill(Skill::Living);
+    const double heat=skill(Skill::Heat); h.heat=heat<4 || p.has(Stuff::Glass) ? heat : 3.9; h.spin=p.has(Stuff::Thread) ? skill(Skill::Spin) : std::min(4.9,skill(Skill::Spin)); return m;
+}
+} // namespace aiverse::genesis::means

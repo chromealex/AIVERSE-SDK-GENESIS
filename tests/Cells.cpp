@@ -9,7 +9,7 @@ using namespace aiverse::genesis; using namespace aiverse::genesis::cells;
 namespace {
 int bad=0; void check(bool ok, const char* what, double a=0, double b=0) { if (!ok) { ++bad; std::printf("FAIL %s: %g, %g\n",what,a,b); } }
 Site site(double G, double warm, double season, double day) {
-    Site s; auto& p=s.place; p.gravity=9.81*G; p.warmC=warm; p.seasonC=season; p.dayC=day; p.quake=0; p.stormMps=0; p.rainMm=700; auto& t=s.time; t.stay=.3; t.foodHours=.9*3000/(100*3.156e7/1e6); t.fuelHours=.1; t.haulKm=.4; s.people=8; Hands h; h.plants=true; h.fire=true; s.have=stuffs(h,s.body.heightM/4.5); return s; }
+    Site s; auto& p=s.place; p.gravity=9.81*G; p.warmC=warm; p.seasonC=season; p.dayC=day; p.quake=0; p.stormMps=0; p.rainMm=700; auto& t=s.time; t.stay=.3; t.foodHours=.9*3000/(100*3.156e7/1e6); t.fuelHours=.1; t.spare=1; t.haulKm=.4; s.people=8; Hands h; h.plants=true; h.fire=true; s.have=stuffs(h,s.body.heightM/4.5); return s; }
 int find(const Site& s, Kind k) { for (std::size_t i=0;i<s.have.size();++i) if (s.have[i].kind==k && !s.have[i].own && s.have[i].tight) return int(i)+1; return 0; }
 void box(Block& b, int x0, int x1, int y0, int y1, int z0, int z1, int k) { for (int z=z0;z<=z1;++z) for (int y=y0;y<=y1;++y) for (int x=x0;x<=x1;++x) b.s[std::size_t(b.at(x,y,z))]=std::uint8_t(k); }
 }
@@ -30,6 +30,8 @@ int main() {
     // The search: the same seed, the same thing; what is given back stands, pays and is entered.
     { const auto from=std::chrono::steady_clock::now(); const auto small=ground(s,14,9,5); const auto a=live(s,small,3,2500,300); const double sec=std::chrono::duration<double>(std::chrono::steady_clock::now()-from).count(); const auto b=live(s,small,3,2500,300); check(a.block.s==b.block.s && a.verdict.net==b.verdict.net,"the same seed, another thing"); check(a.verdict.net>0 && a.verdict.over==0 && a.verdict.loose==0 && a.verdict.sleepers>1,"nothing that pays was found",a.verdict.net,a.verdict.sleepers);
       const auto o=mass(s,a.block,1); check(o.good(),"cells for a scene"); std::printf("2500 trials %.1f s; net %.0f h a year for %.0f sleepers, %d acts, %.1f m3 dug, %.1f m3 laid\n",sec,a.verdict.net,a.verdict.sleepers,int(a.recipe.size()),a.verdict.dug,a.verdict.laid); }
+    // The same people with little time: in a week no house gets done, so they dig and lay less.
+    { auto roam=s; roam.time.stay=.02; roam.time.spare=.1; const auto small=ground(s,14,9,5); const auto a=live(roam,small,3,1200,150,0); check(a.verdict.build<=roam.people*.1*3000*.02,"a house for a week",a.verdict.build); check(judge(s,room).waits>0,"built in no time"); }
     // Where nothing hurts, hands stay idle: warm nights, no sun, no rain, no beasts, thick air.
     { auto mild=site(1,26,0,.5); mild.place.rainMm=0; mild.place.sunK=0; mild.place.beasts=0; mild.place.column=5000; mild.place.windMps=.5; mild.time.indoor=0; mild.time.ease=0; const auto k=live(mild,ground(mild,12,8,4),5,300,50); check(k.verdict.net<30,"built where nothing is wanted",k.verdict.net); }
     std::puts(bad ? "FAILED" : "ok"); return bad!=0;

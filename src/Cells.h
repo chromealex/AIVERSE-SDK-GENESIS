@@ -59,7 +59,7 @@ inline Block ground(const Site& s, int wide=20, int high=12, int deep=6) { Block
 
 enum class Need : std::uint8_t { Warm, Cool, Rain, Beasts, Rays, Light, Ease, Smoke }; inline constexpr int kNeeds=8;
 /// Of all together, hours a year. gives: against the open sky; cost: a year, build: once.
-struct Verdict { double net=0, gives=0, cost=0, build=0, dug=0, laid=0, kg=0, over=0, sleepers=0, loose=0; std::array<double,kNeeds> need{}; double nightC=0, noonC=0, lux=0, headM=0, doorM=0, worst=0; };      // over: how far beyond its strength, summed over cells; loose: cells that hang on nothing; worst: the highest load against strength
+struct Verdict { double net=0, gives=0, cost=0, build=0, dug=0, laid=0, kg=0, over=0, sleepers=0, loose=0, waits=0; std::array<double,kNeeds> need{}; double nightC=0, noonC=0, lux=0, headM=0, doorM=0, worst=0; };      // waits: years until it is done; over: how far beyond its strength, summed over cells; loose: cells that hang on nothing; worst: the highest load against strength
 /// Fields kept between trials: a small change needs little new reckoning.
 struct Fields { std::vector<float> mean, warm, re, im, out; std::vector<double> u, w; std::vector<float> load, open, lit, tempNight; std::vector<std::uint8_t> floor; };
 
@@ -178,7 +178,9 @@ inline Verdict judge(const Site& s, const Block& b, Fields& f, int turns=60, boo
         const double dose=(1.2+350*dmath::exp(-p.column/150))*(p.magnet ? 1 : 1.6)*1e-3; v.need[int(Need::Rays)]+=dose*.05*B.lifeYears*.4*shelter::kHours*.6*(1-kg/kgAll)*t.hand*share;
         const double lux=lux0*std::min(1.,lit); f.lit[I]=float(lux); v.lux+=lux/beds.size(); const double lost=.12+.35*ramp(200,1500,p.rainMm)+.3*ramp(12,-8,p.warmC), sheltered=1-std::min(1.,wet); v.need[int(Need::Light)]+=t.indoor*1700*std::min(.75,lost)*t.hand*sheltered*std::max(soft(lux/wants),t.lamps ? .75 : 0.)*share;
         const double spare=t.ease*t.spare*shelter::kHours; v.need[int(Need::Ease)]+=spare*sheltered*(.4*ramp(2,5,tall)+.4*ramp(2,5,f.floor[I]))*share; v.headM+=tall*c/beds.size(); v.doorM+=f.floor[I]*c/beds.size(); }
-    for (double g:v.need) v.gives+=g; const double lasts=std::min(t.stay,60.); v.cost=v.build*(1/std::max(lasts,.05)+1/std::max(t.patience,.1))+wear+bail; v.net=v.gives-v.cost; return v;
+    for (double g:v.need) v.gives+=g; const double stay=std::max(t.stay,.003), lasts=std::min(stay,60.);
+    // It is built in the hours left over from food, by all of them, and does nothing until it is done: who moves on in a week builds what an evening builds.
+    v.waits=v.build/(std::max(s.people,1)*std::max(t.spare,.05)*shelter::kHours); v.gives*=std::max(0.,1-v.waits/stay); v.cost=v.build*(1/lasts+1/std::max(t.patience,.1))+wear+bail; v.net=v.gives-v.cost; return v;
 }
 inline Verdict judge(const Site& s, const Block& b) { Fields f; return judge(s,b,f,400); }
 
@@ -193,10 +195,13 @@ inline Block done(const Site& s, const Block& from, const Recipe& all) {
             const double u=std::fabs(((x-a.x)*c+(y-a.y)*w)/a.rx), v=std::fabs(((y-a.y)*c-(x-a.x)*w)/a.ry), t=std::fabs((z-a.z)/a.rz); if (u>1 || v>1 || t>1) continue; const double r=a.square<2.5 ? u*u+v*v+t*t : a.square<6 ? u*u*u*u+v*v*v*v+t*t*t*t : 0; if (r>1) continue;
             const int to=a.stuff && z<b.ground ? b.born(z) : a.stuff; b.s[std::size_t(b.at(x,y,z))]=std::uint8_t(to); } } return b;
 }
-/// For a scene: the same cells, each cut into `fine`^3; of the untouched ground only the skin round what was dug. laid: a day of work, from below upwards.
+/// For a scene: the same cells, each cut into `fine`^3; of the untouched ground only the skin round what was dug. laid: the order in which it could be put there, each on what already stands: so many cells through the matter to the ground.
 inline ::genesis::world::mass::Mass mass(const Site& s, const Block& b, std::uint32_t seed, int fine=2) {
-    using namespace ::genesis::world::mass; Mass m; m.seed=seed; const double c=b.c/fine; m.make(c,-b.nx*b.c/2,-b.ny*b.c/2,-b.ground*b.c,b.nx*fine,b.ny*fine,b.nz*fine); const auto dug=[&](int x, int y, int z) { return x>=0 && y>=0 && z>=0 && x<b.nx && y<b.ny && z<b.ground && !b.s[std::size_t(b.at(x,y,z))]; };
-    for (int z=0;z<b.nz;++z) for (int y=0;y<b.ny;++y) for (int x=0;x<b.nx;++x) { const int k=b.s[std::size_t(b.at(x,y,z))]; Cell e; if (!k) { if (z<b.ground) { bool roof=false; for (int q=z+1;q<b.nz && !roof;++q) roof=b.s[std::size_t(b.at(x,y,q))]!=0; e.fill=std::uint8_t(roof ? Air::Room : Air::Way); } } else { const auto& q=s.have[std::size_t(k-1)]; bool shown=!q.own; for (int a=-1;a<=1 && !shown;++a) for (int d=-1;d<=1 && !shown;++d) for (int w=-1;w<=1 && !shown;++w) shown=dug(x+w,y+d,z+a); if (shown) { e.stuff=std::uint8_t(int(q.kind)+1); e.fill=std::uint8_t(std::clamp(int(q.fill*255),6,255)); e.laid=q.own ? 0 : std::uint16_t(1+std::max(0,z-b.ground)); } }
+    using namespace ::genesis::world::mass; Mass m; m.seed=seed; const double c=b.c/fine; m.make(c,-b.nx*b.c/2,-b.ny*b.c/2,-b.ground*b.c,b.nx*fine,b.ny*fine,b.nz*fine);
+    std::vector<int> turn(std::size_t(b.size()),0), row; for (int i=0;i<b.size();++i) if (b.s[std::size_t(i)] && s.have[std::size_t(b.s[std::size_t(i)]-1)].own) { turn[std::size_t(i)]=1; row.push_back(i); }
+    for (std::size_t q=0;q<row.size();++q) { const int i=row[q], x=i%b.nx, y=i/b.nx%b.ny, z=i/(b.nx*b.ny); const auto go=[&](bool in, int j) { if (in && b.s[std::size_t(j)] && !turn[std::size_t(j)]) { turn[std::size_t(j)]=turn[std::size_t(i)]+1; row.push_back(j); } }; go(x>0,i-1); go(x<b.nx-1,i+1); go(y>0,i-b.nx); go(y<b.ny-1,i+b.nx); go(z>0,i-b.nx*b.ny); go(z<b.nz-1,i+b.nx*b.ny); }
+    const auto dug=[&](int x, int y, int z) { return x>=0 && y>=0 && z>=0 && x<b.nx && y<b.ny && z<b.ground && !b.s[std::size_t(b.at(x,y,z))]; };
+    for (int z=0;z<b.nz;++z) for (int y=0;y<b.ny;++y) for (int x=0;x<b.nx;++x) { const int k=b.s[std::size_t(b.at(x,y,z))]; Cell e; if (!k) { if (z<b.ground) { bool roof=false; for (int q=z+1;q<b.nz && !roof;++q) roof=b.s[std::size_t(b.at(x,y,q))]!=0; e.fill=std::uint8_t(roof ? Air::Room : Air::Way); } } else { const auto& q=s.have[std::size_t(k-1)]; bool shown=!q.own; for (int a=-1;a<=1 && !shown;++a) for (int d=-1;d<=1 && !shown;++d) for (int w=-1;w<=1 && !shown;++w) shown=dug(x+w,y+d,z+a); if (shown) { e.stuff=std::uint8_t(int(q.kind)+1); e.fill=std::uint8_t(std::clamp(int(q.fill*255),6,255)); e.laid=q.own ? 0 : std::uint16_t(std::max(1,turn[std::size_t(b.at(x,y,z))]-1)); } }
         for (int i=0;i<fine*fine*fine;++i) m.cells[m.at(x*fine+i%fine,y*fine+i/fine%fine,z*fine+i/(fine*fine))]=e; } return m;
 }
 struct Kept { Block block; Verdict verdict; Recipe recipe; int tried=0, stood=0; };
