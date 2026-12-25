@@ -42,6 +42,14 @@ int main(int argc, char** argv) {
         const Look k=swarmLook(p.sun,p.sheet,s,7); check(!k.bands.empty() && k.visible<1 && k.heatW<p.sun.watts,"there is something to draw");
         for (double c:{1e-4,.01,.05,.29,.6,.95}) { Swarm q; q.au=o.au; q.cover=c; q.m2=m2Of(c,o.au); double depth=0; const Look m=swarmLook(p.sun,p.sheet,q,7); for (const auto& b:m.bands) depth+=dmath::sin(b.wide)*b.cover*b.built; check(near(1-dmath::exp(-depth),c,.02) && m.bands.size()<=40,std::string(p.name)+": the bands stop as much light as the swarm, "+std::to_string(c)); }
     }
+    // A frame of joined bands: all knots of a shell are on both of their bands, thirty when it is whole; what is built stays in its place while more is added.
+    for (const std::uint64_t seed:{2,3}) for (const bool framed:{true,false}) {
+        const auto& p=all[0]; const auto look=[&](double c) { Swarm q; q.au=bestOrbit(p.sun,p.sheet,.29).au; q.cover=c; q.m2=m2Of(c,q.au); return swarmLook(p.sun,p.sheet,q,seed,framed); }; const Look some=look(.12), more=look(.29); double area=0, light=0, apart=1e9;
+        for (std::size_t i=0;i<more.bands.size();++i) { const auto& b=more.bands[i]; const double k=b.au/more.bands[0].au; area+=b.built*k*k; light+=b.built; if (i) apart=std::min(apart,std::fabs(b.au-more.bands[i-1].au)/b.au); if (i+1<some.bands.size()) check(near(b.tilt,some.bands[i].tilt,1e-12) && near(b.au,some.bands[i].au,1e-12),"a band stays where it was built"); }
+        check(area/light<2,"the outer shells take less than twice the sheets"); check(more.bands.back().au>1.4*more.bands[0].au,"it has depth"); if (!framed) { check(more.knots.empty() && apart>.005,"free bands are not joined and do not meet"); continue; }
+        int first=0; for (const auto& k:more.knots) { first+=k.b<6; for (const int i:{k.a,k.b}) { const auto& b=more.bands[std::size_t(i)]; const double off=k.x*dmath::sin(b.node)*dmath::sin(b.tilt)+k.y*dmath::cos(b.tilt)-k.z*dmath::cos(b.node)*dmath::sin(b.tilt); check(std::fabs(off)<1e-9 && near(b.au,k.au,1e-12) && b.turnDays==0,"a knot lies on both bands, and they stand"); } }
+        check(first==30 && look(.01).knots.empty(),"thirty knots in a shell, none before there are two bands");
+    }
     // Full: in the dark behind it a planet can have only the heat.
     Swarm full; full.cover=1; check(homeLight(all[0].sheet,full).sees==0 && homeLight(all[0].sheet,full).warmK>20,"a whole sphere takes the day away and still heats the planet");
     Swarm none; grow(none,sun,all[0].sheet,all[0].bodies,{}); check(none.held==Held::Hot,"no orbit, no swarm");

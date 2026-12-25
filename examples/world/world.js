@@ -1965,8 +1965,8 @@ async function mount(canvas, o) {
     async galaxy(row) { return galaxy(await (await book()).row(row)); },
     get island() { return isle.q; },
     /// Satellites, debris and nameless moons, a point each: which kinds of SWARM are drawn (numbers; null: all) ...
-    /// Collectors round a star that is in the scene, up to a Dyson sphere (docs/star-swarm.md): {make: 0 mirrors | 1 leaves | 2 sails, grams: of a m2, hotK, cover: share of the light 0..1, au, seed}; null: none. The orbit in au, 0: it cannot be.
-    collectors(id, c) { const i = names.indexOf(id); return i < 0 ? 0 : M._world_collectors(i, c ? c.make || 0 : 0, c && c.grams || 4, c && c.hotK || 900, c && c.au || 0, c ? c.cover : 0, c && c.seed || 1); },
+    /// Collectors round a star that is in the scene, up to a Dyson sphere (docs/star-swarm.md): {make: 0 mirrors | 1 leaves | 2 sails, grams: of a m2, hotK, cover: share of the light 0..1, au, seed, leads: their stuff bears a current and a load, as iron does: bands are joined}; null: none. The orbit in au, 0: it cannot be.
+    collectors(id, c) { const i = names.indexOf(id); return i < 0 ? 0 : M._world_collectors(i, c ? c.make || 0 : 0, c && c.grams || 4, c && c.hotK || 900, c && c.au || 0, c ? c.cover : 0, c && c.seed || 1, c && c.leads ? 1 : 0); },
     kinds(list) { M._world_swarm_kinds(list ? list.reduce((a, k) => a | 1 << k, 0) : -1); return this; },
     /// ... and the one within `px` pixels of a place: {id (of a moon: show(id) goes there), name, kind, altitudeKm, periodMin, inclinationDeg, x, y, old}; null: none. old: the elements are of a snapshot.
     circling(x, y, px = 9) {
