@@ -204,7 +204,7 @@ function borne(at) {
 }
 /// From where the film has come to, straight down out of space to the herd, round it, and up a little before the film takes over again. g: 0..1, C.ground(). One even breath down: nothing is hidden on the way, the sky over the place is clear.
 /// TREAD, for the first seconds of the fall seen from the glade: a few steps off, low over the bare trail (Vale.h), one of them comes, sets its foot down before the camera and leaves its print.
-const STAY = C.CLOUD[1] - C.CLOUD[0], HIGH = 1.59e6, FAIR = 1500, TREAD = { file: 'triceratops-macro', east: 36, north: -8, way: 100, long: C.TROD, land: 4 };
+const STAY = C.CLOUD[1] - C.CLOUD[0], HIGH = 1.59e6, FAIR = 1500, TREAD = { file: 'triceratops-macro', east: 36, north: -8, way: 100, long: C.TROD, land: 3.4 };
 const pose = (v, g) => beside(v, g * STAY);
 /// The place on the trail, `on` metres further along it.
 function footfall(on = 0) { const a = TREAD.way * Math.PI / 180, R = 6.371e6 * Math.PI / 180; return { lat: GLADE.lat + (TREAD.north + on * Math.cos(a)) / R, lon: GLADE.lon + (TREAD.east + on * Math.sin(a)) / R / Math.cos(GLADE.lat * Math.PI / 180) }; }

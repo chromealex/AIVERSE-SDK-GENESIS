@@ -222,7 +222,7 @@ const EASE = .7, slowly = (run, long) => { const n = 24, rest = (run - 2 * EASE 
   galaxies: [PRE + 69.6, .5, 26.2], stars: [PRE + 100.6, .5, 29.8], rings: [SUN + 38.8, .5, 42.9], uranus: [SUN + 43.9, .5, 20], neptune: [SUN + 49, .5, 20], mars: [SUN + 65, 3.1, 5, [[0, 0], [1, .8], [5, 3.1]]],
   marsToday: [SUN + 68.12, .5, 34.5], mercuryToday: [SUN + 74.25, .5, 29.5], venusToday: [SUN + 79.65, .5, 34.5] };      // each right after its birth, while the camera still looks at it
 // The fall once more, as the triceratops see it (universe.js: watch()): the fire over the sea stands meanwhile. TROD: seconds of it in which one of them sets its foot down before the camera and leaves its print; FLARE: until the sky lights up, BLAST: until the blast is over the camera (Omen.h, kArrives).
-const TROD = 7.4, EYED = TROD + 22, FLARE = TROD + 9.2, BLAST = FLARE + 9; GAPS.eyes = [SUN + STRIKE + NET + 3.4, .5, EYED];
+const TROD = 8.2, EYED = TROD + 22, FLARE = TROD + 9.2, BLAST = FLARE + 9; GAPS.eyes = [SUN + STRIKE + NET + 3.4, .5, EYED];
 const HOLES = Object.values(GAPS).map(([at, run, long, steps]) => ({ at, run, long, steps: steps || slowly(run, long) }));
 const bare = s => { for (const h of HOLES) { if (s <= h.at) return s; if (s < h.at + h.long) return h.at + line(h.steps, s - h.at, 0, 1); s -= h.long - h.run; } return s; };
 const full = b => { let more = 0; for (const h of HOLES) { if (b <= h.at) break; if (b < h.at + h.run) return h.at + more + line(h.steps, b - h.at, 1, 0); more += h.long - h.run; } return b + more; };
