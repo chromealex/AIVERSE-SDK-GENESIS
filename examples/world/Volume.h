@@ -23,6 +23,7 @@
 #include <cmath>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -213,14 +214,16 @@ public:
         textures_=textures; moving_=moving; const std::string moves=moving ? "#define MOVES tex"+std::to_string(turns>1 ? 4 : 3)+"\nuniform sampler2D MOVES;\n" : std::string(); const int more=moving ? 1 : 0; turns_=turns>2 ? 4 : std::max(turns,1);
         const std::string lattice=turns_>1 ? "#define TURNS "+std::to_string(turns_)+"\n"+kLattice : std::string();
         const auto of=[&](Program::Desc d) { d.behind=behind; return d; };
-        return march_.init(dev,"volume march",of({std::string(kPlaceGlsl)+kView+lattice+kLensGlsl+kShared+hooks+kMarch,1+textures,3,{gfx::PixelFormat::RGBA16F,gfx::PixelFormat::RGBA16F}})) &&
-               (turns_<2 || ends_.init(dev,"volume ends",of({std::string(kPlaceGlsl)+kView+kLensGlsl+kShared+hooks+kEnds,1+textures,3,{gfx::PixelFormat::RGBA16F}}))) &&
-               gather_.init(dev,"volume gather",turns_<2 ? of({std::string(kPlaceGlsl)+kView+kLensGlsl+kShared+moves+kLets+kGather,3+more,2,{gfx::PixelFormat::RGBA16F}}) :
+        made_=std::make_shared<Programs>(); return made_->march.init(dev,"volume march",of({std::string(kPlaceGlsl)+kView+lattice+kLensGlsl+kShared+hooks+kMarch,1+textures,3,{gfx::PixelFormat::RGBA16F,gfx::PixelFormat::RGBA16F}})) &&
+               (turns_<2 || made_->ends.init(dev,"volume ends",of({std::string(kPlaceGlsl)+kView+kLensGlsl+kShared+hooks+kEnds,1+textures,3,{gfx::PixelFormat::RGBA16F}}))) &&
+               made_->gather.init(dev,"volume gather",turns_<2 ? of({std::string(kPlaceGlsl)+kView+kLensGlsl+kShared+moves+kLets+kGather,3+more,2,{gfx::PixelFormat::RGBA16F}}) :
                    of({std::string(kPlaceGlsl)+kView+lattice+kLensGlsl+kShared+moves+kLets+kGatherTurns,4+more,2,{gfx::PixelFormat::RGBA16F,gfx::PixelFormat::RGBA16F}}));
     }
-    bool ready(gfx::Device& dev) { const bool a=march_.ready(dev), b=gather_.ready(dev), c=turns_<2 || ends_.ready(dev); return a && b && c; }
-    bool broken() const { return march_.broken() || gather_.broken() || ends_.broken(); }
-    void make(gfx::Device& dev) const { march_.make(dev); }      // the long one of the two
+    /// The same matter as in another pass, with another picture: its programs serve both, so they are built and draw for the first time only once.
+    void like(const VolumePass& other) { made_=other.made_; textures_=other.textures_; moving_=other.moving_; turns_=other.turns_; }
+    bool ready(gfx::Device& dev) { const bool a=made_->march.ready(dev), b=made_->gather.ready(dev), c=turns_<2 || made_->ends.ready(dev); return a && b && c; }
+    bool broken() const { return made_->march.broken() || made_->gather.broken() || made_->ends.broken(); }
+    void make(gfx::Device& dev) const { made_->march.make(dev); }      // the long one of the two
     struct Shot {
         Lens lens; Vec move;            // metres the eye went since the last frame, body axes
         int width=1, height=1;          // of the march
@@ -245,14 +248,14 @@ public:
         const int old=1+int(frame_&1), out=2-int(frame_&1);
         if (!openTargets(dev,{color_[0],far_},!parts,parts)) return false;
         const int rows=parts ? (s.height+s.strips-1)/s.strips : 0; if (parts) dev.setScissor({0,row_,s.width,std::min(rows,s.height-row_)});
-        march_.use(dev); dev.setTexture(0,noise.body()); bind(); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); if (parts) dev.setScissor({}); dev.endPass();
+        made_->march.use(dev); dev.setTexture(0,noise.body()); bind(); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); if (parts) dev.setScissor({}); dev.endPass();
         if (parts) { row_+=rows; if (row_<s.height) return whole_; row_=0; whole_=true; }
         if (turns_>1) {
             if (!openTargets(dev,{end_},false,false)) return false;
-            ends_.use(dev); dev.setTexture(0,noise.body()); bind(); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); dev.endPass();
+            made_->ends.use(dev); dev.setTexture(0,noise.body()); bind(); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); dev.endPass();
         }
         if (!(turns_>1 ? openTargets(dev,{color_[std::size_t(out)],away_},false,false) : openTargets(dev,{color_[std::size_t(out)]},false,false))) return false;
-        gather_.use(dev); dev.setTexture(0,color_[0]); dev.setTexture(1,far_); dev.setTexture(2,color_[std::size_t(old)]); if (turns_>1) dev.setTexture(3,end_); if (moving_) dev.setTexture(turns_>1 ? 4 : 3,past_far_);
+        made_->gather.use(dev); dev.setTexture(0,color_[0]); dev.setTexture(1,far_); dev.setTexture(2,color_[std::size_t(old)]); if (turns_>1) dev.setTexture(3,end_); if (moving_) dev.setTexture(turns_>1 ? 4 : 3,past_far_);
         Past p{past_,{float(s.move.x),float(s.move.y),float(s.move.z),calm_ ? std::min(1-1/float(calm_+1),s.most) : 0}};
         dev.setUniforms(0,&v,sizeof(v)); dev.setUniforms(1,&p,sizeof(p)); dev.draw(3); dev.endPass();
         past_=v; ++calm_; ++frame_; now_=out;
@@ -261,8 +264,8 @@ public:
     gfx::TextureHandle color() const { return color_[std::size_t(now_)]; }
     gfx::TextureHandle far() const { return turns_>1 ? away_ : far_; }
     int turns() const { return turns_; }
-    const std::string& error() const { return !march_.valid() ? march_.error() : turns_>1 && !ends_.valid() ? ends_.error() : gather_.error(); }
-    void shutdown(gfx::Device& dev) { free(dev); march_.shutdown(dev); gather_.shutdown(dev); ends_.shutdown(dev); }
+    const std::string& error() const { return !made_->march.valid() ? made_->march.error() : turns_>1 && !made_->ends.valid() ? made_->ends.error() : made_->gather.error(); }
+    void shutdown(gfx::Device& dev) { free(dev); if (made_.use_count()==1) { made_->march.shutdown(dev); made_->gather.shutdown(dev); made_->ends.shutdown(dev); } made_=std::make_shared<Programs>(); }      // the last of those who share them gives them back
 
     /// For the shader that puts the body into the picture: volumeAt(color, far, uv, end, t).
     static constexpr const char* kAtGlsl=R"(
@@ -306,7 +309,7 @@ private:
     std::array<gfx::TextureHandle,3> color_;       // this frame's march; two that take turns to gather
     gfx::TextureHandle far_, end_, away_, past_far_;          // of the march; how far every point looks; both together for all points, when they are marched by turns
     View past_{};
-    Program march_, gather_, ends_;
+    struct Programs { Program march, gather, ends; }; std::shared_ptr<Programs> made_=std::make_shared<Programs>();      // several passes may share them: like()
 
     static constexpr const char* kView=R"(
 layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uMore; };
