@@ -23,8 +23,8 @@ inline int up(double level) { return std::clamp(int(std::ceil(level-1e-6)),0,14)
 inline double heatOf(double level) { return 1050+130*level; } inline int heat(double kelvin) { return up((kelvin-1050)/130); }
 /// A hand alone is true to a centimetre; two levels are ten times as fine: a cart at 2, a clock at 4, an engine at 6, a chip at 9.
 inline double fineOf(double level) { return 1e-2*dmath::exp(-1.151292546*level); } inline int fine(double metres) { return up(2*tens(1e-2/metres)); }
-/// Twisted thread bears 160 kJ/kg; every level 1.65 times more, up to what the bonds of carbon bear.
-inline double spinOf(double level) { return std::min(1.6e5*dmath::exp(.5007752879*level),4.6e7); } inline int spin(double strongPerDense) { return strongPerDense>4.6e7 ? 15 : up(dmath::log(strongPerDense/1.6e5)/.5007752879); }
+/// Twisted thread bears 165 kJ/kg; every level 1.65 times more, up to what the bonds of carbon bear.
+inline double spinOf(double level) { return std::min(1.65e5*dmath::exp(.5007752879*level),4.6e7); } inline int spin(double strongPerDense) { return strongPerDense>4.6e7 ? 15 : up(dmath::log(strongPerDense/1.65e5)/.5007752879); }
 /// One with a counting board takes a step in ten seconds; every level four times as many.
 inline double reckonOf(double level) { return .1*dmath::exp(1.386294361*level); } inline int reckon(double stepsASecond) { return up(dmath::log(stepsASecond/.1)/1.386294361); }
 /// Three hours at level 8, a hundred times longer with every level more.

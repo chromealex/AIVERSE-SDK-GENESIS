@@ -152,6 +152,6 @@ struct Life {
 /// The home with years that take as well as give. The answer remembers one life; live() asks a copy of it, so every life begins anew. `tale` is written over by each life.
 inline choice::Home with(choice::Home home, std::uint64_t seed, Tale* tale=nullptr, const Trial& trial={}) {
     // GIVEN(pace): the same number of Choice.h over again: with years that also take, practice has to teach a little less for the Earth to be off its planet about 1950.
-    home.pace*=.958; Life first(home,seed,tale); first.trial=trial; home.fate=[l=std::move(first),fresh=true](const choice::Strain& s) mutable { if (fresh) { fresh=false; if (l.tale) *l.tale={}; } return l.step(s); }; return home;
+    home.pace*=.955; Life first(home,seed,tale); first.trial=trial; home.fate=[l=std::move(first),fresh=true](const choice::Strain& s) mutable { if (fresh) { fresh=false; if (l.tale) *l.tale={}; } return l.step(s); }; return home;
 }
 } // namespace aiverse::genesis::decline

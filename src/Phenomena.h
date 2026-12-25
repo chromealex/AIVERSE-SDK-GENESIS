@@ -12,6 +12,7 @@
 // A people knows a phenomenon only after it has met it: the more of them live where it happens, the sooner. What is built holds back what comes after it: a new net has
 // to pay for itself, the old one only for its mending. Efficiencies and strengths are physics to a factor of two or so; how soon a phenomenon is noticed is an
 // estimate set by the Earth (docs/phenomena.md). No engine, no files, no chance; the same on every machine.
+#include "Upways.h"
 #include "Choice.h"
 #include "DetMath.h"
 #include "Metals.h"
@@ -318,11 +319,11 @@ inline State stateOf(const choice::Home& home, std::uint64_t seed) {
     const auto q=metals::lode(m)[std::size_t(metals::Metal::Copper)]; s.copperWork=q.lies && g.iron>.05 ? q.work*metals::kYear/3000 : 0;      // a planet that got no iron got hardly any of what goes with it
     for (Turn t:{Turn::Absorb,Turn::Leaf,Turn::Glow,Turn::Cool}) s.known[std::size_t(t)]=true; s.known[std::size_t(Turn::Burn)]=g.ember && g.tame; return s;
 }
-/// A people that lives on and meets one phenomenon after another. step(): so many of them, with so much force and craft, up to this year; what is new goes to met.
+/// A people that lives on and meets one phenomenon after another. Who begins with force has come with it to a new world, and has met all of them at home. step(): so many of them, with so much force and craft, up to this year; what is new goes to met.
 struct Life {
     State s; std::array<double,kTurns> beside{}; double last=0; bool begun=false; std::vector<Met> met;
     void step(double year, double people, double watts, double craft, double wattWork) {
-        const double dt=begun ? year-last : 0; begun=true; last=year; s.people=people; s.watts=watts; s.craft=craft; s.wattWork=wattWork; const detail::Shop w(s);
+        const double dt=begun ? year-last : 0; if (!begun && watts>100) s.known.fill(true); begun=true; last=year; s.people=people; s.watts=watts; s.craft=craft; s.wattWork=wattWork; const detail::Shop w(s);
         for (int i=0;i<kTurns;++i) { const auto t=std::size_t(i); if (s.known[t] || craft+1<kLaw[t].level) continue; beside[t]+=shows(s,w,Turn(i))*people*dt*(1+craft*.3); if (beside[t]>=kLaw[t].met) { s.known[t]=true; met.push_back({year,Turn(i)}); } }
     }
 };
@@ -340,8 +341,8 @@ inline choice::Skies skies(const choice::Home& home, std::uint64_t seed) {
     Life first; first.s=stateOf(home,seed); return [m=std::move(first)](const weigh::Purse& p) mutable { double c=0; for (double v:p.skill) c=std::max(c,v); m.step(p.year,p.people,p.watts,c,p.jouleWork*choice::detail::kYearS); const auto k=[&](Turn t) { return m.s.known[std::size_t(t)]; };
         starwork::Can o; o.mirrors=k(Turn::Mirror); o.drops=k(Turn::Drop); o.seams=k(Turn::Seam); o.frees=k(Turn::Free); o.leaves=k(Turn::Leaf); o.magnets=k(Turn::Induce) && k(Turn::Drive); return o; };
 }
-/// The home with chains of phenomena in place of the list of machines, and with the pace of learning that goes with them (set on Earth, off its planet in 1945).
-inline choice::Home with(choice::Home home, std::uint64_t seed) { home.sources=sources(home,seed); home.skies=skies(home,seed); home.pace=.0119; return home; }
+/// The home with chains of phenomena in place of the list of machines, roads off the planet out of Upways.h, and the pace of learning that goes with them (set on Earth, off its planet about 1950).
+inline choice::Home with(choice::Home home, std::uint64_t seed) { home.sources=sources(home,seed); home.skies=skies(home,seed); home.ways=upways::ways(home,seed); home.pace=.00985; return home; }
 /// Goes through the years of a story of Choice.h: people, craft and force are taken from there, and what leads it too if the story was lived with with(); else that is found here. Give the same home
 /// and seed: a story lived without with() has its people and years out of the list of machines in Choice.h.
 inline Tale unfold(const choice::Home& home, const choice::Story& story, std::uint64_t seed, double to=1e9) {
