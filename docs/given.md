@@ -33,7 +33,7 @@
 | `law-level` | `Phenomena.h`, `kLaw` | ступень мастерства, с которой народ замечает явление |
 | `pushes`, `stores` | `Thrust.h`, `kPush`, `kStore`, `kBond`, `kThrown` | способы толкать, источники силы, топлива и рабочие вещества |
 | `crafts` | `Craftwork.h`, `Nation.h` | дерево ремёсел и способы жить |
-| `verna` | города Верны | город целиком |
+| `verna` | `examples/world/AbodeCarpet.h`, `examples/world/AbodeStreets.h` | город на всю сушу, башни, купола, мосты; дома и кварталы до него. Замена: `Tall.h` для высокого и широкого, `Cells.h` для домов |
 | `hive` | города улья | город целиком |
 | `layout` | посёлки | расстановка домов |
 
