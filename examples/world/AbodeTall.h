@@ -5,7 +5,7 @@
 //
 //   grownPiece(c,rank,own)       520 m of it with a stop at its corner towards +x +y; rank: how many faster ways meet there, 0..2
 //   grownCoarse(c,rank)          sixteen of them from afar
-//   grownCity(far,seed,put)      what stands where, as city() of AbodeCarpet.h
+//   grownCity(far,seed,put)      what stands where, kind by kind
 #include "AbodeCarpet.h"
 #include "AbodeTallGrown.h"
 
@@ -66,10 +66,10 @@ inline Form grownCoarse(const Tint& c, int rank) {
             const V o=hallPlace(own); hall(m,to(o.x,o.y),c,unsigned(t+1),false); } }
     m.settle(); f.high=grown::kLevels*20; f.until=1e9; f.roots=false; return f;
 }
-/// As city(): kind 0 a piece, 1 a coarse one, 5 those who fly.
+/// kind 0 a piece, 1 a coarse one, 5 those who fly.
 inline void grownCity(double far, unsigned seed, const std::function<void(const Stand&)>& put) {
     const double wide=kPiece*kCoarse; const int n=int(far/wide)+1; for (int j=-n;j<=n;++j) for (int i=-n;i<=n;++i) { const double ax=i*wide, ay=j*wide; if (std::hypot(ax,ay)>far+wide*.5) continue; put({1,unsigned(stopOf(i*2,j*2,seed).rank),ax,ay,0,1,0,ax,ay});
         for (int b=0;b<kCoarse;++b) for (int a=0;a<kCoarse;++a) { const auto t=stopOf(i*2+a/2,j*2+b/2,seed); const int turn=a%2 ? (b%2 ? 2 : 1) : (b%2 ? 3 : 0); put({0,unsigned(t.rank*kTurns+(t.own+turn)%kTurns),ax+(a-(kCoarse-1)*.5)*kPiece,ay+(b-(kCoarse-1)*.5)*kPiece,kPi/2*turn,1,0,ax,ay}); } }
-    city(far,seed,[&](const Stand& w) { if (w.kind==5) put(w); });
+    lanes(far,seed,put);
 }
 } // namespace genesis::world::abode
