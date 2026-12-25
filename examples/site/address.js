@@ -4,6 +4,7 @@
 //    world@lat,lon,distance,tilt,heading ~ version ~ what the hand rules ~ more, each with a letter of its own
 //
 //   GenesisAddress.read(id)            {id, place}; place is null when there is none or it makes no sense: the world opens as it is
+//   GenesisAddress.own(text)           mine=<a system>/p2@… of docs/own-system.md, or my-p2@…: {code, id: 'my-p2', place}; code is '' for the system that lies in this browser
 //   GenesisAddress.look(scene, home)   the place on the screen now, null where a link cannot tell it: on the way, inside a hole
 //   GenesisAddress.write(id, place)    the text after #
 //   GenesisAddress.same(a, b)          the same place and look; the true light goes on by itself and does not count
@@ -34,6 +35,12 @@ function read(id) {
     else if (c === 'y' && q.length === 1) place.year = ((q[0] % 360) + 360) % 360; else if (c === 'a' && q.length === 1 && q[0] >= 0 && q[0] < 1e4) place.age = q[0];
   }
   return { id: none.id, place };
+}
+
+/// What is behind the slash names the body; anything else there leads to the star, and the system opens all the same.
+function own(text) {
+  const [, code, rest] = /^mine=([^/]*)\/?(.*)$/.exec(text) || [0, '', text.replace(/^my-/, '')], { id, place } = read(rest);
+  return /^[pm]\d{1,4}$/.test(id) ? { code, id: 'my-' + id, place } : { code, id: 'my-star', place: null };
 }
 
 /// home: id of the world the page speaks of. A craft the camera looks at is told by the caller; null: there is no telling.
@@ -85,8 +92,12 @@ async function round_(at, p, still = () => true) { for (let i = 0; i < 600 && st
 async function dress(scene, p, still = () => true) {
   const v = scene.view, body = v.state().body, until = async (ok, ms) => { const t = performance.now(); while (still() && performance.now() - t < ms) { if (ok()) return true; await pause(150); } return false; };
   if (p.year != null && v.season && await until(() => { v.season(p.year); return v.year && !v.year.real; }, 2e4) && p.sun) v.sunOver(p.sun.lat, p.sun.lon);
-  if (p.age != null && await until(() => window.GenesisEpochs && GenesisEpochs.world && GenesisEpochs.world.id === body, 2e4)) GenesisEpochs.set(p.age);
+  if (p.age == null) return; const ages = id => () => window.GenesisEpochs && GenesisEpochs.world && GenesisEpochs.world.id === id;
+  if (!/^my-/.test(body)) { if (await until(ages(body), 2e4)) GenesisEpochs.set(p.age); return; }
+  // The past of a made world is worked out on the page, for minutes on a slow one, and its ground moves with the plates and takes the camera along: the age first, then the place.
+  // Without a ground (melt, steam: view.barred) there is nothing to wait for.
+  if (!await until(ages(body), Infinity)) return; GenesisEpochs.set(p.age); if (await until(() => v.barred ? !/^(load|soon)$/.test(v.barred) : v.aged === body, Infinity)) await stand(scene, p, still);
 }
 
-window.GenesisAddress = { VERSION, read, look, write, same, stand, round: round_, dress };
+window.GenesisAddress = { VERSION, read, own, look, write, same, stand, round: round_, dress };
 })();

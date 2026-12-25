@@ -30,6 +30,10 @@ struct Beast {
     bool rooted=false;              // stands upright on any slope and never steps
     bool low=false;                 // rooted and wider than tall: lies along the ground instead
     bool led=false;                 // sent by hand: may appear before the eye
+    float gape=0;                   // how far its mouth is open: 0 shut, 1 as wide as it goes
+    float butts=1;                  // in a fight: 1 the head down against the other's, 0 thrown up to roar
+    std::uint32_t cry=0;            // how many times it has called so far; another number than before: it begins to call now
+    float force=1, voice=1;         // of that call: 1 a roar, less for a grunt; seconds it lasts
     float open=1;                   // share of sun and sky that reaches it: 0 in a closed room
     Vec lamp;                       // metres from its feet to the lamp of the room, along its own side (left), up and ahead
     float glow[3]{0,0,0};           // what a white thing a metre from that lamp shines with, in units of the picture; 0: no lamp

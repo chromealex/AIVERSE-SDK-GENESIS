@@ -6,6 +6,7 @@
 #include "Forest.h"
 #include "Melts.h"
 #include "Eruptions.h"
+#include "Fumes.h"
 #include "../planet/Imagine.h"
 #include "../planet/Vistas.h"
 #include <EGL/egl.h>
@@ -178,10 +179,16 @@ int main(int argc, char** argv) {
     for (int k=0;k<60;++k) { fires.prepare(*dev,f); std::vector<gw::Want> need; fires.wants(need); if (need.empty() && k>4 && (fires.settled() || k>40)) break; for (const auto& w:need) { std::vector<std::uint8_t> bytes; if (w.tile==gw::kGasTape) gw::growGas(bytes); else gp::growFires(*surface,w.tile,bytes); fires.give(*dev,0,w.tile,bytes.data(),bytes.size()); } std::this_thread::sleep_for(std::chrono::milliseconds(60)); }
     gw::Melts rivers([&](int) { return &lit; },[](int) { return true; }); if (!rivers.init(*dev)) { std::fprintf(stderr,"%s\n",rivers.error().c_str()); return 1; } if (const char* a=std::getenv("ASH")) rivers.ash(float(std::atof(a)));
     rivers.prepare(*dev,f); wants.clear(); rivers.wants(wants); { std::vector<std::vector<std::uint8_t>> b(wants.size()); many(wants.size(),[&](std::size_t i, const gp::Surface& g) { gp::growMelt(g,wants[i].tile,b[i]); }); for (std::size_t i=0;i<wants.size();++i) rivers.give(*dev,0,wants[i].tile,b[i].data(),b[i].size()); } for (int k=0;k<400 && !rivers.settled();++k) { rivers.prepare(*dev,f); rivers.blend(*dev,f); std::this_thread::sleep_for(std::chrono::milliseconds(20)); } rivers.prepare(*dev,f); std::printf("melts %.1f s, ",clock());
+    // AIR="Pa,C at the ground,mm a year,mm an hour now,wind m/s": what rises from the lava (Fumes.h); by default the planet's own air and climate, dry weather. NOFUMES=1: the lava alone.
+    gp::FumesAir breath; { breath.pressurePa=number("pressurePa",101325); breath.gravity=number("gravityG",1)*9.80665; breath.rainMm=number("rainMm",0); breath.water=breath.rainMm>20; if (const char* v=std::getenv("AIR")) { breath.fallMmh=0; std::sscanf(v,"%lf,%lf,%lf,%lf,%lf",&breath.pressurePa,&breath.groundC,&breath.rainMm,&breath.fallMmh,&breath.wind); breath.water=breath.rainMm>20; } }
+    fires.hold=[&](int) { return gp::Fumes::holds(breath.pressurePa); }; fires.prepare(*dev,f);
+    gw::LavaFumes fumes({[&](int) { return &lit; },[&](int) { return breath; },&fires,&rivers}); fumes.instant(true); if (!fumes.init(*dev)) { std::fprintf(stderr,"%s\n",fumes.error().c_str()); return 1; }
+    if (!std::getenv("NOFUMES")) for (int k=0;k<400 && !fumes.drawn();++k) { fumes.prepare(*dev,f); std::this_thread::sleep_for(std::chrono::milliseconds(20)); }
+    std::printf("fumes %d: hold %.2f steam %.2f smoke %.2f tall %.0f lean %.1f %s, ",int(fumes.drawn()),fumes.now().hold,fumes.now().steam,fumes.now().smoke,fumes.now().tall,fumes.now().lean,fumes.error().c_str());
     std::printf("fire %d %s %.1f s, ",fires.shown(),fires.error().c_str(),clock());
     gfx::PassDesc p; p.colorTarget=big; p.depthTarget=depth; dev->beginPass(p);
     { aiverse::render::float4 u[5]={{lens.wide[0],lens.wide[1],0,0},gw::pack(lens.x),gw::pack(lens.y),gw::pack(lens.z),{}}; sky.use(*dev); air.bind(*dev,5); dev->setUniforms(0,u,sizeof u); dev->draw(3); }
-    lay(pipe,false); forest.opaque(*dev,f); rivers.blend(*dev,f); fires.blend(*dev,f); dev->endPass();
+    lay(pipe,false); forest.opaque(*dev,f); rivers.blend(*dev,f); fires.blend(*dev,f); fumes.blend(*dev,f); dev->endPass();
     p={}; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); { const aiverse::render::float4 e{float(2.35*(std::getenv("EXPOSE") ? std::atof(std::getenv("EXPOSE")) : 1)),0,0,0}; dev->setUniforms(0,&e,sizeof e); } dev->setTexture(0,big); dev->draw(3); dev->endPass();
     bool saved=false; dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> out) { saved=w>0 && stbi_write_jpg(argv[3],w,h,4,out.data(),93); }); dev->endFrame();
     std::printf("picture %.1f s: %d models, %d cards%s%s\n",clock(),forest.trees(),forest.cards(),dev->lastError().empty() ? "" : ", ",dev->lastError().c_str());

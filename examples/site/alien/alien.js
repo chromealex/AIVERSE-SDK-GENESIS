@@ -102,6 +102,7 @@ const svg = s => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://
 const ball = (c, bands) => svg(`<defs><radialGradient id="a" cx=".33" cy=".3" r=".8"><stop offset="0" stop-color="${c}"/><stop offset=".45" stop-color="${c}" stop-opacity=".75"/><stop offset="1" stop-color="#05060a"/></radialGradient><clipPath id="c"><circle cx="48" cy="48" r="43"/></clipPath></defs><circle cx="48" cy="48" r="43" fill="#0a0a0c"/><circle cx="48" cy="48" r="43" fill="url(#a)"/>${bands ? '<g clip-path="url(#c)" fill="#fff" opacity=".13"><path d="M0 22h96v7H0zM0 40h96v4H0zM0 55h96v10H0zM0 74h96v4H0z"/></g>' : ''}`);
 const sun = (k, r) => { const c = document.createElement('canvas'); c.width = c.height = 192; window.GenesisStar.paint(c.getContext('2d'), 96, 96, 82, k, .25); return c.toDataURL('image/webp', .9); };
 
+window.GENESIS_LIFE = LIFE;      // why its beasts are so, for why.js
 window.GenesisAlien = async o => {
   const got = await fetch('alien/systems.json' + V); if (!got.ok) throw new Error('alien/systems.json: ' + got.status); const { systems } = await got.json();
   const place = ([lat, lon, distance, tilt]) => ({ lat, lon, distance, tilt }), homes = await fetch('alien/places.json' + V).then(r => r.json()).catch(() => ({})); for (const f in homes) homes[f] = homes[f].map(place);
@@ -138,7 +139,7 @@ window.GenesisAlien = async o => {
   // ---- on the picture: a button for everybody who lives here
   /// Who lives on a world: the three of LIFE, then those the scene itself makes from the numbers of the planet (`made` in its list).
   /// Those LIFE already names are not said twice.
-  const folk = w => [...(LIFE[w.id] ? LIFE[w.id].beasts : []), ...(at && at.world === w && at.view.fauna ? at.view.fauna.kinds.filter(k => k.made).map(k => { if (k.at) homes[k.file] = k.at.map(place); return [k.file, k.name, Math.max(k.tall, k.length), k.line]; }).filter(k => !(LIFE[w.id] && LIFE[w.id].beasts.some(b => b[0] === k[0]))) : [])];
+  const folk = w => [...(LIFE[w.id] ? LIFE[w.id].beasts : []), ...(at && at.world === w && at.view.fauna ? at.view.fauna.kinds.filter((k, i, l) => k.made && (k.main || !l.some(q => q.made && q.main))).map(k => { if (k.at) homes[k.file] = k.at.map(place); return [k.file, k.name, Math.max(k.tall, k.length), k.line]; }).filter(k => !(LIFE[w.id] && LIFE[w.id].beasts.some(b => b[0] === k[0]))) : [])];
   let at = null, run = 0, chosen = null, open = false, sunk = false; const spots = () => at && at.spots.querySelector('div:not(.clock)');
   /// The row over the picture names the creatures of LIFE; a dozen and a half more would hide the planet, so they wait behind one button and stand in the panel.
   function buttons() {
