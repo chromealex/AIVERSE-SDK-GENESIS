@@ -1161,6 +1161,10 @@ add_test(NAME cells COMMAND cells)
 add_executable(hollows tests/Hollows.cpp)
 target_include_directories(hollows PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME hollows COMMAND hollows)
+# What a town builds together, out of the deed (src/Commons.h, docs/commons.md).
+add_executable(commons tests/Commons.cpp)
+target_include_directories(commons PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME commons COMMAND commons)
 # A found house made true: even planes, walls no thicker than they need be, weighed again (src/True.h, docs/cells.md).
 add_executable(truing tests/True.cpp)
 target_include_directories(truing PRIVATE "${CMAKE_SOURCE_DIR}/src")

@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- What a town builds together ([docs/commons.md](docs/commons.md), `src/Commons.h`): hall, holy place, workshop, market, stores, byres, wall, mill and quay, each a body in one piece whose silhouette comes out of its deed, the body, the place and the labour a people gives; `why` takes a part away and tells what is lost. Sheets: `tools/world/commons_sheet.cpp`.
 - Houses of any outline ([docs/hollows.md](docs/hollows.md), `src/Hollows.h`): round, long, in heaps, in towers, on trunks, out of the body, the life and the place; habits of parents, a measure of likeness, plots, matter for a scene.
 - Houses up in the wood come out as poles and sheets on a floor round a trunk or on posts (`examples/world/DwellAloft.h`), and `dwell_told` tells of the people a visitor really meets (`WHO`, `examples/world/DwellBody.h`): on Aera six in ten meet one that flies.
 - A settlement may live in the wood and up in it ([docs/grove.md](docs/grove.md), `src/Grove.h`): a floor has a height like any other, on living trunks or on posts, and the body decides whether it pays. In one valley of Aera all houses of a winged people of 12 kg hang 5 to 6 m up without a fence or a trodden way, and walkers of 66 kg live on the ground behind one. Without a word about trees the story is the same to the bit.
