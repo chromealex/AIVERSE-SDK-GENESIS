@@ -198,8 +198,10 @@ private:
     /// The river on the floor of a valley of order k. smooth: the floor without the small folds of the land; half: metres of level floor to each side.
     void river(const Node& slow_, const Net& n, int k, Vec p, double step, double smooth, double flat, double own, Land& o) const {
         if (!ground_.planet().sea || slow_.warm<-2 || own<.6 || step>220 || n.sure[k]<=0 || n.d[k]>flat*2.2 || smooth<4) return;
-        const double full=ramp(.6,.9,own)*n.sure[k]*ramp(-2,-.8,slow_.warm)*ramp(4,12,smooth), sway=flat*.55*(value(p,flat*7,seed_+560u)+.35*value(p,flat*2.3,seed_+561u)), half=std::max((k ? 17. : 38.)*(1+.45*value(p,1500,seed_+562u))*full,step*.55);
-        const double edge=std::fabs(n.side[k]-sway)-half+half*(.34*value(p,half*2.6,seed_+563u)+.16*value(p,half*.9,seed_+564u)*seen(half*.9,step));      // metres from the water, minus in it
+        const double full=ramp(.6,.9,own)*n.sure[k]*ramp(-2,-.8,slow_.warm)*ramp(4,12,smooth), sway=flat*.55*(value(p,flat*7,seed_+560u)+.35*value(p,flat*2.3,seed_+561u)), usual=k ? 17. : 38., half=std::max(usual*(1+.45*value(p,1500,seed_+562u))*full,step*.55);
+        // The waves that tear the bank are as long all along a river, however wide it is there: places are counted from the middle of the planet, and a length that
+        // changes from place to place by a thousandth would run through dozens of waves in a metre, a spike at every knot of the mesh.
+        const double torn=std::max(usual,step*.55), edge=std::fabs(n.side[k]-sway)-half+half*(.34*value(p,torn*2.6,seed_+563u)+.16*value(p,torn*.9,seed_+564u)*seen(torn*.9,step));      // metres from the water, minus in it
         // The floor beside it is what it has laid down itself: level, rising slowly to the walls.
         const double level=smooth, plain=level+.7+.012*std::max(edge,0.)+1.1*ramp(4,40,edge)+.6*value(p,90,seed_+565u)*ramp(5,30,edge), much=ramp(flat*1.5,flat*.7,n.d[k])*ramp(0,.35,full);      // the land has come to the level of the river before there is one
         // A lesser river that is here already runs on over this floor, down to the level of the greater one.
