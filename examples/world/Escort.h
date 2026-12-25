@@ -1,0 +1,48 @@
+#pragma once
+// A camera that stays with something that flies: from the ground beside the pad, or along with it. No renderer; the axes are those of the body it is told from.
+//
+//   escort.watch(body, Escort::Rocket);  escort.turn(dx,dy); escort.wheel(f);
+//   each frame:  escort.step(dt, target);   escort.eye(), escort.right(), up(), back(), escort.lens()
+#include "../planet/Tile.h"
+#include <algorithm>
+#include <cmath>
+
+namespace genesis::world {
+using planet::Vec;
+
+class Escort {
+public:
+    enum What { Nothing, Rocket, Station, Ship, Satellite };
+    /// at: its middle; size: half its length, m; stand: a place on the ground from which it is watched, used while ground() is on.
+    struct Target { Vec at, up, along; double size=30; Vec stand; bool there=true; };
+
+    void watch(int body, What what, bool ground, double yaw=.9, int which=0) { body_=body; what_=what; which_=which; ground_=ground; yaw_=yaw; pitch_=what==Rocket ? .10 : .30; reach_=want_=what==Rocket ? 4.2 : 3.4; fresh_=true; zoom_=1; }
+    void leave() { what_=Nothing; }
+    bool on() const { return what_!=Nothing; }
+    int body() const { return body_; }
+    int which() const { return which_; }
+    What what() const { return what_; }
+    bool ground() const { return ground_; }
+    void ground(bool on) { if (ground_==on) return; ground_=on; pass_=0; }
+    void turn(double dx, double dy) { yaw_-=dx*.005; pitch_=std::clamp(pitch_+dy*.004,-1.35,1.45); }
+    void wheel(double f) { if (ground_) near_=std::clamp(near_*std::exp(-f),.3,12.); else want_=std::clamp(want_*std::exp(f),1.35,4000.); }
+    bool moving() const { return pass_<1 || std::fabs(want_-reach_)>.002*want_; }
+
+    void step(double dt, const Target& t) {
+        body_up_=t.up; reach_*=std::pow(want_/reach_,1-std::exp(-dt*6)); pass_=fresh_ ? 1 : std::min(pass_+dt/2.2,1.);
+        const Vec side=planet::normalize(planet::cross(t.along,t.up)), ahead=planet::cross(t.up,side); const Vec out=(ahead*std::cos(yaw_)+side*std::sin(yaw_))*std::cos(pitch_)+t.up*std::sin(pitch_);
+        const Vec with=t.at+out*(t.size*reach_); const double far=planet::length(t.at-t.stand), k=pass_*pass_*(3-2*pass_), g=ground_ ? k : 1-k;
+        eye_=with+(t.stand-with)*g; const Vec to=planet::normalize(t.at-eye_); back_=to*-1.; const Vec up=std::fabs(planet::dot(back_,t.up))>.9995 ? ahead : planet::normalize(eye_)*g+t.up*(1-g); right_=planet::normalize(planet::cross(up,back_)); up_=planet::cross(back_,right_);
+        // From the ground a glass brings it nearer the farther it is, so that it keeps a share of the picture.
+        zoom_=1+(std::clamp(far*.10/(t.size*2.2)*near_,1.,60.)-1)*g; fresh_=false;
+    }
+    Vec eye() const { return eye_; }
+    Vec right() const { return right_; }
+    Vec up() const { return up_; }
+    Vec back() const { return back_; }
+    double zoom() const { return zoom_; }
+
+private:
+    int body_=-1, which_=0; What what_=Nothing; bool ground_=true, fresh_=true; double yaw_=.9, pitch_=.1, reach_=4.2, want_=4.2, near_=1, pass_=1, zoom_=1; Vec eye_, right_{1,0,0}, up_{0,1,0}, back_{0,0,1}, body_up_;
+};
+} // namespace genesis::world

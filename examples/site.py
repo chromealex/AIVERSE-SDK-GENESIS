@@ -277,7 +277,7 @@ def dressed(folder, nav):
 def viewer(world):
     """The commit the viewer was built from, 7 letters. A viewer that does not fit the page is not published: files it cannot do without,
     world.js of these sources, and an engine built from the same C++ (COMMIT.txt in its folder, first word)."""
-    lost = [f for f in ("engine.wasm", "engine.js", "ground.wasm", "helm.js", "era.js", "lives.js", "inside.js", "neutrons.json", "suns.json", "rogues.json", "clusters.json", "clusters", "nebulae.json", "nebulae", "galaxies", "worlds.json", "wreck/skin.json", "landmarks", "sea", "walk") if not (world / f).exists()]
+    lost = [f for f in ("engine.wasm", "engine.js", "ground.wasm", "homes.wasm", "homes.js", "homes-worker.js", "homes-pool.js", "helm.js", "era.js", "lives.js", "inside.js", "neutrons.json", "suns.json", "rogues.json", "clusters.json", "clusters", "nebulae.json", "nebulae", "galaxies", "worlds.json", "wreck/skin.json", "landmarks", "sea", "walk") if not (world / f).exists()]
     if lost:
         raise SystemExit(f"{world}: no {', '.join(lost)}")
     if (world / "world.js").read_bytes() != (HERE / "world" / "world.js").read_bytes():
@@ -542,7 +542,7 @@ def lighten(out):
     (out / "globes.json").write_text(json.dumps(globes, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     picture(out / "world" / "earth-half.jpg", out / "world" / "earth-small.webp", (2048, 1024), format="WEBP", quality=88, method=6)
     code = "const z=require('zlib'),f=require('fs');for(const p of process.argv.slice(1)){const b=f.readFileSync(p);f.writeFileSync(p+'.br',z.brotliCompressSync(b,{params:{[z.constants.BROTLI_PARAM_LGWIN]:24,[z.constants.BROTLI_PARAM_SIZE_HINT]:b.length}}))}"
-    subprocess.run(["node", "-e", code, *(str(out / "world" / f) for f in ("engine.wasm", "ground.wasm"))], check=True)
+    subprocess.run(["node", "-e", code, *(str(out / "world" / f) for f in ("engine.wasm", "ground.wasm", "homes.wasm"))], check=True)
 
 
 NARROW, WIDE = "(max-width:820px)", "(min-width:821px)"
