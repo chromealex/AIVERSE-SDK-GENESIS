@@ -2,10 +2,11 @@
 //
 //   genesis:nation {world}          sent once the history of a people is known: world.nation (alien/nations.json, nationTold() of world/NationLand.h) is there, and every solid body round the same star has world.years = its home
 //   GenesisWorks.home(world)        whose years count for this world: itself, or the home of those who can come here; null: nobody's
-//   GenesisWorks.people(id)          of a planet of «Мои системы»: {nation}, {no: why}, {} while it is counted; null: not asked yet
+//   GenesisWorks.people(id)          of a planet whose people is reckoned here: {nation}, {no: why}, {} while it is counted; null: not asked yet
 //   GenesisWorks.line(world, year)  {title, text, more} in the language of the page: what is going on here in that year; null: nothing to tell
 //
-// The histories come ready made; those of planets put together on the page (forge/) are worked out here and kept. The plan of a neighbour (forge/terra.js) takes some two seconds in a worker. Maps of other
+// Whoever thinks on a planet is each visitor's own (own.js), and so is their history: it is worked out here, in the background, and kept, as are those of planets put together on the page (forge/). Only those
+// that are the same for all come ready made. The plan of a neighbour (forge/terra.js) takes some two seconds in a worker. Maps of other
 // years are painted when somebody goes there. One body at a time stands at another year.
 (() => {
 'use strict';
@@ -25,21 +26,23 @@ const nums = b => b.numbers || b.globe && b.globe.info || null;
 const home = w => !w ? null : w.nation ? w : w.years || null;
 
 // ---- who lives here ----
-/// {planet: its people with their whole history}, worked out ahead (tools/world/nations.py): some ten seconds of work for each, too much for a telephone.
+/// The numbers of a body as this visitor meets it, and whether its people is his alone.
+const met = n => n && window.GenesisOwn ? window.GenesisOwn.numbers(n) : n, his = w => { if (w.set === 'mine') return true; if (w.set !== 'life') return false; const r = rows(w), n = r && nums(r.body); return !!n && met(n) !== n; };
+/// {planet: its people with their whole history}, worked out ahead (tools/world/nations.py), for the planets whose people is the same for all.
 let book = null; const peoples = () => book = book || fetch('alien/nations.json' + V).then(r => { if (!r.ok) throw new Error('nations: ' + r.status); return r.json(); }).catch(e => { book = null; throw e; });
 async function look(w) {
-  if (!w || w.kind === 'star') return; if (w.set === 'mine') return own(w); if (w.set !== 'life') return; let all; try { all = await peoples(); } catch (e) { console.warn('works: ' + e.message); return; }
-  for (const h of around(w)) if (all[h.id] && !h.nation) settle(h, all[h.id]);
+  if (!w || w.kind === 'star') return; if (w.set !== 'mine' && w.set !== 'life') return; if (around(w).some(his)) own(w); if (w.set === 'mine' || around(w).every(his)) return; let all; try { all = await peoples(); } catch (e) { console.warn('works: ' + e.message); return; }
+  for (const h of around(w)) if (all[h.id] && !h.nation && !his(h)) settle(h, all[h.id]);
 }
 addEventListener('genesis:land', e => { look(e.detail.world); lights(); show(); });
 function settle(h, nation) { h.nation = nation; if (nation.remakes != null) for (const q of around(h)) if (q !== h && !q.gassy && !q.nation) q.years = q.years || h; send('genesis:nation', { world: h }); }
 
-// Planets put together on the page (forge/): the model says at once whether there is a people, its history takes some ten seconds in a worker (view.nation()) and is kept in the browser. Whoever moves
+// The people of this visitor, and those of planets put together on the page (forge/): the model says at once whether there is a people, its history takes some ten seconds in a worker (view.nation()) and is kept in the browser. Whoever moves
 // a slider stops the work; it begins again when the hand has rested. One history at a time, first of the planet one looks at.
 const folk = new Map(); let count = null, later = 0;      // folk: {sign, no | nation} by the id of the body
 const hash = s => { let a = 2166136261, b = 5381; for (let i = 0; i < s.length; i++) { a = Math.imul(a ^ s.charCodeAt(i), 16777619); b = Math.imul(b, 33) + s.charCodeAt(i) | 0; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
 /// What a history is made of. The rest comes to the page later than the planet or by its own ways, and no history reads it: what falls from the sky, the heat of the volcanoes, the haze.
-const reads = b => { const { precipitation, heatMw, meltSea, air, ...n } = nums(b); if (!air) return n; const { miePermille, mieHeightM, mieTint, ...a } = air; return { ...n, air: a }; };
+const reads = b => { const { precipitation, heatMw, meltSea, air, ...n } = met(nums(b)); if (!air) return n; const { miePermille, mieHeightM, mieTint, ...a } = air; return { ...n, air: a }; };
 const signed = w => { const r = rows(w), n = r && nums(r.body); return n ? hash(JSON.stringify([reads(r.body), r.body.globe && r.body.globe.posed, (r.body.moons || []).length, r.planet.au, r.star.kelvin, r.star.radiusSun, r.star.massSun])) : ''; };
 const SHELF = 'genesis-nations', shelf = async () => { try { return await caches.open(SHELF); } catch (e) { return null; } }, place = k => location.origin + '/' + SHELF + '/' + (V.replace(/\W/g, '') || '0') + '/' + k;
 async function keep(key, nation) {
@@ -50,7 +53,7 @@ const kept = async key => { const c = await shelf(), r = c && await c.match(plac
 function drop(w) { const it = plans.get(w.id); if (it && it.story) it.story.made.stop(); plans.delete(w.id); }
 /// Bodies whose numbers are others than before lose their people and what was planned for them.
 function forget(all) {
-  for (const w of all) {
+  for (const w of all.filter(his)) {
     const sign = signed(w), was = folk.get(w.id); if (was && was.sign === sign) continue; folk.set(w.id, { sign }); drop(w); if (!w.nation) continue;
     delete w.nation; for (const q of all) if (q.years === w) { delete q.years; drop(q); } send('genesis:nation', { world: w });
   }
@@ -60,13 +63,13 @@ function own(w) {
   const all = around(w); forget(all); if (count && (folk.get(count.id) || {}).sign !== count.sign) { count.stop.abort(); count = null; } clearTimeout(later); later = setTimeout(() => next(w).catch(e => console.warn('works: ' + e.message)), lean ? 6000 : 2500);
 }
 async function next(w) {
-  if (count) return; const at = window.GENESIS_EXPLORE.at, now = worlds().find(q => q.id === at), view = scene(); if (!view || !view.nation || !now || now.set !== 'mine' || root(now) !== root(w)) return;
-  const all = around(now), h = [now, ...all].find(q => { const f = folk.get(q.id), r = f && f.sign && !f.no && !f.failed && !q.nation && rows(q); return r && r.body.animals; }); if (!h) return;
+  if (count) return; const at = window.GENESIS_EXPLORE.at, now = worlds().find(q => q.id === at), view = scene(); if (!view || !view.nation || !now || root(now) !== root(w)) return;
+  const all = around(now), h = [now, ...all].find(q => { const f = folk.get(q.id), r = f && f.sign && !f.no && !f.failed && !q.nation && rows(q); return r && his(q) && (q.set === 'mine' ? r.body.animals : nums(r.body).stage === 'animals'); }); if (!h) return;
   const { sign } = folk.get(h.id), { body: b } = rows(h), me = count = { id: h.id, sign, stop: new AbortController() }; let got = null;
   try { got = await kept(sign); if (!got) { got = await view.nation(reads(b), (b.moons || []).length, me.stop.signal); if (!got.no) keep(sign, got); } } catch (e) { if (count === me) { count = null; folk.get(h.id).failed = true; console.warn('works: ' + e.message); } return; }
   if (count !== me) return; count = null; const f = folk.get(h.id); if (!f || f.sign !== sign) return; if (got.no) { f.no = got.no; send('genesis:nation', { world: h }); } else settle(h, got); next(h).catch(e => console.warn('works: ' + e.message));
 }
-/// What is known of the people of a body of «Мои системы»: {nation}, {no: why}, {} while it is counted; null: not asked yet.
+/// What is known of the people of a body whose history is reckoned here: {nation}, {no: why}, {} while it is counted; null: not asked yet.
 function people(id) { const f = folk.get(id), w = worlds().find(q => q.id === id); return !f || !f.sign || f.failed ? null : w && w.nation ? { nation: w.nation } : f.no ? { no: f.no } : {}; }
 addEventListener('genesis:stands', e => { const w = e.detail.world; if (w && w.kind !== 'star') look(w); });
 

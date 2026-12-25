@@ -459,6 +459,7 @@ inline void route(const Land& land, Link& k, double step=500) {
 namespace detail {
 struct Lot { double x=0, z=0, heading=0, key=0; Point door; int node=0; };
 struct Street { int from=0, to=0; std::vector<Point> way; };
+// GIVEN(layout): streets, lots and fields of a town by a ready-made rule; to be replaced by the places, ways and fields of Dwell.h (docs/dwell.md).
 /// The ground of a town laid out once: paths that find their way round water and slopes, lots along them from the middle outwards, fields beyond.
 struct Layout { std::vector<Point> nodes; std::vector<int> parent; std::vector<double> far; std::vector<Street> streets; std::vector<Lot> lots; std::vector<Lot> fields; std::vector<int> until; Lot dock; bool pier=false; double plaza=10; };
 inline constexpr double kWide=9.5, kDeep=9.5, kFieldW=36, kFieldD=36; inline constexpr int kLots=199;
@@ -512,6 +513,7 @@ inline constexpr Rule kRules[]{
     {Kind::Yard,Era::Leap,Era::Whole,3000,40000,2,9.5,9.5,40,60},{Kind::Pad,Era::Landed,Era::Whole,20000,90000,2,9.5,9.5,8,80},{Kind::Tower,Era::Ships,Era::Whole,2000,60000,3,7,7,6,120}};
 }
 
+// GIVEN(layout): which lot gets what, the square, docks and rings of the wall; to be replaced by Dwell.h.
 /// The plan of one town in a year. Where there is little level ground they cut terraces. h.lives[i] is the i-th; land must be the one of history(). The first plan of a town asks
 /// the ground some thousand times and keeps the answer in h, so one history belongs to one thread; the next ones take a millisecond. Ask again only when the year changes.
 /// False: nobody has lived there yet, or its ruins are gone too.

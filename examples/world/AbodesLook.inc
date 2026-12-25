@@ -1,6 +1,6 @@
     // The shaders of Abodes.h. cMore: a pixel at a metre, share of lit windows, seconds, a storey; cRight.w, cAhead.w, cUp.w: the shape of openings, a window against its bay, the size of the people; cHue: leaves, height of the form; cOne: place, size; cTwo: turn, seed, how far down the foundation goes; cThree.yzw: how the ground lies under it, for what lies on the ground; cThree.x: below 1 so much of it is built, above 2 it falls to ruin, and eight times 256 times how much wider it stands than its form.
     static constexpr const char* kBlock=R"(
-layout(std140) uniform U0 { vec4 cRight, cAhead, cUp, cAt, cSoil, cMore, cHue, cGlow, cWet, cSheet; mat4 cClip; vec4 cOne[80], cTwo[80], cThree[80]; };
+layout(std140) uniform U0 { vec4 cRight, cAhead, cUp, cAt, cSoil, cMore, cHue, cGlow, cWet, cSheet, cTrim, cRing, cBelt, cDye[3], cLaid[3], cJoin[3]; mat4 cClip; vec4 cOne[80], cTwo[80], cThree[80]; };
 )";
     static constexpr const char* kCast=R"(
 layout(location=0) in vec3 a_at; layout(location=1) in vec4 a_n; layout(location=2) in vec4 a_c; layout(location=3) in vec2 a_uv; layout(location=4) in vec4 a_l; out vec3 v_own; flat out vec3 v_state;
@@ -15,12 +15,14 @@ layout(location=0) in vec3 a_at; layout(location=1) in vec4 a_n; layout(location
 out vec3 v_pos; out vec3 v_n; out vec3 v_own; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec4 v_c; out vec4 v_l; out vec2 v_uv; flat out vec3 v_stuff; flat out vec2 v_turn;
 void main(){ vec4 o=cOne[gl_InstanceID], t=cTwo[gl_InstanceID]; vec3 p=a_at, n=a_n.xyz/127.5-1.; if(p.z<0.) p.z*=abs(t.w); p*=o.w; if(t.w<0.) p.z+=dot(clamp(cThree[gl_InstanceID].yz,-.35,.35),p.xy); float wide=floor(cThree[gl_InstanceID].x*.125)*.00390625; p.y*=wide; if(a_n.w>41.5&&a_n.w<44.5){ vec4 e=cThree[gl_InstanceID]; p=a_at*o.w; p.y*=wide; p.z+=e.w+dot(e.yz,p.xy); if(a_n.w<42.5){ float k=max(a_uv.x-.45,0.)*1.82; p.z-=k*k*(.55+.9*length(e.yz)); } } v_own=p; int s=int(a_n.w+.5);
   if(s==20) p.xy+=.10*max(p.z,0.)*vec2(sin(cMore.z*5.+p.z*4.),cos(cMore.z*4.3+p.z*3.)); if(s==23||s==24||s==29) p.x+=.05*max(p.z,0.)*sin(cMore.z*1.7+o.x*.4+o.y*.3+p.z);
+  float sunk=a_at.z<0.&&cJoin[0].w>.5&&abs(n.z)<.5?a_at.z*(abs(t.w)-1.):0.;      // what goes down to lower ground goes on in its courses
   if(s==65){ float x=mod(a_uv.x+520.+cMore.z*36.1111,1040.)-520.; p.x=x+(p.x-a_uv.x)*smoothstep(520.,470.,abs(x)); }      // craft go along their lane, small at its ends, where the next lane takes over
   p=vec3(p.x*t.x-p.y*t.y,p.x*t.y+p.y*t.x,p.z)+o.xyz; n=vec3(n.x*t.x-n.y*t.y,n.x*t.y+n.y*t.x,n.z); vec3 w=cAt.xyz+cRight.xyz*p.x+cAhead.xyz*p.y+cUp.xyz*p.z, up=normalize(cAt.xyz*cAt.w+aEye.xyz); float mu=dot(up,aTo.xyz);
 #ifdef SUNS
   airUp=up;
 #endif
-  v_pos=w; v_n=normalize(cRight.xyz*n.x+cAhead.xyz*n.y+cUp.xyz*n.z); v_c=vec4(a_c.rgb*a_c.rgb,a_c.a); v_l=a_l; v_uv=a_uv*(s==17?1.:o.w); v_stuff=vec3(a_n.w,t.z,mod(cThree[gl_InstanceID].x,8.)); v_turn=t.xy;
+  v_pos=w; v_n=normalize(cRight.xyz*n.x+cAhead.xyz*n.y+cUp.xyz*n.z); v_c=vec4(a_c.rgb*a_c.rgb,a_c.a); v_l=a_l; if(a_at.z<0.&&t.w!=1.&&(a_n.w<41.5||a_n.w>44.5)) v_l=vec4(max(a_l.r,.85),a_l.g,1.,a_l.a);      // under its own floor a house on a slope is earth down to the ground, lit as what stands in the open
+  v_uv=(a_uv+vec2(0.,sunk))*(s==17?1.:o.w); v_stuff=vec3(a_n.w,t.z,mod(cThree[gl_InstanceID].x,8.)); v_turn=t.xy;
   v_sun=airSun(max(length(w*cAt.w+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(w),length(w)*cAt.w,v_haze,v_left); gl_Position=u_viewProj*vec4(place(w),1.); }
 )";
     static constexpr const char* kGrain=R"(
@@ -44,18 +46,28 @@ void main(){
   int s=int(v_stuff.x+.5); vec3 up=normalize(cAt.xyz*cAt.w+aEye.xyz), v=-normalize(v_pos), n=normalize(v_n), skew=cross(dFdx(v_pos)*cAt.w*256.,dFdy(v_pos)*cAt.w*256.), face=dot(skew,skew)>1e-24?normalize(skew):n;
   float far=length(v_pos)*cAt.w, foot=far*cMore.x, seed=v_stuff.y; if(foot>.05) face=n; if(dot(face,v)<0.) face=-face; if(dot(n,face)<0.) n=-n; if(s==23) face=n;
   if(v_stuff.z<.999&&v_own.z>v_stuff.z*cHue.w) discard; float old=clamp(v_stuff.z-2.,0.,1.); if(v_stuff.z>1.5&&v_own.z>cHue.w*(1.05-old*.8)+.5*sin(v_own.x*2.1+seed)*sin(v_own.y*1.7)) discard;
+  if(s==62){ if(fract(v_c.r*913.7+v_c.g*517.3)<smoothstep(.004,.022,foot)) discard; s=35; }      // twigs thinner than a pixel would only be specks: they go one by one
   vec3 p=v_own+vec3(seed*3.7,seed*1.3,0.), base=v_c.rgb; vec2 q=v_uv; float rough=mix(.95,.3,v_c.a), metal=0., dirt=v_l.b, a=many(p*.55), b=many(p*3.1), z=v_own.z, lift=dot(n,up), stand=1.-smoothstep(.5,.85,abs(lift)), glow=0., bump=0., mossy=0.; vec3 light=vec3(0.), shine=vec3(0.);
   float runs=speck(vec3(p.xy*5.,p.z*.35))*.6+speck(vec3(p.xy*17.,p.z*.8))*.4, own=fract(seed*.377);
   vec3 always=vec3(0.); int over=s>=128?s-128:s; if(s>=128) s=31; bool made=s==23||(s>=38&&s<43)||(s>=45&&s<50)||s>=60?false:s>=25&&s!=30; float thin=0., clear=1.; if(made){      // the stuffs of Matter.h
-    int way=int(cGlow.w+.5), what=over>=64?over-52:s==25?0:s==26?1:s==27?3:s==28?4:s==29?8:s==32?5:s==33?6:s==34?7:s==35?9:s==36?10:s==37?11:s==43?6:way==0?0:way==6?11:way==1?2:way==2?3:way==3?5:way==4?6:7; vec3 X=normalize(cRight.xyz*v_turn.x+cAhead.xyz*v_turn.y), Y=normalize(cAhead.xyz*v_turn.x-cRight.xyz*v_turn.y); mat3 M=mat3(X,Y,up); Stuff m=matter(what,v_own,v_uv,n*M,v*M,v_c.rgb,seed,foot,vec4(cWet.x*(what==5?0.:1.),cWet.y*(what==5?.35:1.),smoothstep(.55,1.,v_l.b)*cWet.z,cWet.w),cSoil.rgb);
-    base=m.tint; n=normalize(M*m.n); rough=m.rough; thin=m.thin; clear=m.open; if(s==32||what==5) shine=mix(cGlow.rgb,base,.35)*m.glow*.30*cMore.y; else if(m.glow>0.&&s!=31) shine=cGlow.rgb*m.glow*.07*cMore.y; }
+    int way=int(cGlow.w+.5), what=over>=64?over-52:s==25?0:s==26?1:s==27?3:s==28?4:s==29?8:s==32?5:s==33?6:s==34?7:s==35?9:s==36?10:s==37?11:s==43?6:way==0?0:way==6?11:way==1?2:way==2?3:way==3?5:way==4?6:7; vec3 X=normalize(cRight.xyz*v_turn.x+cAhead.xyz*v_turn.y), Y=normalize(cAhead.xyz*v_turn.x-cRight.xyz*v_turn.y); mat3 M=mat3(X,Y,up); mtFlat=cJoin[0].w; mtShape=cJoin[1].w; for(int k=0;k<3;k++) if(cLaid[k].x>0.&&int(cJoin[k].x+.5)==over){ mtPiece=cLaid[k]; mtOff=cJoin[k].y; float z=floor(cJoin[k].z), o=mod(floor(z*.5),16.); mtRaw=mod(z,2.); if(o>.5) mtShape=o-1.; mtSlant=tan(radians(floor(z/32.))); mtBulge=(cJoin[k].z-z)*1.25; break; } Stuff m=matter(what,v_own,v_uv,n*M,v*M,v_c.rgb,seed,foot,vec4(cWet.x*(what==5?0.:1.),cWet.y*(what==5?.35:1.),smoothstep(.55,1.,v_l.b)*cWet.z,cWet.w),cSoil.rgb);
+    base=m.tint; n=normalize(M*m.n); rough=m.rough; thin=m.thin; clear=m.open; if(s==32||what==5) shine=mix(cGlow.rgb,base,.35)*m.glow*.30*cMore.y; else if(m.glow>0.&&s!=31) shine=cGlow.rgb*m.glow*.07*cMore.y;
+    if(cTrim.x>0.&&s!=31&&stand>.01&&z>.02&&foot<cTrim.x&&(what==0||what==1||what==3||(what>=6&&what<=7)||(what>=12&&what<=26)||(what>=30&&what<=33))){      // the taste of the town: a strip over the doors on every storey, and all the wall where they care for it that much. Round a round house it runs without a seam
+      vec3 no=normalize(v_n)*M; vec2 c=v_own.xy-cRing.xy; float along=abs(no.x)>abs(no.y)?v_own.y*sign(no.x):-v_own.x*sign(no.y), u1=along/cTrim.x, u2=along/cTrim.y; if(cRing.z>0.){ float t=atan(c.y,c.x)*.15915494; u1=t*cRing.z; u2=t*cRing.w; }
+      float over_=z-cBelt.x, t=over_-cBelt.y*max(floor(over_/cBelt.y),0.); t/=cTrim.y; vec4 gu=vec4(dFdx(v_own.xy),dFdy(v_own.xy)), mark=vec4(0.); vec2 up_=vec2(dFdx(z),dFdy(z)), side=vec2(length(gu.xy),length(gu.zw)); bool strip=t>-.25&&t<1.25;
+      if(strip) mark=textureGrad(tex13,vec2(u2*.5,.25+.5*t),vec2(side.x,up_.x)*.5/cTrim.y,vec2(side.y,up_.y)*.5/cTrim.y); else if(cBelt.z>0.) mark=textureGrad(tex12,vec2(u1,z/cTrim.x)*.5,vec2(side.x,up_.x)*.5/cTrim.x,vec2(side.y,up_.y)*.5/cTrim.x)*smoothstep(.30,.45,z);
+      mark*=smoothstep(.62,.40,abs(lift)); float all=mark.r+mark.g+mark.b, left=cDye[0].w*(1.-.55*smoothstep(.50,.80,many(p*1.7+9.)))*(1.-.5*dirt)*(1.-old); if(all>.002&&left>0.){ vec3 dye=(cDye[0].rgb*mark.r+cDye[1].rgb*mark.g+cDye[2].rgb*mark.b)/all; float k=clamp(dot(base,vec3(.33))/max(dot(v_c.rgb,vec3(.33)),.01),.35,1.6); base=mix(base,dye*k,min(all,1.)*left); }
+      bump+=cTrim.z*mark.a*fade(.12,foot); rough=mix(rough,min(rough,.75-cTrim.w*.6),min(all+mark.a,1.)*step(.01,cTrim.w)); } }
   if(s==60){      // water that stands in a basin: dark where it is deep, the wind just stirs it; uv.x: 0 in the middle .. 1 at the edge
     float t=cMore.z; vec2 w=p.xy; float k1=many(vec3(w*2.1+t*.13,t*.35)), k2=many(vec3(w*5.3-t*.21,t*.6+4.)); bump=.030*k1+.012*k2; base=mix(vec3(.006,.016,.018),cSoil.rgb*.35,smoothstep(.55,1.,v_uv.x)); rough=.05; metal=0.; }
   float gone=0.; if(s==42&&!footSoil(v_uv.x,p,foot,gone)) discard;      // the soil thins out to single clods, nowhere to a line
+  float dug=s==42?0.:smoothstep(0.,-.3,z);      // a wall or the floor of a pit
   float laid=s==42?1.:s==17||s==19||s==20||s==21||s==23||(s>=38&&s<42)||(s>=45&&s<50)||s>=60?0.:smoothstep(.36,1.02,v_l.b*1.04+.62*(many(vec3(p.xy*.42,p.z*.16)+13.)-.5)+.30*(a-.5)+.16*(b-.5))*smoothstep(.32,.48,v_l.b);
   if(laid>.002){      // soil banked against the wall, out of the ground it lies on; on the wall over it the same soil, thrown up by rain and feet, thinner with every hand's breadth
-    vec2 on=gl_FragCoord.xy*cSheet.xy/vec2(textureSize(tex10,0)); bool sees=cSheet.z>.5; if(s!=42){ vec3 out_=n-up*lift; vec4 q=u_viewProj*vec4(v_pos+(out_*1.4-up*(max(z,0.)+.2))/cAt.w,1.); on=q.xy/max(q.w,1e-6)*.5+.5; sees=sees&&q.w>0.&&all(lessThan(abs(on-.5),vec2(.495))); }      // a wall asks the ground at its foot
-    vec4 g=textureLod(tex10,on,0.); vec3 land=sees&&g.a<5e4?clamp(g.rgb,0.,.8):cSoil.rgb, soil=mix((land*min(1.5,.3/max(max(land.r,land.g),max(land.b,.01)))+.01),cSoil.rgb*vec3(.52,.48,.45),.30)*(.80+.30*a); vec3 X=normalize(cRight.xyz*v_turn.x+cAhead.xyz*v_turn.y), Y=normalize(cAhead.xyz*v_turn.x-cRight.xyz*v_turn.y); mat3 M=mat3(X,Y,up); Stuff m=mtGround(v_own+vec3(seed,0.,0.),n*M,vec3(1.),cHue.rgb,0.,0.,0.);
+    vec2 on=gl_FragCoord.xy*cSheet.xy/vec2(textureSize(tex10,0)); bool sees=cSheet.z>.5; if(s!=42){ vec3 out_=n-up*lift; vec4 q=u_viewProj*vec4(v_pos+(z<0.&&v_l.b>.9?-out_-up*z:out_*1.4-up*(max(z,0.)+.2))/cAt.w,1.); on=q.xy/max(q.w,1e-6)*.5+.5; sees=sees&&q.w>0.&&all(lessThan(abs(on-.5),vec2(.495))); }      // a wall asks the ground at its foot, that of a pit the ground behind it
+    vec4 g=textureLod(tex10,on,0.);
+    if(s!=42&&z<0.&&v_l.b>.9) for(int i=0;i<8&&!(sees&&g.a<5e4&&g.a>.01);i++){ float t=float(i)*2.4, r=1.+.5*float(i); vec4 q=u_viewProj*vec4(v_pos+(cRight.xyz*(cos(t)*r)+cAhead.xyz*(sin(t)*r)-up*z)/cAt.w,1.); on=q.xy/max(q.w,1e-6)*.5+.5; sees=cSheet.z>.5&&q.w>0.&&all(lessThan(abs(on-.5),vec2(.495))); if(sees) g=textureLod(tex10,on,0.); }      // a ledge has the hole itself over it: it asks round about
+    vec3 land=sees&&g.a<5e4&&g.a>.01?clamp(g.rgb,0.,.8):cSoil.rgb, soil=mix((land*min(1.5,.3/max(max(land.r,land.g),max(land.b,.01)))+.01),cSoil.rgb*vec3(.50,.47,.44),.45)*(.80+.30*a); vec3 X=normalize(cRight.xyz*v_turn.x+cAhead.xyz*v_turn.y), Y=normalize(cAhead.xyz*v_turn.x-cRight.xyz*v_turn.y); mat3 M=mat3(X,Y,up); Stuff m=mtGround(v_own+vec3(seed,0.,0.),n*M,vec3(1.),cHue.rgb,0.,0.,0.);
     vec4 plan=texture(tex11,(vec2(dot(v_pos-cAt.xyz,cRight.xyz),dot(v_pos-cAt.xyz,cAhead.xyz))*cAt.w/max(cSheet.w,1.))*.5+.5); float yard=cSheet.w<=0.?1.:max(smoothstep(.12,.75,plan.g+.45*(a-.5)),smoothstep(-.3,.3,(plan.r*255.-128.)/8.)), close=smoothstep(.25,.06,foot); vec3 there=mix(land,soil*mix(vec3(1.),m.tint*m.open,close)*.92,yard*(s==42?.62*smoothstep(1.,.2,v_uv.x):.62)); there=mix(there,land,gone);
     base=mix(base,there,laid); n=normalize(mix(mix(n,normalize(M*m.n),laid),up,gone)); rough=mix(rough,1.,laid); metal*=1.-laid; thin*=1.-laid; shine*=1.-laid; bump*=1.-laid; clear=mix(clear,m.open,laid*(1.-gone));
   }
@@ -166,7 +178,7 @@ void main(){
   if(mossy>0.) base=mix(base,cHue.rgb*(.8+.6*b),mossy*smoothstep(.60,.78,many(p*.9+17.)+.12*lift)*.7);
   float white=clamp(cSoil.w*1.1,0.,1.)*smoothstep(.38,.62,dot(normalize(v_n),up)*sign(dot(v_n,face))+.22*(many(p*1.4+3.)-.5))*step(.4,v_l.r)*(s==17||s==19||s==20||s==21?0.:1.); base=mix(base,vec3(.80,.84,.89),white); rough=mix(rough,.9,white); base=snowed(base,n,up,s==13?0.:1.);
   float open=mix(v_l.r*mix(1.,clear,.85),1.,gone), mu=dot(up,aTo.xyz), day=smoothstep(-.02,.04,mu)*(1.-aCave.x), night=max(smoothstep(.08,-.05,mu),aCave.x), nl=max(dot(n,aTo.xyz),0.)*(s==23?1.:smoothstep(-.02,.10,dot(face,aTo.xyz))), shade=nl>0.&&open>.02?sunShade(v_pos,face):0., nv=clamp(dot(n,v),s==23?.75:.02,1.);
-  vec3 ground=cSoil.rgb*(v_sun*max(mu,0.)+v_sky), diffuse=v_sun*nl*shade*day+open*(v_sky*(.5+.5*lift)*mix(.55+.45*smoothstep(-.3,1.3,z),1.,gone)+ground*(.5-.5*lift)*.8);
+  vec3 ground=cSoil.rgb*(v_sun*max(mu,0.)+v_sky), diffuse=v_sun*nl*shade*day+open*v_sky*(.5+.5*lift)*mix(.55+.45*smoothstep(-.3,1.3,z),1.,max(gone,dug))+ground*mix(open*(.5-.5*lift)*.8,.9*sqrt(max(v_l.r-.1,0.)),dug);      // what a pit sees of the sky is in its open already, and its walls light each other;
   if(s>=45&&s<50) diffuse+=open*(v_sky*.8+cSoil.rgb*(v_sun*max(mu,0.)+v_sky)*.85);      // the dust in its air and the walls all round give light back
   if(s==61||s==64){ float deep=v_l.r>.965?-60.:22.*(.88/max(v_l.r-.12,.004)-1.), sun=48.*mu/sqrt(max(1.-mu*mu,.02)); nl*=smoothstep(sun+5.,sun-5.,deep); diffuse=v_sun*nl*shade*day+open*(mix(v_sky,vec3(dot(v_sky,vec3(.3,.5,.2)))*vec3(1.08,1.,.90),.35)*(.5+.5*lift)+ground*(.5-.5*lift)*.8); }      // the sun comes down into a garden only so far, also where no shadow is drawn any more
   vec3 F0=mix(vec3(s==23?.012:.04*(1.-laid)),base,metal), h=normalize(v+aTo.xyz); float al=max(rough*rough,.01), a2=al*al, nh=max(dot(n,h),0.), D=a2/(3.14159265*pow(nh*nh*(a2-1.)+1.,2.)), k=al*.5, vis=.25/((nv*(1.-k)+k)*(max(nl,.001)*(1.-k)+k)); vec3 F=F0+(1.-F0)*(1.-laid)*pow(1.-max(dot(h,v),0.),5.);
@@ -185,6 +197,21 @@ void main(){
   if(aTorch.x>0.) c+=base*(1.-metal)*torchOn(v_pos,n,face,cAt.w);
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.);
 }
+)";
+    // Clear glass: what it throws back, a breath of its own colour, dust at its foot, and seams where one pane is joined to the next, for nobody pours a wall in one piece. No room is seen in it that is not there: what stands behind is drawn before.
+    static constexpr const char* kGlass=R"(
+in vec3 v_pos; in vec3 v_n; in vec3 v_own; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_c; in vec4 v_l; in vec2 v_uv; flat in vec3 v_stuff; flat in vec2 v_turn;
+layout(location=0) out vec4 o_color;
+void main(){
+  vec3 up=normalize(cAt.xyz*cAt.w+aEye.xyz), v=-normalize(v_pos), n=normalize(v_n); if(dot(n,v)<0.) n=-n; if(v_stuff.z<.999&&v_own.z>v_stuff.z*cHue.w) discard; float far=length(v_pos)*cAt.w, foot=far*cMore.x, u=cUp.w, seed=v_stuff.y;
+  // Panes as large as two of them carry, none just like the next: each hangs a little otherwise, so the sky breaks at every seam.
+  vec2 size=vec2(1.25,1.55)*u, g=v_uv/size; g.x+=.5*mod(floor(g.y),2.); vec2 i=floor(g), e=min(fract(g),1.-fract(g))*size; float seam=min(e.x,e.y), wide=.022*u, aa=max(foot*.8,.002), line=smoothstep(wide+aa,wide-aa,seam)*min(1.,2.*wide/aa), own=dice(vec3(i,seed+3.));
+  vec3 X=normalize(cross(abs(dot(n,up))>.9?cRight.xyz:up,n)), Y=cross(n,X); vec2 tilt=.012*(vec2(own,dice(vec3(i,seed+5.)))*2.-1.)+.012*(vec2(many(vec3(v_uv*1.7/u,own*9.)),many(vec3(v_uv*1.7/u,own*9.+4.)))-.5)*smoothstep(.2,.02,foot); vec3 m=normalize(n+X*tilt.x+Y*tilt.y);
+  float nv=clamp(dot(m,v),0.,1.), F=.04+.96*pow(1.-nv,5.); F=2.*F/(1.+F); vec3 r=reflect(-v,m); float t=dot(r,up), day=smoothstep(-.03,.06,dot(up,aTo.xyz)), shade=sunShade(v_pos,n), nl=max(dot(n,aTo.xyz),0.);
+  vec3 ground=cSoil.rgb*(v_sun*max(dot(up,aTo.xyz),0.)*day+v_sky)*.7, seen=mix(ground,v_sky*mix(1.7,1.,smoothstep(0.,.7,t)),smoothstep(-.04,.05,t)); float glint=max(dot(r,aTo.xyz),0.); vec3 c=seen*F+v_sun*day*shade*(F*220.*pow(glint,2600.)+.05*pow(glint,60.));
+  float dust=clamp(smoothstep(1.1,.0,v_own.z/u)*.42*many(v_own*vec3(3.,3.,1.2)/u)+.10*many(v_own*1.3/u+9.)+.25*smoothstep(.10,.0,seam/u)*many(v_own*6./u),0.,.6), tint=.07+.05*own; vec3 light=v_sun*day*(shade*(.25+.75*nl))+v_sky;
+  float A=clamp(F+tint+dust,0.,1.); c+=v_c.rgb*vec3(.80,1.,.95)*light*tint+cSoil.rgb*light*dust; vec3 bar=cSoil.rgb*.35*light+seen*.06; c=mix(c,bar,line*.92); A=mix(A,1.,line*.92);
+  o_color=vec4(rtsEncodeScene(c*v_left+v_haze*A),A); }
 )";
     // ----- the ground of a town. Scene axes, metres from the eye. uRight, uAhead: axes of its plane, in w where the eye stands; uTown: half its side, a pixel at a metre, lit windows, power; uSoil.w: size of the people; uStone.w: a texel of the map.
     static constexpr const char* kLandBlock="layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uRight,uAhead,uTop,uTown,uSoil,uStone,uRoof,uLeaf,uGlow,uField[48],uFieldTwo[48]; };\nin vec2 vUv; layout(location=0) out vec4 o;\nuniform highp sampler2D tex1,tex2,tex3,tex4;\n"; static_assert(kFields==48);

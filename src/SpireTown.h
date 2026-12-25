@@ -1,0 +1,85 @@
+#pragma once
+// A town of those who live up in a wood, from the first house on a trunk until all is one (docs/spire-town.md). Nothing says that it has to grow together: what stands high needs a wide
+// foot, for its own weight and against the storm (footing); a foot that is there already need not be built again (the town is one height over the ground, and whoever builds pays only
+// for what he adds); rooms are wanted no deeper than light and air reach. Each step the settlers take what costs a head the fewest hours a year: a house on a trunk that is free, a new
+// spire where trunks stood, or more of a spire that stands. For those who go straight, through the air; streets are the matter of City.h.
+#include "City.h"
+#include <functional>
+#include <map>
+
+namespace aiverse::genesis::city {
+/// The wood. bears: heads that one trunk holds up.
+struct Wood { double apartM=8, tallM=22, girthM=.5, bears=5; };
+/// What they build of: kg a cubic metre, pascals it may be pressed with, the share of a spire that is solid; the storm it has to stand; hands: hours a year each has for building.
+struct Matter { double dense=1700, press=2.2e5, solid=.3, storm=30, hands=170, lasts=140, clumsy=4, learns=20000; };       // GIVEN(spire): rammed or cast earth with fibre, to be taken from Fabric.h; clumsy: how many times the hours the first who try it need; learns: years lived by all together until most of that is gone
+/// trunk: a house on a living trunk, high is its floor. Else a spire: foot the radius on the ground, flare how fast it narrows (radius = crown*exp(flare*(high-z))), one the number of the whole it has grown together with; goal: how high it is to become where walls are grown.
+struct Spire { double x=0, y=0, high=0, foot=0, flare=0, from=0, goal=0; int heads=0, one=-1; bool trunk=false; };
+/// tops: metres over the ground, cell by cell. wholes: how many separate buildings; share: of all heads, those in the greatest of them; darkM2: floor no light comes to, for stores and work.
+struct Grown { double year=0; int people=0, aloft=0, wholes=0; double share=0, darkM2=0, tallest=0, openShare=0; std::vector<Spire> all; std::vector<Spot> trunks; int n=0; double c=0, x0=0, y0=0; std::vector<float> tops; };
+struct Spires { std::vector<Grown> plans; };
+
+/// How fast a spire has to widen downwards: so that what lies below bears what lies above, and the storm does not tip it over.
+inline double footing(const Folk& p, const Matter& m, double crown, double high) {
+    double k=.5*1.4*m.dense*p.gravity/m.press; const double q=.5*p.airDense*m.storm*m.storm; const auto stands=[&](double f) { double push=0, weight=0; for (int i=0;i<24;++i) { const double z=high*(i+.5)/24, r=crown*dmath::exp(f*(high-z)); push+=q*2*r*z*high/24; weight+=m.dense*m.solid*p.gravity*kPi*r*r*high/24; } return weight*crown*dmath::exp(f*high)/3>push*1.3; };
+    for (int i=0;i<60 && !stands(k);++i) k*=1.08; return k; }
+
+/// What a spire of a height asks for: how fast it widens downwards, hours for what bears, for a cubic metre of its whole room; how long it lasts; rise: metres a year it can go up, which matters where walls are grown. can: whether it stands at all.
+struct Raise { double flare=.03, hoursM3=6, lasts=140, rise=1e9; bool can=true; };
+/// Of the height and the year; examples/world/SpireRule.h asks src/Spire.h with the stuffs of the planet and the time. None: footing() and Matter.
+using Rule=std::function<Raise(double high, double year)>;
+
+namespace detail {
+struct Clump {
+    const Ground& g; const Folk& p; const Wood& w; const Matter& m; const Rule& rule; std::map<std::pair<int,int>,Raise> known; double year=0, pace=15, lived=0, dark=0, want=0, crown, deep, storey, c; int n; double x0, y0; Spot mid; std::vector<float> tops; std::vector<std::uint8_t> dry; std::vector<Spire> all; std::vector<Spot> trunks; std::vector<int> on; double plaza;       // on: -1 a trunk is free, -2 felled, else the house on it
+    Clump(const Ground& a, const Folk& b, const Wood& d, const Matter& e, const Rule& how, Spot at) : g(a), p(b), w(d), m(e), rule(how), mid(at) { crown=std::max(1.,p.heightM*1.25+.15*p.span); storey=p.storeyM(); deep=2.6*storey; c=std::max(1.,crown*.6); const double R=std::min(g.half()-10,420.); n=int(2*R/c); x0=at.x-n*c*.5; y0=at.y-n*c*.5; plaza=6+p.span*1.5; tops.assign(std::size_t(n)*std::size_t(n),0); dry.assign(tops.size(),0); for (int y=0;y<n;++y) for (int x=0;x<n;++x) { const double X=mx(x), Y=my(y); dry[at_(x,y)]=std::fabs(X)<g.half()-4 && std::fabs(Y)<g.half()-4 && g.w(X,Y)<=0 && std::hypot(X-mid.x,Y-mid.y)>plaza; }
+        for (double y=-R;y<R;y+=w.apartM) for (double x=-R;x<R;x+=w.apartM) { const auto k=std::uint64_t((x+999)*8)*100003+std::uint64_t((y+999)*8); const Spot s{at.x+x+w.apartM*.8*(hash(p.seed,k,1)-.5),at.y+y+w.apartM*.8*(hash(p.seed,k,2)-.5)}; const int i=ix(s.x), j=iy(s.y); if (i>=0 && j>=0 && i<n && j<n && dry[at_(i,j)]) trunks.push_back(s); } on.assign(trunks.size(),-1); }
+    std::size_t at_(int x, int y) const { return std::size_t(y)*std::size_t(n)+std::size_t(x); } double mx(int i) const { return x0+(i+.5)*c; } double my(int j) const { return y0+(j+.5)*c; } int ix(double x) const { return int(std::floor((x-x0)/c)); } int iy(double y) const { return int(std::floor((y-y0)/c)); }
+    /// Storeys that have light in a column: down to where the mass closes round it at the depth that light reaches.
+    double lit(const std::vector<float>& t, int x, int y, double h) const { if (h<storey*.8) return 0; const int r=std::max(1,int(deep/c+.5)), s=std::max(1,int(r*.7+.5)); double low=1e9; for (const auto& [a,b]:std::array<std::pair<int,int>,8>{{{r,0},{-r,0},{0,r},{0,-r},{s,s},{-s,s},{s,-s},{-s,-s}}}) { const int X=x+a, Y=y+b; low=std::min(low,X<0 || Y<0 || X>=n || Y>=n ? 0. : double(t[at_(X,Y)])); } return std::max(0.,h-low)/storey; }
+    double floorM2(double storeys) const { return storeys*c*c*(1-m.solid)*.8; }
+    /// Asked once for a height and a generation.
+    const Raise& raised(double high) { const auto key=std::make_pair(int(high/storey*2+.5),rule ? int(year/60) : 0); auto i=known.find(key); if (i==known.end()) { Raise q; if (rule) { q=rule(high,year); q.hoursM3+=p.wallHours*.5/storey; } else { q.flare=footing(p,m,crown,high); q.hoursM3=p.wallHours/storey+lift(high*.4); q.lasts=m.lasts; } i=known.emplace(key,q).first; } return i->second; }
+    double foot(double high, double k) const { return crown*dmath::exp(k*high); }
+    /// How high a spire is over a place.
+    static double over(double d, double crown, double high, double k) { return d<=crown ? high : high-dmath::log(d/crown)/k; }
+    double away(double x, double y, double z) const { return 2*(kGuess.market+kGuess.work*.25)*(std::hypot(x-mid.x,y-mid.y)/p.speed+.5*z/storey*p.upS()*.5)/3600; }       // hours a year for a head
+    double safe(double z) const { return kGuess.beast*p.beasts*(1-dmath::exp(-z/6)); }
+    double ann(double lasts) const { return 1/lasts+1/kGuess.patience; } double craft() const { return 1+(m.clumsy-1)*dmath::exp(-lived/m.learns); }
+    double lift(double z) const { return m.dense*m.solid*p.gravity*z/(9e4*p.kg/65); }       // hours a cubic metre
+    struct Offer { double heads=0, hours=0, each=1e18; double high=0, k=0; int raise=-1; double x=0, y=0; };
+    /// What comes of a spire of this height here: the heads it adds and what it takes, on top of all that stands.
+    Offer offer(double x, double y, double high, int raise) { Offer o; o.high=high; o.x=x; o.y=y; o.raise=raise; const auto& way_=raised(high); if (!way_.can || high>way_.rise*((raise<0 ? 0 : year-all[std::size_t(raise)].from)+pace+40)) return o;      /* what is planted now is wanted within two generations */ o.k=way_.flare; const double F=foot(high,o.k), R=F+deep+c; const int a0=std::max(0,ix(x-R)), a1=std::min(n-1,ix(x+R)), b0=std::max(0,iy(y-R)), b1=std::min(n-1,iy(y+R)); if (a1<=a0 || b1<=b0) return o; const int W=a1-a0+1; static thread_local std::vector<float> was; was.assign(std::size_t(W)*std::size_t(b1-b0+1),0); double before=0, after=0, way=0, hours=0, shade=0, skill=craft();
+        for (int j=b0;j<=b1;++j) for (int i=a0;i<=a1;++i) { const auto I=at_(i,j); was[std::size_t(j-b0)*std::size_t(W)+std::size_t(i-a0)]=tops[I]; const double v=lit(tops,i,j,tops[I]); before+=v; shade-=tops[I]/storey-v; } bool bad=false;
+        for (int j=b0;j<=b1;++j) for (int i=a0;i<=a1;++i) { const auto I=at_(i,j); const double d=std::hypot(mx(i)-x,my(j)-y); if (d>F) continue; const double h=over(d,crown,high,o.k); if (h>.6 && !dry[I]) { bad=true; continue; } if (h>tops[I]) { hours+=(h-tops[I])*c*c*way_.hoursM3*skill; tops[I]=float(h); } }
+        for (int j=b0;j<=b1;++j) for (int i=a0;i<=a1;++i) { const double t=tops[at_(i,j)], v=lit(tops,i,j,t); after+=v; shade+=t/storey-v; } for (int j=b0;j<=b1;++j) for (int i=a0;i<=a1;++i) tops[at_(i,j)]=was[std::size_t(j-b0)*std::size_t(W)+std::size_t(i-a0)]; if (bad) return o;
+        o.heads=floorM2(after-before)/p.floorM2(); double lost=0; for (std::size_t t=0;t<trunks.size();++t) if (on[t]!=-2 && std::hypot(trunks[t].x-x,trunks[t].y-y)<F+1) { hours+=4+30*w.girthM; if (on[t]>=0) { lost+=all[std::size_t(on[t])].heads; hours+=all[std::size_t(on[t])].heads*p.floorM2()*p.wallHours*.4; } } o.heads-=lost; o.hours=hours; way=away(x,y,high*.4); const double kept=std::clamp(floorM2(shade),0.,std::max(0.,want-dark))*p.wallHours*1.5*ann(p.lasts);      /* stores and workshops that would have to be built by themselves */ if (o.heads>=1) o.each=(hours*ann(way_.lasts)-kept)/o.heads+way-safe(high*.5); return o; }
+    /// Set up at once, or planted and left to grow.
+    void begin(const Offer& o) { const double age=o.raise>=0 ? year-all[std::size_t(o.raise)].from : 0, now=raised(o.high).rise*(age+pace); if (o.high<=now) { build(o); all[o.raise>=0 ? std::size_t(o.raise) : all.size()-1].goal=o.high; return; } auto q=o; q.high=std::max(now,o.raise>=0 ? all[std::size_t(o.raise)].high : storey); q.k=raised(q.high).flare; build(q); all[o.raise>=0 ? std::size_t(o.raise) : all.size()-1].goal=o.high; }
+    void sprout() { for (std::size_t i=0;i<all.size();++i) if (!all[i].trunk && all[i].heads>=0 && all[i].goal>all[i].high+.1) { Offer q; q.x=all[i].x; q.y=all[i].y; q.raise=int(i); q.high=std::min(all[i].goal,std::max(all[i].high,raised(all[i].goal).rise*(year-all[i].from+pace))); q.k=raised(q.high).flare; const double goal=all[i].goal; build(q); all[i].goal=goal; } }
+    /// Heads for which there will be room once all that is planted is grown, more or less.
+    double due() const { double v=0; for (const auto& s:all) if (!s.trunk && s.goal>s.high+.1) v+=std::max(3.,double(s.heads))*(s.goal/std::max(s.high,1.)-1); return v; }
+    void build(const Offer& o) { const double F=foot(o.high,o.k); for (int j=std::max(0,iy(o.y-F));j<=std::min(n-1,iy(o.y+F));++j) for (int i=std::max(0,ix(o.x-F));i<=std::min(n-1,ix(o.x+F));++i) { const double d=std::hypot(mx(i)-o.x,my(j)-o.y); if (d<=F) tops[at_(i,j)]=std::max(tops[at_(i,j)],float(over(d,crown,o.high,o.k))); }
+        for (std::size_t t=0;t<trunks.size();++t) if (std::hypot(trunks[t].x-o.x,trunks[t].y-o.y)<F+1) { if (on[t]>=0) all[std::size_t(on[t])].heads=-1; on[t]=-2; } Spire s; if (o.raise>=0) s=all[std::size_t(o.raise)]; else s.from=year; s.x=o.x; s.y=o.y; s.high=o.high; s.flare=o.k; s.foot=F; if (o.raise>=0) all[std::size_t(o.raise)]=s; else all.push_back(s); }
+    /// Heads by where the lit floors are; each belongs to the spire that stands highest there.
+    double live() { std::vector<double> h(all.size(),0); double sum=0; dark=0; for (int j=0;j<n;++j) for (int i=0;i<n;++i) { const double t=tops[at_(i,j)]; if (t<storey*.8) continue; const double l=lit(tops,i,j,t), q=floorM2(l)/p.floorM2(); dark+=floorM2(t/storey-l); if (q<=0) continue; int best=-1; double top=-1; for (std::size_t s=0;s<all.size();++s) if (!all[s].trunk) { const double d=std::hypot(mx(i)-all[s].x,my(j)-all[s].y); if (d>all[s].foot) continue; const double v=over(d,crown,all[s].high,all[s].flare); if (v>top) { top=v; best=int(s); } } if (best>=0) h[std::size_t(best)]+=q; sum+=q; } for (std::size_t s=0;s<all.size();++s) if (!all[s].trunk) all[s].heads=int(h[s]+.5); return sum; }
+    int aloft() const { int v=0; for (const auto& s:all) if (s.trunk && s.heads>0) v+=s.heads; return v; }
+    void grow(double to, double step) { pace=step; lived+=to*step; want=to*p.floorM2()*.6;      /* GIVEN(spire): stores and work, a share of what they live in */ double room=live(), purse=to*m.hands*step; const auto clean=[&] { std::vector<int> to_(all.size(),-1); std::vector<Spire> k; for (std::size_t i=0;i<all.size();++i) if (all[i].heads>=0) { to_[i]=int(k.size()); k.push_back(all[i]); } for (auto& q:on) if (q>=0) q=to_[std::size_t(q)]; all=std::move(k); }; clean(); sprout(); room=live(); clean();
+        // A house on a trunk stands its time; then they choose anew.
+        for (std::size_t t=0;t<trunks.size();++t) if (on[t]>=0 && year-all[std::size_t(on[t])].from>p.lasts*(.7+.6*hash(p.seed,t,5))) { all[std::size_t(on[t])].heads=-1; on[t]=-1; } clean();
+        for (int guard=0;guard<4000 && room+aloft()<to && purse>0;++guard) { double house=1e18; int tree=-1; const double z=std::min(6.,w.tallM*.35); for (std::size_t t=0;t<trunks.size();++t) if (on[t]==-1) { const double v=away(trunks[t].x,trunks[t].y,z)-safe(z); if (v<house) { house=v; tree=int(t); } } const double built=p.floorM2()*p.wallHours*1.5; house+=built*ann(p.lasts);
+            // New or higher: some places near the middle, some beside what stands, and every spire a storey or five more.
+            Offer best; const auto see=[&](const Offer& o) { if (o.hours<=purse && o.each<best.each) best=o; }; std::vector<std::pair<double,int>> near_; for (std::size_t t=0;t<trunks.size();++t) if (on[t]!=-2 || hash(p.seed,t+std::size_t(guard)*7919,9)<.02) near_.push_back({std::hypot(trunks[t].x-mid.x,trunks[t].y-mid.y)*(1+.25*hash(p.seed,t,11)),int(t)}); std::sort(near_.begin(),near_.end()); for (std::size_t k=0;k<std::min<std::size_t>(10,near_.size());++k) { const auto& t=trunks[std::size_t(near_[k].second)]; for (double q:{4.,7.,11.,16.}) see(offer(t.x,t.y,q*storey,-1)); }
+            int seen=0; for (std::size_t s=std::size_t(guard)%7;s<all.size() && seen<24;++s) if (!all[s].trunk && (all.size()<60 || hash(p.seed,s+std::size_t(guard)*131,3)<.3)) { ++seen; for (double q:{1.,3.}) see(offer(all[s].x,all[s].y,std::max(all[s].high,all[s].goal)+q*storey,int(s))); }
+            if (best.each<house && room+due()<to*1.25) { begin(best); purse-=best.hours; room=live(); clean(); } else if (tree>=0) { if (built*w.bears>purse) break; Spire s; s.trunk=true; s.x=trunks[std::size_t(tree)].x; s.y=trunks[std::size_t(tree)].y; s.high=z; s.foot=w.girthM/2; s.heads=int(std::min(w.bears,p.kin)+.5); s.from=year; on[std::size_t(tree)]=int(all.size()); all.push_back(s); purse-=built*s.heads; } else break; } }
+    Grown told(double people) { live(); Grown o; o.year=year; o.people=int(people); o.all=all; o.n=n; o.c=c; o.x0=x0; o.y0=y0; o.tops=tops; for (std::size_t t=0;t<trunks.size();++t) if (on[t]!=-2) o.trunks.push_back(trunks[t]); o.aloft=aloft(); double sum=0, dark=0, open=0, foot_=0;
+        // What one can walk through without going out is one building: cells of a storey and more that touch.
+        std::vector<int> id(tops.size(),-1); std::vector<int> size; std::vector<int> stack; for (std::size_t i=0;i<tops.size();++i) if (id[i]<0 && tops[i]>=storey) { const int k=int(size.size()); size.push_back(0); stack={int(i)}; id[i]=k; while (!stack.empty()) { const int q=stack.back(); stack.pop_back(); ++size.back(); const int x=q%n, y=q/n; for (const auto& [a,b]:std::array<std::pair<int,int>,4>{{{1,0},{-1,0},{0,1},{0,-1}}}) { const int X=x+a, Y=y+b; if (X<0 || Y<0 || X>=n || Y>=n) continue; const auto j=at_(X,Y); if (id[j]<0 && tops[j]>=storey) { id[j]=k; stack.push_back(int(j)); } } } }
+        std::vector<double> in(size.size(),0); for (auto& s:o.all) { if (s.trunk) { sum+=s.heads; continue; } o.tallest=std::max(o.tallest,s.high); const int i=ix(s.x), j=iy(s.y); s.one=i>=0 && j>=0 && i<n && j<n ? id[at_(i,j)] : -1; sum+=s.heads; if (s.one>=0) in[std::size_t(s.one)]+=s.heads; } for (double v:in) { o.share=std::max(o.share,v/std::max(1.,sum)); o.wholes+=v>0; }
+        for (int j=0;j<n;++j) for (int i=0;i<n;++i) { const double t=tops[at_(i,j)]; if (t>=storey) { dark+=floorM2(t/storey-lit(tops,i,j,t)); ++foot_; } open+=t>0; } o.darkM2=std::max(0.,dark); o.openShare=foot_>0 ? 1-foot_/std::max(1.,open) : 1; return o; }
+};
+} // namespace detail
+
+/// Lives through it. people: how many there are in a year (a town of City.h, or Dwell.h, or a curve); keep: the years to be shown.
+template<class People> inline Spires spires(const Ground& g, const Folk& p, const Wood& w, const Matter& m, Spot at, double years, double step, const People& people, std::vector<double> keep, const Rule& rule={}) {
+    Spires o; detail::Clump t(g,p,w,m,rule,at); for (double y=0;y<=years+1e-9;y+=step) { t.year=y; t.grow(people(y),step); for (double k:keep) if (k>y-step/2 && k<=y+step/2) o.plans.push_back(t.told(people(y))); } return o; }
+} // namespace aiverse::genesis::city
