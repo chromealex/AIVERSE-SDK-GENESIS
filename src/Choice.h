@@ -42,10 +42,9 @@ struct Home { nation::Ground ground; Folk folk; starswarm::Sun sun; double au=1,
 
 /// What metals lie in the ground of the planet and what they cost there (Metals.h). Light metal is the cheapest of aluminium, magnesium and titanium that lies.
 inline void ores(Home& h, std::uint64_t seed) {
-    const auto& g=h.ground; metals::World w; w.seed=seed; w.gravityG=g.gravityG; w.radiusM=g.radius; w.ageGyr=g.ageGyr; w.iron=g.iron; w.rust=g.rust; w.heat=g.heat; w.rainMm=g.rainMm; w.warmC=g.warmC; w.seaShare=g.sea; w.oxygenPa=g.airPa*g.oxygenPermille/1000; w.flux=g.flux; const auto all=metals::lode(w);
+    const auto& g=h.ground; metals::World w; w.seed=seed; w.gravityG=g.gravityG; w.radiusM=g.radius; w.ageGyr=g.ageGyr; w.iron=g.iron; w.rust=g.rust; w.heat=g.heat; w.rainMm=g.rainMm; w.warmC=g.warmC; w.seaShare=g.sea; w.oxygenPa=g.airPa*g.oxygenPermille/1000; w.flux=g.flux; w.fuel=std::max(g.tame ? g.fuel : 0.,g.clear*std::min(1.,g.flux)); const auto all=metals::lode(w);
     constexpr double year=metals::kYear/3000;      // a year of work has 2000 hours there and 3000 here
-    const auto of=[&](metals::Metal m) { const auto& q=all[std::size_t(m)]; return q.lies ? q.work*year : 0; }; h.ironWork=g.iron>.05 ? of(metals::Metal::Iron) : 0;      // a planet too light to hold iron has none in its crust either: Craftwork.h says so, Metals.h does not look
-     h.lightWork=0; for (auto m:{metals::Metal::Aluminium,metals::Metal::Magnesium,metals::Metal::Titanium}) if (const double c=of(m);c>0 && (h.lightWork<=0 || c<h.lightWork)) h.lightWork=c;
+    const auto of=[&](metals::Metal m) { const auto& q=all[std::size_t(m)]; return q.lies ? q.work*year : 0; }; h.ironWork=of(metals::Metal::Iron);  h.lightWork=0; for (auto m:{metals::Metal::Aluminium,metals::Metal::Magnesium,metals::Metal::Titanium}) if (const double c=of(m);c>0 && (h.lightWork<=0 || c<h.lightWork)) h.lightWork=c;
 }
 struct Thing {
     Kind kind=Kind::Power; std::uint8_t form=0; Stuff stuff=Stuff::Earth; Place place=Place::Ground; No no=No::None;
