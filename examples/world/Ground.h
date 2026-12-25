@@ -26,11 +26,11 @@ using aiverse::render::float3; using aiverse::render::mat4;
 
 class Ground {
     struct Uniforms {
-        float turn[3][4], offset[4], centre[4], across[4], along[4], misc[4], clip[16], place[4], season[4], cliff[4];        // season: 0 none, 1 with the height, 2 frost at any height; metres of the snow line, of a unit, of its depth
-        // place: the eye on a lattice of 64 m, for grains of ice, and seconds for the waves of lakes; cliff: on one of 4096 m, for the beds of steep rock, and its height over the radius
+        float turn[3][4], offset[4], centre[4], across[4], along[4], misc[4], clip[16], place[4], season[4], cliff[4], beds[4];        // season: 0 none, 1 with the height, 2 frost at any height; metres of the snow line, of a unit, of its depth
+        // place: the eye on a lattice of 64 m, for grains of ice, and seconds for the waves of lakes; cliff: on one of 4096 m, for the beds of steep rock, and its height over the radius; beds: how far the rock lies in beds that are seen in a wall
     };
     static constexpr const char* block=
-        "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; };\n"
+        "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_beds; };\n"
         "layout(location=0) in vec3 a_pos;\nlayout(location=1) in vec3 a_way;\n"
         // The parent's mesh turns into this one while the eye comes closer, so no ridge ever jumps.
         "float lifted;\n"
@@ -81,7 +81,7 @@ void main() {
     }
     static std::string head() {
         return std::string(AIVERSE_GLSL_FRAME)+(Suns::many ? "#define SUNS_APART\n" : "")+airGlsl(4)+
-            "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; };\n"+
+            "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_beds; };\n"+
             pagedShadowGlsl()+sunsShade("g_offset.w")+kAcross+R"(
 in vec3 v_pos; in vec3 v_up; in vec2 v_uv; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in float v_sea; in vec4 v_season;
 layout(location=0) out vec4 o_color;
@@ -102,9 +102,9 @@ float yearHash(ivec3 c) { uvec3 u=uvec3(c); uint h=u.x*0x85EBCA77u; h^=h>>15; h=
 float yearNoise(vec3 p,int wrap) { vec3 k=floor(p),f=p-k; f=f*f*(3.0-2.0*f); ivec3 i=ivec3(k); wrap-=1;
     return mix(mix(mix(yearHash((i)&wrap),yearHash((i+ivec3(1,0,0))&wrap),f.x),mix(yearHash((i+ivec3(0,1,0))&wrap),yearHash((i+ivec3(1,1,0))&wrap),f.x),f.y),mix(mix(yearHash((i+ivec3(0,0,1))&wrap),yearHash((i+ivec3(1,0,1))&wrap),f.x),mix(yearHash((i+ivec3(0,1,1))&wrap),yearHash((i+ivec3(1,1,1))&wrap),f.x),f.y),f.z); }
 // How level a place is for the snow of the year, -2 where cragged() was not asked. By the bumps of the rock alone it lay in smooth white ribbons over a whole wall.
-// How level a place is for the snow of the year, -2 where cragged() was not asked. By the bumps of the rock alone it lay in smooth white ribbons over a whole wall.
 float cragLies=-2.0;
 // Noise with its gradient: x the number, yzw how it grows. Every corner of the lattice has a direction and not a number, for numbers draw round blobs. wrap: cells after which it repeats, a power of two.
+float bedPart(float bed,int way) { return yearHash(ivec3(int(bed),way,1117))*0.5+0.5; }
 vec3 cragWay(ivec3 c) { uvec3 u=uvec3(c); uint h=u.x*0x85EBCA77u; h^=h>>15; h=(h^u.y)*0xC2B2AE3Du; h^=h>>13; h=(h^u.z)*0x27D4EB2Fu; h^=h>>16; return vec3(uvec3(h,h>>10,h>>20)&1023u)/511.5-1.0; }
 vec4 cragFold(vec3 p,int wrap) { vec3 k=floor(p),f=p-k,u=f*f*(3.0-2.0*f),du=6.0*f*(1.0-f); ivec3 i=ivec3(k); wrap-=1;
     vec3 A=cragWay(i&wrap),B=cragWay((i+ivec3(1,0,0))&wrap),C=cragWay((i+ivec3(0,1,0))&wrap),D=cragWay((i+ivec3(1,1,0))&wrap),E=cragWay((i+ivec3(0,0,1))&wrap),G=cragWay((i+ivec3(1,0,1))&wrap),H=cragWay((i+ivec3(0,1,1))&wrap),O=cragWay((i+ivec3(1,1,1))&wrap);
@@ -126,20 +126,32 @@ void cragged(float bare,vec3 at,vec3 rise,float z,vec3 up,vec4 mean,vec3 lie,flo
 #else
     const int kMost=5;
 #endif
-    // Each scale is a third of the one before and turned against it, by whole numbers, so the lattice still repeats. The wide ones are pressed flat, as beds lie.
+    // Each scale is a third of the one before and turned against it, by whole numbers, so the lattice still repeats. The wide ones are pressed flat, as beds lie; where the beds themselves
+    // are drawn they are drawn out upright instead: joints that cut a wall into pillars.
+    bool laid=g_beds.x>0.5; float flat_=laid?-0.82:0.6;
     const mat3 kTurn=mat3(2.0,2.0,-1.0,-1.0,2.0,2.0,2.0,-1.0,2.0);
-    vec3 p=(at+rise*z*0.6)/64.0,g=vec3(0.0); mat3 back=mat3(1.0); float size=64.0,tone=0.0,rough=0.0,share=0.0,warm=0.0,last=0.0; vec3 bend=vec3(0.0); int done=0;
+    vec3 p=(at+rise*z*flat_)/64.0,g=vec3(0.0); mat3 back=mat3(1.0); float size=64.0,tone=0.0,rough=0.0,share=0.0,warm=0.0,last=0.0; vec3 bend=vec3(0.0); int done=0;
     for(int i=0;i<9;++i) {
         float a=smoothstep(1.2,4.0,size/px); if(a<=0.0||done>=kMost)break;
         if(size<px*160.0) {
             ++done; vec4 q=cragFold(p+bend,64); float s=q.x<0.0?-1.0:1.0,k=abs(q.x),e=smoothstep(0.0,0.10,k);
-            vec3 d=back*q.yzw*(s*e); if(i<3)d+=0.6*rise*dot(rise,d);
+            vec3 d=back*q.yzw*(s*e); if(i<3)d+=flat_*rise*dot(rise,d);
             float much=a*(i<2?0.4+0.6*wall:1.0)*(0.75+0.5*last);
             g+=d*(0.10*much*(0.55+0.45*smoothstep(4.0,14.0,size/px))); tone+=much*(k-0.28); rough+=a*q.x; share+=a; if(i<2)warm+=q.x*0.5; last=q.x; bend=0.12*q.zwy;
         }
         p=kTurn*p; if(i==2)p=kTurn*kTurn*kTurn*(at/64.0); back=back*(transpose(kTurn)/3.0); size/=3.0;
     }
     share=max(share,1.0); tone*=0.55/sqrt(share); rough/=sqrt(share);
+    if(laid) {      // beds of unlike thickness, each with its own tone, a groove where two meet and a lip over it
+        float t=14.0; vec2 b=vec2(0.0);
+        for(int i=0;i<4;++i,t*=0.27) {
+            float a=smoothstep(2.5,8.0,t/px)*smoothstep(260.0,130.0,t/px); if(a<=0.0)continue;
+            float y=z/t+0.22*rough,k=floor(y),lo=k+0.7*bedPart(k,i),hi; if(y<lo){hi=lo;k-=1.0;lo=k+0.7*bedPart(k,i);}else hi=k+1.0+0.7*bedPart(k+1.0,i);
+            float u=(y-lo)/(hi-lo),w=0.10+0.16*bedPart(k,i+8),v=min(u,1.0-u)/w,c=min(v,1.0),s4=bedPart(k,i+4),firm=(0.12+0.95*s4*s4)*clamp(0.75+0.8*rough,0.2,1.2);
+            b+=a*vec2((u<0.5?1.0:-1.0)*3.0*c*(1.0-c)*firm,(bedPart(k,i+12)-0.5)*0.34-0.34*firm*(1.0-c*c*(3.0-2.0*c)));
+        }
+        g+=rise*b.x*0.9; tone+=b.y;
+    }
     vec3 m=normalize(mix(n,lie,0.7*foot)); g=turn*g*g_offset.w; g-=m*dot(g,m); g*=min(1.0,0.8/max(length(g),1e-6));
     vec3 r=normalize(m-g);
     const vec3 kWhite=vec3(0.80,0.83,0.87);
@@ -587,7 +599,7 @@ void main() {
 })";
     struct Node {
         planet::Tile tile;
-        Vec centre; double reach=0, low=0, high=0, bottom=0, top=0, slope=.02, own=0, asked=-1, born=0, seen=0, opened=-1;     // opened: when its children were drawn in its place; bottom, top: how low and high stands what is loaded of the tiles in it.
+        Vec centre; double reach=0, low=0, high=0, bottom=0, top=0, slope=.02, own=0, beds=0, asked=-1, born=0, seen=0, opened=-1;     // opened: when its children were drawn in its place; bottom, top: how low and high stands what is loaded of the tiles in it.
         Vec across, along;
         gfx::BufferHandle vb; gfx::TextureHandle form, look, kind;
         std::vector<Knot> knots;
@@ -804,7 +816,7 @@ void main() {
         o_marks=vec4(n*0.5+0.5,1.0);
     }
 })";
-        std::string bareFs=std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; };\n#define SHORE g_turn[0].w\n")+kAcross+(stride>1 ? "uniform sampler2D tex3;\n#define MUD_SHEET tex3\n"+std::string(kMudPaintGlsl) : std::string(kMudGlsl))+bareF;
+        std::string bareFs=std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_beds; };\n#define SHORE g_turn[0].w\n")+kAcross+(stride>1 ? "uniform sampler2D tex3;\n#define MUD_SHEET tex3\n"+std::string(kMudPaintGlsl) : std::string(kMudGlsl))+bareF;
         d.glslVertex=bare.c_str(); d.glslFragment=bareFs.c_str(); d.uniformSlots=1; d.textureSlots=stride>1 ? 4 : 3; d.label="World ground sheet"; sheetShader=dev.createShader(d);
         d.glslFragment="in highp float v_high; layout(location=0) out highp vec4 o_sheet; layout(location=1) out vec4 o_marks; void main() { o_sheet=vec4(vec3(0.1),clamp(v_high,-60000.0,59000.0)); o_marks=vec4(0.0,0.0,0.0,1.0); }\n";
         d.textureSlots=0; d.label="World ground sheet, plain"; plainShader=dev.createShader(d);
@@ -937,7 +949,7 @@ void main() {
         n.centre={s.centre[0],s.centre[1],s.centre[2]}; n.across={s.across[0],s.across[1],s.across[2]}; n.along={s.along[0],s.along[1],s.along[2]};
         float shift=radius<=0 ? 0 : float(planet::length(n.centre)-(double(s.low)+s.high)/2-radius);
         n.folded=s.folded>0; n.balls.clear(); if (n.folded) shift=0;
-        n.reach=s.reach; n.low=n.bottom=s.low+shift; n.high=n.top=s.high+shift; n.slope=s.slope; n.own=s.seen;
+        n.reach=s.reach; n.low=n.bottom=s.low+shift; n.high=n.top=s.high+shift; n.slope=s.slope; n.own=s.seen; n.beds=s.beds;
         gfx::BufferDesc b; b.size=sizeof s.knots; b.data=s.knots; n.vb=dev.createBuffer(b);
         n.form=skin(dev,s.form); n.look=skin(dev,s.look); n.kind=skin(dev,s.kind);
         n.knots.assign(s.knots,s.knots+kKnots); n.moved=n.dirty=false;
@@ -1400,6 +1412,7 @@ public:
             const bool open=sea && step<30 && n.low<0;
             put(s.u.misc,{float(k.level ? young(n) : 0),sea && step>=30 ? 1.f : out.layered ? -1.f : 0.f,!out.air.airy ? .55f : .12f},n.own>0 ? 2.f : out.photo.valid() ? 1.f : 0.f);
             if (open) out.sea=true;
+            s.u.beds[0]=float(n.beds);
             if (picture) { auto& m=const_cast<Node&>(n); const int part=quarter<0 ? 15 : 1<<quarter;
                 if (m.shown!=picture) { m.had=m.shown==before ? m.parts : 0; m.faded=m.fade; m.lifted=m.raised; m.parts=0; const double to=n.draft && !fold && !drafts ? level(n,k,quarter) : 0; m.raised=m.had && n.draft ? m.raised+(to-m.raised)*(1-std::exp((m.put-now)/.3)) : to; m.put=now; m.shown=picture; }
                 m.end=double(s.u.along[3])*f.unit; if (k.level && !fold && before!=~0u && (part & ~m.had)) { arrive(m,k,f.eye,R,pixel,before); s.u.misc[0]=float(young(m)); } m.had|=part; m.parts|=part; const Vec up=planet::normalize(n.centre)*m.raised; const auto lift=f.toSceneAxis(up); for (int i=0;i<3;++i) s.u.offset[i]+=float((i==0 ? lift.x : i==1 ? lift.y : lift.z)/f.unit); m.fade=s.u.misc[0]; }

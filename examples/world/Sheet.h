@@ -17,6 +17,7 @@ struct Sheet {
     float reach, low, high, slope;              // of the mesh from the centre; heights; the scale of the normals
     float folded;                               // 1: a body that hangs over itself (planet::Surface::folded), `low` and `high` are then ways from its middle less the radius
     float coast;                                // above 0: the sea stands over some of it, a basin that no sea reaches does not count
+    float beds;                                 // above 0: the rock lies in beds that are seen in a wall (planet::Surface::ledged)
     float seen;                                 // above 0: the colour is a satellite's own picture (planet/Scars.h), crowns and all
     Knot knots[kKnots];
     std::uint8_t form[kTexels*kTexels*4];       // normal across and along, trees, depth of the sea: 128 at the shore, 2 steps of the ground is 127 away; on a body without a sea half the open part of the sky

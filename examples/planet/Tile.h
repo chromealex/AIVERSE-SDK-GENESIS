@@ -125,6 +125,8 @@ public:
     virtual double warmth(Vec) const { return 0; }
     /// Level of the sea above the radius; -infinity where there is none.
     virtual double sea() const=0;
+    /// How far the bare rock around a direction lies in beds that are seen in a wall, 0..1. The same over whole countries: where it passes a half the drawing changes.
+    virtual double ledged(Vec direction) const { return under() ? under()->ledged(direction) : 0; }
     /// Level of the sea or the lake at a direction, above the radius; -infinity on land where none can stand, as behind a dam.
     virtual double water(Vec direction, double step) const { return under() ? under()->water(direction,step) : sea(); }
     /// (n+3)^2 points, i and j from -1 to n+1, row by row. The same point of two tiles of one level gives the same bits.
