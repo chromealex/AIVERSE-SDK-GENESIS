@@ -13,20 +13,21 @@ GENESIS_LEVEL(Core,kCoreGlsl,
     // made larger; terraces and ribs of a few metres stand between them so that the size can be read.
     float reactor(vec3 p) {
         float X=p.x-8000.f; float h=sqrt(X*X+p.z*p.z); float L=sqrt(h*h+p.y*p.y); float t=atan(p.z,X)*.15915494f; float x=X*.1125f; float r=h*.1125f; float l=L*.1125f; float y=abs(p.y)*.1125f; float d=900.f-l;
-        float a=t*24.f; float side=abs(a-floor(a)-.5f)*max(r,1.f)*.26179939f; d=min(d,max(876.f-l,side-7.f)); d=min(d,max(884.f-l,abs(every(p.y*.1125f-60.f,120.f))-5.f));
+        float a=t*24.f; float side=abs(a-floor(a)-.5f)*max(r,1.f)*.26179939f; d=min(d,max(876.f-l,(side-7.f)*.99f)); d=min(d,max(884.f-l,abs(every(p.y*.1125f-60.f,120.f))-5.f));
         d=min(d,l-150.f);
-        float wide=46.f+max(y-170.f,0.f)*max(y-170.f,0.f)*.00022f; d=min(d,max(r-wide,150.f-y)*.92f); d=min(d,max(r-wide-16.f,abs(every(y-40.f,90.f))-6.f)); d=y<190.f?min(d,max(max(r-wide,150.f-y),130.f-l)*.92f):d;
-        a=t*12.f; side=abs(a-floor(a)-.5f)*max(r,1.f)*.52359878f; d=min(d,max(abs(l-226.f)-5.f,side-4.f));                  // the cage
+        float wide=46.f+max(y-170.f,0.f)*max(y-170.f,0.f)*.00022f; d=min(d,max(r-wide,150.f-y)*.92f); d=min(d,max((r-wide-16.f)*.94f,abs(every(y-40.f,90.f))-6.f)); d=y<190.f?min(d,max(max(r-wide,150.f-y),130.f-l)*.92f):d;
+        a=t*12.f; side=abs(a-floor(a)-.5f)*max(r,1.f)*.52359878f; d=min(d,max(abs(l-226.f)-5.f,(side-4.f)*.966f));                  // the cage
         float low=abs(p.y*.1125f+90.f); d=min(d,max(abs(r-330.f)-13.f,low-9.f)); d=min(d,max(abs(r-330.f)-15.f,abs(low-5.f)-1.2f));                          // the ring, and its eight arms to the wall, eight hundred metres under the gate
-        a=t*8.f; side=abs(a-floor(a)-.5f)*max(r,1.f)*.78539816f; d=min(d,max(max(side-7.f,low-6.f),max(330.f-r,-1.f)));
-        d=min(d,max(max(side-3.f,low-3.f),max(206.f-r,r-330.f)));
+        a=t*8.f; side=abs(a-floor(a)-.5f)*max(r,1.f)*.78539816f; d=min(d,max(max((side-7.f)*.93f,low-6.f),max(330.f-r,-1.f)));
+        d=min(d,max(max((side-3.f)*.93f,low-3.f),max(206.f-r,r-330.f)));
         d=d*8.8888889f;
-        if (L>7600.f) { d=min(d,max(7991.f-L,abs(every(p.y-32.f,64.f))-2.2f)); d=min(d,max(7996.f-L,abs(every(p.y-16.f,16.f))-.6f)); a=t*480.f; side=abs(a-floor(a)-.5f)*h*.01308997f; d=min(d,max(7986.f-L,side-3.f)); }
+        if (L>7600.f) { d=min(d,max(7991.f-L,abs(every(p.y-32.f,64.f))-2.2f)); d=min(d,max(7996.f-L,abs(every(p.y-16.f,16.f))-.6f)); a=t*480.f; side=abs(a-floor(a)-.5f)*h*.01308997f; d=min(d,max(7986.f-L,side-3.f)); } else d=min(d,7985.f-L);      // the terraces are asked for near the wall only, the gate near the gate
         // The gate.
         if (p.x<420.f) {
             float z=abs(p.z); d=min(d,block(p,-20.f,30.f,-46.f,34.f,-30.f,30.f)); d=min(d,block(p,-20.f,24.f,-90.f,62.f,-17.f,17.f)); d=min(d,max(max(p.x-32.f,abs(every(z-3.f,9.f))-1.1f),max(z-31.f,abs(p.y+6.f)-38.f)));
             d=min(d,max(max(p.x-31.f,abs(every(p.y+2.4f,7.f))-.45f),max(z-31.f,abs(p.y+6.f)-41.f)));
             d=min(d,max(max(p.x-33.4f,abs(sqrt((p.y-4.f)*(p.y-4.f)+z*z)-10.6f)-1.f),-1.f-p.x)); }
+        else d=min(d,p.x-60.f);
         d=max(d,p.x<34.f?tunnel(p,p.x):-1e3f);
         if (p.x<420.f) {
             float z=abs(p.z); float c=max(p.x-52.f,max((p.x+z)*.7071f-46.f,z-20.f)); d=min(d,max(max(c,29.f-p.x),abs(p.y+.7f)-.7f)); d=min(d,max(max(c+3.f,29.f-p.x),abs(p.y+2.4f)-1.1f)); d=min(d,max(max(z-2.2f,p.x-49.f),max(29.f-p.x,abs(p.y+4.f)-3.f+(p.x-29.f)*.1f)*.95f));
