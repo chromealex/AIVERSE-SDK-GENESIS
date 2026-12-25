@@ -156,6 +156,7 @@ public:
         return 0;
     }
     double sea() const override { return look.sea ? 0 : -std::numeric_limits<double>::infinity(); }
+    bool ferns() const override { return look.ferns; }
     double parched() const override { return look.earth ? 1 : 1-.85*std::clamp((look.rainMm-1800)/700,0.,1.); }
     const Look& planet() const { return look; }
     /// Must outlive the ground; to be set between two calls of fill().
@@ -1315,6 +1316,7 @@ private:
             const Real e(.006);
             const Three<Real> herb=color(look.herb), leaf=color(look.leaf);
             Three<Real> blade=mix(mix(herb,uSoil,Real(.24))+Three<Real>{e,e,e},mix(herb,uSoil,Real(.70))*Real(1.15),straw)*(unit+fine*Real(.28)+finest*Real(.34)+tone*Real(.25));
+            if (look.ferns) blade=mix(blade,Three<Real>{Real(.046),Real(.074),Real(.024)}*(unit+fine*Real(.3)+finest*Real(.3)),Real(lerp(.35,.75,ramp(.06,.4,step))));      // from afar it stands for the fronds, near by for the moss under them
             if (maps.pictured()) blade=mix(blade,seen*(mix(luma(blade),luma(seen),Real(.6))/most(luma(seen),Real(.01))),straw*Real(.85))*(unit+clamp(mott*Real(.75)+tone*Real(.35)+(hollow-Real(.5))*Real(.5),Real(-.38),Real(.38))*straw*Real(ramp(3000,150,step)));    // dry grass has the tone the satellite saw, and the patches of the ground it stands on
             col=mix(col,blade,grass*Real(.93));
             // Flats a few metres over a hot sea, where the satellite saw no green: the tide and the rains leave salt on what dries first and dark mud in
@@ -1377,7 +1379,9 @@ private:
             col.x[l]+=float(std::min(.9,std::exp(-23586*a)*w)); col.y[l]+=float(std::min(.9,std::exp(-26160*a)*w)); col.z[l]+=float(std::min(.9,std::exp(-30942*a)*w));
         } }
         const Three<Real> shown{root(most(col.x,Real(.002))),root(most(col.y,Real(.002))),root(most(col.z,Real(.002)))};
-        const Real sands=pick(above<=zero,look.sea ? unit : zero,zero)+open*sandy, rocks=open*(unit-sandy)*rocky, soils=airless ? zero : open*(unit-sandy)*(unit-rocky), woods=pick(white>Real(.4),zero,s.keep)*dryLand*(unit-frozen);
+        const Real sands=pick(above<=zero,look.sea ? unit : zero,zero)+open*sandy, rocks=open*(unit-sandy)*rocky, soils=airless ? zero : open*(unit-sandy)*(unit-rocky), tops=pick(white>Real(.4),zero,s.keep)*dryLand*(unit-frozen);
+        // Before the grasses no turf hides what the trees round a clearing have dropped: leaves, twigs and moss lie in patches. Only close by, no tree is planted from tiles as fine as these.
+        const Real woods=look.ferns && look.canopy && step<=.16 ? most(tops,open*(unit-rocky*Real(.7))*smooth(-.20,.12,mid*Real(.35)+fine*Real(.6)+finest*Real(.6))*Real(.74)) : tops;
         const Real damp=look.sea ? most(under,smooth(2.5,.3,above)*(unit-frozen)) : zero;
         for (int l=0;l<kLanes;++l) {
             Cover& c=out[l];
