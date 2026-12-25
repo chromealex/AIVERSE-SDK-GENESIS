@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Nations: living skin, shell, ice, reef, thread and film look as what they are made of asks for: how deep light goes, what comes through a wall by day and from the lamps at night, sheen, wetness, pores and lines of growth (`src/Gleam.h`, docs/building-stuffs.md).
 - Found houses are made true (`src/True.h`, [docs/cells.md](docs/cells.md)): planes, edges and places where rain stands cost labour, so pits, bumps and stray lumps go, and walls thicker than strength and warmth ask for are thinned. Every change is weighed by `cells::judge()`. `Line.h`, `cells_told` and `line_told` do it after `opened()`; `truing::Truer` does it in portions.
 - The surface out of cells (`examples/world/AbodeMass.h`) shows a sheet as thick as it is instead of as wide as its cell, no longer loses thin matter, keeps the edges of what is cut or laid, and draws a stair of cells as the slope it stands for.
 - Nations: a people picks its places, grows, learns and builds, by a way of its own that follows from its planet and its body (houses poured, grown, hung on threads, blown from ice, cut into rock or settled out of water), in ten steps up to ships between planets and one city over all the dry land, which the heat it makes ends; plans of every town in any year (`src/Nation.h`, docs/nations.md).
