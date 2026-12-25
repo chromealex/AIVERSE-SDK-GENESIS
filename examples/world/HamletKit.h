@@ -2,6 +2,7 @@
 // What the houses, pits and machines of a desert settlement are made of (Settlement.h draws them, docs/film-planets.md): the mesh of CampForm.h with the light of
 // a place in every point, domes, walls round a pit with doors in them, vaults. Every form is counted from numbers; no model is loaded. Metres, x east, y north, z up.
 #include "CampForm.h"
+#include "../planet/Sites.h"
 #include <functional>
 
 namespace genesis::world::hamlet {
@@ -90,8 +91,8 @@ private:
 struct Wall { V mid, half; double turn=0; };
 /// near: with everything; far: under a fifth of its triangles, may be empty. Drawn as `far` from `until` metres on, not at all when smaller than a dot.
 /// step: of a part that moves, shown only while the gate of the site stands at this step; -1 always.
-/// glass: panes, drawn last; their colour is no colour but (width, height in metres, dirt), see `pane`.
-struct Form { Mesh near, far; double until=250; std::vector<Wall> walls; int step=-1; bool glass=false; };
+/// part, pose: something that moves (CrawlerCrane.h). glass: panes, drawn last; their colour is no colour but (width, height in metres, dirt), see `pane`.
+struct Form { Mesh near, far; double until=250; std::vector<Wall> walls; int step=-1; int part=0, pose=-1; bool glass=false; };
 /// One of them: place, turn in degrees, size. follows: it stands on the ground under it (outside the levelled place); else z counts from the level of the site.
 struct Stand { int form=0; double x=0, y=0, z=0, turn=0, scale=1; bool follows=false; };
 /// A gate opens for an eye nearer than `open` metres to its place and shuts beyond `shut`.
@@ -114,25 +115,31 @@ inline Mesh vaporator(int kind) {
     for (int i=0;i<4;++i) { const double a=planet::kPi/2*i+.4; const V d{std::cos(a),std::sin(a),0}; m.block(d*(r+.17)+V{0,0,H*.86},{.17,.015,H*.09},g,kMetal,d,cross({0,0,1},d)); if (kind<2) m.pipe(d*.32+V{0,0,.2},d*r+V{0,0,H*.4},.022,g,kMetal,5); }
     m.pipe({0,0,H},{0,0,H+.9},.02,g,kMetal,5); m.pipe({.06,0,H},{.06,0,H+.5},.012,g,kMetal,4); return m;
 }
-/// Somebody in a long cloak, feet at 0, looking along +x. `eyes`: the small folk of the machine, deep in their round hoods, whose eyes glow; the others go bareheaded, with a cloth or a hat by the seed.
-inline Mesh cloaked(double tall, Colour k, bool eyes, unsigned seed) {
-    Mesh m; m.lit(1,0,.3,.8); const double h=tall, w=eyes ? .27*h : .150*h, flat=eyes ? .9 : .66; const auto oval=[&](std::size_t from, double sx, double cx) { for (std::size_t i=from;i<m.points.size();++i) m.points[i].x=float(cx+(m.points[i].x-cx)*sx); };
+/// Somebody in a long cloak, feet at 0, looking along +x. `small`: the clinkers of the machine (Clinkers.h has those who move), the head wound in pale strips deep in the hood, one narrow shining slit; the others go bareheaded, with a cloth or a hat by the seed.
+inline Mesh cloaked(double tall, Colour k, bool small, unsigned seed) {
+    Mesh m; m.lit(1,0,.3,.8); const double h=tall, w=small ? .205*h : .150*h, flat=small ? .9 : .66; const auto oval=[&](std::size_t from, double sx, double cx) { for (std::size_t i=from;i<m.points.size();++i) m.points[i].x=float(cx+(m.points[i].x-cx)*sx); };
     // Cloth down to the ground, wider at the shoulders than at the waist; a belt.
-    const auto line=eyes ? std::vector<std::array<double,2>>{{w*1.02,0},{w*.98,h*.12},{w*.86,h*.45},{w*.84,h*.60},{w*.72,h*.70},{w*.40,h*.76}} : std::vector<std::array<double,2>>{{w*1.05,.02*h},{w*.98,h*.15},{w*.84,h*.42},{w*.76,h*.56},{w*.92,h*.68},{w*1.05,h*.76},{w*.92,h*.805},{w*.42,h*.835},{w*.34,h*.87}};
+    const auto line=small ? std::vector<std::array<double,2>>{{w*1.02,0},{w*.98,h*.12},{w*.86,h*.45},{w*.84,h*.60},{w*.72,h*.70},{w*.40,h*.76}} : std::vector<std::array<double,2>>{{w*1.05,.02*h},{w*.98,h*.15},{w*.84,h*.42},{w*.76,h*.56},{w*.92,h*.68},{w*1.05,h*.76},{w*.92,h*.805},{w*.42,h*.835},{w*.34,h*.87}};
     // The cloth falls in folds: deep at the hem, gathered by the belt, gone at the shoulders. A cape over them, torn at its edge.
     const auto wide=[&](double z) { for (std::size_t i=1;i<line.size();++i) if (z<=line[i][1]) { const double t=(z-line[i-1][1])/(line[i][1]-line[i-1][1]); return line[i-1][0]+(line[i][0]-line[i-1][0])*t; } return line.back()[0]; }; const double p1=6.28*dice(seed,31), p2=6.28*dice(seed,32), swing=.06*(dice(seed,33)-.5);
     const auto fold=[&](double a, double z) { const double low=1-std::clamp(z/(.74*h),0.,1.), much=.035+.085*low; return 1+much*(.55*std::sin(9*a+p1+2.2*low)+.30*std::sin(14*a+p2-1.7*low)+.35*std::sin(5*a+p2)*low); };
     m.sheet(56,16,[&](double u, double v) { const double a=2*planet::kPi*u, z=line[0][1]+(line.back()[1]-line[0][1])*v, r=wide(z)*fold(a,z); return V{r*std::cos(a)*flat+swing*h*(1-v)*(1-v),r*std::sin(a),z+.012*h*(1-v)*std::sin(5*a+p1)}; },k,kCloth);
-    { const double zb=h*(eyes ? .47 : .55); m.sheet(28,2,[&](double u, double v) { const double a=2*planet::kPi*u, r=wide(zb)*1.07+.004; return V{r*std::cos(a)*flat+swing*h*.15,r*std::sin(a),zb+.034*h*v}; },k*.45,kCloth); m.block({wide(zb)*flat*1.1,.35*w,zb-.01*h},{.02,.045,.05},k*.35,kCloth); }
-    const double z0=h*(eyes ? .56 : .66), z1=h*(eyes ? .775 : .845); m.sheet(44,6,[&](double u, double v) { const double a=2*planet::kPi*u, z=z0+(z1-z0)*v+(1-v)*.022*h*(std::sin(3*a+p2)+.6*noise({4*std::cos(a),4*std::sin(a),double(seed)},seed)), r=((eyes ? 1.10 : 1.30)*(1-v*v)+.42*v*v)*w*(1+.05*(1-v)*std::sin(11*a+p1)); return V{r*std::cos(a)*flat*1.04,r*std::sin(a),z}; },k*(.78+.4*dice(seed,34)),kCloth);
-    if (eyes) { const V c{.015*h,0,h*.80}; const double r=.150*h; const auto from=m.points.size(); m.turned({c.x,0,c.z-r*.95},{0,0,1},{{r*.9,0},{r*1.05,r*.5},{r*1.0,r*1.0},{r*.80,r*1.45},{r*.45,r*1.72},{0,r*1.80}},16,k,kCloth); oval(from,1.12,c.x); const V d=unit({1,0,-.14}); m.turned(c+d*(r*.78),d,{{r*.84,0},{r*.78,r*.42},{r*.66,r*.40},{r*.5,0}},16,k*.7,kCloth); m.turned(c+d*(r*.80),d,{{r*.70,0},{r*.66,r*.24},{0,r*.20}},14,kSoot*.5,kDark); for (int i:{-1,1}) m.turned(c+d*(r*1.02)+V{0,i*r*.27,r*.05},{1,0,0},{{r*.12,0},{r*.1,.015},{0,.02}},8,{1,.62,.16,1},kLamp); }
+    { const double zb=h*(small ? .47 : .55); m.sheet(28,2,[&](double u, double v) { const double a=2*planet::kPi*u, r=wide(zb)*1.07+.004; return V{r*std::cos(a)*flat+swing*h*.15,r*std::sin(a),zb+.034*h*v}; },k*.45,kCloth); if (!small) m.block({wide(zb)*flat*1.1,.35*w,zb-.01*h},{.02,.045,.05},k*.35,kCloth); }
+    const double z0=h*(small ? .56 : .66), z1=h*(small ? .775 : .845); m.sheet(44,6,[&](double u, double v) { const double a=2*planet::kPi*u, z=z0+(z1-z0)*v+(1-v)*.022*h*(std::sin(3*a+p2)+.6*noise({4*std::cos(a),4*std::sin(a),double(seed)},seed)), r=((small ? 1.10 : 1.30)*(1-v*v)+.42*v*v)*w*(1+.05*(1-v)*std::sin(11*a+p1)); return V{r*std::cos(a)*flat*1.04,r*std::sin(a),z}; },k*(.78+.4*dice(seed,34)),kCloth);
+    if (small) { const V c{.015*h,0,h*.80}; const double r=.132*h; const auto from=m.points.size(); m.turned({c.x,0,c.z-r*.95},{0,0,1},{{r*.9,0},{r*1.05,r*.5},{r*1.0,r*1.0},{r*.80,r*1.45},{r*.45,r*1.72},{0,r*1.80}},16,k,kCloth); oval(from,1.12,c.x); for (std::size_t i=from;i<m.points.size();++i) if (m.points[i].x>c.x) m.points[i].x=float(c.x+(m.points[i].x-c.x)*.82); const V d=unit({1,0,-.14}); m.turned(c+d*(r*.72),d,{{r*.96,0},{r*.86,r*.50},{r*.73,r*.60},{r*.66,r*.50},{r*.64,0}},20,k*.8,kCloth);
+        // The strips lie one over the other, each a little askew; the slit goes round the front of them.
+        const Colour pale{.40,.35,.27,.05}; const V o=c+V{r*.54,0,-r*.08}; const auto ball=[&](double z) { return r*.63*std::sqrt(std::max(0.,1-z*z*.72)); }; for (int i=0;i<9;++i) { const double za=-1.+.222*i, zb=za+.27, lean=.26*(dice(seed,unsigned(50+i))-.5); m.sheet(24,2,[&](double u, double v) { const double a=2*planet::kPi*u, z=std::clamp(za+(zb-za)*v,-1.,1.), q=ball(z)*(1.075-.09*v); return V{o.x+q*std::cos(a),o.y+q*std::sin(a),o.z+r*.72*z+r*lean*std::sin(a)}; },pale*(.5+.6*dice(seed,unsigned(60+i))),kCloth); }
+        const auto band=[&](double half, double tall_, double out, Colour q, Stuff t) { m.sheet(12,1,[&](double u, double v) { const double a=(2*u-1)*half, z=.12+tall_*(v-.5), e=ball(z)*out; return V{o.x+e*std::cos(a),o.y+e*std::sin(a),o.z+r*.72*z}; },q,t); }; band(1.0,.20,1.09,kSoot*.6,kDark); band(.86,.065,1.105,{.45,.80,1,1},kLamp); }
     else { const double r=.062*h; const V c{.02*h,0,h*.925}; const double q=dice(seed,3); const Colour skin=q<.4 ? Colour{.30,.17,.10,.35} : q<.7 ? Colour{.46,.29,.19,.35} : Colour{.14,.08,.05,.35}, hair{.05,.035,.025,.3}; m.pipe({.005*h,0,h*.83},{.015*h,0,h*.89},.034*h,skin,kPaint,9); const auto from=m.points.size(); m.turned({c.x,0,c.z-r*1.2},{0,0,1},{{0,0},{r*.55,r*.12},{r*.82,r*.6},{r*.92,r*1.2},{r*.86,r*1.75},{r*.52,r*2.2},{0,r*2.34}},14,skin,kCloth); oval(from,1.12,c.x);
         const double cap=dice(seed,4); const auto top=m.points.size(); if (cap<.45) { m.turned({c.x-r*.22,0,c.z-r*.55},{0,0,1},{{r*.9,0},{r*1.05,r*.6},{r*1.0,r*1.2},{r*.6,r*1.68},{0,r*1.82}},14,cap<.2 ? hair : k*.8,kCloth); } else if (cap<.75) { m.turned({c.x-r*.1,0,c.z-r*1.5},{0,0,1},{{r*1.5,0},{r*1.2,r*.5},{r*1.05,r*1.4},{r*1.06,r*2.2},{r*.7,r*2.72},{0,r*2.86}},14,k,kCloth); m.turned({c.x+r*.72,0,c.z+r*.05},{1,0,-.1},{{r*.78,0},{r*.62,r*.30},{0,r*.34}},12,skin*.8,kCloth); } else m.turned({c.x-r*.05,0,c.z+r*.55},{0,0,1},{{r*1.9,-.1*r},{r*1.85,0},{r*.95,r*.12},{r*.9,r*.75},{0,r*.85}},16,kUmber,kCloth); (void)top; }
     // Sleeves, elbows bent, hands.
-    for (int i:{-1,1}) { const double q=dice(seed,unsigned(i+13)); const V a{0,i*w*.92,h*(eyes ? .66 : .775)}, e{w*(.05+.35*q),i*w*(eyes ? 1.12 : 1.28),h*(eyes ? .50 : .60)}, o{w*(.75+.7*q),i*w*(.95-.4*q),h*((eyes ? .44 : .52)+.10*q)}; const double r=eyes ? .052*h : .034*h; m.pipe(a,e,r*1.12,k,kCloth,8); m.turned(e,unit(o-e),{{0,-r},{r*.98,-r*.4},{r*1.1,0},{r*1.45,std::sqrt(dot(o-e,o-e))},{r*.7,std::sqrt(dot(o-e,o-e))-.01}},9,k,kCloth); m.turned(o,unit(o-e),{{r*.6,-.02},{r*.62,r*.8},{0,r*1.7}},7,eyes ? kSoot : Colour{.33,.2,.13,.3},kCloth); }
+    for (int i:{-1,1}) { const double q=dice(seed,unsigned(i+13)); const V a{0,i*w*.92,h*(small ? .66 : .775)}, e{w*(.05+.35*q),i*w*(small ? 1.12 : 1.28),h*(small ? .50 : .60)}, o=small ? V{w*(1.12+.1*q),i*w*.10,h*(.47+.02*i*q)} : V{w*(.75+.7*q),i*w*(.95-.4*q),h*(.52+.10*q)}; const double r=small ? .044*h : .034*h; m.pipe(a,e,r*1.12,k,kCloth,8); m.turned(e,unit(o-e),{{0,-r},{r*.98,-r*.4},{r*1.1,0},{r*1.45,std::sqrt(dot(o-e,o-e))},{r*.7,std::sqrt(dot(o-e,o-e))-.01}},9,k,kCloth); m.turned(o,unit(o-e),{{r*.6,-.02},{r*.62,r*.8},{0,small ? r*.9 : r*1.7}},7,small ? k*.35 : Colour{.33,.2,.13,.3},kCloth); }
     return m;
 }
 inline Mesh crate(double x, double y, double z, Colour k, Stuff s) { Mesh m; m.lit(1,0,.7,.2); m.block({0,0,z/2},{x/2,y/2,z/2},k,s); for (int i:{-1,1}) m.block({i*x*.32,0,z/2},{.03,y/2+.015,z/2+.012},k*.8,s); return m; }
 inline Mesh barrel(double r, double h, Colour k, Stuff s) { Mesh m; m.lit(1,0,.7,.2); m.turned({0,0,0},{0,0,1},{{r*.94,0},{r,.03},{r,h*.32},{r*1.04,h*.34},{r,h*.36},{r,h*.65},{r*1.04,h*.67},{r,h*.69},{r,h-.03},{r*.9,h},{0,h-.02}},14,k,s); return m; }
 
+inline Site farm();     // FarmForm.h: origin at the farm of planet/Sites.h
+inline Site crawler();// CrawlerForm.h: origin in the middle of the machine on the ground, its nose along +x
+inline Site town();// TownForm.h: origin in the middle of the town
 } // namespace genesis::world::hamlet

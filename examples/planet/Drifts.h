@@ -137,7 +137,7 @@ private:
         static_assert(Scree::kSide==32);
         std::vector<double> much(dirs.size());
         litter(dirs.data(),int(dirs.size()),much.data());
-        for (std::size_t i=0;i<all.size();++i) if (all[i].a<=Scree::share(much[i],all[i].cell,cobbles())) out.push_back(all[i]);
+        for (std::size_t i=0;i<all.size();++i) if (all[i].a<=Scree::share(much[i],all[i].cell,cobbles()) && !swept(all[i].at,all[i].r)) out.push_back(all[i]);      // no heap without its stone
     }
     /// The bank round a stone and the tail behind it.
     Heap heap(const Seat& s, const Vec& d, double step) const {

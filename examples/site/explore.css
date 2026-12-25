@@ -125,7 +125,7 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 @media(max-height:830px) and (min-width:821px) and (min-height:501px){.gauge{padding-top:8px!important;padding-bottom:6px!important}.gauge small{display:none}.gauge.orbit small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:12px;margin-top:3px}.gauge b{font-size:20px}}
 @media(max-width:1200px) and (min-width:821px) and (min-height:501px){.spots .clock span{display:none}}
 /* Names over the herds of a planet (wildlife.js) */
-.explore .sky>.herds{pointer-events:none;overflow:hidden}.herds p{position:absolute;left:0;top:0;margin:0;text-align:center;white-space:nowrap;line-height:1.25;color:#fff;text-shadow:0 0 6px #000c,0 1px 2px #000}.herds p[hidden]{display:none}.herds b{display:block;font-weight:500;font-size:15px}.herds i{font-size:13px;color:#dde5f4}
+.explore .sky>.herds{pointer-events:none;overflow:hidden}.herds p{position:absolute;left:0;top:0;margin:0;text-align:center;white-space:nowrap;line-height:1.25;color:#fff;text-shadow:0 0 6px #000c,0 1px 2px #000}.herds p[hidden]{display:none}.herds b{display:block;font-weight:500;font-size:15px}.herds i{display:block;font-size:13px;color:#dde5f4}.herds i::first-letter{text-transform:uppercase}
 .spots button:disabled{opacity:.6;cursor:progress}
 /* The first screen holds the page until «Дальше» is pressed: what is below takes no height, but keeps its layout. */
 .hold main,.hold footer{height:0;margin:0;padding:0;border:0;overflow:hidden;visibility:hidden}main section:focus{outline:none}
