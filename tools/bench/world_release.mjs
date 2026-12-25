@@ -70,6 +70,8 @@ const PLACES = {
   'река': { system: 'films#0', go: { body: 'film-edmunds', lat: -14.5254, lon: 62.0339, distance: 60, tilt: 75 } },
   'фильм: паутина галактик': { at: 100 }, 'фильм: рождение планет': { born: 9 },
   // Only when --only names them.
+  // Where one plant close to the camera, moved by a change of the groves, must not decide: from higher up, and a few kilometres aside.
+  'Аэра с 400 м': { extra: true, system: 'alien#0', go: { body: 'life-aera', lat: -13.4607, lon: 120.8816, distance: 400, tilt: 65 } }, 'Аэра в стороне': { extra: true, system: 'alien#0', go: { body: 'life-aera', lat: -13.41, lon: 120.84, distance: 80, tilt: 80 } },
   'лес Мороси': { extra: true, system: 'alien#6', go: { body: 'life-moros', lat: 13.406139, lon: -.565266, distance: 80, tilt: 80 } },
   // Among the trunks of a forest; turf from 30 and 10 centimetres, looking down at 45 degrees.
   'стволы Велоры': { extra: true, system: 'bench#0', go: { body: 'my-p2', lat: 2, lon: 100, distance: 8, tilt: 84, heading: 60 } },
