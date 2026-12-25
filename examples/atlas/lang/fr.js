@@ -6493,4 +6493,9 @@ GENESIS_LANG({
 "Поплавков поблизости не нашлось.":"Aucun flotteur trouvé à proximité.",
 "Поплавок":"Flotteur",
 "Живой остров: сверху камень, под ним колокол, как у медузы. Кормится светом и планктоном. Облик нарисован нами, размер тоже выбран нами: в холодном море такие крупнее":"Une île vivante : de la pierre au-dessus, une cloche de méduse au-dessous. Elle se nourrit de lumière et de plancton. Nous avons dessiné son apparence et choisi aussi sa taille : dans une mer froide, elles sont plus grandes",
+"Двигатель: {how}. Струя летит {n} км/с.":"Moteur : {how}. Le jet part à {n} km/s.",
+"свет звезды даёт ток, и поле разгоняет заряженные частицы":"la lumière de l’étoile donne le courant, et un champ accélère des particules chargées",
+"слияние ядер даёт ток, и поле разгоняет заряженные частицы":"la fusion nucléaire donne le courant, et un champ accélère des particules chargées",
+"вспышки слияния ядер толкают плазму в магнитное горло":"des éclairs de fusion nucléaire poussent du plasma dans une tuyère magnétique",
+"К другим галактикам: {who}, корабль толкает луч из дома, {n} % скорости света.":"Vers d’autres galaxies : {who}, un faisceau parti de chez eux pousse le vaisseau, {n} % de la vitesse de la lumière.",
 });

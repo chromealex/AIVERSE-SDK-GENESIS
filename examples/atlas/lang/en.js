@@ -6396,4 +6396,9 @@ GENESIS_LANG({
 "Поплавков поблизости не нашлось.":"No floaters were found nearby.",
 "Поплавок":"Floater",
 "Живой остров: сверху камень, под ним колокол, как у медузы. Кормится светом и планктоном. Облик нарисован нами, размер тоже выбран нами: в холодном море такие крупнее":"A living island: stone above, a bell like a jellyfish’s below. It feeds on light and plankton. We drew its looks and chose its size too: in a cold sea they grow larger",
+"Двигатель: {how}. Струя летит {n} км/с.":"Engine: {how}. The jet flies at {n} km/s.",
+"свет звезды даёт ток, и поле разгоняет заряженные частицы":"starlight gives the current, and a field speeds up charged particles",
+"слияние ядер даёт ток, и поле разгоняет заряженные частицы":"nuclear fusion gives the current, and a field speeds up charged particles",
+"вспышки слияния ядер толкают плазму в магнитное горло":"flashes of nuclear fusion drive plasma through a magnetic nozzle",
+"К другим галактикам: {who}, корабль толкает луч из дома, {n} % скорости света.":"To other galaxies: {who}, a beam from home pushes the ship, {n}% of the speed of light.",
 });

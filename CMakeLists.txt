@@ -442,6 +442,8 @@ foreach(mode IN ITEMS 0 1)
     add_executable(core_skiff tests/Skiff.cpp)
     add_test(NAME core_skiff COMMAND core_skiff)
     # From star to star, and the wave of a people over the galaxy (docs/starfaring.md).
+    add_executable(core_fit tests/Fit.cpp)
+    add_test(NAME core_fit COMMAND core_fit)
     add_executable(core_starfaring tests/Starfaring.cpp)
     add_test(NAME core_starfaring COMMAND core_starfaring)
     add_executable(world_diaspora_told examples/world/diaspora_told.cpp)

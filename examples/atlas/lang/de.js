@@ -6493,4 +6493,9 @@ GENESIS_LANG({
 "Поплавков поблизости не нашлось.":"In der Nähe wurden keine Treiber gefunden.",
 "Поплавок":"Treiber",
 "Живой остров: сверху камень, под ним колокол, как у медузы. Кормится светом и планктоном. Облик нарисован нами, размер тоже выбран нами: в холодном море такие крупнее":"Eine lebende Insel: oben Stein, darunter eine Glocke wie bei einer Qualle. Sie ernährt sich von Licht und Plankton. Das Aussehen haben wir gezeichnet und auch die Größe selbst gewählt: In einem kalten Meer werden sie größer",
+"Двигатель: {how}. Струя летит {n} км/с.":"Triebwerk: {how}. Der Strahl fliegt mit {n} km/s.",
+"свет звезды даёт ток, и поле разгоняет заряженные частицы":"Das Licht des Sterns liefert Strom, und ein Feld beschleunigt geladene Teilchen",
+"слияние ядер даёт ток, и поле разгоняет заряженные частицы":"Kernfusion liefert Strom, und ein Feld beschleunigt geladene Teilchen",
+"вспышки слияния ядер толкают плазму в магнитное горло":"Blitze der Kernfusion treiben Plasma durch eine magnetische Düse",
+"К другим галактикам: {who}, корабль толкает луч из дома, {n} % скорости света.":"Zu anderen Galaxien: {who}, ein Strahl von zu Hause treibt das Schiff an, {n} % der Lichtgeschwindigkeit.",
 });

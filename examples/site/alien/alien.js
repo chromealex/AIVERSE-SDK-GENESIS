@@ -208,12 +208,12 @@ window.GenesisAlien = async o => {
   function abroad(v) { const far = new Set(systems.flatMap(s => s.planets).map(p => p.id)); for (let i = 0, q; i < 24 && (q = v.ship(i)); i++) if (far.has(q.to) && q.to !== at.world.id) return i; return 0; }
   function rise_(k) {
     if (k === 'stars') { GenesisWave.open(at.world.id, T(at.world.name)); return; }
-    const v = at && (at.view.view || at.view); if (!v || !v.escort) return; run++; last = null; mark(null); const now = v.rocket, flying = now && now.seconds > -30 && !now.orbit, p = at.spots.querySelector('p');
+    const v = at && (at.view.view || at.view); if (!v || !v.escort) return; run++; last = null; mark(null); const port = pad(), now = v.rocket, flying = now && now.seconds > -30 && !now.orbit, p = at.spots.querySelector('p');
     const which = k === 'ship' ? abroad(v) : 0;
     // By day, or there is nothing to see: the clock goes on to the light.
     if (k === 'station' || k === 'ship') v.time(v.sunlit(k, which)); else if (now && (k === 'launch' || !flying)) v.time(v.daylight(at.world.id, now.lat, now.lon));
     if (k === 'launch' || k === 'along') { if (k === 'launch' || !flying) v.launch(k === 'launch' ? 12 : 4); v.escort('rocket', { ground: k === 'launch' }); } else v.escort(k, { which });
-    if (p) p.textContent = k === 'station' ? T('Она вращается, чтобы у пола был вес.') : k === 'ship' ? T('Корабль собрала модель: перебрала двигатели, корпуса и крылья и оставила самое дешёвое для этого народа.') : T(WAYS[now && now.way || 'rocket']);
+    if (p) p.textContent = k === 'station' ? T('Она вращается, чтобы у пола был вес.') : k === 'ship' ? T('Корабль собрала модель: перебрала двигатели, корпуса и крылья и оставила самое дешёвое для этого народа.') + (port && port.engine && window.GenesisWave ? ' ' + GenesisWave.engine(port.engine, port.ship[7] / 1000) : '') : T(WAYS[now && now.way || 'rocket']);
     for (const b of document.querySelectorAll('#spots [data-sky]')) b.setAttribute('aria-pressed', b.dataset.sky === k);
   }
   /// Before the wall of the dawn: it is always somewhere, so the camera goes to a place of the high north where it comes in a few minutes. The clock stays as it is.

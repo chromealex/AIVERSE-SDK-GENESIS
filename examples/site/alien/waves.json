@@ -1,157 +1,187 @@
 {
  "life-aera": {
   "places": 12000,
-  "last": 5178579,
-  "half": 2655006,
+  "last": 7377402,
+  "half": 3702344,
   "hopLy": 30.1,
-  "wait": 2339,
+  "wait": 2279,
   "quiet": 0.038,
   "first": {
-   "years": 842,
-   "light": 0.044,
+   "years": 1772,
+   "light": 0.0184,
    "who": 0,
-   "push": 0
+   "push": 0,
+   "engine": 5205,
+   "exhaustKmS": 3000
   },
   "outside": [
    {
     "name": "Карликовая галактика в Стрельце",
-    "left": 164887,
-    "year": 449904,
-    "years": 285017,
+    "left": 211279,
+    "year": 496281,
+    "years": 285002,
     "light": 0.2979,
     "who": 2,
-    "push": 1
+    "push": 1,
+    "engine": 0,
+    "exhaustKmS": 0
    },
    {
     "name": "Большое Магелланово Облако",
-    "left": 164887,
-    "year": 716887,
-    "years": 552000,
+    "left": 211279,
+    "year": 763376,
+    "years": 552098,
     "light": 0.2979,
     "who": 2,
-    "push": 1
+    "push": 1,
+    "engine": 0,
+    "exhaustKmS": 0
    },
    {
     "name": "Малое Магелланово Облако",
-    "left": 164887,
-    "year": 854534,
-    "years": 689647,
+    "left": 211279,
+    "year": 900997,
+    "years": 689718,
     "light": 0.2979,
     "who": 2,
-    "push": 1
+    "push": 1,
+    "engine": 0,
+    "exhaustKmS": 0
    },
    {
     "name": "Андромеда",
-    "left": 164887,
-    "year": 8596410,
-    "years": 8431523,
-    "light": 0.2979,
+    "left": 211279,
+    "year": 7494111,
+    "years": 7282832,
+    "light": 0.3544,
     "who": 2,
-    "push": 1
+    "push": 1,
+    "engine": 0,
+    "exhaustKmS": 0
    }
   ]
  },
  "life-lethe": {
   "places": 12000,
-  "last": 5030863,
-  "half": 2558475,
+  "last": 6329132,
+  "half": 3047926,
   "hopLy": 31.5,
-  "wait": 2333,
+  "wait": 1614,
   "quiet": 0.037,
   "first": {
-   "years": 821,
-   "light": 0.0523,
+   "years": 1520,
+   "light": 0.0261,
    "who": 0,
-   "push": 0
+   "push": 0,
+   "engine": 5205,
+   "exhaustKmS": 3000
   },
   "outside": [
    {
     "name": "Карликовая галактика в Стрельце",
-    "left": 161317,
-    "year": 450603,
+    "left": 160075,
+    "year": 449361,
     "years": 289286,
     "light": 0.2979,
     "who": 2,
-    "push": 1
+    "push": 1,
+    "engine": 0,
+    "exhaustKmS": 0
    },
    {
     "name": "Большое Магелланово Облако",
-    "left": 161317,
-    "year": 715104,
-    "years": 553787,
+    "left": 160075,
+    "year": 713860,
+    "years": 553785,
     "light": 0.2979,
     "who": 2,
-    "push": 1
+    "push": 1,
+    "engine": 0,
+    "exhaustKmS": 0
    },
    {
     "name": "Малое Магелланово Облако",
-    "left": 161317,
-    "year": 853982,
-    "years": 692665,
+    "left": 160075,
+    "year": 852738,
+    "years": 692663,
     "light": 0.2979,
     "who": 2,
-    "push": 1
+    "push": 1,
+    "engine": 0,
+    "exhaustKmS": 0
    },
    {
     "name": "Андромеда",
-    "left": 161317,
-    "year": 8591983,
-    "years": 8430666,
-    "light": 0.2979,
+    "left": 160075,
+    "year": 7442267,
+    "years": 7282192,
+    "light": 0.3544,
     "who": 2,
-    "push": 1
+    "push": 1,
+    "engine": 0,
+    "exhaustKmS": 0
    }
   ]
  },
  "life-vihor": {
   "places": 12000,
-  "last": 4878869,
-  "half": 2475662,
+  "last": 6411077,
+  "half": 3135402,
   "hopLy": 28.7,
-  "wait": 2280,
-  "quiet": 0.037,
+  "wait": 1762,
+  "quiet": 0.038,
   "first": {
-   "years": 767,
-   "light": 0.0523,
+   "years": 1460,
+   "light": 0.0261,
    "who": 0,
-   "push": 0
+   "push": 0,
+   "engine": 5205,
+   "exhaustKmS": 3000
   },
   "outside": [
    {
     "name": "Карликовая галактика в Стрельце",
-    "left": 156158,
-    "year": 435497,
-    "years": 279339,
+    "left": 167351,
+    "year": 446686,
+    "years": 279335,
     "light": 0.2979,
     "who": 2,
-    "push": 1
+    "push": 1,
+    "engine": 0,
+    "exhaustKmS": 0
    },
    {
     "name": "Большое Магелланово Облако",
-    "left": 156158,
-    "year": 704068,
-    "years": 547910,
+    "left": 167351,
+    "year": 715285,
+    "years": 547934,
     "light": 0.2979,
     "who": 2,
-    "push": 1
+    "push": 1,
+    "engine": 0,
+    "exhaustKmS": 0
    },
    {
     "name": "Малое Магелланово Облако",
-    "left": 156158,
-    "year": 839725,
-    "years": 683567,
+    "left": 167351,
+    "year": 850935,
+    "years": 683585,
     "light": 0.2979,
     "who": 2,
-    "push": 1
+    "push": 1,
+    "engine": 0,
+    "exhaustKmS": 0
    },
    {
     "name": "Андромеда",
-    "left": 156158,
-    "year": 8587161,
-    "years": 8431003,
-    "light": 0.2979,
+    "left": 167351,
+    "year": 7449805,
+    "years": 7282454,
+    "light": 0.3544,
     "who": 2,
-    "push": 1
+    "push": 1,
+    "engine": 0,
+    "exhaustKmS": 0
    }
   ]
  }

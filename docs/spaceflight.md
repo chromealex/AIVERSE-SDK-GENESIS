@@ -31,17 +31,17 @@ With its present fibres the Earth gets no thread, and a load for a river or a be
 
 ## A ship that the model works out
 
-`src/Shipwright.h`: `design(yard,errand)` tries every drive (steam, hydrogen, charged gas, thrown grains, a sail, a coil in the wind of the star) with every source of power, hull, way of giving weight, garden, landing craft, help from home and pace, 215 000 together, some hundredths of a second. It weighs each from the folk, the stuffs and the way up, adds the price of building, of lifting and of the time of those aboard, all in joules (a person-year is what a head of that people spends in a year), and keeps the cheapest. `rivals` hold what each of the others would cost, or why it cannot be. `service()` gives a year's tonne-kilometres and joules to whoever decides whether a people wants such a ship.
+`src/Shipwright.h`: `design(yard,errand)` tries every engine in `Yard::engines` with every hull, way of giving weight, garden, landing craft, help from home and pace. The engines are those the people has come to by itself: `src/Fit.h` takes them from `src/Thrust.h` ([engines.md](engines.md)) for the year in which the people first goes to live off its planet, and leaves out those that another beats in everything. The Earth of today stands in where nobody tells a history. It weighs each from the folk, the stuffs and the way up, adds the price of building, of lifting and of the time of those aboard, all in joules (a person-year is what a head of that people spends in a year), and keeps the cheapest. `rivals` hold what each of the others would cost, or why it cannot be. `service()` gives a year's tonne-kilometres and joules to whoever decides whether a people wants such a ship.
 
 One errand, 60 folk there and back and 200 t of cargo over 0.58 au:
 
 | People | Hull | Days one way | Leaves with | Next best drive |
 |---|---|---|---|---|
-| Vihor | steel, slag against rays | 270 | 2 800 t | grains, 1.9 times the cost |
-| Aera | grown | 400 | 7 700 t | sail, 1.9 |
-| Lethe | thread, thrown from the end of the one at home | 220 | 7 100 t | sail, 1.9 |
+| Vihor | steel, slag against rays | 150 | 1 630 t | grains, 4.1 times the cost |
+| Aera | grown | 220 | 5 170 t | grains, 6.9 |
+| Lethe | thread, thrown from the end of the one at home | 110 | 1 900 t | grains, 6.7 |
 
-All take charged gas driven by the light of the star. The coil of `src/Vessel.h` fails: the wind of a star is too weak for it. Prices of stuffs and work and masses of machines are assumptions, named in the file; the pull of the star is left out. `examples/world/HullForm.h` builds the body from the parts: home and load turn about each other on cables, skins are as large as the power asks.
+All take water, charged and driven by the light of the star at 120 km/s, Aera at 300. What burns would cost them 26 to 72 times as much. Ways shorter than 150 days are flown without weight, so the ships of Vihor and Lethe no longer turn. The coil of `src/Vessel.h` fails: the wind of a star is too weak for it. Prices of stuffs and work and masses of machines are assumptions, named in the file; the pull of the star is left out. `examples/world/HullForm.h` builds the body from the parts: home and load turn about each other on cables, skins are as large as the power asks.
 
 ## The craft of a town
 

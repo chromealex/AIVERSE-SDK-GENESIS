@@ -2,7 +2,7 @@
 
     python3 tools/world/spaceports.py path/to/world_spaceport_told [--check]
 
-Run it after tools/world/alien.py, and when the numbers of a planet, src/Nation.h, src/Craftwork.h, src/Ascent.h or src/Vessel.h change; --check says if that was forgotten.
+Run it after tools/world/alien.py, and when the numbers of a planet, src/Nation.h, src/Craftwork.h, src/Ascent.h, src/Shipwright.h, src/Thrust.h, src/Choice.h or src/Vessel.h change; --check says if that was forgotten.
 What a hand may set stays as it is: people, satellites, station, everyDays, first, turn, fire.
 """
 import json
@@ -23,7 +23,7 @@ def main(exe, check):
     planets = [b for s in json.loads(text)["systems"] for p in s["planets"] for b in [p, *p.get("moons", [])] if b.get("numbers", {}).get("stage") == "animals"]
 
     def ask(p):
-        r = subprocess.run([exe, str(len(p.get("moons", [])))], input=json.dumps(seen(p["numbers"]), ensure_ascii=False).encode(), capture_output=True, check=True)
+        r = subprocess.run([exe, str(len(p.get("moons", []))), p["id"].split("-")[-1].capitalize() if p["id"].startswith("life-") else ""], input=json.dumps(seen(p["numbers"]), ensure_ascii=False).encode(), capture_output=True, check=True)
         return json.loads(r.stdout) if r.stdout.strip() else None
     with ThreadPoolExecutor(3) as pool:
         told = list(pool.map(ask, planets))

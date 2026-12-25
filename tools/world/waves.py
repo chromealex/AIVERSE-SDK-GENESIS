@@ -2,7 +2,7 @@
 
     python3 tools/world/waves.py path/to/world_diaspora_told [--check]
 
-Run it when src/Starflight.h, src/Diaspora.h or the numbers below change; --check says if that was forgotten.
+Run it when src/Starflight.h, src/Diaspora.h, src/Choice.h, src/Thrust.h or the numbers of ChoicePeople.h change; --check says if that was forgotten.
 """
 import json
 import subprocess
@@ -12,13 +12,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ALIEN = Path(__file__).resolve().parents[2] / "examples/site/alien"
-# From src/Choice.h, the general model of a people (docs/choice.md), of the year in which it can first send ten thousand to another star:
-# kg, years of life, births a year when well off (births * (1 - calms)), enough W a head, urge, W of the whole people then, the most it ever has.
-FOLK = {
-    "life-vihor": (33.3, 65.7, .0062, 6.06e4, .00129, 6.6e15, 1.9e25),
-    "life-aera": (117.1, 75.3, .0054, 1.56e5, .00121, 9.0e15, 8.3e24),
-    "life-lethe": (120.9, 74.4, .0055, 1.59e5, .00132, 6.9e15, 4.3e24),
-}
+# Who they are, when they can go and with what engines the tool works out by the general model of a people: names of examples/world/ChoicePeople.h.
+FOLK = {"life-vihor": "Vihor", "life-aera": "Aera", "life-lethe": "Lethe"}
 
 
 def main(exe, check):
@@ -27,11 +22,8 @@ def main(exe, check):
     with tempfile.TemporaryDirectory() as tmp:
         def ask(q):
             p, s = q
-            star = s["star"]
-            light = star["radiusSun"] ** 2 * (star["kelvin"] / 5772) ** 4
             file = Path(tmp) / (p["id"] + ".bin")
-            args = [s["ra"], s["dec"], s["pc"], *FOLK[p["id"]], light, star["massSun"]]
-            r = subprocess.run([exe, str(file), *map(repr, args)], capture_output=True, check=True)
+            r = subprocess.run([exe, str(file), FOLK[p["id"]], *map(str, (s["ra"], s["dec"], s["pc"]))], capture_output=True, check=True)
             return p["id"], json.loads(r.stdout), file.read_bytes()
         with ThreadPoolExecutor(3) as pool:
             told = list(pool.map(ask, asked))
