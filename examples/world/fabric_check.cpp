@@ -2,6 +2,7 @@
 // how; nothing is built of what does not lie there; the same place tells the same; numbers stay in the range of known masonry (docs/building-stuffs.md).
 //   c++ -std=c++20 -O2 -Isrc examples/world/fabric_check.cpp -o fabric_check && ./fabric_check
 #include "Fabric.h"
+#include "Gleam.h"
 #include <cstdio>
 
 using namespace aiverse::genesis; using namespace fabric;
@@ -35,5 +36,12 @@ int main() {
     { Place p=earth(); p.oxygenPa=50; const auto f=weave(p,people(Way::Cast,2)); check(f.wall.kind!=Kind::Fired && f.trim.kind!=Kind::Glaze,"no oxygen, no kiln"); }
     // What somebody has worked out for the planet goes before the ages: mirrors burn bricks without air, and without metal there is none.
     { Place p=earth(); p.oxygenPa=50; People w=people(Way::Cast,5); w.can.told=w.can.heat=true; for (std::uint64_t site=1;site<60;++site) { p.site=site; p.here.ore=p.far.ore=1; const auto f=weave(p,w); check(f.wall.kind!=Kind::Metal && f.frame.kind!=Kind::Metal && f.roof.kind!=Kind::Metal && f.clear.kind!=Kind::Glass,"what they cannot make"); check(f.glaze!=Paint::Cobalt && f.glaze!=Paint::Malachite,"no copper, no blue"); } w.age=2; p.here.stone=0; check(weave(p,w).wall.kind==Kind::Fired,"mirrors burn bricks"); w.way=Way::Spun; w.can.carbon=true; w.age=4; check(weave(p,w).wall.kind==Kind::Carbon,"carbon thread"); }
+    // How what was grown, frozen and spun looks (src/Gleam.h): it all follows from pores, water, thickness and climate.
+    { const auto g=[&](Kind k, const Place& p, Hands can={}) { return gleam::look(stuff(p,people(Way::Cast,2),k),p,can); }; const auto share=[](const Rgb& c) { return c[0]>=0 && c[1]>=0 && c[2]>=0 && c[0]<=1 && c[1]<=1 && c[2]<=1; };
+      for (double warm=-60;warm<=60;warm+=15) for (double rain:{0.,300.,3000.}) for (double light:{0.,.2,1.,6.}) for (Kind k:{Kind::Living,Kind::Bone,Kind::Ice,Kind::Lime,Kind::Thread,Kind::Film}) { Place p=earth(); p.warm=warm; p.cold=warm-15; p.rain=rain; p.light=light; const auto o=g(k,p); const std::string at=std::string(kNames[std::size_t(k)])+" at "+std::to_string(warm);
+          check(share(o.deep) && share(o.leaf) && share(o.wall) && o.sheen>.01 && o.sheen<.08 && o.rough>.02 && o.rough<1 && o.creeps>=0 && o.pore>=.004 && o.layer>=.01 && o.wet>=0 && o.wet<=1,"a look out of range: "+at); for (std::size_t c=0;c<3;++c) check(o.wall[c]<=o.leaf[c]+1e-9,"more comes through a wall than through a leaf: "+at); check(o.glow==0,"it shines and nobody taught it to: "+at); }
+      Place cold=earth(), wet=earth(); cold.warm=-10; cold.cold=-40; wet.rain=3000; const auto ice=g(Kind::Ice,cold); check(ice.deep[2]>ice.deep[0]*1.1 && ice.wall[2]>ice.wall[0],"deep ice is not blue"); check(ice.wall[1]>.05 && g(Kind::Living,earth()).wall[1]<.001 && g(Kind::Lime,earth()).wall[1]<.001,"light goes through the wrong walls");
+      Place mild=cold; mild.cold=-8; check(ice.layer>g(Kind::Ice,mild).layer*1.5,"a colder night freezes no thicker coat"); check(g(Kind::Ice,earth()).wet>.9 && ice.wet==0,"ice melts in the cold or not in the warmth"); check(g(Kind::Living,wet).rough<g(Kind::Living,earth()).rough,"rain leaves a skin dull");
+      const auto lime=g(Kind::Lime,earth()); check(lime.deep[1]<stuff(earth(),people(Way::Cast,2),Kind::Lime).colour[1],"wet lime is no darker than dry"); Place dim=earth(); dim.light=.2; check(g(Kind::Lime,dim).pore>lime.pore,"cups are no wider in dim light"); Hands can; can.alight=true; check(g(Kind::Living,earth(),can).glow==1 && g(Kind::Ice,earth(),can).glow==0,"living light is in the wrong stuff"); check(gleam::sort(Kind::Fired)==gleam::Sort::count,"brick has such a look"); }
     std::printf("%d fabrics, %d wrong\n",all,bad); return bad ? 1 : 0;
 }
