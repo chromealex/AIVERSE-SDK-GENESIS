@@ -76,10 +76,11 @@ struct Band {
         const Body& p=all.parts[std::size_t(lead)]; const auto& u=all.units[std::size_t(lead)]; all.headAt=u.at+Maker::turned(p.headAt,u.turn); all.mouth=u.at+Maker::turned(p.mouth,u.turn); all.eyes.clear(); for (const V& e:p.eyes) all.eyes.push_back(u.at+Maker::turned(e,u.turn)); all.balls=p.balls; all.eye=p.eye; all.tall=tall; all.wide=wide; all.length=wide*.9; all.speed=g.speed; return std::move(all); }
 };
 inline Genome sized(const Genome& g, double k) { Genome u=g; u.mate.clear(); u.trunk*=k; u.hip*=k; u.skull*=k; u.eye*=k; u.arm*=k; u.thick*=k; auto& f=u.face.form; f.swarm=1; f.wits=0; return u; }
-inline Body built(const Genome& g, bool whole) { Genome u=g; auto& w=u.face.form; auto m=std::make_unique<Strangers>(u); Body b=m->make(whole);
-    // How far a belly hangs is known only once there is skin on it: one that sinks into the ground, or creeps above it, is built again as much higher or lower.
-    if (w.lift<=0 && w.fin<=0 && w.bag<=0 && w.swims<=0) for (int turn=0;turn<2;++turn) { double low=1e9; for (const auto& s:b.copies[0]) if (s.what<10) for (const auto& q:s.points) low=std::min(low,q.p.y); low/=u.trunk; if (!(low<-.035 || (!w.legs && low>.035 && low<1))) break; w.clear=std::max(0.,w.clear-low*(w.legs ? 1.15 : 1)); m=std::make_unique<Strangers>(u); b=m->make(whole); }
-    adorn(*m,b); b.genome=g; return b; }
+/// How far a belly hangs is known only once there is skin on it: one that sinks into the ground, or creeps above it, is built again as much higher or lower. u: takes the new height.
+inline Body grounded(Genome& u, bool whole) { auto& w=u.face.form; auto m=std::make_unique<Strangers>(u); Body b=m->make(whole);
+    if (w.lift<=0 && w.fin<=0 && w.bag<=0 && w.swims<=0) for (int turn=0;turn<3;++turn) { double low=1e9; for (const auto& s:b.copies[0]) if (s.what<10) for (const auto& q:s.points) low=std::min(low,q.p.y); low/=u.trunk; if (!(low<-.03 || (!w.legs && low>.03 && low<1))) break; w.clear=std::max(0.,w.clear-low*(w.legs ? 1.25 : 1)); m=std::make_unique<Strangers>(u); b=m->make(whole); }
+    adorn(*m,b); return b; }
+inline Body built(const Genome& g, bool whole) { Genome u=g; Body b=grounded(u,whole); b.genome=g; return b; }
 
 /// One mind in a pack: each is built like any other and stands in its place; the inner ones work on one thing, the outer ones look out.
 inline Body pack(const Genome& g, bool whole) {
@@ -138,7 +139,7 @@ inline Body colony(const Genome& g, bool whole) {
 
 /// Two kinds that live as one: the clever one sits on the strong one, feeds from it and does the fine work; the strong one walks, digs and carries.
 inline Body pair(const Genome& g, bool whole) {
-    Genome big=g; const Genome small=g.mate[0]; big.mate.clear(); big.face.form.wits=0; Genome rider=small; rider.mate.clear(); rider.face.form.wits=0; const Form& w=big.face.form; const Form& r=rider.face.form; const double H=big.trunk, h=rider.trunk; Strangers m(big); Body S=m.make(whole); adorn(m,S); Body T=built(rider,whole); fold(S,41,0b0101); fold(T,22,0b1010);
+    Genome big=g; const Genome small=g.mate[0]; big.mate.clear(); big.face.form.wits=0; Genome rider=small; rider.mate.clear(); rider.face.form.wits=0; const Form& w=big.face.form; const Form& r=rider.face.form; const double H=big.trunk, h=rider.trunk; Body S=grounded(big,whole); Body T=built(rider,whole); fold(S,41,0b0101); fold(T,22,0b1010);
     // The seat: over the hips of a long body, on the crown of one that stands like a post.
     const double drop=r.legs && r.legKind!=4 ? .55*std::max(0.,r.clear*h) : 0; V seat; int by=1; if (w.axis) { double y=0; const double z=-.16*w.length*H; for (const auto& s:S.copies[0]) if (s.what<10 || s.what==12) for (const auto& p:s.points) if (std::fabs(p.p.x)<.05*H && std::fabs(p.p.z-z)<.07*H && p.p.y<.92*H) y=std::max(y,p.p.y); seat={0,y,z}; for (std::size_t i=0;i<S.bones.size();++i) if (S.bones[i].name=="pelvis") by=int(i); }
     else { double y=0; for (const auto& s:S.copies[0]) if (s.what!=4) for (const auto& p:s.points) if (std::fabs(p.p.x)<.06*H && std::fabs(p.p.z+.03*H)<.06*H) y=std::max(y,p.p.y); seat={0,y,-.04*H}; for (std::size_t i=0;i<S.bones.size();++i) if (S.bones[i].name=="head") by=int(i); }
