@@ -242,7 +242,7 @@ private:
         double granite=0, moss=0;                                // rock of a trough of ice; green that hangs on it
         double wood=-1, meadow=-1;                               // plants asked for, below 0: as the land has them
         double bloom=0, foam=0, gravel=0;                        // flowers; falling water; pebbles that a river has laid down
-        double lava=0, warm=0;                                   // the skin of set lava, dark; ground too warm for snow
+        double lava=0, warm=0, melt=0;                           // the skin of set lava, dark; ground too warm for snow; under a lake of melt, where no stone lies
         double tint=1;                                           // how far the place gives the ground its colour, rock and plants: near its own forms only
         double sand=0, salt=0;                                   // blown sand and a crust of salt over all else, 0..1
         double brink=-1e9, bed=0;                                // near water: its level there and the ground under it
@@ -828,7 +828,7 @@ private:
             h=mix(top,floor,steps)+m*(.075*crag(x,y,m*.17,5,v.seed+159,step)-.05*std::fabs(wave(a*m,b*m,m*.13,v.seed+160))*seen(m*.13,step))*ramp(0,.05,w)*ramp(1,.62,w);
             burnt=ramp(.75,1.05,w);
             if (c.lake>0) {                                      // the pit of the melt: its wall stands over the lake, a shelf of set lava in front of it
-                const double e=shoreOfLake(x*c.east[0]+y*c.east[1],x*c.north[0]+y*c.north[1],c.lake,false,step); if (e>-m*.35) { const double wall=c.melt+std::max(-e,0.)*1.9+m*ramp(m*.22,m*.34,-e)+3.2*ramp(0,3,-e)+m*.03*crag(x,y,m*.06,4,v.seed+161,step)*ramp(0,9,-e); h=e>0 ? c.melt-3 : std::min(h,wall); burnt=std::max(burnt,ramp(m*.35,m*.1,-e)); }
+                const double e=shoreOfLake(x*c.east[0]+y*c.east[1],x*c.north[0]+y*c.north[1],c.lake,false,step); if (e>-m*.35) { const double wall=c.melt+std::max(-e,0.)*1.9+m*ramp(m*.22,m*.34,-e)+3.2*ramp(0,3,-e)+m*.03*crag(x,y,m*.06,4,v.seed+161,step)*ramp(0,9,-e); h=e>0 ? c.melt-3 : std::min(h,wall); burnt=std::max(burnt,ramp(m*.35,m*.1,-e)); f.melt=ramp(-1,1,e); }
             } else {                                             // cold for long: a second, lesser fall of the floor, off the middle, half filled with stones
                 const double px=x-m*.13, py=y+m*.10, e=m*.23*(1+.55*wave(px,py,m*.30,v.seed+162)+.22*wave(px,py,m*.11,v.seed+163))-std::hypot(px,py*1.25); if (e>-m*.05) h-=m*.105*ramp(-m*.02,m*.09,e)*(1+.35*wave(px,py,m*.2,v.seed+164)); }
         }
@@ -1100,6 +1100,7 @@ private:
         }
         // Wet ground is dark: a band as wide as the water climbs between the grains, and all of the bed.
         if (f.brink>-1e8) { const double wet=std::max(under ? 1. : 0.,ramp(.14,.02,f.bed-f.brink+.05*fine(x,y,1.3,v.seed+182,step)+.03*fine(x,y,.4,v.seed+183,step))); for (auto& e:c.color) e=std::uint8_t(e*(1-.27*wet)+.5); }
+        if (f.melt>0) c.clear=std::max(c.clear,byte(f.melt));
         if (under) { c.lake=255; c.sand=c.rock=c.snow=c.grass=c.trees=c.ice=c.lava=0; c.soil=0; c.wet=255; }
     }
 };
