@@ -211,7 +211,7 @@ private:
 inline const Marsh* marshOf(const Surface* s) { for (;s;s=s->under()) if (const auto* o=dynamic_cast<const Marsh*>(s)) return o; return nullptr; }
 
 /// The nearest marsh to a direction, a dry place beside its water; false: none was met.
-inline bool nearestMarsh(const Surface& ground, Vec from, Vec& at) {
+inline bool nearestMarsh(const Surface& ground, Vec from, Vec& at, double* heading=nullptr) {
     const auto* m=marshOf(&ground); if (!m) return false; const double R=ground.radius(); from=normalize(from); const Vec a=normalize(cross(std::fabs(from.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},from)), b=cross(from,a);
     const auto near=[&](Vec d, double r, double t) { return normalize(d*std::cos(r/R)+(a*std::cos(t)+b*std::sin(t))*std::sin(r/R)); };
     for (int k=0;k<40000;++k) {        // a spiral whose turns lie farther apart the farther it has come
@@ -219,7 +219,7 @@ inline bool nearestMarsh(const Surface& ground, Vec from, Vec& at) {
         const Vec x=normalize(cross(std::fabs(d.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},d)), y=cross(d,x); const auto beside=[&](double e, double u) { return normalize(d+x*(e*std::cos(u)/R)+y*(e*std::sin(u)/R)); };
         Vec best=d; double most=0; for (int i=0;i<40;++i) { const Vec p=beside(120*std::sqrt(double(i)),i*2.399963229728653); if (const double s=m->mire(p).share;s>most) most=s, best=p; } if (most<.85) continue; d=best;
         for (int i=0;i<200;++i) { const double u=i*2.399963229728653; const Vec p=beside(12*std::sqrt(double(i)),u); if (m->mire(p).share<.8 || m->height(p,1)<m->water(p,1)+.12) continue;
-            for (int q=0;q<8;++q) { const Vec w=normalize(p+x*(9*std::cos(q*.785)/R)+y*(9*std::sin(q*.785)/R)); if (m->height(w,1)<=m->water(w,1)) { at=p; return true; } } }
+            for (int q=0;q<8;++q) { const Vec w=normalize(p+x*(9*std::cos(q*.785)/R)+y*(9*std::sin(q*.785)/R)); if (m->height(w,1)<=m->water(w,1)) { at=p; if (heading) { const Vec e=normalize(cross({0,1,0},p)), to=w-p; *heading=std::atan2(dot(to,e),dot(to,cross(p,e)))*180/kPi; } return true; } } }
     }
     return false;
 }

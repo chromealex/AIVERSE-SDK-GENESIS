@@ -29,7 +29,7 @@ using aiverse::render::float3; using aiverse::render::mat4;
 class Ground {
     struct Uniforms {
         float turn[3][4], offset[4], centre[4], across[4], along[4], misc[4], clip[16], place[4], season[4], cliff[4], beds[4];        // season: 0 none, 1 with the height, 2 frost at any height; metres of the snow line, of a unit, of its depth
-        // place: the eye on a lattice of 64 m, for grains of ice, and seconds for the waves of lakes; cliff: on one of 4096 m, for the beds of steep rock, and its height over the radius; beds: how far the rock lies in beds that are seen in a wall
+        // place: the eye on a lattice of 64 m, for grains of ice, and seconds for the waves of lakes; cliff: on one of 4096 m, for the beds of steep rock, and its height over the radius; beds: z: how much of a bog the tile is, in a picture from above the water (Fresh.h); x: how far the rock lies in beds that are seen in a wall
     };
     static constexpr const char* block=
         "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_beds; };\n"
@@ -1566,7 +1566,7 @@ public:
             const bool open=sea && step<30 && n.low<0;
             put(s.u.misc,{float(k.level ? young(n) : 0),sea && step>=30 ? 1.f : out.layered ? -1.f : 0.f,!out.air.airy ? .55f : .12f},n.own>0 ? 2.f : out.photo.valid() ? 1.f : 0.f);
             if (open) out.sea=true;
-            s.u.beds[0]=float(n.beds);
+            s.u.beds[0]=float(n.beds); s.u.beds[2]=float(n.mire);
             if (picture) { auto& m=const_cast<Node&>(n); const int part=quarter<0 ? 15 : 1<<quarter;
                 if (m.shown!=picture) { m.had=m.shown==before ? m.parts : 0; m.faded=m.fade; m.lifted=m.raised; m.parts=0; const double to=n.draft && !fold && !drafts ? level(n,k,quarter) : 0; m.raised=m.had && n.draft ? m.raised+(to-m.raised)*(1-std::exp((m.put-now)/.3)) : to; m.put=now; m.shown=picture; }
                 m.end=double(s.u.along[3])*f.unit; if (k.level && !fold && before!=~0u && (part & ~m.had)) { arrive(m,k,f.eye,R,pixel,before); s.u.misc[0]=float(young(m)); } m.had|=part; m.parts|=part; const Vec up=planet::normalize(n.centre)*m.raised; const auto lift=f.toSceneAxis(up); for (int i=0;i<3;++i) s.u.offset[i]+=float((i==0 ? lift.x : i==1 ? lift.y : lift.z)/f.unit); m.fade=s.u.misc[0]; }

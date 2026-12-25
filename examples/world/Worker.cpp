@@ -338,10 +338,10 @@ EMSCRIPTEN_KEEPALIVE const char* world_shoal(int body, double lat, double lon) {
     words.clear(); planet::Shoal p; if (!planet::shoal(*bodies[std::size_t(body)],planet::direction(lat,lon),p)) return words.c_str();
     char t[96]; std::snprintf(t,sizeof t,"%.6f %.6f %.1f",planet::latitude(p.at),planet::longitude(p.at),p.bed); words=t; return words.c_str();
 }
-/// The nearest bog or swamp, a dry place beside its water: "latitude longitude warm", warm 0..1; empty where there is none.
+/// The nearest bog or swamp, a dry place beside its water: "latitude longitude warm heading", warm 0..1, heading: to the water, degrees; empty where there is none.
 EMSCRIPTEN_KEEPALIVE const char* world_marsh(int body, double lat, double lon) {
-    words.clear(); const auto& s=*bodies[std::size_t(body)]; Vec at; if (!planet::nearestMarsh(s,planet::direction(lat,lon),at)) return words.c_str();
-    char t[96]; std::snprintf(t,sizeof t,"%.7f %.7f %.2f",planet::latitude(at),planet::longitude(at),s.mire(at).warm); words=t; return words.c_str();
+    words.clear(); const auto& s=*bodies[std::size_t(body)]; Vec at; double way=0; if (!planet::nearestMarsh(s,planet::direction(lat,lon),at,&way)) return words.c_str();
+    char t[96]; std::snprintf(t,sizeof t,"%.7f %.7f %.2f %.0f",planet::latitude(at),planet::longitude(at),s.mire(at).warm,way); words=t; return words.c_str();
 }
 /// The years since people landed on a body with a camp (planet/Verdure.h): what is filled from now on is as green as that.
 EMSCRIPTEN_KEEPALIVE void world_verdure(int body, double years) { if (const auto* v=planet::verdureOf(bodies[std::size_t(body)].get())) v->years(years); }
@@ -458,7 +458,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     for (int i=0;i<=M;++i) o.knots[n++]=knot(0,M-i,skirt);
     const auto put=[](double* d, Vec v) { d[0]=v.x; d[1]=v.y; d[2]=v.z; };
     put(o.centre,centre); put(o.across,across); put(o.along,along);
-    o.reach=reach; o.low=float(low); o.high=float(high); o.slope=most; o.seen=seen; o.mire=float(s.mire(t.at(.5,.5)).share); o.beds=float(s.ledged(t.at(.5,.5))); o.coast=coast; o.folded=folded;
+    o.reach=reach; o.low=float(low); o.high=float(high); o.slope=most; o.seen=seen; o.mire=0; if (t.side(R)/N<=planet::Marsh::kCoarsest) for (int k=0;k<9;++k) o.mire=std::max(o.mire,float(s.mire(t.at(k%3*.5,k/3*.5)).share)); o.beds=float(s.ledged(t.at(.5,.5))); o.coast=coast; o.folded=folded;
     return &o;
 }
 // ---- cities: examples/world/Cities.h, docs/cities.md

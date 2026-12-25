@@ -1317,7 +1317,7 @@ async function mount(canvas, o) {
       const body = names.indexOf(id); for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 300) return false; await new Promise(ok => setTimeout(ok, 100)); }
       const w = pool.filter(w => !w.dead).reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (!w || sought.has('marsh')) return false;
       const place = await new Promise(ok => { sought.set('marsh', ok); setTimeout(() => { if (sought.get('marsh') === ok) { sought.delete('marsh'); ok(''); } }, 60000); w.postMessage({ marsh: body, lat: from.lat, lon: from.lon }); });
-      if (!place) return false; const [lat, lon, warm] = place.split(' ').map(Number); this.go({ body: id, lat, lon, distance: 14, tilt: 80, ...how }); return { lat, lon, warm };
+      if (!place) return false; const [lat, lon, warm, heading] = place.split(' ').map(Number); this.go({ body: id, lat, lon, distance: 8, tilt: 80, heading, ...how }); return { lat, lon, warm, heading };
     },
     /// Named places of a body: [{lat, lon, ...}], replaced by the next call; spotted(): those in sight, {i: its number, x, y in shares of the page, strength, metres}.
     spots(id, list = []) { this.placed = list; const b = names.indexOf(id), a = new Float64Array(list.flatMap(p => [p.lat, p.lon])); heap(new Uint8Array(a.buffer), p => M._world_spots(b, p, list.length)); return this; },
