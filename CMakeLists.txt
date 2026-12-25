@@ -476,6 +476,10 @@ foreach(mode IN ITEMS 0 1)
     # Rivers of those places: no even ribbon, no gap on a coarse mesh, no step in the bed, few boulders in the water (examples/planet/Rivers.h).
     add_executable(planet_rivers tests/PlanetRivers.cpp)
     add_test(NAME planet_rivers COMMAND planet_rivers)
+    # Silt in that water from place to place (examples/planet/Turbid.h).
+    add_executable(planet_turbid tests/PlanetTurbid.cpp)
+    target_include_directories(planet_turbid PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    add_test(NAME planet_turbid COMMAND planet_turbid)
     # The time of the year: snow, leaves, ice of the sea, frost of Mars (examples/planet/Season.h, docs/seasons.md).
     add_executable(planet_murk tests/PlanetMurk.cpp)
     add_test(NAME planet_murk COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/murk.py" $<TARGET_FILE:planet_murk>)
