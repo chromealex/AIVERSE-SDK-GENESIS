@@ -13,7 +13,7 @@ namespace aiverse::genesis::creature::hominid {
 using detail::Thin; using detail::Leg; using detail::Chain; using detail::Node; using detail::Flesh;
 
 enum Guise { Man=10, Woman, Elder, Child };
-enum Kin { Furred, Crested, Plumed, Upright };       // Upright: not a beast that rose but one shaped by standing; UprightBody.h
+enum Kin { Furred, Crested, Plumed, Upright, Strange };       // Upright: not a beast that rose but one shaped by standing; UprightBody.h
 
 inline double melt(double a, double b, double k) { const double h=std::max(k-std::fabs(a-b),0.)/k; return std::min(a,b)-h*h*k*.25; }
 inline double carve(double a, double b, double k) { return -melt(-a,b,k); }
@@ -214,8 +214,9 @@ struct Maker : detail::Maker {
 /// The skin at a place of the body at rest: coat, bare skin or plumage with the marks of the kind. big, mid, fine: noise of three sizes.
 struct Dot { V colour; float rough=.5f, high=0, open=1; };
 inline Dot tan(const Body& b, V P, V N, const Sheet& s, double u, double v, float big, float mid, float fine);
+inline Dot stain(const Body& b, V P, V N, const Sheet& s, double u, double v, float big, float mid, float fine);
 inline Dot dye(const Body& b, V P, V N, const Sheet& s, double u, double v, float big, float mid, float fine) {
-    if (b.genome.face.kin==Upright) return tan(b,P,N,s,u,v,big,mid,fine);
+    if (b.genome.face.kin==Upright) return tan(b,P,N,s,u,v,big,mid,fine); if (b.genome.face.kin==Strange) return stain(b,P,N,s,u,v,big,mid,fine);
     const Genome& g=b.genome; const Face& f=g.face; const double S=g.skull, H=g.trunk; const V q=(P-b.headAt)*(1/S); const double x=std::fabs(q.x), M=.18*f.muzzle; Dot o; const bool body_=s.limb<200, on=s.limb<0 && q.y>-.50 && dot(q,q)<1.1, limb=s.limb>0 && body_; const bool fur=f.kin==Furred, bare=f.kin==Crested, bird=f.kin==Plumed;
     double eye=9; for (const V& y:b.eyes) eye=std::min(eye,len(P-y)/g.eye); const auto bell=[](double d, double w) { return std::exp(-d*d/(w*w)); };
     const float grain=detail::flat(float(v*s.round/H*520),float(u*s.long_/H*70),7u), grain2=detail::flat(float(v*s.round/H*150),float(u*s.long_/H*26),9u);
