@@ -11,6 +11,7 @@
 // Fur (Pelt.h) grows on the fine part by itself, a few hundred locks a frame, once the picture of roughness has told where the skin is bare.
 #include "Bc7.h"
 #include "Beast.h"
+#include "Habits.h"
 #include "Hide.h"
 #include "Jaw.h"
 #include "Room.h"
@@ -43,7 +44,9 @@ public:
     std::function<std::function<bool(Vec,double&,Vec*)>(const Frame&)> floor;
     /// Told of every foot that stands and every trunk near the eye, so that grass and flowers give way.
     Trample* trample=nullptr;
-    /// Stones round a place, metres from the middle of the body: Layer::stands. Feet come down on the small ones.
+    /// The ground under the animals, metres over the radius.
+    bool level(int body, Vec d, double& h) const { return height_(body,d,h); }
+    /// Stones and trunks round a place, metres from the middle of the body: Layer::stands. Feet come down on the small ones.
     std::function<void(int, Vec, double, double, std::vector<Boulder>&)> stones;
     float3 bounce{.30f,.24f,.15f};                               // the light of the ground on bellies and legs: grass and dry earth; snow is white (World.cpp)
     float4 life{};                                              // the light living things of this body give at night, as in the air's block (Layer.h aLife)

@@ -975,7 +975,7 @@ public:
         auto a=std::make_unique<Herd>(Herd::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(herd->body())].air.bind(g,n); },lean},
             [this] { bindSun(renderer); },pagedShadowGlsl(),[this](int body, Vec dir, double& out) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,out); });
         if (herd=a.get(); !add(std::move(a))) herd=nullptr;
-        if (herd) herd->stones=[this](int i, Vec at, double reach, double least, std::vector<Boulder>& out) { if (stones) stones->stands(i,at,reach,least,out); };
+        if (herd) herd->stones=[this](int i, Vec at, double reach, double least, std::vector<Boulder>& out) { standing(i,at,reach,least,out); };
         if (herd) { herd->trample=&trample; if (forest) forest->trample=&trample; }
         if (herd) herd->floor=[this](const Frame& f) { return [g=Ground::Floor{&views[std::size_t(f.body)],f.eye,f.unit,ground.stride},R=f.radius](Vec d, double& h, Vec* n) { return g.height(d,R,h,n); }; };
         auto w=std::make_unique<FaunaLayer>();
@@ -1055,6 +1055,8 @@ public:
         if (herd && !folk.empty() && herd->body()!=near) { herd->settling(seconds-cut_<20); herd->show(near,folk); }
         return some || !folk.empty();
     }
+    /// What an animal has to go round or step on: stones and trunks.
+    void standing(int body, Vec at, double reach, double least, std::vector<Boulder>& out) const { if (stones) stones->stands(body,at,reach,least,out); if (forest) forest->stands(body,at,reach,least,out); }
     bool herds_(int near, Vec dir, double dt, const std::vector<Beast>& folk) {
         if (herd && stroll.on()) herd->settling(true);      // the walk opens with its animals
         if (!fauna || !herd || stroll.on()) return false;
@@ -1068,7 +1070,7 @@ public:
         const Vec look=soon ? landing.dir : here && course.body()==near && !dive.on() ? normalize(course.spot().direction) : dir;
         if (here && soon && length(dir-landing.dir)*R<landing.distance*1.5+2000) landing.body=-1;
         const double sharp=2*std::tan(camera.fovY*.5)/std::max(1,dev->framebufferHeight());
-        rules.boulders=[this,b](Vec at, double reach, double least, std::vector<Boulder>& out) { if (stones) stones->stands(b,at,reach,least,out); if (forest) forest->stands(b,at,reach,least,out); };
+        rules.boulders=[this,b](Vec at, double reach, double least, std::vector<Boulder>& out) { standing(b,at,reach,least,out); };
         rules.light=[this,b](Vec d) { return lightAt(b,d); }; rules.shore=extra[std::size_t(b)].sea ? 1.5 : -1e30;
         // Where the camera is going to stand, for the flock that meets it there.
         rules.fresh=soon || (here && seconds-cut_<20 && share<.97); if (soon) { const Vec up=landing.dir, e=normalize(cross(std::fabs(up.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up)), n=cross(up,e); double h=0; ground.height(b,up,R,h);

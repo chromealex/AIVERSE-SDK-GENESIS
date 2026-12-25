@@ -84,7 +84,7 @@ private:
     }
     // ---- stones, rocks and trunks
     /// Half of the width it needs to walk, and a hand more.
-    template<class One> static double half(const Ways& k, const One& m) { double w=k.length*.12; if (k.room) for (int i=0;i<k.room->calm.n;++i) w=std::max(w,double(k.room->calm.discs[std::size_t(i)].wide)); return (w+.07*k.length)*m.size; }
+    template<class One> static double half(const Ways& k, const One& m) { return ((k.room ? std::max(k.length*.12,k.room->widest()) : k.length*.12)+.07*k.length)*m.size; }
     /// How deep a body is in one of them; to: which way out.
     template<class Flock> static double deep(const Flock& h, const Stand& s, const Ways& k, Rocks::One* in=nullptr) { double d=-1e9; if (h.rocks.empty() || !s.row) return d; h.rocks.near(s.x,s.y,s.row->around*s.size+.1*k.length,step(k.tall)*s.size,[&](const Rocks::One& q) { if (const double e=-Rocks::apart(s,q,k.tall*s.size);e>d) { d=e; if (in) *in=q; } }); return d; }
     /// Whether a body may move so: it comes no nearer than a hand to any, or it goes away from it.
