@@ -17,6 +17,7 @@
 // A height follows from strength: a wall may stand until its foot carries a share of what the stuff bears, so the same stuff goes higher on a light planet. A life in
 // years follows from rain on earth, rot in warm wet air (after the climate index of Scheffer, 1971), frost in wet pores and rust where there is oxygen.
 // Strengths are round numbers of masonry and frames as builders of the Earth use them (kKinds), not measured on any other world.
+#include "Metals.h"
 #include "Mineral.h"
 #include <algorithm>
 #include <array>
@@ -81,13 +82,14 @@ struct Place {
     std::uint64_t planet=1, site=1;                 // for what is drawn: which rock crops out, which ores there are
 };
 /// What a people can make, where somebody has worked it out from its planet (Craftwork.h); otherwise the ages of kKinds and the oxygen of the air decide.
-struct Hands { bool told=false, heat=false, melt=false, glass=false, metal=false, film=false, carbon=false, copper=false; };      // heat: enough to burn a brick; melt: rock runs
+struct Hands { bool told=false, heat=false, melt=false, glass=false, metal=false, film=false, carbon=false, copper=false, cobalt=false, manganese=false;
+    metals::Metal frame=metals::Metal::Iron; double price=.005; };      // heat: enough to burn a brick; melt: rock runs; frame: what they build of, of all metals of the planet, and years by hand for a kilogram of it
 struct People { Way way=Way::Cast; int age=1; bool fire=true; std::uint64_t taste=1; double tallM=1.7; Hands can; };      // age: nation::Era; taste: what they like, the same in every age
 
 struct Stuff {
     Kind kind=Kind::Cob; Rock rock=Rock::None; Rgb colour{.3,.2,.12}; double rough=.9;
     double mostM=10, spanM=3, thickM=.4, years=100;  // how high it may stand and reach here; how thick a wall of one storey is; how long it lasts in this climate
-    From from=From::Here; bool drawn=false;          // drawn: the model does not know it, the seed chose among what is possible
+    From from=From::Here; bool drawn=false; metals::Metal metal=metals::Metal::count;          // drawn: the model does not know it, the seed chose among what is possible
 };
 struct Fabric {
     Stuff wall, frame, roof, woven, cord, trim, clear; Paint paint=Paint::Hematite, second=Paint::Chalk, glaze=Paint::Ochre; Rgb paintColour{}, secondColour{};
@@ -143,6 +145,8 @@ inline Rgb of(const Place& p, Kind k, Rock r) {
 }
 
 // ----- how high, how long ------------------------------------------------------------------------------------------------------------------------------------------
+/// A metal under the sky: iron painted or brown, copper brown going green, light ones dull and pale.
+inline Rgb shine(metals::Metal m) { using metals::Metal; switch (m) { case Metal::Copper: return {.20,.24,.19}; case Metal::Aluminium: case Metal::Magnesium: return {.52,.53,.54}; case Metal::Titanium: return {.36,.35,.34}; case Metal::Nickel: return {.42,.40,.36}; default: return {.30,.27,.25}; } }
 /// A stuff at that place: colour, height, reach, life. thin walls of one storey: thicker where weight or cold is greater.
 inline Stuff stuff(const Place& p, const People& who, Kind k, Rock r=Rock::None, From from=From::Here, bool drawn=false) {
     using namespace detail; const auto& q=kKinds[std::size_t(k)]; Stuff o; o.kind=k; o.rock=r; o.from=from; o.drawn=drawn; o.colour=of(p,k,r); o.rough=q.rough; const double g=std::max(p.gravity,.05); double bears=q.bears;
@@ -153,7 +157,7 @@ inline Stuff stuff(const Place& p, const People& who, Kind k, Rock r=Rock::None,
     const double wet=p.rain/800, rot=std::max(p.warm*.5+p.cold*.5-2,0.)/8*std::clamp(wet,0.,3.)*std::clamp(p.oxygenPa/21000,.05,1.5), frost=ramp(3,-6,p.cold)*ramp(-3,6,p.warm)*std::min(wet,2.); double life=q.years; switch (k) {
         case Kind::Turf: case Kind::Cob: life/=.25+wet*1.2+frost; break; case Kind::Fired: case Kind::Rubble: case Kind::Ashlar: case Kind::Lime: case Kind::Plaster: case Kind::Concrete: life/=.6+frost*(r==Rock::Basalt || r==Rock::Granite ? .5 : 1.4)+.2*wet; break;
         case Kind::Hide: case Kind::Felt: case Kind::Timber: case Kind::Woven: case Kind::Thatch: life/=.15+rot; break; case Kind::Metal: life/=.1+wet*std::min(p.oxygenPa/21000,1.5)*.9; break; case Kind::Ice: life*=ramp(1,-12,p.warm)+.005; break; default: break; }
-    o.years=life; return o;
+    o.years=life; if (k==Kind::Metal) { o.metal=who.can.frame; o.colour=shine(o.metal); if (o.metal!=metals::Metal::Iron) o.years*=8; } return o;
 }
 
 // ----- the choice --------------------------------------------------------------------------------------------------------------------------------------------------
@@ -175,36 +179,37 @@ inline std::array<detail::Colour,std::size_t(Paint::count)> paints(const Place& 
     // The dye of a leaf is what its pigment lets through, thick; a flower is made to be seen against the leaf, so its dye lies across from it.
     const double top=std::max({p.leaf[0],p.leaf[1],p.leaf[2],1e-3}); Rgb dye{}, flower{}; for (std::size_t i=0;i<3;++i) { dye[i]=.30*std::pow(p.leaf[i]/top,1.6)+.01; flower[i]=.42*std::pow(std::clamp(1.15-p.leaf[i]/top,.0,1.),1.4)+.02; }
     return {{{Paint::Hematite,times(of(M::hematite),1.15),ramp(.01,.06,iron_)*(fire || share(p.soilMix,{M::hematite,M::ferricDust})>.01)},{Paint::Ochre,{.48,.27,.055},ramp(.004,.03,share(p.soilMix,{M::goethite}))},{Paint::Chalk,{.74,.71,.63},p.sea && !p.lifeless ? .8 : share(p.soilMix,{M::sulfate})>.03 ? .7 : .25},{Paint::Soot,{.030,.027,.025},fire ? .55 : 0},
-        {Paint::Greenearth,{.17,.23,.13},.9*ramp(.02,.3,share(p.soilMix,{M::ferrousClay})+.15*share(p.rockMix,{M::basalt}))*(p.rain>0)},{Paint::Malachite,{.045,.27,.17},ore*ramp(2000,12000,p.oxygenPa)*(.4+q(1))},{Paint::Azurite,{.045,.13,.36},ore*ramp(2000,12000,p.oxygenPa)*(.2+q(2))},{Paint::Cobalt,{.020,.055,.33},who.age>=3 ? ore*(.1+q(3)) : 0},{Paint::Manganese,{.075,.045,.060},.5*(.3+q(4))},
+        {Paint::Greenearth,{.17,.23,.13},.9*ramp(.02,.3,share(p.soilMix,{M::ferrousClay})+.15*share(p.rockMix,{M::basalt}))*(p.rain>0)},{Paint::Malachite,{.045,.27,.17},ore*ramp(2000,12000,p.oxygenPa)*(.4+q(1))},{Paint::Azurite,{.045,.13,.36},ore*ramp(2000,12000,p.oxygenPa)*(.2+q(2))},{Paint::Cobalt,{.020,.055,.33},who.age>=3 && (!who.can.told || who.can.cobalt) ? ore*(.1+q(3)) : 0},{Paint::Manganese,{.075,.045,.060},(who.can.told && !who.can.manganese ? 0 : .5)*(.3+q(4))},
         {Paint::Leafdye,dye,who.age>=1 ? .7*life : 0},{Paint::Flowerdye,flower,who.age>=1 && p.trees ? .75 : 0}}};
 }
 
 /// A glaze is glass, and only metals keep their colour in it: iron goes from honey to brown, or to the grey green of celadon where the kiln or the air has little oxygen; copper turquoise, cobalt blue, manganese the brown of aubergines; no metal: milk of ashes and bone.
 inline detail::Colour glazed(const Place& p, const People& who) {
-    using namespace detail; const auto q=[&](unsigned i) { return .3+.7*chance(who.taste,700+i); }; const double ore=who.can.told && !who.can.copper ? 0 : std::max(p.here.ore,who.age>=3 ? p.far.ore*.7 : 0), little=1-ramp(3000,14000,p.oxygenPa), red=iron(p); const Colour all[]{{Paint::Ochre,mix({.27,.115,.022},{.10,.040,.014},ramp(.03,.12,red)),(.35+3*red)*(1-little)*q(1)},{Paint::Greenearth,{.17,.22,.155},(.25+.6*little)*q(2)},{Paint::Malachite,{.030,.185,.155},ore*(.4+chance(p.planet,9001))*q(3)},{Paint::Cobalt,{.016,.045,.20},who.age>=3 ? ore*(.1+.8*chance(p.planet,9003))*q(4) : 0},{Paint::Manganese,{.060,.030,.034},.45*(.3+chance(p.planet,9004))*q(5)},{Paint::Chalk,{.50,.47,.39},p.sea && !p.lifeless ? .5*q(6) : .15*q(6)}};
+    using namespace detail; const auto q=[&](unsigned i) { return .3+.7*chance(who.taste,700+i); }; const double ore=who.can.told && !who.can.copper ? 0 : std::max(p.here.ore,who.age>=3 ? p.far.ore*.7 : 0), little=1-ramp(3000,14000,p.oxygenPa), red=iron(p); const Colour all[]{{Paint::Ochre,mix({.27,.115,.022},{.10,.040,.014},ramp(.03,.12,red)),(.35+3*red)*(1-little)*q(1)},{Paint::Greenearth,{.17,.22,.155},(.25+.6*little)*q(2)},{Paint::Malachite,{.030,.185,.155},ore*(.4+chance(p.planet,9001))*q(3)},{Paint::Cobalt,{.016,.045,.20},who.age>=3 && (!who.can.told || who.can.cobalt) ? ore*(.1+.8*chance(p.planet,9003))*q(4) : 0},{Paint::Manganese,{.060,.030,.034},(who.can.told && !who.can.manganese ? 0 : .45)*(.3+chance(p.planet,9004))*q(5)},{Paint::Chalk,{.50,.47,.39},p.sea && !p.lifeless ? .5*q(6) : .15*q(6)}};
     const auto* o=&all[0]; for (const auto& c:all) if (c.there>o->there) o=&c; return *o;
 }
 inline Fabric weave(const Place& p, const People& who) {
     using namespace detail; Fabric f; bool drawn=false; const Rock rock=rockAt(p,drawn); const bool fire=burns(p,who); const Stock &h=p.here, &t=p.far; const double wood=p.trees ? h.wood : 0, farWood=p.trees ? t.wood : 0, skin=p.mats ? std::max(h.wood,.35) : 0, lime=p.sea && !p.lifeless ? .5 : 0, earth=std::max(h.clay,.12), melt=rock==Rock::Basalt || share(p.rockMix,{mineral::M::basalt})>.3 ? .9 : 0;
+    const double dear=std::min(1.,std::pow(.006/std::max(who.can.price,1e-4),.8));      // a metal that costs four times the work of iron goes into a third as many things
     // What the hands of their craft know best, once they are masters of it; before that, and where the place has none of it, what lies at hand.
     const double heat=std::clamp(std::max({who.can.told && who.can.heat ? .5 : 0,wood,h.fuel,who.age>=3 ? .7*std::max(farWood,t.fuel) : 0,skin*.4})*1.6,0.,1.);      // to burn a house of bricks takes a wood of its own
     const bool master=who.age>=2; const Kind craft=who.way==Way::Cast ? who.age>=3 && melt*heat>.5 ? Kind::Cast : master && heat>.4 ? Kind::Fired : Kind::Cob : Kind::count; Kind own=Kind::count; switch (who.way) { case Way::Cast: break; case Way::Grown: if (master && (p.trees || p.mats)) own=Kind::Living; break; case Way::Spun: if (master) own=who.can.carbon ? Kind::Carbon : Kind::Thread; break; case Way::Frozen: if (h.ice>.25 || p.warm<0) own=Kind::Ice; break; case Way::Carved: own=Kind::Hewn; break; case Way::Reef: if (master && !p.lifeless) own=Kind::Lime; break; case Way::Canopy: if (p.trees) own=Kind::Woven; break; }
-    const auto found=[&](unsigned salt) { return best(p,who,{{Kind::Cob,earth},{Kind::Rubble,h.stone,rock,drawn},{Kind::Ashlar,h.stone*.9,rock,drawn},{Kind::Fired,earth*heat},{Kind::Cast,who.way==Way::Cast ? melt*heat : 0,Rock::Basalt},{Kind::Timber,wood},{Kind::Woven,wood*.7},{Kind::Felt,skin*.6},{Kind::Turf,p.trees || p.mats ? .35 : 0},{Kind::Ice,p.warm<0 ? h.ice : 0},{Kind::Lime,lime*.4},{Kind::Concrete,h.stone*.8},{Kind::Metal,h.ore*.7},{Kind::Grown,who.age>=8 ? .9 : 0}},{{Kind::Timber,farWood},{Kind::Ashlar,t.stone*.8,rock,true},{Kind::Metal,t.ore*.8}},p.trees || p.mats ? Kind::Felt : Kind::Cob,salt,craft); };
+    const auto found=[&](unsigned salt) { return best(p,who,{{Kind::Cob,earth},{Kind::Rubble,h.stone,rock,drawn},{Kind::Ashlar,h.stone*.9,rock,drawn},{Kind::Fired,earth*heat},{Kind::Cast,who.way==Way::Cast ? melt*heat : 0,Rock::Basalt},{Kind::Timber,wood},{Kind::Woven,wood*.7},{Kind::Felt,skin*.6},{Kind::Turf,p.trees || p.mats ? .35 : 0},{Kind::Ice,p.warm<0 ? h.ice : 0},{Kind::Lime,lime*.4},{Kind::Concrete,h.stone*.8},{Kind::Metal,h.ore*.7*dear},{Kind::Grown,who.age>=8 ? .9 : 0}},{{Kind::Timber,farWood},{Kind::Ashlar,t.stone*.8,rock,true},{Kind::Metal,t.ore*.8*dear}},p.trees || p.mats ? Kind::Felt : Kind::Cob,salt,craft); };
     const auto made=[&](Kind k) { return stuff(p,who,k,k==Kind::Hewn || k==Kind::Cast || (k==Kind::Thread && !p.trees && !p.mats) ? (k==Kind::Cast ? Rock::Basalt : rock) : Rock::None,k==Kind::Grown ? From::Made : From::Here,drawn && k==Kind::Hewn); };
     f.wall=own!=Kind::count ? made(own) : who.age==0 ? stuff(p,who,p.trees ? Kind::Woven : p.mats ? Kind::Felt : Kind::Hide) : found(1); if (f.wall.kind==Kind::Grown) f.wall.from=From::Made;
-    f.frame=who.age>=8 ? made(Kind::Grown) : best(p,who,{{Kind::Timber,wood},{Kind::Metal,h.ore},{Kind::Cast,who.way==Way::Cast ? melt : 0,Rock::Basalt},{Kind::Living,who.way==Way::Grown && (p.trees || p.mats) ? .8 : 0},{Kind::Thread,who.way==Way::Spun ? .8 : 0},{Kind::Carbon,who.way==Way::Spun ? .9 : .35},{Kind::Hewn,who.way==Way::Carved ? .8 : 0,rock,drawn}},{{Kind::Timber,farWood},{Kind::Metal,t.ore}},f.wall.kind,2); if (f.frame.kind==f.wall.kind) f.frame=f.wall;
-    f.roof=own!=Kind::count || who.way==Way::Cast ? f.wall : best(p,who,{{Kind::Thatch,p.trees ? .7 : 0},{Kind::Felt,skin},{Kind::Turf,p.trees || p.mats ? .4 : 0},{Kind::Fired,earth},{Kind::Timber,wood*.8},{Kind::Cob,p.rain<400 ? earth : 0},{Kind::Metal,h.ore}},{{Kind::Metal,t.ore}},f.wall.kind,3); if (f.roof.kind==f.wall.kind) f.roof=f.wall;
+    f.frame=who.age>=8 ? made(Kind::Grown) : best(p,who,{{Kind::Timber,wood},{Kind::Metal,h.ore*dear},{Kind::Cast,who.way==Way::Cast ? melt : 0,Rock::Basalt},{Kind::Living,who.way==Way::Grown && (p.trees || p.mats) ? .8 : 0},{Kind::Thread,who.way==Way::Spun ? .8 : 0},{Kind::Carbon,who.way==Way::Spun ? .9 : .35},{Kind::Hewn,who.way==Way::Carved ? .8 : 0,rock,drawn}},{{Kind::Timber,farWood},{Kind::Metal,t.ore*dear}},f.wall.kind,2); if (f.frame.kind==f.wall.kind) f.frame=f.wall;
+    f.roof=own!=Kind::count || who.way==Way::Cast ? f.wall : best(p,who,{{Kind::Thatch,p.trees ? .7 : 0},{Kind::Felt,skin},{Kind::Turf,p.trees || p.mats ? .4 : 0},{Kind::Fired,earth},{Kind::Timber,wood*.8},{Kind::Cob,p.rain<400 ? earth : 0},{Kind::Metal,h.ore*dear}},{{Kind::Metal,t.ore*dear}},f.wall.kind,3); if (f.roof.kind==f.wall.kind) f.roof=f.wall;
     f.woven=stuff(p,who,p.trees || p.mats ? Kind::Woven : Kind::Hide); f.cord=f.woven; f.cord.colour=times(f.woven.colour,.85);
     f.trim=fire && who.age>=2 && (!who.can.told || who.can.glass || who.can.melt) ? made(Kind::Glaze) : lime>0 && who.age>=1 ? stuff(p,who,Kind::Plaster) : f.wall; if (f.trim.kind==Kind::Plaster && !fire) f.trim=stuff(p,who,Kind::Cob); f.clear=makes(p,who,Kind::Glass) ? made(Kind::Glass) : who.can.told && makes(p,who,Kind::Film) ? made(Kind::Film) : f.woven;
     // Two paints: what is easy to come by there, what they like, and what can be told from the wall. Their taste does not change with the ages, only what they can get.
-    const auto all=paints(p,who); const auto off=[](Rgb a, Rgb b) { double d=0; for (std::size_t i=0;i<3;++i) d+=std::fabs(std::sqrt(a[i])-std::sqrt(b[i])); return d; }; const auto pick=[&](Rgb other, unsigned salt, double least) { double top=-1; Colour o=all[std::size_t(Paint::Manganese)]; for (const auto& c:all) { if (c.there<.12) continue; const double d=std::min(off(c.colour,f.wall.colour),off(c.colour,other)), w=(.30+.70*std::min(c.there,1.))*(.35+.65*chance(who.taste,salt+unsigned(c.name)))*ramp(least*.3,least,d); if (w>top) { top=w; o=c; } } return o; };
+    const auto all=paints(p,who); const auto off=[](Rgb a, Rgb b) { double d=0; for (std::size_t i=0;i<3;++i) d+=std::fabs(std::sqrt(a[i])-std::sqrt(b[i])); return d; }; const auto pick=[&](Rgb other, unsigned salt, double least) { double top=-1; Colour o=all[std::size_t(Paint::Soot)]; for (const auto& c:all) { if (c.there<.12) continue; const double d=std::min(off(c.colour,f.wall.colour),off(c.colour,other)), w=(.30+.70*std::min(c.there,1.))*(.35+.65*chance(who.taste,salt+unsigned(c.name)))*ramp(least*.3,least,d); if (w>top) { top=w; o=c; } } return o; };
     const auto a=pick({9,9,9},500,.45), b=pick(a.colour,600,.50); f.paint=a.name; f.paintColour=a.colour; f.second=b.name; f.secondColour=b.colour; if (f.trim.kind!=Kind::Glaze) f.trim.colour=a.colour; else { const auto c=glazed(p,who); f.glaze=c.name; f.trim.colour=c.colour; }
     f.moss=p.trees || p.mats ? std::clamp((p.rain-450)/1300,0.,.9)*ramp(-6,6,p.warm) : 0; f.splash=std::clamp(.55+.45*p.rain/900,.55,.95); f.soot=fire ? (who.age>=8 ? .15 : who.age>=5 ? .5 : 1) : 0; f.worn=std::clamp(.35+.35*std::log10(1+300/std::max(f.wall.years,1.)),.3,1.); return f;
 }
 
 /// For a page: {"wall":{"of":"cob","rock":"none","from":"here","drawn":false,"mostM":21,"years":88},...,"paint":"ochre","second":"chalk"}. The words are the page's.
 inline std::string told(const Fabric& f) {
-    std::string o="{"; const auto one=[&](const char* n, const Stuff& s) { o+=std::string("\"")+n+"\":{\"of\":\""+kNames[std::size_t(s.kind)]+"\",\"rock\":\""+kRocks[std::size_t(s.rock)]+"\",\"from\":\""+kFrom[std::size_t(s.from)]+"\",\"drawn\":"+(s.drawn ? "true" : "false")+",\"mostM\":"+std::to_string(std::lround(s.mostM))+",\"years\":"+std::to_string(std::lround(s.years))+"},"; };
+    std::string o="{"; const auto one=[&](const char* n, const Stuff& s) { o+=std::string("\"")+n+"\":{\"of\":\""+kNames[std::size_t(s.kind)]+"\",\"rock\":\""+kRocks[std::size_t(s.rock)]+(s.kind==Kind::Metal && s.metal!=metals::Metal::count ? std::string("\",\"metal\":\"")+metals::kNames[std::size_t(s.metal)].id : std::string())+"\",\"from\":\""+kFrom[std::size_t(s.from)]+"\",\"drawn\":"+(s.drawn ? "true" : "false")+",\"mostM\":"+std::to_string(std::lround(s.mostM))+",\"years\":"+std::to_string(std::lround(s.years))+"},"; };
     one("wall",f.wall); one("frame",f.frame); one("roof",f.roof); one("trim",f.trim); return o+"\"paint\":\""+kPaints[std::size_t(f.paint)]+"\",\"glaze\":\""+kPaints[std::size_t(f.glaze)]+"\",\"second\":\""+kPaints[std::size_t(f.second)]+"\"}";
 }
 } // namespace aiverse::genesis::fabric
