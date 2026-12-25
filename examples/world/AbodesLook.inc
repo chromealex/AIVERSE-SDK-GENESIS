@@ -1,6 +1,6 @@
     // The shaders of Abodes.h. cMore: a pixel at a metre, share of lit windows, seconds, a storey; cRight.w, cAhead.w, cUp.w: the shape of openings, a window against its bay, the size of the people; cHue: leaves, height of the form; cOne: place, size; cTwo: turn, seed, how far down the foundation goes; cThree.yzw: how the ground lies under it, for what lies on the ground; cThree.x: below 1 so much of it is built, above 2 it falls to ruin.
     static constexpr const char* kBlock=R"(
-layout(std140) uniform U0 { vec4 cRight, cAhead, cUp, cAt, cSoil, cMore, cHue, cGlow, cWet, cSheet; mat4 cClip; vec4 cOne[80], cTwo[80], cThree[80]; };
+layout(std140) uniform U0 { vec4 cRight, cAhead, cUp, cAt, cSoil, cMore, cHue, cGlow, cWet, cSheet, cTrim, cRing, cBelt, cDye[3]; mat4 cClip; vec4 cOne[80], cTwo[80], cThree[80]; };
 )";
     static constexpr const char* kCast=R"(
 layout(location=0) in vec3 a_at; layout(location=1) in vec4 a_n; layout(location=2) in vec4 a_c; layout(location=3) in vec2 a_uv; layout(location=4) in vec4 a_l; out vec3 v_own; flat out vec3 v_state;
@@ -46,7 +46,13 @@ void main(){
   float runs=speck(vec3(p.xy*5.,p.z*.35))*.6+speck(vec3(p.xy*17.,p.z*.8))*.4, own=fract(seed*.377);
   vec3 always=vec3(0.); int over=s>=128?s-128:s; if(s>=128) s=31; bool made=s==23||(s>=38&&s<43)||s==60?false:s>=25&&s!=30; float thin=0., clear=1.; if(made){      // the stuffs of Matter.h
     int way=int(cGlow.w+.5), what=over>=64?over-52:s==25?0:s==26?1:s==27?3:s==28?4:s==29?8:s==32?5:s==33?6:s==34?7:s==35?9:s==36?10:s==37?11:s==43?6:way==0?0:way==6?11:way==1?2:way==2?3:way==3?5:way==4?6:7; vec3 X=normalize(cRight.xyz*v_turn.x+cAhead.xyz*v_turn.y), Y=normalize(cAhead.xyz*v_turn.x-cRight.xyz*v_turn.y); mat3 M=mat3(X,Y,up); Stuff m=matter(what,v_own,v_uv,n*M,v*M,v_c.rgb,seed,foot,vec4(cWet.x*(what==5?0.:1.),cWet.y*(what==5?.35:1.),smoothstep(.55,1.,v_l.b)*cWet.z,cWet.w),cSoil.rgb);
-    base=m.tint; n=normalize(M*m.n); rough=m.rough; thin=m.thin; clear=m.open; if(s==32||what==5) shine=mix(cGlow.rgb,base,.35)*m.glow*.30*cMore.y; else if(m.glow>0.&&s!=31) shine=cGlow.rgb*m.glow*.07*cMore.y; }
+    base=m.tint; n=normalize(M*m.n); rough=m.rough; thin=m.thin; clear=m.open; if(s==32||what==5) shine=mix(cGlow.rgb,base,.35)*m.glow*.30*cMore.y; else if(m.glow>0.&&s!=31) shine=cGlow.rgb*m.glow*.07*cMore.y;
+    if(cTrim.x>0.&&s!=31&&stand>.01&&z>.02&&foot<cTrim.x&&(what==0||what==1||what==3||(what>=6&&what<=7)||(what>=12&&what<=26)||(what>=30&&what<=33))){      // the taste of the town: a strip over the doors on every storey, and all the wall where they care for it that much. Round a round house it runs without a seam
+      vec3 no=normalize(v_n)*M; vec2 c=v_own.xy-cRing.xy; float along=abs(no.x)>abs(no.y)?v_own.y*sign(no.x):-v_own.x*sign(no.y), u1=along/cTrim.x, u2=along/cTrim.y; if(cRing.z>0.){ float t=atan(c.y,c.x)*.15915494; u1=t*cRing.z; u2=t*cRing.w; }
+      float over_=z-cBelt.x, t=over_-cBelt.y*max(floor(over_/cBelt.y),0.); t/=cTrim.y; vec4 gu=vec4(dFdx(v_own.xy),dFdy(v_own.xy)), mark=vec4(0.); vec2 up_=vec2(dFdx(z),dFdy(z)), side=vec2(length(gu.xy),length(gu.zw)); bool strip=t>-.25&&t<1.25;
+      if(strip) mark=textureGrad(tex13,vec2(u2*.5,.25+.5*t),vec2(side.x,up_.x)*.5/cTrim.y,vec2(side.y,up_.y)*.5/cTrim.y); else if(cBelt.z>0.) mark=textureGrad(tex12,vec2(u1,z/cTrim.x)*.5,vec2(side.x,up_.x)*.5/cTrim.x,vec2(side.y,up_.y)*.5/cTrim.x)*smoothstep(.30,.45,z);
+      mark*=smoothstep(.62,.40,abs(lift)); float all=mark.r+mark.g+mark.b, left=cDye[0].w*(1.-.55*smoothstep(.50,.80,many(p*1.7+9.)))*(1.-.5*dirt)*(1.-old); if(all>.002&&left>0.){ vec3 dye=(cDye[0].rgb*mark.r+cDye[1].rgb*mark.g+cDye[2].rgb*mark.b)/all; float k=clamp(dot(base,vec3(.33))/max(dot(v_c.rgb,vec3(.33)),.01),.35,1.6); base=mix(base,dye*k,min(all,1.)*left); }
+      bump+=cTrim.z*mark.a*fade(.12,foot); rough=mix(rough,min(rough,.75-cTrim.w*.6),min(all+mark.a,1.)*step(.01,cTrim.w)); } }
   if(s==60){      // water that stands in a basin: dark where it is deep, the wind just stirs it; uv.x: 0 in the middle .. 1 at the edge
     float t=cMore.z; vec2 w=p.xy; float k1=many(vec3(w*2.1+t*.13,t*.35)), k2=many(vec3(w*5.3-t*.21,t*.6+4.)); bump=.030*k1+.012*k2; base=mix(vec3(.006,.016,.018),cSoil.rgb*.35,smoothstep(.55,1.,v_uv.x)); rough=.05; metal=0.; }
   float gone=0.; if(s==42&&!footSoil(v_uv.x,p,foot,gone)) discard;      // the soil thins out to single clods, nowhere to a line
