@@ -9,7 +9,7 @@ namespace genesis::world {
 
 class Townships {
 public:
-    Townships(const planet::Surface& s, const std::string& numbers, int moons=0) : text(numbers), numbers_(text), people(peopled(s,numbers_,moons)) {}
+    Townships(const planet::Surface& s, const std::string& numbers, int moons=0) : text(numbers), numbers_(text), people(peopled(s,text,moons)) {}
     const std::string text;
     bool any() const { return people.history.any; }
     /// index: which of the towns that live in that year, the most peopled first.

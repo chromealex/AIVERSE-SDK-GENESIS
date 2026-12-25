@@ -1,11 +1,14 @@
 #pragma once
 // The ground of a planet as the history of its people asks for it (src/Nation.h): heights, water and what grows, from planet/Tile.h. No renderer.
+#include "../planet/Imagine.h"
 #include "../planet/Json.h"
 #include "../planet/Tile.h"
 #include "../../src/Nation.h"
 #include "../../src/Rocketry.h"
 #include "Made.h"
 #include <cstdio>
+#include <memory>
+#include <string_view>
 
 namespace genesis::world {
 namespace nation=aiverse::genesis::nation;
@@ -21,12 +24,19 @@ inline nation::Land nationLand(const planet::Surface& s, const made::B::Input& i
         constexpr int n=4, W=n+3; double h[W*W]; planet::Cover c[W*W]; s.fill({face,level,at(a),at(b)},n,h,c); nation::Cover o; o.warm=s.warmth(d); for (const auto& p:c) { o.soil+=p.soil; o.grass+=p.grass; o.trees+=p.trees; o.rock+=p.rock; o.sand+=p.sand; o.ice+=std::max(p.ice,p.snow); } for (double* p:{&o.soil,&o.grass,&o.trees,&o.rock,&o.sand,&o.ice}) *p/=255.*W*W; return o; };
     return l;
 }
-/// The people of a planet by its numbers (systems.json, worlds.json) on its ground, with their whole history: seconds, so in a worker. moons: how many
-/// it has. No people: history.any is false. `s` has to outlive it: plans ask the ground.
-struct Peopled { nation::Land land; nation::History history; };
-inline Peopled peopled(const planet::Surface& s, const planet::Json& numbers, int moons=0) {
-    Peopled o; made::B::Input in; if (!made::read(numbers,in)) return o; const double age=numbers.number("make.ageGyr",4.57); const auto folk=aiverse::genesis::kindred::look(in.planet,in.seed,in.starK,age,in.folk || in.small); if (!folk.present) return o;
-    o.land=nationLand(s,in,age,numbers.word("plants.ground.habit")=="mat" ? numbers.number("plants.ground.cover") : 0,moons); o.history=nation::history(o.land,folk); return o;
+/// The people of a planet by its numbers (systems.json, worlds.json), with their whole history: some seconds, so in a worker. moons: how many it has.
+/// No people: history.any is false. The history is made on a map of its own, kWide round, whatever the device draws: so a telephone, a computer and our
+/// programs tell of the same towns. Its ground is the generator's, whole numbers up to the maps, the same on every machine.
+struct Peopled { std::shared_ptr<const planet::Surface> ground; nation::Land land; nation::History history; };      // ground: the map of the history, if land asks it
+inline constexpr int kWide=1024;
+inline Peopled peopled(std::string_view text, int moons=0) {
+    Peopled o; const planet::Json numbers(text); made::B::Input in; if (!made::read(numbers,in)) return o; const double age=numbers.number("make.ageGyr",4.57); const auto folk=aiverse::genesis::kindred::look(in.planet,in.seed,in.starK,age,in.folk || in.small); if (!folk.present) return o;
+    { const auto m=planet::imagine(text,kWide); if (m.globe.empty()) return o; const int w=m.width; o.ground=planet::open({m.globe,w,w/2,m.relief.data(),{w/2,w/4,nullptr,m.life},{w/2,w/4,nullptr,m.ground},{},{}}); if (!o.ground) return o; }
+    o.land=nationLand(*o.ground,in,age,numbers.word("plants.ground.habit")=="mat" ? numbers.number("plants.ground.cover") : 0,moons); o.history=nation::history(o.land,folk); return o;
+}
+/// The same with the towns on the ground `drawn`, which plans then ask and which has to outlive this. A town that would stand in the water there moves a little.
+inline Peopled peopled(const planet::Surface& drawn, std::string_view text, int moons=0) {
+    Peopled o=peopled(text,moons); if (!o.history.any) return o; auto land=nationLand(drawn,[&] { made::B::Input in; made::read(planet::Json(text),in); return in; }(),o.land.ageGyr,o.land.mats,moons); o.land=std::move(land); o.ground.reset(); nation::seat(o.history,o.land); return o;
 }
 /// What the page asks, for the slider of time: {"from":-9165,"to":3000,"stalled":"none","ways":{"craft":"grown", ...},"steps":[{"year":-9165,"name":"wander",
 /// "ru":"...","en":"...","life":{"ru":"...","en":"..."},"people":2100,"watts":2.1e5,"towns":48,"largest":67,"work":{"gather":0.4, ...}}, ...]}, "ended" if they died out, "remakes": the year from which

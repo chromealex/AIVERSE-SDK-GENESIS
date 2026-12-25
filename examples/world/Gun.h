@@ -19,7 +19,7 @@ GENESIS_LEVEL(Gun,kGunGlsl,
     // The post: two banks of desks across it with a way between them, a seat for every man, levers, a wall of lamps behind.
     float bank(vec3 p) { float x=p.x-9.f; float z=abs(p.z)-3.55f; float far=max(max(abs(x)-2.f,abs(z)-2.6f),p.y-2.1f); if (far>.8f) return far-.1f; float w=abs(z)-2.35f; float y=p.y;
         float d=max(max(w,abs(x)-.62f),max(y-1.9f,(y-1.02f-(x+.1f)*.34f)*.947f)); d=min(d,max(max(w,abs(x-.46f)-.18f),max(y-1.72f,(1.1f-y)))); d=max(d,-max(max(w+.12f,x+.10f),max(y-.70f,-1.f)));
-        float s=z-1.55f*clamp(floor(z/1.55f+.5f),-1.f,1.f); float v=y-1.02f-(x+.1f)*.34f; d=min(d,max(max(abs(abs(s)-.10f)-.028f,abs(x+.30f)-.028f),abs(v-.07f)-.10f)); d=min(d,max(max(abs(s)-.16f,abs(x+.30f)-.035f),abs(v-.19f)-.03f));      // a lever with a bar for the hand
+        float s=z-1.55f*clamp(floor(z/1.55f+.5f),-1.f,1.f); float v=y-1.02f-(x+.1f)*.34f; d=min(d,max(max(abs(abs(s)-.10f)-.028f,abs(x+.30f)-.028f),(abs(v-.07f)-.10f)*.947f)); d=min(d,max(max(abs(s)-.16f,abs(x+.30f)-.035f),(abs(v-.19f)-.03f)*.947f));      // a lever with a bar for the hand
         float c=abs(s); d=min(d,max(max(c-.25f,abs(x+1.25f)-.24f),abs(y-.50f)-.06f)); d=min(d,max(max(c-.25f,abs(x+1.52f)-.045f),abs(y-.92f)-.36f)); return min(d,max(max(c-.05f,abs(x+1.25f)-.05f),y-.45f)); }
     float post(vec3 p) { float z=abs(p.z); float d=min(p.y,3.6f-p.y); d=min(d,clad(p.x+.4f,p.y,6.4f-z)); d=min(d,min(p.x-1.9f,13.4f-p.x)); d=min(d,max(abs(every(p.x-3.f,2.4f))-.18f,3.3f-p.y)); return min(d,bank(p)); }
     float neck(vec3 p) { float z=1.25f-abs(p.z); return min(min(min(p.x-12.f,18.f-p.x),min(p.y,2.7f-p.y)),min(z,(z+2.7f-p.y-.45f)*.7071068f)); }
