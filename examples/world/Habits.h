@@ -5,7 +5,7 @@
 // No body ever gets into another: every step and every turn is asked of the room both take (Room.h). Who fights roars in turn, mouth open.
 // No renderer: Fauna.h keeps the herds, fauna_check.cpp runs these rules without a window.
 #include "Beast.h"
-#include "Room.h"
+#include "Rocks.h"
 #include <algorithm>
 #include <cmath>
 
@@ -17,10 +17,12 @@ struct Habits {
     enum class Mood : std::uint8_t { Feed, March, Alarm, Flee, Rest, Stalk, Chase };
     enum class Role : std::uint8_t { None, Leads, Chases, Spars, Hunts };
     /// What a kind can do. run: metres a second, 0: it only walks.
-    struct Ways { double speed=1, run=0, stride=1, runStride=1, length=1; bool hunts=false, lies=false, folk=false; const Room* room=nullptr; };
+    struct Ways { double speed=1, run=0, stride=1, runStride=1, length=1; bool hunts=false, lies=false, folk=false; const Room* room=nullptr; double tall=1; };
+    /// What is lower it steps over, metres; stones and trunks that are higher it goes round (Rocks.h).
+    static double step(double tall) { return std::min(.13*tall,.4); }
     /// Of one animal, beside its place and pose.
     struct Own { int band=0, mate=-1; Role role=Role::None; bool task=false, fast=false, calf=false, placed=false; double wait=0, haste=1, spent=0, pace=1;
-        double calls=-1, voice=1, gape=0, butts=1; std::uint32_t cry=0; float force=1; };       // calls: seconds since it began to call, below 0: it is still; voice: seconds the call lasts
+        double calls=-1, voice=1, gape=0, butts=1; std::uint32_t cry=0; float force=1; int side=0; };       // side: on which it goes round what stands before it; calls: seconds since it began to call, below 0: it is still; voice: seconds the call lasts
     /// Animals that keep together: a herd is one, the game a pack is after is another.
     struct Band { double goalX=0, goalY=0, room=0, face=0, left=20, spark=8, fear=0; Mood mood=Mood::Feed; int count=0; };
 
@@ -31,11 +33,12 @@ struct Habits {
         for (int b=0;b<2;++b) { auto& g=h.bands[b]; if (!g.count) continue; g.left-=dt; if (g.left<0) next(h,b,ways,dry,light); if ((g.spark-=dt)<0) spark(h,b,ways,dry); }
         if (h.bands[0].mood==Mood::Stalk || h.bands[0].mood==Mood::Chase) hunt(h,ways,dry);
         for (std::size_t i=0;i<h.all.size();++i) { auto& m=h.all[i]; const Ways k=ways(m); auto& o=m.own; auto& g=h.bands[o.band];
-            m.left-=dt; m.blend=std::min(1.0,m.blend+dt/change(m.was,m.act)); if (o.wait>0) o.wait-=dt; if (o.role!=Role::None) pair(h,m,k,dt,ways,dry); voice(m,dt);
+            slides(h,m,k,dt,ways); m.left-=dt; m.blend=std::min(1.0,m.blend+dt/change(m.was,m.act)); if (o.wait>0) o.wait-=dt; if (o.role!=Role::None) pair(h,m,k,dt,ways,dry); voice(m,dt);
             if (strides(m.act)) {
-                const double dx=m.toX-m.x, dy=m.toY-m.y, off=std::hypot(dx,dy); double want=std::atan2(dx,dy); bool shut=false;
+                aside(h,m,k); const double dx=m.toX-m.x, dy=m.toY-m.y, off=std::hypot(dx,dy); double want=std::atan2(dx,dy); bool shut=false;
                 for (const auto& p:h.all) if (&p!=&m) { const double x=m.x-p.x, y=m.y-p.y, l=std::hypot(x,y), len=between(ways,m,p), room=len*.7*(m.size+p.size)*(m.act==Deed::Run ? 1.25 : 1); if (l<room && x*std::sin(m.yaw)+y*std::cos(m.yaw)<0 && !(o.mate>=0 && &h.all[std::size_t(o.mate)]==&p && o.role==Role::Spars)) { want+=(x*std::cos(m.yaw)-y*std::sin(m.yaw)<0 ? -1.6 : 1.6)*(1-l/room); shut|=l<len*1.05; } }
-                const double rate=m.act==Deed::Run ? 1.5 : m.act==Deed::Forage ? .45 : o.task ? .8 : .55, turn=std::clamp(turned(want-m.yaw),-rate*dt,rate*dt); if (!turns(h,m,turn,ways) && !turns(h,m,-turn,ways)) shut=true;
+                const double seen=way(h,m,want,off,k); const bool bends=std::fabs(turned(seen-want))>.05; want=seen;
+                const double rate=bends ? (m.act==Deed::Run ? 2.4 : 1.1) : m.act==Deed::Run ? 1.5 : m.act==Deed::Forage ? .45 : o.task ? .8 : .55, turn=std::clamp(turned(want-m.yaw),-rate*dt,rate*dt); if (!turns(h,m,turn,ways) && !turns(h,m,-turn,ways)) shut=true;
                 if (m.blend>=1) {
                     const bool there=off<k.length*(m.act==Deed::Run ? 1.1 : .5);
                     if (m.act==Deed::Run && there && o.role!=Role::Chases && o.role!=Role::Leads) { o.task=false; eases(h,m,h.roll()<.7 ? Deed::Alert : Deed::Look,2+4*h.roll(),ways); }
@@ -61,7 +64,7 @@ private:
     template<class Flock, class Can> static void part(Flock& h, const Can& ways) {
         const auto fresh=[&](const auto& m) { const Room* r=ways(m).room; return r && r->known && !m.own.placed; }; if (std::none_of(h.all.begin(),h.all.end(),fresh)) return;
         for (int turn=0;turn<80;++turn) { bool any=false; const auto away=[&](auto& m, const Stand& p, double share) { const double hand=1.5*kHand*ways(m).length, off=apart(stands(ways,m),p,hand); if (off>=hand) return; any=true; double x=m.x-p.x, y=m.y-p.y, l=std::hypot(x,y); if (l<1e-3) { x=std::sin(m.yaw+1.57); y=std::cos(m.yaw+1.57); l=1; } const double by=(hand-off+.01)*share; m.x+=x/l*by; m.y+=y/l*by; };
-            for (auto& m:h.all) { if (!fresh(m)) continue; for (auto& p:h.all) if (&p!=&m && ways(p).room && (fresh(p) || p.own.placed)) { const Stand at=stands(ways,p); if (fresh(p)) away(p,stands(ways,m),.5); away(m,at,fresh(p) ? .5 : 1); } for (const auto& p:h.others) away(m,p,1); }
+            for (auto& m:h.all) { if (!fresh(m)) continue; for (auto& p:h.all) if (&p!=&m && ways(p).room && (fresh(p) || p.own.placed)) { const Stand at=stands(ways,p); if (fresh(p)) away(p,stands(ways,m),.5); away(m,at,fresh(p) ? .5 : 1); } for (const auto& p:h.others) away(m,p,1); out(h,m,ways(m),1e9,ways); }
             if (!any) break; }
         for (auto& m:h.all) if (fresh(m)) { m.own.placed=true; m.toX=m.x; m.toY=m.y; }
     }
@@ -77,13 +80,48 @@ private:
         const Stand now=stands(ways,m); Stand then=now; then.x=x; then.y=y; then.yaw=yaw; const double hand=kHand*ways(m).length;
         const auto shut=[&](const Stand& p) { const double off=apart(then,p,hand); return off<hand && off<apart(now,p)-1e-7; };
         for (const auto& p:h.all) if (&p!=&m && shut(stands(ways,p))) return false;
-        return std::none_of(h.others.begin(),h.others.end(),shut);
+        return std::none_of(h.others.begin(),h.others.end(),shut) && passes(h,now,then,ways(m));
+    }
+    // ---- stones, rocks and trunks
+    /// Half of the width it needs to walk, and a hand more.
+    template<class One> static double half(const Ways& k, const One& m) { double w=k.length*.12; if (k.room) for (int i=0;i<k.room->calm.n;++i) w=std::max(w,double(k.room->calm.discs[std::size_t(i)].wide)); return (w+.07*k.length)*m.size; }
+    /// How deep a body is in one of them; to: which way out.
+    template<class Flock> static double deep(const Flock& h, const Stand& s, const Ways& k, Rocks::One* in=nullptr) { double d=-1e9; if (h.rocks.empty() || !s.row) return d; h.rocks.near(s.x,s.y,s.row->around*s.size+.1*k.length,step(k.tall)*s.size,[&](const Rocks::One& q) { if (const double e=-Rocks::apart(s,q,k.tall*s.size);e>d) { d=e; if (in) *in=q; } }); return d; }
+    /// Whether a body may move so: it comes no nearer than a hand to any, or it goes away from it.
+    template<class Flock> static bool passes(const Flock& h, const Stand& now, const Stand& then, const Ways& k) {
+        if (h.rocks.empty() || !now.row) return true; bool open=true; const double hand=now.x==then.x && now.y==then.y ? 0 : .015*k.length;
+        h.rocks.near(then.x,then.y,then.row->around*then.size+hand,step(k.tall)*then.size,[&](const Rocks::One& q) { if (!open) return; const double off=Rocks::apart(then,q,k.tall*then.size); open=off>=hand || off>=Rocks::apart(now,q,k.tall*now.size)-1e-7; }); return open;
+    }
+    /// Whether one of them stands on the way from a to b, `more` metres past both ends.
+    template<class Flock> static bool stony(const Flock& h, double ax, double ay, double bx, double by, double half, double step, double more=0) {
+        if (h.rocks.empty()) return false; const double dx=bx-ax, dy=by-ay, l=std::hypot(dx,dy); bool any=false;
+        h.rocks.near((ax+bx)/2,(ay+by)/2,l/2+more+half,step,[&](const Rocks::One& q) { const double t=l>1e-6 ? std::clamp(((q.x-ax)*dx+(q.y-ay)*dy)/l,-more,l+more)/l : 0; any=any || std::hypot(q.x-ax-dx*t,q.y-ay-dy*t)<half+q.round; }); return any;
+    }
+    /// Where a stone covers the place it is bound for, that place is beside the stone.
+    template<class Flock, class One> static void aside(const Flock& h, One& m, const Ways& k) {
+        if (h.rocks.empty() || m.own.role==Role::Hunts || m.own.role==Role::Chases || m.own.role==Role::Spars) return; const double w=half(k,m); double x=m.toX, y=m.toY;
+        h.rocks.near(x,y,w,step(k.tall)*m.size,[&](const Rocks::One& q) { double dx=x-q.x, dy=y-q.y, l=std::hypot(dx,dy); if (l>=q.round+w) return; if (l<1e-3) { dx=m.x-q.x; dy=m.y-q.y; l=std::max(1e-3,std::hypot(dx,dy)); } x=q.x+dx/l*(q.round+w)*1.03; y=q.y+dy/l*(q.round+w)*1.03; }); m.toX=x; m.toY=y;
+    }
+    /// The heading on which it gets round what stands between it and where it wants to go, chosen early enough for its pace.
+    template<class Flock, class One> static double way(const Flock& h, One& m, double want, double off, const Ways& k) {
+        const double pace=(m.act==Deed::Run ? k.run*m.own.haste : k.speed)*std::sqrt(double(m.size)), w=half(k,m), far=std::min(off,k.length*m.size*1.2+pace*1.8+w); std::vector<Rocks::One>& list=h.seen; list.clear();
+        if (!h.rocks.empty()) h.rocks.near(m.x,m.y,far+w,step(k.tall)*m.size,[&](const Rocks::One& q) { list.push_back(q); });
+        for (const auto& s:h.others) if (s.row && std::hypot(s.x-m.x,s.y-m.y)<far+w+s.row->around*s.size) for (int i=0;i<s.row->n;++i) { const auto& d=s.row->discs[std::size_t(i)]; list.push_back({s.x+std::sin(s.yaw)*d.at*s.size,s.y+std::cos(s.yaw)*d.at*s.size,d.wide*s.size,1e9}); }
+        if (list.empty()) { m.own.side=0; return want; } return Rocks::way(m.x,m.y,want,far,w,list,m.own.side);
+    }
+    /// Stones come with the eye, sooner or later than the herd: who stands in one then steps out of it, at most so far.
+    template<class Flock, class One, class Can> static void out(const Flock& h, One& m, const Ways& k, double most, const Can& ways) {
+        for (int i=0;i<24 && most>0;++i) { Rocks::One q; const Stand s=stands(ways,m); const double d=deep(h,s,k,&q); if (d<=0) return; double x=m.x-q.x, y=m.y-q.y, l=std::hypot(x,y); if (l<1e-3) { x=std::cos(m.yaw); y=-std::sin(m.yaw); l=1; } const double by=std::min(most,d+.02*k.length); most-=by; m.x+=x/l*by; m.y+=y/l*by; }
+    }
+    template<class Flock, class One, class Can> static void slides(const Flock& h, One& m, const Ways& k, double dt, const Can& ways) {
+        if (h.rocks.empty() || !k.room) return; const Stand s=stands(ways,m); if (deep(h,s,k)<=.01*k.length) return; const double x=m.x, y=m.y; out(h,m,k,h.far>120 ? 1e9 : .5*dt,ways); const auto in=[&](const Stand& p) { const double off=apart(stands(ways,m),p,.1); return off<0 && off<apart(s,p); };
+        for (const auto& p:h.all) if (&p!=&m && in(stands(ways,p))) { m.x=x; m.y=y; return; }
     }
     template<class Flock, class One, class Can> static bool turns(Flock& h, One& m, double a, const Can& ways) { if (a==0) return true; if (!free(h,m,m.x,m.y,m.yaw+a,ways)) return false; m.yaw+=a; return true; }
     /// Comes to rest at something; the neck is thrown about only where there is room for it.
     template<class Flock, class One, class Can> static void eases(Flock& h, One& m, Deed d, double left, const Can& ways) {
         if (swings(d) && !swings(m.act)) { const Stand wide=stands(ways,m,true); const double hand=kHand*.5*ways(m).length; const auto shut=[&](const Stand& p) { return apart(wide,p,hand)<hand; };
-            bool any=std::any_of(h.others.begin(),h.others.end(),shut); for (const auto& p:h.all) any=any || (&p!=&m && shut(stands(ways,p))); if (any) d=Deed::Alert; }
+            bool any=std::any_of(h.others.begin(),h.others.end(),shut); for (const auto& p:h.all) any=any || (&p!=&m && shut(stands(ways,p))); const Ways k=ways(m); any=any || deep(h,wide,k)>0; if (any) d=Deed::Alert; }
         go(m,d,left);
     }
     /// How far the mouth is open while it calls: quickly up, a tremble, and shut again.
@@ -116,6 +154,7 @@ private:
         settle(h,m,k,ways);
     }
     template<class Flock, class One, class Can> static bool clear(const Flock& h, const One& m, double x, double y, const Can& ways) {
+        if (stony(h,x,y,x,y,half(ways(m),m),step(ways(m).tall)*m.size)) return false;
         return std::none_of(h.all.begin(),h.all.end(),[&](const One& p) { const double l=between(ways,m,p)*1.15; return &p!=&m && (std::hypot(p.x-x,p.y-y)<l || (strides(p.act) && std::hypot(p.toX-x,p.toY-y)<l)); });
     }
     /// A free place in the herd to walk to.
@@ -161,7 +200,7 @@ private:
         const int n=int(h.all.size()); int a=-1, b=-1; double best=1e9; const bool play=h.roll()<.6;
         // Play is for the young, and for the grown now and then; strength is tried by the grown of one kind.
         for (int i=0;i<n;++i) for (int j=0;j<i;++j) { const auto &p=h.all[std::size_t(i)], &q=h.all[std::size_t(j)]; if (p.kind!=q.kind || !open(p) || !open(q)) continue; const Ways k=ways(p); const double l=std::hypot(p.x-q.x,p.y-q.y)/k.length, near=gap(ways,p,q)/k.length; const int calves=p.own.calf+q.own.calf;
-            if (play ? k.run<=0 || l>9 : k.hunts || k.folk || calves || l>near+4.5 || l<near) continue; const double score=l*(.6+.8*h.roll())+(play ? (2-calves)*5 : 0); if (score<best) { best=score; a=i; b=j; } }
+            if (play ? k.run<=0 || l>9 : k.hunts || k.folk || calves || l>near+4.5 || l<near || stony(h,p.x,p.y,q.x,q.y,half(k,p)*1.3,step(k.tall)*p.size,k.length*.5)) continue; const double score=l*(.6+.8*h.roll())+(play ? (2-calves)*5 : 0); if (score<best) { best=score; a=i; b=j; } }
         if (a<0) return;
         auto &p=h.all[std::size_t(a)], &q=h.all[std::size_t(b)]; const Role first=play ? Role::Leads : Role::Spars, second=play ? Role::Chases : Role::Spars; const double long_=play ? 9+9*h.roll() : 18+8*h.roll();
         for (auto* m:{&p,&q}) { m->own.role=m==&p ? first : second; m->own.mate=m==&p ? b : a; m->own.spent=-long_; m->own.task=true; m->own.fast=play; m->own.wait=m==&p ? 0 : .5; m->own.haste=play ? (m==&p ? .92 : .86) : 1; m->toX=m->x; m->toY=m->y; }
@@ -173,7 +212,7 @@ private:
     template<class Flock, class One, class Can> static bool others(const Flock& h, const One& m, const One& mate, double x, double y, const Can& ways) {
         const Stand now=stands(ways,m); Stand then=now; then.x=x; then.y=y; const double hand=kHand*ways(m).length; const auto shut=[&](const Stand& p) { const double off=apart(then,p,hand); return off<hand && off<apart(now,p)-1e-7; };
         for (const auto& p:h.all) if (&p!=&m && &p!=&mate && shut(stands(ways,p))) return false;
-        return std::none_of(h.others.begin(),h.others.end(),shut);
+        return std::none_of(h.others.begin(),h.others.end(),shut) && passes(h,now,then,ways(m));
     }
     /// The next turn of a race round the herd.
     template<class Flock, class One, class Can, class Dry> static void leads(Flock& h, One& m, const Can& ways, const Dry& dry) {
