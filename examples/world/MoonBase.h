@@ -223,7 +223,7 @@ void main(){
   // What a wall is made of comes from Matter.h: the soil itself, melted and laid ring upon ring, so darker than the dust it was; glaze, living skin, ice, weave.
   int what=s==0?0:s==1?1:s==2?2:s==3?5:s==12?4:-1; float through=0., seen_=1.;
   if(what>=0){ mat3 house=mat3(normalize(cRight.xyz),normalize(cAhead.xyz),normalize(cUp.xyz)); vec3 tint=s==0?mix(base,cSoil.rgb*vec3(1.12,1.0,.88),.86):base; Stuff m=matter(what,v_own,v_uv,n*house,v*house,tint,mod(cHow.y,31.),foot,vec4(0.,cHome.w>.5?.8:.0,0.,.35),cSoil.rgb);
-    base=m.tint; if(s==0) base=.85*mix(base,cSoil.rgb*dot(base,vec3(.3,.6,.1))/max(dot(cSoil.rgb,vec3(.3,.6,.1)),.01),.5); n=normalize(house*m.n); if(dot(n,v)<-.2) n=normalize(v_n)*sign(dot(v_n,v)); rough=m.rough; metal=m.metal; seen_=m.open; through=m.thin; if(s==2||s==3) own=mix(cWall.rgb,s==3?vec3(.45,.75,1.):cWall.rgb,.35)*lamp*m.glow*(.18+.5*m.thin); }
+    base=m.tint; if(s==0) base=.62*mix(base,cSoil.rgb*dot(base,vec3(.3,.6,.1))/max(dot(cSoil.rgb,vec3(.3,.6,.1)),.01),.5); n=normalize(house*m.n); if(dot(n,v)<-.2) n=normalize(v_n)*sign(dot(v_n,v)); rough=m.rough; metal=m.metal; seen_=m.open; through=m.thin; if(s==2||s==3) own=mix(cWall.rgb,s==3?vec3(.45,.75,1.):cWall.rgb,.35)*lamp*m.glow*(.18+.5*m.thin); }
   if(s==4){ float mid=line(v_uv.x,50.,.018,foot), side=line(v_uv.y-abs(v_uv.x)*1.1,.23,.010,foot); base=mix(base,vec3(.10,.075,.05),max(mid,side*.6)); rough=.22; }
   else if(s==5){ metal=1.; rough=.10+.10*b; } else if(s==6){ base*=.75+.40*a; metal=.65; rough=mix(.50,.26,b); }
   else if(s==7){ metal=.3; rough=.4; }
