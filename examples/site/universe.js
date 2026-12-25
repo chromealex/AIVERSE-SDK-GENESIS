@@ -264,12 +264,14 @@ function beheld(v, t) {
   const wants = t >= 0; if (!v.eyes) { v.eyes = true; if (!v.seen) view.aside(1); } played(Math.max(t, 0));
   if (!!v.seen !== wants) melt(v, () => { v.seen = wants; view.aside(wants ? 2 : 1); el.classList.toggle('ground', wants); }); const w = $('.mist'); if (w.style.opacity !== '0') w.style.opacity = '0'; return !!v.seen;
 }
-function part(quiet) { if (!visit) return; const v = visit; visit = null; if (v.eyes) forgo(v); if (!v.was) return; if (!v.kind) view.march(null); view.sunOver(null); view.fair(null); const e = window.GenesisEpochs; if (!v.kind && e && e.t != null) e.set(null); view.go({ ...v.was, fly: false });
+function part(quiet) { if (!visit) return; const v = visit; visit = null; if (v.eyes) forgo(v); if (!v.was) return; if (!v.kind) view.march(null); view.sunOver(null); view.fair(null); const e = window.GenesisEpochs; if (!v.kind && e && e.t != null && !aged) e.set(null); view.go({ ...v.was, fly: false });
   if (quiet) return void view.aside(0); view.aside(1); setTimeout(() => { if (!visit) view.aside(0); }, 4000); }      // some pictures more, so that the ground of that age is given back
 /// Under the words before the film the picture stands dark, and nobody sees it stop: a computer goes through the preparations of both descents there once. What is drawn for the first time holds a Mac for .2 to .4 s
 /// a piece, and at the second time, behind the running film, it is no longer the first. Whatever is not done when the words are over is left. Gives what ends it.
+/// The Earth keeps the age of the glade from then on till the film is over (aged): the film stands for the maps of another age, and once is enough.
+let aged = false;
 function rehearse() {
-  if (view.lean || calm || visit) return () => {}; const me = opening; let on = true; (async () => { for (const f of [prepare, gather]) { begin(f); const v = visit; while (on && visit === v && v && !v.ready && !v.never) await wait(100); if (!on || me !== opening || visit !== v) return; part(true); } })();
+  if (view.lean || calm || visit) return () => {}; const me = opening; let on = true; (async () => { for (const f of [prepare, gather]) { begin(f); const v = visit; while (on && visit === v && v && !v.ready && !v.never) await wait(100); if (!on || me !== opening || visit !== v) return; aged = f === prepare && v.ready || aged; part(true); } })();
   return () => { on = false; if (me === opening) part(true); };
 }
 /// Over a visit that cannot be: the half second of the story it stands for goes by at the pace of the rest, so the picture does not jump, no words of it are shown, and the teller ends the line he is in.
@@ -423,12 +425,14 @@ async function open(at = 0, curtain = null) {
   if (curtain && curtain.said) { const over = rehearse(); while (!curtain.read) { await wait(60); if (me !== opening) return false; } over(); curtain.hush(); if (at < 1) await voice.ready(); if (me !== opening) return false; await wait(calm ? 0 : 900); if (me !== opening) return false; }
   then = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); play(at < C.END - 1 && (!calm || !!curtain), true); words(true); el.classList.remove('dark'); if (curtain) curtain.lift(calm ? 0 : 500); $('.run').focus({ preventScroll: true }); return true;
 }
-function leave() { opening++; visit = null; crossed(); voice.close(); sound.close(); cancelAnimationFrame(raf); raf = 0; playing = false; el.hidden = true; el.classList.remove('dark'); box.classList.remove('cosmos'); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; dispatchEvent(new Event('genesis:universe')); }
-async function close() { if (el.hidden) return; const me = opening; await veil(true); if (me !== opening) return; if (view) (part(), view.cosmos(false)); await wait(120); if (me !== opening) return; const back_ = from; from = null; leave(); if (back_) window.GENESIS_EXPLORE.go(back_); }
+/// The Earth of today is given back.
+function today() { const e = window.GenesisEpochs; if (!aged) return; aged = false; if ((!visit || visit.kind) && e && e.t != null) e.set(null); }
+function leave() { opening++; visit = null; today(); crossed(); voice.close(); sound.close(); cancelAnimationFrame(raf); raf = 0; playing = false; el.hidden = true; el.classList.remove('dark'); box.classList.remove('cosmos'); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; dispatchEvent(new Event('genesis:universe')); }
+async function close() { if (el.hidden) return; const me = opening; await veil(true); if (me !== opening) return; if (view) (today(), part(), view.cosmos(false)); await wait(120); if (me !== opening) return; const back_ = from; from = null; leave(); if (back_) window.GENESIS_EXPLORE.go(back_); }
 // To the Earth of the common scene: the last picture of the film stays over it until the scene stands, and fades.
 async function onward() {
   if (el.hidden || el.classList.contains('dark')) return; const me = opening, x = window.GENESIS_EXPLORE; play(false); cancelAnimationFrame(raf); const still = await photo(); if (me !== opening) return; if (still) box.append(still); else await veil(true);
-  (part(), view.cosmos(false)); leave(); try { if (x.at !== 'earth') await Promise.race([x.go('earth'), wait(9000)]); const d = new Date(), noon = (12 - d.getUTCHours() - d.getUTCMinutes() / 60) * 15, off = ((38 - noon) % 360 + 540) % 360 - 180;      // over the place of the film, or as near to it as there is daylight
+  (today(), part(), view.cosmos(false)); leave(); try { if (x.at !== 'earth') await Promise.race([x.go('earth'), wait(9000)]); const d = new Date(), noon = (12 - d.getUTCHours() - d.getUTCMinutes() / 60) * 15, off = ((38 - noon) % 360 + 540) % 360 - 180;      // over the place of the film, or as near to it as there is daylight
     view.go({ body: 'earth', lat: 18, lon: noon + clamp(off, -50, 50), distance: 2.74e7, tilt: 0, heading: 0, fly: false }); } catch (e) { console.warn(e); }
   if (still) { await wait(700); still.style.opacity = 0; await wait(1300); still.remove(); }
 }
@@ -436,5 +440,5 @@ async function onward() {
 const photo = () => new Promise(ok => { const c = document.querySelector('#top .sky canvas'), g = document.createElement('canvas'); let left = 6; if (!c) return ok(null); g.className = 'universe-still'; g.width = c.width; g.height = c.height; const p = g.getContext('2d', { willReadFrequently: true });
   const take = () => { p.drawImage(c, 0, 0); const d = p.getImageData(g.width >> 1, g.height >> 1, 8, 8).data; if (d.some((v, i) => i % 4 < 3 && v > 8)) return ok(g); if (--left) requestAnimationFrame(take); else ok(null); }; requestAnimationFrame(take); });
 T.onchange(() => { if (!el.hidden && view) words(true); });
-window.GenesisUniverse = { open, close, quit() { if (el.hidden) return; if (view) (part(), view.cosmos(false)); leave(); }, seek(q) { play(false); seek(q); }, onward, get s() { return s; }, get on() { return !el.hidden; }, get playing() { return playing; }, get visit() { return visit; }, chapters: CHAPTERS };
+window.GenesisUniverse = { open, close, quit() { if (el.hidden) return; if (view) (today(), part(), view.cosmos(false)); leave(); }, seek(q) { play(false); seek(q); }, onward, get s() { return s; }, get on() { return !el.hidden; }, get playing() { return playing; }, get visit() { return visit; }, chapters: CHAPTERS };
 })();

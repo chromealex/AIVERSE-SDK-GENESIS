@@ -63,7 +63,7 @@ void main(){ vec3 d=lensRay(vUv); float along=lensAlong(d); gl_FragDepth=lensDep
   // The flash behind the edge of the Earth.
   if(oTo.w>0.){ float r=length(vec2(az*.62,el+.05)); L+=(vec3(1.,.95,.86)*7.*exp(-r*r/.035)+vec3(1.,.72,.42)*2.2*exp(-r/.24)+vec3(1.,.80,.62)*.35)*oTo.w*low; }
   // The cloud of fire: it swells over the horizon, bright below and in its folds, its crown cooling to smoke.
-  if(t>.35){ float g=1.-exp(-(t-.35)/3.4), H=.26*g, W=.30*g+.10*smoothstep(3.,12.,t); vec2 p=vec2(az/W,(el+.012)/H); float n=of_(vec2(az,el)*(9./(.35+g))+vec2(3.1,-t*.16)), m=of_(vec2(az*1.3,el)*(26./(.35+g))+vec2(9.,-t*.3)), crown=1.-smoothstep(.0,1.,length(vec2(p.x,p.y*.96)*(1.+.55*(n-.5)+.22*(m-.5))));
+  if(t>.35){ float g=1.-exp(-(t-.35)/2.3), H=.26*g, W=.30*g+.10*smoothstep(3.,12.,t); vec2 p=vec2(az/W,(el+.012)/H); float n=of_(vec2(az,el)*(9./(.35+g))+vec2(3.1,-t*.16)), m=of_(vec2(az*1.3,el)*(26./(.35+g))+vec2(9.,-t*.3)), crown=1.-smoothstep(.0,1.,length(vec2(p.x,p.y*.96)*(1.+.55*(n-.5)+.22*(m-.5))));
     float stem=exp(-p.x*p.x*7.)*smoothstep(1.,.2,p.y), body=clamp(crown*2.6,0.,1.), heat=clamp((1.12-p.y*1.05)*(.42+1.9*(m-.40)+.9*(n-.45))+stem*.42-.22*smoothstep(4.,13.,t),0.,1.4)*exp(-t/16.); vec3 fire=vec3(1.,.22,.035)*heat*heat*1.7+vec3(1.,.55,.18)*pow(heat,4.)*1.5, smoke=mix(vec3(.15,.095,.08),vec3(.055,.020,.013),smoothstep(3.,10.,t))*(.5+1.1*n); float a=body*low*.96;
     // Thin vapour that runs ahead of it.
     float R=length(vec2(az*.8,el+.02)), front=.42*g+.02*t, shell=smoothstep(front,front*.8,R)*(.10+.42*smoothstep(front*.55,front,R))*exp(-max(t-1.,0.)/6.); L+=vec3(1.,.66,.42)*shell*.75*low*(1.-a); L=L*(1.-a)+(fire+smoke)*a; A=A*(1.-a)+a; }
