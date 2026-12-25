@@ -601,7 +601,7 @@ void main(){
     EyeDot e=eyeAt(p,V*eye,L*eye,v_col,kind-1.0,max(length(qx),length(qy))); float shut=smoothstep(0.03,-0.03,min(mix(0.95,-0.12,v_wink)-q.y,q.y-mix(-0.95,-0.12,v_wink)))*step(0.01,v_wink); vec3 hide=vec3(floor(lid/64.0),floor(mod(lid,64.0)/8.0),mod(lid,8.0))/7.0;
     base=mix(e.color,hide*hide*0.8,shut); N=normalize(mix(eye*e.normal,flatN,shut)); ao=mix(e.open,0.8,shut); rough=mix(e.rough,0.5,shut); }
   bool wet=look==5&&v_uv.x<2.5; if(look==5){ float a=v_uv.y, what=v_uv.x; vec3 q=v_rest*(1.0/max(h_hide.y,1e-4));      // the inside of a mouth: flesh under spittle, the enamel of teeth
-    if(what<0.5||(what>1.5&&what<2.5)){ float k=1.0-smoothstep(0.15,0.7,px/max(h_hide.y,1e-4)); float knot=eyeNoise(q.xz*0.55+q.y*0.37)+0.5*eyeNoise(q.zy*1.7+q.x), bump=what>1.0?eyeNoise(q.xz*2.6)*0.7:knot*0.5; base*=0.72+0.38*knot; vec3 e=vec3(dFdx(bump),dFdy(bump),0.0)*h_hide.y*0.28*k; vec3 r1=cross(dy,N), r2=cross(N,dx); float det=dot(dx,r1); N=normalize(abs(det)*N-sign(det)*(e.x*r1+e.y*r2)/max(h_misc.w,1e-9)); rough=0.30+0.15*knot; ao=mix(0.35,1.0,smoothstep(-0.30,0.45,a)); }
+    if(what<0.5||(what>1.5&&what<2.5)){ float k=1.0-smoothstep(0.15,0.7,px/max(h_hide.y,1e-4)); vec3 m=fleshAt(q,what); base*=m.x; vec3 e=vec3(dFdx(m.y),dFdy(m.y),0.0)*h_hide.y*k; vec3 r1=cross(dy,N), r2=cross(N,dx); float det=dot(dx,r1); N=normalize(abs(det)*N-sign(det)*(e.x*r1+e.y*r2)/max(h_misc.w,1e-9)); rough=m.z; ao=mix(0.35,1.0,smoothstep(-0.30,0.45,a)); }
     else if(what<1.5){ rough=0.24; ao=0.55+0.45*smoothstep(0.0,0.5,a); base*=0.90+0.2*eyeNoise(vec2(q.x+q.z,q.y)*1.4); } else rough=0.45; }
   if(look==0){
     vec3 t=v_tan.xyz-N*dot(v_tan.xyz,N); if(dot(t,t)>1e-9){ t=normalize(t); vec3 b=cross(N,t)*v_tan.w, q=texture(tex2,v_uv.xy).xyz*2.0-1.0; N=normalize(t*q.x+b*q.y+N*max(q.z,0.1)); }
@@ -618,7 +618,7 @@ void main(){
   float spec=f*a2/(d*d*4.0*max(l*nv+0.5*a*(l+nv),1e-3))*l;
   float up=dot(N,v_up)*0.5+0.5, edge=pow(1.0-nv,4.0)*(look==2?0.0:0.10);
   vec3 bounce=h_bounce.rgb*(v_sun.rgb*h_bounce.w*0.75+v_sky.rgb), round=mix(bounce,v_sky.rgb,smoothstep(0.0,1.0,up))*ao;
-  if(wet&&(v_uv.x<0.5||v_uv.x>1.5)) round=mix(round,dot(round,vec3(0.3,0.5,0.2))*vec3(2.1,0.80,0.66),0.75);      // in a mouth what the sky sends comes back from flesh, not from the sky
+  if(wet) round=mix(round,dot(round,vec3(0.3,0.5,0.2))*(v_uv.x>0.5&&v_uv.x<1.5?vec3(1.35,0.95,0.80):vec3(2.1,0.80,0.66)),0.75);      // in a mouth what the sky sends comes back from flesh, not from the sky
   vec3 R=reflect(-V,N), mirror=mix(bounce,v_sky.rgb,smoothstep(-0.2,0.3,R.y))*(f0+(max(1.0-rough,f0)-f0)*pow(1.0-nv,5.0))*mix(1.0,0.5,rough)*ao*(wet?0.5:1.0);
   if(live) mirror=mix(bounce*0.6,v_sky.rgb*(1.0+1.2*smoothstep(0.1,0.9,R.y)),smoothstep(-0.04,0.08,R.y))*(0.035+0.75*pow(1.0-nv,5.0))*3.14159*ao*(1.0-0.7*smoothstep(0.3,0.5,rough));      // the wet film shows the sky and the edge of the ground sharply
   vec3 c=base*(v_sun.rgb*lit*shade*mix(1.0,ao,0.4)+round)+edge*(v_sky.rgb+v_sun.rgb*0.3*shade)*sqrt(max(base,vec3(0.0)))+v_sun.rgb*spec*shade+mirror;

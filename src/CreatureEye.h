@@ -85,6 +85,8 @@ EyeDot eyeAt(vec3 p,vec3 v,vec3 l,vec3 iris,float kind,float px){
   c=mix(vec3(.0025),c,smoothstep(-w,w,hole));
   float vein=smoothstep(.62,.80,eyeNoise(p.xy*vec2(9.,21.)+eyeNoise(p.xy*13.)*1.5))*near; vec3 white=mix(vec3(.15,.10,.070),iris*.35,.4)*(1.-.5*smoothstep(.85,1.05,across)); if(kind>4.5) white=vec3(.56,.50,.46)*(1.-.35*smoothstep(.75,1.05,across)); white=mix(white,vec3(.16,.030,.022),vein*(kind>4.5?.16:.5)*(kind>4.5?smoothstep(.55,.95,across):1.));
   o.color=mix(c,white,smoothstep(.93-w*.5,1.05+w*.5,r)); return o; }
+// The flesh of a mouth: q: the place in lumps (a jaw is some 22 long); tongue: 0 or 1. x: to multiply the colour by, y: height of the skin in lumps, for the normal, z: rough, under spittle.
+vec3 fleshAt(vec3 q,float tongue){ float knot=eyeNoise(q.xz*.55+q.y*.37)+.5*eyeNoise(q.zy*1.7+q.x); return vec3(.72+.38*knot,(tongue>.5?eyeNoise(q.xz*2.6)*.7:knot*.5)*.28,.30+.15*knot); }
 )";
 
 } // namespace aiverse::genesis::creature::eye
