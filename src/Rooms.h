@@ -56,7 +56,7 @@ struct Plan {
 
 /// A doing of somebody: every two that sleep together have a place of their own, the rest is for all.
 struct Part { Does does=Does::Sleep; double heads=2; double worth=0; double wantM2=1; };
-struct Skin { double pull=1e5; int stuff=0; double thick=.3; double hoursM2=0, kgM2=0, leads=1, lasts=60, press=1e6, dB=40, heat=1e5; bool frame=false, burns=false; int most=99; };      // most: as many storeys as it is trusted with; one more fell. hoursM2: made and put up at the ground; leads: W/(m2 K); heat: J/(m2 K) it takes up in a day
+struct Skin { double pull=1e5; int stuff=0; double thick=.3; double hoursM2=0, kgM2=0, leads=1, lasts=60, press=1e6, dB=40, heat=1e5; bool frame=false, burns=false; int most=99; double doubt=1; };      // most: as many storeys as it is trusted with; one more fell; doubt: how much more the elastic body finds in it than the simple rule does. hoursM2: made and put up at the ground; leads: W/(m2 K); heat: J/(m2 K) it takes up in a day
 struct Over { int bears=0, skin=-1; double hoursM2=0, kgM2=0, thick=.2, leads=1, slope=0, wear=0; int posts=0; bool can=false, burns=false; };      // posts: rows of them that shorten the way
 inline constexpr int kReach=7;
 struct Site {
@@ -65,7 +65,7 @@ struct Site {
     int clear=-1, leaf=-1, pipe=-1; double paneHours=0, leafHours=0, lost=.4, lux0=1e4, hearth=0, comfortC=20, storeM3=0; bool fire=false, pipes=false; double margin=1.6;      // margin: what gaps and corners add to the mean pull of a wall; raised where the elastic body says so
 };
 enum class Need : std::uint8_t { Sleep, Rest, Cook, Work, Keep, Wash, Warm, Cool, Beasts, Smoke, Seen, Ways, count }; inline constexpr int kNeeds=int(Need::count);
-struct Sum { double net=-1e18, gives=0, cost=0, build=0, over=0, floorM2=0, footM2=0, landM2=0, openM2=0, sleepersM2=0, fuelMJ=0, kg=0, waits=0, winterC=0, noise=0, lux=0, spanM=0; int rooms=0, floors=0, gaps=0, unreached=0, courts=0, passages=0; std::array<double,kNeeds> need{}; };
+struct Sum { double net=-1e18, gives=0, cost=0, build=0, over=0, floorM2=0, footM2=0, landM2=0, openM2=0, sleepersM2=0, fuelMJ=0, kg=0, waits=0, winterC=0, noise=0, lux=0, spanM=0, pulls=0; int rooms=0, floors=0, gaps=0, unreached=0, courts=0, passages=0; std::array<double,kNeeds> need{}; };
 
 namespace detail {
 using shelter::detail::soft; using cells::ramp;
@@ -100,7 +100,7 @@ inline Site site(const cells::Site& from, int people=-1) {
     s.pipes=s.pipes && t.carryHours<1; for (auto& a:s.parts) if (a.does==Does::Wash && s.pipes) a.worth*=2.5;
     // What stands: every stuff that is closed, as thin as it holds and thicker.
     const int kinds=cells::plain(f.have); for (int i=0;i<kinds;++i) { const auto& m=f.have[std::size_t(i)]; const auto& q=fabric::kPhysics[std::size_t(m.kind)]; if (m.own || !m.tight || m.clear || m.kind==Kind::Thatch || m.kind==Kind::Ice || (m.thick>=c && q.least>=c*2)) continue; if (m.kind==Kind::Woven && m.leaks>.1) continue; const bool sheet=m.thick<c*.95 && m.kind!=Kind::Concrete;
-        const double least=std::max(q.least,sheet ? m.thick : 0); for (double k:{1.,1.5,2.2,3.2,4.6}) { const double T=least*k; if (T>c*3 || (sheet && k>1)) continue; Skin o; o.stuff=i; o.thick=T; const double dense=sheet ? m.dense*c/m.thick : q.dense; o.kgM2=dense*T; o.frame=sheet; o.hoursM2=o.kgM2*laid(f,m)+.35*t.byHand(.7)*(sheet ? 2 : 1); o.leads=1/(.17+T/m.leads); o.lasts=m.lasts*(p.rainMm<350 ? 2 : 1); o.press=sheet && m.kind!=Kind::Timber && m.kind!=Kind::Living ? .3e6 : q.press*1e6; o.pull=q.pull*1e6*(sheet && m.kind!=Kind::Timber && m.kind!=Kind::Living ? .5 : 1); o.heat=std::min(T,.12)*dense*900; o.dB=std::max(8.,20*lg(std::max(o.kgM2,1.)*500)-47)-(sheet ? 4 : 0); o.burns=q.flames; s.skins.push_back(o); } }
+        const double least=std::max(q.least,sheet ? m.thick : 0); for (double k:{1.,1.5,2.2,3.2,4.6}) { const double T=least*k; if (T>c*3 || (sheet && k>1 && ((m.kind!=Kind::Living && m.kind!=Kind::Timber) || k>3))) continue; Skin o; o.stuff=i; o.thick=T; const double dense=sheet ? m.dense*c/m.thick : q.dense; o.kgM2=dense*T; o.frame=sheet; o.hoursM2=o.kgM2*laid(f,m)+.35*t.byHand(.7)*(sheet ? 2 : 1); o.leads=1/(.17+T/m.leads); o.lasts=m.lasts*(p.rainMm<350 ? 2 : 1); o.press=sheet && m.kind!=Kind::Timber && m.kind!=Kind::Living ? .3e6 : q.press*1e6; o.pull=q.pull*1e6*(sheet && m.kind!=Kind::Timber && m.kind!=Kind::Living ? .5 : 1); o.heat=std::min(T,.12)*dense*900; o.dB=std::max(8.,20*lg(std::max(o.kgM2,1.)*500)-47)-(sheet ? 4 : 0); o.burns=q.flames; s.skins.push_back(o); } }
     if (s.skins.empty()) return s;
     // What moves: the lightest of these, a frame about it. What is clear: the best sheet.
     double best=1e18; for (int i=0;i<int(s.skins.size());++i) { const auto& a=s.skins[std::size_t(i)]; if (a.kgM2>60*std::sqrt(9.81/G)*B.loadKg/20 || !a.frame) continue; const double v=a.hoursM2/std::min(a.lasts,30.)+a.leads*.3; if (v<best) { best=v; s.leaf=a.stuff; s.leafHours=(a.hoursM2*1.5+4*t.byHand(.6)); } }
@@ -118,6 +118,10 @@ inline Site site(const cells::Site& from, int people=-1) {
 
 /// What the same people ask of a floor in a house of any height, for who builds higher than this file looks (Tall.h).
 /// roomM2: floor for one, with what stands on it; dark: share of its worth left where no daylight comes; highM: from floor to floor; stairs: share of the floor under ways up.
+// GIVEN(daylight): who spends the day without daylight sleeps three quarters of an hour less a night (Boubekri 2014, office workers with and without windows, a small number of them); an hour of sleep counts as half an hour awake. By the clock in the body.
+inline constexpr double kDaylight=.77*365*.5, kDayLux=300;
+/// Share of the waking day that goes by with it, for one of those who do it.
+inline constexpr double wakes(Does d) { return d==Does::Rest ? .35 : d==Does::Cook ? .1 : d==Does::Make || d==Does::Fine ? .9 : 0; }
 struct Asks { double roomM2=0, dark=0, highM=0, stairs=0; };
 inline Asks asks(const Site& s) {
     const auto& t=s.from.time; const double lumen=t.lumen>0 ? t.lumen : t.lamps ? 20 : s.fire ? .3 : 0, eyes=std::max(1.,s.from.eyes*s.from.eyes); double m2=0, all=0, left=0;
@@ -125,6 +129,7 @@ inline Asks asks(const Site& s) {
         const auto& q=kDoing[std::size_t(a.does)]; const double burn=lumen>0 && t.fuelHours<shelter::kNone ? a.heads*q.lux/eyes*3/lumen*900*3600/1e6*t.fuelHours : 1e18, lit=q.lux<=0 ? 1 : burn<1e17 ? std::max(0.,.93-burn/std::max(1.,a.worth)) : 0;
         m2+=a.wantM2; all+=a.worth; left+=a.worth*(a.does==Does::Rest ? .45+.55*lit : a.does==Does::Wash || a.does==Does::Cook ? .6+.4*lit : lit);
     }
+    all+=s.people*kDaylight*t.hand;      // lamps do not give that back
     Asks o; const double way=4*s.g*s.g; o.stairs=way/std::max(way,m2*1.15+way); o.roomM2=(m2*1.15+way)/s.people; o.dark=all>0 ? left/all : 0; o.highM=s.high; return o;      // 1.15: walls and what is lost beside them
 }
 
@@ -165,7 +170,7 @@ inline Sum judge(const Site& s, const Plan& p, Desk& d) {
     // Everything stands on what is under it: the feet of what stands at the ground bear all the rest.
     double foots=0, thin=0; for (int i=0;i<sheet;++i) { for (int a=0;a<2;++a) { const Edge e=a ? p.ey[std::size_t(i)] : p.ex[std::size_t(i)]; const int b=a ? i-p.nx : i-1; if (e==Edge::None || b<0) continue; const bool A=p.built[std::size_t(i)], D=p.built[std::size_t(b)]; if (!A && !D) continue; const auto& w=A && D ? in : out; foots+=g*w.thick*(e==Edge::Wide ? .3 : e==Edge::Wall ? 1 : .6); } } { const double press=std::min(out.press,in.press), load=(kg*G+(o.floorM2-o.footM2)*600*G/9.81)/std::max(foots,.01)*1.6; thin=load/(press/1.5); if (thin>1) o.over+=thin-1; for (const auto* w:{&out,&in}) { const double lean=H/w->thick, bears=(w->frame ? 60 : 15)/(1+.15*(highest-1)); if (lean>bears) o.over+=lean/bears-1; } if (highest>1) { price+=foots*.5*2000*.006*t.byHand(.6)*(highest-1); }
         // Storm and shaking push from the side: the walls that lie along the push take it in shear and by their weight, and the lee edge of all is pressed while the other lifts.
-        for (int a=0;a<2;++a) { const double push=.5*P.airDense*P.stormMps*P.stormMps*1.6*faces[std::size_t(a)]+P.quake*kg*G, area=std::max(.01,holds[std::size_t(a)]), rest_=kg*G/std::max(foots,.01), shear=push/area, wide_=std::max(g,faces[std::size_t(1-a)]/(highest*side)*g), deep_=std::max(g,o.footM2/wide_), bend=push*highest*H*.5/std::max(.01,foots*std::min(wide_,deep_)*.3), least=std::min(out.pull,in.pull)/1.5; const double pull=s.margin*std::max(std::sqrt(rest_*rest_/4+shear*shear)-rest_/2,bend-rest_*.8); if (pull>least) o.over+=std::min(4.,pull/least-1); } }
+        for (int a=0;a<2;++a) { const double push=.5*P.airDense*P.stormMps*P.stormMps*1.6*faces[std::size_t(a)]+P.quake*kg*G, area=std::max(.01,holds[std::size_t(a)]), rest_=kg*G/std::max(foots,.01), shear=push/area, wide_=std::max(g,faces[std::size_t(1-a)]/(highest*side)*g), deep_=std::max(g,o.footM2/wide_), bend=push*highest*H*.5/std::max(.01,foots*std::min(wide_,deep_)*.3), least=std::min(out.pull/out.doubt,in.pull/in.doubt)/1.5; const double pull=s.margin*std::max(std::sqrt(rest_*rest_/4+shear*shear)-rest_/2,bend-rest_*.8); o.pulls=std::max(o.pulls,pull/least); if (pull>least) o.over+=std::min(4.,pull/least-1); } }
     // ----- light, through gaps along eight ways to the open and past what stands there
     d.lit.assign(std::size_t(n),0); const auto sky=[&](int room, int z, double far) { double high=room ? highest*H : s.aroundM, gap=room ? std::max(far,std::sqrt(double(d.area[std::size_t(room)]))*.8) : s.gapM; const double rise=std::max(0.,high-(z+.6)*H); return 1-dmath::atan2(rise,std::max(gap,.5))/(shelter::kPi/2); };
     for (int i=0;i<n;++i) { if (!p.built[std::size_t(i)]) { if (i<sheet) d.lit[std::size_t(i)]=.8f; continue; } double all=0; const int z=i/sheet; for (int k=0;k<4;++k) { const int side_=k<2 ? 2 : 0; for (int off=-1;off<=1;++off) { int at=i; if (off) { const int e=side_+(off>0); if (p.between(i,e)!=Edge::None) continue; at=i+p.step(e); if (!p.built[std::size_t(at)]) continue; } for (int far=0;far<6;++far) { const Edge e=p.between(at,k); const int b=at+p.step(k); if (p.built[std::size_t(b)]) { if (e!=Edge::None) break; at=b; continue; } const double share=e==Edge::None ? .95 : e==Edge::Way ? .3 : e==Edge::Hole ? .06 : e==Edge::Pane ? .18 : e==Edge::Wide ? .6 : 0; const double r=(far+.5)*g, a=share*side; all+=a/(shelter::kPi*(r*r+(off ? g2 : 0))+a)*(off ? .6 : 1)*.5*sky(d.room[std::size_t(b)],z,g); if (share>0 && !off && !far) d.sunny[std::size_t(d.room[std::size_t(i)])]+=float(a*(e==Edge::None ? .3 : e==Edge::Hole ? .4 : .75)); break; } } } d.lit[std::size_t(i)]=float(all); }
@@ -215,7 +220,7 @@ inline Sum judge(const Site& s, const Plan& p, Desk& d) {
         if (w.night) { const double heads=q.heads*enough; sleepers+=heads; o.sleepersM2+=m2[A]; o.noise=std::max(o.noise,L); o.need[int(Need::Sleep)]+=q.worth*enough*(sheltered*.55*(1-.8*noise)*(1-mixed)*(1-.4*std::min(1.,smell))+.0); o.need[int(Need::Seen)]+=heads*t.hand*(.09*shelter::kHours*(sheltered-1)-.05*shelter::kHours*(1-dmath::exp(-crowd/5))-.05*shelter::kHours*(1-dmath::exp(-pass/14))); const double night=openCold*.5+.12*awake*ramp(0,1,lack(winter-P.dayC*.6+8)/B.watts)-cold*MJ*.5*price_-.12*awake*ramp(0,1,cold/B.watts); o.need[int(Need::Warm)]+=heads*night; const double beasts=P.beasts*(B.fire ? .6 : 1)*(2*half/std::max(6,std::min(B.band,60)))*(t.people>400 ? .35 : 1); o.need[int(Need::Beasts)]+=beasts*heads*std::max(0.,(sheltered-.2)/.8); o.winterC+=Tw*heads;
             // GIVEN(crowding): what goes from one to the next where many breathe the same air: thirty hours a year among ten in a narrow room; by Plague.h.
             o.need[int(Need::Smoke)]-=heads*3*t.hand*crowd/std::max(.5,m2[A]/q.wantM2); }
-        else { double good=w.lux>0 ? std::max(sees,burn<1e17 ? std::max(0.,.93-burn/std::max(1.,q.worth)) : 0) : 1; good=q.does==Does::Rest ? .45+.55*good : q.does==Does::Wash || q.does==Does::Cook ? .6+.4*good : good; const double v=q.worth*enough*sheltered*good*(1-.55*noise)*(1-mixed)*(1-.12*std::min(1.5,smell))*(1-.12*(q.does==Does::Fine || q.does==Does::Rest)*(1-dmath::exp(-pass/20))); o.lux+=lux*q.heads/(3.*s.people); if (q.does==Does::Keep) { const double T=(Tw+d.T[std::size_t(R+main_[A])])*.5; o.need[int(Need::Keep)]+=v*std::clamp(1.15-.02*(T-8),.5,1.2); } else { const int k=q.does==Does::Rest ? int(Need::Rest) : q.does==Does::Cook ? int(Need::Cook) : q.does==Does::Wash ? int(Need::Wash) : int(Need::Work); o.need[std::size_t(k)]+=v; } if (q.does==Does::Rest || q.does==Does::Fine || q.does==Does::Make) o.need[int(Need::Warm)]+=q.heads*enough*.3*(openCold-cold*MJ*price_*.5); }
+        else { o.need[int(Need::Sleep)]-=q.heads*wakes(q.does)*kDaylight*t.hand*(1-soft(lux/kDayLux)); double good=w.lux>0 ? std::max(sees,burn<1e17 ? std::max(0.,.93-burn/std::max(1.,q.worth)) : 0) : 1; good=q.does==Does::Rest ? .45+.55*good : q.does==Does::Wash || q.does==Does::Cook ? .6+.4*good : good; const double v=q.worth*enough*sheltered*good*(1-.55*noise)*(1-mixed)*(1-.12*std::min(1.5,smell))*(1-.12*(q.does==Does::Fine || q.does==Does::Rest)*(1-dmath::exp(-pass/20))); o.lux+=lux*q.heads/(3.*s.people); if (q.does==Does::Keep) { const double T=(Tw+d.T[std::size_t(R+main_[A])])*.5; o.need[int(Need::Keep)]+=v*std::clamp(1.15-.02*(T-8),.5,1.2); } else { const int k=q.does==Does::Rest ? int(Need::Rest) : q.does==Does::Cook ? int(Need::Cook) : q.does==Does::Wash ? int(Need::Wash) : int(Need::Work); o.need[std::size_t(k)]+=v; } if (q.does==Does::Rest || q.does==Does::Fine || q.does==Does::Make) o.need[int(Need::Warm)]+=q.heads*enough*.3*(openCold-cold*MJ*price_*.5); }
         const double hours=w.night ? .3 : q.does==Does::Keep || q.does==Does::Wash ? 0 : .25; const double openHot=idle(summer+P.dayC+P.sunK*.5); double cooled=hot; if (sheltered>.9 && t.cools<shelter::kNone) cooled=std::min(hot,60*t.cools*200/std::max(1,s.people)); o.need[int(Need::Cool)]+=q.heads*enough*hours*(openHot-cooled);
         // GIVEN(smoke): a year in the smoke of an open fire takes some two weeks of life from everyone; by what lungs bear.
         o.need[int(Need::Smoke)]-=q.heads*enough*(w.night ? .4 : q.does==Does::Cook ? .5 : .3)*330*t.hand*std::min(1.5,smoke); }
@@ -235,6 +240,14 @@ struct Trials {
         for (int side=2;side<=std::min({6,s.wide-2,s.deep-2});++side) for (int o=0;o<int(s.skins.size());++o) for (int r=0;r<int(s.roofs.size());++r) { p.make(s.wide,s.deep,s.levels); p.pick=Choice{std::int8_t(o),std::int8_t(o),0,std::int8_t(r),0,0}; const int x0=(s.wide-side)/2, y0=(s.deep-side)/2; for (int y=0;y<side;++y) for (int x=0;x<side;++x) { const int i=p.at(x0+x,y0+y,0); raise(p,i); p.use[std::size_t(i)]=(parts>=32 ? 0xffffffffu : (1u<<parts)-1); } p.between(p.at(x0+side/2,y0,0),3,Edge::Leaf); const auto v=judge(s,p,desk); if (worth(v,1)>much) { much=worth(v,1); best=p; now.sum=v; } }
         now.plan=best; scale=std::max(1.,now.sum.gives/80); }
     /// The same upon itself: where land is dear a storey for everything is a poor beginning, and what comes after finds it hard to climb.
+    /// A beginning as a whole: so many storeys of so much floor in all, and what is done lies on one or another of them as the dice fall.
+    void begin(int storeys, seek::Dice& d) {
+        auto& p=now.plan; if (site->skins.empty() || site->roofs.empty()) return; const Choice pick=p.pick; double want=0; for (const auto& a:site->parts) want+=a.wantM2; want*=.6+.5*d.roll();
+        storeys=std::clamp(storeys,1,site->levels); const double m2=want/storeys/(site->g*site->g), side=std::sqrt(m2)*(.75+.5*d.roll()); const int w=std::clamp(int(side+.5),2,site->wide-2), e=std::clamp(int(m2/w+.5),2,site->deep-2), x0=(site->wide-w)/2, y0=(site->deep-e)/2;
+        p.make(site->wide,site->deep,site->levels); p.pick=pick; std::vector<std::uint32_t> on(std::size_t(storeys),0u); for (int a=0;a<parts;++a) on[std::size_t(d.pick(storeys))]|=1u<<a;
+        for (int z=0;z<storeys;++z) { for (int y=0;y<e;++y) for (int x=0;x<w;++x) { const int i=p.at(x0+x,y0+y,z); raise(p,i); p.use[std::size_t(i)]=on[std::size_t(z)]; } if (z) p.rises.push_back({std::int8_t(x0+(z&1)),std::int8_t(y0),std::int8_t(z-1),0,0}); for (int k=0;k<4;++k) { const int i=p.at(x0+(k<2 ? k ? 0 : w-1 : w/2),y0+(k<2 ? e/2 : k==2 ? e-1 : 0),z); p.between(i,k,!z && k==3 ? Edge::Leaf : site->clear>=0 ? Edge::Pane : Edge::Hole); } }
+        now.sum=judge(*site,p,desk); scale=std::max(scale,now.sum.gives/80);
+    }
     void stack(int storeys) {
         auto& p=now.plan; const int sheet=p.sheet(); int at=-1; for (int i=0;i<sheet && at<0;++i) if (p.built[std::size_t(i)]) at=i;
         if (at<0) return;
@@ -365,10 +378,12 @@ inline constexpr int kStarts=6, kMore=5; inline constexpr double kPart=.12;
 /// put on the elastic body. If it does not hold, the simple rules are made stricter and the same house is mended by a short cold search, until it does.
 class Life {
 public:
-    Life(Site s, std::uint64_t seed, int trials=30000) : site_(std::move(s)), seed_(seed), trials_(trials) { begin(trials); }
+    Life(Site s, std::uint64_t seed, int trials=30000) : site_(std::move(s)), seed_(seed), trials_(trials) {}
     Life(const Life&)=delete; Life& operator=(const Life&)=delete;
     bool step(int n) {
         if (over_) return true;
+        for (;tested_<int(site_.skins.size());++tested_) { if (n--<=0) return false; test(site_,site_.skins[std::size_t(tested_)],tested_); }
+        if (!race_ && !last_) begin(trials_);
         if (race_) { if (!race_->step(n)) return false; for (auto& q:race_->all) { tried_+=q.tried; if (q.any() && q.best()>std::max(0.,kept_.sum.net)) take(q.shape()); } race_.reset(); tasks_.clear(); return settle(); }
         if (!last_->step(n)) return false; tried_+=last_->tried; if (last_->any()) take(last_->shape()); last_.reset(); return settle();
     }
@@ -378,19 +393,29 @@ public:
     const Kept& kept() const { return kept_; } const Site& site() const { return site_; }
 private:
     Site site_; std::uint64_t seed_; int trials_, more_=0, tried_=0; std::vector<Trials> tasks_; std::unique_ptr<seek::Race<Trials>> race_; std::unique_ptr<seek::Search<Trials>> last_; Kept kept_; bool over_=false;
-    int tall_=1; void begin(int trials) { last_.reset(); race_.reset(); tasks_.assign(std::size_t(kStarts),Trials(site_)); for (int i=0;i<kStarts;++i) tasks_[std::size_t(i)].stack(1+i%3); race_=std::make_unique<seek::Race<Trials>>(tasks_,seed_,trials,kPart,0); }
+    int tall_=1; void begin(int trials) { last_.reset(); race_.reset(); tasks_.assign(std::size_t(kStarts),Trials(site_)); for (int i=0;i<kStarts;++i) { auto d=seek::dice(seed_+std::uint64_t(i)*0x2545f4914f6cdd1dull); if (i) tasks_[std::size_t(i)].begin(1+(i-1)%5,d); } race_=std::make_unique<seek::Race<Trials>>(tasks_,seed_,trials,kPart,0); }
     void take(const Trials::Shape& s) { kept_.plan=s.plan; kept_.sum=s.sum; }
     /// The elastic body has the last word. What breaks is looked at again from where it stands; when that finds nothing, from the beginning, and then a storey lower.
     bool settle() {
         if (kept_.sum.net>0) {
             kept_=tidy(site_,std::move(kept_)); std::vector<Weak> weak; const double worst=stands(site_,kept_.plan,nullptr,&weak); if (worst<=1) { kept_.tried+=tried_; return over_=true; }
             if (more_==kMore) { kept_=firm(site_,std::move(kept_)); kept_.tried+=tried_; return over_=true; }
-            site_.margin*=std::clamp(worst*1.1,1.15,1.5); distrust(weak);
+            for (int q:{int(kept_.plan.pick.outer),int(kept_.plan.pick.inner)}) site_.skins[std::size_t(q)].doubt*=std::clamp(worst*1.1,1.15,3.); if (more_>1) distrust(weak);
             if (++more_<=2) { tasks_.assign(1,Trials(site_)); auto& t=tasks_[0]; t.cold=.02; t.now.plan=kept_.plan; t.now.sum=judge(site_,kept_.plan); t.scale=std::max(1.,t.now.sum.gives/80); tall_=kept_.sum.floors; kept_={}; last_=std::make_unique<seek::Search<Trials>>(t,seek::dice(seed_+std::uint64_t(more_)*77),trials_/6,0); return false; }
             tall_=kept_.sum.floors;
         } else if (more_++>=kMore) { kept_.tried=tried_; return over_=true; }
         if (more_>3) site_.levels=std::max(1,std::min(site_.levels,tall_)-1);
         kept_={}; seed_^=0x6a09e667f3bcc909ull; begin(more_>1 ? trials_/2 : trials_); return false;
+    }
+    int tested_=0;
+    /// Before anything is looked for: a plain house of three storeys of each stuff on the elastic body, and how far the simple rule is from it. Laid stone breaks at the corners of gaps
+    /// and under floors at a tenth of what the rule takes for safe; without this the search spends itself on houses that fall.
+    static void test(const Site& s, Skin& w, int which) {
+        const int high=std::min(3,s.levels); if (high<2 || s.roofs.empty() || s.floors.empty() || w.pull<=0) return;
+        Plan p; p.make(s.wide,s.deep,s.levels); p.pick.outer=p.pick.inner=std::int8_t(which); const int side=std::min({5,s.wide-2,s.deep-2}); for (int r=0;r<int(s.roofs.size());++r) if (s.roofs[std::size_t(r)][1].can && s.roofs[std::size_t(r)][1].kgM2<s.roofs[std::size_t(p.pick.top)][1].kgM2) p.pick.top=std::int8_t(r);
+        for (int z=0;z<high;++z) for (int y=0;y<side;++y) for (int x=0;x<side;++x) { const int i=p.at(1+x,1+y,z); Trials::raise(p,i); p.use[std::size_t(i)]=1; }
+        for (int z=0;z<high;++z) for (int q=0;q<side;++q) { p.between(p.at(1+q,1+side/2,z),2,Edge::Wall); if (q&1) for (int k=0;k<4;++k) p.between(p.at(k<2 ? k ? 1 : side : 1+q,k<2 ? 1+q : k==2 ? side : 1,z),k,z || q>1 || k<3 ? Edge::Pane : Edge::Leaf); }
+        const auto v=judge(s,p); const double rule=v.pulls/s.margin; if (v.pulls<=0 || v.pulls>8) return; w.doubt=std::clamp(stands(s,p)/std::max(rule,.02)/1.6,1.,30.);
     }
     /// A stuff that broke is not trusted with as many storeys again: that of the walls outside or of those within, by where more of it broke.
     void distrust(const std::vector<Weak>& weak) {
