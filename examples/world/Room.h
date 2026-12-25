@@ -14,8 +14,9 @@ struct Room {
     struct Row { std::array<Disc,12> discs{}; int n=0; float around=0; } calm, swung;
     float fore=0, butt=0;                       // metres from its place to the foremost point of it in a fight: whatever it does; with the head down
     float low=0, high=0;                        // metres, of who flies, with the whole stroke of its wings
-    /// Kilograms of flesh such a body weighs, by its length and the width of its trunk; the size of the animal counts in the third power.
-    double mass() const { double wide=0; for (int i=0;i<calm.n;++i) wide=std::max(wide,double(calm.discs[std::size_t(i)].wide)); return std::max(.05,220*2*calm.around*4*wide*wide); }
+    /// Kilograms such a body weighs, by its length and its width from end to end, within a factor of 1.7 for nine kinds from a gazelle to an elephant (the widest
+    /// place alone would not do: it is the shield of a Triceratops, the horns of a gazelle). The size of the animal counts in the third power.
+    double mass() const { double wide=0; for (int i=0;i<calm.n;++i) { const double w=2*calm.discs[std::size_t(i)].wide; wide+=w*w/calm.n; } return std::max(.05,245*2*calm.around*wide); }
     bool known=false;                           // measured, not guessed
     bool open=false;                            // others walk through it: stalks that give way
 

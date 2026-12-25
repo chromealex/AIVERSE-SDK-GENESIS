@@ -1319,10 +1319,12 @@ async function mount(canvas, o) {
       }
       turning.delete(body); return true;
     },
+    /// What the ground of a body is made of, as a word that changes with it: places of the ground before are nowhere on the new one. Empty where nothing is known of it.
+    soil: id => (scene.bodies[names.indexOf(id)] || {}).sign || '',
     /// The finest places of a planet made from its numbers (planet/Vistas.h): [{kind, tall, water, lat, lon, distance, tilt, heading}], the last five for go(). Empty for worlds with a relief of their own.
     async vistas(id, count = 8) {
       const body = names.indexOf(id); if (body < 0 || !this.others[id]) return [];
-      for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 300) return []; await new Promise(ok => setTimeout(ok, 100)); }      // the workers have its maps by then
+      for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 300 || names[body] !== id) return []; await new Promise(ok => setTimeout(ok, 100)); }      // the workers have its maps by then
       const w = pool.filter(w => !w.dead).reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (!w || sought.has(body)) return [];
       return new Promise(ok => { sought.set(body, ok); setTimeout(() => { if (sought.get(body) === ok) { sought.delete(body); ok([]); } }, 30000); w.postMessage({ vistas: body, count }); });
     },
