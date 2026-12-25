@@ -5807,7 +5807,7 @@ GENESIS_LANG({
 "Следующая задача":"Nächste Aufgabe",
 "Все задачи":"Alle Aufgaben",
 "Решена":"Gelöst",
-"Цель проверяет тот же расчёт, что и ползунки, поэтому подходит любое решение. Если вы уже что-то собрали, это сохранится в «Моих системах».":"Das Ziel prüft dieselbe Berechnung wie die Regler, deshalb zählt jede Lösung. Haben Sie schon etwas gebaut, bleibt es in „Meine Systeme“ erhalten.",
+"Цель проверяет тот же расчёт, что и ползунки, поэтому подходит любое решение. Если вы уже что-то собрали, это останется среди сохранённых систем.":"Das Ziel prüft dieselbe Berechnung wie die Regler, deshalb zählt jede Lösung. Haben Sie schon etwas gebaut, bleibt es unter den gespeicherten Systemen erhalten.",
 "Растопить ледяной мир":"Eine Eiswelt auftauen",
 "Сделайте так, чтобы на планете Норис появилось открытое море.":"Sorgen Sie dafür, dass auf dem Planeten Noris ein offenes Meer entsteht.",
 "Кольца и две луны":"Ringe und zwei Monde",
@@ -5864,4 +5864,8 @@ GENESIS_LANG({
 "Спутник получает от звезды столько же света, сколько его планета, поэтому тёплый пояс у них общий.":"Ein Mond bekommt vom Stern so viel Licht wie sein Planet, deshalb teilen sie sich denselben warmen Gürtel.",
 "Удержать атмосферу и море может только достаточно тяжёлое тело: отсюда улетает лишь то, что быстрее {n} км/с.":"Nur ein genügend schwerer Körper hält Atmosphäre und Meer: Von hier entkommt nur, was schneller als {n} km/s ist.",
 "Приливный нагрев: {x} от прежнего.":"Gezeitenwärme: {x} des früheren Werts.",
+"Сохранённые":"Gespeichert",
+"Сохранённые системы":"Gespeicherte Systeme",
+"Пустая, со звездой как Солнце":"Leer, mit einem Stern wie die Sonne",
+"Создать систему":"System erstellen",
 });
