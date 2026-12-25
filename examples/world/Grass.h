@@ -78,6 +78,18 @@ public:
         rows_.resize(std::size_t(kRow)*kList*4); return true;
     }
     void wants(std::vector<Want>& out) override { out.insert(out.end(),missing_.begin(),missing_.end()); }
+    int ahead(gfx::Device& dev, const Frame& f, std::vector<Want>& out) override {
+        if (f.altitude>60 || f.altitude<-1 || models_.empty() || (f.body!=body_ && now_-last_<1)) return 0;
+        if (f.body!=body_) { clear(); body_=f.body; } now_=last_=f.seconds; if (!lists(dev,true)) return 0;
+        const Vec up=normalize(f.eye); const int level=Meadow::level(f.radius); double a, b; const int face=planet::faceOf(up,a,b); const double k=std::ldexp(1.0,level), side=f.radius*planet::kPi/2/k; const int cx=int((a+1)/2*k), cy=int((b+1)/2*k), reach=int(far_/side)+1; int all=0;
+        for (int j=-reach;j<=reach;++j) for (int i=-reach;i<=reach;++i) {
+            const planet::Tile t{face,level,cx+i,cy+j}; if (t.x<0 || t.y<0 || t.x>=int(k) || t.y>=int(k)) continue;
+            const Vec there=t.at(.5,.5); const double way=std::max(0.,length(there-up)*f.radius-side*.7); if (way>far_) continue; ++all;
+            if (const auto found=map_.find(key(t)); found!=map_.end()) { found->second.seen=now_; continue; }
+            out.push_back({f.body,t,(f.needed(there*length(f.eye),side*.8)>=1 ? 2 : 1)/(1+way)});
+        }
+        return all;
+    }
     void give(gfx::Device& dev, int body, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) override {
         const auto was=map_.find(key(t)); if (body!=body_ || (was!=map_.end() && !was->second.old) || !tufts_.valid()) return;
         Patch p; p.tile=t; p.seen=now_; if (was!=map_.end()) { p.depth=was->second.depth; if (was->second.row>=0) free_.push_back(was->second.row); leave(was->second); map_.erase(was); }
