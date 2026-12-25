@@ -427,6 +427,11 @@ foreach(mode IN ITEMS 0 1)
     target_link_libraries(planet_vistas PRIVATE Threads::Threads)
     add_test(NAME planet_vistas COMMAND planet_vistas "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
     set_tests_properties(planet_vistas PROPERTIES TIMEOUT 900)
+    add_executable(planet_courses tests/PlanetCourses.cpp $<TARGET_OBJECTS:planet_open>)
+    target_include_directories(planet_courses PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(planet_courses PRIVATE Threads::Threads)
+    add_test(NAME planet_courses COMMAND planet_courses "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
+    set_tests_properties(planet_courses PROPERTIES TIMEOUT 900)
     # A dawn that comes as a wall, and the ridges of the planet it burns (examples/planet/DawnFront.h, Razors.h, docs/alien-systems.md).
     add_executable(planet_dawn tests/PlanetDawn.cpp)
     target_include_directories(planet_dawn PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -506,7 +511,7 @@ foreach(mode IN ITEMS 0 1)
     # MSVC takes gigabytes for each of these: one at a time, and only what is marked inline goes into its caller.
     if(MSVC)
         set_property(GLOBAL APPEND PROPERTY JOB_POOLS genesis_heavy=1)
-        foreach(heavy planet_open planet_patches planet_vistas sea_volcanoes)
+        foreach(heavy planet_open planet_patches planet_vistas planet_courses sea_volcanoes)
             set_property(TARGET ${heavy} PROPERTY JOB_POOL_COMPILE genesis_heavy)
             target_compile_options(${heavy} PRIVATE /Ob1)
         endforeach()
@@ -904,6 +909,12 @@ add_test(NAME world_tread COMMAND world_tread "${CMAKE_SOURCE_DIR}/examples/worl
          "${CMAKE_SOURCE_DIR}/examples/world/bygone.json" "${CMAKE_SOURCE_DIR}/examples/world/bygone"
          "${CMAKE_SOURCE_DIR}/examples/world/animals/clinker.ink.glb.gz" 0.48 "${CMAKE_SOURCE_DIR}/examples/world/animals/clinker.slate.glb.gz" 0.48)
 # The skin of every animal in every clip and on hills: no holes, no limbs that leave the body, no tears (docs/world-viewer.md).
+# Mouths of animals: the lower jaw is parted when a model is loaded (examples/world/Jaw.h).
+add_executable(world_jaw examples/world/jaw_check.cpp "${AIVERSE_ROOT}/engine/render/Animation.cpp")
+target_include_directories(world_jaw PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}" "${AIVERSE_ROOT}/libraries/include")
+target_compile_options(world_jaw PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffunction-sections -fdata-sections>)
+target_link_options(world_jaw PRIVATE $<$<PLATFORM_ID:Linux>:-Wl,--gc-sections> $<$<PLATFORM_ID:Darwin>:-Wl,-dead_strip>)
+add_test(NAME world_jaw COMMAND world_jaw "${CMAKE_SOURCE_DIR}/examples/world/animals" "${CMAKE_SOURCE_DIR}/examples/world/bygone")
 find_package(Threads REQUIRED)
 add_executable(world_skin examples/world/skin_check.cpp "${AIVERSE_ROOT}/engine/render/Animation.cpp")
 target_include_directories(world_skin PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}" "${AIVERSE_ROOT}/libraries/include")
@@ -1039,6 +1050,7 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     add_test(NAME system_lives COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/lives.js")   # double stars grow old (docs/odd-stars.md)
     add_test(NAME site_arc COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_arc.js")
     add_test(NAME site_tabs COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/tabs.js")   # a press on a tab: the menu and the camera at once
+    add_test(NAME site_places COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/places.js")   # names of places go with the ground they were on
     add_test(NAME site_skies COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_skies.js")   # constellations, words of black holes
     add_test(NAME world_gas_giants COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/gas_giants.js")   # giants of other stars (docs/giants.md)
     add_test(NAME world_gas_check COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tools/world/gas_check.mjs")
