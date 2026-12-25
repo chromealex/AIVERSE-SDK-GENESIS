@@ -192,6 +192,7 @@ vec3 moved(out vec3 n){ vec3 p=aAt; n=aN; int part=int(aOwn.x+.5); float t=dMove
   else if(part==4){ vec3 z=vec3(0.,1.,0.), root=vec3(p.x,p.y+0.,p.z), was=root; float u=aOwn.z, a=atan(p.x,p.z); root=rolled(vec3(p.x,-.16*dFlesh.w-R*.055,p.z),aOwn.w,.93,z); p.xz=root.xz+(was.xz-was.xz); p.y=aAt.y+root.y+.16*dFlesh.w+R*.055;
     vec2 e=vec2(sin(a),cos(a)); p.xz+=(e*(sin(t*.31+aOwn.y*40.-u*3.)*.13-.10*q)+vec2(e.y,-e.x)*sin(t*.23+aOwn.y*70.-u*4.)*.16)*R*u*(.35+.65*u); }
   else if(part==3){ float u=aOwn.z, i=aOwn.y, a=i*.7854; vec2 e=vec2(sin(a),cos(a)); p.xz+=(e*(.10*sin(t*.27+i*1.9-u*2.6)+.16*u*dMove.w-.20*q*u)+vec2(e.y,-e.x)*.12*sin(t*.21+i*2.7-u*3.1))*R*u*(.3+.7*u); p.y+=R*.05*q*(1.-u); }
+  else if(part==1&&aOwn.z<=1.){ float s=length(p.xz)-aOwn.w; if(s>0.) p=rolled(p,aOwn.w,s/dLook.x,n); }
   else if(part==1&&aOwn.z>1.){ float u=aOwn.z-1.; p.xz*=1.-.16*q*u; p.y-=R*.05*q*u; }
   p.x*=dCrust.w; p.z/=dCrust.w; return p*dStone.w; }
 vec3 stood(vec3 p){ return dAt.xyz+(dX.xyz*p.x+dY.xyz*p.y+dZ.xyz*p.z)/dZ.w; }
@@ -213,6 +214,32 @@ vec4 knots(vec3 p){ vec3 i=floor(p), f=p-i, u=f*f*f*(f*(f*6.-15.)+10.), d=30.*f*
     // What it is made of at a point: colour, bent normal, how open to the sky, gloss, how much light goes through it, its own light.
     static constexpr const char* kSkin=R"(
 in vec3 vRest,vAt,vN,vPos; in vec4 vOwn;
+// Small lights, one in every square of side 1; round: how many squares go round before they come again, 0 none. At a distance their mean.
+float dots(vec2 q,float round_,float salt,float foot){ vec2 i=floor(q), f=q-i; if(round_>0.) i.x=mod(i.x,round_); vec2 j=.5+.26*vec2(knot(ivec3(i,salt)),knot(ivec3(i,salt+31.))); float s=.17+.12*knot(ivec3(i,salt+63.)), e=max(foot,.07);
+  return mix(smoothstep(s+e,s-e,length(f-j))*max(.45+.75*knot(ivec3(i,salt+95.)),0.),.05,smoothstep(.35,.9,foot)); }
+// One of the eight rings under the stone, by q, a place about its middle in radii of the stone: height over the bell. near.x: 1 where its folds can be told apart, near.y the fine ones.
+float organ(vec2 q,float id,vec2 near,out float x,out float turn){ q.y*=1.12; float s=id*2.4+dLook.w; turn=atan(q.x,q.y); x=(length(q)-.135*(1.+.13*sin(id*2.4+1.))-.005*sin(turn*5.+s)-.003*sin(turn*11.-s))/.038;
+  float fold=cos(turn*34.+1.7*sin(turn*3.+s)+x*1.3), out_=smoothstep(-.6,1.1,x), ring=exp(-x*x), in_=smoothstep(-.7,-1.3,x)*smoothstep(-3.6,-1.4,x);
+  return .010*ring+near.x*ring*(.0095*fold*(.35+.65*out_)-.0075*exp(-pow((x+.15+.12*fold)*3.4,2.)))+near.y*(.0016*ring*cos(turn*102.+x*2.5+3.*fold)+.0022*in_*cos(turn*60.+1.5*sin(turn*7.+s)+x*2.)); }
+// The bell under the stone: canals to its edge that fork and are joined by a net, folds of muscle round it, warts, and round the middle eight rings, where it carries its brood.
+void bell(vec3 p,float a,float q,float foot,float grain,inout vec3 g,inout vec3 c,inout float open,out float thin,out vec3 own){
+  float time=dMove.x, e=a*1.2732395, id=mod(floor(e),8.), k=(fract(e)-.5)*.7853982, L=dLook.y, wob=.05*sin(q*17.+2.*sin(a*3.))+.03*sin(q*41.+dLook.w); vec3 side=vec3(cos(a),0.,-sin(a)), out_=vec3(sin(a),0.,cos(a)); vec2 at=vec2(k*q,q-.56), near=vec2(smoothstep(.016,.006,foot),smoothstep(.0055,.0020,foot));
+  // Canals: one to a lappet, two from the half of the way, four near the edge. Every one a ridge with a pale wall.
+  float w1=max(q,.08), h1=(abs(fract(a*L*.15915494+wob)-.5)-.5)*6.2831853/L*w1, h2=(abs(fract(a*L*.31830989+wob*1.7)-.5)-.5)*3.1415927/L*w1, h3=(abs(fract(a*L*.63661977+wob*2.6)-.5)-.5)*1.5707963/L*w1, thick=max(.0065,foot*.8);
+  float vein=max(exp(-h1*h1/(thick*thick)),max(.8*exp(-h2*h2/(thick*thick*.45))*smoothstep(.40,.52,q),.65*exp(-h3*h3/(thick*thick*.25))*smoothstep(.66,.78,q)))*smoothstep(.10,.22,q);
+  vec4 n=knots(p/(dX.w*.055)); float net=exp(-pow(n.w/.055,2.))*near.x*smoothstep(.18,.30,q), rough=grain+.35*n.w, muscle=cos((q+.006*sin(a*L))*170.), wart=smoothstep(.45,.75,knots(p/(dX.w*.021)+9.).w)*near.x;
+  g+=side*(vein*.28*sign(sin(a*L+wob*6.2831853)))*near.x+out_*(.13*muscle*near.x*smoothstep(.35,.9,q))+n.xyz*.10*near.x*(net+.4);
+  c*=(.42+.34*rough)*(1.+.10*muscle*near.x); c=mix(c,dLeaf.rgb*.55,.45*smoothstep(-.1,.6,n.w+.4*sin(q*23.+n.w*3.))); c=mix(c,dFlesh.rgb*1.45+.05,clamp(.70*vein+.35*net+.28*wart,0.,1.)); thin=.22;
+  float run=.35+.65*pow(.5+.5*sin(q*26.-time*.8+2.*sin(a*2.)),3.), tiny=dots(vec2(a*L*6.,q*70.),L*12./2.,3.,foot*70.)*smoothstep(.12,.3,q); own=dGlow.rgb*(vein*(.10+.32*run)+.10*net+.55*tiny*run);
+  float x, turn, r=length(at); if(r<.26){
+    float h=organ(at,id,near,x,turn), z=max(foot*.6,.0011), x2, t2; vec2 d=vec2(organ(at+vec2(z,0.),id,near,x2,t2)-h,organ(at+vec2(0.,z),id,near,x2,t2)-h)/z; g+=(side*d.x+out_*d.y)*1.15;
+    float ring=smoothstep(1.55,.75,abs(x)), core=smoothstep(-.8,-1.5,x), fold=.5+.5*cos(turn*34.+1.7*sin(turn*3.+id*2.4+dLook.w)+x*1.3), cleft=exp(-pow((x+.15+.24*(fold-.5))*3.4,2.)), hair=.5+.5*cos(turn*60.+1.5*sin(turn*7.+id*2.4+dLook.w)+x*2.);
+    vec3 pulp=mix(dLeaf.rgb*.85+dGlow.rgb*.10,dFlesh.rgb*1.35+.05,near.x*(.65*fold*smoothstep(-.4,.9,x)+.10)); pulp*=1.45-near.x*(.70*cleft+.62*(1.-fold)); c=mix(c,pulp*(1.+.35*grain),ring); 
+    c=mix(c,mix(dFlesh.rgb*.30,dFlesh.rgb*1.1,near.y*pow(hair,5.)*smoothstep(-3.6,-1.2,x)),core*.85*(1.-ring)); open*=1.-near.x*ring*(.45*cleft+.25*(1.-fold))-.40*core*(1.-ring);
+    // The brood glows, every egg for itself; a brighter wave goes slowly round, in each ring with its own pace and sense.
+    float way=mod(id,2.)<.5?1.:-1., wave=pow(.5+.5*cos(turn-way*time*(.22+.05*sin(id*3.7))+id*2.1),3.), eggs=dots(vec2((turn*.15915494+.5)*96.,x*4.6),96.,id+7.,foot*110.)*smoothstep(1.35,.6,abs(x)), bright=.65+1.7*wave;
+    own=mix(own,vec3(0.),ring*.8+core*.5)+dGlow.rgb*(ring*bright*mix(.42,.16+.10*fold,near.x)+near.x*2.3*eggs*bright+.30*near.x*cleft*ring*bright+.22*near.y*pow(hair,8.)*core*(1.-ring)*smoothstep(-3.6,-1.2,x)*bright);
+  } }
 void skin(float foot,inout vec3 N,out vec3 c,out float open,out float gloss,out float thin,out vec3 own){
   int part=int(vOwn.x+.5); float R=dX.w, over=vAt.y-dAt.w, time=dMove.x; vec3 p=vRest+dLook.w*3.1, g=vec3(0.); float grain=0., l=R*.16; own=vec3(0.); thin=0.; gloss=.12; open=1.;
   if(part==0){
@@ -225,16 +252,18 @@ void skin(float foot,inout vec3 N,out vec3 c,out float open,out float gloss,out 
     float wet=max(dLook.z*(.65+.35*smoothstep(-.3,.4,wild+.8*seam)),smoothstep(1.6,.2,over-.5*wild)); if(over<0.) wet=1.; c*=mix(1.,.46,wet); gloss=mix(.10,.85,wet); open*=mix(1.,.55,seam*.6); }
   else {
     float a=atan(vRest.x,vRest.z), u=vOwn.z; l=R*.07; for(int i=0;i<SIZES-1;i++,l*=.40){ float w=smoothstep(1.5,4.,l/max(foot,1e-4)); if(w<=0.) break; vec4 e=knots(p/l+float(i)*17.); g+=e.xyz*w*.10; grain+=e.w*w*.4; } gloss=.7;
-    if(part==1){ float ribs=.5+.5*cos(a*dLook.y*2.); c=mix(dFlesh.rgb*.75,dFlesh.rgb*1.15,ribs)*(1.+.3*grain); if(u>1.){
-        // The bell under the stone: canals to the edge, and round the middle eight horseshoes, where it carries its brood.
-        float v=u-1., k=(fract(a*1.2732395)-.5)/1.2732395, ray=pow(abs(cos(a*dLook.y*.5)),22.)*smoothstep(1.,.75,v)*smoothstep(.02,.18,v); vec2 q=vec2(k*max(1.-v,.05),(1.-v)-.56); float e=abs(length(q*vec2(1.,1.15))-.135), shoe=smoothstep(.055,.020,e+.012*grain)*smoothstep(-.10,-.02,q.y+.05); 
-        c=mix(c*.62,dFlesh.rgb*1.35+.04,.55*ray); c=mix(c,dLeaf.rgb*.8+dGlow.rgb*.12,shoe*.85); g+=vec3(cos(a),0.,-sin(a))*ray*.15; thin=.25; own=dGlow.rgb*(.30*ray*(.6+.4*sin(v*20.+time*.8))+.75*shoe); } else { c=mix(c,dCrust.rgb,.5*smoothstep(.3,.0,u)); thin=.15; own=dGlow.rgb*.10*pow(ribs,6.)*smoothstep(.2,.7,u); } }
+    if(part==1){ float ribs=.5+.5*cos(a*dLook.y*2.); c=mix(dFlesh.rgb*.75,dFlesh.rgb*1.15,ribs)*(1.+.3*grain); if(u>1.) bell(p,a,vOwn.w,foot/(R*dStone.w),grain,g,c,open,thin,own);
+      else { c=mix(c,dCrust.rgb,.5*smoothstep(.3,.0,u)); thin=.15; own=dGlow.rgb*.10*pow(ribs,6.)*smoothstep(.2,.7,u); } }
     else if(part==2){
       // Veins run out from the stone and fork; between them, where the light is, the small algae live in spots that crowd toward the edge.
       float cell=a*dLook.y/6.2831853, x=abs(fract(cell)-.5)*2., ray=pow(1.-x,10.)+.8*pow(1.-abs(fract(cell*2.+.08*sin(u*9.))-.5)*2.,16.)*smoothstep(.2,.4,u)+.6*pow(1.-abs(fract(cell*4.+.12*sin(u*13.+cell))-.5)*2.,14.)*smoothstep(.5,.7,u);
-      vec4 s=knots(vec3(vRest.x,0.,vRest.z)/(R*.038)); float spot=smoothstep(-.05,.30,s.w+.25*knots(p/(R*.014)).w), leaf=smoothstep(.02,.35,u)*(.55+.45*spot); c=mix(dFlesh.rgb*(1.+.25*grain),dLeaf.rgb*(1.15+.8*spot+.3*grain),leaf*.88); c=mix(c,dFlesh.rgb*1.25+.06,clamp(ray,0.,1.)*.62);
-      float edge=smoothstep(.93,.985,u); c=mix(c,dFlesh.rgb*1.5+.10,edge*.8); thin=mix(.35,.9,u); g+=vec3(cos(a),0.,-sin(a))*(ray*.2); own=dGlow.rgb*(.42*clamp(ray,0.,1.)*smoothstep(.0,.3,u)*(.55+.45*sin(u*16.-time*.9))+.9*edge*(.6+.4*sin(a*dLook.y+time*.5))+.30*spot*smoothstep(.3,.9,u)); }
-    else if(part==3){ float b=vOwn.w, frill=pow(.5+.5*cos(b*3.+u*11.+vOwn.y),2.); c=mix(dFlesh.rgb*.62,mix(dFlesh.rgb*1.35+.05,dLeaf.rgb*1.3,.30),frill)*(1.+.45*grain); open=mix(.45,1.,frill); thin=.30+.5*frill; own=dGlow.rgb*(.55*pow(frill,3.)*(.4+.6*pow(.5+.5*sin(u*24.-time*1.1+vOwn.y*2.),3.))+.04); }
+      vec4 s=knots(vec3(vRest.x,0.,vRest.z)/(R*.038)); float spot=smoothstep(-.05,.30,s.w+.25*knots(p/(R*.014)).w), leaf=smoothstep(.02,.35,u)*(.55+.45*spot); c=mix(dFlesh.rgb*(1.+.25*grain),dLeaf.rgb*(1.15+.8*spot+.3*grain),leaf*.88); c=mix(c,dFlesh.rgb*1.25+.06,clamp(ray,0.,1.)*(vOwn.w<0.?.0:.62));
+      float near=smoothstep(.016,.006,foot/(R*dStone.w)), low=vOwn.w<0.?1.:0., rib=sin(u*95.+1.2*sin(a*dLook.y)+.8*s.w); c*=1.+near*(.05+.09*low)*rib*smoothstep(.02,.12,u); g+=vec3(sin(a),0.,cos(a))*(near*(.05+.10*low)*cos(u*95.+1.2*sin(a*dLook.y)+.8*s.w)*smoothstep(.02,.12,u))+s.xyz*.05*near;
+      float edge=smoothstep(.93,.985,u); c=mix(c,dFlesh.rgb*1.5+.10,edge*.8); thin=mix(.35,.9,u)*(1.-low*(.72*clamp(1.6*ray,0.,1.)+.16*smoothstep(-.1,.35,s.w))); c*=1.-.25*low; g+=vec3(cos(a),0.,-sin(a))*(ray*.2); own=dGlow.rgb*(.42*clamp(ray,0.,1.)*smoothstep(.0,.3,u)*(.55+.45*sin(u*16.-time*.9))+.9*edge*(.6+.4*sin(a*dLook.y+time*.5))+.30*spot*smoothstep(.3,.9,u)); }
+    else if(part==3){ float b=vOwn.w, frill=pow(.5+.5*cos(b*3.+u*11.+vOwn.y),2.); c=mix(dFlesh.rgb*.62,mix(dFlesh.rgb*1.35+.05,dLeaf.rgb*1.3,.30),frill)*(1.+.45*grain); open=mix(.45,1.,frill); thin=.30+.5*frill; own=dGlow.rgb*(.55*pow(frill,3.)*(.4+.6*pow(.5+.5*sin(u*24.-time*1.1+vOwn.y*2.),3.))+.04);
+      // The frills are pleated across and set with small mouths, each with a light of its own.
+      float f=foot/(R*dStone.w), near=smoothstep(.014,.005,f), fine=smoothstep(.005,.0018,f), way=u*210.+2.2*sin(b*3.+u*11.+vOwn.y)+1.5*sin(u*37.+vOwn.y*3.), pleat=cos(way), hem=cos(b*30.+u*40.+3.*pleat); vec3 round_=vec3(sin(b),0.,cos(b)), side=vec3(cos(b),0.,-sin(b));
+      g+=vec3(0.,1.,0.)*(near*.42*sin(way)*(.3+.7*frill))+side*(fine*.30*sin(b*30.+u*40.+3.*pleat)); c*=1.+near*.38*pleat*(.4+.6*frill)+fine*.16*hem; open*=1.-near*.30*(.5-.5*pleat); float mouth=dots(vec2(b*3.8197186,u*105.),24.,vOwn.y+17.,f*55.); c=mix(c,dFlesh.rgb*1.6+.08,.6*near*mouth); own+=dGlow.rgb*near*mouth*(.35+.9*pow(.5+.5*sin(u*24.-time*1.1+vOwn.y*2.),3.)); }
     else { c=dFlesh.rgb*1.1; thin=.9; own=dGlow.rgb*(.35+.65*pow(.5+.5*sin(vOwn.z*22.-time*1.4+vOwn.y*30.),6.)); g=vec3(0.); } }
   N=normalize(N-(g-N*dot(g,N))*(part==0?.85:.7)); }
 )";
@@ -285,7 +314,7 @@ void main(){ vec3 n; vAt=moved(n); vN=n; vRest=aAt; vOwn=aOwn; vPos=stood(vAt); 
 void main(){ mat3 m=mat3(dX.xyz,dY.xyz,dZ.xyz); float t=length(vPos), open, gloss, thin, over=vAt.y-dAt.w; if(over>.6) discard; vec3 V=-(vPos/t)*m, F=normalize(vN), N, c, own; if(dot(F,V)<0.) F=-F; N=F; skin(t*dY.w/max(dot(F,V),.3),N,c,open,gloss,thin,own);
   // The roof of stone keeps the sun from all that hangs below it.
   vec3 B=sunUnder(uUp.xyz)*m; float R=dX.w*dStone.w, roof=1., y=-.10*dFlesh.w*dStone.w; if(vOwn.x>.5&&vAt.y<y){ vec2 q=vAt.xz+B.xz*((y-vAt.y)/max(B.y,.3)); float below=clamp((y-vAt.y)/R,0.,2.), r=length(vAt.xz)/R; roof=smoothstep(.86,1.06,length(q)/R); open*=mix(1.,.35+.65*smoothstep(.55,1.35,r+.30*below),smoothstep(0.,.05,below)); }
-  vec3 day, lamp, day2, lamp2; lit(c,m*N,vPos,open,gloss,day,lamp); day*=.30+.70*roof; vec3 thro=c*(.6+.8*c/max(max(c.r,max(c.g,c.b)),.01)); lit(thro,-(m*N),vPos,open,0.,day2,lamp2); day+=day2*thin*(.25+.75*roof)*1.25; lamp+=lamp2*thin*.6;
+  vec3 day, lamp, day2, lamp2; lNet=vOwn.x<.5?1.:roof*smoothstep(-.1,.4,N.y); lit(c,m*N,vPos,open,gloss,day,lamp); day*=.30+.70*roof; vec3 thro=c*(.6+.8*c/max(max(c.r,max(c.g,c.b)),.01)); lNet=.22*roof; lit(thro,-(m*N),vPos,open,0.,day2,lamp2); day+=day2*thin*(.25+.75*roof)*1.25; lamp+=lamp2*thin*.6;
   own*=(.55+2.4*lAim.w)*(vOwn.x<.5?0.:1.); float w=t*.5; vec3 T=exp(-min(uLost.rgb,vec3(.36,.080,.055))*w), glow=waterGlow(vPos/t,t*.62,uKd.w,uUp.xyz,daylight(uA.w,uSun.w));
   o=vec4(seaOut((day*T+glow)*eyeAt()+(lamp+own)*T),1.); }
 )";

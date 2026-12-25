@@ -27,6 +27,11 @@ int main() {
     for (std::uint32_t seed:{1u,4u,9u}) { Drifter::of({9.8,12,seed},k); std::size_t last=1u<<30; for (int level=0;level<3;++level) {
         const auto b=DrifterBody::make(k,level); const std::size_t bytes=b.points.size()*sizeof(world::DrifterPoint)+b.index.size()*4; check(b.index.size()%3==0 && !b.index.empty(),"triangles"); check(b.index.size()/3<(level==0 ? 120000u : level==1 ? 40000u : 4000u),"few enough triangles",double(b.index.size()/3)); check(bytes<last,"lighter from afar",double(bytes)); last=bytes;
         bool inside=true, unit=true, sane=true; for (auto i:b.index) inside&=i<b.points.size(); for (const auto& p:b.points) { const double n=std::hypot(p.normal[0],p.normal[1],p.normal[2]); unit&=std::fabs(n-1)<.01; sane&=std::isfinite(p.at[0]+p.at[1]+p.at[2]) && p.at[1]<k.rise*1.35 && std::hypot(p.at[0],p.at[2])<k.radius*k.skirt*1.35; }
+        // Seen from below it is closed: the bell meets the lower face of the skirt all round, hides the stone, and the lip of the stone ends between the two faces.
+        double gap=0, bare_=1e9, lip=1e9;
+        for (const auto& p:b.points) { const int part=int(p.own[0]); const double r=std::hypot(p.at[0],p.at[2]), a=std::atan2(p.at[0],p.at[2]), q=r/DrifterBody::rim(k,a); if (part==DrifterBody::Stone && q<1) bare_=std::min(bare_,p.at[1]-DrifterBody::bell(k,a,q)); if (part==DrifterBody::Mantle && p.own[2]<=1) lip=std::min(lip,p.at[1]+.16*k.rise+k.radius*.104);
+            if (part==DrifterBody::Skirt && p.own[2]==0 && p.own[3]<0) gap=std::max(gap,std::fabs(p.at[1]-DrifterBody::bell(k,a,1))); }
+        check(gap<.02,"no gap between the bell and the skirt",gap); check(bare_>0,"the bell hides the stone from below",bare_); check(lip>0,"the lip does not come through the skirt",lip);
         check(inside,"indices inside"); check(unit,"unit normals"); check(sane,"a body of its size"); std::printf("seed %u level %d: %zu triangles, %.1f MB\n",seed,level,b.index.size()/3,bytes/1e6); } check(DrifterBody::top(k,0,0)>k.rise*.5 && DrifterBody::top(k,k.radius*2,0)<-1e8,"the height of its crown",DrifterBody::top(k,0,0)); }
     if (!bad) std::puts("drifters ok"); return bad ? 1 : 0;
 }

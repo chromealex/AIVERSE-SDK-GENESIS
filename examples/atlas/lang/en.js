@@ -5784,5 +5784,5 @@ GENESIS_LANG({
 "К поплавкам":"To the floaters",
 "Поплавков поблизости не нашлось.":"No floaters were found nearby.",
 "Поплавок":"Floater",
-"Живой остров: сверху камень, под ним колокол, как у медузы. Кормится светом и планктоном. Облик нарисован нами, размер выведен моделью из холода и тяжести этой планеты":"A living island: stone above, a bell like a jellyfish’s below. It feeds on light and plankton. We drew its looks; the model derived its size from the cold and gravity of this planet",
+"Живой остров: сверху камень, под ним колокол, как у медузы. Кормится светом и планктоном. Облик нарисован нами, размер тоже выбран нами: в холодном море такие крупнее":"A living island: stone above, a bell like a jellyfish’s below. It feeds on light and plankton. We drew its looks and chose its size too: in a cold sea they grow larger",
 });

@@ -5810,7 +5810,7 @@ GENESIS_LANG({
 "К гигантам глубин":"Vers les géants des abysses",
 "Море здесь мелкое, гигантов в нём нет.":"La mer est peu profonde ici, elle n’a pas de géants.",
 "Колокол":"Cloche",
-"Гигант больших глубин. Облик нарисован нами, размер выведен моделью из холода и тяжести этой планеты":"Un géant des grandes profondeurs. Nous avons dessiné son apparence ; le modèle a déduit sa taille du froid et de la gravité de cette planète",
+"Гигант больших глубин. Облик нарисован нами, размер выведен моделью из холода и тяжести этой планеты":"Un géant des grandes profondeurs. Nous avons dessiné son apparence et choisi aussi sa taille : dans une mer froide, elles sont plus grandes",
 "Попробовать задачу":"Essayer un défi",
 "Короткие задачи":"Petits défis",
 "Закончить задачу":"Terminer le défi",
@@ -5881,5 +5881,5 @@ GENESIS_LANG({
 "К поплавкам":"Vers les flotteurs",
 "Поплавков поблизости не нашлось.":"Aucun flotteur trouvé à proximité.",
 "Поплавок":"Flotteur",
-"Живой остров: сверху камень, под ним колокол, как у медузы. Кормится светом и планктоном. Облик нарисован нами, размер выведен моделью из холода и тяжести этой планеты":"Une île vivante : de la pierre au-dessus, une cloche de méduse au-dessous. Elle se nourrit de lumière et de plancton. Nous avons dessiné son apparence ; le modèle a déduit sa taille du froid et de la gravité de cette planète",
+"Живой остров: сверху камень, под ним колокол, как у медузы. Кормится светом и планктоном. Облик нарисован нами, размер тоже выбран нами: в холодном море такие крупнее":"Une île vivante : de la pierre au-dessus, une cloche de méduse au-dessous. Elle se nourrit de lumière et de plancton. Nous avons dessiné son apparence et choisi aussi sa taille : dans une mer froide, elles sont plus grandes",
 });

@@ -5810,7 +5810,7 @@ GENESIS_LANG({
 "К гигантам глубин":"Zu den Riesen der Tiefe",
 "Море здесь мелкое, гигантов в нём нет.":"Das Meer ist hier flach, Riesen gibt es darin nicht.",
 "Колокол":"Glocke",
-"Гигант больших глубин. Облик нарисован нами, размер выведен моделью из холода и тяжести этой планеты":"Ein Riese der großen Tiefen. Das Aussehen haben wir gezeichnet, die Größe hat das Modell aus der Kälte und der Schwerkraft dieses Planeten abgeleitet",
+"Гигант больших глубин. Облик нарисован нами, размер выведен моделью из холода и тяжести этой планеты":"Ein Riese der großen Tiefen. Das Aussehen haben wir gezeichnet und auch die Größe selbst gewählt: In einem kalten Meer werden sie größer",
 "Попробовать задачу":"Eine Aufgabe ausprobieren",
 "Короткие задачи":"Kurze Aufgaben",
 "Закончить задачу":"Aufgabe beenden",
@@ -5881,5 +5881,5 @@ GENESIS_LANG({
 "К поплавкам":"Zu den Treibern",
 "Поплавков поблизости не нашлось.":"In der Nähe wurden keine Treiber gefunden.",
 "Поплавок":"Treiber",
-"Живой остров: сверху камень, под ним колокол, как у медузы. Кормится светом и планктоном. Облик нарисован нами, размер выведен моделью из холода и тяжести этой планеты":"Eine lebende Insel: oben Stein, darunter eine Glocke wie bei einer Qualle. Sie ernährt sich von Licht und Plankton. Das Aussehen haben wir gezeichnet, die Größe hat das Modell aus der Kälte und der Schwerkraft dieses Planeten abgeleitet",
+"Живой остров: сверху камень, под ним колокол, как у медузы. Кормится светом и планктоном. Облик нарисован нами, размер тоже выбран нами: в холодном море такие крупнее":"Eine lebende Insel: oben Stein, darunter eine Glocke wie bei einer Qualle. Sie ernährt sich von Licht und Plankton. Das Aussehen haben wir gezeichnet und auch die Größe selbst gewählt: In einem kalten Meer werden sie größer",
 });

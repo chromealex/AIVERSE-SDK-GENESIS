@@ -5,7 +5,8 @@
 
 namespace genesis::world {
 
-/// own: which part, then its own numbers. Stone: openness, height over the middle of its plate, distance to the nearest groove. Mantle: angle, from the stone out.
+/// own: which part, then its own numbers. Stone: openness, height over the middle of its plate, distance to the nearest groove. Mantle: angle, from the stone out, metres
+/// as of the skirt; past 1 (its edge too, or the shader takes that row for the lip) it is the bell under the stone: angle, 1 at its edge to 2 in the middle, how far out of the axis, 0..1.
 /// Skirt: metres from the axis to where it begins, 0 at the stone to 1 at the edge, which side (1 above). Arm: number, along, angle about it. Thread: number, along, metres as of the skirt.
 struct DrifterPoint { float at[3], normal[3], own[4]; };
 
@@ -37,6 +38,12 @@ struct DrifterBody {
         if (groove) *groove=edge; if (mid) *mid=1-std::min(first/size/.6,1.); return h;
     }
 
+    /// Height of the bell under the stone at an angle, q: 0 in the middle to 1 at the rim of the stone.
+    static double bell(const Kind& k, double a, double q) {
+        const double e=a/(kPi/4), n=std::floor(e), x=(e-n-.5)*(kPi/4)*q, y=q-.56, d=(std::hypot(x,y*1.12)-ringWide(int(n)&7))/.038;      // the same rings as organ() in DrifterLayer.h
+        q=std::min(q,1.); return -.16*k.rise-k.radius*(.104+.10*(1-std::pow(q,8.))+.026*std::exp(-d*d))-k.keel*.75*(1-std::pow(q,1.7)); }
+    static double ringWide(int n) { return .135*(1+.13*std::sin(n*2.4+1)); }
+
 private:
     Kind k; int level=0; static constexpr double kPi=3.14159265358979323846; using V=std::array<double,3>; using W=std::array<double,4>;
     static std::uint32_t cell(std::uint32_t seed, int x, int z) { std::uint32_t h=(seed^std::uint32_t(x)*0x8DA6B343u^std::uint32_t(z)*0xD8163841u)*0x9E3779B1u; h^=h>>15; h*=0x85EBCA77u; return h^h>>13; }
@@ -66,26 +73,26 @@ private:
         // The stone from above. Rows crowd toward the rim, where it falls into the water.
         sheet(steps,round,true,[&](double u, double v) { const double a=v*2*kPi, q=(1-std::pow(1-u,1.55))*.9995, r=q*rim(k,a), x=r*std::sin(a), z=r*std::cos(a); return V{x,top(k,x,z),z}; },
             [&](double u, double v) { const double a=v*2*kPi, q=(1-std::pow(1-u,1.55))*.9995, r=q*rim(k,a); double g=1, m=0; top(k,r*std::sin(a),r*std::cos(a),&g,&m); return W{Stone,.35+.65*g,m,g}; });
-        // And from below, down to where the flesh holds it.
-        sheet(pick(26,10,4),round,true,[&](double u, double v) { const double a=v*2*kPi, q=1-.55*u, r=q*rim(k,a)*.9995; return V{r*std::sin(a),k.rise*-.16-k.keel*std::pow(std::max(1-std::pow(q,3.),0.),.6)*(1+.10*std::sin(a*7+u*9)*u),r*std::cos(a)}; },[&](double, double) { return W{Stone,.45,0,1}; });
-        // The mantle: a thick lip that grips the stone all round and goes over into the skirt.
+        // And from below. The bell covers it all, so it is only what keeps the light out of the body.
+        sheet(pick(10,6,4),round,true,[&](double u, double v) { const double a=v*2*kPi, q=1-.55*u, r=q*rim(k,a)*.9995; return V{r*std::sin(a),k.rise*-.16-k.keel*.45*std::pow(std::max(1-std::pow(q,3.),0.),.6)*(1+.10*std::sin(a*7+u*9)*u),r*std::cos(a)}; },[&](double, double) { return W{Stone,.45,0,1}; });
+        // The mantle: a thick lip that grips the stone all round and goes over into the skirt. It ends between the two faces of the skirt and rolls with it, or its edge would show below as a stray strip.
         const double low=-.16*k.rise;
-        sheet(pick(18,8,4),round,true,[&](double u, double v) { const double a=v*2*kPi, w=kPi*(.10+1.05*u), fold=1+.10*std::sin(a*k.lobes*2)*std::sin(u*kPi), thick=R*.075*fold; const double r=rim(k,a)*.985+thick*(.55-std::cos(w))*.9; return V{r*std::sin(a),low-R*.035+thick*std::sin(w)*1.15-R*.05*u,r*std::cos(a)}; },
-            [&](double u, double v) { return W{Mantle,v*2*kPi,u,0}; });
+        sheet(pick(18,8,4),round,true,[&](double u, double v) { const double a=v*2*kPi, w=kPi*(.10+.90*u), fold=1+.10*std::sin(a*k.lobes*2)*std::sin(u*kPi), thick=R*.075*fold; const double r=rim(k,a)*.985+thick*(.55-std::cos(w))*.9; return V{r*std::sin(a),low-R*.035+thick*std::sin(w)*1.15-R*.025*u,r*std::cos(a)}; },
+            [&](double u, double v) { return W{Mantle,v*2*kPi,u,rim(k,v*2*kPi)}; });
         // The skirt, two faces. Its lappets are parted by clefts, the edge is ruffled; the shader spreads and closes it.
         const int across=pick(26,20,7), about=pick(320,144,48); const auto skirt=[&](double u, double v, double side) {
             const double a=v*2*kPi, c=.5+.5*std::cos(a*k.lobes), cleft=std::pow(1-c,5.)*.30*planet::Drifter::ease((u-.42)/.58), far=(k.skirt-1)*(1-cleft)*(1+.07*std::sin(a*3+1)+.04*std::sin(a*7));
             const double r=rim(k,a)*(1-.03*u)+R*(far*u), edge=u*u*u, ruffle=R*(.030*std::sin(a*k.lobes*3+u*5)+.012*std::sin(a*k.lobes*5+2))*edge, belly=R*.040*c*std::sin(u*kPi);
             const double thick=R*(.050*std::pow(1-u,1.4)+.004); return V{r*std::sin(a),low-R*(.050+.050*u+.130*u*u*u)+ruffle+belly+side*thick,r*std::cos(a)}; };
         for (double side:{1.,-1.}) sheet(across,about,true,[&](double u, double v) { return skirt(u,v,side); },[&](double u, double v) { return W{Skirt,rim(k,v*2*kPi),u,side}; },side);
-        // The bell under the stone, closed, from which the arms hang.
-        sheet(pick(24,10,4),pick(96,40,16),true,[&](double u, double v) { const double a=v*2*kPi, r=R*(.90*std::pow(1-u,.55)+.02)*(1+.05*std::cos(a*8)*u); return V{r*std::sin(a),low-k.keel*.35-R*.10-k.keel*.9*u,r*std::cos(a)}; },[&](double u, double v) { return W{Mantle,v*2*kPi,1+u,0}; });
+        // The bell under the stone, from which the arms hang. It begins at the very edge of the skirt's lower face, which stands still there, and covers the stone from below, so nothing gapes between them; the eight rings on it stand out.
+        sheet(pick(40,14,5),pick(160,56,16),true,[&](double u, double v) { const double a=v*2*kPi, q=1-u, r=q*rim(k,a); return V{r*std::sin(a),bell(k,a,q),r*std::cos(a)}; },[&](double u, double v) { return W{Mantle,v*2*kPi,1.001+.999*u,1-u}; });
         if (level==2) return;
         // Eight arms, each a stalk with frills folded about it: with them it strains plankton out of the water.
         for (int i=0;i<8;++i) {
-            const double a=(i+.25*luck(1,std::uint32_t(i)))*2*kPi/8, out=R*(.40+.10*(i&1)), long_=R*k.arms*(.72+.28*luck(2,std::uint32_t(i))); const double y0=low-k.keel-R*.05;
+            const double a=(i+.25*luck(1,std::uint32_t(i)))*2*kPi/8, out=R*(.40+.10*(i&1)), long_=R*k.arms*(.72+.28*luck(2,std::uint32_t(i))); const double y0=bell(k,a,out/rim(k,a))+R*.08;
             const auto way=[&](double u) { const double r=out*(1+.42*std::sin(u*2.0)-.30*u); return V{r*std::sin(a),y0-long_*u,r*std::cos(a)}; };
-            sheet(pick(76,30,8),pick(20,14,6),true,[&](double u, double v) { const double b=v*2*kPi, thick=R*(.052*(1-u)+.014+.034*std::exp(-std::pow((u-.42)/.24,2))), frill=std::pow(.5+.5*std::cos(b*3+u*11+i),2.)*(.80+.20*std::sin(u*84+b*2+i))*planet::Drifter::ease(u/.12), w=thick*(1+1.35*frill)*std::min(1.,(1.001-u)*12); const V p=way(u); return V{p[0]+w*std::sin(b),p[1]-frill*thick*.6,p[2]+w*std::cos(b)}; },
+            sheet(pick(72,30,8),pick(20,14,6),true,[&](double u, double v) { const double b=v*2*kPi, thick=R*(.052*(1-u)+.014+.050*std::exp(-u*u*900)+.034*std::exp(-std::pow((u-.42)/.24,2))), frill=std::pow(.5+.5*std::cos(b*3+u*11+i),2.)*(.80+.20*std::sin(u*84+b*2+i))*planet::Drifter::ease(u/.12), w=thick*(1+1.35*frill)*std::min(1.,(1.001-u)*12); const V p=way(u); return V{p[0]+w*std::sin(b),p[1]-frill*thick*.6,p[2]+w*std::cos(b)}; },
                 [&](double u, double v) { return W{Arm,double(i),u,v*2*kPi}; });
         }
         // Long threads at the edge of the skirt.
