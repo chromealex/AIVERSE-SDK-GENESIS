@@ -174,7 +174,7 @@ EM_JS(void, pageCalm, (int on), { GLctx.calm=on; });
 EM_JS(int, pageLate, (), { const n=GLctx.late|0; GLctx.late=0; return n; });
 EM_JS(void, pageFrame, (int drawn), { Module['world'].frame(drawn); });
 EM_JS(int, pageFile, (const char* name), { return Module['world'].file(UTF8ToString(name)); });
-EM_JS(void, pageForget, (const char* name), { Module['world'].forget(UTF8ToString(name)); });
+EM_JS(std::uint8_t*, pageTake, (const char* name, int* size), { return Module['world'].take(UTF8ToString(name), size); });
 EM_JS(void, pageFail, (const char* what), { Module['world'].fail(UTF8ToString(what)); });
 
 namespace {
@@ -460,7 +460,7 @@ public:
             },
             [this](int body, Vec dir) { double h=0; return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h) ? h : NAN; },
             [this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },phone ? TrafficQuality::phone() : TrafficQuality{});
-        traffic=t.get(); traffic->clock=[this] { return wall; }; if (phone) traffic->forget=[](const std::string& name) { pageForget(("traffic/"+name).c_str()); };
+        traffic=t.get(); traffic->clock=[this] { return wall; }; traffic->take=[](const std::string& name) { Traffic::Opened o; int size[3]{}; o.pixels.reset(pageTake(("traffic/"+name).c_str(),size)); o.w=size[0]; o.h=size[1]; o.packed=size[2]; return o; };
         if (!add(std::move(t))) { traffic=nullptr; return; }
         if (cities) cities->onTracks=[this](int z, int x, int y, const std::vector<town::RailLine>& l) { if (traffic) traffic->rails(z,x,y,l); }, traffic->trains.detailed=[this](Vec d) { return cities && cities->detailed(d); };
     }
@@ -2460,10 +2460,11 @@ public:
     static std::vector<float> shadesOf(int w, int h, const std::uint8_t* rgba) {
         constexpr int W=kShades, H=W/2; if (w<W || h<H) return {};
         std::vector<float> sum(W*H), count(W*H);
-        const auto lin=[](int v) { return float(v*v)/65025; };
-        for (int y=0;y<h;++y) for (int x=0;x<w;++x) {
-            const std::uint8_t* c=rgba+(std::size_t(y)*w+x)*4; const auto to=std::size_t(y)*H/h*W+std::size_t(x)*W/w;
-            sum[to]+=.2126f*lin(c[0])+.7152f*lin(c[1])+.0722f*lin(c[2]); ++count[to];
+        float r[256], g[256], b[256]; for (int v=0;v<256;++v) { const float l=float(v*v)/65025; r[v]=.2126f*l; g[v]=.7152f*l; b[v]=.0722f*l; }
+        std::vector<int> column(static_cast<std::size_t>(w)); for (int x=0;x<w;++x) column[std::size_t(x)]=int(std::size_t(x)*W/w);
+        for (int y=0;y<h;++y) {
+            const std::uint8_t* c=rgba+std::size_t(y)*w*4; const auto row=std::size_t(y)*H/h*W;
+            for (int x=0;x<w;++x,c+=4) { const auto to=row+std::size_t(column[std::size_t(x)]); sum[to]+=r[c[0]]+g[c[1]]+b[c[2]]; ++count[to]; }
         }
         for (std::size_t i=0;i<sum.size();++i) sum[i]/=count[i];
         return sum;
@@ -2535,6 +2536,9 @@ public:
         // The finer one takes the place of the first when its last square is here.
         auto& e=extra[std::size_t(i)]; if (e.photo.valid() && w<e.photoWide) return; const bool finer=e.photo.valid() && w>e.photoWide; auto& t=finer ? e.finer : e.photo; if (!finer) e.photoWide=w;
         bool last=x+pw>=w && y+ph>=h;
+        if (!rgba) {                    // all of it at once, packed by a worker
+            const auto made=Bc7::taken(*dev,w,h,"World photo"); if (!made.valid()) return; if (t.valid()) dev->destroyTexture(t); t=made; e.packing.reset(); dirty=true;
+        } else
         if (Bc7::fits(*dev)) {          // a quarter of the memory; the texture is made when the last square is here
             if (e.packing && e.packing->width()>w) return;
             if (!e.packing || e.packing->width()!=w) e.packing=std::make_unique<Bc7>(w,h);
@@ -3845,6 +3849,10 @@ EMSCRIPTEN_KEEPALIVE void world_wood_model(const char* text, const std::uint8_t*
 EMSCRIPTEN_KEEPALIVE int world_wood_crown(const char* name, const std::uint8_t* p, int size) { return app->crown(name,p,size); }
 EMSCRIPTEN_KEEPALIVE int world_wood_more(const char* name) { return app->treeMore(name); }
 EMSCRIPTEN_KEEPALIVE int world_packs() { return app->packs(); }
+/// How the card wants its pictures packed (Bc7.h): 1 BC7, 2 ETC2, 0 not at all. Then a picture packed by a worker (world_press of Worker.cpp), right before the call that
+/// gives the picture itself; no bytes: forget it. A photo that was packed whole is given by world_photo() without pixels.
+EMSCRIPTEN_KEEPALIVE int world_presses() { return !genesis::world::Bc7::fits(*app->device()) ? 0 : genesis::world::Bc7::phone ? 2 : 1; }
+EMSCRIPTEN_KEEPALIVE void world_pressed(int w, int h, const std::uint8_t* p, int size) { genesis::world::Bc7::ready(w,h,p,std::size_t(size)); }
 EMSCRIPTEN_KEEPALIVE void world_wood_packed(const char* name, int side, const std::uint8_t* p, int size, int repeat) { app->bark(name,side,p,std::size_t(size),repeat); }
 EMSCRIPTEN_KEEPALIVE void world_wood_start(int body) { app->plant(body); }
 EMSCRIPTEN_KEEPALIVE void world_picture(int body, int what, int w, int h, const std::uint8_t* p) { app->picture(body,what,w,h,p); }

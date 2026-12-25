@@ -38,7 +38,7 @@ const DAY={mars:[-83,-8,-125],io:[-183,-143],europa:[-187,-141],enceladus:[-223,
 // The Earth: mean, season and hour of a place on the grid of 1.5 degrees, zonal air above.
 let sheet=null;
 function climate(){
-  const d=window.GenesisClimate;if(!d)return null;if(sheet)return sheet;const raw=d.planes.map((s,i)=>{const b=Uint8Array.from(atob(s),c=>c.charCodeAt(0)),a=i===4?b:new Int8Array(b.buffer);return Float32Array.from(a,x=>x*d.scale[i]);});
+  const d=window.GenesisClimate;if(!d)return null;if(sheet)return sheet;const raw=d.planes.map((s,i)=>{const t=atob(s),n=t.length,b=new Uint8Array(n),a=i===4?b:new Int8Array(b.buffer),o=new Float32Array(n),k=d.scale[i];for(let j=0;j<n;j++){b[j]=t.charCodeAt(j);o[j]=a[j]*k;}return o;});
   return sheet={...d,raw};
 }
 function earth(lat,lon,x,hour,ground,up){              // x: the season, -1 December .. 1 June; ground and up in metres above the sea

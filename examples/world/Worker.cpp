@@ -1,4 +1,5 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
+#include "Bc7.h"
 #include "CaveForm.h"
 #include "CisternForm.h"
 #include "GrottoForm.h"
@@ -511,4 +512,11 @@ EMSCRIPTEN_KEEPALIVE int world_landmark_cell(int i) { const auto& w=town::kLandm
 // A small thing stands on the ground as it is drawn close up, a building on the ground of the measured heights.
 EMSCRIPTEN_KEEPALIVE double world_landmark_high(int body, int i) { const auto& w=town::kLandmarks[std::size_t(i)]; return w.level>-1e8 ? w.level : bodies[std::size_t(body)]->height(planet::direction(w.lat,w.lon),w.clear<5 ? .5 : 30); }
 EMSCRIPTEN_KEEPALIVE double world_height(int body, double x, double y, double z, double step) { return bodies[std::size_t(body)]->height({x,y,z},step); }
+
+/// A picture packed for the card (Bc7.h) away from the page: begun, given in squares, then all levels one after another. etc: for a phone.
+EMSCRIPTEN_KEEPALIVE world::Bc7* world_press(int w, int h, int etc) { world::Bc7::phone=etc!=0; return new world::Bc7(w,h); }
+EMSCRIPTEN_KEEPALIVE void world_press_add(world::Bc7* p, int x, int y, int w, int h, const std::uint8_t* rgba) { p->add(x,y,w,h,rgba); }
+EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_press_all(world::Bc7* p) { p->finish(); return p->bytes(); }
+EMSCRIPTEN_KEEPALIVE int world_press_size(world::Bc7* p) { return int(p->size()); }
+EMSCRIPTEN_KEEPALIVE void world_press_end(world::Bc7* p) { delete p; }
 }
