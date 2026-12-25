@@ -3741,6 +3741,8 @@ EMSCRIPTEN_KEEPALIVE const double* world_under() {
 EMSCRIPTEN_KEEPALIVE const double* world_leviathan() {
     static double s[7]; std::fill(s,s+7,0.); const auto* l=app->leviathans; if (!l) return s; s[0]=double(l->kinds().size()); if (!app->submerged) return s; const auto& q=l->seen(); s[1]=q.on; s[2]=q.plan; s[3]=q.length; s[4]=q.metres; s[5]=q.calls; s[6]=q.state; return s;
 }
+/// For checks: the one that swims now, so many seconds on.
+EMSCRIPTEN_KEEPALIVE void world_leviathan_run(double seconds) { app->dirty=true; if (app->leviathans) app->leviathans->run(seconds); }
 /// Calls one, as soon as the eye is deep enough: which of its kinds, -1 the next. 0: nobody lives here.
 EMSCRIPTEN_KEEPALIVE int world_leviathan_call(int which) { app->dirty=true; return app->leviathans && app->leviathans->meet(which); }
 /// The floaters (DrifterLayer.h) of the sea at hand: do they live there, how many are in the picture; the nearest: metres to it, its width, metres of water over its stone, what it does (0 afloat, 1 closes its skirt, 2 dives, 3 under water, 4 comes up).

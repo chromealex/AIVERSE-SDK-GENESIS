@@ -81,7 +81,7 @@ public:
             const double off=k.berth()+far*.12; at_={eye[0]+to[0]*off+right[0]*side*off*.35,eye[1]-far*.8,eye[2]+to[2]*off+right[2]*side*off*.35}; at_[1]=std::max(at_[1],bed(at_[0],at_[2])+k.length*.9); yaw_=heading; climb_=1;
             if (at_[1]>eye[1]-5) return false; way_={0,1,0};
         } else {
-            at_={eye[0]+to[0]*far+right[0]*side*far*.42,eye[1]+(luck-.5)*14,eye[2]+to[2]*far+right[2]*side*far*.42};
+            at_={eye[0]+to[0]*far-right[0]*side*far*.30,eye[1]+(luck-.5)*14,eye[2]+to[2]*far-right[2]*side*far*.30};      // on the far side of the look, so that it crosses the whole of it
             // From below into the room between the bed and the eye's own depth; never over water too shallow for it.
             const double floor=bed(at_[0],at_[2])+deep; if (floor>eye[1]+far*.25) return false; at_[1]=std::max(at_[1],floor);
             yaw_=std::atan2(eye[0]-at_[0],eye[2]-at_[2]); climb_=0; way_={std::sin(yaw_),0,std::cos(yaw_)};
