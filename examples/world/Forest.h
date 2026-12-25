@@ -95,7 +95,7 @@ public:
         // Those that take the cards are built behind the picture: bake() asks when they are ready.
         dev.setDeferredShaderBuild(true);
         const bool snaps=snap_.init(dev,"forest pictures",wood+kModelHead+kSnapVs,wood+kModelIn+kSpray+kSnapFs,snap,error_) &&
-               full(dev,hollow_,"forest hollows",{std::string(kHollowFs),3,1,two}) && full(dev,half_,"forest halves",{std::string(kHalfFs),2,1,two});
+               full(dev,hollow_,"forest hollows",{std::string(kHollowFs),3,1,two}) && full(dev,half_,"forest halves",{std::string(kHalfFs),2,1,two}) && full(dev,laid_,"forest cards",{std::string(kLaidFs),1,1,{gfx::PixelFormat::RGBA8}});
         dev.setDeferredShaderBuild(false);
         bool ready=snaps && model_.init(dev,"forest models",lit+kAirOn+kModelHead+kModelVs,lit+Closeup::kNoise+Closeup::kOwnBark+kModelIn+kSpray+kDither+kModelFs,p,error_) &&
                modelCast_.init(dev,"forest model shadows",wood+kAirOff+kModelHead+kModelVs,wood+kModelIn+kSpray+kDither+kModelCastFs,cast,error_) &&
@@ -344,7 +344,7 @@ public:
         close_.shutdown(dev); for (auto& b:picked_) if (b.valid()) { dev.destroyBuffer(b); b={}; }
         if (shoots_.valid()) dev.destroyPipeline(shoots_); shoots_={};
         for (auto* s:{&model_,&modelCast_,&card_,&cardCast_,&snap_}) s->shutdown(dev);
-        hollow_.shutdown(dev); half_.shutdown(dev);
+        hollow_.shutdown(dev); half_.shutdown(dev); laid_.shutdown(dev);
     }
 
 private:
@@ -760,11 +760,11 @@ private:
         if (!s.depth.valid()) {
             if (!instant_ && now_-s.since<5) {                               // these passes wait for their programs, and so would the picture
                 using S=gfx::Device::PipelineColorWarmStatus; bool waits=false; dev.setDeferredShaderBuild(true);
-                for (const auto p:{snap_.pipe,hollow_.pipeline(),half_.pipeline()}) waits|=dev.warmPipelineColorStatus(p,gfx::PixelFormat::RGBA8)==S::Pending;
+                for (const auto p:{snap_.pipe,hollow_.pipeline(),half_.pipeline(),laid_.pipeline()}) waits|=dev.warmPipelineColorStatus(p,gfx::PixelFormat::RGBA8)==S::Pending;
                 dev.setDeferredShaderBuild(false); if (waits) return;
             }
             const int w=kSides*cellOf(l), h=kRises*cellOf(l); const auto sheet=[&](int k) { return target(dev,w>>k,h>>k,gfx::PixelFormat::RGBA8,false,"forest snap"); };
-            gfx::TextureDesc d; d.width=s.cols*w; d.height=s.rows*cellOf(l); d.renderTarget=true; d.mipLevels=kMips; d.label="forest cards"; if (!s.over) { s.skin=dev.createTexture(d); s.shape=dev.createTexture(d); }
+            gfx::TextureDesc d; d.width=s.cols*w; d.height=s.rows*cellOf(l); d.renderTarget=true; d.mipLevels=kMips; d.label="forest cards"; if (!s.over) { s.skin=dev.createTexture(d); d.width>>=roughOf(l); d.height>>=roughOf(l); d.mipLevels-=roughOf(l); s.shape=dev.createTexture(d); }
             gfx::TextureDesc z; z.width=w; z.height=h; z.format=gfx::PixelFormat::Depth; z.filter=gfx::Filter::Nearest; z.renderTarget=true; s.depth=dev.createTexture(z);
             s.colour=sheet(0); s.bend=sheet(0); for (auto& f:s.fine) for (int k=0;k<kMips;++k) f[k]=sheet(k);
             if (!instant_) return;
@@ -791,14 +791,18 @@ private:
             dev.endPass();
         }
         const int left=int(i)%s.cols*w, low=int(i)/s.cols*h;                // from below, as gl_FragCoord counts; a viewport is told from above
-        const auto pass=[&](const Program& g, gfx::TextureHandle x, gfx::TextureHandle y, gfx::TextureHandle to, gfx::TextureHandle to2, int step, int mip=-1) {
-            if (!openTargets(dev,{to,to2},false,true,std::max(mip,0))) return;
-            float u[4]={float(step),0,0,0};
-            if (mip>=0) { const int H=(s.rows*cellOf(l))>>mip; dev.setViewport({left>>mip,H-((low+h)>>mip),w>>mip,h>>mip}); u[1]=float(left>>mip); u[2]=float(low>>mip); }
+        const auto pass=[&](const Program& g, gfx::TextureHandle x, gfx::TextureHandle y, gfx::TextureHandle to, gfx::TextureHandle to2, int step) {
+            if (!openTargets(dev,{to,to2},false,true)) return;
+            const float u[4]={float(step),float(roughOf(l)),0,0};
             g.use(dev); dev.setTexture(0,x); dev.setTexture(1,y); if (&g==&hollow_) dev.setTexture(2,s.depth); dev.setUniforms(0,u,sizeof u); dev.draw(3); dev.endPass(); };
+        // One picture into its place, `level` halvings below the size of the first, `mip` of the sheet.
+        const auto lay=[&](gfx::TextureHandle x, gfx::TextureHandle to, int level, int mip) {
+            if (!openTargets(dev,{to},false,true,mip)) return;
+            const int H=(s.rows*cellOf(l))>>level; dev.setViewport({left>>level,H-((low+h)>>level),w>>level,h>>level}); const float u[4]={float(left>>level),float(low>>level),0,0};
+            laid_.use(dev); dev.setTexture(0,x); dev.setUniforms(0,u,sizeof u); dev.draw(3); dev.endPass(); };
         // The gaps between the sprays go dark, then every coarser level is the mean of the finer one.
         pass(hollow_,s.colour,s.bend,s.fine[0][0],s.fine[1][0],cellOf(l));
-        for (int k=0;k<kMips;++k) { if (k) pass(half_,s.fine[0][k-1],s.fine[1][k-1],s.fine[0][k],s.fine[1][k],2); pass(half_,s.fine[0][k],s.fine[1][k],s.skin,s.shape,1,k); }
+        for (int k=0;k<kMips;++k) { if (k) pass(half_,s.fine[0][k-1],s.fine[1][k-1],s.fine[0][k],s.fine[1][k],2); lay(s.fine[0][k],s.skin,k,k); if (const int rough=roughOf(l);k>=rough) lay(s.fine[1][k],s.shape,k,k-rough); }
     }
     static float4 color(const float* c, float k) { return {c[0]*k,c[1]*k,c[2]*k,1}; }
 
@@ -974,6 +978,8 @@ private:
     }
 
     /// A small plant is a small tree seen from farther off: by how much its distance counts.
+    /// Halvings by which the shape of the crowns is coarser than their colour: leaves are cut into the near cards of grown plants anyway, and the sheets are the largest pictures of their woods.
+    static int roughOf(const Land& l) { return l.plan.wood.own ? 1 : 0; }
     /// Pixels of a card's picture. Plants grown on the spot: as many forms as fit, with large leaves, some of them low and near, so one size for all, in a phone too.
     int cellOf(const Land& l) const { return l.plan.wood.own ? 96 : q_.cell; }
     float smaller(const Land& l, const Form& f) const { const float k=std::max(f.species && f.species->own ? .6f : 1.f,float(l.plan.wood.crownM*.5)/std::max(f.size.y,.01f)); return k<1 || l.plan.wood.lush<.3 ? k : k*1.6f; }      // a flowering floor is so full that its plants give way to their simpler meshes sooner; below 1: a grown plant with a crown wider than the wood's, whose card would come too near
@@ -1343,7 +1349,7 @@ private:
     /// Metres from a place to the middle line of a glade, heights left out.
     static double apart(const Glade& g, Vec at) { const double r=planet::length(g.a); const Vec p=planet::normalize(at)*r, a=g.a, e=planet::normalize(g.b)*r-a; return planet::length(p-a-e*std::clamp(planet::dot(p-a,e)/std::max(planet::dot(e,e),1e-9),0.,1.)); }
     std::vector<Glade> glades_; int gladeOf_=-1; Vec stood; float band_=1;
-    Closeup close_; int beside_=-1; Vec besideEye_; Shader model_, modelCast_, card_, cardCast_, snap_; gfx::PipelineHandle shoots_; Program hollow_, half_;
+    Closeup close_; int beside_=-1; Vec besideEye_; Shader model_, modelCast_, card_, cardCast_, snap_; gfx::PipelineHandle shoots_; Program hollow_, half_, laid_;
     double leaf_=1e300, floor_=0;            // metres from the eye of near() to the nearest leaf beside() found; to which the floor of a wood is drawn
     double now_=0, shadowReach_=400, fixed_=0, all_=1000; bool instant_=false, clipZero_=false, wide_=false; int drawnModels_=0, drawnCards_=0; std::size_t drawnTriangles_=0;
     static constexpr double kGather=.12;                                    // seconds that new tiles wait for each other
@@ -1582,10 +1588,15 @@ void main(){ ivec2 p=ivec2(gl_FragCoord.xy), c=ivec2(uCell.x), lo=p/c*c, hi=lo+c
   for(int i=0;i<40;i++){ float r=1.+13.*sqrt((float(i)+.5)/40.), a=float(i)*2.39996; ivec2 q=p+ivec2(round(vec2(cos(a),sin(a))*r)); if(any(lessThan(q,lo))||any(greaterThan(q,hi))) continue; float e=(d-texelFetch(tex2,q,0).r)*uCell.x; n+=1.; s+=clamp(e/r*2.2,0.,1.)*step(e,40.); }
   oN=vec4(m.rgb,m.a*pow(1.-s/max(n,1.),1.1)); }
 )";
-    // uStep: texels a side, and in yz where the picture lies on its sheet.
+    // uStep: texels a side; y: 1 where only what is covered counts for the shape, or a coarse one takes the rim of a trunk for leaves (card()).
     static constexpr const char* kHalfFs=R"(
 layout(std140) uniform U0 { vec4 uStep; }; uniform sampler2D tex0,tex1; layout(location=0) out vec4 oS; layout(location=1) out vec4 oN;
-void main(){ int n=int(uStep.x); ivec2 p=(ivec2(gl_FragCoord.xy)-ivec2(uStep.yz))*n; oS=oN=vec4(0.); for(int i=0;i<n*n;i++){ ivec2 q=p+ivec2(i%n,i/n); oS+=texelFetch(tex0,q,0); oN+=texelFetch(tex1,q,0); } oS/=float(n*n); oN/=float(n*n); }
+void main(){ int n=int(uStep.x); ivec2 p=ivec2(gl_FragCoord.xy)*n; oS=oN=vec4(0.); float w=0.; for(int i=0;i<n*n;i++){ ivec2 q=p+ivec2(i%n,i/n); vec4 c=texelFetch(tex0,q,0); float k=mix(1.,c.a+.002,uStep.y); oS+=c; oN+=texelFetch(tex1,q,0)*k; w+=k; } oS/=float(n*n); oN/=w; }
+)";
+    // uAt: where the picture lies on its sheet.
+    static constexpr const char* kLaidFs=R"(
+layout(std140) uniform U0 { vec4 uAt; }; uniform sampler2D tex0; layout(location=0) out vec4 o;
+void main(){ o=texelFetch(tex0,ivec2(gl_FragCoord.xy)-ivec2(uAt.xy),0); }
 )";
     static constexpr const char* kGround=R"( { vec4 g_leaf,g_bark,g_far,g_cell[3],g_part[3]; };
 vec3 woodTone=vec3(1.);      // the caller's: how the crowns there differ from the common ones, where a satellite has seen them
