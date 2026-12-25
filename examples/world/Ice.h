@@ -31,15 +31,17 @@ inline constexpr const char* kIceGlsl=R"(
 const vec3 kIceSea=vec3(.60,.66,.71);
 uint iceHash(ivec3 p,uint s){ uvec3 q=uvec3(p); uint h=s*0x9E3779B1u; h=(h^q.x)*0x85EBCA77u; h^=h>>15; h=(h^q.y)*0xC2B2AE3Du; h^=h>>13; h=(h^q.z)*0x27D4EB2Fu; h^=h>>16; return h*0x165667B1u^(h>>11); }
 vec3 ice3(uint h){ return vec3(h&1023u,(h>>10)&1023u,(h>>20)&1023u)/1023.; }
+// Set by a caller who sees the ice from high above: which copy of the 64 m his places are on. Then the cells never repeat; without it they do, every 64 m.
+ivec3 iceFrom=ivec3(0); int iceEndless=0;
 // The two nearest seeds of a lattice with `per` cells a metre. xy: way to them, z: hash of the nearest, w: hash of the pair.
-vec4 iceCells(vec3 q,float per,uint s,out vec3 to){ vec3 x=q*per, i=floor(x), f=x-i; int wrap=int(64.*per)-1; float d1=9., d2=9.; uint a=0u, b=0u; to=vec3(0);
+vec4 iceCells(vec3 q,float per,uint s,out vec3 to){ vec3 x=q*per, i=floor(x), f=x-i; int cells=int(64.*per), wrap=iceEndless==1?-1:cells-1; ivec3 from=iceFrom*cells; float d1=9., d2=9.; uint a=0u, b=0u; to=vec3(0);
 #if ICE_LEAN
   ivec3 low=ivec3(floor(f-.5));
   for(int z=0;z<2;z++) for(int y=0;y<2;y++) for(int k=0;k<2;k++){ ivec3 o=low+ivec3(k,y,z);
 #else
   for(int z=-1;z<2;z++) for(int y=-1;y<2;y++) for(int k=-1;k<2;k++){ ivec3 o=ivec3(k,y,z);
 #endif
-    uint h=iceHash((ivec3(i)+o)&wrap,s); vec3 e=vec3(o)+.5+(ice3(h)-.5)*.8-f; float d=dot(e,e); if(d<d1){ d2=d1; b=a; d1=d; a=h; to=e; } else if(d<d2){ d2=d; b=h; } }
+    uint h=iceHash((ivec3(i)+o+from)&wrap,s); vec3 e=vec3(o)+.5+(ice3(h)-.5)*.8-f; float d=dot(e,e); if(d<d1){ d2=d1; b=a; d1=d; a=h; to=e; } else if(d<d2){ d2=d; b=h; } }
   return vec4(sqrt(d1),sqrt(d2),float(a>>12&4095u)/4095.,float((a+b)>>12&4095u)/4095.); }
 // White fractures and bubbles inside clear ice, seen at a depth below the surface. 0 clear, 1 white.
 float iceInside(vec3 q,vec3 up,float pixel){ float w=0.; vec3 to;
