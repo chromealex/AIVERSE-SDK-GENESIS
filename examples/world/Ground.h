@@ -745,7 +745,7 @@ public:
     /// Tiles in packs. One draw a tile is nothing for a card, but a browser hands every call over to another process, and mountains take a thousand tiles, each drawn
     /// three times: into the shadows, on the sheet, in the light. So tiles share their textures: a row of a picture for the knots, three layers of a stack for the
     /// pictures, and all of one pack with the same shader and the same mesh go in one draw as copies. A phone keeps to one draw a tile: it has few of them.
-    /// GROUND_APART in the environment: one draw a tile everywhere, to hold the two pictures against each other.
+    /// Off unless GROUND_PACKS is in the environment: in Chrome on a Mac they won no frames, and a meadow took 34 s to load instead of 15 (docs/world-viewer.md).
     static constexpr int kPack=64, kOwn=7, kRows=128, kSmaller=7;      // copies a draw (a block has 16 KB for sure), numbers of four of a tile's own, tiles in a pack, sizes of a picture
     struct Pack { gfx::TextureHandle skins, knots; std::vector<int> free; };
     struct Copies { float turn[3][4], clip[16], place[4], season[4], cliff[4], own[kPack][kOwn][4]; };
@@ -862,7 +862,7 @@ public:
     std::string text(std::string s, int first=1) const { return packs ? packed(std::move(s),first) : s; }
     static std::string plain(bool lean) { return lean ? head()+words(kWet)+Forest::groundGlsl(4)+"#define LAND_FAR 1\n"+crag+lifeHigh+landFar : head()+"#define WET 1\n"+Forest::groundGlsl(4)+mariaGlsl()+crag+lifeHigh+land; }
     bool init(gfx::Device& dev, bool lean=false) {
-        lean_=lean; packs=stride==1 && !std::getenv("GROUND_APART") && dev.supportsTextureDimension(gfx::TextureDimension::Texture2DArray); if (packs) { packs_.assign(1,{}); if (!open(dev,packs_[0])) packs_.clear(), packs=false; }
+        lean_=lean; packs=stride==1 && std::getenv("GROUND_PACKS") && dev.supportsTextureDimension(gfx::TextureDimension::Texture2DArray); if (packs) { packs_.assign(1,{}); if (!open(dev,packs_[0])) packs_.clear(), packs=false; }
         const auto v=text(vertex()), l=text(plain(lean)), w=text(head()+water);
         const std::string cast=std::string(block)+kPlaceGlsl+"void main() { vec3 up,s=knot(up); gl_Position=g_clip*vec4(g_misc.w>0.5?place(s):s,1.0); }\n", dim=text(cast,0);
         gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.uniformSlots=kSunUniforms; d.textureSlots=kSunTextures;
