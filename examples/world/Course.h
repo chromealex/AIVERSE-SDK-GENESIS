@@ -418,6 +418,7 @@ public:
         const auto back=[&](Vec& v) { v=course::rotate(v,{0,1,0},-angle*keep); };
         for(Vec* v:{&spot_.direction,&aside_,&gapWay_,&point_,&eye_,&ray_,&own_.x,&own_.y,&own_.z,&stood_,&asked_}) back(*v);
         for(Vec* v:{&view_.eye,&view_.axes.x,&view_.axes.y,&view_.axes.z}) *v=course::rotate(*v,up,angle*(1-keep));
+        for(Vec* v:{&seen_.x,&seen_.y,&seen_.z}) *v=course::rotate(*v,up,angle);      // told here, go() does not count it again
     }
     /// Where the body stands in its overview: shares of the picture, radius a share of its height. A panel opens: the body slides aside.
     void layout(double x, double y, double radius) { want_={x,y,radius}; if(fresh_) have_=want_; }

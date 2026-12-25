@@ -339,6 +339,14 @@ int main() {
             leapt=std::max(leapt,leap); turned=std::max(turned,turn);
             if(leap>.6 || turn>5.5) fail("down in one go, run "+std::to_string(run)+", land "+std::to_string(h.kind)+", the pointer "+hands[hand]+": a leap of "+std::to_string(leap)+" heights, a turn of "+std::to_string(turn)+" degrees"); }
         std::printf("down in one go: at most %.2f heights and %.2f degrees a frame\n",leapt,turned);
+        // The page moves the date by several seconds at once (run%7==3: time is sped up and the scene tells the camera itself), whatever the camera does then: takes hold, comes nearer, lets go. The eye stays with the ground.
+        double thrown=0;
+        for(int run=0;run<240;++run) {
+            Space one; B b; b.id="land"; b.look=B::Globe; b.radius=6.371e6; b.pole[3]=360.9856; one.bodies.push_back(b); Land h(one); h.date=w.date; h.R=b.radius; h.at=genesis::planet::direction(46.5,8); Course c; Spot at; at.direction=h.at; at.distance=run%2 ? 1500 : 300; at.tilt=run%3 ? 1.13 : .3; c.start(h,0,at); for(int k=0;k<60;++k) c.step(h,dt);
+            const Course::Aim aim{.1,-.1,Course::kLens*1.6,Course::kLens}; Vec was=h.anchor(0).axes.in(c.view().eye); double most=0;
+            for(int k=0;k<200;++k) { if(k<20 && k%4==0) { if(run%5) c.wheel(-.2,aim); else c.wheel(-.2); } if(k==run%120) { const Axes a=h.anchor(0).axes; h.date+=6./86400; if(run%7==3) { const Axes n=h.anchor(0).axes; c.carry(n.y,std::atan2(dot(cross(a.x,n.x),n.y),dot(a.x,n.x)),0); } } c.step(h,dt); const Vec e=h.anchor(0).axes.in(c.view().eye); most=std::max(most,length(e-was)); was=e; }
+            thrown=std::max(thrown,most); if(most>at.distance*.3) fail("the date moved in frame "+std::to_string(run%120)+": the eye was thrown "+std::to_string(most)+" m"); }
+        std::printf("the date moves by six seconds: a step of %.1f m at most\n",thrown);
         // A drag and a turn of the head over hills, however flat the look: neither throws the eye. Along a flat look a turn once went round a point kilometres ahead,
         // and the eye flew over the mountains by eight of its heights in a frame.
         double dragged=0, swung=0, still=0;
