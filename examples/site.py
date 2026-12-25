@@ -378,7 +378,7 @@ def build(a):
     shutil.copytree(HERE / "site" / "ancient", a.out / "ancient")  # buttons and portraits of the Earth's past animals (docs/bygone.md)
     shutil.copytree(HERE / "site" / "films", a.out / "films")      # «Планеты из фильмов» (docs/film-planets.md)
     if a.model:                                     # «Собрать свою систему»: forge.js with the model of site/forge/build.sh beside it (docs/own-system.md)
-        shutil.copytree(HERE / "site" / "forge", a.out / "forge", ignore=lambda d, names: [n for n in names if not n.endswith((".js", ".css"))])
+        shutil.copytree(HERE / "site" / "forge", a.out / "forge", ignore=lambda d, names: [n for n in names if not n.endswith((".js", ".css", ".webp", "places"))])
         for part in ("model-core", "surface-core"):
             for kind in (".js", ".wasm"):
                 shutil.copy(a.model / (part + kind), a.out / "forge")

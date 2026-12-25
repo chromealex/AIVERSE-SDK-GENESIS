@@ -9,7 +9,8 @@
 //   GenesisSystem.posed(body)            what is asked of the ground beside the climate: the entry `globe` of examples/Globe.cpp, or null
 //   GenesisSystem.advance(sys, days)     every body goes on along its orbit
 //
-// {v: 1, name, star: {m, k, r, age}, planets: [{id, n, m, r, a, e, w, f, water, air, ring, day, tilt, seed, moons: [{id, n, r, a, f, water, air, seed}]}]}
+// {v: 1, name, place, star: {m, k, r, age}, planets: [{id, n, m, r, a, e, w, f, water, air, ring, day, tilt, seed, moons: [{id, n, r, a, f, water, air, seed}]}]}
+// place: where in the Universe it stands (places.js), only where somebody has chosen it.
 // m, r of a planet in the Earth's, a in au, of a moon km; w place of the pericentre and f mean anomaly, radians; water in the Earth's oceans
 // and air in thousandths of the Earth's, both as they are today (inventoryNow of docs/exoplanet.md); day in hours, 0: as the model says; k, r of a star only where they are measured.
 // What only some bodies have (OWN below): without it the model decides. Of both: core: how much of the radius the iron core takes (interior.js; the
@@ -18,7 +19,7 @@
 // tip: degrees of its orbit from the common plane; ringw 0..1, ringd: how wide and how thick its rings are. Of a moon: rho kg/m3, e, w and tip of its orbit (over 90: it goes backwards).
 (root => {
 'use strict';
-const O = root.GenesisOrbits || require('./orbits.js'), L = root.GenesisMoons || require('./moons.js'), A = root.GenesisAir || require('./air.js'), N = root.GenesisNature || require('./nature.js'), D = root.GenesisLava || require('./lava.js'), VERSION = 1, TAU = 2 * Math.PI, MOST = 12, MOONS = 8, YOUNGEST = .003;      // Gyr: half of the young stars have lost their disc by then, a planet stands clear (Haisch, Lada & Lada 2001, ApJ 553, L153)
+const O = root.GenesisOrbits || require('./orbits.js'), L = root.GenesisMoons || require('./moons.js'), A = root.GenesisAir || require('./air.js'), N = root.GenesisNature || require('./nature.js'), D = root.GenesisLava || require('./lava.js'), W = root.GenesisPlaces || require('./places.js'), VERSION = 1, TAU = 2 * Math.PI, MOST = 12, MOONS = 8, YOUNGEST = .003;      // Gyr: half of the young stars have lost their disc by then, a planet stands clear (Haisch, Lada & Lada 2001, ApJ 553, L153)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), num = (x, a, b, d) => Number.isFinite(+x) && x !== null && x !== '' ? clamp(+x, a, b) : d, turn = x => ((x % TAU) + TAU) % TAU;
 const LIMITS = { m: [.01, 4000], a: [.005, 80], e: [0, .9], water: [0, 2e4], air: [0, 2e5], moonR: [50, 8000], day: [0, 5000], tilt: [0, 180] };
 // Each: least, most, and what it is when nobody has asked (that is not written down).
@@ -36,7 +37,7 @@ const text = (s, n = 40) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, 
 function clean(q) {
   if (!q || typeof q !== 'object' || !Array.isArray(q.planets) || !q.star) throw new Error('not a system'); if (q.v > VERSION) throw new Error('newer version');
   const s = q.star, out = { v: VERSION, name: text(q.name) || 'GENESIS', star: { m: num(s.m, O.LIGHTEST, O.HEAVIEST, 1) }, planets: [] }, ids = new Set();
-  if (s.k) out.star.k = num(s.k, 2000, 5e4, 5772); if (s.r) out.star.r = num(s.r, .05, 30, 1); if (s.age) out.star.age = num(s.age, YOUNGEST, 2e4, 4.57);
+  if (s.k) out.star.k = num(s.k, 2000, 5e4, 5772); if (s.r) out.star.r = num(s.r, .05, 30, 1); if (s.age) out.star.age = num(s.age, YOUNGEST, 2e4, 4.57); const place = W.clean(q.place); if (place) out.place = place;
   const name = (id, sign) => { let k = /^[a-z]\d{1,4}$/.test(id) && id[0] === sign && !ids.has(id) ? id : null; for (let i = 1; !k; i++) if (!ids.has(sign + i)) k = sign + i; ids.add(k); return k; };
   for (const p of q.planets.slice(0, MOST)) {
     const m = num(p.m, ...LIMITS.m, 1), [low, high] = O.limits(m);
@@ -54,13 +55,13 @@ const full = x => +x || 0, rare = (b, kind, ids) => { const o = { ...own(b, kind
 const inOrder = q => { let m = 0; return q.planets.every((p, i) => p.id === 'p' + (i + 1) && p.moons.every(o => o.id === 'm' + ++m)); };
 function pack(q) {
   const ids = q.planets.every(p => p.id && p.moons.every(o => o.id)) && !inOrder(q), row = (b, keys) => keys.map(k => (/^[wf]$/.test(k) ? four : full)(b[k]));
-  return [VERSION, q.name, row(q.star, ['m', 'k', 'r', 'age']), q.planets.map(p => [p.n, ...row(p, ['m', 'r', 'a', 'e', 'w', 'f', 'water', 'air', 'ring', 'day', 'tilt']), p.seed, p.moons.map(o => [o.n, ...row(o, ['r', 'a', 'f', 'water', 'air']), o.seed, ...rare(o, 'moon', ids)]), ...rare(p, 'planet', ids)])];
+  return [VERSION, q.name, row(q.star, ['m', 'k', 'r', 'age']), q.planets.map(p => [p.n, ...row(p, ['m', 'r', 'a', 'e', 'w', 'f', 'water', 'air', 'ring', 'day', 'tilt']), p.seed, p.moons.map(o => [o.n, ...row(o, ['r', 'a', 'f', 'water', 'air']), o.seed, ...rare(o, 'moon', ids)]), ...rare(p, 'planet', ids)]), ...(q.place ? [q.place] : [])];
 }
 /// The same worlds, wherever they stand on their orbits just now.
 const alike = (a, b) => { const [x, y] = [a, b].map(q => JSON.stringify(pack({ ...q, planets: q.planets.map(p => ({ ...p, f: 0, moons: p.moons.map(o => ({ ...o, f: 0 })) })) }))); return x === y; };
 function unpack(l) {
-  if (!Array.isArray(l) || !Array.isArray(l[2]) || !Array.isArray(l[3])) throw new Error('not a system'); const [v, name, [m, k, r, age], planets] = l;
-  return clean({ v, name, star: { m, k: k || undefined, r: r || undefined, age: age || undefined }, planets: planets.map(([n, m, r, a, e, w, f, water, air, ring, day, tilt, seed, moons, more]) => ({ ...more, n, m, r, a, e, w, f, water, air, ring, day, tilt, seed, moons: (moons || []).map(([n, r, a, f, water, air, seed, more]) => ({ ...more, n, r, a, f, water, air, seed })) })) });
+  if (!Array.isArray(l) || !Array.isArray(l[2]) || !Array.isArray(l[3])) throw new Error('not a system'); const [v, name, [m, k, r, age], planets, place] = l;
+  return clean({ v, name, place, star: { m, k: k || undefined, r: r || undefined, age: age || undefined }, planets: planets.map(([n, m, r, a, e, w, f, water, air, ring, day, tilt, seed, moons, more]) => ({ ...more, n, m, r, a, e, w, f, water, air, ring, day, tilt, seed, moons: (moons || []).map(([n, r, a, f, water, air, seed, more]) => ({ ...more, n, r, a, f, water, air, seed })) })) });
 }
 const to64 = b => { let s = ''; for (const c of b) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }, from64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 const WIDEST = 2e5;      // bytes of a system unpacked: twelve planets with all their moons take a tenth of it, a link made to choke the page is left at that
