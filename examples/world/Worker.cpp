@@ -190,6 +190,7 @@ EMSCRIPTEN_KEEPALIVE void world_creature_drop(made::Whole* o) { delete o; }
 /// Plant `number` of the list of a planet (planet/Herbs.h) whole, for the forest: `size` pixels to a side of its leaves, so many individuals. 0: there is none.
 EMSCRIPTEN_KEEPALIVE world::Grown* world_plant(const char* json, int length, int number, int size, int variants, int packed) {
     const auto all=planet::herbs(planet::Json({json,std::size_t(length)})); if (number<0 || number>=int(all.size())) return nullptr;
+    if (all[std::size_t(number)].tallM<planet::kShrubM) variants=std::min(variants,2);         // shrubs and what is lower: two shapes, turned and larger or smaller, are enough, and every one more costs meshes and a row of cards
     auto o=world::grown(all[std::size_t(number)].genome,world::sideOf(all[std::size_t(number)].tallM,size),variants); world::pack(*o,packed); return o.release();
 }
 /// Its parts, world::Grown::kParts of them: the model, then the pictures of leaves and rind, side x side x 4 bytes, or with `packed` all their levels (GrownPack.h).

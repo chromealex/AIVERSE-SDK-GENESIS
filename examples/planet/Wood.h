@@ -35,6 +35,9 @@ struct WoodKind {
     double rocks=-1;                    // the share on rocks that float (Isles.h); below 0: as on the ground
 };
 
+/// Metres: plants grown on the spot that are lower have two shapes instead of three (Worker.cpp grows them, Forest.h counts them).
+inline constexpr double kShrubM=3;
+
 /// The trees of a planet, from `plants.canopy` of globe.json.
 struct Wood {
     double heightM=20, crownM=10;       // a grown tree; crown is a diameter and the mean distance between trunks
