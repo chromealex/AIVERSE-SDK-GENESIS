@@ -10,7 +10,7 @@ const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.
   p.on('console', m => { const t = m.text(); if (!/404/.test(t)) console.log('>', t.slice(0, 500)); }); p.on('pageerror', e => console.log('!', e.message));
   await p.goto(`http://localhost:${server.address().port}/index.html?body=moon&lean=${process.env.LEAN || 0}`); await p.waitForFunction('window.view', null, { timeout: 60000 }); await p.addStyleTag({ content: 'nav,.box,output,#names,#flight,.sticks{display:none!important}' });
   await p.evaluate(async s => { await view.system(s); }, system); await p.evaluate(i => { view.show(i, false); }, id); await p.waitForFunction(i => view.state().body === i, id, { timeout: wait }); console.log(at(), 'there');
-  const town = await p.evaluate(([i, year, index]) => view.town(i, { year, index }), [id, +year, +(process.env.INDEX || 0)]); console.log(at(), JSON.stringify(town)); if (!town) process.exit(1);
+  const town = await p.evaluate(([i, year, index]) => view.folktown(i, { year, index }), [id, +year, +(process.env.INDEX || 0)]); console.log(at(), JSON.stringify(town)); if (!town) process.exit(1);
   for (const l of (process.env.LAYER || '').split(',').filter(Boolean)) await p.evaluate(l => view.layer(l, false), l);
   for (let i = 0; i + 1 < shots.length; i += 2) {
     const [hour, east, north, distance, tilt, heading] = shots[i + 1].split(' ').map(Number), k = 180 / Math.PI / (system.planets.find(p => p.id === id).numbers.radiusKm * 1000), lat = town.lat + north * k, lon = town.lon + east * k / Math.cos(town.lat / 180 * Math.PI);

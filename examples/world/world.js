@@ -968,7 +968,7 @@ async function mount(canvas, o) {
     /// The engine sees a kind for the first time: its model is fetched.
     async sharpen(id) { const again = fine.get(id); if (again) try { await again(); } catch (e) { console.warn('world: animal: ' + e.message); } },
     /// The small folk of Clinkers.h, in cloth of two dyes; they lie with the animals.
-    /// Who lives in the settlement of town(): numbers of the bestiary of their planet, made here as its animals are.
+    /// Who lives in the settlement of folktown(): numbers of the bestiary of their planet, made here as its animals are.
     async townsman(body, who, kind, speed) { try { M._world_townsman(who, await view.beast(`gen:${names[body]}:${kind}`, '', speed)); } catch (e) { console.warn('world: townsman: ' + e.message); } },
     async clinker(coat) { try { M._world_clinker(coat, await view.beast(['clinker.ink', 'clinker.slate'][coat], view.wild ? view.wild.base : o.animals, .48)); } catch (e) { console.warn('world: clinkers: ' + e.message); } },
     async animal(body, kind) { const w = ages.twin && ages.twin.now === body ? ages.twin.wild : view.wild, own = w.table.planets[names[body]].kinds[kind % 1000], k = kind < 1000 ? own : { speed: own.speed, ...own.forms[(kind / 1000 | 0) - 1] }; try { M._world_animal(body, kind, await view.beast(k.file, w.base, k.speed)); } catch (e) { console.warn('world: ' + k.file + ': ' + e.message); } },
@@ -1306,8 +1306,8 @@ async function mount(canvas, o) {
       return new Promise(ok => { sought.set(body, ok); setTimeout(() => { if (sought.get(body) === ok) { sought.delete(body); ok([]); } }, 30000); w.postMessage({ vistas: body, count }); });
     },
     /// A settlement of the people of an invented planet in a year of their history, below zero the past; index: 0 the most peopled of that year. It stands in the scene until another is
-    /// asked for or town(null). Answers {people, carriers, lat, lon, radius}, null where nobody lives then. The first of a planet takes seconds.
-    async town(id, { year = 0, index = 0 } = {}) {
+    /// asked for or folktown(null). Answers {people, carriers, lat, lon, radius}, null where nobody lives then. The first of a planet takes seconds.
+    async folktown(id, { year = 0, index = 0 } = {}) {
       const turn = this.towning = {}; if (id === null) return void M._world_settle(-1, 0, 0); const body = names.indexOf(id); if (body < 0) return null; const [, p] = await planetOf(id); if (!p || !p.numbers) return null;
       for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 600 || this.towning !== turn) return null; await new Promise(ok => setTimeout(ok, 100)); }
       const w = pool.filter(w => !w.dead).at(-1); if (!w) return null; for (let k = 0; sought.has('township'); k++) { if (k > 600) return null; await new Promise(ok => setTimeout(ok, 100)); }      // always the same one: it keeps the history
