@@ -1119,6 +1119,10 @@ add_test(NAME dwell COMMAND dwell)
 add_executable(cells tests/Cells.cpp)
 target_include_directories(cells PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME cells COMMAND cells)
+# Of what size to cut or mould what is laid, out of hands, drying, fire and joints (src/Pieces.h, docs/pieces.md).
+add_executable(pieces tests/Pieces.cpp)
+target_include_directories(pieces PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME pieces COMMAND pieces)
 # Trials and errors that know nothing of their subject, and how a body of cells gives (src/Seek.h, src/Elastic.h).
 add_executable(seek tests/Seek.cpp)
 target_include_directories(seek PRIVATE "${CMAKE_SOURCE_DIR}/src")
