@@ -3319,6 +3319,9 @@ EMSCRIPTEN_KEEPALIVE void world_townsman(int who, int beast) { app->townsman(who
 EMSCRIPTEN_KEEPALIVE const double* world_settled() {
     static double s[9]; std::fill(s,s+9,0.); const auto& t=app->settlers; if (t.body()<0) return s; const auto up=t.over(0,0); s[0]=double(t.life().all().size()); s[1]=double(t.life().open().size()); s[2]=double(t.haul().all().size()); s[3]=t.abodes->ready(); s[4]=planet::latitude(up); s[5]=planet::longitude(up); s[6]=t.town().homes.radius; s[7]=double(t.abodes->triangles()); s[8]=t.bustle ? double(t.bustle->triangles()) : 0; return s;
 }
+/// What the walls of its houses are made of: names of examples/world/materials, one a line; the pictures of each go to world_settle_sheet(), 512 x 1024, four bytes a pixel.
+EMSCRIPTEN_KEEPALIVE const char* world_settle_sheets() { static std::string s; s.clear(); for (const auto& n:Abodes::sheets()) s+=n+'\n'; return s.c_str(); }
+EMSCRIPTEN_KEEPALIVE void world_settle_sheet(const char* name, const std::uint8_t* form, const std::uint8_t* look) { if (auto* a=app->settlers.abodes) a->sheet(*app->device(),name,form,look); app->dirty=true; }
 /// The model of the small folk a page was asked for with clinker(): beast as in world_animal().
 EMSCRIPTEN_KEEPALIVE void world_clinker(int coat, int beast) { app->clinker(coat,beast); }
 /// Looks for the nearest herd of a kind; the answer comes through world_found().
