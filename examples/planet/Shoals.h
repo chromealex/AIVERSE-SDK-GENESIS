@@ -50,7 +50,7 @@ public:
     }
 
 private:
-    static constexpr double kShore=.08;
+    static constexpr double kShore=.08, kSpread=.06;
     struct Form { Exact height, tone; std::array<double,kLanes> low{}, mat{}; std::array<std::array<double,3>,kLanes> skin{}; };      // low: 1 at the bottom of a hollow, where the finest and darkest silt lies; mat: share and colour of the microbes
     std::unique_ptr<Surface> land_; double depth_, deep_; std::array<double,3> silt_; double R_;
     struct Frame { Vec up, east, north; };
@@ -72,9 +72,12 @@ private:
         // Hollows: a third of the sea. What cuts them is as wide as the swells, so their shores wind.
         const Exact cut=part(1,310000,911u,.55)+part(0,38000,912u,.55)+part(2,5200,913u,.40)+part(1,700,914u,.16)+part(0,95,915u,.05);
         const Exact fuzz=part(2,1.3,916u,.5)+part(0,.37,917u,.45)+part(1,.09,918u,.35);
+        // A coarse mesh leaves out the smaller bends of the shores: there it has the mean of what they do, or its tiles would be shallower and lighter than the finer ones beside them.
+        double lost=0; for (const auto& [size,much]:{std::pair{310000.,.55},{38000.,.55},{5200.,.40},{700.,.16},{95.,.05}}) { const double k=keep(size,step); lost+=much*much*(1-k*k); }
+        const double half=std::sqrt(.21*.21+kSpread*lost);
         Form f; const Exact all=wide*Exact(.5)+mid*Exact(.6)+small; f.tone=wide+mid+small*Exact(1.5);
         for (int k=0;k<kLanes;++k) {
-            const double low=std::clamp((cut.v[k]-kShore)/.42,0.,1.); double hollow=low*low*(3-2*low), mound=0;
+            const double low=std::clamp(.5+(cut.v[k]-kShore-.21)/(2*half),0.,1.); double hollow=low*low*(3-2*low), mound=0;
             for (std::size_t i=0;i<springs_.size();++i) {
                 const Vec q=d[std::size_t(k)]-springs_[i].up; const double e=dot(q,springs_[i].east)*R_, n=dot(q,springs_[i].north)*R_, r=std::hypot(e,n); if (dot(d[std::size_t(k)],springs_[i].up)<0 || r>1500) continue;
                 hollow=std::max(hollow,1-soft(300,1500,r)); if (r>60 || step>4) continue;

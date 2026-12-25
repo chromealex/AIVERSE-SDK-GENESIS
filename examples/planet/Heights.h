@@ -8,6 +8,7 @@
 //   ice/n_1_2         examples/atlas/heights/ice, the surface of the polar ice
 //   shore/z/x/y       a tile of the theme `base` of Overture Maps, unzipped: the line of the sea (Shore.h)
 // A height is worked out from the direction and the mesh step alone, in doubles, smooth between the measurements.
+#include "Murk.h"
 #include "Gorges.h"
 #include "places/Relief.h"
 #include "Ground.h"
@@ -44,6 +45,10 @@ public:
         ready=levels.size()>=2;
         return ready;
     }
+    /// How thick the sea stands with silt, Murk.h. False: the file does not open.
+    bool murk(std::span<const std::uint8_t> file) { return murk_.open(file); }
+    /// The silt of the sea at a place, degrees, 0..1; 0 without the file.
+    double murk(double lat, double lon) const { return murk_.empty() ? 0 : murk_.at(lat,lon); }
     /// lakes.bin without its first four bytes: the names of the blocks and, out of zlib, the blocks (tools/globe/earth_lakes.py). After open().
     bool lakes(std::span<const std::uint8_t> names,std::span<const std::uint8_t> blocks) {
         ponds.clear(); std::size_t at=0;
@@ -217,7 +222,8 @@ public:
             if (look(z.a,s,o.height,finer,one) && (z.a==z.b || look(z.b,s,other,wide,two))) {
                 if (z.b!=z.a) { o.height+=(other-o.height)*z.mix; finer+=(wide-finer)*z.mix; one.east+=(two.east-one.east)*z.mix; one.north+=(two.north-one.north)*z.mix; }
                 if (s.lat<=84) { o.east=one.east; o.north=one.north; }
-                if (o.height<2) o.mud=silt(z.a,s);
+                // Where the sea was measured from above that is known better than by the names on a map: a creek may be clear, and a channel of the open sea thick.
+                if (o.height<2) { o.mud=silt(z.a,s); if (!murk_.empty()) o.mud=std::max(o.mud*.6,murk_.at(s.lat,s.lon)); }
                 if (built_ && !drafts && step<90) if (double w=town(built_(d))*smooth(.2,2,o.height)*std::clamp((90-step)/45,0.,1.); w>0) {
                     Slope flat{}; double h=0, coarse=0; if (look(kTown,s,h,coarse,flat,true)) { w*=smooth(1,3,h); o.height+=(h-o.height)*w; o.east+=(flat.east-o.east)*w; o.north+=(flat.north-o.north)*w; }
                 }
@@ -275,6 +281,7 @@ private:
     mutable std::unordered_map<std::uint64_t,Coast> shores;
     std::size_t keep;
     std::function<double(Vec)> built_;
+    Murk murk_;
     bool ready=false; mutable bool drafts=false; int light=0;
     double sheetStep=0;
     int sheetSize=0;

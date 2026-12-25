@@ -59,7 +59,7 @@ int main(int argc, char** argv) {
     for (int i=0;i<4;++i) lon+=(surge.before(genesis::planet::direction(lat/rad,lon/rad),jd)-arg(2,5000))/(R*std::cos(lat));
     const Vec up=genesis::planet::direction(lat/rad,lon/rad), east=genesis::planet::normalize(genesis::planet::cross(Vec{0,1,0},up)), north=genesis::planet::cross(up,east);
     const double alt=surge.heightAt(up,jd)+arg(3,2), pitch=arg(4,5)*rad, heading=(90+arg(5,0))*rad, high=arg(6,30)*rad, sunTo=(90+arg(7,30))*rad;
-    gw::Frame f; f.body=3; f.width=int(arg(8,960)); f.height=int(arg(9,540)); f.radius=R; f.altitude=alt; f.pixels=1000; f.dt=1/60.f; f.unit=std::max(1.0,alt/50); f.seconds=arg(10,20); f.julianDay=jd;
+    gw::Frame f; f.body=3; f.width=int(arg(8,960)); f.height=int(arg(9,540)); f.radius=R; f.altitude=alt; f.pixels=1000; f.dt=1/60.f; f.unit=std::clamp(arg(3,2)*.2,.002,1e6)/gw::kNear; f.seconds=arg(10,20); f.julianDay=jd;
     f.eye=up*(R+alt); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
     f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},float(pitch)));
     f.camera.fovY=float(env("FOV",.92)); f.camera.lensShift={float(env("SHIFT",0)),0}; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
