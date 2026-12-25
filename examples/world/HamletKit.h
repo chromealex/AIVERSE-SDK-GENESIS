@@ -2,6 +2,7 @@
 // What the houses, pits and machines of a desert settlement are made of (Settlement.h draws them, docs/film-planets.md): the mesh of CampForm.h with the light of
 // a place in every point, domes, walls round a pit with doors in them, vaults. Every form is counted from numbers; no model is loaded. Metres, x east, y north, z up.
 #include "CampForm.h"
+#include "../planet/Sites.h"
 #include <functional>
 
 namespace genesis::world::hamlet {
@@ -90,8 +91,8 @@ private:
 struct Wall { V mid, half; double turn=0; };
 /// near: with everything; far: under a fifth of its triangles, may be empty. Drawn as `far` from `until` metres on, not at all when smaller than a dot.
 /// step: of a part that moves, shown only while the gate of the site stands at this step; -1 always.
-/// glass: panes, drawn last; their colour is no colour but (width, height in metres, dirt), see `pane`.
-struct Form { Mesh near, far; double until=250; std::vector<Wall> walls; int step=-1; bool glass=false; };
+/// part, pose: something that moves (CrawlerCrane.h). glass: panes, drawn last; their colour is no colour but (width, height in metres, dirt), see `pane`.
+struct Form { Mesh near, far; double until=250; std::vector<Wall> walls; int step=-1; int part=0, pose=-1; bool glass=false; };
 /// One of them: place, turn in degrees, size. follows: it stands on the ground under it (outside the levelled place); else z counts from the level of the site.
 struct Stand { int form=0; double x=0, y=0, z=0, turn=0, scale=1; bool follows=false; };
 /// A gate opens for an eye nearer than `open` metres to its place and shuts beyond `shut`.
@@ -135,4 +136,7 @@ inline Mesh cloaked(double tall, Colour k, bool eyes, unsigned seed) {
 inline Mesh crate(double x, double y, double z, Colour k, Stuff s) { Mesh m; m.lit(1,0,.7,.2); m.block({0,0,z/2},{x/2,y/2,z/2},k,s); for (int i:{-1,1}) m.block({i*x*.32,0,z/2},{.03,y/2+.015,z/2+.012},k*.8,s); return m; }
 inline Mesh barrel(double r, double h, Colour k, Stuff s) { Mesh m; m.lit(1,0,.7,.2); m.turned({0,0,0},{0,0,1},{{r*.94,0},{r,.03},{r,h*.32},{r*1.04,h*.34},{r,h*.36},{r,h*.65},{r*1.04,h*.67},{r,h*.69},{r,h-.03},{r*.9,h},{0,h-.02}},14,k,s); return m; }
 
+inline Site farm();     // FarmForm.h: origin at the farm of planet/Sites.h
+inline Site crawler();// CrawlerForm.h: origin in the middle of the machine on the ground, its nose along +x
+inline Site town();// TownForm.h: origin in the middle of the town
 } // namespace genesis::world::hamlet
