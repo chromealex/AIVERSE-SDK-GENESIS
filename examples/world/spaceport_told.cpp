@@ -1,0 +1,31 @@
+// Where the peoples of a list start for space, with what, and how large their ships are in each age: out of their history (src/Nation.h), the stuffs of
+// their planet (src/Craftwork.h) and the ways up that these allow (src/Ascent.h). Reads the numbers of one planet, prints one line of JSON, nothing for
+// a planet without a people that flies. tools/world/spaceports.py asks it for every planet of examples/site/alien/systems.json and writes `spaceport` there.
+//   world_spaceport_told MOONS < numbers.json
+#include "../../src/Shipwright.h"
+#include "../../src/Vessel.h"
+#include "../planet/Imagine.h"
+#include "NationLand.h"
+#include <cstdio>
+#include <iostream>
+#include <iterator>
+namespace gp=genesis::planet; namespace gn=aiverse::genesis::nation; namespace ga=aiverse::genesis::ascent; namespace gv=aiverse::genesis::vessel;
+
+static std::string told(const std::string& body, int moons) {
+    const auto p=genesis::world::peopled(body,moons); if (!p.history.any) return {}; const gp::Json n(body); const auto now=gn::at(p.history,0); const auto& s=now.space; if (s.firstLaunch>=gn::kNever) return {};
+    const auto d=genesis::world::vec(s.pad); const auto m=gn::means(p.history.work,gn::Era::Leap); const ga::World w{n.number("gravityG",1)*9.81,n.number("radiusKm",6371)*1000,n.number("pressurePa",101325),n.number("surfaceC",15)+273.15,n.number("air.molarMg",28960)/1e6,n.number("dayHours",24)*3600};
+    ga::Means a; a.fibre={m.fibrePa,m.fibreDensity,1.5}; a.metal=std::min(1.,m.ironTonsYear/1e7); a.film=m.filmGramsM2/1000; a.power=m.placeW; // One craft of each way is built for so much (LiftForm.h); a rocket carries what its people have to carry.
+    double load=0; ga::Ascent up; for (auto [way,tonnes]:{std::pair{ga::Way::Thread,200.},{ga::Way::River,60.},{ga::Way::Beam,30.}}) if (up=ga::choose(w,a,tonnes*1000);up.can && up.way==way) { load=tonnes; break; } if (!load) load=std::max(s.cargoTonnes,7.);
+    // The years of its ships: the first start, the station, the landing, the first way to another planet, a fleet, its city round the planet at its height, the way to a star.
+    const double city=p.history.since[int(gn::Era::Whole)], year[gv::kSteps]{s.firstLaunch,s.station,s.firstLanding,s.shipsFrom,s.shipsFrom+350,city+1000,city+1500}; std::string years, watts; for (int i=0;i<gv::kSteps;++i) { char b[64]; const bool ever=year[i]<gn::kNever/2; const double e=ever ? gn::at(p.history,year[i]).population*gn::watts(p.history,year[i]) : 0; std::snprintf(b,sizeof b,"%s%.0f",i ? "," : "",ever ? year[i] : 1e6); years+=b; std::snprintf(b,sizeof b,"%s%.3g",i ? "," : "",e); watts+=b; }
+    // The ship that goes to other planets, worked out for the year of the first: sixty of them there and back and two hundred tonnes to stay.
+    namespace gs=aiverse::genesis::shipwright; std::string ship; if (year[3]<gn::kNever/2 && up.can) {
+        const auto then=gn::means(p.history.work,gn::Era::Ships); const auto& folk=p.history.folk; const int craft=int(now.ways.craft); gs::Yard y; y.home=w; y.up=up; y.folk={folk.massKg,folk.heightM,w.gravity,w.pressure,gn::watts(p.history,year[3])};
+        y.stuffs={{then.fibrePa,then.fibreDensity,1.5},then.iron && then.copper,craft==1,p.history.work.has("fusion",gn::Era::Ships),then.rocketFuel,p.history.work.has("carbon",gn::Era::Ships),then.filmGramsM2/1000,then.smeltK>0 ? std::min(then.smeltK,2800.) : 2400,craft==0 ? 900. : craft==2 ? 800. : 420.,then.placeW};
+        if (const auto s=gs::design(y,{}); s.can) { char n[32]; std::snprintf(n,sizeof n,",\"tall\":%.2f,\"ship\":[",folk.heightM); ship=n; bool first=true; for (double q:gs::pack(s)) { std::snprintf(n,sizeof n,"%s%.5g",first ? "" : ",",q); ship+=n; first=false; } ship+="]"; }
+    }
+    char b[1100]; std::snprintf(b,sizeof b,"{\"lat\":%.4f,\"lon\":%.4f,\"tonnes\":%.0f,\"craft\":%d,\"way\":%d,\"stuffs\":{\"fibrePa\":%.3g,\"fibreDensity\":%.0f,\"metal\":%.2g,\"film\":%.3g,\"power\":%.2g},\"years\":[%s],\"watts\":[%s]",gp::latitude(d),gp::longitude(d),load,int(now.ways.craft),up.can ? int(up.way) : 0,a.fibre.strong,a.fibre.dense,a.metal,a.film,a.power,years.c_str(),watts.c_str()); return b+ship+"}";
+}
+int main(int argc, char** argv) {
+    const std::string body{std::istreambuf_iterator<char>(std::cin),{}}, line=told(body,argc>1 ? std::atoi(argv[1]) : 0); if (!line.empty()) std::puts(line.c_str()); return 0;
+}

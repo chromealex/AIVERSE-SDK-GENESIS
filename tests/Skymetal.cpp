@@ -19,8 +19,13 @@ std::vector<People> peoples() {
     const std::uint64_t seeds[]{4468190397735251018ull,3494234200859727643ull,13215072922352740745ull,1}; for (int i=0;i<4;++i) { o[std::size_t(i)].seed=seeds[i]; ores(o[std::size_t(i)].home,seeds[i]); } return o;
 }
 }
+/// A line for each people: what it begins with, for the scene (tools/world/mines.py writes it into systems.json). after: years from the way up.
+static void tell(const People& p) {
+    const auto c=sky::caseOf(phenomena::with(p.home,p.seed),p.seed); const auto o=sky::decide(c,10,0); if (!o.goes) return; const auto& w=o.works; const auto made=[&](sky::Made m) { return w.made[std::size_t(m)]>=0 ? "true" : "false"; };
+    std::printf("{\"name\":\"%s\",\"after\":%.0f,\"kind\":%d,\"wide\":%.0f,\"light\":%.4g,\"plant\":%.4g,\"skin\":%s,\"loop\":%s,\"drinks\":%s,\"leaf\":%s,\"far\":%s}\n",p.name,o.year-upYear(c.story),int(w.rock.kind),w.rock.wide,w.lightM2,w.plant,made(sky::Made::Skin),made(sky::Made::Loop),w.by[std::size_t(sky::Need::Part)]==sky::Act::Melt ? "false" : "true",w.made[int(sky::Made::Light)]==int(Stuff::Living) ? "true" : "false",w.there ? "true" : "false");
+}
 int main(int argc, char** argv) {
-    const auto all=peoples(); int bad=0; const auto need=[&](bool ok, const char* who, const char* what) { if (!ok) { ++bad; std::printf("FAILED %s: %s\n",who,what); } }; const double rubble=argc>1 ? std::atof(argv[1]) : 1; std::vector<sky::Case> cases;
+    const auto all=peoples(); if (argc>1 && std::string(argv[1])=="told") { for (const auto& p:all) tell(p); return 0; } int bad=0; const auto need=[&](bool ok, const char* who, const char* what) { if (!ok) { ++bad; std::printf("FAILED %s: %s\n",who,what); } }; const double rubble=argc>1 ? std::atof(argv[1]) : 1; std::vector<sky::Case> cases;
     for (const auto& p:all) {
         const auto c=sky::caseOf(p.home,p.seed,rubble); const double up=upYear(c.story); const auto o=sky::decide(c,10,argc>1 ? 2000 : 0); const auto& w=o.goes ? o.works : o.nearest; std::printf("%-6s %s, %.0f years after leaving the planet; %s; cost %.3g, gives %.3g a year, %.3g kg a year\n",p.name,sky::kWhySaid[int(o.why)].en,o.year-up,sky::told(w,false).c_str(),w.once,w.use,w.kgYear);
         if (argc>1) for (const auto& q:o.later) std::printf("   %+.0f %s\n",q.year-up,sky::told(q.works,true).c_str());
