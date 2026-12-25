@@ -3,6 +3,9 @@
 // slab to a point, with landings that stand out of it like thorns; along both walls run tiers of racks where small craft hang; spires stand in the haze. Metres, z over the ground; no renderer.
 // Its air is Air.h's: aCave says that the eye is inside.
 #include "AbodeHive.h"
+#if __has_include("SkiffForm.h")
+#include "SkiffForm.h"
+#endif
 
 namespace genesis::world::abode {
 
@@ -30,11 +33,19 @@ inline void hanging(Mesh& m, V top, double R, double H, unsigned seed, const Hid
     for (int i=0;i<(fine ? 26 : 14);++i) { const double u=.05+.88*q(unsigned(1200+i)), a=q(unsigned(1230+i))*6.283, r=wide(u), L=r*.35+45+95*std::pow(q(unsigned(1260+i)),2.); const V o=top+V{0,0,-H*u}+ring(a,r*.75); const V d=unit(ring(a,1)+V{0,0,.10*(q(unsigned(1290+i))-.35)}); const double g=3.2+4.5*q(unsigned(1320+i)); limb(m,fine ? 14 : 6,fine ? 26 : 5,[=](double t) { return o+d*(L*t+r*.25*t); },[=](double e, double t) { const double s=t*8-std::floor(t*8); return g*(1.02-t)*(1+.18*(1-s)*std::min(s*7,1.))*(1+.35*std::cos(2*e)); },0,1,20,L,tone(mix(h.plate,h.pale,.2),.6),kChitin); ember(m,o+d*(L+r*.25),.5,{1.,.74,.42}); }
     strand(m,top+V{0,0,-H*.95},top+V{0,0,-H*1.12},0,R*.03,.15,tone(h.plate,.6),kChitin,fine ? 10 : 3,8); ember(m,top+V{0,0,-H*1.12},.9,{1.,.74,.42});
 }
+/// Where the racks run, and where craft hang on them or go about the hall: metres of the hall, turn of the nose from +x.
+struct Rack { V a, b; unsigned seed; }; struct Berth { V at; double turn; bool held; };
+inline constexpr double kSpur=15;
+inline std::vector<Rack> racks() { std::vector<Rack> o; for (int g:{-1,1}) for (int j=0;j<4;++j) { const double z=52+58*j, y=g*(300-14*j), x=400-34*j; o.push_back({{x*g,y,z},{-x*g,y,z},unsigned(40+j*2+(g>0))}); } return o; }      // each runs so that its side looks into the hall
+inline std::vector<Berth> berths() {
+    std::vector<Berth> o; for (const auto& r:racks()) { const V d=r.b-r.a; const double L=std::sqrt(dot(d,d)); const V T=d*(1/L), S=unit(cross({0,0,1},T)); const int n=int(L/44); for (int i=0;i<n;++i) if (chance(r.seed,unsigned(i))>.14 && chance(r.seed,unsigned(i+60))<.62) o.push_back({r.a+T*(L*(i+.5)/n)+S*(kSpur-.6),std::atan2(-S.y,-S.x),true}); }
+    for (int i=0;i<14;++i) { const double a=i*2.4, d=120+210*chance(97,unsigned(i)); o.push_back({{d*1.4*std::cos(a),d*.62*std::sin(a),90+190*chance(98,unsigned(i))},a*1.7,false}); } return o;
+}
 /// A rack: two rails with a lattice between them, gallows under it, a craft on each.
 inline void rack(Mesh& m, V a, V b, unsigned seed, const Hide& h, const Rgb& sign, bool fine) {
     const V d=b-a; const double L=std::sqrt(dot(d,d)); const V T=d*(1/L), S=unit(cross({0,0,1},T)); const Colour k=tone(mix(h.plate,h.pale,.35),.55); for (int e:{-1,1}) strand(m,a+S*(e*4.),b+S*(e*4.),0,1.1,1.1,k,kChitin,fine ? 30 : 4,fine ? 8 : 4); strand(m,a+V{0,0,6},b+V{0,0,6},0,.8,.8,k,kChitin,fine ? 30 : 4,fine ? 8 : 4);
     const int n=int(L/(fine ? 9 : 27)); for (int i=0;i<n;++i) { const V p=a+T*(L*i/n), q=a+T*(L*(i+1)/n), up{0,0,6}; for (int e:{-1,1}) { const V s=S*(e*4.); strand(m,(i%2 ? p+s : p+up),(i%2 ? q+up : q+s),.6,.42,.42,k,kChitin,fine ? 4 : 1,fine ? 5 : 3); } if (i%3==0) ember(m,p+S*4.6,.22,sign); }
-    const int craft=int(L/44); for (int i=0;i<craft;++i) if (chance(seed,unsigned(i))>.14) { const V p=a+T*(L*(i+.5)/craft); strand(m,p,p-V{0,0,9},0,1.6,.7,k,kChitin,fine ? 6 : 2,fine ? 8 : 4); craftAt(m,p-V{0,0,10.4},std::atan2(S.y,S.x),14,seed*13+unsigned(i),h,sign,fine); }
+    const int craft=int(L/44); for (int i=0;i<craft;++i) if (chance(seed,unsigned(i))>.14) { const V p=a+T*(L*(i+.5)/craft); strand(m,p,p+S*kSpur,.6,1.5,.55,k,kChitin,fine ? 8 : 2,fine ? 8 : 4); strand(m,p-V{0,0,5},p+S*(kSpur*.6),0,.8,.4,k,kChitin,fine ? 5 : 1,fine ? 6 : 3); }      // the spur a craft takes hold of with its mouth: berths()
 }
 /// The cabin of a small craft, for one who lies in it: +x ahead, its floor at z=0. Ribs and shell round an open front, plates that show signs of light (kSign), warm beads one touches.
 inline Form hiveCabin(const Land& l, const Style& s, int only=-1) {
@@ -50,6 +61,19 @@ inline Form hiveCabin(const Land& l, const Style& s, int only=-1) {
         skin(m,n(40,8),n(20,4),[=](double a, double t) { return V{-1.9+2.75*t,1.42*std::cos(a),1.05+1.12*std::sin(a)*(std::sin(a)>0 ? 1 : .95)}; },60,20,shell,kChitin,-.85,kPi+.85); skin(m,n(30,6),n(14,3),[=](double a, double t) { return V{-1.9+3*t,1.42*std::cos(a),.02+.35*std::pow(std::cos(a),4.)}; },30,20,shell,kChitin,0,kPi);
         m.settle(); }
     return f;
+}
+/// A craft of the town, its mouth at the middle, nose to +x: that of src/Skiff.h where the ships are here, else a plain one. held: at a berth, its fins along the body.
+inline Form hiveCraft(const Land& l, const Style& s, bool held, int only=-1) {
+    Form f; f.high=6; f.until=held ? 70 : 90; const Hide h=hide(l,s); for (int far=0;far<2;++far) { if (only>=0 && far!=only) continue; Mesh& m=far ? f.far : f.near; m.lit(1,0,.3,.4);
+#if __has_include("SkiffForm.h")
+        namespace sk=aiverse::genesis::skiff; static const auto craft=sk::design({9.80665*l.gravity,1.3,.029},{90,2.1,3000,true},{.seats=1,.span=14}); const auto c=[](const Rgb& k, double g) { return camp::Colour{k[0],k[1],k[2],g}; };
+        rocket::Taste t=rocket::Taste::of(17,int(rocket::Craft::Grown)); t.hull=c(mix(h.plate,h.pale,.5),.7); t.second=c(h.skin,.5); t.accent=c(h.pale,.5); t.glow=c({.62,.50,1.},1); const auto q=rocket::skiff(t,craft,2.1,1,held ? .1 : .3,held ? 1 : 0,far!=0);
+        const auto from=m.points.size(); m.points=q.points; m.index=q.index; m.low=q.low; m.high=q.high; (void)from; for (auto& p:m.points) { const auto k=rocket::Stuff(p.n[3]); p.n[3]=std::uint8_t(k==rocket::kLamp ? kGlow : k==rocket::kSail || k==rocket::kVeil ? kMembrane : k==rocket::kGlass ? kPane : k==rocket::kWeave || k==rocket::kDark ? kMembrane : kChitin); }
+#else
+        craftAt(m,{-7,0,0},0,14,held ? 5 : 9,h,{.62,.50,1.},!far);
+#endif
+        m.settle(); }
+    sky(f,4); return f;
 }
 /// part: 6 the shell and the floor, 11 what hangs, 12 racks and craft, 13 the spires within: each a form of its own, or making them would hold a picture up for half a second.
 inline Form hiveHall(const Land& l, const Style& s, int part=6, int only=-1) {
@@ -71,12 +95,10 @@ inline Form hiveHall(const Land& l, const Style& s, int part=6, int only=-1) {
         hanging(m,{90,40,kHallZ*.985},185,395,5,h,fine); hanging(m,{-330,-120,kHallZ*.88},105,250,9,h,fine); hanging(m,{400,-150,kHallZ*.82},90,210,13,h,fine);
         }
         // Tiers of racks along the walls, held by the ribs of the piers.
-        if (part==12) for (int g:{-1,1}) for (int j=0;j<4;++j) { const double z=52+58*j, y=g*(300-14*j), x=400-34*j; rack(m,{-x,y,z},{x,y,z},unsigned(40+j*2+(g>0)),h,cold,fine); if (j<3) for (int i=0;i<7;++i) { const double q=(i/3.-1)*(x-20); strand(m,{q,y,z},{q*.96,y-g*14,z+58},0,2.6,2.2,tone(mix(h.plate,h.pale,.25),.55),kChitin,n(8,2),n(8,4)); } else for (int i=0;i<7;++i) { const double q=(i/3.-1)*(x-20); strand(m,{q,y,z},vault(std::atan2(y*1.45,q),.52,.98),18,3.,4.,tone(mix(h.plate,h.pale,.25),.55),kChitin,n(12,3),n(8,4)); }
+        if (part==12) for (int g:{-1,1}) for (int j=0;j<4;++j) { const double z=52+58*j, y=g*(300-14*j), x=400-34*j; rack(m,{x*g,y,z},{-x*g,y,z},unsigned(40+j*2+(g>0)),h,cold,fine); if (j<3) for (int i=0;i<7;++i) { const double q=(i/3.-1)*(x-20); strand(m,{q,y,z},{q*.96,y-g*14,z+58},0,2.6,2.2,tone(mix(h.plate,h.pale,.25),.55),kChitin,n(8,2),n(8,4)); } else for (int i=0;i<7;++i) { const double q=(i/3.-1)*(x-20); strand(m,{q,y,z},vault(std::atan2(y*1.45,q),.52,.98),18,3.,4.,tone(mix(h.plate,h.pale,.25),.55),kChitin,n(12,3),n(8,4)); }
             if (!j) for (int i=0;i<7;++i) { const double q=(i/3.-1)*(x-20); strand(m,{q,y+g*18,-3},{q,y,z},0,5.5,2.8,tone(mix(h.plate,h.pale,.2),.55),kChitin,n(12,3),n(10,5)); } }
         // Spires that stand in the haze.
         if (part==13) for (int i=0;i<16;++i) { const int g=i%2 ? 1 : -1; const double x=-520+68*i+30*chance(91,unsigned(i)), y=g*(95+125*chance(92,unsigned(i))), H=120+190*chance(93,unsigned(i)), R=13+13*chance(94,unsigned(i)); if (std::hypot((x-90)/190,(y-40)/150)<1 && H>120) continue; const auto c=[=](double t) { return V{x+8*std::sin(t*3+i),y,H*t-3}; }; const auto r=[=](double t) { return R*(.02+.30*std::sqrt(std::max(1-t,0.))+.68*std::pow(1-t,1.3)+.24*std::exp(-std::pow((t-.55)/.08,2.))); }; armoured(m,c,r,H,n(26,8),60+unsigned(i),h,fine,1.2); for (int k=0;k<n(30,12);++k) { const double t=.12+.8*chance(95,unsigned(i*40+k)), a=k*2.4; ember(m,c(t)+ring(a,r(t)*1.09+.2),.30+.25*chance(96,unsigned(i*40+k)),k%4 ? cold : Rgb{1.,.72,.40}); } }
-        // Craft on their way.
-        if (part==12) for (int i=0;i<14;++i) { const double a=i*2.4, d=120+210*chance(97,unsigned(i)); craftAt(m,{d*1.4*std::cos(a),d*.62*std::sin(a),90+190*chance(98,unsigned(i))},a*1.7,14+5*chance(99,unsigned(i)),700+unsigned(i),h,cold,fine); }
         if (part==6) {
         // The floor, smooth from feet, lamps along the way, an apron outside.
         skin(m,n(200,40),n(60,8),[=](double a, double t) { return V{1130*t*std::cos(a),940*t*std::sin(a),.9-.55*soft(.72,.90,t)}; },1,1,tone(h.floor,.1),kTrod); skin(m,n(80,20),2,[=](double a, double t) { return V{1130*std::cos(a),940*std::sin(a),.3-90*t}; },3600,90,tone(h.plate,.4),kChitin);
