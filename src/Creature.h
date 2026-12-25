@@ -145,7 +145,8 @@ struct Flesh {
         balls.clear(); runs.clear(); for (const auto& c:cones) balls.push_back({(c.a+c.b)*.5,len(c.b-c.a)*.5+std::max(c.ra,c.rb)*std::max(1.,c.flat)});
         for (std::size_t i=0;i<cones.size();) { Run r; r.from=i; while (i<cones.size() && cones[i].chain==cones[r.from].chain) ++i; r.to=i; V m; for (std::size_t k=r.from;k<i;++k) m=m+balls[k].mid*(1./double(i-r.from)); r.all.mid=m; for (std::size_t k=r.from;k<i;++k) r.all.r=std::max(r.all.r,len(balls[k].mid-m)+balls[k].r); runs.push_back(r); }
     }
-    double at(V p) const { const double d=cone(p); return more ? more(p,d) : d; }
+    std::function<bool(V,double&)> alone;       // true where nothing else is near: the distance to it
+    double at(V p) const { if (double e=0;alone && alone(p,e)) return e; const double d=cone(p); return more ? more(p,d) : d; }
     double cone(V p) const {
         if (!runs.empty()) {
             double all=1e9; bool first=true; for (const auto& r:runs) { const double k=join[std::size_t(cones[r.from].chain)]; if (!first && len(p-r.all.mid)-r.all.r>=all+k) continue; double own=1e9;
@@ -399,7 +400,7 @@ struct Maker {
         if (g.stalk>0 || g.cover==Cover::chitin || (g.guise<10 && (g.guise || g.plan==Plan::upright))) return; const bool eats=pupilOf(g)==eye::Pupil::slit, coat=g.cover==Cover::fur || g.cover==Cover::feathers;      // under a coat the edge of the ring goes down among the roots of the hair
         for (const auto& e:eyes) { const V side=unit(cross(std::fabs(e.look.y)<.9 ? V{0,1,0} : V{0,0,1},e.look)), up=cross(e.look,side); eye::Opening o; o.front=side.z>0 ? 1 : -1; if (g.guise>=10) { o.wide=.95; o.up=.43; o.down=.36; } if (eats) { o.stern=.62; o.up=.80; o.down=.60; }
             Thin t; t.what=0; t.kind=210; const int n=24; const auto out=[&](V p, double least) { for (int k=0;k<6;++k) { const double d=flesh.at(p)-least; if (d>=0) break; p=p-flesh.slope(p,e.r*.2)*(d*.9); } return p; }; const auto onto=[&](V p, double at) { for (int k=0;k<8;++k) p=p-flesh.slope(p,e.r*.2)*((flesh.at(p)-at)*.9); return p; };
-            for (int i=-2;i<eye::kLidRows;++i) { std::vector<V> r; for (int j=0;j<=n;++j) { const double c=-2*kPi*(j%n)/n; const auto q=eye::lid(std::max(i,0),c,o); V p=e.at+(side*q[0]+up*q[1]+e.look*q[2])*e.r; if (i<0) { const V d=side*std::cos(c)+up*std::sin(c); const double over=std::max(0.,flesh.at(p)/e.r); p=onto(p+d*(e.r*((i<-1 ? .70 : .30)*(g.guise>=10 ? 1.5 : coat ? .55 : 1.)+over*(i<-1 ? 1.5 : .8))),e.r*(g.guise>=10 ? (i<-1 ? -.10 : .004) : i<-1 ? (coat ? -.55 : -.16) : coat ? -.16 : .01)); } else if (i<6) p=out(p,e.r*(g.guise>=10 ? .022 : i<1 ? .07 : .05)); r.push_back(p); } t.rows.push_back(r); t.weights.push_back({{e.bone,1.}}); }
+            for (int i=-2;i<eye::kLidRows;++i) { std::vector<V> r; for (int j=0;j<=n;++j) { const double c=-2*kPi*(j%n)/n; auto q=eye::lid(std::max(i,0),c,o); if (const double r=std::sqrt(q[0]*q[0]+q[1]*q[1]+q[2]*q[2]);g.guise>=10 && r>1.06) for (auto& k:q) k*=(1.06+(r-1.065)*.42)/r; V p=e.at+(side*q[0]+up*q[1]+e.look*q[2])*e.r; if (i<0) { const V d=side*std::cos(c)+up*std::sin(c); const double over=std::max(0.,flesh.at(p)/e.r); p=onto(p+d*(e.r*((i<-1 ? .70 : .30)*(g.guise>=10 ? 1.5 : coat ? .55 : 1.)+over*(i<-1 ? 1.5 : .8))),e.r*(g.guise>=10 ? (i<-1 ? -.10 : .004) : i<-1 ? (coat ? -.55 : -.16) : coat ? -.16 : .01)); } else if (i<6) p=out(p,e.r*(g.guise>=10 ? .022 : i<1 ? .07 : .05)); r.push_back(p); } t.rows.push_back(r); t.weights.push_back({{e.bone,1.}}); }
             thin.push_back(std::move(t)); }
     }
     void ornaments() {
