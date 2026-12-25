@@ -10,7 +10,8 @@ int find(const Site& s, Kind k) { for (std::size_t i=0;i<s.have.size();++i) if (
 void box(Block& b, int x0, int x1, int y0, int y1, int z0, int z1, int k) { for (int z=z0;z<=z1;++z) for (int y=y0;y<=y1;++y) for (int x=x0;x<=x1;++x) b.s[std::size_t(b.at(x,y,z))]=std::uint8_t(k); }
 }
 int main() {
-    Site s; auto& p=s.place; p.gravity=9.81; p.warmC=10; p.seasonC=8; p.dayC=6; p.quake=0; p.stormMps=0; p.rainMm=700; auto& t=s.time; t.stay=20; t.foodHours=.9*3000/(100*3.156e7/1e6); t.fuelHours=.1; t.spare=1; t.haulKm=.4; s.people=8; Hands h; h.plants=h.fire=true; s.have=stuffs(h,s.body.heightM/4.5,t.fuelHours);
+    // Evenness by itself: where air is reckoned a hole is left for the smoke, and that is no flaw (the last check).
+    Site s; s.airs=false; auto& p=s.place; p.gravity=9.81; p.warmC=10; p.seasonC=8; p.dayC=6; p.quake=0; p.stormMps=0; p.rainMm=700; auto& t=s.time; t.stay=20; t.foodHours=.9*3000/(100*3.156e7/1e6); t.fuelHours=.1; t.spare=1; t.haulKm=.4; s.people=8; Hands h; h.plants=h.fire=true; s.have=stuffs(h,s.body.heightM/4.5,t.fuelHours);
     const int cob=find(s,Kind::Cob), thatch=find(s,Kind::Thatch); const Block bare=ground(s,14,9,4); const int g=bare.ground;
     auto flat=bare; box(flat,3,10,3,10,g,g+4,cob); box(flat,4,9,4,9,g,g+3,0); box(flat,3,3,6,7,g,g+2,0);
     check(truing::rough(s,bare).hours==0 && truing::rough(s,bare).planes==0,"open ground is uneven",truing::rough(s,bare).hours); const auto even=truing::rough(s,flat);
@@ -23,6 +24,7 @@ int main() {
     { auto thin=s; const int half=truing::thinner(thin,cob,.5); check(half && std::fabs(thin.have[std::size_t(half-1)].thick-s.have[std::size_t(cob-1)].thick*.5)<1e-9 && truing::thinner(thin,cob,.5)==half,"a thinner wall",half); auto brick=s; brick.have[std::size_t(cob-1)].piece={.4f,float(brick.have[std::size_t(cob-1)].thick),.1f,.01f,.01f}; check(truing::thinner(brick,cob,.5)==0,"half a brick"); }
     // A cone of single steps is even: pulled taut it is a slope. The same with a lump on it is not.
     { auto cone=bare; for (int z=0;z<5;++z) box(cone,2+z,11-z,2+z,11-z,g+z,g+z,cob); auto lump=cone; box(lump,3,4,6,7,g+2,g+3,cob); const auto a=truing::rough(s,cone), b=truing::rough(s,lump); check(a.edges<.6*40*bare.c+30*bare.c && a.edges<b.edges && a.planes<=6,"a slope is taken for a stair",a.edges,a.planes); }
+    { auto airy=s; airy.airs=true; Kept h=k; h.verdict=judge(airy,worn); const auto a=truing::made(airy,h); const auto v=judge(a.site,a.house.block); check(v.over==0 && v.net>=h.verdict.net && v.mouthM>=h.verdict.mouthM && a.after.hours<a.before.hours*.8,"made even it chokes",v.mouthM,h.verdict.mouthM); }
     Kept none; none.block=bare; none.verdict=judge(s,bare); check(truing::made(s,none).house.block.s==bare.s,"open ground is changed");
     std::printf("%d planes and %.0f m of edges, then %d and %.0f; %.0f h a year, then %.0f; %d asked\n",m.before.planes,m.before.edges,m.after.planes,m.after.edges,k.verdict.net,again.net,m.asked); return bad ? 1 : 0;
 }
