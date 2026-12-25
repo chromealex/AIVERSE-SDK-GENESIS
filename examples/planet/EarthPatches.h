@@ -143,6 +143,8 @@ public:
     double lay(double x, double y, double step, double h, Cover* c) const override {
         double best=1e9; for (int i=0;i+1<s_.points;++i) { double a[2], b[2]; at(s_,i,a); at(s_,i+1,b);
             const double dx=b[0]-a[0], dy=b[1]-a[1], t=std::clamp(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy),0.,1.); best=std::min(best,std::hypot(x-a[0]-dx*t,y-a[1]-dy*t)); }
+        // The names on the map make a narrow strait a creek, brown with silt; measured from above (Murk.h) the sea is clear at all four.
+        if (c && c->silt) c->silt=std::uint8_t(c->silt*(1-ramp(s_.wide*3,s_.wide*1.3,best)));
         const double W=s_.wide, in=ramp(W,W*.35,best+W*.35*clouds(x,y,W*1.6,std::max(step,W*.4),82)); if (in<=0) return h;
         const double bed=-s_.deep*(.9+.1*clouds(x,y,W*.5,step,81))*in; if (bed>=h) return h;
         if (c) { lie(*c,{.sand=.3,.rock=.7},ramp(0,.15,in)); tint(*c,{.16,.15,.13},ramp(0,.15,in)*.7); c->trees=0; }
@@ -151,7 +153,7 @@ public:
 private:
     const Strait& s_;
     static void at(const Strait& s, int i, double (&o)[2]) { const double k=6371000*kPi/180; o[0]=(s.line[i][1]-s.lon)*k*std::cos(s.lat*kPi/180); o[1]=(s.line[i][0]-s.lat)*k; }
-    static double far(const Strait& s) { double m=0; for (int i=0;i<s.points;++i) { double p[2]; at(s,i,p); m=std::max(m,std::hypot(p[0],p[1])); } return m+s.wide; }
+    static double far(const Strait& s) { double m=0; for (int i=0;i<s.points;++i) { double p[2]; at(s,i,p); m=std::max(m,std::hypot(p[0],p[1])); } return m+s.wide*3; }
 };
 
 inline std::vector<std::unique_ptr<Patch>> earthPatches() { std::vector<std::unique_ptr<Patch>> all; all.push_back(std::make_unique<PompeiiPatch>()); all.push_back(std::make_unique<AnakPatch>()); all.push_back(std::make_unique<RaftPatch>()); all.push_back(std::make_unique<IcePatch>()); all.push_back(std::make_unique<SantoriniPatch>()); all.push_back(std::make_unique<CenotePatch>()); all.push_back(std::make_unique<BlueHolePatch>()); for (const auto& s:kStraits) all.push_back(std::make_unique<StraitPatch>(s)); return all; }
