@@ -19,6 +19,7 @@ import concurrent.futures as cf
 import datetime
 import gzip
 import hashlib
+import io
 import json
 import math
 import os
@@ -183,6 +184,18 @@ def slider(atlas):
             "reach": round(reach, 3)}
 
 
+def strips(path, rows):
+    """Marks a tall JPEG every so many rows, so that the page opens it a strip at a time (cutter() of examples/world/world.js)."""
+    if not path.is_file():
+        return
+    from PIL import Image, JpegImagePlugin
+    with Image.open(path) as image:
+        across = 16 if JpegImagePlugin.get_sampling(image) == 2 else 8
+        out = io.BytesIO()
+        image.save(out, "JPEG", quality="keep", restart_marker_rows=rows // across, optimize=True)
+    path.write_bytes(out.getvalue())
+
+
 def ticks(cards):
     """Which planets are marked on the gravity slider: the first of TICKS that do not crowd each other."""
     marked = []
@@ -304,8 +317,11 @@ def build(a):
                 models.append((src / form["glb"], dst / form["glb"]))
         if (src / "globe").is_dir():
             shutil.copytree(src / "globe", dst / "globe")
+            strips(dst / "globe" / "photo.jpg", 512)
         if (src / "evolution").is_dir():           # the time slider, examples/evolution.py
             shutil.copytree(src / "evolution", dst / "evolution")
+            for sheet in ("maps.jpg", "drift.jpg"):
+                strips(dst / "evolution" / sheet, 256)
         if (src / "coats").is_dir():               # dressed bodies of examples/coats.py
             shutil.copytree(src / "coats", dst / "coats", ignore=shutil.ignore_patterns("*.json"))
         cards.append({**card(entry, data, src), **({"ages": True} if (dst / "evolution").is_dir() else {})})
