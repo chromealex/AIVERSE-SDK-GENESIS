@@ -91,9 +91,9 @@ vec2 mtCourse(vec3 p,vec2 size,float loose){
 }
 /// What walls are laid of, before a call of matter(): metres along, across, high, of the joint; mtOff: how untrue a piece is; mtRaw: dried, not burnt. All 0: as this file has them.
 vec4 mtPiece=vec4(0.); float mtOff=0., mtRaw=0., mtFlat=0.;      // mtFlat: 1 where uv.x runs in metres along flat walls, so boards stand side by side and not round a trunk
-/// The same as mtCourse for pieces of one size: each course shifted by half, on top as they lie. along: metres along the wall.
-vec2 mtRow(vec3 p,float along,float lift){
-  bool top=abs(lift)>.75; vec2 size=top?mtPiece.xy:mtPiece.xz, w=top?p.xy:vec2(along,p.z+mtOff*.8*(mtNoise(vec3(p.xy*1.1,1.))-.5)); size=max(size,vec2(.02)); w/=size; float r=floor(w.y), x=w.x+.5*mod(r,2.)+.10*(mtDice(vec3(r,3.,1.))-.5), i=floor(x), f=x-i, j=clamp(mtOff*1.5/size.x,.0,.12), a=(mtDice(vec3(i,r,2.))-.5)*j, b=1.+(mtDice(vec3(i+1.,r,2.))-.5)*j; if(f<a){ i-=1.; b=a; a=-9.; } else if(f>b){ i+=1.; a=b; b=9.; }
+/// The same as mtCourse for pieces of one size: each course shifted by half, on top as they lie. at: metres along the wall and up it, on a slope up its fall.
+vec2 mtRow(vec3 p,vec2 at,float lift){
+  bool top=abs(lift)>.62; vec2 size=top?mtPiece.xy:mtPiece.xz, w=at+vec2(0.,mtOff*.8*(mtNoise(vec3(p.xy*1.1,1.))-.5)); size=max(size,vec2(.02)); w/=size; float r=floor(w.y), x=w.x+.5*mod(r,2.)+.10*(mtDice(vec3(r,3.,1.))-.5), i=floor(x), f=x-i, j=clamp(mtOff*1.5/size.x,.0,.12), a=(mtDice(vec3(i,r,2.))-.5)*j, b=1.+(mtDice(vec3(i+1.,r,2.))-.5)*j; if(f<a){ i-=1.; b=a; a=-9.; } else if(f>b){ i+=1.; a=b; b=9.; }
   float e=w.y-r; return vec2(min(min(e,1.-e)*size.y,min(f-a,b-f)*size.x),mtDice(vec3(i,r,7.)));
 }
 /// How deep in the joint, for what mtRow gives.
@@ -117,6 +117,7 @@ Stuff mtGround(vec3 p,vec3 n,vec3 soil,vec3 leaf,float forest,float damp,float s
 Stuff matter(int what,vec3 p,vec2 uv,vec3 n,vec3 v,vec3 tint,float seed,float foot,vec4 weather,vec3 dust){
   vec3 dx=dFdx(p), dy=dFdy(p), g=vec3(0.), own=vec3(seed*3.7,seed*1.3,seed*.7), q=p+own; Stuff o; o.metal=0.; o.thin=0.; o.glow=0.; o.open=1.; o.tint=tint; o.rough=.8; float slow=mtMany(q*.45), mid=mtMany(q*1.9), rise=0., nv=clamp(dot(n,v),0.,1.);
   float lift=n.z, column=mtNoise(vec3(p.xy*4.3+own.xy,p.z*.22))*.65+mtNoise(vec3(p.xy*13.,p.z*.6)+own)*.35, down=1.-smoothstep(.55,.95,abs(lift));
+  if(mtFlat>.5&&mtPiece.x<=0.){ if(what==13) mtPiece=vec4(.25,.12,.082,.009), mtOff=.003; else if(what>=18&&what<22) mtPiece=vec4(.62,.32,.34,.010), mtOff=.006; }      // nobody said how large: flat walls still have level courses
   if(what==0){      // earth pressed on by hand in rings, fired by the fire within: pale where it was hottest, a net of cracks, flakes gone from it
     Laid a=mtLay(0,q,dx,dy,n,.62,seed), b=mtLay(1,q,dx,dy,n,.55,seed+3.), fine_=mtLay(3,q,dx,dy,n,.30,seed+7.); float crust=smoothstep(.42,.60,slow+.25*(mid-.5)+.3*a.high); vec3 look=mix(mix(vec3(1.),a.look,.62),b.look,crust*.8)*mix(vec3(1.),fine_.look,.40); g=mix(a.slope*.42,b.slope*.75,crust)+fine_.slope*.28; o.open=mix(a.open,b.open,crust);
     float ring=sin((p.z+.10*(mtNoise(q*vec3(.9,.9,2.))-.5)+.02*sin(atan(p.y,p.x)*3.))*46.), rs=mtSeen(.13,foot)*(1.-crust*.7)*down; g+=vec3(0,0,1)*cos((p.z+.10*(mtNoise(q*vec3(.9,.9,2.))-.5))*46.)*.16*rs; look*=1.+.06*ring*rs;
@@ -163,12 +164,12 @@ Stuff matter(int what,vec3 p,vec2 uv,vec3 n,vec3 v,vec3 tint,float seed,float fo
     o.tint=tint*mix(.80,1.20,slow*.55+mid*.45)*mix(1.,.90+.20*one,ls)*mix(vec3(1.),vec3(dot(a.look,vec3(.333))),.55); o.tint=mix(o.tint,vec3(.42,.33,.18),stalk*.55); float dry=smoothstep(.46,.64,mtMany(q*.8+3.)); o.tint*=mix(vec3(1.),mix(vec3(1.),b.look,.7),dry*.8); o.tint*=1.-.28*seam; g=a.slope*.28+b.slope*.34*dry+mtBump(hand*.022*hs-.02*seam,dx,dy,n);
     float gully=down*smoothstep(.60,.82,column)*weather.w; o.tint*=1.-.25*gully; g+=mtBump(-.03*gully,dx,dy,n)*mtSeen(.2,foot); o.open=mix(1.,mix(a.open,b.open,dry),.8)*(1.-.35*seam); o.rough=.96; }
   else if(what==13){      // bricks of the same earth, burnt: no two of one colour, the ones by the fire dark and glassy, joints of clay
-    bool rows=mtPiece.x>0.; vec2 c=rows?mtRow(p,uv.x,lift):mtCourse(q+vec3(0.,0.,.01*(mtNoise(q*2.)-.5)),vec2(.25,.082),.16); float bs=mtSeen(rows?mtPiece.z*1.3:.11,foot), joint=(rows?mtJoint(c.x):smoothstep(.011,.004,c.x+.004*(mtNoise(q*40.)-.5)))*bs; Laid a=mtLay(3,q+c.y*vec3(9.1,5.3,3.7),dx,dy,n,.45,seed); float over=smoothstep(.80,.95,c.y)*(1.-mtRaw), pale=smoothstep(.25,.0,c.y)*(1.-mtRaw);
+    bool rows=mtPiece.x>0.; vec2 c=rows?mtRow(p,uv,lift):mtCourse(q+vec3(0.,0.,.01*(mtNoise(q*2.)-.5)),vec2(.25,.082),.16); float bs=mtSeen(rows?mtPiece.z*1.3:.11,foot), joint=(rows?mtJoint(c.x):smoothstep(.011,.004,c.x+.004*(mtNoise(q*40.)-.5)))*bs; Laid a=mtLay(3,q+c.y*vec3(9.1,5.3,3.7),dx,dy,n,.45,seed); float over=smoothstep(.80,.95,c.y)*(1.-mtRaw), pale=smoothstep(.25,.0,c.y)*(1.-mtRaw);
     vec3 b=tint*mix(1.,mix(mix(.72,.86,mtRaw),mix(1.26,1.13,mtRaw),fract(c.y*7.3)),bs)*mix(.84,1.14,slow); b=mix(b,b*vec3(.42,.38,.42),over*.8*bs); b=mix(b,b*vec3(1.18,1.22,1.25)+.015,pale*bs); b*=mix(vec3(1.),vec3(dot(a.look,vec3(.333))),.6); vec3 mortar=mix(dust*1.15+.03,tint*.82,mtRaw); float salt=smoothstep(.62,.75,mtMany(q*.9+21.))*down; b=mix(b,vec3(.60,.57,.52),salt*.22);
     o.tint=mix(b,mortar,joint); g=a.slope*.35*(1.-joint)+mtBump(smoothstep(.0,.014,c.x)*.007*bs+c.y*.003*bs,dx,dy,n); o.open=mix(a.open,.62,joint); o.rough=mix(mix(.90,.45,over*bs),.96,joint); }
   else if(what>=14&&what<26){      // rock: 14 stones as they were found, 18 squared blocks, 22 cut where it stood; of each basalt, granite, sandstone, limestone
     int way=(what-14)/4, r=(what-14)%4; vec2 c=vec2(1.,.5); float js=1.; vec3 mortar=dust*.95;
-    bool rows=way==1&&mtPiece.x>0.; if(rows){ c=mtRow(p,uv.x,lift); js=mtSeen(mtPiece.z*.9,foot); } else if(way==0||(way==1&&lift>.80)){ c=mtStones(q*vec3(1.,1.,1.45)+.05*mtNoise(q*3.),.40); js=mtSeen(.30,foot); } else if(way==1){ c=mtCourse(q,r==0?vec2(.52,.30):vec2(.74,.38),.22); js=mtSeen(.32,foot); }
+    bool rows=way==1&&mtPiece.x>0.; if(rows){ c=mtRow(p,uv,lift); js=mtSeen(mtPiece.z*.9,foot); } else if(way==0||(way==1&&lift>.80)){ c=mtStones(q*vec3(1.,1.,1.45)+.05*mtNoise(q*3.),.40); js=mtSeen(.30,foot); } else if(way==1){ c=mtCourse(q,r==0?vec2(.52,.30):vec2(.74,.38),.22); js=mtSeen(.32,foot); }
     vec3 grain; Laid a=mtRock(r,q,dx,dy,n,way==2?0.:c.y,seed,foot,grain); float joint=way==2?0.:(rows?mtJoint(c.x):smoothstep(way==0?.030:.010,way==0?.008:.003,c.x+.006*(mtNoise(q*23.)-.5)))*js;
     vec3 b=tint*mix(1.,mix(.70,1.28,c.y),way==2?0.:mix(.25,1.,js))*mix(.82,1.16,slow*.5+mid*.5)*mix(vec3(1.),a.look,.85)*grain; float rusty=smoothstep(.58,.74,mtMany(q*1.7+13.)); if(r!=3) b=mix(b,b*vec3(1.32,.95,.66),rusty*.5);
     if(way==2){ float bed=mtNoise(vec3(p.xy*.10+own.xy,p.z*3.1+.5*mtNoise(vec3(p.xy*.33+own.xy,1.)))+own.z); b*=mix(1.,mix(.74,1.20,bed),r==2||r==3?1.:.35); float comb=mtNoise(vec3((q.x+q.y+q.z*2.6)*9.,(q.z-q.x*.2+q.y*.2)*1.7,seed)), cs=mtSeen(.10,foot)*(1.-smoothstep(.5,.7,slow)); g=a.slope*.55+mtBump(comb*.011*cs+bed*.05*mtSeen(.4,foot)*(r==2||r==3?1.:.3),dx,dy,n); }
@@ -196,7 +197,7 @@ Stuff matter(int what,vec3 p,vec2 uv,vec3 n,vec3 v,vec3 tint,float seed,float fo
   else {      // a membrane stretched thin
     Laid a=mtLay(6,q,dx,dy,n,4.5,seed); float rib=abs(fract(uv.x)-.5)*2., rs=smoothstep(.86,1.,rib); o.tint=tint*mix(vec3(1.),a.look,.7)*mix(.62,1.25,slow*.6+mid*.4)*(1.-.35*rs); g=a.slope*.6; o.rough=.55+.2*mid; float dry=smoothstep(.60,.72,mtMany(q*1.7+8.)); o.tint=mix(o.tint,o.tint*vec3(.70,.55,.40),dry*.7); o.thin=.8*(1.-.6*rs)*(1.-.4*dry); o.open=a.open; o.glow=.7; }
   // Anything else that comes in pieces, blocks of concrete, of turf, of snow: its own look, and the joints of its courses.
-  if(mtPiece.x>0.&&what!=13&&!(what>=18&&what<22)){ vec2 c=mtRow(p,uv.x,lift); float bs=mtSeen(mtPiece.z*1.1,foot), joint=mtJoint(c.x)*mtSeen(.05+mtPiece.w,foot); o.tint*=mix(1.,.90+.20*c.y,bs)*(1.-.50*joint); g+=mtBump(smoothstep(0.,.012+mtOff,c.x)*(.003+mtOff*.5)*bs+c.y*(.001+mtOff*.5)*bs,dx,dy,n); o.open*=1.-.35*joint; }
+  if(mtPiece.x>0.&&what!=13&&!(what>=18&&what<22)){ vec2 c=mtRow(p,uv,lift); float bs=mtSeen(mtPiece.z*1.1,foot), joint=mtJoint(c.x)*mtSeen(.05+mtPiece.w,foot); o.tint*=mix(1.,.90+.20*c.y,bs)*(1.-.50*joint); g+=mtBump(smoothstep(0.,.012+mtOff,c.x)*(.003+mtOff*.5)*bs+c.y*(.001+mtOff*.5)*bs,dx,dy,n); o.open*=1.-.35*joint; }
   // What years do to all of them: water runs down and leaves stains, moss sits where it stays wet, earth splashes up from the ground, smoke settles.
   float run=down*smoothstep(.52,.78,column)*(.35+.65*weather.w); o.tint*=1.-.42*run*max(weather.x,.35*weather.y); o.rough=mix(o.rough,max(o.rough,.7),run*.5);
   if(weather.z>0.) { float soot=weather.z*smoothstep(.25,.75,column*.6+mid*.5); o.tint=mix(o.tint,vec3(.022,.019,.017),soot*.85); o.rough=mix(o.rough,.95,soot); o.thin*=1.-soot; }
