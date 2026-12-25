@@ -94,7 +94,7 @@ inline double worth(Way way, const Life& l, const Water& w) {
         case Food::hunt: return hold*(.65*fast+.25*steer+.10*thrift);
         case Food::graze: return hold*hold*(.60*steer+.20*thrift+.20*fast);
         case Food::sift: return .60*thrift+.25*(1-fast)+.15*(way==Way::chain || way==Way::comb);     // to drift with the food is no loss
-        case Food::scavenge: return hold*(.65*thrift+.20*steer+.15*fast);
+        case Food::scavenge: return hold*(.80*thrift+.10*steer+.10*fast);
         case Food::mire: return way==Way::screw ? 1 : way==Way::strider ? .5*thrift : 0; }      // fins only stir mud up, a corkscrew bores through it; long legs stand over it
     return 0; }
 /// The ways that work there, the best first.
