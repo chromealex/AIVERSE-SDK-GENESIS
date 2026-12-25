@@ -1152,6 +1152,10 @@ add_executable(among tests/Among.cpp)
 target_link_libraries(among PRIVATE Threads::Threads)
 add_test(NAME among COMMAND among)
 add_test(NAME choice_worlds_meet COMMAND choice_worlds 40 meet)
+# The dry land of a planet cut into lands out of its map: masses, borders, straits (src/Chart.h, docs/among.md).
+add_executable(chart tests/Chart.cpp)
+target_link_libraries(chart PRIVATE Threads::Threads)
+add_test(NAME chart COMMAND chart)
 # Technology out of phenomena: what leads the force of a people, and why it is not always electricity (src/Phenomena.h, docs/phenomena.md).
 add_executable(phenomena tests/Phenomena.cpp)
 add_test(NAME phenomena COMMAND phenomena)
