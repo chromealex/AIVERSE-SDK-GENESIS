@@ -32,5 +32,11 @@ int main() {
         for (int k=0;k<80;++k) { w.stroke(u(r),u(r),u(r)*.6,k%5==0); w.look(u(r)*900,u(r)*300); for (int i=0;i<60;++i) { w.step(1/60.); const double d=w.room(w.eye()); if (d<.05) fail("in the wall",d,w.level()*1000+w.eye().x); if (w.opening().wide && w.eye().x<-70) break; } }
         w.stroke(0,0,0,false); w.to(Mouth); double t=0; for (;t<300 && !w.out();t+=1/30.) { w.step(1/30.); } if (!w.out()) fail("no way home from",w.eye().y,w.eye().x);
     }
+    // The wheel leads to the wall under the pointer, which stays under it, and back again.
+    for (const Stop s:{Hangar,GreatHangar,Prison,Meeting}) for (const genesis::planet::Vec by:{genesis::planet::Vec{0,0,1},{.3,-.1,1},{-.35,.12,1},{.1,-.25,1}}) {
+        w.enter({-90,11,0},0,0,kDown); w.set(s); const auto n=genesis::planet::normalize(by); const auto room=[&](genesis::planet::Vec p) { return w.room(p); }; const auto t=w.axes(); const auto d=t.right*n.x+t.up*n.y+t.back*-n.z, from=w.eye(); const double far=genesis::world::Reach::sight(from,d,Way::kBody,room); const auto goal=from+d*far;
+        for (int k=0;k<600;++k) { if (k<400 && k%6==0) w.wheel(-.16,by); w.step(1/60.); const auto to=goal-w.eye(); if (far<139 && genesis::planet::length(to)>1.5 && genesis::planet::dot(genesis::planet::normalize(to),d)<.9998 && w.room(w.eye())>.6) { fail("the wall under the pointer moved",k,s); break; } }
+        const double left=genesis::planet::length(goal-w.eye()); if (far<139 && left>.5) fail("not come to the wall",left,s); if (far>=139) continue; for (int k=0;k<200;++k) { if (k<120 && k%6==0) w.wheel(.16,by); w.step(1/60.); } if (genesis::planet::length(goal-w.eye())<left+.5) fail("not back from the wall",left,s);
+    }
     std::printf(bad ? "%d errors\n" : "ok\n",bad); return bad ? 1 : 0;
 }
