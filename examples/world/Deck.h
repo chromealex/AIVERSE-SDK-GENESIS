@@ -151,6 +151,8 @@ public:
     /// The level the lift goes to, or will on this way; its walls and lamps are made while the doors are still shut.
     int next() const { if (trip_.on()) return to_; if (close_ || (!going_ && lock_>=0 && lockFar_<16)) return beyond(); for (std::size_t i=leg_+1;going_ && i<legs_.size();++i) return legs_[i].level; return level_; }
     void wait(bool yes) { wait_=yes; }
+    /// One stands before shut doors, or the ride goes on, because the next level is not there yet.
+    bool held() const { return wait_ && (trip_.on() || (close_ && gateway_<=0) || (going_ && leg_+1<legs_.size() && joined(legs_[leg_+1].level) && at_>legs_[leg_].length()-1)); }
     bool leaving() const { return going_ && goal_==Mouth; }
     bool out() const { return on_ && opening().wide>0 && eye_.x<-70 && (leaving() || !going_); }
     /// The opening may be in the picture: what is seen through it is the scene outside.
