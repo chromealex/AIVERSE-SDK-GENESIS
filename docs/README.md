@@ -78,6 +78,7 @@ Labels:
 | What a people does to its own planet and to its neighbours: air, warmth, ice, sea, plants, year by year | `src/Footprint.h`, `examples/site/forge/terra.js` | experimental | [terraforming.md](terraforming.md) *RU* |
 | What a people finds beautiful, what it pays for ornament, styles by town and generation | `src/Taste.h` | experimental | [taste.md](taste.md) *RU* |
 | A settlement that grows by itself: places of houses, trodden ways, common places, a wall, fields | `src/Dwell.h` | experimental | [dwell.md](dwell.md) *RU* |
+| A town that grows by itself: streets, squares, walls, quays, the price of ground; other towns for those who fly, swim or think as one | `src/City.h` | experimental | [city.md](city.md) *RU* |
 | Living in a wood and up on trunks or posts: what height saves and costs each kind of body | `src/Grove.h` | experimental | [grove.md](grove.md) *RU* |
 | Six invented systems with life unlike the Earth's: floating grazers, groves that face a still sun, mirrored colonies | `examples/site/alien` | experimental | [alien-systems.md](alien-systems.md) *RU* |
 | Eola, an invented gas planet one can breathe on, and Verenitsa, the city that hangs in its clouds: walk the terraces, the market, the hall | `examples/world/Skytown.h` | experimental | [eola.md](eola.md) *RU* |
