@@ -342,7 +342,7 @@ struct Lumps : Trials {
 /// Then hands go over what came out, cell by cell.
 struct Touches : Trials {
     int kinds, hung=0; bool only=false; Touches(const Site& s, Shape first, double much) : Trials(s,14,16), kinds(plain(s.have)) { scale=much; now=std::move(first); trial.recipe=now.recipe; while (kinds+hung<int(s.have.size()) && s.have[std::size_t(kinds+hung)].moves && !s.have[std::size_t(kinds+hung)].in) ++hung; }
-    double heat(double at) const { return scale*(.04*(1-at)+.001); } double mark(double) const { return marked(now.verdict,2); } double hope(double) { look(); return marked(trial.verdict,2); } double weigh(double, double least) { return stand(2,least); }
+    double heat(double at) const { return scale*(.04*(1-at)+.001)*(only ? .05 : 1); /* an opening is worth little beside the house it is in */ } double mark(double) const { return marked(now.verdict,2); } double hope(double) { look(); return marked(trial.verdict,2); } double weigh(double, double least) { return stand(2,least); }
     bool change(seek::Dice& d, double) {
         trial.block=now.block; auto& b=trial.block; const int sheet=b.nx*b.ny, side[6]{1,-1,b.nx,-b.nx,sheet,-sheet}; int i=0; for (int go=0;go<400;++go) { const int x=1+d.pick(b.nx-2), y=1+d.pick(b.ny-2), z=1+d.pick(b.nz-2); i=b.at(x,y,z); const bool a=b.s[std::size_t(i)]; bool edge=false; for (int q:side) edge=edge || a!=bool(b.s[std::size_t(i+q)]); if (edge) break; }
         // A gap in what lies there, wider, narrower, with something else in it or none; or something that moves, over all the height that is free there.
