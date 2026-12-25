@@ -17,6 +17,6 @@ int main(int argc, char**) {
     REQUIRE(grown.woods>cast.woods && grown.kinds>cast.kinds && grown.warmK<cast.warmK);
     REQUIRE(cast.warmK>.3 && cast.warmK<8 && cast.kinds<.9);
     { Place p; Mark m; for (int i=0;i<400;++i) { const auto k=step(m,p,{0,0,0,0},5); REQUIRE(k.feeds==1 && k.drownedM==0); } REQUIRE(m.woods==1 && m.kinds==1 && m.co2Pa==0 && m.ice>.999); }      // nobody there: nothing changes
-    { Place p; Mark m; for (int i=0;i<40;++i) step(m,p,{2e9,8e11,3,0},5); const double low=m.woods; for (int i=0;i<200;++i) step(m,p,{1e4,1e6,1,0},5); REQUIRE(m.woods>low+.2 && m.woods>.95 && m.kinds<.99); }      // left alone the woods return, the lost kinds do not
+    { Place p; Mark m; for (int i=0;i<40;++i) step(m,p,{2e9,8e11,3,0},5); const double low=m.woods; for (int i=0;i<200;++i) step(m,p,{1e4,1e6,1,0},5); REQUIRE(low<.88 && 1-m.woods<.1*(1-low) && m.kinds<.99); }      // left alone the woods return, the lost kinds do not
     std::puts("footprint: ok"); return 0;
 }

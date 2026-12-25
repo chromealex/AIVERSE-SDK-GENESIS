@@ -31,8 +31,8 @@ struct Mark {
 struct Back { double feeds=1, drownedM=0; };        // feeds: what the land gives against the untouched; drownedM: shores below that are lost
 
 inline constexpr int kEras=10;
-/// Assumed. Square metres of land one head takes, by the step it has reached; the share of its force that comes out of burning, for those who have fire.
-inline constexpr std::array<double,kEras> kTakes{0,20000,15000,9000,6000,5000,4000,3500,2500,400}, kBurns{.9,.9,.8,.7,.45,.25,.1,.05,0,0};
+/// Assumed. Square metres of land one head takes, by the step it has reached (fields and pasture on Earth: near 14000 in 1900, near 6000 now; what comes later is a guess); the share of its force that comes out of burning, for those who have fire.
+inline constexpr std::array<double,kEras> kTakes{0,20000,15000,14000,8000,6000,4500,3500,2500,400}, kBurns{.9,.9,.8,.7,.45,.25,.1,.05,0,0};
 /// Assumed, by craft (cast, grown, spun, frozen, carved, reef): how much of the land they take is lost to the wild; how much they burn; how much soil goes.
 inline constexpr std::array<double,6> kWild{1,.25,.5,.4,.7,.35}, kFire{1,0,.15,.05,.3,.1}, kWear{1,.15,.6,.3,.8,.2};
 
