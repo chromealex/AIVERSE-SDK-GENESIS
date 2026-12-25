@@ -121,7 +121,7 @@ void cast_(vec2 p, float r, float seed, float px, inout City c) {
     if (id>.72) c.high+=.10*sin(f.y*PI*2.*floor(deep/3.))*body*told(3.,px);
     float main_=lineOf(a*12.,2.*PI*r/12.), way=threadAt(main_,2.6,px)*1.5+threadAt(min(e.x,e.y),.9,px)*(.10+1.1*pow(dice2(cell.yx+3.),2.));
     float win=step(.62,g2)*in1*body*told(2.4,px)+(1.-told(2.4,px))*.42*body*step(.3,id); float lit=dice2(floor(q)*1.7+9.);
-    c.glow=vec3(1.,.30,.05)*way*3.2+mix(vec3(1.,.55,.20),vec3(1.,.80,.55),lit)*win*(.12+1.5*step(.45,lit)*g*step(.35,id))*.9; c.tone=mix(vec3(.045,.042,.042),vec3(.16,.125,.105),id*.7+.3*mix(.5,g,told(9.,px))); if (id>.72) c.tone=vec3(.20,.17,.15); c.gloss=.4;
+    c.glow=vec3(1.,.30,.05)*way*3.2+mix(vec3(1.,.55,.20),vec3(1.,.80,.55),lit)*win*(.12+1.5*step(.45,lit)*g*step(.35,id))*.9; c.tone=mix(vec3(.045,.042,.042),vec3(.16,.125,.105),id*.7+.3*mix(.5,g,told(9.,px))); if (id>.72) c.tone=vec3(.20,.17,.15); float glassy=step(.80,g)*in1*told(9.,px)+.10*(1.-told(9.,px)); c.tone=mix(c.tone,vec3(.46,.44,.40),glassy*.8); c.gloss=.4+2.2*glassy;       // fields of mirrors: what they melt with
 }
 // Grown: cups and leaves of many tiers that wind out of a heart by the angle of a sunflower, veins of living light.
 void grown_(vec2 p, float r, float seed, float px, inout City c) {
@@ -136,7 +136,7 @@ void grown_(vec2 p, float r, float seed, float px, inout City c) {
         at=floor(at*4.23607+.5); size/=4.23607; amp*=.42; }
     float heart=exp(-r*r/(18.*18.)), core=exp(-r/90.); c.high=c.high*(.75+.6*core)+.9*heart; c.glow+=vec3(.75,1.,.90)*heart*1.6+vein*core*.35;
     vec2 w=p/3.2; float g=dice2(floor(w)+seed), n=dice2(floor(w*3.)+seed); c.glow+=mix(vein,warm,step(.6,g))*(step(.80,n)*told(1.1,px)*1.4+.28*(1.-told(1.1,px)))*(.4+g)*.55; c.high+=.05*g*told(3.2,px);
-    c.tone=mix(vec3(.10,.19,.17),vec3(.42,.50,.44),smoothstep(.2,1.,c.high)*(.5+.5*idA)); c.tone=mix(c.tone,vec3(.40,.26,.36),.45*step(.80,idA)); c.gloss=.45;
+    c.tone=mix(vec3(.10,.19,.17),vec3(.42,.50,.44),smoothstep(.2,1.,c.high)*(.5+.5*idA)); c.tone=mix(c.tone,vec3(.34,.27,.33),.30*step(.88,idA)); c.gloss=.45;
 }
 // Hung on threads: rays, sagging rounds between them, sails, and the same again within each field.
 void spun_(vec2 p, float r, float seed, float px, inout City c) {
@@ -163,12 +163,13 @@ City cityAt(vec3 d, float land, float shore, float px) {
     int one=-1; float a=9., b=9.; vec3 hub=vec3(0); float along=0.;
     for (int i=0;i<4;++i) { int k=int(ids[i]+.5); vec3 q=uHub[k].xyz; float s=length(q-d); if (s<a) { b=a; a=s; one=k; hub=q; } else if (s<b) b=s;
         if (uAlong>0.) { int t=int(uHub[k].w); if (t>=0) { vec3 e=uHub[t].xyz, m=normalize(cross(q,e)); float off=abs(dot(d,m))*uKm; vec3 x=normalize(d-m*dot(d,m)); float in_=step(dot(q,e),min(dot(x,q),dot(x,e))); float wob=1.; along=max(along,in_*(threadAt(off,1.3,px)+.35*uAlong*smoothstep(14.*uAlong+px,0.,off))); } } }
+    b=9.; for (int i=0;i<4;++i) { vec3 q=uHub[int(ids[i]+.5)].xyz; if (length(q-hub)*uKm>160.) b=min(b,length(q-d)); }      // two towns side by side are one middle, with no gorge between them
     if(uReach<px*2.5&&uBuilt<=0.){ float w=max(uReach,px*.75), g=exp(-a*uKm*a*uKm/(w*w))*land*min(1.,.35+uReach/w); vec3 lamp=uCraft==3?vec3(1.,.74,.44):uCraft==0?vec3(1.,.52,.18):uCraft==2?vec3(.95,.88,1.):vec3(.35,1.,.72); c.glow=lamp*(g*1.7+along*.5); c.cover=max(g*.8*smoothstep(1.5,12.,uReach),along*.3); c.tone=uCraft==2?vec3(.45):vec3(.12); return c; }
     float ragged=1.+.16*(sin(d.x*61.+3.*sin(d.y*47.))+sin(d.z*83.+2.*sin(d.x*71.))*.6), r=a*uKm; float edge=smoothstep(uReach*1.08,uReach*.92,r*ragged); if (uBuilt>.9) edge=1.;
     edge*=mix(clamp(uSeaShare*10.,0.,1.)*smoothstep(.55,.8,shore),1.,land); vec3 E=normalize(vec3(hub.z,0.,-hub.x)+vec3(1e-6)), N=cross(hub,E); vec3 v=d-hub; vec2 p=vec2(dot(v,E),dot(v,N))*uKm; float seed=float(one)+1.;
     if (edge>0.) { if (uCraft==0) cast_(p,r,seed,px,c); else if (uCraft==3) laid_(p,r,seed,px,c); else if (uCraft==2) spun_(p,r,seed,px,c); else grown_(p,r,seed,px,c); c.glow*=busy(p,seed);
         // Where two towns meet a gorge is left for the great ways, lit from below.
-        float seam=(b-a)*uKm*.5; float g=smoothstep(9.,2.5,seam); c.high*=1.-g; c.glow=mix(c.glow,(uCraft==3 ? vec3(1.,.74,.46) : uCraft==0 ? vec3(1.,.42,.10) : uCraft==2 ? vec3(1.,.9,.72) : vec3(.55,1.,.85))*1.7,g*.85); float core=exp(-r/(60.+.15*uReach)); c.high*=.55+.75*core; c.glow*=.45+1.3*core; }
+        float seam=max(b-a,0.)*uKm*.5; float g=smoothstep(9.,2.5,seam); c.high*=1.-g; c.glow=mix(c.glow,(uCraft==3 ? vec3(1.,.74,.46) : uCraft==0 ? vec3(1.,.42,.10) : uCraft==2 ? vec3(1.,.9,.72) : vec3(.55,1.,.85))*1.7,g*.85); float core=exp(-r/(60.+.15*uReach)); c.high*=.55+.75*core; c.glow*=.45+1.3*core; }
     c.cover=edge; c.glow*=edge; vec3 lane=uCraft==3 ? vec3(1.,.76,.48) : uCraft==0 ? vec3(1.,.45,.14) : uCraft==2 ? vec3(.9,.85,1.) : vec3(.3,1.,.75); c.glow+=lane*along*(1.-edge)*1.3; c.cover=max(c.cover,along*.6*(1.-edge)); return c;
 }
 )";
@@ -206,7 +207,7 @@ void main(){
   vec3 sun=airSunAt(aSize.x,mu)*.31830989*ringShade(d), sky=airSky(mu)*.31830989; vec3 h=normalize(cSun.xyz-r); float ao=mix(1.,.45+.75*clamp(c.high,0.,1.),c.cover);
   vec3 lit=c.tone*ao*(sun*max(dot(nor,cSun.xyz),0.)*smoothstep(-.08,.12,mu)*(1.-.6*cl)+sky)+sun*(pow(max(dot(nor,h),0.),60.)*c.gloss*.18*smoothstep(-.05,.1,mu));
   // Lamps are thousands of times weaker than the star; they are drawn as an eye used to the dark sees them.
-  float lamps=(.30+.70*sqrt(clamp(cMore.x,0.,1.)))*mix(.055,.30,1.-day); vec3 white=AIR_WHITE, glow=c.glow*lamps*dot(white,vec3(.3333));
+  float lamps=(.30+.70*sqrt(clamp(cMore.x,0.,1.)))*mix(.07,1.9,(1.-day)*(1.-day)); vec3 white=AIR_WHITE, glow=c.glow*lamps*dot(white,vec3(.3333));
   vec3 L,T; airThrough(r0,t,L,T); float a=clamp(c.cover,0.,1.)*cMore.w*(1.-cl); vec3 q=(lit*a+glow*cMore.w*(1.-cl*.72))*T+L*a;
   gl_FragDepth=lensDepth(max(t-1.5e4,t*.9),along); o=vec4(rtsEncodeScene(q),a);
 }
@@ -220,7 +221,7 @@ vec4 ringAt(vec3 e,vec3 r,int i,float far,out float t){
   vec3 x,z; sides(n,x,z); float a=atan(dot(p,z),dot(p,x)); if(a/(2.*PI)+.5>cRingA[i].w) return vec4(0.); float km=a*q*uKm, v=(q-cRingA[i].x)/w, kpx=px*uKm; vec2 cell=vec2(floor(km/60.),floor((v+1.)*2.)), f=vec2(fract(km/60.),fract((v+1.)*2.)); float id=dice2(cell+float(i)*31.), gap=told(60.,kpx)*(1.-smoothstep(0.,.06,min(f.x,1.-f.x)));
   vec3 tone=uCraft==0?vec3(.13,.115,.105):uCraft==2?vec3(.62,.60,.62):mix(vec3(.22,.33,.28),vec3(.5,.5,.42),id); vec2 s=ballOf(p,cSun.xyz,1.); float sh=s.x<1e8&&s.y>0.?0.:1.;
   vec3 c=tone*(.6+.7*id)*(abs(dot(n,cSun.xyz))*.8+.2)*sh*AIR_WHITE; float win=mix(.38,step(.62,dice2(floor(vec2(km/6.,(v+1.)*7.))+3.)),told(6.,kpx)), run=.6+.8*step(.5,fract(km/240.-uTime*.25));
-  c+=lampOf()*(win*.5+1.5*run*smoothstep(.16,0.,abs(v))+smoothstep(.10,0.,abs(abs(v)-.92)))*mix(.10,.30,1.-sh)*dot(AIR_WHITE,vec3(.3333)); return vec4(c*(1.-gap*.8),in_); }
+  c+=lampOf()*(win*.5+1.5*run*smoothstep(.16,0.,abs(v))+smoothstep(.10,0.,abs(abs(v)-.92)))*mix(.10,.75,1.-sh)*dot(AIR_WHITE,vec3(.3333)); return vec4(c*(1.-gap*.8),in_); }
 void main(){
   vec3 r0=lensRay(vUv), r=inBody(r0), e=cEye.xyz; vec2 g=ballOf(e,r,1.); float far=g.x<1e8&&g.x>0.?g.x:1e9, first=1e9; vec3 c=vec3(0.); float left=1.;
   // Near before far: two rings can cross in the picture.

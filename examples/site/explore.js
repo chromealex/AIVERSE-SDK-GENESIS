@@ -166,7 +166,7 @@ async function company(w){                 // the second arc for a planet, or fo
   if(!S.solar||h.set!=='solar')return;const l=await arc(h,w);if(!l||now!==w)return;const all=await arc(h,w,true);if(now!==w)return;full=all;put(l,'swap');
 
 }
-function sets(){box.classList.toggle('stars',set==='far');box.classList.toggle('holes',set==='holes');if(set==='far')heavens();$('#sets').innerHTML=[['solar','Солнечная система'],['far','Другие звёзды'],...(worlds.some(w=>w.set==='holes')?[['holes','Чёрные дыры']]:[]),...(S.alien?[['life','Неземная жизнь']]:[]),...(S.films?[['films','Планеты из фильмов']]:[]),...(S.forge?[['mine','Собрать свою систему']]:[]),['birth','Большой взрыв']].map(([k,t])=>`<button type="button" data-set="${k}" aria-pressed="${k===set}">${T(t)}</button>`).join('');line();}
+function sets(){box.classList.toggle('stars',set==='far');box.classList.toggle('holes',set==='holes');if(set==='far')heavens();$('#sets').innerHTML=[['solar','Солнечная система'],['far','Другие звёзды'],...(worlds.some(w=>w.set==='holes')?[['holes','Чёрные дыры']]:[]),...(S.alien?[['life','Неземная жизнь']]:[]),...(S.films?[['films','Планеты из фильмов']]:[]),...(S.forge?[['mine','Мои системы']]:[]),['birth','Большой взрыв']].map(([k,t])=>`<button type="button" data-set="${k}" aria-pressed="${k===set}">${T(t)}</button>`).join('');line();}
 // The sets stand in one line beside the tabs where there is room for all of them, else in two rows over the wheel.
 function line(){const e=$('#sets');if(innerWidth<821||slim()){box.classList.remove('line');return;}box.classList.add('line');const from=$('#tabs').getBoundingClientRect().right+28;box.style.setProperty('--sets',from+'px');
   const next=[...document.querySelectorAll('#top .bar>*')].map(x=>x.getBoundingClientRect()).filter(q=>q.width&&q.left>=from-28).reduce((a,q)=>Math.min(a,q.left),innerWidth);box.classList.toggle('line',!!e.lastChild&&e.lastChild.getBoundingClientRect().right<next-20);}
@@ -237,9 +237,9 @@ let telling=null,curtain=null;function darken(at,again){
     await Promise.all([film.set(c),nap(calm?0:350)]);if(turn!==mine.turn||mine.off)return;tongues.mark();el.lang=film.code;if([...document.fonts].some(f=>/AIVERSE/.test(f.family)&&f.status==='loaded'))p.style.fontFamily=face();ask.textContent=film('Нажмите, чтобы включить звук');x.setAttribute('aria-label',film('Закрыть'));
     p.textContent=film('Это рассказ по теории Большого взрыва. Он основан на фактах, но не претендует на точную научную достоверность.');takes=load();const wait=setTimeout(()=>{dot.style.opacity=.75;if(!dot.isConnected)el.append(dot);},700);await Promise.race([takes[0],nap(HEAR)]);clearTimeout(wait);dot.style.opacity=0;if(turn!==mine.turn||mine.off)return;p.style.opacity=1;mine.busy=false;}
   // Two screens of words, each read at leisure (READ, milliseconds) while everything loads; a press or a key turns the page. mine.read: both have been read.
-  const READ=[6200,5000],nap=ms=>new Promise(ok=>setTimeout(ok,ms));mine.read=!said;if(!said)heard();else(async()=>{const c=await Promise.resolve().then(()=>mine.sound);await Promise.race([Promise.all([takes[0],c&&takes[0]?Promise.race([c.resume().catch(()=>{}),nap(1200)]):0]),nap(HEAR),(async()=>{while(!mine.passed&&!mine.off)await nap(60);})()]);heard();if(mine.off)return;
+  const READ=[6200,8500],nap=ms=>new Promise(ok=>setTimeout(ok,ms));mine.read=!said;if(!said)heard();else(async()=>{const c=await Promise.resolve().then(()=>mine.sound);await Promise.race([Promise.all([takes[0],c&&takes[0]?Promise.race([c.resume().catch(()=>{}),nap(1200)]):0]),nap(HEAR),(async()=>{while(!mine.passed&&!mine.off)await nap(60);})()]);heard();if(mine.off)return;
     for(let i=0;i<2;i++){
-      if(i){tongues.style.opacity=0;tongues.style.pointerEvents='none';p.style.opacity=0;await nap(650);if(mine.off)return;if([...document.fonts].some(f=>/AIVERSE/.test(f.family)&&f.status==='loaded'))p.style.fontFamily=face();p.textContent=film('Это не видеозапись: вся симуляция идёт в реальном времени на движке AIVERSE.');p.style.opacity=1;}
+      if(i){tongues.style.opacity=0;tongues.style.pointerEvents='none';p.style.opacity=0;await nap(650);if(mine.off)return;if([...document.fonts].some(f=>/AIVERSE/.test(f.family)&&f.status==='loaded'))p.style.fontFamily=face();p.textContent=film('Это не видеозапись: вся симуляция идёт в реальном времени на движке AIVERSE.')+(/^(zh|ja)$/.test(film.code)?'':' ')+film('В любой момент можно нажать на паузу, повернуть кадр и рассмотреть всё вокруг.');p.style.opacity=1;}
       else if(mine.back===null){mine.back=undefined;p.style.opacity=0;await nap(500);if(!mine.busy)p.style.opacity=1;}
       while(mine.busy){await nap(60);if(mine.off)return;}
       const t=performance.now();mine.passed=mine.other=false;read(i);while(!mine.passed&&!mine.other&&performance.now()<Math.max(t+READ[i],until,i?0:mine.held)){await nap(60);if(mine.off)return;}
@@ -258,11 +258,11 @@ let telling=null,curtain=null;function darken(at,again){
 window.GENESIS_PREFACE=()=>{darken(0,true);return curtain;};
 const universe=window.GENESIS_UNIVERSE=at=>{darken(at);const mine=curtain;return (telling=telling||(()=>{const l=document.createElement('link'),styled=new Promise((ok,no)=>{l.onload=ok;l.onerror=no;});l.rel='stylesheet';l.href='universe.css'+(window.GENESIS_V||'');document.head.append(l);return Promise.all([styled,need('world/cosmos.js').then(()=>need('universe-sound.js')).then(()=>need('universe-voice.js')).then(()=>need('universe.js'))]);})()).then(()=>mine&&mine.off?false:window.GenesisUniverse.open(at,mine)).catch(e=>{telling=null;if(mine)mine.drop();console.warn(e);});};
 // The tab «Неземная жизнь» (alien/alien.js): invented systems, on the wheel like all others.
-let alien=null,inventing=null,wanted=null;const strange=()=>inventing=inventing||Promise.all([need('invented.js'),need('alien/alien.js')]).then(()=>window.GenesisAlien({wanted:()=>{const f=wanted;wanted=null;return f;},dive:f=>descend(()=>{const w=now.main?alien.find(now.main):now;if(w===now)alien.visit(f);else{wanted=f;choose(w);}})})).then(a=>{alien=a;worlds.push(...a.worlds);return a;}).catch(e=>{inventing=null;console.warn(e);return null;});
+let alien=null,inventing=null,wanted=null;const strange=()=>inventing=inventing||Promise.all([need('invented.js'),need('faces.js'),need('alien/alien.js')]).then(()=>window.GenesisAlien({wanted:()=>{const f=wanted;wanted=null;return f;},dive:f=>descend(()=>{const w=now.main?alien.find(now.main):now;if(w===now)alien.visit(f);else{wanted=f;choose(w);}})})).then(a=>{alien=a;worlds.push(...a.worlds);return a;}).catch(e=>{inventing=null;console.warn(e);return null;});
 // The tab «Планеты из фильмов» (films/films.js): places that films have made up.
-let films=null,screening=null;const cinema=()=>screening=screening||need('films/films.js').then(()=>window.GenesisFilms({dive:(id,there)=>descend(()=>{if(now.id===id)there();else choose(films.find(id));}),say:t=>say(story=t)})).then(f=>{films=f;worlds.push(...f.worlds);return f;}).catch(e=>{screening=null;console.warn(e);return null;});
+let films=null,screening=null;const cinema=()=>screening=screening||Promise.all([need('faces.js'),need('films/films.js')]).then(()=>window.GenesisFilms({dive:(id,there)=>descend(()=>{if(now.id===id)there();else choose(films.find(id));}),say:t=>say(story=t)})).then(f=>{films=f;worlds.push(...f.worlds);return f;}).catch(e=>{screening=null;console.warn(e);return null;});
 // The tab «Собрать свою систему» (forge/forge.js): its worlds stand on the wheel like all others. It draws their faces as it starts: the menu of the press is shown first.
-let forge=null,making=null;const benches=()=>['orbits','moons','lava','interior','air','nature'].reduce((p,f)=>p.then(()=>need('forge/'+f+'.js')),Promise.resolve()).then(()=>Promise.all(['catalog/view.js','forge/system.js','forge/groups.js','forge/life.js','forge/forge.js','world/gas.js'].map(f=>need(f)))).then(()=>need('forge/tasks.js')),workshop=()=>making=making||benches().then(()=>new Promise(ok=>{setTimeout(ok,120);requestAnimationFrame(()=>setTimeout(ok));})).then(()=>window.GenesisForge({box,need,before:$('.terms'),scene:()=>scene,now:()=>now,calm,changed:remake,stands:()=>{const w=now&&ground(now);if(w&&w.set==='mine'&&landed===w)wonders(w).catch(e=>console.warn(e));},choose:id=>choose(worlds.find(w=>w.id===id))})).then(f=>{forge=f;remake(f.worlds);return f;}).catch(e=>{making=null;console.warn(e);return null;});
+let forge=null,making=null;const benches=()=>['orbits','universe','moons','lava','interior','air','nature'].reduce((p,f)=>p.then(()=>need('forge/'+f+'.js')),Promise.resolve()).then(()=>Promise.all(['catalog/view.js','forge/system.js','forge/groups.js','forge/life.js','forge/forge.js','world/gas.js'].map(f=>need(f)))).then(()=>need('forge/tasks.js')),workshop=()=>making=making||benches().then(()=>new Promise(ok=>{setTimeout(ok,120);requestAnimationFrame(()=>setTimeout(ok));})).then(()=>window.GenesisForge({box,need,before:$('.terms'),scene:()=>scene,now:()=>now,calm,place:()=>standing&&standing.id===now.id&&standing.place||sight(),coded:recode,changed:remake,stands:()=>{const w=now&&ground(now);if(w&&w.set==='mine'&&landed===w)wonders(w).catch(e=>console.warn(e));},choose:id=>choose(worlds.find(w=>w.id===id))})).then(f=>{forge=f;remake(f.worlds);return f;}).catch(e=>{making=null;console.warn(e);return null;});
 let dealt='';function remake(list){
   for(let i=worlds.length;i--;)if(worlds[i].set==='mine')worlds.splice(i,1);worlds.push(...list);if(set!=='mine'||!now||now.set!=='mine')return;if(!list.includes(now))return;      // the chosen one is gone: the tab picks another at once
   const l=sorted('mine'),key=JSON.stringify(list.map(w=>[w.id,w.title,w.sub,w.badge,w.order]))+list.map(w=>w.thumb.length+w.thumb.slice(-40)).join();if(key!==dealt){dealt=key;host=top(now);if(l.every(w=>wheel.has(w.id))&&!wheel.some(w=>!l.includes(w)))wheel.refit();wheel.swap(l,host.id);const k=kids(host);$('#dial').classList.toggle('two',!!k.length);moons.fill(k,now.id);place();}
@@ -292,6 +292,7 @@ const stopped=(m,like)=>{m=String(m||'');if(like.test(m))setTimeout(()=>{if(sky.
 addEventListener('error',e=>stopped(e.message,/RuntimeError|Aborted|out of memory|unreachable/i));
 // A browser that gives up its own crossfade between pages, or a request called off, is no stop of the engine, though its words say "aborted".
 addEventListener('unhandledrejection',e=>/^(AbortError|InvalidStateError)$/.test(e.reason&&e.reason.name)||stopped(e.reason&&e.reason.message||e.reason,/Aborted|out of memory|unreachable/i));
+let leading=false;addEventListener('genesis:follow',e=>{leading=!!e.detail;lay();});
 let reading=false,aside=0;                  // the «Atlas» tab, and how far the planet has moved aside for it
 function anchor(){const a=middle();if(!aside)return a;const k=(p,q)=>p+(q-p)*aside;if(thin())return {x:.5,y:k(a.y,.53),radius:k(a.radius,Math.min(.36,sky.clientWidth*.43/sky.clientHeight))};return {x:k(a.x,.65),y:k(a.y,.46),radius:k(a.radius,Math.min(.37,innerWidth*.29/sky.clientHeight))};}
 function middle(){
@@ -301,6 +302,8 @@ function middle(){
       const l=Math.max(w*.46,330),q=h-60-foot;const R=Math.max(50,Math.min((q-up)/2-4,(w-70-l)/2));return {x:(w-64-R)/w,y:(up+q)/2/h,radius:R/h};}
     const q=h-foot-250;return {x:.5,y:(up+q)/2/h,radius:Math.max(60,Math.min((q-up)/2-4,w/2-50))/h};}
   if(thin()){const h=sky.clientHeight,w=sky.clientWidth;return {x:.5,y:.56,radius:Math.min(.37,w*.4/h)};}
+  // An animal is led: it stands in what the panel, the instruments beside it and the clock leave free.
+  if(leading&&!reading){const w=sky.clientWidth,h=sky.clientHeight,free=w-clamp(w*.28,340,450)-175;return {x:free/2/w,y:.6,radius:Math.min(.3,free*.4/h)};}
   const w=innerWidth,h=sky.clientHeight,g=(innerWidth>1100?clamp(innerWidth*.27,330,430):300)+edge()+70,l=w*.33,room=w-l-g;const top=innerWidth>1360&&innerHeight>830?200:142,r=Math.max(60,Math.min(.37*h,room*.52,(h-top-(set==='mine'?250:window.GenesisEpochs?228:150))/2));return {x:(l+room*.5)/w,y:set==='mine'?(top+r)/h:clamp((top+r)/h,.5,.6),radius:r/h};   // clear of the clock above and of the places below
 }
 function lay(){const a=anchor(),h=sky.clientHeight,w=sky.clientWidth,ph=a.radius*h/.4,pw=still.dataset.square?ph:ph*16/9;
@@ -324,10 +327,10 @@ const BARRED={load:'до поверхности. Карты того време�
 let lift=null;                              // the words of the height, for another language
 function height(v){
   const s=v.state(),h=s.altitude;if(v.flying)sign(s,false);if(!isFinite(h)||v.flying)return;const R=body(),far=Math.max(R*2.2,v.far||0);
-  const aboard=v.view&&v.view.aboard,ship=aboard&&!aboard.coming&&aboard.metres>0,hollow=v.view&&v.view.hollow,tide=v.view&&v.view.tiding,below=v.view&&v.view.beneath,drip=v.view&&v.view.seeping,sunk=v.view&&v.view.descent||hollow||tide||below||drip,icy=sunk&&!sunk.coming,deep=h<0&&v.view&&v.view.within,say_=window.GenesisInside&&window.GenesisInside.metres,t=(lift=()=>ship?away(aboard.metres):icy?away(Math.abs(sunk.metres)):deep&&!deep.coming&&say_?say_(deep.depthM):away(Math.abs(h)+(now.galaxy?now.radiusKm*250:0)))();if(t!==shown)$('#high b').textContent=shown=t;
+  const aboard=v.view&&v.view.aboard,ship=aboard&&!aboard.coming&&aboard.metres>0,hollow=v.view&&v.view.hollow,tide=v.view&&v.view.tiding,below=v.view&&v.view.beneath,drip=v.view&&v.view.seeping,den=v.view&&v.view.grotting,sunk=v.view&&v.view.descent||hollow||tide||below||drip||den,icy=sunk&&!sunk.coming,deep=h<0&&v.view&&v.view.within,say_=window.GenesisInside&&window.GenesisInside.metres,t=(lift=()=>ship?away(aboard.metres):icy?away(Math.abs(sunk.metres)):deep&&!deep.coming&&say_?say_(deep.depthM):away(Math.abs(h)+(now.galaxy?now.radiusKm*250:0)))();if(t!==shown)$('#high b').textContent=shown=t;
   const on=ground(now),giant=on.kind==='planet'&&(on.gassy||on.radiusKm>20000&&!on.atlas&&!on.cat),craft=now.kind==='craft'&&!now.swarm&&!now.tiny||!!s.craft&&!/^(flight|train)-/.test(s.craft),q=ship?(aboard.crawler?'до трапа':'до ворот ангара'):icy?(sunk===tide?'над океаном':sunk===below?'над озером подо льдом':sunk===drip?'над озером в скале':hollow?sunk.metres<0?'под землёй':'до земли':sunk.metres<0?'подо льдом':'над ледником'):s.rings?'до колец':craft&&h>=0?'до аппарата':giant?(h<0?'глубина под облаками':'до облаков'):h<0?(v.view&&v.view.within?'глубина':'глубина под водой'):craft?'до аппарата':now.kind==='belt'?now.solar==='oort-cloud'||now.solar==='zodiacal-light'?'до Солнца':'до середины пояса':now.kind==='hole'?'до горизонта':now.deep?'до середины':BARRED[v.view&&(h<R*.6||v.view.barred==='load')&&v.view.barred]||'до поверхности';   // what the number measures
   if(q!==what){what=q;$('#high small').textContent=T(q);$('#high small').classList.toggle('why',q.length>20);}
-  const n=s.cloudPace>=10?+s.cloudPace.toPrecision(2):0;if(n!==pace){pace=n;$('#high .pace').textContent=n?T('облака ускорены в {n} раз',{n:fmt(n)}):'';}      // seen from orbit the wind of the clouds is hurried: say how much
+  const wave=v.view&&v.view.wave,sea=wave&&wave.up>5&&!deep?away(Math.max(h+wave.up,0)):'',n=sea||(s.cloudPace>=10?+s.cloudPace.toPrecision(2):0);if(n!==pace){pace=n;$('#high .pace').textContent=sea?T('{n} над уровнем моря',{n:sea}):n?T('облака ускорены в {n} раз',{n:fmt(n)}):'';}      // on a giant wave the number above counts from its water      // seen from orbit the wind of the clouds is hurried: say how much
   level=clamp((Math.log(far)-Math.log(Math.max(h,1.5)))/(Math.log(far)-Math.log(1.5)),0,1);if(s.level!=null)level=s.level;drop($('#rod i'),100-100*level);
   for(const e of rodMarks)hide(e,s.level!=null||!!now.deep||giant&&h<0),drop(e,100-100*clamp((Math.log(far)-Math.log(Math.min(far,+e.dataset.km)))/(Math.log(far)-Math.log(1.5)),0,1));
   where(s,h);
@@ -344,8 +347,10 @@ function sign(s,near){
   const isle=isles&&scene&&active()===scene&&scene.view.island;if(!near&&isle&&now.id!==isle.id){hide(plaque,false);const a=isles.title(isle),key='isle|'+a;if(key!==calling){calling=key;plaque.querySelector('b').textContent=a;plaque.querySelector('small').textContent=T('Вы в этой галактике');plaque.querySelector('img').hidden=true;}return;}
   hide(plaque,!near);if(!near)return;
   const w=ground(now),p=w.id==='earth'&&window.GenesisPlaces&&GenesisPlaces.atlas&&GenesisPlaces.atlas.shown,by=p&&p.at&&isFinite(s.lat)&&Math.hypot(p.at.lat-s.lat,(((p.at.lon-s.lon+540)%360)-180)*Math.cos(s.lat*Math.PI/180))<3?p:null,home=now.kind==='craft'?ground(up(now)||host):w;
-  const a=by?T(by.name):now.title,b=by||now!==home?home.title:w.sub||'',key=a+'|'+b+'|'+home.id;
-  if(key!==calling){calling=key;plaque.querySelector('b').textContent=a;const m=plaque.querySelector('small');m.textContent=b===a?'':b;if(b===w.sub&&(w.invented||w.moonlet)&&m.scrollWidth>m.clientWidth)m.textContent=T('смоделировано').replace(/^./,c=>c.toUpperCase());const i=plaque.querySelector('img');i.hidden=!home.thumb;if(home.thumb)i.src=home.thumb;}
+  // A world whose second line is its warmth: down there it is that of the place, the number of the thermometer itself.
+  const heat=w.mild&&w.sub&&window.GenesisThermometer&&GenesisThermometer.site,own=heat?heat.text||(w.sub+' '+T('в среднем по планете')):w.sub||'';
+  const a=by?T(by.name):now.title,b=by||now!==home?home.title:own,key=a+'|'+b+'|'+home.id;
+  if(key!==calling){calling=key;plaque.querySelector('b').textContent=a;const m=plaque.querySelector('small');m.textContent=b===a?'':b;if(b===own&&(w.invented||w.moonlet)&&m.scrollWidth>m.clientWidth)m.textContent=T('смоделировано').replace(/^./,c=>c.toUpperCase());const i=plaque.querySelector('img');i.hidden=!home.thumb;if(home.thumb)i.src=home.thumb;}
   if(slim()){const d=$('.daytime'),r=d&&!d.hidden&&!box.classList.contains('hours')&&!box.classList.contains('low')?d.offsetLeft+d.offsetWidth+6:0,x=r?r+'px':'';if(plaque.dataset.x!==x){plaque.dataset.x=x;plaque.style.setProperty('--after',x||'var(--l)');}}
 }
 // Craft fly where they are now: how fresh their orbits are, and a button that runs the time ahead
@@ -380,8 +385,11 @@ const link=()=>{const u=new URL(location.href),h=standing?standing.hash:spell(si
 // The address of the page follows the camera (address.js). It is written when the camera has come to rest, in place of the last one: the arrow of the
 // browser does not walk through every turn, and Safari allows a hundred such calls in half a minute. A world nobody has turned keeps its short name.
 const Address=window.GenesisAddress;let standing=null,moved=false,rest=null,last=null,written=null,wrote=0;      // standing: a link whose place is on its way to the screen
-const sight=()=>scene&&active()===scene&&landed&&landed===ground(now)&&now.kind!=='belt'&&now.set!=='mine'?Address.look(scene,ground(now).id):null;
-const spell=p=>p&&'#'+Address.write(p.craft?now.id:ground(now).id,p);
+const sight=()=>scene&&active()===scene&&landed&&landed===ground(now)&&now.kind!=='belt'&&now.id!=='my-star'?Address.look(scene,ground(now).id):null;
+const spell=p=>p&&(now.set==='mine'?(q=>q&&'#'+q)(forge.at(now.id,p)):'#'+Address.write(p.craft?now.id:ground(now).id,p));
+const own=w=>w.set==='mine'&&forge&&forge.at(w.id,null)||w.id;      // a system somebody has put together lies in its address whole: whoever gets it opens the same
+/// The system has changed under the same camera: so does the address.
+function recode(){if(!now||now.set!=='mine'||reading||standing||telling_())return;const h=location.hash.includes('@')&&spell(sight())||where2();if(h!==location.hash)try{history.replaceState(null,'',h);}catch(e){console.warn(e);}}
 for(const n of ['pointerdown','wheel','keydown'])addEventListener(n,()=>{moved=true;if(standing&&sky.classList.contains('on'))standing=null;},{capture:true,passive:true});      // a hand on the picture has its way
 setInterval(()=>{
   if(document.hidden||reading||standing||!landed||telling_())return;const p=sight(),quiet=Address.same(p,last),t=performance.now();last=p;if(!p||p.craft&&(now.kind!=='craft'||now.group))return;
@@ -389,7 +397,8 @@ setInterval(()=>{
   const h=Address.same(p,rest)?where2():spell(p);written=p;wrote=t;if(h===location.hash||h===location.pathname+location.search&&!location.hash)return;
   try{history.replaceState(null,'',h);if(descent&&descent.steps===history.length)descent.hash=location.hash;}catch(e){console.warn(e);}
 },400);
-$('#spot').addEventListener('click',async()=>{const e=$('#spot'),url=link(),text=spot+'\n'+url;if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{await navigator.share({title:T(ground(now).title),text:spot,url});return;}catch(x){if(x.name==='AbortError')return;}try{await navigator.clipboard.writeText(text);}catch(_){const a=document.createElement('textarea');a.value=text;document.body.append(a);a.select();document.execCommand('copy');a.remove();}
+const shares=()=>$('#spot').dataset.share=T('Поделиться');shares();T.onchange(shares);
+$('#spot').addEventListener('click',async()=>{const e=$('#spot'),url=now.set==='mine'?new URL('#'+await forge.address(now.id,standing&&standing.place||sight()),location.href.replace(/[?#].*/,'')).href:link(),text=spot+'\n'+url;if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{await navigator.share({title:T(ground(now).title),text:spot,url});return;}catch(x){if(x.name==='AbortError')return;}try{await navigator.clipboard.writeText(text);}catch(_){const a=document.createElement('textarea');a.value=text;document.body.append(a);a.select();document.execCommand('copy');a.remove();}
   plate(T('Ссылка скопирована'),e.firstChild.dataset.wide||'');e.classList.add('done');clearTimeout(told);told=setTimeout(()=>{told=0;spot='';e.classList.remove('done');const v=active();if(v)height(v);},1600);});
 let arrive=null;                            // the view a link asks for, taken once its world is there
 const rodMarks=[...document.querySelectorAll('#rod span')];
@@ -450,7 +459,8 @@ async function bring(w){
 }
 // To the place of a link at once, without a flight. On a page just opened the picture of the world stays until the place itself is sharp.
 async function settle(w,q,trip){
-  const me=mine;try{if(q.way||q.sun||q.own)await Address.stand(scene,q,()=>standing===trip);else scene.go({...q,hour:11,fly:false});}catch(e){console.warn(e);}      // a short link has no light of its own: that of the morning
+  const me=mine;if(w.set==='mine'){sky.classList.add('on');still.hidden=true;await forge.ready(w.id,()=>standing===trip&&me===mine);if(me!==mine||standing!==trip||q.age!=null)return;}      // its ground is drawn here first, and meanwhile it hangs there whole; to a place in the past dress() goes, after the age
+  try{if(q.way||q.sun||q.own)await Address.stand(scene,q,()=>standing===trip);else scene.go({...q,hour:11,fly:false});}catch(e){console.warn(e);}      // a short link has no light of its own: that of the morning
   if(me!==mine||sky.classList.contains('on'))return;if(!still.hidden)await clear(w);if(me!==mine)return;sky.classList.add('on');if(still.dataset.square)await new Promise(ok=>setTimeout(ok,900));if(me===mine)still.hidden=true;
 }
 const dress=(q,trip)=>Address.dress(scene,q,()=>standing===trip).catch(e=>console.warn(e)).finally(()=>arrived(trip)),arrived=trip=>{if(standing===trip){standing=null;moved=true;}};
@@ -463,11 +473,14 @@ for(const n of ['pointerup','pointercancel','lostpointercapture'])$('#lift').add
 $('#lift').addEventListener('contextmenu',e=>e.preventDefault());
 $('#lift').addEventListener('click',e=>{const b=e.target.closest('[data-zoom]'),v=active();if(!b||!v||longer){longer=false;return;}let n=calm?1:14;const f=Math.pow(+b.dataset.zoom,1/n);(function go(){v.zoom(f);if(--n>0)requestAnimationFrame(go);})();});
 { // the rod: pull the bead down to come down
-  const rod=$('#rod');let held=false,want=0,run=0;
-  const step=()=>{run=0;const v=active();if(!v)return;if(v.sink&&v.state().level!=null){if(Math.abs(level-want)>.002){v.sink(want);height(v);}if(held||Math.abs(level-want)>.004)run=requestAnimationFrame(step);return;}const R=body(),span=Math.log(Math.max(R*2.2,v.far||0))-Math.log(1.5),d=(level-want)*span;if(Math.abs(d)>.04){v.zoom(Math.exp(clamp(d,-.35,.14)));height(v);if(held||Math.abs(d)>.05)run=requestAnimationFrame(step);}else if(held)run=requestAnimationFrame(step);};
-  const move=e=>{const r=rod.getBoundingClientRect();want=1-clamp((e.clientY-r.top)/r.height,0,1);if(!run)run=requestAnimationFrame(step);};
-  rod.addEventListener('pointerdown',e=>{held=true;rod.setPointerCapture(e.pointerId);move(e);});rod.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&!e.buttons)held=false;if(held)move(e);});
-  for(const n of ['pointerup','pointercancel','lostpointercapture'])rod.addEventListener(n,()=>{held=false;});addEventListener('blur',()=>{held=false;});
+  const rod=$('#rod');let held=false,want=0,run=0,drawn=-1,at=0,until=0,taken=null,off=0;      // taken: where the rod stood when the hand took it. Near the ground the panel is laid out anew, and the hand must not mean another height for that; off: how far from the middle of the bead it was taken, or a hold of its edge alone would send the camera off
+  // One step for each picture that was drawn: where the camera is, is known only from there. A page that steps more often than the scene draws would count the same way twice, run past the goal and come back.
+  const step=()=>{run=0;const v=active();if(!v)return;const s=v.state(),more=()=>{if(held||performance.now()<until)run=requestAnimationFrame(step);};if(v.sink&&s.level!=null){if(Math.abs(level-want)>.002){v.sink(want);height(v);}if(held||Math.abs(level-want)>.004)run=requestAnimationFrame(step);return;}
+    const now_=performance.now();if(s.frames!=null&&s.frames===drawn&&now_-at<1500)return more();const dt=clamp((now_-at)/1000,.008,.12);drawn=-1;at=now_;height(v);
+    const R=body(),span=Math.log(Math.max(R*2.2,v.far||0))-Math.log(1.5),d=(level-want)*span;if(Math.abs(d)>.04){drawn=s.frames;v.zoom(Math.exp(clamp(d*(1-Math.exp(-9*dt)),-12*dt,8*dt)));more();}else if(held)more();};
+  const move=e=>{const r=taken||(taken=rod.getBoundingClientRect());want=1-clamp((e.clientY-off-r.top)/r.height,0,1);until=performance.now()+3000;if(!run)run=requestAnimationFrame(step);};
+  rod.addEventListener('pointerdown',e=>{held=true;taken=null;const b=$('#rod i').getBoundingClientRect(),by=e.clientY-b.top-b.height/2;off=Math.abs(by)<=b.height/2+2?by:0;rod.setPointerCapture(e.pointerId);move(e);});rod.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&!e.buttons)held=false;if(held)move(e);});
+  for(const n of ['pointerup','pointercancel','lostpointercapture'])rod.addEventListener(n,()=>{if(held)until=performance.now()+3000;held=false;});addEventListener('blur',()=>{held=false;});
 }
 // Down from a chapter of the atlas and back to the same chapter, by the light that was there: the button, O, Esc and the arrow of the browser.
 let descent=null;const homeward=()=>{$('#home').firstChild.nodeValue=T(descent?'Вернуться в атлас':now&&now.deep?'Вернуться':'Вернуться на орбиту');};
@@ -504,7 +517,7 @@ const VISTAS={towers:["Каменный лес","Башни известняка
 // A lone volcano is at work, asleep or dead by the heat of the depths (examples/planet/Heat.h); the title says which, the text why.
 const volcano=v=>v.heat==null?VISTAS.cone:[...v.fire?["Действующий вулкан","Планета ещё горячая: из недр идёт {x} мВт тепла на квадратный метр, у Земли 87. Поэтому вулкан извергается. Сама лава нарисована, она следует из этого расчёта."]:
   v.heat>40?["Спящий вулкан","Из недр планеты идёт {x} мВт тепла на квадратный метр, у Земли 87. Другие вулканы здесь извергаются, этот пока молчит."]:
-  ["Потухший вулкан","Планета остыла: из недр идёт всего {x} мВт тепла на квадратный метр, у Земли 87. Кратер обвалился, от лавы остались старые потоки."]].map(t=>T(t,{x:T.num(v.heat,v.heat<10?1:0)}));
+  ["Потухший вулкан","Планета остыла: из недр идёт всего {x} мВт тепла на квадратный метр, у Земли 87. Кратер обвалился, от лавы остались старые потоки."]].map((t,i)=>i?T(t,{x:T.num(v.heat,v.heat<10?1:0)}):t);
 async function wonders(w){      // four at most where creatures live: those come first, and the ball stays in sight
   const first=v=>v.kind==='gate'||v.kind==='braids'||!!v.fire;
   if(w.wonders||!scene||!scene.view.vistas)return;const soil=scene.view.soil(w.id),old=w.soil!=null;if(old?w.soil===soil:(w.highlights||[]).length)return;
@@ -516,7 +529,7 @@ async function wonders(w){      // four at most where creatures live: those come
   if(list.some(v=>v.kind==='gate')&&!list.some(v=>v.kind==='gate'&&free(v)))list=await scene.view.vistas(w.id,90);
   if(w.soil!==soil)return;if(scene.view.soil(w.id)!==soil)return wonders(w);      // changed again while the places were looked for
   const gates=list.filter(v=>v.kind==='gate'&&free(v));list=list.filter(free);if(!list.length){w.soil=null;return;}
-  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).sort((a,b)=>first(b)-first(a)).slice(0,w.living||w.set==='films'?4:9).flatMap(v=>{const {kind,lat,lon,distance,tilt,heading,sun}=v,[title,text]=kind==='cone'?volcano(v):VISTAS[kind];return [{title,text,lat,lon,fair:kind==='braids'?'fog':'clear',go:{lat,lon,distance,tilt,heading,...(sun?{sun}:kind==='gate'?{}:{hour:v.fire?17:10})},...(kind==='gate'?{gates}:{})},...v.lake?[{title:"Озеро лавы",text:"Плиты тёмной корки плавают по расплаву, расходятся светящимися трещинами и тонут у стен.",lat:v.lake[0],lon:v.lake[1],fair:'clear',go:{lat:v.lake[0],lon:v.lake[1],distance:v.lake[2]*2,tilt:50,heading,hour:17}}]:[]];});
+  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).sort((a,b)=>first(b)-first(a)).slice(0,w.living||w.set==='films'?4:9).flatMap(v=>{const {kind,lat,lon,distance,tilt,heading,sun}=v,[title,text]=kind==='cone'?volcano(v):VISTAS[kind];return [{title,text,say:VISTAS[kind][1],lat,lon,fair:kind==='braids'?'fog':'clear',go:{lat,lon,distance,tilt,heading,...(sun?{sun}:kind==='gate'?{}:{hour:v.fire?17:10})},...(kind==='gate'?{gates}:{})},...v.lake?[{title:"Озеро лавы",text:"Плиты тёмной корки плавают по расплаву, расходятся светящимися трещинами и тонут у стен.",lat:v.lake[0],lon:v.lake[1],fair:'clear',go:{lat:v.lake[0],lon:v.lake[1],distance:v.lake[2]*2,tilt:50,heading,hour:17}}]:[]];});
   if(ground(now)===w){const p=$('#story'),told=p?p.textContent:'';places(w);if(told)say(told);if(landed===w)pins(w);}
 }
 function places(w){
@@ -751,7 +764,9 @@ function open(w){const on=root(w).id;if(set!==w.set||!wheel.has(on)){set=w.set;d
 async function go(id){
   if(id==='stars'){await heavens();id=stars?stars.lead:S.lead;}
   if(id==='life'&&S.alien||id==='films'&&S.films){const t=await(id==='life'?strange():cinema());if(!t)return false;id=t.lead;}
-  if(/^(mine=|my-)/.test(id)){const f=await workshop();if(!f)return false;if(id[4]==='=')try{await f.load(id.slice(5));}catch(e){console.warn(e);}const w=worlds.find(x=>x.id===id)||worlds.find(x=>x.id==='my-star');if(now===w)forge.show(w);else open(w);return true;}
+  if(/^(mine=|my-)/.test(id)){const f=await workshop(),q=Address.own(id);if(!f)return false;let whole=true;if(q.code)try{await f.load(q.code);}catch(e){whole=false;console.warn(e);}
+    const w=whole&&worlds.find(x=>x.id===q.id)||worlds.find(x=>x.id==='my-star'),place=w.id===q.id?q.place:null;standing=arrive=null;if(!place){if(now===w)forge.show(w);else open(w);return true;}
+    const trip=standing={id:w.id,hash:'#'+id,place};arrive=place;setTimeout(()=>arrived(trip),4e5);if(now===w)forge.show(w);else open(w);if(arrive&&landed===w){arrive=null;settle(w,place,trip).then(()=>dress(place,trip));}return true;}
   if(id==='satellites'){crafts.set(true);id='earth';}
   standing=arrive=null;if(id.includes('@')&&!/^mine=/.test(id)){const q=Address.read(id),hash='#'+id;id=q.id;arrive=q.place;if(arrive){const trip=standing={id,hash};setTimeout(()=>arrived(trip),9e4);}}
   if(landed&&!arrive&&scene&&scene.lift&&!inSight(id)&&(q=>!q||q.set==='far'&&!stars)(worlds.find(x=>x.id===id)))scene.lift();      // it has to be fetched first: the camera sets out all the same
@@ -778,7 +793,7 @@ const paper=window.GenesisArticle($('#article'),{gauges:$('#gauges'),worlds,age:
   onpick(w,id){history.replaceState(null,'','#atlas/'+w.id+'/'+id);}});
 const sheet=(w,species,part)=>{if(w.moonlet){paper.leave();paper.shelf(w);window.GenesisInvented.paper($('#article'),w,up(w));}else if(w.invented){paper.leave();paper.shelf(w);(w.film?films:alien).paper($('#article'),w);}else if(w.rogue){paper.leave();paper.shelf(w);strays.paper($('#article'),w);}else if(w.cat||w.kids||w.sun){paper.leave();paper.shelf(w);stars.paper($('#article'),w);}else paper.show(w,species,part);};
 const telling_=()=>!!(window.GenesisUniverse&&GenesisUniverse.on);
-const where2=()=>{if(telling_())return '#universe';if(standing&&!reading&&standing.id===now.id)return standing.hash;const id=now.group?now.parent:now.id;return reading?'#atlas/'+id:id==='earth'?location.pathname+location.search:'#'+id;};
+const where2=()=>{if(telling_())return '#universe';if(standing&&!reading&&standing.id===now.id)return standing.hash;const id=now.group?now.parent:now.id;return reading?'#atlas/'+id:now.set==='mine'?'#'+own(now):id==='earth'?location.pathname+location.search:'#'+id;};
 let sliding=0;
 function slide(to){cancelAnimationFrame(sliding);const a=aside,t0=performance.now(),ms=calm?0:1100;(function step(){const u=ms?Math.min(1,(performance.now()-t0)/ms):1;aside=a+(to-a)*(u<.5?4*u*u*u:1-Math.pow(2-2*u,3)/2);lay();if(u<1)sliding=requestAnimationFrame(step);})();}
 function tab(on,species,quiet){
@@ -816,7 +831,7 @@ if(window.GENESIS_LUNAR)(async()=>{
   if(window.GenesisCraft&&now&&now.id==='moon')window.GenesisCraft.card(c.id);
 })().catch(e=>console.warn(e));
 addEventListener('popstate',()=>route(location.hash));addEventListener('genesis:universe',()=>history.replaceState(null,'',where2()));      // the history of the Universe has come or gone
-window.GENESIS_EXPLORE={link,tab,get reading(){return reading;},get flight(){return scene;},get at(){return now&&(now.card||now.group?now.parent:now.id);},go,worlds,sorted,pairOf,renew(){wheel.renew();moons.renew();},again(w){if(scene&&landed===w&&now===w)scene.show(w,!calm);},get view(){return active();}};
+window.GENESIS_EXPLORE={link,tab,get forge(){return forge;},get reading(){return reading;},get flight(){return scene;},get at(){return now&&(now.card||now.group?now.parent:now.id);},go,worlds,sorted,pairOf,renew(){wheel.renew();moons.renew();},again(w){if(scene&&landed===w&&now===w)scene.show(w,!calm);},get view(){return active();}};
 dispatchEvent(new Event('genesis-worlds'));
 T.onchange(async()=>{                      // another language: the same world, the same view, other words
   words();homeward();if(forge)forge.speak();aboard(now);if(plunge)plunge.words();if(helm)helm.words();tiny=null;dispatchEvent(new Event('genesis-worlds'));const id=now.id,w=now,h=host;sets();if(stars){stars.speak();twins();}wheel.fill(row(),h.id);host=null;

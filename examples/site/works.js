@@ -56,7 +56,8 @@ function plan(w) {
 function trace(h) {
   const n = h.nation, r = rows(h), q = request(r), d = r.body.numbers, at = y => { const m = mark(n, y); return { year: y, pressurePa: d.pressurePa + m.co2Pa, o2: d.pressurePa * d.make.env[2] / 1000, co2: d.pressurePa * d.make.env[8] / 1e6 + m.co2Pa, light: 1, water: d.make.oceans, melted: 1, green: m.woods, native: m.kinds, surfaceC: d.surfaceC + m.warmK, climate: d.climate, stage: d.stage, liquid: d.sea === 'water', ocean: 0, flux: 1, seaM: m.seaM, ice: m.ice,
     request: q }; };      // one ground for all years: what grows and what is frozen follows the mark, whose ice melts over centuries, and not a climate in balance
-  const seen = [...n.steps.map(s => s.year), n.to].filter(marked(n)); if (!seen.length) return null; const from = Math.max(n.from, seen[0] - 200), keys = [from, ...seen].map(at); return { start: from, end: n.to, keys, breath: null, at };
+  let from = n.from; const seen = marked(n); while (from < n.to && !seen(from + 50)) from += 50; if (from >= n.to) return null;      // the last year without a mark that shows
+  const keys = Array.from({ length: 13 }, (_, i) => at(Math.round(from + (n.to - from) * i / 12))); return { start: from, end: n.to, keys, breath: null, at };
 }
 const marked = n => y => { const m = mark(n, y); return !!m && (m.woods < .97 || Math.abs(m.warmK) > .5 || m.ice < .97); };
 /// The body in other years, for view.age(). Its ground is that of the scene.

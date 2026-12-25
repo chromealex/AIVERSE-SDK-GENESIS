@@ -3,6 +3,7 @@
 //   Townships all(surface, numbers, moons);  Township t; if (all.of(index, year, t)) ...      the first of them takes seconds: the whole history of the people
 #include "AbodeNation.h"
 #include "NationLand.h"
+#include "Diggings.h"
 #include "Dwellers.h"
 #include "Township.h"
 
@@ -10,7 +11,7 @@ namespace genesis::world {
 
 class Townships {
 public:
-    Townships(const planet::Surface& s, const std::string& numbers, int moons=0) : text(numbers), numbers_(text), people(peopled(s,text,moons)) {}
+    Townships(const planet::Surface& s, const std::string& numbers, int moons=0) : text(numbers), numbers_(text), land_(planet::Delve::untouched(s)), people(peopled(land_,text,moons)) {}
     const std::string text;
     bool any() const { return people.history.any; }
     /// index: which of the towns that live in that year, the most peopled first.
@@ -25,10 +26,11 @@ public:
         made::B::Input in; made::read(j,in); o.dayHours=double(in.planet.dayHours);
         auto& l=o.land; const double mean=j.number("surfaceC",15); l.gravity=people.land.gravityG; l.warm=mean+8; l.cold=mean-10; l.rain=people.land.rainMm; l.wood=o.plan.stock.wood; l.clay=o.plan.stock.clay; l.stone=o.plan.stock.stone;
         for (int i=0;i<3;++i) { const auto n="."+std::to_string(i); const auto at=std::size_t(i); l.soil[at]=j.number("ground.soil"+n,l.soil[at]); l.rock[at]=j.number("ground.rock"+n,l.rock[at]); l.leaf[at]=j.number("plants.ground.leafColor"+n,l.leaf[at]); }
-        bodies(in,o); o.worn.clear(); if (o.homes.radius<1200 && !o.homes.whole) { Dwellers d; d.set(o.plan,o.era,o.folk,Customs::of(o.folk,o.ways,o.dayHours,o.locked),year); o.worn=d.worn(o.homes.radius*Township::kRound,Township::kWorn); } return true;
+        if (!o.homes.whole) { auto s=sunken(land_,h,people.land,year,o.plan,o.homes,numbers_,o.dayHours); auto d=diggings(land_,h,people.land,life,year,o.plan,numbers_,s.share); trail(d,o.plan,o.homes,year,h.folk.heightM); o.works=std::move(d.works); o.works.insert(o.works.end(),s.works.begin(),s.works.end()); o.house=s.cost; o.digs=std::move(d.all); }
+        bodies(in,o); o.worn.clear(); if (o.homes.radius<1200 && !o.homes.whole) { Dwellers d; d.dig(o.pit()); d.set(o.plan,o.era,o.folk,Customs::of(o.folk,o.ways,o.dayHours,o.locked),year); o.worn=d.worn(o.homes.radius*Township::kRound,Township::kWorn); } return true;
     }
 private:
-    planet::Json numbers_; Peopled people;
+    planet::Json numbers_; const planet::Surface& land_; Peopled people;
     /// Which of the bestiary are its people, and which beast they keep: one that grazes, on four legs, about half again as heavy as one of them.
     static void bodies(const made::B::Input& in, Township& o) {
         const auto all=made::kinds(in); double best=1e9; const double want=std::log(std::clamp(o.folk.massKg*1.6,40.,220.)); namespace P=aiverse::genesis::creature;

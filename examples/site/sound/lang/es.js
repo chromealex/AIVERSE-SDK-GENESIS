@@ -96,6 +96,8 @@ GENESIS_LANG({
 "Период измерен, сила и форма ударов рассчитаны примерно.":"El periodo está medido; la fuerza y la forma de los golpes son un cálculo aproximado.",
 "Такие маленькие звёзды дрожат не так, как Солнце. Рассчитать их звук пока не по чему.":"Las estrellas tan pequeñas vibran de otra manera que el Sol. Todavía no hay con qué calcular su sonido.",
 "Дождь и ветер":"Lluvia y viento",
+"Болото":"Un pantano",
+"Булькает газ, который выходит из торфа и лопается у поверхности. Голосов животных в расчёте нет.":"El gas de la turba sube en burbujas que estallan en la superficie. En el cálculo no hay voces de animales.",
 "Гроза рядом":"Una tormenta cercana",
 "Гром приходит позже молнии: звук идёт сюда столько секунд, сколько нужно по скорости звука в этой атмосфере.":"El trueno llega después del rayo: el sonido tarda los segundos que exige la velocidad del sonido en esta atmósfera.",
 "Смерч рядом":"Un tornado cercano",
