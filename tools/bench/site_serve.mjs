@@ -1,6 +1,6 @@
 // The site from the sources, without building it: examples/site and its neighbours, the scene of examples/world/build.sh, and what only a build makes
 // (site.js, the globes of the atlas) from a clone of gh-pages.
-//   git clone --depth 1 --filter=blob:none --no-checkout -b gh-pages https://github.com/chromealex/aiverse-sdk-genesis GH
+//   git clone --depth 1 --filter=blob:none --no-checkout -b gh-pages https://github.com/chromealex/nemi.space GH
 //   node tools/bench/site_serve.mjs WORLD GH [port]
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const R = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../examples/'), [W, G, port = 8099] = process.argv.slice(2), kept = {};
