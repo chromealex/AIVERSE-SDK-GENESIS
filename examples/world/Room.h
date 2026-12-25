@@ -17,6 +17,8 @@ struct Room {
     /// Kilograms such a body weighs, by its length and its width from end to end, within a factor of 1.7 for nine kinds from a gazelle to an elephant (the widest
     /// place alone would not do: it is the shield of a Triceratops, the horns of a gazelle). The size of the animal counts in the third power.
     double mass() const { double wide=0; for (int i=0;i<calm.n;++i) { const double w=2*calm.discs[std::size_t(i)].wide; wide+=w*w/calm.n; } return std::max(.05,245*2*calm.around*wide); }
+    /// Metres from its middle line to its side where it is widest.
+    double widest() const { double w=0; for (int i=0;i<calm.n;++i) w=std::max(w,double(calm.discs[std::size_t(i)].wide)); return w; }
     bool known=false;                           // measured, not guessed
     bool open=false;                            // others walk through it: stalks that give way
 
