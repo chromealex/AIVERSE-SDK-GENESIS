@@ -62,7 +62,7 @@ inline const Matter& matter(int f) { return kFabric[std::size_t(f)]; }
 /// The weather and the ground of a place. seasonC, dayC: half of the swing over the year and over the day.
 struct Place {
     double gravity=9.81, airDense=1.22, airPa=101325, warmC=15, seasonC=9, dayC=5, windMps=3.5, stormMps=28, rainMm=900, clear=.5, sunK=8, dayHours=24;
-    double soilM=3, rock=.3, quake=.06, beasts=.5, column=1033, magnet=1, trees=0, grow=.6, oxygen=.21, groundC=-1e3, waterM=-1, treeM=-1, stemM=0, waterKm=-1; bool ribs=false;      // soilM: loose ground over the rock; quake: of the weight, sideways; beasts: 0..1; column: g/cm2 of air overhead; groundC: deep in the ground, where it is not warmC, as under a winter camp; waterM: how deep under the ground water stands, -1: nobody has said, the rain tells; treeM, stemM: how tall the tallest plants of the place grow and how thick at the foot, -1: nobody has said; ribs: they are flesh that holds itself by water, with nothing in it but thin ribs of wood; waterKm: to the nearest stream or lake, -1: nobody has said, the rain tells
+    double soilM=3, rock=.3, quake=.06, beasts=.5, column=1033, magnet=1, trees=0, grow=.6, oxygen=.21, groundC=-1e3, waterM=-1, treeM=-1, footM=0, waterKm=-1; bool ribs=false;      // soilM: loose ground over the rock; quake: of the weight, sideways; beasts: 0..1; column: g/cm2 of air overhead; groundC: deep in the ground, where it is not warmC, as under a winter camp; waterM: how deep under the ground water stands, -1: nobody has said, the rain tells; treeM, footM: how tall the tallest plants of the place grow and how thick at the foot, -1: nobody has said; ribs: they are flesh that holds itself by water, with nothing in it but thin ribs of wood; waterKm: to the nearest stream or lake, -1: nobody has said, the rain tells
 };
 inline Place place(const Ground& g0, double tiltDeg=23, double yearDays=365) {
     Ground g=g0; g.of(); Place p; const auto ramp=&Ground::ramp; p.gravity=9.81*g.gravityG; p.airDense=g.air; p.airPa=g.airPa; p.warmC=g.warmC; p.rainMm=g.rainMm; p.clear=1-g.cloud; p.dayHours=g.dayHours; const double thick=std::max(.05,g.airPa/101325);
@@ -70,11 +70,11 @@ inline Place place(const Ground& g0, double tiltDeg=23, double yearDays=365) {
     p.dayC=std::clamp(6.5*std::sqrt(g.dayHours/24)*p.clear*2/std::sqrt(thick)*(1.25-.6*ramp(200,1100,g.rainMm)),1.,60.); p.seasonC=std::clamp(.45*tiltDeg*std::sqrt(yearDays/365)/std::sqrt(thick)*(1.2-.6*g.sea),0.,45.);
     // The same push of warm against cold drives thick air slower; the pressure of a storm changes much less than its speed.
     p.windMps=std::clamp(3.6/std::sqrt(std::max(.02,g.air/1.22)),.8,14.); p.stormMps=8*p.windMps; p.sunK=8*g.flux*p.clear*1.6; p.rock=g.rock; p.soilM=.6+4*(1-g.rock)*ramp(100,900,g.rainMm); p.quake=.10*std::min(2.,g.heat)+.02;
-    p.beasts=.25+.75*g.grow; p.column=g.airPa/p.gravity/10; p.magnet=g.magnet; p.oxygen=g.oxygenPermille/1000; p.trees=g.trees; p.grow=std::max({g.mats,g.trees,g.grass})*ramp(120,600,g.rainMm); return p;
+    p.beasts=.25+.75*g.grow; p.column=g.airPa/p.gravity/10; p.magnet=g.magnet; p.oxygen=g.oxygenPermille/1000; p.trees=g.trees; p.treeM=g.treeM; p.footM=g.footM; p.ribs=g.ribs; p.grow=std::max({g.mats,g.trees,g.grass})*ramp(120,600,g.rainMm); return p;
 }
 
 struct Body {
-    double kg=65, heightM=1.7, wideM=.45, watts=100, skinM2=1.8, fur=0, walkMps=1.3, loadKg=20, lifeYears=70, kin=4; int band=30; bool fire=true, climbs=false;
+    double kg=65, heightM=1.7, wideM=.45, watts=100, skinM2=1.8, fur=0, walkMps=1.3, loadKg=20, lifeYears=70, kin=4; int band=30; bool fire=true, climbs=false, flies=false;      // flies: on wings, in the air or in water: gets in wherever it is open, and a height costs it little
     double lie() const { return heightM*1.1*wideM*1.35; }       // m2 to lie down on
 };
 inline Body body(const kindred::Traits& f) { Body b; b.kg=f.massKg; b.heightM=f.heightM; b.wideM=.26*f.heightM*f.girth; b.watts=100*f.foodKgDay/1.7; b.skinM2=.2025*dmath::pow(f.massKg,.425)*dmath::pow(f.heightM,.725); b.fur=f.fur; b.walkMps=f.walkMps; b.loadKg=f.loadKg; b.lifeYears=f.lifeYears; b.band=f.band; b.fire=f.fire; return b; }
@@ -85,6 +85,7 @@ struct Time {
     double spare=.1, ease=.25, charm=0;     // as in weigh::Purse
     double fuelHours=0, foodHours=0;        // for a megajoule of heat: burnt or led into a room; eaten
     double digs=0, carryHours=0, lumen=0, cools=kNone;            // for Cells.h: how many times faster than with a stick they dig, hours of their own for a ton a kilometre, 0 not told: as their force lets them; light out of a watt, 0 as lamps say; hours for a megajoule carried out of a hot room
+    double carryKg=0;      // what one grown head takes along at once, on the back, on beasts or on wheels; 0: as the back bears
     double woodKm=-1, stalkKm=-1, woodMore=0, stalkMore=0;      // how far the next wood and the next stalks stand, and how many km farther for each kg more that a head builds with in a year (Woods.h); -1: nobody has looked
     bool lifts=false, lamps=false; double haulKm=1; double digSoil=2.2, digRock=45;       // hours a m3
     double byHand(double machine) const { return dmath::pow(hand,1-machine); }       // an hour of one's own is worth `hand` hours of bare hands

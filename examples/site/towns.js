@@ -11,9 +11,9 @@ const view = () => { const s = window.GENESIS_EXPLORE && window.GENESIS_EXPLORE.
 let year = null, stands = null, timer = 0, turn = 0;      // stands: {id, year} of what is on the ground
 const here = () => { const E = window.GENESIS_EXPLORE; return E && E.worlds.find(w => w.id === E.at) || null; };
 
-/// From a little above, a quarter of it in the picture.
-const place = t => { const big = t.people > 3000, R = Math.max(60, Math.min(t.radius, 1500)); return { town: true, title: big ? 'Город' : 'Посёлок', count: t.people,
-  text: big ? 'Самый большой город этого народа. Дома строят из того, что есть на планете.' : 'Самый большой посёлок этого народа. Дома строят из того, что есть на планете.', lat: t.lat, lon: t.lon, fair: 'clear', go: { lat: t.lat, lon: t.lon, distance: R * .55 + 40, tilt: 64, heading: 335, hour: 10 } }; };
+/// From over the roofs of its middle: farther off the houses are dots between the trees.
+const place = t => { const big = t.people > 3000; return { town: true, title: big ? 'Город' : 'Посёлок', count: t.people,
+  text: big ? 'Самый большой город этого народа. Дома строят из того, что есть на планете.' : 'Самый большой посёлок этого народа. Дома строят из того, что есть на планете.', lat: t.lat, lon: t.lon, fair: 'clear', go: { lat: t.lat, lon: t.lon, distance: big ? 170 : 130, tilt: 52, heading: 335, hour: 10 } }; };
 async function raise() {
   const v = view(), w = here(), me = ++turn; if (!v || !v.folktown) return;
   if (!w || !w.nation) { if (stands && w && w.id !== stands.id) { stands = null; v.folktown(null).catch(() => {}); } return; }
