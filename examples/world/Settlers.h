@@ -24,7 +24,7 @@ public:
     void set(int body, double radius, Township t) {
         const bool other=body!=body_ || t.plan.id!=town_.plan.id; body_=body; radius_=radius; town_=std::move(t); up_=planet::normalize(town_.homes.up); x_=planet::normalize(planet::cross(std::fabs(up_.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up_)); y_=planet::cross(up_,x_);
         customs_=Customs::of(town_.folk,town_.ways,town_.dayHours,town_.locked); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year); laid_=housed_=false; roofs_.clear(); floor_=0; smoked_=-1e9; if (other) shown_.clear(); ++changes;
-        if (abodes) { abodes->worn=life_.worn(town_.homes.radius*1.15,Abodes::kMap); abodes->set(body_,radius_,town_.land,town_.build,{town_.homes},town_.year); }
+        if (abodes) { abodes->worn=town_.worn; abodes->set(body_,radius_,town_.land,town_.build,{town_.homes},town_.year); }
     }
     void clear() { body_=-1; shown_.clear(); if (bustle) { bustle->haul=nullptr; bustle->reeks.clear(); } if (abodes) abodes->set(-1,1,{},{},{}); ++changes; }
     int body() const { return body_; }

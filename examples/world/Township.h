@@ -16,11 +16,13 @@ namespace genesis::world {
 namespace nation=aiverse::genesis::nation; namespace kindred=aiverse::genesis::kindred;
 
 struct Township {
-    static constexpr std::uint32_t kMark=0x31535754u;      // "TWS1": another one with every change of what is written
+    static constexpr std::uint32_t kMark=0x32535754u;      // "TWS2": another one with every change of what is written
     enum Who { Man, Woman, Elder, Child, Tame, kWho };
     nation::Town plan; nation::Era era=nation::Era::Rooted; nation::Ways ways; kindred::Traits folk; double year=0, dayHours=24; bool locked=false;
     abode::Town homes; abode::Land land; abode::Folk build;
     std::array<int,kWho> kinds{-1,-1,-1,-1,-1}; std::array<double,kWho> speeds{1.3,1.3,1,1.2,.8};      // numbers of the bodies in the bestiary of the planet, gen:PLANET:NUMBER
+    static constexpr int kWorn=1024; static constexpr double kRound=1.15;      // the map of what feet have worn: its side, and its half against the radius of the town
+    std::vector<std::uint8_t> worn;                                            // Dwellers::worn(); empty: too large a town for it
 
     std::vector<std::uint8_t> packed() const { std::vector<std::uint8_t> o; Pen p{&o}; auto mark=kMark; p(mark); const_cast<Township*>(this)->each(p); return o; }
     bool unpack(const std::uint8_t* from, std::size_t size) { Pen p{nullptr,from,from+size}; std::uint32_t mark=0; p(mark); if (mark!=kMark) return false; each(p); return p.good && p.at==p.end; }
@@ -43,7 +45,7 @@ private:
         { auto& t=plan; all(t.id,t.body,t.dir,t.founded,t.ended,t.population,t.radius,t.material,t.capital,t.port,t.wealth,t.power,t.stock,t.needs,t.jobs,t.version,t.nodes,t.plots,t.roads,t.walls,t.districts); }
         { auto& f=folk; all(f.present,f.no,f.seed,f.gravity,f.warmC,f.heightM,f.headM,f.massKg,f.fingers,f.girth,f.limbs,f.fur,f.snout,f.dark,f.bigEyes,f.longEars,f.wideNose,f.warmBlooded,f.day,f.fire,f.settled,f.food,f.stage,f.band,f.lifeYears,f.grownYears,f.foodKgDay,f.loadKg,f.walkMps,f.coldC,f.hotC,f.awakened,f.epochs); }
         { auto& t=homes; all(t.id,t.up,t.radius,t.population,t.power,t.material,t.era,t.seed,t.version,t.since,t.plots,t.ways,t.walls,t.districts); }
-        all(era,ways,year,dayHours,locked,land,build,kinds,speeds);
+        all(era,ways,year,dayHours,locked,land,build,kinds,speeds,worn);
     }
 };
 
