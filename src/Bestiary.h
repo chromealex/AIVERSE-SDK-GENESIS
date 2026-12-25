@@ -20,13 +20,14 @@
 #include "Biome.h"
 #include "Creature.h"
 #include "Kindred.h"
+#include "Upright.h"
 #include <string>
 #include <vector>
 
 namespace aiverse::genesis::bestiary {
 using creature::Dice; using creature::V; using creature::Plan; using creature::Head; using creature::Cover; using creature::Marks; using creature::Horn;
 
-struct Input { biome::Planet planet; std::uint64_t seed=1; double starK=5772, airKg=1.2, ageGyr=4.6; V soil{.18,.12,.08}, sand{.3,.24,.16}, cover{.06,.1,.03}; bool folk=false, homes=false, small=false; std::string cast; double rocks[2]{}; };       // folk: a people of the woods lives there; homes: in the crowns of giant trees; small: the leaf-eared folk (Folk.h); cast: beasts of a film in place of those (Pandora.h); rocks: latitude and longitude of rocks in the air
+struct Input { biome::Planet planet; std::uint64_t seed=1; double starK=5772, airKg=1.2, ageGyr=4.6; V soil{.18,.12,.08}, sand{.3,.24,.16}, cover{.06,.1,.03}; bool folk=false, homes=false, small=false, upright=false; std::string cast; double rocks[2]{}; };       // folk: a people of the woods lives there; homes: in the crowns of giant trees; small: the leaf-eared folk (Folk.h); cast: beasts of a film in place of those (Pandora.h); rocks: latitude and longitude of rocks in the air
 struct Range { double lo=-1e3, hi=1e3; };
 enum class Way { giant, herd, small, hunter, stalker, soarer, flock, drifter, folk, home };
 enum class Kin { none, tyrant, tower, horned, armoured, membrane };      // like a dinosaur or a pterosaur of the Earth, and unlike
@@ -73,8 +74,27 @@ inline Species kindredOf(const Input& in, const kindred::Traits& t, int guise) {
         c.base=tone(fur ? earth : bird ? slate : leaf,hue,fur ? 1.05 : 1.1,(fur ? .25 : bird ? .24 : .17)*pale); c.belly=tone(fur ? V{.62,.50,.36} : bird ? V{.62,.58,.52} : V{.58,.52,.34},hue*.4,.95,(fur ? .60 : bird ? .60 : .46)*mix(1.06,.86,t.dark)); c.mark=tone(fur ? V{.09,.045,.028} : bird ? V{.05,.055,.085} : V{.025,.060,.075},hue,1,fur ? .045 : .045);
         static constexpr V dyes[]{{.62,.18,.045},{.70,.36,.050},{.50,.075,.085},{.62,.24,.16}}; c.accent=tone(dyes[all.pick(4)],0,1,.27); f.blood=fur ? V{.52,.27,.21} : V{.55,.27,.21}; f.horn=V{.36,.25,.115}; }
     f.garb=t.stage>=sapience::Stage::toolMaker; f.strap=all.luck(.4); f.furs=t.warmC<8 && !fur; c.speed=.45*std::sqrt(c.gravity*c.hip); s.massKg=t.massKg*(child ? .33 : woman ? .86 : 1); s.density=1; s.least=1; s.most=guise==P::Man || guise==P::Woman ? 3 : 1; s.share=16; s.warm={t.coldC,t.hotC}; s.cover={0,1}; s.trees={0,.6}; return s; }
+/// One of a people that stands as we do (Upright.h, UprightBody.h): the shape follows the life that made it rise, the skin the star and the shade it lives in.
+inline Species uprightOf(const Input& in, const upright::Shape& u, int guise) {
+    using namespace detail; namespace P=creature::hominid; Species s; s.way=Way::folk; auto& c=s.genome; auto& f=c.face; auto& o=f.own; Dice all(u.seed), d(u.seed^(0x5bd1e995ull*std::uint64_t(guise))); const bool child=guise==P::Child, woman=guise==P::Woman, old=guise==P::Elder; const int w=int(u.way);
+    struct Kind { double head,hip,arm,thick,eye,ears; V base,belly,mark,accent,blood; creature::Stand own; };
+    // way dome back face jaw chin brow | eye look lid ball | nose broad trunk mouth low smile lips folds | throat neck shoulder hip belly stoop toe tail | ear crest skin wear point web
+    static const Kind kinds[]{
+        {.152,.500,.445,.052,.074,.52,{.40,.170,.105},{.62,.36,.24},{.115,.032,.030},{.66,.115,.050},{.62,.20,.15},{0,.35,.10,1.00,.80,.55,.18,{.158,-.020,.10},{.20,0,1},.44,.074,.50,.80,0,.112,-.292,1.1,.95,.15,1.08,.012,1.00,.98,0,0,1,0,1,1,0,0,.62,0}},
+        {.190,.470,.430,.046,.112,.00,{.36,.335,.42},{.56,.50,.53},{.120,.095,.165},{.32,.090,.200},{.50,.23,.29},{1,1.0,.55,.94,.62,.35,.00,{.168,-.095,.10},{.27,-.03,1},.52,.112,0,1,0,.070,-.330,2.0,.60,.40,.84,.012,.86,.88,0,0,1,0,0,0,1,1,0,0}},
+        {.235,.360,.520,.078,.056,.18,{.270,.155,.095},{.47,.35,.25},{.085,.075,.080},{.62,.42,.20},{.42,.20,.12},{2,.05,.20,1.12,1.35,.7,.70,{.158,.020,.10},{.16,-.03,1},.42,.062,.50,1.7,0,.150,-.285,1.1,.90,.70,2.1,0,1.18,1.05,.45,.55,1.1,.24,0,0,2,2,0,0}},
+        {.170,.420,.450,.044,.082,.30,{.37,.135,.040},{.66,.47,.34},{.110,.040,.022},{.10,.30,.33},{.58,.25,.18},{3,.30,.10,1.02,.85,.35,.38,{.158,-.005,.10},{.13,0,1},.46,.086,.30,1.35,0,.118,-.290,1.4,.60,.25,.95,.014,1.02,.88,0,.35,2.1,0,2,0,3,3,0,0}},
+        {.235,.360,.400,.040,.080,.36,{.060,.270,.270},{.62,.50,.27},{.022,.075,.115},{.72,.30,.045},{.60,.24,.17},{4,.25,.15,1.06,.95,.4,.45,{.172,.045,.10},{.26,.02,1},.46,.084,0,1,.62,.105,-.335,1.6,.55,.70,1.15,0,.86,.95,1,0,1.2,0,3,0,4,4,0,1}},
+        {.118,.530,.450,.047,.080,1.75,{.075,.080,.210},{.50,.47,.52},{.020,.022,.075},{.70,.38,.080},{.36,.17,.27},{5,.45,.35,.86,.66,.45,.10,{.150,-.010,.10},{.30,0,1},.42,.082,.42,.60,0,.084,-.300,1.2,.75,.15,.92,.105,1.12,.92,0,0,1.1,0,0,2,5,5,0,0}},
+        {.158,.480,.440,.047,.074,.00,{.42,.245,.095},{.70,.53,.33},{.130,.062,.030},{.60,.130,.040},{.52,.24,.16},{6,.10,.35,1.02,.90,.55,.55,{.172,-.005,.08},{.36,0,1},.38,.078,0,1,0,.120,-.300,1.3,.60,.55,1.1,.028,.98,.92,0,.15,1,0,0,4,6,6,0,0}},
+        {.200,.405,.430,.050,.096,.62,{.050,.330,.290},{.72,.58,.23},{.016,.110,.135},{.74,.22,.20},{.62,.24,.22},{7,.05,.05,1.22,.95,.2,.05,{.232,.105,.08},{.40,.10,1},.50,.098,0,1,0,.195,-.225,1.15,.42,.10,1.12,.004,.94,1.02,.35,0,1.5,0,0,3,7,7,0,1}} };
+    const Kind& k=kinds[w]; const double tall=u.heightM*(child ? .62 : woman ? .965 : old ? .96 : 1)*d.in(.985,1.015);
+    c.seed=u.seed^(0x9e37ull*std::uint64_t(guise)); c.plan=Plan::upright; c.guise=guise; c.cover=Cover::skin; c.marks=Marks::plain; c.gravity=double(in.planet.env.gravity_mg)/1000*9.80665; c.legs=1; c.arms=u.arms; c.wings=u.wings; c.eyes=2; c.trunk=tall; c.hip=k.hip*tall*(child ? .92 : 1); c.wide=u.girth*(child ? 1.02 : woman ? .95 : 1); c.deep=.085; c.thick=k.thick; c.neck=.05*tall; c.arm=k.arm*tall; c.skull=k.head*tall*(child ? 1.30 : 1)*d.in(.985,1.015); c.eye=c.skull*k.eye*(child ? 1.10 : woman ? 1.03 : 1); c.ears=c.skull*k.ears*(child ? .8 : 1); c.gloss=.6;
+    f.kin=P::Upright; f.fingers=u.fingers; f.hand=u.way==upright::Way::heavy ? 1.75 : u.way==upright::Way::hoverer ? 1.35 : u.way==upright::Way::tall ? .82 : 1.10; f.foot=u.way==upright::Way::heavy ? 1.65 : u.way==upright::Way::hoverer ? 1.30 : u.way==upright::Way::tall ? .80 : u.way==upright::Way::wet ? 1.2 : 1; f.neck=.05; f.garb=1; f.hem=.33; f.waist=.60; f.blood=k.blood; o=k.own; o.ball=c.eye/c.skull; if (woman) { o.jaw*=.93; o.brow*=.5; o.lips*=1.15; o.shoulder*=.93; o.hip*=1.06; } if (old) { o.folds=std::min(1.,o.folds+.35); o.stoop+=.5; o.lid*=.9; } if (child) { o.jaw*=.85; o.brow*=.3; o.dome=std::min(1.,o.dome+.25); o.folds*=.4; }
+    const double hue=all.in(-.06,.06), v=all.in(.94,1.08); c.base=k.base*v; c.belly=k.belly; c.mark=k.mark; c.accent=k.accent; c.base.y*=1+hue; c.accent.y*=1-hue;
+    c.speed=.45*std::sqrt(c.gravity*c.hip); s.massKg=u.massKg*(child ? .33 : woman ? .88 : 1); s.density=1; s.least=1; s.most=guise==P::Man || guise==P::Woman ? 3 : 1; s.share=16; const double T=double(in.planet.env.temperature_C); s.warm={T-25,T+22}; s.cover={0,1}; s.trees={0,.6}; return s; }
 /// All of them, for a planet that has them; empty else.
-inline std::vector<Species> kindredFor(const Input& in) { std::vector<Species> o; const auto t=kindred::look(in.planet,in.seed,in.starK,in.ageGyr,in.folk || in.small || !in.cast.empty()); if (t.present) for (int g:{creature::hominid::Man,creature::hominid::Woman,creature::hominid::Elder,creature::hominid::Child}) o.push_back(kindredOf(in,t,g)); return o; }
+inline std::vector<Species> kindredFor(const Input& in) { std::vector<Species> o; if (in.upright) { const auto u=upright::look(in.planet,in.seed,in.starK,in.ageGyr,in.airKg); if (u.present) for (int g:{creature::hominid::Man,creature::hominid::Woman,creature::hominid::Elder,creature::hominid::Child}) o.push_back(uprightOf(in,u,g)); return o; } const auto t=kindred::look(in.planet,in.seed,in.starK,in.ageGyr,in.folk || in.small || !in.cast.empty()); if (t.present) for (int g:{creature::hominid::Man,creature::hominid::Woman,creature::hominid::Elder,creature::hominid::Child}) o.push_back(kindredOf(in,t,g)); return o; }
 
 /// Their homes: giant trees round a glade, with decks, huts and stairs in the crown. How high a trunk may stand is set by gravity.
 inline Species homes(const Input& in) {

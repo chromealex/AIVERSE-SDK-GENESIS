@@ -55,8 +55,18 @@ enum class Cover { fur, feathers, scales, skin, chitin, plates };
 enum class Marks { plain, stripes, spots, rings, net, saddle };
 enum class Horn { none, spikes, curved, branched, nose, fan, brow, blade, veil, flags, spiral };      // brow: two over the eyes and one on the nose; blade: one flat crest back from the head; veil: skin between two thin horns; flags: a row of leaves that stand up; spiral: rolled up at the sides of the head
 
+/// One that stands as we do (UprightBody.h), but need not look like us. Shares of the height for the body, of the head for the head; about 1 or 0 where nothing is said.
+struct Stand {
+    int way=0;                                                  // upright::Way
+    double dome=0, back=0, face=1, jaw=1, chin=.5, brow=.3;     // how high the skull rises, how far it runs back, how wide face and jaw are
+    V eye{.155,-.02,.1}, look{.2,0,1}; double lid=.6, ball=.07;           // place and way of the left eye; how far the upper lid is open, radians
+    double nose=.5, broad=1, trunk=0, mouth=.12, low=-.30, smile=.3, lips=.4, folds=.3;      // nose: 0 only slits; trunk: its length, of the head; mouth: half its width; low: its height
+    double throat=1, neck=0, shoulder=1, hip=1, belly=0, stoop=0, toe=1, tail=0;
+    int ear=0, crest=0, skin=0, wear=0;                         // ear: 1 a leaf, 2 round, 3 a fin; crest: 1 a mane, 2 horns, 3 gills, 4 a hood; skin, wear: upright::Way
+    double point=.6, web=0;
+};
 /// The head, hands and feet of one of a people that thinks (Hominid.h).
-struct Face { int kin=0, fingers=4, garb=0, strap=0, furs=0; double muzzle=.5, broad=1, neck=0, tail=.5, heel=.13, hand=1, foot=1, marks=0, hem=0, waist=0; V horn{.30,.20,.09}, blood{.45,.20,.16}; };      // kin: hominid::Kin; muzzle, broad: 0..1 and a share of the usual; neck, tail, heel, hem, waist: shares of the height, neck over the usual one; garb: 0 hides, 1 cloth; horn: of beak, claw and shank
+struct Face { int kin=0, fingers=4, garb=0, strap=0, furs=0; double muzzle=.5, broad=1, neck=0, tail=.5, heel=.13, hand=1, foot=1, marks=0, hem=0, waist=0; V horn{.30,.20,.09}, blood{.45,.20,.16}; Stand own; };      // kin: hominid::Kin; muzzle, broad: 0..1 and a share of the usual; neck, tail, heel, hem, waist: shares of the height, neck over the usual one; garb: 0 hides, 1 cloth; horn: of beak, claw and shank
 
 /// What a body is made from. Lengths in metres.
 struct Genome {
@@ -102,13 +112,13 @@ inline constexpr int kKeys=24, kCopies=4;
 
 /// The pupil by the way of life: a slit for hunters and for small ones close to the ground, who judge a jump, a level bar for grazers, who watch the whole horizon, a disc for the tall and for those who fly.
 inline eye::Pupil pupilOf(const Genome& g) {
-    using P=eye::Pupil; if (g.guise>=10) return P::wide; if (g.guise || g.plan==Plan::upright) return P::bead; if (g.cover==Cover::chitin) return P::facets; if (g.plan==Plan::flyer || g.plan==Plan::floater || g.plan==Plan::whirl) return P::disc;
+    using P=eye::Pupil; if (g.guise>=10) return g.face.kin!=3 ? P::wide : g.face.own.skin==1 ? P::bead : g.face.own.skin==6 ? P::bar : P::wide; if (g.guise || g.plan==Plan::upright) return P::bead; if (g.cover==Cover::chitin) return P::facets; if (g.plan==Plan::flyer || g.plan==Plan::floater || g.plan==Plan::whirl) return P::disc;
     if (g.head==Head::maw || g.head==Head::jaw || g.plan==Plan::serpent || (g.fangs>0 && g.hip<1.6)) return P::slit; if (g.cover==Cover::scales && g.hip<.7) return P::slit; if (g.plan==Plan::radial || g.pillar>=.7 || g.head==Head::beak) return P::disc; return P::bar;
 }
 /// Linear colour of the iris: gold to green in those who hunt, brown in those who graze, each with something of the colour its kind is known by.
 inline V irisOf(const Genome& g) {
     const double k=double(g.seed>>7&3)/3; const auto p=pupilOf(g); const V own=g.accent*(.45/std::max({g.accent.x,g.accent.y,g.accent.z,.05})); if (p==eye::Pupil::man) return mix(mix(V{.17,.070,.022},V{.13,.21,.28},k),own,.25); if (p==eye::Pupil::bead) return V{.10,.052,.022}; if (p==eye::Pupil::facets) return mix(V{.30,.20,.10},own,.6);
-    if (g.guise>=10) { static constexpr V light[]{{.34,.13,.026},{.40,.30,.055},{.52,.22,.030}}; return mix(light[g.face.kin%3],own,.12+.10*k); } if (p==eye::Pupil::bar) return mix(mix(V{.26,.125,.036},V{.40,.24,.075},k),own,.16); return mix(mix(V{.70,.31,.030},V{.42,.44,.075},k),own,p==eye::Pupil::slit ? .18 : .30);
+    if (g.guise>=10 && g.face.kin==3) { static constexpr V own_[]{{.46,.27,.045},{.10,.055,.06},{.42,.30,.06},{.30,.115,.030},{.52,.33,.030},{.20,.36,.46},{.48,.30,.07},{.55,.28,.030}}; return own_[g.face.own.skin&7]; } if (g.guise>=10) { static constexpr V light[]{{.34,.13,.026},{.40,.30,.055},{.52,.22,.030}}; return mix(light[g.face.kin%3],own,.12+.10*k); } if (p==eye::Pupil::bar) return mix(mix(V{.26,.125,.036},V{.40,.24,.075},k),own,.16); return mix(mix(V{.70,.31,.030},V{.42,.44,.075},k),own,p==eye::Pupil::slit ? .18 : .30);
 }
 
 } // namespace aiverse::genesis::creature
@@ -398,7 +408,7 @@ struct Maker {
     /// Lids: a ring of hide that rises from the skin round the eye, folds and lies down on the ball with a moist edge.
     void lids() {
         if (g.stalk>0 || g.cover==Cover::chitin || (g.guise<10 && (g.guise || g.plan==Plan::upright))) return; const bool eats=pupilOf(g)==eye::Pupil::slit, coat=g.cover==Cover::fur || g.cover==Cover::feathers;      // under a coat the edge of the ring goes down among the roots of the hair
-        for (const auto& e:eyes) { const V side=unit(cross(std::fabs(e.look.y)<.9 ? V{0,1,0} : V{0,0,1},e.look)), up=cross(e.look,side); eye::Opening o; o.front=side.z>0 ? 1 : -1; if (g.guise>=10) { o.wide=1.04; o.up=g.face.kin==2 ? .50 : .58; o.down=.66; o.stern=-.34; } if (eats) { o.stern=.62; o.up=.80; o.down=.60; }
+        for (const auto& e:eyes) { const V side=unit(cross(std::fabs(e.look.y)<.9 ? V{0,1,0} : V{0,0,1},e.look)), up=cross(e.look,side); eye::Opening o; o.front=side.z>0 ? 1 : -1; if (g.guise>=10) { o.wide=1.04; o.up=g.face.kin==3 ? g.face.own.lid : g.face.kin==2 ? .50 : .58; o.down=g.face.kin==3 ? std::min(.70,g.face.own.lid+.08) : .66; o.stern=g.face.kin==3 ? -.22 : -.34; } if (eats) { o.stern=.62; o.up=.80; o.down=.60; }
             Thin t; t.what=0; t.kind=210; const int n=24; const auto out=[&](V p, double least) { for (int k=0;k<6;++k) { const double d=flesh.at(p)-least; if (d>=0) break; p=p-flesh.slope(p,e.r*.2)*(d*.9); } return p; }; const auto onto=[&](V p, double at) { for (int k=0;k<8;++k) p=p-flesh.slope(p,e.r*.2)*((flesh.at(p)-at)*.9); return p; };
             for (int i=-2;i<eye::kLidRows;++i) { std::vector<V> r; for (int j=0;j<=n;++j) { const double c=-2*kPi*(j%n)/n; auto q=eye::lid(std::max(i,0),c,o); if (const double r=std::sqrt(q[0]*q[0]+q[1]*q[1]+q[2]*q[2]);g.guise>=10 && r>1.06) for (auto& k:q) k*=(1.06+(r-1.065)*.42)/r; V p=e.at+(side*q[0]+up*q[1]+e.look*q[2])*e.r; if (i<0) { const V d=side*std::cos(c)+up*std::sin(c); const double over=std::max(0.,flesh.at(p)/e.r); p=onto(p+d*(e.r*((i<-1 ? .70 : .30)*(g.guise>=10 ? (coat ? .7 : 1.2) : coat ? .55 : 1.)+over*(i<-1 ? 1.5 : .8))),e.r*(g.guise>=10 ? (i<-1 ? -.10 : .004) : i<-1 ? (coat ? -.55 : -.16) : coat ? -.16 : .01)); } else if (i<6) p=out(p,e.r*(g.guise>=10 ? .022 : i<1 ? .07 : .05)); r.push_back(p); } t.rows.push_back(r); t.weights.push_back({{e.bone,1.}}); }
             thin.push_back(std::move(t)); }
@@ -606,6 +616,7 @@ struct Maker {
 #include "Nests.h"
 #include "Folk.h"
 #include "Hominid.h"
+#include "UprightBody.h"
 #include "Garb.h"
 namespace aiverse::genesis::creature {
 
