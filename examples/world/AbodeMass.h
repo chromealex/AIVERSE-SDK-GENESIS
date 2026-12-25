@@ -44,6 +44,8 @@ inline void thin(Skin& s, std::size_t most, double loss) {
 }
 }
 
+/// How deep what was laid on the ground sits in it, metres.
+inline constexpr double kFoot=.12;
 /// The surface of what is there. relaxed: a stair of cells becomes the slope it stands for; nothing moves farther than half a cell.
 inline detail::Skin surface(const mass::Mass& m) {
     using detail::Skin; Skin s; if (!m.good()) return s; const double d=m.cell; const int X=m.nx+2, Y=m.ny+2, Z=m.nz+2; const auto id=[&](int i, int j, int k) { return (std::size_t(k)*std::size_t(Y)+std::size_t(j))*std::size_t(X)+std::size_t(i); };
@@ -69,6 +71,10 @@ inline detail::Skin surface(const mass::Mass& m) {
     // A pole or a sail has no body that would hold its cells in place: its middle is drawn smooth, and the skin put round that.
     { const auto was=mid; for (int turn=0;turn<12;++turn) { std::fill(sum.begin(),sum.end(),V{}); std::fill(many.begin(),many.end(),0); for (const auto& e:edge) if (half[e[0]]>0 && half[e[1]]>0) { sum[e[0]]=sum[e[0]]+mid[e[1]]; sum[e[1]]=sum[e[1]]+mid[e[0]]; ++many[e[0]]; ++many[e[1]]; } for (std::size_t i=0;i<n;++i) if (many[i]>2) { const V to=mid[i]*.4+sum[i]*(.6/many[i]), off=to-was[i]; const double l=std::sqrt(dot(off,off)); mid[i]=l>1.2*d ? was[i]+off*(1.2*d/l) : to; } }
       for (std::size_t i=0;i<n;++i) if (half[i]>0) s.p[i]=mid[i]+unit(first[i]-was[i])*half[i]; }
+    // What lies on ground nobody has moved has no skin under it, and hands that smooth its edge would lift it: it is let into the ground instead, and what is just above follows.
+    { const auto deep=[&](V q) { const int i=int(std::floor((q.x-m.x0)/d)), j=int(std::floor((q.y-m.y0)/d)), k=int(std::lround(-m.z0/d)); bool rests=false, pit=false; for (int b=-1;b<2;++b) for (int a=-1;a<2;++a) { const auto on=m.get(i+a,j+b,k), under=m.get(i+a,j+b,k-1); pit|=!under.stuff && under.fill; rests|=on.stuff && on.stuff!=mass::kWater && on.fill && (under.stuff || !under.fill); } return !rests ? 0. : pit ? .02 : kFoot; };      // at a pit the edge would hang into it
+      std::vector<char> laid(n,0); for (const auto& f:s.face) if (f.of!=std::uint8_t(int(fabric::Kind::Cob)+1) && f.of!=std::uint8_t(int(fabric::Kind::Hewn)+1)) for (auto v:f.v) laid[v]=1;
+      for (std::size_t i=0;i<n;++i) if (laid[i] && first[i].z>-.6*d && first[i].z<1.6*d) if (const double low=deep(first[i]);low>0) { const double foot=std::clamp(1.5-std::max(first[i].z,0.)/d,0.,1.); s.p[i].z=std::min(s.p[i].z,s.p[i].z+(-low-s.p[i].z)*foot); } }
     // Earth nobody has moved ends at the ground; there the ground itself is seen, a little over it.
     { std::vector<char> crust(n,1); for (const auto& f:s.face) if (f.of!=std::uint8_t(int(fabric::Kind::Cob)+1) && f.of!=std::uint8_t(int(fabric::Kind::Hewn)+1)) for (auto v:f.v) crust[v]=0; if (m.z0<-.5*d) for (std::size_t i=0;i<n;++i) if (crust[i] && std::fabs(first[i].z)<.6*d && std::fabs(s.p[i].z)<d) { const int k=int(std::floor((-.02-m.z0)/d)), x=int(std::floor((s.p[i].x-m.x0)/d)), y=int(std::floor((s.p[i].y-m.y0)/d)); bool brim=false; for (int b=-1;b<2;++b) for (int a=-1;a<2;++a) { const auto c=m.get(x+a,y+b,k); brim|=!c.stuff && c.fill; } s.p[i].z=std::min(s.p[i].z,0.)-(brim ? .06 : .40); } }      // away from the brim the crust dives, or it would show as a patch on the ground
     std::fill(many.begin(),many.end(),0); for (const auto& e:edge) { ++many[e[0]]; ++many[e[1]]; } std::fill(calm.begin(),calm.end(),0.f); for (const auto& e:edge) { calm[e[0]]+=s.mark[e[1]].seam; calm[e[1]]+=s.mark[e[0]].seam; } for (std::size_t i=0;i<n;++i) if (many[i]) s.mark[i].seam=std::max(0.f,s.mark[i].seam-.6f*calm[i]/float(many[i]));
