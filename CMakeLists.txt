@@ -1148,6 +1148,10 @@ add_test(NAME skymetal COMMAND skymetal)
 # Engines out of phenomena, not only chemical ones; energy and momentum are kept (src/Thrust.h, docs/engines.md).
 add_executable(thrust tests/Thrust.cpp)
 add_test(NAME thrust COMMAND thrust)
+add_executable(goods tests/Goods.cpp)
+add_test(NAME goods COMMAND goods)
+add_executable(carriage tests/Carriage.cpp)
+add_test(NAME carriage COMMAND carriage)
 # Rings and false suns of diamond dust against rays traced through crystals of ice (docs/globe.md, Ice).
 add_executable(world_crystals tests/WorldCrystals.cpp)
 target_include_directories(world_crystals PRIVATE "${CMAKE_SOURCE_DIR}")
