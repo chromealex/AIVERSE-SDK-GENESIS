@@ -53,7 +53,7 @@ GENESIS_LEVEL_OF(WaysPlan,Ways,kWaysGlsl,GENESIS_PLAN,
     float slabs(float u, float y, float e, int s) {
         if (e>.5f) return e-.17f;
         float i=floor(u/1.2f); float x=abs(u-(i+.5f)*1.2f); int k=sort(i,s); float d=min(e,max(x-.585f,e-.05f)); float r=dLuck(int(i),s,74);
-        if (k==4) { d=min(e,max(max(abs(x-.545f)-.055f,y-2.35f),e-.15f)); d=min(d,max(max(x-.60f,abs(y-2.33f)-.10f),e-.16f)); d=min(d,max(max(x-.49f,y-2.25f),e-.04f)); return min(d,max(max(x-.55f,abs(y-2.95f)-.28f),e-.09f)); }
+        if (k==4) { d=min(e,max(max(abs(x-.545f)-.055f,y-2.35f),e-.15f)); d=min(d,max(max(x-.60f,abs(y-2.33f)-.10f),e-.16f)); d=min(d,max(max(x-.49f,y-2.25f),e-.04f)); return min(d,min(max(max(x-.55f,abs(y-2.95f)-.28f),e-.09f),max(.61f-x,e-.17f))); }
         d=min(d,max(max(x-.55f,abs(y-.27f)-.19f),e-.10f)); d=min(d,max(max(abs(x-.46f)-.035f,abs(y-.27f)-.10f),e-.14f));
         if (k==1) {
             float m=1.45f+.4f*r; d=min(d,max(max(x-.48f,abs(abs(y-m)-.16f)-.12f),max(abs(every(y,.06f))-.012f,e-.10f))); d=min(d,max(max(max(abs(y-m)-.31f,.29f-abs(y-m)),x-.52f),e-.12f));

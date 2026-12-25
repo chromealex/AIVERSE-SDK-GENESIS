@@ -22,11 +22,14 @@ public:
     /// Asks for the program of a level. False: it could not be made.
     bool want(gfx::Device& dev, int level) {
         Program& p=rooms_[level]; if (p.valid() || p.broken()) return !p.broken();
+        if (!p.init(dev,"inside the Death Star",{text(level,phone_),1,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,false,false,behind_,false,true})) { error_=p.error(); lost_=true; return false; } return true;
+    }
+    /// The whole fragment shader of a level.
+    static std::string text(int level, bool phone) {
         const auto n=[](const char* k, int v) { return std::string("#define ")+k+" "+std::to_string(v)+"\n"; }; using namespace deck;
         const char* walls[]={kFrontGlsl,kWardGlsl,kWellGlsl,kDockGlsl,kBayGlsl,kCommandGlsl,kDuctGlsl,kCoreGlsl,kGunGlsl,kSevenGlsl,kWaysGlsl}; const char* looks[]={kFrontLook,kWardLook,kWellLook,kDockLook,kBayLook,kCommandLook,kDuctLook,kCoreLook,kGunLook,kSevenLook,kWaysLook}; const bool port=level==6, own=level==0 || port || level==7, dock=level==3 || level==4;
         const std::string first=port ? std::string("#define room wayRoom\n")+kCoreGlsl+"\n#undef room\n" : "", then=port ? std::string("#define lookAt wayLook\n#define lightAt wayLight\n#define along wayAlong\n#define air wayAir\n#define rays wayRays\n")+kCoreLook+"\n#undef lookAt\n#undef lightAt\n#undef along\n#undef air\n#undef rays\n" : "";      // the port leads into the shaft of level 7
-        const std::string text=std::string(kPlaceGlsl)+kBlock+n("STEPS",phone_ ? 80 : 130)+n("SHADE",phone_ ? 14 : 34)+n("MIRROR",phone_ ? 36 : 72)+n("EDGE",phone_ ? 3 : 4)+(phone_ ? "#define SHARP .3\n" : "#define SHARP .15\n")+kLiftGlsl+"\n"+kLockGlsl+"\n"+kCommonGlsl+"\n"+first+(dock ? kCraftGlsl : level==0 ? kVisitorGlsl : "")+"\n"+walls[level]+"\n"+"float deck(vec3 p){ return locks(room(p),p); }\n"+kMetalGlsl+kTools+kLiftLook+(own ? "" : kPlainGlsl)+then+(dock ? kCraftLook : level==0 ? kVisitorLook : "")+kLockLook+looks[level]+kDraw;
-        if (!p.init(dev,"inside the Death Star",{text,1,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,false,false,behind_,false,true})) { error_=p.error(); lost_=true; return false; } return true;
+        return std::string(kPlaceGlsl)+kBlock+n("STEPS",phone ? 80 : 130)+n("SHADE",phone ? 14 : 34)+n("MIRROR",phone ? 36 : 72)+n("EDGE",phone ? 3 : 4)+(phone ? "#define SHARP .3\n" : "#define SHARP .15\n")+kLiftGlsl+"\n"+kLockGlsl+"\n"+kCommonGlsl+"\n"+first+(dock ? kCraftGlsl : level==0 ? kVisitorGlsl : "")+"\n"+walls[level]+"\n"+"float deck(vec3 p){ return locks(room(p),p); }\n"+kMetalGlsl+kTools+kLiftLook+(own ? "" : kPlainGlsl)+then+(dock ? kCraftLook : level==0 ? kVisitorLook : "")+kLockLook+looks[level]+kDraw;
     }
     bool ready(gfx::Device& dev, int level) { return want(dev,level) && rooms_[level].ready(dev); }
     /// Gives back the levels nobody is on or going to.
@@ -79,34 +82,30 @@ float dots(vec2 q){ return fract(52.9829189*fract(dot(q,vec2(.06711056,.00583715
 float sq(float x){ return x*x; }
 // A line or a lamp of half width w at distance x, never sharper than a pixel; its light stays the same when it gets thinner than that.
 float mark(float x,float w,float px){ float e=max(px*.75,.0015); return (1.-smoothstep(w-e,w+e,x))*min(1.,w/(e*.75)); }
-#ifdef SHIP
-// The hangar of the ship holds a shuttle and fighters in its field, and every place the field stands in costs a browser five seconds at the first building: so the halving
+// A room has a long field, and every place it stands in costs a browser on Direct3D seconds at the first building, a room with ships in it a minute and more: so the halving
 // goes through the loop of the steps, and the taps round a point (probe) stand in one.
-float walk(vec3 p,vec3 d,float t,float far,int steps){ float was=t, last=0., k=1.75, near=1e9, may=9., end=0.; int halves=0; bool free=true; for(int i=0;i<steps+9;i++){ float r=deck(p+d*t);
-  if(halves>0){ if(r<.001) end=t; else was=t; if(++halves>9) return was; t=(was+end)*.5; continue; } if(i>=steps) return t;
+// off: a mirror ray, which leaves the floor it starts on. The floor would hold it back for long, so its first steps grow with its way; once it is free of it, it walks as any other.
+float walk(vec3 p,vec3 d,float t,float far,int steps,bool off){ float was=t, last=0., k=1.75, near=1e9, may=9., end=0., slow=mix(.06,.012,smoothstep(.04,.25,d.y)); int halves=0, i=0; bool free=true; if(off){ t=.3; was=.02; }
+ for(int m=0;m<steps+MIRROR+9;m++){ if(off&&halves==0&&(t>far||i>=MIRROR)) return t>far?1e9:t; float r=deck(p+d*t);
+  if(halves>0){ if(r<.001) end=t; else was=t; if(++halves>9) return off?max(was,.02):was; t=(was+end)*.5; continue; }
+  i++; if(off){ if(r<.002){ end=t; halves=1; t=(was+t)*.5; continue; } was=t; float h=d.y*t; if(h>.8){ off=false; i=0; } else t+=max(r,min(.02+slow*(.7+t),(.82-h)/max(d.y,1e-4))); continue; }
+  if(i>steps) return t;
   if(t-was>last+max(r,0.)&&last>0.){ t=was+last; last=0.; k=1.; continue; }
   { float w=t-was, a=(w*w+near*near-r*r)/(2.*max(w,1e-5)); if(near<1e8&&a>0.&&a<w) may=min(may,mix(sqrt(max(near*near-a*a,0.)),max(near+r-w,0.)*.5,.6)/((was+a)*dSize.x)); if(r>near) gThin=min(gThin,min(may,near/(was*dSize.x))), may=9.; near=r; }      // an edge between two steps: how near the ray came to it, counted once it is past
   if(free&&r>t*dSize.x*3.) gFree=was; else free=false;
   if(r<0.){ end=t; halves=1; t=(was+t)*.5; continue; } if(r<.0012+t*dSize.x*.7) return t+r; if(t>far) return 1e9; was=t; last=max(r,.003+t*.0025); t+=last*k; k=1.75; } return t; }
-float leave(vec3 p,vec3 d,float far,out bool on){ on=false; float t=.3, was=.02, end=0.; int halves=0; float k=mix(.06,.012,smoothstep(.04,.25,d.y)); for(int i=0;i<MIRROR+9;i++){ if(halves==0&&(t>far||i>=MIRROR)) return t>far?1e9:t; if(false) return 1e9; float r=deck(p+d*t); if(halves>0){ if(r<.001) end=t; else was=t; if(++halves>9) return max(was,.02); t=(was+end)*.5; continue; } if(r<.002){ end=t; halves=1; t=(was+t)*.5; continue; } was=t; float h=d.y*t; if(h>.8){ on=true; return t; } t+=max(r,min(.02+k*(.7+t),(.82-h)/max(d.y,1e-4))); } return t; }
-// here: the field at p; b: how it turns within the pixel; the normal from four taps e away.
-vec3 probe(vec3 p,float e,float px,out float here,out vec2 b){ vec3 g=vec3(0.); here=0.; b=vec2(0.); for(int i=0;i<9;i++){ vec3 q=vec3(0.); if(i<4) q=vec3(i==0||i==3?1.:-1.,i==2||i==3?1.:-1.,i==1||i==3?1.:-1.); else if(i>4) q=(i<7?uX.xyz:uY.xyz)*(i==5||i==7?px*.6:-px*.6);
-  float r=deck(p+(i<4?q*e:q)); if(i<4) g+=q*r; else if(i==4) here=r; else if(i<7) b.x+=r; else b.y+=r; } b-=2.*here; return normalize(g); }
-#else
-// A mirror ray leaves a floor, which would hold it back for long: its steps grow with its way, and a step too far is taken back.
-float back(vec3 p,vec3 d,float was,float t){ for(int j=0;j<9;j++){ float m=(was+t)*.5; if(deck(p+d*m)<.001) t=m; else was=m; } return was; }
-// Steps are longer than the free ball by three quarters; where the next ball does not touch the last one, the step is taken back.
-float walk(vec3 p,vec3 d,float t,float far,int steps){ float was=t, last=0., k=1.75, near=1e9, may=9.; bool free=true; for(int i=0;i<steps;i++){ float r=deck(p+d*t);
-  if(t-was>last+max(r,0.)&&last>0.){ t=was+last; last=0.; k=1.; continue; }
-  { float w=t-was, a=(w*w+near*near-r*r)/(2.*max(w,1e-5)); if(near<1e8&&a>0.&&a<w) may=min(may,mix(sqrt(max(near*near-a*a,0.)),max(near+r-w,0.)*.5,.6)/((was+a)*dSize.x)); if(r>near) gThin=min(gThin,min(may,near/(was*dSize.x))), may=9.; near=r; }      // an edge between two steps: how near the ray came to it, counted once it is past
-  if(free&&r>t*dSize.x*3.) gFree=was; else free=false;
-  if(r<0.) return back(p,d,was,t); if(r<.0012+t*dSize.x*.7) return t+r; if(t>far) return 1e9; was=t; last=max(r,.003+t*.0025); t+=last*k; k=1.75; } return t; }
-// The first steps of a mirror ray, beside the floor it leaves. on: it is free of it and walks on from here.
-float leave(vec3 p,vec3 d,float far,out bool on){ on=false; float t=.3, was=.02, k=mix(.06,.012,smoothstep(.04,.25,d.y)); for(int i=0;i<MIRROR;i++){ if(t>far) return 1e9; float r=deck(p+d*t); if(r<.002) return max(back(p,d,was,t),.02); was=t; float h=d.y*t; if(h>.8){ on=true; return t; } t+=max(r,min(.02+k*(.7+t),(.82-h)/max(d.y,1e-4))); } return t; }
-vec3 facing(vec3 p,float e){ vec3 g=vec3(0.); for(int i=0;i<4;i++){ vec3 q=vec3(i==0||i==3?1.:-1.,i==2||i==3?1.:-1.,i==1||i==3?1.:-1.); g+=q*deck(p+q*e); } return normalize(g); }
-#endif
-float shade(vec3 p,vec3 v,float far,float soft){ float s=1., t=.06+far*.002; for(int i=0;i<SHADE;i++){ if(t>far) break; float d=deck(p+v*t); s=min(s,soft*d/t); if(s<.01) return 0.; t+=clamp(d,.03+t*.02,far*.12); } return clamp(s,0.,1.); }
-float open(vec3 p,vec3 n){ float a=0., k=.5; for(int i=0;i<4;i++){ float h=.12*pow(2.6,float(i)); a+=k*clamp(deck(p+n*h)/h,0.,1.); k*=.62; } return a/1.14; }
+// p goes on along d first, for along a wall seen edge on the last hand's breadth is metres long; d zero: it stays. here: the field at p; b: how it turns within the pixel; the normal from four taps e away. The place itself is asked for last: what the field notes of it stays for the paint.
+vec3 probe(inout vec3 p,vec3 d,float e,float px,out float here,out vec2 b){ vec3 g=vec3(0.); here=0.; b=vec2(0.); int i=dot(d,d)>.5?-12:0; for(int m=0;m<21;m++){ if(i>8) break; vec3 q=vec3(0.); if(i>=0&&i<4) q=vec3(i==0||i==3?e:-e,i==2||i==3?e:-e,i==1||i==3?e:-e); else if(i>=4&&i<8) q=(i<6?uX.xyz:uY.xyz)*(i==4||i==6?px*.6:-px*.6);
+  float r=deck(p+q); if(i<0){ p+=d*max(r,0.); i=r<px*.06?0:i+1; continue; } if(i<4) g+=q*r; else if(i<6) b.x+=r; else if(i<8) b.y+=r; else here=r; i++; } b-=2.*here; return normalize(g); }
+// Shadows and corners. A lamp that asks for its shadow would bring the whole field into the program once more, lamp by lamp, and Direct3D builds such a level for a quarter of an hour.
+// So the light of a place is asked for twice (lit): the first time shade() and open() only write down what they want, then one loop walks all of it, the second time they give the answers.
+const int ASKS=10; int gTurn=0, gAsked=0; vec4 gFromAt[ASKS], gAlong[ASKS]; float gGot[ASKS];
+float asked(vec4 from,vec4 way){ int i=gAsked; gAsked++; if(i>=ASKS) return 1.; if(gTurn>0) return gGot[i]; gFromAt[i]=from; gAlong[i]=way; return 1.; }
+float shade(vec3 p,vec3 v,float far,float soft){ return asked(vec4(p,far),vec4(v,soft)); }
+float open(vec3 p,vec3 n){ return asked(vec4(p,1.),vec4(n,-1.)); }
+void answer(){ int j=0, i=0; float s=1., a=0., k=.5, t=.06+gFromAt[0].w*.002; for(int m=0;m<ASKS*SHADE;m++){ if(j>=min(gAsked,ASKS)) break; vec4 P=gFromAt[j], V=gAlong[j]; bool near=V.w<0., end=!near&&t>P.w;
+  if(!end){ float h=near?.12*pow(2.6,float(i)):t, d=deck(P.xyz+V.xyz*h); i++; if(near){ a+=k*clamp(d/h,0.,1.); k*=.62; end=i>=4; } else { s=min(s,V.w*d/t); if(s<.01) s=0.; t+=clamp(d,.03+t*.02,P.w*.12); end=s<=0.||i>=SHADE; } }
+  if(end){ gGot[j]=near?a/1.14:clamp(s,0.,1.); j++; i=0; s=1.; a=0.; k=.5; if(j<ASKS) t=.06+gFromAt[j].w*.002; } } }
 // Plates of a wall in two sizes: tone, and how dark the seam is. q metres on the wall.
 vec2 plates(vec2 q,vec2 size,float px,int seed){ vec2 k=q/size, c=floor(k), f=(k-c)*size; f=min(f,size-f); float l=dLuck(int(c.x),int(c.y),seed); float seam=mark(min(f.x,f.y),.022,px);
   if(l>.5){ vec2 s=size*vec2(.25,.5), k2=q/s, c2=floor(k2), g=(k2-c2)*s; g=min(g,s-g); seam=max(seam,mark(min(g.x,g.y),.012,px)*.7); l=.5+.5*dLuck(int(c2.x),int(c2.y),seed+7); } return vec2((l-.5)*(1.-smoothstep(.2,.8,px/size.y)),seam); }
@@ -146,6 +145,7 @@ vec3 sunIn(vec3 p,vec3 q,vec3 n,bool s){ if(dGate.x<=0.||dSun.w<.5) return vec3(
 #define lookAll lookAt      // the rooms of a ship have no locks (Lock.h)
 #define lightAll lightAt
 #endif
+vec3 lit(vec3 p,vec3 n,bool s){ vec3 L=vec3(0.); for(int k=0;k<2;k++){ gTurn=k; gAsked=0; L=lightAll(p,n,s); if(k>0||gAsked==0) break; answer(); } return L; }
 vec4 look(vec2 at,float from){
   gThin=9.; vec2 c=(vUv*2.-1.-uLens.zw)*uLens.xy+at*dSize.x; vec3 d=normalize(uX.xyz*c.x+uY.xyz*c.y-uZ.xyz), e=dEye.xyz; float t0=.02, cover=dSize.w, jit=dots(gl_FragCoord.xy+dPlan.w*5.588);
 #ifdef SHIP
@@ -162,21 +162,16 @@ vec4 look(vec2 at,float from){
 #endif
   vec3 L=vec3(0.), E=e, D=d, N=vec3(0.,1.,0.); float t=1e9, thin=9., free=0., bent=0., fr=0.; bool away_=false;
   // Twice the same way: what the ray meets, then what a polished floor gives back of it. Every wall and lamp stands once in the program; written out twice and more, it took a card minutes to build.
-  for(int k=0;k<2;k++){ bool first=k==0, on=true; float u=max(t0,from); if(!first) u=leave(E,D,220.,on); if(on&&u<1e8) u=walk(E,D,u,first?min(far+t0,out_):220.,STEPS);
+  for(int k=0;k<2;k++){ bool first=k==0; float u=walk(E,D,max(t0,from),first?min(far+t0,out_):220.,STEPS,!first);
     if(first){ thin=gThin; free=gFree; t=u; away_=out_<far&&(t>=out_-.02||t>1e8); if(away_) t=out_; }      // through the opening: the scene outside stands there already
     if(u>1e8||away_) break; vec3 p=E+D*u; if(!first&&beyond(p)) break; float px=u*dSize.x;
-    if(first){ gNear=px; for(int i=0;i<12;i++){ float r=deck(p); p+=D*max(r,0.); if(r<px*.06) break; } }     // along a wall seen edge on the last hand's breadth is metres long
-#ifdef SHIP
-    float here; vec2 b; vec3 n=probe(p,first?max(.002,px*.7):.02+px,px,here,b); bool lost=here>(first?.08+u*.004:.05+u*.01); float cs=1.;
+    if(first) gNear=px;
+    float here; vec2 b; vec3 n=probe(p,first?D:vec3(0.),first?max(.002,px*.7):.02+px,px,here,b); bool lost=here>(first?.08+u*.004:.05+u*.01); float cs=1.;
     if(first){
-#else
-    float here=deck(p); bool lost=here>(first?.08+u*.004:.05+u*.01); vec3 n=facing(p,first?max(.002,px*.7):.02+px); float cs=1.;
-    if(first){ vec2 b=vec2(-2.*here); for(int i=0;i<4;i++){ float o_=deck(p+(i<2?uX.xyz:uY.xyz)*(i==0||i==2?px*.6:-px*.6)); if(i<2) b.x+=o_; else b.y+=o_; }
-#endif
       bent=max(abs(b.x),abs(b.y))/px; if(dot(n,D)>0.) n=normalize(n-D*(dot(n,D)+.02)); if(n.y>.995) n=vec3(0.,1.,0.); cs=max(-dot(n,D),.05); }
     gMirror=!first; Look m=lookAll(p,n,first?px/mix(1.,cs,.6):(t+u*2.2)*dSize.x*1.6+u*.006); gMirror=false; if(lost){ n=N; m.color=vec3(.33); m.shine=vec3(0.); m.sheen=m.gloss=0.; m.bend=vec2(0.); }
     vec3 n1=n; if(first&&dot(m.bend,m.bend)>0.){ vec3 T=along(p,n), B=abs(n.y)>.6?vec3(0.,0.,1.):vec3(0.,1.,0.); n1=normalize(n-T*m.bend.x-B*m.bend.y); }
-    vec3 l=m.color*lightAll(p,n1,first&&!lost)+m.shine; if(!first){ L+=l*fr*1.15; break; } L=l; if(m.sheen>0.){ vec3 h=normalize(gTo-D); L+=gLit*m.sheen*pow(max(dot(n1,h),0.),m.sharp)*(m.sharp+8.)*.03*max(dot(n,gTo),0.); }
+    vec3 l=m.color*lit(p,n1,first&&!lost)+m.shine; if(!first){ L+=l*fr*1.15; break; } L=l; if(m.sheen>0.){ vec3 h=normalize(gTo-D); L+=gLit*m.sheen*pow(max(dot(n1,h),0.),m.sharp)*(m.sharp+8.)*.03*max(dot(n,gTo),0.); }
     // A polished floor gives the lamps back.
     fr=min(m.gloss*(.045+.955*pow(1.-cs,5.)),1.); if(fr<=.012) break; L*=1.-fr; N=n; E=p+n*.01; D=reflect(D,n1)+n*((jit-.5)*min(.013,.15/max(t,1.))); if(D.y*n.y<.004) D.y=.004*n.y; }
   // A thin haze: how far one sees tells how large it is.
