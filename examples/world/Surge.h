@@ -379,15 +379,15 @@ vec3 waveWater(vec3 at_,vec2 way,float s,float h,float dist,vec3 d,vec3 up,vec3 
   float foot=0.; if(s<0.&&h<90.) { float behind=washed(vec2(y+sPlace.y,way.y+sPlace.x),s,Y,0.,pixel); foot=exp(-abs(behind)/(18.+2.*pixel))*.75+.30*smoothstep(.5,.75,grain(vec3(Y/260.,s/700.,12.)))*step(0.,behind); if(foot>.01){ vec4 f=frothAt(cp,px,py,pixel); white=max(white,smoothstep(1.02-foot*.8,1.22-foot*.8,f.x+.35*f.y)*smoothstep(90.,8.,h)*rags*smoothstep(9.,1.5,pixel)*.85); } }
   white=clamp(white,0.,.97);
   vec2 g=sea.xy*strong*mix(1.,.35,white); vec3 N=normalize(N0-Tu*g.y-Tn*g.x), Nf=normalize(N0-Tu*(foam.w*1.5+g.y*.8)-Tn*(foam.z*1.5+g.x*.8)); { float k=dot(N,V); N=normalize(N+V*max(.06-k,0.)); }      // a slope that looks away is not seen: it would be a black dot
-  float nv=clamp(dot(N,V),.02,1.), r=length(at_*sY.w+aEye.xyz), mu=dot(up,S), open1=cloudLit(at_,1.), lit=cloudLit(at_,waveClear(s,h,Y,up,east)); vec3 E=airSunAt(r,mu)*lit, Es=airSunAt(r,mu)*open1, sky=skyAt_(mu,at_);
+  float clear=aRoofMap.x<=0.?1.:cloudOpen(at_*aRoof.w).x, nv=clamp(dot(N,V),.02,1.), r=length(at_*sY.w+aEye.xyz), mu=dot(up,S), open1=cloudLit(at_,1.), lit=cloudLit(at_,waveClear(s,h,Y,up,east)); vec3 E=airSunAt(r,mu)*lit, Es=airSunAt(r,mu)*open1, sky=skyAt_(mu,at_);
   // The slope before the crest leans over what lies under it and sees half of the sky at most.
   float open=.5+.5*dot(N0,up); vec3 Ed=E*max(dot(normalize(mix(N0,N,.14)),S),0.)*.95+sky*open;
   // The mirror of the sky, brighter to the horizon; what looks down is the sea before the wave.
-  vec3 R=reflect(d,N); float rise=dot(R,up), fr=.02+.98*pow(1.-nv,5.)/(1.+26.*lost); vec3 mirror=mix(sky,vec3(dot(sky,vec3(.33))),.45*smoothstep(.55,-.05,rise))*.3183*mix(1.75,.70,smoothstep(0.,.65,rise))*mix(.20,1.,smoothstep(-.35,.05,rise));
+  vec3 R=reflect(d,N); float rise=dot(R,up), fr=.02+.98*pow(1.-nv,5.)/(1.+26.*lost); vec3 mirror=mix(sky,vec3(dot(sky,vec3(.33))),.45*smoothstep(.55,-.05,rise))*.3183*mix(mix(.95,1.75,clear),mix(1.05,.70,clear),smoothstep(0.,.65,rise))*mix(.20,1.,smoothstep(-.35,.05,rise));
   float met=waveMet(R,s,h,Y,up,east,.12); if(met>0.){ vec3 a=vec3(0.), A=vec3(1.); if(s<-3.*sForm.y) airThrough(d,dist,a,A); mirror=mix(mirror,waveFar(waveWall(Es,sky,up,east),at_,s,R,up,east,a,A),met); }
   // The star on it: the mirror of what is seen of the ripples, and a sheen of all those that are not.
   vec3 H=normalize(V+S), glit; { float a2=.012+lost*1.6, ch=max(dot(N,H),1e-3), c2=ch*ch, Dg=exp(-(1.-c2)/(c2*a2))/(3.14159*a2*c2*c2), F=.02+.98*pow(1.-max(dot(V,H),0.),5.), ns=max(dot(N,S),0.), g0=F*Dg/(4.*max(nv,.2)*max(ns,.1)+.02)*ns*.35;
-    glit=E*g0*.16/(g0+.16); if(starHalf()>0.) glit=.26*E*starDisc(R,sY.xyz*sAt.y+sZ.xyz*sAt.x,.07+1.3*sqrt(lost))*fr; }
+    glit=E*g0*.16/(g0+.16)*clear; if(starHalf()>0.) glit=.26*E*clear*starDisc(R,sY.xyz*sAt.y+sZ.xyz*sAt.x,.07+1.3*sqrt(lost))*fr; }
   // Cold grey-green water with the silt it has torn off the bed. Light goes some tens of metres through it: the last of the crest, and the tops of the seas on it, glow with the star behind them.
   float ns=max(dot(N,S),0.), side=dot(S,east), back=pow(max(dot(d,normalize(S-up*mu*.5)),0.),2.); vec3 body=vec3(.017,.050,.057)*.3183*Ed;
   { float into=s<0.?down/max(.30+.9*max(side,0.)+.4*mu,.2):u*.8, tops=max(sea.z+.10,0.)*strong; vec3 thin=exp(-vec3(.085,.026,.030)*(into+6.)*mix(1.,.6,clamp(tops*2.,0.,1.)))*smoothstep(-.25,.35,side)*(.25+1.1*back);
