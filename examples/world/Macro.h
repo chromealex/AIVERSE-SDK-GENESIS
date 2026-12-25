@@ -219,9 +219,11 @@ public:
 
     /// How far from the eye a single grain or leaf may still show, m; pixel: the angle of one.
     double far(int body, double pixel, bool lean) const {
-        const auto i=bodies_.find(body); bool leaves=false; if (i!=bodies_.end()) for (int k=0;k<kSlots;++k) leaves|=i->second.u.leafA[k][0]>0 && i->second.u.ready[k/4][k%4]>.5f;
+        const auto i=bodies_.find(body); bool leaves=false; if (i!=bodies_.end()) leaves=fallen(i->second);
         return 1.3*(lean ? leaves ? .002 : .0011 : leaves ? .03 : .005)/pixel;
     }
+    /// The share of far() that is enough where no trees stand: leaves show six times as far as grains, and the shader that draws both is the dearest of the ground.
+    double bare(int body, bool lean) const { const auto i=bodies_.find(body); return i==bodies_.end() || !fallen(i->second) ? 1 : lean ? .55 : 1./6; }
 private:
     struct alignas(16) Uniforms {
         float axis[3][4]; std::int32_t block[4]; float flat[3][4], more[4], ready[3][4], form[kSlots][4], mean[kSlots][4], own[kSlots][4];
@@ -234,6 +236,8 @@ private:
     static int layersOf(const Body& b) { return used(b)+(b.bedded ? kBeds : 0); }
     static const std::string& nameOf(const Body& b, int layer) { const int n=used(b); return layer<n ? b.names[std::size_t(layer)] : stoneName(layer-n); }
     static void arrived(Body& b, int layer) { const int n=used(b); if (layer<n) b.u.ready[layer/4][layer%4]=1; else b.stones[std::size_t(layer-n)]=true; }
+    /// Leaves that lie one by one; moss (kind 5) stands as bodies of its own, Moss.h.
+    static bool fallen(const Body& b) { for (int k=0;k<kSlots;++k) if (b.u.leafA[k][0]>0 && b.u.leafA[k][0]<4.5f && b.u.ready[k/4][k%4]>.5f) return true; return false; }
     static void copy(Uniforms& to, const Uniforms& from, int slot) {
         const auto one=[&](auto& a, const auto& b, int rows=1) { std::memcpy(a[slot*rows],b[slot*rows],sizeof(a[0])*std::size_t(rows)); };
         one(to.form,from.form); one(to.mean,from.mean); one(to.own,from.own); one(to.mcA,from.mcA); one(to.mcB,from.mcB); one(to.mcG,from.mcG); one(to.mcS,from.mcS); one(to.mcT,from.mcT); one(to.mcK,from.mcK); one(to.mcL,from.mcL,9);
