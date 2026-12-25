@@ -13,6 +13,8 @@ from concurrent.futures import ThreadPoolExecutor
 from nations import ALIEN, near, seen
 
 CRAFTS = ("cast", "grown", "spun", "frozen", "carved", "reef")
+# Grown by a long search, which another compiler may end in another place as good: made anew only with the rest, or when these are taken out by hand.
+GROWN = ("form", "near")
 HAND = {"turn": 90, "satellites": 24, "station": True, "moons": 1, "planets": 0, "everyDays": 5, "first": 2461391.1}
 
 
@@ -36,7 +38,7 @@ def main(exe, check):
         t["planets"] = int(t["years"][3] <= 0)  # by now one of theirs goes to other planets
         new = {**HAND, "people": i + 1, **(was or {}), **t}
         print(p["id"], ("rocket", "thread", "river", "beam")[way], new["lat"], new["lon"], new["tonnes"])
-        if was and not near(new, was):
+        if was and all(k in was for k in GROWN if k in new) and not near(*({k: v for k, v in o.items() if k not in GROWN} for o in (new, was))):
             continue
         wrong += 1
         said = '"spaceport":' + json.dumps(new, separators=(",", ":"))

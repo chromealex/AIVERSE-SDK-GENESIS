@@ -42,6 +42,8 @@ inline std::vector<Engine> today(double hot=2800, double film=.0075, bool fusion
     std::vector<Engine> o{{Engine::Ice,0,Drive::Steam,false,false,.93*std::sqrt(2*1.24/.24*rocketry::kGas/.0168*hot*.87),3.5e4,30,.7,.03,0,0},{Engine::Ice,0,Drive::Hydrogen,false,false,8300*std::sqrt(hot/2700),3.5e4,30,.7,.16,1.6e-4,0},{Engine::Brought,0,Drive::Sail,false,false,0,0,0,.85,0,0,film+.0015},{Engine::Brought,0,Drive::Wind,false,false,0,0,0,1,0,0,0}};
     for (int own=0;own<(fusion ? 2 : 1);++own) { for (double v:{15e3,30e3,60e3,120e3}) o.push_back({Engine::Brought,0,Drive::Ions,own>0,own>0,v,own ? 280. : 430.,1e3,.65,.03,3e-4,0}); for (double v:{4e3,7e3,12e3}) o.push_back({Engine::Rock,0,Drive::Grains,own>0,own>0,v,own ? 370. : 850.,1e3,.85,.03,0,0}); } return o;
 }
+/// What holds a great sheet out and feeds it, kg/m2 for every metre of the side of a square as large: found by src/Shipform.h, where a frame grew for sheets of a square kilometre and more. Sap has a long way in what lives.
+inline double held(const Stuffs& t) { return t.living ? 4.6e-4 : 1.1e-4; }
 struct Yard { World home; ascent::Ascent up; Folk folk; Stuffs stuffs; std::vector<Engine> engines=today(); };
 struct Errand { int folk=60; double cargo=2e5, way=.58*kAU, flux=1000, stay=60*kDay; World there{3.5,2.612e6,192,212,.0434,9e4}; bool ice=true; };      // folk go there and back, the cargo stays; way: m; ice: water to be had there
 
@@ -112,7 +114,7 @@ inline Ship weigh(const Yard& y, const Errand& e, const Choice& c, const detail:
     const bool pushed=c.drive!=Drive::Sail && c.drive!=Drive::Wind, refill=q.from==Engine::Rock || (q.from==Engine::Ice && e.ice); const double soft=T/3;
     double dry=homeMass+turning+e.cargo*.06+l.mass+5e3, source=0, engine=0, spreadArea=0, coilR=0, coilM=0, cool=0, tanks=0, brake=0, start=0, load1=0, load2=0, beamWater=0, P=0, M=0, mirrors=0; const double fixed=dry; bool settled=false;
     // Light that heats needs only a bright skin; light that has to become current needs leaves or cells.
-    const bool heat=c.drive==Drive::Steam || c.drive==Drive::Hydrogen; const double areal=heat ? t.film*2+.02 : t.film*4+(t.living ? .18 : .30), perM2=e.flux*(heat ? .8 : t.living ? .16 : .25);
+    const bool heat=c.drive==Drive::Steam || c.drive==Drive::Hydrogen; const double prop=held(t), areal=heat ? t.film*2+.02 : t.film*4+(t.living ? .18 : .30), perM2=e.flux*(heat ? .8 : t.living ? .16 : .25);
     if (l.light>0) mirrors=l.light/(e.flux*.7);
     for (int i=0;i<60;++i) {
         // Backwards from the return: dry, then what the last burns took.
@@ -122,12 +124,12 @@ inline Ship weigh(const Yard& y, const Errand& e, const Choice& c, const detail:
         const double pull=std::max({burn[0]*start,burn[1]*there*b,burn[2]*leave,burn[3]*home2*x})/soft;      // N, the hardest of the burns
         double next=fixed+mirrors*(t.film*2+.02)+.02*start*.2; tanks=pushed ? tank*std::max(load1,load2) : 0; tanks+=.03*(c.home==Home::Beam ? start*(std::exp(beamed/steam)-1) : 0); next+=tanks;
         if (pushed) { P=pull*ve/2/eff; engine=std::max(P*eff/q.watts,pull/q.pull)+500+(c.drive==Drive::Grains ? ve*ve/2/1.5e6*350 : 0)+(q.nuclear ? 3e3*std::sqrt(P/1e7) : 0); const double need=q.own ? lamps : P+lamps;      // the wall before nuclei throws a shade, so it grows slower than their force; assumed
-            if (c.source==Source::Light) { spreadArea=need/perM2; source=spreadArea*areal; } else source=(q.nuclear ? 5e4 : 0)+need/1e3;      // the least heap of nuclei that burns, assumed, and what lights the garden
+            if (c.source==Source::Light) { spreadArea=need/perM2; source=spreadArea*(areal+prop*std::sqrt(spreadArea)); } else source=(q.nuclear ? 5e4 : 0)+need/1e3;      // the least heap of nuclei that burns, assumed, and what lights the garden
             // Two sides of a radiator; what is hot sends off much more.
             const double waste=heat || q.own ? 0 : P*(1-eff), k=t.radiatorK; cool=waste/(2*.9*kWarm*k*k*k*k)+lamps/(2*.9*kWarm*std::pow(285,4.)); next+=source+engine+cool*4;
         } else {
             P=0; cool=lamps/(2*.9*kWarm*std::pow(285,4.)); next+=cool*4+lamps/(e.flux*.2)*.5;
-            if (c.drive==Drive::Sail) { const double press=2*.85*.5*e.flux/kLight; spreadArea=pull/press; source=spreadArea*q.sheet; next+=source; }      // slanted half the time, to steer
+            if (c.drive==Drive::Sail) { const double press=2*.85*.5*e.flux/kLight; spreadArea=pull/press; source=spreadArea*(q.sheet+prop*std::sqrt(spreadArea)); next+=source; }      // slanted half the time, to steer
             else { const double wind=1.3e-9*e.flux/1361, reach=std::sqrt(pull/.5/(kPi*wind)), moment=4*kPi*reach*reach*reach/(2*kMu0)*std::sqrt(2*kMu0*wind); coilR=std::min(reach/3,3e4); coilM=2*moment*8000/(coilR*5e9); source=coilM; next+=source*1.3; }      // cold wire that carries 5e9 A/m2, stays and all
         }
         brake=c.brake ? .15*there : 0; next+=brake; if (!(next<1e10)) return no(c.drive==Drive::Sail ? "the skin is too heavy for the light that falls on it" : c.drive==Drive::Wind ? "the wind of a star is too weak for its coil" : heat ? "it would be nearly all water" : "its power weighs more than it can move",0); settled=std::fabs(next-dry)<1e-4*dry; dry=next; M=heavy; if (settled) break;
@@ -148,7 +150,7 @@ inline Ship weigh(const Yard& y, const Errand& e, const Choice& c, const detail:
     if (c.drive==Drive::Grains) add(Part::Barrel,engine,ve*ve/2/1.5e6,1.6,0); add(Part::Radiator,cool*4,0,0,cool,4); add(Part::Hold,e.cargo,std::cbrt(e.cargo/300*3),std::cbrt(e.cargo/300/3)*1.13,0); if (l.can && c.down!=Down::Thread) add(Part::Lander,l.mass,l.tall,l.tall*.62,0,l.count); else if (l.can) add(Part::Lander,l.mass,l.tall*1.4,l.tall,0,1); if (brake>0) add(Part::Brake,brake,0,std::sqrt(start/250/kPi)*2,0); return s;
 }
 
-inline constexpr std::array<double,17> kPaces{30,40,50,60,75,90,110,130,150,180,220,270,330,400,500,650,850};      // days one way
+inline constexpr std::array<double,21> kPaces{5,8,13,20,30,40,50,60,75,90,110,130,150,180,220,270,330,400,500,650,850};      // days one way
 
 inline Design design(const Yard& y, const Errand& e) {
     Design d; double best=std::numeric_limits<double>::infinity(); std::array<double,8> drives; drives.fill(best); std::array<std::array<double,3>,5> rest; for (auto& r:rest) r.fill(best); const auto pick=[](Rival& r, double& least, const Ship& s, const Choice& c, int which) { if (s.can && s.bill.trip<least) { least=s.bill.trip; r.can=true; r.why=""; r.is=c; } else if (!s.can && !r.can && (!*r.why || s.blame==which)) r.why=s.why; };

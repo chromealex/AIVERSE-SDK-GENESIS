@@ -1,0 +1,72 @@
+#pragma once
+// The body of a ship whose form src/Shipform.h has grown: nothing is drawn here that is not in it. Rooms, tanks and engines are the bodies it placed, bars are
+// as thick as their load, sheets hang between the corners it held out. The stuff of the craft gives the skin: how a wall is put together out of pieces follows
+// from how thick it is and what holds it. Metres; +z is the way it is pushed.
+//
+//   const Mesh m=rocket::grown(taste, form, folkTall, part);      // part: 0 all, 1 without the sheets that follow the star, 2 these alone about their pin
+#include "../../src/Shipform.h"
+#include "RocketForm.h"
+
+namespace genesis::world::rocket {
+namespace shape=aiverse::genesis::shipform; using Hull=shape::Form;
+
+namespace grown_ {
+inline V as3(shape::V v) { return {v.x,v.y,v.z}; }
+/// A wall of pieces: cushions tied through where it is woven or alive and blown tight, blocks with joints where it is cast. a: metres round, k: metres along.
+struct Wall { double piece=2, high=.1; bool tied=true; };
+inline Wall wall(const Taste& t, const shape::Body& b) {
+    const bool hard=t.craft==Craft::Cast || t.craft==Craft::Carved || t.craft==Craft::Frozen; Wall w; w.tied=!hard;
+    // Cast: a block is as large as two tonnes; tied: as far from thread to thread as the wall is thick, or it would swell into a ball.
+    if (hard) { w.piece=b.skin>0 ? std::clamp(std::sqrt(2000/(2600*b.skin)),.8,4.) : 3; w.high=b.skin>0 ? .10 : .03; } else { w.piece=b.skin>0 ? std::clamp(b.skin*1.6,1.1,4.) : std::clamp(b.r*.7,1.,5.); w.high=w.piece*(b.skin>0 ? .17 : .06); } return w;
+}
+inline void body(Mesh& m, const Taste& t, const shape::Body& b, double folk, bool far) {
+    using K=shape::P; const V z=as3(b.axis), at=as3(b.at); V x, y; frame(z,x,y); const double R=b.r+b.skin, L=2*b.half+2*R, belly=2*kPi*R; const auto w=wall(t,b); const double line=b.half*2+kPi*R; const int around=std::max(5,int(std::lround(belly/w.piece))), along=std::max(3,int(std::lround(line/w.piece)));
+    const int cols=std::clamp(around*(far ? 2 : 5),24,220), rows=std::clamp(along*(far ? 2 : 5),14,200); const double phase=dice(t.seed+unsigned(b.kind)*7u,5);
+    // k runs along the line from pole to pole, evenly in metres.
+    const auto on=[&](double k, double& r, double& h, double& tilt) { const double s=k*line, q=kPi*R/2; if (s<q) { const double a=s/R; r=R*std::sin(a); h=-b.half-R*std::cos(a); tilt=-std::cos(a); } else if (s<q+2*b.half) { r=R; h=s-q-b.half; tilt=0; } else { const double a=(s-q-2*b.half)/R; r=R*std::cos(a); h=b.half+R*std::sin(a); tilt=std::sin(a); } r=std::max(r,1e-4); };
+    const auto place=[&](double a, double k) { double r, h, tilt; on(std::clamp(k,0.,1.),r,h,tilt); const double v=k*along, u=a*around+(int(std::floor(v))%2 ? .5 : 0), p=fold(u), q=fold(v), edge=std::min(1.,r/(R*.35)); const double cushion=w.tied ? std::sqrt(std::max(0.,std::sin(kPi*p)*std::sin(kPi*q))) : std::min(1.,std::min({p,1-p,q,1-q})*12); const double e=w.high*(cushion*edge-.5), c=2*kPi*a; const V n=(x*std::cos(c)+y*std::sin(c))*std::sqrt(std::max(0.,1-tilt*tilt))+z*tilt; return at+(x*std::cos(c)+y*std::sin(c))*r+z*h+n*e; };
+    m.lit(1,0,.04,0); hide(m,cols,rows,0,place,[&](double a, double k) { const double v=k*along, u=a*around+(int(std::floor(v))%2 ? .5 : 0); const double one=dice(t.seed+unsigned(int(std::floor(u))%around*131+int(v)*17+int(b.kind)),7), seam=std::min({fold(u),1-fold(u),fold(v),1-fold(v)}); Colour c=mix(t.hull,t.second,.10+.25*one+(b.kind==K::Tank ? .25 : b.kind==K::Hold ? .4 : 0)); return seam<.06 ? mix(c,t.accent,.35) : c; },t.stuff(),belly,line);
+    // Where folk live they look out: the wall is thinnest there, so a window is a pit as deep as the wall. As few as one for every two rooms.
+    if (b.kind==K::Home) { const int n=std::clamp(int(belly*line/90),6,60); for (int i=0;i<n;++i) { const double k=.18+.64*fold(i*.618+phase), a=fold(i*.754877+phase); const V p=place((std::floor(a*around)+.5-(int(std::floor((std::floor(k*along)+.5)))%2 ? .5 : 0))/around,(std::floor(k*along)+.5)/along); double r, h, tilt; on((std::floor(k*along)+.5)/along,r,h,tilt); const V d=unit(p-(at+z*std::clamp(dot(p-at,z),-b.half,b.half))); const double pane=folk*.20; m.lit(.7,0,0,0); m.turned(p-d*(w.high*.5),d,{{pane*1.7,0},{pane*1.6,w.high*.5+.05},{pane*1.25,w.high*.5+.06},{pane*1.1,.02}},14,t.second,as(t.stuff())); m.lit(1,0,0,0); m.turned(p-d*(w.high*.5-.03),d,{{pane*1.12,.0},{0,.03}},14,dice(t.seed+unsigned(i),71)<.7 ? t.glow : mix(t.glow,t.hull,.85),as(kLamp)); } }
+    (void)L;
+}
+/// What drives: a body, and at its end the grid out of which what is charged flies, as wide as the body lets it be.
+inline void engine(Mesh& m, const Taste& t, const shape::Body& b, bool far) {
+    body(m,t,b,1,far); const V z=as3(b.axis), foot=as3(b.at)-z*(b.half+b.r*.55); const double r=b.r; m.lit(.9,0,.2,0); m.turned(foot,z*-1.,{{r*.80,-r*.1},{r*1.02,r*.45},{r*1.06,r*.75},{r*.98,r*.78},{r*.90,r*.55},{r*.86,r*.42}},far ? 20 : 40,t.second,as(kBurnt)); m.lit(1,0,0,0); m.turned(foot-z*(r*.42),z*-1.,{{r*.88,0},{0,r*.02}},far ? 20 : 40,Colour{.42,.62,1,1},as(kLamp)); if (!far) for (int i=0;i<9;++i) { V x, y; frame(z,x,y); const double q=(i-4)/4.6, l=std::sqrt(std::max(0.,1-q*q))*r*.86; cord(m,foot-z*(r*.46)+x*(q*r*.88)-y*l,foot-z*(r*.46)+x*(q*r*.88)+y*l,r*.022,t.second,kBurnt); }
+}
+/// A craft that goes down: three feet are the fewest that stand, and they reach out as far as its middle is high.
+inline void lander(Mesh& m, const Taste& t, const shape::Body& b, double folk, bool far) {
+    body(m,t,b,folk,far); const V z=as3(b.axis); V x, y; frame(z,x,y); const V foot=as3(b.at)-z*(b.half+b.r*1.25); for (int i=0;i<3;++i) { const double a=2*kPi*i/3; const V d=x*std::cos(a)+y*std::sin(a), tip=foot+d*(b.r*1.35); for (double s:{-1.,1.}) { const double e=a+s*.55; cord(m,as3(b.at)-z*(b.half*.4)+(x*std::cos(e)+y*std::sin(e))*(b.r*.96),tip,b.r*.045,t.second,t.stuff()); } m.turned(tip-z*(b.r*.04),z,{{b.r*.2,0},{b.r*.17,b.r*.05},{0,b.r*.1}},12,t.accent,as(t.stuff())); }
+    m.lit(.8,0,.3,0); m.turned(as3(b.at)-z*(b.half+b.r*.9),z*-1.,{{b.r*.2,0},{b.r*.34,b.r*.3},{b.r*.31,b.r*.3},{b.r*.12,0}},20,t.second,as(kBurnt)); m.lit(1,0,0,0);
+}
+/// A bar as thick as its load makes it: what is pulled is a cord, what is pressed is widest in the middle, for there it would bend.
+/// least: from far away a rod is drawn this wide at least, or it would be a row of dots.
+inline void bar(Mesh& m, const Taste& t, const shape::Bar& b, bool far, double least) {
+    const V p=as3(b.a), q=as3(b.b), d=q-p; const double l=std::sqrt(dot(d,d)); if (l<.05) return; if (b.group==3) { limb(m,t,[&](double k) { return p+d*k; },[&](double) { return b.r; },std::fabs(d.z)>.9*l ? V{1,0,0} : V{0,0,1},std::clamp(int(l/1.5),8,40),16,.0); return; }
+    if (!b.pressed) { m.lit(1,0,0,0); cord(m,p,q,std::max({b.r,l*.00035+.02,least*.6}),mix(t.second,t.accent,.3),t.craft==Craft::Spun ? kWeave : t.stuff()); return; }
+    m.lit(1,0,0,0); const double r=std::max({b.r,.05,least}); const V z=d*(1/l); V x, y; frame(z,x,y); const auto thick=[&](double k) { return r*(.45+.60*std::sin(kPi*std::clamp(k,0.,1.))); };
+    if (t.craft==Craft::Grown || t.craft==Craft::Reef || r<.22 || l<r*24 || far) { const int rows=r<.22 ? 5 : 12, cols=r<.22 ? 7 : 11; hide(m,cols,rows,0,[&](double a, double k) { const double w=2*kPi*a, root=t.craft==Craft::Grown || t.craft==Craft::Reef ? 1+1.3*std::exp(-std::min(k,1-k)*l/(r*3)) : 1; return p+d*k+(x*std::cos(w)+y*std::sin(w))*(thick(k)*root); },[&](double a, double k) { return paint(t,a,k,3); },t.stuff(),2*kPi*r,l); return; }
+    // A long one is a cage: three rods and what keeps them apart.
+    const int bays=std::clamp(int(l/(r*5)),5,26); const auto rod=[&](int i, double k) { const double a=2*kPi*i/3; return p+d*k+(x*std::cos(a)+y*std::sin(a))*thick(k); }; const double thin=std::max(r*.075,.02); for (int j=0;j<bays;++j) for (int i=0;i<3;++i) { const double k=double(j)/bays, e=double(j+1)/bays; m.pipe(rod(i,k),rod(i,e),thin,t.second,as(t.stuff()),5); m.pipe(rod(i,k),rod((i+1)%3,j%2 ? k : e),thin*.6,mix(t.second,t.accent,.4),as(t.stuff()),4); }
+}
+/// A sheet between its corners, its hem drawn in between them by its own pull. bright: the side to the star.
+inline void sheet(Mesh& m, const Taste& t, const shape::Sheet& s, V face, bool cool, int fine) {
+    const int n=int(s.rim.size()); if (n<3) return; V mid; for (const auto& p:s.rim) mid=mid+as3(p)*(1./n); face=unit(face); double r=0; for (const auto& p:s.rim) { const V d=as3(p)-mid; r=std::max(r,std::sqrt(dot(d,d))); } const bool alive=t.craft==Craft::Grown || t.craft==Craft::Reef; const Colour lit=cool ? mix({.05,.05,.055,.4},t.hull,.15) : alive ? mix({.050,.135,.062,.6},t.glow,.05) : t.craft==Craft::Spun ? mix({.085,.080,.17,.8},t.hull,.12) : mix({.045,.085,.19,.92},t.accent,.05), back=mix(t.hull,t.second,.4);
+    for (int i=0;i<n;++i) { const V a=as3(s.rim[std::size_t(i)])-mid, b=as3(s.rim[std::size_t((i+1)%n)])-mid, edge=b-a; const double len=std::sqrt(dot(edge,edge)); const V in=unit(((a+b)*.5)*-1.); const auto P=[&](double u, double v) { return mid+(a+edge*v+in*(len*s.sag*4*v*(1-v)*.5))*u+face*(cool ? 0 : r*.012*(u*u+.5*std::sin(v*kPi)*u*(1-u))); };
+        for (int g:{1,-1}) { m.lit(1,0,0,0); const auto base=std::uint32_t(m.points.size()); for (int j=0;j<=fine;++j) for (int k=0;k<=fine;++k) { const double u=double(j)/fine, v=double(k)/fine, U=std::max(u,.03); V d=unit(cross(P(U+.01,v)-P(U-.01,v),P(U,std::min(v+.01,1.))-P(U,std::max(v-.01,0.)))); if (dot(d,face)<0) d=d*-1.; m.point(P(u,v)-face*(g<0 ? .03 : 0),d*double(g),mix(g>0 || cool ? lit : back,t.accent,g>0 ? .0 : .1*u),camp::Stuff((g>0 && !cool) ? kSail : cool ? kDark+0 : t.stuff()),u*r,v*len); }
+            const bool turn=dot(cross(a,b),face)>0; for (int j=0;j<fine;++j) for (int k=0;k<fine;++k) { const auto q=base+std::uint32_t(j*(fine+1)+k), w=std::uint32_t(fine)+1; if ((g>0)==turn) m.face(q,q+w,q+w+1,q+1); else m.face(q,q+1,q+w+1,q+w); } }
+        const double hem=std::max(len*.0011,.03); const int steps=std::max(4,fine); for (int k=0;k<steps;++k) cord(m,P(1,double(k)/steps),P(1,double(k+1)/steps),hem,mix(t.second,t.accent,.5),alive ? t.stuff() : kWeave);
+        // What feeds a living one runs to its corners and splits on the way.
+        if (alive) for (int c=0;c<3;++c) { const double v=(c+.0)/3; for (int k=0;k<4;++k) cord(m,P(.03+k*.24,v*(k ? 1 : .6)),P(.03+(k+1)*.24,v),hem*(2.6-.5*k),t.second,t.stuff()); } }
+}
+} // namespace grown_
+
+inline double span(const Hull& f) { return shape::span(f); }
+inline Mesh grown(const Taste& t, const Hull& f, double folk, int part=0, bool far=false) {
+    const double least=far ? shape::span(f)*.0011 : 0;
+    using namespace grown_; using K=shape::P; Mesh m;
+    if (part!=2) { for (const auto& b:f.bodies) if (b.kind==K::Engine) engine(m,t,b,far); else if (b.kind==K::Lander) lander(m,t,b,folk,far); else body(m,t,b,folk,far); for (const auto& s:f.fins) sheet(m,t,s,as3(s.face),true,far ? 2 : 6); }
+    const auto shift=[&](shape::V v) { if (!part) v.z+=f.boom; return v; }; if (part!=1) for (auto s:f.sheets) { for (auto& p:s.rim) p=shift(p); sheet(m,t,s,{0,0,1},false,far ? 4 : 10); }
+    for (auto b:f.bars) { if ((b.group==2 && part==1) || (b.group!=2 && part==2)) continue; if (b.group==2) { b.a=shift(b.a); b.b=shift(b.b); } bar(m,t,b,far,least); } return m;
+}
+} // namespace genesis::world::rocket
