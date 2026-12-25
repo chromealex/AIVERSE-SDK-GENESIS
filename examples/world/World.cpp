@@ -2373,7 +2373,7 @@ public:
         auto& o=outlook_; if (!o.on || after_.what) return; const auto& q=o.look; const double R=space.bodies[std::size_t(o.body)].radius;
         if (course.wanted()!=o.body || follow.on() || foot.on() || dive.on() || inCave()) { o.on=false; return; }
         // Once it is there, the first touch of the hand ends it, and so does the ground when all of it has come; it goes round three times at most.
-        if (!course.bound()) { const auto [h,l]=course.facing(); const Spot& s=course.spot(); if (!o.there) { o.there=true; o.till=seconds+60; }
+        if (!course.bound()) { const auto [h,l]=course.facing(); const Spot& s=course.spot(); if (!o.there) { o.there=true; o.till=1e300; }
             if (seconds>o.till || length(s.direction-q.up)*R>q.distance*.01 || std::fabs(s.distance-q.distance)>q.distance*.01 || std::fabs(course::wrap(h-o.heading))>.002 || std::fabs(l-o.tilt)>.002) { o.on=false; return; } }
         if (seconds<o.next) return; o.next=seconds+.3; const bool whole=o.there && share>=.97;
         double h=0; int fine=0; if (!ground.height(o.body,q.up,R,h,nullptr,0,&fine) || (!ground.folds(o.body) && R*kPi/2/std::ldexp(double(kMesh),fine)>q.distance*.5)) return;

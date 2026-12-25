@@ -93,6 +93,10 @@ int main(int argc, char** argv) {
             ++seen; const auto& kind=lands[std::size_t(k)];
             if (!kind.lands.empty()) { const double a=planet::latitude(at.dir), o=planet::longitude(at.dir); check(std::any_of(kind.lands.begin(),kind.lands.end(),[&](const auto& l) { return a>=l.south && a<=l.north && o>=l.west && o<=l.east; }),name+" is out of its land"); }
             check(toy.height(at.dir,1)>1.5,name+" stands in the sea");
+            // The true ground may lie far below the coarse one a flock was measured on: whoever came to look at it finds it low over that ground, not out of the picture above.
+            if (lands[std::size_t(k)].flies()) { const auto low=[&](Vec d, double& h) { const bool known=ground(d,h); h-=25; return known; }; double least=1e9;
+                for (int i=0;i<40;++i) { const auto& list=f.step(at.dir,at.dir,8,1/30.,low); answer(f,toy); if (i>20) for (const auto& b:list) if (double h=0; b.flies && b.kind%100==k && metres(b.dir,at.dir)<80 && low(at.dir,h)) least=std::min(least,b.high-std::max(h,f.shore>-1e29 ? 0. : -1e30)); }
+                if (least<1e9) check(least<5+kind.tall,name+" hangs over the picture: "+std::to_string(least)); }
             // Asked again from that very place, however late the tile around it comes, the search stays there (alien/places.json leans on it).
             if (!lands[std::size_t(k)].flies()) { Fauna g; g.set(toy.radius(),7,kinds); g.seek(k,at.dir); Fauna::Found again; turns=0;
                 planet::Tile own; bool first=true;      // the tile around the place is the slowest of all to come

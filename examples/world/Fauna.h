@@ -96,6 +96,8 @@ public:
             if (k.dark) { const double open=light && light(h->dir)<.03 ? 1 : 0; h->out=h->out<0 ? open : std::clamp(h->out+(open>.5 ? pace/8 : -pace/5),0.0,1.0); if (h->out<=0) continue; }
             // A flock keeps its height over one place. What is loaded of the ground changes with the camera, so it comes to a new measure of that place slowly.
             if (double base=h->base; !k.flies()) { if (height(h->dir,base)) h->base=base; } else if (h->hangs && height(h->over,base)) h->base+=h->all.empty() || h->all[0].high<-1e29 ? base-h->base : std::clamp(base-h->base,-1.5*pace,1.5*pace);
+            // One that somebody came to look at stays in the picture: it was measured on a coarse map, tens of metres off beside a rock, and goes with the ground as that comes.
+            else if (h->calm>0 && height(h->dir,base)) { if (shore>-1e29) base=std::max(base,0.); for (auto& m:h->all) if (m.high>-1e29) m.high+=base-h->base; h->base=base; }
             if (k.flies()) rise(*h,k,std::min(pace,.1),height);
             for (const One& m:h->all) {
                 const int model=modelOf(m); if (model<0) continue;
