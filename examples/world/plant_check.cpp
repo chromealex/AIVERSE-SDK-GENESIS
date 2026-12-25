@@ -9,7 +9,8 @@
 // TREAD=1: a foot stood on the plant two seconds ago; TREAD=2: a trunk with a belly at 0.4 m is over it; on a meadow two rows of steps from left to right, the last of them now. TREAD_AGE=20: seconds since.
 // HERD=BODY.glb,SPEED[,PLANT.glb]: on a meadow, a body of the scene walks from left to right for eight seconds and stops being drawn at the foot, through grass and,
 // if given, a row of rooted plants. Beside each NAME.glb (unpacked) lie its pictures as NAME.png, NAME.n.png, NAME.m.png. STEP=.5: seconds the still is taken later. UNTROD=1: nothing gives way, to compare.
-// MODEL grass, straw, lawn or sedge: a meadow of them in place of the tree; HEIGHT is the share of dry ones 0..1, CROWN how thick it stands 0..1.
+// MODEL field: ferns, horsetails and flowers as Meadow.h strews them over the field of the triceratops (planet/Vale.h).
+// MODEL grass, straw, lawn, sedge or ferns: a meadow of them in place of the tree; HEIGHT is the share of dry ones 0..1, CROWN how thick it stands 0..1.
 #include "Forest.h"
 #include "Trample.h"
 #include "Grass.h"
@@ -87,6 +88,15 @@ float torchShade(vec3 p,vec3 n){ return 1.; }
 vec3 torchOn(vec3 p,vec3 n,vec3 up,float metre){ return vec3(0.); }
 )";
 
+/// The even ground of a field before the first grasses, for Meadow::grow().
+struct Even final : gp::Surface {
+    double radius() const override { return 6.4e6; }
+    double height(Vec, double) const override { return 0; }
+    double sea() const override { return -1e9; }
+    bool ferns() const override { return true; }
+    void fill(const gp::Tile&, int n, double* h, gp::Cover* c) const override { const int all=(n+3)*(n+3); std::fill(h,h+all,0.); if (c) for (int i=0;i<all;++i) { c[i]={}; c[i].grass=255; c[i].color[0]=57; c[i].color[1]=72; c[i].color[2]=39; } }
+};
+
 int main(int argc, char** argv) {
     if (argc<13) { std::fprintf(stderr,"genesis_plant_check PLANTS OUT.jpg MODEL HEIGHT CROWN X Y Z HEADING PITCH SUN_HEADING SUN_ELEVATION [WIDTH HEIGHT LENS_DEG]\n"); return 2; }
     if (!context()) { std::fprintf(stderr,"no GLES 3 context\n"); return 77; }
@@ -104,7 +114,7 @@ int main(int argc, char** argv) {
         f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading*rad))*aiverse::render::quat::axisAngle({1,0,0},float(pitch*rad))); };
     look(foot+east*num(6,1)+up*num(7,1.7)+north*-num(8,0),num(9,0),num(10,0));
 
-    const bool meadow=name=="grass" || name=="straw" || name=="lawn" || name=="sedge"; const double half=meadow ? 3 : 8; const int side=4096; gw::mat4 sunView;
+    const bool meadow=name=="grass" || name=="straw" || name=="lawn" || name=="sedge" || name=="ferns" || name=="field"; const double half=meadow ? 3 : 8; const int side=4096; gw::mat4 sunView;
     { const float s=float(half), far=60; sunView=gw::mat4::ortho(-s,s,-s,s,1.f,far*2,false)*gw::mat4::lookAt(f.sun*far,{0,0,0},{0,0,1}); f.sunClip=sunView; }
     gfx::TextureDesc sd; sd.width=sd.height=side; sd.format=gfx::PixelFormat::Depth; sd.renderTarget=true; sd.compare=true; const auto shadowMap=dev->createTexture(sd);
     gw::ForestLight light; light.shade=kShade; light.bind=[&](gfx::Device& d, int) { d.setTexture(0,shadowMap); d.setUniforms(1,sunView.m,sizeof sunView.m); };
@@ -168,13 +178,13 @@ int main(int argc, char** argv) {
     }
     if (meadow) {
         const std::string raw=file(plants+"grass.bin"); if (!grass.init(*dev) || !grass.file(*dev,reinterpret_cast<const std::uint8_t*>(raw.data()),raw.size())) { std::fprintf(stderr,"grass: %s\n",dev->lastError().c_str()); return 1; }
-        grass.quality(1,12,1,1e9,std::getenv("FAR") ? 0.f : 1.4f); f.column.texel=.001;
+        grass.quality(1,name=="ferns" ? 60 : name=="field" ? 85 : 12,1,1e9,std::getenv("FAR") ? 0.f : 1.4f); f.column.texel=.001;
         const auto tint=[](double r, double g, double b) { const auto c=[](double v) { return std::uint32_t(std::sqrt(v)*255+.5); }; return float(c(r)*65536+c(g)*256+c(b)); };
         std::vector<gw::Want> wants; for (int pass=0;pass<4;++pass) { grass.prepare(*dev,f); wants.clear(); grass.wants(wants);
-            for (const auto& q:wants) { std::vector<gw::Tuft> tufts; const Vec there=q.tile.at(.5,.5), middle=there*(R/gp::dot(there,up)); int low=0;
+            for (const auto& q:wants) { if (name=="field") { std::vector<std::uint8_t> bytes; gw::Meadow::grow(Even{},q.tile,bytes); grass.give(*dev,0,q.tile,bytes.data(),bytes.size()); continue; } std::vector<gw::Tuft> tufts; const Vec there=q.tile.at(.5,.5), middle=there*(R/gp::dot(there,up)); int low=0;
                 for (int i=0;i<gw::Meadow::kTufts;++i) { const std::uint32_t h=gw::Meadow::mix(std::uint32_t(q.tile.x*24+i%24),std::uint32_t(q.tile.y*24+i/24),7), g=gw::Meadow::mix(h,3,5); if (gw::Meadow::part(h,2)>W) continue;
                     const Vec d=q.tile.at((i%24+gw::Meadow::part(h,0))/24,(i/24+gw::Meadow::part(h,1))/24), at=d*(R/gp::dot(d,up))-middle; gw::Tuft t{{float(at.x),float(at.y),float(at.z)},float(.8+.5*gw::Meadow::part(g,0)),float(gw::Meadow::part(g,1)*6.28),float(gw::Meadow::part(g,2)*.9),0,0};
-                    const bool dry=gw::Meadow::part(h,3)<H; t.dry=dry ? .95f : .12f; t.color=dry ? tint(.32,.21,.11) : tint(.10,.12,.045); if (name=="sedge") t.dry-=2; tufts.push_back(t); }
+                    const bool dry=gw::Meadow::part(h,3)<H; t.dry=dry ? .95f : .12f; t.color=dry ? tint(.32,.21,.11) : tint(.10,.12,.045); if (name=="sedge") t.dry-=2; if (name=="ferns") { t.turn+=float(gw::Meadow::kFern); t.dry=float(.02+.16*gw::Meadow::part(g,3)); t.color=tint(.16,.12,.08); } tufts.push_back(t); }
                 if (name=="lawn") low=int(tufts.size());
                 const double head[4]={middle.x,middle.y,middle.z,double(low)}; std::vector<std::uint8_t> bytes(32+tufts.size()*sizeof(gw::Tuft)); std::memcpy(bytes.data(),head,32); if (!tufts.empty()) std::memcpy(bytes.data()+32,tufts.data(),tufts.size()*sizeof(gw::Tuft)); grass.give(*dev,0,q.tile,bytes.data(),bytes.size()); } }
         grass.prepare(*dev,f);
