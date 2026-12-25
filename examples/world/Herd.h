@@ -83,7 +83,8 @@ public:
     /// Once a frame, whoever is shown. Returns the models that have just been given back.
     std::vector<int> tend(gfx::Device& dev, double dt) {
         const auto start=std::chrono::steady_clock::now(); const auto spent=[&] { return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count(); };
-        while (!jobs_.empty() && spent()<kPackMs) { Job& j=jobs_.front(); const int w=std::min(kSquare,j.w-j.x), h=std::min(kSquare,j.h-j.y); square_.resize(std::size_t(w)*h*4);
+        if (alive(held_)) { Kind& k=*kinds_[std::size_t(held_)]; k.unused=k.unseen=0; }
+        while (!jobs_.empty() && spent()<(alive(held_) ? std::max(kPackMs,std::min(dt,.1)*300) : kPackMs)) { Job& j=jobs_.front(); const int w=std::min(kSquare,j.w-j.x), h=std::min(kSquare,j.h-j.y); square_.resize(std::size_t(w)*h*4);
             for (int y=0;y<h;++y) std::memcpy(square_.data()+std::size_t(y)*w*4,j.rgba.data()+(std::size_t(j.y+y)*j.w+j.x)*4,std::size_t(w)*4);
             j.to.add(j.x,j.y,w,h,square_.data()); if ((j.x+=kSquare)>=j.w) { j.x=0; j.y+=kSquare; } if (j.y<j.h) continue;
             auto& t=kinds_[std::size_t(j.kind)]->tex[j.which]; t=j.to.texture(dev,"herd"); 
@@ -107,6 +108,15 @@ public:
     }
     /// The camera was put here at once and the ground itself is still coming: animals may come with it.
     void settling(bool on) { settling_=on; }
+    /// Where a foot of this kind comes down in its walk (Tread::Fall).
+    Tread::Fall fall(int kind, bool left, bool hind) const { const Kind& k=*kinds_[std::size_t(kind)]; Pose p; return Tread::fall(*k.model,k.rig,left,hind,[&](double phase)->const Pose& { Beast b; b.phase=phase; act(k,b,Deed::Walk,0,p); return p; }); }
+    /// A foot of an animal that was drawn: metres from the middle of the planet, the way the ground faces there, whether it stands. False: not drawn yet.
+    bool footing(std::uint32_t id, int leg, Vec& at, Vec& normal, bool& down) const { const auto i=places_.find(id); if (i==places_.end() || leg<0 || std::size_t(leg)>=i->second.tread.legs.size()) return false; const auto& s=i->second.tread.legs[std::size_t(leg)]; at=s.hold; normal=s.lies; down=s.down; return true; }
+    /// This kind stays whole, though nobody of it is in the picture yet, and its pictures come sooner; -1: none. sharp(): all of it is here.
+    void hold(int kind) { held_=kind; }
+    bool sharp(int kind) const { if (!dressed(kind)) return false; const auto& k=*kinds_[std::size_t(kind)]; return k.vb.valid() && k.tex[0].valid() && k.tex[1].valid() && k.tex[2].valid(); }
+    bool dressed(int kind) const { return alive(kind) && kinds_[std::size_t(kind)]->dressed(); }
+    double speed(int kind) const { return kinds_[std::size_t(kind)]->speed; }
     double stride(int kind) const { return kinds_[std::size_t(kind)]->stride; }
     /// The run made for it (Moves.h): metres a second, 0 when it has none, and metres in one cycle.
     double runs(int kind) const { const auto& v=kinds_[std::size_t(kind)]->moves; return v.clip<0 ? 0 : v.speed; }
@@ -165,7 +175,8 @@ public:
             auto& p=place(b,f); const float3 at=f.toScene(b.dir*(f.radius+p.height+b.lift+k.top*b.size*.5)), c=view.transformPoint(at); const float d=length(at);
             const float px=r/std::max(d,r)/pixel;
             const bool looked=c.z<r && std::fabs(c.x)<-c.z*wide*1.05f+r && std::fabs(c.y)<-c.z*th*1.05f+r;
-            if (!p.on) { if (looked && px>kEntry && !settling_) continue; p.on=true; p.shown=looked && px>kTiny ? 0.f : 1.f; p.level=std::max(copy(px,-1),k.finest()); }
+            if (!p.on) { if (looked && px>kEntry && !settling_ && !b.led && !b.rooted) continue;      // what is rooted has nowhere to come from: it takes shape where it stands
+                p.on=true; p.shown=looked && px>kTiny && !b.led ? 0.f : 1.f; p.level=std::max(copy(px,-1),k.finest()); }
             p.shown=std::min(1.f,p.shown+float(f.dt)*2);
             if (looked) large=std::max(large,px*2/float(f.height)); if (px>kSharp && !k.close) k.close=px>kBeside; if (looked && px>kSharp) k.unseen=0;
             const int want=std::max(copy(px,p.level),k.finest()); if (p.turn>0) p.turn=std::max(0.f,p.turn-float(f.dt)*3); else if (want!=p.level) { p.before=p.level; p.level=want; p.turn=px>kTiny ? 1.f : 0.f; }
@@ -246,7 +257,7 @@ private:
     static constexpr double kIdle=30, kPackMs=3, kUnseen=5, kTurned=20, kAgain=15;      // seconds: nobody near; out of the picture; the same beside the eye, for whoever looks round; until the page is asked once more
     static constexpr int kSquare=128; static constexpr double kTreads=30;      // metres from the eye to which grass shows who went there
     static constexpr float kTiny=2.5f, kEntry=6, kFaint=.8f;        // pixels of half the body: nobody notices it come; so small it may still take shape in the eye, slowly; it is gone
-    bool fills_=false;
+    bool fills_=false; int held_=-1;
     static constexpr float kSharp=30, kBeside=210; static constexpr int kFine=2, kSmall=256, kFurry=200, kNearLocks=42000, kHerdLocks=28000;      // pixels of half the body from which the fine part is wanted; copies that belong to it; side of the small pictures; roughness of a hide with hair; locks of fur in all animals of one copy together
     /// The copy for a size in pixels; `now` stays a little longer, so that nothing flickers at a border.
     static int copy(float px, int now) { static constexpr float edge[kCopies-1]{210,60,15}; int l=0; while (l<kCopies-1 && px<=edge[l]*(now<0 ? 1.f : now<=l ? .9f : 1.1f)) ++l; return l; }

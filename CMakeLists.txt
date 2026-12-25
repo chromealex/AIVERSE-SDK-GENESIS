@@ -487,6 +487,9 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_ice tests/PlanetIce.cpp)
     add_test(NAME planet_ice COMMAND planet_ice)
     set_tests_properties(planet_ice PROPERTIES TIMEOUT 300)
+    # The field of the triceratops: level, one tree, mountains in the west, no seams.
+    add_executable(planet_vale tests/PlanetVale.cpp)
+    add_test(NAME planet_vale COMMAND planet_vale)
     # Ruts and footprints pressed into any ground, and the routes on the Moon.
     add_executable(planet_tracks tests/PlanetTracks.cpp)
     add_test(NAME planet_tracks COMMAND planet_tracks "${CMAKE_SOURCE_DIR}/examples/craft/moon.tracks.bin")
