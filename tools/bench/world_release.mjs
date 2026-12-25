@@ -56,7 +56,7 @@ if (main && flag('--table')) { for (const f of args) console.log(table(JSON.pars
 
 // The places. go: a place for view.go(), at: seconds of the film, born: seconds after its Sun is born, walk: a walk among animals, system: FOLDER#N, a system of FOLDER/systems.json, each side's own; bench#0 is velora.json beside this file, the first one of the constructor. sun: degrees west of the place where the Sun stands.
 const PLACES = {
-  'лес': { go: { body: 'earth', lat: -3, lon: -62, distance: 60, tilt: 75 } },
+  'лес': { go: { body: 'earth', lat: -3, lon: -62, distance: 150, tilt: 75 } },
   'хвойный лес': { extra: true, go: { body: 'earth', lat: 46.75, lon: -121.95, distance: 150, tilt: 78 }, season: 90 },
   'снег': { go: { body: 'earth', lat: 46.55, lon: 7.98, distance: 1500, tilt: 65 }, season: 280 },
   'облака у земли': { go: { body: 'earth', lat: 5, lon: -30, distance: 9000, tilt: 80 } },
@@ -87,7 +87,7 @@ const before = () => {
   window.requestAnimationFrame = f => { queue.set(++id, f); return id; }; window.cancelAnimationFrame = i => { queue.delete(i); };
   const run = t => { const q = queue; queue = new Map(); for (const f of q.values()) try { f(t); } catch (e) { setTimeout(() => { throw e; }); } };
   const loop = () => { if (B.free) run(page()); raf(loop); }; raf(loop);
-  const P = WebGL2RenderingContext.prototype; for (const [k, n, m] of [['drawArrays', 2], ['drawElements', 1], ['drawArraysInstanced', 2, 3], ['drawElementsInstanced', 1, 4], ['drawRangeElements', 3]]) { const f = P[k]; P[k] = function (...a) { if (B.skip && k !== 'drawArrays') return; B.draws++; B.corners += a[n] * (m ? a[m] : 1); return f.apply(this, a); }; }
+  const P = WebGL2RenderingContext.prototype; for (const [k, n, m] of [['drawArrays', 2], ['drawElements', 1], ['drawArraysInstanced', 2, 3], ['drawElementsInstanced', 1, 4], ['drawRangeElements', 3]]) { const f = P[k]; P[k] = function (...a) { B.draws++; B.corners += a[n] * (m ? a[m] : 1); if (B.skip && k !== 'drawArrays') return; return f.apply(this, a); }; }
   // What the page gave the card to keep, byte for byte: textures with their levels, depth and buffers. A processor that plays the card keeps packed pictures unpacked too, so its own memory says little.
   const kept = new WeakMap(), C = WebGL2RenderingContext, wide = { [C.R8]: 1, [C.R8UI]: 1, [C.RG8]: 2, [C.R16F]: 2, [C.R16UI]: 2, [C.DEPTH_COMPONENT16]: 2, [C.RGBA16F]: 8, [C.RG32F]: 8, [C.RGBA16UI]: 8, [C.RGBA16I]: 8, [C.RGBA32F]: 16, [C.RGBA32UI]: 16, [C.LUMINANCE]: 1, [C.ALPHA]: 1, [C.RED]: 1 }; B.given = 0;
   const bytes = (f, w, h, d) => { const half = [0x83F0, 0x83F1, 0x8C4C, 0x8C4D, 0x8DBB, 0x8DBC, 0x9270, 0x9271, 0x9274, 0x9275, 0x9276, 0x9277].includes(f), packed = half || f >= 0x83F0 && f <= 0x83F3 || f >= 0x8C4C && f <= 0x8C4F || f >= 0x8DBB && f <= 0x8E8F || f >= 0x9270 && f <= 0x9279; return packed ? Math.ceil(w / 4) * Math.ceil(h / 4) * d * (half ? 8 : 16) : w * h * d * (wide[f] || 4); };
@@ -110,10 +110,14 @@ const before = () => {
   };
   /// Until everything a place needs is there: seconds. Things are made ready a piece a picture. Where the processor draws (B.soft), the meshes are left out meanwhile and only the
   /// passes that fill textures are drawn, or a forest would load for ten minutes: there this is the time of the page and its workers, not of the card.
+  B.nudge = () => window.view.turn(.01, 0);
   B.settle = async (limit, ready) => {
     const v = window.view, a = true_(); let calm = 0, last = a; B.free = !B.soft; B.skip = B.soft;
-    const until = async () => { for (calm = 0; true_() - a < limit;) { v.turn(.01, 0); if (B.soft) { run(page()); done(); await wait(v.memory().jobs.some(n => n > 0) ? 60 : 10); } else await wait(100); const s = v.state(); if (!s.flying && (!ready || ready()) && (v.cosmic || s.share >= .98) && !v.building) { if (!calm++) last = true_(); if (calm > 5) break; } else calm = 0; } };
-    await until(); if (B.soft) { B.skip = false; await until(); }
+    const until = async () => { for (calm = 0; true_() - a < limit;) { B.nudge(); if (B.soft) { run(page()); done(); await wait(v.memory().jobs.some(n => n > 0) ? 60 : 10); } else await wait(100); const s = v.state(); if (!s.flying && (!ready || ready()) && (v.cosmic || s.share >= .98) && !v.building) { if (!calm++) last = true_(); if (calm > 5) break; } else calm = 0; } };
+    // Trees and grass come piece by piece after the ground: it is ready when two dozens of pictures one after another draw as much.
+    const much = async () => { const was = B.corners, f = v.state().frames; while (v.state().frames < f + 12 && true_() - a < limit) { B.nudge(); if (B.soft) { run(page()); done(); } await wait(5); } return (B.corners - was) / Math.max(v.state().frames - f, 1); };
+    await until(); for (let was = await much(), i = 0; i < 30 && true_() - a < limit; i++) { await wait(200); const now = await much(), same = Math.abs(now - was) <= was * .01; was = now; if (same) break; last = true_(); }
+    if (B.soft) { B.skip = false; await until(); }
     return { load: ((calm > 5 ? last : true_()) - a), share: v.cosmic ? 1 : v.state().share, waits: v.waits() };
   };
 };
@@ -143,14 +147,21 @@ async function open(chromium, dirs, o, query = '') {
   side.weigh = async () => { const given = (await side.do(() => __bench.given)) / 1e6, all = (await root.send('SystemInfo.getProcessInfo')).processInfo.filter(p => p.type === 'renderer' || o.card && p.type === 'GPU').map(p => p.id); return { given: Math.round(given), memory: Math.round(weigh(all) + (o.card ? 0 : given)) }; }; side.close = async () => { await browser.close(); server.close(); }; return side;
 }
 const arrive = async (side, p, limit) => side.do(async ([p, limit]) => {
-  const v = window.view, B = window.__bench, film = p.at !== undefined || p.born !== undefined; B.free = true; v.sharp(1);
+  const v = window.view, B = window.__bench, film = p.at !== undefined || p.born !== undefined; B.free = true; v.sharp(1); B.nudge = () => v.turn(.01, 0);
   if (!film && v.cosmic) v.cosmos(false); if (!p.walk && v.walking) await v.walk(null);
   if (film) { if (!v.cosmic) { await v.cosmos(true); await v.webbed; } v.moment(GenesisCosmos.moment(p.at ?? GenesisCosmos.SUN + p.born), 0); return B.settle(limit); }
   const [dir, n] = (p.system || '').split('#'), system = dir && (await (await fetch(dir + '/systems.json')).json()).systems[n];
   if (system && !B.joined?.has(system.star.id)) { await v.system(system); (B.joined ||= new Set()).add(system.star.id); }
   if (p.walk) { await v.walk(await (await fetch('world/walk/' + p.walk + '.json')).json()); return B.settle(limit); }
   const { body, lat, lon } = p.go; if (v.state().body !== body) { v.go({ body, lat, lon, distance: 6e6, tilt: 0, fly: false }); for (let i = 0; i < 600 && v.state().body !== body; i++) await new Promise(r => setTimeout(r, 100)); }
-  if (p.season !== undefined) v.season(p.season); else v.sunOver(null); v.go({ heading: 0, ...p.go, fly: false }); await new Promise(r => setTimeout(r, 500)); v.sunOver(lat > 0 ? 10 : -10, lon - 25); if (p.clear) v.fair({ body, lat, lon, km: 60 }); else v.fair(null); return B.settle(limit, () => v.state().body === body);
+  if (p.season !== undefined) v.season(p.season); else v.sunOver(null);
+  // The ground comes after the camera, higher or lower than it was thought to be. A hand that turns the camera meanwhile leaves it where the eye is, a centimetre or a kilometre above the new ground: so here the
+  // Sun asks for the next picture, not the hand, and whoever has loaded a place is sent there once more.
+  B.nudge = () => v.sunOver(lat > 0 ? 10 : -10, lon - 25);
+  let load = 0, r, s; for (let i = 0; i < 3; i++) {
+    v.go({ heading: 0, ...p.go, fly: false }); await new Promise(r => setTimeout(r, 500)); if (!i) { v.sunOver(lat > 0 ? 10 : -10, lon - 25); v.fair(p.clear ? { body, lat, lon, km: 60 } : null); }
+    r = await B.settle(limit, () => v.state().body === body); load += r.load; s = v.state(); if (i && Math.abs(s.distance / p.go.distance - 1) < .1 && Math.abs(s.tilt - (p.go.tilt || 0)) < 3) return { ...r, load, stands: [s.lat, s.lon, s.altitude] };
+  } throw new Error(`the camera does not stand where it was sent: ${s.distance.toFixed(2)} m from the ground instead of ${p.go.distance}`);
 }, [p, limit]);
 const measure = (side, n) => side.do(async n => { const v = window.view, B = window.__bench; B.free = false; v.sharp(1); const f = await B.frames(n, i => v.turn(i < n / 2 ? 3 : -3, 0)); return { f, size: v.canvas.width + 'x' + v.canvas.height, draws: Math.round(B.draws / n), kTris: Math.round(B.corners / n / 3000) }; }, n);
 
@@ -166,12 +177,13 @@ else if (main) {
     for (const [name, p] of Object.entries(PLACES)) {
       if (only ? !only.split(',').includes(name) : p.extra) continue; const row = { name }, began = Date.now(), order = result.places.length % 2 ? ['next', 'now'] : ['now', 'next']; result.places.push(row);
       const once = async row => {
-        const come = async k => { if (thrift) await sides[k].do(n => { if (view.thrift) view.thrift(n); }, thrift); const { load, share, waits } = await arrive(sides[k], p, limit); row[k] = { load: load / 1000, share, waits, works: [], rounds: [] }; }; if (card) for (const k of order) await come(k); else await Promise.all(order.map(come));      // without a card half the time goes on loading: both at once, two threads for each
+        const come = async k => { if (thrift) await sides[k].do(n => { if (view.thrift) view.thrift(n); }, thrift); const { load, share, waits, stands } = await arrive(sides[k], p, limit); row[k] = { load: load / 1000, share, waits, stands, works: [], rounds: [] }; }; if (card) for (const k of order) await come(k); else await Promise.all(order.map(come));      // without a card half the time goes on loading: both at once, two threads for each
         const small = {}; for (const k of order) small[k] = await sides[k].shot(shots && path.join(shots, `${name.replace(/[: ]+/g, '-')}-${k}.jpg`)); row.differs = +mean(small.now.map((x, i) => Math.abs(x - small.next[i]))).toFixed(1);
         // One round to warm up. Shadows are drawn anew every third, fourth or sixth picture, so a round is a dozen of them or several, up to four seconds of them where they are fast.
         const warm = {}; for (const k of order) warm[k] = await measure(sides[k], 12); const n = 12 * Math.min(10, Math.max(1, Math.round(4000 / 12 / mean(warm.now.f.map(x => x[0])))));
         for (let i = 0; i < rounds; i++) for (const k of i % 2 ? ['next', 'now'] : ['now', 'next']) { const m = await measure(sides[k], n); row[k].rounds.push(m.f.map(x => +x[0].toFixed(2))); row[k].works.push(...m.f.map(x => x[1])); row[k].size = m.size; row[k].draws = m.draws; row[k].kTris = m.kTris; }
         if (row.now.size !== row.next.size) throw new Error(`the pictures are not of one size: ${row.now.size} and ${row.next.size}`);
+        if (row.now.stands) { const [a, b] = [row.now.stands[2], row.next.stands[2]]; row.apart = +(Math.max(a / b, b / a) - 1).toFixed(3); if (row.apart > .1) throw new Error(`the cameras stand at different heights: ${a.toFixed(2)} and ${b.toFixed(2)} m`); }
         for (const k of order) { row[k].work = mid(row[k].works); delete row[k].works; Object.assign(row[k], await sides[k].weigh()); }
         return row;
       };
