@@ -1,6 +1,7 @@
 #pragma once
 // A thing that was raised out of long poles and flat sheets, as a list and nothing else; what was dug for it, or heaped, stays a Mass (src/Mass.h) and stands before it in the same
 // file. Whoever thinks fills the list (src/Frames.h), whoever shows it takes mesh() and lays bark, straw or boards on it. Metres and axes as in Mass.h; a pole may go into the ground.
+#include "Cast.h"
 #include "Mass.h"
 #include <array>
 
@@ -13,17 +14,17 @@ struct Leaf { std::vector<Point> rim, cap; Point out{}, up{}; float thick=.05f; 
 /// u, v: metres along the pole and round it; along the lay of a sheet (level) and up its fall. part: which pole or sheet. end: where a pole is cut, or the rim of a sheet.
 struct Vertex { Point at{}, normal{}; float u=0, v=0; std::uint16_t part=0, laid=0; std::uint8_t stuff=0, end=0; };
 struct Raised {
-    std::vector<Pole> poles; std::vector<Leaf> leaves; static constexpr std::uint32_t kMark=0x44534152u, kMost=20000;       // "RASD"
-    bool empty() const { return poles.empty() && leaves.empty(); }
+    std::vector<Pole> poles; std::vector<Leaf> leaves; Cast skin; static constexpr std::uint32_t kMark=0x44534152u, kMost=20000;       // "RASD"
+    bool empty() const { return poles.empty() && leaves.empty() && skin.empty(); }      // skin: what is neither, of any outline (src/Cast.h)
     bool good() const { const auto fine=[](const Point& p) { return std::isfinite(p[0]+p[1]+p[2]); }; for (const auto& p:poles) if (!fine(p.a) || !fine(p.b) || !(p.r>0)) return false; for (const auto& l:leaves) { if (l.rim.size()<3 || !fine(l.out) || !fine(l.up) || !(l.thick>0)) return false; if (!l.cap.empty() && l.cap.size()!=l.rim.size()) return false; for (const auto* q:{&l.rim,&l.cap}) for (const auto& p:*q) if (!fine(p)) return false; } return true; }
     void write(std::vector<std::uint8_t>& o) const {
         const auto put=[&](const auto& v) { const auto* b=reinterpret_cast<const std::uint8_t*>(&v); o.insert(o.end(),b,b+sizeof v); }; put(kMark); put(std::uint32_t(poles.size())); put(std::uint32_t(leaves.size()));
-        for (const auto& p:poles) { put(p.a); put(p.b); put(p.r); put(p.wall); put(p.stuff); put(p.laid); } for (const auto& l:leaves) { put(std::uint32_t(l.rim.size())); for (const auto& p:l.rim) put(p); put(std::uint8_t(!l.cap.empty())); for (const auto& p:l.cap) put(p); put(l.out); put(l.up); put(l.thick); put(l.stuff); put(l.laid); put(std::uint8_t(l.moves)); } }
+        for (const auto& p:poles) { put(p.a); put(p.b); put(p.r); put(p.wall); put(p.stuff); put(p.laid); } for (const auto& l:leaves) { put(std::uint32_t(l.rim.size())); for (const auto& p:l.rim) put(p); put(std::uint8_t(!l.cap.empty())); for (const auto& p:l.cap) put(p); put(l.out); put(l.up); put(l.thick); put(l.stuff); put(l.laid); put(std::uint8_t(l.moves)); } if (!skin.empty()) skin.write(o); }
     /// Reads one from `at` on and moves `at` behind it; false: there is none, or it is damaged, and `at` stays.
     bool read(const std::uint8_t* from, std::size_t size, std::size_t& at) {
         std::size_t q=at; bool ok=true; const auto get=[&](auto& v) { if (!ok || size-q<sizeof v) { ok=false; return; } std::memcpy(&v,from+q,sizeof v); q+=sizeof v; }; std::uint32_t mark=0, n=0, m=0; get(mark); get(n); get(m); if (!ok || mark!=kMark || n>kMost || m>kMost) return false; Raised r;
         for (;ok && n>0;--n) { Pole p; get(p.a); get(p.b); get(p.r); get(p.wall); get(p.stuff); get(p.laid); r.poles.push_back(p); } for (;ok && m>0;--m) { Leaf l; std::uint32_t k=0; std::uint8_t moves=0; get(k); if (!ok || k>64) return false; l.rim.resize(k); for (auto& p:l.rim) get(p); std::uint8_t cap=0; get(cap); if (cap) { l.cap.resize(k); for (auto& p:l.cap) get(p); } get(l.out); get(l.up); get(l.thick); get(l.stuff); get(l.laid); get(moves); l.moves=moves!=0; r.leaves.push_back(std::move(l)); }
-        if (!ok || !r.good()) return false; *this=std::move(r); at=q; return true; }
+        if (!ok || !r.good()) return false; std::uint32_t next=0; if (size-q>=4) std::memcpy(&next,from+q,4); else if (size>q) return false; if (next==Cast::kMark && !r.skin.read(from,size,q)) return false; *this=std::move(r); at=q; return true; }
     /// Triangles, three vertices each, closed all round. sides: of a pole, 6 near by, 3 far off.
     std::vector<Vertex> mesh(int sides=6) const {
         std::vector<Vertex> o; std::uint16_t part=0; const auto cross=[](Point a, Point b) { return Point{a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]}; }; const auto dot=[](Point a, Point b) { return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }; const auto go=[](Point a, Point d, float k) { return Point{a[0]+d[0]*k,a[1]+d[1]*k,a[2]+d[2]*k}; }; const auto unit=[&](Point a) { const float l=std::sqrt(std::max(dot(a,a),1e-20f)); return Point{a[0]/l,a[1]/l,a[2]/l}; };
