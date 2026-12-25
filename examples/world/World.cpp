@@ -1786,6 +1786,13 @@ public:
     static double planet_smooth(double t) { t=clampd(t,0,1); return t*t*(3-2*t); }
     /// Daylight on snow at the mouth.
     float3 dayAtMouth() const { if (moonOf<0) return {1,1,1}; const int s=sunOf(moonOf); const double k=.12+.8*clampd(dot(planet::normalize(space.axes(moonOf,jd).in(starward(moonOf,s))),door(way.at()).up)*2.2,0,1); return {float(k),float(k*.985),float(k*.96)}; }
+    /// The measured water round the eye, led over from cell to cell.
+    WaterAt waterHere(int body, Vec up, double dt) {
+        const WaterAt now=ground.waters(body,up); if (body!=waterOf_ || !(water_.sight>0) || !(now.sight>0)) { waterOf_=body; return water_=now; }
+        const double k=std::min(1.,dt*.5); const auto to=[&](auto& a, auto b) { a=std::remove_reference_t<decltype(a)>(a+(b-a)*k); };
+        water_.sight=std::exp(std::log(water_.sight)+(std::log(now.sight)-std::log(water_.sight))*k); for (int i=0;i<3;++i) to(water_.color[i],now.color[i]); to(water_.silt,now.silt); to(water_.algae,now.algae); to(water_.peat,now.peat); return water_;
+    }
+    WaterAt water_; int waterOf_=-1;
     Frame inFrame(double dt, int w, int h) const { Frame f; f.camera=camera; f.width=w; f.height=h; f.seconds=seconds; f.dt=float(dt); return f; }
     /// Nothing outside is seen: a picture of the room alone.
     void frameCosmos(double dt) {
@@ -2336,6 +2343,7 @@ public:
             Frame& f=v.frame; f.body=int(i); f.eye=ax.in(to[i]);
             f.turn[0]=ax.in(scene.x); f.turn[1]=ax.in(scene.y); f.turn[2]=ax.in(scene.z);
             f.unit=unit; f.radius=b.radius; f.altitude=int(i)==near ? (b.look==Body::Giant ? over : altitude) : d-b.radius; f.pixels=px; f.camera=camera; f.width=w; f.height=h; f.seconds=seconds; f.julianDay=jd; f.dt=float(dt);
+            if (int(i)==near && b.look!=Body::Giant && altitude<3000) { f.water=waterHere(int(i),normalize(f.eye),dt); if (undersea && int(i)==seaOf) undersea->murk(f.water.sight>0 ? Murk{f.water.sight,f.water.silt,f.water.algae,f.water.peat} : Murk{}); }
             const int lamp=sunOf(int(i)); const auto& shine=space.bodies[std::size_t(lamp)].light;
             const Vec light=space.from(int(i),lamp,jd); const double far=std::max(length(light),1.0);
             f.sun=int(i)==lamp ? float3{0,1,0} : toScene(starward(int(i),lamp)); f.torch=torch;

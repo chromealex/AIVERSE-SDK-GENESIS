@@ -18,6 +18,7 @@ struct Sheet {
     float folded;                               // 1: a body that hangs over itself (planet::Surface::folded), `low` and `high` are then ways from its middle less the radius
     float coast;                                // above 0: the sea stands over some of it, a basin that no sea reaches does not count
     float seen;                                 // above 0: the colour is a satellite's own picture (planet/Scars.h), crowns and all
+    float water[7];                             // of the sea and the lakes at the middle: above 0 measured; colour, linear; how thick 0..1; shares of silt, algae (planet/Murk.h). Peat is the rest
     Knot knots[kKnots];
     std::uint8_t form[kTexels*kTexels*4];       // normal across and along, trees, depth of the sea: 128 at the shore, 2 steps of the ground is 127 away; on a body without a sea half the open part of the sky
     std::uint8_t look[kTexels*kTexels*4];       // colour, snow
