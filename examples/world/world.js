@@ -1054,14 +1054,23 @@ async function mount(canvas, o) {
     if (view.state().flying) { setTimeout(() => bury(i), 500); return; }
     reshape([{ i, gone: true }]); Object.assign(scene.bodies[i], { gone: true, parent: -1, map: null }); names[i] = ''; delete globes[i]; if (open[i] !== undefined) { delete open[i]; tell({ close: i }); } ages.hidden.delete(i);
   }
-  const land = (from, i, s) => M._world_swap(from, i, s.lat, s.lon, s.distance, s.tilt, s.heading);
+  // to: where a plate has carried the one who stands on it (carry() of age.js); without it the camera stays over the same place.
+  const land = (from, i, s, to = s) => { M._world_swap(from, i, s.lat, s.lon, s.distance, s.tilt, s.heading); if (to !== s) M._world_go(i, to.lat, to.lon, to.distance, to.tilt, to.heading, 0); };
   // The animals of another age (bygone.js, bygone.json): those whose time it is, where the plates had carried the places of their finds.
   let bygone = null; const bygones = () => bygone = bygone || Promise.all([json(HERE + 'bygone.json' + PAIR), window.GenesisBygone || script(HERE + 'bygone.js' + PAIR)]).then(r => bygones.list = r[0]).catch(e => { bygone = null; throw e; });
-  const folk_ = a => { if (!bygones.list) { bygones().catch(e => console.warn('world: ' + e.message)); return null; } if (!a.folk || a.folk.t !== a.t) { const table = GenesisBygone.table(bygones.list, a.plates); a.folk = { t: a.t, wild: table && { table, base: o.past } }; } return a.folk.wild; };
-  async function settle_(a, n) { try { await bygones(); if (!ages.twin || ages.twin.now !== n) return; const w = ages.twin.wild = folk_(a); if (w) heapText(JSON.stringify(w.table), p => heapText(a.body, k => M._world_animals(n, p, k))); } catch (e) { console.warn('world: ' + e.message); } }
+  // A planet put together on the page has kinds of its own in every age (past.js): made from the numbers of its ground then, once for each.
+  const clans = {}; async function clan_(a) {
+    const id = a.body, f = a.made.folk(a.t); if (!f || !f.e && view.wild && view.wild.table.planets[id]) return f && { table: view.wild.table, base: view.wild.base };
+    const name = id + '~' + f.e, sign = a.base + JSON.stringify(f.numbers.make); if (clans[name] && clans[name].sign === sign) return clans[name].done;
+    const own = clans[name] = { sign }; folk[name] = { numbers: f.numbers }; own.done = breed({ breed: f.numbers, id: name }).then(({ text }) => { if (!text) return null; const more = JSON.parse(text); return { table: { grounds: { ...view.wild && view.wild.table.grounds, ...more.grounds }, planets: { [id]: { real: false, invented: true, kinds: more.kinds } } }, base: '' }; });
+    own.done.catch(() => { if (clans[name] === own) delete clans[name]; }); return own.done;
+  }
+  const folk_ = a => { if (a.made) return a.folk && a.folk.t === a.t ? a.folk.wild : null; if (!bygones.list) { bygones().catch(e => console.warn('world: ' + e.message)); return null; } if (!a.folk || a.folk.t !== a.t) { const table = GenesisBygone.table(bygones.list, a.plates); a.folk = { t: a.t, wild: table && { table, base: o.past } }; } return a.folk.wild; };
+  async function settle_(a, n) { try { const t = a.t; if (a.made) { const wild = await clan_(a); if (a.t !== t) return; a.folk = { t, wild }; dispatchEvent(new CustomEvent('genesis:kinds', { detail: { body: a.body } })); } else await bygones(); if (!ages.twin || ages.twin.now !== n) return; const w = ages.twin.wild = folk_(a); if (w) heapText(JSON.stringify(a.made ? { ...w.table, planets: { [a.body]: { ...w.table.planets[a.body], past: true } } } : w.table), p => heapText(a.body, k => M._world_animals(n, p, k)));      // past: of the age whose ground this is, or the scene keeps them back (wild() of World.cpp)
+    } catch (e) { console.warn('world: ' + e.message); } }
   /// Back to the body as age.js draws it, or to today's.
-  function up_() {
-    const w = ages.twin; if (!w) return; const s = view.state(); clearTimeout(ages.late); ages.twin = null; names[w.old] = w.id; names[w.now] = ''; ages.hidden.add(w.now); again_(); if (s.body === w.id) land(w.now, w.old, s); bury(w.now);
+  function up_(today) {
+    const w = ages.twin; if (!w) return; const s = view.state(), to = today && w.maps.made && s.body === w.id && s.altitude < REACH * scene.bodies[w.now].radius ? w.maps.carry(s, w.t, w.maps.plates.nowGyr) : s; clearTimeout(ages.late); ages.twin = null; names[w.old] = w.id; names[w.now] = ''; ages.hidden.add(w.now); again_(); if (s.body === w.id) land(w.now, w.old, s, to); bury(w.now);
   }
   /// Its maps and heights, seconds of work in a worker. Asked for ahead, on the way down (down_), they are ready when the camera is there; once for a moment.
   function numbers_(a) {
@@ -1069,8 +1078,8 @@ async function mount(canvas, o) {
     const made = ages.made = { a, t, done: draw_(a) }; made.done.catch(() => { if (ages.made === made) ages.made = null; }); return made.done;
   }
   async function draw_(a) {
-    if (a.plates) await bygones().catch(() => {});
-    const folk = a.plates && folk_(a), lands = folk ? folk.table.planets[a.body].kinds.flatMap(k => k.lands) : [];
+    if (a.plates && !a.made) await bygones().catch(() => {});
+    const folk = a.plates && !a.made && folk_(a), lands = folk ? folk.table.planets[a.body].kinds.flatMap(k => k.lands) : [];
     const finds = [...new Map(lands.map(l => [l.join(), [(l[0] + l[1]) / 2, (l[2] + l[3]) / 2, (l[1] - l[0]) / 2]])).values()];
     const parts = { ...a.parts(), finds }, made = await new Promise((ok, no) => { const w = new Worker(HERE + 'then.js' + PAIR); w.onmessage = e => { w.terminate(); e.data.why ? no(new Error(e.data.why)) : ok(e.data); }; w.onerror = e => { w.terminate(); no(new Error(e.message)); }; w.postMessage({ parts, width: o.lean ? 1024 : 2048 }); });
     return { parts, ...made };
@@ -1096,7 +1105,7 @@ async function mount(canvas, o) {
       n = names.length; globes[n] = { ready, ...(colour ? { 'color.jpg': colour } : {}) }; names.push(q.id); ages.hidden.add(n); scenery([{ ...q, host: b.parent }]); scene.bodies.push(q); again_();
       for (const from = performance.now(); !M._world_await(n) && performance.now() - from < 20000;) { await new Promise(ok => setTimeout(ok, 50)); if (!held()) return; }
       const cover = await still_().catch(() => null), s = view.state(), last = ages.twin; if (!held() || s.flying || s.body !== a.body) return;
-      if (last) { names[last.now] = ''; ages.hidden.add(last.now); } names[old] = a.body + '-now'; names[n] = a.body; ages.hidden.delete(n); ages.twin = { id: a.body, base: a.base, old, now: n, maps: a, climate: { g: info, warm } }; settle_(a, n); ages.now = null; M._world_age(old, 0); again_(); land(last ? last.now : old, n, s); if (last) bury(last.now); n = -1; if (cover) { cover.lay(); cover.fade(); }
+      if (last) { names[last.now] = ''; ages.hidden.add(last.now); } names[old] = a.body + '-now'; names[n] = a.body; ages.hidden.delete(n); ages.twin = { id: a.body, base: a.base, old, now: n, t, maps: a, climate: { g: info, warm } }; settle_(a, n); ages.now = null; M._world_age(old, 0); again_(); land(last ? last.now : old, n, s, a.made ? a.carry(s, last ? last.t : a.plates.nowGyr, t) : s); if (last) bury(last.now); n = -1; if (cover) { cover.lay(); cover.fade(); }
     } catch (e) { a.failed = true; a.faults = (a.faults || 0) + 1; if (a.faults < 5) setTimeout(() => { a.failed = false; }, 3000 * a.faults); console.warn('world: ground of another age: ' + e.message); } finally { M._world_await(-1); if (n >= 0) bury(n); ages.busy = false; }
   }
   const reshape = list => heapText(JSON.stringify(list), p => M._world_reshape(p));
@@ -1598,7 +1607,7 @@ async function mount(canvas, o) {
       const today = t == null || Math.abs(t - story.nowGyr) < 1e-6, b = ages.twin;
       if (b) {      // low over the ground of an age: it stays until that of the new one is ready
         const s = this.state(), a = b.maps; if (!today && b.id === body && b.base === base) { if (a.t === t && s.body === body && s.altitude < REACH * scene.bodies[b.now].radius) return this; await a.go(t); if (a.t !== t || ages.twin !== b) return this; a.mute = true; a.step(1); a.mute = false; if (a.solid && s.body === body && s.altitude < REACH * scene.bodies[b.now].radius) { clearTimeout(ages.late); ages.late = setTimeout(() => ground_(a), 350); return this; } }
-        if (!today && b.id === body && b.base === base) { await a.go(t); if (a.t !== t || ages.twin !== b) return this; up_(); ages.now = a; a.begin(); a.step(1); return this; } up_();
+        if (!today && b.id === body && b.base === base) { await a.go(t); if (a.t !== t || ages.twin !== b) return this; up_(); ages.now = a; a.begin(); a.step(1); return this; } up_(today);
       }
       const i = names.indexOf(body); if (i < 0) return this;
       if (!today && ages.wait === body && ages.next && ages.next.base === base) { ages.want = t; return this; }
@@ -1659,7 +1668,7 @@ async function mount(canvas, o) {
     get climate() { const w = ages.twin; return w && w.id === this.state().body && this.aged === w.id ? w.climate : null; },
     /// A view of the nearest herd for go(): {body, lat, lon, distance, tilt, heading, file, name, latin, real}, null: nobody. file: this kind, else any in turn.
     async find(file, from) {      // from: {lat, lon} to look from there, not from under the eye; quiet: only where it is, nothing is made ready for a look
-      if (this.aged) await bygones().catch(() => {});
+      if (this.aged && !(ages.twin && ages.twin.maps.made)) await bygones().catch(() => {});
       const s = { ...this.state(), ...from }; if (!this.aged) await settled(s.body); let w = this.living, p = w && w.table.planets[s.body]; if (!p) return null;
       if (p.past && !(ages.twin && ages.twin.wild === w)) {      // no ground of that age yet: it is made once the camera has come down over the land where the finds are
         const k = Math.max(0, p.kinds.findIndex(q => (q.id || q.file) === file)), l = p.kinds[k].lands[0]; await this.go({ lat: (l[0] + l[1]) / 2, lon: (l[2] + l[3]) / 2, distance: 9e5, tilt: 0, heading: 0, fly: true });

@@ -20,7 +20,7 @@ def main():
     if not shutil.which("node"):
         print("words are there; no node to check the laws")
         return 77
-    return max(subprocess.run(["node", ROOT / "tests" / f]).returncode for f in ("forge.mjs", "air.mjs"))
+    return max(subprocess.run(["node", ROOT / "tests" / f]).returncode for f in ("forge.mjs", "air.mjs", "past.mjs"))
 
 
 if __name__ == "__main__":
