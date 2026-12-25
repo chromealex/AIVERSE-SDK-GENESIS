@@ -559,6 +559,9 @@ foreach(mode IN ITEMS 0 1)
     add_test(NAME atlas_evolution COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/evolution.py"
              "$<TARGET_FILE:genesis_exoplanet>" "$<TARGET_FILE:genesis_globe>")
     set_tests_properties(atlas_evolution PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+    # The short tasks of «Собрать свою систему»: each can be solved, by the model's own answers (needs node).
+    add_test(NAME site_tasks COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/tasks.py" "$<TARGET_FILE:genesis_exoplanet>")
+    set_tests_properties(site_tasks PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
     # The column's profile as JSON for the line-by-line reference (tools/validation).
     add_executable(genesis_column tools/validation/ColumnDump.cpp)
     target_include_directories(genesis_column PRIVATE src)
