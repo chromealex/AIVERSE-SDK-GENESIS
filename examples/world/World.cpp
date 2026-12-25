@@ -1211,10 +1211,12 @@ public:
         int kind=-1, leg=-1, body=-1; Vec land, middle; double heading=0, at=0, speed=1, stride=1, phase=0, radius=1, size=1, room=7; std::vector<Step> steps; std::vector<Renew> renews;
         std::uint32_t id=0x7e000001u;      // a new one for every walk: its feet remember nothing of the last
         bool on() const { return kind>=0; }
+        /// Everything of it comes later by so many seconds.
+        void later(double dt) { at+=dt; for (auto& s:steps) s.at+=dt; for (auto& r:renews) { r.at+=dt; if (r.due>0) r.due+=dt; } }
         Vec way() const { const Vec e=normalize(cross(Vec{0,1,0},land)), n=cross(land,e); return n*std::cos(heading)+e*std::sin(heading); }
         Beast beast(double now) const { const double walked=(now-at)*speed; Beast b; b.id=id; b.led=true; b.kind=kind; b.act=b.was=Deed::Walk; b.size=float(size); b.phase=phase+walked/(stride*size)+64; const Vec w=way(); b.dir=normalize(middle+w*(walked/radius));
             const Vec e=normalize(cross(Vec{0,1,0},b.dir)), n=cross(b.dir,e); b.heading=std::atan2(planet::dot(w,e),planet::dot(w,n)); return b; }
-    } march;
+    } march; bool marchStands=false;      // the film stands in the middle of its step, and it with it
     /// A herd whose every step the film gives (world.js: drove()): eight numbers for each, latitude, longitude, heading in degrees, size, metres gone, what it did, what it does, how far
     /// it has passed from the one to the other. The feet follow from the metres. The herds of the place keep out of the picture meanwhile.
     std::vector<Beast> drove; std::vector<double> gone_; static constexpr double kDroveRoom=700;
@@ -2701,7 +2703,7 @@ public:
         tempo.even(lean && cosmos.on());
         if (tempo.early(tick)) return;                                  // a screen of 240 Hz does not need 240 pictures a second
         if (prior && dev->gpuCompletedFence()<prior) { tempo.wait(tick); return; }      // two frames wait for the GPU, not more
-        dt=elapsed; elapsed=0; seconds+=dt; if (surge) surge->run(dt,surgeHigh); if (whirlPass) spin(home_,pose_.eye,dt); if (ridger) ridger->run(dt); if (sandworm) sandworm->run(dt); pace(); pageBefore(); const double stood=tempo.stood(tick), gap=tick-ticked_; ticked_=tick; pulse.begin(altitude); if (pulse.left()) { dirty=true; pulse.note("page.idle",pageIdle()); pulse.note("page.stood",stood); pulse.note("side.percent",tempo.scale()*100); }
+        dt=elapsed; elapsed=0; seconds+=dt; if (marchStands && march.on()) march.later(dt); if (surge) surge->run(dt,surgeHigh); if (whirlPass) spin(home_,pose_.eye,dt); if (ridger) ridger->run(dt); if (sandworm) sandworm->run(dt); pace(); pageBefore(); const double stood=tempo.stood(tick), gap=tick-ticked_; ticked_=tick; pulse.begin(altitude); if (pulse.left()) { dirty=true; pulse.note("page.idle",pageIdle()); pulse.note("page.stood",stood); pulse.note("side.percent",tempo.scale()*100); }
         if (frames && tempo.draw(tick,own_)) dirty=true;       // the turns before the first picture say nothing about the card
         const struct Own { double& ms; double from; ~Own() { ms=emscripten_get_now()-from; } } own{own_,tick};
         if (cosmos.on() && aside_!=2) {
@@ -3662,6 +3664,7 @@ EMSCRIPTEN_KEEPALIVE int world_drove(int kind, const double* p, int n) { return 
 EMSCRIPTEN_KEEPALIVE int world_omen(int body, double toward, double ago, double azimuth, double high, double wide, double clock) {
     if (!app->omen) return 0; const double k=kPi/180; app->omen->now={body,toward*k,ago,azimuth*k,high*k,wide*k,clock}; app->dirty=true; const bool stands=app->omen->ready(*app->device()); if (!app->omen->error().empty()) pageFail(app->omen->error().c_str()); return stands ? 1 : 0;
 }
+EMSCRIPTEN_KEEPALIVE void world_march_stands(int on) { app->marchStands=on!=0; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE const double* world_marching() { static std::array<double,8> o; if (!app->march.on()) return nullptr; o=app->marching(); return o.data(); }
 EMSCRIPTEN_KEEPALIVE void world_sleep(int on) { app->away=on!=0; }
 /// Pictures of animals that wait to be packed.
