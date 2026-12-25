@@ -13,6 +13,7 @@ import math
 from pathlib import Path
 
 import moons
+import orthros
 
 ROOT = Path(__file__).resolve().parents[2]
 SUN, EARTH = 1.32712440018e20, 1.495978707e11
@@ -105,6 +106,9 @@ SYSTEMS = [
         {**gas("life-okalina-c", "Okalina c", 1.42, 318, 11.2, "#c08a62"), "living": molten("life-okalina", ("Окалина", "Okalina"), 377808, 1.1, .0371, .3296,
             (.030, .027, .026), (.034, .031, .030), (.052, .044, .040), "#3a2622", .16, 2500, SMELTER, pressurePa=12000, oxygenPpm=0, carbonDioxidePpm=60000, oceanPermille=0)},
         gas("life-okalina-d", "Okalina d", 5.1, 22, 4.6, "#a9b6c4")]),
+    (star("life-orthros-star", "Orthros's star", orthros.STAR["kelvin"], orthros.STAR["mass"], orthros.STAR["radius"], orthros.STAR["light"], orthros.STAR["age"], 14, 22, 380), [
+        {**rock("life-orthros", "Orthros", orthros.AU, orthros.MASS, orthros.RADIUS, "#4a3830", **orthros.AIR), "day": orthros.DAY, "scorched": True},
+        rock("life-orthros-c", "Orthros c", .52, 1.6, 1.14, "#a08672"), gas("life-orthros-d", "Orthros d", 1.7, 140, 11.0, "#c9a57e")]),
 ]
 
 
@@ -167,6 +171,8 @@ def main():
                     o["animals"] = True      # the scene makes animals only for those in fauna.json and those that ask (world.js, settled())
                 else:
                     n["plants"] = {"canopy": None, "ground": None, "aquatic": None}
+                if q.get("scorched"):
+                    orthros.settle(n, o)
                 if d := q.get("dunes"):
                     if n["climate"] != "dry" or n["sea"] != "none":
                         raise SystemExit(f"{q['id']}: {n['climate']}, {n['sea']}: no sea of sand there")
