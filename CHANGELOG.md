@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Houses of a town grow together where it pays (`src/City.h`, `Plan::joins`, docs/city.md): the room between two is filled for a floor, fewer walls and fewer sides to guard, against light, noise and fire; over a way from the second storey up. On Lethe four or five houses are one building, on Grava one in five has a neighbour it is one with.
 - What a town builds together ([docs/commons.md](docs/commons.md), `src/Commons.h`): hall, holy place, workshop, market, stores, byres, wall, mill and quay, each a body in one piece whose silhouette comes out of its deed, the body, the place and the labour a people gives; `why` takes a part away and tells what is lost. Sheets: `tools/world/commons_sheet.cpp`.
 - A village in the wood may fell trees and put up stems of its own for several houses over each other ([docs/grove.md](docs/grove.md), `src/Dwell.h`): it does when the middle is dear, houses are heavy and there is a stuff that stands; peoples without these reasons do not. `tools/world/dwell_view.py` shows a village year by year.
 - Trunks that are built, for dwellings that hang high ([docs/spire.md](docs/spire.md), `src/Spire.h`, `src/SpireShape.h`). No breadth is given as a share of height: walls, stuff and foot follow from weight, storm, ground and hours. Several are reckoned as one frame, and ways, stretched ropes or beams between their feet come where they pay; on Aera, Lethe and Vihor held ones stand on feet about half as wide.
