@@ -156,7 +156,7 @@ inline Skin paint(Body& b, int size=1024) {
                     if (g.plan==Plan::seed) own_=float(g.glow); else { own_=float(g.glow*dot); C=mix(C,g.lit*.7,.34*dot); } }
                 else if (s.what==7) own_=float(g.glow*(g.plan==Plan::seed ? .35+.65*u : smooth(.80,.93,u)+.10));
             }
-            if (g.guise>=10 && s.what<10) { const auto d=hominid::dye(b,P,N,s,u,v,big,mid,noise(X/size0*44.f,Y/size0*44.f,Z/size0*44.f,s0+9)); C=d.colour; rough=d.rough; H+=d.high; ao*=d.open; }
+            if (g.guise>=10 && s.what<10) { const auto d=hominid::dye(b,P,N,s,u,v,big,mid,noise(X/size0*44.f,Y/size0*44.f,Z/size0*44.f,s0+9)); C=d.colour; rough=d.rough; H+=d.high; ao*=d.open; own_=float(d.glow); }
             else if (g.guise && s.what==0) {      // the leaf-eared folk: cream below, a dark band from the nose through the eye, a ringed tail, bare hands and soles
                 const V h=P-b.headAt; const double k=g.skull, x=std::fabs(h.x)/k, y=h.y/k, z=h.z/k; const bool face=y>-.02 && std::fabs(h.x)<k*.45 && z>-.55; C=mix(g.base,g.mark,.30*smooth(-.1,.7,big+.5*mid))*(1+.12*mid);
                 const bool ear=s.cols==17 && s.rows==15 && s.limb<=0, tail=!ear && P.z<-g.deep*.62 && !face;

@@ -9,6 +9,7 @@
 //
 // Metres; x to the left, y up, z forward, as glTF has it; the ground is y = 0. Names of bones and clips are those the scene knows
 // (examples/world/Herd.h): neck*, head, tail*, ear*, femur*, toe*; Walk, Idle, Fly, Glide. Same numbers, same body.
+#include <memory>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -83,6 +84,7 @@ struct Form {
     int crests=0, beards=0, vanes=0, leaves=0, swarm=1; bool suckers=false, still=false;      // swarm: of how many bodies one mind is made
     double rock=0; int drums=0, crown=0; bool alike=false;      // rock: a crust of mineral slabs; drums: round skins it hears with; crown: feelers that rise round the top; alike: every limb is a leg and an arm
     int cloak=0, belts=1, pouches=1; bool harness=false, beads=false, bands=false;      // cloak: 1 a poncho, 2 an apron of leaves
+    double mantle=0, mantleLong=1, bag=0, bagLong=1, ruff=0, fin=0, glass=0, glow=0, pattern=0, iron=0; int bags=0, lobes=0, pits=0; bool roof=false; V leaf{.06,.1,.03};      // mantle: half the width of a flat skin that lives on light, lobes: into how many it is cut; bag: radius of the bags of gas it hangs on; ruff: radius of a collar that stands up, in heads; fin: how high a ribbon along the back is; glass, glow, pattern, iron: 0..1, what the skin shows (Minds.h); pits: rows of organs that feel a current; roof: it stands on the lower side of ice
 };
 /// The head, hands and feet of one of a people that thinks (Hominid.h).
 struct Face { int kin=0, fingers=4, garb=0, strap=0, furs=0; double muzzle=.5, broad=1, neck=0, tail=.5, heel=.13, hand=1, foot=1, marks=0, hem=0, waist=0; V horn{.30,.20,.09}, blood{.45,.20,.16}; Stand own; Form form; };      // kin: hominid::Kin; muzzle, broad: 0..1 and a share of the usual; neck, tail, heel, hem, waist: shares of the height, neck over the usual one; garb: 0 hides, 1 cloth; horn: of beak, claw and shank
@@ -125,7 +127,7 @@ struct Point { V p, n; float u=0, v=0; std::uint8_t joint[4]{}; float weight[4]{
 struct Sheet { int rows=0, cols=0, what=0; std::vector<Point> points; double x=0, y=0, w=0, h=0; double long_=1, round=1; int limb=-1;
     std::vector<std::array<int,3>> faces; std::vector<int> rim; float root=0; V side{1,0,0}; };      // what: 0 skin, 1 wing or sail, 2 horn, 3 shield, 4 eye, 5 hoof, 6 lock of hair, 7 feeler or thread, 8 disc of a whirl, 9 tooth, 10 and more: Arbor.h
 struct Clip { std::string name; double seconds=1; std::vector<std::vector<Q>> turns; std::vector<V> root; std::vector<double> size; };        // turns[bone][key]; size: of every bone for the whole clip, empty: 1 (a tool that is not in the hand has none)
-struct Body { std::vector<Bone> bones; std::vector<std::vector<Sheet>> copies; std::vector<Clip> clips; std::vector<V> eyes, nostrils; V mouth; V headAt; double eye=.03, speed=1, length=1, tall=1, wide=1, size=1; Genome genome; int canvas=1024; struct Unit { V at; double yaw=0; }; std::vector<Unit> units; double unit=1; std::vector<double> balls; };        // balls: how large each eye is, where they differ; units: where each of the small bodies stands that make up one mind, and how tall each is (MindBody.h); canvas: side of its pictures, set by paint()
+struct Body { std::vector<Bone> bones; std::vector<std::vector<Sheet>> copies; std::vector<Clip> clips; std::vector<V> eyes, nostrils; V mouth; V headAt; double eye=.03, speed=1, length=1, tall=1, wide=1, size=1; Genome genome; int canvas=1024; struct Unit { V at; double yaw=0; }; std::vector<Unit> units; double unit=1; std::vector<double> balls; std::vector<std::pair<V,double>> organs; };        // balls: how large each eye is, where they differ; units: where each of the small bodies stands that make up one mind, and how tall each is (MindBody.h); canvas: side of its pictures, set by paint()
 
 inline constexpr int kKeys=24, kCopies=4;
 
