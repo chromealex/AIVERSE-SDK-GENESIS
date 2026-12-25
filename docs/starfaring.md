@@ -35,9 +35,22 @@ Years count from the first ship. Without the drift of births the wave of Vihor t
 
 Left out: others who live there already, wars, news between colonies, the way of the galaxies through space, how a single colony builds and what its people come to look like.
 
+## What becomes of the light
+
+A people hangs sheets round its star that stop the light (`src/StarWork.h`). The energy does not vanish: it leaves as heat at 400 to 600 K, so a settled star darkens to the eye and brightens in the infrared. `world_diaspora_told` asks for eleven kinds of stars what share is stopped after so many years, and sums them by the light they give.
+
+| | After the wave has passed | The stars come back after |
+|---|---|---|
+| Vihor, Aera (mirrors) | a fifth of the visible light is left, three quarters of all energy leaves as heat | 20 to 150 My |
+| Lethe (lenses) | a fifth of the visible light is left | 1.5 to 10 My |
+
+The wind of a star carries sheets off, and the matter to mend them with runs out: so the galaxy darkens as the wave goes over it and does not stay dark for a billion years. Behind the wave of Lethe stars shine again before its front has crossed the galaxy.
+
+Assumed: one star in four has homes; at the others machines alone gather light, one hop later; one star in twenty has a world with life of its own, which keeps three quarters of its light. Left out: matter brought from other systems, stars that are born and die, dust. Stars by mass after Kroupa (2001), giants as one kind.
+
 ## On the page
 
-`tools/world/waves.py` writes `examples/site/alien/waves.json` and 108 kB of places for each people; `alien/wave.js` draws them over `galaxy.webp`. The button is «К другим звёздам» on a planet that has a wave. The other galaxies stand at the rim of the map: their side is true, their distance is not.
+`tools/world/waves.py` writes `examples/site/alien/waves.json` and 108 kB of places for each people; `alien/wave.js` draws them over `galaxy.webp`. The button is «К другим звёздам» on a planet that has a wave. The other galaxies stand at the rim of the map: their side is true, their distance is not. The slider goes on to a billion years, and two buttons show the galaxy in visible light and in the infrared.
 
 ## Checks
 

@@ -2,7 +2,7 @@
 
     python3 tools/world/waves.py path/to/world_diaspora_told [--check]
 
-Run it when src/Starflight.h, src/Diaspora.h, src/Choice.h, src/Thrust.h or the numbers of ChoicePeople.h change; --check says if that was forgotten.
+Run it when src/Starflight.h, src/Diaspora.h, src/Choice.h, src/Thrust.h, src/StarWork.h or the numbers of ChoicePeople.h change; --check says if that was forgotten.
 """
 import json
 import subprocess
@@ -32,7 +32,7 @@ def main(exe, check):
     if check:
         # Another compiler may round a place otherwise; what is said has to agree to a hundredth.
         was = json.loads((ALIEN / "waves.json").read_text(encoding="utf-8"))
-        bad = [k for k, v, b in told if k not in was or any(abs(was[k][n] - v[n]) > .01 * abs(v[n]) for n in ("places", "last", "half", "hopLy", "wait")) or len((ALIEN / "waves" / (k + ".bin")).read_bytes()) != len(b)]
+        bad = [k for k, v, b in told if k not in was or any(abs(was[k][n] - v[n]) > .01 * abs(v[n]) for n in ("places", "last", "half", "hopLy", "wait")) or any(abs(a - b) > .02 for n in ("seen", "heat") for a, b in zip(was[k]["light"][n], v["light"][n])) or len((ALIEN / "waves" / (k + ".bin")).read_bytes()) != len(b)]
         print("run tools/world/waves.py: " + ", ".join(bad) if bad else "waves: all is well")
         return bool(bad)
     (ALIEN / "waves").mkdir(exist_ok=True)

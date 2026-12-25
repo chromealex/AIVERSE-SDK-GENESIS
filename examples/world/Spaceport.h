@@ -327,13 +327,15 @@ void main(){ gl_Position=cClip*vec4(cAt.xyz+cRight.xyz*a_at.x+cAhead.xyz*a_at.y+
     static constexpr const char* kVertex=R"(
 layout(location=0) in vec3 a_at; layout(location=1) in vec4 a_n; layout(location=2) in vec4 a_c; layout(location=3) in vec2 a_uv; layout(location=4) in vec4 a_l;
 out vec3 v_pos; out vec3 v_n; out vec3 v_own; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec4 v_c; out vec4 v_l; out vec2 v_uv; flat out float v_stuff;
+// The sheet of the air ends where the air does. Farther out a sun that stands low, even under the feet, shines past the planet: its ray is followed to the rim of the air, or misses it.
+float atRim(float r,float mu){ if(r<=aSize.y||mu>=0.) return mu; float q=r/aSize.y*sqrt(1.-mu*mu); return q>=1.?1.:-sqrt(1.-q*q); }
 void main(){ vec3 n=a_n.xyz/127.5-1., s=cAt.xyz+cRight.xyz*a_at.x+cAhead.xyz*a_at.y+cUp.xyz*a_at.z, up=normalize(s*cAt.w+aEye.xyz); float mu=dot(up,aTo.xyz), r=max(length(s*cAt.w+aEye.xyz),aSize.x);
 #ifdef SUNS
   airUp=up;
 #endif
   v_pos=s; v_own=a_at; v_n=normalize(cRight.xyz*n.x+cAhead.xyz*n.y+cUp.xyz*n.z); v_c=vec4(a_c.rgb*a_c.rgb,a_c.a); v_l=a_l; v_uv=a_uv; v_stuff=a_n.w;
   // Over the air the sky is black and only the lit planet below shines back.
-  float dip=sqrt(max(1.-aSize.x*aSize.x/(r*r),0.)), thin=airy()?exp(-max(r-aSize.x,0.)/20000.):0.; v_sun=airSunAt(r,mu)*.31830989*smoothstep(-.012,.012,mu+dip); v_sky=(airy()?airSky(mu):vec3(0.))*thin*.31830989; airThrough(normalize(s),length(s)*cAt.w,v_haze,v_left); gl_Position=u_viewProj*vec4(place(s),1.); }
+  float dip=sqrt(max(1.-aSize.x*aSize.x/(r*r),0.)), thin=airy()?exp(-max(r-aSize.x,0.)/20000.):0.; v_sun=airSunAt(r,atRim(r,mu))*.31830989*smoothstep(-.012,.012,mu+dip); v_sky=(airy()?airSky(mu):vec3(0.))*thin*.31830989; airThrough(normalize(s),length(s)*cAt.w,v_haze,v_left); gl_Position=u_viewProj*vec4(place(s),1.); }
 )";
     // Stuffs of RocketForm.h: 0 poured glass, 1 living skin, 2 threads, 3 ice, 4 cut rock, 5 reef, 6 burnt, 7 hard ground, 8 lamp, 9 glass, 10 sail, 11 dark.
     static constexpr const char* kFragment=R"(

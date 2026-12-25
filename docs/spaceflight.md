@@ -35,13 +35,20 @@ With its present fibres the Earth gets no thread, and a load for a river or a be
 
 One errand, 60 folk there and back and 200 t of cargo over 0.58 au:
 
-| People | Hull | Days one way | Leaves with | Next best drive |
-|---|---|---|---|---|
-| Vihor | steel, slag against rays | 150 | 1 630 t | grains, 4.1 times the cost |
-| Aera | grown | 220 | 5 170 t | grains, 6.9 |
-| Lethe | thread, thrown from the end of the one at home | 110 | 1 900 t | grains, 6.7 |
+| People | Hull | Days one way | Leaves with | Light it gathers | Weight for those aboard |
+|---|---|---|---|---|---|
+| Vihor | steel, slag against rays | 220 | 2 300 t | 0.83 km² | turns |
+| Aera | grown | 330 | 7 450 t | 1.93 km² | none |
+| Lethe | thread, thrown from the end of the one at home | 270 | 6 205 t | 1.46 km² | turns |
 
-All take water, charged and driven by the light of the star at 120 km/s, Aera at 300. What burns would cost them 26 to 72 times as much. Ways shorter than 150 days are flown without weight, so the ships of Vihor and Lethe no longer turn. The coil of `src/Vessel.h` fails: the wind of a star is too weak for it. Prices of stuffs and work and masses of machines are assumptions, named in the file; the pull of the star is left out. `examples/world/HullForm.h` builds the body from the parts: home and load turn about each other on cables, skins are as large as the power asks.
+All throw water, charged and driven by the light of the star at 120 km/s: an engine of their own finding (`src/Thrust.h`, `src/Fit.h`). A sheet weighs more for every metre of its side, for something has to hold it out. The coil of `src/Vessel.h` fails: the wind of a star is too weak for it. Prices of stuffs and work and masses of machines are assumptions, named in the file; the pull of the star is left out.
+
+## Its form
+`src/Shipform.h` knows what has to be aboard, what it weighs and what the frame is made of, and no picture of a ship. Rooms, tanks, holds, engines and landing craft are bodies with a volume. A search splits, stretches and turns them; each set goes out along its own directions until it touches nothing. What counts is mass: walls that hold air, stone or water against rays (none where a tank stands before the wall), ways between rooms, wheels that turn the ship, room behind the jet, balance full and empty. The sheets are searched by themselves: how many, with how many corners, how long.
+
+Then the frame: every bar that could join two places is there at first, the forces of a berthing, a turn and the spin go through all of them, and those that carry least are taken away for as long as the whole grows lighter. Long bars that are pressed become cages. What hangs on nothing after that is tied by three bars. The same numbers and seed give the same form; another seed gives another ship that weighs a few parts in a hundred more or less.
+
+Two ships of each people are grown so, one to planets and one to the nearest moon, and kept as rows of numbers with their planet (`form`, `near` in `systems.json`, by `tools/world/spaceports.py`). `examples/world/GrownHull.h` draws the rows and adds nothing but skin: how a wall is put together follows from its thickness and stuff. Assumed: volumes for each person, the jolt of a berthing (0.05 m/s²), safety factors, a room worth twenty tonnes of spare. Not reckoned: heat inside, noise, fatigue. The station, satellites, the great ships of `src/Vessel.h` and the craft of the launch are still drawn shapes.
 
 ## The craft of a town
 

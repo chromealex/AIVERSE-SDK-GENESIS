@@ -3,6 +3,7 @@
 // The file, little endian, places in the order they were reached: for all r (u16, pc), then turn (u16, 65536 to a circle), year (u16, 65535 is the last), from (u16), clan (u8).
 #include "../../src/Diaspora.h"
 #include "../../src/Fit.h"
+#include "../../src/StarWork.h"
 #include "ChoicePeople.h"
 #include <cstdio>
 #include <cstdlib>
@@ -16,6 +17,22 @@ static diaspora::At home(double ra, double dec, double pc) {
     const double l=122.93192*k-std::atan2(std::cos(dec)*std::sin(ra-pole),std::cos(high)*std::sin(dec)-std::sin(high)*std::cos(dec)*std::cos(ra-pole)); return {-8178+pc*std::cos(b)*std::cos(l),pc*std::cos(b)*std::sin(l),20+pc*sb};
 }
 static void said(const starflight::Crossing& c) { std::printf("\"years\":%.0f,\"light\":%.4f,\"who\":%d,\"push\":%d,\"engine\":%d,\"exhaustKmS\":%.0f",c.years,c.speed/starflight::kC,int(starflight::named(c)),int(c.push),c.push==starflight::Push::Tank ? c.engine.id : 0,c.push==starflight::Push::Tank ? c.engine.exhaust/1000 : 0); }
+
+/// What becomes of the light where they have lived for so many years: visible, the share of it that is left; heat, the share of all light that leaves as warmth; at so many kelvin.
+/// Stars by how many are born of each mass (Kroupa 2001) and how long they shine, giants as one kind. Assumed: a quarter of the stars has homes, as in the wave; the rest, where
+/// machines only work, gets its sheets when the first are whole and the way to the next star has been gone once more; one star in twenty has a world with life of its own, which keeps its light.
+struct Kind { double suns, light, seen; };      // light, seen: its share of all light and of what the eye sees of the galaxy
+static std::vector<Kind> kinds() {
+    std::vector<Kind> o; double all=0, eye=0; const auto put=[&](double suns, double kelvin, double many) { const auto planck=[&](double um) { return 1/(std::pow(um,5)*(std::exp(14387.77/(um*kelvin))-1)); }; double band=0; for (double um=.41;um<.7;um+=.02) band+=planck(um)*.02; const double seen=band*2*3.7418e8/3.14159/2*3.14159/(5.670374e-8*std::pow(kelvin,4)); Kind k{suns,many*suns,many*suns*seen}; all+=k.light; eye+=k.seen; o.push_back(k); };
+    const double edge[]{.1,.25,.45,.7,.95,1.2,1.6,2.2,3.5,6,12}; double born=0; for (int i=0;i<10;++i) { const double a=edge[i], b=edge[i+1], m=std::sqrt(a*b), slope=m<.5 ? 1.3 : 2.3, top=m<.5 ? 2 : 1, many=top*std::pow(m,-slope)*(b-a), suns=m<.43 ? .23*std::pow(m,2.3) : m<2 ? std::pow(m,4) : 1.5*std::pow(m,3.5), lives=std::min(1.,10*m/suns/10); const auto sun=starwork::sunBy(suns); put(suns,sun.kelvin,many*lives); if (m>.95 && m<2.2) born+=many*.012; } put(60,4500,born); for (auto& k:o) { k.light/=all; k.seen/=eye; } return o;
+}
+static void dims(const starwork::Can& can, const starwork::Need& need, double hop) {
+    constexpr double kHomes=.25, kLiving=.05; struct One { Kind k; starwork::Design free, living; }; std::vector<One> all; for (const auto& k:kinds()) all.push_back({k,starwork::designFor(can,need,k.suns,false),starwork::designFor(can,need,k.suns,true)});
+    if (std::getenv("TELL")) for (const auto& o:all) std::fprintf(stderr,"  %.3g suns, light %.3f, seen %.3f: stops %.2f in %.0f years at %.0f K, for %.3g years; with life %.2f\n",o.k.suns,o.k.light,o.k.seen,o.free.cover,o.free.years,o.free.kelvin,o.free.runsOut,o.living.cover);
+    std::string at, left, heat, warm; char b[32]; const auto say=[&](std::string& to, const char* f, double v) { std::snprintf(b,sizeof b,f,v); to+=(to.empty() ? "" : ",")+std::string(b); };
+    for (int i=0;i<=44;++i) { const double year=30*std::pow(10,i/44.*7.6); double seen=0, hot=0, kelvin=0; for (const auto& o:all) for (int homes=0;homes<2;++homes) for (int life=0;life<2;++life) { const double part=(homes ? kHomes : 1-kHomes)*(life ? kLiving : 1-kLiving), age=homes ? year : year-hop-o.free.years; auto n=need; if (!life) n.keep=0; const auto c=age>0 ? starwork::coverIn(life ? o.living : o.free,n,age) : starwork::Cover{}; seen+=part*o.k.seen*(1-c.share); hot+=part*o.k.light*c.share; kelvin+=part*o.k.light*c.share*c.heatK; } say(at,"%.0f",year); say(left,"%.3f",seen); say(heat,"%.3f",hot); say(warm,"%.0f",hot>1e-6 ? kelvin/hot : 0); }
+    std::printf(",\"light\":{\"years\":[%s],\"seen\":[%s],\"heat\":[%s],\"kelvin\":[%s]}",at.c_str(),left.c_str(),heat.c_str(),warm.c_str());
+}
 
 int main(int argc, char** argv) {
     if (argc<6) { std::fprintf(stderr,"see the head of diaspora_told.cpp\n"); return 2; } const auto n=[&](int i) { return std::atof(argv[i]); }; const auto all=genesis::world::people::peoples(); const genesis::world::people::People* who=nullptr; for (const auto& p:all) if (!std::strcmp(p.name,argv[2])) who=&p; if (!who) return 2;
@@ -34,5 +51,5 @@ int main(int argc, char** argv) {
     for (int i:order) out.push_back(std::uint8_t(w.places[std::size_t(i)].clan));
     std::FILE* f=std::fopen(argv[1],"wb"); if (!f || std::fwrite(out.data(),1,out.size(),f)!=out.size()) return 1; std::fclose(f);
     std::printf("{\"places\":%zu,\"last\":%.0f,\"half\":%.0f,\"hopLy\":%.1f,\"wait\":%.0f,\"quiet\":%.3f,\"first\":{",order.size(),w.last,w.half,w.first.hop/starflight::kLy,w.first.wait,double(w.quiet)/double(w.places.size())); said(w.first.way); std::printf("},\"outside\":[");
-    bool some=false; for (const auto& o:w.outside) if (o.from>=0 && o.way.can) { std::printf("%s{\"name\":\"%s\",\"left\":%.0f,\"year\":%.0f,",some ? "," : "",o.ru,o.left,o.year); said(o.way); std::printf("}"); some=true; } std::printf("]}\n"); return 0;
+    bool some=false; for (const auto& o:w.outside) if (o.from>=0 && o.way.can) { std::printf("%s{\"name\":\"%s\",\"left\":%.0f,\"year\":%.0f,",some ? "," : "",o.ru,o.left,o.year); said(o.way); std::printf("}"); some=true; } std::printf("]"); starwork::Need need; need.patience=who->home.folk.patience; dims(starwork::canOf<phenomena::Turn>(story.years.back().skill,tale,story.years.back().year),need,w.first.way.years); std::printf("}\n"); return 0;
 }
