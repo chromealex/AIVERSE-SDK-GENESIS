@@ -154,7 +154,7 @@ struct Maker : detail::Maker {
     void stand(Clip& c, double wide=0, double ahead=0) const { for (int k=0;k<kKeys;++k) for (const auto& l:legs) { const V F=at(l.foot); const double o=F.x>0 ? 1 : -1; foot(c,k,l,F+V{o*wide,0,o*ahead},0,{o*.12,0,1}); } }
 
     void stride(const char* name, bool load) {
-        const double duty=.60, reach=g.hip*.60*(load ? .86 : 1), seconds=g.hip*.60/duty/g.speed; Clip c=clip(name,load ? reach/duty/g.speed : seconds); const double sink=g.hip*(load ? .030 : .022), bob=g.hip*.020;
+        const double duty=.60, reach=g.hip*.60, seconds=g.hip*.60/duty/g.speed; Clip c=clip(name,seconds); const double sink=g.hip*(load ? .030 : .022), bob=g.hip*.020;
         for (int k=0;k<kKeys;++k) { const double t=double(k)/kKeys; c.root[std::size_t(k)]={g.wide*0+.010*H*std::sin(2*kPi*t),-sink-bob*std::cos(4*kPi*t),0};
             for (const auto& l:legs) { const double p=std::fmod(t+l.phase+2,1.), q=p<duty ? p/duty : (p-duty)/(1-duty); const bool down=p<duty; const double z=(down ? .5-q : -.5+q*q*(3-2*q))*reach, lift=down ? 0 : std::sin(kPi*q)*g.hip*.055, roll=down ? -.16*smooth(.14,.0,q)+.62*std::pow(smooth(.55,1.,q),1.3) : .62*(1-smooth(.0,.45,q))-.16*smooth(.6,1.,q); foot(c,k,l,at(l.foot)+V{0,lift+std::max(0.,-roll)*0,z},roll,{0,0,1}); }
             const double w=std::sin(2*kPi*t+.5*kPi); lean(c,k,spine[1],load ? -.05 : .03,-.05*w); lean(c,k,spine[2],load ? -.05 : .02,-.09*w); lean(c,k,necks[0],0,.08*w); lean(c,k,head,-.04+.012*std::cos(4*kPi*t),.05*w); }
@@ -182,7 +182,7 @@ struct Maker : detail::Maker {
         static constexpr int rows[kCopies][3]{{46,76,64},{26,40,34},{16,20,20},{9,9,10}}, limb[kCopies][2]{{40,18},{22,12},{13,8},{8,5}}; static constexpr double fine[kCopies]{1,.6,.36,.2};
         for (int l=whole ? 0 : kCopies-1;l<kCopies;++l) { std::vector<Sheet> all; all.push_back(trunk(rows[l][0],rows[l][1],rows[l][2])); for (std::size_t c=1;c<chains.size();++c) if (!chains[c].bare) all.push_back(wrap(int(c),limb[l][0],limb[l][1])); weld(all);
             for (auto& q:all) for (auto& p:q.points) { const double t=.010*H; if (p.p.y<t) { const double u=std::max(0.,p.p.y/t+.6)/1.6; p.p.y=t*(.10+.90*u*u); } }
-            for (const auto& t:thin) { if (l==3 && t.kind>=200 && t.kind<240) { if (t.kind!=230) continue; } if (l>=2 && t.kind==210) continue; const int R=int(t.rows.size()), C=int(t.rows[0].size())-1; all.push_back(plain(t,l==0 ? R : std::max(3,int(R*fine[l])),l==0 ? C : std::max(4,int(C*fine[l])/2*2))); if (t.kind==210) { all.back().long_*=2.2; all.back().round*=2.2; } if (t.what==6) all.back().limb=100+t.kind; else all.back().limb=t.kind; if (t.kind!=210) Weld::whole(all.back()); }
+            for (const auto& t:thin) { if (l==3 && t.kind>=200 && t.kind<240) { if (t.kind!=230) continue; } if (l>=2 && t.kind==210) continue; const int R=int(t.rows.size()), C=int(t.rows[0].size())-1; all.push_back(plain(t,l==0 ? R : std::max(3,int(R*fine[l])),l==0 ? C : std::max(4,int(C*fine[l])/2*2))); if (t.kind==210) { all.back().long_*=2.2; all.back().round*=2.2; } if (t.what==6) all.back().limb=100+t.kind; else all.back().limb=t.kind; if (t.kind!=210) detail::Weld::whole(all.back()); }
             if (l<3) for (const auto& e:eyes) all.push_back(ball(e,l==0 ? 20 : l==1 ? 12 : 8,l==0 ? 1 : 2)); body.copies.push_back(std::move(all)); }
         stride("Walk",false); rest(); work(); stride("Carry",true); dig(); build(); sit(); talk();
         body.length=.30*H; body.tall=H; body.wide=.5*H; body.speed=g.speed; body.size=scale(); body.eye=g.eye; body.genome=g; return body;
@@ -194,7 +194,7 @@ struct Dot { V colour; float rough=.5f, high=0, open=1; };
 inline Dot dye(const Body& b, V P, V N, const Sheet& s, double u, double v, float big, float mid, float fine) {
     const Genome& g=b.genome; const Face& f=g.face; const double S=g.skull, H=g.trunk; const V q=(P-b.headAt)*(1/S); const double x=std::fabs(q.x); Dot o;
     V C=mix(g.base,g.belly,.45*smooth(.35,-.6,N.y)+.10); C=C*(1+.10*big+.07*mid+.05*fine); o.rough=.50f+.05f*mid; const bool face=q.y>-.62 && x<.5 && std::fabs(q.z)<.62 && s.limb<200; const V blood=mix(g.belly,f.blood,.55), hair=f.dye;
-    if (s.what==6) { const float a=flat_(float(v*46),float(u*5),7u), c=flat_(float(v*17),float(u*3),9u); C=hair*(1+.45*a+.25*c)*(.70+.45*u); o.rough=.62f; o.high=a*2.2f+c*2.f; o.colour=C; return o; }
+    if (s.what==6) { const float a=detail::flat(float(v*46),float(u*5),7u), c=detail::flat(float(v*17),float(u*3),9u); C=hair*(1+.45*a+.25*c)*(.70+.45*u); o.rough=.62f; o.high=a*2.2f+c*2.f; o.colour=C; return o; }
     if (s.limb==240) { const double in=smooth(.05,.5,N.z); C=mix(C,blood,.45*in+.20*smooth(.7,1.,u)); o.open=float(1-.45*in); o.colour=C; return o; }
     if (s.limb>=230 && s.limb<=232) { C=mix(g.base,g.belly,.35); C=mix(C,blood,.25*smooth(.55,.95,u)); const double ring=std::exp(-std::pow((u-.50)/.025,2.))+std::exp(-std::pow((u-.77)/.022,2.)); C=C*(1-.16*ring); o.high=float(-1.4*ring);
         const double side_=s.limb==232 ? std::fabs(v-.25) : std::fabs(v-.0)<.5 ? std::fabs(v) : std::fabs(v-1); const double nail=smooth(.80,.83,u)*smooth(1.0,.975,u)*smooth(.13,.10,side_); C=mix(C,mix(blood,V{.62,.52,.44},.5)*.9,nail); o.rough=float(mix(.52,.30,nail)); o.colour=C; return o; }
@@ -209,7 +209,7 @@ inline Dot dye(const Body& b, V P, V N, const Sheet& s, double u, double v, floa
         double e=9; for (const V& y:b.eyes) e=std::min(e,len(P-y)/g.eye); C=mix(C,mix(g.mark,blood,.4)*.8,.45*smooth(2.1,1.2,e)); if (s.limb==210) C=mix(C,g.mark*.25,.75*smooth(.80,.97,u)*(v<.5 ? 1 : .55));      // lashes stand for a dark rim
         { const double t=std::clamp((x-.045)/.185,0.,1.), y=.092+.030*f.brow*0+.036*std::sin(t*2.5)-.018*t, thick=(.019-.011*t)*(.75+.5*f.brow), on=smooth(thick+.006,thick-.004,std::fabs(q.y-y)+.004*fine)*smooth(.036,.055,x)*smooth(.245,.215,x)*smooth(.1,.2,q.z); C=mix(C,hair*(.8+.35*fine),.88*on); o.high+=float(on*fine*1.5); }
         if (f.beard>0) { const double jaw=smooth(-.20,-.30,q.y+.30*(x-.06)*(x>.06 ? -.9 : 0))*smooth(.052*f.lips,.066*f.lips,std::fabs(q.y-L)+(x>.13 ? .1 : 0))*smooth(-.05,.06,q.z)*smooth(-.60,-.50,q.y); C=mix(C,hair*(.8+.4*fine),.85*jaw); }
-        const double on=scalp(f,q); if (on>0) { const float a=flat_(float(v*260),float(u*26),11u), c=flat_(float(v*90),float(u*12),12u); C=mix(C,hair*(.85+.42*a+.22*c),on); o.rough=float(mix(o.rough,.66,on)); o.high+=float(on*(a*2+c*2)); } }
+        const double on=scalp(f,q); if (on>0) { const float a=detail::flat(float(v*260),float(u*26),11u), c=detail::flat(float(v*90),float(u*12),12u); C=mix(C,hair*(.85+.42*a+.22*c),on); o.rough=float(mix(o.rough,.66,on)); o.high+=float(on*(a*2+c*2)); } }
     { const double k=std::max({C.x,C.y,C.z}); if (k>.82) C=C*(.82/k); } o.colour=C; return o;
 }
 

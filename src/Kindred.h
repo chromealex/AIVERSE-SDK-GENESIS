@@ -1,0 +1,48 @@
+#pragma once
+// GENESIS, whether a planet has a people like us, why, and what they are: height, weight, fingers, food, years, load. No engine and no pictures here.
+//
+// Late in the history of life (Evolution.h) one line may come to think (Sapience.h). Of those lines only one kind is taken: beasts that ran on four legs,
+// freed the fore ones and stand upright on the other two. A mind also needs time: under four billion years there has been too little, as far as the one
+// example known tells. So most planets have nobody, and the answer always says why. Bodies: Hominid.h; places to live in are not decided here.
+//
+// Plausible for a game, not science. The mind itself is decided in whole numbers; the measures below are plain doubles.
+#include "Sapience.h"
+#include <cmath>
+
+namespace aiverse::genesis::kindred {
+
+enum class Food { meat, mixed, plants };
+enum class No { none, young, never, limbs, taken };        // why there is nobody: too early, no line came to think, a thinker with other limbs, another folk lives there
+
+struct Traits {
+    bool present=false; No no=No::never; std::uint64_t seed=0;
+    double gravity=1, warmC=15, heightM=1.7, headM=.23, massKg=65;       // of a grown one; warmC: mean of the planet
+    int fingers=5;
+    double girth=1, limbs=1, fur=0, snout=0, dark=.5, bigEyes=1, longEars=0, wideNose=1;       // girth: thickness against ours; limbs: length of arms and legs against ours; fur 0..1: how much of the forebear's coat is left; snout 0..1; dark 0..1: the skin
+    bool warmBlooded=true, day=true, fire=false, settled=false; Food food=Food::mixed; sapience::Stage stage=sapience::Stage::wild; int band=12;
+    double lifeYears=70, grownYears=16, foodKgDay=1.6, loadKg=20, walkMps=1.35, coldC=-20, hotC=42;       // coldC, hotC: what they bear in the clothes they wear
+    int awakened=-1, epochs=1024; std::string forebear;       // the epoch of awakening out of all
+};
+
+inline constexpr double kOldEnough=4;       // billions of years
+
+/// The people of a planet. taken: another folk already lives there. The same numbers always give the same people.
+inline Traits look(const biome::Planet& planet, std::uint64_t seed, double starK=5772, double ageGyr=4.6, bool taken=false) {
+    Traits o; o.seed=seed^0x6b1dull; const auto& env=planet.env; o.gravity=double(env.gravity_mg)/1000; o.warmC=double(env.temperature_C);
+    if (taken) { o.no=No::taken; return o; } if (ageGyr<kOldEnough) { o.no=No::young; return o; }
+    evolution::Settings s; s.seed=seed; s.epochs=o.epochs; const auto life=evolution::run(env,s); const auto plans=evolution::fauna(env,life); const auto mind=sapience::think(env,life,plans).mind;
+    if (!mind.present) return o; if (!mind.upright || mind.body.legPairs!=1 || mind.body.skeleton!=bodyplan::Skeleton::endo) { o.no=No::limbs; return o; }
+    o.present=true; o.no=No::none; o.awakened=mind.awakened; o.stage=mind.culture.stage; o.fire=mind.culture.fire; o.settled=mind.culture.settled; o.band=std::max(4,mind.culture.band); o.day=mind.culture.diurnal; o.warmBlooded=mind.body.thermo==bodyplan::Thermo::endotherm; o.forebear=bodyplan::name(mind.ancestor.niche);
+    std::uint64_t x=o.seed; const auto roll=[&](double a, double b) { x+=0x9e3779b97f4a7c15ull; std::uint64_t z=x; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return a+(b-a)*double((z^z>>31)>>11)*0x1p-53; };
+    const auto rise=[](double a, double b, double v) { const double t=std::clamp((v-a)/(b-a),0.,1.); return t*t*(3-2*t); };
+    const double G=std::max(.1,o.gravity), cold=rise(14,-4,o.warmC), hot=rise(16,30,o.warmC), dry=rise(700,150,double(env.rain_mm));
+    o.heightM=std::clamp(double(mind.heightMm)/1000,1.15,2.75); o.girth=std::pow(G,.33)*(1+.16*cold-.07*hot)*roll(.95,1.06); o.limbs=std::pow(G,-.10)*(1-.07*cold+.05*hot)*roll(.98,1.03); o.headM=.230*std::pow(o.heightM/1.72,.45)*roll(.98,1.05);
+    o.massKg=66*std::pow(o.heightM/1.72,3)*o.girth*o.girth; { const double r=roll(0,1); o.fingers=G>1.4 ? (r<.5 ? 3 : 4) : r<.10 ? 3 : r<.48 ? 4 : r<.88 ? 5 : 6; }
+    o.fur=std::clamp(.55*cold+roll(-.15,.25),0.,1.); o.snout=std::clamp(roll(.05,.75)*(1-.4*rise(0,1024,double(mind.age)*2)),0.,1.); o.wideNose=1+.28*hot-.16*cold-.12*dry; o.bigEyes=(starK<3900 ? 1.28 : starK>6400 ? .94 : 1.04)*(o.day ? 1 : 1.18)*roll(.98,1.10); o.longEars=std::clamp(roll(-.2,.8)+.25*hot-.45*cold,0.,1.);
+    o.dark=std::clamp(.15+.60*rise(4,28,o.warmC)+.25*rise(5200,6800,starK)-.12*rise(4200,3000,starK)+roll(-.10,.10),.05,1.);
+    o.food=mind.ancestor.niche==bodyplan::Niche::predator && cold>.4 ? Food::meat : mind.ancestor.niche==bodyplan::Niche::grazer ? Food::plants : Food::mixed;
+    const double m=o.massKg/66; o.lifeYears=68*std::pow(m,.18)*(o.warmBlooded ? 1 : 1.3)*roll(.92,1.12); o.grownYears=o.lifeYears*.235; o.foodKgDay=1.7*std::pow(m,.75)*(o.warmBlooded ? 1+.25*cold : .5)*(o.food==Food::meat ? .8 : o.food==Food::plants ? 1.35 : 1); o.loadKg=22*std::pow(m,.67)/G; o.walkMps=.45*std::sqrt(9.80665*G*.52*o.heightM*o.limbs); o.coldC=std::min(o.warmC-14,-12-30*cold); o.hotC=std::max(o.warmC+12,40.);
+    return o;
+}
+
+} // namespace aiverse::genesis::kindred
