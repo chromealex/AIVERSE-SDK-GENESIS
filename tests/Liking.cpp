@@ -39,5 +39,7 @@ int main(int argc, char** argv) {
     { const Mass r=coarser(dome,.4); double x=0, y=0; for (const auto& q:dome.cells) x+=q.stuff ? q.fill*std::pow(dome.cell,3) : 0; for (const auto& q:r.cells) y+=q.stuff ? q.fill*std::pow(r.cell,3) : 0; check(r.good() && std::fabs(y/x-1)<.1,"wider cells hold as much matter"); }
     // Colour.
     { taste::Palette p; p[0]={"hematite",{"гематит","hematite"},{.30,.045,.03},.9,0}; p[2]={"chalk",{"мел","chalk"},{.76,.73,.66},.8,0}; const auto poor=coat(a,fd,p,{5,.00001,23,1}), rich=coat(a,fd,p,{5,5,23,1,.6}); check(poor.body<0 && poor.top<0 && poor.hours==0,"the poor do not paint"); check((rich.body>=0 || rich.top>=0) && rich.hours>0,"the rich do"); put(rich.liked); put(rich.hours); }
+    // Of wicker instead of clay: the same outline, a tenth of the weight.
+    { const Crown w{Crown::Funnel,6,1,1.5,.4}; double clay=0, wicker=0; crowned(dome,w,1.7,clay); const auto m=crowned(dome,w,1.7,wicker,std::uint8_t(int(fabric::Kind::Woven)+1)); check(wicker>0 && wicker<.2*clay && airy(fabric::Kind::Woven) && !airy(fabric::Kind::Cob),"light crowns"); check(alike(face(crowned(dome,w,1.7,clay)),face(m))>.6,"look nearly the same"); put(wicker); }
     if (argc>1) std::ofstream(argv[1])<<told; std::printf("%s\n",bad ? "FAILED" : "ok"); return bad!=0;
 }
