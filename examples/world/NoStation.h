@@ -28,7 +28,7 @@ public:
     bool going() const { return false; }
     bool moving() const { return false; }
     int level() const { return 0; }
-    int door() const { return 0; }
+    double door() const { return 0; }
     bool aboard() const { return false; }
     Vec inCabin(Vec p) const { return p; }
     lift::Trip trip() const { return {}; }
@@ -93,7 +93,7 @@ public:
     bool moving() const { return false; }
     int room() const { return -1; }
     int level() const { return 0; }
-    int door() const { return 0; }
+    double door() const { return 0; }
     bool aboard() const { return false; }
     bool beside() const { return false; }
     deck::lift::Trip trip() const { return {}; }

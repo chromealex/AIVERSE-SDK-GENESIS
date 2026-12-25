@@ -355,7 +355,7 @@ private:
 
     std::array<vec4,2> near_{{{0,0,0,-1},{0,0,0,-1}}}; int lock_=-1, slot_=0; bool close_=false, armed_=true, gateMoves_=false; double gateway_=0, lockFar_=1e9, lastF_=0;
     bool on_=false, going_=false, fast_=false, own_=false, wait_=false, again_=false, drawn_=false; int hover_=-1; lift::Trip trip_; Stop goal_=Hangar; int level_=0, to_=0; std::vector<Leg> legs_; std::size_t leg_=0;
-    Vec eye_{}, way_{}, push_{}, off_{}; Reach reach_; double heading_=0, look_=0, gone_=0, rush_=0, speed_=0, pace_=0, middle_=79000, at_=0, out_=0, door_=0, press_=0, clock_=0, bridge_=0;
+    Vec eye_{}, way_{}, push_{}, off_{}; world::Reach reach_; double heading_=0, look_=0, gone_=0, rush_=0, speed_=0, pace_=0, middle_=79000, at_=0, out_=0, door_=0, press_=0, clock_=0, bridge_=0;
 
     std::pair<double,double> gazeAt(Stop s, Vec e) const {
         if (s==Cabin) return {turnTo(0,kLifts[level_].yaw+planet::kPi),std::atan2(1.54-e.y,1.4)};      // the board
