@@ -7,7 +7,7 @@
 //   GenesisEpochs.year         of a planet with a people: the year of their history while the age is today's, null is now, the past is negative
 //   GenesisEpochs.setYear(y)   another year; the age goes back to today, and the ground, the climate and the stars stay as they are
 //   genesis:year               {world, year} after each change. genesis:nation {world}: its world.nation has come or changed (nationTold() of world/NationLand.h):
-//                              {from, to, ended, stalled, steps: [{year, name}]}; without it there is no scale of years
+//                              {from, to, ended, stalled, steps: [{year, name, ru, en}]}; without it there is no scale of years
 //
 // Numbers: world/era.js (the star, orbits, which bodies are there), atlas/<planet>/evolution/ by atlas/time.js (the planet itself).
 // Drawing: view.era() and view.age() of world/world.js. A body without a story of its own keeps today's look, and the panel says so.
@@ -164,8 +164,8 @@ function shades(paint, rgb) {
 
 // ---- the years of a people ----------------------------------------------------------------------------------
 // All they ever did is narrower than a hair on the scale of billions, so it has one of its own, under it. The settlements follow genesis:year.
-const ERAS = { camp: () => T('Стоянки охотников'), farm: () => T('Поля и первые деревни'), metal: () => T('Металл и ремёсла'), machine: () => T('Машины и фабрики'), electric: () => T('Электричество'), rocket: () => T('Первые ракеты'), orbit: () => T('Станция на орбите'), moon: () => T('Дома на луне'), ships: () => T('Корабли между планетами') };
-const STALLS = { time: () => T('Дальше они ещё не продвинулись: нужно больше времени.'), barren: () => T('Дальше не пройти: земля почти ничего не родит.'), noFire: () => T('Дальше не пройти: огонь в этом воздухе не горит.'), noOre: () => T('Дальше не пройти: здесь нет руды.'), noFuel: () => T('Дальше не пройти: фабрикам нечего жечь.'), heavy: () => T('Дальше не пройти: с этой планеты не взлетит ни одна ракета.'), noMoon: () => T('Дальше не пройти: у планеты нет луны, на которой можно поселиться.') };
+const stepped = s => s.ru ? T(s.ru) : s.name;      // every people has steps of its own; the words of all of them are kSteps of src/Nation.h
+const STALLS = { time: () => T('Дальше они ещё не продвинулись: нужно больше времени.'), barren: () => T('Дальше не пройти: земля почти ничего не родит.'), heavy: () => T('Дальше не пройти: с этой планеты не взлетит ни один корабль.'), noMoon: () => T('Дальше не пройти: у планеты нет луны, на которой можно поселиться.') };
 let year = null; const Y = $('.years'), yearIn = Y.querySelector('input'), nation = () => { const n = world && world.nation; return n && n.steps && n.steps.length && Math.max(n.to || 0, 0) > n.from ? n : null; }, lastOf = n => Math.max(n.to || 0, 0);
 const ago = y => { const n = Math.max(10, Math.round(Math.abs(y) / 10) * 10); return y < 0 ? T('{n} лет назад', { n: num(n, 0) }) : T('Через {n} лет', { n: num(n, 0) }); }, when = y => y ? ago(y) : T('Сегодня');
 function turnYear(y) { if (y === year) return; year = y; if (world) words(); dispatchEvent(new CustomEvent('genesis:year', { detail: { world, year } })); }
@@ -174,10 +174,10 @@ function setYear(y) {
 }
 function years() {
   const n = nation(); Y.hidden = !n || t != null; if (Y.hidden) return; const y = year || 0, a = n.from, b = lastOf(n), at = v => clamp((v - a) / (b - a), 0, 1) * 100, dead = n.ended != null && y >= n.ended, i = n.steps.reduce((k, s, j) => s.year <= y ? j : k, 0), step = n.steps[i], more = STALLS[n.stalled];
-  const word = dead ? T('Этот народ вымер') : (ERAS[step.name] || (() => step.name))(); Y.querySelector('b').textContent = when(y) + '. ' + word + '.'; Y.querySelector('span').textContent = !dead && more && i === n.steps.length - 1 ? more() : '';
+  const word = dead ? T('Этот народ вымер') : stepped(step); Y.querySelector('b').textContent = when(y) + '. ' + word + '.'; Y.querySelector('span').textContent = !dead && more && i === n.steps.length - 1 ? more() : '';
   yearIn.min = a; yearIn.max = b; yearIn.step = 1; yearIn.value = y; yearIn.setAttribute('aria-label', T('История народа')); yearIn.setAttribute('aria-valuetext', when(y) + '. ' + word);
   Y.querySelector('.knob').style.left = at(y) + '%'; Y.querySelector('.today').style.left = at(0) + '%'; Y.querySelector('.line').style.setProperty('--end', at(n.ended ?? b) + '%');
-  Y.querySelector('.dots').innerHTML = n.steps.map(s => `<i style="left:${at(s.year)}%" title="${esc((ERAS[s.name] || (() => s.name))() + '. ' + when(s.year))}"></i>`).join('');
+  Y.querySelector('.dots').innerHTML = n.steps.map(s => `<i style="left:${at(s.year)}%" title="${esc(stepped(s) + '. ' + when(s.year))}"></i>`).join('');
 }
 // Today and the years the steps began in catch the knob.
 yearIn.addEventListener('input', () => { const n = nation(); if (!n) return; const v = +yearIn.value, near = (lastOf(n) - n.from) * .006, hit = [0, ...n.steps.map(s => s.year)].filter(q => Math.abs(q - v) < near).sort((p, q) => Math.abs(p - v) - Math.abs(q - v))[0]; setYear(hit ?? v); });

@@ -18,6 +18,12 @@ def words():
     page = (ROOT / "examples/atlas/time.js").read_text(encoding="utf-8")
     keys = set(re.findall(r"T\('((?:[^'\\]|\\.)*)'", page + (ROOT / "examples/site/epochs.js").read_text(encoding="utf-8")))
     assert len(keys) > 100, len(keys)
+    nation = ROOT / "src/Nation.h"      # the steps of the peoples, named on the scale of years
+    if nation.exists():
+        steps = re.search(r"kSteps\[\d\]\[kEras\]\{(.*?)\}\}\};", nation.read_text(encoding="utf-8"), re.S).group(1)
+        said = set(re.findall(r'\{"([^"]+)","[^"]+"\}', steps))
+        assert len(said) > 50, len(said)
+        keys |= said
     for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):
         have = set(json.loads(f'"{k}"') for k in re.findall(r'^"((?:[^"\\]|\\.)*)":', lang.read_text(encoding="utf-8"), re.M))
         assert not keys - have, (lang.name, sorted(keys - have)[:5])
