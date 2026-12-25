@@ -5920,4 +5920,5 @@ GENESIS_LANG({
 "Пустая, со звездой как Солнце":"Leer, mit einem Stern wie die Sonne",
 "Создать систему":"System erstellen",
 "Гигант больших глубин. Выведен моделью: размер следует из холода и тяжести этой планеты":"Ein Riese der großen Tiefen. Vom Modell abgeleitet: Seine Größe folgt aus der Kälte und der Schwerkraft dieses Planeten",
+"Гигант больших глубин. Облик нарисован нами, размер выведен моделью из холода и тяжести этой планеты":"Ein Riese der großen Tiefen. Das Aussehen haben wir gezeichnet, die Größe hat das Modell aus der Kälte und der Schwerkraft dieses Planeten abgeleitet",
 });
