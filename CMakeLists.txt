@@ -119,6 +119,15 @@ add_test(NAME morph_sheet COMMAND morph_sheet "${CMAKE_SOURCE_DIR}/morphospace/r
 add_executable(animate tests/Animate.cpp)
 target_include_directories(animate PRIVATE src)
 add_test(NAME animate COMMAND animate)
+find_package(Threads REQUIRED)
+add_executable(world_abodes examples/world/abodes_check.cpp)
+target_include_directories(world_abodes PRIVATE ${CMAKE_SOURCE_DIR} src examples/world ${AIVERSE_ROOT})
+target_link_libraries(world_abodes PRIVATE Threads::Threads)
+add_test(NAME world_abodes COMMAND world_abodes)
+# Any heap of matter gets a surface (examples/world/AbodeMass.h).
+add_executable(world_mass examples/world/mass_check.cpp)
+target_include_directories(world_mass PRIVATE ${CMAKE_SOURCE_DIR} src examples/world ${AIVERSE_ROOT})
+add_test(NAME world_mass COMMAND world_mass)
 # C++ export (skeleton, skin, UV, materials, GLB, gait clips): byte-identical GLBs
 # with morphospace/{uv,rig,materials,glb}.py on the 14 references; walkers checked
 # by forward kinematics. Set GLTF_VALIDATOR_DIR to a folder with
@@ -1110,6 +1119,10 @@ add_test(NAME world_clinkers COMMAND world_clinkers)
 add_executable(world_nation examples/world/nation_check.cpp)
 target_include_directories(world_nation PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME world_nation COMMAND world_nation)
+# What they build of: rocks, earth, plants and paints of the planet itself (src/Fabric.h, docs/building-stuffs.md).
+add_executable(world_fabric examples/world/fabric_check.cpp)
+target_include_directories(world_fabric PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME world_fabric COMMAND world_fabric)
 # Its everyday life: whole days of the people, the carriers of every kind, a settlement on its way from the worker to the scene (docs/town-life.md).
 foreach(town dwellers haul)
   add_executable(world_${town} examples/world/${town}_check.cpp)
@@ -1119,6 +1132,10 @@ endforeach()
 add_executable(world_township examples/world/township_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_township PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
 add_test(NAME world_township COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor -3000)
+# How a people comes to its houses, storeys and streets by itself (src/Shelter.h, docs/shelter.md).
+add_executable(shelter tests/Shelter.cpp)
+target_include_directories(shelter PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME shelter COMMAND shelter)
 add_test(NAME world_township_city COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor 0)
 # What a people does to its own planet, and what of it comes back (src/Footprint.h).
 add_executable(footprint tests/Footprint.cpp)
