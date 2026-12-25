@@ -107,6 +107,7 @@ inline Form hiveFloor(const Land& l, const Style& s, int only=-1) {
 }
 /// What stands within `far` metres. Kind 5 is the floor.
 inline constexpr double kHived=1600;      // metres of the city from which it has its hall; a younger one is lower and has none
+// GIVEN(hive): the kinds of tower, their sizes and where each stands on the net; to be replaced by what the model grows (src/Accrete.h).
 /// Whether a cell of the net belongs to the city, and which way the way through it goes.
 inline bool hiveCell(double x, double y, double far) { return std::hypot(x,y)<=far && !(far>=kHived && std::hypot(x/860,y/690)<1); }
 inline double hiveWay(int i, int j, unsigned seed) { return j ? int(chance((std::uint64_t(unsigned(i+4096))<<20^std::uint64_t(unsigned(j+4096)))*2654435761ull+seed,6)*6)*kPi/3 : 0; }
