@@ -759,7 +759,8 @@ void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlo
   if(cMore.w>0.){ float k=mix(1.,smoothstep(2.,3.,cEye.w/aSize.z),cMore.w); L*=k; T=mix(1.,T,k); }      // deep in the air the clouds go over into its own light
   if(T>.9995) discard; if(t<=0.) t=min(end,max(-dot(eye,d),3e4));
   // From below, no cloud is nearer than the bottom of them all. Beside a crest the march may know only the way to the crest, and the cloud would lie as a pale band over whatever stands past it.
-  if(end>1e29&&cEye.w<cDeck.x){ float under=hit(eye,d,cGale.w+cDeck.x).y; if(under>0.&&under<1e29) t=max(t,under); }
+  // Land that stands nearer than that has none before it.
+  if(cEye.w<cDeck.x){ float under=hit(eye,d,cGale.w+cDeck.x).y; if(under>0.&&under<1e29){ if(under*.9>end) discard; t=max(t,under); } }
   vec3 hazeL, hazeT; airHaze(d,t,hazeL,hazeT);
   // Of a planet in a thick white air only faint streaks tell that its sky moves: drawn, leaning back from the equator like those of Venus.
 #ifdef BARE
