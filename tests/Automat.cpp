@@ -10,6 +10,8 @@ namespace go=aiverse::genesis::goods; namespace dv=aiverse::genesis::devise; nam
 
 int main(int argc, char**) {
     int bad=0; const auto need=[&](bool ok, const std::string& who, const char* what) { if (!ok) { ++bad; std::printf("FAILED %s: %s\n",who.c_str(),what); } };
+    // What is left to hands falls as they reckon more, and never to nothing; hard to see is harder than easy to see.
+    { namespace mi=aiverse::genesis::mind; double was=1; for (double s=1;s<1e18;s*=10) { const double h=mi::hands(s,mi::kStar); need(h>0 && h<=was,"mind","more hands with more reckoning"); was=h; } need(mi::hands(0,mi::kStar)==1 && mi::hands(1e14,mi::kStar)<.01 && mi::hands(1e5,mi::kStar)>.4,"mind","how much is left to hands"); need(mi::enough(1e6,mi::kMind[2].asks())<mi::enough(1e6,mi::kMind[8].asks()),"mind","raising is seen easier than drilling"); }
     for (const auto& p:peoples::all()) {
         const std::string who=p.name; const auto home=aiverse::genesis::phenomena::with(p.home,p.seed); const auto story=aiverse::genesis::choice::live(home,-10000,9000); const double up=aiverse::genesis::choice::upYear(story), end=up+400; go::Years years(home,story,p.seed);
         go::Frame body; body.massKg=p.home.ground.bodyKg; body.gravityG=p.home.ground.gravityG; const auto life=dv::unfold(years,body,-10000,end,50); const auto minds=am::unfold(years,life,body); const auto again=am::unfold(years,life,body);

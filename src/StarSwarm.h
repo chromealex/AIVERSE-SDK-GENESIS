@@ -77,8 +77,8 @@ inline double usable(const Body& b, const Sheet& s) {
 inline double digs(const Body& b, const Sheet& s) { constexpr double hot=600; const double sheds=4*kPi*b.radiusM*b.radiusM*.9*kSigma*hot*hot*hot*hot; return sheds/(b.liftJkg()/usable(b,s)); }
 
 /// What holds the growth back in the year that was counted last.
-enum class Held : std::uint8_t { Nothing, Done, Force, Machines, Heat, Matter, Hot };        // Done: it gives what was wanted; Force: too little power is given; Heat: the bodies cannot be dug faster; Matter: nothing left to dig; Hot: it bears no heat at this orbit
-inline constexpr std::array<const char*,7> kHeldNames{"nothing","done","force","machines","heat","matter","hot"};
+enum class Held : std::uint8_t { Nothing, Done, Force, Machines, Heat, Matter, Hot, Hands };        // Done: it gives what was wanted; Force: too little power is given; Heat: the bodies cannot be dug faster; Matter: nothing left to dig; Hot: it bears no heat at this orbit; Hands: nobody is left to mind more machines
+inline constexpr std::array<const char*,8> kHeldNames{"nothing","done","force","machines","heat","matter","hot","hands"};
 struct Swarm {
     double au=0, years=0, machinesKg=0, m2=0, cover=0, powerW=0, kelvin=0; Held held=Held::Nothing;
     double spentJ=0, madeKg=0; std::vector<double> dug;     // dug: kg taken from every body of the list
@@ -87,6 +87,7 @@ struct Give {
     double years=1, gaveW=0, gaveKg=0;      // power from home, and machines sent a year
     double wantW=0, mostCover=1;            // it grows no further than either
     double back=.5;                         // share of its own power that goes into its growth
+    double mindKg=1e300;                    // sheets and machines a year that there are hands to mind the making of
 };
 inline double coverOf(double m2, double au) { const double r=au*kAu; return 1-dmath::exp(-m2/(4*kPi*r*r)); }        // sheets on crossing orbits stand in one another's shade
 inline double m2Of(double cover, double au) { const double r=au*kAu; return -dmath::log(std::max(1-cover,1e-12))*4*kPi*r*r; }
@@ -103,12 +104,12 @@ inline void grow(Swarm& s, const Sun& sun, const Sheet& sheet, const std::vector
     for (int n=0;n<steps;++n) {
         s.years+=dt; s.machinesKg+=g.gaveKg*dt; s.cover=coverOf(s.m2,s.au); s.powerW=powerOf(sun,sheet,s.au,s.cover); const double each=orbitAt(sun,sheet,s.au,s.cover).wattsM2*(s.m2>0 ? s.cover/(s.m2/(4*kPi*s.au*s.au*kAu*kAu)) : 1);
         double lacks=g.wantW>s.powerW ? (g.wantW-s.powerW)/each : 0; lacks=sheet.kgM2*std::min(lacks,std::max(m2Of(std::min(g.mostCover,.999),s.au)-s.m2,0.));      // kg of new sheets that are wanted
-        const double has=(g.gaveW+g.back*s.powerW)*sec, can=s.machinesKg*(dt/sheet.doubles), worn=s.m2*sheet.kgM2*std::min(dt/sheet.lasts,1.), old=std::min(worn*sheet.again,can), broken=s.machinesKg*(dt/serves)*(1-sheet.again);      // of a worn machine as much is made into a new one as of a sheet
+        const double has=(g.gaveW+g.back*s.powerW)*sec, runs=s.machinesKg*(dt/sheet.doubles), can=std::min(runs,g.mindKg*dt), worn=s.m2*sheet.kgM2*std::min(dt/sheet.lasts,1.), old=std::min(worn*sheet.again,can), broken=s.machinesKg*(dt/serves)*(1-sheet.again);      // of a worn machine as much is made into a new one as of a sheet
         double feeds=0; bool any=false; for (std::size_t i=0;i<bodies.size();++i) if (const double rest=(bodies[i].mass()-s.dug[i])*usable(bodies[i],sheet);rest>bodies[i].mass()*1e-9) { any=true; feeds+=std::min(rest,digs(bodies[i],sheet)*sec); }
         const double mend=std::min(worn-worn*sheet.again,can-old), left=can-old-mend, keeps=1.5*sheet.doubles*(s.m2*sheet.kgM2+lacks)/sheet.lasts;       // keeps: machines that a finished swarm needs for its worn sheets
         const bool dark=order.empty() || can*(sheet.makeJkg+2*lift(order[0]))>has, sheets=lacks<=left*10/dt || can>feeds+old || dark;
         double toMachines=std::min(left,s.machinesKg<keeps || !sheets ? broken : 0.), toSheets=0; if (sheets) toSheets=std::min(left-toMachines,lacks); else toMachines=left;
-        Held held=lacks<=0 ? Held::Done : Held::Machines; const double fresh=mend+toMachines+toSheets;
+        Held held=lacks<=0 ? Held::Done : can<runs ? Held::Hands : Held::Machines; const double fresh=mend+toMachines+toSheets;
         double force=has, again=std::min(old,force/sheet.makeJkg), wants=fresh, made=0; bool poor=again<old; force-=again*sheet.makeJkg;
         for (const std::size_t i:order) { if (wants<=0 || poor) break; const Body& b=bodies[i]; const double u=usable(b,sheet), costs=sheet.makeJkg+2*b.liftJkg()/u; double q=std::min({wants,std::max(b.mass()-s.dug[i],0.)*u,digs(b,sheet)*sec});
             if (q*costs>force) { q=force/costs; poor=true; } force-=q*costs; s.dug[i]+=q/u; made+=q; wants-=q; }

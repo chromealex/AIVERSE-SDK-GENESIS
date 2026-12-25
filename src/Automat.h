@@ -15,6 +15,7 @@
 //
 // No engine, no pictures, no files; chance only from the seed. Estimates: docs/automat.md.
 #include "Devise.h"
+#include "Mind.h"
 #include "Reach.h"
 
 namespace aiverse::genesis::automat {
@@ -37,10 +38,7 @@ struct Cell { bool there=false; Gate gate=Gate::Lever; double size=0, second=0, 
 /// What a machine of such cells does. steps: reckonings a second; cells: how many.
 struct Reckoner { double steps=0, cells=0, watts=0, cost=0; };
 
-/// What a work asks of whoever minds it. hold, repeat, look: shares of the minding; places x often x cases: what looking takes, steps a second.
-struct Mind { double hold, repeat, look, places, often, cases; int feels; };      // feels: bits of Sense that hold its one number
-// GIVEN(minding): how much of each work of Devise.h is holding one number, doing the same again, and looking; and how much there is to see; to come out of the works themselves.
-inline constexpr std::array<Mind,kNeeds> kMind{{{.1,.1,.8,1e5,3,3e4,2},{.1,.2,.7,1e5,2,3e4,2},{.2,.3,.5,3e4,3,1e4,2},{.15,.05,.8,1e6,20,1e4,2},{.8,.15,.05,1e2,1,1e2,3},{.15,.55,.3,1e4,30,3e2,2},{.7,.2,.1,1e4,1,1e2,2},{.3,.6,.1,1e3,30,1e1,2},{.2,.6,.2,1e4,10,1e2,2},{.3,.6,.1,1e3,3,1e2,8},{.9,.05,.05,1e2,1,1e2,14},{.3,.3,.4,1e4,30,1e2,6}}};
+using mind::Mind; using mind::kMind; using mind::enough; static_assert(mind::kMind.size()==std::size_t(kNeeds));      // what a work asks of whoever minds it
 
 /// What they have of it in a year.
 struct Year {
@@ -109,7 +107,6 @@ inline Reckoner reckoner(const Cell& c, double work, double watts) {
     Reckoner r; if (!c.there) return r; r.cells=std::min({work/std::max(c.cost,1e-30),c.hours,1e15}); if (r.cells<30) return Reckoner{}; const double many=r.cells/1000; r.steps=(many<1 ? many : pow(many,.9))/(30*c.second); const double each=3e3*c.joule; if (r.steps*each>watts) r.steps=watts/each; r.watts=r.steps*each; r.cost=r.cells*c.cost; return r;      // one that fails stops them all: no more of them than hours they last
 }
 /// Share of what is looked at that so many steps a second are enough for: works of a kind lie a hundredfold apart.
-inline double enough(double steps, double asks) { if (steps<=0) return 0; const double x=dmath::log(steps/asks)/2.302585/1.2; return 1/(1+dmath::exp(-1.7*x)); }
 } // namespace detail
 
 /// Lives through the same years as the devices did.

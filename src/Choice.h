@@ -19,6 +19,7 @@
 #include "Fare.h"
 #include "Kindred.h"
 #include "Metals.h"
+#include "Mind.h"
 #include "Reach.h"
 #include "StarSwarm.h"
 #include "StarWork.h"
@@ -78,8 +79,8 @@ struct Thing {
 struct Weighed { int key=0; No no=No::None; double pays=0; };
 struct Choice { double year=0; Thing what; bool learnt=false; int looked=0, could=0; std::vector<Weighed> others; double people=0, watts=0, more=0; };     // learnt: a goal is set, not a thing built; others: the best that lost; more: how much of the force it gives in the end, W
 struct Year { double year=0, people=0, away=0, homeW=0, awayW=0, cover=0, spare=0, fed=0, hand=1; std::array<float,kSkills> skill{}; std::array<float,kStuffs> kg{}; int force=-1; std::array<float,3> dread{}; float urge=0; };     // away: those who live off the planet; spare: years of work left when all have eaten; hand: what one at home does against bare hands; kg: work for a kilogram, 0: they cannot have it; force: key of what gives the most; dread: what they reckon to lose in a year, as a share of all they make, while they live on one world, round one star, in one galaxy; urge: share of all their force that goes to ships to other stars for that and out of curiosity
-enum class Held : std::uint8_t { Growing, Few, Dark, Bound, Content, Light, Machines, Matter };
-inline constexpr std::array<Said,8> kHeldSaid{{{"ещё растут","still growing"},{"их слишком мало, чтобы учиться дальше","too few of them to learn more"},{"ни одна сила не окупается: бедная планета или мало терпения","no force pays its way: a poor planet or little patience"},{"с планеты не уйти","no way off the planet"},{"им хватает того, что есть","they have enough"},{"весь свет звезды уже собран","all the light of the star is gathered"},{"рой растёт так быстро, как машины делают машины","the swarm grows as fast as machines make machines"},{"собирать не из чего","nothing to make them of"}}};
+enum class Held : std::uint8_t { Growing, Few, Dark, Bound, Content, Light, Machines, Matter, Hands };
+inline constexpr std::array<Said,9> kHeldSaid{{{"ещё растут","still growing"},{"их слишком мало, чтобы учиться дальше","too few of them to learn more"},{"ни одна сила не окупается: бедная планета или мало терпения","no force pays its way: a poor planet or little patience"},{"с планеты не уйти","no way off the planet"},{"им хватает того, что есть","they have enough"},{"весь свет звезды уже собран","all the light of the star is gathered"},{"рой растёт так быстро, как машины делают машины","the swarm grows as fast as machines make machines"},{"собирать не из чего","nothing to make them of"},{"некому присматривать за машинами","nobody left to mind more machines"}}};
 struct Story { std::vector<Choice> choices; std::vector<Year> years; Held ends=Held::Growing; std::array<long,kNos> refused{}; long weighed=0; double sheetAu=0; Stuff sheetOf=Stuff::Iron; starwork::Design star; std::map<int,std::array<std::string,2>> names; double knew=1e9, waste=25; };      // waste: force of their way up over that of the orbit; names: of what came from Home::sources, ru and en; knew: the year they understood that one world can be lost; 1e9: never
 
 namespace detail {
@@ -109,8 +110,8 @@ struct Now {
     double there(Stuff s) const { const auto& g=home.ground; if (const double w=lode(s);w>=0) return w>0 ? 1 : 0; switch (s) { case Stuff::Earth: return 1; case Stuff::Living: return g.grow; case Stuff::Thread: return std::sqrt(g.grow); case Stuff::Iron: return g.iron>.05 ? std::min(1.,.2+g.rust*.5+g.iron) : 0; case Stuff::Glass: return 1; case Stuff::Light: return .5; default: return std::sqrt(g.grow); } }
     /// Work for a kilogram, less the better they know it.
     double kgWork(Stuff s) const { const auto& m=kMatter[int(s)]; const double over=skill[std::size_t(m.skill)]-m.level; return (lode(s)>0 ? lode(s) : m.work)*std::max(pow(.6,std::max(over,0.)),.05)/std::max(there(s),.05); }
-    /// Share of the work in space that hands still do.
-    double hands() const { return std::max(1/(1+exp(2.5*(skill[std::size_t(Skill::Reckon)]-9))),1e-7); }
+    /// Share of the work in space that hands still do: machines mind themselves as far as their reckoning sees what there is to see. A thing in the pocket reckons on ten watts; out there each machine has as much force as one of its makers.
+    double hands() const { return mind::hands(reach::reckonOf(skill[std::size_t(Skill::Reckon)])*std::max(perHead(),10.)/10,mind::kStar); }
 };
 inline void ask(const Now& n, Thing& t, Skill s, int level) { auto& a=t.asks[std::size_t(s)]; a=std::int8_t(std::max<int>(a,level)); if (n.level(s)<level && t.no==No::None) t.no=No::Learn; }
 inline void deny(Thing& t, No no) { if (t.no==No::None || t.no==No::Learn || t.no==No::Way) t.no=no; }
@@ -314,7 +315,7 @@ inline Story live(const Home& home, double from=-10000, double to=9000, const Se
         }
         // Their own planet is kept in seven tenths of its light, until the swarm has fifty times all the light that falls on it: from then on mirrors that send it back cost less than stopping.
         const bool lamps=n.swarm.powerW>50*n.sunW*n.area;
-        if (starred) { const auto q=sheet(o.star); const auto b=digging(home); starswarm::Give give; give.years=dt; give.gaveW=.02*homeW+.2*orbitW; give.gaveKg=full*.1/dt/std::max(.02*n.hands(),1e-6); give.gaveKg=std::min(give.gaveKg,1e8+n.haul.kgYear); n.built+=std::max(give.gaveKg,1e8); give.wantW=asks=want*1.3+outNeed; give.mostCover=lamps ? o.star.cover : std::min(o.star.cover,starswarm::coverFor(q,.7)); starswarm::grow(n.swarm,home.sun,q,b,give); }
+        if (starred) { const auto q=sheet(o.star); const auto b=digging(home); starswarm::Give give; give.years=dt; give.gaveW=.02*homeW+.2*orbitW; give.gaveKg=full*.1/dt/std::max(.02*n.hands(),1e-6); give.gaveKg=std::min(give.gaveKg,1e8+n.haul.kgYear); n.built+=std::max(give.gaveKg,1e8); /* engines do the work, but somebody minds them: heads that have their hands free, at home and out there */ give.mindKg=minds/dt*(o.star.sheetKg/o.star.powerW)/std::max(star.cost,1e-300); give.wantW=asks=want*1.3+outNeed; give.mostCover=lamps ? o.star.cover : std::min(o.star.cover,starswarm::coverFor(q,.7)); starswarm::grow(n.swarm,home.sun,q,b,give); }
         // People: as many as are fed; ease calms them.
         if (fate) {
             Strain w; w.year=year; w.dt=dt; w.people=std::max(n.people-n.away,1.); w.feeds=feeds+grewFood; w.grows=grows; w.room=folk.births*(1-folk.calms*ease); w.hand=h; w.watts=x; w.met=met; w.up=n.rise>=0; for (int i=0;i<kSkills;++i) w.level[std::size_t(i)]=levelOf(n.learnt[std::size_t(i)]);
@@ -325,7 +326,7 @@ inline Story live(const Home& home, double from=-10000, double to=9000, const Se
         Year q; for (int i=0;i<3;++i) q.dread[std::size_t(i)]=float(dread[i]); q.urge=float(urge); q.fed=fed; q.year=year; q.people=n.people; q.away=n.away; q.homeW=homeW; q.awayW=awayW; q.cover=n.swarm.cover; q.spare=spare; q.hand=h; for (int i=0;i<kStuffs;++i) { Thing t; t.stuff=Stuff(i); made(n,t); if (t.no==No::None) q.kg[std::size_t(i)]=float(n.kgWork(t.stuff)); } for (int i=0;i<kSkills;++i) q.skill[std::size_t(i)]=float(n.skill[std::size_t(i)]); double top=n.swarm.powerW; if (starred) q.force=star.key(); for (const auto& p:n.power) if (p.second>top) { top=p.second; q.force=p.first.key(); } o.years.push_back(q);
     }
     for (auto& c:o.choices) { for (const auto& p:n.power) if (p.first.key()==c.what.key()) c.more=p.second; if (starred && c.what.key()==star.key()) c.more=n.swarm.powerW; }
-    const auto& e=o.years.back(); using S=starswarm::Held; o.ends=!starred ? n.rise>=0 && digging(home).empty() ? Held::Matter : n.rise<0 ? stuck>20 ? e.homeW<1e10 ? Held::Dark : Held::Bound : e.spare<1e5 ? Held::Few : Held::Growing : Held::Growing : n.swarm.cover>=.95*o.star.cover ? Held::Light : n.swarm.held==S::Done || n.swarm.powerW>=.9*asks ? n.swarm.cover>.01 ? Held::Growing : Held::Content : home.bodies.empty() || n.swarm.held==S::Matter ? Held::Matter : Held::Machines; return o;
+    const auto& e=o.years.back(); using S=starswarm::Held; o.ends=!starred ? n.rise>=0 && digging(home).empty() ? Held::Matter : n.rise<0 ? stuck>20 ? e.homeW<1e10 ? Held::Dark : Held::Bound : e.spare<1e5 ? Held::Few : Held::Growing : Held::Growing : n.swarm.cover>=.95*o.star.cover ? Held::Light : n.swarm.held==S::Done || n.swarm.powerW>=.9*asks ? n.swarm.cover>.01 ? Held::Growing : Held::Content : home.bodies.empty() || n.swarm.held==S::Matter ? Held::Matter : n.swarm.held==S::Hands ? Held::Hands : Held::Machines; return o;
 }
 
 /// What one of them had to spend in a year of the story, for the things they weigh with Weigh.h: houses, streets, tools.
