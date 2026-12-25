@@ -218,13 +218,15 @@ struct Land {
 
 namespace detail {
 inline std::uint64_t mix(std::uint64_t z) { z+=0x9e3779b97f4a7c15ull; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return z^z>>31; }
+/// Steps for what is chosen by its size: near ties fall to the first, not to the last centimetre.
+inline double coarse(double v, double n) { return std::floor(v*n+.5)/n; }
 inline double chance(std::uint64_t a, std::uint64_t b=0, std::uint64_t c=0) { return double(mix(mix(mix(a)^b)^c)>>11)*0x1p-53; }
 inline double ramp(double a, double b, double v) { const double t=std::clamp((v-a)/(b-a),0.,1.); return t*t*(3-2*t); }
 inline double power(double x, double y) { return x>0 ? dmath::exp(y*dmath::log(x)) : 0; }
 inline constexpr double kPi=3.14159265358979323846, kStep=5, kRough=6500, kCore=40;      // years of one step; kCore: km over which the city of Whole thins out from an old town; kRough: metres of a mesh too wide for single valleys and lakes (planet/Regions.h), which asks a tenth of the time
 
-/// A place where a town could stand.
-struct Site { V dir; double food=0, overSea=0, waterM=1e9, toWater=0, slope=0, warm=15; bool harbour=false; Stock stock; double score=0; };
+/// A place where a town could stand. key: its number among all places looked at, asked: where that was; both the same whatever the last centimetres say.
+struct Site { V dir; double food=0, overSea=0, waterM=1e9, toWater=0, slope=0, warm=15; bool harbour=false; Stock stock; double score=0; int key=0; V asked; };
 struct Layout;
 struct Life { mutable std::shared_ptr<const Layout> ground; std::uint32_t id=0; int site=0; double founded=0, ended=kNever; std::vector<float> people; };     // people: at founded+i*kStep
 }
@@ -254,14 +256,14 @@ inline bool settle(const Land& land, const kindred::Traits& folk, V near, Site& 
     const V mid=found ? shore : near; double top=-1; Site q;
     for (int k=0;k<18;++k) { const double g=k*2.39996, r=(found ? 70 : 0)+(found ? 60. : 160.)*std::sqrt(double(k)); const V d=over(mid,R,r*dmath::cos(g),r*dmath::sin(g)); const double h=land.high(d,8), w=land.water(d,8); if (w>h-1) continue;
         double rise=0, wetAt=1e9, toWater=0; int flooded=0; for (int a=0;a<8;++a) { const double t=a*kPi/4, x=dmath::sin(t), z=dmath::cos(t); for (double m:{45.,130.}) { const V p=over(d,R,x*m,z*m); const double y=land.high(p,8); if (land.water(p,8)>y) { flooded+=m<100; if (m<wetAt) { wetAt=m; toWater=t; } } else rise+=std::fabs(y-h)/m; } }
-        const double slope=rise/16; const double s=ramp(.22,.03,slope)*(1-.18*flooded)*(found ? ramp(700,100,r) : 1)*(wetAt<1e9 ? 1.25 : 1); if (s>top) { top=s; q.dir=d; q.slope=slope; q.toWater=toWater; q.waterM=std::min(wetAt,found ? r : 1e9); } if (top>1.05) break; }      // good enough
+        const double slope=rise/16; double s=ramp(.22,.03,slope)*(1-.18*flooded)*(found ? ramp(700,100,r) : 1)*(wetAt<1e9 ? 1.25 : 1); s=coarse(s,24); if (s>top) { top=s; q.dir=d; q.slope=slope; q.toWater=toWater; q.waterM=std::min(wetAt,found ? r : 1e9); } if (top>1.05) break; }      // good enough
     if (top<=.05) return false; auto c=land.cover(q.dir,80); c.grass=std::min(1.,c.grass+.75*land.mats*c.soil); q.warm=c.warm; q.harbour=q.waterM<200; q.overSea=land.high(q.dir,8)-land.sea;
     if (c.warm<folk.coldC || c.warm>folk.hotC || c.ice>.8) return false;
     const double grows=ramp(-6,12,c.warm)*ramp(46,32,c.warm), wet_=std::max(ramp(60,700,land.rainMm),ramp(3000,200,q.waterM)); q.food=std::clamp((.15+.75*c.grass+.35*c.trees)*grows*(.3+.7*wet_)+(q.harbour ? .18 : 0),0.,1.);
-    const std::uint64_t s=mix(land.seed^std::uint64_t(std::int64_t(q.dir.x*1e5))*7919^std::uint64_t(std::int64_t(q.dir.y*1e5))*104729^std::uint64_t(std::int64_t(q.dir.z*1e5))*1299709);
+    const std::uint64_t s=mix(land.seed^std::uint64_t(std::int64_t(near.x*1e5))*7919^std::uint64_t(std::int64_t(near.y*1e5))*104729^std::uint64_t(std::int64_t(near.z*1e5))*1299709);
     q.stock.wood=std::clamp(1.3*c.trees+.15*c.grass,0.,1.); q.stock.stone=std::clamp(.25+c.rock+4*q.slope,0.,1.); q.stock.clay=std::clamp((q.waterM<900 ? .7 : .25)*(1-c.rock)*(1-c.ice),0.,1.); q.stock.ice=c.ice;
     q.stock.ore=std::clamp(chance(s,1)*1.1-.25+.4*c.rock,0.,1.); q.stock.fuel=std::clamp((chance(s,2)*1.2-.35)*ramp(2.5,4.2,land.ageGyr),0.,1.);
-    q.score=top*(.1+q.food)*(.7+.3*q.stock.wood+.2*q.stock.stone); out=q; return q.food>.04;
+    q.score=coarse(top*(.1+q.food)*(.7+.3*q.stock.wood+.2*q.stock.stone),40); out=q; return q.food>.04;
 }
 /// Can one go there on foot?
 inline bool byLand(const Land& land, V a, V b) { for (int i=1;i<8;++i) { const V m=unit(a*(1-i/8.)+b*(i/8.)); if (land.sea>land.high(m,kRough)) return false; } return true; }
@@ -305,16 +307,26 @@ inline std::pair<int,int> stacked(const Ways& w, double g, int n) { const double
 inline Whole whole(const History& h, double year);
 inline double watts(const History& h, double year);
 
-/// The whole history of the people of a planet. today: how old it is now, 0: old enough for a city or more, as the seed of the planet says.
-inline History history(const Land& land, const kindred::Traits& folk, double today=0) {
-    using namespace detail; History h; h.seed=mix(land.seed^0x9a7101ull); h.folk=folk; h.gravityG=land.gravityG; h.rocket=land.rocket; h.moons=land.moons; h.airPa=land.airPa; h.oxygenPermille=land.oxygenPermille; h.since.fill(kNever); if (!folk.present) return h;
+namespace detail {
+/// The same ground in round numbers, so that the last digits, which differ between machines, choose no town.
+inline Land rounded(const Land& land) {
+    Land o=land; const auto to=[](double v, double n) { return std::fabs(v)<1e9 ? std::floor(v*n+.5)/n : v; };
+    o.high=[f=land.high,to](V d, double s) { return to(f(d,s),32); }; o.water=[f=land.water,to](V d, double s) { return to(f(d,s),32); };
+    o.cover=[f=land.cover,to](V d, double s) { Cover c=f(d,s); for (double* p:{&c.warm,&c.soil,&c.grass,&c.trees,&c.rock,&c.sand,&c.ice}) *p=to(*p,256); return c; }; o.sea=to(land.sea,32); return o;
+}
+}
+
+/// The whole history of the people of a planet. Give it the same ground on every device: other heights make other towns; seat() then puts them on the ground
+/// that is drawn. today: how old it is now, 0: old enough for a city or more, as the seed of the planet says.
+inline History history(const Land& ground, const kindred::Traits& folk, double today=0) {
+    using namespace detail; const Land land=rounded(ground); History h; h.seed=mix(land.seed^0x9a7101ull); h.folk=folk; h.gravityG=land.gravityG; h.rocket=land.rocket; h.moons=land.moons; h.airPa=land.airPa; h.oxygenPermille=land.oxygenPermille; h.since.fill(kNever); if (!folk.present) return h;
     const std::uint64_t s0=h.seed; const double R=land.radius;
     // The land: places all over the planet, then closer ones round the best of them.
-    std::vector<Site> all; const auto look=[&](V d) { Site q; if (!settle(land,folk,d,q)) return; for (const auto& o:all) if (length(o.dir-q.dir)*R<9000) return; all.push_back(q); };
-    { constexpr int n=240; const double turn=2*kPi*chance(s0,3); std::vector<std::pair<double,V>> rough; for (int i=0;i<n;++i) { const double y=1-(2*i+1.)/n, r=std::sqrt(1-y*y), a=turn+i*2.399963229728653; const V d{r*dmath::cos(a),y,r*dmath::sin(a)}; if (land.high(d,kRough)<land.sea+2) continue; auto c=land.cover(d,kRough); c.grass=std::min(1.,c.grass+.75*land.mats*c.soil); if (c.warm<folk.coldC || c.warm>folk.hotC || c.ice>.6) continue; rough.push_back({-(c.grass+.5*c.trees+.1)*ramp(-6,12,c.warm)*ramp(46,32,c.warm),d}); }
+    std::vector<Site> all; int asked=0; const auto look=[&](V d) { Site q; const int key=++asked; if (!settle(land,folk,d,q)) return; q.key=key; q.asked=d; for (const auto& o:all) if (length(o.dir-q.dir)*R<9000) return; all.push_back(q); };
+    { constexpr int n=240; const double turn=2*kPi*chance(s0,3); std::vector<std::pair<double,V>> rough; for (int i=0;i<n;++i) { const double y=1-(2*i+1.)/n, r=std::sqrt(1-y*y), a=turn+i*2.399963229728653; const V d{r*dmath::cos(a),y,r*dmath::sin(a)}; if (land.high(d,kRough)<land.sea+2) continue; auto c=land.cover(d,kRough); c.grass=std::min(1.,c.grass+.75*land.mats*c.soil); if (c.warm<folk.coldC || c.warm>folk.hotC || c.ice>.6) continue; rough.push_back({-coarse((c.grass+.5*c.trees+.1)*ramp(-6,12,c.warm)*ramp(46,32,c.warm),40),d}); }
       std::stable_sort(rough.begin(),rough.end(),[](const auto& a, const auto& b) { return a.first<b.first; }); if (rough.size()>54) rough.resize(54); for (const auto& q:rough) look(q.second); }
     if (all.empty()) { h.stalled=Stall::Barren; return h; }
-    { const V c=std::max_element(all.begin(),all.end(),[](const Site& a, const Site& b) { return a.score<b.score; })->dir; for (int i=1;i<48;++i) { const double r=14000*std::sqrt(double(i)), a=i*2.399963229728653; look(over(c,R,r*dmath::cos(a),r*dmath::sin(a))); }
+    { const V c=std::max_element(all.begin(),all.end(),[](const Site& a, const Site& b) { return a.score<b.score; })->asked; for (int i=1;i<48;++i) { const double r=14000*std::sqrt(double(i)), a=i*2.399963229728653; look(over(c,R,r*dmath::cos(a),r*dmath::sin(a))); }
       std::stable_sort(all.begin(),all.end(),[](const Site& a, const Site& b) { return a.score>b.score; }); if (all.size()>220) all.resize(220); }
     h.ways=choose(land,folk,all,s0); h.sites=std::move(all); h.any=true; h.radius=R; std::vector<V> dry; { constexpr int n=1200; for (int i=0;i<n;++i) { const double y=1-(2*i+1.)/n, q=std::sqrt(1-y*y), a=i*2.399963229728653; const V d{q*dmath::cos(a),y,q*dmath::sin(a)}; if (land.high(d,kRough)>land.sea) dry.push_back(d); } h.landShare=double(dry.size())/n; }
 
@@ -348,7 +360,7 @@ inline History history(const Land& land, const kindred::Traits& folk, double tod
         }
         // The heat that the shade makes up for does not warm; at that step nothing is burnt any more.
         const Whole all_=whole(h,y); const double use=std::max(people,all_.population)*watts(h,y)-all_.shade*light(folk.warmC)*4*kPi*R*R; const auto back=footprint::step(mark,place,{std::max(people,all_.population),std::max(use,0.),e,int(h.ways.craft),all_.built},kStep); h.marks.push_back(mark); h.feeds.push_back(float(back.feeds));
-        const std::size_t n=h.lives.size(); for (std::size_t i=0;i<n;++i) { auto& l=h.lives[i]; if (l.ended<=y) continue; const Site site=h.sites[std::size_t(l.site)]; const std::uint64_t k=mix(s0^l.id*0x51ull); const auto t=std::uint64_t((y-h.from)/kStep);
+        const std::size_t n=h.lives.size(); for (std::size_t i=0;i<n;++i) { auto& l=h.lives[i]; if (l.ended<=y) continue; const Site site=h.sites[std::size_t(l.site)]; const std::uint64_t k=mix(s0^std::uint64_t(site.key)*0x51ull); const auto t=std::uint64_t((y-h.from)/kStep);
             const double full=room(site,Era(e),folk.massKg,back.feeds*(site.overSea<back.drownedM ? .7 : 1)); double p=l.people.back(), r=grow[e]*quick*kStep; p+=p*r*(1-p/full);
             const double luck=chance(k,t,1), bad=e<3 ? .011 : .002; if (luck<bad) p*=.35+.45*chance(k,t,2);        // a dry year, a fever, a raid
             // The young of a full town look for a place of their own.
@@ -366,6 +378,18 @@ inline History history(const Land& land, const kindred::Traits& folk, double tod
             if (const V d=beltFor(land,towns); dot(d,d)>.5) { near=d; std::size_t to=0; for (std::size_t i=1;i<towns.size();++i) if (length(towns[i]-d)<length(towns[to]-d)) to=i; if (!ids.empty()) h.padTown=ids[to]; } }
         h.pad=padFor(land,near); }
     return h;
+}
+
+/// The towns of a history on another rendering of the same planet, a map half as wide or packed: a place that is under water or on a cliff there moves to the
+/// nearest good one. Before the first plan(). Nothing else of the history changes.
+inline void seat(History& h, const Land& land) {
+    using namespace detail; const double R=land.radius; std::vector<char> used(h.sites.size(),0); for (const auto& l:h.lives) used[std::size_t(l.site)]=1;
+    // How bad a place is, 0: good; and where the water is.
+    const auto look=[&](V d, double* toWater, double* waterM) { const double y=land.high(d,8); if (land.water(d,8)>y-1) return 9.; double rise=0, near=1e9, way=0; int wet=0; for (double m:{45.,130.}) for (int a=0;a<8;++a) { const double t=a*kPi/4; const V p=over(d,R,m*dmath::sin(t),m*dmath::cos(t)); const double z=land.high(p,8); if (land.water(p,8)>z) { wet+=m<100 ? 2 : 1; if (m<near) { near=m; way=t; } } else rise+=std::fabs(z-y)/m; }
+        if (toWater && near<1e9) { *toWater=way; *waterM=near; } return std::max(0.,rise/16-.22)*10+std::max(0,wet-9)*.5; };
+    for (std::size_t i=0;i<h.sites.size();++i) if (used[i]) { Site& s=h.sites[i]; double bad=look(s.dir,nullptr,nullptr); V to=s.dir; if (bad>0) for (int k=1;k<900 && bad>0;++k) { const double q=60*std::sqrt(double(k))*(1+k*.05), a=k*2.399963229728653; const V d=over(s.dir,R,q*dmath::sin(a),q*dmath::cos(a)); if (const double b=look(d,nullptr,nullptr); b<bad) { bad=b; to=d; } } s.dir=to; look(to,&s.toWater,&s.waterM); }
+    for (auto& l:h.lives) l.ground.reset();
+    if (h.padTown && land.water(h.pad,30)>land.high(h.pad,30)-1.5) h.pad=padFor(land,h.pad);
 }
 
 namespace detail {
