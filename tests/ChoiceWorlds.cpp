@@ -1,5 +1,6 @@
 // The model of choices (src/Choice.h with src/Phenomena.h) on made-up planets, by the hundred: does it hold, how unlike are the ways of peoples, where do all come to one end.
-// choice_worlds [how many] [table]: a line for each people with `table`. The planets are drawn at random from their physics, the bodies come out of evolution (src/Kindred.h).
+// choice_worlds [how many] [table] [years]: a line for each people with `table`; `years` with land that tires, bad years and lore that is lost (src/Decline.h). The planets are drawn at random from their physics, the bodies come out of evolution (src/Kindred.h).
+#include "../src/Decline.h"
 #include "../src/Phenomena.h"
 #include <atomic>
 #include <cstdio>
@@ -27,19 +28,19 @@ bool draw(std::uint64_t seed, World& w) {
     g.of(); h.folk=folkOf(w.body,g.rainMm); ores(h,seed); return true;
 }
 /// What a life came to: the years of its turns, what gave the most force from one time to the next, and why it stopped.
-struct Row { World w; double garden=1e9, force=1e9, up=1e9, star=1e9, tenth=1e9, knew=1e9, ships=1e9, cover=0, people=0, home=0, peak=0; Held ends=Held::Growing; std::string way, main, rise, sheet; bool sane=true; };
+struct Row { World w; double garden=1e9, force=1e9, up=1e9, star=1e9, tenth=1e9, knew=1e9, ships=1e9, cover=0, people=0, home=0, peak=0; Held ends=Held::Growing; std::string way, main, rise, sheet; decline::Tale tale; bool sane=true; };
 std::string plain(std::string s) { for (std::size_t i;(i=s.find(" ("))!=std::string::npos;) { const auto j=s.find(')',i); s.erase(i,j-i+1); } const auto c=s.find(": "), a=s.rfind("→ "); return c!=std::string::npos && a!=std::string::npos ? s.substr(0,c)+" → "+s.substr(a+4) : s; }
-Row run(World w) {
-    Row r; r.w=w; const auto h=phenomena::with(w.home,w.seed); const auto s=live(h,-10000,14000); r.up=upYear(s); r.knew=s.knew; r.ends=s.ends; const auto& e=s.years.back(); r.cover=e.cover; r.people=e.people; r.home=e.homeW;
+Row run(World w, bool years) {
+    Row r; r.w=w; auto h=phenomena::with(w.home,w.seed); if (years) h=decline::with(h,w.seed,&r.tale); const auto s=live(h,-10000,14000); r.up=upYear(s); r.knew=s.knew; r.ends=s.ends; const auto& e=s.years.back(); r.cover=e.cover; r.people=e.people; r.home=e.homeW;
     for (const auto& c:s.choices) if (!c.learnt) { const auto k=c.what.kind; if (k==Kind::Food && c.what.form==1) r.garden=std::min(r.garden,c.year); if (k==Kind::Power) { if (c.what.place==Place::Star) { if (c.year<r.star) { r.star=c.year; r.sheet=told(s,c.what.key(),false); } } else r.force=std::min(r.force,c.year); } if (k==Kind::Rise) r.rise=told(s,c.what.key(),false); if (k==Kind::Room && c.what.form==1) r.ships=c.year; }
     std::string at; int stays=0; for (const auto& y:s.years) { r.sane=r.sane && std::isfinite(y.people+y.homeW+y.awayW+y.cover+y.spare+y.hand) && y.people>1 && y.homeW>=0 && y.away<=y.people*1.0001; if (y.cover>.1 && r.tenth>1e8) r.tenth=y.year; if (y.year<=r.up) r.peak=std::max(r.peak,y.people); if (y.year>r.up || y.force<0) continue; const auto n=plain(told(s,y.force,false)); if (n!=at) { at=n; stays=0; } if (++stays==8 && r.main!=n) { r.main=n; r.way+=(r.way.empty() ? "" : " | ")+n; } }
     return r;
 }
 }
 int main(int argc, char** argv) {
-    const int want=argc>1 ? std::atoi(argv[1]) : 40; const bool table=argc>2; std::vector<World> all; for (std::uint64_t seed=1;int(all.size())<want;++seed) { World w; if (draw(seed,w)) all.push_back(std::move(w)); }
+    const int want=argc>1 ? std::atoi(argv[1]) : 40; bool table=false, years=false; for (int i=2;i<argc;++i) (std::strcmp(argv[i],"years") ? table : years)=true; std::vector<World> all; for (std::uint64_t seed=1;int(all.size())<want;++seed) { World w; if (draw(seed,w)) all.push_back(std::move(w)); }
     std::vector<Row> rows(all.size()); std::atomic<std::size_t> next{0}; std::vector<std::thread> crew; const unsigned hands=std::clamp(std::thread::hardware_concurrency(),1u,8u);
-    for (unsigned k=0;k<hands;++k) crew.emplace_back([&] { for (std::size_t i;(i=next++)<all.size();) rows[i]=run(all[i]); }); for (auto& c:crew) c.join();
+    for (unsigned k=0;k<hands;++k) crew.emplace_back([&] { for (std::size_t i;(i=next++)<all.size();) rows[i]=run(all[i],years); }); for (auto& c:crew) c.join();
     int bad=0, up=0, spheres=0, content=0, planted=0; const auto need=[&](bool ok, std::uint64_t seed, const char* what) { if (!ok) { ++bad; std::printf("FAILED world %llu: %s\n",(unsigned long long)seed,what); } }; std::map<std::string,int> ends, rises, last; std::set<std::string> ways;
     if (table) std::puts("world\tgravity\tradius\twarm\tair\tcloud\train\tsea\tgrow\tbody\tband\tcalms\tgardens\tforce\tup\tstar\ttenth\tknew\tships\tcover\tpeople\tends\trise\tsheet\tway");
     for (const auto& r:rows) {
@@ -48,6 +49,8 @@ int main(int argc, char** argv) {
         if (table) std::printf("%llu\t%.2f\t%.2f\t%.0f\t%.2f\t%.2f\t%.0f\t%.2f\t%.2f\t%.0f\t%d\t%.2f\t%.0f\t%.0f\t%.0f\t%.0f\t%.0f\t%.0f\t%.0f\t%.2g\t%.2g\t%s\t%s\t%s\t%s\n",(unsigned long long)seed,g.gravityG,g.radius/6.371e6,g.warmC,g.airPa/101325,g.cloud,g.rainMm,g.sea,g.grow,g.bodyKg,r.w.body.band,r.w.home.folk.calms,r.garden,r.force,r.up,r.star,r.tenth,r.knew,r.ships,r.cover,r.people,kHeldSaid[int(r.ends)].en,r.rise.c_str(),r.sheet.c_str(),r.way.c_str());
     }
     std::printf("%d peoples: %d plant, %d leave their planet, %d gather a tenth of their star, %d have enough; %d ways to have force\n",want,planted,up,spheres,content,int(ways.size())); for (const auto* m:{&ends,&rises,&last}) { for (const auto& q:*m) std::printf("  %3d %s\n",q.second,q.first.c_str()); std::puts(""); }
+    if (years) { int fell=0, words=0, silent=0; std::map<std::string,int> why, worn, stuff; for (const auto& r:rows) { int f=0; bool wrote=false; int sheet=-1; for (const auto& e:r.tale.events) { if (e.what==decline::What::Fell) { ++f; ++why[decline::kWhySaid[std::size_t(e.why)].en]; ++worn[decline::kWhySaid[std::size_t(e.worn)].en]; } if (e.what==decline::What::Words && !wrote) { wrote=true; sheet=e.stuff; } if (e.what==decline::What::Sheet) sheet=e.stuff; } if (sheet>=0) ++stuff[weigh::kMatter[sheet].name.en]; fell+=f>0; words+=wrote; silent+=!wrote; }
+        std::printf("great towns fell with %d peoples; %d set down what they know, %d never do\n",fell,words,silent); for (const auto* m:{&why,&worn,&stuff}) { for (const auto& q:*m) std::printf("  %5d %s\n",q.second,q.first.c_str()); std::puts(""); } if (want>=40) { need(fell>0,0,"no town ever falls"); need(words>0,0,"nobody writes"); need(why.size()>=2,0,"all towns fall by one cause"); } }
     // Not all may come to one end: nobody told them what to become.
     if (want>=40) { need(ends.size()>=4,0,"all come to one end"); need(ways.size()*4>=rows.size(),0,"all go one way"); need(spheres>0 && spheres*2<want,0,"a sphere for nobody or for most"); need(content>0,0,"nobody has enough"); need(last.size()>=4,0,"all live by one force"); }
     std::puts(bad ? "choice worlds: FAILED" : "choice worlds: ok"); return bad ? 1 : 0;

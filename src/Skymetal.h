@@ -181,7 +181,7 @@ inline Market market(const Case& c, const Asker& w, const std::array<double,kMet
 }
 inline Market market(const Case& c, double year, const std::array<double,kMetals>& used) {
     Asker w; w.purse=choice::purse(c.story,year,c.home.folk); const choice::Year *y=&c.story.years.front(), *next=y; for (const auto& q:c.story.years) { if (q.year<=year) y=&q; if (q.year<=year+25) next=&q; } w.sinceUp=year-choice::upYear(c.story); w.atHome=std::max(y->people-y->away,0.);
-    for (const auto& q:c.story.choices) if (!q.learnt && q.what.kind==choice::Kind::Rise && q.year<=year) w.waste=choice::detail::kLift[q.what.form].waste;
+    w.waste=c.story.waste;
     const double dt=std::max(next->year-y->year,5.); w.buildKg=std::max(next->away-y->away,0.)/dt*2e4*.5+std::max(next->awayW-y->awayW,0.)/dt*1e-3; return market(c,w,used);      // homes and sheets
 }
 /// Fields want a people that knows what a current does to a magnet; gathered heat one that has seen a bright bowl or a drop of water burn. Whoever never met that at home does not think of it.

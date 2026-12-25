@@ -1142,6 +1142,11 @@ add_test(NAME choice COMMAND choice)
 add_executable(choice_worlds tests/ChoiceWorlds.cpp)
 target_link_libraries(choice_worlds PRIVATE Threads::Threads)
 add_test(NAME choice_worlds COMMAND choice_worlds)
+add_test(NAME choice_worlds_years COMMAND choice_worlds 40 years)
+# Lore that is handed on, set down and lost, and land that tires: towns that fall and rise again (src/Lore.h, src/Decline.h, docs/lore.md).
+add_executable(decline tests/Decline.cpp)
+target_link_libraries(decline PRIVATE Threads::Threads)
+add_test(NAME decline COMMAND decline)
 # Technology out of phenomena: what leads the force of a people, and why it is not always electricity (src/Phenomena.h, docs/phenomena.md).
 add_executable(phenomena tests/Phenomena.cpp)
 add_test(NAME phenomena COMMAND phenomena)

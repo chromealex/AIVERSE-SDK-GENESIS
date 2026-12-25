@@ -32,8 +32,8 @@ inline Field field(const nation::Ground& g, double landM2, double areaM2, int wa
     if (!sown && !beast) {      // gathered: one part in a thousand can be eaten, one in a hundred is found in time. The shore is found better and feeds those who stand on it even where the land is bare.
         f.most=(landM2*.35*g.grow+g.sea*areaM2*.05*.02)*plant*1e-5/foodW; if (sea) f.most=g.sea*areaM2*.05*.4*plant*1e-5/foodW; if (g.grow<.02 && g.sea<=0) deny(No::Absent); if (sea && g.sea<.02) deny(No::Absent); f.living=sea ? 2 : 0; return f;
     }
-    if (beast) {      // grass that nobody can eat, a fifth of it grazed, a hundredth of that comes back as milk and meat. It needs no plough, only one who goes along, and dry land will do.
-        f.most=landM2*.6*std::sqrt(g.grow)*g.grow*plant*.2*.01*soil/foodW; if (g.grow<.02) deny(No::Absent); f.living=1; f.work=.45; return f;
+    if (beast) {      // grass that nobody can eat, a tenth of it grazed, half a hundredth of that comes back as milk and meat: some thirty hectares for one fed. It needs no plough and dry land will do, but half a dozen big beasts for every one who is fed have to be caught and raised first, a tenth of a year each.
+        f.most=landM2*.6*std::sqrt(g.grow)*g.grow*plant*.1*.005*soil/foodW; if (g.grow<.02) deny(No::Absent); f.living=1; f.work=.65; return f;
     }
     const double e=eaten(living), share=worked(living); f.living=sea ? 3 : 1;
     if (lamp) {      // light where it is wanted and as much as a leaf can take: ten times what a field keeps of it; half of the current becomes light
