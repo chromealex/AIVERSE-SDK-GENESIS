@@ -105,7 +105,7 @@ inline std::vector<Trade> chosen(const std::vector<bestiary::Ground>& at, int mo
     creature::Dice d(seed^0x7261de5ull); std::vector<Trade> open, all; const auto& M=motions();
     for (int m=0;m<int(Motion::count);++m) for (int f=0;f<int(Food::count);++f) { if (!(M[std::size_t(m)].foods>>f&1)) continue; for (int g=0;g<int(Guard::count);++g) { if (!(M[std::size_t(m)].guards>>g&1)) continue; Trade t{Motion(m),Food(f),Guard(g),-1,0};
             for (std::size_t i=0;i<at.size();++i) { if (Guard(g)!=Guard::flight && Guard(g)!=Guard::brood && !at[i].hunted) continue; const double k=feeds(t.food,at[i])*moves(t.motion,at[i])*d.in(.7,1); if (k>t.fit) { t.fit=k; t.ground=int(i); } } if (t.ground>=0 && t.fit>.12) open.push_back(t); } }
-    std::vector<double> near(open.size(),1); std::vector<int> crowd(at.size()), same(std::size_t(Motion::count));
+    std::vector<double> near(open.size(),1); std::vector<int> crowd(at.size()), same(static_cast<std::size_t>(Motion::count));
     while (int(all.size())<most) { int best=-1; double top=0; for (std::size_t i=0;i<open.size();++i) { if (near[i]<kApart) continue; if (same[std::size_t(open[i].motion)]>=5) continue; const double k=near[i]+.30*open[i].fit-.02*crowd[std::size_t(open[i].ground)]-.10*same[std::size_t(open[i].motion)]; if (k>top) { top=k; best=int(i); } } if (best<0) break;
         Trade t=open[std::size_t(best)]; t.turn=same[std::size_t(t.motion)]; all.push_back(t); ++crowd[std::size_t(t.ground)]; ++same[std::size_t(t.motion)]; for (std::size_t i=0;i<open.size();++i) near[i]=t.motion==open[i].motion && t.food==open[i].food ? 0 : std::min(near[i],apart(t,open[i],at)); }
     return all; }
