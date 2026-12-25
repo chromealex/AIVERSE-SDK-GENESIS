@@ -1,6 +1,7 @@
 // The instruments under the scale of height, in one narrow column with it, and the first of them, the thermometer: how warm it is where the camera is.
 //
 //   const t = GenesisThermometer.mount(parent, {view: () => view, world: () => world, idle: () => false}); t.words(); t.dispose();
+//   t.text                                 // the number on the glass, null while there is none: whoever says it elsewhere says the same
 //   GenesisThermometer.read(view, world)   // {c, kind, basis, range: [from, to]} or null
 //
 // `view` is GenesisOrbit, GenesisSolar or GenesisMoon; `world` {id, kind, minC, meanC, maxC, pressurePa, au, dayHours, locked}
@@ -109,15 +110,15 @@ function read(v,w,moon){
     const a=AIR[id],free=line(a.p,high);if(id!=='mars'){const near=line(a.p,Math.max(ground,-3000)/1000);return say(near,free,a.top,'probe',id==='venus'?[-150,500]:[-220,-60]);}
     const [cold,hot,floor]=DAY.mars,near=bare(cold,hot,lat,dec,(hour+23)%24,floor),far=Math.max(0,up-ground)/1000;return say(near,free+(near-line(a.p,ground/1000))*Math.exp(-far/6),a.top,far<.1||high>a.top?'extremes':'probe',[-150,30]);
   }
+  // A world the model has worked out: the scene knows how warm this place is in these weeks and at this hour, by the same numbers that lay its snow and
+  // choose its plants (planet/Bands.h). From far away the scene has no weather, and the means are left.
+  const here=v.weather;
+  if(here&&isFinite(here.temperatureC)&&!w.then&&!shift&&(here.local||w.meanC!=null&&w.minC==null&&year)){const near=here.temperatureC;return say(near,near-clamp(6.5*(w.gravity||g&&g.gravityG||1),0,10)*Math.max(0,up-Math.max(ground,0))/1000,60,'model',[-100,60]);}
   if(g&&g.warmC&&(!w.id||w.atlas)){
     if(g.pressurePa<100||g.climate==='airless'&&!g.air)return {c:g.surfaceC+shift,kind:'ground',basis:'model',range:around(g.surfaceC-60,g.surfaceC+60)};
     const m=warmth(v.stage&&v.stage.g?v.stage:v.g?v:w,g);if(!m)return null;const e=computed(g,m,lat,lon,dec,hour,ground,up),skin=278.5*Math.pow(g.star.fluxEarth*.7,.25)*.841-273.15;
     return say(e.near,e.c,roof(g),'model',around(Math.min(g.warmC[0],skin),g.warmC[1]+10));
   }
-  // An invented world by its numbers: the scene knows the season's mean at the place, the same that lays its snow (planet/Year.h). The year's mean of the whole planet stood here
-  // at 23 degrees over a snowed-up river. From far away the scene has no weather, and only that mean is left.
-  const here=w.meanC!=null&&w.minC==null&&!w.then&&year&&v.weather;
-  if(here&&isFinite(here.temperatureC)){const near=here.temperatureC;return say(near,near-clamp(6.5*(w.gravity||1),0,10)*Math.max(0,up-ground)/1000,60,'model',[-100,60]);}
   if(w.meanC!=null){
     const [cold,hot]=DAY[id]||[w.minC,w.maxC];if(cold==null||hot-cold<4)return {c:warmer(w.meanC),kind:'ground',basis:k===1?'mean':'model',range:around(warmer(w.meanC)-40,warmer(w.meanC)+40)};
     return {c:warmer(bare(cold,hot,lat,dec,hour)),kind:'ground',basis:k===1?'extremes':'model',range:around(Math.max(-273,warmer(cold)-20),warmer(hot))};
@@ -158,22 +159,22 @@ function mount(parent,o){
   box.innerHTML='<div class="pane glass"></div><div class="row heat" tabindex="0" role="img"><div class="icon"><div class="tube"><i></i></div><div class="bulb"></div></div><b></b><div class="says"><small></small><small class="from"></small></div></div>';parent.append(box);
   const row=box.querySelector('.heat'),num=row.querySelector('b'),[what,from]=row.querySelectorAll('small');let on=false,drawn='',failed=0,stood='';const M=window.GenesisManometer,G=window.GenesisGases,mano=M&&M.dial(box),gases=G&&G.list(box);
   // A finger opens the words of an instrument and closes them again, on it or anywhere else.
-  let shut=false;const tap=e=>{const at=document.activeElement;shut=false;if(!box.contains(at))return;shut=at.contains(e.target);at.blur();};document.addEventListener('pointerdown',tap,true);box.addEventListener('mousedown',e=>{if(shut)e.preventDefault();shut=false;});
-  const show=x=>{if(x===on)return;on=x;box.classList.toggle('on',x);box.setAttribute('aria-hidden',!x);};
+  let told=null;let shut=false;const tap=e=>{const at=document.activeElement;shut=false;if(!box.contains(at))return;shut=at.contains(e.target);at.blur();};document.addEventListener('pointerdown',tap,true);box.addEventListener('mousedown',e=>{if(shut)e.preventDefault();shut=false;});
+  const show=x=>{if(!x)told=null;if(x===on)return;on=x;box.classList.toggle('on',x);box.setAttribute('aria-hidden',!x);};
   function look(){
     if(document.hidden)return;const v=o.idle&&o.idle()?null:o.view();if(!v){show(false);return;}
     const w=o.world&&o.world();let r=null,p=null,a=null;try{r=read(v,w,o.moon&&o.moon(v));}catch(e){}try{p=mano&&M.read(v,w);}catch(e){}try{a=gases&&G.read(v,w,p);}catch(e){}      // between two worlds a view has no state yet
-    if(w&&w.calculated&&r&&r.kind==='ground'&&r.basis==='mean')r.kind='whole';
+    if(w&&w.calculated&&r&&r.kind==='ground'&&r.basis==='mean')r=null;      // from afar only the mean of the whole planet is left: no place has it, so it is not on this instrument; the page's plate says it, in words
     if(w&&w.calculated)for(const x of [r,p,a])if(x)x.basis='model';      // a world somebody has put together: nothing there is measured
     if(mano)mano.show(p);if(gases)gases.show(a);if(row.hidden===!!r)row.hidden=!r;
-    if(!r){const g=v.stage&&v.stage.g||v.g;if((w&&w.id==='earth'||g&&g.name==='Earth')&&!window.GenesisClimate&&Date.now()>failed)learn().catch(()=>{failed=Date.now()+20000;});show(!!(p||a));return;}
-    const c=Math.round(r.c/(r.about?5:1))*(r.about?5:1),R=widen(r.range,r.c),text=(r.about?'≈ ':'')+c.toLocaleString(T.locale).replace('-','\u2212')+' °C',kind=T(KIND[r.kind]),basis=T(BASIS[r.basis]),key=[text,kind,basis].join('|');
+    if(!r){told=null;const g=v.stage&&v.stage.g||v.g;if((w&&w.id==='earth'||g&&g.name==='Earth')&&!window.GenesisClimate&&Date.now()>failed)learn().catch(()=>{failed=Date.now()+20000;});show(!!(p||a));return;}
+    const c=Math.round(r.c/(r.about?5:1))*(r.about?5:1),R=widen(r.range,r.c),text=told=(r.about?'≈ ':'')+c.toLocaleString(T.locale).replace('-','\u2212')+' °C',kind=T(KIND[r.kind]),basis=T(BASIS[r.basis]),key=[text,kind,basis].join('|');
     if(key!==drawn){drawn=key;num.textContent=text;what.textContent=kind;from.textContent=basis;box.style.setProperty('--heat',colour(r.c));row.setAttribute('aria-label',T('Температура')+': '+text+', '+kind+', '+basis);}
     const at=clamp((r.c-R[0])/(R[1]-R[0]),0,1).toFixed(3);if(at!==stood)box.style.setProperty('--at',stood=at);      // between two degrees too, or it goes by jumps
     show(true);
   }
   const beat=setInterval(look,matchMedia('(pointer:coarse)').matches?250:150);
-  return {box,look,words(){drawn='';if(mano)mano.words();if(gases)gases.words();look();},dispose(){clearInterval(beat);document.removeEventListener('pointerdown',tap,true);box.remove();}};
+  return {box,look,get text(){return told;},words(){drawn='';if(mano)mano.words();if(gases)gases.words();look();},dispose(){clearInterval(beat);document.removeEventListener('pointerdown',tap,true);box.remove();}};
 }
 const api={mount,read,earth,summer,bare,computed,field,line,widen,AIR,KIND,BASIS};
 if(typeof module!=='undefined')module.exports=api;

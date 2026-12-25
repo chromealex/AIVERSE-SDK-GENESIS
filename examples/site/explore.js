@@ -347,8 +347,10 @@ function sign(s,near){
   const isle=isles&&scene&&active()===scene&&scene.view.island;if(!near&&isle&&now.id!==isle.id){hide(plaque,false);const a=isles.title(isle),key='isle|'+a;if(key!==calling){calling=key;plaque.querySelector('b').textContent=a;plaque.querySelector('small').textContent=T('Вы в этой галактике');plaque.querySelector('img').hidden=true;}return;}
   hide(plaque,!near);if(!near)return;
   const w=ground(now),p=w.id==='earth'&&window.GenesisPlaces&&GenesisPlaces.atlas&&GenesisPlaces.atlas.shown,by=p&&p.at&&isFinite(s.lat)&&Math.hypot(p.at.lat-s.lat,(((p.at.lon-s.lon+540)%360)-180)*Math.cos(s.lat*Math.PI/180))<3?p:null,home=now.kind==='craft'?ground(up(now)||host):w;
-  const a=by?T(by.name):now.title,b=by||now!==home?home.title:w.sub||'',key=a+'|'+b+'|'+home.id;
-  if(key!==calling){calling=key;plaque.querySelector('b').textContent=a;const m=plaque.querySelector('small');m.textContent=b===a?'':b;if(b===w.sub&&(w.invented||w.moonlet)&&m.scrollWidth>m.clientWidth)m.textContent=T('смоделировано').replace(/^./,c=>c.toUpperCase());const i=plaque.querySelector('img');i.hidden=!home.thumb;if(home.thumb)i.src=home.thumb;}
+  // A world whose second line is its warmth: down there it is that of the place, the number of the thermometer itself.
+  const heat=w.mild&&w.sub&&window.GenesisThermometer&&GenesisThermometer.site,own=heat?heat.text||(w.sub+' '+T('в среднем по планете')):w.sub||'';
+  const a=by?T(by.name):now.title,b=by||now!==home?home.title:own,key=a+'|'+b+'|'+home.id;
+  if(key!==calling){calling=key;plaque.querySelector('b').textContent=a;const m=plaque.querySelector('small');m.textContent=b===a?'':b;if(b===own&&(w.invented||w.moonlet)&&m.scrollWidth>m.clientWidth)m.textContent=T('смоделировано').replace(/^./,c=>c.toUpperCase());const i=plaque.querySelector('img');i.hidden=!home.thumb;if(home.thumb)i.src=home.thumb;}
   if(slim()){const d=$('.daytime'),r=d&&!d.hidden&&!box.classList.contains('hours')&&!box.classList.contains('low')?d.offsetLeft+d.offsetWidth+6:0,x=r?r+'px':'';if(plaque.dataset.x!==x){plaque.dataset.x=x;plaque.style.setProperty('--after',x||'var(--l)');}}
 }
 // Craft fly where they are now: how fresh their orbits are, and a button that runs the time ahead

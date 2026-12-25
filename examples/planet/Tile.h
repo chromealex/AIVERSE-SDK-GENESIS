@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <string_view>
 #include <vector>
@@ -109,6 +110,8 @@ struct Climate {
     double warmC=15;            // of the warm half of the year, at the ground's own height
     double trees=1;             // share of the land under trees for tens of kilometres round it; small in savannas and steppes
     double broad=-1;            // share of broad leaves where a satellite has told them from needles; below 0: nobody has
+    double yearC=std::numeric_limits<double>::quiet_NaN();       // what the plants of a herbarium go by: the mean of the year, lower where a frost comes that hot lands never know; NaN: not known
+    double coldC=std::numeric_limits<double>::quiet_NaN();       // of the coldest month
 };
 
 /// Trees keep so many metres above the water: a wave runs up the land.
