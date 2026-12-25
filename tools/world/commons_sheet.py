@@ -13,7 +13,9 @@ def wrap(d, text, f, wide):
         if d.textlength(row + ' ' + w, font=f) > wide and row: all_.append(row); row = w
         else: row = (row + ' ' + w).strip()
     return all_ + ([row] if row else [])
-def comma(v, n=1): return f'{float(v):.{n}f}'.rstrip('0').rstrip('.').replace('.', ',')
+def comma(v, n=1):
+    t = f'{float(v):.{n}f}'
+    return (t.rstrip('0').rstrip('.') if '.' in t else t).replace('.', ',')
 def head(who): _, name, tall, kg, g, warm, sea, atm = rows[who]; return name, f'рост {comma(tall)} м, {comma(kg, 0)} кг; тяжесть {comma(g, 2)} земной, {comma(warm, 0)} °C, воздух {comma(atm)} земного; город на 1500 жителей'
 told = {w: {l.split('\t')[0]: l.rstrip('\n').split('\t')[1:] for l in open(f'{pictures}/{w}.tsv')} for w in ids}
 dark, amber, pale, white = (24, 27, 33), (240, 170, 90), (165, 172, 182), (232, 234, 238)
