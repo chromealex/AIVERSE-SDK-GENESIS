@@ -120,7 +120,7 @@ public:
     bool under() const { return sea_->under(); }
 
     // For whoever is drawn in the water of this sea after it (Undersea.h): see NereidSea::optics().
-    std::string optics() const { return aiverse::render::portableGlsl(sea_->optics())+Whirl::kPlain; }      // the engine's words for textures, as GLSL has them
+    std::string optics() const { return aiverse::render::portableGlsl(sea_->optics())+Whirl::kPlain+"#undef step\n"; }      // the engine's words for textures, as GLSL has them
     int textures() const { return sea_->textures(); }
     bool shown() const { return shown_ && !far_ && sea_->shown(); }
     void bind(gfx::Device& dev, const Frame& f) const { sea_->bind(dev,look(f)); }
