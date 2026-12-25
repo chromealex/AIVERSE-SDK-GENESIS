@@ -21,6 +21,8 @@ struct Sheet {
     float seen;                                 // above 0: the colour is a satellite's own picture (planet/Scars.h), crowns and all
     float water[7];                             // of the sea and the lakes at the middle: above 0 measured; colour, linear; how thick 0..1; shares of silt, algae (planet/Murk.h). Peat is the rest
     Knot knots[kKnots];
+    float deep[(kMesh+1)*(kMesh+1)];            // metres of a river or a lake over its bed, whose mesh lies at the water; on the banks below 0, how far they stand over it; -1e9: nobody knows of any there
+    std::uint8_t murk[(kMesh+1)*(kMesh+1)];     // how thick that water is with silt (planet/Turbid.h), 0 clear .. 255
     std::uint8_t form[kTexels*kTexels*4];       // normal across and along, trees, depth of the sea: 128 at the shore, 2 steps of the ground is 127 away; on a body without a sea half the open part of the sky
     std::uint8_t look[kTexels*kTexels*4];       // colour, snow
     std::uint8_t kind[kTexels*kTexels*4];       // sand, ice, rock, grass; the rest is soil or regolith; sand + rock over 255: skin of lava

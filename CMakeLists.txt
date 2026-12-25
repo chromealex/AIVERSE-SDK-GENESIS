@@ -410,6 +410,11 @@ foreach(mode IN ITEMS 0 1)
     target_link_libraries(world_made PRIVATE Threads::Threads)
     add_test(NAME world_made COMMAND world_made "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
     set_tests_properties(world_made PROPERTIES TIMEOUT 300)
+    # A people of an imagined planet has the same towns on every device (examples/world/NationLand.h).
+    add_executable(world_nation_land examples/world/nation_land_check.cpp $<TARGET_OBJECTS:planet_open>)
+    target_include_directories(world_nation_land PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(world_nation_land PRIVATE Threads::Threads)
+    add_test(NAME world_nation_land COMMAND world_nation_land "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
     # Plants from the numbers of an invented planet: storeys, lineages, bodies that grow (src/Herbarium.h, docs/flora.md).
     add_executable(flora_herbarium tests/Herbarium.cpp)
     target_include_directories(flora_herbarium PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
@@ -476,6 +481,10 @@ foreach(mode IN ITEMS 0 1)
     # Rivers of those places: no even ribbon, no gap on a coarse mesh, no step in the bed, few boulders in the water (examples/planet/Rivers.h).
     add_executable(planet_rivers tests/PlanetRivers.cpp)
     add_test(NAME planet_rivers COMMAND planet_rivers)
+    # Silt in that water from place to place (examples/planet/Turbid.h).
+    add_executable(planet_turbid tests/PlanetTurbid.cpp)
+    target_include_directories(planet_turbid PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    add_test(NAME planet_turbid COMMAND planet_turbid)
     # The time of the year: snow, leaves, ice of the sea, frost of Mars (examples/planet/Season.h, docs/seasons.md).
     add_executable(planet_murk tests/PlanetMurk.cpp)
     add_test(NAME planet_murk COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/murk.py" $<TARGET_FILE:planet_murk>)
@@ -1060,6 +1069,9 @@ add_test(NAME world_clinkers COMMAND world_clinkers)
 add_executable(world_nation examples/world/nation_check.cpp)
 target_include_directories(world_nation PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME world_nation COMMAND world_nation)
+# What a people does to its own planet, and what of it comes back (src/Footprint.h).
+add_executable(footprint tests/Footprint.cpp)
+add_test(NAME footprint COMMAND footprint)
 # The camp on Edmunds and the life that spreads from it (docs/film-planets.md).
 add_executable(world_settlement examples/world/settlement_check.cpp)
 target_include_directories(world_settlement PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")

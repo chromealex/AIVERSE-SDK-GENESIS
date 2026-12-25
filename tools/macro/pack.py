@@ -143,10 +143,10 @@ def main():
             glb(name, materials[name], table, a.out)
         return
     path = a.out / "layers.json"
-    was = json.loads(path.read_text(encoding="utf-8"))["layers"] if path.exists() else {}; old = was if a.only else {}
+    old = json.loads(path.read_text(encoding="utf-8"))["layers"] if a.only and path.exists() else {}
     made = old | {name: layer(name, materials[name], table, a.out) for name in chosen}
     packed = json.loads((HERE / "macro" / "materials.json").read_text(encoding="utf-8"))       # the profile as numbers for the shader
-    rows = {name: dict(made[name], layer=i, grit=materials[name].get("grit"), soft=materials[name].get("soft", 0), packed=packed[name], **{k: materials[name][k] for k in ("bed", "leaves") if k in materials[name]}, **{k: was[name][k] for k in ("steady", "steadyLean") if k in was.get(name, {})}) for i, name in enumerate(n for n in materials if n in made)}
+    rows = {name: dict(made[name], layer=i, grit=materials[name].get("grit"), soft=materials[name].get("soft", 0), packed=packed[name], **{k: materials[name][k] for k in ("bed", "leaves") if k in materials[name]}) for i, name in enumerate(n for n in materials if n in made)}
     path.write_text(json.dumps({"version": 1, "size": SIZE, "format": "tools/macro/pack.py", "layers": rows}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
