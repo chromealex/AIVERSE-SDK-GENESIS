@@ -1028,6 +1028,11 @@ target_include_directories(world_verdure PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_
 find_package(Threads REQUIRED)
 target_link_libraries(world_verdure PRIVATE Threads::Threads)
 add_test(NAME world_verdure COMMAND world_verdure "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
+# Water lilies and all that floats on quiet fresh water (docs/world-viewer.md).
+add_executable(world_pads examples/world/pads_check.cpp $<TARGET_OBJECTS:planet_open>)
+target_include_directories(world_pads PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(world_pads PRIVATE Threads::Threads)
+add_test(NAME world_pads COMMAND world_pads "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json" film-edmunds)
 # Wrecks of examples/places in the common scene: models, measured depths, marks (docs/places.md).
 add_executable(world_wrecks examples/world/wrecks_check.cpp)
 target_include_directories(world_wrecks PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
