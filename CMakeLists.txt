@@ -371,6 +371,9 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_ground tests/PlanetGround.cpp $<TARGET_OBJECTS:planet_open>)
     add_test(NAME planet_ground COMMAND planet_ground)
     set_tests_properties(planet_ground PROPERTIES TIMEOUT 300)
+    # Rocks known by name and sheer walls of the measured relief (examples/planet/Strata.h).
+    add_executable(planet_strata tests/PlanetStrata.cpp $<TARGET_OBJECTS:planet_open>)
+    add_test(NAME planet_strata COMMAND planet_strata)
     # Places of the Earth with a ground of their own: ruins (examples/planet/Patches.h).
     add_executable(planet_patches tests/PlanetPatches.cpp)
     add_test(NAME planet_patches COMMAND planet_patches)
