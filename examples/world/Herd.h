@@ -298,7 +298,12 @@ private:
     }
     static gfx::TextureHandle shrunk(gfx::Device& dev, int w, int h, const std::uint8_t* rgba) {
         const int n=std::max(1,(std::max(w,h)+kSmall-1)/kSmall), W=std::max(1,w/n), H=std::max(1,h/n); std::vector<std::uint8_t> out(std::size_t(W)*H*4);
-        for (int y=0;y<H;++y) for (int x=0;x<W;++x) for (int c=0;c<4;++c) { int sum=0; for (int j=0;j<n && y*n+j<h;++j) for (int i=0;i<n && x*n+i<w;++i) sum+=rgba[(std::size_t(y*n+j)*w+x*n+i)*4+c]; out[(std::size_t(y)*W+x)*4+c]=std::uint8_t(sum/(std::min(n,h-y*n)*std::min(n,w-x*n))); }
+        std::vector<std::uint32_t> sum(std::size_t(W)*4);       // row by row, as the texels lie: a skin of 2048 x 2048 took a quarter of a second the other way
+        for (int y=0;y<H;++y) {
+            const int rows=std::min(n,h-y*n); std::fill(sum.begin(),sum.end(),0u);
+            for (int j=0;j<rows;++j) { const auto* p=rgba+std::size_t(y*n+j)*std::size_t(w)*4; auto* s=sum.data(); for (int x=0;x<W;++x,s+=4) for (int i=std::min(n,w-x*n);i>0;--i,p+=4) { s[0]+=p[0]; s[1]+=p[1]; s[2]+=p[2]; s[3]+=p[3]; } }
+            for (int x=0;x<W;++x) for (int c=0;c<4;++c) out[(std::size_t(y)*W+x)*4+c]=std::uint8_t(sum[std::size_t(x)*4+c]/std::uint32_t(rows*std::min(n,w-x*n)));
+        }
         gfx::TextureDesc d; d.width=W; d.height=H; d.mipmaps=true; d.repeat=false; d.data=out.data(); return dev.createTexture(d);
     }
     /// Palettes of the parts become bones of the skin, so that one row of the texture serves all of them.

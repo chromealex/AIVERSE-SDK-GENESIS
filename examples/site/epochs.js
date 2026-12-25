@@ -140,11 +140,14 @@ function words() {
 // Before the Sun there was a Universe: the first step back from the birth of the star goes there.
 const before = () => solar() && window.GENESIS_UNIVERSE ? { words: () => [T('История Вселенной')], go: () => window.GENESIS_UNIVERSE(127) } : null;
 const near = way => { const q = age(), least = stars() ? 1e-13 : 1e-6, l = [...events, { t: NOW(), words: () => [T('Сегодня')] }].sort((a, b) => a.t - b.t); return way < 0 ? l.filter(e => e.t < q - least).pop() : l.find(e => e.t > q + least); };
+let dressed = 0;
 function dress() {      // the track: the planet from afar above, the light of its star below
-  const N = 900, paint = (c, f) => { const g = c.getContext('2d'); for (let i = 0; i < N; i++) { g.fillStyle = f(toT((i + .5) / N)); g.fillRect(i, 0, 1, 1); } }, rgb = k => `rgb(${GenesisStar.colour(k).map(v => Math.round(255 * v))})`;
+  const N = 900, me = ++dressed, when = Array.from({ length: N }, (_, i) => toT((i + .5) / N)), story_ = story, w = world, ours = solar(), rgb = k => `rgb(${GenesisStar.colour(k).map(v => Math.round(255 * v))})`;
+  // A few milliseconds at a time: some lines take a tenth of a second and more to work out.
+  const paint = (c, f) => { const g = c.getContext('2d'); let i = 0; (function go() { if (me !== dressed) return; for (const t = performance.now(); i < N && performance.now() - t < 6; i++) { g.fillStyle = f(when[i]); g.fillRect(i, 0, 1, 1); } if (i < N) setTimeout(go); })(); };
   if (stars()) { shades(paint, rgb); return; }
-  const star = q => solar() ? GenesisEra.sun(q).K : story.at(q).starK; paint($('.sunny'), q => rgb(star(q))); $('canvas').hidden = !story; $('.sunny').classList.toggle('only', !story);
-  if (story) paint($('canvas'), q => q <= story.endGyr + 1e-9 ? GenesisTime.shade(story.data, q) : world.id === 'mars' ? 'rgb(70,58,54)' : 'rgb(12,12,16)');
+  const star = q => ours ? GenesisEra.sun(q).K : story_.at(q).starK; paint($('.sunny'), q => rgb(star(q))); $('canvas').hidden = !story; $('.sunny').classList.toggle('only', !story);
+  if (story) paint($('canvas'), q => q <= story_.endGyr + 1e-9 ? GenesisTime.shade(story_.data, q) : w.id === 'mars' ? 'rgb(70,58,54)' : 'rgb(12,12,16)');
   const mine = story ? story.data.events.filter(e => story.event(e.t) && !(solar() && /^(disc|giant|tip)$/.test(e.id))).map(e => ({ t: e.t, from: e.from, words: () => story.event(e.t).words })) : [];
   events = [...mine, ...(solar() ? SUN.filter(e => !mine.some(m => Math.abs(m.t - e[0]) < 1e-3)).map(e => ({ t: e[0], from: e[1], words: e[2] })) : [])].sort((a, b) => a.t - b.t);
   $('.marks').innerHTML = story ? GenesisTime.marks(story.data, toX, 'ep') : '';
