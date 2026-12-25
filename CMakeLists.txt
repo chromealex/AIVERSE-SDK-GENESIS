@@ -1123,6 +1123,11 @@ add_test(NAME world_nation COMMAND world_nation)
 add_executable(world_fabric examples/world/fabric_check.cpp)
 target_include_directories(world_fabric PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME world_fabric COMMAND world_fabric)
+# Real places of the Earth for the model that finds buildings (docs/earth-houses.md); a tool, not a test.
+if(EXISTS "${CMAKE_SOURCE_DIR}/src/Cells.h")
+  add_executable(cells_earth examples/world/cells_earth.cpp)
+  target_include_directories(cells_earth PRIVATE "${CMAKE_SOURCE_DIR}/src")
+endif()
 # Its everyday life: whole days of the people, the carriers of every kind, a settlement on its way from the worker to the scene (docs/town-life.md).
 foreach(town dwellers haul)
   add_executable(world_${town} examples/world/${town}_check.cpp)

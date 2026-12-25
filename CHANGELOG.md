@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Earth check of the model that finds buildings: ten real places, known houses and found ones side by side, and what physics is still missing ([docs/earth-houses.md](docs/earth-houses.md)).
 - Devices out of mechanics alone (`src/Devise.h`, [docs/devise.md](docs/devise.md)): no tool or machine is listed. Two bodies can slide on one another only by a turn, a shift or a screw, and force goes over through a stiff body, a line, rolling, a liquid or a mass set going; a people tries rows of these against its needs, and what is in daily use makes the next finds cheap. `devise::numbers()` gives what they can do in a year to those who build, dig and carry.
 - Tools, clothes and carriage out of phenomena, stuffs and bodies, with no list of things. A tool is an edge of some stuff and a way of working with it, a dress a stuff and a way of laying it, a carrier what holds the load up, what pushes it, where the force comes from and what it goes along; all that fit are weighed by the work of one for a year. The Earth goes from the back to the sail, the cart, the road, the rail, the airship and the wing, some of them centuries off; Lethe hauls by a running thread and never has iron tools (`src/Goods.h`, `src/Carriage.h`, docs/goods.md).
 - Nations: their houses and towns are drawn, each people in its own way, from huts and forest villages to a city over all the dry land. Walls grow out of the ground without a visible edge. See docs/folk-houses.md.
