@@ -49,8 +49,11 @@ public:
     void boulders(const Tile& t, double least, double most, std::vector<Boulder>& out) const override { const auto from=out.size(); ground_->boulders(t,least,most,out); if (!pits_.empty()) out.erase(std::remove_if(out.begin()+std::ptrdiff_t(from),out.end(),[&](const Boulder& b) { return swept(b.dir,b.radius); }),out.end()); }
     void fill(const Tile& tile, int n, double* height, Cover* cover) const override {
         ground_->fill(tile,n,height,cover); const double R=radius(), step=tile.side(R)/n;
-        for (const auto& p:pits_) { if (length(tile.at(.5,.5)-p.w.at)*R>p.reach+tile.side(R)*.9+4*step || step>4*p.reach) continue;
-            for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) { const Vec d=tile.at(double(i)/n,double(j)/n); if (!near(p,d)) continue; const auto [u,v]=on(p,d); const auto at=std::size_t((j+1)*(n+3)+i+1); const double lift=shape(p.w,u,v,step); height[at]+=lift; cover[at]=open(p.w,u,v,lift,step,cover[at]); } }
+        // Only the points round a work are looked at: where it lies on the tile follows from its sides, straight enough for so small a piece of a ball.
+        const Vec mid=tile.at(.5,.5), du=tile.at(1,.5)-tile.at(0,.5), dv=tile.at(.5,1)-tile.at(.5,0); const double uu=dot(du,du), vv=dot(dv,dv), uv=dot(du,dv), det=uu*vv-uv*uv; const bool flat=tile.side(R)<R*.01 && det>0;
+        for (const auto& p:pits_) { if (length(mid-p.w.at)*R>p.reach+tile.side(R)*.9+4*step || step>=p.reach) continue; int i0=-1, i1=n+1, j0=-1, j1=n+1;
+            if (flat) { const Vec to=p.w.at-mid; const double a=dot(to,du), b=dot(to,dv), x=(.5+(a*vv-b*uv)/det)*n, y=(.5+(b*uu-a*uv)/det)*n, r=p.reach*n/(R*std::sqrt(det/std::max(uu,vv)))+2; i0=std::max(i0,int(std::floor(x-r))); i1=std::min(i1,int(std::ceil(x+r))); j0=std::max(j0,int(std::floor(y-r))); j1=std::min(j1,int(std::ceil(y+r))); }
+            for (int j=j0;j<=j1;++j) for (int i=i0;i<=i1;++i) { const Vec d=tile.at(double(i)/n,double(j)/n); if (!near(p,d)) continue; const auto [u,v]=on(p,d); const auto at=std::size_t((j+1)*(n+3)+i+1); const double lift=shape(p.w,u,v,step)*ease(2-step/(p.reach*.5)); height[at]+=lift; cover[at]=open(p.w,u,v,lift,step,cover[at]); } }
     }
 
     /// Metres the ground went up at a place of the plane of a work, u ahead and v to the left; step: of the mesh.
