@@ -14,6 +14,16 @@
 #include "Cells.h"
 
 namespace aiverse::genesis::tall {
+namespace detail {
+/// Brick of eight nodes, side 1, stiffness 1: forces from shifts, and stress in its middle and in the middles of its six sides from shifts.
+struct Brick { double k[24][24]{}, s[7][6][24]{}; float f[24][24]{};
+    Brick() { constexpr double nu=.2, a=1/((1+nu)*(1-2*nu)); double D[6][6]{}; for (int i=0;i<3;++i) for (int j=0;j<3;++j) D[i][j]=a*(i==j ? 1-nu : nu); for (int i=3;i<6;++i) D[i][i]=a*(1-2*nu)/2;
+        const auto strain=[&](double x, double y, double z, double (&B)[6][24]) { std::memset(B,0,sizeof B); for (int n=0;n<8;++n) { const double q[3]{n&1 ? x : 1-x,n&2 ? y : 1-y,n&4 ? z : 1-z}, d[3]{(n&1 ? 1. : -1.)*q[1]*q[2],(n&2 ? 1. : -1.)*q[0]*q[2],(n&4 ? 1. : -1.)*q[0]*q[1]}; const int k=3*n; B[0][k]=d[0]; B[1][k+1]=d[1]; B[2][k+2]=d[2]; B[3][k]=d[1]; B[3][k+1]=d[0]; B[4][k+1]=d[2]; B[4][k+2]=d[1]; B[5][k]=d[2]; B[5][k+2]=d[0]; } };
+        double B[6][24]; const double g[2]{.5-.28867513459481287,.5+.28867513459481287}; for (int i=0;i<8;++i) { strain(g[i&1],g[i>>1&1],g[i>>2],B); for (int r=0;r<24;++r) for (int c=0;c<24;++c) for (int p=0;p<6;++p) for (int q=0;q<6;++q) k[r][c]+=B[p][r]*D[p][q]*B[q][c]/8; }
+        const double at[7][3]{{.5,.5,.5},{0,.5,.5},{1,.5,.5},{.5,0,.5},{.5,1,.5},{.5,.5,0},{.5,.5,1}}; for (int i=0;i<7;++i) { strain(at[i][0],at[i][1],at[i][2],B); for (int p=0;p<6;++p) for (int c=0;c<24;++c) for (int q=0;q<6;++q) s[i][p][c]+=D[p][q]*B[q][c]; }
+        for (int r=0;r<24;++r) for (int c=0;c<24;++c) f[r][c]=float(k[r][c]); } };
+inline const Brick& brick() { static const Brick b; return b; }
+} // namespace detail
 using fabric::Kind;
 /// A stuff that bears: Pa, kg/m3, GPa, hours of work for a kilogram in place, metres of the thinnest piece worth making.
 struct Stuff { Kind kind=Kind::Timber; double press=5e6, pull=5e6, dense=500, stiff=10, hours=1, least=.01; };
@@ -61,7 +71,7 @@ struct Net {      // an elastic body whose cells are more or less full
     double weight() const { return floors()*s.c*s.c*s.gravity*(300+60)+0; }
     double floors() const { return s.c/(1.85*s.tallM); }
     void solve(int turns) {
-        const auto& B=cells::detail::brick(); el.clear(); id.assign(std::size_t(px*py*(m.nz+1)),-1); back.clear(); eight.clear(); E.clear(); const double c=s.c;
+        const auto& B=detail::brick(); el.clear(); id.assign(std::size_t(px*py*(m.nz+1)),-1); back.clear(); eight.clear(); E.clear(); const double c=s.c;
         for (int i=0;i<int(m.use.size());++i) if (m.use[std::size_t(i)] || m.fill[std::size_t(i)]>0) { el.push_back(i); E.push_back(float(stiff(i)*c)); const int x=i%m.nx, y=i/m.nx%m.ny, z=i/(m.nx*m.ny); for (int n=0;n<8;++n) { const int Z=z+(n>>2), k=node(x+(n&1),y+(n>>1&1),Z); if (!Z) { eight.push_back(-1); continue; } if (id[std::size_t(k)]<0) { id[std::size_t(k)]=int(back.size()); back.push_back(k); } eight.push_back(id[std::size_t(k)]); } }
         const int M=int(back.size()); for (int& k:eight) k=3*(k<0 ? M : k); const std::size_t N=std::size_t(3*M), all=N+3, n=el.size(); std::vector<float> F(all), sol(all), r(all), d(all), q(all), diag(all,0.f);
         for (std::size_t e=0;e<n;++e) for (int a=0;a<8;++a) for (int j=0;j<3;++j) diag[std::size_t(eight[e*8+std::size_t(a)]+j)]+=E[e]*B.f[0][0];
