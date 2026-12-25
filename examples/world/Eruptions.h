@@ -42,6 +42,8 @@ public:
     void strike(double ago) { struck_=ago; }
     /// What the layer shows whole now, -1: nothing.
     int shown() const { return on_ ? at_ : -1; }
+    /// What the camera stands on over the ground at `ground` metres: the skin of the near lake of lava, not its bed.
+    double skin(int body, Vec dir, double ground) const { const auto h=on_ && body==body_ && away_<kLavaFar ? hosts_.find(body) : hosts_.end(); return h==hosts_.end() ? ground : planet::fires::skin(h->second.fires[std::size_t(at_)],dir,radius_,level_,ground); }
     /// For stills: everything of the place is in the picture.
     bool settled() const { return on_ && !lava_.waits() && !(at_>=0 && !smoky_ && away_<kSmokeFar); }
 
@@ -91,7 +93,7 @@ public:
         u.east=turned(s.east,q.lake); u.north=turned(s.north,q.mouth); u.up=turned(s.up,f.radius+level); u.eye={float(e),float(n),float(planet::dot(to,s.up)),float(t)}; u.fine={part(e),part(n),float(2*l.wide[1]/f.height),phone_ ? 1.f : 0.f};
         const bool laid=mapOf_==std::pair{body_,at_} && map_.valid(); u.map={frame_.x,frame_.y,frame_.half,laid && q.runs>0 ? 1.f : 0.f}; u.vent={q.east,q.north,float(vent),q.spatter}; u.burn={q.fountain,float(std::max(laid ? frame_.top-level : 0.,q.mouth*.2)),q.beat,float(q.seed%997)};
         u.sun=f.sun.x*f.sun.x+f.sun.y*f.sun.y+f.sun.z*f.sun.z>0 ? float4{f.sun.x,f.sun.y,f.sun.z,float(gravity(f.radius))} : float4{0,1,0,9.8f}; u.more={float(own*std::cos(a)),float(own*std::sin(a)),.12f,float(std::clamp((kFar-close)/(kFar*.3),0.,1.))};
-        away_=close; on_=true; lava_.ready(dev);
+        away_=close; level_=level; on_=true; lava_.ready(dev);
         const Air* air=air_(body_); if (q.plume<=0 || !air || !air->sheets || close>kSmokeFar) { fresh_=true; return; }
         if (!noise_.step(dev,instant_ ? 1<<20 : 6) || !march_.ready(dev) || !place_.ready(dev) || !tape_.ready()) return;
         SmokeBlock v{}; const float lee=q.fountain*.25f; v.at={u.eye.x-u.more.x*.5f-lee,u.eye.y-u.more.y*.5f-lee*.45f,u.eye.z,float(t)};      // down the wind of the fountain, which it would hide
@@ -135,7 +137,7 @@ private:
     struct SmokeBlock { float4 at, east, north, up, sun, eye, heat; };
     double gravity(double) const { return pull ? std::max(pull(body_),.3) : 9.8; }
     Height height_; std::function<const Air*(int)> air_; std::function<bool(int)> land_; bool phone_, instant_=false, ok_=false, on_=false, smoky_=false, fresh_=true;
-    std::map<int,Host> hosts_; int earth_=-2, body_=-1, of_=-1, at_=-1, chosen_=-1; double radius_=1, away_=0; std::pair<int,int> mapOf_{-1,-1}; planet::FireMap frame_; gfx::TextureHandle map_;
+    std::map<int,Host> hosts_; int earth_=-2, body_=-1, of_=-1, at_=-1, chosen_=-1; double radius_=1, away_=0, level_=0; std::pair<int,int> mapOf_{-1,-1}; planet::FireMap frame_; gfx::TextureHandle map_;
     Noise noise_; GasTape tape_; VolumePass march_; Program place_, lava_; gfx::PipelineHandle clots_, glow_, bolt_; std::vector<gfx::ShaderHandle> shaders_; Block u_{}; Vec was_{}; planet::Tile part_{0,0,0,0}; std::string error_;
     Charge charge_{}; float4 flash_{0,0,0,0}; double struck_=-1;
 
