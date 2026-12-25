@@ -5872,7 +5872,7 @@ GENESIS_LANG({
 "Пустая, со звездой как Солнце":"Vide, avec une étoile comme le Soleil",
 "Создать систему":"Créer un système",
 "{d} от Солнца":"à {d} du Soleil",
-"{n} св. года":"{n} année-lumière",
+"{n} св. года":"{n} al",
 "Большое Магелланово Облако":"Grand Nuage de Magellan",
 "Ваша звезда ровесница соседям":"Votre étoile a l’âge de ses voisines",
 "Где во Вселенной":"Où dans l’Univers",

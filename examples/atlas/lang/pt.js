@@ -5871,7 +5871,7 @@ GENESIS_LANG({
 "Пустая, со звездой как Солнце":"Vazio, com uma estrela como o Sol",
 "Создать систему":"Criar um sistema",
 "{d} от Солнца":"a {d} do Sol",
-"{n} св. года":"{n} ano-luz",
+"{n} св. года":"{n} al",
 "Большое Магелланово Облако":"Grande Nuvem de Magalhães",
 "Ваша звезда ровесница соседям":"Sua estrela tem a idade das vizinhas",
 "Где во Вселенной":"Onde no Universo",
