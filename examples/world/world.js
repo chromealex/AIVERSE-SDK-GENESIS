@@ -893,7 +893,7 @@ async function mount(canvas, o) {
     drop(layer, body, face, level, x, y) { const t = flying.get([layer, body, face, level, x, y].join()); if (t && !t.off) { t.off = true; t.w.postMessage({ drop: t.m.key }); } else if (!t) for (let i = waiting.length; i-- > 0;) if (!layer && waiting[i].slice(0, 5).join() === [body, face, level, x, y].join()) waiting.splice(i, 1); },
     /// Soles in the dust: every worker presses the same walk.
     tread(body, lat, lon, begins) { tell({ tread: body, lat, lon, begins }); },
-    /// The print of a heavy foot (planet/Tracks.h paw()).
+    /// The print of a heavy foot (planet/Tracks.h paw()); size 0 takes all of them away.
     paw(body, lat, lon, heading, hind, side, size) { tell({ paw: body, lat, lon, heading, hind, side, size }); },
     /// The ice of the sea changes with the season; a worker that comes later opens the body with it.
     frozen(body, ice, wide) { const m = opens.get(body); ices[body] = { ice, wide }; if (m) m.cold = ices[body]; tell({ frozen: body, ice, wide }); },
