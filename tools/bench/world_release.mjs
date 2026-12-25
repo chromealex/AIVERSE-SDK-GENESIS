@@ -67,7 +67,7 @@ const PLACES = {
   'Луна': { go: { body: 'moon', lat: 26.13, lon: 3.63, distance: 30, tilt: 70 } },
   'лес Леты': { system: 'alien#3', go: { body: 'life-lethe', lat: -13.8479, lon: 119.8765, distance: 80, tilt: 80 } },
   'лес Аэры': { system: 'alien#0', go: { body: 'life-aera', lat: -13.4607, lon: 120.8816, distance: 80, tilt: 80 } },
-  'река': { system: 'films#0', go: { body: 'film-edmunds', lat: -14.5254, lon: 62.0339, distance: 12, tilt: 75 } },
+  'река': { system: 'films#0', go: { body: 'film-edmunds', lat: -14.5254, lon: 62.0339, distance: 60, tilt: 75 } },
   'фильм: паутина галактик': { at: 100 }, 'фильм: рождение планет': { born: 9 },
   // Only when --only names them.
   // Among the trunks of a forest; turf from 30 and 10 centimetres, looking down at 45 degrees.
