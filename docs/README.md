@@ -55,6 +55,7 @@ Labels:
 | Collectors round a star up to a Dyson sphere: power, matter, growth by years, light left for the planets | `src/StarSwarm.h` | experimental | [star-swarm.md](star-swarm.md) *RU* |
 | A people that weighs by itself what to build, and why it stops | `src/Choice.h`, `src/Weigh.h` | experimental | [choice.md](choice.md) *RU* |
 | Houses a people comes to by itself, from the first shelter to a town | `src/Shelter.h` | experimental | [shelter.md](shelter.md) *RU* |
+| Houses of any outline, for any body | `src/Hollows.h` | experimental | [hollows.md](hollows.md) *RU* |
 | Buildings without parts: matter put down and taken away cell by cell | `src/Cells.h` | experimental | [cells.md](cells.md) *RU* |
 | Dwellings that bodies put out of themselves: hives, living walls | `src/Accrete.h` | experimental | [accrete.md](accrete.md) *RU* |
 | What is high or wide: towns that grow into the air, halls without a post | `src/Tall.h` | experimental | [tall.md](tall.md) *RU* |

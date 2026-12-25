@@ -1112,6 +1112,10 @@ add_test(NAME shelter COMMAND shelter)
 add_executable(cells tests/Cells.cpp)
 target_include_directories(cells PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME cells COMMAND cells)
+# Houses of any outline, out of the body, the life and the place (src/Hollows.h, docs/hollows.md).
+add_executable(hollows tests/Hollows.cpp)
+target_include_directories(hollows PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME hollows COMMAND hollows)
 # Trials and errors that know nothing of their subject, and how a body of cells gives (src/Seek.h, src/Elastic.h).
 add_executable(seek tests/Seek.cpp)
 target_include_directories(seek PRIVATE "${CMAKE_SOURCE_DIR}/src")
