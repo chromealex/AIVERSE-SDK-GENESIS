@@ -3,6 +3,7 @@
 #include "Dwell.h"
 #include "Means.h"
 #include "ShelterSite.h"
+#include "../planet/Sites.h"
 #include <memory>
 
 namespace genesis::world {
@@ -36,4 +37,16 @@ struct Valley { unsigned seed=1; double rough=1;
     double high(double x, double y) const { const double d=std::fabs(off(x,y)), up=std::max(0.,d-14); double h=std::min(d,14.)*.1-1.4+3.2*(1-std::exp(-up/45))+rough*26*(1-std::exp(-up*up/9e4)); h+=rough*(2.4*std::sin(x/83+wave(5))*std::sin(y/71+wave(6))+1.1*std::sin(x/37+y/43+wave(7)))*std::min(1.,up/60); if (y>-95) { const double b=brook(x,y); h-=1.5*std::exp(-b*b/90)*std::min(1.,up/20); } return h; }
     double water(double x, double y) const { const double d=std::fabs(off(x,y)); double w=d<11 ? 2.2*(1-d*d/121)*(.55+.45*std::sin(x/130+wave(8)))+.05 : 0; if (off(x,y)>0 && std::fabs(brook(x,y))<2.6) w=std::max(w,.12); return w; }
     double good(double x, double y) const { const double d=std::fabs(off(x,y)); return d<12 ? 0 : std::clamp(.95*std::exp(-d/900)+.25*std::sin(x/310+wave(9))*std::sin(y/270+wave(10)),.08,1.); } };
+/// The real ground of a planet about a direction: metres east and north of it, as nation::over() and the scene lay them. The surface has to outlive it.
+struct Ground { const planet::Surface* s=nullptr; planet::Vec up, east, north;
+    Ground(const planet::Surface& a, double latDeg, double lonDeg) : s(&a) { up=planet::Sites::frame(latDeg,lonDeg).up; east=planet::normalize(planet::cross({0,1,0},up)); north=planet::cross(up,east); }
+    planet::Vec at(double x, double y) const { return planet::normalize(up*s->radius()+east*x+north*y); }
+    double high(double x, double y) const { return s->height(at(x,y),2)-s->height(up,2); }
+    double water(double x, double y) const { const auto d=at(x,y); return std::max(0.,s->water(d,2)-s->height(d,2)); }
+    /// How good a field is there, 0..1: soil and what grows on it, warm enough, not steep, not under water.
+    double good(double x, double y) const {
+        const auto d=at(x,y); if (s->water(d,20)>s->height(d,20)) return 0; double a, b; const int face=planet::faceOf(d,a,b), level=std::clamp(int(std::floor(std::log2(s->radius()*planet::kPi/2/(20.*8)))),1,24); const double m=std::ldexp(1.,level); const auto cell=[&](double q) { return std::int32_t(std::clamp((q+1)/2*m,0.,m-1)); };
+        const planet::Tile tile{face,level,cell(a),cell(b)}; if (!(tile==was)) { was=tile; constexpr int n=8, W=n+3; std::array<double,std::size_t(W*W)> h{}; std::array<planet::Cover,std::size_t(W*W)> c{}; s->fill(tile,n,h.data(),c.data()); double soil=0; for (const auto& p:c) soil+=std::max({int(p.soil),int(p.grass),int(p.trees)}); grows=soil/(255.*W*W); }
+        const double rise=std::hypot(s->height(at(x+20,y),20)-s->height(at(x-20,y),20),s->height(at(x,y+20),20)-s->height(at(x,y-20),20))/40; return grows*std::clamp(1.25-rise*4,.05,1.)*std::clamp((s->warmth(d)+4)/10,.05,1.); }
+private: mutable planet::Tile was{-1,0,0,0}; mutable double grows=0; };
 } // namespace genesis::world
