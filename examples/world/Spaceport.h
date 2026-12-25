@@ -5,6 +5,7 @@
 #include "Air.h"
 #include "Layer.h"
 #include "LiftForm.h"
+#include "VesselForm.h"
 #include "Matter.h"
 #include "Orbits.h"
 #include "RocketForm.h"
@@ -46,6 +47,9 @@ public:
         reach_=r; sky_=std::move(sky); into_=std::move(into); ships_.clear(); round_.clear(); const double mu=sky_.mu(body_), low=sky_.low(body_); round_=orbits::satellites(spec_.people,r.satellites,mu,low,spec_.world.day,pole); home_=orbits::circle(mu,low*1.02,pole,std::fabs(spec_.lat)*planet::kPi/180+.12,1.1*spec_.people,2.3);
         for (std::size_t i=0;i<r.targets.size();++i) ships_.push_back(orbits::voyage(sky_,body_,r.targets[i],int(i)>=int(r.targets.size())-planets,spec_.people+unsigned(i),pole)); wide_=16+26*hamlet::dice(spec_.people,980);
     }
+    /// The ships of its people by the steps of its history, and where some of them lie together: `at` is the middle, axes of the body.
+    void yard(std::vector<rocket::fleet::Vessel> v) { yard_=std::move(v); stale_=true; }
+    struct Berth { int hull=0; Vec at, nose, side; }; void berths(std::vector<Berth> b) { berths_=std::move(b); }
     /// Does its people go up without fire, and how?
     bool other() const { return lift_.go.can; }
     const rocket::Lift& lift() const { return lift_; }
@@ -100,7 +104,7 @@ public:
         const double base=radius_+(stands() ? level_ : 0)+pad_.deck; p.at=d*(base+m.high); return p; }
 
     bool init(gfx::Device& dev) override {
-        if (!matter_.init(dev)) return broken(dev,"spaceport, matter"); const bool many=paged_ || Suns::many>0; air_at_=many ? 4 : 1; const std::string apart=Suns::many ? "#define SUNS_APART\n" : "", v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+apart+airGlsl(air_at_)+kBlock+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+apart+airGlsl(air_at_)+kBlock+(many ? pagedShadowGlsl()+sunsShade("cAt.w") : std::string(kShadowGlsl))+Matter::glsl(kMatter,lean_)+kFragment, c=std::string(kBlock)+kCast;
+        if (!laid_ && !(laid_=matter_.init(dev))) return broken(dev,"spaceport, matter"); const bool many=paged_ || Suns::many>0; air_at_=many ? 4 : 1; const std::string apart=Suns::many ? "#define SUNS_APART\n" : "", v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+apart+airGlsl(air_at_)+kBlock+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+apart+airGlsl(air_at_)+kBlock+(many ? pagedShadowGlsl()+sunsShade("cAt.w") : std::string(kShadowGlsl))+Matter::glsl(kMatter,lean_)+kFragment, c=std::string(kBlock)+kCast;
         gfx::ShaderDesc d; d.uniformSlots=many ? kSunUniforms : 3; d.textureSlots=many ? kSunTextures : kMatter+2; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.label="spaceport"; shader_=dev.createShader(d); if (!shader_.valid()) return broken(dev,"spaceport");
         d.uniformSlots=1; d.textureSlots=0; d.glslVertex=c.c_str(); d.glslFragment="void main() {}\n"; d.label="spaceport, shadow"; cast_=dev.createShader(d); if (!cast_.valid()) return broken(dev,"spaceport, shadow");
         gfx::PipelineDesc p; p.shader=shader_; p.stride=sizeof(hamlet::Point); p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label="spaceport"; p.attrCount=5;
@@ -134,7 +138,7 @@ public:
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         const Air* a=air_(f.body); if (!a || !a->sheets) return; const double pixel=2*std::tan(f.camera.fovY*.5)/f.height; bool any=false;
-        std::vector<Item> none; const auto fl=flocks_.find(f.body); for (const auto* list:{f.body==body_ && shown_ ? &list_ : &none,fl!=flocks_.end() ? &fl->second.items : &none}) for (const auto& i:*list) { const double r=i.form->size, d=std::max(planet::length(mid(i)-f.eye)-r,.1); if (2*r/d<pixel || f.needed(mid(i),r)<1) continue; if (!any) { any=true; dev.setPipeline(pipe_); sun_(); a->bind(dev,air_at_); matter_.bind(dev,kMatter); } put(dev,f,i,{}); }
+        std::vector<Item> none; const auto fl=flocks_.find(f.body); for (const auto* list:{f.body==body_ && shown_ ? &list_ : &none,fl!=flocks_.end() ? &fl->second.items : &none}) for (const auto& i:*list) { const double r=i.size(), d=std::max(planet::length(mid(i)-f.eye)-r,.1); if (2*r/d<pixel || f.needed(mid(i),r)<1) continue; if (!any) { any=true; dev.setPipeline(pipe_); sun_(); a->bind(dev,air_at_); matter_.bind(dev,kMatter); } put(dev,f,i,{}); }
     }
     void blend(gfx::Device& dev, const Frame& f) override {
         const Air* a=air_(f.body); if (!a || !a->sheets) return; const auto fl=flocks_.find(f.body); if (fl!=flocks_.end()) dots(dev,f,fl->second); if (f.body==body_ && !lines_.empty()) strands(dev,f,*a); if (f.body!=body_ || !shown_) { if (fl==flocks_.end() || fl->second.fires.empty()) return; }
@@ -146,8 +150,8 @@ public:
     }
     double nearest(int body, Vec eye, double) override { double best=1e300; if (const auto q=flocks_.find(body); q!=flocks_.end()) for (const auto& i:q->second.items) best=std::min(best,std::max(planet::length(mid(i)-eye)-i.size(),2.)); if (body!=body_ || !shown_) return best; for (const auto& i:list_) best=std::min(best,std::max(planet::length(mid(i)-eye)-i.size(),2.)); return best; }
     double ready() const override { return !shown_ || other() || smoky_ || t_<kIgnite ? 1 : .9*noise_.share(); }
-    void rest(gfx::Device& dev, int body) override { if (body==body_) { if (made_) release(dev); for (auto& m:craft_) free(dev,m); flocks_.clear(); } }
-    void shutdown(gfx::Device& dev) override { release(dev); for (auto& m:craft_) free(dev,m); flocks_.clear(); drop(dev); }
+    void rest(gfx::Device& dev, int body) override { if (body==body_) { if (made_) release(dev); for (auto& m:craft_) free(dev,m); for (auto& m:hulls_) free(dev,m); stale_=true; flocks_.clear(); } }
+    void shutdown(gfx::Device& dev) override { release(dev); for (auto& m:craft_) free(dev,m); for (auto& m:hulls_) free(dev,m); stale_=true; flocks_.clear(); drop(dev); matter_.shutdown(dev); laid_=false; }
     std::size_t triangles() const { std::size_t n=0; for (const auto& i:list_) n+=i.form->count/3; return n; }
     std::size_t bytes() const { return bytes_; }
 
@@ -217,7 +221,7 @@ private:
     }
     static void free(gfx::Device& dev, Made& m) { for (auto* b:{&m.points,&m.index}) if (b->valid()) dev.destroyBuffer(*b); m=Made{}; }
     void release(gfx::Device& dev) { const auto go=[&](Made& m) { free(dev,m); }; for (auto& s:stages_) go(s); stages_.clear(); for (auto* m:{&nose_[0],&nose_[1],&base_,&arm_,&load_}) go(*m); list_.clear(); made_=false; bytes_=0; }
-    void drop(gfx::Device& dev) { matter_.shutdown(dev); for (auto* p:{&pipe_,&castPipe_,&dotPipe_,&linePipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* s:{&shader_,&cast_,&dot_,&line_}) { if (s->valid()) dev.destroyShader(*s); *s={}; } noise_.shutdown(dev); march_.shutdown(dev); place_.shutdown(dev); flame_.shutdown(dev); }
+    void drop(gfx::Device& dev) { for (auto* p:{&pipe_,&castPipe_,&dotPipe_,&linePipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* s:{&shader_,&cast_,&dot_,&line_}) { if (s->valid()) dev.destroyShader(*s); *s={}; } noise_.shutdown(dev); march_.shutdown(dev); place_.shutdown(dev); flame_.shutdown(dev); }
 
     /// The satellites, the station and the ships that are told from this body.
     void flock(gfx::Device& dev, const Frame& f) {
@@ -230,6 +234,8 @@ private:
             if (reach_.station) { const auto q=seen(1,0,jd); const Vec up=planet::normalize(q.at), z=planet::normalize(planet::cross(up,q.nose)), x0=q.nose, y0=planet::cross(z,x0); const double rate=std::sqrt(.35*spec_.world.gravity/wide_), a=std::fmod(rate*std::remainder(jd-2451545,1.)*86400,2*planet::kPi); add(kWheel,q.at,x0*std::cos(a)+y0*std::sin(a),y0*std::cos(a)-x0*std::sin(a),z,R*30,49); } }
         for (int i=0;i<ships();++i) { const auto q=seen(2,i,jd); if (q.body!=f.body) continue; const Vec side=planet::normalize(planet::cross(q.nose,std::fabs(planet::dot(q.nose,sun))<.98 ? sun : planet::normalize(q.at))), x=planet::cross(side,q.nose); const bool far=ships_[std::size_t(i)].planet; if (!add(far ? kFar : kNear,q.at,side,x*-1.,q.nose,R*400,float(60+i)) || q.where.burns<=0) continue;
             Burning b; b.at=q.at-q.nose*(kShip/2); b.nose=q.nose; const float r=float(kShip*.075*.45); b.fire.how={float(q.where.burns),r*2.4f,r*40,.36f}; b.fire.tone={.62f,.60f,1.f,.03f}; b.fire.more={float(std::fmod(f.seconds,1000.)),3,900,1e6f}; b.fire.at.w=r; b.fire.way.w=r*1.38f; if (planet::length(b.at-f.eye)<4e5) o.fires.push_back(b); }
+        if (f.body==body_ && !berths_.empty()) { if (stale_) { for (auto& m:hulls_) free(dev,m); hulls_.assign(yard_.size(),{}); stale_=false; }
+            for (const auto& b:berths_) { if (b.hull<0 || b.hull>=int(yard_.size())) continue; auto& m=hulls_[std::size_t(b.hull)]; if (!m.points.valid()) { auto mesh=rocket::vessel(taste_,yard_[std::size_t(b.hull)]); m=load(dev,mesh); } Item i; i.form=&m; i.z=b.nose; i.x=b.side; i.y=planet::cross(i.z,i.x); i.at=b.at-i.z*(yard_[std::size_t(b.hull)].length/2); i.seed=float(80+b.hull); o.items.push_back(i); } }
         if (!o.items.empty() || !o.dots.empty()) flocks_[f.body]=std::move(o);
     }
     void dots(gfx::Device& dev, const Frame& f, const Flock& o) {
@@ -290,8 +296,8 @@ private:
 
     std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool lean_=false, paged_=false, instant_=false; int air_at_=1, body_=-1; double radius_=1, level_=NAN, t_=-60, glow_=0; SpaceportSpec spec_; rocket::Taste taste_; rocket::flight::Launch launch_; rocket::Rocket form_; rocket::Pad pad_; std::string error_;
     Vec up_, x_, y_, fireAt_, was_; Pose now_; bool made_=false, shown_=false, moved_=false, smoky_=false, fresh_=true, stood_=true; std::vector<Fall> falls_; std::vector<Made> stages_; Made nose_[2], base_, arm_, load_; std::vector<Item> list_; std::size_t bytes_=0; Fire fire_{}; CastLog log_;
-    double raised_=-1, watch_[2]{200,300}, stoodAt_=1e30; bool flies_=true; orbits::Reach reach_; orbits::Sky sky_; std::function<Vec(int,double,Vec)> into_; std::vector<orbits::Circle> round_; orbits::Circle home_; std::vector<orbits::Voyage> ships_; double wide_=30; std::array<Made,6> craft_; std::map<int,Flock> flocks_;
-    gfx::ShaderHandle shader_, cast_, dot_, line_; gfx::PipelineHandle pipe_, castPipe_, dotPipe_, linePipe_; rocket::Lift lift_; std::vector<Line> lines_; std::vector<double> sunk_; std::vector<float> upright_; double settled_=-1; Matter matter_; static constexpr int kMatter=8; Noise noise_; VolumePass march_; Program place_, flame_;
+    double raised_=-1, watch_[2]{200,300}, stoodAt_=1e30; bool flies_=true; orbits::Reach reach_; orbits::Sky sky_; std::function<Vec(int,double,Vec)> into_; std::vector<orbits::Circle> round_; orbits::Circle home_; std::vector<orbits::Voyage> ships_; double wide_=30; std::array<Made,6> craft_; std::vector<rocket::fleet::Vessel> yard_; std::vector<Berth> berths_; std::vector<Made> hulls_; bool stale_=true; std::map<int,Flock> flocks_;
+    gfx::ShaderHandle shader_, cast_, dot_, line_; gfx::PipelineHandle pipe_, castPipe_, dotPipe_, linePipe_; rocket::Lift lift_; std::vector<Line> lines_; std::vector<double> sunk_; std::vector<float> upright_; double settled_=-1; Matter matter_; bool laid_=false; static constexpr int kMatter=8; Noise noise_; VolumePass march_; Program place_, flame_;
 
     static constexpr const char* kBlock=R"(
 layout(std140) uniform U0 { vec4 cRight, cAhead, cUp, cAt, cSoil, cHow, cFire, cGlow; mat4 cClip; };
