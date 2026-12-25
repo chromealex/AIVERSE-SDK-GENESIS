@@ -39,7 +39,7 @@ struct Leviathan {
         // held up by fins, so those are wider there.
         const double cold=std::clamp(1.18-.014*sea.middleC,.72,1.3), g=std::clamp(sea.gravity/9.81,.2,3.), fins=std::clamp(.78+.22*g,.8,1.4);
         static constexpr std::array<std::array<float,3>,5> skins{{{.030f,.045f,.060f},{.070f,.022f,.026f},{.050f,.042f,.075f},{.026f,.055f,.050f},{.085f,.060f,.045f}}};
-        static constexpr std::array<std::array<float,3>,5> glows{{{.06f,.75f,1.f},{.10f,1.f,.62f},{.22f,.42f,1.f},{.05f,.92f,.88f},{.42f,.34f,1.f}}}, warm{{{1.f,.46f,.10f},{1.f,.22f,.34f},{1.f,.70f,.22f},{.86f,.28f,.95f},{.55f,1.f,.35f}}};
+        static constexpr std::array<std::array<float,3>,5> glows{{{.06f,.75f,1.f},{.10f,1.f,.62f},{.34f,.66f,1.35f},{.05f,.92f,.88f},{.72f,.50f,1.45f}}}, warm{{{1.f,.46f,.10f},{1.f,.22f,.34f},{1.f,.70f,.22f},{.86f,.28f,.95f},{.55f,1.f,.35f}}};
         const auto pick=[&](std::uint32_t salt) { return std::size_t(part(sea.seed,salt)*4.999); };
         std::vector<Kind> all; const std::size_t hue=pick(1), tint=pick(2), hot=pick(3);
         for (int i=0;i<3;++i) {

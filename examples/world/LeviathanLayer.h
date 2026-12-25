@@ -213,7 +213,7 @@ void main(){
   N=normalize(N-(g-N*dot(g,N))*.55); float near=1.-abs(dot(N,V));
   // Whatever brushes the skin lights up: a thin veil of living light along its outline, by which it is seen where no day comes. It is stronger where the body beats the water.
   float stir=.55+.45*knots(p/(L*.03)+vec3(0.,0.,-time*.25)).w; own+=gGlow.rgb*pow(near,2.8)*.15*stir*(part==4||part==5||part==3?0.:1.)*(.5+.8*lAim.w); own+=(gGlow.rgb+.12)*base*.42*(.35+.65*lAim.w)*(.35+.65*max(-dot(N,lUp.xyz),0.))*(1.+.8*grain);
-  vec3 day,lamp; lit(base,N,vP,ao,gloss,day,lamp); own*=5.2*flare*(.55+.45*lAim.w); own=own/(1.+.12*own);
+  vec3 day,lamp; lit(base,N,vP,ao,gloss,day,lamp); own*=8.6*flare*(.55+.45*lAim.w); own=own/(1.+.12*own);
   float there=gBelly.w; vec3 c=seen(vP,day,lamp)+carried(own,t); vec3 behind=waterGlow(-V,t,uKd.w,uUp.xyz,daylight(uA.w,uSun.w))*eyeAt();
   if(there<.999&&ign()>there) discard;
   if(alpha<.999){ vec3 body=(day*exp(-uLost.rgb*t))*eyeAt()+lamp*exp(-uLost.rgb*t); o=vec4(seaOut(body*alpha+behind*alpha+carried(own,t)),alpha); } else o=vec4(seaOut(c),1.); }
