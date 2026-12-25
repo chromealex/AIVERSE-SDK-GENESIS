@@ -101,4 +101,17 @@ inline Ascent beam(const World& w, double load=4e3, double hot=2800) {
     const double up=11; double t=0, h=0; while (h<a.top) { const double v=std::min(up,.4+t*.6); a.path.push_back({t,h,0,v,kPi/2,0,0}); const double dt=std::max(1.,std::min(h/v*.05,20.)); h+=v*dt; t+=dt; } a.path.push_back({t,a.top,0,0,kPi/2,0,0}); if (a.can) fly(ratio,true); a.span=a.path.back().along*w.radius; a.parts.push_back(a.path.back().t);
     return a;
 }
+/// What a planet and its living things give those who want to leave it. Whoever counts it (the history of a people) fills it in; nothing here asks who they are.
+struct Means {
+    Fibre fibre{4e8,1300,1.5};       // the strongest there is: Pa, kg/m3
+    double metal=0;                  // iron and copper within reach, 0..1: a river of iron needs tens of thousands of tonnes, a coil its wire
+    double film=.012;                // kg/m2 of a tight skin that light and gas do not get through; 0: none
+    double power=3e10;               // W that can be gathered in one place
+};
+/// The way that costs the least of those that the planet and the stuffs allow: a thread carries for the price of the climb, a river gives back what it is not
+/// robbed of, a beam lights every start anew. None: Rocket.
+inline Ascent choose(const World& w, const Means& m, double load, Belt* belt=nullptr) {
+    if (auto a=thread(w,m.fibre,load); a.can) return a; if (m.metal>=.3) { Belt b; if (auto a=river(w,load,29,&b); a.can) { if (belt) *belt=b; return a; } }
+    if (m.film>0) if (auto a=beam(w,load); a.can && a.power<=m.power) return a; return {};
+}
 } // namespace aiverse::genesis::ascent

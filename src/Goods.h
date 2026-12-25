@@ -64,6 +64,7 @@ inline void stock(Then& t) {
 struct Years {
     const choice::Home& home; const choice::Story& story; std::uint64_t seed; ph::Tale tale;
     Years(const choice::Home& h, const choice::Story& s, std::uint64_t code) : home(h), story(s), seed(code), tale(ph::unfold(h,s,code)) {}
+    Years(choice::Home&&, const choice::Story&, std::uint64_t)=delete; Years(const choice::Home&, choice::Story&&, std::uint64_t)=delete;      // both are looked at for as long as this lives
     Then at(double year) const {
         Then t; t.year=year; t.state=ph::stateOf(home,seed); const choice::Year* y=nullptr; for (const auto& q:story.years) if (q.year<=year) y=&q; t.patience=home.folk.patience; if (!y) { detail::stock(t); return t; }
         const double at_=std::max(y->people-y->away,1.); double c=0; for (float v:y->skill) c=std::max(c,double(v)); t.state.craft=c; t.state.people=at_; t.state.watts=y->homeW/at_; t.hand=std::max(1.,y->hand); t.spare=std::max(.1,t.hand-.9); for (int i=0;i<ph::kTurns;++i) t.state.known[std::size_t(i)]=tale.knew(ph::Turn(i),year);

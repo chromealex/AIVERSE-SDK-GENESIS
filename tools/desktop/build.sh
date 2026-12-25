@@ -6,8 +6,10 @@
 set -euo pipefail
 work=$(mkdir -p "${1:?Where to build}" && cd "$1" && pwd); here=$(cd "$(dirname "$0")" && pwd); from=https://github.com/chromealex/AIVERSE-SDK-GENESIS.git
 export TMPDIR="$work/tmp" PIP_CACHE_DIR="$work/tmp/pip" CLANG_MODULE_CACHE_PATH="$work/tmp/modules"; mkdir -p "$TMPDIR"
-for b in gh-pages cities; do
-  [ -d "$work/$b/.git" ] || git clone -q -c core.autocrlf=false --depth 1 --single-branch -b "$b" "$from" "$work/$b"
+for b in gh-pages cities; do      # the site is served from a repository of its own (HOME of examples/site.py); a copy cloned before the move is pointed there
+  url="$from"; [ "$b" = cities ] || url=https://github.com/chromealex/nemi.space.git
+  [ -d "$work/$b/.git" ] || git clone -q -c core.autocrlf=false --depth 1 --single-branch -b "$b" "$url" "$work/$b"
+  git -C "$work/$b" remote set-url origin "$url"
   git -C "$work/$b" fetch -q --depth 1 origin "$b" && git -C "$work/$b" reset -q --hard FETCH_HEAD
 done
 [ -x "$work/py/bin/python3" ] || { python3 -m venv "$work/py"; "$work/py/bin/pip" -q install numpy pillow; }

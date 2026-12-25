@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
         double year=0, land=0; std::sscanf(argv[a],"%lf:%lf",&year,&land); const auto m=people.at(year);
         cells::Site c; c.place=at.place; c.body=at.body; c.time=m.time; c.light=at.work.ground.flux; c.eyes=at.folk.bigEyes*(at.folk.day ? 1 : 3); c.people=std::min(at.folk.band,30); c.landHours=land;
         c.have=cells::stuffs(m.hands,c.body.heightM/4.5,c.time.fuelHours,c.soil,c.place.rainMm); pieces::lay(c,m.hands,c.body.heightM/4.5);
-        auto s=rooms::site(c,std::atoi(argv[4])); if (land>0) s.gapM=s.aroundM=6;      // where land is dear the neighbours stand close
+        auto s=rooms::site(c,std::atoi(argv[4]),&m.hands); if (land>0) s.gapM=s.aroundM=6;      // where land is dear the neighbours stand close
         std::vector<rooms::Kept> found(std::size_t(std::max(1,std::atoi(argv[2])))); std::vector<std::thread> hands;
         for (std::size_t i=0;i<found.size();++i) hands.emplace_back([&,i] { found[i]=rooms::live(s,std::uint64_t(std::atoll(argv[1]))+i); }); for (auto& h:hands) h.join();
         const rooms::Kept* best=&found[0]; for (const auto& f:found) if (f.sum.net>best->sum.net) best=&f;

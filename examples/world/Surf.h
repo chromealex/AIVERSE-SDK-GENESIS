@@ -8,6 +8,12 @@
 
 namespace genesis::world {
 
+/// Mean wind over an open sea, m/s. The light a planet gets drives its winds and friction on the surface stops them, density * wind^3, so with the share of the light that becomes
+/// wind held as it is over our seas (7 m/s), a dim star and thick air leave them calm: for Titan it gives 0.8 m/s, where no more than 1 is thought likely. light: of what the Earth gets.
+inline double seaWind(double light, double pressurePa, double celsius) {
+    const double dense=pressurePa/101325*288.15/std::max(celsius+273.15,40.); return dense>0 ? std::clamp(7*std::cbrt(std::max(light,0.)/dense),.4,14.) : 0;
+}
+
 class Surf {
     using Vec=planet::Vec;
 public:
