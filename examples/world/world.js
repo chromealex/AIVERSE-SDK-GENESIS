@@ -80,10 +80,10 @@ const poleOf = v => [((Math.atan2(v[1], v[0]) / RAD) + 360) % 360, Math.asin(Mat
 const bodyOf = (a, e, m, n, w) => ({ a, e, m, n, p: [Math.cos(w), 0, -Math.sin(w)], q: [-Math.sin(w), 0, -Math.cos(w)] });
 const linear = c => [1, 3, 5].map(i => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2);      // '#rrggbb'
 const steep = (v, lean, node) => { const t = lean * RAD, k = [Math.cos(node), 0, -Math.sin(node)], x = cross(k, v), d = (k[0] * v[0] + k[1] * v[1] + k[2] * v[2]) * (1 - Math.cos(t)); return v.map((c, i) => c * Math.cos(t) + x[i] * Math.sin(t) + k[i] * d); };
-// Rings nobody has photographed: bands and gaps of rust-grey rubble from a number; alpha is the light let through.
-const rubble = (seed, depth, bright = 1) => {
+// Rings nobody has photographed: bands and gaps of rust-grey rubble, or of another `tint`, from a number; alpha is the light let through.
+const rubble = (seed, depth, bright = 1, tint = [108, 95, 80]) => {
   const W = 2048, data = new Uint8Array(W * 4), rnd = i => { const x = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return x - Math.floor(x); }, wave = (x, f) => { const i = Math.floor(x * f), t = x * f - i, u = t * t * (3 - 2 * t); return rnd(i + f * 13) * (1 - u) + rnd(i + 1 + f * 13) * u; };
-  for (let i = 0; i < W; i++) { const x = i / W, thick = depth * Math.min(1, .35 + .5 * wave(x, 7) + .35 * wave(x, 41) + .2 * wave(x, 190)) * Math.min(1, x * 12, (1 - x) * 18) * (Math.abs(x - .7) < .012 ? .04 : 1), tone = bright * (.8 + .2 * wave(x, 23)); [108, 95, 80].forEach((v, k) => { data[i * 4 + k] = v * tone; }); data[i * 4 + 3] = 255 * Math.exp(-thick); }
+  for (let i = 0; i < W; i++) { const x = i / W, thick = depth * Math.min(1, .35 + .5 * wave(x, 7) + .35 * wave(x, 41) + .2 * wave(x, 190)) * Math.min(1, x * 12, (1 - x) * 18) * (Math.abs(x - .7) < .012 ? .04 : 1), tone = bright * (.8 + .2 * wave(x, 23)); tint.forEach((v, k) => { data[i * 4 + k] = v * tone; }); data[i * 4 + 3] = 255 * Math.exp(-thick); }
   return { width: W, height: 1, data };
 };
 function other(q, infos, epoch = 0) {
@@ -111,7 +111,7 @@ function other(q, infos, epoch = 0) {
     const g = infos[p.id], a = drawn(p.id + ' apsis') * 2 * Math.PI, days = 360 / p.days, b = { id: p.id, parent: 0, radius: g ? g.radiusKm * 1000 : p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: g ? [1, .95, .9].map(c => c * (p.bright || .2)) : p.radiusEarth > 1.64 ? [.34, .36, .38] : [.2, .16, .13],
       ...bodyOf(p.au * AU, p.e, p.phase != null ? since(p.phase, p.days) : drawn(p.id + ' phase') * 2 * Math.PI, 2 * Math.PI / p.days, p.apsis ?? a), info: g, assumed: ['phase', 'tiltDeg', 'dayHours', 'radiusEarth'].filter(k => p[k] == null || (p.estimated || []).includes(k)) };       // in the plane of the star's equator
     if (round) b.round = true; if (q.cinema) b.cinema = true; if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.lean) { b.p = steep(b.p, p.lean, p.node || 0); b.q = steep(b.q, p.lean, p.node || 0); } if (p.surge) b.surge = p.surge; if (p.clock && pit) b.clock = { orbit: p.clock, spin: pit.spin }; if (p.camp) b.camp = p.camp; if (p.station) b.station = p.station; if (p.halls) b.halls = p.halls; if (p.sandworm) b.sandworm = p.sandworm; if (p.ridger) b.ridger = p.ridger; if (p.pillar) b.pillar = p.pillar; if (p.spires) b.spires = p.spires;
-    if (Array.isArray(p.color)) b.color = p.color; else if (p.color && !p.bright) b.color = linear(p.color); if (p.rings) { b.rings = [p.rings.inner * b.radius, p.rings.outer * b.radius]; b.ringPicture = p.rings.picture || rubble(p.rings.seed || 1, p.rings.depth || 2, p.rings.bright); }
+    if (Array.isArray(p.color)) b.color = p.color; else if (p.color && !p.bright) b.color = linear(p.color); if (p.rings) { b.rings = [p.rings.inner * b.radius, p.rings.outer * b.radius]; b.ringPicture = p.rings.picture || rubble(p.rings.seed || 1, p.rings.depth || 2, p.rings.bright, p.rings.tint); }
     if (p.dayHours === 0 || p.dayHours == null && (g ? g.locked : !p.gas || p.gas.locked)) Object.assign(b, { pole: [...poleOf(n), 0, 0], faces: true });
     else b.pole = [...poleOf(lean(n, lean(to, aside, (p.season ?? drawn(p.id + ' season')) * 2 * Math.PI), (p.tiltDeg ?? (g && g.tiltDeg || 0)) * RAD)), 0, 360 / ((p.dayHours || (g ? g.dayHours || 24 : p.gas && p.gas.hours || 10)) / 24) + days];
     // A planet without a ground: its clouds, colours and map are worked out from its numbers by gas.js; until that is here it is a plain ball.

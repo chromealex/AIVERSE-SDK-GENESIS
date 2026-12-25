@@ -43,7 +43,7 @@ public:
             Cover& c=cover[j*w+i];
             for (int e=0;e<3;++e) { const double was=c.color[e]/255., all=firn[e]+(clear[e]-firn[e])*s.blue; c.color[e]=byte(std::sqrt(was*was+(all-was*was)*own)); }
             const auto to=[&](std::uint8_t& a, double b) { a=byte(a/255.+(b-a/255.)*own); };
-            const double lies=(1-s.blue)*(1-.48*s.torn); to(c.snow,lies); to(c.ice,1-lies);      // under deep snow the shader takes a wall for rock: torn ice says it is ice to(c.rock,0); to(c.sand,0); to(c.soil,0); if (own>.5) c.clear=255;
+            const double lies=(1-s.blue)*(1-.48*s.torn); to(c.snow,lies); to(c.ice,1-lies); to(c.rock,0); to(c.sand,0); to(c.soil,0); if (own>.5) c.clear=255;      // under deep snow the shader takes a wall for rock: torn ice says it is ice
         }
     }
 
