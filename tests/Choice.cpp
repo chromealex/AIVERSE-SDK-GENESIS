@@ -40,6 +40,7 @@ int main(int argc, char** argv) {
     // What must keep them from it. Nobody tells them: the numbers of the planet or of the people are other, the rest is the same.
     const auto& v=all[0].home; { const auto a=live(v,-10000,3000), b=live(v,-10000,3000); bool same=a.choices.size()==b.choices.size() && a.years.size()==b.years.size(); for (std::size_t i=0;same && i<a.years.size();++i) same=a.years[i].people==b.years[i].people && a.years[i].cover==b.years[i].cover; need(same,"Vihor","not the same twice"); }
     { auto h=v; h.folk.calms=1; const auto s=live(h,-10000,9000); need(s.years.back().cover<1e-6 && s.ends==Held::Content,"calm","a people that stops growing in ease needs no sphere"); }
+    { auto h=all[2].home; h.folk.calms=.9; need(live(h,-10000,12500).years.back().cover<1e-3,"calmer Lethe","a sphere without the need of it"); }      // a fifth of a percent a year is not enough for them
     { auto h=v; h.bodies.clear(); const auto s=live(h,-10000,9000); need(s.years.back().cover<1e-9 && s.ends==Held::Matter,"no bodies","made of nothing"); }
     { auto h=v; h.ground.gravityG=2.5; h.ground.radius*=1.8; h.ground.of(); const auto s=live(h,-10000,9000); need(marks(s).up>1e8 && s.ends==Held::Bound,"heavy","leaves a planet that cannot be left"); }
     { auto h=all[1].home; h.ground.grow=.05; const auto s=live(h,-10000,9000); need(marks(s).up>1e8 && s.years.back().people<1e7,"bare","rich where nothing grows"); }
