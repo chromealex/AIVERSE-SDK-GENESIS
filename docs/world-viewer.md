@@ -109,6 +109,11 @@
 
 - Колесо идёт от 2 см до вида на всю Солнечную систему, `pan()` тянет грунт за рукой, `turn()` меняет наклон и курс.
 - Издалека точка под указателем держится поворотом всей камеры вокруг тела. Ниже 3% радиуса (при пологом взгляде по высоте глаза, а не по расстоянию до точки) камера идёт к ней по прямой и не поворачивается: иначе у гребня она прыгает на километры. Без указателя, от кнопок и ползунка, держится середина кадра.
+- Высоту земли камера берёт с того куска, который нарисован. Рядом с картинкой, где ничего не нарисовано, сначала спрашивается кусок, загруженный целиком, и только потом более мелкие
+  черновики: они знают лишь широкие формы и в горах лежат до 35 м в стороне, а камера натыкалась там на стену в воздухе (`Ground::lie`, проверка `world_ground`). Когда черновик в самой картинке сменяется более низкой
+  настоящей землёй, камера опускается за несколько десятых секунды, а не за один кадр.
+- Когда точка в середине кадра дальше трёх высот глаза (пологий взгляд над холмами), `turn()` поворачивает голову на месте, а не обводит камеру вокруг этой точки, и `pan()` идёт по высоте, а не по расстоянию до неё.
+- Глаз хранится в осях пространства, а планета между кадрами поворачивается. Поэтому `step()` сначала переносит прошлый кадр вместе с грунтом, и только потом кто-то берёт его за начало пути.
 - Наружу наклон и курс уходят вместе с расстоянием, не больше 2,6° за кадр. `rise()` проходит весь путь к обзору над дневной стороной.
 - `fly()` отходит, пока в кадре не окажутся оба тела, и подлетает. Размеры настоящие, на вершине оба тела точки: их показывают подписи.
   К другой звезде путь идёт над Галактикой. От грунта сначала подъём. Новый выбор на лету продолжает движение с того же места.
@@ -209,6 +214,9 @@
   У Титана отдельных облаков нет, его дымка стоит.
 - До десяти циклонов рождаются, крутятся против часовой стрелки на севере и по часовой на юге, сносятся поясом и исчезают. У планеты,
   которая вращается медленно, их три.
+- Между погодой (от 100 км) и клубами (около 3 км) стоят гряды облаков от 4 до 30 км с просветами между ними (`flock` в `kBody`), а сами клубы
+  местами мельче, местами крупнее. Без гряд с высоты 50-500 км все завитки были одного размера и читались как повторённая плитка. Высота
+  верхушек тем ровнее, чем мельче деталь (`up` в `torn()`): иначе вокруг камеры проступал квадрат более подробного листа погоды.
 - Вблизи крупные клубы проходят друг сквозь друга, мелкие поднимаются. Просветы вокруг камеры делаются только внутри облаков.
 - Тень на всём, что под облаками, снята с них самих и едет вместе с ними: [свет сквозь облака](#свет-сквозь-облака).
 - Настоящий ветер с орбиты не виден. Время погоды идёт быстрее: у грунта как есть, каждые 500 м высоты прибавляют единицу, с орбиты до
@@ -549,6 +557,13 @@
 - Дороже всего в лесу то, что у самой камеры. Хвоинки ближе 2,6 м это тысячи полосок на ветке, поэтому у них свои редкие сетки (`strip`
   в `Closeup.h`), а листья и кора вне кадра не рисуются. Пропускать деревья, закрытые передними кронами, пробовали: карточек изнутри леса
   становится в шесть раз меньше, кадр от этого не быстрее, а список на ходу строится вдвое дольше.
+- **Корни и склон** (`examples/world/Roots.h`, тест `world_roots`). Модель сделана для ровной земли, поэтому на склоне низ дерева следует за
+  грунтом: ближе к земле сильнее, ствол выше и крона остаются на месте. Вниз по склону корни тянутся дальше, вверх уходят в гору. То же считает шейдер
+  (`rootLaid`) и код для коры и листьев у самого глаза (`roots::laid`): править их вместе. Наклон меряет `plant()` и кладёт в `Tree::kind`
+  рядом с номером породы (`fallCode`, `kindOf`, `fallOf`), поэтому дерево занимает столько же памяти. У взрослого дерева его дают три точки
+  вокруг ствола, у подлеска и цветов сетка плитки.
+- Породы из файлов пришли без корней: `Forest::rooted` добавляет их к двум ближним сеткам, вид корней у каждой породы свой (`roots::style`).
+  Породы, выращенные на месте, растят корни сами (`src/FloraWood.h`). Карточки (дальше 12 крон, на телефоне 4) по склону не гнутся.
 - Одно из 45 хвойных деревьев умерло стоя (форма `kDead`: без хвои, серебристая древесина), одно из 70 рыжеет. Это выбор для вида, не учёт.
 - Между Скалистыми горами и Тихим океаном, 38-61 градус северной широты, лес хвойный и в тёплых долинах (`coniferCoast`). Хвойные и деревья
   влажных тропиков стоят теснее других: у них третья решётка мест.
@@ -1164,7 +1179,9 @@ The archive answers with tiles down to zoom 15 everywhere, but most of the land 
 
 **The eye goes by what is drawn.** `Ground::height` answers with the finest loaded tile, which may not be in the picture yet and can lie tens of metres off the one that is. The camera, a walker and the instruments therefore ask `Ground::lie`: the drawn ground (`Ground::drawn`), and the loaded one only where nothing is drawn. When the tiles of a new picture lie higher, the eye is lifted and they are chosen again before anything is drawn. `view.walls()` names the highest step between two tiles of the picture, in pixels.
 
-**A chosen place comes before everything else.** From the press on, `Ground::scout` asks for the ground the picture will show at the end of the flight (`Course::bound`, `over`), all its levels at once, as drafts; the ground passed on the way comes after it. The houses of a town there are asked for at the same time (`Cities::bound`). A flight over the same body brings the eye to the place in about two seconds (`Course::glide`).
+**A chosen place comes before everything else.** From the press on, `Ground::scout` asks for the ground the picture will show at the end of the flight (`Course::bound`, `over`), all its levels at once, as drafts; the ground passed on the way comes after it. The houses of a town there are asked for at the same time (`Cities::bound`). A flight over the same body brings the eye to the place in about two seconds (`Course::glide`) when the place is there by then.
+
+**The camera and the place come together.** `Ground::scout` tells how much of the picture at the end of the flight is here, the layers tell the same of what stands there (`Layer::ahead`: trees, grass, stones, landmarks; all of it is asked for from the press on), and `Arrival` in `Course.h` makes seconds of it: first by how long the last places took, then by the pace of this one. `Course::expect` spreads the rest of the way over those seconds, so the whole flight is a little slower from its beginning on and never stands before the ground. The way down to the place itself and to what lies under the eye is asked for first and to the bottom, four tiles a level, the rest of the picture behind it; so the middle of the picture is sharp when the camera comes, however little of the rest is here. It is held back for five seconds at most (`kLinger`); after 2.5 s without anything new, or once 92 % is here, nobody waits any longer. The film of the Universe, other ages and stills keep their own clock. A pointer over the name of a place asks for its ground before the press (`view.scout(q)`), behind everything in the picture. Checks: `world_course`, `world_ground` ("ahead"); `view.ahead` tells the two shares.
 
 Drafts of the Earth read **packed heights**: all land up to zoom 9, wavelets of the difference to the wider tile, some 2 KB a tile instead of 75 (the codec of the application, `tools/desktop/Relief.h`). They lie in the branch `relief` as `index.bin`, `0.bin` and `1.bin`, 192 MB, made by `tools/globe/earth_relief.py`; the option `relief` of `mount` (`--relief` of `site.py`) names the address. One worker reads them by pieces and unpacks for all (`Relief.cpp`). If the branch does not answer, the archive above serves the drafts as before. Levels that need no more than zoom 9 are whole at once; the others are asked for again in full.
 
