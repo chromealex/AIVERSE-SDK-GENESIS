@@ -238,6 +238,8 @@ inline double hollow(const Pyramid& p, int side, double u, double z) {
     if (&p==&kPyramids[2] && side==1) d+=5.5*ease(5.5,2.2,std::fabs(u+1.5*cloud(z,3,7,44)))*ease(5,9,z)*ease(44,30,z);      // the breach of 1196
     return d;
 }
+/// The top of the casing has crumbled to a blunt point: metres inwards.
+inline double blunt(const Pyramid& p, double z) { return p.cap<p.high ? 3.4*std::pow(ease(p.high-6,p.high+1.5,z),1.3) : 0; }
 inline void pyramid(Masonry& m, const Own& own, const Pyramid& p, int detail) {
     if (!own.near(p.x,p.y,p.a*1.5)) return;
     const auto z=courses(p); const int n=int(z.size())-1; const double t=p.turn*kPi/180, co=std::cos(t), si=std::sin(t); const auto seed=std::uint32_t(p.x*3+9000);
@@ -246,12 +248,21 @@ inline void pyramid(Masonry& m, const Own& own, const Pyramid& p, int detail) {
     m.ground=p.level; m.sky=1; m.wear=.6; const double cap=p.cap;
     const auto capped=[&](int side, double u, double h) { return h>cap+3.2*cloud(u+side*311,h,11,45)+1.6*cloud(u+side*311,h,3,46); };
     const auto skirted=[&](int side, double u, double h) { return p.skirt>0 && h<p.skirt*(.55+.6*cloud(u+side*200,h,15,47)); };
-    if (detail>1) {      // slopes, the shader has the courses
-        const int rows=detail==2 ? 14 : detail==3 ? 8 : 4, cols=rows; std::vector<double> h; for (int i=0;i<=rows;++i) h.push_back(p.high*i/rows); if (cap<p.high) { std::erase_if(h,[&](double q) { return std::fabs(q-cap)<6; }); for (const double q:{cap-.7,cap+.7}) h.push_back(q); std::sort(h.begin(),h.end()); }
-        for (int side=0;side<4;++side) for (std::size_t j=0;j+1<h.size();++j) for (int i=0;i<cols;++i) {
-            const auto at=[&](int a, double q) { const bool c=q>cap; if (std::fabs(q-cap)<1 && a>0 && a<cols) { const double u=(wide(side)-q*p.run)*(2.*a/cols-1); q+=3.2*cloud(u+side*311,cap,11,45)+1.6*cloud(u+side*311,cap,3,46); } const double w=(wide(side)-q*p.run-(c ? 0 : p.inset+.6*p.rough))*(2.*a/cols-1), in=c ? 0 : p.inset+.3*p.rough+(detail==2 && a>0 && a<cols ? hollow(p,side,w,q)*.8 : .3*p.rough); return Masonry::Corner3{place(side,deep(side)-q*p.run-in,w,q),w,q}; };
-            m.stuff=(h[j]+h[j+1])/2>cap ? Casing : Stepped; m.tone=.5; const Masonry::Corner3 face[4]{at(i,h[j]),at(i+1,h[j]),at(i+1,h[j+1]),at(i,h[j+1])}; cutTo(m,own,face,detail==2 ? 1.6 : .4); }
-        if (own(p.x,p.y)) { const double a=std::max(p.a-p.high*p.run-p.inset*.2,.4), b=std::max(p.b-p.high*p.run-p.inset*.2,.4); m.stuff=Rubble; m.quad({place(0,a,-b,p.high),0,0},{place(0,a,b,p.high),2*b,0},{place(0,-a,b,p.high),2*b,2*a},{place(0,-a,-b,p.high),0,2*a}); }
+    if (detail>1) {
+        // From afar: some courses as one step, each piece of it as deep in the face as the stones there. Farther still slopes, the shader has the courses.
+        const bool steps=detail<4; const auto parts=[&](double l, double a, double b) { return detail>4 ? 4 : std::max(6,int(std::lround(l/(detail==2 ? a : detail==3 ? b : 10)))); }; const int rows=parts(p.high,1.5,2.3), cols=parts(2*p.a,5.5,9);
+        const auto edge=[&](int side, double u) { return cap+3.2*cloud(u+side*311,cap,11,45)+1.6*cloud(u+side*311,cap,3,46); };
+        const auto in=[&](int side, double u, double q, int a) { const double e=std::clamp(u,-wide(side)+q*p.run,wide(side)-q*p.run); return p.inset+.3*p.rough+hollow(p,side,e,q)*(a<=0 || a>=cols ? .55 : 1)+(steps ? .5*p.rough*dice(seed+std::uint32_t(side*977+a),std::uint32_t(std::lround(q*8)),71) : 0); };
+        const auto piece=[&](Masonry::Corner3 a, Masonry::Corner3 b, Masonry::Corner3 c, Masonry::Corner3 d) { const Masonry::Corner3 f[4]{a,b,c,d}; cutTo(m,own,f,detail==2 ? 1.6 : .4); };
+        const double end=std::min(cap-1.5,p.high); for (int side=0;side<4;++side) for (int j=0;j<rows;++j) {
+            const double q0=end*j/rows, q1=end*(j+1)/rows, q2=end*std::min(j+2,rows)/rows; const auto at=[&](int a, double run, double z, int row) { const double full=wide(side)-run*p.run, u=full*(2.*a/cols-1), d=in(side,u,end*row/rows,a); const double w=a<=0 ? -full+d : a>=cols ? full-d : u; return Masonry::Corner3{place(side,deep(side)-run*p.run-d,w,z),w,z}; };
+            for (int i=0;i<cols;++i) { m.tone=steps ? dice(seed+std::uint32_t(side*31+i),std::uint32_t(j),72) : .5; m.stuff=Stepped;
+                if (!steps) { piece(at(i,q0,q0,j),at(i+1,q0,q0,j),at(i+1,q1,q1,j+1),at(i,q1,q1,j+1)); continue; }
+                piece(at(i,q1,q0,j),at(i+1,q1,q0,j),at(i+1,q1,q1,j),at(i,q1,q1,j)); if (j+1<rows || cap<p.high) { m.stuff=Rubble; piece(at(i,q1,q1,j),at(i+1,q1,q1,j),at(i+1,q2+(j+1<rows ? 0 : .8),q1,j+1),at(i,q2+(j+1<rows ? 0 : .8),q1,j+1)); } } }
+        if (cap<p.high) for (int side=0;side<4;++side) { const int n=detail>3 ? 6 : 22, up=detail>3 ? 2 : 6;      // the casing that is left, with a broken edge
+            const auto at=[&](int a, int j, double in) { const double full0=wide(side)-cap*p.run, low=edge(side,full0*(2.*a/n-1)), q=low+(p.high-low)*j/up, full=wide(side)-q*p.run-blunt(p,q), w=full*(2.*a/n-1); return Masonry::Corner3{place(side,deep(side)-q*p.run-blunt(p,q)-in,a==0 ? -full+in : a==n ? full-in : w,q),w,q}; };
+            for (int i=0;i<n;++i) { m.stuff=Casing; m.tone=.5; for (int j=0;j<up;++j) piece(at(i,j,0),at(i+1,j,0),at(i+1,j+1,0),at(i,j+1,0)); m.stuff=Rubble; m.sky=.4; piece(at(i,0,3.2),at(i+1,0,3.2),at(i+1,0,0),at(i,0,0)); auto a=at(i,0,2.6), b=at(i+1,0,2.6), c=b, d=a; a.at.z-=6; b.at.z-=6; piece(a,b,c,d); m.sky=1; } }
+        if (own(p.x,p.y)) { const double a=std::max(p.a-p.high*p.run-(cap<p.high ? blunt(p,p.high) : p.inset),.4), b=std::max(p.b-p.high*p.run-(cap<p.high ? blunt(p,p.high) : p.inset),.4); m.stuff=Rubble; m.quad({place(0,a,-b,p.high),0,0},{place(0,a,b,p.high),2*b,0},{place(0,-a,b,p.high),2*b,2*a},{place(0,-a,-b,p.high),0,2*a}); }
         return;
     }
     for (int side=0;side<4;++side) for (int k=0;k<n;++k) {
@@ -268,7 +279,7 @@ inline void pyramid(Masonry& m, const Own& own, const Pyramid& p, int detail) {
             const Stone s=stone(i); const double u0=cut(i), u1=cut(i+1); const auto here=[&](double u) { const P3 q=place(side,D-s.in,u,z0); return own(q.x,q.y); }; if (!here((u0+u1)/2) && !(detail && (here(u0) || here(u1)))) { last=s; continue; }      // the longer stones of a coarser tile reach over its border
             m.stuff=s.s; m.tone=dice(row,std::uint32_t(i),5); const double f=D-s.in, sag=s.cap ? 0 : .05*dice(row,std::uint32_t(i),6), top=z1-sag, foot=k ? z0-(s.cap ? 0 : .09) : -2.2;
             if (s.cap) {      // smooth casing: the slope itself
-                const double g0=deep(side)-z0*p.run, g1=deep(side)-z1*p.run; const auto at=[&](double g, double u, double h, bool rim) { if (rim) u=std::copysign(wide(side)-h*p.run,u); return Masonry::Corner3{place(side,g,u,h),u,h}; }; const bool low=!i, high=i+1==many; m.quad(at(g0,u0,z0,low),at(g0,u1,z0,high),at(g1,u1,z1,high),at(g1,u0,z1,low));      // the casing goes out to the very edge
+                const double g0=deep(side)-z0*p.run, g1=deep(side)-z1*p.run; const auto at=[&](double g, double u, double h, bool rim) { if (rim) u=std::copysign(wide(side)-h*p.run-blunt(p,h),u); g-=blunt(p,h); return Masonry::Corner3{place(side,g,u,h),u,h}; }; const bool low=!i, high=i+1==many; m.quad(at(g0,u0,z0,low),at(g0,u1,z0,high),at(g1,u1,z1,high),at(g1,u0,z1,low));      // the casing goes out to the very edge
                 if (!capped(side,(u0+u1)/2,z0-.7)) { m.sky=.45; m.face(place(side,g0-3,u0,z0),place(side,g0-3,u1,z0),place(side,g0,u1,z0),place(side,g0,u0,z0)); m.sky=1; }
                 if (!last.cap) m.face(place(side,g0-3,u0,z0),place(side,g0,u0,z0),place(side,g1,u0,z1),place(side,g1-3,u0,z1)); if (i+1>=many || !stone(i+1).cap) m.face(place(side,g0,u1,z0),place(side,g0-3,u1,z0),place(side,g1-3,u1,z1),place(side,g1,u1,z1)); last=s; continue; }
             m.face(place(side,f,u0,foot),place(side,f,u1,foot),place(side,f,u1,top),place(side,f,u0,top));
@@ -277,7 +288,7 @@ inline void pyramid(Masonry& m, const Own& own, const Pyramid& p, int detail) {
             const Stone next=stone(i+1); if (last.in>s.in+.015) m.face(place(side,D-last.in-.05,u0,foot),place(side,f,u0,foot),place(side,f,u0,top),place(side,D-last.in-.05,u0,top)); if (next.in>s.in+.015) m.face(place(side,f,u1,foot),place(side,D-next.in-.05,u1,foot),place(side,D-next.in-.05,u1,top),place(side,f,u1,top));
             last=s; }
     }
-    if (own(p.x,p.y)) { const double a=std::max(p.a-p.high*p.run,.6), b=std::max(p.b-p.high*p.run,.6); m.stuff=Rubble; m.tone=.5; m.quad({place(0,a,-b,p.high-.1),0,0},{place(0,a,b,p.high-.1),2*b,0},{place(0,-a,b,p.high-.1),2*b,2*a},{place(0,-a,-b,p.high-.1),0,2*a}); }
+    if (own(p.x,p.y)) { double a=std::max(p.a-p.high*p.run,.6), b=std::max(p.b-p.high*p.run,.6); m.stuff=Rubble; m.tone=.5; const double off=blunt(p,p.high); a-=off; b-=off; m.quad({place(0,a,-b,p.high-.1),0,0},{place(0,a,b,p.high-.1),2*b,0},{place(0,-a,b,p.high-.1),2*b,2*a},{place(0,-a,-b,p.high-.1),0,2*a}); }
     // Fallen stones round the foot, half in the sand.
     const double cell=1.7; const int x0=int(std::floor((own.x-own.r)/cell)), x1=int((own.x+own.r)/cell)+1, y0=int(std::floor((own.y-own.r)/cell)), y1=int((own.y+own.r)/cell)+1;
     for (int j=y0;j<=y1;++j) for (int i=x0;i<=x1;++i) { const auto a=std::uint32_t(i+50000), b=std::uint32_t(j+50000); const double x=(i+dice(a,b,1))*cell, y=(j+dice(a,b,2))*cell, d=apart(p,x,y); if (d<-1.2 || d>26 || dice(a,b,3)>.42*std::exp(-std::max(d,0.)/6.5)*(.6+.8*ease(-.3,.5,cloud(x,y,23,48))) || !own(x,y)) continue;
@@ -296,13 +307,35 @@ inline void tomb(Masonry& m, const Own& own, double x, double y, double a, doubl
         m.stuff=Rubble; if (next>0) { const double N=a-next, M=b-next; const double d[5][2]{{-N,-M},{N,-M},{N,M},{-N,M},{-N,-M}}; for (int e=0;e<4;++e) m.face(at(c[e][0],c[e][1],h1),at(c[e+1][0],c[e+1][1],h1),at(d[e+1][0],d[e+1][1],h1),at(d[e][0],d[e][1],h1)); }
         else { const int nx=detail<2 ? std::max(1,int(2*A/2.4)) : 1, ny=detail<2 ? std::max(1,int(2*B/2.4)) : 1; const auto roof=[&](int i, int j) { const double u=A*(2.*i/nx-1), v=B*(2.*j/ny-1); const bool rim=!i || !j || i==nx || j==ny; return Masonry::Corner3{at(u,v,h1+ruin(u,v)-(rim ? 0 : .35+.3*cloud(x+u,y+v,3,52))),u,v}; }; for (int j=0;j<ny;++j) for (int i=0;i<nx;++i) m.quad(roof(i,j),roof(i+1,j),roof(i+1,j+1),roof(i,j+1)); } }
 }
-/// The temple before the Sphinx and the one of the valley beside it: thick walls of great stones round a court with pillars.
+/// A stone of many tons; o: its middle, h: half its sides.
+inline void megalith(Masonry& m, P3 o, P3 h, std::uint32_t seed, bool fine) {
+    if (!fine) { m.box(o,{1,0,0},{0,1,0},{0,0,1},h.x,h.y,h.z); return; }
+    // A box with worn edges, eaten along its beds; it has no bottom.
+    const double r=std::min({.30+.22*dice(seed,1),h.x*.45,h.y*.45,h.z*.45}), H[3]{h.x,h.y,h.z}; constexpr int N=4;
+    for (int f=0;f<5;++f) {
+        const int a=f<2 ? 0 : f<4 ? 1 : 2, b=(a+1)%3, c=(a+2)%3; const double way=f==1 || f==3 ? -1 : 1; const auto along=[&](int axis, int i) { const double k=1-r/H[axis]; const double at[N+1]{-1,-k,0,k,1}; return at[i]*H[axis]; }; std::uint32_t at[N+1][N+1];
+        for (int j=0;j<=N;++j) for (int i=0;i<=N;++i) {
+            double q[3], in[3], d[3], l=0; q[a]=way*H[a]; q[b]=along(b,i); q[c]=along(c,j); for (int k=0;k<3;++k) { in[k]=std::clamp(q[k],-(H[k]-r),H[k]-r); d[k]=q[k]-in[k]; l+=d[k]*d[k]; } l=std::sqrt(l); for (auto& v:d) v/=l;
+            const P3 w{o.x+q[0],o.y+q[1],o.z+q[2]}; const double bed=cloud(w.x*.35+w.y*.35,w.z*2.6,1,83+seed%7), pit=cloud(w.x*1.1+w.z,w.y*1.1-w.z,1,84); const double out=r+(std::fabs(d[2])<.7 ? .20*bed : .06*bed)+.16*pit-.05;
+            m.sky=.5+.45*std::clamp(1-std::max(std::fabs(q[b])/H[b],std::fabs(q[c])/H[c]),0.,.35)/.35; const P3 n{d[0],d[1],d[2]}; at[j][i]=m.point({o.x+in[0]+d[0]*out,o.y+in[1]+d[1]*out,o.z+in[2]+d[2]*out},n,a==0 ? q[1] : q[0],a==2 ? q[1] : q[2]); }
+        for (int j=0;j<N;++j) for (int i=0;i<N;++i) for (const auto [u,v]:way>0 ? std::array<std::pair<int,int>,6>{{{0,0},{1,0},{1,1},{0,0},{1,1},{0,1}}} : std::array<std::pair<int,int>,6>{{{0,0},{1,1},{1,0},{0,0},{0,1},{1,1}}}) m.index.push_back(at[j+v][i+u]); }
+}
+/// The temple before the Sphinx and the one of the valley beside it: walls of blocks of many tons round a court with pillars, their granite long gone.
 inline void temple(Masonry& m, const Own& own, double x, double y, double a, double b, double high, Stuff inner, int detail) {
-    if (!own(x,y)) return; const double z=gizaLand(x,y); m.ground=z; m.sky=.9; m.wear=.6; m.tone=.4; const double t=3.6; const P3 X{1,0,0}, Y{0,1,0}, Z{0,0,1};
-    const auto block=[&](double u, double v, double hu, double hv, double h, Stuff s) { m.stuff=s; m.box({x+u,y+v,z+h/2-1},X,Y,Z,hu,hv,h/2+1); };
-    if (detail>3) { block(0,0,a,b,high*.75,Courses); return; }
-    const auto wall=[&](double u, double v, double hu, double hv) { const bool lies=hu>hv; const double l=lies ? hu : hv; const int parts=detail<2 ? std::max(1,int(l/2.2)) : 2; for (int i=0;i<parts;++i) { const double f=l*((2.*i+1)/parts-1), h=high*(.72+.28*cloud(x+u+(lies ? f : 0),y+v+(lies ? 0 : f),8,53)); block(u+(lies ? f : 0),v+(lies ? 0 : f),lies ? l/parts : hu,lies ? hv : l/parts,h,Courses); } };
-    wall(0,b-t/2,a,t/2); wall(0,-b+t/2,a,t/2); wall(-a+t/2,0,t/2,b-t); for (const double v:{-.62,0.,.62}) wall(a-t/2,v*b,t/2,b*.24);
+    if (!own(x,y)) return; const double z=gizaLand(x,y); m.ground=z; m.sky=.9; m.wear=.6; m.tone=.4; const double t=3.6;
+    const auto block=[&](double u, double v, double hu, double hv, double h, Stuff s) { m.stuff=s; m.box({x+u,y+v,z+h/2-1},{1,0,0},{0,1,0},{0,0,1},hu,hv,h/2+1); };
+    if (detail>3) { block(0,0,a,b,high*.75,Bedrock); return; }
+    const auto wall=[&](double u, double v, double hu, double hv, std::uint32_t id) {
+        const bool lies=hu>hv; const double l=lies ? hu : hv, thick=lies ? hv : hu; id+=std::uint32_t(std::lround(x*7+y*13));
+        if (detail>1) { for (int i=0;i<6;++i) { const double f=l*((2.*i+1)/6-1), h=high*(.66+.34*cloud(x+u+(lies ? f : 0),y+v+(lies ? 0 : f),9,53)); block(u+(lies ? f : 0),v+(lies ? 0 : f),lies ? l/6 : hu,lies ? hv : l/6,h,Bedrock); } return; }
+        double low=-1; for (int row=0;low<high;++row) {      // courses of unlike height, blocks of unlike length; the top ones are missing here and there
+            const double tall=1.25+.75*dice(id,std::uint32_t(row),1); double from=-l-1.6*dice(id,std::uint32_t(row),2);
+            for (int i=0;from<l;++i) { const auto seed=mix(id,std::uint32_t(row*64+i),9); const double to=from+2+2.9*dice(seed,2), f0=std::max(from,-l), f1=l-to<.9 ? l : std::min(to,l); from=f1; const double mid=(f0+f1)/2; if (f1-f0<.3) continue;
+                const double top=high*(.86+.42*cloud(x+u+(lies ? mid : 0),y+v+(lies ? 0 : mid),9,53)); if (low>.5 && low+tall*.55>top) continue; m.stuff=Rubble; m.tone=.25+.5*dice(seed,3); const double w=thick-.16*dice(seed,4), side=.16*(dice(seed,5)-.5), len=(f1-f0)/2+.03;
+                megalith(m,{x+u+(lies ? mid : side),y+v+(lies ? side : mid),z+low+tall/2},lies ? P3{len,w,tall/2+.03} : P3{w,len,tall/2+.03},seed,!detail); }
+            low+=tall; }
+        m.sky=.9; m.tone=.4; };
+    wall(0,b-t/2,a,t/2,1); wall(0,-b+t/2,a,t/2,2); wall(-a+t/2,0,t/2,b-t,3); std::uint32_t id=4; for (const double v:{-.62,0.,.62}) wall(a-t/2,v*b,t/2,b*.24,id++);
     if (detail<3) for (int j=0;j<2;++j) for (int i=0;i<6;++i) block((i-2.5)*a*.27,(j ? 1 : -1)*b*.42,.6,.6,4.2,inner);
 }
 
@@ -317,18 +350,24 @@ inline double sphinx(P3 p, bool fine) {
     // Beds of soft and hard rock, worn into ribs; the head is of the hard bed on top.
     const double bed=std::sin(z*2.1+.5*std::sin(z*.9)+.03*p.x)+.6*std::sin(z*4.7+1.3), worn=(.20*bed+.32*cloud(p.x*.9+p.y*1.1,z*3,5,61)+(fine ? .10*cloud(p.x+p.y*.7,z*4,1.3,62) : 0))*ease(13.6,12,z)*ease(1.5,5.5,z);
     double d=brick(q,{24,0,5.6},{21.5,5.1-.16*std::max(z-5,0.),6.1},3); d=join(d,ball(q,{9.5,4.9,5},{9.5,4.4,6}),2.2); d=join(d,ball(q,{3.5,0,6.5},{4,5.2,5.6}),2);      // trunk, thighs, rump
-    d=join(d,brick(q,{13,8.6,1.15},{9.5,1.2,1.25},.8),.8); d=join(d,brick(q,{42.5,0,6.6},{5.2,5.3,6.9},2.6),2.2); d=join(d,ball(q,{46.5,4.2,4.2},{5,2.9,4.6}),1.6);      // hind feet, chest, shoulders
+    d=join(d,brick(q,{13,8.6,1.15},{9.5,1.2,1.25},.8),.8); d=join(d,brick(q,{42.5,0,6.0},{5.2,5.2,6.4},2.6),2.2); d=join(d,ball(q,{46.5,4.2,4.2},{5,2.9,4.6}),1.6);      // hind feet, chest, shoulders
     d=join(d,brick(q,{58.6,4.9,1.95},{14.2,1.75,2.05},.9),.9); double toes=1e9; for (int i=0;i<4;++i) toes=std::min(toes,ball(q,{71.6-.25*std::abs(2*i-3),3.55+.9*i,1.25},{2.0,.56,1.3})); d=join(d,toes,.35);      // forelegs and toes
     d+=worn; if (z<11) return d;
-    // The neck, thinner than it was; the cloth of a king over the head; the face.
-    double h=join(brick(q,{45.6,0,13},{2.6,2.55,2.6},1.6)+.12*cloud(p.x*2,z*4+p.y,2.4,63),ball(q,{46.6,0,17.1},{3.0,2.45,3.3}),.8);
-    const double flare=std::clamp((18.9-z)/4.4,0.,1.); double cloth=brick(q,{45.7+.35*flare,0,16.3},{1.75,2.15+1.75*flare,2.7},.7); cloth=join(cloth,ball(q,{45.2,0,18.2},{3.1,2.65,2.25}),.9); if (fine) cloth+=.045*std::sin(z*11)*ease(1.6,2.2,q.y); cloth=join(cloth,brick(q,{46.7,2.35,13.7},{.8,.8,1.1},.6),1.3);
-    h=join(h,cloth,.25); h=join(h,ball(q,{46.75,0,18.62},{2.85,2.42,.30}),.22);      // the band over the brow
-    double face=join(ball(q,{47.7,0,16.8},{2.35,2.0,2.75}),ball(q,{48.35,0,15.0},{1.55,1.35,1.05}),.7); face=join(face,ball(q,{48.75,1.05,16.45},{.95,.75,.7}),.5);
-    face=join(face,ball(q,{49.12,.92,18.00},{.55,.80,.17}),.30); face=carve(face,ball(q,{50.15,.88,17.45},{.55,.60,.36}),.18); face=join(face,ball(q,{49.22,.86,17.42},{.42,.46,.24}),.05); if (fine) { face=join(face,ball(q,{49.32,.87,17.66},{.40,.56,.075}),.09); face=join(face,ball(q,{49.30,.87,17.20},{.37,.50,.060}),.09); }
-    face=join(face,ball(q,{49.55,0,16.75},{.52,.42,.75}),.25); face=carve(face,brick(q,{50.35,0,16.55},{.40,.62,.62},.15),.12);      // the nose has been struck off
-    const double lip=15.66-.10*q.y*q.y; face=join(face,ball(q,{49.72,0,lip+.15},{.30,.74,.13}),.16); face=join(face,ball(q,{49.67,0,lip-.15},{.31,.62,.14}),.16); if (fine) face=carve(face,brick(q,{50.02,0,lip},{.16,.70,.018},.015),.07); face=join(face,ball(q,{49.15,0,14.75},{.75,.62,.50}),.35); h=join(h,face,.18);
-    double ear=ball(q,{47.55,2.28,17.1},{.42,.36,.88}); ear=carve(ear,ball(q,{47.72,2.62,17.15},{.22,.20,.58}),.1); h=join(h,ear,.1); h+=.05*cloud(p.x*2+p.y*3,z*3,2.2,64)+(fine ? .012*cloud(p.x*2+p.y*3,z*9,1,65) : 0);
+    // The neck, thinner than it was; the cloth of a king, which stands off from the neck like two wings; the face.
+    double h=brick(q,{45.3,0,13.1},{2.3,2.35,2.2},1.2)+.16*bed*ease(14.6,13.4,z)+.12*cloud(p.x*2,z*4+p.y,2.4,63);
+    const double wing=2.42+.33*std::clamp(18.9-z,0.,4.8); double cloth=brick(q,{45.0,0,16.75},{1.75,wing,2.75},.55); if (fine) cloth+=.05*std::sin(z*10.5)*ease(1.9,2.5,q.y); cloth+=.10*cloud(p.x*2+p.y,z*2,2.6,67)*ease(17.5,14.5,z);
+    cloth=join(cloth,ball(q,{45.7,0,18.15},{3.05,2.48,2.15}),.7); h=join(h,cloth,.25);
+    double face=join(brick(q,{47.35,0,16.75},{1.80,2.10,1.95},1.35),brick(q,{47.55,0,15.15},{1.65,1.68,1.05},.95),.7); face=join(face,ball(q,{48.45,1.22,16.45},{.88,.78,.72}),.45); face=join(face,ball(q,{48.80,0,15.50},{.66,1.25,.85}),.6); face=join(face,ball(q,{48.75,0,14.62},{.80,.88,.58}),.35);
+    face=join(face,ball(q,{48.62,1.0,17.98-.10*(q.y-1)*(q.y-1)},{.56,.92,.17}),.30); face=carve(face,ball(q,{49.72,1.02,17.40},{.66,.82,.46}),.35);      // brows and sockets
+    face=join(face,ball(q,{48.62,1.02,17.36},{.52,.60,.34}),.10);
+    if (p.x>47.5) {      // rims of the lids and the line of the mouth, drawn on the face
+        const double e=std::pow((q.y-1.02)/.66,2), on=std::clamp(1.2-e,0.,1.), bow=std::max(1-e,0.); const auto line=[](double a, double w) { return std::exp(-a*a/(w*w)); };
+        face-=on*(.075*line(z-17.37-.29*bow,.055)+.050*line(z-17.35+.23*bow,.050)-.05*line(z-17.37-.40*bow,.05)); }
+    double nose=join(ball(q,{48.75,0,17.45},{.50,.36,.85}),ball(q,{49.0,0,16.5},{.70,.80,.50}),.4); nose=carve(nose,brick(q,{50.20,0,16.65},{.62,1.2,1.0},.05)+.09*cloud(p.y*3,z*3,1,68),.10); face=join(face,nose,.30);      // it has been struck off: a broad scar is left
+    const double lip=15.60+.05*q.y*q.y-.05*std::exp(-q.y*q.y/.04); if (p.x>47.5) { const auto line=[](double a, double w) { return std::exp(-a*a/(w*w)); }; const double full=ease(1.22,.55,q.y);
+        face-=.15*full*line(z-lip-.19,.13)+.17*ease(1.12,.45,q.y)*line(z-lip+.22,.15)-.085*ease(1.22,1.05,q.y)*line(z-lip,.045)-.09*ease(.9,.3,q.y)*line(z-lip+.56,.12)-.06*line(q.y-1.24,.12)*line(z-lip,.16)-.04*line(q.y,.10)*line(z-lip-.42,.15); }
+    h=join(h,face,.12); h=join(h,ball(q,{46.35,0,18.78},{2.72,2.42,.30}),.12); h=join(h,ball(q,{48.8,0,18.95},{.28,.24,.30}),.12);      // the band over the brow and what is left of the cobra
+    double ear=ball(q,{46.95,2.35,17.05},{.36,.42,1.0}); ear=carve(ear,ball(q,{47.2,2.48,17.1},{.24,.24,.68}),.12); h=join(h,ear,.1); h+=.045*cloud(p.x*2+p.y*3,z*3,2.2,64)+(fine ? .010*cloud(p.x*2+p.y*3,z*9,1,65) : 0);
     return join(d,h,.9);
 }
 /// The surface of a body of distances between two corners, in cubes of `s`: every cube the surface goes through has one point.
@@ -351,7 +390,7 @@ inline void sphinxBody(Masonry& m, const Own& own, int detail) {
     for (int part=0;part<2;++part) { if (part && detail>3) break; const double s=part ? head[detail] : body[detail]; const bool split=detail<=3; const auto f=[&](P3 p) { return sphinx(p,fine); };
         // The head has finer cubes; both nets go a little past the cut.
         const auto g=[&](P3 p) { return f(p); }; const auto put=[&](P3 p) { const double e=std::max(s*.35,.03); const double h=f(p); P3 n{f(p+P3{e,0,0})-h,f(p+P3{0,e,0})-h,f(p+P3{0,0,e})-h}; n=n*(1/std::max(std::sqrt(dotted(n,n)),1e-9));
-            double open=1; if (fine) { double shut=0; for (const double r:{.5,1.4}) shut+=std::clamp((r-f(p+n*r))/r,0.,1.)*.45; open=1-shut; } m.sky=open; m.stuff=p.z<4.6+1.2*cloud(p.x,p.y,9,66) || (p.z<2.6 && p.x>44) ? Courses : Bedrock;
+            double open=1; if (fine) { double shut=0; for (const double r:{.5,1.4}) shut+=std::clamp((r-f(p+n*r))/r,0.,1.)*.45; open=1-shut; } m.sky=open; m.stuff=p.z<4.6+1.2*cloud(p.x,p.y,9,66) || (p.z<2.6 && p.x>44) ? Courses : p.z>14.2 ? Rubble : Bedrock;
             // One measure runs round the whole body and one up it, both without a leap: at a leap the joints of the stone turn to noise. Over the top of a foreleg the second goes on across.
             const double side=std::fabs(p.y); return m.point({kSphinxX+p.x,kSphinxY+p.y,kSphinxFloor+p.z},n,p.x-side,p.z+kSphinxFloor-std::fabs(side-4.9)*ease(50,54,p.x)); };
         if (part) netted(g,{42,-5,neck-.1},{51.5,5,20.9},s,put,m.index); else netted([&](P3 p) { const double d=g(p); return split && p.z>neck+.35 ? std::max(d,p.z-neck-.35) : d; },{-2,-12,-1.2},{75.5,12,split ? neck+1.2 : 22},s,put,m.index); }
