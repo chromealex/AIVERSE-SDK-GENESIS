@@ -5,9 +5,9 @@
 // Sleep. A body keeps a round of its own, longer in large bodies. Where the day is much longer they sleep several times in it, light or dark; where it is much shorter a
 // part of them sleeps in each night and the rest goes on by lamplight; where the star never moves there is no common night at all and a third is always asleep; where noon
 // burns they sleep at noon and live in the two twilights.
-// Speech. Light under the skin, a hand on the ground, a hum one feels, knocks, or calls. It decides how far apart they stand and which way they look.
+// Speech. Light under the skin, a hand on the living ground, a hum one feels, knocks, or calls (nation::Talk). It decides how far apart they stand and which way they look.
 // The meeting. Once in every round all who are awake come together before they part for the night: a spiral, rings, rows that look at the star, or an open crescent.
-#include "../../src/Kindred.h"
+#include "../../src/Nation.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -15,7 +15,7 @@
 
 namespace genesis::world {
 
-enum class Speech : std::uint8_t { Flash, Roots, Thrum, Knock, Call };
+using Speech=aiverse::genesis::nation::Talk;
 enum class Figure : std::uint8_t { Spiral, Rings, Rows, Crescent };
 enum class Aim : std::uint8_t { Sleep, Work, Meal, Meet, Rest, Shelter, Flee, Defend };
 
@@ -26,12 +26,13 @@ struct Customs {
     double apart=1;                     // metres between two who speak, for a body like ours
 
     static double dice(std::uint64_t a, std::uint64_t b) { std::uint64_t z=a+0x9e3779b97f4a7c15ull*(b+1); z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return double((z^z>>31)>>11)*0x1p-53; }
-    static Customs of(const aiverse::genesis::kindred::Traits& t, double dayHours, bool locked) {
+    static Customs of(const aiverse::genesis::kindred::Traits& t, const aiverse::genesis::nation::Ways& ways, double dayHours, bool locked) {
         Customs c; const std::uint64_t s=t.seed^0xc057ull; const double own=std::clamp(24*std::pow(std::max(t.massKg,5.)/66,.16),14.,36.);
         if (locked || dayHours>400) c.relay=true; else if (dayHours>own*1.6) c.rounds=std::max(2,int(std::lround(dayHours/own))); else if (dayHours<own*.62) c.share=std::clamp(int(std::lround(own/std::max(dayHours,1.))),2,4);
         c.night=!t.day; c.noon=!c.relay && c.rounds==1 && c.share==1 && !c.night && t.warmC>24;
-        const double a=dice(s,1); c.speech=t.bigEyes>1.12 || a<.30 ? Speech::Flash : t.longEars>.55 ? (a<.62 ? Speech::Thrum : Speech::Call) : a<.52 ? Speech::Roots : a<.72 ? Speech::Knock : a<.86 ? Speech::Thrum : Speech::Call;
-        c.apart=c.speech==Speech::Flash ? 2.6 : c.speech==Speech::Roots ? 1.5 : c.speech==Speech::Thrum ? .72 : 1.25; const double f=dice(s,2); c.figure=c.relay && f<.7 ? Figure::Rows : f<.34 ? Figure::Spiral : f<.58 ? Figure::Rings : f<.82 ? Figure::Rows : Figure::Crescent;
+        c.speech=ways.talk;
+        c.apart=c.speech==Speech::Flash ? 2.6 : c.speech==Speech::Roots ? 1.5 : c.speech==Speech::Thrum ? .72 : 1.25; using Shape=aiverse::genesis::nation::Shape; const double f=dice(s,2);      // as their towns lie, mostly
+        c.figure=c.relay || ways.shape==Shape::Terraces ? (f<.6 ? Figure::Rows : Figure::Crescent) : ways.shape==Shape::Spiral ? Figure::Spiral : ways.shape==Shape::Pit || ways.shape==Shape::Web ? Figure::Rings : f<.45 ? Figure::Spiral : f<.65 ? Figure::Rings : Figure::Crescent;
         const double hue=6*dice(s,3); for (int i=0;i<3;++i) c.light[std::size_t(i)]=.12+.88*std::clamp(std::fabs(std::remainder(hue-2*i,6.))-1,0.,1.); return c;
     }
     /// What one is about. hour: 0..24 of the planet's day, 12 with the star highest; day: which day; who: the number of the person; early: hours before the others.
