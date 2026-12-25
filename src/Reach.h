@@ -1,5 +1,5 @@
 #pragma once
-// GENESIS, how far a people has come, on scales that can be measured. Weigh.h numbers what they know by levels, each four times the work of the one before. A level is
+// GENESIS, how far a people has come, on scales that can be measured. Weigh.h numbers what they know by levels, each 2.6 times the work of the one before. A level is
 // not a name for a set of tools: it stands for a number of physics, and what a thing asks for is found from what the thing is. Nobody writes "needs level 7" beside it.
 //
 //   heat     the hottest fire they can hold, K

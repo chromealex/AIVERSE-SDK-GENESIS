@@ -99,10 +99,10 @@ inline Rest restOf(const World& w, Hand a, int gives, Stuff s, double strain, co
     // It finds its way by a spinning wheel that keeps its place: three centimetres, four hundred turns a second. If its weight is off the middle by so much it leans over, and at the end the pace is ten metres a second wrong.
     int base=reach::fine(15/(w.vo*w.vo)*.03*.03*2500); const double heat=p.skill[std::size_t(Skill::Heat)], T=std::clamp(1050+130*heat,1700.,2700.);
     if (gives<=6) {
-        const auto& f=thrust::kBond[std::size_t(gives-1)]; base=std::max(base,f.fine); r.exhaust=std::sqrt(2*f.joule*f.share)*aside; tank=f.tank; engine=pull/700; b.ask(Skill::Heat,reach::heat(2/3.*std::min(f.joule/2950,3500.))); r.joules=f.joule*2.5; r.work=f.work;      // a gas hotter than 3500 K falls apart; the wall is cooled to two thirds of it
+        const auto& f=thrust::bond(gives-1); base=std::max(base,f.fine); r.exhaust=std::sqrt(2*f.joule*f.share)*aside; tank=f.tank; engine=pull/700; b.ask(Skill::Heat,reach::heat(2/3.*std::min(f.joule/2950,3500.))); r.joules=f.joule*2.5; r.work=f.work;      // a gas hotter than 3500 K falls apart; the wall is cooled to two thirds of it
         if (f.living && w.grow<.05) b.deny(No::Absent); if (gives==3 && !w.coal && w.grow<.3) b.deny(No::Absent); if (f.metal && !w.lies[std::size_t(Stuff::Light)]) b.deny(No::Absent);
     } else {
-        const bool beam=gives<9; const int what=(gives-7)&1; const auto& t=thrust::kThrown[std::size_t(what)]; const double hot=what==0 ? 1700 : T; r.exhaust=thrust::throat(t.cp,hot)*aside; tank=t.tank+.02; engine=pull/(beam ? 250 : 60); b.ask(Skill::Heat,reach::heat(1700)); r.work=t.work;
+        const bool beam=gives<9; const int what=(gives-7)&1; const auto& t=thrust::thrown(what); const double hot=what==0 ? 1700 : T; r.exhaust=thrust::throat(t.cp,hot)*aside; tank=t.tank+.02; engine=pull/(beam ? 250 : 60); b.ask(Skill::Heat,reach::heat(1700)); r.work=t.work;
         if (beam) { base=std::max(base,reach::fine(1e-7)); b.ask(Skill::Reckon,reach::reckon(1e5)); r.joules=r.exhaust*r.exhaust/2/.25; }      // light held together as far as it flies: the mirrors are true to a fifth of a wave, a hundred of them told a thousand times a second where to look
         else { if (!w.uranium) b.deny(No::Absent); base=std::max(base,10); b.ask(Skill::Heat,8); b.ask(Skill::Reckon,9); r.joules=r.exhaust*r.exhaust/2/.8*3; }
     }

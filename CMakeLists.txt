@@ -1217,12 +1217,19 @@ add_executable(among tests/Among.cpp)
 target_link_libraries(among PRIVATE Threads::Threads)
 add_test(NAME among COMMAND among)
 add_test(NAME choice_worlds_meet COMMAND choice_worlds 40 meet)
+# The dry land of a planet cut into lands out of its map: masses, borders, straits (src/Chart.h, docs/among.md).
+add_executable(chart tests/Chart.cpp)
+target_link_libraries(chart PRIVATE Threads::Threads)
+add_test(NAME chart COMMAND chart)
 # Technology out of phenomena: what leads the force of a people, and why it is not always electricity (src/Phenomena.h, docs/phenomena.md).
 add_executable(phenomena tests/Phenomena.cpp)
 add_test(NAME phenomena COMMAND phenomena)
 # Metal from small bodies: whether it pays a people, and with what stuffs and phenomena (src/Skymetal.h, docs/skymetal.md).
 add_executable(skymetal tests/Skymetal.cpp)
 add_test(NAME skymetal COMMAND skymetal)
+# Fuels and what is thrown, out of bonds between atoms; pushes, out of what can press on what (src/Fuels.h, src/Thrust.h, docs/engines.md).
+add_executable(fuels tests/Fuels.cpp)
+add_test(NAME fuels COMMAND fuels)
 # Engines out of phenomena, not only chemical ones; energy and momentum are kept (src/Thrust.h, docs/engines.md).
 add_executable(thrust tests/Thrust.cpp)
 add_test(NAME thrust COMMAND thrust)
@@ -1238,6 +1245,9 @@ add_executable(carriage tests/Carriage.cpp)
 add_test(NAME carriage COMMAND carriage)
 add_executable(devise tests/Devise.cpp)
 add_test(NAME devise COMMAND devise)
+# Clocks, reckoning and things that mind themselves, out of physics (src/Automat.h, docs/automat.md).
+add_executable(automat tests/Automat.cpp)
+add_test(NAME automat COMMAND automat)
 # Rings and false suns of diamond dust against rays traced through crystals of ice (docs/globe.md, Ice).
 add_executable(world_crystals tests/WorldCrystals.cpp)
 target_include_directories(world_crystals PRIVATE "${CMAKE_SOURCE_DIR}")

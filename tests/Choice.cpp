@@ -56,6 +56,6 @@ int main(int argc, char** argv) {
     { auto h=v; h.bodies.clear(); const auto s=live(h,-10000,9000); need(s.years.back().cover<1e-9 && s.ends==Held::Matter,"no bodies","made of nothing"); }
     { auto h=bare[0].home; h.ground.gravityG=2.5; h.ground.radius*=1.8; h.ground.of(); h=phenomena::with(h,bare[0].seed); const auto s=live(h,-10000,9000); for (const auto& c:s.choices) if (!c.learnt && c.what.kind==Kind::Rise) need(told(s,c.what.key(),false).rfind("the kick of a gas",0)!=0,"heavy","leaves on fire alone a planet that fire cannot leave"); need(marks(s).up<1e8,"heavy","finds no road where one could stand"); }
     { auto h=bare[1].home; h.ground.grow=.05; h=phenomena::with(h,bare[1].seed); const auto s=live(h,-10000,9000); need(marks(s).up>1e8 && s.years.back().people<1e7,"bare","rich where nothing grows"); }
-    { auto h=all[1].home; h.folk.patience=5; need(live(h,-10000,9000).ends==Held::Dark,"hasty","builds what gives back too late"); }
+    { auto h=all[1].home; h.folk.patience=5; const double up=upYear(live(h,-10000,9000)); need(up>upYear(live(all[1].home,-10000,6000))+1000,"hasty","is off the planet as soon as who can wait"); }
     std::puts(bad ? "choice: FAILED" : "choice: ok"); return bad ? 1 : 0;
 }

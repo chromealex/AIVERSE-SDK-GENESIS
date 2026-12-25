@@ -42,6 +42,7 @@ int main(int argc, char** argv) {
     }
     // Full: in the dark behind it a planet can have only the heat.
     Swarm full; full.cover=1; check(homeLight(all[0].sheet,full).sees==0 && homeLight(all[0].sheet,full).warmK>20,"a whole sphere takes the day away and still heats the planet");
+    { const auto& p=all[0]; const auto o=bestOrbit(p.sun,p.sheet); Swarm few, many; few.au=many.au=o.au; Give g{1,.02*p.homeW,1e6,1e30}; for (int y=0;y<300;++y) { grow(many,p.sun,p.sheet,p.bodies,g); auto q=g; q.mindKg=1e7; grow(few,p.sun,p.sheet,p.bodies,q); } check(few.held==Held::Hands && few.madeKg<=3.01e9 && few.powerW<many.powerW,"no more is made than there are hands to mind"); }
     Swarm none; grow(none,sun,all[0].sheet,all[0].bodies,{}); check(none.held==Held::Hot,"no orbit, no swarm");
     if (!bad) std::puts("star swarm: ok");
     return bad ? 1 : 0;
