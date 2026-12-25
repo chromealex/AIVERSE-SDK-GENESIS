@@ -1309,7 +1309,8 @@ layout(std140) uniform U4 { mat4 w_clip; vec4 w_turn[3]; vec4 w_eye,w_up,w_sun,w
 layout(std140) uniform U0 { vec4 d_form,d_view,d_at; };
 vec3 toScene(vec3 p){ return vec3(dot(w_turn[0].xyz,p),dot(w_turn[1].xyz,p),dot(w_turn[2].xyz,p))*w_turn[0].w; }
 void axes(vec3 up,float a,out vec3 x,out vec3 z){ vec3 e=normalize(abs(up.y)<.99?vec3(up.z,0.,-up.x):vec3(1.,0.,0.)), f=cross(up,e); float t=a*39.7, c=cos(t), s=sin(t); x=e*c+f*s; z=f*c-e*s; }
-vec3 toned(float k,float hue){ if(hue>5.) return vec3(k); if(hue>.29&&hue<.33) hue=0.; return k*vec3(1.+max(hue,0.),1.,1.+max(-hue,0.)*4.); }
+// Only a green leaf turns bluish: a bronze or a red one of another planet would turn pink.
+vec3 toned(float k,float hue){ if(hue>5.) return vec3(k); if(hue>.29&&hue<.33) hue=0.; return k*vec3(1.+max(hue,0.),1.,1.+max(-hue,0.)*4.*smoothstep(.85,1.1,w_leaf.g/max(w_leaf.r,1e-4))); }
 // Shares of a form's height and crown, how low its boughs reach: Shape in the code.
 vec3 shaped(float a,float age,float keep,float low){ if(age<-.999){ float g=.72+.56*(age+(age<-2.5?4.:2.)); return vec3(g*(.9+.2*fract(a*43.3)),g*(.86+.28*fract(a*71.9)),1.); }
   float lone=1.-smoothstep(.2,.65,keep), open=max(lone,1.-smoothstep(.1,.65,age)), young=.6+.4*smoothstep(0.,.3,(keep-a)/max(keep,.02));
