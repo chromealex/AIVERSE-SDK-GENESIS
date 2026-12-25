@@ -44,6 +44,9 @@ int main() {
         std::printf("phone %.0f Hz, %.0f ms: scale %.3f, %.1f a second, %d of %d uneven\n",hz,cost,t.scale(),s.frames/60.,s.rough,s.frames);
         check(s.frames/60.>=(cost<10 ? 55 : 25),"a phone keeps its pace"); check(cost>=26 || s.rough<s.frames*.25,"and its pictures come evenly");
     }
+    // The film of the Universe on a phone: every second tick though the card could do more, and every tick again behind it.
+    for (double hz:{60.,120.}) { Tempo t; t.aim(38,3); double now=1000; t.even(true); auto s=run(t,now,20,hz,[](double) { return 3.; }); check(s.frames/20.>28 && s.frames/20.<32 && t.scale()==1,"thirty a second when told so");
+        t.even(false); s=run(t,now,20,hz,[](double) { return 3.; }); check(s.frames/20.>=55,"and all of them again"); }
     if (!bad) std::printf("tempo: ok\n");
     return bad!=0;
 }
