@@ -1,5 +1,5 @@
 #pragma once
-// GENESIS, what gives force by uniting and what can be thrown back: common ground of the engines (Thrust.h) and of the ways off a planet (Ascent.h). No engine, no files, no chance.
+// GENESIS, what gives force by uniting and what can be thrown back: common ground of the engines (Thrust.h) and of the ways off a planet (Upways.h). No engine, no files, no chance.
 #include "Weigh.h"
 #include <array>
 #include <cmath>
