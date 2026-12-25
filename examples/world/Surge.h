@@ -410,7 +410,7 @@ void main(){
     static constexpr const char* kStill=R"(
 in vec3 vRay; layout(location=0) out vec4 o;
 void main(){ vec3 d=normalize(vRay); float R=sX.w, H=max(sZ.w,.02), b=dot(d,sZ.xyz)*(R+H), q0=b*b-H*(2.*R+H); if(b>=0.||q0<0.) discard; float dist=H*(2.*R+H)/(-b+sqrt(q0)); vec3 vPos=d*dist/sY.w;
-  vec2 way=wavePlace(vPos); float s=waveFrom(way), Y=way.x+sAt.z; vec3 wx=dFdx(vec3(way,s)), wy=dFdy(vec3(way,s)); if(s>-100.||s<-22.*sForm.x||abs(way.x)>sAt.w||waveHigh(s,Y)>clamp(.02*H,.45,8.)) discard;
+  vec2 way=wavePlace(vPos); float s=waveFrom(way), Y=way.x+sAt.z; vec3 wx=dFdx(vec3(way,s)), wy=dFdy(vec3(way,s)); if(s>-100.||s<-22.*sForm.x||abs(way.x)>sAt.w||waveHigh(s,Y)>max(clamp(.02*H,.45,8.),min(.0025*length(vPos),45.))) discard;
   // Up to there it goes over the foot of the wave: the sea of the scene knows the foot from a sheet of half the points only, and its own waves came up over it as a pale strip with steps.
   // The water of the scene has waves of its own: this lies a little before it, the lower the eye the more.
   { float l=length(place(vPos*mix(.70,.97,smoothstep(2.,60.,H)))); gl_FragDepth=clamp(1.-(sLens.z/max(l*max(dot(d,sColumns[3].xyz),1e-4),1e-6)-sLens.w),0.,.9999999); }
@@ -437,6 +437,8 @@ in vec3 vRay; layout(location=0) out vec4 o;
 float calm(vec3 p,float size,float step_){ float k=1.-smoothstep(.25,.9,step_/size); return k<=0.?.5:mix(.5,grain(p),k); }
 void main(){ vec3 d=normalize(vRay), up=sZ.xyz; float ds=dot(d,sX.xyz), dy=dot(d,sY.xyz), dz=dot(d,up), Y0=sAt.z, my=waveLean(Y0), S1=ds-my*dy, H0=sZ.w, s0=sRidge.y, a0=waveAside(Y0), T=sPlace.z, blown=T*WIND;
   vec2 a=vec2(0.,30000.); { float v=abs(S1)<1e-4?1e-4:S1; vec2 t=(vec2(-560.,3000.)-s0)/v; a=vec2(max(a.x,min(t.x,t.y)),min(a.y,max(t.x,t.y))); v=abs(dz)<1e-4?1e-4:dz; t=(vec2(min(200.,.12*sForm.x),1700.)-H0)/v; a=vec2(max(a.x,min(t.x,t.y)),min(a.y,max(t.x,t.y))); }
+  // A ray that is lower than the crest where it passes it has gone into the slope before: a long step went through the top and hung the mist of the far side before the near one, up to a hard line.
+  if(abs(S1)>.12){ float t=-s0/S1, off=1e9; for(int i=0;i<2;i++){ float y=Y0+dy*t, e=ds-dy*waveLean(y); off=(s0+ds*t-(waveAside(y)-a0)-waveBend(y)*sAt.y)/(abs(e)<.05?(e<0.?-.05:.05):e); t-=clamp(off,-3000.,3000.); } if(abs(off)<150.&&t>0.&&t<a.y&&H0+dz*t+t*t*(1.-dz*dz)*.5/sX.w<waveHigh(0.,Y0+dy*t)) a.y=t; }
   if(a.y<=a.x) discard;
   float gone=1e9, tau=0., far0=0., near0=1e9, t0=a.x, h0=1e9; { float y=Y0+dy*t0, s=s0+ds*t0-(waveAside(y)-a0)-waveBend(y)*sAt.y; h0=max(H0+dz*t0+t0*t0*(1.-dz*dz)*.5/sX.w-waveHigh(s,y),0.); }
   // A step is as long as the slope is far: many where the ray comes down to the water. Within one the mist thins out upwards as it does in truth, so the end of the last leaves no line.

@@ -54,9 +54,9 @@ window.GenesisPlanes = (canvas, layer, { view, say }) => {
   function leave() { const f = shown; if (f) view.go({ body: 'earth', lat: f.lat, lon: f.lon, distance: f.train ? 900 : f.altitude + 7000, tilt: f.train ? 40 : 0, heading: view.state().heading || 0, fly: !still }); }
   panel.onclick = e => { const b = e.target.closest('button'); if (!b || !shown) return; ({ close, fly: () => { if (!view.follow(key(shown), !still)) close(); else setTimeout(refresh, 60); }, leave: () => { leave(); setTimeout(refresh, 60); } })[b.dataset.do]?.(); };
   const esc = e => { if (e.key === 'Escape' && !panel.hidden) close(); }; addEventListener('keydown', esc);
-  // The ring stands round what is chosen or lies under the pointer, while it is small.
+  // The ring stands round what is chosen or lies under the pointer, while it is small. The canvas is asked for its size only when there is one: every such question may lay the page out anew.
   function tick() {
-    const f = over || !beside() && shown, q = f && again(f), H = canvas.clientHeight, size = q && q.x != null ? q.size * H : 0, to = size && size < 70 ? `translate(${(q.x * canvas.clientWidth).toFixed(1)}px,${(q.y * H).toFixed(1)}px) scale(${(Math.max(size * 1.25, 30) / 30).toFixed(2)})` : '';
+    const f = over || !beside() && shown, q = f && again(f), H = q && q.x != null ? canvas.clientHeight : 0, size = H && q.size * H, to = size && size < 70 ? `translate(${(q.x * canvas.clientWidth).toFixed(1)}px,${(q.y * H).toFixed(1)}px) scale(${(Math.max(size * 1.25, 30) / 30).toFixed(2)})` : '';
     if (to === was) return; if (!to !== ring.hidden) ring.hidden = !to; if (to) ring.style.transform = to; was = to;
   }
   T.onchange(() => setTimeout(() => { if (shown && !panel.hidden) card(true); }, 0));

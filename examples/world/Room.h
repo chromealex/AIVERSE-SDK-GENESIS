@@ -43,9 +43,9 @@ struct Stand { double x=0, y=0, yaw=0, size=1; const Room::Row* row=nullptr; };
 /// Metres between two bodies, below 0: one in the other. Past `enough` it is not worked out.
 inline double apart(const Stand& a, const Stand& b, double enough=1e9) {
     if (!a.row || !b.row || !a.row->n || !b.row->n) return 1e9;
-    const double dx=b.x-a.x, dy=b.y-a.y, least=std::hypot(dx,dy)-a.row->around*a.size-b.row->around*b.size; if (least>enough) return least;
+    const double dx=b.x-a.x, dy=b.y-a.y, least=std::sqrt(dx*dx+dy*dy)-a.row->around*a.size-b.row->around*b.size; if (least>enough) return least;
     const double sa=std::sin(a.yaw)*a.size, ca=std::cos(a.yaw)*a.size, sb=std::sin(b.yaw)*b.size, cb=std::cos(b.yaw)*b.size; double best=1e9;
-    for (int i=0;i<a.row->n;++i) { const auto& p=a.row->discs[std::size_t(i)]; for (int j=0;j<b.row->n;++j) { const auto& q=b.row->discs[std::size_t(j)]; best=std::min(best,std::hypot(dx+sb*q.at-sa*p.at,dy+cb*q.at-ca*p.at)-p.wide*a.size-q.wide*b.size); } }
+    for (int i=0;i<a.row->n;++i) { const auto& p=a.row->discs[std::size_t(i)]; for (int j=0;j<b.row->n;++j) { const auto& q=b.row->discs[std::size_t(j)]; const double x=dx+sb*q.at-sa*p.at, y=dy+cb*q.at-ca*p.at; best=std::min(best,std::sqrt(x*x+y*y)-p.wide*a.size-q.wide*b.size); } }
     return best;
 }
 
