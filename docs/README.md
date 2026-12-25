@@ -64,6 +64,7 @@ Labels:
 | A people that weighs by itself what to build, and why it stops | `src/Choice.h`, `src/Weigh.h` | experimental | [choice.md](choice.md) *RU* |
 | Houses a people comes to by itself, from the first shelter to a town | `src/Shelter.h` | experimental | [shelter.md](shelter.md) *RU* |
 | How lore is handed on and lost, how land tires, why towns fall | `src/Lore.h`, `src/Decline.h` | experimental | [lore.md](lore.md) *RU* |
+| Dealing, illness, war and joining between the lands of a planet | `src/Among.h`, `src/Barter.h`, `src/Plague.h`, `src/Strife.h` | experimental | [among.md](among.md) *RU* |
 | Food, stuffs, scales of craft and works round a star, put together and not listed | `src/Fare.h`, `src/Bonds.h`, `src/Reach.h`, `src/StarWork.h` | experimental | [derived.md](derived.md) *RU* |
 | Every user has peoples of their own: one seed, and in which order it is reckoned in the browser | `src/Own.h` (to come) | rule | [own.md](own.md) *RU* |
 | What the model of peoples is still given by hand, and what is to take its place | marks `GIVEN(` in `src/` | list | [given.md](given.md) *RU* |

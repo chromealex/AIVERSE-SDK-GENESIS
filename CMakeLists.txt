@@ -1212,6 +1212,11 @@ add_test(NAME choice_worlds_years COMMAND choice_worlds 40 years)
 add_executable(decline tests/Decline.cpp)
 target_link_libraries(decline PRIVATE Threads::Threads)
 add_test(NAME decline COMMAND decline)
+# What the lands of a planet do to one another: dealing, illness, war, joining (src/Among.h, src/Barter.h, src/Plague.h, src/Strife.h, docs/among.md).
+add_executable(among tests/Among.cpp)
+target_link_libraries(among PRIVATE Threads::Threads)
+add_test(NAME among COMMAND among)
+add_test(NAME choice_worlds_meet COMMAND choice_worlds 40 meet)
 # Technology out of phenomena: what leads the force of a people, and why it is not always electricity (src/Phenomena.h, docs/phenomena.md).
 add_executable(phenomena tests/Phenomena.cpp)
 add_test(NAME phenomena COMMAND phenomena)
