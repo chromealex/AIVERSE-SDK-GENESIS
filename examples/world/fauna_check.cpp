@@ -2,6 +2,7 @@
 // and on its own ground, no foot slides, no two animals stand in one another, every kind is found.
 //   c++ -std=c++20 -O2 -I. examples/world/fauna_check.cpp -o fauna_check && ./fauna_check examples/world/fauna.json [BODY ...]
 #include "FaunaTable.h"
+#include <chrono>
 #include <cstdio>
 #include <fstream>
 #include <functional>
@@ -100,9 +101,9 @@ int main(int argc, char** argv) {
                 check(again.kind==k && metres(again.dir,at.dir)<1,name+": the search went off from its own place by "+std::to_string(metres(again.dir,at.dir))+" m"); }
             // Two minutes beside them; beside those who live alone up to six, till all that they do has been seen: what comes when hangs on the last bits of sines, which are not the same everywhere.
             const Strewn strewn(at.dir); Among among; if (rocks) f.boulders=[&](Vec p, double reach, double least, std::vector<Boulder>& out) { const Vec d=planet::normalize(p)-strewn.up; strewn.near(planet::dot(d,strewn.e)*6371000,planet::dot(d,strewn.n)*6371000,reach,least,[&](double x, double y, double r, double tall) { out.push_back({planet::normalize(strewn.up+(strewn.e*x+strewn.n*y)*(1/6371000.))*6371000,r,tall}); }); };
-            std::map<std::uint32_t,Beast> last; double slip=0; long beasts=0, busy=0, ran=0; std::set<Deed> deeds; Bodies bodies_; std::unordered_map<std::uint32_t,std::uint32_t> cries; long called=0, wideOpen=0; const double dt=1/30.;
+            std::map<std::uint32_t,Beast> last; double slip=0; long beasts=0, busy=0, ran=0; std::set<Deed> deeds; Bodies bodies_; std::unordered_map<std::uint32_t,std::uint32_t> cries; long called=0, wideOpen=0, steps=0, crowd=0; double spent=0; const double dt=1/30.;
             for (int i=0;i<3600 || (i<10800 && beasts && deeds.size()<5);++i) {
-                const auto& list=f.step(at.dir,at.dir,5,dt,ground); answer(f,toy); if (i<3) { last.clear(); for (const auto& b:list) last[b.id]=b; continue; }
+                const auto began=std::chrono::steady_clock::now(); const auto& list=f.step(at.dir,at.dir,5,dt,ground); spent+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-began).count(); ++steps; crowd+=long(list.size()); answer(f,toy); if (i<3) { last.clear(); for (const auto& b:list) last[b.id]=b; continue; }
                 if (i>30 && i%5==0) { bodies_.look(list,f,at.dir); if (rocks) among.look(list,f,strewn); }
                 for (const auto& b:list) { const auto c=cries.find(b.id); if (c!=cries.end() && c->second!=b.cry) ++called; cries[b.id]=b.cry; wideOpen+=b.gape>.85f; }
                 bool here=false; for (const auto& b:list) { if (b.kind%100!=k) continue; here=true; deeds.insert(b.act); check(std::isfinite(b.dir.x+b.heading+b.phase+b.lift) && (b.size>.4 || kind.rooted()) && b.size<1.2,name+": numbers");
@@ -111,7 +112,7 @@ int main(int argc, char** argv) {
                             slip=std::max(slip,pushed ? way-kind.length*.2*dt*6 : runs ? std::max(foot-way,way-foot*2) : std::fabs(way-foot)); } }
                     if (!kind.flies() && !kind.rooted() && metres(b.dir,at.dir)<250) { ++beasts; busy+=strides(b.act); ran+=b.act==Deed::Run; } }
                 check(here,name+" is gone"); last.clear(); for (const auto& b:list) last[b.id]=b; }
-            if (beasts) { const double share=double(busy)/double(beasts); check(share>.12,name+": most of them only stand, "+std::to_string(share)); check(deeds.size()>=5,name+" knows "+std::to_string(deeds.size())+" things to do"); if (argc>2) std::printf("%-46s on the go %.2f, running %.2f, %zu deeds\n",name.c_str(),share,double(ran)/double(beasts),deeds.size()); }
+            if (beasts) { const double share=double(busy)/double(beasts); check(share>.12,name+": most of them only stand, "+std::to_string(share)); check(deeds.size()>=5,name+" knows "+std::to_string(deeds.size())+" things to do"); if (argc>2) std::printf("%-46s on the go %.2f, running %.2f, %zu deeds, %.2f ms a step for %ld animals\n",name.c_str(),share,double(ran)/double(beasts),deeds.size(),spent/double(steps),crowd/steps); }
             // Two minutes later they have walked on: whoever asks is led to a living animal, not to the place the herd belongs to.
             if (!kind.flies() && !kind.rooted()) { f.seek(k,at.dir); Fauna::Found now; turns=0; std::vector<Beast> all; while (!f.found(now) && ++turns<4000) { all=f.step(at.dir,at.dir,5,0,ground); answer(f,toy); }
                 double off=1e9; for (const auto& b:all) if (b.kind%100==k) off=std::min(off,metres(b.dir,now.dir)); check(now.kind==k && off<.5,name+": the search leads "+std::to_string(off)+" m past them"); }
