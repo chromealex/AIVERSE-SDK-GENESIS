@@ -64,6 +64,8 @@ inline double power(const Folk& f) { return 75*dmath::exp(.75*dmath::log(std::ma
 /// Share of the work at an edge that goes into the ground. A soft edge has to be thick and grows blunt, so it presses the soil aside; one softer than the ground does nothing to it.
 /// Set by Erasmus: with iron a man opens 2.77 times as much loam as with a stick of hard wood.
 inline double bites(const Soil& s, double edgePa) { edgePa=std::max(edgePa,1e4); const double breaks=2*s.cohesion*(s.friction+std::sqrt(1+s.friction*s.friction)); return std::min(1.,edgePa/(3*breaks))/(1+std::sqrt(2.4e8*s.hard/edgePa)); }
+/// What those have who made nothing for it: a stick, and where wood gives way before the ground does, a stone. A stone chips, so its edge has to be as thick as one of bone and bites no better.
+inline Means bare(const Soil& s) { const double breaks=2*s.cohesion*(s.friction+std::sqrt(1+s.friction*s.friction)); return Means{3*breaks>3e7 ? 5e8 : 3e7}; }
 /// Joules at a perfect edge for a cubic metre.
 inline double toughness(const Soil& s) { return 1.3564e5*s.hard; }
 inline Hours hours(const Soil& s, const Folk& f, const Means& m, const Job& j, double g) {
