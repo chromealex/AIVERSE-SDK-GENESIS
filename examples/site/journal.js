@@ -31,8 +31,7 @@ const mark=w=>{if(w.set!=='mine')return w.id;const f=E().forge,k=f&&window.Genes
 const past=()=>{const f=herds()&&herds().herds;return !!(f&&f.past);};
 /// The text after # that leads back to where the camera stands. One's own planet is written down whole: it may be long gone from the workshop.
 async function way(w,place){
-  const A=window.GenesisAddress;if(w.set!=='mine')return place?A.write(w.id,place):w.id;const f=E().forge;
-  if(f.address)return f.address(w.id,place);return 'mine='+await window.GenesisSystem.encode(f.state);
+  const A=window.GenesisAddress;if(w.set!=='mine')return place?A.write(w.id,place):w.id;return E().forge.address(w.id,place);
 }
 
 // ---- the picture -------------------------------------------------------------------------------------------------------------------------------------

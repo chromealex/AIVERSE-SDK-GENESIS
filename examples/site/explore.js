@@ -262,7 +262,7 @@ let alien=null,inventing=null,wanted=null;const strange=()=>inventing=inventing|
 // The tab «Планеты из фильмов» (films/films.js): places that films have made up.
 let films=null,screening=null;const cinema=()=>screening=screening||need('films/films.js').then(()=>window.GenesisFilms({dive:(id,there)=>descend(()=>{if(now.id===id)there();else choose(films.find(id));}),say:t=>say(story=t)})).then(f=>{films=f;worlds.push(...f.worlds);return f;}).catch(e=>{screening=null;console.warn(e);return null;});
 // The tab «Собрать свою систему» (forge/forge.js): its worlds stand on the wheel like all others. It draws their faces as it starts: the menu of the press is shown first.
-let forge=null,making=null;const benches=()=>['orbits','moons','lava','interior','air','nature'].reduce((p,f)=>p.then(()=>need('forge/'+f+'.js')),Promise.resolve()).then(()=>Promise.all(['catalog/view.js','forge/system.js','forge/groups.js','forge/life.js','forge/forge.js','world/gas.js'].map(f=>need(f)))),workshop=()=>making=making||benches().then(()=>new Promise(ok=>{setTimeout(ok,120);requestAnimationFrame(()=>setTimeout(ok));})).then(()=>window.GenesisForge({box,before:$('.terms'),scene:()=>scene,now:()=>now,calm,changed:remake,choose:id=>choose(worlds.find(w=>w.id===id))})).then(f=>{forge=f;remake(f.worlds);return f;}).catch(e=>{making=null;console.warn(e);return null;});
+let forge=null,making=null;const benches=()=>['orbits','moons','lava','interior','air','nature'].reduce((p,f)=>p.then(()=>need('forge/'+f+'.js')),Promise.resolve()).then(()=>Promise.all(['catalog/view.js','forge/system.js','forge/groups.js','forge/life.js','forge/forge.js','world/gas.js'].map(f=>need(f)))),workshop=()=>making=making||benches().then(()=>new Promise(ok=>{setTimeout(ok,120);requestAnimationFrame(()=>setTimeout(ok));})).then(()=>window.GenesisForge({box,before:$('.terms'),scene:()=>scene,now:()=>now,calm,place:()=>standing&&standing.id===now.id&&standing.place||sight(),coded:recode,changed:remake,choose:id=>choose(worlds.find(w=>w.id===id))})).then(f=>{forge=f;remake(f.worlds);return f;}).catch(e=>{making=null;console.warn(e);return null;});
 let dealt='';function remake(list){
   for(let i=worlds.length;i--;)if(worlds[i].set==='mine')worlds.splice(i,1);worlds.push(...list);if(set!=='mine'||!now||now.set!=='mine')return;if(!list.includes(now))return;      // the chosen one is gone: the tab picks another at once
   const l=sorted('mine'),key=JSON.stringify(list.map(w=>[w.id,w.title,w.sub,w.badge,w.order]))+list.map(w=>w.thumb.length+w.thumb.slice(-40)).join();if(key!==dealt){dealt=key;host=top(now);if(l.every(w=>wheel.has(w.id))&&!wheel.some(w=>!l.includes(w)))wheel.refit();wheel.swap(l,host.id);const k=kids(host);$('#dial').classList.toggle('two',!!k.length);moons.fill(k,now.id);place();}
@@ -380,8 +380,11 @@ const link=()=>{const u=new URL(location.href),h=standing?standing.hash:spell(si
 // The address of the page follows the camera (address.js). It is written when the camera has come to rest, in place of the last one: the arrow of the
 // browser does not walk through every turn, and Safari allows a hundred such calls in half a minute. A world nobody has turned keeps its short name.
 const Address=window.GenesisAddress;let standing=null,moved=false,rest=null,last=null,written=null,wrote=0;      // standing: a link whose place is on its way to the screen
-const sight=()=>scene&&active()===scene&&landed&&landed===ground(now)&&now.kind!=='belt'&&now.set!=='mine'?Address.look(scene,ground(now).id):null;
-const spell=p=>p&&'#'+Address.write(p.craft?now.id:ground(now).id,p);
+const sight=()=>scene&&active()===scene&&landed&&landed===ground(now)&&now.kind!=='belt'&&now.id!=='my-star'?Address.look(scene,ground(now).id):null;
+const spell=p=>p&&(now.set==='mine'?(q=>q&&'#'+q)(forge.at(now.id,p)):'#'+Address.write(p.craft?now.id:ground(now).id,p));
+const own=w=>w.set==='mine'&&forge&&forge.at(w.id,null)||w.id;      // a system somebody has put together lies in its address whole: whoever gets it opens the same
+/// The system has changed under the same camera: so does the address.
+function recode(){if(!now||now.set!=='mine'||reading||standing||telling_())return;const h=location.hash.includes('@')&&spell(sight())||where2();if(h!==location.hash)try{history.replaceState(null,'',h);}catch(e){console.warn(e);}}
 for(const n of ['pointerdown','wheel','keydown'])addEventListener(n,()=>{moved=true;if(standing&&sky.classList.contains('on'))standing=null;},{capture:true,passive:true});      // a hand on the picture has its way
 setInterval(()=>{
   if(document.hidden||reading||standing||!landed||telling_())return;const p=sight(),quiet=Address.same(p,last),t=performance.now();last=p;if(!p||p.craft&&(now.kind!=='craft'||now.group))return;
@@ -389,7 +392,8 @@ setInterval(()=>{
   const h=Address.same(p,rest)?where2():spell(p);written=p;wrote=t;if(h===location.hash||h===location.pathname+location.search&&!location.hash)return;
   try{history.replaceState(null,'',h);if(descent&&descent.steps===history.length)descent.hash=location.hash;}catch(e){console.warn(e);}
 },400);
-$('#spot').addEventListener('click',async()=>{const e=$('#spot'),url=link(),text=spot+'\n'+url;if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{await navigator.share({title:T(ground(now).title),text:spot,url});return;}catch(x){if(x.name==='AbortError')return;}try{await navigator.clipboard.writeText(text);}catch(_){const a=document.createElement('textarea');a.value=text;document.body.append(a);a.select();document.execCommand('copy');a.remove();}
+const shares=()=>$('#spot').dataset.share=T('Поделиться');shares();T.onchange(shares);
+$('#spot').addEventListener('click',async()=>{const e=$('#spot'),url=now.set==='mine'?new URL('#'+await forge.address(now.id,standing&&standing.place||sight()),location.href.replace(/[?#].*/,'')).href:link(),text=spot+'\n'+url;if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{await navigator.share({title:T(ground(now).title),text:spot,url});return;}catch(x){if(x.name==='AbortError')return;}try{await navigator.clipboard.writeText(text);}catch(_){const a=document.createElement('textarea');a.value=text;document.body.append(a);a.select();document.execCommand('copy');a.remove();}
   plate(T('Ссылка скопирована'),e.firstChild.dataset.wide||'');e.classList.add('done');clearTimeout(told);told=setTimeout(()=>{told=0;spot='';e.classList.remove('done');const v=active();if(v)height(v);},1600);});
 let arrive=null;                            // the view a link asks for, taken once its world is there
 const rodMarks=[...document.querySelectorAll('#rod span')];
@@ -450,7 +454,8 @@ async function bring(w){
 }
 // To the place of a link at once, without a flight. On a page just opened the picture of the world stays until the place itself is sharp.
 async function settle(w,q,trip){
-  const me=mine;try{if(q.way||q.sun||q.own)await Address.stand(scene,q,()=>standing===trip);else scene.go({...q,hour:11,fly:false});}catch(e){console.warn(e);}      // a short link has no light of its own: that of the morning
+  const me=mine;if(w.set==='mine'){sky.classList.add('on');still.hidden=true;await forge.ready(w.id,()=>standing===trip&&me===mine);if(me!==mine||standing!==trip||q.age!=null)return;}      // its ground is drawn here first, and meanwhile it hangs there whole; to a place in the past dress() goes, after the age
+  try{if(q.way||q.sun||q.own)await Address.stand(scene,q,()=>standing===trip);else scene.go({...q,hour:11,fly:false});}catch(e){console.warn(e);}      // a short link has no light of its own: that of the morning
   if(me!==mine||sky.classList.contains('on'))return;if(!still.hidden)await clear(w);if(me!==mine)return;sky.classList.add('on');if(still.dataset.square)await new Promise(ok=>setTimeout(ok,900));if(me===mine)still.hidden=true;
 }
 const dress=(q,trip)=>Address.dress(scene,q,()=>standing===trip).catch(e=>console.warn(e)).finally(()=>arrived(trip)),arrived=trip=>{if(standing===trip){standing=null;moved=true;}};
@@ -745,7 +750,9 @@ function open(w){const on=root(w).id;if(set!==w.set||!wheel.has(on)){set=w.set;d
 async function go(id){
   if(id==='stars'){await heavens();id=stars?stars.lead:S.lead;}
   if(id==='life'&&S.alien||id==='films'&&S.films){const t=await(id==='life'?strange():cinema());if(!t)return false;id=t.lead;}
-  if(/^(mine=|my-)/.test(id)){const f=await workshop();if(!f)return false;if(id[4]==='=')try{await f.load(id.slice(5));}catch(e){console.warn(e);}const w=worlds.find(x=>x.id===id)||worlds.find(x=>x.id==='my-star');if(now===w)forge.show(w);else open(w);return true;}
+  if(/^(mine=|my-)/.test(id)){const f=await workshop(),q=Address.own(id);if(!f)return false;let whole=true;if(q.code)try{await f.load(q.code);}catch(e){whole=false;console.warn(e);}
+    const w=whole&&worlds.find(x=>x.id===q.id)||worlds.find(x=>x.id==='my-star'),place=w.id===q.id?q.place:null;standing=arrive=null;if(!place){if(now===w)forge.show(w);else open(w);return true;}
+    const trip=standing={id:w.id,hash:'#'+id,place};arrive=place;setTimeout(()=>arrived(trip),4e5);if(now===w)forge.show(w);else open(w);if(arrive&&landed===w){arrive=null;settle(w,place,trip).then(()=>dress(place,trip));}return true;}
   if(id==='satellites'){crafts.set(true);id='earth';}
   standing=arrive=null;if(id.includes('@')&&!/^mine=/.test(id)){const q=Address.read(id),hash='#'+id;id=q.id;arrive=q.place;if(arrive){const trip=standing={id,hash};setTimeout(()=>arrived(trip),9e4);}}
   if(landed&&!arrive&&scene&&scene.lift&&!inSight(id)&&(q=>!q||q.set==='far'&&!stars)(worlds.find(x=>x.id===id)))scene.lift();      // it has to be fetched first: the camera sets out all the same
@@ -772,7 +779,7 @@ const paper=window.GenesisArticle($('#article'),{gauges:$('#gauges'),worlds,age:
   onpick(w,id){history.replaceState(null,'','#atlas/'+w.id+'/'+id);}});
 const sheet=(w,species,part)=>{if(w.moonlet){paper.leave();paper.shelf(w);window.GenesisInvented.paper($('#article'),w,up(w));}else if(w.invented){paper.leave();paper.shelf(w);(w.film?films:alien).paper($('#article'),w);}else if(w.rogue){paper.leave();paper.shelf(w);strays.paper($('#article'),w);}else if(w.cat||w.kids||w.sun){paper.leave();paper.shelf(w);stars.paper($('#article'),w);}else paper.show(w,species,part);};
 const telling_=()=>!!(window.GenesisUniverse&&GenesisUniverse.on);
-const where2=()=>{if(telling_())return '#universe';if(standing&&!reading&&standing.id===now.id)return standing.hash;const id=now.group?now.parent:now.id;return reading?'#atlas/'+id:id==='earth'?location.pathname+location.search:'#'+id;};
+const where2=()=>{if(telling_())return '#universe';if(standing&&!reading&&standing.id===now.id)return standing.hash;const id=now.group?now.parent:now.id;return reading?'#atlas/'+id:now.set==='mine'?'#'+own(now):id==='earth'?location.pathname+location.search:'#'+id;};
 let sliding=0;
 function slide(to){cancelAnimationFrame(sliding);const a=aside,t0=performance.now(),ms=calm?0:1100;(function step(){const u=ms?Math.min(1,(performance.now()-t0)/ms):1;aside=a+(to-a)*(u<.5?4*u*u*u:1-Math.pow(2-2*u,3)/2);lay();if(u<1)sliding=requestAnimationFrame(step);})();}
 function tab(on,species,quiet){
