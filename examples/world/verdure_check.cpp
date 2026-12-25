@@ -35,6 +35,13 @@ void edmunds(const char* file) {
         std::string globe=made.globe; globe.insert(globe.find('{')+1,all.substr(from,all.find('}',from)+1-from)+","); const auto s=open({globe,width,width/2,made.relief.data(),{width/2,width/4,life.data()},{width/2,width/4,soil.data()},{},{}}); const auto* g=verdureOf(s.get()); need(g!=nullptr,"life may spread there",width); if (!g) return;
         need(g->water()>80 && g->water()<200,"metres from the camp to its river",g->water()); double low=1e9, high=-1e9; for (int a=0;a<24;++a) for (const double r:{0.,20.,40.,60.}) { const double h=s->height(g->place(r*std::cos(a*kPi/12),r*std::sin(a*kPi/12)),1); low=std::min(low,h); high=std::max(high,h); } need(high-low<4,"the yard is level, metres",high-low);
         double wall=0; for (int a=0;a<24;++a) for (const double r:{1000.,2000.,3000.}) wall=std::max(wall,s->height(g->place(r*std::cos(a*kPi/12),r*std::sin(a*kPi/12)),20)-low); need(wall>500,"walls of the canyon, metres",wall);
+        // The rivers of the wide canyons round it (planet/Regions.h): two points a centimetre apart on a bank are as high, no spikes stand there. A wall is steep too, so only places by the water count.
+        const Vec there=direction(-14.52541,62.0339), east=normalize(cross({0,1,0},there)), north=cross(there,east); const double R=s->radius(); std::vector<Vec> wet; const auto beside=[&](Vec d, double x, double y) { return normalize(d+east*(x/R)+north*(y/R)); };
+        for (int j=-40;j<=40;++j) for (int i=-40;i<=40;++i) if (const Vec d=beside(there,i*50.,j*50.); s->water(d,1)>s->sea()+1) wet.push_back(d);
+        if (width==1024) need(wet.size()>5,"places in a river near 15 S, 62 E",double(wet.size())); double leap=0; int shores=0;
+        for (std::size_t k=0;k<wet.size();k+=std::max<std::size_t>(wet.size()/40,1)) for (int i=0;i<150;++i) { const double a=i*2.4, r=i*.8; const Vec d=beside(wet[k],r*std::cos(a),r*std::sin(a)); const double h=s->height(d,.01), level=s->water(wet[k],.01); if (std::fabs(h-level)>2) continue;
+            ++shores; leap=std::max({leap,std::fabs(s->height(beside(d,.01,0),.01)-h),std::fabs(s->height(beside(d,0,.01),.01)-h)}); }
+        if (shores) need(leap<.05,"metres between two points of a bank a centimetre apart",leap);
         const auto to=g->toWater(); double near=1e9; for (const auto& p:genesis::world::camp::plan(turn,lat>=0 ? -1 : 1)) for (int k=0;k<g->fields(200);++k) { const auto f=g->field(k); const double x=p.x-f[0], y=p.y-f[1]; near=std::min(near,std::max(std::fabs(x*to[0]+y*to[1])-Verdure::kWide/2,std::fabs(y*to[0]-x*to[1])-Verdure::kLong/2)); } need(near>8,"metres between the things of the camp and the fields",near); need(g->fields(100)>=20,"fields a hundred years after",g->fields(100));
     }
 }
