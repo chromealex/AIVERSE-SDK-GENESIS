@@ -1,0 +1,204 @@
+#pragma once
+// GENESIS, how a body moves: whether what grew can stand, walk, run, swim, fly, climb or crawl on its planet, how fast, at what price, and which gait pays it best.
+// Reads a body as matter (Soma.h) and the ground, air and water round it. There is no list of gaits here and no word for a leg, a wing or a fin: a chain of rods
+// that touches the ground pushes the ground, a skin that muscles can swing pushes water or air. A gait is a set of numbers (how long a foot stays down, how long the step
+// is, who follows whom) and the numbers are searched for the lowest price; what we would call it is said afterwards, by its footfalls (name()).
+//
+// Two depths over the same physics:
+//   quick()   for selection: some tens of microseconds, no memory taken once a Frame is made
+//   search()  for the scene: milliseconds, every leg free to choose its own moment, with the path of the body and the force under every foot
+//
+// The price of a step (all from the body, none by kind):
+//   work      a leg presses with a smooth pulse along the line from foot to hip; the body moves as these forces push it (up, forward, pitch); force times speed along
+//             the leg is work, less what the tendons keep and give back. Muscle takes four joules for one of push and gives 1.2 of braking for one [Margaria 1968]
+//   holding   a muscle that carries load burns even if it does not move: a price for every contraction of every kilogram of muscle that has to be switched on
+//             [Kram & Taylor 1990: Nature 346, 265]; how much has to be switched on follows from the levers of the joints
+//   swing     a leg is a pendulum; to swing it faster than it falls costs work
+// Limits: force and speed of the fibres (Hill), strength of the hard parts in compression and bending, reach of the joints, grip of the foot, air for the muscles.
+//
+// Not here: turning, uneven ground, balance as a skill of nerves, flapping stroke by stroke, waves on the water. Sources and errors: docs/locomotion.md.
+#include "Soma.h"
+
+namespace aiverse::genesis::locomotion {
+
+using soma::Body; using soma::V; inline constexpr double kPi=soma::kPi;
+
+struct World { double g=9.81, airDense=1.225, airThick=1.8e-5, waterDense=1000, waterThick=1.1e-3, warmC=15; double grip=.8; bool water=true, air=true; };      // kg/m3, Pa s; grip: friction of flat skin on this ground
+
+// ---- numbers of living matter
+inline constexpr double kPull=250e3;            // Pa: vertebrate muscle 200 to 300, the same for all sizes [Rospars & Meyer-Vernet 2016]
+inline constexpr double kPush=4, kBrake=1/1.2;   // joules burnt for a joule of push, and for one of braking [Margaria 1968]
+inline constexpr double kFlesh=1060;            // kg/m3
+inline constexpr double kSinew=1.5e9;           // Pa: tendon of mammals of all sizes [Pollock & Shadwick 1994; Bennett et al. 1986: 1.2 to 1.5]
+inline constexpr double kSafe=2;                // times the peak load that hard parts are to outlast [Biewener 1993: animals keep 2 to 10]
+// GIVEN(contraction): joules burnt to switch on a kilogram of muscle once, over the work it does. One number, set on the price of running of 19 animals from cockroach to elephant; by the chemistry of calcium and cross bridges.
+inline constexpr double kSwitch=55;
+// GIVEN(fold): a leg swings forward bent, with half of its inertia; by the joints it has.
+inline constexpr double kFold=.5;
+// GIVEN(foot-pulse): the push of a foot is a half sine with one free hump; by search() with free pulses where it matters.
+// GIVEN(wing): drag of a wing .014 + 2.6/sqrt(Re), of a body .2 of its section, greatest lift 1.6; by the shape of the wing.
+// GIVEN(sucker): a sucker or a sticky pad holds 20 kPa; by its make.
+// GIVEN(swimmer-drag): wetted skin 1.2 times that of the rods, form 1.2; a body that waves has three times the drag of a stiff one [Webb 1992, in Alexander 2005]; by the shape of the body.
+
+inline double hill(double u) { return u>=1 ? 0 : u<=0 ? 1 : (1-u)/(1+4*u); }                // share of the force left to a fibre that shortens at u of its greatest speed
+/// Greatest speed of fibres, lengths a second. Slow and fast fibres of mouse and man at 12 C [Pellegrino et al. 2003: J Physiol 546, 677], carried to 37 C with Q10 1.85.
+// GIVEN(cold-muscle): a kind that lives cold has fibres made for it, so that between kinds ten degrees change only a third; by the chemistry of its muscle.
+inline double fibreRate(double kg, double slow, double bodyC) { const double q=4.65*std::pow(1.35,(bodyC-37)/10), m=std::log(std::max(kg,1e-9)/75); return q*(slow*.28*std::exp(-.205*m)+(1-slow)*1.17*std::exp(-.117*m)); }
+
+/// A chain that touches the ground, as the step sees it. z forward, from the centre of mass.
+struct Leg { double x=0, z=0, h=0, len=0, reach=0, share=0, most=0, bone=0, volume=0, kg=0, inertia=0, spring=0, grip=0, pad=0; int root=-1; };
+//   h: foot to hip, up; reach: how far the foot goes to either side of its place; share: of the weight at rest; most: N its muscles hold; bone: N its hard parts outlast; volume: m, muscle to switch on for a newton, times its pull (m3 Pa / N);
+//   inertia: about the hip; spring: m/N given by its tendons; pad: m2
+inline constexpr int kMostLegs=24;
+/// A skin that muscles swing, or the whole body as it bends
+struct Paddle { double area=0, span=0, sweep=0, kg=0, rate=0; bool stiff=false; };       // sweep: rad to either side; kg: muscle that swings it; rate: its fibres' lengths a second
+struct Frame {
+    std::array<Leg,kMostLegs> leg; int legs=0;
+    double mass=0, height=0, length=0, pitch=0, skin=0, front=0, volume=0, rate=5, trunkKg=0, bend=0, thickness=0, restW=0, oxygenW=0, bodyC=20;      // height: of the centre of mass; pitch: moment about it across the body; skin, front: m2; trunkKg: muscle along the trunk; bend: rad it can bend in all
+    Paddle wing, fin; double claw=0, stick=0;       // claw: legs that end in claws; stick: m2 of suckers
+};
+
+namespace detail {
+inline int trunkOf(const Body& b, int r) { while (r>0 && b.rods[std::size_t(r)].order>0 && b.rods[std::size_t(b.rods[std::size_t(r)].parent)].order>0) r=b.rods[std::size_t(r)].parent; return r; }
+/// Bending and pressing of one rod: how many newtons at the foot its hard part outlasts.
+inline double outlasts(const soma::Rod& r, V foot, double pull) {
+    if (r.hardR<=0 || r.hardT<=0 || r.strong<=0) return 1e30;
+    const double in=std::max(0.,r.hardR-r.hardT), A=kPi*(r.hardR*r.hardR-in*in), Z=kPi*(std::pow(r.hardR,4)-std::pow(in,4))/(4*r.hardR); const V d=r.b-r.a; const double l=soma::len(d), across=std::sqrt(d.x*d.x+d.z*d.z)/l;
+    (void)foot; return r.strong/((1+pull)/A+across*l*.5/Z);      // the muscles that run beside a bone take half of its bending
+}
+}
+
+/// The body as the step sees it.
+inline Frame frame(const Body& b) {
+    Frame f; f.mass=b.mass; f.length=b.length; f.restW=b.life.restW; f.oxygenW=b.life.oxygenW; f.bodyC=b.life.bodyC; const int n=int(b.rods.size()); V c; double low=1e30, slow=0, all=0;
+    for (const auto& r:b.rods) { c=c+r.centre*(r.mass/b.mass); for (V p:{r.a,r.b}) low=std::min(low,p.y); }
+    if (!b.ground.empty()) { low=1e30; for (const auto& t:b.ground) low=std::min(low,t.at.y); }
+    f.height=std::max(c.y-low,1e-6); std::vector<char> limb(std::size_t(n),0); std::vector<double> sum(static_cast<std::size_t>(n),0.);
+    for (const auto& m:b.muscles) { slow+=m.slow*m.kg; all+=m.kg; } slow=all>0 ? slow/all : .5; f.rate=fibreRate(b.mass,slow,f.bodyC);
+    for (const auto& t:b.ground) { const int root=detail::trunkOf(b,t.rod); if (b.rods[std::size_t(root)].order<1) { f.stick+=t.grip==2 ? t.area : 0; continue; } int k=0; while (k<f.legs && f.leg[std::size_t(k)].root!=root) ++k; if (k==f.legs) { if (k==kMostLegs) continue; f.leg[std::size_t(f.legs++)].root=root; } f.leg[std::size_t(k)].pad+=t.area; }
+    const auto inLimb=[&](int r,int root) { while (r>root) r=b.rods[std::size_t(r)].parent; return r==root; };
+    for (int k=0;k<f.legs;++k) { Leg& g=f.leg[std::size_t(k)]; V foot; double w=0; int tip=g.root, claws=0;
+        for (const auto& t:b.ground) if (detail::trunkOf(b,t.rod)==g.root) { const double a=std::max(t.area,1e-12); foot=foot+t.at*a; w+=a; if (t.rod>tip) tip=t.rod; claws|=t.grip==1; if (t.grip==2) f.stick+=t.area; } foot=foot*(1/w); if (claws) f.claw+=1;
+        const V hip=b.rods[std::size_t(g.root)].a; g.x=foot.x-c.x; g.z=foot.z-c.z; g.h=std::max(hip.y-foot.y,1e-6); double excursion=0, straight=0, pulls=0; g.most=1e30; g.bone=1e30;
+        for (int r=tip;;r=b.rods[std::size_t(r)].parent) { const auto& rod=b.rods[std::size_t(r)]; straight+=soma::len(rod.b-rod.a); double need=0, volume=0, give=0;
+            const V arm=foot-rod.a, moment=soma::cross(arm,{0,1,0}); const auto hinge=[&](V axis,bool main) { const double M=soma::dot(axis,moment); double hold=0, muscle=0, soft=0;      // the turn a newton under the foot makes, and what muscles hold against it
+                for (const auto& m:b.muscles) if (m.joint==r && m.lever>0 && (!main || m.sign*M<0)) { hold+=m.force*m.lever; muscle+=m.force*m.fibre; if (m.tendonArea>0) soft+=m.force*m.force*m.tendon/(kSinew*m.tendonArea); }
+                if (hold<=0 && rod.bendPa>0) { const double r1=.5*(rod.wideA+rod.highA); hold=rod.bendPa*kPi*r1*r1*r1/4; muscle=hold/std::max(r1,1e-9)*soma::len(rod.b-rod.a); }      // flesh that stiffens itself
+                const double a=std::fabs(M); if (a<1e-4*g.h) return; if (hold<=0) { g.most=0; return; } need=a/hold; g.most=std::min(g.most,1/need); volume+=need*muscle; give+=need*need*soft; pulls=std::max(pulls,need*hold/std::max(.5*(rod.wideA+rod.highA),1e-9)); };
+            hinge(rod.axis,true); g.volume+=volume; g.spring+=give; g.bone=std::min(g.bone,detail::outlasts(rod,foot,pulls));
+            const double turn=std::fabs(soma::dot(soma::cross(rod.axis,arm),{0,0,1})), side=std::fabs(soma::dot(soma::cross(rod.up,arm),{0,0,1})), roll=std::fabs(soma::dot(soma::cross(soma::unit(rod.b-rod.a),arm),{0,0,1})); excursion+=.5*(rod.high-rod.low)*turn+rod.swing*side+rod.twist*roll; if (r==g.root) break; }
+        for (int r=g.root;r<n;++r) if (inLimb(r,g.root)) { limb[std::size_t(r)]=1; const auto& rod=b.rods[std::size_t(r)]; const V d=rod.centre-hip; g.kg+=rod.kg[soma::muscle]; g.inertia+=rod.mass*(d.y*d.y+d.z*d.z)+rod.inertia[0]; }
+        g.len=std::max(straight,g.h); g.reach=std::min({excursion,std::sqrt(std::max(0.,g.len*g.len*.98-g.h*g.h*.94)),.7*g.h+.3*std::fabs(foot.x-hip.x)}); g.grip=claws ? 1.2 : -1; }
+    // How the weight falls on them at rest: as even as the balance allows
+    { double s0=f.legs, s1=0, s2=0; for (int k=0;k<f.legs;++k) { s1+=f.leg[std::size_t(k)].z; s2+=f.leg[std::size_t(k)].z*f.leg[std::size_t(k)].z; } const double D=s0*s2-s1*s1; for (int k=0;k<f.legs;++k) { Leg& g=f.leg[std::size_t(k)]; g.share=D>1e-9*s0*s2+1e-18 ? (s2-s1*g.z)/D : 1/s0; } }
+    for (int i=0;i<n;++i) { const auto& r=b.rods[std::size_t(i)]; const double l=soma::len(r.b-r.a), p=.5*(r.wideA+r.wideB), q=.5*(r.highA+r.highB); const V d=r.centre-c; f.skin+=kPi*(p+q)*l; f.volume+=kPi*p*q*l; const V a=soma::unit(r.b-r.a); if (!limb[std::size_t(i)] && r.order==0) { f.front=std::max(f.front,kPi*p*q); f.thickness=std::max(f.thickness,2*q); f.trunkKg+=r.kg[soma::muscle]; f.bend+=i ? std::max(r.swing,.5*(r.high-r.low)) : 0; if (r.bendPa>0) f.bend+=.6; }
+        f.pitch+=r.mass*(d.y*d.y+d.z*d.z)+r.inertia[0]*std::fabs(a.z)+r.inertia[2]*(1-std::fabs(a.z)); }
+    f.front=std::max(f.front,1e-12);
+    for (const auto& m:b.membranes) { if (m.rods.empty() || m.edge.empty()) continue; const int root=detail::trunkOf(b,m.rods[0]); double reach=0, sweep=0, kg=0, fibre=0; for (const auto* row:{&m.edge,&m.rim}) for (V p:*row) reach=std::max(reach,std::fabs(p.x-c.x)); const auto& rod=b.rods[std::size_t(root)];
+        sweep=std::max({.5*(rod.high-rod.low),rod.swing}); for (const auto& u:b.muscles) if (u.joint==root) { kg+=u.kg; fibre+=u.kg*fibreRate(b.mass,u.slow,f.bodyC); }
+        for (Paddle* p:{&f.wing,&f.fin}) { if (p==&f.wing && (reach<=0 || rod.order<1)) continue; p->area+=m.area; p->span=std::max(p->span,2*reach); p->sweep=std::max(p->sweep,sweep); p->rate=(p->rate*p->kg+fibre)/std::max(p->kg+kg,1e-30); p->kg+=kg; } }
+    return f;
+}
+
+// ---- the step
+
+struct Gait { double speed=0, duty=.6, step=.7, hump=0, cost=0, beat=0; std::array<double,kMostLegs> phase{}; bool can=false; double strain=0; double work=0, hold=0, swing=0; };      // duty: share of the time a foot is down; step: of its reach; cost: J/(kg m) over rest; beat: strides a second; strain: load over limit of the worst part; work, hold, swing: what the cost is made of
+/// What happened within a stride, for whoever draws it.
+struct Trace { std::vector<double> up, along, pitch; std::vector<std::array<double,kMostLegs>> push; double least=0; };      // m, m, rad from the mean; N; least: fewest feet down
+
+/// The price of one gait. N moments in a stride. Over 1 in `strain` the body cannot do it.
+template <int N> inline double price(const Frame& f, const World& w, Gait& t, Trace* trace=nullptr) {
+    const double W=f.mass*w.g, v=std::max(t.speed,1e-9); double reach=1e30; for (int k=0;k<f.legs;++k) reach=std::min(reach,f.leg[std::size_t(k)].reach); const double way=2*reach*t.step, T=way/(v*t.duty), dt=T/N; t.beat=1/T;
+    static const auto pulse=[] { std::array<std::array<double,2>,257> p{}; for (int i=0;i<=256;++i) p[std::size_t(i)]={std::sin(kPi*i/256),std::sin(3*kPi*i/256)}; return p; }();
+    std::array<double,N> up{}, on{}, turn{}; std::array<std::array<double,N>,kMostLegs> F, X;
+    for (int k=0;k<f.legs;++k) { const Leg& g=f.leg[std::size_t(k)]; double sum=0; const double part=1/t.duty; auto &fk=F[std::size_t(k)], &xk=X[std::size_t(k)];
+        for (int i=0;i<N;++i) { double s=(i+.5)/N-t.phase[std::size_t(k)]; if (s<0) s+=1; s*=part; if (s<1) { const auto& p=pulse[std::size_t(s*256)]; fk[std::size_t(i)]=std::max(0.,p[0]+t.hump*p[1]); xk[std::size_t(i)]=way*(.5-s); sum+=fk[std::size_t(i)]; } else fk[std::size_t(i)]=xk[std::size_t(i)]=0; }
+        const double scale=sum>0 ? g.share*W*N/sum : 0; for (int i=0;i<N;++i) { const double p=fk[std::size_t(i)]*=scale, h=-p*xk[std::size_t(i)]/g.h; up[std::size_t(i)]+=p; on[std::size_t(i)]+=h; turn[std::size_t(i)]+=(g.z+xk[std::size_t(i)])*p+f.height*h; } }
+    const auto speedOf=[&](std::array<double,N>& a,double k) { double m=0, s=0; for (double x:a) m+=x; m/=N; for (double& x:a) { s+=(x-m)*k*dt; x=s; } m=0; for (double x:a) m+=x; m/=N; for (double& x:a) x-=m; }; speedOf(up,1/f.mass); speedOf(on,1/f.mass); speedOf(turn,1/f.pitch);
+    double burnt=0; t.strain=t.hold=t.swing=0;
+    for (int k=0;k<f.legs;++k) { const Leg& g=f.leg[std::size_t(k)]; double peak=0, before=0, load=0, give=0; const auto &fk=F[std::size_t(k)], &xk=X[std::size_t(k)];
+        for (int i=0;i<N;++i) { const double p=fk[std::size_t(i)]; if (p<=0 && before<=0) continue; const double x=xk[std::size_t(i)], l=std::sqrt(x*x+g.h*g.h), along=p*l/g.h, kept=.5*g.spring*along*along, rise=(g.h*(up[std::size_t(i)]+turn[std::size_t(i)]*g.z)-x*(v+on[std::size_t(i)]))/l, work=along*rise*dt+kept-before; before=kept;
+            burnt+=work>0 ? work*kPush : -work*kBrake; peak=std::max(peak,along); load+=along*dt; if (work>0) give+=work; }
+        const double hold=kSwitch*peak*g.volume*kFlesh/kPull, worst=peak/std::max(g.most*hill(give/std::max(load*g.volume*f.rate,1e-30)),1e-9*W); t.hold+=hold; const double air=(1-t.duty)*T, a=way/2, free=1.5*w.g/g.h, fast=kPi*kPi/(air*air), swing=.5*kFold*g.inertia*(a/g.h)*(a/g.h)*std::fabs(fast-free)*2, swung=swing*(kPush+kBrake)*.5; t.swing+=swung;
+        const double grip=g.grip>0 ? g.grip : w.grip; t.strain=std::max({t.strain,worst,kSafe*peak/g.bone,a/g.h/grip,swing/air/std::max(g.kg*150.,1e-30)}); }
+    if (trace) { trace->up.assign(N,0); trace->along.assign(N,0); trace->pitch.assign(N,0); trace->push.assign(N,{}); trace->least=f.legs; double y=0,z=0,q=0; for (int i=0;i<N;++i) { y+=up[std::size_t(i)]*dt; z+=on[std::size_t(i)]*dt; q+=turn[std::size_t(i)]*dt; trace->up[std::size_t(i)]=y; trace->along[std::size_t(i)]=z; trace->pitch[std::size_t(i)]=q; int d=0; for (int k=0;k<f.legs;++k) { trace->push[std::size_t(i)][std::size_t(k)]=F[std::size_t(k)][std::size_t(i)]; d+=F[std::size_t(k)][std::size_t(i)]>0; } trace->least=std::min<double>(trace->least,d); } for (auto* a:{&trace->up,&trace->along,&trace->pitch}) { double m=0; for (double x:*a) m+=x/N; for (double& x:*a) x-=m; } }
+    const double per=1/(f.mass*way/t.duty); t.work=burnt*per; t.hold*=per; t.swing*=per; t.cost=t.work+t.hold+t.swing; t.can=t.strain<=1; return t.cost*(1+std::max(0.,t.strain-1)*20);
+}
+
+/// Who follows whom: the legs in pairs from the front, `lag` between a pair and the next, `side` between left and right. Any footfall of Hildebrand's diagram and more, none of them named.
+struct Order { std::array<int,kMostLegs> pair{}; std::array<bool,kMostLegs> right{}; };
+inline Order order(const Frame& f) { Order o; std::array<int,kMostLegs> by{}; for (int k=0;k<f.legs;++k) by[std::size_t(k)]=k; std::sort(by.begin(),by.begin()+f.legs,[&](int a,int b) { return f.leg[std::size_t(a)].z>f.leg[std::size_t(b)].z; }); int p=-1; double at=1e30;
+    for (int i=0;i<f.legs;++i) { const auto k=std::size_t(by[std::size_t(i)]); if (at-f.leg[k].z>.02*f.length) { ++p; at=f.leg[k].z; } o.pair[k]=std::max(p,0); o.right[k]=f.leg[k].x<0; } return o; }
+inline void follow(const Frame& f, const Order& o, Gait& t, double lag, double side) { for (int k=0;k<f.legs;++k) { const double p=o.pair[std::size_t(k)]*lag+(o.right[std::size_t(k)] ? side : 0); t.phase[std::size_t(k)]=p-std::floor(p); } }
+
+struct Way { bool can=false; double speed=0, cost=0, top=0; const char* why=""; };      // speed: at which a metre costs least with life itself paid; cost: J/(kg m) over rest at that speed; top: greatest; why: what forbids or limits it
+struct Moves { Way step, swim, fly, glide, climb, crawl; bool stands=false; double reserve=0; Gait gait; };      // reserve: how many times its weight the legs hold standing
+
+namespace detail {
+struct Tries { double duty, step, hump, lag, side; };
+template <int N> inline double tried(const Frame& f, const World& w, const Order& o, double v, const Tries& a, Gait& t) { t.speed=v; t.duty=a.duty; t.step=a.step; t.hump=a.hump; follow(f,o,t,a.lag,a.side); return price<N>(f,w,t); }
+/// Downhill from what is known, one number at a time, with steps that shrink.
+template <int N> inline double descend(const Frame& f, const World& w, const Order& o, double v, Tries& a, Gait& best, double cost, int rounds, double wide) {
+    for (int r=0;r<rounds;++r,wide*=.5) { double* x[5]={&a.duty,&a.step,&a.lag,&a.side,&a.hump}; const double span[5]={.16,.25,.25,.5,.2}, lo[5]={.08,.1,0,0,0}, hi[5]={.92,1,1,.5,.33};
+        for (int j=0;j<5;++j) { if (j==2 && f.legs<3) continue; const double was=*x[j]; for (double d:{1.,-1.}) { *x[j]=std::clamp(was+d*wide*span[j],lo[j],hi[j]); if (*x[j]==was) continue; Gait t; const double c=tried<N>(f,w,o,v,a,t); if (c<cost) { cost=c; best=t; break; } *x[j]=was; } } }
+    return cost; }
+inline double skinDrag(double re) { return re>1e6 ? .072*std::pow(re,-.2) : 1.33/std::sqrt(std::max(re,1e-3))+8/std::max(re,1e-3); }
+/// W a kilogram of muscle gives as it swings something to and fro: the top of Hill's curve, half of the time.
+inline double strength(double rate) { return kPull/kFlesh*.095*rate*.5; }
+}
+
+/// How often muscle can swing a tail or a wing. GIVEN(beat): fibres shorten by a tenth, at .3 of their greatest speed; by the levers of the swimmer or flyer itself.
+inline double beats(double rate) { return 1.5*rate; }
+
+inline Way swims(const Frame& f, const World& w) { Way y; if (!w.water) { y.why="no water"; return y; }
+    const double S=1.2*f.skin, amp=std::min(.1*f.length,f.bend*f.length/6), tail=2*amp*std::max(f.thickness,f.fin.area>0 ? std::sqrt(f.fin.area) : 0.), fins=f.fin.area>0 ? f.fin.span*f.fin.span*std::sin(std::min(f.fin.sweep,1.5))*.5 : 0; double legs=0, legKg=0; for (int k=0;k<f.legs;++k) { legs+=f.leg[std::size_t(k)].reach*std::sqrt(std::max(f.leg[std::size_t(k)].pad,1e-12)); legKg+=f.leg[std::size_t(k)].kg; }
+    const double swept=std::max({tail,fins,legs}), stroke=swept==legs ? 0 : 2*(swept==tail ? amp : .4*f.fin.span*std::sin(std::min(f.fin.sweep,1.5))), kg=swept==legs ? legKg : swept==tail ? f.trunkKg : std::max(f.fin.kg,1e-12); if (kg<=0 || swept<=0) { y.why="nothing to push the water with"; return y; }
+    const double form=stroke>0 ? 3 : 1.2, heavy=std::max(0.,f.mass/std::max(f.volume,1e-30)-w.waterDense)*f.volume*w.g, full=kg*detail::strength(f.rate), rest=std::max(f.restW,1e-12); double best=1e30; y.why="nothing";
+    for (double v=.02*std::sqrt(f.length)+1e-4;v<40;v*=1.25) { const double drag=.5*w.waterDense*v*v*S*form*detail::skinDrag(w.waterDense*v*f.length/w.waterThick)+.1*heavy, load=2*drag/(w.waterDense*swept*v*v), good=(stroke>0 ? .8 : .5)*2/(1+std::sqrt(1+load)), P=drag*v/good, beat=stroke>0 ? .3*v/stroke : v/(2*f.leg[0].reach); if (P>full || beat>beats(f.rate)) { y.why=P>full ? "strength of the muscle" : "speed of the muscle"; break; }
+        y.can=true; y.top=v; const double burnt=P*kPush+kSwitch*2*beat*P/detail::strength(f.rate); const double c=(burnt+rest)/v; if (c<best && (f.oxygenW<=0 || burnt+rest<=f.oxygenW)) { best=c; y.speed=v; y.cost=burnt/(v*f.mass); } }
+    if (y.can && y.speed<=0) { y.speed=.02; y.cost=0; } return y; }
+
+inline Way flies(const Frame& f, const World& w, double start, Way& glide) { Way y; if (!w.air) { y.why="no air"; return y; } if (f.wing.area<=0 || f.wing.span<=0) { y.why="no wings"; return y; }
+    const double W=f.mass*w.g, b=f.wing.span, S=f.wing.area, disc=kPi*b*b/4, sweep=std::min(f.wing.sweep,1.2), full=f.wing.kg*detail::strength(f.wing.rate), often=beats(f.wing.rate), rest=std::max(f.restW,1e-12); double best=1e30, flat=1e30; y.why="strength of the muscle";
+    for (double v=.25;v<90;v*=1.15) { double vi=0; for (int i=0;i<4;++i) vi=W/(2*w.airDense*disc*std::sqrt(v*v+vi*vi+1e-9)); const double re=w.airDense*v*S/b/w.airThick, cd=.014+2.6/std::sqrt(std::max(re,1.)), need=2*W/(w.airDense*S*1.6), u=std::sqrt(std::max(0.,need-v*v)), beat=std::max(u/(2*2*sweep*.6*b*.5+1e-12),.25*v/(b*std::sin(sweep)+1e-12)), tip=2.4*sweep*beat*b*.5, body=.5*w.airDense*v*v*v*f.front*.2;
+        const double P=1.2*W*vi+body+.5*w.airDense*S*cd*std::pow(v*v+tip*tip,1.5); if (v*v>=need) { const double sink=(1.1*W*vi+body+.5*w.airDense*S*cd*v*v*v)/W; if (sink/v<flat) { flat=sink/v; glide.can=true; glide.speed=v; glide.cost=0; glide.top=v; } }
+        if (sweep<=0 || P>full || beat>often) { if (sweep<=0) y.why="the wing does not beat"; else if (beat>often && P<=full && y.speed<=0) y.why="speed of the muscle"; continue; } y.can=true; y.top=v; const double burnt=P*kPush+kSwitch*beat*P/detail::strength(f.wing.rate), c=(burnt+rest)/v; if (y.speed<=0) { if (v>=1 && start<v) y.why="only from a height"; else y.why=""; } if (c<best) { best=c; y.speed=v; y.cost=burnt/(v*f.mass); } }
+    return y; }
+
+inline Way crawls(const Frame& f, const World& w) { Way y; const double W=f.mass*w.g, full=f.trunkKg*detail::strength(f.rate); if (f.bend<1.5 || f.trunkKg<=0) { y.why="a trunk that does not bend"; return y; }
+    // GIVEN(crawl): friction .3 on ground where flat skin has .8 [Marvi et al. 2013], four tenths of the work go into pushing sideways, and a bend goes round the body at a third of what the fibres could; by the skin and the ground.
+    const double mu=.375*w.grip, P=mu*W/.6; y.top=std::min(full/P,.33*beats(f.rate)*.3*f.length); if (y.top<=0) return y; y.can=true; y.speed=.4*y.top; const double beat=y.speed/(.3*f.length); y.cost=(P*y.speed*kPush+kSwitch*2*beat*P*y.speed/detail::strength(f.rate))/(f.mass*y.speed); y.why="friction"; return y; }
+
+inline Way climbs(const Frame& f, const World& w, double run) { Way y; const double W=f.mass*w.g; if (f.legs<2) { y.why="nothing to hold with"; return y; } const double sticky=f.stick*20e3; double hold=0, kg=0, volume=0, reach=1e30; for (int k=0;k<f.legs;++k) { const Leg& g=f.leg[std::size_t(k)]; hold+=std::min(g.most,g.bone/kSafe); kg+=g.kg; volume+=g.volume*g.share; reach=std::min(reach,g.reach); }
+    if (f.claw<2 && sticky<W) { y.why="nothing to hold with"; return y; } if (hold*.5<W) { y.why="strength of the legs"; return y; }      // half of them hold while the others go
+    y.can=true; y.top=std::min(kg*detail::strength(f.rate)/W,run); y.speed=.5*y.top; y.cost=w.g*kPush+kSwitch*1.6*w.g*volume*kFlesh/kPull/std::max(2*reach,1e-9)*2; y.why="strength of the muscle"; return y; }
+
+/// All ways to move at once, cheaply: the gait that costs least at the speed that costs least, and the greatest speed. For selection.
+inline Moves quick(const Frame& f, const World& w) {
+    Moves m; const double W=f.mass*w.g; Way& s=m.step; double hold=1e30; bool even=f.legs>0, moves=true; for (int k=0;k<f.legs;++k) { const Leg& g=f.leg[std::size_t(k)]; if (g.share<-.02) even=false; if (g.share>0) hold=std::min(hold,std::min(g.most,g.bone/kSafe)/(g.share*W)); if (g.reach<=1e-3*g.h) moves=false; }
+    m.reserve=f.legs ? hold : 0; m.stands=even && hold>=1;
+    if (!f.legs) s.why="nothing reaches the ground to push"; else if (!even) s.why="the weight lies outside the feet"; else if (hold<1) s.why="too heavy for its legs"; else if (!moves) s.why="stiff legs";
+    else { const Order o=order(f); double h=0; for (int k=0;k<f.legs;++k) h+=f.leg[std::size_t(k)].h/f.legs; const double unit=std::sqrt(w.g*h), rest=std::max(f.restW,1e-12)/f.mass; detail::Tries a{.65,.7,.1,f.legs>2 ? .25 : 0.,.5}; Gait g; double best=1e30; detail::Tries at=a; s.why="strength of the legs";
+        int rounds=2; for (double fr:{.4,1.,1.8,3.}) { const double v=fr*unit; Gait t; if (fr>1 && a.duty>.45) { detail::Tries c=a; c.duty=.38; Gait u; const double p=detail::tried<12>(f,w,o,v,a,t), q=detail::tried<12>(f,w,o,v,c,u); if (q<p) { a=c; t=u; } } double c=detail::tried<12>(f,w,o,v,a,t); c=detail::descend<12>(f,w,o,v,a,t,c,rounds,rounds>1 ? .8 : .5); rounds=1; if (t.can) { s.can=true; s.top=v; const double whole=t.cost+rest/v; if ((f.oxygenW<=0 || (t.cost*v+rest)*f.mass<=f.oxygenW) && whole<best) { best=whole; g=t; at=a; } } else if (s.can) break; }
+        if (s.can) { const auto least=[&](double v) { double z=1e30; for (double duty:{.3,.24}) for (double step:{.55,.75}) for (double lag:{.5,0.}) { if (lag==0 && f.legs<3) break; Gait t; detail::tried<48>(f,w,o,v,{duty,step,0,lag,.5},t); z=std::min(z,t.strain); if (z<.8) return z; } return z; };      // as fast as it can, whatever it costs: short on the ground, long or short of step
+            double v=std::max(3*unit,s.top), z=least(v); if (z<=1) { while (v<20*unit) { const double y=least(v*1.35); if (y>1) { v*=std::pow(1.35,(1-z)/(y-z)); break; } v*=1.35; z=y; } s.top=v; } else { const double y=least(.7*v); if (y<1) s.top=std::max(s.top,v*(.7+.3*(1-y)/(z-y))); }
+            if (best<1e29) { s.speed=g.speed; s.cost=g.cost; m.gait=g; } else s.why="not enough air for its muscles"; } }
+    m.swim=swims(f,w); { double push=0; for (int k=0;k<f.legs;++k) push+=std::min(f.leg[std::size_t(k)].most,f.leg[std::size_t(k)].bone/kSafe)*.15*f.leg[std::size_t(k)].h; const double leap=2*std::max(0.,push/f.mass-w.g*.3*f.height); m.fly=flies(f,w,std::sqrt(s.top*s.top+leap),m.glide); }      // it takes off with a run and a leap: the legs push through three tenths of their height
+    m.crawl=crawls(f,w); m.climb=climbs(f,w,s.can ? s.top : 0); return m; }
+inline Moves quick(const Body& b, const World& w) { return quick(frame(b),w); }
+
+/// Where a foot is at a moment of the stride (0 to 1): forward of its place at rest and above the ground, m, and whether it carries. For the scene; the rise of a foot in the air is only as high as it needs to clear.
+struct Foot { double along=0, up=0; bool down=false; };
+inline Foot foot(const Frame& f, const Gait& t, int k, double at) { double reach=1e30; for (int i=0;i<f.legs;++i) reach=std::min(reach,f.leg[std::size_t(i)].reach); const double way=2*reach*t.step; double s=at-t.phase[std::size_t(k)]; s-=std::floor(s); if (s<t.duty) return {way*(.5-s/t.duty),0,true}; const double u=(s-t.duty)/(1-t.duty); return {-way*.5*std::cos(kPi*u),.12*f.leg[std::size_t(k)].h*std::sin(kPi*u),false}; }
+
+/// The best gait at one speed, found with care: from several beginnings, then every leg by itself.
+inline Gait search(const Frame& f, const World& w, double v) { Gait best; if (f.legs<1 || v<=0) return best; const Order o=order(f); double cost=1e300;
+    for (double duty:{.3,.5,.7}) for (double lag:{0.,.25,.5,.75}) for (double side:{0.,.5}) { if (f.legs<3 && lag>0) continue; detail::Tries a{duty,.7,.1,lag,side}; Gait t; double c=detail::tried<32>(f,w,o,v,a,t); c=detail::descend<32>(f,w,o,v,a,t,c,5,.7); if (c<cost) { cost=c; best=t; } }
+    double wide=.06; for (int r=0;r<5;++r,wide*=.6) for (int k=1;k<f.legs;++k) for (double d:{wide,-wide}) { Gait t=best; double& p=t.phase[std::size_t(k)]; p+=d; p-=std::floor(p); const double c=price<32>(f,w,t); if (c<cost*(1-1e-4)) { cost=c; best=t; } }
+    price<64>(f,w,best); return best; }
+
+/// What we would call it. Only for people to read: nothing is chosen by it.
+inline const char* name(const Frame& f, const Gait& t) { if (f.legs<1) return ""; const Order o=order(f); const auto gap=[&](int a,int b) { double d=std::fabs(t.phase[std::size_t(a)]-t.phase[std::size_t(b)]); return std::min(d,1-d); }; const bool air=t.duty<.5; double side=0; int n=0; for (int i=0;i<f.legs;++i) for (int j=i+1;j<f.legs;++j) if (o.pair[std::size_t(i)]==o.pair[std::size_t(j)] && o.right[std::size_t(i)]!=o.right[std::size_t(j)]) { side+=gap(i,j); ++n; } if (n) side/=n;
+    if (f.legs==1) return "hop"; if (f.legs==2) return side<.2 ? "hop" : air ? "run" : "walk"; if (f.legs!=4) return side<.2 ? "bound" : air ? "run" : "walk"; if (!air) return "walk"; double same=0, cross=0; int a=0, b=0; for (int i=0;i<4;++i) for (int j=i+1;j<4;++j) if (o.pair[std::size_t(i)]!=o.pair[std::size_t(j)]) { if (o.right[std::size_t(i)]==o.right[std::size_t(j)]) { same+=gap(i,j); ++a; } else { cross+=gap(i,j); ++b; } } same/=std::max(a,1); cross/=std::max(b,1);
+    return side<.3 ? (side<.1 ? "bound" : "gallop") : cross<.12 ? "trot" : same<.12 ? "pace" : "amble"; }
+} // namespace aiverse::genesis::locomotion
