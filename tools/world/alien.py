@@ -3,8 +3,8 @@
 
     python3 tools/world/alien.py --bin BUILD        # BUILD holds genesis_globe; writes examples/site/alien/systems.json
 
-Stars and planets are invented; the climate, the air, the sea and the relief are what the model makes of them. What it says of plants is
-taken away, for the life of these planets is drawn, not computed: only the colour of their ground cover stays, given here.
+Stars and planets are invented; the climate, the air, the sea and the relief are what the model makes of them. Of its
+plants the kinds and their places stay, the colour of the ground cover and of the leaves is given here.
 Their moons follow from the planets by the laws of examples/site/forge/moons.js (moons.py, docs/invented-moons.md).
 """
 import argparse
@@ -54,6 +54,11 @@ def tidal(id, name, au, mass, radius, day, tilt, colour, bright, **air):
     return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "air": air, "tides": {"day": day, "tilt": tilt, "bright": bright}}
 
 
+def kindly(id, name, au, mass, radius, day, tilt, seed, colour, bright, **air):
+    """A world like ours: its meadows and woods stay as the model makes them. seed: of the land, chosen among those whose people come from it as on Earth (src/Nation.h, Craft::Built)."""
+    return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "air": air, "kept": {"day": day, "tilt": tilt, "seed": seed, "bright": bright}}
+
+
 def rock(id, name, au, mass, radius, colour, **air):
     return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "air": air}
 
@@ -93,6 +98,10 @@ SYSTEMS = [
     (star("life-vihor-star", "Vihor's star", 5600, .96, .93, .85, 5, 309, -18, 770), [
         alive("life-vihor", "Vihor", .92, .5, .82, 19, 31, (.200, .055, .030), (.216, .102, .051), (.372, .222, .114), "#c58a58", .24, pressurePa=80000, oxygenPpm=200000, carbonDioxidePpm=400, oceanPermille=80),
         rock("life-vihor-c", "Vihor c", 1.5, .06, .41, "#9d8a7e"), gas("life-vihor-d", "Vihor d", 3.4, 210, 12.1, "#e0b98e"), gas("life-vihor-e", "Vihor e", 8.9, 19, 4.4, "#7fa3cf")]),
+    (star("life-verna-star", "Verna's star", 5720, .98, .97, .945, 4.7, 143, 41, 410), [
+        rock("life-verna-b", "Verna b", .44, .4, .75, "#a58f7a"),
+        kindly("life-verna", "Verna", 1.0, .80, .94, 22, 19, 1574, "#5f86a8", .30, pressurePa=102000, oxygenPpm=214000, carbonDioxidePpm=420, oceanPermille=640),
+        rock("life-verna-d", "Verna d", 1.7, .15, .55, "#b07a58"), gas("life-verna-e", "Verna e", 4.6, 260, 11.6, "#d6c3a0"), gas("life-verna-f", "Verna f", 9.8, 40, 6.2, "#b9c4c6")]),
     (star("life-quartz-star", "Quartz's star", 6900, 1.4, 1.48, 4.5, 2.6, 77, 5, 1180), [
         gas("life-quartz-b", "Quartz b", .06, 300, 14.2, "#caa08a"),
         alive("life-quartz", "Quartz", 2.1, .7, .9, 22, 8, (.250, .075, .035), (.300, .270, .252), (.444, .420, .384), "#d8c4b4", .26, oxygenPpm=350000, magneticPermille=100, pressurePa=90000, carbonDioxidePpm=500, oceanPermille=480),
@@ -165,6 +174,12 @@ def melt(n, world):
     n["air"].update(miePermille=2700, mieTint=[1000, 610, 280], dustPermille=300, hazeMicroPerM=55)      # ash of the volcanoes, not dust of the ground
 
 
+# JavaScript keeps 53 bits of a number, so the page would build another planet than the checks. Of these planets the towns were looked at: Vihor keeps its seed as text, the
+# other two carry the number that the page makes of it.
+PAGE_SEED = {"life-vihor": {"seed": "11341461096369591362"}, "life-aera": {"seed": 1753362629165262000}, "life-lethe": {"seed": 4450912626212366000}}
+# How far the trees stay off the middle of a grove, metres: most of its radius in fauna.json, so that its ragged edge meets the wood.
+GLADES = {"life-aera": 150, "life-nox": 120, "life-grava": 95, "life-lethe": 190, "life-vihor": 135, "life-quartz": 120}
+
 # Which throw of the dice a planet's moons come from: those of the six worlds with life were chosen among a few, all of them follow the same laws.
 THROW = {"life-aera": ".4", "life-lethe": ".8", "life-grava": ".8"}
 
@@ -207,7 +222,15 @@ def main():
                     n["dayHours"], n["make"]["env"][11], o["bright"] = q["day"], q["day"], q["bright"]
                     o["animals"] = True      # the scene makes animals only for those in fauna.json and those that ask (world.js, settled())
                 else:
-                    n["plants"] = {"canopy": None, "ground": None, "aquatic": None}
+                    model, n["plants"] = n["plants"], {"canopy": None, "ground": None, "aquatic": None}
+                    grown = model["canopy"]
+                if d := q.get("kept"):
+                    n["plants"] = model
+                    if n["climate"] != "temperate" or n["sea"] != "water" or n["stage"] != "animals" or not n["plants"]["canopy"]:
+                        raise SystemExit(f"{q['id']}: {n['climate']}, {n['sea']}, {n['stage']}: not a world like ours")
+                    n.update(dayHours=d["day"], tiltDeg=d["tilt"], locked=False, seed=d["seed"])
+                    n["make"]["env"][10:12] = d["tilt"] * 10, d["day"]
+                    o["bright"], o["animals"] = d["bright"], True
                 if q.get("scorched"):
                     orthros.settle(n, o)
                 if d := q.get("dunes"):
@@ -243,6 +266,11 @@ def main():
                     o["bright"] = q["bright"]
                     n["ground"].update(soil=q["soil"], sand=q["sand"])
                     n["plants"]["ground"] = {"habit": "mat", "leaf": "none", "stem": "none", "heightM": .02, "crownM": 1, "cover": 1, "leafColor": q["cover"], "stemColor": q["cover"]}
+                    # The woods and the plants of open land are those of the model, all over its land (examples/planet/Herbs.h); their colour is that of the cover. They leave the groves of fauna.json open.
+                    if not grown:
+                        raise SystemExit(f"{q['id']}: the model lets no trees grow there")
+                    n["plants"].update(canopy={**grown, "leafColor": q["cover"]}, generated=True, glade=GLADES[q["id"]])
+                n.update(PAGE_SEED.get(q["id"], {}))
                 o["numbers"] = n
             row["planets"].append(o)
             day = q.get("day") or (o["gas"]["hours"] if "gas" in o else 24)
@@ -251,7 +279,7 @@ def main():
             hosts.append({"id": q["id"], "seed": q["id"] + THROW.get(q["id"], ""), "light": light, "star": {"starTemperatureK": s["kelvin"], "starMassSun": s["massSun"], "ageGyr": s["age"], "starLuminositySun": round(light, 6)},
                           "planet": {"m": q["mass"], "r": q["radius"], "a": q["au"], "e": 0, "day": day, "locked": o["gas"]["locked"] if "gas" in o else numbers[q["id"]]["locked"]}})
         out.append(row)
-    found = moons.grow(tool, hosts)
+    found = moons.grow(tool, sorted(hosts, key=lambda h: h["id"].startswith("life-verna")))      # named last: no two moons share a name, and the older ones keep theirs
     for r in out:
         for q in r["planets"]:
             if found.get(q["id"]):

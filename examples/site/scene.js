@@ -203,7 +203,7 @@ window.GenesisScene = async (canvas, o) => {
   // Herds near the ground, in the words of site/wildlife.js
   if (o.herds) { let kinds = [], of = null, at = null; const table = () => { const b = view.state().body, w = view.living; if (of !== w || at !== b) { of = w; at = b; kinds = (w && w.table.planets[b] || { kinds: [] }).kinds.map(k => ({ ...k, body: k.id || k.file })); } return kinds; };      // of the age on the scale, not only of today
     await view.animals('world/animals/fauna.json', 'world/animals/').catch(e => console.warn(e));
-    scene.fauna = { has: () => table().length > 0, get past() { return !!view.past; }, read: async () => { if (view.settled) await view.settled(); }, get kinds() { return table(); }, find: (f, from) => view.find(f, from), bodyOf: f => view.bodyOf(f), near: () => view.herds(), cries: () => view.cries ? view.cries() : [],
+    scene.fauna = { has: () => table().length > 0, get past() { return !!view.past; }, read: async () => { if (view.settled) await view.settled(); }, get kinds() { return table(); }, find: (f, from) => view.find(f, from), bodyOf: f => view.bodyOf(f), near: () => view.herds(), cries: () => view.cries ? view.cries() : [], noises: () => view.noises ? view.noises() : null,
       over: el => view.over(el), follow: id => { const b = along && view.beastOf(id); return b ? along.open(b) : false; }, get followed() { return along && along.shown; },
       sea: view.wade && { get kinds() { return view.shoals(view.state().body); }, go: async () => { const p = await view.wade(); if (p) scene.light(p.lat, p.lon); return p; }, near: () => view.near().filter(q => q.line) } }; }
   // The planet at another age, billions of years after birth: base is the folder with evolution/ (atlas/time.js). null: today.

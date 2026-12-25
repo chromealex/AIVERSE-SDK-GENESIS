@@ -27,11 +27,11 @@ async function paint(info,raw,life,step,seen,W){
   const late=breath();let rest;
   const wet=seas(info),H=W/2,w=info.width,h=w/2,n=w*h,k=Math.max(1,w/W),z=new Float32Array(W*H),out=new Uint8ClampedArray(W*H*4);
   for(let y=0,i=0;y<h;y++){if(rest=late())await rest;let a=0;for(let x=0;x<w;x++,i++){const q=raw[i]|raw[n+i]<<8;a=a+((q>>1)^-(q&1))<<16>>16;if(!(y%k)&&!(x%k))z[y/k*W+x/k]=a>0?a*2:a*8;}}
-  const G=info.ground||{},soil=G.soil||[.26,.2,.13],rock=G.rock||[.19,.18,.17],P=info.plants||{},leaf=p=>p&&p.leafColor||[.03,.08,.01],grass=leaf(P.ground||P.canopy),tree=leaf(P.canopy||P.ground),top=Math.max(1,info.heightM?info.heightM[1]:3000);
+  const G=info.ground||{},soil=G.soil||[.26,.2,.13],rock=G.rock||[.19,.18,.17],P=info.plants||{},leaf=p=>p&&p.leafColor||[.03,.08,.01],grass=leaf(P.ground||P.canopy),tree=leaf(P.canopy||P.ground),top=Math.max(1,info.heightM?info.heightM[1]:3000),c=[0,0,0];      // one list for all pixels: half a million small ones were twenty megabytes
   for(let y=0;y<H;y++){if(rest=late())await rest;for(let x=0;x<W;x++){
-    const i=y*W+x,m=z[i],r=life[i*step]/255,g=life[i*step+1]/255,ice=life[i*step+2]/255;let c;
-    if(wet&&m<0){const d=Math.exp(m/1500);c=[.006+.03*d,.022+.09*d,.06+.13*d];}
-    else{const s=clamp(m/top*1.4,0,1),e=z[y*W+(x+1)%W]-z[y*W+(x+W-1)%W],f=clamp(1-e*W/2662400,.6,1.4);c=[0,1,2].map(j=>{let v=seen?Math.pow(seen[i*4+j]/255,2.2):soil[j]+(rock[j]-soil[j])*s;v+=(grass[j]*1.5-v)*g*.8;v+=(tree[j]*1.2-v)*r*.8;return v*f;});}
+    const i=y*W+x,m=z[i],r=life[i*step]/255,g=life[i*step+1]/255,ice=life[i*step+2]/255;
+    if(wet&&m<0){const d=Math.exp(m/1500);c[0]=.006+.03*d;c[1]=.022+.09*d;c[2]=.06+.13*d;}
+    else{const s=clamp(m/top*1.4,0,1),e=z[y*W+(x+1)%W]-z[y*W+(x+W-1)%W],f=clamp(1-e*W/2662400,.6,1.4);for(let j=0;j<3;j++){let v=seen?Math.pow(seen[i*4+j]/255,2.2):soil[j]+(rock[j]-soil[j])*s;v+=(grass[j]*1.5-v)*g*.8;v+=(tree[j]*1.2-v)*r*.8;c[j]=v*f;}}
     for(let j=0;j<3;j++)out[i*4+j]=255*Math.pow(clamp(c[j]+(.8-c[j])*ice,0,1),1/2.2);out[i*4+3]=255;}}
   return {d:out,W,H};
 }

@@ -47,6 +47,12 @@ struct Bodies {
     }
 };
 
+/// Whether they keep still where they stand: how often one turns to and fro from picture to picture, six times and more without a break, by more than a tenth of a degree.
+struct Tremble { struct Was { double yaw=0, by=0; int turns=0; }; std::unordered_map<std::uint32_t,Was> last; long bouts=0; std::string who;
+    void look(const std::vector<Beast>& list) { for (const auto& b:list) { if (b.flies || b.rooted) continue; const auto [at,fresh]=last.try_emplace(b.id,Was{b.heading}); if (fresh) continue; auto& w=at->second; const double by=b.heading-w.yaw;
+        if (by*w.by<0 && std::min(std::fabs(by),std::fabs(w.by))>2e-3) { if (++w.turns==6) { ++bouts; who=std::to_string(b.kind)+" at "+std::to_string(int(b.act)); } } else if (by*w.by>0) w.turns=0; w.by=by; w.yaw=b.heading; } }
+};
+
 /// A plain strewn with stones round a place, small ones many, a rock as large as a house now and then, and trunks here and there.
 struct Strewn {
     Vec up, e, n; static constexpr double kGap=5; explicit Strewn(Vec at) : up(at), e(planet::normalize(planet::cross(Vec{0,1,0},at))), n(planet::cross(at,e)) {}
@@ -101,10 +107,10 @@ int main(int argc, char** argv) {
                 check(again.kind==k && metres(again.dir,at.dir)<1,name+": the search went off from its own place by "+std::to_string(metres(again.dir,at.dir))+" m"); }
             // Two minutes beside them; beside those who live alone up to six, till all that they do has been seen: what comes when hangs on the last bits of sines, which are not the same everywhere.
             const Strewn strewn(at.dir); Among among; if (rocks) f.boulders=[&](Vec p, double reach, double least, std::vector<Boulder>& out) { const Vec d=planet::normalize(p)-strewn.up; strewn.near(planet::dot(d,strewn.e)*6371000,planet::dot(d,strewn.n)*6371000,reach,least,[&](double x, double y, double r, double tall) { out.push_back({planet::normalize(strewn.up+(strewn.e*x+strewn.n*y)*(1/6371000.))*6371000,r,tall}); }); };
-            std::map<std::uint32_t,Beast> last; double slip=0; long beasts=0, busy=0, ran=0; std::set<Deed> deeds; Bodies bodies_; std::unordered_map<std::uint32_t,std::uint32_t> cries; long called=0, wideOpen=0, steps=0, crowd=0; double spent=0; const double dt=1/30.;
+            std::map<std::uint32_t,Beast> last; double slip=0; long beasts=0, busy=0, ran=0; std::set<Deed> deeds; Bodies bodies_; Tremble tremble; std::unordered_map<std::uint32_t,std::uint32_t> cries; long called=0, wideOpen=0, steps=0, crowd=0; double spent=0; const double dt=1/30.;
             for (int i=0;i<3600 || (i<10800 && beasts && deeds.size()<5);++i) {
                 const auto began=std::chrono::steady_clock::now(); const auto& list=f.step(at.dir,at.dir,5,dt,ground); spent+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-began).count(); ++steps; crowd+=long(list.size()); answer(f,toy); if (i<3) { last.clear(); for (const auto& b:list) last[b.id]=b; continue; }
-                if (i>30 && i%5==0) { bodies_.look(list,f,at.dir); if (rocks) among.look(list,f,strewn); }
+                tremble.look(list); if (i>30 && i%5==0) { bodies_.look(list,f,at.dir); if (rocks && i>90) among.look(list,f,strewn); }      // the stones are laid under a herd that is there already: in the game that is far off, and for the first seconds some still step out of them
                 for (const auto& b:list) { const auto c=cries.find(b.id); if (c!=cries.end() && c->second!=b.cry) ++called; cries[b.id]=b.cry; wideOpen+=b.gape>.85f; }
                 bool here=false; for (const auto& b:list) { if (b.kind%100!=k) continue; here=true; deeds.insert(b.act); check(std::isfinite(b.dir.x+b.heading+b.phase+b.lift) && (b.size>.4 || kind.rooted()) && b.size<1.2,name+": numbers");
                     const auto l=last.find(b.id); if (l!=last.end()) { const double way=metres(b.dir,l->second.dir); if (kind.flies()) { check(metres(b.dir,at.dir)>1300 || way<kind.speed*dt*1.5+.01,name+" jumps"); check(b.lift>=1.5 && b.lift<kind.top+510,name+" flies too low or too high"); } else { const double foot=(b.phase-l->second.phase)*(b.kind<100 ? kind.stride : kind.forms[std::size_t(b.kind/100-1)].stride)*b.size; const bool runs=b.act==Deed::Run || b.was==Deed::Run, pushed=b.act==Deed::Spar || l->second.act==Deed::Spar;
@@ -117,6 +123,7 @@ int main(int argc, char** argv) {
             if (!kind.flies() && !kind.rooted()) { f.seek(k,at.dir); Fauna::Found now; turns=0; std::vector<Beast> all; while (!f.found(now) && ++turns<4000) { all=f.step(at.dir,at.dir,5,0,ground); answer(f,toy); }
                 double off=1e9; for (const auto& b:all) if (b.kind%100==k) off=std::min(off,metres(b.dir,now.dir)); check(now.kind==k && off<.5,name+": the search leads "+std::to_string(off)+" m past them"); }
             if (rocks) { check(among.deep<.03,name+": in a stone by "+std::to_string(among.deep)+" of its length, "+among.who); if (argc>2 && among.looks) std::printf("    among stones: %ld looks, %ld in them, deepest %.3f, %s\n",among.looks,among.in,among.deep,among.who.c_str()); f.boulders=nullptr; }
+            check(tremble.bouts==0,name+": trembles on the spot "+std::to_string(tremble.bouts)+" times, "+tremble.who);
             check(bodies_.deep<.01,name+": bodies in one another by "+std::to_string(bodies_.deep)+" m, "+bodies_.who); check(bodies_.meet>.985,name+": heads that fight are in one another, "+std::to_string(bodies_.meet)); check(bodies_.crossed<=bodies_.birds/200,name+": birds in one another "+std::to_string(bodies_.crossed)+" of "+std::to_string(bodies_.birds)); check((called==0)==(wideOpen==0),name+" calls with its mouth shut"); fought+=bodies_.fights>0; calls+=called;
             if (argc>2) std::printf("    fights %.0f, meet %.2f, calls %ld, birds %ld/%ld\n",bodies_.fights,bodies_.meet,called,bodies_.crossed,bodies_.birds);
             check(slip<.004,name+": feet slide "+std::to_string(slip)); check(kind.rooted() || kind.flaps || deeds.size()>=2,name+" does one thing only");

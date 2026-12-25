@@ -11,6 +11,7 @@
 #include "Heat.h"
 #include "Herbs.h"
 #include "Json.h"
+#include "Marsh.h"
 #include "Melt.h"
 #include "Moonlet.h"
 #include "Plumes.h"
@@ -92,11 +93,11 @@ std::unique_ptr<Surface> open(Maps m) {
     l.measuredRelief=g.word("relief")=="measured"; l.measuredColor=g.word("color")=="measured";
     l.soil=g.color("ground.soil",l.soil); l.rock=g.color("ground.rock",l.rock); l.sand=g.color("ground.sand",l.sand);
     if (l.shell) { l.soil=l.sand={.55,.59,.63}; l.rock={.24,.36,.48}; }      // old snow on it, and bare blue sea ice where the wind took the snow: wide patches from orbit
-    l.canopy=g.has("plants.canopy.habit"); l.herbs=l.canopy || g.has("plants.ground.habit"); l.mat=g.word("plants.ground.habit")=="mat"; l.ferns=g.number("plants.ground.agoMa",0)>30;
+    l.canopy=g.has("plants.canopy.habit") && !waits(g); l.herbs=l.canopy || g.has("plants.ground.habit"); l.mat=g.word("plants.ground.habit")=="mat"; l.ferns=g.number("plants.ground.agoMa",0)>30;
     if (l.canopy) { l.crownM=g.number("plants.canopy.crownM",8); l.leaf=g.color("plants.canopy.leafColor",{});
         const auto stem=g.word("plants.canopy.stem"), flora=g.word("plants.canopy.flora");
         l.wood=Wood::of(g.number("plants.canopy.heightM",20),l.crownM,g.word("plants.canopy.habit"),g.word("plants.canopy.leaf"),l.earth,g.number("plants.canopy.agoMa",0),{l.gravityG,g.number("surfaceC",15),l.rainMm,l.pressurePa,stem,flora}); l.wood.glade=g.number("glade",0);
-        if (flourishes(g)) { settle(l.wood,herbs(g),{},beneath(g)); if (l.wood.own && !beneath(g)) l.leaf={l.wood.leaf[0],l.wood.leaf[1],l.wood.leaf[2]}; } }
+        if (flourishes(g)) { settle(l.wood,g,{}); if (l.wood.own && !beneath(g)) l.leaf={l.wood.leaf[0],l.wood.leaf[1],l.wood.leaf[2]}; } }
     l.herb=g.color("plants.ground.leafColor",l.leaf);
     Fields f;
     f.width=m.width;
@@ -146,8 +147,10 @@ std::unique_ptr<Surface> open(Maps m) {
     s.seed=std::uint32_t(std::uint64_t(double(l.seed))%100003); s.coldC=l.coldC; s.hotC=l.hotC; s.rock={l.rock.r,l.rock.g,l.rock.b}; s.width=f.width/2;
     if (l.earth) s.reefY=.5;
     for (std::size_t i=0;i<f.life.size();i+=3) { s.warmth.push_back(f.ground[i+1]); s.ice.push_back(f.life[i+2]); }
-    std::unique_ptr<Surface> ground=composed(std::make_unique<Ground>(l,std::move(f)),g); if (g.has("vale.0")) ground=Vale::over(std::move(ground),g.number("vale.0"),g.number("vale.1"));
-    if (l.earth) ground=std::make_unique<Patches>(std::make_unique<Graded>(std::make_unique<Scars>(std::move(ground))),earthPatches());
+    auto first=std::make_unique<Ground>(l,std::move(f)); const Ground& own_=*first; std::unique_ptr<Surface> ground=composed(std::move(first),g); if (g.has("vale.0")) ground=Vale::over(std::move(ground),g.number("vale.0"),g.number("vale.1"));
+    std::vector<Vec> spared; for (const char* at:{"camp","sites","vale"}) { const std::string k(at); if (g.has(k+".lat")) spared.push_back(direction(g.number(k+".lat"),g.number(k+".lon"))); else if (g.has(k+".0")) spared.push_back(direction(g.number(k+".0"),g.number(k+".1"))); }
+    if (!l.earth) ground=Marsh::over(std::move(ground),own_,std::move(spared));
+    else ground=std::make_unique<Patches>(std::make_unique<Graded>(Marsh::over(std::make_unique<Scars>(std::move(ground)),own_,std::move(spared))),earthPatches());
     const auto own=l.earth ? std::vector<Volcano>() : Volcanoes::imagine(*ground,s.seed,90);
     const bool earth=l.earth;
     auto bed=std::make_unique<Seabed>(std::make_unique<Volcanoes>(std::move(ground),earth ? std::span<const Volcano>(kEarthVolcanoes) : own),std::move(s));

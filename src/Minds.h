@@ -31,6 +31,7 @@ struct Shape {
     double mouth=.12, low=-.24, smile=1.2, lid=.5, gloss=0, plates=0, core=0; int pupil=0;
     int cloak=0, belts=1, pouches=1; bool harness=false, beads=false, bands=false;
     std::vector<upright::Reason> why;
+    double swims=0; int gills=3;      // the young of some live in the water and have fins of this length (LivesBody.h)
 };
 
 /// Whether a fire can be kept, and what serves in its place.

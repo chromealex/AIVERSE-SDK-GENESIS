@@ -11,6 +11,6 @@ const made = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b
 let who = FORM.test(asked || '') ? asked : '';
 if (!who) { try { who = localStorage.getItem(KEY) || ''; } catch (e) { /* a closed storage: a word for this visit */ } if (!FORM.test(who)) { who = made(); try { localStorage.setItem(KEY, who); } catch (e) { /* the same */ } } }
 // A planet of a film and one with a folk drawn for it keep those they have.
-const numbers = n => n && n.stage === 'animals' && !n.folk && !n.small && !n.homes && !n.cast ? { ...n, who, upright: true, strange: true } : n;
+const numbers = n => n && n.stage === 'animals' && !n.folk && !n.small && !n.homes && !n.cast ? { ...n, who, upright: true, strange: true, lives: true } : n;
 window.GenesisOwn = { who, numbers };
 })();

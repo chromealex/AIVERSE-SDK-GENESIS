@@ -3,6 +3,7 @@
 #include "Landmarks.h"
 #include "Felled.h"
 #include "Patches.h"
+#include "Stoneworks.h"
 
 namespace genesis::planet {
 inline constexpr std::int32_t kPompeiiGround[]{
@@ -156,5 +157,5 @@ private:
     static double far(const Strait& s) { double m=0; for (int i=0;i<s.points;++i) { double p[2]; at(s,i,p); m=std::max(m,std::hypot(p[0],p[1])); } return m+s.wide*3; }
 };
 
-inline std::vector<std::unique_ptr<Patch>> earthPatches() { std::vector<std::unique_ptr<Patch>> all; all.push_back(std::make_unique<PompeiiPatch>()); all.push_back(std::make_unique<AnakPatch>()); all.push_back(std::make_unique<RaftPatch>()); all.push_back(std::make_unique<IcePatch>()); all.push_back(std::make_unique<SantoriniPatch>()); all.push_back(std::make_unique<CenotePatch>()); all.push_back(std::make_unique<BlueHolePatch>()); for (const auto& s:kStraits) all.push_back(std::make_unique<StraitPatch>(s)); return all; }
+inline std::vector<std::unique_ptr<Patch>> earthPatches() { std::vector<std::unique_ptr<Patch>> all; all.push_back(std::make_unique<PompeiiPatch>()); all.push_back(std::make_unique<AnakPatch>()); all.push_back(std::make_unique<RaftPatch>()); all.push_back(std::make_unique<IcePatch>()); all.push_back(std::make_unique<SantoriniPatch>()); all.push_back(std::make_unique<CenotePatch>()); all.push_back(std::make_unique<BlueHolePatch>()); all.push_back(std::make_unique<stones::GizaPatch>()); for (int i=1;i<3;++i) all.push_back(std::make_unique<stones::WallPatch>(i)); for (const auto& s:kStraits) all.push_back(std::make_unique<StraitPatch>(s)); return all; }
 } // namespace genesis::planet
