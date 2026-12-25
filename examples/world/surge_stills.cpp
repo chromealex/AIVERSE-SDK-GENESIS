@@ -2,6 +2,7 @@
 //   genesis_surge_stills OUT.jpg METRES HEIGHT PITCH TURN SUN_ELEVATION SUN_SIDE [WIDTH HEIGHT SECONDS LATITUDE]
 // METRES: from the eye to the crest that comes; below zero it has passed. HEIGHT: of the eye over the water it stands on. PITCH: degrees over the horizon.
 // TURN: degrees from the crest to the right. SUN_SIDE: degrees from the crest to the star. Environment: BED=0.5 depth of the sea, m, EVEN=1 the same everywhere, else hollows between the shoals; FOV radians; SHIFT of the middle of the lens, as beside the panels of the page; PHONE=1; GAIN; WIND; DISC: radians, the light comes from the disc of a black hole; its shape hangs in the sky.
+// FRAMES=n with FPS=24, FROM=k, EACH=1: OUT is a pattern as f-%04d.jpg, the eye stands still over one place and the wave goes; every EACH-th picture from the k-th.
 // LINE=.01: the eye floats so many metres over the water, below zero under it, as World.cpp has it near the surface, with the line of the water on the glass and Undersea.h below it; HEIGHT counts for nothing then. SUN_SIDE counts from the crest, LATITUDE tells how the disc lies.
 #include "Surge.h"
 #include "Sea.h"
@@ -11,6 +12,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "third_party/stb_image_write/stb_image_write.h"
 
@@ -97,6 +99,10 @@ int main(int argc, char** argv) {
     air.prepare(*dev,f,lens);
     // The block of the air for shaders that count in the axes of the scene, as World.cpp fills it; the bed here counts in those of the body.
     sheets.block=air.block(); sheets.block.eye={0,float(R+alt),0,float(alt)}; sheets.block.to={f.sun.x,f.sun.y,f.sun.z,.0046f};
+    // One still, or many of a film: then METRES and HEIGHT are those of its first picture.
+    const int frames=int(env("FRAMES",1)), first=int(env("FROM",0)), each=int(env("EACH",1)); const double fps=env("FPS",24); bool saved=false; int at=0;
+    for (int n=first;n<std::max(frames,1);n+=each) {
+    if (n>0) { if (n>first) dev->beginFrame(f.width,f.height); surge.run((n-at)/fps,1); f.seconds+=(n-at)/fps; at=n; }
     surge.prepare(*dev,f);
     const auto clip=f.camera.proj(float(f.width)/float(f.height),dev->info().clipDepthZeroToOne)*f.camera.view();
     gfx::RenderTargetPassDesc g; g.colorCount=2; g.colors[0].texture=f.groundSheet; g.colors[1].texture=f.groundMarks; g.depth.texture=f.groundDepth; dev->beginRenderTargets(g);
@@ -107,8 +113,9 @@ int main(int argc, char** argv) {
     dev->setPipeline(draw); air.bind(*dev,0); dev->setUniforms(0,&v,sizeof v); dev->draw(3); surge.opaque(*dev,f); sea.blend(*dev,f); if (!line.split()) glass.draw(*dev,sea,f,line); surge.blend(*dev,f); under.blend(*dev,f); if (line.split()) glass.draw(*dev,sea,f,line,under.white()); dev->endPass();
     const float gain[4]={float(env("GAIN",2.35)),0,0,0};
     gfx::PassDesc q; q.colorTarget=shot; dev->beginPass(q); film.use(*dev); dev->setTexture(0,color); dev->setUniforms(0,gain,sizeof gain); dev->draw(3); dev->endPass();
-    bool saved=false;
-    dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> out) { saved=w>0 && stbi_write_jpg(argv[1],w,h,4,out.data(),93); }); dev->endFrame();
+    char name[512]; std::snprintf(name,sizeof name,"%s",argv[1]); if (const char* p=frames>1 ? std::strstr(argv[1],"%04d") : nullptr) std::snprintf(name,sizeof name,"%.*s%04d%s",int(p-argv[1]),argv[1],n,p+4);
+    dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> out) { saved=w>0 && stbi_write_jpg(name,w,h,4,out.data(),93); }); dev->endFrame();
     std::printf("%s eye %.0f m, %.1f s%s%s\n",argv[1],alt,std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count(),dev->lastError().empty() ? "" : ", ",dev->lastError().c_str());
+    }
     return saved ? 0 : 1;
 }
