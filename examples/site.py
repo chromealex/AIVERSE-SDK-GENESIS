@@ -36,6 +36,7 @@ ROOT = HERE.parent
 LIVE = "live"                                      # fresh orbits, written every day by .github/workflows/sky.yml
 MOON, OLD = "moon", "genesis"                      # the lunar demo's folder; where the site lived until Dec 22 2026
 SHELF = "cities"                                   # the branch with what does not fit into the site: cities, heights, heavy models
+DOMAIN = "CNAME"                                   # GitHub Pages keeps the address of the site in this file: a publication that drops it takes the domain away
 AHEAD = re.compile(r"\(\?<[=!]|\bstatic\s*\{")
 PAST = "bygone"                                    # world/bygone/ of the viewer: animals of the Earth's past, asked for in their own age
 ROOM = 950                                         # MB: GitHub Pages takes a gigabyte, and a day of work adds tens of megabytes
@@ -619,10 +620,10 @@ def publish(a):
         if moving:                                 # once: the lunar demo used to live at the root of the address
             (tree / MOON).mkdir()
             for f in list(tree.iterdir()):
-                if f.name not in (".git", ".nojekyll", MOON, OLD):
+                if f.name not in (".git", ".nojekyll", DOMAIN, MOON, OLD):
                     f.rename(tree / MOON / f.name)
         for f in list(tree.iterdir()):
-            if f.name not in (".git", ".nojekyll", MOON, LIVE):
+            if f.name not in (".git", ".nojekyll", DOMAIN, MOON, LIVE):
                 shutil.rmtree(f) if f.is_dir() else f.unlink()
         shutil.copytree(a.out, tree, dirs_exist_ok=True)
         for page in ("", "atlas/", "toi-715b/"):   # links given out before the move
