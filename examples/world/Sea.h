@@ -69,6 +69,8 @@ public:
             "\n#ifdef SEA_FRAGMENT\n#define seaSurf(q,dc,d) (aHot.w>.5 ? vec4(0.) : seaSurf(q,dc,d))\nvec3 seaPlace_(){ vec3 p=vec3(0.); if(length(aEye.xyz)>aSize.x){ vec3 d=normalize(aPixel[0].xyz*gl_FragCoord.x+aPixel[1].xyz*gl_FragCoord.y+aPixel[2].xyz); float t=hit(aEye.xyz,d,aSize.x).x; if(t>0.&&t<1e29) p=d*t; } return p; }\nfloat whirlSun_();\nfloat seaOpen_(){ float w=whirlSun_(); if(aRoofMap.x<=0.) return w; vec3 p=seaPlace_(); vec2 o=cloudOpen(p); if(starHalf()>0.){ vec3 x=normalize(aRoofX.xyz), y=normalize(aRoofY.xyz); for(int i=0;i<8;i++){ float a=float(i)*2.39996; o+=cloudOpen(p+(x*cos(a)+y*sin(a))*650.*sqrt(float(i)+1.)); } o/=9.; } return (o.x+o.y)*w; }\n"
             // seaOpen_(): the shade of a cloud has no edge under so wide a lamp, a kilometre or two of twilight instead.
             // The disc of a black hole is no point (CloudAir::disc): no narrow path of light lies on the water, its mirror shows the disc itself, softened by the waves; under clouds a wide dim glow. Its brightest is held to what the picture of the disc shows (Holes.h).
+            // seaWidth_(): a sea that is knee-deep all over has no shore to soften. The height of its bed leaps by tens of metres from tile to tile while they load, and there the engine drew half the water or none.
+            "float seaWidth_(float a){ return aHot.w>.5?0.:fwidth(a); }\nvec2 seaWidth_(vec2 a){ return fwidth(a); }\n"
             // step(): the engine's glitter of the star is the only one that asks it below.
             "float seaStep_(float a,float b){ return starHalf()>0.?0.:step(a,b); }\n"
             // Waves draw the mirror image out up and down, hardly aside: five looks along the way up.
@@ -81,7 +83,7 @@ public:
             "#else\nvec3 seaStar_(float r,float mu){ return airSun(r,mu)*seaOpen_(); }\n#endif\n#define airSun seaStar_\n#endif\n"
             "vec3 seaSky(vec3 d,vec3 s,float at){ vec3 p=vec3(0.,aSize.x+at,0.), L, T; airWalk(p,d,s,0.,max(hit(p,d,aSize.y).y,0.),24,L,T); return L+vec3(.0007,.0009,.0013)*smoothstep(.02,-.14,s.y); }\n"
             // Last, for it wraps words the lines above use.
-            "\n#ifdef SEA_FRAGMENT\n"+Whirl::kSurface+"#undef skyAt\n#define skyAt(R,u,l) (whirlSky_(R,u,l)+seaDisc_(R,u,l))\n#define step(a,b) seaStep_(a,b)\n#endif\n"; };
+            "\n#ifdef SEA_FRAGMENT\n"+Whirl::kSurface+"#undef skyAt\n#define skyAt(R,u,l) (whirlSky_(R,u,l)+seaDisc_(R,u,l))\n#define step(a,b) seaStep_(a,b)\n#define fwidth(a) seaWidth_(a)\n#endif\n"; };
         if (heights_) h.heights=[heights=heights_](nereid::Vec d, double step) { return heights({d.x,d.y,d.z},step); };
         if (!sea_->init(dev,std::move(h),phone_)) return false;
         const std::string map="uniform highp sampler2D tex"+std::to_string(textures())+";\n#define ICE_MAP tex"+std::to_string(textures())+"\n";
@@ -213,7 +215,7 @@ uniform highp sampler2D tex0; layout(location=0) out vec4 o;
 void main(){
   ivec2 z=textureSize(tex0,0); vec2 g=vUv*vec2(z)-.5, e=fract(g); ivec2 b=ivec2(floor(g)); vec4 s=vec4(0.); float shore=0., n=0.;      // by hand, for an empty texel is deep water and not a height
   for(int j=0;j<4;j++){ ivec2 c=ivec2(j&1,j>>1); vec4 q=texelFetch(tex0,clamp(b+c,ivec2(0),z-1),0); float m=(c.x==1?e.x:1.-e.x)*(c.y==1?e.y:1.-e.y); shore+=m*(q.a>5e4?-61.:clamp(q.a,-60.,60.)); if(q.a<=0.){ s+=q*m; n+=m; } }
-  bool none=n<.02; if(!none) s/=n; float w=clamp(fwidth(shore)*.6,.02,8.), cov=smoothstep(w,-w,shore); if(cov<=0.) discard;
+  bool none=n<.02; if(!none) s/=n; float w=aHot.w>.5?.02:clamp(fwidth(shore)*.6,.02,8.), cov=smoothstep(w,-w,shore); if(cov<=0.) discard;
   vec3 d=lensRay(vUv); vec2 h=hit(aEye.xyz,d,uMore.x); if(h.x<=0.||h.x>1e29) discard;
   float t=h.x, r=aSize.x; vec3 up=normalize(aEye.xyz+d*t), V=-d, S=aTo.xyz; float mu=dot(up,S), nv=clamp(dot(up,V),.004,1.), nu=max(nv,.002), sh=smoothstep(-.02,.02,mu), var=uMore.y, sg=sqrt(var*.5);
 #ifdef SUNS
