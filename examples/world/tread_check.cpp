@@ -3,8 +3,9 @@
 //   tread_check [--raw] TABLE.json FOLDER [TABLE.json FOLDER ...]      every "file" of a table that has legs, at its "speed"
 //   tread_check [--raw] BODY.glb SPEED                                  one body, .glb or .glb.gz
 // Then the same at the run that Moves.h makes from the walk, and lying down.
-// --raw: the clips alone, without Tread.h, to see what it does.
+// --raw: the clips alone, without Tread.h, to see what it does. --stones: ground strewn with stones as high as a step, which the feet come down on (Rocks.h).
 #include "BodyFile.h"
+#include "Habits.h"
 #include "Moves.h"
 #include <chrono>
 #include <cstdio>
@@ -16,7 +17,14 @@
 using namespace genesis; using namespace genesis::world; using namespace aiverse::render; using planet::Vec; using namespace bodyfile;
 
 namespace {
-int bad=0;
+int bad=0; bool strewn=false;
+/// The hills, and where they are strewn the tops of small stones on them.
+struct Ground : Hills { double step=0;
+    double at(Vec d) const { const double h=Hills::at(d); if (!strewn) return h; const double gap=.55*leg, x=d.x*R/gap, y=d.y*R/gap; double top=0;
+        for (int j=int(std::floor(y))-1;j<=int(std::floor(y))+1;++j) for (int i=int(std::floor(x))-1;i<=int(std::floor(x))+1;++i) { const auto dice=[&](unsigned k) { unsigned v=unsigned(i)*73856093u^unsigned(j)*19349663u^k*83492791u; v=(v^v>>15)*0x2c1b3c6du; v=(v^v>>12)*0x297a2d39u; return (v^v>>15)/4294967296.; };
+            if (dice(1)>.3) continue; const Vec foot=planet::normalize(Vec{(i+dice(2))*gap/R,(j+dice(3))*gap/R,1}); const double tall=step*(.15+.85*dice(4)); top=std::max(top,Boulder::over({{foot*(R+h),tall*(1+.5*dice(5)),tall}},d,R+h)); }
+        return h+top; }
+    bool operator()(Vec d, double& h, Vec* up) const { Hills::operator()(d,h,up); h=at(d); return true; } };
 void check(bool ok, const std::string& what) { if (!ok) { ++bad; std::printf("  FAIL %s\n",what.c_str()); } }
 void run(std::string name, const std::string& path, double speed, bool raw, bool race=false) {
     Read r; if (!read(body(path),r)) { check(false,name+": cannot be read"); return; } auto& m=r.m;
@@ -50,7 +58,7 @@ void run(std::string name, const std::string& path, double speed, bool raw, bool
     for (const auto& l:rig.legs) { leg=std::max(leg,l.reach); std::set<int> own; std::vector<int> todo{l.foot}; while (!todo.empty()) { const int n=todo.back(); todo.pop_back(); own.insert(n); for (int c:m.nodes[std::size_t(n)].children) todo.push_back(c); }
         std::vector<const Read::Point*> all; for (const auto& p:r.points) { float w=0; for (int c=0;c<4;++c) if (own.contains(m.skins[0].joints[std::size_t(p.joint[c])])) w+=p.weight[c]; if (w>.97f) { all.push_back(&p); } }
         soles.push_back(all); check(!all.empty(),name+": a foot without a sole"); }
-    const Hills hills{leg}; const auto& clip=m.clips[std::size_t(walk)]; const double stride=speed*clip.duration, turn=std::min(.55,.5*speed/leg), dt=1/60.;
+    const Ground hills{{leg},Habits::step(top)}; const auto& clip=m.clips[std::size_t(walk)]; const double stride=speed*clip.duration, turn=std::min(.55,.5*speed/leg), dt=1/60.;
     Vec dir{0,0,1}; double yaw=.4, phase=0, blend=1, going=0, slip=0, hang=0, sink=0, jump=0, spent=0, stretch=0, air=0, still=0; int frames=0, planted=0, downs=0, pairs=0; bool walks=false; Tread::State st; Pose now, then; std::vector<mat4> w; std::vector<std::vector<Vec>> before; std::vector<char> was; std::vector<double> gaps, slips; Tread::Body b; Vec root{};
     const double legTime=std::max(6.0,clip.duration*4.0);
     for (double t=0;t<legTime*4;t+=dt,++frames) {       // walks, stands, walks in a curve, stands
@@ -79,12 +87,14 @@ void run(std::string name, const std::string& path, double speed, bool raw, bool
     slip=part(slips,.99); hang=part(gaps,.99); sink=part(gaps,.01);
     std::printf("%-46s %2zu legs %5.2f m  slip %.4f  hang %+.4f  sink %+.4f  jump %.3f  stretch %.3f  in the air %.2f  body %.4f  %.1f us\n",name.c_str(),rig.legs.size(),leg,slip,hang,sink,jump,stretch,air/std::max(1,downs),still/leg,spent/frames);
     if (raw) return;
+    if (strewn) {      // a foot that has just come down still settles on its stone, so the bounds are wider
+        check(slip<.016,name+": feet slide on stones"); check(jump<.2+speed*dt*6/leg,name+": a foot jumps on stones"); check(still/leg<.06,name+": the trunk jumps on stones"); return; }
     check(slip<(race ? .008 : .004),name+": feet slide"); check(hang<(race ? .035 : .03),name+": feet hang"); check(sink>-.03,name+": feet sink"); check(jump<.12+speed*dt*6/leg,name+": a foot jumps"); check(pairs==0,name+": neighbouring legs are in the air at rest"); check(still/leg<(race ? .04 : .02),name+": the trunk jumps"); check(planted>0,name+": nobody stands");
 }
 }
 
 int main(int argc, char** argv) {
-    std::vector<std::string> a(argv+1,argv+argc); const bool raw=!a.empty() && a[0]=="--raw"; if (raw) a.erase(a.begin()); int seen=0;
+    std::vector<std::string> a(argv+1,argv+argc); strewn=!a.empty() && a[0]=="--stones"; if (strewn) a.erase(a.begin()); const bool raw=!a.empty() && a[0]=="--raw"; if (raw) a.erase(a.begin()); int seen=0;
     for (std::size_t i=0;i+1<a.size();i+=2) {
         if (a[i].find(".glb")!=std::string::npos) { ++seen; run(a[i],a[i],std::stod(a[i+1]),raw); run(a[i],a[i],std::stod(a[i+1]),raw,true); continue; }
         const std::string table=slurp(a[i]); std::set<std::string> done;      // by the text: looks carry their own files and speeds

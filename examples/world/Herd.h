@@ -12,6 +12,7 @@
 #include "Bc7.h"
 #include "Beast.h"
 #include "Grain.h"
+#include "Habits.h"
 #include "Hide.h"
 #include "Jaw.h"
 #include "Room.h"
@@ -44,6 +45,10 @@ public:
     std::function<std::function<bool(Vec,double&,Vec*)>(const Frame&)> floor;
     /// Told of every foot that stands and every trunk near the eye, so that grass and flowers give way.
     Trample* trample=nullptr;
+    /// The ground under the animals, metres over the radius.
+    bool level(int body, Vec d, double& h) const { return height_(body,d,h); }
+    /// Stones and trunks round a place, metres from the middle of the body: Layer::stands. Feet come down on the small ones.
+    std::function<void(int, Vec, double, double, std::vector<Boulder>&)> stones;
     float3 bounce{.30f,.24f,.15f};                               // the light of the ground on bellies and legs: grass and dry earth; snow is white (World.cpp)
     float4 life{};                                              // the light living things of this body give at night, as in the air's block (Layer.h aLife)
 
@@ -285,7 +290,7 @@ private:
         double speed=1, stride=1, top=1, length=1, reach=1, unused=0; float bend=0; bool gone=false;
     };
     struct Job { int kind, which, w, h; std::vector<std::uint8_t> rgba; Bc7 to; int x=0, y=0; };
-    struct Place { int kind=0; Vec dir; double height=0, slope=0, lean=0, heading=1e9, seen=0, asked=-1; bool on=false; int level=0, before=0; float turn=0, shown=1; Tread::State tread; std::vector<Vec> bowed; double bowedAt=-1; };
+    struct Place { int kind=0; Vec dir; double height=0, slope=0, lean=0, heading=1e9, seen=0, asked=-1; bool on=false; std::vector<Boulder> pebbles; Vec pebbled; double pebbledAt=-1e9; int level=0, before=0; float turn=0, shown=1; Tread::State tread; std::vector<Vec> bowed; double bowedAt=-1; };
     struct Uniform { float clip[16]; float to[4], misc[4], color[4], bounce[4]; float4 torch[4], life; float hide[4]; };
 
     static bool packs(const gfx::Device& dev, int w, int h) { return w>=512 && h>=512 && w%4==0 && h%4==0 && Bc7::fits(dev); }
@@ -530,7 +535,9 @@ private:
         Tread::Body body{b.dir,cross(b.dir,way),way,f.radius,size,p.height+b.lift,p.slope,p.lean}; Tread::Axes ax=Tread::axes(body);
         if ((level<kFine || near(k,b,p,f)) && k.rig.any() && b.lift<=0 && b.act!=Deed::Fly && b.act!=Deed::Glide) {
             const double w=eased, going=(strides(is) ? w : 0)+(strides(had) ? 1-w : 0), races=(is==Deed::Run ? w : 0)+(had==Deed::Run ? 1-w : 0);
-            ax=Tread::tread(m,races>.5 && k.moves.clip>=0 ? k.moves.rig : k.rig,p.tread,body,going,b.phase,f.seconds,[&](Vec d, double& h, Vec* up) { return (drawn_ && drawn_(d,h,up)) || height_(f.body,d,h); },now_,world_);
+            // Small stones it steps on, not through; round the others it goes (Habits.h).
+            if (stones && !b.led) { const Vec at=b.dir*(f.radius+p.height); if (f.seconds-p.pebbledAt>.5 || f.seconds<p.pebbledAt || length(at-p.pebbled)>.3*k.reach*size) { p.pebbledAt=f.seconds; p.pebbled=at; p.pebbles.clear(); stones(f.body,at,1.5*k.reach*size,std::max(.02,.02*k.top*size),p.pebbles); const double step=Habits::step(k.top)*size; std::erase_if(p.pebbles,[&](const Boulder& q) { return q.tall>step; }); } }
+            ax=Tread::tread(m,races>.5 && k.moves.clip>=0 ? k.moves.rig : k.rig,p.tread,body,going,b.phase,f.seconds,[&](Vec d, double& h, Vec* up) { if (!(drawn_ && drawn_(d,h,up)) && !height_(f.body,d,h)) return false; h+=Boulder::over(p.pebbles,d,f.radius+h); return true; },now_,world_);
             p.height=body.height; p.slope=body.slope; p.lean=body.lean;
         }
         if (trample && level<kFine && planet::length(b.dir*(f.radius+p.height)-f.eye)<kTreads+k.reach*size && !b.rooted && !b.flies && b.lift<=0 && b.act!=Deed::Fly && b.act!=Deed::Glide) tramples(k,b,p,f.radius,way,rests);
