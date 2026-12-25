@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: over a lake of lava the camera stops at its skin and no longer sinks to the bed under it, and no stones lie in the lake (`Fires.h`, `Eruptions.h`, `Vistas.h`).
 - World viewer: the [great wave of Miller's planet](docs/film-planets.md#гигантские-волны) close by. Its mesh is as fine at the slope as the eye is near, so there are no holes and black stripes; foam runs in streaks before the crest and lies in torn rags behind it; clouds rise over the wave instead of being cut by it; no veil hangs over an eye at the water. One can be in the wave: water, shafts of light, silt and bubbles, its surface from beneath, sound as under water.
 - World viewer: on Miller's planet a great wave stands at the horizon wherever one comes down and is there in three or four minutes; the hour between two of them is left out while none is in sight, and the page says so. The sea is whole again behind a wave that has gone by: half of it was taken off, up to a straight line.
 - World viewer: [muddy water at coasts](docs/sea.md) is where it was measured (`examples/planet/Murk.h`, `tools/silt/pack.py`, a year of Sentinel-2): port channels and heads of muddy gulfs that a map calls open sea are no longer turquoise, clear seas stay clear.
