@@ -1044,6 +1044,10 @@ add_test(NAME world_nation COMMAND world_nation)
 add_executable(shelter tests/Shelter.cpp)
 target_include_directories(shelter PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME shelter COMMAND shelter)
+# The same without any parts: matter put down and taken away cell by cell, and what comes of it (src/Cells.h, docs/cells.md).
+add_executable(cells tests/Cells.cpp)
+target_include_directories(cells PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME cells COMMAND cells)
 # What a people does to its own planet, and what of it comes back (src/Footprint.h).
 add_executable(footprint tests/Footprint.cpp)
 add_test(NAME footprint COMMAND footprint)

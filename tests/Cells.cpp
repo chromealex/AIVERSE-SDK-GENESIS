@@ -1,0 +1,36 @@
+// Matter put where life gets easier (src/Cells.h, docs/cells.md): the reckoning against what a handbook says of a column and a beam, and the search on a small
+// block. Nobody tells it what a roof is, so here is asked only whether what comes out stands, can be entered and pays.
+//   c++ -std=c++20 -O2 -Isrc tests/Cells.cpp -o cells && ./cells
+#include "Cells.h"
+#include <chrono>
+#include <cstdio>
+
+using namespace aiverse::genesis; using namespace aiverse::genesis::cells;
+namespace {
+int bad=0; void check(bool ok, const char* what, double a=0, double b=0) { if (!ok) { ++bad; std::printf("FAIL %s: %g, %g\n",what,a,b); } }
+Site site(double G, double warm, double season, double day) {
+    Site s; auto& p=s.place; p.gravity=9.81*G; p.warmC=warm; p.seasonC=season; p.dayC=day; p.quake=0; p.stormMps=0; p.rainMm=700; auto& t=s.time; t.stay=.3; t.foodHours=.9*3000/(100*3.156e7/1e6); t.fuelHours=.1; t.haulKm=.4; s.people=8; Hands h; h.plants=true; h.fire=true; s.have=stuffs(h,s.body.heightM/4.5); return s; }
+int find(const Site& s, Kind k) { for (std::size_t i=0;i<s.have.size();++i) if (s.have[i].kind==k && !s.have[i].own && s.have[i].tight) return int(i)+1; return 0; }
+void box(Block& b, int x0, int x1, int y0, int y1, int z0, int z1, int k) { for (int z=z0;z<=z1;++z) for (int y=y0;y<=y1;++y) for (int x=x0;x<=x1;++x) b.s[std::size_t(b.at(x,y,z))]=std::uint8_t(k); }
+}
+int main() {
+    const auto s=site(1,10,8,6); const int cob=find(s,Kind::Cob), thatch=find(s,Kind::Thatch); const Block bare=ground(s,16,10,5); const int g=bare.ground; const auto& m=s.have[std::size_t(cob-1)]; const double c=bare.c;
+    { const auto v=judge(s,bare); check(v.net==0 && v.over==0 && v.sleepers==0,"untouched ground is worth something",v.net); }
+    // A column: its foot carries its weight. The stress in the lowest brick is that of its middle.
+    { auto b=bare; const int high=7; box(b,6,9,6,9,g,g+high-1,cob); Fields f; double worst=0; detail::stands(s,b,f,2000,worst); const double load=f.load[std::size_t(b.at(7,7,g+1))], want=1.5*(m.dense*9.81*(high-1)*c+600)/m.press; check(load>want*.8 && load<want*1.35,"weight on the foot of a column",load,want); }
+    // A slab laid over a gap: pull on its under side as in a beam held at both ends, w L2/24 in the middle. One brick through its depth shows a quarter too little of it.
+    { auto b=bare; box(b,2,4,3,12,g,g+2,cob); box(b,11,13,3,12,g,g+2,cob); box(b,2,13,3,12,g+3,g+3,cob); Fields f; double worst=0; const double over=detail::stands(s,b,f,2000,worst); const double w=m.dense*9.81*c+600, L=6*c, pull=w*L*L/24*6/(c*c)*1.5/m.pull; check(worst>pull*.5 && worst<pull*2,"pull in a slab",worst,pull); (void)over;
+      auto heavy=site(3,10,8,6); double more=0; Fields q; detail::stands(heavy,b,q,2000,more); check(more>worst*2,"weight does not matter",more,worst); auto cut=b; box(cut,6,9,3,12,g+3,g+3,0); double less=0; Fields r; detail::stands(s,cut,r,2000,less); check(less<worst*1.6,"a shorter reach is not easier",less,worst); }
+    { auto b=bare; box(b,6,8,6,8,g+4,g+4,cob); const auto v=judge(s,b); check(v.loose==9,"what hangs on nothing",v.loose); }
+    // A closed room: nobody gets in, so it is worth nothing. With a way in it is warmer than the night, darker than the day; a hole over it lets in light and lets out smoke.
+    auto shut=bare; box(shut,4,11,4,11,g,g+4,cob); box(shut,5,10,5,10,g,g+3,0); check(judge(s,shut).sleepers<=0 || judge(s,shut).net<0,"a room without a way in",judge(s,shut).net);
+    auto room=shut; box(room,4,4,7,8,g,g+2,0); const auto in=judge(s,room); check(in.sleepers>=3,"nobody gets in",in.sleepers); check(in.nightC>s.place.warmC-.7*s.place.seasonC-s.place.dayC+4,"not warmer than the night",in.nightC); check(in.noonC<s.place.warmC+.7*s.place.seasonC+s.place.dayC+s.place.sunK,"no shade",in.noonC);
+    { auto lit=room; box(lit,7,8,7,8,g+4,g+4,0); const auto w=judge(s,lit); check(w.lux>in.lux*1.5,"a hole lets in no light",w.lux,in.lux); check(w.need[int(Need::Smoke)]>=in.need[int(Need::Smoke)],"smoke stays under a hole",w.need[int(Need::Smoke)],in.need[int(Need::Smoke)]); check(w.need[int(Need::Rain)]<in.need[int(Need::Rain)],"it does not rain in",w.need[int(Need::Rain)]); check(w.need[int(Need::Warm)]<in.need[int(Need::Warm)]+1e-6 || w.nightC<=in.nightC,"a hole keeps warm",w.nightC,in.nightC); }
+    { auto straw=room; for (auto& k:straw.s) if (k==cob) k=std::uint8_t(thatch); const auto w=judge(s,straw); check(w.nightC>in.nightC-2 && w.kg<in.kg*.2,"straw against earth",w.nightC,in.nightC); }
+    // The search: the same seed, the same thing; what is given back stands, pays and is entered.
+    { const auto from=std::chrono::steady_clock::now(); const auto small=ground(s,14,9,5); const auto a=live(s,small,3,2500,300); const double sec=std::chrono::duration<double>(std::chrono::steady_clock::now()-from).count(); const auto b=live(s,small,3,2500,300); check(a.block.s==b.block.s && a.verdict.net==b.verdict.net,"the same seed, another thing"); check(a.verdict.net>0 && a.verdict.over==0 && a.verdict.loose==0 && a.verdict.sleepers>1,"nothing that pays was found",a.verdict.net,a.verdict.sleepers);
+      const auto o=mass(s,a.block,1); check(o.good(),"cells for a scene"); std::printf("2500 trials %.1f s; net %.0f h a year for %.0f sleepers, %d acts, %.1f m3 dug, %.1f m3 laid\n",sec,a.verdict.net,a.verdict.sleepers,int(a.recipe.size()),a.verdict.dug,a.verdict.laid); }
+    // Where nothing hurts, hands stay idle: warm nights, no sun, no rain, no beasts, thick air.
+    { auto mild=site(1,26,0,.5); mild.place.rainMm=0; mild.place.sunK=0; mild.place.beasts=0; mild.place.column=5000; mild.place.windMps=.5; mild.time.indoor=0; mild.time.ease=0; const auto k=live(mild,ground(mild,12,8,4),5,300,50); check(k.verdict.net<30,"built where nothing is wanted",k.verdict.net); }
+    std::puts(bad ? "FAILED" : "ok"); return bad!=0;
+}
