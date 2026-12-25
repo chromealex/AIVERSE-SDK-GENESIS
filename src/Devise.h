@@ -84,9 +84,10 @@ inline const std::vector<std::array<std::int8_t,3>>& rows(Move in) {
 }
 /// What is the same for all rows of one source and need in one year.
 struct Scene {
-    const Then& t; const Frame& f; bool pistons=false; double fine, G, hour, people; std::array<goods::Stuff,1> none{}; int edge[kNeeds]{}, frame=0; double frameWork=0, frameKg=0; carriage::detail::Aboard aboard; double pool=150, holds=1e-3; int firm=0;
+    const Then& t; const Frame& f; bool pistons=false; double fine, G, hour, people; std::array<goods::Stuff,1> none{}; int edge[kNeeds]{}, frame=0; double frameWork=0, frameKg=0; carriage::detail::Aboard aboard; double pool=150, crowd=200, holds=1e-3; int firm=0;
     Scene(const Then& a, const Frame& b, double p, bool flows) : t(a), f(b), pistons(flows), fine(p), G(a.state.ground.gravityG), hour(a.hand/kHours), people(a.state.people) {
         for (int n=0;n<kNeeds;++n) { edge[n]=-1; double w=1e30; for (int i=0;i<goods::kMakes;++i) { const auto& m=t.stuff[std::size_t(i)]; if (m.price<=0 || m.hard<kWant[std::size_t(n)].hard*1.3) continue; const double q=m.price*.5/pow(m.hard,.7)*(m.pa<6e7 ? 6 : 1); if (q<w) { w=q; edge[n]=i; } } }
+        crowd=std::clamp(.5*7850*people/(a.state.landM2/1e6),12.,200.);      // hands that can come together for a day: half of those who live within two days of walking, fifty kilometres
         pool=std::clamp(std::sqrt(people)*.5,60.,2e4);      // who live near enough to share one
         // What a true thing is made of: how much a tenth of a metre of it swells, bends and creeps while it is worked.
         for (int i=0;i<goods::kMakes;++i) { const auto& m=t.stuff[std::size_t(i)]; if (m.price<=0 || m.hard<2.5e7 || m.price>.02) continue; const bool bends=!m.tight || i==int(Make::Timber) || m.alive; const double q=bends ? 6e-4 : i==int(Make::Bone) ? 2e-4 : i==int(Make::Earth) ? 1.5e-4 : 2e4/std::max(m.hard*2,1e8)*.1; if (q<holds) { holds=q; firm=i; } }
@@ -124,7 +125,7 @@ inline bool weigh(const Scene& s, Device& d) {
         case Need::Air: if (!none && at!=Move::Flow) return false; break;
         case Need::True: if (none || (at!=Move::Spin && at!=Move::Stroke && at!=Move::Run)) return false; break; }
     if (d.need==Need::Twist) { double speed=2; for (const int k:d.row) if (k>=0) { const auto& j=J[std::size_t(k)]; speed*=j.tie==Tie::Mass ? 4 : j.tie==Tie::Line && j.out==Move::Spin ? 6 : j.tie==Tie::Roll && j.out==Move::Spin ? 5 : 1; } if (d.from!=From::Limb && d.from!=From::Walk) speed*=4; if (d.from==From::Walk) speed*=1.3; if (d.from==From::Beast) speed/=4; d.hours=8e6/(speed*3600)*(d.from==From::Limb || d.from==From::Walk ? 1 : .15); W=0; }
-    double watts=0; if (d.from==From::Limb || d.from==From::Walk || d.from==From::Beast) { int c=1; const int most=crowd ? 60 : 3; while (c<most && f*c*gain<force) ++c; if (f*c*gain<force) return false; crew*=c; watts=W*c; keep*=c; }
+    double watts=0; if (d.from==From::Limb || d.from==From::Walk || d.from==From::Beast) { int c=1; const int most=crowd ? int(std::min(60.,s.crowd)) : 3; while (c<most && f*c*gain<force) ++c; if (f*c*gain<force) return false; crew*=c; watts=W*c; keep*=c; }
     else { const double needW=d.need==Need::Raise || d.need==Need::Carry || d.need==Need::Ground ? 4e4 : d.need==Need::Rock ? 2e4 : d.need==Need::Crush ? 5e3 : 1e3; watts=needW*pow(1.3,std::max(t.craft()-7,0.)); f=watts/2; if (f*gain<force) return false; crew=d.need==Need::True || d.need==Need::Shape ? .5 : 1; if (d.from==From::Aboard) { srcKg=watts*1.3/s.aboard.watt; srcWork=srcKg*s.aboard.kgWork; pay=s.aboard.price; } else pay=t.watt; }
     // Who presses must weigh enough, or the ground throws him off; a blow asks for no weight.
     const double pushed=std::min(f*(d.from==From::Limb || d.from==From::Walk ? crew : 1)*gain*eff,force*(d.from==From::Aboard ? 40 : 4)), hold=(d.need==Need::Ground || d.need==Need::Rock) && at!=Move::Blow ? pushed/(.5*9.807*s.G) : 0;
@@ -158,8 +159,8 @@ inline Life unfold(const goods::Years& y, const Frame& f, double from=-10000, do
         { Device d=now[std::size_t(Need::True)]; if (d.row[0]>=0 && detail::weigh(s,d)) fine=std::max(d.makes,fine*pow(.95,step/25)); }
         c.fineM=fine; c.laws=law; c.uses=used; c.each=each; for (int n=0;n<kNeeds;++n) { const auto k=std::size_t(n); c.hours[k]=now[k].hours; c.by[k]=now[k]; if (now[k].row[0]>=0) { c.watts=std::max(c.watts,now[k].watts); c.pushN=std::max(c.pushN,std::min(now[k].gain*now[k].keep*(now[k].from==From::Limb ? 250*now[k].crew : now[k].watts/2),1e8)); } }
         for (const auto& m:t.stuff) if (m.price>0) c.hardPa=std::max(c.hardPa,m.hard); c.hotK=ph::detail::Shop(t.state).hotK;
-        // The heaviest piece: two hundred of them with what raises things, or up a slope of earth with their hands alone; an engine goes as slowly as it has to.
-        { const auto& r=now[std::size_t(Need::Raise)]; const double hands=200*250*std::sqrt(f.massKg/66)*f.grip; c.liftKg=hands/(9.807*s.G*.5); if (r.row[0]>=0) c.liftKg=std::max(c.liftKg,r.from==From::Limb || r.from==From::Walk || r.from==From::Beast ? hands*r.gain*r.keep/(9.807*s.G)*.25 : r.watts*r.keep/(9.807*s.G*.05)); double pa=0; for (const auto& m:t.stuff) if (m.price>0) pa=std::max(pa,m.pa); c.liftKg=std::min(c.liftKg,pa/5*.05/(9.807*s.G)); }
+        // The heaviest piece: all who can come together, two hundred at most, with what raises things, or up a slope of earth with their hands alone; an engine goes as slowly as it has to.
+        { const auto& r=now[std::size_t(Need::Raise)]; const double hands=s.crowd*250*std::sqrt(f.massKg/66)*f.grip; c.liftKg=hands/(9.807*s.G*.5); if (r.row[0]>=0) c.liftKg=std::max(c.liftKg,r.from==From::Limb || r.from==From::Walk || r.from==From::Beast ? hands*r.gain*r.keep/(9.807*s.G)*.25 : r.watts*r.keep/(9.807*s.G*.05)); double pa=0; for (const auto& m:t.stuff) if (m.price>0) pa=std::max(pa,m.pa); c.liftKg=std::min(c.liftKg,pa/5*.05/(9.807*s.G)); }
         o.years.push_back(c); }
     return o;
 }

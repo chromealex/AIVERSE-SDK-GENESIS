@@ -1,0 +1,70 @@
+# Leaving a planet
+
+How the peoples of invented planets go to space, and what flies there. Nothing is set by hand for a people: the way up, the drive and the size of the ships follow from its planet, from the stuffs it has and from the power it has in a year of its history.
+
+## The way up
+
+`src/Ascent.h`, no engine. `ascent::choose(world,means,load)` takes the cheapest way that the planet and the stuffs allow. `Means` holds the strongest fibre, metal within reach, the thinnest tight skin and the power that can be gathered in one place; [nations](nations.md) count them (`src/Craftwork.h`).
+
+| Way | What it is | What forbids it |
+|---|---|---|
+| Thread | a rope from the ground past the height where a satellite stands over one place | a fibre too weak for the weight and the turn of the planet: the rope would have to be thousands of times thicker in the middle |
+| River | iron grains run round inside two tubes and carry them, an arc over the air | no metal |
+| Beam | a bladder lifts the craft through thick air, then light from the ground heats water in it | thin air, no tight skin, too little power |
+| Rocket | `src/Rocketry.h` | heavy planets: no stage carries the next |
+
+Three planets of `examples/site/alien/systems.json`:
+
+| Planet | Weight | Way | Numbers of the model |
+|---|---|---|---|
+| Vihor | 0.74 g | river | 126 km high, iron at 12.5 km/s, 60 t a start |
+| Aera | 0.58 g, 2.2 bar | beam | the bladder to 47 km, then 5 GW, 30 t a start |
+| Lethe | 0.33 g, a day of 40 h | thread | stands at 25 442 km, ends at 51 800 km, 58 times thicker there than at the ground; the climb takes 3.7 days |
+
+With its present fibres the Earth gets no thread, and a load for a river or a beam fails there too.
+
+## Ships
+
+`src/Vessel.h`: seven steps, from the first craft to the one that leaves for another star. A fiftieth of all power goes into space; sixty megajoules bring up a kilogram with all losses; one ship gets a three-hundredth of what a year brings up. These are assumptions, not data. The drive: a coil that the wind of the star presses on where there is metal, a skin in the light where there is none, a throw from the far end of a thread where one stands. The ship to a star takes a twentieth of all power for twenty years and goes at a twentieth of the speed of light.
+
+`examples/world/VesselForm.h` builds them. A people is known by its craft in all of them. No ship is a warship.
+
+## A ship that the model works out
+
+`src/Shipwright.h`: `design(yard,errand)` tries every drive (steam, hydrogen, charged gas, thrown grains, a sail, a coil in the wind of the star) with every source of power, hull, way of giving weight, garden, landing craft, help from home and pace, 215 000 together, some hundredths of a second. It weighs each from the folk, the stuffs and the way up, adds the price of building, of lifting and of the time of those aboard, all in joules (a person-year is what a head of that people spends in a year), and keeps the cheapest. `rivals` hold what each of the others would cost, or why it cannot be. `service()` gives a year's tonne-kilometres and joules to whoever decides whether a people wants such a ship.
+
+One errand, 60 folk there and back and 200 t of cargo over 0.58 au:
+
+| People | Hull | Days one way | Leaves with | Next best drive |
+|---|---|---|---|---|
+| Vihor | steel, slag against rays | 270 | 2 800 t | grains, 1.9 times the cost |
+| Aera | grown | 400 | 7 700 t | sail, 1.9 |
+| Lethe | thread, thrown from the end of the one at home | 220 | 7 100 t | sail, 1.9 |
+
+All take charged gas driven by the light of the star. The coil of `src/Vessel.h` fails: the wind of a star is too weak for it. Prices of stuffs and work and masses of machines are assumptions, named in the file; the pull of the star is left out. `examples/world/HullForm.h` builds the body from the parts: home and load turn about each other on cables, skins are as large as the power asks.
+
+## The craft of a town
+
+`src/Skiff.h` tries three ways to stay up in the air of a place, at every size and speed: blown rings, two pairs of beating skins, a bag of hydrogen. It takes gravity, the density of the air, the weight of the folk, the load, the berth, the wind that people on the berth can stand, and closes the mass on itself. Costs are joules, as for the ships. In air like ours a slow trip across a town is cheapest in a bag: for three grown-ups of 90 kg a body 6.5 m wide and 14 m long that weighs 90 kg. Rings blow people off the berth or cost three times as much; at a third of our weight beating skins win for made craft. Assumed: 250 W/kg for grown flesh and 2500 W/kg for motors, skins of 0.18 kg/m2, a wind of 6 m/s in the streets. Left out: the ballast a bag takes when a load leaves it.
+
+`examples/world/SkiffForm.h` draws it: `rocket::skiff(taste, craft, tall, seats, beat, tuck, far)`. The craft takes a spike 1.1 m thick with its mouth, folk go in and out through it; at a berth the fins lie along the body.
+
+## In the scene
+
+- `examples/world/LiftForm.h`: the launch places. `sit()` puts a part into the ground with `Footing.h`: soil lies against it, stones round it. Hardened ground and tracks follow the ground point by point.
+- `examples/world/Spaceport.h`: draws them. What stands on the ground is set on the triangles that are drawn (`Ground::Floor`), anew when finer ground comes.
+- `spaceport` of a planet in `systems.json`: place, craft, load, stuffs, years and power of the steps. `tools/world/spaceports.py` writes it from the history; `site_spaceports` tells when that was forgotten.
+- `view.launch(12)` starts in twelve seconds, `view.launch(-60)` a minute ago. `view.rocket` tells where the craft is.
+- `genesis_spaceport_stills` (`examples/world/spaceport_stills.cpp`): pictures without a browser.
+
+## Checks
+
+`core_shipwright`: parts add up to the ship, nothing is made of what the planet lacks, more to do never costs less. `world_spaceport`: the ways and what forbids them, whole meshes, no part held by two places of the ground, each step larger than the last. `site_spaceports`: the list agrees with the history.
+
+## Open
+
+- The ship of `src/Shipwright.h` flies in the scene where the year of planet ships has come, only Lethe so far; the ships of the later ages are still those of `src/Vessel.h`.
+- The craft of a town are in no town yet.
+- The ships of later ages do not fly in the scene yet: today's go to the moon and to planets.
+- The camera from the ground on the new ways.
+- Triangles of a launch place (up to 660 000) have no coarser form for a phone.

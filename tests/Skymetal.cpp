@@ -19,8 +19,13 @@ std::vector<People> peoples() {
     const std::uint64_t seeds[]{4468190397735251018ull,3494234200859727643ull,13215072922352740745ull,1}; for (int i=0;i<4;++i) { o[std::size_t(i)].seed=seeds[i]; ores(o[std::size_t(i)].home,seeds[i]); } return o;
 }
 }
+/// A line for each people: what it begins with, for the scene (tools/world/mines.py writes it into systems.json). after: years from the way up.
+static void tell(const People& p) {
+    const auto c=sky::caseOf(phenomena::with(p.home,p.seed),p.seed); const auto o=sky::decide(c,10,0); if (!o.goes) return; const auto& w=o.works; const auto made=[&](sky::Made m) { return w.made[std::size_t(m)]>=0 ? "true" : "false"; };
+    std::printf("{\"name\":\"%s\",\"after\":%.0f,\"kind\":%d,\"wide\":%.0f,\"light\":%.4g,\"plant\":%.4g,\"skin\":%s,\"loop\":%s,\"drinks\":%s,\"leaf\":%s,\"far\":%s}\n",p.name,o.year-upYear(c.story),int(w.rock.kind),w.rock.wide,w.lightM2,w.plant,made(sky::Made::Skin),made(sky::Made::Loop),w.by[std::size_t(sky::Need::Part)]==sky::Act::Melt ? "false" : "true",w.made[int(sky::Made::Light)]==int(Stuff::Living) ? "true" : "false",w.there ? "true" : "false");
+}
 int main(int argc, char** argv) {
-    const auto all=peoples(); int bad=0; const auto need=[&](bool ok, const char* who, const char* what) { if (!ok) { ++bad; std::printf("FAILED %s: %s\n",who,what); } }; const double rubble=argc>1 ? std::atof(argv[1]) : 1; std::vector<sky::Case> cases;
+    const auto all=peoples(); if (argc>1 && std::string(argv[1])=="told") { for (const auto& p:all) tell(p); return 0; } int bad=0; const auto need=[&](bool ok, const char* who, const char* what) { if (!ok) { ++bad; std::printf("FAILED %s: %s\n",who,what); } }; const double rubble=argc>1 ? std::atof(argv[1]) : 1; std::vector<sky::Case> cases;
     for (const auto& p:all) {
         const auto c=sky::caseOf(p.home,p.seed,rubble); const double up=upYear(c.story); const auto o=sky::decide(c,10,argc>1 ? 2000 : 0); const auto& w=o.goes ? o.works : o.nearest; std::printf("%-6s %s, %.0f years after leaving the planet; %s; cost %.3g, gives %.3g a year, %.3g kg a year\n",p.name,sky::kWhySaid[int(o.why)].en,o.year-up,sky::told(w,false).c_str(),w.once,w.use,w.kgYear);
         if (argc>1) for (const auto& q:o.later) std::printf("   %+.0f %s\n",q.year-up,sky::told(q.works,true).c_str());
@@ -38,9 +43,9 @@ int main(int argc, char** argv) {
     // Those who stay. The rest is the same, one number is other.
     { auto c=cases[0]; c.rubble=0; need(sky::decide(c).why==sky::Why::NoRubble,"no small bodies","goes"); }
     { auto c=cases[0]; c.rubble=1e-9; need(!sky::decide(c,200,0).goes,"hardly any small bodies","goes"); }
-    { auto h=all[0].home; h.ground.gravityG=2.5; h.ground.radius*=1.8; h.ground.of(); need(sky::decide(sky::caseOf(h,all[0].seed)).why==sky::Why::Bound,"heavy","leaves"); }
+    { auto h=all[0].home; h.ground.gravityG=2.5; h.ground.radius*=1.8; h.ground.of(); need(sky::decide(sky::caseOf(h,all[0].seed,1,-6000)).why==sky::Why::Bound,"early","gathers metal beyond a planet they have not left"); }
     // In the count of Choice.h: they leave the planet when they did, take the metal later and by themselves, and the rocks near by run out.
-    { auto h=all[0].home; const auto in=sky::quarry(h,all[0].seed); double first=0, sum=0, last=0, most=0, dear=0, cheap=1e30; h.quarry=[&](const weigh::Purse& p, const Beyond& b) { const auto q=in(p,b); if (q.kgYear>0) { if (first<=0) first=p.year+1e6; sum+=q.kgYear*5; most=std::max(most,q.kgYear); cheap=std::min(cheap,q.work); dear=std::max(dear,q.work); } last=q.kgYear; return q; };
+    { auto h=phenomena::with(all[0].home,all[0].seed); const auto in=sky::quarry(h,all[0].seed); double first=0, sum=0, last=0, most=0, dear=0, cheap=1e30; h.quarry=[&](const weigh::Purse& p, const Beyond& b) { const auto q=in(p,b); if (q.kgYear>0) { if (first<=0) first=p.year+1e6; sum+=q.kgYear*5; most=std::max(most,q.kgYear); cheap=std::min(cheap,q.work); dear=std::max(dear,q.work); } last=q.kgYear; return q; };
       const auto s=live(h,-10000,9000); const double up=upYear(s); need(up==upYear(cases[0].story),"quarry","moves the year they leave"); need(first-1e6>up,"quarry","metal before the way up"); need(sum>1e9 && sum<1e15 && last<most*.5 && dear>cheap*1.5,"quarry","never gets scarcer"); }
     { const auto near=sky::rock(metals::Rubble::Core,60), next=sky::rock(metals::Rubble::Core,60,1,1000); need(next.dv>near.dv*5,"rocks","the taken come back"); }
     { const auto far=sky::rock(metals::Rubble::Core,170), near=sky::rock(metals::Rubble::Core,20); need(far.dv>near.dv && far.mass>near.mass*500 && far.spinS>near.spinS,"rocks","the bigger the rarer"); }

@@ -103,5 +103,13 @@ GENESIS_LANG({
 "Смерч рядом":"Une tornade tout près",
 "Звезды у этой планеты нет, поэтому звучать нечему.":"Cette planète n'a pas d'étoile, il n'y a donc rien à entendre.",
 "Между звёздами пустота, звуку не в чем идти.":"Entre les étoiles c’est le vide : le son n’a rien pour se propager.",
-"Газ здесь реже, чем в лучшем вакууме на Земле. Человек ничего бы не услышал.":"Le gaz est ici plus ténu que le meilleur vide sur Terre. Un humain n’entendrait rien."
+"Газ здесь реже, чем в лучшем вакууме на Земле. Человек ничего бы не услышал.":"Le gaz est ici plus ténu que le meilleur vide sur Terre. Un humain n’entendrait rien.",
+"Нить поёт на ветру":"Le fil chante dans le vent",
+"Ветер срывается с нити то с одной, то с другой стороны, и она гудит. Высота рассчитана по её толщине и ветру. Кабина поднимается почти бесшумно.":"Le vent se détache du fil tantôt d’un côté, tantôt de l’autre, et il bourdonne. La hauteur est calculée d’après son épaisseur et le vent. La cabine monte presque sans bruit.",
+"Гудит железная река":"La rivière de fer bourdonne",
+"Железо пробегает мимо катушек около 125 раз в секунду, это и слышно. Когда корабль уходит, шумит воздух, который он раздвигает.":"Le fer passe devant les bobines environ 125 fois par seconde, c’est ce qu’on entend. Quand un vaisseau part, l’air qu’il écarte gronde.",
+"Пузырь уходит вверх":"La vessie s’élève",
+"Слышен только воздух вокруг пузыря. Пар вырывается на высоте в десятки километров, и до земли его звук не доходит.":"On n’entend que l’air autour de la vessie. La vapeur jaillit à des dizaines de kilomètres d’altitude et son bruit n’atteint pas le sol.",
+"Старт ракеты":"Décollage d’une fusée",
+"Рёв струи приходит позже огня: звуку нужно время. С высотой он слабеет вместе с воздухом.":"Le grondement du jet arrive après le feu : le son a besoin de temps. En altitude il faiblit avec l’air."
 });

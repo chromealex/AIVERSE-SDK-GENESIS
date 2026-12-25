@@ -103,7 +103,7 @@ inline void grow(Swarm& s, const Sun& sun, const Sheet& sheet, const std::vector
     for (int n=0;n<steps;++n) {
         s.years+=dt; s.machinesKg+=g.gaveKg*dt; s.cover=coverOf(s.m2,s.au); s.powerW=powerOf(sun,sheet,s.au,s.cover); const double each=orbitAt(sun,sheet,s.au,s.cover).wattsM2*(s.m2>0 ? s.cover/(s.m2/(4*kPi*s.au*s.au*kAu*kAu)) : 1);
         double lacks=g.wantW>s.powerW ? (g.wantW-s.powerW)/each : 0; lacks=sheet.kgM2*std::min(lacks,std::max(m2Of(std::min(g.mostCover,.999),s.au)-s.m2,0.));      // kg of new sheets that are wanted
-        const double has=(g.gaveW+g.back*s.powerW)*sec, can=s.machinesKg*(dt/sheet.doubles), worn=s.m2*sheet.kgM2*std::min(dt/sheet.lasts,1.), old=std::min(worn*sheet.again,can), broken=s.machinesKg*(dt/serves);
+        const double has=(g.gaveW+g.back*s.powerW)*sec, can=s.machinesKg*(dt/sheet.doubles), worn=s.m2*sheet.kgM2*std::min(dt/sheet.lasts,1.), old=std::min(worn*sheet.again,can), broken=s.machinesKg*(dt/serves)*(1-sheet.again);      // of a worn machine as much is made into a new one as of a sheet
         double feeds=0; bool any=false; for (std::size_t i=0;i<bodies.size();++i) if (const double rest=(bodies[i].mass()-s.dug[i])*usable(bodies[i],sheet);rest>bodies[i].mass()*1e-9) { any=true; feeds+=std::min(rest,digs(bodies[i],sheet)*sec); }
         const double mend=std::min(worn-worn*sheet.again,can-old), left=can-old-mend, keeps=1.5*sheet.doubles*(s.m2*sheet.kgM2+lacks)/sheet.lasts;       // keeps: machines that a finished swarm needs for its worn sheets
         const bool dark=order.empty() || can*(sheet.makeJkg+2*lift(order[0]))>has, sheets=lacks<=left*10/dt || can>feeds+old || dark;
