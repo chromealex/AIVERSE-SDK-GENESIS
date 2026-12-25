@@ -48,6 +48,10 @@ struct Dot {
     static double size(double height) { return std::max(1.,height/part/1080)*part; }
 };
 
+/// The water round the eye. sight: metres until a diver sees nothing any more, tens in clear water, less than one in thick silt; 0: nobody measured it, the sea
+/// goes by its own rule. color: of deep water seen from above, linear. silt, algae, peat: what is in it, 0..1.
+struct WaterAt { double sight=0; float color[3]{0,0,0}; double silt=0, algae=0, peat=0; };
+
 /// Everything stands in one scene at its true size and place: the Sun, planets, moons, rings, craft. A frame shows it to a
 /// layer from one body. Scene floats count from the eye: scene = turn * (point - eye) / unit, +Y is up at the camera.
 /// Depth reaches from millimetres to the far planets because every vertex shader ends with place() of kPlaceGlsl.
@@ -66,6 +70,7 @@ struct Frame {
     struct More { aiverse::render::float3 way{0,1,0}, colour{0,0,0}; double wide=0, power=1; int body=-1; bool planet=false; };      // planet: a lit planet, no disc of a star is drawn for it
     More more[2]; int moreCount=0;
     Torch torch;
+    WaterAt water;              // of the body at hand, near its surface
     double seconds=0, julianDay=0;
     float dt=0;
     int width=1, height=1;      // pixels of the scene
@@ -125,11 +130,11 @@ inline constexpr const char* kPlaceGlsl=
 /// Block U2 of every shader that has the air. aSize: radius, top of the air, scale heights.
 #define GENESIS_LIFE_TONE "vec3 lifeTone(float k) { return mix(mix(vec3(0.05,0.16,0.95),vec3(0.03,0.48,0.88),smoothstep(0.05,0.30,k)),vec3(0.10,0.86,0.40),smoothstep(0.55,0.92,k)); }\n"
 inline constexpr const char* kLifeTone=GENESIS_LIFE_TONE;
-inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aTorchSpot,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3],aMist,aFall,aTint,aHot,aDust,aLife; };\n"
+inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aTorchSpot,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3],aMist,aFall,aTint,aHot,aDust,aWhirl[9],aLife; };\n"
     // The time of the year where the eye is (planet/Season.h): snow 0..1, withered grass -1..1, fallen leaves, yellow ones. snowed(): a thing of colour c under it.
     // The weather there (Rain.h). aMist: loss of light in fog or dust at the ground, 1/m, the eye over the ground, m, the height the fog thins out in, share of the
     // day under the clouds. aFall: loss of light in what falls, 1/m, how wet the ground is, fresh snow on it, metres up to the cloud. aTint: colour of the fog,
-    // light of a lightning. aHot: the glow of an air so thick and hot that it is never quite dark under it. aDust: diamond dust (Crystals.h). wetted(): water fills the pores of a thing, and more light stays in them.
+    // light of a lightning. aHot: the glow of an air so thick and hot that it is never quite dark under it. aDust: diamond dust (Crystals.h). aWhirl: whirlpools of the sea (Whirl.h). wetted(): water fills the pores of a thing, and more light stays in them.
     // aLife: the light living things give at night: its strength, how much of the star's light an eclipse leaves, seconds, how much of the dark another light
     // in the sky takes. lifeDark(): what of it is seen where the star stands at mu; lifeTone(): its colour, from the blue of the sea to the green of fungi.
     "float lifeDark(float mu) { return aLife.x<=0.0 ? 0.0 : aLife.x*(1.0-smoothstep(-0.16,0.05,mu)*aLife.y)*(1.0-aLife.w); }\n"

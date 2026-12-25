@@ -3,11 +3,13 @@
 // LINE=.01 in the environment: the eye floats so many metres over the water, as World.cpp has it near the surface; with the line of the water on the glass.
 // FLY=1 in the environment: the same still after a flight, frame by frame, as a viewer draws.
 //   genesis_sea_stills --heights        the waves the eye rides on against the drawn ones
+// WHIRL="CORE SPEED [SOUTH]" in the environment: a whirlpool SOUTH m (900) from the beach, metres and metres a second. BED: depth it has there; DEEP: an even bed so deep from 2 km out.
 // EAST, NORTH: metres from a beach; land to the north, the sea to the south. HEIGHT: of the eye over the still sea, below zero
 // under it. PITCH: degrees above the horizon, -90 looks down. The coast is the same function in C++ and in GLSL.
 #include "CloudAir.h"
 #include "Sea.h"
 #include "WaterlinePass.h"
+#include "WhirlPass.h"
 #include <EGL/egl.h>
 #include <cstdio>
 #include <cstdlib>
@@ -38,6 +40,7 @@ static double coast(double px, double py) {
     const auto sinF=[](F a) { return std::sin(a); }; const auto expF=[](F a) { return std::exp(a); };
     const auto minF=[](F a, F b) { return a<b ? a : b; }; const auto maxF=[](F a, F b) { return a>b ? a : b; };
     COAST(F,sinF,expF,minF,maxF,0)
+    static const float deep=std::getenv("DEEP") ? float(std::atof(std::getenv("DEEP"))) : 0.f; if (deep>0 && y<-2000) h=-deep;
     return h;
 }
 #define TEXT2(...) #__VA_ARGS__
@@ -117,7 +120,8 @@ int main(int argc, char** argv) {
     gw::Sea* layer=nullptr;
     const auto ground=[&](Vec d, double) { return coast(genesis::planet::dot(d,oe)*R,genesis::planet::dot(d,on)*R); };
     gw::CloudAir air; gw::AirModel am; am.ozone=true;
-    gw::Sea sea({gw::CloudAir::kTextures,[](int n) { return gw::CloudAir::glsl(n); },[&](gfx::Device& d, int n) { air.bind(d,n); }},ground,std::getenv("PHONE")!=nullptr); layer=&sea; sea.instant(!std::getenv("FLY")); sea.set(3,model);
+    gw::Sea sea({gw::CloudAir::kTextures,[](int n) { return gw::CloudAir::glsl(n); },[&](gfx::Device& d, int n) { air.bind(d,n); },[&] { return &air.own(); }},ground,std::getenv("PHONE")!=nullptr); layer=&sea; sea.instant(!std::getenv("FLY")); sea.set(3,model);
+    gw::Whirl whirl; if (const char* w=std::getenv("WHIRL")) { genesis::planet::VortexPlace p; double south=900; std::sscanf(w,"%lf %lf %lf",&p.core,&p.speed,&south); const Vec c=genesis::planet::normalize(oe*0.+on*-south+o*R); p.lat=std::asin(c.y)/rad; p.lon=genesis::planet::longitude(c); whirl.set(3,R,p,model.gravity,std::atof(std::getenv("BED") ? std::getenv("BED") : "1e4")); whirl.run(f.seconds+100); sea.whirls(&whirl); }
     f.eye=up*(R+alt); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
     f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},float(pitch)));
     f.camera.fovY=.92f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
@@ -126,7 +130,7 @@ int main(int argc, char** argv) {
     dev->beginFrame(f.width,f.height);
     if (!layer->init(*dev)) { std::fprintf(stderr,"%s\n",sea.error().c_str()); return 1; }
     air.init(*dev); air.set(am,R);
-    const std::string coastGlsl="float coast(float x,float y){ if(y>1.5e5||y<-1.5e5) y=clamp(y,-1.5e5,1.5e5); "+coastText()+" return h; }\n";
+    const std::string coastGlsl="float coast(float x,float y){ if(y>1.5e5||y<-1.5e5) y=clamp(y,-1.5e5,1.5e5); "+coastText()+(std::getenv("DEEP") ? std::string(" if(y<-2000.) h=-float(")+std::getenv("DEEP")+");" : std::string())+" return h; }\n";
     const std::string body=std::string(gw::kPlaceGlsl)+kGround+gw::kLensGlsl+gw::CloudAir::glsl(0)+coastGlsl, lit=body+"layout(location=0) out vec4 o;\n"+kGroundMain, bare="#define SHEET\n"+body+"layout(location=0) out vec4 o; layout(location=1) out vec4 b;\n"+kGroundMain;
     const auto pipe=[&](const std::string& s, bool sheet) {
         gfx::ShaderDesc d; d.glslVertex=gw::kFullScreen; d.glslFragment=s.c_str(); d.textureSlots=3; d.uniformSlots=3; d.label="coast"; gfx::PipelineDesc p; p.shader=dev->createShader(d); p.indexType=gfx::IndexType::None; p.cull=gfx::CullMode::None;
@@ -153,10 +157,12 @@ int main(int argc, char** argv) {
         layer->prepare(*dev,f); const auto l=gw::Lens::of(f); for (int i=0;i<60;++i) line.step(std::atof(at),sea.heightAt(up*R),ground(up,0),gw::Waterline::sides(up,l.x,l.y,l.z,l.wide),1/60.);
         f.eye=up*(R+line.eye()); f.altitude=line.eye(); std::printf("eye %.3f over %.3f under %d split %d\n",line.eye(),line.over(),line.under(),line.split());
     }
+    gw::WhirlPass mist(std::getenv("PHONE")!=nullptr); mist.prepare(*dev,f,whirl,true);
     layer->prepare(*dev,f); v.wet.x=sea.under() ? 1.f : 0.f; dev->endFrame(); dev->beginFrame(f.width,f.height);
     gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); dev->setPipeline(draw); air.bind(*dev,0); dev->setUniforms(0,&v,sizeof(v)); dev->draw(3);
     if (!std::getenv("DRY")) layer->blend(*dev,f);
     glass.draw(*dev,sea,f,line);
+    if (!std::getenv("DRY")) mist.draw(*dev,sea,f,whirl,-ground(whirl.up,0),sea.under()); if (!mist.error().empty()) std::fprintf(stderr,"%s\n",mist.error().c_str());
     dev->endPass();
     // Under water the eye opens to what light there is.
     const float gain[4]={float(2.35*(sea.under() ? 1.6*std::exp(-alt*.045) : 1.0)),0,0,0};

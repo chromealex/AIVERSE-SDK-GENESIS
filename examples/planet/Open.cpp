@@ -1,4 +1,5 @@
 // The ground of a planet from the files genesis_globe wrote, unpacked by the page, and of a small body from its mesh.
+#include "Basin.h"
 #include "Blades.h"
 #include "Canyons.h"
 #include "Drifts.h"
@@ -10,6 +11,7 @@
 #include "Heat.h"
 #include "Herbs.h"
 #include "Json.h"
+#include "Melt.h"
 #include "Moonlet.h"
 #include "Plumes.h"
 #include "Razors.h"
@@ -60,9 +62,11 @@ constexpr CrustKind frozenSea{1,.8,.6,.7,.34,.30,0,.3,1,{.10,.30,.52},{.42,.60,.
 /// A planet nobody has seen gets places of its own (Vistas.h).
 /// Where people have a camp, life spreads from it (Verdure.h).
 std::unique_ptr<Surface> composed(std::unique_ptr<Ground> g, const Json& of) {
-    const Ground& own=*g; std::unique_ptr<Surface> land=std::move(g); if (Vistas::suits(own.planet())) land=std::make_unique<Vistas>(std::move(land),own);
+    const Ground& own=*g; std::unique_ptr<Surface> land=std::move(g); if (Melt::suits(own.planet())) land=std::make_unique<Melt>(std::move(land),own.planet(),LevelRock{of.number("camp.lat"),of.number("camp.lon"),of.number("camp.yard")});
+    if (Vistas::suits(own.planet())) land=std::make_unique<Vistas>(std::move(land),own);
     if (Canyons::suits(own.planet())) land=std::make_unique<Canyons>(std::move(land),own);
-    return of.has("camp.lat") ? Verdure::over(std::move(land),of.number("camp.lat"),of.number("camp.lon"),own.planet().rainMm) : std::move(land);
+    if (of.has("basin.3")) land=std::make_unique<Basin>(std::move(land),own,of.number("basin.0"),of.number("basin.1"),of.number("basin.2"),std::uint32_t(of.number("basin.3")));
+    return of.has("camp.lat") && !of.has("camp.yard") ? Verdure::over(std::move(land),of.number("camp.lat"),of.number("camp.lon"),own.planet().rainMm) : std::move(land);
 }
 } // namespace
 
@@ -74,6 +78,7 @@ std::unique_ptr<Surface> open(Maps m) {
     l.pressurePa=g.number("pressurePa"); l.coldC=g.number("warmC.0"); l.hotC=g.number("warmC.1");
     l.craterShare=g.number("craters",1); l.sandSea=g.number("sandSea",0);
     l.heat=innerHeat(l.gravityG,l.radiusM,g.number("make.ageGyr",4.57),g.yes("locked") ? g.number("dayHours") : 0,g.number("make.env.13")/1000);
+    if (g.has("heatMw")) l.heat=g.number("heatMw");
     const auto seed=g.word("seed");
     std::from_chars(seed.data(),seed.data()+seed.size(),l.seed); l.vistas=g.word("vistas");
     const auto keep=[&](const std::string& at) { if (!g.has(at+".place.3")) return false; const auto n=[&](const char* k) { return g.number(at+".place."+k); }; l.kept.push_back({std::string(g.word(at+".kind")),n("0"),n("1"),n("2"),std::uint32_t(n("3"))}); return true; };

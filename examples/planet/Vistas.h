@@ -343,6 +343,7 @@ private:
         const Look& l=ground_.planet(); const Look::Kept* kept=nullptr; Vec keptAt;
         for (const auto& k:l.kept) { double p, q; const int m=1<<level_; const Vec d=direction(k.lat,k.lon); if (faceOf(d,p,q)==face && std::clamp(int((p+1)/2*m),0,m-1)==cx && std::clamp(int((q+1)/2*m),0,m-1)==cy) kept=&k, keptAt=d; }
         if (!kept && dice.next()>.82) return none;
+        const bool melt=l.vistas.find("melt")!=std::string::npos; const Surface& base=melt ? *land_ : static_cast<const Surface&>(ground_);      // rivers of rock have made that land anew (Melt.h): only volcanoes stand on it
         Vista best; double most=.12;
         const Tile square{face,level_,cx,cy};
         for (int k=0;k<(kept ? 1 : 6);++k) {
@@ -352,9 +353,9 @@ private:
             // The plain that fits the land best, and how far the land departs from it.
             std::array<Vec,8> ring, wide; const double far=7000;
             for (int i=0;i<8;++i) { const double c=std::cos(i*kPi/4), s=std::sin(i*kPi/4); ring[std::size_t(i)]=normalize(d+(east*c+north*s)*(far/R_)); wide[std::size_t(i)]=normalize(d+(east*std::cos(i*kPi/4+.4)+north*std::sin(i*kPi/4+.4))*(far*.45/R_)); }
-            std::array<double,8> a, b; ground_.heights(ring,2000,a); if (l.sea && *std::max_element(a.begin(),a.end())<-260) { dice.next(); continue; }
+            std::array<double,8> a, b; base.heights(ring,2000,a); if (l.sea && *std::max_element(a.begin(),a.end())<-260) { dice.next(); continue; }
             if (std::array<double,8> sand{}; ground_.drowned(ring.data(),8,sand.data()) && *std::max_element(sand.begin(),sand.end())>.05) { dice.next(); continue; }      // giant dunes would bury it
-            ground_.heights(wide,2000,b);
+            base.heights(wide,2000,b);
             double mean=0, gx=0, gy=0; for (int i=0;i<8;++i) { mean+=(a[std::size_t(i)]+b[std::size_t(i)])/16; gx+=a[std::size_t(i)]*std::cos(i*kPi/4)/(4*far); gy+=a[std::size_t(i)]*std::sin(i*kPi/4)/(4*far); }
             double off=0, low=1e9, high=-1e9; for (int i=0;i<8;++i) { off+=std::fabs(a[std::size_t(i)]-mean-far*(gx*std::cos(i*kPi/4)+gy*std::sin(i*kPi/4)))/8; low=std::min({low,a[std::size_t(i)],b[std::size_t(i)]}); high=std::max({high,a[std::size_t(i)],b[std::size_t(i)]}); }
             const auto s=ground_.site(d); const double steep=std::hypot(gx,gy), above=l.sea ? low : 1e4, flat=ramp(420,60,off)*ramp(.09,.02,steep);
@@ -384,6 +385,7 @@ private:
             w[Vista::Braids]=l.sea ? 2.0*land*flat*ramp(.35,.6,s.trees)*ramp(23,15,temp)*ramp(-2,3,temp)*std::max(plateau,ramp(.15,.40,s.mountain)) : 0;
             const Vec dusk=l.locked ? normalize(Vec{1,0,0}-d*d.x) : east*(own&1 ? 1. : -1.);       // to the star; land that falls away there leaves it no mountains to go down behind
             w[Vista::Gate]=ramp(-.030,-.008,gx*dot(dusk,east)+gy*dot(dusk,north))*(l.sea ? 1.1*ramp(12,60,above) : 1.0*air)*std::max(range,ramp(500,100,off)*(l.locked ? 1. : ramp(.10,.35,s.mountain)))*(!l.locked ? 1 : d.x>.030 && d.x<.066 ? 5 : 0);
+            if (melt) for (int q=1;q<Vista::kKinds;++q) if (q!=Vista::Cone) w[q]=0;
             if (kept) for (int q=1;q<Vista::kKinds;++q) w[q]=kept->kind==Vista::kNames[q] ? 9 : 0;
             // Sand and salt stand only where they are asked for; there, rivers of stones and gaps between mountains wait to be asked too. A kind left out
             // takes no throw of the dice, so the places of planets made before it stay where they were.
