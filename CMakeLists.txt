@@ -1169,12 +1169,18 @@ add_executable(shelter tests/Shelter.cpp)
 target_include_directories(shelter PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME shelter COMMAND shelter)
 add_test(NAME world_township_city COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor 0)
+add_executable(world_waterings examples/world/waterings_check.cpp $<TARGET_OBJECTS:planet_open>)
+target_include_directories(world_waterings PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME world_waterings COMMAND world_waterings "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Lethe -1500)
 # What a people does to its own planet, and what of it comes back (src/Footprint.h).
 add_executable(footprint tests/Footprint.cpp)
 add_test(NAME footprint COMMAND footprint)
 # What the ground bears and what digging costs a people.
 add_executable(dig tests/Dig.cpp)
 add_test(NAME dig COMMAND dig)
+# Water that is led to fields: what it costs to bring it there and when that pays (docs/watering.md).
+add_executable(watering tests/Watering.cpp)
+add_test(NAME watering COMMAND watering)
 add_executable(planet_delve tests/Delve.cpp)
 target_include_directories(planet_delve PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
 add_test(NAME planet_delve COMMAND planet_delve)

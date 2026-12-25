@@ -61,6 +61,7 @@ Labels:
 | Real places of the Earth against the model that finds buildings: where it comes to what people built there, where not | `examples/world/cells_earth.cpp` | experimental | [earth-houses.md](earth-houses.md) *RU* |
 | What a people can make on its planet and why, what can never be there and what stands in for it | `src/Craftwork.h`, `src/Metals.h` | experimental | [nations.md](nations.md) *RU* |
 | What digging costs a people and what the ground bears; pits, heaps and houses in the ground | `src/Dig.h`, `examples/world/Diggings.h` | experimental | [digging.md](digging.md) *RU* |
+| How a people brings water to its fields, by physics alone; what it costs at any place and when it pays | `src/Watering.h`, `examples/world/Waterings.h` | experimental | [watering.md](watering.md) *RU* |
 | Collectors round a star up to a Dyson sphere: power, matter, growth by years, light left for the planets | `src/StarSwarm.h` | experimental | [star-swarm.md](star-swarm.md) *RU* |
 | What a people hangs at its star: form, stuff and matter found by weighing, share of the light by years | `src/StarWork.h` | experimental | [star-work.md](star-work.md) *RU* |
 | A people that weighs by itself what to build, and why it stops | `src/Choice.h`, `src/Weigh.h` | experimental | [choice.md](choice.md) *RU* |
