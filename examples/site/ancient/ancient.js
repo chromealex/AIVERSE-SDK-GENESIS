@@ -54,7 +54,7 @@ async function again(k,id,spot,mine){
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-ancient],[data-ancients],#spots [data-i],#spots [data-herds]');if(!b)return;
   if(b.dataset.ancient)visit(b.dataset.ancient);else if('ancients' in b.dataset){open=!open;names(window.GENESIS_HERDS&&window.GENESIS_HERDS.at);}else if(chosen){run++;mark(null);}});
 addEventListener('genesis:leave',()=>{run++;open=false;chosen=null;});
-window.GENESIS_ANCIENT={card,row:names,visit,when,get ready(){return list.length>0;}};
+window.GENESIS_ANCIENT={get count(){return list.length;},card,row:names,visit,when,get ready(){return list.length>0;}};
 const load=()=>fetch('world/bygone.json'+V).then(r=>{if(!r.ok)throw new Error('world/bygone.json: '+r.status);return r.json();}).then(d=>{list=d.kinds.slice().sort((a,b)=>a.ma[1]-b.ma[1]||a.ma[0]-b.ma[0]);dispatchEvent(new CustomEvent('genesis:ancient'));}).catch(e=>console.warn(e));
 (window.requestIdleCallback||setTimeout)(load);
 })();
