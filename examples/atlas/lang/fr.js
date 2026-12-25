@@ -3894,6 +3894,7 @@ GENESIS_LANG({
 "{n} км":"{n} km",
 "{n} тыс. св. лет":"{n} mille années-lumière",
 "{n} млн св. лет":"{n} millions d’années-lumière",
+"{n} млрд св. лет":"{n} milliards d’années-lumière",
 "От начала прошло":"Depuis le début",
 "Температура света":"Température de la lumière",
 "Время от начала Вселенной":"Temps depuis le début de l’Univers",
