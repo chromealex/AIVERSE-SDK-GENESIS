@@ -78,12 +78,9 @@ inline std::array<double,2> principal(const double (&t)[6]) {
     const double m=(t[0]+t[1]+t[2])/3, a=t[0]-m, b=t[1]-m, c=t[2]-m, p=(a*a+b*b+c*c)/6+(t[3]*t[3]+t[4]*t[4]+t[5]*t[5])/3; if (p<=1e-18) return {m,m}; const double r=std::sqrt(p), det=(a*(b*c-t[4]*t[4])-t[3]*(t[3]*c-t[4]*t[5])+t[5]*(t[3]*t[4]-b*t[5]))/(2*p*r), q=std::clamp(det,-1.,1.);
     const double f=(kPi/2-dmath::atan2(q,std::sqrt(std::max(0.,1-q*q))))/3; return {m+2*r*dmath::cos(f),m+2*r*dmath::cos(f+2*kPi/3)};
 }
-/// The load of a stress against pull and pressure that a stuff bears, if it is more than `most`. The mean and the spread bound both ends from outside, so most of them need no angle.
-inline double strained(const double (&t)[6], double pull, double press, double most) {
-    const double m=(t[0]+t[1]+t[2])/3, a=t[0]-m, b=t[1]-m, c=t[2]-m, r=2*std::sqrt((a*a+b*b+c*c)/6+(t[3]*t[3]+t[4]*t[4]+t[5]*t[5])/3); if (1.5*(m+r)<=most*pull && 1.5*(r-m)<=most*press) return most; const auto v=principal(t); return std::max({most,1.5*v[0]/pull,-1.5*v[1]/press});
-}
 /// Weight, and weight with a push from the side (src/Elastic.h). Ground that nobody has touched near by does not move. Returns how far beyond strength all cells together are.
 /// Begins from the shifts in `f`. allowed: more than that and it is given up when the weight alone is too much.
+inline constexpr int kFirst=12; inline constexpr double kFar=1.5;
 inline double stands(const Site& s, const Block& b, Fields& f, int turns, double& worst, double allowed=1e18) {
     static thread_local elastic::Solid body; static thread_local elastic::Field F; static thread_local std::vector<int> el; body.shape(b.nx,b.ny,b.nz); if (f.u.size()!=body.nodes*3) { f.u=body.field(); f.w=body.field(); } f.load.assign(std::size_t(b.size()),0); worst=0; el.clear();
     const int sheet=b.nx*b.ny; const auto stuff=[&](int i) -> const Stuff& { return s.have[std::size_t(b.s[std::size_t(i)]-1)]; }; const auto moved=[&](int x, int y, int z) { return x>=0 && y>=0 && z>=0 && x<b.nx && y<b.ny && z<b.ground && b.s[std::size_t(b.at(x,y,z))]!=b.born(z); };
@@ -92,19 +89,22 @@ inline double stands(const Site& s, const Block& b, Fields& f, int turns, double
     for (int z=0;z<b.nz;++z) for (int y=0;y<b.ny;++y) for (int x=0;x<b.nx;++x) { const int i=b.at(x,y,z); if (!b.s[std::size_t(i)]) continue; if (body.stiff[body.cell(x,y,z)]>0) el.push_back(i); else if (z<b.ground) for (int n=0;n<8;++n) body.held[body.node(x+(n&1),y+(n>>1&1),z+(n>>2))]=1; }
     for (int z=0;z<b.ground;++z) for (int y=0;y<=b.ny;++y) for (int x=0;x<=b.nx;++x) if (!z || !x || !y || x==b.nx || y==b.ny) body.held[body.node(x,y,z)]=1;
     body.ready(); const double c=b.c, g=s.place.gravity, storm=.5*s.place.airDense*s.place.stormMps*s.place.stormMps*1.2; double over=0;
-    const auto strain=[&](bool push) { over=0; worst=0; static thread_local std::vector<elastic::Strains> side; if (push) { side.clear(); body.strains(f.w,[&](std::size_t, const elastic::Strains& a) { side.push_back(a); }); } std::size_t n=0;
-        body.strains(f.u,[&](std::size_t at, const elastic::Strains& a) {
-            const int z=int(at/std::size_t(body.wide*(b.ny+1))), y=int(at/std::size_t(body.wide))%(b.ny+1), x=int(at%std::size_t(body.wide)), i=b.at(x,y,z); const auto& m=stuff(i); const double e=m.stiff*1e9/c, pull=m.pull/e, press=m.press/e; double most=0; const elastic::Strains* w=push ? &side[n++] : nullptr;
-            // In the middle, and in the middles of its six sides.
-            for (int k=0;k<4;++k) for (int end=k<3 ? -1 : 1;end<=1;end+=2) { const auto at_=[&](const elastic::Strains& q) { double v[3][3]; for (int p=0;p<3;++p) for (int j=0;j<3;++j) v[p][j]=k<3 ? double(q.slope[p][j])+end*q.bend[p][j][k] : double(q.slope[p][j]); return elastic::stress(v); };
-                const auto t0=at_(a); double t[6]; if (!w) { for (int j=0;j<6;++j) t[j]=t0[std::size_t(j)]; most=strained(t,pull,press,most); continue; } const auto t1=at_(*w); for (int sign=-1;sign<=1;++sign) { for (int j=0;j<6;++j) t[j]=t0[std::size_t(j)]+sign*t1[std::size_t(j)]; most=strained(t,pull,press,most); } }
-            f.load[std::size_t(i)]=float(most); worst=std::max(worst,most); if (most>1) over+=.3+std::min(most-1,4.); }); };
+    // Load of every cell against what it bears, in its middle and in the middles of its six sides. In a trial only those that bear too much are looked at closely:
+    // mean and spread bound a stress from outside, and four cells at once are quickly found to be safe.
+    const auto strain=[&](bool push) { using elastic::Four; using elastic::four; const bool rough=allowed<1e17; const Four third=four(1.f/3), sixth=four(1.f/6); over=0; worst=0;
+        body.strains(f.u,push ? f.w : f.u,[&](std::size_t at, const elastic::Strains& a, const elastic::Strains& d) {
+            Four t0[7][6], t1[7][6], out[7], in[7]; const auto spread=[&](const Four (&t)[6], Four& m) { m=(t[0]+t[1]+t[2])*third; const Four x=t[0]-m, y=t[1]-m, z=t[2]-m; return elastic::root((x*x+y*y+z*z)*sixth+(t[3]*t[3]+t[4]*t[4]+t[5]*t[5])*third); };
+            for (int p=0;p<7;++p) { const int k=p ? (p-1)/2 : 0, end=p ? (p&1 ? -1 : 1) : 0; a.stress(k,end,t0[p]); Four m, m1=four(0), r=spread(t0[p],m); if (push) { d.stress(k,end,t1[p]); r=r+spread(t1[p],m1); } const Four far=r+r+elastic::root(m1*m1); out[p]=far+m; in[p]=far-m; }
+            const int z=int(at/std::size_t(body.wide*(b.ny+1))), y=int(at/std::size_t(body.wide))%(b.ny+1), x=int(at%std::size_t(body.wide));
+            for (int l=0;l<4;++l) { if (!(body.stiff[at+std::size_t(l)]>0)) continue; const int i=b.at(x+l,y,z); const auto& m=stuff(i); const double e=m.stiff*1e9/c, pull=m.pull/e/1.5, press=m.press/e/1.5; double most=0;
+                for (int p=0;p<7;++p) { const double least=rough ? std::max(most,.999) : most; if (out[p][l]<=least*pull && in[p][l]<=least*press) continue; for (int sign=push ? -1 : 0;sign<=(push ? 1 : 0);++sign) { double t[6]; for (int j=0;j<6;++j) t[j]=double(t0[p][j][l])+(sign ? double(sign)*t1[p][j][l] : 0); const auto v=principal(t); most=std::isfinite(v[0]) && std::isfinite(v[1]) ? std::max({most,v[0]/pull,-v[1]/press}) : 1e9; } }
+                f.load[std::size_t(i)]=float(most); worst=std::max(worst,most); if (most>1) over+=.3+std::min(most-1,4.); } }); };
     for (int side=0;side<2;++side) {
         if (side && allowed<1e17) { strain(false); if (over>allowed) return over; } F.assign(body.nodes*3,0.f);
         for (int i:el) { const int x=i%b.nx, y=i/b.nx%b.ny, z=i/sheet; const auto& m=stuff(i); const auto none=[&](int X, int Y, int Z) { return X<0 || Y<0 || Z>=b.nz || X>=b.nx || Y>=b.ny || !b.s[std::size_t(b.at(X,Y,Z))]; }; double fx=0, fy=0, fz=0;
             if (!side) { fz=-m.dense*c*c*c*g-(z>=b.ground && none(x,y,z+1) ? 600*g/9.81*c*c : 0); } else if (z>=b.ground) { const double w=m.dense*c*c*c*g*s.place.quake, face=storm*c*c*(m.tight ? 1 : .3); fx=.8*w+(none(x-1,y,z) ? .5*face : 0)+(none(x+1,y,z) ? .3*face : 0); fy=.4*w+(none(x,y-1,z) ? .25*face : 0)+(none(x,y+1,z) ? .15*face : 0); fz=none(x,y,z+1) ? .4*face : 0; }
             for (int n=0;n<8;++n) { const std::size_t k=body.node(x+(n&1),y+(n>>1&1),z+(n>>2)); F[k]+=float(fx/8); F[k+body.nodes]+=float(fy/8); F[k+2*body.nodes]+=float(fz/8); } }
-        body.solve(F,side ? f.w : f.u,turns); }
+        bool hopeless=false; body.solve(F,side ? f.w : f.u,turns,.00316,[&](int t) { if (allowed>1e17 || t!=kFirst || turns<2*kFirst) return false; strain(side); return hopeless=over>kFar*allowed+3; }); if (hopeless) return over; }      // a third of the way it is plain enough what will never do
     strain(true); return over;
 }
 
@@ -225,43 +225,48 @@ struct Kept { Block block; Verdict verdict; Recipe recipe; int tried=0, stood=0;
 /// What both searches of a house share: the state and the trial with their fields, and how strict to be with what would not hold.
 struct Trials {
     struct Shape { Block block; Recipe recipe; Fields fields; Verdict verdict; };
-    const Site& site; Shape now, trial; int turns, solves; double scale;
-    Trials(const Site& s, int turns_, int solves_) : site(s), turns(turns_), solves(solves_), scale(60*std::max(1.,s.time.hand)*std::min<double>(s.people,12)) {}
+    const Site* site; Shape now, trial; int turns, solves; double scale=1;      // scale: labour a year that is worth a thought here, a sixtieth of the most that any trial has given yet: a house for thirty and a pit for grain are looked for with the same patience
+    Trials(const Site& s, int turns_, int solves_) : site(&s), turns(turns_), solves(solves_) {}
     static bool whole(const Verdict& w) { return w.over<=0 && w.loose<=0; } double marked(const Verdict& w, double hard) const { return w.net-hard*scale*(.35*w.over+.5*w.loose); }
     /// Without the question whether it stands, which can only make it worse.
-    void look() { auto& t=trial.fields; const auto& n=now.fields; t.mean=n.mean; t.warm=n.warm; t.re=n.re; t.im=n.im; trial.verdict=judge(site,trial.block,t,turns,false); }
-    double stand(double hard, double least) { auto& w=trial.verdict; trial.fields.u=now.fields.u; trial.fields.w=now.fields.w; w.over=detail::stands(site,trial.block,trial.fields,solves,w.worst,(marked(w,hard)-least)/(hard*scale*.35)); return marked(w,hard); }
+    void look() { auto& t=trial.fields; const auto& n=now.fields; t.mean=n.mean; t.warm=n.warm; t.re=n.re; t.im=n.im; trial.verdict=judge(*site,trial.block,t,turns,false); scale=std::max(scale,trial.verdict.gives/60); }
+    double stand(double hard, double least) { auto& w=trial.verdict; trial.fields.u=now.fields.u; trial.fields.w=now.fields.w; w.over=detail::stands(*site,trial.block,trial.fields,solves,w.worst,(marked(w,hard)-least)/(hard*scale*.35)); return marked(w,hard); }
     void take() { std::swap(now,trial); } bool good(double& worth) const { worth=now.verdict.net; return whole(now.verdict); } Shape shape() const { return now; } void back(const Shape& s) { now=s; } double slack() const { return scale*2; }
-    bool prove(Shape& s, double& worth) const { s.verdict=judge(site,s.block,s.fields,400); worth=s.verdict.net; return whole(s.verdict); }
+    bool prove(Shape& s, double& worth) const { s.verdict=judge(*site,s.block,s.fields,400); worth=s.verdict.net; return whole(s.verdict); }
 };
 /// First with lumps of stuff: an act more, one less, one done otherwise.
 struct Lumps : Trials {
-    const Block& from; int kinds; double mx, my; Lumps(const Site& s, const Block& b) : Trials(s,24,40), from(b), kinds(int(s.have.size())), mx((b.nx-1)/2.), my((b.ny-1)/2.) { now.block=b; now.verdict=judge(s,b); }
-    double hard(double at) const { return .15+2.5*at*at; } double heat(double at) const { return scale*(1.5*(1-at)*(1-at)+.01); } double mark(double at) const { return marked(now.verdict,hard(at)); } double hope(double at) { look(); return marked(trial.verdict,hard(at)); } double weigh(double at, double least) { return stand(hard(at),least); }
-    Act fresh(seek::Dice& d, const Recipe& r) const { Act a; a.stuff=d.roll()<.45 ? 0 : 3+d.pick(kinds-2); a.square=d.roll()<.5 ? 2 : d.roll()<.5 ? 4 : 9; if (!r.empty() && d.roll()<.7) { const auto& o=r[std::size_t(d.pick(int(r.size())))]; a.x=o.x+d.bell()*o.rx*.5; a.y=o.y+d.bell()*o.ry*.5; a.z=o.z+d.bell()*1.5; const double k=.45+.8*d.roll(); a.rx=o.rx*k; a.ry=o.ry*k; a.rz=o.rz*(.45+.8*d.roll()); a.turn=o.turn; if (d.roll()<.5) a.square=o.square; } else { a.x=mx+d.bell()*4; a.y=my+d.bell()*4; a.z=from.ground+d.bell()*3; a.rx=.6+d.roll()*7; a.ry=d.roll()<.5 ? a.rx : .6+d.roll()*7; a.rz=.6+d.roll()*5; a.turn=d.roll()<.7 ? 0 : d.roll()*kPi; } return a; }
+    const Block* from; int kinds; double mx, my; Lumps(const Site& s, const Block& b) : Trials(s,24,40), from(&b), kinds(int(s.have.size())), mx((b.nx-1)/2.), my((b.ny-1)/2.) { now.block=b; now.verdict=judge(s,b); }
+    double hard(double at) const { const double q=at*at; return .15+2.5*q+10*q*q*q; }      // at first a sketch may be far from standing; at the end nothing pays for what does not
+    double heat(double at) const { return scale*(1.2*(1-at)*(1-at)+.01); } double mark(double at) const { return marked(now.verdict,hard(at)); } double hope(double at) { look(); return marked(trial.verdict,hard(at)); } double weigh(double at, double least) { return stand(hard(at),least); }
+    Act fresh(seek::Dice& d, const Recipe& r) const { Act a; a.stuff=d.roll()<.45 ? 0 : 3+d.pick(kinds-2); a.square=d.roll()<.5 ? 2 : d.roll()<.5 ? 4 : 9; if (!r.empty() && d.roll()<.7) { const auto& o=r[std::size_t(d.pick(int(r.size())))]; a.x=o.x+d.bell()*o.rx*.5; a.y=o.y+d.bell()*o.ry*.5; a.z=o.z+d.bell()*1.5; const double k=.45+.8*d.roll(); a.rx=o.rx*k; a.ry=o.ry*k; a.rz=o.rz*(.45+.8*d.roll()); a.turn=o.turn; if (d.roll()<.5) a.square=o.square; } else { a.x=mx+d.bell()*4; a.y=my+d.bell()*4; a.z=from->ground+d.bell()*3; a.rx=.6+d.roll()*7; a.ry=d.roll()<.5 ? a.rx : .6+d.roll()*7; a.rz=.6+d.roll()*5; a.turn=d.roll()<.7 ? 0 : d.roll()*kPi; } return a; }
     bool change(seek::Dice& d, double at) {
         auto& t=trial.recipe; t=now.recipe; const double how=d.roll(); const auto one=[&]() -> Act& { return t[std::size_t(d.pick(int(t.size())))]; };
         if (t.empty() || (how<.2 && t.size()<14)) { const auto a=fresh(d,t); if (d.roll()<.7) t.push_back(a); else t.insert(t.begin()+d.pick(int(t.size())+1),a); if (d.roll()<.3 && t.size()<14) t.push_back(fresh(d,t)); } else if (how<.32) t.erase(t.begin()+d.pick(int(t.size()))); else if (how<.38 && t.size()>1) { auto& a=one(); std::swap(a,one()); }
         else if (how<.46) { auto& a=one(); if (d.roll()<.6 && a.stuff) a.stuff=3+d.pick(kinds-2); else a.square=d.roll()<.4 ? 2 : d.roll()<.5 ? 4 : 9; }
         else { const double far=.25+1.6*(1-at); const int n=d.roll()<.3 ? 2 : 1; for (int q=0;q<n;++q) { auto& a=one(); switch (d.pick(8)) { case 0: a.x+=d.bell()*far; break; case 1: a.y+=d.bell()*far; break; case 2: a.z+=d.bell()*far; break; case 3: a.rx+=d.bell()*far; break; case 4: a.ry+=d.bell()*far; break; case 5: a.rz+=d.bell()*far; break; case 6: { const double g=1+.25*d.bell()*far; a.rx*=g; a.ry*=g; a.rz*=g; break; } default: { const double g=1+.2*d.bell()*far, x=a.x, y=a.y; for (auto& o:t) { o.x=x+(o.x-x)*g; o.y=y+(o.y-y)*g; o.rx*=g; o.ry*=g; } } } a.rx=std::clamp(a.rx,.55,9.); a.ry=std::clamp(a.ry,.55,9.); a.rz=std::clamp(a.rz,.55,9.); } }
-        trial.block=done(site,from,t); return trial.block.s!=now.block.s;
+        for (auto& a:t) { a.x=std::clamp(a.x,0.,from->nx-1.); a.y=std::clamp(a.y,0.,from->ny-1.); a.z=std::clamp(a.z,0.,from->nz-1.); } trial.block=done(*site,*from,t); if (trial.block.s==now.block.s) return false;
+        // An act that no longer shows, under later ones, is forgotten: a recipe is short, and every place in it is wanted.
+        if (t.size()>1) { Recipe less=t; less.erase(less.begin()+d.pick(int(t.size()))); if (done(*site,*from,less).s==trial.block.s) t=std::move(less); } return true;
     }
 };
 /// Then hands go over what came out, cell by cell.
 struct Touches : Trials {
-    int kinds; Touches(const Site& s, Shape first) : Trials(s,14,16), kinds(int(s.have.size())) { now=std::move(first); trial.recipe=now.recipe; }
+    int kinds; Touches(const Site& s, Shape first, double much) : Trials(s,14,16), kinds(int(s.have.size())) { scale=much; now=std::move(first); trial.recipe=now.recipe; }
     double heat(double at) const { return scale*(.04*(1-at)+.001); } double mark(double) const { return marked(now.verdict,2); } double hope(double) { look(); return marked(trial.verdict,2); } double weigh(double, double least) { return stand(2,least); }
     bool change(seek::Dice& d, double) {
-        trial.block=now.block; auto& b=trial.block; const int sheet=b.nx*b.ny, side[6]{1,-1,b.nx,-b.nx,sheet,-sheet}; int i=0; for (int go=0;go<400;++go) { i=b.at(1+d.pick(b.nx-2),1+d.pick(b.ny-2),1+d.pick(b.nz-2)); const bool a=b.s[std::size_t(i)]; bool edge=false; for (int q:side) edge=edge || a!=bool(b.s[std::size_t(i+q)]); if (edge) break; }
+        trial.block=now.block; auto& b=trial.block; const int sheet=b.nx*b.ny, side[6]{1,-1,b.nx,-b.nx,sheet,-sheet}; int i=0; for (int go=0;go<400;++go) { const int x=1+d.pick(b.nx-2), y=1+d.pick(b.ny-2), z=1+d.pick(b.nz-2); i=b.at(x,y,z); const bool a=b.s[std::size_t(i)]; bool edge=false; for (int q:side) edge=edge || a!=bool(b.s[std::size_t(i+q)]); if (edge) break; }
         int to=b.s[std::size_t(i+side[d.pick(6)])]; if (d.roll()<.25) to=d.roll()<.5 ? 0 : 3+d.pick(kinds-2); bool any=false; const auto put=[&](int j) { const int x=j%b.nx, y=j/b.nx%b.ny, z=j/sheet; if (x<1 || y<1 || z<1 || x>b.nx-2 || y>b.ny-2 || z>b.nz-2) return; const int c=to && z<b.ground ? b.born(z) : to==1 || to==2 ? 3 : to; auto& q=b.s[std::size_t(j)]; if (q!=c) { any=true; q=std::uint8_t(c); } }; put(i); if (d.roll()<.35) put(i+side[d.pick(6)]); return any;
     }
 };
+inline constexpr int kStarts=12; inline constexpr double kPart=.06;
 /// Trials and errors of many generations (src/Seek.h). What is given back stands and pays, or it is the untouched ground.
-inline Kept live(const Site& s, const Block& from, std::uint64_t seed, int trials=12000, int polish=4000, int again=2) {
-    Kept best; best.block=from; best.verdict=judge(s,from); const auto count=[&](const auto& q) { best.tried+=q.tried; best.stood+=q.weighed; }; const auto d=seek::dice(seed);
+inline Kept live(const Site& s, const Block& from, std::uint64_t seed, int trials=6000, int polish=300, int again=2) {
+    Kept best; best.block=from; best.verdict=judge(s,from); const auto count=[&](const auto& q) { best.tried+=q.tried; best.stood+=q.weighed; }; 
     // The last word has a look from nothing, so that it depends on the block alone.
     const auto keep=[&](auto& q) { for (;q.any() && q.best()>best.verdict.net;q.drop()) { const auto& h=q.shape(); const auto sure=judge(s,h.block); if (Trials::whole(sure) && sure.net>best.verdict.net) { best.block=h.block; best.recipe=h.recipe; best.verdict=sure; return; } } };
-    Lumps lumps(s,from); seek::Search<Lumps> a{lumps,d,trials,best.verdict.net}; a.step(trials); count(a); keep(a); if (best.recipe.empty()) return again>0 ? live(s,from,seed+0x9e3779b97f4a7c15ull,trials,polish,again-1) : best;       // nobody finds everything at the first go
-    Touches touches(s,a.shape()); seek::Search<Touches> b{touches,a.luck,polish,best.verdict.net}; b.step(polish); count(b); keep(b); return best;
+    // What it will be is decided early, and by luck, so several begin (seek::Race).
+    std::vector<Lumps> hands(std::size_t(kStarts),Lumps(s,from)); seek::Race<Lumps> race{hands,seed,trials,kPart,best.verdict.net}; while (!race.step(trials)) {} for (const auto& q:race.all) count(q); auto& a=race.lead(); const Lumps& lumps=a.task; keep(a); const bool led=!best.recipe.empty(); if (!led) for (auto& q:race.all) keep(q); if (best.recipe.empty()) return again>0 ? live(s,from,seed^0x6a09e667f3bcc909ull*std::uint64_t(again),trials,polish,again-1) : best;       // nobody finds everything at the first go
+    Trials::Shape begin{best.block,best.recipe,{},best.verdict}; if (led) begin=a.shape(); Touches touches(s,std::move(begin),lumps.scale); seek::Search<Touches> b{touches,a.luck,polish,best.verdict.net}; b.step(polish); count(b); keep(b); return best;
 }
 } // namespace aiverse::genesis::cells

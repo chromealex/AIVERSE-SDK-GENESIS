@@ -18,7 +18,7 @@
 //       bool prove(Shape&, double& worth);                     // does it hold when looked at closely, and what is it worth then
 //       double slack();                                        // so far may the state fall behind the best before it goes back to it
 //   };
-//   seek::Search<Task> s{task,seed,trials}; while (!s.step(200)) {}      // or a few trials between two pictures: s.best(), s.done() at any time
+//   seek::Search<Task> s{task,seek::dice(seed),trials}; while (!s.step(200)) {}      // or a few trials between two pictures: s.best(), s.done() at any time
 //
 // Searches do not know of each other: several seeds may run at once, on as many cores as there are. The same seed gives the same thing whatever the size of the steps.
 // No engine, no files.
@@ -31,7 +31,7 @@
 #include <vector>
 
 namespace aiverse::genesis::seek {
-struct Dice { std::uint64_t r; double roll() { r+=0x9e3779b97f4a7c15ull; std::uint64_t z=r; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return double((z^z>>31)>>11)*0x1p-53; } int pick(int n) { return std::min(n-1,int(roll()*n)); } double bell() { return (roll()+roll()+roll()+roll()-2)*1.7; } };
+struct Dice { std::uint64_t r; double roll() { r+=0x9e3779b97f4a7c15ull; std::uint64_t z=r; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return double((z^z>>31)>>11)*0x1p-53; } int pick(int n) { return std::min(n-1,int(roll()*n)); } double bell() { double a=roll(); a+=roll(); a+=roll(); a+=roll(); return (a-2)*1.7; } };      // one after another: in one sum, or as arguments of one call, compilers roll in an order of their own
 inline Dice dice(std::uint64_t seed) { Dice d{(seed^0x5851f42d4c957f2dull)*0xd1342543de82ef95ull}; for (int i=0;i<4;++i) d.r^=std::uint64_t(d.roll()*0x1p52)<<11; return d; }
 
 template<class Task> struct Search {
@@ -54,5 +54,20 @@ template<class Task> struct Search {
 private:
     static constexpr int kRound=97; static constexpr std::size_t kShelf=6; std::vector<Held> waiting_, held_;
     void settle() { while (!waiting_.empty()) { auto h=std::move(waiting_.back()); waiting_.pop_back(); ++proved; if (task.prove(h.shape,h.worth) && h.worth>best()) { if (held_.size()>=kShelf) held_.erase(held_.begin()); held_.push_back(std::move(h)); waiting_.clear(); } } }
+};
+
+/// Several begin with luck of their own; after a small part of the way the one that promises most goes on alone. Where a search ends is mostly decided early, while much is
+/// still let pass that would not hold: a dozen beginnings cost less than a second search and seldom end where a single one gets stuck. What looks promising then may need
+/// the whole long way to be made sound, so one that goes far is worth more than several that go half as far.
+template<class Task> struct Race {
+    std::vector<Search<Task>> all; int trials, first; std::size_t ahead=0; bool chosen=false;
+    /// Tasks at the same start; they must stay where they are as long as this lives. part: how far each goes before one is chosen.
+    Race(std::vector<Task>& tasks, std::uint64_t seed, int n, double part, double least=0) : trials(n), first(int(n*part)) { for (std::size_t i=0;i<tasks.size();++i) all.push_back({tasks[i],dice(seed+i*0x9e3779b97f4a7c15ull),n,least}); }
+    /// Goes on for n trials of all together; true at the end. On many cores: every all[i].step(first) by itself, then step() does the choice and the rest.
+    bool step(int n) {
+        for (std::size_t i=0;i<all.size() && !chosen;++i) { const int go=std::min(n,first-all[i].k); if (go<=0) continue; all[i].step(go); n-=go; if (all[i].k<first) return false; }
+        if (!chosen) { chosen=true; const double at=double(first)/trials; for (std::size_t i=1;i<all.size();++i) if (all[i].task.mark(at)>all[ahead].task.mark(at)) ahead=i; } return all[ahead].step(n);
+    }
+    Search<Task>& lead() { return all[ahead]; }
 };
 } // namespace aiverse::genesis::seek
