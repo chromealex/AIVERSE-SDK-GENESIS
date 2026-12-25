@@ -158,6 +158,8 @@ RGBNIR composite of ESA WorldCover 2021: (c) ESA WorldCover project 2021 / Conta
 processed by ESA WorldCover consortium. CC BY 4.0; averaged, glint and haze taken away.
 examples/planet/Pompeii*.inc, examples/world/landmarks/pompeii*.bin, the outline of the cenote in examples/planet/EarthPatches.h
 and the pools of chicxulub in examples/world/traces.txt are made from Overture Maps, © OpenStreetMap contributors, ODbL 1.0.
+So are examples/planet/StoneworksGiza.inc and StoneworksWall.inc, outlines of the tombs at Giza and lines of the Great Wall; their heights
+are from the open Terrain Tiles (Mapzen, SRTM and others).
 
 Positions of the continents of the past (examples/planets/earth-plates.json and
 earth-plates.png, made by tools/globe/earth_plates.py) are derived from the plate model of

@@ -21,10 +21,11 @@ public:
     /// hip, knee and the bone the two reach with; the foot is that bone or one below it.
     /// tip: the place of the sole the leg stands on, in the axes of the foot's bone; at: where it is in the model at rest; edge: the outermost
     /// points of the sole; low, base: height of the lowest of them at rest and while it stands in the walk; stands: when that is, over one cycle.
+    /// straight: how far a leg is stretched at the most, a share of its bones; a people like us stands on straight knees.
     /// hurries: it stands for less than half a cycle, as in a run.
     struct Leg { int a=-1, b=-1, c=-1, foot=-1; float3 tip, at; double low=0, base=0, reach=0, air=.2, wide=0; std::vector<int> below; std::vector<float3> edge; std::array<bool,32> stands{}; bool hurries() const { return std::count(stands.begin(),stands.end(),true)<16; } bool down(double phase) const { return stands[std::size_t((phase-std::floor(phase))*32)&31]; } };
     static constexpr double kStands=.72;        // the belly over the ground, as a share of the bones of a leg
-    struct Rig { std::vector<Leg> legs; double top=1; bool any() const { return !legs.empty(); } };
+    struct Rig { std::vector<Leg> legs; double top=1, straight=.97; bool any() const { return !legs.empty(); } };
     struct Step { Vec hold, off, normal, lies; double high=0, asked=-1, s=0, sink=0, gave=-1e9, stood=-1e9; bool down=true, own=false, over=false; };     // over: farther than the leg reaches; hold: metres from the middle of the planet, on the ground; off: how far the foot is from where the clip wants it; sink: metres it has still to go down into a print that was made under it
     struct State { std::vector<Step> legs; Vec from; double at=-1e9, rise=0, slope=0, lean=0, sag=0; };
     /// Where the body is: the unit way up, east of the heading, the heading, metres. height, slope and lean are given and taken.
@@ -129,7 +130,7 @@ public:
             g.shank=aiverse::render::rotationOf(c); g.foot=laid*aiverse::render::rotationOf(foot); const float3 arm=g.foot.rotate(l.tip); float deep=0; for (const auto& e:l.edge) deep=std::min(deep,aiverse::render::dot(g.foot.rotate(e)-arm,lies));      // the lowest edge touches the ground, not the place it turns about
             const Vec ankle=on-Vec{arm.x,arm.y,arm.z}-Vec{lies.x,lies.y,lies.z}*double(deep); g.to=ankle-(point(foot)-point(c)); };
         double sag=0;
-        for (std::size_t i=0;i<n;++i) { aim(i); const Leg& l=rig.legs[i]; const Vec c=goals[i].to, hip=point(world[std::size_t(l.a)]); const double r=l.reach*kStraight, x=c.x-hip.x, z=c.z-hip.z;
+        for (std::size_t i=0;i<n;++i) { aim(i); const Leg& l=rig.legs[i]; const Vec c=goals[i].to, hip=point(world[std::size_t(l.a)]); const double r=l.reach*rig.straight, x=c.x-hip.x, z=c.z-hip.z;
             if (st.legs[i].down) sag=std::max(sag,hip.y-c.y-std::sqrt(std::max(0.0,r*r-x*x-z*z))); }
         sag=std::min(sag,kSag*rig.top)*size; st.sag+=fresh ? sag-st.sag : std::max((sag-st.sag)*(1-std::exp(-dt*(sag>st.sag ? 11 : 4))),-.4*dt*rig.top*size);      // up again no faster than a heavy body is lifted
         ax.root=ax.root-ax.up*st.sag;
@@ -171,7 +172,7 @@ private:
     static constexpr double kLeap=.2, kFar=4;      // of a leg: between two pictures more than a tenth of a second apart, between any two
     static constexpr double kGiven=.9;      // seconds a leg may be too short after the ground gave way under it: the foot goes down, it does not step anew
     static constexpr double kSteep=.7;            // no slope that anybody walks on
-    static constexpr double kStray=.10, kLate=.42, kAgain=.12, kStraight=.97, kSag=.22, kUpright=.5;   // shares of a leg; seconds; of a leg; of the height; of the slope to the side that the trunk of a light four-legged body takes
+    static constexpr double kStray=.10, kLate=.42, kAgain=.12, kSag=.22, kUpright=.5;   // shares of a leg; seconds; of the height; of the slope to the side that the trunk of a light four-legged body takes
     static double ease(double s) { return s*s*(3-2*s); }
     static float3 narrow(Vec v) { return {float(v.x),float(v.y),float(v.z)}; }
     static std::vector<double>& scratch(std::size_t n) { static thread_local std::vector<double> v; v.assign(n,0); return v; }

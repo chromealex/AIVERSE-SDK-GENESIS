@@ -156,7 +156,7 @@ public:
         }
         const auto bind=[&] { dev.setTexture(1,p->table); dev.setTexture(2,p->rings.valid() ? p->rings : none_); for (int j=0;j<kSheets;++j) dev.setTexture(3+j,p->sheets[j]); dev.setUniforms(1,&p->block,sizeof(p->block)); dev.setUniforms(2,&p->storm,sizeof(p->storm)); };
         if (p->under>=1) { within_=true; p->seen=false; return; }      // nothing of the air is left to see
-        if (quality_.face && z<kTop && !p->warmed && !lies(*p)) { p->warmed=true; block(*p,f); VolumePass::Shot s; s.lens=p->lens; s.width=s.height=32; s.steps=8; p->pass.warm(dev,noise_,s,bind); }
+        if (quality_.face && z<kTop && !warmed_ && !lies(*p)) { warmed_=true; block(*p,f); VolumePass::Shot s; s.lens=p->lens; s.width=s.height=32; s.steps=8; p->pass.warm(dev,noise_,s,bind); }
         if (quality_.face && (z>=kTop || !lies(*p))) { p->seen=false; return; }      // paint() lays the sheets, stroke by stroke; until then the ball is what is seen
         if (z>=kTop) { if (z<4e6) { if (p->fresh) { for (bool& l:p->laid) l=false; p->fresh=false; } spread(dev,*p,false); } p->seen=false; return; }      // the sheets are laid on the way, one a frame
         within_=true; if (!quality_.face) spread(dev,*p,p->fresh || instant_ || (!p->seen && !lies(*p))); p->fresh=false;
@@ -202,7 +202,7 @@ public:
     }
     void shutdown(gfx::Device& dev) override {
         for (auto& [i,p]:planets_) { drop(dev,p->table); for (auto& s:p->sheets) drop(dev,s); for (auto& q:p->faces) { drop(dev,q.map); drop(dev,q.rise); } for (auto& t:p->spare) drop(dev,t); p->pass.shutdown(dev); }
-        planets_.clear(); drop(dev,none_); noise_.shutdown(dev); ball_.shutdown(dev); sheet_.shutdown(dev); face_.shutdown(dev); lay_.shutdown(dev); drop(dev,inside_); place_.shutdown(dev); deep_.shutdown(dev); ok_=false;
+        planets_.clear(); drop(dev,none_); noise_.shutdown(dev); ball_.shutdown(dev); sheet_.shutdown(dev); face_.shutdown(dev); lay_.shutdown(dev); drop(dev,inside_); place_.shutdown(dev); deep_.shutdown(dev); ok_=warmed_=false;
     }
 
 private:
@@ -222,10 +222,10 @@ private:
         std::string id; GiantLook look; Weather weather{}; double sunlight=1; GiantAir air; bool open=false, made=false, failed=false, seen=false, fresh=true;
         gfx::TextureHandle map, rings, table, sheets[kSheets]; Frame3 anchors[kSheets]; bool laid[kSheets]{};
         Square faces[kFaces]; gfx::TextureHandle spare[3]; int job=-1, row=0; Frame3 to; double span=0; std::array<bool,kFaces+kSheets> ask{};      // what is being painted: a face, then a sheet; its next row, place and half side; ask: painted from another map
-        VolumePass pass; VolumePass::Shot shot; Block block{}; Storms::Near storm{}; Body body{}; Lens lens; Vec eye, well; double z=0, share=0, under=0, pixels=0; bool flies=false, warmed=false;
+        VolumePass pass; VolumePass::Shot shot; Block block{}; Storms::Near storm{}; Body body{}; Lens lens; Vec eye, well; double z=0, share=0, under=0, pixels=0; bool flies=false;
         double from=0, until=0; Vec bolt;                                                        // the present flash
     };
-    GiantQuality quality_; double effort_=1, ample_=1; bool flies_=false, ok_=false, instant_=false, within_=false; mutable bool asked_=false, paints_=false; std::string error_;
+    GiantQuality quality_; double effort_=1, ample_=1; bool flies_=false, ok_=false, instant_=false, within_=false, warmed_=false; mutable bool asked_=false, paints_=false; std::string error_;
     aiverse::Json book_; std::map<int,std::unique_ptr<Planet>> planets_;
     Noise noise_; bool noisy_=false; Program ball_, sheet_, face_, lay_, place_, deep_; gfx::TextureHandle none_, inside_; std::uint32_t dice_=77;
 
@@ -252,7 +252,8 @@ private:
     static std::string hooks() { std::string h="uniform highp sampler3D tex0; uniform highp sampler2D tex1,tex2,tex3,tex4,tex5;\n"; h+=kAir; h+=IceLook::kVolume; h+=Storms::kCliff; h+=Storms::kNear; h+=kMatter; return h; }
     bool make(gfx::Device& dev, Planet& p) {
         if (!noisy_) { noisy_=true; if (!noise_.init(dev,quality_.noise)) { error_=noise_.error(); return false; } }
-        if (!p.pass.init(dev,hooks(),5,!instant_)) { error_=p.pass.error(); return false; }
+        const auto twin=std::find_if(planets_.begin(),planets_.end(),[](const auto& q) { return q.second->made; });      // the clouds of all giants are drawn by the same words
+        if (twin!=planets_.end()) p.pass.like(twin->second->pass); else if (!p.pass.init(dev,hooks(),5,!instant_)) { error_=p.pass.error(); return false; }
         std::vector<std::uint16_t> h; h.reserve(p.air.table().size()); for (float v:p.air.table()) h.push_back(half(v));
         gfx::TextureDesc d; d.width=GiantAir::kRows; d.height=3; d.format=gfx::PixelFormat::RGBA16F; d.data=h.data(); d.label="giant light"; p.table=dev.createTexture(d);
         return p.table.valid() && squares(dev,p);
