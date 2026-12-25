@@ -103,7 +103,8 @@ struct Solid {
     }
     /// Shifts under the forces F, from the shifts u it is given: conjugate gradients, at most `turns`, until what is left of the forces is `rest` of them. Returns the turns.
     int solve(const Field& F, Field& u, int turns, double rest=.00316) {
-        r_.resize(nodes*3); d_.resize(nodes*3); q_.resize(nodes*3); std::fill(d_.begin(),d_.end(),0.f); double all=0, rz=0, rr=0;
+        r_.assign(nodes*3,0.f); d_.assign(nodes*3,0.f); q_.assign(nodes*3,0.f); for (float v:u) if (!(std::fabs(v)<1e18f)) { std::fill(u.begin(),u.end(),0.f); break; }      // a body that fell apart leaves infinities behind; nothing of them may come into the next
+        double all=0, rz=0, rr=0;
         lines([&](std::size_t i, std::size_t n) { Four a=four(0); for (std::size_t k=0;k<n;k+=4) { const Four f=load(&free_[i%nodes+k]); store(&u[i+k],load(&u[i+k])*f); const Four p=load(&F[i+k])*f; a+=p*p; } all+=sum(a); }); if (all<=0) { std::fill(u.begin(),u.end(),0.f); return 0; }
         times(u,q_); lines([&](std::size_t i, std::size_t n) { Four a=four(0), b=four(0); for (std::size_t k=0;k<n;k+=4) { const Four r=(load(&F[i+k])-load(&q_[i+k]))*load(&free_[i%nodes+k]), d=r*load(&inv_[i%nodes+k]); store(&r_[i+k],r); store(&d_[i+k],d); a+=r*d; b+=r*r; } rz+=sum(a); rr+=sum(b); });
         int t=0; const double enough=rest*rest*all; for (;t<turns && rz>0 && rr>=enough;++t) {

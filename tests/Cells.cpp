@@ -4,6 +4,7 @@
 #include "Cells.h"
 #include <chrono>
 #include <cstdio>
+#include <limits>
 
 using namespace aiverse::genesis; using namespace aiverse::genesis::cells;
 namespace {
@@ -43,6 +44,8 @@ int main() {
       auto pane=hut(earth,earth), wide=pane; box(pane,11,11,7,7,g+1,g+1,glass); box(wide,11,11,5,10,g,g+3,glass); const auto worst=[&](const Block& b) { Fields f; double w=0, most=0; detail::stands(g_,b,f,2000,w); for (int i=0;i<b.size();++i) if (b.s[std::size_t(i)]==glass) most=std::max(most,double(f.load[std::size_t(i)])); return most; }; check(worst(wide)>worst(pane)*2,"a wall of glass holds like a pane",worst(wide),worst(pane)); }
     // Wet ground: a pit under water has to be bailed for ever, and earth full of rain bears less.
     { auto wet=s; wet.place.waterM=.3; auto dry=s; dry.place.waterM=50; auto pit=bare; box(pit,5,9,5,9,g-4,g-1,0); check(judge(wet,pit).cost>judge(dry,pit).cost+3,"a pit under water costs nothing",judge(wet,pit).cost,judge(dry,pit).cost); Hands h; check(stuffs(h,c,.1,dig::Kind::Loam,2300)[0].press<stuffs(h,c)[0].press*.7,"wet earth as strong as dry"); }
+    // What fell apart before must not make the next one stand: a wide hollow under half a metre of earth comes down, whatever was reckoned before it.
+    { auto cave=bare; box(cave,2,13,2,13,g-4,g-2,0); box(cave,2,3,7,8,g-1,g-1,0); const double first=judge(s,cave).over; auto bits=bare; box(bits,5,9,5,9,g+4,g+4,cob); Fields f; f.u.assign(1,0); double w=0; for (int k=0;k<3;++k) detail::stands(s,bits,f,4000,w); for (auto& q:f.u) q=std::numeric_limits<float>::infinity(); detail::stands(s,bits,f,50,w); f.w=f.u; const double again=judge(s,cave).over; Fields bad_; judge(s,cave,bad_,20); for (auto& q:bad_.u) q=std::numeric_limits<float>::quiet_NaN(); const double third=judge(s,cave,bad_,400).over; check(first>10 && again==first && third>10,"a hollow that ought to fall",first,again); }
     // Where nothing hurts, hands stay idle: warm nights, no sun, no rain, no beasts, thick air.
     { auto mild=site(1,26,0,.5); mild.place.rainMm=0; mild.place.sunK=0; mild.place.beasts=0; mild.place.column=5000; mild.place.windMps=.5; mild.time.indoor=0; mild.time.ease=0; mild.time.people=8; const auto k=live(mild,ground(mild,12,8,4),5,300,50); check(k.verdict.net<30,"built where nothing is wanted",k.verdict.net); }
     std::puts(bad ? "FAILED" : "ok"); return bad!=0;

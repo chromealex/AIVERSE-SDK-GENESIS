@@ -87,7 +87,7 @@ inline std::array<double,2> principal(const double (&t)[6]) {
 }
 /// The load of a stress against pull and pressure that a stuff bears, if it is more than `most`. The mean and the spread bound both ends from outside, so most of them need no angle.
 inline double strained(const double (&t)[6], double pull, double press, double most) {
-    const double m=(t[0]+t[1]+t[2])/3, a=t[0]-m, b=t[1]-m, c=t[2]-m, r=2*std::sqrt((a*a+b*b+c*c)/6+(t[3]*t[3]+t[4]*t[4]+t[5]*t[5])/3); if (1.5*(m+r)<=most*pull && 1.5*(r-m)<=most*press) return most; const auto v=principal(t); return std::max({most,1.5*v[0]/pull,-1.5*v[1]/press});
+    const double m=(t[0]+t[1]+t[2])/3, a=t[0]-m, b=t[1]-m, c=t[2]-m, r=2*std::sqrt((a*a+b*b+c*c)/6+(t[3]*t[3]+t[4]*t[4]+t[5]*t[5])/3); if (!(r<1e18 && std::fabs(m)<1e18)) return 1e9;      /* it flies apart */ if (1.5*(m+r)<=most*pull && 1.5*(r-m)<=most*press) return most; const auto v=principal(t); return std::max({most,1.5*v[0]/pull,-1.5*v[1]/press});
 }
 /// Weight, and weight with a push from the side (src/Elastic.h). Ground that nobody has touched near by does not move. Returns how far beyond strength all cells together are.
 /// Begins from the shifts in `f`. allowed: more than that and it is given up when the weight alone is too much.
