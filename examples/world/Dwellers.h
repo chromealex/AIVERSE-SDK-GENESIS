@@ -58,7 +58,7 @@ public:
         streets_.set(t);
         // Trades: the workers of a place first, then the shares of the town; who is a child or old is told by the number.
         struct Seat { int plot; Trade trade; }; std::vector<Seat> seats; for (std::size_t i=0;i<t.plots.size();++i) { const auto& p=t.plots[i]; if (stands(p)) for (int k=0;k<std::min(p.workers,kHouse);++k) seats.push_back({int(i),tradeOf(p.kind)}); }
-        std::stable_sort(seats.begin(),seats.end(),[&](const Seat& a, const Seat& b) { return dice(t.plots[std::size_t(a.plot)].id,std::uint32_t(a.plot)+77)<dice(t.plots[std::size_t(b.plot)].id,std::uint32_t(b.plot)+77); }); std::size_t seat=0; int digs=pit_.node>=0 && pit_.node<int(t.nodes.size()) && pit_.spots>0 ? pit_.crew : 0; const double called=3.*digs/std::max(t.population,1);
+        std::stable_sort(seats.begin(),seats.end(),[&](const Seat& a, const Seat& b) { return dice(t.plots[std::size_t(a.plot)].id,std::uint32_t(a.plot)+77)<dice(t.plots[std::size_t(b.plot)].id,std::uint32_t(b.plot)+77); }); std::size_t seat=0; int digs=pit_.node>=0 && pit_.node<int(t.nodes.size()) && pit_.spots>0 ? pit_.crew : 0; int counted=0; for (const auto& p:t.plots) if (stands(p)) counted+=std::min(p.sleepers,p.kind==nation::Kind::Hearth ? kCamp : kHouse); const double called=3.*digs/std::max(counted,1);
         for (std::size_t i=0;i<t.plots.size();++i) { const auto& p=t.plots[i]; if (p.gone<=year_ && p.gone<nation::kNever) continue;
             for (int k=0;k<std::min(p.sleepers,p.kind==nation::Kind::Hearth ? kCamp : kHouse);++k) { One q; q.id=p.id*std::uint32_t(kHouse)+std::uint32_t(k); q.home=int(i); const double a=dice(q.id,1); const auto life=std::max(folk.lifeYears,10.);
                 q.age=life*(.04+.93*std::pow(a,1.25)); const double grown=folk.grownYears; q.trade=q.age<grown*.8 ? Trade::Child : q.age>life*.78 ? Trade::Elder : Trade::Gather; q.size=q.child() ? .50+.44*q.age/(grown*.8) : .89+.11*(dice(q.id,2)+dice(q.id,22));
@@ -87,6 +87,7 @@ public:
     std::vector<std::uint8_t> worn(double half, int side, int turns=6) const {
         Dwellers d=*this; const Free anywhere; d.free_=&anywhere; d.threats_.clear(); d.sky_=Sky{}; std::vector<float> sum(std::size_t(side*side),0.f); const double cell=2*half/side;
         const auto tread=[&](double x, double z, float much) {      // a foot is smaller than a cell: shared among four
+            if (pit_.node>=0 && std::hypot(x-pit_.x,z-pit_.z)<pit_.rim-1) return;      // the floor of a pit is bare all over
             const double u=(x/half*.5+.5)*side-.5, v=(z/half*.5+.5)*side-.5; const int i=int(std::floor(u)), j=int(std::floor(v)); if (i<0 || j<0 || i+1>=side || j+1>=side) return; const float a=float(u-i), b=float(v-j); auto* q=&sum[std::size_t(j*side+i)];
             q[0]+=much*(1-a)*(1-b); q[1]+=much*a*(1-b); q[side]+=much*(1-a)*b; q[side+1]+=much*a*b; };
         for (int t=0;t<turns;++t) { d.slots_.clear(); for (auto& q:d.all_) {
@@ -166,7 +167,10 @@ private:
     Point front(const Plot& p) const { return {std::sin(p.heading),std::cos(p.heading)}; }
     /// A place of the plot by shares of its width and depth, `edge` metres from its rim.
     static Point within(const Plot& p, double u, double v, double edge) { const double a=(u-.5)*std::max(p.width-2*edge,.2), b=(v-.5)*std::max(p.depth-2*edge,.2), s=std::sin(p.heading), c=std::cos(p.heading); return {p.x+c*a+s*b,p.z-s*a+c*b}; }
-    bool free(double x, double z) const { return !*free_ || (*free_)(x,z); }
+    bool free(double x, double z) const { return (!*free_ || (*free_)(x,z)) && !holed({x,z}); }
+    /// In the pit or on its heap, where nobody has an errand but those who dig.
+    bool holed(Point p) const { return pit_.node>=0 && (std::hypot(p.x-pit_.x,p.z-pit_.z)<pit_.rim+1.5 || std::hypot(p.x-pit_.heapX,p.z-pit_.heapZ)<pit_.heap+1); }
+    bool open(Point a, Point b) const { const int n=2+int(std::hypot(b.x-a.x,b.z-a.z)/6); for (int i=1;i<=n;++i) if (!free(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n)) return false; return true; }
 
     // ----- what the hour asks -----
     bool foul() const { return sky_.rain>.45 || sky_.storm>.4 || sky_.warm<folk_.coldC || sky_.warm>folk_.hotC; }
@@ -224,11 +228,11 @@ private:
         if (std::hypot(at.x-p.door.x,at.z-p.door.z)<.55*body_ || !free(at.x,at.z)) return false; along(q,p.node,carry); const double face=facingWall ? p.heading+kPi : p.heading+.7*(dice(q.id,12)-.5); for (int i=0;i<3;++i) { stay(q,at.x,at.z,d,seconds/3*.86,face,carry && !i); stay(q,at.x,at.z,i%2 ? Deed::Look : Deed::Stand,seconds/3*.14,face); } return true;
     }
     /// Nobody makes a trail of their own: from the end of a path a few of them lead out, and one leaves the nearest where it is no longer on the way. `at` itself where there is none.
-    Point fork(Point n, Point at) const { const double dx=at.x-n.x, dz=at.z-n.z, l=std::hypot(dx,dz); if (l<14*body_) return at; const double own=6*dice(std::uint32_t(std::int64_t(n.x*8)*7919+std::int64_t(n.z*8)),7), wide=.55, a=std::round((std::atan2(dx,dz)-own)/wide)*wide+own, r=l*.66; const Point m{n.x+r*std::sin(a),n.z+r*std::cos(a)}; return free(m.x,m.z) && walled(m,.6)<0 ? m : at; }
+    Point fork(Point n, Point at) const { const double dx=at.x-n.x, dz=at.z-n.z, l=std::hypot(dx,dz); if (l<14*body_) return at; const double own=6*dice(std::uint32_t(std::int64_t(n.x*8)*7919+std::int64_t(n.z*8)),7), wide=.55, a=std::round((std::atan2(dx,dz)-own)/wide)*wide+own, r=l*.66; const Point m{n.x+r*std::sin(a),n.z+r*std::cos(a)}; return walled(m,.6)<0 && open(n,m) && open(m,at) ? m : at; }
     /// A place in the open round the town, reached from the end of a path.
     bool afield(One& q, double least, double most, Point& at, bool carry=false) {
         const auto roll=[&](std::uint32_t i) { return dice(q.id,200+q.turnNo*11+i); }; for (std::uint32_t k=0;k<8;++k) { const double a=2*kPi*(dice(q.id,13)+.12*roll(k)+.13*k), r=least+(most-least)*roll(k+20); at={r*std::sin(a),r*std::cos(a)}; if (!free(at.x,at.z) || walled(at,1)>=0) continue;
-            int best=0; double d=1e18; for (std::size_t i=0;i<town_.nodes.size();++i) if (streets_.joined(int(i))) if (const double e=std::hypot(town_.nodes[i].x-at.x,town_.nodes[i].z-at.z)+.02*std::hypot(town_.nodes[i].x,town_.nodes[i].z);e<d) { d=e; best=int(i); } const Point n=town_.nodes.empty() ? Point{} : town_.nodes[std::size_t(best)]; bool dry=true; for (int i=1;i<8 && dry;++i) dry=free(n.x+(at.x-n.x)*i/8,n.z+(at.z-n.z)*i/8); if (!dry) continue; along(q,best,carry); if (const Point m=fork(n,at);m.x!=at.x || m.z!=at.z) to(q,m.x,m.z,carry); return true; }
+            int best=0; double d=1e18; for (std::size_t i=0;i<town_.nodes.size();++i) if (streets_.joined(int(i))) if (const double e=std::hypot(town_.nodes[i].x-at.x,town_.nodes[i].z-at.z)+.02*std::hypot(town_.nodes[i].x,town_.nodes[i].z);e<d) { d=e; best=int(i); } const Point n=town_.nodes.empty() ? Point{} : town_.nodes[std::size_t(best)]; if (!open(n,at)) continue; along(q,best,carry); if (const Point m=fork(n,at);m.x!=at.x || m.z!=at.z) to(q,m.x,m.z,carry); return true; }
         return false;
     }
     /// What was brought goes to a store, or home where there is none.

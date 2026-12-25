@@ -22,11 +22,11 @@ struct Digging { int pit=-1, heap=-1; double x=0, z=0, gateX=0, gateZ=0, heapX=0
 
 /// Where the town takes its soil (Diggings.h): the node at the foot of the ramp, how many go there, the pit with the metres to the grass round it, where the ramp begins, the heap, places at the wall;
 /// used: the share of the soil that is good for walls and goes to the town, the rest goes to the heap.
-struct Quarry { int node=-1, crew=0; double x=0, z=0, rim=0, gateX=0, gateZ=0, heapX=0, heapZ=0, used=0; int spots=0; std::array<nation::Point,8> spot{}; };
+struct Quarry { int node=-1, crew=0; double x=0, z=0, rim=0, gateX=0, gateZ=0, heapX=0, heapZ=0, heap=0, used=0; int spots=0; std::array<nation::Point,8> spot{}; };
 
 struct Township {
     /// The pit that is worked now, for those who go there.
-    Quarry pit() const { for (const auto& d:digs) if (d.crew>0 && d.node>=0 && d.spots>0) return {d.node,d.crew,d.x,d.z,d.rim,d.gateX,d.gateZ,d.heapX,d.heapZ,d.dug>0 ? d.set/d.dug : 0,d.spots,d.spot}; return {}; }
+    Quarry pit() const { for (const auto& d:digs) if (d.crew>0 && d.node>=0 && d.spots>0) return {d.node,d.crew,d.x,d.z,d.rim,d.gateX,d.gateZ,d.heapX,d.heapZ,works[std::size_t(d.heap)].along,d.dug>0 ? d.set/d.dug : 0,d.spots,d.spot}; return {}; }
     static constexpr std::uint32_t kMark=0x34535754u;      // "TWS4": another one with every change of what is written
     enum Who { Man, Woman, Elder, Child, Tame, kWho };
     nation::Town plan; nation::Era era=nation::Era::Rooted; nation::Ways ways; kindred::Traits folk; double year=0, dayHours=24; bool locked=false;

@@ -34,6 +34,10 @@ public:
     /// Metres from the edge of the town, 1e300 on another body. Up from its own ground: a town may stand on a plateau.
     double away(int body, Vec eye) const { if (body!=body_) return 1e300; const double r=planet::length(eye), side=planet::length(eye*(1/std::max(r,1.))-up_)*(radius_+floor_)-town_.homes.radius; return std::hypot(std::max(0.,side),std::max(0.,r-radius_-floor_)); }
     Point place(Vec at) const { const Vec d=planet::normalize(at); const double u=std::max(planet::dot(d,up_),.1); return {planet::dot(d,x_)*radius_/u,planet::dot(d,y_)*radius_/u}; }
+    /// In a pit that is worked, or on its heap: nothing has had the time to grow there.
+    bool dug(Vec d) const {
+        if (planet::dot(d,up_)<.5) return false; for (const auto& q:town_.digs) for (const int i:{q.pit,q.heap}) if (i>=0 && std::size_t(i)<town_.works.size()) { const auto& w=town_.works[std::size_t(i)]; if (w.old>=.5) continue; const auto p=place(d); const double x=p.x-(i==q.pit ? q.x : q.heapX), z=p.z-(i==q.pit ? q.z : q.heapZ), far=std::max(w.along,w.across)*1.4+4; if (std::fabs(x)>far || std::fabs(z)>far) continue; const double s=std::sin(w.heading), c=std::cos(w.heading), u=s*x+c*z, v=s*z-c*x; if (planet::Delve::inside(w,u,v)>-1.5 || std::fabs(planet::Delve::shape(w,u,v,0))>.15) return true; } return false;
+    }
     Vec over(double x, double z) const { return planet::normalize(up_*radius_+x_*x+y_*z); }
 
     /// One frame. look: the bodies as the herd knows them, -1 while they are not here; stride(kind): metres of one cycle of its walk. The list holds until the next call.
@@ -60,7 +64,7 @@ public:
         if (bustle) for (const auto& r:bustle->reeks) if (r.sort==Reek::Smoke && r.lift<1.5) m.fire+=r.much*near(r.x,r.z,.5); for (const auto& w:haul_.all()) if (w.out>.3 && w.pace>.1) { const double v=near(w.x,w.z,w.level ? up : w.lift)*std::min(w.pace/2,1.5); (k>0 ? m.strong : m.wheels)+=v; } return m;
     }
     /// What it does to grass, stones and the trees of the wild.
-    Paving::What paved(int body, Vec d) const { if (body!=body_ || !abodes) return Paving::Wild; const int g=abodes->ground(body,d); return g==1 ? Paving::Hard : g==3 ? Paving::Hard : Paving::Wild; }
+    Paving::What paved(int body, Vec d) const { if (body!=body_ || !abodes) return Paving::Wild; if (dug(d)) return Paving::Hard; const int g=abodes->ground(body,d); return g==1 ? Paving::Hard : g==3 ? Paving::Hard : Paving::Wild; }
 
 private:
     /// The houses stand: from now on everybody goes in where the door is, and smoke leaves where the roof is highest. A house of no plot is a shed.

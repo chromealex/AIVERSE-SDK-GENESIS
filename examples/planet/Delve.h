@@ -60,7 +60,7 @@ public:
         const double sag=std::clamp((in+.35)*w.side,0.,w.deep); double down=0; if (mild<1) { const int n=int(std::ceil(w.deep/w.bench-1e-6)); for (int k=0;k<n;++k) { const double b=std::min(w.bench,w.deep-k*w.bench), x=in-k*run-.35*grain(u,v,3.1,step,w.seed+20+unsigned(k)); if (x<-.3) break; down+=b*soft(x/std::max(wall,.05)); } }
         // An old pit is a hollow: its benches ran down and filled the floor.
         const double hollow=.72*w.deep*ease(in*w.side/w.deep*.62); down=std::lerp(down,std::lerp(sag,hollow,w.old),mild);
-        if (w.way>0) { const double from=mouth(w), c=v-bend(w,u), ramp=soften((from-u)*w.grade,w.deep), foot=from-w.deep/w.grade, x=(std::max(std::fabs(c)-w.way,0.)+std::max(foot-u,0.))*std::lerp(w.face*.6,w.side,mild); const double cutIn=std::clamp(down,ramp-x,ramp+x); down=std::lerp(cutIn,down,w.old); }
+        if (w.way>0) { const double from=mouth(w), c=v-bend(w,u), ramp=soften((from-u)*w.grade,w.deep), foot=from-w.deep/w.grade, x=(std::max(std::fabs(c)-w.way,0.)+std::max(foot-u,0.))*std::lerp(std::min(w.face*.6,1.4),w.side,mild); const double cutIn=std::clamp(down,ramp-x,ramp+x); down=std::lerp(cutIn,down,w.old); }
         const double rough=(.10*grain(u,v,1.3,step,w.seed+3)+.05*grain(u,v,.5,step,w.seed+4)+.16*grain(u,v,5,step,w.seed+5))*std::min(down,1.)*(1-.5*w.old); return -std::max(down+rough,0.);
     }
     /// Loose measure of what it took out of the ground (or put on it), cubic metres.
