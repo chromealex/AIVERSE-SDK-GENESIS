@@ -24,3 +24,9 @@
 @media(max-height:500px){.explore.slim.near.pilot .spots:has(.film-years){display:none!important}}
 .explore.slim.near:not(.pilot):not(.low):has(.film-years)>.spot{bottom:calc(var(--panel) + 176px)}.explore.slim.near:not(.pilot):not(.low):has(.film-years) .foot.foot{bottom:calc(var(--panel) + 220px)}.explore.slim.near:not(.pilot):has(.film-years) .spots p{display:none}
 .lift-button{cursor:pointer!important}   /* the board of the lift in the Death Star (world/Lift.h) */
+/* While a browser builds the next room of a station or a ship. */
+.lift-wait{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;display:flex;align-items:center;gap:14px;max-width:min(420px,calc(100% - 48px));width:max-content;margin:0;padding:13px 22px 13px 18px;border-radius:22px;background:var(--plate);box-shadow:var(--pill-rim);color:#fff;font-size:16px;line-height:1.35;pointer-events:none;text-shadow:none}
+.lift-wait[hidden]{display:none}
+.lift-wait::before{content:'';flex:none;width:18px;height:18px;border:2px solid #ffffff40;border-top-color:#fff;border-radius:50%;animation:lift-wait 1s linear infinite}
+@keyframes lift-wait{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.lift-wait::before{animation-duration:4s}}

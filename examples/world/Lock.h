@@ -31,7 +31,7 @@ GENESIS_LOCK(LockField,kLockGlsl,
         d=max(d,max(in_,min(4.75f-x,-o)));
         d=min(d,max(max(2.7f-x,x-3.08f),max(-o,o-.22f))); d=min(d,max(max(2.7f-x,x-3.02f),max(-o,o-.34f)));                    // its frame on the wall of the room
         float side=lockCode(k.w)>3.5f?1.f:-1.f; float seam=abs(lockSeam(q))*.91f; float edge=max(.05f-seam,0.f)*.35f;
-        float leaf=max(abs(q.x-side*2.80f)-.08f+edge,max(open*1.75f-seam,o-.04f)); return min(min(d,leaf),max(abs(q.x+side*2.80f)-.08f+edge,o-.04f)); }
+        float leaf=max((abs(q.x-side*2.80f)-.08f+edge)*.944f,max(open*1.75f-seam,o-.04f)); return min(min(d,leaf),max((abs(q.x+side*2.80f)-.08f+edge)*.944f,o-.04f)); }
     float lockFar(vec3 p, vec4 k) { if (k.w<0.f) return 1e3f; vec3 q=inLock(p,k); return max(max(abs(q.x)-4.85f,abs(q.z)-1.75f),max(-.2f-q.y,q.y-2.95f)); }
     // Only the nearer one is looked at closely: they never stand side by side.
     float locks(float d, vec3 p) {

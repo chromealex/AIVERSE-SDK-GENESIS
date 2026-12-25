@@ -171,6 +171,12 @@ function sets(){box.classList.toggle('stars',set==='far');box.classList.toggle('
 function line(){const e=$('#sets');if(innerWidth<821||slim()){box.classList.remove('line');return;}box.classList.add('line');const from=$('#tabs').getBoundingClientRect().right+28;box.style.setProperty('--sets',from+'px');
   const next=[...document.querySelectorAll('#top .bar>*')].map(x=>x.getBoundingClientRect()).filter(q=>q.width&&q.left>=from-28).reduce((a,q)=>Math.min(a,q.left),innerWidth);box.classList.toggle('line',!!e.lastChild&&e.lastChild.getBoundingClientRect().right<next-20);}
 {const o=new ResizeObserver(()=>line());for(const q of document.querySelectorAll('#top .bar>*'))o.observe(q);o.observe(box);}
+// A page opened before the site was published anew asks for files that belong to a page of today: old and new do not fit together, and the tab would never open. Such a page
+// opens itself anew, on the tab that was pressed. Where the site is the same, something was lost on the way: the page says so.
+const newer=()=>fetch(location.pathname,{cache:'no-store'}).then(r=>r.ok?r.text():'').catch(()=>'').then(t=>{const v=(t.match(/GENESIS_V='([^']+)'/)||[])[1];return !!v&&!!window.GENESIS_V&&v!==window.GENESIS_V;});
+const afresh=k=>{history.replaceState(null,'','#'+(k==='mine'?'my-star':k==='far'?'stars':k));location.reload();};
+let offered=null;function offer(words,run){if(offered)offered.remove();const b=offered=document.createElement('button');b.type='button';b.className='renew';b.say=()=>{b.textContent=T(words);};b.say();b.onclick=run;box.append(b);}
+T.onchange(()=>{if(offered)offered.say();});
 // A press on a tab is answered in the same frame: the menu is the new one and the camera sets out. What is not here yet comes while it flies; until then
 // the menu holds empty places (BLANKS). Another press on the way takes over, and where nothing comes the page goes back to the world it had.
 const SETS={far:{here:()=>stars,load:()=>heavens()},life:{here:()=>alien,load:()=>strange()},films:{here:()=>films,load:()=>cinema()},mine:{here:()=>forge,load:()=>workshop(),near:()=>benches().catch(e=>console.warn(e))}};
@@ -179,8 +185,8 @@ let setOut=false;                           // the camera has left the chosen wo
 function depart(){if(!scene||calm||flat(now))return;setOut=true;mine++;scene.lift(true);}
 function stay(){host=null;if(setOut){setOut=false;stage='';land(now);}else company(now);}
 $('#sets').addEventListener('click',async e=>{const b=e.target.closest('[data-set]');if(!b||b.dataset.set===set)return;if(b.dataset.set==='birth'){universe();return;}const k=set=b.dataset.set,s=SETS[k];sets();
-  if(s&&!s.here()){wheel.fill(BLANKS,'blank-0');moons.fill([]);$('#dial').classList.remove('two');box2();place();depart();const came=await s.load();if(set!==k)return;if(!came){set=host?host.set:'solar';sets();wheel.fill(row(),host&&host.id);stay();return;}}
-  if(k==='far')stars.reset();
+  if(s&&!s.here()){wheel.fill(BLANKS,'blank-0');moons.fill([]);$('#dial').classList.remove('two');box2();place();depart();const came=await s.load();if(set!==k)return;if(!came){const old=await newer();if(set!==k)return;if(old){afresh(k);return;}offer('Вкладка не загрузилась. Открыть её заново',()=>afresh(k));offered.lost=true;set=host?host.set:'solar';sets();wheel.fill(row(),host&&host.id);stay();return;}}
+  if(offered&&offered.lost){offered.remove();offered=null;}if(k==='far')stars.reset();
   if(k==='life'){const w=alien.find(alien.lead);wheel.fill(row(),w.parent);choose(w);return;}
   if(k==='films'){wheel.fill(row(),films.lead);choose(films.find(films.lead));return;}
   const id={solar:'earth',far:stars?stars.lead:S.lead,holes:'sgr-a',mine:'my-star'}[k],w=worlds.find(w=>w.id===id)||stars.find(id);wheel.fill(row(),id);if(w===now)stay();else choose(w);});
@@ -256,7 +262,7 @@ let alien=null,inventing=null,wanted=null;const strange=()=>inventing=inventing|
 // The tab «Планеты из фильмов» (films/films.js): places that films have made up.
 let films=null,screening=null;const cinema=()=>screening=screening||need('films/films.js').then(()=>window.GenesisFilms({dive:(id,there)=>descend(()=>{if(now.id===id)there();else choose(films.find(id));}),say:t=>say(story=t)})).then(f=>{films=f;worlds.push(...f.worlds);return f;}).catch(e=>{screening=null;console.warn(e);return null;});
 // The tab «Собрать свою систему» (forge/forge.js): its worlds stand on the wheel like all others. It draws their faces as it starts: the menu of the press is shown first.
-let forge=null,making=null;const benches=()=>['orbits','moons','lava','interior','air','nature'].reduce((p,f)=>p.then(()=>need('forge/'+f+'.js')),Promise.resolve()).then(()=>Promise.all(['catalog/view.js','forge/system.js','forge/groups.js','forge/life.js','forge/forge.js','world/gas.js'].map(f=>need(f)))),workshop=()=>making=making||benches().then(()=>new Promise(ok=>{setTimeout(ok,120);requestAnimationFrame(()=>setTimeout(ok));})).then(()=>window.GenesisForge({box,need,before:$('.terms'),scene:()=>scene,now:()=>now,calm,changed:remake,choose:id=>choose(worlds.find(w=>w.id===id))})).then(f=>{forge=f;remake(f.worlds);return f;}).catch(e=>{making=null;console.warn(e);return null;});
+let forge=null,making=null;const benches=()=>['orbits','moons','lava','interior','air','nature'].reduce((p,f)=>p.then(()=>need('forge/'+f+'.js')),Promise.resolve()).then(()=>Promise.all(['catalog/view.js','forge/system.js','forge/groups.js','forge/life.js','forge/forge.js','world/gas.js'].map(f=>need(f)))).then(()=>need('forge/tasks.js')),workshop=()=>making=making||benches().then(()=>new Promise(ok=>{setTimeout(ok,120);requestAnimationFrame(()=>setTimeout(ok));})).then(()=>window.GenesisForge({box,need,before:$('.terms'),scene:()=>scene,now:()=>now,calm,changed:remake,stands:()=>{const w=now&&ground(now);if(w&&w.set==='mine'&&landed===w)wonders(w).catch(e=>console.warn(e));},choose:id=>choose(worlds.find(w=>w.id===id))})).then(f=>{forge=f;remake(f.worlds);return f;}).catch(e=>{making=null;console.warn(e);return null;});
 let dealt='';function remake(list){
   for(let i=worlds.length;i--;)if(worlds[i].set==='mine')worlds.splice(i,1);worlds.push(...list);if(set!=='mine'||!now||now.set!=='mine')return;if(!list.includes(now))return;      // the chosen one is gone: the tab picks another at once
   const l=sorted('mine'),key=JSON.stringify(list.map(w=>[w.id,w.title,w.sub,w.badge,w.order]))+list.map(w=>w.thumb.length+w.thumb.slice(-40)).join();if(key!==dealt){dealt=key;host=top(now);if(l.every(w=>wheel.has(w.id))&&!wheel.some(w=>!l.includes(w)))wheel.refit();wheel.swap(l,host.id);const k=kids(host);$('#dial').classList.toggle('two',!!k.length);moons.fill(k,now.id);place();}
@@ -501,11 +507,15 @@ const volcano=v=>v.heat==null?VISTAS.cone:[...v.fire?["Действующий в
   ["Потухший вулкан","Планета остыла: из недр идёт всего {x} мВт тепла на квадратный метр, у Земли 87. Кратер обвалился, от лавы остались старые потоки."]].map(t=>T(t,{x:T.num(v.heat,v.heat<10?1:0)}));
 async function wonders(w){      // four at most where creatures live: those come first, and the ball stays in sight
   const first=v=>v.kind==='gate'||v.kind==='braids'||!!v.fire;
-  if(w.wonders||(w.highlights||[]).length||!scene||!scene.view.vistas)return;w.wonders=true;const kinds=new Set();let list=await scene.view.vistas(w.id,24);
+  if(w.wonders||!scene||!scene.view.vistas)return;const soil=scene.view.soil(w.id),old=w.soil!=null;if(old?w.soil===soil:(w.highlights||[]).length)return;
+  // The planet was changed since: its volcano and its canyons of before are gone, and so are their names, at once.
+  w.soil=soil;if(old&&(w.highlights||[]).length){w.highlights=[];if(ground(now)===w){places(w);if(landed===w)pins(w);}}
+  const kinds=new Set();let list=await scene.view.vistas(w.id,24);
   // The star must be seen as it goes down: a gap where its planet or a moon stands before it is left for another one; where there is none, no button.
   const free=v=>v.kind!=='gate'||!scene.view.free||scene.view.free(w.id,v,v.sun)>.98;
   if(list.some(v=>v.kind==='gate')&&!list.some(v=>v.kind==='gate'&&free(v)))list=await scene.view.vistas(w.id,90);
-  const gates=list.filter(v=>v.kind==='gate'&&free(v));list=list.filter(free);if(!list.length){w.wonders=false;return;}
+  if(w.soil!==soil)return;if(scene.view.soil(w.id)!==soil)return wonders(w);      // changed again while the places were looked for
+  const gates=list.filter(v=>v.kind==='gate'&&free(v));list=list.filter(free);if(!list.length){w.soil=null;return;}
   w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).sort((a,b)=>first(b)-first(a)).slice(0,w.living||w.set==='films'?4:9).flatMap(v=>{const {kind,lat,lon,distance,tilt,heading,sun}=v,[title,text]=kind==='cone'?volcano(v):VISTAS[kind];return [{title,text,lat,lon,fair:kind==='braids'?'fog':'clear',go:{lat,lon,distance,tilt,heading,...(sun?{sun}:kind==='gate'?{}:{hour:v.fire?17:10})},...(kind==='gate'?{gates}:{})},...v.lake?[{title:"Озеро лавы",text:"Плиты тёмной корки плавают по расплаву, расходятся светящимися трещинами и тонут у стен.",lat:v.lake[0],lon:v.lake[1],fair:'clear',go:{lat:v.lake[0],lon:v.lake[1],distance:v.lake[2]*2,tilt:50,heading,hour:17}}]:[]];});
   if(ground(now)===w){const p=$('#story'),told=p?p.textContent:'';places(w);if(told)say(told);if(landed===w)pins(w);}
 }
@@ -524,6 +534,8 @@ function tell(o){                          // what the pointer is on: a moon, an
 let then=null;const back2=()=>{if(then&&scene)scene.view.time(then[0]);then=null;},soon=f=>requestAnimationFrame(()=>requestAnimationFrame(f));
 // A place of an invented planet is seen in fair weather, a valley in the woods in rags of mist: asked for once the eye is there, the button of the weather shows it and gives the true one back.
 const fair=h=>{const w=now,t=performance.now();(function look(){if(now!==w||performance.now()-t>40000||story!==T(h.text))return;const s=scene.state();if(s.body===w.id&&s.altitude<30000&&Math.abs(s.lat-h.lat)<.3)scene.sky(h.fair);else setTimeout(look,400);})();};
+// Whoever is over a place is likely to press it: its ground is asked for then, and the camera finds it there (Course::expect).
+for(const n of ['pointerover','pointerdown'])spots.addEventListener(n,e=>{const b=e.target.closest('[data-i]'),h=b&&now&&!now.swarm&&now.highlights&&now.highlights[+b.dataset.i];if(!h||h.dive||h.aside||!scene||!scene.scout||active()!==scene)return;const q=h.go||h;if(q.lat!=null)scene.scout({...q,distance:h.go?q.distance:(h.distanceKm||now.radiusKm)*1000});},{passive:true});
 spots.addEventListener('click',e=>{const v=active(),k=e.target.closest('[data-kind]');if(k){kind=+k.dataset.kind;kinds();return;}const b=e.target.closest('[data-i]');if(!b||!v)return;
   const was=b.getAttribute('aria-pressed')==='true';for(const x of spots.querySelectorAll('[data-i],[data-film]'))x.setAttribute('aria-pressed',x===b);
   if(now.swarm){v.filter(CRAFT[+b.dataset.i][0]);if(!$('#home').hidden)v.rise?v.rise():v.home();return;}
@@ -738,6 +750,7 @@ $('#modes').addEventListener('click',e=>{const b=e.target.closest('[data-mode]')
 function open(w){const on=root(w).id;if(set!==w.set||!wheel.has(on)){set=w.set;dealt='';lay();if(stars&&w.set==='far'&&!stars.has(root(w)))stars.reset();sets();wheel.fill(row(),on);}choose(w);}
 async function go(id){
   if(id==='stars'){await heavens();id=stars?stars.lead:S.lead;}
+  if(id==='life'&&S.alien||id==='films'&&S.films){const t=await(id==='life'?strange():cinema());if(!t)return false;id=t.lead;}
   if(/^(mine=|my-)/.test(id)){const f=await workshop();if(!f)return false;if(id[4]==='=')try{await f.load(id.slice(5));}catch(e){console.warn(e);}const w=worlds.find(x=>x.id===id)||worlds.find(x=>x.id==='my-star');if(now===w)forge.show(w);else open(w);return true;}
   if(id==='satellites'){crafts.set(true);id='earth';}
   standing=arrive=null;if(id.includes('@')&&!/^mine=/.test(id)){const q=Address.read(id),hash='#'+id;id=q.id;arrive=q.place;if(arrive){const trip=standing={id,hash};setTimeout(()=>arrived(trip),9e4);}}
@@ -782,10 +795,9 @@ $('#tabs').addEventListener('click',e=>{const a=e.target.closest('[data-tab]');i
 box.addEventListener('wheel',e=>{if(!reading||thin()||e.ctrlKey||$('#article').contains(e.target)||e.defaultPrevented)return;e.preventDefault();$('#article').scrollTop+=e.deltaY*(e.deltaMode?30:1);},{passive:false});
 addEventListener('genesis:panel',()=>requestAnimationFrame(()=>paint()));
 // A tab stays open for days while the site goes on. When one comes back to it, or every half hour, the page asks which build is out; another one is offered, with the same view, and never taken by itself.
-{let asked=performance.now(),told=null;const ask=async()=>{if(told||document.hidden||!window.GENESIS_V||performance.now()-asked<6e5)return;asked=performance.now();
-    const t=await fetch(location.pathname,{cache:'no-store'}).then(r=>r.ok?r.text():'').catch(()=>''),v=(t.match(/GENESIS_V='([^']+)'/)||[])[1];if(!v||v===window.GENESIS_V||told)return;
-    told=document.createElement('button');told.type='button';told.className='renew';const say=()=>{told.textContent=T('Сайт обновился. Открыть новую версию');};say();T.onchange(say);
-    told.onclick=()=>{try{const s=active()&&active().state();if(s&&!s.orbit&&isFinite(s.lat))history.replaceState(null,'',new URL(link()).hash);}catch(e){}location.reload();};box.append(told);};
+{let asked=performance.now(),told=false;const ask=async()=>{if(told||document.hidden||!window.GENESIS_V||performance.now()-asked<6e5)return;asked=performance.now();
+    if(!await newer()||told)return;told=true;
+    offer('Сайт обновился. Открыть новую версию',()=>{try{const s=active()&&active().state();if(s&&!s.orbit&&isFinite(s.lat))history.replaceState(null,'',new URL(link()).hash);}catch(e){}location.reload();});};
   document.addEventListener('visibilitychange',ask);addEventListener('pageshow',e=>{if(e.persisted){asked=-1e9;ask();}});setInterval(ask,18e5);window.GENESIS_RENEW=()=>{asked=-1e9;return ask();};}
 // Addresses: #mars, #mars@lat,lon,…, #atlas/mars, #atlas/mars/<species>. The blocks that stood under the first screen are in the article of the Earth now.
 async function route(hash){
