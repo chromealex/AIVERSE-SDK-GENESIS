@@ -8,9 +8,10 @@ using planet::Vec;
 
 /// What an animal does; the pose goes from `was` to `act` with `blend`.
 /// Forage: the walk with the muzzle in the grass; Alert: the head up, all ears; Shake: head and neck, rain or flies off; Groom: the teeth at its own
-/// flank; Spar: the head down against another's; Lie: the legs folded under the body.
-enum class Deed : std::uint8_t { Stand, Walk, Graze, Look, Fly, Glide, Run, Forage, Alert, Shake, Groom, Spar, Lie };
-constexpr int kDeeds=13;
+/// flank; Spar: the head down against another's; Lie: the legs folded under the body;
+/// Work: hands busy with a thing before it, of folk whose model has a clip of that name.
+enum class Deed : std::uint8_t { Stand, Walk, Graze, Look, Fly, Glide, Run, Forage, Alert, Shake, Groom, Spar, Lie, Work };
+constexpr int kDeeds=14;
 /// The feet carry it on: the pose goes by `phase`.
 constexpr bool strides(Deed d) { return d==Deed::Walk || d==Deed::Run || d==Deed::Forage; }
 
@@ -29,6 +30,9 @@ struct Beast {
     bool rooted=false;              // stands upright on any slope and never steps
     bool low=false;                 // rooted and wider than tall: lies along the ground instead
     bool led=false;                 // sent by hand: may appear before the eye
+    float open=1;                   // share of sun and sky that reaches it: 0 in a closed room
+    Vec lamp;                       // metres from its feet to the lamp of the room, along its own side (left), up and ahead
+    float glow[3]{0,0,0};           // what a white thing a metre from that lamp shines with, in units of the picture; 0: no lamp
 };
 
 } // namespace genesis::world
