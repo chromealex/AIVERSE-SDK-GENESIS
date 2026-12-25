@@ -104,10 +104,14 @@ public:
     Vec stand() {
         const auto on=[&](double x, double y, double up) { const Vec d=planet::normalize(place(x,y,0)); const double h=height_(body_,d); return d*(radius_+(std::isfinite(h) ? h : stands() ? level_ : 0)+up); };
         // How far under the line of sight the ground keeps, m; below zero: something hides the foot of the rocket.
-        const auto open=[&](Vec e) { const Vec to=place(0,0,pad_.deck); double o=1e9; for (int k=1;k<14;++k) { const Vec m=e+(to-e)*(k/15.), d=planet::normalize(m); const double h=height_(body_,d); if (std::isfinite(h)) o=std::min(o,planet::length(m)-radius_-h); } return o; };
-        if (stands() && !(std::fabs(stoodAt_-level_)<5)) { stoodAt_=level_; double best=-1e9; for (double near:{2.6,3.4,4.4}) for (int i=-5;i<=5;++i) for (int g:{-1,1}) { const double a=g*(planet::kPi/2+i*.14), far=form_.length*near+pad_.reach*.45, x=far*std::cos(a), y=far*std::sin(a); const Vec e=on(x,y,2.2); const double s=std::min(open(e),1.)*3+std::min(planet::length(e)-planet::length(place(0,0,0)),14.)*.7-std::fabs(i)*.4-(near-2.6)*2; if (s>best) { best=s; watch_[0]=x; watch_[1]=y; } } }
+        const auto sees=[&](Vec e, Vec to) { double o=1e9; for (int k=1;k<14;++k) { const Vec m=e+(to-e)*(k/15.), d=planet::normalize(m); const double h=height_(body_,d); if (std::isfinite(h)) o=std::min(o,planet::length(m)-radius_-h); } return o; };
+        // What is pushed up a mountain comes from far below and leaves over the top: all of that way has to be seen.
+        const bool pushed=helped() && !winged(); const auto open=[&](Vec e) { if (!pushed) return sees(e,place(0,0,pad_.deck)); double o=1e9; for (double t:{-3.,-1.5,0.,3.,7.}) o=std::min(o,sees(e,pose(t).at)); return o; };
+        if (stands() && !(std::fabs(stoodAt_-level_)<5)) { stoodAt_=level_; double best=-1e9; if (pushed) { for (double x:{-20.,30.,90.,160.}) for (double y:{-60.,-85.,-120.,-170.,-230.}) { const Vec e=on(x,y,6); const double s=std::clamp(open(e),-40.,2.)+y*.012-std::fabs(x-60)*.004; if (s>best) { best=s; watch_[0]=x; watch_[1]=y; } } } else for (double near:{2.6,3.4,4.4}) for (int i=-5;i<=5;++i) for (int g:{-1,1}) { const double a=g*(planet::kPi/2+i*.14), far=form_.length*near+pad_.reach*.45, x=far*std::cos(a), y=far*std::sin(a); const Vec e=on(x,y,2.2); const double s=std::min(open(e),1.)*3+std::min(planet::length(e)-planet::length(place(0,0,0)),14.)*.7-std::fabs(i)*.4-(near-2.6)*2; if (s>best) { best=s; watch_[0]=x; watch_[1]=y; } } }
         double up=2.2; for (;up<24 && open(on(watch_[0],watch_[1],up))<.5;up+=2) {} raised_=raised_<0 ? up : raised_+(up-raised_)*.04; return on(watch_[0],watch_[1],raised_);
     }
+    /// Has what flies gone behind the ground for who stands there? Then he can only follow it.
+    bool hidden(Vec from, Vec at) const { if (!helped() || t_<(winged() ? 90-lead() : 1.)) return false; for (int k=1;k<20;++k) { const Vec m=from+(at-from)*(k/20.), d=planet::normalize(m); const double h=height_(body_,d); if (std::isfinite(h) && planet::length(m)-radius_-h<-4) return true; } return false; }
     /// Is something of it on its way now, or its smoke still there?
     bool busy() const { return t_>-20-lead() && t_<lasts()+120; }
 

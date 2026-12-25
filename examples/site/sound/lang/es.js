@@ -111,5 +111,9 @@ GENESIS_LANG({
 "Пузырь уходит вверх":"La vejiga sube",
 "Слышен только воздух вокруг пузыря. Пар вырывается на высоте в десятки километров, и до земли его звук не доходит.":"Solo se oye el aire alrededor de la vejiga. El vapor sale a decenas de kilómetros de altura y su sonido no llega al suelo.",
 "Старт ракеты":"Despegue de un cohete",
-"Рёв струи приходит позже огня: звуку нужно время. С высотой он слабеет вместе с воздухом.":"El rugido del chorro llega después del fuego: el sonido necesita tiempo. Con la altura se debilita junto con el aire."
+"Рёв струи приходит позже огня: звуку нужно время. С высотой он слабеет вместе с воздухом.":"El rugido del chorro llega después del fuego: el sonido necesita tiempo. Con la altura se debilita junto con el aire.",
+"Слышна крылатая машина":"Se oye una máquina con alas",
+"Шумят её вентиляторы, а после пуска двигатель ракеты. Громкость падает с расстоянием и с высотой, где воздух реже.":"Rugen sus ventiladores y, tras soltarlo, el motor del cohete. Se oye menos con la distancia y con la altura, donde el aire es más tenue.",
+"Пар гонит сани":"El vapor impulsa el trineo",
+"Шипит пар, который поршни выталкивают из труб, потом включается двигатель ракеты. Звук приходит с опозданием на расстояние.":"Silba el vapor que los pistones expulsan de los tubos; luego arranca el motor del cohete. El sonido llega con el retraso de la distancia."
 });

@@ -111,5 +111,9 @@ GENESIS_LANG({
 "Пузырь уходит вверх":"Die Blase steigt auf",
 "Слышен только воздух вокруг пузыря. Пар вырывается на высоте в десятки километров, и до земли его звук не доходит.":"Zu hören ist nur die Luft um die Blase. Der Dampf entweicht in Dutzenden Kilometern Höhe, sein Klang erreicht den Boden nicht.",
 "Старт ракеты":"Raketenstart",
-"Рёв струи приходит позже огня: звуку нужно время. С высотой он слабеет вместе с воздухом.":"Das Brüllen des Strahls kommt später als das Feuer: Schall braucht Zeit. Mit der Höhe wird es mit der Luft schwächer."
+"Рёв струи приходит позже огня: звуку нужно время. С высотой он слабеет вместе с воздухом.":"Das Brüllen des Strahls kommt später als das Feuer: Schall braucht Zeit. Mit der Höhe wird es mit der Luft schwächer.",
+"Слышна крылатая машина":"Eine geflügelte Maschine ist zu hören",
+"Шумят её вентиляторы, а после пуска двигатель ракеты. Громкость падает с расстоянием и с высотой, где воздух реже.":"Ihre Gebläse rauschen, nach dem Abwurf das Triebwerk der Rakete. Es wird leiser mit der Entfernung und der Höhe, wo die Luft dünner ist.",
+"Пар гонит сани":"Dampf treibt den Schlitten",
+"Шипит пар, который поршни выталкивают из труб, потом включается двигатель ракеты. Звук приходит с опозданием на расстояние.":"Der Dampf zischt, den die Kolben aus den Rohren drücken, dann zündet das Triebwerk der Rakete. Der Schall kommt um die Entfernung verspätet an."
 });

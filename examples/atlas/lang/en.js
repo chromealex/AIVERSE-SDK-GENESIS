@@ -6606,10 +6606,6 @@ GENESIS_LANG({
 "Ракета сжигает спирт с кислородом и бросает пустые ступени.":"The rocket burns spirit with oxygen and drops its empty stages.",
 "Крылатая машина поднимает ракету на {km} км за {min} мин и отпускает. Кнопка «Лететь следом» показывает сам пуск.":"A craft with wings lifts the rocket to {km} km in {min} min and lets it go. The button “Fly along” shows that moment.",
 "На склоне горы пар в двух трубах разгоняет сани с ракетой до {v} м/с. Дальше ракета летит сама, а сани тормозят.":"On the slope of a mountain, steam in two tubes drives a sledge with the rocket to {v} m/s. Then the rocket flies by itself and the sledge brakes.",
-"Слышна крылатая машина":"A craft with wings is heard",
-"Шумят её вентиляторы, а после пуска двигатель ракеты. Громкость падает с расстоянием и с высотой, где воздух реже.":"Its fans roar, and after the release the engine of the rocket. It grows fainter with distance and with height, where the air is thinner.",
-"Пар гонит сани":"Steam drives the sledge",
-"Шипит пар, который поршни выталкивают из труб, потом включается двигатель ракеты. Звук приходит с опозданием на расстояние.":"Steam hisses as the pistons push it out of the tubes, then the engine of the rocket starts. The sound comes late by the distance.",
 "Она вращается, чтобы у пола был вес.":"It turns so that there is weight at its floor.",
 "Корабль собрала модель: перебрала двигатели, корпуса и крылья и оставила самое дешёвое для этого народа.":"A model put this ship together: it tried drives, hulls and wings and kept what costs this people least.",
 "К другим звёздам":"To other stars",
@@ -6634,4 +6630,8 @@ GENESIS_LANG({
 "Карликовая галактика в Стрельце":"Sagittarius Dwarf Galaxy",
 "Малое Магелланово Облако":"Small Magellanic Cloud",
 "Андромеда":"Andromeda",
+"Каюты":"Cabins",
+"Трюм":"Hold",
+"Мастерская":"The workshop",
+"Плавильня":"The smelter"
 });

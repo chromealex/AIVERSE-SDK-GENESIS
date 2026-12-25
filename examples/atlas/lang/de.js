@@ -6704,10 +6704,6 @@ GENESIS_LANG({
 "Ракета сжигает спирт с кислородом и бросает пустые ступени.":"Die Rakete verbrennt Alkohol mit Sauerstoff und wirft leere Stufen ab.",
 "Крылатая машина поднимает ракету на {km} км за {min} мин и отпускает. Кнопка «Лететь следом» показывает сам пуск.":"Eine geflügelte Maschine hebt die Rakete in {min} min auf {km} km und lässt sie los. Der Knopf „Mitfliegen“ zeigt diesen Moment.",
 "На склоне горы пар в двух трубах разгоняет сани с ракетой до {v} м/с. Дальше ракета летит сама, а сани тормозят.":"Am Berghang treibt Dampf in zwei Rohren einen Schlitten mit der Rakete auf {v} m/s. Dann fliegt die Rakete allein, und der Schlitten bremst.",
-"Слышна крылатая машина":"Eine geflügelte Maschine ist zu hören",
-"Шумят её вентиляторы, а после пуска двигатель ракеты. Громкость падает с расстоянием и с высотой, где воздух реже.":"Ihre Gebläse rauschen, nach dem Abwurf das Triebwerk der Rakete. Es wird leiser mit der Entfernung und der Höhe, wo die Luft dünner ist.",
-"Пар гонит сани":"Dampf treibt den Schlitten",
-"Шипит пар, который поршни выталкивают из труб, потом включается двигатель ракеты. Звук приходит с опозданием на расстояние.":"Der Dampf zischt, den die Kolben aus den Rohren drücken, dann zündet das Triebwerk der Rakete. Der Schall kommt um die Entfernung verspätet an.",
 "Она вращается, чтобы у пола был вес.":"Sie dreht sich, damit es an ihrem Boden Schwere gibt.",
 "Корабль собрала модель: перебрала двигатели, корпуса и крылья и оставила самое дешёвое для этого народа.":"Ein Modell hat dieses Schiff zusammengesetzt: Es probierte Antriebe, Rümpfe und Flügel durch und behielt, was dieses Volk am wenigsten kostet.",
 "К другим звёздам":"Zu anderen Sternen",
@@ -6732,4 +6728,7 @@ GENESIS_LANG({
 "Карликовая галактика в Стрельце":"Sagittarius-Zwerggalaxie",
 "Малое Магелланово Облако":"Kleine Magellansche Wolke",
 "Андромеда":"Andromeda",
+"Каюты":"Kabinen",
+"Трюм":"Laderaum",
+"Мастерская":"Die Werkstatt"
 });

@@ -6703,10 +6703,6 @@ GENESIS_LANG({
 "Ракета сжигает спирт с кислородом и бросает пустые ступени.":"La fusée brûle de l'alcool avec de l'oxygène et largue ses étages vides.",
 "Крылатая машина поднимает ракету на {km} км за {min} мин и отпускает. Кнопка «Лететь следом» показывает сам пуск.":"Un engin ailé monte la fusée à {km} km en {min} min, puis la lâche. Le bouton « Voler avec lui » montre ce moment.",
 "На склоне горы пар в двух трубах разгоняет сани с ракетой до {v} м/с. Дальше ракета летит сама, а сани тормозят.":"Sur le flanc d'une montagne, la vapeur de deux tubes lance un traîneau portant la fusée à {v} m/s. Ensuite la fusée vole seule et le traîneau freine.",
-"Слышна крылатая машина":"On entend un engin ailé",
-"Шумят её вентиляторы, а после пуска двигатель ракеты. Громкость падает с расстоянием и с высотой, где воздух реже.":"Ses soufflantes grondent, puis le moteur de la fusée après le largage. Le son faiblit avec la distance et l'altitude, où l'air est plus rare.",
-"Пар гонит сани":"La vapeur pousse le traîneau",
-"Шипит пар, который поршни выталкивают из труб, потом включается двигатель ракеты. Звук приходит с опозданием на расстояние.":"La vapeur que les pistons chassent des tubes siffle, puis le moteur de la fusée s'allume. Le son arrive avec le retard de la distance.",
 "Она вращается, чтобы у пола был вес.":"Elle tourne pour qu’il y ait de la pesanteur à son plancher.",
 "Корабль собрала модель: перебрала двигатели, корпуса и крылья и оставила самое дешёвое для этого народа.":"Un modèle a composé ce vaisseau : il a essayé propulseurs, coques et ailes et gardé ce qui coûte le moins à ce peuple.",
 "К другим звёздам":"Vers d’autres étoiles",
@@ -6731,4 +6727,8 @@ GENESIS_LANG({
 "Карликовая галактика в Стрельце":"Galaxie naine du Sagittaire",
 "Малое Магелланово Облако":"Petit Nuage de Magellan",
 "Андромеда":"Andromède",
+"Каюты":"Cabines",
+"Трюм":"Soute",
+"Мастерская":"L’atelier",
+"Плавильня":"La fonderie"
 });

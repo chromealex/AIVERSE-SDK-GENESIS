@@ -6703,10 +6703,6 @@ GENESIS_LANG({
 "Ракета сжигает спирт с кислородом и бросает пустые ступени.":"El cohete quema alcohol con oxígeno y suelta las etapas vacías.",
 "Крылатая машина поднимает ракету на {km} км за {min} мин и отпускает. Кнопка «Лететь следом» показывает сам пуск.":"Una máquina con alas sube el cohete a {km} km en {min} min y lo suelta. El botón «Volar a su lado» muestra ese momento.",
 "На склоне горы пар в двух трубах разгоняет сани с ракетой до {v} м/с. Дальше ракета летит сама, а сани тормозят.":"En la ladera de una montaña, el vapor de dos tubos lanza un trineo con el cohete hasta {v} m/s. Luego el cohete vuela solo y el trineo frena.",
-"Слышна крылатая машина":"Se oye una máquina con alas",
-"Шумят её вентиляторы, а после пуска двигатель ракеты. Громкость падает с расстоянием и с высотой, где воздух реже.":"Rugen sus ventiladores y, tras soltarlo, el motor del cohete. Se oye menos con la distancia y con la altura, donde el aire es más tenue.",
-"Пар гонит сани":"El vapor impulsa el trineo",
-"Шипит пар, который поршни выталкивают из труб, потом включается двигатель ракеты. Звук приходит с опозданием на расстояние.":"Silba el vapor que los pistones expulsan de los tubos; luego arranca el motor del cohete. El sonido llega con el retraso de la distancia.",
 "Она вращается, чтобы у пола был вес.":"Gira para que haya peso en su suelo.",
 "Корабль собрала модель: перебрала двигатели, корпуса и крылья и оставила самое дешёвое для этого народа.":"Un modelo armó esta nave: probó motores, cascos y alas y dejó lo que menos le cuesta a este pueblo.",
 "К другим звёздам":"A otras estrellas",
@@ -6731,4 +6727,8 @@ GENESIS_LANG({
 "Карликовая галактика в Стрельце":"Galaxia enana de Sagitario",
 "Малое Магелланово Облако":"Pequeña Nube de Magallanes",
 "Андромеда":"Andrómeda",
+"Каюты":"Camarotes",
+"Трюм":"Bodega",
+"Мастерская":"El taller",
+"Плавильня":"La fundición"
 });

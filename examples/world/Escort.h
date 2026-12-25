@@ -39,8 +39,9 @@ public:
     void step(double dt, const Target& t) {
         body_up_=t.up; reach_*=std::pow(want_/reach_,1-std::exp(-dt*6)); pass_=fresh_ ? 1 : std::min(pass_+dt/2.2,1.);
         const Vec side=planet::normalize(planet::cross(t.along,t.up)), ahead=planet::cross(t.up,side); if (bright_) { bright_=false; yaw_=std::atan2(planet::dot(side,sun_),planet::dot(ahead,sun_))+.75; pitch_=std::clamp(std::asin(std::clamp(planet::dot(t.up,sun_),-1.,1.))*.5+.12,-.6,.7); } const Vec out=(ahead*std::cos(yaw_)+side*std::sin(yaw_))*std::cos(pitch_)+t.up*std::sin(pitch_);
+        // From the one to the other over the hills between them, not through them.
         gap_=t.size*reach_; const Vec with=t.at+out*(t.size*reach_); const double far=planet::length(t.at-t.stand), k=pass_*pass_*(3-2*pass_), g=ground_ ? k : 1-k;
-        eye_=with+(t.stand-with)*g; const Vec to=planet::normalize(t.at-eye_); back_=to*-1.; const Vec up=std::fabs(planet::dot(back_,t.up))>.9995 ? ahead : planet::normalize(eye_)*g+t.up*(1-g); right_=planet::normalize(planet::cross(up,back_)); up_=planet::cross(back_,right_);
+        eye_=with+(t.stand-with)*g+t.up*(std::min(far*.18,400.)*4*k*(1-k)); const Vec to=planet::normalize(t.at-eye_); back_=to*-1.; const Vec up=std::fabs(planet::dot(back_,t.up))>.9995 ? ahead : planet::normalize(eye_)*g+t.up*(1-g); right_=planet::normalize(planet::cross(up,back_)); up_=planet::cross(back_,right_);
         // From the ground a glass brings it nearer the farther it is, so that it keeps a share of the picture.
         zoom_=1+(std::clamp(far*.30*std::pow(1+far/3000,-.35)/(t.size*2)*near_,1.,60.)-1)*g; fresh_=false;
         if (join_<1) { join_=std::min(join_+dt/2.6,1.); const double q=join_*join_*(3-2*join_); eye_=from_+(eye_-from_)*q; back_=planet::normalize(fromBack_*(1-q)+back_*q); const Vec u=planet::normalize(fromUp_*(1-q)+up_*q); right_=planet::normalize(planet::cross(u,back_)); up_=planet::cross(back_,right_); zoom_=1+(zoom_-1)*q; }
