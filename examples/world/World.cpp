@@ -1982,27 +1982,27 @@ public:
     bool spaceports(int body, const Json& c) {
         if (body<0 || std::size_t(body)>=space.bodies.size()) return false; const auto& b=space.bodies[std::size_t(body)]; const auto& x=extra[std::size_t(body)]; dirty=true;
         if (!spaceport) { auto l=std::make_unique<Spaceport>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; },lean,true); l->instant(atOnce); if (spaceport=l.get(); !add(std::move(l))) { spaceport=nullptr; return false; } }
-        SpaceportSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.turn=c["turn"].toDouble(90); w.people=unsigned(c["people"].toDouble(1)); for (int k=0;k<rocket::kCrafts;++k) if (c["craft"].str()==rocket::kCraftNames[std::size_t(k)]) w.craft=k; w.load=c["tonnes"].toDouble(7); w.wet=x.sea; if (x.soil) { w.soil[0]=x.soil->x; w.soil[1]=x.soil->y; w.soil[2]=x.soil->z; }
+        SpaceportSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.turn=c["turn"].toDouble(90); w.people=unsigned(c["people"].toDouble(1)); for (int k=0;k<rocket::kCrafts;++k) if (c["craft"].str()==rocket::kCraftNames[std::size_t(k)]) w.craft=k; w.load=c["tonnes"].toDouble(7); w.fire=c["fire"].boolean(); w.wet=x.sea; if (x.soil) { w.soil[0]=x.soil->x; w.soil[1]=x.soil->y; w.soil[2]=x.soil->z; }
         w.world={x.gravity,b.radius,x.pressure,x.middleC+273.15,c["molar"].toDouble(.02896),x.day*3600}; spaceport->set(body,b.radius,w); every_=c["everyDays"].toDouble(0); first_=c["first"].toDouble(2451545); liftoff_=0;
         orbits::Reach r; r.satellites=std::clamp(int(c["satellites"].toDouble(0)),0,240); r.station=c["station"].boolean(); int moons=int(c["moons"].toDouble(0)), planets=int(c["planets"].toDouble(0)), away=0; const int star=space.starOf(body);
         for (std::size_t i=0;i<space.bodies.size() && moons>0;++i) { const auto& m=space.bodies[i]; if (m.parent==body && !m.gone && !m.stands && m.a>0 && m.e<.9 && (m.look==Body::Rock || m.look==Body::Globe || m.look==Body::Point) && m.radius>5e4) { r.targets.push_back(int(i)); --moons; } }
         std::vector<std::pair<double,int>> near; for (std::size_t i=0;i<space.bodies.size();++i) { const auto& m=space.bodies[i]; if (int(i)!=body && m.parent==b.parent && !m.gone && m.a>0 && m.e<.9 && m.look!=Body::Giant && !Space::shines(m) && m.radius>1e6 && b.a>0) near.push_back({std::fabs(std::log(m.a/b.a)),int(i)}); } std::sort(near.begin(),near.end());
         for (const auto& [d,i]:near) if (planets-->0) { r.targets.push_back(i); ++away; }
-        orbits::Sky s; s.star=star; s.from=[this](int a, int t, double when) { return space.from(a,t,when); }; s.mu=[this](int i) { return weight(i); }; const double low=b.radius+spaceport->launch().orbit;
+        orbits::Sky s; s.star=star; s.from=[this](int a, int t, double when) { return space.from(a,t,when); }; s.mu=[this](int i) { return weight(i); }; const double low=b.radius+(spaceport->other() ? std::max(spaceport->lift().go.way==rocket::ascent::Way::Thread ? 6e5 : spaceport->lift().go.orbit,2e5) : spaceport->launch().orbit);
         s.low=[this,body,low](int i) { if (i==body) return low; const auto& q=space.bodies[std::size_t(i)]; const auto& e=extra[std::size_t(i)]; return q.radius+rocket::flight::orbitHeight({weight(i)/(q.radius*q.radius),q.radius,e.airy ? e.pressure : 0,e.middleC+273.15,.02896,e.day*3600}); };
         spaceport->fleet(r,std::move(s),[this](int i, double when, Vec v) { return space.axes(i,when).in(v); },Space::still(b).y,away); return true;
     }
     double every_=0, first_=0;
     /// Seconds from the lift-off that is shown: the one that was asked for, or the last or next of the schedule.
     double sinceLiftoff() const {
-        if (liftoff_>0) { const double t=(jd-liftoff_)*86400; if (std::fabs(t)<3*3600) return t; } if (every_<=0) return -1e5;
+        if (liftoff_>0) { const double t=(jd-liftoff_)*86400; if (std::fabs(t)<std::max(3*3600.,spaceport ? spaceport->lasts() : 0.)) return t; } if (every_<=0) return -1e5;
         const double n=std::floor((jd-first_)/every_), t=(jd-first_-n*every_)*86400; return t<std::min(2.*3600,every_*43200) ? t : std::max(t-every_*86400,-1e5);
     }
-    bool launching() const { return spaceport && spaceport->launch().can() && spaceport->busy() && home_==spaceport->body(); }
+    bool launching() const { return spaceport && spaceport->can() && spaceport->busy() && home_==spaceport->body(); }
     /// what: 1 the rocket, 2 the station, 3 a ship, 4 a satellite; 0 lets go. ground: the rocket from a place beside the pad.
     bool escort(int what, int which, bool ground) {
         port_.on=false; dirty=true; if (what<=0) { unescort(); return true; } if (!spaceport || aged>=0) return false;
-        const auto kind=what==1 ? Escort::Rocket : what==2 ? Escort::Station : what==3 ? Escort::Ship : Escort::Satellite; if (kind==Escort::Rocket && !spaceport->launch().can()) return false;
+        const auto kind=what==1 ? Escort::Rocket : what==2 ? Escort::Station : what==3 ? Escort::Ship : Escort::Satellite; if (kind==Escort::Rocket && !spaceport->can()) return false;
         if (kind!=Escort::Rocket) { const auto q=spaceport->seen(what==4 ? 0 : what-1,which,jd); if (q.body<0) return false; go(q.body,Spot{},false); escort_.watch(q.body,kind,false,.9,which); return true; }
         if (escort_.on() && escort_.what()==Escort::Rocket) { escort_.ground(ground); return true; }
         const int body=spaceport->body(); const Vec pad=spaceport->place(0,0,0); if (spaceport->busy() && !ground) { go(body,Spot{},false); escort_.watch(body,kind,false); return true; }
@@ -3411,13 +3411,16 @@ EMSCRIPTEN_KEEPALIVE const double* world_dawn(int body, double lat, double lon, 
 }
 /// Rockets of a body (Spaceport.h): its pad from JSON (World::spaceports), a lift-off so many seconds from now, a camera that stays with something of it.
 EMSCRIPTEN_KEEPALIVE int world_spaceport(int body, const char* json) { return app->spaceports(body,Json::parse(json)) ? 1 : 0; }
-EMSCRIPTEN_KEEPALIVE int world_launch(double after) { if (!app->spaceport || !app->spaceport->launch().can()) return 0; app->liftoff_=app->jd+after/86400; app->dirty=true; return 1; }
+/// The pictures its stuffs want (Matter.h), names with spaces between; none while there is no spaceport.
+EMSCRIPTEN_KEEPALIVE const char* world_matters() { static std::string s; s.clear(); if (app->spaceport) for (const auto& q:Matter::kSheets) { if (!s.empty()) s+=' '; s+=q.name; } return s.c_str(); }
+EMSCRIPTEN_KEEPALIVE void world_matter(const char* name, const std::uint8_t* form, const std::uint8_t* look) { if (app->spaceport) app->spaceport->sheet(*app->device(),name,form,look); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE int world_launch(double after) { if (!app->spaceport || !app->spaceport->can()) return 0; app->liftoff_=app->jd+after/86400; app->dirty=true; return 1; }
 EMSCRIPTEN_KEEPALIVE int world_escort(int what, int which, int ground) { return app->escort(what,which,ground!=0) ? 1 : 0; }
 /// body, seconds from lift-off, metres high, m/s, push 0..1, pressure round it Pa, stage, stages, its length m, tonnes at the start, metres of its orbit, seconds to it, rocketry::Reach, tonnes for one in orbit,
 /// metres from the eye to it, what the camera stays with, from the ground, satellites, station, ships, latitude, longitude of the pad, is the camera on its way there, metres from the eye to the pad, air at the eye Pa, bell m.
 EMSCRIPTEN_KEEPALIVE const double* world_rocket() {
-    static double s[26]; auto* l=app->spaceport; if (!l) return nullptr; const auto& q=l->launch(); const auto m=q.at(l->clock()); const auto r=q.can() ? l->rocket(l->clock()) : Spaceport::Seen{}; const bool here=app->pose_.body==l->body(); const double t=l->clock();
-    const double v[26]={double(l->body()),t,m.high,m.speed,q.can() && t>Spaceport::kIgnite && t<q.way.back().t ? t<0 ? 1 : m.push : 0,t<0 ? l->spec().world.pressure : m.ambient,double(m.stage),double(q.stages.size()),q.length,q.mass/1000,q.orbit,q.way.empty() ? 0 : q.way.back().t,double(int(q.reach)),q.perTonne,here && q.can() ? length(app->pose_.eye-r.at) : -1,double(int(app->escort_.what())),app->escort_.on() && app->escort_.ground() ? 1. : 0.,double(l->reach().satellites),l->reach().station ? 1. : 0.,double(l->ships()),l->spec().lat,l->spec().lon,app->port_.on ? 1. : 0.,here ? length(app->pose_.eye-l->place(0,0,0)) : -1,here ? l->spec().world.pressure*std::exp(-std::max(app->altitude,0.)/rocket::flight::airScale(l->spec().world)) : 0,q.width}; std::copy(v,v+26,s); return s;
+    static double s[29]; auto* l=app->spaceport; if (!l) return nullptr; const auto& q=l->launch(); const auto& g=l->lift().go; const double t=l->clock(); const bool other=l->other(), here=app->pose_.body==l->body(); const auto m=other ? l->pose(t).now : q.at(t); const auto r=l->can() ? l->rocket(t) : Spaceport::Seen{};
+    const bool fired=!other && q.can() && t>Spaceport::kIgnite && t<l->lasts(); const double v[29]={double(l->body()),t,m.high,m.speed,fired ? t<0 ? 1 : m.push : 0,t<0 ? l->spec().world.pressure : m.ambient,double(m.stage),other ? 2. : double(q.stages.size()),l->length(),other ? g.load/1000 : q.mass/1000,other ? g.orbit : q.orbit,l->lasts(),other ? 0. : double(int(q.reach)),other ? 0. : q.perTonne,here && l->can() ? length(app->pose_.eye-r.at) : -1,double(int(app->escort_.what())),app->escort_.on() && app->escort_.ground() ? 1. : 0.,double(l->reach().satellites),l->reach().station ? 1. : 0.,double(l->ships()),l->spec().lat,l->spec().lon,app->port_.on ? 1. : 0.,here ? length(app->pose_.eye-l->place(0,0,0)) : -1,here ? l->spec().world.pressure*std::exp(-std::max(app->altitude,0.)/rocket::flight::airScale(l->spec().world)) : 0,other ? l->lift().width : q.width,double(int(g.way)),g.top,g.power}; std::copy(v,v+29,s); return s;
 }
 /// Of ship i: the body it goes to, the one it is told from, orbits::Voyage part, share of the way, m/s, are its engines on, its radius from that body, days to the next landing or start.
 EMSCRIPTEN_KEEPALIVE const double* world_ship(int i) { static double s[7]; auto* l=app->spaceport; if (!l || i<0 || i>=l->ships()) return nullptr; const auto q=l->seen(2,i,app->jd); const double v[7]={double(l->reach().targets[std::size_t(i)]),double(q.body),double(int(q.where.part)),q.where.share,q.where.speed,q.where.burns,length(q.at)}; std::copy(v,v+7,s); return s; }

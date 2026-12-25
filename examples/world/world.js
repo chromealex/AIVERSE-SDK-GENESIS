@@ -994,6 +994,8 @@ async function mount(canvas, o) {
   };
   let storm = null;
   const LED = { 'triceratops-macro': 1.077 };      // walkers that no table names: metres a second of their files
+  // The pictures of what peoples build with (Matter.h), one after another, once the first of their places is known. A phone does without: 33 MB.
+  let stuffed = null; const stuffs_ = () => { if (o.lean) return; stuffed = stuffed || (async () => { for (const n of M.UTF8ToString(M._world_matters()).split(' ').filter(Boolean)) { const [form, look] = await Promise.all([pixels(o.materials + n + '_form.webp'), pixels(o.materials + n + '_look.webp')]); await gently(() => heapText(n, a => heap(form.data, f => heap(look.data, l => M._world_matter(a, f, l))))); } })().catch(e => { stuffed = null; console.warn('world: stuffs of buildings ' + e.message); }); };
   const ages = { turn: 0, now: null, next: null, raf: 0, last: 0, era: null, twin: null, busy: false, late: 0, made: null, high: 0, share: 0, hidden: new Set() }, script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
   // The form of the ship (Destroyer.h) comes with the first body that needs it.
   let form_ = null; const shipForm = () => { form_ = form_ || fetch(HERE + 'destroyer.bin').then(async r => { if (!r.ok) throw new Error(r.status); const b = new Uint8Array(await r.arrayBuffer()), name = new TextEncoder().encode('destroyer\0'); if (!heap(name, n => heap(b, p => M._world_file(n, p, b.length)))) throw new Error('does not open'); }).catch(e => { form_ = null; console.warn('world: destroyer.bin ' + e.message); }); return 1; };
@@ -1495,13 +1497,15 @@ async function mount(canvas, o) {
     /// launch(12): lift-off in so many seconds, on the clock of the scene, which then runs by itself. False: no pad, or no rocket gets off that planet.
     /// escort('rocket' | 'station' | 'ship' | 'satellite', {which, ground}): the camera stays with it; ground: the rocket from beside the pad. escort(null) lets go.
     /// rocket: how it goes now, null where there is no pad. ship(i): of one of the ships.
-    spaceport(id, spec) { return !!heapText(JSON.stringify(spec), p => M._world_spaceport(names.indexOf(id), p)); },
+    spaceport(id, spec) { const there = !!heapText(JSON.stringify(spec), p => M._world_spaceport(names.indexOf(id), p)); if (there) stuffs_(); return there; },
+    /// The nearest date at which the star stands well over a place of a body.
+    daylight(id, lat, lon) { const i = names.indexOf(id); return i < 0 ? null : M._world_daylight(i, lat, lon); },
     launch(after = 12) { return !!M._world_launch(after); },
     escort(what, { which = 0, ground = false } = {}) { return !!M._world_escort([null, 'rocket', 'station', 'ship', 'satellite'].indexOf(what || null), which, ground ? 1 : 0); },
     get rocket() {
-      const p = M._world_rocket ? M._world_rocket() >> 3 : 0; if (!p) return null; const v = M.HEAPF64.subarray(p, p + 26);
+      const p = M._world_rocket ? M._world_rocket() >> 3 : 0; if (!p) return null; const v = M.HEAPF64.subarray(p, p + 29);
       return { body: names[v[0]], seconds: v[1], high: v[2], speed: v[3], push: v[4], ambient: v[5], stage: v[6], stages: v[7], length: v[8], tonnes: v[9], orbit: v[10], climb: v[11], reach: ['easy', 'hard', 'barely', 'never'][v[12]], perTonne: v[13], away: v[14] < 0 ? null : v[14],
-        escort: [null, 'rocket', 'station', 'ship', 'satellite'][v[15]], ground: !!v[16], satellites: v[17], station: !!v[18], ships: v[19], lat: v[20], lon: v[21], coming: !!v[22], pad: v[23] < 0 ? null : v[23], air: v[24], width: v[25] };
+        escort: [null, 'rocket', 'station', 'ship', 'satellite'][v[15]], ground: !!v[16], satellites: v[17], station: !!v[18], ships: v[19], lat: v[20], lon: v[21], coming: !!v[22], pad: v[23] < 0 ? null : v[23], air: v[24], width: v[25], way: ['rocket', 'thread', 'river', 'beam'][v[26]], top: v[27], power: v[28] };
     },
     ship(i = 0) { const p = M._world_ship(i) >> 3; if (!p) return null; const v = M.HEAPF64.subarray(p, p + 7); return { to: names[v[0]], about: names[v[1]], part: v[2], share: v[3], speed: v[4], burns: v[5], from: v[6] }; },
     /// How far the gate of the refuge of a body stands open, 0..1 (Refuge.h); null: it has none.
