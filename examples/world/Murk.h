@@ -31,9 +31,9 @@ inline constexpr const char* kMurkVertex=R"(
 out vec2 vQ; flat out vec4 vAt; flat out vec4 vHow; flat out vec4 vKind; flat out vec3 vN;
 void main(){ int id=gl_VertexID/6, c=gl_VertexID%6, k=id&15; vec2 q=vec2(c==1||c==2||c==4?1.:-1.,c==2||c==4||c==5?1.:-1.);
   vec3 r=h3(hsh(ivec3(id,13,9),41u)), s=h3(hsh(ivec3(id,4,37),43u)), w=h3(hsh(ivec3(id,29,6),47u)), up=normalize(lUp.xyz); float time=lUnit.z, B=(id>>4&7)==0?4.:(id>>4&7)<4?2.:.8, tiny=B<1.?1.:0.;      // most of them close by; half at arm's length, for water in which one sees no farther
-  float silt=lMurk.y, algae=lMurk.z, peat=lMurk.w, kind=k<12?0.:k<14?1.:s.z*(algae+peat)<algae?2.:3., there=kind<.5?silt+.35*algae+.3*peat:kind<1.5?.75*silt+.6*algae+.35*peat:max(max(algae,peat),.45*silt);
+  float silt=lMurk.y, algae=lMurk.z, peat=lMurk.w, kind=k<12?0.:k<14?1.:s.z*(algae+peat)<algae?2.:3., there=kind<.5?silt+.35*algae+.3*peat:kind<1.5?.75*silt+.6*algae+.35*peat:max(max(algae,peat),.45*silt*step(1e-4,algae+peat));
   gl_Position=vec4(0.,0.,-9.,1.); vQ=q; vAt=vHow=vKind=vec4(0.); vN=up; if(w.z>=lLitter.w*min(there,1.)*mix(1.,smoothstep(4.,1.2,lMurk.x),tiny)) return;
-  // It sinks slowly, turns, and all of it goes to and fro with the swell.
+  // Where nothing grows, no threads and leaves come with the silt. It sinks slowly, turns, and all of it goes to and fro with the swell.
   float fall=kind<.5?.0006:kind<1.5?.0025:.001; vec3 p=(fract(r-lLitter.xyz*(4./B)-up*(fall*time/B)+vec3(sin(time*.21+s.x*40.),cos(time*.17+s.y*17.),cos(time*.13+s.x*31.))*.006)-.5)*B; p+=lFlow.xyz*lFlow.w*.035*sin(time*.75+s.y*.6);
   float d=length(p), a=s.x, half_=kind<.5?.0003+.0011*a*a*a:kind<1.5?.0012+.0055*a*a*a:kind<2.5?.004+.022*a*a*a:.003+.020*a*a*a, near=smoothstep(.9,.18,d)*(1.-.75*tiny); half_*=1.-.5*tiny;
   float edge=smoothstep(mix(.12,.09,tiny),mix(.30,.17,tiny),d)*smoothstep(B*.5,B*.36,d); if(edge<=0.||dot(p,up)>lUp.w-.02) return;

@@ -9,7 +9,7 @@
 #include "InsideField.h"
 
 namespace genesis::world::deck {
-using inside::vec3; using inside::vec4; using inside::floor; using inside::abs; using inside::sqrt; using inside::min; using inside::max; using inside::clamp; using uint=std::uint32_t;
+using inside::vec3; using inside::vec4; using inside::floor; using inside::abs; using inside::sqrt; using inside::min; using inside::max; using inside::clamp; using inside::smoothstep; using uint=std::uint32_t;
 inline float atan(float y, float x) { return std::atan2(y,x); }
 inline float cos(float x) { return std::cos(x); }
 

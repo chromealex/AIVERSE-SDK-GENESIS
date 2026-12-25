@@ -2,11 +2,13 @@
 // GENESIS, what a year is like for those who are about to build, taken from the story of Choice.h: how long they stay in one place, what an hour is worth, what
 // fire and food cost, what their hands can do. No ages, no steps and no dates: everything follows from how many they are, what feeds them and what they have learnt.
 //
-//   const auto life=choice::live(home);  const auto m=means::of(home,life,body,-4000);     // shelter::Time and cells::Hands of that year
+//   const means::People people(home,seed,traits);          // home lived with phenomena::with(); once for a people, a second or two
+//   const auto m=people.at(-4000);                          // shelter::Time and cells::Hands of that year; ovens, spades, carts and lamps are those they have made (Devise.h)
 //
 // Rough: a story of a whole people says nothing about one valley, so all live as the mean one does. Reach and the share of work done under a roof are estimates.
 #include "Cells.h"
 #include "Choice.h"
+#include "Devise.h"
 
 namespace aiverse::genesis::means {
 struct Means { shelter::Time time; cells::Hands hands; double dense=0, reach=0, gathered=1; double liftHoursJ=0, ropePa=0; };      // dense: people a km2 of land; reach: how many the land within a walk feeds; gathered: share of food that nobody planted; liftHoursJ, ropePa: what raising costs by machine and what their ropes bear, 0 till somebody has them
@@ -25,4 +27,16 @@ inline Means of(const choice::Home& home, const choice::Story& s, const shelter:
     auto& h=m.hands; h.fire=b.fire && g.tame; h.trees=g.trees>.05; h.plants=std::max({g.trees,g.mats,g.grass})>.05; h.ice=g.warmC<-9; h.stone=g.rock>.02; h.fine=skill(Skill::Fine); h.living=skill(Skill::Living);
     const double heat=skill(Skill::Heat); h.heat=heat<4 || p.has(Stuff::Glass) ? heat : 3.9; h.spin=p.has(Stuff::Thread) ? skill(Skill::Spin) : std::min(4.9,skill(Skill::Spin)); return m;
 }
+/// A whole people: its story, and what it has found to work with.
+struct People {
+    choice::Home home; shelter::Body body; goods::Frame frame; choice::Story story; goods::Years years; devise::Life life;
+    People(const choice::Home& h, std::uint64_t seed, const kindred::Traits& f, double to=3000) : home(h), body(shelter::body(f)), frame(goods::frameOf(f)), story(choice::live(home,-10000,std::max(to,-9000.)+30)), years(home,story,seed), life(devise::unfold(years,frame,-10000,std::max(to,-9000.)+25)) {}
+    People(const People&)=delete;
+    devise::Numbers numbers(double year) const { return devise::numbers(life.at(year),years.at(year),frame); }
+    Means at(double year) const {
+        Means m=of(home,story,body,year); const auto n=numbers(year); auto& t=m.time; auto& h=m.hands; const double hand=t.hand;       // Devise.h counts hours of their own, here an hour is one of bare hands
+        h.hotK=n.hotK; h.hotHours=n.hotK>0 ? n.heatHoursMJ*hand : 0; h.sheetM=n.sheetM; t.digs=std::max(n.soil,1.); t.carryHours=n.carryHoursTkm; t.lumen=0; t.cools=n.coolHoursMJ>0 ? n.coolHoursMJ*hand : shelter::kNone; t.lifts=n.liftM>5; t.lamps=n.lumenW>0; if (n.lumenW>0) { t.lumen=n.lumenW; const double watt=years.at(year).watt*1e6/3.156e7*shelter::kHours; if (watt>0) t.fuelHours=std::min(t.fuelHours,watt); }
+        m.liftHoursJ=n.liftHoursJ*hand; m.ropePa=n.ropePa; return m;
+    }
+};
 } // namespace aiverse::genesis::means

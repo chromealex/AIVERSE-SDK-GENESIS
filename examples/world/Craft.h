@@ -58,6 +58,12 @@ public:
     /// Keeps the model of this one at hand from any distance: the camera is on its way. Empty lets it go.
     void aim(int body, const std::string& id);
 
+    /// For the ground, CloudAir::Block::foot: the craft that stands nearest to the eye. Metres from the eye in axes of the scene and how wide it is; its mean height.
+    void foot(int body, const Frame&, float4 out[2]);
+
+    /// False: a model and the finishes go soon after they were last seen, for the room is needed.
+    void keeps(bool yes) { keep_=yes ? 20 : 3; }
+
     const char* name() const override { return "craft"; }
     bool init(aiverse::gfx::Device&) override;
     void light(aiverse::render::Renderer3D&, const Frame&) override;
@@ -77,7 +83,7 @@ private:
     double rise(int body, const Item& it) const;
     struct Shape {
         std::unique_ptr<aiverse::render::Model> model;
-        double size=1, middle=0;
+        double size=1, middle=0, wide=0, mean=0;     // wide: radius of the level disc with the spread of its skin, mean: height of that skin
         int face=2;     // the side for the Sun: axis*2, plus one for the negative way
         bool broad=false, failed=false;     // broad: the panels look forward, not up
         double seen=-1e9;
@@ -102,6 +108,7 @@ private:
     bool pose(int body, const Body&, Item&, const Shape*, Place&);
     Shape* shape(aiverse::gfx::Device&, const std::string& model);
     bool finishes(aiverse::gfx::Device&);
+    void strip(aiverse::gfx::Device&);
     bool dress(aiverse::render::Model&, const std::string& glb, Shape&, double tilt);
 
     Want want_; Read read_; Height height_; Own own_;
@@ -114,7 +121,7 @@ private:
     double tracing_=2; std::uint64_t standing_=0; Vec stood_, east_; double since_=0; Vec foot_; bool glows_=false, broken_=false, shaded_=false;
     bool dressed_=false, loaded_=false;              // one model a frame
     int aimBody_=-1; std::string aim_;
-    double now_=0; std::size_t waiting_=0, wanted_=0;
+    double now_=0, keep_=20; std::size_t waiting_=0, wanted_=0;
     aiverse::gfx::Device* device_=nullptr;
 };
 
