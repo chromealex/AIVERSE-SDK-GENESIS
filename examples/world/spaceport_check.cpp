@@ -1,6 +1,8 @@
 // The rockets, orbits and ships of an invented people without a card: what the weight and the air of a planet let up, whole forms, ways without a jump.
 #include "Orbits.h"
 #include "RocketForm.h"
+#include "LiftForm.h"
+#include "VesselForm.h"
 #include <cstdio>
 using namespace genesis::world; namespace fl=aiverse::genesis::rocketry;
 static int bad=0; static void want(bool ok, const char* what, double got=0) { if (!ok) { ++bad; std::printf("FAILED %s (%g)\n",what,got); } }
@@ -23,5 +25,14 @@ int main() {
         // Each step is no longer than a flight at the speed there allows.
         const double step=target==2 ? 20./86400 : 600./86400; Vec old; double worst=0, at=0; int parts=0; const int N=20000; const double span=(r.end-r.start+2)/N; for (int i=0;i<=N;++i) { const double t=r.start-1+span*i; const auto a=v.when(s,t), b=v.when(s,t+step); parts|=1<<a.part; const Vec d=(place(b.about,t+step)+b.at)-(place(a.about,t)+a.at), host=place(1,t+step)-place(1,t); const double speed=length(target==2 ? d-host : d)/(step*86400); if (speed>worst) { worst=speed; at=(t-r.start)/days; } want(length(a.at)>s.low(a.about)*.98,"over the ground",length(a.at)); if (bad>8) return 1; }
         want(worst<(target==2 ? 1.4e4 : 6e4),"no jump, m/s",worst); if (worst>1.1e4) std::printf("fastest %.0f m/s at %.3f of the way\n",worst,at); want(parts==15,"it waits, goes, stays and comes home",parts); }
+    // Ways without fire follow from the planet and its stuffs, not from who lives there.
+    { using W=rocket::ascent::Way; namespace ga=rocket::ascent; const ga::World vihor{7.30,5.22422e6,8e4,290,.029,19*3600}, aera{5.68,4.58712e6,2.2e5,296,.029,31*3600}, lethe{3.27,3.8226e6,9e4,289,.029,40*3600}, home{};
+        ga::Means iron, thread, film; iron.metal=1; iron.film=0; thread.fibre={}; want(ga::choose(vihor,iron,6e4).way==W::River,"iron makes a river"); want(ga::choose(aera,film,3e4).way==W::Beam,"thick air and a film: a bladder and a beam"); want(ga::choose(lethe,thread,2e5).way==W::Thread,"a light planet that turns fast hangs a thread"); want(!ga::choose(home,thread,2e4).can,"no thread of ours for the Earth"); ga::Means none; none.film=0; want(!ga::choose(vihor,none,6e4).can,"nothing without stuffs");
+        const auto whole=[&](const hamlet::Mesh& m) { for (auto i:m.index) if (i>=m.points.size()) return false; for (const auto& q:m.points) if (!std::isfinite(q.x+q.y+q.z)) return false; return !m.index.empty(); };
+        struct Case { const ga::World* w; const ga::Means* m; double load; unsigned people; int craft; }; for (const Case& c:{Case{&vihor,&iron,6e4,5,0},Case{&aera,&film,3e4,1,1},Case{&lethe,&thread,2e5,2,2}}) {
+            const auto t=rocket::Taste::of(c.people,c.craft); const auto l=rocket::lift(t,*c.w,c.load,*c.m); want(l.go.can && whole(l.base) && whole(l.craft),"a launch place without fire",c.craft); want(l.base.triangles()<800000,"triangles of a launch place",double(l.base.triangles()));
+            std::vector<char> held(l.base.points.size(),0); for (const auto& r:l.roots) for (auto k=r.from;k<r.to;++k) held[k]=char(held[k]+1); for (const auto& r:l.drapes) for (auto k=r.from;k<r.to;++k) held[k]=char(held[k]+1); int twice=0; for (char k:held) twice+=k>1; want(twice==0,"a point hangs on two places of the ground",twice);
+            double high=0; for (double q=0;q<=1;q+=.001) { const auto m=l.go.at(q*l.go.path.back().t); want(std::isfinite(m.high) && m.high>=-1,"a way up",m.high); high=m.high; } want(high>5e4,"it ends over the air",high);
+            const auto drive=rocket::fleet::driveOf(l.go.way,*c.m); double was=0; for (int k=0;k<rocket::fleet::kSteps;++k) { const auto v=rocket::fleet::ship(rocket::fleet::Step(k),drive,1e11*std::pow(6.,k),1361,c.load); want(v.mass>0 && v.length>10 && v.length<2e4,"a size",v.length); if (k && k<6) want(v.length>was,"each step larger",k); was=v.length; if (k) { const auto m=rocket::vessel(t,v); want(whole(m) && m.triangles()<900000,"a ship of an age",double(m.triangles())); } } } }
     std::printf(bad ? "%d failed\n" : "spaceport: all is well\n",bad); return bad ? 1 : 0;
 }
