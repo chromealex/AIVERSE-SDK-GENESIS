@@ -246,6 +246,7 @@ struct Town {
     void drop(int id) { mark(id,-1); o.sites[std::size_t(id)].to=year; for (auto& h:homes) for (int& a:h.at) if (a==id) a=-1; shared.erase(std::remove(shared.begin(),shared.end(),id),shared.end()); }
 
     // ----- a ring about them
+    // GIVEN(ring): that a closed wall helps, its height, that it saves three quarters, and that they know the mean loss to raids and beasts without one having happened; to be replaced by raids in their years, what is remembered of them, and matter put in the way that closes by itself since they come in through the gap.
     /// The cheapest closed line round the houses: over crests and along water, which cost nothing; built only if it saves more than it takes.
     void enclose(double dt) {
         double cx=0, cy=0, foot=0; std::vector<int> live; for (std::size_t k=0;k<homes.size();++k) if (!homes[k].gone) { const auto& s=o.sites[std::size_t(homes[k].site)]; cx+=s.x; cy+=s.y; foot+=s.wide*s.deep*2; live.push_back(int(k)); } if (live.size()<6) return; cx/=double(live.size()); cy/=double(live.size());
