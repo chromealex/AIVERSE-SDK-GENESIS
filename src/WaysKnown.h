@@ -1,6 +1,7 @@
 #pragma once
 // GENESIS, the ways of building there are so far, as Ways.h asks for them. A new one is one function here or in a file of its own; nothing else has to know of it.
 #include "Hollows.h"
+#include "Shells.h"
 #include "Ways.h"
 
 namespace aiverse::genesis::ways {
@@ -10,4 +11,6 @@ inline Way lumps(int houses=2, int trials=1500) { return [=](const Site& s, std:
 inline Way squares(int people, const cells::Hands& hands, int houses=2) { return [=](const Site& from, std::uint64_t seed) { std::vector<Built> o; const auto s=rooms::site(from,people,&hands); for (int i=0;i<houses;++i) { const auto k=rooms::live(s,seed+std::uint64_t(i)); if (k.sum.net>0) o.push_back({"squares",rooms::mass(s,k.plan,std::uint32_t(seed)+std::uint32_t(i),0,true),{}}); } return o; }; }
 /// Hollows of any outline, pressed against one another (Hollows.h).
 inline Way outlines(hollows::Who who, hollows::Life life, int houses=4, int trials=8000) { return [=](const Site& from, std::uint64_t seed) { std::vector<Built> o; const auto place=hollows::site(from,who,life); for (int i=0;i<houses;++i) { auto s=place; const auto k=hollows::firm(s,hollows::live(s,seed+std::uint64_t(i),trials),seed+std::uint64_t(i),trials); if (!k.plan.all.empty() && k.sum.net>0) o.push_back({"outlines",hollows::mass(s,k.plan,std::uint32_t(seed)+std::uint32_t(i)),{}}); } return o; }; }
+/// Houses of one skin, where a wall goes over into what covers it (Shells.h).
+inline Way skins(int houses=6, int trials=4000) { return [=](const Site& from, std::uint64_t seed) { std::vector<Built> o; for (auto& a:shells::offers(from,seed,trials,std::size_t(houses))) o.push_back({a.way,std::move(a.mass),{}}); return o; }; }
 } // namespace aiverse::genesis::ways

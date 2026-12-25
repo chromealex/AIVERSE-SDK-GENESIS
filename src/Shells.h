@@ -9,8 +9,7 @@
 //   shells::Form f(s,all[0].plan);  f.at(x,y,z,stuff)         // metres to the matter, below 0 inside, for a scene;  f.part(x,y,z): what of the house is there
 //   shells::mass(s,all[0].plan,seed)                          // in cells (Mass.h)
 //
-// What a house is worth says cells::judge(), as for all others, and the weather that cells do not see (weathered()): rain that washes earth away, air that goes
-// through it by wind and warmth, beasts that do not reach a high threshold.
+// What a house is worth says cells::judge(), as for all others: strength in wind and shaking, warmth, light, rain, smoke, the air that goes through it by wind and warmth, labour.
 //
 // The search keeps the best of every look side by side (how slender, how much wider above than at the foot, open above or shut, leaning or upright, one shoot or more), and
 // changes any of them into any other. So it answers two questions: what is best, and what being different costs. Which of the good ones they take is for their taste.
@@ -51,17 +50,17 @@ struct Form {
     struct Near { double out=1e9, in=1e9, u=0, r=0; };
     /// Half the width inside at that part of the way: a smooth line through the rings.
     static double width(const Shoot& q, double u) { const double v=std::clamp(u,0.,1.)*(kRings-1); const int i=std::min(kRings-2,int(v)); const double f=v-i; const auto W=[&](int j) { return q.wide[std::size_t(std::clamp(j,0,kRings-1))]; }; const double a0=W(i-1), a1=W(i), a2=W(i+1), a3=W(i+2); return std::clamp(a1+.5*f*(a2-a0+f*(2*a0-5*a1+4*a2-a3+f*(3*(a1-a2)+a3-a0))),std::min(a1,a2)-.1,std::max(a1,a2)+.1); }
-    /// To the outside of a shoot and to its hollow. u: how far along it is: there where the plane across the line goes through the place, so that the skin runs on without a seam.
+    /// To the outside of a shoot and to its hollow. u: how far along it is: there where the plane across the line goes through the place, so that the skin runs on without a seam. stretch: on the inner side of a bend the way is shorter and the same change of width steeper.
     Near near(int i, double x, double y, double z) const {
         const auto& l=line[std::size_t(i)]; const auto& q=plan.shoots[std::size_t(i)]; const auto over=[&](const Ring& a) { return (x-a.x)*a.ax+(y-a.y)*a.ay+(z-a.z)*a.az; }; Near o; double was=over(l[0]);
-        const auto look=[&](int k, double f, double past) {
+        const auto look=[&](int k, double f, double past, double stretch) {
             const Ring &a=l[std::size_t(k)], &b=l[std::size_t(k+1)]; const double u=(k+f)/kSteps, r=width(q,u), t=a.t+(b.t-a.t)*f, w=q.yaw+q.curl*u, cs=dmath::cos(w), sn=dmath::sin(w), dx=x-a.x-(b.x-a.x)*f, dy=y-a.y-(b.y-a.y)*f, dz=z-a.z-(b.z-a.z)*f, ax=a.ax+(b.ax-a.ax)*f, ay=a.ay+(b.ay-a.ay)*f, az=a.az+(b.az-a.az)*f;
             // Across the line: side is level, up goes the way it leans.
             const double side=dy*cs-dx*sn, tilt=ax*cs+ay*sn, up=(dx*cs+dy*sn)*az-dz*tilt; const double across=std::sqrt(up*up+side*side/(q.flat*q.flat))*(q.flat<1 ? (1+q.flat)/2 : 1); double R=r; if (q.folds>1 && r>0) R*=1+q.fold*dmath::cos(q.folds*dmath::atan2(side,up));
-            const double far=1./kSteps, slope=(width(q,u+far)-width(q,u-far))/((std::min(1.,u+far)-std::max(0.,u-far))*q.longM), true_=1/std::sqrt(1+std::min(slope*slope,400.)); const bool last=past>=0 && k==kSteps-1, foot=past>=0 && !last; double out=(across-std::max(R,0.))*true_-t, in=r>.05 ? (across-R)*true_ : across+.5;
+            const double far=1./kSteps, slope=(width(q,u+far)-width(q,u-far))/((std::min(1.,u+far)-std::max(0.,u-far))*q.longM*std::clamp(stretch,.3,1.5)), true_=1/std::sqrt(1+std::min(slope*slope,400.)); const bool last=past>=0 && k==kSteps-1, foot=past>=0 && !last; double out=(across-std::max(R,0.))*true_-t, in=r>.05 ? (across-R)*true_ : across+.5;
             // At an end that is still wide it is cut straight: a mouth. A foot goes a little into the ground.
             if (past>=0) { out=std::max(out,past-(last ? (r>.05 ? 0 : .5*t) : q.on<0 ? .3 : t)); in=std::max(in,past-(r<=.05 ? 0 : last ? .6 : q.on<0 ? 0 : .5*r)); } const double d=std::max(out,-in); if (o.out>1e8 || d<std::max(o.out,-o.in)) { o.u=u; o.r=r; } o.out=std::min(o.out,out); o.in=std::min(o.in,in); };
-        if (was<0) look(0,0,-was); for (int k=0;k<kSteps;++k) { const double next=over(l[std::size_t(k+1)]); if (was>=0 && next<=0) look(k,was-next>1e-9 ? was/(was-next) : 0,-1); if (k==kSteps-1 && next>0) look(k,1,next); was=next; } return o; }
+        const double step=q.longM/kSteps; if (was<0) look(0,0,-was,1); for (int k=0;k<kSteps;++k) { const double next=over(l[std::size_t(k+1)]); if ((was>=0)!=(next>0)) look(k,std::fabs(was-next)>1e-9 ? std::clamp(was/(was-next),0.,1.) : 0,-1,std::fabs(was-next)/step); if (k==kSteps-1 && next>0) look(k,1,next,1); was=next; } return o; }
     struct Skin { double x=0, y=0, z=0, nx=1, ny=0, nz=0, thick=0; bool found=false; };
     /// The place outside on a shoot at a height, seen from its middle to that side, which way the skin looks there and how thick it is; for whoever makes openings.
     Skin skin(int of, double yaw, double up) const { Skin o; Gap g; g.of=of; const Ring m=middle(g,up); const double cs=dmath::cos(yaw), sn=dmath::sin(yaw); const auto d=[&](double r) { const auto n=near(of,m.x+cs*r,m.y+sn*r,up); return n; }; double r=0; while (r<m.r+3 && d(r).in<0) r+=.05; const double from=r; while (r<m.r+4 && d(r).out<0) r+=.02; o.found=from>0 && r>from; o.x=m.x+cs*r; o.y=m.y+sn*r; o.z=up; const double e=.03; const auto at_=[&](double X, double Y, double Z) { return near(of,X,Y,Z).out; }; o.nx=at_(o.x+e,o.y,up)-at_(o.x-e,o.y,up); o.ny=at_(o.x,o.y+e,up)-at_(o.x,o.y-e,up); o.nz=at_(o.x,o.y,up+e)-at_(o.x,o.y,up-e); const double all=std::max(1e-9,std::sqrt(o.nx*o.nx+o.ny*o.ny+o.nz*o.nz)); o.nx/=all; o.ny/=all; o.nz/=all; o.thick=(r-from)*std::fabs(o.nx*cs+o.ny*sn); return o; }
@@ -73,6 +72,8 @@ struct Form {
         for (const auto& k:plan.decks) { const double lies=std::max({in-.12,z-k.z,k.z-site->body.heightM/4.5-z}); if (lies<d) { d=lies; stuff=k.stuff; if (part) *part=Part::Floor; } }
         double pane=1e9; for (std::size_t g=0;g<plan.gaps.size();++g) { const auto& a=plan.gaps[g]; const auto c=middle(a,gapZ[g]); const double cs=dmath::cos(a.yaw), sn=dmath::sin(a.yaw), dx=x-c.x, dy=y-c.y, go=dx*cs+dy*sn; if (go<-.1) continue; const double u=(dy*cs-dx*sn)/a.r, v=(z-gapZ[g])/a.high, hole=std::max((std::sqrt(u*u+v*v)-1)*std::min(a.r,a.high),go-c.r); if (part && hole>0 && hole<.12 && d<.1) *part=Part::Rim; if (hole<0 && a.in && d<.02) { stuff=a.in; if (part) *part=Part::Fitted; pane=std::min(pane,std::max(hole,d)); } d=std::max(d,-hole); }
         d=std::min(d,pane); for (const auto& k:plan.decks) if (k.ledge) { const double l=ledge(k,x,y,z); if (l<d) { d=l; stuff=k.stuff; if (part) *part=Part::Ledge; } } return d; }
+    /// Which gap a free place in the skin belongs to, -1: none.
+    int gap(double x, double y, double z) const { double out=1e9, in=1e9; for (int i=0;i<int(line.size());++i) { const auto n=near(i,x,y,z); out=join(out,n.out,soft); in=join(in,n.in,soft); } if (std::max(out,-in)>0) return -1; for (std::size_t g=0;g<plan.gaps.size();++g) { const auto& a=plan.gaps[g]; const auto c=middle(a,gapZ[g]); const double cs=dmath::cos(a.yaw), sn=dmath::sin(a.yaw), dx=x-c.x, dy=y-c.y, go=dx*cs+dy*sn, u=(dy*cs-dx*sn)/a.r, v=(z-gapZ[g])/a.high; if (go>-.1 && go<c.r && u*u+v*v<1) return int(g); } return -1; }
     double at(double x, double y, double z, Kind& k) const { int s=0; const double d=at(x,y,z,s); k=s>0 ? site->have[std::size_t(s-1)].kind : Kind::Cob; return d; }
     Part part(double x, double y, double z, double* young=nullptr) const { int s=0; Part p=Part::None; at(x,y,z,s,&p,young); return p; }
     double room(double x, double y, double z) const { double in=1e9; for (int i=0;i<int(line.size());++i) in=std::min(in,near(i,x,y,z).in); return in; }
@@ -88,7 +89,7 @@ struct Form {
 struct Limits { double tall, door, least; bool air; int kinds; std::vector<int> solid, hung, clear; };
 inline Limits limits(const Site& s) { Limits l; const auto& B=s.body; l.tall=B.heightM; l.door=std::max(.55*B.wideM,.12*B.heightM)*1.5; l.air=B.flies; l.kinds=cells::plain(s.have); l.least=B.heightM/4.5;
     for (int i=0;i<int(s.have.size());++i) { const auto& m=s.have[std::size_t(i)]; if (m.own) continue; if (i<l.kinds && m.tight && !m.clear && m.leaks<.1) l.solid.push_back(i+1); if (i<l.kinds && m.clear) l.clear.push_back(i+1); if (m.moves && !m.in) l.hung.push_back(i+1); } return l; }
-inline Site site(Site s) { s.slips=true; if (s.body.wideM<=0) s.body.wideM=.27*s.body.heightM; return s; }
+inline Site site(Site s) { if (s.body.wideM<=0) s.body.wideM=.27*s.body.heightM; return s; }
 /// Untouched ground, high enough for what may come.
 inline Block block(const Site& s, double fine=1) { const double c=s.body.heightM/4.5; const int wide=s.plotWide>0 ? std::max(12,int(std::max(s.plotWide,s.plotDeep)/c)+4) : std::clamp(int(std::sqrt(s.people*s.body.lie())*2.6/c)+8,22,32); return cells::ground(s,wide/2*2,std::clamp(wide,24,30),2,fine); }
 
@@ -100,35 +101,6 @@ inline Block laid(const Site& s, const Block& bare, const Plan& p) {
     // Cells hold on to one another by their sides: where two of four touch by an edge only, the one that lies nearer to the skin is filled as well.
     const int sheet=b.nx*b.ny, ways[3][2]{{1,b.nx},{1,sheet},{b.nx,sheet}}; for (int z=b.ground;z<top;++z) for (int y=y0;y<y1;++y) for (int x=x0;x<x1;++x) for (const auto& w:ways) { const int i=b.at(x,y,z), q[4]{i,i+w[0]+w[1],i+w[0],i+w[1]}; const auto is=[&](int k) { return b.s[std::size_t(q[k])]!=0; }; if (is(0)!=is(1) || is(2)!=is(3) || is(0)==is(2)) continue; const int from=is(0) ? 2 : 0; const int k=far[std::size_t(q[from])]<=far[std::size_t(q[from+1])] ? q[from] : q[from+1]; if (far[std::size_t(k)]<.75*c) b.s[std::size_t(k)]=of[std::size_t(k)]; }
     return b; }
-
-/// How much air goes through a house, m3 a second: one room with openings at several heights. Warm air weighs less, so it presses out above and in below; wind presses in where it comes from, sucks at the sides, behind
-/// and above, and blows harder the higher one goes. The pressure within is the one at which as much goes out as comes in. This is what moves the air of a termite hill and of a burrow with one end on a mound.
-struct Hole { double z=0, m2=0; int side=0; };      // side: 0..3 towards +x, -x, +y, -y; 4 up
-inline double breath(const shelter::Place& p, const std::vector<Hole>& holes, double warmer) {
-    if (holes.empty()) return 0; const double rho=p.airDense, lift=rho*p.gravity*warmer/(273+p.warmC+warmer); double all=0; for (int wind=0;wind<4;++wind) { double lo=1e9, hi=-1e9; const auto press=[&](const Hole& h) { const double v=p.windMps*dmath::pow(std::clamp(h.z,.5,40.)/10,.2), Cp=h.side==4 ? -.6 : h.side==wind ? .6 : h.side==(wind^1) ? -.3 : -.5; return lift*h.z-.5*rho*v*v*Cp; };      // how much the air within pushes outwards there, but for the pressure within
-        for (const auto& h:holes) { const double q=press(h); lo=std::min(lo,q); hi=std::max(hi,q); } double out=0; for (int k=0;k<24;++k) { const double mid=(lo+hi)/2; double sum=0; out=0; for (const auto& h:holes) { const double q=press(h)-mid, go=.6*h.m2*std::sqrt(2*std::fabs(q)/rho); sum+=q>0 ? go : -go; if (q>0) out+=go; } (sum>0 ? lo : hi)=mid; } all+=out/4; } return all; }
-
-/// Weather that lies outside what judge() asks, hours a year for the whole house; for any block of cells, whoever filled it, with the fields judge() left. wash: rain that falls slanting takes earth from what nothing shelters, and
-/// somebody smears it on again; fresh: air that goes through takes smoke, breath and heat along; high: beasts that wait about the house do not come up where nothing leads up, and damp earth is not under them.
-struct Weathered { double wash=0, fresh=0, high=0, airM3s=0, mouthM=0; double all() const { return fresh+high-wash; }      /* mouthM: how high the highest opening is */ };
-// GIVEN(wash): a metre of rain across a wall takes three millimetres of bare earth, and it is smeared on again three times over at the hours of the earth itself; by the stuff and its clay.
-// GIVEN(airing): a year at an open fire costs a head 120 hours of health and close air 30; half of the first is gone at fifty litres of air a second, half of the other at ten for each head; by what the fire gives off and by Plague.h.
-// GIVEN(above): of what beasts cost about a house, six tenths go where the floor lies two bodies over the ground, a quarter if a ledge leads up; damp ground costs 26 hours of fever a year (Grove.h); by the beasts themselves.
-inline Weathered weathered(const Site& s, const Block& b, const Verdict& v, const Fields& f, bool ledge) {
-    Weathered o; const auto& p=s.place; const double c=b.c, face=c*c; const auto in=[&](int x, int y, int z) { return x>=0 && y>=0 && z>=0 && x<b.nx && y<b.ny && z<b.nz; }; const auto air=[&](int x, int y, int z) { return !in(x,y,z) || !b.s[std::size_t(b.at(x,y,z))]; };
-    static thread_local std::vector<int> roof; roof.assign(std::size_t(b.nx*b.ny),-1); int top=b.ground; for (int y=0;y<b.ny;++y) for (int x=0;x<b.nx;++x) for (int z=b.nz-1;z>=b.ground;--z) if (!air(x,y,z)) { roof[std::size_t(y*b.nx+x)]=z; top=std::max(top,z); break; }
-    // Rain comes with the wind: so far sideways for each metre down.
-    const double fall=6.5*std::sqrt(p.gravity/9.81*1.22/std::max(.05,p.airDense)), lean=std::clamp(p.windMps*1.6/std::max(.5,fall),.05,3.); double hours=0;
-    for (int z=b.ground;z<=top;++z) for (int y=0;y<b.ny;++y) for (int x=0;x<b.nx;++x) { const int k=b.s[std::size_t(b.at(x,y,z))]; if (!k) continue; const auto& m=s.have[std::size_t(k-1)]; if ((m.kind!=Kind::Cob && m.kind!=Kind::Turf) || m.piece[0]>0) continue; double wet=roof[std::size_t(y*b.nx+x)]==z; for (int d=0;d<4;++d) { const int X=(d==0)-(d==1), Y=(d==2)-(d==3); if (!air(x+X,y+Y,z)) continue; bool open=true; for (int n=0;z+n<=top && open;++n) open=air(x+X*(1+int(n*lean)),y+Y*(1+int(n*lean)),z+n); if (open) wet+=.25*std::min(lean,1.5); } hours+=wet*face*m.dense/m.fill*m.hours; }
-    o.wash=p.rainMm/1000*hours*.003*3; if (f.floor.empty() || f.open.empty() || v.sleepers<=0) return o;
-    // From the floor through all that is hollow; where it ends in the open there is a hole. What hands put aside by day is one too.
-    static thread_local std::vector<std::uint8_t> seen; static thread_local std::vector<int> row; seen.assign(std::size_t(b.size()),0); row.clear(); std::vector<Hole> holes; double low=1e9; int floor=0; const auto goes=[&](int i) { const int k=b.s[std::size_t(i)]; return !k ? 1. : s.have[std::size_t(k-1)].tight ? s.have[std::size_t(k-1)].airs : .7; };
-    for (int z=1;z<=top;++z) for (int y=1;y<b.ny-1;++y) for (int x=1;x<b.nx-1;++x) { const int i=b.at(x,y,z); if (f.floor[std::size_t(i)] && !b.s[std::size_t(i)] && f.open[std::size_t(i)]<.5) { low=std::min(low,(z-b.ground)*c); ++floor; if (!seen[std::size_t(i)]) { seen[std::size_t(i)]=1; row.push_back(i); } } }
-    if (!floor) return o; const int sheet=b.nx*b.ny; std::vector<double> let; let.assign(std::size_t(5*(b.nz+1)),0); for (std::size_t q=0;q<row.size();++q) { const int i=row[q], x=i%b.nx, y=i/b.nx%b.ny, z=i/sheet; for (int d=0;d<6;++d) { const int X=x+(d==0)-(d==1), Y=y+(d==2)-(d==3), Z=z+(d==4)-(d==5); if (!in(X,Y,Z)) continue; const int j=b.at(X,Y,Z); if (seen[std::size_t(j)]) continue; const double by=goes(j); if (by<=.01) continue; if (b.s[std::size_t(j)] ? by>.5 : f.open[std::size_t(j)]<.6) { seen[std::size_t(j)]=1; row.push_back(j); } else if (d<5) let[std::size_t(5*Z+d)]+=by*face; } }
-    for (int z=0;z<b.nz;++z) for (int d=0;d<5;++d) if (const double m2=let[std::size_t(5*z+d)];m2>0) { holes.push_back({(z-b.ground+.5)*c,m2,d}); o.mouthM=std::max(o.mouthM,holes.back().z); }
-    const double hand=std::min(s.time.hand,3.), hot=.5*cells::ramp(24,40,p.warmC+.7*p.seasonC+.5*p.dayC); o.airM3s=breath(p,holes,4); const double a=o.airM3s, each=a/std::max(1.,v.sleepers), blows=std::min(1.5,a/std::max(face,std::sqrt(floor*face)*s.body.heightM)); o.fresh=v.sleepers*hand*((s.body.fire ? 120*a/(a+.05) : 0)+30*each/(each+.01)+(s.time.cools>=shelter::kNone ? 900./17*.7*blows*hot : 0));
-    if (low>.9*std::min(2.4,2*s.body.heightM)) o.high=v.sleepers*(p.beasts*(s.body.fire ? .6 : 1)*.004*s.body.lifeYears*.5*shelter::kHours*.35*(s.time.people>400 ? .35 : 1)*(ledge ? .25 : .6)+26*cells::ramp(300,1800,p.rainMm)*std::min(s.time.hand,4.));
-    return o; }
 
 /// What a house looks like from outside, out of its matter and not out of its plan: 0 as wide as high or lower, up to 3 a needle; 0 widest at the foot, 1 swollen, 2 on a stem; whether it is open above; whether it leans; how many tops.
 // GIVEN(looks): where one look ends and the next begins; by what their eyes tell apart.
@@ -143,9 +115,9 @@ inline Look look(const Block& b) {
         int ring=0; for (int d=0;d<4;++d) for (int n=1;n<b.nx;++n) { const int X=x+n*((d==0)-(d==1)), Y=y+n*((d==2)-(d==3)); if (X<0 || Y<0 || X>=b.nx || Y>=b.ny) break; if (top[std::size_t(Y*b.nx+X)]>h+3) { ++ring; break; } } mouth+=ring==4 && h<=1; }
     o.open=mouth>0; o.tops=std::clamp(tops-1,0,2); return o; }
 
-struct Kept { Plan plan; Verdict verdict; Weathered weather; Look look; double worth=-1e18; Block block; };
+struct Kept { Plan plan; Verdict verdict; Look look; double worth=-1e18; Block block; };
 struct Finder {
-    struct One { Kept kept; Fields fields; double mark=-1e18; }; const Site site; const Block bare; const Limits lim; seek::Dice d; int trials, k=0, solved=0; double scale=1, best=0, airs=1; std::vector<std::unique_ptr<One>> near_, good;      // airs: what fresh air counts, 0: nothing, to see what it does to the shape
+    struct One { Kept kept; Fields fields; double mark=-1e18; }; const Site site; const Block bare; const Limits lim; seek::Dice d; int trials, k=0, solved=0; double scale=1, best=0; std::vector<std::unique_ptr<One>> near_, good;
     Finder(const Site& s, const Block& b, std::uint64_t seed, int n) : site(s), bare(b), lim(limits(s)), d(seek::dice(seed^0x5e11ull)), trials(n), near_(kLooks), good(kLooks) {}
     int any(const std::vector<int>& of) { return of.empty() ? 0 : of[std::size_t(d.pick(int(of.size())))]; }
     int closes() { const double q=d.roll(); return q<.2 ? 0 : q<.65 && !lim.clear.empty() ? any(lim.clear) : any(lim.hung); }
@@ -168,7 +140,7 @@ struct Finder {
             case 17: if (!p.decks.empty() && d.roll()<.6) { auto& k=p.decks[std::size_t(d.pick(int(p.decks.size())))]; if (d.roll()<.2 && !lim.air) k.ledge=!k.ledge; else k.z=std::max(.3*lim.tall,k.z+d.bell()*.4*lim.tall); } else floor(p,i); break; case 18: if (q.on<0) { q.x+=d.bell()*.5; q.y+=d.bell()*.5; } else q.from=std::clamp(q.from+d.bell()*.2,0.,1.); break;
             default: if (d.roll()<.5) { widths(q,std::max(.4,*std::max_element(q.wide.begin(),q.wide.end()))); floor(p,i); } else { double a=0; for (const auto& o:p.shoots) a=std::max(a,o.longM); const double e=dmath::exp(d.bell()*.15); for (auto& o:p.shoots) { o.x*=e; o.y*=e; o.longM*=e; for (auto& w:o.wide) if (w>0) w*=e; } for (auto& k:p.decks) k.z*=e; } } }
         settle(p); return p; }
-    double weigh(Kept& o, Fields& f, int turns, bool bears) const { bool ledge=false; for (const auto& k:o.plan.decks) ledge=ledge || k.ledge; o.verdict=cells::judge(site,o.block,f,turns,bears); o.weather=weathered(site,o.block,o.verdict,f,ledge); o.weather.fresh*=airs; return o.worth=o.verdict.net+o.weather.all()*std::max(0.,1-o.verdict.waits/std::max(site.time.stay,.003)); }
+    double weigh(Kept& o, Fields& f, int turns, bool bears) const { o.verdict=cells::judge(site,o.block,f,turns,bears); return o.worth=o.verdict.net; }
     One* parent() { One* a=nullptr; const bool sound=d.roll()<.5; for (int t=0;t<3;++t) { auto& all=sound ? good : near_; for (int go=0;go<40;++go) { auto& q=all[std::size_t(d.pick(kLooks))]; if (!q) continue; if (!a || q->mark>a->mark) a=q.get(); break; } } return a; }
     /// Goes on for n trials; true when all are done.
     bool step(int n) {
@@ -196,8 +168,9 @@ inline std::vector<Kept> find(const Site& s, const Block& b, std::uint64_t seed,
 struct Fine { Site site; Kept kept; };
 inline bool closer(const Site& s, const Kept& k, Fine& o, double fine=2) {
     o.site=s; const double c=s.body.heightM/4.5; o.site.have=cells::finer(s.have,c,fine); const auto bare=block(s,fine); const Finder f(o.site,bare,1,0); o.kept=k; for (int n=0;n<4;++n) { auto& t=o.kept; t.block=laid(o.site,bare,t.plan); Fields g; f.weigh(t,g,500,true); if (t.verdict.over<=0 && t.verdict.loose<=0 && t.worth>0) return true; for (auto& q:t.plan.shoots) { q.thick*=1.2; q.thin*=1.2; } } return false; }
-/// What lies there, for a scene and for whoever compares ways to build.
-inline ::genesis::world::mass::Mass mass(const Fine& f, std::uint32_t seed) { return cells::mass(f.site,f.kept.block,seed,1); }
+/// What lies there, for a scene and for whoever compares ways to build: gaps are left free and marked, what hangs in them is decided there.
+inline ::genesis::world::mass::Mass mass(const Fine& f, std::uint32_t seed) {
+    using namespace ::genesis::world::mass; auto m=cells::mass(f.site,f.kept.block,seed,1); const auto& b=f.kept.block; const Form form(f.site,f.kept.plan); for (int i=0;i<b.size();++i) { const int k=b.s[std::size_t(i)], z=i/(b.nx*b.ny); if (z<b.ground) continue; auto& e=m.cells[std::size_t(i)]; if (k) { const auto& q=f.site.have[std::size_t(k-1)]; if (q.moves || q.clear) { e=Cell{}; e.fill=std::uint8_t(q.clear ? Air::Light : Air::Way); } } else if (const int g=form.gap(m.x(i%b.nx),m.y(i/b.nx%b.ny),m.z(z));g>=0) e.fill=std::uint8_t(f.kept.plan.gaps[std::size_t(g)].up<0 ? Air::Way : Air::Light); } return m; }
 /// Several houses to choose from, each in fine cells and standing there, no two that look alike; one of them is the best. trials: 4000 take about a minute on one core. more: stuffs that are not in the site: none, but for the finer cells their numbers are others (Fine::site).
 struct Offer { const char* way="shell"; ::genesis::world::mass::Mass mass; std::vector<Stuff> more; double worth=0; Fine fine; };
 inline std::vector<Offer> offers(const Site& from, std::uint64_t seed, int trials=4000, std::size_t n=8) { const auto s=site(from); std::vector<Offer> o; std::vector<int> had; double best=0; for (const auto& k:find(s,block(s),seed,trials)) { if (o.size()>=n) break; const int look_=k.look.number(); if (std::find(had.begin(),had.end(),look_)!=had.end()) continue; Offer a; if (!closer(s,k,a.fine) || a.fine.kept.worth<.6*best) continue; a.worth=a.fine.kept.worth; best=std::max(best,a.worth); a.mass=mass(a.fine,std::uint32_t(seed)); had.push_back(look_); o.push_back(std::move(a)); } std::stable_sort(o.begin(),o.end(),[](const Offer& a, const Offer& b) { return a.worth>b.worth; }); return o; }
