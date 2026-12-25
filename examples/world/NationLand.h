@@ -4,11 +4,14 @@
 #include "../planet/Json.h"
 #include "../planet/Tile.h"
 #include "../../src/Nation.h"
+#include "../../src/Ascent.h"
+#include "../../src/Megacity.h"
 #include "../../src/Rocketry.h"
 #include "Made.h"
 #include <cstdio>
 #include <memory>
 #include <string_view>
+#include <unordered_map>
 
 namespace genesis::world {
 namespace nation=aiverse::genesis::nation;
@@ -17,8 +20,10 @@ inline planet::Vec vec(nation::V v) { return {v.x,v.y,v.z}; }
 
 /// `s` has to outlive what this returns. mats: plants.ground.cover of a planet whose plants.ground.habit is "mat", else 0.
 inline nation::Land nationLand(const planet::Surface& s, const made::B::Input& in, double ageGyr, double mats=0, int moons=0) {
-    nation::Land l; const auto& e=in.planet.env; l.seed=in.seed; l.radius=s.radius(); l.gravityG=double(e.gravity_mg)/1000; l.oxygenPermille=double(e.oxygen_permille); l.rainMm=double(e.rain_mm); l.ageGyr=ageGyr; l.airPa=double(e.pressure_Pa); l.moons=moons; l.mats=mats; l.sea=s.sea();
-    namespace r=aiverse::genesis::rocketry; l.rocket=int(r::launch({l.gravityG*9.80665,l.radius,double(e.pressure_Pa),double(e.temperature_C)+273.15,double(e.molar_mg)*1e-6,double(in.planet.dayHours)*3600},7).reach);
+    nation::Land l; const auto& e=in.planet.env; l.seed=in.seed; l.radius=s.radius(); l.gravityG=double(e.gravity_mg)/1000; l.oxygenPermille=double(e.oxygen_permille); l.rainMm=double(e.rain_mm); l.ageGyr=ageGyr; l.airPa=double(e.pressure_Pa); l.moons=moons; l.dayHours=double(in.planet.dayHours); l.mats=mats; l.sea=s.sea();
+    namespace r=aiverse::genesis::rocketry; const r::World world{l.gravityG*9.80665,l.radius,double(e.pressure_Pa),double(e.temperature_C)+273.15,double(e.molar_mg)*1e-6,double(in.planet.dayHours)*3600}; l.rocket=int(r::launch(world,7).reach);
+    // The craft is chosen by the history and the way up goes with it: threads, a river of iron or a bladder and a beam.
+    l.rises=[world](nation::Craft c) { namespace a=aiverse::genesis::ascent; return (c==nation::Craft::Spun ? a::thread(world) : c==nation::Craft::Cast || c==nation::Craft::Carved ? a::river(world) : a::beam(world)).can; };
     l.high=[&s](nation::V d, double step) { return s.height(vec(d),step); }; l.water=[&s](nation::V d, double step) { return s.water(vec(d),step); };
     l.cover=[&s](nation::V v, double step) { const auto d=vec(v); double a, b; const int face=planet::faceOf(d,a,b), level=std::clamp(int(std::floor(std::log2(s.radius()*planet::kPi/2/(step*8)))),1,24); const double m=std::ldexp(1.,level); const auto at=[&](double q) { return std::int32_t(std::clamp((q+1)/2*m,0.,m-1)); };
         constexpr int n=8, W=n+3;      // fill() works in eights and leaves a smaller mesh empty
@@ -60,5 +65,19 @@ inline std::string nationTold(const nation::History& h) {
     const auto body=nation::remaking(h,h.to,0); const auto one=[&](const char* name, double v) { return std::string(",\"")+name+"\":"+part(v); };
     o+="],\"body\":{\"coldC\":"+part(body.coldC)+one("bestC",body.bestC)+one("hotC",body.hotC)+one("leastG",body.leastG)+one("mostG",body.mostG)+one("leastPa",body.leastPa)+one("bestPa",body.bestPa)+one("mostPa",body.mostPa)+one("leastO2Pa",body.leastO2Pa)+one("bestO2Pa",body.bestO2Pa)+one("mostO2Pa",body.mostO2Pa)+"},\"power\":["; first=true; for (double y=h.since[1];y<h.to;y+=50) { const auto n=nation::at(h,y); o+=std::string(first ? "" : ",")+"["+num(y)+","+num(n.population)+","+num(n.remaking.allW)+"]"; first=false; }
     return o+"]}";
+}
+/// What CityShell.h draws round the planet, small enough to lie beside the words: {"craft":"grown","towns":[[x,y,z,founded,ended,parent], ...],"hearts":[[x,y,z],
+/// ...],"rings":[[since,overKm,wideKm,tilt,node,tethers,docks,turnHours], ...],"years":[[year,reachKm,built,sea,grown,corridors,night,clouds,veil,topM,deepM,
+/// movers,shipsPerDay,ground,depths,sky], ...],"tiers":[[lowM,highM,share,shine,"ru","en"], ...]}. parent: number of the town a way leads to, -1: none; ended: 1e9 while
+/// it stands; tiers: of the last year. Rings grow as nation::Megacity tells. Empty before Era::Woven and for nobody.
+inline std::string shellTold(const nation::History& h, const nation::Land& land) {
+    using nation::Era; const double from=h.any ? h.since[std::size_t(Era::Woven)] : nation::kNever; if (from>=nation::kNever) return {}; std::string o="{\"craft\":\""+std::string(nation::kCraftNames[std::size_t(h.ways.craft)])+"\""; bool first=true;
+    const auto row=[&](std::initializer_list<double> v, const char* format="%.5g") { o+=first ? "[" : ",["; first=false; bool one=true; for (const double x:v) { char b[32]; std::snprintf(b,sizeof b,format,x); if (!one) o+=','; o+=b; one=false; } }; const auto list=[&](const char* name) { o+=std::string(",\"")+name+"\":["; first=true; };
+    const auto end=nation::at(h,h.to); std::unordered_map<std::uint32_t,int> number; std::vector<const nation::detail::Life*> towns; for (const auto& l:h.lives) if (l.ended>from) { number[l.id]=int(towns.size()); towns.push_back(&l); } std::vector<int> parent(towns.size(),-1); for (const auto& k:end.links) if (number.count(k.a) && number.count(k.b)) parent[std::size_t(number[k.b])]=number[k.a];
+    list("towns"); for (std::size_t i=0;i<towns.size();++i) { const auto& l=*towns[i]; const auto d=h.sites[std::size_t(l.site)].dir; row({d.x,d.y,d.z,std::round(l.founded),l.ended<nation::kNever ? std::round(l.ended) : 1e9,double(parent[i])}); o+=']'; } o+=']';
+    list("hearts"); { std::size_t have=0; for (const auto& l:h.lives) have+=l.founded<=h.since[std::size_t(Era::Whole)] && l.ended>h.since[std::size_t(Era::Whole)]; const auto all=nation::hearts(h,land); for (std::size_t i=have;i<all.size();++i) { row({all[i].x,all[i].y,all[i].z}); o+=']'; } } o+=']';
+    const auto last=nation::megacity(h,h.to); list("rings"); for (const auto& r:last.rings) { row({r.since,r.overKm,r.wideKm,r.tilt,r.node,double(r.tethers),double(r.docks),r.turnHours}); o+=']'; } o+=']';
+    list("years"); for (double y=from;y<h.to;y+=y<h.since[std::size_t(Era::Ships)] ? 20 : 50) { const auto m=nation::megacity(h,y); const auto w=nation::whole(h,y); row({std::round(y),m.reachKm,w.built,w.sea,m.grown,m.corridors,m.nightWm2,m.clouds,m.veil,m.topM,m.deepM,m.movers,m.shipsPerDay,m.from.ground,m.from.depths,m.from.sky},"%.4g"); o+=']'; } o+=']';
+    list("tiers"); for (const auto& t:last.tiers) { row({t.low,t.high,t.share,t.shine}); o+=std::string(",\"")+t.what.ru+"\",\""+t.what.en+"\"]"; } return o+"]}";
 }
 } // namespace genesis::world
