@@ -44,7 +44,7 @@ void same() {
 
 void gravity() {
     // The same body weighs more on its legs where gravity is stronger.
-    bodyplan::Environment e; descent::Descent d(descent::world(e),3); d.run(60000); auto heavy=d.world; heavy.g*=2; auto small=std::make_unique<embryo::Small>(); int n=0; for (const auto& k:d.living) if (k.trait.stands && !descent::wet(d.world.places[std::size_t(k.place)].realm)) { const embryo::Whole w(k.genome); embryo::grow(k.genome,w,*small); const auto t=descent::judge(heavy,heavy.places[std::size_t(k.place)],*small,w); CHECK(std::fabs(t.load/k.trait.load-2)<1e-6); ++n; } CHECK(n>0); }
+    bodyplan::Environment e; descent::Descent d(descent::world(e),5); d.run(60000); auto heavy=d.world; heavy.g*=2; auto small=std::make_unique<embryo::Small>(); int n=0; for (const auto& k:d.living) if (k.trait.stands && !descent::wet(d.world.places[std::size_t(k.place)].realm)) { const embryo::Whole w(k.genome); embryo::grow(k.genome,w,*small); const auto t=descent::judge(heavy,heavy.places[std::size_t(k.place)],*small,w); CHECK(std::fabs(t.load/k.trait.load-2)<1e-6); ++n; } CHECK(n>0); }
 }
 
 int main() { try { genes(); same(); planets(); gravity(); std::cout<<"descent ok\n"; return 0; } catch (const std::exception& e) { std::cerr<<"FAILED: "<<e.what()<<'\n'; return 1; } }
