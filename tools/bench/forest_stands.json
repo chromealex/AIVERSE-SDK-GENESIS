@@ -1,0 +1,51 @@
+{
+ "before": [],
+ "two rows": [
+  [
+   "  vec2 dx=dFdx(vU), dy=dFdy(vU); vec4 F=w_forms[int(vCell.x)]; float gap=F.y*1.55, sn=sin(radians(8.+28.*vStand.z)), cs=sqrt(1.-sn*sn), g=mix(.5,grain(),min(w_eye.w,1.)), shade=0.;",
+   "  vec2 dx=dFdx(vU), dy=dFdy(vU); vec4 F=w_forms[int(vCell.x)]; float gap=F.y*1.3, sn=sin(radians(8.+28.*vStand.z)), cs=sqrt(1.-sn*sn), g=mix(.5,grain(),min(w_eye.w,1.)), shade=0.;"
+  ],
+  [
+   "  for(int i=0;i<3;i++){ float q=vU.x/gap+float(i)*.37, c=floor(q), h; vec4 R=dice4(c,i); h=R.x; if(h>vStand.y*1.25) continue; float h2=R.y; int m=int(h2<vCell.z?vCell.y:vCell.x); if(w_forms[m].x<=0.) m=int(vCell.x); vec4 G=w_forms[m];",
+   "  for(int i=0;i<2;i++){ float q=vU.x/gap+float(i)*.37, c=floor(q), h; vec4 R=dice4(c,i); h=R.x; if(h>vStand.y*1.25) continue; float h2=R.y; int m=int(h2<vCell.z?vCell.y:vCell.x); if(w_forms[m].x<=0.) m=int(vCell.x); vec4 G=w_forms[m];"
+  ],
+  [
+   "    float H=G.x*(.62+.5*R.z), W=G.y*(.8+.35*h2), at=(c+.5-float(i)*.37+(h2-.5)*.3)*gap, y=vU.y-vSide*((float(i)+R.w)/3.-.5); if(at<W||at>vStand.x-W) continue;",
+   "    float H=G.x*(.62+.5*R.z), W=G.y*(.8+.35*h2), at=(c+.5-float(i)*.37+(h2-.5)*.3)*gap, y=vU.y-vSide*((float(i)+R.w)/2.-.5); if(at<W||at>vStand.x-W) continue;"
+  ]
+ ],
+ "two rows, one level": [
+  [
+   "  vec2 dx=dFdx(vU), dy=dFdy(vU); vec4 F=w_forms[int(vCell.x)]; float gap=F.y*1.55, sn=sin(radians(8.+28.*vStand.z)), cs=sqrt(1.-sn*sn), g=mix(.5,grain(),min(w_eye.w,1.)), shade=0.;",
+   "  vec2 dx=dFdx(vU), dy=dFdy(vU); vec4 F=w_forms[int(vCell.x)]; float gap=F.y*1.3, sn=sin(radians(8.+28.*vStand.z)), cs=sqrt(1.-sn*sn), g=mix(.5,grain(),min(w_eye.w,1.)), shade=0.;"
+  ],
+  [
+   "  for(int i=0;i<3;i++){ float q=vU.x/gap+float(i)*.37, c=floor(q), h; vec4 R=dice4(c,i); h=R.x; if(h>vStand.y*1.25) continue; float h2=R.y; int m=int(h2<vCell.z?vCell.y:vCell.x); if(w_forms[m].x<=0.) m=int(vCell.x); vec4 G=w_forms[m];",
+   "  for(int i=0;i<2;i++){ float q=vU.x/gap+float(i)*.37, c=floor(q), h; vec4 R=dice4(c,i); h=R.x; if(h>vStand.y*1.25) continue; float h2=R.y; int m=int(h2<vCell.z?vCell.y:vCell.x); if(w_forms[m].x<=0.) m=int(vCell.x); vec4 G=w_forms[m];"
+  ],
+  [
+   "    float H=G.x*(.62+.5*R.z), W=G.y*(.8+.35*h2), at=(c+.5-float(i)*.37+(h2-.5)*.3)*gap, y=vU.y-vSide*((float(i)+R.w)/3.-.5); if(at<W||at>vStand.x-W) continue;",
+   "    float H=G.x*(.62+.5*R.z), W=G.y*(.8+.35*h2), at=(c+.5-float(i)*.37+(h2-.5)*.3)*gap, y=vU.y-vSide*((float(i)+R.w)/2.-.5); if(at<W||at>vStand.x-W) continue;"
+  ],
+  [
+   "    float side=floor(h*53.)-8.*floor(floor(h*53.)/8.), row=min(floor(vStand.z+g),2.), cols=w_more.x/8.; vec2 f=vec2(side+mod(float(m),cols)*8.,row+floor(float(m)/cols)*3.), k=.62*vec2(1.,cs)/full/w_more.xy, u=(f+p)/w_more.xy;",
+   "    float side=floor(h*53.)-8.*floor(floor(h*53.)/8.), row=min(floor(vStand.z+g),2.), cols=w_more.x/8.; vec2 f=vec2(side+mod(float(m),cols)*8.,row+floor(float(m)/cols)*3.), k=.62*w_more.z*vec2(1.,cs)/full, u=(f+p)/w_more.xy; float level=.5*log2(max(max(dot(dx*k,dx*k),dot(dy*k,dy*k)),1e-8));      // one size of texel for both pictures: gradients cost more and show the same"
+  ],
+  [
+   "    vec4 t=textureGrad(tex1,u,dx*k,dy*k); if(t.a<.42) continue; t.rgb/=t.a; vec4 n=textureGrad(tex2,u,dx*k,dy*k); vec3 o=n.xyz*2.-1.; float w=side*.78539816, C=cos(w), Z=sin(w);",
+   "    vec4 t=textureLod(tex1,u,level); if(t.a<.42) continue; t.rgb/=t.a; vec4 n=textureLod(tex2,u,level); vec3 o=n.xyz*2.-1.; float w=side*.78539816, C=cos(w), Z=sin(w);"
+  ]
+ ],
+ "no light on stands": [
+  [
+   "if(vStand.x>0.) c=stand(N,m,tint);",
+   "if(vStand.x>0.) { c=stand(N,m,tint); o=vec4(c.rgb,1.); return; }"
+  ]
+ ],
+ "no stands": [
+  [
+   "if(vStand.x>0.) c=stand(N,m,tint);",
+   "if(vStand.x>0.) discard;"
+  ]
+ ]
+}
