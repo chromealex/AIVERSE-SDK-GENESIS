@@ -13,6 +13,7 @@
 #include <functional>
 #include <map>
 #include <string>
+#include "Matter.h"
 #include <vector>
 
 namespace genesis::world {
@@ -25,7 +26,7 @@ struct MoonBaseSpec {
 class MoonBase final : public Layer {
 public:
     using Height=std::function<double(int body, Vec direction)>; using Kind=aiverse::genesis::nation::Kind; using Manner=aiverse::genesis::lunar::Manner; using V=camp::V;
-    static constexpr double kNearby=30000, kFine=260, kHand=900; static constexpr int kDots=240, kPools=24;      // metres: anything stands to be drawn; forms with everything; those who move
+    static constexpr double kNearby=30000, kFine=260, kHand=900; static constexpr int kDots=240, kPools=24, kMatter=8;      // metres: anything stands to be drawn; forms with everything; those who move
     MoonBase(std::function<void()> sun, std::function<const Air*(int)> air, Height height, bool paged=false) : sun_(std::move(sun)), air_(std::move(air)), height_(std::move(height)), paged_(paged) {}
     const char* name() const override { return "moonbase"; }
     const std::string& error() const { return error_; }
@@ -44,10 +45,16 @@ public:
     /// Where somebody or something that moves is at a time: kind 0 on foot, 1 a hoop, 2 a strider; metres to the east and to the north. False: there is none such.
     bool moving(int kind, int n, double t, double& x, double& z) const { for (const auto& w:walkers_) if (w.kind==kind && n--==0) { const double whole=w.length*2, s=std::fmod(t*w.pace+w.from*whole,whole); const auto a=planet::MoonGround::along(w.way,s>w.length ? 1-(s-w.length)/w.length : s/w.length); x=a[0]; z=a[1]; return true; } return false; }
     double brightness() const { return magnitude_; }
+    /// Lamps lie on the ground of this body: its depth is needed.
+    bool lights(int body) const { return body==body_ && shown_ && !pools_.empty() && night_>0; }
+    /// People walk there, or its mirror greets the one who looks: the picture goes on.
+    bool stirs(int body, double seconds) const { return seconds-greeted_<1 || (body==body_ && shown_ && off_<kHand*4 && town_.population>0); }
+    const Matter& matter() const { return matter_; }
+    bool sheet(gfx::Device& dev, const std::string& name, const std::uint8_t* form, const std::uint8_t* look) { const int i=Matter::sheet(name); if (i<0) return false; matter_.lay(dev,i,form,look); return true; }
 
     bool init(gfx::Device& dev) override {
-        const bool many=paged_ || Suns::many>0; air_at_=many ? 4 : 1; const std::string apart=Suns::many ? "#define SUNS_APART\n" : "", v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+apart+airGlsl(air_at_)+kBlock+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+apart+airGlsl(air_at_)+kBlock+(many ? pagedShadowGlsl()+sunsShade("cAt.w") : std::string(kShadowGlsl))+kFragment, c=std::string(kBlock)+kCast;
-        gfx::ShaderDesc d; d.uniformSlots=many ? kSunUniforms : 3; d.textureSlots=many ? kSunTextures : 4; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.label="moonbase"; shader_=dev.createShader(d); if (!shader_.valid()) return broken(dev,"moonbase");
+        if (!made_) { if (!matter_.init(dev)) return broken(dev,"moonbase, matter"); made_=true; } const bool many=paged_ || Suns::many>0; air_at_=many ? 4 : 1; const std::string apart=Suns::many ? "#define SUNS_APART\n" : "", v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+apart+airGlsl(air_at_)+kBlock+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+apart+airGlsl(air_at_)+kBlock+(many ? pagedShadowGlsl()+sunsShade("cAt.w") : std::string(kShadowGlsl))+Matter::glsl(kMatter)+kFragment, c=std::string(kBlock)+kCast;
+        gfx::ShaderDesc d; d.uniformSlots=many ? kSunUniforms : 3; d.textureSlots=many ? kSunTextures : kMatter+2; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.label="moonbase"; shader_=dev.createShader(d); if (!shader_.valid()) return broken(dev,"moonbase");
         d.uniformSlots=1; d.textureSlots=0; d.glslVertex=c.c_str(); d.glslFragment="in float v_z; layout(std140) uniform U0 { vec4 cRight, cAhead, cUp, cAt, cSoil, cHow, cShine, cHome, cWall; mat4 cClip; }; void main() { if(v_z>cHow.w) discard; }\n"; d.label="moonbase, shadow"; cast_=dev.createShader(d); if (!cast_.valid()) return broken(dev,"moonbase, shadow");
         gfx::PipelineDesc p; p.shader=shader_; p.stride=sizeof(hamlet::Point); p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label="moonbase"; p.attrCount=5; p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4,12}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,16}; p.attrs[3]={3,gfx::VertexFormat::Float2,20}; p.attrs[4]={4,gfx::VertexFormat::UByte4N,28}; pipe_=dev.createPipeline(p);
         p.shader=cast_; p.attrCount=1; p.depthOnly=true; p.depthBiasConstant=2; p.depthBiasSlope=2.5f; p.label="moonbase, shadow"; castPipe_=dev.createPipeline(p); if (!pipe_.valid() || !castPipe_.valid()) return broken(dev,"moonbase");
@@ -71,14 +78,14 @@ public:
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || !shown_) return; const Air* a=air_(f.body); if (!a || !a->sheets) return; const double pixel=2*std::tan(f.camera.fovY*.5)/f.height; bool any=false;
-        for (const auto& i:items_) { const double r=i.form->size*i.wide, d=std::max(planet::length(mid(i)-f.eye)-r,.1); if (2*r/d<pixel || f.needed(mid(i),r)<1) continue; if (!any) { any=true; dev.setPipeline(pipe_); sun_(); a->bind(dev,air_at_); } put(dev,f,i,{}); }
+        for (const auto& i:items_) { const double r=i.form->size*i.wide, d=std::max(planet::length(mid(i)-f.eye)-r,.1); if (2*r/d<pixel || f.needed(mid(i),r)<1) continue; if (!any) { any=true; dev.setPipeline(pipe_); sun_(); a->bind(dev,air_at_); matter_.bind(dev,kMatter); } put(dev,f,i,{}); }
     }
     void blend(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return; if (shown_ && !pools_.empty() && f.groundDepth.valid()) light(dev,f); if (!dots_.empty()) points(dev,f);
     }
     double nearest(int body, Vec eye, double) override { double best=1e300; if (body==body_ && shown_) for (const auto& i:items_) if (!i.part) best=std::min(best,std::max(planet::length(mid(i)-eye)-i.form->size*i.wide,1.)); return best; }
     void rest(gfx::Device& dev, int body) override { if (body==body_) release(dev); }
-    void shutdown(gfx::Device& dev) override { release(dev); drop(dev); }
+    void shutdown(gfx::Device& dev) override { release(dev); drop(dev); matter_.shutdown(dev); made_=false; }
     std::size_t triangles() const { std::size_t n=0; for (const auto& i:items_) n+=i.form->count/3; return n; }
 
 private:
@@ -157,7 +164,7 @@ private:
     void far(const Frame& f) {
         if (town_.population<=0) return; const Vec at=up_*(radius_+std::max(town_.radius,20.)); const double d=planet::length(at-f.eye); if (planet::dot(at,f.eye-at)<0 && planet::length(planet::cross(f.eye,planet::normalize(at-f.eye)))<radius_) return; const double m=aiverse::genesis::lunar::magnitude(aiverse::genesis::lunar::lamps(town_),d), glow=std::clamp(std::pow(10,-.4*(m-3.2)),0.,1.6)*night_;
         // By day the mirror of the smelter greets the planet: seen only from there, as a star that comes and goes on the edge of the moon.
-        double greet=0; if (night_<.5 && smelts_ && spec_.wide>0 && planet::dot(planet::normalize(f.eye-at),planet::normalize(spec_.planet))>std::cos(spec_.wide)) greet=std::clamp(std::pow(10,-.4*(aiverse::genesis::lunar::glint(aiverse::genesis::lunar::kGlass,spec_.flux,spec_.starHalf,d)-3.2)),0.,1.6)*aiverse::genesis::lunar::sweep(f.seconds,spec_.starHalf,spec_.wide);
+        double greet=0; if (night_<.5 && smelts_ && spec_.wide>0 && planet::dot(planet::normalize(f.eye-at),planet::normalize(spec_.planet))>std::cos(spec_.wide)) { if (f.pixels>1.5) greeted_=f.seconds; greet=std::clamp(std::pow(10,-.4*(aiverse::genesis::lunar::glint(aiverse::genesis::lunar::kGlass,spec_.flux,spec_.starHalf,d)-3.2)),0.,1.6)*aiverse::genesis::lunar::sweep(f.seconds,spec_.starHalf,spec_.wide); }
         const double shine=std::max(glow,greet); if (shine<.02) return; const auto p=f.toScene(at); dots_.push_back({p.x,p.y,p.z,float(shine)});
     }
 
@@ -176,7 +183,7 @@ private:
     void release(gfx::Device& dev) { items_.clear(); for (auto& [k,m]:forms_) free(dev,m); forms_.clear(); free(dev,tubes_); stale_=true; }
     void drop(gfx::Device& dev) { for (auto* p:{&pipe_,&castPipe_,&dotPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* s:{&shader_,&cast_,&dot_}) { if (s->valid()) dev.destroyShader(*s); *s={}; } pool_.shutdown(dev); }
 
-    std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool paged_=false, shown_=false, smelts_=false, stale_=true, moved_=true; int air_at_=1, body_=-1; unsigned tick_=0; double radius_=1, off_=0, night_=0, magnitude_=99, level_[1]{NAN}; MoonBaseSpec spec_; rocket::Taste taste_; lunar::Hue hue_; std::string error_; Vec up_, east_, north_;
+    std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; Matter matter_; bool made_=false, paged_=false, shown_=false, smelts_=false, stale_=true, moved_=true; int air_at_=1, body_=-1; unsigned tick_=0; double radius_=1, greeted_=-9, off_=0, night_=0, magnitude_=99, level_[1]{NAN}; MoonBaseSpec spec_; rocket::Taste taste_; lunar::Hue hue_; std::string error_; Vec up_, east_, north_;
     aiverse::genesis::nation::Town town_; std::vector<double> feet_; std::vector<Walker> walkers_; std::vector<Item> items_; std::vector<Pool> pools_; std::vector<float4> dots_; std::map<int,Made> forms_; Made tubes_; CastLog log_;
     gfx::ShaderHandle shader_, cast_, dot_; gfx::PipelineHandle pipe_, castPipe_, dotPipe_; Program pool_;
 
@@ -212,24 +219,20 @@ void main(){
   if(v_own.z>cHow.w) discard; int s=int(v_stuff+.5); vec3 up=normalize(v_pos*cAt.w+aEye.xyz), v=-normalize(v_pos), n=normalize(v_n), skew=cross(dFdx(v_pos)*cAt.w*256.,dFdy(v_pos)*cAt.w*256.), face=dot(skew,skew)>1e-24?normalize(skew):n;
   float foot=length(v_pos)*cAt.w*cHow.x; if(dot(face,v)<0.) face=-face; if(dot(n,face)<0.) n=-n;
   vec3 p=v_own+mod(cHow.y,31.)*3.7, base=v_c.rgb, own=vec3(0.); float near=smoothstep(.10,.015,foot), rough=mix(.92,.12,v_c.a), metal=0., a=many(p*.55), b=many(p*3.1), lamp=v_l.g*cHow.z;
-  if(s==0){ // laid down ring upon ring by a stream of molten ground: every ring a little otherwise, runs of glass where it was hottest
-    float z=v_own.z+.16*(a-.5), w=.21, ring=line(z,w,.022,foot)*smoothstep(.30,.62,many(vec3(p.xy*.8,p.z*2.)+5.)), lay=dice(vec3(floor(z/w),3.,1.)); base=mix(base,cSoil.rgb*vec3(1.62,1.30,1.04),.72); base*=(.80+.34*lay*smoothstep(.5,.05,foot))*(.78+.46*a)*(1.-.26*ring); base*=.86+.28*b; float glass=smoothstep(.60,.74,many(vec3(p.xy*1.5,p.z*.35)+9.)); base=mix(base,base*.42,glass); rough=mix(.92,.33,glass); n=normalize(n+(vec3(speck(p*3.3),speck(p*3.3+9.),speck(p*3.3+17.))-.5)*.16*near+up*(fract(z/w)-.5)*.42*near); base=mix(base,cSoil.rgb*1.05,smoothstep(.35,.75,dot(n,up))*smoothstep(.40,.62,a)*.55); }
-  else if(s==1){ base*=.80+.40*a; base*=mix(vec3(1.),vec3(1.12,.94,1.10),smoothstep(.3,.7,many(vec3(p.xy*.4,p.z*.12)))); rough=mix(rough,rough*.6,b); n=normalize(n+(vec3(speck(p*5.),speck(p*5.+9.),speck(p*5.+17.))-.5)*.05*near); }
-  else if(s==2){ // light goes through it, less where a vein runs
-    float q=v_uv.x+.22*(many(p*1.3)-.5), side=abs(fract(q)-.5), rib=smoothstep(.44,.5,side), fine=line(v_uv.y+.8*side+.25*(b-.5),.42,.022,foot)*.6; vec2 c=vec2(q*7.,v_uv.y*2.3); float net=smoothstep(.10,.0,abs(speck(vec3(c,1.))-.5))*.45*near; float dark=clamp(rib+fine+net,0.,1.); base*=(1.-.55*dark)*(.8+.4*a); float thick=1./max(abs(dot(n,v)),.25); own=cWall.rgb*lamp*(1.-.82*dark)*(.30+.55*smoothstep(.2,.9,many(p*.6+4.)))/sqrt(thick); rough=.38; base=mix(base,base*vec3(1.9,1.5,.7),smoothstep(.45,.75,many(p*.35+21.))*.6); }
-  else if(s==3){ float crack=smoothstep(.035,.0,abs(many(p*.55+2.)-.5)), snow=smoothstep(.45,.75,a); base=mix(base*vec3(.72,.88,1.),vec3(.80,.84,.88),snow*.55+crack*.35); rough=mix(.12,.75,snow); own=mix(cWall.rgb,vec3(.45,.75,1.),.35)*lamp*(.16+.30*many(p*.4+8.))*(1.+crack)*(.35+.65*abs(dot(n,v))); }
-  else if(s==4){ float mid=line(v_uv.x,50.,.018,foot), side=line(v_uv.y-abs(v_uv.x)*1.1,.23,.010,foot); base=mix(base,vec3(.10,.075,.05),max(mid,side*.6)); rough=.22; }
+  // What a wall is made of comes from Matter.h: the soil itself, melted and laid ring upon ring, so darker than the dust it was; glaze, living skin, ice, weave.
+  int what=s==0?0:s==1?1:s==2?2:s==3?5:s==12?4:-1; float through=0., seen_=1.;
+  if(what>=0){ mat3 house=mat3(normalize(cRight.xyz),normalize(cAhead.xyz),normalize(cUp.xyz)); vec3 tint=s==0?mix(base,cSoil.rgb*vec3(1.12,1.0,.88),.86):base; Stuff m=matter(what,v_own,v_uv,n*house,v*house,tint,mod(cHow.y,31.),foot,vec4(0.,cHome.w>.5?.8:.0,0.,.35),cSoil.rgb);
+    base=m.tint; if(s==0) base=.85*mix(base,cSoil.rgb*dot(base,vec3(.3,.6,.1))/max(dot(cSoil.rgb,vec3(.3,.6,.1)),.01),.5); n=normalize(house*m.n); if(dot(n,v)<-.2) n=normalize(v_n)*sign(dot(v_n,v)); rough=m.rough; metal=m.metal; seen_=m.open; through=m.thin; if(s==2||s==3) own=mix(cWall.rgb,s==3?vec3(.45,.75,1.):cWall.rgb,.35)*lamp*m.glow*(.18+.5*m.thin); }
+  if(s==4){ float mid=line(v_uv.x,50.,.018,foot), side=line(v_uv.y-abs(v_uv.x)*1.1,.23,.010,foot); base=mix(base,vec3(.10,.075,.05),max(mid,side*.6)); rough=.22; }
   else if(s==5){ metal=1.; rough=.10+.10*b; } else if(s==6){ base*=.75+.40*a; metal=.65; rough=mix(.50,.26,b); }
   else if(s==7){ metal=.3; rough=.4; }
   else if(s==9){ float fold=many(vec3(p.xy*7.,p.z*16.)); base*=.72+.45*fold; rough=.72; base=mix(base,cSoil.rgb,smoothstep(.45,.05,v_own.z)*.35); }
   else if(s==10){ own=cWall.rgb*lamp*(.35+.35*a); base*=.10; rough=.06; }
-  else if(s==12){ vec2 q=v_uv*vec2(3.1,3.1); float over=mod(floor(q.x)+floor(q.y),2.), t=over>.5?q.x:q.y, bow=1.-pow(abs(fract(t)-.5)*2.,2.); float seen=smoothstep(.25,.04,foot); base*=mix(.62,.38+.62*bow,seen)*(.85+.3*a); rough=.6; }
-  // Dust thrown up by feet and jets clings to the foot of every wall, thick where it lies flat; close to the ground less light comes in.
-  float low=0.; if(cHome.w>.5&&s!=8&&s!=10&&s!=11){ float z=v_own.z-1.1*(b-.5)-1.3*(a-.5); low=smoothstep(1.5,.05,z)*.8; float d=clamp(low+smoothstep(.45,.95,dot(n,up))*smoothstep(.35,.65,a)*.6*smoothstep(9.,1.,v_own.z),0.,1.); base=mix(base,cSoil.rgb*(.92+.2*b),d); rough=mix(rough,.95,d); metal*=1.-d; own*=1.-.7*d; }
-  float open=v_l.r*(cHome.w>.5?mix(.35,1.,smoothstep(-.1,1.8,v_own.z)):1.), mu=dot(up,aTo.xyz), day=smoothstep(-.012,.03,mu), nl=max(dot(n,aTo.xyz),0.)*smoothstep(-.02,.08,dot(face,aTo.xyz)), shade=nl>0.?sunShade(v_pos,face):0., nv=clamp(dot(n,v),.02,1.), lift=dot(n,up);
+  // Close to the ground less light comes in.
+  float open=v_l.r*seen_*(cHome.w>.5?mix(.35,1.,smoothstep(-.1,1.8,v_own.z)):1.), mu=dot(up,aTo.xyz), day=smoothstep(-.012,.03,mu), nl=max(dot(n,aTo.xyz),0.)*smoothstep(-.02,.08,dot(face,aTo.xyz)), shade=nl>0.?sunShade(v_pos,face):0., nv=clamp(dot(n,v),.02,1.), lift=dot(n,up);
   // No sky: only the lit ground around and the planet overhead fill the shadows.
   vec3 ground=cSoil.rgb*(v_sun*max(mu,0.)+v_sky), home=cShine.rgb*aSun.rgb*.31830989, diffuse=v_sun*nl*shade*day+open*(v_sky*(.5+.5*lift)+ground*(.5-.5*lift)*.85+home*max(dot(n,cHome.xyz),0.));
-  if(s==2) diffuse+=v_sun*max(-dot(n,aTo.xyz),0.)*.35*day; vec3 F0=mix(vec3(.04),base,metal), h=normalize(v+aTo.xyz); float al=max(rough*rough,.01), a2=al*al, nh=max(dot(n,h),0.), D=a2/(3.14159265*pow(nh*nh*(a2-1.)+1.,2.)), k=al*.5, vis=.25/((nv*(1.-k)+k)*(max(nl,.001)*(1.-k)+k)); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.);
+  diffuse*=mix(1.,.55+.45*seen_,step(0.,float(what))); if(through>0.) diffuse+=v_sun*max(-dot(n,aTo.xyz),0.)*through*day; vec3 F0=mix(vec3(.04),base,metal), h=normalize(v+aTo.xyz); float al=max(rough*rough,.01), a2=al*al, nh=max(dot(n,h),0.), D=a2/(3.14159265*pow(nh*nh*(a2-1.)+1.,2.)), k=al*.5, vis=.25/((nv*(1.-k)+k)*(max(nl,.001)*(1.-k)+k)); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.);
   vec3 re=reflect(-v,n); float t=dot(re,up), soft=.03+rough*.7; vec3 seen=mix(ground,v_sky,smoothstep(-soft,soft,t))*open, Fs=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
   vec3 c=base*(1.-metal)*diffuse+seen*Fs+v_sun*3.14159265*min(D*vis,30.)*F*nl*shade*day+own*(.07+.42*cSoil.w);
 #ifdef SUNS
@@ -237,7 +240,10 @@ void main(){
 #endif
   // Lamps near the ground throw their light back up on the walls.
   c+=base*(1.-metal*.6)*cWall.rgb*cHow.z*.55*cSoil.w*open*(.6-.4*lift)*exp(-max(v_own.z,0.)*.16);
-  if(s==8) c=v_c.rgb*(v_l.g*cHow.z*(.9+1.9*cSoil.w)*(.75+.5*a)+.02); if(s==11) c=v_c.rgb*mix(.35,1.,b)*2.6*max(v_l.g,.25)*(s==11?max(cHow.z,.2):1.);
+  if(s==8){      // a thick pane: behind it a room with things in it that move against the pane as one walks by, brighter where its lamp hangs; the pane itself shines a little
+    vec3 w=vec3(dot(v,normalize(cRight.xyz)),dot(v,normalize(cAhead.xyz)),dot(v,normalize(cUp.xyz))), q=v_own-w*(.9/max(nv,.35)), r=v_own-w*(.35/max(nv,.35)); float things=smoothstep(.40,.56,many(q*vec3(1.7,1.7,2.3)+cHow.y)), near_=smoothstep(.60,.66,many(r*2.6+cHow.y*2.)), room=(.30+.95*many(q*.8+3.))*mix(.42,1.,things)*(1.-.6*near_*smoothstep(.12,.02,foot))*mix(.45,1.,nv);
+    c=v_c.rgb*mix(vec3(1.),vec3(1.,.80,.55),1.-things)*(v_l.g*cHow.z*(.9+1.9*cSoil.w)*room+.02)+seen*.06+v_sun*3.14159265*min(D*vis,30.)*.04*nl*shade*day; }
+  if(s==11) c=v_c.rgb*mix(.35,1.,b)*2.6*max(v_l.g,.25)*(s==11?max(cHow.z,.2):1.);
   // The rim that is being laid down now still glows.
   if(cHow.w<1e5) c+=vec3(1.,.34,.07)*3.*exp(-max(cHow.w-v_own.z,0.)*5.)*(.5+b);
   if(aTorch.x>0.) c+=(base*(1.-metal)+F0*.4*metal)*torchOn(v_pos,n,face,cAt.w);
