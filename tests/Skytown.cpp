@@ -1,6 +1,8 @@
 // Verenitsa, the city in the clouds of Eola (examples/world/SkytownPlan.h, docs/eola.md): the camera is led to every place without touching anything, nobody
 // falls from a terrace, and what is drawn stays within what is called solid.
 #include "../examples/world/SkytownForm.h"
+#include "../examples/world/Course.h"
+#include "../examples/world/Dive.h"
 #include <cstdio>
 #include <cstdlib>
 using namespace genesis::world::skytown;
@@ -22,5 +24,15 @@ int main() {
     // The nearest solid is never farther than a point that is drawn. Leaves, lamps, cloth and rails give way.
     int over=0, seen=0; for (int n=0;n<kHulls;++n) { const auto m=hull(n,true); for (std::size_t i=0;i<m.points.size();i+=7) { const auto& q=m.points[i]; const int stuff=q.n[3]; if (stuff!=kSkin && stuff!=kWall) continue; ++seen; if (solid({q.x,q.y,q.z})>1.2) ++over; } std::printf("hull %d: %zu triangles near, %zu far\n",n,m.index.size()/3,hull(n,false).index.size()/3); }
     check(over<seen/200,"drawn beyond what is solid",over,seen); std::printf("links %zu triangles\n",links().index.size()/3);
+    // The flight to the city ends with the eye at the very place, though the planet is flat at its poles and the camera's foot sinks as it comes near.
+    { using namespace genesis::world; const double R=9.7*6371e3; const auto over=[&](Vec p, double far) { const double r=length(p); const Vec d=p*(1/r); const double y=d.y/.93; return r-R/std::sqrt(d.x*d.x+y*y+d.z*d.z)+3e5*std::max(0.,1-std::log(far/100)/std::log(2e4)); };
+      const Vec up=normalize(Vec{.5,.087,-.86}), east=normalize(cross(Vec{0,1,0},up)), north=cross(up,east), flat=normalize(north+east*.8), eye=up*(R-2090-2*R*.0005), look=normalize(flat*.9886-up*.1504); const Spot s=spotOf(eye,look,100.,2e6,over);
+      const Vec foot=s.direction, e=normalize(cross(Vec{0,1,0},foot)), n=cross(foot,e), at=foot*length(eye+look*s.distance)+(foot*std::cos(s.tilt)-(n*std::cos(s.heading)+e*std::sin(s.heading))*std::sin(s.tilt))*s.distance;
+      check(length(at-eye)<.1 && std::fabs(over(eye+look*s.distance,s.distance))<1,"the flight ends elsewhere",length(at-eye),over(eye+look*s.distance,s.distance),s.distance); }
+    // Down to a place from high over it the eyes stay ahead: never steeper than thirty degrees.
+    { const V o=Ride::place(Out); Ride r; r.start(o+V{-227,-200,1150},Ride::sight(Out),Out); double low=0, t=0; while (r.on() && t<200) { r.step(.05); t+=.05; low=std::min(low,r.look().z); } check(!r.on() && low>-.5,"looks at its feet",low,t); }
+    // No hand on it: two minutes later the camera is where it was, however long a picture takes.
+    for (const int s:{int(Out),int(Front),int(Under),int(Moorings)}) for (const double dt:{1/60.,1.,8.}) for (const bool led:{true,false}) { const double R=6.2e7; genesis::world::Dive d; const V p=Ride::place(s); d.start(0,{0,0,1},p.z-2150,0,0,false,-1e9); if (led) d.lead(p.z-2150); d.beside(solid(p));
+        for (double t=0;t<120;t+=dt) d.step(std::min(dt,.1),R,[](auto) { return -1e9; }); check(std::fabs(d.height()-(p.z-2150))<1e-3,"sinks by itself",s,dt,d.height()-(p.z-2150)); }
     if (bad) { std::printf("%d faults\n",bad); return 1; } std::puts("fine"); return 0;
 }
