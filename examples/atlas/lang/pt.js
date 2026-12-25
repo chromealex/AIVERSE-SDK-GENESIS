@@ -6656,6 +6656,7 @@ GENESIS_LANG({
 "Корабль к планетам":"Nave para os planetas",
 "Металл с астероида":"Metal de um asteroide",
 "Осколок железного ядра, {n} м. Он в оболочке, зеркало за ним плавит металл светом звезды.":"Um fragmento de um núcleo de ferro, {n} m. Está dentro de um invólucro, e o espelho atrás dele derrete o metal com a luz da estrela.",
+"Осколок железного ядра, {n} м. Витки с током держат его, а зеркало плавит металл светом звезды.":"Um fragmento de núcleo de ferro, {n} m. Espiras com corrente o seguram e um espelho derrete o metal com a luz da estrela.",
 "Осколок железного ядра, {n} м. Витки с током держат его и греют, пока металл не потечёт. Ток дают живые листья.":"Um fragmento de um núcleo de ferro, {n} m. Espiras com corrente o seguram e aquecem até o metal escorrer. A corrente vem de folhas vivas.",
 "С земли до орбиты натянута нить. Кабина поднимается по ней несколько дней и ничего не сжигает.":"Um fio está esticado do solo até a órbita. Uma cabine sobe por ele durante vários dias e não queima nada.",
 "В двух трубах по кругу бежит железо и само держит их над воздухом. Корабль цепляется за него магнитами и разгоняется.":"O ferro circula em dois tubos e ele mesmo os mantém acima do ar. A nave se prende a ele com ímãs e acelera.",

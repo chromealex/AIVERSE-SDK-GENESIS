@@ -6560,6 +6560,7 @@ GENESIS_LANG({
 "Корабль к планетам":"Ship to the planets",
 "Металл с астероида":"Metal from an asteroid",
 "Осколок железного ядра, {n} м. Он в оболочке, зеркало за ним плавит металл светом звезды.":"A shard of an iron core, {n} m. It lies in a skin, and the mirror behind it melts the metal with the light of the star.",
+"Осколок железного ядра, {n} м. Витки с током держат его, а зеркало плавит металл светом звезды.":"A shard of an iron core, {n} m. Loops of current hold it, and a mirror melts the metal with the light of the star.",
 "Осколок железного ядра, {n} м. Витки с током держат его и греют, пока металл не потечёт. Ток дают живые листья.":"A shard of an iron core, {n} m. Loops of current hold it and heat it until the metal runs. Living leaves give the current.",
 "С земли до орбиты натянута нить. Кабина поднимается по ней несколько дней и ничего не сжигает.":"A thread is stretched from the ground to orbit. A cabin climbs it for several days and burns nothing.",
 "В двух трубах по кругу бежит железо и само держит их над воздухом. Корабль цепляется за него магнитами и разгоняется.":"Iron runs round inside two tubes and holds them up above the air by itself. The ship grips it with magnets and gains speed.",
