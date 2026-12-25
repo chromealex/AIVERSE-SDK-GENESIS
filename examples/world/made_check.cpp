@@ -99,11 +99,11 @@ Roots roots(const made::C::Body& b) {
 }
 
 /// The bodies of all planets with a table of their speeds, for world_tread (do their feet stand on the ground?) and world_skin (is their skin whole when they move?).
-/// Of the kinds of the parts of a planet one in `few`, from `first` on: there are thousands.
+/// Of the kinds of the parts of a planet one in `few`, from `first` on: there are thousands. first -1: all trades (src/Trades.h) and nobody else.
 int bodies(const std::vector<std::pair<std::string,std::string>>& living, const std::string& to, int few, int first) {
     std::filesystem::create_directories(to); std::vector<std::string> rows(living.size()); std::atomic<int> smooth{0}, lame{0}, torn{0}; std::vector<std::thread> hands;
     for (std::size_t p=0;p<living.size();++p) hands.emplace_back([&,p] { made::List l; const planet::Json j(living[p].second); if (!made::read(j,l.in)) return; l.kinds=made::kinds(l.in);
-        for (std::size_t i=0;i<l.kinds.size();++i) { const auto& k=l.kinds[i]; if (k.realm>=0 && int(i)%(k.genome.roll ? std::min(few,5) : few)!=first%(k.genome.roll ? std::min(few,5) : few)) continue; const std::string name=living[p].first+"-"+std::to_string(i); auto body=made::C::make(k.genome); const auto& g=k.genome; using P=made::C::Plan;
+        for (std::size_t i=0;i<l.kinds.size();++i) { const auto& k=l.kinds[i]; if (first<0 ? !k.motion : k.realm>=0 && int(i)%(k.genome.roll ? std::min(few,5) : few)!=first%(k.genome.roll ? std::min(few,5) : few)) continue; const std::string name=living[p].first+"-"+std::to_string(i); auto body=made::C::make(k.genome); const auto& g=k.genome; using P=made::C::Plan;
             if (!g.guise && g.plan!=P::upright && g.plan!=P::home && g.plan!=P::seed && g.plan!=P::whirl) { static constexpr double least[]{.17,.27,.30,.17,.21,.38}; const auto look=rough(body,made::C::paint(body)); if (look.slope<least[int(g.cover)] || look.blank>.12) { ++smooth; std::printf("FAIL %s: the hide is too smooth, slope %.3f of %.3f, blank on %.1f %%\n",name.c_str(),look.slope,least[int(g.cover)],100*look.blank); } }
             if (const auto fault=feet(body);!fault.empty()) { ++lame; std::printf("FAIL %s: %s\n",name.c_str(),fault.c_str()); }
             if (const auto r=roots(body);r.loose || r.smeared>.28) { ++torn; std::printf("FAIL %s: %d horns, tines or claws start in the air, the skin is drawn out on %.0f %% of a leg\n",name.c_str(),r.loose,100*r.smeared); }
