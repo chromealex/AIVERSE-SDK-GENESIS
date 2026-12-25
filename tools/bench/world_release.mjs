@@ -1,12 +1,13 @@
 // Is the next scene slower than the one on the site? Twelve places people stop at, both scenes side by side in one run; to be asked before a release.
 //   node tools/bench/world_release.mjs NOW NEXT OUT.json [--card] [--phone] [--only forest,snow] [--rounds 4] [--size 320x200] [--shots DIR] [--rest DIR]
 //   node tools/bench/world_release.mjs --table OUT.json [...]
+//   node tools/bench/world_release.mjs --serve PORT DIR [--rest DIR]      the same page for another bench, world_pace.mjs with --webkit: http://127.0.0.1:PORT/bench.html
 // NOW and NEXT may carry an address: 'DIR?packs=1' opens the page with it, so one build is compared with itself under a switch.
 // NOW: a checkout of gh-pages. NEXT: another one (the branch site-check), or what examples/world/build.sh made, alone or as world/ in a folder beside alien/ and films/ of examples/site; what it lacks is taken from NOW. Needs playwright.
 // --rest DIR: two builds are compared with each other, and what both lack is taken from this checkout of gh-pages.
 // Ends with 0: may go out, 1: stop and look (the limits are below), 2: the measurement failed.
 // Without --card SwiftShader draws, a video card made of the processor: only the difference of the two scenes means something there, never the milliseconds.
-// --card: the installed Chrome on the real card, 1600x1000; there a place that no longer keeps 30 pictures a second stops the release too. --phone: the light settings of a phone.
+// --card: the installed Chrome on the real card, 1600x1000; there a place that no longer keeps 30 pictures a second stops the release too. --phone: the light settings of a phone. --thrift N: the step of view.thrift() both hold, where there is one.
 // How it is made fair: the clock of both pages stands at the same day and chance gives them the same numbers; a page draws only when it is asked to; both make the same small turns there
 // and back, in turns (now, next, next, now), so whoever else uses the machine disturbs both. A picture is over when a pixel of it has been read back: `ms` is all of it, `work` what
 // the page itself did, the rest the card. The number after ± tells how sure a difference is, percent; one inside it says nothing.
@@ -71,7 +72,7 @@ const PLACES = {
   // Among the trunks of a forest; turf from 30 and 10 centimetres, looking down at 45 degrees.
   'стволы Велоры': { extra: true, system: 'bench#0', go: { body: 'my-p2', lat: 2, lon: 100, distance: 8, tilt: 84, heading: 60 } },
   'дёрн 30 см': { extra: true, system: 'bench#0', go: { body: 'my-p2', lat: -31.459699, lon: 122.589501, distance: .42, tilt: 45 } }, 'дёрн 10 см': { extra: true, system: 'bench#0', go: { body: 'my-p2', lat: -31.459699, lon: 122.589501, distance: .14, tilt: 45 } },
-  'среди стволов': { extra: true, go: { body: 'earth', lat: 48.6, lon: 8.2, distance: 8, tilt: 82 } }, 'саванна': { extra: true, go: { body: 'earth', lat: -2.69, lon: 37.25, distance: 14, tilt: 83, heading: 168 } }, 'луг': { extra: true, go: { body: 'earth', lat: 47, lon: 8.5, distance: 3, tilt: 70 } }, 'Альпы': { extra: true, go: { body: 'earth', lat: 46.5, lon: 8, distance: 1500, tilt: 65 } },
+  'среди стволов': { extra: true, go: { body: 'earth', lat: 48.6, lon: 8.2, distance: 8, tilt: 82 } }, 'саванна': { extra: true, go: { body: 'earth', lat: -2.69, lon: 37.25, distance: 14, tilt: 83, heading: 168 } }, 'луг': { extra: true, go: { body: 'earth', lat: 47, lon: 8.5, distance: 3, tilt: 70 } }, 'Марс 100 м': { extra: true, go: { body: 'mars', lat: -14, lon: -170, distance: 200, tilt: 60 } }, 'Марс 1 м': { extra: true, go: { body: 'mars', lat: -14, lon: -170, distance: 3, tilt: 70 } }, 'луг 100 м': { extra: true, go: { body: 'earth', lat: 47, lon: 8.5, distance: 200, tilt: 60 } }, 'Альпы': { extra: true, go: { body: 'earth', lat: 46.5, lon: 8, distance: 1500, tilt: 65 } },
 };
 
 /// Before the page's own scripts: the same day, the same chance, and pictures only when they are asked for.
@@ -108,12 +109,12 @@ const PAGE = `<!doctype html><meta charset="utf-8"><base href="/"><style>html,bo
 GenesisWorld.mount(document.querySelector('canvas'), { solar: 'solar/', craft: 'craft/', live: null, aircraft: '', start: 'earth', jd: 2461213, workers: 2, lean: LEAN, globes: id => ['earth', 'mars', 'venus'].includes(id) ? 'atlas/' + id + '/globe/' : null }).then(v => { window.view = v; v.satellites(false); v.traffic({ planes: false, trains: false }); }, e => { window.failed = e.message; });</script>`;
 const TYPES = { html: 'text/html', js: 'text/javascript', json: 'application/json', css: 'text/css', wasm: 'application/wasm', webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png', svg: 'image/svg+xml' };
 /// One folder over the others: the first that has the file gives it.
-const serve = (dirs, page) => new Promise(ok => { const s = http.createServer((q, a) => {
+const serve = (dirs, page, port = 0) => new Promise(ok => { const s = http.createServer((q, a) => {
   const u = path.normalize(decodeURIComponent(q.url.split('?')[0])).replace(/^\/+/, ''), type = { 'content-type': TYPES[u.split('.').pop()] || 'application/octet-stream', 'accept-ranges': 'bytes' }; if (u === 'bench.html') { a.writeHead(200, { 'content-type': 'text/html' }); return a.end(page); }
   if (u === 'bench/systems.json') { a.writeHead(200, type); return a.end(fs.readFileSync(new URL('velora.json', import.meta.url))); }
   const f = dirs.map(([d, under]) => under ? u.startsWith(under) ? path.join(d, u.slice(under.length)) : '' : path.join(d, u)).find(f => f && fs.existsSync(f) && fs.statSync(f).isFile()); if (!f) { a.writeHead(404); return a.end(); }
   const b = fs.readFileSync(f), r = /bytes=(\d+)-(\d*)/.exec(q.headers.range || ''); if (!r) { a.writeHead(200, type); return a.end(b); } const from = +r[1], to = Math.min(b.length - 1, r[2] ? +r[2] : 1e12); a.writeHead(206, { ...type, 'content-range': `bytes ${from}-${to}/${b.length}` }); a.end(b.subarray(from, to + 1));
-}).listen(0, '127.0.0.1', () => ok(s)); });
+}).listen(port, '127.0.0.1', () => ok(s)); });
 const layers = (dir, under) => fs.existsSync(path.join(dir, 'world', 'world.js')) ? [[dir, ''], ...under] : [[dir, 'world/'], ...under];
 const split = a => { const i = a.indexOf('?'); return i < 0 ? [a, ''] : [a.slice(0, i), a.slice(i)]; };
 const about = dir => { const f = [path.join(dir, 'world', 'COMMIT.txt'), path.join(dir, 'COMMIT.txt')].find(f => fs.existsSync(f)); return f ? fs.readFileSync(f, 'utf8').slice(0, 9) : path.basename(path.resolve(dir)); };
@@ -142,8 +143,9 @@ const arrive = async (side, p, limit) => side.do(async ([p, limit]) => {
 const measure = (side, n) => side.do(async n => { const v = window.view, B = window.__bench; B.free = false; const f = await B.frames(n, i => v.turn(i < n / 2 ? 3 : -3, 0)); return { f, draws: Math.round(B.draws / n), kTris: Math.round(B.corners / n / 3000) }; }, n);
 
 export { PLACES, open, arrive, measure, layers };
-if (main) {
-  const card = flag('--card'), phone = flag('--phone'), rounds = +opt('--rounds', 4), only = opt('--only'), shots = opt('--shots'), rest = opt('--rest'), limit = +opt('--limit', 240) * 1000, [W, H] = opt('--size', card ? '1600x1000' : '320x200').split('x').map(Number), [a, b, out] = args, [now, askNow] = split(a || ''), [next, askNext] = split(b || '');
+if (main && args.includes('--serve')) { const port = +opt('--serve'), rest = opt('--rest'); await serve(layers(args[0], rest ? layers(rest, []) : []), PAGE.replace('LEAN', flag('--phone')), port); console.log(`http://127.0.0.1:${port}/bench.html`); }
+else if (main) {
+  const card = flag('--card'), phone = flag('--phone'), rounds = +opt('--rounds', 4), only = opt('--only'), shots = opt('--shots'), rest = opt('--rest'), thrift = +opt('--thrift', 0), limit = +opt('--limit', 240) * 1000, [W, H] = opt('--size', card ? '1600x1000' : '320x200').split('x').map(Number), [a, b, out] = args, [now, askNow] = split(a || ''), [next, askNext] = split(b || '');
   if (!out) { console.error('NOW NEXT OUT.json'); process.exit(2); }
   const require = createRequire(process.cwd() + '/'), { chromium } = require('playwright'), result = { now: about(now) + askNow, next: about(next) + askNext, card, phone, size: `${W}x${H}`, limits: LIMIT, start: {}, places: [] }, sides = {}; if (shots) fs.mkdirSync(shots, { recursive: true });
   try {
@@ -152,7 +154,7 @@ if (main) {
     for (const [name, p] of Object.entries(PLACES)) {
       if (only ? !only.split(',').includes(name) : p.extra) continue; const row = { name }, began = Date.now(), order = result.places.length % 2 ? ['next', 'now'] : ['now', 'next']; result.places.push(row);
       const once = async row => {
-        const come = async k => { const { load, share, waits } = await arrive(sides[k], p, limit); row[k] = { load: load / 1000, share, waits, works: [], rounds: [] }; }; if (card) for (const k of order) await come(k); else await Promise.all(order.map(come));      // without a card half the time goes on loading: both at once, two threads for each
+        const come = async k => { if (thrift) await sides[k].do(n => { if (view.thrift) view.thrift(n); }, thrift); const { load, share, waits } = await arrive(sides[k], p, limit); row[k] = { load: load / 1000, share, waits, works: [], rounds: [] }; }; if (card) for (const k of order) await come(k); else await Promise.all(order.map(come));      // without a card half the time goes on loading: both at once, two threads for each
         const small = {}; for (const k of order) small[k] = await sides[k].shot(shots && path.join(shots, `${name.replace(/[: ]+/g, '-')}-${k}.jpg`)); row.differs = +mean(small.now.map((x, i) => Math.abs(x - small.next[i]))).toFixed(1);
         // One round to warm up. Shadows are drawn anew every third, fourth or sixth picture, so a round is a dozen of them or several, up to four seconds of them where they are fast.
         const warm = {}; for (const k of order) warm[k] = await measure(sides[k], 12); const n = 12 * Math.min(10, Math.max(1, Math.round(4000 / 12 / mean(warm.now.f.map(x => x[0])))));
