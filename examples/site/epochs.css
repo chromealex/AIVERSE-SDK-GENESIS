@@ -60,3 +60,5 @@
 @media(min-width:821px) and (min-height:501px) and (max-width:1439px){.explore.near.ages>.spot{opacity:0;pointer-events:none}}
 @media(max-width:1100px){.epochs .fold{gap:7px;font-size:14px}.epochs:not(.past) .fold span{display:none}}
 @media(max-width:820px){.epochs.folded{margin:0 auto 18px}}
+/* A system of one's own: from afar its orbits hold the foot of the screen, and the scale stands over them; opened, it covers the word on their fate. */
+@media(min-width:821px){.explore.mine:not(.near) .epochs{bottom:144px}.explore.mine:not(.near) .epochs.folded{bottom:200px}.explore.mine.ages .forge-pill{opacity:0;pointer-events:none}}

@@ -190,11 +190,13 @@ function tick(now) {      // the whole history in a minute and a half, slower be
 
 // ---- the world on the screen ------------------------------------------------------------------------------
 async function come(w) {
-  const me = ++turn, s = scene(), sunny = w && w.sun && !w.candidate && window.GenesisStarLives, known = w && (w.set === 'solar' || where(w) || sunny) && !(w.kind === 'craft'); if (!w || !s || !s.view || !s.view.era) return;
+  const me = ++turn, s = scene(), sunny = w && w.sun && !w.candidate && window.GenesisStarLives, known = w && (w.set === 'solar' || where(w) || sunny || w.past) && !(w.kind === 'craft'); if (!w || !s || !s.view || !s.view.era) return;
   if (w.kind === 'craft') { if (t != null) set(null); el.hidden = true; return; }      // craft belong to our days
   if (!known) { if (t != null) { set(null); } el.hidden = true; return; }
+  if (w.past && w !== world) { if (t != null) set(null); el.hidden = true; }      // the history of a planet of one's own takes seconds to work out
   if (t != null && solar() && w.set === 'solar' && gone(w.id, t)) set(null);      // who asks for a world that is no more gets it as it is today
-  await Promise.all([script('world/era.js'), script(sunny ? 'world/lives.js' : 'atlas/time.js')]); const b = where(w), next = sunny ? GenesisStarLives.story(w) : b ? await tale(b).catch(() => null) : null; if (me !== turn) return;
+  await Promise.all([script('world/era.js'), script(sunny ? 'world/lives.js' : 'atlas/time.js')]); let b = where(w); const next = sunny ? GenesisStarLives.story(w) : w.past ? await w.past() : b ? await tale(b).catch(() => null) : null; if (me !== turn) return;
+  if (w.past) { if (!next) { el.hidden = true; world = null; return; } b = next.made.base; mine(next); }
   if (sunny && !next) { if (t != null) set(null); el.hidden = true; return; }      // a star of another sort: nobody has worked out its life here
   if (sunny && next === story && world) { world = w; shine.R = (w.radiusKm || 0) * 1000; shine.since = 0; el.hidden = false; dress(); if (t != null) draw(); else words(); return; }      // from star to star of one system the moment stays
   if (stars()) { story.set(null); view.lives(null); t = null; }
@@ -204,6 +206,11 @@ async function come(w) {
   const same = world && (world.set === 'solar') === (w.set === 'solar') && (w.set === 'solar' || world.id === w.id), left = world; if (!same && t != null) { view.era(null, left.id); t = null; }
   view = s.view; world = w; shine.R = (w.radiusKm || 0) * 1000; shine.since = 0; story = next; base = b; el.hidden = false; dress(); if (t != null) draw(); else { told = null; quiet = true; } words();
 }
+// A planet put together on the page (forge/past.js): its maps are made here, one after another; the track takes its colours from them as they come.
+let still = null; function mine(next) {
+  if (still === next) return; still = next; let wait = 0; next.made.onpaint(() => { wait = wait || setTimeout(() => { wait = 0; if (story === next && !el.hidden) dress(); }, 600); }); if (!matchMedia('(pointer:coarse)').matches) setTimeout(() => { if (story === next) next.made.ahead(); }, 2500);
+}
+addEventListener('genesis:past', e => { const w = e.detail.world; if (!window.GENESIS_EXPLORE || window.GENESIS_EXPLORE.at !== w.id) return; if (t != null && world === w) set(null); come(w).catch(x => console.warn(x)); });
 addEventListener('genesis:leave', e => { const w = e.detail && e.detail.world; if (world && w && !el.hidden) come(w).catch(x => console.warn(x)); });
 addEventListener('genesis:land', e => { if (e.detail.world !== world || el.hidden) come(e.detail.world).catch(x => console.warn(x)); else if (t != null) draw(); });
 T.onchange(() => { if (world && !el.hidden) { dress(); if (t != null) draw(); } }, 2);
