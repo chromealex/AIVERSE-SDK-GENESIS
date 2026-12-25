@@ -6,7 +6,6 @@ Run it after tools/world/alien.py, and when the numbers of a planet, src/Nation.
 What a hand may set stays as it is: people, satellites, station, everyDays, first, turn, fire.
 """
 import json
-import re
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -42,7 +41,10 @@ def main(exe, check):
         wrong += 1
         said = '"spaceport":' + json.dumps(new, separators=(",", ":"))
         at = text.index(f'"id":"{p["id"]}",') + len(f'"id":"{p["id"]}",')
-        text = text[:at] + re.sub(r'^"spaceport":\{(?:[^{}]|\{[^{}]*\})*\},', "", text[at:], count=1)
+        if was:  # wherever it stood among the words of the planet
+            old = text.index('"spaceport":', at)
+            end = old + len('"spaceport":') + json.JSONDecoder().raw_decode(text[old + len('"spaceport":'):])[1]
+            text = text[:old].rstrip(",") + text[end:] if text[end] == "}" else text[:old] + text[end + 1:]
         text = text[:at] + said + "," + text[at:]
     json.loads(text)
     if check:
