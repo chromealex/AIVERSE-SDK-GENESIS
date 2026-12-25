@@ -1672,6 +1672,13 @@ async function mount(canvas, o) {
     },
     /// All bodies of the system a body belongs to, rows [id, what it goes round]; the star first, round null.
     kin(body = this.state().body) { const B = scene.bodies, root = i => { while (B[i].parent >= 0) i = B[i].parent; return i; }, i = names.indexOf(body); if (i < 0) return []; const r = root(i); return B.flatMap((b, k) => root(k) === r && called(k) ? [[called(k), b.parent >= 0 ? called(b.parent) : null]] : []); },
+    /// The ground of a planet that came with its numbers alone, as the files of a globe: {info, files: {'height.bin', 'ground.jpg'}}, addresses good until free(). Made here if nobody
+    /// has been there, a second or two; null: it has none, or its files lie on the server.
+    async ground(id) {
+      await seed(id); const g = made[id]; if (!g) return null; const { relief, pictures } = g.files.ready, { width: w, height: h, blob } = pictures[1], rgb = new Uint8Array(await blob.arrayBuffer()), o = new ImageData(w, h); for (let i = 0; i < w * h; i++) { o.data.set(rgb.subarray(i * 3, i * 3 + 3), i * 4); o.data[i * 4 + 3] = 255; }
+      const c = new OffscreenCanvas(w, h); c.getContext('2d').putImageData(o, 0, 0); const files = { 'height.bin': URL.createObjectURL(await new Response(relief.stream().pipeThrough(new CompressionStream('deflate'))).blob()), 'ground.jpg': URL.createObjectURL(await c.convertToBlob()) };
+      return { info: g.info, files, free: () => Object.values(files).forEach(u => URL.revokeObjectURL(u)) };
+    },
     /// Is the body there at the age shown?
     there(id) { const q = this.past && this.past.bodies && this.past.bodies[id]; return !q || q[0] > 0; },
     layout(a) { const n = this.anchor = { x: .5, y: .5, radius: .37, ...this.anchor, ...a }; M._world_layout(n.x, n.y, n.radius); return this; },
