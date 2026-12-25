@@ -5700,4 +5700,13 @@ GENESIS_LANG({
 "Что здесь увидеть":"What to see here",
 "Что здесь увидеть: {n}":"What to see here: {n}",
 "Таких миров никто не видел. Климат посчитала модель GENESIS, остальное придумали мы.":"Nobody has seen worlds like these. The GENESIS model worked out the climate, the rest we made up.",
+"Светящаяся пещера":"Glowing cave",
+"Подводный зал":"Undersea hall",
+"Ледяной грот":"Ice grotto",
+"Кристальная пещера":"Crystal cave",
+"Пещера с озером под проломом. Светятся грибы и нити на своде.":"A cave with a lake under a collapsed roof. Fungi and threads on the ceiling glow.",
+"Затопленный зал под дном моря. Вход в него сверху, через пролом.":"A flooded hall beneath the sea floor. You enter from above, through a hole.",
+"Грот в леднике. Дневной свет проходит сквозь лёд.":"A grotto in a glacier. Daylight comes through the ice.",
+"Полость в камне, где выросли кристаллы.":"A hollow in the rock where crystals have grown.",
+"Нажмите ещё раз, чтобы пройти дальше. Это место придумано, условия для него взяты из модели планеты.":"Press again to go further in. This place is imagined; the conditions for it come from the planet’s model.",
 });

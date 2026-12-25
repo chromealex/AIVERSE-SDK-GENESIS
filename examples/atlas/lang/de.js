@@ -5797,4 +5797,13 @@ GENESIS_LANG({
 "Что здесь увидеть":"Was es hier zu sehen gibt",
 "Что здесь увидеть: {n}":"Was es hier zu sehen gibt: {n}",
 "Таких миров никто не видел. Климат посчитала модель GENESIS, остальное придумали мы.":"Solche Welten hat niemand gesehen. Das Klima hat das Modell GENESIS berechnet, den Rest haben wir erfunden.",
+"Светящаяся пещера":"Leuchtende Höhle",
+"Подводный зал":"Unterwasserhalle",
+"Ледяной грот":"Eisgrotte",
+"Кристальная пещера":"Kristallhöhle",
+"Пещера с озером под проломом. Светятся грибы и нити на своде.":"Eine Höhle mit einem See unter der eingestürzten Decke. Pilze und Fäden an der Decke leuchten.",
+"Затопленный зал под дном моря. Вход в него сверху, через пролом.":"Eine geflutete Halle unter dem Meeresboden. Der Eingang liegt oben, in einem Einbruch.",
+"Грот в леднике. Дневной свет проходит сквозь лёд.":"Eine Grotte im Gletscher. Das Tageslicht dringt durch das Eis.",
+"Полость в камне, где выросли кристаллы.":"Ein Hohlraum im Gestein, in dem Kristalle gewachsen sind.",
+"Нажмите ещё раз, чтобы пройти дальше. Это место придумано, условия для него взяты из модели планеты.":"Tippen Sie noch einmal, um weiterzugehen. Dieser Ort ist erdacht, die Bedingungen dafür stammen aus dem Modell des Planeten.",
 });
