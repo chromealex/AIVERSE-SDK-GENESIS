@@ -358,7 +358,7 @@ vec3 waveWater(vec3 at_,vec2 way,float s,float h,float dist,vec3 d,vec3 up,vec3 
   float met=waveMet(R,s,h,Y,up,east,.12); if(met>0.){ vec3 a=vec3(0.), A=vec3(1.); if(s<-3.*sForm.y) airThrough(d,dist,a,A); mirror=mix(mirror,waveFar(waveWall(airSunAt(r,mu)*cloudLit(at_,1.),sky,up,east),at_,s,R,up,east,a,A),met); }
   // The star on it: a broad sheen of all the ripples together, sparks only under the eye. Each ripple by itself would make a net of flat bright spots.
   vec3 H=normalize(V+S), Ng=normalize(mix(normalize(up-east*hs-north*hy),N,mix(.22,.45,smoothstep(.02,.6,pixel)))), glit; { float a2=.075+lost*.9, ch=max(dot(Ng,H),1e-3), c2=ch*ch, Dg=exp(-(1.-c2)/(c2*a2))/(3.14159*a2*c2*c2), F=.02+.98*pow(1.-max(dot(V,H),0.),5.), ns=max(dot(Ng,S),0.), g0=F*Dg/(4.*max(nv,.2)*max(ns,.1)+.02)*ns*(.75+.35*drawn(vec2(128.,64.),a0+sDrift[1].yx));
-    g0*=.42; g0+=pow(max(dot(N,H),0.),900.)*.8*smoothstep(.25,.03,pixel); glit=E*g0*.12/(g0+.12); if(starHalf()>0.) glit=E*starDisc(R,sY.xyz*sAt.y+sZ.xyz*sAt.x,.07+1.3*sqrt(lost))*fr; }
+    g0*=.42; g0+=pow(max(dot(N,H),0.),900.)*.8*smoothstep(.25,.03,pixel); glit=E*g0*.12/(g0+.12); if(starHalf()>0.) glit=.4*E*starDisc(R,sY.xyz*sAt.y+sZ.xyz*sAt.x,.07+1.3*sqrt(lost))*fr; }
   float ns=max(dot(N,S),0.);
   // Cold grey-green water that carries the silt it has torn off the bed; only the last metres under the crest are thin enough to glow with the star behind them.
   float back=max(dot(d,S),0.), sun=cloudLit(at_,1.); vec3 Es=airSunAt(r,mu)*sun, body=vec3(.020,.034,.036)/3.14159*Ed;
@@ -403,7 +403,7 @@ void main(){ vec3 d=normalize(vRay); float R=sX.w, H=max(sZ.w,.02), b=dot(d,sZ.x
   vec3 up=normalize(vPos*sY.w+aEye.xyz), north=normalize(sY.xyz-up*dot(sY.xyz,up)), east=cross(north,up);
   float z=max(-dot(d,up),1e-4), share=waveMet(d+2.*up*z,s,0.,Y,up,east,.10);
   float nv=clamp(z+.05,0.,1.), fr=.02+.98*pow(1.-nv,5.), mu=dot(S0(),up); float open=cloudLit(vPos,1.); vec3 E=airSunAt(aSize.x,mu)*open*max(mu,0.), sky=skyAt_(mu,vPos);
-  float dir=dot(E,vec3(.33)), dif=dot(sky,vec3(.33)), mirror=fr*(dif*.38+dot(airSunAt(aSize.x,max(mu,.02)),vec3(.33))*open*starDisc(d+2.*up*z,sY.xyz*sAt.y+sZ.xyz*sAt.x,.14)), bed=(1.-fr)*.028*(dir+dif), a=share*mirror/max(mirror+bed,1e-6), dark=(1.-waveClear(s,0.,Y,up,east))*(1.-fr*.55)*dir/max(dir+dif,1e-6);
+  float dir=dot(E,vec3(.33)), dif=dot(sky,vec3(.33)), mirror=fr*(dif*.38+dot(airSunAt(aSize.x,max(mu,.02)),vec3(.33))*.4*open*starDisc(d+2.*up*z,sY.xyz*sAt.y+sZ.xyz*sAt.x,.14)), bed=(1.-fr)*.028*(dir+dif), a=share*mirror/max(mirror+bed,1e-6), dark=(1.-waveClear(s,0.,Y,up,east))*(1.-fr*.55)*dir/max(dir+dif,1e-6);
   vec3 hL,hT; airThrough(d,dist,hL,hT); float fade=smoothstep(-22.,-15.,s/sForm.x*1.), k=(1.-(1.-a)*(1.-dark))*fade; vec3 L=waveFar(waveWall(airSunAt(aSize.x,mu)*open,sky,up,east),vPos,s,d+2.*up*z,up,east,hL,hT)*share*fr*fade;
   vec4 bed0=texture(tBed,gl_FragCoord.xy*sLens.xy); vec4 c=vec4(rtsEncodeScene(L*hT+hL*k),k);
   float pixel=dist*sForm.w/max(z,.03);

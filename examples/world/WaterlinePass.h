@@ -59,7 +59,7 @@ void main(){
     vec3 mirror=toBed(m,onScreen(m),up,E,t,6.);
     // The window of the sky. Slopes too small to see soften its edge: past it the ray along the water is taken, for a part of them.
     float ci=max(dot(b,M),0.), in_=1.-1.7769*(1.-ci*ci), ct=sqrt(max(in_,.0015)); vec3 r=normalize(b*1.333-M*(1.333*ci-ct)); float e=(1.333*ci-ct)/(1.333*ci+ct), f=(1.333*ct-ci)/(1.333*ct+ci), F=clamp(.5*(e*e+f*f),0.,1.);
-    L=mix(mirror,(skyAt(r,up,1.)+seaDisc_(r,up,1.))*1.07,(1.-F)*smoothstep(-.05,.09,in_));
+    L=mix(mirror,(skyAt(r,up,1.)+2.*seaDisc_(r,up,1.))*1.07,(1.-F)*smoothstep(-.05,.09,in_));
     L=L*exp(-uLost.rgb*t)+waterGlow(b,t,z0,up,E);
   }
   L*=lWhite.rgb*(1.-.62*smoothstep(-rim*.9,rim*.55,g));

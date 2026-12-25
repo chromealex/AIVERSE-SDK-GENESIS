@@ -69,7 +69,10 @@ public:
             // The disc of a black hole is no point (CloudAir::disc): no narrow path of light lies on the water, its mirror shows the disc itself, softened by the waves; under clouds a wide dim glow. Its brightest is held to what the picture of the disc shows (Holes.h).
             // step(): the engine's glitter of the star is the only one that asks it below.
             "float seaStep_(float a,float b){ return starHalf()>0.?0.:step(a,b); }\n"
-            "vec3 seaDisc_(vec3 R,vec3 up,float lod){ if(starHalf()<=0.) return vec3(0.); float mu=dot(up,aTo.xyz), sg=(exp2(lod)-1.)/28., open=clamp(seaOpen_(),0.,1.), k=open*starDisc(R,vec3(0.,1.,0.),.03+1.3*sg)+(1.-open)*.3*starDisc(R,vec3(0.,1.,0.),.45); return airSun(aSize.x,max(mu,.02))*smoothstep(-.3,.05,mu)*k/(1.+k*.6); }\n"
+            // Waves draw the mirror image out up and down, hardly aside: five looks along the way up.
+            "vec3 seaDisc_(vec3 R,vec3 up,float lod){ if(starHalf()<=0.) return vec3(0.); const vec3 P=vec3(0.,1.,0.); float mu=dot(up,aTo.xyz), sg=(exp2(lod)-1.)/28., open=clamp(seaOpen_(),0.,1.), b=.03+min(.15*sg,.05); vec3 t=up*min(.8*sg,.25);\n"
+            "  float k=.28*starDisc(R,P,b)+.22*(starDisc(normalize(R+t*.6),P,b)+starDisc(normalize(R-t*.6),P,b))+.14*(starDisc(normalize(R+t*1.4),P,b)+starDisc(normalize(R-t*1.4),P,b));\n"
+            "  k=mix(.3*starDisc(R,P,.45),k,open); return airSun(aSize.x,max(mu,.02))*smoothstep(-.3,.05,mu)*.25*k/(1.+k*.35); }\n"
             // The engine knows one star: what the others give to level water comes with the light of the sky.
             "#ifdef SUNS\nvec3 seaStar_(float r,float mu){ airUp=normalize(aEye.xyz+seaPlace_()); vec3 l=airClose(r,mu)*seaOpen_(); airUp=vec3(0.); return l; }\n"
             "vec3 seaSkies_(float mu){ airUp=normalize(aEye.xyz+seaPlace_()); vec3 l=airSky(mu); for(int i=0;i<SUNS;i++) if(airApart(i)){ float m=dot(airUp,aMore[i].xyz); l+=moreSun(i,aSize.x,m)*max(m,0.)*.95; } airUp=vec3(0.); return l; }\n#define airSky seaSkies_\n"
