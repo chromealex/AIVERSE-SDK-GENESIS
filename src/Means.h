@@ -9,7 +9,7 @@
 #include "Choice.h"
 
 namespace aiverse::genesis::means {
-struct Means { shelter::Time time; cells::Hands hands; double dense=0, reach=0, gathered=1; };      // dense: people a km2 of land; reach: how many the land within a walk feeds; gathered: share of food that nobody planted
+struct Means { shelter::Time time; cells::Hands hands; double dense=0, reach=0, gathered=1; double liftHoursJ=0, ropePa=0; };      // dense: people a km2 of land; reach: how many the land within a walk feeds; gathered: share of food that nobody planted; liftHoursJ, ropePa: what raising costs by machine and what their ropes bear, 0 till somebody has them
 
 inline Means of(const choice::Home& home, const choice::Story& s, const shelter::Body& b, double year) {
     Means m; if (s.years.empty()) return m; const choice::Year* y=&s.years.front(); for (const auto& q:s.years) if (q.year<=year) y=&q;
