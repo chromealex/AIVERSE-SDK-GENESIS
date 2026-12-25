@@ -136,10 +136,11 @@ function fold() { const e = $('.story'), p = $('.story p'); e.classList.toggle('
 $('.story').addEventListener('click', () => { if (!$('.story').classList.contains('more')) return; $('.story').classList.toggle('whole'); fold(); }); addEventListener('resize', () => { if (!el.hidden) fold(); });
 let hushed = -1e9, quiet = 0, pace = 0;
 const step = way => way < 0 ? [...CHAPTERS].reverse().find(c => c.s < s - 1.2) : CHAPTERS.find(c => c.s > s + .05);
+// The film keeps the time of the clock down to four pictures a second, for the teller does; after a longer stop it goes on from where it was.
 function tick(now) {
-  raf = requestAnimationFrame(tick); const dt = Math.min(.1, Math.max(0, now - then) / 1000), was = s; then = now; pace = dt;
+  raf = requestAnimationFrame(tick); const dt = Math.min(.25, Math.max(0, now - then) / 1000), was = s; then = now; pace = dt;
   if (!hand.on && (hand.turn || hand.tilt || hand.near !== 1)) { const k = Math.exp(-3.2 * dt); hand.turn *= k; hand.tilt *= k; hand.near **= k; if (Math.abs(hand.turn) + Math.abs(hand.tilt) + Math.abs(hand.near - 1) < .01) { hand.turn = hand.tilt = 0; hand.near = 1; } }
-  const stands = holds(now, dt); if (playing && !stands) { s = Math.min(C.END, s + dt); if (s >= C.END) play(false); }
+  const stands = holds(now, dt), idle = !playing || stands; if (idle !== tick.idle) view.stands(tick.idle = idle); if (playing && !stands) { s = Math.min(C.END, s + dt); if (s >= C.END) play(false); }
   spin += ((playing ? .022 : .008) * (calm ? 0 : 1) - spin) * Math.min(1, dt * 2); const landed = descend(); view.moment(C.moment(s, !!visit && !!visit.goes), spin); sound.at(s, playing); voice.at(s, playing);
   const x = s / C.END * 100; if (Math.abs(x - tick.x) > .005) { tick.x = x; $('.knob').style.left = $('.track').style.width = x + '%'; if (+input.value !== Math.round(s * 100)) input.value = Math.round(s * 100); }
   if (sound.on && sound.ctx && sound.ctx.state !== 'running') { hushed = now; quiet = quiet || now; } else quiet = 0; const ask = $('.quiet'), dumb = quiet > 0 && now - quiet > 1200; if (ask.hidden === dumb) ask.hidden = !dumb;
@@ -284,23 +285,26 @@ function rehearse() {
 }
 /// Over a visit that cannot be: the half second of the story it stands for goes by at the pace of the rest, so the picture does not jump, no words of it are shown, and the teller ends the line he is in.
 function leap(to) { s = Math.min(to, Math.max(s, C.full(C.bare(s) + pace))); voice.leap(s); wrote = then; }
+/// Whoever leads the slider over the film comes past many places. None of them is made ready before the hand has stood for half a second: each beginning is seconds of work, and it would only be thrown away.
+let sought = -1e9; const settled = () => performance.now() - sought > 500, lost = v => v ? !v.goes && (v.late || v.never) : settled();
 /// A visit that ends without a place (no such list, no net) is never waited for.
 function begin(f) { f().catch(e => console.warn(e)); const v = visit; if (v && !v.was) v.never = true; }
 /// Each place the film visits, and how long it stays there. If the place is not ready by then, the film waits over it, PATIENCE seconds at most, instead of leaving it out: always just before the visit, or right where somebody has wound to.
 const PATIENCE = 30, STAYS = () => [[C.DIVE, C.LONG], [C.EYES, C.EYED], ...Object.values(C.GIANTS).map(g => [g.at, g.long]), ...Object.values(TOURS).map(q => [q.at, q.long]), ...Object.values(C.TODAY)];
 function holds(now, dt) {
   const due = playing && !calm && STAYS().some(([a, long]) => s >= a - .05 - dt && s < a + long - 3), v = visit, wait_ = due && v && !v.goes && !v.ready && !v.never && !v.late, w = $('.wait');
+  if (due && !v && !settled()) return true;
   if (wait_ && !v.held) v.held = now; if (wait_ && now - v.held > PATIENCE * 1000) v.late = true; if (due && v && v.ready && !v.late) v.goes = true;
-  const told_ = !!wait_ && now - v.held > 1200; if (w.hidden === told_) { w.hidden = !told_; w.textContent = told_ ? T('Загружаю данные…') : ''; } return !!wait_ && !v.late;
+  const told_ = !!wait_ && now - v.held > 600; if (w.hidden === told_) { w.hidden = !told_; w.textContent = told_ ? T('Загружаю данные…') : ''; } return !!wait_ && !v.late;
 }
 /// The picture that is seen melts into the other one: `change` is made in the moment the old one has been laid over it.
 function melt(v, change) { if (v.melts) return; v.melts = true; view.melt().catch(() => null).then(c => { v.melts = false; if (visit === v) change(); if (c) c.fade(); }); }
 function descend() {
   if (s > C.RING - ROUND && s < C.NEPTUNE + C.PASS) return round(); if (s > C.TODAY.mars[0] - NIGH && s < C.TODAY.venus[0] + C.TODAY.venus[1]) return neighbours(); for (const k in TOURS) if (s > TOURS[k].at - LEAD && s < TOURS[k].at + TOURS[k].long) return tour(k); if (visit && visit.kind) part();
-  const near = DIVES() && s > C.DIVE - AHEAD && s < C.EYES + C.EYED, g = C.ground(s), eyes = s - C.EYES; if (near && !visit && !calm) begin(prepare); else if (!near && visit) part();
+  const near = DIVES() && s > C.DIVE - AHEAD && s < C.EYES + C.EYED, g = C.ground(s), eyes = s - C.EYES; if (near && !visit && !calm && settled()) begin(prepare); else if (!near && visit) part();
   // Whether it goes all the way down is settled before, once.
   if (visit && !visit.late && (s < C.DIVE + .1 || visit.ready && s < C.DIVE + C.CLOUD[0] && !playing || g >= 0 && !playing && visit.ready)) visit.goes = visit.ready;
-  if (eyes > 0 && eyes < C.EYED && playing && (!visit || !visit.goes && (visit.late || visit.never))) { leap(C.EYES + C.EYED); return false; }
+  if (eyes > 0 && eyes < C.EYED && playing && lost(visit)) { leap(C.EYES + C.EYED); return false; }
   if (visit && eyes > -LEADS && eyes < C.EYED) return beheld(visit, eyes); if (visit && visit.eyes) forgo(visit);
   const v = visit, wants = !!v && !!v.goes && g >= 0; if (v) {
     if (v.seen) { graze(v, g < 0 ? s < C.DIVE + C.CLOUD[0] ? 0 : STAY : g * STAY); view.ride(pose(v, clamp(g < 0 ? s < C.DIVE + C.CLOUD[0] ? 0 : 1 : g, 0, 1))); }
@@ -322,9 +326,9 @@ async function ripen(k) {
   mine.ready = true; if (!mine.seen) view.aside(0);
 }
 function tour(k) {
-  const { at, long, shots } = TOURS[k], t = s - at, w = $('.mist'), end = long - .9; if (visit && visit.kind !== k) part(); if (!visit && !calm) begin(() => ripen(k));
+  const { at, long, shots } = TOURS[k], t = s - at, w = $('.mist'), end = long - .9; if (visit && visit.kind !== k) part(); if (!visit && !calm && settled()) begin(() => ripen(k));
   if (visit && (t < .1 || visit.ready && !playing)) visit.goes = visit.ready;
-  if (t > 0 && playing && (!visit || !visit.goes && (visit.late || visit.never))) { leap(at + long); return false; }
+  if (t > 0 && playing && lost(visit)) { leap(at + long); return false; }
   const seen = !!visit && !!visit.goes && t >= shots[0][0] && t < end; if (visit) { if (seen) { const i = shots.findLastIndex(q => q[0] <= t), [a, id, from, to] = shots[i], b = i + 1 < shots.length ? shots[i + 1][0] : end, g = (t - a) / (b - a), base = visit.bases[id], go = n => (from[n] || 0) + ((to[n] || 0) - (from[n] || 0)) * g;
       if (visit.at !== id) { visit.at = id; view.show(id, false); }
       view.ride({ body: id, lat: clamp(base.lat + go('up') * (base.lat > 45 ? -1 : 1) + hand.tilt, -89.9, 89.9), lon: base.lon + go('round') + hand.turn, distance: from.far * (to.far / from.far) ** g * Math.max(1, 1.3 * el.clientHeight / el.clientWidth) * hand.near, tilt: 0, heading: 0 }); }
@@ -351,14 +355,16 @@ function over(id, t) { visit.at = id; view.ride(flown(id, t)); view.sunOver(...N
 async function near() {
   const mine = visit = { kind: 'near', ready: false, was: null, at: '' }, x = window.GENESIS_EXPLORE, gone = () => visit !== mine; if (x.at !== 'earth') return;
   const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1);
-  for (const id of ['venus', 'mercury', 'mars']) { await view.show(id, false); if (gone()) return; while (view.state().body !== id) { await wait(80); if (gone()) return; }
+  // What the film is past already is left out, and where it is at one of them already, only that one is waited for: whoever winds to Venus waits for Venus.
+  const left = Object.keys(NEAR).filter(id => s < C.TODAY[id][0] + C.TODAY[id][1]), first = left[0], hurry = !!first && s > C.TODAY[first][0] - 8;
+  mine.made = hurry ? [first] : left.reverse(); for (const id of mine.made) { await view.show(id, false); if (gone()) return; while (view.state().body !== id) { await wait(80); if (gone()) return; }
     for (const [t] of [...NEAR[id].way].reverse()) { const from = performance.now(); for (let still = 0; still < 2 && performance.now() - from < 5000;) { if (mine.seen) return; over(id, t); await wait(120); if (gone()) return; still = view.state().share >= .97 && !view.building ? still + 1 : 0; } } }
   mine.ready = true; if (!mine.seen) view.aside(0);
 }
 function neighbours() {
-  if (visit && visit.kind !== 'near') part(); if (!visit && !calm) begin(near); const v = visit, id = Object.keys(NEAR).find(k => s < C.TODAY[k][0] + C.TODAY[k][1]), [at, long] = C.TODAY[id], t = s - at, w = $('.mist'); if (w.style.opacity !== '0') w.style.opacity = '0';
+  const id = Object.keys(NEAR).find(k => s < C.TODAY[k][0] + C.TODAY[k][1]); if (visit && (visit.kind !== 'near' || visit.made && !visit.made.includes(id))) part(); if (!visit && !calm && settled()) begin(near); const v = visit, [at, long] = C.TODAY[id], t = s - at, w = $('.mist'); if (w.style.opacity !== '0') w.style.opacity = '0';
   if (v && v.ready && (t < .1 || !playing)) v.goes = true;
-  if (t > 0 && playing && (!v || !v.goes && (v.late || v.never))) { leap(at + long); return false; }
+  if (t > 0 && playing && lost(v)) { leap(at + long); return false; }
   const wants = !!v && !!v.goes && t >= .15 && t < long - .75; if (!v) return false;
   if (v.goes && !v.melts && (v.seen ? t >= 0 : t > -5)) over(id, t); else if (v.seen && t < 0) { v.seen = false; view.aside(1); el.classList.remove('ground'); }      // the next one waits at its first place behind the film
   if (v.goes && !v.seen && !v.melts) { const k = t > -5 ? 1 : 0; if (v.wakes !== k) { v.wakes = k; view.aside(k); } }
@@ -367,10 +373,10 @@ function neighbours() {
 }
 /// Through the giants. The film and the scene stand on the same way (C.railed): the one melts into the other out in space, where both show the same planet from the same place.
 function round() {
-  const [id, g] = Object.entries(C.GIANTS).find(([, q]) => s < q.at + q.long), t = s - g.at, w = $('.mist'); if (w.style.opacity !== '0') w.style.opacity = '0'; if (visit && visit.kind !== 'giants') part(); if (!visit && !calm) begin(gather);
+  const [id, g] = Object.entries(C.GIANTS).find(([, q]) => s < q.at + q.long), t = s - g.at, w = $('.mist'); if (w.style.opacity !== '0') w.style.opacity = '0'; if (visit && visit.kind !== 'giants') part(); if (!visit && !calm && settled()) begin(gather);
   const v = visit, on = !!C.rail(s); if (v && (t < .1 || v.ready && !playing)) v.goes = v.ready;
   // The scene did not come in time: the film leaves these seconds out. The story stands in them, so nothing jumps in the picture.
-  if (t > 0 && playing && (!v || !v.goes && (v.late || v.never))) { leap(g.at + g.long); return false; }
+  if (t > 0 && playing && lost(v)) { leap(g.at + g.long); return false; }
   if (!v) return false; const wants = !!v.goes && on;
   if (v.seen) { const q = borne(clamp(s, g.at + .05, g.at + g.long)); if (q && (wants || q.id === v.at)) { v.at = q.id; view.rail(q); } }
   else if (v.ready && v.at !== id && t > -5) { v.at = id; view.aside(1); view.rail(C.railed(g.at + g.air[0] + .05)); }      // the next planet is made ready while the film flies there
@@ -383,7 +389,7 @@ function play(on, told_) { if (on && !told_ && (s >= C.END - .01 || s < .05)) re
 let before = false; async function preface() {
   if (before) return; before = true; const me = opening, c = window.GENESIS_PREFACE && window.GENESIS_PREFACE(); play(false); seek(0);
   try { while (c && !c.read) { await wait(60); if (me !== opening || c.off) return; } if (c) c.hush(); await voice.ready(); await wait(calm ? 0 : 700); if (me !== opening) { if (c) c.drop(); return; } if (c) c.lift(calm ? 0 : 500); play(true, true); $('.run').focus({ preventScroll: true }); } finally { before = false; } }
-function seek(to) { s = clamp(to, 0, C.END); if (visit) visit.held = visit.late = 0; wrote = 0; homeward(); }
+function seek(to) { sought = performance.now(); s = clamp(to, 0, C.END); if (visit) visit.held = visit.late = 0; wrote = 0; homeward(); }
 function homeward() { if (!hand.on) return; hand.on = false; hand.turn = ((hand.turn + 180) % 360 + 360) % 360 - 180; if (view) view.roam(); }
 
 // ---- the hand: that of a video ----------------------------------------------------------------------------------------
@@ -399,8 +405,10 @@ for (const n of ['pointerup', 'pointercancel']) air.addEventListener(n, e => { d
 air.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); touch(0, 0, Math.exp(clamp(e.deltaY * (e.deltaMode === 1 ? 16 : 1), -120, 120) * (e.ctrlKey ? .008 : .0022)), { x: e.clientX, y: e.clientY }); }, { passive: false });
 air.addEventListener('click', () => { if (dragged) return void (dragged = false); if (playing && performance.now() - hushed < 700) return void (hushed = -1e9); play(!playing); });
 new ResizeObserver(() => el.style.setProperty('--deck', el.clientHeight - $('.deck').offsetTop + 'px')).observe($('.deck'));      // the words «Powered by» stand right above it
-input.addEventListener('input', () => { play(false); seek(input.value / 100); });
-input.addEventListener('change', () => { if (s < 2.5) preface(); });
+// As in any video: the film stands while the slider is led, and goes on from there if it was running.
+let ran = null; const go_on = () => { const was = ran; ran = null; if (was === null) return; if (s < 2.5) preface(); else if (was && s < C.END - .01) play(true, true); };
+input.addEventListener('input', () => { ran ??= playing; play(false); seek(input.value / 100); });
+for (const n of ['change', 'pointerup', 'pointercancel']) input.addEventListener(n, go_on);
 el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('shut')) close(); else if (b.classList.contains('worlds')) onward(); else if (b.classList.contains('mine')) close().then(() => { const tab = document.querySelector('#sets [data-set=mine]'); if (tab) tab.click(); }); else if (b.classList.contains('hear')) { const dumb = sound.on && performance.now() - hushed < 700; hushed = -1e9; sound.set(dumb || !sound.on); wrote = 0; }      // silent though it is on: the press brings the sound, it does not switch it off
   else if (b.classList.contains('tell')) { if (sound.on) voice.set(!voice.on); else { sound.set(true); voice.set(true); } wrote = 0; }

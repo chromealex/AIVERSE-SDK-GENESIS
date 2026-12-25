@@ -414,7 +414,7 @@ function ahead(gl) {
   own('detachShader', (p, s) => { const w = open(p) && waits.get(s); if (w) w.off = true; else raw.detachShader(p, s); }); own('deleteShader', s => { const w = waits.get(s); if (w) w.gone = true; else raw.deleteShader(s); });
   own('useProgram', p => { want = p; });
   own('deleteProgram', p => { const q = open(p); if (made.has(p)) alone(made.get(p)); if (q) for (const s of q.parts) { const w = waits.get(s); waits.delete(s); if (w && w.gone) raw.deleteShader(s); } made.delete(p); if (real === p) { raw.useProgram(null); real = null; } if (want === p) want = null; raw.deleteProgram(p); });
-  for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) own(k, (...a) => { if (!use()) return; const now = document.timeline.currentTime; if (now !== beat) { beat = now; beats.push(performance.now()); if (beats.length > 8) beats.shift(); } const q = made.get(real); if (q && q.done && !q.drawn) { q.drawn = true; first_.push([q.sign, performance.now()]); } raw[k](...a); });
+  for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) own(k, (...a) => { if (!use()) return; if (gl.behind && gl.patient) { const q = made.get(real); if (q && q.done && !q.drawn && gl.fresh++) { gl.held++; gl.late = (gl.late || 0) + 1; return; } } const now = document.timeline.currentTime; if (now !== beat) { beat = now; beats.push(performance.now()); if (beats.length > 8) beats.shift(); } const q = made.get(real); if (q && q.done && !q.drawn) { q.drawn = true; first_.push([q.sign, performance.now()]); } raw[k](...a); });
   // At most `most` are with the driver at a time. How many are left.
   return most => {
     if (!later) return 0; let busy = 0, left = 0;
@@ -1816,17 +1816,19 @@ async function mount(canvas, o) {
         const b = new Uint8Array(await new Response(new Blob([web]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); if (this.cosmic !== mine) return false;
         if (!heap(b, p => M._world_cosmos_file(0, p, b.length, 0, 0))) throw new Error('cosmos: a file does not open'); return true;
       }); this.webbed.catch(e => console.warn('world: ' + e.message));
-      for (const t = performance.now(); this.cosmic === mine && ready && performance.now() - t < 20000 && !sent.every(p => gl.getProgramParameter(p, ready.COMPLETION_STATUS_KHR));) await new Promise(ok => setTimeout(ok, 30)); mine.stands = true; return this.cosmic === mine;
+      for (const t = performance.now(); this.cosmic === mine && ready && performance.now() - t < 20000 && !sent.every(p => gl.getProgramParameter(p, ready.COMPLETION_STATUS_KHR));) await new Promise(ok => setTimeout(ok, 30)); mine.stands = true; if (this.cosmic === mine) M._world_cosmos_warm(); return this.cosmic === mine;
     },
     lean: !!o.lean,
     /// Beside the film: 0 the film alone, 1 the common scene gets ready behind it (a third of the pictures is drawn twice, in a quarter of the points), 3 the same in all points, 2 the common scene is seen.
-    aside(k) { M._world_cosmos_aside(k); return this; },
+    aside(k) { M._world_cosmos_aside(k); if (k !== 1 && k !== 3) { const g = canvas.getContext('webgl2'); if (g) g.held = 0; } return this; },
+    /// The film stands or waits: a late picture is not seen, and the place behind it may have more of the card.
+    stands(on) { M._world_cosmos_stands(on ? 1 : 0); return this; },
     /// The picture as it stands, laid over the scene: { fade() } lets it go once what is under it has been drawn. null: there is none.
     async melt() { const c = await still_(); if (c) c.lay(); return c; },
     /// No clouds over a place and `km` round it, whatever the age: { body, lat, lon, km }; null: the sky as it is.
     fair(q) { const w = q || this.fair_; if (w) M._world_fair(names.indexOf(w.body), w.lat, w.lon, q ? (q.km || 190) * 1e3 : 0); this.fair_ = q; return this; },
-    /// How many programs the card is still building: what they draw is not seen yet.
-    get building() { const g = canvas.getContext('webgl2'); return g && g.diary ? g.diary().building.length : 0; },
+    /// How many programs the card is still building or has built and not drawn with yet: what they draw is not seen yet.
+    get building() { const g = canvas.getContext('webgl2'); return g && g.diary ? g.diary().building.length + (g.held || 0) : 0; },
     /// The camera of a film over the common scene: a place for each picture, without the cut that go() makes.
     /// The same through the clouds of a giant and its rings, where no place of the ground is looked at: eye in radii of the equator from the middle, look and up, all in the axes of the planet (y its pole). sun: the Sun stands so many degrees north over longitude 0.
     /// False: that body is not there. It holds till ride(), go() or place().
