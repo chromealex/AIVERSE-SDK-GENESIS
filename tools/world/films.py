@@ -150,6 +150,8 @@ CANOPUS = {"star": {"id": "film-canopus", "name": "Canopus", "kelvin": 7650, "ra
 ARRAKIS = {"id": "film-arrakis", "name": "Arrakis", "mass": .75, "radius": .92, "light": 1.25, "ageGyr": 2, "e": .01, "phase": 2.6, "day": 22, "tilt": 3, "color": "#c39a63", "bright": .3, "seed": 1965,
            "vistas": "buttes,canyon,hoodoos", "sandSea": .76, "storms": .05, "caps": 25, "craters": .15, "soil": [.265, .155, .088], "rock": [.172, .100, .060], "sand": [.54, .375, .205],
            # Rings of open sand without a rock, where the sandworm lives (examples/planet/SandWorm.h, planet_sandworm looks at the ground there); the button leads to the first.
+           # The yard before the door of «Капель», the settlement in the rock (examples/world/Cistern.h), and the way in; in the cliff north of the town of `basin`.
+           "cistern": [4.413724, 35.799872, -.527],
            "sandworm": {"places": [[5.041, -121.935], [-22.808, -18.754], [-21.412, 153.462], [-17.082, -116.719], [-12.64, -48.917], [10.046, -86.711], [16.579, 62.104], [18.351, 50.681], [32.041, -15.822], [2.687, -10.75]]},
            # A bowl among torn rocks where our own town stands (examples/planet/Basin.h): latitude, longitude, turn, seed. The place was looked for: level ground at the edge of the sand.
            "basin": [4.4, 35.8, .4, 7],
@@ -177,7 +179,7 @@ def arrakis(numbers):
     m = n["make"]
     m["env"][6], m["env"][10:13] = q["caps"], [q["tilt"] * 10, q["day"], round(au * 1000)]
     m["sandSea"], m["storms"] = q["sandSea"], q["storms"]
-    p = {"id": q["id"], "name": q["name"], "radiusEarth": q["radius"], "massEarth": q["mass"], "au": au, "days": round(365.25 * math.sqrt(au ** 3 / s["massSun"]), 2), "e": q["e"], "phase": q["phase"], "dayHours": q["day"], "tiltDeg": q["tilt"], "color": q["color"], "bright": q["bright"], "sandworm": q["sandworm"], "moons": []}
+    p = {"id": q["id"], "name": q["name"], "radiusEarth": q["radius"], "massEarth": q["mass"], "au": au, "days": round(365.25 * math.sqrt(au ** 3 / s["massSun"]), 2), "e": q["e"], "phase": q["phase"], "dayHours": q["day"], "tiltDeg": q["tilt"], "color": q["color"], "bright": q["bright"], "sandworm": q["sandworm"], "cistern": q["cistern"], "moons": []}
     for o in ARRAKIS_MOONS:
         r, days, k = o["radiusKm"], round(month(q["mass"], o["km"], o["radiusKm"]), 4), numbers[o["id"]]
         g = G * mass(r) * EARTH_KG / (r * 1000) ** 2 / 9.80665
