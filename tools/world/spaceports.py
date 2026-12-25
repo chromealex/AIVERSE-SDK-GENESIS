@@ -34,6 +34,7 @@ def main(exe, check):
             continue
         way = t.pop("way")
         t["craft"] = CRAFTS[t["craft"]]
+        t["planets"] = int(t["years"][3] <= 0)  # by now one of theirs goes to other planets
         new = {**HAND, "people": i + 1, **(was or {}), **t}
         print(p["id"], ("rocket", "thread", "river", "beam")[way], new["lat"], new["lon"], new["tonnes"])
         if was and not near(new, was):

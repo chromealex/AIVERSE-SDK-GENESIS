@@ -144,15 +144,15 @@ window.GenesisAlien = async o => {
   function buttons() {
     if (!at || !at.world.living) return; let row = spots(); if (!row) { row = document.createElement('div'); at.spots.prepend(row); }
     const all = folk(at.world), own = LIFE[at.world.id].show || LIFE[at.world.id].beasts.length, list = all.filter((b, i) => open || i < own);
-    for (const b of row.querySelectorAll('[data-beast], [data-more], [data-vortex], [data-sight], [data-ice]')) b.remove();      // the places of the ground (wonders() of explore.js) stand in the same row, behind them
+    for (const b of row.querySelectorAll('[data-beast], [data-more], [data-vortex], [data-sight], [data-ice], [data-sky]')) b.remove();      // the places of the ground (wonders() of explore.js) stand in the same row, behind them
     const ice = LIFE[at.world.id].ice;
     row.insertAdjacentHTML('afterbegin', (ice ? (sunk ? ['hall', 'lake', 'blue', 'out'] : ice).map(k => `<button type="button" data-ice="${k}">${esc(T(ICE[k][0]))}</button>`).join('') : '') + (sunk ? [] : list).map(([f, n]) => `<button type="button" data-beast="${f}" aria-pressed="${f === chosen}">${esc(T(n))}</button>`).join('') + (all.length > own ? `<button type="button" data-more aria-expanded="${open}">${esc(open ? T('Свернуть') : T('Ещё {n}', { n: all.length - own }))}</button>` : '') + (at.world.vortex ? `<button type="button" data-vortex aria-pressed="${chosen === 'vortex'}">${esc(T('Водоворот'))}</button>` : '')
-      + (at.world.living.some(tidal) ? LIGHTS.map(([k, n]) => `<button type="button" data-beast="light:${k}" aria-pressed="${k === day}">${esc(T(n))}</button>`).join('') : '') + (LIFE[at.world.id].sights || []).map(([n], i) => `<button type="button" data-sight="${i}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false;
+      + (at.world.living.some(tidal) ? LIGHTS.map(([k, n]) => `<button type="button" data-beast="light:${k}" aria-pressed="${k === day}">${esc(T(n))}</button>`).join('') : '') + (LIFE[at.world.id].sights || []).map(([n], i) => `<button type="button" data-sight="${i}" aria-pressed="false">${esc(T(n))}</button>`).join('') + skies().map(k => `<button type="button" data-sky="${k}" aria-pressed="false">${esc(T(SKY[k]))}</button>`).join('')); at.spots.hidden = false;
   }
   // Where each of them stands is known ahead (places.json), so the camera leaves at once; the scene then says where the herd is now, and only if that is
   // elsewhere the flight is led there. Pressed again beside one of them, it goes on to the next place.
   let late = null, last = null, day = null;
-  const mark = file => { chosen = file; for (const b of document.querySelectorAll('#spots [data-sight]')) b.setAttribute('aria-pressed', 'false'); if (file) for (const b of document.querySelectorAll('#spots [data-i]')) b.setAttribute('aria-pressed', 'false'); for (const b of document.querySelectorAll('#spots [data-beast], .dwellers [data-beast]')) b.setAttribute('aria-pressed', b.dataset.beast === file); for (const b of document.querySelectorAll('#spots [data-vortex]')) b.setAttribute('aria-pressed', file === 'vortex'); };
+  const mark = file => { chosen = file; for (const b of document.querySelectorAll('#spots [data-sight], #spots [data-sky]')) b.setAttribute('aria-pressed', 'false'); if (file) for (const b of document.querySelectorAll('#spots [data-i]')) b.setAttribute('aria-pressed', 'false'); for (const b of document.querySelectorAll('#spots [data-beast], .dwellers [data-beast]')) b.setAttribute('aria-pressed', b.dataset.beast === file); for (const b of document.querySelectorAll('#spots [data-vortex]')) b.setAttribute('aria-pressed', file === 'vortex'); };
   const apart = (a, b) => { const R = Math.PI / 180; return Math.acos(Math.min(1, Math.sin(a.lat * R) * Math.sin(b.lat * R) + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.cos((a.lon - b.lon) * R))); };      // radians
   /// The camera goes to stand beside the body at `to`, with the light from behind one shoulder.
   function lead(mine, d, to) {
@@ -197,6 +197,17 @@ window.GenesisAlien = async o => {
     const q = at && at.world.living && (LIFE[at.world.id].sights || [])[i]; if (!q) return; run++; mark(null); const [n, [lat, lon, distance, tilt, heading, hour = 9], why] = q, p = at.spots.querySelector('p'); if (p) p.textContent = T(why);
     for (const b of document.querySelectorAll('#spots [data-sight]')) b.setAttribute('aria-pressed', +b.dataset.sight === i); at.view.go({ lat, lon, distance, tilt, heading, hour });
   }
+  /// How a people goes to space (docs/spaceflight.md): the start seen from the ground, then the camera flies along; its station; its ship to other planets.
+  const SKY = { launch: 'Старт в космос', along: 'Лететь следом', station: 'Станция на орбите', ship: 'Корабль к планетам' };
+  const WAYS = { thread: 'С земли до орбиты натянута нить. Кабина поднимается по ней несколько дней и ничего не сжигает.', river: 'В двух трубах по кругу бежит железо и само держит их над воздухом. Корабль цепляется за него магнитами и разгоняется.', beam: 'Пузырь поднимает корабль выше облаков. Дальше луч с земли греет в нём воду, и пар толкает его на орбиту.', rocket: 'Ракета сжигает топливо и бросает пустые ступени.' };
+  const pad = () => { const p = at && systems.flatMap(s => s.planets).find(p => p.id === at.world.id); return p && p.spaceport; };
+  function skies() { const p = pad(), v = at && (at.view.view || at.view); return !p || !v.launch ? [] : ['launch', 'along', ...(p.station ? ['station'] : []), ...(p.planets ? ['ship'] : [])]; }
+  function rise_(k) {
+    const v = at && (at.view.view || at.view); if (!v || !v.escort) return; run++; last = null; mark(null); const now = v.rocket, flying = now && now.seconds > -30 && !now.orbit, p = at.spots.querySelector('p');
+    if (k === 'launch' || k === 'along') { if (k === 'launch' || !flying) v.launch(k === 'launch' ? 12 : 4); v.escort('rocket', { ground: k === 'launch' }); } else v.escort(k);
+    if (p) p.textContent = k === 'station' ? T('Она вращается, чтобы у пола был вес.') : k === 'ship' ? T('Корабль собрала модель: перебрала двигатели, корпуса и крылья и оставила самое дешёвое для этого народа.') : T(WAYS[now && now.way || 'rocket']);
+    for (const b of document.querySelectorAll('#spots [data-sky]')) b.setAttribute('aria-pressed', b.dataset.sky === k);
+  }
   /// Before the wall of the dawn: it is always somewhere, so the camera goes to a place of the high north where it comes in a few minutes. The clock stays as it is.
   const DAWN = { lat: 80, soon: 150, distance: 5000, tilt: 87, heading: 95 }; let ticking = 0;
   const dawnAt = to => { const w = at && at.view.view || at && at.view; return w && w.dawn ? w.dawn(at.world.id, to, at.world.dayHours) : null; };
@@ -232,7 +243,7 @@ window.GenesisAlien = async o => {
   }
   addEventListener('genesis:land', e => { at = e.detail; buttons(); clearInterval(ticking); ticking = 0; if (LIFE[at.world.id] && LIFE[at.world.id].sight) { countdown(); ticking = setInterval(countdown, 1000); } const f = o.wanted && o.wanted() || late; late = null; if (at.world.living) later(at.world); if (f && at.world.living && at.world.living.includes(f)) visit(f); });
   addEventListener('genesis:leave', () => { at = null; clearInterval(ticking); countdown(); run++; last = chosen = day = null; open = sunk = false; });
-  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-more]')) { open = !open; buttons(); return; } if (e.target.closest && e.target.closest('[data-vortex]')) { whirl(); return; } const i = e.target.closest && e.target.closest('[data-ice]'); if (i && at) { iced(i.dataset.ice); return; } const g = e.target.closest && e.target.closest('[data-sight]'); if (g) { sight(+g.dataset.sight); return; } const b = e.target.closest && e.target.closest('[data-beast]'); if (!b) { if (e.target.closest && e.target.closest('#spots [data-i]')) mark(null); return; } if (b.closest('.alien')) o.dive(b.dataset.beast); else visit(b.dataset.beast); });
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-more]')) { open = !open; buttons(); return; } if (e.target.closest && e.target.closest('[data-vortex]')) { whirl(); return; } const i = e.target.closest && e.target.closest('[data-ice]'); if (i && at) { iced(i.dataset.ice); return; } const g = e.target.closest && e.target.closest('[data-sight]'); if (g) { sight(+g.dataset.sight); return; } const y = e.target.closest && e.target.closest('[data-sky]'); if (y) { rise_(y.dataset.sky); return; } const b = e.target.closest && e.target.closest('[data-beast]'); if (!b) { if (e.target.closest && e.target.closest('#spots [data-i]')) mark(null); return; } if (b.closest('.alien')) o.dive(b.dataset.beast); else visit(b.dataset.beast); });
   if (T.onchange) T.onchange(() => { buttons(); if (at && at.world.living) later(at.world); });
 
   // ---- beside the planet: portraits of those who live there, drawn from the very models of the scene by the engine of the cards (docs/stage.md)

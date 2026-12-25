@@ -101,5 +101,13 @@ GENESIS_LANG({
 "Смерч рядом":"Um tornado por perto",
 "Звезды у этой планеты нет, поэтому звучать нечему.":"Este planeta não tem estrela, por isso não há nada que soe.",
 "Между звёздами пустота, звуку не в чем идти.":"Entre as estrelas há vazio: o som não tem por onde viajar.",
-"Газ здесь реже, чем в лучшем вакууме на Земле. Человек ничего бы не услышал.":"O gás aqui é mais rarefeito que o melhor vácuo da Terra. Uma pessoa não ouviria nada."
+"Газ здесь реже, чем в лучшем вакууме на Земле. Человек ничего бы не услышал.":"O gás aqui é mais rarefeito que o melhor vácuo da Terra. Uma pessoa não ouviria nada.",
+"Нить поёт на ветру":"O fio canta ao vento",
+"Ветер срывается с нити то с одной, то с другой стороны, и она гудит. Высота рассчитана по её толщине и ветру. Кабина поднимается почти бесшумно.":"O vento se solta do fio ora de um lado, ora do outro, e ele zumbe. O tom é calculado pela espessura e pelo vento. A cabine sobe quase em silêncio.",
+"Гудит железная река":"O rio de ferro zumbe",
+"Железо пробегает мимо катушек около 125 раз в секунду, это и слышно. Когда корабль уходит, шумит воздух, который он раздвигает.":"O ferro passa pelas bobinas cerca de 125 vezes por segundo, e é isso que se ouve. Quando uma nave parte, ruge o ar que ela afasta.",
+"Пузырь уходит вверх":"A bexiga sobe",
+"Слышен только воздух вокруг пузыря. Пар вырывается на высоте в десятки километров, и до земли его звук не доходит.":"Só se ouve o ar em volta da bexiga. O vapor sai a dezenas de quilômetros de altura, e seu som não chega ao solo.",
+"Старт ракеты":"Lançamento de um foguete",
+"Рёв струи приходит позже огня: звуку нужно время. С высотой он слабеет вместе с воздухом.":"O rugido do jato chega depois do fogo: o som precisa de tempo. Com a altura ele enfraquece junto com o ar."
 });
