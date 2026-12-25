@@ -195,12 +195,15 @@ function after(v) {
 const LINES = { saturn: [29, 24, 21.5, 18.5, 15, 8.5, 5, 2.2], uranus: [17, 8.5, 5, 2.2], neptune: [17, 8.5, 5, 2.2] }; async function gather() {
   const mine = visit = { kind: 'giants', ready: false, was: null, at: '' }, x = window.GENESIS_EXPLORE, gone = () => visit !== mine; if (x.at !== 'earth') return;
   const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1);
+  // What the film is past already is left out, and where it is nearly at Saturn, Uranus and Neptune are not waited for.
+  const hurry = () => s > C.RING - 25 && s < C.RING + C.RLONG;
   for (const id of Object.keys(LINES).reverse()) {
+    if (s > C.GIANTS[id].at + C.GIANTS[id].long || id !== 'saturn' && hurry()) continue;
     if (id === 'saturn') { view.go({ body: 'saturn-rings', lat: 12, lon: 40, distance: 400, tilt: 60, heading: 0, fly: false }); for (let q; !(q = view.placing()) || q[0] !== 2;) { await wait(100); if (gone()) return; } }
     else { view.go({ body: id, lat: -20, lon: -20, distance: 9e7, tilt: 0, heading: 0, fly: false }); while (view.state().body !== id) { await wait(80); if (gone()) return; } }
-    for (const t of LINES[id]) { const from = performance.now(); view.rail(C.railed(C.GIANTS[id].at + t)); for (let still = 0; still < 4 && performance.now() - from < 9000;) { await wait(120); if (gone() || mine.seen) return; still = view.state().share >= .97 && !view.building ? still + 1 : 0; } }
+    for (const t of LINES[id]) { if (id !== 'saturn' && hurry()) break; const from = performance.now(); view.rail(C.railed(C.GIANTS[id].at + t)); for (let still = 0; still < 4 && performance.now() - from < 9000;) { await wait(120); if (gone() || mine.seen) return; still = view.state().share >= .97 && !view.building ? still + 1 : 0; } }
   }
-  mine.at = 'saturn'; mine.ready = true; if (!mine.seen) view.aside(0);
+  mine.at = ''; mine.ready = true; if (!mine.seen) view.aside(0);
 }
 /// The camera of the film at this second, turned by the hand while it stands.
 function borne(at) {
@@ -367,7 +370,8 @@ function round() {
   if (t > 0 && playing && (!v || !v.goes && (v.late || v.never))) { leap(g.at + g.long); return false; }
   if (!v) return false; const wants = !!v.goes && on;
   if (v.seen) { const q = borne(clamp(s, g.at + .05, g.at + g.long)); if (q && (wants || q.id === v.at)) { v.at = q.id; view.rail(q); } }
-  else if (v.ready && v.at !== id) { v.at = id; view.aside(1); view.rail(C.railed(g.at + g.air[0] + .05)); }      // the next planet is made ready while the film flies there
+  else if (v.ready && v.at !== id && t > -5) { v.at = id; view.aside(1); view.rail(C.railed(g.at + g.air[0] + .05)); }      // the next planet is made ready while the film flies there
+  else if (v.ready && v.at && t <= -5 && !v.melts) { v.at = ''; view.aside(0); }
   if (!!v.seen !== wants) melt(v, () => { v.seen = wants; if (wants) { v.at = id; view.rail(borne(s) || C.railed(g.at + g.air[0] + .05)); } view.aside(wants ? 2 : 1); el.classList.toggle('ground', wants); });
   return !!v.seen;
 }

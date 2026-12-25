@@ -272,14 +272,14 @@ function course(id, t) {
 for (const [id, g] of Object.entries(GIANTS)) g.seat = (() => { const s = bare(g.at) + .25 - SUN, P = place(id, s), y = POLES[id], S = unit([-P[0], -P[1], -P[2]]), x = unit(add(S, y, -dot(S, y))); g.sun = Math.asin(dot(S, y)) / RAD; g.size = P[3]; const z = cross(x, y); g.high_ = [x[2], y[2], z[2]]; return [x, y, z]; })();      // high_: what is up for the film
 const inward = (M, v) => M.map(e => dot(e, v)), outward = (M, v) => [0, 1, 2].map(i => M[0][i] * v[0] + M[1][i] * v[1] + M[2][i] * v[2]);
 /// The flight that is on at a second of the film, or null; how much of the picture is led by it: at both ends it goes over into the way of the film. LAST: so long after the visit it still leads.
-const LATER = { saturn: 2.2, uranus: 2, neptune: 1.8 }, passing = s => { for (const id in GIANTS) { const g = GIANTS[id], t = s - g.at; if (t > 0 && t < g.long + LATER[id]) return { id, t, share: smooth(0, 1.9, t) * (1 - smooth(g.long - (id === 'neptune' ? 2.6 : -.25), g.long + LATER[id], t)) }; } return null; };
+const LATER = { saturn: 2.2, uranus: 2, neptune: 1.8 }, passing = s => { for (const id in GIANTS) { const g = GIANTS[id], t = s - g.at; if (t > 0 && t < g.long + LATER[id]) return { id, body: id, sun: g.sun, t, share: smooth(0, 1.9, t) * (1 - smooth(g.long - (id === 'neptune' ? 2.6 : -.25), g.long + LATER[id], t)) }; } return null; };
 // From one camera to another by the shortest turn: [look, up] each, k: 0..1.
 function between(a, b, k) {
   const frame = ([look, up]) => { const z = times(look, -1), x = unit(cross(up, z)); return [x, cross(z, x), z]; }, A = frame(a), B = frame(b), M = [0, 1, 2].map(i => [0, 1, 2].map(j => A[0][i] * B[0][j] + A[1][i] * B[1][j] + A[2][i] * B[2][j]));      // what turns B into A
   const w = Math.acos(clamp((M[0][0] + M[1][1] + M[2][2] - 1) / 2, -1, 1)), n = [M[2][1] - M[1][2], M[0][2] - M[2][0], M[1][0] - M[0][1]], l = Math.hypot(...n); if (l < 1e-6) return { look: b[0], up: b[1] };
   const e = times(n, 1 / l), c = Math.cos(w * (1 - k)), q = Math.sin(w * (1 - k)), turn = v => { const s = cross(e, v), d = dot(e, v) * (1 - c); return v.map((x, i) => x * c + s[i] * q + e[i] * d); }; return { look: turn(times(B[2], -1)), up: turn(B[1]) };
 }
-/// The camera at a second of the film near a giant: {id, t, eye, look, up}, in the axes of the planet. o: what system() says.
+/// The camera at a second of the film near a giant: {id, body, sun, t, eye, look, up}, in the axes of the planet. o: what system() says.
 function railed(s, o) {
   const p = passing(s); if (!p) return null; const g = GIANTS[p.id], m = 9 + 4 * NAMES.indexOf(p.id), M = g.seat, cp = Math.cos(o[5]), back = [cp * Math.cos(o[4]), cp * Math.sin(o[4]), Math.sin(o[5])], E = inward(M, [0, 1, 2].map(i => (o[i] + back[i] * o[3] - o[m + i]) / g.size)), way = course(p.id, p.t), F = inward(M, times(back, -1)), U = inward(M, [-Math.sin(o[5]) * Math.cos(o[4]), -Math.sin(o[5]) * Math.sin(o[4]), cp]), k = p.share;
   const j = p.t < 6 ? smooth(0, 4.2, p.t) : k; if (k >= 1 && j >= 1) return { ...p, ...way }; const r = Math.hypot(...E), q = Math.hypot(...way.eye); return { ...p, eye: times(swing(times(E, 1 / r), times(way.eye, 1 / q), k), Math.exp(mix(Math.log(r), Math.log(q), k))), ...between([F, U], [way.look, way.up], j) };
@@ -290,7 +290,7 @@ function led(o, s) {
   for (let i = 0; i < 3; i++) { o[i] = o[m + i] + E[i] * g.size + L[i] * d; o[a + i] = -L[i]; o[a + 3 + i] = up[i]; } o[3] = d; const w = Math.atan2(-L[1], -L[0]); o[4] = w + Math.round((o[4] - w) / 2 / Math.PI) * 2 * Math.PI; o[5] = Math.asin(clamp(-L[2], -1, 1)); o[a + 6] = -1; o[m + 3] = mix(o[m + 3], g.size, c.share); return o;
 }
 /// For the scene of world.js: where its camera stands, while its picture is the one that is seen; null outside of it.
-function rail(s) { const p = passing(s); if (!p) return null; const g = GIANTS[p.id]; return p.t < g.air[0] || p.t > g.long - g.air[1] ? null : { body: p.id, sun: g.sun, t: p.t, ...railed(s, dived(bare(s) - SUN)) }; }
+function rail(s) { const p = passing(s); if (!p) return null; const g = GIANTS[p.id]; return p.t < g.air[0] || p.t > g.long - g.air[1] ? null : { ...railed(s, dived(bare(s) - SUN)) }; }
 const whole_ = moment, pictured = (s, whole = true) => whole ? led(dived(bare(s + SUNF) - SUN), s + SUNF) : dived(bare(s + SUNF) - SUN, false);
 function film(s, whole) { const m = whole_(bare(s), whole); m.s = s; if (m.system) m.system = pictured(s - SUNF, whole); return m; }
 /// How far the film stands from a planet at a second of the film, in sizes of it.
