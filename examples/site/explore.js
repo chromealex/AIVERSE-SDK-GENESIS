@@ -325,7 +325,7 @@ function sign(s,near){
   hide(plaque,!near);if(!near)return;
   const w=ground(now),p=w.id==='earth'&&window.GenesisPlaces&&GenesisPlaces.atlas&&GenesisPlaces.atlas.shown,by=p&&p.at&&isFinite(s.lat)&&Math.hypot(p.at.lat-s.lat,(((p.at.lon-s.lon+540)%360)-180)*Math.cos(s.lat*Math.PI/180))<3?p:null,home=now.kind==='craft'?ground(up(now)||host):w;
   const a=by?T(by.name):now.title,b=by||now!==home?home.title:w.sub||'',key=a+'|'+b+'|'+home.id;
-  if(key!==calling){calling=key;plaque.querySelector('b').textContent=a;plaque.querySelector('small').textContent=b===a?'':b;const i=plaque.querySelector('img');i.hidden=!home.thumb;if(home.thumb)i.src=home.thumb;}
+  if(key!==calling){calling=key;plaque.querySelector('b').textContent=a;const m=plaque.querySelector('small');m.textContent=b===a?'':b;if(b===w.sub&&(w.invented||w.moonlet)&&m.scrollWidth>m.clientWidth)m.textContent=T('смоделировано').replace(/^./,c=>c.toUpperCase());const i=plaque.querySelector('img');i.hidden=!home.thumb;if(home.thumb)i.src=home.thumb;}
   if(slim()){const d=$('.daytime'),r=d&&!d.hidden&&!box.classList.contains('hours')&&!box.classList.contains('low')?d.offsetLeft+d.offsetWidth+6:0,x=r?r+'px':'';if(plaque.dataset.x!==x){plaque.dataset.x=x;plaque.style.setProperty('--after',x||'var(--l)');}}
 }
 // Craft fly where they are now: how fresh their orbits are, and a button that runs the time ahead
@@ -702,7 +702,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!tick)tic
 // ---- choice ------------------------------------------------------------------------
 // A world somebody made up says so under its name and has nothing measured to tell of: no «Что измерено» there.
 const made=w=>!!w.invented||w.set==='mine'||/hypothetical/.test(w.id);
-const name=w=>{$('#h1').textContent=w.title;$('#stage').textContent=w.invented||w.moonlet?(w.made||T(w.kids?'Придуманная система':w.moonlet?'Придуманный спутник':'Придуманный мир'))+'. '+w.line:w.line;hide($('#about'),made(w));};
+const name=w=>{$('#h1').textContent=w.title;$('#stage').textContent=w.invented||w.moonlet?(w.made||T(w.kids?'Смоделированная система':w.moonlet?'Смоделированный спутник':'Смоделированный мир'))+'. '+w.line:w.line;hide($('#about'),made(w));};
 function choose(w){
   if(standing&&w&&standing.id!==w.id)standing=null;if(!w||now===w)return;if(then&&then[1]!==w.id)back2();if(descent&&!descent.going&&ground(w)!==descent.w){descent=null;homeward();}const was=now&&ground(now);if(forge&&w.set!=='mine')forge.hide();if(w.group)opened.add(w.id);now=w;aboard(w);
   company(w);wheel.show(host.id);box.classList.toggle('bare',w.kind==='belt');

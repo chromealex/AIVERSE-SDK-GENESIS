@@ -28,7 +28,7 @@ let shone=null;
 function lit(mine){const v=mine.view,s=v.state();if(!v.sunOver||!s.sun||!s.sun.real||s.lat==null)return;v.sunOver(Math.max(-23,Math.min(23,s.lat)),s.lon-25);shone=v;}
 async function wade(e){
   const mine=at,f=herds(),b=e.currentTarget;if(!f||!f.sea||b.disabled)return;b.disabled=true;
-  try{const film=f.sea.kinds.some(k=>k.film);const found=await f.sea.go();if(at!==mine)return;if(!found){say(T(LOST));return;}lit(mine);const p=mine.spots.querySelector('p');if(p){p.textContent=told=T(film?'Тулкун, илу и акула с рифов взяты из фильма, остальные животные этого моря придуманы по числам планеты.':'Животные этого моря придуманы по числам планеты.');who='';p.classList.remove('past');}
+  try{const film=f.sea.kinds.some(k=>k.film);const found=await f.sea.go();if(at!==mine)return;if(!found){say(T(LOST));return;}lit(mine);const p=mine.spots.querySelector('p');if(p){p.textContent=told=T(film?'Тулкун, илу и акула с рифов взяты из фильма, остальные животные этого моря выведены моделью по числам планеты.':'Животные этого моря выведены моделью по числам планеты.');who='';p.classList.remove('past');}
     for(const x of mine.spots.querySelectorAll('[aria-pressed]'))x.setAttribute('aria-pressed','false');
   }finally{b.disabled=false;}
 }
@@ -48,7 +48,7 @@ function names(){                           // follow the herds while the camera
   run=0;const f=herds();if(!at)return;const said=at.spots.querySelector('p.past');if(said){if(said.textContent!==told)said.classList.remove('past');else if(who&&(!f||!f.kinds.some(k=>k.name===who)))said.textContent=told='';}const b=at.spots.querySelector('[data-herds]');if(!at.world?.living&&(!b!==!(f&&!named())||b&&b.textContent!==call()))button();else pool();if(window.GENESIS_ANCIENT)window.GENESIS_ANCIENT.row(at);const v=stage(),wet=f&&v.dive&&f.sea,low=f&&!v.orbit&&v.altitude<3000&&!document.hidden,list=low?(wet?f.sea.near():f.near()).filter(h=>h.distance<FAR&&h.x>.04&&h.x<.96&&h.y>.05&&h.y<.9):[];
   const put=[];if(list.length&&(!w||!h)){w=layer.clientWidth;h=layer.clientHeight;}
   for(const q of list){if(put.length===NAMES)break;const x=q.x*w,y=q.y*h;if(put.some(p=>Math.abs(p.x-x)<190&&Math.abs(p.y-y)<46))continue;put.push({x,y,q});}
-  tags.forEach((e,i)=>{const p=put[i];if(e.hidden!==!p)e.hidden=!p;if(!p)return;const name=T(p.q.name),more=!p.q.line&&p.q.latin||T(p.q.line?p.q.film?'из фильма':'придумано':at.world&&at.world.film?'из фильма':at.world&&at.world.living?'придумано':'расчёт модели');if(e.firstChild.textContent!==name)e.firstChild.textContent=name;if(e.lastChild.textContent!==more)e.lastChild.textContent=more;e.style.transform=`translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`;});
+  tags.forEach((e,i)=>{const p=put[i];if(e.hidden!==!p)e.hidden=!p;if(!p)return;const name=T(p.q.name),more=!p.q.line&&p.q.latin||T(p.q.line?p.q.film?'из фильма':'выведено моделью':at.world&&at.world.film?'из фильма':at.world&&at.world.living?/^gen:/.test(p.q.file||'')?'выведено моделью':'смоделировано':'расчёт модели');if(e.firstChild.textContent!==name)e.firstChild.textContent=name;if(e.lastChild.textContent!==more)e.lastChild.textContent=more;e.style.transform=`translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`;});
   if(low)run=requestAnimationFrame(names);else run=setTimeout(names,400);
 }
 addEventListener('genesis:leave',()=>{if(shone)shone.sunOver(null);shone=at=null;turn=0;for(const e of tags)e.hidden=true;});
