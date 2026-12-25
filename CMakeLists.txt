@@ -1153,6 +1153,10 @@ add_test(NAME cells COMMAND cells)
 add_executable(hollows tests/Hollows.cpp)
 target_include_directories(hollows PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME hollows COMMAND hollows)
+# The same houses for a scene: one closed skin, poles and sheets, level courses (src/HollowsCast.h, src/Cast.h).
+add_executable(hollows_cast tests/HollowsCast.cpp)
+target_include_directories(hollows_cast PRIVATE ${CMAKE_SOURCE_DIR} src examples/world ${AIVERSE_ROOT})
+add_test(NAME hollows_cast COMMAND hollows_cast)
 # A found house made true: even planes, walls no thicker than they need be, weighed again (src/True.h, docs/cells.md).
 add_executable(truing tests/True.cpp)
 target_include_directories(truing PRIVATE "${CMAKE_SOURCE_DIR}/src")

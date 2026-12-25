@@ -90,10 +90,10 @@ vec2 mtCourse(vec3 p,vec2 size,float loose){
   return vec2(min(e,dot(.5*(A+B),normalize(B-A+1e-6))*size.x),num);
 }
 /// What walls are laid of, before a call of matter(): metres along, across, high, of the joint; mtOff: how untrue a piece is; mtRaw: dried, not burnt. All 0: as this file has them.
-vec4 mtPiece=vec4(0.); float mtOff=0., mtRaw=0., mtFlat=0.;      // mtFlat: 1 where uv.x runs in metres along flat walls, so boards stand side by side and not round a trunk
+vec4 mtPiece=vec4(0.); float mtOff=0., mtRaw=0., mtFlat=0.;      // mtFlat: 2: the same, and round bends and up domes too; 1 where uv.x runs in metres along flat walls, so boards stand side by side and not round a trunk
 /// The same as mtCourse for pieces of one size: each course shifted by half, on top as they lie. at: metres along the wall and up it, on a slope up its fall.
 vec2 mtRow(vec3 p,vec2 at,float lift){
-  bool top=abs(lift)>.62; vec2 size=top?mtPiece.xy:mtPiece.xz, w=at+vec2(0.,mtOff*.8*(mtNoise(vec3(p.xy*1.1,1.))-.5)); size=max(size,vec2(.02)); w/=size; float r=floor(w.y), x=w.x+.5*mod(r,2.)+.10*(mtDice(vec3(r,3.,1.))-.5), i=floor(x), f=x-i, j=clamp(mtOff*1.5/size.x,.0,.12), a=(mtDice(vec3(i,r,2.))-.5)*j, b=1.+(mtDice(vec3(i+1.,r,2.))-.5)*j; if(f<a){ i-=1.; b=a; a=-9.; } else if(f>b){ i+=1.; a=b; b=9.; }
+  bool top=abs(lift)>(mtFlat>1.5?.985:.62); vec2 size=top?mtPiece.xy:mtPiece.xz, w=at+vec2(0.,mtOff*.8*(mtNoise(vec3(p.xy*1.1,1.))-.5)); size=max(size,vec2(.02)); w/=size; float r=floor(w.y), x=w.x+.5*mod(r,2.)+.10*(mtDice(vec3(r,3.,1.))-.5), i=floor(x), f=x-i, j=clamp(mtOff*1.5/size.x,.0,.12), a=(mtDice(vec3(i,r,2.))-.5)*j, b=1.+(mtDice(vec3(i+1.,r,2.))-.5)*j; if(f<a){ i-=1.; b=a; a=-9.; } else if(f>b){ i+=1.; a=b; b=9.; }
   float e=w.y-r; return vec2(min(min(e,1.-e)*size.y,min(f-a,b-f)*size.x),mtDice(vec3(i,r,7.)));
 }
 /// How deep in the joint, for what mtRow gives.

@@ -17,12 +17,21 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <sstream>
 #include <thread>
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "third_party/stb_image_write/stb_image_write.h"
 
 namespace gw=genesis::world; namespace gp=genesis::planet; namespace gfx=aiverse::gfx;
 using gw::Vec;
+
+namespace genesis::world::abode {
+/// A body for a still: PLY, little-endian, x y z as float, red green blue as bytes, faces of three int; its normals come from its faces.
+struct Body { struct Point { float at[3], n[3]{}; std::uint8_t c[3]; }; std::vector<Point> points; std::vector<std::uint32_t> index;
+    bool read(const std::string& file) { std::ifstream f(file,std::ios::binary); std::string l; std::size_t nv=0, nf=0; int off=0, at[6]; std::fill(at,at+6,-1); bool face=false; static const char* names[]{"x","y","z","red","green","blue"}; while (std::getline(f,l) && l!="end_header") { if (l.starts_with("element vertex")) nv=std::stoul(l.substr(15)); else if (l.starts_with("element face")) { nf=std::stoul(l.substr(13)); face=true; } else if (!face && l.starts_with("property")) { for (int i=0;i<6;++i) if (l.substr(l.rfind(' ')+1)==names[i]) at[i]=off; off+=l.find("float")!=std::string::npos ? 4 : 1; } }
+        if (!f || !nv || !nf || std::any_of(at,at+6,[](int a) { return a<0; })) return false; std::vector<char> row(nv*std::size_t(off)); f.read(row.data(),std::streamsize(row.size())); points.resize(nv); for (std::size_t i=0;i<nv;++i) { const char* d=row.data()+i*std::size_t(off); auto& p=points[i]; for (int k=0;k<3;++k) { std::memcpy(p.at+k,d+at[k],4); p.c[k]=std::uint8_t(d[at[3+k]]); } }
+        for (std::size_t i=0;i<nf;++i) { char n=0; std::uint32_t k[3]; f.read(&n,1); f.read(reinterpret_cast<char*>(k),12); if (!f || n!=3 || std::max({k[0],k[1],k[2]})>=nv) return false; index.insert(index.end(),k,k+3); float e[2][3]; for (int a=0;a<3;++a) { e[0][a]=points[k[1]].at[a]-points[k[0]].at[a]; e[1][a]=points[k[2]].at[a]-points[k[0]].at[a]; } for (int a=0;a<3;++a) for (auto v:k) points[v].n[a]+=e[0][(a+1)%3]*e[1][(a+2)%3]-e[0][(a+2)%3]*e[1][(a+1)%3]; } return true; } };
+}
 
 static bool context() {
     const EGLDisplay d=eglGetDisplay(EGL_DEFAULT_DISPLAY); EGLint n=0; EGLConfig c{};
@@ -39,7 +48,7 @@ void main(){ vP=a_at; vN=a_n; vC=a_c; vec3 s=a_at/gHow.x; gl_Position=gHow.y>.5?
 )";
 static const char* kGroundFs=R"(
 in vec3 vP; in vec3 vN; in vec3 vC; layout(location=0) out vec4 o;
-void main(){ if(gone(vP)) discard; vec3 up=normalize(vP+aEye.xyz), N=normalize(vN), L, T, c=vC; float open=1.; if(gWay.x>.5){ vec3 X=gX.xyz, Y=cross(up,X); Stuff g=mtGround(vec3(dot(vP,X)+gX.w,dot(vP,Y)+gWay.w,dot(vP,up)+gHow.w),vec3(dot(N,X),dot(N,Y),dot(N,up)),mix(vC,vec3(.10,.07,.045),gWay.y*.7),vec3(.05,.08,.02),gWay.y,gWay.z,0.); c=g.tint; open=g.open; N=normalize(X*g.n.x+Y*g.n.y+up*g.n.z); }
+void main(){ if(gone(vP)) discard; vec3 up=normalize(vP+aEye.xyz), N=normalize(vN), L, T, c=abs(vC); float open=1.; if(gWay.x>.5&&vC.x>=0.){ vec3 X=gX.xyz, Y=cross(up,X); Stuff g=mtGround(vec3(dot(vP,X)+gX.w,dot(vP,Y)+gWay.w,dot(vP,up)+gHow.w),vec3(dot(N,X),dot(N,Y),dot(N,up)),mix(vC,vec3(.10,.07,.045),gWay.y*.7),vec3(.05,.08,.02),gWay.y,gWay.z,0.); c=g.tint; open=g.open; N=normalize(X*g.n.x+Y*g.n.y+up*g.n.z); }
   float mu=dot(up,aTo.xyz); L=c*(airSun(length(vP+aEye.xyz),mu)*smoothstep(-.02,.03,mu)*max(dot(N,aTo.xyz),0.)*sunShade(vP/gHow.x,normalize(vN))+airSky(mu)*(.5+.5*dot(N,up))*open)*.31831; vec3 H; airHaze(normalize(vP),length(vP),H,T); o=vec4(rtsEncodeScene(L*T+H),1.); }
 )";
 static const char* kDug=R"(
@@ -103,6 +112,10 @@ int main(int argc, char** argv) {
     { std::vector<std::thread> hands; for (int h=0;h<4;++h) hands.emplace_back(shades,own[std::size_t(h)].get(),A*h/4,A*(h+1)/4); for (auto& t:hands) t.join(); }
     for (int k=0;k<K;++k) for (int a=0;a<A;++a) { const auto q=[&](int i, int j) { return at[std::size_t(std::clamp(i,0,K-1)*A+(j+A)%A)]; }; Vec n=k ? gp::normalize(gp::cross(q(k+1,a)-q(k-1,a),q(k,a+1)-q(k,a-1))) : up; if (gp::dot(n,up)<0) n=n*-1.; const auto s=f.toSceneAxis(q(k,a)), m=f.toSceneAxis(n); auto& o=knots[std::size_t(k*A+a)]; o.at[0]=s.x; o.at[1]=s.y; o.at[2]=s.z; o.n[0]=m.x; o.n[1]=m.y; o.n[2]=m.z; }
     std::vector<std::uint32_t> index; for (int k=0;k+1<K;++k) for (int a=0;a<A;++a) { const auto v=[&](int i, int j) { return std::uint32_t(i*A+j%A); }; for (auto i:{v(k,a),v(k,a+1),v(k+1,a+1),v(k,a),v(k+1,a+1),v(k+1,a)}) index.push_back(i); }
+
+    // WHO: bodies beside them, "FILE.ply X Y TURN" with a ; between, TURN in degrees; the folder is BODIES. Their colours are written below 0, so no soil lies on them.
+    if (const char* who=std::getenv("WHO")) { std::istringstream all(who); std::string one; while (std::getline(all,one,';')) { std::istringstream q(one); std::string name; double x=0, y=0, turn=0; q>>name>>x>>y>>turn; ab::Body b; if (!b.read((std::getenv("BODIES") ? std::string(std::getenv("BODIES"))+"/" : std::string())+name)) { std::fprintf(stderr,"no body in %s\n",name.c_str()); return 1; } const double c=std::cos(turn*rad), s=std::sin(turn*rad); for (auto& v:b.points) { const float l=std::max(1e-12f,std::sqrt(v.n[0]*v.n[0]+v.n[1]*v.n[1]+v.n[2]*v.n[2])); for (auto& w:v.n) w/=l; } const Vec foot=[&] { const Vec d=gp::normalize(site.up*R+X*x+Y*y); return d*(R+(town.works.empty() ? surface->height(d,1) : lie(d,surface->height(d,1)))); }(); const auto base=std::uint32_t(knots.size());
+            const auto over_=[&](const float* v) { return X*(v[0]*c-v[1]*s)+Y*(v[0]*s+v[1]*c)+site.up*double(v[2]); }; for (const auto& v:b.points) { const auto p=f.toSceneAxis(foot+over_(v.at)-f.eye), n=f.toSceneAxis(over_(v.n)); Knot k; k.at[0]=p.x; k.at[1]=p.y; k.at[2]=p.z; k.n[0]=n.x; k.n[1]=n.y; k.n[2]=n.z; for (int i=0;i<3;++i) k.c[i]=-std::max(float(std::pow(v.c[i]/255.,2.2)),1e-4f); knots.push_back(k); } for (auto i:b.index) index.push_back(base+i); } }
 
     dev->beginFrame(W,H); gw::CloudAir air; gw::AirModel am; am.rayleighPermille=numbers.number("air.rayleighPermille",930); am.rayleighHeightM=numbers.number("air.rayleighHeightM",9000); am.miePermille=numbers.number("air.miePermille",2500); am.mieHeightM=numbers.number("air.mieHeightM",1500); am.ozone=true;
     const auto lens=gw::Lens::of(f); air.init(*dev); air.set(am,R); air.prepare(*dev,f,lens); gw::Air sheets; sheets.sheets=&air; sheets.airy=true; sheets.block=air.block(); { const auto e=f.toSceneAxis(f.eye); sheets.block.eye={e.x,e.y,e.z,float(gp::length(f.eye)-R)}; sheets.block.to={f.sun.x,f.sun.y,f.sun.z,.0046f}; }
