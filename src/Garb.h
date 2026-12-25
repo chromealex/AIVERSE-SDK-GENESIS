@@ -6,6 +6,7 @@
 namespace aiverse::genesis::creature::hominid {
 
 inline void dress(const Maker& m, Body& b) {
+    if (m.f.kin==Hived) return;      // its shell is alive, Hominid.h
     const Genome& g=m.g; const Face& f=g.face; const double H=g.trunk, s=g.skull; const bool child=g.guise==Child, woman=g.guise==Woman, old=g.guise==Elder, cloth=f.garb>0; const int first=kCopies-int(b.copies.size()), pelvis=m.spine[0], chest=m.spine[2]; const auto Y=[&](int bone) { return b.bones[std::size_t(bone)].at.y; };
     // The body without its arms, and without its head: what a wrap goes round.
     Flesh trunk; trunk.join=m.flesh.join; for (const auto& c:m.flesh.cones) { bool arm=false; for (const auto& a:m.arms) arm|=c.bone==a[0] || c.bone==a[1] || c.bone==a[2]; for (int q:m.tails_) arm|=c.bone==q; if (!arm && c.bone!=m.head) trunk.cones.push_back(c); } trunk.bound();

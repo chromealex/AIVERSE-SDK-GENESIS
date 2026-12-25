@@ -50,7 +50,7 @@ inline Form wholeWay(const Land& l, const Style& s, int kind) {
         else for (int g:{-1,1}) skin(m,1,n(12,3),[=](double a, double t) { return V{L*(t-.5),g*16.+(a/kPi-1)*9,14*std::sin(t*kPi*2)*0}; },18,L,tone(g>0 ? h.second : Rgb{1,.93,.8},.9),kStream); }
     f.high=30; f.until=2600; return f;
 }
-struct Whole { int kind; unsigned own; double x, y, turn, scale, high; };       // kind: 0..4 as above, 5 floor, 6..8 ways; high: over the ground
+struct Whole { int kind; unsigned own; double x, y, turn, scale, high, cx=0, cy=0; };       // kind: 0..4 as above, 5 floor, 6..8 ways; high: over the ground
 /// What stands within `far` metres of a place of the net, the great ones where many meet.
 inline void whole(double far, unsigned seed, const std::function<void(const Whole&)>& put) {
     const int n=int(far/kCell/.8660254)+2; for (int j=-n;j<=n;++j) for (int i=-n;i<=n;++i) { const double x=(i+j*.5)*kCell, y=j*kCell*.8660254; if (std::hypot(x,y)>far) continue; const auto q=[&](unsigned k) { return chance((std::uint64_t(unsigned(i+4096))<<20^std::uint64_t(unsigned(j+4096)))*2654435761ull+seed,k); };

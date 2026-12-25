@@ -13,7 +13,7 @@ namespace aiverse::genesis::creature::hominid {
 using detail::Thin; using detail::Leg; using detail::Chain; using detail::Node; using detail::Flesh;
 
 enum Guise { Man=10, Woman, Elder, Child };
-enum Kin { Furred, Crested, Plumed };
+enum Kin { Furred, Crested, Plumed, Hived };      // Hived: many bodies of one mind (docs/hive.md): soft and pale, in a shell of the stuff its city is grown from
 
 inline double melt(double a, double b, double k) { const double h=std::max(k-std::fabs(a-b),0.)/k; return std::min(a,b)-h*h*k*.25; }
 inline double carve(double a, double b, double k) { return -melt(-a,b,k); }
@@ -22,7 +22,7 @@ inline double rod(V p, V a, V b, double ra, double rb) { const V ab=b-a; const d
 
 /// Where an eye sits, on the left side, and where it looks.
 struct Gaze { V at, look; };
-inline Gaze gaze(const Face& f) { switch (f.kin) { case Furred: return {{.180*f.broad,.030,.10},unit(V{.30,.02,1})}; case Crested: return {{.150*f.broad,.050,.02},unit(V{.72,.05,1})}; default: return {{.158*f.broad,.020,.10},unit(V{.16,-.02,1})}; } }
+inline Gaze gaze(const Face& f) { switch (f.kin) { case Furred: return {{.180*f.broad,.030,.10},unit(V{.30,.02,1})}; case Crested: return {{.150*f.broad,.050,.02},unit(V{.72,.05,1})}; case Hived: return {{.150*f.broad,.030,.10},unit(V{.62,.02,1})}; default: return {{.158*f.broad,.020,.10},unit(V{.16,-.02,1})}; } }
 /// The mouth's line: its height at a distance ahead, and where it ends. It climbs towards the cheeks, so the face at rest is a friendly one.
 inline double mouthAt(const Face& f, double z) { return f.kin==Furred ? -.232+.085*std::pow(std::clamp((.50+.18*f.muzzle-z)/.30,0.,1.),1.6) : -.185+.150*std::pow(std::clamp((.44+.09*f.muzzle-z)/.42,0.,1.),1.15); }
 inline double mouthEnd(const Face& f) { return f.kin==Furred ? .235+.12*f.muzzle : .080; }
@@ -48,13 +48,19 @@ inline double head(const Face& f, V p) {
         d=melt(d,rod(q,{.130,.180,.225},{.265*b,.170,-.040},.044,.040),.070);
         d=carve(d,egg(q,{.300*b,.050,.200},{.085,.080,.110}),.080);
         d=carve(d,egg(q,{.060,-.045,.445+M*.5},{.017,.009,.022}),.014);
+    } else if (f.kin==Hived) {
+        d=egg(p,{0,.070,-.160},{.285*b,.235,.480});                                          // long and low, a wedge that ends in feelers
+        d=melt(d,rod(p,{0,.000,.150},{0,-.220,.330},.190,.105),.16);
+        d=melt(d,rod(q,{.075,.130,.255},{.290*b,.165,-.160},.045,.060),.070);               // the brow, over a row of eyes on each side
+        d=carve(d,egg(q,{.225*b,.030,.215},{.085,.062,.130}),.070);
+        
     } else {
         d=egg(p,{0,.050,-.030},{.355*b,.360,.360});
         d=melt(d,egg(q,{.150*b,-.010,.185},{.205,.235,.130}),.060);                          // two saucers of the face, a ridge between them
         d=melt(d,rod(p,{0,.220,.270},{0,.000,.330},.045,.050),.060);
         d=carve(d,egg(q,{.165*b,.010,.400},{.120,.130,.105}),.090);
     }
-    if (f.kin!=Plumed) { const double groove=std::max({std::fabs(p.y-mouthAt(f,p.z))-.003,mouthEnd(f)-p.z,-(d+.011)}); d=carve(d,groove,.010); if (f.kin==Furred) d=carve(d,std::max({q.x-.003,-(d+.009),.40+M-p.z,p.y+.10,mouthAt(f,p.z)-p.y}),.010); }
+    if (f.kin!=Plumed && f.kin!=Hived) { const double groove=std::max({std::fabs(p.y-mouthAt(f,p.z))-.003,mouthEnd(f)-p.z,-(d+.011)}); d=carve(d,groove,.010); if (f.kin==Furred) d=carve(d,std::max({q.x-.003,-(d+.009),.40+M-p.z,p.y+.10,mouthAt(f,p.z)-p.y}),.010); }
     return d;
 }
 
@@ -66,18 +72,18 @@ struct Maker : detail::Maker {
 
     // ---- flesh
     void frame() {
-        const bool child=g.guise==Child, woman=g.guise==Woman, old=g.guise==Elder, fur=f.kin==Furred, bare=f.kin==Crested, bird=f.kin==Plumed; const double leg_=g.hip, chin=H-s-f.neck*H, C=(chin-leg_)/.345, h=H*(child ? .94 : 1), B=girth*(fur ? 1.10 : bare ? .92 : 1.06), W=B*(woman ? .92 : 1), stoop_=old ? .018*H : 0;
+        const bool child=g.guise==Child, woman=g.guise==Woman, old=g.guise==Elder, fur=f.kin==Furred, hive=f.kin==Hived, bare=f.kin==Crested || hive, bird=f.kin==Plumed; const double leg_=g.hip, chin=H-s-f.neck*H, C=(chin-leg_)/.345, h=H*(child ? .94 : 1), B=girth*(fur ? 1.10 : bare ? .92 : 1.06), W=B*(woman ? .92 : 1), stoop_=old ? .018*H : 0;
         const auto y=[&](double t) { return leg_+(t-.520)*C; };
         bone("root",{0,0,0},-1); const int pelvis=bone("pelvis",{0,y(.545),0},0), middle=bone("spine1",{0,y(.615),-.004*H},pelvis), chest=bone("chest",{0,y(.700),-.006*H},middle); spine={pelvis,middle,chest}; trunkBone=middle;
-        mid={0,H-s*.5,(fur ? .030 : bare ? .046 : .030)*H+stoop_*1.5}; const int nk=neck_=bone("neck0",{0,y(.838),-.014*H+stoop_*.6},chest); necks.push_back(nk); int up=nk; const V base=body.bones[std::size_t(nk)].at, joint=mid+V{0,-.30,-.13}*s; if (f.neck>.03) { up=bone("neck1",mix(base,joint,.5)-V{0,0,.006*H},nk); necks.push_back(up); } head=bone("head",joint,up);
+        mid={0,H-s*.5,(hive ? .070 : fur ? .030 : bare ? .046 : .030)*H+stoop_*1.5}; const int nk=neck_=bone("neck0",{0,y(.838),-.014*H+stoop_*.6},chest); necks.push_back(nk); int up=nk; const V base=body.bones[std::size_t(nk)].at, joint=mid+V{0,-.30,-.13}*s; if (f.neck>.03) { up=bone("neck1",mix(base,joint,.5)-V{0,0,.006*H},nk); necks.push_back(up); } head=bone("head",joint,up);
         body.headAt=mid; body.mouth=mid+V{0,-.2,.45}*s;
         const auto n=[&](double t, double z, double w, double d, int b) { return Node{{0,y(t),z*H},w*h,d*h,b}; }; Chain c; c.spine=true;
-        c.nodes={n(.468,-.006,.030,.034,pelvis),n(.486,-.008,.056*B,.050*B,pelvis),n(.530,-.008,.076*B,.062*B,pelvis),n(.580,-.003,.075*B,.062*B,pelvis),n(.630,.002,.072*W,.060*B,middle),n(.685,.003,.076*W,.066*B,middle),n(.735,.002,.082*W,.070*B,chest),n(.780,-.004,.076*W,.062*B,chest),n(.812,-.010,.058*W,.048*B,chest),n(.832,-.013,.042*W,.040*B,chest)};
+        if (hive) c.nodes={n(.468,-.006,.026,.030,pelvis),n(.490,-.008,.052*B,.046*B,pelvis),n(.530,-.010,.066*B,.056*B,pelvis),n(.580,-.006,.050*B,.046*B,pelvis),n(.625,.000,.040*W,.040*B,middle),n(.680,.004,.058*W,.062*B,middle),n(.735,.006,.080*W,.082*B,chest),n(.785,.000,.080*W,.076*B,chest),n(.815,-.006,.060*W,.056*B,chest),n(.835,-.010,.040*W,.042*B,chest)}; else c.nodes={n(.468,-.006,.030,.034,pelvis),n(.486,-.008,.056*B,.050*B,pelvis),n(.530,-.008,.076*B,.062*B,pelvis),n(.580,-.003,.075*B,.062*B,pelvis),n(.630,.002,.072*W,.060*B,middle),n(.685,.003,.076*W,.066*B,middle),n(.735,.002,.082*W,.070*B,chest),n(.780,-.004,.076*W,.062*B,chest),n(.812,-.010,.058*W,.048*B,chest),n(.832,-.013,.042*W,.040*B,chest)};
         const double nw=(fur ? .037 : bare ? .0270 : .0330)*(.7+.3*girth)*h; const V low=base+V{0,.012*H,.002*H}; for (double t:{0.,.30,.65}) c.nodes.push_back({mix(low,joint,t)-V{0,0,.006*H*std::sin(kPi*t)},nw*mix(1.12,.96,t),nw*mix(1.16,1.02,t),t<.4 ? nk : up}); c.nodes.push_back({joint+V{0,s*.05,0},nw*.96,nw*1.02,head}); c.nodes.push_back({mid+V{0,.02,-.08}*s,s*.17,s*.20,head}); c.nodes.push_back({mid+V{0,.22,-.06}*s,s*.12,s*.14,head}); chains.push_back(c);
         const auto lump=[&](V a, V b, double ra, double rb, double join, int bone_) { Chain q; q.bare=true; q.join=join*H; q.nodes={{a,ra*h,ra*h,bone_},{b,rb*h,rb*h,bone_}}; chains.push_back(q); };
         for (int i:{1,-1}) { const double o=i; lump({o*.010*H,y(.850),-.020*H},{o*.066*H*W,y(.803),-.012*H},.020*W,.016*W,.034,chest); lump({o*.006*H,y(.845),-.002*H},{o*.040*H*W,y(.795),.022*H},.015*W,.012*W,.034,chest); }
         // Legs of one who walks on its toes: the knee ahead, the heel high behind.
-        const double heel=f.heel, slim=bird ? .72 : bare ? .92 : 1; for (int i:{1,-1}) { const double o=i, L=leg_/.520, t=g.thick/.052, X=.047*H*B; const auto p=[&](double x, double yy, double z) { return V{o*(X+x*H),yy*L,z*H}; }; const std::string k=std::to_string(legs.size());
+        const double heel=f.heel, slim=bird ? .72 : hive ? 1.02 : bare ? .92 : 1; for (int i:{1,-1}) { const double o=i, L=leg_/.520, t=g.thick/.052, X=.047*H*B; const auto p=[&](double x, double yy, double z) { return V{o*(X+x*H),yy*L,z*H}; }; const std::string k=std::to_string(legs.size());
             const V hip=p(.002,.520,-.002), knee=p(.004,.305,.040), ankle=p(.000,heel,-.050), ball{o*(X+.004*H),.017*H*f.foot,.018*H}; const int a=bone("femur"+k,hip,pelvis), b=bone("tibia"+k,knee,a), q=bone("cannon"+k,ankle,b), e=bone("toe"+k,ball,q); const auto at=[&](V x, double w, double d, int bone_) { return Node{x,w*h*t,d*h*t,bone_}; };
             Chain c2; c2.join=.030*H; c2.nodes={at(p(.000,.548,-.004),.044,.056,a),at(p(.005,.465,.010),.048,.060,a),at(p(.006,.385,.028),.0385*mix(1,slim,.6),.047*mix(1,slim,.6),a),at(p(.004,.310,.038),.0270*slim,.0315*slim,a),at(mix(knee,ankle,.20),.0255*slim,.0310*slim,b),at(mix(knee,ankle,.45)-V{0,0,.004*H},.0225*slim,.0290*slim,b),at(mix(knee,ankle,.78),.0148*slim,.0185*slim,b),at(ankle,.0138*slim,.0172*slim,q),at(mix(ankle,ball,.40),.0128*slim,.0140*slim,q),at(mix(ankle,ball,.78),.0148*slim,.0135*slim,q),{ball,.0205*h*f.foot,.0135*h*f.foot,q},{ball+V{0,-.004*H,.014*H},.0190*h*f.foot,.0100*h*f.foot,e}};
             chains.push_back(c2); Leg l; l.a=a; l.b=b; l.c=q; l.foot=e; l.phase=i>0 ? 0 : .5; l.thick=g.thick; legs.push_back(l); }
@@ -87,9 +93,10 @@ struct Maker : detail::Maker {
             m.near=bone("grip"+k+"0",end,w); m.far=bone("grip"+k+"1",end+m.way*(n1*.42),m.near); hands.push_back({end,m.way,m.palm,n1,w});
             Chain c2; c2.join=.030*H; const double hx=f.hand; c2.nodes={{m.sh+V{-o*.020*H,.002*H,0},.026*h*t,.030*h*t,chest},{m.sh+V{o*.002*H,-.012*H,0},.0290*h*t,.0325*h*t,a},{mix(m.sh,m.el,.42),.0225*h*t,.0260*h*t,a},{mix(m.sh,m.el,.86),.0170*h*t,.0195*h*t,a},{mix(m.el,m.wr,.08),.0180*h*t,.0200*h*t,b},{mix(m.el,m.wr,.32),.0190*h*t,.0220*h*t,b},{mix(m.el,m.wr,.74),.0145*h*t,.0165*h*t,b},{m.wr,.0118*h*hx,.0160*h*hx,w},{mix(m.wr,end,.55),.0128*h*hx,.0220*h*hx,w},{end,.0100*h*hx,.0225*h*hx,w}}; chains.push_back(c2); }
         // A tail, but for the plumed, who have a fan of feathers.
-        if (!bird) { const double T=f.tail*H, r=(fur ? 1. : 1.05)*B; std::vector<V> way; const V from{0,y(.520),-.046*H}; if (fur) way={{0,0,0},{0,-.13,-.12},{0,-.34,-.24},{0,-.52,-.38},{0,-.58,-.58},{0,-.50,-.78},{0,-.38,-.92}}; else way={{0,0,0},{0,-.17,-.13},{0,-.38,-.24},{0,-.56,-.38},{0,-.67,-.56},{0,-.71,-.75},{0,-.70,-.93}}; static constexpr double brush[]{.020,.021,.030,.040,.043,.032,.008}, whip[]{.046,.038,.030,.0225,.016,.010,.004}; Chain q; q.join=.030*H; int last=pelvis;
-            for (std::size_t i=0;i<way.size();++i) { const V at=from+way[i]*T; if (i && i+1<way.size()) { last=bone("tail"+std::to_string(tails_.size()),from+way[i-1]*T,last); tails_.push_back(last); } const double w=(fur ? brush[i] : whip[i])*r*h; q.nodes.push_back({at,w,w,last}); } chains.push_back(q); }
+        if (!bird) { const double T=f.tail*H, r=(fur ? 1. : 1.05)*B; std::vector<V> way; const V from{0,y(.520),-.046*H}; if (hive) way={{0,0,0},{0,-.10,-.16},{0,-.24,-.32},{0,-.42,-.46},{0,-.62,-.56},{0,-.80,-.60},{0,-.96,-.58}}; else if (fur) way={{0,0,0},{0,-.13,-.12},{0,-.34,-.24},{0,-.52,-.38},{0,-.58,-.58},{0,-.50,-.78},{0,-.38,-.92}}; else way={{0,0,0},{0,-.17,-.13},{0,-.38,-.24},{0,-.56,-.38},{0,-.67,-.56},{0,-.71,-.75},{0,-.70,-.93}}; static constexpr double sac[]{.030,.046,.060,.064,.054,.036,.010}, brush[]{.020,.021,.030,.040,.043,.032,.008}, whip[]{.046,.038,.030,.0225,.016,.010,.004}; Chain q; q.join=.030*H; int last=pelvis;
+            for (std::size_t i=0;i<way.size();++i) { const V at=from+way[i]*T; if (i && i+1<way.size()) { last=bone("tail"+std::to_string(tails_.size()),from+way[i-1]*T,last); tails_.push_back(last); } const double w=(hive ? sac[i] : fur ? brush[i] : whip[i])*r*h; q.nodes.push_back({at,w,w,last}); } chains.push_back(q); }
         const auto z=gaze(f); for (int i:{1,-1}) { double t=0; for (int k=0;k<60;++k) { const double e=creature::hominid::head(f,z.at+z.look*t); if (e>-1e-4) break; t+=std::max(-e*.8,1e-3); } const V p=z.at+z.look*t, look{i*z.look.x,z.look.y,z.look.z}; eyes.push_back({mid+V{i*p.x,p.y,p.z}*s-look*(g.eye*.46),g.eye,head}); }
+        if (hive) { const auto one=eyes; for (std::size_t e=0;e<one.size();++e) { const double o=e ? -1 : 1; for (int k:{1,2}) { const V look=unit(k==1 ? V{.86,.12,.52} : V{1,.30,-.05}); V p=V{.150*f.broad,.030,.10}+V{.045*k,.030*k,-.115*k}; for (int i=0;i<60;++i) { const double d=creature::hominid::head(f,p); if (d>-1e-4) break; p=p+look*std::max(-d*.8,1e-3); } const double r=g.eye*(k==1 ? .74 : .55); eyes.push_back({mid+V{o*p.x,p.y,p.z}*s-V{o*look.x,look.y,look.z}*(r*.40),r,head,{o*look.x,look.y,look.z}}); } } }
         hood(tool);
     }
     void hood(int* t) { const V r=side[1].wr+side[1].way*(g.arm*.09), l=side[0].wr+side[0].way*(g.arm*.09); t[0]=bone("tool_dig",r,side[1].hand); t[1]=bone("tool_hit",r,side[1].hand); t[2]=bone("tool_load",{0,body.bones[std::size_t(spine[2])].at.y,.18*H},spine[2]); t[3]=bone("tool_work",l,side[0].hand); }
@@ -126,7 +133,7 @@ struct Maker : detail::Maker {
             const V ahead=across.z>0 ? across : across*-1; for (int k=0;k<n;++k) { const double q=n>1 ? 1-2.*k/(n-1) : 0; digit(h.at+ahead*(q*(wide-r*.4))-m.way*(h.size*.05*q*q),m.way+ahead*(q*.05),m.palm*.42,h.size*(1-.22*q*q),r,{m.hand,m.near,m.far},230,bird ? .62 : .86); }
             digit(m.wr+m.way*(g.arm*.038)+ahead*(wide*.62)+m.palm*(.004*H),m.way*.78+ahead*.62+m.palm*.30,m.way*.42,h.size*.78,r*1.08,{m.hand},230,bird ? .62 : .86); }
         for (const auto& l:legs) { const V b=body.bones[std::size_t(l.foot)].at; const double o=b.x>0 ? 1 : -1, F=f.foot, r=(fur ? .0098 : bird ? .0068 : .0082)*H*F, L=(fur ? .036 : bird ? .066 : .050)*H*F; const int n=fur ? 4 : 3; for (int k=0;k<n;++k) { const double q=2.*k/(n-1)-1; digit({b.x+q*.0145*H*F,r*1.06,b.z+(.016-.005*q*q)*H*F},{q*(fur ? .16 : .42),-.01,1},{0,-.08,0},L*(1-.16*q*q),r,{l.foot},232,.80); } if (!fur) digit({b.x-o*.004*H,r*1.06,b.z-.006*H},{-o*.30,-.02,-1},{0,-.10,0},L*.55,r*.92,{l.foot},232,.74); }
-        const int chest=spine[2];
+        const int chest=spine[2]; if (f.kin==Hived) { shell(); return; }
         if (fur) for (int o:{1,-1}) ear(o);
         else if (f.kin==Crested) {      // fronds: from the brow over the crown to the nape, the longest in the middle
             const int n=5; for (int o:{1,-1}) { const int e=bone(o>0 ? "ear_l" : "ear_r",mid+V{o*.16,.24,-.18}*s,head); ears.push_back(e); for (int k=0;k<n;++k) { const double q=double(k)/(n-1), a=mix(.10,1.25,q); V p=mid+V{o*std::sin(a)*.24*f.broad,.10+std::cos(a)*.24,-.16-.10*(1-q)}*s; for (int i=0;i<10;++i) p=p-flesh.slope(p,s*.02)*((flesh.at(p)+s*.035)*.9); const V way=unit(V{o*mix(.10,.62,q),mix(.62,-.02,q),-1}); blade(p,way,unit(V{o*std::sin(a),std::cos(a),.35}),{o*.10,mix(-.75,-.30,q),-.1},s*(1.20-.42*std::fabs(q-.35))*g.ears/s*d.in(.94,1.06),s*.075,s*.030,241,{{head,.35},{e,.65}},.72,.02); } }
@@ -139,6 +146,33 @@ struct Maker : detail::Maker {
             const V rump{0,body.bones[std::size_t(spine[0])].at.y-.004*H,-.050*H}; const int e=bone("tail0",rump,spine[0]); tails_.push_back(e); for (int k=0;k<9;++k) { const double q=(k-4)/4.; blade(rump+V{q*.018*H,-.004*H*std::fabs(q),0},V{q*.32,-.95,-.62},unit(V{q*.2,.55,-1}),{0,-.15,-.10},(f.tail-.06*q*q)*H,.0185*H,.0014*H,242,{{e,1.}},.98,.04); }
         }
     }
+    /// A plate of shell: broad to its end, which is round or drawn to a point, a keel along its middle. point: 0..1.
+    void tile(V p, V way, V up, V bend, double L, double wide, double thick, std::vector<std::pair<int,double>> own, double wrap, double point) {
+        Thin t; t.what=0; t.kind=243; way=unit(way); const int n=14, m=8; for (int i=0;i<=n;++i) { const double q=double(i)/n, e=std::clamp((q-.60)/.40,0.,1.), w=wide*(.80+.20*std::sin(kPi*std::min(q*1.25,1.)))*(.55+.45*std::sqrt(std::min(q*6,1.)))*mix(std::sqrt(std::max(1-e*e*.995,0.)),1-.93*e,point), h=thick*(1-.45*q); const V x=unit(cross(way,up)), z=cross(x,way); std::vector<V> o; for (int j=0;j<=2*m;++j) { const double a=-2*kPi*j/(2*m), c=std::cos(a); o.push_back(p+x*(c*w)+z*(std::sin(a)*h+wide*wrap*c*c*(w/wide)*(w/wide)+(std::sin(a)>0 ? .05*wide*std::exp(-c*c*30) : 0))); } t.rows.push_back(o); t.weights.push_back(own); p=p+way*(L/n); way=unit(way+bend*(1./n)); }
+        thin.push_back(std::move(t)); }
+    /// What a body of the hive wears is alive: plates of one tissue with its city, over a soft body, each lying over the next. Small arms at the breast hand on food and light.
+    void shell() {
+        const int chest=spine[2], loins=spine[0]; Dice d(g.seed^0x51e11); const auto sit=[&](V p, double off) { for (int i=0;i<12;++i) p=p-flesh.slope(p,s*.03)*((flesh.at(p)-off)*.9); return p; };
+        const auto plate=[&](V p, V way, V out, double L, double wide, std::vector<std::pair<int,double>> own, double lift=.10, double wrap=-.55, double blunt=.25) { p=sit(p,.001*H); const V n=flesh.slope(p,s*.05); (void)out; way=unit(way-n*dot(way,n)); tile(p-way*(L*.08),way+n*lift,n,n*(-lift*1.9),L*d.in(.95,1.05),wide,.0085*H,std::move(own),wrap,blunt); };
+        const double Yp=at(loins).y, Yc=at(chest).y, Yn=at(neck_).y;
+        for (int k=0;k<7;++k) { const double q=k/6., y=mix(Yp+.015*H,Yn-.004*H,q); const int b=q<.25 ? loins : q<.5 ? spine[1] : chest; plate({0,y+.030*H,-.10*H},{0,-1,-.1},{0,0,-1},.125*H,(.060+.050*std::sin(kPi*std::min(q*1.05,1.)*.62))*H*girth,{{b,1.}},.17,-.62,.20); }
+        for (int o:{1,-1}) { const Side& m=side[o>0 ? 0 : 1]; for (int k=0;k<3;++k) plate(m.sh+V{o*(.004+.010*k)*H,(.034-.022*k)*H,-.004*H},V{o*(.75-.12*k),-.55-.25*k,0},{},(.125-.014*k)*H,(.074-.008*k)*H,{{m.arm,.35+.22*k},{chest,.65-.22*k}},.24,-.62,.30);
+            const auto along=[&](V a, V b, double q0, double L, double w, int bone_, V out) { plate(mix(a,b,q0)+out*(.03*H),b-a,out,L,w,{{bone_,1.}},.13,-.85,.35); };
+            along(m.sh,m.el,.36,.120*H,.036*H,m.arm,unit(V{o*1.,0,-.35})); for (int k=0;k<3;++k) along(m.el,m.wr,-.04+.26*k,(.115-.012*k)*H,(.0375-.0045*k)*H,m.elbow,unit(V{o*1.,0,-.45})); plate(m.wr+V{o*.02*H,0,0},m.way,{},.056*H,.025*H,{{m.hand,1.}},.05,-.6,.3);
+            const Leg& l=legs[o>0 ? 0 : 1]; const V hp=at(l.a), kn=at(l.b), an=at(l.c), ft=at(l.foot); for (int k=0;k<3;++k) along(hp,kn,.10+.27*k,(.145-.012*k)*H,(.060-.007*k)*H,l.a,unit(V{o*.75,0,.8})); along(kn,an,-.12,.100*H,.036*H,l.b,{0,0,1}); along(kn,an,.24,.125*H,.033*H,l.b,unit(V{o*.3,0,1})); along(an,ft,.02,.130*H,.0235*H,l.c,unit(V{o*.2,0,1}));
+            for (int k=0;k<4;++k) if (o>0) plate({0,mix(Yc+.045*H,Yc-.135*H,k/3.),.12*H},{0,-1,.05},{},.092*H,(.066-.009*k)*H*girth,{{k<3 ? chest : spine[1],1.}},.10,-.50,.35);
+            for (int k=0;k<4;++k) plate({o*.12*H,mix(Yc+.010*H,Yc-.125*H,k/3.),.020*H},{o*.05,-1,.30},{},.085*H,(.040-.004*k)*H,{{k<2 ? chest : spine[1],1.}},.12,-.45,.4);
+            // The arms at the breast.
+            const V root{o*.040*H,Yc-.030*H,.074*H}, el=root+V{o*.030,-.050,.052}*H; const int a=bone(o>0 ? "feed_l" : "feed_r",root,chest); fed_.push_back(a); digit(root,el-root,{0,0,0},len(el-root)*1.02,.0072*H,{a},244,.80); const V to=unit(V{-o*.42,.34,.80}); digit(el-to*(.004*H),to,{0,-.30,0},.082*H,.0062*H,{a},244,.55); const V w=el+to*(.074*H); for (int k:{1,-1}) digit(w,to+V{k*.34,-.30*k*o,0},V{-k*.5,-.6,0},.030*H,.0030*H,{a},244,.5); }
+        for (std::size_t i=0;i+1<tails_.size()+1 && i<5;++i) { const V p=at(tails_[std::min(i,tails_.size()-1)]), e=i+1<tails_.size() ? at(tails_[i+1]) : p+V{0,-.06,-.004}*H; const V way=unit(e-p), out=unit(V{0,.45,-1}); plate(mix(p,e,i ? .0 : .15)+out*(.09*H),way,out,(.150-.010*double(i))*H,(.082-.006*std::fabs(double(i)-1.6))*H,{{tails_[std::min(i,tails_.size()-1)],1.}},.17,-.72,.2); }
+        // The hood: plates that run back from the brow, the hind ones out from under the fore ones.
+        const auto cap=[&](V p, V way, double L, double w, double lift, double wrap) { plate(mid+p*s,way,{},L*s,w*s,{{head,1.}},lift,wrap,.55); }; const double c=g.ears/s; cap({0,.42,-.34},{0,.02,-1},1.15*c,.36,.10,-.30); cap({0,.44,-.04},{0,.05,-1},.80*c,.37,.10,-.40); cap({0,.36,.28},{0,.4,-1},.56,.27,.06,-.42);
+        for (int o:{1,-1}) { cap({o*.30,.33,-.20},{o*.36,-.10,-1},1.05*c,.27,.20,-.28); cap({o*.24,.36,.14},{o*.24,.06,-1},.70*c,.18,.16,-.40); } cap({0,.22,.46},{0,-1,.35},.40,.135,.05,-.42); for (int o:{1,-1}) cap({o*.24,-.10,.20},{o*.05,-1,.10},.30,.11,.08,-.4);
+        const int f1=bone("feelers",mid+V{0,-.22,.33}*s,head); fed_.push_back(f1); for (int k=0;k<6;++k) { const double q=(k-2.5)/2.5; digit(mid+V{q*.085,-.265+.03*q*q,.345-.06*q*q}*s,{q*.35,-1,.22},{-q*.2,.1,.35},s*(.34-.12*std::fabs(q)),s*.021,{f1},245,.45); }
+        // What it carries: a lump of sealed comb.
+        { Thin t; t.what=0; t.kind=246; const V o=at(tool[2])+V{0,-.050*H,.030*H}; for (int i=0;i<=14;++i) { const double e=-kPi/2+kPi*i/14, r=std::pow(std::max(std::cos(e),0.),.55); std::vector<V> ring; for (int j=0;j<=20;++j) { const double a=-2*kPi*j/20, w=1+.07*std::cos(3*a+e*2)+.05*std::sin(2*a-e*3); ring.push_back(o+V{std::cos(a)*r*.112*w,std::sin(e)*.085*(1+.06*std::cos(a*2)),std::sin(a)*r*.080*w}*H); } t.rows.push_back(ring); t.weights.push_back({{tool[2],1.}}); } thin.push_back(std::move(t)); }
+    }
+    std::vector<int> fed_;
     void beak() { for (int part:{0,1}) { Thin t; t.what=0; t.kind=233; const int n=12; V p=mid+(part ? V{0,-.120,.290} : V{0,-.010,.285})*s, way=unit(part ? V{0,-.30,1} : V{0,-.42,1}); const double L=s*(part ? .135 : .245); for (int i=0;i<=n;++i) { const double q=double(i)/n, w=s*(part ? .046 : .064)*std::pow(1-q*q*.985,.62), h=s*(part ? .026 : .070)*std::pow(1-q*.96,.75); const V x{1,0,0}, y=cross(way,x)*1.; std::vector<V> o; for (int j=0;j<=14;++j) { const double a=-2*kPi*j/14; o.push_back(p+x*(std::cos(a)*w)+y*(std::sin(a)*h)); } t.rows.push_back(o); t.weights.push_back({{head,1.}}); p=p+way*(L/n); way=unit(way+V{0,part ? -.05 : -.135,0}); } thin.push_back(std::move(t)); } }
     /// A large ear, hollow in front, that turns to what it hears.
     void ear(int o) {
@@ -161,7 +195,7 @@ struct Maker : detail::Maker {
         const Q q1=between(K-Hp,knee-Hp), q2=between(C-K,end-knee); c.turns[std::size_t(l.a)][std::size_t(k)]=q1; c.turns[std::size_t(l.b)][std::size_t(k)]=back(q1)*q2; c.turns[std::size_t(l.c)][std::size_t(k)]=back(q2)*bend; c.turns[std::size_t(l.foot)][std::size_t(k)]=back(bend); }
     void put(Clip& c, int b, V axis, double a) const { for (int k=0;k<kKeys;++k) c.turns[std::size_t(b)][std::size_t(k)]=c.turns[std::size_t(b)][std::size_t(k)]*about(axis,a); }
     void lean(Clip& c, int k, int b, double pitch, double yaw=0) const { c.turns[std::size_t(b)][std::size_t(k)]=about({0,1,0},yaw)*about({1,0,0},pitch); }
-    void show(Clip& c, int which) const { c.size.assign(body.bones.size(),1); for (int i=0;i<4;++i) c.size[std::size_t(tool[i])]=i==which ? 1 : .001; }
+    void show(Clip& c, int which) const { for (std::size_t i=0;i<fed_.size();++i) sway(c,fed_[i],i%3==2 ? V{0,0,1} : V{1,0,0},i%3==2 ? .10 : .16,double(i)*1.7,1+int(i%2)); c.size.assign(body.bones.size(),1); for (int i=0;i<4;++i) c.size[std::size_t(tool[i])]=i==which ? 1 : .001; }
     /// Both feet where they stand, for clips that do not walk. wide, ahead: how far the left one stands out and before the right one, in metres.
     void stand(Clip& c, double wide=0, double ahead=0) const { for (int k=0;k<kKeys;++k) for (const auto& l:legs) { const V F=at(l.foot); const double o=F.x>0 ? 1 : -1; foot(c,k,l,F+V{o*wide,0,o*ahead},0,{o*.12,0,1}); } }
 
@@ -191,7 +225,7 @@ struct Maker : detail::Maker {
 
     Body make(bool whole) {
         frame(); cones(); flesh.more=[this](V p, double d) { const V q=local(p); if (dot(q,q)>1.3) return d; const double e=creature::hominid::head(f,q)*s; return melt(d,e,.045*s); }; flesh.alone=[this](V p, double& d) { const V q=local(p); if (q.y<.05 || dot(q,q)>.42) return false; d=creature::hominid::head(f,q)*s; return true; }; (void)part(0);  for (auto& p:parts_) { p.more=flesh.more; p.alone=flesh.alone; }
-        for (auto& e:eyes) { body.eyes.push_back(e.at); const V l=gaze(f).look; e.look={e.at.x>0 ? l.x : -l.x,l.y,l.z}; }
+        for (std::size_t i=0;i<eyes.size();++i) { auto& e=eyes[i]; body.eyes.push_back(e.at); if (i>1) continue; const V l=gaze(f).look; e.look={e.at.x>0 ? l.x : -l.x,l.y,l.z}; }
         limbs(); lids();
         static constexpr int rows[kCopies][3]{{46,76,64},{26,40,34},{16,20,20},{9,9,10}}, limb[kCopies][2]{{40,18},{22,12},{13,8},{8,5}}; static constexpr double fine[kCopies]{1,.6,.36,.2};
         for (int l=whole ? 0 : kCopies-1;l<kCopies;++l) { std::vector<Sheet> all; all.push_back(trunk(rows[l][0],rows[l][1],rows[l][2])); for (std::size_t c=1;c<chains.size();++c) if (!chains[c].bare) all.push_back(wrap(int(c),limb[l][0],limb[l][1])); weld(all);
@@ -203,7 +237,7 @@ struct Maker : detail::Maker {
 };
 
 /// The skin at a place of the body at rest: coat, bare skin or plumage with the marks of the kind. big, mid, fine: noise of three sizes.
-struct Dot { V colour; float rough=.5f, high=0, open=1; };
+struct Dot { V colour; float rough=.5f, high=0, open=1, glow=0; };
 inline Dot dye(const Body& b, V P, V N, const Sheet& s, double u, double v, float big, float mid, float fine) {
     const Genome& g=b.genome; const Face& f=g.face; const double S=g.skull, H=g.trunk; const V q=(P-b.headAt)*(1/S); const double x=std::fabs(q.x), M=.18*f.muzzle; Dot o; const bool body_=s.limb<200, on=s.limb<0 && q.y>-.50 && dot(q,q)<1.1, limb=s.limb>0 && body_; const bool fur=f.kin==Furred, bare=f.kin==Crested, bird=f.kin==Plumed;
     double eye=9; for (const V& y:b.eyes) eye=std::min(eye,len(P-y)/g.eye); const auto bell=[](double d, double w) { return std::exp(-d*d/(w*w)); };
@@ -211,12 +245,25 @@ inline Dot dye(const Body& b, V P, V N, const Sheet& s, double u, double v, floa
     // Ahead and below it is pale.
     const double pale=on ? 0 : smooth(-.05,.75,N.z)*(s.limb<0 ? 1 : 0)+(limb ? .35*smooth(.2,-.7,N.y) : 0); V C=mix(g.base,g.belly,std::clamp(pale+.10*mid,0.,1.)*(bird ? .6 : .85)); C=C*(1+.12*big+.06*mid);
     const auto line=[&](double y0, double width) { return smooth(width+.003,width-.001,std::fabs(q.y-y0)); };
+    if (s.limb==210 && f.kin==Hived) { C=mix(g.base,g.mark*1.4,.55+.4*smooth(.4,.9,u)); o.rough=.36f; o.colour=C; return o; }
     if (s.limb==210) { C=mix(bird ? g.belly : g.base,g.mark,fur ? .30 : bird ? .10 : .15); C=mix(C,g.mark*.45,smooth(fur ? .30 : .55,.85,u)); C=C*(1+.10*grain); o.high=grain*.6f*float(1-u); o.rough=float(mix(.72,.34,smooth(.6,.95,u))); o.colour=C; return o; }
-    if (s.limb==230 || s.limb==232) { const bool foot=s.limb==232; C=fur ? mix(g.mark,g.base,foot ? .35 : .15) : bird ? f.horn : mix(g.base,g.mark,.35); const double ring=bell(u-.46,.03)+bell(u-.70,.03); C=C*(1-.18*ring+.08*fine); if (!fur && !bird) C=mix(C,g.accent,.25*smooth(.5,.8,u)); const double claw=smooth(.83,.87,u); C=mix(C,V{.035,.028,.024},claw); o.rough=float(mix(fur ? .72 : .52,.28,claw)); o.high=float(-1.6*ring+(bird ? 1.4*std::sin(u*70) : 0)); o.colour=C; return o; }
+    if (s.limb==230 || s.limb==232) { const bool foot=s.limb==232; C=fur ? mix(g.mark,g.base,foot ? .35 : .15) : bird ? f.horn : mix(g.base,g.mark,.35); const double ring=bell(u-.46,.03)+bell(u-.70,.03); C=C*(1-.18*ring+.08*fine); if (f.kin==Hived) C=mix(g.belly*.8,g.mark,smooth(.25,.7,u)); if (!fur && !bird) C=mix(C,g.accent,.25*smooth(.5,.8,u)); const double claw=smooth(.83,.87,u); C=mix(C,V{.035,.028,.024},claw); o.rough=float(mix(fur ? .72 : .52,.28,claw)); o.high=float(-1.6*ring+(bird ? 1.4*std::sin(u*70) : 0)); o.colour=C; return o; }
     if (s.limb==233) { C=mix(f.horn*.75,f.horn*.28,smooth(.25,.95,u)); o.rough=.30f; o.high=grain*.4f; o.colour=C; return o; }
     if (s.limb==240) { const double in=smooth(-.05,.45,N.z), rim=smooth(.80,1.,u); C=mix(g.base,mix(f.blood,g.belly,.45),.85*in); C=mix(C,g.mark,.85*smooth(.72,.94,u+.05*fine)*(1-.4*in)); C=C*(1+.16*grain*(1-.5*in)); o.rough=in>.4 && rim<.5 ? .62f : .86f; o.high=grain*1.6f; o.open=float(1-.45*in*smooth(.6,.05,u)); o.colour=C; return o; }
     if (s.limb==241) { C=mix(g.base,g.accent,smooth(.10,.62,u)); C=mix(C,g.mark,.75*smooth(.30,.55,std::sin(u*26+1.2*mid))*smooth(.15,.3,u)*(1-smooth(.80,.95,u))*.6); C=C*(1+.10*fine); o.rough=.42f; o.high=fine*1.2f; o.colour=C; return o; }
     if (s.limb==242) { const double c=std::fabs(std::fmod(v*2+.5,1.)-.5)*2, bar=std::sin(u*17+.8*big); C=mix(g.base,g.belly,.45*smooth(.1,.0,u)); C=mix(C,g.mark,.78*smooth(.25,.55,bar)); C=mix(C,g.accent,.80*smooth(.80,.88,u)); C=mix(C,g.belly,.55*smooth(.96,1.,c)); const float barb=detail::flat(float((v*2-1)*6),float(u*150+c*22),5u); C=C*(1+.16*barb); o.rough=.70f; o.high=barb*1.3f; o.colour=C; return o; }
+    if (f.kin==Hived) {
+        const V light{.50,.36,.95}; const float slow=detail::flat(float(P.x/H*11+P.z/H*7),float(P.y/H*13),21u);
+        if (s.limb==243) {      // shell: lines of growth, a pale worn edge, a film that turns with the light
+            const double c=std::fabs(std::cos(2*kPi*v)), line=detail::flat(float(u*17+1.2*slow+1.1*c*c),float(g.seed%97),41u)*.5+.5; C=mix(g.mark,g.accent,.22*smooth(.2,.8,u+.3*slow)); C=mix(C,g.mark*1.9+V{.012,.010,.004},.5*smooth(.1,.7,mid+.5*slow)); C=C*(.84+.30*line+.14*fine); C=mix(C,f.horn,std::clamp(.80*smooth(.86,.99,u)+.55*smooth(.80,.98,c)+.30*smooth(.35,.8,mid)*u,0.,1.)); const float pits=detail::flat(float(v*s.round/H*120),float(u*s.long_/H*120),33u); o.high=float(1.7*line+.8*pits+1.1*slow); o.rough=float(.30+.12*line+.22*smooth(.82,.99,u)); o.colour=C; return o; }
+        if (s.limb==246) { float a=0, e=0, w=0; const float k=float(H*.019); detail::cells(float(P.x)/k,float(P.y)/k,float(P.z)/k,77u,a,e,w); const double rim=smooth(.16,.05,e-a); C=mix(mix(V{.42,.21,.070},V{.24,.095,.030},w),V{.52,.36,.17},rim); o.high=float(3.2*rim); o.rough=float(mix(.32,.60,rim)); o.colour=C; o.glow=float(.35*(1-rim)*(w>.6 ? 1 : 0)); return o; }
+        if (s.limb==244) { C=mix(g.belly*.9,g.mark,.55*smooth(.05,.0,u)+.5*smooth(.80,1.,u)); C=C*(1+.10*fine); o.rough=.42f; o.colour=C; return o; }
+        if (s.limb==245) { C=mix(g.belly,g.accent,.6*smooth(.3,1.,u)); o.high=float(1.2*std::sin(u*60)); o.rough=.34f; o.colour=C; return o; }
+        float a=0, e=0, w=0; const float k=float(H*.0062); detail::cells(float(P.x)/k,float(P.y)/k*.55f,float(P.z)/k,std::uint32_t(g.seed)+9,a,e,w); const double net=std::min(1.f,(e-a)*2.4f), back_=smooth(.4,-.4,N.z);
+        C=mix(g.belly,g.base,std::clamp(.55*back_+.35*big+.25*mid,0.,1.)); C=mix(C,f.blood,.20*smooth(.2,.7,mid+.4*slow)); C=C*(.84+.18*net); o.high=float(1.5*net+.45*std::sin(P.y/H*260+9*slow+2.5*mid)*(on ? .2 : .8)); o.rough=float(.46+.10*net);
+        const double neck_=smooth(-.36,-.50,q.y)*smooth(-1.10,-.80,q.y)*smooth(-.15,.45,N.z)*(s.limb<0 ? 1 : 0), cell_=smooth(.42,.16,a)*neck_; C=mix(C,light*.62,.75*neck_*(.35+.65*smooth(.42,.16,a))); o.glow=float(std::clamp(.55*neck_+.45*cell_,0.,1.));
+        if (on) { C=mix(C,g.mark*1.6,.75*smooth(1.7,1.1,eye)); C=mix(C,g.mark*1.3,.55*smooth(.13,.24,q.y)); o.rough=float(mix(o.rough,.34,smooth(1.7,1.1,eye))); }
+        else if (limb) C=mix(C,g.mark*1.7,.45*smooth(.80,1.,u)); o.colour=C; return o; }
     if (fur) {
         const double back_=smooth(.35,-.55,N.z); if (f.marks>0 && s.limb<200 && !on) C=mix(C,g.mark,f.marks*.55*back_*smooth(.35,.70,std::sin(P.y/H*70+3*big+1.4*mid))); 
         if (limb) { const bool tail=P.z<-.075*H && std::fabs(P.x)<.045*H, arm=std::fabs(P.x)>.085*H && P.y>.30*H; const double sock=tail ? 0 : arm ? smooth(.55,.80,u+.05*mid) : smooth(.24,.13,P.y/H+.02*mid); C=mix(C,g.mark,.85*sock); if (tail) C=mix(C,g.belly,smooth(.78,.90,u+.05*mid)); if (tail) C=mix(C,g.mark,.8*smooth(.62,.72,u+.05*mid)*(1-smooth(.78,.90,u+.05*mid))); }

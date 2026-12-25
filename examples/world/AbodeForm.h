@@ -8,7 +8,7 @@ namespace genesis::world::abode {
 
 using hamlet::V; using hamlet::Colour; using hamlet::Mesh; using camp::cross; using camp::dot; using camp::unit; using camp::operator+; using camp::operator-; using camp::operator*; using hamlet::operator*;
 /// The shader of Abodes.h draws the grain of each. kPane: uv 0..1 over the pane; kFacade: uv count bays and storeys, a window in each.
-enum Stuff : std::uint8_t { kEarth, kTurf, kSkin, kThatch, kDaub, kLog, kPlank, kMud, kBrick, kRubble, kAshlar, kTile, kShake, kSnow, kIron, kSheet, kConcrete, kPane, kPaint, kLamp, kFire, kDark, kFacade, kLeaf, kCloth, kClay, kGlaze, kShell, kRind, kVeil, kGlow, kPores, kIce, kHewn, kCoral, kTimber, kRope, kWeave, kHull, kDeck, kStream, kStuffs };      // from kClay on: AbodeKinds.h; kPores: a wall with holes one lives behind, in the way of the people
+enum Stuff : std::uint8_t { kEarth, kTurf, kSkin, kThatch, kDaub, kLog, kPlank, kMud, kBrick, kRubble, kAshlar, kTile, kShake, kSnow, kIron, kSheet, kConcrete, kPane, kPaint, kLamp, kFire, kDark, kFacade, kLeaf, kCloth, kClay, kGlaze, kShell, kRind, kVeil, kGlow, kPores, kIce, kHewn, kCoral, kTimber, kRope, kWeave, kHull, kDeck, kStream, kChitin, kComb, kMembrane, kTrod, kStuffs };      // from kClay on: AbodeKinds.h; kPores: a wall with holes one lives behind, in the way of the people
 struct Any { std::uint8_t v; constexpr operator hamlet::Stuff() const { return hamlet::Stuff(v); } constexpr operator camp::Stuff() const { return camp::Stuff(v); } };      // both meshes only carry the number
 constexpr Any as(Stuff s) { return {std::uint8_t(s)}; }
 inline Colour tone(Rgb c, double gloss=.1) { return {c[0],c[1],c[2],gloss}; }
