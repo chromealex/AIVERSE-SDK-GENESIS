@@ -1166,6 +1166,10 @@ add_test(NAME ways COMMAND ways)
 add_executable(hollows tests/Hollows.cpp)
 target_include_directories(hollows PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME hollows COMMAND hollows)
+# Houses of one skin, and the air that goes through a hollow (src/Shells.h, src/Breath.h, docs/shells.md).
+add_executable(shells tests/Shells.cpp)
+target_include_directories(shells PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME shells COMMAND shells)
 # A found house made true: even planes, walls no thicker than they need be, weighed again (src/True.h, docs/cells.md).
 add_executable(truing tests/True.cpp)
 target_include_directories(truing PRIVATE "${CMAKE_SOURCE_DIR}/src")
