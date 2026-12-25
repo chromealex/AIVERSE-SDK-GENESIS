@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: from orbit the same way in and out again ends where it began. While the wheel was still turning, the overview drew the planet to its own distance as well, and one came out a tenth to a quarter farther off; now it waits until the hand is still (`world_course`).
 - World viewer: the camera no longer looks into the hollow of a mountain. Beside a wall only the height over the plain counted, so fifty metres up the near plane stood ten metres off and cut the wall of a table mountain open; now the nearest ground in any direction counts (`Ground::beside()`). Drawn against a steep slope by hand the eye stays before it, slides along it and is up in some tenths of a second (`Course::climb()`). Checked by `world_course` (table mountains of 15 to 900 m) and `world_ground`.
 - World viewer: along a flat look the macro lens melts less of the foreground. The sharp band follows the ground, the foot of the picture is melted by less than half; from above nothing changes (`MacroLens::slant()`, `world_macro_lens`).
 - The site moves to https://nemi.space/, a repository of its own. The old address hands the journal, the systems people put together and their settings over to the new one, once, and opens the same place there (`examples/site/carry/`, `site.py --leave`). A publication keeps the `CNAME` file.

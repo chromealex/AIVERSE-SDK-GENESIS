@@ -356,7 +356,7 @@ public:
                 return;
             }
         }
-        const double was=spot_.distance; placed_=false;
+        const double was=spot_.distance; placed_=false; if(!climb_.on) hold_=.25;
         overview_=false; slack_=0; spot_.distance=course::clamp(was*f,std::min(was,free_ ? b.craft ? b.closest : b.gas>0 ? b.radius*1.5 : open_ ? kVoid : 20. : b.closest),std::max({far_*1.8,b.span>0 && !b.bare ? kCloud : kReach,b.reach,was}));
         if(free_ && f<1 && aimed_ && grip_==Beside) aside_=aside_*f;       // the pointer is beside the craft: on to its middle
         // Out again without a point to hold: the body comes back to the middle as it gets small.
@@ -534,6 +534,7 @@ private:
     std::optional<Spot> then_;
     bool overview_=true, turning_=false, turnQuick_=false, toDay_=false, ready_=true, fresh_=true; double due_=0;
     bool placed_=false;         // it stands where it was sent, the wheel has not moved it since
+    double hold_=0;             // seconds until the overview draws the body to its own distance: the hand is still on the wheel
     bool leads_=false, slow_=false;
     double slack_=0, shift_=-1, speed_=0, pull_=0, far_=1, radius_=1, ground_=0, head_=0, tilt_=0;
     double sink_=0, sunk_=0;    // how high the foot still is over the ground after the body changed under it, m, and for how long it has been coming down
@@ -672,7 +673,8 @@ private:
             else { Climb c=climb_; const double ease=smooth(0,c.quick ? .35 : .6,c.t)*mix(1.,c.quick ? .8 : .45,smooth(std::log(far_*.01),std::log(far_*.1),std::log(spot_.distance))); zoom(w,std::exp(clamp(left*3,-c.top*ease,c.top*ease)*dt)); climb_=c; if(!overview_ && std::fabs(left)<.05) { overview_=true; slack_=std::log(spot_.distance/far_); } if(overview_) climb_.on=false; }
         }
         if(overview_) {
-            if(slack_) { slack_*=std::exp(-3*dt); if(std::fabs(slack_)<2e-4) slack_=0; }
+            // Not under the hand: what the overview drew out by itself came on top of the wheel's way, and the same way in and out again ended a tenth farther off.
+            if(slack_ && (hold_-=dt)<0) { slack_*=std::exp(-3*dt); if(std::fabs(slack_)<2e-4) slack_=0; }
             if(spot_.tilt || (wrap(spot_.heading) && !polar())) { turning_=true; head_=polar() ? spot_.heading : 0; tilt_=0; }
         }
         if(turning_) {
