@@ -30,6 +30,7 @@ struct Beast {
     bool rooted=false;              // stands upright on any slope and never steps
     bool low=false;                 // rooted and wider than tall: lies along the ground instead
     bool led=false;                 // sent by hand: may appear before the eye
+    double rolled=0; float curl=0;  // metres it has rolled, over its size; how far it has closed to a wheel (Rolling.h), or drawn up the legs it pushes with
     float gape=0;                   // how far its mouth is open: 0 shut, 1 as wide as it goes
     float butts=1;                  // in a fight: 1 the head down against the other's, 0 thrown up to roar
     std::uint32_t cry=0;            // how many times it has called so far; another number than before: it begins to call now

@@ -11,10 +11,11 @@
 //   5. words of `called` and `line` in examples/atlas/lang (tests/alien.py reads this folder).
 // The caller gives the kind its part of the globe, warmth, woods and coat, and draws the body anew when it is too like another.
 // For the water: Waters.h, where new forms go to the end of Form and new kinds behind those of all parts.
+#include "builds/Rolling.h"
 #include "builds/Shelled.h"
 #include "builds/Spiny.h"
 
 namespace aiverse::genesis::bestiary {
 struct BuildRow { Build build; void (*offers)(const Ground&, creature::Dice&, const Give&); };
-inline constexpr BuildRow kBuilds[]{{Build::shelled,builds::shelled},{Build::spiny,builds::spiny}};
+inline constexpr BuildRow kBuilds[]{{Build::shelled,builds::shelled},{Build::spiny,builds::spiny},{Build::hoop,builds::hoop},{Build::tumbler,builds::tumbler},{Build::rider,builds::rider}};
 } // namespace aiverse::genesis::bestiary

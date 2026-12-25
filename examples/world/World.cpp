@@ -601,7 +601,7 @@ public:
             using W=planet::WeatherRules; const double slopes=mist->host()==near ? W::ramp(40,160,mist->relief()) : 0, wet=c.kind==planet::Clime::Water ? W::ramp(500,1300,c.rainMm)*W::ramp(-12,0,groundC) : 0;
             rain->gathered=slopes; mist->want=p.out ? 0 : misty>=0 ? misty : wished ? (rain->wish==planet::Wish::Fog ? slopes : rain->wish==planet::Wish::Cloudy || rain->wish==planet::Wish::Broken || rain->wish==planet::Wish::Fall ? .55*slopes : 0) : slopes*wet*std::max(std::min(p.fogged*2,1.),.45*W::ramp(.4,.8,rain->now.cover));
         }
-        billows=nears; const bool on=rain->step(p,c,dt); if (grass) grass->breeze=std::clamp(rain->now.wind/4,.25,3.); return on;
+        billows=nears; const bool on=rain->step(p,c,dt); if (grass) grass->breeze=std::clamp(rain->now.wind/4,.25,3.); if (fauna) fauna->rules.wind=fauna->body()==near ? rain->now.wind : -1; return on;
     }
     /// How many times faster than in truth the clouds of a body move; 0: none.
     double cloudPace(int body) const { return clouds && aged<0 ? clouds->pace(body) : 0; }

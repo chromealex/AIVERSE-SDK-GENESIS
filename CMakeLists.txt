@@ -891,6 +891,10 @@ add_test(NAME world_etc2 COMMAND world_etc2)
 add_executable(world_fauna examples/world/fauna_check.cpp)
 target_include_directories(world_fauna PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_fauna COMMAND world_fauna "${CMAKE_SOURCE_DIR}/examples/world/fauna.json")
+# What rolls really rolls: a beast that closes to a wheel, a ball in the wind, a rider on two nuts (examples/world/Rolling.h, src/CreatureRoll.h).
+add_executable(world_rolling examples/world/rolling_check.cpp)
+target_include_directories(world_rolling PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_rolling COMMAND world_rolling)
 # Fur that walks with the animal (examples/world/Pelt.h).
 add_executable(world_pelt examples/world/pelt_check.cpp)
 target_include_directories(world_pelt PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")

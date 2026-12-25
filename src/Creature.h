@@ -81,6 +81,7 @@ struct Genome {
     double gloss=.6, contrast=1;       // roughness; how sharply the marks stand out
     int shell=0; double shellHigh=.4, moss=0; int scutes=4;      // a shell round the trunk: 1 a dome, 2 flat, 3 with keels, 4 with spikes; its height against its width; 0..1: how much grows on it; plates in a row
     double quills=0, quillThick=1;     // metres: stiff hairs all over the back
+    int roll=0; double wheel=0, wheelWide=0, wheelBase=0;      // a body that rolls (CreatureRoll.h): 1 closes to a ring, 2 a ball in the wind, 3 rides on two nuts; of such a nut: radius, width, metres from one to the other
 };
 
 struct Bone { std::string name; int parent=-1; V at; };
@@ -165,6 +166,12 @@ struct Relief {
         if (ridge>0) { const float k=x/.085f, on=std::exp(-k*k)*float(smooth(.55,.9,up)); h+=ridge*on*(.55f+.45f*std::cos(z*6.2831853f/.19f)); }
         return h*S; }
 };
+
+} // namespace detail
+} // namespace aiverse::genesis::creature
+#include "CreatureRoll.h"
+namespace aiverse::genesis::creature {
+namespace detail {
 
 struct Maker {
     const Genome& g; Relief relief; Dice dice; Body body; std::vector<Chain> chains; std::vector<Leg> legs; std::vector<Wing> wings; std::vector<Thin> thin; Flesh flesh; std::vector<std::vector<int>> arms; std::vector<std::vector<int>> whips; std::vector<int> spine, tails, necks, ears; struct Hand { V at, way, palm; double size; int bone; }; std::vector<Hand> hands; int face=-1; int head=0, trunkBone=0; struct Ball { V at; double r; int bone; V look{0,0,1}; }; std::vector<Ball> eyes;
@@ -553,7 +560,7 @@ struct Maker {
         if (legs.empty()) return;
         // The feet stand still while they are down; what they reach in a step sets how often they step.
         const double duty=g.legs<=1 ? .58 : g.plan==Plan::radial ? .66 : g.legs==2 ? .62 : g.legs==3 ? .58 : .70; double reach=g.hip*.62; if (g.plan==Plan::walker && g.legs>2) reach=std::min(reach,g.trunk*(g.yoke>0 && g.legs==3 ? .315+.10*g.yoke : .67/(g.legs-1))*(g.legs==3 && g.yoke<=0 ? .66 : .85)); if (g.plan==Plan::radial) reach=g.hip*.5; reach*=mix(1,.66,g.pillar); const double seconds=reach/duty/g.speed; Clip c=clip("Walk",seconds);
-        const auto at=[&](int b) { return body.bones[std::size_t(b)].at; }; const double bob=g.hip*(g.legs==1 ? .025 : .012);
+        const auto at=[&](int b) { return body.bones[std::size_t(b)].at; }; const double bob=g.roll==3 ? 0 : g.hip*(g.legs==1 ? .025 : .012);
         for (int k=0;k<kKeys;++k) { const double t=double(k)/kKeys; c.root[std::size_t(k)]={0,bob*std::cos(4*kPi*t)-bob,0};
             for (const auto& l:legs) { const V H=at(l.a), K=at(l.b), C=at(l.c), F=at(l.foot); const double p=std::fmod(t+l.phase+2,1.), s=p<duty ? p/duty : (p-duty)/(1-duty); const bool down=p<duty; const double z=(down ? .5-s : -.5+s*s*(3-2*s))*reach, lift=down ? 0 : std::sin(kPi*s)*g.hip*mix(.13,.075,g.pillar);
                 const V foot=F+V{0,lift-c.root[std::size_t(k)].y,z}; const double roll=down ? .28*smooth(.72,1,s) : .28*(1-smooth(.1,.6,s))-.10*std::sin(kPi*s); const V axis{1,0,0}; const auto turn=[&](V v, Q q) { const V u{q.x,q.y,q.z}; return v+cross(u,cross(u,v)+v*q.w)*2.; };
@@ -579,13 +586,13 @@ struct Maker {
 
     /// Length and height without a skin, within a few parts of a hundred: a list of hundreds of kinds asks for nothing else.
     void measure(double& length, double& tall) {
-        switch (g.plan) { case Plan::walker: walkers(); break; case Plan::radial: radials(); break; case Plan::serpent: serpents(); break; case Plan::flyer: flyers(); break; case Plan::floater: floaters(); break; case Plan::upright: uprights(); break; case Plan::whirl: whirls(); break; case Plan::seed: seeds(); break; case Plan::home: break; }
+        switch (g.plan) { case Plan::walker: if (g.roll) rolling::body<Chain,Thin>(*this); else walkers(); break; case Plan::radial: radials(); break; case Plan::serpent: serpents(); break; case Plan::flyer: flyers(); break; case Plan::floater: floaters(); break; case Plan::upright: uprights(); break; case Plan::whirl: whirls(); break; case Plan::seed: seeds(); break; case Plan::home: break; }
         cones(); V lo{1e9,1e9,1e9}, hi{-1e9,-1e9,-1e9}; const auto take=[&](V p, double r) { lo={std::min(lo.x,p.x-r),std::min(lo.y,p.y-r),std::min(lo.z,p.z-r)}; hi={std::max(hi.x,p.x+r),std::max(hi.y,p.y+r),std::max(hi.z,p.z+r)}; };
         ornaments(); for (const auto& k:flesh.cones) { take(k.a,k.ra); take(k.b,k.rb); } for (const auto& t:thin) for (const auto& row:t.rows) for (const auto& p:row) take(p,0);
         length=hi.z-lo.z; tall=hi.y-std::max(std::min(lo.y,0.),-g.hip*.05); }
     double detail_=1.5; bool smoothOnly() const { return g.guise || g.plan==Plan::upright || g.plan==Plan::seed || g.plan==Plan::whirl; }
     Body make(bool whole) {
-        switch (g.plan) { case Plan::walker: walkers(); break; case Plan::radial: radials(); break; case Plan::serpent: serpents(); break; case Plan::flyer: flyers(); break; case Plan::floater: floaters(); break; case Plan::upright: uprights(); break; case Plan::whirl: whirls(); break; case Plan::seed: seeds(); break; case Plan::home: break; }
+        switch (g.plan) { case Plan::walker: if (g.roll) rolling::body<Chain,Thin>(*this); else walkers(); break; case Plan::radial: radials(); break; case Plan::serpent: serpents(); break; case Plan::flyer: flyers(); break; case Plan::floater: floaters(); break; case Plan::upright: uprights(); break; case Plan::whirl: whirls(); break; case Plan::seed: seeds(); break; case Plan::home: break; }
         cones();
         // The eyes sit in the skin, two fifths of the ball out of it.
         for (auto& e:eyes) { if (g.stalk<=0 || g.plan!=Plan::walker || &e-eyes.data()>1) for (int i=0;i<16;++i) { const double d=flesh.at(e.at)+e.r*.22; e.at=e.at-flesh.slope(e.at,e.r*.2)*(d*.8); } body.eyes.push_back(e.at); const V away=flesh.slope(e.at,e.r*.5); e.look=unit(V{away.x,away.y*.45,away.z+(g.plan==Plan::radial ? 0 : .35)}); if (g.stalk>0) e.look={0,0,1}; }
@@ -594,13 +601,13 @@ struct Maker {
         static constexpr double fine[kCopies]{1,.52,.30,.15}; int limbs=-1; for (const auto& q:chains) limbs+=!q.bare; const double near=smoothOnly() ? 1 : detail_;
         for (int l=whole ? 0 : kCopies-1;l<kCopies;++l) { const double k=fine[l]; mesh_=float(scale()*.04/k); std::vector<Sheet> all; const double thinOut=limbs>8 ? .8 : 1, more=l ? 1 : near;
             for (std::size_t c=0;c<chains.size();++c) if (!chains[c].bare) all.push_back(c ? wrap(int(c),std::max(stands(int(c)) ? (l==3 ? 6 : l==2 ? 9 : 13) : l==3 ? 4 : 6,int(26*k*thinOut*(1+(more-1)*1.1))),std::max(l==3 ? 3 : 4,int(14*k*thinOut*(1+(more-1)*1.1)))) : wrap(0,std::max(10,int(96*k*more)),std::max(6,int(36*k*more))));
-            weld(all); int hair=0, thread=0; for (const auto& t:thin) { if (g.plan==Plan::seed && l && (thread++)%(l==1 ? 2 : 3)) continue; if (l==3 && (t.what==2 || t.what==9 || (t.what==7 && g.plan!=Plan::seed))) continue; if (l==2 && t.kind>=210) continue; if (l==3 && t.kind>=200) continue; const int few=l==0 ? 1 : l==1 ? 2 : l==2 ? 3 : 5; if (t.what==6 && (hair++)%few) continue; const int R=int(t.rows.size()), C=int(t.rows[0].size())-1;
+            weld(all); int hair=0, thread=0; for (const auto& t:thin) { if (g.plan==Plan::seed && l && (thread++)%(l==1 ? 2 : 3)) continue; if (l==3 && ((t.what==2 && g.roll!=2) || t.what==9 || (t.what==7 && g.plan!=Plan::seed))) continue; if (l==2 && t.kind>=210) continue; if (l==3 && t.kind>=200) continue; const int few=l==0 ? 1 : l==1 ? 2 : l==2 ? 3 : 5; if (t.what==6 && (hair++)%few) continue; const int R=int(t.rows.size()), C=int(t.rows[0].size())-1;
                 Thin broad; if (t.what==6 && few>1) { broad=t; for (auto& row:broad.rows) { V mid; for (const auto& p:row) mid=mid+p*(1./double(row.size())); for (auto& p:row) p=mid+(p-mid)*(.85*few); } }      // fewer locks are as much wider, else the skin shows from afar
                 all.push_back(plain(broad.rows.empty() ? t : broad,l==0 ? R : std::max(3,int(R*k)),l==0 ? C : std::max(4,int(C*k)/2*2))); if (t.what==6) all.back().limb=100+t.kind; else if (t.kind>=200) all.back().limb=t.kind; else if (t.kind==kEar) all.back().limb=-2; if (t.what!=6 && t.what!=7 && t.what!=8 && (t.kind<210 || t.kind>=300)) Weld::whole(all.back()); }      // closed at both ends: a wing or a claw seen from its tip is no pipe
             if (l<3) for (const auto& e:eyes) all.push_back(ball(e,l==0 ? 10 : 6,l==0 ? 16 : 8)); body.copies.push_back(std::move(all)); }
         // What stands does so on the ground; what flies has it where it hangs.
         V lo{1e9,1e9,1e9}, hi{-1e9,-1e9,-1e9}; for (const auto& s:body.copies[0]) for (const auto& p:s.points) { lo={std::min(lo.x,p.p.x),std::min(lo.y,p.p.y),std::min(lo.z,p.p.z)}; hi={std::max(hi.x,p.p.x),std::max(hi.y,p.p.y),std::max(hi.z,p.p.z)}; }
-        walk(); idle(); if (g.plan==Plan::flyer || g.plan==Plan::floater || g.plan==Plan::whirl || g.plan==Plan::seed) fly();
+        walk(); idle(); rolling::curl(*this); if (g.plan==Plan::flyer || g.plan==Plan::floater || g.plan==Plan::whirl || g.plan==Plan::seed) fly();
         body.length=hi.z-lo.z; body.tall=hi.y-std::min(lo.y,0.); body.wide=hi.x-lo.x; body.speed=g.speed; body.size=scale(); body.eye=g.eye; body.genome=g; return std::move(body);
     }
 };
