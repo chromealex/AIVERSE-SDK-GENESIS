@@ -310,12 +310,12 @@ float waveHigh(float s,float y){ return waveTall(y)*waveBell(s)-1.5; }
 layout(location=0) in vec2 aAt; out vec3 vPos; out vec4 vWave;
 void main(){
   int i=int(aAt.x+.5), j=int(aAt.y+.5); float s=sColumns[i>>2][i&3], t=sRows[j>>2][j&3], y=clamp(sAt.z+t,-1.28*sX.w,1.28*sX.w), h=waveHigh(s,y)+CHOP*waveBig(y), dp=(y-sAt.z)/sX.w, cp=cos(y/sX.w), dl=sRidge.x+(s+waveAside(y))/(sX.w*cp)+waveBend(y)/sX.w;
-  float r=sX.w+h, a=sin(dp*.5), b=sin(dl*.5), k=2.*cp*b*b; vec3 q=vec3(r*cp*sin(dl),r*(sin(dp)+sAt.x*k),-r*(2.*a*a+sAt.y*k)+h-sZ.w);
+  if(s<0.) h=max(h,min(waveHigh(s,y),.32)); float r=sX.w+h, a=sin(dp*.5), b=sin(dl*.5), k=2.*cp*b*b; vec3 q=vec3(r*cp*sin(dl),r*(sin(dp)+sAt.x*k),-r*(2.*a*a+sAt.y*k)+h-sZ.w);
   vWave=vec4(s,y-sAt.z,h,dl*sX.w*sAt.y); vPos=(sX.xyz*q.x+sY.xyz*q.y+sZ.xyz*q.z)/sY.w; gl_Position=sClip*vec4(place(vPos),1.); }
 )";
     static constexpr const char* kSheet=R"(
 in vec3 vPos; in vec4 vWave; layout(location=0) out vec4 o; layout(location=1) out vec4 oMarks;
-void main(){ if(vWave.z<.3||waveThin(vWave.x,vWave.z,vWave.y+sAt.z)<1.) discard; o=vec4(.03,.04,.04,vWave.z); oMarks=vec4(0.); }
+void main(){ if(vWave.z<(vWave.x<0.?1.2:.3)||waveThin(vWave.x,vWave.z,vWave.y+sAt.z)<1.) discard; o=vec4(.03,.04,.04,vWave.z); oMarks=vec4(0.); }
 )";
     static constexpr const char* kLightGlsl=R"(
 vec3 S0(){ return aTo.xyz; }
@@ -376,7 +376,7 @@ vec3 waveWater(vec3 at_,vec2 way,float s,float h,float dist,vec3 d,vec3 up,vec3 
   float web=smoothstep(.22,.75,foam.y*(.45+.8*old)+.40*(foam.x-.5))*smoothstep(.04,.5,old), rag=smoothstep(1.02-.62*old-.30*many_,1.24-.62*old+.30*many_,foam.x+.10*many)*.8;
   // Seas that break on the slope by themselves.
   float cap=0.; if(wild>.02){ vec2 cq=mix(cp,c0,step(.5,with)); vec4 run1=with>.5?sCarried:sSlow; float top=tapSea(LAY1,cq-vec2(0.,run1.y),gx+vec2(3.,0.),gy+vec2(0.,3.)).w*1.5+tapSea(LAY2,cq-vec2(0.,run1.z),gx+vec2(.8,0.),gy+vec2(0.,.8)).w*.8; cap=smoothstep(.70,1.30,top*(.10+1.1*gust)*(.45+1.6*max(sea.z+.25,0.))+.75*foam.x-.10*soft)*wild; } white=max(white,max(max(max(web*.34,drawn_),rag),cap*.8));
-  float foot=0.; if(s<0.&&h<90.) { float behind=washed(vec2(y+sPlace.y,way.y+sPlace.x),s,Y,0.,pixel); foot=exp(-abs(behind)/(18.+2.*pixel))*.75+.30*smoothstep(.5,.75,grain(vec3(Y/260.,s/700.,12.)))*step(0.,behind); if(foot>.01){ vec4 f=frothAt(cp,px,py,pixel); white=max(white,smoothstep(1.02-foot*.8,1.22-foot*.8,f.x+.35*f.y)*smoothstep(90.,8.,h)*rags*smoothstep(9.,1.5,pixel)*.85); } }
+  float foot=0.; if(s<0.&&h<90.) { float behind=washed(vec2(y+sPlace.y,way.y+sPlace.x),s,Y,0.,pixel); foot=.42*smoothstep(.45,.8,grain(vec3(Y/260.,s/700.,12.)))*smoothstep(-300.,500.,behind); if(foot>.01){ vec4 f=frothAt(cp,px,py,pixel); white=max(white,smoothstep(.95-foot*.55,1.55-foot*.55,f.x+.35*f.y)*(.45+.55*smoothstep(.25,.8,f.y))*smoothstep(90.,8.,h)*rags*smoothstep(9.,1.5,pixel)*.85); } }
   white=clamp(white,0.,.97);
   vec2 g=sea.xy*strong*mix(1.,.35,white); vec3 N=normalize(N0-Tu*g.y-Tn*g.x), Nf=normalize(N0-Tu*(foam.w*1.5+g.y*.8)-Tn*(foam.z*1.5+g.x*.8)); { float k=dot(N,V); N=normalize(N+V*max(.06-k,0.)); }      // a slope that looks away is not seen: it would be a black dot
   float clear=aRoofMap.x<=0.?1.:cloudOpen(at_*aRoof.w).x, nv=clamp(dot(N,V),.02,1.), r=length(at_*sY.w+aEye.xyz), mu=dot(up,S), open1=cloudLit(at_,1.), lit=cloudLit(at_,waveClear(s,h,Y,up,east)); vec3 E=airSunAt(r,mu)*lit, Es=airSunAt(r,mu)*open1, sky=skyAt_(mu,at_);
