@@ -165,6 +165,7 @@ public:
     /// point; A: how hard it rains round the eye, a map of 120 km.
     static constexpr int kVeilWide=96, kVeilHigh=54;
     std::function<void()> veil;
+    static constexpr float kBesideShafts=40;            // metres of air that a moving thing may get too much of
     /// Metres of the land around the eye over the radius, a mean of some tens of kilometres: clouds lie over it, not over the level of the sea.
     static constexpr double kOver=800;                  // metres of the lower side over the land
     std::function<double(const Frame&)> land;
@@ -190,7 +191,9 @@ public:
             const bool known=stood && stood->valid(); dev.setTexture(2,known ? stood->picture() : shafts_[3]);
             const auto lay=[&](int i, float from, float to) { w.eye.more={from,to,p->slab[1],0}; dev.setTexture(0,shafts_[std::size_t(3+i)]); dev.setUniforms(0,&w,sizeof(w)); dev.draw(3); };
             lay(2,p->slab[2],140e3f); lay(1,p->slab[1],p->slab[2]);
-            if (known || p->slab[1]>12000) lay(0,0,p->slab[1]); else { const float near=p->slab[1]/1500, parts[]={0,50*near,200*near,600*near,p->slab[1]}; for (int k=3;k>=0;--k) lay(0,parts[k],parts[k+1]); }
+            // What moves was elsewhere in the last picture: the leg of an animal that comes before the sky would get the shafts of a kilometre of air and turn red. Beside the ground
+            // the nearest slab therefore goes in two parts, and the farther one is hidden by whatever stands before it now.
+            if (known && f.altitude<200) { lay(0,kBesideShafts,p->slab[1]); lay(0,0,kBesideShafts); } else if (known || p->slab[1]>12000) lay(0,0,p->slab[1]); else { const float near=p->slab[1]/1500, parts[]={0,50*near,200*near,600*near,p->slab[1]}; for (int k=3;k>=0;--k) lay(0,parts[k],parts[k+1]); }
         }
     }
 
@@ -414,7 +417,7 @@ void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0
         b.wide={float(p.wide[0]),float(p.wide[1]),0,0};
         const double w[6]={11000,2300,410,17300,130000,3100};
         for (int j=0;j<6;++j) {
-            const double period=j==3 || j==5 ? 25 : 1;          // a turned lattice repeats after 25 boxes
+            const double period=j>=3 ? 25 : 1;          // a turned lattice repeats after 25 boxes
             const auto turn=[&](double v) { v/=w[j]*thick; return v-period*std::floor(v/period); };
             const Vec q=f.eye-planet::normalize(f.eye)*p.lift-p.way-p.rise*(j==0 ? .35 : j==3 ? -.35 : 1.0);     // the two coarse ones pass through each other: heads swell and sink
             b.at[j]=pack({turn(q.x),turn(q.y),turn(q.z)});
@@ -448,7 +451,7 @@ void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0
             if (openTargets(dev,{p.spare},false,true)) {
                 Block b=p.block; b.gale.z=0; b.blow={float(p.nextTwo[0]),float(p.nextTwo[1]),float(p.nextTwo[2]),float(p.nextTwo[3])};
                 dev.setScissor({0,p.row,W,h}); paint(dev,p,b,whole); dev.setScissor({0,0,0,0}); dev.endPass();
-                if ((p.row+=h)>=H) { std::swap(p.world,p.spare); p.worldAge=p.nextAge; p.row=-1; }
+                if ((p.row+=h)>=H) { std::swap(p.world,p.spare); p.worldAge=p.nextAge; p.row=-1; if (CloudAir::lean) drop(dev,p.spare); }
             }
         }
         if (f.altitude>R*1.2) { p.middle=false; p.part=-1; return; }
@@ -558,13 +561,14 @@ float groundEnd(float back,vec3 d){ float g=cGone.w>0.?hit(cEye.xyz,d,cGale.w).x
     static constexpr const char* kHit="vec2 hit(vec3 o,vec3 d,float r){ float b=dot(o,d), c=(length(o)-r)*(length(o)+r), q=b*b-c; if(q<0.) return vec2(1e30,-1e30); q=sqrt(q); return vec2(-b-q,-b+q); }\n";
     // How much cloud stands over a place and how high it may grow: the smooth cover of the map and eight octaves of torn
     // detail, each turned so that no pattern repeats, none finer than foot shows. Above 0 there is a cloud.
+    // The heights of the tops differ less the finer the detail: alike at every size, they drew the finest one everywhere and a square around the eye where the sheet is finer.
     static constexpr const char* kWeather=R"(
 in vec2 vUv; layout(location=0) out vec4 o;
 vec4 bs(float t){ float s=1.-t; return vec4(s*s*s,3.*t*t*t-6.*t*t+4.,3.*s*s*s-6.*s*s+4.,t*t*t)/6.; }
 vec2 smoothCover(vec3 n,int l){ float m=float(l); vec2 z=vec2(textureSize(uCloud,l)), u=mapUv(n)*z-.5, b=floor(u), f=u-b; vec4 x=bs(f.x), y=bs(f.y); vec2 gx=vec2(x.x+x.y,x.z+x.w), gy=vec2(y.x+y.y,y.z+y.w), hx=vec2(x.y/gx.x-.5,x.w/gx.y+1.5), hy=vec2(y.y/gy.x-.5,y.w/gy.y+1.5);
   vec4 c=vec4(b+vec2(hx.x,hy.x),b+vec2(hx.y,hy.y)); vec4 t=vec4((c.xy)/z,(c.zw)/z); return (textureLod(uCloud,t.xy,m).rb*gx.x+textureLod(uCloud,t.zy,m).rb*gx.y)*gy.x+(textureLod(uCloud,t.xw,m).rb*gx.x+textureLod(uCloud,t.zw,m).rb*gx.y)*gy.y; }
 void torn(vec3 q,vec3 up1,float old,float foot,float much,inout float e,inout float up,inout float lost){ float s=1.7e6, a=.5; const mat3 M=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6); lost=0.;
-  for(int k=0;k<8;k++){ float w=smoothstep(1.2,4.,s*.125/foot); lost+=a*(1.-w); if(w<=0.){ a*=.66; continue; } vec2 v=textureLod(uFluff,q/s+up1*old*pow(s/1.7e6,-.67),0.).rg-.5; e+=much*a*w*(k<3?.3:1.)*mix(v.g*1.5,v.r*.75+v.g*1.1,smoothstep(1.,4.,float(k))); up+=much*w*v.g*(k<3?.35:.7); q=M*(q+vec3(v.g,-v.r,v.g*.6)*s*(k<1?.055:.022)); up1=M*up1; s*=.46; a*=.66; } }
+  for(int k=0;k<8;k++){ float w=smoothstep(1.2,4.,s*.125/foot); lost+=a*(1.-w); if(w<=0.){ a*=.66; continue; } vec2 v=textureLod(uFluff,q/s+up1*old*pow(s/1.7e6,-.67),0.).rg-.5; e+=much*a*w*(k<3?.3:1.45)*mix(v.g*1.5,v.r*.75+v.g*1.1,smoothstep(1.,4.,float(k))); up+=much*w*v.g*(k<3?.35:.8*pow(.55,float(k-3))); q=M*(q+vec3(v.g,-v.r,v.g*.6)*s*(k<1?.055:.022)); up1=M*up1; s*=.46; a*=.66; } }
 float passing(vec3 n,float a,float other){ float q=cos(a), p=sin(a); return textureLod(uFluff,vec3(n.x*q-n.z*p,n.y,n.z*q+n.x*p)*.62+vec3(other,cGone.z,0.),0.).g; }
 // The climate, coarse as a sea or a half of a continent, stays where it is; what stands out of it goes with the wind, and the
 // noise is read ever higher over the ground, so that clouds grow and melt on their way.
@@ -600,12 +604,15 @@ float body(vec3 p,float foot,bool fine){ float H=cDeck.y-cDeck.x, a=highIn(p)-cD
 #ifdef LIFTS
   if(a<=0.&&fine){ gTall=.02*H; gGap=-a*.9+20.; }
 #endif
-  if(a<=0.||a>=H) return 0.; vec2 w=weatherAt(normalize(cEye.xyz+p),foot); float big=1.-smoothstep(700.*s,2600.*s,foot), low=1.-smoothstep(.12,.45,w.y), peak=w.x+.36*big+.42*mix(.16,.62,low)*(1.-smoothstep(110.*s,500.*s,foot)), most=max(cloudTop(vec2(peak,w.y))*H,peak>0.?170.*s:0.); if(fine){ gTall=max(most,.02*H); gGap=max(a-most,0.); gGap*=mix(.99,.5,smoothstep(80.,500.,gGap)); } if(a>=most) return 0.;
+  if(a<=0.||a>=H) return 0.; vec2 w=weatherAt(normalize(cEye.xyz+p),foot); float big=1.-smoothstep(700.*s,2600.*s,foot), bank=1.-smoothstep(800.*s,3000.*s,foot), low=1.-smoothstep(.12,.45,w.y), peak=w.x+.36*bank+.42*mix(.16,.62,low)*(1.-smoothstep(110.*s,500.*s,foot)), most=max(cloudTop(vec2(peak,w.y))*H,peak>0.?170.*s:0.); if(fine){ gTall=max(most,.02*H); gGap=max(a-most,0.); gGap*=mix(.99,.5,smoothstep(80.,500.,gGap)); } if(a>=most) return 0.;
+  // Between the sheet and the cells stand banks of clouds, 4 to 30 km wide, with clear air between them (flock); there the cells are now small, now large (wide).
+  // Without them all cells were of one size, and from a hundred kilometres up the clouds were an even crumb that looked like a repeated tile.
   // The sheet says how high the cloud grows here; cells of falling size bite into its sides and its top. Two turned
   // lattices of the coarse noise together never repeat; a shallow cloud is made of smaller cells than a tower.
-  const mat3 M=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6); vec2 e=vec2(0.); vec3 u=vec3(0.);
+  const mat3 M=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6); vec2 e=vec2(0.); vec3 u=vec3(0.); vec2 herd=bank>0.?textureLod(uFluff,M*(p/(130000.*s)+cAt[4].xyz),0.).rg-.5:vec2(0.); float flock=(herd.x*.55+herd.y*.3)*mix(.55,1.3,smoothstep(.25,.8,w.y));
   if(big>0.){ vec4 m=textureLod(uNoise,M*(p/(17300.*s)+cAt[3].xyz),log2(max(foot/(135.*s),1.))), n=textureLod(uNoise,p/(11000.*s)+cAt[0].xyz+(m.agr-.5)*.16,log2(max(foot/(86.*s),1.)));   // one bends the other: cells have straight edges, clouds do not
-     u=vec3(n.a,n.r,n.g); float calm=textureLod(uFluff,p/(130000.*s)+cAt[4].xyz,0.).g; e.x=min(((n.r-.46)*mix(.55,.34,low)+(m.r-.46)*mix(.30,.40,low)+(m.a-.5)*mix(.60,.30,low))*mix(.25,1.25,smoothstep(.3,.7,calm)),.36)*big; }
+     u=vec3(n.a,n.r,n.g); float wide=smoothstep(-.22,.22,herd.x-herd.y); e.x=((n.r-.46)*mix(.55,.34,low)*mix(1.35,.25,wide)+(m.r-.46)*mix(.30,.40,low)*mix(.5,1.5,wide)+(m.a-.5)*mix(.60,.30,low)*mix(.6,1.3,wide))*mix(.25,1.1,smoothstep(-.2,.2,herd.y))*big; }
+  e.x=min(e.x+flock,.36)*bank;
   if(foot<500.*s){ float pick=smoothstep(.45,.55,u.x), m=0.;   // two lattices in turn: neither is seen long enough to repeat
     if(pick<1.) m+=(1.-pick)*textureLod(uNoise,(p+u*500.*s)/(2300.*s)+cAt[1].xyz,log2(max(foot/(18.*s),1.))).g; if(pick>0.) m+=pick*textureLod(uNoise,M*((p-u.zxy*700.*s)/(3100.*s)+cAt[5].xyz),log2(max(foot/(24.*s),1.))).g;
     float k=1.-smoothstep(110.*s,500.*s,foot); e.x+=(m-.5)*k*mix(.16,.62,low); e.y=(1.-m)*k; }
@@ -699,7 +706,7 @@ void main(){ vec2 z=vec2(textureSize(tex0,0)), q=vUv*z-.5, b=floor(q); q-=b; flo
 #else
   o=vec4(rtsEncodeScene(max(c.rgb,vec3(0.))),c.a);
 #endif
-  gl_FragDepth=x>0.||uMore.x<=0.?0.:lensDepth(uMore.x,along); }
+  gl_FragDepth=uMore.x<=0.?0.:lensDepth(uMore.x,along); }
 )";
     // The same clouds as one sheet in the middle of the layer, for a phone: what the weather says about a place, lit by the star; where they rise
     // towards it they are bright, behind a higher neighbour they lie in its shade.
@@ -732,23 +739,30 @@ vec2 around(){ vec2 z=vec2(textureSize(tex2,0)); ivec2 i=ivec2(floor(vUv*z-.5)),
 // Beside an edge the march may have looked past it at every point near by: its cloud then lies behind this ground and is none before it, else it would lie on the crest as a pale band with steps. A far ridge
 // may well stand in a cloud, and that band is what is known of it: without it the ridge would get a dark rim.
 vec4 before(float end,out float t){ vec4 c=volumeAt(tex0,tex1,vUv,end,t); float k=t>0.?max(smoothstep(1.3,1.05,t/end),smoothstep(600.,2500.,end)):1.; if(k<=0.) t=-1.; return vec4(c.rgb*k,mix(1.,c.a,k)); }
+#ifndef BARE
+// Fibres of the ice clouds from near below: 46, 14 and 4 km, drawn out along one way and bent by a wider noise. Without them the veil over the eye is a blurred picture.
+float fibre(vec3 q,float near){ const vec3 A=vec3(.36,.17,.917); q+=(textureLod(tex4,q/1.7e5,max(log2(near/1.7e5)+.5,0.)).rgb-.5)*3.2e4; q-=A*dot(q,A)*.86;
+  return (textureLod(tex4,q/4.6e4,max(log2(near/4.6e4)+.5,0.)).g-.5)+(textureLod(tex4,q.yzx/1.4e4,max(log2(near/1.4e4)+.5,0.)).g-.5)*.65+(textureLod(tex4,q.zxy/4.1e3,max(log2(near/4.1e3)+.5,0.)).g-.5)*.4; }
+#endif
 void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlong(d), rc=length(eye), end; vec2 back=around(); bool edge=back.x<back.y*.7, past=uMore.y>0.; if(past&&!edge) discard; end=groundEnd(edge&&!past?back.y:back.x,d);
   float t; vec4 c=past?volumeAt(tex0,tex1,vUv,end,t):before(end,t);
   if(past){ float s, n=groundEnd(back.y,d); vec4 k=before(n,s); c=vec4(max(c.rgb-k.rgb,0.)/max(k.a,.02),min(c.a/max(k.a,.02),1.)); if(t>0.) t=max(t,n*1.03); } vec3 L=c.rgb; float T=c.a;
   if(cGone.w>0.&&end>1e29){ float m=-dot(eye,d), k=m>0.?clamp((cGale.w+cDeck.y-length(eye+d*m))/(m*uMore.x)+.5,0.,1.):1.; L*=k; T=mix(1.,T,k); }   // at the limb a point of the march is wider than the layer
 #ifndef BARE
-  float R=cGale.w+cDeck.y*1.55; vec2 h=hit(eye,d,R); float tt=h.x>0.&&h.x<1e29?h.x:h.y; if(tt>0.&&tt<end&&h.y>0.){ vec3 p=eye+d*tt, n=normalize(p); float mu=dot(n,S), l5=5., fine=tt*uMore.x/max(abs(dot(d,n)),.25), l0=clamp(log2(fine*float(textureSize(tex3,0).x)/(6.2831853*R)),0.,l5), near=float(textureSize(tex4,0).x)*fine, ci=textureLod(tex3,mapUv(n),l5).g, e=0.; vec4 turn=stormy(n), m=vec4(cBlow.zw*(1.-turn.w),cBlow.zw*turn.w);
-    for(int j=0;j<4;j++) if(nth(m,j)>.01){ int k=j&1; vec3 v=belt(j<2?n:turn.xyz,nth(cBlow,k)*1.2), q=v*R+float(k)*vec3(4.1e5,0.,2.3e5); ci+=nth(m,j)*(textureLod(tex3,mapUv(v),l0).g-textureLod(tex3,mapUv(v),l5).g); e+=nth(m,j)*(textureLod(tex4,q*vec3(1.,2.5,1.)/9e5,max(log2(near*2.5/9e5)+.5,0.)).g*.7+textureLod(tex4,q.yzx*vec3(1.,1.,3.)/2.7e5,max(log2(near*3./2.7e5)+.5,0.)).g*.5-.6); } e=.6+e/length(m);
-    ci=smoothstep(0.,5000.,R-length(eye-d*dot(eye,d)))*smoothstep(.12,1.1,ci*(.35+1.1*e))*min(1.,.35/max(abs(dot(d,n)),.2)+.4); float a=ci*.42;
+  float R=cGale.w+cDeck.y*1.55; vec2 h=hit(eye,d,R); float tt=h.x>0.&&h.x<1e29?h.x:h.y; if(tt>0.&&tt<end&&h.y>0.){ vec3 p=eye+d*tt, n=normalize(p); float mu=dot(n,S), l5=5., fine=tt*uMore.x/max(abs(dot(d,n)),.25), l0=clamp(log2(fine*float(textureSize(tex3,0).x)/(6.2831853*R)),0.,l5), near=float(textureSize(tex4,0).x)*fine, ci=textureLod(tex3,mapUv(n),l5).g, e=0., relief=0.; vec4 turn=stormy(n), m=vec4(cBlow.zw*(1.-turn.w),cBlow.zw*turn.w);
+    for(int j=0;j<4;j++) if(nth(m,j)>.01){ int k=j&1; vec3 v=belt(j<2?n:turn.xyz,nth(cBlow,k)*1.2), q=v*R+float(k)*vec3(4.1e5,0.,2.3e5); ci+=nth(m,j)*(textureLod(tex3,mapUv(v),l0).g-textureLod(tex3,mapUv(v),l5).g); if(fine<4000.&&rc<R){ float g=nth(m,j)*fibre(q,near); e+=g; relief+=g; } e+=nth(m,j)*(textureLod(tex4,q*vec3(1.,2.5,1.)/9e5,max(log2(near*2.5/9e5)+.5,0.)).g*.7+textureLod(tex4,q.yzx*vec3(1.,1.,3.)/2.7e5,max(log2(near*3./2.7e5)+.5,0.)).g*.5-.6); } e=.6+e/length(m);
+    ci=smoothstep(0.,5000.,R-length(eye-d*dot(eye,d)))*smoothstep(.12,1.1,ci*(.35+1.1*e))*min(1.,.35/max(abs(dot(d,n)),.2)+.4); float a=ci*(.42+.2*clamp(relief,-1.,1.));
 #ifdef SUNS
     airUp=n; vec3 l=airClose(R,mu)*smoothstep(-.1,0.,mu)*.20; for(int i=0;i<SUNS;i++) if(airApart(i)) l+=moreSun(i,R,dot(n,aMore[i].xyz))*.20; airUp=vec3(0.);
 #else
-    vec3 l=airSun(R,mu)*smoothstep(-.1,0.,mu)*.20;
+    vec3 l=airSun(R,mu)*smoothstep(-.1,0.,mu)*.20*(1.+clamp(relief,-.5,.8));
 #endif
     // Under a low star the high veils glow: threads of ice drawn out along its light, which run together towards it like the ribs of a fan.
     vec3 up=eye/rc; float se=dot(up,S), dusk=rc<R?smoothstep(.34,.06,se)*smoothstep(-.17,-.05,se):0.;
     if(dusk>0.){ vec3 A=normalize(S-up*se), q=d*tt; q-=A*dot(q,A)*.86; q/=130000.; vec3 w=textureLod(tex4,q*1.+cAt[4].xyz,1.).rgg-.5; float n1=textureLod(tex4,q*3.+cAt[4].xyz*3.+w*.35,0.).g, n2=textureLod(tex4,q*9.+cAt[4].xyz*9.+w*.9,0.).g, cs=dot(d,S), near1=max(cs,0.);
-      float v=smoothstep(.36,.74,n1*.62+n2*.38+w.y*.5), b=dusk*(.06+.40*v)*smoothstep(.01,.12,dot(d,up)+.02)*(1.-.75*pow(near1,1500.)); vec3 glow=airSun(cGale.w+cDeck.x*2.,mu-.012)*smoothstep(-.12,-.02,mu)*(.10+.22*pow(near1,5.)+.35*pow(near1,40.));      // the rays that reach them have gone low through the air: red
+      // Near by the threads fray, thick and thin ones, brighter towards the light.
+      vec3 q3=q*31.+cAt[4].xyz*31.+w*2.6; float l3=max(log2(near/4200.)+.5,0.), n3=textureLod(tex4,q3,l3).g-.5, n4=textureLod(tex4,q3.zxy*3.3+n3*.5,l3+1.72).g-.5, n5=n3-textureLod(tex4,q3+vec3(.09,.05,-.07),l3).g+.5, s0=n1*.62+n2*.38+w.y*.5; s0+=.45*(n3+n4*.7);
+      float v=smoothstep(.36,.74,s0), b=dusk*(.03+.42*v)*smoothstep(.01,.12,dot(d,up)+.02)*(1.-.75*pow(near1,1500.)); vec3 glow=(1.+clamp(2.2*(n5+n4*.7),-.6,1.2)*v)*airSun(cGale.w+cDeck.x*2.,mu-.012)*smoothstep(-.12,-.02,mu)*(.10+.22*pow(near1,5.)+.35*pow(near1,40.));      // the rays that reach them have gone low through the air: red
       l=(l*a+glow*b)/max(a+b,1e-4); a=1.-(1.-a)*(1.-b); }
     float w0=rc>R?a:a*T, w1=t>0.?(rc>R?1.-a:1.)*(1.-T):0.; if(a>0.) t=w0+w1>1e-5?(tt*w0+t*w1)/(w0+w1):tt; if(rc>R) L=l*a+L*(1.-a); else L+=T*l*a; T*=1.-a; }
 #endif

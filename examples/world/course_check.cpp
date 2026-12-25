@@ -205,6 +205,25 @@ int main() {
         if(leap>.35 || turn>.09) fail(what+": a leap of "+std::to_string(leap)+", a turn of "+std::to_string(turn));
     }
 
+    // The hand does not wait for the ground: it turns, drags and comes nearer while the flat ball gives way to rough ground a kilometre higher or lower and that to the
+    // true one, at once or little by little. The camera ends about as high over it as it would have with the same hand over the ground that is there from the start.
+    { struct Coming final : SpaceWorlds { using SpaceWorlds::SpaceWorlds; double high=0, was=0, now=0, k=1; 
+        double at(int i, Vec d, double stage) const { if(!stage) return 0; Hills h(space); h.date=date; h.finest=stage; return high+h.ground(i,d,0); }
+        double ground(int i, Vec d, double) const override { return k>=1 ? at(i,d,now) : at(i,d,was)*(1-k)+at(i,d,now)*k; } };
+      Space one; genesis::world::Body rock; rock.id="rock"; rock.look=genesis::world::Body::Globe; rock.radius=6.371e6; one.bodies.push_back(rock); double worst=1; std::string where;
+      for(double high:{1046.,-1400.}) for(double tilt:{.5,1.396}) for(double distance:{12.,60.,400.}) for(int hand=0;hand<5;++hand) for(int slow:{0,25}) for(int place=0;place<4;++place) {
+        double end[2]; for(int whole=0;whole<2;++whole) { Coming h(one); h.date=w.date; h.high=high; if(whole) h.now=1; Course c; Spot at; at.direction=genesis::planet::direction(-2.65+place*.7,37.25); at.distance=distance; at.tilt=tilt; c.start(h,0,at);
+            const Course::Aim aim{.2,-.3,Course::kLens*1.6,Course::kLens}; double since=1e9; const auto next=[&](double stage) { if(whole) return; h.was=h.now; h.now=stage; h.k=slow ? 0 : 1; since=0; };
+            for(int f=0;f<620;++f) {
+                if(f==60) next(400); if(f==150) next(50); if(f==240) next(1); if(slow && since<=slow) h.k=since++/slow;
+                if(f<420 && f%15==7) { if(hand==0) c.turn(h,4,0); else if(hand==1) c.turn(h,3,-1); else if(hand==2) c.pan(3,2,900); else if(hand==3) c.wheel(-.03,aim); else if(f%45==7) c.wheel(-.05); else c.turn(h,2,0); }
+                c.step(h,dt); }
+            const Vec e=h.anchor(0).axes.in(c.view().eye); const double r=length(e); end[whole]=r-rock.radius-h.ground(0,e*(1/r),0); }
+        // Over a hollow it is as high as it was sent, or as its foot on the slope makes it.
+        const double low=std::min(end[1],hand<3 ? distance*std::cos(tilt) : 1e30), off=std::max((end[0]+1)/(end[1]+1),(low+1)/(end[0]+1)); const std::string what="by hand while the ground comes: "+std::to_string(high)+" m, tilt "+std::to_string(tilt)+", "+std::to_string(distance)+" m, hand "+std::to_string(hand)+(slow ? ", slowly" : "")+", place "+std::to_string(place);
+        if(!(end[0]>0) || off>4) fail(what+": "+std::to_string(end[0])+" m high instead of "+std::to_string(end[1])); if(off>worst) { worst=off; where=what; } }
+      std::printf("by hand while the ground comes: at most %.2f times as high or low, %s\n",worst,where.c_str()); }
+
     // From the ground of one age to that of another, which is higher or lower there: the camera keeps its height, on foot and on the way.
     for(const double drop:{-900.,-40.,700.}) for(const int wait:{5,40,900}) {
         struct Hills final : Test { using Test::Test; double drop=0; bool made=false; double ground(int i, Vec d, double k) const override { return Test::ground(i,d,k)+(made ? 0 : drop); } } e{s}; e.drop=drop; e.date=w.date;
@@ -214,6 +233,25 @@ int main() {
         const Vec p=b.in(c.view().eye); const double r=length(p), high=r-s.bodies[std::size_t(earth)].radius-e.ground(earth,p*(1/r),.01);
         if(high<10 || high>45) fail(what+": stands at "+std::to_string(high)+" m");
     }
+
+    // A place that is still loading: the camera and the place come together. The way is slower from its beginning on, never stands and never knocks; what does not come holds it for a while only.
+    { double early=0, alone=0; std::string all; Arrival a;
+      for(const bool near:{false,true}) for(const double takes:{0.,.6,2.,3.5,30.,-1.}) for(const int how:{0,1,2}) {      // -1: nothing ever comes; how: evenly, quickly at first, in steps that look like nothing for a while
+          const std::string what="a place that takes "+std::to_string(takes)+" s"+(near ? ", from near by, " : ", from the overview, ")+std::to_string(how);
+          Course c; Spot from, to; from.direction=genesis::planet::direction(44,9); from.distance=9000; from.tilt=.6; to.direction=genesis::planet::direction(46.5,8); to.distance=1500; to.tilt=1; to.heading=1;
+          if(near) c.start(w,earth,from); else c.start(w,earth); for(int k=0;k<30;++k) c.step(w,dt);
+          a.begin(100); c.fly(w,earth,to); c.expect(takes==0 ? 0 : a.usual()); double t=0, v=0, slow=1e9, knock=0, share=0, first=-1; Watch one; Spot was=c.spot(); const double R=s.bodies[std::size_t(earth)].radius, S=std::log(was.distance/1500);
+          const auto here=[&](double t) { if(takes<0) return .1; const double x=takes>0 ? std::min(t/takes,1.) : 1; return how==0 ? x : how==1 ? 1-(1-x)*(1-x) : std::floor(x*5)/5; };
+          for(;c.bound() && t<20;) { t+=dt; c.step(w,dt); one.see(w,c.view(),what); share=here(t); c.expect(c.bound() ? a.left(share,100+t) : 0);
+              const Spot q=c.spot(); const double u=std::hypot(std::log(q.distance/was.distance),length(q.direction-was.direction)*R/was.distance)/dt; was=q; if(first<0 && u>S*.02) first=t; if(!near && t>.5 && q.distance>to.distance*1.6) { slow=std::min(slow,u); if(v>0) knock=std::max(knock,std::fabs(u-v)); } v=u; }
+          if(takes==0) alone=t; if(how==0) { char b[64]; std::snprintf(b,sizeof b," %g:%.1f",takes,t); all+=b; }
+          if(t>Course::kLinger+2.2) fail(what+": there after "+std::to_string(t)+" s only");
+          if(takes==0 && t>2.7) fail(what+": there after "+std::to_string(t)+" s");
+          if(takes>0 && takes<4) { early=std::max(early,takes*Arrival::kEnough-t); if(t<takes*Arrival::kEnough-.45) fail(what+": the camera is there "+std::to_string(takes-t)+" s before it"); if(t>std::max(takes,2.)+1.6) fail(what+": the camera comes "+std::to_string(t-takes)+" s after it"); }
+          if(first<0 || first>.35) fail(what+": sets out after "+std::to_string(first)+" s"); if(!near && slow<S*.02) fail(what+": stands on the way"); if(knock>S*.12) fail(what+": knocks, "+std::to_string(knock/S));
+          if(one.turn>5 || one.jump>.35) fail(what+": "+std::to_string(one.turn)+" degrees, "+std::to_string(one.jump)+" of the distance in a frame");
+      }
+      std::printf("places that load, seconds to load : seconds of the flight:%s; the camera at most %.2f s early\n",all.c_str(),early); }
 
     // Over the poles: a hand drags the overview up to one and beyond, the wheel goes in and out to a point beside it, a glide passes by. North never jumps to the other side.
     for(int i:{earth,saturn,mars}) for(int south=0;south<2;++south) {
@@ -294,11 +332,11 @@ int main() {
             const Axes a=h.anchor(0).axes; h.at=at.direction*(R+size*.5); h.size=size; h.late=late; const Course::Aim aim{0,0,Course::kLens*1.6,Course::kLens}; const std::string what="down to "+std::to_string(R)+" m, tilt "+std::to_string(tilt)+", stone "+std::to_string(size); Vec was=a.in(c.view().eye); double end=9;
             for(int k=0;k<900;++k) { if(k<800 && k%4==0) c.wheel(-.12,aim); c.step(h,dt); const Vec e=a.in(c.view().eye); if(length(e)<=R) { fail(what+": through the ground"); break; } if(size>0 && length(e-h.at)<=size) { fail(what+": into the stone"); break; } end=size>0 ? length(e-h.at)-size : length(e)-R; if(size>0) end=std::min(end,length(e)-R); }
             least=std::min(least,end); most=std::max(most,end); if(end>.0125) fail(what+": stops at "+std::to_string(end)+" m"); }
-        // The rough ground gives way to the true one while the eye is at it, lower or higher: it stays at its centimetre.
+        // The rough ground gives way to the true one while the eye is at it, lower or higher: it stays at its centimetre, and in the very frame the camera goes with it.
         struct Late final : SpaceWorlds { using SpaceWorlds::SpaceWorlds; double at=0; double ground(int, Vec, double) const override { return at; } };
         for(double by:{-334.,-.4,.3,250.}) for(double tilt:{.5,1.2}) for(int when:{300,498,505,515,560,600}) { Space one; B b; b.id="late"; b.look=B::Globe; b.radius=6.371e6; one.bodies.push_back(b); Late h(one); h.date=w.date; Course c; Spot at; at.direction=genesis::planet::direction(23,5); at.distance=3; at.tilt=tilt; c.start(h,0,at); for(int k=0;k<60;++k) c.step(h,dt);
             const Course::Aim aim{0,0,Course::kLens*1.6,Course::kLens}; const auto over=[&] { return length(c.view().eye)-6.371e6-h.at; };
-            for(int k=0;k<900;++k) { if(k<500 && k%4==0) c.wheel(-.12,aim); if(k==when) h.at=by; c.step(h,dt); if(over()<=0) { fail("late ground: through it"); break; } } if(over()>.0125) fail("late ground: the eye hangs at "+std::to_string(over())+" m, frame "+std::to_string(when)+", by "+std::to_string(by)); }
+            for(int k=0;k<900;++k) { if(k<500 && k%4==0) c.wheel(-.12,aim); if(k==when) h.at=by; const double was=over()+(k==when ? by : 0); c.step(h,dt); if(std::fabs(over()-was)>.5) { fail("late ground: the eye leaps "+std::to_string(over()-was)+" m over it in a frame, frame "+std::to_string(when)+", by "+std::to_string(by)); break; } if(over()<=0) { fail("late ground: through it"); break; } } if(over()>.0125) fail("late ground: the eye hangs at "+std::to_string(over())+" m, frame "+std::to_string(when)+", by "+std::to_string(by)); }
         // Land that comes little by little, while the wheel leads down: a mountain grows through the place or a hollow opens. The way goes on over it, the look stays.
         for(double by:{7055.,900.,-900.}) for(double steep:{0.,.5}) for(int over:{30,150}) { struct Grows final : SpaceWorlds { using SpaceWorlds::SpaceWorlds; Vec at, on; double k=0, by=0, steep=0; double ground(int, Vec d, double) const override { return k*(by+dot(d-at,on)*6e6*steep); } };
             Space one; B b; b.id="grows"; b.look=B::Globe; b.radius=6e6; one.bodies.push_back(b); Grows h(one); h.date=w.date; h.by=by; h.steep=steep; h.at=genesis::planet::direction(36.8,31.7); h.on=genesis::planet::normalize(cross(Vec{0,1,0},h.at)); Course c; Spot at; at.direction=h.at; at.distance=652; at.tilt=.87; c.start(h,0,at); for(int k=0;k<60;++k) c.step(h,dt);
@@ -316,6 +354,66 @@ int main() {
                 if(knock>.4) fail(what+": a knock of "+std::to_string(knock)+" heights"); if(length(was-from)>a*clicks*2.5+.05) fail(what+": "+std::to_string(clicks)+" clicks lead "+std::to_string(length(was-from))+" m away from "+std::to_string(a)+" m");
                 if(slid>std::max(high(was),.05)*.05) fail(what+": slides "+std::to_string(slid)+" m after the wheel, "+std::to_string(high(was))+" m high");
             } }
+        // The way down in one go from high above, with a hand that never rests: the pointer stands, wanders, leaps to another place, or there is none (the buttons, the slider);
+        // over hills, down a crater, over terraces, on worlds large and small, at any slope of the look. No picture is more than a part of the height away from the last one.
+        // What was held from high above once turned the whole camera round the body near the ground: a leap of nine heights in a frame.
+        struct Land final : SpaceWorlds { using SpaceWorlds::SpaceWorlds; int kind=0; Vec at; double R=1;
+            double ground(int, Vec d, double) const override { const Vec p=d*R; double h=0, a=kind==3 ? 500 : kind==1 ? 25 : 120, l=kind==3 ? 3000 : kind==1 ? 300 : 1800;
+                for(int o=0;o<11;++o) { h+=a*std::sin(p.x/l*6.28+o*1.7)*std::cos(p.y/l*6.28+o*.9)*std::sin(p.z/l*6.28+1.1*o+.6); a*=.52; l*=.5; }
+                if(kind==1) { const double r=length(d-at)*R; h+=r<500 ? 0 : r<1000 ? (r-500)*1.6 : std::max(800-(r-1000)*.5,-400.); }
+                if(kind==2) { const double n=std::floor(h/40); h=n*40+40*course::smooth(.85,1,h/40-n); } return h; } };
+        // The planet turns under all this, and now and then the page hangs for a second and a half: 700 m of the ground of an Earth go by in that picture. The eye stands over its place all the same.
+        const auto tick=[&](Land& h, Course& c, int k) { h.date+=(k%50==17 ? 1.5 : dt)/86400; c.step(h,dt); };
+        double leapt=0, turned=0; const char* hands[]={"stands","wanders","leaps","is not there"};
+        for(int run=0;run<1600;++run) {
+            const auto r=[&,i=0]() mutable { const double x=std::sin((run+1)*12.9898+(++i)*78.233)*43758.5453; return x-std::floor(x); }; auto roll=r; const double sizes[]={6.3e6,3.39e6,1.7374e6,2.5e5};
+            Space one; B b; b.id="land"; b.look=B::Globe; b.pole[1]=66; b.pole[3]=361; b.radius=sizes[int(4*roll())]; one.bodies.push_back(b); Land h(one); h.date=w.date; h.R=b.radius; h.kind=run%4; h.at=genesis::planet::direction(42.6,160.9); const int hand=run/4%4;
+            Course c; Spot at; at.direction=course::unit(h.at+Vec{roll()-.5,roll()-.5,roll()-.5}*(1600/h.R)); at.distance=std::pow(10,.7+4.3*roll()); at.tilt=1.5*roll(); at.heading=6.28*roll(); c.start(h,0,at); for(int k=0;k<60;++k) c.step(h,dt);
+            const auto eye=[&] { return h.anchor(0).axes.in(c.view().eye); }; const auto high=[&](Vec e) { const double l=length(e); return l-h.R-h.ground(0,e*(1/l),0); };
+            Course::Aim aim{1.6*roll()-.8,1.6*roll()-.8,Course::kLens*1.6,Course::kLens}; const int every=1+int(8*roll()); const double push=every<3 ? .03 : .13; Vec was=eye(), look=c.view().axes.z; double leap=0, turn=0;
+            for(int k=0;k<560;++k) { const bool on=k%240<120; if(hand==1) { aim.x+=.004*std::sin(k*.05); aim.y+=.004*std::cos(k*.037); } if(hand==2 && on && k%30==0) { aim.x=1.6*roll()-.8; aim.y=1.6*roll()-.8; }
+                if(on && k%every==0) { if(hand==3) c.wheel(-push); else c.wheel(-push,aim); } tick(h,c,k); const Vec e=eye(), z=c.view().axes.z; const double over=high(e); if(over<=0) { leap=1e9; break; }
+                leap=std::max(leap,length(e-was)/std::max({over,high(was),.05})); turn=std::max(turn,2*std::asin(std::min(1.,length(z-look)/2))*57.3); was=e; look=z; }
+            leapt=std::max(leapt,leap); turned=std::max(turned,turn);
+            if(leap>.6 || turn>5.5) fail("down in one go, run "+std::to_string(run)+", land "+std::to_string(h.kind)+", the pointer "+hands[hand]+": a leap of "+std::to_string(leap)+" heights, a turn of "+std::to_string(turn)+" degrees"); }
+        std::printf("down in one go: at most %.2f heights and %.2f degrees a frame\n",leapt,turned);
+        // The page moves the date by several seconds at once (run%7==3: time is sped up and the scene tells the camera itself), whatever the camera does then: takes hold, comes nearer, lets go. The eye stays with the ground.
+        double thrown=0;
+        for(int run=0;run<240;++run) {
+            Space one; B b; b.id="land"; b.look=B::Globe; b.radius=6.371e6; b.pole[3]=360.9856; one.bodies.push_back(b); Land h(one); h.date=w.date; h.R=b.radius; h.at=genesis::planet::direction(46.5,8); Course c; Spot at; at.direction=h.at; at.distance=run%2 ? 1500 : 300; at.tilt=run%3 ? 1.13 : .3; c.start(h,0,at); for(int k=0;k<60;++k) c.step(h,dt);
+            const Course::Aim aim{.1,-.1,Course::kLens*1.6,Course::kLens}; Vec was=h.anchor(0).axes.in(c.view().eye); double most=0;
+            for(int k=0;k<200;++k) { if(k<20 && k%4==0) { if(run%5) c.wheel(-.2,aim); else c.wheel(-.2); } if(k==run%120) { const Axes a=h.anchor(0).axes; h.date+=6./86400; if(run%7==3) { const Axes n=h.anchor(0).axes; c.carry(n.y,std::atan2(dot(cross(a.x,n.x),n.y),dot(a.x,n.x)),0); } } c.step(h,dt); const Vec e=h.anchor(0).axes.in(c.view().eye); most=std::max(most,length(e-was)); was=e; }
+            thrown=std::max(thrown,most); if(most>at.distance*.3) fail("the date moved in frame "+std::to_string(run%120)+": the eye was thrown "+std::to_string(most)+" m"); }
+        std::printf("the date moves by six seconds: a step of %.1f m at most\n",thrown);
+        // A drag and a turn of the head over hills, however flat the look: neither throws the eye. Along a flat look a turn once went round a point kilometres ahead,
+        // and the eye flew over the mountains by eight of its heights in a frame.
+        double dragged=0, swung=0, still=0;
+        for(int run=0;run<800;++run) {
+            const auto r=[&,i=0]() mutable { const double x=std::sin((run+1)*12.9898+(++i)*78.233)*43758.5453; return x-std::floor(x); }; auto roll=r; const double sizes[]={6.3e6,3.39e6,1.7374e6,2.5e5};
+            Space one; B b; b.id="land"; b.look=B::Globe; b.pole[1]=66; b.pole[3]=361; b.radius=sizes[int(4*roll())]; one.bodies.push_back(b); Land h(one); h.date=w.date; h.R=b.radius; h.kind=run%4; h.at=genesis::planet::direction(42.6,160.9); const bool turn=run/4%2, after=run/8%2;
+            Course c; Spot at; at.direction=course::unit(h.at+Vec{roll()-.5,roll()-.5,roll()-.5}*(1600/h.R)); at.distance=std::pow(10,1+3.5*roll()); at.tilt=1.4*roll(); at.heading=6.28*roll(); c.start(h,0,at); for(int k=0;k<60;++k) c.step(h,dt);
+            if(after) { const Course::Aim aim{roll()-.5,roll()-.5,Course::kLens*1.6,Course::kLens}; for(int k=0;k<70;++k) { if(k<25) c.wheel(-.03,aim); tick(h,c,k); } }
+            const auto eye=[&] { return h.anchor(0).axes.in(c.view().eye); }; const auto high=[&](Vec e) { const double l=length(e); return l-h.R-h.ground(0,e*(1/l),0); }; const double way=6.28*roll(), part=3+8*roll(); Vec was=eye(); double leap=0, rest=0;
+            for(int k=0;k<120;++k) { if(k<50) { if(turn) c.turn(h,part*std::cos(way),part*std::sin(way)); else c.pan(part*std::cos(way),part*std::sin(way),H); } tick(h,c,k); const Vec e=eye(); const double over=high(e), by=length(e-was)/std::max({over,high(was),.05}); if(over<=0) { leap=1e9; break; } leap=std::max(leap,by); if(k>70) rest=std::max(rest,by); was=e; }
+            (turn ? swung : dragged)=std::max(turn ? swung : dragged,leap); still=std::max(still,rest);
+            if(leap>1 || rest>.03) fail(std::string(turn ? "a turn" : "a drag")+(after ? " after the wheel" : "")+" over hills, run "+std::to_string(run)+": a leap of "+std::to_string(leap)+" heights, "+std::to_string(rest)+" after the hand"); }
+        std::printf("over hills in a frame: a drag %.2f heights, a turn %.2f, %.3f when the hand is gone\n",dragged,swung,still);
+        // What is seen under the pointer when the wheel begins stays under it, nearer and farther. The point is looked for here, finer than the camera does, and not asked of it.
+        double most1=0, all1=0; int begun=0;
+        for(int run=0;run<360;++run) {
+            const auto r=[&,i=0]() mutable { const double x=std::sin((run+1)*12.9898+(++i)*78.233)*43758.5453; return x-std::floor(x); }; auto roll=r; const double sizes[]={6.3e6,3.39e6,1.7374e6,2.5e5};
+            Space one; B b; b.id="land"; b.look=B::Globe; b.pole[1]=66; b.pole[3]=361; b.radius=sizes[int(4*roll())]; one.bodies.push_back(b); Land h(one); h.date=w.date; h.R=b.radius; h.kind=run%4; h.at=genesis::planet::direction(42.6,160.9);
+            Course c; Spot at; at.direction=course::unit(h.at+Vec{roll()-.5,roll()-.5,roll()-.5}*(1600/h.R)); at.distance=std::min(std::pow(10,.7+5*roll()),h.R*.2); at.tilt=1.4*roll(); at.heading=6.28*roll(); c.start(h,0,at); for(int k=0;k<60;++k) c.step(h,dt);
+            for(int go=0;go<8;++go) {
+                const int way=roll()<.5 ? -1 : 1; const bool pad=roll()<.5; const Course::Aim aim{1.6*roll()-.8,1.6*roll()-.8,Course::kLens*1.6,Course::kLens}; const int clicks=3+int(8*roll()); const Axes a=h.anchor(0).axes; const View v0=c.view();
+                const Vec e=a.in(v0.eye), d=a.in(course::unit(v0.axes.x*((aim.x-v0.lens[0])*aim.wide)+v0.axes.y*((aim.y-v0.lens[1])*aim.tall)-v0.axes.z)); const auto over=[&](double t) { const Vec p=e+d*t; const double l=length(p); return l-h.R-h.ground(0,p*(1/l),0); };
+                double t=0, was=0, hit=-1; for(int k=0;k<4000 && t<h.R;++k) { const double o=over(t); if(o<=0) { for(int q=0;q<50;++q) { const double m=(was+t)/2; (over(m)>0 ? was : t)=m; } hit=was; break; } was=t; t+=std::max(o*.3,t*.002+.002); }
+                const Vec p=e+d*hit; double last=0; if(hit>0) ++begun;
+                for(int k=0;k<clicks*6+48;++k) { if(k<clicks*6 && (pad || k%6==0)) c.wheel(way*(pad ? .02 : .16),aim); tick(h,c,k); if(hit<=0) continue; const View& v=c.view(); const Vec q=h.anchor(0).axes.out(p)-v.eye; if(length(q)<.03 || length(v.eye)>h.R*1.5) break;
+                    const double z=-dot(q,v.axes.z), off=z>0 ? std::hypot((dot(q,v.axes.x)/z/aim.wide+v.lens[0]-aim.x)*720,(dot(q,v.axes.y)/z/aim.tall+v.lens[1]-aim.y)*450) : 9999; most1=std::max(most1,std::fabs(off-last)); all1=std::max(all1,off); last=off;
+                    if(std::fabs(off)>30) { fail("under the pointer, run "+std::to_string(run)+", go "+std::to_string(go)+(way<0 ? " in" : " out")+": "+std::to_string(off)+" pixels away, "+std::to_string(hit)+" m off"); break; } } } }
+        if(most1>5) fail("under the pointer: a step of "+std::to_string(most1)+" pixels"); if(begun<2000) fail("under the pointer: only "+std::to_string(begun)+" points");
+        std::printf("under the pointer: %d points, at most %.1f pixels a frame, %.1f in all\n",begun,most1,all1);
         // The pointer beside a ball: the ball grows under it, and from then on the wheel leads to what is there. In the sky over the ground: to the horizon on that side.
         { Space one; B b; b.id="ball"; b.look=B::Globe; b.radius=1.7374e6; one.bodies.push_back(b); SpaceWorlds h(one); h.date=w.date; Course c; c.start(h,0); for(int k=0;k<60;++k) c.step(h,dt); const Course::Aim aim{.6,.1,Course::kLens*1.6,Course::kLens}; Vec p; bool took=false; double off=0;
           for(int k=0;k<700;++k) { if(k<400 && k%5==0) c.wheel(-.1,aim); c.step(h,dt); if(!c.held(p)) continue; took=true; const View& v=c.view(); const Vec d=h.anchor(0).axes.out(p)-v.eye; const double n=-dot(d,v.axes.z); off=std::max(off,std::hypot((dot(d,v.axes.x)/n/aim.wide+v.lens[0]-aim.x)*720,(dot(d,v.axes.y)/n/aim.tall+v.lens[1]-aim.y)*450)); }

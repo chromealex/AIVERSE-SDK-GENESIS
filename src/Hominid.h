@@ -70,7 +70,7 @@ struct Maker : detail::Maker {
 
     // ---- one that stands as we do: UprightBody.h
     void raise(); void parts(); void fronds(); void lobe(int o); void also(); bool foot_(int c) const { for (const auto& k:feet_) if (k[1]==c) return true; return false; }
-    void eyeballs() { const auto z=gaze(f); for (int i:{1,-1}) { double t=0; for (int k=0;k<60;++k) { const double e=creature::hominid::head(f,z.at+z.look*t); if (e>-1e-4) break; t+=std::max(-e*.8,1e-3); } const V p=z.at+z.look*t, look{i*z.look.x,z.look.y,z.look.z}; eyes.push_back({mid+V{i*p.x,p.y,p.z}*s-look*(g.eye*.46),g.eye,head}); ways_.push_back(look); }
+    void eyeballs() { const auto z=gaze(f); for (int i:{1,-1}) { double t=0; for (int k=0;k<60;++k) { const double e=creature::hominid::head(f,z.at+z.look*t); if (e>-1e-4) break; t+=std::max(-e*.8,1e-3); } const V p=z.at+z.look*t, look{i*z.look.x,z.look.y,z.look.z}; eyes.push_back({mid+V{i*p.x,p.y,p.z}*s-look*(g.eye*(.46+(f.kin==Upright ? .30*f.own.deep : 0))),g.eye,head}); ways_.push_back(look); }
         if (f.kin==Upright && f.own.eyes>2) for (int i:{1,-1}) { if (f.own.eyes==3 && i<0) break; const V from=f.own.more, way=unit(f.own.wide); double t=0; for (int k=0;k<60;++k) { const double e=creature::hominid::head(f,from+way*t); if (e>-1e-4) break; t+=std::max(-e*.8,1e-3); } const V p=from+way*t, look{i*way.x,way.y,way.z}; const double r=g.eye*f.own.few; eyes.push_back({mid+V{i*p.x,p.y,p.z}*s-look*(r*.46),r,head}); ways_.push_back(look); } }
 
     // ---- flesh
@@ -106,7 +106,7 @@ struct Maker : detail::Maker {
 
     // ---- skin of the trunk with the head on it: level rings up to the throat, then a fan of looks out of the middle of the head, closer together on the face; the seam is behind
     /// How far out of the middle of the head a look starts where the skull is drawn out: into the lobe or the crest, so that its tip gets as many points as the face.
-    static V inner(const Stand& u, V d) { V o; if (u.lobes>0) o=o+(lobeWay(u,d.x>0 ? 1 : -1,.25+.30*u.lobes)-V{0,-.02,.05})*smooth(.20,.95,std::fabs(d.x)); if (u.ridge>0) o=o+V{0,.18+.22*u.ridge,-.15-.06*u.ridge}*smooth(.25,.95,d.y); return o; }
+    static V inner(const Stand& u, V d) { V o; if (u.lobes>0) o=o+(lobeWay(u,d.x>0 ? 1 : -1,.25+.30*u.lobes)-V{0,-.02,.05})*smooth(.20,.95,std::fabs(d.x)); if (u.ridge>0) o=o+V{0,.12+.12*u.ridge,-.10-.05*u.ridge}*smooth(.25,.95,d.y); return o; }
     Sheet trunk(int low, int high, int cols) {
         const int rows=low+high, cap=std::max(1,low/8); Sheet t; t.rows=rows; t.cols=cols+1; t.limb=-1; t.points.resize(std::size_t(rows*(cols+1))); own_.assign(t.points.size(),{}); raw_.resize(chains.size()); const double fine=scale()*2e-3; const Flesh& own=part(0);
         const V nape=body.bones[std::size_t(neck_)].at, joint=body.bones[std::size_t(head)].at, heart=mid+V{0,-.02,.05}*s; const double y0=body.bones[1].at.y-.075*H, y1=mid.y-.43*s; const auto axis=[&](double y) { return V{0,y,y<nape.y ? mix(-.004*H,nape.z,smooth(nape.y-.10*H,nape.y,y)) : mix(nape.z,joint.z,std::clamp((y-nape.y)/(joint.y-nape.y),0.,1.))}; };

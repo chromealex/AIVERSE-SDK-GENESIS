@@ -14,8 +14,11 @@ struct Room {
     struct Row { std::array<Disc,12> discs{}; int n=0; float around=0; } calm, swung;
     float fore=0, butt=0;                       // metres from its place to the foremost point of it in a fight: whatever it does; with the head down
     float low=0, high=0;                        // metres, of who flies, with the whole stroke of its wings
-    /// Kilograms of flesh such a body weighs, by its length and the width of its trunk; the size of the animal counts in the third power.
-    double mass() const { double wide=0; for (int i=0;i<calm.n;++i) wide=std::max(wide,double(calm.discs[std::size_t(i)].wide)); return std::max(.05,220*2*calm.around*4*wide*wide); }
+    /// Kilograms such a body weighs, by its length and its width from end to end, within a factor of 1.7 for nine kinds from a gazelle to an elephant (the widest
+    /// place alone would not do: it is the shield of a Triceratops, the horns of a gazelle). The size of the animal counts in the third power.
+    double mass() const { double wide=0; for (int i=0;i<calm.n;++i) { const double w=2*calm.discs[std::size_t(i)].wide; wide+=w*w/calm.n; } return std::max(.05,245*2*calm.around*wide); }
+    /// Metres from its middle line to its side where it is widest.
+    double widest() const { double w=0; for (int i=0;i<calm.n;++i) w=std::max(w,double(calm.discs[std::size_t(i)].wide)); return w; }
     bool known=false;                           // measured, not guessed
     bool open=false;                            // others walk through it: stalks that give way
 
@@ -40,9 +43,9 @@ struct Stand { double x=0, y=0, yaw=0, size=1; const Room::Row* row=nullptr; };
 /// Metres between two bodies, below 0: one in the other. Past `enough` it is not worked out.
 inline double apart(const Stand& a, const Stand& b, double enough=1e9) {
     if (!a.row || !b.row || !a.row->n || !b.row->n) return 1e9;
-    const double dx=b.x-a.x, dy=b.y-a.y, least=std::hypot(dx,dy)-a.row->around*a.size-b.row->around*b.size; if (least>enough) return least;
+    const double dx=b.x-a.x, dy=b.y-a.y, least=std::sqrt(dx*dx+dy*dy)-a.row->around*a.size-b.row->around*b.size; if (least>enough) return least;
     const double sa=std::sin(a.yaw)*a.size, ca=std::cos(a.yaw)*a.size, sb=std::sin(b.yaw)*b.size, cb=std::cos(b.yaw)*b.size; double best=1e9;
-    for (int i=0;i<a.row->n;++i) { const auto& p=a.row->discs[std::size_t(i)]; for (int j=0;j<b.row->n;++j) { const auto& q=b.row->discs[std::size_t(j)]; best=std::min(best,std::hypot(dx+sb*q.at-sa*p.at,dy+cb*q.at-ca*p.at)-p.wide*a.size-q.wide*b.size); } }
+    for (int i=0;i<a.row->n;++i) { const auto& p=a.row->discs[std::size_t(i)]; for (int j=0;j<b.row->n;++j) { const auto& q=b.row->discs[std::size_t(j)]; const double x=dx+sb*q.at-sa*p.at, y=dy+cb*q.at-ca*p.at; best=std::min(best,std::sqrt(x*x+y*y)-p.wide*a.size-q.wide*b.size); } }
     return best;
 }
 

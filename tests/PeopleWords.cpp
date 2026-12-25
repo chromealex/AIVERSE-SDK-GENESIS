@@ -1,0 +1,34 @@
+// Every word the model says of a people that thinks (src/Upright.h, src/Minds.h) has its place in every language: many planets are made up and each
+// reason is looked for in the tables of the page, with its numbers taken out the way examples/site/why.js takes them out.
+//   genesis_people_words examples/atlas/lang
+#include "../src/Bestiary.h"
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <random>
+#include <set>
+#include <sstream>
+using namespace aiverse::genesis;
+
+static std::string bare(const std::string& s) {
+    const auto digit=[&](std::size_t i) { return i<s.size() && s[i]>='0' && s[i]<='9'; }; const std::string minus="\u2212"; std::string o; char name='a';
+    for (std::size_t i=0;i<s.size();) {
+        std::size_t k=i; if (s.compare(i,minus.size(),minus)==0 && digit(i+minus.size())) k+=minus.size(); if (!digit(k)) { o+=s[i++]; continue; }
+        while (digit(k)) ++k; if (k<s.size() && s[k]==',' && digit(k+1)) { ++k; while (digit(k)) ++k; } o+=std::string("{")+name+++"}"; i=k; }
+    return o;
+}
+
+int main(int c, char** v) {
+    if (c<2) return 2; std::mt19937_64 r(5); const auto from=[&](double a, double b) { return a+(b-a)*double(r()>>11)*0x1p-53; }; const auto wide=[&](double a, double b) { return std::exp(from(std::log(a),std::log(b))); };
+    std::set<std::string> said; const auto hear=[&](const std::vector<upright::Reason>& all) { for (const auto& q:all) { said.insert(bare(q.trait)); said.insert(bare(q.reason)); } };
+    for (int k=0;k<40000;++k) {
+        biome::Planet p; auto& e=p.env; const double air=wide(.35,9); e.gravity_mg=std::llround(wide(200,3200)); e.temperature_C=std::llround(from(-60,60)); e.pressure_Pa=std::llround(1e5*air*wide(.74,1.35)); e.oxygen_permille=std::llround(from(110,450)/std::max(1.,air*.6));
+        e.light_permille=std::llround(wide(20,2000)); e.red_permille=std::llround(from(0,1000)); const double sea=from(0,1); e.ocean_permille=std::llround(sea<.2 ? from(850,1000) : sea<.36 ? 0 : from(0,900)); e.rain_mm=std::llround(from(20,3200)); e.carbon_ppm=400; e.locked=from(0,1)<.2; p.dayHours=std::llround(from(8,60));
+        using K=minds::Forebear; std::vector<K> beasts(r()%8); for (auto& q:beasts) { q.kind=std::array{K::walker,K::radial,K::serpent,K::flyer,K::floater}[r()%5]; q.legs=1+int(r()%4); q.eyes=1+int(r()%8); q.hard=r()%3==0; q.shield=r()%3==0; q.stalk=r()%5==0; }
+        const auto seed=r(); const double star=from(2600,8200), age=from(4.1,9); hear(upright::look(p,seed,star,age,1.2*air).why); hear(minds::look(p,seed,star,age,1.2*air,beasts).why);
+        // Oceans under the ice of a moon and the clouds of a giant raise peoples too (src/Abodes.h).
+        if (k%8==0) { minds::World w; biome::Planet q=p; const bool shell=k%16==0; w.kind=shell ? minds::World::shell : minds::World::giant; w.heatWm2=wide(.01,.12); w.waterKm=wide(10,200); w.barK=wide(8,300); w.mu=from(2.2,2.8); q.env.gravity_mg=std::llround(shell ? wide(10,700) : wide(600,2600)); q.env.temperature_C=std::llround(shell ? from(-190,-60) : from(-170,20)); if (shell) q.env.pressure_Pa=100; hear(minds::look(q,seed,star,age,shell ? 0 : 1.2*air,beasts,w).why); } }
+    int lost=0, languages=0; for (const auto& f:std::filesystem::directory_iterator(v[1])) if (f.path().extension()==".js") {
+        std::ifstream in(f.path()); std::stringstream text; text<<in.rdbuf(); const auto all=text.str(); ++languages; for (const auto& s:said) if (all.find("\n\""+s+"\":")==std::string::npos) { ++lost; std::printf("%s: no words for \"%s\"\n",f.path().filename().string().c_str(),s.c_str()); } }
+    std::printf("people: %zu phrases in %d languages, %d missing\n",said.size(),languages,lost); return lost || languages<7 || said.size()<200;
+}
