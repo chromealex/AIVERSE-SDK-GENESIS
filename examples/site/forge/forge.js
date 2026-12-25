@@ -101,7 +101,6 @@ function why(p, m) {
 const plainly = t => { const l = t.replace(/([.。]) /g, '$1\n').split('\n').map(x => x.replace(/\.$/, '')); return l.filter((x, i) => l.lastIndexOf(x) === i).join('. ').replace(/。\. /g, '。'); };      // one advice for two reasons is given once, after both
 let faults = [], zone = null;
 const fault = (i, k) => faults.find(f => f.at === i && f.moon === k && (k !== undefined ? /ring|lost/ : /burnt/).test(f.what));
-const CLEAR = 3e4;      // Pa: the air over molten rock is drawn no thicker, or nobody would see it; the panel says so
 // Molten rock: of what it comes and where it lies (lava.js).
 const depths = (p, m) => D.of(sys, p, m, known(p, m));
 const starId = () => JSON.stringify(sys.star); let zoneOf = '', zoneLight = 1;
@@ -173,7 +172,7 @@ function system(q = sys, still = true) {
   const at = W.of(q.place), s = O.star(q.star), alive = (i, k) => !still || !fault(i, k), of = (p, m) => still ? known(p, m) : null;
   const globe = (p, m) => { const b = m || p, g = still && made.get(b.id); if (!g) return {}; const info = m || Math.abs(g.info.radiusKm / (p.r * O.RE) - 1) > .01 ? { ...g.info, radiusKm: m ? m.r : p.r * O.RE } : { ...g.info }, air = airOf(p, m); info.precipitation = air ? air.rain.precipitation : null; const tar = air ? tarOf(air) : 0; if (tar && info.air) info.air = { ...info.air, miePermille: Math.round(info.air.miePermille + 9e4 * tar), mieHeightM: Math.round(info.air.rayleighHeightM * .8), mieTint: [1000, 620, 250] };      // what falls there, for the weather of the scene
     const d = depths(p, m); if (d.heat) info.heatMw = d.heat;      // volcanoes awake by it (examples/planet/Heat.h), and what is molten (Melt.h)
-    if (d.melt && info.sea === 'none') { Object.assign(info, { vistas: 'melt,cone', craters: 0, plants: { canopy: null, ground: null, aquatic: null } }); if (d.sea !== null) info.meltSea = d.sea; const pa = value(known(p, m), 'pressurePa') || 0, a = info.air; if (a && pa > 2e4) { info.air = { ...a, miePermille: 2500, mieTint: [1000, 640, 400] }; if (pa > CLEAR) { for (const k of ['densityPermille', 'rayleighPermille', 'columnPermille', 'hazeMicroPerM']) info.air[k] = Math.round(a[k] * CLEAR / pa); Object.assign(info.air, { direct: [900, 800, 475], ground: [904, 801, 621] }); info.overcast = false; } } }      // ash hangs over it where there is air to carry it
+    if (d.melt && info.sea === 'none') GenesisLava.lay(info, d, value(known(p, m), 'pressurePa') || 0);
     return { globe: { info, files: g.files }, key: [g.key, info.heatMw, info.meltSea, info.vistas].join('|'), ...(info.stage === 'animals' && !info.vistas ? { animals: true, numbers: info } : {}) }; };      // animals: the scene makes them from the numbers of the ground
   return { star: { id: STAR, name: q.name, radiusSun: s.radius, massSun: s.mass, kelvin: Math.round(s.kelvin), turns: 0 }, turn: .25, ra: at.ra, dec: at.dec, pc: at.pc, crowd: at.crowd, among: !!at.among, drawn: true, jd: epoch, zone: waters(),
     planets: q.planets.flatMap((p, i) => {
@@ -380,7 +379,7 @@ function lava(p, m) {
   const box = side.querySelector('[data-lava]'); if (!box || !p) return; const r = known(p, m); if (!solid(r) || !m && N.isGas(p)) { if (box.innerHTML) box.innerHTML = ''; return; }
   const d = depths(p, m), s = D.story(d, p, m, O.star(sys.star).light), n = q => q && Object.fromEntries(Object.entries(q).map(([k, v]) => [k, k === 'x' ? '×' + sig(v) : v < 10 ? sig(v) : T.num(v >= 1e3 ? +v.toPrecision(3) : Math.round(v))])), line = ([t, q]) => T(t, n(q));
   const alone = d.cause === 'tide' && m && p.moons.length < 2, h = `<h3>${T('Лава')}</h3>${s.lines.map(l => `<p>${esc(line(l))}</p>`).join('')}${s.advice ? `<p class="forge-why">${esc(line(s.advice))}</p>` : ''}`
-    + (alone ? `<p class="forge-facts">${T('Без соседнего спутника такая орбита со временем стала бы кругом, и лава бы застыла')}</p>` : '') + (d.melt && value(r, 'pressurePa') > CLEAR ? `<p class="forge-facts">${T('Воздух нарисован прозрачнее, чем он был бы: иначе лавы под ним не увидеть')}</p>` : '') + (d.melt === 'rivers' ? `<p class="forge-facts">${T('Реки по всей поверхности дорисованы: на самой Ио лава стоит озёрами и течёт у вулканов')}</p>` : '');
+    + (alone ? `<p class="forge-facts">${T('Без соседнего спутника такая орбита со временем стала бы кругом, и лава бы застыла')}</p>` : '') + (d.melt && value(r, 'pressurePa') > GenesisLava.CLEAR ? `<p class="forge-facts">${T('Воздух нарисован прозрачнее, чем он был бы: иначе лавы под ним не увидеть')}</p>` : '') + (d.melt === 'rivers' ? `<p class="forge-facts">${T('Реки по всей поверхности дорисованы: на самой Ио лава стоит озёрами и течёт у вулканов')}</p>` : '');
   if (box.dataset.said !== h) { box.dataset.said = h; box.innerHTML = h; }
 }
 const dwellers = id => { const v = view(), t = v && v.wild && v.wild.table.planets[id]; return t ? t.kinds.filter(k => k.made) : []; };
