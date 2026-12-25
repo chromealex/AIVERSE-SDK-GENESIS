@@ -41,6 +41,7 @@ void main(){
   int s=int(v_stuff.x+.5); vec3 up=normalize(cAt.xyz*cAt.w+aEye.xyz), v=-normalize(v_pos), n=normalize(v_n), skew=cross(dFdx(v_pos)*cAt.w*256.,dFdy(v_pos)*cAt.w*256.), face=dot(skew,skew)>1e-24?normalize(skew):n;
   float far=length(v_pos)*cAt.w, foot=far*cMore.x, seed=v_stuff.y; if(foot>.05) face=n; if(dot(face,v)<0.) face=-face; if(dot(n,face)<0.) n=-n; if(s==23) face=n;
   if(v_stuff.z<.999&&v_own.z>v_stuff.z*cHue.w) discard; float old=clamp(v_stuff.z-2.,0.,1.); if(v_stuff.z>1.5&&v_own.z>cHue.w*(1.05-old*.8)+.5*sin(v_own.x*2.1+seed)*sin(v_own.y*1.7)) discard;
+  if(s==62){ if(fract(v_c.r*913.7+v_c.g*517.3)<smoothstep(.004,.022,foot)) discard; s=35; }      // twigs thinner than a pixel would only be specks: they go one by one
   vec3 p=v_own+vec3(seed*3.7,seed*1.3,0.), base=v_c.rgb; vec2 q=v_uv; float rough=mix(.95,.3,v_c.a), metal=0., dirt=v_l.b, a=many(p*.55), b=many(p*3.1), z=v_own.z, lift=dot(n,up), stand=1.-smoothstep(.5,.85,abs(lift)), glow=0., bump=0., mossy=0.; vec3 light=vec3(0.), shine=vec3(0.);
   float runs=speck(vec3(p.xy*5.,p.z*.35))*.6+speck(vec3(p.xy*17.,p.z*.8))*.4, own=fract(seed*.377);
   vec3 always=vec3(0.); int over=s>=128?s-128:s; if(s>=128) s=31; bool made=s==23||(s>=38&&s<43)||s==60?false:s>=25&&s!=30; float thin=0., clear=1.; if(made){      // the stuffs of Matter.h

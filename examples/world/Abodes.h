@@ -25,6 +25,7 @@
 #include <map>
 #include <string>
 #include <tuple>
+#include <unordered_map>
 
 namespace genesis::world {
 namespace gfx=aiverse::gfx;
@@ -42,8 +43,8 @@ public:
     bool roams(int body) const override { return body==body_ && !sites_.empty(); }
     double ready() const override { return share_; }
     std::size_t bytes() const { std::size_t n=0; for (const auto& s:sites_) { for (const auto& m:s.forms) n+=m.bytes; n+=s.map.valid() ? std::size_t(s.side)*s.side*16/3+kLight*kLight*16/3 : 0; } return n; }
-    std::size_t triangles() const { std::size_t n=0; for (const auto& s:sites_) for (const auto& m:s.forms) for (int l=0;l<2;++l) n+=m.drawn[l].size()*m.count[l]/3; return n; }
-    std::size_t calls() const { std::size_t n=0; for (const auto& s:sites_) for (const auto& m:s.forms) for (int l=0;l<2;++l) n+=(m.drawn[l].size()+kBatch-1)/kBatch; return n; }
+    std::size_t triangles() const { std::size_t n=0; for (const auto& s:sites_) for (const auto& m:s.forms) for (int l=0;l<kLevels;++l) n+=m.drawn[l].size()*m.count[l]/3; return n; }
+    std::size_t calls() const { std::size_t n=0; for (const auto& s:sites_) for (const auto& m:s.forms) for (int l=0;l<kLevels;++l) n+=(m.drawn[l].size()+kBatch-1)/kBatch; return n; }
 
     /// The house a people thought of itself (src/Building.h) for a plot so wide, 0..2 large, the own-th of its sort; no parts: one of the bodies of AbodeHomes.h. Set before set().
     std::function<building::Building(const abode::Town&, double, int, unsigned)> think;
@@ -83,7 +84,7 @@ public:
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         for (auto& o:trash_) release(dev,o); trash_.clear(); share_=1; close_=1e300; if (f.body!=body_) return; const double pixel=2*std::tan(f.camera.fovY*.5)/f.height; bool made=false; double known=0, all=0;
-        for (auto& s:sites_) { s.shown=s.laid=false; for (auto& m:s.forms) m.drawn[0].clear(), m.drawn[1].clear(); const double off=planet::length(f.eye-s.up*radius_), far=std::max(off-s.half,1.); if (s.half*2/far/pixel<1.2 || planet::dot(f.eye-s.up*radius_,s.up)<-.02*radius_) continue; ++all;
+        for (auto& s:sites_) { s.shown=s.laid=false; for (auto& m:s.forms) for (auto& q:m.drawn) q.clear(); const double off=planet::length(f.eye-s.up*radius_), far=std::max(off-s.half,1.); if (s.half*2/far/pixel<1.2 || planet::dot(f.eye-s.up*radius_,s.up)<-.02*radius_) continue; ++all;
             if (!s.planned) { if (made) continue; made=true; plan(s); } if (!s.map.valid()) { if (made && all>1) continue; made=true; paint(dev,s); } s.laid=true; level(s); if (far>kStands) { ++known; continue; }
             if (!s.loaded) { std::size_t n=0; for (auto& m:s.forms) if (!m.points[0].valid() && n<4'000'000) n+=load(dev,m); if (n) continue; s.loaded=true; }
             settle(s,f); known+=s.settled ? 1 : .5; if (!s.stands) continue; s.shown=true; sort(s,f,pixel); }
@@ -97,12 +98,12 @@ public:
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return; const Air* a=air_(body_); if (!a || !a->sheets) return;
         if (f.groundDepth.valid()) for (auto& s:sites_) if (s.laid) lay(dev,f,s,*a);
-        bool any=false; for (auto& s:sites_) if (s.shown) for (auto& m:s.forms) for (int l=0;l<2;++l) if (!m.drawn[l].empty()) { if (!any) { any=true; dev.setPipeline(pipe_); sun_(); a->bind(dev,at_); matter_.bind(dev,kMatter); if (f.groundSheet.valid()) dev.setTexture(kMatter+2,f.groundSheet); } put(dev,f,s,m,l,m.drawn[l],{}); }
+        bool any=false; for (auto& s:sites_) if (s.shown) for (auto& m:s.forms) for (int l=0;l<kLevels;++l) if (!m.drawn[l].empty()) { if (!any) { any=true; dev.setPipeline(pipe_); sun_(); a->bind(dev,at_); matter_.bind(dev,kMatter); if (f.groundSheet.valid()) dev.setTexture(kMatter+2,f.groundSheet); } put(dev,f,s,m,l,m.drawn[l],{}); }
     }
     /// Clear glass over all that stands behind it.
     void blend(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return; const Air* a=air_(body_); if (!a || !a->sheets) return; bool any=false;
-        for (auto& s:sites_) if (s.shown) for (auto& m:s.forms) for (int l=0;l<2;++l) if (m.sheer[l] && !m.drawn[l].empty()) { if (!any) { any=true; dev.setPipeline(sheerPipe_); sun_(); a->bind(dev,at_); matter_.bind(dev,kMatter); if (f.groundSheet.valid()) dev.setTexture(kMatter+2,f.groundSheet); } put(dev,f,s,m,l,m.drawn[l],{},false,true); }
+        for (auto& s:sites_) if (s.shown) for (auto& m:s.forms) for (int l=0;l<kLevels;++l) if (m.sheer[l] && !m.drawn[l].empty()) { if (!any) { any=true; dev.setPipeline(sheerPipe_); sun_(); a->bind(dev,at_); matter_.bind(dev,kMatter); if (f.groundSheet.valid()) dev.setTexture(kMatter+2,f.groundSheet); } put(dev,f,s,m,l,m.drawn[l],{},false,true); }
     }
     double nearest(int body, Vec, double) override { return body==body_ ? std::max(close_,.12) : 1e300; }
     /// The camera goes round walls.
@@ -122,9 +123,9 @@ public:
     const abode::Style& manner(std::size_t town) const { return sites_[town].style; }
 
 private:
-    static constexpr int kMatter=8, kBatch=80, kOwn=3;     // kOwn: how many builds there are of each body and size
+    static constexpr int kMatter=8, kBatch=80, kLevels=4, kOwn=3;     // kLevels: from close by, far, very far, and 3 between the first two; kOwn: how many builds there are of each body and size
     struct One { double x=0, y=0, z=0, turn=0, scale=1, skirt=1, seed=0, state=1, rx=1, ry=1, off=0; double lean[3]{}; bool stands=false; };      // lean: how the ground slopes along its own axes, how far its middle lies under the floor      // rx, ry: half sizes of the foot that has to stand on the ground; off: over it
-    struct Made { std::string key; gfx::BufferHandle points[2], index[2]; std::uint32_t count[2]{}, casts[2]{}, sheer[2]{}; std::size_t bytes=0; camp::V mid; double size=1, until=130, high=3, storey=2.6; std::vector<hamlet::Wall> walls; abode::Form form; std::vector<One> all; std::vector<const One*> drawn[2]; bool flat=false, cut=false; };
+    struct Made { std::string key; gfx::BufferHandle points[kLevels], index[kLevels]; std::uint32_t count[kLevels]{}, casts[kLevels]{}, sheer[kLevels]{}; double clump=1e9, middling=1e9; std::size_t bytes=0; camp::V mid; double size=1, until=130, high=3, storey=2.6, unit=1; std::vector<hamlet::Wall> walls; abode::Form form; std::vector<One> all; std::vector<const One*> drawn[kLevels]; bool flat=false, cut=false; };
     struct Field { double x, y, turn, hx, hy; int crop; double seed; };
     struct Site { abode::Town town; abode::Style style; double year=0, half=1, level=0; Vec up, x, y, at; bool planned=false, loaded=false, settled=false, stands=false, shown=false, laid=false, moved=false; std::vector<Made> forms; std::vector<Field> fields; std::vector<std::array<double,3>> lamps; std::vector<std::uint8_t> paint; gfx::TextureHandle map, light; std::size_t next=0; int side=kMap; };
     struct Block { float right[4], ahead[4], up[4], at[4], soil[4], more[4], hue[4], glow[4], wet[4], sheet[4], clip[16], one[kBatch][4], two[kBatch][4], three[kBatch][4]; };
@@ -134,13 +135,13 @@ private:
     const abode::Rgb& glow() const { static constexpr abode::Rgb of[]{{1.,.50,.16},{.12,.85,.70},{.62,.70,1.},{.30,.66,1.},{1.,.72,.34},{.95,.30,.62},{.62,.95,.22}}; return of[std::size_t(way_)]; }
     bool fail(gfx::Device& dev, const char* what) { error_=std::string(what)+": "+std::string(dev.lastError()); return false; }
     void drop(gfx::Device& dev) { for (auto* p:{&pipe_,&sheerPipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } matter_.shutdown(dev); for (auto* s:{&shader_,&cast_}) { if (s->valid()) dev.destroyShader(*s); *s={}; } lay_.shutdown(dev); }
-    static void release(gfx::Device& dev, Site& s) { for (auto& m:s.forms) for (int l=0;l<2;++l) for (auto* b:{&m.points[l],&m.index[l]}) if (b->valid()) dev.destroyBuffer(*b); drain(s.forms); for (auto* t:{&s.map,&s.light}) { if (t->valid()) dev.destroyTexture(*t); *t={}; } }
+    static void release(gfx::Device& dev, Site& s) { for (auto& m:s.forms) for (int l=0;l<kLevels;++l) for (auto* b:{&m.points[l],&m.index[l]}) if (b->valid()) dev.destroyBuffer(*b); drain(s.forms); for (auto* t:{&s.map,&s.light}) { if (t->valid()) dev.destroyTexture(*t); *t={}; } }
 
     // ----- what stands where -------------------------------------------------------------------------------------------------------------------------------------
     /// The age in which something was built, by the ages of the town: old houses stay between new ones.
     void plan(Site& s) {
         using namespace abode; auto& t=s.town; s.planned=true; s.forms.clear(); s.fields.clear(); s.lamps.clear(); s.style=clad(style(land_,folk_,t.material,t.era),land_,folk_); const double u=s.style.unit; std::map<std::pair<int,int>,Style> manners; const auto manner=[&](int material, int era) -> const Style& { const auto k=std::pair{material<0 ? int(t.material) : material,era<0 ? int(t.era) : era}; const auto [i,fresh]=manners.try_emplace(k); if (fresh) i->second=clad(style(land_,folk_,Material(k.first),abode::Era(k.second)),land_,folk_); return i->second; };
-        double storey=s.style.storey; std::map<std::string,int> known; const auto form=[&](std::string key, const std::function<Form()>& make, bool flat=false, const Style* of=nullptr, bool cut=false) { if (of && of->known) { const auto& q=of->fabric; key+="f"+std::to_string(int(q.wall.kind)*8+int(q.wall.rock))+"r"+std::to_string(int(q.roof.kind)); } const auto [i,fresh]=known.try_emplace(key,int(s.forms.size())); if (fresh) { Made m; m.key=std::move(key); m.form=make(); abode::dress(m.form,of ? *of : s.style,way_); if (!flat && !cut && !s.town.whole) root(m.form,s.style.unit,unsigned(s.forms.size()*7919+std::size_t(folk_.seed)*31),land_.rock); m.storey=storey; const auto& n=m.form.near; m.mid=(n.low+n.high)*.5; if (!cut) m.mid.z=std::max(m.mid.z,0.); const auto h=(n.high-n.low)*.5; m.size=std::sqrt(camp::dot(h,h)); m.until=lean_ ? m.form.until*.5 : m.form.until; m.high=m.form.high; m.walls=m.form.walls; m.flat=flat; m.cut=cut || m.form.pit; s.forms.push_back(std::move(m)); } return i->second; };
+        double storey=s.style.storey; std::map<std::string,int> known; const auto form=[&](std::string key, const std::function<Form()>& make, bool flat=false, const Style* of=nullptr, bool cut=false) { if (of && of->known) { const auto& q=of->fabric; key+="f"+std::to_string(int(q.wall.kind)*8+int(q.wall.rock))+"r"+std::to_string(int(q.roof.kind)); } const auto [i,fresh]=known.try_emplace(key,int(s.forms.size())); if (fresh) { Made m; m.key=std::move(key); m.form=make(); abode::dress(m.form,of ? *of : s.style,way_); if (!flat && !cut && !s.town.whole) root(m.form,s.style.unit,unsigned(s.forms.size()*7919+std::size_t(folk_.seed)*31),land_.rock); m.storey=storey; m.unit=s.style.unit; const auto& n=m.form.near; m.mid=(n.low+n.high)*.5; if (!cut) m.mid.z=std::max(m.mid.z,0.); const auto h=(n.high-n.low)*.5; m.size=std::sqrt(camp::dot(h,h)); m.until=lean_ ? m.form.until*.5 : m.form.until; m.high=m.form.high; m.walls=m.form.walls; m.flat=flat; m.cut=cut || m.form.pit; s.forms.push_back(std::move(m)); } return i->second; };
         const auto stand=[&](int k, double x, double y, double turn, double rx, double ry, double seed, double state=1, double scale=1, double off=0) { One o; o.x=x; o.y=y; o.turn=turn; o.rx=rx; o.ry=ry; o.seed=seed*100; o.state=state; o.scale=scale; o.off=off; s.forms[std::size_t(k)].all.push_back(o); };
         if (t.whole>0) { storey=5; abode::whole(t.whole,t.seed,way_,[&](const Whole& w) { const std::string key="whole"+std::to_string(w.kind)+"o"+std::to_string(w.own); stand(form(key,[&] { return w.kind<5 ? wholeRise(way_,land_,s.style,w.kind,w.own+1) : w.kind==5 ? wholeFloor(land_,s.style) : w.kind>8 ? wholeShip(land_,s.style,w.kind-9) : wholeWay(land_,s.style,w.kind-6); }),w.x,w.y,w.turn,w.kind<5 ? 60 : w.kind==5 ? 280 : .1,w.kind<5 ? 60 : w.kind==5 ? 280 : .1,chance(unsigned(w.x+90000),unsigned(w.y+90000)),1,w.scale,w.high+(w.kind==5 ? 25 : 0)); }); ++changes; return; }
         const auto quarter=[&](double v) { return std::max(1.,std::round(v/(1.2*u))*1.2*u); };
@@ -182,8 +183,20 @@ private:
         for (std::size_t k=0;k<road.size();++k) o[k*4]=std::uint8_t(std::clamp(128+road[k]/cell*8,0.,255.)); for (std::size_t k=0;k<lit.size();++k) { l[k*4]=std::uint8_t(std::lround(std::sqrt(std::min(lit[k]*.5f,1.f))*255)); l[k*4+3]=255; }
         gfx::TextureDesc d; d.width=d.height=side; d.mipmaps=true; d.data=o.data(); d.label="abodes, map"; s.map=dev.createTexture(d); d.width=d.height=kLight; d.data=l.data(); d.label="abodes, light"; s.light=dev.createTexture(d); ++changes;
     }
+    /// A house far off, where it is some dozen pixels wide: corners nearer to each other than a pixel or two become one. The order of the triangles stays; back: how many of the first `sheer` indices are left.
+    static std::uint32_t clumped(std::vector<hamlet::Point>& points, std::vector<std::uint32_t>& index, double cell, std::size_t sheer) {
+        struct Hash { std::size_t operator()(const std::array<int,5>& a) const { std::size_t h=1469598103u; for (int v:a) h=(h^std::size_t(unsigned(v)))*1099511628211ull; return h^h>>29; } }; std::unordered_map<std::array<int,5>,std::uint32_t,Hash> known; known.reserve(points.size()/2); std::vector<std::uint32_t> to(points.size()), of; std::vector<std::array<double,4>> sum; const auto at=[&](float v) { return int(std::floor(v/cell+.5)); };
+        for (std::size_t i=0;i<points.size();++i) { const auto& p=points[i].p; int face=0; for (int a=1;a<3;++a) if (std::abs(p.n[a]-127)>std::abs(p.n[face]-127)) face=a; const auto [e,fresh]=known.try_emplace({at(p.x),at(p.y),at(p.z),p.n[3],face*2+(p.n[face]>127)},std::uint32_t(of.size())); if (fresh) { of.push_back(std::uint32_t(i)); sum.push_back({}); } to[i]=e->second; auto& q=sum[e->second]; q[0]+=p.x; q[1]+=p.y; q[2]+=p.z; ++q[3]; }
+        std::vector<hamlet::Point> few; few.reserve(of.size()); for (std::size_t i=0;i<of.size();++i) { auto p=points[of[i]]; const auto& q=sum[i]; p.p.x=float(q[0]/q[3]); p.p.y=float(q[1]/q[3]); p.p.z=float(q[2]/q[3]); few.push_back(p); }
+        // Corners of one place that look different ways are still one place, or gaps would open along the edges.
+        std::map<std::array<int,3>,std::array<double,4>> places; for (std::size_t i=0;i<of.size();++i) { const auto& p=points[of[i]].p; auto& q=places[{at(p.x),at(p.y),at(p.z)}]; for (std::size_t a=0;a<4;++a) q[a]+=sum[i][a]; } for (std::size_t i=0;i<of.size();++i) { const auto& p=points[of[i]].p; const auto& q=places[{at(p.x),at(p.y),at(p.z)}]; few[i].p.x=float(q[0]/q[3]); few[i].p.y=float(q[1]/q[3]); few[i].p.z=float(q[2]/q[3]); }
+        const auto same=[&](std::uint32_t a, std::uint32_t b) { return few[a].p.x==few[b].p.x && few[a].p.y==few[b].p.y && few[a].p.z==few[b].p.z; }; std::vector<std::uint32_t> left; std::map<std::array<std::uint32_t,3>,char> had; std::uint32_t clear=0; for (std::size_t i=0;i+2<index.size();i+=3) { const std::uint32_t a=to[index[i]], b=to[index[i+1]], c=to[index[i+2]]; if (same(a,b) || same(b,c) || same(a,c)) continue; std::array<std::uint32_t,3> k{a,b,c}; std::sort(k.begin(),k.end()); if (!had.try_emplace(k,char(1)).second) continue; left.insert(left.end(),{a,b,c}); if (i<sheer) clear+=3; }
+        points=std::move(few); index=std::move(left); return clear;
+    }
     std::size_t load(gfx::Device& dev, Made& m) {
-        std::size_t all=0; for (int l=0;l<2;++l) { auto& q=l ? m.form.far : m.form.near; if (q.index.empty()) continue; const auto p=q.packed(); gfx::BufferDesc b; b.type=gfx::BufferType::Vertex; b.size=p.size()*sizeof(hamlet::Point); b.data=p.data(); b.label="abodes"; m.points[l]=dev.createBuffer(b); all+=b.size; b.type=gfx::BufferType::Index; b.size=q.index.size()*4; b.data=q.index.data(); m.index[l]=dev.createBuffer(b); all+=b.size; m.count[l]=std::uint32_t(q.index.size()); m.casts[l]=m.count[l]-std::uint32_t(std::min(m.form.quiet[l],q.index.size())); m.sheer[l]=std::uint32_t(std::min<std::size_t>(m.form.sheer[l],m.casts[l])); }
+        std::size_t all=0; const auto lay=[&](int l, const std::vector<hamlet::Point>& p, const std::vector<std::uint32_t>& i) { gfx::BufferDesc b; b.type=gfx::BufferType::Vertex; b.size=p.size()*sizeof(hamlet::Point); b.data=p.data(); b.label="abodes"; m.points[l]=dev.createBuffer(b); all+=b.size; b.type=gfx::BufferType::Index; b.size=i.size()*4; b.data=i.data(); m.index[l]=dev.createBuffer(b); all+=b.size; m.count[l]=m.casts[l]=std::uint32_t(i.size()); }; for (int l=0;l<2;++l) { auto& q=l ? m.form.far : m.form.near; if (q.index.empty()) continue; auto p=q.packed(); lay(l,p,q.index); m.casts[l]=m.count[l]-std::uint32_t(std::min(m.form.quiet[l],q.index.size())); m.sheer[l]=std::uint32_t(std::min<std::size_t>(m.form.sheer[l],m.casts[l]));
+            if (!l && !m.flat && q.index.size()>15000) { auto i=q.index; m.middling=std::max(.10*m.unit,m.size/45); const auto clear=clumped(p,i,m.middling,m.sheer[0]); if (i.size()*5<m.count[0]*3u) { lay(3,p,i); m.sheer[3]=clear; } }
+            if (l && !m.flat) { auto i=q.index; i.resize(m.casts[l]); m.clump=m.size/8; const auto clear=clumped(p,i,m.clump,m.sheer[l]); if (!i.empty() && i.size()*2<m.count[l]) { lay(2,p,i); m.sheer[2]=clear; } } }
         m.bytes=all; m.form=abode::Form{}; return all;
     }
     // ----- on the ground -----------------------------------------------------------------------------------------------------------------------------------------
@@ -199,7 +212,7 @@ private:
     }
     Vec place(const Site& s, const One& o, const Made& m) const { const double c=std::cos(o.turn), q=std::sin(o.turn), x=m.mid.x*o.scale, y=m.mid.y*o.scale; return s.at+s.x*(o.x+x*c-y*q)+s.y*(o.y+x*q+y*c)+s.up*(o.z+m.mid.z*o.scale); }
     void sort(Site& s, const Frame& f, double pixel) {
-        for (auto& m:s.forms) for (const auto& o:m.all) { if (!o.stands) continue; const Vec mid=place(s,o,m); const double r=m.size*o.scale, d=std::max(planet::length(mid-f.eye)-r,0.); if (!m.flat) close_=std::min(close_,d<.5 ? .3 : d); if (2*r/std::max(d,1.)/pixel<(m.flat ? 9 : 1.1) || (m.flat && d>(lean_ ? 45 : 110)) || f.needed(mid,r)<1) continue; m.drawn[d>m.until && m.count[1] ? 1 : 0].push_back(&o); }
+        for (auto& m:s.forms) for (const auto& o:m.all) { if (!o.stands) continue; const Vec mid=place(s,o,m); const double r=m.size*o.scale, d=std::max(planet::length(mid-f.eye)-r,0.); if (!m.flat) close_=std::min(close_,d<.5 ? .3 : d); if (2*r/std::max(d,1.)/pixel<(m.flat ? 9 : 1.1) || (m.flat && d>(lean_ ? 45 : 110)) || f.needed(mid,r)<1) continue; m.drawn[d>m.until && m.count[1] ? m.count[2] && d*pixel*1.4>m.clump*o.scale ? 2 : 1 : m.count[3] && d*pixel*2.4>m.middling*o.scale ? 3 : 0].push_back(&o); }
     }
     static double hit(const hamlet::Wall& w, const One& p, double x, double y, double z, const double d[3]) {
         const double c=std::cos(p.turn), s=std::sin(p.turn), k=p.scale; const double o[3]{(x*c+y*s)/k-w.mid.x,(y*c-x*s)/k-w.mid.y,z/k-w.mid.z}, v[3]{(d[0]*c+d[1]*s)/k,(d[1]*c-d[0]*s)/k,d[2]/k};
