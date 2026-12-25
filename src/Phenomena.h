@@ -286,7 +286,7 @@ inline weigh::Option option(const Net& n) {
 struct Met { double year=0; Turn turn=Turn::Burn; };
 struct Turned { double year=0; Net net; Follow after; double people=0, watts=0, craft=0; Net second; bool hasSecond=false; };      // second: the best that is led by another form
 struct Tale {
-    std::vector<Met> met; std::vector<Turned> turns; State last;
+    std::vector<Met> met; std::vector<Turned> turns; State last; std::uint64_t seed=1;
     /// Did they know this phenomenon in that year, and what led their force then; nullptr: nothing yet.
     bool knew(Turn t, double year) const { if (last.known[std::size_t(t)]) { for (const auto& m:met) if (m.turn==t) return m.year<=year; return true; } return false; }
     const Turned* at(double year) const { const Turned* o=nullptr; for (const auto& q:turns) if (q.year<=year) o=&q; return o; }
@@ -330,6 +330,6 @@ inline Tale unfold(const choice::Home& home, const choice::Story& story, std::ui
         if (best->id()!=wished) { wished=best->id(); wins=0; } if (++wins*20<s.patience && has) continue; wished=-1;      // nobody tears down what stands before the better one has been better for a while
         now=*best; has=true; Turned t; t.year=y.year; t.net=now; t.after=follow(now,s); t.people=home_; t.watts=s.watts; t.craft=s.craft; if (second) { t.second=*second; t.hasSecond=true; } o.turns.push_back(std::move(t));
     }
-    o.last=s; return o;
+    o.last=s; o.seed=seed; return o;
 }
 } // namespace aiverse::genesis::phenomena
