@@ -19,7 +19,6 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <memory>
 #include <string>
 #include <vector>
 
@@ -28,8 +27,8 @@ using nation::Said; using weigh::No; using weigh::Skill;
 
 enum class Form : std::uint8_t { Light, Hot, Warm, Motion, Pressure, Current, Sound, Sap, Gas }; inline constexpr int kForms=9;      // Hot melts and bakes, Warm only boils
 inline constexpr std::array<Said,kForms> kFormSaid{{{"свет","light"},{"жар","great heat"},{"тепло","warmth"},{"движение","motion"},{"давление","pressure"},{"ток","current"},{"звук","sound"},{"живой сок","living sap"},{"горючий газ","burning gas"}}};
-enum class Source : std::uint8_t { Sun, Wind, River, Deep, Wood, Brine }; inline constexpr int kSources=6;
-inline constexpr std::array<Said,kSources> kSourceSaid{{{"солнце","the sun"},{"ветер","the wind"},{"реки","rivers"},{"жар недр","heat of the depths"},{"топливо","fuel"},{"пресная вода у солёной","fresh water beside salt"}}};
+enum class Source : std::uint8_t { Sun, Wind, River, Deep, Wood, Brine, Field }; inline constexpr int kSources=7;      // Field: the same sun, but on wet land where leaves grow; bowls and crystals want clear sky
+inline constexpr std::array<Said,kSources> kSourceSaid{{{"солнце","the sun"},{"ветер","the wind"},{"реки","rivers"},{"жар недр","heat of the depths"},{"топливо","fuel"},{"пресная вода у солёной","fresh water beside salt"},{"живые поля","living fields"}}};
 enum class Need : std::uint8_t { Move, Melt, Shine }; inline constexpr int kNeeds=3;      // to turn and lift; to melt and bake; to see at night
 inline constexpr std::array<double,kNeeds> kShare{.6,.3,.1};                                // of the useful watts of a town, an estimate
 inline constexpr std::array<double,kNeeds> kValue{1,.35,6};                                // what a watt of it is worth against one that turns; a watt of pure light is two hundred candles
@@ -61,7 +60,7 @@ inline constexpr std::array<Law,kTurns> kLaw{{
     {{"блестящая чаша собирает свет","a bright bowl gathers light"},at(Source::Sun),at(Form::Light),.75,0,3,5e10},
     {{"прозрачная капля собирает свет","a clear drop gathers light"},at(Source::Sun),at(Form::Light),.5,0,3,8e10},
     {{"тёмное греется на свету","dark things warm in light"},at(Form::Light),at(Form::Hot),.75,.01,1,0},
-    {{"лист делает из света сок","a leaf makes sap of light"},at(Source::Sun),at(Form::Sap),.01,0,1,0},
+    {{"лист делает из света сок","a leaf makes sap of light"},at(Source::Field),at(Form::Sap),.01,0,1,0},
     {{"ветер давит на полотно","wind pushes a cloth"},at(Source::Wind),at(Form::Motion),.35,0,2,8e9},
     {{"падающая вода вертит","falling water turns"},at(Source::River),at(Form::Motion),.7,.4,2,8e9},
     {{"глубина греет","the depths warm"},at(Source::Deep),at(Form::Warm),1,.6,5,3e10},
@@ -220,7 +219,7 @@ struct Node { double cost=1e30, eff=0; int from=-1; Step by; int level=0; };
 using Nodes=std::array<Node,kForms*2>;       // form, then the same kept through the night
 struct Shelf { std::array<Gear,kTurns> gear{}; std::array<Gear,kForms> keep{}; };
 inline void spread(Nodes& n, const Shelf& q, int source, double calm=1) {     // calm: how many nights in a row a source may fail
-    if (source>=0) for (int t=0;t<kTurns;++t) if (kLaw[std::size_t(t)].from==kForms+source && q.gear[std::size_t(t)].body>=0) { const bool steady=source>int(Source::Wind); const int to=kLaw[std::size_t(t)].to+(steady ? kForms : 0); const auto& r=q.gear[std::size_t(t)]; if (r.cost<n[std::size_t(to)].cost) n[std::size_t(to)]={r.cost,r.eff,-1,{std::int8_t(t),std::int8_t(r.body)},kLaw[std::size_t(t)].level}; }
+    if (source>=0) for (int t=0;t<kTurns;++t) if (kLaw[std::size_t(t)].from==kForms+source && q.gear[std::size_t(t)].body>=0) { const bool steady=source>int(Source::Wind) && source!=int(Source::Field); const int to=kLaw[std::size_t(t)].to+(steady ? kForms : 0); const auto& r=q.gear[std::size_t(t)]; if (r.cost<n[std::size_t(to)].cost) n[std::size_t(to)]={r.cost,r.eff,-1,{std::int8_t(t),std::int8_t(r.body)},kLaw[std::size_t(t)].level}; }
     for (int round=0;round<4;++round) { const Nodes old=n;
         for (int t=0;t<kTurns;++t) { const auto& l=kLaw[std::size_t(t)]; const auto& r=q.gear[std::size_t(t)]; if (l.from>=kForms || r.body<0) continue; for (int k=0;k<2;++k) { const auto& a=old[std::size_t(l.from+k*kForms)]; auto& b=n[std::size_t(l.to+k*kForms)]; const double c=a.cost/r.eff+r.cost; if (a.cost<1e20 && c<b.cost*(1-1e-9)) b={c,a.eff*r.eff,l.from+k*kForms,{std::int8_t(t),std::int8_t(r.body)},std::max(a.level,l.level)}; } }
         for (int f=0;f<kForms;++f) { const auto& r=q.keep[std::size_t(f)]; const auto& a=old[std::size_t(f)]; auto& b=n[std::size_t(f+kForms)]; if (r.body<0 || a.cost>1e20) continue; const double c=a.cost/r.eff+r.cost*calm; if (c<b.cost*(1-1e-9)) b={c,a.eff*r.eff,f,{-1,std::int8_t(r.body)},a.level}; } }
@@ -253,21 +252,21 @@ inline std::vector<Net> nets(const State& s) {
     using namespace detail; const Shop w(s); Shelf shelf; for (int t=0;t<kTurns;++t) shelf.gear[std::size_t(t)]=gear(w,Turn(t)); for (int f=0;f<kForms;++f) shelf.keep[std::size_t(f)]=keep(w,Form(f));
     const auto& g=s.ground; const double each=std::clamp(s.watts*.15,60.,900.), townW=each*s.heads, sun=1361*g.flux/4*(1-.6*g.cloud); std::vector<Net> out;
     for (int so=0;so<kSources;++so) {
-        Nodes n{}; const double calm=so==int(Source::Wind) ? 5 : 1; spread(n,shelf,so,calm); double most=0, far=1;
-        switch (Source(so)) { case Source::Sun: most=sun*s.landM2*.1; break; case Source::Wind: most=.06*4*3.14159*g.radius*g.radius*.5*g.air/1.2; far=3; break; case Source::River: most=1.2e12*(s.landM2/1.5e14)*std::max(g.rainMm-150,0.)/750*g.gravityG; far=12; break;
+        Nodes n{}; const bool sunny=so==int(Source::Sun) || so==int(Source::Field); const double calm=so==int(Source::Wind) ? 5 : 1; spread(n,shelf,so,calm); double most=0, far=1;
+        switch (Source(so)) { case Source::Sun: case Source::Field: most=sun*s.landM2*.1; break; case Source::Wind: most=.06*4*3.14159*g.radius*g.radius*.5*g.air/1.2; far=3; break; case Source::River: most=1.2e12*(s.landM2/1.5e14)*std::max(g.rainMm-150,0.)/750*g.gravityG; far=12; break;
             case Source::Deep: most=3e12*g.heat; far=4+16/std::max(g.heat,.1)*.5; break; case Source::Wood: most=(g.coal ? 6e12 : 0)+s.landM2*g.fuel*.004; far=g.coal ? 5 : 8; break; case Source::Brine: most=2e12*g.shore*std::max(g.rainMm-150,0.)/750; far=15; break; }
         for (int c=0;c<kForms;++c) {
             Net o; o.source=Source(so); o.carrier=Form(c); o.mostW=most; int start=-1; double low=1e30;
             for (int k=0;k<2;++k) if (n[std::size_t(c+k*kForms)].cost*(k ? 1 : 1.15)<low) { low=n[std::size_t(c+k*kForms)].cost*(k ? 1 : 1.15); start=c+k*kForms; }
             if (low>1e20) { o.no=No::Learn; out.push_back(o); continue; }
-            const double tried=n[std::size_t(start)].eff, area=so==int(Source::Sun) ? townW/std::max(sun*tried,1e-6) : 0; o.km=far+.8+std::sqrt(area/3.14159)/1000*.7;      // fields of leaves lie farther off than a few bowls of light
+            const double tried=n[std::size_t(start)].eff, area=sunny ? townW/std::max(sun*tried,1e-6) : 0; o.km=far+.8+std::sqrt(area/3.14159)/1000*.7;      // fields of leaves lie farther off than a few bowls of light
             Line l=line(w,o.carrier,o.km*1000,townW); l.eff*=shared(o.carrier,s.heads); if (l.body<0) { o.no=No::Weak; out.push_back(o); continue; } o.line=Body(l.body); o.lineKgKm=l.kgW/o.km; o.lineLoss=1-l.eff; o.no=No::None;
             for (double d=1;d<4000;d*=1.25) { const Line q=line(w,o.carrier,d*1000,townW); if (q.body<0 || q.eff<.5 || q.cost>.12) break; o.reachKm=d; }
             Nodes m{}; auto& root=m[std::size_t(start)]; root=n[std::size_t(start)]; root.cost=root.cost/l.eff+l.cost; root.eff*=l.eff; root.from=-1; spread(m,shelf,-1,calm); o.before=trail(n,start,-1); o.cost=0; o.eff=0;
             for (int k=0;k<kNeeds;++k) { const int want=int(kWanted[std::size_t(k)])+kForms; const auto& e=m[std::size_t(want)]; const double cost=e.cost, use=kValue[std::size_t(k)]*s.wattWork; o.served[std::size_t(k)]=cost*(1/o.lasts+1/s.patience)<use; o.needCost[std::size_t(k)]=cost;      // what does not pay stays with hands and hearths
                 if (o.served[std::size_t(k)]) { o.cost+=kShare[std::size_t(k)]*cost; o.use+=kShare[std::size_t(k)]*use; o.after[std::size_t(k)]=trail(m,want,start); o.eff+=kShare[std::size_t(k)]*e.eff; o.level=std::max(o.level,e.level); } }
             if (o.use<=0) o.no=No::Senseless; else o.use+=wits(o,s)*s.wattWork;
-            if (so==int(Source::Sun)) o.mostW=sun*s.landM2*.05*(!o.before.empty() && o.before[0].turn==int(Turn::Leaf) ? g.grow : 1); o.mostW*=so==int(Source::Sun) ? o.eff : 1; if (o.no==No::None && s.people*each*.5*(so==int(Source::Sun) ? 1 : 1/std::max(o.eff,1e-6)*(so==int(Source::Wood) ? 1 : .35))>o.mostW) o.no=No::Full;
+            if (sunny) o.mostW=sun*s.landM2*.05*(so==int(Source::Field) ? g.grow : 1); o.mostW*=sunny ? o.eff : 1; if (o.no==No::None && s.people*each*.5*(sunny ? 1 : 1/std::max(o.eff,1e-6)*(so==int(Source::Wood) ? 1 : .35))>o.mostW) o.no=No::Full;
             out.push_back(std::move(o));
         }
     }
@@ -294,9 +293,9 @@ struct Tale {
 };
 
 /// Everything that could be built in a year, for Choice.h. mostW: useful watts of it on the whole planet.
-struct Offer { weigh::Option option; choice::Place place=choice::Place::Ground; double mostW=0; Form carrier=Form::Motion; };
+struct Offer { weigh::Option option; choice::Place place=choice::Place::Ground; double mostW=0; Form carrier=Form::Motion; int stock=0, serves=7; };      // stock: those with the same number live off the same wind, river or land under the sun; serves: bits of Need
 constexpr double kTools=.03;       // work for what a watt is put to, millstones and looms, later whole works; less by .72 with every level of craft, as in Choice.h
-inline std::vector<Offer> offers(const State& s) { std::vector<Offer> o; for (const auto& n:nets(s)) if (n.cost>0) { Offer q{option(n),choice::Place::Ground,n.mostW*(n.source==Source::Sun ? 1 : n.eff),n.carrier}; q.option.cost+=kTools*detail::pow(.72,s.craft); o.push_back(std::move(q)); } return o; }
+inline std::vector<Offer> offers(const State& s) { std::vector<Offer> o; for (const auto& n:nets(s)) if (n.cost>0) { Offer q{option(n),choice::Place::Ground,n.mostW*(n.source==Source::Sun || n.source==Source::Field ? 1 : n.eff),n.carrier,int(n.source)+1,int(n.served[0])|int(n.served[1])<<1|int(n.served[2])<<2}; q.option.cost+=kTools*detail::pow(.72,s.craft); o.push_back(std::move(q)); } return o; }
 
 /// How strongly a phenomenon shows itself where they live, against the Earth; 0: they cannot meet it yet.
 inline double shows(const State& s, const detail::Shop& w, Turn t) {
@@ -327,24 +326,30 @@ struct Life {
     }
 };
 /// Sources for choice::Home: with them Choice.h decides over chains of phenomena instead of over its own list. What would come with one or two levels more of craft is offered too, so that
-/// it can become a goal. The answer remembers whom it serves: take a new one for every life.
+/// it can become a goal. The answer remembers whom it serves; live() asks a copy of it, so every life begins anew.
 inline choice::Sources sources(const choice::Home& home, std::uint64_t seed) {
-    struct Memory { Life life; std::vector<choice::Source> had; int n=0; }; auto m=std::make_shared<Memory>(); m->life.s=stateOf(home,seed);
-    return [m](const weigh::Purse& p) { auto& s=m->life.s; double c=0; for (double v:p.skill) c=std::max(c,v); m->life.step(p.year,p.people,p.watts,c,p.jouleWork*choice::detail::kYearS); if (m->n++%4) return m->had; m->had.clear(); std::array<bool,1024> seen{};
-        for (int ahead=0;ahead<3;++ahead) { State q=s; if (ahead) q.craft=std::floor(s.craft)+ahead; for (auto& o:offers(q)) { if (o.option.no!=No::None || seen[o.option.id]) continue; seen[o.option.id]=true; if (ahead) o.option.asks[std::size_t(Skill::Fine)]=std::int8_t(std::min(q.craft,14.)); else o.option.asks={}; m->had.push_back({o.option,o.place,o.mostW}); } }
-        return m->had; };
+    struct Memory { Life life; std::vector<choice::Source> had; int n=0; }; Memory first; first.life.s=stateOf(home,seed);
+    return [m=std::move(first)](const weigh::Purse& p) mutable { auto& s=m.life.s; double c=0; for (double v:p.skill) c=std::max(c,v); m.life.step(p.year,p.people,p.watts,c,p.jouleWork*choice::detail::kYearS); if (m.n++%4) return m.had; m.had.clear(); std::array<bool,1024> seen{};
+        for (int ahead=0;ahead<3;++ahead) { State q=s; if (ahead) q.craft=std::floor(s.craft)+ahead; for (auto& o:offers(q)) { if (o.option.no!=No::None || seen[o.option.id]) continue; seen[o.option.id]=true; const double tools=kTools*detail::pow(.72,q.craft); o.option.cost=(o.option.cost-tools)*q.wattWork/std::max(o.option.use,1e-30)+tools;      // Choice.h asks for the price of one useful watt and does not read `use`: a net that only turns wheels must not look cheaper than one that lights and heats too
+            if (ahead) o.option.asks[std::size_t(Skill::Fine)]=std::int8_t(std::min(q.craft,14.)); else o.option.asks={}; m.had.push_back({o.option,o.place,o.mostW,o.stock,o.serves}); } }
+        return m.had; };
 }
-/// The home with chains of phenomena in place of the list of machines, and with the pace of learning that goes with them (set on Earth, off its planet in 1930).
-inline choice::Home with(choice::Home home, std::uint64_t seed) { home.sources=sources(home,seed); home.pace=.015; return home; }
-/// Goes through the years of a story of Choice.h: people, craft and force are taken from there, what leads the force is found here. Give a story that was lived with sources() of the same home
-/// and seed, else its people and years come out of the list of machines in Choice.h.
+/// The home with chains of phenomena in place of the list of machines, and with the pace of learning that goes with them (set on Earth, off its planet in 1945).
+inline choice::Home with(choice::Home home, std::uint64_t seed) { home.sources=sources(home,seed); home.pace=.0158; return home; }
+/// Goes through the years of a story of Choice.h: people, craft and force are taken from there, and what leads it too if the story was lived with with(); else that is found here. Give the same home
+/// and seed: a story lived without with() has its people and years out of the list of machines in Choice.h.
 inline Tale unfold(const choice::Home& home, const choice::Story& story, std::uint64_t seed, double to=1e9) {
     Tale o; Life life; life.s=stateOf(home,seed); State& s=life.s; int n=0; bool has=false; Net now; int wins=0, wished=-1;
-    for (const auto& y:story.years) { if (y.year>to) break;
-        const double at=std::max(y.people-y.away,1.); double c=0; for (float v:y.skill) c=std::max(c,double(v)); choice::detail::Now use{home}; for (std::size_t i=0;i<std::size_t(weigh::kSkills);++i) use.skill[i]=y.skill[i];
+    // In a story lived with sources() what leads is what they built, and gives the most for a hundred years on; else what pays best is taken.
+    const auto built=[&](std::size_t i) { const auto own=[&](std::size_t k) { const int f=story.years[k].force; return f>0 && (f>>12&1) ? f&1023 : 0; }; const int id=own(i); int all=0, same=0; for (std::size_t k=i;k<story.years.size() && story.years[k].year<story.years[i].year+100;++k) if (const int q=own(k)) { ++all; same+=q==id; } return id && same*5>=all*3 ? id : 0; };
+    for (std::size_t i=0;i<story.years.size();++i) { const auto& y=story.years[i]; if (y.year>to) break;
+        const double at=std::max(y.people-y.away,1.); double c=0; for (float v:y.skill) c=std::max(c,double(v)); choice::detail::Now use{home}; for (std::size_t k=0;k<std::size_t(weigh::kSkills);++k) use.skill[k]=y.skill[k];
         life.step(y.year,at,y.homeW/at,c,choice::detail::handMore(y.homeW/at,choice::detail::uses(use)));
         if (n++%4) continue;
         auto all=nets(s); const Net* best=nullptr; const Net* second=nullptr; for (const auto& q:all) if (q.no==No::None) { if (!best) best=&q; else if (!second && q.carrier!=best->carrier) second=&q; } if (!best) { wished=-1; continue; }
+        if (home.sources) {
+            const int id=built(i); if (!id || (has && id==now.id())) continue; for (const auto& q:all) if (q.id()==id && q.cost>0 && !q.before.empty()) { now=q; now.no=No::None; has=true; Turned t; t.year=y.year; t.net=now; t.after=follow(now,s); t.people=at; t.watts=s.watts; t.craft=s.craft; for (const auto& z:all) if (z.no==No::None && z.carrier!=now.carrier) { t.second=z; t.hasSecond=true; break; } o.turns.push_back(std::move(t)); break; }
+            continue; }
         // What stands is counted as it would be made today, but only its mending: a new one has to be better by all its first cost.
         if (has) for (const auto& q:all) if (q.source==now.source && q.carrier==now.carrier && q.no!=No::Learn) { const No was=q.no; now=q; now.no=was; }
         const double fresh=gain(*best,s.patience,false); if (has && now.no==No::None && ((best->source==now.source && best->carrier==now.carrier) || fresh<gain(now,s.patience,true))) { wished=-1; continue; }
