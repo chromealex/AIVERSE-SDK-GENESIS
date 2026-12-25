@@ -49,7 +49,11 @@ Site site(const Spot& k) {
     // Then the walk for the next load says what fire costs, not the table: .05 hours a megajoule with trees at the door. Those who move leave the place to itself; villages have others half a day away.
     if (k.trees || k.plants) { t.fuelHours=.05; woods::Take take; take.people=t.people; take.years=k.stay; take.build=take.straw=25; take.roomKm2=80; take.fields=k.stay<1 ? 0 : .4; woods::settle(t,p,s.body,take); }
 #endif
-    s.people=8; cells::Hands h; h.fire=true; h.trees=k.trees; h.plants=k.plants; h.ice=k.ice; h.stone=k.rock>.02; h.wool=k.wool; s.soil=k.ground; s.have=cells::stuffs(h,s.body.heightM/4.5,t.fuelHours,k.ground,k.rain);
+    s.people=8; cells::Hands h; h.fire=true; h.trees=k.trees; h.plants=k.plants; h.ice=k.ice; h.stone=k.rock>.02; h.wool=k.wool; s.soil=k.ground; 
+#ifdef WOODS
+    if (k.trees || k.plants) { h.stemM=woods::stem(p); h.sod=woods::sod(p); } h.ice=k.ice && woods::snow(p,t);
+#endif
+    s.have=cells::stuffs(h,s.body.heightM/4.5,t.fuelHours,k.ground,k.rain);
 #ifdef PIECES
     pieces::lay(s,h,s.body.heightM/4.5);
 #endif
