@@ -1128,6 +1128,9 @@ add_test(NAME phenomena COMMAND phenomena)
 # Metal from small bodies: whether it pays a people, and with what stuffs and phenomena (src/Skymetal.h, docs/skymetal.md).
 add_executable(skymetal tests/Skymetal.cpp)
 add_test(NAME skymetal COMMAND skymetal)
+# Engines out of phenomena, not only chemical ones; energy and momentum are kept (src/Thrust.h, docs/engines.md).
+add_executable(thrust tests/Thrust.cpp)
+add_test(NAME thrust COMMAND thrust)
 # Rings and false suns of diamond dust against rays traced through crystals of ice (docs/globe.md, Ice).
 add_executable(world_crystals tests/WorldCrystals.cpp)
 target_include_directories(world_crystals PRIVATE "${CMAKE_SOURCE_DIR}")

@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -286,7 +287,7 @@ inline weigh::Option option(const Net& n) {
 struct Met { double year=0; Turn turn=Turn::Burn; };
 struct Turned { double year=0; Net net; Follow after; double people=0, watts=0, craft=0; Net second; bool hasSecond=false; };      // second: the best that is led by another form
 struct Tale {
-    std::vector<Met> met; std::vector<Turned> turns; State last;
+    std::vector<Met> met; std::vector<Turned> turns; State last; std::uint64_t seed=1;
     /// Did they know this phenomenon in that year, and what led their force then; nullptr: nothing yet.
     bool knew(Turn t, double year) const { if (last.known[std::size_t(t)]) { for (const auto& m:met) if (m.turn==t) return m.year<=year; return true; } return false; }
     const Turned* at(double year) const { const Turned* o=nullptr; for (const auto& q:turns) if (q.year<=year) o=&q; return o; }
@@ -294,7 +295,8 @@ struct Tale {
 
 /// Everything that could be built in a year, for Choice.h. mostW: useful watts of it on the whole planet.
 struct Offer { weigh::Option option; choice::Place place=choice::Place::Ground; double mostW=0; Form carrier=Form::Motion; };
-inline std::vector<Offer> offers(const State& s) { std::vector<Offer> o; for (const auto& n:nets(s)) if (n.cost>0) o.push_back({option(n),choice::Place::Ground,n.mostW*(n.source==Source::Sun ? 1 : n.eff),n.carrier}); return o; }
+constexpr double kTools=.03;       // work for what a watt is put to, millstones and looms, later whole works; less by .72 with every level of craft, as in Choice.h
+inline std::vector<Offer> offers(const State& s) { std::vector<Offer> o; for (const auto& n:nets(s)) if (n.cost>0) { Offer q{option(n),choice::Place::Ground,n.mostW*(n.source==Source::Sun ? 1 : n.eff),n.carrier}; q.option.cost+=kTools*detail::pow(.72,s.craft); o.push_back(std::move(q)); } return o; }
 
 /// How strongly a phenomenon shows itself where they live, against the Earth; 0: they cannot meet it yet.
 inline double shows(const State& s, const detail::Shop& w, Turn t) {
@@ -312,24 +314,41 @@ inline double shows(const State& s, const detail::Shop& w, Turn t) {
 
 inline State stateOf(const choice::Home& home, std::uint64_t seed) {
     State s; s.ground=home.ground; const auto& g=home.ground; s.landM2=4*3.14159*g.radius*g.radius*home.land; s.ironWork=home.ironWork; s.lightWork=home.lightWork; s.patience=home.folk.patience;
-    metals::World m; m.seed=seed; m.gravityG=g.gravityG; m.radiusM=g.radius; m.ageGyr=g.ageGyr; m.iron=g.iron; m.rust=g.rust; m.heat=g.heat; m.rainMm=g.rainMm; m.warmC=g.warmC; m.seaShare=g.sea; m.oxygenPa=g.airPa*g.oxygenPermille/1000; m.flux=g.flux;
+    metals::World m; m.seed=seed; m.gravityG=g.gravityG; m.radiusM=g.radius; m.ageGyr=g.ageGyr; m.iron=g.iron; m.rust=g.rust; m.heat=g.heat; m.rainMm=g.rainMm; m.warmC=g.warmC; m.seaShare=g.sea; m.oxygenPa=g.airPa*g.oxygenPermille/1000; m.flux=g.flux; m.fuel=std::max(g.tame ? g.fuel : 0.,g.clear*std::min(1.,g.flux));
     const auto q=metals::lode(m)[std::size_t(metals::Metal::Copper)]; s.copperWork=q.lies && g.iron>.05 ? q.work*metals::kYear/3000 : 0;      // a planet that got no iron got hardly any of what goes with it
     for (Turn t:{Turn::Absorb,Turn::Leaf,Turn::Glow,Turn::Cool}) s.known[std::size_t(t)]=true; s.known[std::size_t(Turn::Burn)]=g.ember && g.tame; return s;
 }
-/// Goes through the years of a story of Choice.h: people, craft and force are taken from there, what leads the force is found here.
+/// A people that lives on and meets one phenomenon after another. step(): so many of them, with so much force and craft, up to this year; what is new goes to met.
+struct Life {
+    State s; std::array<double,kTurns> beside{}; double last=0; bool begun=false; std::vector<Met> met;
+    void step(double year, double people, double watts, double craft, double wattWork) {
+        const double dt=begun ? year-last : 0; begun=true; last=year; s.people=people; s.watts=watts; s.craft=craft; s.wattWork=wattWork; const detail::Shop w(s);
+        for (int i=0;i<kTurns;++i) { const auto t=std::size_t(i); if (s.known[t] || craft+1<kLaw[t].level) continue; beside[t]+=shows(s,w,Turn(i))*people*dt*(1+craft*.3); if (beside[t]>=kLaw[t].met) { s.known[t]=true; met.push_back({year,Turn(i)}); } }
+    }
+};
+/// Sources for choice::Home: with them Choice.h decides over chains of phenomena instead of over its own list. What would come with one or two levels more of craft is offered too, so that
+/// it can become a goal. The answer remembers whom it serves: take a new one for every life.
+inline choice::Sources sources(const choice::Home& home, std::uint64_t seed) {
+    struct Memory { Life life; std::vector<choice::Source> had; int n=0; }; auto m=std::make_shared<Memory>(); m->life.s=stateOf(home,seed);
+    return [m](const weigh::Purse& p) { auto& s=m->life.s; double c=0; for (double v:p.skill) c=std::max(c,v); m->life.step(p.year,p.people,p.watts,c,p.jouleWork*choice::detail::kYearS); if (m->n++%4) return m->had; m->had.clear(); std::array<bool,1024> seen{};
+        for (int ahead=0;ahead<3;++ahead) { State q=s; if (ahead) q.craft=std::floor(s.craft)+ahead; for (auto& o:offers(q)) { if (o.option.no!=No::None || seen[o.option.id]) continue; seen[o.option.id]=true; if (ahead) o.option.asks[std::size_t(Skill::Fine)]=std::int8_t(std::min(q.craft,14.)); else o.option.asks={}; m->had.push_back({o.option,o.place,o.mostW}); } }
+        return m->had; };
+}
+/// Goes through the years of a story of Choice.h: people, craft and force are taken from there, what leads the force is found here. Give a story that was lived with sources() of the same home
+/// and seed, else its people and years come out of the list of machines in Choice.h.
 inline Tale unfold(const choice::Home& home, const choice::Story& story, std::uint64_t seed, double to=1e9) {
-    Tale o; State s=stateOf(home,seed); std::array<double,kTurns> beside{}; double last=story.years.empty() ? 0 : story.years.front().year; int n=0; bool has=false; Net now; int wins=0, wished=-1;
+    Tale o; Life life; life.s=stateOf(home,seed); State& s=life.s; int n=0; bool has=false; Net now; int wins=0, wished=-1;
     for (const auto& y:story.years) { if (y.year>to) break;
-        const double dt=y.year-last, home_=std::max(y.people-y.away,1.); last=y.year; s.people=home_; s.watts=y.homeW/home_; double c=0; for (float v:y.skill) c=std::max(c,double(v)); s.craft=c; s.wattWork=choice::detail::handMore(s.watts,choice::detail::uses(choice::detail::Now{home,{y.skill[0],y.skill[1],y.skill[2],y.skill[3],y.skill[4],y.skill[5]}}));
-        const detail::Shop w(s); for (int t=0;t<kTurns;++t) if (!s.known[std::size_t(t)] && s.craft+1>=kLaw[std::size_t(t)].level) { beside[std::size_t(t)]+=shows(s,w,Turn(t))*home_*dt*(1+s.craft*.3); if (beside[std::size_t(t)]>=kLaw[std::size_t(t)].met) { s.known[std::size_t(t)]=true; o.met.push_back({y.year,Turn(t)}); } }
+        const double at=std::max(y.people-y.away,1.); double c=0; for (float v:y.skill) c=std::max(c,double(v)); choice::detail::Now use{home}; for (std::size_t i=0;i<std::size_t(weigh::kSkills);++i) use.skill[i]=y.skill[i];
+        life.step(y.year,at,y.homeW/at,c,choice::detail::handMore(y.homeW/at,choice::detail::uses(use)));
         if (n++%4) continue;
         auto all=nets(s); const Net* best=nullptr; const Net* second=nullptr; for (const auto& q:all) if (q.no==No::None) { if (!best) best=&q; else if (!second && q.carrier!=best->carrier) second=&q; } if (!best) { wished=-1; continue; }
         // What stands is counted as it would be made today, but only its mending: a new one has to be better by all its first cost.
         if (has) for (const auto& q:all) if (q.source==now.source && q.carrier==now.carrier && q.no!=No::Learn) { const No was=q.no; now=q; now.no=was; }
         const double fresh=gain(*best,s.patience,false); if (has && now.no==No::None && ((best->source==now.source && best->carrier==now.carrier) || fresh<gain(now,s.patience,true))) { wished=-1; continue; }
         if (best->id()!=wished) { wished=best->id(); wins=0; } if (++wins*20<s.patience && has) continue; wished=-1;      // nobody tears down what stands before the better one has been better for a while
-        now=*best; has=true; Turned t; t.year=y.year; t.net=now; t.after=follow(now,s); t.people=home_; t.watts=s.watts; t.craft=s.craft; if (second) { t.second=*second; t.hasSecond=true; } o.turns.push_back(std::move(t));
+        now=*best; has=true; Turned t; t.year=y.year; t.net=now; t.after=follow(now,s); t.people=at; t.watts=s.watts; t.craft=s.craft; if (second) { t.second=*second; t.hasSecond=true; } o.turns.push_back(std::move(t));
     }
-    o.last=s; return o;
+    o.met=life.met; o.last=s; o.seed=seed; return o;
 }
 } // namespace aiverse::genesis::phenomena
