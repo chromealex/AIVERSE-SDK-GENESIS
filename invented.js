@@ -23,9 +23,9 @@ function world(m, p, set) {
     radiusKm: m.radiusKm, gravity: n.gravityG, meanC: Math.round(n.surfaceC), minC: null, maxC: null, pressurePa: n.pressurePa, gases: air ? [['N₂', Math.max(0, 1 - o2 - co2)], ['O₂', o2], ['CO₂', co2]].filter(g => g[1] > 1e-4) : [],
     au: p.au, periodDays: m.days, orbitKm: m.km, dayHours: m.days * 24, locked: false, ecc: p.ecc || 0, M0: p.M0 });
 }
-const words = w => Object.assign(w, { title: T.code === 'ru' ? w.moonlet.name.ru : w.moonlet.name.en, sub: T.num(w.meanC) + ' °C', line: T(KIND[w.moonlet.kind]), notes: { heat: T('расчёт GENESIS'), mass: '' }, caption: T('Спутник придуман, как и его планета') });
+const words = w => Object.assign(w, { title: T.code === 'ru' ? w.moonlet.name.ru : w.moonlet.name.en, sub: T.num(w.meanC) + ' °C', mild: true, line: T(KIND[w.moonlet.kind]), notes: { heat: T('расчёт GENESIS'), mass: '' }, caption: T('Спутник смоделирован, как и его планета') });
 function paper(el, w, p) {
-  const s = w.moonlet; el.innerHTML = `<section class="far-paper"><p class="kind">${esc(T('Придуманный спутник'))}</p><h2>${esc(w.title)}</h2><p>${esc(w.line)}. ${esc(T(FROM[s.from]))}</p>
+  const s = w.moonlet; el.innerHTML = `<section class="far-paper"><p class="kind">${esc(T('Смоделированный спутник'))}</p><h2>${esc(w.title)}</h2><p>${esc(w.line)}. ${esc(T(FROM[s.from]))}</p>
     ${p ? `<p><a href="#atlas/${esc(p.id)}">${esc(T('Планета: {n}', { n: p.title }))}</a></p>` : ''}<p class="fine">${esc(T('Размер и орбита посчитаны по законам, по которым спутники появляются и уходят. Спутников у планет других звёзд пока никто не видел.'))}</p></section>`; el.scrollTop = 0;
 }
 window.GenesisInvented = { world, words, paper, KIND, FROM };

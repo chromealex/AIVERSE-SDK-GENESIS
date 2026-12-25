@@ -29,7 +29,7 @@ class Atlas {
   constructor(d, data) {
     this.scene = d.view; this.view = d.view.view; this.spots = d.spots; this.box = d.sky.closest(".explore") || d.sky.parentNode; this.list = data.places; this.lit = this.bright = false; this.clear = 0; this.near = null; this.part = 0; this.sight = -1;
     const make = (tag, c, to) => { const e = document.createElement(tag); e.className = c; if (to) to.append(e); if (tag === "button") e.type = "button"; return e; };
-    this.panel = make("aside", "craft-panel place-panel", this.box); this.panel.hidden = true; this.panel.onclick = e => this.click(e);
+    this.panel = make("aside", "craft-panel place-panel", this.box); this.panel.hidden = true; this.panel.onclick = e => this.click(e); for (const n of ["pointerover", "pointerdown"]) this.panel.addEventListener(n, e => this.peek(e), { passive: true });
     this.button = make("button", "craft-button place-button"); this.button.onclick = () => this.panel.hidden ? this.browse() : this.close();
     this.off = [["click", this.box, e => { if (e.target.closest(".craft-button:not(.place-button)")) this.close(); }], ["keydown", window, e => { if (e.key === "Escape" && !this.panel.hidden) this.close(); }]].map(([n, el, f]) => { el.addEventListener(n, f, true); return () => el.removeEventListener(n, f, true); });
     this.clock = setInterval(() => this.look(), 60); this.words();
@@ -101,6 +101,18 @@ class Atlas {
     const h = q.heading * RAD, c = Math.cos(h), s = Math.sin(h), [x, y, z] = q.eye, d = q.look.map((v, i) => v - q.eye[i]), north = (a, b) => a * s + b * c, east = (a, b) => b * s - a * c, lat = q.lat ?? p.at.lat, lon = q.lon ?? p.at.lon;
     return { lat: lat + north(x, z) / 6371e3 / RAD, lon: lon + east(x, z) / 6371e3 / Math.cos(lat * RAD) / RAD, depth: (q.depthM || p.depthM) - y, heading: Math.atan2(east(d[0], d[2]), north(d[0], d[2])) / RAD, look: Math.atan2(d[1], Math.hypot(d[0], d[2])) / RAD };
   }
+  // The view of the place or of one of its spots, for scene.go(); null: it lies under water.
+  sees(p, i = 0) {
+    const s = p.sights && p.sights[i]; if (s && s.depth) return null;
+    if (s && s.eye) {      // from a point beside a model to a point on it: metres to the port side, up, forward, as `eye` and `look` of the parts
+      const h = s.heading * RAD, c = Math.cos(h), n = Math.sin(h), place = ([x, , z]) => [z * n - x * c, x * n + z * c], [e0, n0] = place(s.eye), [e1, n1] = place(s.look), flat = Math.hypot(e1 - e0, n1 - n0);
+      return { lat: s.lat + n1 / 6371e3 / RAD, lon: s.lon + e1 / 6371e3 / Math.cos(s.lat * RAD) / RAD, distance: Math.hypot(flat, s.eye[1]), tilt: Math.atan2(flat, s.eye[1]) / RAD, heading: (Math.atan2(e1 - e0, n1 - n0) / RAD + 360) % 360, hour: s.hour ?? 11 };
+    }
+    if (s) return { lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, hour: s.hour ?? 11, sun: s.sun };      // `sun`: the light the shape is best seen in, where winter has none
+    return { lat: p.at.lat, lon: p.at.lon, distance: p.parts ? 1400 : (p.seeKm || 3) * 1000, tilt: p.parts ? 54 : p.seeKm > 100 ? 17 : 52, hour: 11 };
+  }
+  // The pointer is over a place of the list or over a spot of the card: its ground is asked for before the press.
+  peek(e) { const b = e.target.closest("[data-id],[data-sight]"), p = b && (b.dataset.id ? this.find(b.dataset.id) : this.shown); if (!p || !this.scene.scout || (b.dataset.id && p.parts)) return; const q = this.sees(p, b.dataset.id ? 0 : +b.dataset.sight); if (q) this.scene.scout(q); }
   // Over the place: close by day, from where the land round it is seen; over a wreck just above the water.
   // Where there is something to see close up, the way leads to the first such spot, and buttons lead to the others.
   fly(p, i = 0) {
@@ -110,13 +122,8 @@ class Atlas {
       const back = this.lit ? 45 : 0, h = s.heading * RAD;
       return this.over(s.lat, s.lon, s.heading).then(on => on && this.view.dive({ body: "earth", lat: s.lat - back * Math.cos(h) / 6371e3 / RAD, lon: s.lon - back * Math.sin(h) / 6371e3 / Math.cos(s.lat * RAD) / RAD, depth: s.depth - back / 5, heading: s.heading, look: back ? 2 : s.look }));
     }
-    if (s && s.eye) {      // from a point beside a model to a point on it: metres to the port side, up, forward, as `eye` and `look` of the parts
-      const h = s.heading * RAD, c = Math.cos(h), n = Math.sin(h), place = ([x, , z]) => [z * n - x * c, x * n + z * c], [e0, n0] = place(s.eye), [e1, n1] = place(s.look), flat = Math.hypot(e1 - e0, n1 - n0);
-      return this.scene.go({ lat: s.lat + n1 / 6371e3 / RAD, lon: s.lon + e1 / 6371e3 / Math.cos(s.lat * RAD) / RAD, distance: Math.hypot(flat, s.eye[1]), tilt: Math.atan2(flat, s.eye[1]) / RAD, heading: (Math.atan2(e1 - e0, n1 - n0) / RAD + 360) % 360, hour: s.hour ?? 11 });
-    }
-    if (s && p.kind === "nature") this.fair(s);
-    if (s) this.scene.go({ lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, hour: s.hour ?? 11, sun: s.sun });      // `sun`: the light the shape is best seen in, where winter has none
-    else this.scene.go({ lat: p.at.lat, lon: p.at.lon, distance: p.parts ? 1400 : (p.seeKm || 3) * 1000, tilt: p.parts ? 54 : p.seeKm > 100 ? 17 : 52, hour: 11 });
+    if (s && !s.eye && p.kind === "nature") this.fair(s);
+    return this.scene.go(this.sees(p, i));
   }
 
   /* ----- the panel: all places, then one card ----- */
