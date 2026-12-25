@@ -92,7 +92,9 @@ async function round_(at, p, still = () => true) { for (let i = 0; i < 600 && st
 async function dress(scene, p, still = () => true) {
   const v = scene.view, body = v.state().body, until = async (ok, ms) => { const t = performance.now(); while (still() && performance.now() - t < ms) { if (ok()) return true; await pause(150); } return false; };
   if (p.year != null && v.season && await until(() => { v.season(p.year); return v.year && !v.year.real; }, 2e4) && p.sun) v.sunOver(p.sun.lat, p.sun.lon);
-  if (p.age != null && await until(() => window.GenesisEpochs && GenesisEpochs.world && GenesisEpochs.world.id === body, 2e4)) GenesisEpochs.set(p.age);
+  // The past of a made world is worked out on the page, and its ground moves with the plates and takes the camera along: the age first, then the place.
+  const own = /^my-/.test(body), wait = own ? 9e4 : 2e4; if (p.age != null && await until(() => window.GenesisEpochs && GenesisEpochs.world && GenesisEpochs.world.id === body, wait)) { GenesisEpochs.set(p.age); if (own) await until(() => v.aged === body && v.barred == null, wait); }
+  if (own && p.age != null && still()) await stand(scene, p, still);
 }
 
 window.GenesisAddress = { VERSION, read, own, look, write, same, stand, round: round_, dress };
