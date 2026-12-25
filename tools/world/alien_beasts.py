@@ -1027,25 +1027,28 @@ def scaler(b):
     neck.append(b.bone("head", (1.86, 0, 1.02), "neck"))
     x = np.linspace(0, 1, 18)
     path = curve([(1.25, 0, 1.30), (1.55, 0, 1.22), (1.86, 0, 1.02), (2.12, 0, .80), (2.30, 0, .66)], 18)
-    b.tube(path, np.stack([.40 - .10 * smooth(0, .6, x) + .10 * smooth(.62, .95, x), .36 - .10 * smooth(0, .6, x) - .13 * smooth(.6, 1, x)], 1), "hide", ["trunk", *neck], np.stack([smooth(.35, .1, x), smooth(.1, .35, x) * smooth(.75, .5, x), smooth(.5, .75, x)], 1) + 1e-6, sides=20)
+    b.tube(path, np.stack([.40 - .10 * smooth(0, .6, x) + .10 * smooth(.62, .95, x), .36 - .10 * smooth(0, .6, x) - .13 * smooth(.6, 1, x)], 1) * np.sqrt(np.clip(1 - (1 - (1 - x) / .12).clip(0) ** 2, 1e-4, 1))[:, None], "hide", ["trunk", *neck], np.stack([smooth(.35, .1, x), smooth(.1, .35, x) * smooth(.75, .5, x), smooth(.5, .75, x)], 1) + 1e-6, sides=20)
     t = np.linspace(0, 1, 9)                                                                     # a blade of horn before the mouth, to scrape the rock with
-    for r, k in ((.40, 1), (.375, -1)):
+    for k in (1, -1):
         a = np.linspace(-1.15, 1.15, 17)
-        G = np.stack([2.16 + (r * np.cos(a))[None] * (.35 + .42 * t[:, None]), (r * np.sin(a))[None] * (1 + .12 * t[:, None]), .86 - .50 * t[:, None] + k * .012 * (1 - t[:, None]) + 0 * a[None]], -1)
+        thick = np.minimum(1, 4 * np.minimum(t, 1 - t))[:, None] * np.minimum(1, 4 * (1 - np.abs(a) / 1.15))[None]      # the sheets meet along the whole edge
+        r = .3875 + k * .0125 * thick
+        G = np.stack([2.16 + r * np.cos(a)[None] * (.35 + .42 * t[:, None]), r * np.sin(a)[None] * (1 + .12 * t[:, None]), .86 - .50 * t[:, None] + k * .012 * (1 - t[:, None]) * thick + 0 * a[None]], -1)
         b.grid(G if k > 0 else G[:, ::-1], "horn", ["head"], np.ones((9, 1)), closed=False)
     b.turned([(.001, 1.30), (.18, 1.27), (.31, 1.15), (.35, 1.02), (.30, .96), (.001, .95)], "slates", ["head"], sides=36, fine=4, at=(1.98, 0, .02), shape=lambda u, a: 1 + .28 * np.cos(a) ** 2, u=(0, .45))
     for y in (-1, 1):
         for i in range(3):
             b.turned(swell(.035, .035, -.035), "eye", ["head"], sides=10, at=(2.20 - i * .10, y * (.285 + i * .035), .93 + i * .03))
+    shut = lambda s: np.sqrt(np.clip(1 - (1 - s / .16).clip(0) ** 2 - (1 - (1 - s) / .05).clip(0) ** 2, 1e-4, 1))      # round ends, no open pipe to look into
     legs = []
     for i, x0 in enumerate((.92, .02, -.90)):
         for y in (-1, 1):
             H, K, F = A([x0, y * .58, 1.02]), A([x0 + (.10 if i == 0 else -.08), y * .86, .62]), A([x0, y * .90, .10])
             n = f"femur{i}{y}", f"tibia{i}{y}", f"toe{i}{y}"
             b.bone(n[0], H, "trunk"), b.bone(n[1], K, n[0]), b.bone(n[2], F, n[1])
-            p, s = curve([H + (0, 0, .10), (H + K) / 2 + (0, y * .05, .05), K, (K + F) / 2, F + (0, 0, .02)], 21), np.linspace(0, 1, 21)
-            b.tube(p, .25 - .10 * smooth(0, .75, s) + .03 * np.exp(-((s - .5) / .1) ** 2), "hide", n, np.stack([smooth(.58, .42, s), smooth(.42, .58, s) * smooth(1, .88, s), smooth(.88, 1, s)], 1) + 1e-6, sides=16)
-            b.pad(F, A([.25, y, 0]), .25, .20, "horn", n[2], toes=4, sides=28)
+            p, s = curve([H + (0, 0, .16), (H + K) / 2 + (0, y * .05, .05), K, (K + F) / 2, F + (0, 0, .02)], 25), np.linspace(0, 1, 25)
+            b.tube(p, (.25 - .10 * smooth(0, .75, s) + .03 * np.exp(-((s - .5) / .1) ** 2)) * shut(s), "hide", n, np.stack([smooth(.58, .42, s), smooth(.42, .58, s) * smooth(1, .88, s), smooth(.88, 1, s)], 1) + 1e-6, sides=16)
+            b.pad(F, A([.25, y, 0]), .19, .20, "horn", n[2], toes=4, sides=28)
             legs.append((*n, (.5 if (i % 2) ^ (y > 0) else 0) + i * .04))
     nod = lambda a, w=0.: {"neck": sway(w, a, 1), "head": sway(w + .6, a * .8, 1)}
     b.legs(legs, SPEED["okalina.scaler"], 2.2, .64, .13, .025, tilt=nod(.05))
