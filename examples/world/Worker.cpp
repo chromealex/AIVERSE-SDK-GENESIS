@@ -5,6 +5,7 @@
 #include "Archon.h"
 #include "FaunaPlace.h"
 #include "../planet/Shoal.h"
+#include "../planet/Stoneworks.h"
 #include "../planet/Fires.h"
 #include "../planet/Graded.h"
 #include "../planet/Heights.h"
@@ -72,6 +73,7 @@ constexpr Grow kGrow[]{
     {"grass",world::Meadow::grow},
     {"moss",world::MossBed::grow},
     {"fallen",planet::felled::grow},
+    {"stoneworks",planet::stones::grow},
     {"vents",world::growVentTile},
     {"inside",world::growTape},
     {"smokes",world::growTape},

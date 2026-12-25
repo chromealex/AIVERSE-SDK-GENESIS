@@ -73,6 +73,7 @@ namespace genesis::town::places { inline constexpr Spot kMesaMota[]={{-50,-50},{
 #include "places/Tokyo.h"
 #include "places/Westermarkt.h"
 #include "places/Lagos.h"
+#include "places/Giza.h"
 namespace genesis::town {
 inline constexpr Place kPlaces[]={
     {"redsquare",55.7537,37.6199,places::kRedSquare,std::size(places::kRedSquare),GoneAll,places::redSquare},
@@ -99,6 +100,7 @@ inline constexpr Place kPlaces[]={
     {"zojoji",35.6577,139.7487,places::kZojoji,std::size(places::kZojoji),GoneAll,places::zojoji},
     {"tokyotower",35.6585908,139.7454460,places::kTokyoTower,std::size(places::kTokyoTower),GoneAll&~GoneWays,places::tokyoTower},
     {"westermarkt",52.3745172,4.8839843,places::kWestermarkt,std::size(places::kWestermarkt),GoneAll&~GoneTrees,places::westermarkt},
+    {"giza",29.9761,31.1308,places::kGiza,std::size(places::kGiza),GoneHouses|GoneTrees|GoneThings,nullptr},
     {"lagos",6.4764630,3.3694866,places::kLagos,std::size(places::kLagos),GoneHouses|GoneThings|GoneLamps,places::lagos},
 };
 namespace detail {

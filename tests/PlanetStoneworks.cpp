@@ -1,0 +1,51 @@
+// The pyramids and the Great Wall (examples/planet/Stoneworks.h): sizes as measured, pieces of a level that lie side by side once, no gap between bays of the wall,
+// nothing that hangs over the ground, and triangles a phone can carry.
+#include "../examples/planet/EarthPatches.h"
+#include "../examples/planet/Stoneworks.h"
+#include <cstdio>
+#include <map>
+#include <set>
+
+using namespace genesis::planet;
+namespace st=genesis::planet::stones;
+namespace {
+int failures=0;
+void check(bool ok, const char* what, double value) { if (!ok) { if (++failures<40) std::fprintf(stderr,"FAILED %s: %g\n",what,value); } }
+struct Plain final : Surface {
+    double radius() const override { return 6371000; }
+    double sea() const override { return 0; }
+    double height(Vec d, double) const override { return 300+60*std::sin(d.x*9000)*std::cos(d.z*7000); }
+    void fill(const Tile& tile, int n, double* height, Cover* cover) const override { for (int j=0;j<n+3;++j) for (int i=0;i<n+3;++i) { height[j*(n+3)+i]=this->height(normalize(tile.at(double(i-1)/n,double(j-1)/n)),1); if (cover) { Cover c; c.trees=200; cover[j*(n+3)+i]=c; } } }
+};
+Tile tileOf(Vec d, int level) { return st::tileAt(d,level); }
+struct Read { st::Head head{}; std::vector<st::Point> points; std::vector<std::uint32_t> index; };
+Read read(const Surface& s, const Tile& t) { std::vector<std::uint8_t> b; st::grow(s,t,b); Read r; if (b.size()<sizeof r.head) return r; std::memcpy(&r.head,b.data(),sizeof r.head); r.points.resize(r.head.points); r.index.resize(r.head.corners); std::memcpy(r.points.data(),b.data()+sizeof r.head,r.points.size()*sizeof(st::Point)); std::memcpy(r.index.data(),b.data()+sizeof r.head+r.points.size()*sizeof(st::Point),r.index.size()*4); return r; }
+Vec at(const Read& r, std::uint32_t i) { const auto& p=r.points[i]; return Vec{r.head.middle[0],r.head.middle[1],r.head.middle[2]}+Vec{p.at[0],p.at[1],p.at[2]}; }
+}
+
+int main() {
+    const Plain plain; Patches land(std::make_unique<Plain>(),earthPatches()); const double R=6371000;
+    { double z=0; for (const float c:st::kKhufu) z+=c*.01; check(std::size(st::kKhufu)==203 && std::fabs(z-138.75)<.9,"height of the Great Pyramid",z); }
+    // Everything of each level: the tiles about the middle of each area.
+    const std::vector<std::uint64_t> held[3]{{},st::walled(1),st::walled(2)}; double tallest=0, heaviest=0;
+    for (int area=0;area<3;++area) for (int level=st::kCoarse;level<=st::kFine;++level) {
+        const auto& a=st::kAreas[area]; std::set<std::array<int,3>> done; std::size_t triangles=0, tiles=0, most=0; const double side=10007543/std::ldexp(1.,level), reach=area ? (level>16 ? 900 : 3000) : 900; const double cx=area==1 ? 200 : area==2 ? -500 : 100, cy=area ? -300 : 0;
+        for (double y=-reach;y<=reach;y+=side*.6) for (double x=-reach;x<=reach;x+=side*.6) { const auto t=tileOf(st::over(a,cx+x,cy+y),level); if (!done.insert({t.face,t.x,t.y}).second) continue; const auto r=read(land,t); if (area) check(r.index.empty() || std::binary_search(held[area].begin(),held[area].end(),st::code(t)),"a tile whose wall nobody asks for",level); if (r.index.empty()) continue; ++tiles; triangles+=r.index.size()/3; most=std::max(most,r.index.size()/3);
+            for (const auto i:r.index) if (i>=r.points.size()) { check(false,"a corner without a point",i); break; }
+            for (const auto& p:r.points) if (!std::isfinite(p.at[0]+p.at[1]+p.at[2]+p.u+p.v)) { check(false,"a point that is no number",level); break; }
+            if (!area) for (std::uint32_t i=0;i<r.points.size();i+=7) tallest=std::max(tallest,length(at(r,i))-R); }
+        std::printf("area %d level %d: %zu tiles, %zu triangles, the heaviest %zu\n",area,level,tiles,triangles,most); heaviest=std::max(heaviest,double(most)); check(triangles>0,"nothing stands at a level",level);
+    }
+    check(std::fabs(tallest-(70.1+136.4))<1.5,"the highest stone at Giza",tallest); check(heaviest<330000,"a tile too heavy",heaviest);
+    // The ground: the pavement of a pyramid level, its foot in sand and never bare; under the wall no gap, on it no tree.
+    for (const auto& p:st::kPyramids) for (double u=-1;u<=1;u+=.05) for (int s=0;s<4;++s) { const double o=1.0; const double x=p.x+(s&1 ? u*p.a : (s ? -1 : 1)*(p.a+o)), y=p.y+(s&1 ? (s==1 ? 1 : -1)*(p.b+o) : u*p.b), h=land.height(st::over(st::kAreas[0],x,y),1)-p.level; check(h>-1.6 && h<3.4,"the ground at the foot of a pyramid",h); }
+    double open=1e9, high=0; for (int i=0;i<st::kChains;++i) { const auto c=st::chain(i); const auto& a=st::kAreas[c.area]; double last=0; for (double t=0;t<=c.count-1;t+=.5) { const auto s=st::stand(c,t); check(s.deck-s.ground>3 && s.deck-s.ground<9,"height of the wall",s.deck-s.ground); if (t>0) check(std::fabs(s.deck-last)<.5*st::kStep*1.45,"a jump in the pavement",s.deck-last); last=s.deck;
+        if (!c.kept && i%3) continue; for (const int side:{-1,1}) { const double w=st::topWide(c)/2+.8; const double h=land.height(st::over(a,s.x-s.ay*side*w,s.y+s.ax*side*w),1)-s.ground; open=std::min(open,h); high=std::max(high,h); } } }
+    std::printf("the ground at the foot of the wall lies %.2f .. %.2f m from its line\n",open,high); check(open>-st::kDeep+.6,"a foot of the wall that hangs",open); check(high<4.2,"a wall under the ground",high);
+    // Two bays that meet have the same corners: along the rebuilt wall every end of a side is met by another one.
+    { const auto r=[&] { int best=0; for (int i=0;i<st::kChains;++i) if (st::chain(i).kept && st::chain(i).count>st::chain(best).count) best=i; for (int i=0;i<st::kChains;++i) if (st::chain(i).kept) best=i; return best; }(); const auto c=st::chain(r); const auto s=st::stand(c,20.4); const auto q=read(land,tileOf(st::over(st::kAreas[c.area],s.x,s.y),st::kFine)); std::map<std::array<long,3>,int> met; int alone=0, all=0;
+        for (std::uint32_t i=0;i<q.points.size();++i) if (q.points[i].stuff==st::Courses) { const auto& p=q.points[i].at; ++met[{std::lround(p[0]*50),std::lround(p[1]*50),std::lround(p[2]*50)}]; } for (const auto& [k,n]:met) { ++all; alone+=n<2; } check(all>20 && alone<all/3,"bays that do not meet",alone); }
+    // Trees keep off the wall.
+    { const auto c=st::chain(6); const auto s=st::stand(c,40); const auto t=tileOf(st::over(st::kAreas[c.area],s.x,s.y),16); constexpr int n=32; std::vector<double> h((n+3)*(n+3)); std::vector<Cover> v(h.size()); land.fill(t,n,h.data(),v.data()); int bare=0, wood=0; for (const auto& o:v) { bare+=o.trees==0; wood+=o.trees==200; } check(bare>20 && wood>200,"trees on the wall",bare); }
+    std::printf(failures ? "%d failures\n" : "ok\n",failures); return failures!=0;
+}
