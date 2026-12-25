@@ -164,7 +164,7 @@ inline std::uint64_t code(const Tile& t) { return std::uint64_t(t.level)<<56|std
 inline Tile tileAt(Vec d, int level) { double a, b; const int f=faceOf(d,a,b); const double k=std::ldexp(.5,level); return {f,level,std::int32_t(std::floor((a+1)*k)),std::int32_t(std::floor((b+1)*k))}; }
 /// The tiles of every level that hold a piece of the wall, sorted: nobody has to be asked about the others.
 inline std::vector<std::uint64_t> walled(int area) {
-    std::vector<std::uint64_t> all; for (int i=0;i<kChains;++i) { const auto c=chain(i); if (c.area!=area) continue; const int bays=(c.count-1)*kPer; for (int d=0;d<=kFine-kCoarse;++d) for (int b=0;b<bays;b+=kWide[d]) { const auto s=stand(c,(b+std::min(b+kWide[d],bays))/(2.*kPer)); const auto q=code(tileAt(over(kAreas[area],s.x,s.y),kFine-d)); if (all.empty() || all.back()!=q) all.push_back(q); } }
+    std::vector<std::uint64_t> all; for (int i=0;i<kChains;++i) { const auto c=chain(i); if (c.area!=area) continue; const int bays=(c.count-1)*kPer; for (int d=0;d<=kFine-kCoarse;++d) for (int b=0;b<bays;++b) { const auto s=stand(c,(b+.5)/kPer); const auto q=code(tileAt(over(kAreas[area],s.x,s.y),kFine-d)); if (all.empty() || all.back()!=q) all.push_back(q); } }
     for (int k=0;k<kTowers;++k) { const auto c=chain(table::kWallTowers[k*2]); if (c.area!=area) continue; const auto s=stand(c,table::kWallTowers[k*2+1]/10.); for (int d=0;d<=kFine-kCoarse;++d) all.push_back(code(tileAt(over(kAreas[area],s.x,s.y),kFine-d))); }
     std::sort(all.begin(),all.end()); all.erase(std::unique(all.begin(),all.end()),all.end()); return all;
 }
@@ -209,7 +209,20 @@ struct Own {
     Own(const Area& a, const Tile& tile) : area(a), t(tile) { flat(a,normalize(t.at(.5,.5)),x,y); r=t.side(6371000)*.80; }
     bool near(double px, double py, double reach=0) const { return std::hypot(px-x,py-y)<r+reach; }
     bool operator()(double px, double py) const { if (!near(px,py)) return false; double a, b; const int f=faceOf(over(area,px,py),a,b); const double k=std::ldexp(.5,t.level); return f==t.face && std::int32_t(std::floor((a+1)*k))==t.x && std::int32_t(std::floor((b+1)*k))==t.y; }
+    /// The four sides as lines a x + b y + c, in metres, positive within; moved out by `over`.
+    void border(double (&rim)[4][3], double over) const {
+        double e[4][2]; for (int i=0;i<4;++i) flat(area,normalize(t.at(i==1 || i==2,i>1)),e[i][0],e[i][1]);
+        for (int i=0;i<4;++i) { const auto *p=e[i], *q=e[(i+1)&3]; double a=p[1]-q[1], b=q[0]-p[0]; const double l=std::hypot(a,b), way=(a*(x-p[0])+b*(y-p[1])<0 ? -1 : 1)/l; a*=way; b*=way; rim[i][0]=a; rim[i][1]=b; rim[i][2]=over-a*p[0]-b*p[1]; } }
 };
+
+/// A large face, cut at the borders of the tile: beside it may lie a tile of finer pieces that knows only its own ground. The cut goes `over` metres past the border.
+inline void cutTo(Masonry& m, const Own& own, const Masonry::Corner3 (&c)[4], double over) {
+    P3 n=crossed(c[2].at-c[0].at,c[3].at-c[1].at); const double l=std::sqrt(dotted(n,n)); if (l<1e-6) return; n=n*(1/l); double rim[4][3]; own.border(rim,over);
+    bool whole=true; for (const auto& r:rim) { int out=0; for (const auto& q:c) out+=r[0]*q.at.x+r[1]*q.at.y+r[2]<0; if (out==4) return; whole=whole && !out; } if (whole) { m.quad(c[0],c[1],c[2],c[3]); return; }
+    for (const int half:{1,2}) { std::vector<Masonry::Corner3> now{c[0],c[half],c[half+1]}, then;
+        for (const auto& r:rim) { then.clear(); for (std::size_t i=0;i<now.size();++i) { const auto &p=now[i], &q=now[(i+1)%now.size()]; const double a=r[0]*p.at.x+r[1]*p.at.y+r[2], b=r[0]*q.at.x+r[1]*q.at.y+r[2]; if (a>=0) then.push_back(p); if ((a<0)!=(b<0)) { const double t=a/(a-b); then.push_back({p.at+(q.at-p.at)*t,p.u+(q.u-p.u)*t,p.v+(q.v-p.v)*t}); } } now.swap(then); }
+        if (now.size()<3) continue; std::uint32_t first=0; for (std::size_t i=0;i<now.size();++i) { const auto k=m.point(now[i].at,n,now[i].u,now[i].v); if (!i) first=k; if (i>1) { m.index.push_back(first); m.index.push_back(k-1); m.index.push_back(k); } } }
+}
 
 /// Heights of the courses over the pavement, from 0 up to the top.
 inline std::vector<double> courses(const Pyramid& p) {
@@ -234,10 +247,10 @@ inline void pyramid(Masonry& m, const Own& own, const Pyramid& p, int detail) {
     const auto capped=[&](int side, double u, double h) { return h>cap+3.2*cloud(u+side*311,h,11,45)+1.6*cloud(u+side*311,h,3,46); };
     const auto skirted=[&](int side, double u, double h) { return p.skirt>0 && h<p.skirt*(.55+.6*cloud(u+side*200,h,15,47)); };
     if (detail>1) {      // slopes, the shader has the courses
-        const int rows=detail==2 ? 14 : detail==3 ? 8 : 4, cols=rows; std::vector<double> h; for (int i=0;i<=rows;++i) h.push_back(p.high*i/rows); if (cap<p.high) { for (const double q:{cap-.7,cap+.7}) h.push_back(q); std::sort(h.begin(),h.end()); }
+        const int rows=detail==2 ? 14 : detail==3 ? 8 : 4, cols=rows; std::vector<double> h; for (int i=0;i<=rows;++i) h.push_back(p.high*i/rows); if (cap<p.high) { std::erase_if(h,[&](double q) { return std::fabs(q-cap)<6; }); for (const double q:{cap-.7,cap+.7}) h.push_back(q); std::sort(h.begin(),h.end()); }
         for (int side=0;side<4;++side) for (std::size_t j=0;j+1<h.size();++j) for (int i=0;i<cols;++i) {
-            const auto at=[&](int a, double q) { const bool c=q>cap; const double w=(wide(side)-q*p.run-(c ? 0 : p.inset*.6))*(2.*a/cols-1), in=c ? 0 : p.inset+.3*p.rough+(detail==2 && a>0 && a<cols ? hollow(p,side,w,q)*.8 : .3*p.rough); return Masonry::Corner3{place(side,deep(side)-q*p.run-in,w,q),w,q}; };
-            const double mid=(h[j]+h[j+1])/2; const P3 o=place(side,deep(side)-mid*p.run,(wide(side)-mid*p.run)*((2.*i+1)/cols-1),mid); if (!own(o.x,o.y)) continue; m.stuff=mid>cap ? Casing : Stepped; m.tone=.5; m.quad(at(i,h[j]),at(i+1,h[j]),at(i+1,h[j+1]),at(i,h[j+1])); }
+            const auto at=[&](int a, double q) { const bool c=q>cap; if (std::fabs(q-cap)<1 && a>0 && a<cols) { const double u=(wide(side)-q*p.run)*(2.*a/cols-1); q+=3.2*cloud(u+side*311,cap,11,45)+1.6*cloud(u+side*311,cap,3,46); } const double w=(wide(side)-q*p.run-(c ? 0 : p.inset*.6))*(2.*a/cols-1), in=c ? 0 : p.inset+.3*p.rough+(detail==2 && a>0 && a<cols ? hollow(p,side,w,q)*.8 : .3*p.rough); return Masonry::Corner3{place(side,deep(side)-q*p.run-in,w,q),w,q}; };
+            m.stuff=(h[j]+h[j+1])/2>cap ? Casing : Stepped; m.tone=.5; const Masonry::Corner3 face[4]{at(i,h[j]),at(i+1,h[j]),at(i+1,h[j+1]),at(i,h[j+1])}; cutTo(m,own,face,detail==2 ? 1.6 : .4); }
         if (own(p.x,p.y)) { const double a=std::max(p.a-p.high*p.run-p.inset*.2,.4), b=std::max(p.b-p.high*p.run-p.inset*.2,.4); m.stuff=Rubble; m.quad({place(0,a,-b,p.high),0,0},{place(0,a,b,p.high),2*b,0},{place(0,-a,b,p.high),2*b,2*a},{place(0,-a,-b,p.high),0,2*a}); }
         return;
     }
@@ -252,10 +265,10 @@ inline void pyramid(Masonry& m, const Own& own, const Pyramid& p, int detail) {
             const double c=dice(row,std::uint32_t(i),3); return Stone{hollow(p,side,u,z0)+p.rough*(.75*c*c*c+.12*dice(row,std::uint32_t(i),4))+(c>.985 ? .8 : 0),Block,false}; };
         Stone last=stone(from-1);
         for (int i=from;i<to;++i) {
-            const Stone s=stone(i); const double u0=cut(i), u1=cut(i+1); const P3 q=place(side,D-s.in,(u0+u1)/2,z0); if (!own(q.x,q.y)) { last=s; continue; }
+            const Stone s=stone(i); const double u0=cut(i), u1=cut(i+1); const auto here=[&](double u) { const P3 q=place(side,D-s.in,u,z0); return own(q.x,q.y); }; if (!here((u0+u1)/2) && !(detail && (here(u0) || here(u1)))) { last=s; continue; }      // the longer stones of a coarser tile reach over its border
             m.stuff=s.s; m.tone=dice(row,std::uint32_t(i),5); const double f=D-s.in, sag=s.cap ? 0 : .05*dice(row,std::uint32_t(i),6), top=z1-sag, foot=k ? z0-(s.cap ? 0 : .09) : -2.2;
             if (s.cap) {      // smooth casing: the slope itself
-                const double g0=deep(side)-z0*p.run, g1=deep(side)-z1*p.run; m.quad({place(side,g0,u0,z0),u0,z0},{place(side,g0,u1,z0),u1,z0},{place(side,g1,u1,z1),u1,z1},{place(side,g1,u0,z1),u0,z1});
+                const double g0=deep(side)-z0*p.run, g1=deep(side)-z1*p.run; const auto at=[&](double g, double u, double h, bool rim) { if (rim) u=std::copysign(wide(side)-h*p.run,u); return Masonry::Corner3{place(side,g,u,h),u,h}; }; const bool low=!i, high=i+1==many; m.quad(at(g0,u0,z0,low),at(g0,u1,z0,high),at(g1,u1,z1,high),at(g1,u0,z1,low));      // the casing goes out to the very edge
                 if (!capped(side,(u0+u1)/2,z0-.7)) { m.sky=.45; m.face(place(side,g0-3,u0,z0),place(side,g0-3,u1,z0),place(side,g0,u1,z0),place(side,g0,u0,z0)); m.sky=1; }
                 if (!last.cap) m.face(place(side,g0-3,u0,z0),place(side,g0,u0,z0),place(side,g1,u0,z1),place(side,g1-3,u0,z1)); if (i+1>=many || !stone(i+1).cap) m.face(place(side,g0,u1,z0),place(side,g0-3,u1,z0),place(side,g1-3,u1,z1),place(side,g1,u1,z1)); last=s; continue; }
             m.face(place(side,f,u0,foot),place(side,f,u1,foot),place(side,f,u1,top),place(side,f,u0,top));
@@ -309,7 +322,7 @@ inline double sphinx(P3 p, bool fine) {
     d+=worn; if (z<11) return d;
     // The neck, thinner than it was; the cloth of a king over the head; the face.
     double h=join(brick(q,{45.6,0,13},{2.6,2.55,2.6},1.6)+.12*cloud(p.x*2,z*4+p.y,2.4,63),ball(q,{46.6,0,17.1},{3.0,2.45,3.3}),.8);
-    const double flare=std::clamp((18.9-z)/4.4,0.,1.); double cloth=brick(q,{45.4,0,16.4},{1.75,2.05+1.65*flare,2.6},.6); cloth=join(cloth,ball(q,{45.2,0,18.2},{3.1,2.65,2.25}),.6); if (fine) cloth+=.045*std::sin(z*11)*ease(1.6,2.2,q.y); cloth=join(cloth,brick(q,{47.2,2.72,14.5},{.7,.55,1.45},.4),.5);
+    const double flare=std::clamp((18.9-z)/4.4,0.,1.); double cloth=brick(q,{45.7+.35*flare,0,16.3},{1.75,2.15+1.75*flare,2.7},.7); cloth=join(cloth,ball(q,{45.2,0,18.2},{3.1,2.65,2.25}),.9); if (fine) cloth+=.045*std::sin(z*11)*ease(1.6,2.2,q.y); cloth=join(cloth,brick(q,{46.7,2.35,13.7},{.8,.8,1.1},.6),1.3);
     h=join(h,cloth,.25); h=join(h,ball(q,{46.75,0,18.62},{2.85,2.42,.30}),.22);      // the band over the brow
     double face=join(ball(q,{47.7,0,16.8},{2.35,2.0,2.75}),ball(q,{48.35,0,15.0},{1.55,1.35,1.05}),.7); face=join(face,ball(q,{48.75,1.05,16.45},{.95,.75,.7}),.5);
     face=join(face,ball(q,{49.12,.92,18.00},{.55,.80,.17}),.30); face=carve(face,ball(q,{50.15,.88,17.45},{.55,.60,.36}),.18); face=join(face,ball(q,{49.22,.86,17.42},{.42,.46,.24}),.05); if (fine) { face=join(face,ball(q,{49.32,.87,17.66},{.40,.56,.075}),.09); face=join(face,ball(q,{49.30,.87,17.20},{.37,.50,.060}),.09); }
@@ -338,8 +351,9 @@ inline void sphinxBody(Masonry& m, const Own& own, int detail) {
     for (int part=0;part<2;++part) { if (part && detail>3) break; const double s=part ? head[detail] : body[detail]; const bool split=detail<=3; const auto f=[&](P3 p) { return sphinx(p,fine); };
         // The head has finer cubes; both nets go a little past the cut.
         const auto g=[&](P3 p) { return f(p); }; const auto put=[&](P3 p) { const double e=std::max(s*.35,.03); const double h=f(p); P3 n{f(p+P3{e,0,0})-h,f(p+P3{0,e,0})-h,f(p+P3{0,0,e})-h}; n=n*(1/std::max(std::sqrt(dotted(n,n)),1e-9));
-            double open=1; if (fine) { double shut=0; for (const double r:{.5,1.4}) shut+=std::clamp((r-f(p+n*r))/r,0.,1.)*.45; open=1-shut; } m.sky=open; m.stuff=p.z<4.6+1.2*cloud(p.x,p.y,9,66) || (p.z<2.6 && p.x>44) ? Courses : Bedrock; const P3 a{std::fabs(n.x),std::fabs(n.y),std::fabs(n.z)};
-            return m.point({kSphinxX+p.x,kSphinxY+p.y,kSphinxFloor+p.z},n,a.x>a.y ? p.y : p.x,p.z+kSphinxFloor); };
+            double open=1; if (fine) { double shut=0; for (const double r:{.5,1.4}) shut+=std::clamp((r-f(p+n*r))/r,0.,1.)*.45; open=1-shut; } m.sky=open; m.stuff=p.z<4.6+1.2*cloud(p.x,p.y,9,66) || (p.z<2.6 && p.x>44) ? Courses : Bedrock;
+            // One measure runs round the whole body and one up it, both without a leap: at a leap the joints of the stone turn to noise. Over the top of a foreleg the second goes on across.
+            const double side=std::fabs(p.y); return m.point({kSphinxX+p.x,kSphinxY+p.y,kSphinxFloor+p.z},n,p.x-side,p.z+kSphinxFloor-std::fabs(side-4.9)*ease(50,54,p.x)); };
         if (part) netted(g,{42,-5,neck-.1},{51.5,5,20.9},s,put,m.index); else netted([&](P3 p) { const double d=g(p); return split && p.z>neck+.35 ? std::max(d,p.z-neck-.35) : d; },{-2,-12,-1.2},{75.5,12,split ? neck+1.2 : 22},s,put,m.index); }
     m.sky=1;
 }
@@ -384,14 +398,17 @@ inline void towerBody(Masonry& m, const Chain& c, double t, std::uint32_t seed, 
 }
 inline void wall(Masonry& m, const Own& own, int area, int detail) {
     for (int i=0;i<kChains;++i) {
-        const auto c=chain(i); if (c.area!=area) continue; const double per=kPer, wide=topWide(c)/2, base=.6; const int bays=(c.count-1)*int(per), many=kWide[detail];      // three bays to a step of the table
+        const auto c=chain(i); if (c.area!=area) continue; const double per=kPer, wide=topWide(c)/2, base=.6; const int bays=(c.count-1)*int(per), whole=kWide[detail];      // three bays to a step of the table
         const auto* a=&table::kWallLine[c.first*3]; bool any=false; for (int k=0;k<c.count && !any;k+=4) any=own.near(a[k*3]/3.,a[k*3+1]/3.,40); if (!any) continue;
         std::vector<std::pair<double,double>> holes; for (int k=0;k<kTowers;++k) if (table::kWallTowers[k*2]==i) { const double t=table::kWallTowers[k*2+1]/10.; const auto s=stand(c,t); if (own(s.x,s.y)) towerBody(m,c,t,std::uint32_t(k+1),detail); if (own.near(s.x,s.y,40)) { const auto w=tower(c,t,std::uint32_t(k+1)); holes.push_back({t,w.a}); } }
         // The side of the enemy lies to the north.
         const auto e0=stand(c,0), e1=stand(c,c.count-1); const double left=(e1.x-e0.x)>0 ? 1 : -1;
-        for (int b=0;b<bays;b+=many) {
-            const double t0=b/per, t1=std::min(b+many,bays)/per; { const int k=int((t0+t1)/2); if (!own.near(a[k*3]/3.,a[k*3+1]/3.,12)) continue; } const auto mid=stand(c,(t0+t1)/2); if (!own(mid.x,mid.y)) continue;
-            if (detail<4 && std::any_of(holes.begin(),holes.end(),[&](const auto& h) { const auto s=stand(c,h.first); return std::hypot(mid.x-s.x,mid.y-s.y)<h.second-.2; })) continue;
+        // Bays drawn as one are still shared out one by one: where a coarse tile meets a fine one, the wall of both ends at the same place, without a gap.
+        const auto mine=[&](int b) {
+            const int k=b/int(per); if (!own.near(a[k*3]/3.,a[k*3+1]/3.,12)) return false; const auto mid=stand(c,(b+.5)/per); if (!own(mid.x,mid.y)) return false;
+            return detail>3 || std::none_of(holes.begin(),holes.end(),[&](const auto& h) { const auto s=stand(c,h.first); return std::hypot(mid.x-s.x,mid.y-s.y)<h.second-1.3; }); };
+        for (int next=0;next<bays;) {
+            const int b=next++; if (!mine(b)) continue; while (next<bays && next%whole && mine(next)) ++next; const int many=next-b; const double t0=b/per, t1=next/per;
             const auto p=stand(c,t0), q=stand(c,t1); const double ruin=fallen(c,(t0+t1)/2), r0=fallen(c,t0), r1=fallen(c,t1), l=std::hypot(q.x-p.x,q.y-p.y), u=t0*kStep; m.ground=(p.ground+q.ground)/2; m.wear=.2+.7*ruin; m.tone=.5; m.sky=1; const auto seed=std::uint32_t(c.first*3+b);
             // Left hand +1, right hand -1. The edge of a ruined deck has crumbled.
             const auto edge=[&](const Stand& s, double t, double r, int side, double out, double z) { return P3{s.x-s.ay*side*out,s.y+s.ax*side*out,z-(r>0 ? r*r*2.4*std::max(0.,.3+cloud(t*kStep,side*40.+c.first,5.5,72)) : 0)}; };
@@ -410,7 +427,7 @@ inline void wall(Masonry& m, const Own& own, int area, int detail) {
             if (detail>4) continue;
             // Parapets: merlons to the enemy, at Mutianyu to both sides; else a low wall. Of a ruined one here and there a piece.
             for (const int side:{-1,1}) { const bool high=area==2 || side==left; const double thick=.42; const auto pt=[&](const Stand& s, double in, double z) { return P3{s.x-s.ay*side*(wide-in),s.y+s.ax*side*(wide-in),z}; };
-                double part=1; if (ruin>0) { part=1.25-2.1*ruin+1.5*cloud(t0*kStep,side*31.+c.first,9,73); if (part<.12) continue; part=std::min(part,1.); if (many>4) continue; }
+                double part=1; if (ruin>0) { part=1.25-2.1*ruin+1.5*cloud(t0*kStep,side*31.+c.first,9,73); if (part<.12) continue; part=std::min(part,1.); if (whole>4) continue; }
                 const auto slab=[&](const Stand& s, const Stand& e, double za, double zb, double ta, double tb, bool heads) { const P3 a0=pt(s,0,za), b0=pt(e,0,zb), a1=pt(s,0,ta), b1=pt(e,0,tb), c0=pt(s,thick,za), d0=pt(e,thick,zb), c1=pt(s,thick,ta), d1=pt(e,thick,tb); const double x0=u, x1=u+std::hypot(e.x-s.x,e.y-s.y); const auto k=[](P3 v, double w) { return Masonry::Corner3{v,w,v.z}; };
                     const auto f=[&](Masonry::Corner3 A, Masonry::Corner3 B, Masonry::Corner3 C, Masonry::Corner3 D) { if (side<0) m.quad(A,B,C,D); else m.quad(B,A,D,C); }; f(k(a0,x0),k(b0,x1),k(b1,x1),k(a1,x0)); f(k(d0,x1),k(c0,x0),k(c1,x0),k(d1,x1)); f({a1,x0,0},{b1,x1,0},{d1,x1,thick},{c1,x0,thick}); if (heads) { f(k(c0,thick),k(a0,0),k(a1,0),k(c1,thick)); f(k(b0,0),k(d0,thick),k(d1,thick),k(b1,0)); } };
                 const double low=std::min(p.deck,q.deck)-.35, top=std::max(p.deck,q.deck);
