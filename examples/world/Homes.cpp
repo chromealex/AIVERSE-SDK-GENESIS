@@ -10,7 +10,7 @@
 using namespace aiverse::genesis; namespace gw=genesis::world;
 namespace {
 struct People { std::string text; double to=0; gw::ShelterSite at; std::unique_ptr<means::People> all; }; std::unique_ptr<People> people; std::string name;
-cells::Site site; std::unique_ptr<cells::Life> life; std::vector<std::uint8_t> bytes; std::uint64_t luck=0;
+cells::Site site; std::unique_ptr<cells::Life> life; std::vector<std::uint8_t> bytes; std::uint64_t luck=0; bool over=false;
 }
 extern "C" {
 /// numbers: the JSON of the planet; who: a visitor (Own.h). Under what name a page keeps the houses of their people; empty: nobody lives there.
@@ -21,15 +21,15 @@ EMSCRIPTEN_KEEPALIVE const char* homes_people(const char* numbers, const char* w
 EMSCRIPTEN_KEEPALIVE int homes_begin(const char* who, double year, int attempt, int trials) {
     if (!people || !people->at.present) return 0; const auto& at=people->at; if (!people->all || people->to<year) { people->to=std::max(year,300.); people->all=std::make_unique<means::People>(gw::shelterHome(at),at.seed,at.folk,people->to); }
     const auto m=people->all->at(year); site=cells::Site{}; site.place=at.place; site.body=at.body; site.time=m.time; site.light=at.work.ground.flux; site.eyes=at.folk.bigEyes*(at.folk.day ? 1 : 3); site.people=std::min(at.folk.band,30); site.have=cells::stuffs(m.hands,site.body.heightM/4.5,site.time.fuelHours,site.soil,site.place.rainMm);
-    luck=own::seed(at.seed,who,own::Of::houses)+std::uint64_t(attempt)*0x9e3779b97f4a7c15ull; life=trials>0 ? std::make_unique<cells::Life>(site,cells::ground(site,22),luck,trials,trials/20) : std::make_unique<cells::Life>(site,cells::ground(site,22),luck); return site.people;
+    over=false; luck=own::seed(at.seed,who,own::Of::houses)+std::uint64_t(attempt)*0x9e3779b97f4a7c15ull; life=trials>0 ? std::make_unique<cells::Life>(site,cells::ground(site,22),luck,trials,trials/20) : std::make_unique<cells::Life>(site,cells::ground(site,22),luck); return site.people;
 }
 /// So many trials more; 1 when nothing better will come.
-EMSCRIPTEN_KEEPALIVE int homes_step(int n) { return !life || life->step(n); }
+EMSCRIPTEN_KEEPALIVE int homes_step(int n) { over=!life || life->step(n); return over; }
 /// Hours of labour a year that the best so far saves all of them; 0: nothing that stands yet.
-EMSCRIPTEN_KEEPALIVE double homes_found() { return life ? life->found() : 0; }
+EMSCRIPTEN_KEEPALIVE double homes_found() { return !life ? 0 : over ? std::max(0.,life->kept().verdict.net) : life->found(); }
 /// The best so far; without one the bare block, which tells how much ground it will take. Returns how many bytes lie at homes_bytes().
 EMSCRIPTEN_KEEPALIVE int homes_take() {
-    bytes.clear(); if (!life) return 0; if (life->found()>0) cells::mass(site,life->best(),std::uint32_t(luck),2).write(bytes); else { const auto b=cells::ground(site,22); gw::mass::Mass m; m.seed=std::uint32_t(luck); const double w=b.nx*b.c; m.make(w,-w/2,-w/2,0,1,1,1); m.write(bytes); } return int(bytes.size());
+    bytes.clear(); if (!life) return 0; if (homes_found()>0) cells::mass(site,over ? life->kept().block : life->best(),std::uint32_t(luck),2).write(bytes); else { const auto b=cells::ground(site,22); gw::mass::Mass m; m.seed=std::uint32_t(luck); const double w=b.nx*b.c; m.make(w,-w/2,-w/2,0,1,1,1); m.write(bytes); } return int(bytes.size());
 }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* homes_bytes() { return bytes.data(); }
 }
