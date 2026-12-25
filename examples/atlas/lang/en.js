@@ -4713,7 +4713,7 @@ GENESIS_LANG({
   "66 млн лет назад к Земле летит каменная глыба шириной около 10 км. Её скорость примерно 20 км в секунду.": "66 million years ago a rock about 10 km wide is flying towards the Earth. It moves at roughly 20 km per second.",
   "Он упал в мелкое море у нынешней Мексики и пробил кратер шириной около 180 км. Обломки падали обратно по всей Земле и раскаляли небо.": "It fell into a shallow sea by what is now Mexico and blasted a crater about 180 km wide. Debris fell back all over the Earth and made the sky glow with heat.",
   "Глазами динозавров": "Through the eyes of the dinosaurs",
-  "То же падение за 3500 км от удара. Глыба уходит за горизонт, и небо вспыхивает. Дрожит земля, сверху падают раскалённые обломки. На деле это заняло минуты, а глыба нарисована крупнее.": "The same fall, 3,500 km from the impact. The rock drops below the horizon and the sky lights up. The ground shakes and glowing debris rains down. In reality this took minutes, and the rock is drawn larger.",
+  "То же падение за 3500 км от удара. Глыба уходит за горизонт, и небо вспыхивает. Дрожит земля, падают раскалённые обломки, последней приходит ударная волна. На деле её ждали бы около трёх часов, а глыба нарисована крупнее.": "The same fall, 3,500 km from the impact. The rock drops below the horizon and the sky lights up. The ground shakes, glowing debris rains down, and last comes the blast wave. In reality it would take about three hours to arrive, and the rock is drawn larger.",
   "Небо потемнело": "The sky went dark",
   "Пыль и сажа на годы закрыли Солнце, стало холодно. Вымерли все динозавры, кроме птиц.": "Dust and soot hid the Sun for years, and it grew cold. All the dinosaurs died out except the birds.",
   "Рождается Титан": "Titan is born",

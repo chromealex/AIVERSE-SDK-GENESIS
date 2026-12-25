@@ -71,7 +71,7 @@ const CHAPTERS = [
   [C.at(C.DIVE + 6), 'drawn', () => [T('Рядом с трицератопсами'), T('67 млн лет назад, запад Северной Америки. До падения астероида ещё около миллиона лет. Окраска и поведение животных условны.')]],
   [C.at(C.SUN + C.STRIKE - 17), 'drawn', () => [T('Летит астероид'), T('66 млн лет назад к Земле летит каменная глыба шириной около 10 км. Её скорость примерно 20 км в секунду.')]],
   [C.at(C.SUN + C.STRIKE - .3), 'drawn', () => [T('Падение астероида'), T('Он упал в мелкое море у нынешней Мексики и пробил кратер шириной около 180 км. Обломки падали обратно по всей Земле и раскаляли небо.')]],
-  [C.at(C.EYES + .1), 'drawn', () => [T('Глазами динозавров'), T('То же падение за 3500 км от удара. Глыба уходит за горизонт, и небо вспыхивает. Дрожит земля, сверху падают раскалённые обломки. На деле это заняло минуты, а глыба нарисована крупнее.')]],
+  [C.at(C.EYES + .1), 'drawn', () => [T('Глазами динозавров'), T('То же падение за 3500 км от удара. Глыба уходит за горизонт, и небо вспыхивает. Дрожит земля, падают раскалённые обломки, последней приходит ударная волна. На деле её ждали бы около трёх часов, а глыба нарисована крупнее.')]],
   [C.at(C.EYES + C.EYED + 3.1), 'drawn', () => [T('Небо потемнело'), T('Пыль и сажа на годы закрыли Солнце, стало холодно. Вымерли все динозавры, кроме птиц.')]],
   [C.BIRTH + 4.548e9, 'measured', () => [T('Земля сегодня'), T('От начала прошло 13,8 млрд лет. Материки и облака сняты со спутников.')]],
   [C.at(C.SUN + C.put(211)), 'measured', () => [T('Наш дом'), T('Здесь живут больше 2 млн известных нам видов, около 400 тыс. из них растения. Всего этого могло бы не быть, если бы обстоятельства не сложились именно так.')]],
@@ -250,8 +250,8 @@ function herd(t) {
 }
 /// The camera of it: low over the ferns, drifting with the herd; it trembles with the ground.
 function watch(t) {
-  const u = t - SHAKES, shake = u > 0 ? Math.min(u / .3, 1) * (.75 * Math.exp(-u / 2.6) + .10) * (calm ? 0 : 1) : 0, sway = (a, b, c) => .5 * Math.sin(t * 31 + a) + .32 * Math.sin(t * 47.3 + b) + .26 * Math.sin(t * 13.9 + c), eased = t / C.EYED;
-  return { ...FIELD, distance: FIELD.distance * (1 - .06 * eased) * hand.near, tilt: clamp(FIELD.tilt + .30 * shake * sway(0, 1.7, 4) + hand.tilt, 0, 87.5), heading: FIELD.heading - 5 + 7 * eased + .34 * shake * sway(2.2, .4, 5.1) + hand.turn };
+  const u = t - SHAKES, shake = u > 0 ? Math.min(u / .3, 1) * (.75 * Math.exp(-u / 2.6) + .10) * (calm ? 0 : 1) : 0, b = t - C.BLAST, blow = calm || b < -.1 ? 0 : Math.min((b + .1) / .14, 1) * Math.exp(-Math.max(b, 0) / .75), sway = (a, b, c) => .5 * Math.sin(t * 31 + a) + .32 * Math.sin(t * 47.3 + b) + .26 * Math.sin(t * 13.9 + c), eased = t / C.EYED;
+  return { ...FIELD, distance: FIELD.distance * (1 - .06 * eased) * hand.near, tilt: clamp(FIELD.tilt + .30 * (shake + 2.2 * blow) * sway(0, 1.7, 4) - 1.5 * blow + hand.tilt, 0, 87.5), heading: FIELD.heading - 5 + 7 * eased + .34 * (shake + 2 * blow) * sway(2.2, .4, 5.1) + hand.turn };
 }
 /// The stone: a minute and a half of its way go by in the first nine.
 function omen(t) {
