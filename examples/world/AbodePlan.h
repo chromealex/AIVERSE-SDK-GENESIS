@@ -51,7 +51,7 @@ struct Style {
     Rgb walls{}, roofs{}, timber{}, foot{}, paint{}, second{};      // main paint and the other
     int finial=0, band=0;                            // what stands on the ridge, the pattern under the eaves
     double snow=0;                                   // how much lies on roofs in the cold half
-    bool stilts=false; Era era=Era::Farm; unsigned seed=1;
+    bool stilts=false, row=false; Era era=Era::Farm; unsigned seed=1;      // row: neighbours stand against both its sides
 };
 
 /// 0..1 from two numbers, the same everywhere.
