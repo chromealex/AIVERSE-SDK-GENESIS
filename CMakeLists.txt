@@ -1161,6 +1161,10 @@ add_test(NAME hollows COMMAND hollows)
 add_executable(hollows_cast tests/HollowsCast.cpp)
 target_include_directories(hollows_cast PRIVATE ${CMAKE_SOURCE_DIR} src examples/world ${AIVERSE_ROOT})
 add_test(NAME hollows_cast COMMAND hollows_cast)
+# Houses of one skin, and the air that goes through a hollow (src/Shells.h, src/Breath.h, docs/shells.md).
+add_executable(shells tests/Shells.cpp)
+target_include_directories(shells PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME shells COMMAND shells)
 # A found house made true: even planes, walls no thicker than they need be, weighed again (src/True.h, docs/cells.md).
 add_executable(truing tests/True.cpp)
 target_include_directories(truing PRIVATE "${CMAKE_SOURCE_DIR}/src")
