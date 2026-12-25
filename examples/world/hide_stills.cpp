@@ -4,7 +4,8 @@
 //   genesis_hide_stills BODY OUT.jpg [METRES AROUND UP ALONG SLANT WIDTH HEIGHT]
 // BODY: FOLDER/NAME, files NAME.glb, NAME.0, NAME.1, NAME.2 (width, height as 32-bit numbers, then RGBA), or systems.json#PLANET#NUMBER, a body made from the numbers of a
 // planet. METRES: from the eye to the hide. AROUND: degrees from the left flank to the face. UP, ALONG: which place is looked at, shares of the height and of the length from
-// the tail. SLANT: degrees between the look and the upright on the hide. In the environment: SUN=degrees of height, SIDE=degrees from the look, PHONE=1, BARE=1 without hair, TIME=1.
+// the tail. SLANT: degrees between the look and the upright on the hide. In the environment: SUN=degrees of height, SIDE=degrees from the look, PHONE=1, BARE=1 without hair, TIME=1,
+// WET=0..1, SNOW=0..1, MANY=how many of them stand in rows behind and beside the first.
 #include "Herd.h"
 #include "Air.h"
 #include "Clouds.h"
@@ -49,7 +50,7 @@ int main(int argc, char** argv) {
     if (const auto cut=body.find('#');cut!=std::string::npos) {
         const auto next=body.find('#',cut+1); const std::string told=slurp(body.substr(0,cut)), planet=body.substr(cut+1,next-cut-1); const auto object=[&](std::size_t from) { std::size_t to=from; for (int d=0;to<told.size();++to) { d+=(told[to]=='{')-(told[to]=='}'); if (!d) break; } return told.substr(from,to-from+1); };
         for (std::size_t at=0;(at=told.find("\"numbers\"",at))!=std::string::npos;++at) { const std::string own=object(told.find('{',at)); const gp::Json j(own); if (j.word("name")!=planet) continue;
-            gw::made::List l; if (!gw::made::read(j,l.in)) break; l.kinds=gw::made::kinds(l.in); const int i=std::atoi(body.c_str()+next+1); if (i<0) { for (std::size_t k=0;k<l.kinds.size();++k) std::printf("%zu %s, cover %d, %.2f m\n",k,l.kinds[k].name.c_str(),int(l.kinds[k].genome.cover),l.kinds[k].length); return 0; }
+            gw::made::List l; if (!gw::made::read(j,l.in)) break; l.kinds=gw::made::kinds(l.in); const int i=std::atoi(body.c_str()+next+1); if (i<0) { for (std::size_t k=0;k<l.kinds.size();++k) std::printf("%zu %s, cover %d, %.2f m, coat %.2f m\n",k,l.kinds[k].called.empty() ? l.kinds[k].name.c_str() : l.kinds[k].called[0],int(l.kinds[k].genome.cover),l.kinds[k].genome.trunk,l.kinds[k].genome.coat); return 0; }
             auto w=gw::made::whole(l,i,phone ? 512 : 1024); glb=w.glb; name="made"; sheets[0]={w.skin.size,w.skin.size,w.skin.colour}; sheets[1]={w.skin.size,w.skin.size,w.skin.normal}; sheets[2]={w.skin.size,w.skin.size,w.skin.orm}; break; }
     } else { glb=slurp(body+".glb"); for (int i=0;i<3;++i) { const auto q=slurp(body+"."+std::to_string(i)); if (q.size()<8) continue; std::memcpy(&sheets[i].w,q.data(),4); std::memcpy(&sheets[i].h,q.data()+4,4); sheets[i].rgba.assign(q.begin()+8,q.end()); } }
     if (glb.empty()) { std::fprintf(stderr,"no such body\n"); return 1; }
@@ -72,7 +73,7 @@ int main(int argc, char** argv) {
     f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-turned))*aiverse::render::quat::axisAngle({1,0,0},float(pitch))); f.camera.fovY=.62f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
     const double high=env("SUN",40)*rad, beside=turned+gp::kPi+env("SIDE",55)*rad; f.sun=f.toSceneAxis(up*std::sin(high)+(east*std::sin(beside)+north*std::cos(beside))*std::cos(high));
 
-    dev->beginFrame(W,H); gw::CloudAir air; const auto lens=gw::Lens::of(f); air.init(*dev); air.set(gw::AirModel{},R); air.prepare(*dev,f,lens); gw::Air sheetsOfAir; sheetsOfAir.sheets=&air; sheetsOfAir.airy=true; sheetsOfAir.block=air.block(); { const auto e=f.toSceneAxis(f.eye); sheetsOfAir.block.eye={e.x,e.y,e.z,float(f.altitude)}; sheetsOfAir.block.to={f.sun.x,f.sun.y,f.sun.z,.0046f}; }
+    dev->beginFrame(W,H); gw::CloudAir air; const auto lens=gw::Lens::of(f); air.init(*dev); air.set(gw::AirModel{},R); air.prepare(*dev,f,lens); gw::Air sheetsOfAir; sheetsOfAir.sheets=&air; sheetsOfAir.airy=true; sheetsOfAir.block=air.block(); { const auto e=f.toSceneAxis(f.eye); sheetsOfAir.block.eye={e.x,e.y,e.z,float(f.altitude)}; sheetsOfAir.block.to={f.sun.x,f.sun.y,f.sun.z,.0046f}; sheetsOfAir.block.fall.y=float(env("WET",0)); sheetsOfAir.block.fall.z=float(env("SNOW",0)); }
     const auto clip=f.camera.proj(float(W)/float(H),dev->info().clipDepthZeroToOne)*f.camera.view(); const double wide=std::min(metres*1.5,2.5+top); constexpr int S=2048;
     { const float s=float(wide/f.unit), away=float(20/f.unit); const auto v=aiverse::render::mat4::lookAt(f.sun*away,{0,0,0},{0,1,0}); const auto m=f.toScene(place(at)); auto p=aiverse::render::mat4::ortho(-s,s,-s,s,away*.01f,away*2,false)*v; p.m[12]-=p.m[0]*m.x+p.m[4]*m.y+p.m[8]*m.z; p.m[13]-=p.m[1]*m.x+p.m[5]*m.y+p.m[9]*m.z; f.sunClip=p; }
     const auto depth=[&](int w, int h) { gfx::TextureDesc d; d.width=w; d.height=h; d.format=gfx::PixelFormat::Depth; d.filter=gfx::Filter::Nearest; d.renderTarget=true; return dev->createTexture(d); }; const auto shade=depth(S,S);
@@ -81,7 +82,7 @@ int main(int argc, char** argv) {
     gw::Herd herd({gw::CloudAir::kTextures,[](int n) { return gw::airGlsl(n); },[&](gfx::Device& g, int n) { sheetsOfAir.bind(g,n); },phone},[&] { dev->setTexture(0,shade); dev->setUniforms(1,frame.data(),sizeof frame); },gw::kShadowGlsl,[](int, Vec, double& h) { h=0; return true; });
     if (!herd.init(*dev)) { std::fprintf(stderr,"%s\n",herd.error().c_str()); return 1; }
     if (std::getenv("BARE")) name="bare"; const int kind=herd.kind(*dev,name,glb,1); if (kind<0) { std::fprintf(stderr,"%s\n",herd.error().c_str()); return 1; } for (int i=0;i<3;++i) if (sheets[i].w && !herd.picture(*dev,kind,i,sheets[i].w,sheets[i].h,sheets[i].rgba.data())) { std::fprintf(stderr,"picture %d\n",i); return 1; }
-    one.id=1; one.kind=kind; herd.settling(true); for (int i=0;i<4000 && (herd.busy() || i<40);++i) { herd.show(3,{one}); herd.tend(*dev,.05); herd.prepare(*dev,f); }      // it comes, turns into its fine form and its hair grows
+    one.id=1; one.kind=kind; herd.settling(true); std::vector<gw::Beast> all{one}; { const auto b=herd.room(kind).calm.around*2.1; for (int i=1;i<int(env("MANY",1));++i) { auto o=one; const int row=(i+2)/3, place_=(i+2)%3-1; const double x=b*.62*place_+.3*b*(row%2), z=b*row; const double back=std::atan2(from.z,from.x); o.id=std::uint32_t(i+1); o.heading=.5*std::sin(i*2.4); o.dir=gp::normalize(place(Vec{-std::cos(back)*z-std::sin(back)*x,0,-std::sin(back)*z+std::cos(back)*x})); all.push_back(o); } } for (int i=0;i<4000 && (herd.busy() || i<40);++i) { herd.show(3,all); herd.tend(*dev,.05); herd.prepare(*dev,f); }      // it comes, turns into its fine form and its hair grows
 
     const auto color=gw::target(*dev,W,H,gfx::PixelFormat::RGBA16F,false,"scene"), shot=gw::target(*dev,W,H,gfx::PixelFormat::RGBA8,false,"shot"); const auto z=depth(W,H); gw::Program sky, film;
     if (!sky.init(*dev,"sky",{gw::airGlsl(1)+kSkyFs,4,3}) || !film.init(*dev,"film",{kFilm,1,1,{gfx::PixelFormat::RGBA8}})) { std::fprintf(stderr,"%s\n",std::string(dev->lastError()).c_str()); return 1; }
