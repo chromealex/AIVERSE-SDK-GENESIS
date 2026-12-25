@@ -100,7 +100,7 @@ public:
         for (auto& each:kinds_) { Kind& k=*each; if (k.furred<k.locks()) k.furred=std::min(k.locks(),k.furred+std::max(1,int(double(k.style.locks)*std::min(dt,.1)/.8)));
             // The pictures being packed do not hold it up.
             for (bool first=true;k.pelt && !k.bald.empty() && (first || spent()<kPackMs);first=false) { const auto bare=[&](float u, float v) { const auto at=[](float t, int n) { return std::size_t(std::clamp(int((t-std::floor(t))*float(n)),0,n-1)); }; return k.bald[at(v,k.baldH)*std::size_t(k.baldW)+at(u,k.baldW)]<kFurry; };
-                const bool done=k.pelt->grow(200,bare); auto& v=k.pelt->vertices; const std::size_t pack=std::size_t(Pelt::kPack)*std::size_t(k.style.points());
+                const bool all=k.pelt->grow(200,bare); auto& v=k.pelt->vertices; const std::size_t row=std::size_t(k.style.points()), pack=std::size_t(Pelt::kPack)*row; const bool done=all || (air_.phone && std::size_t(k.locks())+v.size()/row>=std::size_t(kNearLocks/4));      // a phone never draws more
                 while (v.size()>=pack || (done && !v.empty())) { const std::size_t n=std::min(pack,v.size()); gfx::BufferDesc b; b.size=n*sizeof(v[0]); b.data=v.data(); k.fur.push_back({dev.createBuffer(b),int(n)/k.style.points()}); v.erase(v.begin(),v.begin()+std::ptrdiff_t(n)); }
                 if (done) { k.pelt.reset(); drain(k.bald); } } }
         // Out of the picture only the light form stays: the far copies of the body and small pictures.
@@ -576,7 +576,7 @@ private:
     /// Locks every animal of this copy wears: beside the eye the whole coat, a herd shares what one coat costs.
     int worn(const Kind& k, int level) const {
         const int n=k.levels[level].count; if (level>=kFine || !n || k.fur.empty()) return 0; const bool hangs=k.style.hang>0;      // whose coat hangs has nothing else on: a herd keeps more of it
-        return level ? air_.phone ? hangs ? std::min(k.furred/3,kHerdLocks/5/n) : 0 : std::min(k.furred/(hangs ? 4 : 6),kHerdLocks/n) : std::min(k.furred,(air_.phone ? kNearLocks/4 : kNearLocks)/n);
+        return level ? air_.phone ? hangs ? std::min({k.furred/2,Pelt::kPack,kHerdLocks/5/n}) : 0 : std::min(k.furred/(hangs ? 4 : 6),kHerdLocks/n) : std::min(k.furred,(air_.phone ? kNearLocks/4 : kNearLocks)/n);
     }
     bool dressedInFur(const Kind& k, int level) const { return k.style.hang>0 && !k.pelt && k.furred>=k.locks() && worn(k,level)>0; }
     Uniform uniform(const Frame& f) const {

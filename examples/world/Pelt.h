@@ -26,7 +26,7 @@ public:
     struct Style { float length=0, width=0; int locks=0; bool upright=false; float hang=0, girth=0, low=0; int points() const { return hang>0 ? kLongVertices : kVertices; } };       // upright: it stands on two legs, so the hair falls down its back
     struct Bone { float3 at, lie; float part=1, hang=0; };       // hang: the same of a coat that hangs; where the hair lies at this bone and what part of the length it has
     struct Ball { float3 at; float r=0; Ball() {} Ball(float3 p, float q) : at(p), r(q) {} };
-    static constexpr int kIndices=21, kLongIndices=45, kPack=2000;      // kPack: locks of one buffer
+    static constexpr int kIndices=21, kLongIndices=45, kPack=5000;      // kPack: locks of one buffer and of one draw; what a herd wears further off fits into one
 
     /// The skin in its rest, y up and z ahead. `bare` tells at a point of the picture that nothing grows there; `eyes` are kept free.
     Pelt(const Style& s, std::vector<Vertex> skin, std::vector<std::uint32_t> faces, std::vector<Bone> bones, std::vector<Ball> eyes, Ball face=Ball()) : style_(s), skin_(std::move(skin)), faces_(std::move(faces)), bones_(std::move(bones)), eyes_(std::move(eyes)), face_(face) {
