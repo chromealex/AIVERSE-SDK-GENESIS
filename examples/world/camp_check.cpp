@@ -20,6 +20,11 @@ int main() {
         if (turned>int(m.index.size()/3/50)) { std::fprintf(stderr,"camp: form %d has %d of %zu faces turned inside out\n",k,turned,m.index.size()/3); return 1; }
     }
     must(triangles<120000 && bytes<9000000,"weight");
+    // The smelter on the bank of the melt (SmelterForm.h): the same rules, and its yard holds it.
+    { std::size_t all=0; for (int k=camp::smelter::kFurnace;k<camp::smelter::kEnd;++k) { const auto m=camp::smelter::form(k); const auto T=m.index.size()/3; must(T>0,"a form of the smelter"); int turned=0;
+        for (std::size_t i=0;i<m.index.size();i+=3) { const auto v=[](const camp::Point& p) { return camp::V{p.x,p.y,p.z}; }; const auto& a=m.points[m.index[i]]; const auto n=camp::cross(v(m.points[m.index[i+1]])-v(a),v(m.points[m.index[i+2]])-v(a)); const double size=std::sqrt(camp::dot(n,n)); if (size<1e-7) continue; turned+=camp::dot(n,camp::V{a.n[0]/127.5-1,a.n[1]/127.5-1,a.n[2]/127.5-1})<-.05*size; }
+        must(turned<=int(T/50),"faces of the smelter look out"); for (const auto& s:camp::smelter::plan(0)) { all+=int(s.kind)==k ? T : 0; must(std::hypot(s.x,s.y)<camp::smelter::kYard,"it stands on its yard"); } }
+      must(all>20000 && all<150000,"weight of the smelter"); }
     // Rounds of the things do not meet; a lamp or a mast may stand close to a wall.
     for (double turn:{0.,37.,275.}) for (double south:{-1.,1.}) {
         const auto s=camp::plan(turn,south); must(s.size()==38,"how many");

@@ -36,7 +36,7 @@ public:
     static constexpr double kCoarse=6000;            // a mesh of wider steps shows nothing of them
 
     explicit Regions(const Ground& ground) : ground_(ground), R_(ground.radius()), seed_(std::uint32_t(ground.planet().seed^(ground.planet().seed>>32))) {
-        const Look& l=ground.planet(); high_=std::clamp(std::pow(std::max(l.gravityG,.05),-.5),.6,1.7); alive_=l.pressurePa>2000 && !l.flows; gorged_=l.vistas.find("gorges")!=std::string::npos; ranged_=l.vistas.find("ranges")!=std::string::npos;
+        const Look& l=ground.planet(); high_=std::clamp(std::pow(std::max(l.gravityG,.05),-.5),.6,1.7); alive_=l.pressurePa>2000 && !l.flows && l.vistas.find("melt")==std::string::npos; gorged_=l.vistas.find("gorges")!=std::string::npos; ranged_=l.vistas.find("ranges")!=std::string::npos;
     }
     /// Slow noise all over the planet, about -1..1, waves of `l` metres.
     double broad(Vec d, double l, std::uint32_t s) const { return value(d*R_,l,s); }
@@ -252,7 +252,7 @@ private:
         // What the rivers have left of the old plateau: tongues and islands of it with bays between, in some parts most of the land, in others little.
         const Rise big=at(q,23e3,seed_+478u); const double more=value(p,95e3,seed_+479u)+.4*value(p,41e3,seed_+474u), torn=.36*value(q,8200,seed_+475u)+.20*value(p,3100,seed_+480u)*seen(3100,step)+.10*value(p,1200,seed_+481u)*seen(1200,step)+.035*fine+.010*rill;
         const Vec grown=big.g-up*dot(big.g,up); const double inside=big.v+torn-(.46-.34*more)-1.1*(1-ramp(0,.6,own)), out=-inside/std::sqrt(dot(grown,grown)+1.2/(23e3*23e3));       // metres to the edge, minus on top
-        const double tall0=(330+110*value(p,33e3,seed_+482u))*high_, wall0=tall0*.62; double top=0, side=9, foot=0;
+        const double tall0=(330+110*value(p,33e3,seed_+482u))*high_, wall0=std::max(tall0*.32,step*5); double top=0, side=9, foot=0;
         if (const double t=out/wall0;t<8) { const double head=t<=0 ? 1 : t<1 ? 1-.60*std::pow(t,.75) : .40*std::pow(std::max(0.,1-(t-1)*wall0/(tall0*3.4)),1.6); top=head*tall0; side=t; foot=tall0; }
         // Before the cliffs stand those that came away from them, the farther the smaller.
         const double crowd=ramp(15000,1500,out)*ramp(-600,300,out)*ramp(.1,.6,own);
@@ -260,9 +260,11 @@ private:
             strewn(normalize(bent(p,1100,120*seen(1100,step),seed_+473u))*R_,cell,seed_+484u+unsigned(size)*2u,[&](double far, std::uint32_t n, Vec to) {
                 const double a=(n&255u)/255., b=((n>>8)&255u)/255., c=((n>>16)&255u)/255.; const double here=ramp(0,.10,crowd*(size ? .40 : .62)-a)*ramp(.88,.55,far/cell); if (here<=0) return;
                 const double turn=((n>>24)&255u)/40.6; const Vec e=normalize(cross(std::fabs(up.y)>.9 ? Vec{1,0,0} : Vec{0,1,0},up)), f=cross(up,e); const double x=dot(to,e)*std::cos(turn)+dot(to,f)*std::sin(turn), y=dot(to,f)*std::cos(turn)-dot(to,e)*std::sin(turn), r=std::hypot(x/(1+1.4*c),y);
-                const double half=cell*(size ? .03+.08*b : .06+.11*b), tall=tall0*(size ? .30+.45*c : .62+.38*c)*here, wall=tall*.42, t=(r-half+half*.42*fine+half*.12*rill)/wall;
+                const double half=cell*(size ? .03+.08*b : .06+.11*b), tall=tall0*(size ? .30+.45*c : .62+.38*c)*here, wall=std::max(tall*.25,step*5), t=(r-half+half*.42*fine+half*.12*rill)/wall;
                 const double head=t<=0 ? 1 : t<1 ? 1-.62*std::pow(t,.7) : .38*std::pow(std::max(0.,1-(t-1)*wall/(tall*2.6)),1.5); if (head*tall>top) { top=head*tall; side=t; foot=tall; } });
         }
+        // The walls are piles of beds. How the height is remade depends on the height alone, so nothing can break off, and a flat top stays flat.
+        if (top>0) { const double kept=top; for (int n=0;n<4;++n) { const double thick=n==0 ? 74 : n==1 ? 21 : n==2 ? 5.2 : 1.3, w=ramp(5,9,thick/step); if (w<=0) break; top+=Ledge::of(top,thick,n+24,.62,n==0 ? .7 : 1.1,1.3,step).lift*.75*w*ramp(4,40,kept); } }
         const double swell=own*(26*value(p,9000,seed_+488u)+9*value(p,1900,seed_+489u)*seen(1900,step)); o.h=h+swell+top*ramp(0,.4,own);
         const double on=foot>0 ? ramp(4.5,1.2,side) : 0; o.beds=ramp(0,.5,own)*std::max(on,.60); o.bare=ramp(0,.5,own)*std::max(on*ramp(1.6,.9,side)*(side>0 ? .85 : .30),.10);
     }

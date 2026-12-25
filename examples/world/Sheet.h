@@ -17,6 +17,7 @@ struct Sheet {
     float reach, low, high, slope;              // of the mesh from the centre; heights; the scale of the normals
     float folded;                               // 1: a body that hangs over itself (planet::Surface::folded), `low` and `high` are then ways from its middle less the radius
     float coast;                                // above 0: the sea stands over some of it, a basin that no sea reaches does not count
+    float beds;                                 // above 0: the rock lies in beds that are seen in a wall (planet::Surface::ledged)
     float seen;                                 // above 0: the colour is a satellite's own picture (planet/Scars.h), crowns and all
     float water[7];                             // of the sea and the lakes at the middle: above 0 measured; colour, linear; how thick 0..1; shares of silt, algae (planet/Murk.h). Peat is the rest
     Knot knots[kKnots];

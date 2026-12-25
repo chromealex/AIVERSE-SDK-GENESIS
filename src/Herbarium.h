@@ -363,7 +363,7 @@ inline std::vector<Species> blooming(const Input& in, int most=5) {
     struct Of { Corolla flower; Role role; double tall, size, dense, share, stands, wide; V petal, heart; const char *name, *line; };
     static constexpr const char* kSeen="Под горами много тени и тумана: крупный яркий цветок видно издалека тем, кто переносит пыльцу.";
     const Of of[]={
-        {Corolla::globe,Role::herb,.62,.27,1.,.8,1.1,1.9,{.035,.085,.62},{.30,.42,.80},"Шароцвет",kSeen},
+        {Corolla::globe,Role::herb,.62,.20,1.,.55,1.,1.7,{.035,.085,.62},{.30,.42,.80},"Шароцвет",kSeen},
         {Corolla::disc,Role::herb,.42,.21,1.,.9,.75,1.2,{.20,.030,.50},{.75,.38,.05},"Лиловник",kSeen},
         {Corolla::spike,Role::herb,.75,.55,1.,.9,1.6,1.8,{.62,.018,.022},{.80,.25,.04},"Огнесвечник","Красная свеча поднята над листьями: у земли ветра нет, и пыльцу уносят те, кто летает."},
         {Corolla::plume,Role::bush,1.5,.34,1.,.5,1.9,2.6,{.50,.040,.36},{.85,.60,.12},"Пурпурный куст","Цветёт весь сразу: куст заметен среди зелени, и опылителям незачем искать другой."},

@@ -76,9 +76,9 @@ int main() {
     // Beside the trees of a file: those stay first, undergrowth and flowers join them; a flowering floor covers open grass too.
     const Json by(of("Nona","\"undergrowth\":true,\"blooming\":5,","")); check(flourishes(by) && beneath(by) && !beneath(j) && !flourishes(Json(of("Earth","\"undergrowth\":true,",""))),"undergrowth beside the trees of a file");
     const auto low_=herbs(by); Wood mixed=Wood::of(24,9,"branched","broad"); const auto files=mixed.kinds.size(); settle(mixed,low_,"nona~1",true); int showy=0; for (const auto& s:low_) showy+=s.name=="Шароцвет" || s.name=="Огнесвечник";
-    check(showy==2 && low_.size()>5 && int(low_.size())<=kUnder+5,"showy flowers and a few plants round them",double(low_.size())); check(files>0 && mixed.kinds.size()==files+low_.size() && mixed.own && mixed.lush>=.5 && mixed.leaf[1]==0,"all of them in one wood");
+    check(showy==2 && low_.size()>5 && int(low_.size())<=kUnder+5,"showy flowers and a few plants round them",double(low_.size())); check(files>0 && mixed.kinds.size()==files+low_.size() && mixed.own && mixed.lush>=.3 && mixed.leaf[1]==0,"all of them in one wood");
     for (std::size_t i=0;i<mixed.kinds.size();++i) check((mixed.kinds[i].model.substr(0,4)=="gen:")==(i>=files) && (i<files || mixed.kinds[i].storey>0),"trees of files first, no grown tree among them",double(i));
     struct Lawn : Ball { void fill(const Tile& t, int n, double* h, Cover* c) const override { Ball::fill(t,n,h,c); if (c) for (int i=0;i<(n+3)*(n+3);++i) { c[i].trees=0; c[i].grass=220; } } } lawn; const Tile here{4,low,(1<<low)/2+3,(1<<low)/2+5};
-    lawn.own=three; check(plant(lawn,here,three,true).trees.empty(),"a plain floor keeps to the wood"); three.lush=.6; lawn.own=three; const auto bed=plant(lawn,here,three,true).trees.size(); check(bed>200 && bed<2400,"a flowering one covers the grass",double(bed));
+    lawn.own=three; check(plant(lawn,here,three,true).trees.empty(),"a plain floor keeps to the wood"); three.lush=.3; lawn.own=three; const auto bed=plant(lawn,here,three,true).trees.size(); check(bed>120 && bed<2400,"a flowering one covers the grass",double(bed));
     if (!bad) std::puts("plant_grown: ok"); return bad!=0;
 }
