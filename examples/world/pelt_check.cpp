@@ -1,6 +1,7 @@
 // The fur of animals (Pelt.h) on a barrel with four bones: every lock stands on the skin, lies the way it should, walks with the bone
 // under it, leaves eyes and bare places free, and the first locks already cover the body evenly.
 //   pelt_check BODY.bin NAME OUT.bin   grows the coat of a real animal instead: tools/world/pelt_look.py makes the one and draws the other
+#include "examples/world/Grain.h"
 #include "examples/world/Hide.h"
 #include <cstdio>
 #include <fstream>
@@ -47,5 +48,10 @@ int main(int argc, char** argv) {
     check(Hide::in("hide leaf 0.04").kind==K::leaf && Hide::of("nox.dish").kind==K::leaf && Hide::of("nox.dish").smooth<.35f && Hide::of("lion").smooth>.4f,"the glossy leaf of a creature that is a plant is no claw");
     check(Hide::hair(.008f).size>=.0001f && Hide::hair(1).size<=.00022f,"a hair is as wide as a hair");
     check(Hide::sea("sea:Lethe:2",1,2).kind==K::fish && Hide::sea("kelp",6,20).kind==K::none && Hide::sea("moonjelly",4,.3f).kind==K::none && Hide::sea("reefshark",1,1.8f).kind==K::skin && Hide::sea("sardine",1,.2f).size<Hide::sea("sergeant",1,9).size,"hides of the sea");
+    // The relief of the skin: on every side of the barrel the picture's right goes round it and its top to the back, and what has tangents of its own keeps them.
+    std::vector<aiverse::render::ModelVertex> plain; for (const auto& q:skin) { plain.emplace_back(); plain.back().pos=q.pos; plain.back().nrm=q.nrm; plain.back().uv=q.uv; }
+    auto lit=plain; genesis::world::grain(lit,faces,0,std::uint32_t(faces.size())); int wrong=0;
+    for (const auto& q:lit) { const F t{q.tangent.x,q.tangent.y,q.tangent.z}, up=aiverse::render::cross(q.nrm,t)*q.tangent.w; wrong+=!(aiverse::render::dot(t,F{-q.nrm.y,q.nrm.x,0})>.99f && up.z<-.99f); }
+    check(!wrong,"the relief lies askew at "+std::to_string(wrong)+" places"); auto own=plain; own[0].tangent={0,0,1,-1}; genesis::world::grain(own,faces,0,std::uint32_t(faces.size())); check(own[0].tangent.z==1 && own[1].tangent.x==1,"tangents of its own are lost");
     std::cout<<n<<" locks, "<<faults<<" faults\n"; return faults!=0;
 }

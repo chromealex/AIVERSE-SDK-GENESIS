@@ -1691,6 +1691,7 @@ GENESIS_LANG({
 "над морем {h}":"{h} sobre el mar",
 "под уровнем моря {h}":"{h} bajo el mar",
 "Скопировать ссылку на это место":"Copiar el enlace a este lugar",
+"Вкладка не загрузилась. Открыть её заново":"La pestaña no se ha cargado. Abrirla de nuevo",
 "Сайт обновился. Открыть новую версию":"El sitio se ha actualizado. Abrir la nueva versión",
 "Ссылка скопирована":"Enlace copiado",
 "Вариант планеты":"Versión del planeta",
