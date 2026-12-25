@@ -33,7 +33,7 @@ public:
     bool out() const { return on_ && since_>1 && ((going_ && goal_==Away && at_<.6) || (!going_ && (flooded() ? eye_.z>nodes_[0].z-1.2 : eye_.x<nodes_[0].x+.8))); }
     /// How dark it is while one comes in out of the daylight, 0..1.
     double dark() const { return 1-ease(float(since_/1.1)); }
-    bool flooded() const { return spec().kind==Deep; }
+    bool flooded() const { return wet(spec().kind); }
 
     void look(double dx, double dy) { heading_+=dx*.0032; look_=std::clamp(look_+dy*.0032,-1.55,1.55); own_=true; }
     void stroke(double ahead, double aside, double up, bool fast) { const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); push_={aside/l,ahead/l,up/l}; fast_=fast; if (pushed()) { going_=false; reach_.left=0; } }
@@ -61,8 +61,13 @@ private:
     static std::pair<double,double> toward(Vec d) { return {std::atan2(d.x,d.y),std::atan2(d.z,std::hypot(d.x,d.y))}; }
     /// What each stop looks at: the beam over the water, the beam from below, the nook from its door.
     std::pair<double,double> gazeAt(Stop s) const {
-        const auto& f=*field_; const auto& h=f.holes()[0]; const double k=(f.top()*(s==Water ? .40 : .30)-f.roof())/f.sun().z; const Vec beam{h.x+f.sun().x*k,h.y+f.sun().y*k,f.top()*(s==Water ? .40 : .30)}; const auto& n=f.chamber();
+        const auto& f=*field_; if (atSea(spec().kind)) return openGaze(s); const auto& h=f.holes()[0]; const double k=(f.top()*(s==Water ? .40 : .30)-f.roof())/f.sun().z; const Vec beam{h.x+f.sun().x*k,h.y+f.sun().y*k,f.top()*(s==Water ? .40 : .30)}; const auto& n=f.chamber();
         if (s==Away) return flooded() ? std::pair{heading_,1.} : toward(nodes_[0]-eye_); if (s==Nook) return toward(Vec{n.at.x+n.at.x*.12,n.at.y+n.at.y*.12,n.at.z+2.6}-eye_); if (s==Hall) return toward(Vec{beam.x*.7+4,beam.y*.7,beam.z}-eye_); auto g=toward(beam-eye_); g.second=std::min(g.second,.30); return g;
+    }
+    /// In open water: over the place, past what stands highest, down the wall.
+    std::pair<double,double> openGaze(Stop s) const {
+        const auto at=[&](std::size_t i) { return nodes_[std::min(i,nodes_.size()-1)]; }; const int kind=spec().kind; if (s==Away) return {heading_,1.}; if (kind==Abyss) return s==Hall ? toward(at(4)+Vec{12,2,-3}-eye_) : s==Water ? toward(at(6)+Vec{10,26,2}-eye_) : toward(Vec{eye_.x-14,eye_.y+26,eye_.z+7}-eye_);
+        const Vec n{field_->chamber().at.x,field_->chamber().at.y,field_->chamber().at.z}; if (s==Hall) { auto g=toward(at(4)+Vec{8,0,kind==Kelp ? 3. : kind==Garden ? 4. : 2.}-eye_); return g; } if (s==Water) return kind==Kelp ? std::pair{toward(n-eye_).first,.62} : toward(n+Vec{0,0,3}-eye_); return toward(at(4)+Vec{0,0,5}-eye_);
     }
     static double turnTo(double from, double to) { return std::remainder(to-from,2*planet::kPi); }
     void travel(double dt) {

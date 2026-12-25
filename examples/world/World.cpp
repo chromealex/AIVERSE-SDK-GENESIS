@@ -701,7 +701,7 @@ public:
                 std::vector<PorchSpec> mouths; if (q.has("grottos")) for (const auto& c:q["grottos"].items()) {
                     Den d; d.at={b.id,c["lat"].toDouble(),c["lon"].toDouble(),c["turn"].toDouble()*kPi/180}; d.spec={std::clamp(int(c["kind"].toDouble()),0,int(grotto::kKinds)-1),std::uint32_t(c["seed"].toDouble(1)),float(c["pull"].toDouble(1)),c["life"].boolean()}; d.spec=grotto::Spec::of(d.spec.seed,d.spec.code());
                     const auto tone=[&](const char* k, float* o) { if (!c.has(k)) return; const auto v=vec(c[k]); o[0]=float(v.x); o[1]=float(v.y); o[2]=float(v.z); }; tone("rock",d.look.rock); tone("soil",d.look.soil); tone("leaf",d.look.leaf); d.look.lights(d.spec.seed,d.spec.kind); d.look.leafy(d.spec.life);
-                    if (d.spec.kind!=grotto::Deep) { PorchSpec w{d.at.lat,d.at.lon,d.at.heading,d.spec.seed,d.spec.kind==grotto::Ice}; std::copy_n(d.look.rock,3,w.rock); std::copy_n(d.look.soil,3,w.soil); mouths.push_back(w); } dens_.push_back(std::move(d)); }
+                    if (!grotto::wet(d.spec.kind)) { PorchSpec w{d.at.lat,d.at.lon,d.at.heading,d.spec.seed,d.spec.kind==grotto::Ice}; std::copy_n(d.look.rock,3,w.rock); std::copy_n(d.look.soil,3,w.soil); mouths.push_back(w); } dens_.push_back(std::move(d)); }
                 if (!porches && !mouths.empty()) { auto l=std::make_unique<GrottoPorch>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; }); if (porches=l.get(); !add(std::move(l))) porches=nullptr; }
                 if (porches) porches->set(int(space.bodies.size())-1,b.id,b.radius,mouths);
             }
@@ -2140,9 +2140,9 @@ public:
     struct Den { Mouth at; grotto::Spec spec; GrottoLook look; }; std::vector<Den> dens_; grotto::Way den_; std::unique_ptr<GrottoLayer> grot_; bool grotBroken=false; int denOf=-1, denAt=0; double murk_=0, denAsked_=-1e9; Trip sink_;
     /// Place number `which` of a body, in the order the page gave them.
     const Den* den(int body, int which) const { if (body<0 || std::size_t(body)>=space.bodies.size() || which<0) return nullptr; for (const auto& d:dens_) if (d.at.id==space.bodies[std::size_t(body)].id && which--==0) return &d; return nullptr; }
-    Spot beforeDen(const Den& d) const { return d.spec.kind==grotto::Deep ? Spot{planet::direction(d.at.lat,d.at.lon),15,d.at.heading,.75} : Spot{planet::direction(d.at.lat,d.at.lon),10,d.at.heading,1.40}; }
+    Spot beforeDen(const Den& d) const { return grotto::wet(d.spec.kind) ? Spot{planet::direction(d.at.lat,d.at.lon),15,d.at.heading,.75} : Spot{planet::direction(d.at.lat,d.at.lon),10,d.at.heading,1.40}; }
     /// Out again: before the mouth, with one's back to it.
-    Spot offDen(const Den& d, double radius) const { Spot s=beforeDen(d); if (d.spec.kind!=grotto::Deep) { const Vec z=s.direction, e=planet::normalize(planet::cross(Vec{0,1,0},z)), n=planet::cross(z,e); s.direction=planet::normalize(z*radius-(n*std::cos(s.heading)+e*std::sin(s.heading))*(s.distance+4)); } s.heading+=kPi; return s; }
+    Spot offDen(const Den& d, double radius) const { Spot s=beforeDen(d); if (!grotto::wet(d.spec.kind)) { const Vec z=s.direction, e=planet::normalize(planet::cross(Vec{0,1,0},z)), n=planet::cross(z,e); s.direction=planet::normalize(z*radius-(n*std::cos(s.heading)+e*std::sin(s.heading))*(s.distance+4)); } s.heading+=kPi; return s; }
     float3 dayInDen() const { const auto* d=den(denOf,denAt); double k=1; if (d) { const Vec to=planet::normalize(space.axes(denOf,jd).in(starward(denOf,sunOf(denOf)))); k=.006+.994*planet_smooth(clampd((dot(to,planet::direction(d->at.lat,d->at.lon))+.08)/.42,0,1)); } return {float(k),float(k*.97),float(k*.92)}; }
     const GrottoLook& lookInDen() const { static const GrottoLook plain; const auto* d=den(denOf,denAt); return d ? d->look : plain; }
     /// stop as grotto::Stop, 0: out. False where there is no such place.

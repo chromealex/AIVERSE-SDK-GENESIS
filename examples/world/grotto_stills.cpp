@@ -1,5 +1,5 @@
 // Stills of the places under the ground of own planets (GrottoLayer.h), on a headless GLES 3 context.
-//   genesis_grotto_stills OUT.jpg KIND SEED hall|water|nook [WIDTH HEIGHT]      KIND: glow, ice, deep or crystal
+//   genesis_grotto_stills OUT.jpg KIND SEED hall|water|nook [WIDTH HEIGHT]      KIND: glow, ice, deep, crystal, kelp, garden, vents or abyss
 //   genesis_grotto_stills OUT.jpg KIND SEED X,Y,Z,TOX,TOY,TOZ [WIDTH HEIGHT]    metres: where one stands and what one looks at
 // In the environment: PULL: gravity in that of the Earth; DEAD=1: nothing lives there; PHONE=1; GAIN; FOV=radians; DAY: share of the daylight; AT=seconds
 #include "GrottoLayer.h"
@@ -30,7 +30,7 @@ void main(){ vec3 c=vec3(0.); vec2 e=.5/vec2(textureSize(tex0,0)); for(int i=0;i
 int main(int argc, char** argv) {
     if (argc<5) { std::fprintf(stderr,"genesis_grotto_stills OUT.jpg KIND SEED STOP [WIDTH HEIGHT]\n"); return 2; }
     const auto env=[](const char* n, double other) { const char* e=std::getenv(n); return e ? std::atof(e) : other; }; const auto arg=[&](int i, double other) { return argc>i ? std::atof(argv[i]) : other; }; const std::string kind=argv[2], stop=argv[4];
-    const gr::Spec spec{kind=="ice" ? gr::Ice : kind=="deep" ? gr::Deep : kind=="crystal" ? gr::Crystal : gr::Glow,std::uint32_t(std::atoi(argv[3])),float(env("PULL",1)),!std::getenv("DEAD")};
+    const gr::Spec spec{kind=="ice" ? gr::Ice : kind=="deep" ? gr::Deep : kind=="crystal" ? gr::Crystal : kind=="kelp" ? gr::Kelp : kind=="garden" ? gr::Garden : kind=="vents" ? gr::Vents : kind=="abyss" ? gr::Abyss : gr::Glow,std::uint32_t(std::atoi(argv[3])),float(env("PULL",1)),!std::getenv("DEAD")};
     if (!context()) { std::fprintf(stderr,"no GLES 3 context\n"); return 77; }
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3); const bool phone=std::getenv("PHONE"); gw::Frame f; f.width=int(arg(5,1280)); f.height=int(arg(6,720)); const int w0=f.width, h0=f.height, k=std::getenv("ROUGH") ? 1 : 2, W=w0*k, H=h0*k; gr::Way way;
     double q[6]; if (std::sscanf(stop.c_str(),"%lf,%lf,%lf,%lf,%lf,%lf",q,q+1,q+2,q+3,q+4,q+5)==6) { const gp::Vec e{q[0],q[1],q[2]}, d=gp::Vec{q[3],q[4],q[5]}-e; way.put(spec,e,std::atan2(d.x,d.y),std::atan2(d.z,std::hypot(d.x,d.y))); } else way.set(spec,stop=="water" ? gr::Water : stop=="nook" ? gr::Nook : gr::Hall);
