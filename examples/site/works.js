@@ -2,9 +2,10 @@
 //
 //   genesis:nation {world}          sent once the history of a people is known: world.nation (alien/nations.json, nationTold() of world/NationLand.h) is there, and every solid body round the same star has world.years = its home
 //   GenesisWorks.home(world)        whose years count for this world: itself, or the home of those who can come here; null: nobody's
+//   GenesisWorks.people(id)          of a planet of «Мои системы»: {nation}, {no: why}, {} while it is counted; null: not asked yet
 //   GenesisWorks.line(world, year)  {title, text, more} in the language of the page: what is going on here in that year; null: nothing to tell
 //
-// The histories come ready made; systems put together on the page (forge/) have none. The plan of a neighbour (forge/terra.js) takes some two seconds in a worker. Maps of other
+// The histories come ready made; those of planets put together on the page (forge/) are worked out here and kept. The plan of a neighbour (forge/terra.js) takes some two seconds in a worker. Maps of other
 // years are painted when somebody goes there. One body at a time stands at another year.
 (() => {
 'use strict';
@@ -14,22 +15,59 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), smooth = (a, b, x) => { 
 const scene = () => { const s = window.GENESIS_EXPLORE && window.GENESIS_EXPLORE.flight; return s && s.view; }, worlds = () => window.GENESIS_EXPLORE.worlds;
 
 // ---- one system: its star, its worlds and their numbers ----
-const root = w => { const up = id => worlds().find(q => q.id === id); let r = w; for (let i = 0; i < 4 && r && r.parent; i++) r = up(r.parent); return r && r.kind === 'star' ? r : null; };
+const root = w => { const up = id => worlds().find(q => q.id === id); let r = w; for (let i = 0; i < 4 && r && r.parent; i++) r = up(r.parent); return r && r.kind === 'star' ? r : w && w.set === 'mine' ? worlds().find(q => q.set === 'mine' && q.kind === 'star') || null : null; };      // planets of «Мои системы» name no parent
 const around = w => { const r = root(w); return r ? worlds().filter(q => q !== r && q.kind !== 'star' && q.set === w.set && root(q) === r) : []; };
 /// The body as the lists of the scene have it: {star, planet, body}.
-const rows = w => { const r = root(w), q = r && r.system && r.system(); if (!q) return null; for (const p of q.planets) for (const b of [p, ...p.moons || []]) if (b.id === w.id) return { star: q.star, planet: p, body: b }; return null; };
+let once_ = null; const whole = r => { if (!once_) { once_ = new Map(); setTimeout(() => { once_ = null; }); } if (!once_.has(r)) once_.set(r, r.system()); return once_.get(r); };      // a system of the page is put together anew at every call
+const rows = w => { const r = root(w), q = r && r.system && whole(r); if (!q) return null; for (const p of q.planets) for (const b of [p, ...p.moons || []]) if (b.id === w.id) return { star: q.star, planet: p, body: b }; return null; };
+/// The numbers of its ground; a planet of «Мои системы» has them with its globe. null: not drawn yet.
+const nums = b => b.numbers || b.globe && b.globe.info || null;
 const home = w => !w ? null : w.nation ? w : w.years || null;
 
 // ---- who lives here ----
 /// {planet: its people with their whole history}, worked out ahead (tools/world/nations.py): some ten seconds of work for each, too much for a telephone.
 let book = null; const peoples = () => book = book || fetch('alien/nations.json' + V).then(r => { if (!r.ok) throw new Error('nations: ' + r.status); return r.json(); }).catch(e => { book = null; throw e; });
 async function look(w) {
-  if (!w || w.set !== 'life' || w.kind === 'star') return; let all; try { all = await peoples(); } catch (e) { console.warn('works: ' + e.message); return; }
-  for (const h of around(w)) {
-    const nation = all[h.id]; if (!nation || h.nation) continue; h.nation = nation; if (nation.remakes != null) for (const q of around(h)) if (q !== h && !q.gassy && !q.nation) q.years = q.years || h; send('genesis:nation', { world: h });
-  }
+  if (!w || w.kind === 'star') return; if (w.set === 'mine') return own(w); if (w.set !== 'life') return; let all; try { all = await peoples(); } catch (e) { console.warn('works: ' + e.message); return; }
+  for (const h of around(w)) if (all[h.id] && !h.nation) settle(h, all[h.id]);
 }
-addEventListener('genesis:land', e => { look(e.detail.world); show(); });
+function settle(h, nation) { h.nation = nation; if (nation.remakes != null) for (const q of around(h)) if (q !== h && !q.gassy && !q.nation) q.years = q.years || h; send('genesis:nation', { world: h }); }
+
+// Planets put together on the page (forge/): the model says at once whether there is a people, its history takes some ten seconds in a worker (view.nation()) and is kept in the browser. Whoever moves
+// a slider stops the work; it begins again when the hand has rested. One history at a time, first of the planet one looks at.
+const folk = new Map(); let count = null, later = 0;      // folk: {sign, no | nation} by the id of the body
+const hash = s => { let a = 2166136261, b = 5381; for (let i = 0; i < s.length; i++) { a = Math.imul(a ^ s.charCodeAt(i), 16777619); b = Math.imul(b, 33) + s.charCodeAt(i) | 0; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
+/// What a history is made of. The rest comes to the page later than the planet or by its own ways, and no history reads it: what falls from the sky, the heat of the volcanoes, the haze.
+const reads = b => { const { precipitation, heatMw, meltSea, air, ...n } = nums(b); if (!air) return n; const { miePermille, mieHeightM, mieTint, ...a } = air; return { ...n, air: a }; };
+const signed = w => { const r = rows(w), n = r && nums(r.body); return n ? hash(JSON.stringify([reads(r.body), r.body.globe && r.body.globe.posed, (r.body.moons || []).length, r.planet.au, r.star.kelvin, r.star.radiusSun, r.star.massSun])) : ''; };
+const SHELF = 'genesis-nations', shelf = async () => { try { return await caches.open(SHELF); } catch (e) { return null; } }, place = k => location.origin + '/' + SHELF + '/' + (V.replace(/\W/g, '') || '0') + '/' + k;
+async function keep(key, nation) {
+  const c = await shelf(); if (!c) return; try { const mine = place(''); for (const q of await c.keys()) if (!q.url.startsWith(mine)) await c.delete(q);      // of a site before this one: its laws were others
+    const l = await c.keys(); for (const q of l.slice(0, Math.max(0, l.length - 39))) await c.delete(q); await c.put(place(key), new Response(JSON.stringify(nation))); } catch (e) { console.warn('works: ' + e.message); }
+}
+const kept = async key => { const c = await shelf(), r = c && await c.match(place(key)).catch(() => null); return r ? r.json().catch(() => null) : null; };
+function drop(w) { const it = plans.get(w.id); if (it && it.story) it.story.made.stop(); plans.delete(w.id); }
+/// Bodies whose numbers are others than before lose their people and what was planned for them.
+function forget(all) {
+  for (const w of all) {
+    const sign = signed(w), was = folk.get(w.id); if (was && was.sign === sign) continue; folk.set(w.id, { sign }); drop(w); if (!w.nation) continue;
+    delete w.nation; for (const q of all) if (q.years === w) { delete q.years; drop(q); } send('genesis:nation', { world: w });
+  }
+  for (const w of all) if (w.years && (!w.years.nation || !all.includes(w.years))) { delete w.years; drop(w); }
+}
+function own(w) {
+  const all = around(w); forget(all); if (count && (folk.get(count.id) || {}).sign !== count.sign) { count.stop.abort(); count = null; } clearTimeout(later); later = setTimeout(() => next(w).catch(e => console.warn('works: ' + e.message)), lean ? 6000 : 2500);
+}
+async function next(w) {
+  if (count) return; const at = window.GENESIS_EXPLORE.at, now = worlds().find(q => q.id === at), view = scene(); if (!view || !view.nation || !now || now.set !== 'mine' || root(now) !== root(w)) return;
+  const all = around(now), h = [now, ...all].find(q => { const f = folk.get(q.id), r = f && f.sign && !f.no && !f.failed && !q.nation && rows(q); return r && r.body.animals; }); if (!h) return;
+  const { sign } = folk.get(h.id), { body: b } = rows(h), me = count = { id: h.id, sign, stop: new AbortController() }; let got = null;
+  try { got = await kept(sign); if (!got) { got = await view.nation(reads(b), (b.moons || []).length, me.stop.signal); if (!got.no) keep(sign, got); } } catch (e) { if (count === me) { count = null; folk.get(h.id).failed = true; console.warn('works: ' + e.message); } return; }
+  if (count !== me) return; count = null; const f = folk.get(h.id); if (!f || f.sign !== sign) return; if (got.no) { f.no = got.no; send('genesis:nation', { world: h }); } else settle(h, got); next(h).catch(e => console.warn('works: ' + e.message));
+}
+/// What is known of the people of a body of «Мои системы»: {nation}, {no: why}, {} while it is counted; null: not asked yet.
+function people(id) { const f = folk.get(id), w = worlds().find(q => q.id === id); return !f || !f.sign || f.failed ? null : w && w.nation ? { nation: w.nation } : f.no ? { no: f.no } : {}; }
+addEventListener('genesis:land', e => { look(e.detail.world); show(); }); addEventListener('genesis:stands', e => { const w = e.detail.world; if (w && w.kind !== 'star') look(w); });
 
 // ---- the work on a neighbour ----
 const plans = new Map(); let hands = null, idle = 0;
@@ -42,34 +80,39 @@ function crew() {
 const ask = m => { const l = crew(); return l.reduce((a, b) => b.busy() < a.busy() ? b : a).ask(m); };
 /// The question about an invented body as docs/exoplanet.md has it, from the numbers it is drawn by.
 function request({ star: s, planet: p, body: b }) {
-  const n = b.numbers, e = n.make.env, r = Math.max(.1, b.radiusEarth || b.radiusKm / 6371); return { name: 'world', starTemperatureK: s.kelvin, starRadiusSun: s.radiusSun, starMassSun: s.massSun, ageGyr: n.make.ageGyr, semiMajorAU: p.au, massEarth: Math.max(.001, n.gravityG * (b.radiusEarth || b.radiusKm / 6371) ** 2), radiusEarth: r,
+  const n = nums(b), e = n.make.env, r = Math.max(.1, b.radiusEarth || b.radiusKm / 6371); return { name: 'world', starTemperatureK: s.kelvin, starRadiusSun: s.radiusSun, starMassSun: s.massSun, ageGyr: n.make.ageGyr, semiMajorAU: p.au, massEarth: Math.max(.001, n.gravityG * (b.radiusEarth || b.radiusKm / 6371) ** 2), radiusEarth: r,
     rotationHours: n.dayHours, tiltDeg: n.tiltDeg, evolve: false, biomes: false, future: false, inventoryNow: true, waterOceans: Math.min(1000, n.make.oceans), pressurePa: n.pressurePa, carbonDioxidePpm: e[8], oxygenPpm: e[2] * 1000 };
 }
 /// What they can give to one such work: a twelfth of all their power, two centuries after the first of them can (Remaking of src/Nation.h).
 function spare(n) { const P = n.power; return y => { if (y < n.remakes) return 0; let i = P.findIndex(p => p[0] > y); if (i < 0) i = P.length - 1; const a = P[Math.max(0, i - 1)], b = P[i], k = b[0] > a[0] ? clamp((y - a[0]) / (b[0] - a[0]), 0, 1) : 1; return .08 * smooth(-1, 200, y - n.remakes) * (a[2] + (b[2] - a[2]) * k); }; }
 function plan(w) {
   const h = home(w); if (!h || h === w) return null; if (!plans.has(w.id)) { const it = { plan: null, story: null, telling: null }; plans.set(w.id, it);
-    it.done = (async () => { await need('forge/terra.js'); const r = rows(w); if (!r || !r.body.numbers) return null; const n = h.nation; it.request = request(r); it.plan = await window.GenesisTerra.plan({ ask: async q => (await ask({ ask: q })).reply, request: it.request, body: n.body, spare: spare(n), start: n.remakes, end: n.to }); send('genesis:nation', { world: h }); return it.plan; })().catch(e => { plans.delete(w.id); console.warn('works: ' + e.message); return null; }); }
+    it.done = (async () => { await need('forge/terra.js'); const r = rows(w); if (!r || !nums(r.body)) { if (plans.get(w.id) === it) plans.delete(w.id); return null; } const n = h.nation; it.request = request(r); it.plan = await window.GenesisTerra.plan({ ask: async q => (await ask({ ask: q })).reply, request: it.request, body: n.body, spare: spare(n), start: n.remakes, end: n.to }); send('genesis:nation', { world: h }); return it.plan; })().catch(e => { plans.delete(w.id); console.warn('works: ' + e.message); return null; }); }
   return plans.get(w.id);
 }
 /// Their own planet as terra.js tells a neighbour: from the untouched one on, a moment for every step whose mark can be seen.
 function trace(h) {
-  const n = h.nation, r = rows(h), q = request(r), d = r.body.numbers, at = y => { const m = mark(n, y); return { year: y, pressurePa: d.pressurePa + m.co2Pa, o2: d.pressurePa * d.make.env[2] / 1000, co2: d.pressurePa * d.make.env[8] / 1e6 + m.co2Pa, light: 1, water: d.make.oceans, melted: 1, green: m.woods, native: m.kinds, surfaceC: d.surfaceC + m.warmK, climate: d.climate, stage: d.stage, liquid: d.sea === 'water', ocean: 0, flux: 1, seaM: m.seaM, ice: m.ice,
+  const n = h.nation, r = rows(h), q = request(r), d = nums(r.body), at = y => { const m = mark(n, y); return { year: y, pressurePa: d.pressurePa + m.co2Pa, o2: d.pressurePa * d.make.env[2] / 1000, co2: d.pressurePa * d.make.env[8] / 1e6 + m.co2Pa, light: 1, water: d.make.oceans, melted: 1, green: m.woods, native: m.kinds, surfaceC: d.surfaceC + m.warmK, climate: d.climate, stage: d.stage, liquid: d.sea === 'water', ocean: 0, flux: 1, seaM: m.seaM, ice: m.ice,
     request: q }; };      // one ground for all years: what grows and what is frozen follows the mark, whose ice melts over centuries, and not a climate in balance
   let from = n.from; const seen = marked(n); while (from < n.to && !seen(from + 50)) from += 50; if (from >= n.to) return null;      // the last year without a mark that shows
   const keys = Array.from({ length: 13 }, (_, i) => at(Math.round(from + (n.to - from) * i / 12))); return { start: from, end: n.to, keys, breath: null, at };
 }
 const marked = n => y => { const m = mark(n, y); return !!m && (m.woods < .97 || Math.abs(m.warmK) > .5 || m.ice < .97); };
+/// The ground of a planet of «Мои системы» as view.ground() gives that of others; its pictures are opened only for the home of a people.
+async function drawn({ info, files }, whole) {
+  const open = async n => { const b = await createImageBitmap(await (await fetch(files[n])).blob(), { colorSpaceConversion: 'none' }), x = new OffscreenCanvas(b.width, b.height).getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); return { w: b.width, h: b.height, data: x.getImageData(0, 0, b.width, b.height).data }; };
+  if (!whole) return { info, files }; const [life, ground, clouds] = await Promise.all(['life.jpg', 'ground.jpg', 'clouds.jpg'].map(open)); return { info, files, maps: { life, ground, clouds } };
+}
 /// The body in other years, for view.age(). Its ground is that of the scene.
 function story(w) {
   const mine = home(w) === w; if (mine && !plans.has(w.id)) { const p = trace(w); plans.set(w.id, { plan: p, done: Promise.resolve(p), request: request(rows(w)), story: null, telling: null }); }
   const it = mine ? plans.get(w.id) : plan(w); if (!it) return Promise.resolve(null); return it.telling = it.telling || (async () => {
-    const p = await it.done; if (!p || !p.keys || p.keys.length < 2) return null; await Promise.all([need('atlas/time.js'), need('forge/remade.js')]); const view = scene(), g = await view.ground(w.id); if (!g) return null;
-    const { body: b } = rows(w), folk = rows(home(w)).body.numbers, leaf = n => folk.plants && folk.plants[n] && folk.plants[n].leafColor || null, height = await (await fetch(g.files['height.bin'])).arrayBuffer(), high = await window.GenesisTime.heights(new Blob([height])), seed = Number(BigInt(Math.round(b.numbers.seed)) % 2147483647n);
-    const size = b.radiusEarth ? null : { radiusKm: b.radiusKm, gravityG: b.numbers.gravityG };
+    const p = await it.done; if (!p || !p.keys || p.keys.length < 2) return null; await Promise.all([need('atlas/time.js'), need('forge/remade.js')]); const { body: b } = rows(w), g = b.globe && b.globe.files ? await drawn(b.globe, mine) : await scene().ground(w.id); if (!g) return null;
+    const folk = nums(rows(home(w)).body), leaf = n => folk.plants && folk.plants[n] && folk.plants[n].leafColor || null, height = await (await fetch(g.files['height.bin'])).arrayBuffer(), high = await window.GenesisTime.heights(new Blob([height])), seed = Number(BigInt(Math.round(nums(b).seed)) % 2147483647n);
+    const size = b.radiusEarth ? null : { radiusKm: b.radiusKm, gravityG: nums(b).gravityG };
     // A worker keeps the relief of one body: its maps are painted one after another, and the relief comes again when it has painted another body.
     const paint = m => { const l = crew(), one = l.reduce((a, c) => (c.queued || 0) < (a.queued || 0) ? c : a); one.queued = (one.queued || 0) + 1; const next = (one.last || Promise.resolve()).then(async () => { if (one.of !== w.id) { await one.ask({ height, width: high.w, seed, drift: null }); one.of = w.id; } return one.ask(m); }).finally(() => { one.queued--; }); one.last = next.catch(() => {}); return next; };
-    return it.story = window.GenesisRemade({ home: mine, id: w.id, key: 'works', plan: p, request: it.request, info: g.info, files: g.files, high, seed, radiusKm: b.radiusKm || b.radiusEarth * 6371, gravityG: b.numbers.gravityG, hands: few ? 1 : 2, leaf: { canopy: leaf('canopy'), ground: leaf('ground') }, folk, paint: ({ t, level, request, cover }) => paint({ paint: { t, level, cover }, ground: request, size, seed, ...(mine && { info: g.info, maps: g.maps }) }) });
+    return it.story = window.GenesisRemade({ home: mine, id: w.id, key: 'works', plan: p, request: it.request, info: g.info, files: g.files, high, seed, radiusKm: b.radiusKm || b.radiusEarth * 6371, gravityG: nums(b).gravityG, hands: few ? 1 : 2, leaf: { canopy: leaf('canopy'), ground: leaf('ground') }, folk, paint: ({ t, level, request, cover }) => paint({ paint: { t, level, cover }, ground: request, size, seed, ...(b.globe && b.globe.posed && { globe: b.globe.posed }), ...(mine && { info: g.info, maps: g.maps }) }) });
   })().catch(e => { it.telling = null; console.warn('works: ' + e.message); return null; });
 }
 
@@ -108,5 +151,5 @@ function line(w, y) {
   const own = s.native < .9 ? ' ' + T('Местной жизни кислород не подходит, она осталась в глубине.') : '';
   return { title, text: (l.length ? l.join(', ').replace(/^./, c => c.toUpperCase()) + '.' : '') + own, more: T('Климат каждого года посчитала модель. Принято нами: на этот мир уходит 8 % энергии народа, зеркал каждые 10 лет строят вдвое больше, растения занимают землю за века.') };
 }
-window.GenesisWorks = { home, line, plan, get year() { return year; } };
+window.GenesisWorks = { home, line, plan, people, get year() { return year; } };
 })();

@@ -203,6 +203,7 @@ yearIn.addEventListener('input', () => { const n = nation(); if (!n) return; con
 yearIn.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key], n = nation(); if (!d || !n) return; e.preventDefault(); const y = year || 0;
   if (e.shiftKey) { const l = [0, ...n.steps.map(s => s.year)].sort((p, q) => p - q), q = d < 0 ? l.filter(v => v < y).pop() : l.find(v => v > y); if (q != null) setYear(q); } else setYear(y + d * Math.max(10, Math.round((lastOf(n) - n.from) / 100))); });
 addEventListener('genesis:nation', e => { const h = e.detail && e.detail.world, at = window.GENESIS_EXPLORE && window.GENESIS_EXPLORE.at; if (!h) return;
+  if (world && world.set === 'mine' && !whose(world) && !Y.hidden) { turnYear(null); years(); if (!story) { el.hidden = true; world = null; } return; }      // its numbers were changed: that people is no more
   if (el.hidden || !world || world.id !== at) { const w = window.GENESIS_EXPLORE && window.GENESIS_EXPLORE.worlds.find(w => w.id === at); if (w && whose(w) && whose(w).id === h.id) come(w).catch(x => console.warn(x)); return; }
   if (whose(world) && whose(world).id === h.id) { if (!nation()) turnYear(null); else if (year != null) setYear(year); years(); } });
 
@@ -247,7 +248,7 @@ async function come(w) {
   if (w.past && w !== world) { if (t != null) set(null); el.hidden = true; }      // the history of a planet of one's own takes seconds to work out
   if (t != null && solar() && w.set === 'solar' && gone(w.id, t)) set(null);      // who asks for a world that is no more gets it as it is today
   await Promise.all([script('world/era.js'), script(sunny ? 'world/lives.js' : 'atlas/time.js')]); let b = where(w); const next = sunny ? GenesisStarLives.story(w) : w.past ? await w.past() : b ? await tale(b).catch(() => null) : null; if (me !== turn) return;
-  if (w.past) { if (!next) { el.hidden = true; world = null; return; } b = next.made.base; mine(next); }
+  if (w.past && next) { b = next.made.base; mine(next); } else if (w.past && !whose(w)) { el.hidden = true; world = null; return; }
   if (sunny && !next || !next && !sunny && w.set !== 'solar' && !whose(w)) { if (t != null) set(null); el.hidden = true; return; }      // a star of another sort: nobody has worked out its life here
   if (sunny && next === story && world) { world = w; shine.R = (w.radiusKm || 0) * 1000; shine.since = 0; el.hidden = false; dress(); if (t != null) draw(); else words(); return; }      // from star to star of one system the moment stays
   if (stars()) { story.set(null); view.lives(null); t = null; }
