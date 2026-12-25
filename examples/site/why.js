@@ -56,7 +56,11 @@ function rules(k) {
 const SAID = [[/^Тяжесть (велика|мала), поэтому (тело|ноги)/, 'weight'], [/^Светлая спина/, 'star'], [/^(Размах крыльев|Летает стаей)/, 'wings'], [/^Атмосфера здесь такая/, 'wings']];
 const life = file => { for (const w of Object.values(window.GENESIS_LIFE || {})) for (const b of w.beasts || []) if (b[0] === file && b[3]) return b[3]; return null; };
 // The model tells it with the numbers in place: they are taken out, so that one line of atlas/lang serves for every planet, and written the way of the language.
-const spoken = s => { const v = {}; let n = 0; const key = s.replace(/\u2212?\d+(,\d+)?/g, x => { const name = String.fromCharCode(97 + n++); v[name] = T.num(+x.replace('\u2212', '-').replace(',', '.'), 2); return '{' + name + '}'; }); return T(key, v); };
+// What has no line as a whole is told sentence by sentence, and there a span of time, a weight and a place are taken out too (src/Lives.h). tests/PeopleWords.cpp takes them out the same way.
+const UNIT = Object.fromEntries(`день дня дней,месяц месяца месяцев,год года лет,раз раза раз,кг,г,т,км`.split(',').flatMap(u => { const all = u.split(' '); return all.map(w => [w, [all[0], all[all.length - 1]]]); }));      // one, many
+const FIGURE = /(\u2212?\d+(?:,\d+)?)/g, MEASURE = /(\u2212?\d+(?:,\d+)?)(?: (день|дня|дней|месяцев|месяца|месяц|года|год|лет|раза|раз|кг|км|г|т)(?![а-яё]))?|(?:в толще воды|на дне|в земле|в воздухе|на суше)(?![а-яё])/g;
+const taken = (s, what) => { const v = {}; let n = 0; const key = s.replace(what, (all, figure, unit) => { const name = String.fromCharCode(97 + n++), x = figure && +figure.replace('\u2212', '-').replace(',', '.'), u = UNIT[unit]; v[name] = !figure ? T(all) : !u ? T.num(x, 2) : T('{x} ' + u[x === 1 ? 0 : 1], { x: T.num(x, 2) }); return '{' + name + '}'; }); return [key, v]; };
+const spoken = s => { const [key, v] = taken(s, FIGURE); if (T.code === 'ru' || T(key) !== key) return T(key, v); return s.split('. ').map(q => T(...taken(q, MEASURE))).join(/^(ja|zh)/.test(T.code) ? '。' : '. '); };
 const thought = ([part, text]) => ({ topic: spoken(part), text: spoken(text).replace(/^./, c => c.toUpperCase()).replace(/([^.!?。])$/, '$1' + (/^(ja|zh)/.test(T.code) ? '。' : '.')), from: 'model' });
 function reasons(k) {
   const own = life(k.file), one = (topic, text, from) => ({ topic: T(topic), text: T(text), from });

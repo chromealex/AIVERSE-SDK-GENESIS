@@ -80,6 +80,7 @@ struct Form {
     int legs=0, legKind=0; double reach=.3, leg=.05, knee=.3; int toes=3;       // all legs; kind: 1 with joints, 2 soft, 3 hard and pointed, 4 roots; reach: how far they stand out; knee: how high it goes
     int arms=2, armKind=1, tips=3, spare=0; double arm=.5, armThick=.03, armAt=.62, fan=.9;     // arms: those that work, 1 to 4; kind: 1 with joints, 2 soft, 3 with a pincer, 4 a branch; spare: more round the body; armAt: how far up the body
     int eyes=2; double eyeOut=.45, eyeUp=.15, stalk=0; bool ring=false;         // eyeUp: of the head; stalk: of the height; ring: evenly all round
+    double swims=0; int gills=3;                                                        // one that lives in the water and never stood: fins on the flanks of that length and round the tail, gills behind the head
     double shell=0, crest=0, sac=0, beard=0, vane=0, lift=0;                    // lift: how high it hangs over the ground
     int crests=0, beards=0, vanes=0, leaves=0, swarm=1; bool suckers=false, still=false;      // swarm: of how many bodies one mind is made
     double rock=0; int drums=0, crown=0; bool alike=false;      // rock: a crust of mineral slabs; drums: round skins it hears with; crown: feelers that rise round the top; alike: every limb is a leg and an arm
