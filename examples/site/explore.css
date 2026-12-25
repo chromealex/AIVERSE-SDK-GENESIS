@@ -45,7 +45,7 @@
 .pull{--glass-r:26px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px}
 .lift button{width:44px;height:44px;border-radius:50%;border:0;background:#ffffff24;box-shadow:inset 0 1px 1px #ffffff70;font-size:24px;line-height:1;color:#fff}.lift button:hover{background:#fff;color:#000}
 .rod{position:relative;width:44px;height:min(30vh,280px);cursor:ns-resize;touch-action:none}.rod::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:2px;background:#ffffff40}
-.rod i{position:absolute;left:12px;width:20px;height:20px;margin-top:-10px;border-radius:50%;background:var(--star);top:0;pointer-events:none}
+.rod i{position:absolute;left:12px;width:20px;height:20px;margin-top:-10px;border-radius:50%;background:var(--star);top:0}
 .rod span{position:absolute;right:38px;font-size:12px;line-height:1;margin-top:-6px;color:#c5cfe4;white-space:nowrap;text-shadow:0 0 6px #000;opacity:0;transition:opacity .3s;pointer-events:none}.explore.near .rod span,.lift:hover .rod span{opacity:1}
 .lift output{width:52px;display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 0 3px #000,0 0 8px #000}.lift output b{font-size:16px;font-weight:600;line-height:1.2;transition:font-size .4s}.lift output small{font-size:13px;line-height:1.2;color:#d3dbec}.lift output small.why{white-space:normal;text-align:right;width:min(210px,46vw)}.explore.near .lift output b{font-size:26px}.explore.near .lift output small{font-size:14px;color:#fff}
 .foot{position:absolute;z-index:3;left:36vw;right:calc(var(--edge) + clamp(330px,27vw,430px) + 90px);bottom:18px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;pointer-events:none}

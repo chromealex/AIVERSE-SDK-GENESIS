@@ -463,11 +463,14 @@ for(const n of ['pointerup','pointercancel','lostpointercapture'])$('#lift').add
 $('#lift').addEventListener('contextmenu',e=>e.preventDefault());
 $('#lift').addEventListener('click',e=>{const b=e.target.closest('[data-zoom]'),v=active();if(!b||!v||longer){longer=false;return;}let n=calm?1:14;const f=Math.pow(+b.dataset.zoom,1/n);(function go(){v.zoom(f);if(--n>0)requestAnimationFrame(go);})();});
 { // the rod: pull the bead down to come down
-  const rod=$('#rod');let held=false,want=0,run=0;
-  const step=()=>{run=0;const v=active();if(!v)return;if(v.sink&&v.state().level!=null){if(Math.abs(level-want)>.002){v.sink(want);height(v);}if(held||Math.abs(level-want)>.004)run=requestAnimationFrame(step);return;}const R=body(),span=Math.log(Math.max(R*2.2,v.far||0))-Math.log(1.5),d=(level-want)*span;if(Math.abs(d)>.04){v.zoom(Math.exp(clamp(d,-.35,.14)));height(v);if(held||Math.abs(d)>.05)run=requestAnimationFrame(step);}else if(held)run=requestAnimationFrame(step);};
-  const move=e=>{const r=rod.getBoundingClientRect();want=1-clamp((e.clientY-r.top)/r.height,0,1);if(!run)run=requestAnimationFrame(step);};
+  const rod=$('#rod');let held=false,want=0,run=0,drawn=-1,at=0,until=0;
+  // One step for each picture that was drawn: where the camera is, is known only from there. A page that steps more often than the scene draws would count the same way twice, run past the goal and come back.
+  const step=()=>{run=0;const v=active();if(!v)return;const s=v.state(),more=()=>{if(held||performance.now()<until)run=requestAnimationFrame(step);};if(v.sink&&s.level!=null){if(Math.abs(level-want)>.002){v.sink(want);height(v);}if(held||Math.abs(level-want)>.004)run=requestAnimationFrame(step);return;}
+    const now_=performance.now();if(s.frames!=null&&s.frames===drawn&&now_-at<1500)return more();const dt=clamp((now_-at)/1000,.008,.12);drawn=-1;at=now_;height(v);
+    const R=body(),span=Math.log(Math.max(R*2.2,v.far||0))-Math.log(1.5),d=(level-want)*span;if(Math.abs(d)>.04){drawn=s.frames;v.zoom(Math.exp(clamp(d*(1-Math.exp(-9*dt)),-12*dt,8*dt)));more();}else if(held)more();};
+  const move=e=>{const r=rod.getBoundingClientRect();want=1-clamp((e.clientY-r.top)/r.height,0,1);until=performance.now()+3000;if(!run)run=requestAnimationFrame(step);};
   rod.addEventListener('pointerdown',e=>{held=true;rod.setPointerCapture(e.pointerId);move(e);});rod.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&!e.buttons)held=false;if(held)move(e);});
-  for(const n of ['pointerup','pointercancel','lostpointercapture'])rod.addEventListener(n,()=>{held=false;});addEventListener('blur',()=>{held=false;});
+  for(const n of ['pointerup','pointercancel','lostpointercapture'])rod.addEventListener(n,()=>{if(held)until=performance.now()+3000;held=false;});addEventListener('blur',()=>{held=false;});
 }
 // Down from a chapter of the atlas and back to the same chapter, by the light that was there: the button, O, Esc and the arrow of the browser.
 let descent=null;const homeward=()=>{$('#home').firstChild.nodeValue=T(descent?'Вернуться в атлас':now&&now.deep?'Вернуться':'Вернуться на орбиту');};
