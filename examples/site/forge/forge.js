@@ -2,7 +2,7 @@
 // stands at once in the common scene, on true orbits. GENESIS answers for each world what its climate is, orbits.js whether the orbits hold.
 // Everything here is computed, nothing is measured, and the panel says so.
 //
-//   const forge = await GenesisForge({box, before, scene, now, need, changed, choose, calm});
+//   const forge = await GenesisForge({box, before, scene, now, need, changed, stands, choose, calm});
 //   forge.worlds                    what stands on the wheel: the star, its planets and their moons, set 'mine'
 //   forge.system()                  the same for the scene (view.system of docs/world-viewer.md)
 //   forge.show(world), forge.hide() the tab is open and this world is chosen; the tab is closed
@@ -10,6 +10,7 @@
 //   forge.speak()                   the words in another language
 //
 // box: the screen; before: the element the panels stand before; scene(): the 3D scene or null; now(): the chosen world; changed(id): the worlds are others, id is chosen;
+// stands(): the scene has the system as it is now, with its new grounds;
 // choose(id): somebody picked a world here. What a system is and how it is written down: system.js. What it obeys: orbits.js. The counting: model.js.
 'use strict';
 window.GenesisForge = async o => {
@@ -159,7 +160,7 @@ function system(q = sys, still = true) {
 }
 let quickAt = 0, wanted = 0; const view = () => { const s = o.scene(); return s && s.view; };
 const there = () => { const v = view(); return v && v.others && v.others[STAR]; };
-function send(quick, q = sys) { const v = view(); if (!open || !there() || !v.system) return; if (!quick) return v.system(system(q)).catch(e => console.warn(e)); wanted = q; const t = performance.now(); if (t - quickAt < 50) return; quickAt = t; v.system(system(q, false), true).catch(e => console.warn(e)); }
+function send(quick, q = sys) { const v = view(); if (!open || !there() || !v.system) return; if (!quick) return v.system(system(q)).then(() => o.stands && o.stands()).catch(e => console.warn(e)); wanted = q; const t = performance.now(); if (t - quickAt < 50) return; quickAt = t; v.system(system(q, false), true).catch(e => console.warn(e)); }
 
 // ---- after each change ------------------------------------------------------------------------------------------------------------
 let settling = 0, turn = 0, open = false, busy = 0; const made = new Map();
