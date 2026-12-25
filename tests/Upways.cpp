@@ -17,7 +17,7 @@ int main() {
         const auto roads=upways::roads(q.home,q.seed,p), again=upways::roads(q.home,q.seed,p); std::set<std::uint32_t> ids; int could=0; need(roads.size()==again.size(),q.name,"the same again");
         for (std::size_t i=0;i<roads.size();++i) { const auto& r=roads[i]; const auto& o=r.way.option; ids.insert(o.id); need(o.id>=1 && o.id<=1023,q.name,"an id Choice.h can keep"); need(o.id==again[i].way.option.id && o.cost==again[i].way.option.cost,q.name,"the same again"); need(!o.ru.empty() && !o.en.empty(),q.name,"has words"); if (o.no!=weigh::No::None) continue;
             ++could; need(std::isfinite(o.cost+o.joule+r.way.waste) && o.cost>0,q.name,"numbers"); need(r.share>0 && r.share<1,q.name,"less arrives than starts"); need(r.way.waste>1,q.name,"more force is spent than is in the orbit"); need(o.asks[int(weigh::Skill::Reckon)]>0 && o.asks[int(weigh::Skill::Sky)]>0,q.name,"nobody comes to orbit without reckoning");
-            if (r.gives && r.gives<7) need(r.exhaust<=std::sqrt(2*thrust::kBond[std::size_t(r.gives-1)].joule),q.name,"no more pace than there is in the fuel"); }
+            if (r.gives && r.gives<7) need(r.exhaust<=std::sqrt(2*thrust::bond(r.gives-1).joule),q.name,"no more pace than there is in the fuel"); }
         need(ids.size()==roads.size(),q.name,"every kind has its own id"); need(could>=5,q.name,"more than one way");
     }
     // The Earth: rockets as we know them. One to three parts in a hundred arrive with spirit, in some stages; one stage of powder never does.

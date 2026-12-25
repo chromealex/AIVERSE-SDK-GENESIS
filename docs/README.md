@@ -62,7 +62,7 @@ Labels:
 | What the model of peoples is still given by hand, and what is to take its place | marks `GIVEN(` in `src/` | list | [given.md](given.md) *RU* |
 | Technology out of what nature does: what takes the place of electricity | `src/Phenomena.h` | experimental | [phenomena.md](phenomena.md) *RU* |
 | Metal from asteroids: whether it pays a people, and what it does it with | `src/Skymetal.h` | experimental | [skymetal.md](skymetal.md) *RU* |
-| Engines a people comes to by itself, chemical and not | `src/Thrust.h` | experimental | [engines.md](engines.md) *RU* |
+| Engines a people comes to by itself, chemical and not, and their fuels | `src/Thrust.h`, `src/Fuels.h` | experimental | [engines.md](engines.md) *RU* |
 | Ways off a planet, put together out of parts | `src/Upways.h`, `src/Fuels.h` | experimental | [upways.md](upways.md) *RU* |
 | Tools, clothes and carriage a people comes to by itself | `src/Goods.h`, `src/Carriage.h` | experimental | [goods.md](goods.md) *RU* |
 | Devices out of mechanics alone, and what a people can do in a year | `src/Devise.h` | experimental | [devise.md](devise.md) *RU* |
