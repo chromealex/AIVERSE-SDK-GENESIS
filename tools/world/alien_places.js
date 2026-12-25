@@ -1,16 +1,16 @@
 // node tools/world/alien_places.js SITE [life-nox,...] [nox.rotor,...] > examples/site/alien/places.json: where the creatures of «Неземная жизнь» stand (docs/alien-systems.md).
-// SITE is a finished site (examples/site.py). The scene itself is asked for the nearest herd of every kind from six places of each planet, so run it again
+// SITE is a finished site (examples/site.py), or the address of tools/bench/site_serve.mjs. The scene itself is asked for the nearest herd of every kind from six places of each planet, so run it again
 // after a change of the ground, the seeds or fauna.json. Rows [lat, lon, distance, tilt]; the first three are a third of the planet apart.
-const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), root = path.resolve(process.argv[2]);
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), live = /^http/.test(process.argv[2]), root = path.resolve(process.argv[2]);
 const TYPE = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
 const server = http.createServer((q, r) => { let f = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html'; fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); });
 server.listen(0, '127.0.0.1', async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), out = {};
-  const { systems } = JSON.parse(fs.readFileSync(path.join(root, 'alien/systems.json'))), worlds = systems.flatMap(s => s.planets.flatMap(p => [p, ...p.moons || []])).filter(w => w.numbers && w.numbers.stage === 'animals');
+  const { systems } = JSON.parse(fs.readFileSync(live ? path.join(__dirname, '../../examples/site/alien/systems.json') : path.join(root, 'alien/systems.json'))), worlds = systems.flatMap(s => s.planets.flatMap(p => [p, ...p.moons || []])).filter(w => w.numbers && (w.numbers.stage === 'animals' || w.numbers.cast));
   for (const id of (process.argv[3] || worlds.map(w => w.id).join()).split(',')) {
     const p = await b.newPage({ viewport: { width: 320, height: 200 } }), body = worlds.find(q => q.id === id), locked = body.numbers.locked;
     await p.addInitScript(() => addEventListener('genesis:land', e => { window.seen = e.detail; }));
-    await p.goto(`http://127.0.0.1:${server.address().port}/#${id}`); await p.waitForFunction(k => window.seen && window.seen.world.id === k && window.seen.view.fauna && window.seen.view.fauna.kinds.some(q => q.made), id, { timeout: 240000 });
+    await p.goto(`${live ? process.argv[2].replace(/\/$/, '') : 'http://127.0.0.1:' + server.address().port}/#${id}`); await p.waitForFunction(k => window.seen && window.seen.world.id === k && window.seen.view.fauna && window.seen.view.fauna.kinds.some(q => q.made), id, { timeout: 240000 });
     const from = locked ? [[8, -38], [30, 14], [-32, 30], [-12, 40], [34, -28], [-34, -20]] : [[12, 0], [-14, 120], [20, -120], [-30, 60], [34, 180], [-24, -60]];
     const kinds = await p.evaluate(() => window.seen.view.fauna.kinds.map(({ file, made }) => ({ file, made })));
     for (const k of kinds.filter(k => !process.argv[4] || process.argv[4].split(',').some(f => k.file.startsWith(f)))) {

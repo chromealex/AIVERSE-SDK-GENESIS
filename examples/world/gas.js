@@ -205,20 +205,35 @@ function map(q, list, storms, R0, tears, W, H) {
   return { width: W, height: H, rgba };
 }
 
+/* A giant with a layer one can breathe in, which nature does not make: nitrogen and oxygen are heavier than hydrogen and would sink (docs/eola.md).
+ * gas.breath: { bar, kelvin } of the height where people live. The air is the Earth's from there up and down, warmer below by the dry adiabat, never colder than 210 K. */
+function breathing(g) {
+  const { bar, kelvin } = g.breath, rows = [], from = Math.log(2e-4), to = Math.log(1000), n = 300;
+  for (let i = 0; i < n; i++) { const p = Math.exp(mix(from, to, i / (n - 1))); rows.push([p, Math.max(kelvin * (p / bar) ** (p < bar ? .19 : .24), 210)]); }
+  const q = (k, colour) => ({ ...MATTER[k], colour }), l = (k, colour, name, en, note, topBar, baseBar, tau, cover, kind, more) => ({ q: q(k, colour), name, en, note, topBar, baseBar, tau, kind, cover, tint: [1, .985, .96], absorb: [.0005, .001, .002], lightning: false, basis: 'computed', ...more });
+  const list = [
+    { name: 'Дымка', en: 'Haze', note: 'Тонкая дымка над облаками.', topBar: .06, baseBar: .30, tau: .12, drawn: .5, kind: 'haze', tint: [1, 1, 1], absorb: [.001, .002, .004], basis: 'computed' },
+    l(3, [.80, .72, .66], 'Перистые облака', 'Cirrus', 'Тонкие полосы льда высоко над городом.', .36, .50, .5, .35, 'cirrus'),
+    l(3, [.78, .68, .58], 'Облачная палуба', 'Cloud deck', 'Вода, как на Земле. Из палубы поднимаются башни до высоты города.', bar * 1.10, bar * 1.75, 30, .72, 'cumulus'),
+    l(3, [.44, .30, .24], 'Грозовые башни', 'Storm towers', 'Глубже жарко и темно, там идут дожди и бьют молнии.', bar * 2.6, bar * 7, 40, .6, 'tower', { lightning: true, tint: [.96, .84, .72], absorb: [.002, .006, .014] })];
+  return { a: { rows, mu: 28.9, m: 0, G: g.gravityG * 9.80665, inner: 120, deep: true }, list, soot: 0, pal: [[.80, .74, .70], [.24, .34, .45], [.40, .55, .52], [.44, .40, .55]] };
+}
+
 function of(planet, star, wide = 512) {
-  const g = planet.gas, name = planet.id + (g.seed ?? ''), a = air(g, planet.id), { list, soot } = decks(a, g), R0 = planet.radiusEarth * 6.371e6, luck = dice(hash(name) ^ 0x2c1b3c6d), scale = R * a.rows.find(r => r[0] >= 1)[1] / (a.mu * 1e-3 * a.G);
+  const g = planet.gas, name = planet.id + (g.seed ?? ''), own = g.breath && breathing(g), a = own ? own.a : air(g, planet.id), { list, soot } = own || decks(a, g), R0 = planet.radiusEarth * 6.371e6, luck = dice(hash(name) ^ 0x2c1b3c6d), scale = R * a.rows.find(r => r[0] >= 1)[1] / (a.mu * 1e-3 * a.G);
   // Heavy planets turn faster (Snellen and others 2014); by how much one differs from the next is a guess.
   const hours = g.hours || +clamp(10.5 * (g.massEarth / 318) ** -.12 * mix(.62, 1.7, luck()), 5, 24).toFixed(1);
   // Cold giants: tens of metres a second to four hundred; where one side always looks at the star, kilometres a second (Showman and others).
   const wind = g.locked ? mix(150, 2400, smooth(300, 1500, g.teqK)) * mix(.75, 1.2, luck()) : mix(45, 420, luck() ** 1.8), c = colours(a, list, soot, g, star), omega = 2 * Math.PI / (hours * 3600), n = clamp(Math.sqrt(2 * omega * R0 / wind) * .62, 1.3, 11);
-  const q = character(g, name, soot, c), swirl = clamp((1.25 - hours / 60) * mix(.45, 1.1, luck()) * (1 - .6 * q.veil), g.locked && hours > 60 ? 0 : .1, 1), bold = clamp((.25 + .6 * swirl) * mix(.6, 1.15, luck()) * (1 - .55 * q.veil), .08, .95);
+  const q = character(g, name, soot, c); if (own) q.pal = own.pal;
+  const swirl = clamp((1.25 - hours / 60) * mix(.45, 1.1, luck()) * (1 - .6 * q.veil), g.locked && hours > 60 ? 0 : .1, 1), bold = clamp((.25 + .6 * swirl) * mix(.6, 1.15, luck()) * (1 - .55 * q.veil), .08, .95);
   const bands = belts(n, q), storms = spots(R0, wind, q, bands, swirl), rows = []; for (let i = 0; i < a.rows.length; i += 6) rows.push(a.rows[i].map(v => +v.toPrecision(5)));
   const deck = list.map(({ q, ...l }) => l), unlike = (v, k) => v.map((x, i) => clamp(x * k[i], .02, 1)), [light, dark, , cold] = q.pal;
   return {
     dayHours: g.locked ? null : hours, detail: [.007, (.06 + .07 * swirl) * (1 - .5 * q.veil), 1.6 + 1.6 * (1 - swirl)], haze: blend([.45, .58, .85], [.8, .7, .5], clamp(soot * .7 + q.veil * .25, 0, 1)), rim: clamp(2.2 * scale / R0, .0006, .013), mapGain: 1.05, ringGain: 1,
     storm: [swirl, bold], tones: [unlike(dark, [.42, .36, .3]), unlike(cold, [.32, .4, .5]), unlike(light, [1.08, 1.05, 1]), unlike(blend(cold, light, .6), [1, 1.02, 1.06])], seed: (1 + q.seed % 16000) * 1024, lean: q.lean, spots: storms,
     ...(c.own && { glow: [...c.own, g.locked ? .02 + .5 * smooth(2600, 4500, g.teqK) : 1] }),
-    giant: { profile: rows, measuredTo: 0, mu: a.mu, helium: .15, gravity: a.G, endBar: 10000, wind: [[.5, Math.round(wind)]], windNote: 'computed', methane: clamp(5e-4 * 10 ** a.m, 0, g.teqK > 200 ? .006 : .015) * (1 - smooth(900, 1200, g.teqK)), sunlight: g.fluxEarth, layers: deck, inside: inside(g, a, R0) },
+    giant: { ...(own && { breath: true }), profile: rows, measuredTo: 0, mu: a.mu, helium: .15, gravity: a.G, endBar: 10000, wind: [[.5, Math.round(wind)]], windNote: 'computed', methane: own ? 0 : clamp(5e-4 * 10 ** a.m, 0, g.teqK > 200 ? .006 : .015) * (1 - smooth(900, 1200, g.teqK)), sunlight: g.fluxEarth, layers: deck, inside: inside(g, a, R0) },
     map: map(q, bands, storms, R0, .6 + swirl, wide, wide), notes: { innerK: Math.round(a.inner), heavy: +(10 ** a.m).toFixed(1), scaleKm: Math.round(scale / 1000), windMs: Math.round(wind), hours, bands: bands.length, look: q.kind, veil: +q.veil.toFixed(2), storms: storms.length, basis: 'computed' }
   };
 }
