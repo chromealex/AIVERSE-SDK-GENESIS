@@ -77,7 +77,7 @@ inline Species kindredOf(const Input& in, const kindred::Traits& t, int guise) {
         f.fingers=4; f.broad=1; f.neck=.040; f.tail=(woman ? .30 : old ? .40 : .34); f.heel=.205; f.hand=1.05; f.foot=1; f.hem=0; f.marks=.7; c.belly=tone(V{.55,.45,.42},0,.75,.30); c.base=tone(V{.34,.24,.26},0,1,.15); c.mark=tone(V{.050,.030,.034},0,1.1,guise==P::Man ? .030 : .042); c.accent=tone(V{.17,.060,.062},0,1.,.060); f.horn=V{.40,.31,.22}; f.blood=V{.50,.20,.20}; }
     f.garb=t.stage>=sapience::Stage::toolMaker; f.strap=all.luck(.4); f.furs=t.warmC<8 && !fur; c.speed=.45*std::sqrt(c.gravity*c.hip); s.massKg=t.massKg*(child ? .33 : woman ? .86 : 1); s.density=1; s.least=1; s.most=guise==P::Man || guise==P::Woman ? 3 : 1; s.share=16; s.warm={t.coldC,t.hotC}; s.cover={0,1}; s.trees={0,.6}; return s; }
 /// All of them, for a planet that has them; empty else.
-inline std::vector<Species> kindredFor(const Input& in) { std::vector<Species> o; const auto t=kindred::look(in.planet,in.seed,in.starK,in.ageGyr,in.folk || in.small || !in.cast.empty()); if (t.present || in.hive) for (int g:{creature::hominid::Man,creature::hominid::Woman,creature::hominid::Elder,creature::hominid::Child}) o.push_back(kindredOf(in,t,g)); return o; }
+inline std::vector<Species> kindredFor(const Input& in) { std::vector<Species> o; const auto t=kindred::look(in.planet,in.seed,in.starK,in.ageGyr,in.folk || in.small || !in.cast.empty(),in.hive); if (t.present) for (int g:{creature::hominid::Man,creature::hominid::Woman,creature::hominid::Elder,creature::hominid::Child}) o.push_back(kindredOf(in,t,g)); return o; }
 
 /// Their homes: giant trees round a glade, with decks, huts and stairs in the crown. How high a trunk may stand is set by gravity.
 inline Species homes(const Input& in) {

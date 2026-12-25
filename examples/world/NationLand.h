@@ -30,7 +30,7 @@ inline nation::Land nationLand(const planet::Surface& s, const made::B::Input& i
 struct Peopled { std::shared_ptr<const planet::Surface> ground; nation::Land land; nation::History history; };      // ground: the map of the history, if land asks it
 inline constexpr int kWide=1024;
 inline Peopled peopled(std::string_view text, int moons=0) {
-    Peopled o; const planet::Json numbers(text); made::B::Input in; if (!made::read(numbers,in)) return o; const double age=numbers.number("make.ageGyr",4.57); const auto folk=aiverse::genesis::kindred::look(in.planet,in.seed,in.starK,age,in.folk || in.small); if (!folk.present) return o;
+    Peopled o; const planet::Json numbers(text); made::B::Input in; if (!made::read(numbers,in)) return o; const double age=numbers.number("make.ageGyr",4.57); const auto folk=aiverse::genesis::kindred::look(in.planet,in.seed,in.starK,age,in.folk || in.small,in.hive); if (!folk.present) return o;
     { const auto m=planet::imagine(text,kWide); if (m.globe.empty()) return o; const int w=m.width; o.ground=planet::open({m.globe,w,w/2,m.relief.data(),{w/2,w/4,nullptr,m.life},{w/2,w/4,nullptr,m.ground},{},{}}); if (!o.ground) return o; }
     o.land=nationLand(*o.ground,in,age,numbers.word("plants.ground.habit")=="mat" ? numbers.number("plants.ground.cover") : 0,moons); o.history=nation::history(o.land,folk); return o;
 }

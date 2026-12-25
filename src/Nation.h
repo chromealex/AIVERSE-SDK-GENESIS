@@ -289,6 +289,7 @@ inline Ways choose(const Land& land, const kindred::Traits& folk, const std::vec
     const bool fire=folk.fire && land.oxygenPermille>=130; const double g=land.gravityG; const auto luck=[&](int i) { return .22*chance(seed,60,std::uint64_t(i)); };
     const double want[6]{fire ? .62 : 0,(fire ? .25 : .72)+.25*std::max(wood,land.mats),1.15*ramp(.72,.34,g),1.2*std::max(ramp(.2,.6,ice),ramp(3,-9,warm)),std::max(ramp(25,37,warm),.75*ramp(1.35,2.1,g))+.2*rock-.1,.95*ramp(.55,.95,shore)*(land.rainMm>300 ? 1 : .8)};
     int c=0; double top=-1; for (int i=0;i<6;++i) if (const double w=want[i]>0 ? want[i]+luck(i) : 0; w>top) { top=w; c=i; }
+    if (folk.hive) return {Craft::Grown,Force::Sap,Carry::Gliders,Talk::Flash,Glow::Living,Shape::Cells};      // all it has is grown, and it speaks with its crests
     Ways o; o.craft=Craft(c); const bool air=land.airPa>3e4, young=land.ageGyr<5; const double coin=chance(seed,61);
     switch (o.craft) {
         case Craft::Cast: o={o.craft,young && coin<.5 ? Force::Heat : Force::Sun,rock<.5 || g<.9 ? Carry::Hoops : Carry::Striders,Talk::Flash,coin<.5 ? Glow::Ember : Glow::Mirror,Shape::Star}; break;

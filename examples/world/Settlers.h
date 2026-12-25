@@ -4,6 +4,7 @@
 #include "Abodes.h"
 #include "Bustle.h"
 #include "Dwellers.h"
+#include "HiveFolk.h"
 #include "Paving.h"
 #include "Township.h"
 
@@ -30,13 +31,14 @@ public:
     const Dwellers& life() const { return life_; }
     const Haul& haul() const { return haul_; }
     /// Metres from the edge of the town, 1e300 on another body.
+    bool hive() const { return body_>=0 && town_.folk.hive; }
     double away(int body, Vec eye) const { return body!=body_ ? 1e300 : std::max(0.,planet::length(eye-up_*radius_)-town_.homes.radius); }
     Point place(Vec at) const { const Vec d=planet::normalize(at); const double u=std::max(planet::dot(d,up_),.1); return {planet::dot(d,x_)*radius_/u,planet::dot(d,y_)*radius_/u}; }
     Vec over(double x, double z) const { return planet::normalize(up_*radius_+x_*x+y_*z); }
 
     /// One frame. look: the bodies as the herd knows them, -1 while they are not here; stride(kind): metres of one cycle of its walk. The list holds until the next call.
     template<class Stride> const std::vector<Beast>& step(double dt, const Now& now, const Ground& ground, const Dwellers::Look& look, const Stride& stride, const std::vector<Vec>& hunters={}) {
-        shown_.clear(); noises_.clear(); if (body_<0 || away(body_,now.eye)>kFar) return shown_;
+        shown_.clear(); noises_.clear(); if (body_<0 || away(body_,now.eye)>kFar) return shown_; if (hive()) { swarm(now,look,stride); return shown_; }
         // The hour by the star over the town, so the day of the people is the day one sees.
         const double high=std::asin(std::clamp(planet::dot(now.sun,up_),-1.,1.))*180/planet::kPi; sky_.hour=now.hour; sky_.day=std::int64_t(now.day); sky_.warm=now.warm; sky_.rain=now.rain; sky_.storm=now.storm; sky_.dark=std::clamp(.5-high/12,0.,1.); sky_.star=std::atan2(planet::dot(now.sun,x_),planet::dot(now.sun,y_));
         if (!laid_ && std::isfinite(ground.height(up_))) { laid_=true; const auto h=[g=ground.height,this](double x, double z) { const double v=g(over(x,z)); return std::isfinite(v) ? v : 0; }; haul_.set(town_.plan,town_.era,town_.ways,town_.folk,{h,[w=ground.water,this](double x, double z) { return w(over(x,z)); }},town_.year);
@@ -59,6 +61,13 @@ public:
     Paving::What paved(int body, Vec d) const { if (body!=body_ || !abodes) return Paving::Wild; const int g=abodes->ground(body,d); return g==1 ? Paving::Hard : g==3 ? Paving::Hard : Paving::Wild; }
 
 private:
+    /// The people of a hive, from the clock (HiveFolk.h), on the floor of its city.
+    template<class Stride> void swarm(const Now& now, const Dwellers::Look& look, const Stride& stride) {
+        if (!abodes) return; const double high=std::asin(std::clamp(planet::dot(now.sun,up_),-1.,1.))*180/planet::kPi; abodes->awake=std::clamp(.5-high/12,0.,1.); if (away(body_,now.eye)>0) return; const auto at=place(now.eye);
+        for (const auto& q:hivefolk::about(at.x,at.z,now.seconds,town_.homes.whole,town_.homes.seed)) { Beast b; b.kind=q.caste==hivefolk::Carrier ? look.child : q.caste==hivefolk::Keeper ? look.elder : look.grown[q.caste==hivefolk::Speaker]; if (b.kind<0) continue; b.dir=over(q.x,q.y); double h=0; if (!abodes->floor(body_,b.dir,h)) continue;
+            b.id=0xa0000000u+q.id; b.flies=true; b.high=h; b.led=true; b.size=float(q.size); b.phase=q.walked/std::max(stride(b.kind)*b.size,.05); static constexpr Deed as[]{Deed::Stand,Deed::Walk,Deed::Carry,Deed::Talk,Deed::Work,Deed::Build}; b.was=b.act=as[int(q.does)]; const float t=float(.92+.16*(q.id*2654435761u>>24)/255.); b.tint[0]=b.tint[1]=b.tint[2]=t;
+            Vec e=planet::cross({0,1,0},b.dir); e=planet::length(e)>1e-9 ? planet::normalize(e) : Vec{1,0,0}; const Vec n=planet::cross(b.dir,e), w=x_*std::cos(q.turn)+y_*std::sin(q.turn); b.heading=std::atan2(planet::dot(w,e),planet::dot(w,n)); shown_.push_back(b); }
+    }
     /// A blow falls when the arm in the picture comes down: the clips of src/Hominid.h, their length and where in them it lands, on the clock Herd.h plays them by.
     void heard(const Now& now, double dt) {
         const double was=now.seconds-dt; if (!(dt>0) || dt>.5) return; const auto falls=[&](const Beast& b, double length, double at) { const double own=b.id*.37-at; return std::floor(now.seconds/length+own)>std::floor(was/length+own); };
