@@ -25,7 +25,7 @@ void body(const std::string& who, const made::G::Form& form, bool flies) {
     const auto m=made::G::make(form,1); const auto& b=m.body; check(b.copies.size()>=4,who+": copies"); check(b.bones.size()<=std::size_t(made::G::kJoints+1),who+": "+std::to_string(b.bones.size())+" joints");
     std::size_t before=~std::size_t(0); for (std::size_t l=0;l<b.copies.size();++l) { std::size_t faces=0; for (const auto& s:b.copies[l]) { faces+=s.faces.empty() ? std::size_t(std::max(0,s.rows-1)*std::max(0,s.cols-1)*2) : s.faces.size();
             for (const auto& p:s.points) { double sum=0; for (int k=0;k<4;++k) { sum+=p.weight[k]; if (p.weight[k]>0 && p.joint[k]>=b.bones.size()) { check(false,who+": a joint that is not there"); return; } } if (!std::isfinite(p.p.x+p.p.y+p.p.z+p.n.x+p.n.y+p.n.z) || std::fabs(sum-1)>1e-3) { check(false,who+": a point that is not a point"); return; } } }
-        check(faces>0 && faces<=before,who+": copy "+std::to_string(l)+" has "+std::to_string(faces)+" faces"); if (l==0) check(faces<=42000,who+": "+std::to_string(faces)+" faces near by"); before=faces; }
+        check(faces>0 && faces<=before,who+": copy "+std::to_string(l)+" has "+std::to_string(faces)+" faces"); if (l==0) check(faces<=30000,who+": "+std::to_string(faces)+" faces near by"); before=faces; }
     bool moves=false; for (const auto& c:b.clips) moves|=c.name==(flies ? "Fly" : "Walk") || c.name=="Walk"; check(moves,who+": does not move"); check(b.speed>0 && std::isfinite(b.speed),who+": speed");
 }
 
