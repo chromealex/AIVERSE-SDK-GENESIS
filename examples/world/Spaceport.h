@@ -1,0 +1,345 @@
+#pragma once
+// A layer of the world viewer: the rockets of an invented people. A pad on the ground, a rocket as large as its planet asks for (src/Rocketry.h), its flame
+// and its smoke, stages that fall away, what it brings up. Everything of a launch is a function of the seconds since lift-off, so it can be run at any speed,
+// stopped and run back. Forms: RocketForm.h. Assumptions, what is counted and what is drawn: docs/spaceflight.md.
+#include "Air.h"
+#include "Layer.h"
+#include "Orbits.h"
+#include "RocketForm.h"
+#include "Shade.h"
+#include "Volume.h"
+#include "engine/render/Shaders.h"
+#include <cstring>
+#include <functional>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace genesis::world {
+
+struct SpaceportSpec {
+    double lat=0, lon=0, turn=90;           // of the pad; degrees from north the rocket leans to: 90 is where the planet turns to
+    unsigned people=1; double load=7;       // tonnes to a low orbit
+    rocket::flight::World world; float soil[3]{.30f,.22f,.14f};
+    bool wet=true;                          // there is water to throw under the flame: the cloud at the pad is steam, else dust
+};
+
+class Spaceport final : public Layer {
+public:
+    using Height=std::function<double(int body, Vec direction)>;        // of the ground over the radius, m; NaN while nobody knows
+    static constexpr double kSeen=2.5e6, kIgnite=-3.2, kArms=-6;
+    Spaceport(std::function<void()> sun, std::function<const Air*(int)> air, Height height, bool lean=false, bool paged=false) : sun_(std::move(sun)), air_(std::move(air)), height_(std::move(height)), lean_(lean), paged_(paged) {}
+    const char* name() const override { return "spaceport"; }
+    const std::string& error() const { return error_; }
+    void instant(bool on) { instant_=on; }
+
+    void set(int body, double radius, const SpaceportSpec& s) {
+        body_=body; radius_=radius; spec_=s; spec_.world.radius=radius; taste_=rocket::Taste::of(s.people); launch_=rocket::flight::launch(spec_.world,s.load,taste_.low,taste_.high); up_=planet::direction(s.lat,s.lon);
+        const Vec east=planet::normalize(planet::cross({0,1,0},up_)), north=planet::cross(up_,east); const double a=s.turn*planet::kPi/180; x_=east*std::sin(a)+north*std::cos(a); y_=planet::cross(up_,x_); level_=NAN; made_=false; falls_.clear();
+        if (launch_.can()) { form_=rocket::build(taste_,launch_); pad_=rocket::pad(taste_,form_,spec_.world.pressure>100); fall(); }
+    }
+    /// What flies besides. into(body, jd, v): a direction or a way of space in the turning axes of a body; pole: of its planet, axes of space.
+    void fleet(const orbits::Reach& r, orbits::Sky sky, std::function<Vec(int,double,Vec)> into, Vec pole, int planets=0) {
+        reach_=r; sky_=std::move(sky); into_=std::move(into); ships_.clear(); round_.clear(); const double mu=sky_.mu(body_), low=sky_.low(body_); round_=orbits::satellites(spec_.people,r.satellites,mu,low,spec_.world.day,pole); home_=orbits::circle(mu,low*1.02,pole,std::fabs(spec_.lat)*planet::kPi/180+.12,1.1*spec_.people,2.3);
+        for (std::size_t i=0;i<r.targets.size();++i) ships_.push_back(orbits::voyage(sky_,body_,r.targets[i],int(i)>=int(r.targets.size())-planets,spec_.people+unsigned(i),pole)); wide_=16+26*hamlet::dice(spec_.people,980);
+    }
+    int ships() const { return int(ships_.size()); }
+    const orbits::Voyage& ship(int i) const { return ships_[std::size_t(i)]; }
+    const orbits::Sky& sky() const { return sky_; }
+    double wheel() const { return wide_; }
+    static constexpr double kShip=74;      // m, length of a ship
+    /// A thing in orbit at a date: the body it is told from, its place and the way it flies in the axes of that body, half its size.
+    struct Seen { int body=-1; Vec at, nose; double size=1; orbits::Voyage::Where where; };
+    Seen seen(int kind, int i, double jd) const {      // 0 a satellite, 1 the station, 2 a ship
+        Seen o; if (!into_) return o; if (kind==2) { if (i>=ships()) return o; o.where=ships_[std::size_t(i)].when(sky_,jd); o.body=o.where.about; o.at=into_(o.body,jd,o.where.at); o.nose=into_(o.body,jd,o.where.nose); o.size=kShip/2; return o; }
+        if (kind==1 ? !reach_.station : i>=int(round_.size())) return o; const auto& c=kind==1 ? home_ : round_[std::size_t(i)]; const double t=jd-2451545; o.body=body_; o.at=into_(body_,jd,c.at(t)); o.nose=into_(body_,jd,c.way(t)); o.size=kind==1 ? wide_ : 6; return o; }
+
+    int body() const { return body_; }
+    bool roams(int body) const override { return body==body_ || flocks_.count(body); }
+    const rocket::flight::Launch& launch() const { return launch_; }
+    const rocket::Taste& taste() const { return taste_; }
+    /// Seconds from lift-off that are shown: below zero the countdown.
+    void clock(double t) { if (std::fabs(t-t_)>20) fresh_=true; t_=t; }
+    double clock() const { return t_; }
+    /// Is the ground under the pad known, so that places can be asked for?
+    bool stands() const { return std::isfinite(level_); }
+    double deck() const { return pad_.deck; }
+    double length() const { return form_.length; }
+    /// A place of the pad: metres along the lean, to the left of it and up from its ground.
+    Vec place(double along, double left, double high) const { return up_*(radius_+(stands() ? level_ : 0)+high)+x_*along+y_*left; }
+    /// Where the rocket is at a time and how it stands: its nose, and the side that was towards the lean on the pad.
+    struct Pose { Vec at, nose, side; rocket::flight::Moment now; };
+    Pose pose(double t) const {
+        const auto m=launch_.at(t); const double c=std::cos(m.along), s=std::sin(m.along); const Vec d=up_*c+x_*s, e=x_*c-up_*s; Pose p; p.now=m; p.nose=d*std::sin(m.tilt)+e*std::cos(m.tilt); p.side=e*std::sin(m.tilt)-d*std::cos(m.tilt);
+        const double base=radius_+(stands() ? level_ : 0)+pad_.deck; p.at=d*(base+m.high); return p; }
+
+    bool init(gfx::Device& dev) override {
+        const bool many=paged_ || Suns::many>0; air_at_=many ? 4 : 1; const std::string apart=Suns::many ? "#define SUNS_APART\n" : "", v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+apart+airGlsl(air_at_)+kBlock+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+apart+airGlsl(air_at_)+kBlock+(many ? pagedShadowGlsl()+sunsShade("cAt.w") : std::string(kShadowGlsl))+kFragment, c=std::string(kBlock)+kCast;
+        gfx::ShaderDesc d; d.uniformSlots=many ? kSunUniforms : 3; d.textureSlots=many ? kSunTextures : 4; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.label="spaceport"; shader_=dev.createShader(d); if (!shader_.valid()) return broken(dev,"spaceport");
+        d.uniformSlots=1; d.textureSlots=0; d.glslVertex=c.c_str(); d.glslFragment="void main() {}\n"; d.label="spaceport, shadow"; cast_=dev.createShader(d); if (!cast_.valid()) return broken(dev,"spaceport, shadow");
+        gfx::PipelineDesc p; p.shader=shader_; p.stride=sizeof(hamlet::Point); p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label="spaceport"; p.attrCount=5;
+        p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4,12}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,16}; p.attrs[3]={3,gfx::VertexFormat::Float2,20}; p.attrs[4]={4,gfx::VertexFormat::UByte4N,28};
+        pipe_=dev.createPipeline(p); p.shader=cast_; p.attrCount=1; p.depthOnly=true; p.depthBiasConstant=2; p.depthBiasSlope=2.5f; p.label="spaceport, shadow"; castPipe_=dev.createPipeline(p); if (!pipe_.valid() || !castPipe_.valid()) return broken(dev,"spaceport");
+        const std::string hooks="uniform highp sampler3D tex0; uniform highp sampler2D tex1;\n"+airGlsl(2)+kCloudBlock+kCloud;
+        if (!noise_.init(dev,64) || !march_.init(dev,hooks,1+CloudAir::kTextures,true) || !place_.init(dev,"spaceport, smoke",{std::string(kPlaceGlsl)+kLensBlock+kLensGlsl+VolumePass::kAtGlsl+airGlsl(3)+kPut,3+CloudAir::kTextures,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true}) ||
+            !flame_.init(dev,"spaceport, flame",{std::string(kPlaceGlsl)+kLensBlock+kLensGlsl+airGlsl(1)+kFlame,1+CloudAir::kTextures,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true})) { error_="spaceport: "+noise_.error()+march_.error()+place_.error()+flame_.error()+std::string(dev.lastError()); return false; }
+        { const std::string q=std::string(kPlaceGlsl)+kDotVertex; gfx::ShaderDesc e; e.glslVertex=q.c_str(); e.glslFragment=kDotFragment; e.uniformSlots=1; e.label="spaceport, points"; dot_=dev.createShader(e); if (!dot_.valid()) return broken(dev,"spaceport, points"); gfx::PipelineDesc o; o.shader=dot_; o.indexType=gfx::IndexType::None; o.cull=gfx::CullMode::None; o.blend=gfx::BlendMode::Premultiplied; o.depthWrite=false; o.label="spaceport, points"; dotPipe_=dev.createPipeline(o); if (!dotPipe_.valid()) return broken(dev,"spaceport, points"); }
+        return true;
+    }
+    /// The rocket and its pad: off, only what is in orbit is there.
+    void flies(bool on) { flies_=on; }
+    bool suns(gfx::Device& dev) override { dev.waitIdle(); drop(dev); return init(dev); }
+
+    void prepare(gfx::Device& dev, const Frame& f) override {
+        flock(dev,f); if (f.body!=body_) return; shown_=false; smoky_=false; if (!launch_.can() || !flies_) return; if (!made_) make(dev);
+        const double off=planet::length(f.eye-place(0,0,0)); if (off<150000) { const double h=height_(body_,up_); if (std::isfinite(h) && !(std::fabs(h-level_)<.01)) { level_=h; moved_=true; } } if (!stands()) { if (off<60000) return; level_=0; }
+        now_=pose(t_); if (std::min(off,planet::length(f.eye-now_.at))>kSeen) return; shown_=true; stage(f); burn(f); smoke(dev,f);
+    }
+    void casts(const Frame& f, Casts& out) override {
+        if (f.body!=body_ || !shown_) return; const Vec p=place(0,0,0); if (moved_) { log_.again(1); moved_=false; } const double r=pad_.reach+form_.length; if (planet::length(p-f.eye)<r+8000 && log_.tell(1,f.eye,300)) out.changed.push_back({p,r});
+        const bool on=t_<kArms-20; if (on!=stood_) { stood_=on; out.changed.push_back({now_.at+up_*(form_.length*.5),form_.length*.7+20}); } if (!on && planet::length(now_.at-f.eye)<12000) out.moving.push_back({now_.at+now_.nose*(form_.length*.5),form_.length*.7+20}); log_.sweep();
+    }
+    void shadow(gfx::Device& dev, const Frame& f) override {
+        if (f.body!=body_ || !shown_) return; dev.setPipeline(castPipe_); const bool still=t_<kArms-20;
+        for (const auto& i:list_) { if (!((i.stands || still) ? f.column.still() : f.column.moves())) continue; const double r=i.form->size; const Vec c=mid(i); if (planet::length(c-f.eye)>12000+r || r<f.column.texel || !f.column.meets(c-f.eye,r)) continue; put(dev,f,i,f.sunClip); }
+    }
+    void opaque(gfx::Device& dev, const Frame& f) override {
+        const Air* a=air_(f.body); if (!a || !a->sheets) return; const double pixel=2*std::tan(f.camera.fovY*.5)/f.height; bool any=false;
+        std::vector<Item> none; const auto fl=flocks_.find(f.body); for (const auto* list:{f.body==body_ && shown_ ? &list_ : &none,fl!=flocks_.end() ? &fl->second.items : &none}) for (const auto& i:*list) { const double r=i.form->size, d=std::max(planet::length(mid(i)-f.eye)-r,.1); if (2*r/d<pixel || f.needed(mid(i),r)<1) continue; if (!any) { any=true; dev.setPipeline(pipe_); sun_(); a->bind(dev,air_at_); } put(dev,f,i,{}); }
+    }
+    void blend(gfx::Device& dev, const Frame& f) override {
+        const Air* a=air_(f.body); if (!a || !a->sheets) return; const auto fl=flocks_.find(f.body); if (fl!=flocks_.end()) dots(dev,f,fl->second); if (f.body!=body_ || !shown_) { if (fl==flocks_.end() || fl->second.fires.empty()) return; }
+        const Lens l=Lens::of(f); const auto turned=[&](Vec v) { const auto q=f.toSceneAxis(v); return float4{q.x,q.y,q.z,0}; }; struct { float lens[4]; float4 x, y, z; float clip[4]; } v{}; std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=turned(l.x); v.y=turned(l.y); v.z=turned(l.z);
+        const bool here=f.body==body_ && shown_; const auto smoke=[&] { if (!smoky_ || !here) return; place_.use(dev); dev.setTexture(0,march_.color()); dev.setTexture(1,march_.far()); dev.setTexture(2,f.groundDepth); a->bind(dev,3); dev.setUniforms(0,&v,sizeof v); dev.draw(3); };
+        const auto blow=[&](Fire u, Vec at, Vec nose) { if (u.how.x<=0) return; const auto o=f.toSceneAxis(at-f.eye); u.at.x=o.x; u.at.y=o.y; u.at.z=o.z; const auto w=f.toSceneAxis(nose*-1.); u.way.x=w.x; u.way.y=w.y; u.way.z=w.z; flame_.use(dev); dev.setTexture(0,noise_.body()); a->bind(dev,1); dev.setUniforms(0,&v,sizeof v); dev.setUniforms(1,&u,sizeof u); dev.draw(3); }; const auto flame=[&] { if (here) blow(fire_,fireAt_,now_.nose); };
+        if (fl!=flocks_.end()) for (const auto& i:fl->second.fires) blow(i.fire,i.at,i.nose); if (!here) return;
+        if (planet::length(f.eye-place(0,0,40))<planet::length(f.eye-fireAt_)) { flame(); smoke(); } else { smoke(); flame(); }
+    }
+    double nearest(int body, Vec eye, double) override { double best=1e300; if (const auto q=flocks_.find(body); q!=flocks_.end()) for (const auto& i:q->second.items) best=std::min(best,std::max(planet::length(mid(i)-eye)-i.form->size,2.)); if (body!=body_ || !shown_) return best; for (const auto& i:list_) best=std::min(best,std::max(planet::length(mid(i)-eye)-i.form->size,2.)); return best; }
+    double ready() const override { return !shown_ || smoky_ || t_<kIgnite ? 1 : .9*noise_.share(); }
+    void rest(gfx::Device& dev, int body) override { if (body==body_) { if (made_) release(dev); for (auto& m:craft_) free(dev,m); flocks_.clear(); } }
+    void shutdown(gfx::Device& dev) override { release(dev); for (auto& m:craft_) free(dev,m); flocks_.clear(); drop(dev); }
+    std::size_t triangles() const { std::size_t n=0; for (const auto& i:list_) n+=i.form->count/3; return n; }
+    std::size_t bytes() const { return bytes_; }
+
+private:
+    struct Made { gfx::BufferHandle points, index; std::uint32_t count=0; camp::V low, high, mid; double size=0; };
+    struct Item { const Made* form=nullptr; Vec at, x, y, z; float frost=0, soot=0, shine=0, seed=0; bool stands=false; };
+    struct Block { float right[4], ahead[4], up[4], at[4], soil[4], how[4], fire[4], glow[4], clip[16]; };
+    struct Cloud { float4 at, east, north, up, sun, eye, pad, wide, fire, glow, tint, way, knot[16]; };
+    struct Fire { float4 at, way, how, tone, more; };
+    struct Fall { double from=0; std::vector<std::array<double,3>> way; };       // seconds after lift-off; high, along, turn, one every second
+
+    struct Burning { Fire fire; Vec at, nose; }; static constexpr int kDots=240;
+    struct Flock { std::vector<Item> items; std::vector<float4> dots; std::vector<Burning> fires; };
+
+    bool broken(gfx::Device& dev, const char* what) { error_=std::string(what)+": "+std::string(dev.lastError()); return false; }
+    Vec mid(const Item& i) const { const auto& m=i.form->mid; return i.at+i.x*m.x+i.y*m.y+i.z*m.z; }
+    /// Stages that have done their work fall as stones do, slowed by the air.
+    void fall() {
+        const auto& w=spec_.world; const double mu=w.gravity*w.radius*w.radius, spin=w.day>0 ? 2*planet::kPi/w.day : 0, H=rocket::flight::airScale(w), dense=w.pressure*w.molar/(8.314*w.temperature);
+        for (std::size_t k=0;k<launch_.parted.size();++k) { Fall q; q.from=launch_.parted[k]; const auto a=launch_.at(q.from-1), b=launch_.at(q.from); double r=w.radius+b.high, t=b.along, vr=b.high-a.high, va=(b.along-a.along)*r+spin*r, turn=0; const auto& s=launch_.stages[k]; const double drag=.5*dense*.9*s.length*s.width/std::max(s.dry,1.);
+            for (int i=0;i<2400 && r>=w.radius-5;++i) { q.way.push_back({r-w.radius,t,turn}); for (int j=0;j<4;++j) { const double u=va-spin*r, v=std::sqrt(u*u+vr*vr), c=std::min(drag*std::exp(-std::max(r-w.radius,0.)/H)*v*(w.pressure>0),3.); vr+=(-mu/(r*r)+va*va/r-c*vr)*.25; va+=(-va*vr/r-c*u)*.25; r+=vr*.25; t+=u/r*.25; turn+=.02; } } falls_.push_back(std::move(q)); }
+    }
+    Made load(gfx::Device& dev, hamlet::Mesh& m) {
+        Made o; const auto p=m.packed(); gfx::BufferDesc b; b.type=gfx::BufferType::Vertex; b.size=p.size()*sizeof(hamlet::Point); b.data=p.data(); b.label="spaceport"; o.points=dev.createBuffer(b); bytes_+=b.size; b.type=gfx::BufferType::Index; b.size=m.index.size()*4; b.data=m.index.data(); o.index=dev.createBuffer(b); bytes_+=b.size; o.count=std::uint32_t(m.index.size());
+        o.low=m.low; o.high=m.high; o.mid=(m.low+m.high)*.5; const auto h=(m.high-m.low)*.5; o.size=std::sqrt(camp::dot(h,h)); return o;
+    }
+    /// Half of a nose, what lies on the side g of its middle.
+    static hamlet::Mesh half(const hamlet::Mesh& m, int g) { hamlet::Mesh o=m; o.settle(); o.index.clear(); for (std::size_t i=0;i+2<m.index.size();i+=3) { double x=0; for (int k=0;k<3;++k) x+=m.points[m.index[i+std::size_t(k)]].x; if (x*g>0) for (int k=0;k<3;++k) o.index.push_back(m.index[i+std::size_t(k)]); } return o; }
+    void make(gfx::Device& dev) {
+        made_=true; bytes_=0; stages_.clear(); for (auto& s:form_.stages) stages_.push_back(load(dev,s.mesh)); for (int g:{0,1}) { auto h=half(form_.top.mesh,g ? 1 : -1); nose_[g]=load(dev,h); } base_=load(dev,pad_.mesh); arm_=load(dev,pad_.arm); auto sat=rocket::satellite(taste_,spec_.load<1 ? 0 : 1,std::min(form_.width*.8,3.5)); load_=load(dev,sat);
+    }
+    static void free(gfx::Device& dev, Made& m) { for (auto* b:{&m.points,&m.index}) if (b->valid()) dev.destroyBuffer(*b); m=Made{}; }
+    void release(gfx::Device& dev) { const auto go=[&](Made& m) { free(dev,m); }; for (auto& s:stages_) go(s); stages_.clear(); for (auto* m:{&nose_[0],&nose_[1],&base_,&arm_,&load_}) go(*m); list_.clear(); made_=false; bytes_=0; }
+    void drop(gfx::Device& dev) { for (auto* p:{&pipe_,&castPipe_,&dotPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* s:{&shader_,&cast_,&dot_}) { if (s->valid()) dev.destroyShader(*s); *s={}; } noise_.shutdown(dev); march_.shutdown(dev); place_.shutdown(dev); flame_.shutdown(dev); }
+
+    /// The satellites, the station and the ships that are told from this body.
+    void flock(gfx::Device& dev, const Frame& f) {
+        flocks_.erase(f.body); if (!into_ || body_<0) return; Flock o; const double jd=f.julianDay, R=f.radius; const Vec sun=planet::normalize(f.toBodyAxis(f.sun)); const double pixel=2*std::tan(f.camera.fovY*.5)/f.height;
+        enum { kBall, kLong, kDish, kWheel, kNear, kFar }; const auto form=[&](int k) -> const Made& { auto& m=craft_[std::size_t(k)]; if (!m.points.valid()) { auto mesh=k<=kDish ? rocket::satellite(taste_,k,k ? 2.6 : 1.) : k==kWheel ? rocket::station(taste_,wide_) : rocket::ship(taste_,kShip,k==kFar); m=load(dev,mesh); } return m; };
+        const auto add=[&](int k, Vec at, Vec x, Vec y, Vec z, double seen, float seed) { const double far=planet::length(at-f.eye), size=k<=kDish ? 3 : k==kWheel ? wide_ : kShip/2; if (far>seen) return false; const double along=planet::dot(at,sun), off=planet::length(at-sun*along); const bool lit=along>0 || off>R;
+            if (size*2/std::max(far-size,1.)>pixel*1.2) { Item i; i.form=&form(k); i.at=at-(k>=kNear ? z*(kShip/2) : Vec{}); i.x=x; i.y=y; i.z=z; i.seed=seed; o.items.push_back(i); }
+            else if (o.dots.size()<std::size_t(kDots)) { const auto p=f.toScene(at); const double fade=std::min(1.,(seen-far)/(seen*.3)); o.dots.push_back({p.x,p.y,p.z,float((lit ? 1 : k==kWheel ? .25 : 0)*fade*(k<=kDish ? .55 : 1.1))}); } return true; };
+        if (f.body==body_) { for (std::size_t i=0;i<round_.size();++i) { const auto q=seen(0,int(i),jd); const Vec up=planet::normalize(q.at), y=planet::cross(up,q.nose); add(i==0 ? kBall : i%3 ? kLong : kDish,q.at,y,q.nose*-1.,up,R*7,float(50+i)); }
+            if (reach_.station) { const auto q=seen(1,0,jd); const Vec up=planet::normalize(q.at), z=planet::normalize(planet::cross(up,q.nose)), x0=q.nose, y0=planet::cross(z,x0); const double rate=std::sqrt(.35*spec_.world.gravity/wide_), a=std::fmod(rate*std::remainder(jd-2451545,1.)*86400,2*planet::kPi); add(kWheel,q.at,x0*std::cos(a)+y0*std::sin(a),y0*std::cos(a)-x0*std::sin(a),z,R*30,49); } }
+        for (int i=0;i<ships();++i) { const auto q=seen(2,i,jd); if (q.body!=f.body) continue; const Vec side=planet::normalize(planet::cross(q.nose,std::fabs(planet::dot(q.nose,sun))<.98 ? sun : planet::normalize(q.at))), x=planet::cross(side,q.nose); const bool far=ships_[std::size_t(i)].planet; if (!add(far ? kFar : kNear,q.at,side,x*-1.,q.nose,R*400,float(60+i)) || q.where.burns<=0) continue;
+            Burning b; b.at=q.at-q.nose*(kShip/2); b.nose=q.nose; const float r=float(kShip*.075*.45); b.fire.how={float(q.where.burns),r*2.4f,r*40,.36f}; b.fire.tone={.62f,.60f,1.f,.03f}; b.fire.more={float(std::fmod(f.seconds,1000.)),3,900,1e6f}; b.fire.at.w=r; b.fire.way.w=r*1.38f; if (planet::length(b.at-f.eye)<4e5) o.fires.push_back(b); }
+        if (!o.items.empty() || !o.dots.empty()) flocks_[f.body]=std::move(o);
+    }
+    void dots(gfx::Device& dev, const Frame& f, const Flock& o) {
+        if (o.dots.empty()) return; struct { float clip[16]; float how[4]; float4 at[kDots]; } u{}; const auto clip=f.camera.proj(float(f.width)/float(f.height),dev.info().clipDepthZeroToOne)*f.camera.view(); std::memcpy(u.clip,clip.m,64); const double size=Dot::size(f.height)*2.6; u.how[0]=float(size/f.width); u.how[1]=float(size/f.height); std::copy(o.dots.begin(),o.dots.end(),u.at); dev.setPipeline(dotPipe_); dev.setUniforms(0,&u,sizeof u); dev.draw(std::uint32_t(o.dots.size()*6));
+    }
+
+    /// What there is to draw at this moment, and where.
+    void stage(const Frame&) {
+        list_.clear(); const Vec ground=place(0,0,0); list_.push_back({&base_,ground,x_,y_,up_,0,0,0,1,true});
+        const double away=std::clamp((t_-kArms)/5,0.,1.), swing=away*away*(3-2*away)*1.45; for (std::size_t i=0;i<pad_.arms.size();++i) { const int g=i&1 ? 1 : -1; const double c=std::cos(swing), s=std::sin(swing)*g; list_.push_back({&arm_,ground+y_*pad_.tower*.92+x_*(g*1.2)+up_*pad_.arms[i],x_*c+y_*s,y_*c-x_*s,up_,0,0,0,float(i+2),away<=0}); }
+        const auto cold=float(t_<0 ? 1 : std::clamp(1-t_/70,0.,1.)); const auto axes=[&](const Pose& p, Item& i) { i.z=p.nose; i.x=p.side; i.y=planet::cross(i.z,i.x); };
+        const int now=t_<=0 ? 0 : now_.now.stage; for (int k=0;k<int(stages_.size());++k) { Item i; i.form=&stages_[std::size_t(k)]; i.seed=float(10+k); i.frost=cold; const auto& part=form_.stages[std::size_t(k)];
+            const bool off=k<int(falls_.size()) && t_>=falls_[std::size_t(k)].from; i.soot=float(k==0 ? std::clamp(t_/60,0.,1.) : 0);
+            if (!off) { axes(now_,i); i.at=now_.at+now_.nose*(part.foot-foot()); if (k<now) continue; }
+            else { const auto& q=falls_[std::size_t(k)]; const double s=t_-q.from; const auto n=std::size_t(s); if (n+1>=q.way.size()) continue; const double w=s-double(n); const auto &a=q.way[n], &b=q.way[n+1]; const auto m=[&](int j) { return a[std::size_t(j)]+(b[std::size_t(j)]-a[std::size_t(j)])*w; }; const Pose p0=pose(q.from); const double al=m(1), turn=-m(2)*s/(s+25); const Vec d=up_*std::cos(al)+x_*std::sin(al), e=x_*std::cos(al)-up_*std::sin(al);
+                const double tilt=p0.now.tilt+turn; i.z=d*std::sin(tilt)+e*std::cos(tilt); i.x=e*std::sin(tilt)-d*std::cos(tilt); i.y=planet::cross(i.z,i.x); i.soot=1; const Vec at=d*(radius_+level_+pad_.deck+m(0)); i.at=at-i.z*(std::min(1.2*s*s,14*s)); }      // small motors pull it back
+            list_.push_back(i); }
+        // The nose parts where there is no air left to press on what it hides.
+        const double open=opens(), s=t_-open; const Vec top=now_.at+now_.nose*(form_.top.foot-foot()); for (int g:{0,1}) { Item i; i.form=&nose_[g]; i.seed=30; axes(now_,i); i.at=top; if (s>0) { if (s>90) continue; const double a=(g ? 1 : -1)*std::min(s*.35,40.); const Vec z=i.z*std::cos(a)+i.x*std::sin(a), x=i.x*std::cos(a)-i.z*std::sin(a); i.at=top+i.x*((g ? 1 : -1)*(form_.width*.1+s*4))-i.z*(s*s*2.2); i.z=z; i.x=x; } list_.push_back(i); }
+        if (s>0) { Item i; i.form=&load_; i.seed=40; axes(now_,i); i.at=top+i.z*(form_.width*.5+load_.size*.45+std::max(t_-launch_.way.back().t-20,0.)*.6); list_.push_back(i); }
+    }
+    double opens() const { double t=launch_.parted.empty() ? launch_.way.back().t*.6 : launch_.parted[0]+8; while (t<launch_.way.back().t-20 && launch_.at(t).ambient>2) t+=2; return t; }
+    double foot() const { return 0; }
+    int bells() const { return form_.stages[std::size_t(std::max(now_.now.stage,0))].bells; }
+
+    void burn(const Frame& f) {
+        const auto& m=now_.now; fire_=Fire{}; const int k=std::max(m.stage,0); const auto& s=launch_.stages[std::size_t(k)]; const auto& part=form_.stages[std::size_t(k)]; fireAt_=now_.at+now_.nose*(part.foot-foot()); double push=t_<kIgnite ? 0 : t_<0 ? std::clamp((t_-kIgnite)/1.6,0.,1.) : t_>=launch_.way.back().t ? 0 : m.push; const double r=part.ring+part.bell, ambient=std::max(t_<=0 ? spec_.world.pressure : m.ambient,.01), ratio=s.exit/ambient;
+        // Where the engine's gas presses as much as the air the flame stays a column; higher up it opens like a fan and grows pale.
+        const double spread=std::clamp(.028+.16*std::log10(std::max(ratio,1.)),.028,.46), pale=1/(1+std::pow(std::max(ratio,1.),.5)*.5); const auto b=rocket::flight::burn(s.fuel); double lengthy=r*(16+9*std::log10(std::max(ratio,.5)+.5)); static constexpr float tone[4][4]{{1,.62,.30,1.5f},{1,.50,.17,1},{.40,.46,1,.30f},{.55,.50,.95f,.16f}}; const auto* c=tone[int(s.fuel)]; (void)b;
+        const double high=planet::length(fireAt_)-planet::length(place(0,0,0)); fire_.how={float(push),float(r),float(lengthy),float(spread)}; fire_.tone={c[0],c[1],c[2],float(c[3]*pale)}; fire_.more={float(std::fmod(f.seconds,1000.)),float(part.bells),float(std::clamp(ratio,.05,1e4)),float(high)}; fire_.at.w=float(part.bell); fire_.way.w=float(part.ring);
+        glow_=push*c[3]*(k ? .4 : 1); }
+
+    void smoke(gfx::Device& dev, const Frame& f) {
+        const Air* air=air_(body_); const auto& w=spec_.world; if (!air || !air->sheets || t_<kIgnite || w.pressure<=300 || t_>1500) { fresh_=true; return; } if (!noise_.step(dev,instant_ ? 1<<20 : 6) || !march_.ready(dev) || !place_.ready(dev)) return;
+        const Vec zero=place(0,0,0), to=f.eye-zero; if (planet::length(to)>400000) return; Cloud u{}; const double H=rocket::flight::airScale(w), high=now_.now.high, L=form_.length, R=form_.width/2, t=t_-kIgnite;
+        u.at={float(planet::dot(to,x_)),float(planet::dot(to,y_)),float(planet::dot(to,up_)),float(std::fmod(f.seconds,3600.))}; u.east=pack(x_); u.north=pack(y_); u.up=pack(up_); u.sun=pack(planet::normalize(f.toBodyAxis(f.sun))); u.eye=pack(f.eye);
+        // The cloud at the pad: thrown out along the trench, then it rises, spreads and thins out.
+        const double fed=std::clamp(t/3.,0.,1.), S=(R*5+5)*1.5, grow=1-std::exp(-t/9), out=S*.9+L*1.25*grow, size=(L*.16+R*1.5)*fed+L*.62*grow+std::pow(t,.75)*1.1, tall=(L*.10+R)*fed+L*.42*grow+std::pow(t,.8)*1.3; const double thin=std::exp(-std::max(t-14,0.)/60);
+        u.pad={float(out),float(size),float(size*.92),float(tall)}; u.wide={float(fed*thin*7/size),float(std::max(t-2,0.)*1.6),float(std::max(t-2,0.)*.7),float(t)};
+        // The way it went up. Knots stand closer near the ground: height = top (i/15)^2.
+        const auto& s=launch_.stages[0]; const double burnt=fire_.how.z*.45, top=t_>0 ? std::min(std::max(high+pad_.deck-burnt,1.),std::min(H*5.2,launch_.orbit*.8)) : 0; static constexpr double thick[]{4.5,2.0,1.0,.9};
+        std::size_t j=0; for (int i=0;i<16;++i) { const double z=top*i*i/225., h=std::max(z-pad_.deck,0.); while (j+1<launch_.way.size() && launch_.way[j+1].high<h) ++j; const auto &a=launch_.way[j], &b=launch_.way[std::min(j+1,launch_.way.size()-1)]; const double k=b.high>a.high ? std::clamp((h-a.high)/(b.high-a.high),0.,1.) : 0, when=a.t+(b.t-a.t)*k, along=(a.along+(b.along-a.along)*k)*radius_, speed=std::max(a.speed+(b.speed-a.speed)*k,25.), age=std::max(t_-when,0.);
+            const double wind=2+13*std::min(z/H,1.6), turn=.4+1.3*z/H+taste_.seed%6, wide=R*2.2+std::min(age,900.)*.25+2.1*std::pow(age,.72)*(1+z/H*.8); const double ice=std::exp(-std::pow((z/H-1.25)/.28,2.))*1.6, tau=(thick[int(s.fuel)]*std::pow(260/speed,.35)*std::exp(-z/H*.22)+ice)*std::exp(-age/(s.fuel==rocket::flight::Fuel::Powder ? 420 : 160));
+            u.knot[i]={float(along+wind*age*std::cos(turn)),float(wind*age*std::sin(turn)),float(wide),float(tau/(2*wide))}; }
+        u.way={float(top),float(top>1 ? 1/top : 0),float(R*2.2),float(planet::length(f.eye))}; const Vec fire=fireAt_-now_.nose*(fire_.how.z*.18)-zero; u.fire={float(planet::dot(fire,x_)),float(planet::dot(fire,y_)),float(planet::dot(fire,up_)),float(R*3)}; const float g=float(glow_*R*R*fed*90); u.glow={fire_.tone.x*g,fire_.tone.y*g,fire_.tone.z*g,float(R*R*6)};
+        const bool steam=spec_.wet; u.tint={steam ? .93f : .35f+spec_.soil[0]*1.1f,steam ? .93f : .33f+spec_.soil[1]*1.1f,steam ? .93f : .30f+spec_.soil[2]*1.1f,s.fuel==rocket::flight::Fuel::Oil ? .55f : .90f};
+        const Lens lens=Lens::of(f); VolumePass::Shot q; q.lens=lens; q.move=fresh_ ? Vec{} : f.eye-was_; q.reset=fresh_; const double part=lean_ ? 3 : 2; q.width=std::max(2,int(f.width/part)); q.height=std::max(2,int(f.height/part)); q.steps=lean_ ? 40 : 84; q.most=t<30 ? .75f : .9f;
+        for (int i=instant_ ? 12 : 1;i>0;--i) { smoky_=march_.draw(dev,noise_,q,[&] { dev.setTexture(1,f.groundDepth); air->bind(dev,2); dev.setUniforms(1,&u,sizeof u); }); q.move={}; q.reset=false; } was_=f.eye; fresh_=false;
+    }
+
+    void put(gfx::Device& dev, const Frame& f, const Item& i, const aiverse::render::mat4& clip) {
+        if (!i.form->points.valid()) return; Block b{}; const auto set=[&](float* o, Vec v) { const auto q=f.toSceneAxis(v); o[0]=float(q.x/f.unit); o[1]=float(q.y/f.unit); o[2]=float(q.z/f.unit); }; const auto o=f.toScene(i.at); set(b.right,i.x); set(b.ahead,i.y); set(b.up,i.z); b.at[0]=o.x; b.at[1]=o.y; b.at[2]=o.z; b.at[3]=float(f.unit);
+        std::copy(spec_.soil,spec_.soil+3,b.soil); b.soil[3]=i.stands && i.form==&base_ ? 1.f : 0.f; b.how[0]=float(2*std::tan(f.camera.fovY*.5)/f.height); b.how[1]=i.frost; b.how[2]=i.soot; b.how[3]=i.seed; const auto p=f.toScene(fireAt_-now_.nose*(fire_.how.z*.18)); b.fire[0]=p.x; b.fire[1]=p.y; b.fire[2]=p.z; const double r=form_.width/2; b.fire[3]=float(r*3); const float g=float(glow_*r*r*60); b.glow[0]=fire_.tone.x*g; b.glow[1]=fire_.tone.y*g; b.glow[2]=fire_.tone.z*g; std::memcpy(b.clip,clip.m,sizeof b.clip);
+        dev.setVertexBuffer(i.form->points); dev.setIndexBuffer(i.form->index); dev.setUniforms(0,&b,sizeof b); dev.drawIndexed(i.form->count);
+    }
+
+    std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool lean_=false, paged_=false, instant_=false; int air_at_=1, body_=-1; double radius_=1, level_=NAN, t_=-60, glow_=0; SpaceportSpec spec_; rocket::Taste taste_; rocket::flight::Launch launch_; rocket::Rocket form_; rocket::Pad pad_; std::string error_;
+    Vec up_, x_, y_, fireAt_, was_; Pose now_; bool made_=false, shown_=false, moved_=false, smoky_=false, fresh_=true, stood_=true; std::vector<Fall> falls_; std::vector<Made> stages_; Made nose_[2], base_, arm_, load_; std::vector<Item> list_; std::size_t bytes_=0; Fire fire_{}; CastLog log_;
+    bool flies_=true; orbits::Reach reach_; orbits::Sky sky_; std::function<Vec(int,double,Vec)> into_; std::vector<orbits::Circle> round_; orbits::Circle home_; std::vector<orbits::Voyage> ships_; double wide_=30; std::array<Made,6> craft_; std::map<int,Flock> flocks_;
+    gfx::ShaderHandle shader_, cast_, dot_; gfx::PipelineHandle pipe_, castPipe_, dotPipe_; Noise noise_; VolumePass march_; Program place_, flame_;
+
+    static constexpr const char* kBlock=R"(
+layout(std140) uniform U0 { vec4 cRight, cAhead, cUp, cAt, cSoil, cHow, cFire, cGlow; mat4 cClip; };
+)";
+    static constexpr const char* kCast=R"(
+layout(location=0) in vec3 a_at;
+void main(){ gl_Position=cClip*vec4(cAt.xyz+cRight.xyz*a_at.x+cAhead.xyz*a_at.y+cUp.xyz*a_at.z,1.); }
+)";
+    static constexpr const char* kVertex=R"(
+layout(location=0) in vec3 a_at; layout(location=1) in vec4 a_n; layout(location=2) in vec4 a_c; layout(location=3) in vec2 a_uv; layout(location=4) in vec4 a_l;
+out vec3 v_pos; out vec3 v_n; out vec3 v_own; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec4 v_c; out vec4 v_l; out vec2 v_uv; flat out float v_stuff;
+void main(){ vec3 n=a_n.xyz/127.5-1., s=cAt.xyz+cRight.xyz*a_at.x+cAhead.xyz*a_at.y+cUp.xyz*a_at.z, up=normalize(s*cAt.w+aEye.xyz); float mu=dot(up,aTo.xyz), r=max(length(s*cAt.w+aEye.xyz),aSize.x);
+#ifdef SUNS
+  airUp=up;
+#endif
+  v_pos=s; v_own=a_at; v_n=normalize(cRight.xyz*n.x+cAhead.xyz*n.y+cUp.xyz*n.z); v_c=vec4(a_c.rgb*a_c.rgb,a_c.a); v_l=a_l; v_uv=a_uv; v_stuff=a_n.w;
+  // Over the air the sky is black and only the lit planet below shines back.
+  float dip=sqrt(max(1.-aSize.x*aSize.x/(r*r),0.)), thin=airy()?exp(-max(r-aSize.x,0.)/20000.):0.; v_sun=airSunAt(r,mu)*.31830989*smoothstep(-.012,.012,mu+dip); v_sky=(airy()?airSky(mu):vec3(0.))*thin*.31830989; airThrough(normalize(s),length(s)*cAt.w,v_haze,v_left); gl_Position=u_viewProj*vec4(place(s),1.); }
+)";
+    // Stuffs of RocketForm.h: 0 painted sheets, 1 steel, 2 burnt metal, 3 stone, 4 lamp, 5 glass, 6 cells, 7 foil, 8 dark.
+    static constexpr const char* kFragment=R"(
+in vec3 v_pos; in vec3 v_n; in vec3 v_own; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_c; in vec4 v_l; in vec2 v_uv; flat in float v_stuff;
+layout(location=0) out vec4 o_color;
+float dice(vec3 i){ i=mod(i,289.); return fract(sin(dot(i,vec3(127.1,311.7,74.7)))*4375.8547); }
+float speck(vec3 p){ vec3 i=floor(p), f=p-i; f=f*f*(3.-2.*f); return mix(mix(mix(dice(i),dice(i+vec3(1,0,0)),f.x),mix(dice(i+vec3(0,1,0)),dice(i+vec3(1,1,0)),f.x),f.y),mix(mix(dice(i+vec3(0,0,1)),dice(i+vec3(1,0,1)),f.x),mix(dice(i+vec3(0,1,1)),dice(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float many(vec3 p){ return speck(p)*.55+speck(p*2.13+7.)*.28+speck(p*4.7+3.)*.17; }
+float line(float x,float step,float w,float foot){ float d=abs(fract(x/step+.5)-.5)*step, a=max(foot,w); return smoothstep(a,a*.35,d)*min(w/a,1.); }
+void main(){
+  int s=int(v_stuff+.5); vec3 up=normalize(v_pos*cAt.w+aEye.xyz), v=-normalize(v_pos), n=normalize(v_n), skew=cross(dFdx(v_pos)*cAt.w*256.,dFdy(v_pos)*cAt.w*256.), face=dot(skew,skew)>1e-24?normalize(skew):n;
+  float foot=length(v_pos)*cAt.w*cHow.x; if(dot(face,v)<0.) face=-face; if(dot(n,face)<0.) n=-n;
+  vec3 p=v_own+cHow.w*13.7, base=v_c.rgb; float near=smoothstep(.12,.02,foot), rough=mix(.9,.18,v_c.a), metal=0., a=many(p*.4), b=many(p*2.7), dirt=v_l.b, frost=0., lift=dot(n,up);
+  if(s==0){ // sheets, welded; each reflects a little otherwise
+    vec2 cell=floor(vec2(v_uv.x/1.9,v_uv.y/2.4)+.5); float own=dice(vec3(cell,3.)), seam=max(line(v_uv.x,1.9,.010,foot),line(v_uv.y,2.4,.010,foot)); base*=(.90+.14*own)*(.90+.18*a); base*=1.-.42*seam; rough=mix(rough,rough+.16,own); metal=.08; n=normalize(n+(vec3(speck(p*1.1),speck(p*1.1+9.),speck(p*1.1+17.))-.5)*.035*near);
+    float runs=speck(vec3(v_uv.x*2.3,v_uv.y*.12,cHow.w))*.6+speck(vec3(v_uv.x*8.,v_uv.y*.25,1.))*.4; base*=1.-dirt*.55*smoothstep(.52,.80,runs); base=mix(base,vec3(.028,.025,.023),cHow.z*smoothstep(.36,.75,runs*.5+.45-v_own.z*.012)*.85);
+    frost=cHow.y*v_l.a*smoothstep(.34,.62,many(vec3(v_uv*vec2(.8,.35),2.))+.20*(b-.5)); base=mix(base,vec3(.80,.84,.88),frost*.72); rough=mix(rough,.85,frost); }
+  else if(s==1){ base*=.80+.35*a; metal=.55*v_c.a; base=mix(base,vec3(.15,.07,.035),dirt*smoothstep(.55,.75,many(p*1.3))*.7); rough=mix(.65,.38,v_c.a); }
+  else if(s==2){ float h=v_uv.y; base=mix(base,vec3(.30,.20,.30),.35*smoothstep(.3,.7,speck(vec3(h*3.,1.,1.)))); base*=.8+.3*a; metal=.85; rough=.38; }
+  else if(s==3){ // slabs poured one beside another, stained by fire about the middle
+    vec2 q=v_own.xy; float cut=max(line(q.x,6.,.03,foot),line(q.y,6.,.03,foot))*cSoil.w*smoothstep(.8,.95,lift); vec2 cell=floor(q/6.+.5); base*=.74+.30*dice(vec3(cell,5.))*step(.5,lift)+.40*(a-.5)+.18*(b-.5)+.12; base*=1.-.55*cut; float burn=smoothstep(62.,8.,length(q*vec2(.55,1.4))+22.*(a-.5)); base=mix(base,vec3(.055,.050,.047),burn*.72); base=mix(base,cSoil.rgb*1.05,smoothstep(.52,.80,many(p*.09+4.))*.45*smoothstep(.6,.9,lift)*(1.-burn)); rough=.93; }
+  else if(s==5) rough=.07; else if(s==6){ vec2 q=fract(v_uv/.42); float g=max(line(v_uv.x,.42,.012,foot),line(v_uv.y,.42,.012,foot)); base=mix(base*(.8+.5*dice(vec3(floor(v_uv/.42),2.))),vec3(.32,.30,.24),g*.7); rough=.16; metal=.3; }
+  else if(s==7){ float fine=smoothstep(.09,.01,foot); vec3 e=vec3(speck(p*7.),speck(p*7.+5.),speck(p*7.+11.))-.5; n=normalize(n+e*.9*fine); metal=.9; rough=mix(.52,.25,fine); }
+  float open=v_l.r, mu=dot(up,aTo.xyz), far=length(v_pos*cAt.w+aEye.xyz), dip=sqrt(max(1.-aSize.x*aSize.x/(far*far),0.)), day=smoothstep(-.012,.03,mu+dip), night=smoothstep(.10,-.05,mu), nl=max(dot(n,aTo.xyz),0.)*smoothstep(-.02,.08,dot(face,aTo.xyz)), shade=nl>0.?sunShade(v_pos,face):0., nv=clamp(dot(n,v),.02,1.);
+  // The ground gives light back, also to a craft high over it: less, the smaller the planet in its sky.
+  float wide=aSize.x*aSize.x/(far*far); vec3 ground=mix(cSoil.rgb,vec3(.30,.31,.33),dip)*(v_sun*max(mu,0.)+v_sky)*wide, diffuse=v_sun*nl*shade*day+open*(v_sky*(.5+.5*lift)+ground*(.5-.5*lift));
+  vec3 F0=mix(vec3(.04),base,metal), h=normalize(v+aTo.xyz); float al=max(rough*rough,.01), a2=al*al, nh=max(dot(n,h),0.), D=a2/(3.14159265*pow(nh*nh*(a2-1.)+1.,2.)), k=al*.5, vis=.25/((nv*(1.-k)+k)*(max(nl,.001)*(1.-k)+k)); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.);
+  vec3 re=reflect(-v,n); float t=dot(re,up)+dip, soft=.05+rough*.9; vec3 seen=mix(ground,v_sky*mix(1.6,1.05,smoothstep(0.,.7,t)),smoothstep(-soft,soft,t))*open, Fs=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
+  vec3 c=base*(1.-metal)*diffuse+seen*Fs+v_sun*3.14159265*min(D*vis,40.)*F*nl*shade*day;
+#ifdef SUNS
+  c+=base*(1.-metal)*moreLight(v_pos,n,face,v,.12,1.,1.);
+#endif
+  // The flame lights what stands round it.
+  { vec3 l=(cFire.xyz-v_pos)*cAt.w; float d2=dot(l,l)+cFire.w*cFire.w; l*=inversesqrt(d2); vec3 e=normalize(l+v); c+=cGlow.rgb/d2*(base*(1.-metal)*(max(dot(n,l),0.)*.9+.06)+F0*pow(max(dot(n,e),0.),mix(60.,6.,rough))*1.5)*open; }
+  // Lamps on masts look at the rocket when it is dark.
+  if(cHow.y>0.||cSoil.w>.5) c+=base*(1.-metal*.6)*vec3(1.,.90,.74)*(.035+.05*smoothstep(.9,-.2,lift))*night*open*smoothstep(400.,60.,v_own.z);
+  if(s==4) c=v_c.rgb*(.55+1.6*night);
+  if(aTorch.x>0.) c+=(base*(1.-metal)+F0*.4*metal)*torchOn(v_pos,n,face,cAt.w);
+  o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.);
+}
+)";
+    static constexpr const char* kDotVertex=R"(
+layout(std140) uniform U0 { mat4 dClip; vec4 dHow; vec4 dAt[240]; }; out vec2 vAt; flat out float vLit;
+void main(){ int q=gl_VertexID/6, k=gl_VertexID%6; vec4 a=dAt[q]; vec2 e=k==0?vec2(-1,-1):k==1||k==4?vec2(1,-1):k==2||k==3?vec2(-1,1):vec2(1,1); vec4 p=dClip*vec4(place(a.xyz),1.); p.xy+=e*dHow.xy*p.w; vAt=e; vLit=a.w; gl_Position=vLit>0.?p:vec4(2.,2.,2.,1.); }
+)";
+    static constexpr const char* kDotFragment=R"(
+in vec2 vAt; flat in float vLit; layout(location=0) out vec4 o;
+void main(){ float a=exp(-dot(vAt,vAt)*2.6)*vLit; if(a<.02) discard; o=vec4(rtsEncodeScene(vec3(1.,.97,.90)*a),a*.4); }
+)";
+    static constexpr const char* kLensBlock="layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip; };\nin vec2 vUv;\n";
+    // sAt: the eye from the pad, along the lean, left of it, up; seconds. sPad: how far out the two heaps lie, their half axes. sWide: matter, drift, age. sFire: the flame from the pad. sKnot: the trail at heights sWay.x (i/15)^2: its middle, radius, matter.
+    static constexpr const char* kCloudBlock="layout(std140) uniform U1 { vec4 sAt,sEast,sNorth,sUp,sSun,sEye,sPad,sWide,sFire,sGlow,sTint,sWay,sKnot[16]; };\n";
+    static constexpr const char* kCloud=R"(
+vec3 here(vec3 p){ return sAt.xyz+vec3(dot(p,sEast.xyz),dot(p,sNorth.xyz),dot(p,sUp.xyz)); }
+float volumeEnd(vec2 uv,vec3 d){ vec2 n=vec2(textureSize(tex1,0)); float h=1.-texelFetch(tex1,clamp(ivec2(uv*n),ivec2(0),ivec2(n)-1),0).r; return lensFar(h,lensAlong(d)); }
+bool box(vec3 r,vec3 lo,vec3 hi,float end,out vec2 s){ vec3 a=(lo-sAt.xyz)/r, b=(hi-sAt.xyz)/r, m=min(a,b), M=max(a,b); s=vec2(max(max(m.x,m.y),max(m.z,.05)),min(min(M.x,M.y),min(M.z,end))); return s.y>s.x; }
+vec3 padSize(){ return vec3(sPad.x+sPad.y*1.5,sPad.z*1.5,sPad.w*1.75); }
+bool volumeSpan(vec3 d,float end,out vec2 span){ vec3 r=vec3(dot(d,sEast.xyz),dot(d,sNorth.xyz),dot(d,sUp.xyz)); r=mix(r,vec3(1e-6),lessThan(abs(r),vec3(1e-6))); vec3 z=padSize(), o=vec3(sWide.yz,0.); vec2 a, b; bool A=sWide.x>1e-6&&box(r,vec3(-z.xy,-25.)+o,vec3(z.xy,z.z)+o,end,a), B=false;
+  if(sWay.x>1.){ vec2 lo=vec2(1e9), hi=vec2(-1e9); for(int i=0;i<16;i++){ float w=sKnot[i].z*1.5; lo=min(lo,sKnot[i].xy-w); hi=max(hi,sKnot[i].xy+w); } B=box(r,vec3(lo,0.),vec3(hi,sWay.x),end,b); }
+  span=A&&B?vec2(min(a.x,b.x),max(a.y,b.y)):A?a:b; return A||B; }
+// Metres over the edge of the heaps at the pad (below zero: inside), in their half height.
+float heaps(vec3 q){ q.xy-=sWide.yz; float x=abs(q.x); vec3 u=vec3((x-sPad.x*.62)/(sPad.y+sPad.x*.38),q.y/sPad.z,(q.z-sPad.w*.35)/sPad.w); float a=length(u)-1.; vec3 w=vec3(q.x/(sPad.y*.75),q.y/(sPad.z*.75),(q.z-sPad.w*.45)/(sPad.w*1.05)); float b=length(w)-1., h=clamp(.5+.5*(b-a)/.35,0.,1.); return mix(b,a,h)-.35*h*(1.-h); }
+vec4 knot(float z){ float k=clamp(sqrt(max(z,0.)*sWay.y),0.,1.)*15.; int i=min(int(k),14); return mix(sKnot[i],sKnot[i+1],k-float(i)); }
+float eddy(vec3 q,float size,float t,float foot){ vec3 s=q/(size*2.6)+vec3(0.,0.,-t); float l=max(0.,log2(foot/(size*2.6)*64.)); vec4 a=textureLod(tex0,s,l), b=textureLod(tex0,s*2.7+vec3(.3,.1,-t*.8),l+1.4), c=textureLod(tex0,s*7.3+vec3(.7,.2,-t*1.1),l+2.9); return (a.r-.5)*1.05+(b.r-.5)*.75+(c.g-.5)*.42; }
+float padSmoke(vec3 q,float foot){ if(sWide.x<=1e-6) return 0.; float e=heaps(q); if(e>.75||q.z<-25.) return 0.; float size=min(sPad.y,sPad.w), n=eddy(q-vec3(sWide.yz,0.)-vec3(sign(q.x)*sPad.x*.3,0.,0.),size,sWide.w*.012,foot); return sWide.x*smoothstep(.06,-.22,e-n*1.05)*(.55+.9*clamp(n+.5,0.,1.)); }
+float trail(vec3 q,float foot){ if(sWay.x<1.||q.z<0.||q.z>sWay.x) return 0.; vec4 k=knot(q.z); vec4 u=knot(q.z+k.z); vec2 lean=(u.xy-k.xy)/max(u.z*0.+k.z,1.); vec2 o=q.xy-k.xy; float g=length(lean), r=g>.01?length(vec2(dot(o,lean/g)*inversesqrt(1.+g*g),dot(o,vec2(-lean.y,lean.x)/g))):length(o); if(r>k.z*1.7) return 0.;
+  float n=eddy(vec3(o,q.z),k.z*1.15,sAt.w*.004,foot); return k.w*2.2*smoothstep(.12,-.45,r/k.z-1.+.25-n*1.15)*smoothstep(sWay.x,sWay.x-k.z*2.,q.z); }
+float matter(vec3 q,float foot){ return max(padSmoke(q,foot),trail(q,foot)); }
+float volumeStep(vec3 p,float t,float foot,float last){ vec3 q=here(p); float h=1e9; if(sWide.x>1e-6){ float e=heaps(q), m=min(sPad.z,sPad.w); h=max((e-.75)*m*.7,m*.085); }
+  if(sWay.x>1.){ vec4 k=knot(clamp(q.z,0.,sWay.x)); float up=max(q.z-sWay.x,0.); h=min(h,max((length(q.xy-k.xy)-k.z*1.7)*.42+up*.3,k.z*.16)); }
+  h=max(h,foot*.6); return last>1e-9?min(h,max(.45/last,foot*.5)):h; }
+vec4 volumeMatter(vec3 p,float foot){ vec3 q=here(p); float a=padSmoke(q,foot), b=trail(q,foot); return a+b>1e-7?vec4(mix(sTint.rgb,vec3(sTint.w),b/(a+b)*smoothstep(0.,200.,q.z)),max(a,b)):vec4(0.); }
+vec3 volumeLight(vec3 p,vec3 d,vec4 m,float foot){ vec3 c=sEye.xyz+p, q=here(p), l=vec3(dot(sSun.xyz,sEast.xyz),dot(sSun.xyz,sNorth.xyz),dot(sSun.xyz,sUp.xyz)); float r=length(c), mu=dot(c,sSun.xyz)/r, a=dot(d,sSun.xyz), w=q.z<sPad.w*1.7&&sWide.x>1e-6?min(sPad.y,sPad.w):knot(q.z).z, od=(matter(q+l*w*.12,w*.1)*.22+matter(q+l*w*.38,w*.2)*.36+matter(q+l*w*.95,w*.4)*.75)*w;
+  float dark=exp(-min(m.a*w*.8,3.)); vec3 sky=airSky(mu)*exp(-max(r-aSize.x,0.)/14000.), o=airSunAt(max(r,aSize.x+2.),mu)*smoothstep(-.12,-.02,mu+(r-aSize.x>5000.?.08:0.))*volumeMany(od*1.7,a)*1.75+sky*(.07+.20*dark);
+  vec3 e=sFire.xyz-q; float d2=dot(e,e); return o+sGlow.rgb/(d2+sGlow.w)*exp(-min(sqrt(d2)*m.a*.30,3.2)); }
+vec3 volumeGlow(vec3 p,vec4 m){ return vec3(0.); }
+)";
+    static constexpr const char* kPut=R"(
+uniform sampler2D tex0,tex1,tex2; layout(location=0) out vec4 o;
+void main(){ vec3 d=lensRay(vUv), L, T; float along=lensAlong(d), t; vec2 n=vec2(textureSize(tex2,0)); float end=lensFar(1.-texelFetch(tex2,clamp(ivec2(vUv*n),ivec2(0),ivec2(n)-1),0).r,along);
+  vec4 g=volumeAt(tex0,tex1,vUv,end,t); if(t<=0.||g.a>.997) discard; airThrough(d,t,L,T); gl_FragDepth=lensDepth(t,along); o=vec4(rtsEncodeScene(g.rgb*T+L*(1.-g.a)),1.-g.a); }
+)";
+    // The flame, axes of the scene, metres from the eye. fAt: where the mouths stand, radius of one; fWay: where it blows, how far out they stand; fHow: thrust, radius of all, length, spread; fTone: colour, brightness; fMore: seconds, mouths, pressure at the mouth in that of the air, height over the pad.
+    static constexpr const char* kFlame=R"(
+layout(std140) uniform U1 { vec4 fAt,fWay,fHow,fTone,fMore; }; uniform highp sampler3D tex0; layout(location=0) out vec4 o;
+void main(){ vec3 d=lensRay(vUv), w=fWay.xyz, q=-fAt.xyz; float L=fHow.z*(.75+.25*fHow.x), end=min(L,max(fMore.w,fHow.y*1.5)), R=fHow.y*1.25+L*fHow.w*1.35, k=dot(d,w), z0=dot(q,w);
+  vec3 a=q-w*z0, b=d-w*k; float A=max(dot(b,b),1e-9), B=dot(a,b), C=dot(a,a)-R*R, D=B*B-A*C; if(D<=0.) discard; D=sqrt(D); vec2 s=vec2(-B-D,-B+D)/A; float kk=abs(k)<1e-5?1e-5:k; vec2 z=vec2(-z0,end-z0)/kk; s=vec2(max(max(s.x,min(z.x,z.y)),.1),min(s.y,max(z.x,z.y))); if(s.y<=s.x) discard;
+  vec3 x=normalize(abs(w.y)<.9?cross(w,vec3(0,1,0)):cross(w,vec3(1,0,0))), y=cross(w,x), glow=vec3(0.); float veil=0., h=(s.y-s.x)/36., jit=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))), mid=0., sum=0., n=fMore.y, round_=n==7.?6.:n==5.?4.:n, turn=round_==4.?.785398:0.;
+  for(int i=0;i<36;i++){ float t=s.x+h*(float(i)+jit); vec3 p=q+d*t; float zz=dot(p,w), u=zz/L; vec2 e=vec2(dot(p,x),dot(p,y)); float r=length(e), join=smoothstep(0.,fHow.y*5.,zz), one=fAt.w*.86+zz*fHow.w, all=fHow.y*.92+zz*fHow.w;
+    float m=1e9; if(n>1.&&join<1.){ float a=atan(e.y,e.x)-turn, st=6.2831853/round_, c=(floor(a/st+.5))*st+turn; m=length(e-fWay.w*vec2(cos(c),sin(c))); if(n==7.||n==5.) m=min(m,r); } else m=r;
+    vec3 np=vec3(e/fHow.y*.22,zz/fHow.y*.085-fMore.x*2.6); float turb=textureLod(tex0,np,0.).r-.5, fine=textureLod(tex0,np*2.7+.3,0.).g-.5, f=(turb*1.1+fine*.6)*smoothstep(0.,.35,u)*.9;
+    float g=mix(exp(-pow(m/one,2.)*2.2),0.,join)+exp(-pow(max(r/all+f*.8,0.),2.)*2.4)*join, fade=pow(max(1.-u,0.),1.25)/(1.+pow(zz*fHow.w/fHow.y,1.6)*1.8);
+    // Shock diamonds: where the gas and the air press alike they stand close together.
+    float cell=fHow.y*(n>1.?.9:2.2)*max(sqrt(fMore.z),.6), knots=fMore.z<12.?exp(-u*7.)*pow(.5+.5*cos(6.2831853*zz/cell),6.)*exp(-pow(m/one,2.)*9.):0.;
+    float core=exp(-pow(m/(one*.55),2.)*2.)*exp(-u*5.), e1=g*fade*(1.+f*1.2); glow+=(fTone.rgb*mix(vec3(1.),vec3(1.1,.72,.42),step(.5,fTone.w)*smoothstep(.1,.8,u+r/all*.35))*e1*fTone.w*1.25+mix(fTone.rgb,vec3(1.),.55)*(core*1.5+knots*2.2)*(.35+.65*fTone.w))*h; veil+=e1*h*fTone.w; mid+=t*e1; sum+=e1; }
+  glow*=fHow.x*4.5/fHow.y; veil=1.-exp(-veil*fHow.x*.55/fHow.y); if(max(glow.r,glow.b)<1e-4) discard; float t=sum>1e-6?mid/sum:s.x; vec3 H, T; airThrough(d,t,H,T); gl_FragDepth=lensDepth(max(t,s.x),lensAlong(d)); o=vec4(rtsEncodeScene(glow*T+H*veil),veil); }
+)";
+};
+
+} // namespace genesis::world
