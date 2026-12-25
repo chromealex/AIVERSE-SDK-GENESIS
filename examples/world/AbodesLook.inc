@@ -1,10 +1,10 @@
-    // The shaders of Abodes.h. cMore: a pixel at a metre, share of lit windows, seconds, a storey; cRight.w, cAhead.w, cUp.w: the shape of openings, a window against its bay, the size of the people; cHue: leaves, height of the form; cOne: place, size; cTwo: turn, seed, how far down the foundation goes; cThree.x: below 1 so much of it is built, above 2 it falls to ruin.
+    // The shaders of Abodes.h. cMore: a pixel at a metre, share of lit windows, seconds, a storey; cRight.w, cAhead.w, cUp.w: the shape of openings, a window against its bay, the size of the people; cHue: leaves, height of the form; cOne: place, size; cTwo: turn, seed, how far down the foundation goes; cThree.x: below 1 so much of it is built, above 2 it falls to ruin; cThree.y: how much wider than its form.
     static constexpr const char* kBlock=R"(
 layout(std140) uniform U0 { vec4 cRight, cAhead, cUp, cAt, cSoil, cMore, cHue, cGlow, cWet; mat4 cClip; vec4 cOne[80], cTwo[80], cThree[80]; };
 )";
     static constexpr const char* kCast=R"(
 layout(location=0) in vec3 a_at; layout(location=1) in vec4 a_n; layout(location=2) in vec4 a_c; layout(location=3) in vec2 a_uv; layout(location=4) in vec4 a_l; out vec3 v_own; flat out vec3 v_state;
-void main(){ vec4 o=cOne[gl_InstanceID], t=cTwo[gl_InstanceID]; vec3 p=a_at; if(p.z<0.) p.z*=t.w; p*=o.w; v_own=p; v_state=vec3(cThree[gl_InstanceID].x,t.z,a_n.w+a_uv.x*0.+a_c.x*0.+a_l.x*0.); p=vec3(p.x*t.x-p.y*t.y,p.x*t.y+p.y*t.x,p.z)+o.xyz; gl_Position=cClip*vec4(cAt.xyz+cRight.xyz*p.x+cAhead.xyz*p.y+cUp.xyz*p.z,1.); }
+void main(){ vec4 o=cOne[gl_InstanceID], t=cTwo[gl_InstanceID]; vec3 p=a_at; if(p.z<0.) p.z*=t.w; p*=o.w; p.y*=1.+cThree[gl_InstanceID].y; v_own=p; v_state=vec3(cThree[gl_InstanceID].x,t.z,a_n.w+a_uv.x*0.+a_c.x*0.+a_l.x*0.); p=vec3(p.x*t.x-p.y*t.y,p.x*t.y+p.y*t.x,p.z)+o.xyz; gl_Position=cClip*vec4(cAt.xyz+cRight.xyz*p.x+cAhead.xyz*p.y+cUp.xyz*p.z,1.); }
 )";
     static constexpr const char* kCastCut=R"(
 in vec3 v_own; flat in vec3 v_state;
@@ -13,7 +13,7 @@ void main(){ if(v_state.z>19.5&&v_state.z<20.5) discard; if(v_state.z>22.5&&v_st
     static constexpr const char* kVertex=R"(
 layout(location=0) in vec3 a_at; layout(location=1) in vec4 a_n; layout(location=2) in vec4 a_c; layout(location=3) in vec2 a_uv; layout(location=4) in vec4 a_l;
 out vec3 v_pos; out vec3 v_n; out vec3 v_own; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec4 v_c; out vec4 v_l; out vec2 v_uv; flat out vec3 v_stuff; flat out vec2 v_turn;
-void main(){ vec4 o=cOne[gl_InstanceID], t=cTwo[gl_InstanceID]; vec3 p=a_at, n=a_n.xyz/127.5-1.; if(p.z<0.) p.z*=t.w; p*=o.w; v_own=p; int s=int(a_n.w+.5);
+void main(){ vec4 o=cOne[gl_InstanceID], t=cTwo[gl_InstanceID]; vec3 p=a_at, n=a_n.xyz/127.5-1.; if(p.z<0.) p.z*=t.w; p*=o.w; p.y*=1.+cThree[gl_InstanceID].y; v_own=p; int s=int(a_n.w+.5);
   if(s==20) p.xy+=.10*max(p.z,0.)*vec2(sin(cMore.z*5.+p.z*4.),cos(cMore.z*4.3+p.z*3.)); if(s==23||s==24||s==29) p.x+=.05*max(p.z,0.)*sin(cMore.z*1.7+o.x*.4+o.y*.3+p.z);
   p=vec3(p.x*t.x-p.y*t.y,p.x*t.y+p.y*t.x,p.z)+o.xyz; n=vec3(n.x*t.x-n.y*t.y,n.x*t.y+n.y*t.x,n.z); vec3 w=cAt.xyz+cRight.xyz*p.x+cAhead.xyz*p.y+cUp.xyz*p.z, up=normalize(cAt.xyz*cAt.w+aEye.xyz); float mu=dot(up,aTo.xyz);
 #ifdef SUNS
@@ -92,6 +92,8 @@ void main(){
     else { g.x+=g.y*.35; float r=floor(g.y); g.x+=.5*mod(r,2.); vec2 i=floor(g), f=fract(g)-.5; one=dice(vec3(i,seed+2.)); float high=.42, wide=.15*step(.30,one); float d=abs(f.x)-wide*max(1.-pow(abs(f.y)/high,1.8),0.); hole=smoothstep(aa*.7,-aa*.7,d)*step(.001,wide)*step(abs(f.y),high); rim=smoothstep(.05+aa,.0,abs(d-.02))*step(.001,wide)*step(abs(f.y),high+.03); float band=smoothstep(.06,.03,abs(fract(q.y*.11+.05*q.x)-.5)); base=mix(base,base*.55,rim*fade(.8,foot)); base*=1.-.25*band; size=1.; }
     float k=fade(1.6*2.6,foot), mean=way==0?.16:(way==1||way==6)?.42:.11; hole=mix(mean,hole,k); float on=step(dice(vec3(floor(g*((way==1||way==6)?1.:1.)),seed+7.)),cMore.y), rate=mix(cMore.y,(way==1||way==6)?step(one,.18+.82*cMore.y):on,k); vec3 in_=way==6?base*vec3(1.12,1.06,.86):way==1?mix(base*.55,cGlow.rgb*.16,.6):vec3(.016,.014,.013); base=mix(base,in_,hole); rough=mix(rough,way==6?.74:way==1?.24:.35,hole); if(way==6) thin=max(thin,.65*hole); shine=cGlow.rgb*hole*rate*(.45+.55*dice(vec3(floor(g),4.)))*((way==1||way==6)?.45:.85); if(way!=1&&way!=6) bump-=.10*hole*fade(.6,foot); }
   else if(s==17){ float e=length(q-.5)*2., grain=many(vec3(q*vec2(9.,3.),seed)); base=mix(mix(vec3(.10,.065,.035),cGlow.rgb*.10,.35)*(.5+.8*grain),vec3(.012,.010,.009),smoothstep(.35,1.05,e+.3*(grain-.5))); rough=.55; thin=.5*smoothstep(1.,.2,e); } else if(s==21&&foot<.5){ vec3 in_=-v; float deep=clamp(dot(n,v),0.,1.); base*=.15+.25*b; shine=vec3(1.,.55,.22)*.10*deep*(.4+.6*a)*cMore.y; } else if(s==0) base*=.7+.6*b;
+  if(cGlow.w>6.5){      // a street of one people, yet no two houses of one paint: brick, limewash, ochre, slate and tile
+    float k=fract(seed*.6137); if((s==22||s==8||s==16||s==4)&&v_c.a<.3){ bool brick_=s==8||v_c.a<.12&&cSoil.w>-1.&&base.r>base.b*2.2; vec3 h=k<.30?vec3(.62,.60,.58):k<.46?vec3(.95,.74,.50):k<.62?vec3(1.10,1.05,.98):k<.76?vec3(.62,.66,.70):k<.90?vec3(.80,.60,.50):vec3(.42,.36,.34); float m=dot(base,vec3(.3,.5,.2)); base=mix(base,vec3(m),k>.46&&k<.76?(brick_?.60:.72):brick_?.38:.15)*h*(brick_?.80:1.); } else if(s==11||s==15){ float m=dot(base,vec3(.3,.5,.2)); base=k<.55?vec3(1.,1.02,1.08)*m*.45:k<.8?base*vec3(.62,.45,.40):base*.7; } }
   if(bump!=0.&&foot<.2){ vec3 dx=dFdx(v_pos)*cAt.w, dy=dFdy(v_pos)*cAt.w; vec3 r1=cross(dy,n), r2=cross(n,dx); float det=dot(dx,r1); vec3 g=sign(det)*(dFdx(bump)*r1+dFdy(bump)*r2); n=normalize(abs(det)*n-g*1.0); if(dot(n,v)<-.2) n=normalize(v_n)*sign(dot(v_n,v)); }
   if(mossy>0.) base=mix(base,cHue.rgb*(.8+.6*b),mossy*smoothstep(.60,.78,many(p*.9+17.)+.12*lift)*.7);
   float white=clamp(cSoil.w*1.1,0.,1.)*smoothstep(.38,.62,dot(normalize(v_n),up)*sign(dot(v_n,face))+.22*(many(p*1.4+3.)-.5))*step(.4,v_l.r)*(s==17||s==19||s==20||s==21?0.:1.); base=mix(base,vec3(.80,.84,.89),white); rough=mix(rough,.9,white); base=snowed(base,n,up,s==13?0.:1.);

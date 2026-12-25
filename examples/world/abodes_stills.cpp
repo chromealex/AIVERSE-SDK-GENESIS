@@ -107,7 +107,7 @@ int main(int argc, char** argv) {
 
     const auto sheet=gw::target(*dev,W/2,H/2,gfx::PixelFormat::RGBA16F,false,"sheet"); const auto bare=depth(W/2,H/2); f.groundDepth=bare; f.groundSheet=sheet; f.groundWidth=W/2; f.groundHeight=H/2;
     const auto color=gw::target(*dev,W,H,gfx::PixelFormat::RGBA16F,false,"scene"), shot=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"shot"); const auto z=depth(W,H); const int w0=f.width, h0=f.height; f.width=W; f.height=H; const bool none=std::getenv("NONE");
-    f.column.half=1e300; f.column.texel=2*env("WIDE",60)/S; if (!none) for (int i=0;i<60;++i) layer.prepare(*dev,f); f.dt=.05; if (!none) for (double t=0;t<env("SECONDS",0);t+=f.dt) layer.prepare(*dev,f);
+    f.column.half=1e300; f.column.texel=2*env("WIDE",60)/S; if (!none) for (int i=0;i<200;++i) layer.prepare(*dev,f); f.dt=.05; if (!none) for (double t=0;t<env("SECONDS",0);t+=f.dt) layer.prepare(*dev,f);
     { gfx::PassDesc p; p.depthTarget=shade; dev->beginPass(p); dunes(cast,f.sunClip,true); if (!none) layer.shadow(*dev,f); dev->endPass(); }
     { gfx::PassDesc p; p.colorTarget=sheet; p.depthTarget=bare; dev->beginPass(p); dunes(sheeted,clip,false); dev->endPass(); }
     gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; dev->beginPass(p);

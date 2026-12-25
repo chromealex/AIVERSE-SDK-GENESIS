@@ -54,6 +54,11 @@ def tidal(id, name, au, mass, radius, day, tilt, colour, bright, **air):
     return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "air": air, "tides": {"day": day, "tilt": tilt, "bright": bright}}
 
 
+def kindly(id, name, au, mass, radius, day, tilt, seed, colour, bright, **air):
+    """A world like ours: its meadows and woods stay as the model makes them. seed: of the land, chosen among those whose people come from it as on Earth (src/Nation.h, Craft::Built)."""
+    return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "air": air, "kept": {"day": day, "tilt": tilt, "seed": seed, "bright": bright}}
+
+
 def rock(id, name, au, mass, radius, colour, **air):
     return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "air": air}
 
@@ -93,6 +98,10 @@ SYSTEMS = [
     (star("life-vihor-star", "Vihor's star", 5600, .96, .93, .85, 5, 309, -18, 770), [
         alive("life-vihor", "Vihor", .92, .5, .82, 19, 31, (.200, .055, .030), (.216, .102, .051), (.372, .222, .114), "#c58a58", .24, pressurePa=80000, oxygenPpm=200000, carbonDioxidePpm=400, oceanPermille=80),
         rock("life-vihor-c", "Vihor c", 1.5, .06, .41, "#9d8a7e"), gas("life-vihor-d", "Vihor d", 3.4, 210, 12.1, "#e0b98e"), gas("life-vihor-e", "Vihor e", 8.9, 19, 4.4, "#7fa3cf")]),
+    (star("life-verna-star", "Verna's star", 5720, .98, .97, .945, 4.7, 143, 41, 410), [
+        rock("life-verna-b", "Verna b", .44, .4, .75, "#a58f7a"),
+        kindly("life-verna", "Verna", 1.0, .80, .94, 22, 19, 1574, "#5f86a8", .30, pressurePa=102000, oxygenPpm=214000, carbonDioxidePpm=420, oceanPermille=640),
+        rock("life-verna-d", "Verna d", 1.7, .15, .55, "#b07a58"), gas("life-verna-e", "Verna e", 4.6, 260, 11.6, "#d6c3a0"), gas("life-verna-f", "Verna f", 9.8, 40, 6.2, "#b9c4c6")]),
     (star("life-quartz-star", "Quartz's star", 6900, 1.4, 1.48, 4.5, 2.6, 77, 5, 1180), [
         gas("life-quartz-b", "Quartz b", .06, 300, 14.2, "#caa08a"),
         alive("life-quartz", "Quartz", 2.1, .7, .9, 22, 8, (.250, .075, .035), (.300, .270, .252), (.444, .420, .384), "#d8c4b4", .26, oxygenPpm=350000, magneticPermille=100, pressurePa=90000, carbonDioxidePpm=500, oceanPermille=480),
@@ -207,7 +216,14 @@ def main():
                     n["dayHours"], n["make"]["env"][11], o["bright"] = q["day"], q["day"], q["bright"]
                     o["animals"] = True      # the scene makes animals only for those in fauna.json and those that ask (world.js, settled())
                 else:
-                    n["plants"] = {"canopy": None, "ground": None, "aquatic": None}
+                    model, n["plants"] = n["plants"], {"canopy": None, "ground": None, "aquatic": None}
+                if d := q.get("kept"):
+                    n["plants"] = model
+                    if n["climate"] != "temperate" or n["sea"] != "water" or n["stage"] != "animals" or not n["plants"]["canopy"]:
+                        raise SystemExit(f"{q['id']}: {n['climate']}, {n['sea']}, {n['stage']}: not a world like ours")
+                    n.update(dayHours=d["day"], tiltDeg=d["tilt"], locked=False, seed=d["seed"])
+                    n["make"]["env"][10:12] = d["tilt"] * 10, d["day"]
+                    o["bright"], o["animals"] = d["bright"], True
                 if q.get("scorched"):
                     orthros.settle(n, o)
                 if d := q.get("dunes"):
