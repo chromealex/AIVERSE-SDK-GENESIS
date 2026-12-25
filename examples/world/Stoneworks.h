@@ -90,7 +90,7 @@ private:
     const planet::stones::WallMap& lines(int i) const { auto& m=lines_[std::size_t(i)]; if (!m) m=std::make_unique<planet::stones::WallMap>(i); return *m; }
     /// While the ground is still rough, it may lie far below the foot of the stones: near by they wait for it and do not hang in the air.
     bool hangs(Piece& p, const Frame& f) const {
-        if (!std::isfinite(p.land) || !land_) return false; const double way=std::max(planet::length(p.middle-f.eye)-p.radius,0.), least=std::max(4.,way*.02)*(p.stood ? 2 : 1); const double h=land_(body_,p.foot); const bool off=!std::isfinite(h) || h<p.land-least; p.stood=!off; return off;
+        if (!std::isfinite(p.land) || !land_) return false; const double way=std::max(planet::length(p.middle-f.eye)-p.radius,0.), least=std::max(2.4,way*.015)*(p.stood ? 2 : 1); const double h=land_(body_,p.foot); const bool off=!std::isfinite(h) || h<p.land-least; p.stood=!off; return off;
     }
     void foot(Piece& p) const {
         namespace st=planet::stones; const Vec d=planet::normalize(p.middle); const int i=areaOf(d); if (i<0) return; double x, y; st::flat(st::kAreas[i],d,x,y); if (!i) { p.foot=d; p.land=st::gizaLand(x,y); return; }
