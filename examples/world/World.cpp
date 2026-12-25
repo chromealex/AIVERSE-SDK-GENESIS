@@ -2571,7 +2571,9 @@ public:
     double held=0;                              // seconds the picture has stood while only the clouds move
     double drew_=0, back_=0; int slow_=0, quick_=0, scale_=0, patience_=40;
     Tempo tempo; double ticked_=0, own_=0;     // how often to draw and with how many pixels; own_: ms of the page the last picture took
-    int cheaper=0;      // world_thrift()
+    int asked_=0;      // world_thrift()
+    /// How much cheaper the ground is drawn: what the page asks for, or what a computer short of pictures comes to by itself.
+    int cheaper() const { return std::max(asked_,tempo.thrift()); }
     Pulse pulse;       // where the time of a picture goes, view.pulse()
 
     /// Water under the camera, or over it.
@@ -2792,7 +2794,7 @@ public:
         std::tie(w,h)=prisma.renderSizeForOutput(outW,outH); Dot::part=double(h)/std::max(allH,1);
         if (clouds) clouds->effort(tempo.effort());
         if (fumes) fumes->effort(submerged ? 0 : tempo.effort());
-        macro.thrift(lean ? (scale_ ? 3 : 2) : cheaper>0 ? cheaper+1 : 0);
+        macro.thrift(lean ? (scale_ ? 3 : 2) : cheaper()>0 ? cheaper()+1 : 0);
 
         waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing
         sunsAt({near,hostOf(course.body()),hostOf(course.wanted())});
@@ -3249,7 +3251,7 @@ public:
                 const auto own=pulse.scope("opaque.ground"); if (submerged && i->body!=near) continue;                 // no moon and no star shines through the water: what is seen of the sky its surface draws
                 if (i->body==aged && epoch->stands()) continue;
                 if (submerged && undersea && undersea->black() && !v.tiles.empty()) ground.dark(d,v);
-                else if (!v.tiles.empty()) ground.draw(d,renderer,v,macro,submerged || cheaper>2 ? 0 : (lean ? .06 : cheaper>0 ? .15 : .4)/pixel,submerged || cheaper>1 ? 0 : macro.far(v.frame.body,pixel,lean),forest,cities && !submerged ? cities->hidden(v.frame.body) : gfx::TextureHandle{});      // the layer of the deep lays its own bed over this one
+                else if (!v.tiles.empty()) ground.draw(d,renderer,v,macro,submerged || cheaper()>2 ? 0 : (lean ? .06 : cheaper()>0 ? .15 : .4)/pixel,submerged || cheaper()>1 ? 0 : macro.far(v.frame.body,pixel,lean),forest,cities && !submerged ? cities->hidden(v.frame.body) : gfx::TextureHandle{});      // the layer of the deep lays its own bed over this one
                 else if ((star && space.bodies[k].look==Body::Star) || space.bodies[k].look==Body::Neutron || (station && int(k)==station->body() && station->drawn() && v.frame.pixels>3) || (ship(int(k)) && destroyer->drawn())) continue;
                 else if (living(i->body)) continue;       // the same
                 else if (giant && giant->draws(v.frame)) {}      // its layer has a ball of its own
@@ -4032,7 +4034,7 @@ EMSCRIPTEN_KEEPALIVE double world_rest(int times) { return times ? app->breaths 
 EMSCRIPTEN_KEEPALIVE int world_pulse(int frames) { app->dirty=true; return app->pulse.start(frames); }
 EMSCRIPTEN_KEEPALIVE const char* world_pulse_text() { static std::string s; s=app->pulse.text(); return s.c_str(); }
 /// For a computer whose card is behind, the dearest of the ground first: 1 one material a pixel, with none beyond where a pixel is 15 cm wide, 2 no single grains and leaves, 3 no materials at all.
-EMSCRIPTEN_KEEPALIVE int world_thrift(int level) { if (level>=0) { app->cheaper=std::min(level,3); app->dirty=true; } return app->cheaper; }
+EMSCRIPTEN_KEEPALIVE int world_thrift(int level) { if (level>=0) { app->asked_=std::min(level,3); app->dirty=true; } return app->cheaper(); }
 EMSCRIPTEN_KEEPALIVE double world_scale(double fix) { if (fix>=0) { app->tempo.hold(fix); app->dirty=true; } return app->tempo.scale(); }
 /// body, lat, lon, distance, tilt, heading, altitude, share of detail, flying, frames, tiles, between, galaxy;
 /// has it a star in the sky, the place under the star, is that the true one, is the craft in shadow; the place under the eye, radius of the body there
