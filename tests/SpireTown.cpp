@@ -1,5 +1,5 @@
-// A town of fliers out of a wood (src/Spires.h): trunks first, spires when they can, one building in the end, and none of it without its cause.
-#include "Spires.h"
+// A town of fliers out of a wood (src/SpireTown.h): trunks first, spires when they can, one building in the end, and none of it without its cause.
+#include "SpireTown.h"
 #include <cstdio>
 using namespace aiverse::genesis::city;
 namespace { int bad=0; void check(bool ok, const char* what, double a=0, double b=0) { if (!ok) { ++bad; std::printf("FAIL %s: %g %g\n",what,a,b); } } }
