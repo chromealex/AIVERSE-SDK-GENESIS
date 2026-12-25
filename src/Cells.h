@@ -67,7 +67,7 @@ struct Block { int nx=0, ny=0, nz=0, ground=0, soil=0; double c=.4; std::vector<
     int born(int z) const { return z>=ground ? 0 : z>=ground-soil ? 1 : 2; } };
 /// Things that must last: m3 of them; hours: of work in them a year that is all lost if they lie in the open. Nothing says what they lie in.
 struct Store { double m3=0, hours=0; };
-struct Site { shelter::Place place; Body body; Time time; std::vector<Stuff> have; int people=30; double eyes=1; double light=1; int sleeps=-1; Store store{}; dig::Kind soil=dig::Kind::Loam; double landHours=0; };       // landHours: what a square metre taken up costs the others a year      // people: how many of them there are to build it; sleeps: how many of them to live in it, -1 all, 0 only goods; eyes: size against ours, night eyes more; light: of the star, the Earth's 1
+struct Site { shelter::Place place; Body body; Time time; std::vector<Stuff> have; int people=30; double eyes=1; double light=1; int sleeps=-1; Store store{}; dig::Kind soil=dig::Kind::Loam; double landHours=0; double plotWide=0, plotDeep=0; };       // plotWide, plotDeep: metres of ground given to them along x and y, about the middle of the block; nothing is laid or dug beyond, 0: no end to it. landHours: what a square metre taken up costs the others a year      // people: how many of them there are to build it; sleeps: how many of them to live in it, -1 all, 0 only goods; eyes: size against ours, night eyes more; light: of the star, the Earth's 1
 /// A piece of ground nobody has touched.
 inline Block ground(const Site& s, int wide=20, int high=12, int deep=6) { Block b; b.nx=b.ny=wide; b.nz=high+deep; b.ground=deep; b.c=s.body.heightM/4.5; b.soil=std::min(deep,int(s.place.soilM/b.c+.5)); b.s.resize(std::size_t(b.size())); for (int z=0;z<b.nz;++z) for (int i=0;i<b.nx*b.ny;++i) b.s[std::size_t(z*b.nx*b.ny+i)]=std::uint8_t(b.born(z)); return b; }
 
@@ -245,10 +245,12 @@ inline Verdict judge(const Site& s, const Block& b) { Fields f; return judge(s,b
 /// One act of hands: a lump of a stuff put down, or taken away (stuff 0), about a place. Lengths in cells. square: 2 round, more: with flat sides. Later acts go over earlier ones.
 struct Act { int stuff=0; double x=0, y=0, z=0, rx=2, ry=2, rz=2, turn=0, square=2; };
 using Recipe=std::vector<Act>;
+/// Is that column of the block on their own ground?
+inline bool owns(const Site& s, const Block& b, int x, int y) { return (s.plotWide<=0 || std::fabs(x+.5-b.nx/2.)*b.c+b.c/2<=s.plotWide/2+1e-9) && (s.plotDeep<=0 || std::fabs(y+.5-b.ny/2.)*b.c+b.c/2<=s.plotDeep/2+1e-9); }
 /// The block after all acts. What is put into the ground is the ground again.
 inline Block done(const Site& s, const Block& from, const Recipe& all) {
-    (void)s; Block b=from; for (const auto& a:all) { const double c=dmath::cos(a.turn), w=dmath::sin(a.turn), most=std::max(a.rx,a.ry)*1.42; for (int z=std::max(1,int(std::floor(a.z-a.rz)));z<=std::min(b.nz-2,int(a.z+a.rz+1));++z) for (int y=std::max(1,int(std::floor(a.y-most)));y<=std::min(b.ny-2,int(a.y+most+1));++y) for (int x=std::max(1,int(std::floor(a.x-most)));x<=std::min(b.nx-2,int(a.x+most+1));++x) {
-            const double u=std::fabs(((x-a.x)*c+(y-a.y)*w)/a.rx), v=std::fabs(((y-a.y)*c-(x-a.x)*w)/a.ry), t=std::fabs((z-a.z)/a.rz); if (u>1 || v>1 || t>1) continue; const double r=a.square<2.5 ? u*u+v*v+t*t : a.square<6 ? u*u*u*u+v*v*v*v+t*t*t*t : 0; if (r>1) continue;
+    Block b=from; for (const auto& a:all) { const double c=dmath::cos(a.turn), w=dmath::sin(a.turn), most=std::max(a.rx,a.ry)*1.42; for (int z=std::max(1,int(std::floor(a.z-a.rz)));z<=std::min(b.nz-2,int(a.z+a.rz+1));++z) for (int y=std::max(1,int(std::floor(a.y-most)));y<=std::min(b.ny-2,int(a.y+most+1));++y) for (int x=std::max(1,int(std::floor(a.x-most)));x<=std::min(b.nx-2,int(a.x+most+1));++x) {
+            if (!owns(s,b,x,y)) continue; const double u=std::fabs(((x-a.x)*c+(y-a.y)*w)/a.rx), v=std::fabs(((y-a.y)*c-(x-a.x)*w)/a.ry), t=std::fabs((z-a.z)/a.rz); if (u>1 || v>1 || t>1) continue; const double r=a.square<2.5 ? u*u+v*v+t*t : a.square<6 ? u*u*u*u+v*v*v*v+t*t*t*t : 0; if (r>1) continue;
             const int to=a.stuff && z<b.ground ? b.born(z) : a.stuff; b.s[std::size_t(b.at(x,y,z))]=std::uint8_t(to); } } return b;
 }
 /// For a scene: the same cells, each cut into `fine`^3; of the untouched ground only the skin round what was dug. laid: the order in which it could be put there, each on what already stands: so many cells through the matter to the ground.
@@ -295,7 +297,7 @@ struct Touches : Trials {
     double heat(double at) const { return scale*(.04*(1-at)+.001); } double mark(double) const { return marked(now.verdict,2); } double hope(double) { look(); return marked(trial.verdict,2); } double weigh(double, double least) { return stand(2,least); }
     bool change(seek::Dice& d, double) {
         trial.block=now.block; auto& b=trial.block; const int sheet=b.nx*b.ny, side[6]{1,-1,b.nx,-b.nx,sheet,-sheet}; int i=0; for (int go=0;go<400;++go) { const int x=1+d.pick(b.nx-2), y=1+d.pick(b.ny-2), z=1+d.pick(b.nz-2); i=b.at(x,y,z); const bool a=b.s[std::size_t(i)]; bool edge=false; for (int q:side) edge=edge || a!=bool(b.s[std::size_t(i+q)]); if (edge) break; }
-        int to=b.s[std::size_t(i+side[d.pick(6)])]; if (d.roll()<.25) to=d.roll()<.5 ? 0 : 3+d.pick(kinds-2); bool any=false; const auto put=[&](int j) { const int x=j%b.nx, y=j/b.nx%b.ny, z=j/sheet; if (x<1 || y<1 || z<1 || x>b.nx-2 || y>b.ny-2 || z>b.nz-2) return; const int c=to && z<b.ground ? b.born(z) : to==1 || to==2 ? 3 : to; auto& q=b.s[std::size_t(j)]; if (q!=c) { any=true; q=std::uint8_t(c); } }; put(i); if (d.roll()<.35) put(i+side[d.pick(6)]); return any;
+        int to=b.s[std::size_t(i+side[d.pick(6)])]; if (d.roll()<.25) to=d.roll()<.5 ? 0 : 3+d.pick(kinds-2); bool any=false; const auto put=[&](int j) { const int x=j%b.nx, y=j/b.nx%b.ny, z=j/sheet; if (x<1 || y<1 || z<1 || x>b.nx-2 || y>b.ny-2 || z>b.nz-2 || !owns(*site,b,x,y)) return; const int c=to && z<b.ground ? b.born(z) : to==1 || to==2 ? 3 : to; auto& q=b.s[std::size_t(j)]; if (q!=c) { any=true; q=std::uint8_t(c); } }; put(i); if (d.roll()<.35) put(i+side[d.pick(6)]); return any;
     }
 };
 inline constexpr int kStarts=12; inline constexpr double kPart=.06;
