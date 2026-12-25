@@ -6,6 +6,7 @@
 #include "../planet/MoonGround.h"
 #include "MoonBaseForm.h"
 #include "NationLand.h"
+#include <charconv>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -55,8 +56,14 @@ std::vector<Found> moons(const std::string& all, const std::string& planet, cons
     std::vector<Found> o; const auto at=all.find("\"id\":\""+planet+"\""); ln::Home h; h.gravity=home.number("gravityG",1)*9.80665; h.radius=home.number("radiusKm")*1000; h.orbit=aiverse::genesis::rocketry::orbitHeight({h.gravity,h.radius,std::max(home.number("pressurePa"),1.)}); const std::string mark="{\"id\":\""+planet+"-m"; for (auto i=all.find(mark,at);i!=std::string::npos;i=all.find(mark,i+1)) { const auto own=object(all,i); const gp::Json q(own); const auto n=object(own,own.find('{',own.find("\"numbers\""))); o.push_back({ln::judge(read(q,gp::Json(n)),h),std::string(q.word("id")),n}); }
     std::stable_sort(o.begin(),o.end(),[](const Found& a, const Found& b) { return a.judged.score>b.judged.score; }); return o;
 }
+/// The numbers as the page has them: JavaScript keeps 53 bits of a seed and prints the shortest digits that tell it, zeros after them. Another seed is another ground.
+std::string asPage(const std::string& all) {
+    std::string o; bool text=false; for (std::size_t i=0;i<all.size();) { if (all[i]=='"') text=!text; std::size_t k=i; while (!text && k<all.size() && all[k]>='0' && all[k]<='9') ++k; const bool whole=k-i>15 && (i==0 || (all[i-1]!='.' && all[i-1]!='e')) && (k>=all.size() || (all[k]!='.' && all[k]!='e')); if (!whole) { o.append(all,i,std::max(k-i,std::size_t(1))); i=std::max(k,i+1); continue; }
+        char c[40]; const auto e=std::to_chars(c,c+40,std::stod(all.substr(i,k-i)),std::chars_format::scientific); std::string digits; int tens=0; for (const char* q=c;q<e.ptr;++q) { if (*q=='e') { tens=std::atoi(q+1); break; } if (*q!='.') digits+=*q; } digits.resize(std::size_t(std::max(tens+1,int(digits.size()))),'0'); o+=digits; i=k; }
+    return o;
+}
 int tell(const std::string& all, const std::string& planet) {
-    const auto at=all.find("\"id\":\""+planet+"\""); if (at==std::string::npos) return 2; const auto text=object(all,all.find('{',all.find("\"numbers\"",at))); const gp::Json home(text); const auto found=moons(all,planet,home); if (found.empty()) return 3; const auto ground=land(text); const auto people=gw::peopled(*ground,home,int(found.size())); const auto now=gw::nation::at(people.history,0); const double landing=now.space.firstLanding; std::printf("first landing in %.0f, building as %s\n",landing,gw::nation::kCraftNames[std::size_t(people.history.ways.craft)]); if (!(landing<gw::nation::kNever)) return 0;
+    const auto at=all.find("\"id\":\""+planet+"\""); if (at==std::string::npos) return 2; const auto text=object(all,all.find('{',all.find("\"numbers\"",at))); const gp::Json home(text); const auto found=moons(all,planet,home); if (found.empty()) return 3; const auto ground=land(text); const auto people=gw::peopled(*ground,text,int(found.size())); const auto now=gw::nation::at(people.history,0); const double landing=now.space.firstLanding; std::printf("first landing in %.0f, building as %s\n",landing,gw::nation::kCraftNames[std::size_t(people.history.ways.craft)]); if (!(landing<gw::nation::kNever)) return 0;
     const auto& f=found[0]; const auto& m=f.judged.moon; const auto rock=land(f.numbers); const auto s=ln::site(m,[&](ln::V d, double step) { return rock->height({d.x,d.y,d.z},step); }); const double first=gw::nation::at(people.history,landing+1).space.cargoTonnes, later=gw::nation::at(people.history,landing+100).space.cargoTonnes; const gp::Vec d{s.dir.x,s.dir.y,s.dir.z};
     std::printf("%s: %s, against it %s; lit %.2f of the time, ice %.0f m off, planet %.1f degrees up\n",f.id.c_str(),ln::kWhyNames[std::size_t(f.judged.why)],ln::kWhyNames[std::size_t(f.judged.against)],s.lit,s.iceFar,s.planet*57.2958);
     std::printf("{\"lat\":%.5f,\"lon\":%.5f,\"lit\":%.3f,\"iceFar\":%.0f,\"iceWay\":%.3f,\"landed\":%.3f,\"night\":%.0f,\"cargo\":%.0f,\"more\":%.2f,\"seed\":%u,\"year\":%.0f,\"manner\":%d,\"people\":%u,\"gravity\":%.4f,\"farKm\":%.0f,\"icy\":%d}\n",gp::latitude(d),gp::longitude(d),s.lit,s.iceFar,s.iceWay,f.judged.landed,f.judged.night,first,std::max(0.,(later-first)/99),unsigned(people.land.seed%99991),std::max(0.,-landing),int(ln::manner(m,people.history.ways.craft)),unsigned(now.seed),m.gravity,m.far/1000,int(m.icy)); return 0;
@@ -71,6 +78,6 @@ void kept(const std::string& all) {
 
 int main(int argc, char** argv) {
     std::string all; if (argc>1) { std::ifstream in(argv[1],std::ios::binary); all.assign(std::istreambuf_iterator<char>(in),{}); if (all.empty()) { std::fprintf(stderr,"no %s\n",argv[1]); return 2; } }
-    if (argc>3 && !std::strcmp(argv[2],"--tell")) return tell(all,argv[3]);
+    all=asPage(all); if (argc>3 && !std::strcmp(argv[2],"--tell")) return tell(all,argv[3]);
     choice(); growth(); ground(); forms(); if (argc>1) kept(all); std::printf("%s\n",bad ? "FAILED" : "all right"); return bad!=0;
 }

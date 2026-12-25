@@ -166,7 +166,7 @@ def melt(n, world):
 
 
 # Where a people has settled a moon of its own planet by today (src/Lunar.h, docs/moon-bases.md). world_moonbase examples/site/alien/systems.json --tell life-vihor works a record out from its history.
-BASES = {"life-vihor-m1": {"lat": -83.03172, "lon": 21.38173, "lit": 0.542, "iceFar": 5200, "iceWay": 1.634, "landed": 0.273, "night": 1116144, "cargo": 1552, "more": 97.09, "seed": 68169, "year": 35, "manner": 0, "people": 1171401802, "gravity": 0.9973, "farKm": 293700, "icy": 0}}
+BASES = {"life-vihor-m1": {"lat": 81.01359, "lon": -26.9613, "lit": 0.542, "iceFar": 5200, "iceWay": 1.634, "landed": 0.273, "night": 1116144, "cargo": 1552, "more": 97.09, "seed": 68169, "year": 40, "manner": 0, "people": 1171401802, "gravity": 0.9973, "farKm": 293700, "icy": 0}, "life-lethe-m1": {"lat": -83.13283, "lon": 7.13115, "lit": 0.542, "iceFar": 1129, "iceWay": 2.4, "landed": 0.52, "night": 813330, "cargo": 13148, "more": 61.13, "seed": 62387, "year": 173, "manner": 2, "people": 3781068133, "gravity": 0.3207, "farKm": 147500, "icy": 0}}
 # Which throw of the dice a planet's moons come from: those of the six worlds with life were chosen among a few, all of them follow the same laws.
 THROW = {"life-aera": ".4", "life-lethe": ".8", "life-grava": ".8"}
 

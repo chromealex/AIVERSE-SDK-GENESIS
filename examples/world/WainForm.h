@@ -1,0 +1,110 @@
+#pragma once
+// What carries the loads of a settlement (Haul.h), counted from numbers: no model is loaded, and nothing is taken from our own carts and ships. Bustle.h draws them.
+// Metres for a body of 1.72 m, x forward, y to the left, z up. A wheel, a leg and a rod turn or stretch as a whole, so each is a part of its own.
+#include "HamletKit.h"
+#include "../../src/Nation.h"
+
+namespace genesis::world::wain {
+namespace nation=aiverse::genesis::nation;
+
+using hamlet::V; using hamlet::Colour; using hamlet::Mesh; using camp::cross; using camp::dot; using camp::unit; using camp::operator+; using camp::operator-; using camp::operator*; using hamlet::operator*;
+/// The shader of Bustle.h draws the grain of each. Shell: what the craft of the people makes; Woven: cloth and mats; Cord: ropes, stalks; Glow: gives light at night; Load: sacks; Inner: the dark inside.
+enum Stuff : std::uint8_t { kShell, kWoven, kCord, kGlow, kLoad, kInner, kWing };
+struct Any { std::uint8_t v; constexpr operator hamlet::Stuff() const { return hamlet::Stuff(v); } constexpr operator camp::Stuff() const { return camp::Stuff(v); } };
+constexpr Any as(Stuff s) { return {std::uint8_t(s)}; }
+constexpr double kPi=planet::kPi;
+
+/// Baskets: on the back of a tame beast. Rod: a metre along x, stretched to a thread, a leg, a mast. Mast: the arm over the road, its thread points at y 0. Mouth: of a burrow, its way out along x.
+enum Part { kRim, kHoop, kBody, kLeg, kFoot, kBaskets, kPod, kRod, kArm, kGlider, kCapsule, kMouth, kSled, kHull, kSail, kCargo, kParts };
+constexpr double kRimR=1.18;        // of the wheel
+
+/// Colours of what a craft makes: shares of light given back, linear.
+struct Hues { Colour shell, trim, woven, cord, glow; };
+inline Hues hues(nation::Craft c) {
+    using K=nation::Craft; const Colour cord{.23,.17,.11,.1};
+    switch (c) { case K::Cast: return {{.085,.070,.075,.75},{.42,.17,.06,.6},{.50,.36,.20,.1},cord,{1,.42,.10,1}}; case K::Grown: return {{.20,.24,.10,.45},{.42,.33,.14,.3},{.34,.40,.16,.15},{.19,.22,.09,.2},{.30,1,.48,1}};
+        case K::Spun: return {{.62,.58,.50,.5},{.34,.20,.36,.5},{.70,.66,.60,.3},{.60,.57,.52,.3},{.62,.70,1,1}}; case K::Frozen: return {{.52,.66,.74,.9},{.18,.30,.40,.8},{.44,.40,.36,.1},cord,{.55,.90,1,1}};
+        case K::Carved: return {{.40,.33,.26,.2},{.20,.16,.13,.3},{.40,.26,.17,.1},cord,{1,.75,.36,1}}; default: return {{.60,.48,.44,.75},{.24,.42,.42,.7},{.38,.44,.34,.2},{.26,.30,.22,.2},{.25,.85,.95,1}}; }
+}
+inline Colour dim(Colour c, double k) { return c*k; }
+
+/// A ring round the y axis: its section is given by half its width and its thickness.
+inline void ring(Mesh& m, double r, double wide, double thick, Colour c, Stuff s, int sides=48, double y=0) {
+    std::vector<std::array<double,2>> l; constexpr int n=10; for (int i=0;i<=n;++i) { const double a=2*kPi*i/n; l.push_back({r+thick*std::sin(a),wide*std::cos(a)*-1}); } m.turned({0,y,0},{0,1,0},l,sides,c,as(s));
+}
+/// An egg: half sizes, `sharp` below 1 draws its ends out.
+inline void egg(Mesh& m, V at, V half, Colour c, Stuff s, int nu=22, int nv=12, double sharp=1, double low=1) {
+    m.sheet(nu,nv,[&](double u, double v) { const double a=2*kPi*u, b=kPi*(v-.5), q=std::pow(std::max(std::cos(b),0.),sharp); double z=q*std::sin(a)*half.z; if (z<0) z*=low; return V{at.x+half.x*std::sin(b),at.y+half.y*q*std::cos(a),at.z+z}; },c,as(s));
+}
+inline void lamp(Mesh& m, V at, double r, const Hues& h) { m.lit(1,1,0,0); egg(m,at,{r,r,r*1.25},h.glow,kGlow,10,6); m.lit(1,0,.3,.4); }
+/// Sacks and rolls bound with cords, on a bed of 2x by 2y.
+inline void bundle(Mesh& m, V at, double x, double y, double high, const Hues& h, unsigned seed) {
+    const int n=7; for (int i=0;i<n;++i) { const double a=hamlet::dice(seed,unsigned(i)), b=hamlet::dice(seed,unsigned(i+20)), c=hamlet::dice(seed,unsigned(i+40)); const int row=i/4; const double px=at.x+((i%4)/3.-.5)*1.45*x*(row ? .72 : 1)+.05*(a-.5), py=at.y+((i%2)-.5)*y*(row ? .55 : .95), r=high*(.30+.10*b); const std::size_t from=m.points.size();
+        egg(m,{px,py,at.z+r*.86+row*high*.46},{x*(.30+.08*c),y*(.44+.1*a),r},(c<.4 ? h.woven : c<.7 ? h.trim : Colour{.44,.36,.26,.1})*(.75+.4*b),kLoad,14,8,.62,.8); m.uneven(from,.025,.22,seed+unsigned(i)); }
+    for (int i:{-1,1}) m.sheet(12,1,[&](double u, double v) { const double a=kPi*u; return V{at.x+i*x*.42+.045*(v-.5),at.y+y*1.03*std::cos(a),at.z+high*1.02*std::sin(a)}; },h.cord,as(kCord));
+}
+
+inline Mesh rim(const Hues& h) { Mesh m; m.lit(1,0,.6,.5); ring(m,kRimR-.05,.17,.055,h.shell,kShell,56); for (int s:{-1,1}) ring(m,kRimR-.13,.035,.035,h.trim,kShell,56,s*.13); for (int i=0;i<22;++i) { const double a=2*kPi*i/22; const V d{std::cos(a),0,std::sin(a)}; m.block(d*(kRimR+.005),{.045,.15,.018},h.trim*.7,as(kShell),{-d.z,0,d.x},{0,1,0},.008); } return m; }
+/// The load inside the wheel, hung low so that it stays upright: a flat drum on three rollers, bags over both sides, a stalk with a light.
+inline Mesh hoop(const Hues& h, bool strong) {
+    Mesh m; m.lit(1,0,.4,.4); const double r=.80; m.turned({0,-.40,-.10},{0,1,0},{{0,0},{r*.55,.0},{r*.93,.07},{r,.20},{r,.60},{r*.93,.73},{r*.55,.80},{0,.80}},36,h.shell,as(kShell)); for (int s:{-1,1}) { ring(m,r*.80,.03,.045,h.trim,kShell,36,s*.41); }
+
+    for (int i=0;i<3;++i) { const double a=-kPi/2+(i-1)*.95; const V d{std::cos(a),0,std::sin(a)}; m.pipe(V{0,0,-.10}+d*.78,d*(kRimR-.20),.035,h.trim,as(kShell),7); m.turned(d*(kRimR-.21)+V{0,-.09,0},{0,1,0},{{0,0},{.07,0},{.07,.18},{0,.18}},12,h.shell*.6,as(kShell)); }
+    for (int s:{-1,1}) { const std::size_t from=m.points.size(); egg(m,{.02,s*.60,-.26},{.52,.21,.38},h.woven,kLoad,18,10,.6); m.uneven(from,.03,.25,unsigned(9+s)); m.pipe({-.34,s*.44,.40},{-.30,s*.66,.02},.018,h.cord,as(kCord),5); m.pipe({.34,s*.44,.40},{.30,s*.66,.02},.018,h.cord,as(kCord),5); }
+    if (strong) { m.lit(1,.9,0,0); for (int s:{-1,1}) m.turned({0,s*.415,-.10},{0,double(s),0},{{.14,0},{.12,.03},{0,.035}},18,h.glow,as(kGlow)); m.lit(1,0,.4,.4); for (int i=0;i<5;++i) { const double x=-.42+.21*i; m.block({x,0,.70-.55*x*x},{.02,.30,.10},h.trim,as(kShell)); } }
+    for (int s:{-1,1}) { m.pipe({.62,s*.30,.12},{.92,s*.36,.30},.018,h.trim,as(kShell),6); lamp(m,{.95,s*.37,.31},.055,h); } return m;
+}
+/// The body of a thing that goes on six legs: a back of overlapping plates, slung low between the hips, loads on it, feelers in front.
+inline Mesh body(const Hues& h) {
+    Mesh m; m.lit(1,0,.4,.6); for (int i=0;i<6;++i) { const double x=-.95+.38*i, w=.56-.22*std::pow(std::fabs(i-2.3)/3.2,2.), z=.36-.10*std::pow(std::fabs(i-2.5)/2.5,2.); m.sheet(18,5,[&](double u, double v) { const double a=kPi*(1.12*u-.06), q=1+.10*(1-v)-.02*v; return V{x+.46*(v-.35),w*q*std::cos(a),z*q*std::sin(a)*(1-.10*v)}; },i%2 ? h.shell : h.shell*1.25,as(kShell)); }
+    egg(m,{0,0,-.05},{1.25,.44,.30},h.shell*.7,kShell,20,12,.7); egg(m,{1.22,0,.02},{.30,.24,.20},h.trim,kShell,16,9,.8); for (int s:{-1,1}) { lamp(m,{1.42,s*.13,.05},.050,h); V p{1.35,s*.10,.14}; for (int i=0;i<4;++i) { const V q=p+V{.17,s*.10,.17-.075*i}; m.pipe(p,q,.016-.003*i,h.trim,as(kCord),5); p=q; } for (int i=0;i<3;++i) { m.lit(1,.6,0,0); egg(m,{-.62+.52*i,s*.485,.12},{.09,.03,.035},h.glow,kGlow,8,5); m.lit(1,0,.4,.6); } } return m;
+}
+/// A metre of leg along x, thick where it leaves the body.
+inline Mesh leg(const Hues& h) { Mesh m; m.lit(1,0,.4,.6); m.turned({0,0,0},{1,0,0},{{0,-.03},{.075,.0},{.098,.10},{.082,.34},{.055,.70},{.048,.94},{.062,1.0},{0,1.05}},9,h.shell,as(kShell)); return m; }
+inline Mesh foot(const Hues& h) { Mesh m; m.lit(1,0,.7,.6); m.turned({0,0,0},{0,0,1},{{0,0},{.13,0},{.12,.03},{.05,.08},{0,.12}},10,h.trim*.7,as(kShell)); return m; }
+inline Mesh cargo(const Hues& h) { Mesh m; m.lit(1,0,.3,.6); bundle(m,{0,0,0},.72,.40,.42,h,5); return m; }
+/// Over the back of a beast whose back is at 0: a mat and two deep baskets.
+inline Mesh baskets(const Hues& h) {
+    Mesh m; m.lit(1,0,.4,.7); m.sheet(16,4,[&](double u, double v) { const double a=kPi*(1.1*u-.05); return V{.72*(v-.5),.43*std::cos(a),.05+.30*std::sin(a)-.26}; },h.woven,as(kWoven)); for (int s:{-1,1}) { m.turned({0,s*.56,-.62},{0,0,1},{{0,0},{.20,0},{.27,.12},{.31,.40},{.29,.56},{.31,.60},{.27,.60},{.25,.50},{0,.48}},18,h.woven*.75,as(kWoven)); const std::size_t from=m.points.size(); egg(m,{0,s*.56,-.08},{.24,.24,.16},h.trim,kLoad,12,7,.7); m.uneven(from,.03,.2,unsigned(3+s)); m.pipe({-.2,s*.30,.02},{-.2,s*.52,-.04},.018,h.cord,as(kCord),5); m.pipe({.2,s*.30,.02},{.2,s*.52,-.04},.018,h.cord,as(kCord),5); } return m;
+}
+/// Hangs from a thread at 0: two rollers, a stalk, a drop of woven ribs with an open side.
+inline Mesh pod(const Hues& h, bool strong) {
+    Mesh m; m.lit(1,0,.3,.5); for (int s:{-1,1}) { m.turned({s*.30,-.05,.075},{0,1,0},{{0,0},{.11,0},{.075,.03},{.075,.07},{.11,.10},{0,.10}},16,h.trim,as(kShell)); m.pipe({s*.30,.07,.075},{s*.06,.07,-.42},.024,h.trim,as(kShell),6); } m.pipe({0,.05,-.38},{0,0,-.78},.034,h.trim,as(kShell),7);
+    const double Z=-1.62, H=.90, R=strong ? .74 : .62; const auto skin=[&](double u, double v, double out) { const double a=2*kPi*u, t=kPi*v, w=R*out*std::pow(std::sin(t),.75)*(1-.16*std::cos(t)); return V{w*std::cos(a)*(strong ? 1.45 : 1.15),w*std::sin(a),Z+H*out*std::cos(kPi*(1-v))}; };
+    m.sheet(30,14,[&](double u, double v) { return skin(u,v,1); },h.woven,as(kWoven),[](int i, int j) { return j>=6 && j<=10 && ((i>=5 && i<=9) || (i>=20 && i<=24)); }); m.lit(.35,.5,.3,.5); m.sheet(24,10,[&](double u, double v) { return skin(1-u,v,.95); },h.woven*.45,as(kInner),[](int i, int j) { return j>=4 && j<=8 && ((i>=4 && i<=8) || (i>=15 && i<=19)); }); m.lit(1,0,.3,.5);
+    for (int i=0;i<8;++i) { V p=skin(i/8.,.02,1.02); for (int k=1;k<=10;++k) { const V q=skin(i/8.,.02+.96*k/10,1.02); m.pipe(p,q,.017,h.cord,as(kCord),5); p=q; } } lamp(m,{0,0,Z-H-.07},.075,h); return m;
+}
+inline Mesh rod(const Hues& h) { Mesh m; m.lit(1,0,.4,.4); m.turned({0,0,0},{1,0,0},{{1,0},{1,1}},7,h.cord,as(kCord)); return m; }      // a metre thick: the drawing gives its width
+/// The end of a mast over the road, y to the left of it: a fork that holds both threads .85 to the sides.
+inline Mesh arm(const Hues& h) { Mesh m; m.lit(1,0,.4,.5); for (int s:{-1,1}) { V p{0,0,.55}; for (int i=1;i<=5;++i) { const double t=i/5.; const V q{0,s*.85*std::sin(t*kPi/2),.55-.42*t*t}; m.pipe(p,q,.042-.012*t,h.shell,as(kShell),7); p=q; } m.turned({-.09,s*.85,.05},{1,0,0},{{0,0},{.05,.0},{.05,.18},{0,.18}},8,h.trim,as(kShell)); } lamp(m,{0,0,.44},.07,h); return m; }
+/// A wing one lies under: broad, bent like a blade of grass in the wind, its ribs drawn out into fingers; the load in a drop below.
+inline Mesh glider(const Hues& h, bool strong) {
+    Mesh m; m.lit(1,0,.1,.3); const double S=strong ? 4.6 : 4.0; const auto at=[&](double u, double v) { const double y=(u*2-1), a=std::fabs(y), chord=1.75*(1-.72*a*a)+.12, sweep=-.95*a*a, camber=.16*std::sin(kPi*std::clamp(v,0.,1.))*(1-.5*a); return V{sweep+chord*(.42-v),y*S*(1-.03*a),.75+.62*a*(1-.75*a)*1.7+camber}; };
+    m.sheet(44,8,at,h.woven,as(kWing)); for (int i=0;i<=10;++i) { const double u=.03+.094*i; V p=at(u,0); for (int k=1;k<=6;++k) { const double v=1.14*k/6; V q=at(u,std::min(v,1.)); if (v>1) q=q+(q-at(u,.9))*((v-1)*8); m.pipe(p+V{0,0,.012},q+V{0,0,.012},.026-.003*k,h.trim,as(kCord),5); p=q; } } { V p=at(0,0); for (int i=1;i<=22;++i) { const V q=at(i/22.,0); m.pipe(p,q,.036,h.shell,as(kShell),6); p=q; } }
+    m.sheet(10,5,[&](double u, double v) { const double y=(u*2-1); return V{-2.2-.75*v-.35*y*y,y*(.35+.55*v),.70+.38*std::fabs(y)*v}; },h.trim,as(kWing)); m.pipe({.35,0,.62},{-2.6,0,.70},.045,h.shell,as(kShell),7);
+    const std::size_t from=m.points.size(); egg(m,{.05,0,-.02},{.95,.40,.42},h.shell,kShell,22,14,.75); (void)from; for (int s:{-1,1}) for (int i:{-1,1}) m.pipe({i*.45,s*.22,.30},{i*.35-.1,s*.75,.98},.022,h.cord,as(kCord),5); m.lit(1,.6,0,0); egg(m,{.72,0,.10},{.18,.26,.16},h.glow*.8,kGlow,12,7); m.lit(1,0,.2,.3); for (int s:{-1,1}) { lamp(m,at(s>0 ? 1 : 0,.3),.06,h); m.pipe({-.5,s*.28,-.30},{.45,s*.34,-.52},.03,h.trim,as(kShell),6); } return m;
+}
+/// Comes up out of a burrow nose first.
+inline Mesh capsule(const Hues& h) { Mesh m; m.lit(1,0,.5,.5); egg(m,{0,0,.62},{1.35,.62,.62},h.shell,kShell,26,18,.55); for (int i=0;i<5;++i) { const double x=-.95+.45*i, r=.64*std::pow(std::max(0.,1-std::pow(x/1.40,2.)),.30); std::vector<std::array<double,2>> l{{r,-.035},{r+.035,0},{r,.035}}; m.turned({x,0,.62},{1,0,0},l,26,h.trim,as(kShell)); } m.lit(1,.8,0,0); m.turned({1.18,0,.62},{1,0,0},{{.30,-.02},{.22,.10},{0,.16}},18,h.glow,as(kGlow)); return m; }
+/// A lip of rock over a shaft that goes down at a slant. Origin where the shaft meets the ground.
+inline Mesh mouth(const Hues& h) {
+    Mesh m; m.lit(1,0,.6,.9); const double r=.98; const std::size_t from=m.points.size(); m.sheet(28,6,[&](double u, double v) { const double a=kPi*(1.16*u-.08), q=r+1.15*std::pow(v,1.6); return V{-1.9*v*v+.10,q*1.12*std::cos(a),q*std::sin(a)*(1-.62*v*v)-.05}; },h.shell,as(kShell)); m.uneven(from,.07,.6,3); m.sheet(26,2,[&](double u, double v) { const double a=kPi*(1.16*u-.08), q=r+.02-.13*v; return V{.16+.05*std::sin(kPi*v),q*1.10*std::cos(a),q*std::sin(a)-.03}; },h.trim,as(kShell));
+    m.lit(.10,.25,.6,.6); m.sheet(22,8,[&](double u, double v) { const double a=2*kPi*u; return V{.2-3.4*v,-.93*std::cos(a)*1.10,.90*std::sin(a)*(1-.1*v)+.05-1.9*v*v}; },h.shell*.5,as(kInner)); m.lit(1,0,.6,.9); m.quad({.10,-1.0,.03},{1.7,-1.2,.02},{1.7,1.2,.02},{.10,1.0,.03},h.shell*.8,as(kShell)); for (int s:{-1,1}) lamp(m,{.24,s*1.18,.62},.075,h); return m;
+}
+inline Mesh sled(const Hues& h, bool strong) {
+    Mesh m; m.lit(1,0,.3,.5); for (int s:{-1,1}) { V p{-1.35,s*.46,.05}; for (int i=1;i<=14;++i) { const double t=i/14., x=-1.35+3.0*t, z=.05+.62*std::pow(std::max(0.,t-.66)/.34,2.2); const V q{x,s*(.46-.16*std::max(0.,t-.7)/.3),z}; m.pipe(p,q,.045,h.shell,as(kShell),7); p=q; } for (int i=0;i<4;++i) { const double x=-1.05+.62*i; m.pipe({x,s*.46,.07},{x+.06,s*.40,.36},.028,h.trim,as(kShell),6); } }
+    m.sheet(14,4,[&](double u, double v) { const double x=-1.25+2.35*u; return V{x,(v-.5)*1.02,.36+.10*std::pow(std::fabs(v-.5)*2,2.)}; },h.woven*.8,as(kWoven)); m.pipe({1.62,-.30,.66},{1.62,.30,.66},.034,h.trim,as(kShell),6); if (strong) { egg(m,{-1.35,0,.62},{.42,.36,.34},h.shell,kShell,16,10,.7); m.lit(1,.9,0,0); m.turned({-1.76,0,.62},{-1,0,0},{{.20,0},{.12,.05},{0,.06}},14,h.glow,as(kGlow)); m.lit(1,0,.3,.5); } for (int s:{-1,1}) lamp(m,{1.52,s*.36,.62},.055,h); return m;
+}
+/// Half a shell on the water, ribbed and nacreous, a keel under it; at 0 the water.
+inline Mesh hull(const Hues& h) {
+    Mesh m; m.lit(1,0,.3,.5); const double L=3.1, B=1.02; const auto wide=[&](double t) { return B*std::pow(std::max(std::sin(kPi*std::pow(t,.82)),0.),.62); }; const auto skin=[&](double u, double v, double k) { const double t=.015+.97*u, a=kPi*v, w=wide(t)*k, rise=.26+.60*std::pow(std::fabs(t-.42)/.58,2.4), rib=1+.025*std::cos(2*kPi*u*13); return V{-L/2*1.0+L*t,w*std::cos(a)*rib*(k<1 ? 1 : 1),rise-(rise+.34)*std::sin(a)*std::pow(w/B,.35)*(k<1 ? .88 : 1)}; };
+    m.sheet(52,14,[&](double u, double v) { return skin(u,1-v,1); },h.shell,as(kShell)); m.lit(.55,0,.4,.5); m.sheet(40,12,[&](double u, double v) { return skin(u,v,.93); },h.woven*.8,as(kInner)); m.lit(1,0,.3,.5); for (int s=0;s<2;++s) { V p=skin(0,s,.97); for (int i=1;i<=26;++i) { const V q=skin(i/26.,s,.97); m.pipe(p,q,.036,h.trim,as(kShell),6); p=q; } } lamp(m,{L/2-.05,0,1.02},.07,h); m.pipe({L/2-.12,0,.72},{L/2-.05,0,.96},.02,h.cord,as(kCord),5); return m;
+}
+/// A leaf that stands on the hull and catches the wind: along x, its foot at 0.
+inline Mesh sail(const Hues& h) { Mesh m; m.lit(1,0,.1,.3); const auto at=[](double u, double v) { const double w=1.15*std::pow(std::sin(kPi*std::clamp(.06+.9*v,0.,1.)),.8); return V{.15-.55*v*v+w*(u-.38),.42*std::sin(kPi*u)*std::sin(kPi*std::min(v*.9+.08,1.)),.35+3.0*v}; }; m.sheet(14,18,at,h.woven,as(kWing)); V p{.12,0,-.05}; for (int i=0;i<=14;++i) { const V q=at(.38,i/14.); m.pipe(p,q,.045-.0022*i,h.trim,as(kShell),7); p=q; } for (int k=1;k<7;++k) { V a=at(0,k/7.); for (int i=1;i<=6;++i) { const V b=at(i/6.,k/7.+.05*std::sin(kPi*i/6)); m.pipe(a,b,.014,h.trim,as(kCord),4); a=b; } } return m; }
+
+inline Mesh make(Part p, nation::Craft craft, bool strong) {
+    const auto h=hues(craft); switch (p) { case kRim: return rim(h); case kHoop: return hoop(h,strong); case kBody: return body(h); case kLeg: return leg(h); case kFoot: return foot(h); case kBaskets: return baskets(h); case kPod: return pod(h,strong); case kRod: return rod(h); case kArm: return arm(h); case kGlider: return glider(h,strong); case kCapsule: return capsule(h); case kMouth: return mouth(h); case kSled: return sled(h,strong); case kHull: return hull(h); case kSail: return sail(h); default: return cargo(h); }
+}
+
+} // namespace genesis::world::wain

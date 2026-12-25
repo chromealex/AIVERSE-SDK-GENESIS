@@ -338,6 +338,11 @@ onmessage = async e => {
   // The finest places of an invented planet (planet/Vistas.h), and where to stand.
   if (m.shoal !== undefined) { let place = ''; try { if (bodies[m.shoal] !== undefined) place = g.UTF8ToString(g._world_shoal(bodies[m.shoal], m.lat, m.lon)); } catch (x) { console.warn('shoal: ' + x.message); } postMessage({ shoal: m.shoal, place }); return; }
   if (m.vistas !== undefined) { let list = []; try { if (bodies[m.vistas] !== undefined) list = JSON.parse(g.UTF8ToString(g._world_vistas(bodies[m.vistas], m.count))); } catch (x) { console.warn('vistas: ' + x.message); } postMessage({ vistas: m.vistas, list }); return; }
+  // A settlement of its people (TownshipOf.h): seconds the first time, for the whole of their history is told first.
+  if (m.township !== undefined) {
+    let bytes = null; try { if (bodies[m.township] !== undefined) { const text = new TextEncoder().encode(m.numbers), n = held([text], p => g._world_township(bodies[m.township], p, text.length, m.moons, m.index, m.year)); if (n) bytes = g.HEAPU8.slice(g._world_township_bytes(), g._world_township_bytes() + n); } } catch (x) { console.warn('township: ' + x.message); }
+    postMessage({ township: m.township, bytes }, bytes ? [bytes.buffer] : []); return;
+  }
   if (m.verdure !== undefined) { if (bodies[m.verdure] !== undefined) g._world_verdure(bodies[m.verdure], m.years); postMessage({ verdant: m.verdure }); return; }
   if (m.tread !== undefined) { if (bodies[m.tread] !== undefined) g._world_tread(bodies[m.tread], m.lat, m.lon, m.begins); return; }
   if (m.paw !== undefined) { if (bodies[m.paw] !== undefined) g._world_paw(bodies[m.paw], m.lat, m.lon, m.heading, m.hind, m.side, m.size); return; }

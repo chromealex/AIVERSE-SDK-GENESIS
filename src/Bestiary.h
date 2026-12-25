@@ -19,13 +19,14 @@
 // so the kinds of one planet are kin to one another and strangers to the next. Same numbers, same animals. No files, no renderer.
 #include "Biome.h"
 #include "Creature.h"
+#include "Kindred.h"
 #include <string>
 #include <vector>
 
 namespace aiverse::genesis::bestiary {
 using creature::Dice; using creature::V; using creature::Plan; using creature::Head; using creature::Cover; using creature::Marks; using creature::Horn;
 
-struct Input { biome::Planet planet; std::uint64_t seed=1; double starK=5772, airKg=1.2; V soil{.18,.12,.08}, sand{.3,.24,.16}, cover{.06,.1,.03}; bool folk=false, homes=false, small=false; std::string cast; double rocks[2]{}; };       // folk: a people of the woods lives there; homes: in the crowns of giant trees; small: the leaf-eared folk (Folk.h); cast: beasts of a film in place of those (Pandora.h); rocks: latitude and longitude of rocks in the air
+struct Input { biome::Planet planet; std::uint64_t seed=1; double starK=5772, airKg=1.2, ageGyr=4.6; V soil{.18,.12,.08}, sand{.3,.24,.16}, cover{.06,.1,.03}; bool folk=false, homes=false, small=false; std::string cast; double rocks[2]{}; };       // folk: a people of the woods lives there; homes: in the crowns of giant trees; small: the leaf-eared folk (Folk.h); cast: beasts of a film in place of those (Pandora.h); rocks: latitude and longitude of rocks in the air
 struct Range { double lo=-1e3, hi=1e3; };
 enum class Way { giant, herd, small, hunter, stalker, soarer, flock, drifter, folk, home };
 enum class Kin { none, tyrant, tower, horned, armoured, membrane };      // like a dinosaur or a pterosaur of the Earth, and unlike
@@ -58,6 +59,22 @@ inline Species leafEared(const Input& in, int guise) {
     static constexpr V base[]{{.050,.075,.088},{.082,.090,.042},{.200,.195,.215},{.150,.135,.085}}, belly[]{{.42,.37,.27},{.44,.37,.22},{.55,.53,.50},{.50,.42,.28}}, mark[]{{.014,.019,.026},{.026,.024,.014},{.050,.048,.060},{.045,.036,.024}}, accent[]{{.42,.17,.045},{.40,.24,.05},{.30,.16,.12},{.45,.22,.08}};
     const auto i=std::size_t(guise-1); c.base=base[i]; c.belly=belly[i]; c.mark=mark[i]; c.accent=accent[i];
     s.massKg=guise==4 ? 5 : 15; c.speed=.36*std::sqrt(c.gravity*c.hip); s.density=1; s.least=guise==1 ? 2 : 1; s.most=guise==1 ? 4 : 2; s.share=16; s.warm={-5,45}; s.cover={0,1}; s.trees={.30,.85}; return s; }
+
+/// One like us (Kindred.h, Hominid.h): a man, a woman, an elder or a child. Size and girth follow the planet, the face its forebears, the skin the star and the ground.
+inline Species kindredOf(const Input& in, const kindred::Traits& t, int guise) {
+    using namespace detail; namespace P=creature::hominid; Species s; s.way=Way::folk; auto& c=s.genome; auto& f=c.face; Dice all(t.seed), d(t.seed^(0x5bd1e995ull*std::uint64_t(guise))); const bool child=guise==P::Child, woman=guise==P::Woman, old=guise==P::Elder; const auto mix=[](double a, double b, double v) { return a+(b-a)*v; };
+    // Whose descendants they are: where little pulls down, of plumed ones; in dry or cold land, of furred ones; in warm wet land, of bare ones with a crest.
+    const int kin=f.kin=t.gravity<.45 ? P::Plumed : in.planet.env.rain_mm<600 || t.warmC<8 ? P::Furred : P::Crested; const bool fur=kin==P::Furred, bird=kin==P::Plumed;
+    const double tall=t.heightM*(child ? .62 : woman ? .955 : old ? .955 : 1)*d.in(.985,1.015); c.seed=t.seed^(0x9e37ull*std::uint64_t(guise)); c.plan=Plan::upright; c.guise=guise; c.cover=fur ? Cover::fur : bird ? Cover::feathers : Cover::skin; c.marks=Marks::plain; c.gravity=t.gravity*9.80665; c.legs=1; c.arms=1; c.eyes=2; c.trunk=tall;
+    c.hip=(fur ? .440 : bird ? .530 : .490)*tall*(child ? .92 : 1); c.wide=t.girth*(child ? 1.02 : woman ? .95 : old ? .96 : 1); c.deep=.085; c.thick=.050*std::sqrt(t.girth); c.neck=.05*tall; c.arm=(fur ? .390 : bird ? .400 : .425)*tall; c.skull=tall*(fur ? .178 : bird ? .150 : .142)*(child ? 1.32 : woman ? .975 : 1)*d.in(.985,1.015); c.eye=c.skull*(fur ? .106 : bird ? .128 : .112)*t.bigEyes*(child ? 1.08 : 1); c.ears=c.skull*(fur ? mix(.95,1.35,t.longEars) : bird ? .42 : .92)*(child ? .8 : woman ? .92 : 1); c.gloss=.6;
+    // The kin share a face; each one differs from it a little.
+    const auto own=[&](double lo, double hi, double each) { return all.in(lo,hi)+d.in(-each,each); }; f.fingers=std::clamp(t.fingers,3,fur ? 5 : 4); f.muzzle=std::clamp(mix(.15,.85,t.snout)*(child ? .35 : 1)+d.in(-.06,.06),0.,1.); f.broad=own(.97,1.05,.015); f.neck=fur ? .012 : bird ? .050 : .055; f.tail=(fur ? own(.42,.50,.01) : bird ? .17 : own(.52,.62,.01))*(child ? .9 : 1); f.heel=fur ? .115 : bird ? .165 : .135; f.hand=fur ? 1.12 : 1; f.foot=(fur ? 1.10 : 1.05)*(1+.06*(t.gravity-1)); f.marks=all.in(.45,1); f.hem=.33; f.waist=.60;
+    {   const V land_=creature::mix(in.sand,in.soil,all.in(.2,.6)); const double pale=mix(1.12,.62,t.dark); const V earth=creature::mix(V{.42,.20,.075},land_,.35), leaf=creature::mix(V{.075,.21,.20},in.cover,.25), slate=creature::mix(V{.20,.23,.32},land_,.18); const double hue=all.in(-.16,.16);
+        c.base=tone(fur ? earth : bird ? slate : leaf,hue,fur ? 1.05 : 1.1,(fur ? .25 : bird ? .24 : .17)*pale); c.belly=tone(fur ? V{.62,.50,.36} : bird ? V{.62,.58,.52} : V{.58,.52,.34},hue*.4,.95,(fur ? .60 : bird ? .60 : .46)*mix(1.06,.86,t.dark)); c.mark=tone(fur ? V{.09,.045,.028} : bird ? V{.05,.055,.085} : V{.025,.060,.075},hue,1,fur ? .045 : .045);
+        static constexpr V dyes[]{{.62,.18,.045},{.70,.36,.050},{.50,.075,.085},{.62,.24,.16}}; c.accent=tone(dyes[all.pick(4)],0,1,.27); f.blood=fur ? V{.52,.27,.21} : V{.55,.27,.21}; f.horn=V{.36,.25,.115}; }
+    f.garb=t.stage>=sapience::Stage::toolMaker; f.strap=all.luck(.4); f.furs=t.warmC<8 && !fur; c.speed=.45*std::sqrt(c.gravity*c.hip); s.massKg=t.massKg*(child ? .33 : woman ? .86 : 1); s.density=1; s.least=1; s.most=guise==P::Man || guise==P::Woman ? 3 : 1; s.share=16; s.warm={t.coldC,t.hotC}; s.cover={0,1}; s.trees={0,.6}; return s; }
+/// All of them, for a planet that has them; empty else.
+inline std::vector<Species> kindredFor(const Input& in) { std::vector<Species> o; const auto t=kindred::look(in.planet,in.seed,in.starK,in.ageGyr,in.folk || in.small || !in.cast.empty()); if (t.present) for (int g:{creature::hominid::Man,creature::hominid::Woman,creature::hominid::Elder,creature::hominid::Child}) o.push_back(kindredOf(in,t,g)); return o; }
 
 /// Their homes: giant trees round a glade, with decks, huts and stairs in the crown. How high a trunk may stand is set by gravity.
 inline Species homes(const Input& in) {
@@ -141,6 +158,7 @@ inline std::vector<Species> make(const Input& in, int most=14) {
     if (in.folk) { for (auto& s:all) if (s.way==Way::small && s.kin==Kin::none) s.trees.hi=1; if (in.homes) all.insert(all.begin(),homes(in)); all.insert(all.begin(),people(in)); }       // under closed crowns there is room for the small ones
     // Grazers of one land go together.
     for (std::size_t i=0;i<all.size();++i) for (std::size_t j=0;j<all.size();++j) if (i!=j && all[i].way<Way::folk && all[j].way<Way::folk && !all[i].hunts && !all[j].hunts && all[i].low==0 && all[j].low==0 && all[i].warm.lo==all[j].warm.lo && all[i].cover.hi==all[j].cover.hi) all[i].with.push_back(int(j));
+    { const auto kin=kindredFor(in); const int from=int(all.size()); for (int i=0;i<int(kin.size());++i) { all.push_back(kin[std::size_t(i)]); for (int j=0;j<int(kin.size());++j) if (i!=j) all.back().with.push_back(from+j); } }      // last, so that nobody else changes a number
     return all;
 }
 

@@ -67,7 +67,7 @@ public:
         if (f.body!=body_ || town_.plots.empty()) return; off_=planet::length(f.eye-up_*radius_); shown_=off_<kNearby; items_.clear(); dots_.clear(); pools_.clear();
         const Vec sun=planet::normalize(f.toBodyAxis(f.sun)); night_=std::clamp(1-(planet::dot(sun,up_)+.02)/.10,0.,1.);
         if (!shown_) { far(f); return; }
-        if (stale_ || std::isnan(level_[0]) || (tick_++&63)==0) settle(); if (stale_) { ways(dev); stale_=false; }
+        if (stale_ || std::fabs(f.seconds-settled_)>(waits_ ? .4 : 2)) { settled_=f.seconds; settle(); } if (stale_) { ways(dev); stale_=false; }
         stand(dev,f); if (off_<kHand*4 && town_.population>0) move(dev,f);
     }
     void casts(const Frame& f, Casts& out) override {
@@ -108,7 +108,8 @@ private:
     }
     static double reach(Kind k) { switch (k) { case Kind::Dome: return 18; case Kind::Refinery: return 14; case Kind::IceMine: return 8; case Kind::Lander: return 5; case Kind::SolarField: return 11; default: return 6.5; } }
     /// Heights of the ground under everything: they change while finer ground comes in.
-    void settle() { level_[0]=height_(body_,up_); for (std::size_t i=0;i<town_.plots.size();++i) { const auto& p=town_.plots[i]; const double h=height_(body_,planet::normalize(up_*radius_+east_*p.x+north_*p.z)); if (std::isfinite(h) && !(std::fabs(h-feet_[i])<.03)) { feet_[i]=h; moved_=true; if (std::isfinite(feet_[i])) stale_=true; } } }
+    /// Things stand once the ground under them is here; until all do it is asked for often, by the clock and not by pictures: a slow computer makes few.
+    void settle() { level_[0]=height_(body_,up_); waits_=!std::isfinite(level_[0]); for (std::size_t i=0;i<town_.plots.size();++i) { const auto& p=town_.plots[i]; const double h=height_(body_,planet::normalize(up_*radius_+east_*p.x+north_*p.z)); waits_|=!std::isfinite(h); if (std::isfinite(h) && !(std::fabs(h-feet_[i])<.03)) { feet_[i]=h; moved_=true; if (std::isfinite(feet_[i])) stale_=true; } } }
 
     Made load(gfx::Device& dev, hamlet::Mesh& m) {
         Made o; const auto p=m.packed(); if (p.empty()) return o; gfx::BufferDesc b; b.type=gfx::BufferType::Vertex; b.size=p.size()*sizeof(hamlet::Point); b.data=p.data(); b.label="moonbase"; o.points=dev.createBuffer(b); b.type=gfx::BufferType::Index; b.size=m.index.size()*4; b.data=m.index.data(); o.index=dev.createBuffer(b); o.count=std::uint32_t(m.index.size()); o.mid=(m.low+m.high)*.5; const auto h=(m.high-m.low)*.5; o.size=std::sqrt(camp::dot(h,h)); o.top=m.high.z; return o;
@@ -183,7 +184,7 @@ private:
     void release(gfx::Device& dev) { items_.clear(); for (auto& [k,m]:forms_) free(dev,m); forms_.clear(); free(dev,tubes_); stale_=true; }
     void drop(gfx::Device& dev) { for (auto* p:{&pipe_,&castPipe_,&dotPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* s:{&shader_,&cast_,&dot_}) { if (s->valid()) dev.destroyShader(*s); *s={}; } pool_.shutdown(dev); }
 
-    std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; Matter matter_; bool made_=false, paged_=false, shown_=false, smelts_=false, stale_=true, moved_=true; int air_at_=1, body_=-1; unsigned tick_=0; double radius_=1, greeted_=-9, off_=0, night_=0, magnitude_=99, level_[1]{NAN}; MoonBaseSpec spec_; rocket::Taste taste_; lunar::Hue hue_; std::string error_; Vec up_, east_, north_;
+    std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; Matter matter_; bool made_=false, paged_=false, shown_=false, smelts_=false, stale_=true, moved_=true; int air_at_=1, body_=-1; bool waits_=true; double settled_=-9; double radius_=1, greeted_=-9, off_=0, night_=0, magnitude_=99, level_[1]{NAN}; MoonBaseSpec spec_; rocket::Taste taste_; lunar::Hue hue_; std::string error_; Vec up_, east_, north_;
     aiverse::genesis::nation::Town town_; std::vector<double> feet_; std::vector<Walker> walkers_; std::vector<Item> items_; std::vector<Pool> pools_; std::vector<float4> dots_; std::map<int,Made> forms_; Made tubes_; CastLog log_;
     gfx::ShaderHandle shader_, cast_, dot_; gfx::PipelineHandle pipe_, castPipe_, dotPipe_; Program pool_;
 
