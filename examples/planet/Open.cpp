@@ -78,6 +78,7 @@ std::unique_ptr<Surface> open(Maps m) {
     Look l;
     l.radiusM=g.number("radiusKm")*1000; l.gravityG=g.number("gravityG",1); l.rainMm=g.number("rainMm");
     l.pressurePa=g.number("pressurePa"); l.coldC=g.number("warmC.0"); l.hotC=g.number("warmC.1");
+    if (g.has("make.env.13") && g.word("name")!="Earth") { double e[Bands::kNumbers]; for (int i=0;i<Bands::kNumbers;++i) e[i]=g.number("make.env."+std::to_string(i)); l.bands=Bands::of(e); }
     l.craterShare=g.number("craters",1); l.sandSea=g.number("sandSea",0);
     l.heat=innerHeat(l.gravityG,l.radiusM,g.number("make.ageGyr",4.57),g.yes("locked") ? g.number("dayHours") : 0,g.number("make.env.13")/1000);
     if (g.has("heatMw")) l.heat=g.number("heatMw");

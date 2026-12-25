@@ -66,6 +66,9 @@ public:
         return false;
     }
     double scale() const { return held_>0 ? held_ : rest_ ? 1 : kSteps[std::size_t(step_)]; }
+    /// How much cheaper the ground of a computer is drawn (Macro::thrift, 0..3). It goes down together with the pixels, not in steps of its own: every change is seen a little, and the first of these saves next to nothing alone. The third takes
+    /// the materials away, and rock turns into plain ground before one's eyes: only where the picture cannot get any smaller.
+    int thrift() const { return slow_ || held_>0 || rest_ ? 0 : step_+1<int(kSteps.size()) ? std::min(step_,2) : 3; }
     /// Nothing moves: the few frames before the scene falls asleep are drawn in full, however long they take.
     void rest(bool on) { if (on || rest_) { count_=late_=row_=0; sum_=long_=0; } rest_=on; }
     /// For measurements: this scale and no other; 0 lets go.

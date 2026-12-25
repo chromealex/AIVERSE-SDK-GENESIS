@@ -462,7 +462,10 @@ inline Made landBody(const Kind& kind,int texture) {
     a.pictures={rgb(texture,texture,skin.colour),rgb(texture,texture,skin.normal),rgb(texture,texture,orm)};
     a.materials.push_back(material("skin",0,1,2));
     if (lit) { a.pictures.push_back(rgb(texture,texture,glow)); a.materials[0].emissive=3; a.materials[0].emissiveFactor={1,1,1}; }
-    auto eye=material("eye",-1,-1,-1);
+    const int eyeSide=std::clamp(texture/8,32,128);
+    const V iris=creature::irisOf(g);
+    a.pictures.push_back(rgb(eyeSide,eyeSide,creature::eye::picture(eyeSide,{iris.x,iris.y,iris.z},creature::pupilOf(g))));
+    auto eye=material("eye",int(a.pictures.size())-1,-1,-1);
     eye.roughness=.08f;
     a.materials.push_back(eye);
     static constexpr float below[]{0,300,120,40};
@@ -472,7 +475,7 @@ inline Made landBody(const Kind& kind,int texture) {
         for (int mat=0;mat<2;++mat) {
             gameglb::Part p;
             p.material=mat;
-            const bool tinted=mat==1 || g.guise>0;
+            const bool tinted=mat==0 && g.guise>0;
             for (const auto& s:b.copies[l]) {
                 if ((s.what==4)!=(mat==1)) continue;
                 const auto base=std::uint32_t(p.positions.size()/3);
@@ -486,8 +489,13 @@ inline Made landBody(const Kind& kind,int texture) {
                     const auto& q=s.points[at];
                     for (double v:{q.p.x,q.p.y,q.p.z}) p.positions.push_back(float(v));
                     for (double v:{q.n.x,q.n.y,q.n.z}) p.normals.push_back(float(v));
-                    p.uvs.push_back(float((s.x+q.v*s.w)/b.canvas));
-                    p.uvs.push_back(float((s.y+q.u*s.h)/b.canvas));
+                    if (mat==1) {      // a place on the eye, beside its numbers for the shader of the viewer (Creature.h, ball())
+                        p.uvs.push_back(float(.5+.5*(q.v-4*std::floor((q.v+2)/4))));
+                        p.uvs.push_back(float(.5-.5*(q.u-4*std::floor((q.u+2)/4))));
+                    } else {
+                        p.uvs.push_back(float((s.x+q.v*s.w)/b.canvas));
+                        p.uvs.push_back(float((s.y+q.u*s.h)/b.canvas));
+                    }
                     for (int k=0;k<4;++k) { p.joints.push_back(q.joint[k]); p.weights.push_back(q.weight[k]); }
                     if (tinted) { for (double v:{q.tint.x,q.tint.y,q.tint.z}) p.tints.push_back(std::uint8_t(std::clamp(v,0.,1.)*255+.5)); p.tints.push_back(255); }
                 }
@@ -578,6 +586,7 @@ inline Made seaBody(const Kind& kind,int texture) {
             const V o=middle[w];
             volume[w]+=dot(m.points[m.faces[k]].p-o,cross(m.points[m.faces[k+1]].p-o,m.points[m.faces[k+2]].p-o));
         }
+        for (std::size_t i=0;i<std::size_t(n);++i) if (m.points[i].part==9) volume[piece[l][i]]=1;      // the inside of a mouth looks inwards, as it was made
         for (int i=0;i<n;++i) if (volume[piece[l][std::size_t(i)]]<0) m.points[std::size_t(i)].n=m.points[std::size_t(i)].n*-1;
         for (std::size_t k=0;k<m.faces.size();k+=3) {
             std::uint32_t a=m.faces[k], b=m.faces[k+1], c=m.faces[k+2];

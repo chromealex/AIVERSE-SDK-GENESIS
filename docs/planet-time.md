@@ -9,6 +9,7 @@
 | `examples/evolution.py` | спрашивает модель для каждого возраста и пишет `<планета>/evolution/evolution.json` и `maps.jpg` |
 | `examples/drift.py` | движение материков Земли: `drift.json`, `drift.jpg`, `plates.png` в той же папке. `site.py` (`strips()`) ставит в `drift.jpg` и `maps.jpg` метки перезапуска через каждую ячейку: страница раскрывает одну ячейку, а не 137 МБ |
 | `examples/atlas/time.js` | рисует планету, ползунок, числа и подписи |
+| `examples/site/forge/past.js`, `drift.js` | то же на странице для планет из «Собрать свою систему» ([own-system.md](own-system.md)) |
 | `tests/evolution.py` | CTest `atlas_evolution`: редкая сетка возрастов Земли, события, слова во всех словарях |
 
 ```
