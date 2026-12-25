@@ -53,6 +53,11 @@ Labels:
 | Systems people put together on the site: star, planets, moons, orbits that hold or fall apart, links and files | `examples/site/forge` | experimental | [own-system.md](own-system.md) *RU* |
 | A people that settles: places, growth, eras from the first fire to ships, plans of its towns, roads between them | `src/Nation.h` | experimental | [nations.md](nations.md) *RU* |
 | How a people leaves its planet and how large its ships grow | `src/Ascent.h`, `src/Vessel.h` | experimental | [spaceflight.md](spaceflight.md) |
+| From star to star slower than light, and the wave of a people over the galaxy | `src/Starflight.h`, `src/Diaspora.h` | experimental | [starfaring.md](starfaring.md) |
+| Collectors round a star up to a Dyson sphere: power, matter, growth by years, light left for the planets | `src/StarSwarm.h` | experimental | [star-swarm.md](star-swarm.md) *RU* |
+| A people that weighs by itself what to build, and why it stops | `src/Choice.h`, `src/Weigh.h` | experimental | [choice.md](choice.md) *RU* |
+| Technology out of what nature does: what takes the place of electricity | `src/Phenomena.h` | experimental | [phenomena.md](phenomena.md) *RU* |
+| Engines a people comes to by itself, chemical and not | `src/Thrust.h` | experimental | [engines.md](engines.md) *RU* |
 | Six invented systems with life unlike the Earth's: floating grazers, groves that face a still sun, mirrored colonies | `examples/site/alien` | experimental | [alien-systems.md](alien-systems.md) *RU* |
 | Eola, an invented gas planet one can breathe on, and Verenitsa, the city that hangs in its clouds: walk the terraces, the market, the hall | `examples/world/Skytown.h` | experimental | [eola.md](eola.md) *RU* |
 | Planets of films built anew from what the film says: the black hole of Interstellar as the light of its system, waves as high as mountains | `examples/site/films`, `examples/world/Surge.h` | experimental | [film-planets.md](film-planets.md) *RU* |

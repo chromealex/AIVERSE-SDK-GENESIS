@@ -1079,6 +1079,18 @@ add_test(NAME world_verdure COMMAND world_verdure "${CMAKE_SOURCE_DIR}/examples/
 add_executable(world_wrecks examples/world/wrecks_check.cpp)
 target_include_directories(world_wrecks PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_wrecks COMMAND world_wrecks "${CMAKE_SOURCE_DIR}/examples/places")
+# Collectors round a star, up to a Dyson sphere: what they give and cost, how they grow, what the planets see (src/StarSwarm.h).
+add_executable(star_swarm tests/StarSwarm.cpp)
+add_test(NAME star_swarm COMMAND star_swarm)
+# A people that decides for itself what pays: three peoples and the Earth, and what keeps them from a sphere (src/Choice.h, docs/choice.md).
+add_executable(choice tests/Choice.cpp)
+add_test(NAME choice COMMAND choice)
+# Technology out of phenomena: what leads the force of a people, and why it is not always electricity (src/Phenomena.h, docs/phenomena.md).
+add_executable(phenomena tests/Phenomena.cpp)
+add_test(NAME phenomena COMMAND phenomena)
+# Engines out of phenomena, not only chemical ones; energy and momentum are kept (src/Thrust.h, docs/engines.md).
+add_executable(thrust tests/Thrust.cpp)
+add_test(NAME thrust COMMAND thrust)
 # Rings and false suns of diamond dust against rays traced through crystals of ice (docs/globe.md, Ice).
 add_executable(world_crystals tests/WorldCrystals.cpp)
 target_include_directories(world_crystals PRIVATE "${CMAKE_SOURCE_DIR}")
