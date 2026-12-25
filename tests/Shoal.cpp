@@ -18,5 +18,10 @@ int main(int argc, char** argv) {
         const double bed=s->sea()-s->height(p.at,2); if (bed<12 || bed>24 || s->warmth(p.at)<3) { ++bad; std::printf("shoal: from %d %d a bed at %.1f m, %.0f C\n",lat,lon,bed,s->warmth(p.at)); }
         most=std::max(most,std::acos(std::clamp(dot(eye,p.at),-1.,1.))*s->radius()/1000);
     }
-    std::printf("shoal: %d of %d places led to a sea, the farthest over %.0f km\n",all-bad,all,most); return bad!=0;
+    // The open deep for the giants (Leviathan.h): when one is found, water stands over it and half a kilometre around it.
+    int deeps=0; for (int lat=-50;lat<=50;lat+=50) for (int lon=-150;lon<180;lon+=100) {
+        Shoal p; if (!deep(*s,direction(lat,lon),p)) continue; ++deeps; const Vec e=normalize(cross(Vec{0,1,0},p.at)), n=cross(p.at,e);
+        for (int k=0;k<6;++k) { const double a=k*kPi/3; const double bed=s->sea()-s->height(normalize(p.at+(e*std::cos(a)+n*std::sin(a))*((k ? 350. : 0.)/s->radius())),2); if (bed<350) { ++bad; std::printf("deep: from %d %d a bed at %.0f m\n",lat,lon,bed); } } }
+    std::printf("deep: found from %d of 12 places\n",deeps); if (!deeps) ++bad;
+    std::printf("shoal: %d places, %d faults, the farthest over %.0f km\n",all,bad,most); return bad!=0;
 }

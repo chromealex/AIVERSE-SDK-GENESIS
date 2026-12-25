@@ -21,7 +21,7 @@ static int look(const char* from, const char* name, const char* to) {
 }
 
 int main(int argc, char** argv) {
-    static_assert(sizeof(V)==44); if (argc==4) return look(argv[1],argv[2],argv[3]);
+    static_assert(sizeof(V)==48); if (argc==4) return look(argv[1],argv[2],argv[3]);
     // A barrel two metres long along z, forty centimetres in radius, a metre above the ground; the bones follow each other along it.
     constexpr int A=48, B=40; constexpr float R=.4f; std::vector<V> skin; std::vector<std::uint32_t> faces; std::vector<Pelt::Bone> bones; const char* names[4]{"pelvis","chest","neck1","nose1"};
     for (int i=0;i<4;++i) bones.push_back(peltBone(names[i],{0,1,-.75f+.5f*float(i)},{0,1,.6f},{0,1,1}));
@@ -41,10 +41,18 @@ int main(int argc, char** argv) {
     Pelt again(style,skin,faces,bones,{eye}); again.grow(1<<20,bare); check(again.vertices.size()==v.size() && again.vertices[777].pos.x==v[777].pos.x,"another coat the second time");
     const auto f=Pelt::faces(3); check(f.size()==63 && *std::max_element(f.begin(),f.end())==26,"faces");
     check(peltOf("lion.lioness").locks>0 && peltOf("elephant").locks==0 && peltOf("macaw").locks==0 && peltOf("deer").length<peltOf("reindeer").length,"coats by name");
+    // A coat that hangs: from the flanks and the belly down past the body, never into it nor to the ground, short on the muzzle, on one bone each.
+    { const auto told=genesis::world::peltIn("coat 0.10 0.03 hang 0.5 0.4 0.2"); check(told.hang==.5f && told.girth==.4f && told.low==.2f && told.points()==Pelt::kLongVertices,"a hanging coat a body names"); check(genesis::world::peltIn("coat 0.10 0.03 round").hang==0 && genesis::world::peltIn("coat 0.10 0.03 hang 90 1 1").hang==0,"hangs though it should not");
+      auto own=bones; for (int i=0;i<4;++i) own[std::size_t(i)]=genesis::world::peltHang(names[i],bones[std::size_t(i)],nullptr); Pelt w(told,skin,faces,own,{eye},{{0,1,1},.4f}); w.grow(1<<20,bare); const auto& q=w.vertices; constexpr int N=Pelt::kLongVertices; const int many=int(q.size())/N; check(q.size()%N==0 && many>12000,"hanging locks: "+std::to_string(many));
+      double lowest=9, flank=0, muzzle=0; int flanks=0, muzzles=0, inside=0, up=0; for (int i=0;i<many;++i) { const V* l=q.data()+std::size_t(i)*N; const F foot=(l[0].pos+l[1].pos)*.5f, tip=l[13].pos; bool finite=true; for (int k=0;k<N;++k) { finite=finite && std::isfinite(l[k].pos.x+l[k].pos.y+l[k].pos.z+l[k].nrm.x); lowest=std::min(lowest,double(l[k].pos.y)); check(l[k].joints[0]==l[0].joints[0],"a hanging lock on two bones"); }
+          check(finite,"a hanging lock is not a number"); inside+=std::hypot(tip.x,tip.y-1)<R-.03f; up+=tip.y>foot.y+.12f; if (l[0].joints[0]<2 && std::fabs(foot.y-1)<.15f) { flank+=foot.y-tip.y; ++flanks; } if (l[0].joints[0]==3) { muzzle+=length(tip-foot); ++muzzles; } }
+      check(flanks && flank/flanks>.15,"does not hang: "+std::to_string(flank/std::max(1,flanks))); check(muzzles && muzzle/muzzles<.09,"a long beard on the nose: "+std::to_string(muzzle/std::max(1,muzzles))); check(inside<many*.02,"tips in the body: "+std::to_string(inside)); check(up<many*.01,"stands on end: "+std::to_string(up)); check(lowest>.12,"to the ground: "+std::to_string(lowest));
+      const auto g=Pelt::longFaces(2); check(g.size()==2*Pelt::kLongIndices && *std::max_element(g.begin(),g.end())==2*N-1,"faces of a hanging lock"); }
     using genesis::world::Hide; using K=Hide;
     check(Hide::in("hide scales 0.012").kind==K::scales && std::fabs(Hide::in("hide scales 0.012").size-.012f)<1e-6f && Hide::in("hide skin 0.004").kind==K::skin,"a hide a body names");
     for (const char* bad:{"coat 0.05 0.01","hide","hide ","hide fur","hide wool 0.01","hide shell 0","hide shell 7","hide skin x"}) check(Hide::in(bad).kind==K::none,std::string("not a hide: ")+bad);
     check(Hide::of("elephant").kind==K::skin && Hide::of("macaw").kind==K::feathers && Hide::of("triceratops").kind==K::scales && Hide::of("tapir").kind==K::fur && Hide::of("nobody").kind==K::skin,"hides by name");
+    check(Hide::in("hide leaf 0.04").kind==K::leaf && Hide::of("nox.dish").kind==K::leaf && Hide::of("nox.dish").smooth<.35f && Hide::of("lion").smooth>.4f,"the glossy leaf of a creature that is a plant is no claw");
     check(Hide::hair(.008f).size>=.0001f && Hide::hair(1).size<=.00022f,"a hair is as wide as a hair");
     check(Hide::sea("sea:Lethe:2",1,2).kind==K::fish && Hide::sea("kelp",6,20).kind==K::none && Hide::sea("moonjelly",4,.3f).kind==K::none && Hide::sea("reefshark",1,1.8f).kind==K::skin && Hide::sea("sardine",1,.2f).size<Hide::sea("sergeant",1,9).size,"hides of the sea");
     // The relief of the skin: on every side of the barrel the picture's right goes round it and its top to the back, and what has tangents of its own keeps them.

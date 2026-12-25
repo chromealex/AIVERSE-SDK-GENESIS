@@ -26,12 +26,16 @@ public:
 private:
     struct Three { double r=0, g=0, b=0; };
     Three through(double r, double mu) const;
+    /// What lies between a place and space along a ray: metres of gas, of haze and of ozone, as if each were as dense as at its thickest. Worked out by steps.
+    Three column(double r, double mu) const;
+    void columns();
     Three many(double r, double mu);
     Three sky(double mu);
     CloudAir::Block air_{};
     std::vector<Three> sheet_;              // light scattered many times, kSide x kSide
+    std::vector<Three> columns_;            // logarithms of column(), kUp heights by kTilt directions over the horizon: the sheet asks for 28 thousand of them
     double mu_=9; Three sun_, dome_;
-    static constexpr int kSide=12;
+    static constexpr int kSide=12, kUp=40, kTilt=48;
 };
 
 /// The light between one thing and the ground it stands on. Everything here is in metres from the foot of the thing, along the axes

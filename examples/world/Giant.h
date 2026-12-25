@@ -125,6 +125,15 @@ public:
     void instant(bool on) { instant_=on; }
     /// 1: all it can; less when the graphics card does not keep up.
     void effort(double e) { effort_=std::clamp(e,.3,1.); }
+    /// A phone: how much more it gets done in a picture than the weakest (Tempo::ample()), and whether the eye flies through by itself, as in the film. There clouds that are new
+    /// twice a second look like a row of stills: they are drawn softer then and at least every fourth picture.
+    void pace(double ample, bool flies) { ample_=std::max(1.,ample); flies_=flies; }
+    /// Pictures one march takes, and how many pixels it has.
+    struct Cut { int strips; double pixels; };
+    static Cut cut(const GiantQuality& q, double ample, bool flies) {
+        if (q.strips<2) return {q.strips,q.pixels}; const double part=q.pixels/q.strips*ample;      // what one picture may do
+        return flies ? Cut{std::clamp(int(std::ceil(q.pixels/(part*4/3))),2,4),std::min(q.pixels,part*4/3*4)} : Cut{std::clamp(int(std::ceil(q.strips/ample)),2,q.strips),q.pixels};
+    }
 
     void prepare(gfx::Device& dev, const Frame& true_) override {
         Planet* p=find(true_.body); if (!p || !ok_) return;
@@ -137,33 +146,35 @@ public:
         if (!p->made && !p->failed) { p->made=make(dev,*p); p->failed=!p->made; }
         if (p->made && !squares(dev,*p)) { p->failed=true; error_="giant: sheets"; }
         const bool built=p->made && p->pass.ready(dev); if (p->pass.broken()) { p->failed=true; error_=p->pass.error(); }
-        if (z>5e7) { if (!p->failed) noise_.step(dev,2); p->seen=false; return; }
-        asked_=true; if (p->failed || !noise_.step(dev,instant_ ? 1<<30 : 5) || !built) return;
+        const int slices=quality_.face ? 4 : 1; if (z>5e7) { if (!p->failed) noise_.step(dev,2*slices); p->seen=false; return; }
+        asked_=true; if (p->failed || !noise_.step(dev,instant_ ? 1<<30 : 5*slices) || !built) { if (quality_.face && z<kTop && !p->failed) paints_=true; return; }
         { const double low=p->air.decks().back().low-3e4; p->under=p->air.inside().rows.empty() || !deep_.ready(dev) ? 0 : smooth(-low,-low+2.6e5,-z); } 
         if (p->under>0 && quality_.strips>1) {      // soft and without edges: a few pixels are enough, a whole picture of it stopped a phone's card
             const double k=std::sqrt(.013e6/(double(f.width)*f.height)); Frame small=true_; small.width=std::max(2,int(f.width*k)); small.height=std::max(2,int(f.height*k));
             if (small.width!=insideWide_ || small.height!=insideHigh_ || !inside_.valid()) { drop(dev,inside_); inside_=target(dev,insideWide_=small.width,insideHigh_=small.height,gfx::PixelFormat::RGBA16F,false,"giant inside"); }
             if (inside_.valid() && openTargets(dev,{inside_},true,true)) { inside(dev,*p,small); dev.endPass(); }
         }
+        const auto bind=[&] { dev.setTexture(1,p->table); dev.setTexture(2,p->rings.valid() ? p->rings : none_); for (int j=0;j<kSheets;++j) dev.setTexture(3+j,p->sheets[j]); dev.setUniforms(1,&p->block,sizeof(p->block)); dev.setUniforms(2,&p->storm,sizeof(p->storm)); };
         if (p->under>=1) { within_=true; p->seen=false; return; }      // nothing of the air is left to see
+        if (quality_.face && z<kTop && !p->warmed && !lies(*p)) { p->warmed=true; block(*p,f); VolumePass::Shot s; s.lens=p->lens; s.width=s.height=32; s.steps=8; p->pass.warm(dev,noise_,s,bind); }
         if (quality_.face && (z>=kTop || !lies(*p))) { p->seen=false; return; }      // paint() lays the sheets, stroke by stroke; until then the ball is what is seen
         if (z>=kTop) { if (z<4e6) { if (p->fresh) { for (bool& l:p->laid) l=false; p->fresh=false; } spread(dev,*p,false); } p->seen=false; return; }      // the sheets are laid on the way, one a frame
         within_=true; if (!quality_.face) spread(dev,*p,p->fresh || instant_ || (!p->seen && !lies(*p))); p->fresh=false;
         // On a phone one march takes several frames: what it is asked with stays as it was when it began.
         if (!p->seen || p->pass.begins()) {
-        if (!p->seen) p->well=planet::normalize(f.eye);
+        if (!p->seen) p->well=planet::normalize(f.eye); const Cut now=cut(quality_,ample_,flies_); if (!p->seen || flies_!=p->flies) { p->pixels=now.pixels; p->flies=flies_; }      // another size forgets what was gathered: only when one comes in
         block(*p,f);
-        VolumePass::Shot& s=p->shot; s={}; s.strips=instant_ ? 1 : quality_.strips; s.lens=p->lens; s.move=p->seen ? f.eye-p->eye : Vec{}; s.reset=!p->seen || planet::length(s.move)>3e5;
-        const double k=std::min(.5,std::sqrt(quality_.pixels*effort_/(double(f.width)*f.height))); s.width=std::max(2,int(std::ceil(f.width*k))); s.height=std::max(2,int(std::ceil(f.height*k))); s.steps=int(quality_.steps*(.6+.4*effort_)*(p->storm.within() && quality_.strips<2 ? 1.5 : 1));      // a torn wall far away takes more steps, or it is full of holes
+        VolumePass::Shot& s=p->shot; s={}; s.strips=instant_ ? 1 : now.strips; s.lens=p->lens; s.move=p->seen ? f.eye-p->eye : Vec{}; s.reset=!p->seen || planet::length(s.move)>3e5;
+        const double k=std::min(.5,std::sqrt(p->pixels*effort_/(double(f.width)*f.height))); s.width=std::max(2,int(std::ceil(f.width*k))); s.height=std::max(2,int(std::ceil(f.height*k))); s.steps=int(quality_.steps*(.6+.4*effort_)*(p->storm.within() && quality_.strips<2 ? 1.5 : 1));      // a torn wall far away takes more steps, or it is full of holes
         p->eye=f.eye; p->seen=true;
         }
         VolumePass::Shot& s=p->shot;
         bool drawn=false;
         for (int i=instant_ ? 14 : 1;i>0;--i) {
-            drawn=p->pass.draw(dev,noise_,s,[&] { dev.setTexture(1,p->table); dev.setTexture(2,p->rings.valid() ? p->rings : none_); for (int j=0;j<kSheets;++j) dev.setTexture(3+j,p->sheets[j]); dev.setUniforms(1,&p->block,sizeof(p->block)); dev.setUniforms(2,&p->storm,sizeof(p->storm)); });
+            drawn=p->pass.draw(dev,noise_,s,bind);
             s.move={}; s.reset=false;
         }
-        if (!drawn) return;
+        if (!drawn) { paints_=true; return; }
         p->share=1-smooth(7e5,kTop,z);
     }
     /// The ball and its air, drawn first on the way to a giant: they take a sixth to a quarter of a second each.
@@ -211,10 +222,10 @@ private:
         std::string id; GiantLook look; Weather weather{}; double sunlight=1; GiantAir air; bool open=false, made=false, failed=false, seen=false, fresh=true;
         gfx::TextureHandle map, rings, table, sheets[kSheets]; Frame3 anchors[kSheets]; bool laid[kSheets]{};
         Square faces[kFaces]; gfx::TextureHandle spare[3]; int job=-1, row=0; Frame3 to; double span=0; std::array<bool,kFaces+kSheets> ask{};      // what is being painted: a face, then a sheet; its next row, place and half side; ask: painted from another map
-        VolumePass pass; VolumePass::Shot shot; Block block{}; Storms::Near storm{}; Body body{}; Lens lens; Vec eye, well; double z=0, share=0, under=0;
+        VolumePass pass; VolumePass::Shot shot; Block block{}; Storms::Near storm{}; Body body{}; Lens lens; Vec eye, well; double z=0, share=0, under=0, pixels=0; bool flies=false, warmed=false;
         double from=0, until=0; Vec bolt;                                                        // the present flash
     };
-    GiantQuality quality_; double effort_=1; bool ok_=false, instant_=false, within_=false; mutable bool asked_=false, paints_=false; std::string error_;
+    GiantQuality quality_; double effort_=1, ample_=1; bool flies_=false, ok_=false, instant_=false, within_=false; mutable bool asked_=false, paints_=false; std::string error_;
     aiverse::Json book_; std::map<int,std::unique_ptr<Planet>> planets_;
     Noise noise_; bool noisy_=false; Program ball_, sheet_, face_, lay_, place_, deep_; gfx::TextureHandle none_, inside_; std::uint32_t dice_=77;
 
@@ -277,10 +288,11 @@ private:
         // The closer square is as wide as the picture on the ground, in steps of two.
         const double sees=z*std::hypot(p.lens.wide[0],p.lens.wide[1])*1.25, close=sees<.6 ? std::max(std::exp2(std::ceil(std::log2(sees))),1./64) : 0;
         const auto wide=[&](int k) { return k==0 ? 1. : k==1 ? close : kHalf[k-kFaces]/p.look.radius; };
+        const bool bare=p.open && p.made && p.z<kTop && !lies(p); if (bare && p.job>=0 && p.job<kFaces) p.job=-1;      // no cloud is drawn before the squares under the eye are painted: they go before the face of the planet, and in larger pieces, for the clouds cost nothing yet
         for (int left=instant_ ? 64*(kFaces+kSheets) : 1;left>0;--left) {
             if (p.job<0) {
                 const bool low=p.open && p.made && p.z<4e6; double worst=1;
-                const auto want=[&](int k) { if (!wide(k) || (k>=kFaces && !low)) return 0.; const bool face=k<kFaces; if (face && p.seen && p.z<7e5) return 0.; const bool there=face ? p.faces[k].there : p.laid[k-kFaces]; const double l=wide(k);
+                const auto want=[&](int k) { if (!wide(k) || (k>=kFaces && !low)) return 0.; const bool face=k<kFaces; if (face && (bare || (p.seen && p.z<7e5))) return 0.; const bool there=face ? p.faces[k].there : p.laid[k-kFaces]; const double l=wide(k);
                     if (!there) return (face ? 100. : p.z<kTop ? 200. : 90.)-k; if (face && std::fabs(p.faces[k].half/l-1)>.01) return 50.; if (p.ask[std::size_t(k)]) return 40.-k;
                     return planet::length((face ? p.faces[k].at : p.anchors[k-kFaces]).at-g.at)/(l*(face ? .14 : .16)); };
                 for (int k=0;k<kFaces+kSheets;++k) if (const double w=want(k); w>worst) { worst=w; p.job=k; }
@@ -289,7 +301,7 @@ private:
             paints_=true; const bool face=p.job<kFaces; const int side=face ? quality_.face : quality_.sheet; auto& spare=p.spare[face ? 0 : 1]; auto& rise=p.spare[2];
             if (!spare.valid()) spare=target(dev,side,side,face ? gfx::PixelFormat::RGBA8 : gfx::PixelFormat::RGBA16F,false,"giant square"); if (face && !rise.valid()) rise=target(dev,side,side,gfx::PixelFormat::RGBA8,false,"giant slopes");
             if (!spare.valid() || (face && !rise.valid()) || !(face ? openTargets(dev,{spare,rise},p.row==0,true) : openTargets(dev,{spare},p.row==0,true))) { p.job=-1; return; }
-            const int rows=instant_ ? side : std::max(4,quality_.stroke/side); dev.setScissor({0,p.row,side,std::min(rows,side-p.row)}); square(dev,p,p.to,p.span,face ? std::max(p.span/side*2,2*p.lens.wide[1]/f.height*z*.8) : 0);      // no finer than a pixel is just now
+            const int rows=instant_ ? side : std::max(4,int(quality_.stroke*ample_*(bare ? 3 : 1))/side); dev.setScissor({0,p.row,side,std::min(rows,side-p.row)}); square(dev,p,p.to,p.span,face ? std::max(p.span/side*2,2*p.lens.wide[1]/f.height*z*.8) : 0);      // no finer than a pixel is just now
             dev.setScissor({}); dev.endPass(); p.row+=rows;
             if (p.row<side) continue;
             if (face) { auto& q=p.faces[p.job]; std::swap(q.map,spare); std::swap(q.rise,rise); q.at=p.to; q.half=p.span; q.there=true; } else { const int i=p.job-kFaces; std::swap(p.sheets[i],spare); p.anchors[i]=p.to; p.laid[i]=true; }

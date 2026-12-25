@@ -589,22 +589,23 @@ inline bool adjacent(const Cell& a,const Cell& b) {
 using Species=std::function<bool(const Biome&,Niche,const Environment&,Animal&)>;
 
 // The planet's cells, biomes, food webs and the links between biomes.
-inline Atlas atlas(const Planet& p,const Species& species={}) {
+/// Sunlight and temperature at the level of the sea, by latitude band and month: months are equal steps of solar longitude, the first begins with the
+/// northern spring. Milli C. Besides the atlas it serves whoever needs the climate of a place alone (examples/planet/Bands.h).
+struct Year {
+    std::array<std::array<I,months>,bands> flux{}, lit{}, land{}, sea{};       // sunlight, 1000: the mean of planet and year; daylight, permille of the day
+    std::array<I,bands> w{};            // area of a band
+    I weight=0;
+};
+inline Year year(const Planet& p,const Climate& c) {
     using namespace detail;
-    Atlas at;
-    at.planet=p;
-    const auto c=climate(p);
-    at.climate=c;
+    Year yr; auto &flux=yr.flux, &lit=yr.lit, &landT=yr.land, &seaT=yr.sea; auto& w=yr.w; I& weight=yr.weight;
     const auto& e=p.env;
     const I tilt=p.tiltTenths>900 ? 1800-p.tiltTenths : std::clamp<I>(p.tiltTenths,0,900);
     const I ecc=clampI(p.eccentricityPermille,0,800);
-    const I ocean=clampI(e.ocean_permille,0,1000);
     const I g=clampI(e.gravity_mg,100,5000);
 
     // Sunlight of every band and month, normalised to a global annual mean of 1000.
-    std::array<std::array<I,months>,bands> flux{}, lit{};
-    std::array<I,bands> w{};
-    I total=0, weight=0;
+    I total=0;
     for (int b=0;b<bands;++b) {
         w[std::size_t(b)]=bandWeight(b);
         const I lat=-850+100*I(b);
@@ -633,7 +634,6 @@ inline Atlas atlas(const Planet& p,const Species& species={}) {
     const I yf=std::min<I>(c.yearEarthDays*1000/(c.yearEarthDays+60)*425/365,1150);
     const I landAmp=24*inertia/1000*yf, seaAmp=8*inertia/1000*yf;   // milli C per permille of flux
     std::array<I,bands> qMean{}, bandMilliC{};
-    std::array<std::array<I,months>,bands> landT{}, seaT{};
     for (int b=0;b<bands;++b) {
         I s=0;
         for (auto q:flux[std::size_t(b)]) s+=q;
@@ -652,6 +652,22 @@ inline Atlas atlas(const Planet& p,const Species& species={}) {
             seaT[std::size_t(b)][std::size_t(m)]=bandMilliC[std::size_t(b)]+(c.seasons ? seaAmp*qs/1000 : 0);
         }
     }
+    return yr;
+}
+
+inline Atlas atlas(const Planet& p,const Species& species={}) {
+    using namespace detail;
+    Atlas at;
+    at.planet=p;
+    const auto c=climate(p);
+    at.climate=c;
+    const auto& e=p.env;
+    const I tilt=p.tiltTenths>900 ? 1800-p.tiltTenths : std::clamp<I>(p.tiltTenths,0,900);
+    const I ocean=clampI(e.ocean_permille,0,1000);
+    const I g=clampI(e.gravity_mg,100,5000);
+
+    // Sunlight and temperatures of every band and month.
+    const Year yr=year(p,c); const auto &flux=yr.flux, &lit=yr.lit, &landT=yr.land, &seaT=yr.sea; const auto& w=yr.w; const I weight=yr.weight;
 
     // Rain: circulation cells, warm air, the rain belt following the sun.
     std::array<std::array<I,months>,bands> rain{};
