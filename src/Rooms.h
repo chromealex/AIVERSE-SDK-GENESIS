@@ -128,7 +128,7 @@ inline Site site(const cells::Site& from, int people=-1, const cells::Hands* han
         const auto sky=poles::sky(p); const double years=std::max(t.patience,.1);
         for (int b:s.bases) {
             const auto wood=f.have[std::size_t(b)].kind; if (std::none_of(rods.begin(),rods.end(),[&](const poles::Rod& r) { return r.kind==wood; })) continue;
-            struct Lies { double tilt=0, year=1e300, wear=0, own=0, kg=0; const poles::Skin* skin=nullptr; }; std::vector<Lies> best(std::size_t(Kind::count));
+            struct Lies { double tilt=0, year=1e300, wear=0, own=0, kg=0; const poles::Skin* skin=nullptr; }; std::vector<Lies> best((std::size_t(Kind::count)));
             for (const auto& m:sheets) {
                 if (m.alone || (m.kind==Kind::Woven && m.sheds==poles::Sheds::Laps)) continue;
                 for (double tilt:{3.,8.,15.,22.,30.,38.,45.,52.}) {
