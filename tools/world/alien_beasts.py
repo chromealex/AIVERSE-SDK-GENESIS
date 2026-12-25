@@ -880,7 +880,7 @@ def halo(b):
     i = np.floor(k).astype(int)
     w[np.arange(m), i % n] = 1 - (k - i)
     w[np.arange(m), (i + 1) % n] += k - i
-    b.grid(G[:, ::-1], "skin", q, w)
+    b.grid(G, "skin", q, w)
     for i in range(12):                                      # its small organs sit on the inner rim, in the shade of the wing
         f = i / 12 * TAU
         b.turned(swell(.045, .035, -.05), "bead", [q[int(i / 12 * n)]], sides=9, at=(.60 * np.cos(f), .60 * 1.15 * np.sin(f), .27))
@@ -994,10 +994,121 @@ def parasol(b):
     b.clip("Idle", 9, idle)
 
 
-SPEED = {"nox.tripod": .9, "grava.disc": .35, "grava.rug": .12, "lethe.strider": 1.9, "vihor.wheel": 2.2, "quartz.mirror": .55}
+# ---- Okalina: rivers of molten rock, .34 g, no water. The model allows no life there; these are drawn for a place where only heat and sulphur are plenty.
+
+def scaler(b):
+    """Grazes on sulphur at the banks: a high back under slates of set lava, open between them like a stove's doors to let the heat out, on six thick legs."""
+    def slates(u, v, N):
+        row = np.clip(u * 9 + (.17 * N(7) + .05 * N(30)) * smooth(0, .1, u), 0, 8.999)           # broken by hand, not cut
+        n = np.floor(row)
+        ring = row - n
+        cut = np.abs(np.modf(v * 14 + .5 * (n % 2) + 1 + .16 * N(9) + .05 * N(34))[0] - .5) * 2      # slates lie like those of a roof, each row half a step aside
+        lip = smooth(.80, .97, ring) * smooth(.98, .6, cut)
+        gap = np.maximum(smooth(.93, .985, cut), smooth(.05, .0, ring)) * smooth(.04, .16, u)
+        c = mix((.085, .080, .080), (.20, .185, .175), smooth(-.6, .9, N(7)))
+        c = mix(c, (.46, .22, .10), smooth(.35, .9, N(5)) * .55)                      # rust, and pale salts of sulphur along the lips
+        c = mix(c, (.72, .62, .30), lip * smooth(.1, .8, N(9)) * .7)
+        hot = gap * smooth(-.5, .7, N(4))
+        c = mix(mix(c, (.05, .035, .03), gap), (.62, .13, .03), hot)
+        return c, ring * 13 - gap * 9 + N(44) * 1.6 + N(14) * 1.4, .62 + .2 * N(12) * (1 - gap), hot * .9
+    def hide(u, v, N):
+        k = np.abs(np.sin(u * 40 + N(6) * 2.5))
+        c = mix((.15, .125, .115), (.27, .20, .165), smooth(-.5, .8, N(9)))
+        return mix(c, (.075, .06, .058), (1 - k) ** 3 * .7), k * 3 + N(40) * 1.6, .78
+    b.paint("slates", 1, .52, slates)
+    b.paint("hide", .5, .40, hide)
+    b.paint("horn", .28, .22, lambda u, v, N: (mix((.10, .09, .085), (.42, .37, .30), smooth(.3, 1, u)) * (1 + .15 * N(12))[..., None], np.sin(u * 50) * 1.6 + N(30), .45))
+    b.paint("eye", .12, .12, lambda u, v, N: (mix((.02, .02, .02), (.9, .45, .1), smooth(.45, .35, u) * smooth(.12, .2, u)), 0, .2))
+    b.bone("trunk", (0, 0, 1.25))
+    oval = lambda u, a: 1 / np.sqrt((np.cos(a) / 1.62) ** 2 + (np.sin(a) / .92) ** 2) * (1 + .05 * np.cos(a * 2) - .04 * np.cos(a))
+    b.turned([(.001, 2.18), (.24, 2.15), (.52, 2.02), (.78, 1.78), (.95, 1.46), (1.02, 1.16), (.985, 1.02), (.93, .99)], "slates", ["trunk"], sides=96, fine=9, shape=lambda u, a: oval(u, a) * (1 + .020 * (np.modf(u * 9)[0] - .5) * smooth(.05, .3, u)))
+    b.turned([(.945, 1.06), (.90, .92), (.70, .78), (.40, .72), (.001, .70)], "hide", ["trunk"], sides=48, fine=4, shape=oval)
+    neck = [b.bone("neck", (1.42, 0, 1.22), "trunk")]
+    neck.append(b.bone("head", (1.86, 0, 1.02), "neck"))
+    x = np.linspace(0, 1, 18)
+    path = curve([(1.25, 0, 1.30), (1.55, 0, 1.22), (1.86, 0, 1.02), (2.12, 0, .80), (2.30, 0, .66)], 18)
+    b.tube(path, np.stack([.40 - .10 * smooth(0, .6, x) + .10 * smooth(.62, .95, x), .36 - .10 * smooth(0, .6, x) - .13 * smooth(.6, 1, x)], 1) * np.sqrt(np.clip(1 - (1 - (1 - x) / .12).clip(0) ** 2, 1e-4, 1))[:, None], "hide", ["trunk", *neck], np.stack([smooth(.35, .1, x), smooth(.1, .35, x) * smooth(.75, .5, x), smooth(.5, .75, x)], 1) + 1e-6, sides=20)
+    t = np.linspace(0, 1, 9)                                                                     # a blade of horn before the mouth, to scrape the rock with
+    for k in (1, -1):
+        a = np.linspace(-1.15, 1.15, 17)
+        thick = np.minimum(1, 4 * np.minimum(t, 1 - t))[:, None] * np.minimum(1, 4 * (1 - np.abs(a) / 1.15))[None]      # the sheets meet along the whole edge
+        r = .3875 + k * .0125 * thick
+        G = np.stack([2.16 + r * np.cos(a)[None] * (.35 + .42 * t[:, None]), r * np.sin(a)[None] * (1 + .12 * t[:, None]), .86 - .50 * t[:, None] + k * .012 * (1 - t[:, None]) * thick + 0 * a[None]], -1)
+        b.grid(G if k > 0 else G[:, ::-1], "horn", ["head"], np.ones((9, 1)), closed=False)
+    b.turned([(.001, 1.30), (.18, 1.27), (.31, 1.15), (.35, 1.02), (.30, .96), (.001, .95)], "slates", ["head"], sides=36, fine=4, at=(1.98, 0, .02), shape=lambda u, a: 1 + .28 * np.cos(a) ** 2, u=(0, .45))
+    for y in (-1, 1):
+        for i in range(3):
+            b.turned(swell(.035, .035, -.035), "eye", ["head"], sides=10, at=(2.20 - i * .10, y * (.285 + i * .035), .93 + i * .03))
+    shut = lambda s: np.sqrt(np.clip(1 - (1 - s / .16).clip(0) ** 2 - (1 - (1 - s) / .05).clip(0) ** 2, 1e-4, 1))      # round ends, no open pipe to look into
+    legs = []
+    for i, x0 in enumerate((.92, .02, -.90)):
+        for y in (-1, 1):
+            H, K, F = A([x0, y * .58, 1.02]), A([x0 + (.10 if i == 0 else -.08), y * .86, .62]), A([x0, y * .90, .10])
+            n = f"femur{i}{y}", f"tibia{i}{y}", f"toe{i}{y}"
+            b.bone(n[0], H, "trunk"), b.bone(n[1], K, n[0]), b.bone(n[2], F, n[1])
+            p, s = curve([H + (0, 0, .16), (H + K) / 2 + (0, y * .05, .05), K, (K + F) / 2, F + (0, 0, .02)], 25), np.linspace(0, 1, 25)
+            b.tube(p, (.25 - .10 * smooth(0, .75, s) + .03 * np.exp(-((s - .5) / .1) ** 2)) * shut(s), "hide", n, np.stack([smooth(.58, .42, s), smooth(.42, .58, s) * smooth(1, .88, s), smooth(.88, 1, s)], 1) + 1e-6, sides=16)
+            b.pad(F, A([.25, y, 0]), .19, .20, "horn", n[2], toes=4, sides=28)
+            legs.append((*n, (.5 if (i % 2) ^ (y > 0) else 0) + i * .04))
+    nod = lambda a, w=0.: {"neck": sway(w, a, 1), "head": sway(w + .6, a * .8, 1)}
+    b.legs(legs, SPEED["okalina.scaler"], 2.2, .64, .13, .025, tilt=nod(.05))
+    b.clip("Idle", 7, {"trunk": sway(0, .008), "neck": times(about((0, 1, 0), .26), sway(0, .07)), "head": sway(1, .16, 1, (0, 0, 1), 2)})
+
+
+def ashwing(b):
+    """Never lands: hangs in the hot wind that rises from the melt on one wide sail, sifts sulphur out of the smoke with the fringe under it and trails a long tail that keeps it straight."""
+    span, n, m = 7.4, 41, 25
+    def sail(u, v, N):
+        over = smooth(.54, .46, v)
+        rib = np.abs(np.sin(u * np.pi * 14)) ** 10
+        c = mix((.62, .30, .16), (.13, .105, .10), over)
+        c = mix(c, (.92, .55, .22), smooth(.2, .9, N(5)) * .35 * (1 - over))
+        return mix(c, (.07, .055, .052), rib * .8), rib * 4 + N(30) * .7, .55
+    b.paint("sail", .62, .99, sail)
+    b.paint("body", .25, .5, lambda u, v, N: (mix((.16, .13, .12), (.44, .26, .16), smooth(-.3, .8, N(7) + np.sin(u * 40) * .3)), np.sin(u * 90) * 2 + N(24), .6))
+    b.paint("eye", .12, .12, lambda u, v, N: (mix((.02, .02, .02), (.95, .75, .3), smooth(.4, .3, u)), 0, .2))
+    b.bone("trunk", (0, 0, .6))
+    side = np.linspace(-1, 1, n)
+    out = {y: [b.bone(f"wing{y}{i}", (.15 - .5 * ((i + .5) / 5) ** 2, y * span / 2 * (i + .15) / 5, .66 + .28 * ((i + .15) / 5) ** 2), "trunk" if not i else f"wing{y}{i - 1}") for i in range(5)] for y in (-1, 1)}
+    names = ["trunk", *out[-1], *out[1]]
+    w = np.zeros((n, 11))
+    for j, q in enumerate(side):
+        k = abs(q) * 5 - .15
+        i = int(np.floor(k))
+        f = k - i
+        o = 1 if q < 0 else 6
+        w[j, 0 if i < 0 else o + min(i, 4)] += 1 - f if i >= 0 else 1 - max(f - .5, 0)
+        w[j, o + min(max(i + 1, 0), 4)] += f if i >= 0 else max(f - .5, 0)
+    a = np.linspace(0, TAU, m)
+    chord = 1.25 * np.sqrt(np.maximum(1 - np.abs(side) ** 2.4, 0)) + .03
+    c, d = np.cos(a), np.sin(a)
+    X = .15 - .5 * side ** 2
+    G = np.stack([X[:, None] + chord[:, None] * (c[None] * .5 - .12), np.repeat(side[:, None] * span / 2, m, 1), .66 + .28 * side[:, None] ** 2 + .035 * d[None] * chord[:, None] + .16 * chord[:, None] * (1 - c[None] ** 2) * .5 - .05 * np.cos(side * 14 * np.pi)[:, None] * smooth(.2, -1, c)[None]], -1)
+    b.grid(G, "sail", names, w)
+    b.tube(curve([(.95, 0, .60), (.70, 0, .63), (.2, 0, .62), (-.6, 0, .60), (-1.1, 0, .62)], 26), .05 + .17 * np.sin(np.linspace(.12, np.pi * .97, 26)) ** .8, "body", ["trunk"], sides=16)
+    tail = b.chain("tail", A([(-1.0 - .28 * i, 0, .62) for i in range(14)], float), 8, "trunk")
+    s = np.linspace(0, 1, 28)
+    b.tube(np.stack([-1.0 - 3.64 * s, 0 * s, .62 + 0 * s], 1), np.stack([.055 - .042 * s, .055 - .042 * s + .16 * np.exp(-((s - .93) / .05) ** 2)], 1), "body", tail, chained(28, 8), sides=9)
+    comb = [b.bone(f"comb{i}", (.45 - .16 * i, 0, .50), "trunk") for i in range(8)]                  # the fringe
+    for i, q in enumerate(comb):
+        for y in (-1, 1):
+            t = np.linspace(0, 1, 9)
+            b.tube(np.stack([.45 - .16 * i - .20 * t ** 2, y * (.06 + .22 * t ** .7), .50 - (.62 - .05 * i) * t], 1), .020 * (1 - .8 * t), "body", [q], sides=6)
+    for y in (-1, 1):
+        for i in range(2):
+            b.turned(swell(.035, .035, -.035), "eye", ["trunk"], sides=9, at=(.84 - i * .11, y * (.10 + i * .035), .67))
+    def beat(amp):
+        turns = {q: sway(i, amp * (1, .8, .8, .9, 1.1)[i], .5, (y, 0, 0)) for y in (-1, 1) for i, q in enumerate(out[y])}
+        turns |= {q: times(sway(i, amp * .45, .6), sway(i, amp * .3, .5, (0, 0, 1))) for i, q in enumerate(tail)}
+        return turns | {q: sway(i, amp * .8, .5) for i, q in enumerate(comb)}
+    b.clip("Fly", 2.6, beat(.20))
+    b.clip("Glide", 5, beat(.07))
+
+
+SPEED = {"nox.tripod": .9, "grava.disc": .35, "grava.rug": .12, "lethe.strider": 1.9, "vihor.wheel": 2.2, "quartz.mirror": .55, "okalina.scaler": .55}
 KINDS = {"aera.drifter": drifter, "aera.ribbon": ribbon, "aera.kite": kite, "nox.dish": dish, "nox.tripod": tripod, "nox.rotor": rotor, "grava.disc": disc, "grava.rug": rug, "grava.dome": dome,
          "lethe.strider": strider, "lethe.helix": helix, "lethe.comb": comb, "vihor.wheel": wheel, "vihor.net": net, "vihor.salt": salt, "quartz.mirror": mirror, "quartz.organ": organ, "quartz.halo": halo,
-         "pandora.lantern": lantern, "pandora.parasol": parasol}
+         "pandora.lantern": lantern, "pandora.parasol": parasol, "okalina.scaler": scaler, "okalina.ashwing": ashwing}
 
 
 def main():

@@ -41,6 +41,7 @@ public:
     std::function<std::function<bool(Vec,double&,Vec*)>(const Frame&)> floor;
     /// Told of every foot that stands and every trunk near the eye, so that grass and flowers give way.
     Trample* trample=nullptr;
+    float3 bounce{.30f,.24f,.15f};                               // the light of the ground on bellies and legs: grass and dry earth; snow is white (World.cpp)
     float4 life{};                                              // the light living things of this body give at night, as in the air's block (Layer.h aLife)
 
     /// Adds a model, speed in metres a second at which its clip Walk keeps the feet still. -1: broken.
@@ -76,12 +77,15 @@ public:
     bool alive(int kind) const { return kind>=0 && kind<int(kinds_.size()) && !kinds_[std::size_t(kind)]->gone; }
     /// Somebody of it is near or on the way: the model stays.
     void need(int kind) { if (alive(kind)) kinds_[std::size_t(kind)]->unused=0; }
+    /// How many pictures wait to be packed, four megabytes each till then.
+    int jobs() const { return int(jobs_.size()); }
     /// Pictures are still being packed: the page has to go on drawing.
     bool busy() const { if (!jobs_.empty()) return true; for (const auto& k:kinds_) if ((k->pelt && !k->bald.empty()) || k->furred<k->locks()) return true; return false; }
     /// Once a frame, whoever is shown. Returns the models that have just been given back.
     std::vector<int> tend(gfx::Device& dev, double dt) {
         const auto start=std::chrono::steady_clock::now(); const auto spent=[&] { return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count(); };
-        while (!jobs_.empty() && spent()<kPackMs) { Job& j=jobs_.front(); const int w=std::min(kSquare,j.w-j.x), h=std::min(kSquare,j.h-j.y); square_.resize(std::size_t(w)*h*4);
+        if (alive(held_)) { Kind& k=*kinds_[std::size_t(held_)]; k.unused=k.unseen=0; }
+        while (!jobs_.empty() && spent()<(alive(held_) ? std::max(kPackMs,std::min(dt,.1)*300) : kPackMs)) { Job& j=jobs_.front(); const int w=std::min(kSquare,j.w-j.x), h=std::min(kSquare,j.h-j.y); square_.resize(std::size_t(w)*h*4);
             for (int y=0;y<h;++y) std::memcpy(square_.data()+std::size_t(y)*w*4,j.rgba.data()+(std::size_t(j.y+y)*j.w+j.x)*4,std::size_t(w)*4);
             j.to.add(j.x,j.y,w,h,square_.data()); if ((j.x+=kSquare)>=j.w) { j.x=0; j.y+=kSquare; } if (j.y<j.h) continue;
             auto& t=kinds_[std::size_t(j.kind)]->tex[j.which]; t=j.to.texture(dev,"herd"); 
@@ -105,6 +109,15 @@ public:
     }
     /// The camera was put here at once and the ground itself is still coming: animals may come with it.
     void settling(bool on) { settling_=on; }
+    /// Where a foot of this kind comes down in its walk (Tread::Fall).
+    Tread::Fall fall(int kind, bool left, bool hind) const { const Kind& k=*kinds_[std::size_t(kind)]; Pose p; return Tread::fall(*k.model,k.rig,left,hind,[&](double phase)->const Pose& { Beast b; b.phase=phase; act(k,b,Deed::Walk,0,p); return p; }); }
+    /// A foot of an animal that was drawn: metres from the middle of the planet, the way the ground faces there, whether it stands. False: not drawn yet.
+    bool footing(std::uint32_t id, int leg, Vec& at, Vec& normal, bool& down) const { const auto i=places_.find(id); if (i==places_.end() || leg<0 || std::size_t(leg)>=i->second.tread.legs.size()) return false; const auto& s=i->second.tread.legs[std::size_t(leg)]; at=s.hold; normal=s.lies; down=s.down; return true; }
+    /// This kind stays whole, though nobody of it is in the picture yet, and its pictures come sooner; -1: none. sharp(): all of it is here.
+    void hold(int kind) { held_=kind; }
+    bool sharp(int kind) const { if (!dressed(kind)) return false; const auto& k=*kinds_[std::size_t(kind)]; return k.vb.valid() && k.tex[0].valid() && k.tex[1].valid() && k.tex[2].valid(); }
+    bool dressed(int kind) const { return alive(kind) && kinds_[std::size_t(kind)]->dressed(); }
+    double speed(int kind) const { return kinds_[std::size_t(kind)]->speed; }
     double stride(int kind) const { return kinds_[std::size_t(kind)]->stride; }
     /// The run made for it (Moves.h): metres a second, 0 when it has none, and metres in one cycle.
     double runs(int kind) const { const auto& v=kinds_[std::size_t(kind)]->moves; return v.clip<0 ? 0 : v.speed; }
@@ -150,6 +163,7 @@ public:
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
+        radius_=f.radius;
         if (trample) trample->step(f.body,f.seconds);
         rows_=0; stand_.clear(); float large=0; for (auto& k:kinds_) for (auto& l:k->levels) l.count=0;
         if (all_.empty() || kinds_.empty()) return;
@@ -162,7 +176,8 @@ public:
             auto& p=place(b,f); const float3 at=f.toScene(b.dir*(f.radius+p.height+b.lift+k.top*b.size*.5)), c=view.transformPoint(at); const float d=length(at);
             const float px=r/std::max(d,r)/pixel;
             const bool looked=c.z<r && std::fabs(c.x)<-c.z*wide*1.05f+r && std::fabs(c.y)<-c.z*th*1.05f+r;
-            if (!p.on) { if (looked && px>kEntry && !settling_) continue; p.on=true; p.shown=looked && px>kTiny ? 0.f : 1.f; p.level=std::max(copy(px,-1),k.finest()); }
+            if (!p.on) { if (looked && px>kEntry && !settling_ && !b.led && !b.rooted) continue;      // what is rooted has nowhere to come from: it takes shape where it stands
+                p.on=true; p.shown=looked && px>kTiny && !b.led ? 0.f : 1.f; p.level=std::max(copy(px,-1),k.finest()); }
             p.shown=std::min(1.f,p.shown+float(f.dt)*2);
             if (looked) large=std::max(large,px*2/float(f.height)); if (px>kSharp && !k.close) k.close=px>kBeside; if (looked && px>kSharp) k.unseen=0;
             const int want=std::max(copy(px,p.level),k.finest()); if (p.turn>0) p.turn=std::max(0.f,p.turn-float(f.dt)*3); else if (want!=p.level) { p.before=p.level; p.level=want; p.turn=px>kTiny ? 1.f : 0.f; }
@@ -191,6 +206,19 @@ public:
         }
         // Places of animals that are gone.
         if (places_.size()>all_.size()*2+64) { for (auto i=places_.begin();i!=places_.end();) i=i->second.seen<f.seconds-5 ? places_.erase(i) : std::next(i); }
+    }
+    /// The wheel comes to an animal under the pointer, not to the ground far behind it. Its trunk is taken as a ball drawn out along its back.
+    double solidHit(int body, Vec eye, Vec dir, double far) const override {
+        if (body!=body_) return -1; double best=far; bool any=false;
+        for (const auto& b:all_) {
+            const auto i=places_.find(b.id); if (b.rooted || i==places_.end() || i->second.asked<0) continue;
+            const Kind& k=*kinds_[std::size_t(b.kind)]; const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading), side=cross(b.dir,way);
+            const Vec o=eye-b.dir*(radius_+i->second.height+b.lift+k.top*b.size*.58); const double m=dot(o,dir), out=k.reach*b.size; if (dot(o,o)-m*m>out*out || -m>best+out) continue;
+            const double x=.46*k.length*b.size, y=.42*k.top*b.size, z=.28*std::min(k.length,k.top)*b.size; const Vec p{dot(o,way)/x,dot(o,b.dir)/y,dot(o,side)/z}, d{dot(dir,way)/x,dot(dir,b.dir)/y,dot(dir,side)/z};
+            const double A=dot(d,d), B=dot(p,d), C=dot(p,p)-1, q=B*B-A*C; if (C<=0 || q<0) continue;
+            const double t=(-B-std::sqrt(q))/A; if (t>1e-4 && t<best) { best=t; any=true; }
+        }
+        return any ? best : -1;
     }
     void casts(const Frame& f, Casts& out) override { if (f.body==body_ && trample) for (const auto& t:trample->told()) out.changed.push_back({t.at,t.radius}); if (f.body==body_ && rows_) out.moving.insert(out.moving.end(),stand_.begin(),stand_.end()); }
     void shadow(gfx::Device& dev, const Frame& f) override {
@@ -230,7 +258,7 @@ private:
     static constexpr double kIdle=30, kPackMs=3, kUnseen=5, kTurned=20, kAgain=15;      // seconds: nobody near; out of the picture; the same beside the eye, for whoever looks round; until the page is asked once more
     static constexpr int kSquare=128; static constexpr double kTreads=30;      // metres from the eye to which grass shows who went there
     static constexpr float kTiny=2.5f, kEntry=6, kFaint=.8f;        // pixels of half the body: nobody notices it come; so small it may still take shape in the eye, slowly; it is gone
-    bool fills_=false;
+    bool fills_=false; int held_=-1;
     static constexpr float kSharp=30, kBeside=210; static constexpr int kFine=2, kSmall=256, kFurry=200, kNearLocks=42000, kHerdLocks=28000;      // pixels of half the body from which the fine part is wanted; copies that belong to it; side of the small pictures; roughness of a hide with hair; locks of fur in all animals of one copy together
     /// The copy for a size in pixels; `now` stays a little longer, so that nothing flickers at a border.
     static int copy(float px, int now) { static constexpr float edge[kCopies-1]{210,60,15}; int l=0; while (l<kCopies-1 && px<=edge[l]*(now<0 ? 1.f : now<=l ? .9f : 1.1f)) ++l; return l; }
@@ -490,7 +518,7 @@ private:
         }
     }
     Uniform uniform(const Frame& f) const {
-        Uniform u{}; const float sun=std::max(f.sun.y,0.f); u.to[0]=f.sun.x; u.to[1]=f.sun.y; u.to[2]=f.sun.z; u.bounce[0]=.30f; u.bounce[1]=.24f; u.bounce[2]=.15f; u.bounce[3]=sun; f.torch.pack(u.torch,[](float3 v) { return v; }); u.misc[3]=float(f.unit); u.life=life; return u;
+        Uniform u{}; const float sun=std::max(f.sun.y,0.f); u.to[0]=f.sun.x; u.to[1]=f.sun.y; u.to[2]=f.sun.z; u.bounce[0]=bounce.x; u.bounce[1]=bounce.y; u.bounce[2]=bounce.z; u.bounce[3]=sun; f.torch.pack(u.torch,[](float3 v) { return v; }); u.misc[3]=float(f.unit); u.life=life; return u;
     }
     template<class Pick> void draw(gfx::Device& dev, Uniform u, const Pick& pick, bool lit) const {
         for (const auto& k:kinds_) { int bound=0;
@@ -568,7 +596,7 @@ void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec3 p=texelFetch(BONES,ivec2(0,q.y
     else { vec3 s=airSky(mu); float shut=max(1.0-open.x,0.6*(1.0-smoothstep(0.05,0.35,mu))); o=vec4((mix(s,vec3(dot(s,vec3(0.2126,0.7152,0.0722))),0.35+0.4*clamp(shut,0.0,1.0))+sun*open.y*0.5*max(mu,0.0))*0.31830989,1.0); } } }
 )";
     Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_, error_; std::function<bool(int,Vec,double&)> height_; std::function<bool(Vec,double&,Vec*)> drawn_;
-    std::vector<std::unique_ptr<Kind>> kinds_; std::vector<Beast> all_; int body_=-1; std::uint32_t rows_=0; bool settling_=false; float least_=kFaint;
+    std::vector<std::unique_ptr<Kind>> kinds_; std::vector<Beast> all_; int body_=-1; double radius_=1; std::uint32_t rows_=0; bool settling_=false; float least_=kFaint;
     std::unordered_map<std::uint32_t,Place> places_; Pose now_, then_; std::vector<mat4> world_; std::vector<float> rowsData_;
     std::deque<Job> jobs_; std::vector<std::uint8_t> square_;
     gfx::TextureHandle bones_, light_; Program lightDraw_; gfx::ShaderHandle skinShader_, castShader_; gfx::PipelineHandle skinPipe_, hairPipe_, castPipe_, furPipe_; gfx::BufferHandle furIb_;

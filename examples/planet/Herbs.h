@@ -64,7 +64,7 @@ inline void settle(Wood& w, const std::vector<herbal::Species>& all, const std::
     const auto named=[&](std::size_t i) { return kept("gen:"+id+":plant:"+std::to_string(i)); };
     if (under) {
         // Beside the trees that stand there: ferns and shrubs among those become the storey between, and the colour from above stays that of the crowns.
-        w.own=true; w.lush=.6; for (auto& k:w.kinds) if (const double tall=k.tall*w.heightM; tall<9 && k.metres<=0) { k.metres=tall; k.storey=1; k.bush|=tall<4; }
+        w.own=true; w.lush=.3; for (auto& k:w.kinds) if (const double tall=k.tall*w.heightM; tall<9 && k.metres<=0) { k.metres=tall; k.storey=1; k.bush|=tall<4; }
         for (std::size_t i=0;i<all.size();++i) { const auto& s=all[i]; WoodKind k; k.model=named(i); k.share=s.share; k.metres=std::clamp(s.tallM,.02,120.); k.storey=storey(k.metres,w.heightM); k.open=s.open; k.bush=s.bush; k.from=s.warmFrom-1.5; k.full=s.warmFrom+1.5; k.fade=s.warmTo-1.5; k.to=s.warmTo+1.5; w.kinds.push_back(k); }
         return;
     }

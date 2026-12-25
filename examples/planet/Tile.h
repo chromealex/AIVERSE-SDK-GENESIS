@@ -125,6 +125,8 @@ public:
     virtual double warmth(Vec) const { return 0; }
     /// Level of the sea above the radius; -infinity where there is none.
     virtual double sea() const=0;
+    /// How far the bare rock around a direction lies in beds that are seen in a wall, 0..1. The same over whole countries: where it passes a half the drawing changes.
+    virtual double ledged(Vec direction) const { return under() ? under()->ledged(direction) : 0; }
     /// Level of the sea or the lake at a direction, above the radius; -infinity on land where none can stand, as behind a dam.
     virtual double water(Vec direction, double step) const { return under() ? under()->water(direction,step) : sea(); }
     /// (n+3)^2 points, i and j from -1 to n+1, row by row. The same point of two tiles of one level gives the same bits.
@@ -150,11 +152,16 @@ public:
     /// Loose stones here are rounded, ground by a stream, and none has a larger radius than this, metres; 0: broken rock of any size.
     virtual double cobbles() const { return under() ? under()->cobbles() : 0; }
     /// Boulders with a radius from `least` up to `most` that the ground itself has put on a tile, as those in the bed of a river (Vistas.h).
-    struct Boulder { Vec dir; double radius=0, foot=0; std::uint32_t seed=0; };       // foot: height of the ground under it
+    struct Boulder { Vec dir; double radius=0, foot=0; std::uint32_t seed=0; bool clod=false; };       // foot: height of the ground under it; clod: a lump of the soil itself
     virtual void boulders(const Tile& t, double least, double most, std::vector<Boulder>& out) const { if (under()) under()->boulders(t,least,most,out); }
     /// People keep this place clear: no loose stone of radius r lies here (Verdure.h).
     virtual bool swept(Vec d, double r) const { return under() && under()->swept(d,r); }
     virtual bool windy() const { return under() && under()->windy(); }
+    /// Something heavy stood here: 1 on the floor of its print, 0 beside it. What lies there is pressed into the ground (Tracks.h).
+    /// around: metres; then more than 0 if any print is as near as that.
+    virtual double trodden(Vec d, double around=0) const { return under() ? under()->trodden(d,around) : 0; }
+    /// The land before the first grasses: ferns and horsetails stand on it.
+    virtual bool ferns() const { return under() && under()->ferns(); }
     /// How far grass may dry out, 1 as on the Earth, little on a world where the rain does not end.
     virtual double parched() const { return under() ? under()->parched() : 1; }
     virtual Climate climate(Vec direction) const { return under() ? under()->climate(direction) : Climate{}; }

@@ -1,9 +1,11 @@
 // Stills of a giant planet alone on a headless GLES 3 context: what World.cpp does with a layer, without it.
 //   genesis_giant_check SOLAR BODY OUT.jpg LAT LON HEIGHT_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT]
+// CITY="X Y Z": the city of Eola (docs/eola.md) hangs at LAT LON 2150 m under 1 bar and the eye stands there, metres in its axes; HEIGHT is left out.
 // SOLAR: examples/solar. HEIGHT: from the level of 1 bar, negative: below it. PITCH: degrees above the horizon, -90 looks down.
 // HEADING: from north eastwards; the Sun stands 50 degrees to the right of the look, SUN_ELEVATION over that place. FOV: another
 // angle than 49 degrees. LAPS: how many marches to time. FALL: metres a frame, sixteen frames of a descent end at the picture. SECONDS: the clock, lightning hangs on it. UNIT: metres in a unit of the scene, 1 among the blocks of rings.
 #include "Giant.h"
+#include "Skytown.h"
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
 #include <chrono>
@@ -63,6 +65,9 @@ int main(int argc, char** argv) {
     const double h=arg(8)*rad, to=h+(std::getenv("SUNAZ") ? std::atof(std::getenv("SUNAZ")) : 50)*rad, high=arg(9)*rad; const Vec ahead=north*std::cos(h)+east*std::sin(h); f.turn[0]=genesis::planet::cross(ahead,up); f.turn[1]=up; f.turn[2]=ahead*-1.0;
     f.camera.setPose({0,0,0},render::quat::axisAngle({1,0,0},float(arg(7)*rad))); f.camera.fovY=std::getenv("FOV") ? float(std::atof(std::getenv("FOV"))*rad) : .85f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
     f.sun=f.toSceneAxis(up*std::sin(high)+(north*std::cos(to)+east*std::sin(to))*std::cos(high));
+    gw::Skytown town([&](int, Vec way) { return giant.level(0,way); }); const char* city=std::getenv("CITY"); if (city) {
+        gw::SkytownSpec w; w.lat=arg(4); w.lon=arg(5); w.height=-2150; genesis::world::camp::V e; std::sscanf(city,"%lf %lf %lf",&e.x,&e.y,&e.z); town.set(0,look.radius,w); if (!town.init(*dev)) { std::fprintf(stderr,"%s\n",town.error().c_str()); return 1; }
+        f.eye=town.out(e); f.altitude=w.height+e.z; f.unit=std::getenv("UNIT") ? std::atof(std::getenv("UNIT")) : 1; f.sunColor={3.2f,3.1f,2.9f}; }
     gw::Rings rings; bool around=false; if (outer>0) {       // as World.cpp does it
         gw::RingSet s; s.radius=look.radius; s.flattening=look.flat; s.inner=look.inner; s.outer=outer; s.gain=id=="saturn" ? 1.2 : look.ringGain; s.blocks=id=="saturn" || id=="uranus"; if (id!="saturn") { s.wakes.clear(); s.lift=6; }
         int n=0; auto* p=stbi_load((solar+id+"/rings.png").c_str(),&s.profileWidth,&s.profileHeight,&n,4); s.profile=p; around=p && rings.init(*dev) && rings.add(*dev,0,s); stbi_image_free(p); if (!around) std::fprintf(stderr,"%s\n",rings.error().c_str());
@@ -73,7 +78,7 @@ int main(int argc, char** argv) {
     const auto color=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA16F,false,"scene"), shot=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"shot");
     gfx::TextureDesc zd; zd.width=f.width; zd.height=f.height; zd.format=gfx::PixelFormat::Depth; zd.filter=gfx::Filter::Nearest; zd.renderTarget=true; const auto z=dev->createTexture(zd);
     dev->endFrame(); dev->beginFrame(f.width,f.height); const auto t0=std::chrono::steady_clock::now(); giant.prepare(*dev,f); if (const char* laps=std::getenv("LAPS")) { giant.instant(false); glFinish(); const auto t=std::chrono::steady_clock::now(); const int n=std::max(1,std::atoi(laps)); for (int i=0;i<n;++i) giant.prepare(*dev,f); glFinish(); std::printf("a march takes %.0f ms, ",std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count()/n); } if (const char* fall=std::getenv("FALL")) { giant.instant(false); for (int i=0;i<16;++i) { f.eye=f.eye-up*std::atof(fall); f.altitude-=std::atof(fall); f.seconds+=1/60.; giant.prepare(*dev,f); } } if (around) rings.prepare(*dev,f); f.seconds+=.03;
-    gfx::PassDesc s; s.colorTarget=color; s.depthTarget=z; s.clearColor[0]=s.clearColor[1]=s.clearColor[2]=0; dev->beginPass(s); { const auto l=gw::Lens::of(f); const Vec to=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z); const double z=-genesis::planet::dot(to,l.z); const float u[4]={float(genesis::planet::dot(to,l.x)/z/l.wide[0]*.5+.5),float(genesis::planet::dot(to,l.y)/z/l.wide[1]*.5+.5),float(f.width)/f.height,float(z>0 ? .006 : 0)}; disc.use(*dev); dev->setUniforms(0,u,sizeof u); dev->draw(3); } giant.opaque(*dev,f); if (around) { rings.opaque(*dev,f); rings.blend(*dev,f); } giant.blend(*dev,f); dev->endPass();
+    gfx::PassDesc s; s.colorTarget=color; s.depthTarget=z; s.clearColor[0]=s.clearColor[1]=s.clearColor[2]=0; dev->beginPass(s); { const auto l=gw::Lens::of(f); const Vec to=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z); const double z=-genesis::planet::dot(to,l.z); const float u[4]={float(genesis::planet::dot(to,l.x)/z/l.wide[0]*.5+.5),float(genesis::planet::dot(to,l.y)/z/l.wide[1]*.5+.5),float(f.width)/f.height,float(z>0 ? .006 : 0)}; disc.use(*dev); dev->setUniforms(0,u,sizeof u); dev->draw(3); } giant.opaque(*dev,f); if (city) { for (int i=0;i<24;++i) town.prepare(*dev,f); struct { render::mat4 viewProj, more[2]; render::float4 rest[12]; render::mat4 farther; render::float4 sunFar; } u{}; static_assert(sizeof u==464); u.viewProj=f.camera.proj(float(f.width)/float(f.height),false)*f.camera.view(); dev->setUniforms(1,&u,sizeof u); town.opaque(*dev,f); } if (around) { rings.opaque(*dev,f); rings.blend(*dev,f); } giant.blend(*dev,f); dev->endPass();
     gfx::PassDesc p; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); dev->draw(3); dev->endPass();
     bool saved=false; double mean=0;
     dev->captureTexture(shot,[&](int w,int hh,std::vector<std::uint8_t> px) { for (std::size_t i=0;i<px.size();i+=4) mean+=px[i+1]; mean/=std::max<std::size_t>(px.size()/4,1); saved=w>0 && stbi_write_jpg(argv[3],w,hh,4,px.data(),93); }); dev->endFrame();

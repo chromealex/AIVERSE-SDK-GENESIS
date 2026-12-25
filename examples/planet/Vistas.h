@@ -63,6 +63,7 @@ public:
     Vistas(std::unique_ptr<Surface> land, const Ground& ground) : land_(std::move(land)), ground_(ground), R_(land_->radius()), regions_(ground), level_(std::max(0,int(std::floor(std::log2(R_*kPi/2/kCell))))) {
         const Look& l=ground.planet(); const double g=std::max(l.gravityG,.05);
         high_=std::clamp(std::pow(g,-.5),.6,1.7);                // strong gravity holds lower walls
+        icy_=ground_.planet().icy;
         seed_=std::uint32_t(l.seed^(l.seed>>32));
     }
     /// Whether a planet has such places at all: only one whose relief is drawn.
@@ -241,7 +242,7 @@ private:
         double granite=0, moss=0;                                // rock of a trough of ice; green that hangs on it
         double wood=-1, meadow=-1;                               // plants asked for, below 0: as the land has them
         double bloom=0, foam=0, gravel=0;                        // flowers; falling water; pebbles that a river has laid down
-        double lava=0, warm=0;                                   // the skin of set lava, dark; ground too warm for snow
+        double lava=0, warm=0, melt=0;                           // the skin of set lava, dark; ground too warm for snow; under a lake of melt, where no stone lies
         double tint=1;                                           // how far the place gives the ground its colour, rock and plants: near its own forms only
         double sand=0, salt=0;                                   // blown sand and a crust of salt over all else, 0..1
         double brink=-1e9, bed=0;                                // near water: its level there and the ground under it
@@ -250,7 +251,7 @@ private:
     };
     std::unique_ptr<Surface> land_;
     const Ground& ground_;
-    double R_, high_=1;
+    double R_, high_=1; bool icy_=false;
     Regions regions_;
     Regions::Lands near_=[this](Vec d) -> const std::vector<const Regions::Anchor*>& { return lands(d); };
     int level_;
@@ -342,6 +343,7 @@ private:
         const Look& l=ground_.planet(); const Look::Kept* kept=nullptr; Vec keptAt;
         for (const auto& k:l.kept) { double p, q; const int m=1<<level_; const Vec d=direction(k.lat,k.lon); if (faceOf(d,p,q)==face && std::clamp(int((p+1)/2*m),0,m-1)==cx && std::clamp(int((q+1)/2*m),0,m-1)==cy) kept=&k, keptAt=d; }
         if (!kept && dice.next()>.82) return none;
+        const bool melt=l.vistas.find("melt")!=std::string::npos; const Surface& base=melt ? *land_ : static_cast<const Surface&>(ground_);      // rivers of rock have made that land anew (Melt.h): only volcanoes stand on it
         Vista best; double most=.12;
         const Tile square{face,level_,cx,cy};
         for (int k=0;k<(kept ? 1 : 6);++k) {
@@ -351,9 +353,9 @@ private:
             // The plain that fits the land best, and how far the land departs from it.
             std::array<Vec,8> ring, wide; const double far=7000;
             for (int i=0;i<8;++i) { const double c=std::cos(i*kPi/4), s=std::sin(i*kPi/4); ring[std::size_t(i)]=normalize(d+(east*c+north*s)*(far/R_)); wide[std::size_t(i)]=normalize(d+(east*std::cos(i*kPi/4+.4)+north*std::sin(i*kPi/4+.4))*(far*.45/R_)); }
-            std::array<double,8> a, b; ground_.heights(ring,2000,a); if (l.sea && *std::max_element(a.begin(),a.end())<-260) { dice.next(); continue; }
+            std::array<double,8> a, b; base.heights(ring,2000,a); if (l.sea && *std::max_element(a.begin(),a.end())<-260) { dice.next(); continue; }
             if (std::array<double,8> sand{}; ground_.drowned(ring.data(),8,sand.data()) && *std::max_element(sand.begin(),sand.end())>.05) { dice.next(); continue; }      // giant dunes would bury it
-            ground_.heights(wide,2000,b);
+            base.heights(wide,2000,b);
             double mean=0, gx=0, gy=0; for (int i=0;i<8;++i) { mean+=(a[std::size_t(i)]+b[std::size_t(i)])/16; gx+=a[std::size_t(i)]*std::cos(i*kPi/4)/(4*far); gy+=a[std::size_t(i)]*std::sin(i*kPi/4)/(4*far); }
             double off=0, low=1e9, high=-1e9; for (int i=0;i<8;++i) { off+=std::fabs(a[std::size_t(i)]-mean-far*(gx*std::cos(i*kPi/4)+gy*std::sin(i*kPi/4)))/8; low=std::min({low,a[std::size_t(i)],b[std::size_t(i)]}); high=std::max({high,a[std::size_t(i)],b[std::size_t(i)]}); }
             const auto s=ground_.site(d); const double steep=std::hypot(gx,gy), above=l.sea ? low : 1e4, flat=ramp(420,60,off)*ramp(.09,.02,steep);
@@ -383,6 +385,7 @@ private:
             w[Vista::Braids]=l.sea ? 2.0*land*flat*ramp(.35,.6,s.trees)*ramp(23,15,temp)*ramp(-2,3,temp)*std::max(plateau,ramp(.15,.40,s.mountain)) : 0;
             const Vec dusk=l.locked ? normalize(Vec{1,0,0}-d*d.x) : east*(own&1 ? 1. : -1.);       // to the star; land that falls away there leaves it no mountains to go down behind
             w[Vista::Gate]=ramp(-.030,-.008,gx*dot(dusk,east)+gy*dot(dusk,north))*(l.sea ? 1.1*ramp(12,60,above) : 1.0*air)*std::max(range,ramp(500,100,off)*(l.locked ? 1. : ramp(.10,.35,s.mountain)))*(!l.locked ? 1 : d.x>.030 && d.x<.066 ? 5 : 0);
+            if (melt) for (int q=1;q<Vista::kKinds;++q) if (q!=Vista::Cone) w[q]=0;
             if (kept) for (int q=1;q<Vista::kKinds;++q) w[q]=kept->kind==Vista::kNames[q] ? 9 : 0;
             // Sand and salt stand only where they are asked for; there, rivers of stones and gaps between mountains wait to be asked too. A kind left out
             // takes no throw of the dice, so the places of planets made before it stay where they were.
@@ -827,7 +830,7 @@ private:
             h=mix(top,floor,steps)+m*(.075*crag(x,y,m*.17,5,v.seed+159,step)-.05*std::fabs(wave(a*m,b*m,m*.13,v.seed+160))*seen(m*.13,step))*ramp(0,.05,w)*ramp(1,.62,w);
             burnt=ramp(.75,1.05,w);
             if (c.lake>0) {                                      // the pit of the melt: its wall stands over the lake, a shelf of set lava in front of it
-                const double e=shoreOfLake(x*c.east[0]+y*c.east[1],x*c.north[0]+y*c.north[1],c.lake,false,step); if (e>-m*.35) { const double wall=c.melt+std::max(-e,0.)*1.9+m*ramp(m*.22,m*.34,-e)+3.2*ramp(0,3,-e)+m*.03*crag(x,y,m*.06,4,v.seed+161,step)*ramp(0,9,-e); h=e>0 ? c.melt-3 : std::min(h,wall); burnt=std::max(burnt,ramp(m*.35,m*.1,-e)); }
+                const double e=shoreOfLake(x*c.east[0]+y*c.east[1],x*c.north[0]+y*c.north[1],c.lake,false,step); if (e>-m*.35) { const double wall=c.melt+std::max(-e,0.)*1.9+m*ramp(m*.22,m*.34,-e)+3.2*ramp(0,3,-e)+m*.03*crag(x,y,m*.06,4,v.seed+161,step)*ramp(0,9,-e); h=e>0 ? c.melt-3 : std::min(h,wall); burnt=std::max(burnt,ramp(m*.35,m*.1,-e)); f.melt=ramp(-1,1,e); }
             } else {                                             // cold for long: a second, lesser fall of the floor, off the middle, half filled with stones
                 const double px=x-m*.13, py=y+m*.10, e=m*.23*(1+.55*wave(px,py,m*.30,v.seed+162)+.22*wave(px,py,m*.11,v.seed+163))-std::hypot(px,py*1.25); if (e>-m*.05) h-=m*.105*ramp(-m*.02,m*.09,e)*(1+.35*wave(px,py,m*.2,v.seed+164)); }
         }
@@ -887,7 +890,8 @@ private:
         double edge=s; h=carved(v,x,y,step,f.lift,h+.52*std::max(s-run*1.15,0.),v.tall*2.5,edge); const double line=h/v.tall/(1+.9*lush(v)), ridge=ramp(1.05,1.6,line);
         // The one that everybody comes for: a dome with its face sheared off.
         const double hx=x-5300, hy=y-(v.seed&1 ? 900 : -900), face=(v.seed&1 ? -1 : 1)*hy*.9-hx*.42, d=std::sqrt(hx*hx*.8+hy*hy*1.25);
-        if (d<1500) { const double dome=v.tall*1.42*std::sqrt(std::max(0.,1-std::pow(d/1050,2.6))), cut=face>40 ? ramp(150,40,face) : 1, one=dome*cut; if (one>h) h=one; else h=std::max(h*mix(1,.9,ramp(40,150,face)*ramp(1050,930,d)),one); }
+        if (d<1500) { const double dome=v.tall*1.42*std::sqrt(std::max(0.,1-std::pow(d/1050,2.6))), sheer=face+(icy_ ? 70*crag(x,y,310,4,v.seed+68,step)+40*wave(x,y,520,v.seed+45) : 0), cut=sheer>40 ? (icy_ ? std::pow(ramp(560,40,sheer),.8) : ramp(150,40,sheer)) : 1, one=dome*cut;      // frost has broken the face where all is ice
+             if (one>h) h=one; else h=std::max(h*mix(1,.9,ramp(40,150,face)*ramp(1050,930,d)),one); }
         f.h+=h;
         // Water that falls from a side valley left hanging.
         const double fx=x-1500-(v.seed%5u)*260; if (v.wet && axis>0 && std::fabs(fx)<60 && s>foot*.8 && s<run*1.05) { const double half=5+13*ramp(run,foot,s); f.foam=ramp(half,half*.4,std::fabs(fx+7*wave(0,s,60,v.seed+77))); f.h-=6*f.foam; }
@@ -1098,6 +1102,7 @@ private:
         }
         // Wet ground is dark: a band as wide as the water climbs between the grains, and all of the bed.
         if (f.brink>-1e8) { const double wet=std::max(under ? 1. : 0.,ramp(.14,.02,f.bed-f.brink+.05*fine(x,y,1.3,v.seed+182,step)+.03*fine(x,y,.4,v.seed+183,step))); for (auto& e:c.color) e=std::uint8_t(e*(1-.27*wet)+.5); }
+        if (f.melt>0) c.clear=std::max(c.clear,byte(f.melt));
         if (under) { c.lake=255; c.sand=c.rock=c.snow=c.grass=c.trees=c.ice=c.lava=0; c.soil=0; c.wet=255; }
     }
 };
