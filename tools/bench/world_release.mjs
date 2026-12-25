@@ -137,7 +137,7 @@ const serve = (dirs, page, port = 0) => new Promise(ok => { const s = http.creat
 }).listen(port, '127.0.0.1', () => ok(s)); });
 const layers = (dir, under) => fs.existsSync(path.join(dir, 'world', 'world.js')) ? [[dir, ''], ...under] : [[dir, 'world/'], ...under];
 const split = a => { const i = a.indexOf('?'); return i < 0 ? [a, ''] : [a.slice(0, i), a.slice(i)]; };
-const about = dir => { const f = [path.join(dir, 'world', 'COMMIT.txt'), path.join(dir, 'COMMIT.txt')].find(f => fs.existsSync(f)); return f ? fs.readFileSync(f, 'utf8').slice(0, 9) : path.basename(path.resolve(dir)); };
+const about = dir => { const f = [path.join(dir, 'world', 'COMMIT.txt'), path.join(dir, 'COMMIT.txt')].find(f => fs.existsSync(f)); return f ? fs.readFileSync(f, 'utf8').split('\n')[0].replace(/^(\w{9})\w*/, '$1') : path.basename(path.resolve(dir)); };
 /// Megabytes as the system counts them: of the page and the card's process together; without a card, of the page, and what it gave the card is added.
 const weigh = pids => pids.reduce((sum, pid) => { try { if (process.platform === 'darwin') { const m = /Footprint:\s*([\d.]+)\s*(KB|MB|GB)/i.exec(execFileSync('footprint', ['-p', String(pid)], { encoding: 'utf8', maxBuffer: 1 << 26 })); return sum + m[1] * { KB: 1 / 1024, MB: 1, GB: 1024 }[m[2].toUpperCase()] * 1.048576; }
   return sum + [...fs.readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8').matchAll(/Private_\w+:\s+(\d+)/g)].reduce((s, m) => s + +m[1], 0) * 1024 / 1e6; } catch { return sum; } }, 0);
