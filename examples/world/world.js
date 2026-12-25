@@ -1957,8 +1957,10 @@ async function mount(canvas, o) {
         const got = async (n, w) => { const r = await fetch(base + file + n); if (!r.ok) throw new Error(r.status); return r[w](); };
         const bring = async put => {
           if (file.startsWith('gen:')) { const { glb, pictures, size } = await born(file), id = put(glb); for (let i = 0; i < 3 && id >= 0; i++) { await rest(); heap(pictures[i], p => M._world_beast_picture(id, i, size, size, p)); } return id; }
-          const [glb, ...pics] = await Promise.all([got('.glb.gz', 'arrayBuffer').then(inflate), ...['.webp', '.n.webp', '.m.webp'].map(n => pixels(base + file + n, o.lean ? 1024 : 1 << 20))]), b = new Uint8Array(glb), id = put(b);
-          for (let i = 0; i < 3 && id >= 0; i++) { await rest(); heap(pics[i].data, p => M._world_beast_picture(id, i, pics[i].width, pics[i].height, p)); } return id;
+          // On a phone its pictures are unpacked one after another and go at once: three of 2048 x 2048 side by side took the page 150 MB.
+          const files = ['.webp', '.n.webp', '.m.webp'].map(n => o.lean ? taken(base + file + n) : pixels(base + file + n)); files.forEach(f => f.catch(() => {}));
+          const b = new Uint8Array(await inflate(await got('.glb.gz', 'arrayBuffer'))); if (!o.lean) await Promise.all(files); const id = put(b); spent(b);
+          for (let i = 0; i < 3 && id >= 0; i++) { const q = await files[i], pic = o.lean ? await unfold(q, 1024) : q; await rest(); heap(pic.data, p => M._world_beast_picture(id, i, pic.width, pic.height, p)); spent(pic.data); } return id;
         };
         // Its pictures wait unpacked in the engine; the next one comes once they are done, or after some seconds: behind the film of the Universe nothing may be drawn for a while.
         const id = await inTurn(async () => { const id = await bring(b => heap(new TextEncoder().encode(file + '\0'), n => heap(b, p => M._world_beast(n, p, b.length, speed)))); for (let i = 0; o.lean && M._world_packing() > 1 && i < 80; i++) await new Promise(r => setTimeout(r, 50)); return id; }); if (id < 0) throw new Error('does not open');
