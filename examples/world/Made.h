@@ -70,6 +70,13 @@ inline std::string named(const std::vector<const char*>& nouns, int where, std::
 /// Why it is so, from the numbers that made it.
 inline const char* reason(const B::Species& s, const B::Input& in) {
     using W=B::Way; const double g=double(in.planet.env.gravity_mg)/1000; const bool cold=s.warm.hi<15, dry=s.cover.hi<.5;
+    if (s.gift && s.way!=W::folk && (s.kin!=B::Kin::none || s.genome.seed%5<3)) switch (s.gift) {      // what it has from the first forebear of all here (Strange.h)
+        case 1: return "Дышит трубами на спине: у каждого ребра свой вход для воздуха. Когда идёт стадо, трубы гудят, и по голосу узнают своих.";
+        case 2: return "Вокруг рта растут мягкие щупальца. Ими он пробует почву и корм на вкус, ощупывает дорогу и здоровается с сородичами.";
+        case 3: return "Листья на спине питаются светом, поэтому он ест меньше соседей.";
+        case 4: return "Вдоль боков тянутся ряды маленьких глаз: они замечают движение со всех сторон. Главные глаза на голове нужны, чтобы рассмотреть.";
+        case 5: return "Под горлом у него пузырь с тонкой яркой кожей. Этим пузырём он говорит: гудит низко, и слышно далеко.";
+        default: break; }
     switch (s.kin) {
         case B::Kin::tyrant: return "Похож на хищных динозавров Земли, но не родня им: крупная добыча и две быстрые ноги дают похожее тело.";
         case B::Kin::tower: return "Похож на длинношеих динозавров: достаёт листву, до которой другим не дотянуться. Высоту головы ограничивает тяжесть: сердцу надо поднять туда кровь.";

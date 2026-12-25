@@ -15,8 +15,10 @@
 #include "Rollers.h"
 #include "Shelled.h"
 #include "Spiny.h"
+#include "Woolly.h"
+#include "Strange.h"      // not a build: what all of one planet have in common
 
 namespace aiverse::genesis::bestiary {
 struct BuildRow { Build build; void (*offers)(const Ground&, creature::Dice&, const Give&); };
-inline constexpr BuildRow kBuilds[]{{Build::shelled,builds::shelled},{Build::spiny,builds::spiny},{Build::hoop,builds::hoop},{Build::tumbler,builds::tumbler},{Build::rider,builds::rider}};
+inline constexpr BuildRow kBuilds[]{{Build::shelled,builds::shelled},{Build::spiny,builds::spiny},{Build::woolly,builds::woolly},{Build::hoop,builds::hoop},{Build::tumbler,builds::tumbler},{Build::rider,builds::rider}};
 } // namespace aiverse::genesis::bestiary

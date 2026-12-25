@@ -33,10 +33,10 @@ enum class Niche { plain, browser, digger, runner, armoured, leaper, strider, fi
 enum class Kin { none, tyrant, tower, horned, armoured, membrane };      // like a dinosaur or a pterosaur of the Earth, and unlike
 /// A part of the planet, degrees; west may lie below -180 and east over 180.
 struct Box { double south=-90, north=90, west=-180, east=180; };
-enum class Build { none, shelled, spiny, hoop, tumbler, rider };      // bodies with files of their own, see Builds.h: new ones at the end
+enum class Build { none, shelled, spiny, woolly, hoop, tumbler, rider };      // bodies with files of their own, see Builds.h: new ones at the end
 struct Species {
     creature::Genome genome; Way way=Way::herd; std::string name, line; double massKg=1, density=1; int biome=0;       // density: animals to a square kilometre, by the model
-    int least=3, most=8; double share=1; Range warm, cover, trees{0,.97}; double low=0, top=0; bool hunts=false; Kin kin=Kin::none; double glade=0, spread=0; std::vector<int> with; double length=1, tall=1; bool dark=false, snow=false; Range sand{0,1}; double roost[4]{}; std::vector<Box> lands; Niche niche=Niche::plain; int realm=-1, zone=0; bool dry=false, woods=false; Build build=Build::none; std::vector<const char*> called; int telling=-1, one=0; double rise=0;      // dark: out only when no sun lights the place; snow: at home on ground that is all snow      // roost: latitude, longitude, metres over the ground there from and to: one flock always about that place      // lands: where on the globe, none: everywhere; realm: the part it belongs to, -1: known all over; zone: 0 cold, 1 mild, 2 hot; woods: keeps among trees
+    int least=3, most=8; double share=1; Range warm, cover, trees{0,.97}; double low=0, top=0; bool hunts=false; Kin kin=Kin::none; double glade=0, spread=0; std::vector<int> with; double length=1, tall=1; bool dark=false, snow=false; Range sand{0,1}; double roost[4]{}; std::vector<Box> lands; Niche niche=Niche::plain; int realm=-1, zone=0; bool dry=false, woods=false; Build build=Build::none; std::vector<const char*> called; int telling=-1, one=0, gift=0; double rise=0;      // dark: out only when no sun lights the place; snow: at home on ground that is all snow      // roost: latitude, longitude, metres over the ground there from and to: one flock always about that place      // lands: where on the globe, none: everywhere; realm: the part it belongs to, -1: known all over; zone: 0 cold, 1 mild, 2 hot; woods: keeps among trees
     // called: the nouns to choose its name from, when the build knows better than Made.h; telling: its number among ways of life (rank() of Made.h), a new one for a new build; one: kinds with the same number over 0 are one kind for whoever counts, as those of an age or a trade are; rise: metres its ground may rise and fall within 70 m, 0: as for everybody
 };
 
@@ -176,7 +176,7 @@ inline std::vector<Species> make(const Input& in, int most) {
     const std::size_t known=all.size();
     for (std::size_t i=0;i<known;++i) for (std::size_t j=0;j<known;++j) if (i!=j && all[i].way<Way::folk && all[j].way<Way::folk && !all[i].hunts && !all[j].hunts && all[i].low==0 && all[j].low==0 && all[i].warm.lo==all[j].warm.lo && all[i].cover.hi==all[j].cover.hi) all[i].with.push_back(int(j));
     // The kinds of every part of the planet. Their forebears are those of the whole planet, changed: the same eyes, other legs, heads and colours.
-    const auto parts=realms(in); if (parts.empty()) return all; const double age=ripe(in);
+    const auto parts=realms(in); if (parts.empty()) { builds::strange(in,all); return all; } const double age=ripe(in);
     struct Mark { double mane=0, whip=0, keel=0, fangs=0, glow=0; };      // what all beasts of one part have from their forebear
     const auto settle=[&](Species& s, int r, bool dry, int zone, Dice& d) { const Box& q=parts[std::size_t(r)]; s.realm=r; s.zone=zone; s.dry=dry; const double over=(q.north-q.south)*.12, side=(q.east-q.west)*.12; s.lands={{std::max(-90.,q.south-over*d.in(.3,1.6)),std::min(90.,q.north+over*d.in(.3,1.6)),q.west-side*d.in(.3,1.6),q.east+side*d.in(.3,1.6)}}; };
     const auto cover_=[&](Species& s, double npp, Dice& d) { s.woods=!s.dry && npp>700 && s.top==0 && s.massKg<900 && d.luck(.4); if (s.woods) s.trees={.22,1}; else if (s.top>0) s.trees={0,1}; else s.trees={0,s.massKg>1500 ? .8 : s.dry ? .5 : .75}; if (s.zone==0 && d.luck(.5)) { s.snow=true; s.warm.lo=-60; } };
@@ -244,7 +244,7 @@ inline std::vector<Species> make(const Input& in, int most) {
     // Those known all over live in some of the parts only, a half of them each: so a place has as many kinds as before, and others than the next. A people and the flocks of one place stay as they are.
     for (std::size_t i=0;i<known;++i) { auto& s=all[i]; if (s.way>=Way::folk || s.roost[3]>0) continue; Dice d(s.genome.seed^0x9a47ull); for (std::size_t r=0;r<parts.size();++r) if (d.luck(.5)) { const Box& q=parts[r]; const double over=(q.north-q.south)*.1, side=(q.east-q.west)*.1; s.lands.push_back({std::max(-90.,q.south-over),std::min(90.,q.north+over),q.west-side,q.east+side}); } }
     for (auto& s:all) if (auto& c=s.genome; s.realm>=0 && c.cover==Cover::chitin && c.plan==Plan::walker) c.neck=std::max(c.neck,c.skull*.75);      // a head set right against the chest folds the shell under it
-    return all;
+    builds::strange(in,all); return all;
 }
 
 } // namespace aiverse::genesis::bestiary
