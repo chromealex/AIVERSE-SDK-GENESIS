@@ -1,5 +1,6 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
 #include "CaveForm.h"
+#include "CisternForm.h"
 #include "Archon.h"
 #include "FaunaPlace.h"
 #include "../planet/Shoal.h"

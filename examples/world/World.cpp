@@ -1978,7 +1978,7 @@ public:
         if (bluer_>0) { bluer_=std::max(0.,bluer_-dt*.8); dirty=true; }
     }
     // ---- «Капель», the settlement in the rock beside the town of Arrakis (Cistern.h): through the door at the end of the yard and out there again
-    std::vector<Mouth> gates_; cistern::Way drip_; std::unique_ptr<CisternLayer> cistern_; bool dripBroken=false; int dripOf=-1; double dusk_=0, dripAsked_=-1e9; Trip seep_;
+    std::vector<Mouth> gates_; cistern::Way drip_; std::unique_ptr<CisternLayer> cistern_; bool dripBroken=false; int dripOf=-1; double gloom_=0, dripAsked_=-1e9; Trip seep_;
     const Mouth* gate(int body) const { if (body<0 || std::size_t(body)>=space.bodies.size()) return nullptr; for (const auto& m:gates_) if (m.id==space.bodies[std::size_t(body)].id) return &m; return nullptr; }
     /// The sun over the slit; at night only the lamps are left.
     float3 dayInCistern() const { const auto* m=gate(dripOf); double k=1; if (m) { const Vec to=planet::normalize(space.axes(dripOf,jd).in(starward(dripOf,sunOf(dripOf)))); k=.012+.988*planet_smooth(clampd((dot(to,planet::direction(m->lat,m->lon))+.05)/.40,0,1)); } return {float(k),float(k*.93),float(k*.80)}; }
@@ -1990,18 +1990,18 @@ public:
         go(body,beforeMouth(*m),true); dripOf=body; seep_={true,body,stop,0}; return true;
     }
     void cisterns(double dt) {
-        const int near=home_; const auto* m=gate(seep_.on ? seep_.body : drip_.on() ? dripOf : near); const bool wanted=seep_.on || drip_.on() || dusk_>0; dt=std::min(dt,.1);
+        const int near=home_; const auto* m=gate(seep_.on ? seep_.body : drip_.on() ? dripOf : near); const bool wanted=seep_.on || drip_.on() || gloom_>0; dt=std::min(dt,.1);
         if (cistern_ && !wanted && !(m && altitude<20000)) { cistern_->shutdown(*dev); cistern_.reset(); }
         if (!m || dripBroken || !(wanted || cistern_)) return; if (dripOf<0) dripOf=near;
-        if (!cistern_) { cistern_=std::make_unique<CisternLayer>(); dripAsked_=-1e9; if (!cistern_->init(*dev,lean)) { pageFail(cistern_->error().c_str()); dripBroken=true; cistern_->shutdown(*dev); cistern_.reset(); seep_.on=false; dusk_=0; return; } }
+        if (!cistern_) { cistern_=std::make_unique<CisternLayer>(); dripAsked_=-1e9; if (!cistern_->init(*dev,lean)) { pageFail(cistern_->error().c_str()); dripBroken=true; cistern_->shutdown(*dev); cistern_.reset(); seep_.on=false; gloom_=0; return; } }
         if (!cistern_->ready() && seconds-dripAsked_>30 && pageRoom()>0 && pageGrow("cistern",dripOf,0,lean ? 1 : 0,0,0,0)) dripAsked_=seconds;
         if (seep_.on && !course.flying() && course.body()==seep_.body && frames>2 && pose_.body==seep_.body) {
             seep_.waited+=std::min(dt,.5); dirty=true; if (!cistern_->ready()) return;
             if (altitude>400) { if (course.moving()) seep_.waited=0; else if (seep_.waited>20) seep_.on=false; return; }      // the flight has not begun yet, or a hand has led it elsewhere
-            dusk_+=dt*.8; if (dusk_>=1) { dusk_=1; hold(); drip_.enter(); drip_.to(cistern::Stop(seep_.stop)); seep_.on=false; } return;
+            gloom_+=dt*.8; if (gloom_>=1) { gloom_=1; hold(); drip_.enter(); drip_.to(cistern::Stop(seep_.stop)); seep_.on=false; } return;
         }
-        if (drip_.on()) { drip_.step(dt); dirty=true; if (drip_.out()) { const Spot at=beforeMouth(*m); const int body=dripOf; drip_.leave(); lastBody=-1; go(body,Spot{at.direction,at.distance,at.heading+kPi,at.tilt},false); dusk_=1; } return; }
-        if (dusk_>0) { dusk_=std::max(0.,dusk_-dt*.8); dirty=true; }
+        if (drip_.on()) { drip_.step(dt); dirty=true; if (drip_.out()) { const Spot at=beforeMouth(*m); const int body=dripOf; drip_.leave(); lastBody=-1; go(body,Spot{at.direction,at.distance,at.heading+kPi,at.tilt},false); gloom_=1; } return; }
+        if (gloom_>0) { gloom_=std::max(0.,gloom_-dt*.8); dirty=true; }
     }
     int history(bool on) {
         dirty=true; aside_=0; if (!on) { cosmos.shutdown(*dev); lastBody=-1; return 1; } if (cosmos.on()) return 1;
@@ -2910,7 +2910,7 @@ public:
             if (bay) rooms->draw(d);
             if (mist) glacier->draw(d);
             if (pales) blue->draw(d);
-            if (cistern_ && dusk_>0) { cistern_->shade(planet_smooth(dusk_)); cistern_->drawShade(d); }
+            if (cistern_ && gloom_>0) { cistern_->shade(planet_smooth(gloom_)); cistern_->drawShade(d); }
             if (wash) ocean->draw(d);
             if (inCave()) { caves->shade(cave_->dark()); caves->drawShade(d); }
         });

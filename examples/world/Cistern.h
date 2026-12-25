@@ -27,7 +27,7 @@ public:
     bool going() const { return going_; }
     Stop goal() const { return goal_; }
     Stop stop() const { return eye_.z>7.4 && eye_.x>-24 ? Ring : std::hypot(eye_.x,eye_.y)<14 && eye_.z<4 ? Water : Shore; }
-    bool out() const { return on_ && since_>1 && ((going_ && goal_==Away && at_<.6) || eye_.x<-73.5); }
+    bool out() const { return on_ && since_>1 && ((going_ && goal_==Away && at_<.6) || (!going_ && eye_.x<-75.3)); }
     /// How dark it is while one comes in out of the daylight, 0..1.
     double dark() const { return 1-ease(float(since_/1.1)); }
 
