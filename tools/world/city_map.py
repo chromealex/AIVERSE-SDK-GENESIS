@@ -55,6 +55,7 @@ def plan(d, p, size, span, mid):
         x, y, t, w, h, s, use, rich = b[:8]
         if use == 7: r = max(1.6, 1.6 * k); dr.ellipse((X(x) - r, Y(y) - r, X(x) + r, Y(y) + r), fill=USE[7]); continue
         col = WEALTH[rich] if use == 0 else USE[use]; l = min(1.12, .74 + .075 * s); rect(x, y, t, w, h, fill=tuple(int(min(255, v * l)) for v in col), outline=(40, 32, 28, 190) if k > 1.5 else None)
+        if len(b) > 10 and b[10]: rect(x, y, t, w * .42, h * .42, fill=(96, 78, 58, 255))
     e = p["heap"]
     if e["n"] and e["levels"]:
         m, q = e["n"], e["c"]; L = np.array(e["levels"], dtype=np.float32).reshape(m, m)[::-1]; ys, xs = np.nonzero(L); y0, y1, x0, x1 = max(0, ys.min() - 2), min(m, ys.max() + 3), max(0, xs.min() - 2), min(m, xs.max() + 3)
