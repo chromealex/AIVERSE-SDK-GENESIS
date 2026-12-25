@@ -115,6 +115,20 @@ function makeDeep(_,sec=24){                                                // u
   for(let i=0;i<n;i++){const w=rnd()*2-1;p+=k*(w-p);q+=k*(p-q);x[i]=(q+.12*p)*(1+.45*s());}
   return level(loop(x,3*RATE));
 }
+// A giant of the deep of a world of ours (examples/planet/Leviathan.h), heard through a kilometre of water: a tone that bends, made in a body of `long` metres, so the longer the lower;
+// the deep throws it back again and again. plan 0: a slow moan in two parts; 1: a rattle that climbs and falls; 2: three bells far away. Invented, no animal was recorded.
+function makeGiant({plan,long}){
+  const rnd=dice(41+plan*7+Math.round(long)),sec=plan===1?6:9,tail=5,n=(sec+tail)*RATE,dry=new Float32Array(n),low=clamp(6200/long,26,75)*(plan===2?2.4:plan===1?1.25:1),hiss=pink(rnd),bend=sway(rnd,.8);let a=0,b=0,p=0;
+  if(plan===2)for(let j=0;j<3;j++){const from=Math.floor(j*2.3*RATE),hz=low*[1,1.335,.89][j];for(const [m,g,t] of [[1,1,2.6],[2.02,.5,1.9],[2.98,.28,1.2],[4.21,.14,.7]])for(let i=0;from+i<n;i++){const s=i/RATE,e=g*(1-Math.exp(-s/.18))*Math.exp(-s/t);if(s>9*t)break;dry[from+i]+=e*Math.sin(TAU*hz*m*s+.6*Math.sin(TAU*.7*s));}}
+  else for(let i=0;i<sec*RATE;i++){
+    const t=i/RATE,u=t/sec,two=plan===0?(u<.46?u/.46:(u-.5)/.5):u,first=u<.46;if(plan===0&&two<0){continue;}
+    const f=low*(plan===0?(first?1+.55*Math.sin(Math.PI*two*.8):1.5-.75*two):1+1.3*Math.sin(Math.PI*u))*(1+.02*bend()),e=Math.pow(Math.sin(Math.PI*clamp(two,0,1)),1.4);a+=TAU*f/RATE;b+=TAU*f*1.503/RATE;
+    const rough=plan===1?.35+.65*Math.pow(.5+.5*Math.sin(TAU*(7+9*u)*t),3):.85+.15*Math.sin(TAU*3.1*t);p+=.05*(hiss()-p);
+    dry[i]=e*rough*(Math.sin(a)+.55*Math.sin(2*a+.4*Math.sin(b))+.32*Math.sin(3*a)+.20*Math.sin(b*2)+.12*Math.sin(5*a)+1.5*p);
+  }
+  const x=dry.slice(),k=pole(420);for(const [ms,g] of [[137,.5],[311,.42],[593,.36],[947,.30],[1409,.25],[2027,.19]]){const d=Math.round(ms*RATE/1000);let q=0;for(let i=d;i<n;i++){q+=k*(x[i-d]-q);x[i]+=g*q;}}
+  let top=0;for(const v of x)top=Math.max(top,Math.abs(v));for(let i=0;i<n;i++)x[i]*=.85/(top||1)*Math.min(1,(n-i)/(RATE*2));return x;
+}
 function makeStar({peak,tones,faster=FASTER},sec=24){                                     // every tone is kicked at random and dies away in 3 s (3.7 days on the Sun)
   const rnd=dice(17),n=(sec+3)*RATE,x=new Float32Array(n),wide=.28*peak*Math.pow(peak/PEAK,-.12),step=256,keep=Math.exp(-step/RATE/3.2),kick=Math.sqrt(1-keep*keep),bell=()=>Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(TAU*rnd());
   for(const [f,l] of tones){
@@ -170,7 +184,7 @@ function makeCry({hz,rings,seconds,rough,mouth}){
 }
 // How it comes over to somebody so far off: weaker with the way, duller as the air eats the high tones (thin air eats more), later by the speed of sound.
 const carried=(c,a)=>({gain:dB(voice(c,a).db-3)/(1+c.distance/(3+1.5*c.length)),low:clamp(1000*Math.pow(6/(.005*Math.max(c.distance,1)*101325/Math.max(a.P,1)),1/1.6),150,20000),late:c.distance/a.speed});
-const MAKE={cry:makeCry,tick:makeTick,wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,pulsar:makePulsar,hole:makeHole,rain:makeRain,thunder:makeThunder};
+const MAKE={cry:makeCry,tick:makeTick,wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,pulsar:makePulsar,hole:makeHole,rain:makeRain,thunder:makeThunder,giant:makeGiant};
 
 // ---- the files: sound/*.mp3, cut by tools/site/sounds.py ------------------------------------------------------------
 const NASA='NASA/JPL-Caltech/LANL/CNES/CNRS/ISAE-Supaéro',IOWA='NASA, The University of Iowa, CC BY 4.0';
@@ -326,6 +340,12 @@ function thunder(p,sky){
   const km=[.3,.8,2,4,8,14].reduce((a,b)=>Math.abs(Math.log(b/s.km))<Math.abs(Math.log(a/s.km))?b:a),due=born+s.km*1000/p.speed;
   sample({make:'thunder',with:{km,speed:Math.round(p.speed/20)*20}}).then(b=>{if(!on||!ctx||due<ctx.currentTime-1)return;const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=b;src.playbackRate.value=.9+.2*Math.random();gain.gain.value=clamp(1.5/(1+s.km*.45),.12,1.3);src.connect(gain).connect(out);src.start(Math.max(due,ctx.currentTime));}).catch(e=>console.warn(e));
 }
+// The giants call by themselves; the scene counts the calls. Far off only the lowest of the voice comes through.
+let called=0,caller='';
+function giant(g){
+  if(!g){caller='';called=0;return;}const id=g.plan+'-'+Math.round(g.length);if(id!==caller){caller=id;called=0;}if(g.calls<=called)return;called=g.calls;const far=Math.max(g.metres,5);
+  sample({make:'giant',with:{plan:g.plan,long:Math.round(g.length)}}).then(b=>{if(!on||!ctx)return;const src=ctx.createBufferSource(),gain=ctx.createGain(),low=ctx.createBiquadFilter();src.buffer=b;src.playbackRate.value=.94+.12*Math.random();low.type='lowpass';low.frequency.value=clamp(26000/far,130,1400);gain.gain.value=clamp(34/(far+20),.16,.8);src.connect(low).connect(gain).connect(out);src.start();}).catch(e=>console.warn(e));
+}
 // Animals near the camera that call: their mouths open in the picture, the sound comes when it has flown the way.
 const throats=new Map();let calling=0;
 function cry(c,a){
@@ -341,7 +361,7 @@ function herd(){
 let retry=0;
 function look(){
   if(!on)return;const e=E(),v=e&&e.view,busy=!world||!v||!v.state||e.flight&&e.flight.flying;let p=null,at=null;if(!busy)try{at=place(v);p=pick(world,at,choice);}catch(x){console.warn(x);}
-  api.now=p;if(ctx){const ls=p?p.layers.filter(l=>!lost||(l.file||'')!==lost||performance.now()>retry):[];play(ls);if(at)thunder(p,at.weather);}
+  api.now=p;if(ctx){const ls=p?p.layers.filter(l=>!lost||(l.file||'')!==lost||performance.now()>retry):[];play(ls);if(at)thunder(p,at.weather);giant(!busy&&p?(v.view||v).giant:null);}
   const key=p?[p.key,p.kind,p.title,p.text,lost].join('|'):'-';if(key===shown)return;shown=key;if(lost)retry=performance.now()+8000;
   if(!p){tell.hidden=true;card.hidden=true;tell.setAttribute('aria-expanded',false);return;}
   const bad=lost&&p.layers.some(l=>l.file===lost);tell.hidden=false;tell.children[0].textContent=T(KINDS[p.kind]);tell.children[1].textContent=p.title;tell.setAttribute('aria-label',tell.title=T(KINDS[p.kind])+': '+p.title);

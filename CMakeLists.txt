@@ -398,6 +398,9 @@ foreach(mode IN ITEMS 0 1)
     target_include_directories(planet_sandworm PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_sandworm PRIVATE Threads::Threads)
     add_test(NAME planet_sandworm COMMAND planet_sandworm "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
+    # The giants of the deep of our own planets (docs/leviathans.md): who they are, their way past the eye, their bodies.
+    add_executable(planet_leviathan tests/Leviathan.cpp)
+    add_test(NAME planet_leviathan COMMAND planet_leviathan)
     # From any place over Pandora there is shallow water to dive at (examples/planet/Shoal.h).
     add_executable(planet_shoal tests/Shoal.cpp examples/planet/Open.cpp)
     target_include_directories(planet_shoal PRIVATE "${CMAKE_SOURCE_DIR}/src")

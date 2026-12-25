@@ -1393,11 +1393,20 @@ async function mount(canvas, o) {
     /// Who lives in the water of an invented planet: [{name, line, film}]; empty where nobody does, and for real worlds.
     shoals: id => pools[id] && pools[id].kinds || [],
     /// Down into its nearest water shallow enough for daylight at the bed; false where there is none.
-    async wade(id = this.state().body) {
+    wade(id = this.state().body) { return this.sound(id, false, bed => ({ depth: bed - 5, look: -6 })); },
+    /// Down into its nearest open deep, where a giant comes by (docs/leviathans.md); which: 0 grazer, 1 ribbon, 2 bell, -1: whoever is next. False where none lives or no sea is so deep.
+    async abyss(which = -1, id = this.state().body) {
+      const p = await this.sound(id, true, bed => ({ depth: Math.min(bed - 180, 240), look: -2 })); if (!p) return false;
+      for (let k = 0; k < 300; k++) { if (this.state().body === id && this.under && M._world_leviathan_call(which)) return p; await new Promise(ok => setTimeout(ok, 100)); } return false;
+    },
+    /// The giant that is near: {name, plan, length, metres to its skin, calls: how many times it has raised its voice, state: 'comes', 'beside', 'leaves'}; null: none. leviathans: how many kinds live in the sea at hand.
+    get giant() { const p = M._world_leviathan() >> 3, s = M.HEAPF64; return s[p + 1] ? { name: ['Громада', 'Лента', 'Колокол'][s[p + 2]], plan: s[p + 2], length: s[p + 3], metres: s[p + 4], calls: s[p + 5], state: ['', 'comes', 'beside', 'leaves'][s[p + 6]] } : null; },
+    get leviathans() { return M.HEAPF64[M._world_leviathan() >> 3]; },
+    async sound(id, deep, pose) {
       const body = names.indexOf(id), s = this.state(); for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 300) return false; await new Promise(ok => setTimeout(ok, 100)); }
       const w = pool.filter(w => !w.dead).reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (!w || sought.has('shoal')) return false;
-      const place = await new Promise(ok => { sought.set('shoal', ok); setTimeout(() => { if (sought.get('shoal') === ok) { sought.delete('shoal'); ok(''); } }, 30000); w.postMessage({ shoal: body, lat: s.lat, lon: s.lon }); });
-      if (!place || this.state().body !== id) return false; const [lat, lon, bed] = place.split(' ').map(Number); this.dive({ body: id, lat, lon, depth: bed - 5, heading: s.heading || 0, look: -6 }); return { lat, lon, bed };
+      const place = await new Promise(ok => { sought.set('shoal', ok); setTimeout(() => { if (sought.get('shoal') === ok) { sought.delete('shoal'); ok(''); } }, 30000); w.postMessage({ shoal: body, deep, lat: s.lat, lon: s.lon }); });
+      if (!place || this.state().body !== id) return false; const [lat, lon, bed] = place.split(' ').map(Number); this.dive({ body: id, lat, lon, heading: s.heading || 0, ...pose(bed) }); return { lat, lon, bed };
     },
     /// Named places of a body: [{lat, lon, ...}], replaced by the next call; spotted(): those in sight, {i: its number, x, y in shares of the page, strength, metres}.
     spots(id, list = []) { this.placed = list; const b = names.indexOf(id), a = new Float64Array(list.flatMap(p => [p.lat, p.lon])); heap(new Uint8Array(a.buffer), p => M._world_spots(b, p, list.length)); return this; },
