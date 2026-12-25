@@ -2751,13 +2751,6 @@ public:
             const Axes a=space.axes(raft.body(),jd); const auto t=raft.axes(); const View before=look;
             look=View{}; look.body=raft.body(); look.eye=a.out(raft.eye()); look.axes={a.out(t.right),a.out(t.up),a.out(t.back)}; look.lens[0]=before.lens[0]; look.lens[1]=before.lens[1];
         }
-        // The camera that circles a point keeps still: waves over the eye would leave a hole in the water where the glass cuts them. So low the free one takes over, it floats.
-        if (const int i=pose_.body; !follow.on() && rail_.body<0 && !dive.on() && !foot.on() && !way.on() && !raft.on() && !deck_.on() && !inCave() && undersea && sea && i>=0 && i==seaOf && extra[std::size_t(i)].sea && ground.has(i) && altitude<3) {
-            const Vec up=normalize(pose_.eye); const double high=length(pose_.eye)-space.bodies[std::size_t(i)].radius; if (high<ripplesAt(i,up,high)+.1 && !sunken(i,up) && brinkAt(i,up)<shallow(i) && iceTop(i,up)<-1 && loose()) dirty=true;
-            // In flight it can not take over, nor over a bed that is too high for it: there the waves lift the picture.
-            const Vec at=normalize(space.axes(i,jd).in(look.eye)); const double R=space.bodies[std::size_t(i)].radius, now=length(look.eye)-R, wave=ripplesAt(i,at,now);
-            if (!dive.on() && look.body==i && now<wave+.1 && now>wave-3 && !sunken(i,at) && iceTop(i,at)<-1) { look.eye=look.eye*((R+wave+.1)/(R+now)); dirty=true; }
-        }
         if (follow.on()) {
             const Axes a=space.axes(follow.body(),jd), t=follow.axes(); const View before=look;
             look=View{}; look.body=follow.body(); look.eye=a.out(follow.eye()); look.axes={a.out(t.x),a.out(t.y),a.out(t.z)}; look.lens[0]=before.lens[0]; look.lens[1]=before.lens[1];
@@ -2765,6 +2758,13 @@ public:
         if (rail_.body>=0 && rail_.body==course.body()) {
             const Axes a=space.axes(rail_.body,jd); const View before=look;
             look=View{}; look.body=rail_.body; look.eye=a.out(rail_.eye); look.axes={a.out(rail_.look.x),a.out(rail_.look.y),a.out(rail_.look.z)}; look.lens[0]=before.lens[0]; look.lens[1]=before.lens[1]; look.focus=before.focus;
+        }
+        // The camera that circles a point keeps still: waves over the eye would leave a hole in the water where the glass cuts them. So low the free one takes over, it floats.
+        if (const int i=pose_.body; !follow.on() && rail_.body<0 && !dive.on() && !foot.on() && !way.on() && !raft.on() && !deck_.on() && !inCave() && undersea && sea && i>=0 && i==seaOf && extra[std::size_t(i)].sea && ground.has(i) && altitude<3) {
+            const Vec up=normalize(pose_.eye); const double high=length(pose_.eye)-space.bodies[std::size_t(i)].radius; if (high<ripplesAt(i,up,high)+.1 && !sunken(i,up) && brinkAt(i,up)<shallow(i) && iceTop(i,up)<-1 && loose()) dirty=true;
+            // In flight it can not take over, nor over a bed that is too high for it: there the waves lift the picture.
+            const Vec at=normalize(space.axes(i,jd).in(look.eye)); const double R=space.bodies[std::size_t(i)].radius, now=length(look.eye)-R, wave=ripplesAt(i,at,now);
+            if (!dive.on() && look.body==i && now<wave+.1 && now>wave-3 && !sunken(i,at) && iceTop(i,at)<-1) { look.eye=look.eye*((R+wave+.1)/(R+now)); dirty=true; }
         }
         // On which side of the water the picture is, and how high the eye floats: one place says it for the scene, the sea and the glass.
         if (!dive.on() && ground.wading>=0) wade(-1,{0,1,0},0);
