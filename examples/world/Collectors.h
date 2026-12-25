@@ -13,6 +13,7 @@
 // All is thin and lets some light by, so it is blended from the back: under the plane, the plane, over it, for an eye over the plane, the other way round under it;
 // of each cap or round the far half first.
 #include "Layer.h"
+#include "../../src/HeatScale.h"
 #include "../../src/StarWork.h"
 #include <map>
 #include <string>
@@ -22,12 +23,13 @@ namespace genesis::world {
 class Collectors final : public Layer {
 public:
     static constexpr int kRounds=600;
+    bool heat=false;                                 // the look in infrared: colours by warmth, src/HeatScale.h
     bool lean=false;                                 // a phone: half of the pieces
     const char* name() const override { return "collectors"; }
     bool init(gfx::Device& dev) override {
         const char* vertex[4]={kCapVertex,kRoundVertex,kColdVertex,kGlareVertex}; const char* fragment[4]={kCap,kRound,kCold,kGlare}; static constexpr const char* label[4]={"collector caps","collector rounds","collector cold ring","collectors' star"};
         for (int i=0;i<4;++i) {
-            const std::string v=std::string(kPlaceGlsl)+kBlock+kPut+vertex[i], f=std::string(kBlock)+kGrain+fragment[i]; gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.uniformSlots=1; s.label=label[i]; shader_[i]=dev.createShader(s); if (!shader_[i].valid()) return false;
+            const std::string v=std::string(kPlaceGlsl)+kBlock+kPut+vertex[i], f=std::string(kBlock)+aiverse::genesis::heatscale::kGlsl+kGrain+fragment[i]; gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.uniformSlots=1; s.label=label[i]; shader_[i]=dev.createShader(s); if (!shader_[i].valid()) return false;
             gfx::PipelineDesc p; p.shader=shader_[i]; p.indexType=gfx::IndexType::None; p.cull=gfx::CullMode::None; p.blend=gfx::BlendMode::Premultiplied; p.depthWrite=false; p.depthTest=i<3; p.label=label[i]; pipe_[i]=dev.createPipeline(p); if (!pipe_[i].valid()) return false;
         }
         return true;
@@ -35,8 +37,12 @@ public:
     bool has(int body) const { return work_.count(body)>0; }
     /// Radius of all of it, m.
     double reach(int body) const { const auto i=work_.find(body); return i==work_.end() ? 0 : i->second.reach; }
+    /// Share of the light of the star that gets out in a direction, in the axes of the star: caps close the poles and leave the plane of the planets free, rounds go every way.
+    double open(int body, const planet::Vec& way) const {
+        const auto i=work_.find(body); if (i==work_.end()) return 1; const Work& w=i->second; if (w.at.rounds) return 1-w.cover; const double h=std::clamp((std::fabs(way.y)/std::max(planet::length(way),1e-30)-w.at.sine)/.02+.5,0.,1.); return 1-aiverse::genesis::starwork::kLoose*h;
+    }
     void set(int body, const aiverse::genesis::starswarm::Sun& sun, const aiverse::genesis::starwork::Design& design, double cover, std::uint64_t seed) {
-        using namespace aiverse::genesis; Work w; w.at=starwork::laid(design,sun,cover); w.design=design; w.seed=double(seed%997); if (w.at.au<=0) { work_.erase(body); return; }
+        using namespace aiverse::genesis; Work w; w.at=starwork::laid(design,sun,cover); w.design=design; w.cover=std::clamp(cover,0.,1.); w.kelvin=sun.kelvin; w.seed=double(seed%997); if (w.at.au<=0) { work_.erase(body); return; }
         // More rounds than are drawn: fewer and wider ones, the light they stop is the same.
         if (w.at.count>kRounds) { const double n=w.at.count-1+w.at.built, k=std::ceil(n/kRounds); w.at.half*=k; w.at.count=std::max(int(std::ceil(n/k)),1); w.at.built=n/k-(w.at.count-1); }
         w.reach=std::max(w.at.au*(1+w.at.depth),w.at.coldTo)*starswarm::kAu; work_[body]=w;
@@ -47,7 +53,7 @@ public:
         for (int i=0;i<3;++i) put(u.turn[i],f.turn[i].x,f.turn[i].y,f.turn[i].z,0); put(u.eye,f.eye.x/R,f.eye.y/R,f.eye.z/R,R/f.unit); put(u.more,int(w.design.stuff),wide,2*std::tan(f.camera.fovY*.5)/f.height,f.radius/R);
         put(u.form,a.au*au/R,2*a.half,a.half,a.sine); put(u.side,0,0,std::fmod(f.seconds,4096.),w.seed); put(u.count,a.count,a.built,a.turnDays>0 ? std::fmod(f.julianDay/a.turnDays,1.)*round : 0,int(w.design.way));
         // The dull red of the plates against a body at 900 K.
-        put(u.cold,a.coldFrom*au/R,a.coldTo*au/R,a.coldK>0 ? std::pow(a.coldK/900,3.) : 0,a.depth); const double up=f.eye.y/eye;
+        put(u.cold,a.coldFrom*au/R,a.coldTo*au/R,a.coldK>0 ? std::pow(a.coldK/900,3.) : 0,a.depth); put(u.heat,heat,w.design.kelvin,a.coldK,w.kelvin); const double up=f.eye.y/eye;
         const int rows=wide*3/10, pieces=wide/2; const auto draw=[&](int p, double side, double part, int vertices) { u.side[0]=float(side); u.side[1]=float(part); dev.setPipeline(pipe_[p]); dev.setUniforms(0,&u,sizeof u); dev.draw(std::uint32_t(vertices)); };
         for (int half=0;half<2;++half) {
             const double side=(half==0)==(up>0) ? -1 : 1; if (!a.rounds) for (int near=0;near<2;++near) draw(0,side,near,rows*wide*6);
@@ -58,14 +64,14 @@ public:
     }
     void shutdown(gfx::Device& dev) override { work_.clear(); for (int i=0;i<4;++i) { if (pipe_[i].valid()) dev.destroyPipeline(pipe_[i]); if (shader_[i].valid()) dev.destroyShader(shader_[i]); } }
 private:
-    struct Work { aiverse::genesis::starwork::Laid at; aiverse::genesis::starwork::Design design; double seed=0, reach=0; };
-    struct Block { float clip[16]; float turn[3][4]; float eye[4], more[4], form[4], side[4], count[4], cold[4]; };
+    struct Work { aiverse::genesis::starwork::Laid at; aiverse::genesis::starwork::Design design; double seed=0, reach=0, cover=0, kelvin=5772; };
+    struct Block { float clip[16]; float turn[3][4]; float eye[4], more[4], form[4], side[4], count[4], cold[4], heat[4]; };
     std::map<int,Work> work_; gfx::ShaderHandle shader_[4]; gfx::PipelineHandle pipe_[4];
 
     static constexpr const char* kBlock=R"(
-layout(std140) uniform U0 { mat4 uClip; vec4 uTurn[3]; vec4 uEye,uMore,uForm,uSide,uCount,uCold; };
+layout(std140) uniform U0 { mat4 uClip; vec4 uTurn[3]; vec4 uEye,uMore,uForm,uSide,uCount,uCold,uHeat; };
 // All lengths in the radius of the whole. uEye: w: that in units of the scene; uMore: stuff, pieces of a whole round, width of a pixel at distance 1, radius of the star; uForm: radius of the sheets, a sheet in radians, half of it, sine of the edge of the caps
-// uSide: which cap or how free the star is, the near half, seconds, seed; uCount: rounds, how much of the last, turned, the way they use light; uCold: from, to, glow, depth
+// uSide: which cap or how free the star is, the near half, seconds, seed; uCount: rounds, how much of the last, turned, the way they use light; uCold: from, to, glow, depth; uHeat: in infrared, warmth of the sheets, of the cold plates, of the star, K
 )";
     static constexpr const char* kGrain=R"(
 layout(location=0) out vec4 o;
@@ -105,6 +111,7 @@ void main(){
   else { float rim=pow(1.-slant,3.); c=dark()*(.6+1.5*own)*(.7+.6*big.x)+tone*.05*rim*(.5+own)+vec3(.05,.07,.10)*rim*.5; }
   // Where they are building: lights along the edge.
   float left=(acos(clamp(uForm.w,0.,1.))-vOn.x)/uForm.y/max(l.x,1.); c+=vec3(1.,.80,.5)*step(.90,h1(vec2(a.z,floor(uSide.z*.5))))*smoothstep(5.,0.,left)*.8;
+  if(uHeat.x>.5) c=heatColour(uHeat.y)*(.72+.36*own)*(.85+.3*big.x);
   if(hides<.004) discard; o=vec4(rtsEncodeScene(c*hides),hides);
 }
 //>
@@ -135,6 +142,7 @@ void main(){
     vec3 split=.5+.5*cos(6.2831853*(vec3(0.,.33,.67)+own*.5+slant*.8)); float lit=.35+1.1*group*group; c=(tone*vec3(.55,.80,1.)*(.035+.07*own+.22*glint)+split*.05*(.3+own))*lit+vec3(1.,.66,.34)*veil*(.10+.45*own*lit)+tone*warm*.55; c*=mix(1.,.55+.6*ridge,near); hides=there*mix(.42,.75,glint); }
   else if(cosine>0.){ c=tone*(.16+.30*own)*(.7+.6*group)+tone*step(.97,own)*.8; hides=there; }
   else { c=dark()*(.8+1.6*own)+tone*.06*pow(1.-slant,3.)+vec3(.04,.05,.07)*pow(1.-slant,2.); hides=there; }
+  if(uHeat.x>.5){ c=heatColour(uHeat.y*sqrt(uForm.x/r))*(.70+.40*own)*(.85+.3*group); hides=there; }
   if(hides<.004) discard; o=vec4(rtsEncodeScene(c*hides),hides);
 }
 //>
@@ -159,6 +167,7 @@ void main(){
   float inside=exp(-max(x,0.)*9.); float vein=1.-smoothstep(.05,.16+f*68.,abs(fract(wide)-.5)*2.), seam=1.-tracks(fine,f*230.)*cut; vec3 c=vec3(.019,.019,.023)*(.35+1.3*own*plate+.5*thread)*(1.-.6*seam)+vec3(.05,.055,.07)*pow(1.-slant,5.)+ember*(.035+.05*plate*own)+ember*vein*.55*(.4+.6*own)/(1.+f*200.)+vec3(1.,.60,.28)*inside*inside*(.03+.16*plate*thread);
   // The works.
   float rim=1.-smoothstep(0.,.03+f*1.5,abs(x-.0)), spots=turn*180., s=abs(fract(spots)-.5)*2.; c+=vec3(1.,.70,.36)*rim*(.20+1.6*pow(1.-s,3.)*(.4+h1(vec2(floor(spots),uSide.w)))); if(x<0.) there*=rim;
+  if(uHeat.x>.5) c=heatColour(mix(uHeat.z,uHeat.y,rim*.8))*(.42+.55*own*plate+.18*thread)*(1.-.5*seam)*(1.-.45*vein);
   float hides=clamp(there*.985,0.,1.); if(hides<.004) discard; o=vec4(rtsEncodeScene(c*hides),hides);
 }
 //>
@@ -174,7 +183,7 @@ void main(){ int k=gl_VertexID; vec2 c=vec2((k==1||k==2||k==4)?1.:-1.,(k==2||k==
 in vec2 vOn;
 //<glare
 void main(){ float r=length(vOn), s=r/max(uMore.w,1.5*uMore.z*length(uEye.xyz)), end=smoothstep(1.15,.35,r), core=1.6/(1.+pow(s/1.15,4.)), near=.60/(1.+s*s*.10), wide=.06*exp(-r*3.6); vec3 tone=vec3(1.,.66,.36);
-  vec3 c=vec3(1.,.90,.74)*core*uSide.x+(mix(tone,vec3(1.,.85,.62),1./(1.+s*.35))*near+tone*wide)*(.30+.70*uSide.x); o=vec4(rtsEncodeScene(c*end),0.); }
+  vec3 c=vec3(1.,.90,.74)*core*uSide.x+(mix(tone,vec3(1.,.85,.62),1./(1.+s*.35))*near+tone*wide)*(.30+.70*uSide.x); if(uHeat.x>.5) c=heatColour(uHeat.w)*1.5*core*uSide.x+heatColour(uHeat.w*.3)*near*.25*uSide.x; o=vec4(rtsEncodeScene(c*end),0.); }
 //>
 )";
 };
