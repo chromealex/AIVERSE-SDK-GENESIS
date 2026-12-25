@@ -161,11 +161,12 @@ inline Mesh carrier(const Hue& h, const rocket::Taste& t, Fine f) { Mesh m; m.li
 /// A limb a metre long along z, thick at its root.
 inline Mesh limb(Colour c, Stuff s, double r0, double r1, Fine f) { Mesh m; m.lit(1,0,.3,.3); tube(m,[](double t) { return V{0,0,t}; },[=](double t) { return (r0+(r1-r0)*t)*(1+.25*std::sin(kPi*std::min(t*1.6,1.))); },f(10,5),f(10,3),c,s,8,.10); ball(m,{0,0,0},{r0*1.12,r0*1.12,r0*1.12},f(10,5),c,s); ball(m,{0,0,1},{r1*1.05,r1*1.05,.05},f(10,5),c,s); return m; }
 /// What was built takes root in the ground (Footing.h): a bank of soil, lumps and shards of the wall, stones; the wall learns where the soil on it ends (the third light).
-/// Gives back how many of the last indices throw no shadow.
-inline std::size_t rooted(Mesh& m, footing::Ask ask, const Hue& h, Stuff wall) {
-    m.settle(); if (ask.feet.empty()) ask.feet=footing::contours(m.index,[&](std::uint32_t i) { const auto& p=m.points[i]; return footing::P{p.x,p.y,p.z}; },.12,.25); if (ask.feet.empty()) return 0;
+/// Gives back how many of the last indices are soil and how many of them throw no shadow.
+struct Laid { std::size_t soil=0, quiet=0; };
+inline Laid rooted(Mesh& m, footing::Ask ask, const Hue& h, Stuff wall) {
+    m.settle(); if (ask.feet.empty()) ask.feet=footing::contours(m.index,[&](std::uint32_t i) { const auto& p=m.points[i]; return footing::P{p.x,p.y,p.z}; },.12,.25); if (ask.feet.empty()) return {};
     for (std::size_t i=0;i<m.points.size();++i) { const auto& p=m.points[i]; m.light[i][2]=std::uint8_t(std::lround(255*footing::near(ask,p.x,p.y,p.z))); }
-    const auto s=footing::skirt(ask); const auto base=std::uint32_t(m.points.size()); for (const auto& g:s.points) { m.lit(g.open,0,1,g.trod); m.point({g.at.x,g.at.y,g.at.z},{g.n.x,g.n.y,g.n.z},g.what==footing::kWall ? h.wall : Colour{.12f,.11f,.10f,.1f},camp::Stuff(g.what==footing::kSoil ? kEarth : g.what==footing::kStone ? kStone : wall),g.u,g.v); m.settle(); } for (auto i:s.index) m.index.push_back(base+i); m.lit(1,0,.3,.3); return s.quiet;
+    const auto s=footing::skirt(ask); const auto base=std::uint32_t(m.points.size()); for (const auto& g:s.points) { m.lit(g.open,0,1,g.trod); m.point({g.at.x,g.at.y,g.at.z},{g.n.x,g.n.y,g.n.z},g.what==footing::kWall ? h.wall : Colour{.12f,.11f,.10f,.1f},camp::Stuff(g.what==footing::kSoil ? kEarth : g.what==footing::kStone ? kStone : wall),g.u,g.v); m.settle(); } for (auto i:s.index) m.index.push_back(base+i); m.lit(1,0,.3,.3); return {s.soil,s.quiet};
 }
 
 } // namespace genesis::world::lunar
