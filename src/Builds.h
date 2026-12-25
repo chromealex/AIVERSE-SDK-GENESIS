@@ -14,8 +14,10 @@
 // For the water: Waters.h, where new forms go to the end of Form and new kinds behind those of all parts.
 #include "Shelled.h"
 #include "Spiny.h"
+#include "Woolly.h"
+#include "Strange.h"      // not a build: what all of one planet have in common
 
 namespace aiverse::genesis::bestiary {
 struct BuildRow { Build build; void (*offers)(const Ground&, creature::Dice&, const Give&); };
-inline constexpr BuildRow kBuilds[]{{Build::shelled,builds::shelled},{Build::spiny,builds::spiny}};
+inline constexpr BuildRow kBuilds[]{{Build::shelled,builds::shelled},{Build::spiny,builds::spiny},{Build::woolly,builds::woolly}};
 } // namespace aiverse::genesis::bestiary
