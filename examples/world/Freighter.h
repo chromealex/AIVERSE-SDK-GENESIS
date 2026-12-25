@@ -1,9 +1,8 @@
 #pragma once
-// Who has landed in hangar 327 of the Death Star: a freighter of 34.75 m, and people for its scale. Fields for the processor and the card (kVisitorGlsl stands before the walls
+// Who has landed in hangar 327 of the Death Star: a freighter of 34.75 m. Fields for the processor and the card (kVisitorGlsl stands before the walls
 // of the level), then what they look like (kVisitorLook, before the look of the level). Ours, made of formulas after how the film shows them; no model, no texture.
 //
-//   freighter(q): origin on the deck under its middle, nose to +x, its cockpit at +z.   man(q, pose): origin between the feet, facing +x, 1.83 m;
-//   the whole part of pose: 0 white armour with a rifle, 1 a dark uniform and a cap; what is left of it: how far the feet are apart, 0 standing.
+//   freighter(q): origin on the deck under its middle, nose to +x, its cockpit at +z.
 #include "DeckField.h"
 
 namespace genesis::world::deck {
@@ -66,22 +65,6 @@ GENESIS_LEVEL(Visitor,kVisitorGlsl,
         return d; }
     // Somebody. Limbs are rods, the rest rounded boxes.
     float vBox(vec3 p, float x, float y, float z, float r) { float a=max(abs(p.x)-x+r,0.f); float b=max(abs(p.y)-y+r,0.f); float c=max(abs(p.z)-z+r,0.f); return vLen3(a,b,c)-r+min(max(max(abs(p.x)-x+r,abs(p.y)-y+r),abs(p.z)-z+r),0.f); }
-    float leg(vec3 q, float s) { float d=vRod(q,vec3(0.f,.90f,.105f),vec3(s*.55f+.02f,.49f,.115f))-.078f; d=min(d,vRod(q,vec3(s*.55f+.02f,.47f,.115f),vec3(s-.02f,.10f,.12f))-.062f); return min(d,vBox(vec3(q.x-s-.045f,q.y-.055f,q.z-.12f),.145f,.055f,.055f,.03f)); }
-    float man(vec3 q, float pose) {
-        float far=max(vLen(q.x,q.z)-.62f,q.y-1.9f); if (far>1.2f) return far; float dark=floor(pose+.001f); float go=(pose-dark)*.62f; float z=abs(q.z); vec3 l=vec3(q.x,q.y,z); float d=min(leg(q,go),leg(vec3(q.x,q.y,-q.z),-go));
-        d=min(d,vBox(vec3(q.x,q.y-.96f,q.z),.115f,.10f,.175f,.05f)); d=min(d,vBox(vec3(q.x-.005f,q.y-1.27f,q.z),.135f,.22f,.195f-.10f*max(1.18f-q.y,0.f),.09f)*.95f); d=min(d,vRod(q,vec3(0.f,1.45f,0.f),vec3(.01f,1.58f,0.f))-.06f);
-        d=min(d,vLen3(q.x,q.y-1.43f,z-.225f)-.078f);
-        if (dark<.5f) {
-            // Helmet, a rifle held across the chest, a box at the back.
-            d=min(d,vLen3(q.x*.95f,(q.y-1.695f)*.90f,q.z*1.10f)*.90f-.114f); d=min(d,vBox(vec3(q.x-.030f,q.y-1.605f,q.z),.112f,.055f,.092f,.045f)); d=min(d,vBox(vec3(q.x-.030f,q.y-1.720f,q.z),.090f,.012f,.106f,.011f));
-            d=min(d,vRod(l,vec3(0.f,1.40f,.235f),vec3(.03f,1.14f,.29f))-.052f); d=min(d,q.z>0.f?vRod(q,vec3(.03f,1.13f,.29f),vec3(.25f,1.10f,.10f))-.044f:vRod(q,vec3(.03f,1.13f,-.29f),vec3(.27f,1.22f,-.13f))-.044f);
-            d=min(d,vRod(q,vec3(.24f,1.06f,.20f),vec3(.29f,1.25f,-.24f))-.032f); d=min(d,vRod(q,vec3(.24f,1.06f,.18f),vec3(.25f,1.09f,.05f))-.05f); d=min(d,vBox(vec3(q.x+.155f,q.y-1.27f,q.z),.06f,.13f,.14f,.03f));
-        } else {
-            // A cap; the hands behind the back.
-            d=min(d,vLen3(q.x,(q.y-1.665f)*.85f,q.z*1.12f)*.85f-.085f); d=min(d,max(vLen(q.x,q.z)-.118f+.30f*max(1.80f-q.y,0.f),abs(q.y-1.785f)-.045f)*.95f); d=min(d,max(max(vLen(q.x-.05f,q.z)-.12f,.02f-q.x),abs(q.y-1.735f)-.010f));
-            d=min(d,vRod(l,vec3(0.f,1.40f,.23f),vec3(-.06f,1.14f,.27f))-.050f); d=min(d,vRod(l,vec3(-.06f,1.14f,.27f),vec3(-.17f,.98f,.03f))-.042f);
-        }
-        return d+(far-d)*clamp((far-.2f)*1.f,0.f,1.f); }
 )
 } // namespace genesis::world::deck
 
@@ -116,14 +99,5 @@ bool freighterLook(vec3 q,vec3 n,float px,inout Look m){
   float hole=pits(x,z); if(top&&hole<0.&&v<max(h,x>9.?jawHigh(x):0.)-.06){ float c=1.-smoothstep(-.10,0.,hole); m.color=vec3(.035)*(1.+2.*mark(abs(every(x+z*.4,.38)),.05,px)*step(x,9.)); return true; } if(top) m.color*=1.-.55*mark(abs(hole-.10),.05,px);
   if(r<1.6&&v>1.4){ m.color=r<1.36&&v<2.1&&a.y>.6?vec3(.05):vec3(.17)*(1.+.5*fine); }
   m.color*=up<0.?.7:1.; float seam=max(k.y,.6*k2.y); m.bend=top?vec2(0.):vec2(0.); m.sheen*=1.-.7*seam; return true; }
-// White armour over black cloth, a black line of a visor; or the dark grey of an officer.
-bool manLook(vec3 q,float pose,vec3 n,float px,inout Look m){
-  if((q.y<.02&&n.y>.9)||man(q,pose)>.03+px*2.) return false; m.bend=vec2(0.); m.shine=vec3(0.); m.gloss=.06; m.sheen=.35; m.sharp=40.; float z=abs(q.z), y=q.y;
-  if(pose>.999){ m.color=vec3(.055,.060,.062); m.gloss=0.; m.sheen=.08; if(y>1.56&&y<1.725) m.color=vec3(.46,.30,.22); else if(y<.42) m.color=vec3(.012); else if(abs(y-1.02)<.03) m.color=vec3(.02); if(y>1.28&&y<1.34&&q.x>.1&&z>.03&&z<.12) m.color=vec3(.45,.06,.05); if(y>1.0&&y<.93) m.color*=.5; return true; }
-  m.color=vec3(.78,.79,.80); float black=0.;
-  if(length(q-vec3(.26,1.15,-.02)-vec3(.05,.19,-.44)*clamp(dot(q-vec3(.265,1.155,-.02),vec3(.05,.19,-.44))/.2322,-.5,.5))<.062&&q.x>.19) black=1.;                          // the rifle
-  if(y>1.54){ black=max(black,step(.02,q.x)*mark(max(abs(y-1.682+.12*max(z-.05,0.)),abs(z-.052)-.050),.024,px)); black=max(black,step(.09,q.x)*mark(max(abs(y-1.590+.25*z),z-.040),.016,px)); black=max(black,mark(abs(y-1.742),.006,px)*.6); if(y<1.57&&z<.075&&q.x<.08) black=1.; }
-  black=max(black,mark(abs(y-.485),.030,px)); black=max(black,mark(abs(y-.885),.030,px)*step(z,.2)); black=max(black,mark(abs(y-1.075),.030,px)*step(z,.17)); black=max(black,mark(abs(y-.105),.010,px)); if(z>.2) black=max(black,mark(abs(y-1.145),.026,px)); if(y>1.46&&y<1.55) black=1.;
-  m.color=mix(m.color,vec3(.012),black); m.sheen*=1.-.6*black; return true; }
 )";
 } // namespace genesis::world
