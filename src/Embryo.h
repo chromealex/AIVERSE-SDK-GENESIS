@@ -114,10 +114,17 @@ struct Net {
         for (int a=0;a<does;++a) y[a]=0;
         for (int j=0;j<kMid;++j) for (int a=0;a<does;++a) y[a]+=m[j]*out[j*does+a];
         for (int i=0;i<reads;++i) for (int a=0;a<does;++a) y[a]+=x[i]*straight[i*does+a]; }
-    double one(const double* x, int act) const {
-        double m[kMid], y=0; mid(x,m); for (int j=0;j<kMid;++j) y+=m[j]*k[std::size_t(kOut-kIn+j*does+act)];
-        for (int i=0;i<reads;++i) y+=x[i]*k[std::size_t(kStraight-kIn+i*does+act)];
-        return y; }
+};
+/// One answer of the net round one segment, where only the angle changes: the rest is summed once.
+struct Round {
+    const Net& net; int act; double belly, side, m0[kMid], y0=0;
+    Round(const Net& n, const Whole& w, double along, int a) : net(n), act(a), belly(w.belly), side(w.side) {
+        const double front=std::max(0.,1-(along+1)*2), x[reads]={along,0,0,0,front*front,0,1,1}; for (double& v:m0) v=0;
+        for (int i:{int(rAlong),int(rFront),int(rTrunk),int(rOne)}) { for (int j=0;j<kMid;++j) m0[j]+=x[i]*net.k[std::size_t(i*kMid+j)]; y0+=x[i]*net.k[std::size_t(kStraight-kIn+i*does+act)]; } }
+    double at(double c, double s) const {
+        const double x[3]={c*belly,(2*s*s-1)*belly,s*side}, *k=net.k.data()+rBack*kMid, *out=net.k.data()+(kOut-kIn)+act, *straight=net.k.data()+(kStraight-kIn)+int(rBack)*int(does)+act; double y=y0;
+        for (int j=0;j<kMid;++j) y+=soft(m0[j]+x[0]*k[j]+x[1]*k[kMid+j]+x[2]*k[2*kMid+j])*out[j*does];
+        return y+x[0]*straight[0]+x[1]*straight[does]+x[2]*straight[2*does]; }
 };
 /// What cells read. along: -1 front .. 1 rear; c, s: cosine and sine of the angle from the back; out: 0 at the trunk .. 1 at the end of an outgrowth.
 inline void place(const Whole& w, double along, double c, double s, double out, bool trunk, double* x) {
@@ -134,8 +141,8 @@ struct Turns { double c[9][16]{}, s[9][16]{}, fc[9][4]{}, fs[9][4]{}; Turns() { 
 inline const Turns& turns() { static const Turns t; return t; }
 /// Buds round one segment: as many as there is room for, each moved to the best place near it.
 inline void ring(const Net& net, const Whole& w, const Bit& b, double along, int act, double room, int most, Row& r) {
-    double x[reads]; r.count=0; r.best=-1; const int m=std::clamp(int(2*kPi*mean(b.w,b.h)/room),1,most); const bool alike=w.belly<.02 && w.side==0;
-    const auto& T=turns(); const auto fit=[&](double c, double s) { place(w,along,c,s,0,true,x); return net.one(x,act)-.6; };
+    r.count=0; r.best=-1; const int m=std::clamp(int(2*kPi*mean(b.w,b.h)/room),1,most); const bool alike=w.belly<.02 && w.side==0;
+    const auto& T=turns(); const Round round(net,w,along,act); const auto fit=[&](double c, double s) { return round.at(c,s)-.6; };
     if (alike) { const double v=fit(1,0); if (v>0) { r.best=v; r.count=m; for (int k=0;k<m;++k) { r.angle[k]=2*kPi*k/m; r.much[k]=v; } } return; }
     // The ring begins at the back or half a step from it: both are alike on the left and on the right.
     double top=0; int which=-1;
