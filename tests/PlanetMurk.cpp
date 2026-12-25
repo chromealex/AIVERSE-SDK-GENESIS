@@ -32,6 +32,13 @@ int main(int argc, char** argv) {
     }
     double last=m.at(22.6,69.5), step=0; for (double lon=69.5;lon<71;lon+=.0005) { const double k=m.at(22.6,lon); step=std::max(step,std::abs(k-last)); last=k; } check(step<.03,"no steps between cells");
     check(std::abs(m.at(65,180-1e-9)-m.at(65,-180+1e-9))<1e-3,"the date line is no edge");
+    // An eye that comes from the Bahamas to the mouth of the Yangtze: at once the water there, on foot by degrees, and at rest it gets there and stops.
+    struct Water { double sight=0; float color[3]{}; double silt=0, algae=0, peat=0; }; const auto water=[&](double lat, double lon) { const auto w=m.look(lat,lon); return Water{w.sight(),{w.color[0],w.color[1],w.color[2]},w.silt,w.algae,w.peat}; };
+    const Water clear=water(24.5,-77.8), mud=water(31.3,121.9); const auto same=[](const Water& a, const Water& b) { return a.sight==b.sight && a.color[0]==b.color[0] && a.silt==b.silt; };
+    genesis::planet::WaterRound<Water> round; check(same(round.lead(clear,0,.016),clear),"the first water is taken as it is");
+    check(same(round.lead(mud,1.3e7,.016),mud) && !round.turning(),"after a flight nothing is left of the last place");
+    round.lead(clear,1.3e7,.016); const Water first=round.lead(mud,2,.016); check(first.sight<clear.sight && first.sight>mud.sight*2 && round.turning(),"beside it the water turns by degrees");
+    int frames=1; while (round.turning() && frames<2000) { round.lead(mud,0,.016); ++frames; } check(frames>60 && frames<700 && same(round.lead(mud,0,.016),mud),"at rest it gets there and stops");
     check(!m.open({file.data(),file.size()-1}) && m.empty(),"a torn file is refused");
     return bad ? 1 : 0;
 }
