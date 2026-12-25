@@ -21,32 +21,33 @@ namespace gfx=aiverse::gfx;
 
 class Matter {
 public:
-    enum What { kClay, kGlaze, kLiving, kShell, kBark, kIce, kRock, kCoral, kVeil, kTimber, kRope, kWeave };
+    enum What { kClay, kGlaze, kLiving, kShell, kBark, kIce, kRock, kCoral, kVeil, kTimber, kRope, kWeave,
+        kCob, kBrick, kRubble, kAshlar=kRubble+4, kHewn=kAshlar+4, kCast=kHewn+4, kThatch, kFelt, kTurf, kPlaster, kConcrete, kMetal, kGrown, kThread, kHide, kWhats };      // from kCob on: what src/Fabric.h finds on a planet; kRubble, kAshlar, kHewn: four each, of basalt, granite, sandstone, limestone
     struct Sheet { const char* name; double metres, steep, deep, middle, rough; };      // as in materials/layers.json
-    static constexpr std::array<Sheet,12> kSheets{{{"clay",1.5,3.7633,.030976,.5998,.95},{"duricrust",1.5,2.63,.031292,.5719,.96},{"limestone",1.2,2.1051,.038825,.8021,.88},{"sandstone",1.6,3.7141,.045081,.4863,.93},{"litter",1.4,1.503,.032263,.4079,.78},{"driftwood",.45,2.5372,.018409,.6813,.9},{"leaf",.055,1.3119,.00099,.409,.42},{"moss",.32,2.9555,.018809,.4578,.7},{"lichen",.35,1.864,.007164,.376,.93},{"frost",1.4,1.503,.032263,.4079,.5},{"soil",1.4,1.503,.032263,.4079,.96},{"bark_pine",.55,4.9314,.039911,.6166,.92}}};
-    static constexpr int kSize=512, kMips=10;
-    bool init(gfx::Device& dev) {
-        gfx::TextureDesc d; d.width=d.height=kSize; d.repeat=true; d.dimension=gfx::TextureDimension::Texture2DArray; d.arrayLayers=int(kSheets.size()); d.mipLevels=kMips; d.mipmaps=true; d.label="matter, forms"; form_=dev.createTexture(d); d.label="matter, looks"; look_=dev.createTexture(d); if (!form_.valid() || !look_.valid()) return false;
+    static constexpr std::array<Sheet,14> kSheets{{{"clay",1.5,3.7633,.030976,.5998,.95},{"duricrust",1.5,2.63,.031292,.5719,.96},{"limestone",1.2,2.1051,.038825,.8021,.88},{"sandstone",1.6,3.7141,.045081,.4863,.93},{"litter",1.4,1.503,.032263,.4079,.78},{"driftwood",.45,2.5372,.018409,.6813,.9},{"leaf",.055,1.3119,.00099,.409,.42},{"moss",.32,2.9555,.018809,.4578,.7},{"lichen",.35,1.864,.007164,.376,.93},{"frost",1.4,1.503,.032263,.4079,.5},{"soil",1.4,1.503,.032263,.4079,.96},{"bark_pine",.55,4.9314,.039911,.6166,.92},{"basalt",0.5,3.6451,0.022063,0.7413,0.88},{"granite",0.45,0.7106,0.005045,0.4848,0.58}}};
+    static constexpr int kSize=512, kMips=10, kFew=12;      // kFew: how many a telephone keeps; dark rock and granite are drawn there from two others
+    bool init(gfx::Device& dev, bool lean=false) {
+        many_=lean ? kFew : int(kSheets.size()); gfx::TextureDesc d; d.width=d.height=kSize; d.repeat=true; d.dimension=gfx::TextureDimension::Texture2DArray; d.arrayLayers=many_; d.mipLevels=kMips; d.mipmaps=true; d.label="matter, forms"; form_=dev.createTexture(d); d.label="matter, looks"; look_=dev.createTexture(d); if (!form_.valid() || !look_.valid()) return false;
         // Until the pictures are here: flat, open, of its own colour.
-        std::vector<std::uint8_t> flat(std::size_t(kSize*kSize*4)); for (std::size_t i=0;i<flat.size();i+=4) { flat[i]=flat[i+1]=127; flat[i+2]=128; flat[i+3]=235; } std::vector<std::uint8_t> plain(flat.size(),128); for (int i=0;i<int(kSheets.size());++i) for (int m=0;m<kMips;++m) { put(dev,form_,m,i,flat.data()); put(dev,look_,m,i,plain.data()); } return true;
+        std::vector<std::uint8_t> flat(std::size_t(kSize*kSize*4)); for (std::size_t i=0;i<flat.size();i+=4) { flat[i]=flat[i+1]=127; flat[i+2]=128; flat[i+3]=235; } std::vector<std::uint8_t> plain(flat.size(),128); for (int i=0;i<many_;++i) for (int m=0;m<kMips;++m) { put(dev,form_,m,i,flat.data()); put(dev,look_,m,i,plain.data()); } return true;
     }
     /// Both pictures hold the mips of size s from the row 1024-2s on, in the left corner.
     void lay(gfx::Device& dev, int i, const std::uint8_t* form, const std::uint8_t* look) {
-        std::vector<std::uint8_t> part; for (int k=0;k<2;++k) { const auto* p=k ? look : form; for (int m=0;m<kMips;++m) { const int s=std::max(kSize>>m,1), row=2*kSize-2*s; part.resize(std::size_t(s*s*4)); for (int y=0;y<s;++y) std::copy_n(p+(std::size_t(row+y)*kSize)*4,s*4,part.begin()+y*s*4); put(dev,k ? look_ : form_,m,i,part.data()); } } here_|=1u<<i;
+        if (i>=many_) return; std::vector<std::uint8_t> part; for (int k=0;k<2;++k) { const auto* p=k ? look : form; for (int m=0;m<kMips;++m) { const int s=std::max(kSize>>m,1), row=2*kSize-2*s; part.resize(std::size_t(s*s*4)); for (int y=0;y<s;++y) std::copy_n(p+(std::size_t(row+y)*kSize)*4,s*4,part.begin()+y*s*4); put(dev,k ? look_ : form_,m,i,part.data()); } } here_|=1u<<i;
     }
     static int sheet(const std::string& name) { for (std::size_t i=0;i<kSheets.size();++i) if (name==kSheets[i].name) return int(i); return -1; }
-    bool ready() const { return here_==(1u<<kSheets.size())-1; }
+    bool ready() const { return here_==(1u<<many_)-1; }
     void bind(gfx::Device& dev, int first) const { dev.setTexture(first,form_); dev.setTexture(first+1,look_); }
     void shutdown(gfx::Device& dev) { for (auto* t:{&form_,&look_}) { if (t->valid()) dev.destroyTexture(*t); *t={}; } here_=0; }
 
     static std::string glsl(int first, bool lean=false) {
-        const auto n=[](double v) { std::string s=std::to_string(v); return s; }; std::string s="uniform highp sampler2DArray tex"+std::to_string(first)+"; uniform highp sampler2DArray tex"+std::to_string(first+1)+";\n#define MT_FORM tex"+std::to_string(first)+"\n#define MT_LOOK tex"+std::to_string(first+1)+(lean ? "\n#define MT_LEAN\n" : "\n")+"const vec4 mtOf["+std::to_string(kSheets.size())+"]=vec4[](";
+        const auto n=[](double v) { std::string s=std::to_string(v); return s; }; std::string s="uniform highp sampler2DArray tex"+std::to_string(first)+"; uniform highp sampler2DArray tex"+std::to_string(first+1)+";\n#define MT_FORM tex"+std::to_string(first)+"\n#define MT_LOOK tex"+std::to_string(first+1)+(lean ? "\n#define MT_LEAN\n#define MT_BASALT 1\n#define MT_GRANITE 3\n" : "\n#define MT_BASALT 12\n#define MT_GRANITE 13\n")+"const vec4 mtOf["+std::to_string(kSheets.size())+"]=vec4[](";
         for (std::size_t i=0;i<kSheets.size();++i) s+=(i ? ",vec4(" : "vec4(")+n(1/kSheets[i].metres)+","+n(kSheets[i].steep)+","+n(kSheets[i].rough)+","+n(kSheets[i].middle)+")"; return s+");\n"+kLook;
     }
 
 private:
     static void put(gfx::Device& dev, gfx::TextureHandle t, int mip, int layer, const std::uint8_t* p) { gfx::TextureUploadDesc u; u.mipLevel=mip; u.arrayLayer=layer; u.width=u.height=std::max(kSize>>mip,1); u.rowPitchBytes=u.width*4; u.data=p; dev.updateTextureRegion(t,u); }
-    gfx::TextureHandle form_, look_; unsigned here_=0;
+    gfx::TextureHandle form_, look_; unsigned here_=0; int many_=int(kSheets.size());
     static constexpr const char* kLook=R"glsl(
 struct Stuff { vec3 tint, n; float rough, metal, open, thin, glow; };
 float mtDice(vec3 i){ i=mod(i,289.); return fract(sin(dot(i,vec3(127.1,311.7,74.7)))*4375.8547); }
@@ -76,6 +77,25 @@ Laid mtLay(int i,vec3 p,vec3 dx,vec3 dy,vec3 n,float size,float seed){
 }
 /// A slope across the surface out of the change of a height over the picture.
 vec3 mtBump(float h,vec3 dx,vec3 dy,vec3 n){ vec3 r1=cross(dy,n), r2=cross(n,dx); float det=dot(dx,r1); return sign(det)*(dFdx(h)*r1+dFdy(h)*r2)/max(abs(det),1e-9); }
+// Stones as they were found: x metres to the joint, y the stone's own number. They fill space, so they go round any form and never repeat.
+vec2 mtStones(vec3 p,float size){
+  vec3 g=p/size, i=floor(g-.5), A=vec3(9.), B=vec3(9.); float a=99., b=99., num=0.; for(int k=0;k<8;k++){ vec3 c=i+vec3(k&1,k>>1&1,k>>2); float h=mtDice(c); vec3 o=c+.5+.27*(vec3(h,fract(h*57.31),fract(h*113.7))*2.-1.)-g; float d=dot(o,o); if(d<a){ b=a; B=A; a=d; A=o; num=fract(h*31.7); } else if(d<b){ b=d; B=o; } }
+  return vec2(dot(.5*(A+B),normalize(B-A+1e-6))*size,num);
+}
+/// Blocks in level courses: the joints of a course stand upright wherever the wall goes. size: length, height.
+vec2 mtCourse(vec3 p,vec2 size,float loose){
+  float z=p.z/size.y, r=floor(z), e=min(z-r,1.-(z-r))*size.y; vec2 g=p.xy/size.x+vec2(mtDice(vec3(r,3.,1.)),mtDice(vec3(r,5.,2.)))*17., i=floor(g-.5), A=vec2(9.), B=vec2(9.); float a=99., b=99., num=0.; for(int k=0;k<4;k++){ vec2 c=i+vec2(k&1,k>>1); float h=mtDice(vec3(c,r)); vec2 o=c+.5+loose*(vec2(h,fract(h*57.31))*2.-1.)-g; float d=dot(o,o); if(d<a){ b=a; B=A; a=d; A=o; num=fract(h*31.7); } else if(d<b){ b=d; B=o; } }
+  return vec2(min(e,dot(.5*(A+B),normalize(B-A+1e-6))*size.x),num);
+}
+/// Fresh rock, a different piece of it for every `num`. r: 0 basalt, 1 granite, 2 sandstone, 3 limestone.
+Laid mtRock(int r,vec3 q,vec3 dx,vec3 dy,vec3 n,float num,float seed,float foot,out vec3 grain){
+  vec3 o=q+num*vec3(13.7,29.3,7.1); Laid a=mtLay(r==0?MT_BASALT:r==1?MT_GRANITE:r==2?3:2,o,dx,dy,n,r==0?.9:1.1,seed); float g=dot(a.look,vec3(.333)); a.look=mix(vec3(g),a.look,.45); grain=vec3(1.);
+  if(r==1){ float s=mtSeen(.012,foot), c=mtNoise(o*170.), k=mtNoise(o*95.+5.); grain=mix(vec3(1.),mix(mix(vec3(1.),vec3(.22,.21,.22),smoothstep(.62,.72,c)),vec3(1.30,1.02,.90),smoothstep(.60,.70,k)),s); }
+  else if(r==2){ float bed=mtNoise(vec3(o.xy*.6,o.z*17.)); grain=mix(vec3(.88,.80,.72),vec3(1.10,1.09,1.05),bed); }
+  else if(r==0){ float s=mtSeen(.02,foot), pit=smoothstep(.70,.80,mtNoise(o*75.)); grain=vec3(1.-.55*pit*s); a.open*=1.-.5*pit*s; }
+  else { float s=mtSeen(.03,foot), shell=smoothstep(.74,.80,mtNoise(o*vec3(60.,60.,110.))); grain=vec3(1.+.18*shell*s); }
+  return a;
+}
 /// Trodden earth, moss and what fell from the trees. forest: how much of it lies there; damp: moss.
 Stuff mtGround(vec3 p,vec3 n,vec3 soil,vec3 leaf,float forest,float damp,float seed){
   vec3 dx=dFdx(p), dy=dFdy(p), q=p; float foot=max(length(dx),length(dy))*.7; Stuff o; o.metal=0.; o.thin=0.; o.glow=0.; float slow=mtMany(q*.21+seed), mid=mtMany(q*1.3+seed); Laid e=mtLay(10,q,dx,dy,n,1.3,seed); o.tint=soil*e.look*mix(.62,1.25,mid); vec3 g=e.slope; o.rough=.97; o.open=e.open; float h=e.high;
@@ -126,6 +146,39 @@ Stuff matter(int what,vec3 p,vec2 uv,vec3 n,vec3 v,vec3 tint,float seed,float fo
     float s1=mtSeen(.05,foot), s2=mtSeen(.5,foot), top=0.; vec3 tone_=vec3(0.); vec3 bend=q+.16*(vec3(mtNoise(q*1.3),mtNoise(q*1.3+7.),mtNoise(q*1.3+13.))-.5);
     for(int i=0;i<5;i++){ float fi=float(i); vec3 A=i==0?vec3(.95,.31,.0):i==1?vec3(-.42,.88,.22):i==2?vec3(.25,.35,.90):i==3?vec3(.70,-.62,.35):vec3(-.55,-.45,.70); A=normalize(A); float lies=1.-abs(dot(A,n)); vec3 r=(bend-A*dot(bend,A)*.955)*(i<2?17.:26.)+fi*11.; float m=mtNoise(r), num=mtNoise(r*.37+5.), h=(1.-abs(m*2.-1.))*lies*(.62+.55*mtNoise(q*2.6+fi*9.)); if(h>top){ top=h; tone_=mix(vec3(.60,.52,.40),vec3(1.35,1.12,.80),smoothstep(.25,.75,num)); if(i==4) tone_*=vec3(.80,1.05,.62); } }
     float deep=smoothstep(.62,.30,top); vec3 straw=mix(vec3(.21,.155,.085),tint*.85+.02,.50); o.tint=straw*mix(vec3(.92),tone_*(1.-.82*deep),s1)*mix(.62,1.30,slow*.6+mid*.4); g=mtBump(top*.034*s1,dx,dy,n)*.9; o.open=mix(.8,1.-.75*deep,s1); o.rough=.93; float tuft=smoothstep(.56,.66,mtMany(q*2.2+17.)+.12*(1.-top)); Laid m2=mtLay(7,q,dx,dy,n,1.,seed); o.tint=mix(o.tint,vec3(.075,.085,.028)*m2.look*(.6+.8*mid),tuft*.8); g=mix(g,m2.slope,tuft*.7); o.thin=.10*(1.-deep); o.glow=.5*deep; }
+  else if(what==12){      // raw earth laid on wet in lifts, stroked smooth by hands, straw in it; dry it shrinks and cracks, rain cuts runnels
+    Laid a=mtLay(10,q,dx,dy,n,.8,seed), b=mtLay(0,q,dx,dy,n,1.1,seed+2.); float hs=mtSeen(.10,foot), ls=mtSeen(.9,foot), z=p.z+.09*(mtNoise(q*vec3(1.1,1.1,.3))-.5), lift_=fract(z/.46), seam=smoothstep(.05,.0,min(lift_,1.-lift_))*ls*down, one=mtDice(vec3(floor(z/.46),seed,2.)); float hand=mtNoise(vec3(q.xy*3.2,q.z*7.)+.8*mtNoise(q*2.1));
+    vec3 c=q*vec3(31.,31.,31.); float s1=mtNoise(vec3(c.x+c.y*.7,(c.y-c.x)*.13,c.z*.16)), s2=mtNoise(vec3((c.x+c.z)*.13,c.y*.9,c.z-c.x)+9.), stalk=max(smoothstep(.77,.82,s1),smoothstep(.78,.83,s2))*mtSeen(.03,foot);
+    o.tint=tint*mix(.80,1.20,slow*.55+mid*.45)*mix(1.,.90+.20*one,ls)*mix(vec3(1.),vec3(dot(a.look,vec3(.333))),.55); o.tint=mix(o.tint,vec3(.42,.33,.18),stalk*.55); float dry=smoothstep(.46,.64,mtMany(q*.8+3.)); o.tint*=mix(vec3(1.),mix(vec3(1.),b.look,.7),dry*.8); o.tint*=1.-.28*seam; g=a.slope*.28+b.slope*.34*dry+mtBump(hand*.022*hs-.02*seam,dx,dy,n);
+    float gully=down*smoothstep(.60,.82,column)*weather.w; o.tint*=1.-.25*gully; g+=mtBump(-.03*gully,dx,dy,n)*mtSeen(.2,foot); o.open=mix(1.,mix(a.open,b.open,dry),.8)*(1.-.35*seam); o.rough=.96; }
+  else if(what==13){      // bricks of the same earth, burnt: no two of one colour, the ones by the fire dark and glassy, joints of clay
+    vec2 c=mtCourse(q+vec3(0.,0.,.01*(mtNoise(q*2.)-.5)),vec2(.25,.082),.16); float bs=mtSeen(.11,foot), joint=smoothstep(.011,.004,c.x+.004*(mtNoise(q*40.)-.5))*bs; Laid a=mtLay(3,q+c.y*vec3(9.1,5.3,3.7),dx,dy,n,.45,seed); float over=smoothstep(.80,.95,c.y), pale=smoothstep(.25,.0,c.y);
+    vec3 b=tint*mix(1.,mix(.72,1.26,fract(c.y*7.3)),bs)*mix(.84,1.14,slow); b=mix(b,b*vec3(.42,.38,.42),over*.8*bs); b=mix(b,b*vec3(1.18,1.22,1.25)+.015,pale*bs); b*=mix(vec3(1.),vec3(dot(a.look,vec3(.333))),.6); vec3 mortar=dust*1.15+.03; float salt=smoothstep(.62,.75,mtMany(q*.9+21.))*down; b=mix(b,vec3(.60,.57,.52),salt*.22);
+    o.tint=mix(b,mortar,joint); g=a.slope*.35*(1.-joint)+mtBump(smoothstep(.0,.014,c.x)*.007*bs+c.y*.003*bs,dx,dy,n); o.open=mix(a.open,.62,joint); o.rough=mix(mix(.90,.45,over*bs),.96,joint); }
+  else if(what>=14&&what<26){      // rock: 14 stones as they were found, 18 squared blocks, 22 cut where it stood; of each basalt, granite, sandstone, limestone
+    int way=(what-14)/4, r=(what-14)%4; vec2 c=vec2(1.,.5); float js=1.; vec3 mortar=dust*.95;
+    if(way==0||(way==1&&lift>.80)){ c=mtStones(q*vec3(1.,1.,1.45)+.05*mtNoise(q*3.),.40); js=mtSeen(.30,foot); } else if(way==1){ c=mtCourse(q,r==0?vec2(.52,.30):vec2(.74,.38),.22); js=mtSeen(.32,foot); }
+    vec3 grain; Laid a=mtRock(r,q,dx,dy,n,way==2?0.:c.y,seed,foot,grain); float joint=way==2?0.:smoothstep(way==0?.030:.010,way==0?.008:.003,c.x+.006*(mtNoise(q*23.)-.5))*js;
+    vec3 b=tint*mix(1.,mix(.70,1.28,c.y),way==2?0.:mix(.25,1.,js))*mix(.82,1.16,slow*.5+mid*.5)*mix(vec3(1.),a.look,.85)*grain; float rusty=smoothstep(.58,.74,mtMany(q*1.7+13.)); if(r!=3) b=mix(b,b*vec3(1.32,.95,.66),rusty*.5);
+    if(way==2){ float bed=mtNoise(vec3(p.xy*.10+own.xy,p.z*3.1+.5*mtNoise(vec3(p.xy*.33+own.xy,1.)))+own.z); b*=mix(1.,mix(.74,1.20,bed),r==2||r==3?1.:.35); float comb=mtNoise(vec3((q.x+q.y+q.z*2.6)*9.,(q.z-q.x*.2+q.y*.2)*1.7,seed)), cs=mtSeen(.10,foot)*(1.-smoothstep(.5,.7,slow)); g=a.slope*.55+mtBump(comb*.011*cs+bed*.05*mtSeen(.4,foot)*(r==2||r==3?1.:.3),dx,dy,n); }
+    else { float round_=way==0?.055*sqrt(clamp(c.x/.09,0.,1.)):.012*smoothstep(0.,.016,c.x)+.012*c.y; g=a.slope*.60*(1.-joint)+mtBump(round_*js,dx,dy,n); }
+    o.tint=mix(b,mortar*mix(.6,1.,mid),joint); o.open=a.open*mix(1.,way==0?mix(.35,1.,smoothstep(0.,.05,c.x)):mix(.6,1.,smoothstep(0.,.012,c.x)),js); o.rough=r==0?.82:r==1?.78:.92; if(way==1) o.rough-=.06; }
+  else if(what==26){      // melt poured into a form of sand: a glassy black skin where it met the air, dull where it met the sand, a line at the end of every pour
+    vec3 grain; Laid a=mtRock(0,q,dx,dy,n,.0,seed,foot,grain); float ps=mtSeen(1.1,foot), z=p.z+.10*(mtNoise(vec3(q.xy*.8,2.))-.5)+.03*mtNoise(q*4.), pour=fract(z/.72), line=smoothstep(.030,.0,min(pour,1.-pour))*ps*down, no=mtDice(vec3(floor(z/.72),seed,4.)), rope=mtNoise(vec3(q.xy*2.6,q.z*9.)+1.7*mtNoise(q*1.3)), skin_=smoothstep(.42,.60,slow*.55+mid*.45+.10*(no-.5));
+    o.tint=tint*mix(1.18,.66,skin_)*mix(vec3(1.),a.look*grain,mix(.85,.35,skin_))*mix(1.,.88+.24*no,ps); o.tint=mix(o.tint,o.tint*vec3(1.5,.92,.62)+vec3(.012,.004,0.),smoothstep(.60,.76,mtMany(q*1.2+7.))*.7); o.tint*=1.-.45*line; g=a.slope*mix(.50,.10,skin_)+mtBump(rope*.020*mtSeen(.12,foot)-.018*line,dx,dy,n); o.rough=mix(.80,.26+.20*mid,skin_); o.open=mix(a.open,1.,skin_*.7)*(1.-.4*line); }
+  else if(what==27){      // straw or reed in coats, each over the one below
+    float w=(p.z+.10*(mtNoise(q*vec3(2.1,2.1,.6))-.5))/.34, coat=fract(w), cs=mtSeen(.34,foot), ss=mtSeen(.02,foot); vec2 a2=vec2(atan(p.y,p.x)*max(length(p.xy),.3),p.z); float stem=mtNoise(vec3(a2.x*55.,a2.y*3.,seed+floor(w))), fine_=mtNoise(vec3(a2.x*150.,a2.y*6.,seed)); o.tint=tint*mix(.72,1.22,slow*.6+mid*.4)*mix(1.,.55+.85*stem,ss*.9)*mix(1.,.8+.4*fine_,mtSeen(.008,foot))*mix(1.,.62+.45*smoothstep(0.,.35,coat),cs); o.tint=mix(o.tint,vec3(dot(o.tint,vec3(.33)))*vec3(1.02,1.,.96),.55*weather.w*smoothstep(.3,.7,mid)); g=mtBump((stem*.012*ss+(1.-coat)*.035*cs),dx,dy,n); o.open=mix(.85,.45+.55*smoothstep(0.,.3,coat),cs); o.rough=.96; o.thin=.05; }
+  else if(what==28||what==29){      // 28 mats of what grows there, beaten to felt and sewn; 29 sods, still alive at their edges
+    Laid a=mtLay(what==28?8:7,q,dx,dy,n,what==28?.9:1.5,seed); vec2 c=what==28?mtStones(q,.85):mtCourse(q,vec2(.46,.17),.25); float js=mtSeen(what==28?.10:.12,foot), joint=smoothstep(.022,.004,c.x)*js; o.tint=tint*mix(.74,1.24,c.y)*mix(.75,1.25,mid)*mix(vec3(1.),a.look,.65); if(what==29) o.tint=mix(o.tint,dust*.85,smoothstep(.35,.65,mtNoise(q*vec3(4.,4.,11.)))*.6); float hair=mtNoise(q*vec3(90.,90.,60.)); o.tint*=mix(1.,.75+.5*hair,mtSeen(.012,foot)); o.tint*=1.-.6*joint; g=a.slope*.8+mtBump(min(c.x,.05)*.5*js,dx,dy,n); o.open=a.open*(1.-.5*joint); o.rough=.97; }
+  else if(what==30||what==31){      // 30 lime over a wall, worn off in places; 31 lime and ash poured between boards
+    Laid a=mtLay(2,q,dx,dy,n,what==30?.8:1.4,seed); float trowel=mtNoise(vec3(q.xy*2.3,q.z*5.)); o.tint=tint*mix(.84,1.12,slow*.6+mid*.4)*mix(vec3(1.),vec3(dot(a.look,vec3(.333))),what==30?.22:.5); g=a.slope*(what==30?.12:.35)+mtBump(trowel*.010*mtSeen(.2,foot),dx,dy,n); o.rough=.92; o.open=mix(1.,a.open,.5);
+    if(what==30){ float off=smoothstep(.66,.69,mtMany(q*1.1+31.)+.10*a.high+.06*weather.w); Laid b=mtLay(10,q,dx,dy,n,.8,seed); o.tint=mix(o.tint,dust*1.1*b.look,off); g=mix(g,b.slope*.4,off); o.open*=1.-.2*off; } else { float bs=mtSeen(.16,foot), z=p.z/.16, no=mtDice(vec3(floor(z),seed,5.)), line=smoothstep(.06,.0,min(fract(z),1.-fract(z)))*bs*down, pit=smoothstep(.76,.82,mtNoise(q*42.))*mtSeen(.03,foot); o.tint*=mix(1.,.93+.14*no,bs)*(1.-.22*line)*(1.-.5*pit); g+=mtBump(.004*no*bs-.006*line-.006*pit,dx,dy,n); } }
+  else if(what==32||what==33){      // 32 plates of iron from the ore of the place, rust where the air has oxygen (weather.w); 33 a skin grown atom by atom: fine scales, no seams
+    vec2 c=what==32?mtCourse(q,vec2(1.9,.95),.08):mtStones(q,.16); float js=mtSeen(what==32?.12:.05,foot), joint=smoothstep(.012,.004,c.x)*js; Laid a=mtLay(3,q,dx,dy,n,.7,seed); float rust=what==32?smoothstep(.62,.80,mtMany(q*1.5+c.y)*.8+.25*column+.25*weather.w-.10):0.; o.tint=tint*mix(1.,.90+.2*c.y,mtSeen(1.,foot))*mix(.92,1.08,mid); o.tint=mix(o.tint,vec3(.19,.080,.034)*mix(.6,1.4,mid)*a.look,rust*.9); o.tint*=1.-.6*joint; g=a.slope*(.03+.35*rust)+mtBump(what==32?-.006*joint:min(c.x,.02)*.18*js,dx,dy,n); o.metal=what==32?.85*(1.-rust):.25; o.rough=mix(what==32?.38+.12*mid:.26+.12*c.y*js,.92,rust); o.open=1.-.3*joint; }
+  else if(what==34){      // thread wound and glued, layer over layer, each its own way
+    float hs=mtSeen(.02,foot), bs=mtSeen(.35,foot), an=atan(p.y,p.x)*max(length(p.xy),.4), w1=mtNoise(vec3((an+p.z*.8)*70.,(an-p.z)*1.5,seed)), w2=mtNoise(vec3((an-p.z*.8)*70.,(an+p.z)*1.5,seed+4.)), band=mtNoise(vec3((an+p.z*.8)*3.,(an-p.z*.8)*3.,seed)), over=smoothstep(.45,.55,band); o.tint=tint*mix(.82,1.16,slow)*mix(1.,.62+.76*mix(w1,w2,over),hs)*mix(1.,.88+.24*over,bs); g=mtBump(mix(w1,w2,over)*.004*hs+over*.006*bs,dx,dy,n); o.rough=.42+.25*mid; o.thin=.22; o.open=mix(.92,.6+.4*mix(w1,w2,over),hs); }
+  else if(what==35){      // skins sewn with their own sinew
+    Laid a=mtLay(6,q,dx,dy,n,6.,seed); vec2 c=mtStones(q,1.05); float js=mtSeen(.08,foot), joint=smoothstep(.018,.006,c.x)*js, stitch=step(.5,fract((q.x+q.y+q.z*1.3)*18.))*smoothstep(.05,.02,c.x)*mtSeen(.04,foot); o.tint=tint*mix(.66,1.30,c.y)*mix(.72,1.22,mid)*mix(vec3(1.),a.look,.35)*(1.-.55*joint); o.tint=mix(o.tint,vec3(.40,.32,.22),stitch*.5); g=a.slope*.15+mtBump(slow*.10+mid*.04-.012*joint,dx,dy,n); o.rough=.78; o.thin=.25; o.open=1.-.3*joint; }
   else {      // a membrane stretched thin
     Laid a=mtLay(6,q,dx,dy,n,4.5,seed); float rib=abs(fract(uv.x)-.5)*2., rs=smoothstep(.86,1.,rib); o.tint=tint*mix(vec3(1.),a.look,.7)*mix(.62,1.25,slow*.6+mid*.4)*(1.-.35*rs); g=a.slope*.6; o.rough=.55+.2*mid; float dry=smoothstep(.60,.72,mtMany(q*1.7+8.)); o.tint=mix(o.tint,o.tint*vec3(.70,.55,.40),dry*.7); o.thin=.8*(1.-.6*rs)*(1.-.4*dry); o.open=a.open; o.glow=.7; }
   // What years do to all of them: water runs down and leaves stains, moss sits where it stays wet, earth splashes up from the ground, smoke settles.
