@@ -63,6 +63,7 @@ struct Clothes {
 /// One that stands as we do (UprightBody.h), but need not look like us; reckoned in Upright.h. Shares of the height for the body, of the head for the head; about 1 or 0 where nothing is said.
 struct Stand {
     double dome=0, back=0, face=1, jaw=1, chin=.5, brow=.3, muzzle=0;     // how high the skull rises, how far it runs back, how wide face and jaw are, how far the mouth stands out
+    double lobes=0, ridge=0, skew=0; bool across=false;      // the skull itself: flat lobes out to the sides, a thin high crest (across: from side to side, else from front to back), one side higher than the other
     V eye{.155,-.02,.1}, look{.2,0,1}, more, wide{.6,.3,1}; double lid=.6, ball=.07, few=0; int eyes=2, pupil=0; V iris{.46,.27,.045};      // place and way of the left eye; lid: how far the upper one is open, radians; more, wide, few: place, way and size of the eyes beyond two
     double nose=.5, broad=1, trunk=0, mouth=.12, low=-.30, smile=.3, lips=.4, folds=.3;      // nose: 0 only slits; trunk: its length, of the head; mouth: half its width; low: its height
     double throat=1, neck=0, shoulder=1, hip=1, belly=0, stoop=0, toe=1, tail=0;
