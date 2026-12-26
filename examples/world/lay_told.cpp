@@ -1,0 +1,21 @@
+// A town as a whole on made up ground (src/Lay.h, docs/lay.md), as numbers and as a map: lay_told OUT.svg PEOPLE GROUND BODY [SEED RAIDS]; GROUND: flat, river, coast, hills; BODY: us, late, wing
+#include "Lay.h"
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <string>
+
+using namespace aiverse::genesis;
+int main(int argc, char** argv) {
+    if (argc<5) return std::puts("lay_told OUT.svg PEOPLE GROUND BODY [SEED RAIDS]"),1;
+    const double people=std::atof(argv[2]); const std::string g=argv[3], b=argv[4]; const auto seed=std::uint64_t(argc>5 ? std::atoi(argv[5]) : 7); lay::Also also; also.raids=argc>6 ? std::atof(argv[6]) : 0; constexpr int n=170; const double cell=10; std::vector<float> h(n*n);
+    for (int y=0;y<n;++y) for (int x=0;x<n;++x) { const double X=(x-n/2)*cell, Y=(y-n/2)*cell; double v=20+.01*X; if (g=="river") { const double d=std::fabs(Y+120*std::sin(X/260)-130); v=d<22 ? std::nan("") : 10+.03*d; } if (g=="coast") v=X>330+60*std::sin(Y/170) ? std::nan("") : 4+.02*(400-X); if (g=="hills") { v=20; for (int k=0;k<9;++k) { const double u=(lay::detail::luck(5,std::uint64_t(k))-.5)*1500, w=(lay::detail::luck(6,std::uint64_t(k))-.5)*1500, r=std::hypot(X-u,Y-w); v+=70/(1+std::exp((r-90)/14)); } v+=.02*Y; } h[std::size_t(y*n+x)]=float(v); }
+    later::Folk f; f.hand=2; if (b!="us") f.hand=8; if (b=="wing") { f.kg=12; f.watts=25; f.flyMps=13; f.walkMps=.5; f.wingM=1.9; f.who.moves=hollows::Moves::Flies; } const auto t0=std::chrono::steady_clock::now(); const auto t=lay::town(f,people,h,n,cell,0,seed,[&](double hours) { return 14/std::pow(1+hours/8,.6)+3; },also); const double s=std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count(); const auto& q=t.told;
+    std::printf("%.1f s, %.0f heads on %.1f ha, %.0f a ha; under streets %.1f %%, squares %.1f %%; %.1f km of streets, widest %.1f m; blind %.2f, forks %.0f a km2, round %.2f, joined %.3f\n",s,people,q.hectares,q.dense,q.street*100,q.square*100,q.km,q.widest,q.blind,q.forks,q.round,q.joined);
+    std::array<int,lay::kNeeds> many{}; for (const auto& p:t.places) if (many[std::size_t(p.need)]++<3) std::printf("  %s at %.0f %.0f, %.0f m, %.0f at once, year %.0f: %s\n",lay::kNeedSaid[std::size_t(p.need)].en,p.x,p.y,p.across,p.heads,p.built,p.why.en); for (int k=0;k<lay::kNeeds;++k) if (many[std::size_t(k)]) std::printf("%d %s; ",many[std::size_t(k)],lay::kNeedSaid[std::size_t(k)].en); std::printf("%zu walls\n",t.walls.size());
+    std::ofstream o(argv[1]); const double S=n*cell; o<<"<svg xmlns='http://www.w3.org/2000/svg' viewBox='"<<-S/2<<" "<<-S/2<<" "<<S<<" "<<S<<"' width='1200' height='1200'><rect x='"<<-S/2<<"' y='"<<-S/2<<"' width='"<<S<<"' height='"<<S<<"' fill='#dfe3cf'/>\n"; const char* ink[]{"","#c9a27e","#8d7b8f","#b5a14c","#f2ead8","#8fae83","#7fb0cf","#c8c0b0"};
+    for (int i=0;i<n*n;++i) { const auto u=int(t.use[std::size_t(i)]); const double X=(i%n+.5-n*.5)*cell, Y=(i/n+.5-n*.5)*cell; std::string c=ink[u]; if (u==0) { const int l=int(std::clamp(200+h[std::size_t(i)]*.5,150.,235.)); char k[32]; std::snprintf(k,32,"rgb(%d,%d,%d)",l+10,l+14,l-10); c=k; } if (u==1) { const double a=std::clamp((t.since[std::size_t(i)]+500)/500.,0.,1.); char k[32]; std::snprintf(k,32,"rgb(%d,%d,%d)",int(150+70*a),int(95+90*a),int(75+80*a)); c=k; } o<<"<rect x='"<<X-cell/2<<"' y='"<<-Y-cell/2<<"' width='"<<cell+.3<<"' height='"<<cell+.3<<"' fill='"<<c<<"'/>"; }
+    for (const auto& s2:t.streets) { o<<"<polyline fill='none' stroke='"<<(s2.people>400 ? "#ffffff" : "#f4efe2")<<"' stroke-linejoin='round' stroke-linecap='round' stroke-width='"<<s2.width<<"' points='"; for (const auto& p:s2.line) o<<p[0]<<","<<-p[1]<<" "; o<<"'/>\n"; }
+    for (const auto& w:t.walls) { o<<"<polygon fill='none' stroke='#403030' "<<(w.gone<1e8 ? "stroke-dasharray='8 8' " : "")<<"stroke-width='5' points='"; for (const auto& p:w.line) o<<p[0]<<","<<-p[1]<<" "; o<<"'/>\n"; } const char* dot[]{"#1f6fd0","#d02020","#5a4060","#7a20b0","#e08000","#205020","#000000","#8a7000","#0050a0","#ffffff","#604020","#403030"}; for (const auto& p:t.places) o<<"<circle cx='"<<p.x<<"' cy='"<<-p.y<<"' r='"<<std::max(4.,p.across*.35)<<"' fill='"<<dot[p.need]<<"' stroke='#fff'/>\n"; o<<"</svg>\n";
+}

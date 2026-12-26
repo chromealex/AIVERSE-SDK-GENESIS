@@ -77,12 +77,13 @@ private:
     double shelf(double slope) const { return w.wideM*w.wideM*.5*slope*(1+slope*.5)*w.digH; }      // hours for a metre of it, with what slides after it
 };
 /// From some cells to all others by whatever an edge costs: edge(i, j, metres). before: the cell one comes from.
-template<class Edge> void spread(int n, double cell, std::span<const int> from, std::vector<float>& cost, std::vector<int>& before, Edge&& edge, std::vector<int>* order=nullptr, std::span<const std::uint8_t> ask={}) {      // ask: enough when all of these are reached
+template<class Edge> void spread(int n, double cell, std::span<const int> from, std::vector<float>& cost, std::vector<int>& before, Edge&& edge, std::vector<int>* order=nullptr, std::span<const std::uint8_t> ask={}, bool even=false) {      // ask: enough when all of these are reached; even: a step of two and one as well, so that the way is nearly as long in every direction; it goes through the cell between
     int left=0; for (auto a:ask) left+=a;
     using Q=std::pair<float,int>; static thread_local std::vector<Q> heap; heap.clear(); const std::size_t N=std::size_t(n)*std::size_t(n); cost.assign(N,kNever); before.assign(N,-1); if (order) order->clear(); std::vector<std::uint8_t> done(N,0); const auto push=[&](float v, int i) { heap.push_back({v,i}); std::push_heap(heap.begin(),heap.end(),std::greater<Q>()); };
     for (int i:from) if (i>=0 && std::size_t(i)<N && cost[std::size_t(i)]>0) { cost[std::size_t(i)]=0; push(0,i); } const float one=float(cell), two=1.41421356f*one;
     while (!heap.empty()) { std::pop_heap(heap.begin(),heap.end(),std::greater<Q>()); const auto [d,i]=heap.back(); heap.pop_back(); if (done[std::size_t(i)]) continue; done[std::size_t(i)]=1; if (order) order->push_back(i); if (!ask.empty() && ask[std::size_t(i)] && --left==0) break; const int x=i%n, y=i/n;
-        for (int b=-1;b<2;++b) for (int a=-1;a<2;++a) if ((a || b) && x+a>=0 && y+b>=0 && x+a<n && y+b<n) { const int j=(y+b)*n+x+a; if (done[std::size_t(j)]) continue; const float v=edge(i,j,a && b ? two : one); if (d+v<cost[std::size_t(j)]) { cost[std::size_t(j)]=d+v; before[std::size_t(j)]=i; push(d+v,j); } } }
+        for (int b=-1;b<2;++b) for (int a=-1;a<2;++a) if ((a || b) && x+a>=0 && y+b>=0 && x+a<n && y+b<n) { const int j=(y+b)*n+x+a; if (done[std::size_t(j)]) continue; const float v=edge(i,j,a && b ? two : one); if (d+v<cost[std::size_t(j)]) { cost[std::size_t(j)]=d+v; before[std::size_t(j)]=i; push(d+v,j); } }
+        if (even) for (int k=0;k<8;++k) { static constexpr int A[8]{2,1,-1,-2,-2,-1,1,2}, B[8]{1,2,2,1,-1,-2,-2,-1}; const int a=x+A[k], b=y+B[k]; if (a<0 || b<0 || a>=n || b>=n) continue; const int j=b*n+a; if (done[std::size_t(j)]) continue; const int p=i+(A[k]>0 ? 1 : -1)+(B[k]>0 ? n : -n), q=i+(std::abs(A[k])==2 ? (A[k]>0 ? 1 : -1) : (B[k]>0 ? n : -n)); const float u=edge(i,p,two)+edge(p,j,one), v=edge(i,q,one)+edge(q,j,two); const bool one_=u<v; const float w=.9262f*(one_ ? u : v); if (d+w<cost[std::size_t(j)]) { cost[std::size_t(j)]=d+w; before[std::size_t(j)]=one_ ? p : q; push(d+w,j); } } }
 }
 
 /// The way to every cell of a piece of ground.

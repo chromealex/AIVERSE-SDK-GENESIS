@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- A town as a whole ([docs/lay.md](docs/lay.md), `src/Lay.h`, test `lay`): streets come out of the ways people take every day, markets stand where ways meet, works lie down the wind, stores at the ways in, graves outside until the town has grown round them, a wall once raids cost more than it does. No plan is written down. Who flies has fewer streets and no wall. Ground grows with heads faster than in real towns; the notes say so.
 - What it costs to get up to a place ([docs/uphill.md](docs/uphill.md), `src/Uphill.h`, test `uphill`): walking with a load by the measured price of slopes, paths and steps cut into a hill, lifts once there are engines, and wings, whose strength falls with weight. For every cell of a piece of ground: seconds there and back, hours to build the way, and which cell comes before it. A flat top nobody can reach is no place for a house.
 
 - Feet lie flat in their own prints (`examples/world/Tread.h`, `examples/planet/Tracks.h`): a foot takes the slope of the ground under all of its sole. It took that of one point, and where this was the wall of its print the foot stood on edge and went a quarter of a metre into the ground. A foot that comes down in the print of another no longer digs it twice as deep. `tread_check` walks every four-legged body in its prints and measures the angle of the sole, how deep it goes and whether it hangs.
