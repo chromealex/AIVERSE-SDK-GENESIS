@@ -29,7 +29,6 @@ struct Place { double x=0, y=0, across=10; int need=0; double heads=0, hours=0, 
 struct Wall { std::vector<P2> line; std::vector<P2> gates; double built=0, gone=1e9; };
 /// How it reads. heads a hectare over all that is built on; share of ground under streets and squares; blind: of all ends and forks, those that end; forks a km2; round: the way through the streets against the straight line; joined: share of homes that a street leads to.
 struct Told { double hectares=0, dense=0, street=0, square=0, blind=0, forks=0, round=0, joined=0, km=0, widest=0; int homes=0; };
-struct Also { double founded=-1e9, windX=1, windY=0, raids=0, reachM=28; bool fresh=true; double sight=1; };      // founded: else ten lives ago; wind: where it blows to; raids: 0..1; fresh: one can drink the water that lies there; reachM: from the door of the farthest house to a street; sight: 0, they see no stars
 struct Town { int n=0; double cell=10; std::vector<Street> streets; std::vector<Place> places; std::vector<Wall> walls; std::vector<Use> use; std::vector<float> since, worth, foul, heads; uphill::Field way; Told told; };
 
 // GIVEN(lay-trips): ways there and back a year for each need, as in City.h and Metro.h; hours a year that it takes to keep a well, a market, a shrine, a hall; to come out of Purpose.h and the days of the inhabitants.
@@ -37,12 +36,13 @@ struct Town { int n=0; double cell=10; std::vector<Street> streets; std::vector<
 // GIVEN(lay-share): beside each m2 for a house .7 for works, stores and yards among the houses, a quarter for foul works; by Purpose.h.
 struct Guess { double water=300, trade=120, work=170, rite=33, meet=11, main=.4, visit=60, field=40, wells=900, market=9000, shrine=6000, hall=30000, rough=1.5, yards=3, beaten=30, among=.7, foul=.25, harm=60, plumeM=260, goodsKg=5, up=10; };
 inline constexpr Guess kGuess{};
+struct Also { double founded=-1e9, windX=1, windY=0, raids=0, reachM=28; bool fresh=true; double sight=1; Guess given{}; };      // founded: else ten lives ago; wind: where it blows to; raids: 0..1; fresh: one can drink the water that lies there; reachM: from the door of the farthest house to a street; sight: 0, they see no stars given: ways a year out of Trips.h, where they are known
 
 namespace detail {
 inline double luck(std::uint64_t a, std::uint64_t b) { std::uint64_t x=a*0x9e3779b97f4a7c15ull^(b+0x632be59bd9b4e019ull)*0xbf58476d1ce4e5b9ull; x^=x>>31; x*=0x94d049bb133111ebull; x^=x>>29; return double(x>>11)*0x1p-53; }
 struct Maker {
     const later::Folk& f; const uphill::Way w; Town& t; const Also& also; const std::function<double(double)>& area; const std::uint64_t seed; const int n; const double cell; std::vector<float> high; uphill::Steps step; const std::size_t N;
-    std::vector<float> still, went, loads, near, A, heads, gather; std::vector<int> trees; int mid=0; double year0=0; bool wings; std::vector<int> gates; const Guess& g=kGuess;
+    std::vector<float> still, went, loads, near, A, heads, gather; std::vector<int> trees; int mid=0; double year0=0; bool wings; std::vector<int> gates; const Guess& g=also.given;
     static constexpr int kTo[4][2]{{1,0},{0,1},{1,1},{-1,1}};      // four edges a cell, the others belong to its neighbours
     std::size_t z(int i) const { return std::size_t(i); } double X(int i) const { return (i%n+.5-n*.5)*cell; } double Y(int i) const { return (i/n+.5-n*.5)*cell; } bool dry(int i) const { return high[z(i)]==high[z(i)]; }
     double far(int a, int b) const { return std::hypot(X(a)-X(b),Y(a)-Y(b)); }
