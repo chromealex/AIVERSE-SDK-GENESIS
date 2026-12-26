@@ -1235,6 +1235,10 @@ foreach(town dwellers aloft haul)
 endforeach()
 add_executable(world_township examples/world/township_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_township PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+# Forms of houses grown in a worker (examples/world/AbodeGrown.h).
+add_executable(world_abode_grown examples/world/abode_grown_check.cpp $<TARGET_OBJECTS:planet_open>)
+target_include_directories(world_abode_grown PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME world_abode_grown COMMAND world_abode_grown)
 add_test(NAME world_township COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor -3000)
 add_test(NAME world_township_hive COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Nox 2000)
 # How a people comes to its houses, storeys and streets by itself (src/Shelter.h, docs/shelter.md).

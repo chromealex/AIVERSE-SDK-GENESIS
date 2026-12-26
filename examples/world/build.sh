@@ -7,7 +7,8 @@ set -eu
 src=$(cd "$(dirname "$0")" && pwd); out=${1:?Where to put the page}; mkdir -p "$out"
 emcmake cmake -S "$src" -B "$BUILD_ROOT/world" -DCMAKE_BUILD_TYPE=Release "-DAIVERSE_ROOT=$AIVERSE_ROOT" "-DGENESIS_NAMES=${PROFILE:-OFF}" > /dev/null
 cmake --build "$BUILD_ROOT/world" --target genesis_world genesis_pictures --parallel "${JOBS:-8}" &
-em++ -std=c++20 -O3 -msimd128 -I"$src/../../src" -I"$AIVERSE_ROOT" "$src/Worker.cpp" "$src/Relief.cpp" "$src/../planet/Open.cpp" -o "$out/ground.js" -sMODULARIZE -sEXPORT_NAME=GenesisGround \
+rules=$(cat "$src"/Abode*.h "$src/Footing.h" "$src/HamletKit.h" "$src/../../src/"{Mass,Raised,Cast,Fabric}.h | cksum | cut -d" " -f1)      # what a browser keeps of the forms of houses is good for these sources only
+em++ -std=c++20 -O3 -msimd128 "-DGENESIS_FORMS=\"$rules\"" -I"$src/../../src" -I"$AIVERSE_ROOT" "$src/Worker.cpp" "$src/Relief.cpp" "$src/../planet/Open.cpp" -o "$out/ground.js" -sMODULARIZE -sEXPORT_NAME=GenesisGround \
   -sENVIRONMENT=worker,web -sALLOW_MEMORY_GROWTH -sMEMORY_GROWTH_LINEAR_STEP=8MB -sSTACK_SIZE=1MB -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP32,UTF8ToString
 # The search for houses, in a worker of its own (homes-worker.js): the same bits in every browser as on any computer.
 em++ -std=c++20 -O3 -msimd128 -ffp-contract=off -I"$src/../../src" -I"$src" -I"$AIVERSE_ROOT" "$src/Homes.cpp" "$src/../planet/Open.cpp" -o "$out/homes.js" -sMODULARIZE -sEXPORT_NAME=GenesisHomes -sENVIRONMENT=worker,web -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=1MB \
