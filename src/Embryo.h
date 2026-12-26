@@ -22,10 +22,10 @@ using soma::kPi;
 
 // ---- Genes --------------------------------------------------------------------------------------------------------------------------------------------
 /// Genes of the whole body; what they mean is in Whole.
-enum Gene : int { gMass, gAspect, gClock, gBelly, gSide, gStance, gReach, gTips, gChitin, gGut, gBreath, gLung, gWarm, gCoat, gSeal, gBrain, gEye, gMouth, gYoung, gRoam, gHue, gPale, gMarks, gTune, wholeGenes };
+enum Gene : int { gMass, gAspect, gClock, gBelly, gSide, gStance, gReach, gTips, gChitin, gGut, gBreath, gLung, gWarm, gCoat, gSeal, gBrain, gEye, gMouth, gYoung, gRoam, gHue, gPale, gMarks, gTune, gZone1, gZone2, gZone3, wholeGenes };
 /// What cells can read, and what they do about it.
 // GIVEN(reads): eight things a cell can read and sixteen it can do; by a net whose own parts multiply and are lost.
-enum Reads : int { rAlong, rBack, rFlank, rRight, rFront, rOut, rTrunk, rOne, reads };
+enum Reads : int { rAlong, rBack, rFlank, rRight, rFront, rOut, rTrunk, rOne, rZone1, rZone2, rZone3, reads };
 enum Does : int { dGirth, dFlat, dHard, dShell, dMineral, dMuscle, dFat, dSink, dAhead, dLength, dJoints, dSplit, dSheet, dBud, dSee, dRaise, does };
 inline constexpr int kMid=6, kIn=wholeGenes, kOut=kIn+int(reads)*kMid, kStraight=kOut+kMid*does, kGenes=kStraight+int(reads)*int(does);
 
@@ -75,11 +75,11 @@ inline double tens(double x) { return dmath::exp(2.302585092994046*x); }
 
 /// The genes of the whole, as sizes and shares.
 struct Whole {
-    double kg, aspect, belly, side, stance, reach, tips, gut, breath, lung, warm, coat, seal, brain, eye, mouth, young, roam, tune; bool chitin; int segments;
+    double kg, aspect, belly, side, stance, reach, tips, gut, breath, lung, warm, coat, seal, brain, eye, mouth, young, roam, tune; bool chitin; int segments; double zone[3];
     explicit Whole(const Genome& g) {
         const auto w=[&](int k) { return g.whole(k); }; const auto share=[&](int k) { return std::max(0.,w(k)); };       // share: a gene of nought leaves the thing out
         kg=tens(-1+6*w(gMass)); aspect=dmath::exp(2.2*w(gAspect));             // 0.1 mg to 100 t; length of the trunk against its girth
-        segments=1+int(4*share(gClock)+15*share(gClock)*share(gClock)); belly=std::min(1.,share(gBelly)*2); side=w(gSide)*std::fabs(w(gSide)); stance=w(gStance)*kPi/2;
+        for (int k=0;k<3;++k) zone[k]=std::clamp(.5*(k-1)+w(gZone1+k),-1.,1.); segments=1+int(4*share(gClock)+15*share(gClock)*share(gClock)); belly=std::min(1.,share(gBelly)*2); side=w(gSide)*std::fabs(w(gSide)); stance=w(gStance)*kPi/2;
         reach=.12*dmath::exp(1.6*w(gReach)); tips=.35*dmath::exp(1.2*w(gTips)); chitin=w(gChitin)>0; gut=.04+.30*upTo(2*w(gGut)); breath=.05*share(gBreath)*share(gBreath); lung=share(gLung); warm=share(gWarm);
         coat=share(gCoat); seal=share(gSeal); brain=share(gBrain); eye=share(gEye); mouth=.15+.8*upTo(3*w(gMouth)); young=tens(-3+2.9*w(gYoung)); roam=share(gRoam); tune=w(gTune); }
 };
@@ -116,12 +116,14 @@ struct Net {
         for (int i=0;i<reads;++i) { const double v=x[i]; for (int a=0;a<does;++a) sum[a]+=v*straight[i*does+a]; }
         for (int a=0;a<does;++a) y[a]=sum[a]; }
 };
+/// Bounds of regions along the trunk, as Hox genes lay them: behind its bound a gene is on, over a sixteenth of the trunk. Neck, chest and loins can so have a girth of their own.
+inline double zoned(const Whole& w, double along, int k) { return std::clamp((along-w.zone[k])*8+.5,0.,1.); }
 /// One answer of the net round one segment, where only the angle changes: the rest is summed once.
 struct Round {
     const Net& net; int act; double belly, side, m0[kMid], y0=0;
     Round(const Net& n, const Whole& w, double along, int a) : net(n), act(a), belly(w.belly), side(w.side) {
-        const double front=std::max(0.,1-(along+1)*2), x[reads]={along,0,0,0,front*front,0,1,1}; for (double& v:m0) v=0;
-        for (int i:{int(rAlong),int(rFront),int(rTrunk),int(rOne)}) { for (int j=0;j<kMid;++j) m0[j]+=x[i]*net.k[std::size_t(i*kMid+j)]; y0+=x[i]*net.k[std::size_t(kStraight-kIn+i*does+act)]; } }
+        const double front=std::max(0.,1-(along+1)*2), x[reads]={along,0,0,0,front*front,0,1,1,zoned(w,along,0),zoned(w,along,1),zoned(w,along,2)}; for (double& v:m0) v=0;
+        for (int i:{int(rAlong),int(rFront),int(rTrunk),int(rOne),int(rZone1),int(rZone2),int(rZone3)}) { for (int j=0;j<kMid;++j) m0[j]+=x[i]*net.k[std::size_t(i*kMid+j)]; y0+=x[i]*net.k[std::size_t(kStraight-kIn+i*does+act)]; } }
     double at(double c, double s) const {
         const double x[3]={c*belly,(2*s*s-1)*belly,s*side}, *k=net.k.data()+rBack*kMid, *out=net.k.data()+(kOut-kIn)+act, *straight=net.k.data()+(kStraight-kIn)+int(rBack)*int(does)+act; double y=y0;
         double m[kMid]; for (int j=0;j<kMid;++j) m[j]=soft(m0[j]+x[0]*k[j]+x[1]*k[kMid+j]+x[2]*k[2*kMid+j]);
@@ -130,7 +132,7 @@ struct Round {
 };
 /// What cells read. along: -1 front .. 1 rear; c, s: cosine and sine of the angle from the back; out: 0 at the trunk .. 1 at the end of an outgrowth.
 inline void place(const Whole& w, double along, double c, double s, double out, bool trunk, double* x) {
-    const double front=std::max(0.,1-(along+1)*2); x[rAlong]=along; x[rBack]=c*w.belly; x[rFlank]=(2*s*s-1)*w.belly; x[rRight]=s*w.side; x[rFront]=front*front; x[rOut]=out; x[rTrunk]=trunk; x[rOne]=1; }
+    const double front=std::max(0.,1-(along+1)*2); x[rAlong]=along; x[rBack]=c*w.belly; x[rFlank]=(2*s*s-1)*w.belly; x[rRight]=s*w.side; x[rFront]=front*front; x[rOut]=out; x[rTrunk]=trunk; x[rOne]=1; for (int k=0;k<3;++k) x[rZone1+k]=zoned(w,along,k); }
 /// Tissues of a rod out of what the net says there.
 inline void flesh(const double* y, Bit& b, bool trunk) {
     b.q=std::clamp(.22*y[dHard],0.,.6); b.shell=upTo(2*y[dShell]); b.mineral=b.q>0 ? .72*upTo(1.5*y[dMineral]) : 0;
