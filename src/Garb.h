@@ -20,8 +20,8 @@ inline void dress(const Maker& m, Body& b) {
         const auto& L=m.legs[std::size_t(left)]; const auto& R2=m.legs[std::size_t(1-left)]; const auto of=[](const auto& l, int j) { return j==l.a || j==l.b || j==l.c || j==l.foot; };
         double legs=0; std::vector<std::pair<int,float>> own; for (int k=0;k<4;++k) if (p.weight[k]>0) { if (of(L,p.joint[k]) || of(R2,p.joint[k])) legs+=double(p.weight[k]); else own.push_back({p.joint[k],p.weight[k]}); }
         if (legs<=0) return;
-        // In the middle half of it hangs from the hips and falls between the thighs.
-        const double one=smooth(-apart,apart,p.p.x), slack=(f.kin==Furred ? .55 : .3)*(1-smooth(0,apart,std::fabs(p.p.x)))*legs; legs-=slack; while (own.size()>2) own.pop_back(); if (auto at=std::find_if(own.begin(),own.end(),[&](const auto& o) { return o.first==pelvis; });at!=own.end()) at->second+=float(slack); else { if (own.size()==2) own.pop_back(); own.push_back({pelvis,float(slack)}); }  double sum=legs; for (const auto& o:own) sum+=double(o.second);
+        // In the middle half of it hangs from the hips and falls between the thighs, and at the back it hangs from the seat: a thigh that rises leaves it there.
+        const double behind=smooth(-.10*H,.10*H,-.006*H-p.p.z), one=smooth(-1.6*apart,1.6*apart,p.p.x), slack=std::max((f.kin==Furred ? .55 : .3)*(1-smooth(0,apart,std::fabs(p.p.x))),.80*behind)*legs; legs-=slack; while (own.size()>2) own.pop_back(); if (auto at=std::find_if(own.begin(),own.end(),[&](const auto& o) { return o.first==pelvis; });at!=own.end()) at->second+=float(slack); else { if (own.size()==2) own.pop_back(); own.push_back({pelvis,float(slack)}); }  double sum=legs; for (const auto& o:own) sum+=double(o.second);
         for (int k=0;k<4;++k) { p.joint[k]=0; p.weight[k]=0; } int n=0; for (const auto& [j,w]:own) { p.joint[n]=std::uint8_t(j); p.weight[n++]=float(double(w)/sum); }
         for (const auto& [j,w]:{std::pair{L.a,legs*one},{R2.a,legs*(1-one)}}) if (w>0) { p.joint[n]=std::uint8_t(j); p.weight[n++]=float(w/sum); }
     };
