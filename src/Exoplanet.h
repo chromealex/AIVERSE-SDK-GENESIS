@@ -55,6 +55,7 @@
 #include "ExoplanetSolvent.h"
 #include "ExoplanetSystem.h"
 #include "ExoplanetTide.h"
+#include "Spin.h"
 #include "ExoplanetTracks.h"
 #include "Pigment.h"
 #include <algorithm>
@@ -102,6 +103,7 @@ struct Input {
     double massEarth=unknown, minimumMassEarth=unknown, radiusEarth=unknown;
     double rotationHours=unknown, tiltDeg=unknown;
     int locked=-1;                      // -1 derive, 0 spinning, 1 tidally locked
+    std::uint64_t spinSeed=0;           // which of the possible days and leans an unmeasured planet gets (Spin.h); 0: by its name
     // Surface, when measured (Solar System planets).
     double pressurePa=unknown, carbonDioxidePpm=unknown, oxygenPpm=unknown;
     // Hydrogen in the air (ppm of the surface pressure), when measured or
@@ -740,6 +742,7 @@ inline constexpr const char* kite09="Kite, Manga & Gaidos 2009, ApJ 700, 1732: p
 inline constexpr const char* marty98="Marty & Tolstikhin 1998, Chem. Geol. 145, 233: CO2 fluxes from mid-ocean ridges, arcs and plumes";
 inline constexpr const char* menou15="Menou 2015, EPSL 429, 20: limit cycles at the snowball edge";
 inline constexpr const char* shields13="Shields et al. 2013, Astrobiology 13, 715: ice-albedo feedback under M-dwarf light";
+inline constexpr const char* kokubo10="Kokubo & Genda 2010, ApJ 714, L21: spins left by giant impacts, Gaussian by component, any lean alike";
 inline constexpr const char* gladman96="Gladman et al. 1996, Icarus 122, 166: tidal despinning time";
 inline constexpr const char* yang14b="Yang & Abbot 2014, ApJ 784, 155: two-column model of locked planets, the dry night side as a radiator fin";
 inline constexpr const char* koll22="Koll 2022, ApJ 924, 134: day-night heat redistribution on locked rocky planets";
@@ -1143,27 +1146,29 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         "the melt holds most of the volatiles and gives back what escapes, so air survives a dose that strips a solid rock.");
 
     // ---- spin ----------------------------------------------------------------
-    // Gladman et al. (1996): t = w a^6 I Q / (3 G M*^2 k2 R^5), I = 0.33 m R^2,
-    // Q = 100, k2 = 0.3, initial day 12 h.
+    // What is not measured is taken from src/Spin.h: the day and the lean that the blows of its birth left are a draw
+    // out of their spread, the same for the same planet; the star's braking since then is a calculation.
     int locked=p.moon ? 0 : in.locked;       // a moon keeps its face to its planet: the star still rises and sets
+    spin::World turning;
+    turning.starKg=central*spin::kSunKg; turning.semiM=a*spin::kAU; turning.massKg=mass*spin::kEarthKg; turning.radiusM=radius*spin::kEarthM;
+    turning.ageGyr=age; turning.giant=envelope && mass>10; turning.seed=in.spinSeed ? in.spinSeed : spin::seedOf(in.name);
+    spin::Spin turns=spin::of(turning);
     if (locked<0 && !known(in.rotationHours)) {
-        const double G=6.674e-11, au=1.495978707e11, me=5.972e24, re=6.371e6, ms=1.989e30;
-        const double A=a*au, m=mass*me, R=radius*re, M=central*ms, w=2*pi/(12*3600.0);
-        const double A3=A*A*A;
-        const double t=w*A3*A3*0.33*m*R*R*100/(3*G*M*M*0.3*R*R*R*R*R)/3.15576e16;   // Gyr
-        q.add("lockingGyr",std::min(t,1e6),Source::derived,"Gyr");
-        locked=t<age ? 1 : 0;
+        q.add("lockingGyr",std::min(turns.lockGyr,1e6),Source::derived,"Gyr");
+        locked=turns.state!=spin::State::Free ? 1 : 0;
     }
     if (locked<0) locked=0;
     p.env.locked=locked;
     q.add("locked",locked,in.locked>=0 ? Source::observed : known(in.rotationHours) ? Source::observed : Source::derived,"");
     // Noon to noon on a moon: its orbit against the planet's year.
     const double moonDay=p.moon ? 24*moonDays/std::max(std::fabs(1-(in.host.front().retrograde ? -1 : 1)*moonDays/period),1e-3) : 0;
-    p.dayHours=locked ? period*24 : pick("dayHours",in.rotationHours,moonDay,p.moon,24,"h");
+    p.dayHours=locked ? period*24 : pick("dayHours",in.rotationHours,moonDay,p.moon,clampd(turns.dayHours,1,1e5),"h");
     if (locked) q.add("dayHours",p.dayHours,Source::derived,"h");
-    p.tiltTenths=10*(locked ? q.add("tiltDeg",0,Source::derived,"deg") : pick("tiltDeg",in.tiltDeg,0,false,23.44,"deg"));
+    p.tiltTenths=10*(locked ? q.add("tiltDeg",0,Source::derived,"deg") : pick("tiltDeg",in.tiltDeg,0,false,turns.tiltDeg,"deg"));
     if (locked) notes.push_back(envelope ? "Tidally locked: one side always faces the star." : "Tidally locked: one side always faces the star, any life at the surface would sit in the day-side ring.");
-    else if (!known(in.tiltDeg)) notes.push_back(p.moon ? "The tilt of the moon's orbit to its planet's year is unknown: 23.4 degrees assumed, for its seasons and its eclipses." : "Axial tilt unknown: assumed Earth's 23.4 degrees.");
+    else if (!known(in.tiltDeg)) notes.push_back(p.moon ? "The tilt of the moon's orbit to its planet's year is unknown: "+fmt("%.0f",turns.tiltDeg)+" degrees, drawn from what giant impacts leave, for its seasons and its eclipses." :
+        "Axial tilt unknown: "+fmt("%.0f",turns.tiltDeg)+" degrees, drawn from what giant impacts leave; any other lean is as possible.");
+    if (!locked && !p.moon && !known(in.rotationHours)) notes.push_back("Length of the day unknown: "+fmt("%.3g",p.dayHours)+" h, drawn from the spins giant impacts leave and slowed by "+(turns.moonKg>0 ? "the star and a moon made of the debris." : "the star."));
     if (locked && others.size() && starFlux-p.suns[0].fluxEarth>0.001*starFlux) notes.push_back(bodies[1].inner ? "Two suns swing about the point overhead: the ring of dusk moves with them." :
         "The other star also rises over the night side: with "+fmt("%.2g",(starFlux-p.suns[0].fluxEarth)/starFlux*100)+" % of the light. The day and night of this reply count it as spread evenly.");
 
@@ -1629,7 +1634,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
                         "an Earth-like ozone layer loses about "+fmt("%.0f",loss/10)+" % in 5 years ("+fmt("%.0f",100*(1-pow(0.6,dose)))+" % with weaker protons), "
                         "letting more ultraviolet reach the ground.");
     }
-    const double spin=p.moon ? p.dayHours : locked ? period*24 : known(in.rotationHours) ? in.rotationHours : 24;
+    const double spin=p.moon ? p.dayHours : locked ? period*24 : known(in.rotationHours) ? in.rotationHours : p.dayHours;
     const double magnetic=pick("magneticPermille",in.magneticPermille,
         clampd(1000*std::sqrt(mass)*std::min(1.0,pow(24/std::max(spin,1.0),0.2)),0,5000),true,1000,"permille");
 
@@ -1726,7 +1731,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     }
     env.day_hours=I(std::max(p.dayHours,1.0));
     // A representative place's annual swing: tilt drives it, the sea damps it (Earth 10 C).
-    env.swing_C=locked ? 0 : I(p.tiltTenths/234.0*10*(1-0.5*ocean)/0.645);
+    env.swing_C=locked ? 0 : I(std::min(p.tiltTenths,1800-p.tiltTenths)/234.0*10*(1-0.5*ocean)/0.645);
     // ---- biochemistry -----------------------------------------------------------------
     auto& bio=p.biochemistry;
     // Photon-count Wien peak (3670 um K); past ~1100 nm water vapour absorbs and

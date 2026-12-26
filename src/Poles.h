@@ -133,9 +133,9 @@ inline double yields(const Skin& m) { switch (m.kind) { case Kind::Metal: return
 struct Caught { double litres=0, tank=0, work=0, worn=0, saves=0; };      // a year; tank: m3; saves: hours a year they need not go for it
 /// Rain off `m2` of level ground, times what comes off the sheet, into a tank of the size that pays best, for `heads`; led there costs `work` once and `worn` a year.
 // GIVEN(thirst): 15 litres a day for one of 65 kg, washing and cooking with it, as where water is carried home; by body and warmth.
-// GIVEN(dry-months): the wettest month has nearly twice the mean in dry lands and a fifth more in the wettest; by the weather of the map.
+// How uneven the months are the planet says (Biome.h, placeYear); where nobody has asked it, nearly twice the mean in the wettest month of dry lands and a fifth more in wet ones.
 inline Caught caught(double m2, double heads, double work, double worn, const Place& p, const Time& t, const Body& B) {
-    Caught best; const double drink=B.kg/65*15*365/12*heads, each=water(p,t,B), swing=.2+.7*ramp(2000,400,p.rainMm), life=std::max(.1,std::min(t.patience,std::max(t.stay,.003))); if (m2<=0 || drink<=0 || t.stay<2) return best; double least=0;
+    Caught best; const double drink=B.kg/65*15*365/12*heads, each=water(p,t,B), swing=p.wettest>=1 ? std::min(p.wettest-1,1.) : .2+.7*ramp(2000,400,p.rainMm), life=std::max(.1,std::min(t.patience,std::max(t.stay,.003))); if (m2<=0 || drink<=0 || t.stay<2) return best; double least=0;
     for (double V:{.2,.5,1.,2.,4.,8.,16.,32.}) { double in=V/2, used=0; for (int k=0;k<24;++k) { const double T=p.warmC-p.seasonC*dmath::cos(kPi*k/6); in=std::min(V,in+(T>0 ? m2*p.rainMm/12000*(1+swing*dmath::cos(kPi*k/6)) : 0)+0.); /* fills and is drunk from in the same month */ const double q=std::min(in,drink/1000); in-=q; if (k>=12) used+=q; }
         const double dig=V*t.digSoil/(t.digs>0 ? t.digs : 1)*t.byHand(.5)+4.8*dmath::pow(V,2/3.)*1.2*t.byHand(.6), saves=used*1000*each, net=saves-(work+dig)/life-worn-dig/25; if (net>least) { least=net; best={used*1000,V,work+dig,worn+dig/25,saves}; } }       // dug, and smeared with clay all round
     return best;

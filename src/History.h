@@ -217,7 +217,7 @@ inline std::vector<Event> schedule(const biome::Planet& p,const Settings& s) {
     const auto& e=p.env;
     const int epochs=s.epochs, n=std::max(1,epochs/800);
     const I wDrought=200+std::clamp<I>(1000-e.ocean_permille,0,1000)+std::clamp<I>(900-e.rain_mm,0,900)/2;
-    const I wGlacial=200+std::clamp<I>(p.tiltTenths,0,900)*2+p.eccentricityPermille*4+std::clamp<I>(25-e.temperature_C,0,60)*15;
+    const I wGlacial=200+std::clamp<I>(p.tiltTenths>900 ? 1800-p.tiltTenths : p.tiltTenths,0,900)*2+p.eccentricityPermille*4+std::clamp<I>(25-e.temperature_C,0,60)*15;
     const I wEruption=200+std::clamp<I>(e.gravity_mg,0,5000)*3/10;
     evolution::Random rng(s.seed^0x43415441535452ull);
     const int from=epochs/4, span=epochs*7/8-from;
