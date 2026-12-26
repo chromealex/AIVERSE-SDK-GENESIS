@@ -5,6 +5,7 @@
 //   const auto all=larder::places(environment,years); const auto h=larder::home(all,who);      // h.ground, h.living: where most of them can live, and how
 //
 // Places and plants: Descent.h; the beasts: the bodies that cost least there, BodyPlan.h; riding: Mount.h; fields and herds: Fare.h. No engine, no files; the same numbers for the same planet.
+#include "Biome.h"
 #include "Choice.h"
 #include "Descent.h"
 #include "Fare.h"
@@ -86,9 +87,12 @@ struct Homeland { Spot spot; society::Living living; };
 inline Homeland home(const std::vector<Spot>& all, const society::Who& w, bool tames=false) {
     Homeland o; double most=0; for (const auto& s:all) { const auto l=society::living(s.ground,w,tames); const double many=l.found.lives ? l.found.perKm2*s.share : 0; if (many>most) { most=many; o={s,l}; } } return o;
 }
-/// A history whose peoples may live by robbing (Among.h): home as Choice.h has it, with the food of its own planet. The planet is read off the ground; its axis is not told there, so the seasons are the usual ones.
+/// A history whose peoples may live by robbing (Among.h): home as Choice.h has it, with the food of its own planet. The planet is read off the ground; its seasons come of the lean of its axis, its air and its year (Biome.h), and are the usual ones where home.leanDeg is not told.
+// GIVEN(coasts): the mean land has four fifths of the swing that Biome.h gives a land without a sea near it, which makes ten degrees of ours.
 inline choice::Home with(choice::Home home, bool warm=true, society::Eats eats=society::Eats::mixed) {
     const auto& g=home.ground; bodyplan::Environment e; e.gravity_mg=std::int64_t(g.gravityG*1000); e.pressure_Pa=std::int64_t(g.airPa); e.oxygen_permille=std::int64_t(g.oxygenPermille); e.temperature_C=std::int64_t(g.warmC); e.light_permille=std::int64_t(g.flux*1000); e.ocean_permille=std::int64_t(g.sea*1000); e.rain_mm=std::int64_t(g.rainMm); e.day_hours=std::max<std::int64_t>(1,std::int64_t(g.dayHours));
-    auto& w=home.who; const auto& f=home.folk; w.kg=f.kg; w.grown=f.grown; w.lives=f.lives; w.eggKg=.05*f.kg; w.warm=warm; w.eats=eats; w.still=f.rooted; const double sun=home.sun.gm/starswarm::kSunGM, au=std::max(home.au,1e-3), years=au*std::sqrt(au/std::clamp(sun,.05,20.)); home.lands=lands(e,365.25*years,f.kg); return home;
+    auto& w=home.who; const auto& f=home.folk; w.kg=f.kg; w.grown=f.grown; w.lives=f.lives; w.headM=f.headM*std::cbrt(double(std::max(1,f.bodies))); w.eggKg=.05*f.kg; w.warm=warm; w.eats=eats; w.still=f.rooted; const double sun=home.sun.gm/starswarm::kSunGM, au=std::max(home.au,1e-3), years=au*std::sqrt(au/std::clamp(sun,.05,20.));
+    if (home.leanDeg>=0) { biome::Planet p; p.dayHours=e.day_hours; p.tiltTenths=std::int64_t(10*home.leanDeg+.5); p.orbitMilliAU=std::max<std::int64_t>(1,std::int64_t(1000*barter::pow(years,2./3)+.5)); e.locked=g.dayHours>=.99*24*365.25*years; p.env=e; e.swing_C=std::max<std::int64_t>(1,std::int64_t(.8*biome::placeYear(p,45,g.warmC,g.rainMm).seasonK+.5)); }
+    home.lands=lands(e,365.25*years,f.kg); return home;
 }
 } // namespace aiverse::genesis::larder
