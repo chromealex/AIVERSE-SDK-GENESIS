@@ -186,7 +186,7 @@ list(APPEND files Coat.h)
 # What peoples like: ornament, whole houses (docs/taste.md, docs/liking.md).
 list(APPEND files Taste.h Liking.h Mass.h Fabric.h)
 # Generated animals for games: kinds, bodies, pictures, .glb (docs/wildlife.md).
-list(APPEND files Bestiary.h Abodes.h Adrift.h Felt.h Vents.h Course.h Own.h Hominid.h Upright.h UprightBody.h Tresses.h WildKin.h WildBody.h Minds.h Wits.h MindBody.h MindStone.h MindShell.h Skeleton.h SkeletonSoma.h SkeletonLimbs.h SkeletonTrunk.h SkeletonJaw.h Salts.h MindBand.h Builds.h Rollers.h Shelled.h Spiny.h Strange.h Bargain.h Woolly.h Trades.h Creature.h CreatureTools.h CreatureArmour.h CreatureRoll.h CreatureStrange.h CreatureWool.h CreatureEye.h CreatureLimb.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Swimming.h SeaArmour.h Png.h GameGlb.h Wildlife.h
+list(APPEND files Bestiary.h Abodes.h Adrift.h Felt.h Vents.h Course.h Own.h Hominid.h Upright.h UprightBody.h Tresses.h WildKin.h WildBody.h Tailor.h Attire.h Minds.h Wits.h MindBody.h MindStone.h MindShell.h Skeleton.h SkeletonSoma.h SkeletonLimbs.h SkeletonTrunk.h SkeletonJaw.h Salts.h MindBand.h Builds.h Rollers.h Shelled.h Spiny.h Strange.h Bargain.h Woolly.h Trades.h Creature.h CreatureTools.h CreatureArmour.h CreatureRoll.h CreatureStrange.h CreatureWool.h CreatureEye.h CreatureLimb.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Swimming.h SeaArmour.h Png.h GameGlb.h Wildlife.h
   Flora.h FloraBlade.h FloraFlesh.h FloraGrow.h FloraLeaf.h FloraRind.h FloraWood.h Herbarium.h WildFlora.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
@@ -549,6 +549,7 @@ foreach(mode IN ITEMS 0 1)
     if(Python3_Interpreter_FOUND)
         add_test(NAME site_spaceports COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/spaceports.py" "$<TARGET_FILE:world_spaceport_told>" --check)
         set_tests_properties(site_spaceports PROPERTIES TIMEOUT 600)
+        add_test(NAME site_nights COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/nights.py" --check)
         add_test(NAME site_mines COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/mines.py" "$<TARGET_FILE:skymetal>" --check)
         add_test(NAME site_waves COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/waves.py" "$<TARGET_FILE:world_diaspora_told>" --check)
     endif()

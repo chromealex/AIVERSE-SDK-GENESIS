@@ -7,8 +7,8 @@
 //
 // Hovering is reckoned as for a helicopter: the air must be thrown down at v = sqrt(W/(2 rho A)), and the work for each kilogram is g v / 0.55.
 #include "Biome.h"
-#include "WildKin.h"
 #include "Senses.h"
+#include "WildKin.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -63,6 +63,11 @@ inline void burly(Shape& o, double G, double airKg) {
     drop({"Короткая шерсть","Короткие рога","Крупный нос"}); o.horns=0; say(o.span<.6 ? "Крылья короче роста" : "Широкие крылья",std::string("воздух плотный: чтобы держать ")+held+" кг, хватает крыла в "+wing+" см"); say("Коренастое тело","вес держит воздух, а не ноги, и тонким быть незачем"); say("Бивни","нектар прячется в твёрдых чашках, ими вскрывают стенку"); say("Перепончатые ступни","хвоста нет, и в полёте правят ступнями"); if (o.bristle>0) say("Щетина на подбородке","ею чуют цветок, когда хобот уже внутри");
 }
 
+/// The open ground of a planet for the senses.
+inline senses::Site ground(const biome::Planet& planet, double airKg) {
+    const auto& e=planet.env; senses::Site s; const double Pa=std::max(double(e.pressure_Pa),1.); s.light=std::max(double(e.light_permille)/1000,1e-6); s.dark=e.locked ? 0 : .5; s.C=double(e.temperature_C); s.air=airKg; s.bar=Pa/1e5; s.sound=std::sqrt(1.4*Pa/std::max(airKg,1e-6)); s.g=double(e.gravity_mg)/1000; s.night=double(planet.nightPermille)/1000; s.hours=double(planet.dayHours);
+    s.wind=3.3*double(bodyplan::surfaceWind(e,bodyplan::factors(e).density))/1000; return s; }
+
 /// kin: how the forebears lived, where the tree of life says it (Thought.h); reckoned from the planet else.
 inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK, double ageGyr, double airKg, const Life* kin=nullptr, bool other=false) {
     Shape o; o.seed=seed^0x8c77f54504d60ff4ull; const auto& e=planet.env; const double G=std::max(.05,double(e.gravity_mg)/1000), T=double(e.temperature_C), rain=double(e.rain_mm), o2=double(e.pressure_Pa)/1e5*double(e.oxygen_permille)/1000, sea=double(e.ocean_permille)/1000;
@@ -75,8 +80,10 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
     const double dim=o.dim=std::max(ramp(4300,3200,starK),ramp(.55,.15,double(e.light_permille)/1000)), uv=o.uv=unit((starK-4200)/2400)*(1-.45*wet)*(1-dim), thin=ramp(1.0,.55,airKg/1.2), dense=ramp(1.4,2.6,airKg/1.2);
 
     // ---- the lives that pay here
-    Life& l=o.life; { double* v[]{&l.run,&l.climb,&l.swim,&l.dig,&l.browse,&l.fly}; const double pays[]{.90*(1-.85*wet)*(1-.45*dry)*(1-heavy)*(1-.35*cold),wet*(.35+1.15*light)*(1-heavy),.78*wet+.40*ramp(.6,.95,sea),.72*dry+.80*cold+.60*heavy,1.15*light*(1-.55*wet)*(1-.55*dry),o.hover.pays ? 1.7 : 0.}; double top=1e-6; for (int i=0;i<6;++i) { *v[i]=std::max(0.,pays[i]+.12)*roll(.35,1.45); top=std::max(top,*v[i]); } for (double* k:v) *k=std::pow(*k/top,2.2); l.night=std::max({unit(dim*roll(.42,1.08)),roll(0,1)<.16 ? roll(.4,.8) : 0.}); }
-    if (kin) { const double night=l.night; l=*kin; l.night=std::max(night,kin->night); }
+    Life& l=o.life; { double* v[]{&l.run,&l.climb,&l.swim,&l.dig,&l.browse,&l.fly}; const double pays[]{.90*(1-.85*wet)*(1-.45*dry)*(1-heavy)*(1-.35*cold),wet*(.35+1.15*light)*(1-heavy),.78*wet+.40*ramp(.6,.95,sea),.72*dry+.80*cold+.60*heavy,1.15*light*(1-.55*wet)*(1-.55*dry),o.hover.pays ? 1.7 : 0.}; double top=1e-6; for (int i=0;i<6;++i) { *v[i]=std::max(0.,pays[i]+.12)*roll(.35,1.45); top=std::max(top,*v[i]); } for (double* k:v) *k=std::pow(*k/top,2.2); }
+    if (kin) l=*kin;
+    // Up by day or by night: whichever left the most to a forebear of twenty kilograms who lived so (senses::wakes()).
+    senses::Site here=ground(planet,airKg); here.trees=std::clamp(.75*l.climb+.15*wet,.02,.8); { senses::Life w; w.kg=20; w.head=.17; w.speed=6; w.foeKg=60; w.foeSpeed=14; w.foodKg=l.browse>.6 ? 1 : l.hunt>.5 ? 2 : .2; w.search=.6; w.climbs=l.climb>.5; w.hunts=l.hunt>.5; w.flies=l.fly>.99; l.night=std::clamp((senses::wakes(here,w).dark-.40)/.35,0.,1.); }
     const double run=l.run, climb=l.climb, swim=l.swim, dig=l.dig, browse=l.browse, fly=l.fly>.99 ? 1 : 0, night=l.night;
 
     // ---- size: what the pull lets grow, and what the life wants
@@ -95,15 +102,16 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
     { const double k=roll(0,1); if (!fly && climb>.55 && G<.8 && k<.85) { o.arms=2; say("Четыре руки","предки жили в кронах: при "+num(G,2)+" земной тяжести хватались всеми лапами сразу"); } else if (!fly && k<(heavy>.4 ? .30 : .13)) { o.arms=2; say("Четыре руки",heavy>.4 ? "предки ходили на шести лапах, чтобы разделить вес; передние четыре освободились" : "предки бегали на шести ногах; когда они поднялись, четыре освободились"); } }
 
     // ---- what its forebears noticed the world with (Senses.h), against a people of the Earth at the same way of life: the air, the light and the warmth of this planet change what an eye and an ear pay
-    double& sharp=o.sharp; double listens=1; { const auto felt=[&](const senses::Site& at) { senses::Life w; w.kg=o.massKg; w.head=o.head*o.heightM; w.speed=fly ? 9 : 6; w.foeKg=60; w.foeSpeed=14; w.foodKg=browse>.6 ? 1 : .2; w.search=.6; w.night=night; w.flies=fly>0; return senses::grown(at,w); };
-        const double bar=double(e.pressure_Pa)/1e5; senses::Site here; here.light=std::max(double(e.light_permille)/1000,1e-6); here.dark=e.locked ? 0 : .5; here.C=T; here.air=airKg; here.bar=bar; here.sound=std::sqrt(1.4*std::max(bar*1e5,1.)/std::max(airKg,1e-6)); here.g=G; here.trees=std::clamp(.75*climb+.15*wet,.02,.8); senses::Site home=here; home.light=home.air=home.bar=home.g=1; home.air=1.2; home.C=15; home.sound=340; home.dark=.5;
+    double& sharp=o.sharp; double listens=1; { const auto felt=[&](const senses::Site& at) { senses::Life w; w.kg=o.massKg; w.head=o.head*o.heightM; w.speed=fly ? 9 : 6; w.foeKg=60; w.foeSpeed=14; w.foodKg=browse>.6 ? 1 : .2; w.search=.6; w.night=night; w.flies=fly>0; w.climbs=climb>.5; w.hunts=l.hunt>.5; auto s=senses::grown(at,w); s.dark=at.dark>0 ? night : 0; return s; };
+        senses::Site home=here; home.light=home.air=home.bar=home.g=1; home.air=1.2; home.C=15; home.sound=340; home.dark=.5; home.night=1; home.hours=24; home.wind=3;
         o.sense=felt(here); const auto ours=felt(home); sharp=std::clamp(o.sense.eye/std::max(ours.eye,1e-4),.5,2.); listens=std::clamp((o.sense.ear/(o.head*o.heightM)+.25)/(ours.ear/(o.head*o.heightM)+.25),.4,2.); }
 
     // ---- the head
     const double wideSky=std::max({run,browse,dry})*(1-climb)*(1-night);
     o.eye=std::clamp(.074+.036*night+.012*climb+.010*fly+.022*swim-.010*heavy-.006*dig+.006*run*(1-uv)+.030*std::log(sharp)+roll(-.005,.005),.056,.112); o.eyeX=.156+.072*swim+.014*night+.014*wideSky+.014*fly; o.eyeY=-.015+.115*swim*(1-night)-.072*night+.055*fly; o.aside=std::clamp(.17+.10*wideSky+.14*dry+.20*swim+.06*fly-.05*climb+.05*night+roll(-.03,.03),.12,.44); o.lid=std::clamp(.49-.11*dry*uv-.06*heavy+.03*night,.36,.54);
     o.pupil=dry>.5 && uv>.2 && night<.4 ? 2 : night>.7 ? 1 : night>.35 ? 3 : 0; if (night>.7) say("Огромные тёмные глаза",dim>.5 ? "звезда даёт мало видимого света" : "предки выходили ночью"); else if (night>.35) say("Узкие зрачки","предки охотились в сумерках, а днём прикрывали глаза"); else if (o.pupil==2) say("Поперечные зрачки и тяжёлые веки","видят весь горизонт и не слепнут от света"); else if (climb>.55) say("Большие глаза смотрят вперёд","прыжок требует точно видеть расстояние"); else if (swim>.5) say("Глаза высоко на голове","предки сидели в воде по самые глаза"); else if (o.eye>.076) say("Большие глаза","предки кормились на рассвете и на закате");
-    { const double k=roll(0,1); if (wideSky>.6 && k<.16) { o.eyes=4; say("Вторая пара глаз","малые глаза смотрят в стороны и вверх: на открытом месте беда приходит отовсюду"); } else if ((night>.35 || dig>.7) && k<.30) { o.eyes=3; say("Третий глаз на лбу","видит тепло, когда света не хватает"); } else if (swim>.6 && k<.18) { o.eyes=4; say("Вторая пара глаз","одна пара смотрит над водой, другая под водой"); } }
+    { roll(0,1); if (wideSky>.6 && senses::first(here,false)>2) { o.eyes=4; say("Вторая пара глаз","малые глаза смотрят в стороны и вверх: на открытом месте беда приходит отовсюду"); } else if ((night>.5 || dig>.7) && T<15) {      // GIVEN(heat-eye): the eye on the crown that the first with a backbone had, turned to warmth where the ground at night is twenty degrees colder than a body
+        o.eyes=3; say("Третий глаз на лбу","видит тепло, когда света не хватает"); } else if (swim>.9 && night<.5) { o.eyes=4; say("Вторая пара глаз","одна пара смотрит над водой, другая под водой"); } }
     o.dome=unit(.32+.66*night+.10*climb-.28*heavy-.25*swim+roll(-.06,.10)); if (night>.7) say("Высокий череп","во тьме живут по звуку, и слуховой мозг разросся"); o.back=unit(.06+.30*night+.55*light*(1-fly)*roll(.1,1.5)*(1-.6*swim)); if (o.back>.5) say("Длинный затылок","при малой тяжести большой череп шее не в тягость");
     o.face=.99+.21*swim-.11*browse-.05*night+.10*heavy+.04*fly; o.jaw=std::clamp(.80+.50*heavy+.20*dig-.12*browse-.14*night+.12*fly+.10*swim+roll(-.05,.05),.58,1.4); o.chin=.55+.25*heavy-.30*swim-.20*night; o.brow=unit(.10+.55*heavy+.34*uv*(1-night)-.40*swim-.2*night+.10*dry); if (night>.7) o.brow=0;
     { const double k=roll(0,1), m=browse>.6 ? .75 : run>.6 ? .40 : dig>.6 ? .45 : swim>.6 ? .30 : .2; o.muzzle=fly || night>.7 || k<.45 ? 0 : m*(k-.45)/.55; if (o.muzzle>.22) say("Вытянутое лицо",cold>.4 ? "холодный воздух успевает согреться" : browse>.6 || run>.6 ? "предки щипали траву и листья" : "предки искали еду носом"); }
@@ -120,7 +128,8 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
     if ((fly && sip>.62) || (!fly && browse>.55 && shown<.62) || (!fly && (run>.7 || climb>.7) && !o.gills && shown>.78)) { o.horns=browse>.55 ? roll(1.1,2.1) : roll(.45,.9); o.curl=roll(-1,1); say(o.horns>1 ? "Два длинных рога" : "Короткие рога",o.horns>1 ? "внутри пустые: разносят голос по долине и отводят тепло" : "ими мерились силой, теперь их украшают"); }
     o.coat=climb>.55 && answer<.6 ? roll(.85,1) : cold>.35 ? roll(.7,1) : 0; if (swim>.5) o.coat=0; if (fly) o.coat=sip>.30 && sip<.75 ? roll(.7,1) : 0; if (o.coat) say("Короткая шерсть",fly ? "на ветру высоты холодно, а пух почти ничего не весит" : cold>.35 ? "средняя температура "+num(T,0)+" °C" : "в мокром лесу она отводит воду");
     if (!o.hood && !o.gills && !fly && !o.horns && swim<.5 && night<.6 && (uv>.25 || cold>.2) && (!o.coat || cold>.35) && shown<.74) { o.mane=std::clamp(.75+.55*cold+roll(-.2,.45),.5,1.6); say("Грива",cold>.35 ? "греет голову и шею" : "днём тело остывает само, а макушку надо прикрыть от солнца"); }
-    if (!o.hood && !o.gills && heavy<.6) { o.ears=std::clamp((.44*run+.32*climb+.34*fly+.30*browse*(o.horns ? .4 : 1)+.35*dig+.30*night)*listens*roll(.45,1.65)+(swim>.5 && !o.gills ? .30 : 0.),0.,1.); if (o.ears<.16) o.ears=0; else { o.ear=fly || swim>.5 ? 3 : climb>.55 || cold>.5 ? 2 : 1; o.point=roll(.35,1); if (o.ear==1) say(o.ears>.45 ? "Длинные подвижные уши" : "Подвижные уши",hot>.4 ? "отдают лишнее тепло" : "в высокой траве опасность слышно раньше, чем видно"); } }
+    if (!o.hood && !o.gills && heavy<.6) { o.ears=std::clamp((.44*run+.32*climb+.34*fly+.30*browse*(o.horns ? .4 : 1)+.35*dig+.30*night)*listens*roll(.92,1.08)+(swim>.5 && !o.gills ? .30 : 0.),0.,1.); if (o.ears<.16) o.ears=0; else { o.ear=fly || swim>.5 ? 3 : climb>.55 || cold>.5 ? 2 : 1; { const double far=here.trees<.3 ? 1 : 0, small=ramp(.34,.20,o.head*o.heightM); o.point=std::clamp(.35+.35*far*(1-night)+.30*small-.25*hot+roll(-.05,.05),.35,1.); }      // a narrow tip gathers high tones and turns to one side: a small head needs them to tell where from, open ground lets them come; a broad one lets the warmth out
+        if (o.ear==1) say(o.ears>.45 ? "Длинные подвижные уши" : "Подвижные уши",hot>.4 ? "отдают лишнее тепло" : "в высокой траве опасность слышно раньше, чем видно"); } }
 
     // ---- what neither the pull nor the food decides: the few who began a people were built in their own way
     { std::uint64_t y=o.seed^0x3d61f7ull; const auto own=[&](double r) { y+=0x9e3779b97f4a7c15ull; std::uint64_t z=y; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return r*(2*double((z^z>>31)>>11)*0x1p-53-1); };
