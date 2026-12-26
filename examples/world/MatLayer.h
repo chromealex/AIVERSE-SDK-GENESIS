@@ -85,7 +85,7 @@ float thick(vec2 w,float foot,float lod,out float v,out float fed,out vec4 m){
   float h=film, alive=smoothstep(.02,.10,body); v=.75*cords*alive; if(r>.004&&foot<r*6.){ float q=off/r, hump=q<1.?sqrt(max(1.-q*q,0.)):0.; hump=max(hump*1.25,.55*exp(-max(q-.75,0.)*2.2)); float knots=1.+.22*(soft(w*1.9/max(r*6.,.2))-.5); v=max(v,smoothstep(1.35,.55,q)*alive); h+=r*1.15*hump*knots*alive*fade(r*8.,foot); } return h; }
 void main(){
   vec3 d=lensRay(vUv), n; float near, t=meets(d,n,near); if(t>1e29) discard; vec3 P=d*t; vec2 w=vec2(dot(P,uRight.xyz)+uRight.w,dot(P,uAhead.xyz)+uAhead.w), e=w/uTown.x; if(max(abs(e.x),abs(e.y))>.985||dot(P,uTop.xyz)+uTop.w<0.) discard;
-  vec4 sheet=texture(tex2,vUv); if(sheet.a<-.05) discard; float cosv=max(-dot(n,d),.03), foot=t*uTown.y/sqrt(cosv), lod=log2(max(foot/uTint.w,1.)), side=foot; vec4 m=mapAt(w,lod); float most=uTown.z*1.6+uTown.w*1.7; if(m.r<.004&&mapAt(w,lod+2.).r<.004) discard;
+  vec4 sheet=texture(tex2,vUv); if(sheet.a<-.05) discard; float cosv=max(-dot(n,d),.03), foot=t*uTown.y/pow(cosv,.75), lod=log2(max(foot/uTint.w,1.)); vec4 m=mapAt(w,lod); float most=uTown.z*1.6+uTown.w*1.7; if(m.r<.004&&mapAt(w,lod+2.).r<.004) discard;
   gDry=clamp((uMore.z+dot(P,normalize(aEye.xyz))+dot(P,P)*uMore.w-.35)*.8,0.,2.); if(gDry<=0.) discard;
   vec3 land=clamp(sheet.rgb,0.,.8), up=normalize(P+aEye.xyz); vec3 X=uRight.xyz, Y=uAhead.xyz; float v=0., h=0., fed=0.;
   // Down through the cover from its highest top: the ground under it is flat as far as a step goes.
@@ -97,7 +97,7 @@ void main(){
   float wet=clamp(m.a,0.,1.), dead=1.-smoothstep(.06,.24,m.a), a=rough3(w*.35+11.), b=rough3(w*2.9), c1=soft(w*37.); if(foot<.02){ float k=fade(.028,foot), p0=soft(w*36.), px=soft((w+vec2(.004,0.))*36.), py=soft((w+vec2(0.,.004))*36.); N=normalize(N-(X*(px-p0)+Y*(py-p0))*.9*k*(.4+.6*dead)); }
   vec3 tint=uTint.rgb, pale=mix(vec3(dot(tint,vec3(.33))),vec3(.42,.33,.22),.62), c=tint*(.55+.55*a+.35*b); c=mix(c,tint*vec3(.62,.50,.52),smoothstep(.45,.75,rough3(w*.12+5.))*.6); c*=mix(1.,.72+.5*fold(w*.55+vec2(soft(w*.9),soft(w*.9+31.))*.5),fade(1.8,foot)); c*=mix(1.,.82+.36*c1,fade(.03,foot));
   // The young rim is pale, what has dried is a grey crust; veins shine through, darker in the middle.
-  c*=1.-.55*fed; float rim=smoothstep(.20,.05,m.r)*(1.-dead); c=mix(c,pale*(.75+.4*b),rim*.55); c=mix(c,mix(land,vec3(.34,.30,.25),.55)*(.7+.5*b),dead*.85); c=mix(c,mix(tint*1.35+vec3(.05,.012,.01),vec3(.20,.045,.035),.35)*(.7+.5*b),v*.72);
+  c*=1.-.55*fed; float rim=smoothstep(.20,.05,m.r)*(1.-dead); c=mix(c,pale*(.75+.4*b),rim*.55); c=mix(c,mix(land,vec3(.34,.30,.25),.55)*(.7+.5*b),dead*.85); c=mix(c,mix(tint*1.35+vec3(.05,.012,.01),vec3(.13,.040,.050),.5)*(.7+.5*b),v*.72);
   float beat=.5+.5*sin(uMore.x*1.1*uMore.y-m.b*9.+a*17.); c*=1.+.10*v*beat*fade(.5,foot);
   float mu=dot(up,aTo.xyz); vec3 sun=airSun(max(length(P+aEye.xyz),aSize.x),mu)*.31830989, sky=airSky(mu)*.31830989, L, T; if(!airy()) sun=aSun.rgb*.31830989; c=snowed(c,n,up,1.);
   float raw=dot(N,aTo.xyz), nl=max(raw,0.), low=clamp(h/max(uTown.z,.01),0.,1.4), shade=raw>-.3?sunShade(P/uClip.w,n):0.; float open_=mix(1.,.55+.45*low,fade(.8,foot));
