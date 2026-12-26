@@ -14,6 +14,7 @@
 //
 // The same genes give the same body on every machine: only + - * / and square roots, and DetMath.h.
 #include "DetMath.h"
+#include "Viscera.h"
 #include "Soma.h"
 
 namespace aiverse::genesis::embryo {
@@ -75,13 +76,13 @@ inline double tens(double x) { return dmath::exp(2.302585092994046*x); }
 
 /// The genes of the whole, as sizes and shares.
 struct Whole {
-    double kg, aspect, belly, side, stance, reach, tips, gut, breath, lung, warm, coat, seal, brain, eye, mouth, young, roam, tune; bool chitin; int segments; double zone[3];
+    double kg, aspect, belly, side, stance, reach, tips, gut, breath, lung, warm, coat, seal, brain, eye, mouth, young, roam, tune; bool chitin; int segments; double zone[3]; viscera::Asks inside;
     explicit Whole(const Genome& g) {
         const auto w=[&](int k) { return g.whole(k); }; const auto share=[&](int k) { return std::max(0.,w(k)); };       // share: a gene of nought leaves the thing out
         kg=tens(-1+6*w(gMass)); aspect=dmath::exp(2.2*w(gAspect));             // 0.1 mg to 100 t; length of the trunk against its girth
         for (int k=0;k<3;++k) zone[k]=std::clamp(.5*(k-1)+w(gZone1+k),-1.,1.); segments=1+int(4*share(gClock)+15*share(gClock)*share(gClock)); belly=std::min(1.,share(gBelly)*2); side=w(gSide)*std::fabs(w(gSide)); stance=w(gStance)*kPi/2;
         reach=.12*dmath::exp(1.6*w(gReach)); tips=.35*dmath::exp(1.2*w(gTips)); chitin=w(gChitin)>0; gut=.04+.30*upTo(2*w(gGut)); breath=.05*share(gBreath)*share(gBreath); lung=share(gLung); warm=share(gWarm);
-        coat=share(gCoat); seal=share(gSeal); brain=share(gBrain); eye=share(gEye); mouth=.15+.8*upTo(3*w(gMouth)); young=tens(-3+2.9*w(gYoung)); roam=share(gRoam); tune=w(gTune); }
+        coat=share(gCoat); seal=share(gSeal); brain=share(gBrain); eye=share(gEye); mouth=.15+.8*upTo(3*w(gMouth)); young=tens(-3+2.9*w(gYoung)); roam=share(gRoam); tune=w(gTune); inside=viscera::asks(kg,warm,breath,lung,gut,brain); }
 };
 
 /// A rod while it is judged: numbers only, of a fixed size, so that tens of thousands of bodies need no memory. The full one is soma::Rod.
@@ -89,14 +90,14 @@ struct Bit {
     int parent=-1, chain=0, link=0, order=0, twin=-1; V a, b, side, up, way;
     double L=0, w=0, h=0;                         // length, half axes of the section, m
     double q=0, ro=0, ri=0, shell=0, mineral=0;    // q: share of the section that is hard; ro, ri: radii of the hard tube as shares of the whole
-    double muscle=0, fat=0, sheet=0;               // shares of the section; width of the membrane, m
+    double muscle=0, fat=0, sheet=0, air=0;        // shares of the section; width of the membrane, m; air: in lungs, room without weight
     double kg=0, hardKg=0, muscleKg=0, fatKg=0;
 };
 struct Limb { int first=0, links=0, ends=0, row=0, twin=-1; double angle=0, length=0; };       // ends: rods it splits into after its links; angle: round the trunk from the back
 struct Eye { int row=0; double angle=0, radius=0; int twin=-1; };
 struct Small {
     static constexpr int kBits=160, kLimbs=40, kEyes=8;
-    std::array<Bit,kBits> bits; int n=0, trunk=0; std::array<Limb,kLimbs> limbs; int limbCount=0; std::array<Eye,kEyes> eyes; int eyeCount=0;
+    std::array<Bit,kBits> bits; int n=0, trunk=0; std::array<double,20> breathes{}, digests{}; std::array<Limb,kLimbs> limbs; int limbCount=0; std::array<Eye,kEyes> eyes; int eyeCount=0;
     double kg=0, L=0, area=0, sheets=0, low=0, high=0, wide=0; V centre; int fold=1; bool mirror=true;       // L: of the trunk; area: of the skin with membranes on both sides; low, high: y
 };
 
@@ -139,6 +140,8 @@ inline void flesh(const double* y, Bit& b, bool trunk) {
     b.muscle=trunk ? .05+.55*upTo(y[dMuscle]-.8) : .1+.75*upTo(y[dMuscle]); b.fat=std::clamp(.2*y[dFat],0.,.5);
     const double most=trunk ? .85 : .95; if (b.q+b.muscle+b.fat>most) { const double k=std::max(0.,most-b.q)/(b.muscle+b.fat); b.muscle*=k; b.fat*=k; }
     const double core=std::sqrt(b.q); b.ro=core+(1-core)*b.shell; b.ri=std::sqrt(std::max(0.,b.ro*b.ro-b.q)); }
+/// Room for air inside: the tissues keep their amounts and take smaller shares of a wider section.
+inline void thins(Bit& b) { const double k=1-b.air; b.q*=k; b.muscle*=k; b.fat*=k; const double core=std::sqrt(b.q); b.ro=core+(1-core)*b.shell; b.ri=std::sqrt(std::max(0.,b.ro*b.ro-b.q)); }
 struct Row { double best=-1; int count=0; double angle[8], much[8]; };      // much: how far the signal is above what a bud needs
 /// Cosines and sines of the steps round a ring of 1 to 8, whole, half and finer: reckoned once.
 struct Turns { double c[9][16]{}, s[9][16]{}, fc[9][4]{}, fs[9][4]{}; Turns() { for (int m=1;m<9;++m) { for (int k=0;k<2*m;++k) { c[m][k]=dmath::cos(kPi*k/m); s[m][k]=dmath::sin(kPi*k/m); } double step=kPi/m*.5; for (int t=0;t<4;++t,step*=.5) { fc[m][t]=dmath::cos(step); fs[m][t]=dmath::sin(step); } } } };
@@ -185,19 +188,24 @@ inline void grow(const Genome& genome, const Whole& w, Small& o) {
     using namespace detail;
     const Net net(genome); double x[reads], y[does]; const int S=std::min(w.segments,20); const V X{1,0,0}; const double d=1./S, girth=.5/w.aspect;
     o.n=S; o.trunk=S; o.limbCount=0; o.eyeCount=0; const auto along=[&](int i) { return S>1 ? -1+2.*i/(S-1) : 0.; };
-    // The trunk, one long, from the mouth back.
+    // What lies inside, segment by segment (Viscera.h). The same answer that makes an outgrowth thick says here how much of the gut lies in a segment, the one that lowers an outgrowth how much of the breath.
+    // The pump sits by the breath, what clears the blood by the gut, whose blood goes there first, and the wits where the mouth and the eyes meet things first.
+    double ys[20][does], guts=0, breaths=0, room[20], from[20], mean_=0; for (int i=0;i<S;++i) { place(w,along(i),0,0,0,true,x); x[rFlank]=0; net.all(x,ys[i]); guts+=o.digests[std::size_t(i)]=dmath::exp(2.6*soft(ys[i][dGirth])); breaths+=o.breathes[std::size_t(i)]=dmath::exp(5*soft(ys[i][dSink])); }
+    for (int i=0;i<S;++i) { auto& b=o.bits[std::size_t(i)]; b=Bit{}; flesh(ys[i],b,true); const double g=o.digests[std::size_t(i)]/=guts, c=o.breathes[std::size_t(i)]/=breaths; const auto& in=w.inside;
+        const double solid=((in.gut+in.clears)*g+(in.breath+in.pump)*c+(i ? 0 : in.wits)+viscera::kLining/S)/(kFleshKg*(1-b.q-b.muscle-b.fat)), air=in.air*c; b.air=air/(solid+air); room[i]=solid+air; mean_+=(room[i]=dmath::exp(dmath::log(room[i])/3))/S; if (b.air>0) thins(b); }
+    // The trunk, one long, from the mouth back: as wide and as long everywhere as what lies there with its wall round it, for flesh that fills up swells all ways.
     V at;
     for (int i=0;i<S;++i) {
-        auto& b=o.bits[std::size_t(i)]; b=Bit{}; place(w,along(i),0,0,0,true,x); x[rFlank]=0; net.all(x,y); flesh(y,b,true);
-        const double flat=dmath::exp(.45*soft(y[dFlat])*w.belly), r=girth*dmath::exp(1.3*soft(y[dGirth])), pitch=w.stance+w.belly*1.5*soft(y[dRaise]); double sp, cp; dmath::sincos(pitch,sp,cp);
-        b.w=r*flat; b.h=r/flat; b.L=d; b.link=i; b.parent=i-1; b.way=V{0,-sp,-cp}; b.a=at; at=at+b.way*d; b.b=at; b.side=X; b.up=V{0,cp,-sp}; }
+        auto& b=o.bits[std::size_t(i)]; const double* y=ys[i];
+        const double flat=dmath::exp(.45*soft(y[dFlat])*w.belly), r=girth*room[i]/mean_, long_=d*room[i]/mean_, pitch=w.stance+w.belly*1.5*soft(y[dRaise]); double sp, cp; dmath::sincos(pitch,sp,cp);
+        b.w=r*flat; b.h=r/flat; b.L=long_; b.link=i; b.parent=i-1; b.way=V{0,-sp,-cp}; b.a=at; at=at+b.way*long_; b.b=at; from[i]=(i ? from[i-1]+.5*o.bits[std::size_t(i-1)].L : 0)+.5*long_; b.side=X; b.up=V{0,cp,-sp}; }
     // Buds. Rows keep one another off along the trunk, the strongest first.
     std::array<Row,20> rows; bool taken[20]{};
     for (int i=0;i<S;++i) ring(net,w,o.bits[std::size_t(i)],along(i),dBud,w.reach,8,rows[std::size_t(i)]);
     for (;;) {
         int best=-1; for (int i=0;i<S;++i) if (!taken[i] && rows[std::size_t(i)].best>0 && (best<0 || rows[std::size_t(i)].best>rows[std::size_t(best)].best+1e-9)) best=i;
         if (best<0) break;
-        taken[best]=true; for (int i=0;i<S;++i) if (!taken[i] && std::abs(i-best)*d<w.reach) rows[std::size_t(i)].best=-1; }
+        taken[best]=true; for (int i=0;i<S;++i) if (!taken[i] && std::fabs(from[i]-from[best])<w.reach) rows[std::size_t(i)].best=-1; }
     int fold=0; std::array<Ball,Small::kLimbs> balls;
     for (int i=0;i<S;++i) if (taken[i]) {
         const Bit trunk=o.bits[std::size_t(i)]; const auto& row=rows[std::size_t(i)]; const V ahead=trunk.way*-1; const double thick0=.35*mean(trunk.w,trunk.h);
@@ -245,11 +253,11 @@ inline void grow(const Genome& genome, const Whole& w, Small& o) {
         if (seg>=0) for (int k=0;k<best.count;++k) o.eyes[std::size_t(o.eyeCount++)]={seg,best.angle[k],0,-1};
         for (int p=0;p<o.eyeCount;++p) for (int q=p+1;q<o.eyeCount;++q) if (mirrored(Angle{o.eyes[std::size_t(p)].angle},Angle{o.eyes[std::size_t(q)].angle})) { o.eyes[std::size_t(p)].twin=q; o.eyes[std::size_t(q)].twin=p; } }
     // To the weight the genes ask for.
-    double unit=0; for (int i=0;i<o.n;++i) { const auto& b=o.bits[std::size_t(i)]; unit+=kPi*b.w*b.h*b.L*(b.q*denseHard(b.mineral)+b.muscle*kMuscleKg+b.fat*kFatKg+(1-b.q-b.muscle-b.fat)*kFleshKg); }
+    double unit=0; for (int i=0;i<o.n;++i) { const auto& b=o.bits[std::size_t(i)]; unit+=kPi*b.w*b.h*b.L*(b.q*denseHard(b.mineral)+b.muscle*kMuscleKg+b.fat*kFatKg+(1-b.q-b.muscle-b.fat-b.air)*kFleshKg); }
     const double k=power(w.kg/unit,1./3); o.kg=0; o.L=k; o.low=1e18; o.high=-1e18; o.wide=0; o.area=0; o.sheets=0; o.centre={}; double ends=0;
     for (int i=0;i<o.n;++i) {
         auto& b=o.bits[std::size_t(i)]; b.a=b.a*k; b.b=b.b*k; b.L*=k; b.w*=k; b.h*=k; b.sheet*=k; const double v=kPi*b.w*b.h*b.L; b.hardKg=v*b.q*denseHard(b.mineral); b.muscleKg=v*b.muscle*kMuscleKg; b.fatKg=v*b.fat*kFatKg;
-        b.kg=b.hardKg+b.muscleKg+b.fatKg+v*(1-b.q-b.muscle-b.fat)*kFleshKg+b.sheet*b.L*sheetThick(b.L+b.sheet,w.chitin)*kFleshKg; o.kg+=b.kg; o.centre=o.centre+(b.a+b.b)*(.5*b.kg); o.area+=2*kPi*mean(b.w,b.h)*b.L+2*b.sheet*b.L; o.sheets+=b.sheet*b.L; if (i<S) { const double end=kPi*b.w*b.h; o.area+=i ? std::fabs(end-ends) : end; ends=end; if (i==S-1) o.area+=end; }
+        b.kg=b.hardKg+b.muscleKg+b.fatKg+v*(1-b.q-b.muscle-b.fat-b.air)*kFleshKg+b.sheet*b.L*sheetThick(b.L+b.sheet,w.chitin)*kFleshKg; o.kg+=b.kg; o.centre=o.centre+(b.a+b.b)*(.5*b.kg); o.area+=2*kPi*mean(b.w,b.h)*b.L+2*b.sheet*b.L; o.sheets+=b.sheet*b.L; if (i<S) { const double end=kPi*b.w*b.h; o.area+=i ? std::fabs(end-ends) : end; ends=end; if (i==S-1) o.area+=end; }
         const double r=std::sqrt(b.side.y*b.side.y*b.w*b.w+b.up.y*b.up.y*b.h*b.h), rx=std::sqrt(b.side.x*b.side.x*b.w*b.w+b.up.x*b.up.x*b.h*b.h); o.low=std::min(o.low,std::min(b.a.y,b.b.y)-r); o.high=std::max(o.high,std::max(b.a.y,b.b.y)+r); o.wide=std::max(o.wide,2*(std::max(std::fabs(b.a.x),std::fabs(b.b.x))+rx)); }
     o.centre=o.centre*(1/o.kg); for (int i=0;i<o.limbCount;++i) o.limbs[std::size_t(i)].length*=k;
     for (int i=0;i<o.eyeCount;++i) { auto& e=o.eyes[std::size_t(i)]; const auto& b=o.bits[std::size_t(e.row)]; e.radius=w.eye*.45*std::min(b.w,b.h); }
