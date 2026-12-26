@@ -1,0 +1,50 @@
+// The machines a people works with, src/Labour.h and src/LabourForm.h: they do no more than their force allows, stand, hold and see their edge, and on Earth they come in the order they came in.
+// Run with a word to see all of them.
+#include "../src/LabourForm.h"
+#include "Peoples.h"
+
+#include <cstdio>
+#include <future>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace lb=aiverse::genesis::labour; namespace go=aiverse::genesis::goods;
+
+struct Seen { int bad=0; std::string text; std::map<std::pair<int,int>,lb::Machine> best; };
+
+static Seen look(const peoples::People& q, const std::vector<double>& when) {
+    Seen o; const auto need=[&](bool ok, const std::string& who, const char* what) { if (!ok) { ++o.bad; o.text+="FAILED "+who+": "+what+"\n"; } };
+    const auto home=aiverse::genesis::phenomena::with(q.home,q.seed); const auto story=aiverse::genesis::choice::live(home,-10000,9000); const go::Years years(home,story,q.seed);
+    go::Frame f; f.massKg=q.home.ground.bodyKg; f.heightM=1.7*std::cbrt(f.massKg/65); f.gravityG=q.home.ground.gravityG; f.loadKg=22*std::pow(f.massKg/66,.67)/f.gravityG; f.foodW=110*std::pow(f.massKg/66,.75);
+    for (const double year:when) { const auto t=years.at(year); const auto asked=lb::asked(t,f,lb::sharing(t));
+        for (const auto& a:asked) { const auto all=lb::machines(t,f,a); const auto& m=all.front(); const std::string who=std::string(q.name)+" "+std::to_string(int(year))+", "+lb::kJobSaid[std::size_t(a.job)].en; o.best[{int(year),int(a.job)}]=m;
+            need(m.no==lb::No::None && m.year<=m.bareYear*1.0001 && std::isfinite(m.year),who,"worse than bare hands"); char line[400]; std::snprintf(line,sizeof line,"%-46s %8.0f kg %9.0f W, %.2f wide, r %.2f, %s\n",who.c_str(),m.kg(),m.watts,m.wide,m.r,lb::told(m,false).c_str()); o.text+=line; if (!m.id) continue;
+            const double g=t.state.ground.gravityG*9.80665; const auto &body=t.of(m.body), &edge=t.of(m.edge); need(body.price>0 && edge.price>0,who,"of a stuff nobody has"); need(edge.hard*1.001>=.375*a.hard,who,"an edge that gives way before the matter does");
+            // What leaves the machine is not more than went in: matter taken off at its own toughness, with half the chips as thick as may be.
+            if (a.lies==lb::Lies::Hangs) need(m.flow*g*a.high<=m.watts*1.001,who,"raises more than its force can"); else if (a.job!=lb::Job::Reap) need(m.flow*a.tough*.8<=m.watts*1.001,who,"cuts more than its force can");
+            if (a.lies==lb::Lies::Field && !m.beast && m.crew && m.fuel!=lb::Fuel::Food && m.foot!=lb::Foot::Thread) need(m.pull<=(m.kg()+m.holdKg+f.massKg*1.4)*g*1.2,who,"pulls harder than its feet can hold");
+            need(m.fuel!=lb::Fuel::Town || a.lies==lb::Lies::Fed || a.lies==lb::Lies::Hangs || m.foot==lb::Foot::Thread,who,"the force of the town in the field without a thread");
+            const auto r=lb::form(m,a,t,f); need(r.can,who,"no form"); if (!r.can || (a.lies!=lb::Lies::Field && a.lies!=lb::Lies::Face)) continue;
+            double weight=0, moment=0, high=0; for (const auto& i:r.items) { weight+=i.kg; moment+=i.kg*i.x; high+=i.kg*(i.z+i.h/2); need(i.l>0 && i.w>0 && i.h>0,who,"a thing of no size"); }
+            for (std::size_t i=0;i<r.items.size();++i) for (std::size_t j=i+1;j<r.items.size();++j) need(std::fabs(r.items[i].x-r.items[j].x)>(r.items[i].l+r.items[j].l)*.5-.12*std::max(1.,std::cbrt(m.kg()/400)),who,"two things in one place");
+            if (m.kg()>400) { weight+=m.toolKg; moment+=m.toolKg*r.edgeX; const double at=moment/weight, reach=r.front-r.rear; need(at>r.rear-.05*reach && at<r.front+.05*reach,who,"falls on its nose"); need(high/weight*.3<r.half,who,"falls on its side"); }
+            for (const auto& b:r.beam) need(std::isfinite(b[1]) && b[1]>0 && b[1]<2.5,who,"a beam of no sense"); } }
+    return o;
+}
+
+int main(int argc, char**) {
+    int bad=0; const auto need=[&](bool ok, const char* what) { if (!ok) { ++bad; std::printf("FAILED: %s\n",what); } };
+    const auto& all=peoples::all(); const std::vector<std::vector<double>> when{{-2900,-2100},{1500,2600},{-3000,6000},{-1000,1300,1850,1950}}; std::vector<std::future<Seen>> going; for (std::size_t i=0;i<when.size();++i) going.push_back(std::async(std::launch::async,[&,i] { return look(all[i],when[i]); }));
+    std::vector<Seen> seen; for (auto& g:going) { seen.push_back(g.get()); bad+=seen.back().bad; if (argc>1 || seen.back().bad) std::fputs(seen.back().text.c_str(),stdout); }
+    const auto& earth=seen[3].best; const auto at=[&](int y, lb::Job j) { return earth.at({y,int(j)}); };
+    { int bare=0; for (int j=0;j<lb::kJobs;++j) bare+=!earth.at({-1000,j}).id; need(bare>=5,"Earth, −1000: machines before their time"); }
+    need(at(1300,lb::Job::Till).beast && at(1300,lb::Job::Till).stroke==lb::Stroke::Drag,"Earth, 1300: no plough behind beasts");
+    need(!at(1850,lb::Job::Till).beast && at(1850,lb::Job::Till).id,"Earth, 1850: no force on the field");
+    { const auto m=at(1950,lb::Job::Till); need(m.fuel==lb::Fuel::Burn && m.rides && m.kg()>2000 && (m.foot==lb::Foot::Belt || m.foot==lb::Foot::Wheel),"Earth, 1950: no tractor"); }
+    need(at(1950,lb::Job::Reap).stroke==lb::Stroke::Squeeze && at(1950,lb::Job::Husk).stroke==lb::Stroke::Squeeze,"Earth, 1950: neither a comb cutter nor a roller mill");
+    { std::set<int> kinds; for (int j=0;j<lb::kJobs;++j) { const auto& m=earth.at({1950,j}); kinds.insert(int(m.stroke)*8+int(m.foot)); } need(kinds.size()>=5,"different works, the same machine"); }
+    { double kg=0, light=0; for (int j=0;j<lb::kJobs;++j) { kg+=seen[0].best.at({-2100,j}).kg(); light+=seen[2].best.at({6000,j}).kg(); } need(kg>4*light,"where little weighs, machines are as heavy as where much does"); }
+    if (argc<2) std::puts(bad ? "labour: FAILED" : "labour: ok"); return bad ? 1 : 0;
+}

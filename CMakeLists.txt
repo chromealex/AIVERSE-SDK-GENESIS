@@ -1471,6 +1471,10 @@ add_test(NAME ride COMMAND ride)
 # What carries the loads of a settlement, out of its streets and what its people can make (src/CartOf.h, docs/cart.md).
 add_executable(cart tests/Cart.cpp)
 add_test(NAME cart COMMAND cart)
+# The machines a people works with on the field, in the pit, in the workshop and on the building ground (src/Labour.h, src/LabourForm.h, docs/labour.md).
+add_executable(labour tests/Labour.cpp)
+target_link_libraries(labour PRIVATE Threads::Threads)
+add_test(NAME labour COMMAND labour)
 add_executable(devise tests/Devise.cpp)
 add_test(NAME devise COMMAND devise)
 # Clocks, reckoning and things that mind themselves, out of physics (src/Automat.h, docs/automat.md).
