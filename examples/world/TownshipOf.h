@@ -41,7 +41,7 @@ public:
           auto s=sunken(land_,h,people.land,year,o.plan,o.homes,numbers_,o.dayHours); auto d=diggings(land_,h,people.land,life,year,o.plan,numbers_,s.share); trail(d,o.plan,o.homes,year,h.folk.heightM); o.works=std::move(d.works); o.works.insert(o.works.end(),s.works.begin(),s.works.end()); o.house=s.cost; o.digs=std::move(d.all);
           const auto w=openings(land_,o.homes,year); o.works.insert(o.works.end(),w.begin(),w.end());
           planet::Work look; for (int i=0;i<3;++i) { const auto at=std::size_t(i); look.soil[i]=float(l.soil[at]); look.under[i]=float(std::min(1.35*l.soil[at]+.25*l.rock[at],.6)); look.rock[i]=float(std::clamp(l.leaf[at],0.,1.)); } const auto led=waterings(land_,h,people.land,life,year,o.plan,numbers_,o.digs); for (auto& q:o.homes.plots) if (q.kind==abode::Kind::Field) { q.wealth=.7; for (std::size_t i=0;i<led.plots.size() && i<led.plan.share.size();++i) if (o.plan.plots[std::size_t(led.plots[i])].id==q.id) q.wealth=std::max(led.plan.share[i],0.); } const auto runs=leads(led,o.plan,land_,look); o.works.insert(o.works.end(),runs.begin(),runs.end()); }
-        o.tools={}; if (!o.folk.hive && !city && !o.plan.plots.empty()) o.tools=machines(h,year,o);
+        o.tools={}; if (!o.folk.hive && !o.homes.plots.empty()) o.tools=machines(h,year,o);
         bodies(in,o); o.worn.clear(); if (o.homes.radius<1200 && o.homes.works.empty() && !o.homes.whole) {      // their day still goes by the plan, not by the houses they came to: no trace of it where nothing stands
             Dwellers d; d.dig(o.pit()); d.set(o.plan,o.era,o.folk,Customs::of(o.folk,o.ways,o.dayHours,o.locked),year); o.worn=d.worn(o.homes.radius*Township::kRound,Township::kWorn); } return true;
     }
@@ -59,7 +59,9 @@ private:
     /// What works for them besides their hands, on the ground as they have dug it.
     works::Works machines(const nation::History& h, double year, const Township& o) const {
         const double R=land_.radius(); const auto up=o.plan.dir; const auto dir=[&](double x, double z) { return vec(nation::over(up,R,x,z)); }; const auto ground=[&](double x, double z) { const auto d=dir(x,z); const double y=land_.height(d,1); return y>land_.water(d,4)+.1 ? y : NAN; };
-        const planet::Work* pit=nullptr; double px=0, pz=0; for (const auto& d:o.digs) if (d.crew>0 && d.pit>=0 && std::size_t(d.pit)<o.works.size()) { pit=&o.works[std::size_t(d.pit)]; px=d.x; pz=d.z; } return works::worksOf(h,year,o.plan,ground,pit,px,pz);
+        const planet::Work* pit=nullptr; double px=0, pz=0; for (const auto& d:o.digs) if (d.crew>0 && d.pit>=0 && std::size_t(d.pit)<o.works.size()) { pit=&o.works[std::size_t(d.pit)]; px=d.x; pz=d.z; } 
+        std::vector<works::Lot> lots; std::vector<works::Lane> lanes; for (const auto& q:o.homes.plots) if (q.built<=year && q.gone>year && int(q.kind)<nation::kKinds) lots.push_back({nation::Kind(int(q.kind)),std::uint32_t(q.id),q.x,q.y,q.width,q.depth,planet::kPi/2-q.heading,q.progress}); for (const auto& w:o.homes.works) if (year>=w.from && year<w.to) lots.push_back({nation::Kind::Home,0,w.x,w.y,8,8,0,1});
+        for (const auto& w:o.homes.ways) if (w.built<=year && w.gone>year) for (std::size_t i=0;i+1<w.line.size();++i) lanes.push_back({w.line[i][0],w.line[i][1],w.line[i+1][0],w.line[i+1][1],w.width/2}); return works::worksOf(h,year,o.plan,lots,lanes,ground,pit,px,pz);
     }
     /// The city of a hive is one body (AbodeHive.h): instead of houses on plots it has a reach, by the age of the people and by how many live there. The plan keeps its number, place and people.
     static void hived(Township& o) {

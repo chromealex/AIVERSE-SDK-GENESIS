@@ -22,7 +22,7 @@ struct Model { std::vector<hamlet::Point> points; std::vector<std::uint32_t> ind
 /// Who tends one: ahead of its middle, to its left and up from the ground, metres; turn: where they look against the way it looks.
 struct Hand { enum Does : std::int32_t { Tends, Sits, Walks, Draws }; std::int32_t does=Tends; float ahead=0, left=0, up=0, turn=0; };      // Draws: a beast in front of it
 struct Post {
-    std::int32_t model=0, job=0, plot=-1, hands=0, lanes=0; double x=0, z=0, turn=0;                  // turn: radians from north towards east. In a field x and z are its middle
+    std::int32_t model=0, job=0, plot=-1, hands=0, lanes=0, goes=0; double x=0, z=0, turn=0;                  // turn: radians from north towards east. In a field x and z are its middle; goes: on feet of its own, so it lies as the ground does
     double run=0, wide=0, pace=0, rate=0, back=0, front=0, side=0, tall=0; std::array<Hand,6> hand{};    // run: half of a lane; wide: from lane to lane; pace: m/s; rate: radians of work a second; back, front, side: how far it reaches
 };
 struct Works { std::vector<Model> models; std::vector<Post> posts; };
