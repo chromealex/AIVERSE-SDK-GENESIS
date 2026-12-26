@@ -142,6 +142,7 @@ Labels:
 | Coats, colour strategy, sex and age | `coat` | experimental | [coat.md](coat.md) *RU*, [tutorial 6](tutorials/06-look-and-sound.md) |
 | Voices, steps and wings | `voice` | experimental | [voice.md](voice.md) *RU*, [tutorial 6](tutorials/06-look-and-sound.md) |
 | Eyes, ears, echo and voice | `src/Senses.h` | experimental | [senses.md](senses.md) *RU* |
+| Face, gestures and manners of a people, out of its body and senses | `src/Signals.h` | experimental | [manners.md](manners.md) *RU* |
 | Pollinators, mutualisms, parasites | `symbiosis` | experimental | [symbiosis.md](symbiosis.md) *RU*, [tutorial 7](tutorials/07-hidden-life.md) |
 | The sea by depth | `depths` | experimental | [depths.md](depths.md) *RU*, [tutorial 7](tutorials/07-hidden-life.md) |
 | Swarms of small animals | `microfauna` | experimental | [microfauna.md](microfauna.md) *RU*, [tutorial 7](tutorials/07-hidden-life.md) |

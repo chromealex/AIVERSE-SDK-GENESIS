@@ -21,6 +21,7 @@
 #include "CreatureEye.h"
 #include "WildKin.h"
 #include "Paces.h"
+#include "Manner.h"
 #include <functional>
 #include "CreatureNoise.h"
 
@@ -144,6 +145,7 @@ struct Genome {
     int roll=0; double wheel=0, wheelWide=0, wheelBase=0;      // a body that rolls (CreatureRoll.h): 1 closes to a ring, 2 a ball in the wind, 3 rides on two nuts; of such a nut: radius, width, metres from one to the other
     int pipes=0, feelers=0, fans=0, ocelli=0; double pipe=0, feeler=0, fan=0, sac=0; V leaf{.10,.16,.04}; double tusk=0, coat=0; int tusks=1;      // CreatureStrange.h: chimneys, soft arms round the mouth, pairs of leaves, pairs of small eyes; their lengths in metres, the bladder against the skull; the colour that eats light; CreatureWool.h: length of the tusks and of the hanging hair, metres, and pairs of tusks
     int tailForm=0, nip=0, brood=0, coils=1; double tailSize=0, comb=0, spade=0, probe=0, web=0, gills=0, coil=0;      // CreatureTools.h: what a trade asks for; lengths in metres
+    Manner manner;                     // of a people: how it shows what it feels, meets, looks (Signals.h)
     double grain=0, sign=-1;           // of a coat worked out by Cloak.h: metres from one mark to the next, 0: by lot; 0..1: how much of the accent is shown as the sign of the kind, below 0: as ever
 };
 
@@ -772,6 +774,7 @@ struct Maker {
 #include "UprightBody.h"
 #include "WildBody.h"
 #include "MindBody.h"
+#include "MoodPoses.h"
 #include "MindBand.h"
 #include "Garb.h"
 namespace aiverse::genesis::creature {

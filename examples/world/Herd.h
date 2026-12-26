@@ -318,7 +318,7 @@ private:
         gfx::BufferHandle vb, ib, farVb, farIb; gfx::TextureHandle tex[3], small[3];      // the fine part comes and goes, the light one stays while anybody is near
         bool light=false, close=false; double unseen=0, asked=0;
         int finest() const { return vb.valid() ? 0 : kFine; }
-        Level levels[kCopies]; Tread::Rig rig; std::vector<Prints::Foot> feet; double leg=0; Crawl::Rig crawl; Moves moves; Guard guard; std::vector<int> neck, nose, tail, ears; Tail swing; std::vector<std::vector<int>> stalks; float3 across{0,0,1}; int head=-1, back=-1, walk=-1, fly=-1, glide=-1, idle=-1, work=-1, curl=-1; int busy[5]{-1,-1,-1,-1,-1}; int trade(Deed d) const { return d>=Deed::Carry ? busy[int(d)-int(Deed::Carry)] : -1; }
+        Level levels[kCopies]; Tread::Rig rig; std::vector<Prints::Foot> feet; double leg=0; Crawl::Rig crawl; Moves moves; Guard guard; std::vector<int> neck, nose, tail, ears; Tail swing; std::vector<std::vector<int>> stalks; float3 across{0,0,1}; int head=-1, back=-1, walk=-1, fly=-1, glide=-1, idle=-1, work=-1, curl=-1; int busy[10]{-1,-1,-1,-1,-1,-1,-1,-1,-1,-1}; int trade(Deed d) const { return d>=Deed::Carry ? busy[int(d)-int(Deed::Carry)] : -1; }
         Rolling::As as=Rolling::As::None; std::vector<int> wheels; double wheel=0, base=0;      // bones that turn as it rolls, metres from their middle to the ground, half the way between the first and the last of them
         std::vector<mat4> beats[kDeeds][kBeats];     // bones of the smallest copy, made once for every deed
         bool dressed() const { return small[0].valid() && small[1].valid() && small[2].valid(); }
@@ -446,7 +446,7 @@ private:
             Tread::leg(m,i,k.rig); if (starts(n,"grip")) k.rig.straight=.994;
             if (const auto& s=m.nodes[std::size_t(i)].name; s.rfind("stalk",0)==0) { const auto n=std::size_t(std::atoi(s.c_str()+5)); if (n<32) { if (k.stalks.size()<=n) k.stalks.resize(n+1); k.stalks[n].push_back(i); } }
         }
-        for (int i=0;i<int(m.clips.size());++i) { const auto& n=m.clips[std::size_t(i)].name; if (n=="Walk") k.walk=i; if (n=="Fly") k.fly=i; if (n=="Glide") k.glide=i; if (n=="Idle") k.idle=i; if (n=="Work") k.work=i; if (n=="Curl") k.curl=i; for (const auto& [d,s]:{std::pair{Deed::Carry,"Carry"},{Deed::Dig,"Dig"},{Deed::Build,"Build"},{Deed::Sit,"Sit"},{Deed::Talk,"Talk"}}) if (n==s) k.busy[int(d)-int(Deed::Carry)]=i; }
+        for (int i=0;i<int(m.clips.size());++i) { const auto& n=m.clips[std::size_t(i)].name; if (n=="Walk") k.walk=i; if (n=="Fly") k.fly=i; if (n=="Glide") k.glide=i; if (n=="Idle") k.idle=i; if (n=="Work") k.work=i; if (n=="Curl") k.curl=i; for (const auto& [d,s]:{std::pair{Deed::Carry,"Carry"},{Deed::Dig,"Dig"},{Deed::Build,"Build"},{Deed::Sit,"Sit"},{Deed::Talk,"Talk"},{Deed::Greet,"Greet"},{Deed::Threat,"Threat"},{Deed::Fear,"Fear"},{Deed::Play,"Play"},{Deed::Rest,"Rest"}}) if (n==s) k.busy[int(d)-int(Deed::Carry)]=i; }
         for (int i=0;i<int(m.nodes.size());++i) if (const auto& n=m.nodes[std::size_t(i)].name;n=="hub" || starts(n,"wheel")) { k.wheels.push_back(i); k.as=n!="hub" ? Rolling::As::Rider : k.curl>=0 ? Rolling::As::Hoop : Rolling::As::Ball; }
         if (k.as!=Rolling::As::None) { std::vector<mat4> w=world; if (k.as==Rolling::As::Hoop) { Pose p=k.rest; aiverse::render::sampleClip(m.clips[std::size_t(k.curl)],m.clips[std::size_t(k.curl)].duration*.5f,p); aiverse::render::worldMatrices(m,p,w); } k.wheel=w[std::size_t(k.wheels[0])].at(1,3); for (int n:k.wheels) k.base=std::max(k.base,std::fabs(double(at(n).z))); }
         if (!k.tail.empty()) {      // it swings to the sides, whichever way it points: about the axis across it, never about its own length
@@ -524,6 +524,8 @@ private:
         if (lies && d==Deed::Lie) for (int n:k.neck) turn(k,p,n,yaw(.35f*each*slow)*pitch(.10f*each));
         if (d==Deed::Look) { const float side=std::sin(t*.23f+s*1.7f); const float a=.55f*std::clamp(side*2.2f,-1.f,1.f); for (int n:k.neck) turn(k,p,n,yaw(a/float(k.neck.size()))); if (!k.neck.empty()) turn(k,p,k.neck[0],pitch(-.12f)); }
         if (d==Deed::Stand) for (int n:k.neck) turn(k,p,n,yaw(.05f*slow));
+        // The head goes to what it looks at: the neck does most, the head the rest; eyes on stalks leave a quarter of it to the neck.
+        if (b.gaze!=0 || b.nod!=0) { const float g=b.stalks && !k.stalks.empty() ? .25f*b.gaze : b.gaze; for (int n:k.neck) turn(k,p,n,yaw(.45f*each*g)*pitch(.4f*each*b.nod)); if (k.head>=0) turn(k,p,k.head,yaw((k.neck.empty() ? .9f : .55f)*g)*pitch(.6f*b.nod)); if (b.stalks) for (const auto& s:k.stalks) for (std::size_t i=0;i<s.size() && i<2;++i) turn(k,p,s[i],yaw(.35f*b.gaze)); }
         const float reach=d==Deed::Graze ? 1.f : .25f;
         for (std::size_t i=0;i<k.nose.size();++i) { turn(k,p,k.nose[i],pitch((.05f*quick+(i>1 ? .16f*reach*std::sin(t*.9f+s) : 0)))); turn(k,p,k.nose[i],quat::axisAngle({0,0,1},.06f*std::sin(t*.8f+s-float(i)*.6f))); }
         for (std::size_t i=0;i<k.tail.size();++i) if (const double a=k.swing.turn(b.id,t,i,k.tail.size());a!=0) turn(k,p,k.tail[i],quat::axisAngle(k.across,float(a)*(steps ? .4f : lies ? 0.f : 1.f)));      // the walk moves it by itself

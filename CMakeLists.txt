@@ -192,7 +192,7 @@ list(APPEND files Coat.h)
 # What peoples like: ornament, whole houses (docs/taste.md, docs/liking.md).
 list(APPEND files Taste.h Liking.h Mass.h Fabric.h Wear.h)
 # Generated animals for games: kinds, bodies, pictures, .glb (docs/wildlife.md).
-list(APPEND files Bestiary.h Cloak.h CloakSky.h CloakKin.h CloakSoma.h Abodes.h Adrift.h Felt.h Vents.h Toil.h Course.h Discoveries.h Throng.h Own.h Hominid.h Upright.h UprightBody.h Tresses.h WildKin.h WildBody.h Tailor.h Attire.h Minds.h Wits.h MindBody.h MindStone.h MindShell.h Skeleton.h SkeletonSoma.h SkeletonLimbs.h SkeletonTrunk.h SkeletonJaw.h Face.h Salts.h MindBand.h Builds.h Rollers.h Shelled.h Spiny.h Strange.h Bargain.h Woolly.h Trades.h Creature.h CreatureTools.h CreatureArmour.h CreatureRoll.h CreatureStrange.h CreatureWool.h CreatureEye.h CreatureLimb.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Swimming.h SeaArmour.h Png.h GameGlb.h Wildlife.h
+list(APPEND files Bestiary.h Cloak.h CloakSky.h CloakKin.h CloakSoma.h Abodes.h Adrift.h Felt.h Vents.h Toil.h Course.h Discoveries.h Throng.h Own.h Hominid.h Upright.h UprightBody.h Tresses.h WildKin.h WildBody.h Tailor.h Attire.h Minds.h Wits.h MindBody.h Manner.h Signals.h SignalsOf.h MoodPoses.h MindStone.h MindShell.h Skeleton.h SkeletonSoma.h SkeletonLimbs.h SkeletonTrunk.h SkeletonJaw.h Face.h Salts.h MindBand.h Builds.h Rollers.h Shelled.h Spiny.h Strange.h Bargain.h Woolly.h Trades.h Creature.h CreatureTools.h CreatureArmour.h CreatureRoll.h CreatureStrange.h CreatureWool.h CreatureEye.h CreatureLimb.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Swimming.h SeaArmour.h Png.h GameGlb.h Wildlife.h
   Flora.h FloraBlade.h FloraFlesh.h FloraGrow.h FloraLeaf.h FloraRind.h FloraWood.h Herbarium.h WildFlora.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
@@ -508,6 +508,15 @@ foreach(mode IN ITEMS 0 1)
     # Peoples under the ice of a moon, in the clouds of a giant, at a small and at a great pull (src/Abodes.h, src/Minds.h).
     add_executable(people_bodies tests/PeopleBodies.cpp)
     add_test(NAME people_bodies COMMAND people_bodies)
+    # With what a people greets, threatens, is afraid and plays, against 29 beasts of the Earth, and the clips of it on bodies of 700 planets (src/Signals.h, src/MoodPoses.h).
+    foreach(what signals manners)
+        string(SUBSTRING ${what} 0 1 first)
+        string(TOUPPER ${first} first)
+        string(SUBSTRING ${what} 1 -1 rest)
+        add_executable(people_${what} "tests/${first}${rest}.cpp")
+        add_test(NAME people_${what} COMMAND people_${what})
+        set_tests_properties(people_${what} PROPERTIES TIMEOUT 300)
+    endforeach()
     # Who is told of in a history is who a visitor sees there (src/Kinfolk.h).
     add_executable(kinfolk tests/Kinfolk.cpp)
     add_test(NAME kinfolk COMMAND kinfolk)
