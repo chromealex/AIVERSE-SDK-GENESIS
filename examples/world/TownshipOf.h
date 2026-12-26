@@ -21,6 +21,12 @@ public:
     Townships(const planet::Surface& s, const std::string& numbers, int moons=0, bool limbs_=false) : text(numbers), limbs(limbs_), numbers_(text), land_(planet::Delve::untouched(s)), people(peopled(land_,text,moons,limbs_)) {}      // limbs: a city of theirs is shown, whatever body they have
     const std::string text; const bool limbs=false;
     bool any() const { return people.history.any; }
+    /// Where such a town lies and how many live there, and lived a hundred years before; false: there is none.
+    bool lies(int index, double year, planet::Vec& up, double& now, double& before) const {
+        if (!any()) return false; const auto& h=people.history; const auto towns=[&](double y) { std::vector<nation::Town> by; for (const auto& t:nation::at(h,y).towns) if (t.body==0 && t.population>0) by.push_back(t); std::stable_sort(by.begin(),by.end(),[](const auto& a, const auto& b) { return a.population>b.population; }); return by; };
+        const auto all=towns(year); if (index<0 || std::size_t(index)>=all.size()) return false; const auto& t=all[std::size_t(index)]; up=planet::normalize({t.dir.x,t.dir.y,t.dir.z}); now=t.population; before=0; for (const auto& q:towns(year-100)) if (q.id==t.id) before=q.population; return true;
+    }
+    const planet::Surface& ground() const { return land_; }
     /// index: which of the towns that live in that year, the most peopled first.
     bool of(int index, double year, Township& o, int way=-1, const abode::Found* found=nullptr) const {      // way: abode::Manner of another people, to see what theirs would be built of here; found: houses they came to by themselves, in the years these stand; a whole city of them also where a hive lives (AbodeHive.h)
         if (!any()) return false; const auto& h=people.history; const auto now=nation::at(h,year); std::vector<const nation::Town*> by; for (const auto& t:now.towns) if (t.body==0 && t.population>0) by.push_back(&t);
@@ -35,7 +41,7 @@ public:
         for (int i=0;i<3;++i) { const auto n="."+std::to_string(i); const auto at=std::size_t(i); l.soil[at]=j.number("ground.soil"+n,l.soil[at]); l.rock[at]=j.number("ground.rock"+n,l.rock[at]); l.leaf[at]=j.number("plants.ground.leafColor"+n,l.leaf[at]); }
         if (way>=0) o.build.way=way; l.place=abode::place(j,h,life,year); abode::hands(l,h); l.known=true; if (o.folk.hive) hived(o); else o.homes.dress=tastes_.of(j,h,people.land.radius,life,year,l,o.build); const bool model=found && !o.folk.hive && found->at(year); if (model) { const planet::Vec up=planet::normalize(o.homes.up), x=planet::normalize(planet::cross(std::fabs(up.y)<.9999 ? planet::Vec{0,1,0} : planet::Vec{1,0,0},up)), y=planet::cross(up,x); const double R=land_.radius();
             const auto high=[&](double a, double b) { return land_.height(planet::normalize(up*R+x*a+y*b),2); }; found->into(o.homes,year,std::clamp(h.folk.band,1,30),o.build.way==int(abode::Manner::Built),[&](double a, double b, double r) { double lo=1e9, hi=-1e9; for (int k=0;k<4;++k) { const double g=high(a+(k&1 ? r : -r)*.7,b+(k&2 ? r : -r)*.7); lo=std::min(lo,g); hi=std::max(hi,g); } return (hi-lo)/(2*r); }); }
-        const bool city=model && found->place.people>0; if (city) settled(*found,o);
+        const bool city=model && found->place.people>0; if (city) settled(*found,o); else if (model && found->place.known()) { o.homes.up=planet::direction(found->place.lat,found->place.lon); o.plan.dir={o.homes.up.x,o.homes.up.y,o.homes.up.z}; }      // where in the land about the town its houses came to stand
         if (o.folk.hive) { o.works.clear(); o.digs.clear(); } else if (!o.homes.works.empty()) { o.works=openings(land_,o.homes,year); if (city) std::erase_if(o.works,[](const planet::Work& w) { return w.deep<=0; }); } else if (!o.homes.whole) {      // the ground asks every work at every point: of a city only what is dug      // pits and courts of the plan belong to its houses
           auto s=sunken(land_,h,people.land,year,o.plan,o.homes,numbers_,o.dayHours); auto d=diggings(land_,h,people.land,life,year,o.plan,numbers_,s.share); trail(d,o.plan,o.homes,year,h.folk.heightM); o.works=std::move(d.works); o.works.insert(o.works.end(),s.works.begin(),s.works.end()); o.house=s.cost; o.digs=std::move(d.all);
           const auto w=openings(land_,o.homes,year); o.works.insert(o.works.end(),w.begin(),w.end());
