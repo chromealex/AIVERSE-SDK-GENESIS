@@ -203,7 +203,7 @@ def build(bin_dir, folder, req, log):
         log("  evolution: a deep envelope has no surface to follow, skipped")
         return False
     today = json.loads((globe_dir / "globe.json").read_text(encoding="utf-8"))
-    seed = re.search(r'"seed":(\d+)', (globe_dir / "globe.json").read_text(encoding="utf-8")).group(1)
+    seed = re.search(r'"seed":"?(\d+)', (globe_dir / "globe.json").read_text(encoding="utf-8")).group(1)
     name = req.get("planet") or (req.get("exoplanet") or {}).get("planet") or ""
     age, life, a = now["ageGyr"], now["mainSequenceGyr"], now["semiMajorAU"]
     solar = name in FACTS

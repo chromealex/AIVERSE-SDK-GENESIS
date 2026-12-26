@@ -2,6 +2,7 @@
 // What carries the loads of a settlement (Haul.h), counted from numbers: no model is loaded, and nothing is taken from our own carts and ships. Bustle.h draws them.
 // Metres for a body of 1.72 m, x forward, y to the left, z up. A wheel, a leg and a rod turn or stretch as a whole, so each is a part of its own.
 #include "HamletKit.h"
+#include "../../src/Cart.h"
 #include "../../src/Nation.h"
 #include <array>
 #include <map>
@@ -17,7 +18,7 @@ constexpr Any as(Stuff s) { return {std::uint8_t(s)}; }
 constexpr double kPi=planet::kPi;
 
 /// Baskets: on the back of a tame beast. Rod: a metre along x, stretched to a thread, a leg, a mast. Mast: the arm over the road, its thread points at y 0. Mouth: of a burrow, its way out along x.
-enum Part { kRim, kHoop, kBody, kLeg, kFoot, kBaskets, kPod, kRod, kArm, kGlider, kCapsule, kMouth, kSled, kHull, kSail, kCargo, kJar, kPack, kSheaf, kParts };      // from kJar on: what people bear; a metre is a metre, they come in the size of who bears them
+enum Part { kRim, kHoop, kBody, kLeg, kFoot, kBaskets, kPod, kRod, kArm, kGlider, kCapsule, kMouth, kSled, kHull, kSail, kBed, kWheel, kCargo, kJar, kPack, kSheaf, kParts };      // from kJar on: what people bear; a metre is a metre, they come in the size of who bears them
 constexpr double kRimR=1.18;        // of the wheel
 
 /// Colours of what a craft makes: shares of light given back, linear.
@@ -28,6 +29,12 @@ inline Hues hues(nation::Craft c) {
         case K::Spun: return {{.62,.58,.50,.5},{.34,.20,.36,.5},{.70,.66,.60,.3},{.60,.57,.52,.3},{.62,.70,1,1}}; case K::Frozen: return {{.52,.66,.74,.9},{.18,.30,.40,.8},{.44,.40,.36,.1},cord,{.55,.90,1,1}};
         case K::Carved: return {{.40,.33,.26,.2},{.20,.16,.13,.3},{.40,.26,.17,.1},cord,{1,.75,.36,1}}; default: return {{.60,.48,.44,.75},{.24,.42,.42,.7},{.38,.44,.34,.2},{.26,.30,.22,.2},{.25,.85,.95,1}}; }
 }
+/// Of goods::Make: what each looks like as it is worked, the last its gleam. GIVEN(stuff-hues): to come out of the stuffs of their own planet (Matter.h).
+inline Colour hueOf(int make, Colour other) {
+    static constexpr Colour all[]{{.34,.23,.12,.2},{.45,.40,.20,.15},{.68,.62,.48,.45},{.36,.22,.13,.2},{.24,.24,.25,.3},{.44,.38,.31,.1},{.22,.33,.13,.45},{.70,.66,.56,.3},{.60,.60,.50,.6},{.20,.20,.21,.85},{.52,.24,.12,.85},{.58,.60,.62,.85},{.34,.48,.50,1},{.045,.047,.05,.8},{.62,.70,.76,1}}; return make>=0 && make<15 ? all[make] : other;
+}
+/// Of a people and of what its carrier is made of: the skin of the one, the ropes and rails of the other.
+inline Hues hues(nation::Craft craft, const aiverse::genesis::cart::Cart& c) { auto h=hues(craft); if (c.known && c.hull>=0) { const auto own=h.shell; h.shell=hueOf(c.hull,h.shell); h.trim=c.way>=0 ? hueOf(c.way,h.trim) : own; } return h; }
 inline Colour dim(Colour c, double k) { return c*k; }
 
 /// A ring round the y axis: its section is given by half its width and its thickness.
@@ -76,6 +83,16 @@ inline Mesh pod(const Hues& h, bool strong) {
     m.sheet(30,14,[&](double u, double v) { return skin(u,v,1); },h.woven,as(kWoven),[](int i, int j) { return j>=6 && j<=10 && ((i>=5 && i<=9) || (i>=20 && i<=24)); }); m.lit(.35,.5,.3,.5); m.sheet(24,10,[&](double u, double v) { return skin(1-u,v,.95); },h.woven*.45,as(kInner),[](int i, int j) { return j>=4 && j<=8 && ((i>=4 && i<=8) || (i>=15 && i<=19)); }); m.lit(1,0,.3,.5);
     for (int i=0;i<8;++i) { V p=skin(i/8.,.02,1.02); for (int k=1;k<=10;++k) { const V q=skin(i/8.,.02+.96*k/10,1.02); m.pipe(p,q,.017,h.cord,as(kCord),5); p=q; } } lamp(m,{0,0,Z-H-.07},.075,h); return m;
 }
+/// The same in the size and of the stuff the model gives it (Cart.h): ribs as far apart as the skin bears itself, round where the skin is only pulled, flat where it is of boards, a door on either side.
+inline Mesh pod(const Hues& h, const aiverse::genesis::cart::Cart& c) {
+    Mesh m; const double L=c.longM/2, W=c.wideM/2, H=c.highM/2, Z=-.55-H, power=1-.78*c.flat, t=std::max(.012,.018*c.wideM); const auto bent=[&](double q) { return std::copysign(std::pow(std::fabs(q),power),q); };
+    const int ribs=std::clamp(int(std::lround(2*L/c.span)),2,12), beams=std::clamp(int(std::lround(kPi*(W+H)/c.span)),4,14); const auto skin=[&](double u, double v, double out) { const double a=2*kPi*u, b=kPi*(v-.5), r=bent(std::cos(b))*out; return V{L*out*bent(std::sin(b)),W*r*bent(std::cos(a)),Z+H*r*bent(std::sin(a))}; };
+    m.lit(1,0,.3,.5); for (int s:{-1,1}) { const double x=s*L*.45; m.turned({x,-.05,.075},{0,1,0},{{0,0},{.11,0},{.075,.03},{.075,.07},{.11,.10},{0,.10}},14,h.trim,as(kShell)); m.pipe({x,.07,.075},{x,.05,-.30},t*1.3,h.trim,as(kShell),6); m.pipe({x,.05,-.30},{x,0,skin(.25,.5+.15*s,1).z},t*1.3,h.trim,as(kShell),6); }
+    const auto door=[](int i, int j) { return j>=6 && j<=9 && (i<=2 || i>=30 || (i>=13 && i<=18)); }; m.sheet(32,16,[&](double u, double v) { return skin(u,v,1); },h.shell,as(kShell),door); m.lit(.35,.4,.3,.5); m.sheet(32,16,[&](double u, double v) { return skin(1-u,v,.95); },h.woven*.45,as(kInner),[&](int i, int j) { return door(31-i,j); }); m.lit(1,0,.3,.5);
+    for (int i=0;i<ribs;++i) { const double q=-1+2*(i+.5)/ribs, v=.5+std::asin(std::copysign(std::pow(std::fabs(q),1/power),q))/kPi; V p=skin(0,v,1.01); for (int k=1;k<=24;++k) { const V n=skin(k/24.,v,1.01); m.pipe(p,n,t,h.trim,as(kShell),5); p=n; } }
+    for (int i=0;i<beams;++i) { const double u=(i+.5)/beams; V p=skin(u,.04,1.01); for (int k=1;k<=10;++k) { const V n=skin(u,.04+.92*k/10,1.01); m.pipe(p,n,t*.7,h.trim*.85,as(kShell),4); p=n; } }
+    lamp(m,{L*1.02,0,Z+H*.35},.07,h); return m;
+}
 inline Mesh rod(const Hues& h) { Mesh m; m.lit(1,0,.4,.4); m.turned({0,0,0},{1,0,0},{{1,0},{1,1}},7,h.cord,as(kCord)); return m; }      // a metre thick: the drawing gives its width
 /// The end of a mast over the road, y to the left of it: a fork that holds both threads .85 to the sides.
 inline Mesh arm(const Hues& h) { Mesh m; m.lit(1,0,.4,.5); for (int s:{-1,1}) { V p{0,0,.55}; for (int i=1;i<=5;++i) { const double t=i/5.; const V q{0,s*.85*std::sin(t*kPi/2),.55-.42*t*t}; m.pipe(p,q,.042-.012*t,h.shell,as(kShell),7); p=q; } m.turned({-.09,s*.85,.05},{1,0,0},{{0,0},{.05,.0},{.05,.18},{0,.18}},8,h.trim,as(kShell)); } lamp(m,{0,0,.44},.07,h); return m; }
@@ -105,6 +122,27 @@ inline Mesh hull(const Hues& h) {
 /// A leaf that stands on the hull and catches the wind: along x, its foot at 0.
 inline Mesh sail(const Hues& h) { Mesh m; m.lit(1,0,.1,.3); const auto at=[](double u, double v) { const double w=1.15*std::pow(std::sin(kPi*std::clamp(.06+.9*v,0.,1.)),.8); return V{.15-.55*v*v+w*(u-.38),.42*std::sin(kPi*u)*std::sin(kPi*std::min(v*.9+.08,1.)),.35+3.0*v}; }; m.sheet(14,18,at,h.woven,as(kWing)); V p{.12,0,-.05}; for (int i=0;i<=14;++i) { const V q=at(.38,i/14.); m.pipe(p,q,.045-.0022*i,h.trim,as(kShell),7); p=q; } for (int k=1;k<7;++k) { V a=at(0,k/7.); for (int i=1;i<=6;++i) { const V b=at(i/6.,k/7.+.05*std::sin(kPi*i/6)); m.pipe(a,b,.014,h.trim,as(kCord),4); a=b; } } return m; }
 
+/// The numbers of a bed: how high its floor lies, where its axles are, how far aside its wheels.
+struct Bed { double floor, axle, side; }; inline Bed bedOf(const aiverse::genesis::cart::Cart& c) { const double R=c.wheelM; return {c.wheels ? std::max(R*.9,.16)+.05 : .24,c.wheels>2 ? c.longM*.34 : 0,c.wideM/2+.035+.05*R}; }
+/// What bears the load between the wheels, in the metres the model gives it: a floor on two beams, sides that lean out, ribs over them, and before it a shaft for whoever pulls, or a round brow with lights where a force of its own does.
+inline Mesh bed(const Hues& h, const aiverse::genesis::cart::Cart& c) {
+    Mesh m; m.lit(1,0,.45,.55); const double L=c.longM/2, W=c.wideM/2, t=std::max(.018,.02*c.wideM+.01), up=.42*c.highM; const auto b=bedOf(c); const double z=b.floor;
+    const auto side=[&](double u, double v, double out) { const double x=(2*u-1)*L, a=2*v-1, lean=1+.10*std::pow(std::fabs(a),3.), wall=2.2+7*c.flat, end=1-.16*std::pow(std::fabs(2*u-1),6.); return V{x*(1+.04*std::fabs(a)),a*W*lean*end*out,z+up*std::pow(std::fabs(a),wall)*(1+.22*std::pow(std::fabs(2*u-1),4.))+(out<1 ? t : 0)}; };
+    m.sheet(18,16,[&](double u, double v) { return side(u,v,1); },h.shell,as(kShell)); m.lit(.7,0,.5,.6); m.sheet(18,16,[&](double u, double v) { return side(u,1-v,.965); },h.woven*.8,as(kWoven)); m.lit(1,0,.45,.55);
+    for (int s:{-1,1}) { V p=side(0,s>0,1); for (int i=1;i<=12;++i) { const V q=side(i/12.,s>0,1); m.pipe(p,q,t*1.5,h.trim,as(kShell),6); p=q; } m.pipe({-L*.96,s*W*.55,z-t*1.6},{L*.98,s*W*.55,z-t*1.6},t*1.7,h.trim,as(kShell),6); }
+    const int ribs=std::clamp(int(std::lround(c.longM/c.span)),2,12); for (int i=0;i<ribs;++i) { const double u=(i+.5)/ribs; V p=side(u,0,1.01); for (int k=1;k<=14;++k) { const V q=side(u,k/14.,1.01); m.pipe(p-V{0,0,t*.4},q-V{0,0,t*.4},t*.8,h.trim*.85,as(kShell),5); p=q; } }
+    for (int e:{-1,1}) { const std::size_t n=9; for (std::size_t i=0;i+1<n;++i) { const double v0=double(i)/(n-1), v1=double(i+1)/(n-1); const V a=side(e>0,v0,1), d=side(e>0,v1,1), top{0,0,up*.62}; m.quad(a,d,V{d.x,d.y,std::max(d.z,z+top.z)},V{a.x,a.y,std::max(a.z,z+top.z)},h.shell*.9,as(kShell)); } }
+    if (c.wheels) for (int k=0;k<(c.wheels>2 ? 2 : 1);++k) { const double x=c.wheels>2 ? (k ? 1 : -1)*b.axle : 0; m.pipe({x,-b.side,c.wheelM},{x,b.side,c.wheelM},std::max(.02,.045*c.wheelM+.01),h.trim*.8,as(kShell),8); for (int s:{-1,1}) m.pipe({x,s*W*.55,c.wheelM},{x,s*W*.55,z},t*1.3,h.trim*.8,as(kShell),6); }
+    else for (int s:{-1,1}) for (int e:{-1,1}) m.block({e*L*.6,s*W*.62,z-.09},{L*.24,W*.16,.055},h.trim*.7,as(kShell),{1,0,0},{0,1,0},.02);      // what the field holds
+    if (c.driven) { egg(m,{L*1.0,0,z+up*.5},{.20*c.wideM+.05,W*.86,up*.62},h.shell,kShell,18,10,.6); for (int s:{-1,1}) lamp(m,{L+.18*c.wideM,s*W*.5,z+up*.55},.04+.02*c.wideM,h); m.lit(1,.8,0,0); m.block({-L*1.005,0,z+up*.45},{.02,W*.5,.03},h.glow,as(kGlow)); }
+    else { const double far=c.beasts ? 1.7 : c.crew>2 ? 1.75 : .95; if (c.beasts==1 || c.crew==1) for (int s:{-1,1}) m.pipe({L*.9,s*W*.55,z-t},{L+far,s*.34,.86},t*1.25,h.trim,as(kShell),6); else m.pipe({L*.9,0,z-t},{L+far,0,.86},t*1.5,h.trim,as(kShell),6); m.pipe({L+far-.12,-.42,.86},{L+far-.12,.42,.86},t*1.2,h.trim,as(kShell),6); lamp(m,{L*.98,W*.8,z+up*1.25},.05,h); } return m;
+}
+/// Round y, a metre of radius: a tyre, a felly, bent spokes and a hub. The drawing gives its size.
+inline Mesh wheel(const Hues& h) {
+    Mesh m; m.lit(1,0,.7,.55); ring(m,.955,.075,.045,h.trim*.6,kShell,36); ring(m,.88,.05,.04,h.shell,kShell,36); m.turned({0,-.13,0},{0,1,0},{{0,0},{.10,.0},{.17,.05},{.17,.21},{.10,.26},{0,.26}},14,h.shell,as(kShell));
+    for (int i=0;i<9;++i) { const double a=2*kPi*i/9; V p{.15*std::cos(a),0,.15*std::sin(a)}; for (int k=1;k<=3;++k) { const double r=.15+.72*k/3, b=a+.28*std::sin(kPi*k/3.); const V q{r*std::cos(b),0,r*std::sin(b)}; m.pipe(p,q,.034-.004*k,h.trim,as(kShell),5); p=q; } } return m;
+}
+
 /// A jar with a neck and two ears, in the hands: the middle of it at 0.
 inline Mesh jar(const Hues& h) { Mesh m; m.lit(1,0,.35,.5); const std::size_t from=m.points.size(); m.turned({0,0,-.17},{0,0,1},{{0,0},{.075,.0},{.135,.07},{.16,.15},{.145,.23},{.085,.29},{.062,.33},{.085,.365},{.07,.365},{.05,.33},{0,.30}},18,h.shell*1.3,as(kShell)); m.uneven(from,.006,.09,3); for (int s:{-1,1}) { V p{0,s*.12,.09}; for (int i=1;i<=6;++i) { const double a=kPi*i/6.; const V q{0,s*(.12+.075*std::sin(a)-.045*i/6.),.09+.07*i/6.}; m.pipe(p,q,.013,h.trim,as(kShell),6); p=q; } } ring(m,.15,.012,.008,h.trim,kShell,24); return m; }
 /// A tall basket on the back, its straps before: x forward, the wall that lies on the back at 0.
@@ -115,8 +153,8 @@ inline Mesh pack(const Hues& h) {
 /// Poles and long stems over the shoulder, bound twice: along x.
 inline Mesh sheaf(const Hues& h) { Mesh m; m.lit(1,0,.3,.5); for (int i=0;i<9;++i) { const double a=2.4*i, r=.018*std::sqrt(double(i)), o=.22*(hamlet::dice(5,unsigned(i))-.5), y=r*std::cos(a), z=r*std::sin(a); m.pipe({-.95+o,y*1.5,z*1.5-.03},{.75+o,y,z},.015+.007*hamlet::dice(6,unsigned(i)),Colour{.26,.17,.09,.1}*(.7+.7*hamlet::dice(7,unsigned(i))),as(kCord),6); } for (double x:{-.45,.35}) { m.turned({x,0,0},{1,0,0},{{.055,-.02},{.068,-.01},{.068,.01},{.055,.02}},10,h.cord,as(kCord)); } return m; }
 
-inline Mesh make(Part p, nation::Craft craft, bool strong) {
-    const auto h=hues(craft); switch (p) { case kRim: return rim(h); case kHoop: return hoop(h,strong); case kBody: return body(h); case kLeg: return leg(h); case kFoot: return foot(h); case kBaskets: return baskets(h); case kPod: return pod(h,strong); case kRod: return rod(h); case kArm: return arm(h); case kGlider: return glider(h,strong); case kCapsule: return capsule(h); case kMouth: return mouth(h); case kSled: return sled(h,strong); case kHull: return hull(h); case kSail: return sail(h); case kJar: return jar(h); case kPack: return pack(h); case kSheaf: return sheaf(h); default: return cargo(h); }
+inline Mesh make(Part p, nation::Craft craft, bool strong, const aiverse::genesis::cart::Cart& cart={}) {
+    const auto h=hues(craft,cart); switch (p) { case kRim: return rim(h); case kHoop: return hoop(h,strong); case kBody: return body(h); case kLeg: return leg(h); case kFoot: return foot(h); case kBaskets: return baskets(h); case kPod: return cart.known && cart.id ? pod(h,cart) : pod(h,strong); case kRod: return rod(h); case kArm: return arm(h); case kGlider: return glider(h,strong); case kCapsule: return capsule(h); case kMouth: return mouth(h); case kSled: return sled(h,strong); case kHull: return hull(h); case kSail: return sail(h); case kBed: { auto c=cart; if (!c.known) { c.longM=2.2; c.wideM=1; c.highM=.9; c.wheelM=.45; c.wheels=4; c.driven=strong; c.beasts=1; } return bed(h,c); } case kWheel: return wheel(h); case kJar: return jar(h); case kPack: return pack(h); case kSheaf: return sheaf(h); default: return cargo(h); }
 }
 
 /// The triangles of a thing seen from afar, by the points it has: of all in one cell of a grid of `cell` metres only the first is left, and what falls together goes.

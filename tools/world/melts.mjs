@@ -11,9 +11,9 @@ const melt = id => {
 };
 const old = fs.readFileSync(file, 'utf8'), left = new Set(SEAS);
 const made = old.split('\n').map(line => {
-  const [, id, body, comma] = line.match(/^"([^"]+)":(\{.*\})(,?)$/) || []; if (!left.delete(id)) return line; const info = JSON.parse(body.replace(/"seed":(\d+)/, '"seed":"$1"')), d = melt(id);      // a seed has more digits than a number of this language keeps
+  const [, id, body, comma] = line.match(/^"([^"]+)":(\{.*\})(,?)$/) || []; if (!left.delete(id)) return line; const info = JSON.parse(body), d = melt(id);
   if (!d.melt || info.sea !== 'none') throw new Error(`${id}: no molten rock by its numbers`); if (info.meltSea === d.sea) return line; if (info.meltSea !== undefined) throw new Error(`${id}: another shore than the rule gives, make its line anew with worlds.py`);
-  return `"${id}":${JSON.stringify(Lava.lay(info, d, info.pressurePa)).replace(/"seed":"(\d+)"/, '"seed":$1')}${comma}`;
+  return `"${id}":${JSON.stringify(Lava.lay(info, d, info.pressurePa))}${comma}`;
 }).join('\n');
 if (left.size) throw new Error('not in worlds.json: ' + [...left].join(', '));
 if (process.argv.includes('--check')) { if (made !== old) { console.error('worlds.json has no sea where the rule gives one: node tools/world/melts.mjs'); process.exit(1); } }

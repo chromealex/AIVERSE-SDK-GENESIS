@@ -15,7 +15,7 @@
   }
   const belt = (q, here) => q ? -Math.abs(Math.log(Math.max(-here, 1) / q[0])) * 400 + (-here < q[1] || -here > q[2] ? -3000 : 0) : 0;
   function of(info, z, w, ice) {
-    if (!info || !info.rocky) return []; const n = z.length, h = n / w, seed = (Number(BigInt(info.seed || 1) % 16777213n) + 16777213) % 16777213; let wet = 0; for (let i = 0; i < n; i++) wet += z[i] <= 0; wet = info.sea === 'none' ? 0 : wet / n;
+    if (!info || !info.rocky) return []; const n = z.length, h = n / w, seed = (Number(BigInt(Number(info.seed || 1)) % 16777213n) + 16777213) % 16777213; let wet = 0; for (let i = 0; i < n; i++) wet += z[i] <= 0; wet = info.sea === 'none' ? 0 : wet / n;
     const { list, alive } = kinds(info, wet), sea = info.sea !== 'none' && wet > 0, c = info.surfaceC ?? 15, cold = c < -8 ? 0 : c < 8 ? 58 : 70, taken = [], out = [];
     const at = (x, y) => z[Math.max(0, Math.min(h - 1, y)) * w + (x % w + w) % w], far = (lat, lon) => taken.every(q => { const r = Math.PI / 180, d = Math.sin(lat * r) * Math.sin(q.lat * r) + Math.cos(lat * r) * Math.cos(q.lat * r) * Math.cos((lon - q.lon) * r); return d < .97; });
     list.forEach((kind, k) => {
