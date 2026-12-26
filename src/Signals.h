@@ -50,7 +50,7 @@ inline Told told(const Body& b) {
     // GIVEN(meanings): what a part tells of a mood when it is read without fault, 0..1; one table for all beasts, set by fourteen of the Earth (tests/Signals.cpp).
     const std::array<std::array<double,kParts>,kMoods> means{{
         //  stance face ears crest ruff colour light arms weapon tail wings feelers voice scent touch current
-        {{.08,.85*o.face*facing,.25,.55*part(b.crest/b.head,.3),.45,.90*b.paint,.90*b.glow,.30,.05,.35*part(b.tail/H,.3),.20,.55*feels+.35*knows,.55*hears,.85*knows,.65*feels,.95*b.field}},
+        {{.08,.85*o.face*facing,.25,.55*part(b.crest/b.head,.3),.55*part(b.ruff/b.head,.3),.90*b.paint,.90*b.glow,.30,.05,.35*part(b.tail/H,.3),.20,.55*feels+.35*knows,.55*hears,.85*knows,.65*feels,.95*b.field}},
         {{.75*grows(.045*H*H),.62*o.face*facing,.85*grows(1.2*b.ears*b.ears),.85*grows(b.crest*b.head),.95*grows(3.14*b.ruff*b.ruff),.80*b.paint,.80*b.glow,.60*grows(.25*b.arms*H),.85*part(weapon/H,.03),.45*grows(.1*b.tail*b.tail),.85*grows(.6*b.wings*b.wings),.15,.60*hears,.10*knows,0,.85*b.field}},
         {{.20,.30*o.face,.25,.20,.15,.35*b.paint,.40*b.glow,.15,.05,.35*part(b.tail/H,.3),.20,.15,.85*hears,.55*knows*part(b.band,400),.15*feels,.6*b.field}},
         {{.45,.75*o.face,.25,.35*part(b.crest/b.head,.3),.25,.55*b.paint,.55*b.glow,.35,0,.40*part(b.tail/H,.3),.25,.35,.45*hears,.15*knows,.45*feels,.5*b.field}}}};
