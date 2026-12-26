@@ -120,8 +120,9 @@ public:
                 if (s.own ? s.s>=1 : !lifted) { bool meets=true; if (l.stiff()) { if (!s.seeks) s.stood=now; s.seeks=true; for (int k=0;k<4;++k) { s.hold=want(i); if (!ask(s)) break; } meets=planet::length(inside(ax,s.hold,size)-point(world[std::size_t(l.a)])+Vec{0,base+l.heel+rolls(world,l,within(ax,s.lies)),0})<l.reach*(1+.6*kGirdle) || now-s.stood>std::min(kSeeks,.35*l.air); } if (meets) { s.down=true; s.own=s.seeks=false; s.stood=now; } } else s.seeks=false;
             // It keeps the slope it came down on: the ground now has its own print in it, and the rim of that would turn the foot over.
             } else if (now-s.asked>kAgain) { const double was=s.high; const Vec lay=s.normal; if (ask(s)) { if (std::fabs(s.high-was)>.03*top) anew=true; else { s.normal=lay; s.sink+=was-s.high; if (was-s.high>.008*top) s.gave=now; } } }
-            s.sink*=std::exp(-dt*(s.down ? 16 : 13)); if (std::fabs(s.sink)<1e-5*top) s.sink=0;
-            const Vec k=s.down ? s.normal : body.up; s.lies=planet::normalize(s.lies+(k-s.lies)*(1-std::exp(-dt*14)));
+            const double quick=std::max(1.,.18/(l.air*std::sqrt(size)));      // small ones step many times a second: the foot has to lie on the slope before it leaves it
+            s.sink*=std::exp(-dt*(s.down ? 16 : 13)*quick); if (std::fabs(s.sink)<1e-5*top) s.sink=0;
+            const Vec k=s.down ? s.normal : planet::normalize(body.up+(s.normal-body.up)*(s.own ? 0 : std::clamp(2*s.s-1,0.,1.))); s.lies=planet::normalize(s.lies+(k-s.lies)*(1-std::exp(-dt*14*quick)));
         }
 
         // Finer ground was drawn under feet that stand: all of them and the trunk go there at once.
