@@ -108,8 +108,8 @@ const page = `(() => { if (window.__pace) return; const V = () => (window.Genesi
 const still = `window.__film = async (s, limit) => { const wait = ms => new Promise(r => setTimeout(r, ms)), F = () => window.GenesisUniverse, v = () => (window.GenesisWorld && GenesisWorld.view) || window.view, a = performance.now(), out = () => performance.now() - a > limit;
   if (!F() || !F().on) { for (; !(window.GENESIS_UNIVERSE && window.GENESIS_EXPLORE && GENESIS_EXPLORE.at);) { if (out()) throw new Error('the page has no film'); await wait(200); } GENESIS_UNIVERSE(s); for (; !(F() && F().on && F().s > 0);) { if (out()) throw new Error('the film does not begin'); await wait(200); } } F().seek(s);
   let calm = 0; for (; calm < 8;) { if (out()) throw new Error('its place on the ground does not stand: ' + JSON.stringify(F().visit && { kind: F().visit.kind, ready: F().visit.ready, seen: F().visit.seen })); await wait(250); const q = F().visit; calm = q && q.seen && v().state().share > .97 ? calm + 1 : 0; }
-  // The animal that steps before the camera comes a moment after its place.
-  if (F().visit.shot) for (let i = 0; i < 80 && !v().marching(); i++) await wait(250); await wait(3000);
+  // The animal that steps before the camera comes a moment after its place and walks on by its own clock, so it is sent to this second once more and stopped there.
+  if (F().visit.shot) { for (let i = 0; i < 80 && !v().marching(); i++) await wait(250); F().visit.wound = true; F().seek(s + .001); for (let i = 0, m; i < 200 && !((m = v().marching()) && m.land > -6); i++) await wait(50); v().halt(true); } await wait(2000);
   const n = v().state().frames, t = performance.now(), it = setInterval(() => v().turn(1e-7, 0), 16); await wait(4000); clearInterval(it); const m = F().visit.shot && v().marching(); return { second: F().s, steps: m ? +(m.land || 0).toFixed(2) : F().visit.shot ? 'nobody' : undefined, waited: Math.round(t - a), ms: +((performance.now() - t) / Math.max(1, v().state().frames - n)).toFixed(1), canvas: v().canvas.width + 'x' + v().canvas.height }; }, 1`;
 const sleep = ms => new Promise(r => setTimeout(r, ms)); let ev, close;
 if (phone) {
