@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- A people judges a house as it will stand there, painted in what its planet gives ([docs/liking.md](docs/liking.md), `liking::dressed`), and calls high, bent or crowded what is so among the houses it knows (`liking::knows`). No way of building loses by what it cannot do. Innate liking for height is centred on a common body (`src/Taste.h`), paints may fade (`taste::Paint::fades`), and who shares a planet builds unlike the neighbours.
 - Peoples choose only among houses that stand ([docs/liking.md](docs/liking.md), `src/Chosen.h`): shells of one skin, hollows and grown houses are weighed with one measure, what falls is never offered, and what is taken is asked again in finer cells. `ways::mend` lays a footing where the ground under a wall gives way.
 - Holes in a shell out of the body and the senses ([docs/openings.md](docs/openings.md), `src/Openings.h`): the way in, light, breath and hearing are outlines with any radius in any direction, with a throat, a rim and something in them or nothing, for domes, grown and cut walls. Nothing says door or window. Bodies on wings come in from above or through the floor, bodies on the belly through a low pipe, the blind get horns and no light.
 - Houses that do not stand on flat ground ([docs/deep.md](docs/deep.md), `src/Deep.h`): in rock, under a glacier, at a hot spring far down, in the wall of a reef, on props under an overhang. Nobody is sent there: open ground is weighed in the same count and often wins.
