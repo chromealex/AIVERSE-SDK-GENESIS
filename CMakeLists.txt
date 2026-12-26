@@ -1509,6 +1509,7 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     add_test(NAME site_own_animals COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own_animals.js")
     add_test(NAME site_own_places COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own_places.js")
     add_test(NAME site_own COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own.js")      # a people for every visitor (docs/peoples.md)
+    add_test(NAME site_space COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/space.js")      # the way of a sound to the ear (docs/sound.md)
     add_test(NAME site_cries COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/cries.js" "$<$<TARGET_EXISTS:voices>:$<TARGET_FILE:voices>>")      # the calls of animals as the page sings them (docs/voice.md)
     add_test(NAME site_why COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/why.js")      # why an animal is so, the camera beside it
     add_test(NAME site_journal COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/journal.js")
