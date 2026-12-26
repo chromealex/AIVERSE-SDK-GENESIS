@@ -105,7 +105,7 @@ struct Way { std::vector<std::array<double,2>> line; double width=2; int grade=0
 struct Fence { std::vector<std::array<double,2>> line; double height=4; std::vector<std::array<double,2>> gates; double built=-1e9, gone=1e9; };
 struct District { std::uint64_t id=0; std::uint32_t number=0; enum class Use : std::uint8_t { Homes, Craft, Works, Port, Middle } use=Use::Homes; double x=0, y=0, radius=65, density=.5, population=0, jobs=0, built=-1e9, gone=1e9; };      // number: its place in the net of AbodeCity.h
 /// What a people came to by itself: one of Town::masses, metres to the east and north of the middle, its x turned against the clock from the east; from, to: years.
-struct Work { double x=0, y=0, turn=0, from=-1e9, to=1e9; int mass=0; float scale=1; };
+struct Work { double x=0, y=0, turn=0, from=-1e9, to=1e9; int mass=0; float scale=1, wealth=-1; };      // wealth: 0..1 of who lives there, below 0: nobody said
 /// A tree of a settlement in a wood, where its people counted on it (src/Grove.h): metres across its foot, its height, the year it is felled. Its trunk grows thinner upwards as a cone.
 struct Bole { double x=0, y=0, girth=.5, high=20, gone=1e18; double across(double z) const { return girth*std::max(.03,1-z/std::max(high,.1)); } };
 /// How a house hangs that has nothing on the ground but posts: metres up of its floor and of the lowest thing that holds it, both 0 for one that stands.

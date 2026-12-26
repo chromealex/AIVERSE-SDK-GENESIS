@@ -1258,6 +1258,13 @@ add_test(NAME world_later_yard COMMAND world_later_yard "${CMAKE_SOURCE_DIR}/exa
 add_executable(world_abode_grown examples/world/abode_grown_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_abode_grown PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
 add_test(NAME world_abode_grown COMMAND world_abode_grown)
+# Doors one can walk through, in every way a wall may lean and in the houses that ship with the page (examples/world/AbodeGaps.h).
+add_executable(world_doors examples/world/doors_check.cpp $<TARGET_OBJECTS:planet_open>)
+target_include_directories(world_doors PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME world_doors COMMAND world_doors)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME world_doors_ready COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/ready_doors.py" "$<TARGET_FILE:world_doors>")
+endif()
 # Paths, squares and people of a whole city (examples/world/CityStreets.h).
 add_executable(world_city_streets examples/world/city_streets_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_city_streets PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
