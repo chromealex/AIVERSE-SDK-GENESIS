@@ -14,6 +14,11 @@ namespace aiverse::genesis::kindred {
 enum class Food { meat, mixed, plants };
 enum class No { none, young, never, limbs, taken };        // why there is nobody: too early, no line came to think, a thinker with other limbs, another folk lives there
 
+/// The share of minds lost when a share `died` of all bodies die: a mind lives in `bodies` of them and is whole while `keeps` are left. One body, one mind: the same share.
+inline double lost(int bodies, int keeps, double died) {
+    if (bodies<=1) return died; const double d=std::clamp(died,0.,1.); double all=0, ways=1; for (int k=0;k<keeps && k<=bodies;++k) { double p=ways; for (int i=0;i<bodies;++i) p*=i<k ? 1-d : d; all+=p; ways*=double(bodies-k)/(k+1); } return std::min(all,1.);      // k: how many are left alive
+}
+
 struct Traits {
     bool present=false; No no=No::never; std::uint64_t seed=0;
     double gravity=1, warmC=15, heightM=1.7, headM=.23, massKg=65;       // of a grown one; warmC: mean of the planet
@@ -22,6 +27,7 @@ struct Traits {
     bool warmBlooded=true, day=true, fire=false, settled=false; Food food=Food::mixed; sapience::Stage stage=sapience::Stage::wild; int band=12;
     double lifeYears=70, grownYears=16, foodKgDay=1.6, loadKg=20, walkMps=1.35, coldC=-20, hotC=42;       // coldC, hotC: what they bear in the clothes they wear
     int awakened=-1, epochs=1024; std::string forebear;       // the epoch of awakening out of all
+    int bodies=1, keeps=1; double mateKg=0; bool rooted=false;       // of one mind (Wits.h): how many bodies that can die apart, and how many of them it needs; mateKg: the second of two kinds, not in massKg; rooted: the grown ones never leave their place
 };
 
 inline constexpr double kOldEnough=4;       // billions of years
