@@ -56,6 +56,14 @@ void gaits() {        // which gait at which speed
     // Man in weakened gravity turned to a run at 1.98 m/s on the Earth and at .97 m/s at a tenth [Kram et al. 1997: J Exp Biol 200, 821]
     const auto man=lo::frame(beast(70,.89,2,true)); double before=1e9; for (double g:{1.,.6,.4,.1}) { lo::World w; w.g=9.81*g; double turn=0; for (double v=.4;v<3 && turn==0;v+=.05) if (lo::search(man,w,v).duty<.5) turn=v; std::printf("man at %.1f g runs from %.2f m/s, Froude %.2f\n",g,turn,turn*turn/w.g/.89); CHECK(turn>0 && turn<before); before=turn; if (g==1) CHECK(within(turn,1.98,1.25)); if (g==.1) CHECK(within(turn,.97,1.8)); }
 }
+void leaping() {      // a leap from standing
+    // How far the middle of the body rises in the air: people .32 to .43 m, bonobos .77 [Scholz et al. 2006: Proc R Soc B 273, 2177]; squirrels .56, marmosets .46, mouse lemurs .33 [Boulinguez-Ambroise et al. 2023]
+    const lo::World earth; double sum=0; int n=0; for (const auto& [name,kg,hip,up]:{std::tuple{"man",70.,.9,.38},{"bonobo",34.,.55,.77},{"squirrel",.529,.11,.56},{"marmoset",.365,.12,.46},{"mouse lemur",.097,.07,.33}}) { const auto l=lo::quick(beast(kg,hip,2,true),earth).leap; std::printf("%-12s leaps %.2f m up, measured %.2f\n",name,l.up,up); CHECK(l.can && within(l.up,up,2.4)); sum+=std::log(l.up/up); ++n; } CHECK(within(std::exp(sum/n),1,1.4));
+    // The heavier, the less: an elephant does not leave the ground worth naming, and less pull lets anyone higher
+    const auto big=lo::leaps(lo::frame(beast(3000,2,4,true)),earth), man=lo::leaps(lo::frame(beast(70,.9,2,true)),earth); lo::World moon; moon.g=1.62; const double there=lo::leaps(lo::frame(beast(70,.9,2,true)),moon).up; std::printf("elephant %.2f m, man on the Moon %.2f\n",big.up,there); CHECK(big.up<.1); CHECK(there>5*man.up);
+    // One leg under the middle, as heavy as the two of a man: it hops, with moments in the air at speed. As thin as a stub it holds nobody
+    auto one=beast(60,.85,1,true); const auto thin=lo::quick(one,earth); for (auto& u:one.muscles) { u.kg*=10; u.force*=10; u.tendonArea*=10; } for (auto& r:one.rods) if (r.chain) { r.hardR*=2.2; r.hardT*=2.2; } const auto f=lo::frame(one); const auto m=lo::quick(f,earth); std::printf("one leg: hops at %.2f m/s, at most %.2f, %.1f J/kgm, down for %.0f %%, leaps %.2f m\n",m.step.speed,m.step.top,m.step.cost,m.gait.duty*100,m.leap.up); CHECK(m.step.can && m.leap.can && lo::leaves(f,m.gait)); CHECK(!thin.step.can);
+}
 void others() {       // water, air, trunks, bellies
     const lo::World earth; lo::World moon; moon.g=1.62; moon.air=moon.water=false;
     for (const auto& k:kBirds) { const auto b=bird(k.kg,k.span,k.area); CHECK(so::wrong(b).empty()); const auto m=lo::quick(b,earth); const double P=m.fly.cost*m.fly.speed*b.mass+b.life.restW, met=64.64*std::pow(b.mass,.782), U=15.9*std::pow(b.mass,.13);      // [Rayner 1990, in Ward et al. 2001: J Exp Biol 204, 3311]; [Alerstam et al. 2007: PLoS Biol 5, e197]
@@ -123,4 +131,4 @@ void grown() {
     const auto m=lo::step(up.body,f,earth,g); CHECK(m.can && m.miss<.02*f.height);
     CHECK(lo::ease(.75,.5)>4 && lo::ease(.75,.5)<4.4 && lo::ease(.75,1)<lo::ease(.75,.5));      // what legs must hold so that slow fibres alone carry a walk
 }
-int main() { try { running(); grown(); gaits(); others(); poses(); feet(); limits(); spread(); pace(); return 0; } catch (const std::exception& e) { std::fprintf(stderr,"locomotion: %s\n",e.what()); return 1; } }
+int main() { try { running(); grown(); gaits(); others(); leaping(); poses(); feet(); limits(); spread(); pace(); return 0; } catch (const std::exception& e) { std::fprintf(stderr,"locomotion: %s\n",e.what()); return 1; } }

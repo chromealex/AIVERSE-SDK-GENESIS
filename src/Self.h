@@ -14,7 +14,7 @@ struct Self {
     float trunk=1, legs=1, arms=1;                 // widths
     std::array<float,6> face{};                    // broader jaw, broader brow, longer, deeper muzzle, heavier brow, lower nose
     float dark=0, second=0, grey=0, mark=0;        // dark, second: measures of the two pigments more than the mean; grey: share of white hair; mark: how strong its own spots are
-    int scars=0;
+    int scars=0; bool male=false;      // male: only where a people has one body for both
 };
 
 /// What a measure of pigment lets through, red, green, blue: melanin takes as the wavelength to the power -3.48 (Jacques 1998).

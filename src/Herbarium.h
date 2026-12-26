@@ -330,6 +330,16 @@ inline std::vector<const char*> names(const Species& s) {
 }
 }
 
+/// Where a species lives: borders of its land, moved out where the planet has no neighbour land; a little over them, as woods mix.
+inline void reaches(const std::vector<Land>& L, Species& s) {
+    static constexpr double warm[4]{-60,5,17,90}, arid[4]{0,1.5,3,1e9};
+    const auto& l=L[std::size_t(s.land)]; int lo=l.zone, hi=l.dry; const auto has=[&](auto&& f) { for (const auto& q:L) if (f(q)) return true; return false; };
+    while (lo>0 && !has([&](const auto& q) { return q.zone==lo-1; })) --lo;
+    s.warmFrom=lo ? warm[lo]-2.5 : warm[0]; s.warmTo=has([&](const auto& q) { return q.zone>l.zone; }) ? warm[l.zone+1]+2.5 : warm[3]; const double mm=l.rain*l.arid;
+    while (hi<2 && !has([&](const auto& q) { return q.zone==l.zone && q.dry==hi+1; })) ++hi;
+    s.rainFrom=hi==2 ? 0 : .9*mm/arid[hi+1]; s.rainTo=has([&](const auto& q) { return q.zone==l.zone && q.dry<l.dry; }) ? 1.1*mm/arid[l.dry] : 1e5;
+}
+
 /// The plants of a planet, those of the land that has most first. Empty where nothing can grow.
 inline std::vector<Species> make(const Input& in, int most=16) {
     using namespace detail; std::vector<Species> all; const auto L=lands(in.planet); if (L.empty() || most<1) return all; const Stock st=stock(in,L);
@@ -344,13 +354,7 @@ inline std::vector<Species> make(const Input& in, int most=16) {
             ++turn; best.land=int(i); Dice d(best.genome.seed^0x51a7e); best.share=d.in(.5,1.2); all.push_back(std::move(best)); } }
     // Names, each once.
     std::vector<std::string> had; for (auto& s:all) { std::string name; for (const char* w:names(s)) if (std::find(had.begin(),had.end(),w)==had.end()) { name=w; break; } for (const char* w:{"Сродник","Тихолист","Чужестой","Странник","Поздноцвет","Молчун"}) if (name.empty() && std::find(had.begin(),had.end(),w)==had.end()) name=w; s.name=name.empty() ? "Побег" : name; had.push_back(s.name); }
-    // Where each lives: borders of its land, moved out where the planet has no neighbour land; a little over them, as woods mix.
-    static constexpr double warm[4]{-60,5,17,90}, arid[4]{0,1.5,3,1e9};
-    for (auto& s:all) { const Land& l=L[std::size_t(s.land)]; int lo=l.zone, hi=l.dry; const auto has=[&](auto&& f) { for (const auto& q:L) if (f(q)) return true; return false; };
-        while (lo>0 && !has([&](const Land& q) { return q.zone==lo-1; })) --lo;
-        s.warmFrom=lo ? warm[lo]-2.5 : warm[0]; s.warmTo=has([&](const Land& q) { return q.zone>l.zone; }) ? warm[l.zone+1]+2.5 : warm[3]; const double mm=l.rain*l.arid;
-        while (hi<2 && !has([&](const Land& q) { return q.zone==l.zone && q.dry==hi+1; })) ++hi;
-        s.rainFrom=hi==2 ? 0 : .9*mm/arid[hi+1]; s.rainTo=has([&](const Land& q) { return q.zone==l.zone && q.dry<l.dry; }) ? 1.1*mm/arid[l.dry] : 1e5; }
+    for (auto& s:all) reaches(L,s);
     for (std::size_t i=0;i<L.size();++i) for (int z=0;z<kStoreys;++z) { double sum=0; for (const auto& o:all) if (o.land==int(i) && int(o.storey)==z) sum+=o.share; for (auto& o:all) if (o.land==int(i) && int(o.storey)==z) o.share/=sum; }
     return all;
 }

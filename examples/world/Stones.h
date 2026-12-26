@@ -211,26 +211,12 @@ public:
     }
     double brush(int body, Vec eye, double) const override { const auto i=views_.find(body); return i==views_.end() || !i->second.drawn ? 1e300 : std::max(i->second.close-planet::length(eye-i->second.eye),0.); }
     /// By the very model that is drawn, turned and flattened as the shader does it.
-    double solidHit(int body, Vec eye, Vec dir, double far) const override {
-        double best=far; bool any=false;
-        for (auto i=beds_.lower_bound({body,0,0,0,0});i!=beds_.end() && std::get<0>(i->first)==body;++i) {
-            const Bed& b=i->second; if (!b.ready || b.off || b.seen<now_-1) continue;
-            for (std::size_t k=0;k<b.stones.size();++k) {
-                const auto& s=b.stones[k]; if (k<b.lamp.size() && b.lamp[k]==255) continue;
-                const Vec o=eye-(b.middle+Vec{s.at[0],s.at[1],s.at[2]}); const double m=planet::dot(o,dir), out=s.size*1.8; if (-m<-out || -m>best+out || planet::dot(o,o)-m*m>out*out) continue;
-                const double w[4]{s.turn[0]/32767.,s.turn[1]/32767.,s.turn[2]/32767.,s.turn[3]/32767.}, tall=(.72+.55*s.chance[1]/256)*(s.kind>=planet::Scree::kFlat ? .38 : 1);
-                const Vec x{1-2*(w[1]*w[1]+w[2]*w[2]),2*(w[0]*w[1]+w[2]*w[3]),2*(w[0]*w[2]-w[1]*w[3])}, y{2*(w[0]*w[1]-w[2]*w[3]),1-2*(w[0]*w[0]+w[2]*w[2]),2*(w[1]*w[2]+w[0]*w[3])}, z=planet::cross(x,y);
-                const auto in=[&](Vec v) { return Vec{planet::dot(v,x)/s.size,planet::dot(v,y)/(s.size*tall),planet::dot(v,z)/s.size}; };
-                const Vec p=in(o), d=in(dir); const Shape& q=shapes_[s.kind%kModels];
-                for (std::size_t j=0;j+2<q.index.size();j+=3) {
-                    const Vec a=q.at[q.index[j]], e=q.at[q.index[j+1]]-a, f=q.at[q.index[j+2]]-a, c=planet::cross(d,f); const double det=planet::dot(e,c); if (std::fabs(det)<1e-12) continue;
-                    const Vec g=p-a; const double u=planet::dot(g,c)/det; if (u<0 || u>1) continue;
-                    const Vec h=planet::cross(g,e); const double v=planet::dot(d,h)/det; if (v<0 || u+v>1) continue;
-                    const double t=planet::dot(f,h)/det; if (t>1e-4 && t<best) { best=t; any=true; }
-                }
-            }
-        }
-        return any ? best : -1;
+    double solidHit(int body, Vec eye, Vec dir, double far) const override { const planet::Stone* s=nullptr; const Bed* b=nullptr; return strike(body,eye,dir,far,s,b); }
+    double told(int body, Vec eye, Vec dir, double far, Told& out) const override {
+        const planet::Stone* s=nullptr; const Bed* b=nullptr; const double t=strike(body,eye,dir,far,s,b); if (t<0) return t; const Shape& q=shapes_[s->kind%kModels]; const bool slab=s->kind>=planet::Scree::kFlat;
+        const double tall=s->size*(.72+.55*s->chance[1]/256)*(slab ? .38 : 1)*q.high, wide=2*s->size*q.wide, sunk=s->size*s->deep/200.; out=Told("stone");
+        out.number("wide",wide).number("high",tall).number("over",std::max(tall-sunk,0.)).number("sunk",std::min(sunk/std::max(tall,1e-6),1.)).number("volume",planet::kPi/6*wide*wide*tall).yes("slab",slab).number("green",s->green).number("sand",s->sand/255.).number("dark",s->dark);
+        out.side(Outline::of(q.index.size(),[&](std::size_t i) { const Vec p=q.at[q.index[i]]; return std::array<double,2>{p.x*s->size,p.y*tall/std::max(q.high,1e-9)}; }),wide,tall); return t;
     }
     /// By the width of its model at its widest, and its top over the ground it is sunk into.
     void stands(int body, Vec at, double reach, double least, std::vector<Boulder>& out) const override {
@@ -330,6 +316,27 @@ private:
     double now_=-1; int wanted_=0, have_=0, left_=0, feels_=0, sinks_=0; unsigned changes_=0; Paving town_; std::vector<Vec> near_;
     bool instant_=false; bool lampOnly_=true; double over_=-1, ready_=-1; int readyBody_=-1; CastLog log_;
 
+    double strike(int body, Vec eye, Vec dir, double far, const planet::Stone*& stone, const Bed*& bed) const {
+        double best=far; bool any=false;
+        for (auto i=beds_.lower_bound({body,0,0,0,0});i!=beds_.end() && std::get<0>(i->first)==body;++i) {
+            const Bed& b=i->second; if (!b.ready || b.off || b.seen<now_-1) continue;
+            for (std::size_t k=0;k<b.stones.size();++k) {
+                const auto& s=b.stones[k]; if (k<b.lamp.size() && b.lamp[k]==255) continue;
+                const Vec o=eye-(b.middle+Vec{s.at[0],s.at[1],s.at[2]}); const double m=planet::dot(o,dir), out=s.size*1.8; if (-m<-out || -m>best+out || planet::dot(o,o)-m*m>out*out) continue;
+                const double w[4]{s.turn[0]/32767.,s.turn[1]/32767.,s.turn[2]/32767.,s.turn[3]/32767.}, tall=(.72+.55*s.chance[1]/256)*(s.kind>=planet::Scree::kFlat ? .38 : 1);
+                const Vec x{1-2*(w[1]*w[1]+w[2]*w[2]),2*(w[0]*w[1]+w[2]*w[3]),2*(w[0]*w[2]-w[1]*w[3])}, y{2*(w[0]*w[1]-w[2]*w[3]),1-2*(w[0]*w[0]+w[2]*w[2]),2*(w[1]*w[2]+w[0]*w[3])}, z=planet::cross(x,y);
+                const auto in=[&](Vec v) { return Vec{planet::dot(v,x)/s.size,planet::dot(v,y)/(s.size*tall),planet::dot(v,z)/s.size}; };
+                const Vec p=in(o), d=in(dir); const Shape& q=shapes_[s.kind%kModels];
+                for (std::size_t j=0;j+2<q.index.size();j+=3) {
+                    const Vec a=q.at[q.index[j]], e=q.at[q.index[j+1]]-a, f=q.at[q.index[j+2]]-a, c=planet::cross(d,f); const double det=planet::dot(e,c); if (std::fabs(det)<1e-12) continue;
+                    const Vec g=p-a; const double u=planet::dot(g,c)/det; if (u<0 || u>1) continue;
+                    const Vec h=planet::cross(g,e); const double v=planet::dot(d,h)/det; if (v<0 || u+v>1) continue;
+                    const double t=planet::dot(f,h)/det; if (t>1e-4 && t<best) { best=t; any=true; stone=&s; bed=&b; }
+                }
+            }
+        }
+        return any ? best : -1;
+    }
     // Down the tree to the tiles that stand near enough to the eye. `foot`: how far from the middle of the body the ground is.
     void walk(View& v, const Frame& f, const Lens& lens, double pixel, double foot, int first, int last, const planet::Tile& t) {
         const double side=t.side(f.radius), cell=side/planet::Scree::kSide;

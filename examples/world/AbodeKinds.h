@@ -28,19 +28,6 @@ inline void strand(Mesh& m, V a, V b, double sag, double r0, double r1, Colour k
 inline void blade(Mesh& m, V root, V along, V side, V face, double L, double W, double cup, double bow, double tip, Colour k, Stuff s, int nu, int nv) {
     skin(m,nu,nv,[&](double u, double v) { const double w=W*std::pow(std::sin(kPi*std::min(.12+.88*v,.999)),.7)*(1-tip*v)+.02; return root+along*(L*v)+side*(w*u)+face*(cup*W*u*u+bow*L*v*v); },2,L/2,k,s,-1,1);
 }
-/// What lights a way of theirs, H high; every people has one of its own. body: of what their houses are; glow: the light.
-inline Form wayLight(Colour body, Stuff of, Colour glow, double H, double u, std::uint64_t seed) {
-    Form f; Mesh& m=f.near; const auto q=[&](unsigned k) { return chance(seed*31+7,k); }; const auto dark=[&] { m.lit(1,0,.3,.5); }; const auto drop=[&](V at, double r, double tall) { m.lit(1,1,.2,.2); m.turned(at,{0,0,1},{{0,-tall*.5},{r*.62,-tall*.36},{r,-tall*.05},{r*.72,tall*.28},{0,tall*.5}},7,glow,as(kGlow)); dark(); }; dark();
-    const int kind=int(q(1)*4); if (kind==0) {      // a stalk that curls over, drops of light under its tip
-        const int n=2+int(q(2)*3); V was{0,0,-.6}; const double L=(.55+.35*q(3))*H; for (int i=1;i<=7;++i) { const double t=i/7., a=t*t*2.7; const V p{L*(1-std::cos(a))*.55,.08*u*std::sin(4*t),H*(t<.6 ? t*1.5 : .9+.22*std::sin((t-.6)*4.2))}; m.pipe(was,p,(.085-.055*t)*u,body,as(of),6); if (i>7-n) { const double w=(.05+.045*(i-(7-n)))*u; const V d=p-V{0,0,(.22+.10*q(unsigned(10+i)))*u}; m.pipe(p,d,.012*u,body,as(of),3); drop(d,w,w*3); } was=p; }
-    } else if (kind==1) {      // legs that lean together and hold an egg between them
-        const int n=3+int(q(2)*2); const double z=H*(.62+.12*q(3)), r=(.15+.05*q(4))*u; for (int i=0;i<n;++i) { const double a=2*kPi*i/n+q(5); strand(m,ring(a,.38*u,-.4),V{0,0,z-r}+ring(a+.5,r*.8),-.10*H,.055*u,.035*u,body,of,4,5); strand(m,V{0,0,z-r}+ring(a+.5,r*.8),V{0,0,z+r*2.4}+ring(a+1.1,r*.25),.02*H,.035*u,.012*u,body,of,4,4); } drop({0,0,z+r*.6},r*1.05,r*2.7);
-    } else if (kind==2) {      // a gourd that stands on the ground, a belt of light where it is thinnest
-        const double R=(.26+.10*q(2))*u, z=H*(.42+.16*q(3)), h=.16*H; m.turned({0,0,0},{0,0,1},{{R*1.15,-.4},{R*1.1,.05*H},{R*.8,z*.5},{R*.42,z}},9,body,as(of)); m.lit(1,1,.2,.2); m.turned({0,0,z},{0,0,1},{{R*.40,0},{R*.55,h*.3},{R*.55,h*.7},{R*.40,h}},9,glow,as(kGlow)); dark(); m.turned({0,0,z+h},{0,0,1},{{R*.42,0},{R*.95,.06*H},{R*.78,.17*H},{R*.25,.26*H},{0,.34*H}},9,body,as(of));
-    } else {      // a stem that forks as horns do, a bead on every tip
-        const int n=2+int(q(2)*3); const V top{.10*u,0,H*.55}; strand(m,{0,0,-.6},top,.06*u,.085*u,.055*u,body,of,4,6); for (int i=0;i<n;++i) { const double a=2*kPi*(i+.3*q(unsigned(20+i)))/n; const V tip=top+ring(a,(.26+.22*q(unsigned(30+i)))*u,H*(.26+.2*q(unsigned(40+i)))); strand(m,top,tip,-.05*H,.05*u,.022*u,body,of,4,5); const double w=(.07+.035*q(unsigned(50+i)))*u; drop(tip+V{0,0,w},w,w*2.3); } }
-    f.high=H; f.until=1e9; return f;
-}
 struct Hues { Rgb wall, dark, glaze, second, rind, shell, ice{.46,.60,.68}, bone{.60,.52,.44}, rock{.24,.22,.20}; };
 inline Hues hues(const Land& l, const Style& s) {
     Hues h; if (s.known) { const auto& a=s.fabric; h.wall=a.wall.colour; h.dark=times(a.frame.colour,.6); h.glaze=a.trim.colour; h.second=s.second; h.rind=a.wall.kind==aiverse::genesis::fabric::Kind::Living ? a.wall.colour : a.frame.colour; h.shell=h.ice=h.bone=h.rock=a.wall.colour; return h; }
