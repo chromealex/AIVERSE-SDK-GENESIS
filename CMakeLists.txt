@@ -128,6 +128,11 @@ add_executable(world_abodes examples/world/abodes_check.cpp)
 target_include_directories(world_abodes PRIVATE ${CMAKE_SOURCE_DIR} src examples/world ${AIVERSE_ROOT})
 target_link_libraries(world_abodes PRIVATE Threads::Threads)
 add_test(NAME world_abodes COMMAND world_abodes)
+# No gap in the roofs of Verna's city, seen from above.
+add_executable(world_roofs examples/world/roof_check.cpp)
+target_include_directories(world_roofs PRIVATE ${CMAKE_SOURCE_DIR} src examples/world ${AIVERSE_ROOT})
+target_link_libraries(world_roofs PRIVATE Threads::Threads)
+add_test(NAME world_roofs COMMAND world_roofs)
 # Any heap of matter gets a surface (examples/world/AbodeMass.h).
 add_executable(world_mass examples/world/mass_check.cpp)
 target_include_directories(world_mass PRIVATE ${CMAKE_SOURCE_DIR} src examples/world ${AIVERSE_ROOT})
