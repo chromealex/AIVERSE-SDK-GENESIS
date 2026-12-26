@@ -1,5 +1,5 @@
 // What AbodeGrown.h promises: a form grown in a worker is, bit for bit, the one the scene would have found by itself; a city packs without its cells; damaged bytes are refused.
-//   world_grown [FILE.mass ...]        also: time, triangles and bytes of each
+//   world_abode_grown [FILE.mass ...]        also: time, triangles and bytes of each
 #include "TownshipOf.h"
 #include <chrono>
 #include <cstdio>
