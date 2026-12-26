@@ -7,6 +7,7 @@
 //
 // examples/world/LabourBody.h makes a mesh of it. No engine, no pictures, no files, no chance. docs/labour.md
 #include "Labour.h"
+#include "LabourStand.h"
 
 namespace aiverse::genesis::labour {
 enum class What : std::uint8_t { Engine, Store, Hold, Seat, Ballast }; inline constexpr int kWhats=5;
@@ -16,11 +17,11 @@ struct Form {
     bool can=false; std::vector<Item> items; double front=1, rear=-1, half=.6, edgeX=0, deck=.6;      // front, rear: where the feet are; half: from the middle to a foot; edgeX: of the edge; deck: height of the beam's upper side
     std::vector<std::array<double,2>> beam; double beamW=.1; std::vector<std::array<double,2>> bar;    // beam: x and depth; bar: the same for what carries the edges, y and depth
     int spokes=0; double rim=.02, spoke=.02, hub=.05, rake=.6, shaft=.03; double coolM2=0, seen=1;     // spokes 0: a full disc; rake: of the edge against the ground, radians; coolM2: that gives off the heat of its engine
-    double post=.05, tall=1, leg=.05, jib=0, jibDeep=.3, mastWide=.6, anvil=0, stroke=.5, side=.05, funnel=0; long tried=0;      // of what stands: half width of a post, height, of a pair of guides; anvil: side of the block below; side: thickness of a side frame
+    double post=.05, tall=1, leg=.05, jib=0, jibDeep=.3, mastWide=.6, anvil=0, stroke=.5, side=.05, funnel=0; long tried=0; stand::Frame frame; stand::Drive drive; stand::Motion gives, asks; double axleX=0, axleY=0, engineX=-2, engineY=0;      // of what stands: tall: height of its axle, or how far up a hanging load goes; jib: how far out; anvil: side of the block below; side: room beside the edge; frame, drive: LabourStand.h; axle: from the middle of the edge to where the drive takes hold of it; engine: where its force stands
 };
 
 namespace detail {
-// GIVEN(labour-form): how loosely engines, stores and stones are packed, the room of a seat, two beams under all of it; of what stands the plan of the stand is given and only its sizes are found; to come out of a search of form by force.
+// GIVEN(labour-form): how loosely engines, stores and stones are packed, the room of a seat, two beams under all of what moves, how a share, a tooth and a hammer look; to come out of a search of form by force.
 inline constexpr double kLoose[kWhats]{1600,800,450,0,2300};      // kg/m3 of a housed engine, a store, what is gathered, stones
 /// Shares of its breadth that a thing of so many m3 takes.
 inline Item set(What w, double kg, double broad, double longer, const Frame& f) { Item i; i.what=w; i.kg=kg; if (w==What::Seat) { i.l=.55*f.heightM; i.w=.42*f.heightM; i.h=.78*f.heightM; return i; } const double v=std::max(kg/kLoose[int(w)],1e-5); i.w=std::min(broad,std::cbrt(v/longer)); i.l=std::sqrt(v/i.w*longer); i.h=v/(i.w*i.l); return i; }
@@ -61,13 +62,34 @@ inline Form form(const Machine& m, const Task& q, const Then& t, const Frame& f)
         o.shaft=std::max(.02,std::cbrt(8*m.watts*.8/std::max(m.u,.1)*std::max(m.r,.05)/(kPi*bears))); return o;
     }
     // ----- what stands ------------------------------------------------------------------------------------------------------------------------------------------
-    o.can=true; if (m.engineKg>1 && m.fuel!=Fuel::Food) o.items.push_back(set(What::Engine,m.engineKg,1.6,1.25,f)); if (m.storeKg>5) o.items.push_back(set(What::Store,m.storeKg,1.4,1.4,f)); o.shaft=std::clamp(std::cbrt(8*m.watts/std::max(m.u,.1)*std::max(m.r,.05)/(kPi*bears)),.02,.4*std::max(m.r,.06));
-    if (q.lies==Lies::Hangs) {      // a mast that bears its load on one side and as much weight on the other; as wide as it is bent
-        o.tall=q.high+1.5*f.heightM; o.jib=std::max(.32*q.high,2.); const double M=q.load*g*o.jib*1.5; o.mastWide=std::clamp(o.tall/14,.35,4.); const double N=M/o.mastWide/2+(m.kg()+q.load)*g/4; const double E=s.pa*500, L=o.mastWide; o.post=std::max({std::sqrt(N/(kPi*bears)),std::pow(4*N*2*L*L/(kPi*kPi*kPi*E),.25),.02}); o.jibDeep=std::clamp(std::sqrt(M/(bears*o.post*o.post*3.14*4))*.5,.25,.12*o.jib+.25); o.items.push_back(set(What::Ballast,m.ballastKg,1.2,1.,f)); return o; }
-    const double feed=q.dense*.55, minute=m.flow*q.dense*60/feed; o.funnel=std::cbrt(std::clamp(minute,.003,6.)*1.5); o.tall=.52*f.heightM;      // it is fed from as high as they lift without raising their arms
-    if (m.stroke==Stroke::Blow) { const double head=m.toolKg/8; o.stroke=std::clamp(m.u*m.u/2/g,1.2*m.r,m.fuel==Fuel::Food ? 6*m.r : 2*m.r); o.anvil=std::cbrt(m.toolKg*.875/std::max(s.dense,2300.)/1.3); const double F=head*m.u*m.u/2/std::max(o.stroke,.1)*2+head*g; o.tall=std::max(.25*f.heightM,.1)+q.lump+o.stroke+3.5*m.r; o.post=std::max(.03,std::cbrt(6*F*m.r*1.3/4/bears)); }
-    else if (m.stroke==Stroke::Squeeze) { o.side=std::max(.04,std::sqrt(m.down/2/(bears*2))); o.tall=std::max(o.tall,m.r+.15); }
-    else { o.tall=std::max(o.tall,m.r*1.25); o.side=std::max(.03,o.shaft); }
+    using stand::P; if (m.engineKg>1 && m.fuel!=Fuel::Food) o.items.push_back(set(What::Engine,m.engineKg,1.6,1.25,f)); if (m.storeKg>5) o.items.push_back(set(What::Store,m.storeKg,1.4,1.4,f)); o.shaft=std::clamp(std::cbrt(8*m.watts/std::max(m.u,.1)*std::max(m.r,.05)/(kPi*bears)),.02,.4*std::max(m.r,.06));
+    const auto& rope=t.of(Make::Thread).price>0 ? t.of(Make::Thread) : t.of(Make::Iron); stand::Stuffs stuff; stuff.pa=bears; stuff.dense=s.dense; stuff.price=std::max(s.price,1e-9); stuff.ropePa=t.of(Make::Thread).price>0 || t.of(Make::Iron).price>0 ? std::clamp(rope.pa,3e7,2e9) : 0; stuff.years=std::clamp(s.lasts,2.,20.); stuff.craft=t.craft();
+    { const auto aboard=carriage::detail::aboard(t,f,m.fuel); stuff.watt=m.fuel==Fuel::Food ? t.hand/kHours*std::max(m.hours/std::max(m.many,1.),1.)*m.crew/std::max(m.watts,1.) : aboard.price*std::max(m.hours/std::max(m.many,1.),1.)/8766; }
+    // What gives the force: limbs and grown muscles pull, steam and gas push, all else turns, the smaller the faster.
+    if (m.fuel==Fuel::Food) { o.gives={m.beast,m.beast ? 1.1/2.6 : .8,m.watts,0}; } else if (m.fuel==Fuel::Flesh || m.fuel==Fuel::HotStone || m.fuel==Fuel::Pressed) o.gives={false,1.2,m.watts,0}; else o.gives={true,m.fuel==Fuel::Town ? 20. : std::clamp(12/std::cbrt(std::max(m.engineKg,1.)/2500/6),15.,400.),m.watts,0};
+    const double body=f.heightM, feed=q.dense*.55, minute=m.flow*q.dense*60/feed; o.funnel=std::cbrt(std::clamp(minute,.003,6.)*1.5); o.tall=.52*body;      // it is fed from as high as they lift without raising their arms
+    std::vector<stand::Load> loads; std::vector<P> grid; std::vector<stand::Free> free; const auto net=[&](std::vector<double> x, std::vector<double> y, std::vector<double> z) { for (double a:x) for (double b:y) for (double c:z) grid.push_back({a,b,c}); };
+    stand::Beams beams; beams.pa=bears; beams.stiff=s.pa*500; beams.dense=s.dense; beams.stone=.04/g; beams.joint=std::clamp((q.lies==Lies::Hangs ? .05 : .01)*std::pow(.85,t.craft())/std::max(s.price,1e-9),.05,200.);      // two joints: a hundredth of the work of a year when they begin
+    if (q.lies==Lies::Hangs) {      // up in front of the wall, then in over it: whatever stands may not stand where they build
+        const double H=o.tall=q.high+1.5*body, J=o.jib=std::max(.32*q.high,2.), G=q.load*1.15*g*1.3, side=.12*H; const P winch{-.18*H,0,.4}; o.engineX=winch[0]; o.asks={false,m.u,m.watts*.9,0}; const auto over=[&](P at) { const P d=stand::sub(winch,at); const double l=stand::len(d); return P{d[0]/l*G,d[1]/l*G,d[2]/l*G-G}; };
+        const P in{J*.12,0,H}, out{J,0,H}; const auto a=over(in), b=over(out); loads.push_back({in,{a,{0,0,0},{a[0],.08*G,a[2]},{a[0],-.08*G,a[2]},{0,0,-.05*G}}}); loads.push_back({out,{{0,0,0},b,{0,0,0},{0,0,0},{0,.08*G,-.1*G}}}); free.push_back({{J*.25,-1e3,-1},{1e3,1e3,q.high+.3*body}}); free.push_back({{-.02,-.35*body,-1},{J*.25,.35*body,q.high}});
+        net({-.42*H,-.2*H,-.06*H,0},{-2*side,-.35*side,0,.35*side,2*side},{0,.25*H,.5*H,.75*H,H,H*1.12}); net({J*.12,J*.55},{-.35*side,0,.35*side},{H,H*1.12}); }
+    else if (m.stroke==Stroke::Blow) {
+        const double head=m.toolKg/8, A=o.anvil=std::cbrt(m.toolKg*.875/std::max(s.dense,2300.)/1.3), up=.75*A+q.lump; o.stroke=std::clamp(m.u*m.u/2/g,1.2*m.r,m.fuel==Fuel::Food ? 6*m.r : 2*m.r); const double J=head*m.u*m.u/2, beats=std::max(m.watts*.7/std::max(J,1e-6),.05); o.asks={false,std::min(2*o.stroke*beats,4.),m.watts*.9,o.stroke}; o.drive=stand::drive(o.gives,o.asks,stuff);
+        const auto last=o.drive.links.empty() ? stand::Part::Pipe : o.drive.links.back().part; const double F=std::max(m.watts/std::max(o.asks.pace,.05),head*g)*1.3, room=1.15*m.r; o.tall=up+o.stroke+2.5*m.r+(last==stand::Part::Crank ? 1.3*o.stroke : last==stand::Part::Pipe ? .3*m.r : .2); const double z=o.tall, side=.06*F; double px=0, pz=z;      // what lifts it takes hold of it from above, or from beside it when it is a lever
+        if (last==stand::Part::Lever) { const auto& l=o.drive.links.back(); px=-(l.ratio>1 ? l.big : l.small); pz=o.tall=up+o.stroke*.5+2.3*m.r; } o.axleX=px; const double push=last==stand::Part::Pipe || last==stand::Part::Crank ? F : 0, pull=last==stand::Part::Drum || last==stand::Part::Block ? 2*F : last==stand::Part::Lever ? F*(1+o.drive.links.back().ratio) : F; loads.push_back({{px,0,pz},{{0,0,-pull},{0,0,push},{0,side,-pull},{0,-side,-pull},{side,0,push},{-side,0,-pull}}});
+        if (last!=stand::Part::Lever) for (int e:{-1,1}) loads.push_back({{0,e*room,up+.8*m.r},{{0,0,0},{0,0,0},{0,side,0},{0,-side,0},{side,0,0},{-side,0,0}}});      // it is led on both sides
+        const double w=std::max({room*1.05,A*.62,.12}); free.push_back({{-w,-room*.98,-1},{w,room*.98,pz-.02}}); free.push_back({{0,-.7*std::max(body*.5,A),.02},{9,.7*std::max(body*.5,A),std::max(1.15*body,up+m.r)}}); if (last==stand::Part::Lever) free.back().low[0]=-.4*w; const double X=.55*z;
+        net({px-X,px-.4*X,std::min(px,0.),.5*X},{-1.6*X,-w*1.05,0,w*1.05,1.6*X},{0,.35*z,.7*z,z,1.2*z}); }
+    else {
+        const bool rolls=m.stroke==Stroke::Squeeze; o.side=std::max(.04,2*o.shaft); o.tall=rolls ? std::max(o.tall,m.r+.15) : std::max(o.tall,m.r*1.25); const double z=o.tall, r=m.r, y=m.wide/2+o.side; o.asks={true,m.u/r,m.watts*.9,0}; const double kg=(m.toolKg+.3*o.funnel*o.funnel*o.funnel*feed)*g; const double gap=std::max(q.chip,.004), wide=rolls ? 2*r+gap : r;
+        if (rolls) { const double c=r+gap/2; for (int a:{-1,1}) for (int e:{-1,1}) loads.push_back({{a*c,e*y,z},{{0,0,-kg/4},{0,.03*kg,-kg/4},{0,-.03*kg,-kg/4},{.03*kg,0,-kg/4},{-.03*kg,0,-kg/4}}}); free.push_back({{-1.02*(wide),-m.wide/2-.02,-1},{1.02*wide,m.wide/2+.02,z+1.02*r}}); free.push_back({{-.6*o.funnel,-m.wide/2-.02,0},{.6*o.funnel,m.wide/2+.02,z+r+2*o.funnel}}); }
+        else { const double cut=m.watts/std::max(m.u,.1); const bool shape=q.job==Job::Shape; for (int e:{-1,1}) loads.push_back({{0,e*y,z},{{.4*cut/2,0,-kg/2-(shape ? -1 : 1)*cut/2},{0,0,-kg/2},{0,.12*kg,-kg/2},{0,-.12*kg,-kg/2},{.15*kg,0,-kg/2},{-.15*kg,0,-kg/2}}}); if (shape) { const double l=q.lump, b=std::max(m.wide,.03)*1.2+.04, load=q.dense*l*l*b*g+30*g; for (int e:{-1,1}) loads.push_back({{r+l*.8,e*b,z-.16},{{-.4*cut/2,0,-load/2-cut/2},{0,0,-load/2},{0,.1*load,-load/2},{0,-.1*load,-load/2},{.1*load,0,-load/2},{-.1*load,0,-load/2}}}); free.push_back({{0,-b*.99,z-.12},{9,b*.99,z+body}}); }
+            free.push_back({{-1.05*r,-m.wide/2-.02,shape ? z-1.05*r : -1},{1.05*r,m.wide/2+.02,z+1.05*r}}); if (!shape) free.push_back({{-.5*o.funnel,-m.wide/2-.02,0},{.5*o.funnel,m.wide/2+.02,z+r+2*o.funnel}}); }
+        o.axleY=-y; const double X=std::max(1.15*wide,.35*z); std::vector<double> xs{-X,-.45*X,.45*X,X}; if (q.job==Job::Shape) { xs={-X,-.3*X,.4*X,r+q.lump*.8,r+q.lump*1.5}; } net(xs,{-y-.35*z,-y,y,y+.35*z},{0,.4*z,z*.8,z+.6*r}); }
+    if (o.drive.links.empty() && !o.drive.can) o.drive=stand::drive(o.gives,o.asks,stuff);
+    o.frame=stand::brace(loads,grid,free,beams); if (m.stroke==Stroke::Squeeze && o.frame.can) for (int e:{0,1}) { stand::Bar b; b.a=e; b.b=2+e; b.newton=m.down/2; b.r=std::max(std::sqrt(b.newton/(kPi*bears)),.008); o.frame.kg+=s.dense*kPi*b.r*b.r*2*m.r; o.frame.bar.push_back(b); }      // what two rolls do to each other goes straight from bearing to bearing and never into the ground
+    o.can=o.frame.can && o.drive.can;
     return o;
 }
 } // namespace aiverse::genesis::labour
