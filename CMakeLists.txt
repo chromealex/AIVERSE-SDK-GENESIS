@@ -1484,6 +1484,12 @@ target_link_libraries(labour PRIVATE Threads::Threads)
 add_test(NAME labour COMMAND labour)
 add_executable(errand tests/Errand.cpp)
 add_test(NAME errand COMMAND errand)
+# The form of what flies, found by trying, and the small parts of whatever they make (src/Craft.h, docs/flyer.md; src/Fittings.h, docs/fittings.md).
+add_executable(craft tests/Craft.cpp)
+target_link_libraries(craft PRIVATE Threads::Threads)
+add_test(NAME craft COMMAND craft)
+add_executable(fittings tests/Fittings.cpp)
+add_test(NAME fittings COMMAND fittings)
 add_executable(devise tests/Devise.cpp)
 add_test(NAME devise COMMAND devise)
 # Clocks, reckoning and things that mind themselves, out of physics (src/Automat.h, docs/automat.md).
