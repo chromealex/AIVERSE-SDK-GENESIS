@@ -6,6 +6,7 @@
 #include "Made.h"
 #include "../../src/BecomingLook.h"
 #include "../../src/CloakSoma.h"
+#include "../../src/Fitting.h"
 #include "../../src/Flesh.h"
 #include "../../src/IntegumentSkin.h"
 #include "../../src/IntegumentSoma.h"
@@ -20,7 +21,7 @@ inline Whole grown(const aiverse::genesis::soma::Body& body, const aiverse::gene
 
 /// Who came of the first forebear of a planet and lives on its land now, the most common by their weight first.
 struct Lineage {
-    struct Kind { aiverse::genesis::soma::Body body; D::Place place; double speed=1, beat=1; std::string name, line; bool hunts=false, flies=false, swims=false; int legs=0, least=1, most=1, rank=0; };
+    struct Kind { aiverse::genesis::soma::Body body; D::Place place; double speed=1, beat=1; std::string name, line; bool hunts=false, flies=false, swims=false, folk=false; std::vector<int> hands; int legs=0, least=1, most=1, rank=0; };
     B::Input in; aiverse::genesis::locomotion::World world; std::vector<Kind> kinds, wet;      // on land and its shores; in the water
 };
 // GIVEN(lineage): how many children are tried (60000 leave most lands to crawlers, 200000 take 4 to 12 s on one core and give legs to nearly every planet), how many kinds a page takes (as many as the lists of Made.h have, so that all are shown), and the smallest animal that is shown, m: in the water one comes nearer.
@@ -40,7 +41,7 @@ inline Lineage lineage(const B::Input& in, bool folk=false) {
     for (auto* list:{&all,&wet}) std::sort(list->begin(),list->end(),[&](const auto* a, const auto* b) { const double x=a->many*a->trait.kg*w.places[std::size_t(a->place)].share, y=b->many*b->trait.kg*w.places[std::size_t(b->place)].share; return x!=y ? x>y : a->number<b->number; });
     auto sky=aiverse::genesis::cloak::sky(in.planet.env); sky.soil={in.soil.x,in.soil.y,in.soil.z}; sky.sand={in.sand.x,in.sand.y,in.sand.z}; aiverse::genesis::cloak::Wardrobe cloaks(d,sky);      // fur, slime, scales and colours: src/Cloak.h
     std::set<std::string> taken; if (folk) { namespace BE=aiverse::genesis::becoming; namespace T=aiverse::genesis::thought; const auto place=T::place(in.planet,in.airKg); const std::uint64_t who=aiverse::genesis::own::seed(in.seed,in.who); auto p=BE::arise(d,T::aged(D::tree(d,in.seed),in.ageGyr),place,who); if (p.present) { BE::dress(cloaks,p,in.planet,in.airKg);
-        if (aiverse::genesis::soma::wrong(p.body).empty()) { const auto t=BE::traits(p,in.planet,w,who); Lineage::Kind k; k.place=w.places[std::size_t(p.place)]; k.body=std::move(p.body); const auto f=G::form(k.body,o.world); k.speed=std::max(.05,std::min(f.speed,t.walkMps)); k.flies=k.body.life.fly>0; for (const auto& b:f.bones) k.legs+=b.stands; k.least=3; k.most=std::clamp(t.band,3,9); k.rank=0; taken.insert(k.name="Народ этой земли"); k.line="Они выросли из здешнего дерева жизни: у их предков одна из конечностей осталась свободной, и с тех пор она работает."; (D::wet(k.place.realm) ? o.wet : o.kinds).push_back(std::move(k)); } } }
+        if (aiverse::genesis::soma::wrong(p.body).empty()) { const auto t=BE::traits(p,in.planet,w,who); Lineage::Kind k; k.place=w.places[std::size_t(p.place)]; k.folk=true; k.hands=p.hands; k.body=std::move(p.body); const auto f=G::form(k.body,o.world); k.speed=std::max(.05,std::min(f.speed,t.walkMps)); k.flies=k.body.life.fly>0; for (const auto& b:f.bones) k.legs+=b.stands; k.least=3; k.most=std::clamp(t.band,3,9); k.rank=0; taken.insert(k.name="Народ этой земли"); k.line="Они выросли из здешнего дерева жизни: у их предков одна из конечностей осталась свободной, и с тех пор она работает."; (D::wet(k.place.realm) ? o.wet : o.kinds).push_back(std::move(k)); } } }
     for (const auto* a:all) { if (o.kinds.size()>=kShown) break; Lineage::Kind k; k.body=D::body(d,*a); cloaks.dress(k.body,*a); if (!aiverse::genesis::soma::wrong(k.body).empty()) continue; k.place=w.places[std::size_t(a->place)];
         const auto f=G::form(k.body,o.world); k.speed=f.speed; k.flies=k.body.life.fly>0; k.hunts=k.body.life.diet[D::flesh]>.5; for (const auto& b:f.bones) k.legs+=b.stands;
         // GIVEN(herds): grazers of open land keep together the more the larger they are, hunters and those of the woods hardly (Jarman 1974).
@@ -65,6 +66,12 @@ inline std::string table(const std::string& id, const Lineage& l) {
         if (p.land>0) { const double west=-180+120*(p.land-1); kinds+=",\"lands\":[[-90,90,"+num(west)+","+num(west+120)+"]]"; } if (k.flies) kinds+=",\"fly\":[8,60]"; if (k.hunts) kinds+=",\"hunts\":true"; kinds+="}"; }
     return "{\"grounds\":{"+grounds+"},\"kinds\":["+kinds+"]}";
 }
-inline Whole whole(const Lineage& l, int i, int size) { return grown(l.kinds.at(std::size_t(i)).body,l.world,size); }
+/// What the people of the tree have on, sewn to the measures of the body it grew: where weather, coat and work ask for cloth (src/Fitting.h), else belts and bags.
+inline aiverse::genesis::attire::Outfit outfit(const Lineage& l, const Lineage::Kind& k, const aiverse::genesis::fitting::Fit& fit) {
+    const auto land=B::landOf(l.in,aiverse::genesis::upright::look(l.in.planet,1,l.in.starK,l.in.ageGyr,l.in.airKg)); return aiverse::genesis::fitting::outfit(aiverse::genesis::fitting::wearer(fit,k.body,k.hands,aiverse::genesis::own::seed(l.in.seed,l.in.who),land.gravityG),land); }
+inline Whole whole(const Lineage& l, int i, int size) {
+    const auto& k=l.kinds.at(std::size_t(i)); if (!k.folk) return grown(k.body,l.world,size);
+    const auto form=G::form(k.body,l.world); Whole o; auto m=G::make(form,size<=512 ? 1 : 1.5); const auto fit=aiverse::genesis::fitting::take(form); aiverse::genesis::fitting::dress(m,form,fit,outfit(l,k,fit).clothes,double(l.in.planet.env.gravity_mg)/1000);
+    o.skin=G::paint(m,form,size); o.glb=C::glb(m.body); return o; }
 
 } // namespace genesis::world::made

@@ -3,7 +3,7 @@
 // what is thick; it stands or it lies; where eyes and mouth are nothing may cover it; the longest free stretch of it is where a cloth can go, and what it is held by follows from that. Whether
 // it needs one is asked of the weather, its own coat and its work, as of everybody (Attire.h): most have fur enough and carry only belts and bags. The cut is that of Tailor.h.
 //
-//   auto fit=fitting::take(form);  auto worn=attire::dress(fitting::wearer(fit,...),land);  fitting::dress(made,form,fit,worn.clothes);      // before integument::paint
+//   auto fit=fitting::take(form);  auto worn=fitting::outfit(fitting::wearer(fit,...),land);  fitting::dress(made,form,fit,worn.clothes);      // before integument::paint
 #include "Attire.h"
 #include "Integument.h"
 #include "Soma.h"
@@ -58,7 +58,7 @@ struct Dummy : creature::hominid::Maker { explicit Dummy(const creature::Genome&
 
 /// Sews them and puts them on, before the pictures are painted. Nothing is done to the body but that skin under a cloth gives way a little.
 inline void dress(integument::Made& m, const integument::Form& form, const Fit& f, Clothes c, double gravityG=1) {
-    using namespace creature; if (!f.any) return; Body& b=m.body; std::erase_if(c.pieces,[&](const Piece& p) { return p.part==Piece::Cuff || p.part==Piece::Shank || p.part==Piece::Legs || p.part==Piece::Cowl || (f.lies ? p.part!=Piece::Blanket : p.part==Piece::Blanket); }); std::erase_if(c.jewels,[](const Jewel& q) { return q.kind==2; }); std::erase_if(c.straps,[&](const Strap& q) { return q.way>3 ? !(f.lies && q.way>5) : f.lies; });
+    using namespace creature; if (!f.any) return; Body& b=m.body; std::erase_if(c.pieces,[&](const Piece& p) { return p.part==Piece::Cuff || p.part==Piece::Shank || p.part==Piece::Legs || p.part==Piece::Cowl || (f.lies ? p.part!=Piece::Blanket : p.part==Piece::Blanket); }); std::erase_if(c.jewels,[&](const Jewel& q) { return q.kind==2 || (!f.over && q.kind!=3); }); std::erase_if(c.straps,[&](const Strap& q) { return q.way>3 ? !(f.lies && q.way>5) : f.lies; });
     if (!f.over) { for (auto& q:c.straps) if (q.way>=1 && q.way<=3) q.way=0; for (std::size_t k=c.straps.size();k-->1;) for (std::size_t i=0;i<k;++i) if (c.straps[i].way==c.straps[k].way) { c.straps.erase(c.straps.begin()+std::ptrdiff_t(k)); break; } for (auto& q:c.bags) if (q.on==1) q.on=0; }
     if (f.lies) std::erase_if(c.bags,[](const Bag& q) { return q.on<2; });
     if (c.pieces.empty() && c.straps.empty()) return; b.genome.face.own.wear=c;
