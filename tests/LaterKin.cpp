@@ -10,10 +10,11 @@ using namespace aiverse::genesis; namespace ab=genesis::world::abode;
 static int bad=0; static void check(bool ok, const char* what) { if (!ok) { ++bad; std::printf("FAIL %s\n",what); } }
 int main() {
     const peoples::Row* fly=nullptr; for (const auto& r:peoples::rows()) if (std::string(r.id)=="aera") fly=&r; if (!fly) return 2;
-    const auto tale=peoples::story(*fly,7); const auto s=later::amid(later::site(peoples::folk(*fly,*tale,peoples::when(*fly,*tale,18,true))),7,3000); const auto root=later::live(s,7,4000); check(root.any,"there is a house to begin with");
+    const auto tale=peoples::story(*fly,7); const auto s=later::amid(later::site(peoples::folk(*fly,*tale,peoples::when(*fly,*tale,18,true))),7,3000); const auto root=later::live(s,7,4000); check(root.any,"there is a house to begin with"); std::printf("the first: %.0f heads, %.0f m high, %d bays\n",root.sum.heads,root.sum.high,int(root.plan.bays.size()));
     // Fewer who share it build a smaller house, and it is theirs: no hollow of the great one stays empty.
-    const auto ask=[&](double heads, double means, double sky) { later::Need n; n.heads=heads; n.means=means; n.sky=sky; return later::refit(n.on(s),root.plan,7,2500); }; const double all=root.sum.heads;
+    const auto ask=[&](double heads, double means, double sky) { later::Need n; n.heads=heads; n.means=means; n.sky=sky; return later::fitted(n.on(s),root.plan,7,2500); }; const double all=root.sum.heads;
     const auto few=ask(all*.1,1,1), half=ask(all*.5,1,1), rich=ask(all*.1,2.4,1), again=ask(all*.1,1,1); check(few.any && half.any && rich.any,"each of them finds a house"); check(few.sum.heads<half.sum.heads && few.sum.m2<half.sum.m2,"fewer heads, less floor"); check(rich.sum.m2/rich.sum.heads>1.5*few.sum.m2/few.sum.heads,"who has more has more room"); check(again.sum.net==few.sum.net,"the same numbers, the same house"); check(few.plan.bear==root.plan.bear && few.plan.skin==root.plan.skin,"their way to build stays");
+    std::printf("others: %.0f heads %.0f m2 %.0f m, %.0f heads %.0f m2 %.0f m, rich %.0f heads %.0f m2 %.0f m\n",few.sum.heads,few.sum.m2,few.sum.high,half.sum.heads,half.sum.m2,half.sum.high,rich.sum.heads,rich.sum.m2,rich.sum.high);
     // Eight others are eight houses, spread over all sizes and means.
     { const auto f=fortune::of(.4); double lo=1e9, hi=0, poor=9, wealthy=0; for (int k=0;k<8;++k) { const auto n=later::need(f,4,800,k); lo=std::min(lo,n.heads); hi=std::max(hi,n.heads); poor=std::min(poor,n.means); wealthy=std::max(wealthy,n.means); } check(hi>6*lo && wealthy>1.5*poor,"others are unlike each other"); }
     // Who lives on a lot: means average to one, neighbours have about the same, the fit prefers one's own size and never a house of a later year.
