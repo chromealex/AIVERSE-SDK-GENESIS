@@ -105,7 +105,9 @@ public:
         const double size=body.size, top=rig.top*size; Axes ax=axes(body);
         double base=0; for (const auto& l:rig.legs) base+=(l.low-l.heel+(l.base-l.low)*going)/double(n);      // where the ground is in the pose
         // Half of the turn it makes while a foot stands, radians: by so much the foot is set down ahead of its place.
-        const auto spanOf=[&](std::size_t i) { return std::clamp(.42*std::sqrt(rig.legs[i].reach*size),.16,.9)*(1-.3*wheels); };
+        // Who wheels round steps quicker, the more so where short legs stand far out: their feet have a longer way round and reach less of it.
+        double out=0; for (const auto& l:rig.legs) out=std::max(out,double(std::hypot(l.at.x,l.at.z))/std::max(double(l.reach),1e-6)-1); out=std::clamp(out,0.,1.);
+        const auto spanOf=[&](std::size_t i) { return std::clamp(.42*std::sqrt(rig.legs[i].reach*size),.16-.1*wheels,.9)*(1-(.3+.45*out)*wheels); };
         const auto ahead=[&](std::size_t i) { if (std::fabs(st.turns)<.02) return 0.; return std::clamp(st.turns*spanOf(i)*.6,-.3,.3)*(1-std::clamp(going,0.,1.)); };      // who walks has the clip for that
         ax=stilts(ax,st,size); const auto want=[&](std::size_t i) { const Leg& l=rig.legs[i]; Vec p=sole(world,l);
             // A leg that cannot bend comes down where its length meets the ground, on the side the clip has it.

@@ -232,7 +232,7 @@ public:
         for (const auto& s:seen) {
             const Beast& b=all_[std::size_t(s.beast)]; Kind& k=*kinds_[std::size_t(b.kind)]; auto& l=k.levels[std::size_t(s.level)];
             if (!l.count++) l.first=int(rows_); l.large=std::max(l.large,float(k.reach*b.size/f.unit/(pixel*std::max(double(s.far),1e-9)))); if (b.gape>.02f && k.jaw.length*b.size/f.unit>kMouth*pixel*s.far) l.open=l.count;      // the near ones come first
-            if (f.kept) stand_.push_back({b.dir*(f.radius+place(b,f).height+b.lift+k.top*b.size*.5),double(k.reach*b.size)});
+            stand_.push_back({b.dir*(f.radius+place(b,f).height+b.lift+k.top*b.size*.5),b.open<.06f ? 0. : double(k.reach*b.size)});      // who is deep in a room throws none
             float* row=rowsData_.data()+std::size_t(rows_)*kWide*4; pose(k,b,f,s.level,row); row[7]=s.fade; ++rows_;
         }
         if (prints) { for (const auto& b:all_) printed(b,f); prints->send(dev); }
@@ -818,7 +818,8 @@ void main(){
   if(h_misc.y>3.5&&h_misc.y<4.5){ vec4 q=u_viewProj*vec4(place(v_pos*(1.0-min(0.0022,0.012/(length(v_pos)*h_misc.w)))),1.0); gl_Position.z=q.z/q.w*gl_Position.w; } }      // what shines lies up to a centimetre nearer than it is, less close by: in the light copies the head round it is coarser
 )";
     static constexpr const char* kCast=GENESIS_HERD_SKIN R"(
-void main(){ int row=int(h_misc.x+0.5)+gl_InstanceID; float fade=texelFetch(tex4,ivec2(1,row),0).a; if(fade>0.0 ? fade<0.5 : fade<=-0.5){ gl_Position=vec4(2.0,2.0,2.0,1.0); return; }
+void main(){ int row=int(h_misc.x+0.5)+gl_InstanceID; float fade=texelFetch(tex4,ivec2(1,row),0).a; if((fade>0.0 ? fade<0.5 : fade<=-0.5)||texelFetch(tex4,ivec2(2,row),0).w<0.0599){      // who is deep in a room throws no shadow of the sun
+    gl_Position=vec4(2.0,2.0,2.0,1.0); return; }
   float n=worn().x; if(off(row,n)||(footed()>0.5&&footed()<1.5&&texelFetch(tex4,ivec2(9,row),0).y>0.5&&!off(row,5.0))){ gl_Position=vec4(2.0,2.0,2.0,1.0); return; } vec4 x,y,z; bones(row,x,y,z); vec4 p=vec4(faced(row,a_pos),1.0); float least=hem(row,n); if(abs(n-6.0)<0.5){ if(least>-1e2){ vec3 up=armward(row,a_pos); p.xyz+=up*max(least-dot(up,a_pos),0.0); } } else p.y=max(p.y,least); vec3 at=vec3(dot(x,p),dot(y,p),dot(z,p)); if(h_misc.y<0.5) at+=swung(row,x.xyz,y.xyz,z.xyz); gl_Position=h_clip*vec4(at,1.0); }
 )";
 #undef GENESIS_HERD_SKIN
