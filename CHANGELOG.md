@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- What lies in a carrier shapes its body ([docs/cart.md](docs/cart.md), `src/Load.h`): broken ground, liquids, herds, trunks and panes each get a trough, tank, pen, floor or rack that is sought anew, with the way it is emptied. A trough that slopes to a gate gives way to one that is tipped, by a screw, a rack or a cylinder (`src/Actuate.h`), once a people can make them. The ground under wheels (`under::soil`) follows from rain, warmth, moss, rock and weight of the planet.
 - What a carrier has under it follows from what its people have come to ([docs/cart.md](docs/cart.md), `src/Rig.h`): what its axles run in, tyre, spring, brake, steering and the way from motor to wheel are each tried against what the year's parts of `src/Mechanism.h` allow, and the least work of a year stays. Before a liquid can be held a heavy cart crawls behind whoever pulls it; after, it stops and turns by cylinders.
 - Carriers that touch nothing ([docs/cart.md](docs/cart.md), `src/Hover.h`, `src/Afloat.h`): pressed air, three kinds of magnets over a way of metal and wings close over the water are tried against wheels, blades and light gas by what they cost. Verna and Vihor come to pods on magnets, Lethe to a rescue craft on pressed air.
 - Rails lie on the ground ([docs/cart.md](docs/cart.md), `src/Track.h`): rail, ties and broken stone are as strong as the heaviest wheel and the ground of the planet ask, rises are cut through and hollows filled with the same earth.

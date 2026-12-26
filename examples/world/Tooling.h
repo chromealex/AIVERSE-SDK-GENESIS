@@ -64,7 +64,7 @@ inline aiverse::genesis::cart::Streets streetsOf(const nation::Town& t, double y
     std::sort(wide.begin(),wide.end()); aiverse::genesis::cart::Streets s; s.people=t.population; s.radiusM=t.radius; s.allKm=all/1000; if (!wide.empty()) { s.wideM=wide[wide.size()*3/4].first; s.made=wide[wide.size()*3/4].second>=1; } return s;
 }
 /// What carries the loads of that town in that year, along the streets it has. Where a narrower one begins it stops, and backs take over (Haul.h).
-inline aiverse::genesis::cart::Cart cartOf(const nation::History& h, double year, const nation::Town& t, aiverse::genesis::carriage::Carrier* by=nullptr, aiverse::genesis::errand::Errand what=aiverse::genesis::errand::Errand::Goods) {
-    if (t.population<=0) return {}; auto f=goods::frameOf(h.folk); f.wet=h.under; return aiverse::genesis::cart::cartOf(thenOf(h,year),f,streetsOf(t,year),by,what);
+inline aiverse::genesis::cart::Cart cartOf(const nation::History& h, double year, const nation::Town& t, aiverse::genesis::carriage::Carrier* by=nullptr, aiverse::genesis::errand::Errand what=aiverse::genesis::errand::Errand::Goods, int load=-1) {
+    if (t.population<=0) return {}; auto f=goods::frameOf(h.folk); f.wet=h.under; return aiverse::genesis::cart::cartOf(thenOf(h,year),f,streetsOf(t,year),by,what,load);
 }
 } // namespace genesis::world

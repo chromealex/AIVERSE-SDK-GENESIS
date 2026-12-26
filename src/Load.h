@@ -1,0 +1,53 @@
+#pragma once
+// GENESIS, what a load asks of the body it lies in. What pours presses on its walls and asks for a trough, a liquid presses harder and has to be shut in, what stands on its own feet asks for a rail as high as its shoulder and air,
+// what is long asks for a long floor and nothing else, what breaks asks to be leant and tied. Then how it is got out again: with a shovel, by a floor that slopes, or by tipping all of it, if there is something that can lift it
+// (Actuate.h). All bodies are tried and the least work of a year stays. docs/cart.md
+//
+//   const auto b=load::seek(then, frame, load::Kind::Loose, {.kg=10000, .tonsYear=5e4, .wideM=2.4, .driven=true});      // b.how, b.longM, b.make, b.empties, b.lift
+#include "Actuate.h"
+#include "Cabin.h"
+#include "Dig.h"
+
+namespace aiverse::genesis::load {
+using goods::Make; using nation::Said; inline constexpr double kPi=3.14159265358979, kSafe=3;
+enum class Kind : std::uint8_t { Loose, Liquid, Herd, Long, Fragile }; inline constexpr int kKinds=5; enum class Body : std::uint8_t { Trough, Tank, Pen, Floor, Rack }; enum class Empties : std::uint8_t { Shovel, Slope, Tips, Runs, Walks, Rolls, Hands };
+inline constexpr std::array<Said,kKinds> kKindSaid{{{"сыпучее","loose goods"},{"жидкость","a liquid"},{"скот","a herd"},{"длинное","long pieces"},{"хрупкое","what breaks"}}};
+inline constexpr std::array<Said,7> kEmptiesSaid{{{"выгружают лопатами","is shovelled out"},{"высыпается по скату через дверцу внизу","runs down its sloping floor through a gate"},{"опрокидывается","is tipped"},{"вытекает через кран","runs out of a tap"},{"сходят сами по сходням","walk down a ramp"},{"скатывают на бок","is rolled off its side"},{"снимают руками","is taken off by hand"}}};
+/// dense: kg/m3 as it lies; leans: tangent of the slope at which it lies still, 0: it runs; liquid: kg/m3 of what presses without holding itself; tallM: how high it is or stands; longM: of one piece.
+struct Stuff { double dense=1600, leans=.7, tallM=0, longM=0; };
+/// What of that kind they carry: the ground they dig, what they drink, beasts as large as they keep, trunks, panes or pots.
+// GIVEN(load-stuffs): broken ground lies a sixth looser than it stood; beasts stand a third of a ton to the square metre of one g; a trunk is six metres long; panes of 1.2 m; to come out of what the place gives and the town asks for (Trade).
+inline Stuff stuffOf(const goods::Then& t, const goods::Frame& f, Kind k) { const auto& g=t.state.ground; switch (k) { case Kind::Loose: { const auto s=dig::soil(g.rock>.3 ? dig::Kind::Rock : g.rainMm<250 ? dig::Kind::Sand : dig::Kind::Loam); return {s.density/std::max(s.swell,1.),std::clamp(s.friction,.5,.8),0,0}; } case Kind::Liquid: return {1000,0,0,0}; case Kind::Herd: return {330,0,.85*f.heightM,1.5}; case Kind::Long: return {t.of(Make::Timber).dense*.7,0,0,std::min(6.,4+2*g.trees)}; default: return {380,0,1.2,1.0}; } }
+struct Ask { double kg=3000, tonsYear=1000, wideM=2.4, longM=9, carry=0, ride=1.5; bool driven=false, current=false; };      // wideM: what the way leaves it; carry: work a year for a kilogram that always goes along; ride: m/s2 with which it stops and turns
+struct Form { bool known=false; Kind kind=Kind::Loose; Body how=Body::Trough; Empties empties=Empties::Shovel; int make=0, frame=0; double longM=0, wideM=0, highM=0, leans=0, skinM=0, ribM=.02, fills=0, kg=0, hoursEach=0, work=1e30, tipRad=0, liftAt=0, wayM=0; int ribs=2, walls=0; bool round=false; Stuff of; actuate::Drive lift; };      // leans: tangent by which its sides lean out; fills: how high the load lies; walls: that cross it and keep a liquid from running to and fro; tipRad: how far it is tipped; liftAt: metres from the hinge to what lifts it; wayM: how far that goes out
+
+namespace detail {
+inline double year(const goods::Then& t, int k) { const auto& m=t.stuff[std::size_t(k)]; return m.price*(1/std::max(m.lasts,.3)+1/t.patience); }
+/// Metres of a post that bears so much moment, a square one.
+inline double post(double moment, double pa) { return std::cbrt(6*moment/std::max(pa/kSafe,1.)); }
+}
+// GIVEN(load-blow): a stone of twenty kilograms falls half a metre into the trough, and what it hits has to be three times too thick for it to go through.
+// GIVEN(load-hands): one of them shovels four tons an hour over a wall at one g, lifts off two, and a crew waits as long as it takes; what is tipped takes a twentieth of an hour; a third of a load lies in the wrong place when it is tipped too flat by a hand's breadth.
+inline Form seek(const goods::Then& t, const goods::Frame& f, Kind kind, const Ask& a) {
+    using namespace detail; Form best; best.kind=kind; const double g=std::max(f.gravityG,.03)*9.80665, V=a.kg/std::max(stuffOf(t,f,kind).dense,1.), hour=t.hand/3000., trips=std::max(a.tonsYear*1000/std::max(a.kg,1.),1.); const auto s=stuffOf(t,f,kind); const int frame=cabin::stiffest(t,a.carry); if (frame<0) return best; const auto can=actuate::can(t,f); const auto& stiff=t.stuff[std::size_t(frame)]; const double life=t.state.art(phenomena::Art::Life), haste=std::pow(.8,std::min(t.craft(),12.));
+    const auto each=[&](int make, double wide, double high, double lean, bool round, double slope) { Form b; b.kind=kind; b.of=s; b.make=make; b.frame=frame; b.round=round; b.wideM=wide; b.highM=high; b.leans=lean; const auto& m=t.stuff[std::size_t(make)]; const double pa=m.pa/kSafe; double area=0, press=0, spare=1;
+        switch (kind) { case Kind::Loose: { const double foot=std::max(wide-2*lean*high,.3*wide), heap=s.leans*wide*wide/8, section=(foot+wide)/2*high+.6*heap*wide*.5; b.how=Body::Trough; b.fills=high; b.longM=V/section*(slope>0 ? 1.35 : 1); area=(foot+2*high*std::hypot(1,lean))*b.longM+2*(foot+wide)/2*high; press=s.dense*g*high*(1/(1+2*s.leans*s.leans+2*s.leans*std::sqrt(1+s.leans*s.leans)))*(1+a.ride/g); break; }
+            case Kind::Liquid: { b.how=Body::Tank; const double section=round ? kPi/4*wide*high : wide*high*.96; b.longM=V*1.04/section; b.fills=high; b.walls=std::max(0,int(std::ceil(b.longM/(1.4*wide)))-1); area=(round ? kPi*(1.5*(wide+high)/2-std::sqrt(wide*high)/2) : 2*(wide+high))*b.longM+2*section+b.walls*section*.7; press=s.dense*(g*high+a.ride*b.longM/(b.walls+1)); spare=1.1; break; }
+            case Kind::Herd: { b.how=Body::Pen; b.highM=high=.8*s.tallM; const double beast=s.dense*s.tallM; b.longM=a.kg/beast/wide; b.fills=0; area=wide*b.longM+2*(wide+b.longM)*high*.38; press=.35*beast*a.ride/g*g/std::max(high,.2)*.5; break; }
+            case Kind::Long: { b.how=Body::Floor; b.longM=std::max(s.longM*.9,V/(wide*high)); b.fills=high; area=wide*b.longM; press=s.dense*g*high*.3; break; }
+            default: { b.how=Body::Rack; b.highM=high=s.tallM; b.longM=std::max(1.,std::ceil(V/(wide*high*.8)/s.longM))*s.longM; b.fills=high; area=wide*b.longM+b.longM*high*.5; press=s.dense*g*.15; } }
+        if (b.longM>a.longM || b.longM<.8*wide) return;
+        // Its skin between ribs: a round one is only pulled, a flat one bends; so the ribs stand as far apart as that is cheapest.
+        const double blow=kind==Kind::Loose ? 3*std::sqrt(20*g*.5/(kPi*.1*m.pa)) : 0; double least=1e30; for (int n=2;n<=24;++n) { const double far=b.longM/n; const double thin=std::max(cabin::kWays[std::size_t(make)].least,round && kind==Kind::Liquid ? press*std::max(wide,high)/2/pa*1.5 : far*std::sqrt(press/(2*pa))), floor_=std::max(thin,far*std::sqrt(s.dense*g*std::max(b.fills,.5)*2/(2*pa))*.6), rib=std::max(post(press*far*high*high/6+1,stiff.pa),.012), kg=area*(std::max(thin,blow)*.7+std::max(floor_,blow)*.3)*m.dense*(kind==Kind::Herd ? 1.4 : 1)+n*rib*rib*(2*high+wide)*stiff.dense; const double w=kg*(year(t,make)+a.carry)+n*1.5*haste*hour; if (w<least) { least=w; b.skinM=std::max(thin,blow); b.ribM=rib; b.ribs=n; b.kg=kg*spare; } }
+        // Two beams carry it from axle to axle, pipes a tenth as thick as broad; the longer the bed, the heavier they are.
+        { const double r=std::cbrt(4*(a.kg+b.kg)*g*kSafe*b.longM/16*10/(kPi*4*stiff.pa/kSafe)), beams=2*kPi*r*r*.19*b.longM*stiff.dense; b.kg+=beams; least+=beams*(year(t,frame)+a.carry)+2*r*a.carry*a.kg*.05; if (r>.16*wide) return; }
+        if (b.kg>.8*a.kg) return; const auto put=[&](Empties e, double hours, double more) { Form o=b; o.empties=e; o.hoursEach=hours; o.work=least+more+trips*hours*hour*2+high*high*a.carry*a.kg*.02; if (o.work<best.work) { o.known=true; best=o; } };
+        const double lift=std::max(g/9.81,.05), tons=a.kg/1000; switch (kind) { case Kind::Liquid: put(Empties::Runs,.02+V/(.004*std::sqrt(2*g*high)*3600*.6),0); break; case Kind::Herd: put(Empties::Walks,.05+tons*.02,0); break; case Kind::Long: put(Empties::Rolls,.05+tons*lift*.05,0); break; case Kind::Fragile: put(Empties::Hands,tons*lift*.5,0); break;
+            default: if (slope>0) { put(Empties::Slope,.08,3*haste*hour+a.carry*a.kg*.12); break; } put(Empties::Shovel,tons*lift*.25*(1+high),0);
+                // Tipped about its rear edge: the farther from that edge it is lifted the less force it takes and the longer is the way.
+                for (double at:{.35,.5,.65,.8}) { const double rad=std::atan(s.leans)+.14, d=at*b.longM, way=2*d*std::sin(rad/2); actuate::Ask q; q.newton=(a.kg+b.kg)*g*b.longM/2/d*1.15; q.way=way; q.pace=way/20; q.push=true; q.still=true; q.far=std::max(1.,.5*b.longM); q.hours=trips*.02; q.duty=1; q.dirty=.5; q.carry=a.carry; q.watt=t.watt; q.from=a.current ? actuate::Source::Current : a.driven ? actuate::Source::Turn : actuate::Source::Limb; const auto drive=actuate::best(can,q); if (!drive.can() || drive.kind==actuate::Kind::Rope) continue; const Form had=b; b.lift=drive; b.tipRad=rad; b.liftAt=d; b.wayM=way; b.kg+=drive.kgAt+drive.kgFrom; put(Empties::Tips,.03,drive.cost+2*haste*hour); b=had; } } };
+    for (int k=0;k<goods::kMakes;++k) { const auto& m=t.stuff[std::size_t(k)]; const auto& w=cabin::kWays[std::size_t(k)]; if (m.price<=0 || m.pa<=0 || w.bends<=0 || w.limp || m.clear || Make(k)==Make::Glass || (Make(k)==Make::Living && life<4) || (kind==Kind::Liquid && !m.tight && Make(k)!=Make::Timber)) continue;
+        for (double wide=a.wideM;wide>.45*a.wideM;wide*=.88) for (double high:{.25,.35,.5,.7,.95,1.25,1.6}) { if (high>1.1*f.heightM || high>.95*wide) continue; if (kind==Kind::Liquid) { if (high<.55*wide) continue; if (Make(k)!=Make::Timber || t.craft()>2) each(k,wide,high,0,true,0); each(k,wide,high,0,false,0); } else if (kind==Kind::Loose) { for (double lean:{0.,.2,.45}) each(k,wide,high,lean,false,0); each(k,wide,high,s.leans*1.1<wide/(2*high)*.75 ? s.leans*1.1 : .45,false,s.leans*1.1); } else each(k,wide,high,0,false,0); } }
+    return best;
+}
+} // namespace aiverse::genesis::load
