@@ -168,7 +168,7 @@ struct Chain { std::vector<Node> nodes; bool spine=false; int foot=-1; double jo
 struct Leg { int a=-1, b=-1, c=-1, foot=-1; double phase=0, thick=0; V ahead{0,0,1}; int limb=0; };
 struct Wing { int side=1, bones[3]{}; V root, tip; double chord=.3, phase=0; };
 constexpr int kEar=50;      // kind of a thin sheet that is an ear; its limb is -2
-struct Thin { int what=1, kind=0, on=-1; std::vector<std::vector<V>> rows; std::vector<std::vector<std::pair<int,double>>> weights; };     // rows closed round; weights by row; on: the digit whose skin it is
+struct Thin { int what=1, kind=0, on=-1, sits=-1; std::vector<std::vector<V>> rows; std::vector<std::vector<std::pair<int,double>>> weights; };     // rows closed round; weights by row; on: the digit whose skin it is; sits: the limb it lies on
 }
 } // namespace aiverse::genesis::creature
 #include "CreatureArmour.h"
@@ -631,6 +631,16 @@ struct Maker {
                 const double e=std::max((w+d)*.02,1e-4); if (c) raw_[std::size_t(c)][std::size_t(i*(cols+1)+a)]=x; if (!c) { lay(part(0),x,e,7); own_[std::size_t(i*(cols+1)+a)]=x; } lay(c ? part(c) : flesh,x,e,7); if (c) apart(x,c); o.u=q_; o.v=float(a)/float(cols); skin(o,x,e,c,1); } }
         s.long_=metres; s.round=round; return s;
     }
+    /// Lays the last sheet, row by row, on the triangles of its limb: their chords run inside the round skin it was made for, on a stout foot by a centimetre, and a nail stood in the air there.
+    void seat(std::vector<Sheet>& all, int limb) {
+        Sheet& s=all.back(); const auto on=std::find_if(all.begin(),all.end()-1,[&](const Sheet& q) { return q.what==0 && q.limb==limb; }); if (on==all.end()-1) return;
+        const Flesh& f=part(limb); const double e=g.thick*.01; auto faces=on->faces; if (faces.empty()) for (int i=0;i+1<on->rows;++i) for (int j=0;j+1<on->cols;++j) { const int q=i*on->cols+j, w=q+on->cols; faces.push_back({q,w,q+1}); faces.push_back({q+1,w,w+1}); }
+        for (int i=0;i<s.rows;++i) {
+            V m; for (int j=0;j+1<s.cols;++j) m=m+s.points[std::size_t(i*s.cols+j)].p*(1./(s.cols-1)); for (int k=0;k<8;++k) m=m-f.slope(m,e)*(f.core(m)*.9);
+            double least=1e9; V to=m; for (const auto& t:faces) {      // the nearest place of a triangle
+                const V p=on->points[std::size_t(t[0])].p, a=on->points[std::size_t(t[1])].p-p, b=on->points[std::size_t(t[2])].p-p, d=m-p; const double aa=dot(a,a), ab=dot(a,b), bb=dot(b,b), da=dot(d,a), db=dot(d,b), area=aa*bb-ab*ab;
+                double u=area>1e-18 ? std::max(0.,(bb*da-ab*db)/area) : 0, v=area>1e-18 ? std::max(0.,(aa*db-ab*da)/area) : 0; if (u+v>1) { const double k=1/(u+v); u*=k; v*=k; } const V x=p+a*u+b*v; if (const double far=len(x-m);far<least) { least=far; to=x; } }
+            if (least<g.thick*.4) for (int j=0;j<s.cols;++j) { Point& o=s.points[std::size_t(i*s.cols+j)]; o.p=o.p+(to-m); } } }
     Sheet plain(const Thin& t, int rows, int cols) {
         Sheet s; s.what=t.what; const int R=int(t.rows.size())-1, C=int(t.rows[0].size())-1; s.rows=std::clamp(rows,2,R+1); s.cols=std::clamp(cols,4,C)+1; s.points.resize(std::size_t(s.rows*s.cols));
         const auto at=[&](double r, double c) { const int i=std::min(int(r),R-1), j=std::min(int(c),C-1); const double a=r-i, b=c-j; return mix(mix(t.rows[std::size_t(i)][std::size_t(j)],t.rows[std::size_t(i)][std::size_t(j+1)],b),mix(t.rows[std::size_t(i+1)][std::size_t(j)],t.rows[std::size_t(i+1)][std::size_t(j+1)],b),a); };
@@ -712,7 +722,7 @@ struct Maker {
                 Thin broad; if (t.what==6 && few>1) { broad=t; for (auto& row:broad.rows) { V mid; for (const auto& p:row) mid=mid+p*(1./double(row.size())); for (auto& p:row) p=mid+(p-mid)*(.85*few); } }      // fewer locks are as much wider, else the skin shows from afar
                 const double rows=l && t.kind>=200 && t.kind<=300 && t.kind!=210 ? k*.66 : k;      // toes and claws of the coarser copies are a few pixels each: herds are mostly made of it
                 const bool crowd=!l && legs.size()>(g.shield>0 || g.shell>0 ? 4u : 6u) && t.kind>=200 && t.kind<=301 && t.kind!=210;      // eight feet and more, six under a shield: each is drawn with less, or the feet alone would weigh as much as a body
-                all.push_back(plain(broad.rows.empty() ? t : broad,crowd ? std::max(4,int(R*.75)) : l==0 ? R : std::max(g.roll && l<3 ? 6 : 3,int(R*rows)),crowd ? std::max(4,int(C*(legs.size()>6 ? .7 : .85))/2*2) : l==0 ? C : std::max(4,int(C*k)/2*2))); if (t.kind==210) { all.back().long_*=2.2; all.back().round*=2.2; } if (t.kind==200 || t.kind==205 || t.kind==300 || t.kind==301) { all.back().long_*=1.8; all.back().round*=1.8; } if (t.what==6) all.back().limb=100+t.kind; else if (t.kind>=200) all.back().limb=t.kind==301 ? 300 : t.kind==204 ? 200 : t.kind; else if (t.kind==kEar) all.back().limb=-2; if (t.what!=6 && t.what!=7 && t.what!=8 && (t.kind<210 || t.kind>=300) && !(g.roll==1 && t.what==3)) Weld::whole(all.back()); }      // closed at both ends: a wing or a claw seen from its tip is no pipe; a plate of the hoop is an arch and has ends of its own
+                all.push_back(plain(broad.rows.empty() ? t : broad,crowd ? std::max(4,int(R*.75)) : l==0 ? R : std::max(g.roll && l<3 ? 6 : 3,int(R*rows)),crowd ? std::max(4,int(C*(legs.size()>6 ? .7 : .85))/2*2) : l==0 ? C : std::max(4,int(C*k)/2*2))); if (t.sits>=0) seat(all,t.sits); if (t.kind==210) { all.back().long_*=2.2; all.back().round*=2.2; } if (t.kind==200 || t.kind==205 || t.kind==300 || t.kind==301) { all.back().long_*=1.8; all.back().round*=1.8; } if (t.what==6) all.back().limb=100+t.kind; else if (t.kind>=200) all.back().limb=t.kind==301 ? 300 : t.kind==204 ? 200 : t.kind; else if (t.kind==kEar) all.back().limb=-2; if (t.what!=6 && t.what!=7 && t.what!=8 && (t.kind<210 || t.kind>=300) && !(g.roll==1 && t.what==3)) Weld::whole(all.back()); }      // closed at both ends: a wing or a claw seen from its tip is no pipe; a plate of the hoop is an arch and has ends of its own
             if (l<3) for (const auto& e:eyes) all.push_back(ball(e,l==0 ? (eyes.size()>8 ? 14 : 20) : l==1 ? 12 : 8,l==0 ? 1 : 2)); body.copies.push_back(std::move(all)); }
         // What stands does so on the ground; what flies has it where it hangs.
         V lo{1e9,1e9,1e9}, hi{-1e9,-1e9,-1e9}; for (const auto& s:body.copies[0]) for (const auto& p:s.points) { lo={std::min(lo.x,p.p.x),std::min(lo.y,p.p.y),std::min(lo.z,p.p.z)}; hi={std::max(hi.x,p.p.x),std::max(hi.y,p.p.y),std::max(hi.z,p.p.z)}; }
