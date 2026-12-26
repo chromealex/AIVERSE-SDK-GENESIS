@@ -27,7 +27,7 @@ Out run(const Case& c) {
 }
 int main(int argc, char** argv) {      // `raids seen`: only those that have been looked at
     const bool seen=argc>1 && !std::strcmp(argv[1],"seen");
-    constexpr int kSeen=139; const Case all[]={
+    constexpr int kSeen=162; const Case all[]={
         {"Sahara and Sahel, 1800",{110,27,1.5e6,.15,2.7,2,2,1.6,true,0,H},{550,28,8e5,8,2.4,2,1.5,1.4,false,0,F},0,true,"Tuareg rob those who sow and take dues from them, till the French came about 1900 to 1917",1800},
         {"Sahara and Sahel, 1950",{110,27,1.5e6,.3,4.5,5,5,3,true,0,H},{550,28,8e5,15,4.5,5,5,3,true,0,F},0,false,"none: one who rules both forbids it",1950},
         {"Arabia, camps among themselves, 1850",{100,25,1e6,.6,2.7,2,2,1.6,true,0,H},{110,24,8e5,.6,2.7,2,2,1.6,true,0,H},0,true,"camel raids on one another every year, few dead, till about 1930",1850},
@@ -173,7 +173,31 @@ int main(int argc, char** argv) {      // `raids seen`: only those that have bee
         {"Picts and the north of Britain, 365",{1100,7,6e4,3,2.5,2.5,1.6,1.7,false},{850,8.5,6e4,8,2.9,3,3,2.4,true},0,true,"rob the land behind the wall in most years",365},
         {"Narentines and the coast of Italy, 880",{1100,14,4e3,8,2.7,2.8,2,2,false},{750,14,6e4,18,2.9,3,3,2.2,true},180,true,"rob ships and coasts, Venice pays",880},
         {"Maori of the north and of the east coast, 1822",{1500,15,1e4,2,2.3,2.8,1.5,1.6,false},{1200,14,1.5e4,1.2,2.2,2.2,1.4,1.4,false},300,true,"fleets of canoes go for heads and people every summer",1822},
-        {"Balanini and Celebes, 1840",{2300,27,2e3,15,2.3,3,2.3,1.8,true},{2300,27,9e4,8,2.5,2.6,2,1.7,true},400,true,"fleets go for people every year till 1848",1840}};
+        {"Balanini and Celebes, 1840",{2300,27,2e3,15,2.3,3,2.3,1.8,true},{2300,27,9e4,8,2.5,2.6,2,1.7,true},400,true,"fleets go for people every year till 1848",1840},
+        // Twenty-three more, where a ruler sent his own to rob, or forbade it, written down before his choice was reckoned; the hundred and thirty-nine above were looked at meanwhile, these were not.
+        {"Sale and the coasts of Portugal, 1630",{500,18,1e5,12,3,3.4,3.1,2.5,true,.02},{850,15,9e4,20,3.1,3.6,3.6,3,true,.02},400,true,"rovers carry off people from the coasts, the ruler takes his tenth",1630},
+        {"Tripoli and Sicily, 1680",{200,20,1e5,3,2.9,3.3,3,2.3,true,.01},{600,17,2.5e4,45,3.2,3.6,3.6,3.2,true},450,true,"corsairs of the pasha",1680},
+        {"Knights of Rhodes and the Levant, 1480",{650,19,1.5e3,40,3,3.3,3.3,2.8,true},{500,19,5e4,20,3,3.1,3.1,2.3,true},400,true,"galleys go out every year under leave of the order",1480},
+        {"Aydin and the Aegean isles, 1335",{650,17,1e4,20,2.9,3,2.9,2.2,true},{500,17,1e4,15,3,3.1,3.2,2.4,true},80,true,"the emir leads fleets for people and goods",1335},
+        {"Maguindanao and the Visayas, 1600",{2300,27,1.5e4,8,2.4,2.7,2.2,1.7,true},{2300,27,6e4,8,2.4,2.5,2.2,1.7,true},350,true,"the sultan's fleets go for people",1600},
+        {"Arakan and Bengal, 1630",{3500,26,3e4,12,2.8,3,2.7,2.1,true,.05},{2000,26,1e5,90,3,3.2,3.2,2.4,true,.1},200,true,"fleets carry off people from the delta every year, half to the king",1630},
+        {"Aceh and the coast of Malaya, 1620",{2500,27,3e4,12,2.8,3,2.9,2.1,true,.05},{2500,27,5e4,5,2.6,2.8,2.6,1.9,true},300,true,"the sultan's fleets lead off thousands",1620},
+        {"Bornu and those south of it, 1820",{500,28,1.5e5,10,2.5,2.5,2.3,1.6,true},{900,27,1.5e5,7,2.3,2.2,1.3,1.4,false},0,true,"the ruler's riders go for people every dry season",1820},
+        {"Dahomey and the Mahi, 1780",{1100,27,1.5e4,20,2.6,2.7,1.8,1.6,false},{1100,27,2e4,12,2.5,2.4,1.5,1.4,false},0,true,"the king's host goes for people every year",1780},
+        {"Sennar and the Nuba hills, 1750",{400,28,1.5e5,6,2.6,2.5,2.2,1.7,true,.02},{650,27,5e4,8,2.4,2.3,1.3,1.4,false},0,true,"riders sent for people every year",1750},
+        {"Dagestan and Georgia, 1760",{600,8,3e4,12,2.8,2.9,2.5,2,false},{900,11,5e4,12,3,3,3,2.2,true},0,true,"bands carry off people and beasts every year",1760},
+        {"Morocco and Portugal, 1790",{500,18,4e5,11,3.1,3.5,3.2,2.7,true,.02},{850,15,9e4,32,3.4,4,4,4,true,.02},300,false,"none after the treaty of 1774",1790},
+        {"England and Norway, 1250",{800,9.5,1.3e5,30,3,3.3,3.4,2.8,true},{1200,4,2e5,2,2.8,3,2.8,2.4,true},600,false,"none, the kings have a treaty, wool and grain for fish",1250},
+        {"Venice and Egypt, 1450",{900,13,3e4,50,3.2,3.6,3.7,3.4,true},{50,22,3e4,110,3,3.2,3.2,2.4,true,.8},2300,false,"none, they deal",1450},
+        {"Japan and Korea, 1460",{1700,14,1e5,30,3,3.4,2.8,2.7,true,.06},{1250,12,1.5e5,35,3.1,3.2,3.2,2.6,true,.06},180,false,"few after the pact of 1443, ships with leave deal",1460},
+        {"Burma and Siam, 1860",{1800,27,2e5,15,2.9,3.2,3.1,2.4,true,.05},{1500,27,3e5,14,2.9,3.2,3.2,2.4,true,.05},0,false,"none to live by",1860},
+        {"Nepal and Tibet, 1830",{1800,15,1.4e5,25,3,3,2.9,2.1,true,.05},{450,3,2e5,2,2.8,2.7,2.8,1.9,true,.03},0,false,"none, a treaty and dealing",1830},
+        {"Mongolia and north China, 1600",{230,1,1.5e6,.7,2.7,2.5,2.2,1.8,true,0,H},{520,11,1e6,80,3.4,3.6,3.6,3.1,true,.08,F},0,false,"few after 1571: titles, gifts and fairs for horses",1600},
+        {"Sicily and Tunis, 1180",{600,17,2.5e4,30,3.1,3.2,3.3,2.6,true},{450,18,1.5e5,10,3,3.1,3.1,2.4,true},150,false,"none, a treaty, grain for gold",1180},
+        {"Holland and Denmark, 1650",{800,9.5,3e4,60,3.6,4.3,4.3,5.5,true},{650,8,4e4,17,3.3,3.7,3.7,3.6,true},350,false,"none, they deal",1650},
+        {"Prussia and Poland, 1690",{600,7,4e4,15,3.2,3.8,3.8,3.5,true},{600,7.5,4e5,16,3.2,3.6,3.6,3,true},0,false,"none to live by",1690},
+        {"Bulgaria and Byzantium, 940",{600,11,1.5e5,10,2.8,2.8,2.7,2.1,true},{550,13,2e5,14,3,3.1,3.2,2.4,true},0,false,"none between 927 and 965, a marriage and yearly gifts",940},
+        {"Liao and Song, 1050",{350,5,1.2e6,4,2.8,2.9,2.8,2.2,true,0,H},{650,13,1e6,55,3.3,3.5,3.5,3,true,.06,F},0,false,"none after the treaty of 1005, silk and silver each year",1050}};
     const char* eats[]={"mixed","meat","leaves","herds","fields"}; int right=0, n=0, unseen=0, told=0; for (const auto& c:all) { if (seen && n>=kSeen) break; const auto o=run(c); const bool robs=o.years>.3; const bool counts=!oneRules(c); ++n; told+=counts; right+=counts && robs==c.robbedThem; if (n>kSeen) unseen+=robs==c.robbedThem; std::printf("%-40s %s: %s rob %s, %.2f %% of what both live on, %.1f %% of that of the robbers, %.0f %% of the years%s; on the Earth %s\n",c.name,!counts ? "one rules both" : robs==c.robbedThem ? "as it was " : "NOT as it was",eats[int(o.a)],eats[int(o.b)],100*o.robbed,100*o.takers,100*o.years,o.gives ? ", dues are paid" : "",c.earth); }
     std::printf("%d of %d as they were; of the last %d, %d\n",right,told,std::max(n-kSeen,0),unseen); return 0;
 }
