@@ -139,6 +139,7 @@ struct Genome {
     std::vector<Genome> mate;          // the other kind of two that live as one people (MindBand.h)
     Face face;                         // of guise 10 and more: trunk is its whole height, skull that of the head, wide its girth against the usual
     int shell=0; double shellHigh=.4, moss=0; int scutes=4;      // a shell round the trunk: 1 a dome, 2 flat, 3 with keels, 4 with spikes; its height against its width; 0..1: how much grows on it; plates in a row
+    V iris{0,0,0}, claw{0,0,0};           // by Cloak.h: the colour of its eyes, and of claws, beaks and horns; black: nobody has said
     V dye{0,0,0}; double bleach=0, winter=0;      // of fur (CloakKin.h): the second pigment, black: nobody has said; how far the sun fades the tips; how white it turns on snow
     double wool=-1;                    // 0..1: how warm a coat of fur the climate asks for (dressed() of Bestiary.h); below 0: nobody has said
     double quills=0, quillThick=1;     // metres: stiff hairs all over the back
@@ -169,6 +170,7 @@ inline eye::Pupil pupilOf(const Genome& g) {
 }
 /// Linear colour of the iris: gold to green in those who hunt, brown in those who graze, each with something of the colour its kind is known by.
 inline V irisOf(const Genome& g) {
+    if (g.iris.x+g.iris.y+g.iris.z>0) return g.iris;
     if (g.guise>=10 && g.face.kin==3) return V{.30,.105,.014};      // amber beads
     const double k=double(g.seed>>7&3)/3; const auto p=pupilOf(g); const V own=g.accent*(.45/std::max({g.accent.x,g.accent.y,g.accent.z,.05})); if (p==eye::Pupil::man && g.guise<10) return mix(mix(V{.17,.070,.022},V{.13,.21,.28},k),own,.25); if (p==eye::Pupil::bead) return V{.10,.052,.022}; if (p==eye::Pupil::facets) return mix(V{.30,.20,.10},own,.6);
     if (g.guise>=10 && g.face.kin>3) return g.face.own.iris; if (g.guise>=10) { static constexpr V light[]{{.34,.13,.026},{.40,.30,.055},{.52,.22,.030}}; return mix(light[g.face.kin%3],own,.12+.10*k); } if (p==eye::Pupil::bar) return mix(mix(V{.26,.125,.036},V{.40,.24,.075},k),own,.16); return mix(mix(V{.70,.31,.030},V{.42,.44,.075},k),own,p==eye::Pupil::slit || p==eye::Pupil::stare ? .18 : .30);

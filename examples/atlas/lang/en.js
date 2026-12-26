@@ -6895,6 +6895,7 @@ GENESIS_LANG({
 "малые глаза смотрят в стороны и вверх: на открытом месте беда приходит отовсюду":"small eyes look sideways and up: in the open, trouble comes from everywhere",
 "медь носит кислород на холоде лучше железа":"copper carries oxygen in the cold better than iron",
 "медь удерживает кислород там, где его мало":"copper holds oxygen where there is little of it",
+"меди в здешней породе больше, чем железа, по земной мерке":"by the Earth’s measure the rock here has more copper than iron",
 "меньший мешок не поднял бы мозга, который умеет думать":"a smaller bag could not lift a brain that is able to think",
 "можно выглянуть, не показав себя, и рассмотреть работу с двух сторон":"one can peep out unseen and look at the work from two sides",
 "мозг каждого мал, но вместе они думают как один и держат орудие вместе":"each brain is small, but together they think as one and hold a tool together",
