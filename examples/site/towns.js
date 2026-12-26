@@ -6,8 +6,8 @@
 // A telephone has no settlements yet: nobody has measured what they take there.
 (() => {
 'use strict';
-// Clothes go with the year too, on a phone as well: a people that has learned something else since sews otherwise (dressed() of world/world.js).
-{ let year = 0, timer = 0; const wear = () => { const E = window.GENESIS_EXPLORE, v = E && E.flight && E.flight.view, w = E && E.worlds.find(w => w.id === E.at), all = w && w.nation && w.nation.learned; if (!v || !v.dressed || !w) return; const row = all && all.filter(r => r[0] <= year).pop(); v.dressed(w.id, row ? row.slice(1) : all && all.length ? all[0].slice(1) : null).catch(e => console.warn('towns: ' + e.message)); };
+// Clothes go with the year too, on a phone as well: a people that has learned something else since sews otherwise (dressed() of world/world.js), by whole levels, or every step of the scale would sew all of them anew.
+{ let year = 0, timer = 0; const wear = () => { const E = window.GENESIS_EXPLORE, v = E && E.flight && E.flight.view, w = E && E.worlds.find(w => w.id === E.at), all = w && w.nation && w.nation.learned; if (!v || !v.dressed || !w) return; const row = all && all.filter(r => r[0] <= year).pop(); const by = row || all && all[0]; v.dressed(w.id, by ? by.slice(1).map(Math.floor) : null).catch(e => console.warn('towns: ' + e.message)); };
   const soon = ms => { clearTimeout(timer); timer = setTimeout(wear, ms); }; addEventListener('genesis:nation', () => soon(600)); addEventListener('genesis:land', () => soon(600)); addEventListener('genesis:stands', () => soon(600)); addEventListener('genesis:year', e => { year = e.detail.year || 0; soon(700); }); }
 const lean = matchMedia('(pointer:coarse)').matches, slow = lean ? null : { land: 5000, year: 900 }; if (!slow) return;
 const view = () => { const s = window.GENESIS_EXPLORE && window.GENESIS_EXPLORE.flight; return s && s.view; }, send = detail => dispatchEvent(new CustomEvent('genesis:town', { detail }));
