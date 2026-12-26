@@ -1459,6 +1459,11 @@ add_test(NAME yard COMMAND yard)
 add_executable(street tests/Street.cpp)
 target_include_directories(street PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME street COMMAND street)
+# The wall round a town, or none (src/Rampart.h, docs/rampart.md).
+add_executable(rampart tests/Rampart.cpp)
+target_include_directories(rampart PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
+target_compile_options(rampart PRIVATE ${genesis_no_contract})
+add_test(NAME rampart COMMAND rampart)
 # What a town builds together, out of the deed (src/Commons.h, docs/commons.md).
 add_executable(commons tests/Commons.cpp)
 target_include_directories(commons PRIVATE "${CMAKE_SOURCE_DIR}/src")
