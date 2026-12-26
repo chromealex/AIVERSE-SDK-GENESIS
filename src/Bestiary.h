@@ -87,30 +87,6 @@ inline double unlike(const creature::Genome& a, const creature::Genome& b, doubl
     return .16*far(kgA,kgB,12)+.13*no(a.legs==b.legs && a.wings==b.wings)+.10*no(a.head==b.head)+.09*no(a.horn==b.horn)+.09*no(a.cover==b.cover)+.05*no(a.marks==b.marks)+.09*far(of(a.hip+a.span,a),of(b.hip+b.span,b),2.2)+.07*far(of(a.neck,a),of(b.neck,b),3.5)+.05*far(of(a.tail,a),of(b.tail,b),4)+.09*(on(a.sail,b.sail)+on(a.hump,b.hump)+on(a.shield,b.shield)+on(a.spines,b.spines)+on(a.ears,b.ears)+on(a.mane,b.mane)+on(a.foreleg,b.foreleg)+on(a.whip,b.whip))/2+.08*hue(a.base,b.base)+(a.sign>0 && b.sign>0 ? .08*hue(a.accent,b.accent) : 0)+.30*on(a.shell,b.shell)+.10*no(a.shell==b.shell)+.25*on(a.quills,b.quills)+(a.quills>0 && b.quills>0 ? .10*far(of(a.quills,a),of(b.quills,b),3) : 0)+.12*on(a.fans,b.fans)+.07*on(a.pipes,b.pipes)+.07*on(a.feelers,b.feelers)+.05*on(a.sac,b.sac)+.03*on(a.ocelli,b.ocelli)
         +.16*no(a.tailForm==b.tailForm)+.14*no(a.nip==b.nip)+.12*on(a.comb,b.comb)+.10*on(a.spade,b.spade)+.10*on(a.probe,b.probe)+.20*on(a.web,b.web)+.10*on(a.gills,b.gills)+.35*on(a.coil,b.coil)+.08*on(a.brood,b.brood); }
 
-/// The cover and the colours of the beasts of a planet, worked out by Cloak.h from the warmth, the water and the light where each lives, from who hunts it and from how many are like it.
-struct Tailor {
-    const Input& in; cloak::Sky sky;
-    explicit Tailor(const Input& i) : in(i), sky(cloak::sky(i.planet.env)) { sky.soil={in.soil.x,in.soil.y,in.soil.z}; sky.sand={in.sand.x,in.sand.y,in.sand.z}; }
-    static bool wears(const Species& s) { const auto p=s.genome.plan; return s.way<Way::folk && (p==Plan::walker || p==Plan::radial || p==Plan::serpent || p==Plan::flyer || p==Plan::floater); }
-    /// Its build has settled the cover: a skeleton outside, armour of bone, quills, long wool, a bag of gas.
-    static bool settled(const Species& s) { const auto& c=s.genome; return c.cover==Cover::chitin || c.quills>0 || c.coat>0 || c.shag>0 || c.shell || c.roll || c.plan==Plan::floater || (s.kin==Kin::armoured && c.cover==Cover::plates) || (s.build!=Build::none && s.build!=Build::trade); }
-    struct Fit { cloak::Beast beast; cloak::Place place; cloak::Hide hide; double turns=0; };
-    Fit fit(const Species& s, int alike) const {
-        const auto& c=s.genome; Fit f; const double airC=s.zone==0 && s.snow ? std::min(s.airC,2.) : s.airC;
-        f.place=cloak::place(sky,in.planet.env,s.day,s.year,s.rain,airC,s.npp,s.dry,s.woods,s.snow && airC+f.place.year<4); cloak::Life l; l.kg=s.massKg; l.length=c.trunk+c.neck*.5+c.skull; l.warm=warmed(s); l.flies=c.plan==Plan::flyer || c.plan==Plan::floater; l.crawls=c.plan==Plan::serpent; l.hunts=s.hunts; l.digs=c.spade>0 || s.niche==Niche::digger; l.night=s.dark ? .9 : l.warm && !l.flies ? .15+.5/(1+s.massKg/20) : .1;
-        l.leaves=s.woods ? .5 : s.dry ? .1 : l.flies ? .3 : .2; l.shore=s.niche==Niche::fisher ? .4 : 0; l.venom=c.quills>0 ? .8 : 0; if (c.shell || c.shield>.8 || c.quills>0) l.hunted=.15; l.kin=alike; l.seed=in.seed*31+std::uint64_t(c.legs*8+c.eyes)*977+std::uint64_t(s.realm+2); l.own=c.seed; f.beast=cloak::beast(l,double(in.planet.env.gravity_mg)/1000*9.80665,airC);
-        // A white coat on snow and another one without it, for whoever sheds it twice a year: worth it where neither lasts.
-        if (s.way!=Way::giant && f.place.snow>.25 && f.place.snow<.95 && f.beast.hunted>.2 && s.massKg<150) { f.turns=f.place.snow; f.place.snow=0; }
-        using K=cloak::Kind; f.hide=settled(s) ? cloak::as(c.cover==Cover::chitin || c.cover==Cover::plates ? K::plates : c.cover==Cover::scales ? K::scales : c.cover==Cover::fur ? K::fur : c.cover==Cover::feathers ? K::feathers : K::skin,f.beast) : cloak::grow(cloak::Hide{},f.beast,f.place,160); return f; }
-    void dress(Species& s, const Fit& f, std::uint64_t other, const std::vector<cloak::RGB>& taken) const {
-        auto& c=s.genome; auto b=f.beast; b.own+=other*0x9e3779b97f4a7c15ull; if (other) { Dice d(b.own); b.kin=std::max(b.kin,3); b.night=std::clamp(b.night+d.in(-.4,.4),0.,1.); b.leaves=std::clamp(b.leaves+d.in(-.35,.35),0.,.9); }      // two that are too alike cannot live side by side: one keeps to other hours, higher or lower among the leaves
-        const auto k=cloak::paint(b,f.place,f.hide,taken); cloak::wear(c,b,f.hide,k);
-        if (!settled(s)) { c.cover=cloak::told(cloak::kind(f.hide,b)); if (c.cover==Cover::feathers || c.cover==Cover::scales || c.cover==Cover::plates) c.ears=0; if (c.cover==Cover::fur) c.wool=std::clamp((f.hide.hair*1.6/std::cbrt(c.trunk*c.wide*c.deep)-.040)/.090,0.,1.); }
-        if (c.cover==Cover::fur && c.plan==Plan::walker) { c.dye=cloak::rust(); c.bleach=std::clamp(.16*std::min(f.place.uv*f.place.light,2.)*(1-.8*f.place.trees)*(.4+.6*f.place.dry),0.,.3); c.winter=f.turns>0 ? .88 : 0; }
-        if (s.gift==7) { c.base=creature::mix(c.base,in.cover,.50); c.mark=creature::mix(c.mark,in.cover*.5,.4); c.winter=0; } }      // algae live in it
-};
-/// All kinds of a planet. Those that were told apart by colour alone must be so in their new one: whoever comes too near to another keeps to another ground of its place.
-
 /// What everybody notices the world with (Senses.h), from the light and air of the planet, the land it lives in, who hunts it and what it eats. The first of its line handed down how many eyes there may be; a pair that does not pay is lost.
 inline void feel(std::vector<Species>& all, const Input& in) {
     using namespace creature; const auto& env=in.planet.env; const double G=double(env.gravity_mg)/1000; const auto sky=upright::ground(in.planet,in.airKg);
@@ -118,7 +94,7 @@ inline void feel(std::vector<Species>& all, const Input& in) {
     std::vector<std::size_t> changed; for (auto& s:all) {
         auto& c=s.genome; const bool heard=c.ears>0, felt=c.whip>0; const Head face=c.head; const double long_=c.neck; if (s.way>=Way::folk || c.guise || c.plan==Plan::home || c.plan==Plan::upright || c.skull<=0) continue; const bool air=s.top>0, mobile=c.plan!=Plan::seed && c.plan!=Plan::whirl; if (!mobile) continue;
         senses::Site at=sky; at.C=s.airC; at.trees=s.dry ? .02 : s.woods ? .75 : std::clamp(s.npp/2500,.05,.45);
-        senses::Life w; w.kg=s.massKg; w.head=c.skull; w.speed=swift(s); w.eyes=c.eyes; w.warm=c.cover==Cover::fur || c.cover==Cover::feathers || s.kin!=Kin::none || (c.cover==Cover::skin && s.massKg>.02); w.facets=c.cover==Cover::chitin; w.flies=air; w.round=c.plan==Plan::radial; w.sky=!air && s.massKg<20; w.hunts=s.hunts; w.walked=w.facets || c.sprawl>.45 || c.plan==Plan::serpent; w.grazes=!s.hunts && !air && s.massKg>5 && s.niche!=Niche::browser; w.climbs=s.niche==Niche::browser && s.massKg<30 && s.woods;
+        senses::Life w; w.kg=s.massKg; w.head=c.skull; w.speed=swift(s); w.eyes=c.eyes; w.warm=warmed(s) || s.kin!=Kin::none || (c.cover==Cover::skin && s.massKg>.02); w.facets=c.cover==Cover::chitin; w.flies=air; w.round=c.plan==Plan::radial; w.sky=!air && s.massKg<20; w.hunts=s.hunts; w.walked=w.facets || c.sprawl>.45 || c.plan==Plan::serpent; w.grazes=!s.hunts && !air && s.massKg>5 && s.niche!=Niche::browser; w.climbs=s.niche==Niche::browser && s.massKg<30 && s.woods;
         const bool shell=s.build==Build::shelled || s.build==Build::hoop || s.build==Build::tumbler || s.build==Build::rider; w.coat=c.plan==Plan::walker && (c.cover==Cover::fur || c.cover==Cover::skin) && s.kin==Kin::none && s.niche!=Niche::fisher && !shell && !c.shell && !c.roll && (s.build!=Build::trade || c.ears>0);
         double near=1e9; for (const auto& h:all) if (h.hunts && &h!=&s && meet(h,s) && h.massKg*8>s.massKg) { const double off=std::fabs(std::log(h.massKg/s.massKg)); if (off<near) { near=off; w.foeKg=h.massKg; w.foeSpeed=swift(h); } }
         // GIVEN(bites): a grazer looks for patches, one in the woods for a bush, a small one for seeds; by the plants of the place.
@@ -134,10 +110,35 @@ inline void feel(std::vector<Species>& all, const Input& in) {
     for (std::size_t i:changed) { auto& c=all[i].genome; const auto near=[&] { double d=1; for (std::size_t j=0;j<all.size();++j) if (j!=i) d=std::min(d,unlike(c,all[j].genome,all[i].massKg,all[j].massKg)); return d; };
         auto best=c; double most=near(); for (int k=0;k<18 && most<.20;++k) { c=best; const int step=k%6; if (step<5 && step%2==0) c.marks=Marks((int(c.marks)+1+k/6)%6); else if (step==1) c.tail=c.tail>c.trunk*.5 ? c.tail*.5 : c.tail*2+c.trunk*.1; else if (step==3) c.neck*=1.5; else c.hip*=k%12==5 ? .8 : 1.25; if (const double d=near();d>most) { most=d; best=c; } } c=best; }
 }
-/// All kinds of a planet. Those that were told apart by colour alone must be so in their new one: whoever comes too near to another tries further draws of its lot.
+/// The cover and the colours of the beasts of a planet, worked out by Cloak.h from the warmth, the water and the light where each lives, from who hunts it and from how many are like it.
+struct Tailor {
+    const Input& in; cloak::Sky sky;
+    explicit Tailor(const Input& i) : in(i), sky(cloak::sky(i.planet.env)) { sky.soil={in.soil.x,in.soil.y,in.soil.z}; sky.sand={in.sand.x,in.sand.y,in.sand.z}; sky.moon=upright::ground(i.planet,i.airKg).night; }
+    static bool wears(const Species& s) { const auto p=s.genome.plan; return s.way<Way::folk && (p==Plan::walker || p==Plan::radial || p==Plan::serpent || p==Plan::flyer || p==Plan::floater); }
+    /// Its build has settled the cover: a skeleton outside, armour of bone, quills, long wool, a bag of gas.
+    static bool settled(const Species& s) { const auto& c=s.genome; return c.cover==Cover::chitin || c.quills>0 || c.coat>0 || c.shag>0 || c.shell || c.roll || c.plan==Plan::floater || (s.kin==Kin::armoured && c.cover==Cover::plates) || (s.build!=Build::none && s.build!=Build::trade); }
+    /// Whose eyes matter: the hunter nearest to it in weight, or its prey if it hunts itself.
+    static cloak::Eye watcher(const Species& s, const std::vector<Species>& all) {
+        cloak::Eye o; double near=1e9; for (const auto& h:all) { if (&h==&s || h.genome.seed==s.genome.seed || h.way>=Way::folk || h.hunts==s.hunts || (h.realm>=0 && s.realm>=0 && (h.realm!=s.realm || h.zone!=s.zone))) continue; const double off=std::fabs(std::log(h.massKg/s.massKg)); if (off>3.5 || off>=near) continue; near=off; o={std::max(h.genome.eye,1e-4),h.genome.cover==Cover::chitin,h.genome.eyes>0 && h.genome.eye>0}; } return o; }
+    struct Fit { cloak::Beast beast; cloak::Place place; cloak::Hide hide; double turns=0; };
+    Fit fit(const Species& s, int alike, const cloak::Eye& eye={}) const {
+        const auto& c=s.genome; Fit f; const double airC=s.zone==0 && s.snow ? std::min(s.airC,2.) : s.airC;
+        f.place=cloak::place(sky,in.planet.env,s.day,s.year,s.rain,airC,s.npp,s.dry,s.woods,s.snow && airC+f.place.year<4); cloak::Life l; l.kg=s.massKg; l.length=c.trunk+c.neck*.5+c.skull; l.warm=warmed(s); l.flies=c.plan==Plan::flyer || c.plan==Plan::floater; l.crawls=c.plan==Plan::serpent; l.hunts=s.hunts; l.digs=c.spade>0 || s.niche==Niche::digger; l.night=s.dark ? .9 : s.sense.worth!=0 ? s.sense.dark : l.warm && !l.flies ? .15+.5/(1+s.massKg/20) : .1;
+        l.leaves=s.woods ? .5 : s.dry ? .1 : l.flies ? .3 : .2; l.shore=s.niche==Niche::fisher ? .4 : 0; l.venom=c.quills>0 ? .8 : 0; if (c.shell || c.shield>.8 || c.quills>0) l.hunted=.15; l.kin=alike; l.seed=in.seed*31+std::uint64_t(c.legs*8+c.eyes)*977+std::uint64_t(s.realm+2); l.own=c.seed; f.beast=cloak::beast(l,double(in.planet.env.gravity_mg)/1000*9.80665,airC); f.beast.eye=eye;
+        // A white coat on snow and another one without it, for whoever sheds it twice a year: worth it where neither lasts.
+        if (s.way!=Way::giant && f.place.snow>.25 && f.place.snow<.95 && f.beast.hunted>.2 && s.massKg<150) { f.turns=f.place.snow; f.place.snow=0; }
+        using K=cloak::Kind; f.hide=settled(s) ? cloak::as(c.cover==Cover::chitin || c.cover==Cover::plates ? K::plates : c.cover==Cover::scales ? K::scales : c.cover==Cover::fur ? K::fur : c.cover==Cover::feathers ? K::feathers : K::skin,f.beast) : cloak::best(f.beast,f.place); return f; }
+    void dress(Species& s, const Fit& f, std::uint64_t other, const std::vector<cloak::RGB>& taken) const {
+        auto& c=s.genome; auto b=f.beast; b.own+=other*0x9e3779b97f4a7c15ull; if (other) { Dice d(b.own); b.kin=std::max(b.kin,3); b.night=std::clamp(b.night+d.in(-.4,.4),0.,1.); b.leaves=std::clamp(b.leaves+d.in(-.35,.35),0.,.9); }      // two that are too alike cannot live side by side: one keeps to other hours, higher or lower among the leaves
+        const auto k=cloak::paint(b,f.place,f.hide,taken); cloak::wear(c,b,f.hide,k);
+        if (!settled(s)) { c.cover=cloak::told(cloak::kind(f.hide,b)); if (c.cover==Cover::feathers || c.cover==Cover::scales || c.cover==Cover::plates) c.ears=0; if (c.cover==Cover::fur) c.wool=std::clamp((f.hide.hair*1.6/std::cbrt(c.trunk*c.wide*c.deep)-.040)/.090,0.,1.); }
+        if (c.cover==Cover::fur && c.plan==Plan::walker) { c.dye=cloak::rust(); c.bleach=std::clamp(.16*std::min(f.place.uv*f.place.light,2.)*(1-.8*f.place.trees)*(.4+.6*f.place.dry),0.,.3); c.winter=f.turns>0 ? .88 : 0; }
+        if (s.gift==7) { c.base=creature::mix(c.base,in.cover,.50); c.mark=creature::mix(c.mark,in.cover*.5,.4); c.winter=0; } }      // algae live in it
+};
+/// All kinds of a planet. Those that were told apart by colour alone must be so in their new one: whoever comes too near to another keeps to another ground of its place.
 inline void dressed(std::vector<Species>& all, const Input& in) {
     if (std::none_of(all.begin(),all.end(),Tailor::wears)) return; const Tailor t(in); std::map<std::pair<int,int>,std::vector<cloak::RGB>> signs; std::vector<std::size_t> had;
-    for (std::size_t i=0;i<all.size();++i) { if (!Tailor::wears(all[i])) continue; all[i].blood=warmed(all[i]) ? 1 : 0; const Species was=all[i]; int alike=0; for (const auto& o:all) alike+=Tailor::wears(o) && o.biome==was.biome && o.realm==was.realm && o.massKg>was.massKg/3 && o.massKg<was.massKg*3; auto& taken=signs[{was.realm,was.biome}]; const auto f=t.fit(was,alike); t.dress(all[i],f,0,taken);
+    for (std::size_t i=0;i<all.size();++i) { if (!Tailor::wears(all[i])) continue; all[i].blood=warmed(all[i]) ? 1 : 0; const Species was=all[i]; int alike=0; for (const auto& o:all) alike+=Tailor::wears(o) && o.biome==was.biome && o.realm==was.realm && o.massKg>was.massKg/3 && o.massKg<was.massKg*3; auto& taken=signs[{was.realm,was.biome}]; const auto f=t.fit(was,alike,Tailor::watcher(was,all)); t.dress(all[i],f,0,taken);
         std::size_t like=0; const auto near=[&](const Species& s) { double d=1; for (std::size_t k:had) if (const double e=unlike(s.genome,all[k].genome,s.massKg,all[k].massKg);e<d) { d=e; like=k; } return d; };
         double best=was.realm<0 ? 1 : near(all[i]); if (best<.16) { auto more=taken; for (std::uint64_t n=1;best<.16 && n<=24;++n) { if (const auto& q=all[like].genome;q.sign>0) more.push_back({q.accent.x,q.accent.y,q.accent.z}); Species s=was; t.dress(s,f,n,more); if (const double d=near(s);d>best) { best=d; all[i]=std::move(s); } } }
         if (best<.15) { all[i].density=-1; continue; }      // nobody can tell it from its neighbour, and neither can they: one of the two dies out
