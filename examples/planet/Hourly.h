@@ -5,6 +5,7 @@
 #include "../../src/Coast.h"
 #include "../../src/Hours.h"
 #include "Weather.h"
+#include "Wetness.h"
 #include "Bands.h"
 #include <array>
 #include <functional>
@@ -48,14 +49,24 @@ public:
         const auto a=shown_[0].at(hour), b=shown_[1].at(hour); const auto k=[&](double p, double q) { return p+(q-p)*mix_; };
         return {k(a.airC,b.airC),k(a.skinC,b.skinC),k(a.windMps,b.windMps),k(a.stirredM,b.stirredM),k(a.dewC,b.dewC),k(a.damp,b.damp),k(a.heaps,b.heaps)};
     }
+    /// The air at the ground for what it wets and dries (Wetness.h). up: sine of the height of the star; cover: of the sky.
+    Wetness::Air air(double hour, double up, double cover, double stray) const {
+        const auto& p=year_.days[std::size_t(of_)]; auto a=Wetness::of(shown_[0],p,hour,up,cover,stray), b=Wetness::of(shown_[1],p,hour,up,cover,stray); const auto k=[&](double& x, double y) { x+=(y-x)*mix_; };
+        k(a.airC,b.airC); k(a.dewC,b.dewC); k(a.windMps,b.windMps); return a;
+    }
+    double cloud() const { return year_.days[std::size_t(of_)].cloud; }
+    /// The luck of a night holds over a hundred kilometres and passes into that of the next one at noon.
+    static double luck(Vec dir, double day, std::uint64_t what) {
+        const double lat=latitude(dir), lon=longitude(dir); const auto y=std::int64_t(std::floor(lat+90)), x=std::int64_t(std::floor((lon+180)*std::max(std::cos(lat*kPi/180),.05))), d=std::int64_t(std::floor(day+lon/360-.5));
+        return WeatherRules::chance(std::uint64_t(y)*0x9E3779B97F4A7C15ull+std::uint64_t(x)*0xD1B54A32D192ED03ull+std::uint64_t(d)*0x94D049BB133111EBull+what*0xA24BAED4963EE407ull);
+    }
+    /// How much damper the air of that night is than the mean of these weeks, a factor: as in hours::fog.
+    static double stray(Vec dir, double day) { const double k=std::clamp(luck(dir,day,2),1e-4,1-1e-4); return std::exp(.2*std::log(k/(1-k))/1.7); }
     double white() const { return year_.white[std::size_t(of_)]+(year_.white[std::size_t((of_+1)%12)]-year_.white[std::size_t(of_)])*mix_; }
     /// What an hour of this very day does to the weather of Weather.h: its wind, its fog, the warmth of its air. day: julian, for the luck of the day.
     Said said(Vec dir, double day, double hour) const {
-        Said s; if (!ready_) return s; namespace h=aiverse::genesis::hours; const auto now=at(hour); const double lat=latitude(dir), lon=longitude(dir), n=day+lon/360-.5;
-        // The luck of a night holds over a hundred kilometres and passes into that of the next one at noon.
-        const auto y=std::int64_t(std::floor(lat+90)), x=std::int64_t(std::floor((lon+180)*std::max(std::cos(lat*kPi/180),.05)));
-        const auto luck=[&](std::int64_t d, std::uint64_t what) { return WeatherRules::chance(std::uint64_t(y)*0x9E3779B97F4A7C15ull+std::uint64_t(x)*0xD1B54A32D192ED03ull+std::uint64_t(d)*0x94D049BB133111EBull+what*0xA24BAED4963EE407ull); };
-        const auto d=std::int64_t(std::floor(n)); const double calm=luck(d,1), damp=luck(d,2); s.on=true; s.airC=now.airC; s.gravityG=double(bands_.made.env.gravity_mg)/1000; s.wind=now.windMps*h::gust(calm);
+        Said s; if (!ready_) return s; namespace h=aiverse::genesis::hours; const auto now=at(hour);
+        const double calm=luck(dir,day,1), damp=luck(dir,day,2); s.on=true; s.airC=now.airC; s.gravityG=double(bands_.made.env.gravity_mg)/1000; s.wind=now.windMps*h::gust(calm);
         const double a=h::fog(shown_[0],hour,damp,calm), b=h::fog(shown_[1],hour,damp,calm); s.fogPerKm=h::fogPerKm(a+(b-a)*mix_); return s;
     }
     /// By bands of ten degrees from the south: clouds of these weeks and of the hours of a day. skies(): grows when they have changed.
@@ -64,7 +75,7 @@ public:
 
 private:
     // Clouds of the year stand on the map; a month with more rain than the mean pours more often, and the ground lifts heaps of cloud by day.
-    // How far the amount of cloud strays about its mean on the sheets of Clouds.h, measured there: it turns a share of time into an amount.
+    // GIVEN(cloud-strays): how far the amount of cloud strays about its mean on the sheets of Clouds.h, by eye: it turns a share of time into an amount; replaced by the spread of the sheets themselves.
     static constexpr double kStrays=.42;
     // GIVEN(hourly-pour): it pours over seven hundredths of a planet, as over ours; heaps close four tenths of the sky at most; replaced by clouds that grow in the column of Daily.h.
     static constexpr double kPours=.07, kHeaps=.4;

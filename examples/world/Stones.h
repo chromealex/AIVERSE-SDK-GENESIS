@@ -667,6 +667,7 @@ void main() {
 #ifdef SUNS
     c+=base*moreLight(v_pos+sun*v_at.w*(1.0-smoothstep(30.0,120.0,size/px)),N,G,v,airy()?0.12:0.55,1.0,mix(1.0,open,0.35));
 #endif
+    if(aWet.y>0.0) { float wide_=aWet.y*(1.0-bank)*smoothstep(-0.1,0.7,dot(N,up)),q=pow(max(dot(N,normalize(sun+v)),0.0),90.0); c+=wide_*(v_sun*nl*shade*q*0.30+v_sky*open*(0.03+0.6*pow(1.0-nv,5.0))); }      // the film of rain or dew on it (planet/Wetness.h)
     if(spark>0.0) { float q=max(dot(N,normalize(sun+v)),0.0); q*=q; q*=q; q*=q; q*=q; c+=v_sun*nl*shade*spark*q*q*0.45*(1.0-bank); }      // planes of crystals that catch the sun
     // Where the bank runs out the ground itself shows through, with its own grain and colour.
     o_color=vec4(rtsEncodeScene(c*v_left+v_haze),max(1.0-smoothstep(0.42,0.95,feet+tone*0.2),lost));

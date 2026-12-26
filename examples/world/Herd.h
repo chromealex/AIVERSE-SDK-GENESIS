@@ -772,7 +772,7 @@ in vec2 vUv; layout(location=0) out vec4 o; layout(std140) uniform U0 { vec4 l_u
 void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec3 p=texelFetch(BONES,ivec2(0,q.y),0).xyz*l_unit.x, up=normalize(p+aEye.xyz), L, T; float r=length(p+aEye.xyz), mu=dot(up,aTo.xyz);
   if(q.x<2){ airThrough(normalize(p),length(p),L,T); o=vec4(q.x==0?L:T,1.0); }
   else { vec2 open=cloudOpen(p); vec3 sun=airSunAt(max(r,aSize.x),mu)*smoothstep(-0.02,0.05,mu);      // half of what comes scattered from the clouds has no direction: it reaches into the shade of a crown, see cloudLit()
-    if(q.x==2) o=vec4(sun*(open.x+open.y*0.5)*0.31830989,aFall.y);
+    if(q.x==2) o=vec4(sun*(open.x+open.y*0.5)*0.31830989,aWet.z);
     // The sky's light is the blue of the clear air alone; clouds and the ground around give back light of no colour, most of all under a cloud and a low star, or pale legs come out blue.
     else { vec3 s=airSky(mu); float shut=max(1.0-open.x,0.6*(1.0-smoothstep(0.05,0.35,mu))); o=vec4((mix(s,vec3(dot(s,vec3(0.2126,0.7152,0.0722))),0.35+0.4*clamp(shut,0.0,1.0))+sun*open.y*0.5*max(mu,0.0))*0.31830989,clamp(max(aFall.z,aSeason.x*0.45),0.0,1.0)); } } }
 )";

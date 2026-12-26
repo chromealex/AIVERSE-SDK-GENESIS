@@ -711,39 +711,49 @@ struct PlaceYear {
     std::array<double,months> white{}, snowKg{};      // share of the ground under snow and how much lies on a square metre of it, middle of the month
     std::array<daily::Place,months> days{};           // for src/Hours.h: the weather by the hour
 };
-/// Share of the air over a place that still has the warmth of the sea. At the shore every other wind comes from there; inland the ground takes it over in the time that
+/// Share of the air over a place that still has the warmth of the sea. At the shore nearly all winds of the west come from there; inland the ground takes it over in the time that
 /// its glow and stirring need to warm a mile of air, five days with us, and so far does the wind carry it.
+// GIVEN(sea-reach): nine tenths at the shore, the wind as at the ground, and a land far from all seas that sways a quarter more than the mean of its band: fitted to the seasons of
+// 46 stations of the Earth, missed by 24 % on the mean; shores under a wind from the land, as Boston's and Beijing's, sway twice as much; replaced by the winds of the planet.
 inline double seaAir(const daily::Place& p, double seaKm) {
     if (seaKm<0 || p.airPa<600) return 0;
     const double T=std::max(30.,p.meanC+273.15), takes=4*5.670374e-8*T*T*T+10*p.airPa/101325, holds=1500*p.airPa*p.molar/(8.314*T)*3.5*8.314/p.molar;
-    return .5*dmath::exp(-seaKm*1000/std::max(2*p.windMps*holds/takes,1e4));
+    return .9*dmath::exp(-seaKm*1000/std::max(1.07*p.windMps*holds/takes,1e4));
 }
 /// The snow of a year: what falls on days of frost lies, what warm days melt goes, first where little lies. Wind and trees heap it unevenly, so half of it melted leaves the ground in patches (Liston 2004).
 // GIVEN(snow-patches): depths stray by half from place to place, as on plains with some trees; replaced by the relief and the wind of the place.
 inline void snows(PlaceYear& o, double yearDays) {
-    constexpr int parts=10; constexpr double zeta=.4724; double fell=0, gone=0;      // zeta: of a lognormal law with a spread of one half
+    constexpr int parts=10; constexpr double zeta=.4724; double fell=0, gone=0, lies=0;      // zeta: of a lognormal law with a spread of one half
     const auto below=[](double x) { const double t=1/(1+.2316419*std::fabs(x)), q=.3989423*dmath::exp(-x*x/2)*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274)))); return x>0 ? 1-q : q; };
+    /// Millimetres of water that still lie on the mean, and the share of the ground under them.
+    const auto lay=[&](double fell_, double gone_, double& white) { const double d=gone_<=0 ? -9 : (dmath::log(gone_/fell_)+zeta*zeta/2)/zeta; white=1-below(d); return std::max(0.,(1-below(d-zeta))*fell_-gone_*white); };
     const double span=yearDays/months/parts; for (int round=0;round<2;++round) for (int i=0;i<months*parts;++i) {
         const double at=(i+.5)/parts-.5; const int m=(int(std::floor(at))+months)%months, n=(m+1)%months; const double k=at-std::floor(at);
         const auto mix=[&](const auto& a) { return a[std::size_t(m)]*(1-k)+a[std::size_t(n)]*k; };
         const auto& p=o.days[std::size_t(i/parts)]; const double C=mix(o.tempC), rain=mix(o.rainMm)/parts, off=std::max(daily::strays(p),1.), z=C/off;
         const double frost=1-below((C-1)/off), warm=C*below(z)+off*.3989423*dmath::exp(-z*z/2);      // days on which it snows; degrees over zero, mean of all days
-        const double T=273.15, stirs=3.5*8.314/p.molar*p.airPa*p.molar/(8.314*T)*p.windMps*.0030, melts=(4*5.670374e-8*T*T*T+stirs)*86400/3.34e5;      // mm a day for a degree: what a wet snow gets by glow and wind
-        fell+=rain*frost; gone+=warm*melts*span; double left=0, white=0;
-        if (fell>.01) { const double d=gone<=0 ? -9 : (dmath::log(gone/fell)+zeta*zeta/2)/zeta; white=1-below(d); left=std::max(0.,(1-below(d-zeta))*fell-gone*white); }
+        const double T=273.15, stirs=3.5*8.314/p.molar*p.airPa*p.molar/(8.314*T)*p.windMps*.0015, takes=4*5.670374e-8*T*T*T+stirs, melts=takes*86400/3.34e5;      // mm a day for a degree: what a wet snow gets by glow and wind, which warm air over ice hardly stirs
+        const double cold=warm-C, back=86400/3.34e5/(1/takes+std::max(lies,5.)/250/.2);      // days under zero freeze again what the warm ones have melted, through the snow over it
+        const double net=rain*frost-std::max(warm*melts-cold*back,0.)*span; double left=0, white=0;
+        if (net<0) gone-=net;
+        else if (gone>0) {      // fresh snow lies over the bare patches as well: some millimetres of it, and the ground is white and even again
+            const double deep=lay(fell,gone,white)+net; gone*=dmath::exp(-net/3); if (gone<.05) gone=0; double low=deep, top=deep+gone; if (gone>0) for (int n=0;n<10;++n) { const double mid=(low+top)/2; (lay(mid,gone,white)<deep ? low : top)=mid; } fell=low;
+        } else fell+=net;
+        if (fell>.01) left=lay(fell,gone,white);
         if (white<.02 || left<.05) { fell=gone=0; left=white=0; }
+        lies=white>0 ? left/white : 0;
         white*=1-dmath::exp(-left/3);      // a few millimetres of water do not hide the grass
         if (round==1 && i%parts==parts/2) { o.white[std::size_t(i/parts)]=white; o.snowKg[std::size_t(i/parts)]=white>0 ? left/std::max(white,.05) : 0; }
         if (round==0 && i==months*parts-1 && left>0 && *std::max_element(o.tempC.begin(),o.tempC.end())<0) { fell=std::min(fell,2000.); gone=std::min(gone,fell); }      // it never goes: a glacier, whose depth does not matter here
     }
 }
-/// rainMm, meanC: what is known of the place itself; the months keep the shape that the planet gives them. inland: how much more the seasons swing than in the mean of the band, half as much again far from the sea; below 0: as seaKm says. highM: over the sea, for its thinner air; its cold is already in meanC. seaKm: how far the open sea is, -1: too far or unknown; its air blurs day and night (Daily.h).
+/// rainMm, meanC: what is known of the place itself; the months keep the shape that the planet gives them. inland: how much more the seasons swing than in the mean of the band; below 0: as seaKm says. highM: over the sea, for its thinner air; its cold is already in meanC. seaKm: how far the open sea is, -1: too far or unknown; its air blurs day and night (Daily.h).
 /// The climate of a whole planet by bands and months, for whoever asks for many of its places.
 struct Yearly { Climate climate; Year year; std::array<std::array<I,months>,bands> rain{}; };
 inline Yearly yearly(const Planet& p) { Yearly o; o.climate=climate(p); o.year=year(p,o.climate); o.rain=rains(p,o.climate,o.year); return o; }
 /// This one leaves out dayK and dayMonthK, which are dear: a scene asks for them month by month (days, daily::swing).
 inline PlaceYear placeMonths(const Planet& p,const Yearly& all,double latDeg,double meanC,double rainMm,double inland=-1,double seaKm=-1,double highM=0) {
-    const auto& c=all.climate; const auto& yr=all.year; const auto& wet=all.rain; PlaceYear o; const double salt=inland<0 ? seaAir(dayAt(p,latDeg,meanC,rainMm),seaKm) : 0; if (inland<0) inland=seaKm<0 ? 1 : 1.8;      // the bands are means of coast and inland (src/Globe.h)
+    const auto& c=all.climate; const auto& yr=all.year; const auto& wet=all.rain; PlaceYear o; const double salt=inland<0 ? seaAir(dayAt(p,latDeg,meanC,rainMm),seaKm) : 0; if (inland<0) inland=seaKm<0 ? 1 : 1.25;      // the bands are means of coast and inland (src/Globe.h)
     const double at=std::clamp((latDeg+85)/10,0.,double(bands-1)); const int i=std::min(int(at),bands-2); const double k=at-i; const auto mix=[&](const auto& a,int m) { return double(a[std::size_t(i)][std::size_t(m)])*(1-k)+double(a[std::size_t(i+1)][std::size_t(m)])*k; };
     double t=0, r=0; for (int m=0;m<months;++m) { const auto n=std::size_t(m); o.tempC[n]=(mix(yr.land,m)*(1-salt)*inland+mix(yr.sea,m)*salt)/1000; o.rainMm[n]=mix(wet,m); o.light[n]=mix(yr.flux,m)/1000; t+=o.tempC[n]/months; r+=o.rainMm[n]; }
     double cold=1e9, warm=-1e9, most=0; for (int m=0;m<months;++m) { const auto n=std::size_t(m); o.tempC[n]=meanC+o.tempC[n]-t; o.rainMm[n]=r>0 ? o.rainMm[n]*rainMm/r : rainMm/months; cold=std::min(cold,o.tempC[n]); warm=std::max(warm,o.tempC[n]); most=std::max(most,o.rainMm[n]); }

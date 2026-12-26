@@ -45,6 +45,8 @@ public:
     }
     /// Mean temperature of the air there at this time of the year, C; NaN: not known.
     double warmth(int body, Vec dir, double high) const { return body==body_ && body_>=0 ? season_.warmth(dir,high) : std::nan(""); }
+    /// How damp its soil is these weeks, 0..1; NaN: not known.
+    double damp(int body, Vec dir) const { return body==body_ && body_>=0 ? season_.damp(dir) : std::nan(""); }
     double ls() const { return season_.ls; }
     /// The ice of the sea for the workers, once the season has stood still for half a second; nullptr: they have it.
     const std::vector<std::uint8_t>* ice(double seconds) {

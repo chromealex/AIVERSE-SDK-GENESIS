@@ -309,7 +309,7 @@ void main(){
   int kind=int(vLeaf.w+.5), s=vNo.y; float t=vU.x, size=vU.w, L=h0.y*10.*size, W=h0.z*10.*size, half_=max(vU.z,.02)*W, xm=vU.y*W, ym=t*L, side=abs(xm), edge=clamp(side/half_,0.,1.);
   float px=max(length(fwidth(vec2(xm,ym))),1e-4), age=vLeaf.x, own=vLeaf.y;      // everything in millimetres
   vec3 V=normalize(-vP), up=normalize(vUp), G=normalize(vN); bool under=dot(G,V)<0.; vec3 N0=under?-G:G; float away=under?-1.:1.;
-  float cloud=fuzz(vec2(xm,ym)*.12,s)-.5, mott=fuzz(vec2(xm,ym)*.7,s+1)-.5, high=0., shade, pass, dry, rough=.74-.34*h2.y+.12*h2.x; vec2 lie=vec2(0.);
+  float cloud=fuzz(vec2(xm,ym)*.12,s)-.5, mott=fuzz(vec2(xm,ym)*.7,s+1)-.5, high=0., shade, pass, dry, rough=.74-.34*h2.y+.12*h2.x, rime=0.; vec2 lie=vec2(0.);
   if(kind==1||kind==2){
     // Parallel veins: thick ones a millimetre apart, thin ones between, short bars across; long cells in rows; the midrib is a keel below.
     float gap=kind==2?W/4.:clamp(W/(h1.x*2.6),.32,1.5), u=xm/gap+.12*fuzz(vec2(xm*.4,ym*.02),s+2), v1=abs(fract(u)-.5)*2., rib=smoothstep(.62,1.,v1)*seen(gap,px), fine=smoothstep(.35,1.,abs(fract(u*4.)-.5)*2.)*seen(gap*.25,px);
@@ -345,11 +345,13 @@ void main(){
     float old=dice(ivec2(s,9),1), margin=smoothstep(1.55-.5*old*old,1.8-.5*old*old,edge+.55*fuzz(vec2(xm,ym)*.25,s+10)), spots=smoothstep(.82,.90,fuzz(vec2(xm,ym)*.55,s+11)*.85+.15*fuzz(vec2(xm,ym)*2.4,s+18))*smoothstep(.62,.9,old); dry=max(margin,spots);
     if(margin>.97&&fuzz(vec2(xm,ym)*.4,s+12)>.66) discard;       // eaten and broken edges
   }
-  vec3 N=raised(N0,high*.001,.001*vec2(dot(lie,dFdx(vec2(xm,ym))),dot(lie,dFdy(vec2(xm,ym))))); float mu=dot(up,w_sun.xyz), ao=.2+.8*clamp(vAo.x,0.,1.), sh=sunShade(toScene(vP+w_sun.xyz*.35*(.25+1.5*fract(own*7.3))),toScene(normalize(N0+w_sun.xyz*.6))/w_turn[0].w);
+  float on=0.; if(aWet.x+aWet.w>0.){ vec3 w=drops(vec2(xm,ym),px,s+40); on=w.x; lie=mix(lie,vec2(0.),on)+w.yz; rime=aWet.w*(.35+.65*smoothstep(.25,.7,fuzz(vec2(xm,ym)*14.,s+41)+.5*smoothstep(.75,1.,edge))); }
+  vec3 N=raised(N0,high*(1.-.8*on)*.001,.001*vec2(dot(lie,dFdx(vec2(xm,ym))),dot(lie,dFdy(vec2(xm,ym))))); float mu=dot(up,w_sun.xyz), ao=.2+.8*clamp(vAo.x,0.,1.), sh=sunShade(toScene(vP+w_sun.xyz*.35*(.25+1.5*fract(own*7.3))),toScene(normalize(N0+w_sun.xyz*.6))/w_turn[0].w);
   float dust=(under?0.:1.)*smoothstep(.15,1.05,fuzz(vec2(xm*.09,ym*.022),s+13)*.45+.35*fuzz(vec2(xm,ym)*2.3,s+14)*seen(.4,px)+.25*exp(-side*.35))*.30*(.4+.6*max(dot(N0,up),0.)), here=smoothstep(.95,.35,d/d_form.w); dust*=here; dry*=.35+.65*here;
   float q=shade/.62; q=mix(q,q*q,.6); vec3 green=greens()*vTint*(.18+.80*q)*mix(vec3(1.),vec3(1.25,1.1,.7),fract(own*57.)*.35)+.0015; if(under) green=mix(green,vec3(dot(green,vec3(.3,.6,.1)))*vec3(1.02,1.12,.80),.25)*1.18;
   float bright=dot(greens(),vec3(.3,.6,.1)); vec3 straw=mix(vec3(.40,.27,.12),vec3(.20,.115,.05),smoothstep(.35,.75,fuzz(vec2(xm*.6,ym*.06),s+15)))*(.55+.65*shade); vec3 yellow=green*vec3(2.3,1.55,.75);
   vec3 alb=mix(green,yellow,smoothstep(.02,.35,dry)); alb=mix(alb,straw,smoothstep(.3,.75,dry)); alb=mix(alb,vec3(.30,.215,.14),dust); pass*=1.-.45*dry; pass*=1.-.6*dust; rough=clamp(rough+.22*dry+.35*dust+.10*(fuzz(vec2(xm,ym)*2.2,s+16)-.5)+(under?.16:0.),.2,.98);
+  if(on+rime>0.){ alb=mix(alb*mix(1.,.80,on),vec3(.74,.78,.82),rime*.75); rough=mix(mix(rough,.17,on),.8,rime); alb+=alb*on*.8*max(-dot(N-N0,w_sun.xyz),0.); }      // a drop gathers the light on its far side
   float nl=dot(N,w_sun.xyz), k=max(nl,0.)*.80, back=(max(-nl,0.)*.55+.05+pow(max(dot(-V,w_sun.xyz),0.),4.)*.45)*pass*1.5; vec3 through=alb*mix(vec3(1.35,1.30,.42),vec3(1.2,.95,.55),dry);
   vec3 L_=alb*(vSun*k*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)*1.15+vec3(1.,.62,.32)*vAo.y*4.*(.62-.38*dot(N,up))*mix(.35,1.,ao))+through*(vSun*back*sh*mix(.4,1.,ao)+skyOn(-N,up,ao)*.35*pass);
   L_+=vSun*sh*shine(N,V,rough)*ao*mix(.45,.9,here)+mirrored(N,V,up,rough)*ao*.35;
@@ -470,8 +472,8 @@ void main(){ float d=length(vP); fade(clamp((d_form.w-d)/(d_form.w*.22),0.,.9999
   float strand=(woven(bent,a,3)-.5)*FINE(a.x,1.), hair=(woven(bent,h,5)-.5)*FINE(h.x,1.), grain_=(woven(uv,e,7)-.5)*FINE(e.x,1.), flake=woven(bent,ceil(vec2(cm*1.1,cm*.55)),9), step_=(smoothstep(0.,.13,abs(flake-.5))-.75)*FINE(cm*5.,1.), pore=smoothstep(.76,.90,woven(bent,ceil(vec2(cm*2.2,cm*1.5)),11))*FINE(cm*2.2,1.), rich=clamp(vU.z/.012,.12,1.);
   float cushion=b.moss>0.?b.moss*(fuzz(vL*150.,47)*1.4*FINE(cm*1.5,1.)+fuzz(vL*420.,48)*.6*FINE(cm*4.2,1.)):0.;      // stems of moss, a few millimetres high
   vec3 N=raised(framed(G,uv,b.tilt),((rich*(1.5*strand+.75*step_)+.55*hair*(.4+.6*rich)+.16*grain_-.7*pore*rich)*bare_+cushion*1.6+b.crust*(.5+.5*hair))*.001);
-  alb*=vTint*clamp(1.+(.55*strand*rich+.40*hair+.34*grain_+.22*step_*rich-.35*pore*rich)*bare_,.3,1.8); alb=white(alb,N,up,.7);
-  float hole=clamp(b.pit,0.,1.)*mix(.35,1.,rich), mu=dot(up,w_sun.xyz), ao=(.2+.8*clamp(vAo.x,0.,1.))*(1.-.68*hole), nl=dot(N,w_sun.xyz), sh=sunShade(toScene(vP),toScene(G)/w_turn[0].w)*(1.-.75*hole), rough=clamp(b.rough+.15*hair,.3,1.);
+  alb*=vTint*clamp(1.+(.55*strand*rich+.40*hair+.34*grain_+.22*step_*rich-.35*pore*rich)*bare_,.3,1.8); if(aWet.y+aDrop.y>0.) alb=stoned(alb,clamp(dot(N,up)*.5+.45,0.,1.)); alb=white(alb,N,up,.7);
+  float hole=clamp(b.pit,0.,1.)*mix(.35,1.,rich), mu=dot(up,w_sun.xyz), ao=(.2+.8*clamp(vAo.x,0.,1.))*(1.-.68*hole), nl=dot(N,w_sun.xyz), sh=sunShade(toScene(vP),toScene(G)/w_turn[0].w)*(1.-.75*hole), rough=filmed(clamp(b.rough+.15*hair,.3,1.),dot(N,up)*.5+.5);
   float dark=1.8*ownDark(mu,d_view.z); vec3 own=vec3(0.); if(dark>0.) own=lifeOf(vAo.y)*dark*(lifeTone(.80+.2*fract(vAo.y*5.3))*smoothstep(.55,.15,b.high)*(.25+1.9*exp(-max(vL.y,0.)*.35))+alb*lifeTone(.4)*.7);
   put(alb*(vSun*max(nl,0.)*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)*1.3)+vSun*sh*shine(N,V,rough)*ao+mirrored(N,V,up,rough)*ao*.35+own); }
 )";
@@ -487,7 +489,7 @@ void main(){ float d=length(vP); fade(clamp((d_form.w-d)/(d_form.w*.22),0.,.9999
   if(kind==7) alb=mix(alb,vec3(dot(alb,vec3(.33)))*vec3(1.08,1.,.93),.5);
   float hue=fuzz(q*9.,31); vec3 crust=mix(vec3(.30,.33,.27),vec3(.42,.33,.10),smoothstep(.62,.70,hue)); alb=mix(alb,crust*(.55+.8*b),min(k.z,1.)*.8);
   float dust=smoothstep(.1,.8,dot(N,up))*.55+.22*smoothstep(.55,.2,k.w); alb=mix(alb,vec3(.30,.215,.14),clamp(dust,0.,.6)*(kind==4?.4:.8));
-  float rough=kind==6?.42:.86; put(alb*(vSun*max(nl,0.)*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)*1.3+vec3(1.,.62,.32)*vAo.y*.5*(.62-.38*dot(N,up))*mix(.35,1.,ao))+vSun*sh*shine(N,V,rough)*ao+mirrored(N,V,up,rough)*ao*.5+1.8*lifeDark(mu)*(lifeTone(.80+.2*hue)*veins*(.22+1.5*exp(-max(q.z,0.)*.35))+alb*lifeTone(.4)*.7)); }
+  if(aWet.y+aDrop.y>0.) alb=stoned(alb,clamp(dot(N,up)*.5+.45,0.,1.)); float rough=filmed(kind==6?.42:.86,dot(N,up)*.5+.5); put(alb*(vSun*max(nl,0.)*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)*1.3+vec3(1.,.62,.32)*vAo.y*.5*(.62-.38*dot(N,up))*mix(.35,1.,ao))+vSun*sh*shine(N,V,rough)*ao+mirrored(N,V,up,rough)*ao*.5+1.8*lifeDark(mu)*(lifeTone(.80+.2*hue)*veins*(.22+1.5*exp(-max(q.z,0.)*.35))+alb*lifeTone(.4)*.7)); }
 )";
 };
 

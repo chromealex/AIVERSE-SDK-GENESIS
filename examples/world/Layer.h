@@ -130,7 +130,7 @@ inline constexpr const char* kPlaceGlsl=
 /// Block U2 of every shader that has the air. aSize: radius, top of the air, scale heights.
 #define GENESIS_LIFE_TONE "vec3 lifeTone(float k) { return mix(mix(vec3(0.05,0.16,0.95),vec3(0.03,0.48,0.88),smoothstep(0.05,0.30,k)),vec3(0.10,0.86,0.40),smoothstep(0.55,0.92,k)); }\n"
 inline constexpr const char* kLifeTone=GENESIS_LIFE_TONE;
-inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aTorchSpot,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3],aMist,aFall,aTint,aHot,aDust,aWhirl[9],aCave,aLife,aFoot[2]; };\n"
+inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aTorchSpot,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3],aMist,aFall,aTint,aHot,aDust,aWhirl[9],aCave,aLife,aWet,aDrop,aFoot[2]; };\n"
     // The time of the year where the eye is (planet/Season.h): snow 0..1, withered grass -1..1, fallen leaves, yellow ones. snowed(): a thing of colour c under it.
     // The weather there (Rain.h). aMist: loss of light in fog or dust at the ground, 1/m, the eye over the ground, m, the height the fog thins out in, share of the
     // day under the clouds. aFall: loss of light in what falls, 1/m, how wet the ground is, fresh snow on it, metres up to the cloud. aTint: colour of the fog,
@@ -140,7 +140,16 @@ inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,a
     "float lifeDark(float mu) { return aLife.x<=0.0 ? 0.0 : aLife.x*(1.0-smoothstep(-0.16,0.05,mu)*aLife.y)*(1.0-aLife.w); }\n"
     GENESIS_LIFE_TONE
     "vec3 wetted(vec3 c) { return c*mix(vec3(1.0),vec3(0.50,0.52,0.56),aFall.y); }\n"
-    "vec3 snowed(vec3 c,vec3 n,vec3 up,float share) { c=mix(c,wetted(c),0.35+0.65*clamp(dot(n,up),0.0,1.0)); return aSeason.x>0.0 ? mix(c,vec3(0.80,0.83,0.87),clamp(aSeason.x*1.3*share*smoothstep(0.45,0.8,dot(n,up)),0.0,1.0)) : c; }\n";
+    // Out of planet/Wetness.h, nothing on a dry day. aWet: share of the leaves, of stone and roofs, of hair under water, white frost on leaves; aDrop: millimetres from drop to drop on a leaf, frost on roofs.
+    // stoned(): a hard thing in the open, which water spreads over as a film; dewed(): leaves from too far to see a drop; filmed(): how rough a thing is under that film. drops(): drops on a leaf that water does not
+    // spread over, up to the angle where they stand on it: .x how much of the pixel is under one, .yz the slope of their skin, millimetres over millimetres. p, px: place and width of the pixel in millimetres.
+    "vec3 stoned(vec3 c,float up) { c*=mix(vec3(1.0),vec3(0.50,0.52,0.56),aWet.y*(0.35+0.65*up)); return aDrop.y>0.0 ? mix(c,vec3(0.72,0.76,0.80),0.6*aDrop.y*up) : c; }\n"
+    "float filmed(float rough,float up) { return mix(rough,min(rough,0.22),aWet.y*smoothstep(0.1,0.9,up)); }\n"
+    "vec3 dewed(vec3 c) { return mix(c*mix(vec3(1.0),vec3(0.80,0.82,0.82),aWet.x),vec3(0.62,0.66,0.70),0.6*aWet.w); }\n"
+    "vec3 drops(vec2 p,float px,int s) { float gap=aDrop.x, k=aWet.x; if(k<=0.0) return vec3(0.0); float seen=1.0-smoothstep(0.10,0.30,px/gap); if(seen<=0.0) return vec3(0.45*k,0.0,0.0); p/=gap; vec2 f=floor(p-0.5); vec3 o=vec3(0.45*k*(1.0-seen),0.0,0.0);\n"
+    "  for(int i=0;i<4;++i) { ivec2 c=ivec2(f)+ivec2(i&1,i>>1); uint h=uint(c.x)*0x9E3779B1u^uint(c.y)*0x85EBCA77u^uint(s)*0xC2B2AE3Du; h^=h>>15; h*=0x2c1b3c6du; h^=h>>12; h*=0x297a2d39u; h^=h>>15; vec4 q=vec4(uvec4(h,h>>8,h>>16,h>>24)&255u)/255.0;\n"
+    "    float r=(0.16+0.36*q.w*q.w)*pow(k,0.4)*step(q.z,0.35+0.6*k); vec2 d=p-vec2(c)-0.25-0.5*q.xy; float e=length(d*vec2(1.12,0.92))/max(r,1e-4); if(e<1.0) { o.x=max(o.x,seen*(1.0-smoothstep(1.0-min(2.0*px/(gap*r),0.6),1.0,e))); o.yz=-d/max(r,1e-4)*1.25/sqrt(max(1.0-0.80*e*e,0.05))*seen; } } return o; }\n"
+    "vec3 snowed(vec3 c,vec3 n,vec3 up,float share) { c=stoned(c,clamp(dot(n,up),0.0,1.0)); return aSeason.x>0.0 ? mix(c,vec3(0.80,0.83,0.87),clamp(aSeason.x*1.3*share*smoothstep(0.45,0.8,dot(n,up)),0.0,1.0)) : c; }\n";
 
 // The searchlight, block fields aTorch, aTorchAt, aTorchTo, aTorchSpot (Torch above). p: metres from the eye, all in the axes of the block.
 // torchLight(p,n): what a white wall facing n gives back, to stand beside airSun()/pi; torchShine(): its glint; torchBack(): what comes back from the lit ground,

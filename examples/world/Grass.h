@@ -350,7 +350,8 @@ void main(){
   base*=1.0-0.45*gap;
 #endif
  
-  vec3 c=blade(base,N,V,tall,v_look.z,shade,open)+v_sun*shade*0.05*pow(max(dot(N,H),0.0),18.0)*tall;
+  if(aWet.x+aWet.w>0.0) base=dewed(base);
+  vec3 c=blade(base,N,V,tall,v_look.z,shade,open)+v_sun*shade*(0.05+0.09*aWet.x)*pow(max(dot(N,H),0.0),18.0)*tall;
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0); }
 )";
     // ---- blade by blade
@@ -402,8 +403,9 @@ void main(){ if(grain()>=v_metre.y) discard;
     vec3 b3=px<0.04?downy(vec2(xm,ym),vec2(0.16,0.70),0.016,0.55,px,s+6)*seen(0.06,px):vec3(0.0), k3=fuzzy(vec2(xm*22.0,ym*6.0),s+7)*seen(0.05,px); float brist=b3.x; skin=k3.x-0.5*seen(0.05,px); lie=0.014*b3.yz+0.015*k3.yz*vec2(22.0,6.0);
     high=0.05*nerve-0.08*edge; shade=0.52+0.16*nerve+0.10*brist+0.14*skin+0.12*edge-0.16*smoothstep(0.55,0.95,t)*(1.0-awn); pass=0.32+0.35*edge; tone=mix(vec3(1.0,0.96,0.88),vec3(0.86,0.62,0.48),smoothstep(0.5,1.0,t)*(1.0-awn)*fract(own*13.0)); rough=0.6;
   }
+  float on=0.0, rime=0.0; if(aWet.x+aWet.w>0.0){ vec3 w=drops(v_skin.xy,px,s+40); on=w.x; lie=mix(lie,vec2(0.0),on)+w.yz; high*=1.0-0.8*on; rime=aWet.w*(0.35+0.65*smoothstep(0.25,0.7,fuzz(v_skin.xy*vec2(24.0,13.0),s+41)+0.5*smoothstep(0.6,1.0,side))); shade*=1.0-0.12*on; rough=mix(mix(rough,0.17,on),0.8,rime); }      // drops, white frost: Layer.h
   vec3 dx=dFdx(v_pos), dy=dFdy(v_pos), r1=cross(dy,G), r2=cross(G,dx); float det=dot(dx,r1), k=0.001/v_metre.x; vec2 rise=vec2(dFdx(high)+dot(lie,dFdx(v_skin.xy)),dFdy(high)+dot(lie,dFdy(v_skin.xy))); vec3 g=sign(det)*(rise.x*r1+rise.y*r2)*k; float lim=2.0*abs(det)/max(length(g),1e-20); vec3 N=normalize(abs(det)*G-g*min(lim,1.0));
-  float shadow=sunShade(v_pos,up), open=max(shadow,sunShade(v_pos+L/v_metre.x,up)), tall=v_look.x, nl=max(dot(N,L),0.0); vec3 base=v_col*tone*(0.30+1.15*shade)*(0.86+0.28*own); base=mix(base,v_soil*1.15,(0.10+0.30*smoothstep(0.12,0.0,tall))*smoothstep(0.25,0.85,dust));
+  float shadow=sunShade(v_pos,up), open=max(shadow,sunShade(v_pos+L/v_metre.x,up)), tall=v_look.x, nl=max(dot(N,L),0.0); vec3 base=v_col*tone*(0.30+1.15*shade)*(0.86+0.28*own); base=mix(base,v_soil*1.15,(0.10+0.30*smoothstep(0.12,0.0,tall))*smoothstep(0.25,0.85,dust)); if(on+rime>0.0) base=mix(base*(1.0+on*(1.2*max(-dot(N-G,L),0.0)-0.12)),vec3(0.74,0.78,0.82),rime*0.75);
   vec3 c=blade(base,N,V,tall,pass,shadow,open), H=normalize(V+L); float a=rough*rough, nh=max(dot(N,H),0.0), q=nh*nh*(a*a-1.0)+1.0, f=0.04+0.96*pow(1.0-max(dot(V,H),0.0),5.0);
   c+=v_sun*shadow*a*a/(q*q)*f*nl*0.25/max(nl*max(dot(N,V),0.0)*0.7+0.3,0.1)*mix(0.35,1.0,tall)+v_sky*0.03*(1.0-rough)*pow(1.0-max(dot(N,V),0.0),4.0)*tall;
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0); }

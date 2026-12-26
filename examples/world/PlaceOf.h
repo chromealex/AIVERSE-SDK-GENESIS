@@ -12,6 +12,6 @@ inline aiverse::genesis::biome::Planet planetIn(const planet::Json& j) {
     else { e.gravity_mg=std::llround(1000*j.number("gravityG",1)); e.pressure_Pa=std::llround(j.number("pressurePa",101325)); e.temperature_C=std::llround(j.number("surfaceC",15)); e.light_permille=std::llround(1000*j.number("star.fluxEarth",1)); e.rain_mm=std::llround(j.number("rainMm",900)); e.locked=j.yes("locked"); p.tiltTenths=std::llround(10*j.number("tiltDeg",23.4)); p.dayHours=std::max(1ll,std::llround(j.number("dayHours",24))); }
     e.molar_mg=std::llround(j.number("air.molarMg",28968)); e.day_hours=p.dayHours; return p;
 }
-/// latitude in radians; warm: mean of the year there; rainMm: of a year there.
-inline aiverse::genesis::biome::PlaceYear placeOf(const planet::Json& j, double latitude, double warm, double rainMm) { return aiverse::genesis::biome::placeYear(planetIn(j),latitude*57.29577951308232,warm,rainMm); }
+/// latitude in radians; warm: mean of the year there; rainMm: of a year there; seaKm: how far the open sea is (src/Coast.h), below 0: not known; highM: over the sea.
+inline aiverse::genesis::biome::PlaceYear placeOf(const planet::Json& j, double latitude, double warm, double rainMm, double seaKm=-1, double highM=0) { return aiverse::genesis::biome::placeYear(planetIn(j),latitude*57.29577951308232,warm,rainMm,-1,seaKm,highM); }
 } // namespace genesis::world

@@ -11,6 +11,7 @@
 #include "Twister.h"
 #include "Vortex.h"
 #include "../planet/Weather.h"
+#include "../planet/Wetness.h"
 #include <functional>
 
 namespace genesis::world {
@@ -34,13 +35,14 @@ public:
         int body=-1; Vec dir{0,1,0}; double high=0, ground=0;           // of the eye over the radius and over the ground, m
         double groundC=15, fogged=0, ls=0, radius=1; bool out=false;    // out: under water, inside a moon, in another age: no weather
         planet::Said said;                                              // the hour by the model of the planet (planet/Hourly.h)
+        double jd=0; const planet::Wetness::Air* air=nullptr; planet::Wetness::Before before;      // the air at the ground now and some hours ago; air null: nobody knows it, and only the ground gets wet
         double front=1, within=0, lit=1, wall=0;                        // a storm with a place of its own (DustWall.h): share of its dust here, metres behind its edge, what it leaves of the sun, its height
     };
     Rain(Hooks h, RainQuality q={}) : hooks_(std::move(h)), quality_(q) {}
     const char* name() const override { return "weather"; }
     int host() const override { return body_; }
 
-    planet::Clime clime; planet::Weather now; planet::Soaked soaked; planet::Wish wish=planet::Wish::Real;
+    planet::Clime clime; planet::Weather now; planet::Soaked soaked; planet::Wetness wetness; planet::Wish wish=planet::Wish::Real;
     double gathered=0;          // share of the fog that lies in banks between slopes instead (Mist.h)
     double haze=1;              // Mars: how many times the dust is thicker than on the clearest days
     /// The last strike of lightning: metres to it, seconds since it; below 0: none yet.
@@ -56,7 +58,7 @@ public:
 
     /// Once a frame, before the air of the body is made ready. True: the picture must go on.
     bool step(const Place& p, const planet::Clime& c, double dt) {
-        if (p.body!=body_) { body_=p.body; now={}; soaked={}; strike_={}; storm_.clear(); vortex_.clear(); amount_=-9; about_=0; wish=planet::Wish::Real; haze=1; }
+        using R_=planet::WeatherRules; if (p.body!=body_) { body_=p.body; now={}; soaked={}; wetness.clear(); strike_={}; storm_.clear(); vortex_.clear(); amount_=-9; about_=0; wish=planet::Wish::Real; haze=1; }
         clime=c; place_=p; time_+=dt; drift_+=now.wind*3*dt; drift_-=512e3*std::floor(drift_/512e3); if ((known_+=dt)>4) { amount_=-9; about_=0; }
         const auto* sky=hooks_.clouds ? hooks_.clouds->sky(p.body) : nullptr; base_=sky ? sky->baseM : 1e9;
         auto said=p.said; if (sky) said.topM=std::max(0.,sky->baseM+top_*(sky->topM-sky->baseM)-(p.high-p.ground));
@@ -75,7 +77,9 @@ public:
         if (c.showers.virga()) now.fall=w.fall; else go(now.fall,w.fall);       // where it ends in the air, it ends with the height
         go(now.fog,w.fog); go(now.dust,w.dust); go(now.storm,w.storm); go(now.snow,w.snow); go(now.wind,w.wind); go(now.cover,w.cover); now.speed=w.speed>0 ? w.speed : now.speed; now.sizeMm=w.sizeMm; now.mmh=c.showers.virga() ? 0 : planet::WeatherRules::rate(c,now.fall);
         haze+=((c.mars ? std::lerp(far,planet::WeatherRules::kMarsStorm/planet::WeatherRules::marsHaze(90),w.dust) : 1)-haze)*(1-std::exp(-dt/2.5));
-        const bool drying=c.showers.virga() ? false : soaked.step(now,dt);
+        bool drying=false;
+        if (p.air && !p.out && c.kind==planet::Clime::Water) { auto a=*p.air; a.rainMmh=now.mmh*(1-now.snow); a.windMps=now.wind; a.cover=std::clamp(now.cover,0.,1.); a.fogG=now.fog>0 ? std::pow(R_::thickFog(now.fog)*1000/144.7,1/.88) : 0; drying=wetness.step(p.body,p.dir,p.radius,p.jd,dt,a,p.before); drying|=soaked.step(now,dt,wetness.soil()); }
+        else { wetness.clear(); drying=c.showers.virga() ? false : soaked.step(now,dt); }
         thunder(dt);
         return drying || puddles_.busy() && soaked.wet>.01 && puddled_ || now.fall>0 || strike_.age<.8 || now.dust>0 || devils() || vortex_.on() || twists_ || std::fabs(was-now.fall-now.fog-now.dust)>1e-4 || now.storm>.05;
     }
@@ -96,13 +100,16 @@ public:
         using R=planet::WeatherRules; if (veiled_) return {0,float(soaked.wet),float(soaked.white),30}; const double k=clime.kind==planet::Clime::Methane ? .5 : 1;
         return {float(k*std::lerp(R::thickRain(now.mmh),R::thickSnow(std::min(now.mmh,6.)*.45),now.snow)),float(soaked.wet),float(soaked.white),float(std::max(base_-place_.high,30.))};
     }
+    /// aWet and aDrop of Layer.h: the share of leaves, of stone and roofs, of hair under water, frost on leaves; millimetres between drops on a leaf, frost on roofs.
+    float4 wets() const { return {float(wetness.leaf()),float(soaked.wet>0 && wetness.soil()<=0 ? soaked.wet : std::max(wetness.stone(),wetness.roof())),float(wetness.soil()<=0 ? soaked.wet : wetness.hair()),float(wetness.rime())}; }
+    float4 dropped() const { return {float(wetness.apart()),float(wetness.frost()),0,0}; }
     float4 tint() const {
         if (veiled_) return {clime.showers.color[0],clime.showers.color[1],clime.showers.color[2],0}; const bool dusty=now.dust>now.fog; const auto t=dusty ? (clime.mars ? kDustMars : kDustSand) : clime.kind==planet::Clime::Methane ? float3{.85f,.62f,.34f} : float3{.92f,.95f,1.f};
         // Light that has come far through the dust has its colour many times over.
         const float g=dusty ? float(.75*gloom()) : 0, y=t.y/t.x, z=t.z/t.x; return {t.x,t.y*(1-g+g*y),t.z*(1-g+g*z),float(flash_)};
     }
 
-    void rest(gfx::Device& dev, int body) override { if (body==body_) { now={}; soaked={}; puddles_.clear(); drop(dev,pond_); vortex_.clear(); wish=planet::Wish::Real; } }
+    void rest(gfx::Device& dev, int body) override { if (body==body_) { now={}; soaked={}; wetness.clear(); puddles_.clear(); drop(dev,pond_); vortex_.clear(); wish=planet::Wish::Real; } }
 
     /// The puddles round the eye, before any picture is open.
     void prepare(gfx::Device& dev, const Frame& f) override {

@@ -24,9 +24,10 @@ struct Day {
     double heapsOf(double airC, double stirredM) const { if (vapourPa<=0) return 0;
         const double base=std::max(baseK*(airC-dewOf(vapourPa)),50.); return rise(.5,1.5,stirredM/base); }
 };
+// GIVEN(hours-damp): the air of a month holds three tenths of what it can over bare desert and nine tenths over soaked ground, by the root of how wet the soil is: July and January of ten towns of the Earth, missed by 9 % of what the air can hold; replaced by the vapour that the winds of the planet carry.
 inline Day day(const daily::Place& p) {
     Day d; d.molar=p.molar; const auto s=daily::oneSwing(p,144,&d.course); d.swingK=s.air; const bool wet=p.rainMm>0 && p.meanC>-90 && p.meanC<200;
-    d.vapourPa=wet ? steam(p.meanC)*(.3+.6*daily::wetness(p)) : 0; const double g=9.80665*std::max(.02,p.gravityG), cp=3.5*8.314/p.molar; d.baseK=1/std::max(g/cp-.0018*g/9.80665,1e-4);
+    d.vapourPa=wet ? steam(p.meanC)*(.3+.6*std::sqrt(daily::wetness(p))) : 0; const double g=9.80665*std::max(.02,p.gravityG), cp=3.5*8.314/p.molar; d.baseK=1/std::max(g/cp-.0018*g/9.80665,1e-4);
     for (const auto& h:d.course) d.meanHeaps+=d.heapsOf(h.airC,h.stirredM)/24;
     return d;
 }

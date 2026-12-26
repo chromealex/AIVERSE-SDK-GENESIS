@@ -385,6 +385,7 @@ void main() {
         n=normalize(mix(n,up,0.35*white));
     }
     if(aFall.y>0.0)base=mix(wetted(base),base,white);
+    if(aWet.w>0.0)base=mix(base,vec3(0.60,0.64,0.68),0.45*aWet.w*(1.0-white)*smoothstep(0.02,0.10,base.g-base.b));      // white frost lies on what grows
 #endif
 #if !defined(AIRY)&&!defined(YOUNG)
     if(g_turn[2].w>0.0)base=moonOf(base,normalize(up*turn),g_turn[2].w);      // the Moon of another age

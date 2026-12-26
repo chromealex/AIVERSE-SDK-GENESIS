@@ -162,13 +162,14 @@ inline void shower(const Clime& c, Wish wish, double high, Weather& w) {
 struct Soaked {
     double wet=0, white=0;
     /// True while something changes that can be seen.
-    bool step(const Weather& w, double dt) {
+    /// ground 0..1: how wet the ground is, from one who keeps account of it (Wetness.h); below 0: it soaks and dries by itself, in seconds.
+    bool step(const Weather& w, double dt, double ground=-1) {
         const double rain=w.fall*(1-w.snow), flakes=w.fall*w.snow, a=wet, b=white;
-        const double soaked=std::clamp(rain*3,0.,1.); wet+=(soaked-wet)*(1-std::exp(-dt/(soaked>wet ? 7 : 40)));
+        const double soaked=ground<0 ? std::clamp(rain*3,0.,1.) : 0; if (ground>=0) wet=ground; else wet+=(soaked-wet)*(1-std::exp(-dt/(soaked>wet ? 7 : 40)));
         const double lies=w.snow>.5 ? std::clamp(flakes*2.2,0.,.95) : 0; white+=(lies-white)*(1-std::exp(-dt/(lies>white ? 18 : 40)));
-        if (soaked==0 && wet<.002) wet=0;
+        if (ground<0 && soaked==0 && wet<.002) wet=0;
         if (lies==0 && white<.002) white=0;
-        return std::fabs(wet-a)+std::fabs(white-b)>1e-5;
+        return (ground<0 ? std::fabs(wet-a) : 0)+std::fabs(white-b)>1e-5;
     }
 };
 

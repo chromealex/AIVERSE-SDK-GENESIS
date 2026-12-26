@@ -91,6 +91,13 @@ public:
         double t=0, then=0; if (made_.empty()) annual(latitude(dir)*kPi/180,t,then); else { const auto q=place(latitude(dir),shoreOf(dir),ls); t=q[0]; } return t-std::clamp(6.5*p.gravityG,1.,10.)*1e-3*high;
     }
 
+    /// The Earth: 0..1 how near the soil is these weeks to all the water it can hold. NaN: not known.
+    double damp(Vec dir) const {
+        if (map.empty() || planet.kind!=YearOf::Earth) return std::nan("");
+        const int x=std::clamp(int((longitude(dir)/360+.5)*W),0,W-1), y=std::clamp(int((.5-latitude(dir)/180)*H),0,H-1); const auto* soil=year.data()+12*W*H; const auto wet=[&](int m) { const int b=soil[m*(W*H/2)+y*(W/2)+x/2]; return double(x&1 ? b&15 : b>>4)/15*.45; };
+        return std::clamp((wet(month_)*(1-part_)+wet((month_+1)%12)*part_)/.33,0.,1.);
+    }
+
     /// Longitude of the star for a day of the Earth's year, days from the first of January 2000, noon; to a hundredth of a degree.
     static double lsOfDay(double n) {
         const double g=(357.528+.9856003*n)*kPi/180, l=280.46+.9856474*n+1.915*std::sin(g)+.02*std::sin(2*g); return l-360*std::floor(l/360);
