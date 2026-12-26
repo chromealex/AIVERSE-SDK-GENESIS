@@ -1,6 +1,6 @@
 # What it costs to get up there
 
-`src/Climb.h`, test `climb`. A house may stand on level ground and still be out of reach: the top of a table hill is flat. So before a place is chosen, the way to it is reckoned from the streets.
+`src/Uphill.h`, test `uphill`. A house may stand on level ground and still be out of reach: the top of a table hill is flat. So before a place is chosen, the way to it is reckoned from the streets.
 
 **On foot.** The price of a metre on a slope is that of walking people measured on a belt from −45 to +45 % (Minetti and others 2002). A body keeps up some four times its power at rest; a load makes it slower. On a slope of 25 % this gives 410 m of height an hour, 340 with a load of a fifth of the weight.
 
@@ -10,6 +10,6 @@
 
 **On wings.** What strength a flier has left over from level flight falls with its weight (birds of 0.05 to 10 kg climb 1.6 to 0.3 m/s). A heavy flier therefore carries a load in several flights. It needs no path, and goes on foot where that is quicker.
 
-`climb::hours()` turns seconds and work into hours a year a head, so a hilltop can be held against a farther place on the flat.
+`uphill::hours()` turns seconds and work into hours a year a head, so a hilltop can be held against a farther place on the flat.
 
-**Left out:** mud, ice, wind, fear, and carrying up the stuff of the house itself. What is set by hand: `climb-body`, `climb-dig` in [given.md](given.md); six hundred ways there and back a year, as in `City.h`.
+**Left out:** mud, ice, wind, fear, and carrying up the stuff of the house itself. What is set by hand: `uphill-body`, `uphill-dig` in [given.md](given.md); six hundred ways there and back a year, as in `City.h`.
