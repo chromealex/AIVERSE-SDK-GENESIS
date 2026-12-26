@@ -17,6 +17,7 @@ inline gm::Raised raised(const Group& g, const People& p, std::uint64_t seed) {
             case Look::Ring: { const double in=1-2*q.thick/q.l; turned(q.x,q.y,-.1,L,q.h+.1,{{0,0},{1,0},{1,.97},{.97,1},{in+.03,1},{in,.97},{in,.14},{0,.14}},q.skin,14); break; }
             case Look::Bar: { for (int i:{-1,1}) pole(P(i*L,0,-.4),P(i*L,0,q.h),q.up); pole(P(-L-.12,0,q.h*.96),P(L+.12,0,q.h*.96),q.thick*.6); if (q.many==2) { const double r=std::min(.3,.35*p.limbs.armM+.05); pole(P(L+.12,0,q.h*.96),P(L+.12,r,q.h*.96),.02); pole(P(L+.12,r,q.h*.96),P(L+.34,r,q.h*.96),.02); } pole(P(0,0,.15),P(0,0,q.h*.96),.012); break; }
             case Look::Table: if (q.many>0) { slab(q.h-q.thick,q.thick); const double r=std::max(.018,.05*q.h); for (int i:{-1,1}) for (int j:{-1,1}) pole(P(i*(L-r-.02),j*(W-r-.02),-.03),P(i*(L-r-.02),j*(W-r-.02),q.h-q.thick),r); } else slab(0,q.h); break;
+            case Look::Blaze: for (int i=0;i<q.many;++i) { const double a=2*kPi*i/q.many+.3, r=L; pole(P(r*dmath::cos(a),r*dmath::sin(a),.02),P(-.15*r*dmath::cos(a),-.15*r*dmath::sin(a),q.h),q.thick*.5); } break;
             case Look::Pot: turned(q.x,q.y,q.up,L,q.h,q.skin==Kind::Woven ? std::vector<std::array<double,2>>{{0,0},{.7,0},{1,1},{.88,1},{0,.8}} : std::vector<std::array<double,2>>{{0,0},{.6,0},{1,.45},{.75,1},{.6,1},{0,.8}},q.skin,7); break;
             case Look::Mound: if (q.up>0) turned(q.x,q.y,q.up,L,q.h,{{0,0},{1,0},{.75,.55},{.35,.9},{0,1}},q.skin,7); break;
             default: break; } }

@@ -12,6 +12,7 @@
 //   to swap    who grows food brings it to those who do not, as much as he can carry; too few of them come together only every so many days, so that there is a choice; a table where stooping costs more than it does, a roof where weather does
 //   to work    whatever Purpose.h leaves under the sky stands on its own ground with what it takes and what it leaves
 //   to wait    stuff for the houses that are built anew each year lies until it is dry and until its turn
+//   by a fire  whoever has only a wick sits with others round one fire, as many as find room where it does not burn them; with good lamps nobody does
 //   to rot     ash, peel and chips: a heap so near that the way to it and the smell of it cost least together; where they plant, what rots goes to the fields
 //   trodden    round each of them no plant comes up as far as so many feet a year reach
 // Rough: one mean year, one size of town. What is guessed is marked GIVEN and stands in docs/given.md. No engine, no files. The same numbers give the same street.
@@ -20,15 +21,15 @@
 namespace aiverse::genesis::street {
 using fabric::Kind; using hollows::Moves; using things::People; using shelter::kPi; using yard::detail::cube;
 
-enum class What : std::uint8_t { Shaft, Swap, Work, Stack, Heap, count };
+enum class What : std::uint8_t { Shaft, Swap, Work, Stack, Heap, Fire, count };
 /// Where it wants to stand. Middle: where most ways meet; Among: spread evenly between the houses; Work: beside those who use it; Rim: past the last house.
 enum class Where : std::uint8_t { Middle, Among, Work, Rim };
 /// What is worked at under the sky (purpose::Duty of a building without a roof): hours a year for all, how many at once, kilograms that go in.
 struct Job { double hours=0, kg=0; int crew=1; };
 /// Those who live side by side. landM2: ground for a head, ways and all; houseM2: floor of a house; lost: share of the work the weather spoils in the open; kinds: of things from beyond; net: water and heat come by pipe; doorM: how wide a way they need between two rows.
 struct Crowd { double people=100, household=4, landM2=80, houseM2=40, lost=.25, kinds=0; bool net=false; std::vector<Job> open; };
-/// One piece. Ring: a wall round a hole, l across; Bar: two posts and a beam over it; Table: l by w, on `many` legs or, with none, whole down to the ground or a mat; Roof: on `many` posts as thick as `up`; Logs, Mound: what lies there; Pot: a vessel.
-enum class Look : std::uint8_t { Ring, Bar, Table, Roof, Logs, Mound, Pot };
+/// One piece. Ring: a wall round a hole, l across; Bar: two posts and a beam over it; Table: l by w, on `many` legs or, with none, whole down to the ground or a mat; Roof: on `many` posts as thick as `up`; Logs, Mound: what lies there; Pot: a vessel; Blaze: `many` billets that lean on each other, h high.
+enum class Look : std::uint8_t { Ring, Bar, Table, Roof, Logs, Mound, Pot, Blaze };
 struct Piece { Look look=Look::Table; Kind frame=Kind::Timber, skin=Kind::Timber; double l=1, w=1, h=1, thick=.03, up=0; int many=1; double x=0, y=0, yaw=0; };
 struct Group { What what=What::Shaft; Where where=Where::Among; int count=1; double each=1, roundM=1, everyDays=1, trodM=0, hours=0, saves=0; std::array<double,4> tell{}; std::vector<Piece> all; };      // each: how many use one; roundM: of the circle it fills; everyDays: 1: day by day; trodM: so far out nothing grows; hours: a year for all of them; saves: what is left of the gain after them
 
@@ -112,13 +113,25 @@ inline Group works(const People& p, const Crowd& c, const Job& j) {
     o.roundM=std::max(o.roundM,stand); o.trodM=trod(p,j.hours/o.count*20,.5*stand); return o;
 }
 
+/// Fires for the evening. One that is seen and felt from where it does not burn has room for so many round it, and they burn no wick at home.
+// GIVEN(street-evening): a wick eats eighty watts and burns twelve hundred hours a year, as in Things.h (wicks), in dry and mild evenings nobody needs it; a wood fire gives a sixth of a lumen a watt and three tenths of its heat go out as rays; six watts a square metre of skin for each degree under eighteen; nearer than half a body to the flame nobody sits; two rows.
+inline Group fires(const People& p, const Crowd& c) {
+    using namespace detail; Group o; o.what=What::Fire; o.where=Where::Among; o.count=0; const auto& t=p.at.time; const auto& P=p.at.place; if (!p.fire || p.sea || c.net || !p.who.eyes || p.at.eyes<=0 || t.fuelHours>=shelter::kNone) return o;
+    const double dry=1-std::min(.8,P.rainMm/8/365), warm=P.warmC-.5*P.dayC, mild=cells::ramp(-5,12,warm+.5*P.seasonC), T=1200*dry*mild, lux=rooms::kDoing[std::size_t(rooms::Does::Rest)].lux/p.at.eyes, wick=t.lumen>0 ? 100/t.lumen*t.fuelHours : 80*t.foodHours*.5, side=1.3*p.who.wideM, low=.5*p.who.highM+.3; double most=0, W=0, R=0; if (T<30) return o;
+    const auto burns=[&](double n, double& r) { r=std::max(low,n*side/(4*kPi)); return std::max({4*kPi*r*r*lux/2/.16,4*kPi*r*r*std::clamp(6*(18-warm),0.,300.)/.3*.5,300.}); };
+    for (int n=std::max(2,int(c.household*2));n<=std::min(200.,c.people);n=std::max(n+1,int(n*1.1))) { double r; const double w=burns(n,r), one=T*3600/1e6*(n/std::max(1.,c.household)*wick-w*t.fuelHours)-6*t.byHand(.3), all=one*c.people/n; if (all>most) { most=all; W=w; R=r; o.each=n; } } if (most<=0) return o;
+    o.count=std::max(1,int(c.people/o.each+.5)); o.saves=most; o.hours=o.count*T*3600/1e6*W*t.fuelHours; const double d=std::clamp(.12*dmath::pow(W/1000,.4),.12,2.), high=std::clamp(things::flame(W,d,p.g,P.airDense,P.oxygen),.1,4.); o.tell={W,R,T,high}; o.roundM=R+1.1*side*2; o.trodM=trod(p,2*o.each*T/3,o.roundM);
+    Piece ash; ash.look=Look::Mound; ash.frame=ash.skin=Kind::Cob; ash.l=ash.w=1.6*d+.2; ash.h=.06+.05*d; o.all.push_back(ash); Piece wood; wood.look=Look::Blaze; wood.frame=wood.skin=Shop(p).has(Kind::Timber) ? Kind::Timber : Kind::Reed; wood.l=wood.w=1.1*d+.1; wood.h=.45*high+.08; wood.many=5; wood.thick=.05+.04*d; o.all.push_back(wood);
+    if (Shop(p).has(Kind::Rubble)) { Piece ring; ring.look=Look::Ring; ring.frame=ring.skin=Kind::Rubble; ring.thick=.12+.05*d; ring.l=ring.w=2*(.8*d+.15)+2*ring.thick; ring.h=.12+.05*d; o.all.push_back(ring); } return o;
+}
+
 /// All of it. Who hangs in the air or goes on in a season leaves nothing on the ground.
 inline std::vector<Group> street(const People& p, const Crowd& c, std::uint64_t seed) {
-    std::vector<Group> o; if (p.who.moves==Moves::Floats || p.at.time.stay<.3 || c.people<2) return o; const auto add=[&](Group g) { if (g.count>0 && !g.all.empty()) o.push_back(std::move(g)); }; add(shafts(p,c)); add(swaps(p,c,seed)); double chips=0; auto s=stacks(p,c,chips); add(std::move(s)); chips*=.3; for (const auto& j:c.open) { add(works(p,c,j)); chips+=.3*j.kg; } add(heaps(p,c,chips)); return o;
+    std::vector<Group> o; if (p.who.moves==Moves::Floats || p.at.time.stay<.3 || c.people<2) return o; const auto add=[&](Group g) { if (g.count>0 && !g.all.empty()) o.push_back(std::move(g)); }; add(shafts(p,c)); add(swaps(p,c,seed)); add(fires(p,c)); double chips=0; auto s=stacks(p,c,chips); add(std::move(s)); chips*=.3; for (const auto& j:c.open) { add(works(p,c,j)); chips+=.3*j.kg; } add(heaps(p,c,chips)); return o;
 }
 
 inline std::string told(const Group& g, bool ru=false) {
-    static constexpr const char* en[]{"a shaft down to the water","where they swap what they made","work under the sky","stuff that waits for its house","what is left over"}; static constexpr const char* rs[]{"шахта до воды","где меняются сделанным","работа под небом","материал ждёт стройки","то, что осталось"}; char b[200]; std::snprintf(b,sizeof b,ru ? "%s: %d, каждая на %.0f жителей, круг %.1f м" : "%s: %d, each for %.0f, a circle of %.1f m",(ru ? rs : en)[std::size_t(g.what)],g.count,g.each,g.roundM); return b;
+    static constexpr const char* en[]{"a shaft down to the water","where they swap what they made","work under the sky","stuff that waits for its house","what is left over","a fire for many"}; static constexpr const char* rs[]{"шахта до воды","где меняются сделанным","работа под небом","материал ждёт стройки","то, что осталось","общий огонь на вечер"}; char b[200]; std::snprintf(b,sizeof b,ru ? "%s: %d, каждая на %.0f жителей, круг %.1f м" : "%s: %d, each for %.0f, a circle of %.1f m",(ru ? rs : en)[std::size_t(g.what)],g.count,g.each,g.roundM); return b;
 }
 inline std::string because(const Group& g, bool ru=false) {
     char b[320]; const auto& t=g.tell; b[0]=0; switch (g.what) {
@@ -127,6 +140,7 @@ inline std::string because(const Group& g, bool ru=false) {
         case What::Work: std::snprintf(b,sizeof b,ru ? "%.0f ч в год, вместе %.0f, крыша не окупается" : "%.0f hours a year, %.0f together, a roof does not pay",t[0],t[1]); break;
         case What::Stack: std::snprintf(b,sizeof b,ru ? "%.0f кг в год на новые дома, лежит %.0f мес., дом служит %.0f лет" : "%.0f kg a year for new houses, lies %.0f months, a house lasts %.0f years",t[0],t[1],t[3]); break;
         case What::Heap: std::snprintf(b,sizeof b,ru ? "%.0f кг в год гниёт за %.1f года наполовину, золы %.0f кг, лежит %.1f м³" : "%.0f kg a year, half of it rotten in %.1f years, %.0f kg of ash, %.1f m3 lie there",t[0],t[2],t[1],t[3]); break;
+        case What::Fire: std::snprintf(b,sizeof b,ru ? "%.1f кВт, сидят в %.1f м от огня, %.0f ч в год; дома не жгут светильников" : "%.1f kW, they sit %.1f m from it, %.0f hours a year; no wick burns at home",t[0]/1000,t[1],t[2]); break;
         default: break; } return b;
 }
 } // namespace aiverse::genesis::street
