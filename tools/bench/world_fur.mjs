@@ -1,10 +1,10 @@
 // What the locks of fur on grown bodies cost in the whole scene (examples/world/Herd.h shag(), view.layer('fur')): the same picture with them and without, by turns, beside somebody of a grown people. Needs playwright.
-//   node tools/bench/world_fur.mjs BUILD OUT.json [--rest SITE] [--card] [--phone] [--rounds 6] [--size 1600x1000] [--shots DIR] [--limit 300] [--planet life-nox] [--who a7] [--kind ID]
+//   node tools/bench/world_fur.mjs BUILD OUT.json [--rest SITE] [--card] [--phone] [--rounds 6] [--size 1600x1000] [--shots DIR] [--limit 300] [--planet life-verna] [--who a5] [--kind ID]
 // BUILD: a whole site, or what examples/world/build.sh made; then --rest is a whole site for its maps and planets. The numbers of the planet get "grown" and "treefolk"; --kind: whom to stand beside, else that people; whether they wear fur is up to the planet, and without a lock in the picture the bench says so.
 // Ends with 0: not over a tenth longer anywhere, 1: longer somewhere, 2: something did not measure.
 import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { arrive, layers, measure, open } from './world_release.mjs';
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1]; }, flag = k => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };
-const card = flag('--card'), phone = flag('--phone'), rounds = +opt('--rounds', 6), rest = opt('--rest'), shots = opt('--shots'), limit = +opt('--limit', 300) * 1000, id = opt('--planet', 'life-nox'), who = opt('--who', 'a7'), kind = opt('--kind'), [W, H] = opt('--size', card ? '1600x1000' : '320x200').split('x').map(Number);
+const card = flag('--card'), phone = flag('--phone'), rounds = +opt('--rounds', 6), rest = opt('--rest'), shots = opt('--shots'), limit = +opt('--limit', 300) * 1000, id = opt('--planet', 'life-verna'), who = opt('--who', 'a5'), kind = opt('--kind'), [W, H] = opt('--size', card ? '1600x1000' : '320x200').split('x').map(Number);
 const [build, out] = args; if (!out) { console.error('BUILD OUT.json'); process.exit(2); } if (shots) fs.mkdirSync(shots, { recursive: true });
 const { chromium } = createRequire(process.cwd() + '/')('playwright'), result = { build: path.basename(path.resolve(build)), card, phone, size: `${W}x${H}`, planet: id, who, places: [] }, mid = a => [...a].sort((x, y) => x - y)[a.length >> 1]; let bad = false, slow = false, side;
 const FOLK = 'Народ этой земли';      // their name in examples/world/Descended.h
