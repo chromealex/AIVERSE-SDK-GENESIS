@@ -1251,6 +1251,14 @@ foreach(town dwellers aloft haul)
 endforeach()
 add_executable(world_township examples/world/township_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_township PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+# A village up in the trees, reckoned for one visitor in the page (examples/world/Village.h, docs/grove.md).
+add_executable(world_village examples/world/village_check.cpp $<TARGET_OBJECTS:planet_open>)
+target_include_directories(world_village PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME world_village COMMAND world_village "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
+# What the people of one visitor builds with kilns and with engines, reckoned in the page (examples/world/LaterYard.h, docs/later.md).
+add_executable(world_later_yard examples/world/later_yard_check.cpp $<TARGET_OBJECTS:planet_open>)
+target_include_directories(world_later_yard PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME world_later_yard COMMAND world_later_yard "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor anna 1)
 # Forms of houses grown in a worker (examples/world/AbodeGrown.h).
 add_executable(world_abode_grown examples/world/abode_grown_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_abode_grown PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
@@ -1301,6 +1309,11 @@ add_executable(ways tests/Ways.cpp)
 target_include_directories(ways PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(ways PRIVATE Threads::Threads)
 add_test(NAME ways COMMAND ways)
+# Buildings that work: vats, mirrors, hulls that are carried; ribs, points and legs out of their causes (src/Burden.h, docs/burden.md).
+add_executable(burden tests/Burden.cpp)
+target_include_directories(burden PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(burden PRIVATE Threads::Threads)
+add_test(NAME burden COMMAND burden)
 # A people takes one of the houses that stand (src/Chosen.h, docs/liking.md).
 add_executable(chosen tests/Chosen.cpp)
 target_include_directories(chosen PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1329,6 +1342,18 @@ target_include_directories(later PRIVATE "${CMAKE_SOURCE_DIR}/src")
 find_package(Threads REQUIRED)
 target_link_libraries(later PRIVATE Threads::Threads)
 add_test(NAME later COMMAND later)
+
+# How planets of peoples without a system of their own turn, and what their bare ground looks like (tools/world/spin.h, docs/burden.md).
+add_executable(spin tests/Spin.cpp)
+target_include_directories(spin PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(spin PRIVATE Threads::Threads)
+add_test(NAME spin COMMAND spin)
+
+# The hall, the vats and the water of a late town as matter for the scene (examples/world/LaterWorks.h, docs/later.md).
+add_executable(later_works tests/LaterWorks.cpp)
+target_include_directories(later_works PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(later_works PRIVATE Threads::Threads)
+add_test(NAME later_works COMMAND later_works)
 
 # Roofs that a net of forces shapes (src/Hall.h, docs/hall.md).
 add_executable(hall tests/Hall.cpp)

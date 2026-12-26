@@ -67,7 +67,8 @@ struct Ground {
         clear=ramp(.3,.75,1-cloud); lights=!under && oxygenPermille>=160 && airPa>=2800; tame=lights && oxygenPermille<=300;       // Fire.h; over 30 % even what is wet burns and no hearth holds it
         // What grows wants rain and warmth, and iron: without it plants stay pale.
         // What fields can take of the land (Fare.h) was counted on the Earth, deserts and all, so the Earth's 900 mm are one; more rain than that also washes the ground out and gives no more.
-        const double green=std::clamp(std::max({trees,mats,grass}),0.,1.); grow=green*std::min(1.,spread(200,700,rainMm)/spread(200,700,900))*ramp(-8,8,warmC)*(.7+.3*std::min(1.,rust+iron*2)); dry=ramp(800,300,rainMm);
+        // Where it is green and where a field has rain enough are the same valleys, not two lots drawn one after the other: of the two shares the smaller counts, not their product.
+        const double green=std::clamp(std::max({trees,mats,grass}),0.,1.); grow=std::min(green,std::min(1.,spread(200,700,rainMm)/spread(200,700,900)))*ramp(-8,8,warmC)*(.7+.3*std::min(1.,rust+iron*2)); dry=ramp(800,300,rainMm);
         coal=trees>.05 && ageGyr>3; fuel=std::max({trees,coal ? .8 : 0.,.45*green*dry});
     }
 };

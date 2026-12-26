@@ -145,11 +145,7 @@ Described describe(const std::string& asked,std::uint64_t seed) {
     sp.liquidWater=num(sum,"liquidWater",0)>0; sp.cloudDeckPa=std::llround(num(sum,"cloudDeckPa",0));
     g::surface::read(sum,sp);
     auto look=g::surface::look(sp);
-    if (look.sea==g::surface::Sea::water && look.life>=g::surface::Life::plants) {
-        // Oxygen and water rust the iron on every grain: sand and dry soil of a living planet are ochre, not grey.
-        const auto rust=[](auto& c,int r,int g,int b,int share) { c[0]+=(r-c[0])*share/100; c[1]+=(g-c[1])*share/100; c[2]+=(b-c[2])*share/100; };
-        rust(look.minerals.sandR,450,330,165,85); rust(look.minerals.soilR,300,205,110,45);
-    }
+    if (look.sea==g::surface::Sea::water && look.life>=g::surface::Life::plants) g::mineral::rust(look.minerals);
     in.rise=std::clamp(num(posed,"rise",1),0.0,4.0); in.cratering=std::clamp(num(posed,"cratering",1),0.0,4.0); in.volcanoes=std::clamp(num(posed,"volcanoes",1),0.0,6.0);
     if (look.ground!=g::surface::Ground::ice && look.ground!=g::surface::Ground::lava)      // colours of bare land, linear shares; ice and lava hide it
         for (auto [key,to]:{std::pair{"soil",&look.minerals.soilR},std::pair{"rock",&look.minerals.rockR},std::pair{"sand",&look.minerals.sandR}})

@@ -20,11 +20,14 @@ try {
     try {
       await arrive(side, { clear: true, go: { body: id, lat: town.lat, lon: town.lon, ...go } }, limit);
       await side.do(async limit => { const B = __bench, from = performance.now(); B.free = false; while (view.townState().ready < 1 && performance.now() - from < limit) { await B.frames(1, () => view.turn(.01, 0)); await new Promise(r => setTimeout(r, 20)); } if (view.townState().ready < 1) throw new Error('not all houses are there'); }, limit);
+      // A telephone draws a smaller picture while it is busy and lets it grow again step by step: both sides wait until it is whole, or they are not the same picture.
+      if (phone && !await side.do(async () => { const v = window.view, B = window.__bench, full = () => v.canvas.width >= Math.floor(v.canvas.clientWidth * devicePixelRatio * Math.min(1, Math.sqrt(1.2e6 / (v.canvas.clientWidth * v.canvas.clientHeight * devicePixelRatio ** 2))) * B.sharp) - 2; B.free = false; v.sharp(B.sharp); B.skip = B.soft; for (let i = 0; i < 90 && !full(); i++) await B.frames(10, () => v.turn(.01, 0)); B.skip = false; return full(); })) throw new Error('the picture stays small');
       const layer = async on => { await side.do(on => view.layer('mat', on), on); await measure(side, 12); }, f = { on: [], off: [] }, small = {};
       for (const k of ['off', 'on']) { await layer(k === 'on'); small[k] = await side.shot(shots && path.join(shots, `mat-${name}-${k}.jpg`)); } row.differs = +(small.on.reduce((s, x, i) => s + Math.abs(x - small.off[i]), 0) / small.on.length).toFixed(1);
       const n = card ? 12 * Math.min(10, Math.max(1, Math.round(4000 / 12 / mid((await measure(side, 12)).f.map(x => x[0]))))) : 6;
       for (let i = 0; i < rounds; i++) for (const k of i % 2 ? ['off', 'on'] : ['on', 'off']) { await layer(k === 'on'); const m = await measure(side, n); f[k].push(...m.f.map(x => x[0])); row[k] = { size: m.size, draws: m.draws, kTris: m.kTris }; }
       for (const k of ['on', 'off']) Object.assign(row[k], { ms: +mid(f[k]).toFixed(1), late: +[...f[k]].sort((a, b) => a - b)[Math.floor(f[k].length * .95)].toFixed(1) }); await layer(true); row.longer = +(100 * (row.on.ms / row.off.ms - 1)).toFixed(1); slow ||= row.longer > 10;
+      if (row.on.size !== row.off.size) throw new Error(`not one size of picture: ${row.on.size} with the cover, ${row.off.size} without`);
       if (row.differs < .5) throw new Error(`the cover is not in the picture: ${row.differs} of 255`);
     } catch (e) { bad = true; row.error = e.message.split('\n')[0].slice(0, 200); }
     fs.writeFileSync(out, JSON.stringify(result, null, 1)); console.log(`${name}${row.error ? `: ${row.error}` : ''}${row.longer === undefined ? '' : `: ${row.on.ms} ms with the cover (one of twenty over ${row.on.late}), ${row.off.ms} without, ${row.longer} % longer; the picture differs by ${row.differs}`}`);

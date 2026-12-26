@@ -40,7 +40,10 @@ public:
     static constexpr int kHouse=32, kCamp=256;      // round the one fire of a camp without houses there may be more
     /// The weather and the hour. hour: 0..24, 12 when the sun is highest, however long the day; warm: degrees C now; rain, storm: 0..1; dark: 0 day .. 1 night; star: where it stands, radians from north to east.
     struct Sky { double hour=12, warm=15, rain=0, storm=0, dark=0; std::int64_t day=0; double star=0; };
-    struct Step { double x=0, z=0; Deed deed=Deed::Stand; double seconds=0, face=NAN; bool carry=false, run=false, inside=false; int slot=-1; };      // face: radians from north to east, NAN: as they came
+    struct Step {      // four thousand people keep a hundred of these each: small
+        float x=0, z=0, seconds=0, face=NAN; int slot=-1; Deed deed=Deed::Stand; bool carry=false, run=false, inside=false;
+        Step()=default; Step(double x_, double z_, Deed d, double s, double f, bool c, bool r, bool in, int n) : x(float(x_)), z(float(z_)), seconds(float(s)), face(float(f)), slot(n), deed(d), carry(c), run(r), inside(in) {}
+    };      // face: radians from north to east, NAN: as they came
     struct One {
         std::uint32_t id=0; int home=-1, work=-1, node=0, hearth=-1, well=-1; Trade trade=Trade::Farm; double age=30, size=1, pace=1.3, early=0;      // home, work: places in plots(); early: hours before the others; hearth, well: the nearest of a city
         double x=0, z=0, turn=0, walked=0, blend=1; Deed was=Deed::Stand, act=Deed::Stand; bool inside=false, indoors=false;       // walked: metres, the pose goes by it
@@ -364,7 +367,7 @@ private:
         case Aim::Meet: if (q.child()) { play(q); break; } if (meet(q,150) || chat(q,50)) break; enter(q,q.home,80); break;
         case Aim::Work: work(q); break;
         }
-        if (q.todo.empty()) stay(q,q.x,q.z,Deed::Stand,3+3*roll(9));
+        if (q.todo.empty()) stay(q,q.x,q.z,Deed::Stand,3+3*roll(9));        if (q.todo.capacity()>q.todo.size()*5/4+4) q.todo.shrink_to_fit();
     }
     /// Somebody comes to a town in the middle of its day: everyone is somewhere along an errand.
     void arrive(One& q) {
