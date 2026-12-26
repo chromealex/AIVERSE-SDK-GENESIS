@@ -365,7 +365,8 @@ struct Maker {
         for (int i=0;i<n;++i) if (trunk[std::size_t(i)]) name[std::size_t(i)]=i==head ? "head" : !i ? "pelvis" : i>last && head>=0 ? "neck"+std::to_string(neck++) : "spine"+std::to_string(++spine);
         for (std::size_t l=0;l<legs.size();++l) { std::vector<int> all; for (int b=legs[l];b>=0 && !trunk[std::size_t(b)];b=f.bones[std::size_t(b)].parent) all.push_back(b); std::reverse(all.begin(),all.end()); for (std::size_t k=0;k<all.size();++k) if (auto& q=name[std::size_t(all[k])];q.empty()) q=(all.size()==1 ? "peg" : k+1==all.size() ? "toe" : !k ? "femur" : k==1 ? "tibia" : k==2 ? "cannon" : "shank"+std::to_string(k)+"_")+std::to_string(l); }
         for (std::size_t c=1;c<flesh.chain.size();++c) for (int b:flesh.chain[c].bones) if (auto& q=name[std::size_t(b)];q.empty()) q=limbOf[c] ? (trunk[std::size_t(flesh.chain[c].at)] && !bears[std::size_t(flesh.chain[c].bones[0])] ? "arm" : "digit")+std::to_string(arms++) : "tail"+std::to_string(tails++);
-        body.bones.push_back({"root",-1,{0,0,0}}); for (int i=0;i<n;++i) { const Bone& b=f.bones[std::size_t(i)]; const int up=b.parent<0 ? 0 : made.joint[std::size_t(b.parent)]; if (!kept[std::size_t(i)]) { made.joint[std::size_t(i)]=up; continue; } made.joint[std::size_t(i)]=int(body.bones.size()); body.bones.push_back({name[std::size_t(i)],up,b.a}); }
+        // The trunk first: settle() may hang a limb on any part of it, and what bears comes before what is borne.
+        body.bones.push_back({"root",-1,{0,0,0}}); for (const bool of:{true,false}) for (int i=0;i<n;++i) if (bool(trunk[std::size_t(i)])==of) { const Bone& b=f.bones[std::size_t(i)]; const int up=b.parent<0 ? 0 : made.joint[std::size_t(b.parent)]; if (!kept[std::size_t(i)]) { made.joint[std::size_t(i)]=up; continue; } made.joint[std::size_t(i)]=int(body.bones.size()); body.bones.push_back({name[std::size_t(i)],up,b.a}); }
     }
 
     // ---- skin
@@ -487,6 +488,17 @@ struct Maker {
         for (const auto& t:f.told) { if (t.turns.size()!=f.bones.size() || t.root.size()!=std::size_t(creature::kKeys)) continue; Clip c=tools_clip(t.name.c_str(),t.seconds); c.root=t.root; std::vector<char> done(body.bones.size(),0);
             for (std::size_t i=0;i<f.bones.size();++i) { const auto j=std::size_t(made.joint[i]); if (done[j] || (f.bones[i].parent>=0 && made.joint[std::size_t(f.bones[i].parent)]==int(j))) continue; done[j]=1; c.turns[j]=t.turns[i]; } bool had=false; for (auto& o:body.clips) if (o.name==c.name) { o=c; had=true; } if (!had) body.clips.push_back(c); } }
 
+    /// An arm may have its joint at the axis of the trunk. What of it lies in the flesh of the trunk cannot swing there: it stands still, and the arm turns where it comes out of the skin, and goes with that part of the trunk whose skin it is.
+    void settle(const std::vector<char>& lone) {
+        if (!f.webs.empty()) return; std::vector<std::vector<int>> of(flesh.chain.size()); for (int i:flesh.all) of[std::size_t(flesh.pieces[std::size_t(i)].chain)].push_back(i); std::vector<char> still(body.bones.size(),0); std::vector<std::pair<int,int>> hang;
+        for (std::size_t c=1;c<flesh.chain.size();++c) { const auto& o=flesh.chain[c]; if (!lone[c] || o.of<0 || !limbOf[c] || !trunk[std::size_t(f.bones[std::size_t(o.bones[0])].parent)]) continue; bool bears=false; for (std::size_t i=0;i<f.bones.size();++i) if (f.bones[i].stands) for (int b=int(i);b>=0;b=f.bones[std::size_t(b)].parent) bears|=b==o.bones[0]; if (bears) continue;
+            for (int b:o.bones) { const V root=f.bones[std::size_t(b)].a, tip=f.bones[std::size_t(b)].b; const int j=made.joint[std::size_t(b)]; const auto& on=of[std::size_t(o.of)]; if (flesh.at(root,on)>0) break;
+                if (flesh.at(tip,on)>0) { double in=0, out=1; for (int i=0;i<20;++i) { const double t=.5*(in+out); (flesh.at(mix(root,tip,t),on)<0 ? in : out)=t; } if (b==o.bones[0] || made.joint[std::size_t(f.bones[std::size_t(b)].parent)]!=j) { const V place=mix(root,tip,in); body.bones[std::size_t(j)].at=place; hang.push_back({j,made.joint[std::size_t(flesh.pieces[std::size_t(flesh.nearest(place,on))].bone)]}); } break; }
+                bool next=false; for (const auto& q:body.bones) next|=q.parent==j; if (!next) break; still[std::size_t(j)]=1; } }
+        for (auto& c:body.clips) for (std::size_t j=0;j<body.bones.size();++j) if (still[j]) { for (std::size_t q=j+1;q<body.bones.size();++q) if (body.bones[q].parent==int(j)) for (std::size_t k=0;k<c.turns[j].size();++k) c.turns[q][k]=c.turns[j][k]*c.turns[q][k]; for (auto& t:c.turns[j]) t={}; }
+        for (const auto& [j,up]:hang) if (up<j) body.bones[std::size_t(j)].parent=up;
+    }
+
     /// How many faces a chain asks of the tree of cubes.
     double asks(std::size_t c) const { double s=0; for (int i:flesh.chain[c].bones) { const Bone& b=f.bones[std::size_t(i)]; s+=2*kPi*len(b.b-b.a)/std::max(.5*(b.ra+b.rb)*std::min(1.,b.flat),1e-12)/(.44*.44)*4.5; } return s; }
     /// Limbs that get their skin along the bones and not from the cubes. There are bodies with so many long thin limbs that the cubes would have to be coarser than a leg is thick, and pieces of legs would be missing;
@@ -536,7 +548,7 @@ struct Maker {
             for (const auto& w:webs) { o.push_back(l ? coarser(w,l==1 ? 2 : l==2 ? 3 : 6,l==1 ? 2 : l==2 ? 4 : 8) : w); sides(o.back()); }
             for (const auto& t:tools.thin) { const bool claw=t.kind==300; if (l==3 && t.what!=3) continue; if (l==2 && t.kind>=200) continue; const int R=int(t.rows.size())-0, C=int(t.rows[0].size())-1; const double k=l==0 ? claw && claws>16 ? .5 : 1 : l==1 ? .5 : l==2 ? .3 : .2; o.push_back(tools.plain(t,l || claw ? std::max(claw ? 4 : 3,int(R*k)) : R,l || (claw && claws>16) ? std::max(4,int(C*std::max(k,.4))/2*2) : C)); if (t.kind>=200) o.back().limb=t.kind; if (t.kind==210) { o.back().long_*=2.2; o.back().round*=2.2; } if (claw) { o.back().long_*=1.8; o.back().round*=1.8; } if (t.what!=3 && t.kind!=210) creature::detail::Weld::whole(o.back()); }
             if (l<3) for (const auto& e:eyes) { auto q=e; q.bone=made.joint[std::size_t(e.bone)]; o.push_back(tools.ball(q,l==0 ? (eyes.size()>8 ? 14 : 20) : l==1 ? 12 : 8,l==0 ? 1 : 2)); } body.copies.push_back(std::move(o)); }
-        walk(); rest(); tell(); V lo{1e9,1e9,1e9}, hi=lo*-1; for (const auto& s:body.copies[0]) for (const auto& p:s.points) { lo={std::min(lo.x,p.p.x),std::min(lo.y,p.p.y),std::min(lo.z,p.p.z)}; hi={std::max(hi.x,p.p.x),std::max(hi.y,p.p.y),std::max(hi.z,p.p.z)}; }
+        walk(); rest(); tell(); settle(lone); V lo{1e9,1e9,1e9}, hi=lo*-1; for (const auto& s:body.copies[0]) for (const auto& p:s.points) { lo={std::min(lo.x,p.p.x),std::min(lo.y,p.p.y),std::min(lo.z,p.p.z)}; hi={std::max(hi.x,p.p.x),std::max(hi.y,p.p.y),std::max(hi.z,p.p.z)}; }
         body.length=hi.z-lo.z; body.tall=hi.y-std::min(lo.y,0.); body.wide=hi.x-lo.x; body.speed=pace>0 && f.told.empty() ? pace : f.speed; body.size=S; body.genome=g; made.charts=atlas.charts; made.cuts=std::move(cuts); made.mouth=mouth; return std::move(made);
     }
     /// Both sides of a thin skin are cut into the same triangles: cut the other way round, one side would show through the other as soon as the skin bends.
