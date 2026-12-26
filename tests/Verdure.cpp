@@ -14,7 +14,7 @@ using namespace aiverse::genesis;
 #define CHECK(test) do { if (!(test)) throw std::runtime_error(#test); } while(false)
 
 namespace {
-constexpr std::uint64_t kGolden=0x7104c1c3ae87e70eull;
+constexpr std::uint64_t kGolden=0xb9a6b48a16e1bc04ull;
 std::uint64_t mark(const verdure::Verdure& d) { std::uint64_t h=1469598103934665603ull; for (const auto& k:d.living) { for (const auto g:k.genome.g) { h^=std::uint8_t(g); h*=1099511628211ull; } h^=std::uint64_t(k.number); h*=1099511628211ull; h^=std::uint64_t(k.place); h*=1099511628211ull; } return h; }
 
 void genes() {
@@ -54,8 +54,8 @@ void planets() {
 
 // ---- A picture: the two foremost kinds of every place, to one scale, beside a post of two metres.
 void draw(const std::string& path) {
-    std::vector<Seen> s(4); s[0].seed=2; s[1].seed=4; s[2].seed=2; s[2].planet.env.red_permille=750; s[3].seed=2; s[3].planet.env.gravity_mg=400; for (auto& q:s) q.tries=200000; look(s); std::ofstream out(path); out.precision(4);
-    out<<"{\"planets\":["; bool first=true; const char* names[]{"Земля, зерно 2","Земля, зерно 4","Красная звезда","Тяжесть 0,4 g"};
+    std::vector<Seen> s(4); s[0].seed=3; s[1].seed=2; s[2].seed=2; s[2].planet.env.red_permille=750; s[3].seed=2; s[3].planet.env.gravity_mg=400; for (auto& q:s) q.tries=600000; look(s); std::ofstream out(path); out.precision(4);
+    out<<"{\"planets\":["; bool first=true; const char* names[]{"Земля, зерно 3","Земля, зерно 2","Красная звезда","Тяжесть 0,4 g"};
     for (std::size_t i=0;i<s.size();++i) { const auto& v=*s[i].v; out<<(first ? "" : ",")<<"{\"name\":\""<<names[i]<<"\",\"places\":["; first=false; const auto belts=verdure::fodder_of(v);
         for (std::size_t p=0;p<v.world.places.size();++p) { const auto& q=v.world.places[p]; const auto& b=belts[p]; std::vector<const verdure::Kin*> k; for (const auto& x:v.living) if (x.place==int(p)) k.push_back(&x); std::sort(k.begin(),k.end(),[](auto* a, auto* c) { return a->green>c->green; }); double grows=0, kg=0; for (auto* x:k) { grows+=x->growsM2; kg+=x->kgM2; }
             out<<(p ? "," : "")<<"{\"ground\":"<<int(q.ground)<<",\"C\":"<<q.C<<",\"rain\":"<<q.rain<<",\"green\":"<<b.green<<",\"grows\":"<<grows<<",\"kg\":"<<kg<<",\"forest\":"<<b.forest<<",\"kinds\":[";
