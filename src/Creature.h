@@ -128,7 +128,7 @@ struct Genome {
     std::vector<Genome> mate;          // the other kind of two that live as one people (MindBand.h)
     Face face;                         // of guise 10 and more: trunk is its whole height, skull that of the head, wide its girth against the usual
     int shell=0; double shellHigh=.4, moss=0; int scutes=4;      // a shell round the trunk: 1 a dome, 2 flat, 3 with keels, 4 with spikes; its height against its width; 0..1: how much grows on it; plates in a row
-    V dye{0,0,0}; double bleach=0, winter=0;      // of fur (Pelage.h): the second pigment, black: nobody has said; how far the sun fades the tips; how white it turns on snow
+    V dye{0,0,0}; double bleach=0, winter=0;      // of fur (CloakKin.h): the second pigment, black: nobody has said; how far the sun fades the tips; how white it turns on snow
     double wool=-1;                    // 0..1: how warm a coat of fur the climate asks for (dressed() of Bestiary.h); below 0: nobody has said
     double quills=0, quillThick=1;     // metres: stiff hairs all over the back
     int roll=0; double wheel=0, wheelWide=0, wheelBase=0;      // a body that rolls (CreatureRoll.h): 1 closes to a ring, 2 a ball in the wind, 3 rides on two nuts; of such a nut: radius, width, metres from one to the other
