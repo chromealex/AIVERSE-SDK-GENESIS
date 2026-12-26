@@ -490,10 +490,12 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     const auto byte=[&](float v) { return std::uint8_t(std::lround((v/most*.5f+.5f)*254)); };
     // Skin of lava: sand and rock both high, which no other ground has. What their sum has over 255 is its share (Macro.h).
     const auto flow=[](int c, int lava) { return std::uint8_t(c+(255-c)*lava/255); };
+    // The lone trees of open land are too thin for the map of the woods. On the finest tiles they stand there themselves (planet/Wood.h).
+    std::vector<std::uint8_t> lone; if (const auto* w=s.wood(); w && w->scrub>0 && !folded && t.side(R)/N>.5) lone=planet::loneTrees(*w,t,R,N,{heights,heights+W*W},{cover,cover+W*W});
     for (int j=0;j<=N;++j) for (int i=0;i<=N;++i) {
         const int k=j*world::kTexels+i; const auto& c=cover[at(i,j)];
         const double deep=std::clamp((brim(at(i,j))-heights[at(i,j)])/shore,-1.0,1.0);
-        std::uint8_t f[4]{byte(nx[k]),byte(ny[k]),c.trees,std::uint8_t(dry ? c.open/2 : 128+(deep>0 ? std::max(std::lround(deep*127),1l) : std::lround(deep*127)))}, q[4]{flow(c.sand,c.lava),c.ice,flow(c.rock,c.lava),c.grass};
+        std::uint8_t f[4]{byte(nx[k]),byte(ny[k]),lone.empty() ? c.trees : std::max(c.trees,lone[std::size_t(at(i,j))]),std::uint8_t(dry ? c.open/2 : 128+(deep>0 ? std::max(std::lround(deep*127),1l) : std::lround(deep*127)))}, q[4]{flow(c.sand,c.lava),c.ice,flow(c.rock,c.lava),c.grass};
         std::uint8_t l[4]{c.color[0],c.color[1],c.color[2],c.snow};
         // Where the picture of a satellite ends, the ground under trees takes the tone the shader holds for an ordinary crown.
         if (seen) { const double w=(255-c.seen)/255.*c.trees/255.; for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(l[m]+(world::kCrown[m]-l[m])*w)); }

@@ -46,6 +46,7 @@ struct Wood {
     float leaf[3]{}; bool own=false;    // own: the plants of Herbs.h; the mean colour of what is seen of them from above
     double lush=.10;                    // how full the bare patches of the floor are: 0 to 1; from .3 on it covers glades and open grass too, as a flowering meadow does
     double scrub=0;                     // between the woods: how full open earth is of shrubs, low plants and lone trees, 0 to 1 (sparse() below); 0: bare
+    double broad=1;                     // the ground one grown crown covers, against crownM squared: crowns of plants grown on the spot reach over each other
     double glade=0;                     // metres: every place where a herd or a grove may stand (Spot.h) is left open that far
 
     /// agoMa: the Earth so many million years ago, see bygone(). The Earth has trees of its own by climate; elsewhere Flora.h chooses them by the numbers of the planet.
@@ -169,11 +170,11 @@ inline bool woodStays(float a) { const float k=a*331.7f; return k-std::floor(k)<
 namespace wood { inline double gladed(const Wood& w, Vec d, double R) { const double far=faunaFar(d,R)/w.glade; return far<1.3 ? smooth(.75,1.25,far+.5*(soft(d*(R/9),w.seed+640)-.5)) : 1; } }
 /// Open land is never empty where something can live: how much of it grows on a place without a wood. Not on ice, dunes, cliffs or under water; fuller in
 /// hollows, where rain gathers, and in patches from two hundred metres to a few, so that it has neither an edge nor a pattern. fall: metres down in a metre;
-/// low: how far the place lies under the land round it, metres.
-inline double sparse(const Wood& w, const Cover& c, Vec d, double R, double fall, double low) {
+/// low: how far the place lies under the land round it, metres. knot: metres between the places that are asked: where they stand far apart small patches would only flicker.
+inline double sparse(const Wood& w, const Cover& c, Vec d, double R, double fall, double low, double knot=0) {
     const double ground=std::clamp((c.soil+c.grass+.45*c.sand+.35*c.rock)/255.,0.,1.)*wood::smooth(.35,.08,std::max(c.snow,c.ice)/255.)*wood::smooth(120,40,c.wet)*wood::smooth(200,60,c.lava)*wood::smooth(.95,.45,fall);
     if (ground<=0) return 0;
-    const double wide=wood::soft(d*(R/210),w.seed+7300), mid=wood::soft(d*(R/47),w.seed+7301), near=wood::soft(d*(R/11),w.seed+7302);
+    const bool coarse=knot>40; const double wide=knot>150 ? .5 : wood::soft(d*(R/210),w.seed+7300), mid=coarse ? .5 : wood::soft(d*(R/47),w.seed+7301), near=coarse ? .5 : wood::soft(d*(R/11),w.seed+7302);
     return w.scrub*ground*(.22+.78*wood::smooth(.30,.72,.45*wide+.35*mid+.20*near+std::clamp(low*.06,-.15,.25)+.15*c.grass/255.));
 }
 /// The same for every knot of a tile that Surface::fill() made with n steps.
@@ -182,7 +183,7 @@ inline std::vector<double> sparse(const Wood& w, const Tile& tile, double R, int
     for (int j=0;j<row;++j) for (int i=0;i<row;++i) {
         const auto h=[&](int a, int b) { return high[std::size_t(std::clamp(b,0,row-1)*row+std::clamp(a,0,row-1))]; };
         const double fall=std::hypot(h(i+1,j)-h(i-1,j),h(i,j+1)-h(i,j-1))/(2*knot), round=reach>4 ? h(i,j) : (h(i-reach,j)+h(i+reach,j)+h(i,j-reach)+h(i,j+reach))/4;
-        thin[std::size_t(j*row+i)]=sparse(w,cover[std::size_t(j*row+i)],tile.at(double(i-1)/n,double(j-1)/n),R,fall,round-h(i,j));
+        thin[std::size_t(j*row+i)]=sparse(w,cover[std::size_t(j*row+i)],tile.at(double(i-1)/n,double(j-1)/n),R,fall,round-h(i,j),knot);
     }
     return thin;
 }
@@ -330,7 +331,7 @@ inline Grove stands(const Surface& ground, const Tile& tile, const Wood& w, int 
         const double u=(double(i)+double(h&65535)/65536)/lo-tile.x, v=(double(j)+double(h>>16)/65536)/lo-tile.y; if (u<0 || u>=1 || v<0 || v>=1) continue;
         const Vec d=tile.at(u,v), up=d; double keep=at(u,v,[&](std::size_t k) { return cover[k].trees; })/255; if (w.glade>0 && keep>0) keep*=wood::gladed(w,d,R);
         // The lone trees of open land: a few stands with several trees in place of many with hardly one.
-        if (keep<.12) { if (thin.empty()) continue; const double lone=at(u,v,[&](std::size_t k) { return thin[k]; })*kLone*(w.glade>0 ? wood::gladed(w,d,R) : 1); if (double(hash(w.seed+8221,int(g),1,0)>>8)/16777216>=lone/kSparseStand) continue; keep=kSparseStand; }
+        if (keep<.12) { const double lone=std::max(keep,thin.empty() ? 0 : at(u,v,[&](std::size_t k) { return thin[k]; })*kLone*(w.glade>0 ? wood::gladed(w,d,R) : 1)); if (double(hash(w.seed+8221,int(g),1,0)>>8)/16777216>=lone/kSparseStand) continue; keep=kSparseStand; }
 
          const double top=height(u,v); if (top<ground.water(d,side/n)+kAshore && ground.wade(d)<=0) continue;
         // The fall of the ground, from differences along the tile's own axes.
@@ -346,6 +347,13 @@ inline Grove stands(const Surface& ground, const Tile& tile, const Wood& w, int 
         out.trees.push_back({float(foot.x),float(foot.y),float(foot.z),float(g>>8)/16777216.f,float(std::lround((gx/3+.5)*4095)+4096*std::lround((gz/3+.5)*4095)),float(one),float(keep),two<0 ? 0.f : float(two)+std::min(share,.49f)});
     }
     return out;
+}
+
+/// What stands on open land as a density of the wood, 0 to 255, for the ground to show from so far that no tree is drawn, at every knot of a tile as
+/// sparse() takes them. Empty where the planet has none.
+inline std::vector<std::uint8_t> loneTrees(const Wood& w, const Tile& tile, double R, int n, const std::vector<double>& high, const std::vector<Cover>& cover) {
+    std::vector<std::uint8_t> out; if (w.scrub<=0) return out;
+    const auto thin=sparse(w,tile,R,n,high,cover); out.resize(thin.size()); for (std::size_t k=0;k<thin.size();++k) out[k]=std::uint8_t(std::lround(255*std::min(kLone*w.broad*thin[k],1.))); return out;
 }
 
 /// The trees of a tile as bytes, from a worker to whoever draws: three doubles of the middle, then every Tree. Nothing where none stand.

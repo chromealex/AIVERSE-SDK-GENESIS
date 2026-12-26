@@ -114,6 +114,10 @@ int main() {
             plain.all=c; const double groups=double(stands(plain,wide,open,level).trees.size())/forest; check(groups>.02 && groups<.6,"groups of trees on the open land of the distance",groups);
             check(count(c,wood,true)==0,"no plants on open land without scrub");
         }
+        // A wood too thin for a stand to every piece (a savanna) goes on in the distance as well, about as thick as near by; and where nothing stands any more the ground is told of lone trees.
+        for (const int density:{10,25}) { Cover thin=soil; thin.trees=std::uint8_t(density); plain.all=thin; const double near=double(plant(plain,middle,wood,true).trees.size())/double(full), groups=double(stands(plain,wide,wood,level).trees.size())/forest*kSparseStand; check(near>0 && groups/(near*.4)>.4 && groups/(near*.4)<2.5,"a thin wood is as thin in the distance",groups/near); }
+        { const std::vector<double> land(19*19,0.); const auto on=[&](const Cover& c, const Wood& w) { return loneTrees(w,{4,level,middle.x*4,middle.y*4},ball.radius(),16,land,std::vector<Cover>(19*19,c)); };
+          double told=0; for (const auto v:on(soil,open)) told=std::max(told,double(v)); check(told>2 && told<=std::ceil(255*kLone),"the ground knows of lone trees",told); check(on(soil,wood).empty(),"a wood without scrub has no lone trees"); for (const auto v:on(ice,open)) check(v==0,"no lone trees on ice",v); }
         check(count(ice,open,true)==0,"nothing grows on ice"); check(count(lava,open,true)==0,"nothing grows on melt");
         const std::vector<double> flat(19*19,0.); std::vector<double> steep(19*19); const Tile at{4,level,middle.x*4,middle.y*4}; const double step=at.side(ball.radius())/16; for (std::size_t i=0;i<steep.size();++i) steep[i]=double(i%19)*step*2; const std::vector<Cover> earth(19*19,soil);
         double cliff=0, level0=0; for (const double v:sparse(open,at,ball.radius(),16,steep,earth)) cliff=std::max(cliff,v); for (const double v:sparse(open,at,ball.radius(),16,flat,earth)) level0=std::max(level0,v);

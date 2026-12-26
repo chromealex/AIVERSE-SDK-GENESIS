@@ -75,7 +75,7 @@ inline void settle(Wood& w, const std::vector<herbal::Species>& all, const std::
     }
     w.kinds.clear(); w.own=true; double sum=0; float mean[3]{};
     // Room for crowns as wide as these have: twice as wide as the planet's plain numbers say, they would stand in one another.
-    const double roof=roofOf(all); { double wide=0, n=0; for (const auto& s:all) if (!storey(s.tallM,roof) && s.warmTo>12) { wide+=s.share*s.wideM; n+=s.share; } if (n>0) w.crownM=std::clamp(wide/n*.70,2.,24.); w.heightM=roof; }
+    const double roof=roofOf(all); { double wide=0, area=0, n=0; for (const auto& s:all) if (!storey(s.tallM,roof) && s.warmTo>12) { wide+=s.share*s.wideM; area+=s.share*s.wideM*s.wideM; n+=s.share; } if (n>0) { w.crownM=std::clamp(wide/n*.70,2.,24.); w.broad=area/n/(w.crownM*w.crownM); } w.heightM=roof; }
     for (std::size_t i=0;i<all.size();++i) {
         const auto& s=all[i]; WoodKind k; k.model=named(i); k.share=s.share; k.metres=std::clamp(s.tallM,.02,120.); k.storey=storey(k.metres,roof); k.open=s.open; k.bush=s.bush && k.storey>0;
         k.from=s.warmFrom-1.5; k.full=s.warmFrom+1.5; k.fade=s.warmTo-1.5; k.to=s.warmTo+1.5; k.yearly=true; w.kinds.push_back(k);
