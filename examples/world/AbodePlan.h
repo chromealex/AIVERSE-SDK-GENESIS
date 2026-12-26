@@ -33,7 +33,9 @@ struct Land {
     Rgb soil{.20,.14,.09}, rock{.24,.23,.21}, leaf{.05,.09,.03}, bark{.13,.09,.06};
     aiverse::genesis::fabric::Place place; aiverse::genesis::fabric::Hands can[10]; bool known=false;      // can: what they can make in every age. known: `place` tells what lies there, and houses are built of that (AbodeFabric.h)
 };
-struct Folk { double tall=1.7, wide=.5; unsigned seed=1; bool fire=true; int way=-1; };       // way: a Manner told by the history of the people; -1: from the land
+/// What src/Facade.h has come to for a people at its place, laid out as the shaders read it (AbodeFacade.h fills it, AbodesLook.inc names every number). coat: colours a wall may have, and their shares; work: hours for a m2 of each.
+struct Front { bool known=false; std::uint32_t seed=1; int coats=0; float f[13][4]{{.4f,.36f,.4f,2.f},{.2f,.2f,.2f,2.4f},{.6f,.9f,0,2.f},{0,0,0,.1f},{1,.96f,.9f,.7f},{1,.96f,.9f,1},{1,.96f,.9f,1},{0,0,1,.3f},{0,1,.4f,3},{1,.1f,0,1},{.4f,.45f,.04f,1.3f},{0,-1,0,3.24f},{1,130,1,0}}; float coat[8][4]{}; float work[8]{}; };
+struct Folk { double tall=1.7, wide=.5; unsigned seed=1; bool fire=true; int way=-1; Front face; };       // way: a Manner told by the history of the people; -1: from the land
 /// The kind of growth that goes on from the first hut to a city (AbodeKinds.h).
 enum class Manner : std::uint8_t { Mound, Grown, Needle, Frozen, Carved, Reef, Canopy, Built };      // Built: piece on piece, as on Earth (AbodeStreets.h)
 inline Manner manner(const Land& l, const Folk& f) { return f.way>=0 ? Manner(f.way) : l.gravity<.45 ? Manner::Needle : l.warm+l.cold<-4 ? Manner::Frozen : l.gravity>1.5 ? Manner::Carved : l.rain>1600 ? l.wood>.7 ? Manner::Canopy : Manner::Reef : !f.fire || (l.rain>1000 && l.warm>20) ? Manner::Grown : Manner::Mound; }
@@ -62,6 +64,8 @@ struct Style {
 inline double chance(std::uint64_t a, std::uint64_t b=0) { std::uint64_t h=(a+0x9E3779B97F4A7C15ull)^(b*0xC2B2AE3D27D4EB4Full); h^=h>>30; h*=0xBF58476D1CE4E5B9ull; h^=h>>27; h*=0x94D049BB133111EBull; h^=h>>31; return double(h>>11)/9007199254740992.; }
 inline Rgb mix(Rgb a, Rgb b, double t) { return {a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t}; }
 inline Rgb times(Rgb a, double k) { return {std::min(a[0]*k,.95),std::min(a[1]*k,.95),std::min(a[2]*k,.95)}; }
+/// The colour of one wall out of those the people came to; an old house keeps what was cheap in its day.
+inline Rgb coated(const Front& q, double young, int use, double dice, Rgb other) { if (!q.known || !q.coats) return other; const auto part=[&](int i) { return q.coat[i][3]/(1+(1-young)*q.work[i]*.5)*(.75+.5*chance(q.seed*131ull+unsigned(use)+11,unsigned(i))); }; double sum=0; for (int i=0;i<q.coats;++i) sum+=part(i); dice*=sum; int k=0; while (k+1<q.coats && (dice-=part(k))>0) ++k; const double worn=.78+.22*young; return {q.coat[k][0]*worn,q.coat[k][1]*worn,q.coat[k][2]*worn}; }
 
 inline Style style(const Land& l, const Folk& f, Material m, Era era) {
     Style s; const auto q=[&](unsigned i) { return chance(f.seed,i); }; const auto ramp=[](double a, double b, double x) { return std::clamp((x-a)/(b-a),0.,1.); };
