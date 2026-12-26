@@ -534,6 +534,12 @@ private:
         // An ear now and then.
         for (std::size_t i=0;i<k.ears.size();++i) { const float w=std::max(0.f,std::sin(t*.7f+s*3+float(i)*2.1f)-.86f)*7; turn(k,p,k.ears[i],yaw((i%2 ? -.3f : .3f)*w*std::sin(t*14.f))); }
     }
+    /// The neck and head go round to what it looks at, the joint of the skull by most; in a turn the shoulders go first and the tail lies along the curve behind.
+    static void regards(const Kind& k, const Beast& b, Pose& p) {
+        const float n=float(k.neck.size()), head=k.head<0 ? 0.f : k.neck.empty() ? 1.f : .4f; if (k.back>=0 && !k.neck.empty()) turn(k,p,k.back,yaw(b.bend*.35f));
+        for (int i:k.neck) turn(k,p,i,yaw((1-head)*(b.look-b.bend*.35f)/n)*pitch(-(1-head)*b.raise/n)); if (k.head>=0) turn(k,p,k.head,yaw(head*(b.look-b.bend*.35f))*pitch(-head*b.raise));
+        for (int i:k.tail) turn(k,p,i,yaw(-b.bend/float(k.tail.size())));      // a yaw to the left carries what hangs behind to the right
+    }
     /// The body as it rolls (Rolling.h): closed as far as `curl` says, its wheels turned by the way it has come.
     static void curls(const Kind& k, const Beast& b, float share, Pose& p) {
         if (k.curl>=0 && b.curl>0 && share>0) { const auto& c=k.model->clips[std::size_t(k.curl)]; Pose q=k.rest; aiverse::render::sampleClip(c,(k.as==Rolling::As::Hoop ? b.curl : 1.f)*c.duration*.5f,q); if (k.as==Rolling::As::Hoop) p=q; else for (const auto& l:k.rig.legs) for (int n:{l.a,l.b,l.c,l.foot}) p[std::size_t(n)].r=aiverse::render::nlerp(p[std::size_t(n)].r,q[std::size_t(n)].r,share); }
@@ -657,6 +663,7 @@ private:
         const Deed is=rests>0 && low(b.act) ? (low(b.was) ? Deed::Stand : b.was) : b.act, had=rests>0 && low(b.was) ? is : b.was;
         if (!mark) { ++posed_; act(k,b,is,t,now_); }
         if (!mark && blend<1 && had!=is) { act(k,b,had,t,then_); const float w=eased; for (std::size_t i=0;i<now_.size();++i) { now_[i].t=then_[i].t+(now_[i].t-then_[i].t)*w; now_[i].r=aiverse::render::nlerp(then_[i].r,now_[i].r,w); } }
+        if (!mark && (b.look!=0 || b.raise!=0 || b.bend!=0)) regards(k,b,now_);
         if (!mark && b.gape>0) gapes(k,b.gape,now_); const bool own=b.self.on && k.stature.any() && !k.crawl.any() && !mark; if (own) k.stature.joints(b.self,now_);
         if (!mark) aiverse::render::worldMatrices(m,now_,world_);
         Place& p=place(b,f); const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading); const double size=b.size;
