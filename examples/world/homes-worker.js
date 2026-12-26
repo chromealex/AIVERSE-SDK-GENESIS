@@ -2,6 +2,7 @@
 // {wasm, ease} first. {key, numbers, who} -> {key, name}. {job, numbers, who, year, attempt, plot, trials} -> {job, plot}, {job, early} once something stands, {job, found, house, heap: bytes of its memory} at the end.
 // {job, numbers, who, year, village: {land}} -> {job, plan: {head, plots, tail, kinds, houses, aloft, people}}, null where nobody lives up in the trees; {..., village: {kind, number, trials}} -> {job, house}: a house of that kind (Village.cpp).
 // {job, numbers, who, later: {moons}} -> {job, plan: {lights, ages: [{from, engines, town}]}}, null where nobody ever has kilns; {..., later: {town, number, trials}} -> {job, house, told: {kind, from, engines, net, heads, high, wide, land, count, quarter, grows, grown}}: a building of that age, null: none that stands or pays (LaterYard.cpp).
+// {job, numbers, plants: {tries}} -> {job, lines}: the plants the planet chooses (Sowing.cpp), text; {key, numbers, plants: true} -> {key, name}: under what name they are kept, empty: it has none.
 // {stop: true} drops the try at hand -> {job, stopped}; {pause: true} rests, {pause: false} goes on. ease: how long it rests for each stretch of work, 0: not at all.
 'use strict';
 importScripts('homes.js' + self.location.search);
@@ -24,6 +25,10 @@ onmessage = async e => {
         const n = g._village_plan(), kinds = Array.from({ length: g._village_kinds() }, (_, i) => { const at = g._village_kind(i); return g.HEAPU8.slice(at, at + 80); }); return end({ plan: g._village_houses(1) ? { head: part(-1), plots: Array.from({ length: n }, (_, i) => part(i)), tail: part(n), kinds, houses: g._village_houses(0), aloft: g._village_houses(1), people: g._village_people() } : null });
       }
       const at = bytes(m.village.kind); g._village_seek(at, m.village.number, m.village.trials); g._free(at); if (!await work(n => g._village_try(n), 4)) return postMessage({ job: m.job, stopped: true }); const n = g._village_take(), b = g._village_bytes(); return end({ house: n ? g.HEAPU8.slice(b, b + n) : null });
+    }
+    if (m.plants) {
+      const p = text(m.numbers); try { if (!m.job) return postMessage({ key: m.key, name: g.UTF8ToString(g._sowing_name(p)) }); g._sowing_begin(p, m.plants.tries || 0); } finally { g._free(p); }
+      if (!await work(n => g._sowing_step(n), 20)) return postMessage({ job: m.job, stopped: true }); return postMessage({ job: m.job, heap: g.HEAPU8.length, lines: g.UTF8ToString(g._sowing_lines()) });
     }
     if (m.later) {      // years of a people up to its engines, or one of the buildings of an age (LaterYard.cpp)
       const end = o => postMessage({ job: m.job, heap: g.HEAPU8.length, ...o }), stopped = () => postMessage({ job: m.job, stopped: true });

@@ -175,7 +175,7 @@ list(APPEND files BodyValidation.h)
 # Bodies grown from genes and chosen by their planet (docs/descent.md).
 list(APPEND files Soma.h Embryo.h Descent.h Flesh.h)
 # Plants grown from genes and chosen by their planet, and what they are to others (docs/verdure.md).
-list(APPEND files Sprout.h Verdure.h Fodder.h Lumber.h)
+list(APPEND files Sprout.h Verdure.h Fodder.h Lumber.h Shoot.h)
 list(APPEND files History.h)
 list(APPEND files Atlas.h)
 # Can the finished body live on its planet: bones, muscles, flight, heat, stance (docs/mechanics.md).
@@ -696,6 +696,11 @@ foreach(mode IN ITEMS 0 1)
     # Plants grown at run time: their bytes, the list of a planet, the storeys of its wood (src/FloraFile.h, examples/planet/Herbs.h).
     add_executable(plant_grown tests/PlantGrown.cpp)
     add_test(NAME plant_grown COMMAND plant_grown)
+    # The same for plants that the planet has chosen: their bodies, their lines in its numbers (src/Shoot.h, examples/planet/Sown.h); and the tool that chooses them beforehand.
+    add_executable(plant_sown tests/PlantSown.cpp)
+    add_test(NAME plant_sown COMMAND plant_sown)
+    add_executable(verdure_sow EXCLUDE_FROM_ALL tools/verdure/sow.cpp)
+    target_link_libraries(verdure_sow PRIVATE Threads::Threads)
     add_executable(planet_isles tests/PlanetIsles.cpp)
     add_test(NAME planet_isles COMMAND planet_isles)
     # Every spray of leaves of the site's trees hangs on a limb or a shoot (tools/plants/wood.cpp).

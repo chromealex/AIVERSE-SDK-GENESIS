@@ -1161,13 +1161,18 @@ async function mount(canvas, o) {
   /// The search for houses on the cores that can be spared, begun with the first who asks (homes-pool.js). A century builds alike: whoever turns the years does not wait for each.
   let homing = null; const homesPool = () => homing = homing || (window.GenesisHomesPool ? Promise.resolve() : script(HERE + 'homes-pool.js' + PAIR)).then(() => window.GenesisHomesPool({ at: HERE, pair: PAIR, wasm: compiled('homes.wasm'), lean: !!o.lean })).catch(e => { homing = null; throw e; });
   const readied = async id => { try { const r = /^[\w-]+$/.test(id) && await fetch(HERE + 'ready/' + id + '.houses.gz' + PAIR); return r && r.ok ? new Uint8Array(await inflate(await r.arrayBuffer())) : null; } catch (_) { return null; } };
+  /// The plants that the planet has chosen itself (o.grown, docs/verdure.md) in its numbers: counted beforehand (ready/), or on the computer of who was here before. Where nobody has, those of the herbarium stand and the count begins behind all else: they are met at the next visit.
+  const chosen = async (id, n) => {
+    if (!o.grown || !n || !n.plants || !n.plants.generated || !n.plants.canopy || n.plants.agoMa) return n; const own = plants => ({ ...n, plants: { ...n.plants, sown: plants } });
+    const pool = await homesPool().catch(() => null); if (!pool) return n; let ready = null; try { const r = /^[\w-]+$/.test(id) && await fetch(HERE + 'ready/' + id + '.plants.txt' + PAIR); if (r && r.ok) ready = await r.text(); } catch (_) {}
+    const said = await pool.plants({ numbers: JSON.stringify(n), ready }).catch(() => null); return said ? own(said) : n; };
   const manner = (p, who, year) => ({ numbers: JSON.stringify(who && window.GenesisOwn && who === window.GenesisOwn.who ? window.GenesisOwn.numbers(p.numbers) : p.numbers), who, year: Math.round(year / 100) * 100 });
   /// The ground alone, once for each: whoever asks again waits for the same one. The scene does not know of it yet.
   /// The stuffs of the walls of a settlement (Matter.h), once: they come one by one, until then the walls are plain.
   const walls = async () => { for (const n of M.UTF8ToString(M._world_settle_sheets()).split('\n').filter(Boolean)) try { const [form, look] = await Promise.all(['_form', '_look'].map(k => pixels(o.materials + n + k + '.webp'))); heap(new TextEncoder().encode(n + '\0'), a => heap(form.data, f => heap(look.data, l => M._world_settle_sheet(a, f, l)))); } catch (e) { console.warn('world: wall ' + n + ': ' + e.message); } };
   const seeds = new Map(), seed = id => { if (!seeds.has(id)) seeds.set(id, (async () => {
     const [, p] = await planetOf(id); if (!p || p.globe || p.gas) return; const numbers = p.numbers || (await worlds())[id]; if (!numbers) return;      // an invented planet brings its own numbers
-    try { const { info, relief, pictures, clouds } = await imagine(flowering(p, woodless(numbers)), p.city || !o.lean ? 1024 : 512);      // a city was laid out on the wide map: on the narrow one of a phone its shore is elsewhere, some places 150 m higher or lower
+    try { const { info, relief, pictures, clouds } = await imagine(await chosen(id, flowering(p, woodless(numbers))), p.city || !o.lean ? 1024 : 512);      // a city was laid out on the wide map: on the narrow one of a phone its shore is elsewhere, some places 150 m higher or lower
       if (p.camp) info.camp = p.camp; made[id] = { info, files: { ready: { relief, pictures, clouds } } }; } catch (e) { console.warn('world: ' + id + ': ' + e.message); }
   })()); return seeds.get(id); };
   async function sow(id) {

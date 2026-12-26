@@ -101,7 +101,7 @@ struct Net {
 /// parent: length of what it grows from.
 inline Axis axis(const std::array<double,does>& o, double parent) {
     Axis a; a.length=parent*std::clamp(tens(-.45+1.3*o[dLong]),.0005,60.); a.many=std::clamp(tens(.55+1.1*o[dMany]),1.,80.); a.angle=std::clamp(.9+1.1*o[dAngle],.05,2.4); a.rows=std::clamp(2*o[dRows],0.,1.);
-    a.wide=std::min(1.6,1.5*std::max(0.,o[dWeb]))*a.length; a.thick=std::clamp(tens(-3.6+1.2*o[dThick]),6e-5,.08); a.dense=std::clamp(tens(2.45+.65*o[dDense]),40.,1250.); a.store=std::clamp(o[dStore],0.,.9); a.green=6*std::clamp(o[dGreen],0.,1.); return a; }
+    a.wide=std::min(1.6,1.5*std::max(0.,o[dWeb]))*a.length; a.thick=std::max(6e-5,std::min(std::clamp(tens(-3.6+1.2*o[dThick]),6e-5,.08),.5*a.length)); a.dense=std::clamp(tens(2.45+.65*o[dDense]),40.,1250.); a.store=std::clamp(o[dStore],0.,.9); a.green=6*std::clamp(o[dGreen],0.,1.); return a; }
 }
 
 inline Plan plan(const Genome& g, const Whole& w) {

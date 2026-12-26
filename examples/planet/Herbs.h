@@ -5,12 +5,14 @@
 //   globe.json   plants.generated: true      an invented planet, or the world of a film that says so. Never the Earth nor a real planet
 //   plants.undergrowth: true                 the trees of the planet stay (Flora.h), and under them grow kinds of the herbarium: none of its trees
 //   plants.blooming: 1 .. 5                  of those so many are showy flowers near the ground (herbarium::blooming())
+//   plants.sown: lines                     the kinds the planet has chosen itself, instead of those of the herbarium (Sown.h)
 //   plants.glade: metres                     the trees leave the places of herds and groves open that far (Spot.h)
 //   model        gen:PLANET:plant:NUMBER     NUMBER: place in herbs(); main trees come first
 //
 // Same numbers, same list, wherever it is made: the worker that plants the trees and the page that draws them each make their own.
 #include "../../src/Herbarium.h"
 #include "Json.h"
+#include "Sown.h"
 #include "Wood.h"
 #include <algorithm>
 #include <cmath>
@@ -37,10 +39,22 @@ inline double roofOf(const std::vector<herbal::Species>& all) { double sum=0, n=
 /// 0 a tree, 1 between and under the trees, 2 on the floor: by what it reaches beside the roof, whatever the herbarium calls it.
 inline int storey(double tallM, double roofM) { return tallM<std::min(1.3,roofM*.3) ? 2 : tallM<std::clamp(roofM*.33,1.4,13.) ? 1 : 0; }
 
+/// The planet of these numbers.
+inline aiverse::genesis::biome::Planet planetOf(const Json& j) {
+    aiverse::genesis::biome::Planet P; auto& e=P.env; int k=0;
+    for (auto* x:{&e.gravity_mg,&e.pressure_Pa,&e.oxygen_permille,&e.temperature_C,&e.light_permille,&e.red_permille,&e.ocean_permille,&e.rain_mm,&e.carbon_ppm,&e.locked,&P.tiltTenths,&P.dayHours,&P.orbitMilliAU,&P.eccentricityPermille}) *x=std::llround(j.number("make.env."+std::to_string(k++)));
+    return P;
+}
+/// The kinds that this planet has chosen, main trees first; none where nobody has counted them, and not under trees that stand there already.
+inline std::vector<Sown> sown(const Json& j) {
+    if (!j.has("plants.sown") || beneath(j)) return {}; auto all=sown(planetOf(j),j.word("plants.sown")); std::vector<herbal::Species> as; for (const auto& s:all) as.push_back(s.as); const double roof=roofOf(as);
+    std::stable_sort(all.begin(),all.end(),[&](const Sown& a, const Sown& b) { const int p=storey(a.as.tallM,roof), q=storey(b.as.tallM,roof); return p!=q ? p<q : a.green>b.green; }); return all;
+}
+
 /// THE ONE PLACE that knows the herbarium: numbers of a planet in, its species out, main trees first.
 inline std::vector<herbal::Species> herbs(const Json& j) {
-    herbal::Input in; auto& P=in.planet; auto& e=P.env; int k=0;
-    for (auto* x:{&e.gravity_mg,&e.pressure_Pa,&e.oxygen_permille,&e.temperature_C,&e.light_permille,&e.red_permille,&e.ocean_permille,&e.rain_mm,&e.carbon_ppm,&e.locked,&P.tiltTenths,&P.dayHours,&P.orbitMilliAU,&P.eccentricityPermille}) *x=std::llround(j.number("make.env."+std::to_string(k++)));
+    if (const auto own=sown(j);!own.empty()) { std::vector<herbal::Species> all; for (const auto& s:own) all.push_back(s.as); return all; }
+    herbal::Input in; in.planet=planetOf(j);
     in.seed=std::strtoull(j.word("seed").c_str(),nullptr,10); in.starK=j.number("star.temperatureK",5772); in.airKg=1.2*j.number("air.densityPermille",1000)/1000;
     const auto colour=[&](const std::string& at, auto& o) { if (j.has(at+".2")) o={j.number(at+".0"),j.number(at+".1"),j.number(at+".2")}; };
     colour("ground.soil",in.soil); colour("ground.sand",in.sand); colour("plants.canopy.leafColor",in.cover);

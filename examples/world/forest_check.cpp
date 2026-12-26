@@ -41,8 +41,8 @@ static std::string file(const std::string& path) { std::ifstream in(path,std::io
 struct Image { int w=0, h=0; std::uint8_t* p=nullptr; explicit Image(const std::string& path) { int n; p=stbi_load(path.c_str(),&w,&h,&n,4); } ~Image() { stbi_image_free(p); } Image(const Image&)=delete; gp::Picture view() const { return {w,h,p}; } };
 
 /// A plant grown on the spot, with its four pictures, for a forest that asks for it by `name`.
-static bool grow(gfx::Device& dev, gw::Forest& forest, const std::string& name, const aiverse::genesis::flora::Genome& g, int side) {
-    const auto p=gw::grown(g,side,3); for (int k=1;k<gw::Grown::kParts;++k) forest.picture(dev,gw::pictureOf(name,k),{p->side(k),p->side(k),p->part(k)},k>2);
+static bool grow(gfx::Device& dev, gw::Forest& forest, const std::string& name, const std::unique_ptr<gw::Grown>& p) {
+    if (!p) return false; for (int k=1;k<gw::Grown::kParts;++k) forest.picture(dev,gw::pictureOf(name,k),{p->side(k),p->side(k),p->part(k)},k>2);
     return forest.model(dev,name,{p->bin,gw::pictureOf(name,1),gw::pictureOf(name,2),gw::pictureOf(name,3),gw::pictureOf(name,4)});
 }
 /// The object with this "id" in a list of systems, and in it the one under "numbers".
@@ -110,7 +110,7 @@ int main(int argc, char** argv) {
     const auto canopy=text.find("\"canopy\":{"); if (canopy==std::string::npos) { std::fprintf(stderr,"no trees grow there\n"); return 1; }
     if (!surface->wood()) { std::fprintf(stderr,"no trees grow there\n"); return 1; }
     gw::ForestPlan plan; plan.wood=*surface->wood(); triple("leafColor",canopy,plan.leaf); triple("stemColor",canopy,plan.bark); if (text.find("\"name\":\"Earth\"")==std::string::npos) plan.green=-.3f;
-    const auto species=plan.wood.own ? gp::herbs(gp::Json(text)) : std::vector<gp::herbal::Species>{}; gw::AirModel gas;
+    gw::AirModel gas;
     gas.rayleighPermille=number("rayleighPermille",1000); gas.rayleighHeightM=number("rayleighHeightM",8000); gas.miePermille=number("miePermille",1000); gas.mieHeightM=number("mieHeightM",1200); gas.ozone=true;
 
     const double lat=std::atof(argv[4]), lon=std::atof(argv[5]), alt=std::atof(argv[6]), rad=gp::kPi/180, pitch=std::atof(argv[7])*rad, heading=std::atof(argv[8])*rad, high=std::atof(argv[9])*rad, R=ground.radius();
@@ -139,7 +139,7 @@ int main(int argc, char** argv) {
     if (!forest.init(*dev)) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; }
     for (const auto& k:plan.wood.kinds) {
         const std::string name(k.model); if (forest.has(name)) continue;
-        if (gw::Forest::grown(name)) { const auto n=std::size_t(std::atoi(name.c_str()+name.rfind(':')+1)); if (herbs<2 || int(n)<herbs) { if (!grow(*dev,forest,name,species[n].genome,gw::sideOf(k.metres,std::getenv("PHONE") ? 512 : 1024))) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; } } continue; }
+        if (gw::Forest::grown(name)) { const auto n=std::size_t(std::atoi(name.c_str()+name.rfind(':')+1)); if (herbs<2 || int(n)<herbs) { if (!grow(*dev,forest,name,gw::grown(gp::Json(text),int(n),std::getenv("PHONE") ? 512 : 1024,3))) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; } } continue; }
         const std::string raw=file(plants+name+".bin"), list=file(plants+"plants.json"); const auto at=list.find("\""+name+"\":"); int n=0; char* bin=stbi_zlib_decode_malloc(raw.data(),int(raw.size()),&n);
         const auto part=[&](const std::string& key) { const auto i=list.find("\""+key+"\": \"",at)+key.size()+5; return list.substr(i,list.find('"',i)-i); };
         const std::string p[3]={part("leaves"),part("relief"),part("bark")};
