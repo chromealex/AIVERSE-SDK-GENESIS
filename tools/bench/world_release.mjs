@@ -185,7 +185,7 @@ const arrive = async (side, p, limit) => side.do(async ([p, limit]) => {
 }, [p, limit]);
 const measure = (side, n) => side.do(async n => { const v = window.view, B = window.__bench; B.free = false; v.sharp(B.sharp); const f = await B.frames(n, i => v.turn(i < n / 2 ? 3 : -3, 0)); return { f, size: v.canvas.width + 'x' + v.canvas.height, draws: Math.round(B.draws / n), kTris: Math.round(B.corners / n / 3000) }; }, n);
 
-export { PLACES, open, arrive, measure, layers };
+export { PLACES, open, arrive, measure, layers, price, compare };
 if (main && args.includes('--serve')) { const port = +opt('--serve'), rest = opt('--rest'); await serve(layers(args[0], rest ? layers(rest, []) : []), PAGE.replace('LEAN', flag('--phone')), port); console.log(`http://127.0.0.1:${port}/bench.html`); }
 else if (main) {
   const card = flag('--card'), phone = flag('--phone'), rounds = +opt('--rounds', 4), only = opt('--only'), shots = opt('--shots'), rest = opt('--rest'), thrift = +opt('--thrift', 0), sharp = +opt('--sharp', 1), limit = +opt('--limit', 240) * 1000, [W, H] = opt('--size', card ? '1600x1000' : '320x200').split('x').map(Number), [a, b, out] = args, [now, askNow] = split(a || ''), [next, askNext] = split(b || '');

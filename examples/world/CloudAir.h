@@ -20,12 +20,14 @@ struct AirModel {
     double groundPermille[3]={0,0,0};       // of the star's light on level ground, `air.ground` of globe.json; needed where the air is so thick that light scatters hundreds of times
     Crystals crystals;
     double hotC=0;                          // of the ground: under so thick an air a hot one glows, dull red, and lights its night
+    /// Is there enough of it to lighten a shadow? How much of green light a way straight up scatters: the Earth 0.11, Mars 0.05 by its dust, the trace of haze over a bare rock 0.001.
+    bool veils() const { return 13.5e-9*rayleighPermille*rayleighHeightM+4.4e-9*miePermille*mieHeightM>.005; }
 };
 
 class CloudAir {
 public:
     static constexpr int kTextures=3;
-    struct Block { float4 size, ray, haze, lost, ozone, sun, eye, to, torch[4], season, roofX, roofY, roof, roofMap, pixel[3], mist, fall, tint, hot, dust, whirl[9], life, foot[2]; Suns suns; };      // foot: the craft that stands at hand, Craft::foot()
+    struct Block { float4 size, ray, haze, lost, ozone, sun, eye, to, torch[4], season, roofX, roofY, roof, roofMap, pixel[3], mist, fall, tint, hot, dust, whirl[9], cave{}, life, foot[2]; Suns suns; };      // foot: the craft that stands at hand, Craft::foot()
     /// What the clouds let through, drawn by Clouds::roof() into the sheet of the sky, so that no shader needs one more texture: squares across
     /// the rays, each `ratio` times wider than the last. A place on the ground, on a slope or in the air finds its own ray in them.
     struct Roof {

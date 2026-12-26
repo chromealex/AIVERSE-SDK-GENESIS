@@ -239,6 +239,8 @@ void murk() {
 
 /// The fronts of the surf on a level shoal (Surf.h): the eye floats over them, so they come as smoothly as the waves do and no higher than the water allows.
 void surf() {
+    check(std::fabs(seaWind(1,101325,15)-7)<.01,"the wind of our seas"); { const double t=seaWind(.011,146700,-179); check(t>.5 && t<1,"on Titan next to none: "+std::to_string(t)); }
+    check(seaWind(1,30000,15)>9 && seaWind(1,5e5,15)<4.5 && seaWind(1,0,15)==0,"thin air blows harder, thick air slower, none not at all");
     Surf s; const Vec eye=genesis::planet::normalize({.2,.978,.05})*8e6; double low=1e9, high=-1e9, step=0, was=0;
     for (int k=0;k<60*90;++k) { s.settle(eye,300+k/60.); const double h=s.height(eye,.5,1,12.8); low=std::min(low,h); high=std::max(high,h); if (k) step=std::max(step,std::fabs(h-was)); was=h; }
     check(high>.1 && high<.35,"a front over half a metre of water goes a hand or two over it: "+std::to_string(high)); check(low>-.1,"and leaves no pit: "+std::to_string(low));
