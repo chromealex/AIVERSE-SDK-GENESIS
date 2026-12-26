@@ -52,7 +52,7 @@ inline V plaited(const Genome& g, V skin, double l, double around, double turn, 
     case 1: k=smooth(-.12,.12,std::sin(2*kPi*(at-.62*std::fabs(around*2-1)))-.05); break;                                                          // chevrons
     case 2: { const double c=at-std::floor(at)-.5; k=1-smooth(.98,.86,std::hypot(c/.36,(around-.5)/.40)); } break;                                   // pale drops on a dark ground
     default: k=smooth(-.15,.10,std::sin(2*kPi*(at+turn))+.10); break; }                                                                            // a band that winds round it
-    k=std::max(k*w.ringDark,smooth(.90,.985,t)*.9); high+=.35*std::sin(2*kPi*at); return mix(pale,dark,std::clamp(k,0.,1.));
+    k*=smooth(.11,.24,l); k=std::max(k*w.ringDark,smooth(.90,.985,t)*.9); high+=.35*std::sin(2*kPi*at); return mix(pale,dark,std::clamp(k,0.,1.));
 }
 
 /// The skin of a face close up: pores, fine creases, blood under thin places, freckles. Heights as Dot has them; every people that stands as we do.
@@ -76,7 +76,7 @@ inline Finish finished(const Body& b, const Stand& w, V P, V q, double mid, doub
 inline void Maker::tresses() {
     const Stand& u=f.own; if (!u.lockCount) return; const V nape=body.bones[std::size_t(neck_)].at; const int chest=spine[2]; const double W=g.wide*u.shoulder;
     for (int k=0;k<u.lockCount;++k) { const bool mid_=u.nape && k==u.lockCount-1; for (int o:{1,-1}) { if (mid_ && o<0) break; const double q=u.locks>1 ? double(k)/(std::min(3,u.locks)-1) : .3; const bool before=!mid_ && q<.45 && u.lockAhead; const V side{double(o),1,1}; const auto on=[&](V v) { return V{v.x*side.x,v.y,v.z}; };
-        const double L=s*u.lock*(mid_ ? .92 : 1-.17*k), up=s*u.rise*(1-.25*k), R=s*u.lockFat*(mid_ ? .85 : 1-.08*k); V p=mid+on(u.lockAt[k])*s, way=on(u.lockWay[k]); const int n=std::clamp(int((L+up)/s*21),26,64); const double step=(L+up)/n; Thin t; t.what=0; t.kind=248;
+        const double L=s*u.lock*(mid_ ? .92 : 1-.17*k), up=s*u.rise*(1-.25*k), R=s*u.lockFat*(mid_ ? .85 : 1-.08*k); V p=mid+on(u.lockAt[k])*s, way=on(u.lockWay[k]); const int n=std::clamp(int((L+up)/s*28),30,84); const double step=(L+up)/n; Thin t; t.what=0; t.kind=248;
         const double x1=mid_ ? 0 : before ? .058*H*W : (.046+.026*k)*H*W, z1=before ? .062*H : -.060*H; const V over{o*x1,nape.y-.012*H,nape.z+z1}, low{o*(mid_ ? 0. : before ? .036 : .040+.012*k)*H,nape.y-.36*H,nape.z+(before ? .115 : -.095)*H}; const double least=.017*H;
         for (int i=0;i<=n;++i) { const double v=double(i)/n, r=R*mix(.86,1,smooth(.02*s,.30*s,v*(L+up)))*std::max(.03,std::pow(std::max(0.,1-v*v*.985),.55))*mix(1,.62,smooth(.15,1.,v))*(1+.05*std::sin(v*kPi*3)); const V x=unit(cross(way,V{0,0,1})+V{1e-6,0,0}), y=cross(x,way); std::vector<V> ring; for (int j=0;j<=18;++j) { const double a=-2*kPi*j/18; ring.push_back(p+x*(std::cos(a)*r*o)+y*(std::sin(a)*r*.94)); } t.rows.push_back(ring);
             const double a=smooth(nape.y+.035*H,nape.y-.085*H,p.y); t.weights.push_back({{head,1-a},{chest,a}}); if (i==n) break;
