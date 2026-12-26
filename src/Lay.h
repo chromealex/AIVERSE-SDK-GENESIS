@@ -55,7 +55,9 @@ struct Maker {
     /// Seconds there and back over an edge as the ways are now.
     float now(int a, int b) const { return quick[z(edge(a,b))]; }
     std::vector<float> quick;
-    void tread() { quick.assign(N*4,uphill::kNever); for (int e=0;e<int(N)*4;++e) if (still[z(e)]<uphill::kNever) quick[z(e)]=trodden(e/4,other(e),e); }
+    void tread() { quick.assign(N*4,uphill::kNever); for (int e=0;e<int(N)*4;++e) if (still[z(e)]<uphill::kNever) quick[z(e)]=trodden(e/4,other(e),e)*jam(z(e)); }
+    /// A street that must carry more than its ground and levels hold is slow, so some go round by the next one: the law of the Bureau of Public Roads, 1964.
+    float jam(std::size_t e) const { const double v=need(went[e],loads[e])/(cell*levels()); return v<.5 ? 1.f : float(std::min(1+.15*v*v*v*v,8.)); }
     float trodden(int a, int b, int e) const { const float q=went[z(e)]+3*loads[z(e)], path=q/(q+float(g.beaten)); const auto built=[&](int i) { const auto u=t.use[z(i)]; return u==Use::home || u==Use::work || u==Use::store; }; const double raw=built(a) || built(b) ? g.yards : g.rough; if (t.use[z(a)]==Use::grave || t.use[z(b)]==Use::grave) return still[z(e)]*8; return still[z(e)]*float(1+(raw-1)*(1-path)); }
     /// The nearest of some cells from everywhere: seconds, and the tree of ways to them.
     struct Tree { std::vector<float> cost; std::vector<int> before, order; };
@@ -171,7 +173,12 @@ struct Maker {
             for (int i:touched) d[z(i)]=-1; if (best<0) continue; int i=s; bool ok=true; std::vector<int> path; while (i!=best && ok) { const int dx=best%n-i%n, dy=best/n-i/n, j=i+(dx>0)-(dx<0)+n*((dy>0)-(dy<0)); ok=dry(j) && still[z(edge(i,j))]<uphill::kNever && t.use[z(j)]!=Use::grave; if (ok) path.push_back(edge(i,j)); i=j; if (ok && on[z(i)] && i!=best) break; } if (!ok) continue; for (int e:path) if (!is[z(e)]) { is[z(e)]=1; ++deg[z(e/4)]; ++deg[z(other(e))]; on[z(e/4)]=on[z(other(e))]=1; went[z(e)]=std::max(went[z(e)],float(by*g.visit/365)); } ++made; }
     }
     /// Two abreast, or two carts once there are any, and room for the busiest hour.
-    double wide(double feet, double goods) const { const double one=std::max(2*f.who.wideM,.5), carts=later::ramp(2,8,f.hand), peak=(feet+goods)*.12/3600, pass=2*one+(goods>20 ? carts*2*std::max(1.4*one,1.) : 0); return std::max(pass*.9+.3,peak/(.25/std::max(one*one,.2)*w.walkMps)+pass); }
+    double wide(double feet, double goods) const { const double all=need(feet,goods), level=std::max(3*pass(goods),8.); return std::min(all>level ? level+(all-level)/levels() : all,std::max(level,cell)); }
+    double pass(double goods) const { const double one=std::max(2*f.who.wideM,.5), carts=later::ramp(2,8,f.hand); return 2*one+(goods>20 ? carts*2*std::max(1.4*one,1.) : 0); }
+    double need(double feet, double goods) const { const double one=std::max(2*f.who.wideM,.5), peak=(feet+goods)*.12/3600; return std::max(pass(goods)*.9+.3,peak/(.25/std::max(one*one,.2)*w.walkMps)+pass(goods)); }
+    /// Where ground is as dear as that and engines dig and lift, what one street cannot hold goes under and over it.
+    // GIVEN(lay-levels): on as many levels as they deal on; by what a tunnel and a stair cost (Dig.h, Uphill.h).
+    double levels() const { return 1+(floors()-1)*later::ramp(8,14,f.hand); }
     static void smooth(std::vector<P2>& l) { if (l.size()<3) return; for (int k=0;k<2;++k) { std::vector<P2> q{l.front()}; for (std::size_t i=1;i+1<l.size();++i) { const auto &a=l[i-1], &b=l[i], &c=l[i+1]; q.push_back({.25*a[0]+.5*b[0]+.25*c[0],.25*a[1]+.5*b[1]+.25*c[1]}); } q.push_back(l.back()); l=std::move(q); } std::vector<P2> q{l.front()}; for (std::size_t i=1;i+1<l.size();++i) { const auto &a=q.back(), &b=l[i], &c=l[i+1]; const double L=std::hypot(c[0]-a[0],c[1]-a[1]); if (L<1e-9 || std::fabs((c[0]-a[0])*(b[1]-a[1])-(c[1]-a[1])*(b[0]-a[0]))/L>.35) q.push_back(b); } q.push_back(l.back()); l=std::move(q); }
     void measure(const std::vector<std::uint8_t>& is, const std::vector<std::uint8_t>& on, int ends, int forks) {
         auto& o=t.told; double cells=0, m2=0, sq=0, people=0; std::vector<int> live; for (int i=0;i<int(N);++i) { const auto u=t.use[z(i)]; if (u!=Use::open && u!=Use::water && u!=Use::bridge) ++cells; if (u==Use::square) sq+=cell*cell; if (u==Use::home) { ++o.homes; people+=heads[z(i)]; live.push_back(i); } } for (const auto& s:t.streets) { double L=0; for (std::size_t k=1;k<s.line.size();++k) L+=std::hypot(s.line[k][0]-s.line[k-1][0],s.line[k][1]-s.line[k-1][1]); const auto& c=s.line[s.line.size()/2]; if (t.use[z(at(c[0],c[1]))]!=Use::open) { m2+=L*s.width; o.km+=L/1000; } o.widest=std::max(o.widest,s.width); }

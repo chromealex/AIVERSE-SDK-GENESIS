@@ -42,6 +42,8 @@ public:
     double level(double slope, double wide, double heads) const { return slope*wide*wide*wide/8*way_.digH/(way_.years*std::max(heads,1.)); }
     /// Clear of every street by so much.
     bool off(double x, double y, double r) const { const int a=index16(x), b=index16(y); for (int i=-2;i<3;++i) for (int k=-2;k<3;++k) if (const auto v=roads_.find({a+i,b+k}); v!=roads_.end()) for (int n:v->second) if (lines_[std::size_t(n)].far(x,y)<r+lines_[std::size_t(n)].wide*.5) return false; return true; }
+    /// Metres to the middle of the nearest street.
+    double lane(double x, double y) const { double b=1e9; const int a=index16(x), c=index16(y); for (int i=-2;i<3;++i) for (int k=-2;k<3;++k) if (const auto v=roads_.find({a+i,c+k}); v!=roads_.end()) for (int n:v->second) b=std::min(b,lines_[std::size_t(n)].far(x,y)); return b; }
     /// From the front that is worth most to the one worth least, until place() says it is enough (below 0). deep: metres from one row to the next; kept: ground of that use, not where houses may stand.
     void settle(double deep, double heads, const std::function<double(const Frontage&)>& place, lay::Use kept=lay::Use::home) const {
         struct Next { double hours; int line, side, row; double s; bool operator<(const Next& o) const { return hours!=o.hours ? hours>o.hours : std::tie(line,side,row,s)>std::tie(o.line,o.side,o.row,o.s); } }; std::priority_queue<Next> all;

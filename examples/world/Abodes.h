@@ -107,7 +107,7 @@ public:
     bool suns(gfx::Device& dev) override { dev.waitIdle(); drop(dev); return init(dev); }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
-        for (auto& o:trash_) release(dev,o); trash_.clear(); share_=1; close_=1e300; ++tick_; { const auto now=std::chrono::steady_clock::now(); frame_=std::chrono::duration<double,std::milli>(now-last_).count(); last_=now; } if (f.body!=body_) return; const double pixel=2*std::tan(f.camera.fovY*.5)/f.height; bool made=false; double known=0, all=0;
+        for (auto& o:trash_) release(dev,o); trash_.clear(); share_=1; close_=1e300; ++tick_; press_=std::clamp(press_*std::pow(std::max(double(triangles()),1.)/(lean_ ? kMost*.25 : kMost),.2),1.,6.); { const auto now=std::chrono::steady_clock::now(); frame_=std::chrono::duration<double,std::milli>(now-last_).count(); last_=now; } if (f.body!=body_) return; const double pixel=2*std::tan(f.camera.fovY*.5)/f.height; bool made=false; double known=0, all=0;
         for (auto& s:sites_) { s.shown=s.laid=false; for (auto& m:s.forms) for (auto& q:m.drawn) q.clear(); const double off=planet::length(f.eye-s.up*radius_), far=std::max(off-s.half,1.); if (s.half*2/far/pixel<1.2 || planet::dot(f.eye-s.up*radius_,s.up)<-.02*radius_) continue; ++all;
             if (!s.planned) { if (made) continue; made=true; plan(s); for (auto& m:s.forms) m.all.shrink_to_fit(); } if (!s.map.valid()) { if (made && all>1) continue; made=true; paint(dev,s); } s.laid=true; level(s); if (far>kStands) { ++known; continue; }
             stock(dev,s,f.eye); if (!s.loaded) rise(dev,s,f.eye,made); else refine(dev,s,made);
@@ -281,6 +281,8 @@ private:
                 const double d=std::max(0.,std::hypot((*l)[0]-o.x,(*l)[1]-o.y)-body), e=(*l)[2]/(1+d*d/16); if (d>far || e<=best[1]) continue; const int g=e>best[0] ? 0 : 1; if (!g) { best[1]=best[0]; o.lamp[1]=o.lamp[0]; }
                 best[g]=e; o.lamp[g]=i+1; } }
     }
+    // GIVEN(abodes-most): twelve million triangles of houses in a picture on a desk, a quarter of it on a phone; when a city is over it every weight ends nearer to the eye, slowly, until it fits.
+    static constexpr double kMost=12e6;
     static constexpr double kEasy=20000;      // triangles a phone draws half as far as a desk does; the near weight of a heavier form ends sooner
     /// Bytes on the card of the weights that are seen from close by, and how many they may be: a phone closes a page that asks for more.
     static std::size_t close(const Site& s) { std::size_t n=0; for (const auto& m:s.forms) n+=m.close; return n; }
@@ -354,7 +356,7 @@ private:
     double fineTo() const { return lean_ ? abode::kCoarseFrom*.43 : abode::kCoarseFrom; }
     bool close(const Site& s, const One& o, const Frame& f) const { return planet::length(f.eye-s.at-s.x*o.ax-s.y*o.ay)<fineTo(); }
     void sort(Site& s, const Frame& f, double pixel) {
-        for (auto& m:s.forms) { m.missed=1e300; if (!m.count[0] && !m.count[1]) continue; for (const auto& o:m.all) { if (!o.stands || (m.band && close(s,o,f)!=(m.band==1))) continue; const Vec mid=place(s,o,m); const double r=sizeOf(m,o), d=std::max(planet::length(mid-f.eye)-r,0.); if (!m.flat) close_=std::min(close_,d<.5 ? .3 : d); if (2*r/std::max(d,1.)/pixel<(m.flat ? 9 : m.least) || (m.flat && d>(lean_ ? 45 : 110)) || f.needed(mid,r)<1) continue; const double coarse=d*pixel*(lean_ ? m.count[1]>abode::kLacy*3 ? 7 : 3 : 1.4)/o.scale; const bool far=d>m.until && m.count[1]; if (!far) { if (m.fine) m.seen=tick_; else m.missed=std::min(m.missed,d); } m.drawn[far || !m.fine ? m.count[4] && coarse>m.dim ? 4 : m.count[2] && coarse>m.clump ? 2 : 1 : m.count[3] && d*pixel*(lean_ ? 3.6 : 2.4)>m.middling*o.scale ? 3 : 0].push_back(&o); o.away=d; } for (auto& q:m.drawn) std::sort(q.begin(),q.end(),[](const One* a, const One* b) { return a->away<b->away; }); }
+        for (auto& m:s.forms) { m.missed=1e300; if (!m.count[0] && !m.count[1]) continue; for (const auto& o:m.all) { if (!o.stands || (m.band && close(s,o,f)!=(m.band==1))) continue; const Vec mid=place(s,o,m); const double r=sizeOf(m,o), d=std::max(planet::length(mid-f.eye)-r,0.); if (!m.flat) close_=std::min(close_,d<.5 ? .3 : d); if (2*r/std::max(d,1.)/pixel<(m.flat ? 9 : m.least) || (m.flat && d>(lean_ ? 45 : 110)) || f.needed(mid,r)<1) continue; const double coarse=d*pixel*(lean_ ? m.count[1]>abode::kLacy*3 ? 7 : 3 : 1.4)*press_*press_/o.scale; const bool far=d*press_>m.until && m.count[1]; if (!far) { if (m.fine) m.seen=tick_; else m.missed=std::min(m.missed,d); } m.drawn[far || !m.fine ? m.count[4] && coarse>m.dim ? 4 : m.count[2] && coarse>m.clump ? 2 : 1 : m.count[3] && d*pixel*(lean_ ? 3.6 : 2.4)>m.middling*o.scale ? 3 : 0].push_back(&o); o.away=d; } for (auto& q:m.drawn) std::sort(q.begin(),q.end(),[](const One* a, const One* b) { return a->away<b->away; }); }
         if (s.pads>=0) hang(s,f,pixel);
     }
     /// What hangs on the towers near by: it is laid out for every picture anew, for in the whole city there is far too much of it to keep.
@@ -393,7 +395,7 @@ private:
         lay_.use(dev); sun_(); dev.setTexture(1,f.groundDepth); dev.setTexture(2,f.groundSheet); dev.setTexture(3,s.map); dev.setTexture(4,s.light); air.bind(dev,5); matter_.bind(dev,kMatter); dev.setUniforms(0,&u,sizeof u); dev.draw(3);
     }
 
-    std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool lean_=false, paged_=false; int at_=1, body_=-1; double radius_=1, year_=0, share_=1, close_=1e300, ripe_=0; unsigned tick_=0; std::vector<int> todo_; std::chrono::steady_clock::time_point until_, last_; double frame_=0;      // todo_: numbers of the forms plan() has to build now; none: it says what stands where
+    std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool lean_=false, paged_=false; int at_=1, body_=-1; double radius_=1, year_=0, share_=1, close_=1e300, ripe_=0, press_=1; unsigned tick_=0; std::vector<int> todo_; std::chrono::steady_clock::time_point until_, last_; double frame_=0;      // todo_: numbers of the forms plan() has to build now; none: it says what stands where
     abode::Land land_; abode::Manner way_=abode::Manner::Mound; abode::Folk folk_; std::vector<Site> sites_, trash_; std::vector<const One*> some_; CastLog log_; std::string error_;
     abode::CityShade city_; Matter matter_; gfx::ShaderHandle shader_, dim_, sheer_, cast_; gfx::PipelineHandle pipe_, dimPipe_, sheerPipe_, castPipe_; Program lay_;
 
