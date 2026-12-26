@@ -2,11 +2,13 @@
 // of the heights in its own colours, lit in the air of the planet, with one map for the sun's shadow. Not the shaders of the ground of the viewer, no grass and no trees.
 //   genesis_abodes_stills examples/world/worlds.json PLANET-ID OUT.jpg ERA MATERIAL PEOPLE X Y Z TO_X TO_Y TO_Z [SUN_HEIGHT SUN_AZIMUTH WIDTH HEIGHT]
 // PLANET-ID is the key of worlds.json, kepler-62-e. ERA 0..8, MATERIAL 0..5 of AbodePlan.h; metres from the middle of the town, x east, y north, z over the ground right there. In the environment: SEED of the people,
+// BEINGS=FILE#PLANET#NUMBER the first of four kinds of its people (hide_stills.py tells the form) and AT="kind,x,y,turn,deed,phase,lift;..." where they are, in a hive (WAY=8, WHOLE=km) on its floor,
 // TALL metres, LAT and LON (else a level dry place is looked for, SITE: which), MANY people in the town, FOV, WIDE metres of shadow, GAIN, FINE metres of the mesh, NONE=1.
 #include "AbodeSample.h"
 #include "AbodeNation.h"
 #include "AbodeTaste.h"
 #include "Abodes.h"
+#include "Herd.h"
 #include "Found.h"
 #include "NationLand.h"
 #include "../planet/Imagine.h"
@@ -17,12 +19,22 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <map>
+#include <sstream>
 #include <thread>
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "third_party/stb_image_write/stb_image_write.h"
 
 namespace gw=genesis::world; namespace gp=genesis::planet; namespace gfx=aiverse::gfx;
 using gw::Vec;
+
+namespace genesis::world::abode {
+/// A body for a still: PLY, little-endian, x y z as float, red green blue as bytes, faces of three int; its normals come from its faces.
+struct Body { struct Point { float at[3], n[3]{}; std::uint8_t c[3]; }; std::vector<Point> points; std::vector<std::uint32_t> index;
+    bool read(const std::string& file) { std::ifstream f(file,std::ios::binary); std::string l; std::size_t nv=0, nf=0; int off=0, at[6]; std::fill(at,at+6,-1); bool face=false; static const char* names[]{"x","y","z","red","green","blue"}; while (std::getline(f,l) && l!="end_header") { if (l.starts_with("element vertex")) nv=std::stoul(l.substr(15)); else if (l.starts_with("element face")) { nf=std::stoul(l.substr(13)); face=true; } else if (!face && l.starts_with("property")) { for (int i=0;i<6;++i) if (l.substr(l.rfind(' ')+1)==names[i]) at[i]=off; off+=l.find("float")!=std::string::npos ? 4 : 1; } }
+        if (!f || !nv || !nf || std::any_of(at,at+6,[](int a) { return a<0; })) return false; std::vector<char> row(nv*std::size_t(off)); f.read(row.data(),std::streamsize(row.size())); points.resize(nv); for (std::size_t i=0;i<nv;++i) { const char* d=row.data()+i*std::size_t(off); auto& p=points[i]; for (int k=0;k<3;++k) { std::memcpy(p.at+k,d+at[k],4); p.c[k]=std::uint8_t(d[at[3+k]]); } }
+        for (std::size_t i=0;i<nf;++i) { char n=0; std::uint32_t k[3]; f.read(&n,1); f.read(reinterpret_cast<char*>(k),12); if (!f || n!=3 || std::max({k[0],k[1],k[2]})>=nv) return false; index.insert(index.end(),k,k+3); float e[2][3]; for (int a=0;a<3;++a) { e[0][a]=points[k[1]].at[a]-points[k[0]].at[a]; e[1][a]=points[k[2]].at[a]-points[k[0]].at[a]; } for (int a=0;a<3;++a) for (auto v:k) points[v].n[a]+=e[0][(a+1)%3]*e[1][(a+2)%3]-e[0][(a+2)%3]*e[1][(a+1)%3]; } return true; } };
+}
 
 static bool context() {
     const EGLDisplay d=eglGetDisplay(EGL_DEFAULT_DISPLAY); EGLint n=0; EGLConfig c{};
@@ -39,7 +51,7 @@ void main(){ vP=a_at; vN=a_n; vC=a_c; vec3 s=a_at/gHow.x; gl_Position=gHow.y>.5?
 )";
 static const char* kGroundFs=R"(
 in vec3 vP; in vec3 vN; in vec3 vC; layout(location=0) out vec4 o;
-void main(){ if(gone(vP)) discard; vec3 up=normalize(vP+aEye.xyz), N=normalize(vN), L, T, c=vC; float open=1.; if(gWay.x>.5){ vec3 X=gX.xyz, Y=cross(up,X); Stuff g=mtGround(vec3(dot(vP,X)+gX.w,dot(vP,Y)+gWay.w,dot(vP,up)+gHow.w),vec3(dot(N,X),dot(N,Y),dot(N,up)),mix(vC,vec3(.10,.07,.045),gWay.y*.7),vec3(.05,.08,.02),gWay.y,gWay.z,0.); c=g.tint; open=g.open; N=normalize(X*g.n.x+Y*g.n.y+up*g.n.z); }
+void main(){ if(gone(vP)) discard; vec3 up=normalize(vP+aEye.xyz), N=normalize(vN), L, T, c=abs(vC); float open=1.; if(gWay.x>.5&&vC.x>=0.){ vec3 X=gX.xyz, Y=cross(up,X); Stuff g=mtGround(vec3(dot(vP,X)+gX.w,dot(vP,Y)+gWay.w,dot(vP,up)+gHow.w),vec3(dot(N,X),dot(N,Y),dot(N,up)),mix(vC,vec3(.10,.07,.045),gWay.y*.7),vec3(.05,.08,.02),gWay.y,gWay.z,0.); c=g.tint; open=g.open; N=normalize(X*g.n.x+Y*g.n.y+up*g.n.z); }
   float mu=dot(up,aTo.xyz); L=c*(airSun(length(vP+aEye.xyz),mu)*smoothstep(-.02,.03,mu)*max(dot(N,aTo.xyz),0.)*sunShade(vP/gHow.x,normalize(vN))+airSky(mu)*(.5+.5*dot(N,up))*open)*.31831; vec3 H; airHaze(normalize(vP),length(vP),H,T); o=vec4(rtsEncodeScene(L*T+H),1.); }
 )";
 static const char* kDug=R"(
@@ -81,13 +93,15 @@ int main(int argc, char** argv) {
     // FOUND: a settlement they came to, as world_found writes it, in the year YEAR or AT.
     if (const char* from=std::getenv("FOUND")) { std::ifstream file(from,std::ios::binary); const std::string all{std::istreambuf_iterator<char>(file),{}}; ab::Found f; if (!f.read(reinterpret_cast<const std::uint8_t*>(all.data()),all.size())) { std::fprintf(stderr,"no settlement in %s\n",from); return 1; } const double now=env("AT",year); town.plots.clear(); town.districts.clear(); f.into(town); town.works.erase(std::remove_if(town.works.begin(),town.works.end(),[&](const auto& w) { return now<w.from || now>=w.to; }),town.works.end()); std::printf("%zu of its houses stand in %.0f, %zu ways, %zu fences, radius %.0f m\n",town.works.size(),now,town.ways.size(),town.walls.size(),town.radius); }
     // MASS_FILE: what a people came to, as src/Mass.h writes it, two or three of each round the middle and nothing else; they level the ground they build on and dig it out.
-    if (const char* from=std::getenv("MASS_FILE")) { std::ifstream file(from,std::ios::binary); const std::string all{std::istreambuf_iterator<char>(file),{}}; std::size_t at=0; town.masses.clear(); for (gw::mass::Mass m;at<all.size() && m.read(reinterpret_cast<const std::uint8_t*>(all.data()),all.size(),at);) town.masses.push_back(m); std::fprintf(stderr,"%zu masses\n",town.masses.size()); town.plots.clear(); town.ways.clear(); town.walls.clear(); town.districts.clear(); if (town.masses.empty()) return 1;
+    if (const char* from=std::getenv("MASS_FILE")) { std::ifstream file(from,std::ios::binary); const std::string all{std::istreambuf_iterator<char>(file),{}}; std::size_t at=0; town.masses.clear(); for (gw::mass::Mass m;at<all.size() && m.read(reinterpret_cast<const std::uint8_t*>(all.data()),all.size(),at);) { town.masses.push_back(m); gw::mass::Raised r; r.read(reinterpret_cast<const std::uint8_t*>(all.data()),all.size(),at); town.raised.push_back(std::move(r)); } std::fprintf(stderr,"%zu masses\n",town.masses.size()); town.plots.clear(); town.ways.clear(); town.walls.clear(); town.districts.clear(); if (town.masses.empty()) return 1;
         const int many=int(env("HOUSES",5)); for (int i=0;i<many;++i) { ab::Work w; w.mass=i%int(town.masses.size()); const auto& m=town.masses[std::size_t(w.mass)]; const double a=2.4*i+.4, r=i ? m.cell*m.nx*(.75+.42*std::sqrt(double(i)))*env("APART",1) : 0; w.x=r*std::cos(a); w.y=r*std::sin(a); w.turn=i ? a+gp::kPi+ab::chance(7,unsigned(i))-.5+env("TURN",0) : env("TURN",0); town.works.push_back(w); } }
     const auto over=[&](Vec d) { d=gp::normalize(d); return std::array<double,2>{gp::dot(d,X)*R,gp::dot(d,Y)*R}; }; const auto lie=[&](Vec d, double h) { const auto p=over(d); double all=0, sum=0, most_=0; for (const auto& w:town.works) { const auto& m=town.masses[std::size_t(w.mass)]; const double r=std::hypot(p[0]-w.x,p[1]-w.y), in=m.cell*m.nx*.62, k=1-ab::fabric::detail::ramp(in,in+4,r); if (k>0) { sum+=k*surface->height(gp::normalize(site.up*R+X*w.x+Y*w.y),1); all+=k; most_=std::max(most_,k); } } return all>0 ? h+(sum/all-h)*most_ : h; };
     const auto dug=[&](Vec d) { const auto p=over(d); for (const auto& w:town.works) { const auto& m=town.masses[std::size_t(w.mass)]; const double c=std::cos(w.turn), s=std::sin(w.turn), x=(p[0]-w.x)*c+(p[1]-w.y)*s, y=-(p[0]-w.x)*s+(p[1]-w.y)*c; const auto q=m.get(int(std::floor((x-m.x0)/m.cell)),int(std::floor((y-m.y0)/m.cell)),int(std::floor((-.02-m.z0)/m.cell))); if (!q.stuff && q.fill) return true; } return false; };
 
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3); const bool phone=std::getenv("PHONE"); gw::Frame f; f.body=3; f.width=int(arg(15,1280)); f.height=int(arg(16,720)); const int fine=phone || std::getenv("ROUGH") ? 1 : 2, W=f.width*fine, H=f.height*fine;
-    const auto spot=[&](int i) { const Vec d=gp::normalize(site.up*R+X*arg(i,0)+Y*arg(i+1,0)); return d*(R+std::max(surface->height(d,1),surface->sea())+arg(i+2,0)); }; const Vec aim=spot(10); f.eye=spot(7);
+    const auto ground=[&](double x, double y) { return gp::normalize(site.up*R+X*x+Y*y); }; const bool hive=env("WHOLE",0)>0 && env("WAY",-1)==int(ab::Manner::Hive);
+    const auto stand=[&](double x, double y) { if (hive && std::hypot(x/ab::kHallX/1.32,y/ab::kHallY/1.4)<1) { double h=-1e9; for (int k=0;k<19;++k) { const double a=k*2.39996, r=700*std::sqrt(k/18.); h=std::max(h,surface->height(ground(r*std::cos(a),r*std::sin(a)),1)); } return h+1.4; } if (!hive) return std::max(surface->height(ground(x,y),1),surface->sea()); const double row=std::round(y/ab::kHiveCell/.8660254), cx=(std::round(x/ab::kHiveCell-row*.5)+row*.5)*ab::kHiveCell, cy=row*ab::kHiveCell*.8660254; double h=-1e9; for (int k=0;k<19;++k) { const double a=k*2.39996, r=230*std::sqrt(k/18.); h=std::max(h,surface->height(ground(cx+r*std::cos(a),cy+r*std::sin(a)),1)); } return h+.5+(row==0 ? ab::hiveGround(x-cx,y-cy) : .9); };      // on the floor of a hive, as Abodes::settle() lays it
+    const auto spot=[&](int i) { return ground(arg(i,0),arg(i+1,0))*(R+stand(arg(i,0),arg(i+1,0))+arg(i+2,0)); }; const Vec aim=spot(10); f.eye=spot(7);
     const Vec up=gp::normalize(f.eye), east=gp::normalize(gp::cross({0,1,0},up)), north=gp::cross(up,east), look=gp::normalize(aim-f.eye); const double floor=surface->height(up,.5);
     f.altitude=std::max(gp::length(f.eye)-R-floor,1.7); f.radius=R; f.pixels=1e6; f.unit=std::max(1.,f.altitude/50); f.seconds=env("SECONDS",3); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.; const double pitch=std::asin(gp::dot(look,up)), turned=std::atan2(gp::dot(look,east),gp::dot(look,north));
     f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-turned))*aiverse::render::quat::axisAngle({1,0,0},float(pitch))); f.camera.fovY=float(env("FOV",.62)); f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
@@ -104,6 +118,10 @@ int main(int argc, char** argv) {
     for (int k=0;k<K;++k) for (int a=0;a<A;++a) { const auto q=[&](int i, int j) { return at[std::size_t(std::clamp(i,0,K-1)*A+(j+A)%A)]; }; Vec n=k ? gp::normalize(gp::cross(q(k+1,a)-q(k-1,a),q(k,a+1)-q(k,a-1))) : up; if (gp::dot(n,up)<0) n=n*-1.; const auto s=f.toSceneAxis(q(k,a)), m=f.toSceneAxis(n); auto& o=knots[std::size_t(k*A+a)]; o.at[0]=s.x; o.at[1]=s.y; o.at[2]=s.z; o.n[0]=m.x; o.n[1]=m.y; o.n[2]=m.z; }
     std::vector<std::uint32_t> index; for (int k=0;k+1<K;++k) for (int a=0;a<A;++a) { const auto v=[&](int i, int j) { return std::uint32_t(i*A+j%A); }; for (auto i:{v(k,a),v(k,a+1),v(k+1,a+1),v(k,a),v(k+1,a+1),v(k+1,a)}) index.push_back(i); }
 
+    // WHO: bodies beside them, "FILE.ply X Y TURN" with a ; between, TURN in degrees; the folder is BODIES. Their colours are written below 0, so no soil lies on them.
+    if (const char* who=std::getenv("WHO")) { std::istringstream all(who); std::string one; while (std::getline(all,one,';')) { std::istringstream q(one); std::string name; double x=0, y=0, turn=0; q>>name>>x>>y>>turn; ab::Body b; if (!b.read((std::getenv("BODIES") ? std::string(std::getenv("BODIES"))+"/" : std::string())+name)) { std::fprintf(stderr,"no body in %s\n",name.c_str()); return 1; } const double c=std::cos(turn*rad), s=std::sin(turn*rad); for (auto& v:b.points) { const float l=std::max(1e-12f,std::sqrt(v.n[0]*v.n[0]+v.n[1]*v.n[1]+v.n[2]*v.n[2])); for (auto& w:v.n) w/=l; } const Vec foot=[&] { const Vec d=gp::normalize(site.up*R+X*x+Y*y); return d*(R+(town.works.empty() ? surface->height(d,1) : lie(d,surface->height(d,1)))); }(); const auto base=std::uint32_t(knots.size());
+            const auto over_=[&](const float* v) { return X*(v[0]*c-v[1]*s)+Y*(v[0]*s+v[1]*c)+site.up*double(v[2]); }; for (const auto& v:b.points) { const auto p=f.toSceneAxis(foot+over_(v.at)-f.eye), n=f.toSceneAxis(over_(v.n)); Knot k; k.at[0]=p.x; k.at[1]=p.y; k.at[2]=p.z; k.n[0]=n.x; k.n[1]=n.y; k.n[2]=n.z; for (int i=0;i<3;++i) k.c[i]=-std::max(float(std::pow(v.c[i]/255.,2.2)),1e-4f); knots.push_back(k); } for (auto i:b.index) index.push_back(base+i); } }
+
     dev->beginFrame(W,H); gw::CloudAir air; gw::AirModel am; am.rayleighPermille=numbers.number("air.rayleighPermille",930); am.rayleighHeightM=numbers.number("air.rayleighHeightM",9000); am.miePermille=numbers.number("air.miePermille",2500); am.mieHeightM=numbers.number("air.mieHeightM",1500); am.ozone=true;
     const auto lens=gw::Lens::of(f); air.init(*dev); air.set(am,R); air.prepare(*dev,f,lens); gw::Air sheets; sheets.sheets=&air; sheets.airy=true; sheets.block=air.block(); { const auto e=f.toSceneAxis(f.eye); sheets.block.eye={e.x,e.y,e.z,float(gp::length(f.eye)-R)}; sheets.block.to={f.sun.x,f.sun.y,f.sun.z,.0046f}; }
     const auto clip=f.camera.proj(float(f.width)/float(f.height),dev->info().clipDepthZeroToOne)*f.camera.view();
@@ -113,7 +131,7 @@ int main(int argc, char** argv) {
     std::array<float,116> frame{}; std::memcpy(&frame[0],clip.m,64); std::memcpy(&frame[16],f.sunClip.m,64); frame[73]=.5f; frame[74]=.5f; frame[77]=1; frame[79]=float(2*env("WIDE",60)/S*1.5/f.unit);
     const auto sun=[&] { dev->setTexture(0,shade); dev->setUniforms(1,frame.data(),sizeof frame); };
 
-    gw::Abodes layer(sun,[&](int) { return &sheets; },[&](int, Vec d) { const double h=surface->height(d,1); return town.works.empty() ? h : lie(d,h); },phone); if (std::getenv("PARTS")) layer.think=[](const ab::Town&, double w, int big, unsigned own) {      // four thoughts of a people that has not been asked yet
+    gw::Abodes layer(sun,[&](int) { return &sheets; },[&](int, Vec d) { const double h=surface->height(d,1); return town.works.empty() ? h : lie(d,h); },phone); if (const char* q=std::getenv("SHAPE")) layer.shape_=std::atoi(q); if (std::getenv("PARTS")) layer.think=[](const ab::Town&, double w, int big, unsigned own) {      // four thoughts of a people that has not been asked yet
         namespace b=genesis::world::building; b::Building o; o.seed=own+1; o.size=w; const double R=w*.42; const auto add=[&](b::Part p) { o.parts.push_back(std::move(p)); return int(o.parts.size())-1; }; const int kind=std::getenv("ONLY") ? std::atoi(std::getenv("ONLY")) : int(own+unsigned(big))%4;
         const auto way=[&](int of, double a, double up, double r, b::Use u=b::Use::Way) { b::Part h; h.kind=b::Kind::Hole; h.of=of; h.angle=a; h.up=up; h.radius=r; h.use=u; add(h); };
         if (kind==0) { b::Part s; s.how=b::How::Laid; s.long_=s.wide=R; s.thick=.5; s.profile={{0,1.06},{1.2,1},{2.5,.95}}; s.lobes={0,.08,-.03,.05,0,.06,-.05}; const int w0=add(s); way(w0,0,1.1,.8); way(w0,2,1.6,.3,b::Use::Light); way(w0,4,1.6,.3,b::Use::Light); b::Part c; c.kind=b::Kind::Cover; c.how=b::How::Woven; c.of=w0; c.z=2.3; c.long_=c.wide=R*1.25; c.thick=.25; c.profile={{0,1},{.8,.72},{2.2,.30},{3.1,.0}}; c.lobes=s.lobes; add(c); }
@@ -140,14 +158,22 @@ int main(int argc, char** argv) {
     const auto dunes=[&](gfx::PipelineHandle p, const aiverse::render::mat4& m, bool sunward) { struct { aiverse::render::mat4 clip; float how[4], x[4], way[4]; } u{m,{float(f.unit),sunward ? 1.f : 0.f,float(gp::dot(f.eye,Y)),float(gp::dot(f.eye,site.up)-R)},{},{std::getenv("MATTER") ? 1.f : 0.f,float(env("FOREST",0)),float(env("MOSS",0)),float(gp::dot(f.eye,gp::cross(up,X)))}}; { const auto e=f.toSceneAxis(X); u.x[0]=e.x; u.x[1]=e.y; u.x[2]=e.z; u.x[3]=float(gp::dot(f.eye,X)); } dev->setPipeline(p); dev->setTexture(10,open); if (sunward) sheets.bind(*dev,1); if (p.id==sheeted.id) { sheets.bind(*dev,1); layer.matter().bind(*dev,8); } if (p.id==drawn.id) { sun(); sheets.bind(*dev,1); layer.matter().bind(*dev,8); } dev->setUniforms(0,&u,sizeof u); dev->setVertexBuffer(vb); dev->setIndexBuffer(ib); dev->drawIndexed(std::uint32_t(index.size())); };
     gw::Program sky, film; if (!drawn.valid() || !cast.valid() || !sky.init(*dev,"sky",{gw::airGlsl(1)+kSkyFs,4,3}) || !film.init(*dev,"film",{kFilm,1,1,{gfx::PixelFormat::RGBA8}})) { std::fprintf(stderr,"%s\n",std::string(dev->lastError()).c_str()); return 1; }
 
+    gw::Herd herd({gw::CloudAir::kTextures,[](int n) { return gw::airGlsl(n); },[&](gfx::Device& g, int n) { sheets.bind(g,n); },phone},sun,gw::kShadowGlsl,[&](int, Vec d, double& h) { h=stand(gp::dot(d,X)*R,gp::dot(d,Y)*R); return true; }); std::vector<gw::Beast> beings;
+    if (const char* who=std::getenv("BEINGS")) { const std::string body=who; const auto cut=body.find('#'), next=body.rfind('#'); std::ifstream in(body.substr(0,cut),std::ios::binary); const std::string all{std::istreambuf_iterator<char>(in),{}}, planet=body.substr(cut+1,next-cut-1); const int first=std::atoi(body.c_str()+next+1); if (!herd.init(*dev)) { std::fprintf(stderr,"%s\n",herd.error().c_str()); return 1; }
+        gw::made::List made; for (std::size_t from=0;(from=all.find("\"numbers\"",from))!=std::string::npos;++from) { const auto a=all.find('{',from); auto to=a; for (int d=0;to<all.size();++to) { d+=(all[to]=='{')-(all[to]=='}'); if (!d) break; } const std::string own=all.substr(a,to-a+1); const gp::Json j(own); if (j.word("name")!=planet) continue; if (gw::made::read(j,made.in)) made.kinds=gw::made::kinds(made.in); break; }
+        std::map<int,int> known; std::stringstream list(std::getenv("AT") ? std::getenv("AT") : ""); for (std::string one;std::getline(list,one,';');) { int k=0, deed=0; double x=0, y=0, turn=0, phase=0, lift=0; if (std::sscanf(one.c_str(),"%d,%lf,%lf,%lf,%d,%lf,%lf",&k,&x,&y,&turn,&deed,&phase,&lift)<4 || first+k>=int(made.kinds.size())) continue;
+            if (!known.count(k)) { const auto w=gw::made::whole(made,first+k,1024); const int id=herd.kind(*dev,"being"+std::to_string(k),w.glb,1.2); if (id<0) { std::fprintf(stderr,"%s\n",herd.error().c_str()); return 1; } known[k]=id; int i=0; for (const auto* q:{&w.skin.colour,&w.skin.normal,&w.skin.orm}) herd.picture(*dev,id,i++,w.skin.size,w.skin.size,q->data()); }
+            gw::Beast b; b.id=std::uint32_t(beings.size()+1); b.kind=known[k]; b.dir=ground(x,y); b.heading=turn*rad; b.act=b.was=gw::Deed(deed); b.phase=phase; b.lift=lift; if (lift>1) { b.lamp={.55,1.35,.55}; b.glow[0]=.14f; b.glow[1]=.42f; b.glow[2]=.85f; } beings.push_back(b); } }
     const auto sheet=gw::target(*dev,W/2,H/2,gfx::PixelFormat::RGBA16F,false,"sheet"); const auto bare=depth(W/2,H/2); f.groundDepth=bare; f.groundSheet=sheet; f.groundWidth=W/2; f.groundHeight=H/2;
     const auto color=gw::target(*dev,W,H,gfx::PixelFormat::RGBA16F,false,"scene"), shot=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"shot"); const auto z=depth(W,H); const int w0=f.width, h0=f.height; f.width=W; f.height=H; const bool none=std::getenv("NONE");
     f.column.half=1e300; f.column.texel=2*env("WIDE",60)/S; if (!none) for (int i=0;i<int(env("LAPS",200));++i) layer.prepare(*dev,f); f.dt=.05; if (!none) for (double t=0;t<env("SECONDS",0);t+=f.dt) layer.prepare(*dev,f);
-    { gfx::PassDesc p; p.depthTarget=shade; dev->beginPass(p); dunes(cast,f.sunClip,true); if (!none) layer.shadow(*dev,f); dev->endPass(); }
+    sheets.block.cave={float(layer.cave(f.eye)),float(1/env("HAZE",260)),0,0};
+    if (!beings.empty()) { herd.settling(true); for (int i=0;i<3000 && (herd.busy() || i<30);++i) { herd.show(3,beings); herd.tend(*dev,.05); herd.prepare(*dev,f); } }
+    { gfx::PassDesc p; p.depthTarget=shade; dev->beginPass(p); dunes(cast,f.sunClip,true); if (!none) layer.shadow(*dev,f); if (!beings.empty()) herd.shadow(*dev,f); dev->endPass(); }
     { gfx::PassDesc p; p.colorTarget=sheet; p.depthTarget=bare; std::fill(p.clearColor,p.clearColor+4,0.f); dev->beginPass(p); dunes(sheeted,clip,false); dev->endPass(); }
     gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; dev->beginPass(p);
     { const float ty=std::tan(f.camera.fovY*.5f), tx=ty*float(W)/float(H); const auto v=f.camera.view(); const float u[16]={tx,ty,0,0,v.at(0,0),v.at(0,1),v.at(0,2),0,v.at(1,0),v.at(1,1),v.at(1,2),0,-v.at(2,0),-v.at(2,1),-v.at(2,2),0}; sky.use(*dev); sheets.bind(*dev,1); dev->setUniforms(0,u,sizeof u); dev->draw(3); }
-    dunes(drawn,clip,false); if (!none) { layer.opaque(*dev,f); layer.blend(*dev,f); } dev->endPass();
+    dunes(drawn,clip,false); if (!none) { layer.opaque(*dev,f); layer.blend(*dev,f); } if (!beings.empty()) herd.opaque(*dev,f); dev->endPass();
     p={}; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); const float gain[4]={float(env("GAIN",2.35)),0,0,0}; dev->setUniforms(0,gain,sizeof gain); dev->draw(3); dev->endPass();
     bool saved=false; dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> q) { saved=w>0 && stbi_write_jpg(argv[3],w,h,4,q.data(),93); }); dev->endFrame();
     std::printf("%s %dx%d, eye %.1f m up%s%s; %.1f MB of forms, %.2f million triangles, %zu calls\n",argv[3],w0,h0,f.altitude,dev->lastError().empty() ? "" : ", ",std::string(dev->lastError()).c_str(),layer.bytes()/1e6,layer.triangles()/1e6,layer.calls()); return saved ? 0 : 1;

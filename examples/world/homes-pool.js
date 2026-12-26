@@ -9,16 +9,16 @@
 // gets in the end does not depend on their computer, only how soon. The tries of who is being flown to go first, and the first of them before the second.
 (() => {
 'use strict';
-const TRIES = 8, FORMS = 3, LINE = 6, MOST = 60;      // tries at a house; forms of them that a place shows; orders in line; places kept
+const TRIES = 5, LINE = 6, MOST = 60;      // forms of a house that a place has, a search for each; orders in line; places kept
 const once = q => new Promise(ok => { q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => ok(null); });
 const join = list => { const all = new Uint8Array(list.reduce((n, a) => n + a.length, 0)); let at = 0; for (const a of list) { all.set(a, at); at += a.length; } return all; };
 /// Those of a village are of one worth: what a try left far behind the best is not built. The same tries give the same houses in whatever order they ended.
-const good = tries => { const by = tries.filter(t => t.house).sort((a, b) => b.found - a.found || a.k - b.k); return by.filter(t => t.found > by[0].found * .6).slice(0, FORMS); };
-/// Cores for it: a page needs one for its pictures and some for the ground. On a phone memory and warmth count for more.
-const cores = (lean, n = navigator.hardwareConcurrency || 4) => lean ? (n > 4 ? 2 : 1) : Math.max(1, Math.min(8, Math.floor(n * .75) - 1));
+const good = tries => { const by = tries.filter(t => t.house).sort((a, b) => b.found - a.found || a.k - b.k); return by.filter(t => t.found > by[0].found * .2); };
+/// Cores for it: a page needs one for its pictures and some for the ground. On a phone one: each takes some 50 MB, and it gets warm.
+const cores = (lean, n = navigator.hardwareConcurrency || 4) => lean ? 1 : Math.max(1, Math.min(8, Math.floor(n * .75) - 1));
 
 window.GenesisHomesPool = ({ at = '', pair = '', wasm = null, lean = false, count = cores(lean), tries = TRIES, trials = 0 } = {}) => {
-  let base = null, next = 0, still = false, idle = 0; const orders = [], crew = [], keys = new Map(), store = () => base = base || new Promise(ok => { try { const q = indexedDB.open('genesis.homes', 1); q.onupgradeneeded = () => q.result.createObjectStore('homes', { keyPath: 'key' }); once(q).then(ok); } catch (_) { ok(null); } });      // no room for it in this browser: they are looked for anew
+  let base = null, next = 0, still = false, idle = 0; const orders = [], crew = [], keys = new Map(), store = () => base = base || new Promise(ok => { try { const q = indexedDB.open('genesis.homes', 1); q.onupgradeneeded = () => q.result.createObjectStore('homes', { keyPath: 'key' }); once(q).then(b => { if (b) b.onversionchange = () => b.close(); ok(b); }); setTimeout(ok, 2000, null); } catch (_) { ok(null); } });      // no room for it in this browser: they are looked for anew; a store that does not open holds nobody up
   const kept = async key => { const b = await store(); try { return b && await once(b.transaction('homes').objectStore('homes').get(key)); } catch (_) { return null; } };
   const keep = async o => { const b = await store(); if (b) try { const s = b.transaction('homes', 'readwrite').objectStore('homes'), row = { key: o.key, tries: [...o.done.values()], when: Date.now() }, all = await once(s.getAllKeys()); s.put(row); if (all && all.length >= MOST) { const rows = await once(s.getAll()); if (rows) rows.filter(r => r.key !== o.key).sort((a, b) => b.when - a.when).slice(MOST - 1).forEach(r => s.delete(r.key)); } } catch (_) {} };
   const show = o => { const list = good([...o.done.values()]), over = o.done.size >= tries; if (list.length) { o.shown = true; o.tell({ houses: join(list.map(t => t.house)), stage: over ? 'done' : 'some' }); } else if (over) o.tell({ stage: 'none' }); };
@@ -30,7 +30,7 @@ window.GenesisHomesPool = ({ at = '', pair = '', wasm = null, lean = false, coun
   const heard = (c, m) => {
     if (m.dead !== undefined) return lost(c, m.dead); if (m.key !== undefined) { const f = keys.get(m.key); keys.delete(m.key); if (m.why) console.warn('homes: ' + m.why); return f && f(m.name || ''); } const j = c.job; if (!j || m.job !== j.id) return; const o = j.o;
     if (m.plot) { if (!o.shown) o.tell({ plot: m.plot }); return; } if (m.early) { if (!o.shown) { o.shown = true; o.tell({ houses: m.early, stage: 'early' }); } return; } c.job = null; if (m.why) { if (++o.failed > 2) { end(o); o.tell({ stage: 'none', why: m.why }); } return pump(); } if (m.stopped) return pump();
-    o.done.set(j.k, { k: j.k, found: m.found, house: m.house }); keep(o); show(o); if (o.done.size >= tries) end(o); pump();
+    api.heap = Math.max(api.heap, m.heap || 0); o.done.set(j.k, { k: j.k, found: m.found, house: m.house }); keep(o); show(o); if (o.done.size >= tries) end(o); pump();
   };
   const pump = () => {
     clearTimeout(idle); const want = line(), first = want[0]; let open = 0; for (const o of want) for (let k = 0; k < tries; k++) if (!o.done.has(k)) ++open; while (crew.length < Math.min(count, open)) hire();
@@ -43,14 +43,14 @@ window.GenesisHomesPool = ({ at = '', pair = '', wasm = null, lean = false, coun
   const begin = async o => { const name = await named(o); if (!orders.includes(o)) return; if (!name) { end(o); o.tell({ stage: 'nobody' }); return pump(); } const key = name + '.' + o.year + (trials ? '.' + trials : ''), had = await kept(key); if (!orders.includes(o)) return; o.key = key; if (had) for (const t of had.tries) if (t.k < tries) o.done.set(t.k, t); if (o.done.size) show(o); if (o.done.size >= tries) end(o); pump(); };
   const pause = () => { if (still === document.hidden) return; still = document.hidden; for (const c of crew) c.w.postMessage({ pause: still }); }; document.addEventListener('visibilitychange', pause); still = document.hidden;
   const leave = o => { if (!orders.includes(o) || o.rank) return; o.tell = () => {}; o.rank = 2; if (lean) { end(o); for (const c of crew) if (c.job && c.job.o === o) { c.job.out = true; c.w.postMessage({ stop: true }); } } pump(); };
-  return {
-    count, tries,
+  const api = {
+    count, tries, heap: 0,      // heap: the most memory one of them took, bytes
     ask({ numbers, who = '', year = 0, ahead = false }, tell = () => {}) {
       const same = orders.find(o => o.numbers === numbers && o.who === who && o.year === year); if (same) { if (!ahead) { same.tell = tell; same.rank = 0; same.shown = false; if (same.done.size) show(same); pump(); } return { leave: () => ahead || same.tell !== tell || leave(same) }; }
       const o = { id: ++next, numbers, who, year, rank: ahead ? 1 : 0, tell, key: '', done: new Map(), shown: false, failed: 0 }; orders.push(o);
       const last = orders.filter(o => o.rank).sort((a, b) => b.rank - a.rank || a.id - b.id); while (orders.length > LINE && last.length) { const x = last.shift(); if (x !== o) end(x); } begin(o); return { leave: () => ahead ? undefined : leave(o) };
     },
-    close() { orders.length = 0; document.removeEventListener('visibilitychange', pause); for (const c of crew.splice(0)) { c.off = true; c.w.terminate(); } }
-  };
+    close() { orders.length = 0; clearTimeout(idle); if (base) base.then(b => b && b.close()); document.removeEventListener('visibilitychange', pause); for (const c of crew.splice(0)) { c.off = true; c.w.terminate(); } }
+  }; return api;
 };
 })();
