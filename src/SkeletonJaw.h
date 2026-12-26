@@ -19,12 +19,15 @@ struct Teeth { Bites kind=Bites::none; int each=0; double fang=0, thick=0, crown
 /// Radius of a cone that stands `far` out of the jaw and is pushed from the side with `side` N at its tip.
 inline double cone(double far, double side) { return std::cbrt(4*side*far*3/(kPi*kTooth)); }
 
+/// GIVEN(jaw-lip): the lips of a shut mouth cover a tooth as deep as six tenths of the radius of the head; by lions, whose fangs of 6 cm do not show.
+inline double lip(const soma::Body& b) { return .6*std::sqrt(b.rods[std::size_t(b.mouth.rod)].wideA*b.rods[std::size_t(b.mouth.rod)].highA); }
+
 inline Teeth teeth(const soma::Body& b) {
-    Teeth o; const auto& m=b.mouth; if (m.jaws<1 || m.bite<=0 || m.wide<=0 || b.rods.empty()) return o; const auto& d=b.life.diet; const double grass=d[3], leaves=d[4], seeds=d[5], meat=d[6], other=d[0]+d[1]+d[2], most=std::max({grass,leaves,seeds,meat}); if (other>most) return o;      // Descent.h: Food. Slime, mud and motes are not bitten
+    Teeth o; const auto& m=b.mouth; if (m.jaws<1 || m.bite<=0 || m.wide<=0 || b.rods.empty()) return o; const auto& d=b.life.diet; const double grass=d[3], leaves=d[4], seeds=d[5], meat=d[6], other=d[0]+d[1]+d[2], most=std::max({grass,leaves,seeds,meat}); if (other>most || most<=0) return o;      // Descent.h: Food. Slime, mud and motes are not bitten
     o.row=std::max(.9*m.wide,1e-9); const double years=std::max(b.life.spanY,.1), gape=std::max(m.gape,.2*m.wide);
     if (most==meat) { o.kind=Bites::holds; o.fang=.45*gape; o.thick=cone(o.fang,.3*m.bite/2); if (o.thick>.35*o.fang) { o.fang=std::sqrt(12*.15*m.bite/(kPi*kTooth*.35*.35*.35)); o.fang=std::min(o.fang,.45*gape); o.thick=.35*o.fang; } o.crown=.4*o.fang; o.broad=.6*o.thick; o.each=std::clamp(int(o.row/(2.6*o.broad)),3,30); }      // GIVEN(jaw-twist): three tenths of the bite go sideways, on two fangs
     else { o.kind=most==grass ? Bites::grinds : most==seeds ? Bites::cracks : Bites::crops; const double wears=most==grass ? 3e-3 : most==seeds ? 1e-3 : 7e-4; o.broad=std::max(std::sqrt(m.bite/(8*3e7)),.03*o.row); o.crown=std::min(wears*std::min(years,30.)+.6*o.broad,.5*gape+o.broad); o.each=std::clamp(int(o.row/(2.2*o.broad)),2,14); }      // GIVEN(jaw-wear): grass takes 3 mm of a tooth a year, seeds 1, leaves .7
-    const double lip=.22*std::sqrt(b.rods[0].wideA*b.rods[0].highA); o.shows=o.fang>lip; return o; }      // GIVEN(jaw-lip): a lip is as deep as a fifth of the radius of the head
+    o.shows=o.fang>lip(b); return o; }
 
 /// What a leg stands on: load: N at its peak; soil: Pa the ground carries (ground()). radius: of the whole sole, m; hoof: thickness of a plate of horn that spreads the load over it, m; a pad of flesh is as wide and spreads it by itself.
 struct Sole { double radius=0, hoof=0; };
