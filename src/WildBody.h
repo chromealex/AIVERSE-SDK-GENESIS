@@ -17,8 +17,8 @@ inline double frogHead(const Stand& u, V p) {
     d=melt(d,rod(q,{.055,.075-.03*F,.190},{.075,-.030,.345+M},.090,.060),.09);                                                                    // two low ridges from the eyes to the nose
     d=melt(d,egg(p,{0,u.low-.085,.075+.4*M},{.355*W,.125,.330+.6*M}),.060); d=melt(d,egg(p,{0,-.330,-.060},{.300*W,.230,.270}),.15);                 // the lower jaw, and the throat behind it
     if (w.sac>0) d=melt(d,egg(p,{0,u.low-.215-.035*w.sac,.110},{(.215+.080*w.sac)*W,.110+.085*w.sac,.165+.095*w.sac}),.070);                        // the bag he calls with
-    d=melt(d,egg(q,{e.x-.012,e.y-.020,e.z-.015},{B*1.58,B*(1.46+.16*w.domes),B*1.66}),.060);                                                         // the hill an eye sits on
-    d=melt(d,rod(q,{e.x-B*.9,e.y+B*.95,e.z+B*.9},{e.x+B*1.25,e.y+B*.80,e.z-B*.4},.012+.020*std::max(0.,u.stern),.012),.045);                          // its upper rim
+    d=melt(d,egg(q,{e.x-.012,e.y-.020,e.z-.015},{B*1.62,B*(1.56+.10*w.domes),B*1.70}),.060);                                                         // the hill an eye sits on
+    { const double r=.010+.018*std::max(0.,u.stern); const V top{e.x-B*.10,e.y+B*.98,e.z+B*.66}; d=melt(d,rod(q,{e.x-B*.95,e.y+B*.62,e.z+B*.62},top,.006,r),.050); d=melt(d,rod(q,top,{e.x+B*1.05,e.y+B*.62,e.z+B*.05},r,.006),.050); }                  // its upper rim
     if (w.glands>0) d=melt(d,egg(q,{.275*W,.045,-.235},V{.068,.056,.165}*(.7+.45*w.glands)),.040);
     if (w.ridges>0) d=melt(d,rod(q,{e.x-.02,e.y-.03,e.z-B*1.5},{.165*W,-.02,-.440},.020*w.ridges,.026*w.ridges),.045);
     d=carve(d,egg(q,{.356*W,-.040,-.085},{.020,.066,.060}),.022);                                                                                  // the hollow of the ear drum
@@ -177,7 +177,7 @@ inline Dot wildTan(const Body& b, V P, V N, const Sheet& s, double u, double v, 
         if (on) {
             const double a=round_(q), L=gapeLine(U,a), in=gapes(U,a), d=y-L; const auto fold=[&](double k, double by, double to) { high+=by*k; dark=std::max(dark,to*k); };
             C=mix(C,g.belly,.65*smooth(.10,-.02,d)*smooth(1.4,1.1,a)); if (w.bars>0) C=mix(C,g.mark,.85*w.bars*smooth(.30,.60,std::sin(a*13+.8*mid))*smooth(.115,.075,std::fabs(d-.02))*in); C=mix(C,mix(f.blood,g.belly,.5),.30*in*smooth(.050,.024,std::fabs(d)));
-            fold(in*smooth(.0085,.0030,std::fabs(d)),-5.,.90); { const double end=std::hypot(a-w.gape-.01,d*2.4); fold(smooth(.26,.10,end)*std::pow(.5+.5*std::cos(std::atan2(d*2.4,a-w.gape)*9+mid),3.),-3.,.30); }
+            fold(in*smooth(.0085,.0030,std::fabs(d)),-5.,.90); { const double end=std::hypot(a-w.gape-.01,d*2.4); fold(smooth(.02,.09,end)*smooth(.30,.12,end)*smooth(-.02,.06,a-w.gape)*std::pow(.5+.5*std::cos(std::atan2(d*2.4,a-w.gape)*5+mid+7*end),2.),-1.5,.20); }
             for (int i=0;i<4;++i) fold(bell(d-.052-.024*i-.010*mid,.0062)*smooth(.25,.5,a)*smooth(1.35,1.,a)*(1-.2*i),-2.2*U.folds,.20*U.folds);      // lines above the lip
             // The throat: folds that let the bag out, across it and down.
             { const double t=smooth(L-.05,L-.13,y)*smooth(-.35,.0,q.z), pleat=std::sin(std::atan2(q.x,q.z+.25)*34+1.1*mid+3*y); fold(t*w.pleats*std::pow(.5+.5*pleat,3.),-3.4,.28); fold(t*std::pow(.5+.5*std::sin(y*120+1.6*mid+a*3),4.)*(1-.5*w.sac),-2.4,.22); C=mix(C,mix(f.blood,g.belly,.62),.28*t*w.sac); const double vein=smooth(.07,.015,std::fabs(noise(S*.09,51))); C=mix(C,mix(f.blood,g.mark,.4),.30*t*w.sac*vein); high+=1.2*t*w.sac*vein; }
