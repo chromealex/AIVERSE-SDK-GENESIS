@@ -25,6 +25,7 @@ static std::vector<Known> earth() {
     put("desert lizard",body(.05,0,4,.3,.8),desert,reptile(),"scales"); put("rattlesnake",body(1,0,1,1,.5),desert,reptile(),"scales"); put("rain forest snake",body(1,0,1,1,.5),jungle,reptile(),"scales"); { auto* k=put("crocodile",body(300,0,4,.4,.2),land(27,.1,2,.4,.4),reptile(),"plates scales"); k->p.shore=.6; } { auto* k=put("tortoise",body(3,0,.15,.1,.9),savanna,reptile(),"plates"); k->b.hunterKg=50; k->b.years=30; }
     put("frog",body(.03,0,1.5,0,.8),jungle,bare(),"slime skin")->p.shore=.4; { auto* k=put("tree frog",body(.01,0,1.5,0,.8),jungle,bare(),"slime skin"); k->b.night=1; } put("salamander",body(.02,0,.3,.2,.8),wood,bare(),"slime skin")->b.night=.8; put("slug",body(.01,0,.002,1,.5),wood,bare(),"slime")->b.night=.7; { auto* k=put("earthworm",body(.004,0,.01,1,.6),wood,bare(),"slime skin"); k->b.night=.9; k->p.dry=0; }
     put("eel",body(1,0,1,.3,.5),water(14,5),bare(),"slime")->p.open=0; { auto* k=put("carp",body(2,0,2,0,.7),water(15,2),bare(),"slime scales"); k->b.years=5; k->p.open=0; } put("mackerel",body(.5,0,6,0,.9),water(14,15),bare(),"slime scales skin");
+    for (auto& k:a) for (const char* q:{"mouse","fox","mole","armadillo"}) if (std::string(k.name).find(q)!=std::string::npos) k.b.cloth=kBurrow;
     return a; }
 
 /// Fifteen more, written down on 26 December 2026 before the rule was first asked about them; nothing in Cloak.h was set by them. How many come out right is told, not asked for.
@@ -51,6 +52,15 @@ static std::vector<Known> fresh() {
     { auto* k=put("chameleon",body(.1,0,.4,.1,.8),jungle,reptile(),"scales"); k->b.leaves=.9; } { auto* k=put("snapping turtle",body(20,0,1,.3,.3),water(18,2),reptile(),"plates"); k->b.years=20; k->p.open=0; }
     { auto* k=put("sturgeon",body(50,0,3,.2,.2),water(12,8),fish,"scales plates"); k->p.open=0; k->b.years=5; } { auto* k=put("trout",body(.7,0,4,0,.7),water(10,2),fish,"scales slime"); k->p.open=0; k->b.years=5; } { auto* k=put("newt",body(.008,0,.4,.2,.6),water(12,.5),bare(),"skin slime"); k->p.open=0; k->p.shore=.6; }
     return a; }
+/// Twelve that live in holes, written down after the hole was put in for the armadillo (kBurrow) and before they were asked.
+static std::vector<Known> holes() {
+    std::vector<Known> a; const auto put=[&](const char* n, Beast b, Place p, Hide f, const char* c, double hunterKg=0) { b.seed=std::uint64_t(a.size()+301)*7919; b.cloth=kBurrow; b.hunterKg=hunterKg; a.push_back({n,b,p,f,c}); return &a.back(); };
+    const Place savanna=land(25,.6,3,.1,.7), jungle=land(26,0,1,.85,.3), wood=land(9,.2,10,.6,.4), steppe=land(8,.5,13,0,.8);
+    put("badger",body(12,1,8,.4,.2),wood,beast(),"fur")->b.night=.9; put("rabbit",body(2,1,15,.2,.9),steppe,beast(),"fur"); put("marmot",body(5,1,5,.3,.6),land(2,.4,12,0,.8),beast(),"fur"); put("wombat",body(27,1,11,.4,.2),land(14,.4,6,.4,.5),beast(),"fur")->b.night=.8;
+    put("aardvark",body(55,1,8,.4,.3),savanna,beast(),"skin fur",120)->b.night=1; put("ground squirrel",body(.6,1,5,.3,.8),steppe,beast(),"fur"); put("giant armadillo",body(35,1,4,.4,.4),land(26,.2,2,.5,.5),beast(),"plates",80)->b.night=1; put("fairy armadillo",body(.1,1,1,.6,.6),land(16,.9,9,0,.1),beast(),"plates fur",5)->b.night=1;
+    put("tuatara",body(.7,0,2,.3,.4),land(12,.2,4,.5,.4),reptile(),"scales")->b.night=.6; { auto* k=put("gopher tortoise",body(4,0,.2,.3,.4),land(21,.3,7,.3,.6),reptile(),"plates",15); k->b.years=20; }
+    { Beast b=body(.17,1,18,.1,.6); b.flies=true; b.bodyC=40; put("burrowing owl",b,steppe,bird(),"feathers"); } put("blind snake",body(.02,0,.3,1,.4),jungle,reptile(),"scales")->b.night=1;
+    return a; }
 /// A beast that swims today comes from one that lived on the shore: the sea was not entered in one step.
 static Hide wears(const Known& k) { Hide h=k.from; if (k.b.warm>0 && k.p.depth>=0) { Place shore=k.p; shore.depth=-1; shore.shore=.3; h=grow(h,k.b,shore,40); } return grow(h,k.b,k.p,80); }
 
@@ -58,7 +68,7 @@ int main(int argc, char**) {
     int wrong=0, all=0; for (const auto& k:earth()) { const Hide h=wears(k); const auto own=std::string(name(kind(h,k.b))); const bool ok=std::string(k.cover).find(own)!=std::string::npos; ++all; wrong+=!ok; const Loss l=loss(h,k.b,k.p);
         std::printf("%-18s %-8s %s hair %6.2f mm dense %.4f branch %.2f horn %7.1f um wax %.2f slime %5.1f um | heat %.2f water %.2f breath %.2f rubs %.2f germs %.2f bites %.2f weight %.2f drag %.2f grown %.2f sun %.2f\n",k.name,own.c_str(),ok ? "  " : "??",h.hair*1e3,h.dense,h.branch,h.horn*1e6,h.wax,h.slime*1e6,l.heat,l.water,l.breath,l.rubs,l.germs,l.bites,l.weight,l.drag,l.grown,l.sun); }
     const auto hex=[](const RGB& c) { char t[8]; const auto s=[](double v) { return int(255*(v<=.0031308 ? 12.92*v : 1.055*std::pow(v,1/2.4)-.055)+.5); }; std::snprintf(t,sizeof t,"%02x%02x%02x",s(c[0]),s(c[1]),s(c[2])); return std::string(t); };
-    if (argc>1) for (const auto& k:earth()) { const Hide h=wears(k); const auto c=paint(k.b,k.p,h); std::printf("COL %-18s %s %s %s %s %-8s %.2f %.3f %.2f sign %.3f seen %.2f takes %.2f %s\n",k.name,hex(c.back).c_str(),hex(c.belly).c_str(),hex(c.mark).c_str(),hex(c.sign).c_str(),name(c.marks),c.contrast,c.grain,c.share,c.signShare,c.seen,c.takes,name(c.aim)); }
+    if (argc>1) for (const auto& k:earth()) { const Hide h=wears(k); const auto c=paint(k.b,k.p,h); std::printf("COL %-18s %s %s %s %s iris %s horn %s blood %s %-8s %.2f %.3f %.2f sign %.3f seen %.2f takes %.2f %s\n",k.name,hex(c.back).c_str(),hex(c.belly).c_str(),hex(c.mark).c_str(),hex(c.sign).c_str(),hex(c.iris).c_str(),hex(c.horn).c_str(),hex(c.blood).c_str(),name(c.marks),c.contrast,c.grain,c.share,c.signShare,c.seen,c.takes,name(c.aim)); }
     const auto told=[](const std::vector<Known>& list, const char* what) { int right=0; for (const auto& k:list) { const auto own=std::string(name(kind(wears(k),k.b))); const bool ok=std::string(k.cover).find(own)!=std::string::npos; right+=ok; if (!ok) std::printf("%-18s %-8s ?? %s\n",k.name,own.c_str(),k.cover); } std::printf("%d of %d right: %s\n",right,int(list.size()),what); return right; };
-    told(held(),"the first fifteen, 5 when they were first asked"); const int blind=told(fresh(),"asked once, after the last change");
-    std::printf("%d of %d as on the Earth\n",all-wrong,all); return argc>1 ? 0 : wrong>4 || blind<11; }
+    told(held(),"the first fifteen, 5 when they were first asked"); const int holed=told(holes(),"who sleeps in a hole"); const int blind=told(fresh(),"asked once, after the last change");
+    std::printf("%d of %d as on the Earth\n",all-wrong,all); return argc>1 ? 0 : wrong>4 || blind<11 || holed<9; }

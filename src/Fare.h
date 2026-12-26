@@ -19,6 +19,7 @@ enum Bit : int { Sown=1, Led=2, Lamp=4, Beast=8 }; inline constexpr int kWays=16
 // GIVEN(leaf): what a leaf keeps, what a beast leaves and how fast ground rests, after the fields of the Earth; to come out of the leaves, beasts and soils of each planet.
 constexpr double kLeaf=.0045;        // share of the light of a whole year that is bound and not breathed away: a good field; the best leaf in lamplight ten times that
 constexpr double kYearHand=8e8;      // J of a year of bare hands
+constexpr double kBare=.001;        // less of the land than this bears anything: there is nothing to begin with. Whoever has one green valley in a hundred can begin there.
 struct Field { No no=No::None; double most=0, work=0, tilledM2=0, watts=0; int living=0, fine=0; };      // tilledM2: open ground for one fed; watts: of current for one fed
 
 /// Share of the plant that is eaten. Wild seed: some hundredths; after some thousands of years of choosing nearly half, for it has to stand and to breathe as well.
@@ -29,12 +30,14 @@ inline double worked(double living) { return std::min(1.,.03*dmath::exp(.4054651
 inline Field field(const nation::Ground& g, double landM2, double areaM2, int way, bool sea, double living, double foodW, double soil=1) {
     Field f; const bool sown=way&Sown, led=way&Led, lamp=way&Lamp, beast=way&Beast; const auto deny=[&](No n) { if (f.no==No::None) f.no=n; };
     if ((led && (!sown || sea || lamp)) || (lamp && (!sown || sea || beast)) || (beast && (sown || sea))) { f.no=No::Senseless; return f; }
-    const double light=1361*g.flux/4*(1-.6*g.cloud), plant=light*kLeaf;      // W/m2 that become plant where water and warmth are enough
+    const double light=g.sunW(), plant=light*kLeaf;      // W/m2 that become plant where water and warmth are enough
+    if (g.abode!=nation::Abode::Land && (sea || led || beast)) { f.no=No::Absent; return f; }      // all about them is one place, and nothing there grazes on grass
+    if (g.wildFed>0 && !lamp) { f.most=sown ? g.mostFed : g.wildFed; if (f.most<=0) deny(No::Absent); f.living=sown ? 1 : 0; f.work=sown ? .2+.3 : 0; return f; }      // nets hung into rising water: a barn and the ropes
     if (!sown && !beast) {      // gathered: one part in a thousand can be eaten, one in a hundred is found in time. The shore is found better and feeds those who stand on it even where the land is bare.
-        f.most=(landM2*.35*g.grow+g.sea*areaM2*.05*.02)*plant*1e-5/foodW; if (sea) f.most=g.sea*areaM2*.05*.4*plant*1e-5/foodW; if (g.grow<.02 && g.sea<=0) deny(No::Absent); if (sea && g.sea<.02) deny(No::Absent); f.living=sea ? 2 : 0; return f;
+        f.most=(landM2*.35*g.grow+g.sea*areaM2*.05*.02)*plant*1e-5/foodW; if (sea) f.most=g.sea*areaM2*.05*.4*plant*1e-5/foodW; if (g.grow<kBare && g.sea<=0) deny(No::Absent); if (sea && g.sea<.02) deny(No::Absent); f.living=sea ? 2 : 0; return f;
     }
     if (beast) {      // grass that nobody can eat, a tenth of it grazed, half a hundredth of that comes back as milk and meat: some thirty hectares for one fed. It needs no plough and dry land will do, but half a dozen big beasts for every one who is fed have to be caught and raised first, a tenth of a year each.
-        f.most=landM2*.6*std::sqrt(g.grow)*g.grow*plant*.1*.005*soil/foodW; if (g.grow<.02) deny(No::Absent); f.living=1; f.work=.65; return f;
+        f.most=landM2*.6*std::sqrt(g.grow)*g.grow*plant*.1*.005*soil/foodW; if (g.grow<kBare) deny(No::Absent); f.living=1; f.work=.65; return f;
     }
     const double e=eaten(living), share=worked(living); f.living=sea ? 3 : 1;
     if (lamp) {      // light where it is wanted and as much as a leaf can take: ten times what a field keeps of it; half of the current becomes light
@@ -44,7 +47,7 @@ inline Field field(const nation::Ground& g, double landM2, double areaM2, int wa
     if (sea) { if (g.sea<.02) deny(No::Absent); ground=g.sea*areaM2*.05*.4*.5; dig=1.6; }      // weed on ropes and rafts
     else if (led) {      // the rivers carry a third of the rain; half of that can be led away. A ditch has to be true to a hand in a hundred metres.
         const double lacks=.65-g.rainMm/1000; if (lacks<=0) { f.no=No::Senseless; return f; } if (g.rainMm<20 || g.warmC<2 || g.warmC>60) deny(No::Absent); const double wet=landM2*g.rainMm/1000/3*.5/lacks; ground=std::min(wet,landM2*.35*std::max(.6-g.grow,0.)); f.fine=reach::fine(1e-3); ditch=.06*23/3000;
-    } else if (g.grow<.02) deny(No::Absent);
+    } else if (g.grow<kBare) deny(No::Absent);
     f.watts=0; const double bound=plant*soil*(led ? .8 : 1); f.most=ground*share*bound*e/foodW; f.tilledM2=foodW/(bound*e);
     // Who eats ten times as much also has ten times the strength (both go with the power of the body, 3/4 of its weight), so a year of its hands moves ten times the soil.
     // Ground is cleared and turned once with great work: a spade deep, 0.15 m of soil of some 2e5 Pa, four times over for roots and stones. Then the barn and the way to it.

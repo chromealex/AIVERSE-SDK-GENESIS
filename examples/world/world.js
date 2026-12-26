@@ -724,6 +724,7 @@ async function mount(canvas, o) {
       if (m.verdant !== undefined) { const f = turning.get(m.verdant); if (f) f(w); return; }
       if (m.marsh !== undefined) { const f = sought.get('marsh'); sought.delete('marsh'); if (f) f(m.place); return; }
       if (m.shoal !== undefined) { const f = sought.get('shoal'); sought.delete('shoal'); if (f) f(m.place); return; }
+      if (m.heap && (m.housed !== undefined || m.township !== undefined)) { w.heap = m.heap; w.fresh = w.fresh || 1; }      // swollen before its first piece of ground: that is no measure of a fresh one
       if (m.housed !== undefined) { const f = sought.get('form ' + m.housed); sought.delete('form ' + m.housed); if (f) f(m); return; }
       if (m.village !== undefined) { const f = sought.get('village'); sought.delete('village'); if (f) f(m); return; }
       if (m.township !== undefined) { const f = sought.get('township'); sought.delete('township'); if (f) f(m); return; }
@@ -883,7 +884,9 @@ async function mount(canvas, o) {
   // Trees: models and pictures of plants/, each once for all planets.
   const plants = {}, once = (name, load) => plants[name] || (plants[name] = load().catch(e => { delete plants[name]; throw e; }));
   const etc = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status); return new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); };
-  const treeFile = name => fetch(HERE + 'plants/' + name + '.bin').then(r => { if (!r.ok) throw new Error(name + ': ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(); });
+  // The model of a plant made here is a megabyte or two and has no file to come from again: on a phone the page keeps it packed for whoever comes near.
+  const herbarium = new Map(), press_ = async (name, bin) => { herbarium.set(name, await new Response(new Blob([bin]).stream().pipeThrough(new CompressionStream('deflate'))).blob()); };
+  const treeFile = name => herbarium.has(name) ? new Response(herbarium.get(name).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer() : fetch(HERE + 'plants/' + name + '.bin').then(r => { if (!r.ok) throw new Error(name + ': ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(); });
   // On a phone the models of trees and animals are opened one after another, whatever came first: a heap never gets smaller, and nine trees and three animals unpacked side by side
   // had left it fifty megabytes larger for good (the way down to the dinosaurs, Dec 25 2026). A computer opens them all at once.
   let last = Promise.resolve(); const inTurn = f => { if (!o.lean) return f(); const p = last.then(f); last = p.catch(() => {}); return p; };
@@ -922,7 +925,7 @@ async function mount(canvas, o) {
           const { bin, pictures, sides } = await sown[i], parts = ['-leaves', '-relief', '-rind', '-ridges'].map(k => name + k);
           for (const [k, p] of parts.entries()) await gently(() => heapText(p, n => heap(pictures[k], a => M._world_wood_picture(n, sides[k], sides[k], a, k > 1 ? 1 : 0))));
           await gently(() => heapText(JSON.stringify({ name, leaves: parts[0], relief: parts[1], bark: parts[2], rind: parts[3] }), t => heap(bin, a => M._world_wood_model(t, a, bin.byteLength))));
-          await limbs(name);
+          await limbs(name); if (o.lean) await press_(name, bin);
         }); sown[i] = null;
       } catch (e) { sown[i] = null; if (!i && !under) throw e; console.warn('world: ' + name + ': ' + e.message); }
       if (i + 1 >= first && ((i + 1 - first) % 4 === 0 || i + 1 === names.length)) M._world_wood_start(body);
@@ -1156,7 +1159,8 @@ async function mount(canvas, o) {
   const planetOf = async id => { const all = (await systems()).filter(q => within(q, id)), v = view.others[id], q = all.find(q => v && q.star.id === v.star) || all[0]; return q ? [q, within(q, id)] : [null, null]; };       // a page may bring a system that systems.json knows under another star
   /// The search for houses on the cores that can be spared, begun with the first who asks (homes-pool.js). A century builds alike: whoever turns the years does not wait for each.
   let homing = null; const homesPool = () => homing = homing || (window.GenesisHomesPool ? Promise.resolve() : script(HERE + 'homes-pool.js' + PAIR)).then(() => window.GenesisHomesPool({ at: HERE, pair: PAIR, wasm: compiled('homes.wasm'), lean: !!o.lean })).catch(e => { homing = null; throw e; });
-  const manner = (p, who, year) => ({ numbers: JSON.stringify(p.numbers), who, year: Math.round(year / 100) * 100 });
+  const readied = async id => { try { const r = /^[\w-]+$/.test(id) && await fetch(HERE + 'ready/' + id + '.houses.gz' + PAIR); return r && r.ok ? new Uint8Array(await inflate(await r.arrayBuffer())) : null; } catch (_) { return null; } };
+  const manner = (p, who, year) => ({ numbers: JSON.stringify(who && window.GenesisOwn && who === window.GenesisOwn.who ? window.GenesisOwn.numbers(p.numbers) : p.numbers), who, year: Math.round(year / 100) * 100 });
   /// The ground alone, once for each: whoever asks again waits for the same one. The scene does not know of it yet.
   /// The stuffs of the walls of a settlement (Matter.h), once: they come one by one, until then the walls are plain.
   const walls = async () => { for (const n of M.UTF8ToString(M._world_settle_sheets()).split('\n').filter(Boolean)) try { const [form, look] = await Promise.all(['_form', '_look'].map(k => pixels(o.materials + n + k + '.webp'))); heap(new TextEncoder().encode(n + '\0'), a => heap(form.data, f => heap(look.data, l => M._world_settle_sheet(a, f, l)))); } catch (e) { console.warn('world: wall ' + n + ': ' + e.message); } };
@@ -1492,9 +1496,9 @@ async function mount(canvas, o) {
     /// asked for or folktown(null). Answers {people, carriers, lat, lon, radius}, null where nobody lives then. The first of a planet takes seconds.
     /// who: a visitor, by the word the page keeps for them (src/Own.h), '' for nobody in particular: their people build what they have come to by themselves, and those who live up in the trees
     /// have a village of their own (Village.h). Left out: whoever the numbers of the planet speak of (site/own.js), null: nobody, houses of the plan. It is looked for in the background,
-    /// ground marked out stands for a house until one is found, and a better one takes its place while nobody is near. homes: told of every step, {stage: 'plot', 'early', 'some', 'done' or 'none', town: as answered, a village may lie a little off}.
+    /// ground marked out stands for a house until one is found, and a better one takes its place while nobody is near. homes: told of every step, {stage: 'plot', 'ready', 'early', 'some', 'done' or 'none', town: as answered, a village may lie a little off}.
     async folktown(id, { year = 0, index = 0, way = -1, found = null, who, homes = null } = {}) {      // way: houses in the manner of another people (Manner of AbodePlan.h), of what lies here; found: a file of houses they came to by themselves (Found.h), as bytes
-      const turn = this.towning = {}, nothing = new Uint8Array(0), whole = but => { for (const [b, m] of [...dug]) if (b !== but && m.works.length) tell({ dig: b, works: nothing }); }; if (this.seeker) { this.seeker.leave(); this.seeker = null; } if (id === null) { whole(-1); return void M._world_settle(-1, 0, 0); } const body = names.indexOf(id); if (body < 0) return null; const [, p] = await planetOf(id); if (!p || !p.numbers) return null; const met = window.GenesisOwn ? window.GenesisOwn.numbers(p.numbers) : p.numbers, theirs = JSON.stringify(met); if (who === undefined) who = met.who || null;      // the history and the bodies are this visitor's own too (own.js)
+      const turn = this.towning = {}, nothing = new Uint8Array(0), whole = but => { for (const [b, m] of [...dug]) if (b !== but && m.works.length) tell({ dig: b, works: nothing }); }; if (this.seeker) { this.seeker.leave(); this.seeker = null; } if (id === null) { whole(-1); return void M._world_settle(-1, 0, 0); } const body = names.indexOf(id); if (body < 0) return null; const [, p] = await planetOf(id); if (!p || !p.numbers) return null; const met = window.GenesisOwn ? window.GenesisOwn.numbers(p.numbers) : p.numbers, theirs = JSON.stringify(met); if (who === undefined) who = met.who || '';      // the history and the bodies are this visitor's own too (own.js)
       for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 600 || this.towning !== turn) return null; await new Promise(ok => setTimeout(ok, 100)); }
       const settle = async found => {      // counted among the jobs of its worker, or a quiet page would let it go in the middle
         const w = pool.filter(w => !w.dead).at(-1); if (!w) return null; for (let k = 0; sought.has('township'); k++) { if (k > 600) return null; await new Promise(ok => setTimeout(ok, 100)); }      // always the same one: it keeps the history
@@ -1503,17 +1507,27 @@ async function mount(canvas, o) {
         if (!bytes || !heap(bytes, a => M._world_settle(body, a, bytes.length))) return null; this.walled ||= walls(); const mine = this.growing = {}; grow(seeds, rules, () => this.towning === turn && this.growing === mine); return this.townState();
       };
       if (who === null || found) return settle(found);
-      let stands = null, next = null, town = null, first; const say = stage => { if (homes) homes({ stage, town }); }, begun = new Promise(ok => { first = ok; setTimeout(ok, 30000); }), cores = await homesPool().catch(e => { console.warn('homes: ' + e.message); return null; }); if (this.towning !== turn) return null; if (!cores) return settle(null);
+      let stands = null, next = null, town = null, first; const say = stage => { if (homes) homes({ stage, town }); }, begun = new Promise(ok => { first = ok; setTimeout(ok, 120000); }), cores = await homesPool().catch(e => { console.warn('homes: ' + e.message); return null; }); if (this.towning !== turn) return null; if (!cores) return settle(await readied(id));
       // Whether they live up in the trees nobody tells the page: their village is reckoned, and where there is none their houses go to the plots of the plan.
       const village = async () => {
         const w = pool.filter(w => !w.dead).at(-1); if (!w) return null; for (let k = 0; sought.has('village'); k++) { if (k > 600) return null; await new Promise(ok => setTimeout(ok, 100)); }
         return (await new Promise(ok => { w.jobs++; sought.set('village', m => { w.jobs--; ok(m); }); w.postMessage({ village: body, numbers: theirs, moons: (p.moons || []).length, index, year: manner(p, who, year).year }); })).land;
       };
-      let w = null; const hears = m => { if (m.why) console.warn('homes: ' + m.why); if (m.plot || m.houses) next = { bytes: m.plot || m.houses, stage: m.plot ? 'plot' : m.stage }; else say(m.stage); first(); };
-      if (index) w = this.seeker = cores.ask(manner(p, who, year), hears); else w = this.seeker = cores.ask({ ...manner(p, who, year), village }, m => { if (m.stage !== 'nobody' && m.stage !== 'none') return hears(m); if (this.towning === turn && this.seeker === w) w = this.seeker = cores.ask(manner(p, who, year), hears); });
-      await begun; if (this.towning !== turn) return null; const put = async () => { const n = next; next = null; town = await settle(n && n.bytes) || town; if (town && n) say(stands = n.stage); else if (town) stands = 'plot'; return town; }; await put(); if (!town) return null;
+      const w = { of: null, later: null, late: null, over: false, leave() { for (const a of [this.of, this.later]) if (a) a.leave(); } }; this.seeker = w;
+      // The great houses of a later age (LaterYard.cpp) go behind those of the village in one file, with a mark of their own (Found.h): they stand in the districts round the old middle. Marked ground and a village in the trees stay as they are.
+      let base = null; const loose = b => new DataView(b.buffer, b.byteOffset, 4).getUint32(0, true) << 8 === 0x53414D00, whole_ = () => {
+        const l = w.late, stage = base.stage === 'done' && !w.over ? 'some' : base.stage; if (!l || base.stage === 'plot' || !loose(base.bytes)) return { ...base, stage };
+        const head = new Uint8Array(8 + 8 * l.length), v = new DataView(head.buffer), parts = [base.bytes, head, ...l.map(t => t.house)], bytes = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); v.setUint32(0, 0x3154414C, true); v.setUint32(4, l.length, true); l.forEach((t, i) => { v.setFloat32(8 + 8 * i, t.heads, true); v.setFloat32(12 + 8 * i, t.land, true); });
+        let at = 0; for (const p of parts) { bytes.set(p, at); at += p.length; } return { bytes, stage, late: l.length };
+      };
+      const hears = m => { if (m.why) console.warn('homes: ' + m.why); if (m.plot || m.houses) { base = { bytes: m.plot || m.houses, stage: m.plot ? 'plot' : m.stage }; next = whole_(); } else say(m.stage); first(); };
+      // Until the first of their own is found, houses that were reckoned beforehand for this planet and a visitor who does not exist (tools/world/ready.mjs) stand where only the ground would be marked out.
+      const ready = year < -2000 ? Promise.resolve(null) : readied(id), ground = async m => { if (!m.plot) return hears(m); const r = await ready; if (next || stands || this.seeker !== w) return; hears(r ? { houses: r, stage: 'ready' } : m); };
+      const asked = index ? cores.ask(manner(p, who, year), ground) : cores.ask({ ...manner(p, who, year), village }, m => { if (m.stage !== 'nobody' && m.stage !== 'none') return hears(m); if (this.towning === turn && this.seeker === w) w.of = cores.ask(manner(p, who, year), ground); }); w.of ||= asked;
+      w.later = cores.ask({ ...manner(p, who, year), later: true }, m => { if (m.why) console.warn('homes: ' + m.why); if (m.later && m.later.length) { const homes = m.later.filter(t => t.kind === 'house'), last = Math.max(...homes.map(t => t.from)); w.late = homes.filter(t => t.from === last); } w.over = m.stage !== 'some'; if (base && this.seeker === w) next = whole_(); });
+      await begun; if (this.towning !== turn) return null; if (!next) { const r = await ready; if (r && !next) { base = { bytes: r, stage: 'ready' }; next = whole_(); } } let rose = false; const put = async () => { const n = next; next = null; rose ||= !!(n && n.late); town = await settle(n && n.bytes) || town; if (town && n) say(stands = n.stage); else if (town) stands = 'plot'; return town; }; await put(); if (!town) return null;
       const away = () => { const s = this.state(); if (s.body !== id) return true; const k = Math.PI / 180, c = Math.sin(s.lat * k) * Math.sin(town.lat * k) + Math.cos(s.lat * k) * Math.cos(town.lat * k) * Math.cos((s.lon - town.lon) * k); return s.distance > 4000 || Math.acos(Math.min(1, c)) * scene.bodies[body].radius > 4000; };
-      (async () => { while (this.towning === turn && this.seeker === w) { await new Promise(ok => setTimeout(ok, 1000)); if (this.towning === turn && next && (away() || stands === 'plot' && next.stage !== 'early')) await put(); if (!next && stands === 'done' && this.seeker === w) this.seeker = null; } })();
+      (async () => { while (this.towning === turn && this.seeker === w) { await new Promise(ok => setTimeout(ok, 1000)); if (this.towning === turn && next && (away() || (stands === 'plot' || stands === 'ready') && next.stage !== stands && next.stage !== 'early' || next.late && !rose)) await put(); if (!next && stands === 'done' && this.seeker === w) this.seeker = null; } })();
       return town;
     },
     /// The houses of a visitor's people looked for before anybody flies there, while nothing else is; nothing is put in the scene. folktown() finds them kept.
@@ -2128,6 +2142,8 @@ async function mount(canvas, o) {
     aside(k) { M._world_cosmos_aside(k); if (k !== 1 && k !== 3) { const g = canvas.getContext('webgl2'); if (g) g.held = 0; } return this; },
     /// The film stands or waits: a late picture is not seen, and the place behind it may have more of the card.
     stands(on) { M._world_cosmos_stands(on ? 1 : 0); return this; },
+    /// The words before the film are read on a black screen: there the longest programs of the ground draw for the first time.
+    titles(on) { M._world_cosmos_titles(on ? 1 : 0); return this; },
     /// The picture as it stands, laid over the scene: { fade() } lets it go once what is under it has been drawn. null: there is none.
     async melt() { const c = await still_(); if (c) c.lay(); return c; },
     /// No clouds over a place and `km` round it, whatever the age: { body, lat, lon, km }; null: the sky as it is.
@@ -2141,6 +2157,8 @@ async function mount(canvas, o) {
     /// The picture lies lower by a share of its height, near the ground too, where layout() has no say: 0 as usual.
     lower(share = 0) { M._world_lower(share); return this; },
     ride(q) { M._world_ride(names.indexOf(q.body), q.lat, q.lon, q.distance, q.tilt, q.heading); return this; },
+    /// The share k of the way from one ride to another, past everything between the two bodies: the camera of a film that never cuts.
+    between(a, b, k) { const of = q => [names.indexOf(q.body), q.lat, q.lon, q.distance, q.tilt || 0, q.heading || 0]; M._world_cross(...of(a), ...of(b), k); return this; },
     /// m: GenesisCosmos.moment(); spin: how fast the camera goes round by itself, radians a second.
     moment(m, spin = .02) { heap8(new Float64Array([m.years / 1e9, m.drawn ?? m.a, m.kelvin, m.growth, m.fog, m.relic, m.web, m.galaxy, m.cloud, m.early, m.far, m.farGalaxy, spin, m.bang, m.slide, m.near, m.stars, m.sky, m.lead, m.solar, ...(m.system || [])]), (p, n) => M._world_cosmos_set(p, m.system ? 1 : 0)); return this; },
     /// The hand in it: shares of the height, zoom as a factor of the distance; nothing: back to how the film shows it.

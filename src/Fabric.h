@@ -88,6 +88,7 @@ struct Place {
     double gravity=1, warm=17, cold=1, rain=800;    // of the Earth's; degrees C of the warm and the cold half of the year; mm a year
     double oxygenPa=21000, light=1;                 // of the air; of the star, the Earth 1
     std::uint64_t planet=1, site=1;                 // for what is drawn: which rock crops out, which ores there are
+    double airKgM3=1.225;                           // of the air at the ground: how fast rain falls and how hard the wind leans
 };
 /// What a people can make, where somebody has worked it out from its planet (Craftwork.h); otherwise the ages of kKinds and the oxygen of the air decide.
 struct Hands { bool told=false, heat=false, melt=false, glass=false, metal=false, film=false, carbon=false, copper=false, tin=false, cobalt=false, manganese=false, alight=false;

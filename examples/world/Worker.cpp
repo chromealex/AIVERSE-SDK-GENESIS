@@ -30,6 +30,7 @@
 #include "Made.h"
 #include "SeaMade.h"
 #include "Meadow.h"
+#include "CarriedTold.h"
 #include "NationLand.h"
 #include "MossBed.h"
 #include "../planet/Felled.h"
@@ -192,7 +193,7 @@ EMSCRIPTEN_KEEPALIVE int world_imagined_size(const planet::Imagined* o, int whic
 EMSCRIPTEN_KEEPALIVE const char* world_nation(const char* json, int length, int moons) {
     static std::string text; static constexpr const char* why[]{"place","young","never","limbs","taken"}; const std::string_view numbers(json,std::size_t(length)); const planet::Json n(numbers); made::B::Input in;
     if (!made::read(n,in)) return "{\"no\":\"beasts\"}";
-    const auto all=genesis::world::peopled(numbers,moons); text=genesis::world::allTold(all);
+    const auto all=genesis::world::peopled(numbers,moons); text=genesis::world::allTold(all,genesis::world::carriedTold(all));
     if (text.empty()) text=std::string("{\"no\":\"")+(all.under ? "deep" : why[std::size_t(all.no)])+"\"}"; return text.c_str();
 }
 EMSCRIPTEN_KEEPALIVE void world_imagined_drop(planet::Imagined* o) { delete o; }

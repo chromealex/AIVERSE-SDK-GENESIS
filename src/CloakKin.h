@@ -10,7 +10,7 @@ inline creature::Marks told(Marks m) { using M=creature::Marks; static constexpr
 inline creature::Cover told(Kind k) { using C=creature::Cover; return k==Kind::fur ? C::fur : k==Kind::feathers ? C::feathers : k==Kind::scales ? C::scales : k==Kind::plates ? C::plates : C::skin; }
 /// Lays the colours on the genome of a beast.
 inline void wear(creature::Genome& c, const Beast& b, const Hide& h, const Colours& k) {
-    c.base=tone(k.back); c.belly=tone(k.belly); c.mark=tone(k.mark); c.accent=tone(k.sign); c.marks=told(k.marks); c.contrast=k.marks==Marks::plain ? 0 : .95; c.grain=std::max(k.grain,.02*b.length); c.sign=k.signShare; c.gloss=k.gloss; (void)h; }
+    c.base=tone(k.back); c.belly=tone(k.belly); c.mark=tone(k.mark); c.accent=tone(k.sign); c.marks=told(k.marks); c.contrast=k.marks==Marks::plain ? 0 : .95; c.grain=std::max(k.grain,.02*b.length); c.sign=k.signShare; c.gloss=k.gloss; c.iris=tone(k.iris); c.claw=tone(k.horn); (void)h; }
 /// A hair with a good measure of the rusty dye and nothing else: how the beasts of one kind differ from one another.
 inline creature::V rust() { static const auto c=[] { detail::Paper p; p.scatters=1.6; p.own=.025; p.blood=0; Dyes d; d.rust=.9; return tone(detail::rgb(detail::Curves(p,460,Spectrum{},0).looks(d))); }(); return c; }
 } // namespace aiverse::genesis::cloak
