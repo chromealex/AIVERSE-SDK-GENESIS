@@ -586,9 +586,14 @@ struct Maker {
     bool stands(int c) const { return c>0 && chains[std::size_t(c)].foot>=0 && g.cover!=Cover::chitin; }
     static constexpr int kFootRows=20;      // a leg of fewer rows has three or four of them for its foot, a finer one seven
     /// Makes a point of the skin at x: its normal, weights, light and relief. far: 0 at the root of a limb, 1 from where it is clear of the trunk.
+    /// Past its first joint an arm goes its own way: a forearm that hangs by the hip is not held by it, or the skin there would be drawn out through the arm when the elbow bends.
+    void free(Point& o, const Chain& h) const {
+        const auto trunk=[&](int b) { for (const auto& q:chains[0].nodes) if (q.bone==b) return true; return false; }; int first=-1; for (const auto& q:h.nodes) if (!trunk(q.bone)) { first=q.bone; break; } if (first<0) return;
+        double near=0, past=0, held=0; for (int k=0;k<4;++k) { const int b=o.joint[k]; const double w=double(o.weight[k]); if (w<=0) continue; if (b==first) near+=w; else if (trunk(b)) held+=w; else for (const auto& q:h.nodes) if (q.bone==b) { past+=w; break; } }
+        if (held<=0 || past<=0) return; const double keep=smooth(0,.5,near/(near+past)), left=1-held*(1-keep); for (int k=0;k<4;++k) if (o.weight[k]>0) o.weight[k]=float(double(o.weight[k])*(trunk(o.joint[k]) ? keep : 1)/left); }
     float mesh_=0;      // the finest relief the triangles of this copy can follow; what is finer is in the pictures, a corner here and there of it would only make the outline jagged
     void skin(Point& o, V x, double e, int c, double far) {
-        const auto& h=chains[std::size_t(c)]; const Flesh& own=c ? part(c) : flesh; o.p=x; o.n=own.slope(x,e); if (const double s=side_(c), in=s!=0 ? -own.at(x)/(scale()*.02) : 0;in>0) o.n=unit(mix(o.n,V{-s,0,0},std::min(in,1.))); own.hang(o); if (h.foot>=0) sole(o,h.foot); const double open=scale()*.22; o.open=float(std::clamp(.5+.5*std::min(flesh.at(x+o.n*open)/open,flesh.at(x+o.n*open*.4)/(open*.4)),.25,1.));
+        const auto& h=chains[std::size_t(c)]; const Flesh& own=c ? part(c) : flesh; o.p=x; o.n=own.slope(x,e); if (const double s=side_(c), in=s!=0 ? -own.at(x)/(scale()*.02) : 0;in>0) o.n=unit(mix(o.n,V{-s,0,0},std::min(in,1.))); own.hang(o); if (c && h.foot<0) free(o,h); if (h.foot>=0) sole(o,h.foot); const double open=scale()*.22; o.open=float(std::clamp(.5+.5*std::min(flesh.at(x+o.n*open)/open,flesh.at(x+o.n*open*.4)/(open*.4)),.25,1.));
         float gap, who; const bool beak=g.head==Head::beak && !c && x.z>body.headAt.z+g.skull*.36; if (!beak && (h.foot<0 || o.p.y>g.thick*.8)) o.p=x+o.n*mix(double(relief.at(x,o.n,mesh_,gap,who))*(c ? mix(1,.6,far) : calm(x)),-g.deep*.012,under(x));
         // The ball of a foot is round, its sole nearly flat: what bulges below the ground is pressed up to it, or the whole foot would stand on that bulge
         // with its toes in the air. The edges stay a little higher than the middle, so that the sole fits into a hollow.
