@@ -25,7 +25,7 @@ public:
     /// Every frame for the body at hand. True: the picture has changed. A body without seasons leaves the last one as it was, for it may still be in sight.
     bool follow(gfx::Device& dev, int body, const planet::YearOf& y, double ls, double seconds) {
         if (y.kind==planet::YearOf::None || lacks(y)) return false;
-        const double off=std::fabs(std::remainder(ls-season_.ls,360.)); if (body==body_ && (off<.35 || seconds-made_<.07)) return false;
+        const double off=std::fabs(std::remainder(ls-season_.ls,360.)); if (body==body_ && y.coast==season_.coast() && (off<.35 || seconds-made_<.07)) return false;
         if (!season_.at(y,ls)) return false;
         body_=body; made_=seconds; kind_=y.kind;
         if (!map_.valid()) { gfx::TextureDesc d; d.width=planet::Season::W; d.height=planet::Season::H; d.repeat=true; d.data=season_.map.data(); d.label="season"; map_=dev.createTexture(d); }
@@ -45,6 +45,8 @@ public:
     }
     /// Mean temperature of the air there at this time of the year, C; NaN: not known.
     double warmth(int body, Vec dir, double high) const { return body==body_ && body_>=0 ? season_.warmth(dir,high) : std::nan(""); }
+    /// How damp its soil is these weeks, 0..1; NaN: not known.
+    double damp(int body, Vec dir) const { return body==body_ && body_>=0 ? season_.damp(dir) : std::nan(""); }
     double ls() const { return season_.ls; }
     /// The ice of the sea for the workers, once the season has stood still for half a second; nullptr: they have it.
     const std::vector<std::uint8_t>* ice(double seconds) {

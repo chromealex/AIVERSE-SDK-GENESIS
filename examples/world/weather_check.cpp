@@ -103,7 +103,8 @@ int main(int argc, char** argv) {
     dev->captureTexture(world,[&](int w,int h,std::vector<std::uint8_t> out) { double all=0; for (int y=0;y<h;++y) for (int x=0;x<w;++x) { const auto* q=&out[std::size_t(y*w+x)*4]; const double a=std::cos((.5-(y+.5)/h)*3.14159265); all+=a; if (q[2]>12) share+=a; amount=q[0]/85.-1; top=q[1]/255.; } share/=all; });
     dev->endFrame(); dev->beginFrame(f.width,f.height);
     // As in World.cpp: the numbers of the weather go into the air of the body, and the layer draws the rest.
-    gw::Air scene; scene.airy=true; scene.sheets=&air; gw::Rain rain(gw::Rain::Hooks{[&](gfx::Device& g, const gw::Frame&) { scene.bind(g,0); },[](int, Vec) { return std::getenv("SEA") ? 0. : .5; },&clouds},std::getenv("LEAN") ? gw::RainQuality::phone() : gw::RainQuality{});
+    gw::Air scene; scene.airy=true; scene.sheets=&air; gw::Rain rain(gw::Rain::Hooks{[&](gfx::Device& g, const gw::Frame&) { scene.bind(g,0); },[](int, Vec) { return std::getenv("SEA") ? 0. : .001; },&clouds,nullptr,{},
+        [](int, Vec, double& h) { h=std::getenv("POOL") ? -.2 : .001; return true; },[&](int, Vec from, double, std::vector<gw::Boulder>& out) { if (std::getenv("ROCK")) out.push_back({from+north*1.2,.5,.12}); }},std::getenv("LEAN") ? gw::RainQuality::phone() : gw::RainQuality{});
     const bool venus=text.find("\"name\":\"Venus\"")!=std::string::npos; genesis::planet::Showers own; char of[24]=""; int icy=0; float tint[3]{.9f,.92f,.95f};
     if (const char* q=std::getenv("SHOWER"); q && std::sscanf(q,"%23s %lf %lf %lf %lf %lf %d",of,&own.baseM,&own.topM,&own.endM,&own.dropMm,&own.seeM,&icy)>=6) { own.of=genesis::planet::Showers::named(of); own.frozen=icy!=0; std::copy(tint,tint+3,own.color); }
     const auto clime=own.any() ? genesis::planet::Clime::of("made",number("pressurePa",101325),number("gravityG",1)*9.80665,0,-90,-40,-60,&own) : venus ? genesis::planet::Clime::of("venus",number("pressurePa",9.2e6),8.87,0,404,465,464) : genesis::planet::Clime::of("earth",101325,9.80665,990,-19,36,15); gw::Rain::Place at; at.body=0; at.dir=up; at.high=at.ground=alt; at.groundC=groundC; at.radius=sky.radius;
@@ -111,6 +112,11 @@ int main(int argc, char** argv) {
     if (const char* q=std::getenv("STRIKE")) rain.strike(std::atof(q),.12,std::getenv("ALONG")!=nullptr);
     if (const char* q=std::getenv("TWISTER")) rain.grow(std::atof(q));
     air.weather(rain.mist(),rain.falls(),rain.tint()); clouds.weather(0,rain.mist(),rain.falls(),rain.tint()); scene.block=air.block(); scene.block.sun={f.sunColor.x*3.14159265f,f.sunColor.y*3.14159265f,f.sunColor.z*3.14159265f,scene.block.sun.w}; const auto eye=f.toScene({0,0,0}); scene.block.eye={float(-eye.x*f.unit),float(-eye.y*f.unit),float(-eye.z*f.unit),float(alt)}; scene.block.to={f.sun.x,f.sun.y,f.sun.z,.0047f};
+    for (int i=0, n=std::getenv("N") ? std::atoi(std::getenv("N")) : 40;i<n;++i) { f.dt=1/60.f; bare(color,z); rain.blend(*dev,f); dev->endPass(); }
+    if (const char* q=std::getenv("MOVE")) {      // the eye goes on and turns while the rain holds still: splashes have to stay where they fell
+        double metres=0, turn=0; std::sscanf(q,"%lf %lf",&metres,&turn); f.dt=1e-6f; f.eye=f.eye+north*metres;
+        f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading-turn*rad))*aiverse::render::quat::axisAngle({1,0,0},float(pitch)));
+    }
     bare(color,z); clouds.blend(*dev,f); rain.blend(*dev,f); dev->endPass(); if (!rain.error().empty()) std::fprintf(stderr,"%s\n",rain.error().c_str());
     gfx::PassDesc p; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); dev->draw(3); dev->endPass();
     bool saved=false;

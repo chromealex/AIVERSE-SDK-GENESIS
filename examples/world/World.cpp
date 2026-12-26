@@ -596,7 +596,7 @@ public:
     // ---- the weather where the eye is (Rain.h)
     Stood stood; Mist* mist=nullptr; double misty=-1;       // misty: so much of it whatever the weather, below 0: as the weather has it
     DustWall* haboob=nullptr; bool billows=false;       // it moves, and one sees that
-    Rain* rain=nullptr; Vec wishAt; bool wished=false; double groundC=15, skip=0;     // skip: seconds of weather to pass at once, for checks
+    Rain* rain=nullptr; Vec wishAt; bool wished=false; double groundC=15, skip=0; planet::Hourly hourly; int skies=0, shored=-1;     // skip: seconds of weather to pass at once, for checks
     /// What the steam and the smoke over lava go by (planet/Fumes.h). The weather and the warmth are those under the eye; another body has its climate alone.
     planet::FumesAir fumesOf(int i) const {
         const auto& x=extra[std::size_t(i)]; planet::FumesAir a; a.pressurePa=x.airy ? x.pressure : 0; a.gravity=x.gravity; a.groundC=x.middleC; a.rainMm=x.rain; const auto kind=climeOf(i).kind; a.water=kind==planet::Clime::Water; a.wind=kind==planet::Clime::None ? 2 : 4;
@@ -618,6 +618,35 @@ public:
     }
     /// No clouds over a place and so many metres round it, at any age and seen from any height: a film comes down there. metres 0: the sky as it is.
     void fair(int body, Vec dir, double metres) { if (clouds && body>=0) { clouds->wish(body,dir,-.6,.3,.25,metres>0,metres>0 ? metres : 1.9e5); dirty=true; } }
+    /// The weather that the model of the planet gives this hour and this place (planet/Hourly.h): a piece of the work a frame.
+    void hours(int near, Vec dir, double high, double ls, Rain::Place& p) {
+        const auto& x=extra[std::size_t(near)]; const auto& b=space.bodies[std::size_t(near)]; if (hourly.body()!=near) { hourly.take(near,x.bands,b.radius); skies=0; shored=-1; } if (!hourly.known()) return;
+        const bool come=hourly.shore(x.sea,[&](Vec d, double& up) { double sea=0; if (!ground.height(near,d,b.radius,up,&sea)) return false; if (sea<0 && up<0) up=0; return true; }); hourly.step(dir,high,ls);
+        const Vec s=space.axes(near,jd).in(starward(near,sunOf(near))); double hour=12+(planet::longitude(dir)-planet::longitude(s))/15; hour-=24*std::floor(hour/24);
+        if (hourly.ready()) { p.said=hourly.said(dir,jd,hour); p.groundC=groundC=hourly.at(hour).airC; }
+        if (clouds && (hourly.skies()!=skies || come)) {
+            skies=hourly.skies(); std::vector<std::uint8_t> land; constexpr int w=planet::Hourly::kCoast; if (hourly.ashore()) for (const float km:hourly.coast().km) land.push_back(std::uint8_t(std::lround(255*planet::WeatherRules::ramp(-60,120,km))));
+            if (skies>0) { clouds->season(*dev,near,hourly.sky(),land.empty() ? nullptr : land.data(),w); dirty=true; }
+        }
+    }
+    /// The Earth is measured, not derived: its warmth and the damp of its soil by the month make a day of the same model, only for what gets wet and dries.
+    struct Lent { int body=-1; Vec at; double ls=0; aiverse::genesis::daily::Place place; aiverse::genesis::hours::Day day; } lent;
+    /// The air at the ground now and in the hours before, for rain, dew and drying (planet/Wetness.h).
+    planet::Wetness::Air airNow; bool airs(int near, Vec dir, double high, double ls, Rain::Place& p) {
+        const double R=space.bodies[std::size_t(near)].radius; const Vec s=space.axes(near,jd).in(starward(near,sunOf(near))); const bool own=hourly.body()==near && hourly.ready();
+        if (!own) {
+            const double C=years.warmth(near,dir,high), damp=years.damp(near,dir); if (!std::isfinite(C) || !std::isfinite(damp)) return false;
+            if (lent.body!=near || length(dir-lent.at)*R>3e4 || std::fabs(std::remainder(ls-lent.ls,360.))>4) {
+                lent.body=near; lent.at=dir; lent.ls=ls; aiverse::genesis::daily::Place q; q.latDeg=planet::latitude(dir); q.leanDeg=planet::latitude(s); q.meanC=C; q.airPa=101325*std::exp(-std::max(high,0.)/8400); q.cloud=.15+.5*damp;
+                q.rainMm=1450*(1-.6*q.cloud)/.7*std::clamp((C+12)/27,.05,1.6)*damp/std::sqrt(std::max(1-damp*damp,.05)); lent.place=q; lent.day=aiverse::genesis::hours::day(q);      // Budyko's curve of Daily.h turned round: so much rain keeps soil so damp
+            }
+        }
+        const double turns=std::remainder(planet::longitude(space.axes(near,jd+1/24.).in(starward(near,sunOf(near))))-planet::longitude(s),360.)/15;      // hours of its day in one of ours, below 0 as ours goes
+        const double lat=planet::latitude(dir)*kPi/180, dec=planet::latitude(s)*kPi/180, hour=12+(planet::longitude(dir)-planet::longitude(s))/15, cover=std::clamp(rain->now.cover,0.,1.);
+        const auto at=[this,own,lat,dec,hour,turns,dir](double ago, double cover) { double h=hour+ago*turns; const double up=std::sin(lat)*std::sin(dec)+std::cos(lat)*std::cos(dec)*std::cos((h-12)*kPi/12), stray=planet::Hourly::stray(dir,jd-ago/24); h-=24*std::floor(h/24);
+            return own ? hourly.air(h,up,cover,stray) : planet::Wetness::of(lent.day,lent.place,h,up,cover,stray); };
+        p.when={jd,hour-24*std::floor(hour/24),turns,ls}; const double usual=own ? hourly.cloud() : lent.place.cloud; airNow=at(0,cover); p.air=&airNow; p.before=[at,cover,usual](double ago) { return at(ago,.7*cover+.3*usual); }; return true;
+    }
     /// True while something falls, blows or dries.
     bool rains(int near, Vec dir, double far, double dt) {
         if (!rain) return false; const auto& x=extra[std::size_t(near)]; const auto& b=space.bodies[std::size_t(near)];
@@ -628,8 +657,9 @@ public:
         p.out=submerged || housed() || aged>=0 || (era.on && !era.today) || altitude>6e4; Years::Orbit o; const auto y=yearOf(near,o); if (y.kind!=planet::YearOf::None) p.ls=seasonOf(near,o);
         const double t=years.warmth(near,dir,p.high-altitude); groundC=std::isfinite(t) ? t : x.bands.known ? x.bands.at(dir,p.high-altitude,o.ls) : std::lerp(x.hotC,x.coldC,std::pow(std::fabs(dir.y),2.6))-6.5e-3*std::max(p.high-altitude,0.);
         if (x.bands.known) groundC+=x.bands.hour(dir,space.axes(near,jd).in(starward(near,sunOf(near))),rain->now.cover,x.sea && p.high-altitude<=0);      // snow lies by the mean of these weeks, what falls and the thermometer go by the hour
-        p.groundC=groundC; if (c.kind==planet::Clime::Methane) groundC=p.groundC=-179;
+        p.groundC=groundC; if (c.kind==planet::Clime::Water && !p.out && altitude<6e4) hours(near,dir,p.high-altitude,o.ls==0 && y.kind==planet::YearOf::None ? 0 : p.ls,p); if (c.kind==planet::Clime::Methane) groundC=p.groundC=-179;
         if (c.kind==planet::Clime::Water && altitude<2e4) { const Vec s=space.axes(near,jd).in(starward(near,sunOf(near))); p.fogged=planet::WeatherRules::fog(c,dir,jd,dot(s,dir),std::remainder(planet::longitude(s)-planet::longitude(dir),360.)>0,rain->now.cover,groundC); }
+        p.when.jd=jd; if (c.kind==planet::Clime::Water && !p.out && altitude<2e4) airs(near,dir,p.high-altitude,p.ls,p);
         const bool nears=haboob && haboob->step(dt,near,altitude); if (front) haboob->place(dir,altitude,space.axes(near,jd).in(starward(near,sunOf(near))),p.front,p.within,p.lit,p.wall);
         for (;skip>0;skip-=.1) { rain->known(); if (haboob) haboob->step(.1,near,altitude); rain->step(p,c,.1); }
         // Between slopes the fog gathers in banks and rags: at dawn, under a low sky after rain, or when somebody wants it.
@@ -1064,7 +1094,8 @@ public:
         co_yield 0;
         // What falls from the clouds, after them.
         auto wet=std::make_unique<Rain>(Rain::Hooks{[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },[this](int body, Vec dir) { return floorAt(body,dir); },clouds,lean ? nullptr : &stood,
-            [this](int body, Vec dir, double& h, int& fine) { double sea=0; if (!ground.height(body,dir,space.bodies[std::size_t(body)].radius,h,&sea,0,&fine)) return false; if (extra[std::size_t(body)].sea && h<0 && sea>=0) h=NAN; return true; }},lean ? RainQuality::phone() : RainQuality{});
+            [this](int body, Vec dir, double& h, int& fine) { double sea=0; if (!ground.height(body,dir,space.bodies[std::size_t(body)].radius,h,&sea,0,&fine)) return false; if (extra[std::size_t(body)].sea && h<0 && sea>=0) h=NAN; return true; },
+            [this](int body, Vec dir, double& h) { return ground.drawn(body,dir,space.bodies[std::size_t(body)].radius,h); },[this](int body, Vec at, double reach, std::vector<Boulder>& out) { if (stones) stones->stands(body,at,reach,.03,out); }},lean ? RainQuality::phone() : RainQuality{});
         if (rain=wet.get(); !add(std::move(wet))) rain=nullptr;
         co_yield 0;
         // The fall of the asteroid over the glade of the film, over all the weather.
@@ -1956,7 +1987,7 @@ public:
     Years years; double chosenLs=-1; int chosenOf=-1; double iceDue=-1;
     planet::YearOf yearOf(int i, Years::Orbit& o) const {
         const auto& x=extra[std::size_t(i)]; if (!x.globe || space.bodies[std::size_t(i)].look!=Body::Globe || !Years::orbit(space,i,jd,o)) return {};
-        auto y=planet::YearOf::of(o.tilt,x.coldC,x.hotC,x.rain,x.pressure,x.gravity/9.80665,o.days,x.locked,x.id=="earth",x.id=="mars"); y.bands=x.bands; return y;
+        auto y=planet::YearOf::of(o.tilt,x.coldC,x.hotC,x.rain,x.pressure,x.gravity/9.80665,o.days,x.locked,x.id=="earth",x.id=="mars"); y.bands=x.bands; if (hourly.body()==i && hourly.ashore()) y.coast=&hourly.coast(); return y;
     }
     double seasonOf(int i, const Years::Orbit& o) const { return chosenOf==i ? chosenLs : o.ls; }
     /// The star stands as high as on such a day, over the longitude it is over now; below 0: back to the true day.
@@ -3250,7 +3281,7 @@ public:
             CloudAir& sheets=x.airy ? *x.sheets : vacuum;
             const auto& own=sheets.block();
             sheets.veil(x.airy ? float(1-.55*clampd((std::log(std::max(d-b.radius,1.0))-std::log(5e3))/std::log(60.),0,1)*std::exp(-1.5*std::max(0.0,double(own.ray.y)*own.size.z+double(own.lost.y)*own.size.w-.15))) : 1.f);
-            const bool wetter=rain && x.airy && int(i)==near && rain->host()==near; if (x.airy) { const float4 none{0,0,0,0}, m=wetter ? rain->mist() : none, q=wetter ? rain->falls() : none, t=wetter ? rain->tint() : none; sheets.weather(m,q,t); if (clouds) clouds->weather(int(i),m,q,t);
+            const bool wetter=rain && x.airy && int(i)==near && rain->host()==near; if (x.airy) { const float4 none{0,0,0,0}, m=wetter ? rain->mist() : none, q=wetter ? rain->falls() : none, t=wetter ? rain->tint() : none, w=wetter ? rain->wets() : none, o=wetter ? rain->dropped() : none; sheets.weather(m,q,t,w,o); if (clouds) clouds->weather(int(i),m,q,t,w,o);
                 const Crystals ice=int(i)==near && int(i)!=aged ? x.model.crystals : Crystals{}; sheets.crystals(ice,altitude); if (clouds) clouds->crystals(int(i),ice,altitude); }
             if (x.airy || !frames) sheets.prepare(*dev,f,Lens{});
             if (!frames && primed_.insert(&sheets).second && emscripten_get_now()-began>30) { dirty=true; return; }
@@ -3269,7 +3300,7 @@ public:
                 double lux=0; for (int k=0;k<f.moreCount;++k) { const auto& m=f.more[k]; lux+=1.1e5*m.power*std::max(m.way.y,0.f)*(m.colour.x+m.colour.y+m.colour.z)/(3*power/all); }
                 const double one=1.1e5*(int(i)==near && led<1 ? led : left.share); a.block.life={x.glows,float(one/(one+300)),float(std::fmod(seconds,3600.)),float(1-(1-lux/(lux+300))*(1-sunLeft))}; } else a.block.life={}; if (herd && herd->body()==int(i)) { herd->life=a.block.life; herd->bounce=x.soil && std::min({x.soil->x,x.soil->y,x.soil->z})>.5f ? *x.soil : float3{.30f,.24f,.15f}; }      // the glow of a wood is lost in some 300 lux
             a.block.cave=settlers.hive() && int(i)==settlers.body() && int(i)==near ? float4{float(settlers.abodes->cave(f.eye)),1/420.f,0,0} : float4{};
-            if (wetter) a.block.season.x=std::max({a.block.season.x,float(rain->soaked.white),rain->soaked.wet>0 ? 1e-4f : 0.f});      // fresh snow lies as the old one does; shaders look at what is on a thing only when this is over zero
+            if (wetter) a.block.season.x=std::max({a.block.season.x,float(rain->soaked.white),rain->soaked.wet>0 || rain->wetness.stone()+rain->wetness.roof()+rain->wetness.frost()>0 ? 1e-4f : 0.f});      // fresh snow lies as the old one does; shaders look at what is on a thing only when this is over zero
             if (b.look==Body::Hole || b.look==Body::Place) { x.seen=false; continue; }
             if (craft) { const auto& c=x.soil ? *x.soil : float3{b.color[0],b.color[1],b.color[2]}; craft->under(int(i),a.block,x.airy,c); if (int(i)==near && x.airy) craft->foot(near,f,a.block.foot); }
             if (px>14 && b.look==Body::Giant) need(int(i),1);
@@ -4036,8 +4067,9 @@ EMSCRIPTEN_KEEPALIVE void world_later(double seconds) { app->skip=std::clamp(sec
 /// planet::Showers::Of, metres over the mean level of the layer it falls from and of the place where it is gone (0: it reaches the ground), is it frozen,
 /// is the temperature that of the place by the model's own climate (planet/Bands.h).
 EMSCRIPTEN_KEEPALIVE const double* world_weather() {
-    static double s[23]; std::fill(s,s+23,0.); if (!app->rain || app->home_<0) return s; const auto& r=*app->rain; const auto& w=r.now; if (r.host()!=app->home_) return s;
-    const double v[17]={double(app->climeOf(app->home_).kind),double(r.wish),w.fall,w.mmh,w.snow,w.storm,w.fog,w.dust,w.wind,r.soaked.wet,r.soaked.white,app->groundC,r.strikeAway(),r.strikeAge(),r.haze,w.speed,w.cover}; std::copy(v,v+17,s); s[17]=r.twisterAway(); s[22]=app->local(app->home_); if (const auto& q=r.clime.showers; q.any()) { s[18]=double(q.of); s[19]=q.baseM; s[20]=q.endM; s[21]=q.frozen; } return s;
+    static double s[29]; std::fill(s,s+29,0.); if (!app->rain || app->home_<0) return s; const auto& r=*app->rain; const auto& w=r.now; if (r.host()!=app->home_) return s;
+    const double v[17]={double(app->climeOf(app->home_).kind),double(r.wish),w.fall,w.mmh,w.snow,w.storm,w.fog,w.dust,w.wind,r.soaked.wet,r.soaked.white,app->groundC,r.strikeAway(),r.strikeAge(),r.haze,w.speed,w.cover}; std::copy(v,v+17,s); s[17]=r.twisterAway(); s[22]=app->local(app->home_); if (const auto& q=r.clime.showers; q.any()) { s[18]=double(q.of); s[19]=q.baseM; s[20]=q.endM; s[21]=q.frozen; }
+    const auto& on=r.wetness; const double films[6]={on.leaf(),on.stone(),on.roof(),on.hair(),on.rime(),on.frost()}; std::copy(films,films+6,s+23); return s;
 }
 EMSCRIPTEN_KEEPALIVE void world_lamp(double power, double x, double y) { app->searchlight(power,x,y); }
 /// For checks: what the light of craft costs.

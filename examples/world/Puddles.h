@@ -50,6 +50,8 @@ public:
     bool busy() const { return easing_ || !whole_; }
     /// Metres of water in a cell of the square, and the square itself: the place of its corner and of the eye, m along x() and y().
     float deep(int i, int j) const { return cells_[std::size_t(j*kSide+i)].deep; }
+    /// Metres of water over a place, 0 outside of the square.
+    double lies(Vec dir) const { double u=0, v=0; place(planet::normalize(dir),u,v); const int i=int(std::floor(u/kCell))-atI_, j=int(std::floor(v/kCell))-atJ_; return whole_ && i>=0 && j>=0 && i<kSide && j<kSide ? double(deep(i,j)) : 0; }
     double cornerU() const { return atI_*kCell; } double cornerV() const { return atJ_*kCell; }
     double eyeU() const { return eyeU_; } double eyeV() const { return eyeV_; }
     Vec x() const { return x_; } Vec y() const { return y_; }

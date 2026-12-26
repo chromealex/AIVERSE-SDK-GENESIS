@@ -1469,6 +1469,7 @@ void main(){ fade(vFade); float leafy=step(.5,vQ.z), near=leafy>.5&&vQ.w>=0.?d_v
     // Under the lens a texel is not flat: small veins, paler than what lies between them when light falls on them and brighter when it comes through, cushions between, dust.
     if(leafy>.5&&away<4.){ vec2 q=vQ.xy*float(textureSize(tex1,0).x); float px=max(length(dFdx(q)),length(dFdy(q)))*.7, vein, high, mott; if(px<1.1){ leafLens(q,px,vein,high,mott); alb*=clamp(.95+.20*mott+.34*vein,.4,1.6); R.b*=clamp(1.-.45*vein+.3*mott,.3,1.5); R.a=clamp(max(R.a,.34)+.10*mott+.14*vein,.05,1.);
       float size=length(dFdx(vP))/max(length(dFdx(q)),1e-4), h=high*size*.10*smoothstep(1.1,.5,px); vec3 dx=dFdx(vP), dy=dFdy(vP), a=cross(dy,N), b=cross(N,dx); float det=dot(dx,a); vec3 g=sign(det)*(dFdx(h)*a+dFdy(h)*b); N=normalize(abs(det)*N-g*min(1.,1.5*abs(det)/max(length(g),1e-20))); } } }
+  if(aWet.x+aWet.y+aWet.w>0.) alb=leafy>.5?dewed(alb):stoned(alb,.45);
   alb=white(alb,leafy>.5?normalize(N+G):N,up,mix(.7,.3,lost(d_view.w)));
   float nl=dot(N,w_sun.xyz), ao=.2+.8*clamp(vAo,0.,1.); if(own&&leafy<.5){ float hole=clamp(coat.pit,0.,1.)*mix(.35,1.,clamp(o_rind.y/.012,.12,1.)); ao*=1.-.68*hole; sh*=1.-.75*hole; } float k=leafy>.5?max(nl*.72+.18,0.)*mix(.75,1.,smoothstep(-.4,.4,dot(G,w_sun.xyz))):max(nl,0.);
   float back=leafy*(max(-nl,0.)*.30+.10+pow(max(dot(-V,w_sun.xyz),0.),4.)*.85); vec3 through=alb*vec3(1.25,1.2,.45);   // yellower, strongest against the sun
@@ -1476,7 +1477,7 @@ void main(){ fade(vFade); float leafy=step(.5,vQ.z), near=leafy>.5&&vQ.w>=0.?d_v
   vec3 behind=own?leafy*through*(skyOn(-N,up,ao)*mix(vec3(.55,.60,.25),vec3(.85),sh)+bounce(mu,ao)*.8):vec3(0.);      // the light of the sky comes through a leaf as well: no crown is black against it. In the shade it has come through other leaves before
   vec3 L=alb*(vSun*k*sh*(leafy>.5?mix(.55,1.,ao):mix(.3,1.,smoothstep(.4,.8,vAo)))+skyOn(N,up,ao)+bounce(mu,ao)+vec3(1.,.62,.32)*max(vLamp.x,0.)*mix(.5,4.,leafy)*(.62-.38*dot(N,up))*mix(.35,1.,ao))+through*vSun*back*sh*mix(.4,1.,ao)+behind;
   vec3 h=normalize(V+w_sun.xyz); float nh=max(dot(N,h),0.), fr=.04+.96*pow(1.-max(dot(V,h),0.),5.); if(own){ float e=mix(110.,5.,sqrt(R.a)); L+=(vSun*sh*max(nl,0.)*fr*pow(nh,e)*(e+2.)*.07+vSky*(1.-R.a)*.05*pow(1.-max(dot(N,V),0.),3.)+leafy*vSky*mix(.18,1.,sh)*mix(.15,1.,smoothstep(-.2,.5,dot(reflect(-V,N),up)))*(.035+(max(1.-R.a,.04)-.035)*pow(1.-max(dot(N,V),0.),5.))*.8*(1.-.8*R.a))*ao; }
-  else if(leafy>.5) L+=(vSun*sh*max(nl,0.)*fr*pow(nh,22.)*1.7+vSky*.012*pow(1.-max(dot(N,V),0.),3.))*ao;
+  else if(leafy>.5) L+=(vSun*sh*max(nl,0.)*fr*pow(nh,22.)*(1.7+2.6*aWet.x)+vSky*.012*pow(1.-max(dot(N,V),0.),3.))*ao;
   float dark=1.8*(own?ownDark(mu,leafy>.5?d_at.z:d_at.w):lifeDark(mu)); if(dark>0.){ float a=-1.-vLamp.x, own=lifeOf(a)*dark; vec3 tone=lifeTone(.12+.55*fract(a*23.7));
     // Leaves: their veins faintly and dots along them; bark: threads in its cracks, most of them near the root. What is lit so lights the leaves around.
     if(leafy>.5){ float lit=smoothstep(.38,.85,lifePatch(vQ.xy*9.+vQ.w*37.)), vein=smoothstep(.55,1.15,s); L+=own*(tone*lit*(.05+.75*vein*vein+1.8*lifeDots(vQ.xy,46.,.22))+alb*tone*1.1*ao); }
@@ -1552,7 +1553,7 @@ vec4 stand(out vec3 N,out vec4 shape,out vec3 tint){
 )";
     static constexpr const char* kCardCastFs="void main(){ vec4 s; card(s); }\n";
     static inline const std::string kCardFs=std::string(kLeafLight)+kTorch+kStandFs+R"(
-void main(){ fade(vFade); vec4 m, c; vec3 up=normalize(vUp), N, tint=vTint; if(vStand.x>0.) c=stand(N,m,tint); else { c=card(m); N=normalize(vM*(m.xyz*2.-1.)+up*.02); } vec3 alb=c.rgb*c.rgb*tint, V=normalize(-vP); float ao=.2+.8*m.a, mu=dot(up,w_sun.xyz), nl=dot(N,w_sun.xyz), d=length(vP); alb=white(alb,N,up,vLimb);
+void main(){ fade(vFade); vec4 m, c; vec3 up=normalize(vUp), N, tint=vTint; if(vStand.x>0.) c=stand(N,m,tint); else { c=card(m); N=normalize(vM*(m.xyz*2.-1.)+up*.02); } vec3 alb=c.rgb*c.rgb*tint, V=normalize(-vP); float ao=.2+.8*m.a, mu=dot(up,w_sun.xyz), nl=dot(N,w_sun.xyz), d=length(vP); if(aWet.x+aWet.w>0.) alb=dewed(alb); alb=white(alb,N,up,vLimb);
   float sh=sunShade(toScene(vP+w_sun.xyz*vOwn.y*.5),toScene(up)/w_turn[0].w), k=max(nl*.72+.18,0.)*mix(.72,1.1,smoothstep(-.4,.4,nl));
   float back=max(-nl,0.)*.30+.10+pow(max(dot(-V,w_sun.xyz),0.),4.)*.85; vec3 through=alb*vec3(1.25,1.2,.45)*(1.-vStem);
   vec3 behind=vec3(0.); if(vOwn.x>.5) { through=alb*mix(vec3(1.),alb/max(max(alb.r,max(alb.g,alb.b)),.01),.6)*1.9*clamp((1.-length(m.xyz*2.-1.))/.55,0.,.8); behind=through*(skyOn(-N,up,ao)*mix(vec3(.55,.60,.25),vec3(.85),sh)+bounce(mu,ao)*.8); }      // kSnapFs wrote it so

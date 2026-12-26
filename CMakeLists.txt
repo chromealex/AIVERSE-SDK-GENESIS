@@ -683,6 +683,14 @@ foreach(mode IN ITEMS 0 1)
       target_link_libraries(planet_vortex${mode} PRIVATE host${mode})
       add_test(NAME planet_vortex${mode} COMMAND planet_vortex${mode})
     endforeach()
+    # What dew, rain and frost leave on things, by the clock and after a hand on the sun (examples/planet/Wetness.h).
+    add_executable(planet_wetness tests/PlanetWetness.cpp ${AIVERSE_ROOT}/engine/core/FixedMath.cpp)
+    target_link_libraries(planet_wetness PRIVATE host0)
+    add_test(NAME planet_wetness COMMAND planet_wetness)
+    # What a drop does where it lands: crown, droplets, rings, a pit (examples/planet/Splash.h).
+    add_executable(planet_splash tests/PlanetSplash.cpp ${AIVERSE_ROOT}/engine/core/FixedMath.cpp)
+    target_link_libraries(planet_splash PRIVATE host0)
+    add_test(NAME planet_splash COMMAND planet_splash)
     # Where trees stand on a planet: no rows, the same ones from near and far (examples/planet/Wood.h).
     add_executable(planet_wood tests/Wood.cpp)
     add_test(NAME planet_wood COMMAND planet_wood)
@@ -1602,6 +1610,13 @@ add_test(NAME choice_worlds_years COMMAND choice_worlds 40 years)
 add_executable(turning tests/Turning.cpp)
 target_include_directories(turning PRIVATE src)
 add_test(NAME turning COMMAND turning)
+# The weather by the hour, how far the sea is, snow that melts in patches (src/Hours.h, src/Coast.h, docs/turning.md).
+add_executable(hours tests/Hours.cpp)
+target_include_directories(hours PRIVATE src)
+add_test(NAME hours COMMAND hours)
+add_executable(wet tests/Wet.cpp)
+target_include_directories(wet PRIVATE src)
+add_test(NAME wet COMMAND wet)
 # Lore that is handed on, set down and lost, and land that tires: towns that fall and rise again (src/Lore.h, src/Decline.h, docs/lore.md).
 add_executable(decline tests/Decline.cpp)
 target_link_libraries(decline PRIVATE Threads::Threads)

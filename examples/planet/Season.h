@@ -7,6 +7,7 @@
 // dioxide is. Elsewhere a year is worked out from the tilt, the climate, the air and the length of the year; a planet that stands
 // upright or keeps one side to its star has none. Where the model has the climate by latitude (Bands.h), the year goes by that:
 // warmC of globe.json are the coldest and the hottest place of the map, and the coldest is a mountain top, not the pole.
+#include "../../src/Coast.h"
 #include "Bands.h"
 #include "Tile.h"
 #include <algorithm>
@@ -21,6 +22,7 @@ struct YearOf {
     enum Kind { None, Earth, Mars, Model } kind=None;
     double tiltDeg=0, coldC=-19, hotC=36, rainMm=0, pressurePa=101325, gravityG=1, days=365.25;       // days: of a year, 24 hours each
     Bands bands;                                                                                   // of a planet that the model has worked out
+    const aiverse::genesis::Coast* coast=nullptr;                                                  // of such a one: how far its sea is (Hourly.h), nullptr: not known yet
     /// A year worth drawing: `locked` planets and those that stand upright have one season.
     static YearOf of(double tiltDeg, double coldC, double hotC, double rainMm, double pressurePa, double gravityG, double days, bool locked, bool earth, bool mars) {
         YearOf y{None,std::min(std::fabs(tiltDeg),180-std::fabs(tiltDeg)),coldC,hotC,rainMm,pressurePa,gravityG,days};
@@ -48,6 +50,8 @@ public:
     /// Share of the sea under ice, a byte a cell. Empty: the year of the ice is not known, the planet keeps its own.
     std::vector<std::uint8_t> ice;
     double ls=-1;
+    /// For which shores the map was made.
+    const aiverse::genesis::Coast* coast() const { return planet.coast; }
 
     /// The Earth's year, seasons/earth.bin out of zlib. False: not that file.
     bool open(std::span<const std::uint8_t> raw) {
@@ -84,7 +88,14 @@ public:
         const auto& p=planet; if (map.empty() || p.kind==YearOf::None || p.kind==YearOf::Mars) return std::nan("");
         const double cx=(longitude(dir)/360+.5)*w-.5, cy=(.5-latitude(dir)/180)*h-.5;
         if (p.kind==YearOf::Earth) { const double a=heat(month_,cx,cy), b=heat((month_+1)%12,cx,cy); return a+(b-a)*part_-6.5e-3*high; }
-        double t=0, then=0; annual(latitude(dir)*kPi/180,t,then); return t-std::clamp(6.5*p.gravityG,1.,10.)*1e-3*high;
+        double t=0, then=0; if (made_.empty()) annual(latitude(dir)*kPi/180,t,then); else { const auto q=place(latitude(dir),shoreOf(dir),ls); t=q[0]; } return t-std::clamp(6.5*p.gravityG,1.,10.)*1e-3*high;
+    }
+
+    /// The Earth: 0..1 how near the soil is these weeks to all the water it can hold. NaN: not known.
+    double damp(Vec dir) const {
+        if (map.empty() || planet.kind!=YearOf::Earth) return std::nan("");
+        const int x=std::clamp(int((longitude(dir)/360+.5)*W),0,W-1), y=std::clamp(int((.5-latitude(dir)/180)*H),0,H-1); const auto* soil=year.data()+12*W*H; const auto wet=[&](int m) { const int b=soil[m*(W*H/2)+y*(W/2)+x/2]; return double(x&1 ? b&15 : b>>4)/15*.45; };
+        return std::clamp((wet(month_)*(1-part_)+wet((month_+1)%12)*part_)/.33,0.,1.);
     }
 
     /// Longitude of the star for a day of the Earth's year, days from the first of January 2000, noon; to a hundredth of a degree.
@@ -158,7 +169,23 @@ private:
         double mean=0; for (int i=0;i<24;++i) mean+=sun(lat,dec(i*15))/24;
         const double calm=std::pow(std::fabs(std::sin(lat)),2.6), year=p.hotC+(p.coldC-p.hotC)*calm; t=year+reply*(sun(lat,dec(ls-late))-mean); then=year+reply*(sun(lat,dec(ls-late+360*30/std::max(p.days,60.)))-mean);
     }
-    /// Planets of which nothing but the climate is known: every parallel is alike.
+    // Of a planet that the model has worked out: warmth and snow of every month by latitude and by how far the sea is, for the snow of a year lies and melts by both (biome::snows).
+    static constexpr int kRows=37, kFars=5; static constexpr double kFar[kFars]{0,250,700,1800,5000};
+    struct Month { float C=0, white=0; }; std::vector<Month> made_; Bands madeOf_;
+    void make() {
+        namespace m=aiverse::genesis::biome; const auto& b=planet.bands; if (!b.known || b.locked) { made_.clear(); return; }
+        if (!made_.empty() && madeOf_.made.env.temperature_C==b.made.env.temperature_C && madeOf_.made.env.rain_mm==b.made.env.rain_mm && madeOf_.made.env.gravity_mg==b.made.env.gravity_mg && madeOf_.made.env.ocean_permille==b.made.env.ocean_permille && madeOf_.made.tiltTenths==b.made.tiltTenths) return;
+        madeOf_=b; made_.resize(kRows*kFars*12);
+        for (int y=0;y<kRows;++y) for (int k=0;k<kFars;++k) { const double lat=-90+5*y; const auto o=m::placeMonths(b.made,*b.all,lat,b.year(lat).mean,b.rain(lat),-1,kFar[k]); for (int n=0;n<12;++n) made_[std::size_t((y*kFars+k)*12+n)]={float(o.tempC[std::size_t(n)]),float(o.white[std::size_t(n)])}; }
+    }
+    /// Which column of the table a place has; where nobody knows the shores, that of the middle of a land.
+    double shoreOf(Vec d) const { return planet.coast && !planet.coast->km.empty() ? column(planet.coast->from(latitude(d),longitude(d))) : 2; }
+    static double column(double km) { if (km<=0) return 0; int k=0; while (k<kFars-2 && km>kFar[k+1]) ++k; return k+std::min((km-kFar[k])/(kFar[k+1]-kFar[k]),1.); }
+    std::array<double,2> place(double lat, double shore, double when) const {
+        const double v=std::clamp((lat+90)/5,0.,kRows-1.001); double x=(when-15)/30; x-=12*std::floor(x/12); const int y=int(v), k=std::min(int(shore),kFars-2), n=std::min(int(x),11); const double fy=v-y, fk=shore-k, fn=x-n; std::array<double,2> o{};
+        for (int j=0;j<2;++j) for (int i=0;i<2;++i) for (int l=0;l<2;++l) { const double w_=(j ? fy : 1-fy)*(i ? fk : 1-fk)*(l ? fn : 1-fn); const auto& q=made_[std::size_t(((y+j)*kFars+k+i)*12+(n+l)%12)]; o[0]+=w_*double(q.C); o[1]+=w_*double(q.white); } return o;
+    }
+    /// Planets of which nothing but the climate is known: every parallel is alike, but for its shores.
     void rings() {
         const auto& p=planet; ice.clear();
         if (p.kind==YearOf::Mars) {
@@ -167,6 +194,17 @@ private:
                 for (int x=0;x<W;++x) {      // frost keeps to no height; the edge is torn, a degree or two
                     const double lon=(x+.5)/W*2*kPi, torn=1.1*std::sin(lon*3+1.7)+.8*std::sin(lon*7+lat*.06)+.4*std::sin(lon*17+lat*.11), q=std::clamp((in+torn)/3+.5,0.,1.);
                     const std::size_t c=std::size_t(y*W+x); map[c*4]=byte(255*(1-q)); map[c*4+1]=128; map[c*4+2]=map[c*4+3]=0; whole[c*2]=whole[c*2+1]=0; }
+            }
+            return;
+        }
+        make(); if (!made_.empty()) {
+            const double on=ls+360*30/std::max(p.days,60.), lapse=std::clamp(6.5*p.gravityG,1.,10.); const bool shores=p.coast && !p.coast->km.empty();
+            for (int y=0;y<H;++y) {
+                const double lat=(.5-(y+.5)/H)*180; std::array<std::array<double,4>,kFars> row{}; for (int k=0;k<kFars;++k) { const auto a=place(lat,k,ls), b=place(lat,k,on); row[std::size_t(k)]={a[0],a[1],b[0],line(a[1],0,a[0],lapse)}; }
+                for (int x=0;x<W;++x) {
+                    const double c=shores ? column(p.coast->from(lat,(x+.5)*360/W-180)) : 2; const int k=std::min(int(c),kFars-2); const auto &a=row[std::size_t(k)], &b=row[std::size_t(k+1)]; const auto mix=[&](int i) { return a[std::size_t(i)]+(b[std::size_t(i)]-a[std::size_t(i)])*(c-k); };
+                    put(std::size_t(y*W+x),mix(1),mix(3),mix(0),mix(2)-mix(0),0,.85);
+                }
             }
             return;
         }
