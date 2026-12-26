@@ -3,7 +3,7 @@
 // little from their parents (Embryo.h); who leaves more grown children than die takes the place. Every kind but the first has a forebear, so all of a planet are kin.
 //
 //   const auto world=descent::world(environment);          // bodyplan::Environment, the planet as the rest of the model knows it
-//   auto d=descent::Descent(world,seed); d.run(700000);      // tries that many children; twenty seconds or so on one core
+//   auto d=descent::Descent(world,seed); d.run(700000);      // tries that many children; half a minute or so on one core
 //   const auto tree=descent::tree(d); const auto body=descent::body(d,number);      // Flesh.h
 //
 // What a body can do is reckoned from its rods and never from a name:
@@ -77,8 +77,20 @@ struct Trait {
 };
 
 namespace detail {
+inline std::array<Bit,Small::kBits>& stance() { static thread_local std::array<Bit,Small::kBits> b; return b; }
 struct Foot { V at; int limb=0; double clear=0; };
 inline double radius(const Bit& b) { return std::sqrt(b.w*b.h); }
+/// Turns bits [i,e) about a point so that the unit vector u comes to lie along the unit vector v.
+inline void swings(Small& o, int i, int e, V at, V u, V v) { const V k=soma::cross(u,v); const double c=soma::dot(u,v); if (c<-.9999) return; const double q=1/(1+c); const auto turn=[&](V x) { return x*c+soma::cross(k,x)+k*(soma::dot(k,x)*q); };
+    for (;i<e;++i) { auto& b=o.bits[std::size_t(i)]; b.a=at+turn(b.a-at); b.b=at+turn(b.b-at); b.way=turn(b.way); b.side=turn(b.side); b.up=turn(b.up); } }
+/// Puts the end of a leg at a place: bends or stretches it at its knee, the joint nearest to its middle, then turns it at its root. A leg without a knee goes out sideways instead.
+inline void steps(Small& o, const embryo::Limb& l, V to, V ahead) {
+    const int end=l.first+l.links+l.ends; const V root=o.bits[std::size_t(l.first)].a; const auto tip=[&] { return o.bits[std::size_t(l.first+l.links-1)].b; }; V want=to-root; double far=soma::len(want);
+    if (l.links>1) { int knee=1; double best=1e30; for (int j=1;j<l.links;++j) { const V k=o.bits[std::size_t(l.first+j)].a; const double d=std::fabs(soma::len(k-root)-soma::len(tip()-k)); if (d<best) { best=d; knee=j; } }
+        const V k=o.bits[std::size_t(l.first+knee)].a, u=k-root, v=tip()-k; const double a=soma::len(u), b=soma::len(v), c1=std::clamp((far*far-a*a-b*b)/(2*a*b),-.8,1.), c0=soma::dot(u,v)/(a*b); const V x=u*(1/a); V n=v-x*soma::dot(v,x); if (soma::len(n)<.05*b) { n=ahead*-1-x*soma::dot(ahead*-1,x); if (soma::len(n)<.05) n=V{0,1,0}-x*x.y; } n=soma::unit(n);
+        if (std::fabs(c1-c0)>1e-6) swings(o,l.first+knee,end,k,v*(1/b),x*c1+n*std::sqrt(std::max(0.,1-c1*c1))); }
+    const V now=tip()-root; const double R=soma::len(now); if (std::fabs(R-far)>1e-6*R) { const double down=std::clamp(-want.y,-R,R); V out=want; out.y=0; if (soma::len(out)<1e-6*R) { out=now; out.y=0; } if (soma::len(out)<1e-6*R) out=ahead; out.y=0; if (soma::len(out)<1e-9) out={0,0,1}; want=soma::unit(out)*std::sqrt(std::max(0.,R*R-down*down))+V{0,-down,0}; far=R; }
+    swings(o,l.first,end,root,now*(1/R),want*(1/soma::len(want))); }
 /// Of the muscle at a joint two thirds hold the body up, a third brings the limb back.
 inline constexpr double kBearing=.65;
 /// Muscle a limb finds in the trunk at its root, m2 across.
@@ -97,7 +109,8 @@ inline double bends(const Bit& b) { const double r=radius(b), a=b.ro*r, i=b.ri*r
 }
 
 /// Everything about a body in a place that does not depend on who else lives there.
-inline Trait judge(const World& w, const Place& p, const Small& o, const Whole& G) {
+/// `leave`: the body stays as it stands, otherwise as it grew.
+inline Trait judge(const World& w, const Place& p, Small& o, const Whole& G, bool leave=false) {
     using namespace detail; Trait t; t.kg=o.kg; t.area=o.area; t.roam=G.roam; const bool under=wet(p.realm), shore=p.realm==Realm::shore; const double M=o.kg;
     double organs=0, hard=0, armour=0, outside=0; for (int i=0;i<o.n;++i) { const auto& b=o.bits[std::size_t(i)]; hard+=b.hardKg; outside+=b.hardKg*b.shell; if (i<o.trunk) { organs+=b.kg*std::max(0.,1-b.q-b.muscle-b.fat); if (b.q>0) { const double th=(b.ro-b.ri)*radius(b); armour+=b.shell*th*th*strong(b.mineral,G.chitin)*2/o.trunk; } } }
     const double R=std::sqrt(o.area/(4*kPi)); t.length=std::max({o.L,o.high-o.low,o.wide}); t.tough=armour+2e6*(1e-5+.02*R)*R*.5;
@@ -124,6 +137,11 @@ inline Trait judge(const World& w, const Place& p, const Small& o, const Whole& 
         const auto& b=o.bits[std::size_t(l.first)]; double own=0; for (int j=0;j<l.links+l.ends;++j) own+=o.bits[std::size_t(l.first+j)].kg; const double bent=own*(under ? .1*w.g+2 : w.g*3)*l.length*.5, holds=b.q>.01 ? bends(b)*strong(b.mineral,G.chitin) : .2*kPull*radius(b)*b.w*b.h; const double slack=bent/std::max(holds,1e-30); t.break_+=std::min(5.,slack*slack); }      // each carries itself, and three times that when it moves
     int m=0; for (int i=0;i<n;++i) if (feet[i].clear>.6*most) feet[m++]=feet[i]; n=m; for (int i=0;i<n;++i) t.steps|=std::uint64_t(1)<<feet[i].limb;
     if (n>0) {
+        // It stands up: all feet on one level, that of the shortest leg, round the middle of its weight as far as legs can lean.
+        std::array<Bit,Small::kBits>& kept=stance(); for (int i=o.trunk;i<o.n;++i) kept[std::size_t(i)]=o.bits[std::size_t(i)]; const V middle=o.centre;
+        { const V ahead=o.bits[0].way*-1; V mean; double level=-1e18; for (int i=0;i<n;++i) { const auto& l=o.limbs[std::size_t(feet[i].limb)]; const auto& e=o.bits[std::size_t(l.first+l.links-1)]; mean=mean+e.b*(1./n); level=std::max(level,e.b.y-.8*radius(e)); }
+            V off=o.centre-mean; off.y=0; for (int i=0;i<n;++i) { const auto& l=o.limbs[std::size_t(feet[i].limb)]; const auto& e=o.bits[std::size_t(l.first+l.links-1)]; const V root=o.bits[std::size_t(l.first)].a; const double y=level+.8*radius(e), far=soma::len(off), most_=.6*std::max(root.y-y,0.); V to=e.b+off*(far>most_ ? most_/far : 1); to.y=y; detail::steps(o,l,to,ahead); feet[i].at=o.bits[std::size_t(l.first+l.links-1)].b; feet[i].clear=floor-(feet[i].at.y-.5*radius(e)); }
+            V c; for (int i=0;i<o.n;++i) { const auto& b=o.bits[std::size_t(i)]; c=c+(b.a+b.b)*(.5*b.kg/M); } o.centre=c; }
         double height=1e18, root=0, z0=1e18, z1=-1e18, x0=1e18, x1=-1e18, sole=0; for (int i=0;i<n;++i) { const auto& l=o.limbs[std::size_t(feet[i].limb)]; const auto& e=o.bits[std::size_t(l.first+l.links-1)]; height=std::min(height,feet[i].clear); root+=(o.bits[std::size_t(l.first)].a.y-feet[i].at.y)/n; z0=std::min(z0,feet[i].at.z); z1=std::max(z1,feet[i].at.z); x0=std::min(x0,feet[i].at.x); x1=std::max(x1,feet[i].at.x); sole=std::max(sole,radius(e)+(l.ends ? presses(o.bits[std::size_t(l.first+l.links)],e,l.ends,M*g/n) : 0)+std::fabs(e.way.z)*e.L*.5); }
         const bool over=o.centre.z>z0-sole && o.centre.z<z1+sole && o.centre.x>x0-sole && o.centre.x<x1+sole; const double each=M*g/n; double load=0, stress=0, longest=0;
         for (int i=0;i<n;++i) { const auto& l=o.limbs[std::size_t(feet[i].limb)]; longest+=l.length/n; const auto& seat=o.bits[std::size_t(l.row)];
@@ -132,7 +150,8 @@ inline Trait judge(const World& w, const Place& p, const Small& o, const Whole& 
                 const double r=radius(b), across=std::sqrt(b.way.x*b.way.x+b.way.z*b.way.z), pull=each*arm/std::max(r,1e-9); if (b.q>.01) stress=std::max(stress,((each+pull)/(b.q*kPi*b.w*b.h)+each*across*b.L*.5/std::max(bends(b),1e-30))/strong(b.mineral,G.chitin)); else stress=std::max(stress,(each/(kPi*b.w*b.h)+each*across*b.L*.5/(kPi*r*r*r*.25))/(.5*kPull*b.muscle)); } }
         t.load=load; t.stress=stress; t.feet=n; t.stands=n>1 && over && load<.45 && stress<.3; bears=std::min({1.,.45/std::max(load,1e-9),.3/std::max(stress,1e-9)})*(over ? .9 : .5); rootAt=root; farAt=longest;
         if (t.stands) { t.height=std::max(height,1e-6); const double swing=.3*std::sqrt(root)*std::sqrt(std::clamp(9.81/w.g,.5,2.)), quick=std::sqrt(std::min(1.,.35+.65*std::min(t.quick,1.))); const double duty=std::clamp(std::max(kPi/2*load/quick,kPi/2*stress*2),.18,.95);
-            const double down=std::max(duty*swing/(1-duty),.012/quick), by=root/down, snap=6*quick*1.5*.4*longest/o.limbs[std::size_t(feet[0].limb)].links/std::max(radius(o.bits[std::size_t(o.limbs[std::size_t(feet[0].limb)].first)])*.8,1e-9)*root; t.run=std::min(by,snap*4)*(1-dmath::exp(-22*power(M,-.6))); t.walk=std::min(.5*std::sqrt(w.g*root),.5*t.run); t.cost=.183*g/(.5*(root+longest)+waist)*(.6+1.5*load); for (int i=0;i<n;++i) steps[feet[i].limb]=true; const double lean=std::min(std::min(o.centre.x-x0,x1-o.centre.x)+sole*.5,std::min(o.centre.z-z0,z1-o.centre.z)+sole)/std::max(o.centre.y-(floor-t.height),1e-9); if (!under && lean<.18) t.break_+=(1-std::max(0.,lean)/.18)*(1-.8*std::min(1.,G.brain*3))*.8; } }       // a narrow stance falls unless nerves hold it
+            const double down=std::max(duty*swing/(1-duty),.012/quick), by=root/down, snap=6*quick*1.5*.4*longest/o.limbs[std::size_t(feet[0].limb)].links/std::max(radius(o.bits[std::size_t(o.limbs[std::size_t(feet[0].limb)].first)])*.8,1e-9)*root; t.run=std::min(by,snap*4)*(1-dmath::exp(-22*power(M,-.6))); t.walk=std::min(.5*std::sqrt(w.g*root),.5*t.run); t.cost=.183*g/(.5*(root+longest)+waist)*(.6+1.5*load); for (int i=0;i<n;++i) steps[feet[i].limb]=true; const double lean=std::min(std::min(o.centre.x-x0,x1-o.centre.x)+sole*.5,std::min(o.centre.z-z0,z1-o.centre.z)+sole)/std::max(o.centre.y-(floor-t.height),1e-9); if (!under && lean<.18) t.break_+=(1-std::max(0.,lean)/.18)*(1-.8*std::min(1.,G.brain*3))*.8; }       // a narrow stance falls unless nerves hold it
+        if (!leave || !t.stands) { for (int i=o.trunk;i<o.n;++i) o.bits[std::size_t(i)]=kept[std::size_t(i)]; o.centre=middle; } }
     double girth=0; for (int i=0;i<o.trunk;++i) girth+=o.bits[std::size_t(i)].w/o.trunk;
     const double trunkMuscle=[&] { double k=0; for (int i=0;i<o.trunk;++i) k+=o.bits[std::size_t(i)].muscleKg; return k; }(), quick=t.quick;
     if (p.realm!=Realm::open) { // on its belly; who has legs too moves the way that takes it further for the same food, so the first short legs cost nothing while they are of no use
