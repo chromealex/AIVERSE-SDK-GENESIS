@@ -92,7 +92,7 @@ Laid mtLay(int i,vec3 p,vec3 dx,vec3 dy,vec3 n,float size,float seed){
   if(w.z>0.){ mtSide(i,p.xy*k+.71,dx.xy*k,dy.xy*k,pick,f,l); s=(f.rg*255.-127.5)/127.5*steep; o.look+=4.*l.rgb*l.rgb*w.z; o.slope+=vec3(s,0.)*w.z; a+=l.a*w.z; b+=f.b*w.z; c+=f.a*w.z; }
   o.rough=a; o.high=b-mtOf[i].w; o.open=c; return o;
 }
-/// A slope across the surface out of the change of a height over the picture.
+)glsl" R"glsl(/// A slope across the surface out of the change of a height over the picture.
 vec3 mtBump(float h,vec3 dx,vec3 dy,vec3 n){ vec3 r1=cross(dy,n), r2=cross(n,dx); float det=dot(dx,r1); return sign(det)*(dFdx(h)*r1+dFdy(h)*r2)/max(abs(det),1e-9); }
 // Stones as they were found: x metres to the joint, y the stone's own number. They fill space, so they go round any form and never repeat.
 vec2 mtStones(vec3 p,float size){
