@@ -74,6 +74,7 @@
 #include "Collectors.h"
 #include "Camp.h"
 #include "Clinkers.h"
+#include "CrawlerCrew.h"
 #include "Settlement.h"
 #include "Settlers.h"
 #include "Pillar.h"
@@ -769,7 +770,7 @@ public:
             }
             if (q.has("sites")) {      // a farm in the ground, a machine, a town (Settlement.h)
                 if (!settlement) { auto l=std::make_unique<Settlement>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; },lean,true); if (settlement=l.get(); !add(std::move(l))) settlement=nullptr; }
-                const auto& c=q["sites"]; SettlementSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); if (settlement) settlement->set(int(space.bodies.size())-1,b.radius,w);
+                const auto& c=q["sites"]; SettlementSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); if (settlement) { const int at=int(space.bodies.size())-1; settlement->set(at,b.radius,w); const auto [up,nose]=settlement->facing(); clinkers.add({at,up,nose,cross(up,nose),b.radius},hamlet::crawlerCrew()); }
             }
             if (q.has("pillar")) {      // the hand of a sundial for several suns (Pillar.h)
                 if (!pillar) { auto l=std::make_unique<Pillar>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; }); if (pillar=l.get(); !add(std::move(l))) pillar=nullptr; }
@@ -1208,7 +1209,7 @@ public:
     }
     const std::vector<Beast>& clinkered(int near, double dt) {
         static const std::vector<Beast> none; if (!herd || stroll.on() || altitude>Clinkers::kFar || !clinkers.any(near)) return none;
-        const auto& all=clinkers.step(near,views[std::size_t(near)].frame.eye,dt,clinkerBeasts_,[&](Vec d) { double h=0; return ground.height(near,d,space.bodies[std::size_t(near)].radius,h) ? h : NAN; });
+        const auto& all=clinkers.step(near,views[std::size_t(near)].frame.eye,dt,clinkerBeasts_,[&](Vec d) { double h=0; return ground.height(near,d,space.bodies[std::size_t(near)].radius,h) ? h : NAN; },settlement ? settlement->rooms(near) : 0);
         if (clinkers.near()) for (int i=0;i<Clinkers::kCoats;++i) if (!herd->alive(clinkerBeasts_[std::size_t(i)]) && seconds-clinkerAsked_[std::size_t(i)]>20) { clinkerAsked_[std::size_t(i)]=seconds; pageClinker(i); }
         return all;
     }
