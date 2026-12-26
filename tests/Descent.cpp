@@ -12,7 +12,7 @@ using namespace aiverse::genesis;
 #define CHECK(test) do { if (!(test)) throw std::runtime_error(#test); } while(false)
 
 namespace {
-constexpr std::uint64_t kGolden=0x3204efcf7c8eb9d2ull;
+constexpr std::uint64_t kGolden=0xa0067707034b0f11ull;
 std::uint64_t mark(const descent::Descent& d) { std::uint64_t h=1469598103934665603ull; for (const auto& k:d.living) { for (const auto g:k.genome.g) { h^=std::uint8_t(g); h*=1099511628211ull; } h^=std::uint64_t(k.number); h*=1099511628211ull; h^=std::uint64_t(k.place); h*=1099511628211ull; } return h; }
 
 struct Slope { double n=0, x=0, y=0, xx=0, xy=0; void add(double a, double b) { ++n; x+=a; y+=b; xx+=a*a; xy+=a*b; } double get() const { return (n*xy-x*y)/(n*xx-x*x); } };
@@ -67,6 +67,12 @@ void history() {
 void grips() {
     static descent::Small o; o.bits[0]={}; o.bits[0].w=o.bits[0].h=.02; embryo::Limb l{}; l.first=0; l.links=1; l.ends=0; l.length=.3; o.bits[0].q=.1; CHECK(descent::detail::grips(o,l)==0); l.ends=3; CHECK(descent::detail::grips(o,l)==1); l.ends=0; o.bits[0].q=0; CHECK(descent::detail::grips(o,l)==1); l.length=.04; CHECK(descent::detail::grips(o,l)<.3);
 }
+// Of four feet one can be lifted while the weight lies between the others; of two in one line, one before and one behind, none can. Every bit of height opens the view through grass, and nothing jumps at its tips.
+void steps() {
+    using descent::detail::Foot; Foot f[4]; f[0].at={-1,0,-2}; f[1].at={1,0,-2}; f[2].at={-1,0,2}; f[3].at={1,0,2}; const auto out=[&](int n, int up, double x, double z) { return descent::detail::outside(f,n,up,{x,0,z}); };
+    CHECK(out(4,0,.2,.5)==0 && std::fabs(out(2,0,0,-2)-1)<1e-9 && out(4,0,-.5,-1.5)>1); f[1].at={-1,0,2}; CHECK(out(2,0,-1,0)>1.99);
+    descent::Trait t; t.veil=.5; t.clear=.4; double was=0; for (int i=0;i<20;++i) { const double now=descent::shows(t,.05*i,.1); CHECK(now>was); was=now; } CHECK(std::fabs(descent::shows(t,.4999,.1)/descent::shows(t,.5001,.1)-1)<.01);
+}
 void plans() {
     // What the first kinds are laid out as: the swimmer has two girdles apart from each other and from the head with its two eyes, the crawler more pairs of legs, the ring no left and right.
     auto o=std::make_unique<embryo::Small>(); const auto grown=[&](const embryo::Genome& g) { embryo::grow(g,embryo::Whole(g),*o); }; grown(descent::founder(0)); CHECK(o->limbCount==0 && o->eyeCount==0);
@@ -102,4 +108,4 @@ void pasture() {
     const auto own=descent::pasture(e,w,b); double was=0, land=0, wood=0, eaten=0, grown=0; for (const auto& p:given.places) if (p.realm==soma::Realm::ground) was+=p.share; for (const auto& p:own.places) { if (p.realm==soma::Realm::ground) land+=p.share; if (p.realm==soma::Realm::crowns) { wood+=p.share; CHECK(p.belt==0 && p.tall==20 && p.gives[descent::leaves]>0); } if (p.realm==soma::Realm::ground || p.realm==soma::Realm::crowns) for (double g:p.gives) eaten+=g*p.share; } for (const auto& q:b) for (const auto& r:q.at) grown+=(r.leafYear*fodder::kLeafJ+r.seedYear*fodder::kSeedJ+r.fruitYear*fodder::kFruitJ)/3.156e7*land/2;
     CHECK(std::fabs(land/was-1)<.15 && std::fabs(wood/land-.3)<.02 && eaten>0 && eaten<grown); }
 
-int main() { try { genes(); insides(); pasture(); same(); camps(); history(); plans(); grips(); crowns(); planets(); gravity(); std::cout<<"descent ok\n"; return 0; } catch (const std::exception& e) { std::cerr<<"FAILED: "<<e.what()<<'\n'; return 1; } }
+int main() { try { genes(); insides(); pasture(); same(); camps(); history(); plans(); grips(); steps(); crowns(); planets(); gravity(); std::cout<<"descent ok\n"; return 0; } catch (const std::exception& e) { std::cerr<<"FAILED: "<<e.what()<<'\n'; return 1; } }
