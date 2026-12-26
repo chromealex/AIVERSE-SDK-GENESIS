@@ -12,6 +12,7 @@ void main(){ if((v_state.z>19.5&&v_state.z<20.5)||(v_state.z>104.5&&v_state.z<10
 )";
     static constexpr const char* kVertex=R"(
 layout(location=0) in vec3 a_at; layout(location=1) in vec4 a_n; layout(location=2) in vec4 a_c; layout(location=3) in vec2 a_uv; layout(location=4) in vec4 a_l;
+invariant gl_Position;      // drawn twice, to the same depth
 out vec3 v_pos; out vec3 v_n; out vec3 v_own; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec4 v_c; out vec4 v_l; out vec2 v_uv; flat out vec3 v_stuff; flat out vec2 v_turn;
 void main(){ vec4 o=cOne[gl_InstanceID], t=cTwo[gl_InstanceID]; vec3 p=a_at, n=a_n.xyz/127.5-1.; if(p.z<0.) p.z*=abs(t.w); p*=o.w; if(t.w<0.) p.z+=dot(clamp(cThree[gl_InstanceID].yz,-.35,.35),p.xy); float wide=floor(cThree[gl_InstanceID].x*.125)*.00390625; p.y*=wide; if(a_n.w>41.5&&a_n.w<44.5){ vec4 e=cThree[gl_InstanceID]; p=a_at*o.w; p.y*=wide; p.z+=e.w+dot(e.yz,p.xy); if(a_n.w<42.5){ float k=max(a_uv.x-.45,0.)*1.82; p.z-=k*k*(.55+.9*length(e.yz)); } } v_own=p; int s=int(a_n.w+.5);
   if(s==20) p.xy+=.10*max(p.z,0.)*vec2(sin(cMore.z*5.+p.z*4.),cos(cMore.z*4.3+p.z*3.)); if(s==23||s==24||s==29) p.x+=.05*max(p.z,0.)*sin(cMore.z*1.7+o.x*.4+o.y*.3+p.z);
@@ -23,7 +24,15 @@ void main(){ vec4 o=cOne[gl_InstanceID], t=cTwo[gl_InstanceID]; vec3 p=a_at, n=a
 #endif
   v_pos=w; v_n=normalize(cRight.xyz*n.x+cAhead.xyz*n.y+cUp.xyz*n.z); v_c=vec4(a_c.rgb*a_c.rgb,a_c.a); v_l=a_l; if(a_at.z<0.&&t.w!=1.&&(a_n.w<41.5||a_n.w>44.5)) v_l=vec4(max(a_l.r,.85),a_l.g,1.,a_l.a);      // under its own floor a house on a slope is earth down to the ground, lit as what stands in the open
   v_uv=(a_uv+vec2(0.,sunk))*(s==17?1.:o.w); v_stuff=vec3(a_n.w,t.z,mod(cThree[gl_InstanceID].x,8.)); v_turn=t.xy;
-  v_sun=airSun(max(length(w*cAt.w+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(w),length(w)*cAt.w,v_haze,v_left); gl_Position=u_viewProj*vec4(place(w),1.); }
+#ifndef DEPTH_ALONE
+  v_sun=airSun(max(length(w*cAt.w+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(w),length(w)*cAt.w,v_haze,v_left);
+#endif
+  gl_Position=u_viewProj*vec4(place(w),1.); }
+)";
+    // How far everything is, before any of it gets its colour: that of a wall costs hundreds of times as much. What thins out by its own pattern (fire 20, leaves 23, those who fly 40, soil 42, twigs 62, craft 105) is left to the colour.
+    static constexpr const char* kDepth=R"(
+in vec3 v_own; flat in vec3 v_stuff;
+void main(){ int s=int(v_stuff.x+.5); if(s==20||s==23||s==40||s==42||s==62||s==105) discard; if(v_stuff.z<.999&&v_own.z>v_stuff.z*cHue.w) discard; float old=clamp(v_stuff.z-2.,0.,1.); if(v_stuff.z>1.5&&v_own.z>cHue.w*(1.05-old*.8)+.5*sin(v_own.x*2.1+v_stuff.y)*sin(v_own.y*1.7)) discard; }
 )";
     static constexpr const char* kGrain=R"(
 float dice(vec3 i){ i=mod(i,289.); return fract(sin(dot(i,vec3(127.1,311.7,74.7)))*4375.8547); }
