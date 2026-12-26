@@ -14,7 +14,7 @@ namespace aiverse::genesis::later {
 struct Need { double heads=100, means=1, when=0, sky=1;
     // GIVEN(later-rooms): who has twice as much lives on twice the floor, and an hour on the stairs is worth twice as much to them; by what else they could have for it (Purpose.h).
     double roomy() const { return std::clamp(means,.5,2.6); }
-    Site on(Site s) const { s.unitHeads=std::clamp(heads,1.,s.unitHeads); s.roomM2*=roomy(); s.upHours*=roomy(); s.f.light*=sky; s.sky*=.5+.5*std::sqrt(sky); return s; }
+    Site on(Site s) const { s.unitHeads=std::clamp(heads,1.,s.unitHeads); s.roomM2*=roomy(); s.upHours*=roomy(); s.f.light*=sky; s.sky*=.5+.5*std::sqrt(sky); suns(s); return s; }
 };
 /// The k-th of the houses of a town: spread evenly over all there are, so that few of them stand for many. least, most: heads of the smallest and of the largest that comes about.
 // GIVEN(later-shares): as many houses of ten heads as of a hundred and of a thousand on every scale of size; by who trusts whom with a roof (Hollows.h, shy) and how large the lots are.

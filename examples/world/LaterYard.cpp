@@ -5,22 +5,22 @@
 #include <cstring>
 #include <emscripten.h>
 
-using namespace genesis::world; namespace lamps=aiverse::genesis::lamps;
-namespace { std::unique_ptr<later_yard::Yard> yard; std::unique_ptr<later_yard::Rise> rise; std::unique_ptr<later_yard::Works> works; std::unique_ptr<later_yard::Kin> kin; later_yard::Root root; constexpr int kHouses=4; later_yard::Age age; std::vector<std::uint8_t> lit; std::array<double,3> kit_{}; }
+using namespace genesis::world; namespace lamps=aiverse::genesis::lamps; namespace borne=aiverse::genesis::borne;
+namespace { std::unique_ptr<later_yard::Yard> yard; std::unique_ptr<later_yard::Rise> rise; std::unique_ptr<later_yard::Works> works; std::unique_ptr<later_yard::Kin> kin; later_yard::Root root; constexpr int kHouses=4; later_yard::Age age; std::vector<std::uint8_t> lit; std::array<double,4> kit_{}; }
 extern "C" {
 EMSCRIPTEN_KEEPALIVE int later_open(const char* numbers, const char* who, int moons) { rise.reset(); works.reset(); kin.reset(); yard=std::make_unique<later_yard::Yard>(numbers,who,moons); return yard->may(); }
 EMSCRIPTEN_KEEPALIVE int later_step() { return !yard || yard->step(); }
 EMSCRIPTEN_KEEPALIVE int later_ages() { return yard ? int(yard->ages.size()) : 0; }
-/// The lights on their ways, a head for a file of Found.h; what it returns lies at later_lit().
-EMSCRIPTEN_KEEPALIVE int later_lights() { lit.clear(); if (yard) lamps::write(yard->lights,lit); return int(lit.size()); }
+/// The lights on their ways and what they carry by hand, a head for a file of Found.h; what it returns lies at later_lit().
+EMSCRIPTEN_KEEPALIVE int later_lights() { lit.clear(); if (yard) { lamps::write(yard->lights,lit); borne::write(yard->burdens,lit); } return int(lit.size()); }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* later_lit() { return lit.data(); }
 EMSCRIPTEN_KEEPALIVE int later_size() { return int(sizeof(later_yard::Age)); }
 EMSCRIPTEN_KEEPALIVE int later_folk() { return int(offsetof(later_yard::Age,folk)); }      // where in an age it is told who they are, and in how many bytes
 EMSCRIPTEN_KEEPALIVE int later_folk_size() { return int(sizeof(later_yard::Age::folk)); }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* later_age(int i) { return reinterpret_cast<const std::uint8_t*>(&yard->ages[std::size_t(i)]); }
-/// What stands under the sky beside the houses of an age, as later_kits() kinds: bytes at later_lit(), 0: nothing pays; then later_kit_told(k): 0 it stands where they deal, 1 metres wide, 2 high.
+/// What stands under the sky beside the houses of an age, as later_kits() kinds: bytes at later_lit(), 0: nothing pays; then later_kit_told(k): 0 its use as Found.h counts them, 1 metres wide, 2 high, 3 how many for each head.
 EMSCRIPTEN_KEEPALIVE int later_kits() { return later_yard::Yard::kKits; }
-EMSCRIPTEN_KEEPALIVE int later_kit(int i, int number) { auto k=yard->kit(yard->ages[std::size_t(i)],number); lit=std::move(k.file); kit_={double(k.deals),k.wideM,k.highM}; return int(lit.size()); }
+EMSCRIPTEN_KEEPALIVE int later_kit(int i, int number) { auto k=yard->kit(yard->ages[std::size_t(i)],number); lit=std::move(k.file); kit_={double(k.use),k.wideM,k.highM,k.share}; return int(lit.size()); }
 EMSCRIPTEN_KEEPALIVE double later_kit_told(int k) { return kit_[std::size_t(k)]; }
 /// The years of a people take some 40 MB: whoever goes on to a building needs them no more.
 EMSCRIPTEN_KEEPALIVE void later_seek(const std::uint8_t* town, int number, int trials) { yard.reset(); std::memcpy(&age,town,sizeof age); rise.reset(); works.reset(); kin.reset(); if (number<kHouses) rise=std::make_unique<later_yard::Rise>(age,number,trials); else works=std::make_unique<later_yard::Works>(age,late::Use(number-kHouses+1)); }

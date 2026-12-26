@@ -3,6 +3,7 @@
 #include "Bc7.h"
 #include "CaveForm.h"
 #include "Census.h"
+#include "Told.h"
 #include "CisternForm.h"
 #include "GrottoForm.h"
 #include "Archon.h"
@@ -26,9 +27,11 @@
 #include "Keel.h"
 #include "Grown.h"
 #include "Descended.h"
+#include "DescendedSea.h"
 #include "Made.h"
 #include "SeaMade.h"
 #include "Meadow.h"
+#include "CarriedTold.h"
 #include "NationLand.h"
 #include "MossBed.h"
 #include "../planet/Felled.h"
@@ -187,11 +190,11 @@ EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_imagined(const planet::Imagined* 
 }
 EMSCRIPTEN_KEEPALIVE int world_imagined_size(const planet::Imagined* o, int which) { return int(which==0 ? o->globe.size() : which==1 ? o->relief.size() : which==2 ? o->life.size() : which==3 ? o->ground.size() : o->clouds.size()); }
 /// The history of the people of a planet of these numbers with `moons` moons: nationTold() of NationLand.h, some ten seconds of work; {"no": word} where there is none, known at once
-/// (kindred::No, "beasts": no beasts at all, "place": no ground for a camp, "deep": they live on the floor of the sea). The text is good until the next call.
+/// (kindred::No, "beasts": no beasts at all, "place": no ground for a camp, "deep": they live under water, and no history came of it). The text is good until the next call.
 EMSCRIPTEN_KEEPALIVE const char* world_nation(const char* json, int length, int moons) {
     static std::string text; static constexpr const char* why[]{"place","young","never","limbs","taken"}; const std::string_view numbers(json,std::size_t(length)); const planet::Json n(numbers); made::B::Input in;
     if (!made::read(n,in)) return "{\"no\":\"beasts\"}";
-    const auto all=genesis::world::peopled(numbers,moons); text=genesis::world::allTold(all);
+    const auto all=genesis::world::peopled(numbers,moons); text=genesis::world::allTold(all,genesis::world::carriedTold(all));
     if (text.empty()) text=std::string("{\"no\":\"")+(all.under ? "deep" : why[std::size_t(all.no)])+"\"}"; return text.c_str();
 }
 EMSCRIPTEN_KEEPALIVE void world_imagined_drop(planet::Imagined* o) { delete o; }
@@ -200,10 +203,10 @@ const made::List* listed(const char* json, int length) {
     static std::string of; static made::List l; const std::string_view text(json,std::size_t(length)); if (of==text) return &l;
     of.clear(); l={}; if (!made::read(planet::Json(text),l.in)) return nullptr; l.kinds=made::kinds(l.in); of=text; return &l;
 }
-/// The same for a planet whose numbers ask for bodies that grew and were chosen ("grown":true, Descended.h); nothing for the others.
+/// The same for a planet whose numbers ask for bodies that grew and were chosen ("grown":true, Descended.h); nothing for the others. What its people know by the year that is shown (craft) cuts their clothes only: nobody grows anew for it.
 const made::Lineage* descended(const char* json, int length) {
-    static std::string of; static made::Lineage l; const std::string_view text(json,std::size_t(length)); if (of==text) return &l;
-    const planet::Json j(text); made::B::Input in; if (!j.yes("grown") || !made::read(j,in) || !in.cast.empty()) return nullptr; l=made::lineage(in); of=text; return &l;
+    static std::string of; static made::Lineage l; std::string text(json,std::size_t(length)); std::array<double,6> craft{-1,-1,-1,-1,-1,-1}; if (const auto at=text.find(",\"craft\":["); at!=std::string::npos) { const auto end=text.find(']',at); if (end!=std::string::npos) { const char* c=text.c_str()+at+10; for (double& v:craft) { char* next=nullptr; v=std::clamp(std::strtod(c,&next),0.,14.); c=next+1; } text.erase(at,end+1-at); } }
+    if (of!=text) { const planet::Json j(text); made::B::Input in; if (!j.yes("grown") || !made::read(j,in) || !in.cast.empty()) return nullptr; l=made::lineage(in,j.yes("treefolk")); of=text; } l.in.craft=craft; return &l;
 }
 /// Who lives on a planet by its numbers (Made.h): the kinds as a piece of fauna.json, a text for UTF8ToString() good until the next call; empty: nobody.
 EMSCRIPTEN_KEEPALIVE const char* world_kinds(const char* json, int length, const char* id) {
@@ -228,11 +231,12 @@ EMSCRIPTEN_KEEPALIVE int world_plant_side(const world::Grown* o, int which) { re
 EMSCRIPTEN_KEEPALIVE void world_plant_drop(world::Grown* o) { delete o; }
 /// Who lives in its water (SeaMade.h): lines of life::Computed, good until the next call; empty: nobody.
 EMSCRIPTEN_KEEPALIVE const char* world_waters(const char* json, int length, const char* id) {
-    static std::string text; text.clear(); made::B::Input in; if (made::read(planet::Json({json,std::size_t(length)}),in)) text=made::waters(id,in); return text.c_str();
+    static std::string text; text.clear(); if (const auto* g=descended(json,length)) { text=made::waters(id,*g); return text.c_str(); } made::B::Input in; if (made::read(planet::Json({json,std::size_t(length)}),in)) text=made::waters(id,in); return text.c_str();
 }
 /// One of them whole. `which` of the parts: 0 the shape, 1 the colours, 2 the small relief, both width x height x 4 bytes. 0: there is none.
 EMSCRIPTEN_KEEPALIVE made::S::Model* world_dweller(const char* json, int length, int kind, int lean) {
-    made::B::Input in; auto o=std::make_unique<made::S::Model>(); return made::read(planet::Json({json,std::size_t(length)}),in) && made::dweller(in,kind,lean,*o) ? o.release() : nullptr;
+    auto o=std::make_unique<made::S::Model>(); if (const auto* g=descended(json,length)) return made::dweller(*g,kind,lean,*o) ? o.release() : nullptr;
+    made::B::Input in; return made::read(planet::Json({json,std::size_t(length)}),in) && made::dweller(in,kind,lean,*o) ? o.release() : nullptr;
 }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_dweller_part(const made::S::Model* o, int which) { return (which==0 ? o->bin : which==1 ? o->colour : o->relief).data(); }
 EMSCRIPTEN_KEEPALIVE int world_dweller_size(const made::S::Model* o, int which) { return which==3 ? o->width : which==4 ? o->height : int((which==0 ? o->bin : which==1 ? o->colour : o->relief).size()); }
@@ -424,6 +428,14 @@ EMSCRIPTEN_KEEPALIVE const char* world_deep(int body, double lat, double lon) {
 EMSCRIPTEN_KEEPALIVE const char* world_marsh(int body, double lat, double lon) {
     words.clear(); const auto& s=*bodies[std::size_t(body)]; Vec at; double way=0; if (!planet::nearestMarsh(s,planet::direction(lat,lon),at,&way)) return words.c_str();
     char t[96]; std::snprintf(t,sizeof t,"%.7f %.7f %.2f %.0f",planet::latitude(at),planet::longitude(at),s.mire(at).warm,way); words=t; return words.c_str();
+}
+/// What the ground of a place is and what grows there, for a card about it (examples/site/things.js): shares 0..1 of the few metres round it, degrees, metres; a flat object of JSON.
+EMSCRIPTEN_KEEPALIVE const char* world_place(int body, double lat, double lon, double step) {
+    words.clear(); const auto& s=*bodies[std::size_t(body)]; const Vec d=planet::direction(lat,lon); double a, b; const int face=planet::faceOf(d,a,b), level=std::clamp(int(std::floor(std::log2(s.radius()*planet::kPi/2/(std::max(step,1.)*8)))),1,24); const double k=std::ldexp(1.,level), u=std::clamp((a+1)/2*k,0.,k-1e-6), v=std::clamp((b+1)/2*k,0.,k-1e-6);
+    constexpr int n=8, W=n+3; double high[W*W]{}; planet::Cover c[W*W]{}; s.fill({face,level,std::int32_t(u),std::int32_t(v)},n,high,c); const int i=1+int(std::lround((u-std::floor(u))*n)), j=1+int(std::lround((v-std::floor(v))*n)); const auto& p=c[j*W+i];
+    world::Told o("place"); const auto part=[&](const char* key, double x) { o.number(key,x/255); }; part("sand",p.sand); part("soil",p.soil); part("rock",p.rock); part("snow",p.snow); part("grass",p.grass); part("trees",p.trees); part("wet",p.wet); part("ice",p.ice); part("lava",p.lava); part("lake",p.lake);
+    if (p.deep>0) o.number("deep",p.deep); const auto w=s.climate(d); o.number("warmth",w.warmC).number("year",w.yearC).number("cold",w.coldC).number("wood",w.trees); if (const auto m=s.mire(d); m.share>0) o.number("mire",m.share).number("warmMire",m.warm);
+    words=o.json(); return words.c_str();
 }
 /// The years since people landed on a body with a camp (planet/Verdure.h): what is filled from now on is as green as that.
 EMSCRIPTEN_KEEPALIVE void world_verdure(int body, double years) { if (const auto* v=planet::verdureOf(bodies[std::size_t(body)].get())) v->years(years); }
