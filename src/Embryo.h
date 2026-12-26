@@ -74,13 +74,15 @@ inline double upTo(double x) { return .5+.5*soft(x); }                 // 0..1
 inline double power(double x, double p) { return x>0 ? dmath::exp(p*dmath::log(x)) : 0; }
 inline double tens(double x) { return dmath::exp(2.302585092994046*x); }
 
+// GIVEN(parts): a trunk is laid in seven parts at least: head, neck, shoulders, chest, loins, hips, tail end; by what backboned animals tell apart. A body of one part had no room for a head, and no way out: a second part copied all its legs.
+inline constexpr int kParts=7;
 /// The genes of the whole, as sizes and shares.
 struct Whole {
     double kg, aspect, belly, side, stance, reach, tips, gut, breath, lung, warm, coat, seal, brain, eye, mouth, young, roam, tune; bool chitin; int segments; double zone[3]; viscera::Asks inside;
     explicit Whole(const Genome& g) {
         const auto w=[&](int k) { return g.whole(k); }; const auto share=[&](int k) { return std::max(0.,w(k)); };       // share: a gene of nought leaves the thing out
         kg=tens(-1+6*w(gMass)); aspect=dmath::exp(2.2*w(gAspect));             // 0.1 mg to 100 t; length of the trunk against its girth
-        for (int k=0;k<3;++k) zone[k]=std::clamp(.5*(k-1)+w(gZone1+k),-1.,1.); segments=1+int(4*share(gClock)+15*share(gClock)*share(gClock)); belly=std::min(1.,share(gBelly)*2); side=w(gSide)*std::fabs(w(gSide)); stance=w(gStance)*kPi/2;
+        for (int k=0;k<3;++k) zone[k]=std::clamp(.5*(k-1)+w(gZone1+k),-1.,1.); segments=kParts+int((19-kParts)*share(gClock)*(.3+.7*share(gClock))); belly=std::min(1.,share(gBelly)*2); side=w(gSide)*std::fabs(w(gSide)); stance=w(gStance)*kPi/2;
         reach=.12*dmath::exp(1.6*w(gReach)); tips=.35*dmath::exp(1.2*w(gTips)); chitin=w(gChitin)>0; gut=.04+.30*upTo(2*w(gGut)); breath=.05*share(gBreath)*share(gBreath); lung=share(gLung); warm=share(gWarm);
         coat=share(gCoat); seal=share(gSeal); brain=share(gBrain); eye=share(gEye); mouth=.15+.8*upTo(3*w(gMouth)); young=tens(-3+2.9*w(gYoung)); roam=share(gRoam); tune=w(gTune); inside=viscera::asks(kg,warm,breath,lung,gut,brain); }
 };
@@ -253,9 +255,6 @@ inline void grow(const Genome& genome, const Whole& w, Small& o) {
         if (seg>=0) for (int k=0;k<best.count;++k) o.eyes[std::size_t(o.eyeCount++)]={seg,best.angle[k],0,-1};
         for (int p=0;p<o.eyeCount;++p) for (int q=p+1;q<o.eyeCount;++q) if (mirrored(Angle{o.eyes[std::size_t(p)].angle},Angle{o.eyes[std::size_t(q)].angle})) { o.eyes[std::size_t(p)].twin=q; o.eyes[std::size_t(q)].twin=p; } }
     // To the weight the genes ask for.
-    // The trunk is as large beside the limbs as the genes of both say. What is neither organ, bone nor fat in it is muscle: no place in a body lies idle, so more gut is less muscle.
-    const auto weighs=[&](int from, int to, bool rest) { double sum=0; for (int i=from;i<to;++i) { const auto& b=o.bits[std::size_t(i)]; const double free=(1-b.q-b.muscle-b.fat-b.air)*kFleshKg; sum+=kPi*b.w*b.h*b.L*(rest ? free : b.q*denseHard(b.mineral)+b.muscle*kMuscleKg+b.fat*kFatKg+free); } return sum; };
-    { const double has=weighs(0,S,true), idle=1-(w.inside.all()+viscera::kLining)*weighs(0,o.n,false)/std::max(has,1e-30); if (idle>0) for (int i=0;i<S;++i) { auto& b=o.bits[std::size_t(i)]; b.muscle+=(1-b.q-b.muscle-b.fat-b.air)*idle; } }
     double unit=0; for (int i=0;i<o.n;++i) { const auto& b=o.bits[std::size_t(i)]; unit+=kPi*b.w*b.h*b.L*(b.q*denseHard(b.mineral)+b.muscle*kMuscleKg+b.fat*kFatKg+(1-b.q-b.muscle-b.fat-b.air)*kFleshKg); }
     const double k=power(w.kg/unit,1./3); o.kg=0; o.L=k; o.low=1e18; o.high=-1e18; o.wide=0; o.area=0; o.sheets=0; o.centre={}; double ends=0;
     for (int i=0;i<o.n;++i) {

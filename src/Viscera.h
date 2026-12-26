@@ -36,13 +36,6 @@ inline double pump(double watt, double kg, double warm) { return 1.2*watt/kBlood
 inline double clears(double kg, double warm) { return .021*power(std::clamp(kg,1e-6,1e5),-.13)*(1+.9*std::min(1.,warm)); }
 /// W a kilogram of pump and of lung burns in a warm body at rest, 440 and 12 kcal a day in people [Elia 1992, there lungs go with what is left over]: a pump greater than a life asks for is dear, and the more lung, the greater the pump.
 inline constexpr double kPumpW=21, kBreathW=.6;
-/// The wall of the gut works hard and is made anew every few days: 1.9 kg of it in lambs of 26 kg empty, .6 to 1.1 micromol of oxygen a minute in a gram [Burrin et al. 1990], a fifth to a quarter of all that the living sheep burns [Burrin et al. 1989],
-/// so five times what the rest of the body does in a kilogram at rest; in people nine times. With the food in it (herbivores carry some 14 % of themselves) a third of a full gut is wall.
-/// What a body burns at rest was measured with a gut in it, so only what goes beyond a usual one, a twentieth of the body in wall, is added, and a smaller one saves.
-// GIVEN(usual gut): a twentieth; between people, .017, and lambs, .073.
-inline constexpr double kWall=1./3, kWallBurns=5, kUsualWall=.05;
-/// What the gut burns above the usual one, as a share of what the whole body burns at rest.
-inline double digesting(double gut) { return kWallBurns*(kWall*gut-kUsualWall); }
 // GIVEN(lining): a twelfth of the body runs evenly along the trunk.
 inline constexpr double kLining=.08;
 /// Share of the flow that still reaches a head `up` metres above the pump, which was built for its pressure and has to lift a column of blood as well.
