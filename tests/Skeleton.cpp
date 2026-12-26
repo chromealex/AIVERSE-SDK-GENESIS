@@ -1,4 +1,5 @@
 // Skeleton.h against bodies that live on Earth, and what has to follow elsewhere.
+#include "../src/Salts.h"
 #include "../src/SkeletonSoma.h"
 #include <cstdio>
 #include <cstdlib>
@@ -7,7 +8,7 @@ static void check(bool ok, const char* what) { if (!ok) { std::fprintf(stderr,"s
 static double turning(const Place& p, double from=1e-5) { for (double m=from;m<1e5;m*=1.1) if (weigh(likely(m),p).best==Hold::bone) return m; return 1e5; }      // kg at which bone takes over from the shell
 
 int main() {
-    const Place land, sea{kG,1025}; Place moon=land; moon.g=.3*kG; Place heavy=land; heavy.g=2*kG;
+    const Place land; Place sea; sea.fluid=1025; sea.hunter=1000; Place moon=land; moon.g=.3*kG; Place heavy=land; heavy.g=2*kG;
     // ---- what holds a body up
     { const double a=turning(land), b=turning(sea), c=turning(moon), d=turning(heavy); std::printf("bone from %.3g kg on land, %.3g kg in the sea, %.3g kg at a third of our pull, %.3g kg at twice\n",a,b,c,d);
       check(a>.003 && a<4,"on land a shell pays for beetles and up to a coconut crab, not for a dog"); check(b>15 && b<1000,"in the sea a shell pays for a lobster of twenty kilograms, not for a whale"); check(c>3*a && a>1.5*d,"the weaker the pull, the larger the bodies in a shell"); }
@@ -16,6 +17,11 @@ int main() {
     { const auto beetle=shelly(likely(.001),land); check(beetle.wall>3e-5 && beetle.wall<3e-4,"a beetle of a gram has a wall of about a tenth of a millimetre"); }
     { const auto s=wet(likely(3),sea), l=wet(likely(3000),land); check(s.can && s.watts<1.25*bony(likely(3),sea).watts,"in the sea an octopus of three kilograms is as good as a fish"); check(!l.can || l.watts>5*bony(likely(3000),land).watts,"no elephant without bones"); check(wet(likely(.005),land).can,"a slug can"); }
     { Place sour=sea; sour.lime=.1; check(shelly(likely(5),sour,true).watts>shelly(likely(5),sea,true).watts,"lime is dearer in a sour sea"); }
+    // ---- who eats it
+    { Place calm=land, wild=land; calm.hunter=0; wild.hunter=5000; check(bitten(likely(500),land)>.15*.098 && bitten(likely(500),land)<.35*.098 && bitten(likely(5000),land)<.001,"lions kill a quarter of the buffaloes and no elephants"); check(weigh(likely(.001),calm).best!=Hold::shell,"where nobody bites a shell is not worth its price"); check(bitten(likely(500),wild)>3*bitten(likely(500),land),"larger hunters make larger bodies wary"); }
+    // ---- stuffs of the planet
+    { bodyplan::Environment e; const auto a=salts::look(e,4.5,false), b=salts::look(e,4.5,true); check(std::fabs(a.lime-1)<.15 && std::fabs(a.phosphate-1)<.05 && std::fabs(b.lime-1)<.15 && b.pH>7.9 && b.pH<8.4 && std::fabs(b.phosphate-1)<.05,"the Earth is the measure"); check(salts::cheapest(b).of==salts::Mineral::lime,"our sea builds with lime");
+      auto q=e; q.carbon_ppm=100000; const auto sour=salts::look(q,4.5,true); check(sour.pH<7.2 && sour.lime<.7,"carbon dioxide makes lime dear"); q=e; q.ocean_permille=1000; check(salts::look(q,4.5,true).phosphate<.3,"a sea without land is poor in phosphorus"); q=e; q.rain_mm=4000; check(salts::look(q,4.5,false).lime<a.lime && salts::look(q,4.5,false).silica>a.silica,"rain washes lime out"); q=e; q.oxygen_permille=0; check(salts::cheapest(salts::look(q,3,true)).of==salts::Mineral::iron,"iron where there is no oxygen"); }
     // ---- plates and rings
     { const double r=.07; check(slabAt(r,0,2)<.5*slabAt(r,r,2),"plates are short at a joint and long away from it"); check(slabsAlong(.4,r,2)>slabsAlong(.4,r,.2),"a joint that turns more has more plates"); const int lobster=rings(6,1,1.5); check(lobster>=5 && lobster<=9,"a lobster's tail has six rings"); check(rings(6,1,3)>lobster,"who curls up has more"); check(crust(fall(70,1.6,2*kG),.1)>crust(fall(70,1.6,kG),.1),"a heavier fall needs a thicker crust"); }
     // ---- fingers and toes
