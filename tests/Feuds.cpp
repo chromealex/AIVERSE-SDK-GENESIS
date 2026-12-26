@@ -43,5 +43,14 @@ const People kPeoples[]={
     {"!Kung, 1920-1955",400,20,3e4,.1,1,1.1,1.2,W,0,42},
     {"Andamanese",3000,27,6e3,.8,1,1.1,1.2,W,0,20},
 };
+double killed(const People& q) {
+    auto home=larder::with(peoples::all()[3].home); among::Met met; among::Lands l(home,1,&met); l.borders.clear(); l.open.clear(); l.area.fill(q.km2*1e6); double sum=0; int n=0;
+    for (int k=0;k<60;++k) { among::Asked in; in.year=k*5.; in.dt=5; in.kg={1e-4,0,0,0,0,0,0}; auto& s=in.lands[0]; s.people=s.eats=q.folk*q.km2; s.hand=q.hand; s.idle=std::max(1-.9/q.hand,.02); s.warmC=q.warm; s.rain=q.rain; s.wet=society::ramp(150,700,q.rain); s.river=q.river; s.living=q.eats; s.level.fill(q.fine); s.level[std::size_t(weigh::Skill::Living)]=q.living; l.step(in); if (k>=20) { sum+=met.rows.back().feuds; ++n; } }
+    return sum/n*1e5;
 }
-int main() { return 0; }
+}
+int main() {
+    std::vector<double> says, was; int near_=0, right=0, pairs=0; for (const auto& q:kPeoples) { const double k=killed(q); std::printf("%-34s %6.0f  counted %5.0f\n",q.name,k,q.killed); says.push_back(k); was.push_back(q.killed); near_+=k<=4*q.killed && k>=q.killed/4; }
+    for (std::size_t i=0;i<says.size();++i) for (std::size_t j=0;j<i;++j) if (was[i]!=was[j] && says[i]!=says[j]) { ++pairs; right+=(was[i]>was[j])==(says[i]>says[j]); }
+    const auto middle=[](std::vector<double> v) { std::sort(v.begin(),v.end()); return v[v.size()/2]; }; const double a=middle(says), b=middle(was); std::printf("the middle one %.0f, counted %.0f; within a factor of four %d of %zu; of two the more warlike one is named %d times of %d\n",a,b,near_,says.size(),right,pairs); return 0;
+}
