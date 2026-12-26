@@ -69,7 +69,34 @@ int main(int argc, char** argv) {      // `raids seen`: only those that have bee
         {"Portugal and Spain, 1780",{850,15,9e4,32,3.5,4,4,4,true,.02},{600,14,5e5,20,3.5,4,4,4.2,true,.03},0,false,"none to live by",1780},
         {"Satsuma and Ryukyu, 1750",{2200,17,9e3,90,3.4,3.8,3.6,3.3,true},{2100,22,2.3e3,75,3.2,3.3,3.2,2.6,true},300,false,"none, dues and dealing",1750},
         {"China and Korea, 1750",{650,9,1.5e5,25,3.6,4,4,3.5,true},{1200,11,2.2e5,60,3.4,3.7,3.7,3.3,true},0,false,"none, they deal at fairs of the border",1750},
-        {"Fulani and Hausa, 1780",{600,27,1.5e5,3,2.3,2,1.5,1.3,false},{700,27,2e5,20,2.4,2.5,2.3,1.5,true},0,false,"hardly any: milk for grain, dung for stubble",1780}};
+        {"Fulani and Hausa, 1780",{600,27,1.5e5,3,2.3,2,1.5,1.3,false},{700,27,2e5,20,2.4,2.5,2.3,1.5,true},0,false,"hardly any: milk for grain, dung for stubble",1780},
+        // Twenty-six more, written down before a ruler's word was counted along the shore; the forty-one above were looked at meanwhile, these were not.
+        {"Norway and Ireland, 840",{1200,4,1.5e5,.8,2.5,2.7,2,2,false},{1100,9.5,7e4,6,2.7,2.7,2.7,2,true},600,true,"raids every summer from 795, winter camps from 841",840},
+        {"Goths of the Black Sea and Asia Minor, 260",{450,10,2e5,3,2.6,2.6,2,2,false},{600,13,3e5,15,3,3,3.2,2.6,true},500,true,"fleets rob the coasts 255 to 276",260},
+        {"Saxons and Britain, 370",{750,9,4e4,6,2.7,2.7,2,2,false},{750,9.5,1.5e5,14,3,3,3,2.4,true},400,true,"rob the coasts, forts built against them",370},
+        {"Cilicia and Cyprus, 80 BC",{700,16,3e4,12,2.9,3,2.8,2.2,true},{450,19,9e3,25,3,3,3,2.4,true},80,true,"pirates take towns and people till 67 BC",-80},
+        {"Illyrians and Italy, 230 BC",{1200,13,5e4,8,2.8,2.8,2,2,false},{700,15,1e5,30,3,3,3,2.4,true},120,true,"rob ships and coasts till Rome comes in 229 BC",-230},
+        {"Vandals and Sicily, 460",{450,18,1.5e5,15,3,3,3,2.4,true},{600,17,2.5e4,25,3,3,3,2.4,true},150,true,"a fleet robs the coasts every spring",460},
+        {"Caribs and Puerto Rico, 1490",{2000,26,3e3,10,2.2,2.2,1.2,1.3,false},{1700,25,9e3,25,2.4,2.3,1.5,1.4,false},120,true,"canoes go for people",1490},
+        {"Madagascar and the Comoros, 1800",{2500,24,5e4,6,2.5,2.6,2,1.6,false},{2000,25,2e3,50,2.6,2.7,2.7,1.8,true},400,true,"great fleets of canoes go for people every few years, 1785 to 1820",1800},
+        {"Denmark and Holland, 1750",{650,8,4e4,20,3.6,4,4,4.5,true},{800,9.5,3e4,62,3.8,4.6,4.6,6.5,true},400,false,"none, they deal",1750},
+        {"Japan and China, 1720",{1700,14,2.9e5,100,3.4,3.8,3.6,3.4,true,.1},{1200,16,4e5,150,3.4,3.7,3.7,3.2,true,.2},700,false,"none, they deal at Nagasaki",1720},
+        {"Byblos and Egypt, 1400 BC",{900,18,5e3,25,2.7,2.7,2.7,1.9,true},{50,22,3e4,90,2.7,2.7,2.8,1.9,true,.8},450,false,"none, cedar for linen and gold",-1400},
+        {"Iceland and Norway, 1200",{1000,3,4e4,1.3,2.6,2.8,2.5,2,true},{1200,4,2e5,1.8,2.8,2.9,2.6,2.2,true},950,false,"none, cloth for grain",1200},
+        {"Dobu and the Trobriands, 1900",{2500,27,1e3,15,2.2,2.2,1.4,1.4,false},{2500,27,5e2,25,2.3,2.3,1.5,1.4,false},80,false,"none, the kula ring keeps peace among those who deal",1900},
+        {"Genoa and Catalonia, 1750",{1200,14,5e3,90,3.5,4.1,4.1,4.5,true},{650,15,3.2e4,28,3.5,4,4,4.4,true,.05},500,false,"none, they deal",1750},
+        {"Nogai and Muscovy, 1570",{350,8,3e5,.6,2.6,2.3,2,1.8,true},{580,4,4e5,8,3,3,3,2.4,true},0,true,"raids for people and beasts nearly every year",1570},
+        {"Bedouin and the villages of Syria, 1700",{120,19,2e5,.4,2.7,2.3,2,1.8,false},{350,17,5e4,12,3,3,3,2.3,true,.05},0,true,"villages at the edge robbed and left, others pay the brotherhood",1700},
+        {"Oromo and Ethiopia, 1600",{700,20,2e5,5,2.4,2.2,1.6,1.5,false},{1100,16,3e5,15,2.8,2.6,2.6,1.9,true},0,true,"raids every year, a new land every eight",1600},
+        {"Hills and plain of Peshawar, 1880",{450,14,2.5e4,12,2.8,2.9,2.6,2,false},{400,22,1e4,60,3.2,3.6,3.6,2.8,true,.3},0,true,"raids for beasts and people held for ransom, pay to keep them off",1880},
+        {"Montenegro and Herzegovina, 1700",{1800,8,3e3,15,2.8,2.8,2.4,2,false},{1200,11,1.2e4,12,2.9,3,3,2.3,true},0,true,"bands go for sheep every summer",1700},
+        {"Iroquois and Hurons, 1645",{950,8,3e4,.5,2.2,2.2,1.4,1.4,false},{850,7,1e4,2,2.2,2.2,1.4,1.4,false},0,true,"raids for furs and people till the Hurons are gone in 1649",1645},
+        {"Pampas and Buenos Aires, 1830",{500,14,4e5,.1,2.4,2.3,1.6,1.7,false},{950,16,1e5,1.5,3.2,3.7,3.7,3.3,true},0,true,"great raids for cattle till 1879",1830},
+        {"Bavaria and Austria, 1780",{900,8,4e4,42,3.6,4.1,4.1,4.6,true},{1000,8,8e4,50,3.6,4.1,4.1,4.7,true},0,false,"none to live by",1780},
+        {"Flanders and Holland, 1750",{800,10,1.2e4,110,3.8,4.2,4.2,5.2,true},{800,9.5,3e4,62,3.8,4.6,4.6,6.5,true},0,false,"none, they deal",1750},
+        {"Mbuti and the villages of the Ituri, 1950",{1800,24,4e4,.3,1,2.2,1,1.2,false},{1800,24,4e4,3,2.4,2.8,2.4,1.8,false},0,false,"none, meat for plantains",1950},
+        {"Poland and Russia, 1780",{600,7,5e5,20,3.3,3.8,3.8,3.5,true},{600,4,2e6,12,3.2,3.9,3.9,3.3,true},0,false,"none to live by",1780},
+        {"Khoikhoi and Xhosa, 1700",{350,17,8e4,.7,2.3,2,1.4,1.4,false},{750,17,4e4,3,2.4,2.4,1.6,1.5,false},0,false,"hardly any, they deal and marry",1700}};
     const char* eats[]={"mixed","meat","leaves","herds","fields"}; int right=0, n=0, unseen=0, told=0; for (const auto& c:all) { if (seen && n>=kSeen) break; const auto o=run(c); const bool robs=o.years>.3; const bool counts=!oneRules(c); ++n; told+=counts; right+=counts && robs==c.robbedThem; if (n>kSeen) unseen+=robs==c.robbedThem; std::printf("%-40s %s: %s rob %s, %.2f %% of the food of the robbed, %.1f %% of that of the robbers, %.0f %% of the years%s; on the Earth %s\n",c.name,!counts ? "one rules both" : robs==c.robbedThem ? "as it was " : "NOT as it was",eats[int(o.a)],eats[int(o.b)],100*o.robbed,100*o.takers,100*o.years,o.gives ? ", dues are paid" : "",c.earth); }
     std::printf("%d of %d as they were; of the last %d, %d\n",right,told,std::max(n-kSeen,0),unseen); return 0;
 }
