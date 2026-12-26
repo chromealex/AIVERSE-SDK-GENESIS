@@ -3109,7 +3109,7 @@ public:
         // paler, from orbit the planet stays dark. The button and when it goes on by itself: examples/atlas/lamp.js.
         low_=std::min(altitude,nearest)<Torch::kNear;
         Torch torch;
-        if (lampPower>0 && home!=sun) {
+        if (lampPower>0 && home!=sun && !cosmos.on()) {      // nobody holds a torch in the film; and with the first light of one a phone builds the ground anew
             const double th=std::tan(camera.fovY*.5), asp=double(w)/h;
             const double x=(lampX*2-1-camera.lensShift.x)*th*asp, y=(1-lampY*2-camera.lensShift.y)*th;
             const float3 to_=normalize(cx*float(x)+cy*float(y)-cz); const Vec d=scene.x*double(to_.x)+scene.y*double(to_.y)+scene.z*double(to_.z);
