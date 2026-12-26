@@ -6,13 +6,14 @@
 
 namespace genesis::world::hamlet {
 
-/// The lamps of a room as one light for somebody at `at`: it stands where the lamp is that gives him the most, and is as strong there as all of them together, in the units of CrawlerRooms.h.
+/// The lamps of a room as one light for somebody at `at`: it comes from where the lamp is that gives him the most, and is as strong at his breast as all of them together, in the units of CrawlerRooms.h.
+/// It stands no further off than kFar: Herd.h gives back from the walls a share of the lamp, not of what arrives, so a strong one far away would light him from all sides.
 inline Clinkers::Lamp roomLight(int room, V at) {
-    constexpr double kEye=3.4/3.14159265; const V breast=at+V{0,0,.6}; const rooms::Lamp* best=nullptr; double most=0; std::array<double,3> all{0,0,0};
-    for (const auto& l:rooms::light()[std::size_t(room)].lamps) { const V d=breast-l.at; const double far=std::max(dot(d,d),.25), c=std::cos(l.wide*planet::kPi/180), on=l.wide>0 ? std::clamp((dot(unit(d),unit(l.to))-c)/std::max((1-c)*.45,1e-3),0.,1.) : 1, k=l.power*kEye*on/far, sum=k*(l.hue.r+l.hue.g+l.hue.b);
+    constexpr double kEye=3.4/3.14159265, kFar=2.2; const V breast=at+V{0,0,.6}; const rooms::Lamp* best=nullptr; double most=0; std::array<double,3> all{0,0,0};
+    for (const auto& l:rooms::light()[std::size_t(room)].lamps) { const V d=breast-l.at; const double far=std::max(dot(d,d),1.), c=std::cos(l.wide*planet::kPi/180), on=l.wide>0 ? std::clamp((dot(unit(d),unit(l.to))-c)/std::max((1-c)*.45,1e-3),0.,1.) : 1, k=l.power*kEye*on/far, sum=k*(l.hue.r+l.hue.g+l.hue.b);
         all[0]+=k*l.hue.r; all[1]+=k*l.hue.g; all[2]+=k*l.hue.b; if (sum>most) { most=sum; best=&l; } }
     Clinkers::Lamp o; o.open=room==rooms::kHall ? std::clamp(.08+(at.x+1)*.045,.03,.5) : room==rooms::kHold ? std::clamp(.04+(at.x+1)*.03,.01,.25) : 0; if (!best) return o;
-    const V d=breast-best->at; const double far=std::max(dot(d,d),.25); o.x=best->at.x; o.y=best->at.y; o.z=best->at.z; for (int i=0;i<3;++i) o.glow[std::size_t(i)]=all[std::size_t(i)]*far; return o;
+    V d=best->at-breast; const double off=std::sqrt(dot(d,d)), far=std::clamp(off,1.,kFar); d=breast+d*(far/std::max(off,.01)); o.x=d.x; o.y=d.y; o.z=d.z; for (int i=0;i<3;++i) o.glow[std::size_t(i)]=all[std::size_t(i)]*far*far; return o;
 }
 
 inline Clinkers::Crew crawlerCrew() {
