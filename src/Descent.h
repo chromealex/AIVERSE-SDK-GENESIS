@@ -306,12 +306,17 @@ inline double takes(const Trait& a, double kg, const Prey& b, double meets) {
     if (meets<=0) return 0; const double big=b.kg/a.kg, own=b.kg/kg, x=kg/a.kg, q4=power(x,4./3), k=b.tough/std::max(a.bite,1e-12); if (own>6) return 0;
     return meets*(big+.01)/(big+.01*x)*(1+big*big*big)/(1+own*own*own)*(1+k*k)/(1+k*k/q4); }
 
-struct Kin { int number=0, parent=-1, place=0; double born=0, gone=-1; Genome genome; Trait trait; double many=0; double worth=0; std::array<double,foods> diet{}; double hunted=0, full=0, hunt=0, bears=0; Ages lost{}, young{}; std::array<double,foods> brood{}; Brood small; Prey grown; int slot=0; double stride=.3; };       // many: a m2 of its place; worth: ln of grown children each leaves
+struct Kin { int number=0, parent=-1, place=0; double born=0, gone=-1; Genome genome; Trait trait; double many=0; double worth=0; long since=0; std::array<double,foods> diet{}; double hunted=0, full=0, hunt=0, bears=0; Ages lost{}, young{}; std::array<double,foods> brood{}; Brood small; Prey grown; int slot=0; double stride=.3; };       // many: a m2 of its place; worth: ln of grown children each leaves; since: the try it was founded at
+
+/// GIVEN(pace): children that try their luck in one line in a million years. Bodies drift apart by themselves here, and so they did on Earth: the ln of the mass of two lines spreads by .0047 a try and line
+/// (twelve planets, lines apart for 80 to 5000 tries), by .088 a million years and line among carnivores (Harmon, Phylogenetic Comparative Methods, ch. 4), .04 in the mean of 42 groups of beasts (Harmon et al. 2010).
+/// So 8 to 19; the largest on land went from 10 kg to 10 t in some 36 million years (Smith et al. 2010) and here in 930 tries, which gives 26. Taken is what warm beasts give.
+inline constexpr double kPace=19;
 
 class Descent {
 public:
     static constexpr int kMost=240;
-    World world; std::vector<Kin> living, gone; std::vector<std::array<double,foods>> stock; std::vector<double> strained; embryo::Dice dice; long tries=0; double ageMy=0; int numbers=0; double myPerTry=.02;      // strained: share of its water that all sieves of a place clear, a second
+    World world; std::vector<Kin> living, gone; std::vector<std::array<double,foods>> stock; std::vector<double> strained; embryo::Dice dice; long tries=0; double ageMy=0; int numbers=0;      // strained: share of its water that all sieves of a place clear, a second
     explicit Descent(World w, std::uint64_t seed) : world(std::move(w)), dice(seed) {
         strained.assign(world.places.size(),0); stock.resize(world.places.size()); for (auto& s:stock) s.fill(1); at_.resize(world.places.size());
         // GIVEN(first): the first animal: half a gram of flesh with a mouth, a gut and some muscle; by cells that stay together.
@@ -353,18 +358,21 @@ public:
 
     void run(long children) { for (long i=0;i<children && !living.empty();++i) { step(); if (i%4==0) settle(); } }
 
+    /// So many million years of life, all its lines trying at once; 540 is what animals have had on Earth. A million tries and more: a minute on one core.
+    void until(double my) { for (long i=0;ageMy<my && !living.empty();++i) { step(); if (i%4==0) settle(); } }
+
     /// One child tries its luck.
     void step() {
-        ++tries; ageMy+=myPerTry; const int from=dice.pick(int(living.size())); const Kin& of=living[std::size_t(from)]; const auto genome=embryo::child(of.genome,dice); if (genome==of.genome) return; int place=of.place; if (dice.roll()<.12) place=dice.pick(int(world.places.size())); if (!near(of.place,place)) place=of.place;
+        ++tries; ageMy+=1/(kPace*double(living.size())); const int from=dice.pick(int(living.size())); const Kin& of=living[std::size_t(from)]; const auto genome=embryo::child(of.genome,dice); if (genome==of.genome) return; int place=of.place; if (dice.roll()<.12) place=dice.pick(int(world.places.size())); if (!near(of.place,place)) place=of.place;
         Kin k; k.genome=genome; k.place=place; k.trait=reckon(genome,place); double e=0; k.worth=leaves(k.trait,place,k.diet,&e,of.number,&k.full); if (k.worth<=-19) return; const bool same=place==of.place; double like=0, a=0, b=0; std::array<double,foods> diet{}; const double was=of.worth; diet=of.diet; for (int f=0;f<foods;++f) { like+=k.diet[std::size_t(f)]*diet[std::size_t(f)]; a+=k.diet[std::size_t(f)]*k.diet[std::size_t(f)]; b+=diet[std::size_t(f)]*diet[std::size_t(f)]; }
         like/=std::sqrt(a*b)+1e-30; const double size=std::fabs(dmath::log(k.trait.kg/of.trait.kg)); const bool own=!same || like<.7 || size>1.6;
-        if (own && k.worth>.05) { k.number=numbers++; k.parent=of.number; k.born=ageMy; k.many=std::min(of.many*.02,1e-3/k.trait.kg); if (int(living.size())>=kMost) drop(); add(k); return; }
-        if (same && k.worth>was-.002*dice.roll()) { auto& o=living[std::size_t(from)]; k.number=of.number; k.parent=of.parent; k.born=of.born; k.many=of.many*of.trait.kg/k.trait.kg; k.slot=o.slot; k.small=Brood(k.trait); k.grown=Prey(k.trait); k.young=o.young; k.brood=o.brood; k.hunt=k.diet[flesh]*k.full+k.brood[flesh]; o=k; know(o); } }
+        if (own && k.worth>.05) { k.number=numbers++; k.parent=of.number; k.born=ageMy; k.since=tries; k.many=std::min(of.many*.02,1e-3/k.trait.kg); if (int(living.size())>=kMost) drop(); add(k); return; }
+        if (same && k.worth>was-.002*dice.roll()) { auto& o=living[std::size_t(from)]; k.number=of.number; k.parent=of.parent; k.born=of.born; k.since=of.since; k.many=of.many*of.trait.kg/k.trait.kg; k.slot=o.slot; k.small=Brood(k.trait); k.grown=Prey(k.trait); k.young=o.young; k.brood=o.brood; k.hunt=k.diet[flesh]*k.full+k.brood[flesh]; o=k; know(o); } }
 
 private:
     std::shared_ptr<Small> small_=std::make_shared<Small>();
     /// The rarest goes, but who came lately gets its chance.
-    void drop() { std::size_t w=0; double least=1e300; for (std::size_t i=0;i<living.size();++i) { const auto& k=living[i]; const double v=k.many*k.trait.needW*world.places[std::size_t(k.place)].share*(ageMy-k.born<1500*myPerTry ? 1e6 : 1); if (v<least) { least=v; w=i; } }
+    void drop() { std::size_t w=0; double least=1e300; for (std::size_t i=0;i<living.size();++i) { const auto& k=living[i]; const double v=k.many*k.trait.needW*world.places[std::size_t(k.place)].share*(tries-k.since<1500 ? 1e6 : 1); if (v<least) { least=v; w=i; } }
          remove(w); }
     // Who hunts whom is reckoned once for a pair and kept until one of them changes.
     std::vector<std::vector<int>> at_; std::vector<double> meets_=std::vector<double>(std::size_t(kMost*kMost)); std::vector<Ages> kids_=std::vector<Ages>(std::size_t(kMost*kMost)); std::vector<std::array<Ages,kAges+1>> less_=std::vector<std::array<Ages,kAges+1>>(std::size_t(kMost*kMost)); std::array<bool,kMost> used_{};      // less_: what is left of a prey for the children of its hunter, by the age of both; last the grown prey

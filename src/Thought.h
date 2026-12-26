@@ -75,7 +75,7 @@ inline double rest(const Kind& k, const Place& p) {
 /// The share of its food that has to be found out about: hidden, shut, running away or ripe for a day.
 inline double hard(const Kind& k, const Place& p, double grip) {
     // GIVEN(hard-food): marks for the food of each place, or for what the kind eats where the tree says so (Life::diet, in the order of descent::Food)
-    double h=0, most=.42, of=0, sum=0; const double shut=.62+.15*p.lean; const double marks[]{.03,.3,.5,.08,.08,shut}; for (int i=0;i<6;++i) { of+=k.life.diet[std::size_t(i)]*marks[i]; sum+=k.life.diet[std::size_t(i)]; } const bool told=sum+k.life.diet[6]>.5; if (sum>0) of/=sum;      // what floats, slime on rock, what lies in the ground, grass, leaves, fruits and seeds
+    double h=0, most=.42, of=0, sum=0; const double shut=.62+.15*p.lean; const double marks[]{.03,.3,.08,.08,.08,shut}; for (int i=0;i<6;++i) { of+=k.life.diet[std::size_t(i)]*marks[i]; sum+=k.life.diet[std::size_t(i)]; } const bool told=sum+k.life.diet[6]>.5; if (sum>0) of/=sum;      // what floats, slime on rock, dead matter in the ground, which lies everywhere, grass, leaves, fruits and seeds; roots and bulbs, that one has to know of and dig for, no tree of bodies has yet
     switch (k.realm) { case Realm::crowns: h=told ? of : shut; break; case Realm::air: h=told ? .7*of : .45+.2*p.lean; break; case Realm::bed: h=told ? of : .60; most=.60; break; case Realm::open: h=told ? of : .30; break; case Realm::shore: h=told ? of : .50; break; default: h=grip>.45 ? std::max(of,.25+.30*(1-p.trees)+.35*p.lean) : .08; }      // under trees leaves and stems are at hand, in dry open land food lies in the ground, in shells and on the hoof
     // What is hard to get is got at 25 kcal M^0.526 an hour, and a body needs 70 M^0.75 a day (Fonseca-Azevedo and Herculano-Houzel 2012): past the weight of a chimpanzee more and more must be leaves.
     return std::clamp((h*(1-k.meat)+std::max(h,most)*k.meat)*std::min(1.,std::pow(std::max(k.mass,1e-6)/45,-.224)),0.,1.); }
@@ -104,11 +104,12 @@ inline double hold(const Kind& k, double G=1) {
     return best; }
 /// Whether one holds while another works: a trunk alone does half of what two hands do.
 inline double both(const Kind& k) { int n=0; for (const auto& l:k.limbs) n+=(l.bends || l.tips>=2) && spares(k,l) && strength(k,l)>.5; return n>1 ? 1 : .5; }
-/// What use of its limbs its place asks for: climbers and those who live among stones hold, runners do not.
+/// What use of its limbs its place and its food ask for: climbers and those who live among stones hold, runners do not. On the ground it is food that asks: among carnivores the skill of the forelimb goes
+/// with diet, the less the more they live by hunting beasts, and not with climbing (Iwaniuk 2000: cheetah 1, binturong 14, black bears 20). GIVEN(picked): so as far as it eats what is picked, seeds and fruits, it uses its hands; grass, leaves, prey and dead matter are taken with the mouth.
 inline double wants(const Kind& k) {
     // GIVEN(freed): limbs that a tree of bodies keeps though they carry nothing bring food to the mouth, else they would be gone: worth as much as the feet of fliers
     if (k.life.restW>0 && !wet(k) && k.realm!=Realm::crowns) for (const auto& l:k.limbs) if (!l.bears && (l.tips>1 || l.bends) && strength(k,l)>.5) return .6;
-    switch (k.realm) { case Realm::crowns: case Realm::bed: return 1; case Realm::air: return .6; case Realm::shore: return .5; case Realm::open: return 0; default: return .15; } }
+    switch (k.realm) { case Realm::crowns: case Realm::bed: return 1; case Realm::air: return .6; case Realm::shore: return std::max(.5,k.life.diet[5]); case Realm::open: return 0; default: return .15+.85*std::min(1.,k.life.diet[5]); } }
 
 /// Whether it can carry a thing and walk: limbs left over, or a pair set free where a fall does not kill. 0..1.
 inline double empty(const Kind& k, const Place& p) {

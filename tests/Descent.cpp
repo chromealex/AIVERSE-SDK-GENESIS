@@ -40,7 +40,9 @@ void planets() {
     CHECK(planetsWithLegs>=1 && crawlers>0 && hunters>0); }
 
 void same() {
-    const bodyplan::Environment e; descent::Descent a(descent::world(e),7), b(descent::world(e),7), c(descent::world(e),8); a.run(6000); b.run(6000); c.run(6000); CHECK(mark(a)==mark(b) && mark(a)!=mark(c)); std::cout<<"seed 7: "<<std::hex<<mark(a)<<std::dec<<'\n'; CHECK(mark(a)==kGolden); }      // the same creatures on every machine
+    const bodyplan::Environment e; descent::Descent a(descent::world(e),7), b(descent::world(e),7), c(descent::world(e),8); a.run(6000); b.run(6000); c.run(6000); CHECK(mark(a)==mark(b) && mark(a)!=mark(c)); std::cout<<"seed 7: "<<std::hex<<mark(a)<<std::dec<<'\n'; CHECK(mark(a)==kGolden);       // the same creatures on every machine
+    // Years go by tries of a line, not by tries of the planet: the more kinds, the more children a year.
+    descent::Descent d(descent::world(e),7); d.until(10); CHECK(d.ageMy>=10 && d.ageMy<10+1/descent::kPace && d.tries>long(10*descent::kPace) && d.tries<=long(10*descent::kPace*descent::Descent::kMost)); for (const auto& k:d.living) CHECK(k.born<=d.ageMy); }
 
 void gravity() {
     // The same body weighs more on its legs where gravity is stronger.
