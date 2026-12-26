@@ -51,6 +51,8 @@ public:
         if (over) return true; if (!q) { kept=live(less,seed+std::uint64_t(round)*7919,trials); if (!kept.any) return over=true; q=std::make_unique<Question>(site,kept.plan,kept.sum,Body(site,kept.plan,kept.sum)); return false; }
         if (!q->go(turns)) return false; asked=q->said(); q.reset(); const auto v=verdict(asked); stands=v.stands; if (stands || !v.asked || ++round>=4) return over=true; if (asked.solved) doubt(less,v); return false;
     }
+    /// The site as they count on it since the body said what it bears: for whoever builds the like of it again.
+    const Site& known() const { return less; }
 private:
     Site site, less; std::uint64_t seed; int trials, round=0; bool over=false; std::unique_ptr<Question> q;
 };
