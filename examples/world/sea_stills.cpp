@@ -107,6 +107,16 @@ static int compareHeights() {
     return worst<.15 ? 0 : 1;
 }
 
+/// Share of the picture where the light jumps by a fifth of its mean within two pixels. A net of light on a bed has few such places, a net that is folded over itself (docs/sea.md) a quarter of the picture.
+static double folds(int w, int h, const std::vector<std::uint8_t>& p) {
+    if (w<3 || h<3) return 0;
+    std::vector<float> l(std::size_t(w)*std::size_t(h)); double sum=0;
+    for (std::size_t i=0;i<l.size();++i) sum+=l[i]=std::pow((p[i*4]*.299f+p[i*4+1]*.587f+p[i*4+2]*.114f)/255,2.2f);
+    const float much=float(sum/double(l.size())*.2); long n=0;
+    for (int y=0;y+2<h;++y) for (int x=0;x+2<w;++x) { const auto at=[&](int i, int j) { return l[std::size_t(j)*std::size_t(w)+std::size_t(i)]; }; n+=std::hypot(at(x+2,y)-at(x,y),at(x,y+2)-at(x,y))>much; }
+    return double(n)/(double(w-2)*(h-2));
+}
+
 int main(int argc, char** argv) {
     const bool heights=argc==2 && std::string(argv[1])=="--heights";
     if (argc<9 && !heights) { std::fprintf(stderr,"genesis_sea_stills OUT.jpg EAST NORTH HEIGHT PITCH HEADING SUN_ELEVATION SUN_AZIMUTH [WIDTH HEIGHT SECONDS PRESSURE GRAVITY]\n"); return 2; }
@@ -183,8 +193,8 @@ int main(int argc, char** argv) {
     // Under water the eye opens to what light there is.
     const float gain[4]={float(2.35*(sea.under() && !dives ? 1.6*std::exp(-alt*.045) : 1.0)),0,0,0};
     gfx::PassDesc q; q.colorTarget=shot; dev->beginPass(q); film.use(*dev); dev->setTexture(0,color); dev->setUniforms(0,gain,sizeof(gain)); dev->draw(3); dev->endPass();
-    bool saved=false;
-    dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> out) { saved=w>0 && stbi_write_jpg(argv[1],w,h,4,out.data(),93); }); dev->endFrame();
-    std::printf("%s ready %.2f, wave %.2f m, %.1f s%s%s\n",argv[1],layer->ready(),sea.heightAt(f.eye),std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count(),dev->lastError().empty() ? "" : ", ",dev->lastError().c_str());
+    bool saved=false; double torn=0;
+    dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> out) { saved=w>0 && stbi_write_jpg(argv[1],w,h,4,out.data(),93); torn=folds(w,h,out); }); dev->endFrame();
+    std::printf("%s ready %.2f, wave %.2f m, torn %.4f, %.1f s%s%s\n",argv[1],layer->ready(),sea.heightAt(f.eye),torn,std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count(),dev->lastError().empty() ? "" : ", ",dev->lastError().c_str());
     return saved ? 0 : 1;
 }

@@ -452,10 +452,11 @@ private:
         const float least=*std::min_element(p.raw.begin(),p.raw.end()); return least<6 || (p.arctic && (least<80 || zOf(k)>=kTown));      // and its surface has the bridges in it, wherever they stand
     }
     // One height by the line of the map; sea, inland: metres to it. `deep`: the coarse floor of the open sea.
-    static double ashore(double v,double sea,double inland,double deep,double reach,bool finely) {
+    /// sea, inland: metres into each water, below zero out of it; land: metres to the nearest land from a place in either.
+    static double ashore(double v,double sea,double inland,double land,double deep,double reach,bool finely) {
         const auto bed=[](double m) { return -.03-.22*std::min(m/6,1.)-.045*std::min(m,60.)-.03*std::max(m-60,0.); };      // a beach, then the slope waves come up
-        if (sea>0) return finely && v<-.5 ? v : bed(sea)+(std::min(deep,bed(reach))-bed(sea))*smooth(.2*reach,reach,sea);
-        if (inland>0) { const double b=bed(std::min(inland,60.)); return b+std::max(v-b,0.)*smooth(2,4,v); }      // the tide goes up the rivers; higher they are the map's own water
+        if (sea>0) { const double b=bed(std::min(land,60+sea)); return finely && v<-.5 ? v : b+(std::min(deep,bed(reach))-b)*smooth(.2*reach,reach,sea); }
+        if (inland>0) { const double b=bed(std::min(land,60.)); return b+std::max(v-b,0.)*smooth(2,4,v); }      // the tide goes up the rivers; higher they are the map's own water
         // Radar and trees left low coasts a step of metres right at the water. Sand comes up to its shore: seven in a hundred over fourteen metres. What is measured
         // higher than a beach (cliffs, houses taken for ground) and what lidar has seen stays.
         const double dry=-sea; if (!finely && sea>-reach && dry<20) v+=(std::min(v,.02+.07*std::min(dry,14.)+.6*std::max(dry-14,0.))-v)*(1-smooth(3,6.5,v));
@@ -561,7 +562,7 @@ private:
                         const double thick=(line.muddy.empty() ? line.inland : line.muddy)[at], share=sea>0 ? smooth(-reach,0,thick) : smooth(-12,0,thick);
                         if (share>0) { if (p.mud.empty()) p.mud.assign(65536,0); p.mud[at]=std::uint8_t(std::lround(share*255)); }
                     }
-                    v=float(ashore(v,sea,inland,deep,reach,p.shore)); continue;
+                    v=float(ashore(v,sea,inland,line.all.empty() ? std::max(sea,inland) : double(line.all[at]),deep,reach,p.shore)); continue;
                 }
                 if (lat<-60) v=std::min(v,-10.f);
                 // The finest tiles leave the sea at zero or have its floor as squares of a kilometre; at some seams of their sources there are pits of 16 km.

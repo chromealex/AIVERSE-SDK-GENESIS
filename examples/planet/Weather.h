@@ -4,7 +4,7 @@
 // sees through it and the wind of a hurricane are worked out by PHYSIS of AIVERSE (PhysisWeather.h, PhysisStorm.h). docs/weather.md
 #include "Showers.h"
 #include "Tile.h"
-#include "engine/core/FixedMath.h"  // PhysisWeather.h of engine f18acca3 calls fxSinTurns() and does not include it
+#include "engine/core/FixedMath.h"  // PhysisWeather.h of engine d1147faa calls fxSinTurns() and does not include it
 #include "engine/physis/PhysisStorm.h"
 #include "engine/physis/PhysisWeather.h"
 #include <algorithm>

@@ -17,7 +17,8 @@ public:
     /// Metres from the line as far as it is known: a tile of the map overlaps its neighbours by 1/64 of its side.
     static double reach(double lat) { return std::min(240.,270*std::cos(lat*3.14159265358979/180)); }
     /// What a pixel of the heights is: metres to the line, sea positive, no more than `reach`; the same for rivers, lagoons and docks.
-    struct Mask { std::vector<float> sea, inland, muddy; };       // empty: none of it; muddy: `inland` without lagoons, where they lie beside it
+    /// all: to the nearest land, whatever the map calls the water between, empty where only one kind of it is here.
+    struct Mask { std::vector<float> sea, inland, muddy, all; };       // empty: none of it; muddy: `inland` without lagoons, where they lie beside it
 
     explicit Shore(std::span<const std::uint8_t> tile) {
         static constexpr std::array<std::string_view,2> names{"class","subtype"};
@@ -39,6 +40,8 @@ public:
         };
         m.sea=lay(sea);
         if (lagoons.empty()) m.inland=lay(inland); else { Water all=inland; all.insert(all.end(),lagoons.begin(),lagoons.end()); m.inland=lay(all); m.muddy=lay(inland); if (m.muddy.empty()) m.muddy.assign(65536,float(-reach)); }
+        // The map ends its ocean on a line across every mouth and lagoon. There is no land on that line: counted from it, both beds rose to a bar of sand in the middle of the water.
+        if (!m.sea.empty() && !m.inland.empty()) { Water both=sea; both.insert(both.end(),inland.begin(),inland.end()); both.insert(both.end(),lagoons.begin(),lagoons.end()); m.all=lay(both); }
         return m;
     }
 

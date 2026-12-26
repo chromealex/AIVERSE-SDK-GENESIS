@@ -2914,7 +2914,7 @@ public:
         const Axes own=space.axes(near,jd);
         const Vec dir=normalize(own.in(to[std::size_t(near)]));
         if (surge) surge->stand(near==surge->body() ? length(to[std::size_t(near)])-space.bodies[std::size_t(near)].radius : 1e9,dir,jd,dt); if (surge && sea) sea->within(seaOf==surge->body() && surge->under()>.3);
-        const double R=space.bodies[std::size_t(near)].radius; double solid=submerged ? dive.awaiting() ? dive.bed() : under(near,dir)+stands_(near) : extra[std::size_t(near)].globe || space.bodies[std::size_t(near)].look==Body::Station || space.bodies[std::size_t(near)].look==Body::Ship || space.bodies[std::size_t(near)].look==Body::Giant || space.bodies[std::size_t(near)].look==Body::Star ? floorAt(near,dir,length(to[std::size_t(near)])) : 0;
+        const double R=space.bodies[std::size_t(near)].radius; double solid=submerged ? dive.awaiting() || dive.doubting() ? dive.bed() : under(near,dir)+stands_(near) : extra[std::size_t(near)].globe || space.bodies[std::size_t(near)].look==Body::Station || space.bodies[std::size_t(near)].look==Body::Ship || space.bodies[std::size_t(near)].look==Body::Giant || space.bodies[std::size_t(near)].look==Body::Star ? floorAt(near,dir,length(to[std::size_t(near)])) : 0;
         // Among the waves the surface is where the water stands now: measured from the still sea, an eye in a trough would be lifted out of it.
         const bool afloat=!submerged && near==look.body && (line_.riding() || line_.split()) && solid-stands_(near)<=pitAt(near,dir)+std::max(waterAt(near,dir,0),0.0)+(near==ground.wading ? .3 : 1e-3); if (afloat) solid=stands_(near)+pitAt(near,dir)+line_.water(); else if (!submerged && dive.on() && near==look.body && billow(near,dir)>=2) solid=std::min(solid,line_.eye()-2);
         // The floor of another age keeps the camera off its coarse maps; the height is told from the true ball.
@@ -3054,6 +3054,7 @@ public:
         std::vector<int> also; if (Suns::many) for (int i=0;i<int(n) && int(also.size())<Suns::many;++i) if (space.bodies[std::size_t(i)].more && space.root(i)==space.root(lit)) also.push_back(i);
         const auto beside_=[&](int body, int other) { return shinesAs(space.bodies[std::size_t(other)],std::max(length(space.from(body,other,jd)),1.))/shinesAs(space.bodies[std::size_t(sun)],reference); };
         double all=1; if (lit!=sun) for (const int k:also) if (k!=lit) all+=beside_(lit,k);
+        if (cities && near==cities->body() && altitude<2e4) cities->sunken=sunken(near,dir);
         if (cities) cities->light().shown=tracing!=0;       // view.bounce(0) puts out all light that is traced
         const double paved=cities && near==cities->body() && altitude<6000 ? cities->paved(dir,altitude,R) : 0; paved_=paved;
         { const double want=1-.5*clampd((paved-.08)/.25,0,1)*clampd((3000-altitude)/1500,0,1); if (std::fabs(want-ground.town)>.03) { ground.town+=clampd(want-ground.town,-dt*.25,dt*.25); dirty=true; } }
