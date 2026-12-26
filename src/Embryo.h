@@ -111,9 +111,10 @@ struct Net {
         for (int j=0;j<kMid;++j) m[j]=soft(m[j]); }
     void all(const double* x, double* y) const {
         double m[kMid]; mid(x,m); const double* out=k.data()+(kOut-kIn); const double* straight=k.data()+(kStraight-kIn);
-        for (int a=0;a<does;++a) y[a]=0;
-        for (int j=0;j<kMid;++j) for (int a=0;a<does;++a) y[a]+=m[j]*out[j*does+a];
-        for (int i=0;i<reads;++i) for (int a=0;a<does;++a) y[a]+=x[i]*straight[i*does+a]; }
+        double sum[does]{};      // of its own, so that the compiler sees that nothing overlaps and adds several at a time
+        for (int j=0;j<kMid;++j) { const double v=m[j]; for (int a=0;a<does;++a) sum[a]+=v*out[j*does+a]; }
+        for (int i=0;i<reads;++i) { const double v=x[i]; for (int a=0;a<does;++a) sum[a]+=v*straight[i*does+a]; }
+        for (int a=0;a<does;++a) y[a]=sum[a]; }
 };
 /// One answer of the net round one segment, where only the angle changes: the rest is summed once.
 struct Round {
@@ -123,7 +124,8 @@ struct Round {
         for (int i:{int(rAlong),int(rFront),int(rTrunk),int(rOne)}) { for (int j=0;j<kMid;++j) m0[j]+=x[i]*net.k[std::size_t(i*kMid+j)]; y0+=x[i]*net.k[std::size_t(kStraight-kIn+i*does+act)]; } }
     double at(double c, double s) const {
         const double x[3]={c*belly,(2*s*s-1)*belly,s*side}, *k=net.k.data()+rBack*kMid, *out=net.k.data()+(kOut-kIn)+act, *straight=net.k.data()+(kStraight-kIn)+int(rBack)*int(does)+act; double y=y0;
-        for (int j=0;j<kMid;++j) y+=soft(m0[j]+x[0]*k[j]+x[1]*k[kMid+j]+x[2]*k[2*kMid+j])*out[j*does];
+        double m[kMid]; for (int j=0;j<kMid;++j) m[j]=soft(m0[j]+x[0]*k[j]+x[1]*k[kMid+j]+x[2]*k[2*kMid+j]);
+        for (int j=0;j<kMid;++j) y+=m[j]*out[j*does];
         return y+x[0]*straight[0]+x[1]*straight[does]+x[2]*straight[2*does]; }
 };
 /// What cells read. along: -1 front .. 1 rear; c, s: cosine and sine of the angle from the back; out: 0 at the trunk .. 1 at the end of an outgrowth.
@@ -161,7 +163,13 @@ inline V outside(const Small& o, V p, V n, double thick, double side) {
 inline double apart(const Bit& p, const Bit& q) {
     const V u=p.b-p.a, v=q.b-q.a, w=p.a-q.a; const double a=soma::dot(u,u), b=soma::dot(u,v), c=soma::dot(v,v), d=soma::dot(u,w), e=soma::dot(v,w), D=a*c-b*b; double s=D>1e-12*a*c ? std::clamp((b*e-c*d)/D,0.,1.) : 0, t=(b*s+e)/std::max(c,1e-30);
     if (t<0 || t>1) { t=std::clamp(t,0.,1.); s=std::clamp((b*t-d)/std::max(a,1e-30),0.,1.); } return soma::len(w+u*s-v*t); }
-inline bool mirrored(double a, double b) { const double s=dmath::sin(a); return std::fabs(s)>1e-6 && std::fabs(s+dmath::sin(b))<1e-6 && std::fabs(dmath::cos(a)-dmath::cos(b))<1e-6; }
+struct Angle { double c=1, s=0; Angle()=default; explicit Angle(double a) : c(dmath::cos(a)), s(dmath::sin(a)) {} };
+inline bool mirrored(const Angle& a, const Angle& b) { return std::fabs(a.s)>1e-6 && std::fabs(a.s+b.s)<1e-6 && std::fabs(a.c-b.c)<1e-6; }
+/// Surely further from each other than `d`: the balls round them do not touch. Asked before apart(), which is dearer.
+inline bool far(const Bit& p, const Bit& q, double d) { const V m=(p.a+p.b-q.a-q.b)*.5; const double r=(.5*(p.L+q.L)+d)*1.000001+1e-12; return soma::dot(m,m)>r*r; }
+/// A ball that holds a limb without its toes, with half of its thickness.
+struct Ball { V at; double r=0; };
+inline Ball ball(const Small& o, const Limb& l) { Ball b; const V p=o.bits[std::size_t(l.first)].a, q=o.bits[std::size_t(l.first+l.links-1)].b; b.at=(p+q)*.5; for (int i=l.first;i<l.first+l.links;++i) { const Bit& t=o.bits[std::size_t(i)]; b.r=std::max(b.r,std::max(soma::len(t.a-b.at),soma::len(t.b-b.at))+.5*mean(t.w,t.h)); } return b; }
 }
 
 inline double denseHard(double mineral) { return 1200+1250*mineral; }       // kg/m3: cuticle and gristle 1200, bone of .67 about 2040
@@ -187,7 +195,7 @@ inline void grow(const Genome& genome, const Whole& w, Small& o) {
         int best=-1; for (int i=0;i<S;++i) if (!taken[i] && rows[std::size_t(i)].best>0 && (best<0 || rows[std::size_t(i)].best>rows[std::size_t(best)].best+1e-9)) best=i;
         if (best<0) break;
         taken[best]=true; for (int i=0;i<S;++i) if (!taken[i] && std::abs(i-best)*d<w.reach) rows[std::size_t(i)].best=-1; }
-    int fold=0;
+    int fold=0; std::array<Ball,Small::kLimbs> balls;
     for (int i=0;i<S;++i) if (taken[i]) {
         const Bit trunk=o.bits[std::size_t(i)]; const auto& row=rows[std::size_t(i)]; const V ahead=trunk.way*-1; const double thick0=.35*mean(trunk.w,trunk.h);
         // Neighbours share the skin there is.
@@ -215,12 +223,16 @@ inline void grow(const Genome& genome, const Whole& w, Small& o) {
                 auto& b=o.bits[std::size_t(o.n)]; b=last; b.parent=root; b.link=links+e; b.order=2; b.sheet=0; b.L=last.L*.45; b.w=last.w*.8/std::sqrt(double(l.ends)); b.h=std::min(last.h*.8,b.w*1.2);
                 const double f=(e/(l.ends-1.)-.5)*1.3; b.way=soma::unit(last.way*dmath::cos(f)+last.side*dmath::sin(f)); b.a=last.b; b.b=last.b+b.way*b.L; b.side=soma::unit(last.side-b.way*soma::dot(last.side,b.way)); b.up=soma::cross(b.way,b.side); ++o.n; }
             o.limbs[std::size_t(o.limbCount++)]=l; }
-        const int S0=o.trunk; for (int p=had;p<o.n && room;++p) for (int q=S0;q<had && room;++q) { const Bit &a=o.bits[std::size_t(p)], &b=o.bits[std::size_t(q)]; if (a.order==1 && b.order==1 && apart(a,b)<.5*(mean(a.w,a.h)+mean(b.w,b.h))) room=false; }      // nor through the limbs before it
+        // Nor through the limbs before it. Balls round whole limbs are asked first, then balls round rods, and only what may touch is measured.
+        for (int p=before;p<o.limbCount && room;++p) { const Ball mine=ball(o,o.limbs[std::size_t(p)]); for (int q=0;q<before && room;++q) { const V m=mine.at-balls[std::size_t(q)].at; const double r=(mine.r+balls[std::size_t(q)].r)*1.000001+1e-12; if (soma::dot(m,m)>r*r) continue; const auto &l=o.limbs[std::size_t(p)], &k=o.limbs[std::size_t(q)];
+            for (int i1=l.first;i1<l.first+l.links && room;++i1) for (int i2=k.first;i2<k.first+k.links && room;++i2) { const Bit &a=o.bits[std::size_t(i1)], &b=o.bits[std::size_t(i2)]; const double d=.5*(mean(a.w,a.h)+mean(b.w,b.h)); if (!far(a,b,d) && apart(a,b)<d) room=false; } } }
         if (!room) { o.limbCount=before; o.n=had; continue; }       // a ring grows whole or not at all
+        for (int p=before;p<o.limbCount;++p) balls[std::size_t(p)]=ball(o,o.limbs[std::size_t(p)]);
         fold=std::max(fold,row.count);
         // Who mirrors whom.
+        std::array<Angle,8> at8{}; for (int k=0;k<row.count;++k) at8[std::size_t(k)]=Angle{row.angle[k]};
         for (int p=before;p<o.limbCount;++p) for (int q=p+1;q<o.limbCount;++q) {
-            auto &l=o.limbs[std::size_t(p)], &r=o.limbs[std::size_t(q)]; if (l.twin>=0 || r.twin>=0 || l.links!=r.links || l.ends!=r.ends || !mirrored(l.angle,r.angle)) continue;
+            auto &l=o.limbs[std::size_t(p)], &r=o.limbs[std::size_t(q)]; if (l.twin>=0 || r.twin>=0 || l.links!=r.links || l.ends!=r.ends || !mirrored(at8[std::size_t(p-before)],at8[std::size_t(q-before)])) continue;
             l.twin=q; r.twin=p; for (int j=0;j<l.links;++j) { o.bits[std::size_t(l.first+j)].twin=r.first+j; o.bits[std::size_t(r.first+j)].twin=l.first+j; }
             for (int e=0;e<l.ends;++e) { const int f=l.ends-1-e, u=l.first+l.links+e, v=r.first+r.links+(soma::len(o.bits[std::size_t(u)].way-V{-o.bits[std::size_t(r.first+r.links+e)].way.x,o.bits[std::size_t(r.first+r.links+e)].way.y,o.bits[std::size_t(r.first+r.links+e)].way.z})<1e-6 ? e : f); o.bits[std::size_t(u)].twin=v; o.bits[std::size_t(v)].twin=u; } } }
     const bool alike=w.belly<.02 && w.side==0; o.fold=alike ? std::max(1,fold) : 1; o.mirror=w.side==0 || w.belly<.02;
@@ -228,7 +240,7 @@ inline void grow(const Genome& genome, const Whole& w, Small& o) {
     if (w.eye>0) {
         Row best, r; int seg=-1; for (int i=0;i<S;++i) { ring(net,w,o.bits[std::size_t(i)],along(i),dSee,w.reach*1.5,Small::kEyes,r); if (r.best>0 && (seg<0 || r.best>best.best+1e-9)) { best=r; seg=i; } }
         if (seg>=0) for (int k=0;k<best.count;++k) o.eyes[std::size_t(o.eyeCount++)]={seg,best.angle[k],0,-1};
-        for (int p=0;p<o.eyeCount;++p) for (int q=p+1;q<o.eyeCount;++q) if (mirrored(o.eyes[std::size_t(p)].angle,o.eyes[std::size_t(q)].angle)) { o.eyes[std::size_t(p)].twin=q; o.eyes[std::size_t(q)].twin=p; } }
+        for (int p=0;p<o.eyeCount;++p) for (int q=p+1;q<o.eyeCount;++q) if (mirrored(Angle{o.eyes[std::size_t(p)].angle},Angle{o.eyes[std::size_t(q)].angle})) { o.eyes[std::size_t(p)].twin=q; o.eyes[std::size_t(q)].twin=p; } }
     // To the weight the genes ask for.
     double unit=0; for (int i=0;i<o.n;++i) { const auto& b=o.bits[std::size_t(i)]; unit+=kPi*b.w*b.h*b.L*(b.q*denseHard(b.mineral)+b.muscle*kMuscleKg+b.fat*kFatKg+(1-b.q-b.muscle-b.fat)*kFleshKg); }
     const double k=power(w.kg/unit,1./3); o.kg=0; o.L=k; o.low=1e18; o.high=-1e18; o.wide=0; o.area=0; o.sheets=0; o.centre={}; double ends=0;

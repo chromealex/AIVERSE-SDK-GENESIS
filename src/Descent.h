@@ -71,12 +71,14 @@ inline double pace(double C) { if (C<-1) return 1e-3; const double K=C+273.15; r
 /// Hard stuff by its mineral: antler 9 GPa, femur 20 GPa (Currey et al.); cuticle 9 GPa, 70 to 100 MPa.
 inline double strong(double mineral, bool chitin) { return chitin ? 9e7+2e7*mineral : 3e7+3.2e8*mineral*(1-.45*mineral); }
 inline double stiff(double mineral, bool chitin) { return chitin ? 9e9*(.6+.8*mineral) : 5e8+2.9e10*power(mineral,2.2)*1.6; }
+/// Steps of growth between leaving the parents and being grown, even in the logarithm of the mass.
+inline constexpr int kAges=3;
 
 struct Trait {
     double kg=0, C=15, pace=1, quick=.25, awake=1, restW=0, needW=0, oxygenW=0, area=0, gutKg=0, brainKg=0;
     double height=0, walk=0, run=0, swim=0, fly=0, glide=0, go=0, best=0, cost=0, load=1, stress=0, break_=0; int feet=0; bool stands=false; std::uint64_t steps=0;      // height: from the ground to the roots of its legs; go: speed of its days; best: its fastest; cost: J/kg/m; load: share of the muscle that standing takes; stress: standing, share of the strength; steps: a bit for every limb of Small that reaches the ground; pace: mean speed of its life; quick: of its muscles when it is warmest, 1 at 37 degrees; awake: share of the time that is warm enough for it
     double sight=0, near=0, bite=0, tough=0, mouth=0, hardMouth=0, reach=0, filter=0, length=0, climbs=0, roost=0, fedY=0, growsY=0, atOnce=1, costs=1, dries=0, sheds=0, cool=1, turn=1, lifts=0, hearth=0, perch=0, twig=0;       // sight: radius of the pupil, m; near: m it notices without eyes; bite: N; tough: N to get through; filter: m2 that catches motes; lifts: power of its wings over what level flight takes; perch, twig: in the crowns, how near the tips of branches it can stay and how near it can reach, m; fedY, growsY: years its parents raise a child, and until it is grown; atOnce: children it raises at a time; costs: what a child takes over what it is made of; dries: water, a year; sheds, cool: see leaves()
-    double deaths=0, young=0, youngLeast=0, tissue=7e6, roam=0; std::array<double,foods> finds{}, gut{}, keeps{};       // deaths: a year, without hunters; finds: W it comes upon at full stock; gut: W its gut takes; keeps: share kept
+    double deaths=0, young=0, youngLeast=0, tissue=7e6, roam=0; std::array<double,foods> finds{}, gut{}, keeps{}; struct Age { double kg=0, eats=0, finds=0, long_=0, dies=0, dries=0; }; std::array<Age,kAges> ages{}; double steps_=0;       // ages: what growing up asks for, reckoned once: mass, hunger, search and length over those of the grown, deaths a year that come of being small and of drying the faster for it; steps_: of the logarithm of the mass in each; deaths: a year, without hunters; finds: W it comes upon at full stock; gut: W its gut takes; keeps: share kept
 };
 
 namespace detail {
@@ -119,8 +121,6 @@ inline double bends(const Bit& b) { const double r=radius(b), a=b.ro*r, i=b.ri*r
 /// Everything about a body in a place that does not depend on who else lives there.
 /// `leave`: the body stays as it stands, otherwise as it grew.
 // ---- Growing up
-/// Steps of growth between leaving the parents and being grown, even in the logarithm of the mass.
-inline constexpr int kAges=3;
 using Ages=std::array<double,kAges>;
 inline double left(const Trait& t) { return std::min(t.young,.5*t.kg); }      // what a child weighs when its parents stop paying for it
 inline double aged(const Trait& t, int age) { return left(t)*power(t.kg/left(t),(age+.5)/kAges); }
@@ -241,7 +241,7 @@ inline Trait judge(const World& w, const Place& p, Small& o, const Whole& G, boo
     t.roost=t.climbs*std::min(1.,p.tall/3);
     t.young=std::max(G.young*M,1e-9); t.youngLeast=2e-9; t.tissue=7e6+1.2e7*hard/M;
     // Until then it grows as fast as a body can, on what its parents bring or have laid down, and shares their fate. A mother with less to give than one child takes raises it slower; more, and she raises several at once.
-    { const double x=left(t)/M, unit=t.tissue*M/(t.restW*3.156e7); t.costs=1.3*upkeep(x); t.fedY=unit*grown(x); const double one=t.costs*unit*x/3; t.atOnce=std::max(1.,t.fedY/one); t.fedY=std::max(t.fedY,one); t.growsY=t.fedY; const double step=dmath::log(1/x)/kAges; for (int a=0;a<kAges;++a) { const double y=aged(t,a)/M; t.growsY+=step*unit*y/grows(y); } }
+    { const double x=left(t)/M, unit=t.tissue*M/(t.restW*3.156e7); t.costs=1.3*upkeep(x); t.fedY=unit*grown(x); const double one=t.costs*unit*x/3; t.atOnce=std::max(1.,t.fedY/one); t.fedY=std::max(t.fedY,one); t.growsY=t.fedY; const double step=dmath::log(1/x)/kAges; t.steps_=dmath::log(t.kg/left(t))/kAges; for (int a=0;a<kAges;++a) { const double m=aged(t,a), y=m/M; t.growsY+=step*unit*y/grows(y); const double q=power(y,1./3); t.ages[std::size_t(a)]={m,power(y,.75),std::sqrt(y),q,.30*(power(m,-.25)-power(t.kg,-.25))*std::min(t.pace/2,2.),t.dries*(1/q-1)}; } }
     return t; }
 
 /// What goes down of a food at a stock of 0..1, W.
@@ -261,7 +261,7 @@ inline double hunts(const Trait& a, const Prey& b) {
 // ---- Descent ------------------------------------------------------------------------------------------------------------------------------------------
 /// The same animal while it is small: of the same build, so its speed goes with the root of its length (Hill 1950 gives the same speed to all; the small have less wind), its skin with the square.
 struct Brood { std::array<Prey,kAges> at; Brood()=default;
-    explicit Brood(const Trait& t) { for (int a=0;a<kAges;++a) { Prey y(t); y.kg=aged(t,a); const double q=power(y.kg/t.kg,1./3), root=std::sqrt(q); y.length*=q; y.near*=q; y.best*=root; y.go*=root; y.tough*=q*q; y.fly=0; y.perch*=power(y.kg/t.kg,1/3.5); at[std::size_t(a)]=y; } } };
+    explicit Brood(const Trait& t) { for (int a=0;a<kAges;++a) { Prey y(t); y.kg=t.ages[std::size_t(a)].kg; const double q=power(y.kg/t.kg,1./3), root=std::sqrt(q); y.length*=q; y.near*=q; y.best*=root; y.go*=root; y.tough*=q*q; y.fly=0; y.perch*=power(y.kg/t.kg,1/3.5); at[std::size_t(a)]=y; } } };
 
 /// What a grown hunter that meets `b` at the rate `meets` is worth as a teacher: its child of `kg` goes for less, holds less and bites with the square of its length, so what is left for it is the small and the soft. How far and how fast it looks is reckoned in leaves().
 inline double takes(const Trait& a, double kg, const Prey& b, double meets) {
@@ -297,8 +297,8 @@ public:
         const double yearly=killed*3.156e7; if (eaten) *eaten=yearly; const double spare=gains-t.needW, dies=t.deaths+yearly; if (spare<=0) return std::max(-20.,-3+2*spare/t.needW); 
         constexpr double year=3.156e7; const double S=std::min(spare,3*t.restW)*year, child=left(t), born=S/(t.costs*t.tissue*child)*(child/(child+t.youngLeast)); if (bears) *bears=born; double worth=dmath::log(std::max(1e-30,.5*born/dies))-dies*t.fedY;
         // Then it lives on its own. What must ferment goes with the room in the gut, that is with the mass, what is soaked up at once with the power of three quarters, like hunger (Demment & Van Soest 1985): so a small child cannot live on grass. It walks slower past less food. Heat leaves through the skin and hair as short as the child, so it goes with the length only: a small one cannot pay for it alone and grows up cold and slowly, as chicks and blind pups are cold without their mother. Water goes with the skin, and wings come last; hunters come for it by its size.
-        double alive=dmath::exp(-std::min(60.,dies*t.fedY)); if (brood) brood->fill(0); const double step=dmath::log(t.kg/child)/kAges; for (int a=0;a<kAges;++a) { const double m=aged(t,a), x=m/t.kg, eats34=power(x,.75), finds=std::sqrt(x); double best=0; int from=0; for (int k=0;k<foods;++k) { const double f=(k==flesh ? less[std::size_t(a)] : t.finds[std::size_t(k)]*s[std::size_t(k)])*finds, g=t.gut[std::size_t(k)]*(k==grass || k==int(Food::leaves) ? x : eats34); if (const double v=f>0 && g>0 ? f*g/(f+g)*t.keeps[std::size_t(k)] : 0; v>best) { best=v; from=k; } }
-            const double q=power(x,1./3), room=t.restW*(eats34-x), lives=t.needW*eats34-room, needs=std::max(lives,t.sheds*q), hot=std::min(best-needs,room), cold=std::min(best-lives,room)*t.cool, most=std::max(hot,cold); if (most<=0) return std::max(-20.,-3+2*most/needs); const double grows=most*year/(t.tissue*m); if (young) (*young)[std::size_t(a)]=.5*born*alive*step/grows*m; if (brood) (*brood)[std::size_t(from)]+=.5*born*alive*step/grows*((hot<cold ? lives*t.cool : needs)+most)/t.keeps[std::size_t(from)]/(from==flesh ? prey+1e-300 : s[std::size_t(from)]); const double was=worth; worth-=step/grows*(t.deaths+.30*(power(m,-.25)-power(t.kg,-.25))*std::min(t.pace/2,2.)+t.dries*(1/q-1)+(lost[std::size_t(a)]+strained[std::size_t(place)]/(1+m/1e-7))*year); alive*=dmath::exp(std::max(-60.,worth-was)); }
+        double alive=dmath::exp(-std::min(60.,dies*t.fedY)); if (brood) brood->fill(0); const double step=t.steps_; for (int a=0;a<kAges;++a) { const auto& age=t.ages[std::size_t(a)]; const double m=age.kg, x=m/t.kg, eats34=age.eats, finds=age.finds; double best=0; int from=0; for (int k=0;k<foods;++k) { const double f=(k==flesh ? less[std::size_t(a)] : t.finds[std::size_t(k)]*s[std::size_t(k)])*finds, g=t.gut[std::size_t(k)]*(k==grass || k==int(Food::leaves) ? x : eats34); if (const double v=f>0 && g>0 ? f*g/(f+g)*t.keeps[std::size_t(k)] : 0; v>best) { best=v; from=k; } }
+            const double q=age.long_, room=t.restW*(eats34-x), lives=t.needW*eats34-room, needs=std::max(lives,t.sheds*q), hot=std::min(best-needs,room), cold=std::min(best-lives,room)*t.cool, most=std::max(hot,cold); if (most<=0) return std::max(-20.,-3+2*most/needs); const double grows=most*year/(t.tissue*m); if (young) (*young)[std::size_t(a)]=.5*born*alive*step/grows*m; if (brood) (*brood)[std::size_t(from)]+=.5*born*alive*step/grows*((hot<cold ? lives*t.cool : needs)+most)/t.keeps[std::size_t(from)]/(from==flesh ? prey+1e-300 : s[std::size_t(from)]); const double was=worth; worth-=step/grows*(t.deaths+age.dies+age.dries+(lost[std::size_t(a)]+strained[std::size_t(place)]/(1+m/1e-7))*year); alive*=dmath::exp(std::max(-60.,worth-was)); }
         return std::max(-20.,worth); }
 
     /// Numbers follow food: a step for everybody, shorter whenever it went too far, so that they come to rest instead of swinging.
@@ -316,7 +316,7 @@ public:
 
     /// One child tries its luck.
     void step() {
-        ++tries; ageMy+=myPerTry; const int from=dice.pick(int(living.size())); const Kin of=living[std::size_t(from)]; const auto genome=embryo::child(of.genome,dice); if (genome==of.genome) return; int place=of.place; if (dice.roll()<.12) place=dice.pick(int(world.places.size())); if (!near(of.place,place)) place=of.place;
+        ++tries; ageMy+=myPerTry; const int from=dice.pick(int(living.size())); const Kin& of=living[std::size_t(from)]; const auto genome=embryo::child(of.genome,dice); if (genome==of.genome) return; int place=of.place; if (dice.roll()<.12) place=dice.pick(int(world.places.size())); if (!near(of.place,place)) place=of.place;
         Kin k; k.genome=genome; k.place=place; k.trait=reckon(genome,place); double e=0; k.worth=leaves(k.trait,place,k.diet,&e,of.number,&k.full); if (k.worth<=-19) return; const bool same=place==of.place; double like=0, a=0, b=0; std::array<double,foods> diet{}; const double was=of.worth; diet=of.diet; for (int f=0;f<foods;++f) { like+=k.diet[std::size_t(f)]*diet[std::size_t(f)]; a+=k.diet[std::size_t(f)]*k.diet[std::size_t(f)]; b+=diet[std::size_t(f)]*diet[std::size_t(f)]; }
         like/=std::sqrt(a*b)+1e-30; const double size=std::fabs(dmath::log(k.trait.kg/of.trait.kg)); const bool own=!same || like<.7 || size>1.6;
         if (own && k.worth>.05) { k.number=numbers++; k.parent=of.number; k.born=ageMy; k.many=std::min(of.many*.02,1e-3/k.trait.kg); if (int(living.size())>=kMost) drop(); add(k); return; }
