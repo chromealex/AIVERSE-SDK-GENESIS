@@ -1488,6 +1488,11 @@ add_executable(lay tests/Lay.cpp)
 target_include_directories(lay PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(lay PRIVATE Threads::Threads)
 add_test(NAME lay COMMAND lay)
+# Trees along the streets, where their shade gives more hours than they cost (src/Avenue.h).
+add_executable(avenue tests/Avenue.cpp)
+target_include_directories(avenue PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(avenue PRIVATE Threads::Threads)
+add_test(NAME avenue COMMAND avenue)
 
 # What sits on such a building: ledges, decks, porches, cisterns, each because it pays (src/LaterFit.h, docs/later.md).
 add_executable(later_fit tests/LaterFit.cpp)

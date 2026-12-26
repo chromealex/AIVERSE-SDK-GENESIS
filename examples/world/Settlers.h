@@ -25,7 +25,7 @@ public:
 
     void set(int body, double radius, Township t) {
         const bool other=body!=body_ || t.plan.id!=town_.plan.id; body_=body; radius_=radius; town_=std::move(t); up_=planet::normalize(town_.homes.up); x_=planet::normalize(planet::cross(std::fabs(up_.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up_)); y_=planet::cross(up_,x_);
-        customs_=Customs::of(town_.folk,town_.ways,town_.dayHours,town_.locked); life_.manner(town_.manner); life_.dig(town_.pit()); if (life_.flies()) life_.wings(0,{}); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year); life_.burdens=town_.homes.burdens; wide_=0; for (const auto& q:town_.homes.trunks) wide_=std::max({wide_,std::fabs(q.x),std::fabs(q.y)}); laid_=housed_=false; roofs_.clear(); floor_=0; smoked_=-1e9; if (other) shown_.clear(); ++changes;
+        customs_=Customs::of(town_.folk,town_.ways,town_.dayHours,town_.locked); life_.manner(town_.manner); life_.dig(town_.pit()); if (life_.flies()) life_.wings(0,{}); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year); life_.burdens=town_.homes.burdens; wide_=0; for (const auto& q:town_.homes.trunks) if (!(q.crown>0)) wide_=std::max({wide_,std::fabs(q.x),std::fabs(q.y)}); laid_=housed_=false; roofs_.clear(); floor_=0; smoked_=-1e9; if (other) shown_.clear(); ++changes;
         if (abodes) { abodes->worn=town_.worn; std::vector<abode::Town> one; auto& plots=town_.homes.plots; { auto all=std::move(plots); plots.clear(); one.push_back(town_.homes); for (const auto& p:all) if (std::hypot(p.x,p.y)<400) plots.push_back(p); one[0].plots=std::move(all); } city_=abode::lived(one[0]); abodes->set(body_,radius_,town_.land,town_.build,std::move(one),town_.year); }      // thirty thousand plots of a great town are held once, here only those round the middle: outlook()
         if (mat) mat->set(body_,radius_,up_,std::move(town_.sod)); town_.sod.map.clear();
     }
@@ -88,10 +88,10 @@ public:
     Paving::What paved(int body, Vec d) const { if (body!=body_ || !abodes) return Paving::Wild; if (dug(d) || (mat && mat->covers(body,d)>.16)) return Paving::Hard; const int g=abodes->ground(body,d); return g==1 ? Paving::Hard : g==3 ? Paving::Hard : Paving::Wild; }
 
     /// A trunk its people counted on, a house round it or none (abode::Hung), 0 for none. told(): the trees of this place are those and no others.
-    struct Stem { Vec dir; double girth=0, high=0, floor=0, grip=0; std::uint32_t id=0; };
+    struct Stem { Vec dir; double girth=0, high=0, floor=0, grip=0; std::uint32_t id=0; double crown=0; };
     bool told(int body, Vec d) const { if (body!=body_ || !(wide_>0) || planet::dot(d,up_)<.5) return false; const auto p=place(d); return std::fabs(p.x)<wide_ && std::fabs(p.z)<wide_; }
     template<class F> void stems(int body, F&& each) const {
-        if (body!=body_) return; const auto& t=town_.homes; for (std::size_t i=0;i<t.trunks.size();++i) { const auto& q=t.trunks[i]; if (q.gone<=town_.year) continue; Stem s{over(q.x,q.y),q.girth,q.high,0,0,std::uint32_t(i)};
+        if (body!=body_) return; const auto& t=town_.homes; for (std::size_t i=0;i<t.trunks.size();++i) { const auto& q=t.trunks[i]; if (q.gone<=town_.year) continue; Stem s{over(q.x,q.y),q.girth,q.high,0,0,std::uint32_t(i),q.crown};
             for (const auto& w:t.works) if (town_.year>=w.from && town_.year<w.to && std::hypot(w.x-q.x,w.y-q.y)<.3) if (const auto h=abode::hung(t,std::size_t(w.mass));h.floor>0) { s.floor=h.floor; s.grip=h.grip; break; }
             each(s); }
     }
@@ -148,7 +148,7 @@ private:
     }
     /// Who has wings and lives in houses that hang goes from door to door through the air. Asked once the houses stand: their floors are as high as the ground under them says.
     void wings(const Ground& ground) {
-        if (!(town_.wings>0)) return; const auto& t=town_.homes; std::vector<aloft::Perch> perches; std::vector<aloft::Post> posts; for (const auto& q:t.trunks) if (q.gone>town_.year) posts.push_back({q.x,q.y,q.girth/2});
+        if (!(town_.wings>0)) return; const auto& t=town_.homes; std::vector<aloft::Perch> perches; std::vector<aloft::Post> posts; for (const auto& q:t.trunks) if (q.gone>town_.year && !(q.crown>0)) posts.push_back({q.x,q.y,q.girth/2});
         for (std::size_t i=0;i<t.works.size();++i) { const auto& w=t.works[i]; if (town_.year<w.from || town_.year>=w.to || w.mass<0) continue; aloft::Perch p; p.hold=aloft::hold(t,std::size_t(w.mass)); if (!(p.hold.half>0)) continue; p.x=w.x; p.z=w.y; p.turn=w.turn; const double foot=abodes->foot(t.id,w.x,w.y), h=std::isfinite(foot) ? foot : ground.height(over(w.x,w.y)); if (!std::isfinite(h)) { housed_=false; return; } p.y=h+p.hold.floor; perches.push_back(p); }
         if (perches.empty()) return; aloft::Air air; air.set(std::move(perches),std::move(posts),[g=ground.height,this](double x, double z) { return g(over(x,z)); },town_.folk.heightM); level_=seconds_; life_.dig(town_.pit()); life_.wings(town_.wings,std::move(air)); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year);
     }

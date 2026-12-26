@@ -965,7 +965,7 @@ public:
         if (cities && forest) forest->town({[this] { return cities->changes+1+(eruptions ? eruptions->changes*104729 : 0)+settledChanges()*7919; },[this](int body, Vec d) { return (body==cities->body() && cities->taken(d)) || settlers.felled(body,d); },
             [this](int body, Vec d, double m, const std::function<void(const ForestTown::Tree&)>& f) { if (body==cities->body()) cities->trees(d,m,[&](const town::Tree& t) { f({t.at,t.age,int(t.kind)}); }); },
             [this](int body, Vec d) { return eruptions && eruptions->covers(body,d); },cities->lamps,[this](int body, Vec d) { return settlers.told(body,d); },
-            [this](int body, const std::function<void(const ForestTown::Stem&)>& f) { if (body!=settlers.body()) return; const double R=space.bodies[std::size_t(body)].radius; settlers.stems(body,[&](const Settlers::Stem& s) { double h=0; if (ground.height(std::size_t(body),s.dir,R,h)) f({s.dir*(R+h),s.girth,s.high,s.floor,s.grip,s.id}); }); }});
+            [this](int body, const std::function<void(const ForestTown::Stem&)>& f) { if (body!=settlers.body()) return; const double R=space.bodies[std::size_t(body)].radius; settlers.stems(body,[&](const Settlers::Stem& s) { double h=0; if (ground.height(std::size_t(body),s.dir,R,h)) f({s.dir*(R+h),s.girth,s.high,s.floor,s.grip,s.id,s.crown}); }); }});
         if (!belt.init(d)) pageFail(belt.error().c_str());
         if (!era.init(d)) pageFail(era.error().c_str());
         // The lower sides of the floes, for the sea to lie over them.
