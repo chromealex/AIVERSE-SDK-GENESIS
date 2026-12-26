@@ -47,7 +47,7 @@ struct Hide {
     /// What a made body says of itself (src/CreatureFile.h): a material called "hide COVER SIZE".
     static Hide in(const std::string& material) {
         if (material.rfind("hide ",0)!=0) return {}; const auto cut=material.find(' ',5); if (cut==std::string::npos) return {}; const std::string w=material.substr(5,cut-5); Hide h; h.size=std::strtof(material.c_str()+cut,nullptr);
-        h.kind=w=="fur" ? fur : w=="skin" ? skin : w=="scales" ? scales : w=="feathers" ? feathers : w=="shell" ? shell : w=="leaf" ? leaf : none; if (!(h.size>1e-5f && h.size<1)) h={}; return h;
+        h.kind=w=="fur" ? fur : w=="skin" ? skin : w=="scales" ? scales : w=="feathers" ? feathers : w=="shell" ? shell : w=="leaf" ? leaf : none; h.smooth=.17f; if (!(h.size>1e-5f && h.size<1)) h={}; return h;      // a made skin may be wet and shine, only its tusks are smoother, src/CreatureSkin.h
     }
 
     /// hideAt(): p, n, t: place, normal and lie of the coat in the axes of the body at rest, metres; eye: to the eye along t, b=cross(n,t) and n; px: metres in a pixel.
@@ -66,7 +66,7 @@ vec3 hideHairs(vec3 p,vec3 n,vec3 t,vec2 slide,vec3 b,float w,float len,float sw
     float wide=w*(i==0?1.7:i==1?1.25:1.0), v=dot(q,along)/len, u=dot(q,across)/wide; u+=sway*(1.1*sin(v*4.3+u*0.021)+0.5*sin(v*9.1+u*0.05));
     ivec3 cell=ivec3(int(floor(u)),0,i*7+int(dot(floor(tt+0.5),vec3(1.0,9.0,81.0)))); v+=hideDice(cell).x*7.0; cell.y=int(floor(v)); vec3 d=hideDice(cell); float s=fract(v);
     if(d.z>(i==0?0.34:0.86)) continue;
-    float r=0.5*(1.0-0.75*s*s)*smoothstep(0.0,0.06,s), x=(fract(u)-0.5-(d.x-0.5)*0.36)/max(r,1e-3); if(abs(x)>=1.0) continue;
+    float r=0.5*(1.0-0.92*s*s)*smoothstep(0.0,0.06,s), x=(fract(u)-0.5-(d.x-0.5)*0.36)/max(r,1e-3); if(abs(x)>=1.0) continue;
     return vec3((0.74+0.34*s+0.42*(d.y-0.5))*(1.0-0.42*deep)*(1.0-0.22*x*x),1.0-deep,x*0.8); }
   return vec3(0.40,0.0,0.0); }
 #endif
@@ -81,7 +81,10 @@ Hide hideAt(int kind,float size,vec3 p,vec3 n,vec3 t,vec3 eye,float px){
   if(kind==1){
     float one=1.0-smoothstep(0.45,1.1,px/size), many=1.0-smoothstep(0.35,1.0,px/(size*5.0)); if(many<=0.0) return h;
     vec3 m=hideHairs(p,n,t,vec2(0.0),b,size*5.0,size*230.0,0.30,3,60.0); h.tone=mix(1.0,0.62+0.44*m.x,many*mix(1.0,0.60,one)); h.slope.y+=m.z*0.40*many*(1.0-0.5*one); h.open=mix(1.0,0.75+0.25*m.y,many);
-    if(one>0.0){ vec3 f=hideHairs(p,n,t,slide,b,size,size*95.0,1.0,HIDE_LAYERS,95.0); h.tone*=mix(1.0,0.12+1.05*f.x,one); h.slope.y+=f.z*one; h.open*=mix(1.0,0.45+0.55*f.y,one); }
+    if(one>0.0){ vec3 f=hideHairs(p,n,t,slide,b,size,size*95.0,1.0,HIDE_LAYERS,95.0); h.tone*=mix(1.0,0.12+1.05*f.x,one); h.slope.y+=f.z*one; h.open*=mix(1.0,0.45+0.55*f.y,one); h.rough=-0.16*f.y*one;
+      // Under the hairs of the coat stands the wool, a third as thick, short and crimped; on a hair the edges of its cells lie like tiles.
+      float near=1.0-smoothstep(0.10,0.28,px/size); if(near>0.0){ if(f.y<0.01){ vec3 u=hideHairs(p+n*0.0007,n,t,slide*0.4,b,size*0.36,size*26.0,2.6,2,210.0); h.tone*=mix(1.0,u.y>0.0?1.10+1.25*u.x:0.70,near); h.slope.y+=u.z*0.8*near; h.open*=mix(1.0,0.75+0.35*u.y,near); }
+        else h.tone*=1.0+0.16*near*(fract(dot(p,t)/(size*0.42)+0.35*sin(dot(p,b)/size*5.0))-0.5); } }
     return h; }
   if(kind==4){
     float k=1.0-smoothstep(0.08,0.30,px/size); if(k<=0.0) return h; vec3 q=p/(size*0.42), c=floor(q), at=vec3(0.0), dice=vec3(0.0); float first=9.0, under=1.0; vec2 own=vec2(0.0);
@@ -91,11 +94,13 @@ Hide hideAt(int kind,float size,vec3 p,vec3 n,vec3 t,vec3 eye,float px){
     float barb=0.00042*(0.7+size*14.0), fine=1.0-smoothstep(0.35,0.9,px/barb), side=own.y<0.0?-1.0:1.0, u=(own.x-abs(own.y)*1.15)*size/barb+3.0*sin(own.x*9.0+dice.y*20.0)*abs(own.y), id=floor(u); vec3 e=hideDice(ivec3(int(id),int(side)+int(dice.x*4000.0),5)); float w=(fract(u)-0.5)*2.0;
     float shaft=1.0-smoothstep(0.006,0.014,abs(own.y)), lip=smoothstep(0.0,0.05,at.x), old=smoothstep(0.02,0.30,own.x);
     h.tone=mix(1.0,mix(0.78,1.04,old)*mix(1.07,1.0,lip)*(0.90+0.20*dice.z),k); h.open=mix(1.0,mix(0.68,1.0,old),k); h.slope=vec2(-0.14+0.26*(1.0-lip),own.y*0.9)*k;
-    float gap=step(e.x,0.10)*smoothstep(0.25,0.9,abs(own.y)/max(at.y,1e-3)); float on=fine*k*(1.0-shaft); h.tone*=mix(1.0,(1.0-0.38*w*w)*(0.88+0.24*e.y)*(1.0-0.4*gap),on); h.slope+=vec2(w,-side*w*0.9)*0.42*on; h.tone*=mix(1.0,1.35,shaft*k); h.slope.y+=shaft*k*sign(own.y)*0.6; h.rough=-0.12*fine*k; return h; }
+    float gap=step(e.x,0.10)*smoothstep(0.25,0.9,abs(own.y)/max(at.y,1e-3)); float on=fine*k*(1.0-shaft); h.tone*=mix(1.0,(1.0-0.38*w*w)*(0.88+0.24*e.y)*(1.0-0.4*gap),on); h.slope+=vec2(w,-side*w*0.9)*0.42*on; h.tone*=mix(1.0,1.35,shaft*k); h.slope.y+=shaft*k*sign(own.y)*0.6; h.rough=-0.12*fine*k;
+    float near=1.0-smoothstep(0.05,0.12,px/barb); if(near>0.0&&shaft<0.5){ float hook=fract((abs(own.y)*size*1.4+w*barb*0.35*sign(w))/(barb*0.17)); h.tone*=1.0-0.30*near*smoothstep(0.55,0.95,abs(hook-0.5)*2.0)*smoothstep(0.15,0.45,abs(w)); }      // the hooks by which one barb holds the next
+    return h; }
 #endif
   // Leather, scales and shell are one drawing: cells with a groove between them, flat, domed or hollow, and finer ones on them.
   float mid, edge, who; vec3 away, from; bool scaly=kind==3, hard=kind==5, leafy=kind==7; float s=size; vec2 sum=vec2(0.0);
-  for(int j=0;j<(leafy?4:3);j++){ float k=1.0-smoothstep(0.10,0.34,px/s); if(k<=0.0) break; vec3 q=p/s+float(j)*7.7; q+=(scaly?0.10:0.42)*sin(q.yzx*1.3+float(j)+1.4*sin(q.zxy*0.47)); hideCells(q,j+1,mid,edge,away,from,who);
+  for(int j=0;j<(hard?3:4);j++){ float k=1.0-smoothstep(0.10,0.34,px/s); if(k<=0.0) break; vec3 q=p/s+float(j)*7.7; q+=(scaly?0.10:0.42)*sin(q.yzx*1.3+float(j)+1.4*sin(q.zxy*0.47)); hideCells(q,j+1,mid,edge,away,from,who);
     float wide=scaly&&j==0?0.24:0.26, g=clamp(edge/wide,0.0,1.0), groove=1.0-g*g*(3.0-2.0*g), much=j==0?1.0:scaly?0.30:0.60; vec2 a=vec2(dot(away,t),dot(away,b));
     if(hard){ float pit=1.0-smoothstep(0.10,0.30,mid); pit*=step(who,j==0?0.75:0.5); h.tone*=(1.0-k*much*0.45*pit)*(1.0+k*0.10*(who-0.5)); h.open*=1.0-k*0.4*pit; sum+=vec2(dot(from,t),dot(from,b))*k*much*3.0*pit; }
     // A leaf: a net of veins that stand up and are paler, a finer net in each of its meshes, at last single cells; a mesh bulges a little between its veins.
@@ -105,6 +110,8 @@ Hide hideAt(int kind,float size,vec3 p,vec3 n,vec3 t,vec3 eye,float px){
     else if(!scaly){ float fold=0.62+0.38*sin(q.x*0.41+1.9*sin(q.z*0.33)+float(j)*2.0)*sin(q.y*0.37+1.7*sin(q.x*0.29)); much*=fold; h.tone*=mix(1.0,(1.0-0.36*groove*much)*(1.0+0.16*(who-0.5)),k); h.open*=mix(1.0,1.0-0.50*groove*much,k); sum-=a*(6.0*g*(1.0-g)*0.34+0.06)*much*k; sum+=vec2(dot(from,t),dot(from,b))*0.26*much*k; }
     else { h.tone*=mix(1.0,(1.0-0.50*groove*much)*(1.0+0.24*(who-0.5)*much)*(1.06-0.20*mid*much),k); h.open*=mix(1.0,1.0-0.55*groove*much,k); sum-=a*2.0*g*(1.0-g)*much*k; sum+=vec2(dot(from,t)*1.35-0.10,dot(from,b)*1.35)*(j==0?1.0:0.35)*k; if(j==0) h.rough=-0.16*k*(1.0-groove); }
     s*=scaly&&j==0?0.20:0.27; }
+  // Pores of a bare skin, each in its dimple. GIVEN(pores): one to a square millimetre, as on a large mammal.
+  if(kind==2){ float k=1.0-smoothstep(0.03,0.10,px/0.0010); if(k>0.0){ hideCells(p/0.0010+3.1,9,mid,edge,away,from,who); float pit=1.0-smoothstep(0.05,0.17+0.10*who,mid); h.tone*=1.0-0.45*k*pit; h.open*=1.0-0.45*k*pit; sum+=vec2(dot(from,t),dot(from,b))*k*pit*3.5; h.rough-=0.05*k*(1.0-pit); } }
   h.slope+=sum; return h; }
 #ifdef HIDE_WET
 // Scales of a fish: at: along the body and round it, in scales. Every second row stands half a scale lower; the round hind edge of each lies over the next. x: tone, y: slope to the tail, z: across, w: open.
@@ -117,12 +124,14 @@ vec4 hideFish(vec2 at,float px){
 #endif
 #ifndef HIDE_WET
 // Hairs of one lock: across -1..1, along 0..1. Off its hairs there is no lock. n: how many hairs side by side; wide: of them in a pixel. x: tone, y: slope across; below zero: nothing here.
-vec2 hideLock(vec2 at,float seed,float n,float wide){
+vec2 hideLock(vec2 at,float seed,float n,float wide,float split){
   vec2 o=vec2(1.0,0.0); int own=int(seed*8191.0);
   for(int j=0;j<2;j++){ float m=j==0?max(5.0,floor(n*0.16)):n, pixel=2.0*wide*m/n, k=1.0-smoothstep(0.7,1.9,pixel); if(k<=0.0) break; float u=(at.x*0.5+0.5)*m+(j==0?0.45:0.9)*sin(at.y*5.0+seed*40.0+at.x*2.0); vec3 d=hideDice(ivec3(int(floor(u)),own,j)); float x=(fract(u)-0.5)*2.0;
-    float from=0.28*d.x*d.x, to=j==0?0.70+0.36*d.y:0.62+0.42*d.y, r=1.0-(j==0?0.80:0.62)*smoothstep(-0.25,1.0,at.y/max(to,0.1));
-    if(k>0.4&&(at.y<from||at.y>to||(abs(x)>r&&1.0-r>pixel*0.7))) return vec2(-1.0,0.0);      // a gap thinner than a pixel would be a row of dots
-    x=clamp(x/r,-1.0,1.0); o.x*=mix(1.0,(0.62+0.76*d.z)*(1.0-(j==0?0.26:0.36)*x*x),k); o.y+=x*(j==0?0.34:0.55)*k; }
+    float from=0.40*d.x, to=j==0?0.70+0.36*d.y:0.62+0.42*d.y, r=1.0-(j==0?0.80:0.62)*smoothstep(-0.25,1.0,at.y/max(to,0.1)); r*=smoothstep(0.0,0.09,at.y-from+0.012);
+    float gap=1.0-r, wide_=pixel*1.6; if(k>0.4&&(at.y<from||at.y>to||(abs(x)>r&&gap>wide_))) return vec2(-1.0,0.0);      // a gap thinner than a pixel or two would be a row of dots: there the hairs between only darken
+    if(abs(x)>r) o.x*=mix(1.0,0.72,k*smoothstep(0.0,0.3,gap)); x=clamp(x/r,-1.0,1.0); o.x*=mix(1.0,(0.62+0.76*d.z)*(1.0-(j==0?0.26:0.36)*x*x),k); o.y+=x*(j==0?0.34:0.55)*k; }
+  // Nearer still each strand of a broad lock turns out to be a few hairs that lie side by side.
+  if(split>1.5){ float m=n*split, k=1.0-smoothstep(0.25,0.7,2.0*wide*split); if(k>0.0){ float u=((at.x*0.5+0.5)*n+0.9*sin(at.y*5.0+seed*40.0+at.x*2.0))*split+1.3*sin(at.y*11.0+at.x*3.0+seed*9.0); vec3 d=hideDice(ivec3(int(floor(u)),own,2)); float x=(fract(u)-0.5)*2.0; o.x*=mix(1.0,(0.58+0.80*d.z)*(1.15-0.80*x*x*x*x),k); o.y=o.y*mix(1.0,0.6,k)+x*0.7*k; } }
   return o; }
 #endif
 )";

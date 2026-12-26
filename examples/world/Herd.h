@@ -291,7 +291,7 @@ public:
             for (int i=0;i<3;++i) dev.setTexture(1+i,k->tex[i].valid() ? k->tex[i] : k->small[i]);
             u.misc[0]=float(l.first); u.misc[1]=3; u.misc[2]=.8f; for (float& c:u.color) c=1; u.color[3]=k->style.low*6; u.to[3]=float(k->top);      // the height of the hips: snow stays on the back
              u.hide[0]=float(k->hide.kind); { // Fewer locks are broader ones, so that no skin shows between them; the wind takes the tips.
-                const float broad=std::clamp(std::sqrt(float(k->style.locks)/float(left)),1.f,k->grown ? 1.5f : 2.6f); u.hide[1]=std::max(3.f,k->style.width/std::max(k->hide.size,1e-5f)*.62f); u.fur[0]=k->style.width*(broad-1); u.fur[1]=float(std::fmod(f.seconds,3600.)); u.fur[2]=(k->style.hang>0 ? .055f*k->style.hang : .05f*k->style.length)*float(std::clamp(breeze,.15,3.)); u.fur[3]=k->style.hang; }
+                const float broad=std::clamp(std::sqrt(float(k->style.locks)/float(left)),1.f,k->grown ? 1.5f : 2.6f); u.hide[1]=std::max(3.f,k->style.width/std::max(k->hide.size,1e-5f)*.62f); u.hide[3]=std::clamp(std::round(2*k->style.width*broad/(u.hide[1]*std::max(k->hide.size,1e-5f))),1.f,12.f); u.fur[0]=k->style.width*(broad-1); u.fur[1]=float(std::fmod(f.seconds,3600.)); u.fur[2]=(k->style.hang>0 ? .055f*k->style.hang : .05f*k->style.length)*float(std::clamp(breeze,.15,3.)); u.fur[3]=k->style.hang; }
             dev.setUniforms(0,&u,sizeof u); dev.setIndexBuffer(k->style.hang>0 ? longIb_ : furIb_);
             for (const auto& p:k->fur) { if (left<=0) break; const int n=std::min(left,p.locks); dev.setVertexBuffer(p.vb); dev.drawIndexed(std::uint32_t(n*(k->style.hang>0 ? Pelt::kLongIndices : Pelt::kIndices)),0,0,std::uint32_t(l.count)); left-=n; } }
     }
@@ -739,7 +739,7 @@ private:
         namespace G=aiverse::genesis::grime; if (now-p.soiledAt>2 || now<p.soiledAt) { p.soiledAt=now; G::Body q; q.id=b.id; q.kg=k.room.mass()*size*size*size; q.legs=std::max(k.leg,k.top*.1)*size; double under=0; for (const auto& t:k.feet) under+=3.14159*t.wide*t.length; q.area=std::max(under*size*size,1e-6); q.walk=k.speed*size; q.run=k.moves.speed*size; q.flies=b.flies; q.hair=k.style.hang>0 ? k.style.hang*size : k.style.locks>0 || k.hide.kind==Hide::fur ? .02*size : k.hide.kind==Hide::feathers ? .015 : 0; q.lies=k.room.known; q.washes=b.self.on; q.rolls=!q.washes;
             p.grime=G::coat(q,{weather.g,weather.rainMm,double(d.sand),weather.wet,double(d.shore),double(d.grass),double(d.snow),d.seed}); }
         const auto& c=p.grime; if (c.clean()) return; const auto byte=[](float x) { return std::floor(std::sqrt(std::clamp(x,0.f,1.f))*255+.5f); };
-        float* o=out+52; o[0]=float(-std::log(1-std::min(c.feet,.997))); o[1]=float(size/c.high); o[2]=float(c.back); o[3]=byte(d.rgb[0])*65536+byte(d.rgb[1])*256+byte(d.rgb[2]); o[4]=float(c.mud); o[5]=float(c.mire/size); o[6]=float(c.under); o[7]=float((b.id*2654435761u)>>12)/1048577.f; out[19]=0; }
+        float* o=out+52; o[0]=float(-std::log(1-std::min(c.feet,.997))); o[1]=float(size/c.high); o[2]=float(c.back); o[3]=byte(d.rgb[0])*65536+byte(d.rgb[1])*256+byte(d.rgb[2]); o[4]=float(c.mud); o[5]=float(c.mire/size); o[6]=float(c.under); o[7]=float((b.id*2654435761u)>>12)/1048577.f+std::floor(std::clamp(d.sand,0.f,1.f)*8+.5f); out[19]=0; }
     /// Locks every animal of this copy wears: beside the eye the whole coat, a herd shares what one coat costs.
     int worn(const Kind& k, int level) const {
         const int n=k.levels[level].count; if (level>=kFine || !n || k.fur.empty() || (k.grown && !shaggy_)) return 0; const bool hangs=k.style.hang>kShaggy;      // a coat this long hides broad locks that have to be made up for: a herd keeps more of it
@@ -791,15 +791,16 @@ vec3 swung(int row,vec3 x,vec3 y,vec3 z){ float t=worn().y; if(t<0.006) return v
 )"
     static constexpr const char* kVertex=GENESIS_HERD_SKIN R"(
 uniform highp sampler2D tex5;
-out vec4 g_pos; out vec4 g_nrm; out vec4 v_tan; out vec4 g_uv; flat out vec4 v_haze; flat out vec4 v_left; flat out vec4 v_sun; flat out vec4 v_sky; flat out vec4 v_lamp; out vec4 g_col; out vec3 v_rest; out vec4 v_own; out vec4 g_lay; out vec3 v_way; flat out vec4 v_self;
+out vec4 g_pos; out vec4 g_nrm; out vec4 v_tan; out vec4 g_uv; flat out vec4 v_haze; flat out vec4 v_left; flat out vec4 v_sun; flat out vec4 v_sky; flat out vec4 v_lamp; out vec4 g_col; out vec4 g_rest; out vec4 v_own; out vec4 g_lay; out vec3 v_way; flat out vec4 v_self;
 #define v_pos g_pos.xyz
 #define v_nrm g_nrm.xyz
 #define v_uv g_uv.xyz
 #define v_col g_col.rgb
 #define v_lay g_lay.xyz
+#define v_rest g_rest.xyz
 // Dirt of the ground it lives on (src/Grime.h) goes in the fourth numbers: how much dust lies here, how deep in the mire this point stood, the colour of that ground.
 void soiled(int row){ vec4 a=texelFetch(tex4,ivec2(13,row),0), b=texelFetch(tex4,ivec2(14,row),0); float h=max(a_pos.y,0.0), n=a_nrm.y; g_pos.w=1.0-exp(-a.x*exp(-h*a.y))*(1.0-a.z*smoothstep(-0.9,0.8,n))*(1.0-b.z*smoothstep(0.1,-0.7,n));
-  g_nrm.w=b.x>0.0?b.x*clamp((b.y-h)/max(0.6*b.y,0.01)+0.35*sin(a_pos.x*9.0/aTo.w+b.w*40.0)*sin(a_pos.z*7.0/aTo.w+b.w*90.0),-1.0,1.0):-1.0; g_uv.w=floor(a.w/65536.0)/255.0; g_col.w=floor(mod(a.w,65536.0)/256.0)/255.0; g_lay.w=mod(a.w,256.0)/255.0; }
+  g_nrm.w=b.x>0.0?b.x*clamp((b.y-h)/max(0.6*b.y,0.01)+0.35*sin(a_pos.x*9.0/aTo.w+b.w*40.0)*sin(a_pos.z*7.0/aTo.w+b.w*90.0),-1.0,1.0):-1.0; g_uv.w=floor(a.w/65536.0)/255.0; g_col.w=floor(mod(a.w,65536.0)/256.0)/255.0; g_lay.w=mod(a.w,256.0)/255.0; g_rest.w=floor(b.w)/8.0; }
 void main(){
   int row=int(h_misc.x+0.5)+gl_InstanceID; vec4 x,y,z; bones(row,x,y,z); vec4 p=vec4(faced(row,a_pos),1.0); v_pos=vec3(dot(x,p),dot(y,p),dot(z,p)); if(h_misc.y<0.5) v_pos+=swung(row,x.xyz,y.xyz,z.xyz);
   mat3 m=transpose(mat3(x.xyz,y.xyz,z.xyz)); v_nrm=m*a_nrm; v_tan=vec4(m*a_tan.xyz,a_tan.w); v_uv=vec3(a_uv,0.0);
@@ -811,7 +812,7 @@ void main(){
   if(lock){ vec4 hung=texelFetch(tex4,ivec2(4,row),0); vec3 out_=m*(a_tan.xyz*2.0-1.0); float t=a_col.b; v_pos+=out_*((a_col.g*2.0-1.0)*a_tan.w*h_fur.x);
     if(t>0.05){ float w=h_fur.y, e=float(row)*1.7, a=dot(a_pos,vec3(2.1,1.3,1.7)); vec3 q=(m*vec3(1.0,0.0,0.4))*(sin(w*1.5+a+e)+0.45*sin(w*3.7+a*2.3+e))+(m*vec3(0.0,0.35,0.0))*sin(w*2.3+a*1.6+e); v_pos+=(q*h_fur.z+hung.xyz)*(t*t*a_col.a); }
     float mud=hung.w*(1.0-0.8*texelFetch(tex5,ivec2(3,row),0).a)*smoothstep(1.35,0.25,a_pos.y/max(h_color.a,1e-3)+0.30*sin(a_pos.z*7.0/max(h_color.a,0.05)+3.0*sin(a_pos.x*9.0/max(h_color.a,0.05))))*(0.35+0.65*t); v_col*=mix(vec3(1.0),vec3(0.52,0.43,0.33),mud); }      // dirt from below, in patches, most at the tips
-  v_self.x=texelFetch(tex4,ivec2(0,row),0).w; bool shod=footed()>0.5&&dressed.y>0.5&&!off(row,5.0); if(shod) v_self=vec4(-2.0,-1e3,dressed.y-1.0,dressed.w); else if(cloth&&dressed.y>0.5) v_self=vec4(-1.0,hem(row,on.x),on.x<6.5?dressed.z:0.0,dressed.w); v_rest=a_pos; if(cloth&&abs(on.x-6.0)<0.5&&v_self.y>-1e2) v_rest.y=dot(armward(row,a_pos),a_pos); v_own=vec4(a_nrm,0.0); if(lock){ float up=smoothstep(0.05,0.8,v_nrm.y/max(length(v_nrm),1e-9))*smoothstep(1.3,1.7,a_pos.y/max(h_color.a,1e-3)); v_own.w=texelFetch(tex5,ivec2(3,row),0).a*up; v_tan.w=texelFetch(tex5,ivec2(2,row),0).a; } v_lay=lock?vec3(a_col.gb,a_col.r):blade?a_tan.xyz:combed?a_col.rgb*(255.0/127.0)-1.0:vec3(0.0,-0.45,-0.9); v_way=m*v_lay;
+  v_self.x=texelFetch(tex4,ivec2(0,row),0).w; bool shod=footed()>0.5&&dressed.y>0.5&&!off(row,5.0); if(shod) v_self=vec4(-2.0,-1e3,dressed.y-1.0,dressed.w); else if(cloth&&dressed.y>0.5) v_self=vec4(-1.0,hem(row,on.x),on.x<6.5?dressed.z:0.0,dressed.w); v_rest=a_pos; if(cloth&&abs(on.x-6.0)<0.5&&v_self.y>-1e2) v_rest.y=dot(armward(row,a_pos),a_pos); v_own=vec4(a_nrm,0.0); if(lock){ float up=smoothstep(0.05,0.8,v_nrm.y/max(length(v_nrm),1e-9))*smoothstep(1.3,1.7,a_pos.y/max(h_color.a,1e-3)); v_own.w=texelFetch(tex5,ivec2(3,row),0).a*up; v_tan.w=texelFetch(tex5,ivec2(2,row),0).a; } v_lay=lock?vec3(a_col.gb,a_col.r):blade?a_tan.xyz:combed?a_col.rgb*(255.0/127.0)-1.0:vec3(0.0,-0.45,-0.9); if(lock||blade) v_self.zw=lock?a_uv.xy:a_tan.zz; v_way=m*v_lay;
   soiled(row); gl_Position=u_viewProj*vec4(place(v_pos),1.0);
   if(h_misc.y>4.5&&h_misc.y<5.5&&texelFetch(tex4,ivec2(3,row),0).a<0.02) gl_Position=vec4(2.0,2.0,2.0,1.0);      // nothing of a shut mouth shows
   if(off(row,on.x)||bare||(shod&&footed()<1.5)) gl_Position=vec4(2.0,2.0,2.0,1.0);
@@ -824,12 +825,13 @@ void main(){ int row=int(h_misc.x+0.5)+gl_InstanceID; float fade=texelFetch(tex4
 #undef GENESIS_HERD_SKIN
     static constexpr const char* kFragment=R"(
 uniform mediump sampler2D tex1; uniform mediump sampler2D tex2; uniform mediump sampler2D tex3;
-in vec4 g_pos; in vec4 g_nrm; in vec4 v_tan; in vec4 g_uv; flat in vec4 v_haze; flat in vec4 v_left; flat in vec4 v_sun; flat in vec4 v_sky; flat in vec4 v_lamp; in vec4 g_col; in vec3 v_rest; in vec4 v_own; in vec4 g_lay; in vec3 v_way; flat in vec4 v_self;
+in vec4 g_pos; in vec4 g_nrm; in vec4 v_tan; in vec4 g_uv; flat in vec4 v_haze; flat in vec4 v_left; flat in vec4 v_sun; flat in vec4 v_sky; flat in vec4 v_lamp; in vec4 g_col; in vec4 g_rest; in vec4 v_own; in vec4 g_lay; in vec3 v_way; flat in vec4 v_self;
 #define v_pos g_pos.xyz
 #define v_nrm g_nrm.xyz
 #define v_uv g_uv.xyz
 #define v_col g_col.rgb
 #define v_lay g_lay.xyz
+#define v_rest g_rest.xyz
 #define v_wink v_self.x
 #define v_up vec3(0.0,1.0,0.0)
 #define v_side v_own.y
@@ -850,11 +852,19 @@ void lived(inout vec3 base,inout float rough,float px){ float tall=max(h_head.y+
     float way=3.14159*h.z, c=cos(way), s=sin(way), half_=mix(0.010,0.030,h.w); d=vec2(c*d.x+s*d.y,c*d.y-s*d.x); d.y+=d.x*d.x*9.0*(h.x-0.5); float wide=0.0016*sqrt(max(1.0-d.x*d.x/(half_*half_),0.0)), soft=max(px/tall,0.0005), on=(1.0-smoothstep(wide,wide+soft,abs(d.y)))*step(abs(d.x),half_); base=mix(base,base*vec3(1.30,1.12,1.06)+vec3(0.045,0.030,0.028),on*0.75); rough=mix(rough,0.36,on*0.6); } }
 float blots(vec3 q){ vec3 c=floor(q), f=q-c; f=f*f*(3.0-2.0*f); ivec3 i=ivec3(c); vec4 a=vec4(hideDice(i).x,hideDice(i+ivec3(1,0,0)).x,hideDice(i+ivec3(0,1,0)).x,hideDice(i+ivec3(1,1,0)).x), b=vec4(hideDice(i+ivec3(0,0,1)).x,hideDice(i+ivec3(1,0,1)).x,hideDice(i+ivec3(0,1,1)).x,hideDice(i+ivec3(1,1,1)).x); a=mix(a,b,f.z); a.xy=mix(a.xy,a.zw,f.y); return mix(a.x,a.y,f.x); }
 // Dust fills the hollows of a hide and the ends of its hair; mud is a crust with an edge, darker while it is damp, cracked and pale once dry.
-void grimed(inout vec3 base,inout float rough,inout float ao,inout float film,float px,float tip){ float tall=aTo.w; vec3 q=v_rest/tall, soil=vec3(g_uv.w,g_col.w,g_lay.w); soil*=soil;
+float grimed(inout vec3 base,inout float rough,inout float ao,inout float film,float px,float tip){ float tall=aTo.w; vec3 q=v_rest/tall, soil=vec3(g_uv.w,g_col.w,g_lay.w), was=base; soil*=soil;
   float n=blots(q*4.5), m=px<0.05*tall?blots(q*23.0+5.0):0.5; n=0.82*n+0.18*m;
   float dust=clamp((g_pos.w*(0.62+0.5*(1.0-ao)+0.4*(tip-0.5))+(n-0.5)*0.55*g_pos.w)*(1.0-0.85*film),0.0,0.92);      // a skin that is never dry washes itself
   base=mix(base,soil*(0.92+0.16*n),dust); rough=mix(rough,0.95,dust); film*=1.0-dust;
-  float fine=px<0.02*tall?0.5+0.5*sin(dot(q,vec3(83.0,61.0,97.0))+3.0*n)*sin(dot(q,vec3(-71.0,103.0,57.0))+4.0*n):0.5, mud=smoothstep(0.02,0.30,g_nrm.w+0.35*(n-0.5)+0.25*(fine-0.5)+0.2*(tip-0.5)); if(mud>0.0){ base=mix(base,soil*mix(0.50,0.74,fine*n+0.3),mud*0.94); rough=mix(rough,0.90,mud); film*=1.0-mud; ao*=1.0-0.25*mud*(1.0-fine); } }
+  float fine=px<0.02*tall?0.5+0.5*sin(dot(q,vec3(83.0,61.0,97.0))+3.0*n)*sin(dot(q,vec3(-71.0,103.0,57.0))+4.0*n):0.5, mud=smoothstep(0.02,0.30,g_nrm.w+0.35*(n-0.5)+0.25*(fine-0.5)+0.2*(tip-0.5)); if(mud>0.0){ base=mix(base,soil*mix(0.50,0.74,fine*n+0.3),mud*0.94); rough=mix(rough,0.90,mud); film*=1.0-mud; ao*=1.0-0.25*mud*(1.0-fine); }
+  // From some centimetres dust is grains, as large as those of that ground, of several stones; mud is a crust of them with cracks. They take the place of the even tone, so that nothing changes on the way there. The answer: metres a grain stands up.
+  float size=mix(0.00016,0.00042,g_rest.w), k=1.0-smoothstep(0.12,0.36,px/size); float mid, edge, who; vec3 away, from;
+  float split=mud>0.02?1.0-smoothstep(0.25,1.1,px/(size*1.5)):0.0; if(split>0.0){ vec3 c=v_rest/(size*24.0); c+=0.34*sin(c.yzx*2.3+1.7*sin(c.zxy*1.3))+0.07*sin(c.zxy*9.0+2.0*sin(c.yzx*5.0)); hideCells(c,37,mid,edge,away,from,who); float wide=0.012+0.035*fract(who*7.7), crack=1.0-smoothstep(wide,wide*1.9,edge), lip=smoothstep(wide*6.0,wide*2.0,edge)*(1.0-crack); base*=(1.0-0.62*crack*split*mud)*(1.0+(0.14*lip+0.16*(who-0.5))*split*mud); ao*=1.0-0.5*crack*split*mud; }
+  if(k<=0.0||dust+mud<0.02) return 0.0; hideCells(v_rest/size,31,mid,edge,away,from,who); float much=max(dust,mud), r=0.30+0.22*fract(who*17.3), on=step(fract(who*5.7+0.13),much*1.15)*(1.0-smoothstep(r-1.5*px/size,r,mid));
+  vec3 stone=soil*(0.55+0.95*fract(who*3.9))*mix(vec3(1.0),vec3(1.12,0.96,0.80),fract(who*11.1)); if(fract(who*29.0)>0.86) stone=mix(stone,vec3(0.62,0.58,0.52),0.6);
+  base=mix(base,mix(mix(base,was,0.35),stone,on),k*(1.0-mud)); ao=mix(ao,on>0.5?1.0:ao*0.80,k*max(much,on));
+  if(mud>0.0) base*=mix(1.0,0.80+0.45*fract(who*7.1),k*mud);
+  rough=mix(rough,mix(0.95,0.42,on*step(0.86,fract(who*29.0))),k*on); return k*max(on*sqrt(max(r*r-mid*mid,0.0)),0.0)*size; }
 void main(){
   if(abs(v_fade)<0.999){ float grain=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(0.06711056,0.00583715)))); if(v_fade>0.0 ? grain>=v_fade : grain<-v_fade) discard; }
   if(v_self.x<-0.5&&v_self.y>-1e2&&v_rest.y<edgeOf(v_rest)) discard;      // above the hem of whoever has it shorter
@@ -876,12 +886,14 @@ void main(){
       Hide h=hideAt(kind,size,v_rest,n,t0,vec3(dot(V,w0),dot(V,w1),dot(V,flatN)),px); h.slope*=mix(0.6,1.0,smoothstep(0.30,0.60,o.g)); base*=h.tone; ao*=h.open; N=normalize(N-w0*h.slope.x-w1*h.slope.y); rough=clamp(rough+h.rough,0.3,1.0); } }
     if(look==0&&kind==2&&h_hide.z>0.5){ flesh=1.0; thin=clamp((1.0-length(v_lay))*2.0-0.03,0.0,1.0); } }      // bare skin: light goes into it and comes out beside, and through where it is thin
   else if(look==3){ base*=mix(pow(texture(tex1,v_uv.xy).rgb,vec3(2.2)),kWhite,v_uv.z); ao=texture(tex3,v_uv.xy).r; }      // a lock of fur has the colour of the hide at its root
-  if(look==3?over.x<0.27:look==1&&h_hide.x>0.5&&v_lay.z>0.001&&over.x<0.13){ float n=look==3?h_hide.y:max(3.0,v_lay.z/h_hide.y); vec2 h=hideLock(v_lay.xy*vec2(2.0,1.0)-vec2(1.0,0.0),fract(sin(look==3?dot(v_uv.xy,vec2(127.1,311.7)):floor(v_lay.z*4e6)*0.7)*437.585),n,over.x*n); if(h.x<0.0) discard; if(look==3) h.x*=mix(1.0,inversesqrt(max(v_lay.z,0.2)),1.0-smoothstep(0.02,0.12,over.x)); base*=h.x; vec3 side=cross(dy,N)*dl.x+cross(N,dx)*dl.y; if(dot(side,side)>0.0) N=normalize(N+normalize(side)*h.y); }
-  if((g_pos.w>0.01||g_nrm.w>-0.5)&&(look<2||look==3)) grimed(base,rough,ao,film,px,look==3?v_lay.y:0.5);
+  if(look==3?over.x<0.27:look==1&&h_hide.x>0.5&&v_lay.z>0.001&&over.x<0.13){ float n=look==3?h_hide.y:max(3.0,v_self.z/h_hide.y); vec2 h=hideLock(v_lay.xy*vec2(2.0,1.0)-vec2(1.0,0.0),fract(sin(look==3?dot(v_self.zw,vec2(127.1,311.7)):floor(v_self.z*4e6)*0.7)*437.585),n,over.x*n,look==3?h_hide.w:2.0); if(h.x<0.0) discard; if(look==3) h.x*=mix(1.0,inversesqrt(max(v_lay.z,0.2)),1.0-smoothstep(0.02,0.12,over.x)); base*=h.x; vec3 side=cross(dy,N)*dl.x+cross(N,dx)*dl.y; if(dot(side,side)>0.0) N=normalize(N+normalize(side)*h.y); }
+  if((g_pos.w>0.01||g_nrm.w>-0.5)&&(look<2||look==3)){ float e=grimed(base,rough,ao,film,px,look==3?v_lay.y:0.5); vec2 g=vec2(dFdx(e),dFdy(e)); if(e>0.0){ N=flatN; vec3 r1=cross(dy,N), r2=cross(N,dx); float det=dot(dx,r1); g=clamp(g,-2.0*px,2.0*px); N=normalize(abs(det)*N-sign(det)*(g.x*r1+g.y*r2)/max(h_misc.w,1e-9)); } }
   // A lock is a bundle of hairs: which way they run, rain that sticks them together, snow and rime that stay on their upper side.
   float lies=0.0; vec3 hairs=vec3(0.0); if(look==3){ hairs=cross(dy,N)*dFdx(v_lay.y)+cross(N,dx)*dFdy(v_lay.y); lies=dot(hairs,hairs); hairs=lies>0.0?hairs*inversesqrt(lies):vec3(0.0); lies=lies>0.0?1.0:0.0; float wet=v_tan.w; base*=1.0-0.45*wet; rough=mix(rough,0.42,wet);
-    float dice=fract(sin(dot(v_uv.xy,vec2(269.5,183.3)))*437.585), white=clamp(v_own.w*(1.0-0.6*wet)*(0.5+0.9*dice)*(0.35+0.9*v_lay.y),0.0,0.85); base=mix(base,vec3(0.78,0.81,0.85),white); ao*=mix(1.0,mix(0.52,1.0,smoothstep(0.0,0.8,v_lay.y)),step(1e-4,h_fur.w)); }
+    float near=1.0-smoothstep(0.02,0.10,over.x), root=v_lay.y; if(near>0.0) base*=mix(1.0,smoothstep(-0.05,0.35,root)*0.45+0.55,near);
+    float dice=fract(sin(dot(v_self.zw,vec2(269.5,183.3)))*437.585), white=clamp(v_own.w*(1.0-0.6*wet)*(0.5+0.9*dice)*(0.35+0.9*v_lay.y),0.0,0.85); base=mix(base,vec3(0.78,0.81,0.85),white); ao*=mix(1.0,mix(0.52,1.0,smoothstep(0.0,0.8,v_lay.y)),step(1e-4,h_fur.w)); }
   float nl=dot(N,L), nv=max(dot(N,V),0.03), shade=sunShade(v_pos+L*((h_fur.w*0.34+thin*0.02)/h_misc.w),flatN);      // the broad locks under a hanging coat throw its shadow on the ground, not on itself
+  if(look==0&&h_hide.x>0.5&&h_hide.x<1.5&&h_hide.y>0.0) shade=mix(shade,1.0,0.22*(1.0-smoothstep(1.0,5.0,px/h_hide.y))*max(dot(flatN,L),0.0));      // between the locks the light that went through the hairs above still comes down. GIVEN(fur.through): a fifth of it
   // A coat scatters light a little past the edge of the shadow and glows along its outline.
   float soft=live?0.25:wet?0.35:look==2?0.0:mix(0.12,0.30,film), lit=max((nl+soft)/(1.0+soft),0.0)*smoothstep(-0.25,0.1,dot(flatN,L)); lit*=lit>0.0?1.0/(1.0+soft):0.0;
   float along=dot(hairs,L), round_=sqrt(max(1.0-along*along,0.0)); if(lies>0.0) lit=mix(lit,round_*smoothstep(-0.35,0.55,dot(flatN,L)),0.45);

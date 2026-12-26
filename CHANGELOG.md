@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Animals hold up from a few centimetres ([docs/world-viewer.md](docs/world-viewer.md#животные), `examples/world/Hide.h`): wool under the hairs, pores, the hooks of a feather, grains of sand and cracked mud. Long locks no longer break into dots, and the wet skin of made bodies has folds instead of a blur.
 - Whoever walks or rolls leaves prints on sand, soil, clay and bog too, not on snow alone ([docs/world-viewer.md](docs/world-viewer.md#животные), `examples/world/Prints.h`, `examples/planet/Soil.h`): as deep as weight, sole and strength of the ground make them. Wind, rain, snow and time wear them away; carts leave ruts.
 - A leap from standing is reckoned from the work of muscle and tendon (`locomotion::leaps`, [docs/locomotion.md](docs/locomotion.md)), against five measured animals; what takes off by its legs uses the same. A body on one leg hops if that leg bears it.
 - Feet of grown bodies slide and sink less: the skin a foot lies on goes with the foot alone, and a leg that does not reach the ground takes no part in the step (`src/Integument.h`, `examples/world/Tread.h`).
