@@ -23,8 +23,8 @@ public:
     struct Vertex { float3 pos, nrm; float2 uv; std::uint32_t color=0xffffffffu, side=0xff808080u; std::uint8_t joints[4]{}, weights[4]{}; };      // side: which way across the lock is, and in the last byte its width, 255: twice Style::width
     static constexpr int kVertices=9, kLongVertices=15;      // of a lock; of one that hangs
     /// length and width of a lock on the back in metres; locks: how many grow. 0: a bare animal.
-    struct Style { float length=0, width=0; int locks=0; bool upright=false; float hang=0, girth=0, low=0, mane=1; int points() const { return hang>0 ? kLongVertices : kVertices; } };       // upright: it stands on two legs, so the hair falls down its back; mane: what part of the length of the neck and shoulders the hair has behind them
-    struct Bone { float3 at, lie; float part=1, hang=0; };       // hang: the same of a coat that hangs; where the hair lies at this bone and what part of the length it has
+    struct Style { float length=0, width=0; int locks=0; bool upright=false; float hang=0, girth=0, low=0, mane=1, lift=1; int points() const { return hang>0 ? kLongVertices : kVertices; } };       // upright: it stands on two legs, so the hair falls down its back; mane: what part of the length of the neck and shoulders the hair has behind them; lift: how far it stands off the skin
+    struct Bone { float3 at, lie; float part=1, hang=0; float3 axis{0,1,0}; };       // hang: the same of a coat that hangs; where the hair lies at this bone and what part of the length it has; axis: which way the bone goes, of a grown body only
     struct Ball { float3 at; float r=0; Ball() {} Ball(float3 p, float q) : at(p), r(q) {} };
     static constexpr int kIndices=21, kLongIndices=45, kPack=7000;      // kPack: locks of one buffer and of one draw; what a herd wears further off fits into one
 
@@ -76,10 +76,10 @@ private:
         float3 along=own.lie-n*dot(own.lie,n); const float flat=length(along); along=flat>1e-3f ? along*(1/flat) : unit(cross(n,{1,0,0})); const float3 across=cross(along,n);
         const float slow=wave(at,26), quick=wave(at,71), lay=.80f+.20f*dice(2), side=.20f*slow+.16f*quick+.26f*(dice(3)-.5f), guard=dice(4)*dice(4)*dice(4);
         const float reach=style_.length*own.part*(.72f+.42f*dice(5)+.14f*slow+.35f*guard), wide=style_.width*(.30f+.70f*own.part)*(.70f+.55f*dice(6));
-        const float3 way=unit(along*lay+across*side), up=n*(.10f+.10f*dice(7)+.24f*guard), tip=(way+up)*reach; const float bend=(.05f+.05f*dice(2))*reach, tone=.90f+.12f*quick+.06f*slow+.20f*(dice(6)-.5f);      // locks throw no shadow on each other: a dark root and their own shades stand for it
+        const float3 way=unit(along*lay+across*side), up=n*((.10f+.10f*dice(7)+.24f*guard)*style_.lift), tip=(way+up)*reach; const float bend=(.05f+.05f*dice(2))*reach, tone=.90f+.12f*quick+.06f*slow+.20f*(dice(6)-.5f);      // locks throw no shadow on each other: a dark root and their own shades stand for it
         const auto point=[&](float3 centre, float dx, float gain, float t, float over) { Vertex v; v.pos=centre+across*(.5f*wide*dx); v.uv=uv; v.nrm=unit(n+across*(dx*.42f)+along*(.22f*t-.10f)); const auto byte=[](float q) { return std::uint32_t(std::clamp(q,0.f,1.f)*255+.5f); }; v.color=0xff000000u|byte(t)<<16|byte(over*.5f+.5f)<<8|byte(gain*tone); v.side=byte(wide/(2*style_.width))<<24|byte(across.z*.5f+.5f)<<16|byte(across.y*.5f+.5f)<<8|byte(across.x*.5f+.5f); for (int k=0;k<4;++k) { v.joints[k]=near.joints[k]; v.weights[k]=near.weights[k]; } vertices.push_back(v); };
         const float3 foot=at-n*(.04f*reach+.0008f), mid=at+tip*.46f+n*bend; const float lean=.22f*quick, late=dice(1);
-        point(foot,-.42f,.62f,0,-1); point(foot,.42f,.62f,0,1);
+        const float root=.62f+.36f*(1-style_.lift); point(foot,-.42f,root,0,-1); point(foot,.42f,root,0,1);
         point(mid,-.84f,.84f,.46f,-1); point(mid+n*(.28f*bend),-.31f,.92f,.46f,-.37f); point(mid+n*(.32f*bend),.24f,.95f,.46f,.29f); point(mid,.81f,.86f,.46f,1);
         point(at+tip*(.74f+.22f*late)+n*(bend*.6f),-.64f+lean,1.06f,.9f,-.76f); point(at+tip+n*bend,.04f+lean,1.14f,1,.03f); point(at+tip*(.95f-.19f*late)+n*(bend*.7f),.61f+lean,1.08f,.9f,.75f);
     }
@@ -117,12 +117,12 @@ inline Pelt::Bone peltBone(const std::string& name, Pelt::float3 at, Pelt::float
     if (upright && is("tail")) { b.lie={0,.8f,-.6f}; b.part=1.9f; return b; }
     if (upright && is("ear")) { b.lie={0,.4f,-.4f}; b.part=.22f; return b; }
     if (upright && (is("head") || is("jaw"))) { b.lie={0,.25f,-1}; b.part=.42f; return b; }
-    if (upright) { b.lie={0,-1,-.1f}; b.part=is("toe") ? .3f : is("arm") || is("cannon") ? .55f : is("tibia") ? .75f : 1; return b; }
+    if (upright) { b.lie={0,-1,-.1f}; b.part=is("toe") ? .3f : is("arm") || is("cannon") ? .55f : is("tibia") || is("peg") ? .75f : 1; return b; }
     if (is("neck")) { b.lie={0,-.75f,-1}; b.part=1.05f; }
     else if (is("head") || is("jaw")) { const float3 d=head-muzzle; const float l=std::sqrt(d.x*d.x+d.y*d.y+d.z*d.z); b.lie=l>1e-4f ? d*(1/l) : b.lie; b.part=.38f; }
     else if (is("ear")) { b.lie={0,1,-.2f}; b.part=.30f; }
     else if (is("scapula") || is("femur") || is("mfemur")) { b.lie={0,-1,-.45f}; b.part=.9f; }
-    else if (is("humerus") || is("tibia") || is("mtibia")) { b.lie={0,-1,-.30f}; b.part=.66f; }
+    else if (is("humerus") || is("tibia") || is("peg") || is("mtibia")) { b.lie={0,-1,-.30f}; b.part=.66f; }
     else if (is("radius") || is("metatarsus") || is("mmetatarsus")) { b.lie={0,-1,-.12f}; b.part=.38f; }
     else if (is("cannon")) { b.lie={0,-1,0}; b.part=.34f; }
     else if (is("hoof") || is("toe") || is("mtoe")) { b.lie={0,-.7f,.7f}; b.part=.20f; }
@@ -154,7 +154,7 @@ inline Pelt::Style peltIn(const std::string& material) {
     if (!(s.length>0 && s.length<2 && s.width>0 && s.width<1)) return {}; s.locks=s.hang>0 ? 20000 : 28000; return s;
 }
 
-/// How the beasts of a kind differ in colour (src/Pelage.h): a material called "dye R G B BLEACH WINTER". On the Earth the second pigment is rust and nobody turns white here.
+/// How the beasts of a kind differ in colour (src/CloakKin.h): a material called "dye R G B BLEACH WINTER". On the Earth the second pigment is rust and nobody turns white here.
 struct Dye { float take[3]{.30f,.95f,2.0f}, bleach=.10f, winter=0; };      // take: what one measure of it takes of red, green and blue, natural logarithms
 inline bool dyeIn(const std::string& material, Dye& o) {
     if (material.rfind("dye ",0)!=0) return false; char* end=const_cast<char*>(material.c_str())+4; float v[5]; for (float& x:v) x=std::strtof(end,&end);
@@ -175,7 +175,7 @@ inline Paint paintOf(const Dye& d, float size) {
 /// mane: Style::mane; fore: how far to the shoulders this bone is, 0 at the hips, 1 there.
 inline Pelt::Bone peltHang(const std::string& name, Pelt::Bone b, const Pelt::float3* next, float mane=1, float fore=1) {
     const auto is=[&](const char* p) { return name.rfind(p,0)==0; }; b.hang=.85f; if (is("neck")) { b.lie={0,-1,-.35f}; b.hang=.80f; } else if (is("head") || is("jaw")) b.hang=.46f; else if (is("ear")) b.hang=.09f; else if (is("scapula") || is("femur") || is("mfemur")) { b.lie={0,-1,-.20f}; b.hang=.60f; }
-    else if (is("humerus") || is("tibia") || is("mtibia")) { b.lie={0,-1,-.10f}; b.hang=.24f; } else if (is("cannon") || is("radius") || is("metatarsus") || is("mmetatarsus")) { b.lie={0,-1,0}; b.hang=.15f; } else if (is("toe") || is("hoof") || is("mtoe")) { b.lie={0,-1,.2f}; b.hang=.07f; }
+    else if (is("humerus") || is("tibia") || is("peg") || is("mtibia")) { b.lie={0,-1,-.10f}; b.hang=.24f; } else if (is("cannon") || is("radius") || is("metatarsus") || is("mmetatarsus")) { b.lie={0,-1,0}; b.hang=.15f; } else if (is("toe") || is("hoof") || is("mtoe")) { b.lie={0,-1,.2f}; b.hang=.07f; }
     else if (is("tail")) { b.lie={0,-1,-.4f}; b.hang=.34f; } else if (is("nose") || is("feeler")) { b.lie={0,-1,.2f}; b.hang=.11f; if (next) { const Pelt::float3 d=*next-b.at; const float l=std::sqrt(d.x*d.x+d.y*d.y+d.z*d.z); if (l>1e-4f) b.lie=d*(1/l); } } else if (is("wing")) b.hang=0; else b.lie={0,-1,-.30f};
     if (!is("neck") && !is("head") && !is("jaw") && !is("tail")) { const float q=std::clamp((fore-.6f)/.4f,0.f,1.f); b.hang*=mane+(1-mane)*q*q*(3-2*q); }
     return b;

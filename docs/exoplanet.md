@@ -51,7 +51,7 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `companions` | list of up to 4 | the other stars of the system ([below](#several-stars-and-moons)) |
 | `host` | object | the body is a moon of this planet ([below](#several-stars-and-moons)) |
 | `massEarth`, `minimumMassEarth`, `radiusEarth` | M⊕, R⊕ | the planet (`pl_bmasse`, `pl_msinie`, `pl_rade`) |
-| `rotationHours`, `tiltDeg`, `locked` | h, °, bool | spin; derived when absent |
+| `rotationHours`, `tiltDeg`, `locked` | h, °, bool | spin; when absent the birth spin is a draw by the planet's name (or `spinSeed` in C++) and the braking since then is derived ([turning.md](turning.md)) |
 | `pressurePa`, `carbonDioxidePpm`, `oxygenPpm`, `temperatureC`, `bondAlbedo`, `oceanPermille`, `magneticPermille` | | measured surface values (Solar System planets) |
 | `hydrogenPpm` | | H2 share of the air, measured or posed (never derived): its collision-induced absorption with N2, CO2 and itself (Titan, early Mars) |
 | `methanePpm` | | abiotic CH4 share at the ground, measured (Titan 57000): N2-CH4 pairs, cold-trapped aloft; biogenic methane comes on top. As a reply value it is the total |
@@ -59,6 +59,7 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `waterVapourPpm`, `acidClouds` | ppm, 0/1 | measured Venus-type air: water vapour of a dry air and Venus's sulfuric-acid deck in the longwave (`venus` has 30 and 1; [validation](validation.md#venuss-acid-deck)); not derived for other planets |
 | `surfaceAlbedo` | | bare-ground reflectance under the air; clouds, ice and Rayleigh still added (model intercomparisons such as THAI) |
 | `cloudCover` | 0..1 | posed share of the sky under cloud above an ocean like Earth's (Earth 0.49 by itself); a drier planet keeps less of it, one without water none |
+| `starMetallicity` | -2.5..0.7 dex | iron of the star against the Sun's, [Fe/H] (archive `st_met`); decides what the planet's rock is made of ([lithos.md](lithos.md)) |
 | `volcanismEarth` | 0..100 | posed outgassing against what the mass and the age give (1): more CO2 and less oxygen with more of it |
 | `waterOceans`, `volatilesPermille` | Earth oceans, ‰ of Earth | starting water and gas inventory (default Earth's) |
 | `atmosphere` | `derived` / `retained` | `retained` assumes the planet kept an Earth-like air and ocean (a what-if) |

@@ -2,6 +2,7 @@
 // What the world viewer gives to everything that is drawn beside the bare ground: air, clouds, sea, forest, craft, stones.
 // A layer never keeps a camera or a clock of its own and never touches the engine: only its public RHI and Renderer3D.
 #include "Rocks.h"
+#include "Told.h"
 #include "engine/gfx/Gfx.h"
 #include "engine/render/Renderer3D.h"
 #include <algorithm>
@@ -88,9 +89,10 @@ struct Frame {
         bool lamp=false; Vec to;        // the map of the searchlight instead: one, seen from the lamp, which looks along `to` (axes of the body)
         /// pages: a piece of the engine's virtual shadow maps, kept while it is seen and nothing in it changes: draw what stands still and
         /// tell of every change in casts(). moving: only what moves, drawn every frame over the kept piece.
-        bool pages=false, moving=false;
+        /// apart: the same for one of the nested maps that is not drawn every frame: once what stands still, and what moves in every frame over a copy of it.
+        bool pages=false, moving=false, apart=false;
         bool still() const { return !moving; }
-        bool moves() const { return moving || !pages; }
+        bool moves() const { return moving || !(pages || apart); }
         bool meets(Vec p, double r) const { return half>1e299 || (std::fabs(planet::dot(x,p)-cx)<half+r && std::fabs(planet::dot(y,p)-cy)<half+r); }
     } column;
     /// The shadows of this frame are kept from one to the next: what stands near throws one, whether it is in the picture or not, as long as its tile is.
@@ -220,6 +222,8 @@ public:
     virtual void shadow(aiverse::gfx::Device&, const Frame&) {}     // for every map of the sun, see Frame::column
     /// After prepare(), only with Frame::kept: what changed since the last frame and what moves.
     virtual void casts(const Frame&, Casts&) {}
+    /// After prepare(), every frame with shadows: balls round what moves and throws one, metres from the body's centre. shadow() draws it only where Column::moves().
+    virtual void movers(const Frame&, std::vector<Casts::Ball>&) const {}
     virtual void opaque(aiverse::gfx::Device&, const Frame&) {}     // main pass, depth written
     virtual void blend(aiverse::gfx::Device&, const Frame&) {}      // main pass after all opaque, premultiplied, far to near
     /// Shaders of the opaque pass so long that their first drawing holds the picture. While the planet is looked at from afar and nothing moves the
@@ -235,6 +239,8 @@ public:
     virtual double brush(int /*body*/, Vec /*eye*/, double /*seconds*/) const { return 1e300; }
     /// Metres from the eye along `dir` to the first thing of this layer the camera may come to and must not go through, body axes; below zero: none within `far`.
     virtual double solidHit(int /*body*/, Vec /*eye*/, Vec /*dir*/, double /*far*/) const { return -1; }
+    /// For a press: metres to the first thing of this layer along `dir` that can say what it is, nearer than `far`, and what it says; below zero: none. Asked once for a press, so it may take a millisecond.
+    virtual double told(int /*body*/, Vec /*eye*/, Vec /*dir*/, double /*far*/, Told& /*out*/) const { return -1; }
     /// What of this layer an animal has to go round, within `reach` metres of a place `at` and at least `least` metres over the ground, added to the list.
     virtual void stands(int /*body*/, Vec /*at*/, double /*reach*/, double /*least*/, std::vector<Boulder>&) const {}
     /// True: submit() is called for this body also when the body itself is out of sight, its craft may not be.

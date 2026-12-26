@@ -1,0 +1,15 @@
+// A great city that grows out of a village (src/Metro.h) and what a piece of it looks like (src/Weave.h): nobody is lost, middles come of themselves, courts belong to those who need no way.
+#include "Metro.h"
+#include <cstdio>
+using namespace aiverse::genesis;
+namespace { int bad=0; void check(bool ok, const char* what, double a=0, double b=0) { if (!ok) { ++bad; std::printf("FAIL %s: %g %g\n",what,a,b); } } }
+int main() {
+    // The same price: who comes by air has courts all round him and no way through, who walks keeps a way open. Dearer ground is built higher.
+    weave::Site s; s.floor=3.5; s.bears=8; s.lift=.5; const auto walks=weave::grow(s,3,12,5000); s.feet=false; const auto flies=weave::grow(s,3,12,5000); check(walks.lanes>.1,"no way through",walks.lanes); check(flies.courts>.2 && flies.lanes<.05,"no courts",flies.courts,flies.lanes); s.floor=9; const auto dear=weave::grow(s,3,12,5000); check(dear.floors>1.4*flies.floors && dear.net>flies.net,"dear ground",dear.floors,flies.floors); check(weave::grow(s,3,12,5000).high==dear.high,"not the same twice");
+    city::Body b; b.gravityG=.905; b.kg=59; city::Folk f; city::folk(b,f); const auto flat=[](double,double) { return 0.; }; const auto whole=[](const metro::Metro& m) { double n=0; for (const auto& h:m.all) n+=h.heads*m.c*m.c/1e6; return n; };
+    // Bare hands: one middle, a river nobody lives in, a crowd in the midst and room at the edge.
+    const auto river=[](double x, double) { return std::fabs(x)<60 ? 3. : 0.; }; const auto p=metro::of(f); const auto old=metro::live(metro::land(32,60,flat,river),p,160,12000,420,10); check(std::fabs(whole(old)/old.people-1)<.03,"heads lost",whole(old),old.people); check(old.centres.size()>=1 && old.centres.size()<4,"middles",double(old.centres.size())); for (int i=0;i<old.n*old.n;++i) if (std::fabs((i%old.n+.5-old.n*.5)*old.c)<60) check(old.all[std::size_t(i)].heads==0,"in the river"); check(metro::feeds(p)<1e5,"fed",metro::feeds(p));
+    // Machines, on ground without end: more middles than one, of very different size, none on a net; stores and works without windows only as far as there is need of them.
+    metro::Later l; l.hand=18; l.ride=64; l.wait=90; l.air=l.lift=l.lamps=true; l.tkm=.1; l.bears=10; const auto g=metro::land(32,190,flat,flat,true); const auto q=metro::of(f,l); const auto now=metro::live(g,q,3000,900000,300,10); check(std::fabs(whole(now)/now.people-1)<.03,"heads lost",whole(now),now.people); check(now.centres.size()>=3,"one middle",double(now.centres.size())); if (now.centres.size()>2) check(now.centres[0].comes>1.8*now.centres[2].comes,"all alike",now.centres[0].comes,now.centres[2].comes); check(now.blind>.01 && now.blind<.25,"blind",now.blind); check(now.halls>.001 && now.halls<.2,"halls",now.halls); double sum=0; for (double a:now.share) sum+=a; check(std::fabs(sum-1)<1e-9,"shares",sum);
+    if (bad) return 1; std::printf("ok: courts %.2f, lanes %.2f; %zu and %zu middles, blind %.3f, halls %.3f\n",flies.courts,walks.lanes,old.centres.size(),now.centres.size(),now.blind,now.halls); return 0;
+}

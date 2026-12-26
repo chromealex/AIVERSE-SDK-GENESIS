@@ -73,6 +73,7 @@ public:
     bool model(gfx::Device& dev, const std::string& file, const std::uint8_t* bytes, std::size_t size, int w, int h, const std::uint8_t* rgba, const Sheet4& relief={}) {
         Model m; std::uint32_t n=0;
         if (size>=4) std::memcpy(&n,bytes,4);
+        const bool grown=n>256; if (grown) n-=256;      // moved by its joints (DescendedSea.h)
         if (n<1 || n>4 || size<4+12*std::size_t(n) || !rgba || w<1 || h<1) { models_[file].state=Model::Lost; return false; }
         std::size_t at=4+12*std::size_t(n);
         for (std::uint32_t i=0;i<n;++i) {
@@ -83,11 +84,12 @@ public:
             if (!i) {
                 int lo[2]={0,0}, hi[2]={0,0};
                 for (std::uint32_t q=0;q<nv;++q) { std::int16_t p[2]; std::memcpy(p,bytes+at+std::size_t(q)*16,4); for (int a=0;a<2;++a) { lo[a]=std::min<int>(lo[a],p[a]); hi[a]=std::max<int>(hi[a],p[a]); } }
-                m.shape={half,(hi[0]-lo[0])/32767.*half,lo[1]/32767.*half,hi[1]/32767.*half,int(n)};
+                m.shape={half,(hi[0]-lo[0])/32767.*half,lo[1]/32767.*half,hi[1]/32767.*half,int(n),grown};
             }
             gfx::BufferDesc b; b.size=v; b.data=bytes+at; b.label="sea life"; m.vertices[i]=dev.createBuffer(b); at+=v;
-            b.type=gfx::BufferType::Index; b.size=k; b.data=bytes+at; m.indices[i]=dev.createBuffer(b); m.count[i]=ni; at=(at+k+3)&~std::size_t(3);
+            b.type=gfx::BufferType::Index; b.size=k; b.data=bytes+at; m.indices[i]=dev.createBuffer(b); m.count[i]=ni; m.nodes[i]=nv; at=(at+k+3)&~std::size_t(3);
         }
+        if (grown && !joints(dev,m,bytes+at,size-at)) { free(dev,m); models_[file].state=Model::Lost; return false; }
         gfx::TextureDesc t; t.width=w; t.height=h; t.mipmaps=true; t.data=rgba; t.label="sea life"; m.skin=dev.createTexture(t);
         if (float deep=0;relief.rgba && size>=at+4) {       // the last number of the file: metres from the lowest to the highest of the skin
             std::memcpy(&deep,bytes+size-4,4); t.width=relief.w; t.height=relief.h; t.data=relief.rgba; m.relief=dev.createTexture(t); if (m.relief.valid() && std::isfinite(deep)) m.deep=std::clamp(deep/float(m.shape.half),0.f,.2f);
@@ -107,8 +109,8 @@ public:
     }
 
     bool init(gfx::Device& dev) override {
-        gfx::TextureDesc d; d.width=kRow*3; d.height=kRows; d.format=gfx::PixelFormat::RGBA32F; d.filter=gfx::Filter::Nearest; d.label="sea life places"; places_=dev.createTexture(d);
-        d={}; d.width=d.height=kRays; d.renderTarget=true; d.label="sea rays"; rays_=dev.createTexture(d);
+        places_=sheet(dev,kRows);
+        gfx::TextureDesc d; d.width=d.height=kRays; d.renderTarget=true; d.label="sea rays"; rays_=dev.createTexture(d);
         const std::uint32_t none=0; d={}; d.width=d.height=1; d.data=&none; none_=dev.createTexture(d);
         const int slots=sea_.textures(), skin=slots, rows=slots+1, map=slots+2, blocks=5;
         const std::string optics=sea_.optics()+kBlock, light=optics+"uniform sampler2D tex"+std::to_string(skin)+";\n#define SKIN tex"+std::to_string(skin)+"\n"+Lamp::glsl(map,phone_)+kLit;
@@ -188,7 +190,7 @@ public:
         if (air_>=0 && (air_+=f.dt)>5) air_=-1;
     }
     void shadow(gfx::Device& dev, const Frame& f) override {
-        if (!shown_ || !lots_ || dark_>.9) return;
+        if (!shown_ || !lots_ || dark_>.9 || f.column.moving) return;
         Block b=u_; matrix(b.clip,f.sunClip,f); b.unit.y=0;
         dev.setPipeline(cast_); draw(dev,b,nullptr,Shadow);
     }
@@ -259,12 +261,12 @@ public:
 private:
     static constexpr int kRow=256, kRows=16, kRays=128;             // places of 4096 bodies; the sheet of rays
     static constexpr double kNearSea=2500;                          // from here down the models come in, one by one
-    struct Model { enum State { Asked, Ready, Lost } state=Asked; LifeShape shape; gfx::BufferHandle vertices[4], indices[4]; std::uint32_t count[4]{}; gfx::TextureHandle skin, relief; float deep=0; double used=0, bytes=0; };
+    struct Model { enum State { Asked, Ready, Lost } state=Asked; LifeShape shape; gfx::BufferHandle vertices[4], indices[4]; std::uint32_t count[4]{}, nodes[4]{}; gfx::TextureHandle skin, relief; float deep=0; double used=0, bytes=0; int row=0, rows=0, joints=0; std::vector<int> points; Hide hide{}; float eye[4]{}; };      // row, rows: of a grown body its movement and the joints of its points in the sheet of places; points: where each level begins there; eye: iris, pupil
     struct Block { float clip[16]; float4 unit, body, form, main, second, flow, lamp, aim, gain, misc, air, up, tint, hide, murk, litter; };
     Sea& sea_; bool phone_; Silt silt_; SiltPass siltPass_; Solids near_; Vec nearAt_{}; double nearAge_=1e9; bool instant_=false, normals_=false, shown_=false, close_=false, above_=false;
     SeaLife life_;
     int body_=-1, sstWidth_=0;
-    double coldC_=-19, middleC_=15, airC_=15, surface_=15, bedM_=0, air_=-1, sight_=60, dark_=0, lamp_=0, ahead_=5, pale_=1, rayShare_=0, share_=0; bool survey_=false, bounce_=true, split_=false;
+    double coldC_=-19, middleC_=15, airC_=15, surface_=15, bedM_=0, air_=-1, sight_=60, dark_=0, lamp_=0, ahead_=5, pale_=1, rayShare_=0, share_=0; bool survey_=false, bounce_=true, split_=false, tall_=false;
     std::vector<float> sst_;
     std::map<std::string,Model> models_;
     std::set<std::string> asked_; double now_=0, visit_=0;
@@ -276,9 +278,19 @@ private:
     Program eyePass_, lampPass_, raysPass_; Lamp lantern_;
     std::string error_, vertex_, beast_, flakeV_, flakeF_;
 
+    static gfx::TextureHandle sheet(gfx::Device& dev, int rows) { gfx::TextureDesc d; d.width=kRow*3; d.height=rows; d.format=gfx::PixelFormat::RGBA32F; d.filter=gfx::Filter::Nearest; d.label="sea life places"; return dev.createTexture(d); }
+    /// The movement of a grown body goes into the sheet the places are read from, below them: no program has a slot to spare. The sheet grows when the first of them comes.
+    bool joints(gfx::Device& dev, Model& m, const std::uint8_t* bytes, std::size_t size) {
+        std::uint32_t head[2]; float say[8]; if (size<sizeof head+sizeof say+4) return false; std::memcpy(head,bytes,sizeof head); std::memcpy(say,bytes+sizeof head,sizeof say); if (head[0]<1 || head[0]>255 || head[1]!=24) return false;
+        std::size_t all=std::size_t(head[0])*48; m.points.clear(); for (int l=0;l<m.shape.levels;++l) { m.points.push_back(int(all)); all+=m.nodes[l]; } if (size<sizeof head+sizeof say+all*16+4) return false;
+        const int wide=kRow*3, rows=int((all+std::size_t(wide)-1)/std::size_t(wide)), most=kRows+(phone_ ? 512 : 1024); int row=kRows; for (bool again=true;again;) { again=false; for (const auto& [f,o]:models_) if (o.rows && row<o.row+o.rows && o.row<row+rows) { row=o.row+o.rows; again=true; } } if (row+rows>most) return false;
+        if (!tall_) { const auto more=sheet(dev,most); if (!more.valid()) return false; drop(dev,places_); places_=more; tall_=true; }
+        std::vector<float> a(std::size_t(rows)*std::size_t(wide)*4,0); std::memcpy(a.data(),bytes+sizeof head+sizeof say,all*16); gfx::TextureUploadDesc u; u.y=row; u.width=wide; u.height=rows; u.rowPitchBytes=wide*16; u.slicePitchBytes=u.rowPitchBytes*rows; u.data=a.data(); dev.updateTextureRegion(places_,u);
+        m.row=row; m.rows=rows; m.joints=int(head[0]); m.hide={int(say[1]),say[2],say[3]}; std::copy(say+4,say+8,m.eye); return true;
+    }
     static void free(gfx::Device& dev, Model& m) {
         for (auto* b:{&m.vertices,&m.indices}) for (auto& q:*b) { if (q.valid()) dev.destroyBuffer(q); q={}; }
-        drop(dev,m.skin); drop(dev,m.relief);
+        drop(dev,m.skin); drop(dev,m.relief); m.rows=0;
     }
     const LifeShape* shape(const std::string& file) {
         const auto [i,fresh]=models_.try_emplace(file);
@@ -407,6 +419,7 @@ private:
             b.unit.w=float(first_[i]);
             b.body={float(m.shape.half),float(m.shape.length*k.form[0]),float(k.move),float(k.stroke)}; b.form={k.form[0],k.form[1],k.form[2],float(clear)};
             b.main={k.main[0],k.main[1],k.main[2],k.tinted ? 1.f : 0.f}; b.second={k.second[0],k.second[1],k.second[2],m.deep}; b.hide=hides(k,m.shape.length*k.form[0]);
+            if (m.shape.grown) { b.main={m.eye[3],float(m.row),float(m.joints),0}; b.second={m.eye[0],m.eye[1],m.eye[2],m.deep}; b.hide={float(m.hide.kind),m.hide.size,m.hide.much,float(m.points[level])}; }
             if (part!=Shadow) { dev.setTexture(skin,m.skin); dev.setTexture(skin+3,lamp_>0 ? lantern_.sheet() : none_); dev.setTexture(skin+4,m.relief.valid() ? m.relief : none_); }
             dev.setUniforms(3,&b,sizeof(b)); dev.setVertexBuffer(m.vertices[level]); dev.setIndexBuffer(m.indices[level]);
             dev.drawIndexed(m.count[level],0,0,std::uint32_t(n));
@@ -428,14 +441,15 @@ layout(std140) uniform U3 { mat4 lClip; vec4 lUnit,lBody,lForm,lMain,lSecond,lFl
 )";
     static constexpr const char* kBeast=R"(
 layout(location=0) in vec4 aA; layout(location=1) in vec4 aB; layout(location=2) in vec4 aC; layout(location=3) in vec4 aD;
-out vec3 vP; out vec3 vN; out vec2 vT; out float vAo; flat out float vK; flat out float vDeep; flat out float vShare; out vec3 vRest; out vec3 vOwn; flat out vec3 vFore; flat out vec3 vUp;
+out vec3 vP; out vec3 vN; out vec2 vT; out float vAo; flat out float vK; flat out float vDeep; flat out float vShare; out vec3 vDye; out vec3 vRest; out vec3 vOwn; flat out vec3 vFore; flat out vec3 vUp;
 float s16(float lo,float hi){ float v=lo+hi*256.; return (v>=32768.?v-65536.:v)/32767.; } float s8(float v){ return (v>=128.?v-256.:v)/127.; }
+vec4 JOINT(int i){ return texelFetch(ROWS,ivec2(i%768,int(lMain.y+.5)+i/768),0); }
 void main(){ int id=int(lUnit.w+.5)+gl_InstanceID; ivec2 at=ivec2((id&255)*3,id>>8); vec4 iA=texelFetch(ROWS,at,0), iB=texelFetch(ROWS,at+ivec2(1,0),0), iC=texelFetch(ROWS,at+ivec2(2,0),0);
-  vShare=fract(iC.w)/.49-1.; float half_=lBody.x, L=lBody.y, m=lBody.z, A=floor(iC.w)*.01*lBody.w, ph=iB.w, time=lUnit.z, f=max(s16(aB.z,aB.w),0.); int k=int(aC.w+.5);
+  vShare=fract(iC.w)/.49-1.; float half_=lBody.x, L=lBody.y, m=lBody.z, A=floor(iC.w)*.01*lBody.w, ph=iB.w, time=lUnit.z, f=max(s16(aB.z,aB.w),0.); int k=int(aC.w+.5); vDye=vec3(1.); if(k==12){ float c=aB.z+aB.w*256.; vDye=vec3(floor(c/2048.)/31.,floor(mod(c,2048.)/32.)/63.,mod(c,32.)/31.); vDye*=vDye; }
   vec3 p=vec3(s16(aA.x,aA.y),s16(aA.z,aA.w),s16(aB.x,aB.y))*half_*lForm.xyz, n=normalize(vec3(s8(aC.x),s8(aC.y),s8(aC.z))/lForm.xyz), sway=vec3(0.); vRest=p*iA.w; vOwn=n; vFore=iB.xyz; vUp=iC.xyz; vT=vec2(aD.x+aD.y*256.,aD.z+aD.w*256.)/65535.; vAo=1.; float s=clamp(.5-p.x/L,0.,1.3);
   // The body moves as its kind does. 1 fish: a wave from side to side that grows to the tail; 2 whales: up and down; 3 ray: wings; 4 jellyfish: the bell;
   // 5 turtle: flippers; 6 what stands in the current; 7 octopus; 8 legs; 9 squid;
-  // 10 to 16 as src/Swimming.h: four wings, waves along side fins, a corkscrew, a row of pumps, hops on long legs, a glider with its bladder, rowing plates. k: which part of the body, f: how far along it.
+  // 17 any body that grew, by its joints; 10 to 16 as src/Swimming.h: four wings, waves along side fins, a corkscrew, a row of pumps, hops on long legs, a glider with its bladder, rowing plates. k: which part of the body, f: how far along it.
   if(m==1.){ float a=L*A*(.012+.135*s*s), w=ph-s*5.6; p.z+=a*sin(w); n.x-=n.z*(a/L)*5.6*cos(w); if(k==1){ p.z+=sign(p.z)*f*L*.03*sin(ph*.6+p.x*9.); p.y+=f*L*.02*sin(ph*.6); } }
   else if(m==2.){ float a=L*A*(.004+.085*s*s*s), w=ph-s*3.; p.y+=a*sin(w); n.x-=n.y*(a/L)*3.*cos(w); if(k==1) p.y+=f*L*.035*sin(ph*.5+.7); }
   else if(m==3.){ if(k==1){ float g=pow(f,.75), w=ph-s*1.6-g*1.1; p.y+=L*A*.21*g*sin(w); float sl=L*A*.21*.75*sin(w)/(half_*max(pow(f,.17),.35)); n.z-=n.y*sl*sign(p.z); p.z*=1.-.06*g*(1.+sin(w)); } }
@@ -451,6 +465,10 @@ void main(){ int id=int(lUnit.w+.5)+gl_InstanceID; ivec2 at=ivec2((id&255)*3,id>
   else if(m==14.){ if(k==5) p.yz*=1.-.20*A*f*(.5+.5*sin(ph-s*6.2832)); float b=ph*.125-s*4.; p.y+=L*.025*sin(b); p.z+=L*.03*cos(b*1.); }
   else if(m==15.){ float c=cos(ph); if(k==2) p+=n*f*L*A*.028*(-c); if(k==1) p.y+=f*f*L*A*.035*c; }
   else if(m==16.){ if(k==10) p+=n*L*A*.010*(.5+.5*sin(ph-s*18.85)); if(k==2) p.yz+=f*f*L*.03*vec2(sin(ph*.125+f*3.),cos(ph*.125+f*2.)); }
+  else if(m==17.){      // grown bodies: four joints a point, each a turn and a way at 24 moments of a beat (DescendedSea.h)
+    float u=fract(ph/6.2832)*24., r=fract(u); int k0=int(u)%24, k1=(k0+1)%24, J=int(lMain.z+.5); vec4 w=JOINT(int(lHide.w+.5)+gl_VertexID); vec3 q=vec3(0.), g=vec3(0.); float all=0.;
+    for(int i=0;i<4;i++){ float e=fract(w[i]); int j=int(w[i])*2; if(e<.002) continue; vec4 a=JOINT(k0*J*2+j), b=JOINT(k1*J*2+j); vec3 t=mix(JOINT(k0*J*2+j+1).xyz,JOINT(k1*J*2+j+1).xyz,r); a=normalize(mix(a,dot(a,b)<0.?-b:b,r)); q+=e*(p+2.*cross(a.xyz,cross(a.xyz,p)+a.w*p)+t); g+=e*(n+2.*cross(a.xyz,cross(a.xyz,n)+a.w*n)); all+=e; }
+    if(all>0.){ p=q/all; n=normalize(g); } }
   vec3 F=iB.xyz, U=iC.xyz, R=cross(F,U), q=(F*(p.x+sway.x)+U*(p.y+sway.y)+R*(p.z+sway.z))*iA.w;
   if(m==6.){ float g=f*f*half_*iA.w*A; q+=lFlow.xyz*g*(.55+lFlow.w*sin(time*.9+ph)+.18*sin(time*2.3+ph*3.+f*4.)); q+=cross(lFlow.xyz,U)*g*.25*sin(time*1.3+ph*2.+f*5.); }
   // Rays of fins and feelers thinner than a pixel would break into dots: nothing is drawn thinner than one.
@@ -482,12 +500,12 @@ void lit(vec3 alb,vec3 N,vec3 p,float ao,float gloss,out vec3 day,out vec3 lamp)
 vec3 seen(vec3 p,vec3 day,vec3 lamp){ float t=length(p); vec3 T=exp(-uLost.rgb*t); return (day*T+waterGlow(p/t,t,uKd.w,uUp.xyz,daylight(uA.w,uSun.w)))*eyeAt()+lamp*T; }
 )";
     static constexpr const char* kSkin=R"(
-in vec3 vP; in vec3 vN; in vec2 vT; in float vAo; flat in float vK; flat in float vDeep; flat in float vShare; in vec3 vRest; in vec3 vOwn; flat in vec3 vFore; flat in vec3 vUp;
+in vec3 vP; in vec3 vN; in vec2 vT; in float vAo; flat in float vK; flat in float vDeep; flat in float vShare; in vec3 vDye; in vec3 vRest; in vec3 vOwn; flat in vec3 vFore; flat in vec3 vUp;
 // The height of the skin tilts the normal: scales, folds, suckers. A step of one in 255 is the grain of the picture itself and would draw contour lines on a smooth shell.
 vec3 relief(vec3 N){ if(vDeep<=0.) return N; vec2 z=1./vec2(textureSize(RELIEF,0)), g=vec2(texture(RELIEF,vT+vec2(z.x,0.)).r-texture(RELIEF,vT-vec2(z.x,0.)).r,texture(RELIEF,vT+vec2(0.,z.y)).r-texture(RELIEF,vT-vec2(0.,z.y)).r);
   g=(g-clamp(g,-.006,.006))/z*.5*vDeep; vec3 px=dFdx(vP), py=dFdy(vP), a=cross(py,N), b=cross(N,px); float d=dot(px,a); return normalize(max(abs(d),1e-12)*N-sign(d)*(dot(g,dFdx(vT))*a+dot(g,dFdy(vT))*b)); }
 // The hide under the lens, Hide.h: the place on the body at rest, the coat lies from nose to tail. Gives how much of the open water it leaves to the skin.
-float close(inout vec3 a,inout vec3 N){ float px=length(vP)*lMisc.x, much=lHide.z; int kind=int(lHide.x+.5); bool trunk=vT.y<.655; if(px>lHide.y*.40||lHide.y<=0.) return 1.; vec3 n=normalize(vOwn), t=vec3(-1.,0.,0.)+n*n.x; t=dot(t,t)<.01?normalize(cross(n,vec3(0.,0.,1.))):normalize(t);
+float close(inout vec3 a,inout vec3 N){ float px=length(vP)*lMisc.x, much=lHide.z; int kind=int(lHide.x+.5); bool trunk=lBody.z==17.||vT.y<.655; if(px>lHide.y*.40||lHide.y<=0.) return 1.; vec3 n=normalize(vOwn), t=vec3(-1.,0.,0.)+n*n.x; t=dot(t,t)<.01?normalize(cross(n,vec3(0.,0.,1.))):normalize(t);
   vec4 h; if(kind==6){ if(!trunk||vK>0.) return 1.; much*=smoothstep(.09,.24,vT.x); h=hideFish(vec2(vT.x/lHide.y*lBody.y,vT.y*.55/lHide.y*lBody.y),px/lHide.y); }      // as many rows round the tail as round the middle: scales grow smaller to it, as they do
   else { if(lBody.z==5.&&trunk) much*=.3;                                                          // the horn of a turtle's back is smooth, its head and flippers are not
     Hide q=hideAt(kind,lHide.y,vRest,n,t,vec3(0.,0.,1.),px); h=vec4(q.tone,q.slope,q.open); }
@@ -495,14 +513,15 @@ float close(inout vec3 a,inout vec3 N){ float px=length(vP)*lMisc.x, much=lHide.
 void main(){ if(abs(vShare)<.99){ float n=fract(ign()+fract(lUnit.z*37.17)); if(vShare>0.?n>=vShare:n<-vShare) discard; }      // a share of the grains: levels that change places, what only just takes shape
   // The rim of a blade of kelp: small teeth that lean to the tip, none like its neighbour. Cut only where they are wider than a pixel.
   if(vK==7.){ float t=(vT.x-.01)/.72*38., e=abs((vT.y-.677083)/.3125*2.-1.), w=fwidth(t), i=floor(t), r=fract(sin(i*12.9898+step(.833,vT.y)*4.1)*437.58), c=fract(t)-.35-.3*r; if(w<.6&&t>2.) { float rim=.925+.012*sin(t*.9), lim=mix(1.,rim+.075*(.55+.45*r)*max(0.,1.-abs(c+.10*(e-rim)/.075)*6.5),smoothstep(.6,.25,w)); if(e>lim) discard; } }
-  vec4 s=texture(SKIN,vT); vec3 a=s.rgb*s.rgb; if(lMain.w>0.) a=lMain.rgb*a.r+lSecond.rgb*a.g+vec3(a.b);
+  vec4 s=texture(SKIN,vT); vec3 a=s.rgb*s.rgb*vDye; if(lMain.w>0.) a=lMain.rgb*a.r+lSecond.rgb*a.g+vec3(a.b);
   a=mix(a,vec3(dot(a,vec3(.2,.6,.2))),.75*smoothstep(0.,14.,uKd.w)*smoothstep(200.,90.,uKd.w)*smoothstep(.3,.9,1.-a.b/max(a.g,1e-4)));      // yellow in blue light is a dull olive, not a green lamp
   a.b=min(a.b,a.g*3.5+.03);                                                                       // the blue of a skin is no blue lamp either
   if(vK==10.){ float h=vRest.x/max(lBody.y,1e-3)*2.4+lUnit.z*.55; vec3 c=.5+.5*cos(6.2832*(h+vec3(0.,.33,.67))); a=mix(a,c*c*.85+.05,.35+.65*pow(.5+.5*sin(vT.x*330.),2.)); }      // plates finer than the light is long split it: the colours run as they row, and there are none in the dark
-  vec3 N=normalize(vN), V=normalize(-vP), d, l, d2=vec3(0.), l2=vec3(0.); if(dot(N,V)<0.&&vK!=8.) N=-N; float thin=vDeep>0.?(1.-texture(RELIEF,vT).a)/.7:0.; N=relief(N); float bare=1.; if(lHide.x>0.&&(vK<3.||vK==6.)) bare=close(a,N);
+  vec3 N=normalize(vN), V=normalize(-vP), d, l, d2=vec3(0.), l2=vec3(0.); bool grown=lBody.z==17.; float away=min(dot(N,V),0.); if(grown&&vK==0.) N=normalize(N-V*away*1.02); else if(away<0.&&vK!=8.) N=-N;      // a closed body has no other side: at its rim a smooth normal only looks past the edge
+  float thin=vDeep>0.&&!(grown&&vK==8.)?(1.-texture(RELIEF,vT).a)/.7:0.; if(!(grown&&vK==8.)) N=relief(N); float bare=1.; if(lHide.x>0.&&(vK<3.||vK==6.)) bare=close(a,N);
   if(vK==8.){      // the eye of a computed body: the picture holds the colour of its iris and shows whether its pupil is a slit
-    vec3 iris=textureLod(SKIN,vec2(.78,.84),2.).rgb, slit=textureLod(SKIN,vec2(.7557,.84),2.).rgb; vec3 p=vec3((vT-vec2(.72,.84))/vec2(.085,-.17),0.), F=N, S, U; for(int i=0;i<4;i++){ S=normalize(vFore-F*dot(vFore,F)); U=normalize(vUp-F*dot(vUp,F)-S*dot(vUp,S)); F=normalize(N-S*p.x-U*p.y); } mat3 E=mat3(S,U,F); vec3 Vn=V*E; p.z=sqrt(max(1.-dot(p.xy,p.xy),1e-4));
-    EyeDot e=eyeAt(p,normalize(vec3(Vn.xy,max(Vn.z,.05))),normalize((lLamp.w>0.?normalize(lLamp.xyz-vP):uUp.xyz)*E),iris*iris*1.2,dot(slit,vec3(1.))>.45?1.:0.,max(length(dFdx(p.xy)),length(dFdy(p.xy)))); a=e.color*1.6; N=normalize(E*e.normal); bare=e.open; s.a=1.; }
+    vec3 iris=textureLod(SKIN,vec2(.78,.84),2.).rgb, slit=textureLod(SKIN,vec2(.7557,.84),2.).rgb; vec3 p=vec3((vT-vec2(.72,.84))/vec2(.085,-.17),0.), F=N, S, U; float pupil=dot(slit,vec3(1.))>.45?1.:0.; if(grown){ p.xy=vT*2.-1.; iris=sqrt(lSecond.rgb); pupil=lMain.x; } for(int i=0;i<4;i++){ S=normalize(vFore-F*dot(vFore,F)); U=normalize(vUp-F*dot(vUp,F)-S*dot(vUp,S)); F=normalize(N-S*p.x-U*p.y); } mat3 E=mat3(S,U,F); vec3 Vn=V*E; p.z=sqrt(max(1.-dot(p.xy,p.xy),1e-4));
+    EyeDot e=eyeAt(p,normalize(vec3(Vn.xy,max(Vn.z,.05))),normalize((lLamp.w>0.?normalize(lLamp.xyz-vP):uUp.xyz)*E),iris*iris*1.2,pupil,max(length(dFdx(p.xy)),length(dFdy(p.xy)))); a=e.color*1.6; N=normalize(E*e.normal); bare=e.open; s.a=1.; }
   lit(a,N,vP,vAo*bare,s.a*.45,d,l); float al=1.;
   if(thin>.02){ lit(a,-N,vP,vAo,0.,d2,l2); float through_=vK==7.?1.15:.6; d+=d2*thin*through_; l+=l2*thin*through_; }                              // fins, blades and soft bodies let light through
   float dusk=smoothstep(40.,220.,uKd.w)*smoothstep(900.,600.,uKd.w); if(dusk>0.){ vec3 up=uUp.xyz; float h=.5+.5*dot(N,up), to=dot(reflect(-V,N),up), m=.94*min(1.,s.a*1.25)*smoothstep(.14,.42,dot(a,vec3(.3,.4,.3)));
