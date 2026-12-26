@@ -190,7 +190,7 @@ list(APPEND files AtlasId.h)
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Backdrop.h Sapience.h)
 list(APPEND files Coat.h)
 # What peoples like: ornament, whole houses (docs/taste.md, docs/liking.md).
-list(APPEND files Taste.h Liking.h Mass.h Fabric.h)
+list(APPEND files Taste.h Liking.h Mass.h Fabric.h Wear.h)
 # Generated animals for games: kinds, bodies, pictures, .glb (docs/wildlife.md).
 list(APPEND files Bestiary.h Cloak.h CloakSky.h CloakKin.h CloakSoma.h Abodes.h Adrift.h Felt.h Vents.h Toil.h Course.h Discoveries.h Throng.h Own.h Hominid.h Upright.h UprightBody.h Tresses.h WildKin.h WildBody.h Tailor.h Attire.h Minds.h Wits.h MindBody.h MindStone.h MindShell.h Skeleton.h SkeletonSoma.h SkeletonLimbs.h SkeletonTrunk.h SkeletonJaw.h Face.h Salts.h MindBand.h Builds.h Rollers.h Shelled.h Spiny.h Strange.h Bargain.h Woolly.h Trades.h Creature.h CreatureTools.h CreatureArmour.h CreatureRoll.h CreatureStrange.h CreatureWool.h CreatureEye.h CreatureLimb.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Swimming.h SeaArmour.h Png.h GameGlb.h Wildlife.h
   Flora.h FloraBlade.h FloraFlesh.h FloraGrow.h FloraLeaf.h FloraRind.h FloraWood.h Herbarium.h WildFlora.h)
@@ -1280,6 +1280,10 @@ add_test(NAME world_nation COMMAND world_nation)
 add_executable(world_fabric examples/world/fabric_check.cpp)
 target_include_directories(world_fabric PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME world_fabric COMMAND world_fabric)
+# How large the pieces of a wall are and what years do to them (src/Wear.h, docs/wear.md).
+add_executable(world_wear examples/world/wear_check.cpp)
+target_include_directories(world_wear PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME world_wear COMMAND world_wear)
 # Real places of the Earth for the model that finds buildings (docs/earth-houses.md); a tool, not a test.
 if(EXISTS "${CMAKE_SOURCE_DIR}/src/Cells.h")
   add_executable(cells_earth examples/world/cells_earth.cpp)
