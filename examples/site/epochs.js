@@ -192,7 +192,7 @@ function years() {
   const told = works() && works().line(world, y), word = dead ? T('Этот народ вымер') : told && told.title || stepped(step), full = v => v + (/[.!?…]$/.test(v) ? '' : '.');
   const q = f => Y.querySelector(f), tail = !dead && !(told && told.title) && more && i === n.steps.length - 1 ? ' ' + more() : '';
   q('small').textContent = when(y) + (dead ? '' : ' · ' + T('Этап {n} из {m}', { n: STAGES.indexOf(step.name) + 1, m: STAGES.length })); q('b').textContent = full(word); q('span').textContent = dead ? '' : (told && told.text || (step.life ? T(step.life.ru) : '')) + tail;
-  const by = !dead && !(told && told.title) && step.carry || [], more_ = told && told.more || (by.length ? carried(by, true) + ' ' + T('Для каждого года расчёт сравнил всё, что они умели сделать, и оставил то, что берёт меньше всего труда.') : '');
+  const by = !dead && !(told && told.title) && step.carry || [], more_ = [by.length ? carried(by, true) + ' ' + T('Для каждого года расчёт сравнил всё, что они умели сделать, и оставил то, что берёт меньше всего труда.') : '', told && told.more].filter(Boolean).join(' ');
   if (by.length) q('span').textContent += ' ' + carried(by.filter(c => c[0] in GOODS), false);
   q('details').hidden = !more_; q('summary').textContent = T('Как это посчитано'); q('details small').textContent = more_;
   // The steps come ever closer to each other: on the scale the last ones lie side by side, so each has a button of its own as well.

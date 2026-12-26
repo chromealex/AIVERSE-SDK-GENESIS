@@ -54,7 +54,7 @@ public:
         if (c==Carry::Burrows) n=std::min(n,int(mouths_.size()*.55));
         for (int i=0;i<n;++i) { Wain w; w.id=t.id*4096u+std::uint32_t(i); w.kind=c; w.driven=strong; w.led=!strong && (c==Carry::Hoops || c==Carry::Striders || c==Carry::Skids || c==Carry::Wheels); if (cart_.known) { w.driven=cart_.driven; w.led=cart_.crew>0; } common(w); if (cart_.known) w.size=sized(); w.top=c==Carry::Gliders ? 8+3*dice(w.id,2) : c==Carry::Burrows ? 6 : c==Carry::Threadway ? (strong ? 5.5 : 1.5) : strong ? 2.6*walk_*(.9+.3*dice(w.id,2)) : walk_*(.72+.12*dice(w.id,2)); if (cart_.known) w.top=cart_.mps*(.92+.16*dice(w.id,2)); if (c==Carry::Gliders) w.top=std::max(w.top,8.); w.from=int(dice(w.id,3)*stops_.size())%int(stops_.size()); all_.push_back(std::move(w)); }
         if (ground_.water && !piers_.empty()) { const int m=c==Carry::Floats ? std::clamp(people/80,3,24) : std::clamp(people/300,1,4); for (int i=0;i<m;++i) { Wain w; w.id=t.id*4096u+2048u+std::uint32_t(i); w.kind=Carry::Floats; w.driven=strong; common(w); w.top=(strong ? 4.5 : 1.7)*(.85+.3*dice(w.id,2)); w.from=piers_[std::size_t(i)%piers_.size()]; all_.push_back(std::move(w)); } }
-        for (auto& w:all_) { leave(w); w.ox=w.oz=0; w.s=w.way.empty() ? 0 : w.way.back().at*dice(w.id,5); w.wait=0; set_(w,0); }      // somebody comes while they are on their ways
+        for (auto& w:all_) { leave(w); w.ox=w.oz=0; const auto room=[&] { for (const auto& o:all_) { if (&o==&w) break; if (o.kind==w.kind && std::hypot(o.x-w.x,o.z-w.z)<2.2*nose(w)) return false; } return true; }; for (std::uint32_t k=0;k<12;++k) { w.s=w.way.empty() ? 0 : w.way.back().at*dice(w.id,5+97*k); w.wait=0; set_(w,0); if (w.way.empty() || room()) break; } }      // somebody comes while they are on their ways
     }
     /// busy: share of them that go out again after a stop; people: those near the camera, metres of the town: who is in the way is waited for.
     void step(double dt, double busy=1, const std::vector<Point>& people={}) {
@@ -174,9 +174,9 @@ private:
     /// How much the way turns just ahead, radians in some metres.
     double bend(const Wain& w) const { if (w.kind==Carry::Burrows) return 0; const double g=w.kind==Carry::Gliders ? 9 : 1.6; const auto a=on(w,w.s-g), b=on(w,w.s), c=on(w,w.s+g); if (std::hypot(b.x-a.x,b.z-a.z)<.1 || std::hypot(c.x-b.x,c.z-b.z)<.1) return 0; return std::fabs(turned(std::atan2(c.x-b.x,c.z-b.z)-std::atan2(b.x-a.x,b.z-a.z))); }
     /// 1: nothing in the way, 0: stand. The one with the smaller number goes first where two want the same place.
-    /// One going the same way just ahead: nobody drives into its back, however long it stands there. True when it has been dealt with.
+    /// One going the same way just ahead: nobody drives into its back, however long it stands there; in a bend the later of two waits. True when it has been dealt with.
     bool behind(const Wain& w, const Wain& o, double& k, bool& stuck) const {
-        if (std::fabs(turned(o.turn-w.turn))>=.8) return false; const double s=std::sin(w.turn), c=std::cos(w.turn), dx=o.x-w.x, dz=o.z-w.z, f=dx*s+dz*c, b=std::fabs(dx*c-dz*s), room=f-nose(w)-nose(o)-.35; if (b>=half(w)*1.4 || f<=.2) return true;
+        const double off=std::fabs(turned(o.turn-w.turn)); if (off>=1.4 || (off>=.8 && o.id>w.id)) return false; const double s=std::sin(w.turn), c=std::cos(w.turn), dx=o.x-w.x, dz=o.z-w.z, f=dx*s+dz*c, b=std::fabs(dx*c-dz*s), room=f-nose(w)-nose(o)-.35; if (b>=half(w)*1.4 || f<=.2) return true;
         if (room<=0) stuck=true; else k=std::min(k,room/(1+.8*w.pace)); return true;
     }
     double clear(const Wain& w, std::size_t self, const std::vector<Point>& people) const {
