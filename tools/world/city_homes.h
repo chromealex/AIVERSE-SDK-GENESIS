@@ -1,6 +1,7 @@
 #pragma once
 // The houses of a town of src/City.h, each looked for by src/Hollows.h for its own ground, and where each stands. For city_view.cpp (a picture) and city_forms.cpp (matter for a scene).
 //   python3 tools/world/city_text.py PLAN.json ROW HEIGHT KG G WARM RAIN SHORE.ground > plan.txt      ; the plan of city_told as text: ROW is an id of peoples_table.h
+#include "../../src/Raised.h"
 #include "home_view.h"
 #include "peoples_table.h"
 #include "Commons.h"
@@ -23,7 +24,7 @@ struct Block { double x, y, turn, wide, deep; int storeys, use, wealth, heads; d
 struct Map { int n=0; float c=8; std::vector<float> h, w; double of(const std::vector<float>& v, double x, double y) const { const double X=std::clamp(x/c+n*.5-.5,0.,n-1.001), Y=std::clamp(y/c+n*.5-.5,0.,n-1.001); const int i=int(X), j=int(Y); const double u=X-i, q=Y-j; const auto a=[&](int e, int f) { return double(v[std::size_t(f)*n+e]); }; return (a(i,j)*(1-u)+a(i+1,j)*u)*(1-q)+(a(i,j+1)*(1-u)+a(i+1,j+1)*u)*q; } double high(double x, double y) const { return of(h,x,y); } double wet(double x, double y) const { return of(w,x,y); } };
 struct S { double ax, ay, bx, by, w; }; struct Tied { double x, y, turn, wide, deep, low, high; int a, b; };      /* Tied: what is built between two houses, metres over the ground */ struct Q { double x, y, t, w, d; int r; };
 /// A house by its plan, or what all share by src/Commons.h.
-struct Form { hollows::Site site; hollows::Plan plan; double w=0, d=0; int storeys=1, use=0; std::shared_ptr<commons::Site> town={}; commons::Form common={}; std::function<::genesis::world::mass::Mass(std::uint32_t)> other={}; };      // other: made by something else (later_city.h)
+struct Form { hollows::Site site; hollows::Plan plan; double w=0, d=0; int storeys=1, use=0; std::shared_ptr<commons::Site> town={}; commons::Form common={}; std::function<::genesis::world::mass::Mass(std::uint32_t)> other={}, bare={}; std::function<::genesis::world::mass::Raised()> skin={}; };      // other: made by something else (later_city.h); skin: the same as a skin over bare ground, if it has one
 inline ::genesis::world::mass::Mass matter(const Form& f, std::uint32_t seed) { return f.other ? f.other(seed) : f.town ? commons::mass(commons::Solid(*f.town,f.common),seed) : hollows::mass(f.site,f.plan,seed); }
 /// forms: every shape once; P: what stands where, of which form (-1: a piece of the wall).
 struct Town { peoples::Row row; double H=0; std::vector<Block> B; std::vector<S> streets; std::vector<Q> squares; std::vector<std::vector<std::pair<double,double>>> walls; std::vector<std::pair<double,double>> gates; std::vector<Tied> tied; Map map; std::vector<Form> forms; std::vector<std::unique_ptr<Shape>> shapes; std::vector<Put> P; };
