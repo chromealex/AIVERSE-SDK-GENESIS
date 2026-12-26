@@ -70,20 +70,28 @@ What flies without folk comes from the same file. One looks down: its eye is as 
 
 ### Up to it and home again, and the very first thing
 
-`src/Ferry.h` works out the craft in which folk go to the station and come down. `design()` tries every number of seats, width, bluntness, slope of the walls, hull, a part that is thrown away or none, a cloth or jets for the ground; what costs least for a head there and home stays. The heat follows from how blunt the end is and how thin the air (Sutton and Graves), the weight in the fall from the height in which the air halves. Some ends glow and last, others are eaten and laid anew. Walls stand steep because the hood of their rocket is narrow.
+`src/Ferry.h` works out the craft in which folk go to the station and come down. The first of them had only one shape to choose from, a capsule like those of the Earth, so nothing else could come out. Now `fronts()` tries three ways to meet the air, each with one room or with balls grown together, seats, hulls, skins, ways to land and to feed the lights, and a part that is thrown away or none; what costs least for a head there and home stays.
 
-| People | Seats | How many | Wide | With all in it | The end it falls on | Weight in the fall |
-|---|---|---|---|---|---|---|
-| Vihor | 5 | 3 | 2.1 m | 1.5 t | eaten, 2 030 K | 17 m/s² |
-| Aera | 8 | 5 | 3.0 m | 7.1 t | eaten, 1 850 K | 9 m/s² |
-| Lethe | 3 | 12 | 2.4 m | 3.9 t | glows, 1 320 K | 2.6 m/s² |
-| Verna | 58 | 4 | 6.6 m | 7.3 t | eaten, 1 860 K | 29 m/s² |
+- A blunt end as wide as the craft.
+- An end that lies folded round the craft and opens far wider before the fall. It brakes higher up, where the air is thin, and stays cooler; what is behind it lies in its shadow.
+- A long flat body that falls on its belly and glides. The fall is soft, but there is much more skin.
 
-So many wait at the station that all who live there can leave at once. `quay()` looks for places on what stands still, clear of rooms that turn, bars, sheets and each other. Where most of the station turns there are too few; then a neck grows on its axle, still behind a bearing, and it is the lightest of all that hold enough. Assumed: a hood half as wide again as its rocket, a third of the folk changed at once at most, five times the weight of a body borne lying down, 320 m/s to the station and back into the air, masses of seats and works. Not reckoned: wind at the landing, a rescue from a rocket that fails, wear of the bearing.
+A front glows, is eaten, or sweats: water through its pores takes 2.4 MJ a kilogram along. Metal has no pores and living skin does not stand a glow, so a people with grown hulls has to sweat. Hulls are of the craft of the people (`Task::craft`). Lights and works live by what is stored, by light, or by the craft's own fuel burnt cold; for three days the last is lightest, so no ferry carries cells.
+
+| People | Seats | How many | Room | Wide, open | With all in it | Its front | Lands |
+|---|---|---|---|---|---|---|---|
+| Vihor | 5 | 3 | one, of metal | 2.2 m, 4.0 m | 1.0 t | opens, glows at 1 470 K | on jets |
+| Aera | 11 | 3 | three living balls in a row | 2.9 m, 5.1 m | 5.4 t | opens, sweats | under cloths |
+| Lethe | 5 | 7 | three woven balls in a row | 2.5 m, 4.3 m | 3.2 t | opens, glows at 980 K | under cloths |
+| Verna | 61 | 3 | one, low and wide, of metal | 8.6 m, 10.7 m | 6.7 t | opens, glows at 1 490 K | on jets |
+
+The front that opens is the cheapest for all four; a fixed one costs 3 to 41 % more, a flat body 37 to 51 % more, and Lethe's folk do not fit into one under their narrow hood. A difference of a few parts in a hundred, as for Aera, is less than what is assumed here can tell.
+
+So many wait at the station that all who live there can leave at once. `quay()` looks for places on what stands still, clear of rooms that turn, bars, sheets and each other. Where most of the station turns there are too few; then a neck grows on its axle, still behind a bearing, and it is the lightest of all that hold enough. Assumed: a hood half as wide again as its rocket, a third of the folk changed at once at most, five times the weight of a body borne lying down, 320 m/s to the station and back into the air, masses of seats and works. A glowing front of cloth or thin leaves stands 1 500 K, ribs as strong as their stuff, balls that share a door. Not reckoned: how the stream behind an open front shakes the craft, wind at the landing, a rescue from a rocket that fails, wear of the bearing.
 
 `first()` works out the first satellite. It has to be heard whichever way it tumbles, so it is a ball, the least skin round what it holds, with two pairs of rods a quarter of a wave long. The wave is the one that makes all of it lightest: a short one is lost on the way, a long one needs long rods and drowns in the noise of the galaxy. It comes to 7.4 to 8 kg and rods of 0.42 to 0.67 m. All four live by the light. Its skin is polished, or it would freeze.
 
-`examples/world/FerryForm.h` draws these numbers. `view.escort('ferry')` shows one from the side that is lit and open, `view.escort('satellite', {which: 0})` the first satellite.
+`examples/world/FerryForm.h` draws these numbers. How light comes in follows from the wall (`grown_::light()`), on stations and ships too: narrow slits between plates, film between cords, thin patches with veins in what is alive. Many small throats in a ring stand for one bell: they are short and turn the craft best at its rim. One ferry is always on its way with its front open; the others wait folded. `view.escort('ferry')` shows the one on its way, `{which: 1}` one that waits, `view.escort('satellite', {which: 0})` the first satellite.
 
 ## The craft of a town
 

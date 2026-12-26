@@ -7218,6 +7218,8 @@ GENESIS_LANG({
 "Первый спутник":"Der erste Satellit",
 "Паром возит жителей станции домой и обратно. Мест в нём {n}, а паромов {k}: столько нужно, чтобы все могли улететь сразу.":"Die Fähre bringt die Bewohner der Station nach Hause und zurück. Sie hat {n} Plätze, und es gibt {k} Fähren: so viele, dass alle zugleich abfliegen können.",
 "Тупой конец обгорает о воздух, и после каждого полёта его кладут заново.":"Ihr stumpfes Ende verbrennt an der Luft und wird nach jedem Flug neu belegt.",
-"Тупой конец раскаляется о воздух и сам отдаёт это тепло светом.":"Ihr stumpfes Ende glüht in der Luft und gibt diese Wärme selbst als Licht ab.",
-"С него всё началось. Он весит {m} кг и только подаёт сигнал. Длину стержней, {l} см, задала волна, на которой он звучит.":"Mit ihm fing alles an. Er wiegt {m} kg und sendet nur ein Signal. Die Länge seiner Stäbe, {l} cm, gab die Welle vor, auf der er klingt."
+"С него всё началось. Он весит {m} кг и только подаёт сигнал. Длину стержней, {l} см, задала волна, на которой он звучит.":"Mit ihm fing alles an. Er wiegt {m} kg und sendet nur ein Signal. Die Länge seiner Stäbe, {l} cm, gab die Welle vor, auf der er klingt.",
+"Перед спуском он раскрывает широкий щит и тормозит высоко, где воздух редкий и греет слабее.":"Vor dem Abstieg öffnet sie einen breiten Schild und bremst hoch oben, wo die Luft dünn ist und weniger heizt.",
+"Щит потеет, как кожа: вода уносит жар.":"Der Schild schwitzt wie Haut: Wasser trägt die Hitze fort.",
+"Щит раскаляется и сам отдаёт это тепло светом.":"Der Schild glüht und gibt diese Wärme selbst als Licht ab."
 });

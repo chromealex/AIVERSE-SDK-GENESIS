@@ -7218,6 +7218,8 @@ GENESIS_LANG({
 "Первый спутник":"El primer satélite",
 "Паром возит жителей станции домой и обратно. Мест в нём {n}, а паромов {k}: столько нужно, чтобы все могли улететь сразу.":"El transbordador lleva a los habitantes de la estación a casa y de vuelta. Tiene {n} plazas y hay {k} transbordadores: los necesarios para que todos puedan irse a la vez.",
 "Тупой конец обгорает о воздух, и после каждого полёта его кладут заново.":"Su extremo romo se quema contra el aire y se rehace después de cada vuelo.",
-"Тупой конец раскаляется о воздух и сам отдаёт это тепло светом.":"Su extremo romo se pone al rojo en el aire y devuelve ese calor en forma de luz.",
-"С него всё началось. Он весит {m} кг и только подаёт сигнал. Длину стержней, {l} см, задала волна, на которой он звучит.":"Con él empezó todo. Pesa {m} kg y solo emite una señal. La longitud de sus varillas, {l} cm, la fijó la onda en la que suena."
+"С него всё началось. Он весит {m} кг и только подаёт сигнал. Длину стержней, {l} см, задала волна, на которой он звучит.":"Con él empezó todo. Pesa {m} kg y solo emite una señal. La longitud de sus varillas, {l} cm, la fijó la onda en la que suena.",
+"Перед спуском он раскрывает широкий щит и тормозит высоко, где воздух редкий и греет слабее.":"Antes del descenso abre un escudo ancho y frena a gran altura, donde el aire es tenue y calienta menos.",
+"Щит потеет, как кожа: вода уносит жар.":"El escudo suda como la piel: el agua se lleva el calor.",
+"Щит раскаляется и сам отдаёт это тепло светом.":"El escudo se pone al rojo y devuelve ese calor en forma de luz."
 });
