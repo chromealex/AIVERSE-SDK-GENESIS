@@ -74,7 +74,7 @@ struct Stand {
     int ear=0; double point=.6, web=0, mane=0, horns=0, curl=0, gills=0, hood=0, knobs=0;            // ear: 1 a leaf, 2 round, 3 a fin; horns, gills: their length, of the head
     double spots=0, spot=.02, core=0, bands=0, coat=0, veins=0, plates=0, gloss=0, saddle=0, strokes=0, stripe=0, eyeband=0, bib=0, pale=.5, shade=.46;      // the skin
     // Tresses.h: flesh that grows from the skull in tresses (pairs of them, one at the nape, length and thickness, how far they rise first), a great bare skull (width, height, length, furrow), pleats of loose skin, the marks of the face
-    int locks=0, lockCount=0, ringKind=0, pleats=0; bool nape=false, lockAhead=true; double lock=0, lockFat=.1, rise=0, lockCurl=0, rings=4, ringDark=1, bulb=0, bulbs[4]{1,1,1,1}, veil=0, veils[6]{}; V lockAt[4], lockWay[4], crown{.6,.55,.45};
+    int locks=0, lockCount=0, ringKind=0, pleats=0; bool nape=false, lockAhead=true; double lock=0, lockFat=.1, rise=0, lockCurl=0, rings=4, ringDark=1, bulb=0, bulbs[4]{1,1,1,1}, veil=0, veils[7]{}, lockFrom=1.02, lockTurn=1.33, lockHigh=.86, lockEven=0; int mids=0, lockForm=0, cap=0, pose=0; V lockAt[6], lockWay[6], crown{.6,.55,.45}, ring{.03,.02,.02}, paint{.6,.55,.45};
     Clothes wear;
 };
 /// The body of one that thinks and does not look like us at all (MindBody.h); reckoned in Minds.h. Lengths are shares of the whole height, angles in radians from straight ahead.
