@@ -7,7 +7,7 @@
 
 namespace genesis::planet {
 
-/// A rock that comes up from the bed to where weed gets light enough: the forest under water (Kelp) stands on it, and its dark weed is seen from over the sea. On a bed as high as that nothing changes.
+/// A rock that comes up from the bed to where weed gets light enough: the forest under water (Kelp) stands on it and it is dark with it. On a bed as high as that nothing changes.
 class WeedBank final : public Patch {
 public:
     static constexpr double kTop=37, kFlat=52, kWood=36, kTallest=220;       // metres: of water over the rock; half of its level part; how far the forest goes
