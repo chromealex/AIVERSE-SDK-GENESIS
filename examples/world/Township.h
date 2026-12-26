@@ -7,15 +7,18 @@
 #include "../planet/Delve.h"
 #include "../../src/Dig.h"
 #include "../../src/Kindred.h"
+#include "../../src/Mat.h"
 #include "../../src/Nation.h"
 #include <array>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <string>
 #include <type_traits>
 #include <vector>
 
 namespace genesis::world {
-namespace nation=aiverse::genesis::nation; namespace kindred=aiverse::genesis::kindred;
+namespace nation=aiverse::genesis::nation; namespace kindred=aiverse::genesis::kindred; namespace mat=aiverse::genesis::mat;
 
 /// A pit with its heap, on the plane of the town: metres east and north. dug, set, heaped: m3 in the ground, in walls, loose on the heap; hours: of one of them for a cubic metre; crew: at work in the season.
 struct Digging { int pit=-1, heap=-1; double x=0, z=0, gateX=0, gateZ=0, heapX=0, heapZ=0, floorX=0, floorZ=0; double dug=0, set=0, heaped=0, hours=0; int crew=0, node=-1; double rim=0; int spots=0; std::array<nation::Point,8> spot{}; };      // node: of the plan, at the foot of the ramp; rim: metres from the middle to where the grass is whole; spots: at the foot of the walls, straight to go to from the ramp
@@ -24,10 +27,20 @@ struct Digging { int pit=-1, heap=-1; double x=0, z=0, gateX=0, gateZ=0, heapX=0
 /// used: the share of the soil that is good for walls and goes to the town, the rest goes to the heap.
 struct Quarry { int node=-1, crew=0; double x=0, z=0, rim=0, gateX=0, gateZ=0, heapX=0, heapZ=0, heap=0, used=0; int spots=0; std::array<nation::Point,8> spot{}; };
 
+/// The living cover of its ground (src/Mat.h, MatBed.h): what the model said of it, and where it lies, on the plane of the town. why: mat::Why; map: mat::Bed::map, empty where there is none.
+struct Sod { bool any=false, lit=false; int why=0; double net=0, share=0, wet=0, quick=0, frontM=0, m2=0, years=0, half=0, deepM=0, veinM=0, reachM=0, tideM=-1e6; std::array<double,aiverse::genesis::mat::kGains> hours{}; std::array<float,3> tint{.2f,.1f,.07f}; std::vector<std::uint8_t> map; };
+
+/// The same for a page.
+inline std::string told(const Sod& s) {
+    static constexpr const char* by[]{"food","drag","drink","dust","warmth","feeding","footing","sickness","shared"}; static_assert(std::size(by)==std::size_t(mat::kGains)); const auto num=[](double v) { char b[32]; std::snprintf(b,sizeof b,"%.3g",v); return std::string(b); }; const auto w=mat::kWhySaid[std::size_t(std::clamp(s.why,0,int(mat::Why::count)-1))];
+    std::string o=std::string("{\"any\":")+(s.any ? "true" : "false")+",\"why\":{\"ru\":\""+w.ru+"\",\"en\":\""+w.en+"\"},\"hours\":{"; for (std::size_t i=0;i<std::size(by);++i) o+=std::string(i ? "," : "")+"\""+by[i]+"\":"+num(s.hours[i]);
+    for (const auto& [n,v]:{std::pair{"net",s.net},{"share",s.share},{"wet",s.wet},{"quick",s.quick},{"frontM",s.frontM},{"m2",s.m2},{"years",s.years},{"reachM",s.reachM},{"deepM",s.deepM},{"veinM",s.veinM}}) o+=std::string(n[0]=='n' ? "}" : "")+",\""+n+"\":"+num(v); return o+"}";
+}
+
 struct Township {
     /// The pit that is worked now, for those who go there.
     Quarry pit() const { for (const auto& d:digs) if (d.crew>0 && d.node>=0 && d.spots>0) return {d.node,d.crew,d.x,d.z,d.rim,d.gateX,d.gateZ,d.heapX,d.heapZ,works[std::size_t(d.heap)].along,d.dug>0 ? d.set/d.dug : 0,d.spots,d.spot}; return {}; }
-    static constexpr std::uint32_t kMark=0x44535754u;      // "TWSD": another one with every change of what is written
+    static constexpr std::uint32_t kMark=0x45535754u;      // "TWSE": another one with every change of what is written
     enum Who { Man, Woman, Elder, Child, Tame, kWho };
     nation::Town plan; nation::Era era=nation::Era::Rooted; nation::Ways ways; kindred::Traits folk; double year=0, dayHours=24; bool locked=false;
     abode::Town homes; abode::Land land; abode::Folk build;
@@ -40,6 +53,7 @@ struct Township {
 
     std::vector<planet::Work> works;                                           // pits and heaps for the ground (Diggings.h); every worker carries them out
     std::vector<Digging> digs; aiverse::genesis::dig::Ways house;               // house: hours a common house costs on the ground and in it
+    Sod sod;
 private:
     struct Pen {      // writes into `out`, or reads from at..end
         std::vector<std::uint8_t>* out=nullptr; const std::uint8_t *at=nullptr, *end=nullptr; bool good=true;
@@ -60,7 +74,7 @@ private:
         { auto& t=plan; all(t.id,t.body,t.dir,t.founded,t.ended,t.population,t.radius,t.material,t.capital,t.port,t.wealth,t.power,t.stock,t.needs,t.jobs,t.version,t.nodes,t.plots,t.roads,t.walls,t.districts); }
         { auto& f=folk; all(f.present,f.no,f.seed,f.gravity,f.warmC,f.heightM,f.headM,f.massKg,f.fingers,f.girth,f.limbs,f.fur,f.snout,f.dark,f.bigEyes,f.longEars,f.wideNose,f.warmBlooded,f.day,f.fire,f.settled,f.food,f.stage,f.band,f.lifeYears,f.grownYears,f.foodKgDay,f.loadKg,f.walkMps,f.coldC,f.hotC,f.awakened,f.epochs,f.hive); }
         { auto& t=homes; all(t.id,t.up,t.radius,t.whole,t.population,t.power,t.material,t.era,t.seed,t.version,t.since,t.plots,t.ways,t.walls,t.districts,t.masses,t.raised,t.works,t.trunks,t.hangs,t.away,t.dress); }
-        all(era,ways,year,dayHours,locked,land,build,kinds,speeds,wings,worn,works,digs,house);
+        all(era,ways,year,dayHours,locked,land,build,kinds,speeds,wings,worn,works,digs,house); { auto& s=sod; all(s.any,s.lit,s.why,s.net,s.share,s.wet,s.quick,s.frontM,s.m2,s.years,s.half,s.deepM,s.veinM,s.reachM,s.tideM,s.hours,s.tint,s.map); }
     }
 };
 

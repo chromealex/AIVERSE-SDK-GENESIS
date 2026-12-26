@@ -104,17 +104,21 @@ struct Solid {
     }
     /// Shifts under the forces F, from the shifts u it is given: conjugate gradients, at most `turns`, until what is left of the forces is `rest` of them. Returns the turns. stop(turns done): true to give up.
     int solve(const Field& F, Field& u, int turns, double rest=.00316) { return solve(F,u,turns,rest,[](int) { return false; }); }
-    template<class Stop> int solve(const Field& F, Field& u, int turns, double rest, Stop&& stop) {
-        r_.resize(nodes*3); d_.resize(nodes*3); q_.resize(nodes*3); std::fill(d_.begin(),d_.end(),0.f); double all=0, rz=0, rr=0;
-        lines([&](std::size_t i, std::size_t n) { Four a=four(0); for (std::size_t k=0;k<n;k+=4) { const Four f=load(&free_[i%nodes+k]); store(&u[i+k],load(&u[i+k])*f); const Four p=load(&F[i+k])*f; a+=p*p; } all+=sum(a); }); if (all<=0) { std::fill(u.begin(),u.end(),0.f); return 0; }
+    template<class Stop> int solve(const Field& F, Field& u, int turns, double rest, Stop&& stop) { begin(F,u,rest); while (way_.t<turns && !over()) { if ((way_.t && stop(way_.t)) || !turn(u)) break; } return way_.t; }
+    /// The same turn by turn, for who has to do other things in between: begin(F,u,rest); while (!over() && turn(u)) {}. The numbers are those of solve() to the last bit; F is not needed any more.
+    void begin(const Field& F, Field& u, double rest=.00316) {
+        way_={}; r_.resize(nodes*3); d_.resize(nodes*3); q_.resize(nodes*3); std::fill(d_.begin(),d_.end(),0.f); double all=0; double& rz=way_.rz; double& rr=way_.rr;
+        lines([&](std::size_t i, std::size_t n) { Four a=four(0); for (std::size_t k=0;k<n;k+=4) { const Four f=load(&free_[i%nodes+k]); store(&u[i+k],load(&u[i+k])*f); const Four p=load(&F[i+k])*f; a+=p*p; } all+=sum(a); }); if (all<=0) { std::fill(u.begin(),u.end(),0.f); return; }
         times(u,q_); lines([&](std::size_t i, std::size_t n) { Four a=four(0), b=four(0); for (std::size_t k=0;k<n;k+=4) { const Four r=(load(&F[i+k])-load(&q_[i+k]))*load(&free_[i%nodes+k]), d=r*load(&inv_[i%nodes+k]); store(&r_[i+k],r); store(&d_[i+k],d); a+=r*d; b+=r*r; } rz+=sum(a); rr+=sum(b); });
-        if (!(rr<1e30*all)) { std::fill(u.begin(),u.end(),0.f); return solve(F,u,turns,rest,stop); }      // it flew apart before: from the beginning
-        int t=0; const double enough=rest*rest*all; for (;t<turns && rz>0 && rr>=enough;++t) {
-            if (t && stop(t)) break; times(d_,q_); double dq=0; lines([&](std::size_t i, std::size_t n) { Four a=four(0); for (std::size_t k=0;k<n;k+=4) a+=load(&d_[i+k])*load(&q_[i+k]); dq+=sum(a); }); if (dq<=0) break;
-            const Four step=four(float(rz/dq)); double next=0; rr=0; lines([&](std::size_t i, std::size_t n) { Four a=four(0), b=four(0); for (std::size_t k=0;k<n;k+=4) { const Four q=load(&q_[i+k])*load(&free_[i%nodes+k]), r=load(&r_[i+k])-step*q, z=r*load(&inv_[i%nodes+k]); store(&u[i+k],load(&u[i+k])+step*load(&d_[i+k])); store(&r_[i+k],r); store(&q_[i+k],z); a+=r*z; b+=r*r; } next+=sum(a); rr+=sum(b); });
-            const Four w=four(float(next/rz)); rz=next; lines([&](std::size_t i, std::size_t n) { for (std::size_t k=0;k<n;k+=4) store(&d_[i+k],load(&q_[i+k])+w*load(&d_[i+k])); });
-        }
-        return t;
+        if (!(rr<1e30*all)) { std::fill(u.begin(),u.end(),0.f); begin(F,u,rest); return; }      // it flew apart before: from the beginning
+        way_.enough=rest*rest*all;
+    }
+    bool over() const { return !(way_.rz>0 && way_.rr>=way_.enough); }
+    int turned() const { return way_.t; }
+    bool turn(Field& u) {
+        double& rz=way_.rz; double& rr=way_.rr; times(d_,q_); double dq=0; lines([&](std::size_t i, std::size_t n) { Four a=four(0); for (std::size_t k=0;k<n;k+=4) a+=load(&d_[i+k])*load(&q_[i+k]); dq+=sum(a); }); if (dq<=0) return false;
+        const Four step=four(float(rz/dq)); double next=0; rr=0; lines([&](std::size_t i, std::size_t n) { Four a=four(0), b=four(0); for (std::size_t k=0;k<n;k+=4) { const Four q=load(&q_[i+k])*load(&free_[i%nodes+k]), r=load(&r_[i+k])-step*q, z=r*load(&inv_[i%nodes+k]); store(&u[i+k],load(&u[i+k])+step*load(&d_[i+k])); store(&r_[i+k],r); store(&q_[i+k],z); a+=r*z; b+=r*r; } next+=sum(a); rr+=sum(b); });
+        const Four w=four(float(next/rz)); rz=next; lines([&](std::size_t i, std::size_t n) { for (std::size_t k=0;k<n;k+=4) store(&d_[i+k],load(&q_[i+k])+w*load(&d_[i+k])); }); ++way_.t; return true;
     }
     /// call(number of a cell, its strains and those of the three to its right under u, the same under w) wherever there is matter in one of the four.
     template<class Call> void strains(const Field& u, const Field& w, Call&& call) const {
@@ -122,7 +126,7 @@ struct Solid {
         for (const auto& row:rows_) for (int x=row.from;x<row.to;x+=4) { const std::size_t at=row.at+std::size_t(x); const float* E=&stiff[at]; if (!(E[0]>0 || E[1]>0 || E[2]>0 || E[3]>0)) continue; Strains a, b; of(u,at,a); of(w,at,b); call(at,a,b); }
     }
 private:
-    struct Row { std::size_t at; int from, to; }; std::vector<Row> rows_, lines_; std::vector<std::array<int,2>> any_; std::vector<float> inv_, free_; Field r_, d_, q_;
+    struct Row { std::size_t at; int from, to; }; std::vector<Row> rows_, lines_; std::vector<std::array<int,2>> any_; std::vector<float> inv_, free_; Field r_, d_, q_; struct Way { double rz=0, rr=0, enough=0; int t=0; } way_;
     void corners(std::size_t (&go)[8]) const { for (int n=0;n<8;++n) go[n]=std::size_t(n&1)+std::size_t(n>>1&1)*std::size_t(wide)+std::size_t(n>>2)*std::size_t(wide)*std::size_t(ny+1); }
     template<class Call> void lines(Call&& call) const { for (std::size_t j=0;j<3;++j) for (const auto& l:lines_) call(l.at+j*nodes+std::size_t(l.from),std::size_t(l.to-l.from+3)/4*4); }
 };
