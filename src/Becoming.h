@@ -37,6 +37,8 @@ inline constexpr double kReflex=.01;
 
 /// GIVEN(hand): whoever holds half as well as a hand can work with things.
 inline constexpr double kHand=.5;
+/// GIVEN(least): who learns to work with things has at least three times the bark of a rat's brain, 1e8 neurons; crows and capuchins, who do, have ten times that. Below it nobody is called a people.
+inline constexpr double kLeastBark=1e8;
 
 class Line {
 public:
@@ -152,12 +154,13 @@ inline People people(const descent::Descent& d, const soma::Tree& tree, const th
     People o; o.no=mind.no; if (mind.kind<0 || std::size_t(mind.kind)>=tree.kinds.size()) return o; o.from=tree.kinds[std::size_t(mind.kind)].number; const auto* kin=descent::kin(d,o.from); if (!kin) return o;
     auto how=thought::Pack::loose; for (int i:mind.line) { const auto r=tree.kinds[std::size_t(i)].realm; if (r==soma::Realm::air) how=thought::Pack::closest; else if (how==thought::Pack::loose && (r==soma::Realm::crowns || r==soma::Realm::bed)) how=thought::Pack::close; }
     o.no=mind.no; o.place=kin->place; auto line=std::make_unique<Line>(d,place,how,o.place,o.from); embryo::Dice dice(who^0x6265636f6d696e67ull);
-    auto best=line->weigh(kin->genome); line->settle(best); o.was=best.worth; o.before=best.kind; o.wit=best.wit; if (best.worth<=-19) return o; if (best.wit.grip<.5*kHand) { o.no=thought::No::hands; return o; }      // too far from work to begin with
+    auto best=line->weigh(kin->genome); line->settle(best); o.was=best.worth; o.before=best.kind; o.wit=best.wit; if (best.worth<=-19) return o; if (best.wit.grip<.2*kHand) { o.no=thought::No::hands; return o; }      // too far from work to begin with
     // Whoever eats otherwise or is five times as heavy is another kind, by the measure of Descent.h, and not this people.
     const auto start=best.kin; const auto akin=[&](const descent::Kin& k) { double ab=0, a=0, b=0; for (std::size_t f=0;f<k.diet.size();++f) { ab+=k.diet[f]*start.diet[f]; a+=k.diet[f]*k.diet[f]; b+=start.diet[f]*start.diet[f]; } return ab>=.7*std::sqrt(a*b) && std::fabs(dmath::log(k.trait.kg/start.trait.kg))<=1.6; };
     if (children<=0) children=kStretch; for (long i=0;i<children;++i) { const auto g=embryo::child(best.kin.genome,dice); const double luck=.002*dice.roll(); if (g==best.kin.genome) continue; ++o.tried; auto t=line->weigh(g); if (t.worth>best.worth-(t.parts<=best.parts ? luck : -1e-6) && akin(t.kin)) { o.gained+=t.worth-best.worth; best=std::move(t); line->settle(best); ++o.kept; } }
     o.present=best.worth>-19; o.genome=best.kin.genome; o.trait=best.kin.trait; o.kind=best.kind; o.kin=*kin; o.kin.genome=o.genome; o.kin.trait=best.kin.trait; o.kin.diet=best.kin.diet; o.wit=best.wit; o.thinks=o.wit.thinks; o.worth=best.worth; o.kinWorth=best.kin.worth; o.brings=best.brings; for (const auto& l:o.kind.limbs) if (thought::spares(o.kind,l) && (l.tips>1 || l.bends) && thought::strength(o.kind,l)>.5 && l.length>.12*std::cbrt(o.kind.mass/1000)) o.hands.push_back(l.chain);
     if (o.hands.empty() || o.wit.grip<kHand) { o.present=o.thinks=false; o.no=thought::No::hands; return o; }
+    if (o.wit.bark<kLeastBark) { o.present=o.thinks=false; o.no=thought::No::brain; return o; }
     o.body=descent::body(d.world,o.place,o.genome); o.body.species=o.from; o.body.parent=o.from; skulled(o); rested(o); handed(o,who); return o; }
 
 /// The people of a visitor. A branch that lost its hands on the way, because on its land they were worth less than they cost, is not the one that came to work: then it was another. None of the first six: nobody on this planet.
