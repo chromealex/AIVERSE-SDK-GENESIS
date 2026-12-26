@@ -118,6 +118,13 @@ void run(std::string name, const std::string& path, double speed, bool raw, bool
         std::printf("%-46s wheels at %.0f degrees a second: %d steps, slide %.4f, behind %.2f, stretch %.3f\n",name.c_str(),most*180/planet::kPi,steps,slide,behind,far);
         check(gone>.98*whole,name+": it does not come round"); check(steps>=8,name+": it turns without stepping"); check(both==0,name+": legs side by side are in the air as it turns"); check(slide<.02,name+": soles slide or turn on the ground as it turns, "+std::to_string(slide)); check(behind<.62,name+": a foot is left behind in the turn, "+std::to_string(behind));
     }
+    if (!raw && !race) {     // it stands and puts its weight from these legs on those (src/Standing.h): the trunk goes, the soles stay
+        const double kg=70*std::pow(leg/.9,3), whole=3*aiverse::genesis::standing::shifts(kg), tick=std::max(1/60.,whole/2400); Tread::State s; Tread::Body c=b; std::vector<Vec> last(rig.legs.size()); double slide=0, low=1e9, high=-1e9, taut=0; int lifts=0;
+        for (double t=0;t<whole;t+=tick) { now=rest; worldMatrices(m,now,w); const auto y=aiverse::genesis::standing::sway(kg,leg,9.81,t,7); if (t>1) { low=std::min(low,y.side); high=std::max(high,y.side); } c.sway={y.side,y.up,y.fore}; const Tread::Axes ax=Tread::tread(m,rig,s,c,0,0,40+t,hills,now,w);
+            for (std::size_t i=0;i<rig.legs.size();++i) { const auto& l=rig.legs[i]; const float3 q=w[std::size_t(l.foot)].transformPoint(l.tip); const Vec p=ax.root+ax.side*double(q.x)+ax.up*double(q.y)+ax.fore*double(q.z); if (t>1) { if (s.legs[i].down) slide=std::max(slide,planet::length(p-last[i])/leg); else ++lifts; } last[i]=p; taut=std::max(taut,planet::length(Tread::point(w[std::size_t(l.c)])-Tread::point(w[std::size_t(l.a)]))/l.reach); } }
+        std::printf("%-46s stands, the weight goes %.3f of the leg over in %.0f s: slide %.4f, lifts %d, stretch %.3f\n",name.c_str(),(high-low)/leg,whole,slide,lifts,taut);
+        check(high-low>.02*leg,name+": it stands like a post"); check(slide<.004,name+": soles slide as it shifts its weight, "+std::to_string(slide)); check(lifts==0,name+": it steps as it shifts its weight");
+    }
     std::sort(gaps.begin(),gaps.end()); std::sort(slips.begin(),slips.end()); const auto part=[](const std::vector<double>& v, double p) { return v.empty() ? 0 : v[std::size_t(p*double(v.size()-1))]; };
     slip=part(slips,.99); hang=part(gaps,.99); sink=part(gaps,.01);
     std::printf("%-46s %2zu legs %5.2f m  slip %.4f  hang %+.4f  sink %+.4f  jump %.3f  stretch %.3f  in the air %.2f  body %.4f  %.1f us\n",name.c_str(),rig.legs.size(),leg,slip,hang,sink,jump,stretch,air/std::max(1,downs),still/leg,spent/frames);

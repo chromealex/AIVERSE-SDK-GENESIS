@@ -33,7 +33,7 @@ public:
     struct Step { Vec hold, off, normal, lies; double high=0, asked=-1, s=0, sink=0, twist=0, gave=-1e9, stood=-1e9; bool down=true, own=false, over=false, seeks=false; int edge=-1; Vec mark; struct Lie { double high=0; Vec at; }; std::vector<Lie> lie; };     // over: farther than the leg reaches; twist: radians the foot is turned from where the clip has it, for a sole that stands does not turn with the body; seeks: a stilt that should stand by now and has not met the ground, the trunk comes down for it; edge, mark: the lowest edge of a stilt that stands and its place, it rolls over that one; lie: height of the ground under the end of each toe, and where it was asked for; hold: metres from the middle of the planet, on the ground; off: how far the foot is from where the clip wants it; sink: metres it has still to go down into a print that was made under it
     struct State { std::vector<Step> legs; Vec from, faced; double at=-1e9, turns=0, rise=0, slope=0, lean=0, sag=0, over[3]{}; };      // faced, turns: the heading of the last picture and radians a second about the way up; over: how far the trunk stands off that plane on its stilts: down in metres of the body, down for a metre ahead, down for a metre to the side
     /// Where the body is: the unit way up, east of the heading, the heading, metres. height, slope and lean are given and taken.
-    struct Body { Vec up, flank, way; double radius=1, size=1, height=0, slope=0, lean=0; };
+    struct Body { Vec up, flank, way; double radius=1, size=1, height=0, slope=0, lean=0; Vec sway{}; };      // sway: metres to its side, up and forward by which the trunk goes over feet that stay (src/Standing.h)
     struct Axes { Vec side, up, fore, root; };
 
     static Vec point(const mat4& m) { return {m.at(0,3),m.at(1,3),m.at(2,3)}; }
@@ -167,6 +167,8 @@ public:
 
         // ---- the goals, and how far the trunk has to come down for the longest of them
         std::vector<Goal>& goals=aims(n); ax.root=ax.root-ax.up*(base*size);
+        // The weight goes over on legs that bend. A thick end without an ankle tips on its rim as the leg leans: the wider it is, the less it lets the body over.
+        if (double over=stilts_ ? 0 : 1-std::clamp(going,0.,1.); over>0 && (body.sway.x || body.sway.y || body.sway.z)) { double wide=0; for (const auto& l:rig.legs) if (l.ends()) for (const auto& e:l.edge) wide=std::max(wide,double(std::hypot(e.x-l.tip.x,e.z-l.tip.z))/std::max(double(l.reach),1e-6)); over*=std::clamp((.44-wide)/.24,0.,1.); ax.root=ax.root+(ax.side*body.sway.x+ax.up*body.sway.y+ax.fore*body.sway.z)*over; }
         const auto aim=[&](std::size_t i) { const Step& s=st.legs[i]; const Leg& l=rig.legs[i]; Goal& g=goals[i]; if (l.ends()) { const Vec p=inside(ax,s.hold+body.up*((s.down || s.seeks ? 0 : (s.own ? std::sin(planet::kPi*s.s)*.13*l.reach : 0)+std::max(0.,lowest(world[std::size_t(l.foot)],l)-l.base))*size+s.sink),size); g.to=p+Vec{0,l.heel,0}; return; }
             const mat4 &foot=world[std::size_t(l.foot)], &c=world[std::size_t(l.c)];
             const double up=s.down ? 0 : (s.own ? std::sin(planet::kPi*s.s)*.13*l.reach : 0)+std::max(0.,lowest(foot,l)-l.base); const Vec on=inside(ax,s.hold+body.up*(up*size+s.sink),size);

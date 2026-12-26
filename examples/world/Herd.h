@@ -17,6 +17,7 @@
 #include "Hide.h"
 #include "../../src/CreatureEye.h"
 #include "../../src/Grime.h"
+#include "../../src/Standing.h"
 #include "Jaw.h"
 #include "Room.h"
 #include "Moves.h"
@@ -542,6 +543,8 @@ private:
         const auto& m=*k.model; p=k.rest; if (k.as==Rolling::As::Hoop && d==Deed::Run) { curls(k,b,1,p); return; } const bool steps=strides(d), lies=low(d) && k.moves.lies(); if (lies) p=k.moves.down; const int own=k.trade(d), clip=own>=0 ? own : d==Deed::Run && k.moves.clip>=0 ? k.moves.clip : steps ? k.walk : d==Deed::Fly ? (k.fly>=0 ? k.fly : k.idle) : d==Deed::Glide ? (k.glide>=0 ? k.glide : k.idle) : lies ? -1 : d==Deed::Work && k.work>=0 ? k.work : k.idle;
         if (clip>=0) { const auto& c=m.clips[std::size_t(clip)]; const double ph=steps ? b.phase : t/std::max(.05,double(c.duration))+b.id*.37; aiverse::render::sampleClip(c,float((ph-std::floor(ph))*double(c.duration)),p); }
         if (k.as==Rolling::As::Ball || k.as==Rolling::As::Rider) curls(k,b,b.curl,p); if (k.as==Rolling::As::Ball) return;
+        // A light body does all of it quicker than a heavy one; the tail swings by its own length.
+        const float swings=t; t/=float(aiverse::genesis::standing::tempo(k.room.mass()*b.size*b.size*b.size));
         const float s=float(b.id%97)*.61f, slow=std::sin(t*.37f+s), quick=std::sin(t*2.3f+s);
         if (d==Deed::Graze && k.bend>0) { stoop(k,p,k.bend+.03f*quick); for (int n:k.neck) turn(k,p,n,yaw(.09f*slow)); }
         // On the go it does not reach quite down, and never bends as far as for one tuft.
@@ -560,7 +563,7 @@ private:
         if (b.gaze!=0 || b.nod!=0) { const float g=b.stalks && !k.stalks.empty() ? .25f*b.gaze : b.gaze; for (int n:k.neck) turn(k,p,n,yaw(.45f*each*g)*pitch(.4f*each*b.nod)); if (k.head>=0) turn(k,p,k.head,yaw((k.neck.empty() ? .9f : .55f)*g)*pitch(.6f*b.nod)); if (b.stalks) for (const auto& s:k.stalks) for (std::size_t i=0;i<s.size() && i<2;++i) turn(k,p,s[i],yaw(.35f*b.gaze)); }
         const float reach=d==Deed::Graze ? 1.f : .25f;
         for (std::size_t i=0;i<k.nose.size();++i) { turn(k,p,k.nose[i],pitch((.05f*quick+(i>1 ? .16f*reach*std::sin(t*.9f+s) : 0)))); turn(k,p,k.nose[i],quat::axisAngle({0,0,1},.06f*std::sin(t*.8f+s-float(i)*.6f))); }
-        for (std::size_t i=0;i<k.tail.size();++i) if (const double a=k.swing.turn(b.id,t,i,k.tail.size());a!=0) turn(k,p,k.tail[i],quat::axisAngle(k.across,float(a)*(steps ? .4f : lies ? 0.f : 1.f)));      // the walk moves it by itself
+        for (std::size_t i=0;i<k.tail.size();++i) if (const double a=k.swing.turn(b.id,swings,i,k.tail.size());a!=0) turn(k,p,k.tail[i],quat::axisAngle(k.across,float(a)*(steps ? .4f : lies ? 0.f : 1.f)));      // the walk moves it by itself
         // An ear now and then.
         for (std::size_t i=0;i<k.ears.size();++i) { const float w=std::max(0.f,std::sin(t*.7f+s*3+float(i)*2.1f)-.86f)*7; turn(k,p,k.ears[i],yaw((i%2 ? -.3f : .3f)*w*std::sin(t*14.f))); }
     }
@@ -703,6 +706,7 @@ private:
             const double w=eased, going=(strides(is) ? w : 0)+(strides(had) ? 1-w : 0), races=(is==Deed::Run ? w : 0)+(had==Deed::Run ? 1-w : 0);
             // Small stones it steps on, not through; round the others it goes (Habits.h).
             if (stones && !b.led) { const Vec at=b.dir*(f.radius+p.height); if (f.seconds-p.pebbledAt>.5 || f.seconds<p.pebbledAt || length(at-p.pebbled)>.3*k.reach*size) { p.pebbledAt=f.seconds-(p.pebbledAt<0 ? (b.id%16)/32. : 0); p.pebbled=at; p.pebbles.clear(); stones(f.body,at,1.5*k.reach*size,std::max(.02,.02*k.top*size),p.pebbles); const double step=Habits::step(k.top)*size; std::erase_if(p.pebbles,[&](const Boulder& q) { return q.tall>step; }); } }
+            { const auto s=aiverse::genesis::standing::sway(k.room.mass()*size*size*size,std::max(k.leg,k.top*.1)*size,pull,f.seconds,b.id); body.sway={s.side,s.up,s.fore}; }
             ax=Tread::tread(m,races>.5 && k.moves.clip>=0 ? k.moves.rig : k.rig,p.tread,body,going,b.phase,f.seconds,[&](Vec d, double& h, Vec* up) { if (!(drawn_ && drawn_(d,h,up)) && !height_(f.body,d,h)) return false; const double rise=Boulder::over(p.pebbles,d,f.radius+h); h+=rise>0 ? rise : -p.soft; return true; },now_,world_);
             p.height=body.height; p.slope=body.slope; p.lean=body.lean;
         }

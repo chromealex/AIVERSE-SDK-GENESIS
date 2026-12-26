@@ -7,6 +7,7 @@
 #include "Beast.h"
 #include "Rolling.h"
 #include "Rocks.h"
+#include "../../src/Standing.h"
 #include <algorithm>
 #include <cmath>
 
@@ -26,7 +27,7 @@ struct Habits {
     enum class Why : std::uint8_t { Kin, Alarm, Threat, Child };
     /// Of one animal, beside its place and pose.
     struct Own { int band=0, mate=-1; Role role=Role::None; bool task=false, fast=false, calf=false, placed=false; double wait=0, haste=1, spent=0, pace=1;
-        double calls=-1, voice=1, gape=0, butts=1; std::uint32_t cry=0; float force=1; Why why=Why::Kin; Rolling::Ride ride; int side=0; double around=0, wide=0; double spin=0, veers=0, still=0; int veer=0, stops=0; };       // spin: radians a second it turns; veer, veers: the way round it has taken because the other is shut, and for how many seconds more; still: seconds it does not try to turn; stops: how often somebody halted it on its way; side: on which it goes round what stands before it; calls: seconds since it began to call, below 0: it is still; voice: seconds the call lasts; around, wide: metres beyond which nothing of its body lies, and no less than its length
+        double calls=-1, voice=1, gape=0, butts=1; std::uint32_t cry=0; float force=1; Why why=Why::Kin; Rolling::Ride ride; int side=0; double fill=-1; double around=0, wide=0; double spin=0, veers=0, still=0; int veer=0, stops=0; };       // fill: how full its belly is, 0 .. 1; spin: radians a second it turns; veer, veers: the way round it has taken because the other is shut, and for how many seconds more; still: seconds it does not try to turn; stops: how often somebody halted it on its way; side: on which it goes round what stands before it; calls: seconds since it began to call, below 0: it is still; voice: seconds the call lasts; around, wide: metres beyond which nothing of its body lies, and no less than its length
     /// Animals that keep together: a herd is one, the game a pack is after is another.
     struct Band { double goalX=0, goalY=0, room=0, face=0, left=20, spark=8, fear=0; Mood mood=Mood::Feed; int count=0; };
 
@@ -40,6 +41,7 @@ struct Habits {
         if (h.bands[0].mood==Mood::Stalk || h.bands[0].mood==Mood::Chase) hunt(h,ways,dry);
         for (std::size_t i=0;i<h.all.size();++i) { auto& m=h.all[i]; const Ways k=ways(m); auto& o=m.own; auto& g=h.bands[o.band];
             if (k.wheel.as==Rolling::As::Ball) { blown(h,m,k,dt,ways,dry,slope); continue; }
+            if (o.fill<0) o.fill=h.roll(); else fills(m,k,dt);
             slides(h,m,k,dt,ways); m.left-=dt; m.blend=std::min(1.0,m.blend+dt/change(m.was,m.act)); if (o.wait>0) o.wait-=dt; if (o.role!=Role::None) pair(h,m,k,dt,ways,dry); voice(m,dt);
             if (k.wheel.as==Rolling::As::Hoop && m.act==Deed::Walk && o.task && o.role==Role::None && m.blend>=1 && std::hypot(m.toX-m.x,m.toY-m.y)>4*Rolling::round(k.wheel.radius*m.size)) { const auto s=under(m,slope); if (s.x*std::sin(m.yaw)+s.y*std::cos(m.yaw)<-.08) go(m,Deed::Run,40); }      // downhill it need not walk
             if (k.wheel.as==Rolling::As::Hoop && (m.act==Deed::Run || o.ride.on())) { rolls(h,m,k,dt,ways,dry,slope); continue; }
@@ -195,13 +197,20 @@ private:
     template<class One> static void send(One& m, double x, double y, bool fast, double wait) { m.toX=x; m.toY=y; m.own.task=true; m.own.fast=fast; m.own.wait=wait; m.own.haste=m.own.calf ? 1.22 : 1; }
     template<class Flock> static double most(const Flock& h, const Band& g) { return std::max(5.0,h.reach-g.room); }
 
-    /// What one does where it has come to.
+    template<class One> static double kg(const One& m, const Ways& k) { return k.room ? std::max(k.room->mass(),1e-4)*double(m.size)*m.size*m.size : 70; }
+    /// How long everything takes such a body, against one of seventy kilograms.
+    template<class One> static double tempo(const One& m, const Ways& k) { return aiverse::genesis::standing::tempo(kg(m,k)); }
+    /// The belly fills while it feeds and empties all the time.
+    /// GIVEN(belly): half an hour of feeding fills a body of seventy kilograms and an hour and a half empties it; by what a bite brings in and what the body burns.
+    template<class One> static void fills(One& m, const Ways& k, double dt) { const double t=tempo(m,k); m.own.fill=std::clamp(m.own.fill+((m.act==Deed::Graze || m.act==Deed::Forage ? 1/1350. : 0)-1/5400.)*dt/t,0.,1.); }
+
+    /// What one does where it has come to. How long it takes goes by the weight of the body, what it does by how full it is: the hungry feed, the full look about, groom and lie down to digest.
     template<class Flock, class One, class Can> static void settle(Flock& h, One& m, const Ways& k, const Can& ways) {
-        const Band& g=h.bands[m.own.band]; const double r=h.roll();
+        const Band& g=h.bands[m.own.band]; const double r=h.roll(), t=tempo(m,k), feeds=std::clamp(1.2-m.own.fill,.25,.95), left=(1-feeds)/.30, u=(r-feeds)/std::max(left,1e-9)+.70;      // u: the share that is not feeding, dealt out as before
         if (k.folk) { r<.30 ? eases(h,m,Deed::Graze,3+5*h.roll(),ways) : eases(h,m,r<.65 ? Deed::Look : r<.85 ? Deed::Alert : Deed::Stand,2+4*h.roll(),ways); return; }       // they gather, look round, listen
         if (g.mood==Mood::Rest && k.lies && r<(k.hunts ? .75 : .55)) { eases(h,m,Deed::Lie,20+45*h.roll(),ways); return; }
         if (k.hunts) { if (r<.26 && k.lies) eases(h,m,Deed::Lie,14+22*h.roll(),ways); else if (r<.46) eases(h,m,Deed::Groom,3+4*h.roll(),ways); else if (r<.56) eases(h,m,Deed::Shake,1+.6*h.roll(),ways); else eases(h,m,r<.78 ? Deed::Alert : Deed::Look,1.5+3*h.roll(),ways); return; }
-        if (r<.70) eases(h,m,Deed::Graze,3+6*h.roll(),ways); else if (r<.80) eases(h,m,Deed::Look,1.5+2.5*h.roll(),ways); else if (r<.86) eases(h,m,Deed::Alert,1.5+2.5*h.roll(),ways); else if (r<.92) eases(h,m,Deed::Shake,1+.6*h.roll(),ways); else if (r<.97) eases(h,m,Deed::Groom,3+4*h.roll(),ways); else eases(h,m,Deed::Stand,1.5+2*h.roll(),ways);
+        if (r<feeds) eases(h,m,Deed::Graze,(3+6*h.roll())*t,ways); else if (k.lies && m.own.fill>.75 && !m.own.calf && h.roll()<.3) eases(h,m,Deed::Lie,20+45*h.roll(),ways); else if (u<.80) eases(h,m,Deed::Look,(1.5+2.5*h.roll())*t,ways); else if (u<.86) eases(h,m,Deed::Alert,(1.5+2.5*h.roll())*t,ways); else if (u<.92) eases(h,m,Deed::Shake,(1+.6*h.roll())*t,ways); else if (u<.97) eases(h,m,Deed::Groom,(3+4*h.roll())*t,ways); else eases(h,m,Deed::Stand,(3+6*h.roll())*t,ways);
     }
     /// And what comes after it.
     template<class Flock, class One, class Can, class Dry> static void after(Flock& h, Band& g, One& m, const Ways& k, const Can& ways, const Dry& dry) {
