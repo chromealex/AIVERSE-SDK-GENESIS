@@ -6,7 +6,7 @@
 // example known tells. So most planets have nobody, and the answer always says why. Bodies: Hominid.h; places to live in are not decided here.
 //
 // Plausible for a game, not science. The mind itself is decided in whole numbers; the measures below are plain doubles.
-#include "Senses.h"
+#include "Felt.h"
 #include "Sapience.h"
 #include <cmath>
 
@@ -29,7 +29,7 @@ struct Traits {
     double lifeYears=70, grownYears=16, foodKgDay=1.6, loadKg=20, walkMps=1.35, coldC=-20, hotC=42;       // coldC, hotC: what they bear in the clothes they wear
     int awakened=-1, epochs=1024; std::string forebear;       // the epoch of awakening out of all
     int bodies=1, keeps=1; double mateKg=0; bool rooted=false;       // of one mind (Wits.h): how many bodies that can die apart, and how many of them it needs; mateKg: the second of two kinds, not in massKg; rooted: the grown ones never leave their place
-    senses::Senses senses;      // the least they feel
+    felt::Senses senses;      // the least they feel
     bool hive=false;      // many bodies that decide as one (docs/hive.md)
 };
 

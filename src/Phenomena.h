@@ -12,7 +12,7 @@
 // A people knows a phenomenon only after it has met it: the more of them live where it happens, the sooner. What is built holds back what comes after it: a new net has
 // to pay for itself, the old one only for its mending. Efficiencies and strengths are physics to a factor of two or so; how soon a phenomenon is noticed is an
 // estimate set by the Earth (docs/phenomena.md). No engine, no files, no chance; the same on every machine.
-#include "Senses.h"
+#include "Felt.h"
 #include "Upways.h"
 #include "Choice.h"
 #include "DetMath.h"
@@ -94,9 +94,9 @@ inline constexpr std::array<Law,kTurns> kLaw{{
     {{"нить скручивается от тепла","thread curls when warmed"},at(Form::Warm),at(Form::Motion),.01,.02,4,3e11},
     {{"жар остывает до тепла","great heat cools to warmth"},at(Form::Hot),at(Form::Warm),1,0,0,0}}};
 
-/// The mark each leaves on a body beside it, before anybody has built anything for it: brightness, a share; kelvin; newtons; pascals of sound; volts; tesla (Senses.h).
+/// The mark each leaves on a body beside it, before anybody has built anything for it: brightness, a share; kelvin; newtons; pascals of sound; volts; tesla (Felt.h).
 // GIVEN(marks-of): counted for the weakest common case, right to a factor of ten: a bright pan in the sun, a stone rubbed on fur, a lodestone moved past a loop of metal a hand wide, a seam of two metals in a fire.
-inline constexpr std::array<senses::Mark,kTurns> kMark{{
+inline constexpr std::array<felt::Mark,kTurns> kMark{{
     {.light=5,.warmK=5},{.light=5,.warmK=20},{.light=0,.warmK=10},{.light=.1},{.newton=1},{.newton=10},{.warmK=1},{.light=100,.warmK=100},{.light=10,.warmK=50},{.light=.1,.newton=.01},{.light=.1,.newton=.1},{.newton=1,.pascal=.01},{.newton=.1,.pascal=.01},
     {.newton=10},{.warmK=1,.newton=10},{.newton=100},{.light=10,.warmK=10},{.light=1},{.pascal=.1},{.light=.1,.newton=.01,.pascal=.01},{.pascal=.1},
     {.light=.1,.newton=1e-3,.pascal=.01,.volt=1000},{.newton=1e-4,.volt=100},      // sparks from fur in the dark; two charged things that lean apart
@@ -108,7 +108,7 @@ struct State {
     nation::Ground ground; double landM2=1e14, ironWork=-1, lightWork=-1, copperWork=-1;      // years by hand for a kilogram, 0: none there, -1: not told
     Lore known{}; double craft=0;          // the finest craft they have (Choice.h: skills); what a chain asks is learnt up to that
     double people=1e6, watts=0, heads=2e4;  // of all; that serve one; of a town
-    senses::Senses senses{};
+    felt::Senses senses{};
     double wattWork=.017, patience=23;      // what a useful watt gives, work a year
     /// How far they are in an art of their own. A level takes four times the work of the one before, so whoever gives most of his days to one art is ahead in it and behind in the rest.
     /// The days go where the planet sends them: to fire where it can be kept, to what grows, to thread where little weighs on it.
@@ -334,7 +334,7 @@ inline State stateOf(const choice::Home& home, std::uint64_t seed) {
 struct Life {
     State s; std::array<double,kTurns> beside{}, asks{}; double last=0; bool begun=false, asked=false; std::vector<Met> met;
     void step(double year, double people, double watts, double craft, double wattWork) {
-        const double dt=begun ? year-last : 0; if (!begun && watts>100) s.known.fill(true); begun=true; last=year; s.people=people; s.watts=watts; s.craft=craft; s.wattWork=wattWork; const detail::Shop w(s); if (!asked) for (std::size_t t=0;t<std::size_t(kTurns);++t) asks[t]=senses::asks(s.senses,kMark[t]); asked=true;
+        const double dt=begun ? year-last : 0; if (!begun && watts>100) s.known.fill(true); begun=true; last=year; s.people=people; s.watts=watts; s.craft=craft; s.wattWork=wattWork; const detail::Shop w(s); if (!asked) for (std::size_t t=0;t<std::size_t(kTurns);++t) asks[t]=felt::asks(s.senses,kMark[t]); asked=true;
         for (int i=0;i<kTurns;++i) { const auto t=std::size_t(i); if (s.known[t] || craft<asks[t]) continue; beside[t]+=shows(s,w,Turn(i))*people*dt*(1+craft*.3); if (beside[t]>=kLaw[t].met) { s.known[t]=true; met.push_back({year,Turn(i)}); } }
     }
 };
