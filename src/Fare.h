@@ -9,6 +9,7 @@
 // Seed that was chosen for longer gives more to eat: there is no kind of field called "bred", the share just grows with what they know of living things.
 // Physics: light, water, soil that is turned. Estimates: what a leaf keeps, how fast ground gets its food back, what a beast leaves (docs/derived.md). No engine, no files, no chance.
 #include "Craftwork.h"
+#include "Nourish.h"
 #include "Reach.h"
 #include "Weigh.h"
 
@@ -20,14 +21,14 @@ enum Bit : int { Sown=1, Led=2, Lamp=4, Beast=8 }; inline constexpr int kWays=16
 constexpr double kLeaf=.0045;        // share of the light of a whole year that is bound and not breathed away: a good field; the best leaf in lamplight ten times that
 constexpr double kYearHand=8e8;      // J of a year of bare hands
 constexpr double kBare=.001;        // less of the land than this bears anything: there is nothing to begin with. Whoever has one green valley in a hundred can begin there.
-struct Field { No no=No::None; double most=0, work=0, tilledM2=0, watts=0; int living=0, fine=0; };      // tilledM2: open ground for one fed; watts: of current for one fed
+struct Field { No no=No::None; double most=0, work=0, tilledM2=0, watts=0; int living=0, fine=0; double feedKg=0; };      // feedKg: nitrogen made of air a year for one fed; tilledM2: open ground for one fed; watts: of current for one fed
 
 /// Share of the plant that is eaten. Wild seed: some hundredths; after some thousands of years of choosing nearly half, for it has to stand and to breathe as well.
 inline double eaten(double living) { return .5/(1+40*dmath::exp(-living)); }
-/// Share of the ground that is under seed at a time. Left alone, soil gets its food back in some thirty years; whoever knows what gives it back needs no rest for it.
+/// Share of the ground that they can keep under seed at a time, for weeds and the work of clearing: some thirty years of rest at first. What the ground can feed is another matter (Nourish.h): the lesser of the two holds.
 inline double worked(double living) { return std::min(1.,.03*dmath::exp(.405465108*std::max(living-1,0.))); }
 
-inline Field field(const nation::Ground& g, double landM2, double areaM2, int way, bool sea, double living, double foodW, double soil=1) {
+inline Field field(const nation::Ground& g, double landM2, double areaM2, int way, bool sea, double living, double foodW, double soil=1, bool made=false) {
     Field f; const bool sown=way&Sown, led=way&Led, lamp=way&Lamp, beast=way&Beast; const auto deny=[&](No n) { if (f.no==No::None) f.no=n; };
     if ((led && (!sown || sea || lamp)) || (lamp && (!sown || sea || beast)) || (beast && (sown || sea))) { f.no=No::Senseless; return f; }
     const double light=g.sunW(), plant=light*kLeaf;      // W/m2 that become plant where water and warmth are enough
@@ -48,7 +49,9 @@ inline Field field(const nation::Ground& g, double landM2, double areaM2, int wa
     else if (led) {      // the rivers carry a third of the rain; half of that can be led away. A ditch has to be true to a hand in a hundred metres.
         const double lacks=.65-g.rainMm/1000; if (lacks<=0) { f.no=No::Senseless; return f; } if (g.rainMm<20 || g.warmC<2 || g.warmC>60) deny(No::Absent); const double wet=landM2*g.rainMm/1000/3*.5/lacks; ground=std::min(wet,landM2*.35*std::max(.6-g.grow,0.)); f.fine=reach::fine(1e-3); ditch=.06*23/3000;
     } else if (g.grow<kBare) deny(No::Absent);
-    f.watts=0; const double bound=plant*soil*(led ? .8 : 1); f.most=ground*share*bound*e/foodW; f.tilledM2=foodW/(bound*e);
+    // The better the seed, the more it carries off, and nothing grows without nitrogen: what does not come by itself has to be made (made: they can).
+    double bears=share; const double bound=plant*soil*(led ? .8 : 1); if (!sea) { const double eats=nourish::takes(bound*e*3.156e7), comes=nourish::comes(living); bears=std::min(share,comes/eats); if (made && share>bears) { f.feedKg=(share*eats-comes)*foodW/(share*bound*e); bears=share; } }
+    f.watts=0; f.most=ground*bears*bound*e/foodW; f.tilledM2=foodW/(bound*e);
     // Who eats ten times as much also has ten times the strength (both go with the power of the body, 3/4 of its weight), so a year of its hands moves ten times the soil.
     // Ground is cleared and turned once with great work: a spade deep, 0.15 m of soil of some 2e5 Pa, four times over for roots and stones. Then the barn and the way to it.
     const double strong=foodW/110; f.work=dig*(f.tilledM2*(4*.15*2e5/kYearHand+ditch)/strong+.2)*std::clamp(std::sqrt(g.gravityG),.5,2.); return f;

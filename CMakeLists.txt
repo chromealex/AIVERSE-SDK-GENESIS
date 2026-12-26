@@ -1628,6 +1628,9 @@ add_test(NAME fuels COMMAND fuels)
 # What nuclei give, which heaps go on by themselves, and what a war costs then (src/Nuclei.h, docs/nuclei.md).
 add_executable(nuclei tests/Nuclei.cpp)
 add_test(NAME nuclei COMMAND nuclei)
+# What a harvest carries off and what it costs to have it back out of the air (src/Nourish.h, docs/nourish.md).
+add_executable(nourish tests/Nourish.cpp)
+add_test(NAME nourish COMMAND nourish)
 # Engines out of phenomena, not only chemical ones; energy and momentum are kept (src/Thrust.h, docs/engines.md).
 add_executable(thrust tests/Thrust.cpp)
 add_test(NAME thrust COMMAND thrust)

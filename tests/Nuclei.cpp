@@ -14,7 +14,7 @@ int main() {
     using nuclei::Slow; using nuclei::chain;
     near("share that splits at a touch, now",nuclei::born(4.57),.0072,.03); near("the same two billion years ago",nuclei::born(2.57),.037,.06);
     near("a kilogram that splits, J",nuclei::splits(),8.1e13,.1); near("a kilogram that merges, J",nuclei::merges(),3.38e14,.02); near("work to sort 3.5 of a hundred out, a kilogram",nuclei::sorted(.0072,.035).parts,4.8,.12);
-    for (const auto [A,Z,really]:{std::tuple{235,92,true},{233,92,true},{239,94,true},{238,92,false},{232,90,false},{234,92,false}}) need(nuclei::splitsAtTouch(A,Z)==really,"which of them split at a touch",A);
+    for (const auto& [A,Z,really]:{std::tuple{235,92,true},{233,92,true},{239,94,true},{238,92,false},{232,90,false},{234,92,false}}) need(nuclei::splitsAtTouch(A,Z)==really,"which of them split at a touch",A);
     // Ours: not in water, however much of it; in very clean coal and in heavy water it goes, as it did in 1942 and 1944.
     const double ours=nuclei::born(4.57); need(chain(ours,Slow::Water).k<1,"no heap of ours in plain water",chain(ours,Slow::Water).k); near("the next round in coal",chain(ours,Slow::Carbon).k,1.08,.05); need(chain(ours,Slow::Heavy).k>1.1,"in heavy water",chain(ours,Slow::Heavy).k);
     { const auto h=nuclei::heap(ours,Slow::Carbon,200); std::printf("the first heap: %.1f m across, %.1f t; that of 1942 with its square lumps %.1f m, 40 t\n",2*h.radiusM,h.heavyKg/1e3,6.7); need(h.goes && h.radiusM>1.5 && h.radiusM<5 && h.heavyKg>5e3 && h.heavyKg<8e4,"the first heap",h.radiusM); }

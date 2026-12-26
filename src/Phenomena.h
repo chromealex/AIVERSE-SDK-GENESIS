@@ -17,6 +17,7 @@
 #include "Choice.h"
 #include "DetMath.h"
 #include "Metals.h"
+#include "Nourish.h"
 #include "Nuclei.h"
 #include "Weigh.h"
 #include <algorithm>
@@ -164,8 +165,8 @@ struct Shop {
 };
 constexpr double kNone=1e24;
 
-// GIVEN(sorting): the level from which stuffs are told apart by their weight alone, one part in eighty: to come out of how truly a drum spins (Reach.h).
-constexpr double kSort=9.5;
+// GIVEN(sorting): the level from which they count single pieces of a nucleus and tell stuffs apart by their weight alone, one part in eighty: ours of about 1940; to come out of how truly a drum spins (Reach.h).
+constexpr double kSort=10.3;
 // GIVEN(care): thrice the iron of a common boiler for a watt (kLaw): all is tended through a wall, and what may not fail is there three times; after the works of the Earth.
 /// The heap of heavy stone that costs least for a watt of heat, with what it burns in thirty years, for a town with its neighbours: as it is dug, or sorted by weight first; slowed by water, heavy water or coal.
 struct Pile { double cost=1e30, share=0; nuclei::Slow slow=nuclei::Slow::Water; nuclei::Heap heap; };
@@ -212,7 +213,7 @@ inline Gear gear(const Shop& w, Turn t) {
         case Turn::Split: take([&](const Known& b) { return b.leads>1e4 ? kg : kNone; }); break;
         case Turn::Curl: take([&](const Known& b) { return b.pa>4e8 && b.hotK<500 ? kg : kNone; }); break;
         case Turn::Decay: { if (s.heavyWork<=0) { r.no=No::Absent; return r; } take([&](const Known& b) { return b.tight ? .1 : kNone; }); if (r.body>=0) r.cost+=s.heavyWork/nuclei::warms(nuclei::born(g.ageGyr)); break; }
-        case Turn::Chain: { if (s.heavyWork<=0) { r.no=No::Absent; return r; } const auto h=pile(w); if (h.cost>1e20) { r.no=nuclei::chain(nuclei::born(g.ageGyr),nuclei::Slow::Heavy).k<1.03 && s.craft<kSort ? No::Learn : No::Weak; return r; } take([&](const Known& b) { return b.tight && b.hotK>=700 && b.pa>1e8 ? kg*(b.dense/7800)*(5e8/b.pa) : kNone; }); r.cost+=h.cost; break; }
+        case Turn::Chain: { if (s.heavyWork<=0) { r.no=No::Absent; return r; } if (s.craft<kSort) { r.no=No::Learn; return r; } const auto h=pile(w); if (h.cost>1e20) { r.no=nuclei::chain(nuclei::born(g.ageGyr),nuclei::Slow::Heavy).k<1.03 && s.craft<kSort ? No::Learn : No::Weak; return r; } take([&](const Known& b) { return b.tight && b.hotK>=700 && b.pa>1e8 ? kg*(b.dense/7800)*(5e8/b.pa) : kNone; }); r.cost+=h.cost; break; }
         // Held by magnets, for no wall bears it: coils round a room of plasma, and a skin that takes the heat.
         case Turn::Merge: { if (g.rivers()<=0 && g.sea<=0) { r.no=No::Absent; return r; } if (!s.known[std::size_t(Turn::Drive)]) { r.no=No::Learn; return r; } take([&](const Known& b) { return b.leads>1e6 ? kg*3.6e7/b.leads : kNone; }); break; }
         default: take([&](const Known& b) { return b.hotK>=(t==Turn::Absorb || t==Turn::Glow ? 700 : 300) && b.pa>=(t==Turn::Push || t==Turn::Squeeze ? 1.5e7 : 0.) && (b.tight || (t!=Turn::Push && t!=Turn::Squeeze)) && !b.clear ? kg*b.dense/2500 : kNone; }); break;
@@ -351,7 +352,7 @@ inline double shows(const State& s, const detail::Shop& w, Turn t) {
         case Turn::Rub: return g.under ? 0 : .4+2*g.dry; case Turn::Pull: return current && !g.under ? .5+g.dry : 0; /* salt water leads every charge away */ case Turn::Induce: return current && metal ? (w.of(Body::Iron)>0 ? 1 : .15) : 0; case Turn::Drive: return k(Turn::Induce) ? 2 : 0;
         case Turn::Resist: case Turn::Spark: return current && (metal || w.of(Body::Carbon)>0) ? 1 : 0; case Turn::Free: return current && w.of(Body::Crystal)>0 ? 1 : 0; case Turn::Eel: return g.grow*(.3+g.shore); case Turn::Seam: return current && metal && w.of(Body::Copper)>0 ? 1 : 0;
         case Turn::Split: return current && k(Turn::Resist) ? 1 : 0; case Turn::Curl: return .3+3*hung;
-        case Turn::Decay: return s.heavyWork>0 ? std::min(1/nuclei::warms(.0071)*nuclei::warms(nuclei::born(g.ageGyr)),5.) : 0; case Turn::Chain: return s.heavyWork<=0 ? 0 : nuclei::wild(g.ageGyr,g.rainMm>200,g.airPa*g.oxygenPermille/1000.) ? 1 : k(Turn::Decay) && k(Turn::Spark) ? std::min(nuclei::born(g.ageGyr)/.0071,5.) : 0; case Turn::Merge: return k(Turn::Decay) ? 1 : 0;
+        case Turn::Decay: return s.heavyWork>0 ? std::min(1/nuclei::warms(.0071)*nuclei::warms(nuclei::born(g.ageGyr)),5.) : 0; case Turn::Chain: return s.heavyWork<=0 ? 0 : nuclei::wild(g.ageGyr,g.rainMm>200,g.airPa*g.oxygenPermille/1000.) ? 1 : s.craft>=detail::kSort && k(Turn::Decay) && k(Turn::Spark) ? std::min(nuclei::born(g.ageGyr)/.0071,5.) : 0; case Turn::Merge: return s.craft>=detail::kSort && k(Turn::Decay) ? 1 : 0;
         default: return 1;
     }
 }
@@ -383,10 +384,12 @@ inline choice::Sources sources(const choice::Home& home, std::uint64_t seed) {
 /// Joules a year of their work lays up in nuclei to be let go at once. A heap that goes on for years is slowed down on purpose; whoever knows it knows as well that nine parts in ten of what splits at a touch, and no slowing, are over before they fly apart.
 // GIVEN(blow): a fifth of it splits in time. That is what was got after the first few years; the first gave a hundredth and a sixth.
 inline double bursts(const State& s, bool chain) { if (!chain || s.heavyWork<=0 || s.craft<detail::kSort) return 0; const auto q=nuclei::sorted(nuclei::born(s.ground.ageGyr),.9); return .2*nuclei::splits()/(q.feed*s.heavyWork+q.parts*(7.2e8*s.wattWork/3.15e7+.002)); }
+// GIVEN(starves): the level of what is alive at which they weigh what a plant takes up and see what it lacks: as we did about 1840; to come out of how finely they weigh.
+constexpr double kStarves=7;
 /// What of light they know to use in the void, for StarWork.h: the same life of phenomena, lived beside the one of sources().
 inline choice::Skies skies(const choice::Home& home, std::uint64_t seed) {
     Life first; first.s=stateOf(home,seed); return [m=std::move(first)](const weigh::Purse& p) mutable { double c=0; for (double v:p.skill) c=std::max(c,v); m.step(p.year,p.people,p.watts,c,p.jouleWork*choice::detail::kYearS,p.asks); const auto k=[&](Turn t) { return m.s.known[std::size_t(t)]; };
-        starwork::Can o; o.mirrors=k(Turn::Mirror); o.drops=k(Turn::Drop); o.seams=k(Turn::Seam); o.frees=k(Turn::Free); o.leaves=k(Turn::Leaf); o.magnets=k(Turn::Induce) && k(Turn::Drive); o.bursts=bursts(m.s,k(Turn::Chain)); return o; };
+        starwork::Can o; o.mirrors=k(Turn::Mirror); o.drops=k(Turn::Drop); o.seams=k(Turn::Seam); o.frees=k(Turn::Free); o.leaves=k(Turn::Leaf); o.magnets=k(Turn::Induce) && k(Turn::Drive); o.bursts=bursts(m.s,k(Turn::Chain)); if (p.skill[std::size_t(Skill::Living)]>=kStarves) o.feeds=nourish::cheapest(k(Turn::Spark),k(Turn::Split),p.skill[std::size_t(Skill::Heat)]).joule; return o; };
 }
 /// The home with chains of phenomena in place of the list of machines, roads off the planet out of Upways.h.
 inline choice::Home with(choice::Home home, std::uint64_t seed) { home.sources=sources(home,seed); home.skies=skies(home,seed); home.ways=upways::ways(home,seed); return home; }
