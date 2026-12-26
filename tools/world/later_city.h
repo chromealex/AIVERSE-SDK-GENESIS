@@ -46,7 +46,9 @@ struct Late { double box[6]{}; std::vector<std::array<double,0>> none; struct Do
     ::genesis::world::mass::Mass ground(std::uint32_t seed) const { ::genesis::world::mass::Mass m; m.seed=seed; const double X=box[3]-box[0], e=std::max(.5,std::cbrt(X*X*(box[5]+1)/1e5)); m.make(e,box[0],box[1],-e,int(X/e)+1,int(X/e)+1,int(box[5]/e)+3); return m; }
 };
 /// What grows into walls has the colours of the plants there; home_view.h gives it that of a reef.
-inline V leaves(const peoples::Row& r) { if (r.home==peoples::Home::Seabed) return {1,1,1}; pigment::Light l; l.starK=r.starK; l.pressurePa=r.atm*101325; l.gravityG=r.g; l.oxygen=r.oxygen; l.temperatureC=r.warmC; l.ocean=r.sea; l.edgeNm=r.starK<4000 ? 1000 : 750; const auto g=pigment::detail::compute(l); const V a=V{g.leaf[0]/1000.,g.leaf[1]/1000.,g.leaf[2]/1000.}*.55+V{.4,.3,.2}*.45, b=view::colour(Kind::Living); return {a.x/b.x,a.y/b.y,a.z/b.z}; }
+/// What a leaf throws back of red, green and blue under that star and air (src/Pigment.h).
+inline V leaf(const peoples::Row& r) { pigment::Light l; l.starK=r.starK; l.pressurePa=r.atm*101325; l.gravityG=r.g; l.oxygen=r.oxygen; l.temperatureC=r.warmC; l.ocean=r.sea; l.edgeNm=r.starK<4000 ? 1000 : 750; const auto g=pigment::detail::compute(l); return V{g.leaf[0]/1000.,g.leaf[1]/1000.,g.leaf[2]/1000.}; }
+inline V leaves(const peoples::Row& r) { if (r.home==peoples::Home::Seabed) return {1,1,1}; const V a=leaf(r)*.55+V{.4,.3,.2}*.45, b=view::colour(Kind::Living); return {a.x/b.x,a.y/b.y,a.z/b.z}; }
 struct LateTold { int houses=0, heads=0, old=0, pulled=0; double high=0, year=0; std::string hall; std::vector<std::string> kinds; };
 /// reach: how far past the mean way of the plan's houses to its middle it is told, times that way.
 inline LateTold rebuild(Town& t, double hands, bool engines, std::uint64_t seed, double reach=1.7, int trials=8000) {

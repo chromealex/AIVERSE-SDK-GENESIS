@@ -1403,6 +1403,12 @@ find_package(Threads REQUIRED)
 target_link_libraries(later PRIVATE Threads::Threads)
 add_test(NAME later COMMAND later)
 
+# How planets of peoples without a system of their own turn, and what their bare ground looks like (tools/world/spin.h, docs/burden.md).
+add_executable(spin tests/Spin.cpp)
+target_include_directories(spin PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(spin PRIVATE Threads::Threads)
+add_test(NAME spin COMMAND spin)
+
 # Roofs that a net of forces shapes (src/Hall.h, docs/hall.md).
 add_executable(hall tests/Hall.cpp)
 target_include_directories(hall PRIVATE "${CMAKE_SOURCE_DIR}/src")
