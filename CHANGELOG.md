@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Late houses hold more than homes: loud work, fine work, meeting and beasts take the rooms where they gain most (`Use`, `asks`, `allot` in `src/Later.h`), by the hours, food and hands of the people. Work that smokes is left to the town (`Site::hotM2`). How long they sleep and how much food they keep comes from body, day and seasons. The frame of bays is solved about twice as fast (`kRules` 17).
 - Late houses of bays are no longer thin slabs so often: beds, stores and baths ask for no sky (`Site::dark`), a long house pays for its stairs and passages, walls drawn into a round have no ripples, and windows are not covered by the room beside (`kRules` 15).
 - Late houses are found among rooms, voids and posts in any order (`src/Bays.h`, `later::Look`), with the force in every wall and strut, and arches, steps, rooms held out over the street and houses on legs come out where they pay. Before, all were clusters of like stems. Warmth no longer leaves through floors between storeys, and the house across the street shades the sky ([docs/later.md](docs/later.md)).
 - Houses of every kind are reckoned for the body the scene shows: `dwellWho` knows those that the beasts of the planet lead to on two legs, one visitor in five, and takes forebears and light as `whoLives` does; before, such a people of 27 kg had late houses for 631 kg.
