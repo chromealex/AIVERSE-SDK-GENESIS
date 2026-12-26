@@ -69,7 +69,7 @@ struct Reader {
         f.told.push_back(std::move(t)); }
     void moves(const locomotion::World& w) {
         namespace lo=locomotion; const lo::Frame q=lo::exact(b); const auto way=lo::quick(q,w); const bool wet=b.life.water>.5; bool goes=false; const auto say=[&](const char* name, const lo::Motion& m, double speed, bool main) { if (!m.can || speed<=0) return; if (main && !goes) { goes=true; f.speed=speed; tell("Walk",m); } if (std::string_view(name)!="Walk") tell(name,m); };
-        if (const auto g=lo::stroll(q,w);g.can && g.speed>0) say("Walk",lo::step(b,q,w,g),g.speed,!wet); if (way.swim.can && way.swim.speed>0) say("Swim",lo::swim(b,q,w,way.swim.speed),way.swim.speed,wet); if (way.crawl.can && way.crawl.speed>0) say("Walk",lo::crawl(b,q,way.crawl.speed),way.crawl.speed,true);
+        if (const auto g=lo::stroll(q,w);g.can && g.speed>0) { say("Walk",lo::step(b,q,w,g),g.speed,!wet); if (!wet) if (const auto fast=lo::run(q,w,g);fast.can) say("Run",lo::step(b,q,w,fast),fast.speed,false); } if (way.swim.can && way.swim.speed>0) say("Swim",lo::swim(b,q,w,way.swim.speed),way.swim.speed,wet); if (way.crawl.can && way.crawl.speed>0) say("Walk",lo::crawl(b,q,way.crawl.speed),way.crawl.speed,true);
         if (way.fly.can && way.fly.speed>0) { f.flies=true; auto m=lo::fly(b,q,way.fly.speed); if (m.can) { tell("Fly",m); for (auto& k:m.key) k=m.key[0]; for (auto& r:m.root) r={}; m.seconds=4; } }
     }
 };

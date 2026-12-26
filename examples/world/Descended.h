@@ -22,8 +22,8 @@ struct Lineage {
     struct Kind { aiverse::genesis::soma::Body body; D::Place place; double speed=1, beat=1; std::string name, line; bool hunts=false, flies=false, swims=false; int legs=0, least=1, most=1, rank=0; };
     B::Input in; aiverse::genesis::locomotion::World world; std::vector<Kind> kinds, wet;      // on land and its shores; in the water
 };
-// GIVEN(lineage): how many children are tried (60000 leave most lands to crawlers, 200000 take 4 to 12 s on one core and give legs to nearly every planet), how many kinds a page takes, and the smallest animal that is shown, m: in the water one comes nearer.
-inline constexpr long kTried=200000; inline constexpr std::size_t kShown=40, kShownWet=24; inline constexpr double kSeen=.04, kSeenWet=.02;
+// GIVEN(lineage): how many children are tried (60000 leave most lands to crawlers, 200000 take 4 to 12 s on one core and give legs to nearly every planet), how many kinds a page takes (as many as the lists of Made.h have, so that all are shown), and the smallest animal that is shown, m: in the water one comes nearer.
+inline constexpr long kTried=200000; inline constexpr std::size_t kShown=700, kShownWet=24; inline constexpr double kSeen=.04, kSeenWet=.02;
 
 /// The words are those the kinds of Made.h have, for what is seen on the body and for how it lives.
 inline std::vector<const char*> names(const Lineage::Kind& k) {
@@ -52,7 +52,8 @@ inline Lineage lineage(const B::Input& in) {
 /// {"grounds":{...},"kinds":[...]} as table() of Made.h. A kind stands where its place is: in its belt of warmth, on its land, among its plants.
 inline std::string table(const std::string& id, const Lineage& l) {
     std::string grounds, kinds; const auto num=[](double v) { char t[32]; std::snprintf(t,sizeof t,"%.5g",v); return std::string(t); }; const double T=double(l.in.planet.env.temperature_C);
-    for (std::size_t i=0;i<l.kinds.size();++i) { const auto& k=l.kinds[i]; const auto& p=k.place; const std::string n=std::to_string(i), ground="gen-"+id+"-"+n, comma=i ? "," : ""; const bool shore=p.realm==aiverse::genesis::soma::Realm::shore, woods=p.tall>5, bare=std::string_view(p.name)=="barrens";
+    for (std::size_t i=0;i<l.kinds.size();++i) { const auto& k=l.kinds[i]; const auto& p=k.place; const std::string n=std::to_string(i), ground="gen-"+id+"-"+n, comma=i ? "," : ""; const bool shore=p.realm==aiverse::genesis::soma::Realm::shore, woods=p.tall>5 && !l.in.unplanted, bare=std::string_view(p.name)=="barrens";
+        // Where the woods are not planted yet (planet::waits()) their kinds stand on the open land that the maps have in place of them.
         // The belts of descent::world(): 8 above the mean of the planet, 3 and 22 below it; the bounds lie halfway.
         const double from=p.belt==0 ? T+2.5 : p.belt==1 ? T-12.5 : -200, to=p.belt==0 ? 200 : p.belt==1 ? T+2.5 : T-12.5;
         grounds+=comma+"\""+ground+"\":{\"trees\":["+(woods ? "0.25,1" : "0,0.6")+"],\"ice\":[0,"+(p.belt==2 ? "1" : "0.6")+"],\"grass\":["+(bare ? "0,0.4" : woods || shore ? "0,1" : "0.15,1")+"],\"warm\":["+num(from)+","+num(to)+"],\"high\":["+(l.in.planet.env.ocean_permille>20 ? "-500" : "-12000")+","+(shore ? "60" : "6000")+"]}";

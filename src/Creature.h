@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 #include "CreatureEye.h"
+#include "Paces.h"
 #include "WildKin.h"
 #include <functional>
 #include "CreatureNoise.h"
@@ -679,12 +680,25 @@ struct Maker {
                 c.root[std::size_t(key)]=V{swing*std::sin(k*(first.z+gone)),0,first.z+L*.5}; }
             body.clips.push_back(c); return; }
         if (legs.empty()) return;
-        // The feet stand still while they are down; what they reach in a step sets how often they step.
-        const double duty=g.legs<=1 ? .58 : g.plan==Plan::radial ? .66 : g.legs==2 ? .62 : g.legs==3 ? .58 : .70; double reach=g.hip*.62; if (g.plan==Plan::walker && g.legs>2) reach=std::min(reach,g.trunk*(g.yoke>0 && g.legs==3 ? .315+.10*g.yoke : .67/(g.legs-1))*(g.legs==3 && g.yoke<=0 ? .66 : .85)); if (g.plan==Plan::radial) reach=g.hip*.5; reach*=mix(1,.66,g.pillar); const double seconds=reach/duty/g.speed; Clip c=clip("Walk",seconds);
+        const paces::Stand who=stands(); const paces::Pace own=paces::walks(who,g.speed); stride("Walk",own); if (g.plan==Plan::walker || g.plan==Plan::upright) if (const auto fast=paces::runs(who,g.speed); fast.can) stride("Run",fast); }
+    /// What Paces.h has to know of it: where its legs hang and stand, what it weighs.
+    paces::Stand stands() const { paces::Stand s; s.kg=1050*g.trunk*g.wide*g.deep; s.trunk=g.trunk; s.g=g.gravity; s.warm=g.cover!=Cover::chitin && g.cover!=Cover::scales; s.hard=g.cover==Cover::chitin; for (const auto& l:legs) { const V h=body.bones[std::size_t(l.a)].at, f=body.bones[std::size_t(l.foot)].at; s.legs.push_back({{h.x,h.y,h.z},{f.x,0,f.z},h.y*mix(.42,.28,g.pillar)}); } return s; }
+    /// One cycle of the legs. The feet stand still while they are down; when each comes down, how far it goes and how the body rises over it is reckoned. Where nothing would carry such a body it steps as it always did.
+    void stride(const char* name, const paces::Pace& p) {
+        const bool runs=name[0]=='R'; const auto grid=[](double x) { return std::round(x*kKeys)/kKeys; };
+        double duty=g.legs<=1 ? .58 : g.plan==Plan::radial ? .66 : g.legs==2 ? .62 : g.legs==3 ? .58 : .70, reach=g.hip*.62; if (g.plan==Plan::walker && g.legs>2) reach=std::min(reach,g.trunk*(g.yoke>0 && g.legs==3 ? .315+.10*g.yoke : .67/(g.legs-1))*(g.legs==3 && g.yoke<=0 ? .66 : .85)); if (g.plan==Plan::radial) reach=g.hip*.5; reach*=mix(1,.66,g.pillar);
+        double seconds=reach/duty/g.speed; if (p.can) { duty=std::clamp(grid(p.duty),4./kKeys,18./kKeys); reach=p.way*duty/p.duty; seconds=p.seconds; } Clip c=clip(name,seconds);
         const auto at=[&](int b) { return body.bones[std::size_t(b)].at; }; const double bob=g.roll==3 ? 0 : g.hip*(g.legs==1 ? .025 : .012);
-        for (int k=0;k<kKeys;++k) { const double t=double(k)/kKeys; c.root[std::size_t(k)]={0,bob*std::cos(4*kPi*t)-bob,0};
-            for (const auto& l:legs) { const V H=at(l.a), K=at(l.b), C=at(l.c), F=at(l.foot); const double p=std::fmod(t+l.phase+2,1.), s=p<duty ? p/duty : (p-duty)/(1-duty); const bool down=p<duty; const double z=(down ? .5-s : -.5+s*s*(3-2*s))*reach, lift=down ? 0 : std::sin(kPi*s)*g.hip*mix(.13,.075,g.pillar);
-                const V foot=F+V{0,lift-c.root[std::size_t(k)].y,z}; const double roll=down ? .28*smooth(.72,1,s) : .28*(1-smooth(.1,.6,s))-.10*std::sin(kPi*s); const V axis{1,0,0}; const auto turn=[&](V v, Q q) { const V u{q.x,q.y,q.z}; return v+cross(u,cross(u,v)+v*q.w)*2.; };
+        // When each foot comes down. Legs in a ring keep the order they are drawn in: it has no front and no rear.
+        std::vector<double> lands; for (std::size_t i=0;i<legs.size();++i) lands.push_back(p.can && g.plan!=Plan::radial ? grid(p.phase[i]) : -legs[i].phase); std::vector<double> rise(kKeys);
+        if (p.can && g.roll!=3) { double most=-1e9; for (int k=0;k<kKeys;++k) { const double at=double(k)/kKeys*paces::Pace::kKeys-.5+paces::Pace::kKeys; const int a=int(at); rise[std::size_t(k)]=mix(p.up[std::size_t(a%paces::Pace::kKeys)],p.up[std::size_t((a+1)%paces::Pace::kKeys)],at-a); most=std::max(most,rise[std::size_t(k)]); } for (double& y:rise) y-=most; }
+        else for (int k=0;k<kKeys;++k) rise[std::size_t(k)]=bob*std::cos(4*kPi*k/kKeys)-bob;
+        // It goes as low as the legs need to reach their places: nobody walks on straight ones.
+        double low=0; if (p.can) for (int k=0;k<kKeys;++k) for (std::size_t i=0;i<legs.size();++i) { const auto& l=legs[i]; double q=double(k)/kKeys-lands[i]; q-=std::floor(q); if (q>duty) continue; const V H=at(l.a), C=at(l.c)+V{0,0,(.5-q/duty)*reach}; const double most=.99*(len(at(l.b)-H)+len(at(l.c)-at(l.b))), aside=(C.x-H.x)*(C.x-H.x)+(C.z-H.z)*(C.z-H.z), tall=std::sqrt(std::max(0.,most*most-aside)); low=std::max(low,H.y+rise[std::size_t(k)]-C.y-tall); }
+        low=std::min(low,.12*g.hip);
+        for (int k=0;k<kKeys;++k) { const double t=double(k)/kKeys; c.root[std::size_t(k)]={0,rise[std::size_t(k)]-low,0};
+            for (std::size_t i=0;i<legs.size();++i) { const auto& l=legs[i]; const V H=at(l.a), K=at(l.b), C=at(l.c), F=at(l.foot); double u=t-lands[i]; u-=std::floor(u+1e-9); const double s=u<duty ? u/duty : (u-duty)/(1-duty); const bool down=u<duty; const double z=(down ? .5-s : -.5+s*s*(3-2*s))*reach, lift=down ? 0 : std::sin(kPi*s)*g.hip*mix(.13,.075,g.pillar)*(runs ? 1.6 : 1);
+                const V foot=F+V{0,lift-c.root[std::size_t(k)].y,z}; const double toe=runs ? .16 : .28, roll=down ? toe*smooth(.72,1,s) : toe*(1-smooth(.1,.6,s))-.10*std::sin(kPi*s); const V axis{1,0,0}; const auto turn=[&](V v, Q q) { const V u{q.x,q.y,q.z}; return v+cross(u,cross(u,v)+v*q.w)*2.; };
                 const Q bend=about(axis,roll); const V ankle=foot-turn(F-C,bend); const double a=len(K-H), b=len(C-K); V d=ankle-H; const double L=std::clamp(len(d),std::fabs(a-b)*1.02,(a+b)*.998); d=unit(d); V pole=(K-H)-d*dot(K-H,d); pole=unit(pole); const double x=(a*a+L*L-b*b)/(2*a*L); const V knee=H+d*(a*x)+pole*(a*std::sqrt(std::max(0.,1-x*x))), end=H+d*L;
                 const Q q1=between(K-H,knee-H), q2=between(C-K,end-knee); c.turns[std::size_t(l.a)][std::size_t(k)]=q1; c.turns[std::size_t(l.b)][std::size_t(k)]=back(q1)*q2; c.turns[std::size_t(l.c)][std::size_t(k)]=back(q2)*bend; c.turns[std::size_t(l.foot)][std::size_t(k)]=back(bend); } }
         if (g.plan==Plan::walker) { for (std::size_t i=0;i<tails.size();++i) sway(c,tails[i],{0,1,0},.07+.03*double(i),double(i)*.7); for (std::size_t i=0;i<necks.size();++i) sway(c,necks[i],{1,0,0},.025,double(i)*.4,2); sway(c,head,{1,0,0},-.05,.8,2); }
@@ -698,7 +712,9 @@ struct Maker {
     void fly() {
         if (g.plan==Plan::whirl) { for (const char* name:{"Fly","Glide"}) { Clip c=clip(name,1.5); for (int k=0;k<kKeys;++k) { c.turns[std::size_t(arms[0][0])][std::size_t(k)]=about({0,1,0},2*kPi*k/kKeys); c.root[std::size_t(k)]={0,g.span*.05*std::sin(2*kPi*k/kKeys),0}; } for (std::size_t i=0;i<tails.size();++i) sway(c,tails[i],{0,1,0},.16,double(i)*.8); sway(c,spine[0],{0,1,0},.06,0); body.clips.push_back(c); } return; }
         if (g.plan==Plan::seed) { for (const char* name:{"Fly","Glide"}) { Clip c=clip(name,3.6); for (std::size_t i=0;i<arms.size();++i) { const double a=2*kPi*double(i)/6; sway(c,arms[i][0],{std::sin(a),0,-std::cos(a)},.20,0); } sway(c,spine[0],{1,0,0},.10,1.1); for (int k=0;k<kKeys;++k) c.root[std::size_t(k)]={0,g.span*.10*std::sin(2*kPi*k/kKeys+.9),0}; body.clips.push_back(c); } return; }
-        const bool bag=g.plan==Plan::floater; const double beat=bag ? std::clamp(1.6*std::sqrt(g.trunk),2.,8.) : std::clamp(.42*std::sqrt(g.span*2),.12,2.2);
+        // The tips go up and down by a fifth of the way flown in a beat, so the speed and the span set how often it beats. The three joints below carry them .74 rad to either side.
+        // GIVEN(bag-beat): a body that floats on gas pulls its flaps in once in two to eight seconds; by the drag of the bag.
+        const bool bag=g.plan==Plan::floater; const double beat=bag ? std::clamp(1.6*std::sqrt(g.trunk),2.,8.) : std::clamp(1/paces::beats(g.speed,g.span*2,.74),.1,4.);
         for (const char* name:{"Fly","Glide"}) { const bool glide=name[0]=='G'; Clip c=clip(name,glide && !bag ? 4 : beat);
             for (const auto& w:wings) for (int j=0;j<3;++j) sway(c,w.bones[j],{0,0,1},w.side*(glide ? .035 : bag ? .22 : j ? .34 : .52)*(bag && glide ? 4 : 1),j*.75+w.phase*2*kPi);
             lash(c,.06); for (std::size_t i=0;i<tails.size();++i) sway(c,tails[i],bag ? V{0,1,0} : V{1,0,0},bag ? .10 : .03,double(i)*.8); for (std::size_t i=0;i<arms.size();++i) for (std::size_t j=0;j<arms[i].size();++j) { sway(c,arms[i][j],{1,0,0},.10,double(j)*.9+double(i)*.8); sway(c,arms[i][j],{0,0,1},.06,double(j)*.7+double(i)*1.7); }
