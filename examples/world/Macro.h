@@ -174,6 +174,14 @@ public:
     /// For a moving picture on a card that is behind; a still one gets everything.
     /// 0: all that there is, 1 and 2: less that nobody misses in motion, 3: no single grains at all, only the pictures of the ground.
     void thrift(int level) { thrift_=level; }
+    /// How many populations of single grains a level lays; none: only the pictures are left.
+    static int populations(int level) { return level>2 ? 0 : level>1 ? 1 : level>0 ? 2 : 3; }
+    /// Nearer than this the ground is looked at for its grains, m: there they stay whatever the card can do. Without them the last centimetres are one sheet of 512 texels, drawn out over the whole picture.
+    static constexpr double kClose=1.5, kCloseReach=6;
+    /// The level of thrift() for a computer whose ground should be `cheaper` (Tempo::thrift, 0..2) and whose eye stands `high` metres over it.
+    static int spared(int cheaper, double high) { return cheaper<1 ? 0 : cheaper<2 || high<kClose ? 2 : 3; }
+    /// How far single grains are drawn then, m, out of far(). Never nothing: the shader with grains is asked for on the way down, so that it is there when the eye is.
+    static double reach(double far, int cheaper, double high) { return cheaper<2 ? far : high<kClose ? std::min(far,kCloseReach) : std::min(far,.001); }
     /// Of a body that hangs over itself the ground does not lie across the way to its middle: `stands` is the upright of the ground by the eye, `chart` the
     /// side of the cube along which the tile in hand lies. There are at most six such charts in a picture, so neighbours of one side join.
     void bind(gfx::Device& dev, const Frame& f, int texture, int block, Vec stands={}, int chart=-1) {
@@ -192,7 +200,7 @@ public:
             const auto a=f.toSceneAxis(axis[k]); const double at=planet::dot(f.eye,axis[k]), n=std::floor(at/macro::kBlock);
             set(u.axis[k],a.x,a.y,a.z,at-n*macro::kBlock); u.block[k]=std::int32_t(n);
         }
-        u.block[3]=1; u.thrift[0]=thrift_>2 ? 0 : thrift_>1 ? 1 : thrift_>0 ? 2 : 3; u.thrift[1]=thrift_>1 ? 0 : 1; u.thrift[2]=thrift_>1 ? 0 : 1;
+        u.block[3]=1; u.thrift[0]=populations(thrift_); u.thrift[1]=thrift_>1 ? 0 : 1; u.thrift[2]=thrift_>1 ? 0 : 1;
         // Metres of the level ground against metres of the cube's face, as x = u/A, y = (v - x B)/C.
         const Vec t1=planet::normalize(F.across-up*planet::dot(up,F.across)), t2=planet::cross(up,t1);
         const auto s1=f.toSceneAxis(t1), s2=f.toSceneAxis(t2), s3=f.toSceneAxis(up);

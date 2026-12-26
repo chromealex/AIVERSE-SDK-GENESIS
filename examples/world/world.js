@@ -2020,12 +2020,12 @@ async function mount(canvas, o) {
     },
     /// The one led stands still in the middle of its step, as long as the film does; null of march() does not end that.
     halt(on) { M._world_march_stands(on ? 1 : 0); return this; },
-    /// A herd every step of which the caller gives, one call a picture: drove(file, [{lat, lon, heading, size, gone: metres walked, was, act, blend}, ...]); was, act: 0 stands, 1 walks, 3 looks, 6 runs, 8 all ears.
+    /// A herd every step of which the caller gives, one call a picture: drove(file, [{lat, lon, heading, size, gone: metres walked, was, act, blend, look, raise, bend}, ...]); look, raise: degrees the head is turned to the right and up, bend: the body to the right; was, act: 0 stands, 1 walks, 3 looks, 6 runs, 8 all ears.
     /// Its model has to be there: await drove(file). False: it is not. Null: the herds of the place come back.
     drove(file, all) {
       if (!file) { if (this.droves) M._world_drove(-1, 0, 0); this.droves = null; return true; } const w = this.living || this.wild; if (!w) return false;
       if (!all) { const speed = (Object.values(w.table.planets).flatMap(p => p.kinds).find(k => k.file === file) || {}).speed || LED[file] || 1; return this.beast(file, w.base, speed).then(async kind => { for (let i = 0; !M._world_hold(kind) && i < 1200; i++) await new Promise(ok => setTimeout(ok, 100)); this.droves = { file, kind }; return true; }); }
-      if (!this.droves || this.droves.file !== file) return false; if (!all.length) { M._world_drove(-1, 0, 0); return true; } const v = new Float64Array(all.length * 8); all.forEach((b, i) => v.set([b.lat, b.lon, b.heading, b.size, b.gone, b.was, b.act, b.blend], i * 8)); let ok = false; heap8(v, p => { ok = !!M._world_drove(this.droves.kind, p, all.length); }); return ok;
+      if (!this.droves || this.droves.file !== file) return false; if (!all.length) { M._world_drove(-1, 0, 0); return true; } const v = new Float64Array(all.length * 11); all.forEach((b, i) => v.set([b.lat, b.lon, b.heading, b.size, b.gone, b.was, b.act, b.blend, b.look || 0, b.raise || 0, b.bend || 0], i * 11)); let ok = false; heap8(v, p => { ok = !!M._world_drove(this.droves.kind, p, all.length); }); return ok;
     },
     /// The fall of the asteroid seen from the ground (Omen.h): {body, toward: degrees from north to the place of the blow, ago: seconds since the flash, azimuth, high, wide: of the stone, degrees, clock}; null: nothing.
     /// True once its program is built.
