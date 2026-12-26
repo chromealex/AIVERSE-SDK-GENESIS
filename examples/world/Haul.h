@@ -174,9 +174,14 @@ private:
     /// How much the way turns just ahead, radians in some metres.
     double bend(const Wain& w) const { if (w.kind==Carry::Burrows) return 0; const double g=w.kind==Carry::Gliders ? 9 : 1.6; const auto a=on(w,w.s-g), b=on(w,w.s), c=on(w,w.s+g); if (std::hypot(b.x-a.x,b.z-a.z)<.1 || std::hypot(c.x-b.x,c.z-b.z)<.1) return 0; return std::fabs(turned(std::atan2(c.x-b.x,c.z-b.z)-std::atan2(b.x-a.x,b.z-a.z))); }
     /// 1: nothing in the way, 0: stand. The one with the smaller number goes first where two want the same place.
+    /// One going the same way just ahead: nobody drives into its back, however long it stands there. True when it has been dealt with.
+    bool behind(const Wain& w, const Wain& o, double& k, bool& stuck) const {
+        if (std::fabs(turned(o.turn-w.turn))>=.8) return false; const double s=std::sin(w.turn), c=std::cos(w.turn), dx=o.x-w.x, dz=o.z-w.z, f=dx*s+dz*c, b=std::fabs(dx*c-dz*s), room=f-nose(w)-nose(o)-.35; if (b>=half(w)*1.4 || f<=.2) return true;
+        if (room<=0) stuck=true; else k=std::min(k,room/(1+.8*w.pace)); return true;
+    }
     double clear(const Wain& w, std::size_t self, const std::vector<Point>& people) const {
-        const double s=std::sin(w.turn), c=std::cos(w.turn); double k=1; const auto look=[&](double x, double z, double ahead, double wide) { const double dx=x-w.x, dz=z-w.z, f=dx*s+dz*c, b=std::fabs(dx*c-dz*s); if (f>.2 && f<ahead && b<wide) k=std::min(k,std::clamp((f-ahead*.45)/(ahead*.5),0.,1.)); };
-        const double ahead=cart_.known ? 2*nose(w)+1+.8*w.pace : (3.2+.6*w.pace)*w.size*1.3; for (std::size_t i=0;i<all_.size();++i) if (i!=self && all_[i].kind==w.kind && all_[i].out>.5 && std::fabs(all_[i].x-w.x)<12 && std::fabs(all_[i].z-w.z)<12 && (all_[i].id<w.id || std::fabs(turned(all_[i].turn-w.turn))<.8)) look(all_[i].x,all_[i].z,ahead,cart_.known ? half(w)*1.4 : .85*w.size); if (w.kind==Carry::Threadway || w.kind==Carry::Floats) return std::max(k,.06);
+        const double s=std::sin(w.turn), c=std::cos(w.turn); double k=1; bool stuck=false; const auto look=[&](double x, double z, double ahead, double wide) { const double dx=x-w.x, dz=z-w.z, f=dx*s+dz*c, b=std::fabs(dx*c-dz*s); if (f>.2 && f<ahead && b<wide) k=std::min(k,std::clamp((f-ahead*.45)/(ahead*.5),0.,1.)); };
+        const double ahead=cart_.known ? 2*nose(w)+1+.8*w.pace : (3.2+.6*w.pace)*w.size*1.3; for (std::size_t i=0;i<all_.size();++i) if (i!=self && all_[i].kind==w.kind && all_[i].out>.5 && !(cart_.known && behind(w,all_[i],k,stuck)) && std::fabs(all_[i].x-w.x)<12 && std::fabs(all_[i].z-w.z)<12 && (all_[i].id<w.id || std::fabs(turned(all_[i].turn-w.turn))<.8)) look(all_[i].x,all_[i].z,ahead,cart_.known ? half(w)*1.4 : .85*w.size); if (stuck) return 0; if (w.kind==Carry::Threadway || w.kind==Carry::Floats) return std::max(k,.06);
         std::array<Point,kCrew> own; int with=0; while (with<kCrew && walker(w,own[std::size_t(with)],with)) ++with; for (const auto& p:people) if (std::fabs(p.x-w.x)<8 && std::fabs(p.z-w.z)<8 && std::none_of(own.begin(),own.begin()+with,[&](const Point& o) { return std::hypot(p.x-o.x,p.z-o.z)<.3; })) look(p.x,p.z,nose(w)+1,half(w)); return std::max(k,.05);      // it creeps on: nobody waits for ever
     }
     void set_(Wain& w, double dt) {
