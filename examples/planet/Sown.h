@@ -11,8 +11,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <map>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace genesis::planet {
@@ -30,21 +32,32 @@ inline std::string sowing(const green::Verdure& v, int most=kSown) {
 }
 
 /// One of them: what the wood has to know, and what its body is grown from.
-struct Sown { aiverse::genesis::herbarium::Species as; green::Trait trait; shoot::Tint tint; std::uint64_t seed=1; double green=0, grown=0;
+struct Sown { aiverse::genesis::herbarium::Species as; green::Trait trait; shoot::Tint tint; std::uint64_t seed=1; int place=0; double green=0, grown=0, area=0;      // area: share of the planet that is such a place
+   
     aiverse::genesis::flora::Model model(int size, int variants) const { return shoot::Body(trait,tint,seed).model(size,variants); } };
 
+/// How high the green stands: a metre of height counts by all that hangs there.
+inline double roofOf(const std::vector<Sown>& all) { double sum=0, high=0; for (const auto& s:all) { const double m=s.green*s.area*s.as.tallM; sum+=m; high+=m*s.as.tallM; } return sum>0 ? high/sum : 0; }
 /// They, for a planet with its star's light, in the order of their lines.
 inline std::vector<Sown> sown(const aiverse::genesis::biome::Planet& p, const std::string& lines) {
     namespace g_=aiverse::genesis; std::vector<Sown> all; if (lines.empty()) return all; const auto w=green::world(p); const auto lands=g_::herbarium::detail::lands(p); std::istringstream in(lines); std::string line; int number=0;
     const auto tint=shoot::tint(g_::plantplan::light(g_::plantplan::Leaf::broad,g_::plantplan::Layer::canopy,p.env));
     while (std::getline(in,line,';')) {
         std::istringstream l(line); int place=-1; std::string genes; g_::sprout::Genome g; Sown s; if (!(l>>place>>s.green>>s.grown>>genes) || place<0 || place>=int(w.places.size()) || !g_::sprout::read(genes,g)) continue; const auto& at=w.places[std::size_t(place)]; if (at.land<0 || at.land>=int(lands.size())) continue;
-        s.trait=green::judge(w,at,g); s.tint=tint; std::uint64_t h=1469598103934665603ull; for (const char c:genes) { h^=std::uint8_t(c); h*=1099511628211ull; } s.seed=h;
+        s.place=place; s.area=at.share; s.trait=green::judge(w,at,g); s.tint=tint; std::uint64_t h=1469598103934665603ull; for (const char c:genes) { h^=std::uint8_t(c); h*=1099511628211ull; } s.seed=h;
         const auto [high,wide]=shoot::Body(s.trait,tint,s.seed).extent(); auto& o=s.as; o.genome=shoot::words(s.trait,tint,s.seed); o.tallM=high; o.wideM=wide; o.land=at.land; o.kin=number++;
-        // Of the grown ones on its land, by how much there is of that land: the wood knows one row of places for all who bear the same warmth.
-        o.share=s.grown*at.share; o.storey=at.ground==green::Ground::shore ? g_::herbarium::Storey::shore : g_::herbarium::Storey::roof; o.bush=s.trait.plan.stem.length<.3*high;
+        o.bush=s.trait.plan.stem.length<.3*high;
         g_::herbarium::reaches(lands,o); o.open=0;
         o.name="Росток "+std::to_string(o.kin+1); o.line="Выведен отбором этой планеты: гены, свет, вода, тяжесть и соседи, без образца с Земли."; all.push_back(std::move(s)); }
+    // What stands under a third of the roof lives under it or between. Every land gives each storey as much as there is of that land, and of the kinds of one storey each has its part by how many of it stand there: a wood does not know wet from dry
+    // where it is equally warm, and thick low growth would crowd the trees of the next land out.
+    using S=g_::herbarium::Storey; const double roof=roofOf(all); std::map<std::pair<int,int>,double> stems; for (auto& s:all) { s.as.storey=s.as.tallM>=.33*roof ? S::roof : s.as.tallM>=.1*roof ? S::shrub : S::floor; stems[{s.as.land,int(s.as.storey)}]+=s.grown*s.area; }
+    for (auto& s:all) s.as.share=lands[std::size_t(s.as.land)].area*s.grown*s.area/stems[{s.as.land,int(s.as.storey)}];
     return all;
+}
+/// Metres between the stems of the roof on the land that has most of it, as the reckoning has them; 0: no roof.
+inline double apart(const std::vector<Sown>& all) {
+    std::map<int,double> stems, green; std::map<int,std::map<int,double>> area; for (const auto& s:all) { area[s.as.land][s.place]=s.area; if (s.as.storey==aiverse::genesis::herbarium::Storey::roof) { stems[s.as.land]+=s.grown*s.area; green[s.as.land]+=s.green*s.area; } }
+    double best=0, most=0; for (const auto& [land,g]:green) if (g>most) { most=g; double a=0; for (const auto& [p,x]:area[land]) a+=x; best=1/std::sqrt(std::max(stems[land]/a,1e-9)); } return best;
 }
 } // namespace genesis::planet

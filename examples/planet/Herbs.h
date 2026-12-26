@@ -47,7 +47,7 @@ inline aiverse::genesis::biome::Planet planetOf(const Json& j) {
 }
 /// The kinds that this planet has chosen, main trees first; none where nobody has counted them, and not under trees that stand there already.
 inline std::vector<Sown> sown(const Json& j) {
-    if (!j.has("plants.sown") || beneath(j)) return {}; auto all=sown(planetOf(j),j.word("plants.sown")); std::vector<herbal::Species> as; for (const auto& s:all) as.push_back(s.as); const double roof=roofOf(as);
+    if (!j.has("plants.sown") || beneath(j)) return {}; auto all=sown(planetOf(j),j.word("plants.sown")); const double roof=roofOf(all);
     std::stable_sort(all.begin(),all.end(),[&](const Sown& a, const Sown& b) { const int p=storey(a.as.tallM,roof), q=storey(b.as.tallM,roof); return p!=q ? p<q : a.green>b.green; }); return all;
 }
 
@@ -77,8 +77,8 @@ inline std::vector<herbal::Species> herbs(const Json& j) {
     return all;
 }
 
-/// The wood of these species in place of the one `w` had, or `under` it. id: names the models.
-inline void settle(Wood& w, const std::vector<herbal::Species>& all, const std::string& id, bool under=false) {
+/// The wood of these species in place of the one `w` had, or `under` it. id: names the models. roof: how high it is, 0: by the species.
+inline void settle(Wood& w, const std::vector<herbal::Species>& all, const std::string& id, bool under=false, double roof=0) {
     if (all.empty()) return;
     const auto named=[&](std::size_t i) { return kept("gen:"+id+":plant:"+std::to_string(i)); };
     if (under) {
@@ -89,7 +89,7 @@ inline void settle(Wood& w, const std::vector<herbal::Species>& all, const std::
     }
     w.kinds.clear(); w.own=true; double sum=0; float mean[3]{};
     // Room for crowns as wide as these have: twice as wide as the planet's plain numbers say, they would stand in one another.
-    const double roof=roofOf(all); { double wide=0, n=0; for (const auto& s:all) if (!storey(s.tallM,roof) && s.warmTo>12) { wide+=s.share*s.wideM; n+=s.share; } if (n>0) w.crownM=std::clamp(wide/n*.70,2.,24.); w.heightM=roof; }
+    if (roof<=0) roof=roofOf(all); { double wide=0, n=0; for (const auto& s:all) if (!storey(s.tallM,roof) && s.warmTo>12) { wide+=s.share*s.wideM; n+=s.share; } if (n>0) w.crownM=std::clamp(wide/n*.70,2.,24.); w.heightM=roof; }
     for (std::size_t i=0;i<all.size();++i) {
         const auto& s=all[i]; WoodKind k; k.model=named(i); k.share=s.share; k.metres=std::clamp(s.tallM,.02,120.); k.storey=storey(k.metres,roof); k.open=s.open; k.bush=s.bush && k.storey>0;
         k.from=s.warmFrom-1.5; k.full=s.warmFrom+1.5; k.fade=s.warmTo-1.5; k.to=s.warmTo+1.5; k.yearly=true; w.kinds.push_back(k);
@@ -99,5 +99,9 @@ inline void settle(Wood& w, const std::vector<herbal::Species>& all, const std::
     for (int i=0;i<3;++i) w.leaf[i]=mean[i]/float(sum);
 }
 /// The same from the numbers of a planet. plants.glade: metres its trees leave open round every place where a herd or a grove may stand (Wood::glade).
-inline void settle(Wood& w, const Json& j, const std::string& id) { settle(w,herbs(j),id,beneath(j)); w.glade=j.number("plants.glade",w.glade); if (j.has("plants.glade")) w.scrub=.9; }
+inline void settle(Wood& w, const Json& j, const std::string& id) {
+    const auto own=sown(j); settle(w,herbs(j),id,beneath(j),roofOf(own));
+    // Those a planet has chosen stand as thick as the reckoning has them, on the land that has most of them.
+    if (const double m=apart(own);m>0) w.crownM=std::clamp(m/.98,2.,24.);
+    w.glade=j.number("plants.glade",w.glade); if (j.has("plants.glade")) w.scrub=.9; }
 } // namespace genesis::planet
