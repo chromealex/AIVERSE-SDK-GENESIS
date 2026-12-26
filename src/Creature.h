@@ -738,6 +738,20 @@ struct Maker {
         bladder(*this); cones(); V lo{1e9,1e9,1e9}, hi{-1e9,-1e9,-1e9}; const auto take=[&](V p, double r) { lo={std::min(lo.x,p.x-r),std::min(lo.y,p.y-r),std::min(lo.z,p.z-r)}; hi={std::max(hi.x,p.x+r),std::max(hi.y,p.y+r),std::max(hi.z,p.z+r)}; };
         ornaments(); for (const auto& k:flesh.cones) { take(k.a,k.ra); take(k.b,k.rb); } for (const auto& t:thin) for (const auto& row:t.rows) for (const auto& p:row) take(p,0);
         length=hi.z-lo.z; tall=hi.y-std::max(std::min(lo.y,0.),-g.hip*.05); }
+    /// How much room the body takes, m3, without a skin: its cones and its shell as cells, each cell once however many of them lie over it. Hair, horns, digits and wings are left out: wings are drawn thicker than they are, or from afar nobody would see them.
+    double bulk() {
+        rough_=true;
+        switch (g.plan) { case Plan::walker: if (g.roll) rolling::body<Chain,Thin>(*this); else walkers(); break; case Plan::radial: radials(); break; case Plan::serpent: serpents(); break; case Plan::flyer: flyers(); break; default: return 0; }
+        cones(); V lo{1e9,1e9,1e9}, hi{-1e9,-1e9,-1e9}; const auto take=[&](V p, double r) { lo={std::min(lo.x,p.x-r),std::min(lo.y,p.y-r),std::min(lo.z,p.z-r)}; hi={std::max(hi.x,p.x+r),std::max(hi.y,p.y+r),std::max(hi.z,p.z+r)}; };
+        const auto reach=[](const Cone& c, double r) { return r*std::max(1.,c.flat); }; const Shell shell(g); const bool housed=g.shell>0;
+        for (const auto& c:flesh.cones) { take(c.a,reach(c,c.ra)); take(c.b,reach(c,c.rb)); } if (housed) { take({shell.W,shell.rim+shell.high,shell.mid+shell.L},0); take({-shell.W,shell.rim,shell.mid-shell.L},0); }
+        // Cells as fine as the limbs ask for; a long thin body has few of them across, so there are never many.
+        const V size=hi-lo; const double h=std::max(std::cbrt(size.x*size.y*size.z/6000),std::max({size.x,size.y,size.z})/120); const int nx=int(size.x/h)+1, ny=int(size.y/h)+1, nz=int(size.z/h)+1; std::vector<char> in(std::size_t(nx)*std::size_t(ny)*std::size_t(nz),0); std::size_t many=0;
+        const auto fill=[&](V a, V b, const auto& inside) { const auto from=[&](double x, double l) { return std::max(0,int(std::ceil((x-l)/h-.5))); }; const auto to=[&](double x, double l, int n) { return std::min(n-1,int(std::floor((x-l)/h-.5))); };
+            const int x1=to(b.x,lo.x,nx), y1=to(b.y,lo.y,ny), z1=to(b.z,lo.z,nz); for (int z=from(a.z,lo.z);z<=z1;++z) for (int y=from(a.y,lo.y);y<=y1;++y) for (int x=from(a.x,lo.x);x<=x1;++x) { char& c=in[(std::size_t(z)*std::size_t(ny)+std::size_t(y))*std::size_t(nx)+std::size_t(x)]; if (!c && inside(V{lo.x+(x+.5)*h,lo.y+(y+.5)*h,lo.z+(z+.5)*h})) { c=1; ++many; } } };
+        for (const auto& c:flesh.cones) { const double r=std::max(reach(c,c.ra),reach(c,c.rb)); fill({std::min(c.a.x,c.b.x)-r,std::min(c.a.y,c.b.y)-r,std::min(c.a.z,c.b.z)-r},{std::max(c.a.x,c.b.x)+r,std::max(c.a.y,c.b.y)+r,std::max(c.a.z,c.b.z)+r},[&](V p) { return toCone(c,p)<0; }); }
+        if (housed) fill({-shell.W,shell.rim,shell.mid-shell.L},{shell.W,shell.rim+shell.high,shell.mid+shell.L},[&](V p) { const double r=Shell::round(p.x/shell.W,(p.z-shell.mid)/shell.L); return r<1 && p.y-shell.rim<shell.high*std::pow(1-std::pow(r,2.7),shell.form==2 ? .40 : .56); });
+        return double(many)*h*h*h; }
     bool rough_=false;      // rough_: nobody looks at it, measure()
     double detail_=1.5; bool smoothOnly() const { return g.guise || g.plan==Plan::upright || g.plan==Plan::seed || g.plan==Plan::whirl; }
     Body make(bool whole) {
@@ -783,6 +797,14 @@ namespace aiverse::genesis::creature {
 
 /// Length and height of a body in metres, a hundred times faster than the body itself. Not for trees with homes.
 inline void measure(const Genome& g, double& length, double& tall) { detail::Maker(g).measure(length,tall); }
+/// The room a body takes without its wings, m3; 0 for what floats, spins or has no flesh.
+inline double bulk(const Genome& g) { return detail::Maker(g).bulk(); }
+/// The same body k times as large; a wing carries a weight and keeps its size. Its pace goes by the length of its legs.
+inline void sized(Genome& g, double k) {
+    for (double* q:{&g.trunk,&g.wide,&g.deep,&g.hip,&g.thick,&g.neck,&g.skull,&g.tail,&g.sail,&g.spines,&g.ears,&g.horns,&g.foreleg,&g.frill,&g.club,&g.flank,&g.eye,&g.whip,&g.mane,&g.fangs,&g.keel,&g.nose,&g.quills,&g.wheel,&g.wheelWide,&g.wheelBase,&g.pipe,&g.feeler,&g.fan,&g.tusk,&g.coat,&g.shag,&g.brush,&g.arm,&g.tailSize,&g.comb,&g.spade,&g.probe,&g.web,&g.gills,&g.coil}) *q*=k;
+    if (g.plan!=Plan::flyer) { g.span*=k; g.chord*=k; g.speed*=std::sqrt(k); } }
+/// kg/m3 of what one sees: flesh with bone and lungs weighs about as much as water, a bird in its feathers .60 to .81 of that and plucked .88 to 1.05 (eleven wild kinds, Hamershock, Seamans and Bernhardt 1993).
+inline double density(const Genome& g) { return g.plan==Plan::flyer ? g.cover==Cover::feathers ? 710 : 970 : 1000; }
 /// whole: false gives the bones, the clips and the size over the coarsest copy alone, many times faster.
 /// detail: how much finer the nearest copy is than the smooth body needs, each way; 1 for a phone.
 inline Body make(const Genome& g, bool whole=true, double detail=1.5) {

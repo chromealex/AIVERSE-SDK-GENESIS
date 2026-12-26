@@ -45,7 +45,8 @@ struct Mesh {
             for (int k:{a,c,b,b,c,d}) faces.push_back(std::uint16_t(k)); }
         for (std::size_t k=faces.size()-std::size_t(rows*cols*6);k<faces.size();k+=3) { auto &a=points[faces[k]], &b=points[faces[k+1]], &c=points[faces[k+2]]; const V m=cross(b.p-a.p,c.p-a.p); a.n=a.n+m; b.n=b.n+m; c.n=c.n+m; }
     }
-    void ball(V o, double r, int part, double u, double v, double spread, int n=8) { sheet(many(n,4),many(n*2,6),true,[&](double a, double b) { const double t=a*kPi, q=b*2*kPi; const V d{std::sin(t)*std::cos(q),std::sin(t)*std::sin(q),std::cos(t)}; const double c=1-std::fabs(d.z); return Point{o+d*r,{},0,part,u+d.x*spread*(c>.0 ? 1 : 1),v-d.y*spread*2}; }); }
+    /// bend: of a light, where it sits: 1 the bait on a rod, below that the share of the row it is one of; Undersea.h lets it shine by that.
+    void ball(V o, double r, int part, double u, double v, double spread, int n=8, double bend=0) { sheet(many(n,4),many(n*2,6),true,[&](double a, double b) { const double t=a*kPi, q=b*2*kPi; const V d{std::sin(t)*std::cos(q),std::sin(t)*std::sin(q),std::cos(t)}; const double c=1-std::fabs(d.z); return Point{o+d*r,{},bend,part,u+d.x*spread*(c>.0 ? 1 : 1),v-d.y*spread*2}; }); }
     /// A round limb along a curve. from, to: its bend shares; it is painted from the strip of the fins.
     template<class Way, class Thick> void limb(const Way& way, const Thick& thick, int part, double bend, int rows, int round, double shade=.2) {
         sheet(many(rows,3),many(round,3),true,[&](double a, double b) { const V p=way(a), d=creature::unit(way(std::min(a+.02,1.))-way(std::max(a-.02,0.))), u=creature::unit(cross(d,std::fabs(d.y)<.9 ? V{0,1,0} : V{1,0,0})), w=cross(d,u); const double q=b*2*kPi, r=thick(a);
@@ -124,7 +125,7 @@ inline void build(Mesh& m, const Body& B) {
             const std::size_t first=m.points.size(); m.ball({},r,8,kEyeU,kEyeV,.085); for (std::size_t k=first;k<m.points.size();++k) { auto& q=m.points[k]; q.p=at+turn({q.p.x,q.p.y,q.p.z}); q.n=turn(q.n); } const int base=int(m.points.size());
             for (const auto& q:ring.points) { const double u=q.u, far=.30+.45*u; m.points.push_back({at+turn({q.p[0]*r,q.p[1]*r,q.p[2]*r}),turn({q.n[0],q.n[1],q.n[2]}),0,0,std::clamp(t-q.p[0]*r*far/(L*B.span()),0.,1.),std::clamp(up-q.p[1]*r*far/(kPi*std::max(B.high(t),1e-6)),.02,.98)*kBody}); }
             for (std::size_t k=0;k<ring.faces.size();k+=3) for (int j:{0,side>0 ? 1 : 2,side>0 ? 2 : 1}) m.faces.push_back(std::uint16_t(base+int(ring.faces[k+std::size_t(j)]))); } };
-    const auto lights=[&](double low) { for (int i=0;i<s.organs;++i) for (int side:{1,-1}) { const double t=mix(.16,.86,(i+.5)/s.organs); const V p=B.skin(t,low*kPi); m.ball({p.x,p.y,side*std::fabs(p.z)},L*s.deep*.028*(1+.4*std::sin(i*2.1)),4,kGlowU,kGlowV,.004,4); } };
+    const auto lights=[&](double low) { for (int i=0;i<s.organs;++i) for (int side:{1,-1}) { const double t=mix(.16,.86,(i+.5)/s.organs); const V p=B.skin(t,low*kPi); m.ball({p.x,p.y,side*std::fabs(p.z)},L*s.deep*.028*(1+.4*std::sin(i*2.1)),4,kGlowU,kGlowV,.004,4,.9*(i+.5)/s.organs); } };
     switch (s.form) {
     case Form::fish: case Form::eel: {
         trunk(40,24); eyes(s.jaw>0 ? .085 : .105,.40); lights(.70);
@@ -136,7 +137,7 @@ inline void build(Mesh& m, const Body& B) {
         } else fin(m,48,5,6,0,[&](double a, double b) { const double t=mix(.16,1.,a), up=L*s.deep*(.35+.35*s.dorsal)*std::pow(std::sin(std::pow(a,.35)*kPi*.97),.5); return V{B.x(t)-L*.02*b,(B.high(t)*.95+up*b),L*s.deep*.06*std::sin(a*46)*b}; });
         for (int side:{1,-1}) { const V p=B.skin(.25,.62*kPi); paddle(m,{p.x,p.y,side*std::fabs(p.z)*.9},L*(s.form==Form::eel ? .045 : .13),L*(s.form==Form::eel ? .035 : .09),.6,.35,side,1); if (s.form==Form::fish) { const V q=B.skin(.42,.86*kPi); paddle(m,{q.x,q.y,side*std::fabs(q.z)*.8},L*.07,L*.06,.8,.9,side,1); } }
         // A rod with a light hangs before the mouth of those who wait in the dark.
-        if (s.lure>0) { const V o=B.skin(.14,0); const auto way=[&](double a) { return o+V{L*.42*a*s.lure,L*.30*s.lure*std::sin(a*kPi*.8),0}; }; m.limb(way,[&](double a) { return L*.008*(1-.5*a); },0,0,10,5); m.ball(way(1),L*.030,4,kGlowU,kGlowV,.004,6); }
+        if (s.lure>0) { const V o=B.skin(.14,0); const auto way=[&](double a) { return o+V{L*.42*a*s.lure,L*.30*s.lure*std::sin(a*kPi*.8),0}; }; m.limb(way,[&](double a) { return L*.008*(1-.5*a); },0,0,30,8); m.ball(way(1),L*.030,4,kGlowU,kGlowV,.004,14,1); }
         break; }
     case Form::whale: {
         trunk(46,28); eyes(.13,.60); lights(.62); const double x0=B.x(1);
@@ -151,13 +152,13 @@ inline void build(Mesh& m, const Body& B) {
         const double W=L*s.wide*.5, H=L*s.deep*.5; const auto lead=[&](double q) { return L*(.34-.46*std::pow(q,1.55)); }; const auto trail=[&](double q) { return L*(-.24+.10*std::sin(q*kPi)-.02*q); };
         for (int side:{1,-1}) for (int f:{1,-1}) m.sheet(m.many(22),m.many(20),false,[&](double a, double b) { const double q=a, xl=lead(q), xt=std::min(trail(q),xl-.004*L), x=mix(xl,xt,b), t=std::sin(std::pow(b,.7)*kPi), body=std::exp(-q*q*16); const double y=f*H*t*(body+.16*(1-q)); return Point{{x,y,side*W*q},{},std::max(0.,(q-.2)/.8),1,mix(.06,.9,b),(f>0 ? .46*q : 1-.46*q)*kBody}; });
         m.limb([&](double a) { return V{L*(-.22-.28*a),L*.02*std::sin(a*3),0}; },[&](double a) { return L*.016*(1-.9*a); },0,0,14,6);
-        const double r=std::max(s.eye*H,.002); for (int side:{1,-1}) { m.ball({L*.19,H*.42,side*W*.17},r,8,kEyeU,kEyeV,.085); if (s.fins>1) m.limb([&](double a) { return V{L*(.30+.14*a),-H*.2*a,side*W*(.12+.05*a)}; },[&](double a) { return L*.022*(1-.5*a); },0,0,6,6); for (int i=0;i<s.organs;++i) { const double q=(i+.7)/(s.organs+.7); m.ball({mix(lead(q),trail(q),.45),H*(std::exp(-q*q*16)+.16*(1-q))*.9,side*W*q},L*.008,4,kGlowU,kGlowV,.004,4); } } break; }
+        const double r=std::max(s.eye*H,.002); for (int side:{1,-1}) { m.ball({L*.19,H*.42,side*W*.17},r,8,kEyeU,kEyeV,.085); if (s.fins>1) m.limb([&](double a) { return V{L*(.30+.14*a),-H*.2*a,side*W*(.12+.05*a)}; },[&](double a) { return L*.022*(1-.5*a); },0,0,6,6); for (int i=0;i<s.organs;++i) { const double q=(i+.7)/(s.organs+.7); m.ball({mix(lead(q),trail(q),.45),H*(std::exp(-q*q*16)+.16*(1-q))*.9,side*W*q},L*.008,4,kGlowU,kGlowV,.004,4,.9*q); } } break; }
     case Form::jelly: {
         const double R=L*s.wide*.5, H=L*s.deep; const int lobes=6+int(d()*10); const auto bell=[&](double t, double q, double in) { const double a=t*kPi*.56, w=1+.045*std::cos(q*lobes)*step(.6,1,t); return V{R*in*std::sin(a)*w*std::cos(q),H*(std::cos(a)*in+.05),R*in*std::sin(a)*w*std::sin(q)}; };
         for (double in:{1.,.86}) m.sheet(m.many(20),m.many(48,12),true,[&](double a, double b) { return Point{bell(a,b*2*kPi,in),{},a,5,.05+.9*a,(b<.5 ? b*2 : 2-b*2)*kBody}; });
         for (int i=0;i<s.arms*3;++i) { const double q=(i+.4*d())/(s.arms*3)*2*kPi, l=(L-H)*d.in(.55,1.), turn=d()*6; const V o=bell(.98,q,.97); m.limb([&](double a) { return o+V{R*.10*std::sin(a*5+turn),-l*a,R*.10*std::cos(a*4+turn)}; },[&](double a) { return R*.013*(1-.6*a); },2,1,16,3); }
         for (int i=0;i<4;++i) { const double q=(i+.5)*kPi/2, l=(L-H)*.75; m.sheet(m.many(18),m.many(4,3),false,[&](double a, double b) { const double w=R*.24*(1-.7*a)*(b-.5), z=R*.08*std::sin(a*22+b*9); return Point{{std::cos(q)*(R*.16+z)-std::sin(q)*w,H*.30-l*a,std::sin(q)*(R*.16+z)+std::cos(q)*w},{},a,2,.02+.56*a,.70+.27*b}; }); }
-        for (int i=0;i<s.organs;++i) { const double q=2*kPi*i/s.organs; m.ball(bell(.93,q,1.01),R*.035,4,kGlowU,kGlowV,.004,4); } break; }
+        for (int i=0;i<s.organs;++i) { const double q=2*kPi*i/s.organs; m.ball(bell(.93,q,1.01),R*.035,4,kGlowU,kGlowV,.004,4,.9*(i+.5)/s.organs); } break; }
     case Form::walker: {
         const double W=L*s.wide*.5, H=L*s.deep; const auto shell=[&](double t, double q) { const double k=std::pow(std::max(0.,std::sin(std::pow(t,.75)*kPi)),.55), ridge=1+.05*std::cos(t*46); return V{L*(.34-.68*t),H*(.42+.55*k*std::max(0.,std::cos(q))*ridge-.18*k*std::max(0.,-std::cos(q))),W*k*std::sin(q)*ridge*.8}; };
         m.sheet(m.many(34,8),m.many(24,8),true,[&](double a, double b) { return Point{shell(a,b*2*kPi),{},0,0,a,(b<.5 ? b*2 : 2-b*2)*kBody}; });
@@ -165,7 +166,7 @@ inline void build(Mesh& m, const Body& B) {
             m.limb([&](double a) { return mix(mix(o,knee,a),mix(knee,foot,a),a)*1.; },[&](double a) { return L*.020*(1-.72*a); },2,1,10,6); }
         if (s.jaw>0) for (int side:{1,-1}) { const V o{L*.26,H*.40,side*W*.5}, e{L*.50,H*.30,side*W*.62}; m.limb([&](double a) { return mix(o,e,a)+V{0,H*.25*std::sin(a*kPi),side*W*.30*std::sin(a*kPi)}; },[&](double a) { return L*(.014+.034*s.jaw*std::exp(-std::pow((a-.76)/.17,2)))*(a>.97 ? .3 : 1); },0,0,14,7); }
         for (int side:{1,-1}) { m.limb([&](double a) { return V{L*(.31+.20*a),H*(.52+.55*a-.25*a*a),side*W*(.16+.45*a)}; },[&](double a) { return L*.005*(1-.7*a); },2,.5,12,3); const V e{L*.31,H*.72,side*W*.22}; m.limb([&](double a) { return mix(V{L*.27,H*.5,side*W*.16},e,a); },[&](double) { return L*.010; },0,0,3,5); m.ball(e,std::max(L*.020,.001),8,kEyeU,kEyeV,.085,6); }
-        for (int i=0;i<s.organs;++i) { const V p=shell(mix(.2,.8,(i+.5)/s.organs),0); m.ball(p,L*.012,4,kGlowU,kGlowV,.004,4); } break; }
+        for (int i=0;i<s.organs;++i) { const V p=shell(mix(.2,.8,(i+.5)/s.organs),0); m.ball(p,L*.012,4,kGlowU,kGlowV,.004,4,.9*(i+.5)/s.organs); } break; }
     case Form::squid: {
         // The cone goes first, the arms trail.
         const double head=.52; const auto prof=[&](double t) { return t<.08 ? std::sqrt(t/.08)*.35 : mix(.35,1,step(.05,.55,t))*mix(1,.62,step(.84,1,t)); }; const double R=L*s.wide*.5, x0=L*.5;
@@ -173,7 +174,7 @@ inline void build(Mesh& m, const Body& B) {
         for (int side:{1,-1}) fin(m,12,7,1,1,[&](double a, double b) { const double t=mix(.05,.52,a); return V{x0-L*head*t,0,side*(R*prof(t)*.9+L*.11*s.dorsal*std::pow(std::sin(a*kPi),.8)*b)}; });
         const double r=std::max(R*.30*s.eye/.05,.002); for (int side:{1,-1}) m.ball({x0-L*head*.93,R*.05,side*R*.62},r,8,kEyeU,kEyeV,.085);
         for (int i=0;i<s.arms;++i) { const double q=2*kPi*(i+.5)/s.arms, l=L*(1-head)*(i%4==1 ? 1. : .62), turn=d()*6; m.limb([&](double a) { const double w=R*(.40+.5*std::sin(a*kPi*.5)*(1-.5*a)); return V{x0-L*head-l*a*.98+L*.02,w*std::cos(q)+R*.12*std::sin(a*5+turn)*a,w*std::sin(q)+R*.12*std::cos(a*4+turn)*a}; },[&](double a) { return R*(.17*(1-.86*a)+.05*std::exp(-std::pow((a-.94)/.05,2))*(i%4==1)); },2,1,18,6); }
-        for (int i=0;i<s.organs;++i) for (int side:{1,-1}) { const double t=mix(.25,.9,(i+.5)/s.organs), q=side*2.2; m.ball({x0-L*head*t,R*prof(t)*std::cos(q),R*prof(t)*std::sin(q)},R*.05,4,kGlowU,kGlowV,.004,4); } break; }
+        for (int i=0;i<s.organs;++i) for (int side:{1,-1}) { const double t=mix(.25,.9,(i+.5)/s.organs), q=side*2.2; m.ball({x0-L*head*t,R*prof(t)*std::cos(q),R*prof(t)*std::sin(q)},R*.05,4,kGlowU,kGlowV,.004,4,.9*(i+.5)/s.organs); } break; }
     case Form::flower: {
         const double H=L, R=L*s.wide*.5; const auto stem=[&](double a) { return V{R*.25*std::sin(a*2.4),H*.72*a,R*.18*std::sin(a*1.7+1)}; };
         m.limb(stem,[&](double a) { return R*(.20-.07*a+.16*std::exp(-a*14)+.10*step(.86,1,a)); },0,.7,18,12); const V o=stem(1);
@@ -207,7 +208,7 @@ inline void build(Mesh& m, const Body& B) {
             m.limb([&](double a) { return mix(mix(o,knee,a),mix(knee,foot,a),a); },[&](double a) { return L*(.017*(1-.70*a)+.010*std::exp(-std::pow((a-1)/.05,2))); },2,1,14,6); }
         for (int side:{1,-1}) { const V e{a0*.86,H+h0*1.05,side*w0*.42}; m.limb([&](double a) { return mix(V{a0*.70,H+h0*.35,side*w0*.30},e,a); },[&](double) { return L*.009; },0,0,3,5); m.ball(e,std::max(L*.019,.001),8,kEyeU,kEyeV,.085,6);
             m.limb([&](double a) { return V{a0*(.82+.30*a),H-h0*.2-L*.16*a*a,side*w0*(.35-.15*a)}; },[&](double a) { return L*.011*(1-.6*a); },0,0,7,5); }
-        for (int i=0;i<s.organs;++i) { const V p=shell(mix(.2,.8,(i+.5)/s.organs),0); m.ball(p,L*.010,4,kGlowU,kGlowV,.004,4); } break; }
+        for (int i=0;i<s.organs;++i) { const V p=shell(mix(.2,.8,(i+.5)/s.organs),0); m.ball(p,L*.010,4,kGlowU,kGlowV,.004,4,.9*(i+.5)/s.organs); } break; }
     case Form::glider: {     // long stiff wings, a bladder under them that swells
         trunk(40,22); eyes(.085,.40); lights(.60);
         for (int side:{1,-1}) { const V p=B.skin(.40,.50*kPi); wing(m,{p.x,p.y,side*std::fabs(p.z)*.80},L*(.36+.10*s.dorsal),L*.12,.42,-.06,side,1); const V q=B.skin(.92,.5*kPi); paddle(m,{q.x,q.y,side*std::fabs(q.z)*.6},L*.11,L*.06,.6,0,side,6); }

@@ -1,9 +1,11 @@
 // The new ways to swim (src/Swimming.h) against the pictures of them (Undersea.h) and the way they are carried (SeaLife.h):
 //   the speed is one at which push and drag are even, a beat carries a body no farther than its wave or wing goes, each way is taken by somebody,
+//   the light of an angler hangs alone on its rod, before the mouth, where Undersea.h finds it by its bend,
 //   a glider goes down and up and never through the bed, the feet of a strider stand still on it.
 #include "SeaLife.h"
 #include "SeaMade.h"
 #include <cstdio>
+#include <cstring>
 #include <set>
 
 namespace { int failed=0; void check(bool ok, const std::string& what) { std::printf("%s %s\n",ok ? "ok  " : "FAIL",what.c_str()); failed+=!ok; } }
@@ -36,5 +38,8 @@ int main() {
         else { if (!first) { const double d=planet::length(at-last); double turn=q.phase-phase; if (d<.5 && turn>=0) { gone+=d; beats+=turn/(2*planet::kPi)*q.size; } } first=false; last=at; phase=q.phase; } } }
     std::printf("     the glider between %.1f and %.1f m, %d turns; the ribbon %.1f m in %.1f beats of its length\n",low,high,turns,gone,beats);
     check(high-low>15 && turns>=2,"a glider goes down and up"); check(low>bed && high<0,"and stays in the water"); check(beats>0 && std::fabs(gone/beats/(r.speed/r.beat)-1)<.1,"a ribbon goes as far as its beats carry it");
+    { namespace S=aiverse::genesis::waters; const auto baits=[](double lure) { S::Shape s; s.form=S::Form::fish; s.seed=77; s.length=.8; s.deep=.6; s.wide=.42; s.lure=lure; s.organs=lure>0 ? 0 : 9; const auto m=S::model(s); std::uint32_t n=0, nv=0; std::memcpy(&n,m.bin.data(),4); std::memcpy(&nv,m.bin.data()+4,4);
+            int bait=0, lights=0; for (std::uint32_t q=0;q<nv;++q) { const auto* o=m.bin.data()+4+12*std::size_t(n)+std::size_t(q)*16; std::int16_t v[4]; std::memcpy(v,o,8); if (o[11]==4) { ++lights; bait+=v[3]>32700; } } return std::pair{bait,lights}; };
+        const auto rod=baits(1), row=baits(0); check(rod.first>100 && rod.first==rod.second,"an angler has one round light"); check(row.second>0 && row.first==0,"lights along the side are no bait"); }
     return failed!=0;
 }

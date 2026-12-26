@@ -523,6 +523,11 @@ foreach(mode IN ITEMS 0 1)
         add_test(NAME people_${what} COMMAND people_${what})
         set_tests_properties(people_${what} PROPERTIES TIMEOUT 300)
     endforeach()
+    # The room inside the skin of a drawn beast against the weight on its card (fits() in src/Bestiary.h).
+    add_executable(body_weight tests/BodyWeight.cpp)
+    target_link_libraries(body_weight PRIVATE Threads::Threads)
+    add_test(NAME body_weight COMMAND body_weight)
+    set_tests_properties(body_weight PROPERTIES TIMEOUT 300 PROCESSORS 4)
     # Who is told of in a history is who a visitor sees there (src/Kinfolk.h).
     add_executable(kinfolk tests/Kinfolk.cpp)
     add_test(NAME kinfolk COMMAND kinfolk)

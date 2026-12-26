@@ -89,6 +89,10 @@ inline double unlike(const creature::Genome& a, const creature::Genome& b, doubl
         +.16*no(a.tailForm==b.tailForm)+.14*no(a.nip==b.nip)+.12*on(a.comb,b.comb)+.10*on(a.spade,b.spade)+.10*on(a.probe,b.probe)+.20*on(a.web,b.web)+.10*on(a.gills,b.gills)+.35*on(a.coil,b.coil)+.08*on(a.brood,b.brood); }
 
 /// What everybody notices the world with (Senses.h), from the light and air of the planet, the land it lives in, who hunts it and what it eats. The first of its line handed down how many eyes there may be; a pair that does not pay is lost.
+/// The food of the land says how much a kind weighs, its forebears how it is built, and both together how large it is: as large as so much flesh of that shape. What floats is weighed by its gas, a ball that the wind drives is hollow.
+// GIVEN(body): the share of its weight that a flyer has beside its wings.
+inline constexpr double kBody=.85;
+inline void fits(Species& s) { auto& c=s.genome; if (s.way>=Way::folk || c.guise || c.roll==2) return; const double room=creature::bulk(c), body=c.plan==Plan::flyer ? kBody : 1; if (room>0) creature::sized(c,std::cbrt(s.massKg*body/(creature::density(c)*room))); }
 inline void feel(std::vector<Species>& all, const Input& in) {
     using namespace creature; const auto& env=in.planet.env; const double G=double(env.gravity_mg)/1000; const auto sky=upright::ground(in.planet,in.airKg);
     const auto swift=[](const Species& s) { return s.genome.speed*(s.top>0 ? 1.4 : 3.2); }; const auto meet=[](const Species& a, const Species& b) { return a.realm<0 || b.realm<0 || (a.realm==b.realm && a.zone==b.zone); };
@@ -385,7 +389,7 @@ inline std::vector<Species> make(const Input& in, int most) {
     if (in.small) { all.insert(all.begin(),nests(in)); for (int guise=4;guise;--guise) all.insert(all.begin(),leafEared(in,guise)); for (int i=0;i<4;++i) for (int j=0;j<4;++j) if (i!=j) all[std::size_t(i)].with.push_back(j); }
     if (in.folk) { for (auto& s:all) if (s.way==Way::small && s.kin==Kin::none) s.trees.hi=1; if (in.homes) all.insert(all.begin(),homes(in)); all.insert(all.begin(),people(in)); }       // under closed crowns there is room for the small ones
     // Grazers of one land go together.
-    const auto done=[&] { builds::strange(in,all); feel(all,in); const auto kin=kindredFor(in,all,&atlas); const int from=int(all.size()); for (int i=0;i<int(kin.size());++i) { all.push_back(kin[std::size_t(i)]); for (int j=0;j<int(kin.size());++j) if (i!=j) all.back().with.push_back(from+j); } return all; };      // a people last, so that nobody else changes a number
+    const auto done=[&] { builds::strange(in,all); for (auto& s:all) fits(s); feel(all,in); const auto kin=kindredFor(in,all,&atlas); const int from=int(all.size()); for (int i=0;i<int(kin.size());++i) { all.push_back(kin[std::size_t(i)]); for (int j=0;j<int(kin.size());++j) if (i!=j) all.back().with.push_back(from+j); } return all; };      // a people last, so that nobody else changes a number
     const std::size_t known=all.size();
     for (std::size_t i=0;i<known;++i) for (std::size_t j=0;j<known;++j) if (i!=j && all[i].way<Way::folk && all[j].way<Way::folk && !all[i].hunts && !all[j].hunts && all[i].low==0 && all[j].low==0 && all[i].warm.lo==all[j].warm.lo && all[i].cover.hi==all[j].cover.hi) all[i].with.push_back(int(j));
     // The kinds of every part of the planet. Their forebears are those of the whole planet, changed: the same eyes, other legs, heads and colours.
