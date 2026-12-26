@@ -9,6 +9,9 @@
 //   wits             a brain as large as Thought.h finds best for such a body in such a place. What it costs is counted by Descent.h, what it brings, share^A (1 - share / purse), comes as food:
 //                    whoever plans finds more of it.
 //
+//   working limbs    a limb that cannot fold brings nothing near, a leg without a knee costs more to swing, eyes guide the hand, roots do not grow through each other, and what does no work is lost
+//                    as soon as losing it costs nothing. A branch that loses its hands comes to no people: then it was another branch, or nobody.
+//
 // So a body with free limbs is worth more than one without, a small mouth costs less than before, and a large brain pays if there is something to hold. What comes of it is not known
 // beforehand: nothing here asks for two legs, a face, hair or a hand. The kind belongs to the planet and is the same for all who come there; the last stretch has luck of its own,
 // so that every visitor meets another people of the same kin.
@@ -23,14 +26,17 @@ namespace aiverse::genesis::becoming {
 using embryo::Genome; using embryo::Small; using descent::Trait; using soma::V;
 
 /// What came of it. from: the kind in the tree; tried, kept: children; hands: chains of the limbs that hold and do not carry; lost: what of a find is gone in the next generation.
-struct People { bool present=false, thinks=false; int from=-1, place=0; thought::No no=thought::No::nobody; Genome genome; Trait trait; soma::Kind kind; thought::Wit wit; soma::Body body; soma::Kind before; double worth=0, was=0, gained=0, kinWorth=0, brings=0; long tried=0, kept=0; std::vector<int> hands; };
+struct People { descent::Kin kin; bool present=false, thinks=false; int from=-1, place=0; thought::No no=thought::No::nobody; Genome genome; Trait trait; soma::Kind kind; thought::Wit wit; soma::Body body; soma::Kind before; double worth=0, was=0, gained=0, kinWorth=0, brings=0; long tried=0, kept=0; std::vector<int> hands; };
 
-/// GIVEN(stretch): the last stretch lasts as long as Thought.h gives a paw to become a hand, million years; it takes as many children as Descent.h tried for one kind in that time.
-inline constexpr double kStretchMy=20;
-inline long stretch(const descent::Descent& d, const soma::Tree& t) { return std::max(1L,std::lround(kStretchMy*double(d.tries)/std::max<double>(1,double(d.living.size()))/std::max(1.,t.ageMy))); }
+/// GIVEN(stretch): so many children are tried on the last stretch. Descent.h tries some fifty for one kind in the twenty million years that Thought.h gives a paw to become a hand, and leaves its
+/// kinds half done; three thousand is where most stop getting better, and what holds them back then is what holds a kind together (`akin` in people()), not the count.
+inline constexpr long kStretch=3000;
 
 /// GIVEN(reflex): with a hundredth of its power a brain keeps the body going and finds out nothing: from there on wits pay.
 inline constexpr double kReflex=.01;
+
+/// GIVEN(hand): whoever holds half as well as a hand can work with things.
+inline constexpr double kHand=.5;
 
 class Line {
 public:
@@ -40,16 +46,29 @@ public:
             for (std::size_t f=0;f<std::size_t(descent::flesh);++f) if (const double gives=d.world.places[std::size_t(place)].gives[f];gives>0) base_[f]=std::min(1.,base_[f]+k.many*k.diet[f]*descent::eats(k.trait,int(f),base_[f])/gives); } }
 
     /// A body in its place with whatever it can do with things in its hands: ln of the grown children each leaves, as Descent.h counts them.
-    struct Try { descent::Kin kin; soma::Kind kind; thought::Wit wit; double brings=0, prey=0, killed=0, worth=-99; };
+    struct Try { int parts=0; double crowd=0; descent::Kin kin; soma::Kind kind; thought::Wit wit; double brings=0, prey=0, killed=0, worth=-99; };
     Try weigh(Genome g) {
-        Try o; auto& k=o.kin; k.place=where_; k.number=0; k.parent=-1; k.many=1; const auto& at=world_.world.places[std::size_t(where_)]; { const embryo::Whole G(g); embryo::grow(g,G,body_); k.genome=g; k.trait=descent::judge(world_.world,at,body_,G); }
+        Try o; auto& k=o.kin; k.place=where_; k.number=0; k.parent=-1; k.many=1; { embryo::grow(g,embryo::Whole(g),body_); k.genome=g; k.trait=judged(g); }
         meet(o); k.worth=eaten(o); if (k.worth<=-19) return o; one_.living[0]=k; o.kind=descent::tree(one_).kinds[0];
         // The brain follows what there is to think about, by Thought.h: the best share of its power is purse A / (1 + A). Where finds gather tools open the food and all help with the young.
-        const double grip=thought::hold(o.kind); double A=thought::pays(o.kind,place_,thought::hard(o.kind,place_,grip),grip), purse=thought::kPurse; o.wit=thought::wit(o.kind,place_,purse*A/(1+A),grip,how_);
+        const double grip=deft(o.kind); o.parts=body_.n; o.crowd=crowd(); double A=thought::pays(o.kind,place_,thought::hard(o.kind,place_,grip),grip), purse=thought::kPurse; o.wit=thought::wit(o.kind,place_,purse*A/(1+A),grip,how_);
         if (o.wit.lost<thought::kGather) { A=thought::pays(o.kind,place_,std::max(.92,o.wit.hard),grip); purse*=thought::kShared; o.wit=thought::wit(o.kind,place_,purse*A/(1+A),grip,how_); o.wit.thinks=o.wit.lost<thought::kGather; }
-        g.g[embryo::gBrain]=std::int8_t(std::clamp(int(std::lround(127*o.wit.brainKg/(.06*embryo::power(k.trait.kg,.75)))),1,127)); k.genome=g; k.trait=descent::judge(world_.world,at,body_,embryo::Whole(g)); o.kind.life.brainKg=k.trait.brainKg; o.kind.life.fieldW=k.trait.needW; o.kind.life.restW=k.trait.restW;
+        g.g[embryo::gBrain]=std::int8_t(std::clamp(int(std::lround(127*o.wit.brainKg/(.06*embryo::power(k.trait.kg,.75)))),1,127)); k.genome=g; k.trait=judged(g); o.kind.life.brainKg=k.trait.brainKg; o.kind.life.fieldW=k.trait.needW; o.kind.life.restW=k.trait.restW;
         o.brings=std::max(0.,A*dmath::log(std::max(o.wit.share,kReflex)/kReflex)+dmath::log(std::max(.05,1-o.wit.share/purse))); armed(k.trait,grip*(1-o.wit.lost),dmath::exp(o.brings)); meet(o); o.prey*=dmath::exp(o.brings); count(o); return o; }
-    void count(Try& o) { o.kin.worth=eaten(o); o.worth=o.kin.worth; }
+    /// Descent.h judges it, and one thing more. GIVEN(stiff): legs without a knee cannot be drawn up as they swing, so a way costs up to a quarter more, by the share of such legs; by people who walk with a knee in plaster.
+    Trait judged(const Genome& g) {
+        Trait t=descent::judge(world_.world,world_.world.places[std::size_t(where_)],body_,embryo::Whole(g)); int legs=0, stiff=0; for (int i=0;i<body_.limbCount;++i) if (t.steps>>i&1) { ++legs; stiff+=!folds(i); } if (t.stands && legs) t.needW+=.25*stiff/legs*t.cost*t.kg*t.go; return t; }
+    /// Whether a limb has a joint on its way, or bends all along.
+    bool folds(int i) const { const auto& l=body_.limbs[std::size_t(i)]; return l.links>1 || body_.bits[std::size_t(l.first)].q<=.01; }
+    /// Two limbs cannot grow out of one place: how much their roots run into each other, in roots. GIVEN(crowd): a root wholly inside another costs three tenths of the children, for neither swings freely.
+    double crowd() const {
+        double all=0; for (int i=0;i<body_.limbCount;++i) for (int j=0;j<i;++j) { const auto &a=body_.bits[std::size_t(body_.limbs[std::size_t(i)].first)], &b=body_.bits[std::size_t(body_.limbs[std::size_t(j)].first)]; const double r=descent::detail::radius(a)+descent::detail::radius(b), far=soma::len(a.a-b.a); if (far<r) all+=(r-far)/r; } return all; }
+    /// Whether a limb gets to the mouth and past the body it grows from, 0..1: a stub grasps what is under it and no more.
+    double far(int i) const { const auto& l=body_.limbs[std::size_t(i)]; const auto& root=body_.bits[std::size_t(l.first)]; return std::min(1.,l.length/std::max(soma::len(root.a-body_.bits[0].a),2*descent::detail::radius(body_.bits[std::size_t(l.row)]))); }
+    /// How well it works with its best limb: Thought.h's hold, of which half is left to one that cannot fold (what it holds it cannot bring near, only swing about) and half to who does not see what it does. GIVEN(deft): the halves.
+    double deft(const soma::Kind& k) const {
+        double best=0; auto one=k; for (std::size_t i=0;i<k.limbs.size() && int(i)<body_.limbCount;++i) { if (!thought::spares(k,k.limbs[i])) continue; one=k; for (std::size_t j=0;j<one.limbs.size();++j) if (j!=i) { one.limbs[j].tips=1; one.limbs[j].bends=false; } best=std::max(best,thought::hold(one)*(folds(int(i)) ? 1 : .5)*far(int(i))); } return best*(k.eyes ? 1 : .5); }
+    void count(Try& o) { o.kin.worth=eaten(o); o.worth=o.kin.worth-.3*o.crowd; }
     /// Whoever does well grows in number until its food feeds each no better than it must: what it lives from goes down, the rest stays as the others left it.
     void settle(Try& o) {
         const auto at=[&](double many) { many_=many; for (std::size_t f=0;f<left_.size();++f) left_[f]=1/(1+many_*load_[f]); count(o); return o.kin.worth; };
@@ -99,24 +118,51 @@ inline void skulled(People& p) {
     const double wide=.5*(r.wideA+r.wideB), high=.5*(r.highA+r.highB), area=(brain/skeleton::kFlesh+wall/std::max(r.dense,skeleton::kFlesh))/L/soma::kPi+wide*high; double w=wide, h=high; (w<h ? w : h)=std::min(std::max(w,h),area/std::max(w,h)); const double k=std::sqrt(area/(w*h)); w*=k; h*=k;
     r.wideA*=w/wide; r.wideB*=w/wide; r.highA*=h/high; r.highB*=h/high; for (auto& q:b.senses) if (q.rod==rod && q.what==soma::Feels::light) { const V from=q.at-r.centre; q.at=q.at+r.side*(soma::dot(from,r.side)*(w/wide-1))+r.up*(soma::dot(from,r.up)*(h/high-1)); } }
 
-/// Which branch came to think is history: had it begun again, another might have. Of the living kinds each has a chance by the square of how much its young take over from their elders
-/// (GIVEN(branch)), and where some do think, only those. who: the luck of a visitor; 0: no luck, the one that Thought.h finds.
-inline thought::Mind branch(const soma::Tree& tree, const thought::Place& place, std::uint64_t who) {
+/// Hands at rest. Flesh.h holds free limbs as they grew, stretched out; a limb with joints costs least to hold bent, its elbow below it and its end before the body, where the eyes and the mouth are.
+/// Everything fixed to a rod goes with it. GIVEN(rest): the end lies at .72 of the length from the root, half outwards, the rest ahead and down.
+inline void rested(People& p) {
+    auto& b=p.body; const auto unit=soma::unit; double floor=1e18; for (const auto& r:b.rods) floor=std::min({floor,r.a.y,r.b.y}); V ahead=b.mouth.look; ahead.y=0; ahead=soma::len(ahead)<.2 ? V{0,0,1} : unit(ahead);
+    for (const int chain:p.hands) {
+        std::vector<int> line; for (int i=0;i<int(b.rods.size());++i) if (b.rods[std::size_t(i)].chain==chain && b.rods[std::size_t(i)].order==1) line.push_back(i); const std::size_t n=line.size(); if (n<2) continue;
+        const auto in=[&](int i) { return i>=0 && b.rods[std::size_t(i)].chain==chain; }; if (std::any_of(b.ground.begin(),b.ground.end(),[&](const soma::Touch& t) { return in(t.rod); }) || std::any_of(b.membranes.begin(),b.membranes.end(),[&](const soma::Membrane& m) { return std::any_of(m.rods.begin(),m.rods.end(),in); })) continue;
+        std::vector<V> at(n+1); std::vector<double> L(n); double all=0; for (std::size_t j=0;j<n;++j) { const auto& r=b.rods[std::size_t(line[j])]; at[j]=r.a; at[j+1]=r.b; L[j]=soma::len(r.b-r.a); all+=L[j]; }
+        const auto& seat=b.rods[std::size_t(b.rods[std::size_t(line[0])].parent)]; V out=at[0]-seat.centre; out.y=0; out=soma::len(out)<1e-9 ? ahead : unit(out); V to=at[0]+unit(out*.5+ahead*.6+V{0,-.35,0})*(.72*all); to.y=std::max(to.y,floor+.15*all); if (soma::len(to-at[0])>.95*all) continue;
+        double gone=0; for (std::size_t j=1;j<=n;++j) { gone+=L[j-1]; const double f=gone/all; at[j]=at[0]+(to-at[0])*f+(V{0,-.8,0}+out*.35)*(all*.45*dmath::sin(soma::kPi*f)); }
+        const V root=at[0]; for (int round=0;round<30;++round) { at[n]=to; for (std::size_t j=n;j-->0;) at[j]=at[j+1]+unit(at[j]-at[j+1])*L[j]; at[0]=root; for (std::size_t j=0;j<n;++j) { at[j+1]=at[j]+unit(at[j+1]-at[j])*L[j]; at[j+1].y=std::max(at[j+1].y,floor+b.rods[std::size_t(line[j])].highB); } }
+        struct Turn { V from, to, k; double c=1, q=0; V way(V x) const { return x*c+soma::cross(k,x)+k*(soma::dot(k,x)*q); } V spot(V x) const { return to+way(x-from); } }; std::vector<Turn> turns(b.rods.size()); std::vector<char> moved(b.rods.size(),0);
+        for (std::size_t j=0;j<n;++j) { const auto& r=b.rods[std::size_t(line[j])]; Turn t; t.from=r.a; t.to=at[j]; const V u=unit(r.b-r.a), v=unit(at[j+1]-at[j]); t.c=soma::dot(u,v); if (t.c<-.999) t.c=1; else { t.k=soma::cross(u,v); t.q=1/(1+t.c); } turns[std::size_t(line[j])]=t; moved[std::size_t(line[j])]=1; }
+        for (std::size_t i=0;i<b.rods.size();++i) if (in(int(i)) && !moved[i] && moved[std::size_t(b.rods[i].parent)]) { turns[i]=turns[std::size_t(b.rods[i].parent)]; moved[i]=1; }
+        for (std::size_t i=0;i<b.rods.size();++i) if (moved[i]) { auto& r=b.rods[i]; const auto& t=turns[i]; const V side=t.way(r.side); r.a=t.spot(r.a); r.b=t.spot(r.b); r.centre=t.spot(r.centre); const V way=unit(r.b-r.a); r.side=unit(side-way*soma::dot(side,way)); const V up=soma::cross(way,r.side); r.up=soma::dot(up,t.way(r.up))<0 ? up*-1 : up; r.axis=t.way(r.axis); }
+        for (auto& m:b.muscles) { if (m.from>=0 && moved[std::size_t(m.from)]) m.start=turns[std::size_t(m.from)].spot(m.start); if (m.to>=0 && moved[std::size_t(m.to)]) m.end=turns[std::size_t(m.to)].spot(m.end); } for (auto& q:b.senses) if (moved[std::size_t(q.rod)]) { q.at=turns[std::size_t(q.rod)].spot(q.at); q.look=turns[std::size_t(q.rod)].way(q.look); } }
+    b.centre={}; for (const auto& r:b.rods) b.centre=b.centre+r.centre*(r.mass/b.mass); V lo{1e18,1e18,1e18}, hi=lo*-1; for (const auto& r:b.rods) for (const V q:{r.a,r.b}) { const double w=std::max(r.wideB,r.highB); lo={std::min(lo.x,q.x-w),std::min(lo.y,q.y-w),std::min(lo.z,q.z-w)}; hi={std::max(hi.x,q.x+w),std::max(hi.y,q.y+w),std::max(hi.z,q.z+w)}; } b.width=hi.x-lo.x; b.height=hi.y-std::max(lo.y,floor); b.length=hi.z-lo.z; }
+
+/// How well a kind could take to work at all, 0..1: whether it holds, whether one limb holds while another works, and whether it gets anywhere with what it carries.
+/// GIVEN(carries): 3 m/s at a run is halfway there; who swims carries as well.
+inline double apt(const soma::Kind& k) { const double pace=std::max({k.life.run,k.life.swim,k.life.fly}); return thought::hold(k)*thought::both(k)*pace/(pace+3); }
+/// Which branch came to think is history: had it begun again, another might have. Of the living kinds that hold at least half as well as a hand (kHand) each has a chance by the square of how much its young
+/// take over from their elders and of how apt it is (GIVEN(branch)), and where some do think, only those. who: the luck of a visitor; 0: no luck, the one that Thought.h finds. Where nobody has a limb to hold with there is no people: No::hands.
+inline thought::Mind branch(const soma::Tree& tree, const thought::Place& place, std::uint64_t who, const std::vector<int>& not_={}) {
     auto first=thought::find(tree,place); if (!who || first.kind<0) return first; auto one=tree; for (auto& k:one.kinds) k.alive=false; std::vector<std::pair<double,thought::Mind>> all; double sum=0; bool some=first.present;
-    for (std::size_t i=0;i<tree.kinds.size();++i) { if (!tree.kinds[i].alive) continue; one.kinds[i].alive=true; auto m=thought::find(one,place); one.kinds[i].alive=false; if (m.kind!=int(i) || m.present!=some) continue; const double w=m.wit.taught*m.wit.taught; sum+=w; all.push_back({w,std::move(m)}); }
-    embryo::Dice dice(who^0x6272616e6368ull); double at=dice.roll()*sum; for (auto& [w,m]:all) if ((at-=w)<=0) return m; return first; }
+    for (std::size_t i=0;i<tree.kinds.size();++i) { if (!tree.kinds[i].alive || thought::hold(tree.kinds[i])<kHand || std::find(not_.begin(),not_.end(),int(i))!=not_.end()) continue; one.kinds[i].alive=true; auto m=thought::find(one,place); one.kinds[i].alive=false; if (m.kind!=int(i) || m.present!=some) continue; const double w=m.wit.taught*apt(tree.kinds[i]); sum+=w*w; all.push_back({w*w,std::move(m)}); }
+    if (all.empty() || sum<=0) { if (!some) { first.kind=-1; first.no=thought::No::hands; } return first; }
+    embryo::Dice dice(who^0x6272616e6368ull); double at=dice.roll()*sum; for (auto& [w,m]:all) if ((at-=w)<=0) return m; return all.back().second; }
 
 /// who: the luck of this visitor. mind: what thought::find() said of the tree of `d`.
 inline People people(const descent::Descent& d, const soma::Tree& tree, const thought::Mind& mind, const thought::Place& place, std::uint64_t who, long children=0) {
-    People o; if (mind.kind<0 || std::size_t(mind.kind)>=tree.kinds.size()) return o; o.from=tree.kinds[std::size_t(mind.kind)].number; const auto* kin=descent::kin(d,o.from); if (!kin) return o;
+    People o; o.no=mind.no; if (mind.kind<0 || std::size_t(mind.kind)>=tree.kinds.size()) return o; o.from=tree.kinds[std::size_t(mind.kind)].number; const auto* kin=descent::kin(d,o.from); if (!kin) return o;
     auto how=thought::Pack::loose; for (int i:mind.line) { const auto r=tree.kinds[std::size_t(i)].realm; if (r==soma::Realm::air) how=thought::Pack::closest; else if (how==thought::Pack::loose && (r==soma::Realm::crowns || r==soma::Realm::bed)) how=thought::Pack::close; }
     o.no=mind.no; o.place=kin->place; auto line=std::make_unique<Line>(d,place,how,o.place,o.from); embryo::Dice dice(who^0x6265636f6d696e67ull);
-    auto best=line->weigh(kin->genome); line->settle(best); o.was=best.worth; o.before=best.kind; if (best.worth<=-19) return o;
+    auto best=line->weigh(kin->genome); line->settle(best); o.was=best.worth; o.before=best.kind; o.wit=best.wit; if (best.worth<=-19) return o; if (best.wit.grip<.5*kHand) { o.no=thought::No::hands; return o; }      // too far from work to begin with
     // Whoever eats otherwise or is five times as heavy is another kind, by the measure of Descent.h, and not this people.
     const auto start=best.kin; const auto akin=[&](const descent::Kin& k) { double ab=0, a=0, b=0; for (std::size_t f=0;f<k.diet.size();++f) { ab+=k.diet[f]*start.diet[f]; a+=k.diet[f]*k.diet[f]; b+=start.diet[f]*start.diet[f]; } return ab>=.7*std::sqrt(a*b) && std::fabs(dmath::log(k.trait.kg/start.trait.kg))<=1.6; };
-    if (children<=0) children=stretch(d,tree); for (long i=0;i<children;++i) { const auto g=embryo::child(best.kin.genome,dice); const double luck=.002*dice.roll(); if (g==best.kin.genome) continue; ++o.tried; auto t=line->weigh(g); if (t.worth>best.worth-luck && akin(t.kin)) { o.gained+=t.worth-best.worth; best=std::move(t); line->settle(best); ++o.kept; } }
-    o.present=best.worth>-19; o.genome=best.kin.genome; o.trait=best.kin.trait; o.kind=best.kind; o.wit=best.wit; o.thinks=o.wit.thinks; o.worth=best.worth; o.kinWorth=best.kin.worth; o.brings=best.brings; for (const auto& l:o.kind.limbs) if (thought::spares(o.kind,l) && (l.tips>1 || l.bends) && thought::strength(o.kind,l)>.5) o.hands.push_back(l.chain);
-    o.body=descent::body(d.world,o.place,o.genome); o.body.species=o.from; o.body.parent=o.from; skulled(o); handed(o,who); return o; }
+    if (children<=0) children=kStretch; for (long i=0;i<children;++i) { const auto g=embryo::child(best.kin.genome,dice); const double luck=.002*dice.roll(); if (g==best.kin.genome) continue; ++o.tried; auto t=line->weigh(g); if (t.worth>best.worth-(t.parts<=best.parts ? luck : -1e-6) && akin(t.kin)) { o.gained+=t.worth-best.worth; best=std::move(t); line->settle(best); ++o.kept; } }
+    o.present=best.worth>-19; o.genome=best.kin.genome; o.trait=best.kin.trait; o.kind=best.kind; o.kin=*kin; o.kin.genome=o.genome; o.kin.trait=best.kin.trait; o.kin.diet=best.kin.diet; o.wit=best.wit; o.thinks=o.wit.thinks; o.worth=best.worth; o.kinWorth=best.kin.worth; o.brings=best.brings; for (const auto& l:o.kind.limbs) if (thought::spares(o.kind,l) && (l.tips>1 || l.bends) && thought::strength(o.kind,l)>.5 && l.length>.12*std::cbrt(o.kind.mass/1000)) o.hands.push_back(l.chain);
+    if (o.hands.empty() || o.wit.grip<kHand) { o.present=o.thinks=false; o.no=thought::No::hands; return o; }
+    o.body=descent::body(d.world,o.place,o.genome); o.body.species=o.from; o.body.parent=o.from; skulled(o); rested(o); handed(o,who); return o; }
+
+/// The people of a visitor. A branch that lost its hands on the way, because on its land they were worth less than they cost, is not the one that came to work: then it was another. None of the first six: nobody on this planet.
+inline People arise(const descent::Descent& d, const soma::Tree& tree, const thought::Place& place, std::uint64_t who, long children=0) {
+    People p; std::vector<int> not_; for (int i=0;i<6;++i) { const auto mind=branch(tree,place,who,not_); if (mind.kind<0) break; p=people(d,tree,mind,place,who,children); if (p.present) return p; not_.push_back(mind.kind); if (!who) break; } if (p.no==thought::No::none) p.no=thought::No::hands; return p; }
 
 // ---- What the rest of the engine asks of a people, read off the body and its days --------------------------------------------------------------------------
 /// How hard its hands hold together, N.
