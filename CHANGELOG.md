@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- The walls of found houses have no tears where a skin bends or widens sharply: the hollow keeps off what is outside (`skins::Sealed` in `src/SkinsCast.h`).
 - Nothing drawn beforehand stands in a town of a people with houses of its own: the great caps, pods, spires and jars of its districts are gone, and up to 5200 of its own houses stand there (`Found::into`). The button of a settlement brings the houses of the visitor's people, marked ground or houses found beforehand until then, never drawn ones (`folktown()`).
 - The houses of a visitor's people are looked for by the weight, height and history of that people (`homes_people` in `Homes.cpp`, `kRules` 11), and until the first is found houses reckoned beforehand for the planet stand there (`examples/world/ready`, `tools/world/ready.mjs`).
 - A house of its own on a slope looks for gentler ground a few steps away, and is not built where it is steep all round (`Found::into` with `drop`, `kGentle`, `kCliff`).
