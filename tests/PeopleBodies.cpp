@@ -2,6 +2,7 @@
 // the bodies they raise are whole, stand on their ground and can feel and speak in the way their place allows.
 #include "../src/Bestiary.h"
 #include <cstdio>
+#include <set>
 using namespace aiverse::genesis; using minds::Home; using minds::Speech;
 static int failed=0;
 #define CHECK(x) do { if (!(x)) { std::printf("line %d: %s\n",__LINE__,#x); ++failed; } } while (0)
@@ -27,5 +28,14 @@ int main() {
     int winged=0; for (std::uint64_t k=1;k<=60 && winged<4;++k) { auto in=input(.35,20,2.5,.25,.4,k*49979687); in.strange=false; in.upright=true; for (const auto& s:bestiary::kindredFor(in)) { const auto b=creature::make(s.genome); const creature::Clip* fly=nullptr; int flights=0; for (const auto& c:b.clips) if (c.name=="Fly") { fly=&c; ++flights; } CHECK(flights==(s.genome.wings>0)); if (!fly) continue; winged+=s.genome.guise==creature::hominid::Man;
         const double H=s.genome.trunk; CHECK(fly->turns.size()==b.bones.size()); for (const auto& bone:fly->turns) for (const auto& q:bone) CHECK(std::fabs(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w-1)<1e-6); for (const auto& r:fly->root) CHECK(r.y>.25*H); } }
     CHECK(winged>=2);
+    // Hot, dark and under nine bars, where the beasts are built in a ring: no eyes, a crust of slabs that shares the whole body, slits it hears with, limbs all alike, and a gait that sinks on every footfall.
+    minds::Forebear beast; beast.kind=minds::Forebear::radial; beast.legs=5; beast.eyes=0; const std::vector<minds::Forebear> ringed(6,beast);
+    int stone=0, blind=0; for (std::uint64_t k=1;k<=200 && stone<3;++k) { auto in=input(1.45,58,9,.025,.28,k*104729); in.planet.env.light_permille=60; in.airKg=7.6; const auto seed=own::seed(in.seed,in.who); const auto m=minds::look(in.planet,seed,in.starK,in.ageGyr,in.airKg,ringed,in.world); if (!m.present || !(m.rock>0 && m.alike && m.axis==0)) continue; if (stone==2 && !blind && m.eyes>0) continue;
+        const auto s=bestiary::strangeOf(in,m,upright::look(in.planet,seed,in.starK,in.ageGyr,in.airKg),creature::hominid::Man); ++stone; blind+=m.eyes==0; CHECK(m.legs+m.arms>=5);
+        const auto b=creature::make(s.genome); const double H=s.genome.trunk; std::set<int> slabs; int slits=0; double low=1e9; for (const auto& q:b.copies.front()) { slits+=q.limb==creature::hominid::kDrum; if (q.limb<creature::hominid::kStone || q.limb>=creature::hominid::kStone+1000) continue; slabs.insert(q.limb); for (const auto& p:q.points) low=std::min(low,p.p.y); }
+        CHECK(slabs.size()>60 && (m.eyes>0 || slits>=4) && low>-.03*H && low<.03*H);
+        for (const auto& c:b.clips) { CHECK(c.turns.size()==b.bones.size()); for (const auto& bone:c.turns) for (const auto& q:bone) CHECK(std::fabs(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w-1)<1e-6);
+            if (c.name=="Walk") { double lo=1e9, hi=-1e9; for (const auto& r:c.root) { lo=std::min(lo,r.y); hi=std::max(hi,r.y); } CHECK(hi-lo>.004*H && hi-lo<.12*H); } } }
+    CHECK(stone==3 && blind>=1);
     CHECK(tall>=2 && tiny>=3); std::printf("people bodies: %d peoples, %d tall at 0.2 g, %d tiny at 3 g, %d faults\n",peoples,tall,tiny,failed); return failed!=0;
 }

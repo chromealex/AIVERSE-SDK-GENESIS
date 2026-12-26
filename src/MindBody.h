@@ -21,6 +21,7 @@ struct Strangers : Maker {
 
     // ---- a body of stone: MindStone.h
     struct Limb { Leg leg; int far=-1, thumb=-1; V way, out; }; std::vector<Limb> ring_; const bool stone=ofStone(w); int slabs_=0; double low_=0, wide_=0, thick_=0;
+    void sleeve(Dice& d, V a, V b, V out, int own, const std::function<double(double)>& radius, const std::function<double(double)>& from, const std::function<double(double)>& to, int around, int along, double T0, double gap, int fine); void slit(Dice& d, const std::function<V(double,double,double)>& place, double T, int own, int ribs=3);
     void slab(const std::vector<P2>& cell, const std::function<V(double,double,double)>& on, double T, int own, int around, Dice& d, double tilt); double girth_(double q) const;
     void stoneStem(); void stoneLimbs(); void stoneCrust(); void stand_(Clip& c, int k, V shift, Q lean_, const std::vector<V>& moved, const std::vector<char>& grounded) const; void open_(Clip& c, int k, int i, double a) const; void stoneStep(const char* name); void stoneIdle();
 
@@ -143,7 +144,7 @@ struct Strangers : Maker {
         for (int i=0;i<w.leaves;++i) { const double a=i*2.399963, q=(i+.5)/w.leaves, e=mix(1.35,.10,q); const V n{std::sin(a)*std::cos(e),std::sin(e),std::cos(a)*std::cos(e)}; if (n.z>.35 && e<.75) continue; const V p=settle(mid+n*(.45*s)+V{0,0,-.05*s},-.02*s); const double L=(.42+.30*q)*s*d.in(.85,1.2); blade(p,n+V{0,.35,0},unit(cross(cross(n,V{0,1,0})+V{1e-3,0,0},n)),V{n.x*.5,-1.1*d.in(.7,1.2),n.z*.5},L,L*.21,.006*s,248,{{head,1.}},.72,.16); }
         if (w.armKind==4) for (std::size_t i=0;i<hands.size();++i) { const Side& e=side[i]; for (int k=0;k<5;++k) { const double q=k/5.; const V p=settle(mix(e.el,e.wr,q*.8)+V{0,.02*H,0},-.003*H); blade(p,V{e.sign*(k%2 ? .8 : .2),.8,-.35},{e.sign*.3,.2,1},{0,-.9,0},.10*H*d.in(.8,1.2),.022*H,.0015*H,248,{{e.elbow,1.}},.72,.16); } }
         for (int i=0;i<w.vanes;++i) { const double o=i%2 ? -1 : 1; const bool rear=i>1; const double y=mix(shoulders,at(neck_).y,.6)-(rear ? .06*H : 0); const V p=w.axis ? V{o*W*.25,y,base.z-W*w.waist*.8} : V{o*W*.30,y,-D*w.waist*.80}; const int own=bone("vane"+std::to_string(i/2)+(i%2 ? "r" : "l"),p,chest); wings_.push_back(own); const double L=w.vane*H*(rear ? .74 : 1), c0=L*.17; Thin t; t.what=0; t.kind=247; V way=unit(V{o,rear ? .02 : .50,-.40}), q=p; const V up=unit(V{0,.55,.85}); const int n=22, m=8; for (int k=0;k<=n;++k) { const double v=double(k)/n, c=c0*std::pow(std::sin(kPi*std::pow(mix(.035,.975,v),.72)),.75); const V x=unit(cross(way,up)), z=cross(x,way); std::vector<V> r; for (int j=0;j<=2*m;++j) { const double a=-2*kPi*j/(2*m), e=std::cos(a); r.push_back(q+x*(c*(e*o+.35*o))+z*(std::sin(a)*H*.0028*(1.4-v)+c*.10*std::sin(e*2.2+v*3))); } t.rows.push_back(r); t.weights.push_back({{own,1.}}); q=q+way*(L/n); way=unit(way+V{0,-.35/n,-.12/n}); } thin.push_back(std::move(t)); }
-        if (w.swims>0) fins(); if (w.shell>0) armour(); if (w.drums>0) hear(); if (w.rock>0) crust();
+        if (w.swims>0) fins(); if (w.shell>0) armour(); if (w.drums>0 && w.rock<=0) hear(); if (w.rock>0) crust();
         if (w.mantle>0) mantle(); if (w.ruff>0) collar(); if (w.fin>0) ribbon(); if (w.bags>0) aloft(); if (w.pits>0) feelers(); if (w.glow>0) lights();
     }
     /// A flat skin with two faces about a middle: a: round it, q: 0 inside to 1 at the rim; the rows go out over the upper face and back under the lower one.
@@ -254,7 +255,7 @@ namespace aiverse::genesis::creature::hominid {
 /// The skin of them: the same marks as Stand names, laid over a body of any build.
 inline Dot stain(const Body& b, V P, V N, const Sheet& s, double u, double v, float big, float mid, float fine) {
     if (!b.parts.empty()) { const auto& own=b.units[std::size_t(s.unit)]; const Q q=back(own.turn); return stain(b.parts[std::size_t(s.unit)],Maker::turned(P-own.at,q),Maker::turned(N,q),s,u,v,big,mid,fine); }
-    if (ofStone(b.genome.face.form) || (s.limb>=kStone && s.limb<kStone+1000)) return stoneStain(b,P,N,s,u,v,big,mid,fine);
+    if (ofStone(b.genome.face.form) || s.limb==kDrum || (s.limb>=kStone && s.limb<kStone+1000)) return stoneStain(b,P,N,s,u,v,big,mid,fine);
     const Genome& g=b.genome; const Face& f=g.face; const Stand& w=f.own; const Form& m=f.form; const double S=g.skull, H=g.trunk; const V q=(P-b.headAt)*(1/S); const double x=std::fabs(q.x), y=q.y; Dot o; const bool on=(s.limb<0 || s.limb==210) && dot(q,q)<.75, limb=s.limb>0 && s.limb<200; const double rugged=w.plates, moist=w.gloss;
     double eye=9; for (std::size_t i=0;i<b.eyes.size();++i) eye=std::min(eye,len(P-b.eyes[i])/b.balls[i]); const auto bell=[](double d, double r) { return std::exp(-d*d/(r*r)); };
     const std::uint32_t seed=std::uint32_t(g.seed); float a1=0, a2=0, who=0, c1=0, c2=0, who2=0; const float pore=float(H*mix(.0045,.0085,rugged)); detail::cells(float(P.x)/pore,float(P.y)/pore,float(P.z)/pore,seed+3,a1,a2,who); const float plate=std::min(1.f,(a2-a1)*2.6f); const float spot=float(H*w.spot*1.25); detail::cells(float(std::fabs(P.x))/spot,float(P.y)/spot,float(P.z)/spot,seed+9,c1,c2,who2);
@@ -300,6 +301,7 @@ inline Dot stain(const Body& b, V P, V N, const Sheet& s, double u, double v, fl
     if (m.glass>0 && s.limb<200) { const V clear=mix(g.base*.10,V{.030,.050,.060},.7); C=mix(C,clear*(1+.25*big+.2*mid),m.glass*(limb ? .88 : .94)); if (!limb && !b.organs.empty()) { static constexpr V inner[]{{.42,.10,.06},{.36,.22,.07},{.50,.14,.10},{.20,.24,.10},{.40,.12,.09},{.34,.20,.16},{.46,.30,.27}}; V sum{}; double all=0; for (int way_=0;way_<(m.axis ? 3 : 2);++way_) { const V d=way_==0 ? V{1,0,0} : way_==1 ? V{0,0,1} : V{0,1,0}; const double k=std::pow(std::fabs(dot(N,d)),5.)+1e-6; V c=C;      // a skin is painted once, so the inside is laid on it as it is seen from the front, from the side and from above
             for (std::size_t i=0;i<b.organs.size();++i) { const auto& [o0,r0]=b.organs[i]; const V to=o0-P, off=to-d*dot(to,d); if (i) { const V a0=b.organs[i-1].first, run=o0-a0, flat=run-d*dot(run,d), rel=P-a0; const double L=std::max(dot(flat,flat),1e-9), t=std::clamp(dot(rel,flat)/L,0.,1.), far_=len(rel-d*dot(rel,d)-flat*t)/std::max(r0,1e-9), knot=.85+.15*std::sin(t*40); c=mix(c,V{.55,.50,.42},m.glass*.8*smooth(.20*knot,.10*knot,far_)); } c=mix(c,inner[i%7]*(1.5+.6*mid+(i==6 ? .45*std::sin(mid*9) : 0)),m.glass*.9*smooth(1.05,.80,len(off)/r0*(1+.14*mid))); }
             sum=sum+c*k; all+=k; } C=sum*(1/all); } else C=mix(C,V{.34,.20,.16},m.glass*.35*smooth(.25,.75,std::sin(u*34)*.5+.5)); o.rough=.24f; o.high*=.25f; }
+    if (m.rock>0 && s.limb<200) C=mix(C*(on ? .80 : .50),V{.06,.045,.035},on ? 0 : .25);      // flesh in the cracks
     if (m.iron>0 && s.limb<0) { const double cap=smooth(.30,.42,y+.10*mid)*smooth(.42,.20,std::fabs(q.z+.05)+.3*x); C=mix(C,V{.040,.042,.050}*(1+.8*std::max(0.f,fine)),m.iron*.92*cap); if (cap>.4) o.rough=.30f; }
     if (g.guise==Elder) C=mix(C,V{.50,.49,.47},.34); else if (g.guise==Child) C=mix(C,g.belly,.22);
     return done(C);
@@ -308,7 +310,9 @@ inline Dot stain(const Body& b, V P, V N, const Sheet& s, double u, double v, fl
 // ---- what it wears and holds
 /// Belts, cloth, beads and bags, laid round a body of any build, and the tools of UprightBody's clips.
 inline void adorn(const Strangers& m, Body& b) {
-    using arbor::Weave; using arbor::Hide; using arbor::Rope; using arbor::End; const Genome& g=m.g; const Face& f=g.face; Form w=f.form; if (m.stone) { w.cloak=w.belts=w.pouches=0; w.harness=w.beads=w.bands=false; } const double H=g.trunk; const int first=kCopies-int(b.copies.size()); const V cloth=f.own.wear.cloth, dyed=f.own.wear.trim, leather{.62,.36,.20}, pale{.95,.86,.68}; const Flesh& on=m.parts_[0]; const double S=std::min(m.W,m.D);
+    using arbor::Weave; using arbor::Hide; using arbor::Rope; using arbor::End; const Genome& g=m.g; const Face& f=g.face; Form w=f.form; if (m.stone) { w.cloak=w.belts=w.pouches=0; w.harness=w.beads=w.bands=false; }
+    // Slabs a hand thick shift under a broad strap and tear it: over a crust they carry things on a cord.
+    else if (m.w.rock>0 && w.harness) { w.harness=false; w.belts=std::max(w.belts,2); } const double H=g.trunk; const int first=kCopies-int(b.copies.size()); const V cloth=f.own.wear.cloth, dyed=f.own.wear.trim, leather{.62,.36,.20}, pale{.95,.86,.68}; const Flesh& on=m.parts_[0]; const double S=std::min(m.W,m.D);
     for (int l=0;l<int(b.copies.size());++l) { const int copy=l+first; arbor::Maker a(g); a.copy=copy; a.dice=Dice(g.seed^0x6a1b); const auto fine=[&](int n, int least=3) { return std::max(least,copy==0 ? n : copy==1 ? n/2 : copy==2 ? n/3 : n/5); }; std::size_t from=0;
         const auto hold=[&](int own) { for (;from<a.all.size();++from) for (auto& p:a.all[from].points) { p.joint[0]=std::uint8_t(own); p.weight[0]=1; for (int k=1;k<4;++k) { p.joint[k]=0; p.weight[k]=0; } } };
         const auto hang=[&] { for (;from<a.all.size();++from) for (auto& p:a.all[from].points) on.hang(p); };
