@@ -45,7 +45,7 @@ def mend(cast, folder, p, tri, ground):
     v = p[q]; area = np.linalg.norm(np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]), axis=1); c = np.zeros(len(q), int); c[one] = pieces(k[one]) + 1
     bad = np.bincount(c, area * seen[:, 1]) > 4 * np.bincount(c, area * seen[:, 0]) + 1e-12; flip = bad[c] & one; more = (np.where(flip, seen[:, 0], seen[:, 1]) > 0) & one
     # The odd ray finds a way after all, another one every time: what has been mended is left alone.
-    return (flip, more) if flip.any() or more.sum() > max(len(q) * (.03 if twin.any() else .01), 2) else None
+    return (flip, more) if flip.any() or more.sum() > len(q) * (.03 if twin.any() else .01) else None
 
 
 def apply(tri, flip, more, corners, limit):
