@@ -63,14 +63,18 @@ inline kindred::Traits traits(const bestiary::Input& in, const minds::Shape& m) 
     t.rooted=m.still; const double real=t.gravity; if (m.home==minds::Home::seabed || m.home==minds::Home::ice) t.gravity=std::max(.1,.25*real); minded(t,m,cold,roll(m.seed,.92,1.12)); t.gravity=real; together(t,in,w.crawl>.99,w.wing>.99 || w.bag>.99); return t;      // water bears three quarters of a body and of its load
 }
 
+/// A house with one mother and castes of its own (Lives.h, which knows the lands of the planet): such a people builds one house for all, and the city it grows is one body (docs/hive.md). Nobody is made one by hand.
+inline void housed(kindred::Traits& t, const bestiary::Input& in, const lives::Grown& body, std::uint64_t seed) {
+    if (!in.lives || !t.present) return; const auto l=lives::look(in.planet,seed^0x11febull,in.starK,in.airKg,body); if (l.castes) { t.hive=t.oneMother=true; society::Body b; b.grown=t.grownYears; t.band=std::max(4,int(std::lround(std::min(l.folk.way.n*society::heads(l.folk.year,b),1e5)))); }
+}
 /// Whether of() needs the beasts of the planet: those nothing like us descend from them.
 inline bool wantsBeasts(const bestiary::Input& in) { return in.strange && !(in.upright && bestiary::standsLikeUs(in)); }
 /// Who lives there: the same ones as bestiary::kindredFor() gives bodies to, found in the same order.
 inline Kin of(const bestiary::Input& in, const std::vector<bestiary::Species>& beasts={}) {
     Kin k; const auto seed=own::seed(in.seed,in.who);
     if (const auto t=bestiary::risen(in);t.present) { k.traits=t; return k; }
-    if (wantsBeasts(in)) { const auto m=minds::look(in.planet,seed,in.starK,in.ageGyr,in.airKg,bestiary::forebears(beasts),in.world); k.traits=traits(in,m); k.like=false; k.home=m.home; k.under=m.home==minds::Home::seabed || m.home==minds::Home::ice; k.afloat=m.home==minds::Home::air || m.home==minds::Home::clouds; return k; }
-    if (in.upright) { k.traits=traits(in,upright::look(in.planet,seed,in.starK,in.ageGyr,in.airKg)); return k; }
+    if (wantsBeasts(in)) { const auto m=minds::look(in.planet,seed,in.starK,in.ageGyr,in.airKg,bestiary::forebears(beasts),in.world); k.traits=traits(in,m); if (m.present) housed(k.traits,in,lives::grown(m),seed); k.like=false; k.home=m.home; k.under=m.home==minds::Home::seabed || m.home==minds::Home::ice; k.afloat=m.home==minds::Home::air || m.home==minds::Home::clouds; return k; }
+    if (in.upright) { const auto u=upright::look(in.planet,seed,in.starK,in.ageGyr,in.airKg); k.traits=traits(in,u); if (u.present) housed(k.traits,in,lives::grown(u),seed); return k; }
     k.traits=kindred::look(in.planet,in.seed,in.starK,in.ageGyr,in.folk || in.small || !in.cast.empty(),in.hive); return k;
 }
 /// The seed of what happens to them: of the planet alone where no visitor is named, so that what was reckoned for all stays as it is.

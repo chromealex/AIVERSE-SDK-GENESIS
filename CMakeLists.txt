@@ -1249,7 +1249,8 @@ add_executable(world_abode_grown examples/world/abode_grown_check.cpp $<TARGET_O
 target_include_directories(world_abode_grown PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
 add_test(NAME world_abode_grown COMMAND world_abode_grown)
 add_test(NAME world_township COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor -3000)
-add_test(NAME world_township_hive COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Nox 2000)
+add_test(NAME world_township_hive COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Lethe 2000 v19 hive)      # nobody is made a hive by hand: this visitor's people have one mother and castes (src/Lives.h)
+add_test(NAME world_township_nox COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Nox -3000 a)
 # How a people comes to its houses, storeys and streets by itself (src/Shelter.h, docs/shelter.md).
 add_executable(shelter tests/Shelter.cpp)
 target_include_directories(shelter PRIVATE "${CMAKE_SOURCE_DIR}/src")
