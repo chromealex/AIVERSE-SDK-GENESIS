@@ -35,22 +35,24 @@ inline constexpr Fare kFare[foods]{{3e6,.70,.3,3e3,-.4,0},{2e6,.50,.6,1.5e5,.3,.
 
 struct Place { Realm realm=Realm::open; const char* name=""; double share=0, C=15, light=1, depth=0, dry=0, tall=0, current=0; std::array<double,foods> gives{}; int belt=0, land=0; double day=0, year=0; };      // land: which of the lands, 0 in water and on its edge; day, year: how much warmer noon and summer are than the mean, C; share of the planet; light: of an Earth noon; depth: m of water; dry 0..1; tall: m, of what grows; gives: W/m2 that grow back and can be eaten
 struct World { double g=9.81, air=1.2, airMu=1.8e-5, oxygen=.21, light=1; std::vector<Place> places; double lime[2]{1,1}, phosphate[2]{1,1}; };       // oxygen: atm; lime, phosphate: how easily a body comes by them on land and in the sea, 1 as on Earth (Salts.h)
-// GIVEN(lands): three lands apart from each other, each with the same belts; by the plates of the planet.
-inline constexpr int kLands=3;
+/// Lands apart from each other, each with the same belts. The maps that Globe.h draws for a planet like the Earth have three pieces of more than a hundredth of the globe, for seas from .7 to .9 of it, and less than one where hardly any land is left.
+// GIVEN(lands): where more is dry all land hangs together, but there distance keeps kinds apart as the sea does (the Earth has eight such realms, Udvardy 1975), so three as well; by the map of the planet, `apart` in world(). More of them give more kinds and take longer.
+inline int lands(double sea) { return sea>.95 ? 1 : 3; }
 inline bool wet(Realm r) { return r==Realm::open || r==Realm::bed; }
 
 /// The places of a planet. Growth on land after Lieth's Miami model, in the sea 140 g of carbon a m2 and year at our light (Field et al. 1998); a tenth to a half of it is eaten.
-inline World belt(const bodyplan::Environment& e, double warmer, double part, int number);
+inline World belt(const bodyplan::Environment& e, double warmer, double part, int number, int many);
 /// Three belts of the planet: hot, mild and cold; a tidally locked or airless one has the same three round its day side.
-inline World world(const bodyplan::Environment& e, double ageGyr=4.5) {
-    World w=belt(e,8,.50,0); for (bool sea:{false,true}) { const auto s=salts::look(e,ageGyr,sea); w.lime[sea]=s.lime; w.phosphate[sea]=s.phosphate; } for (const auto& p:belt(e,-3,.35,1).places) w.places.push_back(p); for (const auto& p:belt(e,-22,.15,2).places) w.places.push_back(p); return w; }
-inline World belt(const bodyplan::Environment& e, double warmer, double part, int number) {
+/// `apart`: how many lands it has, if somebody has its map; otherwise as many as such planets have.
+inline World world(const bodyplan::Environment& e, double ageGyr=4.5, int apart=0) {
+    const int many=apart>0 ? apart : lands(double(e.ocean_permille)/1000); World w=belt(e,8,.50,0,many); for (bool sea:{false,true}) { const auto s=salts::look(e,ageGyr,sea); w.lime[sea]=s.lime; w.phosphate[sea]=s.phosphate; } for (const auto& p:belt(e,-3,.35,1,many).places) w.places.push_back(p); for (const auto& p:belt(e,-22,.15,2,many).places) w.places.push_back(p); return w; }
+inline World belt(const bodyplan::Environment& e, double warmer, double part, int number, int many) {
     World w; const double T=double(e.temperature_C)+warmer, K=T+273.15, sea=double(e.ocean_permille)/1000, rain=double(e.rain_mm); w.g=9.80665*double(e.gravity_mg)/1000; w.air=double(e.pressure_Pa)*double(e.molar_mg)*1e-6/(8.314*K); w.airMu=1.8e-5*std::sqrt(K/288); w.oxygen=double(e.pressure_Pa)/101325*double(e.oxygen_permille)/1000; w.light=double(e.light_permille)/1000;
     const double lit=w.light/(w.light+.3)*1.3, warm=3000/(1+dmath::exp(1.315-.119*T)), wetness=3000*(1-dmath::exp(-.000664*rain)), land=std::min(warm,wetness)*lit*1.8e4/3.156e7, water=.17*lit*std::clamp((T+4)/12,.15,1.2);      // W/m2
     const double open=1-sea, dry=std::clamp(1-rain/1500,0.,1.), woods=std::clamp((rain-500)/1200,0.,.75)*std::clamp((T+2)/8,0.,1.), sterile=std::clamp((350-rain)/350,.05,.9);
     // GIVEN(swings): noon is 3 to 8 degrees above the mean, half of that under trees; summer 2, 10 and 16 in the three belts, or by the planet's own swing; by its axis, air and seas.
     const double seasons=e.locked ? 0 : (e.swing_C>0 ? double(e.swing_C)/10 : 1)*(number==0 ? 2 : number==1 ? 10 : 16);
-    const auto put=[&](Realm r, const char* n, double share, double C, double light, double depth, double dryness, double tall, double current, std::array<double,foods> gives) { const bool ground=r==Realm::ground || r==Realm::crowns; if (share>.001) for (int l=ground ? 1 : 0;l<=(ground ? kLands : 0);++l) { Place q{r,n,share*part/(ground ? kLands : 1),C,light,depth,dryness,tall,current,gives,number,l}; if (ground || r==Realm::shore) { const double k=ground ? 1 : .5, shade=tall>5 ? .5 : 1; q.day=e.locked ? 0 : k*shade*(3+5*dryness)*std::sqrt(std::clamp(double(e.day_hours)/24,.1,20.)); q.year=k*seasons; } w.places.push_back(q); } };
+    const auto put=[&](Realm r, const char* n, double share, double C, double light, double depth, double dryness, double tall, double current, std::array<double,foods> gives) { const bool ground=r==Realm::ground || r==Realm::crowns; if (share>.001) for (int l=ground ? 1 : 0;l<=(ground ? many : 0);++l) { Place q{r,n,share*part/(ground ? many : 1),C,light,depth,dryness,tall,current,gives,number,l}; if (ground || r==Realm::shore) { const double k=ground ? 1 : .5, shade=tall>5 ? .5 : 1; q.day=e.locked ? 0 : k*shade*(3+5*dryness)*std::sqrt(std::clamp(double(e.day_hours)/24,.1,20.)); q.year=k*seasons; } w.places.push_back(q); } };
     const double cool=std::max(T,-1.);
     if (sea>.02) {
         put(Realm::open,"open water",sea*.92,cool,w.light*.5,30,0,0,.05,{water*.5,0,0,0,0,0,0});
