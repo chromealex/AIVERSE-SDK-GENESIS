@@ -3,7 +3,7 @@
 // at its edges some talk with their crests and some mend what grew wrong, in the hall those who wait stand in rows. All of it follows from the clock and the place, so nothing
 // is kept, nothing is told to anybody, and any part of the city can be looked at first. No renderer.
 //
-//   for (const auto& q:hivefolk::about(eyeX, eyeY, seconds, reach, seed)) ...      metres of the city, x east, y north
+//   for (const auto& q:hivefolk::about(eyeX, eyeY, seconds, reach, hall, seed)) ...      metres of the city, x east, y north
 #include "AbodeHive.h"
 #include "AbodeHall.h"
 #include <algorithm>
@@ -20,19 +20,19 @@ inline constexpr std::size_t kMost=180; inline constexpr double kSeen=320;
 /// The middle of the cell a place lies in.
 inline std::array<double,2> cell(double x, double y) { double best=1e300; std::array<double,2> o{}; const double b=std::round(y/abode::kHiveCell/.8660254); for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) { const double r=b+j, cx=(std::round(x/abode::kHiveCell-r*.5)+i+r*.5)*abode::kHiveCell, cy=r*abode::kHiveCell*.8660254, d=(x-cx)*(x-cx)+(y-cy)*(y-cy); if (d<best-1e-6) { best=d; o={cx,cy}; } } return o; }
 
-/// Nearest first, at most kMost. reach: metres of the city.
-inline std::vector<One> about(double ex, double ey, double seconds, double reach, unsigned seed) {
-    std::vector<One> o; const auto luck=[](std::uint64_t k, unsigned i) { return abode::chance(k*2654435761ull+977,i); }; const bool hall=reach>=abode::kHived;
+/// Nearest first, at most kMost. reach: metres of the city; hall: of its hall, half across, 0: none.
+inline std::vector<One> about(double ex, double ey, double seconds, double reach, double wide, unsigned seed) {
+    std::vector<One> o; const auto luck=[](std::uint64_t k, unsigned i) { return abode::chance(k*2654435761ull+977,i); }; const double share=abode::hallShare(wide);
     const auto put=[&](One q) { q.off=std::hypot(q.x-ex,q.y-ey); if (q.off<kSeen) o.push_back(q); };
     // Two files on a way: down one side, round, and back on the other. s: metres along the round.
     const auto round=[](double L, double r, double s, double& x, double& y, double& turn) { const double bend=planet::kPi*r, all=2*L+2*bend; s-=all*std::floor(s/all); if (s<L) { x=s-L/2; y=-r; turn=0; } else if (s<L+bend) { const double a=(s-L)/r; x=L/2+r*std::sin(a); y=-r*std::cos(a); turn=a; } else if (s<2*L+bend) { x=L/2-(s-L-bend); y=r; turn=planet::kPi; } else { const double a=(s-2*L-bend)/r; x=-L/2-r*std::sin(a); y=r*std::cos(a); turn=planet::kPi+a; } };
     const auto file=[&](double cx, double cy, double way, double L, double r, int n, double pace, std::uint64_t key) { const double all=2*L+2*planet::kPi*r, c=std::cos(way), k=std::sin(way); for (int i=0;i<n;++i) { One q; const double s=all*(i+.55*luck(key,unsigned(i)))/n+seconds*pace; double x=0, y=0, t=0; round(L,r+1.2*(luck(key,unsigned(i+400))-.5),s,x,y,t); q.x=cx+x*c-y*k; q.y=cy+x*k+y*c; if (std::hypot(q.x-ex,q.y-ey)>kSeen) continue; q.turn=way+t; q.walked=s; q.id=std::uint32_t(key*512+unsigned(i)); const double v=luck(key,unsigned(i+800)); q.caste=v<.45 ? Carrier : v<.80 ? Builder : v<.93 ? Speaker : Keeper; q.does=q.caste==Carrier ? Does::Carry : Does::Walk; q.size=.95+.10*luck(key,unsigned(i+1200)); put(q); } };
-    const int n=int(reach/abode::kHiveCell/.8660254)+2; for (int j=-n;j<=n;++j) for (int i=-n;i<=n;++i) { const double x=(i+j*.5)*abode::kHiveCell, y=j*abode::kHiveCell*.8660254; if (std::hypot(x-ex,y-ey)>kSeen+230 || !abode::hiveCell(x,y,reach)) continue; const auto key=std::uint64_t(unsigned(i+64)*128+unsigned(j+64)); const double way=abode::hiveWay(i,j,seed), c=std::cos(way), k=std::sin(way);
+    const int n=int(reach/abode::kHiveCell/.8660254)+2; for (int j=-n;j<=n;++j) for (int i=-n;i<=n;++i) { const double x=(i+j*.5)*abode::kHiveCell, y=j*abode::kHiveCell*.8660254; if (std::hypot(x-ex,y-ey)>kSeen+230 || !abode::hiveCell(x,y,reach,wide)) continue; const auto key=std::uint64_t(unsigned(i+64)*128+unsigned(j+64)); const double way=abode::hiveWay(i,j,seed), c=std::cos(way), k=std::sin(way);
         file(x,y,way,390,3.2,34,1.05,key*2+1); file(x,y,way,380,7.0,30,.82,key*2+2);
         for (int g=0;g<9;++g) { const double at=-180+45*g+20*luck(key,unsigned(g+2000)), side=g&1 ? 1 : -1, lane=side*(10.2+1.2*luck(key,unsigned(g+2020))), v=luck(key,unsigned(g+2040)); const int many=v<.55 ? 2+int(luck(key,unsigned(g+2060))*2) : 1; for (int m=0;m<many;++m) { One q; const double a=2*planet::kPi*m/many+luck(key,unsigned(g+2080))*6, r=many>1 ? 1.25 : 0, px=at+r*std::cos(a), py=lane+r*std::sin(a); q.x=x+px*c-py*k; q.y=y+px*k+py*c; q.turn=way+(many>1 ? a+planet::kPi : side*planet::kPi/2); q.id=std::uint32_t(0x1000000u+key*64+unsigned(g*4+m)); q.caste=many>1 ? (m ? Keeper : Speaker) : Builder; q.does=many>1 ? Does::Talk : v<.8 ? Does::Build : Does::Work; q.size=.95+.1*luck(key,unsigned(g*4+m+2100)); put(q); } } }
-    if (hall && std::hypot(ex/1130,ey/940)<1.3) {
-        file(0,0,0,1080,3.6,150,1.05,0x7001); file(0,0,0,1060,8.5,110,.9,0x7002);
-        for (int g:{-1,1}) for (int r=0;r<5;++r) for (int i=0;i<250;++i) { One q; q.x=-390+3.1*i+.12*(luck(unsigned(i*5+r),g>0)-.5); q.y=g*(13.+3.4*r); if (std::hypot(q.x-ex,q.y-ey)>kSeen) continue; q.turn=0; q.id=std::uint32_t(0x2000000u+unsigned(i*16+r*2+(g>0))); const double v=luck(q.id,7); q.caste=v<.12 ? Speaker : v<.17 ? Keeper : Builder; q.size=.97+.06*luck(q.id,8); put(q); } }
+    if (share>0 && std::hypot(ex/1130,ey/940)<1.3*share+.3) {
+        if (share>=abode::kHallCells) { file(0,0,0,1080*share,3.6,int(150*share),1.05,0x7001); file(0,0,0,1060*share,8.5,int(110*share),.9,0x7002); }      // through a small one goes the way of its cell
+        for (int g:{-1,1}) for (int r=0;r<5;++r) for (int i=0, n=std::max(1,int(250*std::min(share,1.)));i<n && 13.+3.4*r<340*share;++i) { One q; q.x=3.1*(i-.5*(n-1))+.12*(luck(unsigned(i*5+r),g>0)-.5); q.y=g*(13.+3.4*r); if (std::hypot(q.x-ex,q.y-ey)>kSeen) continue; q.turn=0; q.id=std::uint32_t(0x2000000u+unsigned(i*16+r*2+(g>0))); const double v=luck(q.id,7); q.caste=v<.12 ? Speaker : v<.17 ? Keeper : Builder; q.size=.97+.06*luck(q.id,8); put(q); } }
     std::sort(o.begin(),o.end(),[](const One& a, const One& b) { return a.off<b.off || (a.off==b.off && a.id<b.id); }); if (o.size()>kMost) o.resize(kMost); return o;
 }
 } // namespace genesis::world::hivefolk
