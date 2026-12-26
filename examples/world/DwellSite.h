@@ -9,6 +9,7 @@
 #include <fstream>
 #include <istream>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -24,9 +25,9 @@ inline void dwellPrices(aiverse::genesis::shelter::Time& t, const aiverse::genes
 /// The same planet for a body of another make. What follows from weight and height does; the life they lead stays.
 inline void dwellBody(ShelterSite& s, double kg, double heightM) { auto& f=s.folk; const double m=kg/66; f.massKg=kg; f.heightM=heightM; f.girth=std::sqrt(m/std::pow(heightM/1.72,3)); f.foodKgDay=1.7*std::pow(m,.75); f.loadKg=22*std::pow(m,.67)/f.gravity; f.lifeYears=68*std::pow(m,.18); f.grownYears=f.lifeYears*.235; f.walkMps=.45*std::sqrt(9.80665*f.gravity*.52*heightM); s.body=aiverse::genesis::shelter::body(f); s.work.ground.bodyKg=kg; }
 struct DwellFolk { aiverse::genesis::dwell::People people; std::shared_ptr<const aiverse::genesis::means::People> own; double planted=1e9; };      // planted: the first year in which they stay in one place for as long as a house stands, five years
-/// seed: of this people and its places, one for every teller of the planet (src/Own.h). charm: 0..1 of weigh::Purse for this people (src/Taste.h).
-inline DwellFolk dwellFolk(const ShelterSite& s, bool hive=false, std::uint64_t seed=1) {
-    using namespace aiverse::genesis; DwellFolk o; o.people.place=s.place; o.people.body=s.body; o.people.mores=taste::mores(s.folk,taste::kinOf(s.folk,s.place.rainMm,hive)); o.people.seed=seed; o.own=std::make_shared<const means::People>(shelterHome(s),seed,s.folk); o.people.births=.2/o.own->home.folk.grown; o.people.stand=grove::stand(s.treeM,s.treeApartM,s.place.gravity/9.81,s.woody); if (s.treeM<=0) o.people.stand.tallM=0; else if (s.place.footM>0) o.people.stand.girthM=s.place.footM; o.people.beasts=grove::hunters(aiverse::genesis::bestiary::make(s.life),s.body.kg);
+/// seed: of this people and its places, one for every teller of the planet (src/Own.h). to: the last year that will be asked for. charm: 0..1 of weigh::Purse for this people (src/Taste.h).
+inline DwellFolk dwellFolk(const ShelterSite& s, bool hive=false, std::uint64_t seed=1, double to=3000) {
+    using namespace aiverse::genesis; DwellFolk o; o.people.place=s.place; o.people.body=s.body; o.people.mores=taste::mores(s.folk,taste::kinOf(s.folk,s.place.rainMm,hive)); o.people.seed=seed; o.own=std::make_shared<const means::People>(shelterHome(s),seed,s.folk,to); o.people.births=.2/o.own->home.folk.grown; o.people.stand=grove::stand(s.treeM,s.treeApartM,s.place.gravity/9.81,s.woody); if (s.treeM<=0) o.people.stand.tallM=0; else if (s.place.footM>0) o.people.stand.girthM=s.place.footM; o.people.beasts=grove::hunters(aiverse::genesis::bestiary::make(s.life),s.body.kg);
     for (const auto& y:o.own->story.years) if (means::of(o.own->home,o.own->story,s.body,y.year).time.stay>=5) { o.planted=y.year; break; } return o;
 }
 /// The house of every year grows out of the one before, so years are to be asked in order. `s` and `f` have to outlive it.
@@ -69,13 +70,13 @@ struct Ground { const planet::Surface* s=nullptr; planet::Vec up, east, north;
     /// n x n cells of c metres and the fields round them. Heights go eight at once; the ground does not change with the people, so one of these does for all years.
     aiverse::genesis::dwell::Land land(int n, double c) const {
         std::vector<double> high(std::size_t(n)*std::size_t(n)), wet(high.size()); const auto m=[&](int i) { return (i+.5-n*.5)*c; }; const double base=s->height(up,2); for (int i=0;i<n*n;i+=8) { std::array<planet::Vec,8> d; std::array<double,8> h{}; for (int k=0;k<8;++k) { const int q=std::min(i+k,n*n-1); d[std::size_t(k)]=at(m(q%n),m(q/n)); } s->heights(d,2,h); for (int k=0;k<8 && i+k<n*n;++k) { const auto I=std::size_t(i+k); high[I]=h[std::size_t(k)]-base; wet[I]=std::max(0.,s->water(d[std::size_t(k)],2)-h[std::size_t(k)]); } }
-        const auto cell=[=](double x, double y) { const auto k=[=](double v) { return std::size_t(std::clamp(int(std::floor(v/c+n*.5)),0,n-1)); }; return k(y)*std::size_t(n)+k(x); }; return aiverse::genesis::dwell::land(n,c,[&](double x, double y) { return high[cell(x,y)]; },[&](double x, double y) { return wet[cell(x,y)]; },[this](double x, double y) { return good(x,y); },[this](double x, double y) { return wood(x,y); }); }
+        const auto cell=[=](double x, double y) { const auto k=[=](double v) { return std::size_t(std::clamp(int(std::floor(v/c+n*.5)),0,n-1)); }; return k(y)*std::size_t(n)+k(x); }; return aiverse::genesis::dwell::land(n,c,[&](double x, double y) { return high[cell(x,y)]; },[&](double x, double y) { return wet[cell(x,y)]; },[this,half=n*c*.5](double x, double y) { return good(x,y,std::max(std::fabs(x),std::fabs(y))>half ? 80 : 20); },[this](double x, double y) { return wood(x,y); }); }
     /// Share of the ground under trees, as the planet has it on a grid of 20 m.
     double wood(double x, double y) const { good(x,y); return trees; }
-    /// How good a field is there, 0..1: soil and what grows on it, warm enough, not steep, not under water.
-    double good(double x, double y) const {
-        const auto d=at(x,y); if (s->water(d,20)>s->height(d,20)) return 0; double a, b; const int face=planet::faceOf(d,a,b), level=std::clamp(int(std::floor(std::log2(s->radius()*planet::kPi/2/(20.*8)))),1,24); const double m=std::ldexp(1.,level); const auto cell=[&](double q) { return std::int32_t(std::clamp((q+1)/2*m,0.,m-1)); };
-        const planet::Tile tile{face,level,cell(a),cell(b)}; if (!(tile==was)) { was=tile; constexpr int n=8, W=n+3; std::array<double,std::size_t(W*W)> h{}; std::array<planet::Cover,std::size_t(W*W)> c{}; s->fill(tile,n,h.data(),c.data()); double soil=0, tall=0; for (const auto& p:c) { soil+=std::max({int(p.soil),int(p.grass),int(p.trees)}); tall+=p.trees; } grows=soil/(255.*W*W); trees=tall/(255.*W*W); }
-        const double rise=std::hypot(s->height(at(x+20,y),20)-s->height(at(x-20,y),20),s->height(at(x,y+20),20)-s->height(at(x,y-20),20))/40; return grows*std::clamp(1.25-rise*4,.05,1.)*std::clamp((s->warmth(d)+4)/10,.05,1.); }
-private: mutable planet::Tile was{-1,0,0,0}; mutable double grows=0, trees=0; };
+    /// How good a field is there, 0..1: soil and what grows on it, warm enough, not steep, not under water. grid: metres between the points it is read at: far fields are wide, and one square of the map serves many of them.
+    double good(double x, double y, double grid=20) const {
+        const auto d=at(x,y); if (s->water(d,20)>s->height(d,20)) return 0; double a, b; const int face=planet::faceOf(d,a,b), level=std::clamp(int(std::floor(std::log2(s->radius()*planet::kPi/2/(grid*8)))),1,24); const double m=std::ldexp(1.,level); const auto cell=[&](double q) { return std::int32_t(std::clamp((q+1)/2*m,0.,m-1)); };
+        const planet::Tile tile{face,level,cell(a),cell(b)}; if (const auto [i,fresh]=known.try_emplace({face,level,tile.x,tile.y});!fresh) { grows=i->second[0]; trees=i->second[1]; } else { constexpr int n=8, W=n+3; std::array<double,std::size_t(W*W)> h{}; std::array<planet::Cover,std::size_t(W*W)> c{}; s->fill(tile,n,h.data(),c.data()); double soil=0, tall=0; for (const auto& p:c) { soil+=std::max({int(p.soil),int(p.grass),int(p.trees)}); tall+=p.trees; } grows=soil/(255.*W*W); trees=tall/(255.*W*W); i->second={grows,trees}; }
+        const double rise=[&] { const std::array<planet::Vec,8> by{at(x+20,y),at(x-20,y),at(x,y+20),at(x,y-20),d,d,d,d}; std::array<double,8> h{}; s->heights(by,20,h); return std::hypot(h[0]-h[1],h[2]-h[3])/40; }(); return grows*std::clamp(1.25-rise*4,.05,1.)*std::clamp((s->warmth(d)+4)/10,.05,1.); }
+private: mutable std::map<std::array<std::int32_t,4>,std::array<double,2>> known; mutable double grows=0, trees=0; };
 } // namespace genesis::world

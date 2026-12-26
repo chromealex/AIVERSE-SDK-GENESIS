@@ -148,7 +148,7 @@ public:
     bool lies(int kind) const { return kinds_[std::size_t(kind)]->moves.lies(); }
     double long_(int kind) const { return kinds_[std::size_t(kind)]->length; }
     double tall(int kind) const { return kinds_[std::size_t(kind)]->top; }
-    /// The animals of one body for the next frame; up to kMost of them, nearest first.
+    /// The animals of one body for the next frame; up to kMost of them, half as many on a phone, nearest first.
     void show(int body, std::vector<Beast> all) { body_=body; all_=std::move(all); std::erase_if(all_,[&](const Beast& b) { return !alive(b.kind); }); for (const auto& b:all_) need(b.kind); }
     int drawn() const { return int(rows_); }
     /// Skeletons put together since the start, for herd_pace.cpp.
@@ -213,10 +213,11 @@ public:
             seen.push_back({int(i),p.level,d,p.turn>0 ? std::max(1-p.turn,.001f) : faint}); if (p.turn>0) seen.push_back({int(i),p.before,d,-std::max(1-p.turn,.001f)});
         }
         fills_=large>(fills_ ? .22f : .28f);
-        // Too many for the texture: the smallest fade, a little sooner every frame.
-        least_=std::clamp(least_*(seen.size()>std::size_t(kMost)*9/10 ? 1.03f : seen.size()<std::size_t(kMost)*7/10 ? .99f : 1.f),kFaint,12.f);
+        // Too many for the texture, or for a phone: the smallest fade, a little sooner every frame.
+        const std::size_t most=std::size_t(air_.phone ? kMost/2 : kMost);
+        least_=std::clamp(least_*(seen.size()>most*9/10 ? 1.03f : seen.size()<most*7/10 ? .99f : 1.f),kFaint,12.f);
         std::sort(seen.begin(),seen.end(),[](const Seen& a, const Seen& b) { return a.far<b.far; });
-        if (seen.size()>std::size_t(kMost)) seen.resize(std::size_t(kMost));
+        if (seen.size()>most) seen.resize(most);
         // One draw takes neighbouring rows: sorted by kind and copy.
         std::stable_sort(seen.begin(),seen.end(),[&](const Seen& a, const Seen& b) { const int x=all_[std::size_t(a.beast)].kind*kCopies+a.level, y=all_[std::size_t(b.beast)].kind*kCopies+b.level; return x<y; });
         for (const auto& s:seen) {
@@ -696,7 +697,7 @@ uniform highp sampler2D tex4;
 void bones(int row,out vec4 x,out vec4 y,out vec4 z){ vec4 w=a_weight/max(dot(a_weight,vec4(1.0)),1e-4); x=y=z=vec4(0.0);
   for(int i=0;i<4;i++){ if(w[i]<=0.0) continue; int c=6+int(a_joint[i]+0.5)*3; x+=w[i]*texelFetch(tex4,ivec2(c,row),0); y+=w[i]*texelFetch(tex4,ivec2(c+1,row),0); z+=w[i]*texelFetch(tex4,ivec2(c+2,row),0); } }
 // Cloth stays behind when its wearer goes, swings on when they stop and flaps in the wind; never into the body. How loose it hangs there is the alpha of the vertex.
-vec3 swung(int row,vec3 x,vec3 y,vec3 z){ float t=(1.0-a_col.a)*1.275; if(t<0.006) return vec3(0.0); mat3 m=transpose(mat3(x,y,z)); vec3 r=vec3(a_pos.x,0.0,a_pos.z); r/=max(length(r),1e-4); vec3 R=m*r, S=m*vec3(r.z,0.0,-r.x); float k=max(length(R),1e-9), w=h_fur.y, e=float(row)*1.7, a=atan(r.x,r.z);
+vec3 swung(int row,vec3 x,vec3 y,vec3 z){ float t=(1.0-a_col.a)*1.275; if(t<0.004) return vec3(0.0); mat3 m=transpose(mat3(x,y,z)); vec3 r=vec3(a_pos.x,0.0,a_pos.z); r/=max(length(r),1e-4); vec3 R=m*r, S=m*vec3(r.z,0.0,-r.x); float k=max(length(R),1e-9), w=h_fur.y, e=float(row)*1.7, a=atan(r.x,r.z);
   vec3 q=R*(0.55+0.45*sin(w*2.6+a*2.0+e-a_pos.y*5.0)+0.30*sin(w*6.1-a*5.0+e-a_pos.y*9.0))+S*(0.55*sin(w*1.7+e+a)+0.30*sin(w*4.3+a*3.0-a_pos.y*7.0)); vec3 d=q*h_fur.z+texelFetch(tex4,ivec2(4,row),0).xyz; R/=k; d-=R*min(dot(d,R),0.0)*0.92; return d*t; }
 )"
     static constexpr const char* kVertex=GENESIS_HERD_SKIN R"(
@@ -734,7 +735,7 @@ void main(){
   if(abs(v_fade)<0.999){ float grain=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(0.06711056,0.00583715)))); if(v_fade>0.0 ? grain>=v_fade : grain<-v_fade) discard; }
   vec3 N=normalize(v_nrm), V=-normalize(v_pos), L=aTo.xyz, base=v_col; int look=int(h_misc.y+0.5);
   if(look==4){ o_color=vec4(rtsEncodeScene(v_col*(1.3+1.9*max(1.0-v_lamp.w,smoothstep(0.06,-0.06,dot(v_up,L))))*v_left.rgb+v_haze.rgb),1.0); return; }      // a light of its own, seen by day too
-  if(look==5 ? dot(N,V)<0.0 : !gl_FrontFacing && look!=3) N=-N; vec3 flatN=N; float ao=1.0, rough=h_misc.z, own=0.0, px=max(length(dFdx(v_rest)),length(dFdy(v_rest)))*0.75; vec2 over=fwidth(v_lay.xy); vec3 dx=dFdx(v_pos), dy=dFdy(v_pos); vec2 dl=vec2(dFdx(v_lay.x),dFdy(v_lay.x));
+  if(look==5 ? dot(N,V)<0.0 : !gl_FrontFacing && look!=3) N=-N; vec3 flatN=N; float ao=1.0, rough=h_misc.z, own=0.0, film=0.0, px=max(length(dFdx(v_rest)),length(dFdy(v_rest)))*0.75; vec2 over=fwidth(v_lay.xy); vec3 dx=dFdx(v_pos), dy=dFdy(v_pos); vec2 dl=vec2(dFdx(v_lay.x),dFdy(v_lay.x));
   bool live=look==2&&v_uv.x>2.0;      // an eye of CreatureEye.h: its place on the ball lies in the coordinates of the picture, with the pupil and the colour of the lids packed over it
   if(live){ float kind=floor((v_uv.x+2.0)*0.25), lid=floor((v_uv.y+2.0)*0.25); vec2 q=v_uv.xy-4.0*vec2(kind,lid), qx=dFdx(q), qy=dFdy(q); vec3 S=normalize(v_tan.xyz), M=N-S*dot(N,S), p=vec3(q,sqrt(max(1.0-dot(q,q),1e-4))), F=normalize(M*p.z+cross(S,M)*q.y), U=cross(F,S); mat3 eye=mat3(S,U,F);
     EyeDot e=eyeAt(p,V*eye,L*eye,v_col,kind-1.0,max(length(qx),length(qy))); float shut=smoothstep(0.03,-0.03,min(mix(0.95,-0.12,v_wink)-q.y,q.y-mix(-0.95,-0.12,v_wink)))*step(0.01,v_wink); vec3 hide=vec3(floor(lid/64.0),floor(mod(lid,64.0)/8.0),mod(lid,8.0))/7.0;
@@ -744,7 +745,7 @@ void main(){
     else if(what<1.5){ rough=0.24; ao=0.55+0.45*smoothstep(0.0,0.5,a); base*=(0.82+0.30*eyeNoise(vec2((q.x+q.z)*5.0,a*2.0)))*mix(vec3(0.62,0.46,0.30),vec3(1.0),smoothstep(0.02,0.40,a+0.25*eyeNoise(q.xz*2.0)-0.1)); } else rough=0.45; }
   if(look==0||look==6){
     vec3 t=v_tan.xyz-N*dot(v_tan.xyz,N); if(dot(t,t)>1e-9){ t=normalize(t); vec3 b=cross(N,t)*v_tan.w, q=texture(tex2,v_uv.xy).xyz*2.0-1.0; N=normalize(t*q.x+b*q.y+N*max(q.z,0.1)); }
-    vec3 c=texture(tex1,v_uv.xy).rgb, o=texture(tex3,v_uv.xy).rgb; base*=mix(pow(c,vec3(2.2)),kWhite,v_uv.z); ao=o.r; rough=clamp(o.g,0.3,1.0); own=o.b;
+    vec3 c=texture(tex1,v_uv.xy).rgb, o=texture(tex3,v_uv.xy).rgb; base*=mix(pow(c,vec3(2.2)),kWhite,v_uv.z); ao=o.r; rough=clamp(o.g,0.3,1.0); own=o.b; film=1.0-smoothstep(0.24,0.34,o.g);      // smoother than any dry hide: water lies on it
     int kind=int(h_hide.x+0.5); float size=h_hide.y; if(kind==1 && o.g<0.77){ kind=2; size*=8.0; } if(kind==4 && o.g<0.645){ kind=2; size*=0.09; } if(o.g<h_hide.w) kind=0;      // a nose between the hair, bare legs of a bird: leather; a tusk, a claw: smooth
     if(kind>0 && px<(kind==1?size*8.0:size*0.4)){ vec3 n=normalize(v_own.xyz), t0=v_lay-n*dot(v_lay,n), w0=v_way-flatN*dot(v_way,flatN); if(dot(t0,t0)>1e-6 && dot(w0,w0)>1e-9){ t0=normalize(t0); w0=normalize(w0); vec3 w1=cross(flatN,w0);
       Hide h=hideAt(kind,size,v_rest,n,t0,vec3(dot(V,w0),dot(V,w1),dot(V,flatN)),px); h.slope*=mix(0.6,1.0,smoothstep(0.30,0.60,o.g)); base*=h.tone; ao*=h.open; N=normalize(N-w0*h.slope.x-w1*h.slope.y); rough=clamp(rough+h.rough,0.3,1.0); } } }
@@ -755,7 +756,7 @@ void main(){
     float dice=fract(sin(dot(v_uv.xy,vec2(269.5,183.3)))*437.585), white=clamp(v_own.w*(1.0-0.6*wet)*(0.5+0.9*dice)*(0.35+0.9*v_lay.y),0.0,0.85); base=mix(base,vec3(0.78,0.81,0.85),white); ao*=mix(1.0,mix(0.52,1.0,smoothstep(0.0,0.8,v_lay.y)),step(1e-4,h_fur.w)); }
   float nl=dot(N,L), nv=max(dot(N,V),0.03), shade=sunShade(v_pos+L*(h_fur.w*0.34/h_misc.w),flatN);      // the broad locks under a hanging coat throw its shadow on the ground, not on itself
   // A coat scatters light a little past the edge of the shadow and glows along its outline.
-  float soft=live?0.25:wet?0.35:look==2?0.0:0.12, lit=max((nl+soft)/(1.0+soft),0.0)*smoothstep(-0.25,0.1,dot(flatN,L)); lit*=lit>0.0?1.0/(1.0+soft):0.0;
+  float soft=live?0.25:wet?0.35:look==2?0.0:mix(0.12,0.30,film), lit=max((nl+soft)/(1.0+soft),0.0)*smoothstep(-0.25,0.1,dot(flatN,L)); lit*=lit>0.0?1.0/(1.0+soft):0.0;
   float along=dot(hairs,L), round_=sqrt(max(1.0-along*along,0.0)); if(lies>0.0) lit=mix(lit,round_*smoothstep(-0.35,0.55,dot(flatN,L)),0.45);
   vec3 H=normalize(V+L); float nh=max(dot(N,H),0.0), a=rough*rough, a2=a*a, d=nh*nh*(a2-1.0)+1.0, l=max(nl,0.0), f0=look==2||wet?0.03:0.02, f=f0+(1.0-f0)*pow(1.0-max(dot(H,V),0.0),5.0);
   float spec=f*a2/(d*d*4.0*max(l*nv+0.5*a*(l+nv),1e-3))*l;
@@ -767,6 +768,8 @@ void main(){
   vec3 R=reflect(-V,N), mirror=mix(bounce,v_sky.rgb,smoothstep(-0.2,0.3,R.y))*(f0+(max(1.0-rough,f0)-f0)*pow(1.0-nv,5.0))*mix(1.0,0.5,rough)*ao*(wet?0.5:1.0);
   if(live) mirror=mix(bounce*0.6,v_sky.rgb*(1.0+1.2*smoothstep(0.1,0.9,R.y)),smoothstep(-0.04,0.08,R.y))*(0.035+0.75*pow(1.0-nv,5.0))*3.14159*ao*(1.0-0.7*smoothstep(0.3,0.5,rough));      // the wet film shows the sky and the edge of the ground sharply
   vec3 c=base*(v_sun.rgb*lit*shade*mix(1.0,ao,0.4)+round)+edge*(v_sky.rgb+v_sun.rgb*0.3*shade)*sqrt(max(base,vec3(0.0)))+v_sun.rgb*(spec*shade+through*sqrt(max(base,vec3(0.0)))*shade)+mirror;
+  // A film of water over a skin: the sun small and sharp in it, the sky and the edge of the ground; what goes into the thin hide comes out past the edge of the shadow, bluer than it went in.
+  if(film>0.0){ float g2=0.0144, e2=nh*nh*(g2-1.0)+1.0, f1=0.03+0.97*pow(1.0-max(dot(H,V),0.0),5.0), f2=0.03+0.62*pow(1.0-nv,5.0); c+=film*(v_sun.rgb*shade*l*f1*g2/(e2*e2*4.0*max(l*nv+0.06*(l+nv),1e-3))*0.55+mix(bounce*0.5,v_sky.rgb*(1.0+1.1*smoothstep(0.1,0.9,R.y)),smoothstep(-0.05,0.10,R.y))*f2*3.14159*ao*0.55+sqrt(max(base,vec3(0.0)))*vec3(0.035,0.040,0.085)*v_sun.rgb*(smoothstep(-0.45,0.15,nl)-smoothstep(0.15,0.75,nl))); }
   // What glows of itself on a body: the blue of the third picture says how much, its own colour whether it is nearer to the sea's blue or to the green of fungi.
   if(aLife.x>0.0 && look==0){ float dark=aLife.x*(1.0-smoothstep(-0.16,0.05,dot(v_up,L))*aLife.y)*(1.0-aLife.w); c+=dark*(lifeTone(clamp(0.42+1.6*(base.g-base.b)/max(base.g+base.b,1e-3),0.0,1.0))*own*own*(2.6+0.4*sin(aLife.z*0.7+v_side))+base*vec3(0.05,0.35,0.42)*0.8*ao); }
   if(aLife.x<=0.0 && look==0 && own>0.0){ float dusk=1.0-smoothstep(-0.10,0.16,dot(v_up,L)); c+=base*vec3(1.25,0.95,0.55)*own*own*dusk*(3.2+0.25*sin(v_pos.x*3.0)); }      // lamps and windows of a village

@@ -20,7 +20,7 @@ inline std::string body(const std::string& path) {
     int n=0; char* p=stbi_zlib_decode_noheader_malloc(z.data()+at,int(z.size()-at-8),&n); std::string out(p ? p : "",p ? std::size_t(n) : 0); std::free(p); return out;
 }
 /// Bones, clips and the skin of the finest mesh: what the engine's loader gives, without pictures.
-struct Read { Model m; /* worn: cloth and gear on the body, not the body itself (src/Tailor.h) */ struct Point { float3 at; int joint[4]; float weight[4]; bool worn=false; }; std::vector<Point> points; std::vector<float3> normals; std::vector<int> faces; };
+struct Read { Model m; struct Point { float3 at; int joint[4]; float weight[4]; }; std::vector<Point> points; std::vector<float3> normals; std::vector<int> faces; };
 /// copy: 0 the finest, 1 and more those for a distance; false when the file has no such copy.
 inline bool read(const std::string& glb, Read& r, int copy=0) {
     if (glb.size()<28 || glb.compare(0,4,"glTF")) return false;
@@ -43,10 +43,10 @@ inline bool read(const std::string& glb, Read& r, int copy=0) {
         for (int c=0;j.has(p+"channels."+id(c)+".sampler");++c) { const auto q=p+"channels."+id(c)+"."; const auto w=p+"samplers."+j.word(q+"sampler")+"."; AnimChannel ch; ch.node=int(j.number(q+"target.node")); const auto path=j.word(q+"target.path"); ch.path=path=="translation" ? AnimChannel::Translation : path=="scale" ? AnimChannel::Scale : AnimChannel::Rotation; ch.comps=path=="rotation" ? 4 : 3;
             ch.times=numbers(int(j.number(w+"input"))); ch.values=numbers(int(j.number(w+"output"))); if (!ch.times.empty()) clip.duration=std::max(clip.duration,ch.times.back()); clip.channels.push_back(std::move(ch)); }
         m.clips.push_back(std::move(clip)); }
-    for (int k=0;j.has("meshes."+id(skinned)+".primitives."+id(k)+".indices");++k) { const auto p="meshes."+id(skinned)+".primitives."+id(k)+".attributes."; if (!j.has(p+"JOINTS_0")) continue; const auto at=numbers(int(j.number(p+"POSITION"))), jo=numbers(int(j.number(p+"JOINTS_0"))), we=numbers(int(j.number(p+"WEIGHTS_0"))), n=numbers(int(j.number(p+"NORMAL"))), tint=j.has(p+"COLOR_0") ? numbers(int(j.number(p+"COLOR_0"))) : std::vector<float>{}; const int base=int(r.points.size());
+    for (int k=0;j.has("meshes."+id(skinned)+".primitives."+id(k)+".indices");++k) { const auto p="meshes."+id(skinned)+".primitives."+id(k)+".attributes."; if (!j.has(p+"JOINTS_0")) continue; const auto at=numbers(int(j.number(p+"POSITION"))), jo=numbers(int(j.number(p+"JOINTS_0"))), we=numbers(int(j.number(p+"WEIGHTS_0"))), n=numbers(int(j.number(p+"NORMAL"))); const int base=int(r.points.size());
         for (float f:numbers(int(j.number("meshes."+id(skinned)+".primitives."+id(k)+".indices")))) r.faces.push_back(base+int(f));
         for (std::size_t i=0;i*3<n.size();++i) r.normals.push_back({n[i*3],n[i*3+1],n[i*3+2]});
-        for (std::size_t i=0;i*3<at.size();++i) { Read::Point q; q.at={at[i*3],at[i*3+1],at[i*3+2]}; for (std::size_t c=0;c<4;++c) { q.joint[c]=int(jo[i*4+c]); q.weight[c]=we[i*4+c]; } q.worn=i*4+3<tint.size() && tint[i*4+3]<.999f; r.points.push_back(q); } }
+        for (std::size_t i=0;i*3<at.size();++i) { Read::Point q; q.at={at[i*3],at[i*3+1],at[i*3+2]}; for (std::size_t c=0;c<4;++c) { q.joint[c]=int(jo[i*4+c]); q.weight[c]=we[i*4+c]; } r.points.push_back(q); } }
     return !m.nodes.empty() && !s.joints.empty();
 }
 

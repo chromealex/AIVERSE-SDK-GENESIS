@@ -1,0 +1,31 @@
+// Grows every tower of the city of a people that flies for the plot it stands on (src/Rise.h) and writes them down for the scene (examples/world/AbodeTallPlaces.h, docs/tall.md). Some minutes on four cores.
+//   c++ -std=c++20 -O3 -ffp-contract=off -Isrc -Iexamples/world -I. -I$AIVERSE_ROOT tools/world/tall_places.cpp -lpthread -o tall_places && ./tall_places examples/world/AbodeTallPlaces.h
+// After tools/world/tall_told.cpp, which tells where it pays to build at all; whenever houses(), towers() or stopOf() of examples/world/AbodeTall.h change, else the towers no longer fit their plots.
+//
+// What a plot is like: what a m2 is worth there and what the land costs; how much of the sky each neighbour takes and up to what height; how far down there is ground that bears; what of the
+// storm the others keep off; how wide it may reach; what it is for; and the year: what is old had slower lifts and no steel, and nothing yet stood in its light. Each builder knows one trade, stone or steel.
+// GIVEN(verna-ground): how deep the soft ground is, 0 to 60 m, in waves of a kilometre or two; Tectonics.h and Relief.h could tell it. GIVEN(verna-wind): where the storms come from, and that a neighbour as wide as the whole round
+// keeps off half of one. GIVEN(verna-years): how old each is, and what was known then.
+#include "AbodeTall.h"
+#include <atomic>
+#include <cstdio>
+#include <fstream>
+#include <thread>
+
+using namespace genesis::world::abode; using K=aiverse::genesis::fabric::Kind;
+int main(int argc, char** argv) {
+    if (argc<2) return 2; const auto& all=plots3(); const double pattern=kField*kPiece*2; const int most=int(all.size()), step=argc>2 ? std::atoi(argv[2]) : 1;      // a step: only some of them, to look std::printf("%zu towers in %d x %d nodes\n",all.size(),kField,kField);
+    const auto stands=[&](std::size_t k) -> const Tower& { return towers(all[k].rank,all[k].own)[all[k].tower]; };
+    // Waves that come back with the pattern.
+    const auto soft=[&](double x, double y) { const double u=2*kPi*x/pattern, v=2*kPi*y/pattern; const double w=std::sin(2*u+v+1.3)+.8*std::sin(3*v-u+.4)+.6*std::sin(5*u+3*v+2.1)+.5*std::sin(4*v-6*u+5.); return std::clamp(18+21*w,0.,60.); };
+    std::vector<model::Rise> got(all.size()); std::vector<double> year; for (std::size_t k=0;k<all.size();++k) { const double q=chance(k*6151ull+5,1); year.push_back(1-.95*q*q); } std::atomic<int> next{-step}, small{0}; std::vector<std::thread> hands;
+    for (int h=0;h<4;++h) hands.emplace_back([&] { for (int n;(n=next+=step)<most;) { const auto k=std::size_t(n); const auto& at=all[k]; const auto& t=stands(k); const auto& sort=grown::rises()[std::size_t(t.which)]; const auto& use=grown::kUses[t.which%grown::kKinds]; const auto q=[&](unsigned i) { return chance(k*6151ull+5,i); };
+        std::size_t house=0; for (std::size_t i=0;i<houses().size();++i) if (houses()[i].at.x==t.at.x && houses()[i].at.y==t.at.y) house=i; const double paid=paidAt(house,at.rank,at.own), y=year[k];
+        auto p=vernaPlace(); auto& s=p.site; s.kg=70; s.airDense=1.23; s.liftHoursJ=1e-9; const auto mat=matAt(paid); p.land=std::max(mat.net,0.); p.others=mat.floors*paid*.35; p.roofs=mat.high; p.floor=paid*use.bids+(likedAt(house,t.which,at.rank,at.own)-1)*(sort.net+(paid-grown::kBase-grown::kUp*(t.which/grown::kKinds+1))*sort.good)/sort.m2; /* what they made of it, on every m2 */ s.dark=std::clamp(use.dark*(.8+.4*q(2)),.08,.9); s.roomM2*=use.room*(.85+.3*q(3)); s.trips*=use.trips*(.85+.3*q(4)); s.liftMps=grown::kLift*(.4+.6*y); p.hoist=700+500*y; p.soft=soft(at.x,at.y); p.plot=2*t.clear+4;
+        s.have={aiverse::genesis::tall::stuff(q(5)<std::clamp(y*1.1-.3,0.,.65) ? K::Metal : K::Reinforced,.002)}; const double from=2.2; double calm=0;
+        for (std::size_t o=0;o<all.size();++o) for (int b=-1;b<2;++b) for (int a=-1;a<2;++a) { if (o==k ? !a && !b : year[o]>y) continue; /* who comes later has to look to him */ const double dx=all[o].x+a*pattern-at.x, dy=all[o].y+b*pattern-at.y, d=std::hypot(dx,dy); if (d>900) continue; const auto& r=grown::rises()[std::size_t(stands(o).which)]; const double share=2*std::atan2(r.reach,d)/(2*kPi); p.near.push_back({r.high,share*.5}); /* half the sky gone is not half the day gone, as in rise::stand */ calm+=share*std::max(0.,std::cos(std::atan2(dy,dx)-from))*2*std::min(1.,r.high/sort.high); }
+        s.stormMps*=std::clamp(1.12-calm,.6,1.12); auto best=model::grow(p,k*7919+11); for (int turn=1;turn<3 && (best.net<=0 || best.worst>.4 || best.high<60);++turn) { const auto r=model::grow(p,k*7919+11+std::size_t(turn)*101); if (r.net>best.net) best=r; } if (best.net<=0) { p.near.clear(); best=model::grow(p,k*7919+13); } /* he built it before anyone else was there */ if (best.net<=0) ++small; got[k]=best; } }); for (auto& h:hands) h.join();
+    std::ofstream out(argv[1]); out<<"#pragma once\n// Written by tools/world/tall_places.cpp out of src/Rise.h: every tower of Verna's city as it was grown for its plot, in the order of plots3() (AbodeTall.h). Not to be edited by hand.\n// The numbers of rise::Genes in their order, then: places for craft on a deck, what for, year, m2 lived on.\n#include <vector>\nnamespace genesis::world::abode::grown {\ninline const std::vector<std::vector<float>>& places() { static const std::vector<std::vector<float>> all{\n";
+    double high=0; int stuffs[2]{}, lobed=0, stepped=0; for (int n=0;n<most;n+=step) { const auto k=std::size_t(n); const auto& r=got[k]; const auto& g=r.genes; char t[400]; high+=r.high/most*step; stuffs[r.stuff==K::Metal]++; lobed+=g.lobes>0; stepped+=g.steps>1; int at=std::snprintf(t,sizeof t,"{%.0f,%.1f",g.high,g.foot); for (const double v:g.k) at+=std::snprintf(t+at,sizeof t-std::size_t(at),",%.2f",v); std::snprintf(t+at,sizeof t-std::size_t(at),",%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%d,%d,%d,%d,%.2f,%.0f},\n",g.lobe[0],g.lobe[1],g.longer[0],g.longer[1],g.turn,g.end,g.blunt,g.lobes,g.decks,g.steps,int(std::ceil(double(r.places)/double(r.decks.size()+1))),stands(k).which%grown::kKinds,year[k],r.m2); out<<t; }
+    out<<"}; return all; }\n} // namespace genesis::world::abode::grown\n"; std::printf("on average %.0f m high; %d in stone, %d in steel; %d with lobes, %d in steps; %d bring nothing\n",high,stuffs[0],stuffs[1],lobed,stepped,int(small)); return 0;
+}

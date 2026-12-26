@@ -1,6 +1,7 @@
 #pragma once
 // Animals the planet's own numbers give (src/Bestiary.h), in the words of fauna.json: the page adds them to its table, and Fauna.h cannot
 // tell them from kinds with files of their own. Their bodies are made when somebody comes near, by the same worker that made the list.
+#include "../planet/Herbs.h"
 #include "../planet/Json.h"
 #include "../../src/FilmBeasts.h"
 #include "../../src/CreatureFile.h"
@@ -21,7 +22,8 @@ inline bool read(const planet::Json& j, B::Input& in) {
     if (!j.has("make.env.13") || !(j.number("radiusKm")>0) || (j.word("stage")!="animals" && !j.has("cast") && !j.has("make.world.kind"))) return false;
     auto& P=in.planet; auto& e=P.env; int k=0;
     for (auto* x:{&e.gravity_mg,&e.pressure_Pa,&e.oxygen_permille,&e.temperature_C,&e.light_permille,&e.red_permille,&e.ocean_permille,&e.rain_mm,&e.carbon_ppm,&e.locked,&P.tiltTenths,&P.dayHours,&P.orbitMilliAU,&P.eccentricityPermille}) *x=std::llround(j.number("make.env."+std::to_string(k++)));
-    in.seed=std::strtoull(std::string(j.word("seed")).c_str(),nullptr,10); in.folk=j.yes("folk"); in.homes=j.yes("homes"); in.small=j.yes("small"); in.hive=j.yes("hive"); in.upright=j.yes("upright"); in.strange=j.yes("strange"); in.lives=j.yes("lives"); in.lineage=j.yes("lineage"); in.who=j.word("who"); in.cast=j.word("cast"); if (const auto w=j.word("make.world.kind");!w.empty()) { auto& o=in.world; o.kind=w=="giant" ? o.giant : w=="shell" ? o.shell : o.rock; o.barK=j.number("make.world.barK",o.barK); o.mu=j.number("make.world.mu",o.mu); o.heatWm2=j.number("make.world.heatWm2",0); o.waterKm=j.number("make.world.waterKm",0); } if (j.has("isles.lat")) { in.rocks[0]=j.number("isles.lat"); in.rocks[1]=j.number("isles.lon"); } in.radiusKm=j.number("radiusKm"); in.ageGyr=j.number("make.ageGyr",4.5); in.starK=j.number("star.temperatureK",5772); in.airKg=1.2*j.number("air.densityPermille",1000)/1000;
+    P.nightPermille=std::llround(j.number("make.night",1000));
+    in.seed=std::strtoull(std::string(j.word("seed")).c_str(),nullptr,10); in.folk=j.yes("folk"); in.homes=j.yes("homes"); in.small=j.yes("small"); in.hive=j.yes("hive"); in.upright=j.yes("upright"); in.strange=j.yes("strange"); in.lives=j.yes("lives"); in.lineage=j.yes("lineage"); in.unplanted=planet::waits(j); in.who=j.word("who"); in.cast=j.word("cast"); if (const auto w=j.word("make.world.kind");!w.empty()) { auto& o=in.world; o.kind=w=="giant" ? o.giant : w=="shell" ? o.shell : o.rock; o.barK=j.number("make.world.barK",o.barK); o.mu=j.number("make.world.mu",o.mu); o.bar=j.number("make.world.bar",0); o.fallsMol=j.number("make.world.fallsMol",0); o.radiusKm=j.number("radiusKm"); o.seeds=!j.has("make.world.seeds") || j.yes("make.world.seeds"); o.heatWm2=j.number("make.world.heatWm2",0); o.waterKm=j.number("make.world.waterKm",0); } if (j.has("isles.lat")) { in.rocks[0]=j.number("isles.lat"); in.rocks[1]=j.number("isles.lon"); } in.radiusKm=in.world.radiusKm=j.number("radiusKm"); in.ageGyr=j.number("make.ageGyr",4.5); in.starK=j.number("star.temperatureK",5772); in.airKg=1.2*j.number("air.densityPermille",1000)/1000;
     const auto colour=[&](const std::string& at, C::V& o) { if (j.has(at+".2")) o={j.number(at+".0"),j.number(at+".1"),j.number(at+".2")}; };
     colour("ground.soil",in.soil); colour("ground.sand",in.sand); colour("plants.ground.leafColor",in.cover); return true;
 }
@@ -126,11 +128,11 @@ inline const char* reason(const B::Species& s, const B::Input& in) {
     }
     if (s.way==W::herd && !s.hunts && s.genome.seed%3==0) return kGut;
     if (cold) return "Живёт в холоде: короткие уши, шея и хвост берегут тепло."; if (dry) return "Живёт на сухих землях. Корма мало, поэтому стадо всё время в пути.";
-    if (g>1.7) return "Тяжесть велика, поэтому тело низкое, а ноги толстые."; if (g<.7) return "Тяжесть мала, поэтому ноги длинные и тонкие."; if (in.starK>6400) return "Светлая спина отражает жёсткий свет горячей звезды."; return "Пасётся стадами там, где больше корма.";
+    if (g>1.7) return "Тяжесть велика, поэтому тело низкое, а ноги толстые."; if (g<.7) return "Тяжесть мала, поэтому ноги длинные и тонкие."; if (in.starK>6400 && .3*s.genome.base.x+.6*s.genome.base.y+.1*s.genome.base.z>.2) return "Светлая спина отражает жёсткий свет горячей звезды."; return "Пасётся стадами там, где больше корма.";
 }
 /// The line with its number: what light, breath or microbes bring him, in per cent of all he spends (src/Bargain.h).
 inline std::string told(std::string line, const B::Species& s) {
-    const auto at=line.find("{1}"); if (at==std::string::npos) return line; namespace A=aiverse::genesis::bargain; const auto& c=s.genome; const double part=100*(line!=kGut ? s.fed : A::gut({s.massKg,c.cover==C::Cover::fur || c.cover==C::Cover::feathers || s.massKg>60}));
+    const auto at=line.find("{1}"); if (at==std::string::npos) return line; namespace A=aiverse::genesis::bargain; const double part=100*(line!=kGut ? s.fed : A::gut({s.massKg,B::warmed(s)}));
     char n[16]; if (part>=1) std::snprintf(n,sizeof n,"%.0f",part); else { std::snprintf(n,sizeof n,"%.1f",std::max(part,.1)); if (char* dot=std::strchr(n,'.')) *dot=','; } return line.replace(at,3,n); }
 
 /// Of those that roll: metres a second of a usual day's wind; how much it speeds them up, m/s² for every (m/s)² by which it is faster than they: half its density by drag and section over mass.
@@ -142,7 +144,7 @@ inline std::string causes(const B::Species& s, const B::Input& in) {
     if (!in.cast.empty() || s.way>=B::Way::folk) return {};
     static constexpr const char* plans[]{"walker","radial","serpent","flyer","floater","upright","home","whirl","seed"}; static constexpr const char* covers[]{"fur","feathers","scales","skin","chitin","plates"};
     const auto& g=s.genome; const auto& e=in.planet.env; std::string o="{\"plan\":\""+std::string(plans[std::size_t(g.plan)])+"\",\"cover\":\""+covers[std::size_t(g.cover)]+"\""; const auto put=[&](const char* k, double v) { if (v==0) return; char t[48]; std::snprintf(t,sizeof t,",\"%s\":%.4g",k,v); o+=t; };
-    put("g",double(e.gravity_mg)/1000); put("air",in.airKg); put("star",in.starK); put("o2",double(e.pressure_Pa)/1e5*double(e.oxygen_permille)/1000); put("legs",g.legs); put("eyes",g.eyes); put("kin",s.kin!=B::Kin::none); put("small",s.way==B::Way::small);
+    put("g",double(e.gravity_mg)/1000); put("air",in.airKg); put("star",in.starK); put("o2",double(e.pressure_Pa)/1e5*double(e.oxygen_permille)/1000); put("legs",g.legs); put("eyes",g.eyes); { const auto& q=s.sense; put("sees",q.eye>0 ? q.sees : 0); put("sharp",q.eye>0 ? q.seesDark : 0); put("hears",g.ears>0 ? q.hears : 0); put("echo",q.echo); if (q.speech==aiverse::genesis::senses::Speech::voice || q.speech==aiverse::genesis::senses::Speech::hum) { put("call",q.callHz); put("called",q.called); } put("trunk",g.head==C::Head::trunk); } put("kin",s.kin!=B::Kin::none); put("small",s.way==B::Way::small);
     if (!s.top) { put("cold",s.warm.hi<15); put("hot",s.warm.lo>=16); }
     put("tail",g.tail); put("ears",g.ears); put("sail",g.sail); put("horns",g.horn==C::Horn::none ? 0 : g.horns); put("marks",g.marks!=C::Marks::plain); put("span",g.wings && g.plan==C::Plan::flyer ? 2*g.span+g.wide : 0); return o+"}";
 }
