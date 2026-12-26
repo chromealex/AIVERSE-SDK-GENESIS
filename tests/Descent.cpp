@@ -65,6 +65,7 @@ void crowns() {
     CHECK(climb::holds(10,3,false,.01,.3)>climb::holds(10,0,false,.01,.3)); CHECK(climb::holds(10,0,false,.001,.3)>climb::holds(10,0,false,.03,.3));      // a hoof is no claw
     CHECK(climb::kills(.1,climb::lands(8,9.81,.6,3600))>.1 && climb::kills(.0076,climb::lands(8,9.81,.05,100))<.1);      // an ape and a mouse out of the same tree
     CHECK(climb::follows(2,.5)<climb::follows(.5,.5) && climb::follows(2,0)==1);
+    CHECK(climb::bears(1,5,.1,5e7,5)<climb::bears(100,5,.1,5e7,5) && climb::bears(1e5,5,.1,5e7,5)==5 && climb::bears(1,0,0,5e7,2)==2);      // the heavy stay at the stem, and so do all where nothing branches
     // Somebody lives up there, though nobody told them to, and holds on.
     int kinds=0, planets=0; for (int seed=1;seed<=2;++seed) { descent::Descent d(descent::world(bodyplan::Environment{}),std::uint64_t(seed)); d.run(100000); int n=0; for (const auto& k:d.living) if (d.world.places[std::size_t(k.place)].realm==soma::Realm::crowns) { ++n; if (k.worth>-1) CHECK(k.trait.climbs>0 && k.trait.perch>0); } kinds+=n; planets+=n>0; } std::cout<<"in the crowns "<<kinds<<" kinds of "<<planets<<" planets\n"; CHECK(kinds>0); }
 

@@ -31,6 +31,9 @@ inline double holds(double grip, int ends, bool soft, double thin, double hard) 
 
 /// How far from the tip a branch bears a weight, m. It hangs at x, and the bending is worst 9/7 x from the tip, where the branch is not yet much thicker.
 inline double bears(double weightN) { return power(std::max(weightN,1e-12)*(2./7)*32/(kPi*kTaper*kTaper*kTaper*kTrust*power(9./7,4.5)),1/3.5); }
+/// The same on the boughs of a wood that grew by itself (fodder::Belt): as thick as the distance from the tip to the power two thirds, trusted with a quarter of what breaks them; who is too heavy for the foot of one stays at the stem, `out` from the leaves. Without boughs all stay there.
+inline double bears(double weightN, double boughM, double footM, double strongPa, double out) {
+    if (boughM<=0 || footM<=0 || strongPa<=0) return out; const double x=std::max(weightN,1e-12)*32*boughM*boughM/(kPi*.25*strongPa*footM*footM*footM); return x<boughM ? std::min(x,out) : out; }
 /// How far from the tip a branch is so broad that a body whose middle is `high` over it does not roll off when it leans a fifth, m.
 inline double broad(double high) { return power(.4*std::max(high,0.)/kTaper,1/1.5); }
 
