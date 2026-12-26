@@ -56,6 +56,7 @@
 #include "Odd.h"
 #include "Omen.h"
 #include "Ground.h"
+#include "Hearing.h"
 #include "Heaven.h"
 #include "Stroll.h"
 #include "Sea.h"
@@ -1195,12 +1196,12 @@ public:
         const Settlers::Ground land{[&,near](Vec d) { double h=0; return ground.height(near,d,R,h) ? h : NAN; },[&,near](Vec d) { double h=0, level=0; return extra[std::size_t(near)].sea && ground.height(near,d,R,h,&level) && level>=0 ? 0. : -1e9; }};
         const Dwellers::Look look{{townsmen_[Township::Man],townsmen_[Township::Woman]},townsmen_[Township::Elder],townsmen_[Township::Child],townsmen_[Township::Tame],settlers.town().castes};
         const auto& all=settlers.step(dt,now,land,look,[&](int k) { return herd->alive(k) ? herd->stride(k) : 1.; }); const auto v=camera.view(); const auto& f=views[std::size_t(near)].frame;
-        for (const auto& n:settlers.noises()) { if (noises_.size()>=48*kNoise) break; double h=0; ground.height(near,n.dir,R,h); const Vec at=n.dir*(R+h+.6*n.size); const double metres=length(at-eye); if (metres>400) continue; const float3 c=v.transformPoint(f.toScene(at)); const float l=std::sqrt(c.x*c.x+c.y*c.y+c.z*c.z); noises_.insert(noises_.end(),{float(n.sort),float(metres),l>0 ? c.x/l : 0,float(n.force),float(n.pitch),float(n.size)}); }
+        for (const auto& n:settlers.noises()) { if (noises_.size()>=48*kNoise) break; double h=0; ground.height(near,n.dir,R,h); const Vec at=n.dir*(R+h+.6*n.size); const double metres=length(at-eye); if (metres>400) continue; const float3 c=v.transformPoint(f.toScene(at)); const float l=std::sqrt(c.x*c.x+c.y*c.y+c.z*c.z); noises_.insert(noises_.end(),{float(n.sort),float(metres),l>0 ? c.x/l : 0,float(n.force),float(n.pitch),float(n.size),float(at.x-eye.x),float(at.y-eye.y),float(at.z-eye.z)}); }
         return all;
     }
-    static constexpr int kNoise=6; std::vector<float> noises_;
-    /// First what goes on in the settlement: fire, wheels, wheels driven by a force; then what has begun since the last question: Settlers::Sort, metres off, -1 left .. 1 right, force, pitch 0..1, metres tall.
-    std::vector<float> noises() { auto o=std::exchange(noises_,{}); Settlers::Murmur m; if (settlers.body()>=0 && settlers.body()==pose_.body) m=settlers.murmur(pose_.body,pose_.eye); o.insert(o.begin(),{float(m.fire),float(m.wheels),float(m.strong)}); return o; }
+    static constexpr int kNoise=9; std::vector<float> noises_;
+    /// First what goes on in the settlement: fire, wheels, wheels driven by a force, and where the middle of each is, m from the eye in the axes of the body; then what has begun since the last question: Settlers::Sort, metres off, -1 left .. 1 right, force, pitch 0..1, metres tall, its place as of cries().
+    std::vector<float> noises() { auto o=std::exchange(noises_,{}); Settlers::Murmur m; if (settlers.body()>=0 && settlers.body()==pose_.body) m=settlers.murmur(pose_.body,pose_.eye); std::array<float,12> first{float(m.fire),float(m.wheels),float(m.strong)}; if (m.fire+m.wheels+m.strong>0) { const double R=space.bodies[std::size_t(pose_.body)].radius; for (int i=0;i<3;++i) { const Vec d=settlers.over(m.at[i][0],m.at[i][1]); double h=0; ground.height(pose_.body,d,R,h); const Vec to=d*(R+h+.6)-pose_.eye; first[std::size_t(3+i*3)]=float(to.x); first[std::size_t(4+i*3)]=float(to.y); first[std::size_t(5+i*3)]=float(to.z); } } o.insert(o.begin(),first.begin(),first.end()); return o; }
     /// Everybody who is of a place and not of the wild.
     const std::vector<Beast>& crews(int near, double dt) {
         static std::vector<Beast> both; const auto& folk=townsfolk(near,dt); const auto& small=clinkered(near,dt); if (folk.empty()) return small; if (small.empty()) return folk; both=folk; both.insert(both.end(),small.begin(),small.end()); return both;
@@ -1312,16 +1313,37 @@ public:
         std::unordered_map<std::uint32_t,std::uint32_t> now; const auto& f=views[std::size_t(body)].frame; const auto v=camera.view();
         for (const auto& b:all) { now[b.id]=b.cry; const auto was=called_.find(b.id); if (was==called_.end() || was->second==b.cry || !herd->alive(b.kind)) continue;
             double h=0; ground.height(body,b.dir,f.radius,h); const Vec at=b.dir*(f.radius+h); const double metres=length(at-f.eye); if (metres>900 || cries_.size()>=16*kCry) continue; const float3 c=v.transformPoint(f.toScene(at)); const float l=std::sqrt(c.x*c.x+c.y*c.y+c.z*c.z); const Room& r=herd->room(b.kind);
-            cries_.insert(cries_.end(),{float(r.mass()*b.size*b.size*b.size),float(2*r.calm.around*b.size),float(metres),l>0 ? c.x/l : 0,b.force,b.voice,herd->mouthed(b.kind) ? 1.f : 0.f,float(b.kind),float(b.why)}); }
+            cries_.insert(cries_.end(),{float(r.mass()*b.size*b.size*b.size),float(2*r.calm.around*b.size),float(metres),l>0 ? c.x/l : 0,b.force,b.voice,herd->mouthed(b.kind) ? 1.f : 0.f,float(b.kind),float(b.why),float(at.x-f.eye.x),float(at.y-f.eye.y),float(at.z-f.eye.z)}); }
         called_=std::move(now);
     }
-    static constexpr int kCry=9;
-    /// Calls that have begun since the last question: kilograms, metres long, metres off, -1 left .. 1 right, force, seconds, 1: with a mouth, its kind, what for (Why of Habits.h).
+    // ---- the ear (Hearing.h): asked for by a page whose sound is on
+    hearing::Land heardLand(int body) { const double R=space.bodies[std::size_t(body)].radius; return {[this,body,R](Vec d, double& h, double& sea) { sea=-1; if (!ground.height(body,d,R,h,extra[std::size_t(body)].sea ? &sea : nullptr)) return false; return true; },
+        [this,body](Vec from, Vec way, double far) { double t=-1; for (const auto& l:layers) if (l.get()!=herd) if (const double q=l->solidHit(body,from,way,t>0 ? t : far);q>0) t=q; return t; }}; }
+    hearing::Round about_; double heardAt_=-1e9; int heardOn_=-1; Vec heardFrom_; double woods_=0, snowy_=0;
+    /// The body; the axes of the camera in those of the body: right, up, back; the eye, m; metres over the ground, metres under water (0: over it), wood round about 0..1, snow 0..1; then, two times a second at most: metres to a roof, how far the nearest water lies below the eye,
+    /// and for eight ways from north to east: metres to a wall, to a slope, how high it is, to the sea; -1: none. Empty over a sphere nobody is near.
+    std::vector<double> ear() {
+        std::vector<double> o; if (views.empty() || home_<0) return o; const int b=home_; const auto& f=views[std::size_t(b)].frame; const auto v=camera.view(); const double R=space.bodies[std::size_t(b)].radius; if (length(f.eye)-R>2e4) return o;
+        if (heardOn_!=b || seconds-heardAt_>2 || (seconds-heardAt_>.5 && length(f.eye-heardFrom_)>4)) { heardAt_=seconds; heardOn_=b; heardFrom_=f.eye; about_=hearing::round(heardLand(b),f.eye,R); const Vec d=normalize(f.eye); std::vector<Boulder> trunks; for (const auto& l:layers) l->stands(b,f.eye,60,3,trunks); double crowns=0; for (const auto& t:trunks) crowns+=.04*t.tall*t.tall; woods_=std::min(crowns/3600,1.);      // GIVEN(crown): a fifth of its height to a side; by the kind of tree
+            snowy_=std::max(double(views[std::size_t(b)].air.block.season.x),ground.white(b,d)); }
+        o.push_back(b); for (int k=0;k<3;++k) { const Vec a=f.toBodyAxis({v.at(k,0),v.at(k,1),v.at(k,2)}); o.insert(o.end(),{a.x,a.y,a.z}); } o.insert(o.end(),{f.eye.x,f.eye.y,f.eye.z,about_.over,submerged ? std::max(.01,-altitude) : 0,woods_,snowy_,about_.roof,about_.brink});
+        for (const auto& w:about_.ways) o.insert(o.end(),{w.wall,w.hill,w.high,w.water}); return o; }
+    /// Great things that go on sounding, eight numbers each: 1 an aircraft, 2 a train, 3 the last lightning, 4 a tornado, 5 a rocket; its number (of a lightning: seconds since it); where from the eye, m, in the axes of the body; metres long; m/s; 0..1: does it burn.
+    std::vector<double> sources() {
+        std::vector<double> o; if (views.empty() || home_<0) return o; const auto& f=views[std::size_t(home_)].frame; const auto put=[&](int what, double id, Vec d, double size, double speed, double burns) { o.insert(o.end(),{double(what),id,d.x,d.y,d.z,size,speed,burns}); };
+        if (traffic && altitude<1.2e4 && space.bodies[std::size_t(home_)].id=="earth") traffic->heard(f.eye,8e3,[&](int what, double id, Vec d, double size, double speed) { if (o.size()<8*24) put(what,id,d,size,speed,1); });
+        if (rain && rain->host()==home_) { if (rain->strikeAge()>=0 && rain->strikeAge()<1) put(3,rain->strikeAge(),rain->strikeWay(),1000,0,1); if (rain->twisterAway()>=0) put(4,0,rain->twisterWay(),200,0,1); }
+        if (auto* l=spaceport;l && l->body()==home_ && l->can()) { const double t=l->clock(); const auto r=l->rocket(t); const Vec d=r.at-f.eye; if (length(d)<6e4) put(5,0,d,l->length(),0,t>(l->helped() ? 0 : Spaceport::kIgnite) && t<l->lasts()); }
+        return o; }
+    /// What is between the ear and a place, in metres from the eye along the axes of the body: {how much longer the way over the hills is, metres to a house in the way or -1}.
+    std::array<double,2> muffled(Vec at) { if (views.empty() || home_<0) return {0,-1}; const auto& f=views[std::size_t(home_)].frame; const auto q=hearing::between(heardLand(home_),f.eye,f.eye+at,space.bodies[std::size_t(home_)].radius); return {q.over,q.wall}; }
+    static constexpr int kCry=12;
+    /// Calls that have begun since the last question: kilograms, metres long, metres off, -1 left .. 1 right, force, seconds, 1: with a mouth, its kind, what for (Why of Habits.h), and its place: metres from the eye along the axes of the body (ear()).
     std::vector<float> cries() { return std::exchange(cries_,{}); }
-    /// The same of those under water, a line each: file, metres long, metres off, side, what for, its voice (src/Call.h) where it is made by numbers.
+    /// The same of those under water, a line each: file, metres long, metres off, side, what for, its place as of cries(), its voice (src/Call.h) where it is made by numbers.
     std::string seaCries() {
-        std::string o; if (!undersea) return o; const auto all=undersea->life().cries(); if (!submerged || views.empty() || dive.body()<0) return o; const auto v=camera.view(); const auto& f=views[std::size_t(dive.body())].frame; char t[96];
-        for (const auto& q:all) { const float3 c=v.transformPoint(f.toScene(f.eye+q.at)); const float l=std::sqrt(c.x*c.x+c.y*c.y+c.z*c.z); std::snprintf(t,sizeof t,"\t%.3g\t%.4g\t%.2f\t%d\t",q.length,planet::length(q.at),l>0 ? c.x/l : 0.f,q.why); o+=q.kind->file+t+q.kind->voice+"\n"; }
+        std::string o; if (!undersea) return o; const auto all=undersea->life().cries(); if (!submerged || views.empty() || dive.body()<0) return o; const auto v=camera.view(); const auto& f=views[std::size_t(dive.body())].frame; char t[160];
+        for (const auto& q:all) { const float3 c=v.transformPoint(f.toScene(f.eye+q.at)); const float l=std::sqrt(c.x*c.x+c.y*c.y+c.z*c.z); std::snprintf(t,sizeof t,"\t%.3g\t%.4g\t%.2f\t%d\t%.1f,%.1f,%.1f\t",q.length,planet::length(q.at),l>0 ? c.x/l : 0.f,q.why,q.at.x,q.at.y,q.at.z); o+=q.kind->file+t+q.kind->voice+"\n"; }
         return o; }
     /// Herds in sight: kind, count, metres to it, x and y in shares of the page above the highest head, the number of one of them.
     std::vector<float> herds() const {
@@ -3832,6 +3854,9 @@ EMSCRIPTEN_KEEPALIVE int world_packing() { return app->packing(); }
 EMSCRIPTEN_KEEPALIVE const float* world_noises(int* count) { static std::vector<float> o; o=app->noises(); *count=int(o.size()); return o.data(); }
 /// Rows of six floats, see herds().
 EMSCRIPTEN_KEEPALIVE const char* world_sea_cries() { static std::string s; s=app->seaCries(); return s.c_str(); }
+EMSCRIPTEN_KEEPALIVE const double* world_ear(int* count) { static std::vector<double> o; o=app->ear(); *count=int(o.size()); return o.data(); }
+EMSCRIPTEN_KEEPALIVE const double* world_sources(int* count) { static std::vector<double> o; o=app->sources(); *count=int(o.size()); return o.data(); }
+EMSCRIPTEN_KEEPALIVE const double* world_muffled(double x, double y, double z) { static std::array<double,2> o; o=app->muffled({x,y,z}); return o.data(); }
 EMSCRIPTEN_KEEPALIVE const float* world_cries(int* count) { static std::vector<float> o; o=app->cries(); *count=int(o.size()); return o.data(); }
 EMSCRIPTEN_KEEPALIVE const float* world_herds(int* count) { static std::vector<float> o; o=app->herds(); *count=int(o.size()/6); return o.data(); }
 /// The animal under a point of the page (shares of it), 0: none; slack: how far beside it one may press, in shares of the height.
@@ -4342,7 +4367,7 @@ EMSCRIPTEN_KEEPALIVE const double* world_under() {
 }
 /// The giants of the deep (LeviathanLayer.h) of the sea at hand: how many kinds, is one there, which plan (0 grazer, 1 ribbon, 2 bell), its length, metres to its skin, how many times it has called, what it does (1 comes, 2 beside the eye, 3 leaves).
 EMSCRIPTEN_KEEPALIVE const double* world_leviathan() {
-    static double s[7]; std::fill(s,s+7,0.); const auto* l=app->leviathans; if (!l) return s; s[0]=double(l->kinds().size()); if (!app->submerged) return s; const auto& q=l->seen(); s[1]=q.on; s[2]=q.plan; s[3]=q.length; s[4]=q.metres; s[5]=q.calls; s[6]=q.state; return s;
+    static double s[10]; std::fill(s,s+10,0.); const auto* l=app->leviathans; if (!l) return s; s[0]=double(l->kinds().size()); if (!app->submerged) return s; const auto& q=l->seen(); s[1]=q.on; s[2]=q.plan; s[3]=q.length; s[4]=q.metres; s[5]=q.calls; s[6]=q.state; { const Vec d=q.at-app->pose_.eye; s[7]=d.x; s[8]=d.y; s[9]=d.z; } return s;
 }
 /// For checks: the one that swims now, so many seconds on.
 EMSCRIPTEN_KEEPALIVE void world_leviathan_run(double seconds) { app->dirty=true; if (app->leviathans) app->leviathans->run(seconds); }
