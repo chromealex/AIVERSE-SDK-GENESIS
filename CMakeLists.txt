@@ -1374,6 +1374,10 @@ add_test(NAME medley COMMAND medley)
 add_executable(workplace tests/Workplace.cpp)
 target_include_directories(workplace PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME workplace COMMAND workplace)
+# What a building is for (src/Purpose.h, docs/purpose.md).
+add_executable(purpose tests/Purpose.cpp)
+target_include_directories(purpose PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME purpose COMMAND purpose)
 # A people takes one of the houses that stand (src/Chosen.h, docs/liking.md).
 add_executable(chosen tests/Chosen.cpp)
 target_include_directories(chosen PRIVATE "${CMAKE_SOURCE_DIR}/src")
