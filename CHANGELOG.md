@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Machines may use only what their people have come to ([docs/mechanism.md](docs/mechanism.md), `src/Mechanism.h`, test `mechanism`): levers, teeth, bearings, screws, tight pistons, liquids and gases under pressure, steam, burning inside, motors, grown muscle and self-minding, each with its limits.
 - A field gives no more than the nitrogen in its ground lets it ([docs/nourish.md](docs/nourish.md), `src/Nourish.h`, test `nourish`): better seed carries off more, plants that feed the ground bring some back, and the rest has to be made of air, by an arc or by a crush with hydrogen. What each costs follows from how strongly atoms hold; who lacks land comes to it. Before, better seed alone gave as much as one liked.
 - Where a fall has left land, fields and tools to few, people grow by up to three in a hundred a year (`choice::room`), as settlers did; an Earth with three left of a hundred loses 1525 years instead of 2445.
 - Peoples know what nuclei do ([docs/nuclei.md](docs/nuclei.md), `src/Nuclei.h`, test `nuclei`): what a nucleus holds, which split at a touch, how much of such uranium is left in a world of this age, whether a heap goes on in water, heavy water or coal, whether ore lit by itself. No reactor and no weapon is written down. Whoever finds rays and the chain weighs it like any other force; ships on nuclei ask for the chain to be known; and where a year of work lays up so much, a war costs more than it brings, so wars thin out by themselves.

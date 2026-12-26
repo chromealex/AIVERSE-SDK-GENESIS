@@ -1637,6 +1637,9 @@ add_test(NAME fuels COMMAND fuels)
 # What nuclei give, which heaps go on by themselves, and what a war costs then (src/Nuclei.h, docs/nuclei.md).
 add_executable(nuclei tests/Nuclei.cpp)
 add_test(NAME nuclei COMMAND nuclei)
+# What a people can put into a machine and how far each part goes (src/Mechanism.h, docs/mechanism.md).
+add_executable(mechanism tests/Mechanism.cpp)
+add_test(NAME mechanism COMMAND mechanism)
 # What a harvest carries off and what it costs to have it back out of the air (src/Nourish.h, docs/nourish.md).
 add_executable(nourish tests/Nourish.cpp)
 add_test(NAME nourish COMMAND nourish)
