@@ -54,7 +54,13 @@ def read(material, table, size=SIZE):
     place = tone[..., 1:2] * 2
     # The six patches of the first ground have a mask of stones there: bare stone is the last colour of the palette.
     colour = np.where(place < 1, low + (middle - low) * place, middle + (high - middle) * (place - 1)) * tone[..., :1] * 2
-    return slope, shape[..., 2], tone[..., 2], np.clip(colour, 0, 1), np.full(shape.shape[:2], material["roughness"], np.float32), table[name]
+    rough = np.full(shape.shape[:2], material["roughness"], np.float32)
+    if name == "straw":     # hollow blades and their rims are narrower than a pixel here: without what their slopes scatter the meadow shone like a sheet of paper
+        fine = picture(HERE / "ground" / f"{name}_shape.webp"); m = fine[..., :2] * 2 - 1; steep = m * m / np.maximum(1 - (m * m).sum(-1, keepdims=True), .04); lost = steep.sum(-1)
+        while lost.shape[0] > size:
+            lost = halve(lost)
+        rough = (rough ** 4 + np.maximum(lost - (slope * slope).sum(-1), 0)) ** .25
+    return slope, shape[..., 2], tone[..., 2], np.clip(colour, 0, 1), np.minimum(rough, 1), table[name]
 
 
 def bytes_of(a):
@@ -147,6 +153,9 @@ def main():
     made = old | {name: layer(name, materials[name], table, a.out) for name in chosen}
     packed = json.loads((HERE / "macro" / "materials.json").read_text(encoding="utf-8"))       # the profile as numbers for the shader
     rows = {name: dict(made[name], layer=i, grit=materials[name].get("grit"), soft=materials[name].get("soft", 0), packed=packed[name], **{k: materials[name][k] for k in ("bed", "leaves") if k in materials[name]}) for i, name in enumerate(n for n in materials if n in made)}
+    for row in rows.values():
+        if row["patch"] == "straw":      # its blades one by one, tools/macro/sward.py
+            row["sward"] = json.loads((HERE / "ground" / "sward.json").read_text(encoding="utf-8"))
     path.write_text(json.dumps({"version": 1, "size": SIZE, "format": "tools/macro/pack.py", "layers": rows}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 

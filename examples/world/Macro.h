@@ -14,6 +14,7 @@
 #include "Lying.h"
 #include "Layer.h"
 #include "Leaves.h"
+#include "Sward.h"
 #include "Litter.h"
 #include "../../tools/macro/EngineGlsl.h"
 #include "../planet/Strata.h"
@@ -141,7 +142,7 @@ public:
     /// Both pictures of a material, 512 x 1024 x RGBA8: the mip of size s in the left corner at the row 1024 - 2 s.
     bool give(gfx::Device& dev, int body, const std::string& name, const std::uint8_t* form, const std::uint8_t* look) {
         const auto i=bodies_.find(body); if (i==bodies_.end()) return false; auto& b=i->second;
-        if (!b.form.valid()) { const int n=used(b)+(b.bedded ? kBeds : 0); b.form=sheets(dev,"macro forms",n); b.look=sheets(dev,"macro looks",n); if (b.form.valid() && b.look.valid()) slanted(dev,b,n); }
+        if (!b.form.valid()) { const int n=layersOf(b); const bool grown=swardOf(b)["sward"].isObject(); b.form=sheets(dev,"macro forms",n+grown); b.look=sheets(dev,"macro looks",n); if (b.form.valid() && b.look.valid()) { slanted(dev,b,n,grown); if (grown) sward(dev,b,n); } }
         if (!b.form.valid() || !b.look.valid()) return false;
         bool any=false, good=true;
         for (int s=0;s<layersOf(b);++s) if (nameOf(b,s)==name && !(b.came>>s&1)) {
@@ -222,7 +223,7 @@ public:
         const auto t=[&](int i) { return "tex"+std::to_string(texture+i); };
         return std::string("#define MC_P ")+(lean ? "mediump" : "highp")+"\nuniform MC_P sampler2DArray "+t(0)+";\nuniform MC_P sampler2DArray "+t(1)+";\n#define MC_FORM "+t(0)+"\n#define MC_LOOK "+t(1)+"\n#define MC_LEAN "+(lean ? "1" : "0")+
             "\nlayout(std140) uniform U"+std::to_string(block)+" { vec4 mcAxis[3]; ivec4 mcBlock; vec4 mcFlat[3]; vec4 mcMore; vec4 mcReady[3]; vec4 mcForm[12]; vec4 mcMean[12]; vec4 mcOwn[12];"
-            " vec4 uMcA[12]; vec4 uMcB[12]; vec4 uMcG[12]; vec4 uMcS[12]; vec4 uMcT[12]; uvec4 uMcK[12]; vec4 uMcL[108]; vec4 mcBedA[12]; vec4 mcBedB[12]; vec4 mcBedC[12]; vec4 mcLeafA[12]; vec4 mcLeafB[12]; vec4 mcNear[3]; ivec4 mcNearBlock; ivec4 mcThrift; };\n"+"#define MC_STEPS "+(lean ? "2" : "4")+"\n"+"#define MC_POPULATIONS "+(lean ? "1" : "3")+"\n"+(grains ? "#define MC_GRAINS 1\n"+macro::engineGlsl(true)+skin() : kHash)+kGround;
+            " vec4 uMcA[12]; vec4 uMcB[12]; vec4 uMcG[12]; vec4 uMcS[12]; vec4 uMcT[12]; uvec4 uMcK[12]; vec4 uMcL[108]; vec4 mcBedA[12]; vec4 mcBedB[12]; vec4 mcBedC[12]; vec4 mcLeafA[12]; vec4 mcLeafB[12]; vec4 mcNear[3]; ivec4 mcNearBlock; ivec4 mcThrift; vec4 mcSward; vec4 mcSwardB; vec4 mcSwardC[3]; };\n"+"#define MC_STEPS "+(lean ? "2" : "4")+"\n"+"#define MC_POPULATIONS "+(lean ? "1" : "3")+"\n"+(grains ? "#define MC_GRAINS 1\n"+macro::engineGlsl(true)+skin() : kHash)+kGround;
     }
 
     /// How far from the eye a single grain or leaf may still show, m; pixel: the angle of one.
@@ -235,7 +236,7 @@ public:
 private:
     struct alignas(16) Uniforms {
         float axis[3][4]; std::int32_t block[4]; float flat[3][4], more[4], ready[3][4], form[kSlots][4], mean[kSlots][4], own[kSlots][4];
-        float mcA[kSlots][4], mcB[kSlots][4], mcG[kSlots][4], mcS[kSlots][4], mcT[kSlots][4]; std::uint32_t mcK[kSlots][4]; float mcL[kSlots*9][4], bedA[kSlots][4], bedB[kSlots][4], bedC[kSlots][4], leafA[kSlots][4], leafB[kSlots][4], near_[3][4]; std::int32_t nearBlock[4], thrift[4];
+        float mcA[kSlots][4], mcB[kSlots][4], mcG[kSlots][4], mcS[kSlots][4], mcT[kSlots][4]; std::uint32_t mcK[kSlots][4]; float mcL[kSlots*9][4], bedA[kSlots][4], bedB[kSlots][4], bedC[kSlots][4], leafA[kSlots][4], leafB[kSlots][4], near_[3][4]; std::int32_t nearBlock[4], thrift[4]; float sward[4], swardB[4], swardC[3][4];
     };
     struct Body { Names names; Uniforms u{}; gfx::TextureHandle form, look; gfx::TextureViewHandle views[2]; gfx::SamplerHandle slant; int left=0, all=0; EtcStack stack; unsigned came=0;
         bool bedded=false; std::array<bool,kBeds> stones{}; std::vector<Uniforms> rocks; int stone=-1; double risen=1, told=0; };      // rocks: what the slot Bare holds for the body's own rock and for the stones of beds
@@ -267,10 +268,17 @@ private:
         if (tie=="fallen") { const double green[3]={.3,1,.1}, most=std::max({w[0],w[1],w[2],1e-4}); for (std::size_t i=0;i<3;++i) c[i]*=std::min(1.7,.55+.45*w[i]/most/green[i]); return c; }
         const double k=plant ? 1.25 : 1; for (std::size_t i=0;i<3;++i) c[i]=std::min(.95,w[i]*k); return c;
     }
+    /// The meadow's material; with a mat of single blades (Sward.h) they go into a layer of their own behind the sheets. Not on a phone, whose sheets come packed.
+    const aiverse::Json& swardOf(const Body& b) const { return table_[b.names[Meadow]]; }
+    void sward(gfx::Device& dev, Body& b, int layer) {
+        const auto& m=swardOf(b); const auto& j=m["sward"]; Sward t; if (layer<1 || !t.read(j)) return;
+        gfx::TextureUploadDesc d; d.arrayLayer=layer; d.width=d.height=kSize; d.rowPitchBytes=kSize*4; d.data=t.bytes.data(); if (!dev.updateTextureRegion(b.form,d)) return;
+        const double l=std::max(number(m["light"],.2),1e-4); set(b.u.sward,layer,t.high,t.side,j["long"].toDouble(.13)); set(b.u.swardB,j["wide"].toDouble(.004),0,0,0); for (std::size_t k=0;k<3;++k) { const auto c=colour(m["palette"][k]); set(b.u.swardC[k],c[0]/l,c[1]/l,c[2]/l,0); }
+    }
     /// Whoever stands on the ground sees most of it at a sharp slant: with one sample a pixel all of it from two or three metres on was a smear along the ground.
-    static void slanted(gfx::Device& dev, Body& b, int layers) {
+    static void slanted(gfx::Device& dev, Body& b, int layers, bool grown) {
         gfx::SamplerDesc s; s.addressU=s.addressV=gfx::SamplerAddressMode::Repeat; s.maxAnisotropy=8; b.slant=dev.createSampler(s); if (!b.slant.valid()) return;
-        gfx::TextureViewDesc v; v.dimension=gfx::TextureDimension::Texture2DArray; v.mipLevelCount=kMips; v.arrayLayerCount=std::max(layers,2); b.views[0]=dev.createTextureView(b.form,v); b.views[1]=dev.createTextureView(b.look,v);
+        gfx::TextureViewDesc v; v.dimension=gfx::TextureDimension::Texture2DArray; v.mipLevelCount=kMips; v.arrayLayerCount=std::max(layers+grown,2); b.views[0]=dev.createTextureView(b.form,v); v.arrayLayerCount=std::max(layers,2); b.views[1]=dev.createTextureView(b.look,v);
     }
     static gfx::TextureHandle sheets(gfx::Device& dev, const char* label, int layers) {
         gfx::TextureDesc d; d.width=d.height=kSize; d.repeat=true; d.dimension=gfx::TextureDimension::Texture2DArray; d.arrayLayers=std::max(layers,2); d.mipLevels=kMips; d.mipmaps=true; d.label=label;
@@ -324,7 +332,7 @@ float mcHash(ivec2 c,uint k){ return float(mcRoll(c,k)>>8)*(2./16777215.)-1.; }
 float mcHash(ivec2 c,uint k){ return macroHash(k,c,0u); }
 #endif
 float mcNoise(ivec2 b,vec2 p,float size,uint k){ int m=int(8./size+.5); vec2 q=p/size,c=floor(q),f=q-c; f=f*f*(3.-2.*f); ivec2 a=b*m+ivec2(c); return mix(mix(mcHash(a,k),mcHash(a+ivec2(1,0),k),f.x),mix(mcHash(a+ivec2(0,1),k),mcHash(a+ivec2(1,1),k),f.x),f.y); }
-)glsl"+"#ifdef MC_GRAINS\n"+kLeafGlsl+kLitterGlsl+"#endif\n"+R"glsl(
+)glsl"+"#ifdef MC_GRAINS\n"+kLeafGlsl+kLitterGlsl+"#if MC_LEAN==0\n"+kSwardGlsl+"#else\nconst float mcSwardLit=1.; const bool mcSoil=false;      // a weak device has no single blades\n#endif\n#endif\n"+R"glsl(
 // One copy of a sheet round a corner of the lattice, turned and shifted by the corner's own number; seen from above it is what was photographed, not its
 // mirror image, so the stones of Lying.h stand on their own pictures: it casts the same dice. Loose ground only turns a little: one wind laid its ripples. fit: metres of the chart to metres of the ground.
 vec2 mcUp=vec2(0.);    // the upright of the place on the plane in hand; none on level ground
@@ -463,14 +471,24 @@ R"glsl(    float w8=flow*(1.-wet)*(1.-rough_)*(1.-skin); float w9=flow*(1.-wet)*
   MC_P vec4 F=vec4(0),L=vec4(0),Fj=vec4(0),Lj=vec4(0); vec3 N1=vec3(0),Nj=vec3(0);
   // The second one is worked out where the blend below can come to it at all: the heights of the two differ by one at most, and from afar they do not count.
   float reach=.1143+.3214*(1.-smoothstep(.02,.2,px)); bool two=MC_LEAN==0&&mcThrift.z>0&&j>=0&&wj*(1.+reach)>wi*(1.-reach);
+  bool sward=false; float mat_=0.;
 #if MC_LEAN
   { MC_P vec4 f,v; mcUp=planes.x>.5?vec2(dot(T3,T1),dot(T3,T2)):vec2(dot(T3,planes.y>.5?A[0]:A[1]),dot(T3,A[2])); if(planes.x>.5) mcCoat(3,i,b.xy,at.xy,fit,gx.xy,gy.xy,1.,f,v); else if(planes.y>.5) mcCoat(3,i,b.xz,at.xz,mat2(1.),gx.xz,gy.xz,1.,f,v); else mcCoat(3,i,b.yz,at.yz,mat2(1.),gx.yz,gy.yz,1.,f,v);
     F=f; L=v; N1=(planes.z>.5?A[1]:planes.y>.5?A[0]:T1)*f.x+(planes.x>.5?T2:A[2])*f.y; }
 #else
+  vec2 lean_=vec2(0),sunny_=vec2(0);
+#ifdef MC_GRAINS
+  // The mat of a meadow near by, blade by blade (Sward.h), where its picture would show its dots.
+  sward=mcSward.x>0.&&(i==4||j==4)&&planes.x>.5&&mcThrift.x>0; if(sward){ mat_=1.-smoothstep(.0008,.0013,px); vec3 N=normalize(side),V=-normalize(d),S=mcMore.yzw; V=V/max(dot(V,N),.45)-N; S=S/max(dot(S,N),.42)-N; lean_=vec2(dot(V,A[0]),dot(V,A[1])); sunny_=vec2(dot(S,A[0]),dot(S,A[1])); }
+#endif
   int three=2+mcBlock.w;   // always 3, but the compiler cannot know, so it does not unroll the loops: see macroSkin
   float keen=smoothstep(.006,.025,px);      // where a pebble is a pixel or two a narrow strip looks like a wide one; and the second ground of a border hides under the first one's
   for(int l=0;l<three*(two?2:1);l++){ int k=l%3; if(planes[k]<=.02) continue; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz; mat2 M=k==0?fit:mat2(1.,0.,0.,1.); vec3 X=k==0?T1:A[k-1],Y=k==0?T2:A[2]; vec4 f,v; mcUp=vec2(dot(T3,X),dot(T3,Y));
-    mcCoat(three,l<3?i:j,c,g,M,hx,hy,l<3?keen:1.,f,v); vec3 t=planes[k]*(X*f.x+Y*f.y); f*=planes[k]; v*=planes[k]; if(l<3){ F+=f; L+=v; N1+=t; } else { Fj+=f; Lj+=v; Nj+=t; } }
+    bool blades=sward&&k==0&&mat_>0.&&(l<3?i:j)==4; if(!blades||mat_<1.) mcCoat(three,l<3?i:j,c,g,M,hx,hy,l<3&&!(sward&&i==4)?keen:1.,f,v);
+#ifdef MC_GRAINS
+    if(blades){ vec4 f1,v1; mcSwards(c,g,M,lean_,sunny_,px,f1,v1); f=mix(f,f1,mat_); v=mix(v,v1,mat_); }
+#endif
+    vec3 t=planes[k]*(X*f.x+Y*f.y); f*=planes[k]; v*=planes[k]; if(l<3){ F+=f; L+=v; N1+=t; } else { Fj+=f; Lj+=v; Nj+=t; } }
 #endif
   float own=1.-smoothstep(.03,.35,px); MC_P vec3 rel=clamp(L.rgb/max(mcMean[i].rgb,.02),0.,6.),base=alb; if(mcBedA[i].x>0.) rel=mcEven(rel); float dry=clamp((base.r/max(base.g,.004)-.75)*4.,0.,1.);   // a meadow over dry ground is straw, whatever the planet's leaf; fallen leaves keep most of the ground's colour
   MC_P vec3 ci=mix(base,mcOwn[i].rgb,mcMean[i].w*own*(i==4?1.-dry:i==5?.4:1.))*rel;
@@ -480,14 +498,15 @@ R"glsl(    float w8=flow*(1.-wet)*(1.-rough_)*(1.-skin); float w9=flow*(1.-wet)*
   alb=mix(alb,ci,cover); rough=mix(rough,L.a,cover); sky=mix(1.,F.w,cover); N1-=n*dot(N1,n); n=normalize(n-N1*cover);
 #ifdef MC_GRAINS
   // Single grains, on the plane that faces them most.
-  if(mcThrift.x>0&&(px<(MC_LEAN==1?.0011:.005)||leafy&&px<(MC_LEAN==1?.002:.03))){ mat3 U=mat3(mcNear[0].xyz,mcNear[1].xyz,mcNear[2].xyz); at=d*U+vec3(mcNear[0].w,mcNear[1].w,mcNear[2].w); gx=gx3*U; gy=gy3*U; whole=floor(at/8.); at-=whole*8.; b=mcNearBlock.xyz+ivec3(whole); // The plane it lies on is one of 34 round the place, the nearest to the slope: a grain is never drawn out along a hillside. The turns are whole
+  float bold=mcThrift.x==1?.5:1.;      // a card that is behind draws a grain only where it is wider than a pixel
+  if(mcThrift.x>0&&(px<(MC_LEAN==1?.0011:.005*bold)||leafy&&px<(MC_LEAN==1?.002:.03))){ mat3 U=mat3(mcNear[0].xyz,mcNear[1].xyz,mcNear[2].xyz); at=d*U+vec3(mcNear[0].w,mcNear[1].w,mcNear[2].w); gx=gx3*U; gy=gy3*U; whole=floor(at/8.); at-=whole*8.; b=mcNearBlock.xyz+ivec3(whole); // The plane it lies on is one of 34 round the place, the nearest to the slope: a grain is never drawn out along a hillside. The turns are whole
     // numbers, so the way from the middle of the chart keeps its hundredths of a millimetre.
     vec3 m=normalize((dot(mcSlope,mcSlope)>0.?mcSlope:seen)*U),Z=vec3(0,0,1),X=vec3(1,0,0); int ring=int(acos(clamp(m.z,-1.,1.))/.62831853+.5),side=0; if(ring>0){ side=int(floor(atan(m.y,m.x)/.78539816+.5)); float s=float(side)*.78539816,t=float(ring)*.62831853; X=vec3(-sin(s),cos(s),0.); Z=vec3(cos(s)*sin(t),sin(s)*sin(t),cos(t)); }
     vec3 Y=cross(Z,X); ivec3 xi=ivec3(round(X*8192.)),yi=ivec3(round(Y*8192.)); ivec2 far=ivec2(b.x*xi.x+b.y*xi.y+b.z*xi.z,b.x*yi.x+b.y*yi.y+b.z*yi.z); vec2 g=vec2(far&8191)/1024.+vec2(dot(at,vec3(xi)),dot(at,vec3(yi)))/8192.,over=floor(g/8.),hx=vec2(dot(gx,X),dot(gx,Y)),hy=vec2(dot(gy,X),dot(gy,Y)); g-=over*8.; ivec2 c=(far>>13)+ivec2(over)+ivec2(ring*4099,side*2053);
-    mat3 R=U*mat3(X,Y,Z); vec3 S=mcMore.yzw,h=n*R,a=alb; float r=rough,l=1.,much=(MC_LEAN==1?1.-smoothstep(.0006,.0011,px):1.-smoothstep(.0025,.005,px))*cover; h.z=max(h.z,.05); h=normalize(h);
-    bool lying=leafy&&mcLeafA[fell].x>2.5&&ring<2; float bare=lying&&fell==i?mcSwept(mcLeafA[i],px):0.; if(bare>0.){ a=alb=mix(alb,mix(base,mcOwn[i].rgb,mcMean[i].w*own)*.62,bare); h=normalize(mix(h,seen*R,bare*.85)); sky=mix(sky,1.,bare); n=R*h; } int under=mcLeafA[i].x<4.5?i:mcBedA[1].x>0.?1:mcBedA[0].x>0.?0:i; bool bed=mcBedA[under].x>0.; vec3 V=normalize(-d*R),L=normalize(S*R); macroMost=mcThrift.x; macroShade=mcSunny>.004?float(mcThrift.y):0.; float open_=1.;
+    mat3 R=U*mat3(X,Y,Z); vec3 S=mcMore.yzw,h=n*R,a=alb; float r=rough,l=1.,much=(MC_LEAN==1?1.-smoothstep(.0006,.0011,px):1.-smoothstep(.0025*bold,.005*bold,px))*cover; h.z=max(h.z,.05); h=normalize(h);
+    bool lying=leafy&&mcLeafA[fell].x>2.5&&ring<2; float bare=lying&&fell==i?mcSwept(mcLeafA[i],px):0.; if(bare>0.){ a=alb=mix(alb,mix(base,mcOwn[i].rgb,mcMean[i].w*own)*.62,bare); h=normalize(mix(h,seen*R,bare*.85)); sky=mix(sky,1.,bare); n=R*h; } bool bladed=sward&&i==4; int under=bladed&&mcSoil&&mat_>.5?1:mcLeafA[i].x<4.5?i:mcBedA[1].x>0.?1:mcBedA[0].x>0.?0:i; bool bed=mcBedA[under].x>0.; vec3 V=normalize(-d*R),L=normalize(S*R); macroMost=mcThrift.x; macroShade=mcSunny>.004?float(mcThrift.y):0.; float open_=1.;
 #ifndef MC_PLAIN     // Direct3D's compiler works half a minute on the finest skin of solid rock and turf: world.js leaves it out there, loose ground keeps its grains
-    if(much>0.&&!bed&&!(lying&&fell==i)&&mcLeafA[i].x<4.5) macroSkin(i,c,g,hx,hy,1.,V,L,a,h,r,l);
+    if(much>0.&&!bed&&!bladed&&!(lying&&fell==i)&&mcLeafA[i].x<4.5) macroSkin(i,c,g,hx,hy,1.,V,L,a,h,r,l);
 #endif
     if(bed&&much>0.) { vec4 A=mcBedA[under],B=mcBedB[under]; if(j>=0&&mcBedA[j].x>0.) B.z=mix((B.z+mcBedB[j].z)*.5,B.z,inside); else if(j>=0) B.z*=.5+.5*inside; mcBed(under,A,B,c,g,px,V,L,a,h,r,open_,l); } sky*=mix(1.,open_,much); float level=max(dot(n,S),0.); n=normalize(mix(n,R*h,much));
     n=normalize(n+S*max(0.,level*(i==3?.6:.32)-dot(n,S))*much*.9);   // grains pass light on: a side turned from the star gets it from its neighbours
@@ -496,6 +515,7 @@ R"glsl(    float w8=flow*(1.-wet)*(1.-rough_)*(1.-skin); float w9=flow*(1.-wet)*
     if(leafy&&(ring<2||lying)){ h=normalize(n*R); vec4 LA=mcLeafA[fell]; LA.w*=many; if(LA.x<2.5) mcLitter(fell,LA,mcLeafB[fell],c,g,px,length(d),V,L,alb,h,rough,sky,lit); else mcFallen(fell,LA,mcLeafB[fell],c,g,px,length(d),V,L,alb,h,rough,sky,lit); n=normalize(R*h); }
 #endif
     }
+  if(sward&&i==4) lit*=mix(1.,mcSwardLit,mat_*cover);
 #endif
 }
 
