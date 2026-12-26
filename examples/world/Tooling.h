@@ -62,6 +62,6 @@ inline dig::Means meansOf(const nation::History& h, double year, dig::Kind groun
 inline aiverse::genesis::cart::Cart cartOf(const nation::History& h, double year, const nation::Town& t, aiverse::genesis::carriage::Carrier* by=nullptr) {
     if (t.population<=0) return {}; std::vector<std::pair<double,int>> wide; double all=0; for (const auto& r:t.roads) if (r.built<=year && r.gone>year) { wide.push_back({r.width,r.grade}); for (std::size_t i=1;i<r.way.size();++i) all+=std::hypot(r.way[i].x-r.way[i-1].x,r.way[i].z-r.way[i-1].z); }
     std::sort(wide.begin(),wide.end()); aiverse::genesis::cart::Streets s; s.people=t.population; s.radiusM=t.radius; s.allKm=all/1000; if (!wide.empty()) { s.wideM=wide[wide.size()*3/4].first; s.made=wide[wide.size()*3/4].second>=1; }
-    auto f=goods::frameOf(h.folk); f.wet=h.under; return aiverse::genesis::cart::cartOf(thenOf(h,year),f,s,by);
+    auto f=goods::frameOf(h.folk); f.wet=h.abode!=aiverse::genesis::nation::Abode::Land && h.abode!=aiverse::genesis::nation::Abode::Clouds; return aiverse::genesis::cart::cartOf(thenOf(h,year),f,s,by);
 }
 } // namespace genesis::world
