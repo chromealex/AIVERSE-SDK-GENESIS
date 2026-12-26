@@ -15,6 +15,8 @@ EMSCRIPTEN_KEEPALIVE int later_ages() { return yard ? int(yard->ages.size()) : 0
 EMSCRIPTEN_KEEPALIVE int later_lights() { lit.clear(); if (yard) lamps::write(yard->lights,lit); return int(lit.size()); }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* later_lit() { return lit.data(); }
 EMSCRIPTEN_KEEPALIVE int later_size() { return int(sizeof(later_yard::Age)); }
+EMSCRIPTEN_KEEPALIVE int later_folk() { return int(offsetof(later_yard::Age,folk)); }      // where in an age it is told who they are, and in how many bytes
+EMSCRIPTEN_KEEPALIVE int later_folk_size() { return int(sizeof(later::Folk)); }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* later_age(int i) { return reinterpret_cast<const std::uint8_t*>(&yard->ages[std::size_t(i)]); }
 /// The years of a people take some 40 MB: whoever goes on to a building needs them no more.
 EMSCRIPTEN_KEEPALIVE void later_seek(const std::uint8_t* town, int number, int trials) { yard.reset(); std::memcpy(&age,town,sizeof age); rise.reset(); works.reset(); kin.reset(); if (number<kHouses) rise=std::make_unique<later_yard::Rise>(age,number,trials); else works=std::make_unique<later_yard::Works>(age,late::Use(number-kHouses+1)); }
