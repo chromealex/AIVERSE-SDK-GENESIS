@@ -217,4 +217,6 @@ inline Living living(const Ground& g, Who w, bool tames=true) {
     if (tames && g.led>0 && g.ledMJ>std::max(g.fieldMJ,0.)) { auto wet=g; wet.fieldMJ=g.ledMJ; wet.leanDays=g.ledLean; wet.cold=g.ledCold; w.eats=Eats::fields; const auto f=best(land(wet,w),body(w,wet)); if (f.lives && (!o.found.lives || f.perKm2*g.led>o.found.perKm2*o.on)) o={Eats::fields,f,g.led}; }
     return o;
 }
+/// Those who are known to live in this one way, whatever else their land could feed.
+inline Living lived(Ground g, Who w, Eats e) { const bool wet=e==Eats::fields && g.led>0 && g.ledMJ>std::max(g.fieldMJ,0.); if (wet) { g.fieldMJ=g.ledMJ; g.leanDays=g.ledLean; g.cold=g.ledCold; } w.eats=e; return {e,best(land(g,w),body(w,g)),wet ? g.led : 1}; }
 } // namespace aiverse::genesis::society

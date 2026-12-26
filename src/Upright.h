@@ -65,8 +65,10 @@ inline void burly(Shape& o, double G, double airKg) {
 }
 
 /// The open ground of a planet for the senses.
+// GIVEN(middle): the days of thirty degrees from the equator stand for those of all the land; by where the kind lives.
+inline double swings(const biome::Planet& planet, double C, double rainMm) { return daily::swing(biome::dayAt(planet,30,C,rainMm)).air; }
 inline senses::Site ground(const biome::Planet& planet, double airKg) {
-    const auto& e=planet.env; senses::Site s; const double Pa=std::max(double(e.pressure_Pa),1.); s.light=std::max(double(e.light_permille)/1000,1e-6); s.dark=e.locked ? 0 : .5; s.C=double(e.temperature_C); s.air=airKg; s.bar=Pa/1e5; s.sound=std::sqrt(1.4*Pa/std::max(airKg,1e-6)); s.g=double(e.gravity_mg)/1000; s.night=double(planet.nightPermille)/1000; s.hours=double(planet.dayHours);
+    const auto& e=planet.env; senses::Site s; const double Pa=std::max(double(e.pressure_Pa),1.); s.light=std::max(double(e.light_permille)/1000,1e-6); s.dark=e.locked ? 0 : .5; s.C=double(e.temperature_C); s.air=airKg; s.bar=Pa/1e5; s.sound=std::sqrt(1.4*Pa/std::max(airKg,1e-6)); s.g=double(e.gravity_mg)/1000; s.night=double(planet.nightPermille)/1000; s.hours=double(planet.dayHours); s.swing=swings(planet,s.C,double(e.rain_mm));
     s.wind=3.3*double(bodyplan::surfaceWind(e,bodyplan::factors(e).density))/1000; return s; }
 
 /// Who wears the skin of such a people and where, for Cloak.h.
@@ -119,7 +121,7 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
 
     // ---- what its forebears noticed the world with (Senses.h), against a people of the Earth at the same way of life: the air, the light and the warmth of this planet change what an eye and an ear pay
     double& sharp=o.sharp; double listens=1; { const auto felt=[&](const senses::Site& at) { senses::Life w; w.kg=o.massKg; w.head=o.head*o.heightM; w.speed=fly ? 9 : 6; w.foeKg=60; w.foeSpeed=14; w.foodKg=browse>.6 ? 1 : .2; w.search=.6; w.night=night; w.flies=fly>0; w.climbs=climb>.5; w.hunts=l.hunt>.5; auto s=senses::grown(at,w); s.dark=at.dark>0 ? o.late : 0; return s; };
-        senses::Site home=here; home.light=home.air=home.bar=home.g=1; home.air=1.2; home.C=15; home.sound=340; home.dark=.5; home.night=1; home.hours=24; home.wind=3;
+        senses::Site home=here; home.light=home.air=home.bar=home.g=1; home.air=1.2; home.C=15; home.sound=340; home.dark=.5; home.night=1; home.hours=24; home.swing=daily::swing({}).air; home.wind=3;
         o.sense=felt(here); const auto ours=felt(home); sharp=std::clamp(o.sense.eye/std::max(ours.eye,1e-4),.5,2.); listens=std::clamp((o.sense.ear/(o.head*o.heightM)+.25)/(ours.ear/(o.head*o.heightM)+.25),.4,2.); }
 
     // ---- the head
@@ -196,7 +198,7 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
       if (o.black<=.3) { o.plates=hide.kind==cloak::Kind::scales || hide.kind==cloak::Kind::plates ? 1 : unit((hide.hide.horn-1.2e-4)/1.6e-4)*(1-swim); o.saddle=unit((over-1.15)/1.5); o.pale=std::clamp(.2+.35*(over-1),.2,.85); o.dark=unit(1-1.7*l(q.back)); }
       if (o.veil<=0 && o.bulb<=0) { if (q.marks!=cloak::Marks::plain) { silent(); const double much=.5+.45*q.contrast; if (q.marks==cloak::Marks::stripes) { o.bands=much; o.spots=o.core=0; } else { o.spots=much; o.spot=std::clamp(.5*q.grain/o.heightM,.012,.045); o.bands=o.stripe=0; } } else { o.spots*=told; o.bands*=told; o.strokes*=told; o.eyeband*=told; o.bib*=told; if (told<.25) { o.spots=o.core=o.bands=o.stripe=o.strokes=o.eyeband=o.bib=0; silent(); } else for (auto& k:o.why) if (k.trait=="Полосы на коже") k.reason="издали по ним узнают своих"; } } }
     if (o.saddle>.4) say("Тёмная спина и светлый живот","солнце бьёт сверху"); if (o.black>.3) {} else if (dim>.5) say("Светлая кожа","ультрафиолета почти нет, прятаться от него незачем"); else if (o.gloss) say("Влажная гладкая кожа","дождя выпадает "+num(rain,0)+" мм в год");
-    o.blueBlood=(cold>.5 || (o2<.13 && !other)) && roll(0,1)<.7; if (o.blueBlood) say("Голубая кровь",cold>.5 ? "медь носит кислород на холоде лучше железа" : "медь удерживает кислород там, где его мало");
+    { const auto ore=cloak::metals(e); const auto b=cloak::blood(e,ore.iron,ore.copper,!other || o2>=.10); o.blueBlood=b.copper; if (b.copper) say("Голубая кровь",b.why==cloak::Blood::cold ? "медь носит кислород на холоде лучше железа" : b.why==cloak::Blood::air ? "медь удерживает кислород там, где его мало" : "меди в здешней породе больше, чем железа, по земной мерке"); }
     if (fly && o.trunk>0) burly(o,G,airKg); if (!other) wild::look(o,rain,T,airKg/1.2); return o;
 }
 

@@ -3,6 +3,7 @@
 //   genesis_people_words examples/atlas/lang
 #include "../src/Bestiary.h"
 #include "../src/Course.h"
+#include "../src/Discoveries.h"
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -53,6 +54,12 @@ int main(int c, char** v) {
     { using course::Side; const auto say=[&](Side side, int lead) { for (const auto& q:course::said(side,lead)) said.insert(q.ru); }; say(Side::Food,-1); for (int way=0;way<fare::kWays;++way) for (int place=0;place<2;++place) say(Side::Food,(int(choice::Kind::Food)<<9)|way<<5|place);
       for (int i=0;i<3;++i) say(Side::Work,i); for (int i=0;i<(phenomena::kSources+1)*phenomena::kForms;++i) say(Side::Work,16+i); for (int i=0;i<4;++i) say(Side::Home,i); for (int i=0;i<2;++i) { say(Side::Lore,i); say(Side::Mind,i); } }
     for (const char* w:{"{x} день","{x} дней","{x} месяц","{x} месяцев","{x} год","{x} лет","{x} раз","{x} г","{x} кг","{x} т","{x} км","в толще воды","на дне","в земле","в воздухе","на суше"}) said.insert(w);
+    // The tree of discoveries (src/Discoveries.h): the parts its words are joined of, as finds.js takes them apart.
+    { namespace ph=phenomena; const auto all=[&](const auto& list) { for (const auto& s:list) said.insert(s.ru); }; for (int i=0;i<ph::kTurns;++i) for (bool under:{false,true}) said.insert(ph::lawSaid(ph::Turn(i),under).ru); for (const auto& b:ph::kBody) said.insert(b.name.ru); all(ph::kSourceSaid); said.insert(ph::kCurrent.ru); all(ph::kFormSaid); said.insert("запас на ночь");
+      for (const auto& w:devise::kWant) said.insert(w.name.ru); all(devise::kFromSaid); all(devise::kPairSaid); all(devise::kTieSaid); all(devise::kLawSaid); for (const char* w:{"толчки","ход по прямой","вращение","поток","удары"}) said.insert(w);
+      for (int i=0;i<automat::kPulls;++i) said.insert(automat::told({0,0,i},true)); for (int i=0;i<automat::kGates;++i) said.insert(automat::told({0,1,i},true)); for (int i=0;i<automat::kSenses;++i) said.insert(automat::told({0,2,i},true)); for (int i=3;i<6;++i) said.insert(automat::told({0,i,0},true));
+      for (const auto& w:{discoveries::kUnfelt,discoveries::kUnseen,discoveries::kSoon,discoveries::kUntried,discoveries::kLacking,weigh::kNoSaid[int(weigh::No::Absent)],weigh::kNoSaid[int(weigh::No::Heat)],weigh::kNoSaid[int(weigh::No::Learn)]}) said.insert(w.ru); for (int way=0;way<fare::kWays;++way) for (int place=0;place<2;++place) said.insert(choice::told((int(choice::Kind::Food)<<9)|way<<5|place,true));
+      for (const char* w:{"порох","спирт с кислородом","масло с кислородом","болотный газ с кислородом","водород с кислородом","лёгкий металл с кислородом","вода, нагретая лучом с земли","водород, нагретый лучом с земли","вода, нагретая распадом ядер","водород, нагретый распадом ядер","поле разгоняет по склону горы","пар толкает по трубе на склоне горы","подъём на пузыре лёгкого газа","разгон на крыльях","старт с высокой опоры","поле разгоняет по дороге, которую держит поток железа","старт с опоры, которую держит поток железа","подъём по нити, которую натягивает груз за стоячей орбитой","отдача газа","дальше отдача газа"}) said.insert(w); }
     int lost=0, languages=0; for (const auto& f:std::filesystem::directory_iterator(v[1])) if (f.path().extension()==".js") {
         std::ifstream in(f.path()); std::stringstream text; text<<in.rdbuf(); const auto all=text.str(); ++languages; for (const auto& s:said) if (all.find("\n\""+s+"\":")==std::string::npos) { ++lost; std::printf("%s: no words for \"%s\"\n",f.path().filename().string().c_str(),s.c_str()); } }
     std::printf("people: %zu phrases in %d languages, %d missing\n",said.size(),languages,lost); return lost || languages<7 || said.size()<200;

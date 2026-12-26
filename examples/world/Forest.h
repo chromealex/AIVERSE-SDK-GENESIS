@@ -504,7 +504,7 @@ private:
         if (n<1 || n>64 || at>size) return false;
         std::size_t tail=at; for (std::uint32_t i=0;i<n;++i) tail+=std::size_t(word(4+i*head+8))*28+std::size_t(word(4+i*head+12))*2;
         if (tail+44<=size && !std::memcmp(b+tail,"OWN2",4)) {
-            float f[10]; std::memcpy(f,b+tail+4,40); tail+=44; k.out.own=true; k.spare=false; k.out.tile=std::max(f[0],.001f); k.out.depth=f[1]; k.out.glow[0]=f[2]; k.out.glow[1]=f[3]; k.out.coat[0]={k.out.tile,f[1],f[4],f[5]}; k.out.coat[1]={f[6],f[7],f[8],0}; k.out.leafy=f[9]>.5f; k.wood=wooden(b+tail,size-tail); for (auto& w:k.wood) w.tile=k.out.tile;
+            float f[10]; std::memcpy(f,b+tail+4,40); tail+=44; k.out.own=true; k.out.tile=std::max(f[0],.001f); k.out.depth=f[1]; k.out.glow[0]=f[2]; k.out.glow[1]=f[3]; k.out.coat[0]={k.out.tile,f[1],f[4],f[5]}; k.out.coat[1]={f[6],f[7],f[8],0}; k.out.leafy=f[9]>.5f; k.wood=wooden(b+tail,size-tail); for (auto& w:k.wood) w.tile=k.out.tile;
         } else if (tail<size && Closeup::load(dev,b+tail,size-tail,k.out.leaves)) k.wood=wooden(b+tail+k.out.leaves.bytes,size-tail-k.out.leaves.bytes);
         if (k.dress) world::drop(dev,k.out.leaves.data);
         k.count=n; k.at=at; return true;
@@ -668,13 +668,13 @@ private:
         w.stalks=w.faces.size(); auto& l=w.leafage;
         for (std::size_t i=0;i<l.faces.size();i+=kLump*3) { const std::size_t end=std::min(l.faces.size(),i+kLump*3); float3 m{}; for (std::size_t k=i;k<end;++k) m=m+l.at[l.faces[k]]*(1.f/float(end-i)); float r=0; for (std::size_t k=i;k<end;++k) { const auto e=l.at[l.faces[k]]-m; r=std::max(r,std::sqrt(e.x*e.x+e.y*e.y+e.z*e.z)); } l.lumps.push_back({m,r}); }
     }
-    static void undress(Variant& w) { drain(w.twigs); drain(w.skin); drain(w.faces); drain(w.lumps); w.stalks=0; w.thin=~std::size_t(0); w.dressed=false; }
+    static void undress(Variant& w) { drain(w.leafage.at); drain(w.leafage.faces); drain(w.leafage.lumps); drain(w.twigs); drain(w.skin); drain(w.faces); drain(w.lumps); w.stalks=0; w.thin=~std::size_t(0); w.dressed=false; }
     /// What came goes to the trees that stand, with their shoots if those are out already.
     void dressed(const std::string& name, Making& k) {
         wanted_.erase(name); const auto s=species_.find(name); if (s==species_.end()) return;
         for (std::size_t i=0;i<std::min(s->second.variants.size(),k.out.variants.size());++i) if (Variant& from=k.out.variants[i], &to=s->second.variants[i]; from.dressed && !to.dressed) {
             if (to.shoots.count) { std::vector<Vertex> v; std::vector<std::uint32_t> index; sprouts(from,v,index); }
-            to.twigs=std::move(from.twigs); to.skin=std::move(from.skin); to.faces=std::move(from.faces); to.lumps=std::move(from.lumps); to.stalks=from.stalks; to.thin=from.thin; to.dressed=true; to.touched=now_;
+            to.leafage=std::move(from.leafage); to.twigs=std::move(from.twigs); to.skin=std::move(from.skin); to.faces=std::move(from.faces); to.lumps=std::move(from.lumps); to.stalks=from.stalks; to.thin=from.thin; to.dressed=true; to.touched=now_;
         }
     }
     /// The bodies of trees that somebody is beside are asked for, those left half a minute ago go.
@@ -683,7 +683,7 @@ private:
         for (const auto& [name,k]:species_) if (&k==&s) { auto& w=wanted_[name]; w.variants|=1u<<(&v-s.variants.data()); if (now_-w.asked>30) { w.asked=now_; bare(name); } }
     }
     void doff() {
-        for (auto& [name,s]:species_) if (!s.own) for (auto& v:s.variants) if (v.dressed && now_-v.touched>30) { std::erase_if(stood_,[&](const auto& o) { return o->variant==&v; }); undress(v); }
+        for (auto& [name,s]:species_) for (auto& v:s.variants) if (v.dressed && now_-v.touched>30) { std::erase_if(stood_,[&](const auto& o) { return o->variant==&v; }); undress(v); }
     }
     static void lump(Variant& w, std::size_t from) {
         for (std::size_t i=from;i<w.faces.size();) {

@@ -11,7 +11,7 @@
 namespace aiverse::genesis::cloak {
 /// A place of descent as a cloak sees it.
 inline Place place(const Sky& s, const descent::World& w, const descent::Place& q) {
-    using soma::Realm; Place p; p.C=q.C; p.day=q.day; p.year=q.year; p.dry=q.dry; p.wind=s.wind*(q.tall>5 ? .3 : 1); p.g=w.g; p.air=w.air; p.oxygen=w.oxygen; p.starK=s.starK; p.pressurePa=s.pressurePa; p.uv=s.uv; p.moon=s.moon; p.copper=s.copper; p.iron=iron(s.soil); p.soil=s.soil; p.sand=s.sand; p.leaf=s.leaf;
+    using soma::Realm; Place p; p.C=q.C; p.day=q.day; p.year=q.year; p.dry=q.dry; p.wind=s.wind*(q.tall>5 ? .3 : 1); p.g=w.g; p.air=w.air; p.oxygen=w.oxygen; p.starK=s.starK; p.pressurePa=s.pressurePa; p.uv=s.uv; p.moon=s.moon; p.copper=s.copper; p.iron=s.iron; p.soil=s.soil; p.sand=s.sand; p.leaf=s.leaf;
     const bool under=descent::wet(q.realm); p.light=under && q.light<1e-6 ? 0 : w.light; p.depth=under ? q.depth : -1; p.open=q.realm==Realm::open ? 1 : q.realm==Realm::shore ? .3 : 0; p.shore=q.realm==Realm::shore ? .5 : 0; p.tall=std::max(q.tall,.2);
     p.trees=under ? 0 : q.tall>5 ? .8 : .08; p.grass=under ? q.tall : q.tall>5 ? .35 : part(q.tall*1.6)*(1-.6*q.dry); p.snow=under || q.realm==Realm::shore ? 0 : part(.5-q.C/(2*std::max(q.year,2.)))*(1-.4*q.dry); return p; }      // snow: share of the year below freezing
 

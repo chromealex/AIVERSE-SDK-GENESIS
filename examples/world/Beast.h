@@ -1,10 +1,12 @@
 #pragma once
 // One animal as Herd.h draws it. Apart from the drawing, so that the rules of who lives where are checked without a renderer.
 #include "../planet/Tile.h"
+#include "../../src/Self.h"
+#include "../../src/Wardrobe.h"
 #include <cstdint>
 
 namespace genesis::world {
-using planet::Vec;
+using planet::Vec; namespace wardrobe=aiverse::genesis::wardrobe;
 
 /// What an animal does; the pose goes from `was` to `act` with `blend`.
 /// Forage: the walk with the muzzle in the grass; Alert: the head up, all ears; Shake: head and neck, rain or flies off; Groom: the teeth at its own
@@ -26,7 +28,9 @@ struct Beast {
     double heading=0;               // radians from north towards east
     double phase=0;                 // steps walked, whole cycles: metres walked / Herd::stride(kind) / size
     float size=1;                   // of the grown animal
-    float tint[3]{1,1,1};
+    float tint[3]{1,1,1};           // of the whole hide; of one with a self: of its clothes alone
+    aiverse::genesis::selves::Self self;      // how it differs from the body of its people (src/Selves.h)
+    aiverse::genesis::wardrobe::Need need;      // what it has dressed for (src/Wardrobe.h); of a kind that has something to choose from
     Deed was=Deed::Stand, act=Deed::Stand;
     float blend=1;
     bool rooted=false;              // stands upright on any slope and never steps
