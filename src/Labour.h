@@ -11,6 +11,7 @@
 //   const auto m=labour::machines(t,body,a[int(labour::Job::Till)]);     // best first; what cannot be comes last with its reason
 //
 // Carts, cabins and craft are those of Carriage.h; the form of what is found here: LabourForm.h. No engine, no pictures, no files, no chance. docs/labour.md
+#include "Actuate.h"
 #include "Carriage.h"
 #include "Dig.h"
 #include "Fare.h"
@@ -19,14 +20,14 @@ namespace aiverse::genesis::labour {
 using carriage::Fuel; using carriage::kFuels; using goods::Frame; using goods::Make; using goods::Then; using goods::kMakes; using nation::Said; using weigh::No; namespace ph=phenomena;
 using goods::detail::pow; inline constexpr double kPi=3.14159265358979323846, kG=9.80665, kHours=3000;
 
-enum class Job : std::uint8_t { Till, Reap, Husk, Dig, Mine, Crush, Shape, Press, Lift }; inline constexpr int kJobs=9;
-inline constexpr std::array<Said,kJobs> kJobSaid{{{"рыхлить поле","to loosen a field"},{"срезать урожай","to cut the harvest"},{"молоть зерно","to grind grain"},{"копать землю","to dig ground"},{"ломать породу","to break rock"},{"дробить руду","to crush ore"},{"обтачивать твёрдое","to shape what is hard"},{"формовать давлением","to form by pressing"},{"поднимать на стройке","to raise on a building ground"}}};
-/// Where the matter lies: spread over ground that has to be gone over, in a wall that is eaten into, brought to what stands, or hanging.
-enum class Lies : std::uint8_t { Field, Face, Fed, Hangs };
+enum class Job : std::uint8_t { Till, Reap, Husk, Dig, Mine, Crush, Shape, Press, Lift, Hole }; inline constexpr int kJobs=10;
+inline constexpr std::array<Said,kJobs> kJobSaid{{{"рыхлить поле","to loosen a field"},{"срезать урожай","to cut the harvest"},{"молоть зерно","to grind grain"},{"копать землю","to dig ground"},{"ломать породу","to break rock"},{"дробить руду","to crush ore"},{"обтачивать твёрдое","to shape what is hard"},{"формовать давлением","to form by pressing"},{"поднимать на стройке","to raise on a building ground"},{"рыть яму","to sink a hole"}}};
+/// Where the matter lies: spread over ground that has to be gone over, in a wall that is eaten into, brought to what stands, hanging, or below whoever stands at the edge.
+enum class Lies : std::uint8_t { Field, Face, Fed, Hangs, Below };
 
-/// How the edge meets the matter: drawn along, rolled over it under weight, on the rim of what turns, in blows, between two faces that close, hung on a line.
-enum class Stroke : std::uint8_t { Drag, Roll, Spin, Blow, Squeeze, Hoist }; inline constexpr int kStrokes=6;
-inline constexpr std::array<Said,kStrokes> kStrokeSaid{{{"край тянут","an edge is drawn"},{"край катится под весом","an edge rolls under weight"},{"край на ободе вертится","edges turn on a rim"},{"бьёт","it strikes"},{"сжимает между двух граней","it closes between two faces"},{"поднимает нитью","it raises by a line"}}};
+/// How the edge meets the matter: drawn along, rolled over it under weight, on the rim of what turns, in blows, between two faces that close, hung on a line, on an arm that goes out, fills itself and empties beside.
+enum class Stroke : std::uint8_t { Drag, Roll, Spin, Blow, Squeeze, Hoist, Scoop }; inline constexpr int kStrokes=7;
+inline constexpr std::array<Said,kStrokes> kStrokeSaid{{{"край тянут","an edge is drawn"},{"край катится под весом","an edge rolls under weight"},{"край на ободе вертится","edges turn on a rim"},{"бьёт","it strikes"},{"сжимает между двух граней","it closes between two faces"},{"поднимает нитью","it raises by a line"},{"загребает на руке","it scoops on an arm"}}};
 enum class Foot : std::uint8_t { Stand, Skid, Wheel, Belt, Leg, Thread }; inline constexpr int kFeet=6;
 inline constexpr std::array<Said,kFeet> kFootSaid{{{"стоит на месте","stands"},{"на полозьях","on runners"},{"на колёсах","on wheels"},{"на бегущей ленте","on a running belt"},{"на ногах","on legs"},{"её тянет нить","drawn by a thread"}}};
 
@@ -51,6 +52,7 @@ inline std::array<Task,kJobs> asked(const Then& t, const Frame& f, double people
     const auto& s=t.of(stuff); put(Job::Shape,Lies::Fed,std::max(s.pa,5e7)*5,std::max(s.hard,1e8),s.dense,.05,2e-3,metal*.12/std::max(s.dense,300.),300)->lump=.2;
     put(Job::Press,Lies::Fed,std::max(s.pa*.35,5e6),std::max(s.pa*.35,5e6),s.dense,.05,.05,metal*.8/std::max(s.dense,300.),300)->lump=.15;      // soft from heat it gives way at a third of its strength
     { auto* q=put(Job::Lift,Lies::Hangs,0,1,1,0,1,600*rich,250); q->load=std::clamp(f.loadKg*8*std::sqrt(rich),60.,8000.); q->high=std::clamp(3*f.heightM*std::sqrt(rich)/std::sqrt(std::max(g.gravityG,.1)),6.,90.); }
+    put(Job::Hole,Lies::Below,dig::toughness(soil),1e6*std::sqrt(soil.hard),soil.density,std::min(1.6*f.heightM,2*dig::stands(soil,g.gravityG)),.3,.12*rich,250);      // under houses, for wells and ditches: nobody can drive into it before it is there
     return o;
 }
 
@@ -60,6 +62,7 @@ struct Machine {
     double wide=1, r=0, u=0, chip=0, pace=0; int edges=1;
     double watts=0, flow=0, pull=0, down=0;                  // flow: m3/s, m2/s or kg/s while it works; pull: N that hold it back, down: N that the edge is pressed with
     double toolKg=0, engineKg=0, storeKg=0, holdKg=0, frameKg=0, footKg=0, ballastKg=0; int crew=1, beasts=0; bool rides=false;      // holdKg: of what it gathers or lifts; crew: who go with one; rides: they sit on it
+    std::array<actuate::Drive,3> limb{}; double reach=0, cycle=0; bool curls=false;      // of an arm: what raises it, what draws it in, what turns its bowl; reach: m; cycle: s for one bowl; curls: the bowl turns over, or else its bottom opens
     int feet=0; double footR=0, footW=0, footL=0, press=0, drag=0;      // of one foot: radius, width, length that touches; press: Pa on the ground; drag: share of its weight
     double hours=0, many=0, buildWork=0, year=1e30, bareYear=0;         // hours: of all of them in a year; many: how many there are; year: work of a year for the whole task; bareYear: the same by hand
     double kg() const { return toolKg+engineKg+storeKg+frameKg+footKg+ballastKg; }
@@ -79,14 +82,14 @@ inline constexpr double kHeat=1e5;
 /// Pieces an edge of width w is cut into: a curved blade is no wider than six tenths of its way out, and the harder the matter the narrower, or it breaks.
 inline double blade(double r, double hard) { return .6*r*std::min(1.,pow(2e6/std::max(hard,1.),.25)); }
 /// What a year of theirs gives to every machine alike, so that it is reckoned once.
-struct Scene { const Then& t; const Frame& f; const Task& q; double G=9.8, hour=0, limb=75, beastW=500, beastKg=500, c=0; std::array<carriage::detail::Aboard,kFuels> force{}; std::vector<Make> bodies{}; };
-inline Scene scene(const Then& t, const Frame& f, const Task& q) {
-    Scene s{t,f,q}; s.G=t.state.ground.gravityG*kG*(f.wet ? carriage::detail::kSunk : 1); s.c=t.craft(); s.hour=t.hand/kHours; s.limb=75*pow(f.massKg/66,.75)*f.crew; s.beastW=500*std::min(1.3,1/std::sqrt(std::max(t.state.ground.gravityG,.05))); for (int i=0;i<kFuels;++i) s.force[std::size_t(i)]=carriage::detail::aboard(t,f,Fuel(i));
+struct Scene { const Then& t; const Frame& f; const Task& q; double G=9.8, hour=0, limb=75, beastW=500, beastKg=500, c=0; actuate::Can can{}; std::array<carriage::detail::Aboard,kFuels> force{}; std::vector<Make> bodies{}; };
+inline Scene scene(const Then& t, const Frame& f, const Task& q, const devise::Can* found=nullptr) {
+    Scene s{t,f,q}; s.G=t.state.ground.gravityG*kG*(f.wet ? carriage::detail::kSunk : 1); s.c=t.craft(); s.can=actuate::can(t,f,found); s.hour=t.hand/kHours; s.limb=75*pow(f.massKg/66,.75)*f.crew; s.beastW=500*std::min(1.3,1/std::sqrt(std::max(t.state.ground.gravityG,.05))); for (int i=0;i<kFuels;++i) s.force[std::size_t(i)]=carriage::detail::aboard(t,f,Fuel(i));
     std::vector<std::pair<double,Make>> all; for (int i=0;i<kMakes;++i) { const auto& m=t.stuff[std::size_t(i)]; const Make k=Make(i); if (m.price<=0 || m.pa<3e7 || m.hard<2.5e7 || k==Make::Flint || k==Make::Hide || k==Make::Glass || k==Make::Film || k==Make::Crystal || k==Make::Thread || k==Make::Reed || (k==Make::Living && t.state.art(ph::Art::Life)<4)) continue; all.push_back({m.dense*pow(m.pa,-.8)*m.price*(1/m.lasts+1/t.patience),k}); }
     std::sort(all.begin(),all.end(),[](const auto& a, const auto& b) { return a.first<b.first; }); for (std::size_t i=0;i<all.size() && i<4;++i) s.bodies.push_back(all[i].second); return s;
 }
 inline double raw(const Scene& s) {      // work of a year for all of it without any machine: with a hand-held edge, Goods.h has better ones, and machines have to outdo the best of them
-    const auto& q=s.q; if (q.lies==Lies::Hangs) return q.amount*s.G*q.high/(s.limb*.35)/3600*s.hour; const goods::Work w=q.job==Job::Reap ? goods::Work::Cut : q.job==Job::Till || q.job==Job::Dig ? goods::Work::Dig : goods::Work::Shape; double eff=.05; if (const auto all=goods::tools(s.t,s.f,w); !all.empty()) for (const auto& k:all) if (k.no==No::None && k.act<=goods::Act::Swing) { eff=std::clamp(k.watts/s.limb,.01,.5); break; }
+    const auto& q=s.q; if (q.lies==Lies::Hangs) return q.amount*s.G*q.high/(s.limb*.35)/3600*s.hour; const goods::Work w=q.job==Job::Reap ? goods::Work::Cut : q.job==Job::Till || q.job==Job::Dig || q.job==Job::Hole ? goods::Work::Dig : goods::Work::Shape; double eff=.05; if (const auto all=goods::tools(s.t,s.f,w); !all.empty()) for (const auto& k:all) if (k.no==No::None && k.act<=goods::Act::Swing) { eff=std::clamp(k.watts/s.limb,.01,.5); break; }
     return q.amount*(q.lies==Lies::Field && q.job==Job::Till ? q.deep : 1)*q.tough*(q.job==Job::Reap ? 4 : 1+std::sqrt(.005/std::max(q.chip,1e-4))*.3)/(s.limb*eff)/3600*s.hour;
 }
 
@@ -96,13 +99,13 @@ inline constexpr int kDials=6; using Dials=std::array<double,kDials>;
 inline constexpr std::array<Dials,11> kWays{{{1,0,0,0,0,0},{0,1,0,0,0,0},{0,0,1,0,0,0},{0,0,0,1,0,0},{0,0,0,0,1,0},{0,0,0,0,0,1},{1,1,0,0,1,0},{1,0,1,0,0,0},{1,0,0,1,0,0},{0,1,0,0,1,0},{0,1,-1,0,1,0}}};
 /// One machine of given kind and sizes: false where it cannot be.
 inline bool weigh(const Scene& s, const Dials& x, Machine& m) {
-    using goods::Stuff; const auto& q=s.q; const auto& a=s.force[std::size_t(m.fuel)]; const Stuff &edge=s.t.of(m.edge), &body=s.t.of(m.body); const bool moves=q.lies==Lies::Field || q.lies==Lies::Face, limb=m.fuel==Fuel::Food;
+    using goods::Stuff; const auto& q=s.q; const auto& a=s.force[std::size_t(m.fuel)]; const Stuff &edge=s.t.of(m.edge), &body=s.t.of(m.body); const bool moves=q.lies==Lies::Field || q.lies==Lies::Face || q.lies==Lies::Below, limb=m.fuel==Fuel::Food;
     double W=std::exp(x[0]); m.wide=std::exp(x[1]); m.r=std::exp(x[2]); m.u=std::exp(x[3]); m.edges=std::clamp(int(std::exp(x[4])+.5),1,400); const double sink=std::exp(x[5]);
     if (m.wide>24 || m.wide<.02 || m.r>4 || m.r<.02 || m.u>120 || m.u<.05 || W<10 || W>3e6 || sink>.2 || sink<.002) return false;
     if (limb) { const double one=m.beast ? s.beastW : s.limb; const int n=std::max(1,int(W/one+.5)); if (n>(m.beast ? 8 : 6)) return false; W=n*one; m.beasts=m.beast ? n : 0; m.crew=m.beast ? 1 : n; } else { m.crew=1; m.beasts=0; if (m.fuel!=Fuel::Town && W<150) return false; }
     // GIVEN(labour-wear): how much of an edge a joule takes, three or sixty times as much of a brittle one, three minutes to change it, an engine of no less than 1/600 kg a watt; to come out of friction and fatigue of the stuffs.
     // An edge that does not give breaks at the first stone.
-    m.watts=W; const double keep=limb ? .75 : .85, bite=std::min(1.,edge.hard/(2.5*q.hard)); if (bite<.15) return false; const bool brittle=m.edge==Make::Flint || m.edge==Make::Crystal || m.edge==Make::Bone; const double chips=!brittle ? 1 : q.lies==Lies::Fed && (m.stroke==Stroke::Squeeze || q.job==Job::Shape) ? 3 : 60; double P=W*keep, unit=1, toolM3=0, wear=1, shake=1; m.pull=m.down=0; const double g=s.G;
+    m.watts=W; const double keep=limb ? .75 : .85, bite=std::min(1.,edge.hard/(2.5*q.hard)); if (bite<.15) return false; const bool brittle=m.edge==Make::Flint || m.edge==Make::Crystal || m.edge==Make::Bone; const double chips=!brittle ? 1 : q.lies==Lies::Fed && (m.stroke==Stroke::Squeeze || q.job==Job::Shape) ? 3 : 60; double P=W*keep, scoopKg=0, scoopWork=0, unit=1, toolM3=0, wear=1, shake=1; m.pull=m.down=0; const double g=s.G;
     // ----- what the edge does ---------------------------------------------------------------------------------------------------------------------------------
     const auto energy=[&](double chip) { return q.tough*(1+std::sqrt(.005/std::max(chip,1e-5)))/bite; };      // J/m3: thin chips have more new faces to a cubic metre
     const double wall=q.lies==Lies::Fed ? std::min(q.lump,m.wide) : q.deep;
@@ -125,13 +128,23 @@ inline bool weigh(const Scene& s, const Dials& x, Machine& m) {
         case Stroke::Squeeze: {      // two that turn against each other take in no lump they cannot grip; what holds them together feels the force, the ground does not
             if (moves || q.job==Job::Shape || m.wide<1.5*q.lump || (q.job!=Job::Press && P>kHeat*4*kPi*m.r*m.wide)) return false; const double gap=std::max(q.chip,.0003), grip=q.job==Job::Press ? .08 : .035; if (m.r<(q.lump-gap)/(2*grip)*.5) return false; const double arc=std::sqrt(m.r*std::max(q.lump-gap,gap)); const double e=q.job==Job::Press ? q.tough*1.3/bite : energy(q.chip)*.8; const double N=q.hard*.15*m.wide*std::min(arc,m.wide*2)*(q.job==Job::Press ? 3 : .25); m.flow=P/e; const double most=m.wide*(q.job==Job::Press ? q.lump*.5 : gap*4)*m.u; m.flow=std::min(m.flow,most); m.edges=2; m.chip=gap; m.down=N; toolM3=2*kPi*m.r*m.r*m.wide*.45+N*m.r*8/3e8; wear=.4; if (m.u>8) return false;
             if (5*N*m.wide*m.wide*m.wide/(384*body.pa*500*kPi/4*m.r*m.r*m.r*m.r)>.25*std::max(gap,.01*q.lump)) return false; break; }      // long rolls bend apart in the middle
+        case Stroke::Scoop: {      // a bowl on an arm of two parts: it is drawn through the wall, raised, turned aside and emptied
+            if ((q.lies!=Lies::Face && q.lies!=Lies::Below) || limb || m.foot==Foot::Thread || m.r<.12 || m.wide<.8*m.r || m.wide>3.5*m.r) return false; const double way=std::max(std::min(q.deep*1.1,5*m.r),2.2*m.r), L=m.reach=.8*q.deep+2.5*m.r+.35*s.f.heightM; double V=.62*m.wide*m.r*m.r, d=V/(m.wide*way); m.chip=d; m.pull=energy(d)*m.wide*d; if (m.pull>.6*q.hard*m.wide*.02*m.edges+2e7*m.wide) return false;
+            const double bowl=body.dense*(2*m.wide*m.r+3*m.r*m.r)*std::max(.006,.02*m.r)*std::clamp(3e8/body.pa,.5,5.), held=V*q.dense*.8, bears=body.pa/4; double arm=bowl; for (int i=0;i<3;++i) arm=bowl+12*(m.pull*L*.45+(held+arm)*g*L*.55)/bears*body.dense*.5; if (arm>4e4) return false;
+            const auto from=m.fuel==Fuel::Flesh ? actuate::Source::Flesh : m.fuel==Fuel::HotStone || m.fuel==Fuel::Pressed ? actuate::Source::Gas : m.fuel==Fuel::Burn || !s.can.current ? actuate::Source::Turn : actuate::Source::Current; const double pay=a.price; actuate::Ask k; k.from=from; k.years=8; k.dirty=1; k.shock=1; k.hours=1500; k.watt=pay; k.carry=body.price*.5;
+            // GIVEN(labour-arm): where on the arm each of the three takes hold: a fifth to a third of its length from the hinge; to come out of a search of the linkage.
+            const double turnS=4.8*std::sqrt(L/g); k.newton=2.6*(held+arm)*g; k.way=.34*L; k.pace=std::min(k.way/2.5,P*.8/k.newton); k.push=false; k.far=1.5; k.hinges=0; const auto up=actuate::best(s.can,k); k.newton=2.9*m.pull; k.way=.15*L; k.pace=P*.8/k.newton; k.push=true; k.far=.6*L; k.hinges=1; const auto in=actuate::best(s.can,k); if (!up.can() || !in.can()) return false; k.newton=1.7*m.pull; k.way=.95*m.r; k.pace=P*.6/k.newton; k.far=L; k.hinges=2; auto over=actuate::best(s.can,k);
+            const auto give=[&](bool curl, double& flow, double& pace) { const double e=in.keeps, p=P*e; pace=std::min({p/m.pull,m.u,1.6}); const double raise=(held+arm)*g*.6*q.deep/(P*up.keeps); flow=V*(curl ? .95 : .72)/(way/pace+raise+turnS+(curl ? 1.2 : 2)); return V/std::max(flow,1e-9); }; double f0, u0, f1, u1; const double c0=give(false,f0,u0), c1=give(true,f1,u1); const double worth=q.amount/3600*s.hour*(1/f0-1/f1)/std::max(1.,q.amount/f0/3600/(10*q.days)); m.curls=over.can() && over.cost<worth;
+            if (!m.curls) over=actuate::Drive{}; m.flow=m.curls ? f1 : f0; m.u=m.curls ? u1 : u0; m.cycle=m.curls ? c1 : c0; if (m.u<.05) return false; m.limb={up,in,over}; const double at=up.kgAt*.4+in.kgAt+(m.curls ? over.kgAt : 0);
+            // What only pulls cannot press the bowl into the ground: its own weight has to, and so the arm is made as heavy as the cut asks.
+            const double press=.3*m.pull; const bool pushes=up.kind!=actuate::Kind::Rope; double heavy=pushes ? 0 : std::max(0.,press/g*1.6-arm-at); m.down=pushes ? press : 0; if (heavy>3*arm) return false; m.holdKg=held; toolM3=0; m.toolKg=arm+at+heavy; scoopKg=up.kgFrom+in.kgFrom+(m.curls ? over.kgFrom : 0); scoopWork=0; for (const auto& l:m.limb) if (l.can()) scoopWork+=l.cost*k.years; wear=.5; shake=1.1; m.pace=.05; break; }
         default: return false; }
     if (!(m.flow>0) || !std::isfinite(m.flow)) return false;
     if (toolM3>0) m.toolKg=toolM3*(m.stroke==Stroke::Squeeze ? (q.job==Job::Husk ? 2600 : std::max(body.dense,2600.)) : body.dense*std::clamp(3e8/body.pa,.4,6.)+edge.dense*.15);
     // ----- what it takes along ----------------------------------------------------------------------------------------------------------------------------------
-    m.engineKg=limb ? (moves ? 0 : W*.05) : m.fuel==Fuel::Town ? W/200 : W*(1/std::max(a.watt,1.)+1/600.); m.storeKg=limb || a.joule>1e29 ? 0 : W*4*3600/a.joule; m.rides=!limb && moves && s.c<11 && m.foot!=Foot::Thread; const double aboard=m.toolKg+m.engineKg+m.storeKg+(moves ? m.holdKg : 0)+(m.rides ? s.f.massKg*1.4 : 0);
+    m.engineKg=(limb ? (moves ? 0 : W*.05) : m.fuel==Fuel::Town ? W/200 : W*(1/std::max(a.watt,1.)+1/600.))+scoopKg; m.storeKg=limb || a.joule>1e29 ? 0 : W*4*3600/a.joule; m.rides=!limb && moves && s.c<11 && m.foot!=Foot::Thread; const double aboard=m.toolKg+m.engineKg+m.storeKg+(moves ? m.holdKg : 0)+(m.rides ? s.f.massKg*1.4 : 0);
     // The body: a beam as long as what it carries asks for, bent by the weight on it and by the cut, and never thinner than a hand could dent.
-    const double span=std::max({.6*m.wide,2.2*std::cbrt(aboard/400),q.lies==Lies::Face ? .7*q.deep : 0.,q.lies==Lies::Hangs ? q.high : 0.}), bend=(aboard*g*(moves ? 1 : .4)+m.pull+m.down)*span; const double bears=body.pa/3; m.frameKg=12*bend/bears*body.dense*(q.lies==Lies::Hangs ? 1.6 : 1)+1.5*body.dense*.004*span*span*std::clamp(1e8/body.pa,.4,3.)*(moves ? 1 : .6);
+    const double span=std::max({.6*m.wide,2.2*std::cbrt(aboard/400),q.lies==Lies::Face || q.lies==Lies::Below ? .7*q.deep : 0.,q.lies==Lies::Hangs ? q.high : 0.}), bend=(aboard*g*(moves ? 1 : .4)+m.pull+m.down)*span; const double bears=body.pa/3; m.frameKg=12*bend/bears*body.dense*(q.lies==Lies::Hangs ? 1.6 : 1)+1.5*body.dense*.004*span*span*std::clamp(1e8/body.pa,.4,3.)*(moves ? 1 : .6);
     { const double face=((aboard*g*.3+m.pull+m.down)*1.5+(limb ? 0 : P*.05))/std::max(body.hard/3,1e6); m.frameKg+=14*face*std::sqrt(face)*4*body.dense; }      // where two parts meet all of the force goes through a small face, and what is soft has to be thick there
     if (q.lies==Lies::Hangs) m.ballastKg=q.load*.5;      // what hangs out to one side is held by as much on the other
     // GIVEN(labour-field): fields two hundred metres long, ground that goes up and down by a hundredth of the way along it, lanes nearly twice as wide as they are tall, grain at an hour and a half of work a kilogram, less when one of them does more; to come out of the relief, Fare.h and the roads of the settlement.
@@ -154,7 +167,7 @@ inline bool weigh(const Scene& s, const Dials& x, Machine& m) {
     // ----- a year of it -----------------------------------------------------------------------------------------------------------------------------------------
     const double amount=q.job==Job::Till ? q.amount*q.deep : q.amount; m.hours=amount/m.flow/3600; const double shift=(m.fuel==Fuel::Town ? 16. : m.beast ? 7. : 10.)*q.days; m.many=std::max(1.,std::ceil(m.hours/shift)); if (m.many>std::max(60.,q.amount/100)) return false; (void)unit;
     double crew=m.crew; if (!limb) crew*=(moves || q.lies==Lies::Hangs ? 1. : .5)*(s.c>=10 ? pow(.5,s.c-10) : 1);
-    m.buildWork=(m.frameKg+m.footKg*1.5)*body.price*2+m.toolKg*(m.stroke==Stroke::Squeeze || m.stroke==Stroke::Blow ? .6 : 1.)*body.price*2+(m.edges*2e-5+m.toolKg/std::max(body.dense,1.)*.05)*edge.dense*edge.price*2+(limb ? 0 : m.engineKg*std::max(a.kgWork,s.t.of(m.body).price*2))+.012*pow(.8,s.c)*(1+std::log2(1+double(m.edges))+(m.stroke==Stroke::Spin || m.stroke==Stroke::Squeeze ? 2 : 0)+(m.foot==Foot::Belt ? 4 : m.foot==Foot::Leg ? 9 : m.foot==Foot::Wheel ? 1 : 0));
+    m.buildWork=(m.frameKg+m.footKg*1.5)*body.price*2+m.toolKg*(m.stroke==Stroke::Squeeze || m.stroke==Stroke::Blow ? .6 : 1.)*body.price*2+(m.edges*2e-5+m.toolKg/std::max(body.dense,1.)*.05)*edge.dense*edge.price*2+(limb ? 0 : (m.engineKg-scoopKg)*std::max(a.kgWork,s.t.of(m.body).price*2))+scoopWork+.012*pow(.8,s.c)*(1+std::log2(1+double(m.edges))+(m.stroke==Stroke::Spin || m.stroke==Stroke::Squeeze ? 2 : 0)+(m.foot==Foot::Belt ? 4 : m.foot==Foot::Leg ? 9 : m.foot==Foot::Wheel ? 1 : 0));
     if (q.lies==Lies::Field) m.buildWork+=.02*pow(.8,s.c)*std::floor(m.wide/(1.8*s.f.heightM));      // hinges
     if (q.lies==Lies::Field) m.buildWork+=.02*pow(.8,s.c)*std::floor(m.wide/(1.8*s.f.heightM));      // hinges
     const double each=m.hours/m.many, lasts=std::clamp(1/(1/20.+each/(12000*std::clamp(body.hard/1.6e9,.01,1.))),.5,20.)*std::min(1.,.4+body.lasts/20); double year=m.many*m.buildWork*(shake/lasts+1/s.t.patience)+m.hours*crew*s.hour*1.1;
@@ -170,17 +183,17 @@ inline bool weigh(const Scene& s, const Dials& x, Machine& m) {
 
 // GIVEN(labour-steps): the levels of craft at which a thing that turns, a belt, legs that step by themselves, a thread from the town can be made well enough; to come out of Devise.h.
 inline No reached(const Then& t, const Frame& f, Stroke k, Foot o, Fuel u, bool beast) {
-    const double c=t.craft(); const auto& g=t.state.ground; if ((k==Stroke::Spin || k==Stroke::Roll || k==Stroke::Squeeze) && c<2.5) return No::Learn; if (o==Foot::Wheel && c<2) return No::Learn; if (k==Stroke::Spin && o!=Foot::Stand && u==Fuel::Food && c<6) return No::Learn; if (o==Foot::Belt && c<7.5) return No::Learn; if (o==Foot::Leg && c<9.5) return No::Learn; if (o==Foot::Thread && (u!=Fuel::Town || c<5)) return c<5 ? No::Learn : No::Senseless;
+    const double c=t.craft(); const auto& g=t.state.ground; if (k==Stroke::Scoop && (u==Fuel::Food || c<6)) return No::Learn; if ((k==Stroke::Spin || k==Stroke::Roll || k==Stroke::Squeeze) && c<2.5) return No::Learn; if (o==Foot::Wheel && c<2) return No::Learn; if (k==Stroke::Spin && o!=Foot::Stand && u==Fuel::Food && c<6) return No::Learn; if (o==Foot::Belt && c<7.5) return No::Learn; if (o==Foot::Leg && c<9.5) return No::Learn; if (o==Foot::Thread && (u!=Fuel::Town || c<5)) return c<5 ? No::Learn : No::Senseless;
     if (u==Fuel::Town && c<4) return No::Learn; if (beast) { if (g.grow<.08 || f.flies || f.wet) return No::Absent; if (t.state.art(ph::Art::Life)<2) return No::Learn; } else if (u==Fuel::Food && f.rooted) return No::Weak; return No::None;
 }
 /// All machines for a task, the best first; of each kind its best sizes and stuffs. Bare hands (id 0) stand among them at their own cost; behind them comes what does not pay, then what cannot be, with its reason.
-inline std::vector<Machine> machines(const Then& t, const Frame& f, const Task& q) {
-    using namespace detail; std::vector<Machine> out; if (q.amount<=0) return out; const Scene s=scene(t,f,q); const double bare=raw(s); { Machine m; m.job=q.job; m.year=m.bareYear=bare; m.hours=bare/s.hour; m.crew=1; m.many=std::ceil(m.hours/(10*q.days)); out.push_back(m); } if (s.bodies.empty()) return out;
+inline std::vector<Machine> machines(const Then& t, const Frame& f, const Task& q, const devise::Can* found=nullptr) {
+    using namespace detail; std::vector<Machine> out; if (q.amount<=0) return out; const Scene s=scene(t,f,q,found); const double bare=raw(s); { Machine m; m.job=q.job; m.year=m.bareYear=bare; m.hours=bare/s.hour; m.crew=1; m.many=std::ceil(m.hours/(10*q.days)); out.push_back(m); } if (s.bodies.empty()) return out;
     // Edges worth a trial: of every stuff that is not outdone by one both harder and cheaper.
     std::vector<Make> edges; const auto serves=[&](int i) { const auto& m=t.stuff[std::size_t(i)]; const Make k=Make(i); return m.price>0 && m.hard>=.4*q.hard && m.pa>=3e7 && k!=Make::Hide && k!=Make::Film && k!=Make::Thread && k!=Make::Glass && k!=Make::Earth; }; for (int i=0;i<kMakes;++i) { if (!serves(i)) continue; const auto& m=t.stuff[std::size_t(i)]; const Make k=Make(i); bool worse=false; for (int j=0;j<kMakes;++j) { const auto& w=t.stuff[std::size_t(j)]; if (j!=i && serves(j) && w.hard>=m.hard && w.price*w.dense<m.price*m.dense && Make(j)!=Make::Flint) worse=true; } if (k==Make::Flint && q.lies==Lies::Field && q.job==Job::Till) worse=true; if (!worse) edges.push_back(k); }
     if (q.lies==Lies::Hangs) edges.assign(1,s.bodies[0]);
     for (int k=0;k<kStrokes;++k) for (int o=0;o<kFeet;++o) for (int u=0;u<kFuels+1;++u) {
-        const bool beast=u==kFuels; const Stroke stroke=Stroke(k); const Foot foot=Foot(o); const Fuel fuel=beast ? Fuel::Food : Fuel(u); const bool moves=q.lies==Lies::Field || q.lies==Lies::Face; if ((stroke==Stroke::Hoist)!=(q.lies==Lies::Hangs) || (foot==Foot::Stand)==moves || fuel==Fuel::None || (fuel==Fuel::Town && moves && foot!=Foot::Thread) || (foot==Foot::Thread && fuel!=Fuel::Town) || (fuel==Fuel::Food && (foot==Foot::Belt || foot==Foot::Leg)) || (fuel!=Fuel::Food && fuel!=Fuel::Town && foot==Foot::Skid)) continue;
+        const bool beast=u==kFuels; const Stroke stroke=Stroke(k); const Foot foot=Foot(o); const Fuel fuel=beast ? Fuel::Food : Fuel(u); const bool moves=q.lies==Lies::Field || q.lies==Lies::Face || q.lies==Lies::Below; if ((q.lies==Lies::Below && stroke!=Stroke::Scoop) || (stroke==Stroke::Hoist)!=(q.lies==Lies::Hangs) || (foot==Foot::Stand)==moves || fuel==Fuel::None || (fuel==Fuel::Town && moves && foot!=Foot::Thread) || (foot==Foot::Thread && fuel!=Fuel::Town) || (fuel==Fuel::Food && (foot==Foot::Belt || foot==Foot::Leg)) || (fuel!=Fuel::Food && fuel!=Fuel::Town && foot==Foot::Skid)) continue;
         Machine best; best.id=1+int(q.job)*1000+k*100+o*12+u; best.job=q.job; best.stroke=stroke; best.foot=foot; best.fuel=fuel; best.beast=beast; best.no=reached(t,f,stroke,foot,fuel,beast); if (best.no==No::None && s.force[std::size_t(fuel)].no!=No::None) best.no=s.force[std::size_t(fuel)].no; if (best.no!=No::None) { out.push_back(best); continue; }
         for (const Make body:s.bodies) for (const Make e:edges) { Machine m=best; m.body=body; m.edge=q.lies==Lies::Hangs ? body : e; m.year=1e30;
             // From a few places downhill: a dial is turned both ways, by ever smaller steps, until nothing gets cheaper.
