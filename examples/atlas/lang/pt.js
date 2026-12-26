@@ -5328,6 +5328,8 @@ GENESIS_LANG({
 "Атмосфера здесь такая плотная, что мешок с лёгким газом держит всё тело на весу.":"A atmosfera aqui é tão densa que uma bolsa de gás leve sustenta o corpo todo.",
 "Плотная атмосфера хорошо держит крылья: он кружит часами почти без взмахов.":"A atmosfera densa sustenta bem as asas: circula por horas quase sem batê-las.",
 "Размах крыльев такой, какого требуют здешние атмосфера и тяжесть.":"A envergadura é a que a atmosfera e a gravidade daqui exigem.",
+"Ног у него нет: он ползёт всем телом. Его предкам этого хватало, чтобы находить корм.":"Não tem patas: rasteja com o corpo todo. Aos seus antepassados isso bastava para encontrar comida.",
+"Его тело никто не рисовал: оно выросло из генов, а такие гены остались потому, что с ними выживало больше детей.":"Ninguém desenhou este corpo: ele cresceu a partir de genes, e esses genes ficaram porque com eles sobreviviam mais filhotes.",
 "Летает стаей. Размер крыльев посчитан по весу тела и плотности атмосферы.":"Voa em bandos. O tamanho das asas foi calculado pelo peso do corpo e pela densidade da atmosfera.",
 "Страхозуб":"Dente-terror",
 "Двуногий ловец":"Caçador bípede",
