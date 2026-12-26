@@ -20,8 +20,9 @@ inline constexpr int kKinds=int(Kind::count);
 // ---- What one sees ---------------------------------------------------------------------------------------------------------------------------------------------------
 /// All 0..1 but slim (the logarithm of height over breadth) and flare (-1 runs to a point, 0 straight up, 1 opens like a funnel). curve: how much of its skin is bent; mirror, turn: how
 /// nearly it is the same mirrored, and turned; hang: of what it covers, the share with air under it; crowd: 1-1/(number of tops); point: how sharp they end; rhythm: how surely the same
-/// comes again, upwards, along or round; open: share of holes and panes in the skin. body, top: shares of each stuff on the lower and on the upper part, by Kind.
-struct Face { bool any=false; double slim=0, curve=0, mirror=0, turn=0, flare=0, hang=0, crowd=0, point=0, rhythm=0, open=0, skinM2=0, topM2=0, highM=0, wideM=0; int tops=1; std::array<float,std::size_t(kKinds)> body{}, top{}; };
+/// comes again, upwards, along or round; open: share of holes and panes in the skin. body, top: shares of each stuff on the lower and on the upper part, by Kind; tinted: bodyC, topC
+/// and how much they shine are known, as the house stands there, painted or not: dressed().
+struct Face { bool any=false; double slim=0, curve=0, mirror=0, turn=0, flare=0, hang=0, crowd=0, point=0, rhythm=0, open=0, skinM2=0, topM2=0, highM=0, wideM=0; int tops=1; std::array<float,std::size_t(kKinds)> body{}, top{}; bool tinted=false; Rgb bodyC{}, topC{}; double bodyShine=0, topShine=0; };
 
 namespace detail {
 using taste::detail::ramp; using taste::detail::one; using taste::detail::kPi;
@@ -81,7 +82,7 @@ inline Face face(const Mass& m) {
 /// 0: nothing in common, 1: one could not tell them apart. How many of the marks by which one knows a house from afar are the same.
 inline double alike(const Face& a, const Face& b) {
     if (!a.any || !b.any) return a.any==b.any; const auto d=[](double x, double y, double wide) { return (x-y)*(x-y)/(wide*wide); }; double same=0, other=0; for (std::size_t k=0;k<std::size_t(kKinds);++k) { same+=double(std::min(a.body[k],b.body[k])); other+=double(std::min(a.top[k],b.top[k])); }
-    const double far=1.2*d(a.curve,b.curve,.4)+d(a.slim,b.slim,.6)+d(a.flare,b.flare,.45)+.8*d(a.hang,b.hang,.4)+.8*d(a.crowd,b.crowd,.4)+.6*d(a.point,b.point,.5)+.6*d(a.rhythm,b.rhythm,.5)+.4*d(a.mirror,b.mirror,.5)+.5*d(a.turn,b.turn,.5)+.7*(1-same)*(1-same)+.7*(1-other)*(1-other); return dmath::exp(-.45*far);
+    double far=1.2*d(a.curve,b.curve,.4)+d(a.slim,b.slim,.6)+d(a.flare,b.flare,.45)+.8*d(a.hang,b.hang,.4)+.8*d(a.crowd,b.crowd,.4)+.6*d(a.point,b.point,.5)+.6*d(a.rhythm,b.rhythm,.5)+.4*d(a.mirror,b.mirror,.5)+.5*d(a.turn,b.turn,.5)+(a.tinted && b.tinted ? .35 : .7)*((1-same)*(1-same)+(1-other)*(1-other)); if (a.tinted && b.tinted) { const auto off=[](const Rgb& x, const Rgb& y) { double q=0; for (std::size_t i=0;i<3;++i) { const double e=std::sqrt(std::max(0.,x[i]))-std::sqrt(std::max(0.,y[i])); q+=e*e; } return q/(.3*.3); }; far+=.9*off(a.bodyC,b.bodyC)+.6*off(a.topC,b.topC); } return dmath::exp(-.45*far);
 }
 
 // ---- Whether it is liked ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -90,12 +91,21 @@ struct Look { Rgb colour{.3,.2,.12}; double gloss=.05; };
 using Looks=std::array<Look,std::size_t(kKinds)>;
 /// Of the stuffs of a place. Gloss: what is not rough.
 inline Looks stuffs(const fabric::Place& p, fabric::Rock rock=fabric::Rock::Basalt) { Looks o; for (int k=0;k<kKinds;++k) o[std::size_t(k)]={fabric::of(p,Kind(k),rock),1-fabric::kKinds[std::size_t(k)].rough}; return o; }
-struct Taste { taste::Folk folk; taste::Style style; Looks stuff{}; std::vector<Face> own, others; };      // own: houses they grew up in; others: what strangers build
+/// From the least to the most of a mark that houses of a place have.
+struct Span { double lo=0, hi=1; };
+enum Mark { Curved, Slim, Flared, Hung, Crowded, Pointed, kMarks };
+/// All that a house could have. GIVEN(liking).
+inline constexpr std::array<Span,kMarks> kSpans{{{0,1},{-1.3,1.3},{-.75,.65},{0,.7},{0,.95},{0,1}}};
+struct Taste { taste::Folk folk; taste::Style style; Looks stuff{}; std::vector<Face> own, others; std::array<Span,kMarks> known=kSpans; bool paints=false; taste::Palette palette{}; taste::Purse purse{}; double coatYears=12; };      // own: houses they grew up in; others: what strangers build; known: knows(); paints: they paint houses all over, with palette, purse and every coatYears years
 inline Taste taste(const taste::Folk& f, const taste::Style& s) { Taste t; t.folk=f; t.style=s; return t; }
 
+/// What is high, bent or many-topped to them is so among the houses they know, not among all that could be: whoever sees only low ones calls the highest of them high. So no way of building
+/// is dear or not for being unable to go to an end that no house there comes near. After what is known of judging within a range (Parducci, 1965).
+inline double mark(const Face& f, int m) { return m==Curved ? f.curve : m==Slim ? f.slim : m==Flared ? f.flare : m==Hung ? f.hang : m==Crowded ? f.crowd : f.point; }
+inline void knows(Taste& t, const std::vector<Face>& all) { for (int m=0;m<kMarks;++m) { Span s{1e9,-1e9}; for (const auto& f:all) if (f.any) { s.lo=std::min(s.lo,mark(f,m)); s.hi=std::max(s.hi,mark(f,m)); } if (s.lo<=s.hi) t.known[std::size_t(m)]=s; } }
 /// What they would have if it cost nothing: for whoever makes houses to choose from, so that he need not guess. The numbers are those of a Face.
 struct Wish { double curve=.5, slim=0, flare=0, hang=0, crowd=0, point=0; int tops=1; bool mirror=false, turn=false, rhythm=false; };
-inline Wish wish(const taste::Style& s) { const auto& w=s.trait; const auto& u=s.shape; Wish o; o.curve=w[taste::Curve]; o.slim=-1.3+2.6*double(w[taste::Tall]); o.flare=-.75+1.4*double(u[taste::Flare]); o.hang=.7*double(u[taste::Hang]); o.crowd=.95*double(u[taste::Crowd]); o.point=u[taste::Point]; o.tops=std::clamp(int(1/(1-o.crowd)+.5),1,12); o.mirror=w[taste::Mirror]>.5; o.turn=w[taste::Turn]>.5; o.rhythm=w[taste::Repeat]>.5; return o; }
+inline Wish wish(const taste::Style& s, const std::array<Span,kMarks>& known=kSpans) { const auto& w=s.trait; const auto& u=s.shape; const auto at=[&](Mark m, double v) { const auto& k=known[std::size_t(m)]; return k.lo+(k.hi-k.lo)*v; }; Wish o; o.curve=at(Curved,double(w[taste::Curve])); o.slim=at(Slim,double(w[taste::Tall])); o.flare=at(Flared,double(u[taste::Flare])); o.hang=at(Hung,double(u[taste::Hang])); o.crowd=at(Crowded,double(u[taste::Crowd])); o.point=at(Pointed,double(u[taste::Point])); o.tops=std::clamp(int(1/(1-std::min(o.crowd,.95))+.5),1,12); o.mirror=w[taste::Mirror]>.5; o.turn=w[taste::Turn]>.5; o.rhythm=w[taste::Repeat]>.5; return o; }
 
 enum Part { Line, Order, Height, Opening, Hanging, Tops, Sharp, Rhythm, Colour, Shine, Ours, kParts };
 inline constexpr std::array<taste::Name,kParts> kPartSaid{{{"линии","lines"},{"симметрия","symmetry"},{"стройность","slenderness"},{"раструб или сужение","opening or closing upwards"},{"что висит","what hangs"},{"вершины","tops"},{"острота","sharpness"},{"повтор","repeats"},{"цвет","colour"},{"блеск","gloss"},{"узнаётся свой дом","one knows it for ours"}}};
@@ -108,9 +118,9 @@ inline double colours(const Taste& t, const std::vector<std::pair<Rgb,double>>& 
 }
 /// Each part, -1..1; 0 for what cannot be told.
 inline std::array<double,kParts> parts(const Taste& t, const Face& f) {
-    using namespace detail; std::array<double,kParts> o{}; if (!f.any) return o; const auto& w=t.style.trait; const auto wants=wish(t.style); const auto near=[](double a, double b, double wide) { const double d=(a-b)/wide; return 2/(1+d*d)-1; };
-    o[Line]=near(f.curve,wants.curve,.4); o[Order]=(2*double(w[taste::Mirror])-.6)*(2*f.mirror-1)*.6+(2*double(w[taste::Turn])-.8)*(2*f.turn-1)*.4; o[Height]=near(f.slim,wants.slim,.8); o[Opening]=near(f.flare,wants.flare,.4); o[Hanging]=near(f.hang,wants.hang,.3); o[Tops]=near(f.crowd,wants.crowd,.35); o[Sharp]=near(f.point,wants.point,.45); o[Rhythm]=(2*double(w[taste::Repeat])-.4)*(2*f.rhythm-1);
-    std::vector<std::pair<Rgb,double>> body, top; double shine=0; for (std::size_t k=0;k<std::size_t(kKinds);++k) { if (f.body[k]>0) body.push_back({t.stuff[k].colour,double(f.body[k])*f.skinM2}); if (f.top[k]>0) top.push_back({t.stuff[k].colour,double(f.top[k])*f.topM2}); shine+=t.stuff[k].gloss*(double(f.body[k])*f.skinM2+double(f.top[k])*f.topM2); } const double m2=f.skinM2+f.topM2; if (m2>0) shine/=m2; o[Colour]=colours(t,body,top); o[Shine]=t.folk.senses.cones<1 ? 0 : (2*double(w[taste::Gloss])-.3)*(2*ramp(.05,.7,shine)-1);
+    using namespace detail; std::array<double,kParts> o{}; if (!f.any) return o; const auto& w=t.style.trait; const auto wants=wish(t.style,t.known); const auto near=[&](Mark m, double b, double wide) { const auto &k=t.known[std::size_t(m)], &all=kSpans[std::size_t(m)]; const double share=(k.hi-k.lo)/(all.hi-all.lo); if (share<.05) return 0.; const double d=(mark(f,m)-b)/(wide*std::clamp(share,.25,1.)); return 2/(1+d*d)-1; };      /* where all are the same nobody asks for it */
+    o[Line]=near(Curved,wants.curve,.4); o[Order]=(2*double(w[taste::Mirror])-.6)*(2*f.mirror-1)*.6+(2*double(w[taste::Turn])-.8)*(2*f.turn-1)*.4; o[Height]=near(Slim,wants.slim,.8); o[Opening]=near(Flared,wants.flare,.4); o[Hanging]=near(Hung,wants.hang,.3); o[Tops]=near(Crowded,wants.crowd,.35); o[Sharp]=near(Pointed,wants.point,.45); o[Rhythm]=(2*double(w[taste::Repeat])-.4)*(2*f.rhythm-1);
+    std::vector<std::pair<Rgb,double>> body, top; double shine=0; if (f.tinted) { body={{f.bodyC,f.skinM2}}; top={{f.topC,f.topM2}}; shine=f.bodyShine*f.skinM2+f.topShine*f.topM2; } else for (std::size_t k=0;k<std::size_t(kKinds);++k) { if (f.body[k]>0) body.push_back({t.stuff[k].colour,double(f.body[k])*f.skinM2}); if (f.top[k]>0) top.push_back({t.stuff[k].colour,double(f.top[k])*f.topM2}); shine+=t.stuff[k].gloss*(double(f.body[k])*f.skinM2+double(f.top[k])*f.topM2); } const double m2=f.skinM2+f.topM2; if (m2>0) shine/=m2; o[Colour]=colours(t,body,top); o[Shine]=t.folk.senses.cones<1 ? 0 : (2*double(w[taste::Gloss])-.3)*(2*ramp(.05,.7,shine)-1);
     // Ours: like the house one was a child in, and unlike what strangers live in. Before there is a first house of theirs, only strangers count.
     double own=0, other=0; for (const auto& a:t.own) own=std::max(own,alike(a,f)); for (const auto& a:t.others) other=std::max(other,alike(a,f)); o[Ours]=std::clamp((t.own.empty() ? 0 : 2*std::sqrt(own)-1)-.8*other,-1.,1.);
     for (double& v:o) v=std::clamp(v,-1.,1.); return o;
@@ -134,11 +144,18 @@ struct Coat { int body=-1, top=-1; bool polished=false; double hours=0, liked=0;
 /// What the house is painted all over with, if that is worth the work. m2 of the face; the pattern of taste::adorn() goes on top of it.
 inline Coat coat(const Taste& t, const Face& f, const taste::Palette& p, const taste::Purse& q, double lasts=12) {
     using namespace detail; Coat best; if (!f.any || t.folk.weight<=0 || t.folk.senses.cones<1) return best; const double worth=t.folk.weight*q.spare*q.heads*q.share*kPart[Colour]*4; bool any=false; double most=0;
-    const auto mean=[&](const auto& part) { Rgb c{}; double g=0; for (std::size_t k=0;k<std::size_t(kKinds);++k) { for (std::size_t i=0;i<3;++i) c[i]+=double(part[k])*t.stuff[k].colour[i]; g+=double(part[k])*t.stuff[k].gloss; } return std::pair{c,g}; }; const auto [bare,shineB]=mean(f.body); const auto [bareTop,shineT]=mean(f.top); const double m2=f.skinM2+f.topM2;
+    const auto mean=[&](const auto& part) { Rgb c{}; double g=0; for (std::size_t k=0;k<std::size_t(kKinds);++k) { for (std::size_t i=0;i<3;++i) c[i]+=double(part[k])*t.stuff[k].colour[i]; g+=double(part[k])*t.stuff[k].gloss; } return std::pair{c,g}; }; auto [bare,shineB]=mean(f.body); auto [bareTop,shineT]=mean(f.top); if (f.tinted) { bare=f.bodyC; bareTop=f.topC; shineB=f.bodyShine; shineT=f.topShine; } const double m2=f.skinM2+f.topM2;
     for (int a=-1;a<taste::kPaints;++a) for (int b=-1;b<taste::kPaints;++b) for (bool shine:{false,true}) { if ((a>=0 && p[std::size_t(a)].there<.12) || (b>=0 && p[std::size_t(b)].there<.12)) continue; const Rgb A=a<0 ? bare : p[std::size_t(a)].colour, B=b<0 ? bareTop : p[std::size_t(b)].colour; const double glint=shine ? .7 : (shineB*f.skinM2+shineT*f.topM2)/std::max(m2,.1);
         double v=colours(t,{{A,f.skinM2}},{{B,f.topM2}}); const auto hue=[&](int k, double w) { if (k>=0) v+=w*(double(t.style.hue[std::size_t(k)])-.5); }; hue(a,.8); hue(b,.5); v+=.5*(2*double(t.style.trait[taste::Gloss])-.3)*(2*ramp(.05,.7,glint)-1);
-        const auto hours=[&](int k, double area) { return k<0 ? 0 : area/std::max(.2,std::min(1.,p[std::size_t(k)].there)); }; const double h=hours(a,f.skinM2)+hours(b,f.topM2)+(shine ? 2*m2 : 0), net=worth*.5*v-h/lasts/taste::kYear; if (!any || net>most+1e-15) { any=true; most=net; best={a,b,shine,h,v}; } }
+        const auto hours=[&](int k, double area) { if (k<0) return 0.; const auto& q=p[std::size_t(k)]; return area/std::max(.2,std::min(1.,q.there))*(q.fades>0 ? std::max(1.,lasts/q.fades) : 1); };
+        // The colours of the parents' house are the colours of a house.
+        if (!t.own.empty() && t.own.back().tinted) { const auto off=[](const Rgb& x, const Rgb& y) { double q=0; for (std::size_t i=0;i<3;++i) { const double e=std::sqrt(std::max(0.,x[i]))-std::sqrt(std::max(0.,y[i])); q+=e*e; } return dmath::exp(-q/(.15*.15)); }; v+=.6*off(A,t.own.back().bodyC)+.4*off(B,t.own.back().topC); } const double h=hours(a,f.skinM2)+hours(b,f.topM2)+(shine ? 2*m2 : 0), net=worth*.5*v-h/lasts/taste::kYear; if (!any || net>most+1e-15) { any=true; most=net; best={a,b,shine,h,v}; } }
     return best;
+}
+/// The face as it is seen there: bare in the colours of its stuffs, and then in the coat they would give it. Whoever chooses a house chooses it as it will stand, not as raw clay.
+inline Face tinted(Face f, const Looks& stuff) { const auto mean=[&](const auto& part, Rgb& c, double& g) { c={}; g=0; double all=0; for (std::size_t k=0;k<std::size_t(kKinds);++k) if (part[k]>0) { for (std::size_t i=0;i<3;++i) c[i]+=double(part[k])*stuff[k].colour[i]; g+=double(part[k])*stuff[k].gloss; all+=double(part[k]); } return all>0; }; const bool b=mean(f.body,f.bodyC,f.bodyShine), u=mean(f.top,f.topC,f.topShine); if (!b) { f.bodyC=f.topC; f.bodyShine=f.topShine; } if (!u) { f.topC=f.bodyC; f.topShine=f.bodyShine; } f.tinted=b || u; return f; }
+inline Face dressed(const Taste& t, const Face& from, const Looks& stuff, Coat* made=nullptr) {
+    if (made) *made={}; if (!from.any || t.folk.senses.cones<1) return from; auto f=tinted(from,stuff); if (!t.paints) return f; const auto c=coat(t,f,t.palette,t.purse,t.coatYears); if (c.body>=0) { f.bodyC=t.palette[std::size_t(c.body)].colour; f.bodyShine=.1; } if (c.top>=0) { f.topC=t.palette[std::size_t(c.top)].colour; f.topShine=.1; } if (c.polished) f.bodyShine=f.topShine=.7; if (made) *made=c; return f;
 }
 
 // ---- What bears nothing ----------------------------------------------------------------------------------------------------------------------------------------------
