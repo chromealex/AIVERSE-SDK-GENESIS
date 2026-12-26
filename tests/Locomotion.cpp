@@ -2,6 +2,7 @@
 // [Pontzer 2007: J Exp Biol 210, 1752, table 1], levers of legs and the muscle a newton asks for [Biewener 1989, 1990; Kram & Taylor 1990];
 // what comes out (price, speed, gait) was measured by others and is not put in.
 #include "LocomotionPose.h"
+#include "Paces.h"
 #include <chrono>
 #include <cstdio>
 #include <stdexcept>
@@ -103,4 +104,23 @@ void limits() {       // what cannot be
 }
 void pace() { const auto b=beast(23,.429,4,true); const lo::World w; double s=0; const auto now=[] { return std::chrono::steady_clock::now(); }; const auto us=[](auto d) { return std::chrono::duration<double,std::micro>(d).count(); }; auto t=now(); for (int i=0;i<2000;++i) s+=lo::frame(b).mass; const double a=us(now()-t)/2000; const auto f=lo::frame(b); t=now(); for (int i=0;i<2000;++i) s+=lo::quick(f,w).step.cost; const double q=us(now()-t)/2000; t=now(); for (int i=0;i<20;++i) s+=lo::search(f,w,2).cost; t=now(); for (int i=0;i<50;++i) s+=lo::step(b,f,w,lo::Gait{.speed=1,.duty=.6,.step=.5}).seconds; const double joints=us(now()-t)/50000; std::printf("joints of a step %.2f ms\n",joints); std::printf("frame %.1f us, quick %.1f us, search %.2f ms%s\n",a,q,us(now()-t)/20000,s>0 ? "" : " "); }
 }
-int main() { try { running(); gaits(); others(); poses(); feet(); limits(); pace(); return 0; } catch (const std::exception& e) { std::fprintf(stderr,"locomotion: %s\n",e.what()); return 1; } }
+/// Legs spread to the sides, borrowed ones (Paces.h). Alligators of 1.4 to 5.6 kg walk at .10 to .18 of the root of g h, a foot down for .72 to .83 of the cycle [Iijima et al. 2021]; the large draw their legs in under them, the high walk, and the very largest slide on the belly.
+void spread() {
+    namespace pa=aiverse::genesis::paces; const auto croc=[](double kg, double out) { const double l=std::cbrt(kg/5.64); pa::Stand s; s.kg=kg; s.trunk=.55*l; s.warm=false; for (double z:{.4,-.4}) for (double x:{1.,-1.}) s.legs.push_back({{x*.035*l,.115*l,z*s.trunk},{x*(.035+out)*l,0,z*s.trunk}}); return s; };
+    for (double kg:{1.7,5.64}) { const auto s=croc(kg,.085); CHECK(pa::splayed(s)); const auto p=pa::walks(s,.14*std::sqrt(9.81*s.legs[0].hip.y)); std::printf("alligator %.2f kg: %.2f m/s, a foot is down for %.2f, holds %.1f\n",kg,p.speed,p.duty,pa::holds(s)); CHECK(p.can && p.duty>.62 && p.duty<.86); }      // two gaits cost nearly the same, long steps at .66 and short ones at .84, the most that is let; the living go between
+    // With its feet where a small one has them one of 300 kg could just get up; drawn in and higher they carry it, and one of 500 kg. Three tonnes lie.
+    for (double kg:{200.,300.,500.}) { const auto s=croc(kg,.085); const auto p=pa::walks(s); std::printf("crocodile %.0f kg: %.2f m/s, a foot is down for %.2f, higher by %.2f m, feet in by %.0f %%, holds %.1f as it lies, %.1f as it walks\n",kg,p.speed,p.duty,p.rise,p.in*100,pa::detail::held(s),pa::holds(s)); CHECK(pa::detail::held(s)<1.4 && p.can && p.in>.3 && p.rise>0); } CHECK(!pa::walks(croc(3000,.085)).can); CHECK(pa::walks(croc(5.64,.085)).in==0);
+    // A Komodo dragon of 82.5 kg, 2.54 m long, .67 m from shoulder to hip, its hind feet .3 m from the middle [Padian & Olsen 1984: Copeia 1984, 662]; at 1.33 m/s they walk
+    { pa::Stand k; k.kg=82.5; k.trunk=.8; k.warm=false; for (double z:{.335,-.335}) for (double x:{1.,-1.}) k.legs.push_back({{x*.08,.30,z},{x*.28,0,z}}); const auto p=pa::walks(k,1.33), q=pa::runs(k,.7); std::printf("Komodo dragon: walks at 1.33 m/s with steps of %.2f m, those measured .89; runs %.1f m/s\n",p.stride,q.speed); CHECK(p.can && q.can && p.in>0); }
+    CHECK(!pa::splayed(croc(300,.05)) && pa::holds(croc(300,.05))>2);
+    const auto mind=[](double thick, double g) { return pa::spread(385,g,6,.18,.18,.37,thick,0); }; CHECK(!pa::walks(mind(.085,9.81)).can && pa::holds(mind(.085,9.81))<1 && pa::holds(mind(.085,1.))>3); CHECK(pa::walks(mind(.22,9.81)).can);      // thin legs do not bear nearly 400 kg even drawn in, thick ones walk
+}
+/// A grown body: fibres as long as its joints ask for, and the pose it carries itself in.
+void grown() {
+    const lo::World earth; const auto two=beast(45,.85,2,true); auto lank=two; for (auto& m:lank.muscles) { const double far=m.fibre+m.tendon; m.fibre=std::max(m.fibre,.9*far); m.tendon=far-m.fibre; m.area=m.kg/(1060*m.fibre); m.force=250e3*m.area; }      // the flesh of a limb laid along the whole of it
+    const auto cured=lo::fibred(lank); double was=0, now=0; for (std::size_t i=0;i<lank.muscles.size();++i) { const auto &a=lank.muscles[i], &m=cured.muscles[i]; if (two.rods[std::size_t(m.joint)].order<1) continue; was+=a.force*a.lever; now+=m.force*m.lever; CHECK(m.kg==a.kg && m.fibre>0 && m.fibre<=a.fibre*1.0001 && m.tendon>=0); } std::printf("legs with short fibres turn their joints %.1f times as hard\n",now/was); CHECK(now>1.2*was);
+    const auto up=lo::poised(cured,earth); const auto f=lo::exact(up.body); const auto g=lo::stroll(f,earth); CHECK(up.even && f.legs==2 && g.can && !lo::leaves(f,g)); double apart=std::fabs(g.phase[0]-g.phase[1]); apart=std::min(apart,1-apart); std::printf("two legs walk %.2f m/s, a foot is down for %.2f, one %.2f of a cycle after the other\n",g.speed,g.duty,apart); CHECK(apart>.3 && g.duty>.5);
+    const auto m=lo::step(up.body,f,earth,g); CHECK(m.can && m.miss<.02*f.height);
+    CHECK(lo::ease(.75,.5)>4 && lo::ease(.75,.5)<4.4 && lo::ease(.75,1)<lo::ease(.75,.5));      // what legs must hold so that slow fibres alone carry a walk
+}
+int main() { try { running(); grown(); gaits(); others(); poses(); feet(); limits(); spread(); pace(); return 0; } catch (const std::exception& e) { std::fprintf(stderr,"locomotion: %s\n",e.what()); return 1; } }

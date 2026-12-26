@@ -255,11 +255,11 @@ const breathe = () => new Promise(ok => { air.push(ok); breath.port2.postMessage
 // get their turn, and the browser keeps what came of it: at the next visit, or after the worker's rest, it is there at once.
 const SHELF = 'genesis-lives', SHELVES = 24, lives = { turn: Promise.resolve() };
 async function chosen(numbers, file) {
-  const g = ground, json = JSON.stringify(numbers); if (lives.json === json) return; const text = new TextEncoder().encode(json), key = held([text], p => g.UTF8ToString(g._world_descended_key(p, text.length))); if (!key) return;
+  const g = ground, json = JSON.stringify(numbers); if (lives.json === json) return; const text = new TextEncoder().encode(json), key = held([text], p => g.UTF8ToString(g._world_descended_key(p, text.length))); // no key: a planet whose people grow out of its tree, no file has them
   const take = b => held([text, b], (p, q) => g._world_descended(p, text.length, q, b.length)), done = () => { lives.json = json; };
-  const shelf = key[0] === '-' ? null : await caches.open(SHELF).catch(() => null), at = 'https://kept.invalid/' + key, old = shelf && await shelf.match(at).catch(() => null);
+  const shelf = !key || key[0] === '-' ? null : await caches.open(SHELF).catch(() => null), at = 'https://kept.invalid/' + key, old = shelf && await shelf.match(at).catch(() => null);
   if (old && take(new Uint8Array(await old.arrayBuffer()))) return done();
-  if (file) try { if (take((await load(file))[0])) return done(); } catch (x) { /* none for this planet */ }
+  if (key && file) try { if (take((await load(file))[0])) return done(); } catch (x) { /* none for this planet */ }
   while (!held([text], p => g._world_descended_try(p, text.length, 2000))) await breathe(); done();
   if (shelf) try { const p = g._world_descended_file(), b = g.HEAPU8.slice(p, p + g._world_descended_size()); await shelf.put(at, new Response(b)); const all = await shelf.keys(); for (const q of all.slice(0, Math.max(0, all.length - SHELVES))) await shelf.delete(q); } catch (x) { /* a full or closed store: reckoned again next time */ }
 }
@@ -375,9 +375,13 @@ onmessage = async e => {
     let form = null; try { const n = held([m.seed], p => g._world_form_grow(p, m.seed.length)); if (n) form = g.HEAPU8.slice(g._world_form(), g._world_form() + n); g._world_form_clear(); } catch (x) { console.warn('form of a house: ' + x.message); }
     postMessage({ housed: m.house, form, heap: g.HEAPU8.length }, form ? [form.buffer] : []); return;
   }
+  if (m.village !== undefined) {      // the ground under a village, for who reckons it (Village.h)
+    let land = null; try { if (bodies[m.village] !== undefined) { const text = new TextEncoder().encode(m.numbers), n = held([text], p => g._world_village(bodies[m.village], p, text.length, m.moons, m.index, m.year)); if (n) land = g.HEAPU8.slice(g._world_village_bytes(), g._world_village_bytes() + n); } } catch (x) { console.warn('village: ' + x.message); }
+    postMessage({ village: m.village, land }); return;
+  }
   if (m.township !== undefined) {
     let bytes = null, works = null, seeds = []; try { if (bodies[m.township] !== undefined) { const text = new TextEncoder().encode(m.numbers), found = m.found || new Uint8Array(0), n = held([text, found], (p, q) => g._world_township(bodies[m.township], p, text.length, m.moons, m.index, m.year, m.way ?? -1, q, found.length, m.lean ? 1 : 0)); if (n) bytes = g.HEAPU8.slice(g._world_township_bytes(), g._world_township_bytes() + n), works = g.HEAPU8.slice(g._world_township_works_bytes(), g._world_township_works_bytes() + g._world_township_works()), seeds = Array.from({ length: g._world_seeds() }, (_, i) => g.HEAPU8.slice(g._world_seed(i), g._world_seed(i) + g._world_seed_size(i))); g._world_seeds_clear(); } } catch (x) { console.warn('township: ' + x.message); }
-    postMessage({ township: m.township, bytes, works, seeds, rules: g.UTF8ToString(g._world_form_rules()) }, bytes ? [bytes.buffer, ...seeds.map(s => s.buffer)] : []); return;
+    postMessage({ township: m.township, bytes, works, seeds, rules: g.UTF8ToString(g._world_form_rules()), heap: g.HEAPU8.length }, bytes ? [bytes.buffer, ...seeds.map(s => s.buffer)] : []); return;
   }
   if (m.verdure !== undefined) { if (bodies[m.verdure] !== undefined) g._world_verdure(bodies[m.verdure], m.years); postMessage({ verdant: m.verdure }); return; }
   if (m.tread !== undefined) { if (bodies[m.tread] !== undefined) g._world_tread(bodies[m.tread], m.lat, m.lon, m.begins); return; }

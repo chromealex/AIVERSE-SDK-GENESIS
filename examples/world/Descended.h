@@ -5,6 +5,7 @@
 // Those of open water and of the bottom come out of the same choosing; the water has a table and models of another shape (DescendedSea.h).
 #include "Made.h"
 #include <optional>
+#include "../../src/BecomingLook.h"
 #include "../../src/CloakSoma.h"
 #include "../../src/Flesh.h"
 #include "../../src/IntegumentSkin.h"
@@ -39,21 +40,24 @@ inline std::uint64_t paged(std::uint64_t seed) {
     char t[40]; const double d=double(seed); int n=1; for (;n<=17;++n) { std::snprintf(t,sizeof t,"%.*e",n-1,d); if (std::strtod(t,nullptr)==d) break; }
     std::string digits; const char* c=t; for (;*c && *c!='e';++c) if (*c!='.') digits+=*c; const int power=*c ? std::atoi(c+1) : 0; digits.resize(std::size_t(std::max(power,0))+1,'0'); return std::strtoull(digits.c_str(),nullptr,10);
 }
-inline Lineage survivors(const B::Input& in, const D::World& w, const D::Descent& d);
+/// folk: also the people of this visitor, grown out of the same tree (src/BecomingLook.h), first in the list. The numbers of a planet ask for them with "treefolk":true beside "grown"; nobody is there where no branch has a limb to work with.
+inline Lineage survivors(const B::Input& in, const D::World& w, const D::Descent& d, bool folk);
 /// The choosing in pieces, for a worker that has other things to do in between: while (!c.run(2000)) ...; the same animals come out as in one go.
 struct Choosing {
-    B::Input in; D::World world; std::optional<D::Descent> d; long left=kTried;
-    explicit Choosing(const B::Input& numbers) : in(numbers) { in.seed=paged(in.seed); world=D::world(in.planet.env); if (world.places.empty()) left=0; else d.emplace(world,in.seed); }
+    B::Input in; D::World world; std::optional<D::Descent> d; long left=kTried; bool folk;
+    explicit Choosing(const B::Input& numbers, bool people=false) : in(numbers), folk(people) { in.seed=paged(in.seed); world=D::world(in.planet.env); if (world.places.empty()) left=0; else d.emplace(world,in.seed); }
     /// True when all are tried. `children`: rounded up to fours, for the numbers of a planet settle after every fourth.
     bool run(long children) { const long n=std::min(left,(children+3)/4*4); if (n>0) { d->run(n); left-=n; } return left<=0; }
-    Lineage end() const { if (d) return survivors(in,world,*d); Lineage o; o.in=in; o.world.g=world.g; o.world.air=world.air; return o; }
+    Lineage end() const { if (d) return survivors(in,world,*d,folk); Lineage o; o.in=in; o.world.g=world.g; o.world.air=world.air; return o; }
 };
-inline Lineage lineage(const B::Input& numbers) { Choosing c(numbers); c.run(kTried); return c.end(); }
-inline Lineage survivors(const B::Input& in, const D::World& w, const D::Descent& d) {
+inline Lineage lineage(const B::Input& numbers, bool folk=false) { Choosing c(numbers,folk); c.run(kTried); return c.end(); }
+inline Lineage survivors(const B::Input& in, const D::World& w, const D::Descent& d, bool folk) {
     Lineage o; o.in=in; o.world.g=w.g; o.world.air=w.air; std::vector<const D::Kin*> all, wet; for (const auto& k:d.living) { const bool sea=D::wet(w.places[std::size_t(k.place)].realm); if (k.trait.length>=(sea ? kSeenWet : kSeen)) (sea ? wet : all).push_back(&k); }
     for (auto* list:{&all,&wet}) std::sort(list->begin(),list->end(),[&](const auto* a, const auto* b) { const double x=a->many*a->trait.kg*w.places[std::size_t(a->place)].share, y=b->many*b->trait.kg*w.places[std::size_t(b->place)].share; return x!=y ? x>y : a->number<b->number; });
     auto sky=aiverse::genesis::cloak::sky(in.planet.env); sky.soil={in.soil.x,in.soil.y,in.soil.z}; sky.sand={in.sand.x,in.sand.y,in.sand.z}; aiverse::genesis::cloak::Wardrobe cloaks(d,sky);      // fur, slime, scales and colours: src/Cloak.h
-    std::set<std::string> taken; for (const auto* a:all) { if (o.kinds.size()>=kShown) break; Lineage::Kind k; k.body=D::body(d,*a); cloaks.dress(k.body,*a); if (!aiverse::genesis::soma::wrong(k.body).empty()) continue; k.place=w.places[std::size_t(a->place)]; k.genome=a->genome; k.where=a->place;
+    std::set<std::string> taken; if (folk) { namespace BE=aiverse::genesis::becoming; namespace T=aiverse::genesis::thought; const auto place=T::place(in.planet,in.airKg); const std::uint64_t who=aiverse::genesis::own::seed(in.seed,in.who); auto p=BE::arise(d,T::aged(D::tree(d,in.seed),in.ageGyr),place,who); if (p.present) { BE::dress(cloaks,p,in.planet,in.airKg);
+        if (aiverse::genesis::soma::wrong(p.body).empty()) { const auto t=BE::traits(p,in.planet,w,who); Lineage::Kind k; k.place=w.places[std::size_t(p.place)]; k.body=std::move(p.body); const auto f=G::form(k.body,o.world); k.speed=std::max(.05,std::min(f.speed,t.walkMps)); k.flies=k.body.life.fly>0; for (const auto& b:f.bones) k.legs+=b.stands; k.least=3; k.most=std::clamp(t.band,3,9); k.rank=0; taken.insert(k.name="Народ этой земли"); k.line="Они выросли из здешнего дерева жизни: у их предков одна из конечностей осталась свободной, и с тех пор она работает."; (D::wet(k.place.realm) ? o.wet : o.kinds).push_back(std::move(k)); } } }
+    for (const auto* a:all) { if (o.kinds.size()>=kShown) break; Lineage::Kind k; k.body=D::body(d,*a); cloaks.dress(k.body,*a); if (!aiverse::genesis::soma::wrong(k.body).empty()) continue; k.place=w.places[std::size_t(a->place)]; k.genome=a->genome; k.where=a->place;
         const auto f=G::form(k.body,o.world,true); k.speed=f.speed; k.flies=k.body.life.fly>0; k.hunts=k.body.life.diet[D::flesh]>.5; for (const auto& b:f.bones) k.legs+=b.stands;
         // GIVEN(herds): grazers of open land keep together the more the larger they are, hunters and those of the woods hardly (Jarman 1974).
         const double kg=k.body.mass; const bool open=k.place.tall<5; k.least=1; k.most=k.hunts ? 2 : !open ? 3 : kg>3000 ? 4 : kg>20 ? 9 : 5; if (k.most>4) k.least=3;

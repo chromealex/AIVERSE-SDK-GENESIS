@@ -107,7 +107,7 @@ inline Input parse(const std::string& args,Options& o) {
         {"magneticPermille",&Input::magneticPermille},{"waterOceans",&Input::waterOceans},
         {"waterVapourPpm",&Input::waterVapourPpm},{"acidClouds",&Input::acidClouds},{"hazeAbsorbedShare",&Input::hazeAbsorbedShare},
         {"volatilesPermille",&Input::volatilesPermille},{"photosynthesisEdgeNm",&Input::photosynthesisEdgeNm},{"distancePc",&Input::distancePc},
-        {"cloudCover",&Input::cloudCover},{"volcanismEarth",&Input::volcanism}};
+        {"cloudCover",&Input::cloudCover},{"volcanismEarth",&Input::volcanism},{"starMetallicity",&Input::starMetals}};
     // Sane physical ranges (inclusive), so a typo fails loudly.
     const std::map<std::string,std::pair<double,double>> ranges{
         {"starTemperatureK",{2000,50000}},{"starLuminositySun",{1e-6,1e6}},{"starRadiusSun",{0.05,100}},
@@ -118,7 +118,7 @@ inline Input parse(const std::string& args,Options& o) {
         {"oceanPermille",{0,1000}},{"magneticPermille",{0,5000}},{"waterOceans",{0,1e5}},
         {"waterVapourPpm",{0,1e5}},{"acidClouds",{0,1}},{"hazeAbsorbedShare",{0,1}},
         {"volatilesPermille",{0,100000}},{"photosynthesisEdgeNm",{600,1100}},{"distancePc",{0.5,1e4}},
-        {"cloudCover",{0,1}},{"volcanismEarth",{0,100}}};
+        {"cloudCover",{0,1}},{"volcanismEarth",{0,100}},{"starMetallicity",{-2.5,0.7}}};
     for (const auto& [key,v] : obj.obj) {
         if (obj.find(key)!=&v) throw std::invalid_argument("Duplicate parameter "+key);
         if (key=="planet") continue;
@@ -1066,7 +1066,7 @@ struct Expanded { std::string args; bool planet=false; Value summary; Planet der
 inline bool astroKey(const std::string& k) {
     static const char* const astro[]={"starTemperatureK","starLuminositySun","starRadiusSun","starMassSun","ageGyr","atAgeGyr",
         "semiMajorAU","periodDays","eccentricity","massEarth","minimumMassEarth","radiusEarth","rotationHours","tiltDeg",
-        "bondAlbedo","surfaceAlbedo","waterOceans","waterVapourPpm","acidClouds","hazeAbsorbedShare","volatilesPermille","photosynthesisEdgeNm","distancePc","cloudCover","volcanismEarth","atmosphere","youngWaterLoss","inventoryNow","companions","host"};
+        "bondAlbedo","surfaceAlbedo","waterOceans","waterVapourPpm","acidClouds","hazeAbsorbedShare","volatilesPermille","photosynthesisEdgeNm","distancePc","cloudCover","volcanismEarth","starMetallicity","atmosphere","youngWaterLoss","inventoryNow","companions","host"};
     for (const char* a : astro) if (k==a) return true;
     return false;
 }
@@ -1114,6 +1114,11 @@ inline Expanded expand(const std::string& args) {
            .set("waterOceans",Value::number(number(value(p,"waterOceans"))))
            .set("methanePpm",Value::number(number(value(p,"methanePpm"))))
            .set("magmaOcean",Value::boolean_(value(p,"magmaOcean")>0));
+        // What its rock is made of (Lithos.h): a size that was measured tells its iron, one reckoned from the mass does not.
+        for (const auto& x : p.quantities) {
+            const std::string key=x.key;
+            if (key=="starMetallicity" || (key=="radiusEarth" && x.source!=Source::derived)) sum.set(key,Value::number(number(x.value)));
+        }
     }
     // A cloud deck over the whole planet (Venus): scenes draw its overcast glow.
     if (const double deck=value(p,"cloudDeckPa"); deck>0) sum.set("cloudDeckPa",Value::number(int64_t(deck+.5)));

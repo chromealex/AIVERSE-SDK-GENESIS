@@ -1,7 +1,8 @@
 // What of its planet a body can build hard parts with: lime, phosphate, silica and iron, from the rock, the rain, the warmth, the air and the sea. No lists of planets:
-// everything follows from bodyplan::Environment and the age of the surface. All of it against the Earth, which is 1. Sources: docs/skeleton.md.
+// everything follows from bodyplan::Environment, the age of the surface and the density of the planet. All of it against the Earth, which is 1. Sources: docs/skeleton.md.
 #pragma once
 #include "BodyPlan.h"
+#include "ExoplanetInterior.h"
 #include "ExoplanetOcean.h"
 #include <algorithm>
 #include <cmath>
@@ -15,12 +16,25 @@ enum class Mineral { lime, silica, iron };
 /// Rock in shares of its weight: basalt of the sea floor and the upper crust of continents [White, Geochemistry, tables 12.1 and 12.4].
 struct Rock { double lime, phosphorus, silica, iron; };
 inline constexpr Rock kBasalt{.113,.00153,.504,.102}, kGranite{.042,.00068,.655,.042};
-inline Rock rock(double granite) { const auto m=[&](double Rock::*k) { return kBasalt.*k*(1-granite)+kGranite.*k*granite; }; return {m(&Rock::lime),m(&Rock::phosphorus),m(&Rock::silica),m(&Rock::iron)}; }
+/// What the planet is made of, as far as its density tells. core: share of its mass that is iron core; feo, lime, phosphorus: in its mantle, against the Earth's.
+/// Iron that did not sink into the core stayed in the rock as rust-like oxide, and where there was oxygen for that, phosphorus stayed as well; where the core took all the iron it took
+/// the phosphorus with it [Walton et al., Nature Astronomy: the chemical habitability of rocky planets]. Two planets are known well enough to draw the line: the Earth, 8.05 % FeO and
+/// .021 % P2O5 over a core that the radii of Zeng et al. 2016 read as .323, and Mars, 14.7 %, .17 % and 2.88 % of lime against 3.55 % [Yoshizaki & McDonough 2020] over .216. A third
+/// one was not used and fits: Mercury, .71, has hardly any iron in its rock.
+struct Make { double core=.323, feo=1, lime=1, phosphorus=1; };
+inline Make make(double core) {
+    Make o; o.core=std::clamp(core,.165,.95); const double k=(.323-o.core)/(.323-.216), feo=std::clamp(8.05+6.65*k,.5,18.); o.feo=feo/8.05; o.lime=std::clamp(1-.19*k,.8,1.1); o.phosphorus=std::clamp(dmath::pow(o.feo,3.47),.05,9.); return o; }      // 3.47 leads from the Earth to Mars; GIVEN(salts-core): no more than nine times ours, for by then the core has taken nothing, and no less than a twentieth
+/// gravityG, radiusKm: the planet's. One too light for bare rock is wrapped in water or gas, and its density says nothing about the rock: then it is taken for one like ours, as Exoplanet.h does.
+inline Make made(double gravityG, double radiusKm) {
+    if (!(radiusKm>0) || !(gravityG>0)) return {}; namespace in=exoplanet::interior; const double R=radiusKm/6371, M=gravityG*R*R; if (M<.03 || M>32 || R>in::radius(M,0,0)) return {}; double lo=0, hi=1; for (int i=0;i<40;++i) { const double c=.5*(lo+hi); (in::radius(M,c,0)>R ? lo : hi)=c; } return make(lo); }
 
-/// under: it lives in the sea; springs: hot springs feed it, as under the ice of a moon.
-inline Salts look(const bodyplan::Environment& e, double ageGyr, bool under, bool springs=false) {
+/// A melt takes its iron, lime and phosphorus from the mantle it came out of, and granite comes out of molten basalt.
+inline Rock rock(double granite, const Make& of={}) { const auto m=[&](double Rock::*k) { return kBasalt.*k*(1-granite)+kGranite.*k*granite; }; return {m(&Rock::lime)*of.lime,m(&Rock::phosphorus)*of.phosphorus,m(&Rock::silica),m(&Rock::iron)*of.feo}; }
+
+/// under: it lives in the sea; springs: hot springs feed it, as under the ice of a moon; of: what the planet is made of.
+inline Salts look(const bodyplan::Environment& e, double ageGyr, bool under, bool springs=false, const Make& of={}) {
     Salts o; const double sea=double(e.ocean_permille)/1000, land=1-sea, rain=std::max(0.,double(e.rain_mm)), C=double(e.temperature_C), o2=double(e.pressure_Pa)*double(e.oxygen_permille)/1000; const auto near=[](double v) { return std::clamp(v,.15,4.); };
-    o.granite=sea>.02 && ageGyr>=1 ? .6 : 0; const Rock r=rock(o.granite), ours=rock(.6);      // as Mineral.h: no water, no granite
+    o.granite=sea>.02 && ageGyr>=1 ? .6 : 0; const Rock r=rock(o.granite,of), ours=rock(.6);      // as Mineral.h: no water, no granite
     // Rock falls apart by warmth and running water, .09 a degree and as its runoff^.65 (Exoplanet.h).
     const double wears=dmath::exp(.09*std::clamp(C-15,-30.,25.))*dmath::pow(std::max(rain,20.)/900,.65), washed=1300/(400+rain);      // washed: what long rain has left in a soil, by the law of Mineral.h for clay
     // What feeds a sea with phosphorus is dry land: without any it gets 440 times less [Glaser et al. 2020]. Living things stretch what they have, so their flesh is only a third power poorer.
