@@ -357,9 +357,17 @@ onmessage = async e => {
   const dig = (body, works) => held([works], p => g._world_dig(bodies[body], p, works.length));
   if (m.dig !== undefined) { dug[m.dig] = m.works; if (bodies[m.dig] !== undefined) dig(m.dig, m.works); return; }
   // A settlement of its people (TownshipOf.h): seconds the first time, for the whole of their history is told first.
+  if (m.house !== undefined) {      // the form of a house from its matter (AbodeGrown.h)
+    let form = null; try { const n = held([m.seed], p => g._world_form_grow(p, m.seed.length)); if (n) form = g.HEAPU8.slice(g._world_form(), g._world_form() + n); g._world_form_clear(); } catch (x) { console.warn('form of a house: ' + x.message); }
+    postMessage({ housed: m.house, form, heap: g.HEAPU8.length }, form ? [form.buffer] : []); return;
+  }
+  if (m.village !== undefined) {      // the ground under a village, for who reckons it (Village.h)
+    let land = null; try { if (bodies[m.village] !== undefined) { const text = new TextEncoder().encode(m.numbers), n = held([text], p => g._world_village(bodies[m.village], p, text.length, m.moons, m.index, m.year)); if (n) land = g.HEAPU8.slice(g._world_village_bytes(), g._world_village_bytes() + n); } } catch (x) { console.warn('village: ' + x.message); }
+    postMessage({ village: m.village, land }); return;
+  }
   if (m.township !== undefined) {
-    let bytes = null, works = null; try { if (bodies[m.township] !== undefined) { const text = new TextEncoder().encode(m.numbers), found = m.found || new Uint8Array(0), n = held([text, found], (p, q) => g._world_township(bodies[m.township], p, text.length, m.moons, m.index, m.year, m.way ?? -1, q, found.length)); if (n) bytes = g.HEAPU8.slice(g._world_township_bytes(), g._world_township_bytes() + n), works = g.HEAPU8.slice(g._world_township_works_bytes(), g._world_township_works_bytes() + g._world_township_works()); } } catch (x) { console.warn('township: ' + x.message); }
-    postMessage({ township: m.township, bytes, works }, bytes ? [bytes.buffer] : []); return;
+    let bytes = null, works = null, seeds = []; try { if (bodies[m.township] !== undefined) { const text = new TextEncoder().encode(m.numbers), found = m.found || new Uint8Array(0), n = held([text, found], (p, q) => g._world_township(bodies[m.township], p, text.length, m.moons, m.index, m.year, m.way ?? -1, q, found.length, m.lean ? 1 : 0)); if (n) bytes = g.HEAPU8.slice(g._world_township_bytes(), g._world_township_bytes() + n), works = g.HEAPU8.slice(g._world_township_works_bytes(), g._world_township_works_bytes() + g._world_township_works()), seeds = Array.from({ length: g._world_seeds() }, (_, i) => g.HEAPU8.slice(g._world_seed(i), g._world_seed(i) + g._world_seed_size(i))); g._world_seeds_clear(); } } catch (x) { console.warn('township: ' + x.message); }
+    postMessage({ township: m.township, bytes, works, seeds, rules: g.UTF8ToString(g._world_form_rules()) }, bytes ? [bytes.buffer, ...seeds.map(s => s.buffer)] : []); return;
   }
   if (m.verdure !== undefined) { if (bodies[m.verdure] !== undefined) g._world_verdure(bodies[m.verdure], m.years); postMessage({ verdant: m.verdure }); return; }
   if (m.tread !== undefined) { if (bodies[m.tread] !== undefined) g._world_tread(bodies[m.tread], m.lat, m.lon, m.begins); return; }

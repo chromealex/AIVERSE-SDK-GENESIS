@@ -90,8 +90,8 @@ struct Place {
     std::uint64_t planet=1, site=1;                 // for what is drawn: which rock crops out, which ores there are
 };
 /// What a people can make, where somebody has worked it out from its planet (Craftwork.h); otherwise the ages of kKinds and the oxygen of the air decide.
-struct Hands { bool told=false, heat=false, melt=false, glass=false, metal=false, film=false, carbon=false, copper=false, tin=false, cobalt=false, manganese=false;
-    metals::Metal frame=metals::Metal::Iron; double price=.005; };      // heat: enough to burn a brick; melt: rock runs; frame: what they build of, of all metals of the planet, and years by hand for a kilogram of it
+struct Hands { bool told=false, heat=false, melt=false, glass=false, metal=false, film=false, carbon=false, copper=false, tin=false, cobalt=false, manganese=false, alight=false;
+    metals::Metal frame=metals::Metal::Iron; double price=.005; };      // heat: enough to burn a brick; melt: rock runs; alight: they have what shines alive; frame: what they build of, of all metals of the planet, and years by hand for a kilogram of it
 struct People { Way way=Way::Cast; int age=1; bool fire=true; std::uint64_t taste=1; double tallM=1.7; Hands can; };      // age: nation::Era; taste: what they like, the same in every age
 
 struct Stuff {
@@ -142,7 +142,8 @@ inline bool burns(const Place& p, const People& who) { return who.can.told ? who
 
 // ----- what it becomes ---------------------------------------------------------------------------------------------------------------------------------------------
 inline Rgb straw(const Place& p) { return detail::mix({.40,.31,.16},detail::times(p.leaf,2.2),.22); }              // the leaf gives up its green first and keeps a little of its own hue
-inline Rgb heartwood(const Place& p) { return detail::mix(detail::times(p.bark,1.15),{.42,.28,.16},.35); }
+// GIVEN(heartwood): a third of its colour is the dye of the leaves, as strong as wood is light: on the Earth padauk is red, amaranth purple, green ebony olive; by the plants of the planet.
+inline Rgb heartwood(const Place& p) { const float light=(p.leaf[0]+p.leaf[1]+p.leaf[2])/3; const auto dye=light>.005f ? detail::times(p.leaf,.24/double(light)) : p.bark; return detail::mix(detail::mix(detail::times(p.bark,1.15),{.42,.28,.16},.35),dye,.33); }
 inline Rgb burnt(const Place& p) { return detail::blend({{subsoil(p),1},{detail::of(mineral::M::hematite),.35*iron(p)+.02}}); }
 inline Rgb of(const Place& p, Kind k, Rock r) {
     using namespace detail; using M=mineral::M; const Rgb earth=subsoil(p); switch (k) {

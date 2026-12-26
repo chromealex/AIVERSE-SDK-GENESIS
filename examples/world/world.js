@@ -724,6 +724,8 @@ async function mount(canvas, o) {
       if (m.verdant !== undefined) { const f = turning.get(m.verdant); if (f) f(w); return; }
       if (m.marsh !== undefined) { const f = sought.get('marsh'); sought.delete('marsh'); if (f) f(m.place); return; }
       if (m.shoal !== undefined) { const f = sought.get('shoal'); sought.delete('shoal'); if (f) f(m.place); return; }
+      if (m.housed !== undefined) { const f = sought.get('form ' + m.housed); sought.delete('form ' + m.housed); if (f) f(m); return; }
+      if (m.village !== undefined) { const f = sought.get('village'); sought.delete('village'); if (f) f(m); return; }
       if (m.township !== undefined) { const f = sought.get('township'); sought.delete('township'); if (f) f(m); return; }
       if (m.census !== undefined) { const f = sought.get('census ' + m.census); sought.delete('census ' + m.census); if (f) f(m.text); return; }
       if (m.vistas !== undefined) { const f = sought.get(m.vistas); sought.delete(m.vistas); if (f) f(m.list); return; }
@@ -756,6 +758,25 @@ async function mount(canvas, o) {
     const wide = o.lean || name.endsWith('_f.jpg') && !name.endsWith('/far_f.jpg') ? 1024 : 2048, shoot = () => wide > 1024 ? forCard(at, wide, false) : exact(at, wide);
     (/^traffic\/.*\.jpg$/.test(name) ? shoot().catch(() => new Promise(r => setTimeout(r, 3000)).then(shoot)).then(p => { shots.set(name, p); }) : ask().then(inflate).then(b => { const dir = '/craft/' + name.replace(/[^/]*$/, ''); M.FS.mkdirTree(dir); M.FS.writeFile('/craft/' + name, new Uint8Array(b)); })).then(() => { files.set(name, 1); }).catch(e => { console.warn('world: ' + e.message); files.set(name, -1); }).then(() => M._world_traffic(moving.planes ? 1 : 0, moving.trains ? 1 : 0));      // the scene sleeps four seconds after the last arrival: a model that took longer was not drawn until a touch
     return 0;
+  };
+  // The forms of a settlement's houses, found by the workers of the ground (AbodeGrown.h): first the one that stands nearest to the camera, two at a time; on a phone one, always by the worker that has told the history: its memory has grown already. The browser keeps them.
+  const FORMS = o.lean ? 80 : 400, asks = q => new Promise((ok, no) => { q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+  let shelf = null, growNo = 0; const forms = () => shelf ||= new Promise(ok => { try { const q = indexedDB.open('genesis.forms', 1); q.onupgradeneeded = () => q.result.createObjectStore('forms', { keyPath: 'key' }).createIndex('when', 'when'); q.onsuccess = () => { q.result.onversionchange = () => q.result.close(); ok(q.result); }; q.onerror = () => ok(null); setTimeout(ok, 2000, null); } catch (_) { ok(null); } });
+  const formKey = async (seed, rules) => { try { return rules && rules + ' ' + [...new Uint8Array(await crypto.subtle.digest('SHA-1', seed))].map(b => b.toString(16).padStart(2, '0')).join(''); } catch (_) { return null; } };
+  const formKept = async key => { const b = key && await forms(); try { return b && ((await asks(b.transaction('forms').objectStore('forms').get(key))) || {}).form; } catch (_) { return null; } };
+  const formKeep = async (key, form) => { const b = await forms(); if (b) try { const s = b.transaction('forms', 'readwrite').objectStore('forms'); s.put({ key, form, when: Date.now() }); let over = await asks(s.count()) - FORMS; if (over > 0) s.index('when').openKeyCursor().onsuccess = e => { const c = e.target.result; if (c && over-- > 0) { s.delete(c.primaryKey); c.continue(); } }; } catch (_) {} };
+  const grow = async (seeds, rules, still) => {
+    let going = 0; const failed = new Map(), keys = seeds.map(seed => seed.length ? formKey(seed, rules) : null), one = async k => {      // the keys at once: where pictures are slow every wait costs one
+      const seed = seeds[k], key = await keys[k]; let form = await formKept(key);
+      if (!form && still()) {
+        const all = pool.filter(w => !w.dead), w = o.lean ? all.at(-1) : all.reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (w) form = await new Promise(ok => { const no = ++growNo, late = setTimeout(() => sought.get('form ' + no)?.({}), 90000); w.jobs++; sought.set('form ' + no, m => { sought.delete('form ' + no); clearTimeout(late); w.jobs--; ok(m.form); }); w.postMessage({ house: no, seed }); });
+        if (form && key) formKeep(key, form);
+      }
+      if (!still()) return void M._world_settle_form(k, 0, 0);      // the same town may have been put again meanwhile: nobody would ask for this form any more
+      if (form && heap(form, a => M._world_settle_form(k, a, form.length))) return; failed.set(k, (failed.get(k) || 0) + 1); if (failed.get(k) < 3) M._world_settle_form(k, 0, 0); else console.warn('form of a house: none');
+    };
+    // Pictures send the forms to the card: with the page hidden there are none, and what is grown would pile up in memory, 40 MB of a city.
+    while (still()) { const k = going < (o.lean ? 1 : 2) && !document.hidden ? M._world_settle_wants() : -1; if (k >= 0 && seeds[k] && seeds[k].length) { going++; one(k).catch(e => console.warn('form of a house: ' + e.message)).finally(() => { going--; }); } else await new Promise(ok => setTimeout(ok, going ? 60 : 500)); }
   };
   const heapText = (s, call) => heap(new TextEncoder().encode(s + '\0'), call);
   /// What goes round the planets as points (Swarm.h): satellites of today's feed or of the snapshot in solar/, and moons without a body of their own.
@@ -1141,7 +1162,8 @@ async function mount(canvas, o) {
   const walls = async () => { for (const n of M.UTF8ToString(M._world_settle_sheets()).split('\n').filter(Boolean)) try { const [form, look] = await Promise.all(['_form', '_look'].map(k => pixels(o.materials + n + k + '.webp'))); heap(new TextEncoder().encode(n + '\0'), a => heap(form.data, f => heap(look.data, l => M._world_settle_sheet(a, f, l)))); } catch (e) { console.warn('world: wall ' + n + ': ' + e.message); } };
   const seeds = new Map(), seed = id => { if (!seeds.has(id)) seeds.set(id, (async () => {
     const [, p] = await planetOf(id); if (!p || p.globe || p.gas) return; const numbers = p.numbers || (await worlds())[id]; if (!numbers) return;      // an invented planet brings its own numbers
-    try { const { info, relief, pictures, clouds } = await imagine(flowering(p, woodless(numbers))); if (p.camp) info.camp = p.camp; made[id] = { info, files: { ready: { relief, pictures, clouds } } }; } catch (e) { console.warn('world: ' + id + ': ' + e.message); }
+    try { const { info, relief, pictures, clouds } = await imagine(flowering(p, woodless(numbers)), p.city || !o.lean ? 1024 : 512);      // a city was laid out on the wide map: on the narrow one of a phone its shore is elsewhere, some places 150 m higher or lower
+      if (p.camp) info.camp = p.camp; made[id] = { info, files: { ready: { relief, pictures, clouds } } }; } catch (e) { console.warn('world: ' + id + ': ' + e.message); }
   })()); return seeds.get(id); };
   async function sow(id) {
     await seed(id); if (!made[id]) return null;
@@ -1334,7 +1356,7 @@ async function mount(canvas, o) {
   /// The numbers of a planet that may have animals made by them, else nothing.
   const numbersOf = async id => {
     const had = view.wild && view.wild.table.planets[id]; if (had && !had.invented) return;
-    const [, p] = await planetOf(id).catch(() => [null, null]), numbers = p && (had || p.animals || p.numbers && p.numbers.cast) && (p.numbers || (await worlds())[id]); if (numbers && (numbers.stage === 'animals' || numbers.cast) && numbers.make) return window.GenesisOwn ? GenesisOwn.numbers(numbers) : numbers;      // whoever thinks there is this visitor's own (own.js)
+    const [, p] = await planetOf(id).catch(() => [null, null]), numbers = p && (had || p.animals || p.numbers && p.numbers.cast) && (p.numbers || (await worlds())[id]); if (numbers && (numbers.stage === 'animals' || numbers.cast) && numbers.make) return ((q) => o.grown && !q.cast ? { ...q, grown: true } : q)(window.GenesisOwn ? GenesisOwn.numbers(numbers) : numbers);      // whoever thinks there is this visitor's own (own.js); o.grown: bodies chosen by the planet (Descended.h) in place of those of the bestiary
   };
   /// Who of them all finds a place on the maps of the planet (Census.h): {land: numbers, sea: numbers, plants: how many kinds}; null: nobody could count. Waits for the maps.
   const tally = async (id, table = '', waters = '') => {
@@ -1366,7 +1388,7 @@ async function mount(canvas, o) {
   };
   /// The kinds of a planet are in the table of the page; a planet whose numbers were changed gets others, under other names.
   const lands = (id, numbers) => {
-    const sign = JSON.stringify([numbers.who, numbers.cast, numbers.seed, numbers.radiusKm, numbers.make.ageGyr, numbers.make.env, numbers.star, numbers.air]), f = folk[id]; if (f && f.sign === sign) return f;
+    const sign = JSON.stringify([numbers.who, numbers.cast, numbers.seed, numbers.radiusKm, numbers.make.ageGyr, numbers.make.env, numbers.star, numbers.air, numbers.grown]), f = folk[id]; if (f && f.sign === sign) return f;
     const own = folk[id] = { sign, numbers, turn: f ? f.turn + 1 : 1 }; own.name = id + (own.turn > 1 ? '~' + own.turn : ''); folk[own.name] = own;
     own.raw = breed({ breed: numbers, id: own.name }).then(({ text }) => text); own.raw.catch(() => { if (folk[id] === own) delete folk[id]; }); return own;
   };
@@ -1468,21 +1490,28 @@ async function mount(canvas, o) {
     },
     /// A settlement of the people of an invented planet in a year of their history, below zero the past; index: 0 the most peopled of that year. It stands in the scene until another is
     /// asked for or folktown(null). Answers {people, carriers, lat, lon, radius}, null where nobody lives then. The first of a planet takes seconds.
-    /// who: a visitor, by the word the page keeps for them (src/Own.h), '' for nobody in particular: their people build what they have come to by themselves. It is looked for in the background,
-    /// ground marked out stands for a house until one is found, and a better one takes its place while nobody is near. homes: told of every step, {stage: 'plot', 'early', 'some', 'done' or 'none'}.
-    async folktown(id, { year = 0, index = 0, way = -1, found = null, who = null, homes = null } = {}) {      // way: houses in the manner of another people (Manner of AbodePlan.h), of what lies here; found: a file of houses they came to by themselves (Found.h), as bytes
-      const turn = this.towning = {}, nothing = new Uint8Array(0), whole = but => { for (const [b, m] of [...dug]) if (b !== but && m.works.length) tell({ dig: b, works: nothing }); }; if (this.seeker) { this.seeker.leave(); this.seeker = null; } if (id === null) { whole(-1); return void M._world_settle(-1, 0, 0); } const body = names.indexOf(id); if (body < 0) return null; const [, p] = await planetOf(id); if (!p || !p.numbers) return null;
+    /// who: a visitor, by the word the page keeps for them (src/Own.h), '' for nobody in particular: their people build what they have come to by themselves, and those who live up in the trees
+    /// have a village of their own (Village.h). Left out: whoever the numbers of the planet speak of (site/own.js), null: nobody, houses of the plan. It is looked for in the background,
+    /// ground marked out stands for a house until one is found, and a better one takes its place while nobody is near. homes: told of every step, {stage: 'plot', 'early', 'some', 'done' or 'none', town: as answered, a village may lie a little off}.
+    async folktown(id, { year = 0, index = 0, way = -1, found = null, who, homes = null } = {}) {      // way: houses in the manner of another people (Manner of AbodePlan.h), of what lies here; found: a file of houses they came to by themselves (Found.h), as bytes
+      const turn = this.towning = {}, nothing = new Uint8Array(0), whole = but => { for (const [b, m] of [...dug]) if (b !== but && m.works.length) tell({ dig: b, works: nothing }); }; if (this.seeker) { this.seeker.leave(); this.seeker = null; } if (id === null) { whole(-1); return void M._world_settle(-1, 0, 0); } const body = names.indexOf(id); if (body < 0) return null; const [, p] = await planetOf(id); if (!p || !p.numbers) return null; const met = window.GenesisOwn ? window.GenesisOwn.numbers(p.numbers) : p.numbers, theirs = JSON.stringify(met); if (who === undefined) who = met.who || null;      // the history and the bodies are this visitor's own too (own.js)
       for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 600 || this.towning !== turn) return null; await new Promise(ok => setTimeout(ok, 100)); }
       const settle = async found => {      // counted among the jobs of its worker, or a quiet page would let it go in the middle
         const w = pool.filter(w => !w.dead).at(-1); if (!w) return null; for (let k = 0; sought.has('township'); k++) { if (k > 600) return null; await new Promise(ok => setTimeout(ok, 100)); }      // always the same one: it keeps the history
-        const { bytes, works } = await new Promise(ok => { w.jobs++; sought.set('township', m => { w.jobs--; ok(m); }); w.postMessage({ township: body, numbers: JSON.stringify(p.numbers), moons: (p.moons || []).length, index, year, way, found }); }); if (this.towning !== turn) return null;
+        const { bytes, works, seeds = [], rules } = await new Promise(ok => { w.jobs++; sought.set('township', m => { w.jobs--; ok(m); }); w.postMessage({ township: body, numbers: theirs, moons: (p.moons || []).length, index, year, way, found, lean: o.lean }); }); if (this.towning !== turn) return null;
         whole(body); if (works) tell({ dig: body, works });      // the workers have the pits before the scene asks for the ground anew
-        if (!bytes || !heap(bytes, a => M._world_settle(body, a, bytes.length))) return null; this.walled ||= walls(); return this.townState();
+        if (!bytes || !heap(bytes, a => M._world_settle(body, a, bytes.length))) return null; this.walled ||= walls(); const mine = this.growing = {}; grow(seeds, rules, () => this.towning === turn && this.growing === mine); return this.townState();
       };
       if (who === null || found) return settle(found);
-      let stands = null, next = null, first; const say = stage => { if (homes) homes({ stage }); }, begun = new Promise(ok => { first = ok; setTimeout(ok, 30000); }), cores = await homesPool().catch(e => { console.warn('homes: ' + e.message); return null; }); if (this.towning !== turn) return null; if (!cores) return settle(null);
-      const w = this.seeker = cores.ask(manner(p, who, year), m => { if (m.why) console.warn('homes: ' + m.why); if (m.plot || m.houses) next = { bytes: m.plot || m.houses, stage: m.plot ? 'plot' : m.stage }; else say(m.stage); first(); });
-      await begun; if (this.towning !== turn) return null; const put = async () => { const n = next; next = null; const town = await settle(n && n.bytes); if (town && n) say(stands = n.stage); return town; }, town = await put(); if (!town) return null;
+      let stands = null, next = null, town = null, first; const say = stage => { if (homes) homes({ stage, town }); }, begun = new Promise(ok => { first = ok; setTimeout(ok, 30000); }), cores = await homesPool().catch(e => { console.warn('homes: ' + e.message); return null; }); if (this.towning !== turn) return null; if (!cores) return settle(null);
+      // Whether they live up in the trees nobody tells the page: their village is reckoned, and where there is none their houses go to the plots of the plan.
+      const village = async () => {
+        const w = pool.filter(w => !w.dead).at(-1); if (!w) return null; for (let k = 0; sought.has('village'); k++) { if (k > 600) return null; await new Promise(ok => setTimeout(ok, 100)); }
+        return (await new Promise(ok => { w.jobs++; sought.set('village', m => { w.jobs--; ok(m); }); w.postMessage({ village: body, numbers: theirs, moons: (p.moons || []).length, index, year: manner(p, who, year).year }); })).land;
+      };
+      let w = null; const hears = m => { if (m.why) console.warn('homes: ' + m.why); if (m.plot || m.houses) next = { bytes: m.plot || m.houses, stage: m.plot ? 'plot' : m.stage }; else say(m.stage); first(); };
+      if (index) w = this.seeker = cores.ask(manner(p, who, year), hears); else w = this.seeker = cores.ask({ ...manner(p, who, year), village }, m => { if (m.stage !== 'nobody' && m.stage !== 'none') return hears(m); if (this.towning === turn && this.seeker === w) w = this.seeker = cores.ask(manner(p, who, year), hears); });
+      await begun; if (this.towning !== turn) return null; const put = async () => { const n = next; next = null; town = await settle(n && n.bytes) || town; if (town && n) say(stands = n.stage); else if (town) stands = 'plot'; return town; }; await put(); if (!town) return null;
       const away = () => { const s = this.state(); if (s.body !== id) return true; const k = Math.PI / 180, c = Math.sin(s.lat * k) * Math.sin(town.lat * k) + Math.cos(s.lat * k) * Math.cos(town.lat * k) * Math.cos((s.lon - town.lon) * k); return s.distance > 4000 || Math.acos(Math.min(1, c)) * scene.bodies[body].radius > 4000; };
       (async () => { while (this.towning === turn && this.seeker === w) { await new Promise(ok => setTimeout(ok, 1000)); if (this.towning === turn && next && (away() || stands === 'plot' && next.stage !== 'early')) await put(); if (!next && stands === 'done' && this.seeker === w) this.seeker = null; } })();
       return town;
@@ -1491,7 +1520,7 @@ async function mount(canvas, o) {
     async homes(id, { year = 0, who = '' } = {}) { const [, p] = await planetOf(id); if (!p || !p.numbers) return false; (await homesPool()).ask({ ...manner(p, who, year), ahead: true }); return true; },
     /// What its houses are made of: {wall: {of, rock, from, drawn, mostM, years}, frame, roof, trim, paint, glaze, second}; words for it: examples/atlas/built.js. null: nobody lives there.
     townBuilt() { const s = M.UTF8ToString(M._world_settle_built()); return s ? JSON.parse(s) : null; },
-    townState() { const p = M._world_settled() >> 3, [people, outside, carriers, ready, lat, lon, radius, houses, carts, bodies] = M.HEAPF64.subarray(p, p + 10); return people ? { people, outside, carriers, ready, bodies, lat, lon, radius, triangles: { houses, carts } } : null; },
+    townState() { const p = M._world_settled() >> 3, [people, outside, carriers, ready, lat, lon, radius, houses, carts, bodies, draws, bytes, outlook, tall] = M.HEAPF64.subarray(p, p + 14); return people ? { people, outside, carriers, ready, bodies, lat, lon, radius, triangles: { houses, carts }, draws, bytes, outlook, tall: !!tall } : null; },
     /// Who lives in the water of an invented planet: [{name, line, film, main: one of the few to name}]; empty where nobody does, and for real worlds.
     shoals: id => pools[id] && pools[id].kinds || [],
     /// How many kinds a planet has, before anybody lands: {animals, plants: both with those of the water, seaAnimals, seaPlants, stage: how far its life went, 'none', 'subsurface',

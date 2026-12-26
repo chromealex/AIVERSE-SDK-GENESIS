@@ -63,7 +63,7 @@ inline Kin of(const bestiary::Input& in, const std::vector<bestiary::Species>& b
     if (const auto t=bestiary::risen(in);t.present) { k.traits=t; return k; }
     if (wantsBeasts(in)) { const auto m=minds::look(in.planet,seed,in.starK,in.ageGyr,in.airKg,bestiary::forebears(beasts),in.world); k.traits=traits(in,m); k.like=false; k.home=m.home; k.under=m.home==minds::Home::seabed || m.home==minds::Home::ice; k.afloat=m.home==minds::Home::air || m.home==minds::Home::clouds; return k; }
     if (in.upright) { k.traits=traits(in,upright::look(in.planet,seed,in.starK,in.ageGyr,in.airKg)); return k; }
-    k.traits=kindred::look(in.planet,in.seed,in.starK,in.ageGyr,in.folk || in.small || !in.cast.empty()); return k;
+    k.traits=kindred::look(in.planet,in.seed,in.starK,in.ageGyr,in.folk || in.small || !in.cast.empty(),in.hive); return k;
 }
 /// The seed of what happens to them: of the planet alone where no visitor is named, so that what was reckoned for all stays as it is.
 inline std::uint64_t fate(const bestiary::Input& in, own::Of what=own::Of::history) { return in.who.empty() ? in.seed : own::seed(in.seed,in.who,what); }

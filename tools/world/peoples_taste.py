@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The sheet of what peoples_taste wrote: above the house by use alone, below the one they like.  peoples_taste.py PICTURES-DIR LINES.txt OUT.jpg TITLE [IDS,WITH,COMMAS [COLUMNS]]"""
+"""The sheet of what peoples_taste wrote: above the house a people likes, below the one its neighbours of the same people take (PARTS=ab: above the house by use alone).  peoples_taste.py PICTURES-DIR LINES.txt OUT.jpg TITLE [IDS,WITH,COMMAS [COLUMNS]]"""
 import os, re, sys
 from PIL import Image, ImageDraw, ImageFont
 def font(size, bold=True): return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans%s.ttf' % ('-Bold' if bold else ''), size)
@@ -15,7 +15,7 @@ for n, who in enumerate(ids):
     said = 'один разум, красота не нужна' if k == 0 else 'тот же дом' + (', окрашен' if painted else '') if a == b and kind == '-' else (f'польза меньше на {100 * (1 - b / a):.0f}%' if b < a * .995 else 'польза та же') + (f', {crowns[kind]}' if kind != '-' else '')
     said = ways.get(t['way'].split('>')[1], 'выращенный дом') + '; ' + said + f"; стоят {t['stands'].replace('/', ' из ')}"
     d.text((x + 8, y + 28), said, font=font(13, False), fill=(215, 215, 215))
-    for i, part in enumerate('ab'):
+    for i, part in enumerate(os.environ.get('PARTS', 'bc')):
         f = f'{pictures}/{who}.{part}.ppm'
         if os.path.exists(f): sheet.paste(Image.open(f), (x, y + 56 + i * (H + 3)))
 sheet.save(out, quality=88)
