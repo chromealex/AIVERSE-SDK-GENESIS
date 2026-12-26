@@ -21,6 +21,7 @@
 #include "CreatureEye.h"
 #include "WildKin.h"
 #include "Paces.h"
+#include "Manner.h"
 #include <functional>
 #include "CreatureNoise.h"
 
@@ -61,7 +62,7 @@ enum class Marks { plain, stripes, spots, rings, net, saddle };
 enum class Horn { none, spikes, curved, branched, nose, fan, brow, blade, veil, flags, spiral };      // brow: two over the eyes and one on the nose; blade: one flat crest back from the head; veil: skin between two thin horns; flags: a row of leaves that stand up; spiral: rolled up at the sides of the head
 
 /// What cloth is made of, as a body feels it. Metres, kilograms.
-struct Stuff { enum Kind { Linen, Wool, Felt, Leather, Fur, Leaf, Film, Down, Silk, Bark, Straw, kinds }; int kind=Linen; double thick=.0012, weight=.25, stiff=.15, warm=.1, tight=.2; V colour{.62,.55,.44}; };      // stiff: 0 falls like water, 1 stands by itself; warm: clo; tight: how much rain it keeps out
+struct Stuff { enum Kind { Linen, Wool, Felt, Leather, Fur, Leaf, Film, Down, Silk, Bark, Straw, kinds }; int kind=Linen; double thick=.0012, weight=.25, stiff=.15, warm=.1, tight=.2; V colour{.62,.55,.44}, plain{.62,.55,.44}, other{.62,.55,.44}; bool dyes=false; double keeps=0, hours=0; };      // stiff: 0 falls like water, 1 stands by itself; warm: clo; tight: how much rain it keeps out; plain, other: its colour before the pot and in the other dye; keeps: clo of the garment over the whole skin, hours: of work a year (Wardrobe.h)
 /// One garment by its measures. Heights along the body: 0 the ankle, 1 the knee, 2 where the legs part, 3 the waist, 4 the neck; along an arm 0 the shoulder, 1 the wrist. Widths beyond the body as shares of it.
 struct Piece {
     enum Part { Trunk, Skirt, Legs, Cape, Shank, Cuff, Cowl, Blanket }; int part=Trunk, layer=0; Stuff of; V trim{.5,.3,.1};
@@ -73,7 +74,7 @@ struct Strap { int way=0; double wide=.02; bool buckle=false, plait=false; V col
 struct Bag { int kind=0; double at=0, size=1; int on=0; V colour{.35,.2,.1}; };       // kind: 0 a pouch, 1 a bag with a flap, 2 a skin for water, 3 a gourd, 4 a sheath with a blade, 5 a roll of bedding, 6 a coil of cord, 7 a row of tubes, 8 a box; at: angle round the body; on: 0 the belt, 1 a strap over the shoulder, 2 and 3 a long back, before and behind
 struct Jewel { int kind=0; double at=0, size=1; int count=1; V colour{.8,.7,.4}, other{.3,.5,.5}; };     // kind: 0 a string of beads, 1 a plate on the chest, 2 rings on an arm, 3 tassels, 4 a band round the head, 5 a pin
 /// What one of a people wears (Attire.h, Tailor.h).
-struct Clothes { std::vector<Piece> pieces; std::vector<Strap> straps; std::vector<Bag> bags; std::vector<Jewel> jewels; bool boots=false; int motif=0; V cloth{.62,.55,.44}, trim{.7,.3,.1}, leather{.30,.17,.09}, metal{0,0,0}; };
+struct Clothes { std::vector<Piece> pieces; std::vector<Strap> straps; std::vector<Bag> bags; std::vector<Jewel> jewels; bool boots=false; int motif=0; V cloth{.62,.55,.44}, trim{.7,.3,.1}, leather{.30,.17,.09}, metal{0,0,0}; double heat=53, own=.7; };
 /// One that stands as we do (UprightBody.h), but need not look like us; reckoned in Upright.h. Shares of the height for the body, of the head for the head; about 1 or 0 where nothing is said.
 struct Stand {
     double dome=0, back=0, face=1, jaw=1, chin=.5, brow=.3, muzzle=0;     // how high the skull rises, how far it runs back, how wide face and jaw are, how far the mouth stands out
@@ -138,12 +139,14 @@ struct Genome {
     std::vector<Genome> mate;          // the other kind of two that live as one people (MindBand.h)
     Face face;                         // of guise 10 and more: trunk is its whole height, skull that of the head, wide its girth against the usual
     int shell=0; double shellHigh=.4, moss=0; int scutes=4;      // a shell round the trunk: 1 a dome, 2 flat, 3 with keels, 4 with spikes; its height against its width; 0..1: how much grows on it; plates in a row
+    V iris{0,0,0}, claw{0,0,0};           // by Cloak.h: the colour of its eyes, and of claws, beaks and horns; black: nobody has said
     V dye{0,0,0}; double bleach=0, winter=0;      // of fur (CloakKin.h): the second pigment, black: nobody has said; how far the sun fades the tips; how white it turns on snow
     double wool=-1;                    // 0..1: how warm a coat of fur the climate asks for (dressed() of Bestiary.h); below 0: nobody has said
     double quills=0, quillThick=1;     // metres: stiff hairs all over the back
     int roll=0; double wheel=0, wheelWide=0, wheelBase=0;      // a body that rolls (CreatureRoll.h): 1 closes to a ring, 2 a ball in the wind, 3 rides on two nuts; of such a nut: radius, width, metres from one to the other
     int pipes=0, feelers=0, fans=0, ocelli=0; double pipe=0, feeler=0, fan=0, sac=0; V leaf{.10,.16,.04}; double tusk=0, coat=0; int tusks=1;      // CreatureStrange.h: chimneys, soft arms round the mouth, pairs of leaves, pairs of small eyes; their lengths in metres, the bladder against the skull; the colour that eats light; CreatureWool.h: length of the tusks and of the hanging hair, metres, and pairs of tusks
     int tailForm=0, nip=0, brood=0, coils=1; double tailSize=0, comb=0, spade=0, probe=0, web=0, gills=0, coil=0;      // CreatureTools.h: what a trade asks for; lengths in metres
+    Manner manner;                     // of a people: how it shows what it feels, meets, looks (Signals.h)
     double grain=0, sign=-1;           // of a coat worked out by Cloak.h: metres from one mark to the next, 0: by lot; 0..1: how much of the accent is shown as the sign of the kind, below 0: as ever
 };
 
@@ -154,7 +157,7 @@ struct Point { V p, n; float u=0, v=0; std::uint8_t joint[4]{}; float weight[4]{
 /// A sheet of rows x columns points, column 0 and the last one lie on one another; its place in the pictures.
 /// faces: its triangles; none means all squares of the grid. A limb has points after its grid: copies of the points `rim` of the trunk. root: share of a limb over which it grows out of the trunk. side: the own x of an eye.
 struct Sheet { int rows=0, cols=0, what=0; std::vector<Point> points; double x=0, y=0, w=0, h=0; double long_=1, round=1; int limb=-1;
-    std::vector<std::array<int,3>> faces; std::vector<int> rim; float root=0; V side{1,0,0}; int unit=0, same=-1; };      // what: 0 skin, 1 wing or sail, 2 horn, 3 shield, 4 eye, 5 hoof, 6 lock of hair, 7 feeler or thread, 8 disc of a whirl, 9 tooth, 10 and more: Arbor.h
+    std::vector<std::array<int,3>> faces; std::vector<int> rim; float root=0; V side{1,0,0}; int unit=0, same=-1, worn=-1; };      // what: 0 skin, 1 wing or sail, 2 horn, 3 shield, 4 eye, 5 hoof, 6 lock of hair, 7 feeler or thread, 8 disc of a whirl, 9 tooth, 10 and more: Arbor.h; worn: number of the piece it belongs to (Wardrobe.h), -1: none
 struct Clip { std::string name; double seconds=1; std::vector<std::vector<Q>> turns; std::vector<V> root; std::vector<double> size; double speed=0, duty=0; };        // speed: m/s at which its feet stand still, duty: share of the cycle a foot is down, both 0 where nothing walks; turns[bone][key]; size: of every bone for the whole clip, empty: 1 (a tool that is not in the hand has none)
 struct Body { std::vector<Bone> bones; std::vector<std::vector<Sheet>> copies; std::vector<Clip> clips; std::vector<V> eyes, nostrils; V mouth; V headAt; double eye=.03, speed=1, length=1, tall=1, wide=1, size=1; V sac; double sacWide=0; Genome genome; int canvas=1024; struct Unit { V at; Q turn; }; std::vector<Unit> units; std::vector<Body> parts; double unit=1; std::vector<double> balls; std::vector<std::pair<V,double>> organs; };        // balls: how large each eye is, where they differ; units: where each of the bodies stands that make up one mind (MindBand.h), parts: whose genome, head and eyes each of them has, unit: how tall one is; canvas: side of its pictures, set by paint()
 
@@ -167,6 +170,7 @@ inline eye::Pupil pupilOf(const Genome& g) {
 }
 /// Linear colour of the iris: gold to green in those who hunt, brown in those who graze, each with something of the colour its kind is known by.
 inline V irisOf(const Genome& g) {
+    if (g.iris.x+g.iris.y+g.iris.z>0) return g.iris;
     if (g.guise>=10 && g.face.kin==3) return V{.30,.105,.014};      // amber beads
     const double k=double(g.seed>>7&3)/3; const auto p=pupilOf(g); const V own=g.accent*(.45/std::max({g.accent.x,g.accent.y,g.accent.z,.05})); if (p==eye::Pupil::man && g.guise<10) return mix(mix(V{.17,.070,.022},V{.13,.21,.28},k),own,.25); if (p==eye::Pupil::bead) return V{.10,.052,.022}; if (p==eye::Pupil::facets) return mix(V{.30,.20,.10},own,.6);
     if (g.guise>=10 && g.face.kin>3) return g.face.own.iris; if (g.guise>=10) { static constexpr V light[]{{.34,.13,.026},{.40,.30,.055},{.52,.22,.030}}; return mix(light[g.face.kin%3],own,.12+.10*k); } if (p==eye::Pupil::bar) return mix(mix(V{.26,.125,.036},V{.40,.24,.075},k),own,.16); return mix(mix(V{.70,.31,.030},V{.42,.44,.075},k),own,p==eye::Pupil::slit || p==eye::Pupil::stare ? .18 : .30);
@@ -767,10 +771,12 @@ struct Maker {
 #include "Hominid.h"
 #include "HoverBody.h"
 #include "Tresses.h"
+#include "Wardrobe.h"
 #include "Tailor.h"
 #include "UprightBody.h"
 #include "WildBody.h"
 #include "MindBody.h"
+#include "MoodPoses.h"
 #include "MindBand.h"
 #include "Garb.h"
 namespace aiverse::genesis::creature {

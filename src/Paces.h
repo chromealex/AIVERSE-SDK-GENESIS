@@ -78,8 +78,12 @@ namespace detail { inline void rose(Pace& p, const Stand& was, const Stand& now)
 /// How far the thigh of legs that spread may point down, rad: from the level, as at rest, to a high walk.
 // GIVEN(high-walk): up to 70 degrees; alligators of 1.4 to 5.6 kg walk with it 55 down on the average, those of .25 kg 42 [Iijima et al. 2021]; by the sockets of the hip and the flanks between the legs.
 inline constexpr double kDown[]{0,.35,.70,.96,1.22};
-/// The posture it walks in: no higher than it takes to hold twice its weight, else the one that holds most. Lizards and crocodiles rise as they grow for the same reason.
-inline double posture(const Stand& s) { if (!splayed(s)) return 0; double best=0, most=-1; for (double down:kDown) { const double h=detail::held(raised(s,down)); if (h>most) { most=h; best=down; } if (h>=2) break; } return best; }
+/// The posture it walks in: no higher than it takes for the slow half of its muscle to do the walking, for the fast half tires within minutes; else the one that holds most. Lizards and crocodiles rise as they grow for the same reason.
+// GIVEN(ease): four times its weight held standing; of four legs in a walk three stand at a time and press half as hard again at their most, so the load is twice that at rest, and half of the muscle bears it.
+inline constexpr double kEase=4;
+inline double posture(const Stand& s) { if (!splayed(s)) return 0; double best=0, most=-1; for (double down:kDown) { const double h=detail::held(raised(s,down)); if (h>most) { most=h; best=down; } if (h>=kEase) break; } return best; }
+/// The order it tries them in: that one, the higher ones, then the lower ones.
+inline std::vector<double> postures(const Stand& s) { const double own=posture(s); std::vector<double> o{own}; if (!splayed(s)) return o; for (double down:kDown) if (down>own) o.push_back(down); for (int i=int(std::size(kDown));i-->0;) if (kDown[i]<own) o.push_back(kDown[i]); return o; }
 /// How many times its weight the weakest of its legs would hold as all of them stand, drawn in as far as they go: under 1 it cannot get up, and nobody walks long on less than 2.
 inline double holds(const Stand& s) { if (!splayed(s)) return detail::held(s); double most=0; for (double down:kDown) most=std::max(most,detail::held(raised(s,down))); return most; }
 
@@ -104,7 +108,7 @@ inline double lagging(int legs) { return legs==4 ? .75 : .5; }
 /// At speed v, or at the one at which a metre is cheapest when v is 0. A foot stays down for seven tenths of the cycle at most, as those of living beasts do at an even walk, those of sprawlers up to .84 [Iijima et al. 2021]; these rise on their legs as far as it takes. can: false where even borrowed legs do not carry it, or it has none. The phases stand in the order of `legs`.
 inline Pace walks(const Stand& drawn, double v=0) {
     namespace lo=locomotion; Pace none; if (drawn.legs.empty() || drawn.legs.size()>std::size_t(lo::kMostLegs)) return none; const bool wide=splayed(drawn); lo::World w; w.g=drawn.g;
-    for (double down:kDown) { if (wide && down<posture(drawn)) continue; const Stand s=wide ? raised(drawn,down) : drawn; const auto f=frame(s); if (f.legs!=int(s.legs.size())) return none; double h=0; for (int k=0;k<f.legs;++k) h+=f.leg[std::size_t(k)].h/f.legs;
+    for (double down:postures(drawn)) { const Stand s=wide ? raised(drawn,down) : drawn; const auto f=frame(s); if (f.legs!=int(s.legs.size())) return none; double h=0; for (int k=0;k<f.legs;++k) h+=f.leg[std::size_t(k)].h/f.legs;
         lo::Gait best; double cost=1e300; for (double fr:{.2,.27,.35,.45,.57,.7}) { const double at=v>0 ? v : fr*std::sqrt(s.g*h); const auto g=kept(f,w,at,lagging(f.legs),.5,.52,wide ? .84 : .7); const double c=g.cost+f.restW/(f.mass*at); if (g.can && c<cost) { cost=c; best=g; } if (v>0) break; }
         // GIVEN(least-step): living feet go .4 to 1.1 of the height of the hip while they are down; when only a patter of tiny steps is left, the borrowed legs do not really carry it.
         auto p=pace(f,w,best,wide ? 4 : 3); if (p.can && p.way>=.35*h) { detail::rose(p,drawn,s); return p; } if (!wide) break; }
@@ -112,7 +116,7 @@ inline Pace walks(const Stand& drawn, double v=0) {
 /// In a hurry: with moments off the ground (on more than four legs there need be none: so run cockroaches [Full & Tu 1991]), two fifths faster than `walk` at least. can: false if it has no such gait.
 inline Pace runs(const Stand& drawn, double walk) {
     namespace lo=locomotion; Pace none; if (drawn.legs.empty() || drawn.legs.size()>std::size_t(lo::kMostLegs) || walk<=0) return none; const bool wide=splayed(drawn); lo::World w; w.g=drawn.g;
-    for (double down:kDown) { if (wide && down<posture(drawn)) continue; const Stand s=wide ? raised(drawn,down) : drawn; const auto f=frame(s); if (f.legs!=int(s.legs.size())) return none;
+    for (double down:postures(drawn)) { const Stand s=wide ? raised(drawn,down) : drawn; const auto f=frame(s); if (f.legs!=int(s.legs.size())) return none;
         lo::Gait best; double cost=1e300; for (double fast:{1.45,1.8,2.3,3.,4.}) for (double side:{.5,.2}) { if (side<.5 && f.legs!=4) continue; const double at=fast*walk; const auto g=kept(f,w,at,.5,side,.15,f.legs>4 ? .6 : .49); const double c=g.cost+f.restW/(f.mass*at); if (g.can && c<cost) { cost=c; best=g; } }
         auto p=pace(f,w,best,wide ? 4 : 3); if (p.can) { detail::rose(p,drawn,s); return p; } if (!wide) break; }
     return none; }
