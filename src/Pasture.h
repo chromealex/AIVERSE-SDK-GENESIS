@@ -1,7 +1,7 @@
 #pragma once
 // GENESIS, pasture: the planet of Descent.h with the plants that came out of selection on it (Verdure.h, Fodder.h) in place of the woods and meadows that Descent.h sets by hand. Numbers only.
 //
-//   verdure::Verdure plants(verdure::world(planet),seed); plants.run(200000);                  // a minute
+//   verdure::Verdure plants(verdure::world(planet),seed); plants.run(600000);                  // a minute and a half
 //   descent::Descent d(descent::pasture(planet.env,plants.world,verdure::fodder_of(plants)),seed); d.until(540);
 //
 // Water and its edge stay as they are in Descent.h: Verdure.h knows one depth of the sea and no plankton. Seeds have no hardness yet and stores in the ground are no food yet: Descent.h has none to give them to.
