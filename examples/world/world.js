@@ -1089,7 +1089,7 @@ async function mount(canvas, o) {
     async sharpen(id) { const again = fine.get(id); if (again) try { await again(); } catch (e) { console.warn('world: animal: ' + e.message); } },
     /// The small folk of Clinkers.h, in cloth of two dyes; they lie with the animals.
     /// Who lives in the settlement of folktown(): numbers of the bestiary of their planet, made here as its animals are.
-    async townsman(body, who, kind, speed) { try { M._world_townsman(who, await view.beast(`gen:${names[body]}:${kind}`, '', speed)); } catch (e) { console.warn('world: townsman: ' + e.message); } },
+    async townsman(body, who, kind, speed) { const p = view.wild && view.wild.table.planets[names[body]], own = p && p.kinds.find(k => k.clad && k.file.split(':')[2] === String(kind)); (view.townsfolk ||= {})[who] = [body, who, kind, speed]; try { M._world_townsman(who, await view.beast(own ? own.file : `gen:${names[body]}:${kind}`, '', speed)); } catch (e) { console.warn('world: townsman: ' + e.message); } },
     async clinker(coat) { try { M._world_clinker(coat, await view.beast(['clinker.ink', 'clinker.slate'][coat], view.wild ? view.wild.base : o.animals, .48)); } catch (e) { console.warn('world: clinkers: ' + e.message); } },
     async animal(body, kind) { const w = ages.twin && ages.twin.now === body ? ages.twin.wild : view.wild, own = w.table.planets[names[body]].kinds[kind % 1000], k = kind < 1000 ? own : { speed: own.speed, ...own.forms[(kind / 1000 | 0) - 1] }; try { M._world_animal(body, kind, await view.beast(k.file, w.base, k.speed)); } catch (e) { console.warn('world: ' + k.file + ': ' + e.message); } },
     // How thin the clouds are over the picture, read behind the frames.
@@ -1404,8 +1404,13 @@ async function mount(canvas, o) {
       if (folk[id] !== own || !text) return; const t = view.wild.table, more = JSON.parse(text), now = t.planets[id] || { real: false, invented: true, kinds: [] };
       if (c) { more.kinds = c.land.map(i => more.kinds[i]); more.grounds = Object.fromEntries(more.kinds.map(k => [k.ground, more.grounds[k.ground]])); } telling(more.kinds, numbers.cast);
       view.wild = { ...view.wild, table: { grounds: { ...t.grounds, ...more.grounds }, planets: { ...t.planets, [id]: { ...now, kinds: [...now.kinds.filter(k => !k.made), ...more.kinds] } } } };
-      herdsOf([id]); dispatchEvent(new CustomEvent('genesis:kinds', { detail: { body: id } }));
+      wardrobe(id); herdsOf([id]); dispatchEvent(new CustomEvent('genesis:kinds', { detail: { body: id } }));
     }).catch(e => { delete folk[id]; console.warn('world: animals of ' + id + ': ' + e.message); });
+  };
+  /// What a people knows in a year of its history (learned of nationTold()) is what its clothes are cut by (src/Wares.h): bodies already in the scene are sewn for anew one after another, those not made yet are made so when they come near.
+  const wiser = {}, sewn = kind => kind.clad && kind.made, wardrobe = id => {
+    const at = wiser[id], p = view.wild && view.wild.table.planets[id], own = folk[id]; if (!p || !own || !own.numbers || p.kinds.every(k => !sewn(k))) return []; const name = own.name + (at ? '~w' + at.join('_') : ''), had = []; if (at) folk[name] = { numbers: { ...own.numbers, craft: at } };
+    p.kinds.forEach((k, i) => { if (!sewn(k)) return; const file = 'gen:' + name + ':' + k.file.split(':')[2]; if (file !== k.file) { had.push([i, k.file]); k.file = file; } if (k.with) k.with = k.with.map(f => { const q = f.split(':'), mate = p.kinds.find(o => o.file.split(':')[2] === q[2] && o.made); return mate ? mate.file : f; }); }); return had;
   };
   const born = file => { const [, id, kind] = file.split(':'), f = folk[id]; return f ? breed({ breed: f.numbers, kind: +kind, size: (o.lean ? 512 : 1024) * (f.numbers.homes && +kind === 1 || f.numbers.small && +kind === 4 ? 2 : 1) }) : Promise.reject(new Error('no such planet')); };
   const box = () => view.satellites(window.GENESIS_SATELLITES.on);
@@ -1497,6 +1502,13 @@ async function mount(canvas, o) {
     /// who: a visitor, by the word the page keeps for them (src/Own.h), '' for nobody in particular: their people build what they have come to by themselves, and those who live up in the trees
     /// have a village of their own (Village.h). Left out: whoever the numbers of the planet speak of (site/own.js), null: nobody, houses of the plan. It is looked for in the background,
     /// ground marked out stands for a house until one is found, and a better one takes its place while nobody is near. homes: told of every step, {stage: 'plot', 'ready', 'early', 'some', 'done' or 'none', town: as answered, a village may lie a little off}.
+    /// The people of a planet in the clothes of a year: levels of heat, fineness, living things, thread, reckoning and sky, as `learned` of its history has them; null: of a people whose year nobody has told.
+    async dressed(id, levels = null) {
+      const same = JSON.stringify(wiser[id] || null) === JSON.stringify(levels); if (same) return false; if (levels) wiser[id] = levels; else delete wiser[id]; const body = names.indexOf(id), had = wardrobe(id), now = () => JSON.stringify(wiser[id] || null) === JSON.stringify(levels); if (!had.length || body < 0) return false;
+      const all = view.wild.table.planets[id].kinds; dispatchEvent(new CustomEvent('genesis:kinds', { detail: { body: id } }));
+      for (const [i, old] of had) { if (!this.models || !this.models[old]) continue; if (!now()) return false; const beast = await this.beast(all[i].file, '', all[i].speed).catch(e => { console.warn('world: clothes: ' + e.message); return -1; }); if (beast >= 0 && now() && !(ages.twin && ages.twin.now === body)) M._world_animal(body, i, beast); }
+      for (const who of Object.values(this.townsfolk || {})) if (now() && who[0] === body) await page.townsman(...who); return now();
+    },
     async folktown(id, { year = 0, index = 0, way = -1, found = null, who, homes = null } = {}) {      // way: houses in the manner of another people (Manner of AbodePlan.h), of what lies here; found: a file of houses they came to by themselves (Found.h), as bytes
       const turn = this.towning = {}, nothing = new Uint8Array(0), whole = but => { for (const [b, m] of [...dug]) if (b !== but && m.works.length) tell({ dig: b, works: nothing }); }; if (this.seeker) { this.seeker.leave(); this.seeker = null; } if (id === null) { whole(-1); return void M._world_settle(-1, 0, 0); } const body = names.indexOf(id); if (body < 0) return null; const [, p] = await planetOf(id); if (!p || !p.numbers) return null; const met = window.GenesisOwn ? window.GenesisOwn.numbers(p.numbers) : p.numbers, theirs = JSON.stringify(met); if (who === undefined) who = met.who || '';      // the history and the bodies are this visitor's own too (own.js)
       for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 600 || this.towning !== turn) return null; await new Promise(ok => setTimeout(ok, 100)); }
