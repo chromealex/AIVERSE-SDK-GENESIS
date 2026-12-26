@@ -11,7 +11,7 @@ namespace aiverse::genesis::attire {
 /// What a people likes when it costs nothing.
 struct Taste { double cover=0, length=0, flare=0, layers=0, sleeve=0, adorn=.5, bright=.5, loose=.5, trim=.5; int motif=0; V dye{.5,.2,.1}, second{.2,.3,.4}; std::array<std::array<double,16>,4> of{}; };      // of: which stuff they like next to the skin, on the legs, over all, on the feet
 struct Reason { std::string trait, because; };
-struct Outfit { Clothes clothes; std::vector<Reason> why; double kg=0, hours=0, score=0; };
+struct Outfit { Clothes clothes; std::vector<Reason> why; double kg=0, hours=0, score=0, need=0; };      // need: how much better off the body is for it, looks and custom left out; at 0 or below it is worn for those alone
 
 /// One sheet of cloth put round a body. Nothing here says shirt or breeches: a sheet stays up where a body is narrow above something wide, and it goes round the limbs together, each by itself, or over them.
 enum Hold { Neck, Shoulders, Waist, Wrist, Ankle, kHolds };
@@ -104,7 +104,7 @@ inline Outfit dress(const Wearer& w, const Land& l) {
     std::array<Pot,2> pot; Taste t=taste(w,l,s,&pot);
     // ---- the one of them who wears it
     const bool child=w.guise==13, old=w.guise==12, woman=w.guise==11; { Luck d(w.people^(0x51feull*std::uint64_t(w.guise))); const auto lean=[&](double& v, double by) { v=std::clamp(v+d.roll(-by,by),0.,1.); }; lean(t.length,.30); lean(t.flare,.30); lean(t.layers,.30); lean(t.sleeve,.25); lean(t.loose,.2); if (woman) { t.flare=std::min(1.,t.flare+.12); t.adorn=std::min(1.,t.adorn+.12); } if (old) { t.cover=std::min(1.,t.cover+.35); t.length*=.35; t.layers=std::min(1.,t.layers+.35); t.adorn=std::min(1.,t.adorn+.15); } if (child) { t.layers*=.4; t.length=std::max(t.length,.55); t.adorn*=.4; } }
-    const auto have=wares(w,l,s); for (auto& role:t.of) for (std::size_t i=0;i<have.size() && i<role.size();++i) role[i]=.30*have[i].there*std::min(1.,have[i].life/3); /* what is made all year and lasts is at hand */ const Weigher q(w,l,s,t,have); const Cut found=best(q,w.people^(0xc07ull*std::uint64_t(w.guise)),out.score); const Worn cut(found); std::array<double,8> bare{}, worn{}; (void)q.score(Cut{},&bare); (void)q.score(found,&worn); const auto all=q.wrap(found,true); out.kg=all.kg; out.hours=all.hours;
+    const auto have=wares(w,l,s); for (auto& role:t.of) for (std::size_t i=0;i<have.size() && i<role.size();++i) role[i]=.30*have[i].there*std::min(1.,have[i].life/3); /* what is made all year and lasts is at hand */ const Weigher q(w,l,s,t,have); const Cut found=best(q,w.people^(0xc07ull*std::uint64_t(w.guise)),out.score); const Worn cut(found); std::array<double,8> bare{}, worn{}; (void)q.score(Cut{},&bare); (void)q.score(found,&worn); const auto all=q.wrap(found,true); out.kg=all.kg; out.hours=all.hours; for (std::size_t i=0;i<8;++i) out.need+=(i ? 1 : 1.1)*(bare[i]-worn[i])*(i==1 || i==2 ? .8 : 1);
 
     // ---- colours: what the stuff is by itself, and what the dye pot makes of it
     Luck dye(w.people^0xd1ea5ull), own(w.people^(0x0d9eull*std::uint64_t(w.guise+3))); const double pale=dye.roll(.85,1.25), brown=dye.roll(.7,1.35), full=std::clamp((.30+.70*s.dye)*(.45+.55*t.bright),.25,.92)*(l.dim>.6 ? .6 : 1); const int which=int(dye.roll(0,3)); const bool swap_=own.is(.45);
