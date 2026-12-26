@@ -123,7 +123,7 @@ add_test(NAME animate COMMAND animate)
 add_executable(becoming tests/Becoming.cpp)
 target_include_directories(becoming PRIVATE src)
 add_test(NAME becoming COMMAND becoming)
-# What covers a body: hair, down, scales, wax, by warmth, water, work and light (src/Cloak.h).
+# Cover and colours of a body out of warmth, water, light and eyes, against thirty-two animals of the Earth (src/Cloak.h, docs/cloak.md).
 add_executable(cloak tests/Cloak.cpp)
 target_include_directories(cloak PRIVATE src)
 add_test(NAME cloak COMMAND cloak)
