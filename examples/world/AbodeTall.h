@@ -4,13 +4,14 @@
 // Nothing here decides how high, wide or thick anything is; it lays out what was grown and clothes it. Metres, z over the ground; no renderer.
 //
 //   grownPiece(c,rank,own)       520 m of it with a node at its corner towards +x +y; rank: how many flights a day that node saves, 0..2
-//   grownCoarse(c,rank)          sixteen of them from afar
+//   grownCoarse(c,rank)          the four round one node from afar
 //   risen()                      every tower, grown for its own place (tools/world/tall_places.cpp); grownTower() the one mesh they all share: the shader bends it to the numbers of pack()
 //   grownHall(c,rank)            the hall of a node; grownWay(c): a way across, a hundred metres of it
 //   grownCity(far,seed,put)      what stands where, kind by kind
-// GIVEN(verna-nodes): a node every 1040 m, and that the four round one and the thirty-six round that look up to it. No part of the model knows yet how centres of ranks come to be.
-// GIVEN(verna-stores): one house in five holds what needs no day: stores, works, what is grown under lamps; one in twenty-five a hall. Every house is of its own year.
+// GIVEN(verna-nodes): a node every 1040 m, to which the centres that src/Metro.h found are moved, in three sizes (AbodeMetro.h, tools/world/metro_nodes.py).
+// GIVEN(verna-stores): which house it is that has no windows, and which one is a hall; how many they are is told by src/Metro.h. Every house is of its own year.
 #include "AbodeCarpet.h"
+#include "AbodeMetro.h"
 #include "AbodeTallGrown.h"
 #include "AbodeTallPlaces.h"
 #include "../../src/Rise.h"
@@ -58,9 +59,9 @@ inline const std::vector<Tower>& towers(int rank, int own) {
         [&](std::size_t i, std::size_t k) { if (chance(i*61+std::size_t(own*7+rank)*1009+(k%grown::kKinds)*17,47)>.34) return false; const auto& s=spots[i]; const double free=sorts[k].reach+22; return e-std::fabs(s.x)>free && e-std::fabs(s.y)>free && std::hypot(e-s.x,e-s.y)>hall+sorts[k].reach; });      // craft on their way pass over the edges of the pieces. A plot is let for two of the uses, not for whichever pays most
     for (const auto& s:stood) kept[at].push_back({houses()[s.spot].at,int(s.sort),sorts[s.sort].reach+12}); return kept[at];
 }
-/// Four pieces lie round a node, and at most one node in four is of a higher rank. After kField nodes the pattern of centres comes back.
-inline constexpr int kField=6; inline int wrap(int v) { return ((v%kField)+kField)%kField; }
-struct Stop { int rank, own; }; inline Stop stopOf(int i, int j) { const int a=wrap(i), b=wrap(j), rank=!a && !b ? 2 : a%2 || b%2 ? 0 : 1; return {rank,int(chance(std::uint64_t(a*kField+b)*2654435761ull,1)*kOwns[rank])}; }
+/// Four pieces lie round a node; where the centres are and how great comes from src/Metro.h (AbodeMetro.h). After kField nodes the pattern comes back, as it does there.
+inline constexpr int kField=grown::kMetro; inline int wrap(int v) { return ((v%kField)+kField)%kField; }
+struct Stop { int rank, own; }; inline Stop stopOf(int i, int j) { const int a=wrap(i), b=wrap(j), rank=grown::kRank[b][a]; return {rank,int(chance(std::uint64_t(a*kField+b)*2654435761ull,1)*kOwns[rank])}; }
 /// The towers of the pattern one by one: at which node, on which of its four pieces, on which plot. The same order for whoever grows them (tools/world/tall_places.cpp) and whoever puts them up.
 struct Plot3 { int i, j, turn, rank, own; std::size_t tower; double x, y; };      // x, y: from the middle of the pattern
 inline const std::vector<Plot3>& plots3() { static const std::vector<Plot3> all=[] { std::vector<Plot3> o; for (int j=0;j<kField;++j) for (int i=0;i<kField;++i) for (int b=0;b<2;++b) for (int a=0;a<2;++a) { const auto t=stopOf(i,j); const int turn=turnOf(a,b), own=(t.own+turn)%kOwns[t.rank]; const auto& stand=towers(t.rank,own); for (std::size_t k=0;k<stand.size();++k) { const V p=turned(stand[k].at,turn); o.push_back({i,j,turn,t.rank,own,k,(i*2+a-.5)*kPiece+p.x,(j*2+b-.5)*kPiece+p.y}); } } return o; }(); return all; }
@@ -74,7 +75,7 @@ inline V edgeAt(const Risen& r, double z, double a) { const auto e=model::Rise::
 enum Use : std::uint8_t { kLived, kBlind, kSeats, kOpen }; struct Lot { Use use=kLived; double young=1, high=0; };
 inline std::vector<Lot> lots(int rank, int own) {
     std::vector<Lot> o; const double e=kPiece/2; const auto& stand=towers(rank,own); for (std::size_t i=0;i<houses().size();++i) { const V p=houses()[i].at; const auto q=[&](unsigned k) { return chance(i*257+unsigned(rank*16+own)*7,k); }; Lot l; double wide=0; for (const V c:houses()[i].corner) wide+=std::hypot(c.x-p.x,c.y-p.y)/double(houses()[i].corner.size()); l.young=1-q(1)*q(1)*.95; const double house=roofAt(p.x,p.y,rank)*(.42+.58*l.young)*(.9+.2*q(2)); l.high=grown::kStorey*std::max(2.,std::round(house/grown::kStorey));
-        if (q(3)<.20) { l.use=kBlind; l.high=grown::kStorey*std::round(grown::kSolid*(.28+.62*l.young*q(4))/grown::kStorey); } else if (q(3)<.24 && wide>27) { l.use=kSeats; l.high=grown::kStorey*3; } for (const auto& t:stand) if (std::hypot(t.at.x-p.x,t.at.y-p.y)<t.clear+16) l.use=kOpen; if (std::hypot(e-p.x,e-p.y)<grown::kHalls[rank].radius+22) l.use=kOpen; o.push_back(l); } return o;
+        if (q(3)<grown::kDull) { l.use=kBlind; l.high=grown::kStorey*std::round(grown::kSolid*(.28+.62*l.young*q(4))/grown::kStorey); } else if (q(3)<grown::kDull+grown::kGreat && wide>27) { l.use=kSeats; l.high=grown::kStorey*3; } for (const auto& t:stand) if (std::hypot(t.at.x-p.x,t.at.y-p.y)<t.clear+16) l.use=kOpen; if (std::hypot(e-p.x,e-p.y)<grown::kHalls[rank].radius+22) l.use=kOpen; o.push_back(l); } return o;
 }
 
 /// What every wall of the city tells the shader in its second and fourth light: what it is for, (1+which of grown::kUses)/16, 8/16 what needs no day, 7/16 a hall; and tenths of the metres of a storey.
@@ -178,15 +179,15 @@ inline std::vector<Fixture> fixtures(const Risen& r, unsigned seed) {
 inline Form grownWay(const Tint& c) {
     Form f; for (int far=0;far<2;++far) { Mesh& m=far ? f.far : f.near; const int n=far ? 6 : 16; const Colour beam=tone(times(c.stone,.92),.3), glow=tone({1,.80,.52},.5), lid=tone(times(c.stone,.98),.3); std::uint32_t old=0; for (int j=0;j<=n;++j) { const double t=double(j)/n, y=(t-.5)*100, deep=1+4.6*4*t*(1-t), arch=1.5*4*t*(1-t); const double s[8][5]{{-2.3,0,-1,0,1},{-2.3,2.9,-1,0,1},{-1.2,3.9,-.4,.9,2},{1.2,3.9,.4,.9,2},{2.3,2.9,1,0,1},{2.3,0,1,0,1},{.7,-deep,.6,-.8,0},{-.7,-deep,-.6,-.8,0}}; m.lit(1,0,0,.3); const auto o=std::uint32_t(m.points.size()); for (int k=0;k<8;++k) { const int g=(k+1)%8; const V a{s[k][0],y,s[k][1]+arch}, b{s[g][0],y,s[g][1]+arch}, N=unit(V{-(b.z-a.z),0,b.x-a.x}); const bool pane=k==0 || k==4, top=k>0 && k<4; const Colour q=pane ? glow : top ? lid : beam; m.point(a,N,q,as(pane ? kBand : kTop),y,pane ? (k ? 1 : 0) : a.x); m.point(b,N,q,as(pane ? kBand : kTop),y,pane ? (k ? 0 : 1) : b.x); if (j) m.face(old+std::uint32_t(k)*2,old+std::uint32_t(k)*2+1,o+std::uint32_t(k)*2+1,o+std::uint32_t(k)*2); } old=o; } m.settle(); } f.high=8; f.until=700; f.roots=false; f.least=2; return f;
 }
-inline Form grownPiece(const Tint& c, int rank, int own) { Form f; for (int far=0;far<2;++far) { Mesh& m=far ? f.far : f.near; clothe(m,c,rank,own,far); m.settle(); } f.high=80; f.until=kPlainFrom; f.roots=false; return f; }
+inline Form grownPiece(const Tint& c, int rank, int own) { Form f; for (int far=0;far<3;++far) { Mesh& m=far>1 ? f.remote : far ? f.far : f.near; clothe(m,c,rank,own,far); m.settle(); } f.high=80; f.until=kPlainFrom; f.rough=2.4; f.roots=false; return f; }
 inline Form grownCoarse(const Tint& c, int rank) {
-    Form f; Mesh one[2]; clothe(one[0],c,rank,0,2); clothe(one[1],c,0,1,2); one[0].settle(); one[1].settle(); Mesh& m=f.near; for (int b=0;b<kCoarse;++b) for (int a=0;a<kCoarse;++a) { const Mesh& o=one[a/2+b/2 ? 1 : 0]; const int t=turnOf(a,b); const V at{(a-(kCoarse-1)*.5)*kPiece,(b-(kCoarse-1)*.5)*kPiece,0}; const auto from=std::uint32_t(m.points.size()); for (std::size_t i=0;i<o.points.size();++i) { auto p=o.points[i]; const V q=turned({p.x,p.y,p.z},t)+at; const int x=p.n[0], y=p.n[1]; p.x=float(q.x); p.y=float(q.y); p.n[0]=std::uint8_t(t==1 ? 255-y : t==2 ? 255-x : t==3 ? y : x); p.n[1]=std::uint8_t(t==1 ? x : t==2 ? 255-y : t==3 ? 255-x : y); m.points.push_back(p); m.light.push_back(o.light[i]); } for (auto i:o.index) m.index.push_back(from+i); }
+    Form f; Mesh one[2]; clothe(one[0],c,rank,0,2); clothe(one[1],c,rank,1,2); one[0].settle(); one[1].settle(); Mesh& m=f.near; for (int b=0;b<2;++b) for (int a=0;a<2;++a) { const Mesh& o=one[(a+b)&1]; const int t=turnOf(a,b); const V at{(a-.5)*kPiece,(b-.5)*kPiece,0}; const auto from=std::uint32_t(m.points.size()); for (std::size_t i=0;i<o.points.size();++i) { auto p=o.points[i]; const V q=turned({p.x,p.y,p.z},t)+at; const int x=p.n[0], y=p.n[1]; p.x=float(q.x); p.y=float(q.y); p.n[0]=std::uint8_t(t==1 ? 255-y : t==2 ? 255-x : t==3 ? y : x); p.n[1]=std::uint8_t(t==1 ? x : t==2 ? 255-y : t==3 ? 255-x : y); m.points.push_back(p); m.light.push_back(o.light[i]); } for (auto i:o.index) m.index.push_back(from+i); }
     m.settle(); f.high=80; f.until=1e9; f.roots=false; return f;
 }
 /// kind 0 a piece, 1 a coarse one, 2 a hall, 3 a tower (own: which of risen()), 4 a way across, 5 those who fly. What hangs on a tower is told by fixtures(): it would be a hundred thousand things.
 inline void grownCity(double far, unsigned seed, const std::function<void(const Stand&)>& put) {
-    struct Up { double x, y, turn; std::size_t id; }; const double wide=kPiece*kCoarse; const int n=int(far/wide)+1; for (int j=-n;j<=n;++j) for (int i=-n;i<=n;++i) { const double ax=i*wide, ay=j*wide; if (std::hypot(ax,ay)>far+wide*.5) continue; put({1,unsigned(stopOf(i*2,j*2).rank),ax,ay,0,1,0,ax,ay});
-        for (int b=0;b<kCoarse;b+=2) for (int a=0;a<kCoarse;a+=2) put({2,unsigned(stopOf(i*2+a/2,j*2+b/2).rank),ax+(a-1)*kPiece,ay+(b-1)*kPiece,0,1,0,ax,ay});
+    struct Up { double x, y, turn; std::size_t id; }; const double wide=kPiece*kCoarse; const int n=int(far/wide)+1; for (int j=-n;j<=n;++j) for (int i=-n;i<=n;++i) { const double ax=i*wide, ay=j*wide; if (std::hypot(ax,ay)>far+wide*.5) continue;
+        for (int b=0;b<kCoarse;b+=2) for (int a=0;a<kCoarse;a+=2) for (const int kind:{1,2}) put({kind,unsigned(stopOf(i*2+a/2,j*2+b/2).rank),ax+(a-1)*kPiece,ay+(b-1)*kPiece,0,1,0,ax,ay});
         for (int b=0;b<kCoarse;++b) for (int a=0;a<kCoarse;++a) { const int I=i*2+a/2, J=j*2+b/2; const auto t=stopOf(I,J); const int turn=turnOf(a,b), own=(t.own+turn)%kOwns[t.rank]; const double x=ax+(a-(kCoarse-1)*.5)*kPiece, y=ay+(b-(kCoarse-1)*.5)*kPiece; put({0,unsigned(t.rank*kTurns+own),x,y,kPi/2*turn,1,0,ax,ay});
             std::vector<Up> up; const auto first=firstAt(I,J,turn); if (risen().empty()) continue; for (std::size_t k=0;k<towers(t.rank,own).size();++k) { const V p=turned(towers(t.rank,own)[k].at,turn); const auto id=(first+k)%risen().size(); if (risen()[id].shape.high<40) continue; /* it would not have paid */ up.push_back({x+p.x,y+p.y,2*kPi*chance(id,seed),id}); const auto& u=up.back(); put({3,unsigned(id),u.x,u.y,u.turn,1,0,ax,ay}); }
             // Ways across where they pay and nothing stands between. None over the edge of a piece, where craft pass.
