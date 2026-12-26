@@ -23,10 +23,10 @@ public:
 
     void set(int body, double radius, Township t) {
         const bool other=body!=body_ || t.plan.id!=town_.plan.id; body_=body; radius_=radius; town_=std::move(t); up_=planet::normalize(town_.homes.up); x_=planet::normalize(planet::cross(std::fabs(up_.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up_)); y_=planet::cross(up_,x_);
-        customs_=Customs::of(town_.folk,town_.ways,town_.dayHours,town_.locked); life_.dig(town_.pit()); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year); laid_=housed_=false; roofs_.clear(); floor_=0; smoked_=-1e9; if (other) shown_.clear(); ++changes;
+        customs_=Customs::of(town_.folk,town_.ways,town_.dayHours,town_.locked); life_.dig(town_.pit()); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year); wide_=0; for (const auto& q:town_.homes.trunks) wide_=std::max({wide_,std::fabs(q.x),std::fabs(q.y)}); laid_=housed_=false; roofs_.clear(); floor_=0; smoked_=-1e9; if (other) shown_.clear(); ++changes;
         if (abodes) { abodes->worn=town_.worn; abodes->set(body_,radius_,town_.land,town_.build,{town_.homes},town_.year); }
     }
-    void clear() { body_=-1; shown_.clear(); if (bustle) { bustle->haul=nullptr; bustle->reeks.clear(); bustle->held.clear(); } if (abodes) abodes->set(-1,1,{},{},{}); ++changes; }
+    void clear() { body_=-1; wide_=0; shown_.clear(); if (bustle) { bustle->haul=nullptr; bustle->reeks.clear(); bustle->held.clear(); } if (abodes) abodes->set(-1,1,{},{},{}); ++changes; }
     int body() const { return body_; }
     const Township& town() const { return town_; }
     const Dwellers& life() const { return life_; }
@@ -72,7 +72,22 @@ public:
         if (bustle) for (const auto& r:bustle->reeks) if (r.sort==Reek::Smoke && r.lift<1.5) m.fire+=r.much*near(r.x,r.z,.5); for (const auto& w:haul_.all()) if (w.out>.3 && w.pace>.1) { const double v=near(w.x,w.z,w.level ? up : w.lift)*std::min(w.pace/2,1.5); (k>0 ? m.strong : m.wheels)+=v; } return m;
     }
     /// What it does to grass, stones and the trees of the wild.
+    /// Where nobody lets a tree stand: on what is paved, and between the houses, where the wood was felled long ago. A few old ones are left for their shade, away from walls; past the rim it thickens again.
+    bool felled(int body, Vec d) const {
+        if (body!=body_ || !abodes) return false; if (paved(body,d)!=Paving::Wild) return true; const auto p=place(d*radius_); const double r=std::hypot(p.x,p.z)/std::max(town_.homes.radius,1.); if (r>1.6) return false;
+        const auto cell=[](double v) { return std::uint32_t(std::int64_t(std::floor(v*4))); }; if (Dwellers::dice(cell(p.x)*7919u+cell(p.z),31)>.03+.97*std::clamp((r-.9)/.7,0.,1.)) return true;
+        for (const auto& q:town_.plan.plots) if (Dwellers::solid(q.kind) && std::hypot(q.x-p.x,q.z-p.z)<(q.width+q.depth)*.35+7) return true; return false;
+    }
     Paving::What paved(int body, Vec d) const { if (body!=body_ || !abodes) return Paving::Wild; if (dug(d)) return Paving::Hard; const int g=abodes->ground(body,d); return g==1 ? Paving::Hard : g==3 ? Paving::Hard : Paving::Wild; }
+
+    /// A trunk its people counted on, a house round it or none (abode::Hung), 0 for none. told(): the trees of this place are those and no others.
+    struct Stem { Vec dir; double girth=0, high=0, floor=0, grip=0; std::uint32_t id=0; };
+    bool told(int body, Vec d) const { if (body!=body_ || !(wide_>0) || planet::dot(d,up_)<.5) return false; const auto p=place(d); return std::fabs(p.x)<wide_ && std::fabs(p.z)<wide_; }
+    template<class F> void stems(int body, F&& each) const {
+        if (body!=body_) return; const auto& t=town_.homes; for (std::size_t i=0;i<t.trunks.size();++i) { const auto& q=t.trunks[i]; if (q.gone<=town_.year) continue; Stem s{over(q.x,q.y),q.girth,q.high,0,0,std::uint32_t(i)};
+            for (const auto& w:t.works) if (town_.year>=w.from && town_.year<w.to && std::hypot(w.x-q.x,w.y-q.y)<.3) if (const auto h=abode::hung(t,std::size_t(w.mass));h.floor>0) { s.floor=h.floor; s.grip=h.grip; break; }
+            each(s); }
+    }
 
 private:
     /// The houses stand: from now on everybody goes in where the door is, and smoke leaves where the roof is highest. A house of no plot is a shed.
@@ -91,7 +106,7 @@ private:
         life_.words(dt,[&](const Dwellers::One& q, double force, double pitch) { if (noises_.size()<48) noises_.push_back({customs_.speech==Speech::Knock ? Knock : customs_.speech==Speech::Thrum ? Hum : Word,over(q.x,q.z),force,pitch,town_.folk.heightM*q.size}); });
     }
     double lamps() const { return sky_.dark<=0 ? 0 : .85*life_.awake(sky_.hour,sky_.day); }
-    int body_=-1; double radius_=1, seconds_=0, smoked_=-1e9; bool laid_=false, housed_=false; std::unordered_map<std::uint32_t,std::array<double,3>> roofs_; Vec up_{0,1,0}, x_{1,0,0}, y_{0,0,1}; Township town_; Customs customs_; Dwellers life_; Haul haul_; Dwellers::Sky sky_; std::vector<Beast> shown_; std::vector<Noise> noises_; double ground_=0, floor_=0;      // the ground under the eye and under the middle of the town
+    int body_=-1; double radius_=1, seconds_=0, smoked_=-1e9; bool laid_=false, housed_=false; std::unordered_map<std::uint32_t,std::array<double,3>> roofs_; Vec up_{0,1,0}, x_{1,0,0}, y_{0,0,1}; Township town_; Customs customs_; Dwellers life_; Haul haul_; Dwellers::Sky sky_; std::vector<Beast> shown_; std::vector<Noise> noises_; double ground_=0, floor_=0, wide_=0;      // the ground under the eye and under the middle of the town
 };
 
 } // namespace genesis::world

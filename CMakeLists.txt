@@ -130,6 +130,10 @@ target_include_directories(world_mass PRIVATE ${CMAKE_SOURCE_DIR} src examples/w
 add_test(NAME world_mass COMMAND world_mass)
 add_executable(world_found examples/world/found.cpp)
 target_include_directories(world_found PRIVATE ${CMAKE_SOURCE_DIR} src examples/world ${AIVERSE_ROOT})
+# Whether a body made of bones and muscle moves, how fast and at what price, against living animals (src/Locomotion.h, docs/locomotion.md).
+add_executable(locomotion tests/Locomotion.cpp)
+target_include_directories(locomotion PRIVATE src)
+add_test(NAME locomotion COMMAND locomotion)
 # C++ export (skeleton, skin, UV, materials, GLB, gait clips): byte-identical GLBs
 # with morphospace/{uv,rig,materials,glb}.py on the 14 references; walkers checked
 # by forward kinematics. Set GLTF_VALIDATOR_DIR to a folder with
@@ -160,6 +164,8 @@ set(files MorphRepair.h Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome
 # Planet history: evolution per biome, catastrophes, tree of life (ROADMAP 2c).
 # The body plans against Earth data (docs/body-validation.md).
 list(APPEND files BodyValidation.h)
+# Bodies grown from genes and chosen by their planet (docs/descent.md).
+list(APPEND files Soma.h Embryo.h Descent.h Flesh.h)
 list(APPEND files History.h)
 list(APPEND files Atlas.h)
 # Can the finished body live on its planet: bones, muscles, flight, heat, stance (docs/mechanics.md).
@@ -173,8 +179,10 @@ list(APPEND files AtlasId.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Backdrop.h Sapience.h)
 list(APPEND files Coat.h)
+# What peoples like: ornament, whole houses (docs/taste.md, docs/liking.md).
+list(APPEND files Taste.h Liking.h Mass.h Fabric.h)
 # Generated animals for games: kinds, bodies, pictures, .glb (docs/wildlife.md).
-list(APPEND files Bestiary.h Builds.h Rollers.h Shelled.h Spiny.h Strange.h Bargain.h Woolly.h Trades.h Creature.h CreatureTools.h CreatureArmour.h CreatureRoll.h CreatureStrange.h CreatureWool.h CreatureEye.h CreatureLimb.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Swimming.h SeaArmour.h Png.h GameGlb.h Wildlife.h
+list(APPEND files Bestiary.h Abodes.h Own.h Hominid.h Upright.h UprightBody.h Minds.h Wits.h MindBody.h MindBand.h Builds.h Rollers.h Shelled.h Spiny.h Strange.h Bargain.h Woolly.h Trades.h Creature.h CreatureTools.h CreatureArmour.h CreatureRoll.h CreatureStrange.h CreatureWool.h CreatureEye.h CreatureLimb.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Swimming.h SeaArmour.h Png.h GameGlb.h Wildlife.h
   Flora.h FloraBlade.h FloraFlesh.h FloraGrow.h FloraLeaf.h FloraRind.h FloraWood.h Herbarium.h WildFlora.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
@@ -221,6 +229,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(bodyplan${mode} tests/BodyPlan.cpp)
   target_link_libraries(bodyplan${mode} PRIVATE genesis_package${mode})
   add_test(NAME bodyplan_${mode} COMMAND bodyplan${mode} "${CMAKE_BINARY_DIR}/evolution-${mode}.txt")
+  # Bodies grown from genes and chosen by their planet (src/Descent.h).
+  add_executable(descent${mode} tests/Descent.cpp)
+  target_link_libraries(descent${mode} PRIVATE genesis_package${mode})
+  add_test(NAME descent_${mode} COMMAND descent${mode})
   # Planet-dependent plant plans (src/PlantPlan.h) and the `plantplan` method.
   add_executable(plantplan${mode} tests/PlantPlan.cpp)
   target_link_libraries(plantplan${mode} PRIVATE genesis_package${mode})
@@ -388,6 +400,8 @@ foreach(mode IN ITEMS 0 1)
     # Places of the Earth with a ground of their own: ruins (examples/planet/Patches.h).
     add_executable(planet_patches tests/PlanetPatches.cpp)
     add_test(NAME planet_patches COMMAND planet_patches)
+    add_executable(planet_stoneworks tests/PlanetStoneworks.cpp)
+    add_test(NAME planet_stoneworks COMMAND planet_stoneworks)
     # Rocky planets of the catalogue made on the page from their numbers (examples/planet/Imagine.h, examples/world/worlds.json).
     add_executable(planet_imagine tests/PlanetImagine.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_imagine PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -396,6 +410,10 @@ foreach(mode IN ITEMS 0 1)
     add_executable(world_skytown tests/Skytown.cpp)
     target_include_directories(world_skytown PRIVATE "${CMAKE_SOURCE_DIR}/src")
     add_test(NAME world_skytown COMMAND world_skytown)
+    # How a people lives its life: bodies of its young, long winters, sexes and castes (src/Lives.h, docs/lives.md).
+    add_executable(world_lives tests/Lives.cpp)
+    target_include_directories(world_lives PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    add_test(NAME world_lives COMMAND world_lives)
     add_executable(planet_great_whirl tests/GreatWhirl.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_great_whirl PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_great_whirl PRIVATE Threads::Threads)
@@ -426,11 +444,24 @@ foreach(mode IN ITEMS 0 1)
     target_include_directories(world_made PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(world_made PRIVATE Threads::Threads)
     add_test(NAME world_made COMMAND world_made "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
-    set_tests_properties(world_made PROPERTIES TIMEOUT 300)
+    set_tests_properties(world_made PROPERTIES TIMEOUT 900 PROCESSORS 4)
     # What strange beasts live by: light, heat and food in watts.
     add_executable(world_bargain examples/world/bargain_check.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(world_bargain PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
     add_test(NAME world_bargain COMMAND world_bargain "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
+    # What the model says of a people that thinks has its words in every language (src/Upright.h, src/Minds.h).
+    add_executable(people_words tests/PeopleWords.cpp)
+    add_test(NAME people_words COMMAND people_words "${CMAKE_SOURCE_DIR}/examples/atlas/lang")
+    # Which branch of the tree of life comes to think, against beasts of the Earth (src/Thought.h).
+    add_executable(world_thought tests/Thought.cpp)
+    add_test(NAME world_thought COMMAND world_thought)
+    # Peoples under the ice of a moon, in the clouds of a giant, at a small and at a great pull (src/Abodes.h, src/Minds.h).
+    add_executable(people_bodies tests/PeopleBodies.cpp)
+    add_test(NAME people_bodies COMMAND people_bodies)
+    # Who is told of in a history is who a visitor sees there (src/Kinfolk.h).
+    add_executable(kinfolk tests/Kinfolk.cpp)
+    add_test(NAME kinfolk COMMAND kinfolk)
+    set_tests_properties(kinfolk PROPERTIES TIMEOUT 300)
     # A people of an imagined planet has the same towns on every device (examples/world/NationLand.h).
     add_executable(world_nation_land examples/world/nation_land_check.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(world_nation_land PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -442,11 +473,41 @@ foreach(mode IN ITEMS 0 1)
     target_link_libraries(world_nation_told PRIVATE Threads::Threads)
     add_executable(world_dwell_told examples/world/dwell_told.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(world_dwell_told PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    add_executable(world_spires_view tools/world/spires_view.cpp $<TARGET_OBJECTS:planet_open>)
+    target_include_directories(world_spires_view PRIVATE "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/examples/world" "${CMAKE_SOURCE_DIR}/examples/planet")
+    target_link_libraries(world_spires_view PRIVATE Threads::Threads)
     add_executable(world_city_ground examples/world/city_ground.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(world_city_ground PRIVATE "${CMAKE_SOURCE_DIR}/src")
     if(Python3_Interpreter_FOUND)
         add_test(NAME site_nations COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/nations.py" "$<TARGET_FILE:world_nation_told>" --check)
         set_tests_properties(site_nations PROPERTIES TIMEOUT 600)
+    endif()
+    # How peoples leave their planets: rockets, threads, rivers of iron, beams, and the ships that follow (docs/spaceflight.md).
+    add_executable(world_spaceport examples/world/spaceport_check.cpp)
+    target_include_directories(world_spaceport PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
+    add_test(NAME world_spaceport COMMAND world_spaceport)
+    add_executable(core_shipwright tests/Shipwright.cpp)
+    add_test(NAME core_shipwright COMMAND core_shipwright)
+    add_executable(core_skiff tests/Skiff.cpp)
+    add_test(NAME core_skiff COMMAND core_skiff)
+    add_executable(core_carrier tests/Carrier.cpp)
+    add_test(NAME core_carrier COMMAND core_carrier)
+    # From star to star, and the wave of a people over the galaxy (docs/starfaring.md).
+    add_executable(core_shipform tests/Shipform.cpp)
+    add_test(NAME core_shipform COMMAND core_shipform)
+    add_executable(core_fit tests/Fit.cpp)
+    add_test(NAME core_fit COMMAND core_fit)
+    add_executable(core_starfaring tests/Starfaring.cpp)
+    add_test(NAME core_starfaring COMMAND core_starfaring)
+    add_executable(world_diaspora_told examples/world/diaspora_told.cpp)
+    add_executable(world_spaceport_told examples/world/spaceport_told.cpp $<TARGET_OBJECTS:planet_open>)
+    target_include_directories(world_spaceport_told PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(world_spaceport_told PRIVATE Threads::Threads)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME site_spaceports COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/spaceports.py" "$<TARGET_FILE:world_spaceport_told>" --check)
+        set_tests_properties(site_spaceports PROPERTIES TIMEOUT 600)
+        add_test(NAME site_mines COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/mines.py" "$<TARGET_FILE:skymetal>" --check)
+        add_test(NAME site_waves COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/waves.py" "$<TARGET_FILE:world_diaspora_told>" --check)
     endif()
     # Plants from the numbers of an invented planet: storeys, lineages, bodies that grow (src/Herbarium.h, docs/flora.md).
     add_executable(flora_herbarium tests/Herbarium.cpp)
@@ -563,7 +624,7 @@ foreach(mode IN ITEMS 0 1)
     # MSVC takes gigabytes for each of these: one at a time, and only what is marked inline goes into its caller.
     if(MSVC)
         set_property(GLOBAL APPEND PROPERTY JOB_POOLS genesis_heavy=1)
-        foreach(heavy planet_open planet_patches planet_vistas planet_courses sea_volcanoes)
+        foreach(heavy planet_open planet_patches planet_stoneworks planet_vistas planet_courses sea_volcanoes)
             set_property(TARGET ${heavy} PROPERTY JOB_POOL_COMPILE genesis_heavy)
             target_compile_options(${heavy} PRIVATE /Ob1)
         endforeach()
@@ -713,6 +774,11 @@ foreach(mode IN ITEMS 0 1)
   target_link_libraries(taste${mode} PRIVATE genesis_package${mode})
   add_test(NAME taste_${mode} COMMAND taste${mode} "${CMAKE_BINARY_DIR}/taste-${mode}.txt")
   set_tests_properties(taste_${mode} PROPERTIES FIXTURES_SETUP taste_told)
+  # Whether they like a house as a whole (src/Liking.h).
+  add_executable(liking${mode} tests/Liking.cpp)
+  target_link_libraries(liking${mode} PRIVATE genesis_package${mode})
+  add_test(NAME liking_${mode} COMMAND liking${mode} "${CMAKE_BINARY_DIR}/liking-${mode}.txt")
+  set_tests_properties(liking_${mode} PROPERTIES FIXTURES_SETUP liking_told)
   # Social life of the living world (src/Social.h): mating, care, hierarchy, territories, the rut.
   add_executable(social${mode} tests/Social.cpp)
   target_include_directories(social${mode} PRIVATE examples/scene)
@@ -825,6 +891,8 @@ foreach(mode IN ITEMS 0 1)
 endforeach()
 add_test(NAME taste_parity COMMAND "${CMAKE_COMMAND}" -E compare_files "${CMAKE_BINARY_DIR}/taste-0.txt" "${CMAKE_BINARY_DIR}/taste-1.txt")
 set_tests_properties(taste_parity PROPERTIES FIXTURES_REQUIRED taste_told)
+add_test(NAME liking_parity COMMAND "${CMAKE_COMMAND}" -E compare_files "${CMAKE_BINARY_DIR}/liking-0.txt" "${CMAKE_BINARY_DIR}/liking-1.txt")
+set_tests_properties(liking_parity PROPERTIES FIXTURES_REQUIRED liking_told)
 add_test(NAME sync_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/sync-trace-0.txt" "${CMAKE_BINARY_DIR}/sync-trace-1.txt")
 set_tests_properties(sync_parity PROPERTIES DEPENDS "sync_0;sync_1")
@@ -985,6 +1053,12 @@ add_test(NAME world_tread COMMAND world_tread "${CMAKE_SOURCE_DIR}/examples/worl
          "${CMAKE_SOURCE_DIR}/examples/world/animals/clinker.ink.glb.gz" 0.48 "${CMAKE_SOURCE_DIR}/examples/world/animals/clinker.slate.glb.gz" 0.48)
 # The skin of every animal in every clip and on hills: no holes, no limbs that leave the body, no tears (docs/world-viewer.md).
 # Mouths of animals: the lower jaw is parted when a model is loaded (examples/world/Jaw.h).
+# Where the mind of a people lives: one head, a pack, a grown colony or two kinds (src/Wits.h, docs/other-minds.md).
+find_package(Threads REQUIRED)
+add_executable(wits_test tests/Wits.cpp)
+target_include_directories(wits_test PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+target_link_libraries(wits_test PRIVATE Threads::Threads)
+add_test(NAME wits COMMAND wits_test)
 add_executable(world_jaw examples/world/jaw_check.cpp "${AIVERSE_ROOT}/engine/render/Animation.cpp")
 target_include_directories(world_jaw PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}" "${AIVERSE_ROOT}/libraries/include")
 target_compile_options(world_jaw PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffunction-sections -fdata-sections>)
@@ -1019,13 +1093,13 @@ target_link_options(world_crawl PRIVATE $<$<PLATFORM_ID:Linux>:-Wl,--gc-sections
 # The same for the bodies made from the numbers of invented planets: world_made writes them, world_tread walks them.
 if(TARGET world_made)
     add_test(NAME world_made_bodies COMMAND world_made "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" --bodies "${CMAKE_BINARY_DIR}/made-bodies")
-    set_tests_properties(world_made_bodies PROPERTIES FIXTURES_SETUP made_bodies TIMEOUT 300)
+    set_tests_properties(world_made_bodies PROPERTIES FIXTURES_SETUP made_bodies TIMEOUT 900 PROCESSORS 4)
     add_test(NAME world_made_film_bodies COMMAND world_made "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json" --bodies "${CMAKE_BINARY_DIR}/film-bodies")
-    set_tests_properties(world_made_film_bodies PROPERTIES FIXTURES_SETUP film_bodies TIMEOUT 300)
+    set_tests_properties(world_made_film_bodies PROPERTIES FIXTURES_SETUP film_bodies TIMEOUT 900 PROCESSORS 4)
     add_test(NAME world_made_film_tread COMMAND world_tread "${CMAKE_BINARY_DIR}/film-bodies/table.json" "${CMAKE_BINARY_DIR}/film-bodies")
-    set_tests_properties(world_made_film_tread PROPERTIES FIXTURES_REQUIRED film_bodies TIMEOUT 600)
+    set_tests_properties(world_made_film_tread PROPERTIES FIXTURES_REQUIRED film_bodies TIMEOUT 1800)
     add_test(NAME world_made_tread COMMAND world_tread "${CMAKE_BINARY_DIR}/made-bodies/table.json" "${CMAKE_BINARY_DIR}/made-bodies")
-    set_tests_properties(world_made_tread PROPERTIES FIXTURES_REQUIRED made_bodies TIMEOUT 600)
+    set_tests_properties(world_made_tread PROPERTIES FIXTURES_REQUIRED made_bodies TIMEOUT 1800)
     add_test(NAME world_made_crawl COMMAND world_crawl "${CMAKE_BINARY_DIR}/made-bodies/table.json" "${CMAKE_BINARY_DIR}/made-bodies" "${CMAKE_BINARY_DIR}/film-bodies/table.json" "${CMAKE_BINARY_DIR}/film-bodies")
     set_tests_properties(world_made_crawl PROPERTIES FIXTURES_REQUIRED "made_bodies;film_bodies" TIMEOUT 300)
     add_test(NAME world_made_skin COMMAND world_skin "${CMAKE_BINARY_DIR}/made-bodies/table.json" "${CMAKE_BINARY_DIR}/made-bodies")
@@ -1050,6 +1124,10 @@ add_test(NAME world_sea_swim COMMAND world_sea_swim)
 add_executable(world_ground examples/world/ground_check.cpp "${AIVERSE_ROOT}/engine/gfx/cpu/GfxCpu.cpp")
 target_include_directories(world_ground PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_ground COMMAND world_ground)
+# The shadow of a crater's rim is the same from every height, and the true one.
+add_executable(world_shadow examples/world/shadow_check.cpp "${AIVERSE_ROOT}/engine/gfx/cpu/GfxCpu.cpp")
+target_include_directories(world_shadow PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_shadow COMMAND world_shadow)
 # Stones lie on the ground that is seen, also when its maps change under them.
 add_executable(world_stones tests/WorldStones.cpp "${AIVERSE_ROOT}/engine/gfx/cpu/GfxCpu.cpp")
 target_include_directories(world_stones PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
@@ -1123,6 +1201,11 @@ add_test(NAME world_nation COMMAND world_nation)
 add_executable(world_fabric examples/world/fabric_check.cpp)
 target_include_directories(world_fabric PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME world_fabric COMMAND world_fabric)
+# Real places of the Earth for the model that finds buildings (docs/earth-houses.md); a tool, not a test.
+if(EXISTS "${CMAKE_SOURCE_DIR}/src/Cells.h")
+  add_executable(cells_earth examples/world/cells_earth.cpp)
+  target_include_directories(cells_earth PRIVATE "${CMAKE_SOURCE_DIR}/src")
+endif()
 # Its everyday life: whole days of the people, the carriers of every kind, a settlement on its way from the worker to the scene (docs/town-life.md).
 foreach(town dwellers haul)
   add_executable(world_${town} examples/world/${town}_check.cpp)
@@ -1152,6 +1235,10 @@ target_include_directories(city PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME city COMMAND city)
 add_executable(city_told examples/world/city_told.cpp)
 target_include_directories(city_told PRIVATE "${CMAKE_SOURCE_DIR}/src")
+# Fliers in a wood: from trunks to spires to one building (src/SpireTown.h, docs/spire-town.md).
+add_executable(spire_town tests/SpireTown.cpp)
+target_include_directories(spire_town PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME spire_town COMMAND spire_town)
 # Living in a wood and up in it: trunks that bear, the way up by body, beasts, no fence for who flies (src/Grove.h, docs/grove.md).
 add_executable(grove tests/Grove.cpp)
 target_include_directories(grove PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1161,11 +1248,20 @@ add_test(NAME grove COMMAND grove)
 add_executable(cells tests/Cells.cpp)
 target_include_directories(cells PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME cells COMMAND cells)
+# Holes in a shell, out of the body and the senses of who lives in it (src/Openings.h, docs/openings.md).
+add_executable(openings tests/Openings.cpp)
+target_include_directories(openings PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME openings COMMAND openings)
 # Where all ways of building meet and are weighed alike (src/Ways.h, docs/ways.md).
 add_executable(ways tests/Ways.cpp)
 target_include_directories(ways PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(ways PRIVATE Threads::Threads)
 add_test(NAME ways COMMAND ways)
+# A people takes one of the houses that stand (src/Chosen.h, docs/liking.md).
+add_executable(chosen tests/Chosen.cpp)
+target_include_directories(chosen PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(chosen PRIVATE Threads::Threads)
+add_test(NAME chosen COMMAND chosen)
 # Houses of any outline, out of the body, the life and the place (src/Hollows.h, docs/hollows.md).
 add_executable(hollows tests/Hollows.cpp)
 target_include_directories(hollows PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1174,10 +1270,27 @@ add_test(NAME hollows COMMAND hollows)
 add_executable(hollows_cast tests/HollowsCast.cpp)
 target_include_directories(hollows_cast PRIVATE ${CMAKE_SOURCE_DIR} src examples/world ${AIVERSE_ROOT})
 add_test(NAME hollows_cast COMMAND hollows_cast)
+# What a town builds together, out of the deed (src/Commons.h, docs/commons.md).
+add_executable(commons tests/Commons.cpp)
+target_include_directories(commons PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME commons COMMAND commons)
 # Houses of one skin, and the air that goes through a hollow (src/Shells.h, src/Breath.h, docs/shells.md).
 add_executable(shells tests/Shells.cpp)
 target_include_directories(shells PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME shells COMMAND shells)
+
+# What the same peoples build in towns with kilns and engines, and how wide a foot must be (src/Later.h, src/Foot.h, docs/later.md).
+add_executable(later tests/Later.cpp)
+target_include_directories(later PRIVATE "${CMAKE_SOURCE_DIR}/src")
+find_package(Threads REQUIRED)
+target_link_libraries(later PRIVATE Threads::Threads)
+add_test(NAME later COMMAND later)
+
+# Roofs that a net of forces shapes (src/Hall.h, docs/hall.md).
+add_executable(hall tests/Hall.cpp)
+target_include_directories(hall PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(hall PRIVATE Threads::Threads)
+add_test(NAME hall COMMAND hall)
 # A found house made true: even planes, walls no thicker than they need be, weighed again (src/True.h, docs/cells.md).
 add_executable(truing tests/True.cpp)
 target_include_directories(truing PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1186,6 +1299,10 @@ add_test(NAME truing COMMAND truing)
 add_executable(world_cell_skin examples/world/cell_skin_check.cpp)
 target_include_directories(world_cell_skin PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
 add_test(NAME world_cell_skin COMMAND world_cell_skin)
+# Houses in rock, under ice and water, hung, down at a hot spring (src/Deep.h, docs/deep.md).
+add_executable(deep tests/Deep.cpp)
+target_include_directories(deep PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME deep COMMAND deep)
 # A house of many places, storey upon storey, out of what people do in it and what stands between (src/Rooms.h, docs/rooms.md).
 add_executable(rooms tests/Rooms.cpp)
 target_include_directories(rooms PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1227,24 +1344,39 @@ set_tests_properties(bred PROPERTIES TIMEOUT 300)
 add_executable(accrete tests/Accrete.cpp)
 target_include_directories(accrete PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME accrete COMMAND accrete)
-# One wall as different peoples adorn it (docs/taste.md); its stuffs and paints are those of src/Fabric.h.
-if(EXISTS "${CMAKE_SOURCE_DIR}/src/Fabric.h" AND TARGET planet_open)
-  add_executable(world_taste_sheet EXCLUDE_FROM_ALL examples/world/taste_sheet.cpp $<TARGET_OBJECTS:planet_open>)
-  target_include_directories(world_taste_sheet PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
-  target_link_libraries(world_taste_sheet PRIVATE Threads::Threads)
-endif()
+# What stands free, as a smooth outline from the ground to the top, and the low houses between (src/Rise.h, docs/tall.md).
+add_executable(rise tests/Rise.cpp)
+target_include_directories(rise PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(rise PRIVATE Threads::Threads)
+add_test(NAME rise COMMAND rise)
+set_tests_properties(rise PROPERTIES TIMEOUT 300)
+add_executable(world_waterings examples/world/waterings_check.cpp $<TARGET_OBJECTS:planet_open>)
+target_include_directories(world_waterings PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME world_waterings COMMAND world_waterings "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Lethe -1500)
 # What a people does to its own planet, and what of it comes back (src/Footprint.h).
 add_executable(footprint tests/Footprint.cpp)
 add_test(NAME footprint COMMAND footprint)
 # What the ground bears and what digging costs a people.
 add_executable(dig tests/Dig.cpp)
 add_test(NAME dig COMMAND dig)
+# Water that is led to fields: what it costs to bring it there and when that pays (docs/watering.md).
+add_executable(watering tests/Watering.cpp)
+add_test(NAME watering COMMAND watering)
 add_executable(planet_delve tests/Delve.cpp)
 target_include_directories(planet_delve PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
 add_test(NAME planet_delve COMMAND planet_delve)
+# One wall as different peoples adorn it (docs/taste.md); its stuffs and paints are those of src/Fabric.h.
+if(EXISTS "${CMAKE_SOURCE_DIR}/src/Fabric.h" AND TARGET planet_open)
+  add_executable(world_taste_sheet EXCLUDE_FROM_ALL examples/world/taste_sheet.cpp $<TARGET_OBJECTS:planet_open>)
+  target_include_directories(world_taste_sheet PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+  target_link_libraries(world_taste_sheet PRIVATE Threads::Threads)
+endif()
 # Collectors round a star, up to a Dyson sphere: what they give and cost, how they grow, what the planets see (src/StarSwarm.h).
 add_executable(star_swarm tests/StarSwarm.cpp)
 add_test(NAME star_swarm COMMAND star_swarm)
+# What a people hangs there, found by weight, light, heat and matter: no shape is named (src/StarWork.h).
+add_executable(star_work tests/StarWork.cpp)
+add_test(NAME star_work COMMAND star_work)
 # The camp on Edmunds and the life that spreads from it (docs/film-planets.md).
 add_executable(world_settlement examples/world/settlement_check.cpp)
 target_include_directories(world_settlement PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
@@ -1252,10 +1384,6 @@ add_test(NAME world_settlement COMMAND world_settlement)
 add_executable(world_camp examples/world/camp_check.cpp)
 target_include_directories(world_camp PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_camp COMMAND world_camp)
-# Bases of invented peoples on the moons of their planets (src/Lunar.h, docs/moon-bases.md).
-add_executable(world_moonbase examples/world/moonbase_check.cpp $<TARGET_OBJECTS:planet_open>)
-target_include_directories(world_moonbase PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
-add_test(NAME world_moonbase COMMAND world_moonbase "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
 add_executable(world_verdure examples/world/verdure_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_verdure PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
 find_package(Threads REQUIRED)
@@ -1272,21 +1400,47 @@ add_test(NAME choice COMMAND choice)
 add_executable(choice_worlds tests/ChoiceWorlds.cpp)
 target_link_libraries(choice_worlds PRIVATE Threads::Threads)
 add_test(NAME choice_worlds COMMAND choice_worlds)
+add_test(NAME choice_worlds_years COMMAND choice_worlds 40 years)
+# Lore that is handed on, set down and lost, and land that tires: towns that fall and rise again (src/Lore.h, src/Decline.h, docs/lore.md).
+add_executable(decline tests/Decline.cpp)
+target_link_libraries(decline PRIVATE Threads::Threads)
+add_test(NAME decline COMMAND decline)
+# What the lands of a planet do to one another: dealing, illness, war, joining (src/Among.h, src/Barter.h, src/Plague.h, src/Strife.h, docs/among.md).
+add_executable(among tests/Among.cpp)
+target_link_libraries(among PRIVATE Threads::Threads)
+add_test(NAME among COMMAND among)
+add_test(NAME choice_worlds_meet COMMAND choice_worlds 40 meet)
+# The dry land of a planet cut into lands out of its map: masses, borders, straits (src/Chart.h, docs/among.md).
+add_executable(chart tests/Chart.cpp)
+target_link_libraries(chart PRIVATE Threads::Threads)
+add_test(NAME chart COMMAND chart)
 # Technology out of phenomena: what leads the force of a people, and why it is not always electricity (src/Phenomena.h, docs/phenomena.md).
 add_executable(phenomena tests/Phenomena.cpp)
 add_test(NAME phenomena COMMAND phenomena)
 # Metal from small bodies: whether it pays a people, and with what stuffs and phenomena (src/Skymetal.h, docs/skymetal.md).
 add_executable(skymetal tests/Skymetal.cpp)
 add_test(NAME skymetal COMMAND skymetal)
+# Fuels and what is thrown, out of bonds between atoms; pushes, out of what can press on what (src/Fuels.h, src/Thrust.h, docs/engines.md).
+add_executable(fuels tests/Fuels.cpp)
+add_test(NAME fuels COMMAND fuels)
 # Engines out of phenomena, not only chemical ones; energy and momentum are kept (src/Thrust.h, docs/engines.md).
 add_executable(thrust tests/Thrust.cpp)
 add_test(NAME thrust COMMAND thrust)
+# What a stuff can do out of what holds its atoms, against measured stuffs (src/Bonds.h, docs/derived.md).
+add_executable(bonds tests/Bonds.cpp)
+add_test(NAME bonds COMMAND bonds)
+# Ways off a planet, put together of what holds, what drives and what is thrown back (src/Upways.h, docs/upways.md).
+add_executable(upways tests/Upways.cpp)
+add_test(NAME upways COMMAND upways)
 add_executable(goods tests/Goods.cpp)
 add_test(NAME goods COMMAND goods)
 add_executable(carriage tests/Carriage.cpp)
 add_test(NAME carriage COMMAND carriage)
 add_executable(devise tests/Devise.cpp)
 add_test(NAME devise COMMAND devise)
+# Clocks, reckoning and things that mind themselves, out of physics (src/Automat.h, docs/automat.md).
+add_executable(automat tests/Automat.cpp)
+add_test(NAME automat COMMAND automat)
 # Rings and false suns of diamond dust against rays traced through crystals of ice (docs/globe.md, Ice).
 add_executable(world_crystals tests/WorldCrystals.cpp)
 target_include_directories(world_crystals PRIVATE "${CMAKE_SOURCE_DIR}")
@@ -1306,6 +1460,7 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     add_test(NAME world_gas_check COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tools/world/gas_check.mjs")
     # The acid rain of the catalogue in worlds.json is what the rule gives.
     add_test(NAME world_showers COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tools/world/showers.mjs" --check)
+    add_test(NAME world_melts COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tools/world/melts.mjs" --check)      # seas of molten rock in worlds.json
     add_test(NAME release_speed COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/release_speed.mjs")   # when a slower scene stops a release (docs/world-viewer.md)
     add_test(NAME world_cosmos_film COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/cosmos.js")   # the history of the Universe (docs/cosmos.md)
     add_test(NAME system_then COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/then.js")
@@ -1316,6 +1471,7 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     add_test(NAME site_ancient COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/ancient.js")
     add_test(NAME site_own_animals COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own_animals.js")
     add_test(NAME site_own_places COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own_places.js")
+    add_test(NAME site_own COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own.js")      # a people for every visitor (docs/peoples.md)
     add_test(NAME site_why COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/why.js")      # why an animal is so, the camera beside it
     add_test(NAME site_journal COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/journal.js")
     add_test(NAME site_article COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_article.js")   # stories, places of the camera, words

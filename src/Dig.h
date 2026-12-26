@@ -6,7 +6,7 @@
 //   vault(soil, g), lintel(soil, g, over)   metres a hollow may be wide under a rounded roof, and under a flat one with `over` metres of the same soil above it
 //   deepest(soil, g)                 metres of soil the walls of a hollow bear before they are crushed
 //   soaked(soil), seep(soil, ...)    the same ground full of water, and what of it runs into a pit; bail(...): hours of lifting it out
-//   hours(soil, folk, tool, job)     hours of one of them for a cubic metre: loosened, lifted out and carried off
+//   hours(soil, folk, means, job, g)     hours of one of them for a cubic metre: loosened, lifted out and carried off
 //   warmth(climate, depth)           what is left of the year's and the day's swing so deep down
 //   house(...)                       the same rooms built on the ground and cut into it: hours of work in the life of the house, both ways
 //
@@ -54,22 +54,29 @@ inline Soil soaked(Soil s) { if (s.cohesion<2e5) { s.cohesion*=.3; s.density+=25
 inline double seep(const Soil& s, double r, double h) { if (h<=0 || s.seeps<=0) return 0; r=std::max(r,.3); const double far=r+3000*h*std::sqrt(s.seeps); return 3600*kPi*s.seeps*h*h/dmath::log(far/r); }
 
 struct Folk { double massKg=65, heightM=1.7, loadKg=20, walkMps=1.35; };
-/// What is in their hands: a stick and stone, metal, a machine that does it with the force of their craft.
-enum class Tool : std::uint8_t { Stick, Metal, Machine };
+/// By what means: numbers of whatever they have come to, never its name. The edge that opens the ground, the force behind it, what bears the load and what moves it. 0 watts: their own body.
+/// All of it for one of them at work; upkeep: hours of work of others for an hour with it, for fuel, fodder, mending and making.
+struct Means { double edgePa=3e7, watts=0, loadKg=0, mps=0, haulW=0, drag=0, upkeep=0, haulMore=-1, bailW=0; };      // haulMore: upkeep of what carries, below 0: the same; bailW: watts for lifting water when that is done with something else; loadKg, mps: of one trip, 0: on the back at their own pace; drag: pull of a loaded carrier as a share of its weight; edgePa: wood 3e7, bone 5e8, iron 1.6e9
 struct Job { double deep=2, far=60, up=0; };                  // metres: how far down the soil lies, the way to where it goes, how far that lies over the rim
 struct Hours { double loosen=0, carry=0; double all() const { return loosen+carry; } };
 /// Watts one of them keeps up for a day of work.
 inline double power(const Folk& f) { return 75*dmath::exp(.75*dmath::log(std::max(f.massKg,1.)/65)); }
-inline Hours hours(const Soil& s, const Folk& f, Tool tool, const Job& j, double g) {
-    const double strong=power(f)/75, sharp=tool==Tool::Stick ? 1 : tool==Tool::Metal ? 7.2/2.6 : 180; Hours h;
-    h.loosen=5/2.6*s.hard/(strong*sharp);
-    // A trip there and back at their pace, the loading, and the climb with the load and their own body.
-    const double load=tool==Tool::Machine ? 400*f.loadKg : f.loadKg, trips=s.density/std::max(load,1.), climb=trips*(load+f.massKg)*g*kEarthG*(j.deep*.5+std::max(j.up,0.))/(power(f)*(tool==Tool::Machine ? 400 : 1));
-    h.carry=(trips*(2*j.far/std::max(f.walkMps,.2)+(tool==Tool::Machine ? 60 : 25))+climb)/3600; return h;
+/// Share of the work at an edge that goes into the ground. A soft edge has to be thick and grows blunt, so it presses the soil aside; one softer than the ground does nothing to it.
+/// Set by Erasmus: with iron a man opens 2.77 times as much loam as with a stick of hard wood.
+inline double bites(const Soil& s, double edgePa) { edgePa=std::max(edgePa,1e4); const double breaks=2*s.cohesion*(s.friction+std::sqrt(1+s.friction*s.friction)); return std::min(1.,edgePa/(3*breaks))/(1+std::sqrt(2.4e8*s.hard/edgePa)); }
+/// What those have who made nothing for it: a stick, and where wood gives way before the ground does, a stone. A stone chips, so its edge has to be as thick as one of bone and bites no better.
+inline Means bare(const Soil& s) { const double breaks=2*s.cohesion*(s.friction+std::sqrt(1+s.friction*s.friction)); return Means{3*breaks>3e7 ? 5e8 : 3e7}; }
+/// Joules at a perfect edge for a cubic metre.
+inline double toughness(const Soil& s) { return 1.3564e5*s.hard; }
+inline Hours hours(const Soil& s, const Folk& f, const Means& m, const Job& j, double g) {
+    const double body=power(f), W=std::max(m.watts,body), pull=std::max(m.haulW,body), more=1+m.upkeep; Hours h; h.loosen=toughness(s)/(W*std::max(bites(s,m.edgePa),1e-4))/3600*more;
+    // A trip there and back, four starts and stops at half a metre a second each second for what is faster than a walker, the loading, and the climb with the load, whatever bears it and those who walk.
+    const double load=m.loadKg>0 ? m.loadKg : f.loadKg, by=1+(m.haulMore<0 ? m.upkeep : m.haulMore), own=m.loadKg>0 ? f.massKg+.4*load : f.massKg, trips=s.density/std::max(load,1.), force=(load+own)*g*kEarthG; double pace=m.mps>0 ? m.mps : f.walkMps; if (m.drag>0) pace=std::min(pace,pull/(force*m.drag));
+    h.carry=trips*(2*j.far/std::max(pace,.05)+(m.mps>0 ? 4*pace : 0)+25*std::max(1.,load/f.loadKg*body/W)+force*(j.deep*.5+std::max(j.up,0.))/pull)/3600*by; return h;
 }
 
 /// Hours of one of them to lift so many m3 of water that high; half of the force goes into the vessel, the arms and the spill.
-inline double bail(const Folk& f, Tool tool, double m3, double high, double g) { return m3*1000*g*kEarthG*std::max(high,0.)/(.5*power(f)*(tool==Tool::Machine ? 400 : 1))/3600; }
+inline double bail(const Folk& f, const Means& m, double m3, double high, double g) { return m3*1000*g*kEarthG*std::max(high,0.)/(.5*(m.bailW>0 ? m.bailW : std::max(power(f),m.haulW)))/3600*(1+m.upkeep); }
 
 struct Climate { double meanC=15, seasonK=8, dayK=6, yearDays=365, dayHours=24; };      // seasonK, dayK: half of the way from the coldest to the warmest
 /// Metres in which a swing of that many seconds falls to a third.
@@ -85,13 +92,13 @@ inline Off off(const Climate& c, Swing w, double want, double most) {
 /// The same rooms two ways. Hours of one of them: building it, and through its life mending it and gathering what is burnt to keep it warm; hot hours cost them rest.
 struct Room { double floorM2=30, highM=2.3, wallM=.45, years=60; double wantC=17, mostC=27, woodNear=.5; };      // woodNear 0..1: how much there is to burn and to roof with
 struct Ways { double above=0, below=0, dugM3=0, wallsM3=0; bool pays() const { return below<above; } };
-inline Ways house(const Room& r, const Soil& s, const Folk& f, Tool tool, const Climate& c, double g) {
+inline Ways house(const Room& r, const Soil& s, const Folk& f, const Means& m, const Climate& c, double g) {
     Ways w; const double side=std::sqrt(r.floorM2), round=4*side*r.highM, roof=1.25*r.floorM2, year=c.yearDays*c.dayHours*3600, strong=power(f)/75; const double fuel=45e6*strong*(.25+r.woodNear);      // J of warmth from an hour of gathering
     // On the ground: soil is dug, brought, wetted and set as walls, the roof wants beams from afar where no trees stand; a third is made new in every thirty years.
-    w.wallsM3=round*r.wallM; const auto near=hours(soil(Kind::Loam),f,tool,{1,120,0},g); const double shaped=(tool==Tool::Machine ? .3 : 5.5)/strong, beams=roof*(1.2+2.5*(1-r.woodNear))/strong; const double first=w.wallsM3*(near.all()+shaped)+beams;
+    w.wallsM3=round*r.wallM; const auto near=hours(soil(Kind::Loam),f,m,{1,120,0},g); const double shaped=std::max(5.5/strong*std::min(1.,power(f)/std::max(m.watts,1.)),.3), beams=roof*(1.2+2.5*(1-r.woodNear))/strong; const double first=w.wallsM3*(near.all()+shaped)+beams;
     const Off air=off(c,{c.seasonK,c.dayK*.55},r.wantC,r.mostC); const double leaks=1.3*round+1.0*roof; w.above=first*(1+.011*r.years)+r.years*(leaks*air.cold*year/fuel+air.hot*180);
     // In the ground: the rooms and their share of the court. No roof to hold up where the soil stands over a span, and little to mend.
-    const double court=1.1*r.floorM2*(r.highM+1.5); w.dugM3=r.floorM2*r.highM+court; const double arch=stands(s,g)>r.highM*1.6 ? 0 : 1; const auto out=hours(s,f,tool,{r.highM+1.5,40,.5},g);
+    const double court=1.1*r.floorM2*(r.highM+1.5); w.dugM3=r.floorM2*r.highM+court; const double arch=stands(s,g)>r.highM*1.6 ? 0 : 1; const auto out=hours(s,f,m,{r.highM+1.5,40,.5},g);
     const Off deep=off(c,warmth(c,s,1.5+.5*r.highM),r.wantC,r.mostC); w.below=w.dugM3*out.all()*(1+.002*r.years)+arch*(beams+round*r.wallM*(near.all()+shaped))+r.years*(.45*(round+roof)*deep.cold*year/fuel+deep.hot*180); return w;
 }
 

@@ -48,8 +48,8 @@ struct Spire { No no=No::None; std::array<Level,kLevels+1> at{}; Fabric stuff=Fa
 
 namespace detail {
 struct Stuff { Fabric f; double press, pull, dense, stiff, hours, least, lasts; };
-/// Hours for a kilogram brought there and worked, 1e18: they do not have it.
-inline double price(const Site& s, Fabric f) { const auto& t=s.time; const double h=t.price[std::size_t(f)]; if (!(h<kNone)) return 1e18; return h*1.4+2*t.haulKm*1000/(s.body.walkMps*3600*std::max(s.body.loadKg,1.))*(f==Fabric::Earth ? .15 : f==Fabric::Cast ? .3 : f==Fabric::Grown ? .1 : 1)/std::sqrt(std::max(t.speed,1.)); }
+/// Hours for a kilogram brought there and worked, 1e18: they do not have it. Nothing is free: a price of 0 was never told (means::People leaves them so, dwellPrices() of examples/world/DwellSite.h fills them).
+inline double price(const Site& s, Fabric f) { const auto& t=s.time; const double h=t.price[std::size_t(f)]; if (!(h<kNone) || h<=0) return 1e18; return h*1.4+2*t.haulKm*1000/(s.body.walkMps*3600*std::max(s.body.loadKg,1.))*(f==Fabric::Earth ? .15 : f==Fabric::Cast ? .3 : f==Fabric::Grown ? .1 : 1)/std::sqrt(std::max(t.speed,1.)); }
 /// What may stand up high by itself. Poles are bound to each other and give at the bindings: half their strength.
 inline std::vector<Stuff> have(const Site& s) { std::vector<Stuff> o; const double wet=nation::Ground::ramp(100,900,s.place.rainMm); for (Fabric f:{Fabric::Pole,Fabric::Earth,Fabric::Stone,Fabric::Ice,Fabric::Cast,Fabric::Grown,Fabric::Iron,Fabric::Carbon}) { const double h=price(s,f); if (h>=1e17) continue; if (f==Fabric::Ice && s.place.warmC+s.place.seasonC>-2) continue; const auto& m=shelter::matter(int(f)); const double bound=f==Fabric::Pole ? .5 : 1, sure=m.pull<m.press*.1 ? 3 : 2;
         o.push_back({f,m.press*bound/sure,m.pull*bound/sure,m.dense,fabric::kPhysics[std::size_t(shelter::kKind[std::size_t(f)])].stiff*1e9*bound,h,m.least,m.dry+(m.wet-m.dry)*wet}); } return o; }
@@ -60,7 +60,7 @@ inline double blows(const shelter::Place& p, double z) { const double v=p.stormM
 struct Footing { double r=0, deep=0, flare=0, kg=0, hours=1e18, presses=0; bool rock=false; };
 /// The least that keeps it: N newtons down, H sideways, M turning it over, at the ground, on a stem of radius r0, its middle so high. together: the turning is taken by those it is tied to.
 inline Footing footing(const Site& s, double N, double H, double M, double r0, double middle, double price, double dense) {
-    Footing best; const auto& p=s.place; const double g=p.gravity; const auto tool=s.time.hand>6 ? dig::Tool::Metal : dig::Tool::Stick; const double digging=dig::hours(dig::soil(dig::Kind::Loam),{s.body.kg,s.body.heightM,s.body.loadKg,s.body.walkMps},tool,{1.5,25,0},g/9.81).all()*s.time.byHand(.8);
+    Footing best; const auto& p=s.place; const double g=p.gravity; const auto tool=s.time.hand>6 ? dig::Means{1.6e9} : dig::Means{}; const double digging=dig::hours(dig::soil(dig::Kind::Loam),{s.body.kg,s.body.heightM,s.body.loadKg,s.body.walkMps},tool,{1.5,25,0},g/9.81).all()*s.time.byHand(.8);
     const double wet=p.waterM>=0 ? p.waterM : 8*(1-nation::Ground::ramp(200,1500,p.rainMm))+1; double was=0;
     for (double d:{.5,1.,1.7,3.,5.,8.,12.}) { bool rock=false; if (d>=p.soilM) { if (was>=p.soilM) break; d=std::max(p.soilM,.2); rock=true; } was=d; const auto soil=rock ? dig::soil(dig::Kind::Rock) : wet<d+2 ? dig::soaked(dig::soil(dig::Kind::Loam)) : dig::soil(dig::Kind::Loam);
         const double f=soil.friction, k=f+std::sqrt(1+f*f), Nq=dmath::exp(kPi*f)*k*k, Nc=(Nq-1)/f, Ng=2*(Nq+1)*f, turning=M+H*d;
@@ -168,7 +168,7 @@ struct Crowd {
         for (const auto& q:spots) if (!visits_) alone.push_back(raise(s,q.hangs,q.high,{},wish.inside,wish.landHours,wish.rooms)); climb=wish.climbHoursM>=0 ? wish.climbHoursM : 1.5*s.body.kg*s.place.gravity/dig::power({s.body.kg,s.body.heightM,s.body.loadKg,s.body.walkMps})/3600;
         // Neighbours: no third stands in the circle between them.
         const int n=int(spots.size()); for (int i=0;i<n;++i) for (int j=i+1;j<n;++j) { const auto &p=spots[std::size_t(i)], &q=spots[std::size_t(j)]; const double x=.5*(p.x+q.x), y=.5*(p.y+q.y), r2=.25*((p.x-q.x)*(p.x-q.x)+(p.y-q.y)*(p.y-q.y)); bool free=true; for (int k=0;k<n && free;++k) if (k!=i && k!=j) { const double dx=spots[std::size_t(k)].x-x, dy=spots[std::size_t(k)].y-y; free=dx*dx+dy*dy>=r2*.999; } if (free) near.push_back({i,j}); }
-        digging=dig::hours(dig::soil(dig::Kind::Loam),{s.body.kg,s.body.heightM,s.body.loadKg,s.body.walkMps},s.time.hand>6 ? dig::Tool::Metal : dig::Tool::Stick,{1.5,25,0},s.place.gravity/9.81).all()*s.time.byHand(.8); visits=calls({}); }
+        digging=dig::hours(dig::soil(dig::Kind::Loam),{s.body.kg,s.body.heightM,s.body.loadKg,s.body.walkMps},s.time.hand>6 ? dig::Means{1.6e9} : dig::Means{},{1.5,25,0},s.place.gravity/9.81).all()*s.time.byHand(.8); visits=calls({}); }
     double apart(int i, int j) const { const double x=spots[std::size_t(i)].x-spots[std::size_t(j)].x, y=spots[std::size_t(i)].y-spots[std::size_t(j)].y; return std::sqrt(x*x+y*y); }
     /// Room for what hangs: at its height the neighbour and all that hangs on that one stay clear of it. r: (stem, height).
     template<class R> bool fits(const R& r) const { for (const auto& [i,j]:near) { const double d=apart(i,j); for (int turn=0;turn<2;++turn) { const int a=turn ? j : i, b=turn ? i : j; const auto &p=spots[std::size_t(a)], &q=spots[std::size_t(b)]; for (const auto& h:p.hangs) if (h.reachM>0) { double other=0; for (const auto& o:q.hangs) if (std::fabs(o.z-h.z)<2) other=std::max(other,o.reachM); if (r(a,h.z)+h.reachM+(h.z<=q.high ? r(b,h.z)+other : 0)>d) return false; } } } return true; }

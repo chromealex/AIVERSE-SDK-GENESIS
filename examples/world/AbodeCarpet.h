@@ -1,0 +1,67 @@
+#pragma once
+// What the city from horizon to horizon is put together with (docs/earthlike.md): its colours, walls and roofs, the bottom of its streets, and the craft that fly over them in lanes.
+// The buildings themselves are grown, not drawn: AbodeTall.h. Metres, z over the ground; no renderer.
+//
+//   lane(c, own)                       craft one behind another
+//   lanes(far, seed, put)              where they fly, `put` gets every Stand
+#include "AbodeWorks.h"
+#include <functional>
+
+// GIVEN(verna): how the craft look and how high and how thick they fly; src/Means.h will tell what they ride.
+namespace genesis::world::abode {
+
+inline constexpr double kPiece=520;                        // metres of a piece of the city
+inline constexpr int kCoarse=4;                            // so many of them, across, one coarse piece stands for
+inline constexpr double kPlainFrom=850, kCoarseFrom=3300; // metres
+/// Stuffs of AbodesLook.inc that are only here: a wall of storeys, a roof, a sign, the bottom of a street, a craft that flies along x.
+inline constexpr Stuff kStack=Stuff(101), kTop=Stuff(102), kSign=Stuff(103), kDeep=Stuff(104), kFlyer=Stuff(105), kPad=Stuff(106), kLawn=Stuff(107);      // clear of the stuffs of the planet, which go up to kStuffs
+static_assert(int(kStack)>=int(kStuffs) && int(kLawn)<128,"a number means one stuff to the shaders");
+
+/// The edge of a piece goes down as a wall, so where the land falls away the city stands in terraces.
+inline void terrace(hamlet::Mesh& m, double e, double down, hamlet::Colour k);
+struct Tint { Rgb stone, dark, warm, paint, second; };
+inline Tint tint(const Land& l, const Style& s) { const Rgb rock=mix(l.rock,{.36,.33,.29},.55), sand=mix(l.soil,{.42,.34,.25},.6); return {mix(mix(rock,sand,.5),{.80,.775,.72},.80),mix(rock,{.12,.13,.15},.55),mix(sand,{.74,.58,.42},.7),s.paint,s.second}; }
+
+/// Walls straight up with uv in metres, and a lid.
+inline void slab(Mesh& m, V c, double hx, double hy, double z0, double z1, Colour wall, Colour top, double shade0=.35, double shade1=1, double turn=0) {
+    const V X{std::cos(turn),std::sin(turn),0}, Y{-std::sin(turn),std::cos(turn),0}; const auto P=[&](double x, double y, double z) { return c+X*x+Y*y+V{0,0,z}; }; const double s[4][2]{{hx,-hy},{hx,hy},{-hx,hy},{-hx,-hy}}; double u=c.x*.37+c.y*.61;
+    for (int i=0;i<4;++i) { const auto &a=s[i], &b=s[(i+1)%4]; const V n=i==0 ? X : i==1 ? Y : i==2 ? X*-1. : Y*-1.; const double w=std::hypot(b[0]-a[0],b[1]-a[1]); m.lit(shade0,0,0,.3); const auto p=m.point(P(a[0],a[1],z0),n,wall,as(kStack),u,z0); m.point(P(b[0],b[1],z0),n,wall,as(kStack),u+w,z0); m.lit(shade1,0,0,.3); m.point(P(b[0],b[1],z1),n,wall,as(kStack),u+w,z1); m.point(P(a[0],a[1],z1),n,wall,as(kStack),u,z1); m.face(p,p+1,p+2,p+3); u+=w; }
+    m.lit(shade1,0,0,.3); const auto p=m.point(P(-hx,-hy,z1),{0,0,1},top,as(kTop),c.x-hx,c.y-hy); m.point(P(hx,-hy,z1),{0,0,1},top,as(kTop),c.x+hx,c.y-hy); m.point(P(hx,hy,z1),{0,0,1},top,as(kTop),c.x+hx,c.y+hy); m.point(P(-hx,hy,z1),{0,0,1},top,as(kTop),c.x-hx,c.y+hy); m.face(p,p+1,p+2,p+3);
+}
+// Depth is not even over the screen (Frame.h, place()), so what is wide has to be laid in small parts, or it covers what stands on it.
+inline void terrace(Mesh& m, double e, double down, Colour k) { const double s[4][2]{{e,-e},{e,e},{-e,e},{-e,-e}}; const int n=e>600 ? 10 : 4; for (int i=0;i<4;++i) { const auto &a=s[i], &b=s[(i+1)%4]; const V out=i==0 ? V{1,0,0} : i==1 ? V{0,1,0} : i==2 ? V{-1,0,0} : V{0,-1,0}; m.lit(.5,0,0,.3); for (int j=0;j<=n;++j) { const double t=double(j)/n, x=a[0]+(b[0]-a[0])*t, y=a[1]+(b[1]-a[1])*t; const auto p=m.point({x,y,-down},out,k,as(kStack),2*e*t,-down); m.point({x,y,0},out,k,as(kStack),2*e*t,0); if (j) m.face(p-2,p,p+1,p-1); } } }
+inline void deep(Mesh& m, double e, double z, int n) { for (int j=0;j<=n;++j) for (int i=0;i<=n;++i) { const double x=e*(2.*i/n-1), y=e*(2.*j/n-1); const auto p=m.point({x,y,z},{0,0,1},{.05,.05,.052,.3},as(kDeep),x,y); if (i && j) { const auto w=std::uint32_t(n+1); m.face(p-w-1,p-w,p,p-1); } } }
+/// How much sky a wall sees at a height: streets are deep.
+inline double sky(double z) { return .10+.90*std::clamp((z-6)/62,0.,1.); }
+/// Any closed line drawn up through levels: size x, size y against the base, height; uv in metres.
+struct Rung { double k, z, turn=0; };
+template<class R> inline void rise(Mesh& m, V at, const R& line, int sides, const std::vector<Rung>& levels, Colour k, Stuff s=kStack, bool lid=true, bool flat=false) {
+    std::vector<Rung> l; for (std::size_t j=0;j<levels.size();++j) { if (j && sides>14) { const auto a=levels[j-1], b=levels[j]; const int n=int(std::ceil((b.z-a.z)/90)); for (int i=1;i<n;++i) { const double t=double(i)/n; l.push_back({a.k+(b.k-a.k)*t,a.z+(b.z-a.z)*t,a.turn+(b.turn-a.turn)*t}); } } l.push_back(levels[j]); }
+    double round=0; std::array<double,2> last=line(0); for (int i=1;i<=sides;++i) { const auto e=line(double(i)/sides); round+=std::hypot(e[0]-last[0],e[1]-last[1]); last=e; }
+    const auto P=[&](int i, const Rung& r) { const auto e=line(double(i%sides)/sides); const double c=std::cos(r.turn), q=std::sin(r.turn); return at+V{(e[0]*c-e[1]*q)*r.k,(e[0]*q+e[1]*c)*r.k,r.z}; };
+    for (std::size_t j=0;j+1<l.size();++j) for (int i=0;i<sides;++i) { const V a=P(i,l[j]), b=P(i+1,l[j]), c=P(i+1,l[j+1]), d=P(i,l[j+1]); V n=cross(b-a,d-a); if (dot(n,n)<1e-9) n=cross(c-b,d-b); if (dot(n,n)<1e-9) continue; n=unit(n); const auto soft=[&](V p, double z) { if (flat) return n; V o=p-V{at.x,at.y,p.z}; if (dot(o,o)<1e-6) return n; o=unit(o); return unit(V{o.x,o.y,0}*std::sqrt(std::max(1-n.z*n.z,0.))+V{0,0,n.z}+n*.25*(z>=0 ? 1 : 1)); };
+        const double u0=round*i/sides, u1=round*(i+1)/sides; m.lit(std::min(1.,sky(at.z+l[j].z)+.05),0,0,.3); const auto p=m.point(a,soft(a,0),k,as(s),u0,l[j].z); m.point(b,soft(b,0),k,as(s),u1,l[j].z); m.lit(std::min(1.,sky(at.z+l[j+1].z)+.05),0,0,.3); m.point(c,soft(c,1),k,as(s),u1,l[j+1].z); m.point(d,soft(d,1),k,as(s),u0,l[j+1].z); m.face(p,p+1,p+2,p+3); }
+    if (lid) { const auto& r=l.back(); m.lit(1,0,0,.3); const auto c=m.point(at+V{0,0,r.z},{0,0,1},k,as(kTop),at.x,at.y); for (int i=0;i<=sides;++i) { const V p=P(i,r); m.point(p,{0,0,1},k,as(kTop),p.x,p.y); if (i) m.index.insert(m.index.end(),{c,c+std::uint32_t(i),c+std::uint32_t(i)+1}); } }
+}
+inline auto ellipse(double a, double b) { return [=](double t) { return std::array<double,2>{a*std::cos(2*kPi*t),b*std::sin(2*kPi*t)}; }; }
+
+/// Craft one behind another, moved along x by the shader: uv.x: where along the lane one belongs, uv.y: how long the lane is.
+inline Form lane(const Tint& c, unsigned seed) {
+    Form f; const double L=kPiece*2; for (int far=0;far<2;++far) { Mesh& m=far ? f.far : f.near; const bool fine=!far; const int n=46; m.lit(1,0,0,.3); for (int i=0;i<n;++i) { const auto q=[&](unsigned k) { return chance(seed*733ull+unsigned(i)*19,k); }; if (q(1)<.12) continue; const double x=L*((i+.8*q(2))/n-.5), y=26*(q(3)-.5), z=20*(q(4)-.5), l=(q(5)<.14 ? 15 : q(5)<.4 ? 7 : 4.2)*(1+.5*q(6)), w=l*.36, h=l*.22; const auto from=m.points.size(); const Colour k=tone(q(7)<.5 ? times(c.dark,.8) : q(7)<.8 ? c.stone : c.paint,.6);
+            // A hull with a pointed nose, a cabin, two pods.
+            const V nose{x+l,y,z-h*.2}, tail{x-l,y,z}; const V A{x+l*.1,y-w,z}, B{x+l*.1,y+w,z}, T{x-l*.1,y,z+h}, D{x,y,z-h*.7}; const auto tri=[&](V p, V r, V s) { const V N=unit(cross(r-p,s-p)); const auto g=m.point(p,N,k,as(kFlyer),0,0); m.point(r,N,k,as(kFlyer),0,0); m.point(s,N,k,as(kFlyer),0,0); m.index.insert(m.index.end(),{g,g+1,g+2}); }; if (!fine) { tri(nose,B,T); tri(nose,T,A); tri(tail,T,B); tri(tail,A,T); tri(nose,D,B); tri(nose,A,D); tri(tail,B,D); tri(tail,D,A); }
+            else { m.turned({x-l,y,z},{1,0,0},{{w*.10,0},{w*.62,l*.06},{w*.96,l*.55},{w,l*.95},{w*.78,l*1.45},{w*.34,l*1.85},{.02,l*2}},8,k,as(kFlyer)); m.turned({x-l*.15,y,z+h*.5},{1,0,0},{{.02,0},{w*.42,l*.16},{w*.44,l*.40},{w*.16,l*.70},{.02,l*.80}},6,tone(times(c.dark,.35),.9),as(kFlyer)); for (std::size_t j=from;j<m.points.size();++j) { auto& p=m.points[j]; p.z=float(z+(p.z-z)*.62); } }
+            if (fine) for (int g:{-1,1}) { m.turned({x-l*.98,y+g*w*1.02,z-h*.12},{1,0,0},{{w*.14,0},{w*.22,l*.10},{w*.21,l*.52},{.02,l*.86}},6,k,as(kFlyer)); }
+            for (std::size_t j=from;j<m.points.size();++j) { m.points[j].u=float(x); m.points[j].v=float((m.points[j].x-x)/l); } }
+        m.settle(); } f.high=20; f.until=420; f.roots=false; f.least=2; return f;
+}
+
+/// kind: 0 a piece, 1 a coarse one, 5 a lane. ax, ay: the middle of the coarse piece it belongs to.
+struct Stand { int kind; unsigned own; double x, y, turn, scale, high, ax, ay, wide=1; };
+/// Craft fly over the streets, each street its own height and way, all along it; every form is two pieces long.
+inline void lanes(double far, unsigned seed, const std::function<void(const Stand&)>& put) {
+    const double wide=kPiece*kCoarse; const int n=int(far/wide)+1; for (int j=-n;j<=n;++j) for (int i=-n;i<=n;++i) { const double ax=i*wide, ay=j*wide; if (std::hypot(ax,ay)>far+wide*.5) continue;
+        for (int b=0;b<kCoarse;++b) for (int a=0;a<kCoarse;++a) { const int I=i*kCoarse+a, J=j*kCoarse+b; const double x=ax+(a-(kCoarse-1)*.5)*kPiece, y=ay+(b-(kCoarse-1)*.5)*kPiece;
+            for (int e=0;e<2;++e) { const int line=e ? I : J, at=e ? J : I; const auto w=[&](unsigned k) { return chance(std::uint64_t(unsigned(line+9000))*4099+unsigned(e),seed*17u+k); }; if (at&1 || w(1)>.46 || std::hypot(x,y)>far) continue; for (int up=0;up<(w(2)<.35 ? 2 : 1);++up) put({5,unsigned(w(unsigned(3+up))*3),e ? x-kPiece/2 : x+kPiece/2,e ? y+kPiece/2 : y-kPiece/2,kPi/2*e+(w(unsigned(5+up))<.5 ? kPi : 0),1,130+95*std::floor(7*w(unsigned(7+up)))+30*up,ax,ay}); } } }
+}
+} // namespace genesis::world::abode

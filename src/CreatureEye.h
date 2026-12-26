@@ -16,7 +16,7 @@
 
 namespace aiverse::genesis::creature::eye {
 
-enum class Pupil { disc, slit, bar, facets, bead, man, wide };      // facets: of one in a shell; bead: nearly all pupil; man: small, in a white; wide: a large disc, the look of who is calm and curious
+enum class Pupil { disc, slit, bar, facets, bead, man, wide, stare };      // stare: the slit of a hunter with a rugged iris, bloodshot; facets: of one in a shell; bead: nearly all pupil; man: small, in a white; wide: a large disc, the look of who is calm and curious
 
 struct Point { float p[3]{}, n[3]{}, x=0, y=0, u=0; };      // x, y: the place on the unit eye for eyeAt(); u: along a lid from the hide to its edge, along a tooth from root to tip
 struct Mesh { std::vector<Point> points; std::vector<std::uint32_t> faces; };
@@ -69,7 +69,7 @@ inline std::vector<std::uint8_t> picture(int side, const std::array<double,3>& i
     const auto noise=[&](double x, double y, int around) { const int i=int(std::floor(x)), j=int(std::floor(y)); const double f=x-i, g=y-j, a=f*f*(3-2*f), b=g*g*(3-2*g); const auto at=[&](int p, int q) { return luck(((i+p)%around+around)%around,j+q); }; return (at(0,0)*(1-a)+at(1,0)*a)*(1-b)+(at(0,1)*(1-a)+at(1,1)*a)*b; };
     for (int j=0;j<side;++j) for (int i=0;i<side;++i) {
         const double x=(i+.5)*2/side-1, y=1-(j+.5)*2/side, across=std::hypot(x,y), a=x/R, b=y/R, r=std::hypot(a,b), turn=std::atan2(b,a)/6.283185307179586+.5; double hole=r-(kind==Pupil::man ? .36 : kind==Pupil::bead ? .74 : .40);
-        if (kind==Pupil::slit) hole=std::fabs(a)-.20*(1-b*b/.80); else if (kind==Pupil::bar) hole=std::hypot(std::max(std::fabs(a)-.42,0.),std::max(std::fabs(b)-.03,0.))-.22;
+        if (kind==Pupil::slit || kind==Pupil::stare) hole=std::fabs(a)-.20*(1-b*b/.80); else if (kind==Pupil::bar) hole=std::hypot(std::max(std::fabs(a)-.42,0.),std::max(std::fabs(b)-.03,0.))-.22;
         const double fibre=.6*noise(turn*64,r*3,64)+.4*noise(turn*160,r*5+9,160), tone=(.42+1.15*fibre*fibre+.25*fibre)*(1-.78*step(.70,1.,r))*(1-.45*(1-step(0,.10,hole)))*(1.45-.45*step(.02,.42,hole)), dark=step(-w,w,hole), white=step(.93-w*.5,1.05+w*.5,r);
         for (int c=0;c<3;++c) { const double pale=kind==Pupil::man ? (c==0 ? .56 : c==1 ? .50 : .46)*(1-.35*step(.75,1.05,across)) : ((c==0 ? .15 : c==1 ? .10 : .07)*.6+iris[std::size_t(c)]*.14)*(1-.5*step(.85,1.05,across)); double v=(.0025+(iris[std::size_t(c)]*tone-.0025)*dark)*(1-white)+pale*white; if (kind==Pupil::facets) v=iris[std::size_t(c)]*(.10+.12*luck(int((x+2)*24),int((y+2)*24)));
             v=std::clamp(v,0.,1.); o.push_back(std::uint8_t(std::lround(255*(v<=.0031308 ? v*12.92 : 1.055*std::pow(v,1/2.4)-.055)))); } o.push_back(255); }
@@ -87,6 +87,7 @@ EyeDot eyeAt(vec3 p,vec3 v,vec3 l,vec3 iris,float kind,float px){
   if(kind>2.5&&kind<3.5){      // a shell-clad one: hundreds of small lenses, dark, with a sheen that moves with the look
     vec2 g=p.xy*11., s=vec2(1.,1.7320508), a=mod(g,s)-s*.5, b=mod(g+s*.5,s)-s*.5, c=dot(a,a)<dot(b,b)?a:b; float k=1.-smoothstep(.2,.9,px*11.), rim=smoothstep(.34,.50,max(abs(c.x),dot(abs(c),vec2(.5,.8660254))))*k;
     float sheen=pow(max(dot(normalize(p+vec3(c*.05*k,0.)),v),0.),3.); o.color=mix(iris*.05+.006,iris*.42,sheen*(1.-.5*rim))*(1.-.6*rim); o.normal=normalize(p+vec3(c*.55*k,0.)); o.rough=max(o.rough,.24); return o; }
+  bool stare=kind>6.5; if(stare) kind=1.;
   bool man=kind>4.5&&kind<5.5; float R=man?.52:.80, dome=1.-smoothstep(R*.62,R*1.15,across); o.normal=normalize(vec3(p.xy*(1.+.30*dome),p.z+.02));
   vec3 d=refract(-v,o.normal,.747); d.z=min(d.z,-.22); vec3 s=p*(1.+.07*dome), q=s; for(int i=0;i<2;i++){ float rr=dot(q.xy,q.xy)/(R*R); q=s+d*max((.57+.13*(1.-min(rr,1.))-s.z)/d.z,0.); }
   vec2 e=q.xy/R; float r=length(e), w=px*1.4+.012; vec2 way=e/max(r,1e-3); float hole;
@@ -95,9 +96,13 @@ EyeDot eyeAt(vec3 p,vec3 v,vec3 l,vec3 iris,float kind,float px){
   float fibre=mix(.5,mix(ray*.6+fine*.4,knot*.45+ray*.35+fine*.2,scaly*.6),near);
   vec3 warm=mix(iris,vec3(dot(iris,vec3(.5,.45,.1)))*vec3(1.5,1.05,.42),.35), c=mix(warm*1.45,iris,smoothstep(.02,.42,hole+.16*(ray-.5)*near)); c*=.42+1.15*fibre*fibre+.25*fibre; c*=1.-.35*smoothstep(.55,.75,knot)*near;
   c*=1.-.78*smoothstep(.70,1.0,r); c*=1.-.45*(1.-smoothstep(0.,.10,hole));      // a dark ring at the rim, a fine one round the pupil
+  if(stare){      // cords and pits of the iris, a pale collar round the pupil, dusk towards the rim
+    float cord=eyeNoise(way*23.+r*vec2(3.1,-2.3)), pit=smoothstep(.60,.78,eyeNoise(vec2(atan(e.y,e.x)*5.1+17.,r*6.5)))*smoothstep(.30,.50,r)*smoothstep(1.,.8,r), collar=exp(-pow((hole-.16-.05*(ray-.5))/.045,2.));
+    c*=mix(1.,.45+1.1*cord*cord,near*.9)*(1.-.62*pit*near)*(1.+.55*collar)*mix(1.10,.30,smoothstep(.30,.98,r)); c=mix(c,c*vec3(1.25,.62,.30),smoothstep(.42,.95,r)*.75); hole+=(fine-.5)*.035*near; }
   c*=clamp(1.-1.1*dot(e,l.xy)*max(l.z,.0)+.15,.45,2.1);      // the cornea gathers light on the far side of the bowl
   c=mix(vec3(.0025),c,smoothstep(-w,w,hole));
   float vein=smoothstep(.62,.80,eyeNoise(p.xy*vec2(9.,21.)+eyeNoise(p.xy*13.)*1.5))*near; vec3 white=mix(vec3(.15,.10,.070),iris*.35,.4)*(1.-.5*smoothstep(.85,1.05,across)); if(man) white=vec3(.56,.50,.46)*(1.-.35*smoothstep(.75,1.05,across)); white=mix(white,vec3(.16,.030,.022),vein*(man?.16:.5)*(man?smoothstep(.55,.95,across):1.));
+  if(stare){ vec2 g=p.xy*7.; float t=abs(eyeNoise(g+eyeNoise(g*1.7)*1.3)-.5), u=abs(eyeNoise(g*2.3+9.)-.5); o.open=max(o.open,.45); white=mix(vec3(.46,.27,.19),vec3(.34,.030,.022),clamp(smoothstep(.050,.012,t)+.6*smoothstep(.045,.010,u),0.,1.)*near)*(1.-.45*smoothstep(.85,1.05,across)); }
   o.color=mix(c,white,smoothstep(.93-w*.5,1.05+w*.5,r)); return o; }
 // The flesh of a mouth: q: the place in lumps (a jaw is some 22 long); tongue: 0 or 1. x: to multiply the colour by, y: height of the skin in lumps, for the normal, z: rough, under spittle.
 vec3 fleshAt(vec3 q,float tongue){ float knot=eyeNoise(q.xz*.55+q.y*.37)+.5*eyeNoise(q.zy*1.7+q.x); return vec3(.72+.38*knot,(tongue>.5?eyeNoise(q.xz*2.6)*.7:knot*.5)*.28,.30+.15*knot); }
