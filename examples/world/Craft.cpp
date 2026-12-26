@@ -15,7 +15,6 @@ namespace {
 constexpr double kRad=kPi/180;
 constexpr float kTile=1.44f;                        // metres of one repeat of a finish (kit.py, web_craft.py)
 constexpr int kCells=4, kFinishes=7, kFinishMaps=3;           // mylar, the eighth, is foil of another colour
-constexpr double kKeep=20;                          // seconds a model stays after it was last seen
 constexpr double kPoint=1.2;                        // pixels: smaller is a point of the page
 
 Vec north(Vec d) {
@@ -619,14 +618,18 @@ void Craft::light(render::Renderer3D& renderer, const Frame& f) {
     }
 }
 
+void Craft::tend(double seconds) {
+    if (now_==seconds || !device_) return;
+    now_=seconds; loaded_=false; wanted_=waiting_=0;
+    for (auto s=shapes_.begin();s!=shapes_.end();)
+        if (s->second.model && now_-s->second.seen>keep_) { render::releaseModel(*device_,*s->second.model); s=shapes_.erase(s); }
+        else ++s;
+    if (keep_<20 && dressed_ && !resident()) strip(*device_);
+}
+
 void Craft::submit(render::Renderer3D& renderer, const Frame& f) {
     const auto b=bodies_.find(f.body);
-    if (now_!=f.seconds) {              // the first body of a frame
-        now_=f.seconds; loaded_=false; wanted_=waiting_=0;
-        for (auto s=shapes_.begin();s!=shapes_.end();)
-            if (s->second.model && now_-s->second.seen>kKeep) { render::releaseModel(*device_,*s->second.model); s=shapes_.erase(s); }
-            else ++s;
-    }
+    tend(f.seconds);
     if (b==bodies_.end()) return;
     if (glows_ && int(standing_>>32)==f.body+1) bounce_.attach(renderer,f.toScene(foot_),f.unit);
     const double focal=f.height/2./std::tan(f.camera.fovY/2.);
@@ -674,11 +677,16 @@ std::size_t Craft::resident() const {
     return std::size_t(std::count_if(shapes_.begin(),shapes_.end(),[](const auto& s) { return bool(s.second.model); }));
 }
 
+void Craft::strip(gfx::Device& device) {
+    for (auto& image:finish_) if (image.tex.valid()) device.destroyTexture(image.tex);
+    finish_.clear(); means_.clear(); dressed_=false;
+}
+
 void Craft::shutdown(gfx::Device& device) {
     for (auto& [name,s]:shapes_) if (s.model) render::releaseModel(device,*s.model);
-    for (auto& image:finish_) if (image.tex.valid()) device.destroyTexture(image.tex);
+    strip(device);
     bounce_.drop();
-    shapes_.clear(); finish_.clear(); dressed_=false;
+    shapes_.clear();
 }
 
 } // namespace genesis::world

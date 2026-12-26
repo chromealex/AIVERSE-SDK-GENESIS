@@ -67,13 +67,15 @@ public:
         return false;
     }
     double scale() const { return held_>0 ? held_ : rest_ ? 1 : kSteps[std::size_t(step_)]; }
+    /// The same as long as the card stays behind, also while nothing moves: for what should not come and go with every rest of the eye.
+    double share() const { return held_>0 ? held_ : kSteps[std::size_t(step_)]; }
     /// How much more than the weakest phone this one gets done in a picture, 1..8: how large the pieces may be into which long work is cut there. It is found while nothing is late, and halved when something is.
     double ample() const { return ample_; }
     /// Up to where it is looked for: far only while such work is being done, for what is easy says little about it.
     void ample(double most) { most_=std::clamp(most,1.,8.); }
-    /// How much cheaper the ground of a computer is drawn (Macro::thrift, 0..3). It goes down together with the pixels, not in steps of its own: every change is seen a little, and the first of these saves next to nothing alone. The third takes
-    /// the materials away, and rock turns into plain ground before one's eyes: only where the picture cannot get any smaller.
-    int thrift() const { return slow_ || held_>0 || rest_ ? 0 : step_+1<int(kSteps.size()) ? std::min(step_,2) : 3; }
+    /// How much cheaper the ground of a computer is drawn (Macro::thrift, 0..2). It goes down together with the pixels, not in steps of its own: every change is seen a little, and the first of these saves next to nothing alone. There is no
+    /// third without the materials: rock turned into plain ground and snow into brown earth before one's eyes.
+    int thrift() const { return slow_ || held_>0 || rest_ ? 0 : std::min(step_,2); }
     /// Nothing moves: the few frames before the scene falls asleep are drawn in full, however long they take.
     void rest(bool on) { if (on || rest_) { count_=late_=row_=0; sum_=long_=0; } rest_=on; }
     /// For measurements: this scale and no other; 0 lets go.

@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "examples"))
 def words():
     """Every Russian string of time.js has a line in each dictionary, and every event has its words."""
     page = (ROOT / "examples/atlas/time.js").read_text(encoding="utf-8")
-    keys = set(re.findall(r"T\('((?:[^'\\]|\\.)*)'", page + (ROOT / "examples/site/epochs.js").read_text(encoding="utf-8")))
+    keys = set(re.findall(r"T\('((?:[^'\\]|\\.)*)'", page + "".join((ROOT / "examples/site" / f).read_text(encoding="utf-8") for f in ("epochs.js", "works.js"))))
     assert len(keys) > 100, len(keys)
     nation = ROOT / "src/Nation.h"      # the steps of the peoples, named on the scale of years
     if nation.exists():
