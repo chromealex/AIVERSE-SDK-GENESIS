@@ -57,6 +57,9 @@ struct Ground {
     double haze=1.2e-4;                     // 1/m, near the ground
     int moons=0; bool ember=true;           // ember: their forebears already kept fire
     double bodyKg=65; Abode abode=Abode::Land; bool under=false; Era last=Era::Whole;     // last: the last step the place can pay for; under: wet(abode), all about them is water; then warmth, shore and what grows are those of the place they live in
+    // Where they do not live on land. light: share of what falls on the planet that comes down to where they live, -1: as the clouds let through; bears: share of the ground where anything grows; wildFed, mostFed: how many the whole planet feeds
+    // on what grows by itself and on what is tended, 0: as fields and light have it (Fare.h); mostTown: how many can keep together, 0: as many as the others feed (Vents.h, Adrift.h).
+    double light=-1, bears=1, wildFed=0, mostFed=0; int mostTown=0;
     // From here on: worked out.
     double density=0, iron=0, rust=0, heat=0, air=0, oxygenPa=0, lift=0, sight=0, clear=0, grow=0, dry=0, fuel=0;
     bool magnet=false, lights=false, tame=false, coal=false;
@@ -65,6 +68,17 @@ struct Ground {
     /// twice the mean as chance gives them, exp(-rain/mean); with the Earth's 800 mm on land a fifth of it gets less than 200 mm, and a fifth of it is desert.
     // GIVEN(rain-spread): the spread of the Earth's lands for every planet; where a map has been drawn it could be read off it (Chart.h).
     static double spread(double a, double b, double mean) { if (mean<=0) return 0; const double k=(b-a)/mean, low=std::exp(-a/mean); return low*(k<.05 ? 1-k/2+.15*k*k : 6*((k-2)+(k+2)*std::exp(-k))/(k*k*k)); }
+    /// W of light on a square metre there, day and night together.
+    double sunW() const { return 1361*flux/4*(light<0 ? 1-.6*cloud : light); }
+    /// Millimetres of rain that run down to a sea; nothing falls under water, and in the clouds nothing gathers it.
+    double rivers() const { return abode==Abode::Land ? rainMm : 0; }
+    /// Heat of the depths that can be reached, against the land of the Earth. Hot springs stand at the very doors of those who live by them; from under the ice and from the clouds nobody comes down to it.
+    // GIVEN(springs-reach): a spring at the door is worth ten times the heat that lies under a kilometre of rock.
+    double depths() const { return abode==Abode::Roof || abode==Abode::Clouds ? 0 : abode==Abode::Springs ? 10*heat : heat; }
+    /// W that go through a square metre of what moves by itself: wind, or water. Water rises half a metre a second over hot springs (Vents.h); tides and winds drive as much along a floor with shores; under the ice it creeps. A bag goes with its own wind and feels none:
+    /// only a sail let down on a long thread does, into a wind that is another.
+    // GIVEN(currents): a quarter of a metre a second under the ice; three metres a second between two winds a kilometre apart.
+    double blows() const { return under ? .5*1030*(abode==Abode::Roof ? .0156 : .125) : .5*air*(abode==Abode::Clouds ? 27 : 340); }
     void of() {
         // A planet is squeezed by its own weight; without that, iron is 7.8 and rock 3.3 t/m3. The Earth comes out at 32 % of iron, Mars at 20.
         const double R=radius/6.371e6, mass=gravityG*R*R; density=5514*gravityG/R; const double loose=density/(1+.36*std::pow(mass,.86)); iron=std::clamp((1/3300.-1/loose)/(1/3300.-1/7800.),0.,.9);
@@ -88,6 +102,8 @@ inline constexpr std::array<Said,kBranches> kBranchSaid{{{"Жар","Heat"},{"В�
 
 struct Tech { const char* id=""; Branch branch=Branch::Heat; Said name{"",""}; State state=State::Never; Era era=Era::Shaped; double worth=0; std::string ru, en; std::vector<const char*> needs; const char* instead=""; };      // ru, en: why; needs, instead: id of others
 struct Fact { Said name; std::string ru, en; };
+/// One thing a people came upon in a history that was reckoned and not listed (Discoveries.h). year: kNever for what it never had; needs: ids of what it rests on; ru, en: what it is; whyRu, whyEn: why never; overRu, overEn: the best of what lost to it.
+struct Found { std::string id; const char* kind=""; double year=1e9; std::string ru, en; std::vector<std::string> needs; std::string whyRu, whyEn, overRu, overEn; };
 /// The numbers of Metals.h for that planet: ores of every metal and the work a kilogram costs there.
 inline std::array<metals::Lode,metals::kMetals> lode(const Ground& g) { metals::World w; w.seed=g.seed; w.gravityG=g.gravityG; w.radiusM=g.radius; w.ageGyr=g.ageGyr; w.iron=g.iron; w.rust=g.rust; w.heat=g.heat; w.rainMm=g.rainMm; w.warmC=g.warmC; w.seaShare=g.sea; w.oxygenPa=g.oxygenPa; w.flux=g.flux;
     const double flame=g.tame ? g.fuel : 0; w.fuel=std::max(flame,flame>.1 ? g.clear*std::min(1.,g.flux)*std::min(1.,.5*g.rust+.5*Ground::ramp(.05,.35,g.iron)) : 0); return metals::lode(w); }      // fuel: fire, or a mirror that a first small fire has made

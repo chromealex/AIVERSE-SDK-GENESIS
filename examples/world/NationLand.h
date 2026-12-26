@@ -42,6 +42,9 @@ inline nation::Land nationLand(const planet::Surface& s, const made::B::Input& i
 /// where their best ground is. The scene draws no towns there: this is for the telling alone.
 // GIVEN(sea-light): light falls e times in 22 m of clear water, and what sinks from above is a twelfth of what grows in the light, e times less for every kilometre: the open seas of the Earth.
 inline nation::Land floorOf(nation::Land l) {
+    // How much of the floor bears anything, for the general model: the same light and fall of food as in `cover`, over places spread evenly.
+    // GIVEN(shelf): over a shallow floor the whole water is theirs, with all that swims and drifts in it: shelf seas of the Earth make four tenths of what land does on a square metre.
+    { double grows=0; int n=0; for (int i=0;i<1200;++i) { const double y=1-(2*i+1.)/1200, q=std::sqrt(1-y*y), a=i*2.399963229728653; const double z=l.sea-l.high({q*aiverse::genesis::dmath::cos(a),y,q*aiverse::genesis::dmath::sin(a)},nation::detail::kRough); if (z>0) { ++n; namespace m=aiverse::genesis::dmath; grows+=std::min(1.,m::exp(-z/22)*1.6+.4*m::exp(-z/150)+.08*m::exp(-z/1000)); } } l.ground.bears=n ? grows/n : 0; }
     const auto high=l.high; const auto cover=l.cover; const double sea=l.sea; l.abode=nation::Abode::Floor; l.rainMm=900; l.mats=0; l.ground.grass=.6; l.ground.trees=0; const auto deep=[high,sea](nation::V d, double step) { return sea-high(d,step); };
     l.high=[deep,sea](nation::V d, double step) { return sea+deep(d,step); }; l.water=[sea](nation::V, double) { return sea; };
     l.cover=[deep,cover](nation::V d, double step) { const auto up=cover(d,step); const double z=std::max(0.,deep(d,step)); nation::Cover o; const double top=std::max(up.warm,-2.), cold=std::min(top,4.); o.warm=cold+(top-cold)*std::exp(-z/300); o.grass=std::min(1.,std::exp(-z/22)*1.6+.08*std::exp(-z/1000)); o.soil=.8; o.rock=.2; return o; };      // under some hundred metres water is at four degrees everywhere
@@ -57,6 +60,7 @@ inline constexpr double kEverywhere=-std::numeric_limits<double>::infinity();   
 inline void fedBy(nation::Land& l, const aiverse::genesis::minds::VentLiving& live) {
     using nation::Era; using nation::Stall; l.last=live.ships ? Era::Ships : live.drives ? Era::Woven : live.houses ? Era::Shaped : live.gardens ? Era::Rooted : Era::Wander; l.ends=Stall::Few;
     l.mostWatts=std::max(live.wattsEach,1.); l.mostTown=live.gardens ? std::max(live.town,30) : 0; l.mostPlaces=std::max(1,int(live.gardens ? live.fields : live.people/40));
+    auto& g=l.ground; g.light=0; g.bears=1; g.wildFed=live.gardens ? live.foodW*.05/live.needW : live.people; g.mostFed=live.gardens ? live.people : 0; g.mostTown=int(l.mostTown>0 ? l.mostTown : 40);
 }
 /// The dark floor of a sea under ice. They live by the hot springs along its cracks: nothing else feeds anybody there. closed: the ocean goes round the whole ball.
 // GIVEN(springs): the water is at ten degrees by the springs, at two elsewhere. How many they feed: src/Vents.h.
@@ -75,7 +79,7 @@ inline nation::Land roofOf(nation::Land l, const aiverse::genesis::minds::UnderI
 inline nation::Land cloudsOf(nation::Land l, const aiverse::genesis::minds::Clouds& sky, const aiverse::genesis::minds::Living& live) {
     // What the light down there pays for (src/Adrift.h) says how far they come; a ship needs what no cloud has.
     using nation::Era; using nation::Stall; l.last=live.drives ? Era::Woven : live.houses ? Era::Shaped : live.gardens ? Era::Rooted : Era::Wander; l.ends=live.drives ? Stall::Bare : Stall::Starved; l.mostWatts=std::max(live.wattsEach,1.); l.mostTown=live.houses ? live.town : 40;
-    l.abode=nation::Abode::Clouds; l.rainMm=900; l.mats=0; l.ground.grass=.7; l.ground.trees=0; l.ground.cloud=.9; l.sea=kEverywhere; l.water=[](nation::V, double) { return kEverywhere; }; l.high=[](nation::V, double) { return 0.; }; l.plenty=std::clamp(sky.light,.004,1.);
+    l.abode=nation::Abode::Clouds; l.rainMm=900; l.mats=0; l.ground.grass=.7; l.ground.trees=0; l.ground.cloud=.9; l.ground.light=std::clamp(sky.light/std::max(l.ground.flux,1e-6),0.,1.); l.ground.mostTown=int(l.mostTown); l.course=coursed; l.sea=kEverywhere; l.water=[](nation::V, double) { return kEverywhere; }; l.high=[](nation::V, double) { return 0.; }; l.plenty=std::clamp(sky.light,.004,1.);
     l.cover=[](nation::V d, double) { nation::Cover o; const double light=std::sqrt(std::max(0.,1-d.y*d.y)), belt=.5+.5*aiverse::genesis::dmath::cos(14*3.14159265358979*d.y); o.warm=15; o.grass=light*(.35+.6*belt); return o; }; return l;
 }
 /// The people of a planet by its numbers (systems.json, worlds.json), with their whole history: some seconds, so in a worker. moons: how many it has.
@@ -126,9 +130,12 @@ inline std::string nationTold(const nation::History& h) {
 }
 /// The discoveries of a people and why, Craftwork.h: {"facts":[["ru","en","ru of it","en of it"], ...],"all":[{"id":"mirror","branch":"heat","state":"main","year":-1950,
 /// "ru":"...","en":"...","why":["ru","en"],"needs":["flame"],"instead":""}, ...],"branches":[["heat","ru","en"], ...]}. No year: never, not needed or not yet.
+/// Where the history was reckoned (Coursing.h) "all" is what came of it (Discoveries.h) and there are no branches: [{"id":"nature7","kind":"nature|stuff|force|food|way|home","year":-1950,"ru":"...","en":"...","needs":["stuff0"],
+/// "over":["ru","en"]}, ...]; over: the best of what lost to it; instead of a year "why":["ru","en"] for what never came.
 inline std::string craftTold(const nation::History& h) {
     if (!h.any) return {}; std::string o="{\"facts\":["; const auto q=[](const std::string& s) { return "\""+s+"\""; }; bool first=true;
     for (const auto& f:h.work.facts) { o+=std::string(first ? "" : ",")+"["+q(f.name.ru)+","+q(f.name.en)+","+q(f.ru)+","+q(f.en)+"]"; first=false; } o+="],\"all\":["; first=true;
+    if (!h.finds.empty()) { for (const auto& f:h.finds) { o+=std::string(first ? "" : ",")+"{\"id\":"+q(f.id)+",\"kind\":"+q(f.kind); first=false; if (f.year<nation::kNever) o+=",\"year\":"+std::to_string(std::lround(f.year)); o+=",\"ru\":"+q(f.ru)+",\"en\":"+q(f.en)+",\"needs\":["; bool one=true; for (const auto& n:f.needs) { o+=(one ? "" : ",")+q(n); one=false; } o+="]"; if (!f.whyRu.empty()) o+=",\"why\":["+q(f.whyRu)+","+q(f.whyEn)+"]"; if (!f.overRu.empty()) o+=",\"over\":["+q(f.overRu)+","+q(f.overEn)+"]"; o+="}"; } return o+"]}"; }
     for (const auto& t:h.work.all) { o+=std::string(first ? "" : ",")+"{\"id\":"+q(t.id)+",\"branch\":"+q(nation::kBranchNames[std::size_t(t.branch)])+",\"state\":"+q(nation::kStateNames[std::size_t(t.state)]); first=false; const double year=h.since[std::size_t(t.era)];
         if (t.state>nation::State::Spare && year<nation::kNever && t.branch!=nation::Branch::Star) o+=",\"year\":"+std::to_string(std::lround(year)); o+=",\"ru\":"+q(t.name.ru)+",\"en\":"+q(t.name.en)+",\"why\":["+q(t.ru)+","+q(t.en)+"],\"needs\":["; bool one=true; for (const char* n:t.needs) { o+=(one ? "" : ",")+q(n); one=false; } o+="],\"instead\":"+q(t.instead)+"}"; }
     o+="],\"branches\":["; for (std::size_t i=0;i<std::size_t(nation::kBranches);++i) o+=std::string(i ? "," : "")+"["+q(nation::kBranchNames[i])+","+q(nation::kBranchSaid[i].ru)+","+q(nation::kBranchSaid[i].en)+"]"; return o+"]}";

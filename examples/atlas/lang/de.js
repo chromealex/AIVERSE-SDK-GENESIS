@@ -502,6 +502,7 @@ GENESIS_LANG({
 "больше всего силы дают полотна у звезды":"die meiste Kraft kommt von Segeln um den Stern",
 "силу даёт солнце":"ihre Kraft kommt von der Sonne",
 "силу даёт ветер":"ihre Kraft kommt vom Wind",
+"силу дают течения":"ihre Kraft kommt von Strömungen",
 "силу дают реки":"ihre Kraft kommt von Flüssen",
 "силу даёт жар недр":"ihre Kraft kommt aus der Wärme der Tiefe",
 "силу даёт топливо":"ihre Kraft kommt aus Brennstoff",

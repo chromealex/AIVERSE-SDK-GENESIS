@@ -29,7 +29,9 @@ inline double worked(double living) { return std::min(1.,.03*dmath::exp(.4054651
 inline Field field(const nation::Ground& g, double landM2, double areaM2, int way, bool sea, double living, double foodW, double soil=1) {
     Field f; const bool sown=way&Sown, led=way&Led, lamp=way&Lamp, beast=way&Beast; const auto deny=[&](No n) { if (f.no==No::None) f.no=n; };
     if ((led && (!sown || sea || lamp)) || (lamp && (!sown || sea || beast)) || (beast && (sown || sea))) { f.no=No::Senseless; return f; }
-    const double light=1361*g.flux/4*(1-.6*g.cloud), plant=light*kLeaf;      // W/m2 that become plant where water and warmth are enough
+    const double light=g.sunW(), plant=light*kLeaf;      // W/m2 that become plant where water and warmth are enough
+    if (g.abode!=nation::Abode::Land && (sea || led || beast)) { f.no=No::Absent; return f; }      // all about them is one place, and nothing there grazes on grass
+    if (g.wildFed>0 && !lamp) { f.most=sown ? g.mostFed : g.wildFed; if (f.most<=0) deny(No::Absent); f.living=sown ? 1 : 0; f.work=sown ? .2+.3 : 0; return f; }      // nets hung into rising water: a barn and the ropes
     if (!sown && !beast) {      // gathered: one part in a thousand can be eaten, one in a hundred is found in time. The shore is found better and feeds those who stand on it even where the land is bare.
         f.most=(landM2*.35*g.grow+g.sea*areaM2*.05*.02)*plant*1e-5/foodW; if (sea) f.most=g.sea*areaM2*.05*.4*plant*1e-5/foodW; if (g.grow<.02 && g.sea<=0) deny(No::Absent); if (sea && g.sea<.02) deny(No::Absent); f.living=sea ? 2 : 0; return f;
     }
