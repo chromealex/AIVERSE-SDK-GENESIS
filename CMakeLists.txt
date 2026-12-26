@@ -119,6 +119,10 @@ add_test(NAME morph_sheet COMMAND morph_sheet "${CMAKE_SOURCE_DIR}/morphospace/r
 add_executable(animate tests/Animate.cpp)
 target_include_directories(animate PRIVATE src)
 add_test(NAME animate COMMAND animate)
+# A people out of the tree of its own planet (src/Becoming.h, docs/becoming.md).
+add_executable(becoming tests/Becoming.cpp)
+target_include_directories(becoming PRIVATE src)
+add_test(NAME becoming COMMAND becoming)
 # Whether a body made of bones and muscle moves, how fast and at what price, against living animals (src/Locomotion.h, docs/locomotion.md).
 add_executable(locomotion tests/Locomotion.cpp)
 target_include_directories(locomotion PRIVATE src)
@@ -165,7 +169,7 @@ set(files MorphRepair.h Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome
 # The body plans against Earth data (docs/body-validation.md).
 list(APPEND files BodyValidation.h)
 # Bodies grown from genes and chosen by their planet (docs/descent.md).
-list(APPEND files Soma.h Embryo.h Descent.h Flesh.h Becoming.h)
+list(APPEND files Soma.h Embryo.h Descent.h Flesh.h)
 list(APPEND files History.h)
 list(APPEND files Atlas.h)
 # Can the finished body live on its planet: bones, muscles, flight, heat, stance (docs/mechanics.md).
