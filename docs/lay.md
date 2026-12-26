@@ -30,10 +30,10 @@ The first line misses. With beds beside the house where ground is cheap, and mak
 
 | | Aera, they fly | Vihor, they walk |
 |---|---|---|
-| heads asked for, with a bed | 60,000, 60,002 | 40,000, 39,770 |
-| houses, all that stands | 1230, 3066 | 862, 1135 |
-| heads a hectare | 1148 | about 450 |
-| ground, times what the houses cover | 5.2 | 2.4 |
+| heads asked for, with a bed | 60,000, 60,002 | 40,000, 39,906 |
+| houses, all that stands | 1230, 3066 | 863, 1129 |
+| heads a hectare | 1148 | 470 |
+| ground, times what the houses cover | 5.2 | 2.3 |
 | yards | 540 | none pays once water and heat come by pipe |
 
 Between the houses stand the shafts, stalls, stacks and heaps of `Street.h` and the yards of `Yard.h`, as many as pay and as find room. The hall, the houses of rites, the courts, the treasury and the seat of power come from `Civic.h`. The ways of Vihor are those `Trips.h` gives for its people (`Also::given`); those of Aera are still guesses. A straight edge of a town is no mistake: between two quick roads the line of equal hours is straight.
