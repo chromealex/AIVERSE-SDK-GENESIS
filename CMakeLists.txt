@@ -1140,6 +1140,10 @@ if(TARGET world_made)
     set_tests_properties(world_made_film_skin PROPERTIES FIXTURES_REQUIRED film_bodies TIMEOUT 1200)
 endif()
 # The diver and the schools of fish (docs/sea.md).
+add_executable(world_hearing examples/world/hearing_check.cpp)      # what stands round an ear (docs/sound.md)
+target_include_directories(world_hearing PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_hearing COMMAND world_hearing)
+
 add_executable(world_sea examples/world/sea_check.cpp)
 target_include_directories(world_sea PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_sea COMMAND world_sea)

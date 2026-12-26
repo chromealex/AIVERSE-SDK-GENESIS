@@ -1319,13 +1319,13 @@ public:
     hearing::Land heardLand(int body) { const double R=space.bodies[std::size_t(body)].radius; return {[this,body,R](Vec d, double& h, double& sea) { sea=-1; if (!ground.height(body,d,R,h,extra[std::size_t(body)].sea ? &sea : nullptr)) return false; return true; },
         [this,body](Vec from, Vec way, double far) { double t=-1; for (const auto& l:layers) if (l.get()!=herd) if (const double q=l->solidHit(body,from,way,t>0 ? t : far);q>0) t=q; return t; }}; }
     hearing::Round about_; double heardAt_=-1e9; int heardOn_=-1; Vec heardFrom_; double woods_=0, snowy_=0;
-    /// The body; the axes of the camera in those of the body: right, up, back; the eye, m; metres over the ground, metres under water (0: over it), wood round about 0..1, snow 0..1; then, two times a second at most: metres to a roof,
+    /// The body; the axes of the camera in those of the body: right, up, back; the eye, m; metres over the ground, metres under water (0: over it), wood round about 0..1, snow 0..1; then, two times a second at most: metres to a roof, how far the nearest water lies below the eye,
     /// and for eight ways from north to east: metres to a wall, to a slope, how high it is, to the sea; -1: none. Empty over a sphere nobody is near.
     std::vector<double> ear() {
         std::vector<double> o; if (views.empty() || home_<0) return o; const int b=home_; const auto& f=views[std::size_t(b)].frame; const auto v=camera.view(); const double R=space.bodies[std::size_t(b)].radius; if (length(f.eye)-R>2e4) return o;
         if (heardOn_!=b || seconds-heardAt_>2 || (seconds-heardAt_>.5 && length(f.eye-heardFrom_)>4)) { heardAt_=seconds; heardOn_=b; heardFrom_=f.eye; about_=hearing::round(heardLand(b),f.eye,R); const Vec d=normalize(f.eye); std::vector<Boulder> trunks; for (const auto& l:layers) l->stands(b,f.eye,60,3,trunks); double crowns=0; for (const auto& t:trunks) crowns+=.04*t.tall*t.tall; woods_=std::min(crowns/3600,1.);      // GIVEN(crown): a fifth of its height to a side; by the kind of tree
             snowy_=std::max(double(views[std::size_t(b)].air.block.season.x),ground.white(b,d)); }
-        o.push_back(b); for (int k=0;k<3;++k) { const Vec a=f.toBodyAxis({v.at(k,0),v.at(k,1),v.at(k,2)}); o.insert(o.end(),{a.x,a.y,a.z}); } o.insert(o.end(),{f.eye.x,f.eye.y,f.eye.z,about_.over,submerged ? std::max(.01,-altitude) : 0,woods_,snowy_,about_.roof});
+        o.push_back(b); for (int k=0;k<3;++k) { const Vec a=f.toBodyAxis({v.at(k,0),v.at(k,1),v.at(k,2)}); o.insert(o.end(),{a.x,a.y,a.z}); } o.insert(o.end(),{f.eye.x,f.eye.y,f.eye.z,about_.over,submerged ? std::max(.01,-altitude) : 0,woods_,snowy_,about_.roof,about_.brink});
         for (const auto& w:about_.ways) o.insert(o.end(),{w.wall,w.hill,w.high,w.water}); return o; }
     /// Great things that go on sounding, eight numbers each: 1 an aircraft, 2 a train, 3 the last lightning, 4 a tornado, 5 a rocket; its number (of a lightning: seconds since it); where from the eye, m, in the axes of the body; metres long; m/s; 0..1: does it burn.
     std::vector<double> sources() {

@@ -341,9 +341,9 @@ function place(v){
   if(raw){const id=s.craft;s.craft=undefined;if(id){s.altitude=raw.altitude;if(!/^flight-/.test(id))s.craft=raw.distance;}return s;}
   const at=parts.find(x=>x.guest&&x.guest.held),g=at&&at.guest,c=g&&g.held;s.craft=c&&(c.group==='orbit'||c.live)&&at.cam?at.cam.dist*(g.unit||1):undefined;return s;
 }
-// The sea from the land: which way its water is, by the eight ways of Hearing.h, the nearer the more it counts; null: none is near.
+// The sea from the land: which way its water is, by the eight ways of Hearing.h, the nearer the more it counts, and as far down as its face lies; null: none is near.
 let shore=()=>null;
-function towards(e,compass){let near=1e9;const sum=[0,0,0];(e&&e.ways||[]).forEach((w,k)=>{if(!(w.water>0&&w.water<1500))return;near=Math.min(near,w.water);const c=compass(e,k);for(let i=0;i<3;i++)sum[i]+=c[i]/w.water;});const l=Math.hypot(...sum);return near<1e9&&l>0?sum.map(x=>x/l*near):null;}
+function towards(e,compass){let near=1e9;const sum=[0,0,0];(e&&e.ways||[]).forEach((w,k)=>{if(!(w.water>0&&w.water<1500))return;near=Math.min(near,w.water);const c=compass(e,k);for(let i=0;i<3;i++)sum[i]+=c[i]/w.water;});const l=Math.hypot(...sum);if(!(near<1e9&&l>0))return null;const r=Math.hypot(...e.eye)||1,down=e.brink||0;return sum.map((x,i)=>x/l*near-e.eye[i]/r*down);}
 const api={towards,heard,homely,voice,carried,pick,place,beside,hole,caught,air,wind,waves,slowed,star,pulsar,make:MAKE,loop,RATE,FILES,KINDS,FASTER};
 if(typeof module!=='undefined'){module.exports=api;return;}
 window.GenesisSound=api;shore=()=>ear&&window.GenesisSpace?towards(ear,window.GenesisSpace.compass):null;
@@ -394,7 +394,7 @@ const carries=()=>!!stuff&&(stuff.water||stuff.bar*101325>THIN);
 const muffled=at=>{const f=space&&space.scene;if(!f||!f.muffled||!ear||ear.body<0)return {over:0,wall:-1};try{return f.muffled(at);}catch(e){return {over:0,wall:-1};}};
 function stand(want){
   for(const [id,s] of spots_)if(!want.has(id)){spots_.delete(id);if(s.stop)s.stop(1.6);else s.gone=true;}
-  for(const [id,l] of want){const s=spots_.get(id);if(s){if(s.move)s.move(l.at,l.gain);continue;}
+  for(const [id,l] of want){const s=spots_.get(id);if(s){if(s.move){s.move(l.at,l.gain);if(!l.given)Object.assign(s.way,muffled(l.at));}continue;}
     const wait={};spots_.set(id,wait);sample(l).then(b=>{if(wait.gone||!on||!space)return;const live=space.play(b,{at:l.at,loud:l.gain,reach:l.given?1e9:l.reach||3,hz:l.hz||120,loop:true,late:false,...muffled(l.at)});if(live)spots_.set(id,live);else spots_.delete(id);}).catch(e=>{console.warn(e);spots_.delete(id);});}
 }
 // Machines of the Earth of today: the three that are heard best. Each is a layer with a place of its own. GIVEN(machines): an aircraft is half as loud at 150 m as beside it, a train at 25; by what their engines burn.

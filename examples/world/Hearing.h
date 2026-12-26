@@ -21,7 +21,8 @@ struct Land {
 inline constexpr int kWays=8;
 /// What lies one way, all in metres: wall: to a house or a rock; hill: to the foot of a slope that throws sound back, and how high it is over the ear; water: to the sea. -1: none.
 struct Way { double wall=-1, hill=-1, high=0, water=-1; };
-struct Round { double over=0, roof=-1; std::array<Way,kWays> ways{}; };
+/// brink: how far the face of the nearest water lies below the ear, m: from a cliff the surf is heard from down there; 0: no water about.
+struct Round { double over=0, roof=-1, brink=0; std::array<Way,kWays> ways{}; };
 
 /// The ways go round from north to east, an eighth of a turn each.
 inline Vec compass(Vec up, int k) { const Vec east=planet::normalize(planet::cross(std::fabs(up.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up)), north=planet::cross(up,east); const double a=k*2*planet::kPi/kWays; return north*std::cos(a)+east*std::sin(a); }
@@ -30,8 +31,8 @@ inline Vec compass(Vec up, int k) { const Vec east=planet::normalize(planet::cro
 inline Round round(const Land& land, Vec eye, double R) {
     Round o; const double r=planet::length(eye); const Vec up=eye*(1/r); double h=0, sea=-1; if (!land.height(up,h,sea)) return o; o.over=r-R-h;
     if (land.solid) o.roof=land.solid(eye,up,60);
-    for (int k=0;k<kWays;++k) { auto& w=o.ways[std::size_t(k)]; const Vec way=compass(up,k); if (land.solid) w.wall=land.solid(eye,way,120);
-        double before=h, at=0, best=0; for (int i=0;i<16;++i) { const double d=25*std::pow(1.42,i); double g=0, s=-1; if (!land.height(planet::normalize(up+way*(d/r)),g,s)) break; if (s>0 && w.water<0) w.water=d;
+    double shore=1e9; for (int k=0;k<kWays;++k) { auto& w=o.ways[std::size_t(k)]; const Vec way=compass(up,k); if (land.solid) w.wall=land.solid(eye,way,120);
+        double before=h, at=0, best=0; for (int i=0;i<16;++i) { const double d=25*std::pow(1.42,i); double g=0, s=-1; if (!land.height(planet::normalize(up+way*(d/r)),g,s)) break; if (s>0 && w.water<0) { w.water=d; if (d<shore) { shore=d; o.brink=r-R-g-s; } }
             const double rise=(g-before)/(d-at), high=g+R-r-d*d/(2*R); if (rise>.5 && high>15 && high/d>best) { best=high/d; w.hill=at+(d-at)*.5; w.high=high; } before=g; at=d; } }
     return o;
 }
