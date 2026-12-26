@@ -67,10 +67,11 @@ inline void Maker::raise() {
         Chain c2; c2.join=.030*H; const double hx=f.hand; c2.nodes={{m.sh+V{-o*.020*H,.004*H,0},.026*h*t,.028*h*t,chest},{m.sh+V{o*.004*H,-.012*H,0},.0290*h*t,.0320*h*t,a},{mix(m.sh,m.el,.42),.0230*h*t,.0262*h*t,a},{mix(m.sh,m.el,.86),.0180*h*t,.0200*h*t,a},{mix(m.el,m.wr,.08),.0190*h*t,.0206*h*t,b},{mix(m.el,m.wr,.30),.0196*h*t,.0226*h*t,b},{mix(m.el,m.wr,.72),.0145*h*t,.0165*h*t,b},{m.wr,.0115*h*hx,.0160*h*hx,w},{mix(m.wr,end,.55),.0120*h*hx,.0228*h*hx,w},{end,.0094*h*hx,.0238*h*hx,w}}; chains.push_back(c2); }
     if (u.tail>0) { const double T=u.tail*H, r=B; const V from{0,y(.505),-.040*H}; const V way[]{{0,0,0},{0,-.22,-.24},{0,-.52,-.42},{0,-.74,-.62},{0,-.80,-.86}}; const double w[]{.052,.043,.032,.020,.008}; Chain q; q.join=.040*H; int last=pelvis; for (int i=0;i<5;++i) { const V a=from+way[i]*T; if (i && i<4) { last=bone("tail"+std::to_string(tails_.size()),from+way[i-1]*T,last); tails_.push_back(last); } q.nodes.push_back({a,w[i]*r*h,w[i]*r*h,last}); } chains.push_back(q); }
     for (int i=0;i<2*g.wings;++i) { const double o=i%2 ? -1 : 1; wings_.push_back(bone("vane"+std::to_string(i/2)+(i%2 ? "r" : "l"),{o*.030*H,y(i<2 ? .800 : .755),-.050*H},chest)); }
+    if (u.wild.on()) wildFlesh();
 }
 
 inline void Maker::parts() {
-    const Stand& u=f.own; const bool boots=u.wear.boots; Dice d(g.seed^0x5ea7);
+    const Stand& u=f.own; if (u.wild.on()) { paws(); return; } const bool boots=u.wear.boots; Dice d(g.seed^0x5ea7);
     for (std::size_t i=0;i<hands.size();++i) { const Side& m=side[i]; const auto& h=hands[i]; const V across=unit(cross(m.way,m.palm)); const int n=std::max(2,f.fingers-1); const double wide=.0212*H*f.hand*(g.guise==Child ? .94 : 1), r=std::min(wide/n*1.06,.0100*H); const V ahead=across.z>0 ? across : across*-1;
         for (int k=0;k<n;++k) { const double q=n>1 ? 1-2.*k/(n-1) : 0, long_=h.size*(1-.20*std::pow(q-.15,2.)); digit(h.at+ahead*(q*(wide-r*.35))-m.way*(h.size*.07*q*q),m.way+ahead*(q*(u.web>0 ? .10 : .03)),m.palm*.42,long_,r*.94,{m.hand,m.near,m.far},230,.90); }
         digit(m.wr+m.way*(g.arm*.040)+ahead*(wide*.62)+m.palm*(.004*H),m.way*.78+ahead*.62+m.palm*.30,m.way*.42,h.size*.80,r*1.10,{m.hand},230,.90); }
