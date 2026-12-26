@@ -93,8 +93,21 @@ void steady() {
     }
     const double half[4]={5,16,50,160}, zero[4]{}; check(!SunShade::lags({},half,zero,zero,4,2048,1),"nothing moves: no copies",0);
 }
+/// Tiles come in and sink to their own heights (Ground::kTurn), and three maps out of four wait for their turn: none that waits holds the ground more than a texel or so off. Ground at rest costs nothing.
+void sinking() {
+    for (const double deep:{.05,1.,30.}) for (const double fps:{60.,15.}) {
+        const double half[4]={.35,2.7,20.8,160}; double old[4]{}, held[4]={deep,deep,deep,deep}, worst[4]{}; int extra=0, rest=0; double before=deep;
+        for (int n=1;n<int(fps*4);++n) {
+            const double t=n/fps, high=t<1.5 ? deep*std::exp(-t/.22) : 0; std::vector<SunShade::Stir> all; if (before!=high) all.push_back({1.,before-high}); before=high;
+            const unsigned late=SunShade::late(all,half,old,2048,4), due=1u|1u<<(1+n%3)|late; for (int i=0;i<4;++i) { if (due>>i&1) { held[i]=high; old[i]=0; } worst[i]=std::max(worst[i],std::fabs(held[i]-high)-2*half[i]/2048-6e-4); }
+            (t<1.6 ? extra : rest)+=late!=0;
+        }
+        const std::string name="ground that sinks "+std::to_string(deep).substr(0,5)+" m, "+std::to_string(int(fps))+" pictures a second"; check(worst[0]<=0 && worst[1]<=0 && worst[2]<=0 && worst[3]<=0,name+": a map that waits is off by more than a texel, m",*std::max_element(worst,worst+4)); check(extra>0 && !rest,name+": pictures with more maps once it lies still",rest);
+    }
+    double old[4]{}; const double half[4]={.35,2.7,20.8,160}; check(SunShade::late({{100,5}},half,old,2048,4)==8,"ground that moves a hundred metres off is only in the widest map",old[3]);
+}
 }
 
 int main() { const auto air=[](double gas, double gasM, double haze, double hazeM) { AirModel m; m.rayleighPermille=gas; m.rayleighHeightM=gasM; m.miePermille=haze; m.mieHeightM=hazeM; return m.veils(); };
     check(air(1000,8000,1000,1200) && air(19,10282,1620,7217),"the air of the Earth and the dust of Mars are seen",1); check(!air(0,14927,120,2239) && !air(0,8000,0,1200),"the trace of haze over a bare rock is not",0);
-    steady(); heights(false); heights(true); std::printf(failed ? "%d failed\n" : "all good\n",failed); return failed!=0; }
+    steady(); sinking(); heights(false); heights(true); std::printf(failed ? "%d failed\n" : "all good\n",failed); return failed!=0; }
