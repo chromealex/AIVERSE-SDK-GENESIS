@@ -114,4 +114,16 @@ inline Across across(const Place& p, double m2a, double m2b, double high, double
     const auto way=[&](double climb) { return 2*(30+2*climb/lift)/3600; }; const double deep=std::max(span/16,1.2), load=wide*(3000+1500*s.gravity/9.81), pull=load*span*span/8/deep; double least=1e300, kg=0; for (const auto& h:s.have) { if (h.pull<=0 && h.press<=0) continue; const double a=1.6*pull/std::max(std::min(h.press,h.pull>0 ? h.pull : h.press*.1),1.)*2.4, w=a*span*h.dense, c=w*h.hours; if (c<least) { least=c; kg=w; } }
     const double one=(least*(1+high/2/p.hoist)+span*(2*wide+6)*s.face*.6+span*wide*(200*s.cover.hours+s.fit))*rate; for (int n=1;n<=9;++n) { const double saves=trips*(way(high/2)-way(high/(4*n)))-n*one; if (saves>best.saves) best={n,kg,saves}; } return best;
 }
+/// What such a way looks like. wide, high: metres inside. deep: how far the beam under the floor reaches down in the middle, 0: the walls of the tube bear it alone. rod: metres across the lower chord. field: metres between two struts.
+struct Way { double wide=2, high=2.8, deep=0, rod=.1, field=4; };
+/// people: who cross it in the busiest hour. A beam as high as it is long would need no stuff in its chords and all of it in its web: least weight of both lies between. The walls bear as far as they can, and only what is left hangs below.
+inline Way way(const Place& p, double span, double people) {
+    const auto& s=p.site; Way w; const double body=.30*s.tallM; w.wide=std::max(4*body,people/3600/.6*1.2); w.high=1.65*s.tallM;      // two pass each other with all they carry; six in ten seconds go through a metre of width. GIVEN(way-crowd): Fruin's walkways at an easy pace
+    const tall::Stuff* best=nullptr; double least=1e300; for (const auto& h:s.have) if (h.pull>0 && h.press>0) { const double c=h.hours*h.dense/std::min(h.pull,h.press); if (c<least) { least=c; best=&h; } } if (!best) return w;
+    const double load=w.wide*(3000+1500*s.gravity/9.81), moment=load*span*span/8*1.6; const auto chords=[&](double D) { return 2*moment/D/(std::min(best->pull,best->press)*.42); };      // m2 of both chords together
+    // The web of a truss: struts and ties at half a right angle, as heavy as the shear needs or as their length asks so that they do not bow.
+    double D=w.high, top=1e300; for (double d=w.high*.5;d<span/3+w.high;d*=1.04) { const double shear=load*span/4*1.6, strut=std::max(shear*1.42/(best->press*.42),std::pow(d*1.42/60,2)*.5)*1.42*2, all=chords(d)*.67+strut; if (all<top) { top=all; D=d; } }
+    // Who walks there feels it swing where it bends more than a four hundredth: that asks for depth as well.
+    D=std::max(D,span*5/24*400*std::min(best->pull,best->press)*.42/1.6/std::max(best->stiff*1e9,1e8)); w.deep=std::max(0.,D-w.high); if (w.deep<.6) w.deep=0; w.rod=std::clamp(std::sqrt(chords(std::max(D,w.high))/2/2),.08,1.2); w.field=std::max(w.high,D*.9); return w;
+}
 } // namespace aiverse::genesis::rise

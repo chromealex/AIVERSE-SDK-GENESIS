@@ -1383,6 +1383,11 @@ add_executable(storeys tests/Storeys.cpp)
 target_include_directories(storeys PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME storeys COMMAND storeys)
 set_tests_properties(storeys PROPERTIES TIMEOUT 120)
+# What stands on roofs, and ways from tower to tower (src/Roofs.h, src/Rise.h, docs/facade.md).
+add_executable(roofs tests/Roofs.cpp)
+target_include_directories(roofs PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME roofs COMMAND roofs)
+set_tests_properties(roofs PROPERTIES TIMEOUT 120)
 
 # What stands free, as a smooth outline from the ground to the top, and the low houses between (src/Rise.h, docs/tall.md).
 add_executable(rise tests/Rise.cpp)

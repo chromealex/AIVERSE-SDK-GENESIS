@@ -1,0 +1,17 @@
+// What stands on roofs (src/Roofs.h) and what a way from tower to tower looks like (way() of src/Rise.h): whether both answer as they should to heat, to light, to the price of power and of room, to how far it is and to how many cross.
+//   c++ -std=c++20 -O2 -Isrc tests/Roofs.cpp -o roofs && ./roofs
+#include "Rise.h"
+#include "Roofs.h"
+#include <cstdio>
+
+using namespace aiverse::genesis;
+namespace { int bad=0; void check(bool ok, const char* what, double a=0, double b=0) { if (!ok) { ++bad; std::printf("FAIL %s: %g, %g\n",what,a,b); } } }
+int main() {
+    { using namespace facade; Place p; p.coats={{{.45,.43,.40},1,60,.4}}; const auto tell=[](const char* n, const Place& q) { const auto l=look(q); const auto r=roofs(q,l); std::printf("%-22s a head of %.2f m every %.0f m, %.1f m/s; wheels %.1f and %.1f m2 for 10,000 m2, each %.1f m; %.1f m3 of water, over %.0f m; plates %.2f, beds %.2f (alone %.2f), a plate brings %.1f h\n",n,r.shaftM,r.everyM,r.draftMps,r.lived*1e4,r.darkM2*1e4,r.fanM,r.tankM3*1e4,r.mainsM,r.sun,r.garden,l.garden.roof,r.plate); return r; };
+      const auto ours=tell("the Earth",p); auto q=p; q.sky.warmC=34; q.sky.coldC=26; q.sky.latDeg=10; const auto hot=tell("hot",q); q=p; q.sky.light=.2; const auto dim=tell("a dim star",q); q=p; q.mjHours=.0003; const auto cheap=tell("power for nothing",q); q=p; q.pumps=false; const auto early=tell("before the pumps",q); q=p; q.sky.gravity=20; const auto heavy=tell("twice as heavy",q); q=p; q.floor=12; const auto dear=tell("dear floor",q); q=p; q.folk.charm=.4; const auto fond=tell("who love green",q);
+      check(hot.lived>ours.lived,"heat asks for more wheels",hot.lived,ours.lived); check(dim.plate<ours.plate*.2,"little light, little power",dim.plate,ours.plate); q=p; q.sky.light=.1; check(roofs(q,look(q)).sun==0,"and at last no plates"); check(cheap.garden>=ours.garden && cheap.plate<ours.plate,"where power is cheap the beds win",cheap.garden,ours.garden); check(early.sun==0,"no plates before there is current",early.sun); check(heavy.mainsM<ours.mainsM*.6,"weight holds the water down",heavy.mainsM,ours.mainsM); check(dear.draftMps>=ours.draftMps && dear.shaftM<=ours.shaftM+1e-9,"dear floor, narrow shafts",dear.shaftM,ours.shaftM); check(fond.garden>ours.garden,"who loves green has more of it",fond.garden,ours.garden);
+      for (const auto* r:{&ours,&hot,&dim,&cheap,&early,&heavy,&dear,&fond}) check(r->sun>=0 && r->garden>=0 && r->sun+r->garden<=1 && r->shaftM>.5 && r->shaftM<4 && r->everyM>=12 && r->everyM<=90,"a roof is a roof",r->sun,r->garden); }
+    { rise::Place p; using K=fabric::Kind; p.site.have={tall::stuff(K::Metal,.002),tall::stuff(K::Reinforced,.002)}; rise::Way was; for (const double L:{20.,40.,80.,120.,180.,250.}) { const auto w=rise::way(p,L,300); std::printf("%3.0f m: %.1f by %.1f m inside, %.1f m of beam below, a chord of %.2f m, struts every %.1f m\n",L,w.wide,w.high,w.deep,w.rod,w.field); check(w.deep>=was.deep && w.rod>0,"farther, deeper",w.deep,was.deep); was=w; }
+      check(rise::way(p,20,300).deep==0,"over a short one the walls bear"); check(was.deep>3 && was.deep<30,"over a long one a truss hangs below",was.deep); const auto many=rise::way(p,80,12000), few=rise::way(p,80,300); check(many.wide>few.wide*1.5,"many ask for width",many.wide,few.wide); p.site.gravity=25; check(rise::way(p,80,300).rod>few.rod,"weight tells",few.rod); }
+    std::printf("%d faults\n",bad); return bad!=0;
+}
