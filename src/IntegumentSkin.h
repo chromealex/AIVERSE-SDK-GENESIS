@@ -17,8 +17,8 @@ struct Folds {
 };
 } // namespace detail
 
-/// Paints a grown body (make() above) and gives every piece of it its place in the pictures. size: their side, 1024 for a desktop, 512 for a phone.
-inline Skin paint(Made& m, const Form& f, int size=1024) {
+/// Paints a grown body (make() above) and gives every piece of it its place in the pictures. size: their side, 1024 for a desktop, 512 for a phone. tall: takes the height of the skin, metres, 0 where there is none.
+inline Skin paint(Made& m, const Form& f, int size=1024, std::vector<float>* tall=nullptr) {
     using namespace detail; using creature::Sheet; using creature::Point; Body& b=m.body; const auto& G=b.genome; const Cut& near=m.cuts[0]; const auto& mesh=b.copies[0][0]; const std::size_t n=near.corners.size();
     // A place for every chart, among the horns, lids and plates.
     Body t; t.genome=b.genome; t.size=b.size; t.eyes=b.eyes; t.nostrils=b.nostrils; t.mouth=b.mouth; t.headAt=b.headAt; t.eye=b.eye; std::vector<int> of; t.copies.resize(1); auto& all=t.copies[0]; for (std::size_t c=0;c<m.charts.size();++c) { const auto& q=m.charts[c]; if (q.like>=0 || q.long_<=0) continue; Sheet s; s.limb=creature::detail::kMesh; s.rows=s.cols=2; s.points.resize(4); for (auto& p:s.points) p.p={1e6*double(c+1),0,0}; s.long_=q.long_; s.round=q.round; of.push_back(int(c)); all.push_back(std::move(s)); }
@@ -54,8 +54,9 @@ inline Skin paint(Made& m, const Form& f, int size=1024) {
         // The coarse copies cut their corners over what no fine face covers: the rest of the place takes the colour next to it.
         const auto spread=[&](std::size_t at, std::size_t from) { if (used[at] || !used[from]) return; used[at]=2; high[at]=high[from]; for (int c4=0;c4<4;++c4) { o.colour[at*4+std::size_t(c4)]=o.colour[from*4+std::size_t(c4)]; o.orm[at*4+std::size_t(c4)]=o.orm[from*4+std::size_t(c4)]; } o.normal[at*4]=o.normal[at*4+1]=128; o.normal[at*4+2]=o.normal[at*4+3]=255; };
         for (int y=0;y<h;++y) for (int x=0;x<w;++x) { if (x) spread(to(x,y),to(x-1,y)); if (y) spread(to(x,y),to(x,y-1)); } for (int y=h-1;y>=0;--y) for (int x=w-1;x>=0;--x) { if (x+1<w) spread(to(x,y),to(x+1,y)); if (y+1<h) spread(to(x,y),to(x,y+1)); }
+        if (tall) for (int y=0;y<h;++y) for (int x=0;x<w;++x) (*tall)[to(x,y)]=high[to(x,y)];
     };
-    Skin o=creature::paint(t,size,draw); b.canvas=size;
+    if (tall) tall->assign(std::size_t(size)*std::size_t(size),0); Skin o=creature::paint(t,size,draw); b.canvas=size;
     // Every piece of every copy looks at its place.
     for (std::size_t i=0;i<of.size();++i) { auto& q=m.charts[std::size_t(of[i])]; const auto& s=all[i]; q.x=s.x; q.y=s.y; q.w=s.w; q.h=s.h; } for (auto& q:m.charts) if (q.like>=0) { const auto& w=m.charts[std::size_t(q.like)]; q.x=w.x; q.y=w.y; q.w=w.w; q.h=w.h; }
     const auto sit=[](Sheet& s, const Sheet& from) { s.x=from.x; s.y=from.y; s.w=from.w; s.h=from.h; };
