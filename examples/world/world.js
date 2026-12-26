@@ -1532,6 +1532,9 @@ async function mount(canvas, o) {
       const p = await this.sound(id, true, bed => ({ depth: Math.min(bed - 180, 240), look: -2 })); if (!p) return false;
       for (let k = 0; k < 300; k++) { if (this.state().body === id && this.under && M._world_leviathan_call(which)) return p; await new Promise(ok => setTimeout(ok, 100)); } return false;
     },
+    /// The tide of the sea at the camera: {now, high: metres over the mean sea now and at the most in the last six hours, ready: is its wave worked out, open: metres it would rise in open water, by: [{id, metres}] who raises it,
+    /// at(jd): metres here at another date}; null: no sea here or nobody who pulls at it. docs/tides.md
+    get seaTide() { const p = M._world_sea_tide() >> 3, s = M.HEAPF64.slice(p, p + 17); return s[0] ? { now: s[1], high: s[2], ready: !!s[3], open: s[4], by: [0, 1, 2, 3, 4, 5].filter(i => s[5 + i * 2] >= 0).map(i => ({ id: names[s[5 + i * 2]], metres: s[6 + i * 2] })), at: jd => M._world_sea_tide_at(jd) } : null; },
     /// The giant that is near: {name, plan, length, metres to its skin, calls: how many times it has raised its voice, state: 'comes', 'beside', 'leaves'}; null: none. leviathans: how many kinds live in the sea at hand.
     get giant() { const p = M._world_leviathan() >> 3, s = M.HEAPF64; return s[p + 1] ? { name: ['Громада', 'Лента', 'Колокол'][s[p + 2]], plan: s[p + 2], length: s[p + 3], metres: s[p + 4], calls: s[p + 5], state: ['', 'comes', 'beside', 'leaves'][s[p + 6]] } : null; },
     get leviathans() { return M.HEAPF64[M._world_leviathan() >> 3]; },

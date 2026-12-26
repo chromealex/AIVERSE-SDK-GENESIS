@@ -65,6 +65,9 @@ public:
         if (!brook_ || std::fabs(level-base_)>25) { brook_=true; polar_=false; base_=level; model_=still_; model_.level=level; model_.windMS=std::min(still_.windMS,1.2); sea_->set(model_.engine()); }
         model_.level=level;
     }
+    /// The tide lifts the whole of it by so many metres (Tide.h). As with a river the engine is told of it as an eye that goes down and ground that sinks: its waves run on, and what it knows of the bed
+    /// follows a place at a time.
+    void tide(double metres) { if (!brook_) model_.level=still_.level+metres; }
     // The picture of a beach lies on a mesh a hand over the sand, drawn nearer to the eye by a share of the way to the still sea. An eye close to the sand lost the mesh over or behind itself, and the wet sand ended
     // round it in a line: there the mesh lies lower, comes nearer by a share of its own way, and what is too near goes away from the eye along its own ray, so that nothing moves in the picture.
     static constexpr const char* kLow=R"(
@@ -116,7 +119,7 @@ vec4 softSwash_(vec2 q,float z,vec2 rise,float surf,float pix,out vec2 slip){
             "vec3 seaSky(vec3 d,vec3 s,float at){ vec3 p=vec3(0.,aSize.x+at,0.), L, T; airWalk(p,d,s,0.,max(hit(p,d,aSize.y).y,0.),24,L,T); return L+vec3(.0007,.0009,.0013)*smoothstep(.02,-.14,s.y); }\n"
             // Last, for it wraps words the lines above use.
             "\n#ifdef SEA_FRAGMENT\n"+Whirl::kSurface+"#undef skyAt\n#define skyAt(R,u,l) (whirlSky_(R,u,l)+seaDisc_(R,u,l))\n#define step(a,b) seaStep_(a,b)\n#define fwidth(a) seaWidth_(a)\n#endif\n"; };
-        if (heights_) h.heights=[heights=heights_](nereid::Vec d, double step) { return heights({d.x,d.y,d.z},step); };
+        if (heights_) h.heights=[this,heights=heights_](nereid::Vec d, double step) { return heights({d.x,d.y,d.z},step)-lifted(); };
         if (!sea_->init(dev,std::move(h),phone_)) return false;
         const std::string map="uniform highp sampler2D tex"+std::to_string(textures())+";\n#define ICE_MAP tex"+std::to_string(textures())+"\n";
         if (phone_ && !afar_.init(dev,"sea from afar",{std::string(kPlaceGlsl)+kView+kLensGlsl+CloudAir::glsl(1)+kAfar,1+CloudAir::kTextures,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true,true})) return false;
@@ -127,7 +130,7 @@ vec4 softSwash_(vec2 q,float z,vec2 rise,float surf,float pix,out vec2 slip){
     bool suns(gfx::Device& dev) override {
         dev.waitIdle(); sea_->shutdown(dev); shaded_.shutdown(dev); afar_.shutdown(dev); floor_.shutdown(dev); lay_.shutdown(dev); sea_=std::make_unique<nereid::NereidSea>(); sea_->instant(instant_); surf_.reset();
         if (!init(dev)) return false;
-        if (body_>=0) sea_->set(model_.engine());
+        if (body_>=0) sea_->set(told());
         return true;
     }
     void prepare(gfx::Device& dev, const Frame& f) override {
@@ -137,7 +140,7 @@ vec4 softSwash_(vec2 q,float z,vec2 rise,float surf,float pix,out vec2 slip){
         // down before that sees the plain water until it rests or is among the waves.
         const bool ready=sea_->ready(); far_=phone_ && !instant_ && thin_<=0 && (f.altitude>kFar || (!ready && !rests_ && f.altitude>kNear));
         if (far_ && (ready ? f.altitude>kFar*1.5 : !rests_)) return;
-        clear(f); drop_=brook_ ? base_-model_.level : whirl_ && whirl_->body==body_ ? -whirl_->heightAt(planet::normalize(f.eye)) : 0; if (auto* b=air_.block ? air_.block() : nullptr) { if (!brook_ && whirl_ && whirl_->body==body_) whirl_->pack(*b,f.eye+planet::normalize(f.eye)*drop_,drop_); else for (auto& v:b->whirl) v={}; }
+        clear(f); const double pit=!brook_ && whirl_ && whirl_->body==body_ ? -whirl_->heightAt(planet::normalize(f.eye)) : 0; drop_=brook_ ? base_-model_.level : pit-lifted(); if (auto* b=air_.block ? air_.block() : nullptr) { if (!brook_ && whirl_ && whirl_->body==body_) whirl_->pack(*b,f.eye+planet::normalize(f.eye)*drop_,pit); else for (auto& v:b->whirl) v={}; }
         sea_->setWaveInterval(unseen_ || within_ ? 1<<20 : phone_ ? 2 : 1);              // a phone moves the water in every second frame
         const bool small=part_<1 && !instant_ && !brook_ && !sea_->under() && !unseen_ && !within_ && f.groundDepth.valid() && f.width>7 && f.height>7 && open(f); auto s=look(f); if (small) { s.width=int(s.width*part_); s.height=int(s.height*part_); }
         sea_->prepare(dev,s); if (shoals_) surf_.settle(f.eye,f.seconds); if (unseen_ || within_) u_={}; else shade(dev,f);
@@ -148,7 +151,7 @@ vec4 softSwash_(vec2 q,float z,vec2 rise,float surf,float pix,out vec2 slip){
         if (far_) { distant(dev,f); return; }
         if (laid_) {
             const Lens l=Lens::of(f); struct { float lens[4]; float4 x, y, z; float clip[4]; float4 more; } v{}; std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=pack(l.x); v.y=pack(l.y); v.z=pack(l.z);
-            const double R=model_.radius+model_.level, high=planet::length(f.eye)+drop_-R; v.clip[2]=float(high>0 ? .3*std::sqrt(high*(2*R+high)) : 1e30);      // farther than this the edge of the water is the horizon
+            const double R=model_.radius+model_.level-lifted(), high=planet::length(f.eye)+drop_-R; v.clip[2]=float(high>0 ? .3*std::sqrt(high*(2*R+high)) : 1e30);      // farther than this the edge of the water is the horizon
             v.more=pack(planet::normalize(f.eye),high>0 ? std::sqrt(high*(2*R+high))/(R+high) : 0);
             lay_.use(dev); dev.setTexture(0,small_); dev.setTexture(1,smallDepth_); dev.setUniforms(0,&v,sizeof v); dev.draw(3); return; }
         sea_->draw(dev,look(f));
@@ -194,6 +197,9 @@ vec4 softSwash_(vec2 q,float z,vec2 rise,float surf,float pix,out vec2 slip){
     int body() const { return body_; }
 
 private:
+    /// Metres of the tide in the level; the engine's own level does not know of them.
+    double lifted() const { return brook_ ? 0 : model_.level-still_.level; }
+    nereid::SeaModel told() const { auto m=model_.engine(); m.level-=lifted(); return m; }
     static constexpr int kShade=1024;                                         // points of the map of the ice, a side
     static constexpr double kShadeHalf=170, kShadeDeep=700;                   // metres it reaches to the sides, along the light
     // Ice over a place for the waves of the engine. The map of it knows points kilometres apart, and one on land knows none: a frozen coast would
@@ -211,7 +217,7 @@ private:
     void clear(const Frame& f) {
         const double t=ice_.share && !brook_ ? std::clamp(ice_.share(planet::normalize(f.eye))/.05,0.0,1.0) : 0, now=t*t*(3-2*t);
         if (frozen_<0 || instant_) frozen_=now; else frozen_+=(now-frozen_)*std::min(1.0,f.dt*.7);
-        if (polar_ ? frozen_<.1 : frozen_>.3) { polar_=!polar_; auto m=model_.engine(); if (polar_) { m.clarity=1; m.windMS*=.55; } sea_->set(m); }
+        if (polar_ ? frozen_<.1 : frozen_>.3) { polar_=!polar_; auto m=told(); if (polar_) { m.clarity=1; m.windMS*=.55; } sea_->set(m); }
         sea_->thin(std::max(thin_,.35*frozen_));
         [&](auto& s) { if constexpr (requires { s.water({}); }) s.water({f.water.sight,{f.water.color[0],f.water.color[1],f.water.color[2]}}); }(*sea_);
     }

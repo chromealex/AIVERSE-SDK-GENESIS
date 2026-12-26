@@ -30,11 +30,11 @@ using aiverse::render::float3; using aiverse::render::mat4;
 
 class Ground {
     struct Uniforms {
-        float turn[3][4], offset[4], centre[4], across[4], along[4], misc[4], clip[16], place[4], season[4], cliff[4], beds[4];        // season: 0 none, 1 with the height, 2 frost at any height; metres of the snow line, of a unit, of its depth
+        float turn[3][4], offset[4], centre[4], across[4], along[4], misc[4], clip[16], place[4], season[4], cliff[4], tide[4], beds[4];        // tide: metres the sea stands over its mean level now, the highest of the last hours, 1 where there is a tide (Tide.h); season: 0 none, 1 with the height, 2 frost at any height; metres of the snow line, of a unit, of its depth
         // place: the eye on a lattice of 64 m, for grains of ice, and seconds for the waves of lakes; cliff: on one of 4096 m, for the beds of steep rock, and its height over the radius; beds: z: how much of a bog the tile is, in a picture from above the water (Fresh.h); x: how far the rock lies in beds that are seen in a wall
     };
     static constexpr const char* block=
-        "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_beds; };\n"
+        "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_tide; vec4 g_beds; };\n"
         "layout(location=0) in vec3 a_pos;\nlayout(location=1) in vec3 a_way;\n"
         // The parent's mesh turns into this one while the eye comes closer, so no ridge ever jumps.
         "float lifted;\n"
@@ -68,8 +68,8 @@ class Ground {
     static std::string packed(std::string s, int first) {
         const auto all=[&](const std::string& a, const std::string& b) { for (std::size_t i=0;(i=s.find(a,i))!=std::string::npos;i+=b.size()) s.replace(i,a.size(),b); };
         const std::string stack="tex"+std::to_string(first), knots="tex"+std::to_string(first+1); const bool corners=s.find("layout(location=0) in vec3 a_pos;")!=std::string::npos;
-        all("vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_beds; };\n",
-            "mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_tiles["+std::to_string(kPack*kOwn)+"]; };\n"+(corners ? "out highp float v_tile; int tileAt=0;\n" : "in highp float v_tile;\n#define tileAt int(v_tile+0.5)\n")+
+        all("vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_tide; vec4 g_beds; };\n",
+            "mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_tide; vec4 g_tiles["+std::to_string(kPack*kOwn)+"]; };\n"+(corners ? "out highp float v_tile; int tileAt=0;\n" : "in highp float v_tile;\n#define tileAt int(v_tile+0.5)\n")+
             "#define TILE(k) g_tiles[tileAt*"+std::to_string(kOwn)+"+k]\n#define g_offset TILE(0)\n#define g_centre TILE(1)\n#define g_across TILE(2)\n#define g_along TILE(3)\n#define g_misc TILE(4)\n#define g_beds TILE(6)\n");
         all("g_turn[0].w","TILE(5).x"); all("g_turn[1].w","TILE(5).y"); all("g_turn[2].w","TILE(5).z");
         all("layout(location=0) in vec3 a_pos;\nlayout(location=1) in vec3 a_way;\n","vec3 a_pos,a_way; uniform highp sampler2D "+knots+";\n"
@@ -110,7 +110,7 @@ void main() {
     }
     static std::string head() {
         return std::string(AIVERSE_GLSL_FRAME)+(Suns::many ? "#define SUNS_APART\n" : "")+airGlsl(4)+
-            "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_beds; };\n"+
+            "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_tide; vec4 g_beds; };\n"+
             pagedShadowGlsl()+sunsShade("g_offset.w")+kAcross+R"(
 in vec3 v_pos; in vec3 v_up; in vec2 v_uv; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in float v_sea; in vec4 v_season;
 layout(location=0) out vec4 o_color;
@@ -373,6 +373,10 @@ void main() {
     vec3 base=raw;       // a satellite has nothing to say here
 #else
     vec3 base=seen(raw,up);
+#endif
+#ifdef WET
+    // What the ebb has left bare is wet up to where the water last stood.
+    if(g_tide.z>0.5)base*=1.0-0.38*(1.0-smoothstep(g_tide.y-0.12,g_tide.y+0.05,-v_sea))*step(lake,0.02);
 #endif
 #ifndef VOID
     // Crowns stand out of the snow; fir trees stay dark in the deepest winter.
@@ -760,7 +764,7 @@ public:
     /// Off unless GROUND_PACKS is in the environment: in Chrome on a Mac they won no frames, and a meadow took 34 s to load instead of 15 (docs/world-viewer.md).
     static constexpr int kPack=64, kOwn=7, kRows=128, kSmaller=7;      // copies a draw (a block has 16 KB for sure), numbers of four of a tile's own, tiles in a pack, sizes of a picture
     struct Pack { gfx::TextureHandle skins, knots; std::vector<int> free; };
-    struct Copies { float turn[3][4], clip[16], place[4], season[4], cliff[4], own[kPack][kOwn][4]; };
+    struct Copies { float turn[3][4], clip[16], place[4], season[4], cliff[4], tide[4], own[kPack][kOwn][4]; };
     struct Pile { int pack, shape, sort; std::vector<const Shown*> tiles; };       // shape: which part of which mesh
     std::vector<Pack> packs_; bool packs=false; mutable std::vector<Pile> piles_; mutable std::size_t piled_=0, window_=0; mutable Copies copies_{}; std::vector<float> row_;
     bool open(gfx::Device& dev, Pack& p) {
@@ -807,7 +811,7 @@ public:
             const bool few=p.shape&8; const int part=p.shape&7; const std::uint32_t q=std::uint32_t(kMesh*kMesh/4*6)/(few ? 4 : 1); dev.setIndexBuffer(few ? rough : ib);
             for (std::size_t from=0;from<p.tiles.size();from+=kPack) {
                 const std::size_t n=std::min(p.tiles.size()-from,std::size_t(kPack)); const auto& a=p.tiles[from]->u;
-                std::memcpy(c.turn,a.turn,sizeof c.turn); std::memcpy(c.clip,clip ? clip->m : a.clip,sizeof c.clip); std::memcpy(c.place,a.place,sizeof c.place); std::memcpy(c.season,a.season,sizeof c.season); std::memcpy(c.cliff,a.cliff,sizeof c.cliff);
+                std::memcpy(c.turn,a.turn,sizeof c.turn); std::memcpy(c.clip,clip ? clip->m : a.clip,sizeof c.clip); std::memcpy(c.place,a.place,sizeof c.place); std::memcpy(c.season,a.season,sizeof c.season); std::memcpy(c.cliff,a.cliff,sizeof c.cliff); std::memcpy(c.tide,a.tide,sizeof c.tide);
                 for (std::size_t j=0;j<n;++j) {
                     const auto& t=*p.tiles[from+j]; auto& o=c.own[j]; std::memcpy(o[0],t.u.offset,16); std::memcpy(o[1],t.u.centre,16); std::memcpy(o[2],t.u.across,16); std::memcpy(o[3],t.u.along,16); std::memcpy(o[4],t.u.misc,16);
                     for (int l=0;l<3;++l) o[5][l]=t.u.turn[l][3]; o[5][3]=float(t.node->row); std::memcpy(o[6],t.u.beds,16); own(t,o[4]);
@@ -893,20 +897,20 @@ public:
         d.glslVertex=night.c_str(); d.glslFragment="layout(location=0) out vec4 o; void main() { o=vec4(0.0,0.0,0.0,1.0); }\n"; d.label="World ground in the dark"; darkShader=dev.createShader(d);
         if (!landShader.valid() || !waterShader.valid() || !depthShader.valid() || !darkShader.valid()) return false;
         const std::string bare=text(std::string(block)+kPlaceGlsl+R"(
-out vec2 v_uv; out highp float v_high; out vec3 v_up; out highp vec3 v_pos; out highp vec3 v_place;
+out vec2 v_uv; out highp float v_high; out highp float v_tide; out vec3 v_up; out highp vec3 v_pos; out highp vec3 v_place;
 void main() {
     vec3 up,s=knot(up);v_up=up;v_pos=s;
     int k=gl_VertexID,m=41;
     ivec2 g=ivec2(k%m,k/m);
     if(k>=m*m) { int e=(k-m*m)/m,i=(k-m*m)%m;g=e==0?ivec2(i,0):e==1?ivec2(40,i):e==2?ivec2(40-i,40):ivec2(0,40-i); }
-    v_uv=(vec2(g)*3.0+0.5)/121.0;v_high=g_turn[1].w>1.5?1e6:lifted-a_way.y;
+    v_uv=(vec2(g)*3.0+0.5)/121.0;v_high=g_turn[1].w>1.5?1e6:lifted-a_way.y;v_tide=a_way.y<-0.5?0.0:g_tide.x;      // land under the level of the sea that no sea reaches has no tide
     // A tile that turns into its parent sinks between the parent's knots to the chord of the sphere, kilometres from orbit. Over a sea to the knee that is no depth: it stood there as a lattice of spots.
     if(g_turn[2].w<0.0)v_high=lifted*(1.0-smoothstep(200.0,800.0,g_turn[0].w))-a_way.y;
     v_place=place(s); gl_Position=g_clip*vec4(v_place,1.0);
 })",0);
         const char* bareF=R"(
 uniform mediump sampler2D tex0; uniform mediump sampler2D tex1; uniform mediump sampler2D tex2;
-in vec2 v_uv; in highp float v_high; in vec3 v_up; in highp vec3 v_pos;
+in vec2 v_uv; in highp float v_high; in highp float v_tide; in vec3 v_up; in highp vec3 v_pos;
 layout(location=0) out highp vec4 o_sheet; layout(location=1) out vec4 o_marks;
 #ifdef EXACT
 // A sea to the knee: between the corners of a wide triangle place() is not where the ground is, and half a metre of water is lost in that. Here every point tells where the ray through it
@@ -932,6 +936,7 @@ void main() {
     if(g_turn[2].w<0.0&&SHORE>10000.0){ high=min(-40.0*kind.b*kind.b,-0.02); kind.b=0.0; }
     if(g_beds.w>0.5)high=v_high-g_beds.z;      // an eye in fresh water: heights from its level, and the mesh is its bed (Ground::corners)
     else if(lake>0.5&&form.w>0.5)high=min(high,-20.0);      // deep enough for every layer to know: no streets, no stones on it
+    if(g_beds.w<0.5)high-=v_tide;      // heights are told from where the water stands now
     o_sheet=vec4(look.rgb*look.rgb,clamp(high,-60000.0,59000.0));
     o_marks=vec4(kind.g,high<0.0&&lake<0.5?clamp(1.0-kind.r-kind.g-kind.b-kind.a,0.0,1.0)*(g_turn[2].w<0.0?smoothstep(-12.0,-2.0,high):smoothstep(-80.0,-30.0,high)):lake>0.004?0.0:form.z,look.a,1.0);      // under the sea: silt (SeaHost::murk); the ooze of the deep does not trouble the water, and over a sea to the knee it settles as soon as the waves no longer reach the bed
     // The sea takes only so much of this colour as the water is thick, while what was measured is all that comes back, and its light is weaker than that of the ground and of the
@@ -949,10 +954,10 @@ void main() {
         o_marks=vec4(n*0.5+0.5,1.0);
     }
 })";
-        const std::string bareFs=text(std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_beds; };\n#define SHORE g_turn[0].w\n")+kAcross+(stride>1 ? "uniform sampler2D tex3;\n#define MUD_SHEET tex3\n"+std::string(kMudPaintGlsl) : std::string(kMudGlsl))+kFreshNoiseGlsl+kFreshBedGlsl+bareF,0);
+        const std::string bareFs=text(std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_tide; vec4 g_beds; };\n#define SHORE g_turn[0].w\n")+kAcross+(stride>1 ? "uniform sampler2D tex3;\n#define MUD_SHEET tex3\n"+std::string(kMudPaintGlsl) : std::string(kMudGlsl))+kFreshNoiseGlsl+kFreshBedGlsl+bareF,0);
         d.glslVertex=bare.c_str(); d.glslFragment=bareFs.c_str(); d.uniformSlots=1; d.textureSlots=stride>1 ? 4 : 3; d.label="World ground sheet"; sheetShader=dev.createShader(d);
         kneeVertex=bare; kneeFragment=std::string("#define EXACT\n#define DEEP vec2(")+(dev.info().clipDepthZeroToOne ? "1.0,0.0" : "0.5,0.5")+")\n"+kPlaceGlsl+bareFs; kneeTextures=d.textureSlots;
-        d.glslFragment="in highp float v_high; layout(location=0) out highp vec4 o_sheet; layout(location=1) out vec4 o_marks; void main() { o_sheet=vec4(vec3(0.1),clamp(v_high,-60000.0,59000.0)); o_marks=vec4(0.0,0.0,0.0,1.0); }\n";
+        d.glslFragment="in highp float v_high; in highp float v_tide; layout(location=0) out highp vec4 o_sheet; layout(location=1) out vec4 o_marks; void main() { o_sheet=vec4(vec3(0.1),clamp(v_high-v_tide,-60000.0,59000.0)); o_marks=vec4(0.0,0.0,0.0,1.0); }\n";
         d.textureSlots=packs ? 2 : 0; d.label="World ground sheet, plain"; plainShader=dev.createShader(d);
         if (!sheetShader.valid() || !plainShader.valid()) return false;
         gfx::PipelineDesc p; p.shader=landShader; p.stride=sizeof(Knot); p.indexType=gfx::IndexType::UInt16;
@@ -1473,7 +1478,9 @@ public:
         return wet>1e-4 ? sum/wet/255 : -1;
     }
     /// The body whose fresh water the eye is in or at the skin of, -1: none; its level over the radius. The ground without light has the bed then, and heights from that level; `beneath`: so has the picture.
-    int wading=-1; double tide=0; bool beneath=false; 
+    int wading=-1; double tide=0; bool beneath=false;
+    /// The body whose sea has a tide at the eye, -1: none; how high that stands over the mean level, m, and the highest it was in the last hours: so far the sand is wet.
+    int tidal=-1; double risen=0, lately=0;
     /// The knots of a tile for a pass: at the water, or down on its bed.
     gfx::BufferHandle corners(gfx::Device& dev, const Node& n, bool low, Uniforms& u) const {
         if (!low) return n.vb; u.beds[2]=float(tide); u.beds[3]=1; if (n.deep.empty() || packs) return n.vb;
@@ -1878,6 +1885,7 @@ public:
     Uniforms uniforms(const Frame& f, const Node& n, const Key& k, double pixel, float ago=0) const {
         Uniforms u{}; const double R=f.radius;
         const auto col=[&](Vec v) { const auto q=f.toSceneAxis(v); return float3{float(q.x/f.unit),float(q.y/f.unit),float(q.z/f.unit)}; };
+        if (tidal>=0 && f.body==tidal) put(u.tide,{float(risen),float(lately),1.f},0);
         put(u.place,iceAt(f),float(std::fmod(now,512))); put(u.cliff,{float(std::fmod(f.eye.x,4096)),float(std::fmod(f.eye.y,4096)),float(std::fmod(f.eye.z,4096))},float(planet::length(f.eye)-R));
         put(u.turn[0],col({1,0,0}),float(2*n.tile.side(R)/kGrid)); put(u.turn[1],col({0,1,0}),0); put(u.turn[2],col({0,0,1}),f.body==shoal ? -1.f : ago);
         put(u.offset,f.toScene(n.centre),float(f.unit));
