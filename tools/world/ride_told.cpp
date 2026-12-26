@@ -1,13 +1,20 @@
-// What the people of Verna ride, by the model (src/Ride.h), written down for the scene (examples/world/AbodeRideGrown.h, docs/ride.md). A second.
-//   c++ -std=c++20 -O2 -ffp-contract=off -Isrc tools/world/ride_told.cpp -o ride_told && ./ride_told examples/world/AbodeRideGrown.h
-// GIVEN(verna-numbers): what is known of Verna and her people in the year 1100, the same as in tall_told.cpp; what a megajoule, a tube and the ground cost is what src/RideOf.h says of peoples who know as much.
-#include "Ride.h"
+// What the people of Verna ride, by the model (src/Ride.h, src/RideOf.h), written down for the scene (examples/world/AbodeRideGrown.h, docs/ride.md). Three seconds.
+//   c++ -std=c++20 -O2 -ffp-contract=off -Isrc -I. -I$AIVERSE_ROOT tools/world/ride_told.cpp -o ride_told
+//   python3 -c "import json; print(json.dumps(next(p['numbers'] for s in json.load(open('examples/site/alien/systems.json'))['systems'] for p in s['planets'] if p['id']=='life-verna')))" | ./ride_told examples/world/AbodeRideGrown.h
+// Their bodies, what they know and can make, what a megajoule, a kilogram and a tube cost them come out of their own planet and story.
+// GIVEN(verna-numbers): only the city is told: how many live on a m2, how high, how far it goes, what its ground is worth, the same as in tall_told.cpp.
+#include "RideOf.h"
+#include "examples/world/ShelterSite.h"
 #include <cstdio>
 #include <fstream>
+#include <iostream>
+#include <iterator>
 
 using namespace aiverse::genesis;
 int main(int argc, char** argv) {
-    if (argc<2) return 2; ride::Place p; p.gravity=.905*9.81; p.airDense=1.23; p.tallM=1.75; p.kg=70; p.liftMps=15; p.perM2=.12; p.highM=70; p.deckM=15; p.towersM=400; p.openShare=.15; p.farKm=200; p.landHours=4; p.tubeHours=14; p.mjHours=.002;
+    if (argc<2) return 2; const std::string numbers{std::istreambuf_iterator<char>(std::cin),{}}; const ::genesis::planet::Json j(numbers); const auto site=::genesis::world::shelterSite(j); if (!site.present) { std::puts("nobody lives there"); return 1; }
+    ride::Place p; p.liftMps=15; p.perM2=.12; p.highM=70; p.deckM=15; p.towersM=400; p.openShare=.15; p.farKm=200; p.landHours=4;
+    { const auto home=::genesis::world::shelterHome(site); const auto story=choice::live(home,-10000,3000); const goods::Years years(home,story,site.seed); p=ride::placeOf(years.at(1100),goods::frameOf(site.folk),p); std::printf("they are %.0f kg and %.2f m; a tube costs %.1f h a metre a year, a megajoule %.4f h, a kilogram %.2f h; no louder than %.1f dB\n",p.kg,p.tallM,p.tubeHours,p.mjHours,p.kgHours,p.loudest); }
     const auto t=ride::town(p,1); double air=0, riders=0, tube=0, foot=0, stand=0, berth=0; std::vector<ride::Ride> kinds; std::vector<double> many; const double thickest=p.perM2*p.trips*ride::kPeak/3600*1e6;
     for (const auto& b:t.bands) for (std::size_t i=0;i<b.best.size();++i) { const auto& r=b.best[i]; const double q=b.share*b.takes[i]; if (q<=0) continue; if (r.way==ride::Way::Tube) tube+=q; if (r.hold==ride::Hold::Body) foot+=q; if (r.way!=ride::Way::Open || r.hold==ride::Hold::Body) continue; air+=q; riders+=q*r.full; stand+=q*r.standS; berth+=q*r.berthM; kinds.push_back(r); many.push_back(thickest*q/r.full*r.ridesS); }
     if (air<=0) { std::puts("nobody flies there"); return 1; } riders/=air; stand/=air; berth/=air; double all=0, kept=0; for (double q:many) all+=q; std::vector<std::size_t> order(kinds.size()); for (std::size_t i=0;i<order.size();++i) order[i]=i; std::stable_sort(order.begin(),order.end(),[&](auto a, auto b) { return many[a]>many[b]; }); if (order.size()>4) order.resize(4); for (auto i:order) kept+=many[i];

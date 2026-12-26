@@ -28,7 +28,7 @@ public:
         const auto& j=numbers_; o.era=h.era(year); o.ways=h.ways; o.folk=h.folk; o.folk.forebear.clear(); o.year=year; o.locked=j.yes("locked"); o.build=abode::folk(h,o.plan.stock); 
         // One city over all the land: AbodeWhole.h, AbodeCarpet.h build it as far as the eye goes. The plan of the old town is of no use in it, nobody walks by those streets any more.
         if (year>=h.since[std::size_t(nation::Era::Whole)]) { o.homes.whole=abode::kWhole; o.plan.plots.clear(); o.plan.roads.clear(); o.plan.walls.clear(); o.plan.districts.clear(); o.plan.nodes.resize(std::min<std::size_t>(o.plan.nodes.size(),1)); }
-        made::B::Input in; made::read(j,in); o.dayHours=double(in.planet.dayHours);
+        made::B::Input in; made::read(j,in); o.dayHours=double(in.planet.dayHours); o.cart=o.plan.plots.empty() ? aiverse::genesis::cart::Cart{} : cartOf(h,year,o.plan); if (o.cart.known && o.cart.on!=aiverse::genesis::cart::On::Backs) o.ways.carry=o.cart.carry;
         auto& l=o.land; const double mean=j.number("surfaceC",15); l.gravity=people.land.gravityG; l.warm=mean+8; l.cold=mean-10; l.rain=people.land.rainMm; l.wood=o.plan.stock.wood; l.clay=o.plan.stock.clay; l.stone=o.plan.stock.stone;
         for (int i=0;i<3;++i) { const auto n="."+std::to_string(i); const auto at=std::size_t(i); l.soil[at]=j.number("ground.soil"+n,l.soil[at]); l.rock[at]=j.number("ground.rock"+n,l.rock[at]); l.leaf[at]=j.number("plants.ground.leafColor"+n,l.leaf[at]); }
         if (way>=0) o.build.way=way; l.place=abode::place(j,h,life,year); abode::hands(l,h); l.known=true; o.homes.dress=tastes_.of(j,h,people.land.radius,life,year,l,o.build); if (found && found->at(year)) found->into(o.homes,year,std::clamp(h.folk.band,1,30));

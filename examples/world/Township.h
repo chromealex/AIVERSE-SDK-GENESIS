@@ -5,6 +5,7 @@
 //   const auto bytes=t.packed();      Township t; if (t.unpack(bytes, size)) ...
 #include "AbodePlan.h"
 #include "../planet/Delve.h"
+#include "../../src/Cart.h"
 #include "../../src/Dig.h"
 #include "../../src/Kindred.h"
 #include "../../src/Nation.h"
@@ -39,7 +40,7 @@ struct Township {
     bool unpack(const std::uint8_t* from, std::size_t size) { Pen p{nullptr,from,from+size}; std::uint32_t mark=0; p(mark); if (mark!=kMark) return false; each(p); return p.good && p.at==p.end; }
 
     std::vector<planet::Work> works;                                           // pits and heaps for the ground (Diggings.h); every worker carries them out
-    std::vector<Digging> digs; aiverse::genesis::dig::Ways house;               // house: hours a common house costs on the ground and in it
+    std::vector<Digging> digs; aiverse::genesis::dig::Ways house; aiverse::genesis::cart::Cart cart;               // cart: what carries its loads (Tooling.h); house: hours a common house costs on the ground and in it
 private:
     struct Pen {      // writes into `out`, or reads from at..end
         std::vector<std::uint8_t>* out=nullptr; const std::uint8_t *at=nullptr, *end=nullptr; bool good=true;
@@ -61,7 +62,7 @@ private:
         { auto& t=plan; all(t.id,t.body,t.dir,t.founded,t.ended,t.population,t.radius,t.material,t.capital,t.port,t.wealth,t.power,t.stock,t.needs,t.jobs,t.version,t.nodes,t.plots,t.roads,t.walls,t.districts); }
         { auto& f=folk; all(f.present,f.no,f.seed,f.gravity,f.warmC,f.heightM,f.headM,f.massKg,f.fingers,f.girth,f.limbs,f.fur,f.snout,f.dark,f.bigEyes,f.longEars,f.wideNose,f.warmBlooded,f.day,f.fire,f.settled,f.food,f.stage,f.band,f.lifeYears,f.grownYears,f.foodKgDay,f.loadKg,f.walkMps,f.coldC,f.hotC,f.awakened,f.epochs); }
         { auto& t=homes; all(t.id,t.up,t.radius,t.whole,t.population,t.power,t.material,t.era,t.seed,t.version,t.since,t.plots,t.ways,t.walls,t.districts,t.masses,t.raised,t.trunks,t.baked,t.works,t.dress); }
-        all(era,ways,year,dayHours,locked,land,build,kinds,speeds,worn,works,digs,house);
+        all(era,ways,year,dayHours,locked,land,build,kinds,speeds,worn,works,digs,house,cart);
     }
 };
 

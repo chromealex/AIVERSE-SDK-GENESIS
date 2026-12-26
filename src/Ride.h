@@ -43,6 +43,7 @@ struct Place {
     double floorHours=5, roomM2=40;                               // what a m2 of floor is worth a year, and how much one has
     double pa=4e8, dense=2700, least=.0012, kgHours=2.5;          // what hulls are made of: Pa, kg/m3, the thinnest sheet, hours for a kilogram of a thing that moves
     double storeJ=1.2e6, engineW=1500, yields=.85;                // joules in a kilogram of store, watts from a kilogram of what turns; 0: they have none
+    double hears=1, loudest=65;                                   // what they hear against a man, 0: nothing; dB that may be about their streets: bearable()
     double react=.5, bears=2;                                     // seconds until one answers what the one before does; m/s2 that riders like
     bool wheels=true, tubes=true, blades=true, wings=true, gas=true, steers=true;      // what they can make at all; steers: nobody has to drive
 };
@@ -72,8 +73,13 @@ inline constexpr double kFew=.04;
 inline constexpr double kPeak=.1;
 // GIVEN(ride-cross): on the ground lanes cross every hundred and fifty metres, and at every other crossing one waits as long as it takes three to go by.
 inline constexpr double kCrossM=150;
-// GIVEN(ride-noise): all of it together is to be no louder than so many decibels, the limit for a street where people live; who is louder pays until it is so.
-inline constexpr double kLoudest=65;
+// GIVEN(ride-voice): a man's quiet talk is 60 dB a metre from his mouth, and it is still understood when what is round it is 5 dB louder; to come out of the voice and the ear, src/Voice.h.
+inline constexpr double kTalk=60, kDrowns=5;
+/// How loud their streets may be, dB over a millionth of a millionth of a watt a m2: until two who stand as near as they are tall for each other no longer hear one another. A voice has the force of the
+/// body and of the air it stirs. Who hears half of what a man hears minds a sound half as much; who hears nothing minds none, only what hurts a body is left.
+inline double bearable(double kg, double tallM, double airDense, double sound, double hears) {
+    const auto dB=[](double x) { return 10*dmath::log(std::max(x,1e-9))/2.302585093; }; return std::clamp(kTalk+kDrowns+.75*dB(kg/70)-2*dB(tallM/1.75)+dB(airDense*sound/416.5)-dB(std::max(hears,1e-6)),20.,120.);
+}
 // GIVEN(ride-lanes): of a height in the air a quarter is filled at the most, for they come in and leave; all in one height go nearly the same way. A lane on wheels is half full, or nobody could join it.
 inline constexpr double kFilled=.25, kMerged=.5;
 // GIVEN(ride-between): who goes between the towers goes a quarter farther than the straight way, as on the ground.
@@ -159,9 +165,17 @@ inline Town town(const Place& p, std::uint64_t seed=1, int tries=2600) {
         double sum=0; std::vector<double> w; for (const auto& b:t.bands) { const double q=b.metres*b.metres*dmath::exp(-b.hours/kUnlike); w.push_back(q); sum+=q; } for (std::size_t i=0;i<w.size();++i) t.bands[i].share=round ? t.bands[i].share*.4+.6*w[i]/sum : w[i]/sum;
         t.meanM=t.hours=t.ground=0; t.low=t.high={}; double sound=0, room[2]{}, wide[2]{}, much[2]{}; for (const auto& b:t.bands) { t.meanM+=b.share*b.metres; for (std::size_t k=0;k<b.best.size();++k) { const auto& r=b.best[k]; const double go=b.share*thickest*b.takes[k]/r.full, under=r.ridesS; t.hours+=b.share*b.takes[k]*p.trips*(r.ridesS/3600+r.waits/1.5+r.walks/1.2); sound+=go*under*r.noiseW; if (r.way==Way::Open) { (r.over ? t.high : t.low).aloft+=go*under*1e6; const double side=std::max({r.wideM,2*r.armM+r.bladeM,r.spanM,2*detail::pow(r.gasM3*3/(4*kPi*3),1/3.)})+2; room[r.over]+=go*under*r.headM*side*2.5; wide[r.over]+=go*side; much[r.over]+=go; } else if (r.way==Way::Ground) t.ground+=go*under*r.headM*(r.wideM+.7); } }
         for (int k=0;k<2;++k) if (much[k]>0) { auto& y=k ? t.high : t.low; y.layers=std::max(1.,std::ceil(room[k]/kFilled/(k ? 1 : std::max(p.openShare,.01)))); y.layerM=std::max(6.,wide[k]/much[k]*1.5); y.fromM=(k ? std::max(p.highM,p.towersM) : p.highM)+30; height[k]=height[k]*.5+.5*(y.fromM+y.layers*y.layerM*.5); }
-        const double db=10*dmath::log(std::max(sound,1e-14)/1e-12)/2.302585093; t.noiseDb=std::max(db,0.); if (round>=rounds-1) { if (db<=kLoudest+1) break; noise=std::max(noise*1.5,1e-5); }      // what was missed on the way, for shares follow late
-        else if (round>1) { const double at=(low+high)/2; if (round==2) { if (db<=kLoudest) high=low; } else if (high>low) (db>kLoudest ? low : high)=at; noise=high>low ? detail::pow(10,(low+high)/2) : 0; } }      // what a watt of sound costs is halved in on, until it is no louder than it may be
+        const double db=10*dmath::log(std::max(sound,1e-14)/1e-12)/2.302585093; t.noiseDb=std::max(db,0.); if (round>=rounds-1) { if (db<=p.loudest+1) break; noise=std::max(noise*1.5,1e-5); }      // what was missed on the way, for shares follow late
+        else if (round>1) { const double at=(low+high)/2; if (round==2) { if (db<=p.loudest) high=low; } else if (high>low) (db>p.loudest ? low : high)=at; noise=high>low ? detail::pow(10,(low+high)/2) : 0; } }      // what a watt of sound costs is halved in on, until it is no louder than it may be
     return t;
+}
+
+/// All of it in few numbers, for whoever builds a town: from door to door so many metres, as the crow flies, take lostS + metres/mps seconds. Who only walks loses half a minute.
+/// apart: share of the ways that go through the air or below and take nothing of the streets; laneM2: of street for one who is under way, on the whole, whatever he rides.
+struct Going { double mps=1.3, lostS=0, apart=0, laneM2=0; };
+inline Going going(const Town& t) {
+    double n=0, x=0, y=0, xx=0, xy=0, street=0; Going g; for (const auto& b:t.bands) for (std::size_t i=0;i<b.best.size();++i) { const auto& r=b.best[i]; const double q=b.share*b.takes[i], s=r.ridesS+(r.waits/1.5+r.walks/1.2)*3600; if (q<=0) continue; n+=q; x+=q*b.metres; y+=q*s; xx+=q*b.metres*b.metres; xy+=q*b.metres*s; if (r.way!=Way::Ground) g.apart+=q; else if (r.hold!=Hold::Body) street+=q*r.headM*(r.wideM+.7)/r.full; }
+    if (n<=0) return g; const double wide=xx-x*x/n, slope=wide>1e-9 ? (xy-x*y/n)/wide : y/std::max(x,1e-9), lost=(y-slope*x)/n; g.lostS=std::max(lost,0.); g.mps=slope>1e-9 && lost>=0 ? 1/slope : x/std::max(y,1e-9); g.apart/=n; g.laneM2=street/n; return g;
 }
 
 /// Said out of its parts.
