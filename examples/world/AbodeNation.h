@@ -8,9 +8,9 @@
 namespace genesis::world::abode {
 namespace nation=aiverse::genesis::nation;
 
-inline Folk folk(const nation::History& h) { const auto& t=h.folk; Folk f; f.tall=std::clamp(t.heightM,.5,3.); f.wide=.30*t.heightM*t.girth; f.seed=unsigned(t.seed^t.seed>>32); f.fire=t.fire; constexpr Manner of[]{Manner::Mound,Manner::Grown,Manner::Needle,Manner::Frozen,Manner::Carved,Manner::Reef,Manner::Built}; f.way=int(of[int(h.ways.craft)]); return f; }
+inline Folk folk(const nation::History& h) { const auto& t=h.folk; Folk f; f.tall=std::clamp(t.heightM,.5,3.); f.wide=.30*t.heightM*t.girth; f.seed=unsigned(t.seed^t.seed>>32); f.fire=t.fire; constexpr Manner of[]{Manner::Mound,Manner::Grown,Manner::Needle,Manner::Frozen,Manner::Carved,Manner::Reef,Manner::Built}; f.way=int(t.hive ? Manner::Hive : of[int(h.ways.craft)]); return f; }
 /// The same people at one of its places: who grows houses and has a wood there lives up in its trees, who builds of earth only where it is thick.
-inline Folk folk(const nation::History& h, const nation::Stock& s) { Folk f=folk(h); if (s.wood>(h.ways.craft==nation::Craft::Grown ? .2 : .45) && (h.ways.craft==nation::Craft::Grown || h.ways.craft==nation::Craft::Cast)) f.way=int(Manner::Canopy); return f; }
+inline Folk folk(const nation::History& h, const nation::Stock& s) { Folk f=folk(h); if (!h.folk.hive && s.wood>(h.ways.craft==nation::Craft::Grown ? .2 : .45) && (h.ways.craft==nation::Craft::Grown || h.ways.craft==nation::Craft::Cast)) f.way=int(Manner::Canopy); return f; }
 /// Stuffs of src/Nation.h that have come after AbodePlan.h was written lend their colours from the nearest it knows.
 inline Material stuff(nation::Material m) { constexpr Material of[]{Material::Hide,Material::Wood,Material::Clay,Material::Stone,Material::Ice,Material::Metal,Material::Clay,Material::Wood,Material::Hide,Material::Stone,Material::Metal}; return of[int(m)]; }
 inline constexpr double kWhole=14000;       // metres to which the city over all the land is drawn round a place in it

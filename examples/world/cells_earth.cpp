@@ -5,6 +5,14 @@
 // Weather is of a real station, rounded; what a stuff is and costs comes from src/Fabric.h. Hands are the same everywhere: fire, no metal, no kiln, no glass.
 // Eight people share the thing, everywhere, so that their number tells nothing.
 #include "Cells.h"
+#if __has_include("Pieces.h")
+#include "Pieces.h"      // bricks, cut stone and sods, where the model knows them
+#define PIECES 1
+#endif
+#if __has_include("Woods.h")
+#include "Woods.h"      // what grows about the place, cut for fires and houses alike
+#define WOODS 1
+#endif
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -28,16 +36,34 @@ constexpr Spot kSpots[]{
 };
 const Spot* find(const char* id) { for (const auto& s:kSpots) if (!std::strcmp(s.id,id)) return &s; return nullptr; }
 
+#ifdef WOODS
+#define WALK(t) (t).woodKm,(t).stalkKm
+#else
+#define WALK(t) -1.,-1.
+#endif
 Site site(const Spot& k) {
-    Site s; auto& p=s.place; p.warmC=k.warm; p.groundC=k.under; p.seasonC=k.season; p.dayC=k.day; p.windMps=k.wind; p.stormMps=k.storm; p.rainMm=k.rain; p.clear=k.clear; p.airPa=k.hPa*100; p.airDense=p.airPa/287/(273.15+k.warm); p.sunK=8*k.clear*1.6; p.soilM=k.soil; p.rock=k.rock; p.quake=k.quake; p.beasts=k.beasts; p.column=p.airPa/p.gravity/10; p.trees=k.trees ? .6 : 0; p.grow=k.trees ? 1 : k.plants ? .4 : 0;
-    auto& t=s.time; t.hand=1; t.patience=23; t.stay=k.stay; t.spare=.3; t.indoor=.2; t.people=k.stay>2 ? 120 : 30; t.foodHours=.9*shelter::kHours/(s.body.watts*shelter::kYear/1e6); t.fuelHours=k.fuel; t.haulKm=k.stay<1 ? .4 : .8;
-    s.people=8; cells::Hands h; h.fire=true; h.trees=k.trees; h.plants=k.plants; h.ice=k.ice; h.stone=k.rock>.02; h.wool=k.wool; s.soil=k.ground; s.have=cells::stuffs(h,s.body.heightM/4.5,t.fuelHours,k.ground,k.rain);
+    Site s; auto& p=s.place; p.warmC=k.warm; p.groundC=k.under; p.seasonC=k.season; p.dayC=k.day; p.windMps=k.wind; p.stormMps=k.storm; p.rainMm=k.rain; p.clear=k.clear; p.airPa=k.hPa*100; p.airDense=p.airPa/287/(273.15+k.warm); p.sunK=8*k.clear*1.6; p.soilM=k.soil; p.rock=k.rock; p.quake=k.quake; p.beasts=k.beasts; p.column=p.airPa/p.gravity/10; p.trees=k.trees ? .6 : 0; p.grow=(k.trees ? 1 : k.plants ? .4 : 0)*std::clamp((k.rain-120)/480,.02,1.);
+    auto& t=s.time; t.hand=1; t.patience=23; t.stay=k.stay; t.spare=.3; t.indoor=.2; t.people=k.stay>2 ? 120 : 30; t.foodHours=.9*shelter::kHours/(s.body.watts*shelter::kYear/1e6); t.fuelHours=k.fuel; t.haulKm=k.stay<1 ? .4 : .8; if (k.wool && k.stay<1) { t.carryHours=.7; t.carryKg=100; }      // one herder leads three pack animals with 120 kg each at a walk, a household of eight has four of them: estimates
+   
+#ifdef WOODS
+    // Then the walk for the next load says what fire costs, not the table: .05 hours a megajoule with trees at the door. Those who move leave the place to itself; villages have others half a day away.
+    if (k.trees || k.plants) { t.fuelHours=.05; woods::Take take; take.people=t.people; take.years=k.stay; take.build=take.straw=25; take.roomKm2=80; take.fields=k.stay<1 ? 0 : .4; woods::settle(t,p,s.body,take); }
+#endif
+    s.people=8; cells::Hands h; h.fire=true; h.trees=k.trees; h.plants=k.plants; h.ice=k.ice; h.stone=k.rock>.02; h.wool=k.wool; s.soil=k.ground; 
+#ifdef WOODS
+    if (k.trees || k.plants) { h.stemM=woods::stem(p); h.sod=woods::sod(p); } h.ice=k.ice && woods::snow(p,t);
+#endif
+    s.have=cells::stuffs(h,s.body.heightM/4.5,t.fuelHours,k.ground,k.rain);
+#ifdef PIECES
+    pieces::lay(s,h,s.body.heightM/4.5);
+#endif
+
     return s;
 }
 
 // ---- what was built there, for judge() alone; the search never sees it --------------------------------------------------------------------------------------
 /// Of a kind the heaviest way to lay it, or the lightest.
-int stuff(const Site& s, Kind k, bool tight=true, bool light=false) { int o=0; for (std::size_t i=0;i<s.have.size();++i) if (const auto& m=s.have[i];m.kind==k && !m.own && m.tight==tight && (!o || (m.dense<s.have[std::size_t(o-1)].dense)==light)) o=int(i)+1; return o; }
+int stuff(const Site& s, Kind k, bool tight=true, bool light=false) { int o=0; for (std::size_t i=0;i<s.have.size();++i) if (const auto& m=s.have[i];m.kind==k && !m.own && !m.from && !m.moves && m.tight==tight && (!o || (m.dense<s.have[std::size_t(o-1)].dense)==light)) o=int(i)+1; return o; }
 using In=std::function<bool(double,double,double)>;
 void fill(Block& b, int k, const In& in) { for (int z=1;z<b.nz-1;++z) for (int y=1;y<b.ny-1;++y) for (int x=1;x<b.nx-1;++x) if (in((x+.5-b.nx/2.)*b.c,(y+.5-b.ny/2.)*b.c,(z+.5-b.ground)*b.c)) b.s[std::size_t(b.at(x,y,z))]=std::uint8_t(k); }
 Block known(const Spot& k, const Site& s) {
@@ -58,7 +84,7 @@ Block known(const Spot& k, const Site& s) {
 int main(int argc, char** argv) {
     if (argc<2 || !std::strcmp(argv[1],"list")) { for (const auto& k:kSpots) std::printf("%-11s %s\n",k.id,k.where); return 0; }
     const Spot* k=find(argv[1]); if (!k || argc<3) return 2; const Site s=site(*k); const bool told=!std::strcmp(argv[2],"known"); Block b; cells::Verdict v; int tried=0;
-    if (told) { b=known(*k,s); v=cells::judge(s,b); } else { const int trials=argc>3 ? std::atoi(argv[3]) : 9000; const auto r=cells::live(s,cells::ground(s,22,12,k->soil>8 ? 11 : 6),std::uint64_t(std::atoi(argv[2])),trials,trials/3); b=r.block; v=r.verdict; tried=r.tried; }
+    if (told) { std::fprintf(stderr,"%s fuel %.3f wood %.2f km stalks %.2f km\n",k->id,s.time.fuelHours,WALK(s.time)); b=known(*k,s); v=cells::judge(s,b); } else { const int trials=argc>3 ? std::atoi(argv[3]) : 9000; const auto seed=std::uint64_t(std::atoi(argv[2])); const auto r=cells::opened(s,cells::tidy(s,cells::live(s,cells::ground(s,22,12,k->soil>8 ? 11 : 6),std::uint64_t(std::atoi(argv[2])),trials,trials/3)),seed); b=r.block; v=r.verdict; tried=r.tried; }
     std::printf("{\"place\":\"%s\",\"where\":\"%s\",\"known\":\"%s\",\"seed\":\"%s\",\"nx\":%d,\"ny\":%d,\"nz\":%d,\"ground\":%d,\"c\":%.4f,\"tried\":%d,\"net\":%.0f,\"gives\":%.0f,\"cost\":%.0f,\"build\":%.0f,\"waits\":%.4f,\"dug\":%.1f,\"laid\":%.1f,\"kg\":%.0f,\"sleepers\":%.1f,\"night\":%.1f,\"noon\":%.1f,\"lux\":%.0f,\"head\":%.2f,\"over\":%.2f,\"worst\":%.2f,\"loose\":%.0f,\"need\":[",k->id,k->where,k->known,argv[2],b.nx,b.ny,b.nz,b.ground,b.c,tried,v.net,v.gives,v.cost,v.build,v.waits,v.dug,v.laid,v.kg,v.sleepers,v.nightC,v.noonC,v.lux,v.headM,v.over,v.worst,v.loose);
     for (int i=0;i<cells::kNeeds;++i) std::printf("%s%.0f",i ? "," : "",v.need[std::size_t(i)]); std::printf("],\"kinds\":["); for (std::size_t i=0;i<s.have.size();++i) std::printf("%s[%d,%.3f,%d]",i ? "," : "",int(s.have[i].kind),s.have[i].fill,int(s.have[i].tight)); std::printf("],\"s\":["); for (int i=0;i<b.size();++i) std::printf("%s%d",i ? "," : "",int(b.s[std::size_t(i)])); std::printf("]}\n");
 }
