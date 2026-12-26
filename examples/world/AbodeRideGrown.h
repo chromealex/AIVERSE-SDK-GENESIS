@@ -1,6 +1,6 @@
 #pragma once
 // Written by tools/world/ride_told.cpp out of src/Ride.h: what the people of Verna ride. Not to be edited by hand.
-#include "Ride.h"
+#include "../../src/Ride.h"
 namespace genesis::world::abode::grown {
 /// Of a hundred ways so many go through the air, in tubes below the ground, on foot; how far one is, metres; how many ride in a craft, the seconds one keeps its place taken, metres of the place.
 inline constexpr double kAir=2.75806, kBelow=97.0147, kFoot=0.00223914, kFar=38535.5, kRiders=1.13175, kLands=36.8677, kBerth=13.149;

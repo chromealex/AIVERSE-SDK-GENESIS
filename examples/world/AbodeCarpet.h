@@ -21,8 +21,10 @@ static_assert(int(kStack)>=int(kStuffs) && int(kLawn)<128,"a number means one st
 
 /// The edge of a piece goes down as a wall, so where the land falls away the city stands in terraces.
 inline void terrace(hamlet::Mesh& m, double e, double down, hamlet::Colour k);
-struct Tint { Rgb stone, dark, warm, paint, second; };
-inline Tint tint(const Land& l, const Style& s) { const Rgb rock=mix(l.rock,{.36,.33,.29},.55), sand=mix(l.soil,{.42,.34,.25},.6); return {mix(mix(rock,sand,.5),{.80,.775,.72},.80),mix(rock,{.12,.13,.15},.55),mix(sand,{.74,.58,.42},.7),s.paint,s.second}; }
+struct Tint { Rgb stone, dark, warm, paint, second; Front face; };
+/// What a wall of a house of that age and use wears (src/Facade.h); without a face, `other`.
+inline Rgb coat(const Tint& t, double young, int use, double dice, Rgb other) { return coated(t.face,young,use,dice,other); }
+inline Tint tint(const Land& l, const Style& s, const Front& face={}) { const Rgb rock=mix(l.rock,{.36,.33,.29},.55), sand=mix(l.soil,{.42,.34,.25},.6); return {mix(mix(rock,sand,.5),{.80,.775,.72},.80),mix(rock,{.12,.13,.15},.55),mix(sand,{.74,.58,.42},.7),s.paint,s.second,face}; }
 
 /// Walls straight up with uv in metres, and a lid.
 inline void slab(Mesh& m, V c, double hx, double hy, double z0, double z1, Colour wall, Colour top, double shade0=.35, double shade1=1, double turn=0) {
@@ -52,6 +54,7 @@ inline constexpr double kNow=.6;
 inline constexpr int kBusy=3;      // how full a lane is: a third, as much as the middling one, twice as much
 /// Steps of pace the shader knows, so that every craft comes round to where it was after an hour, when its clock does.
 inline double steps(double mps) { return std::max(1.,std::round(mps*3600/(kPiece*2))); }
+inline constexpr double kSway=11;      // metres a lane is wide: the towers of plots3() in AbodeTall.h come as near as 10.6 m to its middle, and a craft is up to nine metres across
 /// The colours of a craft: whoever owns it chose them.
 inline hamlet::Livery livery(const Tint& c, double a, double b, Stuff s) { return {tone(a<.5 ? mix(c.stone,{.9,.9,.88},.4) : a<.78 ? times(c.dark,.9) : mix(c.stone,a<.9 ? c.paint : c.second,.45),.55+.3*b),tone(times(c.dark,.22),.95),tone(times(c.dark,.7),.4),int(s)}; }
 /// The craft one that lives here has, at rest on p; own: which of them all.
@@ -63,7 +66,7 @@ inline Form lane(const Tint& c, unsigned own, bool plain=false) {
     Form f; const double L=kPiece*2, km=L/1000, ways=2*1000/kPiece; const int full=int(own)%kBusy, heights=std::max(1,int(std::ceil(grown::kLow[1]/2))); const double each=grown::kLow[0]*kNow/ways*km*(full==0 ? .33 : full==1 ? 1 : 2)/heights; const auto& all=grown::craft();
     for (int far=0;far<2;++far) { Mesh& m=far ? f.far : f.near; m.lit(1,0,0,.3); for (int h=0;h<heights && !all.empty();++h) { const auto q=[&](unsigned k) { return chance(own*733ull+unsigned(h)*19+5,k); }; const int n=int(each+q(1)); for (int i=0;i<n;++i) { const auto w=[&](unsigned k) { return chance(own*4099ull+unsigned(h*64+i)*31,k); };
                 // A height has one pace, or the quicker would run into the slower.
-                double luck=q(2); std::size_t kind=0; while (kind+1<all.size() && (luck-=all[kind].share)>0) ++kind; const auto& r=all[kind].r; const double way=h&1 ? -1 : 1, x=L*((i+.15+.7*w(1))/n-.5), y=26*(w(2)-.5), z=grown::kLow[2]*2*h+4*(w(3)-.5); const auto from=m.points.size(); hamlet::ridden(m,{x,y,z},{way,0,0},r,livery(c,w(4),w(5),kFlyer),!far && !plain,true); for (std::size_t j=from;j<m.points.size();++j) { auto& k=m.points[j]; const double ahead=(k.x-x)*way/(r.longM/2), hull=std::fabs(ahead)<1.01 && std::fabs(k.y-y)<r.wideM*.45 && k.z-z<hamlet::clearance(r)+r.highM*.8 ? ahead*.99 : 0; k.u=float(x); k.v=float(way*steps(r.mps)*4+hull); } } }
+                double luck=q(2); std::size_t kind=0; while (kind+1<all.size() && (luck-=all[kind].share)>0) ++kind; const auto& r=all[kind].r; const double way=h&1 ? -1 : 1, x=L*((i+.15+.7*w(1))/n-.5), y=kSway*(w(2)-.5), z=grown::kLow[2]*2*h+4*(w(3)-.5); const auto from=m.points.size(); hamlet::ridden(m,{x,y,z},{way,0,0},r,livery(c,w(4),w(5),kFlyer),!far && !plain,true); for (std::size_t j=from;j<m.points.size();++j) { auto& k=m.points[j]; const double ahead=(k.x-x)*way/(r.longM/2), hull=std::fabs(ahead)<1.01 && std::fabs(k.y-y)<r.wideM*.45 && k.z-z<hamlet::clearance(r)+r.highM*.8 ? ahead*.99 : 0; k.u=float(x); k.v=float(way*steps(r.mps)*4+hull); } } }
         m.settle(); } f.high=20; f.until=260; f.roots=false; f.least=2; return f;
 }
 

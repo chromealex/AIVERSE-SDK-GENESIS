@@ -33,9 +33,11 @@ struct Land {
     Rgb soil{.20,.14,.09}, rock{.24,.23,.21}, leaf{.05,.09,.03}, bark{.13,.09,.06};
     aiverse::genesis::fabric::Place place; aiverse::genesis::fabric::Hands can[10]; bool known=false;      // can: what they can make in every age. known: `place` tells what lies there, and houses are built of that (AbodeFabric.h)
 };
-struct Folk { double tall=1.7, wide=.5; unsigned seed=1; bool fire=true; int way=-1; };       // way: a Manner told by the history of the people; -1: from the land
+/// What src/Facade.h has come to for a people at its place, laid out as the shaders read it (AbodeFacade.h fills it, AbodesLook.inc names every number). coat: colours a wall may have, and their shares; work: hours for a m2 of each.
+struct Front { bool known=false; std::uint32_t seed=1; int coats=0; float f[13][4]{{.4f,.36f,.4f,2.f},{.2f,.2f,.2f,2.4f},{.6f,.9f,0,2.f},{0,0,0,.1f},{1,.96f,.9f,.7f},{1,.96f,.9f,1},{1,.96f,.9f,1},{0,0,1,.3f},{0,1,.4f,3},{1,.1f,0,1},{.4f,.45f,.04f,1.3f},{0,-1,0,3.24f},{1,130,1,0}}; float coat[8][4]{}; float work[8]{}; };
+struct Folk { double tall=1.7, wide=.5; unsigned seed=1; bool fire=true; int way=-1; Front face; };       // way: a Manner told by the history of the people; -1: from the land
 /// The kind of growth that goes on from the first hut to a city (AbodeKinds.h).
-enum class Manner : std::uint8_t { Mound, Grown, Needle, Frozen, Carved, Reef, Canopy, Built };      // Built: piece on piece, as on Earth (AbodeStreets.h)
+enum class Manner : std::uint8_t { Mound, Grown, Needle, Frozen, Carved, Reef, Canopy, Built, Hive };      // Built: piece on piece, as on Earth (AbodeStreets.h); Hive: AbodeHive.h
 inline Manner manner(const Land& l, const Folk& f) { return f.way>=0 ? Manner(f.way) : l.gravity<.45 ? Manner::Needle : l.warm+l.cold<-4 ? Manner::Frozen : l.gravity>1.5 ? Manner::Carved : l.rain>1600 ? l.wood>.7 ? Manner::Canopy : Manner::Reef : !f.fire || (l.rain>1000 && l.warm>20) ? Manner::Grown : Manner::Mound; }
 
 enum class Plan : std::uint8_t { Box, Round, Six, Eight };
@@ -62,6 +64,8 @@ struct Style {
 inline double chance(std::uint64_t a, std::uint64_t b=0) { std::uint64_t h=(a+0x9E3779B97F4A7C15ull)^(b*0xC2B2AE3D27D4EB4Full); h^=h>>30; h*=0xBF58476D1CE4E5B9ull; h^=h>>27; h*=0x94D049BB133111EBull; h^=h>>31; return double(h>>11)/9007199254740992.; }
 inline Rgb mix(Rgb a, Rgb b, double t) { return {a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t}; }
 inline Rgb times(Rgb a, double k) { return {std::min(a[0]*k,.95),std::min(a[1]*k,.95),std::min(a[2]*k,.95)}; }
+/// The colour of one wall out of those the people came to; an old house keeps what was cheap in its day.
+inline Rgb coated(const Front& q, double young, int use, double dice, Rgb other) { if (!q.known || !q.coats) return other; const auto part=[&](int i) { return q.coat[i][3]/(1+(1-young)*q.work[i]*.5)*(.75+.5*chance(q.seed*131ull+unsigned(use)+11,unsigned(i))); }; double sum=0; for (int i=0;i<q.coats;++i) sum+=part(i); dice*=sum; int k=0; while (k+1<q.coats && (dice-=part(k))>0) ++k; const double worn=.78+.22*young; return {q.coat[k][0]*worn,q.coat[k][1]*worn,q.coat[k][2]*worn}; }
 
 inline Style style(const Land& l, const Folk& f, Material m, Era era) {
     Style s; const auto q=[&](unsigned i) { return chance(f.seed,i); }; const auto ramp=[](double a, double b, double x) { return std::clamp((x-a)/(b-a),0.,1.); };
@@ -105,7 +109,7 @@ struct Way { std::vector<std::array<double,2>> line; double width=2; int grade=0
 struct Fence { std::vector<std::array<double,2>> line; double height=4; std::vector<std::array<double,2>> gates; double built=-1e9, gone=1e9; };
 struct District { std::uint64_t id=0; std::uint32_t number=0; enum class Use : std::uint8_t { Homes, Craft, Works, Port, Middle } use=Use::Homes; double x=0, y=0, radius=65, density=.5, population=0, jobs=0, built=-1e9, gone=1e9; };      // number: its place in the net of AbodeCity.h
 /// What a people came to by itself: one of Town::masses, metres to the east and north of the middle, its x turned against the clock from the east; from, to: years.
-struct Work { double x=0, y=0, turn=0, from=-1e9, to=1e9; int mass=0; };
+struct Work { double x=0, y=0, turn=0, from=-1e9, to=1e9; int mass=0; float scale=1; };
 /// A tree of a settlement in a wood, where its people counted on it (src/Grove.h): metres across its foot, its height, the year it is felled. Its trunk grows thinner upwards as a cone.
 struct Bole { double x=0, y=0, girth=.5, high=20, gone=1e18; double across(double z) const { return girth*std::max(.03,1-z/std::max(high,.1)); } };
 /// How a house hangs that has nothing on the ground but posts: metres up of its floor and of the lowest thing that holds it, both 0 for one that stands.
@@ -115,11 +119,9 @@ inline Hung hung(const mass::Mass& m, const mass::Raised* r) {
 }
 /// What a town lays on its walls (AbodeTaste.h, src/Taste.h): numbers of the motif and of that of the strip, metres of one repeat, how much of the wall it takes, metres it stands out, paints. cover 0: bare walls.
 struct Ornament { int motif=0, border=0, layers=1, colours=0, whole=0; float unit=.6f, cover=0, relief=0, gloss=0; std::array<std::array<float,3>,3> dye{}; };
-/// The skin of a mass as it is drawn, worked out where there is time for it (abode::bake() in the ground worker): points, which way they look, by what they are marked (batch, air, seam), and its faces.
-struct Baked { std::vector<std::array<float,3>> at; std::vector<std::array<std::int16_t,3>> looks; std::vector<std::uint32_t> mark; std::vector<std::array<std::uint32_t,4>> face; };
-struct Town { std::uint64_t id=0; planet::Vec up{0,1,0}; double radius=200, population=100, power=0; Material material=Material::Wood; Era era=Era::Farm; unsigned seed=1; std::uint64_t version=0; std::array<double,9> since{}; std::vector<Plot> plots; std::vector<Way> ways; std::vector<Fence> walls; std::vector<District> districts; double whole=0; std::vector<mass::Mass> masses; std::vector<mass::Raised> raised; std::vector<Baked> baked; std::vector<Work> works; std::vector<Bole> trunks; Ornament dress; };      // works: with any of them nothing is built on the plots;      // whole: metres to which the one city over all the land is built round it, AbodeWhole.h
+struct Town { std::uint64_t id=0; planet::Vec up{0,1,0}; double radius=200, population=100, power=0; Material material=Material::Wood; Era era=Era::Farm; unsigned seed=1; std::uint64_t version=0; std::array<double,9> since{}; std::vector<Plot> plots; std::vector<Way> ways; std::vector<Fence> walls; std::vector<District> districts; double whole=0; std::vector<mass::Mass> masses; std::vector<mass::Raised> raised; std::vector<Work> works; std::vector<Bole> trunks; std::vector<Hung> hangs; std::vector<std::uint8_t> away; Ornament dress; };      // hangs: of each mass, where its cells went to a worker; away: for each mass, 0 its cells are here, 1 only its size is and the form comes from a worker (AbodeGrown.h), 2 the same and it goes into the ground      // works: with any of them nothing is built on the plots;      // whole: metres to which the one city over all the land is built round it, AbodeWhole.h
          // since: the years in which the ages of AbodePlan.h came; those to come lie far ahead
-inline Hung hung(const Town& t, std::size_t mass) { return mass<t.masses.size() ? hung(t.masses[mass],mass<t.raised.size() ? &t.raised[mass] : nullptr) : Hung{}; }
+inline Hung hung(const Town& t, std::size_t mass) { return mass<t.hangs.size() ? t.hangs[mass] : mass<t.masses.size() ? hung(t.masses[mass],mass<t.raised.size() ? &t.raised[mass] : nullptr) : Hung{}; }
 /// A house that is gone leaves nothing to see where another was put on its place since.
 inline bool buried(const Town& t, std::size_t which, double year) {
     const auto& w=t.works[which]; if (year<w.to) return false; const auto wide=[&](const Work& q) { if (q.mass<0 || std::size_t(q.mass)>=t.masses.size()) return 0.; const auto& m=t.masses[std::size_t(q.mass)]; return .5*std::max(m.nx,m.ny)*m.cell; }; for (std::size_t i=0;i<t.works.size();++i) { const auto& q=t.works[i]; if (i!=which && year>=q.from && (q.from>w.from || (q.from==w.from && i>which)) && std::hypot(q.x-w.x,q.y-w.y)<wide(q)+wide(w)) return true; } return false;

@@ -4,7 +4,7 @@
 //
 //   ridden(m, p, X, ride, livery, fine, going)      p: the ground below its middle, X: its way; going: in the air blades that are not needed stand along the way
 #include "HamletKit.h"
-#include "Ride.h"
+#include "../../src/Ride.h"
 #include <algorithm>
 #include <cmath>
 

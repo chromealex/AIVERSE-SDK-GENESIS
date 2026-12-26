@@ -11,6 +11,8 @@
 // The hour gives the aim (sleep, work, a meal, the fire), the aim gives an errand, an errand is a list of steps: go there along the roads, do that for so long. So a
 // smith walks to the smithy, hammers, goes home to eat. Rain and cold send them indoors, a beast of prey sends the children to the houses and the hunters against it.
 // Nobody is told what to do frame by frame, and the same number of a person gives the same trade, pace and habits.
+// Who has wings and lives in houses that hang (wings(), Aloft.h) goes nowhere on foot: up from the boards before the door, round the trunks, over the roofs, down before another door or on the ground.
+#include "Aloft.h"
 #include "Beast.h"
 #include "Customs.h"
 #include "Haul.h"
@@ -42,7 +44,7 @@ public:
     struct One {
         std::uint32_t id=0; int home=-1, work=-1, node=0; Trade trade=Trade::Farm; double age=30, size=1, pace=1.3, early=0;      // home, work: places in plots(); early: hours before the others
         double x=0, z=0, turn=0, walked=0, blend=1; Deed was=Deed::Stand, act=Deed::Stand; bool inside=false, indoors=false;       // walked: metres, the pose goes by it
-        Aim aim=Aim::Sleep; std::vector<Step> todo; std::size_t at=0; double left=0, stuck=0, ghost=0, owed=0; std::uint32_t turnNo=0, slot=0, group=0; Point mid; double order=0; int leads=-1;      // group: with whom they speak, mid: the middle of them; order: Customs::Seat; leads: an animal of tame()
+        Aim aim=Aim::Sleep; std::vector<Step> todo; std::size_t at=0; double left=0, stuck=0, ghost=0, owed=0; std::uint32_t turnNo=0, slot=0, group=0; Point mid; double order=0; int leads=-1; std::vector<aloft::Point3> sky; Point goal; double y=0, gone=0, fast=0;      // group: with whom they speak, mid: the middle of them; order: Customs::Seat; leads: an animal of tame(); sky: the way through the air, empty for who stands on something, goal: where it ends, y: metres over the radius, gone: metres of it that are flown, fast: metres a second
         bool child() const { return trade==Trade::Child; }
     };
     /// Animals of the pens: which pen, where, what. The caller knows of what kind they are.
@@ -50,7 +52,16 @@ public:
 
     /// Where some of them dig. Before set().
     void dig(const Quarry& p) { pit_=p; }
-    void set(const nation::Town& t, nation::Era era, const kindred::Traits& folk, const Customs& customs, double year=0, std::array<double,3> heart={1,.42,.12}) {      // heart: the light of the hearth
+    /// They fly, so many metres a second, and live in houses that hang. After it set(): the houses of the plan are gone, everybody has a bed up there. 0 or no house: on foot again.
+    void wings(double speed, aloft::Air air) { wing_=air.any() ? speed : 0; air_=std::move(air); town_={}; all_.clear(); tame_.clear(); }
+    bool flies() const { return wing_>0; }
+    const aloft::Air& air() const { return air_; }
+    /// The floors may lie otherwise once the ground is known better. f(perch): metres over the radius.
+    template<class F> void level(const F& f) { air_.level(f); }
+    /// Metres of their feet over the ground under them: in the air, or on boards.
+    double lift(const One& q) const { return flies() ? (q.sky.empty() ? air_.floor(q.x,q.z) : q.y)-air_.ground(q.x,q.z) : 0; }
+    void set(const nation::Town& told, nation::Era era, const kindred::Traits& folk, const Customs& customs, double year=0, std::array<double,3> heart={1,.42,.12}) {      // heart: the light of the hearth
+        nation::Town own; if (flies()) own=hung(told,year); const nation::Town& t=flies() ? own : told;
         const bool other=t.id!=town_.id || t.body!=town_.body; if (!other && town_.version==t.version && town_.population==t.population && era==era_) return;
         std::map<std::uint32_t,One> old; if (!other) for (auto& q:all_) old.emplace(q.id,std::move(q)); std::map<std::uint32_t,Tame> herd; if (!other) for (auto& q:tame_) herd.emplace(q.id,q);
         std::vector<std::uint32_t> was; for (const auto& p:town_.plots) was.push_back(p.id); town_=t; era_=era; folk_=folk; customs_=customs; heart_=heart; year_=year; all_.clear(); tame_.clear(); slots_.clear(); if (other) placed_=false; hearth_=well_=-1; body_=std::clamp(folk.heightM/1.72,.6,1.7);
@@ -103,7 +114,7 @@ public:
     /// Everybody near the camera who is not behind a door, as Herd.h draws them. up, x, z: the middle of the town, its east and north; stride(kind): metres of one cycle of the walk.
     template<class Stride> std::vector<Beast> beasts(Vec up, Vec x, Vec z, double radius, const Look& look, const Stride& stride, const Haul* haul=nullptr) const {
         std::vector<Beast> out; Point fire; const bool burns=sky_.dark>.05 && this->fire(fire); const auto put=[&](Beast& b, double px, double pz, double turn, double walked) { b.dir=planet::normalize(up*radius+x*px+z*pz); Vec e=planet::cross({0,1,0},b.dir); e=planet::length(e)>1e-9 ? planet::normalize(e) : Vec{1,0,0}; const Vec n=planet::cross(b.dir,e), w=x*std::sin(turn)+z*std::cos(turn); b.heading=std::atan2(planet::dot(w,e),planet::dot(w,n)); b.phase=walked/std::max(stride(b.kind)*b.size,.05); };
-        for (auto i:near_) { const auto& q=all_[i]; if (q.inside) continue; Beast b; b.id=kFirst+(q.id&0x0fffffffu); b.kind=q.child() ? look.child : q.trade==Trade::Elder ? look.elder : look.grown[q.id&1]; if (b.kind<0) b.kind=look.grown[0]; if (b.kind<0) continue; b.size=float(q.child() && look.child>=0 ? .80+.40*(q.size-.50)/.44 : q.size); const auto coat=this->coat(q); for (int i=0;i<3;++i) b.tint[i]=float(coat[std::size_t(i)]); b.was=q.was; b.act=q.act; b.blend=float(q.blend); b.led=true; put(b,q.x,q.z,q.turn,q.walked);
+        for (auto i:near_) { const auto& q=all_[i]; if (q.inside) continue; Beast b; b.id=kFirst+(q.id&0x0fffffffu); b.kind=q.child() ? look.child : q.trade==Trade::Elder ? look.elder : look.grown[q.id&1]; if (b.kind<0) b.kind=look.grown[0]; if (b.kind<0) continue; b.size=float(q.child() && look.child>=0 ? .80+.40*(q.size-.50)/.44 : q.size); const auto coat=this->coat(q); for (int i=0;i<3;++i) b.tint[i]=float(coat[std::size_t(i)]); b.was=q.was; b.act=q.act; b.blend=float(q.blend); b.led=true; put(b,q.x,q.z,q.turn,q.walked); if (flies()) if (!q.sky.empty() || air_.perch(q.x,q.z)>=0) { b.flies=true; b.high=q.sky.empty() ? air_.floor(q.x,q.z) : q.y; }
             double most=0; const auto lamp=[&](double x, double y, double z, double r, double g, double bl) { const double dx=x-q.x, dz=z-q.z, s=std::sin(q.turn), c=std::cos(q.turn), power=std::max({r,g,bl})/(.3+dx*dx+dz*dz); if (power<=most) return; most=power; b.lamp={dz*s-dx*c,y,dx*s+dz*c}; b.glow[0]=float(r); b.glow[1]=float(g); b.glow[2]=float(bl); };
             if (burns && std::hypot(fire.x-q.x,fire.z-q.z)<14*body_) { const double k=sky_.dark*(.9+.1*std::sin(seconds_*9.1)*std::sin(seconds_*5.3+1)); lamp(fire.x,.55*body_,fire.z,1.5*k*heart_[0],1.5*k*heart_[1],1.5*k*heart_[2]); }
             if (customs_.speech==Speech::Flash && q.group && !strides(q.act)) { const auto& l=customs_.light; const double tall=folk_.heightM*q.size, k=says(q)*(.25+.75*sky_.dark); lamp(q.x+.42*body_*std::sin(q.turn),.66*tall,q.z+.42*body_*std::cos(q.turn),.55*k*l[0],.55*k*l[1],.55*k*l[2]); }
@@ -122,7 +133,8 @@ public:
     /// What somebody bears: a jar or a bundle in the hands, a basket on the back, poles over the shoulder. x, z: metres of the town, lift: over the ground under them; turn: where it looks.
     struct Held { enum What : std::uint8_t { Jar, Bundle, Basket, Poles } what=Jar; double x=0, z=0, lift=0, turn=0, size=1; std::uint32_t id=0; };
     std::vector<Held> held(Point eye, double within=110) const {
-        std::vector<Held> o; for (auto i:near_) { const auto& q=all_[i]; if (q.inside || std::hypot(q.x-eye.x,q.z-eye.z)>within) continue; const double tall=folk_.heightM*q.size, s=std::sin(q.turn), c=std::cos(q.turn), bob=strides(q.act) ? .008*tall*std::sin(q.walked*7/tall) : 0; const auto put=[&](Held::What w, double ahead, double side, double up, double size) { o.push_back({w,q.x+s*ahead*tall+c*side*tall,q.z+c*ahead*tall-s*side*tall,up*tall+bob,q.turn,size*tall/1.72,q.id}); };
+        std::vector<Held> o; for (auto i:near_) { const auto& q=all_[i]; if (q.inside || std::hypot(q.x-eye.x,q.z-eye.z)>within) continue; const double tall=folk_.heightM*q.size, s=std::sin(q.turn), c=std::cos(q.turn), bob=strides(q.act) ? .008*tall*std::sin(q.walked*7/tall) : 0; const double off=lift(q); const auto put=[&](Held::What w, double ahead, double side, double up, double size) { o.push_back({w,q.x+s*ahead*tall+c*side*tall,q.z+c*ahead*tall-s*side*tall,off+up*tall+bob,q.turn,size*tall/1.72,q.id}); };
+            if (!q.sky.empty()) { if (q.at<q.todo.size() && q.todo[q.at].carry) put(Held::Bundle,.10,0,.45,.9); continue; }      // what one flies with hangs from the hands
             const double own=dice(q.id,61); if (q.act==Deed::Carry) { if (q.trade==Trade::Digger) put(Held::Basket,-.07,0,.66,1.05); else if (q.trade==Trade::Build && own<.6) put(Held::Poles,.04,.13,.80,1); else put(own<.5 ? Held::Jar : Held::Bundle,.215,0,.555,own<.5 ? .9 : 1); }
             else if (q.child() || q.act==Deed::Sit || q.act==Deed::Dig || q.act==Deed::Build || q.act==Deed::Run) continue;
             const bool roams=q.trade==Trade::Gather || q.trade==Trade::Trade || q.trade==Trade::Herd || q.trade==Trade::Hunt; if (dice(q.id,62)<(roams ? .55 : .12) && !((q.trade==Trade::Build || q.trade==Trade::Digger) && q.act==Deed::Carry)) put(Held::Basket,-.07,0,.66,.8+.3*dice(q.id,63)); }
@@ -179,12 +191,41 @@ private:
         const Aim a=customs_.aim(sky_.hour,sky_.day,q.id,q.early,q.child()); if (a==Aim::Sleep) return a; return foul() && dice(q.id,8)<.55+.6*std::max({sky_.rain,sky_.storm,double(sky_.warm<folk_.coldC)}) ? Aim::Shelter : a;
     }
 
+    // ----- on wings -----
+    static constexpr std::uint32_t kAloft=900000;      // from here on count the houses that hang
+    const aloft::Perch* perch(const Plot& p) const { return flies() && p.id>=kAloft && p.id-kAloft<air_.perches().size() ? &air_.perches()[p.id-kAloft] : nullptr; }
+    /// The town as they live in it: under every roof of the plan slept somebody who has a bed up in the air now.
+    nation::Town hung(nation::Town t, double year) const {
+        int beds=0; for (const auto& p:t.plots) if (solid(p.kind) && p.progress>=1 && p.gone>year) beds+=p.sleepers; std::erase_if(t.plots,[&](const Plot& p) { return solid(p.kind) || (p.kind!=Kind::Hearth && air_.perch(p.x,p.z)>=0); });
+        const auto& all=air_.perches(); if (!beds) beds=t.population; for (std::size_t i=0;i<all.size();++i) { const auto& h=all[i]; Plot p; p.id=kAloft+std::uint32_t(i); p.kind=Kind::Home; p.x=h.x; p.z=h.z; const auto in=h.out(h.hold.in[0],h.hold.in[1]), to=h.out(h.hold.in[0]+h.hold.out[0],h.hold.in[1]+h.hold.out[1]); p.door={in[0],in[1]}; p.heading=std::atan2(to[0]-in[0],to[1]-in[1]); p.width=p.depth=2*h.hold.half; p.progress=1; p.sleepers=int((i+1)*std::size_t(beds)/all.size()-i*std::size_t(beds)/all.size()); t.plots.push_back(p); }
+        return t;
+    }
+    /// Off the ground and on the way there; from the middle of another way too.
+    void launch(One& q, const Step& s) { const bool up=!q.sky.empty(); const aloft::Point3 from{q.x,up ? q.y : air_.floor(q.x,q.z),q.z}, to{s.x,air_.floor(s.x,s.z),s.z}; q.sky=air_.way(from,to,1.6*body_*dice(q.id,88)); q.goal={s.x,s.z}; q.gone=0; if (!up) q.fast=0; q.y=from.y; q.inside=q.indoors=false; go(q,Deed::Fly); }
+    /// True: they are in the air, or just left it.
+    bool soar(One& q, const Step& s, double dt) {
+        const double far=std::hypot(s.x-q.x,s.z-q.z); if (q.sky.empty()) { if (q.left>0 || s.inside || (far<2.2*body_ && air_.perch(q.x,q.z)==air_.perch(s.x,s.z))) return false; launch(q,s); } else if (std::hypot(q.goal.x-s.x,q.goal.z-s.z)>.05) launch(q,s);
+        const double all=double(q.sky.size()-1)*kSky, most=wing_*(q.child() ? .8 : q.trade==Trade::Elder ? .75 : 1)*(s.run ? 1.35 : 1)*(.9+.2*dice(q.id,89)), grab=2.2; q.fast=std::min({q.fast+grab*dt,most,.25+std::sqrt(2*grab*std::max(all-q.gone,0.))}); q.gone+=q.fast*dt; follow(q,dt);
+        if (q.gone>=all) { q.sky.clear(); q.x=s.x; q.z=s.z; q.fast=0; go(q,Deed::Stand); } return true;
+    }
+    static constexpr double kSky=.5;      // metres from point to point of a way, more or less
+    void follow(One& q, double dt) {
+        const double at=std::clamp(q.gone/kSky,0.,double(q.sky.size()-1)); const std::size_t i=std::min(std::size_t(at),q.sky.size()-1), j=std::min(i+1,q.sky.size()-1), k=std::min(i+3,q.sky.size()-1); const double f=at-double(i); const auto &a=q.sky[i], &b=q.sky[j], &c=q.sky[k]; q.x=a.x+(b.x-a.x)*f; q.z=a.z+(b.z-a.z)*f; q.y=a.y+(b.y-a.y)*f;
+        const double dx=c.x-a.x, dz=c.z-a.z, tx=std::hypot(dx,dz)>.2 ? dx : q.goal.x-q.x, tz=std::hypot(dx,dz)>.2 ? dz : q.goal.z-q.z; if (std::hypot(tx,tz)>.3) q.turn=turned(q.turn+std::clamp(turned(std::atan2(tx,tz)-q.turn),-3.4*dt,3.4*dt));
+    }
+    /// To the boards before the door of a neighbour, and a word there.
+    bool visit(One& q, double seconds) {
+        if (!flies()) return false; for (std::uint32_t k=0;k<6;++k) { const int i=int(dice(q.id,900+q.turnNo*7+k)*double(town_.plots.size())); const auto& p=town_.plots[std::size_t(i)]; const auto* h=perch(p); if (!h || i==q.home) continue; const int s=claim(q,i,2); if (s<0) continue; const auto at=h->landing(.62,s ? .9 : -.9), other=h->landing(.62,s ? -.9 : .9);
+            const bool two=slots_.count(seatKey(i,1-s))>0; for (int n=0;n<4;++n) stay(q,at[0],at[1],n%2 ? Deed::Sit : two ? Deed::Talk : Deed::Look,seconds/4*(.6+.8*dice(q.id,910+q.turnNo+std::uint32_t(n))),std::atan2(other[0]-at[0],other[1]-at[1])); return true; }
+        return false;
+    }
+
     // ----- errands -----
     void to(One& q, double x, double z, bool carry=false, bool run=false) { q.todo.push_back({x,z,Deed::Stand,0,NAN,carry,run,false,-1}); }
     void stay(One& q, double x, double z, Deed d, double seconds, double face=NAN, bool carry=false, bool run=false) { q.todo.push_back({x,z,d,seconds,face,carry,run,false,-1}); }
     /// Along the roads to a node, on the right hand side.
     void along(One& q, int node, bool carry=false, bool run=false) {
-        if (node<0 || node>=int(town_.nodes.size()) || q.node==node) return; std::vector<int> each; const auto way=streets_.way(town_,q.node,node,&each); if (way.empty()) { q.node=node; return; } const double wide=town_.roads[std::size_t(each.back())].width;
+        if (node<0 || node>=int(town_.nodes.size()) || q.node==node) return; if (flies()) { q.node=node; return; } std::vector<int> each; const auto way=streets_.way(town_,q.node,node,&each); if (way.empty()) { q.node=node; return; } const double wide=town_.roads[std::size_t(each.back())].width;
         const double side=std::min(.42,.12+wide*.12)+wide*.16*dice(q.id,9); Point fire; const bool lit=this->fire(fire);
         for (std::size_t i=0;i<way.size();++i) { const Point a=way[i ? i-1 : 0], b=way[i+1<way.size() ? i+1 : i]; const double dx=b.x-a.x, dz=b.z-a.z, l=std::max(std::hypot(dx,dz),1e-6); Point p{way[i].x+dz/l*side,way[i].z-dx/l*side};
             if (lit) if (const double d=std::hypot(p.x-fire.x,p.z-fire.z), r=square();d<r) { double ux=p.x-fire.x, uz=p.z-fire.z; if (d<.8) { ux=dz/l; uz=-dx/l; } const double m=std::max(std::hypot(ux,uz),1e-6); p={fire.x+ux/m*r,fire.z+uz/m*r}; }      // round the square and those who meet there
@@ -193,9 +234,9 @@ private:
             if (!run && i>0 && i+1<way.size() && (pit_.node<0 || std::hypot(way[i].x-pit_.x,way[i].z-pit_.z)>pit_.rim+4) && dice(q.id,600+q.turnNo*23+std::uint32_t(i))<.10) { const double out=(side+.9*body_)*(1+.5*dice(q.id,601+q.turnNo)), u=dice(q.id,602+q.turnNo*5+std::uint32_t(i)); const Point e{way[i].x+dz/l*out,way[i].z-dx/l*out}; if (walled(e,.4*body_)<0 && free(e.x,e.z)) stay(q,e.x,e.z,u<.35 ? Deed::Look : u<.55 ? Deed::Sit : u<.75 ? Deed::Talk : Deed::Stand,5+16*dice(q.id,603+q.turnNo+std::uint32_t(i)),std::atan2(-dz,dx)+2.2*(dice(q.id,604+q.turnNo)-.5),carry && u>.75); } }
         q.node=node;
     }
-    void toDoor(One& q, const Plot& p, bool carry=false, bool run=false) { along(q,p.node,carry,run); const auto f=front(p); to(q,p.door.x+f.x*.55,p.door.z+f.z*.55,carry,run); }
-    void enter(One& q, int plot, double seconds, bool carry=false, bool run=false) { const auto& p=town_.plots[std::size_t(plot)]; toDoor(q,p,carry,run); const auto f=front(p); Step s; s.x=p.door.x-f.x*.45; s.z=p.door.z-f.z*.45; s.seconds=seconds; s.carry=carry; s.run=run; s.inside=true; q.todo.push_back(s); }
-    void leave(One& q, const Plot& p, bool carry=false) { const auto f=front(p); to(q,p.door.x+f.x*.55,p.door.z+f.z*.55,carry); }
+    void toDoor(One& q, const Plot& p, bool carry=false, bool run=false) { if (const auto* h=perch(p)) { const auto at=h->landing(.6,1.6*dice(q.id,87)-.8); if (run) to(q,at[0],at[1],carry,run); else stay(q,at[0],at[1],Deed::Look,.8+1.6*dice(q.id,86+q.turnNo),NAN,carry); return; } along(q,p.node,carry,run); const auto f=front(p); to(q,p.door.x+f.x*.55,p.door.z+f.z*.55,carry,run); }
+    void enter(One& q, int plot, double seconds, bool carry=false, bool run=false) { const auto& p=town_.plots[std::size_t(plot)]; toDoor(q,p,carry,run); const auto f=front(p); Step s; s.x=p.door.x-f.x*.45; s.z=p.door.z-f.z*.45; if (const auto* h=perch(p)) { const auto in=h->inside(); s.x=in[0]; s.z=in[1]; } s.seconds=seconds; s.carry=carry; s.run=run; s.inside=true; q.todo.push_back(s); }
+    void leave(One& q, const Plot& p, bool carry=false) { if (const auto* h=perch(p)) { const auto at=h->landing(.6,1.6*dice(q.id,87)-.8); stay(q,at[0],at[1],dice(q.id,85+q.turnNo)<.4 ? Deed::Sit : Deed::Look,1.5+5*dice(q.id,84+q.turnNo),p.heading,carry); return; } const auto f=front(p); to(q,p.door.x+f.x*.55,p.door.z+f.z*.55,carry); }
     static std::uint32_t seatKey(int plot, int slot) { return std::uint32_t(plot+1)*512u+std::uint32_t(slot); }
     /// A seat of `n` at a place that nobody has, -1: all are taken.
     int claim(One& q, int plot, int n) { if (q.slot) { slots_.erase(q.slot); q.slot=0; } if (n<=0) return -1; const int from=int(dice(q.id,100+q.turnNo)*n); for (int k=0;k<n;++k) { const int s=(from+k)%n; const auto key=seatKey(plot,s); if (slots_.count(key)) continue; slots_[key]=q.id; q.slot=key; return s; } return -1; }
@@ -228,10 +269,10 @@ private:
         if (std::hypot(at.x-p.door.x,at.z-p.door.z)<.55*body_ || !free(at.x,at.z)) return false; along(q,p.node,carry); const double face=facingWall ? p.heading+kPi : p.heading+.7*(dice(q.id,12)-.5); for (int i=0;i<3;++i) { stay(q,at.x,at.z,d,seconds/3*.86,face,carry && !i); stay(q,at.x,at.z,i%2 ? Deed::Look : Deed::Stand,seconds/3*.14,face); } return true;
     }
     /// Nobody makes a trail of their own: from the end of a path a few of them lead out, and one leaves the nearest where it is no longer on the way. `at` itself where there is none.
-    Point fork(Point n, Point at) const { const double dx=at.x-n.x, dz=at.z-n.z, l=std::hypot(dx,dz); if (l<14*body_) return at; const double own=6*dice(std::uint32_t(std::int64_t(n.x*8)*7919+std::int64_t(n.z*8)),7), wide=.55, a=std::round((std::atan2(dx,dz)-own)/wide)*wide+own, r=l*.66; const Point m{n.x+r*std::sin(a),n.z+r*std::cos(a)}; return walled(m,.6)<0 && open(n,m) && open(m,at) ? m : at; }
+    Point fork(Point n, Point at) const { const double dx=at.x-n.x, dz=at.z-n.z, l=std::hypot(dx,dz); if (l<14*body_ || flies()) return at; const double own=6*dice(std::uint32_t(std::int64_t(n.x*8)*7919+std::int64_t(n.z*8)),7), wide=.55, a=std::round((std::atan2(dx,dz)-own)/wide)*wide+own, r=l*.66; const Point m{n.x+r*std::sin(a),n.z+r*std::cos(a)}; return walled(m,.6)<0 && open(n,m) && open(m,at) ? m : at; }
     /// A place in the open round the town, reached from the end of a path.
     bool afield(One& q, double least, double most, Point& at, bool carry=false) {
-        const auto roll=[&](std::uint32_t i) { return dice(q.id,200+q.turnNo*11+i); }; for (std::uint32_t k=0;k<8;++k) { const double a=2*kPi*(dice(q.id,13)+.12*roll(k)+.13*k), r=least+(most-least)*roll(k+20); at={r*std::sin(a),r*std::cos(a)}; if (!free(at.x,at.z) || walled(at,1)>=0) continue;
+        const auto roll=[&](std::uint32_t i) { return dice(q.id,200+q.turnNo*11+i); }; for (std::uint32_t k=0;k<8;++k) { const double a=2*kPi*(dice(q.id,13)+.12*roll(k)+.13*k), r=least+(most-least)*roll(k+20); at={r*std::sin(a),r*std::cos(a)}; if (!free(at.x,at.z) || walled(at,1)>=0) continue; if (flies()) return true;
             int best=0; double d=1e18; for (std::size_t i=0;i<town_.nodes.size();++i) if (streets_.joined(int(i))) if (const double e=std::hypot(town_.nodes[i].x-at.x,town_.nodes[i].z-at.z)+.02*std::hypot(town_.nodes[i].x,town_.nodes[i].z);e<d) { d=e; best=int(i); } const Point n=town_.nodes.empty() ? Point{} : town_.nodes[std::size_t(best)]; if (!open(n,at)) continue; along(q,best,carry); if (const Point m=fork(n,at);m.x!=at.x || m.z!=at.z) to(q,m.x,m.z,carry); return true; }
         return false;
     }
@@ -279,11 +320,11 @@ private:
     }
     /// One of the animals of the pen goes along on a rope: out to where something grows or lies, a load on its back, to a store, and back.
     bool caravan(One& q) {
-        int own=-1; for (std::size_t i=0;i<tame_.size();++i) if (tame_[i].pen==q.work && !tame_[i].leader && (own<0 || dice(tame_[i].id,q.turnNo)<.4)) own=int(i); if (own<0) return false; const auto& p=town_.plots[std::size_t(q.work)]; const auto f=front(p); toDoor(q,p); stay(q,p.door.x+f.x*.9,p.door.z+f.z*.9,Deed::Stand,5,p.heading+kPi); Point at; if (!afield(q,town_.radius*.8,town_.radius+45,at)) { q.todo.clear(); return false; }
+        if (flies()) return false; int own=-1; for (std::size_t i=0;i<tame_.size();++i) if (tame_[i].pen==q.work && !tame_[i].leader && (own<0 || dice(tame_[i].id,q.turnNo)<.4)) own=int(i); if (own<0) return false; const auto& p=town_.plots[std::size_t(q.work)]; const auto f=front(p); toDoor(q,p); stay(q,p.door.x+f.x*.9,p.door.z+f.z*.9,Deed::Stand,5,p.heading+kPi); Point at; if (!afield(q,town_.radius*.8,town_.radius+45,at)) { q.todo.clear(); return false; }
         q.leads=own; tame_[std::size_t(own)].leader=q.id; stay(q,at.x,at.z,Deed::Dig,16+12*dice(q.id,600+q.turnNo)); const auto n=town_.nodes[std::size_t(q.node)]; to(q,n.x,n.z); if (const int s=find(Kind::Store,q.id);s>=0) { const auto& o=town_.plots[std::size_t(s)]; toDoor(q,o); stay(q,o.door.x+front(o).x,o.door.z+front(o).z,Deed::Work,12,o.heading+kPi); } toDoor(q,p); stay(q,p.door.x+f.x*.9,p.door.z+f.z*.9,Deed::Stand,4,p.heading+kPi); return true;
     }
     /// Home from the open: to the nearest path, then to a store if there is something to bring.
-    void back(One& q, Point at, bool load) { const auto n=town_.nodes.empty() ? Point{} : town_.nodes[std::size_t(q.node)]; if (const Point m=fork(n,at);m.x!=at.x || m.z!=at.z) to(q,m.x,m.z,load); to(q,n.x,n.z,load); if (load) deliver(q); }
+    void back(One& q, Point at, bool load) { if (flies()) { if (load) deliver(q); return; } const auto n=town_.nodes.empty() ? Point{} : town_.nodes[std::size_t(q.node)]; if (const Point m=fork(n,at);m.x!=at.x || m.z!=at.z) to(q,m.x,m.z,load); to(q,n.x,n.z,load); if (load) deliver(q); }
     bool water(One& q) { if (well_<0) return false; const auto& p=town_.plots[std::size_t(well_)]; const int s=claim(q,well_,6); if (s<0) return false; along(q,p.node); const double a=2*kPi*s/6., r=std::max(p.width,p.depth)/2+.55*body_; stay(q,p.x+r*std::sin(a),p.z+r*std::cos(a),Deed::Work,7+7*dice(q.id,400+q.turnNo),a+kPi); enter(q,q.home,10,true); leave(q,town_.plots[std::size_t(q.home)]); return true; }
     void play(One& q) {
         const auto roll=[&](std::uint32_t i) { return dice(q.id,500+q.turnNo*13+i); }; const auto& home=town_.plots[std::size_t(q.home)]; const bool square=hearth_>=0 && dice(q.id,16)<.7; const int node=square ? town_.plots[std::size_t(hearth_)].node : home.node; along(q,node); const Point mid=square ? Point{town_.plots[std::size_t(hearth_)].x,town_.plots[std::size_t(hearth_)].z} : Point{home.door.x+front(home).x*3,home.door.z+front(home).z*3};
@@ -294,6 +335,7 @@ private:
     void plan(One& q) {
         ++q.turnNo; q.todo.clear(); q.at=0; q.left=0; q.group=0; if (q.leads>=0) { tame_[std::size_t(q.leads)].leader=0; q.leads=-1; } if (q.slot) { slots_.erase(q.slot); q.slot=0; } const auto roll=[&](std::uint32_t i) { return dice(q.id,700+q.turnNo*19+i); }; const bool roof=q.home!=hearth_ && q.home>=0; const auto& home=town_.plots[std::size_t(q.home)];
         if (q.indoors) { if (q.aim==Aim::Flee || ((q.aim==Aim::Sleep || q.aim==Aim::Shelter) && std::hypot(q.x-home.door.x,q.z-home.door.z)<1.2)) { Step s; s.x=q.x; s.z=q.z; s.inside=true; s.seconds=60+60*roll(0); q.todo.push_back(s); return; } double best=1e9; const Plot* p=&home; for (const auto& o:town_.plots) if (const double d=std::hypot(o.door.x-q.x,o.door.z-q.z);d<best) { best=d; p=&o; } if (best<2) { leave(q,*p); q.node=p->node; } }
+        if (flies() && !q.child() && (q.aim==Aim::Rest || q.aim==Aim::Meet || q.aim==Aim::Meal || (q.aim==Aim::Work && q.work<0)) && roll(40)<.38 && visit(q,16+34*roll(41))) return;
         switch (q.aim) {
         case Aim::Sleep: if (hearth_>=0 && q.trade==Trade::Hunt && dice(q.id,17)<.12 && sit(q,120)) return; if (!roof) { if (!sit(q,200)) chat(q,120); } else enter(q,q.home,120); break;
         case Aim::Flee: {      // the nearest door that is not behind the beast, straight across
@@ -310,8 +352,8 @@ private:
     }
     /// Somebody comes to a town in the middle of its day: everyone is somewhere along an errand.
     void arrive(One& q) {
-        const auto& p=town_.plots[std::size_t(q.home)]; q.node=p.node; q.x=p.door.x; q.z=p.door.z; q.inside=q.indoors=false; q.aim=aim(q); plan(q); double whole=0, x=q.x, z=q.z; const auto long_=[&](const Step& s) { const double v=q.pace*(s.run ? kHurry : 1); return std::hypot(s.x-x,s.z-z)/v+s.seconds; }; for (const auto& s:q.todo) { whole+=long_(s); x=s.x; z=s.z; }
-        x=q.x; z=q.z; double u=whole*(q.aim==Aim::Sleep ? .999 : dice(q.id,20+q.turnNo)); for (q.at=0;q.at<q.todo.size();++q.at) { const auto& s=q.todo[q.at]; const double t=long_(s); if (u>t && q.at+1<q.todo.size()) { u-=t; x=s.x; z=s.z; continue; } const double go=t-s.seconds; if (u<go) { const double k=u/go; q.x=x+(s.x-x)*k; q.z=z+(s.z-z)*k; q.turn=std::atan2(s.x-x,s.z-z); q.left=0; q.act=q.was=gait(s); } else { q.x=s.x; q.z=s.z; q.left=std::max(.1,t-u); q.act=q.was=s.deed; q.inside=q.indoors=s.inside; q.turn=std::isfinite(s.face) ? s.face : std::atan2(s.x-x,s.z-z); } break; }
+        const auto& p=town_.plots[std::size_t(q.home)]; q.node=p.node; q.x=p.door.x; q.z=p.door.z; q.inside=q.indoors=false; q.sky.clear(); q.aim=aim(q); plan(q); double whole=0, x=q.x, z=q.z; const auto long_=[&](const Step& s) { const double v=flies() ? wing_*.7 : q.pace*(s.run ? kHurry : 1); return std::hypot(s.x-x,s.z-z)/v+s.seconds; }; for (const auto& s:q.todo) { whole+=long_(s); x=s.x; z=s.z; }
+        x=q.x; z=q.z; double u=whole*(q.aim==Aim::Sleep ? .999 : dice(q.id,20+q.turnNo)); for (q.at=0;q.at<q.todo.size();++q.at) { const auto& s=q.todo[q.at]; const double t=long_(s); if (u>t && q.at+1<q.todo.size()) { u-=t; x=s.x; z=s.z; continue; } const double go=t-s.seconds; if (u<go && flies() && !s.inside) { q.x=x; q.z=z; launch(q,s); q.gone=u/go*double(q.sky.size()-1)*kSky; q.fast=wing_*.8; follow(q,9); q.left=0; } else if (u<go) { const double k=u/go; q.x=x+(s.x-x)*k; q.z=z+(s.z-z)*k; q.turn=std::atan2(s.x-x,s.z-z); q.left=0; q.act=q.was=gait(s); } else { q.x=s.x; q.z=s.z; q.left=std::max(.1,t-u); q.act=q.was=s.deed; q.inside=q.indoors=s.inside; q.turn=std::isfinite(s.face) ? s.face : std::atan2(s.x-x,s.z-z); } break; }
         q.blend=1; q.walked=9*dice(q.id,21);
     }
     static Deed gait(const Step& s) { return s.run ? Deed::Run : s.carry ? Deed::Carry : Deed::Walk; }
@@ -320,11 +362,11 @@ private:
         q.blend=std::min(1.,q.blend+dt/.45); q.ghost=std::max(0.,q.ghost-dt); if (q.inside && q.at>=q.todo.size() && q.left>0) { q.left-=dt; return; }
         const Aim a=aim(q); const bool alarm=a==Aim::Flee || a==Aim::Defend; const bool loaded=q.at<q.todo.size() && (q.todo[q.at].carry || (q.trade==Trade::Digger && std::hypot(q.x-pit_.x,q.z-pit_.z)<pit_.rim+std::hypot(pit_.heapX-pit_.x,pit_.heapZ-pit_.z)));      // out of a pit there is one way
         if (a!=q.aim && (alarm || !loaded || q.at>=q.todo.size())) { q.aim=a; plan(q); } if (q.at>=q.todo.size()) { q.aim=a; plan(q); }
-        const Step s=q.todo[q.at]; const double dx=s.x-q.x, dz=s.z-q.z, far=std::hypot(dx,dz); const bool last=s.seconds>0; const double near=s.inside ? .4 : last ? .06 : .45;
+        const Step s=q.todo[q.at]; const double dx=s.x-q.x, dz=s.z-q.z, far=std::hypot(dx,dz); const bool last=s.seconds>0; const double near=s.inside ? .4 : last ? .06 : .45; if (flies() && soar(q,s,dt)) return;
         if (far>near && q.left<=0) {
             if (q.indoors && !s.inside) q.inside=q.indoors=false; go(q,gait(s)); const double off=turned(std::atan2(dx,dz)-q.turn), quick=s.run ? 7. : 4.2; q.turn=turned(q.turn+std::clamp(off,-quick*dt,quick*dt));
             const double ease=q.blend*q.blend*(3-2*q.blend), v=q.pace*(s.run ? kHurry : s.carry ? .86 : 1)*(strides(q.was) ? 1 : ease)*std::clamp(1.3-std::fabs(off)*1.1,.1,1.), step=std::min(far,v*dt); const double nx=q.x+dx/far*step, nz=q.z+dz/far*step;
-            q.x=nx; q.z=nz; q.walked+=step; if (close && !s.inside && q.ghost<=0) if (const int w=walled({q.x,q.z},.28*body_);w>=0 && std::hypot(q.x-town_.plots[std::size_t(w)].door.x,q.z-town_.plots[std::size_t(w)].door.z)>.9*body_) slide(q,town_.plots[std::size_t(w)],s,step);
+            q.x=nx; q.z=nz; q.walked+=step; if (close && !s.inside && q.ghost<=0 && !flies()) if (const int w=walled({q.x,q.z},.28*body_);w>=0 && std::hypot(q.x-town_.plots[std::size_t(w)].door.x,q.z-town_.plots[std::size_t(w)].door.z)>.9*body_) slide(q,town_.plots[std::size_t(w)],s,step);
             if (std::hypot(s.x-q.x,s.z-q.z)>far-.25*step) { if ((q.stuck+=dt)>1.6) { q.stuck=0; q.ghost=2.5; } } else q.stuck=std::max(0.,q.stuck-dt); return;
         }
         if (!last) { ++q.at; q.stuck=0; return; }
@@ -339,9 +381,9 @@ private:
     }
     /// Nobody walks through anybody: who walks gives way, to the right.
     void part(double dt) {
-        const double r=.52*body_; cells_.clear(); const auto cell=[&](double x, double z) { return (std::int64_t(std::floor(x/r))<<32)^(std::int64_t(std::floor(z/r))&0xffffffff); }; for (auto i:near_) if (!all_[i].inside) cells_.push_back({cell(all_[i].x,all_[i].z),i}); std::sort(cells_.begin(),cells_.end());
-        for (auto i:near_) { auto& q=all_[i]; if (q.inside || !strides(q.act) || q.ghost>0) continue; const double hadX=q.x, hadZ=q.z; for (int a=-1;a<=1;++a) for (int b=-1;b<=1;++b) { const auto key=cell(q.x+a*r,q.z+b*r); for (auto it=std::lower_bound(cells_.begin(),cells_.end(),std::pair<std::int64_t,std::size_t>{key,0});it!=cells_.end() && it->first==key;++it) { if (it->second==i) continue; const auto& p=all_[it->second]; const double dx=q.x-p.x, dz=q.z-p.z, d=std::hypot(dx,dz), least=r*(q.size+p.size)*.5; if (d>=least) continue; const double push=std::min(least-d,1.1*dt), ux=d>1e-4 ? dx/d : std::cos(q.turn), uz=d>1e-4 ? dz/d : -std::sin(q.turn); q.x+=(ux+.6*std::cos(q.turn))*push; q.z+=(uz-.6*std::sin(q.turn))*push; } } if (const double d=std::hypot(q.x-hadX,q.z-hadZ), most=1.8*dt;d>most) { q.x=hadX+(q.x-hadX)*most/d; q.z=hadZ+(q.z-hadZ)*most/d; } }
-        for (const auto& c:carts_) for (auto i:near_) { auto& q=all_[i]; const double dx=q.x-c.x, dz=q.z-c.z, d=std::hypot(dx,dz), least=1.25*body_; if (q.inside || d>=least || d<1e-4) continue; const double push=std::min(least-d,1.4*dt); q.x+=dx/d*push; q.z+=dz/d*push; }
+        const double r=.52*body_; cells_.clear(); const auto cell=[&](double x, double z) { return (std::int64_t(std::floor(x/r))<<32)^(std::int64_t(std::floor(z/r))&0xffffffff); }; const auto aloft_=[&](const One& q) { return flies() && (!q.sky.empty() || air_.perch(q.x,q.z)>=0); }; for (auto i:near_) if (!all_[i].inside && !aloft_(all_[i])) cells_.push_back({cell(all_[i].x,all_[i].z),i}); std::sort(cells_.begin(),cells_.end());
+        for (auto i:near_) { auto& q=all_[i]; if (q.inside || !strides(q.act) || q.ghost>0 || aloft_(q)) continue; const double hadX=q.x, hadZ=q.z; for (int a=-1;a<=1;++a) for (int b=-1;b<=1;++b) { const auto key=cell(q.x+a*r,q.z+b*r); for (auto it=std::lower_bound(cells_.begin(),cells_.end(),std::pair<std::int64_t,std::size_t>{key,0});it!=cells_.end() && it->first==key;++it) { if (it->second==i) continue; const auto& p=all_[it->second]; const double dx=q.x-p.x, dz=q.z-p.z, d=std::hypot(dx,dz), least=r*(q.size+p.size)*.5; if (d>=least) continue; const double push=std::min(least-d,1.1*dt), ux=d>1e-4 ? dx/d : std::cos(q.turn), uz=d>1e-4 ? dz/d : -std::sin(q.turn); q.x+=(ux+.6*std::cos(q.turn))*push; q.z+=(uz-.6*std::sin(q.turn))*push; } } if (const double d=std::hypot(q.x-hadX,q.z-hadZ), most=1.8*dt;d>most) { q.x=hadX+(q.x-hadX)*most/d; q.z=hadZ+(q.z-hadZ)*most/d; } }
+        for (const auto& c:carts_) for (auto i:near_) { auto& q=all_[i]; const double dx=q.x-c.x, dz=q.z-c.z, d=std::hypot(dx,dz), least=1.25*body_; if (q.inside || d>=least || d<1e-4 || aloft_(q)) continue; const double push=std::min(least-d,1.4*dt); q.x+=dx/d*push; q.z+=dz/d*push; }
     }
     void graze(Tame& q, double dt) {
         const auto& p=town_.plots[std::size_t(q.pen)]; q.blend=std::min(1.,q.blend+dt/.6);
@@ -353,7 +395,7 @@ private:
     }
 
     Quarry pit_; nation::Town town_; nation::Era era_=nation::Era::Wander; kindred::Traits folk_; Customs customs_; std::array<double,3> heart_{1,.42,.12}; double year_=0, body_=1, hour_=0, seconds_=0; bool placed_=false; int hearth_=-1, well_=-1; Streets streets_;
-    std::vector<One> all_; std::vector<Tame> tame_; std::vector<std::size_t> near_; std::map<std::uint32_t,std::uint32_t> slots_; std::vector<std::pair<std::int64_t,std::size_t>> cells_; std::vector<Point> threats_, carts_; Sky sky_; const Free* free_=nullptr;
+    std::vector<One> all_; std::vector<Tame> tame_; std::vector<std::size_t> near_; std::map<std::uint32_t,std::uint32_t> slots_; std::vector<std::pair<std::int64_t,std::size_t>> cells_; std::vector<Point> threats_, carts_; Sky sky_; const Free* free_=nullptr; aloft::Air air_; double wing_=0;
 };
 
 } // namespace genesis::world
