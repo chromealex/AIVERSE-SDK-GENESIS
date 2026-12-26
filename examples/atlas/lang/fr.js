@@ -7015,7 +7015,7 @@ GENESIS_LANG({
 "вода держит панцирь, и вес его не страшен":"l’eau porte la carapace, son poids ne gêne pas",
 "вода держит тело, и оно гонит волну по плавнику вдоль спины":"l’eau porte le corps, et une onde court le long de la nageoire du dos",
 "вода жидкая там, где давление {a} земного; ниже жара, выше мороз":"l’eau est liquide là où la pression vaut {a} fois celle de la Terre ; plus bas il fait trop chaud, plus haut il gèle",
-"воздух реже земного и глушит звук, а рисунок на коже виден сразу весь":"l’air est plus ténu que sur Terre et étouffe le son, alors qu’un motif sur la peau se voit d’un coup",
+"ветер громче голоса, а рисунок на коже виден сразу весь":"le vent couvre la voix, alors qu’un motif sur la peau se voit d’un coup",
 "воздух сам почти один водород, и кубометр тёплого водорода держит всего {a} г; чтобы поднять {b} кг, мешку нужно {c} м в ширину":"l’air lui-même est presque de l’hydrogène pur, et un mètre cube d’hydrogène chaud ne porte que {a} g ; pour soulever {b} kg, la poche doit faire {c} m de large",
 "вокруг один водород, кислорода нет, гореть нечему; вместо него горелка наоборот: кислород, добытый из воды облаков, горит в здешнем водороде":"autour il n’y a que de l’hydrogène et pas d’oxygène, rien ne brûle ; à la place, un brûleur inversé : l’oxygène tiré de l’eau des nuages brûle dans l’air d’hydrogène",
 "вокруг полная темнота, и свой свет ничто не заглушает: ряды огоньков загораются по очереди, и это их слова":"il fait tout à fait noir et rien ne couvre leur propre lumière : des rangées de petits feux s’allument tour à tour, ce sont leurs mots",

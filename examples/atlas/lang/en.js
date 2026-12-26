@@ -6918,7 +6918,7 @@ GENESIS_LANG({
 "вода держит панцирь, и вес его не страшен":"water carries the shell, so its weight is no trouble",
 "вода держит тело, и оно гонит волну по плавнику вдоль спины":"water carries the body, and it sends a wave along the fin on its back",
 "вода жидкая там, где давление {a} земного; ниже жара, выше мороз":"water is liquid where the pressure is {a} times Earth’s; below it is too hot, above it freezes",
-"воздух реже земного и глушит звук, а рисунок на коже виден сразу весь":"the air is thinner than Earth’s and muffles sound, while a pattern on the skin is seen all at once",
+"ветер громче голоса, а рисунок на коже виден сразу весь":"the wind is louder than a voice, while a pattern on the skin is seen all at once",
 "воздух сам почти один водород, и кубометр тёплого водорода держит всего {a} г; чтобы поднять {b} кг, мешку нужно {c} м в ширину":"the air itself is almost pure hydrogen, and a cubic metre of warm hydrogen lifts only {a} g; to lift {b} kg the bag must be {c} m wide",
 "вокруг один водород, кислорода нет, гореть нечему; вместо него горелка наоборот: кислород, добытый из воды облаков, горит в здешнем водороде":"all around is hydrogen and no oxygen, so nothing burns; instead they have a burner in reverse: oxygen won from cloud water burns in the hydrogen air",
 "вокруг полная темнота, и свой свет ничто не заглушает: ряды огоньков загораются по очереди, и это их слова":"it is wholly dark and nothing drowns a light of one’s own: rows of little lights come on in turn, and these are their words",

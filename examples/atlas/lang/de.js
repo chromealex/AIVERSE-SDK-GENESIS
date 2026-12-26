@@ -7016,7 +7016,7 @@ GENESIS_LANG({
 "вода держит панцирь, и вес его не страшен":"das Wasser trägt den Panzer, sein Gewicht stört nicht",
 "вода держит тело, и оно гонит волну по плавнику вдоль спины":"das Wasser trägt den Körper, und eine Welle läuft über die Flosse am Rücken",
 "вода жидкая там, где давление {a} земного; ниже жара, выше мороз":"Wasser ist dort flüssig, wo der Druck {a}-mal so hoch ist wie auf der Erde; darunter ist es zu heiß, darüber friert es",
-"воздух реже земного и глушит звук, а рисунок на коже виден сразу весь":"die Luft ist dünner als auf der Erde und dämpft den Schall, ein Muster auf der Haut sieht man sofort ganz",
+"ветер громче голоса, а рисунок на коже виден сразу весь":"der Wind ist lauter als eine Stimme, ein Muster auf der Haut sieht man sofort ganz",
 "воздух сам почти один водород, и кубометр тёплого водорода держит всего {a} г; чтобы поднять {b} кг, мешку нужно {c} м в ширину":"die Luft selbst ist fast reiner Wasserstoff, und ein Kubikmeter warmer Wasserstoff trägt nur {a} g; um {b} kg zu heben, muss der Sack {c} m breit sein",
 "вокруг один водород, кислорода нет, гореть нечему; вместо него горелка наоборот: кислород, добытый из воды облаков, горит в здешнем водороде":"ringsum nur Wasserstoff und kein Sauerstoff, nichts brennt; stattdessen haben sie einen umgekehrten Brenner: Sauerstoff aus dem Wolkenwasser brennt in der Wasserstoffluft",
 "вокруг полная темнота, и свой свет ничто не заглушает: ряды огоньков загораются по очереди, и это их слова":"ringsum ist es völlig dunkel, nichts überstrahlt das eigene Licht: Reihen kleiner Lichter leuchten nacheinander auf, das sind ihre Worte",
