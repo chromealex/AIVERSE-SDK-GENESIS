@@ -1332,6 +1332,12 @@ find_package(Threads REQUIRED)
 target_link_libraries(later PRIVATE Threads::Threads)
 add_test(NAME later COMMAND later)
 
+# The light on their ways at night, or none (src/Lamps.h, docs/lamps.md).
+add_executable(lamps tests/Lamps.cpp)
+target_include_directories(lamps PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_compile_options(lamps PRIVATE ${genesis_no_contract})
+add_test(NAME lamps COMMAND lamps)
+
 # How planets of peoples without a system of their own turn, and what their bare ground looks like (tools/world/spin.h, docs/burden.md).
 add_executable(spin tests/Spin.cpp)
 target_include_directories(spin PRIVATE "${CMAKE_SOURCE_DIR}/src")

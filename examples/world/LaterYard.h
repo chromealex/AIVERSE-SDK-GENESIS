@@ -10,6 +10,7 @@
 #include "LaterWorks.h"
 #include "../../src/LaterProof.h"
 #include "../../src/LaterTale.h"
+#include "../../src/Lamps.h"
 #include <algorithm>
 #include <type_traits>
 
@@ -22,8 +23,8 @@ inline later::Site town(const Age& a) { auto s=later::site(a.folk,a.habit); s.ea
 
 class Yard {
 public:
-    std::vector<Age> ages;
-    Yard(const std::string& numbers, std::string_view who) : at_(shelterSite(planet::Json(numbers))) {
+    std::vector<Age> ages; std::vector<lamps::Light> lights;      // lights: on their ways, all years of theirs
+    Yard(const std::string& numbers, std::string_view who, int moons=0) : moons_(moons), at_(shelterSite(planet::Json(numbers))) {
         if (!at_.present) return; const auto b=met(at_,who); if (!b.present || b.sea || (!b.like && (b.mind.home==minds::Home::ice || b.mind.home==minds::Home::clouds))) return;      // those of the sea floor, under ice and in the clouds have no towns in the scene yet
         if (at_.life.who.empty() || b.mind.swarm>1) dwellBody(at_,b.kg,b.heightM);      /* of a mind in many bodies each has a bed of its own */ luck_=own::seed(at_.seed,who,own::Of::houses); fate_=who.empty() ? at_.seed : own::seed(at_.seed,who,own::Of::history); t_.who=shape(b); const int minds_=t_.who.minds; auto body=at_.body; body.wideM=t_.who.wideM; body.climbs=t_.who.climbs;
         t_.at.place=at_.place; t_.at.body=body; t_.at.light=at_.work.ground.flux; t_.at.eyes=at_.folk.bigEyes*(at_.folk.day ? 1 : 3); t_.kg=b.kg; t_.light=(at_.starK<3600 ? .35 : at_.starK<5000 ? .7 : 1)*(at_.work.ground.airPa>1.013e6 ? .1 : 1); t_.band=double(at_.folk.band)/minds_; t_.fire=at_.folk.fire; t_.luck=luck_;
@@ -35,7 +36,7 @@ public:
     bool step() {
         if (!able_) return true; const int n=turn_++;
         if (n==0) { later::lives(t_); return false; } if (n==1) { later::works(t_,fate_); return false; } if (n==2) { later::tools(t_); return false; }
-        if (n==3) { for (int k=0;k<2;++k) from_[std::size_t(k)]=later::when(t_,k ? 18 : 3,k); for (double y=-9900;y<t_.until;y+=50) if (const auto f=later::folk(t_,y);f.living>=3.5 && f.place.grow>.1) { from_[2]=y; break; } if (from_[2]<1e8) for (int k=0;k<2;++k) if (from_[std::size_t(k)]==from_[2]) from_[2]=1e9;      // planted from the first year of an age on: that age says it all
+        if (n==3) { lights=lamps::lights(lamps::years(t_,moons_,at_.starK)); for (int k=0;k<2;++k) from_[std::size_t(k)]=later::when(t_,k ? 18 : 3,k); for (double y=-9900;y<t_.until;y+=50) if (const auto f=later::folk(t_,y);f.living>=3.5 && f.place.grow>.1) { from_[2]=y; break; } if (from_[2]<1e8) for (int k=0;k<2;++k) if (from_[std::size_t(k)]==from_[2]) from_[2]=1e9;      // planted from the first year of an age on: that age says it all
             for (int k=0;k<3;++k) if (from_[std::size_t(k)]<1e8) order_.push_back(k); std::stable_sort(order_.begin(),order_.end(),[&](int a, int b) { return from_[std::size_t(a)]<from_[std::size_t(b)]; }); return order_.empty(); }
         if (n==4) { parents(); return false; }
         if (looks_) { if (!looks_->step(100)) return false; auto k=looks_->kept(); if (k.sum.net>old_.sum.net) { old_=std::move(k); lived_=looking_; } looks_.reset(); if (heads_<3) { look(heads_++); return false; } if (!old_.plan.all.empty() && old_.sum.net>0) { old_=hollows::tidy(lived_,std::move(old_)); hollows::Desk d; hollows::detail::lay(lived_,old_.plan,d); habit_=hollows::manner(lived_,old_.plan,d); } return false; }
@@ -55,7 +56,7 @@ public:
         o.like=o.present=true; o.form=upright::look(in.planet,seed,in.starK,in.ageGyr,in.airKg); if (o.form.present) o.mover=grove::ofUpright(o.form,body,s.place); else o.form.girth=s.folk.girth; return o;
     }
 private:
-    ShelterSite at_; later::Tale t_; std::uint64_t luck_=0, fate_=0; bool able_=false; int turn_=0, age_=0, heads_=0; std::array<double,3> from_{1e9,1e9,1e9}; std::vector<int> order_;
+    int moons_; ShelterSite at_; later::Tale t_; std::uint64_t luck_=0, fate_=0; bool able_=false; int turn_=0, age_=0, heads_=0; std::array<double,3> from_{1e9,1e9,1e9}; std::vector<int> order_;
     std::unique_ptr<hollows::Life_> looks_; hollows::Site looking_, lived_; hollows::Kept old_; hollows::Habit habit_;
     /// The last village before the kilns: what they had to build with then.
     void parents() { const double y=from_[std::size_t(order_[0])]-50; const auto m=means::of(t_.home,t_.story,t_.at.body,y); auto& s=t_.at; s.time=m.time; s.have=cells::stuffs(m.hands,s.body.heightM/4.5,s.time.fuelHours,s.soil,s.place.rainMm); look(heads_++); }
