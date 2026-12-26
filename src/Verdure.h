@@ -191,10 +191,10 @@ inline Trait judge(const World& w, const Place& p, const Genome& genome) {
 inline constexpr int kAges=28; inline constexpr std::array<double,kAges> kAge{0,.004,.01,.018,.03,.045,.065,.09,.12,.155,.2,.25,.31,.38,.46,.55,.65,.77,.9,1.05,1.22,1.4,1.6,1.85,2.1,2.4,2.7,3};      // of a patch since it was cleared, over the mean time between two clearings
 /// Seeds rain all the time; those of a while are followed as one: the ages at which each lot is sown.
 inline constexpr int kSown=12; inline constexpr std::array<int,kSown+1> kFrom{0,1,2,3,5,7,9,12,15,18,21,24,kAges-1};
-/// What a plant finds around it: m2 of green over a m2 of ground above each height of the table, roots, kg a m2, and all the green.
-struct Shade { std::array<double,kBins+1> above{}; double roots=0, green=0; };
-/// What stands on a patch at every age. clears: years between two clearings; rest: how far its kinds are from bearing just as many as die, as a logarithm.
-struct Stand { std::array<Shade,kAges> at{}; double clears=100, rest=0; };
+/// What a plant finds around it for so many years: m2 of green over a m2 of ground above each height of the table, roots, kg a m2, and all the green. age: which stretch of kAge it belongs to; begins: years since the patch was cleared.
+struct Shade { std::array<double,kBins+1> above{}; double roots=0, green=0, begins=0, years=0; int age=0; };
+/// What stands on a patch from the day it was cleared on, one after another. clears: years between two clearings; rest: how far its kinds are from bearing just as many as die, as a logarithm.
+struct Stand { std::vector<Shade> at; double clears=100, rest=0; };
 struct Life { double value=0, home=0, est=0, grew=0; };      // value: seeds of one that lands on any patch; home: of those that stay where they fell, weighed by what they are worth there; green, kg, builds: on a m2 for each seed that lands there in a year
 struct Kin { int number=0, parent=-1, place=0; double born=0, gone=-1; Genome genome; Trait trait; double rain=0, worth=0, green=0, kgM2=0, growsM2=0, grownM2=0, fertile=.5, stride=.8; };      // rain: seeds that land on a m2 in a year; green: m2 a m2; growsM2: dry kg a m2 and year, without what is breathed; grownM2: full-grown ones on a m2
 
@@ -203,7 +203,7 @@ public:
     static constexpr int kMost=160, kStir=12;      // a place is settled again when a new kind comes, or after so many small changes
     World world; std::vector<Kin> living, gone; std::vector<Stand> stands; std::vector<int> stirred; Dice dice; long tries=0, rounds=0, steps=0; int numbers=0; double ageMy=0, myPerTry=.004;
     explicit Verdure(World w, std::uint64_t seed) : world(std::move(w)), dice(seed) {
-        stands.resize(world.places.size()); stirred.assign(world.places.size(),0); for (std::size_t i=0;i<stands.size();++i) stands[i].clears=clears(world.places[i]);
+        stands.resize(world.places.size()); stirred.assign(world.places.size(),0); for (std::size_t i=0;i<stands.size();++i) { auto& s=stands[i]; s.clears=clears(world.places[i]); for (int j=0;j+1<kAges;++j) { Shade q; q.age=j; q.begins=kAge[std::size_t(j)]*s.clears; q.years=kAge[std::size_t(j+1)]*s.clears-q.begins; s.at.push_back(q); } }
         // GIVEN(first): the first plant: a green thread of three centimetres that sheds specks; by cells that stay together.
         Kin k; auto& g=k.genome.g; g[sprout::gTall]=-55; g[sprout::gSeed]=-70; g[sprout::gStout]=20; g[sprout::gRoots]=-60; g[std::size_t(sprout::direct(sprout::rOne,sprout::dGreen))]=25; g[std::size_t(sprout::direct(sprout::rOne,sprout::dDense))]=-60; k.number=numbers++;
         // Land plants came out of the green of wet edges, so it begins there, or in the water, or where it can. Before anything stood in its way it had time to become fit to live at all: the best of its children goes on until one leaves more than itself, though no other stands near and only two in five of its flowers are answered.
@@ -269,8 +269,8 @@ public:
     /// The life of a stranger among those who stand there.
     Life lives(const Trait& t, int place) const { return lives(t,world.places[std::size_t(place)],stands[std::size_t(place)]); }
     Life lives(const Trait& t, const Place& p, const Stand& s) const {
-        Life o; Bore out{}; for (int from=0;from<kSown;++from) { Cohort c=sown(t); const int until=kFrom[std::size_t(from+1)]; const double start=kAge[std::size_t(kFrom[std::size_t(from)])], end=kAge[std::size_t(until)];
-            for (int j=kFrom[std::size_t(from)];j+1<kAges && !c.dead;++j) { if (c.young) { if (j>=until) break; c.lives=(end-kAge[std::size_t(j)])/(end-start); } out[std::size_t(from)][std::size_t(j)]=grow(t,p,s.at[std::size_t(j)],(kAge[std::size_t(j+1)]-kAge[std::size_t(j)])*s.clears,c).seeds; }
+        Life o; Bore out{}; for (int from=0;from<kSown;++from) { Cohort c=sown(t); const double start=kAge[std::size_t(kFrom[std::size_t(from)])]*s.clears, end=kAge[std::size_t(kFrom[std::size_t(from+1)])]*s.clears;
+            for (const auto& q:s.at) { if (q.age<kFrom[std::size_t(from)]) continue; if (c.dead) break; if (c.young) { if (q.begins>=end*(1-1e-9)) break; c.lives=(end-q.begins)/(end-start); } out[std::size_t(from)][std::size_t(q.age)]+=grow(t,p,q,q.years,c).seeds; }
             if (from==0) { o.est=c.est; const double small=log(t.seedKg*.6); o.grew=c.est*std::clamp((c.lnM-small)/std::max(t.grows[kSizes-1].lnM-small,1.),0.,1.); } }
         value(out,t,o); return o; }
 
@@ -289,8 +289,8 @@ public:
         for (std::size_t i=0;i<living.size();++i) if (living[i].place==place) { lines.emplace_back(); auto& l=lines.back(); l.kin=i; for (auto& c:l.now) c=sown(living[i].trait); auto& k=living[i]; k.green=k.kgM2=k.growsM2=k.grownM2=0; }
         // Step by step, each in the shade of the one before; a step in which the shade changes by more than a half is taken anew and shorter. Where they stand too thick they starve one after another, and those who are left have light again.
         // Nothing is kept from the last time, so the same seed rain always gives the same patch.
-        Shade now; double step=.02; for (int j=0;j+1<kAges;++j) {
-            const auto J=std::size_t(j); const double begin=kAge[J]*s.clears, whole=kAge[J+1]*s.clears-begin, age=exp(-kAge[J])*(kAge[J+1]-kAge[J]); Shade mean; double done=0; for (auto& l:lines) for (auto& o:l.out) o[J]=0;
+        Shade now; double step=.02; s.at.clear(); for (int j=0;j+1<kAges;++j) {
+            const auto J=std::size_t(j); const double begin=kAge[J]*s.clears, whole=kAge[J+1]*s.clears-begin, age=exp(-kAge[J])*(kAge[J+1]-kAge[J]); double done=0; for (auto& l:lines) for (auto& o:l.out) o[J]=0;
             while (done<whole*(1-1e-9)) {
                 const double dt=std::min(step,whole-done), at=begin+done; Shade next; ++steps;
                 for (auto& l:lines) { const auto& k=living[l.kin]; l.then=l.now; l.green=l.kg=l.makes=l.ripe=0; l.bore.fill(0);
@@ -301,8 +301,9 @@ public:
                         next.green+=m2; next.roots+=n*o.roots; for (int b=0;b<=kBins;++b) next.above[std::size_t(b)]+=m2*std::clamp((hi+.5-b)/(hi-lo+1),0.,1.); l.green+=m2; l.kg+=n*o.kg; l.makes+=n*o.makes; l.ripe+=n*o.ripe; } }
                 const double turns=std::fabs(log((next.green+.1)/(now.green+.1))); if (turns>.5 && dt>.002) { step=.4*dt; continue; } if (turns<.2 && dt>=step) step*=1.6;
                 for (auto& l:lines) { l.now=l.then; for (std::size_t q=0;q<kSown;++q) l.out[q][J]+=l.bore[q]; auto& k=living[l.kin]; const double w=age*dt/whole; k.green+=l.green*w; k.kgM2+=l.kg*w; k.growsM2+=l.makes*w; k.grownM2+=l.ripe*w; }
-                const double w=dt/whole; mean.green+=next.green*w; mean.roots+=next.roots*w; for (std::size_t b=0;b<=kBins;++b) mean.above[b]+=next.above[b]*w; now=next; done+=dt; }
-            s.at[J]=mean; }
+                // Every step is kept, so that a stranger is judged in the very same light, and one like those who live there is found to be worth just as much.
+                now.age=j; now.begins=at; now.years=dt; s.at.push_back(now);
+                now=next; done+=dt; } }
         s.rest=0; for (auto& l:lines) { auto& k=living[l.kin]; Life o; o.est=l.now[0].est; value(l.out,k.trait,o); k.fertile=answered(p,k.green,k.trait.whole.show,k.trait.tall); const double was=k.worth; k.worth=grown(o,k.trait,k.fertile); if (k.green>.05 || k.worth>1) s.rest=std::max(s.rest,std::fabs(log(std::max(k.worth,1e-9))));
             k.stride=(was>1)!=(k.worth>1) ? std::max(.01,k.stride*.5) : std::min(1.5,k.stride*1.25); k.rain*=exp(k.stride*std::clamp(log(std::max(k.worth,1e-9)),-2.,2.));      // the longer it goes one way, the longer the steps
             k.rain=std::min(k.rain,1.5/k.trait.seedKg); }
@@ -318,7 +319,7 @@ public:
         const Place& p=world.places[std::size_t(place)]; const Stand crowd=stands[std::size_t(place)]; Stand s=crowd; Genome g=of.genome; if (dice.roll()<.5) { auto& v=g.g[sprout::gForks]; v=std::int8_t(std::clamp(int(v)+(dice.roll()<.6 ? 22 : -22),0,127)); }      // where few others stand, one with a whole order of buds more or less can live long enough to learn its use
         const auto fit=[&](const Genome& x) { const Trait t=judge(world,p,x); const Life o=lives(t,p,s); return grown(o,t,.6)+hope(o); }; double best=0;
         for (int i=0;i<2500;++i) {
-            if (i%125==0) { const double full=double(i)/2375; for (std::size_t a=0;a<kAges;++a) { s.at[a].roots=crowd.at[a].roots*full; s.at[a].green=crowd.at[a].green*full; for (std::size_t b=0;b<=kBins;++b) s.at[a].above[b]=crowd.at[a].above[b]*full; } best=fit(g); }      // the isle fills up
+            if (i%125==0) { const double full=double(i)/2375; for (std::size_t a=0;a<s.at.size();++a) { s.at[a].roots=crowd.at[a].roots*full; s.at[a].green=crowd.at[a].green*full; for (std::size_t b=0;b<=kBins;++b) s.at[a].above[b]=crowd.at[a].above[b]*full; } best=fit(g); }      // the isle fills up
             ++tries; const Genome c=sprout::child(g,dice); const double v=fit(c); if (v>=best) { best=v; g=c; } }
         return g; }
 
@@ -343,12 +344,13 @@ private:
 // ---- For the others --------------------------------------------------------------------------------------------------------------------------------------
 /// What stands on every place, for those who eat it, climb it and build of it (Fodder.h). A mean over patches of all ages.
 inline std::vector<fodder::Belt> fodder_of(const Verdure& v) {
-    std::vector<fodder::Belt> out; double weight=0; for (int a=0;a+1<kAges;++a) weight+=exp(-kAge[std::size_t(a)])*(kAge[std::size_t(a+1)]-kAge[std::size_t(a)]);
+    std::vector<fodder::Belt> out;
     for (std::size_t i=0;i<v.world.places.size();++i) {
         const Place& p=v.world.places[i]; const Stand& s=v.stands[i]; fodder::Belt b; b.ground=int(p.ground); b.land=p.land; b.share=p.share; const Kin* tall=nullptr;
         // Green by height out of the table of shade, as shares of all of it.
-        std::array<double,fodder::kReaches+1> over{}; double all=0; for (int a=0;a+1<kAges;++a) { const double age=exp(-kAge[std::size_t(a)])*(kAge[std::size_t(a+1)]-kAge[std::size_t(a)])/weight; const auto& up=s.at[std::size_t(a)].above; const auto shade=[&](double h) { const double q=bin(h); const int k=int(q); const double f=q-k; return up[std::size_t(k)]*(1-f)+up[std::size_t(k+1)]*f; };
-            for (int r=0;r+1<fodder::kReaches;++r) over[std::size_t(r+1)]+=age*std::min(shade(fodder::kReachM[std::size_t(r)]),s.at[std::size_t(a)].green); all+=age*s.at[std::size_t(a)].green; if (shade(4)>1) b.forest+=age; }
+        std::array<double,fodder::kReaches+1> over{}; double all=0, weight=0; for (const auto& q:s.at) weight+=exp(-(q.begins+.5*q.years)/s.clears)*q.years;
+        for (const auto& q:s.at) { const double age=exp(-(q.begins+.5*q.years)/s.clears)*q.years/weight; const auto& up=q.above; const auto shade=[&](double h) { const double x=bin(h); const int k=int(x); const double f=x-k; return up[std::size_t(k)]*(1-f)+up[std::size_t(k+1)]*f; };
+            for (int r=0;r+1<fodder::kReaches;++r) over[std::size_t(r+1)]+=age*std::min(shade(fodder::kReachM[std::size_t(r)]),q.green); all+=age*q.green; if (shade(4)>1) b.forest+=age; }
         over[0]=all; std::array<double,fodder::kReaches> at{}; for (int r=0;r<fodder::kReaches;++r) at[std::size_t(r)]=all>0 ? std::max(0.,over[std::size_t(r)]-over[std::size_t(r+1)])/all : 0;
         double green=0; for (const auto& k:v.living) { if (k.place!=int(i) || k.green<=0) continue; const Trait& t=k.trait; const Whole& G=t.whole; const Size& z=t.grows[kSizes-1]; green+=k.green; b.kinds++;
             const double leaf=std::min(k.kgM2,k.green*z.leaves/std::max(z.green,1e-12)), leafYear=leaf*std::min(4.,1/std::max(t.leafYears,.1)), seed=k.rain*t.seedKg/std::max(k.fertile,.1), pulp=seed*G.fruit, store=std::max(0.,k.kgM2-leaf)*.35*G.reserve/(1+.35*G.reserve), wood=std::max(0.,k.kgM2-leaf-store);

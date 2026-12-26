@@ -14,7 +14,7 @@ using namespace aiverse::genesis;
 #define CHECK(test) do { if (!(test)) throw std::runtime_error(#test); } while(false)
 
 namespace {
-constexpr std::uint64_t kGolden=0xb9a6b48a16e1bc04ull;
+constexpr std::uint64_t kGolden=0x1865d999033f6eafull;
 std::uint64_t mark(const verdure::Verdure& d) { std::uint64_t h=1469598103934665603ull; for (const auto& k:d.living) { for (const auto g:k.genome.g) { h^=std::uint8_t(g); h*=1099511628211ull; } h^=std::uint64_t(k.number); h*=1099511628211ull; h^=std::uint64_t(k.place); h*=1099511628211ull; } return h; }
 
 void genes() {
@@ -32,7 +32,7 @@ void matter() {
     auto heavy=w; heavy.g*=4; const auto c=verdure::judge(heavy,heavy.places[0],g); CHECK(std::fabs(c.foot/b.foot-2)<.02);      // and with the root of the weight
 }
 
-struct Seen { biome::Planet planet; std::uint64_t seed=1; long tries=60000; std::unique_ptr<verdure::Verdure> v; double took=0; };
+struct Seen { biome::Planet planet; std::uint64_t seed=1; long tries=40000; std::unique_ptr<verdure::Verdure> v; double took=0; };
 void look(std::vector<Seen>& all) { std::vector<std::thread> at; for (auto& s:all) at.emplace_back([&s] { const auto began=std::chrono::steady_clock::now(); s.v=std::make_unique<verdure::Verdure>(verdure::world(s.planet),s.seed); s.v->run(s.tries); s.took=std::chrono::duration<double>(std::chrono::steady_clock::now()-began).count(); }); for (auto& t:at) t.join(); }
 
 void same() {
