@@ -12,6 +12,7 @@
 // A people knows a phenomenon only after it has met it: the more of them live where it happens, the sooner. What is built holds back what comes after it: a new net has
 // to pay for itself, the old one only for its mending. Efficiencies and strengths are physics to a factor of two or so; how soon a phenomenon is noticed is an
 // estimate set by the Earth (docs/phenomena.md). No engine, no files, no chance; the same on every machine.
+#include "Senses.h"
 #include "Upways.h"
 #include "Choice.h"
 #include "DetMath.h"
@@ -52,12 +53,12 @@ inline constexpr std::array<Known,kBodies> kBody{{
     {{"угольная нить","carbon thread"},1700,3e9,3e5,11000,500,750,1200,.03,8,40,false,false,false,false,false,Art::Spin},
     {{"чистый кристалл","pure crystal"},2400,1e8,0,8000,1e5,900,1700,1.5,9,30,false,true,false,false,false,Art::Fire}}};
 
-/// What nature does. from: a Form, or a Source as kForms+source. level: how fine a craft makes use of it; met: how many must have lived beside it, for how many years, until it is noticed.
+/// What nature does. from: a Form, or a Source as kForms+source. level: how fine a craft makes use of it, not when it is noticed; met: how many must have lived beside it, for how many years, until it is noticed.
 enum class Turn : std::uint8_t { Mirror, Drop, Absorb, Leaf, Blow, Fall, Depth, Burn, BurnGas, Rot, Osmosis, Swell, SwellHot, Push, Squeeze, Muscle, Glow, Alight, Pluck, Rock, Sing, Rub, Pull, Induce, Drive, Resist, Spark, Free, Eel, Seam, Split, Curl, Cool, count };
 inline constexpr int kTurns=int(Turn::count);
 struct Law { Said name; int from, to; double eff, kgW; int level; double met; };
 constexpr int at(Form f) { return int(f); } constexpr int at(Source s) { return kForms+int(s); }
-// GIVEN(law-level): the level of craft at which a phenomenon is noticed; to come out of how truly they measure (Devise.h, fineM).
+// GIVEN(law-level): the level of craft from which a turn is of use; to come out of how truly its parts must fit. When it is noticed says kMark.
 inline constexpr std::array<Law,kTurns> kLaw{{
     {{"блестящая чаша собирает свет","a bright bowl gathers light"},at(Source::Sun),at(Form::Light),.75,0,3,5e10},
     {{"прозрачная капля собирает свет","a clear drop gathers light"},at(Source::Sun),at(Form::Light),.5,0,3,8e10},
@@ -93,11 +94,21 @@ inline constexpr std::array<Law,kTurns> kLaw{{
     {{"нить скручивается от тепла","thread curls when warmed"},at(Form::Warm),at(Form::Motion),.01,.02,4,3e11},
     {{"жар остывает до тепла","great heat cools to warmth"},at(Form::Hot),at(Form::Warm),1,0,0,0}}};
 
+/// The mark each leaves on a body beside it, before anybody has built anything for it: brightness, a share; kelvin; newtons; pascals of sound; volts; tesla (Senses.h).
+// GIVEN(marks-of): counted for the weakest common case, right to a factor of ten: a bright pan in the sun, a stone rubbed on fur, a lodestone moved past a loop of metal a hand wide, a seam of two metals in a fire.
+inline constexpr std::array<senses::Mark,kTurns> kMark{{
+    {.light=5,.warmK=5},{.light=5,.warmK=20},{.light=0,.warmK=10},{.light=.1},{.newton=1},{.newton=10},{.warmK=1},{.light=100,.warmK=100},{.light=10,.warmK=50},{.light=.1,.newton=.01},{.light=.1,.newton=.1},{.newton=1,.pascal=.01},{.newton=.1,.pascal=.01},
+    {.newton=10},{.warmK=1,.newton=10},{.newton=100},{.light=10,.warmK=10},{.light=1},{.pascal=.1},{.light=.1,.newton=.01,.pascal=.01},{.pascal=.1},
+    {.light=.1,.newton=1e-3,.pascal=.01,.volt=1000},{.newton=1e-4,.volt=100},      // sparks from fur in the dark; two charged things that lean apart
+    {.volt=1e-3},{.newton=1e-6,.tesla=1e-7},{.warmK=1e-3},{.light=.05},             // a loop and a lodestone; a needle beside the current of a rubbed stone; a wire it runs through; a rod that glows in a storm
+    {.volt=1e-2},{.volt=100},{.volt=5e-3},{.light=1e-4},{.light=.1,.newton=.01},{.warmK=10}}};
+
 using Lore=std::array<bool,kTurns>;
 struct State {
     nation::Ground ground; double landM2=1e14, ironWork=-1, lightWork=-1, copperWork=-1;      // years by hand for a kilogram, 0: none there, -1: not told
     Lore known{}; double craft=0;          // the finest craft they have (Choice.h: skills); what a chain asks is learnt up to that
     double people=1e6, watts=0, heads=2e4;  // of all; that serve one; of a town
+    senses::Senses senses{};
     double wattWork=.017, patience=23;      // what a useful watt gives, work a year
     /// How far they are in an art of their own. A level takes four times the work of the one before, so whoever gives most of his days to one art is ahead in it and behind in the rest.
     /// The days go where the planet sends them: to fire where it can be kept, to what grows, to thread where little weighs on it.
@@ -314,17 +325,17 @@ inline double shows(const State& s, const detail::Shop& w, Turn t) {
 }
 
 inline State stateOf(const choice::Home& home, std::uint64_t seed) {
-    State s; s.ground=home.ground; const auto& g=home.ground; s.landM2=4*3.14159*g.radius*g.radius*home.land; s.ironWork=home.ironWork; s.lightWork=home.lightWork; s.patience=home.folk.patience;
+    State s; s.ground=home.ground; const auto& g=home.ground; s.landM2=4*3.14159*g.radius*g.radius*home.land; s.ironWork=home.ironWork; s.lightWork=home.lightWork; s.patience=home.folk.patience; s.senses=home.folk.senses;
     metals::World m; m.seed=seed; m.gravityG=g.gravityG; m.radiusM=g.radius; m.ageGyr=g.ageGyr; m.iron=g.iron; m.rust=g.rust; m.heat=g.heat; m.rainMm=g.rainMm; m.warmC=g.warmC; m.seaShare=g.sea; m.oxygenPa=g.airPa*g.oxygenPermille/1000; m.flux=g.flux; m.fuel=std::max(g.tame ? g.fuel : 0.,g.clear*std::min(1.,g.flux));
     const auto q=metals::lode(m)[std::size_t(metals::Metal::Copper)]; s.copperWork=q.lies && g.iron>.05 ? q.work*metals::kYear/3000 : 0;      // a planet that got no iron got hardly any of what goes with it
     for (Turn t:{Turn::Absorb,Turn::Leaf,Turn::Glow,Turn::Cool}) s.known[std::size_t(t)]=true; s.known[std::size_t(Turn::Burn)]=g.ember && g.tame; return s;
 }
 /// A people that lives on and meets one phenomenon after another. Who begins with force has come with it to a new world, and has met all of them at home. step(): so many of them, with so much force and craft, up to this year; what is new goes to met.
 struct Life {
-    State s; std::array<double,kTurns> beside{}; double last=0; bool begun=false; std::vector<Met> met;
+    State s; std::array<double,kTurns> beside{}, asks{}; double last=0; bool begun=false, asked=false; std::vector<Met> met;
     void step(double year, double people, double watts, double craft, double wattWork) {
-        const double dt=begun ? year-last : 0; if (!begun && watts>100) s.known.fill(true); begun=true; last=year; s.people=people; s.watts=watts; s.craft=craft; s.wattWork=wattWork; const detail::Shop w(s);
-        for (int i=0;i<kTurns;++i) { const auto t=std::size_t(i); if (s.known[t] || craft+1<kLaw[t].level) continue; beside[t]+=shows(s,w,Turn(i))*people*dt*(1+craft*.3); if (beside[t]>=kLaw[t].met) { s.known[t]=true; met.push_back({year,Turn(i)}); } }
+        const double dt=begun ? year-last : 0; if (!begun && watts>100) s.known.fill(true); begun=true; last=year; s.people=people; s.watts=watts; s.craft=craft; s.wattWork=wattWork; const detail::Shop w(s); if (!asked) for (std::size_t t=0;t<std::size_t(kTurns);++t) asks[t]=senses::asks(s.senses,kMark[t]); asked=true;
+        for (int i=0;i<kTurns;++i) { const auto t=std::size_t(i); if (s.known[t] || craft<asks[t]) continue; beside[t]+=shows(s,w,Turn(i))*people*dt*(1+craft*.3); if (beside[t]>=kLaw[t].met) { s.known[t]=true; met.push_back({year,Turn(i)}); } }
     }
 };
 /// Sources for choice::Home: with them Choice.h decides over chains of phenomena instead of over its own list. What would come with one or two levels more of craft is offered too, so that

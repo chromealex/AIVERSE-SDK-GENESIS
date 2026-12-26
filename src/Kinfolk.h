@@ -52,6 +52,8 @@ inline kindred::Traits traits(const bestiary::Input& in, const minds::Shape& m) 
     using namespace detail; auto t=begun(in,m.seed); if (m.iceKm>0) t.warmC=2; else if (m.home==minds::Home::clouds) t.warmC=15; /* the water under ice, and the level of the clouds where water is liquid */ if (!m.present) { t.present=false; t.no=m.no==upright::No::young ? kindred::No::young : kindred::No::never; return t; } const auto& w=m.ways; const double cold=ramp(14,-4,t.warmC);
     t.heightM=m.heightM; t.massKg=m.massKg; t.limbs=m.arm/.44; t.headM=2*m.dome*m.heightM; t.fingers=m.tips; t.warmBlooded=std::max(w.herd,w.wing)>.99; t.forebear=w.sea>.99 ? "swimmer" : w.ring>.99 ? "radial" : w.herd>.99 ? "grazer" : w.hard>.99 ? "crawler" : w.crawl>.99 ? "serpent" : w.wing>.99 ? "flyer" : w.root>.99 ? "rooted" : w.bag>.99 ? "floater" : w.mat>.99 ? "mat" : "swarm";
     t.food=std::max(w.herd,w.root)>.99 ? kindred::Food::plants : kindred::Food::mixed; t.band=band(w.swarm>.99 ? 60 : w.herd>.99 ? 48 : w.wing>.99 ? 44 : w.hard>.99 ? 34 : w.ring>.99 ? 36 : w.bag>.99 ? 32 : w.root>.99 ? 40 : 24); t.fire=m.craft.heat==minds::Heat::fire;
+    // GIVEN(least): a skin that feels a current feels a ten-thousandth of a volt, as the fishes that find their food by it; grains of iron tell a hundredth of the Earth's field. Lights of their own help nobody who has no eyes.
+    if (!m.eyes) t.senses.light=0; if (m.electric) t.senses.volt=1e-4; if (m.magnetic) t.senses.tesla=5e-7;
     t.rooted=m.still; const double real=t.gravity; if (m.home==minds::Home::seabed || m.home==minds::Home::ice) t.gravity=std::max(.1,.25*real); minded(t,m,cold,roll(m.seed,.92,1.12)); t.gravity=real; return t;      // water bears three quarters of a body and of its load
 }
 
