@@ -1,16 +1,19 @@
 // What the people of a visitor builds once it has kilns and engines, reckoned on the computer of whoever flies there (LaterYard.h), in the module of the search for houses (Homes.cpp, homes-worker.js).
-//   later_open(numbers,who) -> 1 if towns of theirs are in the scene; later_step() until 1; later_ages() -> how many; later_age(i) -> bytes of that town, as many as later_size(): they say all that a building asks for.
+//   later_open(numbers,who,moons) -> 1 if towns of theirs are in the scene; later_step() until 1; later_ages() -> how many; later_age(i) -> bytes of that town, as many as later_size(): they say all that a building asks for.
 //   later_seek(town, number, trials): 0-3 a house, 4 the hall, 5 the vats, 6 the water (LaterWorks.h); later_try(turns) until 1, later_take() -> bytes at later_bytes(), 0: nothing that stands; later_told(k): 0 since what year, 1 with engines, 2 hours it gives a year for a m2 of land, 3 heads, 4 metres high, 5 wide, 6 m2 of land, 7 what it is: 0 a house, 1 the hall, 2 the vats, 3 the water, 8 how many of it a quarter has, 9 heads of that quarter, 10 years till it is grown and of use, 11 whether walls are planted since that year, 12 what who lives there has against the mean, 13 since when it can stand, 14 how much of the sky its neighbours leave it.
 #include "LaterYard.h"
 #include <cstring>
 #include <emscripten.h>
 
-using namespace genesis::world;
-namespace { std::unique_ptr<later_yard::Yard> yard; std::unique_ptr<later_yard::Rise> rise; std::unique_ptr<later_yard::Works> works; std::unique_ptr<later_yard::Kin> kin; later_yard::Root root; constexpr int kHouses=4; later_yard::Age age; }
+using namespace genesis::world; namespace lamps=aiverse::genesis::lamps;
+namespace { std::unique_ptr<later_yard::Yard> yard; std::unique_ptr<later_yard::Rise> rise; std::unique_ptr<later_yard::Works> works; std::unique_ptr<later_yard::Kin> kin; later_yard::Root root; constexpr int kHouses=4; later_yard::Age age; std::vector<std::uint8_t> lit; }
 extern "C" {
-EMSCRIPTEN_KEEPALIVE int later_open(const char* numbers, const char* who) { rise.reset(); works.reset(); kin.reset(); yard=std::make_unique<later_yard::Yard>(numbers,who); return yard->may(); }
+EMSCRIPTEN_KEEPALIVE int later_open(const char* numbers, const char* who, int moons) { rise.reset(); works.reset(); kin.reset(); yard=std::make_unique<later_yard::Yard>(numbers,who,moons); return yard->may(); }
 EMSCRIPTEN_KEEPALIVE int later_step() { return !yard || yard->step(); }
 EMSCRIPTEN_KEEPALIVE int later_ages() { return yard ? int(yard->ages.size()) : 0; }
+/// The lights on their ways, a head for a file of Found.h; what it returns lies at later_lit().
+EMSCRIPTEN_KEEPALIVE int later_lights() { lit.clear(); if (yard) lamps::write(yard->lights,lit); return int(lit.size()); }
+EMSCRIPTEN_KEEPALIVE const std::uint8_t* later_lit() { return lit.data(); }
 EMSCRIPTEN_KEEPALIVE int later_size() { return int(sizeof(later_yard::Age)); }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* later_age(int i) { return reinterpret_cast<const std::uint8_t*>(&yard->ages[std::size_t(i)]); }
 /// The years of a people take some 40 MB: whoever goes on to a building needs them no more.

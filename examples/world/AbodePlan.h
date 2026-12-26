@@ -11,6 +11,7 @@
 // first hut to the last tower, so a town is known by them in every age.
 #include "../../src/Raised.h"
 #include "../../src/Fabric.h"
+#include "../../src/LampWays.h"
 #include "../planet/Tile.h"
 #include <algorithm>
 #include <array>
@@ -21,6 +22,7 @@
 
 namespace genesis::world::abode {
 
+namespace lamps=aiverse::genesis::lamps;
 enum class Era : std::uint8_t { Camp, Farm, Metal, Machine, Electric, Rocket, Orbit, Moon, Ships };
 enum class Material : std::uint8_t { Hide, Wood, Clay, Stone, Ice, Metal };
 enum class Kind : std::uint8_t { Hearth, Home, Store, Field, Pen, Well, Workshop, Smithy, Hall, Market, Mill, Factory, Power, Mast, Pad, Yard, Dock, Shrine, Tower, Count };
@@ -116,7 +118,7 @@ inline Hung hung(const mass::Mass& m, const mass::Raised* r) {
 /// What a town lays on its walls (AbodeTaste.h, src/Taste.h): numbers of the motif and of that of the strip, metres of one repeat, how much of the wall it takes, metres it stands out, paints. cover 0: bare walls.
 struct Ornament { int motif=0, border=0, layers=1, colours=0, whole=0; float unit=.6f, cover=0, relief=0, gloss=0; std::array<std::array<float,3>,3> dye{}; };
 inline constexpr std::uint64_t kSquare=1ull<<62;      // in Plot::id: the hearth on a square of a city that stands as Town::works (CityStreets.h); it is drawn beside them
-struct Town { std::uint64_t id=0; planet::Vec up{0,1,0}; double radius=200, population=100, power=0; Material material=Material::Wood; Era era=Era::Farm; unsigned seed=1; std::uint64_t version=0; std::array<double,9> since{}; std::vector<Plot> plots; std::vector<Way> ways; std::vector<Fence> walls; std::vector<District> districts; double whole=0; std::vector<mass::Mass> masses; std::vector<mass::Raised> raised; std::vector<Work> works; std::vector<Bole> trunks; std::vector<Hung> hangs; std::vector<std::uint8_t> away; Ornament dress; };      // hangs: of each mass, where its cells went to a worker; away: for each mass, 0 its cells are here, 1 only its size is and the form comes from a worker (AbodeGrown.h), 2 the same and it goes into the ground      // works: with any of them nothing is built on the plots;      // whole: metres to which the one city over all the land is built round it, AbodeWhole.h
+struct Town { std::uint64_t id=0; planet::Vec up{0,1,0}; double radius=200, population=100, power=0; Material material=Material::Wood; Era era=Era::Farm; unsigned seed=1; std::uint64_t version=0; std::array<double,9> since{}; std::vector<Plot> plots; std::vector<Way> ways; std::vector<Fence> walls; std::vector<District> districts; double whole=0; std::vector<mass::Mass> masses; std::vector<mass::Raised> raised; std::vector<Work> works; std::vector<Bole> trunks; std::vector<Hung> hangs; std::vector<std::uint8_t> away; std::vector<lamps::Light> lights; Ornament dress; };      // lights: on its ways, by year and crowd (AbodeLights.h); none: nobody reckoned any      // hangs: of each mass, where its cells went to a worker; away: for each mass, 0 its cells are here, 1 only its size is and the form comes from a worker (AbodeGrown.h), 2 the same and it goes into the ground      // works: with any of them nothing is built on the plots;      // whole: metres to which the one city over all the land is built round it, AbodeWhole.h
 /// A whole city with squares of its own, and people who live by its doors.
 inline bool lived(const Town& t) { return !t.works.empty() && std::any_of(t.plots.begin(),t.plots.end(),[](const Plot& p) { return p.id>>62==1; }); }
          // since: the years in which the ages of AbodePlan.h came; those to come lie far ahead
