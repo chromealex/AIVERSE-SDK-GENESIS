@@ -74,13 +74,15 @@ inline double upTo(double x) { return .5+.5*soft(x); }                 // 0..1
 inline double power(double x, double p) { return x>0 ? dmath::exp(p*dmath::log(x)) : 0; }
 inline double tens(double x) { return dmath::exp(2.302585092994046*x); }
 
+// GIVEN(parts): a trunk is laid in seven parts at least: head, neck, shoulders, chest, loins, hips, tail end; by what backboned animals tell apart. A body of one part had no room for a head, and no way out: a second part copied all its legs.
+inline constexpr int kParts=7;
 /// The genes of the whole, as sizes and shares.
 struct Whole {
     double kg, aspect, belly, side, stance, reach, tips, gut, breath, lung, warm, coat, seal, brain, eye, mouth, young, roam, tune; bool chitin; int segments; double zone[3]; viscera::Asks inside;
     explicit Whole(const Genome& g) {
         const auto w=[&](int k) { return g.whole(k); }; const auto share=[&](int k) { return std::max(0.,w(k)); };       // share: a gene of nought leaves the thing out
         kg=tens(-1+6*w(gMass)); aspect=dmath::exp(2.2*w(gAspect));             // 0.1 mg to 100 t; length of the trunk against its girth
-        for (int k=0;k<3;++k) zone[k]=std::clamp(.5*(k-1)+w(gZone1+k),-1.,1.); segments=1+int(4*share(gClock)+15*share(gClock)*share(gClock)); belly=std::min(1.,share(gBelly)*2); side=w(gSide)*std::fabs(w(gSide)); stance=w(gStance)*kPi/2;
+        for (int k=0;k<3;++k) zone[k]=std::clamp(.5*(k-1)+w(gZone1+k),-1.,1.); segments=kParts+int((19-kParts)*share(gClock)*(.3+.7*share(gClock))); belly=std::min(1.,share(gBelly)*2); side=w(gSide)*std::fabs(w(gSide)); stance=w(gStance)*kPi/2;
         reach=.12*dmath::exp(1.6*w(gReach)); tips=.35*dmath::exp(1.2*w(gTips)); chitin=w(gChitin)>0; gut=.04+.30*upTo(2*w(gGut)); breath=.05*share(gBreath)*share(gBreath); lung=share(gLung); warm=share(gWarm);
         coat=share(gCoat); seal=share(gSeal); brain=share(gBrain); eye=share(gEye); mouth=.15+.8*upTo(3*w(gMouth)); young=tens(-3+2.9*w(gYoung)); roam=share(gRoam); tune=w(gTune); inside=viscera::asks(kg,warm,breath,lung,gut,brain); }
 };
