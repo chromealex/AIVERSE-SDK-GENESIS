@@ -414,6 +414,15 @@ foreach(mode IN ITEMS 0 1)
     add_executable(world_lives tests/Lives.cpp)
     target_include_directories(world_lives PRIVATE "${CMAKE_SOURCE_DIR}/src")
     add_test(NAME world_lives COMMAND world_lives)
+    # How many live together and how: alone, in packs, in houses with one mother, on the move, by robbing (src/Society.h, docs/society.md).
+    add_executable(society tests/Society.cpp)
+    add_test(NAME society COMMAND society)
+    # The food of a planet out of its own plants and beasts, and those who live by robbing in a history (src/Larder.h).
+    add_executable(larder tests/Larder.cpp)
+    add_test(NAME larder COMMAND larder)
+    # Places of the Earth nothing was set by: do they rob one another, by the reckoning, and did they? It tells, it does not judge.
+    add_executable(raids tests/Raids.cpp)
+    add_test(NAME raids COMMAND raids)
     add_executable(planet_great_whirl tests/GreatWhirl.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_great_whirl PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_great_whirl PRIVATE Threads::Threads)
@@ -1443,6 +1452,7 @@ add_executable(among tests/Among.cpp)
 target_link_libraries(among PRIVATE Threads::Threads)
 add_test(NAME among COMMAND among)
 add_test(NAME choice_worlds_meet COMMAND choice_worlds 40 meet)
+add_test(NAME choice_worlds_raids COMMAND choice_worlds 40 raids)
 # The dry land of a planet cut into lands out of its map: masses, borders, straits (src/Chart.h, docs/among.md).
 add_executable(chart tests/Chart.cpp)
 target_link_libraries(chart PRIVATE Threads::Threads)
