@@ -226,7 +226,7 @@ const HZ={hammer:420,tool:1150,spade:150,knock:92,word:210,hum:96};
 function heard(b,a){const tall=clamp(b.tall||1.7,.3,4),throat=.1*tall,talks=b.sort==='word'||b.sort==='hum',hz=HZ[b.sort]*Math.pow(1.7/tall,talks?1:.4)*(.8+.45*b.pitch);
   return {hz,rings:talks?[1,2.6,4.6].map((k,i)=>k*(1+(i?1:-1)*.22*(b.pitch-.5))*a.speed/4/throat):[],gain:b.force*{hammer:1.1,tool:.6,spade:.45,knock:.9,word:.4,hum:.5}[b.sort]*dB(10*Math.log10(Math.max(a.rho*a.speed,1e-6)/416.5))/(1+b.distance/3),low:clamp(1000*Math.pow(6/(.005*Math.max(b.distance,1)*101325/Math.max(a.P,1)),1/1.6),150,20000),late:b.distance/a.speed};}
 // Loops of what goes on, for play(): n is noises() of the scene.
-const homely=n=>[['hearth',n.fire,.9],['roll',n.wheels,.8],['drive',n.engines,.6]].map(([make,k,g])=>({make,with:{},gain:g*(1-Math.exp(-Math.max(k||0,0)*1.4))})).filter(l=>l.gain>.012);
+const homely=n=>[['hearth',n.fire,.9],['roll',n.wheels,.8],['drive',n.engines,.6]].map(([make,k,g],i)=>({make,with:{},gain:g*(1-Math.exp(-Math.max(k||0,0)*1.4)),...(n.where?{at:n.where[i],given:true,hz:300}:{})})).filter(l=>l.gain>.012);
 const MAKE={blow:makeBlow,hearth:makeHearth,roll:makeRoll,drive:makeDrive,cry:makeCry,tick:makeTick,wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,pulsar:makePulsar,hole:makeHole,rain:makeRain,bog:makeBog,thunder:makeThunder,giant:makeGiant,hum:makeHum};
 
 // ---- the files: sound/*.mp3, cut by tools/site/sounds.py ------------------------------------------------------------
@@ -296,23 +296,23 @@ function pick(w,s,choice){
     const fall=20*Math.log10(Math.exp(-Math.max(0,h)/a.scale))*.5;
     if(w.id==='mars'){const m=MARS.find(x=>x[0]===choice)||MARS[0];return {...file(m[0],{kind:'record',title:T(m[2]),text:T(m[3])}),layers:[{file:m[0],gain:dB(fall)}],choices:MARS.map(x=>[x[0],T(x[1])])};}
     const sky=s.weather,pours=sky&&sky.kind!=='acid'&&sky.fall>.05&&sky.snow<.7,storm=pours&&sky.storm>.25,methane=!!sky&&sky.kind==='methane';
-    const u=Math.max(WIND[w.id]||USUAL,sky?Math.round(sky.wind):0),v=wind(a,u),ocean=w.id==='earth'||w.atlas&&w.atlas.environment&&w.atlas.environment.oceanPermille>0,sea=ocean&&!!s.sea&&h<3000,q=v.db;
+    const u=Math.max(WIND[w.id]||USUAL,sky?Math.round(sky.wind):0),v=wind(a,u),ocean=w.id==='earth'||w.atlas&&w.atlas.environment&&w.atlas.environment.oceanPermille>0,sea=ocean&&!!s.sea&&h<3000,beach=ocean&&!sea&&s.shore&&h<300?s.shore:null,q=v.db;
     const loud=w.id==='earth'?'':Math.abs(q)<3?T('Громкость такая же, как у ветра на Земле.'):T(q>0?'На самом деле он громче земного ветра на {x} дБ, мы его приглушили.':'На самом деле он тише земного ветра на {x} дБ, мы его усилили.',{x:T.num(Math.abs(q))});
     const known=WIND[w.id]===u?T('Скорость ветра у поверхности измеряли посадочные аппараты.'):w.set==='far'?T('Скорость ветра никто не измерял, взято {u} м/с.',{u:T.num(u)}):T('Взят ветер {u} м/с.',{u:T.num(u)});
     const rain=pours?[{make:'rain',with:{heavy:Math.pow(4,clamp(Math.round(Math.log(Math.max(sky.mmH,.3))/Math.log(4)),0,3)),low:methane?2.2:1},gain:dB(clamp(-13+7*Math.log10(Math.max(sky.mmH,.3)),-16,1)-clamp(h/90,0,22))*(1-sky.snow)}]:[];
-    if(sky&&sky.tornado)rain.push({make:'wind',with:{cut:150,u:90},gain:dB(clamp(4-14*Math.log10(1+sky.tornado.km*1.5),-26,4))});      // the roar of a tornado: low and everywhere
+    if(sky&&sky.tornado)rain.push({make:'wind',with:{cut:150,u:90},gain:dB(clamp(4-14*Math.log10(1+sky.tornado.km*1.5),-26,4)),from:'tornado',given:true});      // the roar of a tornado: low and everywhere
     const go=s.start,late=go?go.seconds-go.away/a.speed:0;              // a launch place near by (docs/spaceflight.md): what is heard now left it when the sound set out
     if(go&&START[go.way]&&go.away<3e4){
       const off=-clamp(20*Math.log10(Math.max(go.away,150)/150),0,46),up=late>0&&late<900,thin=20*Math.log10(Math.exp(-Math.max(0,go.high||0)/a.scale))*.5,[title,text]=START[go.way];
       const own=go.way==='thread'?[{make:'hum',with:{hz:68,rough:.5},gain:dB(-6+off+fall)}]:go.way==='river'?[{make:'hum',with:{hz:125,rough:.15},gain:dB(-4+off+fall)},...(up&&late<60?[{make:'wind',with:{cut:1400,u:60},gain:dB(off+thin)}]:[])]:go.way==='beam'?(up&&late<240?[{make:'wind',with:{cut:350,u:11},gain:dB(-2+off+thin)}]:[]):up?[{make:'wind',with:{cut:300,u:90},gain:dB(10+off*.7+thin)}]:go.way==='wings'&&late>-go.lead?[{make:'wind',with:{cut:700,u:55},gain:dB(1+off+thin)},{make:'hum',with:{hz:210,rough:.3},gain:dB(-14+off+thin)}]:go.way==='tube'&&late>-go.lead?[{make:'wind',with:{cut:2600,u:60},gain:dB(2+off)}]:[];
-      if(own.length)return {key:'start:'+go.way,kind:'model',title:T(title),text:T(text),layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-6)},...own,...rain]};}
+      if(own.length)return {key:'start:'+go.way,kind:'model',title:T(title),text:T(text),layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-6)},...own.map(l=>({...l,from:'rocket',given:true})),...rain]};}
     if(s.wave&&s.wave.spin!=null){                      // Miller's planet: the clock over the sea, louder as the great wave comes, and the roar of the wave itself
       const m=s.wave.metres,k=clamp(1-Math.log(Math.max(Math.abs(m)*(m<0?2.5:1),1200)/1200)/Math.log(25),0,1),period=86400/slowed(s.wave.spin),up=dB(-clamp(h/400,0,18));
       return {key:'tick',kind:'model',title:T('Часы над водой'),text:T('Каждый удар это сутки на Земле, между ударами {t} с. Счёт тот же, что у часов на странице. Когда подходит волна, тиканье и гул громче. Мысль о таких часах из фильма, звук наш.',{t:T.num(period,1)}),
         layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-7)},{make:'waves',with:waves(w,a),gain:dB(-4+fall)*up},{make:'wind',with:{cut:120,u:45},gain:dB(-34+34*k)*up},{make:'tick',with:{period:+period.toFixed(5)},gain:dB(-17+14*k)*up}]};}
     const bog=!sea&&s.mire>.4&&h<120&&s.mire;                // the state of the viewer says how much of a bog the place is
     return {key:(sea?'sea':bog?'bog':'wind')+(sky&&sky.tornado?':tornado':storm?':storm':pours?':rain':''),kind:'model',title:T(sky&&sky.tornado?'Смерч рядом':storm?'Гроза рядом':pours?'Дождь и ветер':sea?'Ветер и волны':bog?'Болото':'Ветер у поверхности'),text:T('Рассчитано по плотности и составу атмосферы, скорость звука здесь {c} м/с.',{c:T.num(a.speed)})+' '+known+(loud&&' '+loud)+(bog?' '+T('Булькает газ, который выходит из торфа и лопается у поверхности. Голосов животных в расчёте нет.'):'')+(storm?' '+T('Гром приходит позже молнии: звук идёт сюда столько секунд, сколько нужно по скорости звука в этой атмосфере.'):''),speed:a.speed,
-      layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-(sea?5:0))},...(sea?[{make:'waves',with:waves(w,a),gain:dB(-clamp(h/100,0,24)+fall)}]:[]),...(bog?[{make:'bog',with:{bar:+clamp(a.P/101325,.1,20).toPrecision(2)},gain:dB(-9-clamp(h/5,0,24)+fall)*bog}]:[]),...rain]};
+      layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-(sea?5:0))},...(sea?[{make:'waves',with:waves(w,a),gain:dB(-clamp(h/100,0,24)+fall)}]:[]),...(beach?[{make:'waves',with:waves(w,a),gain:dB(-2),at:beach,reach:90,hz:300}]:[]),...(bog?[{make:'bog',with:{bar:+clamp(a.P/101325,.1,20).toPrecision(2)},gain:dB(-9-clamp(h/5,0,24)+fall)*bog}]:[]),...rain]};
   }
   if(body&&!giant&&a.P<=THIN&&h<R*.05)return none(T('Здесь тихо'),T(a.P>.01?'Атмосфера слишком разрежена, звук в ней не слышен.':'Здесь нет атмосферы, поэтому нет и звука.'));
   if(w.pulsar)return spin(w.pulsar.id,w.pulsar,T('Это слышна звезда, вокруг которой ходит планета.'));
@@ -337,13 +337,16 @@ const near=v=>{const q=x=>+Math.pow(2,Math.round(Math.log2(x)*2)/2).toPrecision(
 // Beside a spacecraft the scene gives the distance to it for the altitude: the height over the ground comes from the viewer under it.
 function place(v){
   const s={...v.state()},parts=[v,v.live,v.stage].filter(Boolean),ground=parts.find(x=>x.bedAt!=null),raw=v.engine&&v.view&&v.view.state?v.view.state():null;if(raw){s.fall=v.view.falling||null;s.wave=v.view.wave||null;if(s.wave&&s.wave.under>.3&&!s.dive)s.dive={depthM:s.wave.under};s.slower=v.view.slower||0;const go=v.view.rocket;s.start=go&&go.away!=null&&go.body===raw.body?go:null;}if(s.weather===undefined)s.weather=(raw?v.view.weather:v.weather)||null;
-  if(s.sea===undefined)s.sea=!!ground&&ground.bedAt<0;
+  if(s.sea===undefined)s.sea=!!ground&&ground.bedAt<0;s.shore=shore();
   if(raw){const id=s.craft;s.craft=undefined;if(id){s.altitude=raw.altitude;if(!/^flight-/.test(id))s.craft=raw.distance;}return s;}
   const at=parts.find(x=>x.guest&&x.guest.held),g=at&&at.guest,c=g&&g.held;s.craft=c&&(c.group==='orbit'||c.live)&&at.cam?at.cam.dist*(g.unit||1):undefined;return s;
 }
-const api={heard,homely,voice,carried,pick,place,beside,hole,caught,air,wind,waves,slowed,star,pulsar,make:MAKE,loop,RATE,FILES,KINDS,FASTER};
+// The sea from the land: which way its water is, by the eight ways of Hearing.h, the nearer the more it counts, and as far down as its face lies; null: none is near.
+let shore=()=>null;
+function towards(e,compass){let near=1e9;const sum=[0,0,0];(e&&e.ways||[]).forEach((w,k)=>{if(!(w.water>0&&w.water<1500))return;near=Math.min(near,w.water);const c=compass(e,k);for(let i=0;i<3;i++)sum[i]+=c[i]/w.water;});const l=Math.hypot(...sum);if(!(near<1e9&&l>0))return null;const r=Math.hypot(...e.eye)||1,down=e.brink||0;return sum.map((x,i)=>x/l*near-e.eye[i]/r*down);}
+const api={towards,heard,homely,voice,carried,pick,place,beside,hole,caught,air,wind,waves,slowed,star,pulsar,make:MAKE,loop,RATE,FILES,KINDS,FASTER};
 if(typeof module!=='undefined'){module.exports=api;return;}
-window.GenesisSound=api;
+window.GenesisSound=api;shore=()=>ear&&window.GenesisSpace?towards(ear,window.GenesisSpace.compass):null;
 
 // ---- the page ------------------------------------------------------------------------------------------------------
 const bar=document.querySelector('.explore#top nav.bar');if(!bar)return;
@@ -369,14 +372,38 @@ const E=()=>window.GENESIS_EXPLORE;const LOUD=.8;let on=false,world=null,ctx=nul
 try{volume=clamp(+(localStorage.getItem('genesis-volume')??.7),0,1);}catch(e){}knob.value=volume;
 const cache=new Map();
 function sample(l){                          // a file or a sum, once; a failed file may be asked for again
-  const id=l.file||l.make+JSON.stringify(l.with);if(cache.has(id))return cache.get(id);
-  const put=x=>{const b=ctx.createBuffer(1,x.length,RATE);b.copyToChannel(x,0);return b;};
+  const id=l.file||l.make+JSON.stringify(l.with)+(l.wide?'~':'');if(cache.has(id))return cache.get(id);
+  // What is all round comes to the two ears as two stretches of the same air: the loop and the loop half a turn on.
+  const put=x=>{const b=ctx.createBuffer(l.wide?2:1,x.length,RATE);b.copyToChannel(x,0);if(l.wide){const h=x.length>>1,y=new Float32Array(x.length);y.set(x.subarray(h));y.set(x.subarray(0,h),x.length-h);b.copyToChannel(y,1);}return b;};
   const p=l.file?fetch(`sound/${l.file}.mp3${window.GENESIS_V||''}`).then(r=>{if(!r.ok)throw new Error(l.file+' '+r.status);return r.arrayBuffer();}).then(d=>ctx.decodeAudioData(d)).then(b=>{
       const x=loop(b.getChannelData(0),Math.round(Math.min(1.5,b.duration*.1)*b.sampleRate)),y=ctx.createBuffer(1,x.length,b.sampleRate);y.copyToChannel(x,0);return y;}):new Promise(ok=>setTimeout(()=>ok(put(MAKE[l.make](l.with))),30));
   cache.set(id,p);p.catch(()=>cache.delete(id));if(cache.size>12)cache.delete(cache.keys().next().value);return p;
 }
+const ROUND=new Set(['wind','rain','deep','waves','bog']);
+// ---- places (space.js): the ear, what is round it and what sounds where. Read sixteen times a second while the sound is on.
+let space=null,ear=null,stuff=null,great=[],asked=0;const spots_=new Map();
+const NOWHERE={body:-1,right:[1,0,0],up:[0,1,0],back:[0,0,1],eye:[0,0,0],over:2,under:0,woods:0,snow:0,roof:-1,ways:[]};
+const sideways=c=>{const x=clamp(c.side||0,-1,1);return [x*c.distance,0,-Math.sqrt(1-x*x)*c.distance];};      // from a viewer that tells the side only
+function listen(){
+  const S=window.GenesisSpace;if(!ctx||!S||!world)return;const e=E(),v=e&&e.view,f=v&&[v,v.live,v.stage].map(x=>x&&x.fauna).find(x=>x&&x.cries);let at=null;try{at=f&&f.ear&&f.ear();}catch(x){console.warn(x);}
+  if(ear&&at&&at.body!==ear.body&&space)space.quiet();ear=at||NOWHERE;const a=air(world,null);stuff=ear.under>0?S.medium({water:true,depth:ear.under}):S.medium({...a,gases:world.gases});
+  if(!space)space=S.stage(ctx,out);space.hear(ear,stuff);space.tick();
+  if(performance.now()-asked>240){asked=performance.now();try{great=f&&f.sources?f.sources():[];}catch(x){great=[];}space.scene=f;}
+}
+const carries=()=>!!stuff&&(stuff.water||stuff.bar*101325>THIN);
+const muffled=at=>{const f=space&&space.scene;if(!f||!f.muffled||!ear||ear.body<0)return {over:0,wall:-1};try{return f.muffled(at);}catch(e){return {over:0,wall:-1};}};
+function stand(want){
+  for(const [id,s] of spots_)if(!want.has(id)){spots_.delete(id);if(s.stop)s.stop(1.6);else s.gone=true;}
+  for(const [id,l] of want){const s=spots_.get(id);if(s){if(s.move){s.move(l.at,l.gain);if(!l.given)Object.assign(s.way,muffled(l.at));}continue;}
+    const wait={};spots_.set(id,wait);sample(l).then(b=>{if(wait.gone||!on||!space)return;const live=space.play(b,{at:l.at,loud:l.gain,reach:l.given?1e9:l.reach||3,hz:l.hz||120,loop:true,late:false,...muffled(l.at)});if(live)spots_.set(id,live);else spots_.delete(id);}).catch(e=>{console.warn(e);spots_.delete(id);});}
+}
+// Machines of the Earth of today: the three that are heard best. Each is a layer with a place of its own. GIVEN(machines): an aircraft is half as loud at 150 m as beside it, a train at 25; by what their engines burn.
+const machines=()=>great.filter(g=>g.what==='plane'&&g.speed>20||g.what==='train'&&g.speed>1).map(g=>{const d=Math.hypot(...g.at),jet=g.what==='plane';return {id:g.what+g.id,make:jet?'wind':'roll',with:jet?{cut:900,u:60}:{},gain:jet?.7*clamp(g.size/40,.3,1.5):.8*clamp(g.speed/20,.2,1.4),at:g.at,reach:jet?150:25,hz:jet?200:150,d};})
+  .map(l=>({...l,heard:l.gain/(1+l.d/l.reach)})).filter(l=>l.heard>.012).sort((a,b)=>b.heard-a.heard).slice(0,3);
 function play(layers){                       // the wanted layers rise, the others fall; the same one only changes its loudness
-  const want=new Map(layers.map(l=>[l.file||l.make+JSON.stringify(l.with),l])),now=ctx.currentTime;
+  // A layer with a place (at, or from: one of the great things of the scene) goes to the stage, one without is all round.
+  const want=new Map(),spots=new Map(),now=ctx.currentTime;for(let l of layers){const one=l.from&&great.find(g=>g.what===l.from);if(one)l={...l,at:one.at};if(l.at&&ear)spots.set((l.id||'')+l.make+JSON.stringify(l.with),l);else want.set(l.file||l.make+JSON.stringify(l.with),{...l,wide:ROUND.has(l.make)});}
+  stand(spots);
   for(const [id,v] of playing)if(!want.has(id)){playing.delete(id);v.gone=true;if(v.gain){v.gain.gain.cancelScheduledValues(now);v.gain.gain.setTargetAtTime(0,now,1.1);v.src.stop(now+7);}}
   for(const [id,l] of want){
     let v=playing.get(id);
@@ -384,26 +411,28 @@ function play(layers){                       // the wanted layers rise, the othe
     v.low=l.low||20000;if(v.rate!==(l.rate||1)){v.rate=l.rate||1;if(v.src)v.src.playbackRate.setTargetAtTime(v.rate,now,.25);}if(v.level!==l.gain){v.level=l.gain;if(v.gain)v.gain.gain.setTargetAtTime(l.gain,now,.8);}if(v.lowpass)v.lowpass.frequency.setTargetAtTime(v.low,now,.3);
   }
 }
+// Thunder comes from where the lightning stood, and from all of its kilometres: only its side is given, not a point.
+function side(at){const p=ctx.createPanner(),q=window.GenesisSpace.sided(stuff,window.GenesisSpace.turned(ear,at));p.panningModel='equalpower';p.distanceModel='linear';p.rolloffFactor=0;p.setPosition(q[0]*.7,q[1],q[2]-.3);p.connect(out);setTimeout(()=>p.disconnect(),9e4);return p;}
 // The last lightning the viewer tells of: its thunder sets out with it and comes when it has flown the way. Nothing is told twice; what is over 18 km away is not heard.
 let bolt=0;
 function thunder(p,sky){
-  const s=sky&&sky.strike,now=ctx.currentTime;if(!p||!s||!p.speed||!(s.km<18))return;const born=now-s.ago;if(born<bolt+.4)return;bolt=born;
+  const s=sky&&sky.strike,now=ctx.currentTime,flash=great.find(g=>g.what==='strike'),way=flash&&ear&&ear.body>=0?flash.at:null;if(!p||!s||!p.speed||!(s.km<18))return;const born=now-s.ago;if(born<bolt+.4)return;bolt=born;
   const km=[.3,.8,2,4,8,14].reduce((a,b)=>Math.abs(Math.log(b/s.km))<Math.abs(Math.log(a/s.km))?b:a),due=born+s.km*1000/p.speed;
-  sample({make:'thunder',with:{km,speed:Math.round(p.speed/20)*20}}).then(b=>{if(!on||!ctx||due<ctx.currentTime-1)return;const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=b;src.playbackRate.value=.9+.2*Math.random();gain.gain.value=clamp(1.5/(1+s.km*.45),.12,1.3);src.connect(gain).connect(out);src.start(Math.max(due,ctx.currentTime));}).catch(e=>console.warn(e));
+  sample({make:'thunder',with:{km,speed:Math.round(p.speed/20)*20}}).then(b=>{if(!on||!ctx||due<ctx.currentTime-1)return;const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=b;src.playbackRate.value=.9+.2*Math.random();gain.gain.value=clamp(1.5/(1+s.km*.45),.12,1.3);src.connect(gain).connect(way?side(way):out);src.start(Math.max(due,ctx.currentTime));}).catch(e=>console.warn(e));
 }
 // The giants call by themselves; the scene counts the calls. Far off only the lowest of the voice comes through.
 let called=0,caller='';
 function giant(g){
   if(!g){caller='';called=0;return;}const id=g.plan+'-'+Math.round(g.length);if(id!==caller){caller=id;called=0;}if(g.calls<=called)return;called=g.calls;const far=Math.max(g.metres,5);
-  sample({make:'giant',with:{plan:g.plan,long:Math.round(g.length)}}).then(b=>{if(!on||!ctx)return;const src=ctx.createBufferSource(),gain=ctx.createGain(),low=ctx.createBiquadFilter();src.buffer=b;src.playbackRate.value=.94+.12*Math.random();low.type='lowpass';low.frequency.value=clamp(26000/far,130,1400);gain.gain.value=clamp(34/(far+20),.16,.8);src.connect(low).connect(gain).connect(out);src.start();}).catch(e=>console.warn(e));
+  sample({make:'giant',with:{plan:g.plan,long:Math.round(g.length)}}).then(b=>{if(!on||!ctx)return;if(!space||!stuff)return;space.play(b,{at:g.at||[0,0,-far],rate:.94+.12*Math.random(),loud:34/20,most:.8,reach:20,hz:80,dull:1400});}).catch(e=>console.warn(e));
 }
 // Animals near the camera that call: their mouths open in the picture, the sound comes when it has flown the way.
 const throats=new Map();const QUIET=.3;let calling=0,still=0,fetched=null,drawn=null;
 // The kinds of an own planet have a voice each (src/Call.h), sung by cries.js off the main thread; those that have none, the beasts of the Earth and of old, are told apart by weight and length only.
 // Which call: what the animal calls for (Habits.h). The sound lasts about as long as the mouth stands open.
 const whyOf=(c,kind)=>c.why>=0&&c.why<4?c.why:c.mass<.35*kind.massKg?3:c.force>.6?2:0;
-// Low voices are not played: their beats came out as even and sharp as the blades of a helicopter (Alex, 26 December). 0 lets them all sound again, once he has heard them mended.
-const LOWEST=150;
+// The clicks of toothed whales come thirty to a second, one by one: silent until somebody has heard them and found them good.
+const UNHEARD=6;
 function sung(c,kind){
   if(!fetched){fetched=(window.GenesisCries?Promise.resolve():window.GENESIS_LOAD('cries.js','GenesisCries')).catch(e=>{fetched=null;throw e;});}
   const why=whyOf(c,kind),own=kind.voice[7][why],whole=(own[12]-1)*own[4]+own[3],k=+Math.pow(2,Math.round(Math.log2(clamp((c.seconds||whole)*1.15/whole,.5,1.6))*3)/3).toPrecision(3),id=kind.body+why+':'+k+JSON.stringify(own);
@@ -413,32 +442,29 @@ function sung(c,kind){
 }
 function cry(c,a,kind){
   // Never a choir: two at once at the most, then a while of nothing, shorter before an alarm. And never louder than the wind of the place: animals belong to the background.
-  const clock=ctx.currentTime;if(calling>1||clock<still||!(a.P>THIN))return;const speaks=()=>{calling++;still=clock+(c.why===1?4:9)+8*Math.random();};
+  const clock=ctx.currentTime;if(calling>1||clock<still||!space||!carries())return;const speaks=()=>{calling++;still=clock+(c.why===1?4:9)+8*Math.random();};
   // Models drawn by hand have theirs in voices.json (tools/world/voices.cpp): null is dumb.
   const file=c.sea?c.file:kind&&kind.file;if(c.voice)kind={body:file,voice:c.voice};else if(!(kind&&kind.voice)&&file){if(!drawn){drawn={};fetch('voices.json'+(window.GENESIS_V||'')).then(r=>r.ok?r.json():{}).then(x=>drawn=x).catch(()=>{});return;}if(drawn[file]===null)return;if(drawn[file])kind={...kind,body:file,voice:drawn[file]};}
   if(c.sea&&!(kind&&kind.voice))return;
-  if(kind&&kind.voice&&kind.voice[7][whyOf(c,kind)][1]<LOWEST)return;
-  if(kind&&kind.voice){const far=c.sea?{low:12000,late:c.distance/1500}:carried(c,a),gain=Math.min(QUIET,dB(clamp(kind.voice[7][0][10]-(c.sea?124:86),-26,8)-10-(1-c.force)*8)/(1+c.distance/(3+1.5*c.length)));if(gain<.004)return;const asked=ctx.currentTime;speaks();
-    sung(c,kind).then(b=>{const wait=ctx.currentTime-asked;if(!on||wait>1.5)throw 0;emit(b,.97+.06*Math.random(),far.low,gain,c.side,Math.max(0,far.late-wait));}).catch(e=>{calling--;if(e)console.warn(e);});return;}
+  if(kind&&kind.voice&&kind.voice[0]===UNHEARD)return;
+  const at=c.at||sideways(c),how={at,most:QUIET,reach:3+1.5*c.length,crosses:!!c.sea!==!!stuff.water,rate:.97+.06*Math.random(),done:()=>{calling--;}},sing=(b,o)=>{if(!on||!space||!space.play(b,{...how,...muffled(at),...o}))calling--;};
+  if(kind&&kind.voice){const loud=dB(clamp(kind.voice[7][0][10]-(c.sea?124:86),-26,8)-10-(1-c.force)*8),hz=kind.voice[7][whyOf(c,kind)][1];if(loud/(1+c.distance/how.reach)<.004)return;const asked=ctx.currentTime;speaks();
+    sung(c,kind).then(b=>{if(ctx.currentTime-asked>1.5)throw 0;sing(b,{loud,hz});}).catch(e=>{calling--;if(e)console.warn(e);});return;}
   const v=voice(c,a),far=carried(c,a);if(far.gain<.01)return;const step=x=>+Math.pow(2,Math.round(Math.log2(x)*3)/3).toPrecision(3),with_={hz:step(v.hz),rings:v.rings.map(step),seconds:+c.seconds.toFixed(1),rough:c.force>.6?1:.6,mouth:c.mouth},id=JSON.stringify(with_);
   let b=throats.get(id);if(!b){const x=makeCry(with_);b=ctx.createBuffer(1,x.length,RATE);b.copyToChannel(x,0);throats.set(id,b);if(throats.size>24)throats.delete(throats.keys().next().value);}
-  speaks();emit(b,clamp(v.hz/with_.hz,.8,1.25)*(.97+.06*Math.random()),far.low,Math.min(QUIET,far.gain*.4),c.side,far.late);
-}
-function emit(b,rate,dull,loud,where,late){
-  const src=ctx.createBufferSource(),gain=ctx.createGain(),low=ctx.createBiquadFilter(),side=ctx.createStereoPanner?ctx.createStereoPanner():null;src.buffer=b;src.playbackRate.value=rate;low.type='lowpass';low.frequency.value=dull;gain.gain.value=clamp(loud,0,1.6);
-  src.connect(low).connect(gain);if(side){side.pan.value=clamp(where*.8,-1,1);gain.connect(side).connect(out);}else gain.connect(out);src.onended=()=>{calling--;};src.start(ctx.currentTime+late);
+  speaks();sing(b,{rate:how.rate*clamp(v.hz/with_.hz,.8,1.25),loud:dB(v.db-3)*.4,hz:v.hz});
 }
 function herd(){
+  if(on&&ctx)listen();
   const e=E(),v=e&&e.view,f=v&&[v,v.live,v.stage].map(x=>x&&x.fauna).find(x=>x&&x.cries);if(!f)return;let all;try{all=f.cries();}catch(x){return;}      // asked for without sound too, or old calls would come at once when it is turned on
   if(on&&ctx&&world&&!document.hidden&&!(e.flight&&e.flight.flying)){const kinds=all.length?f.kinds||[]:[];for(const c of all)try{cry(c,air(world,null),kinds[(c.kind??-1)%1000]);}catch(x){console.warn(x);}}
 }
 // A settlement near the camera: every blow when its arm comes down, a word when it is said, and what goes on without an end.
 const anvils=new Map();let ringing=0,town_=null;
 function blow(b,a){
-  if(ringing>14||!(a.P>THIN))return;const h=heard(b,a);if(h.gain<.008)return;const step=(x,k)=>+Math.pow(2,Math.round(Math.log2(x)*k)/k).toPrecision(3),with_={sort:b.sort,hz:step(h.hz,4),rings:h.rings.map(x=>step(x,3))},id=JSON.stringify(with_);
+  if(ringing>14||!space||!carries())return;const h=heard(b,a);if(h.gain<.008)return;const step=(x,k)=>+Math.pow(2,Math.round(Math.log2(x)*k)/k).toPrecision(3),with_={sort:b.sort,hz:step(h.hz,4),rings:h.rings.map(x=>step(x,3))},id=JSON.stringify(with_);
   let s=anvils.get(id);if(!s){const x=makeBlow(with_);s=ctx.createBuffer(1,x.length,RATE);s.copyToChannel(x,0);anvils.set(id,s);if(anvils.size>48)anvils.delete(anvils.keys().next().value);}
-  const src=ctx.createBufferSource(),gain=ctx.createGain(),low=ctx.createBiquadFilter(),side=ctx.createStereoPanner?ctx.createStereoPanner():null;src.buffer=s;src.playbackRate.value=clamp(h.hz/with_.hz,.85,1.18)*(.97+.06*Math.random());low.type='lowpass';low.frequency.value=h.low;gain.gain.value=Math.min(h.gain,1.2);
-  src.connect(low).connect(gain);if(side){side.pan.value=clamp(b.side*.8,-1,1);gain.connect(side).connect(out);}else gain.connect(out);ringing++;src.onended=()=>{ringing--;};src.start(ctx.currentTime+h.late);
+  const at=b.at||sideways(b);ringing++;if(!space.play(s,{at,rate:clamp(h.hz/with_.hz,.85,1.18)*(.97+.06*Math.random()),loud:h.gain*(1+b.distance/3),most:1.2,reach:3,hz:h.hz,crosses:!!stuff.water,least:.008,...(b.force>.5?muffled(at):{}),done:()=>{ringing--;}}))ringing--;
 }
 function village(){
   const e=E(),v=e&&e.view,f=v&&[v,v.live,v.stage].map(x=>x&&x.fauna).find(x=>x&&x.noises);if(!f){town_=null;return;}try{town_=f.noises();}catch(x){town_=null;}
@@ -447,7 +473,7 @@ function village(){
 let retry=0;
 function look(){
   if(!on)return;const e=E(),v=e&&e.view,busy=!world||!v||!v.state||e.flight&&e.flight.flying;let p=null,at=null;if(!busy)try{at=place(v);p=pick(world,at,choice);}catch(x){console.warn(x);}
-  api.now=p;if(ctx){const ls=p?p.layers.filter(l=>!lost||(l.file||'')!==lost||performance.now()>retry):[];play(p&&town_&&p.key!=='none'?ls.concat(homely(town_)):ls);if(at)thunder(p,at.weather);giant(!busy&&p?(v.view||v).giant:null);}
+  api.now=p;if(ctx){const ls=p?p.layers.filter(l=>!lost||(l.file||'')!==lost||performance.now()>retry):[];play(p&&p.key!=='none'?[...ls,...(town_?homely(town_):[]),...(carries()&&!stuff.water?machines():[])]:ls);if(at)thunder(p,at.weather);giant(!busy&&p?(v.view||v).giant:null);}
   const key=p?[p.key,p.kind,p.title,p.text,lost].join('|'):'-';if(key===shown)return;shown=key;if(lost)retry=performance.now()+8000;
   if(!p){tell.hidden=true;card.hidden=true;tell.setAttribute('aria-expanded',false);return;}
   const bad=lost&&p.layers.some(l=>l.file===lost);tell.hidden=false;tell.children[0].textContent=T(KINDS[p.kind]);tell.children[1].textContent=p.title;tell.setAttribute('aria-label',tell.title=T(KINDS[p.kind])+': '+p.title);
@@ -464,6 +490,7 @@ function set(x){
   on=x;turn.setAttribute('aria-pressed',on);words();clearTimeout(rest);
   if(on){
     if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();out=ctx.createGain();const guard=ctx.createDynamicsCompressor();guard.threshold.value=-10;out.gain.value=0;out.connect(guard).connect(ctx.destination);api.context=ctx;api.out=out;}
+    if(!window.GenesisSpace)window.GENESIS_LOAD('space.js','GenesisSpace').catch(e=>console.warn(e));
     ctx.resume();out.gain.setTargetAtTime(volume*volume*LOUD,ctx.currentTime,.25);shown='';look();if(slim.matches&&api.now)open(true);
   }else{open(false);tell.hidden=true;api.now=null;out.gain.setTargetAtTime(0,ctx.currentTime,.12);rest=setTimeout(()=>{play([]);ctx.suspend();},900);}
 }
