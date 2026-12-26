@@ -21,7 +21,7 @@ inline std::string hideOf(const Body& b) {
     const Genome& g=b.genome; if (g.guise>=10) return "hide bare"; if (g.plan==Plan::home || g.plan==Plan::seed || g.plan==Plan::whirl) return {}; const double S=std::cbrt(g.trunk*g.wide*g.deep), m=std::pow(S,.7); const char* w="skin"; double size=std::clamp(.0045*m,.0008,.012);
     if (!g.guise) switch (g.cover) { case Cover::fur: w="fur"; size=std::clamp(.0004*S,.00010,.00020); break; case Cover::feathers: w="feathers"; size=std::clamp(.037*std::pow(S,.4),.008,.050); break; case Cover::scales: w="scales"; size=std::clamp(.0110*m,.0012,.026); break;
         case Cover::plates: w="scales"; size=std::clamp(.0150*m,.0020,.034); break; case Cover::chitin: w="shell"; size=std::clamp(.0030*std::sqrt(S),.0006,.006); break; case Cover::skin: break; }
-    char t[64]; std::snprintf(t,sizeof t,"hide %s %.5f",w,size); return t;
+    char t[64]; std::snprintf(t,sizeof t,"hide %s %.5f%s",w,size,b.grown ? " grown" : ""); return t;
 }
 
 inline std::string glb(const Body& b) {

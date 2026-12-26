@@ -21,8 +21,8 @@ using creature::V; using creature::Q; using creature::dot; using creature::cross
 using creature::Body; using creature::Sheet; using creature::Point; using creature::Clip; using creature::Cover; using creature::Marks;
 
 /// A bone at rest with what is soft round it but for the muscles: fat, bowels, skin. ra, rb: half the width at its two ends; flat: height against width; up: which way the height goes.
-/// stands: the body stands on its far end.
-struct Bone { int parent=-1; V a, b; double ra=.05, rb=.05, flat=1; V up{0,1,0}; bool stands=false; std::string name; };
+/// stands: the body stands on its far end. belly, shaft, knob, end: girth against the straight cone at three tenths, at three quarters, at the joint it begins with and at its far end (IntegumentLimbs.h).
+struct Bone { int parent=-1; V a, b; double ra=.05, rb=.05, flat=1; V up{0,1,0}; bool stands=false; std::string name; double belly=1, shaft=1, knob=1, end=1; };
 /// From one bone to another, thickest in the middle: r metres there.
 struct Muscle { int from=0, to=0; V a, b; double r=.02; };
 struct Eye { int bone=0; V at, look{0,0,1}; double r=.02; };
@@ -85,7 +85,8 @@ public:
             p.cone.ra=ra; p.cone.rb=rb; p.cone.flat=flat; const V d=unit(b-a); V u=up-d*dot(up,d); if (len(u)<.1) u=std::fabs(d.z)<.9 ? V{0,0,1}-d*d.z : V{0,1,0}-d*d.y; p.cone.up=unit(u); p.cone.bone=bone; p.cone.chain=own; p.bone=bone; p.chain=own; p.small=std::max(1e-5,std::min(ra,rb)*.5+.5*std::max(ra,rb))*std::min(1.,flat); p.melt=k; p.mid=(a+b)*.5; p.reach=len(b-a)*.5+std::max(ra,rb)*std::max(1.,flat); pieces.push_back(p); };
         std::vector<std::vector<int>> of(chain.size()); for (int i=0;i<int(f.muscles.size());++i) { const auto& m=f.muscles[std::size_t(i)]; const int a=chainOf.at(std::size_t(m.from)), b=chainOf.at(std::size_t(m.to)); of[std::size_t(std::max(a,b))].push_back(i); }      // a muscle belongs to the limb it moves
         for (std::size_t c=0;c<chain.size();++c) {
-            for (int i:chain[c].bones) { const Bone& b=f.bones[std::size_t(i)]; add(b.a,b.b,b.ra,b.rb,b.flat,b.up,i,int(c),.55*std::min(b.ra,b.rb)*std::min(1.,b.flat)); }
+            for (int i:chain[c].bones) { const Bone& b=f.bones[std::size_t(i)]; const double k=.55*std::min(b.ra,b.rb)*std::min(1.,b.flat); if (b.belly==1 && b.shaft==1 && b.knob==1 && b.end==1) { add(b.a,b.b,b.ra,b.rb,b.flat,b.up,i,int(c),k); continue; }
+                const double at[4]{0,.32,.76,1}, by[4]{b.knob,b.belly,b.shaft,b.end}; for (int q=0;q<3;++q) add(mix(b.a,b.b,at[q]),mix(b.a,b.b,at[q+1]),mix(b.ra,b.rb,at[q])*by[q],mix(b.ra,b.rb,at[q+1])*by[q+1],b.flat,b.up,i,int(c),k*std::min(by[q],by[q+1])); }
             for (int i:of[c]) { const auto& m=f.muscles[std::size_t(i)]; const V d=m.b-m.a, p=m.a+d*.30, q=m.a+d*.62; const auto near=[&](V x) { const Bone &u=f.bones[std::size_t(m.from)], &w=f.bones[std::size_t(m.to)]; const auto far=[&](const Bone& b) { const V e=b.b-b.a; return len(x-b.a-e*std::clamp(dot(x-b.a,e)/std::max(dot(e,e),1e-12),0.,1.)); }; return far(u)<=far(w) ? m.from : m.to; };
                 const double k=.55*m.r; add(m.a,p,m.r*.30,m.r*.92,1,{0,1,0},near(mix(m.a,p,.5)),int(c),k); add(p,q,m.r*.92,m.r*.86,1,{0,1,0},near(mix(p,q,.5)),int(c),k); add(q,m.b,m.r*.86,m.r*.24,1,{0,1,0},near(mix(q,m.b,.5)),int(c),k); } }
         for (auto& c:chain) { const Bone &r=f.bones[std::size_t(c.bones[0])]; c.from=r.a; c.thick=std::max(r.ra,1e-9); double w=0; for (int i:c.bones) w+=.5*(f.bones[std::size_t(i)].ra+f.bones[std::size_t(i)].rb)*std::min(1.,f.bones[std::size_t(i)].flat); c.apart=c.of>=0 && c.length<2.5*c.thick ? 0 : .34*w/double(c.bones.size()); c.melt=std::max(c.melt,c.of>=0 ? c.join : 0); if (c.of>=0) chain[std::size_t(c.of)].melt=std::max(chain[std::size_t(c.of)].melt,c.join); }      // a stump is a swelling and no limb
@@ -349,7 +350,7 @@ struct Maker {
 
     static creature::Genome measured(const Form& f, const Flesh& flesh) {
         creature::Genome g=f.look; double bulk=0, wide=0, hip=0, thick=0; int n=0; for (const auto& p:flesh.pieces) if (!p.chain) wide=std::max(wide,2*std::max(p.cone.ra,p.cone.rb)); for (const auto& b:f.bones) { bulk+=kPi*len(b.b-b.a)*b.flat*(b.ra*b.ra+b.ra*b.rb+b.rb*b.rb)/3; if (!b.stands) continue; const int c=flesh.chainOf[std::size_t(&b-f.bones.data())]; const Bone& top=f.bones[std::size_t(flesh.chain[std::size_t(c)].bones[0])]; hip+=top.a.y; thick+=.5*(top.ra+top.rb); ++n; }
-        g.plan=creature::Plan::walker; g.trunk=std::max(flesh.chain[0].length,1e-4); g.wide=wide; g.deep=1.25*bulk/(g.trunk*wide); g.hip=n ? hip/n : 0; g.thick=n ? thick/n : wide*.2; g.legs=std::max(1,n/2); g.eyes=int(f.eyes.size()); g.eye=0; for (const auto& e:f.eyes) g.eye=std::max(g.eye,e.r); g.speed=f.speed; g.horn=creature::Horn::none; g.head=creature::Head::trunk; g.guise=0; g.shag=0;
+        g.plan=creature::Plan::walker; g.trunk=std::max(flesh.chain[0].length,1e-4); g.wide=wide; g.deep=1.25*bulk/(g.trunk*wide); g.hip=n ? hip/n : 0; g.thick=n ? thick/n : wide*.2; g.legs=std::max(1,n/2); g.eyes=int(f.eyes.size()); g.eye=0; for (const auto& e:f.eyes) g.eye=std::max(g.eye,e.r); g.speed=f.speed; g.horn=creature::Horn::none; g.head=creature::Head::trunk; g.guise=0;
         if (f.mouth.bone>=0 && !f.mouth.ring) { const Bone& b=f.bones[std::size_t(f.mouth.bone)]; g.skull=(len(b.b-b.a)+b.rb*b.flat)/1.06; g.head=f.mouth.bites ? creature::Head::maw : f.mouth.beak ? creature::Head::beak : creature::Head::snout; } else g.skull=std::cbrt(bulk)*.3; return g;
     }
 
@@ -549,7 +550,7 @@ struct Maker {
             for (const auto& t:tools.thin) { const bool claw=t.kind==300; if (l==3 && t.what!=3) continue; if (l==2 && t.kind>=200) continue; const int R=int(t.rows.size())-0, C=int(t.rows[0].size())-1; const double k=l==0 ? claw && claws>16 ? .5 : 1 : l==1 ? .5 : l==2 ? .3 : .2; o.push_back(tools.plain(t,l || claw ? std::max(claw ? 4 : 3,int(R*k)) : R,l || (claw && claws>16) ? std::max(4,int(C*std::max(k,.4))/2*2) : C)); if (t.kind>=200) o.back().limb=t.kind; if (t.kind==210) { o.back().long_*=2.2; o.back().round*=2.2; } if (claw) { o.back().long_*=1.8; o.back().round*=1.8; } if (t.what!=3 && t.kind!=210) creature::detail::Weld::whole(o.back()); }
             if (l<3) for (const auto& e:eyes) { auto q=e; q.bone=made.joint[std::size_t(e.bone)]; o.push_back(tools.ball(q,l==0 ? (eyes.size()>8 ? 14 : 20) : l==1 ? 12 : 8,l==0 ? 1 : 2)); } body.copies.push_back(std::move(o)); }
         walk(); rest(); tell(); settle(lone); V lo{1e9,1e9,1e9}, hi=lo*-1; for (const auto& s:body.copies[0]) for (const auto& p:s.points) { lo={std::min(lo.x,p.p.x),std::min(lo.y,p.p.y),std::min(lo.z,p.p.z)}; hi={std::max(hi.x,p.p.x),std::max(hi.y,p.p.y),std::max(hi.z,p.p.z)}; }
-        body.length=hi.z-lo.z; body.tall=hi.y-std::min(lo.y,0.); body.wide=hi.x-lo.x; body.speed=pace>0 && f.told.empty() ? pace : f.speed; body.size=S; body.genome=g; made.charts=atlas.charts; made.cuts=std::move(cuts); made.mouth=mouth; return std::move(made);
+        body.length=hi.z-lo.z; body.tall=hi.y-std::min(lo.y,0.); body.wide=hi.x-lo.x; body.speed=pace>0 && f.told.empty() ? pace : f.speed; body.size=S; body.genome=g; body.grown=true; made.charts=atlas.charts; made.cuts=std::move(cuts); made.mouth=mouth; return std::move(made);
     }
     /// Both sides of a thin skin are cut into the same triangles: cut the other way round, one side would show through the other as soon as the skin bends.
     static void sides(Sheet& s) { for (int i=0;i+1<s.rows;++i) for (int j=0;j+1<s.cols;++j) { const int q=i*s.cols+j, w=q+s.cols; if (j<(s.cols-1)/2) { s.faces.push_back({q,w,q+1}); s.faces.push_back({q+1,w,w+1}); } else { s.faces.push_back({q,w,w+1}); s.faces.push_back({q,w+1,q+1}); } } }
