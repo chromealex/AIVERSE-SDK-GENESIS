@@ -34,6 +34,13 @@ inline void body(Mesh& m, const Taste& t, const shape::Body& b, double folk, boo
 inline void engine(Mesh& m, const Taste& t, const shape::Body& b, bool far) {
     body(m,t,b,1,far); const V z=as3(b.axis), foot=as3(b.at)-z*(b.half+b.r*.55); const double r=b.r; m.lit(.9,0,.2,0); m.turned(foot,z*-1.,{{r*.80,-r*.1},{r*1.02,r*.45},{r*1.06,r*.75},{r*.98,r*.78},{r*.90,r*.55},{r*.86,r*.42}},far ? 20 : 40,t.second,as(kBurnt)); m.lit(1,0,0,0); m.turned(foot-z*(r*.42),z*-1.,{{r*.88,0},{0,r*.02}},far ? 20 : 40,Colour{.42,.62,1,1},as(kLamp)); if (!far) for (int i=0;i<9;++i) { V x, y; frame(z,x,y); const double q=(i-4)/4.6, l=std::sqrt(std::max(0.,1-q*q))*r*.86; cord(m,foot-z*(r*.46)+x*(q*r*.88)-y*l,foot-z*(r*.46)+x*(q*r*.88)+y*l,r*.022,t.second,kBurnt); }
 }
+/// What drives a ship between stars: nuclei burn in the middle of a cage of coils and nothing touches them. What feeds it stands above, the coils widen behind.
+inline void throat(Mesh& m, const Taste& t, const shape::Body& b, bool far) {
+    const V z=as3(b.axis), at=as3(b.at); V x, y; frame(z,x,y); const double r=b.r, top=b.half+r, low=-top, mid=top*.30; const int n=far ? 20 : 44, rings=far ? 4 : 6; m.lit(1,0,.05,0); m.turned(at,z,{{r*.62,mid-r*.1},{r*.70,mid+r*.1},{r*.66,mid+(top-mid)*.55},{r*.40,top-r*.12},{0,top}},n,t.hull,as(t.stuff()));
+    const auto wide=[&](double k) { return r*(.40+.56*std::pow(k,1.4)); }; for (int i=0;i<rings;++i) { const double k=double(i)/(rings-1), q=wide(k), h=mid+(low-mid)*k*.96, w=r*(.10-.03*k); std::vector<std::array<double,2>> ring; for (int s=0;s<=10;++s) { const double a=2*kPi*s/10; ring.push_back({q+w*std::cos(a),h+w*std::sin(a)}); } m.lit(.95,0,.1,0); m.turned(at,z,ring,n,i%2 ? t.second : t.accent,as(t.stuff())); }
+    for (int i=0;i<5;++i) { const double a=2*kPi*(i+.5)/5; const V d=x*std::cos(a)+y*std::sin(a); limb(m,t,[&](double k) { return at+d*(wide(k)+r*.10)+z*(mid+(low-mid)*k*.96); },[&](double k) { return r*(.055-.025*k); },d,far ? 5 : 10,6,.2); }
+    m.lit(1,0,0,0); m.turned(at+z*(mid-r*.12),z*-1.,{{r*.36,0},{r*.22,r*.10},{0,r*.14}},n,Colour{.55,.50,1,1},as(kLamp));
+}
 /// An eye: a tube with its glass deep inside, dark before it, or an ear: a dish with what listens on three stays before it.
 inline void eye(Mesh& m, const Taste& t, const shape::Body& b, bool dish, bool far) {
     const V z=as3(b.axis)*-1., at=as3(b.at); const double r=b.r, h=b.half; V x, y; frame(z,x,y); const int n=far ? 24 : 56; m.lit(1,0,.02,0);
@@ -75,7 +82,7 @@ inline Mesh grown(const Taste& t, const Hull& all, double folk, int part=0, bool
     Hull f=all; if (part>=3) { const bool round=part==4; std::erase_if(f.bodies,[&](const auto& b) { return b.turns!=round; }); std::erase_if(f.bars,[&](const auto& b) { return b.group!=2 && (b.group==1 || (b.group==3 && b.pressed))!=round; }); if (round) f.fins.clear(); part=1; }
     const double least=far ? shape::span(all)*.0011 : 0;
     using namespace grown_; using K=shape::P; Mesh m;
-    if (part!=2) { for (const auto& b:f.bodies) if (b.kind==K::Engine) engine(m,t,b,far); else if (b.kind==K::Lander) lander(m,t,b,folk,far); else if (b.kind==K::Barrel || b.kind==K::Coil) eye(m,t,b,b.kind==K::Coil,far); else body(m,t,b,folk,far); for (const auto& s:f.fins) sheet(m,t,s,as3(s.face),true,far ? 2 : 6); }
+    if (part!=2) { for (const auto& b:f.bodies) if (b.kind==K::Engine) engine(m,t,b,far); else if (b.kind==K::Lander) lander(m,t,b,folk,far); else if (b.kind==K::Truss) throat(m,t,b,far); else if (b.kind==K::Barrel || b.kind==K::Coil) eye(m,t,b,b.kind==K::Coil,far); else body(m,t,b,folk,far); for (const auto& s:f.fins) sheet(m,t,s,as3(s.face),true,far ? 2 : 6); }
     const auto shift=[&](shape::V v) { if (!part) v.z+=f.boom; return v; }; if (part!=1) for (auto s:f.sheets) { for (auto& p:s.rim) p=shift(p); sheet(m,t,s,{0,0,1},false,far ? 4 : 10); }
     for (auto b:f.bars) { if ((b.group==2 && part==1) || (b.group!=2 && part==2)) continue; if (b.group==2) { b.a=shift(b.a); b.b=shift(b.b); } bar(m,t,b,far,least); } if (part!=1) for (auto b:shape::hub(f)) { b.a=shift(b.a); b.b=shift(b.b); bar(m,t,b,far,least); } return m;
 }

@@ -2275,8 +2275,8 @@ public:
     /// what: 1 the rocket, 2 the station, 3 a ship, 4 a satellite; 0 lets go. ground: the rocket from a place beside the pad.
     bool escort(int what, int which, bool ground) {
         port_.on=false; dirty=true; if (what<=0) { unescort(); return true; } if (!spaceport || aged>=0) return false;
-        const auto kind=what==1 ? Escort::Rocket : what==2 ? Escort::Station : what==3 ? Escort::Ship : what==5 ? Escort::Mine : what==6 ? Escort::Yard : Escort::Satellite; if (kind==Escort::Rocket && !spaceport->can()) return false;
-        if (kind!=Escort::Rocket) { const auto q=spaceport->seen(what==4 ? 0 : what==5 ? 3 : what==6 ? 4 : what-1,which,jd); if (q.body<0) return false; go(q.body,Spot{},false); escort_.watch(q.body,kind,false,.9,which); if (kind==Escort::Ship) { escort_.away(std::max(3.4,spaceport->wide(which)*1.5/q.size)); escort_.lit(space.axes(q.body,jd).in(starward(q.body,sunOf(q.body)))); } if (kind==Escort::Mine) escort_.away(spaceport->gathered()*2.7/q.size); return true; }
+        const auto kind=what==1 ? Escort::Rocket : what==2 ? Escort::Station : what==3 ? Escort::Ship : what==5 ? Escort::Mine : what==6 ? Escort::Yard : what==7 ? Escort::Far : Escort::Satellite; if (kind==Escort::Rocket && !spaceport->can()) return false;
+        if (kind!=Escort::Rocket) { const auto q=spaceport->seen(what==4 ? 0 : what==5 ? 3 : what==6 ? 4 : what==7 ? 5 : what-1,which,jd); if (q.body<0) return false; go(q.body,Spot{},false); escort_.watch(q.body,kind,false,.9,which); if (kind==Escort::Ship) { escort_.away(std::max(3.4,spaceport->wide(which)*1.5/q.size)); escort_.lit(space.axes(q.body,jd).in(starward(q.body,sunOf(q.body)))); } if (kind==Escort::Mine) escort_.away(spaceport->gathered()*2.7/q.size); return true; }
         if (escort_.on() && escort_.what()==Escort::Rocket) { escort_.ground(ground); return true; }
         const int body=spaceport->body(); const Vec pad=spaceport->place(0,0,0); if (spaceport->busy() && !ground) { go(body,Spot{},false); escort_.watch(body,kind,false); return true; }
         if (pose_.body!=body || !loose() || length(pose_.eye-pad)>4000) { go(body,Spot{normalize(pad),1100,spaceport->spec().turn*kPi/180+kPi/2,1.32},true); port_={true,ground,0}; return true; }
@@ -2293,9 +2293,9 @@ public:
         if (launching()) dirty=true;
         if (const int b=spaceport->body(); home_==b && spaceport->stands() && altitude<3e4 && glades.empty() && !stroll.on()) { const double r=spaceport->reaches(); const auto q=spaceport->strip(); if (q[1]>q[0]) glade(b,normalize(spaceport->place(0,0,0)),spaceport->spec().turn*kPi/180,-q[0],q[1],r*1.7); else glade(b,normalize(spaceport->place(0,0,0)),0,r*.12,r*.12,r*(spaceport->other() ? .55 : 1.5)); }      // nothing grows on it
         if (port_.on) { port_.waited+=std::min(dt,.5); dirty=true; if (pose_.body==spaceport->body() && (!course.moving() || port_.waited>12) && spaceport->stands()) meet(port_.ground); else if (port_.waited>45) port_.on=false; }
-        if (!escort_.on()) return; const int body=spaceport->body(); Escort::Target t; Spaceport::Seen q;
+        spaceport->showFar(escort_.on() && escort_.what()==Escort::Far); if (!escort_.on()) return; const int body=spaceport->body(); Escort::Target t; Spaceport::Seen q;
         if (escort_.what()==Escort::Rocket) { q=spaceport->rocket(spaceport->clock()); t.stand=spaceport->stand(); if (escort_.ground() && spaceport->hidden(t.stand,q.at)) escort_.ground(false); t.along=q.nose-normalize(q.at)*dot(q.nose,normalize(q.at)); if (length(t.along)<.05) t.along=spaceport->place(1,0,0)-spaceport->place(0,0,0); }
-        else { q=spaceport->seen(escort_.what()==Escort::Station ? 1 : escort_.what()==Escort::Ship ? 2 : escort_.what()==Escort::Mine ? 3 : escort_.what()==Escort::Yard ? 4 : 0,escort_.which(),jd); if (q.body<0) { unescort(); return; } t.along=q.nose; if (const int s=space.starOf(q.body); escort_.what()==Escort::Mine && s>=0) t.along=normalize(space.axes(q.body,jd).in(normalize(space.from(q.body,s,jd)))); }
+        else { q=spaceport->seen(escort_.what()==Escort::Station ? 1 : escort_.what()==Escort::Ship ? 2 : escort_.what()==Escort::Mine ? 3 : escort_.what()==Escort::Yard ? 4 : escort_.what()==Escort::Far ? 5 : 0,escort_.which(),jd); if (q.body<0) { unescort(); return; } t.along=q.nose; if (const int s=space.starOf(q.body); escort_.what()==Escort::Mine && s>=0) t.along=normalize(space.axes(q.body,jd).in(normalize(space.from(q.body,s,jd)))); }
         (void)body; if (q.body!=escort_.body()) { escort_.move(q.body); lastBody=-1; course.start(worlds,q.body); }
         t.up=normalize(q.at); t.at=q.at+t.up*q.middle; t.size=q.size; if (std::fabs(dot(normalize(t.along),t.up))>.97) t.up=normalize(cross(t.along,Vec{.3,.9,.1})); escort_.step(dt,t);
     }
@@ -3878,6 +3878,8 @@ EMSCRIPTEN_KEEPALIVE const double* world_dawn(int body, double lat, double lon, 
 }
 /// Rockets of a body (Spaceport.h): its pad from JSON (World::spaceports), a lift-off so many seconds from now, a camera that stays with something of it.
 EMSCRIPTEN_KEEPALIVE int world_spaceport(int body, const char* json) { return app->spaceports(body,Json::parse(json)) ? 1 : 0; }
+/// The ship to another star: its row of numbers (shipform::pack) as a JSON list.
+EMSCRIPTEN_KEEPALIVE int world_farship(const char* json) { if (!app->spaceport) return 0; const Json all=Json::parse(json); std::vector<double> row; for (const auto& q:all.items()) row.push_back(q.toDouble()); auto h=rocket::shape::unpack(row); if (!h.can) return 0; app->spaceport->far(std::move(h)); app->dirty=true; return 1; }
 /// The pictures its stuffs want (Matter.h), names with spaces between; none while there is no spaceport.
 EMSCRIPTEN_KEEPALIVE const char* world_matters() { static std::string s; s.clear(); if (app->spaceport) for (const auto& q:Matter::kSheets) { if (!s.empty()) s+=' '; s+=q.name; } return s.c_str(); }
 EMSCRIPTEN_KEEPALIVE void world_matter(const char* name, const std::uint8_t* form, const std::uint8_t* look) { if (app->spaceport) app->spaceport->sheet(*app->device(),name,form,look); app->dirty=true; }
@@ -3942,8 +3944,8 @@ EMSCRIPTEN_KEEPALIVE double world_daylight(int body, double lat, double lon) {
 }
 /// The nearest moment from now on at which the station (what 2) or a ship (3) of the people is well in the light and not behind its planet.
 EMSCRIPTEN_KEEPALIVE double world_sunlit(int what, int which) {
-    const auto* l=app->spaceport; const auto& s=app->space; if (!l || what<2 || what>6) return app->jd;
-    for (int i=0;i<720;++i) { const double t=app->jd+i/720.; const auto q=l->seen(what==4 ? 0 : what==5 ? 3 : what==6 ? 4 : what-1,which,t); if (q.body<0) return app->jd; const int star=s.starOf(q.body); if (star<0) return app->jd; if (dot(normalize(q.at),s.axes(q.body,t).in(normalize(s.from(q.body,star,t))))>.45) return t; }
+    const auto* l=app->spaceport; const auto& s=app->space; if (!l || what<2 || what>7) return app->jd;
+    for (int i=0;i<720;++i) { const double t=app->jd+i/720.; const auto q=l->seen(what==4 ? 0 : what==5 ? 3 : what==6 ? 4 : what==7 ? 5 : what-1,which,t); if (q.body<0) return app->jd; const int star=s.starOf(q.body); if (star<0) return app->jd; if (dot(normalize(q.at),s.axes(q.body,t).in(normalize(s.from(q.body,star,t))))>.45) return t; }
     return app->jd;
 }
 /// Puts the star over a place of the body the camera is at, on 0: back to the true moment. The searchlight: 0..1, shares of the picture.

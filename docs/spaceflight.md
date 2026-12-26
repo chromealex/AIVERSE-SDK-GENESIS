@@ -89,7 +89,7 @@ What flies without folk comes from the same file. One looks down: its eye is as 
 
 ## Open
 
-- The ships of the later ages are still those of `src/Vessel.h`.
+- The ferry and the great ships of `src/Vessel.h` are still drawn shapes and fly nowhere in the scene; the one to another star is worked out ([starfaring.md](starfaring.md)).
 - The craft of a town are in no town yet.
 - The ships of later ages do not fly in the scene yet: today's go to the moon and to planets.
 - Triangles of a launch place (up to 660 000) have no coarser form for a phone.

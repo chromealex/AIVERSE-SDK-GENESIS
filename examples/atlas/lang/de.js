@@ -7223,5 +7223,7 @@ GENESIS_LANG({
 "Мастерская":"Die Werkstatt",
 "Спутник связи":"Ein Funksatellit",
 "Ширину тарелки выбрал расчёт: чем она шире, тем меньше тока уходит на связь, но тем она тяжелее.":"Die Breite der Schüssel ist berechnet: Je breiter sie ist, desto weniger Strom braucht der Funk, desto schwerer wird sie aber.",
-"Жителей здесь {n}, каждый остаётся на {d} дней.":"Hier leben {n}, jeder bleibt {d} Tage."
+"Жителей здесь {n}, каждый остаётся на {d} дней.":"Hier leben {n}, jeder bleibt {d} Tage.",
+"Корабль к звёздам":"Das Schiff zu den Sternen",
+"Таким он уйдёт к другой звезде. На борту {n} спящих. На старте он весит {t} тыс. тонн, из них {p} % топлива. В пути он проведёт {y} лет, а тела спящих постареют на {a}. Сейчас его ещё нет.":"So wird es zu einem anderen Stern aufbrechen. {n} Schlafende sind an Bord. Beim Start wiegt es {t} Tausend Tonnen, davon sind {p} % Treibstoff. Der Weg dauert {y} Jahre, die Körper der Schlafenden altern um {a}. Noch gibt es es nicht."
 });
