@@ -34,5 +34,5 @@ inline Folk folk(const Tale& t, double year) {
 /// The first year in which one of them does the work of so many bare hands, and, if they have fire, has a kiln that melts glass. 1e9: never. Who never drives engines, without fire for one, but has
 /// come as far as kilns would go, is asked in the year when they have learnt all they will.
 // GIVEN(later-years): three hands' work for a town with kilns, eighteen for one with engines. The years themselves come out of the story.
-inline double when(const Tale& t, double hands, bool engines) { double three=1e9; for (double y=-9900;y<t.until;y+=50) { const auto f=folk(t,y); if (f.hand>=3) three=std::min(three,y); if (f.hand<hands) continue; if (t.fire && f.sheetM<=0) continue; if (engines && f.lumenW<14 && t.fire) continue; return y; } return engines && three<1e8 ? t.until-25 : 1e9; }
+inline double when(const Tale& t, double hands, bool engines) { double three=1e9, dark=-1e9; for (double y=-9900;y<t.until;y+=50) { const auto f=folk(t,y); if (f.lumenW<14 && (!t.fire || f.sheetM>0)) dark=y; if (f.hand>=3) three=std::min(three,y); if (f.hand<hands) continue; if (t.fire && f.sheetM<=0) continue; if (engines && f.lumenW<14 && t.fire) continue; return !engines && f.lumenW>=14 && dark>-1e8 ? dark : y; } return engines && three<1e8 ? t.until-25 : 1e9; }
 } // namespace aiverse::genesis::later
