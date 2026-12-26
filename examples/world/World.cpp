@@ -1180,6 +1180,7 @@ public:
         if (!settlers.abodes) {      // roads and yards lie on the bare ground, so their layer stands right after the cities; carriers and smoke come after what stands
             const auto sunny=[this] { bindSun(renderer); }; const auto airOf=[this](int i) -> const Air* { return i>=0 ? &views[std::size_t(i)].air : nullptr; }; const auto high=[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? settlers.hive() && extra[std::size_t(i)].sea ? std::max(h,2.) : h : NAN; };
             auto a=std::make_unique<Abodes>(sunny,airOf,high,lean,true); Abodes* own=a.get(); if (!add(std::move(a))) return false; settlers.abodes=own; own->wooded=[this](int i) { return forest && i>=0 && extra[std::size_t(i)].wood.has_value(); }; std::size_t at=0; for (std::size_t i=0;i+1<layers.size();++i) if (layers[i].get()==cities) at=i+1; std::rotate(layers.begin()+std::ptrdiff_t(at),layers.end()-1,layers.end());
+            { auto m=std::make_unique<MatLayer>(sunny,airOf,high,lean); m->ways=[own](gfx::TextureHandle& map, double& half, int& side) { return own->laid(map,half,side); }; if (settlers.mat=m.get(); !add(std::move(m))) settlers.mat=nullptr; else std::rotate(layers.begin()+std::ptrdiff_t(at)+1,layers.end()-1,layers.end()); }
             auto b=std::make_unique<Bustle>(sunny,airOf,high,lean,true); if (settlers.bustle=b.get(); !add(std::move(b))) settlers.bustle=nullptr;
         }
         if (body!=settlers.body()) townsmen_.fill(-1); townsAsked_=-100; turned(); settlers.set(body,space.bodies[std::size_t(body)].radius,std::move(t)); turned(); return true;
@@ -1192,7 +1193,7 @@ public:
         Settlers::Now now; now.eye=eye; now.sun=normalize(space.axes(near,jd).in(starward(near,sunOf(near)))); const double hours=std::max(settlers.town().dayHours,.1); now.day=std::floor(jd*24/hours); now.warm=groundC; now.seconds=seconds;
         now.hour=settlers.town().locked ? std::fmod(jd*24,24.) : std::fmod(36+std::remainder(planet::longitude(settlers.over(0,0))-planet::longitude(now.sun),360.)/15,24.); if (rain) { now.rain=std::min(rain->now.fall,1.); now.storm=std::min(rain->now.storm,1.); now.wind=rain->now.wind; }
         const Settlers::Ground land{[&,near](Vec d) { double h=0; return ground.height(near,d,R,h) ? h : NAN; },[&,near](Vec d) { double h=0, level=0; return extra[std::size_t(near)].sea && ground.height(near,d,R,h,&level) && level>=0 ? 0. : -1e9; }};
-        const Dwellers::Look look{{townsmen_[Township::Man],townsmen_[Township::Woman]},townsmen_[Township::Elder],townsmen_[Township::Child],townsmen_[Township::Tame]};
+        const Dwellers::Look look{{townsmen_[Township::Man],townsmen_[Township::Woman]},townsmen_[Township::Elder],townsmen_[Township::Child],townsmen_[Township::Tame],settlers.town().castes};
         const auto& all=settlers.step(dt,now,land,look,[&](int k) { return herd->alive(k) ? herd->stride(k) : 1.; }); const auto v=camera.view(); const auto& f=views[std::size_t(near)].frame;
         for (const auto& n:settlers.noises()) { if (noises_.size()>=48*kNoise) break; double h=0; ground.height(near,n.dir,R,h); const Vec at=n.dir*(R+h+.6*n.size); const double metres=length(at-eye); if (metres>400) continue; const float3 c=v.transformPoint(f.toScene(at)); const float l=std::sqrt(c.x*c.x+c.y*c.y+c.z*c.z); noises_.insert(noises_.end(),{float(n.sort),float(metres),l>0 ? c.x/l : 0,float(n.force),float(n.pitch),float(n.size)}); }
         return all;
@@ -1233,6 +1234,8 @@ public:
         const double sharp=2*std::tan(camera.fovY*.5)/std::max(1,dev->framebufferHeight());
         rules.boulders=[this,b](Vec at, double reach, double least, std::vector<Boulder>& out) { standing(b,at,reach,least,out); };
         rules.light=[this,b](Vec d) { return lightAt(b,d); }; rules.shore=extra[std::size_t(b)].sea ? 1.5 : -1e30;
+        // GIVEN(courts): they court while the days grow longer, so that the young come with the food; where there are no seasons it is always a little. By how long the young are carried.
+        rules.courts=[this,b](Vec d) { Years::Orbit o; if (yearOf(b,o).kind==planet::YearOf::None) return .4; const double w=std::min(1.,std::fabs(d.y)*std::fabs(o.tilt)/12); return .4*(1-w)+w*std::max(0.,std::cos(seasonOf(b,o)*planet::kPi/180)*(d.y<0 ? -1 : 1)); };
         // Where the camera is going to stand, for the flock that meets it there.
         rules.fresh=soon || (here && seconds-cut_<20 && share<.97); if (soon) { const Vec up=landing.dir, e=normalize(cross(std::fabs(up.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up)), n=cross(up,e); double h=0; ground.height(b,up,R,h);
             rules.from=up*(R+h+landing.distance*std::cos(landing.tilt))-(n*std::cos(landing.heading)+e*std::sin(landing.heading))*(landing.distance*std::sin(landing.tilt)); }
@@ -1309,12 +1312,17 @@ public:
         std::unordered_map<std::uint32_t,std::uint32_t> now; const auto& f=views[std::size_t(body)].frame; const auto v=camera.view();
         for (const auto& b:all) { now[b.id]=b.cry; const auto was=called_.find(b.id); if (was==called_.end() || was->second==b.cry || !herd->alive(b.kind)) continue;
             double h=0; ground.height(body,b.dir,f.radius,h); const Vec at=b.dir*(f.radius+h); const double metres=length(at-f.eye); if (metres>900 || cries_.size()>=16*kCry) continue; const float3 c=v.transformPoint(f.toScene(at)); const float l=std::sqrt(c.x*c.x+c.y*c.y+c.z*c.z); const Room& r=herd->room(b.kind);
-            cries_.insert(cries_.end(),{float(r.mass()*b.size*b.size*b.size),float(2*r.calm.around*b.size),float(metres),l>0 ? c.x/l : 0,b.force,b.voice,herd->mouthed(b.kind) ? 1.f : 0.f}); }
+            cries_.insert(cries_.end(),{float(r.mass()*b.size*b.size*b.size),float(2*r.calm.around*b.size),float(metres),l>0 ? c.x/l : 0,b.force,b.voice,herd->mouthed(b.kind) ? 1.f : 0.f,float(b.kind),float(b.why)}); }
         called_=std::move(now);
     }
-    static constexpr int kCry=7;
-    /// Calls that have begun since the last question: kilograms, metres long, metres off, -1 left .. 1 right, force, seconds, 1: with a mouth.
+    static constexpr int kCry=9;
+    /// Calls that have begun since the last question: kilograms, metres long, metres off, -1 left .. 1 right, force, seconds, 1: with a mouth, its kind, what for (Why of Habits.h).
     std::vector<float> cries() { return std::exchange(cries_,{}); }
+    /// The same of those under water, a line each: file, metres long, metres off, side, what for, its voice (src/Call.h) where it is made by numbers.
+    std::string seaCries() {
+        std::string o; if (!undersea) return o; const auto all=undersea->life().cries(); if (!submerged || views.empty() || dive.body()<0) return o; const auto v=camera.view(); const auto& f=views[std::size_t(dive.body())].frame; char t[96];
+        for (const auto& q:all) { const float3 c=v.transformPoint(f.toScene(f.eye+q.at)); const float l=std::sqrt(c.x*c.x+c.y*c.y+c.z*c.z); std::snprintf(t,sizeof t,"\t%.3g\t%.4g\t%.2f\t%d\t",q.length,planet::length(q.at),l>0 ? c.x/l : 0.f,q.why); o+=q.kind->file+t+q.kind->voice+"\n"; }
+        return o; }
     /// Herds in sight: kind, count, metres to it, x and y in shares of the page above the highest head, the number of one of them.
     std::vector<float> herds() const {
         std::vector<float> o; if (!fauna || !herd || herd->body()<0 || herd->body()!=fauna->body() || views.empty()) return o;
@@ -2254,7 +2262,7 @@ public:
         if (body<0 || std::size_t(body)>=space.bodies.size()) return false; const auto& b=space.bodies[std::size_t(body)]; const auto& x=extra[std::size_t(body)]; dirty=true;
         if (!spaceport) { auto l=std::make_unique<Spaceport>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; const auto& w=views[std::size_t(i)]; const double R=space.bodies[std::size_t(i)].radius; return Ground::Floor{&w,w.frame.eye,w.frame.unit,ground.stride}.height(d,R,h) || ground.height(i,d,R,h) ? h : NAN; },lean,true); l->instant(atOnce); if (spaceport=l.get(); !add(std::move(l))) { spaceport=nullptr; return false; } }
         SpaceportSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.turn=c["turn"].toDouble(90); w.people=unsigned(c["people"].toDouble(1)); for (int k=0;k<rocket::kCrafts;++k) if (c["craft"].str()==rocket::kCraftNames[std::size_t(k)]) w.craft=k; w.load=c["tonnes"].toDouble(7); if (c.has("stuffs")) { const auto& m=c["stuffs"]; rocket::ascent::Means q; q.fibre={m["fibrePa"].toDouble(4e8),m["fibreDensity"].toDouble(1300),1.5}; q.metal=m["metal"].toDouble(); q.film=m["film"].toDouble(); q.power=m["power"].toDouble(3e10); w.means=q; } w.fire=c["fire"].boolean(); w.wet=x.sea; if (c.has("road")) { const auto& m=c["road"]; w.road=SpaceportSpec::Road{int(m["hold"].toDouble()),int(m["gives"].toDouble(3)),int(m["stuff"].toDouble(-1)),m["high"].toDouble(),m["speed"].toDouble(),m["tilt"].toDouble(),m["length"].toDouble()}; } if (x.soil) { w.soil[0]=x.soil->x; w.soil[1]=x.soil->y; w.soil[2]=x.soil->z; }
-        w.world={x.gravity,b.radius,x.pressure,x.middleC+273.15,c["molar"].toDouble(.02896),x.day*3600}; spaceport->set(body,b.radius,w); { std::vector<rocket::fleet::Vessel> ships; if (c.has("watts") && (spaceport->other() || w.road)) { const auto drive=rocket::fleet::driveOf(spaceport->other() ? spaceport->lift().go.way : rocket::ascent::Way::Rocket,w.means ? *w.means : rocket::ascent::Means{}); for (int k=0;k<rocket::fleet::kSteps;++k) ships.push_back(rocket::fleet::ship(rocket::fleet::Step(k),drive,c["watts"][std::size_t(k)].toDouble(),1361,w.load*1000)); } spaceport->yard(std::move(ships)); std::vector<rocket::Hull> grown; for (const char* key:{"form","near"}) if (c.has(key)) { std::vector<double> row; for (const auto& q:c[key].items()) row.push_back(q.toDouble()); if (auto f=rocket::shape::unpack(row);f.can) grown.push_back(std::move(f)); } spaceport->built(std::move(grown),c["tall"].toDouble(1.7)); const auto made=[&](const char* key) { std::vector<double> row; if (c.has(key)) for (const auto& q:c[key].items()) row.push_back(q.toDouble()); return rocket::shape::unpack(row); }; std::vector<rocket::Hull> eyes; for (const char* key:{"watch","relay"}) if (auto e=made(key);e.can) eyes.push_back(std::move(e)); spaceport->homes(made("home"),std::move(eyes)); } starts_=c["everyDays"].toDouble(0); first_=c["first"].toDouble(2451545); spaceport->raise(int(c["flights"].toDouble(0)),starts_>0 ? starts_ : 5,first_); liftoff_=0;
+        w.world={x.gravity,b.radius,x.pressure,x.middleC+273.15,c["molar"].toDouble(.02896),x.day*3600}; spaceport->set(body,b.radius,w); { std::vector<rocket::Hull> grown; for (const char* key:{"form","near"}) if (c.has(key)) { std::vector<double> row; for (const auto& q:c[key].items()) row.push_back(q.toDouble()); if (auto f=rocket::shape::unpack(row);f.can) grown.push_back(std::move(f)); } spaceport->built(std::move(grown),c["tall"].toDouble(1.7)); const auto made=[&](const char* key) { std::vector<double> row; if (c.has(key)) for (const auto& q:c[key].items()) row.push_back(q.toDouble()); return rocket::shape::unpack(row); }; std::vector<rocket::Hull> eyes; for (const char* key:{"watch","relay"}) if (auto e=made(key);e.can) eyes.push_back(std::move(e)); spaceport->homes(made("home"),std::move(eyes)); const auto list=[&](const char* key) { std::vector<double> row; if (c.has(key)) for (const auto& q:c[key].items()) row.push_back(q.toDouble()); return row; }; spaceport->shuttle(rocket::ferry::unpack(list("ferry")),rocket::ferry::firstOf(list("one"))); } starts_=c["everyDays"].toDouble(0); first_=c["first"].toDouble(2451545); spaceport->raise(int(c["flights"].toDouble(0)),starts_>0 ? starts_ : 5,first_); liftoff_=0;
         orbits::Reach r; r.satellites=std::clamp(int(c["satellites"].toDouble(0)),0,240); r.station=c["station"].boolean(); int moons=int(c["moons"].toDouble(0)), planets=int(c["planets"].toDouble(0)), away=0; const int star=space.starOf(body);
         for (std::size_t i=0;i<space.bodies.size() && moons>0;++i) { const auto& m=space.bodies[i]; if (m.parent==body && !m.gone && !m.stands && m.a>0 && m.e<.9 && (m.look==Body::Rock || m.look==Body::Globe || m.look==Body::Point) && m.radius>5e4) { r.targets.push_back(int(i)); --moons; } }
         std::vector<std::pair<double,int>> near; for (std::size_t i=0;i<space.bodies.size();++i) { const auto& m=space.bodies[i]; if (int(i)!=body && m.parent==b.parent && !m.gone && m.a>0 && m.e<.9 && m.look!=Body::Giant && !Space::shines(m) && m.radius>1e6 && b.a>0) near.push_back({std::fabs(std::log(m.a/b.a)),int(i)}); } std::sort(near.begin(),near.end());
@@ -2275,8 +2283,8 @@ public:
     /// what: 1 the rocket, 2 the station, 3 a ship, 4 a satellite; 0 lets go. ground: the rocket from a place beside the pad.
     bool escort(int what, int which, bool ground) {
         port_.on=false; dirty=true; if (what<=0) { unescort(); return true; } if (!spaceport || aged>=0) return false;
-        const auto kind=what==1 ? Escort::Rocket : what==2 ? Escort::Station : what==3 ? Escort::Ship : what==5 ? Escort::Mine : what==6 ? Escort::Yard : Escort::Satellite; if (kind==Escort::Rocket && !spaceport->can()) return false;
-        if (kind!=Escort::Rocket) { const auto q=spaceport->seen(what==4 ? 0 : what==5 ? 3 : what==6 ? 4 : what-1,which,jd); if (q.body<0) return false; go(q.body,Spot{},false); escort_.watch(q.body,kind,false,.9,which); if (kind==Escort::Ship) { escort_.away(std::max(3.4,spaceport->wide(which)*1.5/q.size)); escort_.lit(space.axes(q.body,jd).in(starward(q.body,sunOf(q.body)))); } if (kind==Escort::Mine) escort_.away(spaceport->gathered()*2.7/q.size); return true; }
+        const auto kind=what==1 ? Escort::Rocket : what==2 ? Escort::Station : what==3 ? Escort::Ship : what==5 ? Escort::Mine : what==6 ? Escort::Yard : what==7 ? Escort::Far : what==8 ? Escort::Ferry : Escort::Satellite; if (kind==Escort::Rocket && !spaceport->can()) return false;
+        if (kind!=Escort::Rocket) { const auto q=spaceport->seen(what==4 ? 0 : what==5 ? 3 : what==6 ? 4 : what==7 ? 5 : what==8 ? 6 : what-1,which,jd); if (q.body<0) return false; go(q.body,Spot{},false); escort_.watch(q.body,kind,false,.9,which); if (kind==Escort::Ship) { escort_.away(std::max(3.4,spaceport->wide(which)*1.5/q.size)); escort_.lit(space.axes(q.body,jd).in(starward(q.body,sunOf(q.body)))); } if (kind==Escort::Mine) escort_.away(spaceport->gathered()*2.7/q.size); if (kind==Escort::Ferry) { const auto best=spaceport->waits(jd,space.axes(q.body,jd).in(starward(q.body,sunOf(q.body))),5,which>0); escort_.watch(q.body,kind,false,.9,best.which); escort_.away(which>0 ? 5 : 3.6); escort_.from(best.way); } return true; }
         if (escort_.on() && escort_.what()==Escort::Rocket) { escort_.ground(ground); return true; }
         const int body=spaceport->body(); const Vec pad=spaceport->place(0,0,0); if (spaceport->busy() && !ground) { go(body,Spot{},false); escort_.watch(body,kind,false); return true; }
         if (pose_.body!=body || !loose() || length(pose_.eye-pad)>4000) { go(body,Spot{normalize(pad),1100,spaceport->spec().turn*kPi/180+kPi/2,1.32},true); port_={true,ground,0}; return true; }
@@ -2293,9 +2301,9 @@ public:
         if (launching()) dirty=true;
         if (const int b=spaceport->body(); home_==b && spaceport->stands() && altitude<3e4 && glades.empty() && !stroll.on()) { const double r=spaceport->reaches(); const auto q=spaceport->strip(); if (q[1]>q[0]) glade(b,normalize(spaceport->place(0,0,0)),spaceport->spec().turn*kPi/180,-q[0],q[1],r*1.7); else glade(b,normalize(spaceport->place(0,0,0)),0,r*.12,r*.12,r*(spaceport->other() ? .55 : 1.5)); }      // nothing grows on it
         if (port_.on) { port_.waited+=std::min(dt,.5); dirty=true; if (pose_.body==spaceport->body() && (!course.moving() || port_.waited>12) && spaceport->stands()) meet(port_.ground); else if (port_.waited>45) port_.on=false; }
-        if (!escort_.on()) return; const int body=spaceport->body(); Escort::Target t; Spaceport::Seen q;
+        spaceport->showFar(escort_.on() && escort_.what()==Escort::Far); if (!escort_.on()) return; const int body=spaceport->body(); Escort::Target t; Spaceport::Seen q;
         if (escort_.what()==Escort::Rocket) { q=spaceport->rocket(spaceport->clock()); t.stand=spaceport->stand(); if (escort_.ground() && spaceport->hidden(t.stand,q.at)) escort_.ground(false); t.along=q.nose-normalize(q.at)*dot(q.nose,normalize(q.at)); if (length(t.along)<.05) t.along=spaceport->place(1,0,0)-spaceport->place(0,0,0); }
-        else { q=spaceport->seen(escort_.what()==Escort::Station ? 1 : escort_.what()==Escort::Ship ? 2 : escort_.what()==Escort::Mine ? 3 : escort_.what()==Escort::Yard ? 4 : 0,escort_.which(),jd); if (q.body<0) { unescort(); return; } t.along=q.nose; if (const int s=space.starOf(q.body); escort_.what()==Escort::Mine && s>=0) t.along=normalize(space.axes(q.body,jd).in(normalize(space.from(q.body,s,jd)))); }
+        else { q=spaceport->seen(escort_.what()==Escort::Station ? 1 : escort_.what()==Escort::Ship ? 2 : escort_.what()==Escort::Mine ? 3 : escort_.what()==Escort::Yard ? 4 : escort_.what()==Escort::Far ? 5 : escort_.what()==Escort::Ferry ? 6 : 0,escort_.which(),jd); if (q.body<0) { unescort(); return; } t.along=escort_.what()==Escort::Ferry ? spaceport->seen(1,0,jd).nose : q.nose; if (const int s=space.starOf(q.body); escort_.what()==Escort::Mine && s>=0) t.along=normalize(space.axes(q.body,jd).in(normalize(space.from(q.body,s,jd)))); }
         (void)body; if (q.body!=escort_.body()) { escort_.move(q.body); lastBody=-1; course.start(worlds,q.body); }
         t.up=normalize(q.at); t.at=q.at+t.up*q.middle; t.size=q.size; if (std::fabs(dot(normalize(t.along),t.up))>.97) t.up=normalize(cross(t.along,Vec{.3,.9,.1})); escort_.step(dt,t);
     }
@@ -2433,7 +2441,8 @@ public:
     void aside(int k) { if (cosmos.on() && k!=aside_) { aside_=k; behind_=0; turn_=0; every_=3; dirty=true; } }
     /// The film stands, or waits for the place: nobody sees a late picture, so the place gets every second one. While it plays the pictures behind it may take a quarter of the time:
     /// where one costs much they come less often. short_ and long_: the quickest and the slowest picture since the last one behind, ms.
-    bool paused_=false; int every_=3; double short_=1e9, long_=0;
+    bool paused_=false, titled_=false; int every_=3;      // titled_: the words before the film stand on a black screen
+    double short_=1e9, long_=0;
     bool behind(double gap) {
         if (gap>0 && gap<1500) { short_=std::min(short_,gap); long_=std::max(long_,gap); }
         if (++turn_<(paused_ ? 2 : every_)) return false;
@@ -2567,6 +2576,8 @@ public:
     /// How much lower the picture lies than the camera looks, in shares of its height: for the film on an upright screen, whose words lie over the sky. Near the ground layout() has no say.
     double lowered=0;
     void ride(int body, const Spot& at) { if (raft.on()) hold(); rail_.body=-1; later.on=false; follow.leave(); course.start(worlds,body,at); landing={body,normalize(at.direction),at.distance,seconds}; dirty=true; }
+    /// And on the way from one body to another: Course::between().
+    void between(int from, const Spot& a, int to, const Spot& b, double k) { if (raft.on()) hold(); rail_.body=-1; later.on=false; follow.leave(); course.between(worlds,from,a,to,b,k); landing={to,normalize(b.direction),b.distance,seconds}; dirty=true; }
     /// And one whose eyes rest on no ground: down through the clouds of a giant, up again and through its rings. eye: metres from the middle; it, the look and the up in the axes of the body.
     /// The stones of a ring stand still meanwhile, and one that is in the way pushes the eye aside softly.
     struct { int body=-1; Vec eye, aside; Axes look; } rail_;
@@ -2818,7 +2829,7 @@ public:
         const struct Own { double& ms; double from; ~Own() { ms=emscripten_get_now()-from; } } own{own_,tick};
         if (cosmos.on() && aside_!=2) {
             // The place the film comes down to is made ready behind it: every third picture at most is drawn twice, and the film lies on top.
-            behind_+=dt; if (aside_ && behind(gap)) { const auto sent=submitted; pageBehind(1); common(std::min(.1,std::exchange(behind_,0.))); pageBehind(0); submitted=sent; } frameCosmos(dt); return;
+            behind_+=dt; if (aside_ && behind(gap)) { tempo.excuse(); const auto sent=submitted; pageBehind(1); common(std::min(.1,std::exchange(behind_,0.))); pageBehind(0); submitted=sent; } frameCosmos(dt); return;
         }
         common(dt);
     }
@@ -3025,7 +3036,8 @@ public:
         ground.begin(seconds);
         // Where each new program holds the page for seconds, none is built while the eye moves if anything can stand in; and the ground one flies down to
         // is made ready while the whole planet is still looked at.
-        if (!blunt_) { blunt_=pageBlunt() ? 1 : -1; ground.blunt=blunt_>0; } ground.above=altitude;
+        if (!blunt_) { blunt_=pageBlunt() ? 1 : -1; ground.blunt=blunt_>0; ground.patient=[](bool on) { pagePatient(on); }; } ground.above=altitude; ground.broad=cosmos.on();      // the film has shown the wet sorts of the near ground under its first words, and needs no others
+       
         // A finger that zooms goes past the course: what counts is that the eye is elsewhere than in the last picture.
         const bool strode=std::fabs(altitude-stood_)>std::max(std::fabs(altitude),1.0)*2e-3; stood_=altitude; if (course.moving() || dive.on() || strode) moved_=seconds;
         const bool rested=blunt_<0 || seconds-moved_>1 || seconds<moved_, early=blunt_>0 && rested && altitude>=2e5 && near>=0 && ground.has(near) && share>=1 && ground.close(extra[std::size_t(near)].airy); pageCalm(rested); const bool stands=frames>60 && share>=1 && seconds-moved_>1.5; if (sea) sea->rests(stands);
@@ -3041,8 +3053,10 @@ public:
         // Behind the film of the Universe nobody sees the picture stand: what waits there for the eye to rest would be drawn first at the landing.
         // A phone has no rest of that kind. The words before the film stand on a black screen: there the near ground draws for the first time, or the film stops for it before Mars.
         const bool curtain=lean && cosmos.on() && aside_==1 && airy && frames>60 && altitude>=2e5 && ground.has(near) && ground.untried(true);
-        const bool rehearse=unready || part || other || curtain; if (rehearse || (quiet && build)) tuning_+=dt; ground.rest(still>1.5 || (cosmos.on() && aside_ && aside_!=2),rehearse && paced); if (ground.rehearses()) { last_=seconds; played_at_=dev->gpuSubmissionFence(); }
-        pageDemand(1); const bool more=frames>20 && (rested || build) && (altitude<2e5 || early || rehearse || build || ground.bare()) && ground.warm(*dev,lean); pageDemand(0); if (early || rehearse || build) dirty=true;
+        // Then, on a phone as on a computer, the four longest programs of the glade and of Venus: each holds a Mac that has never seen it for one to two seconds, once in the middle of the film.
+        const bool titles=titled_ && blunt_<0 && !curtain && airy && cosmos.on() && aside_ && aside_!=2 && frames>60 && ground.has(near) && ground.unseen();
+        const bool rehearse=unready || part || other || curtain || titles; if (rehearse || (quiet && build)) tuning_+=dt; ground.rest(still>1.5 || (cosmos.on() && aside_ && aside_!=2),rehearse && paced); if (ground.rehearses()) { last_=seconds; played_at_=dev->gpuSubmissionFence(); }
+        pageDemand(1); const bool more=frames>20 && (rested || build || titles) && (altitude<2e5 || early || rehearse || build || ground.bare()) && ground.warm(*dev,lean); pageDemand(0); if (early || rehearse || build) dirty=true;
         if (more) { dirty=true; if (ground.failed()) pageFail(std::string(dev->lastError()).c_str()); }
         if (extra[std::size_t(next)].globe) ground.expect(next);
         if (awaited>=0 && awaited<int(extra.size())) { ground.expect(awaited); dirty=true; }
@@ -3786,6 +3800,8 @@ EMSCRIPTEN_KEEPALIVE const double* world_settled() {
 EMSCRIPTEN_KEEPALIVE const char* world_settle_sheets() { static std::string s; s.clear(); for (const auto& n:app->settlers.abodes->wants()) s+=n+'\n'; return s.c_str(); }
 /// What that settlement is built of, as built() of Abodes.h tells it.
 EMSCRIPTEN_KEEPALIVE const char* world_settle_built() { static std::string s; s=app->settlers.body()<0 ? std::string() : app->settlers.abodes->built(); return s.c_str(); }
+/// What the model says of a living cover on its ground (src/Mat.h), told() of MatBed.h.
+EMSCRIPTEN_KEEPALIVE const char* world_settle_mat() { static std::string s; s=app->settlers.body()<0 ? std::string() : told(app->settlers.town().sod); return s.c_str(); }
 EMSCRIPTEN_KEEPALIVE void world_settle_sheet(const char* name, const std::uint8_t* form, const std::uint8_t* look) { if (auto* a=app->settlers.abodes) a->sheet(*app->device(),name,form,look); app->dirty=true; }
 /// The model of the small folk a page was asked for with clinker(): beast as in world_animal().
 EMSCRIPTEN_KEEPALIVE void world_clinker(int coat, int beast) { app->clinker(coat,beast); }
@@ -3815,6 +3831,7 @@ EMSCRIPTEN_KEEPALIVE int world_packing() { return app->packing(); }
 /// Rows of five floats, see herds().
 EMSCRIPTEN_KEEPALIVE const float* world_noises(int* count) { static std::vector<float> o; o=app->noises(); *count=int(o.size()); return o.data(); }
 /// Rows of six floats, see herds().
+EMSCRIPTEN_KEEPALIVE const char* world_sea_cries() { static std::string s; s=app->seaCries(); return s.c_str(); }
 EMSCRIPTEN_KEEPALIVE const float* world_cries(int* count) { static std::vector<float> o; o=app->cries(); *count=int(o.size()); return o.data(); }
 EMSCRIPTEN_KEEPALIVE const float* world_herds(int* count) { static std::vector<float> o; o=app->herds(); *count=int(o.size()/6); return o.data(); }
 /// The animal under a point of the page (shares of it), 0: none; slack: how far beside it one may press, in shares of the height.
@@ -3878,6 +3895,8 @@ EMSCRIPTEN_KEEPALIVE const double* world_dawn(int body, double lat, double lon, 
 }
 /// Rockets of a body (Spaceport.h): its pad from JSON (World::spaceports), a lift-off so many seconds from now, a camera that stays with something of it.
 EMSCRIPTEN_KEEPALIVE int world_spaceport(int body, const char* json) { return app->spaceports(body,Json::parse(json)) ? 1 : 0; }
+/// The ship to another star: its row of numbers (shipform::pack) as a JSON list.
+EMSCRIPTEN_KEEPALIVE int world_farship(const char* json) { if (!app->spaceport) return 0; const Json all=Json::parse(json); std::vector<double> row; for (const auto& q:all.items()) row.push_back(q.toDouble()); auto h=rocket::shape::unpack(row); if (!h.can) return 0; app->spaceport->far(std::move(h)); app->dirty=true; return 1; }
 /// The pictures its stuffs want (Matter.h), names with spaces between; none while there is no spaceport.
 EMSCRIPTEN_KEEPALIVE const char* world_matters() { static std::string s; s.clear(); if (app->spaceport) for (const auto& q:Matter::kSheets) { if (!s.empty()) s+=' '; s+=q.name; } return s.c_str(); }
 EMSCRIPTEN_KEEPALIVE void world_matter(const char* name, const std::uint8_t* form, const std::uint8_t* look) { if (app->spaceport) app->spaceport->sheet(*app->device(),name,form,look); app->dirty=true; }
@@ -3942,8 +3961,8 @@ EMSCRIPTEN_KEEPALIVE double world_daylight(int body, double lat, double lon) {
 }
 /// The nearest moment from now on at which the station (what 2) or a ship (3) of the people is well in the light and not behind its planet.
 EMSCRIPTEN_KEEPALIVE double world_sunlit(int what, int which) {
-    const auto* l=app->spaceport; const auto& s=app->space; if (!l || what<2 || what>6) return app->jd;
-    for (int i=0;i<720;++i) { const double t=app->jd+i/720.; const auto q=l->seen(what==4 ? 0 : what==5 ? 3 : what==6 ? 4 : what-1,which,t); if (q.body<0) return app->jd; const int star=s.starOf(q.body); if (star<0) return app->jd; if (dot(normalize(q.at),s.axes(q.body,t).in(normalize(s.from(q.body,star,t))))>.45) return t; }
+    const auto* l=app->spaceport; const auto& s=app->space; if (!l || what<2 || what>8) return app->jd;
+    for (int i=0;i<720;++i) { const double t=app->jd+i/720.; const auto q=l->seen(what==4 ? 0 : what==5 ? 3 : what==6 ? 4 : what==7 ? 5 : what==8 ? 6 : what-1,which,t); if (q.body<0) return app->jd; const int star=s.starOf(q.body); if (star<0) return app->jd; if (dot(normalize(q.at),s.axes(q.body,t).in(normalize(s.from(q.body,star,t))))>.45) return t; }
     return app->jd;
 }
 /// Puts the star over a place of the body the camera is at, on 0: back to the true moment. The searchlight: 0..1, shares of the picture.
@@ -4169,10 +4188,15 @@ EMSCRIPTEN_KEEPALIVE void world_galaxies(const std::uint8_t* p, int size, int w,
 EMSCRIPTEN_KEEPALIVE int world_cosmos(int on) { return app->history(on!=0); }
 EMSCRIPTEN_KEEPALIVE int world_rail(int body, double x, double y, double z, double lx, double ly, double lz, double ux, double uy, double uz) { return body>=0 && std::size_t(body)<app->space.bodies.size() && app->rail(body,Vec{x,y,z}*app->space.bodies[std::size_t(body)].radius,{lx,ly,lz},{ux,uy,uz}); }
 EMSCRIPTEN_KEEPALIVE void world_ride(int body, double lat, double lon, double distance, double tilt, double heading) { app->ride(body,{planet::direction(lat,lon),distance,heading*kPi/180,tilt*kPi/180}); }
+EMSCRIPTEN_KEEPALIVE void world_cross(int from, double lat, double lon, double distance, double tilt, double heading, int to, double lat2, double lon2, double distance2, double tilt2, double heading2, double k) {
+    const auto spot=[](double la, double lo, double d, double t, double h) { return Spot{planet::direction(la,lo),d,h*kPi/180,t*kPi/180}; }; const int n=int(app->space.bodies.size());
+    if (from>=0 && to>=0 && from<n && to<n && distance>0 && distance2>0) app->between(from,spot(lat,lon,distance,tilt,heading),to,spot(lat2,lon2,distance2,tilt2,heading2),k); }
 EMSCRIPTEN_KEEPALIVE void world_lower(double share) { app->lowered=share; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_aside(int k) { app->aside(k); }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_warm() { app->cosmos.warm(); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_stands(int on) { app->paused_=on!=0; }
+/// The words before the film stand on a black screen: what holds the picture may draw for the first time.
+EMSCRIPTEN_KEEPALIVE void world_cosmos_titles(int on) { app->titled_=on!=0; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE int world_cosmos_file(int what, const std::uint8_t* p, int size, int w, int h) {
     auto& c=app->cosmos; auto& d=*app->device(); if (!c.on()) return 0; app->dirty=true; if (what==0) return c.web(d,p,std::size_t(size));
     if (what==5) c.past(d,w,h,p); else if (what>0 && what<=genesis::world::Cosmos::kPictures) c.picture(d,genesis::world::Cosmos::Picture(what-1),w,h,p); else return 0;

@@ -47,6 +47,11 @@ inline constexpr Build build(Way w) {
     return {}; }
 struct Pace { bool can=false; double speed=0, beat=0, stride=0, cost=0, reynolds=0; };      // m/s; beats a second; lengths of the body in a beat; joules to carry a kilogram a metre
 
+/// Beats a second of a tail or of fins that go `sweep` of the body's length from side to side, at speed v. So swim the sardine and the whale: tails sweep a fifth of the length
+/// [Bainbridge 1958: J Exp Biol 35, 109; Rohr & Fish 2004: J Exp Biol 207, 1633] at a Strouhal number of .2 to .4 [Taylor et al. 2003: Nature 425, 707]; fins as those of Way::wings.
+inline constexpr double kTail=.2, kFins=2*.17;
+inline double beats(double v, double length, double sweep) { const double L=std::max(length,.01); return std::min(.30*v/(sweep*L),6*std::pow(L,-.6)); }      // no faster than a muscle of that length moves
+
 /// Skin friction and wake: a body in thick or slow water feels it more.
 inline double drag(const Build& b, double re) { return b.drag*std::pow(1e6/std::max(re,1.),re>5e5 ? .16 : .5)+14/std::max(re,1.); }
 /// Watts a kilogram of the body gives all day: small and warm ones more.

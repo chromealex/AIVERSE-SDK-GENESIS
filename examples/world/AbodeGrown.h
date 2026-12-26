@@ -42,13 +42,15 @@ struct Grown {
     std::size_t bytes() const { std::size_t n=0; for (const auto& w:weight) n+=w.points.size()*sizeof(hamlet::Point)+w.index.size()*4; return n; }
     std::vector<std::uint8_t> packed() { std::vector<std::uint8_t> o; o.reserve(bytes()+4096); grown::Pen p{&o}; auto m=kMark; p(m); each(p); return o; }
     bool unpack(const std::uint8_t* from, std::size_t n) { grown::Pen p{nullptr,from,from+n}; std::uint32_t m=0; p(m); if (m!=kMark) return false; each(p); if (!p.good || p.at!=p.end) return false; for (const auto& w:weight) { if (w.casts>w.index.size() || w.sheer>w.casts) return false; for (auto i:w.index) if (i>=w.points.size()) return false; } return true; }
-    static constexpr std::uint32_t kMark=0x33575247u;      // "GRW3": another one with every change of what is written or how it is counted
+    static constexpr std::uint32_t kMark=0x36575247u;      // "GRW6": another one with every change of what is written or how it is counted
 private:
     template<class P> void each(P& p) { for (auto& w:weight) { p(w.points); p(w.index); p(w.casts); p(w.sheer); } p(mid); p(size); p(until); p(high); p(clump); p(middling); p(dim); p(ring); p(cut); p(bent); p(walls); p(laid); p(smoke); std::vector<V> d; for (const auto& [a,b]:doors) { d.push_back(a); d.push_back(b); } p(d); doors.clear(); for (std::size_t i=0;i+1<d.size();i+=2) doors.push_back({d[i],d[i+1]}); }
 };
 
 /// The weights of a form, or of what there is of it: one that is made in two goes has only its far mesh at first. unit: Style::unit; flat: it lies on the ground and is never seen from afar.
-inline Grown cook(Form& f, double unit, bool flat=false) {
+/// Triangles of a far mesh that thinning could not bring down, as in a skin full of holes: a phone changes sooner to the one whose corners are put together, which is finer for it.
+inline constexpr int kLacy=6000;
+inline Grown cook(Form& f, double unit, bool flat=false, bool lean=false) {
     Grown o; const auto& n=f.near.index.empty() ? f.far : f.near; o.mid=(n.low+n.high)*.5; const auto h=(n.high-n.low)*.5; o.size=std::sqrt(camp::dot(h,h)); o.until=f.until; o.high=f.high; o.walls=f.walls; o.laid=f.laid; o.doors=f.doors; o.smoke=f.smoke; o.cut=bool(f.pit); o.bent=f.bent; o.shaped=f.shaped;
     if (f.shaped) { int l=0; for (auto* q:{&f.near,&f.far,&f.remote,&f.middle}) { auto& w=o.weight[l++]; w.points=q->packed(); w.index=q->index; w.casts=std::uint32_t(w.index.size()); } o.clump=4; o.middling=.4; return o; }      // its corners are no places: nothing to measure, nothing to put together
     {   // walls that look away from one middle go round it
@@ -60,7 +62,7 @@ inline Grown cook(Form& f, double unit, bool flat=false) {
         else if (!l && q.index.size()>15000) { auto r=p; auto i=q.index; o.middling=std::max(.10*unit,o.size/45); const auto clear=grown::clumped(r,i,o.middling,w.sheer); if (i.size()*5<q.index.size()*3) { lay(3,std::move(r),std::move(i)); o.weight[3].sheer=clear; } }
         if (l && f.rough>0) { lay(2,f.remote.packed(),f.remote.index); o.clump=f.rough; }
         else if (l) for (const bool dim:{false,true}) {      // thinned by hand it keeps its shape with fewer triangles than corners put together
-            const bool own=!f.remote.index.empty(); auto r=own ? f.remote.packed() : p; auto i=own ? f.remote.index : q.index; if (!own) i.resize(w.casts); double& cell=dim ? o.dim : o.clump; cell=o.size/(dim ? 4.5 : own ? 18 : 8); const auto clear=grown::clumped(r,i,cell,own ? std::uint32_t(f.sheer[2]) : w.sheer); if (!i.empty() && i.size()*2<(dim && !o.weight[2].index.empty() ? o.weight[2].index.size() : q.index.size())) { const int to=dim ? 4 : 2; lay(to,std::move(r),std::move(i)); o.weight[to].sheer=clear; } } }
+            const bool holed=lean && !dim && q.index.size()>std::size_t(kLacy)*3, own=!f.remote.index.empty() && !holed; auto r=own ? f.remote.packed() : p; auto i=own ? f.remote.index : q.index; if (!own) i.resize(w.casts); double& cell=dim ? o.dim : o.clump; cell=o.size/(dim ? 4.5 : holed ? 40 : own ? 18 : 8); auto clear=grown::clumped(r,i,cell,own ? std::uint32_t(f.sheer[2]) : w.sheer); for (int more=0;holed && more<3 && i.size()*3>q.index.size();++more) { r=p; i=q.index; i.resize(w.casts); cell*=1.35; clear=grown::clumped(r,i,cell,w.sheer); } if (!i.empty() && i.size()*2<(dim && !o.weight[2].index.empty() ? o.weight[2].index.size() : q.index.size())) { const int to=dim ? 4 : 2; lay(to,std::move(r),std::move(i)); o.weight[to].sheer=clear; } } }
     return o;
 }
 
@@ -69,7 +71,7 @@ struct Seedling {
     mass::Mass mass; mass::Raised raised; Land land; Folk folk; Material material=Material::Wood; Era era=Era::Farm; int own=0; bool lean=false;
     /// On a phone a house has fewer triangles from close by.
     Grown grow() const {
-        const Style s=clad(style(land,folk,material,era),land,folk); auto f=settle(mass,land,s,folk,lean ? 12000 : 30000,raised.empty() ? nullptr : &raised); dress(f,s,manner(land,folk)); if (!f.pit) root(f,s.unit,unsigned(std::size_t(own)*7919+std::size_t(folk.seed)*31),land.rock); return cook(f,s.unit);
+        const Style s=clad(style(land,folk,material,era),land,folk); auto f=settle(mass,land,s,folk,lean ? 12000 : 30000,raised.empty() ? nullptr : &raised); dress(f,s,manner(land,folk)); if (!f.pit) root(f,s.unit,unsigned(std::size_t(own)*7919+std::size_t(folk.seed)*31),land.rock); return cook(f,s.unit,false,lean);
     }
     std::vector<std::uint8_t> packed() { std::vector<std::uint8_t> o; mass.write(o); if (!raised.empty()) raised.write(o); grown::Pen p{&o}; auto m=kMark; p(m); each(p); return o; }
     bool unpack(const std::uint8_t* from, std::size_t n) { std::size_t at=0; if (!mass.read(from,n,at) || !mass.good()) return false; std::uint32_t m=0; if (n-at<4) return false; std::memcpy(&m,from+at,4); if (m!=kMark && !raised.read(from,n,at)) return false; grown::Pen p{nullptr,from+at,from+n}; p(m); if (m!=kMark) return false; each(p); return p.good && p.at==p.end; }

@@ -1,5 +1,7 @@
 // Looks for a house of a people, one try at a time (Homes.cpp). Who gives out the tries and keeps what is found: homes-pool.js.
 // {wasm, ease} first. {key, numbers, who} -> {key, name}. {job, numbers, who, year, attempt, plot, trials} -> {job, plot}, {job, early} once something stands, {job, found, house, heap: bytes of its memory} at the end.
+// {job, numbers, who, year, village: {land}} -> {job, plan: {head, plots, tail, kinds, houses, aloft, people}}, null where nobody lives up in the trees; {..., village: {kind, number, trials}} -> {job, house}: a house of that kind (Village.cpp).
+// {job, numbers, who, later: {}} -> {job, plan: {ages: [{from, engines, town}]}}, null where nobody ever has kilns; {..., later: {town, number, trials}} -> {job, house, told: {kind, from, engines, net, heads, high, wide, land, count, quarter, grows, grown}}: a building of that age, null: none that stands or pays (LaterYard.cpp).
 // {stop: true} drops the try at hand -> {job, stopped}; {pause: true} rests, {pause: false} goes on. ease: how long it rests for each stretch of work, 0: not at all.
 'use strict';
 importScripts('homes.js' + self.location.search);
@@ -13,6 +15,25 @@ onmessage = async e => {
   if (m.stop) { ++turn; return; } const own = m.job ? ++turn : turn;
   try {
     const g = await ready, text = s => { const b = new TextEncoder().encode(s + '\0'), p = g._malloc(b.length); g.HEAPU8.set(b, p); return p; }, take = () => { const n = g._homes_take(), at = g._homes_bytes(); return g.HEAPU8.slice(at, at + n); };
+    const bytes = b => { const p = g._malloc(b.length); g.HEAPU8.set(b, p); return p; }, part = i => { const n = g._village_part(i), at = g._village_bytes(); return g.HEAPU8.slice(at, at + n); };
+    const work = async (step, n) => { for (let over = 0; !over;) { const t = performance.now(); over = step(n); const ms = performance.now() - t; n = Math.max(1, Math.min(400, Math.round(n * Math.min(2, 30 / Math.max(ms, 1))))); await (ease ? rest(ms * ease) : breath()); while (still && own === turn) await rest(300); if (own !== turn) return false; } return true; };
+    if (m.village) {      // years of a village, or one of its houses (Village.cpp)
+      const p = text(m.numbers), who = text(m.who); let may; try { may = g._village_open(p, who, m.year); } finally { g._free(p); g._free(who); } const end = o => postMessage({ job: m.job, heap: g.HEAPU8.length, ...o });
+      if (m.village.land) {
+        if (may) { const at = bytes(m.village.land); may = g._village_begin(at, m.village.land.length); g._free(at); } if (!may) return end({ plan: null }); if (!await work(() => g._village_step(), 1)) return postMessage({ job: m.job, stopped: true });
+        const n = g._village_plan(), kinds = Array.from({ length: g._village_kinds() }, (_, i) => { const at = g._village_kind(i); return g.HEAPU8.slice(at, at + 80); }); return end({ plan: g._village_houses(1) ? { head: part(-1), plots: Array.from({ length: n }, (_, i) => part(i)), tail: part(n), kinds, houses: g._village_houses(0), aloft: g._village_houses(1), people: g._village_people() } : null });
+      }
+      const at = bytes(m.village.kind); g._village_seek(at, m.village.number, m.village.trials); g._free(at); if (!await work(n => g._village_try(n), 4)) return postMessage({ job: m.job, stopped: true }); const n = g._village_take(), b = g._village_bytes(); return end({ house: n ? g.HEAPU8.slice(b, b + n) : null });
+    }
+    if (m.later) {      // years of a people up to its engines, or one of the buildings of an age (LaterYard.cpp)
+      const end = o => postMessage({ job: m.job, heap: g.HEAPU8.length, ...o }), stopped = () => postMessage({ job: m.job, stopped: true });
+      if (!m.later.town) {
+        const p = text(m.numbers), who = text(m.who); let may; try { may = g._later_open(p, who); } finally { g._free(p); g._free(who); } if (!may) return end({ plan: null }); if (!await work(() => g._later_step(), 1)) return stopped();
+        return end({ plan: g._later_ages() ? { ages: Array.from({ length: g._later_ages() }, (_, i) => { const at = g._later_age(i), town = g.HEAPU8.slice(at, at + g._later_size()), [from, engines, grown] = new Float64Array(town.buffer, 0, 3); return { from, engines, grown, town }; }) } : null });
+      }
+      const at = bytes(m.later.town); g._later_seek(at, m.later.number, m.later.trials); g._free(at); if (!await work(n => g._later_try(n), 4)) return stopped(); const n = g._later_take(), b = n && g._later_bytes(), [from, engines, net, heads, high, wide, land, use, count, quarter, grows, grown] = Array.from({ length: 12 }, (_, k) => g._later_told(k));
+      return end({ house: n ? g.HEAPU8.slice(b, b + n) : null, told: { kind: ['house', 'hall', 'vats', 'water'][use], from, engines, net, heads, high, wide, land, count, quarter, grows, grown } });
+    }
     const p = text(m.numbers), who = text(m.who); try {
       if (!m.job) return postMessage({ key: m.key, name: g.UTF8ToString(g._homes_name(p, who)) }); g._homes_people(p, who); g._homes_begin(who, m.year, m.attempt, m.trials || 0); if (m.plot) postMessage({ job: m.job, plot: take() });
     } finally { g._free(p); g._free(who); }

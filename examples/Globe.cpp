@@ -41,6 +41,7 @@
 #include "Surface.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
+#include <charconv>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -116,6 +117,15 @@ std::string heights(std::vector<std::uint8_t> raw) {
 std::uint64_t seedOf(const std::string& id) { std::uint64_t s=1; for (const char c:id) s=s*1099511628211ull^std::uint64_t((unsigned char)c); return s; }
 /// A planet as the model sees it: the generator's input and the entries of globe.json that no map decides, the last brace left open.
 struct Described { g::globe::Input in; std::string fixed, name; };
+/// A seed as a page can hold it. JSON.parse() keeps 53 bits of a number, and another seed is another planet: one with more bits is written as text, with the
+/// digits JavaScript gives the rounded number, for those are the planets people have seen (tests/seeds.py).
+std::string told(std::uint64_t seed) {
+    if (seed<=(1ull<<53)) return std::to_string(seed);
+    char b[40]; const auto end=std::to_chars(b,b+sizeof b,double(seed),std::chars_format::scientific).ptr; const std::string t(b,end); const auto e=t.find('e');
+    std::string s; for (const char c:t.substr(0,e)) if (c!='.') s+=c;
+    s.resize(std::size_t(std::stoi(t.substr(e+1)))+1,'0'); return '"'+s+'"';
+}
+
 Described describe(const std::string& asked,std::uint64_t seed) {
     Value request;
     if (!plugins::json::parse(asked,request) || !request.isObject()) throw std::runtime_error("expected a JSON object");
@@ -144,12 +154,11 @@ Described describe(const std::string& asked,std::uint64_t seed) {
     sp.env=e; sp.surface=text(sum,"surface"); sp.climate=text(sum,"climate"); sp.stage=text(sum,"stage");
     sp.liquidWater=num(sum,"liquidWater",0)>0; sp.cloudDeckPa=std::llround(num(sum,"cloudDeckPa",0));
     g::surface::read(sum,sp);
+    if (request.find("planet") && in.seed==1) in.seed=seedOf(text(request,"planet"));
+    // Planets of the Sun are measured and get no lot, nor does a request without a seed of its own.
+    { const auto id=text(request,"planet"); if (in.seed!=1 && id!="earth" && id!="mars" && id!="venus") sp.born=in.seed; }
     auto look=g::surface::look(sp);
-    if (look.sea==g::surface::Sea::water && look.life>=g::surface::Life::plants) {
-        // Oxygen and water rust the iron on every grain: sand and dry soil of a living planet are ochre, not grey.
-        const auto rust=[](auto& c,int r,int g,int b,int share) { c[0]+=(r-c[0])*share/100; c[1]+=(g-c[1])*share/100; c[2]+=(b-c[2])*share/100; };
-        rust(look.minerals.sandR,450,330,165,85); rust(look.minerals.soilR,300,205,110,45);
-    }
+    if (look.sea==g::surface::Sea::water && look.life>=g::surface::Life::plants) g::mineral::rust(look.minerals);
     in.rise=std::clamp(num(posed,"rise",1),0.0,4.0); in.cratering=std::clamp(num(posed,"cratering",1),0.0,4.0); in.volcanoes=std::clamp(num(posed,"volcanoes",1),0.0,6.0);
     if (look.ground!=g::surface::Ground::ice && look.ground!=g::surface::Ground::lava)      // colours of bare land, linear shares; ice and lava hide it
         for (auto [key,to]:{std::pair{"soil",&look.minerals.soilR},std::pair{"rock",&look.minerals.rockR},std::pair{"sand",&look.minerals.sandR}})
@@ -168,7 +177,6 @@ Described describe(const std::string& asked,std::uint64_t seed) {
         else if (layer=="ground" && ok) herbs=p; else if (layer=="aquatic" && ok) kelp=p;
     }
     in.landPlants=herbs.isObject() || canopy.isObject();
-    if (request.find("planet") && in.seed==1) in.seed=seedOf(text(request,"planet"));
     // The cloud cover the climate was solved with (Exoplanet.h).
     const double posedCover=num(astro,"cloudCover",-1);
     if (sp.liquidWater && !in.overcast) in.cloudCover=e.locked ? posedCover>=0 ? posedCover : g::exoplanet::detail::lockedCover(num(D,"fluxEarth",1)*1361) : (posedCover>=0 ? posedCover : g::exoplanet::detail::earthShortwave().cover)*std::sqrt(std::min(1.6,double(e.rain_mm)/892));
@@ -182,7 +190,7 @@ Described describe(const std::string& asked,std::uint64_t seed) {
         return "{\"habit\":"+quote(text(p,"habit"))+",\"leaf\":"+quote(text(p,"leaf"))+",\"stem\":"+quote(text(p,"stem"))+",\"heightM\":"+fix(num(p,"heightMm",1000)/1000)+
             ",\"crownM\":"+fix(num(p,"crownMm",500)/1000)+",\"cover\":"+fix(num(p,"coverPermille",0)/1000)+",\"leafColor\":"+col(L)+",\"stemColor\":"+col(S)+"}";
     };
-    const std::string fixed="{\"schema\":1,\"name\":"+quote(text(sum,"name"))+",\"seed\":"+std::to_string(in.seed)+
+    const std::string fixed="{\"schema\":1,\"name\":"+quote(text(sum,"name"))+",\"seed\":"+told(in.seed)+",\"born\":"+(sp.born<=(1ull<<53) ? std::to_string(sp.born) : quote(std::to_string(sp.born)))+
         ",\"radiusKm\":"+fix(in.radiusKm,6)+",\"gravityG\":"+fix(double(e.gravity_mg)/1000)+",\"dayHours\":"+fix(double(in.planet.dayHours),6)+",\"tiltDeg\":"+fix(num(D,"tiltDeg",0))+
         ",\"locked\":"+(e.locked ? "true" : "false")+",\"rocky\":"+(in.rocky ? "true" : "false")+
         ",\"stage\":"+quote(sp.stage)+",\"climate\":"+quote(sp.climate)+",\"surfaceC\":"+fix(num(sum,"surfaceC",15))+",\"pressurePa\":"+fix(double(e.pressure_Pa),6)+
