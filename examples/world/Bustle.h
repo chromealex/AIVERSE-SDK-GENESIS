@@ -29,7 +29,7 @@ public:
     const char* name() const override { return "bustle"; }
     const std::string& error() const { return error_; }
     int host() const override { return body_; }
-    void set(int body, double radius, Vec up, Vec east, Vec north, nation::Craft craft, bool strong, double size, const cart::Cart& cart={}) { const bool other=craft!=craft_ || strong!=strong_ || cart.id!=cart_.id || cart.loadKg!=cart_.loadKg || cart.wheelM!=cart_.wheelM; cart_=cart; body_=body; radius_=radius; up_=planet::normalize(up); x_=east; y_=north; size_=size; craft_=craft; strong_=strong; stale_|=other; }
+    void set(int body, double radius, Vec up, Vec east, Vec north, nation::Craft craft, bool strong, double size, const cart::Cart& cart={}) { const bool other=craft!=craft_ || strong!=strong_ || cart.id!=cart_.id || cart.loadKg!=cart_.loadKg || cart.wheelM!=cart_.wheelM || cart.hull!=cart_.hull || cart.way!=cart_.way; cart_=cart; body_=body; radius_=radius; up_=planet::normalize(up); x_=east; y_=north; size_=size; craft_=craft; strong_=strong; stale_|=other; }
     std::size_t triangles() const { return drawn_; }
 
     bool init(gfx::Device& dev) override {
@@ -54,7 +54,8 @@ public:
         for (const auto& h:held) { using H=Dwellers::Held; static constexpr int of[]{wain::kJar,wain::kCargo,wain::kPack,wain::kSheaf}; const double k=h.size*(h.what==H::Bundle ? .30 : 1); add(f,of[h.what],{h.x,h.z,ground(h.x,h.z)+h.lift-(h.what==H::Bundle ? .06*h.size : 0)},times(about({0,0,1},planet::kPi/2-h.turn),about(h.what==H::Bundle ? V{0,0,1} : V{0,1,0},h.what==H::Bundle ? planet::kPi/2 : h.what==H::Poles ? -.10 : 0)),k,k,float(Haul::dice(h.id,41)),0,true); }
         puffs(f);
     }
-    void casts(const Frame& f, Casts& out) override { if (f.body==body_) for (const auto& l:list_) for (const auto& o:l) if (o.moves && o.away<900) out.moving.push_back({o.at,o.size}); }
+    void casts(const Frame& f, Casts& out) override { movers(f,out.moving); }
+    void movers(const Frame& f, std::vector<Casts::Ball>& out) const override { if (f.body==body_) for (const auto& l:list_) for (const auto& o:l) if (o.moves && o.away<900) out.push_back({o.at,o.size}); }
     void shadow(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return; bool any=false; for (int p=0;p<wain::kParts;++p) { some_.clear(); for (const auto& o:list_[std::size_t(p)]) if ((o.moves ? f.column.moves() : f.column.still()) && o.size>f.column.texel*.75 && f.column.meets(o.at-f.eye,o.size)) some_.push_back(&o); if (some_.empty()) continue; if (!any) { any=true; dev.setPipeline(castPipe_); } put(dev,f,p,f.sunClip); }
     }
@@ -105,7 +106,7 @@ private:
         V lamp{.95,0,.8}; double wide=.16; switch (w.kind) {
         case C::Hoops: { const double R=wain::kRimR+.02; const Turn stand=times(yaw,about({1,0,0},w.roll)); const V mid{0,0,R}; part(wain::kRim,mid,times(stand,about({0,1,0},w.walked/(R*k)))); part(wain::kHoop,mid,times(stand,about({0,1,0},.05*std::sin(w.walked*1.3)-.10*std::clamp(w.pace/3,0.,1.)))); lamp={.95,0,R+.3}; break; }
         case C::Striders: if (w.led) { if (w.load>0) part(wain::kBaskets,{0,0,1.13+.025*std::sin(w.walked*6/k)},q,.92); lamp={0,0,1.2}; wide=0; break; } legs(f,w,o,yaw,k,seed); lamp={1.45,0,1.4}; break;
-        case C::Threadway: part(wain::kPod,{0,0,0},times(q,about({1,0,0},.05*std::sin(f.seconds*1.1+seed*9)))); lamp={0,0,-2.6}; break;
+        case C::Threadway: part(wain::kPod,{0,0,0},times(q,about({1,0,0},.05*std::sin(f.seconds*1.1+seed*9)))); lamp=cart_.known && cart_.id ? V{cart_.longM*.51,0,-.55-cart_.highM*.33} : V{0,0,-2.6}; break;
         case C::Gliders: part(wain::kGlider,{0,0,.55+.05*std::sin(f.seconds*1.7+seed*9)},q); lamp={.6,0,1}; wide=.22; break;
         case C::Burrows: { const double u=w.out*w.out*(3-2*w.out); const V p{-3.1+4.3*u,0,-1.75*(1-u)*(1-u)-.02}; part(wain::kCapsule,p,times(q,about({0,1,0},-.62*(1-u)))); lamp={p.x+1.3,0,p.z+.62}; if (u<.4) wide=0; break; }
         case C::Skids: part(wain::kSled,{0,0,0},q); if (w.load>0) add(f,wain::kCargo,on({-.12,0,.42}),q,k*(.8+.3*w.load),k*(.8+.3*w.load),seed,1,true); lamp={1.5,0,.7}; if (w.led) { Haul::Point b; if (haul->beast(w,b)) for (int s:{-1,1}) { const V p=on({1.62,s*.28,.66}), e{b.x-std::sin(w.turn)*.25*k-std::cos(w.turn)*s*.3*k,b.z-std::cos(w.turn)*.25*k+std::sin(w.turn)*s*.3*k,ground(b.x,b.z)+.85*k}; rope(f,p,e,.016*k,true,seed); } } break;

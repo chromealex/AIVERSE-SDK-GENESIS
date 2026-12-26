@@ -29,6 +29,7 @@ Labels:
 |---|---|---|---|
 | One call for a whole planet and a designer brief | `world` | stable | [world.md](world.md) *RU* |
 | Animal body plans from physics | `bodyplan` | stable | [bodyplan.md](bodyplan.md) *RU*, [evolution.md](evolution.md) *RU* |
+| Plants grown from genes and chosen by their planet, and the food, trunks and stores they give | `src/Verdure.h`, `src/Sprout.h`, `src/Fodder.h` | experimental | [verdure.md](verdure.md) *RU* |
 | Bodies grown from genes and chosen by their planet | `src/Descent.h`, `src/Flesh.h` | experimental | [descent.md](descent.md) *RU* |
 | A people that comes out of a kind of its own planet, by the same selection with things in its hands | `src/Becoming.h` | experimental | [becoming.md](becoming.md) *RU* |
 | Cover and colours of any body from warmth, water, light and eyes | `src/Cloak.h` | experimental | [cloak.md](cloak.md) *RU* |
@@ -61,6 +62,7 @@ Labels:
 | The look of its houses and towns, from huts to a city over a whole planet | `examples/world/Abodes.h` | experimental | [folk-houses.md](folk-houses.md) *RU* |
 | Everyday life of a settlement: a day for everybody, carriers, smoke, sounds, all of it in the viewer | `examples/world/Settlers.h` | experimental | [town-life.md](town-life.md) *RU* |
 | What houses are built of: rock, earth, plants, ores and paints of the planet itself | `src/Fabric.h`, `examples/world/AbodeFabric.h` | experimental | [building-stuffs.md](building-stuffs.md) |
+| What the pieces of a wall measure and what weather and years do to them | `src/Wear.h` | experimental | [wear.md](wear.md) *RU* |
 | Real places of the Earth against the model that finds buildings: where it comes to what people built there, where not | `examples/world/cells_earth.cpp` | experimental | [earth-houses.md](earth-houses.md) *RU* |
 | What a planet is made of: elements, rocks, soil, ores and the walls they give, from its star, weight and light | `src/Lithos.h`, `src/LithosStuff.h` | experimental | [lithos.md](lithos.md) *RU* |
 | What a people can make on its planet and why, what can never be there and what stands in for it | `src/Craftwork.h`, `src/Metals.h` | experimental | [nations.md](nations.md) *RU* |
@@ -70,12 +72,15 @@ Labels:
 | What a people hangs at its star: form, stuff and matter found by weighing, share of the light by years | `src/StarWork.h` | experimental | [star-work.md](star-work.md) *RU* |
 | A people that weighs by itself what to build, and why it stops | `src/Choice.h`, `src/Weigh.h` | experimental | [choice.md](choice.md) *RU* |
 | Stages of a history out of what a people did, with no list of ages | `src/Course.h` | experimental | [course.md](course.md) *RU* |
+| How many live in one town, out of food, carrying and walking | `src/Throng.h` | experimental | [throng.md](throng.md) *RU* |
+| The tree of discoveries of a people, read off its history | `src/Discoveries.h` | experimental | [discoveries.md](discoveries.md) *RU* |
 | Houses a people comes to by itself, from the first shelter to a town | `src/Shelter.h` | experimental | [shelter.md](shelter.md) *RU* |
 | How lore is handed on and lost, how land tires, why towns fall | `src/Lore.h`, `src/Decline.h` | experimental | [lore.md](lore.md) *RU* |
 | Dealing, illness, war and joining between the lands of a planet | `src/Among.h`, `src/Chart.h`, `src/Barter.h`, `src/Plague.h`, `src/Strife.h` | experimental | [among.md](among.md) *RU* |
 | Food, stuffs, scales of craft and works round a star, put together and not listed | `src/Fare.h`, `src/Bonds.h`, `src/Reach.h`, `src/StarWork.h` | experimental | [derived.md](derived.md) *RU* |
 | Every user has peoples of their own: one seed, and in which order it is reckoned in the browser | `src/Own.h`, `src/Kinfolk.h` | experimental | [own.md](own.md) *RU* |
 | Houses of any outline, for any body | `src/Hollows.h` | experimental | [hollows.md](hollows.md) *RU* |
+| What stands in a house: beds, seats, work, stores, fire, light | `src/Things.h` | experimental | [things.md](things.md) *RU* |
 | What a town builds together: hall, holy place, workshop, market, stores, byres, quay, mill, wall, each out of its deed | `src/Commons.h` | experimental | [commons.md](commons.md) *RU* |
 | Houses of one skin, and the air that goes through them | `src/Shells.h`, `src/Breath.h` | experimental | [shells.md](shells.md) *RU* |
 | Holes in a shell, by the body and the senses | `src/Openings.h` | experimental | [openings.md](openings.md) *RU* |
@@ -87,6 +92,7 @@ Labels:
 | Where all ways of building meet: each brings matter, one reckoning weighs it | `src/Ways.h` | experimental | [ways.md](ways.md) *RU* |
 | Found houses drawn out, widened, bent and set beside themselves, as long as it pays | `src/Reshape.h` | experimental | [ways.md](ways.md) *RU* |
 | Which machines stand in every house, which are shared, and the place they ask for | `src/Workplace.h` | experimental | [ways.md](ways.md) *RU* |
+| What a building is for: what stays in the house, what gets a roof of its own and with what | `src/Purpose.h` | experimental | [purpose.md](purpose.md) *RU* |
 | A village of different houses: forms that are nearly as good share its people | `src/Medley.h` | experimental | [ways.md](ways.md) *RU* |
 | Wood and stalks round a settlement: growth, felling for fires and houses, the walk for the next load | `src/Woods.h` | experimental | [woods.md](woods.md) *RU* |
 | Of what size to cut what is laid: dried mud, burnt clay, stone, turf, snow | `src/Pieces.h` | experimental | [pieces.md](pieces.md) *RU* |
@@ -96,6 +102,7 @@ Labels:
 | Dwellings that bodies put out of themselves: hives, living walls | `src/Accrete.h` | experimental | [accrete.md](accrete.md) *RU* |
 | Houses grown, frozen, settled and spun; the hill of old houses; walkways of thread | `src/Bred.h`, `src/BredTown.h` | experimental | [bred.md](bred.md) *RU* |
 | What is high or wide: towns that grow into the air, halls without a post | `src/Tall.h` | experimental | [tall.md](tall.md) *RU* |
+| Where the model of peoples is still wrong, with its goals | `tests/Known.h` | list | [flaws.md](flaws.md) *RU* |
 | Buildings that work: vats, water towers, mirrors, hulls that are taken along; ribs, points and legs out of pressure, heat, beasts and carrying | `src/Burden.h` | experimental | [burden.md](burden.md) *RU* |
 | What the model of peoples is still given by hand, and what is to take its place | marks `GIVEN(` in `src/` | list | [given.md](given.md) *RU* |
 | Technology out of what nature does: what takes the place of electricity | `src/Phenomena.h` | experimental | [phenomena.md](phenomena.md) *RU* |
@@ -137,6 +144,7 @@ Labels:
 | Coats, colour strategy, sex and age | `coat` | experimental | [coat.md](coat.md) *RU*, [tutorial 6](tutorials/06-look-and-sound.md) |
 | Voices, steps and wings | `voice` | experimental | [voice.md](voice.md) *RU*, [tutorial 6](tutorials/06-look-and-sound.md) |
 | Eyes, ears, echo and voice | `src/Senses.h` | experimental | [senses.md](senses.md) *RU* |
+| Face, gestures and manners of a people, out of its body and senses | `src/Signals.h` | experimental | [manners.md](manners.md) *RU* |
 | Pollinators, mutualisms, parasites | `symbiosis` | experimental | [symbiosis.md](symbiosis.md) *RU*, [tutorial 7](tutorials/07-hidden-life.md) |
 | The sea by depth | `depths` | experimental | [depths.md](depths.md) *RU*, [tutorial 7](tutorials/07-hidden-life.md) |
 | Swarms of small animals | `microfauna` | experimental | [microfauna.md](microfauna.md) *RU*, [tutorial 7](tutorials/07-hidden-life.md) |
@@ -144,6 +152,7 @@ Labels:
 | Thinking peoples of a planet, each visitor's own | `src/Bestiary.h`, `src/Own.h` | experimental | [peoples.md](peoples.md) *RU* |
 | How a people lives its life: bodies of the young, long winters, sexes and castes | `src/Lives.h` | experimental | [lives.md](lives.md) *RU* |
 | Why no two of one people look alike: ages, growth, kin, faces, colour, work and wounds | `src/Selves.h` | experimental | [selves.md](selves.md) *RU* |
+| Who of a people wears what: heat, rain, work, means, wear | `src/Wardrobe.h` | experimental | [selves.md](selves.md) *RU* |
 | How many live together and how: alone, in packs, in houses with one mother, on the move, by robbing | `src/Society.h` | experimental | [society.md](society.md) *RU* |
 | The food of a planet out of its own plants and beasts: seeds, leaves, game, herds, fields, mounts | `src/Larder.h` | experimental | [society.md](society.md) *RU* |
 | Peoples with a mind in many bodies | `src/Wits.h` | experimental | [other-minds.md](other-minds.md) *RU* |
@@ -182,6 +191,7 @@ Labels:
 | Hunting, breeding, domestication | `src/Husbandry.h` | [husbandry.md](husbandry.md) *RU* |
 | Riding, pack and draught animals under gravity | `src/Mount.h` | [mount.md](mount.md) *RU* |
 | Biomes on the game map, migrations, day and night | `src/Landscape.h`, `src/Biome.h` | [landscape.md](landscape.md) *RU* |
+| Length of the day, axial tilt, tidal locking, day against night, dry months and droughts | `src/Spin.h`, `src/Daily.h`, `src/Biome.h` (`placeYear`) | [turning.md](turning.md) *RU* |
 | Plant wind sway, growth and seasons on TerraWeave | `src/PlantLife.h`, `src/PlantLifeTerra.h` | [plantlife.md](plantlife.md) *RU* |
 | Leaf pigments from the light at the leaf (star, air, water, photosynthesis edge) | `src/Pigment.h` | [pigments.md](pigments.md) *RU* |
 | Sky, haze and sunlight from the planet (PRISMA) | `src/Sky.h` | [sky.md](sky.md) |

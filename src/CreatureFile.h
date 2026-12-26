@@ -24,6 +24,16 @@ inline std::string hideOf(const Body& b) {
     char t[64]; std::snprintf(t,sizeof t,"hide %s %.5f%s",w,size,b.grown ? " grown" : ""); return t;
 }
 
+/// What one of them can put on or leave at home, for the scene (Wardrobe.h).
+inline wardrobe::Wardrobe wardrobeOf(const Body& b) {
+    wardrobe::Wardrobe o; const Genome& g=b.genome; if (g.guise<10 || b.copies.empty()) return o; const Clothes& c=g.face.own.wear; o.heat=float(c.heat); o.own=float(c.own); std::array<double,wardrobe::kRoles> low; low.fill(1e9);
+    for (const auto& s:b.copies[0]) if (s.worn>=0 && s.worn<wardrobe::kRoles) for (const auto& p:s.points) low[std::size_t(s.worn)]=std::min(low[std::size_t(s.worn)],p.p.y);
+    for (const auto& p:c.pieces) { const int i=tailor::Counter::role(p); if (i>=wardrobe::kRoles || low[std::size_t(i)]>1e8) continue; auto& q=o.of[std::size_t(i)]; o.any=q.on=true; q.fixed=p.of.kind==Stuff::Fur || i==wardrobe::Boots || p.part==Piece::Blanket; q.dyes=p.of.dyes; q.clo=float(p.of.keeps); q.tight=float(p.of.tight); q.hours=float(p.of.hours); q.low=float(low[std::size_t(i)]); q.high=float(p.part==Piece::Legs && p.cuff ? low[std::size_t(i)] : std::max(low[std::size_t(i)],.78*g.hip));      // what is gathered at the ankle has no hem to take up
+       
+        for (const auto& [to,from]:{std::pair{&q.made,p.of.colour},std::pair{&q.other,p.of.other},std::pair{&q.plain,p.of.plain}}) *to={float(from.x),float(from.y),float(from.z)}; }
+    return o;
+}
+
 inline std::string glb(const Body& b) {
     const Coat hair=coatOf(b); std::string bin, views, access, meshes, nodes, clips; int nv=0, na=0; const auto num=[](double v) { char t[32]; std::snprintf(t,sizeof t,"%.6g",std::isfinite(v) ? v : 0.); return std::string(t); };
     const auto put=[&](const void* p, std::size_t bytes, int target) { while (bin.size()%4) bin.push_back('\0'); views+=(nv ? ",{\"buffer\":0,\"byteOffset\":" : "{\"buffer\":0,\"byteOffset\":")+std::to_string(bin.size())+",\"byteLength\":"+std::to_string(bytes)+(target ? ",\"target\":"+std::to_string(target) : "")+"}"; bin.append(static_cast<const char*>(p),bytes); return nv++; };
@@ -37,7 +47,7 @@ inline std::string glb(const Body& b) {
             std::vector<float> pos, nrm, uv, weights, sides; std::vector<std::uint8_t> joints, tints; std::vector<std::uint32_t> index;
             for (const auto& s:b.copies[l]) { if ((sheer && s.limb==hominid::kMembrane ? 3 : s.what==4 ? 1 : s.what==6 && hair.hang>0 ? 2 : 0)!=part) continue; const auto base=std::uint32_t(pos.size()/3); const float size=float(b.canvas);
                 std::vector<std::uint32_t> to(s.points.size(),s.faces.empty() ? 0u : ~0u); for (const auto& f:s.faces) for (int i:f) to[std::size_t(i)]=0; std::uint32_t used=base; for (auto& i:to) if (!i) i=used++;      // points of a hole are in no triangle and stay out
-                for (const auto& p:s.points) { if (to[std::size_t(&p-s.points.data())]==~0u) continue; for (double v:{p.p.x,p.p.y,p.p.z}) pos.push_back(float(v)); for (double v:{p.n.x,p.n.y,p.n.z}) nrm.push_back(float(v)); if (mat) { uv.push_back(p.v); uv.push_back(p.u); for (double v:{s.side.x,s.side.y,s.side.z,1.}) sides.push_back(float(v)); } else { uv.push_back(float(s.x+p.v*s.w)/size); uv.push_back(float(s.y+p.u*s.h)/size); } for (int k=0;k<4;++k) { joints.push_back(p.joint[k]); weights.push_back(p.weight[k]); } if (tinted || mat==1) { for (double v:{p.tint.x,p.tint.y,p.tint.z}) tints.push_back(std::uint8_t(std::clamp(v,0.,1.)*255+.5)); tints.push_back(std::uint8_t(std::min(b.genome.guise>=10 && s.what>=10 ? 254L : 255L,255-std::lround(std::clamp(double(p.loose),0.,1.)*200))));      // how loose cloth hangs goes where an opaque body needs nothing; 254: what is worn and does not hang, 255: skin
+                for (const auto& p:s.points) { if (to[std::size_t(&p-s.points.data())]==~0u) continue; for (double v:{p.p.x,p.p.y,p.p.z}) pos.push_back(float(v)); for (double v:{p.n.x,p.n.y,p.n.z}) nrm.push_back(float(v)); if (mat) { uv.push_back(p.v); uv.push_back(p.u); for (double v:{s.side.x,s.side.y,s.side.z,1.}) sides.push_back(float(v)); } else { uv.push_back(float(s.x+p.v*s.w)/size); uv.push_back(float(s.y+p.u*s.h)/size); } for (int k=0;k<4;++k) { joints.push_back(p.joint[k]); weights.push_back(p.weight[k]); } if (tinted || mat==1) { for (double v:{p.tint.x,p.tint.y,p.tint.z}) tints.push_back(std::uint8_t(std::clamp(v,0.,1.)*255+.5)); tints.push_back(std::uint8_t(b.genome.guise>=10 && (s.what>=10 || s.worn>=0 || p.loose>0) ? wardrobe::alpha(s.worn<0 ? int(wardrobe::Fast) : s.worn,double(p.loose)) : 255));      // which piece it is and how loose it hangs goes where an opaque body needs nothing; 255: skin
                     } }
                 const auto& P=s.points; std::vector<std::array<std::uint32_t,3>> faces; double out=0; const auto face=[&](std::uint32_t x, std::uint32_t y, std::uint32_t z) { const auto& A=P[x]; const auto& B=P[y]; const auto& C=P[z]; const V n=cross(B.p-A.p,C.p-A.p); if (len(n)<1e-10*b.size) return; out+=dot(n,A.n+B.n+C.n); faces.push_back({x,y,z}); };
                 for (const auto& f:s.faces) face(std::uint32_t(f[0]),std::uint32_t(f[1]),std::uint32_t(f[2]));
@@ -51,6 +61,7 @@ inline std::string glb(const Body& b) {
     const std::string coat=hair.length<=0 ? "" : ",{\"name\":\"coat "+num(hair.length)+" "+num(hair.width)+(hair.round ? " round" : "")+(hair.hang>0 ? " hang "+num(hair.hang)+" "+num(hair.girth)+" "+num(hair.low) : "")+"\"}";      // its name tells the scene what hair to grow; the only faces it may have are the broad locks of a hanging coat, which stand for that hair where it has not grown
     const auto& w=b.genome; const std::string dye=w.dye.x<=0 ? "" : ",{\"name\":\"dye "+num(w.dye.x)+" "+num(w.dye.y)+" "+num(w.dye.z)+" "+num(w.bleach)+" "+num(w.winter)+"\"}";      // how the beasts of the kind differ from each other (CloakKin.h)
     const std::string cover=hideOf(b), hide=cover.empty() ? "" : ",{\"name\":\""+cover+"\"}";
+    const std::string worn=wardrobe::say(wardrobeOf(b)), wear=worn.empty() ? "" : ",{\"name\":\""+worn+"\"}";
     const int nb=int(b.bones.size()); std::vector<float> inverse; std::string joints;
     // Where the lips are painted (CreatureSkin.h), told by a node on the head: the scene parts the lower jaw there (examples/world/Jaw.h). Its scale says 2 across for who bites, 2 up for a beak, 2 ahead for a furry one, whose teeth are those of a beast and not of a lizard.
     const Genome& g=b.genome; const bool eats=g.head==Head::maw || g.head==Head::jaw, lips=(g.plan==Plan::walker || g.plan==Plan::flyer) && !g.guise && g.cover!=Cover::chitin && (eats || g.head==Head::snout || g.head==Head::blunt || g.head==Head::beak); const int mouth=nb+int(b.copies.size());
@@ -65,7 +76,7 @@ inline std::string glb(const Body& b) {
         clips+=(c ? "," : "")+std::string("{\"name\":\"")+q.name+"\",\"samplers\":["+samplers+"],\"channels\":["+channels+"]}"; }
     while (bin.size()%4) bin.push_back('\0');
     std::string text="{\"asset\":{\"version\":\"2.0\",\"generator\":\"GENESIS src/Creature.h\"},\"scene\":0,\"scenes\":[{\"nodes\":["+scene+"]}],\"nodes\":["+nodes+"],\"meshes\":["+meshes+"],\"skins\":[{\"joints\":["+joints+"],\"inverseBindMatrices\":"+std::to_string(bind)+",\"skeleton\":0}],\"animations\":["+clips+"],"
-        "\"materials\":[{\"name\":\"skin\",\"pbrMetallicRoughness\":{\"metallicFactor\":0}},{\"name\":\"eye\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[1,1,1,1],\"roughnessFactor\":0.08,\"metallicFactor\":0}}"+coat+hide+dye+(sheer ? ",{\"name\":\"wing\",\"pbrMetallicRoughness\":{\"metallicFactor\":0}}" : "")+"],"
+        "\"materials\":[{\"name\":\"skin\",\"pbrMetallicRoughness\":{\"metallicFactor\":0}},{\"name\":\"eye\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[1,1,1,1],\"roughnessFactor\":0.08,\"metallicFactor\":0}}"+coat+hide+dye+(sheer ? ",{\"name\":\"wing\",\"pbrMetallicRoughness\":{\"metallicFactor\":0}}" : "")+wear+"],"
         "\"bufferViews\":["+views+"],\"accessors\":["+access+"],\"buffers\":[{\"byteLength\":"+std::to_string(bin.size())+"}]}"; while (text.size()%4) text.push_back(' ');
     std::string o; const auto u32=[&](std::uint32_t v) { o.append(reinterpret_cast<const char*>(&v),4); }; u32(0x46546c67u); u32(2); u32(std::uint32_t(28+text.size()+bin.size())); u32(std::uint32_t(text.size())); u32(0x4e4f534au); o+=text; u32(std::uint32_t(bin.size())); u32(0x004e4942u); o+=bin; return o;
 }

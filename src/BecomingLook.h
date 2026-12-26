@@ -41,6 +41,8 @@ inline Look dress(cloak::Wardrobe& w, People& p, const biome::Planet& planet, do
     if (p.skull>0) face::eyes(p.body,p.hands,o.feels.aside,o.feels.eye);
     // As large as such days ask for (Senses.h), if there is room: no more than half of the head round them. The genes of the tree stay behind what pays, for it is young.
     for (auto& q:p.body.senses) if (q.what==soma::Feels::light && q.radius>0) { const auto& r=p.body.rods[std::size_t(q.rod)]; const double big=std::min(o.feels.eye,face::room(r)); if (big>q.radius) { q.radius=big; q.finest=senses::detail::fine(big,p.kind.chitin); } }
+    // An eye lies in bone, and bone does not bend: joints of the trunk that lie beside an eye are grown together.
+    for (const auto& q:p.body.senses) if (q.what==soma::Feels::light && q.radius>0) for (auto& r:p.body.rods) if (r.order==0 && r.parent>=0 && std::fabs(soma::dot(r.a-q.at,soma::unit(r.b-r.a)))<1.2*q.radius) r.low=r.high=r.swing=r.twist=0;
     for (std::size_t i=0;i<p.body.rods.size();++i) if (const auto& r=p.body.rods[i];r.order==2 && std::find(p.hands.begin(),p.hands.end(),r.chain)!=p.hands.end()) p.body.coats[i].length*=.2;      // bare fingers feel more
     return o; }
 } // namespace aiverse::genesis::becoming

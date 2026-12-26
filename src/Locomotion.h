@@ -98,6 +98,11 @@ inline void stand(Frame& f) {
     { std::array<int,kMostLegs> by{}; for (int k=0;k<f.legs;++k) by[std::size_t(k)]=k; std::sort(by.begin(),by.begin()+f.legs,[&](int p,int q) { return f.leg[std::size_t(p)].z>f.leg[std::size_t(q)].z; }); int p=-1; double at=1e30; for (int i=0;i<f.legs;++i) { Leg& g=f.leg[std::size_t(by[std::size_t(i)])]; if (at-g.z>.02*f.length) { ++p; at=g.z; } g.pair=std::max(p,0); for (int j=0;j<i;++j) g.row+=(f.leg[std::size_t(by[std::size_t(j)])].x<0)==(g.x<0); } if (p<1) f.spine=0; }
 }
 
+/// The muscles of the limbs with fibres as long as their joints ask for. Descent.h lays them along the whole limb, and so thin a knee would not hold its own body; an animal packs the same flesh into short fibres and a long tendon. What a muscle then turns a joint with is its bulk over the angle it has to go through, whatever its lever. Slanting fibres hand their pull over to the sheet of sinew beside them bit by bit, so of that length only a third stretches as a tendon would.
+// GIVEN(fibre): over the whole range of its joint a muscle shortens by .8 of its fibres. Of 100 degrees the muscles of our elbow take .28 to .56 [Murray et al. 2000: J Biomech 33, 943], so .4 to .8 of its whole turn; the vasti, with fibres of 9.9 cm [Ward et al. 2009: Clin Orthop 467, 1074] and a lever of 4, about 1; by what force and speed its work asks for.
+inline constexpr double kShortens=.8;
+inline Body fibred(Body b) { for (auto& m:b.muscles) { const auto& r=b.rods[std::size_t(m.joint)]; const double far=m.fibre+m.tendon, turns=r.high-r.low; if (r.order<1 || m.area<=0 || m.lever<=0 || turns<=0 || far<=0) continue; const double pull=m.force/m.area; const double was=m.fibre; m.fibre=std::min(m.lever*turns/kShortens,.9*far); m.area=m.kg/(kFlesh*m.fibre); m.force=pull*m.area; m.tendon=std::max(.1*far,m.tendon+(was-m.fibre)/3); m.tendonArea=m.force/3e7; } return b; }
+
 /// The body as the step sees it.
 inline Frame frame(const Body& b) {
     Frame f; f.mass=b.mass; f.length=b.length; f.restW=b.life.restW; f.oxygenW=b.life.oxygenW; f.bodyC=b.life.bodyC; const int n=int(b.rods.size()); V c; double low=1e30, slow=0, all=0;
@@ -181,7 +186,8 @@ template <int N> inline double price(const Frame& f, const World& w, Gait& t, Tr
 
 /// Who follows whom: the legs in pairs from the front, `lag` between a pair and the next, `side` between left and right. Any footfall of Hildebrand's diagram and more, none of them named.
 struct Order { std::array<int,kMostLegs> pair{}; std::array<bool,kMostLegs> right{}; };
-inline Order order(const Frame& f) { Order o; for (int k=0;k<f.legs;++k) { o.pair[std::size_t(k)]=f.leg[std::size_t(k)].row; o.right[std::size_t(k)]=f.leg[std::size_t(k)].x<0; } return o; }
+inline Order order(const Frame& f) { Order o; for (int k=0;k<f.legs;++k) { o.pair[std::size_t(k)]=f.leg[std::size_t(k)].row; o.right[std::size_t(k)]=f.leg[std::size_t(k)].x<0; } if (f.legs==2 && o.right[0]==o.right[1]) o.right[1]=!o.right[0];      // two in one line go in turns too
+    return o; }
 inline void follow(const Frame& f, const Order& o, Gait& t, double lag, double side) { for (int k=0;k<f.legs;++k) { const double p=o.pair[std::size_t(k)]*lag+(o.right[std::size_t(k)] ? side : 0); t.phase[std::size_t(k)]=p-std::floor(p); } }
 
 struct Way { bool can=false; double speed=0, cost=0, top=0; const char* why=""; };      // speed: at which a metre costs least with life itself paid; cost: J/(kg m) over rest at that speed; top: greatest; why: what forbids or limits it
@@ -267,8 +273,17 @@ inline Gait search(const Frame& f, const World& w, double v, double least=.08) {
     double wide=.06; for (int r=0;r<5;++r,wide*=.6) for (int k=1;k<f.legs;++k) for (double d:{wide,-wide}) { Gait t=best; double& p=t.phase[std::size_t(k)]; p+=d; p-=std::floor(p); const double c=price<32>(f,w,t); if (c<cost*(1-1e-4)) { cost=c; best=t; } }
     price<64>(f,w,best); return best; }
 
+/// How many times its weight legs have to hold standing for a walk to last. A foot that is down for `duty` of the time presses in half a sine, so at its most pi/2/duty times what it bears at rest, and only the slow fibres, `slow` of the muscle, go on for hours; the fast ones tire within minutes.
+inline double ease(double duty, double slow) { return .5*kPi/(std::clamp(duty,.3,1.)*std::clamp(slow,.1,1.)); }
+
+/// How many times its weight the weakest leg holds, standing.
+inline double holds(const Frame& f, const World& w) { double hold=1e30; for (int k=0;k<f.legs;++k) { const Leg& g=f.leg[std::size_t(k)]; if (g.share>1e-3) hold=std::min(hold,std::min(g.most,g.bone/kSafe)/(g.share*f.mass*w.g)); } return f.legs ? hold : 0; }
+
+/// Whether there is a moment with no foot on the ground: feet that go together leave it together, however long they stay.
+inline bool leaves(const Frame& f, const Gait& t) { for (int i=0;i<f.legs;++i) { const double end=t.phase[std::size_t(i)]+t.duty; bool held=false; for (int k=0;k<f.legs && !held;++k) { double s=end+1e-6-t.phase[std::size_t(k)]; s-=std::floor(s); held=k!=i && s<t.duty; } if (!held) return true; } return f.legs<1; }
+
 /// Going at ease: of the gaits with a foot always down, the one and the speed at which a metre costs least with life itself paid.
-inline Gait stroll(const Frame& f, const World& w) { Gait best; double cost=1e300; if (f.legs<1) return best; double h=0; for (int k=0;k<f.legs;++k) h+=f.leg[std::size_t(k)].h/f.legs; for (double fr:{.2,.27,.35,.45,.57,.7}) { const double v=fr*std::sqrt(w.g*h); const Gait g=search(f,w,v,.51); const double c=g.cost+std::max(f.restW,0.)/(f.mass*v); if (g.can && c<cost) { cost=c; best=g; } } return best; }
+inline Gait stroll(const Frame& f, const World& w) { Gait best; double cost=1e300; bool stays=false; if (f.legs<1) return best; double h=0; for (int k=0;k<f.legs;++k) h+=f.leg[std::size_t(k)].h/f.legs; for (double fr:{.2,.27,.35,.45,.57,.7}) { const double v=fr*std::sqrt(w.g*h); const Gait g=search(f,w,v,.51); const double c=g.cost+std::max(f.restW,0.)/(f.mass*v); const bool on=!leaves(f,g); if (g.can && (on>stays || (on==stays && c<cost))) { cost=c; best=g; stays=on; } } return best; }
 
 /// In a hurry: the cheapest gait with moments off the ground, two fifths faster than `walk` at least. can: false if it has no such gait, then it only walks.
 inline Gait run(const Frame& f, const World& w, const Gait& walk) { Gait best; double cost=1e300; if (f.legs<1 || !walk.can) return best; for (double fast:{1.45,1.8,2.3,3.,4.}) { const Gait g=search(f,w,fast*walk.speed); const double c=g.cost+std::max(f.restW,0.)/(f.mass*g.speed); if (g.can && g.duty<.5 && c<cost) { cost=c; best=g; } } return best; }

@@ -26,7 +26,7 @@ el.innerHTML = `<button type="button" class="fold" aria-expanded="false">${icon(
 <div class="rail"><canvas width="900" height="1"></canvas><canvas class="sunny" width="900" height="1"></canvas><div class="marks"></div><i class="today"></i><div class="dots"></div><i class="knob"></i><input type="range" min="0" max="10000" step="1"></div>
 <div class="say" aria-live="polite"><button type="button" class="step" data-step="-1">${icon('<path d="M14.500 6 8.500 12l6 6"/>')}</button><p><b></b> <em></em> <span></span></p><button type="button" class="step" data-step="1">${icon('<path d="m9.500 6 6 6-6 6"/>')}</button></div>
 <div class="years" hidden><div class="told"><button type="button" class="step" data-stage="-1">${icon('<path d="M14.500 6 8.500 12l6 6"/>')}</button><p aria-live="polite"><small></small><b></b> <span></span></p><button type="button" class="step" data-stage="1">${icon('<path d="m9.500 6 6 6-6 6"/>')}</button></div>
-<details><summary></summary><small></small></details>
+<details><summary></summary><small></small></details><button type="button" class="finds-open"></button>
 <div class="stages"></div><div class="rail"><div class="line"></div><div class="dots"></div><i class="today"></i><i class="knob"></i><input type="range"></div></div>`;
 const $ = s => el.querySelector(s), rail = $('.rail'), input = $('input');
 document.querySelector('#spots').after(el);
@@ -182,6 +182,10 @@ const STALLS = { time: () => T('Дальше они ещё не продвину
   starved: () => T('Дальше не пройти: света хватает на пищу, но не на большее.'), bare: () => T('Дальше не пройти: нет ни металла, ни огня, корабль построить не из чего.'),
   few: () => T('Дальше не пройти: пищи мало, и на металл, машины и корабль не хватит рук.') };
 const STAGES = ['wander', 'rooted', 'shaped', 'driven', 'woven', 'leap', 'aloft', 'landed', 'ships', 'whole'];      // kEraNames of src/Nation.h
+// What carries their loads and themselves at a step: rows of carriedTold() of world/CarriedTold.h. GOODS: where loads go, the rest are they themselves.
+const GOODS = { town: () => T('По городу'), far: () => T('Между городами'), sea: () => T('За море') }, THEY = { folk: () => T('Сами между городами'), over: () => T('Сами за море') };
+const CARRIERS = { porter: () => T('носильщик'), packbeast: () => T('вьючный зверь'), drag: () => T('волокуша'), sled: () => T('сани за зверем'), skids: () => T('сани на гладкой колее'), barrow: () => T('ручная тележка'), wagon: () => T('повозка за зверем'), car: () => T('самоходная повозка'), landsail: () => T('повозка под парусом'), railcart: () => T('вагон за зверем'), cablecar: () => T('вагон на тяговой нити'), train: () => T('поезд'), capsule: () => T('капсула в трубе'), rowboat: () => T('лодка на вёслах'), barge: () => T('баржа за зверем'), raft: () => T('плот по течению'), sailboat: () => T('парусное судно'), ship: () => T('судно с двигателем'), airship: () => T('воздушный корабль на лёгком газе'), wings: () => T('крылатая машина'), cabin: () => T('кабина на нити'), cushion: () => T('машина на сжатом воздухе'), magnet: () => T('поезд на магнитах'), float: () => T('поплавок, который тянут сами'), beastfloat: () => T('поплавок за зверем'), diver: () => T('подводное судно') };
+const carried = (rows, whole) => rows.map(([where, by, of, kg, v]) => { const word = CARRIERS[by](), what = whole && of ? T('{what} ({of})', { what: word, of: T(of) }) : word; return T('{where}: {what}', { where: (GOODS[where] || THEY[where])(), what: whole ? T('{what}, {kg} кг, {v} м/с', { what, kg: num(kg, 0), v: num(v, v < 10 && v % 1 ? 1 : 0) }) : what }); }).join('. ') + '.';
 let year = null; const Y = $('.years'), yearIn = Y.querySelector('input'), works = () => window.GenesisWorks || null, whose = w => works() ? works().home(w) : w && w.nation ? w : null, nation = () => { const h = whose(world), n = h && h.nation; return n && n.steps && n.steps.length && Math.max(n.to || 0, 0) > n.from ? n : null; }, lastOf = n => Math.max(n.to || 0, 0);
 const ago = y => { const n = Math.max(10, Math.round(Math.abs(y) / 10) * 10); return y < 0 ? T('{n} лет назад', { n: num(n, 0) }) : T('Через {n} лет', { n: num(n, 0) }); }, when = y => y ? ago(y) : T('Сегодня');
 function turnYear(y) { if (y === year) return; year = y; if (world) words(); dispatchEvent(new CustomEvent('genesis:year', { detail: { world, year } })); }
@@ -193,7 +197,10 @@ function years() {
   const told = works() && works().line(world, y), word = dead ? T('Этот народ вымер') : told && told.title || stepped(step), full = v => v + (/[.!?…]$/.test(v) ? '' : '.');
   const q = f => Y.querySelector(f), tail = !dead && !(told && told.title) && more && !own && i === all.length - 1 ? ' ' + more() : '';
   q('small').textContent = when(y) + (dead ? '' : ' · ' + T('Этап {n} из {m}', { n: own ? i + 1 : STAGES.indexOf(step.name) + 1, m: own ? all.length : STAGES.length })); q('b').textContent = full(word); q('span').textContent = dead ? '' : ([own ? lived(n, i) : '', told && told.text].filter(Boolean).join(' ') || (!own && step.life ? T(step.life.ru) : '')) + tail;
-  q('details').hidden = !(told && told.more); q('summary').textContent = T('Как это посчитано'); q('details small').textContent = told && told.more || '';
+  const by = !dead && !(told && told.title) && step.carry || [], more_ = [by.length ? carried(by, true) + ' ' + T('Для каждого года расчёт сравнил всё, что они умели сделать, и оставил то, что берёт меньше всего труда.') : '', told && told.more].filter(Boolean).join(' ');
+  if (by.length) q('span').textContent += ' ' + carried(by.filter(c => c[0] in GOODS), false);
+  q('details').hidden = !more_; q('summary').textContent = T('Как это посчитано'); q('details small').textContent = more_;
+  const found = own && n.tree && n.tree.all && n.tree.all[0] && n.tree.all[0].kind ? n.tree.all.filter(f => f.year != null && f.year <= y).length : 0; q('.finds-open').hidden = !found; q('.finds-open').textContent = T('Открытия: {n}', { n: num(found, 0) });
   // The steps come ever closer to each other: on the scale the last ones lie side by side, so each has a button of its own as well.
   const html = (own ? all : STAGES).map((name, k) => { const s = own ? name : n.steps.find(s => s.name === name), what = s ? stepped(s) + '. ' + when(s.year) : T('Сюда они не дошли'); return `<button type="button" ${s ? `data-year="${s.year}"` : 'disabled'} ${s === step && !dead ? 'aria-current="step"' : ''} title="${esc(what)}" aria-label="${k + 1}. ${esc(what)}">${k + 1}</button>`; }).join('');
   if (years.html !== html) { const held = q('.stages').contains(document.activeElement) && document.activeElement.textContent; q('.stages').innerHTML = years.html = html; if (held) q('.stages').children[held - 1].focus(); }
@@ -202,6 +209,7 @@ function years() {
   Y.querySelector('.knob').style.left = at(y) + '%'; Y.querySelector('.today').style.left = at(0) + '%'; Y.querySelector('.line').style.setProperty('--end', at(n.ended ?? b) + '%');
   Y.querySelector('.dots').innerHTML = all.map(s => `<i style="left:${at(s.year)}%" title="${esc(stepped(s) + '. ' + when(s.year))}"></i>`).join('');
 }
+Y.querySelector('.finds-open').addEventListener('click', () => { const n = nation(), h = whose(world); if (n) script('finds.js').then(() => window.GenesisFinds.open({ title: h.title, tree: n.tree, year: year || 0, when })).catch(e => console.warn(e)); });
 Y.addEventListener('click', e => { const b = e.target.closest('button[data-year]'); if (b && b.dataset.year) setYear(+b.dataset.year); });
 // Today and the years the steps began in catch the knob.
 yearIn.addEventListener('input', () => { const n = nation(); if (!n) return; const v = +yearIn.value, near = (lastOf(n) - n.from) * .006, hit = [0, ...rows(n).map(s => s.year)].filter(q => Math.abs(q - v) < near).sort((p, q) => Math.abs(p - v) - Math.abs(q - v))[0]; setYear(hit ?? v); });
