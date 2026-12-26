@@ -19,7 +19,7 @@ namespace genesis::world {
 class Pelt {
 public:
     using float3=aiverse::render::float3; using float2=aiverse::render::float2;
-    /// color of a lock: r how light, g where across it, 0..1, b how far along it (Hide.h draws its hairs by them), a how long it is against Style::hang.
+    /// color of a lock: r how light, g where across it, 0..1, b how far along it (Hide.h draws its hairs by them), a how long it is against Style::hang; of one that does not hang 255, or 250 less the number of the garment it grows on, 244 on a foot that has a boot (src/Wardrobe.h).
     struct Vertex { float3 pos, nrm; float2 uv; std::uint32_t color=0xffffffffu, side=0xff808080u; std::uint8_t joints[4]{}, weights[4]{}; };      // side: which way across the lock is, and in the last byte its width, 255: twice Style::width
     static constexpr int kVertices=9, kLongVertices=15;      // of a lock; of one that hangs
     /// length and width of a lock on the back in metres; locks: how many grow. 0: a bare animal.
@@ -77,7 +77,7 @@ private:
         const float slow=wave(at,26), quick=wave(at,71), lay=.80f+.20f*dice(2), side=.20f*slow+.16f*quick+.26f*(dice(3)-.5f), guard=dice(4)*dice(4)*dice(4);
         const float reach=style_.length*own.part*(.72f+.42f*dice(5)+.14f*slow+.35f*guard), wide=style_.width*(.30f+.70f*own.part)*(.70f+.55f*dice(6));
         const float3 way=unit(along*lay+across*side), up=n*((.10f+.10f*dice(7)+.24f*guard)*style_.lift), tip=(way+up)*reach; const float bend=(.05f+.05f*dice(2))*reach, tone=.90f+.12f*quick+.06f*slow+.20f*(dice(6)-.5f);      // locks throw no shadow on each other: a dark root and their own shades stand for it
-        const auto point=[&](float3 centre, float dx, float gain, float t, float over) { Vertex v; v.pos=centre+across*(.5f*wide*dx); v.uv=uv; v.nrm=unit(n+across*(dx*.42f)+along*(.22f*t-.10f)); const auto byte=[](float q) { return std::uint32_t(std::clamp(q,0.f,1.f)*255+.5f); }; v.color=0xff000000u|byte(t)<<16|byte(over*.5f+.5f)<<8|byte(gain*tone); v.side=byte(wide/(2*style_.width))<<24|byte(across.z*.5f+.5f)<<16|byte(across.y*.5f+.5f)<<8|byte(across.x*.5f+.5f); for (int k=0;k<4;++k) { v.joints[k]=near.joints[k]; v.weights[k]=near.weights[k]; } vertices.push_back(v); };
+        const auto point=[&](float3 centre, float dx, float gain, float t, float over) { Vertex v; v.pos=centre+across*(.5f*wide*dx); v.uv=uv; v.nrm=unit(n+across*(dx*.42f)+along*(.22f*t-.10f)); const auto byte=[](float q) { return std::uint32_t(std::clamp(q,0.f,1.f)*255+.5f); }; v.color=(near.color&0xff000000u)|byte(t)<<16|byte(over*.5f+.5f)<<8|byte(gain*tone); v.side=byte(wide/(2*style_.width))<<24|byte(across.z*.5f+.5f)<<16|byte(across.y*.5f+.5f)<<8|byte(across.x*.5f+.5f); for (int k=0;k<4;++k) { v.joints[k]=near.joints[k]; v.weights[k]=near.weights[k]; } vertices.push_back(v); };
         const float3 foot=at-n*(.04f*reach+.0008f), mid=at+tip*.46f+n*bend; const float lean=.22f*quick, late=dice(1);
         const float root=.62f+.36f*(1-style_.lift); point(foot,-.42f,root,0,-1); point(foot,.42f,root,0,1);
         point(mid,-.84f,.84f,.46f,-1); point(mid+n*(.28f*bend),-.31f,.92f,.46f,-.37f); point(mid+n*(.32f*bend),.24f,.95f,.46f,.29f); point(mid,.81f,.86f,.46f,1);

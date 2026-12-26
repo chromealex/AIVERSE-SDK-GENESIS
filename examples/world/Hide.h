@@ -90,7 +90,7 @@ Hide hideAt(int kind,float size,vec3 p,vec3 n,vec3 t,vec3 eye,float px){
     if(first>8.0){ h.tone=mix(1.0,0.55,k); h.open=mix(1.0,0.5,k); return h; }
     float barb=0.00042*(0.7+size*14.0), fine=1.0-smoothstep(0.35,0.9,px/barb), side=own.y<0.0?-1.0:1.0, u=(own.x-abs(own.y)*1.15)*size/barb+3.0*sin(own.x*9.0+dice.y*20.0)*abs(own.y), id=floor(u); vec3 e=hideDice(ivec3(int(id),int(side)+int(dice.x*4000.0),5)); float w=(fract(u)-0.5)*2.0;
     float shaft=1.0-smoothstep(0.006,0.014,abs(own.y)), lip=smoothstep(0.0,0.05,at.x), old=smoothstep(0.02,0.30,own.x);
-    h.tone=mix(1.0,mix(0.62,1.06,old)*mix(1.12,1.0,lip)*(0.90+0.20*dice.z),k); h.open=mix(1.0,mix(0.5,1.0,old),k); h.slope=vec2(-0.25+0.5*(1.0-lip),own.y*1.6)*k;
+    h.tone=mix(1.0,mix(0.78,1.04,old)*mix(1.07,1.0,lip)*(0.90+0.20*dice.z),k); h.open=mix(1.0,mix(0.68,1.0,old),k); h.slope=vec2(-0.14+0.26*(1.0-lip),own.y*0.9)*k;
     float gap=step(e.x,0.10)*smoothstep(0.25,0.9,abs(own.y)/max(at.y,1e-3)); float on=fine*k*(1.0-shaft); h.tone*=mix(1.0,(1.0-0.38*w*w)*(0.88+0.24*e.y)*(1.0-0.4*gap),on); h.slope+=vec2(w,-side*w*0.9)*0.42*on; h.tone*=mix(1.0,1.35,shaft*k); h.slope.y+=shaft*k*sign(own.y)*0.6; h.rough=-0.12*fine*k; return h; }
 #endif
   // Leather, scales and shell are one drawing: cells with a groove between them, flat, domed or hollow, and finer ones on them.

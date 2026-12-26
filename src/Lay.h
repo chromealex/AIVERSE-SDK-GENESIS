@@ -29,6 +29,8 @@ struct Place { double x=0, y=0, across=10; int need=0; double heads=0, hours=0, 
 struct Wall { std::vector<P2> line; std::vector<P2> gates; double built=0, gone=1e9; };
 /// How it reads. heads a hectare over all that is built on; share of ground under streets and squares; blind: of all ends and forks, those that end; forks a km2; round: the way through the streets against the straight line; joined: share of homes that a street leads to.
 struct Told { double hectares=0, dense=0, street=0, square=0, blind=0, forks=0, round=0, joined=0, km=0, widest=0; int homes=0; };
+/// Ways one can see: over the ground as it lies, or by a stair straight up; no lift and no road cut to and fro into a wall.
+inline uphill::Way afoot(uphill::Way w) { w.liftMps=0; w.sheer=std::min(w.sheer,w.stair); return w; }
 struct Town { int n=0; double cell=10; std::vector<Street> streets; std::vector<Place> places; std::vector<Wall> walls; std::vector<Use> use; std::vector<float> since, worth, foul, heads; uphill::Field way; Told told; };
 
 // GIVEN(lay-trips): ways there and back a year for each need, as in City.h and Metro.h; hours a year that it takes to keep a well, a market, a shrine, a hall; to come out of Purpose.h and the days of the inhabitants.
@@ -38,8 +40,6 @@ struct Guess { double water=300, trade=120, work=170, rite=33, meet=11, main=.4,
 inline constexpr Guess kGuess{};
 /// A place the town asks for because its people do not all know one another (Civic.h says how many come to one, and why): need: rite, meet, court, barn or seat; beside: 0 easy to reach for all, 1 at the market, 2 at the hall; own: it stands apart, else it shares the ground of what it is beside.
 struct Asked { Need need=Need::rite; double per=1000, times=1, hours=1, share=1, m2=1; int beside=0; bool own=true; Said why{"",""}; };
-/// Ways one can see: over the ground as it lies, or by a stair straight up; no lift and no road cut to and fro into a wall.
-inline uphill::Way afoot(uphill::Way w) { w.liftMps=0; w.sheer=std::min(w.sheer,w.stair); return w; }
 struct Also { double founded=-1e9, windX=1, windY=0, raids=0, reachM=28; bool fresh=true; double sight=1; Guess given{}; std::function<std::vector<Asked>(double)> asked; bool afoot=false; };      // founded: else ten lives ago; wind: where it blows to; raids: 0..1; fresh: one can drink the water that lies there; reachM: from the door of the farthest house to a street; sight: 0, they see no stars; afoot: see afoot(); given: ways a year out of Trips.h, where they are known; asked: for so many heads, in place of the rites and halls of Guess
 
 namespace detail {

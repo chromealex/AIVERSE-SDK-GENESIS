@@ -71,9 +71,9 @@ struct Seedling {
     mass::Mass mass; mass::Raised raised; Land land; Folk folk; Material material=Material::Wood; Era era=Era::Farm; int own=0; bool lean=false;
     /// On a phone a house has fewer triangles from close by.
     Grown grow() const {
-        const Style s=clad(style(land,folk,material,era),land,folk); auto f=settle(mass,land,s,folk,lean ? 12000 : 30000,raised.empty() ? nullptr : &raised); dress(f,s,manner(land,folk)); if (!f.pit) root(f,s.unit,unsigned(std::size_t(own)*7919+std::size_t(folk.seed)*31),land.rock); furnished(f); return cook(f,s.unit,false,lean);
+        const Style s=clad(style(land,folk,material,era),land,folk); auto f=settle(mass,land,s,folk,lean ? 12000 : 30000,raised.none() ? nullptr : &raised); dress(f,s,manner(land,folk)); if (!f.pit) root(f,s.unit,unsigned(std::size_t(own)*7919+std::size_t(folk.seed)*31),land.rock); furnished(f); return cook(f,s.unit,false,lean);
     }
-    std::vector<std::uint8_t> packed() { std::vector<std::uint8_t> o; mass.write(o); if (!raised.empty()) raised.write(o); grown::Pen p{&o}; auto m=kMark; p(m); each(p); return o; }
+    std::vector<std::uint8_t> packed() { std::vector<std::uint8_t> o; mass.write(o); if (!raised.none()) raised.write(o); grown::Pen p{&o}; auto m=kMark; p(m); each(p); return o; }
     bool unpack(const std::uint8_t* from, std::size_t n) { std::size_t at=0; if (!mass.read(from,n,at) || !mass.good()) return false; std::uint32_t m=0; if (n-at<4) return false; std::memcpy(&m,from+at,4); if (m!=kMark && !raised.read(from,n,at)) return false; grown::Pen p{nullptr,from+at,from+n}; p(m); if (m!=kMark) return false; each(p); return p.good && p.at==p.end; }
     static constexpr std::uint32_t kMark=0x31444553u;      // "SED1"
 private:

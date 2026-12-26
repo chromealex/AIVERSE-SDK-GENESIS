@@ -25,10 +25,10 @@ public:
     /// Models in sight that were not asked for yet.
     std::vector<int> wishes() {
         std::vector<int> v; const auto ask=[&](int code) { if (std::find(wished_.begin(),wished_.end(),code)==wished_.end()) { wished_.push_back(code); v.push_back(code); } };
-        for (int n:rules.present()) { const auto& k=rules.kind(n); if (k.beast<0) ask(n); for (std::size_t f=0;f<k.forms.size();++f) if (k.forms[f].own && k.forms[f].beast<0) ask(n+kLook*int(f+1)); } return v;
+        for (int n:rules.present()) { const auto& k=rules.kind(n); if (k.beast<0) ask(n); for (std::size_t f=0;f<k.forms.size();++f) if (k.forms[f].own && k.forms[f].beast<0 && rules.worn(n,int(f))) ask(n+kLook*int(f+1)); } return v;
     }
     /// Models of all kinds near the eye, to be kept.
-    template<class Keep> void keeps(const Keep& keep) { for (int n:rules.present()) { const auto& k=rules.kind(n); if (k.beast>=0) keep(k.beast); for (const auto& f:k.forms) if (f.own && f.beast>=0) keep(f.beast); } }
+    template<class Keep> void keeps(const Keep& keep) { for (int n:rules.present()) { const auto& k=rules.kind(n); if (k.beast>=0) keep(k.beast); for (std::size_t f=0;f<k.forms.size();++f) if (k.forms[f].own && k.forms[f].beast>=0 && rules.worn(n,int(f))) keep(k.forms[f].beast); } }
     /// A model has been given back: it is asked for anew when somebody of it is near again.
     void gone(int beast) {
         const auto drop=[&](Fauna::Kind& k, int n, bool now) { if (k.beast==beast) { k.beast=-1; if (now) std::erase(wished_,n); } for (std::size_t f=0;f<k.forms.size();++f) if (k.forms[f].own && k.forms[f].beast==beast) { k.forms[f].beast=-1; if (now) std::erase(wished_,n+kLook*int(f+1)); } };

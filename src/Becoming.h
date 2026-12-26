@@ -32,8 +32,8 @@ using embryo::Genome; using embryo::Small; using descent::Trait; using soma::V;
 struct People { descent::Kin kin; bool present=false, thinks=false; int from=-1, place=0; thought::No no=thought::No::nobody; Genome genome; Trait trait; soma::Kind kind; thought::Wit wit; soma::Body body; soma::Kind before; double worth=0, was=0, gained=0, kinWorth=0, brings=0; long tried=0, kept=0; std::vector<int> hands; double skull=0; };      // skull: m, 0: a mouth without a jaw (Face.h)
 
 /// GIVEN(stretch): so many children are tried on the last stretch. Descent.h tries some fifty for one kind in the twenty million years that Thought.h gives a paw to become a hand, and leaves its
-/// kinds half done; three thousand is where most stop getting better, and what holds them back then is what holds a kind together (`akin` in people()), not the count.
-inline constexpr long kStretch=3000;
+/// kinds half done; twice twelve thousand give 21 of 34 peoples less than a twentieth more, twice three thousand only 16. Counted by how much more they leave behind, not by what they came to look like.
+inline constexpr long kStretch=12000;
 
 /// GIVEN(hand): whoever holds half as well as a hand can work with things.
 inline constexpr double kHand=.5;

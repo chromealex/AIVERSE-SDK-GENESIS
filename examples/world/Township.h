@@ -42,7 +42,7 @@ inline std::string told(const Sod& s) {
 struct Township {
     /// The pit that is worked now, for those who go there.
     Quarry pit() const { for (const auto& d:digs) if (d.crew>0 && d.node>=0 && d.spots>0) return {d.node,d.crew,d.x,d.z,d.rim,d.gateX,d.gateZ,d.heapX,d.heapZ,works[std::size_t(d.heap)].along,d.dug>0 ? d.set/d.dug : 0,d.spots,d.spot}; return {}; }
-    static constexpr std::uint32_t kMark=0x4B535754u;      // "TWSK": another one with every change of what is written
+    static constexpr std::uint32_t kMark=0x4E535754u;      // "TWSN": another one with every change of what is written
     enum Who { Man, Woman, Elder, Child, Tame, kWho };
     nation::Town plan; nation::Era era=nation::Era::Rooted; nation::Ways ways; kindred::Traits folk; double year=0, dayHours=24; bool locked=false, castes=false; aiverse::genesis::Manner manner;      // castes: Man, Woman and Elder of kinds are who digs, who guards and who nurses; manner: how they behave near by, told by their body
     abode::Town homes; abode::Land land; abode::Folk build;
@@ -68,14 +68,14 @@ private:
         void operator()(nation::Wall& w) { (*this)(w.way); (*this)(w.high); (*this)(w.built); (*this)(w.gone); (*this)(w.gates); }
         void operator()(abode::Way& w) { (*this)(w.line); (*this)(w.width); (*this)(w.grade); (*this)(w.bridge); (*this)(w.built); (*this)(w.gone); }
         void operator()(mass::Mass& m) { (*this)(m.seed); (*this)(m.cell); (*this)(m.nx); (*this)(m.ny); (*this)(m.nz); (*this)(m.x0); (*this)(m.y0); (*this)(m.z0); std::vector<std::uint32_t> q; if (out) q=m.packed(); (*this)(q); if (!out && good && !q.empty()) good=m.unpack(q); }      // without cells: away (abode::Town)
-        void operator()(mass::Raised& r) { std::vector<std::uint8_t> q; if (out && !r.empty()) r.write(q); (*this)(q); std::size_t from=0; if (!out && good && !q.empty()) good=r.read(q.data(),q.size(),from); }
+        void operator()(mass::Raised& r) { std::vector<std::uint8_t> q; if (out && !r.none()) r.write(q); (*this)(q); std::size_t from=0; if (!out && good && !q.empty()) good=r.read(q.data(),q.size(),from); }
         void operator()(abode::Fence& w) { (*this)(w.line); (*this)(w.height); (*this)(w.gates); (*this)(w.built); (*this)(w.gone); }
     };
     template<class P> void each(P& p) {
         const auto all=[&](auto&... v) { (p(v),...); };
         { auto& t=plan; all(t.id,t.body,t.dir,t.founded,t.ended,t.population,t.radius,t.material,t.capital,t.port,t.wealth,t.power,t.stock,t.needs,t.jobs,t.version,t.nodes,t.plots,t.roads,t.walls,t.districts); }
         { auto& f=folk; all(f.present,f.no,f.seed,f.gravity,f.warmC,f.heightM,f.headM,f.massKg,f.fingers,f.girth,f.limbs,f.fur,f.snout,f.dark,f.bigEyes,f.longEars,f.wideNose,f.warmBlooded,f.day,f.fire,f.settled,f.food,f.stage,f.band,f.lifeYears,f.grownYears,f.foodKgDay,f.loadKg,f.walkMps,f.coldC,f.hotC,f.awakened,f.epochs,f.hive,f.oneMother,f.senses.light,f.sensed,f.sense.see,f.sense.hear,f.sense.smell,f.sense.touch,f.sense.field,f.sense.need,f.sense.dark); }
-        { auto& t=homes; all(t.id,t.up,t.radius,t.whole,t.hall,t.population,t.power,t.material,t.era,t.seed,t.version,t.since,t.plots,t.ways,t.walls,t.districts,t.masses,t.raised,t.works,t.trunks,t.hangs,t.away,t.lights,t.burdens,t.ramparts,t.dress); }
+        { auto& t=homes; all(t.id,t.up,t.radius,t.whole,t.hall,t.dense,t.population,t.power,t.material,t.era,t.seed,t.version,t.since,t.plots,t.ways,t.walls,t.districts,t.masses,t.raised,t.works,t.trunks,t.hangs,t.rims,t.away,t.lights,t.burdens,t.ramparts,t.dress); }
         all(era,ways,manner,year,dayHours,locked,land,build,kinds,speeds,wings,castes,worn,works,digs,house,cart); { auto& s=sod; all(s.any,s.lit,s.why,s.net,s.share,s.wet,s.quick,s.frontM,s.m2,s.years,s.half,s.deepM,s.veinM,s.reachM,s.tideM,s.hours,s.tint,s.map); }
     }
 };
