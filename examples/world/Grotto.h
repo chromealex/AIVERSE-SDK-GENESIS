@@ -118,7 +118,12 @@ private:
     }
     void fly(double dt) {
         const double full=std::clamp(std::max(room(eye_),.6)*(fast_ ? 3.2 : 1.3),fast_ ? 4. : 1.6,fast_ ? 16. : 6.); const Turn t=axes(); const Vec want=t.right*(push_.x*full)+t.back*(-push_.y*full)+Vec{0,0,1}*(push_.z*full); way_=way_+(want-way_)*(1-std::exp(-dt*(flooded() ? 1.8 : 4))); if (!pushed() && planet::length(way_)<1e-3) way_={};
-        const Vec go=way_*dt+reach_.step(dt); const double l=planet::length(go); if (l<1e-7) return; const int n=std::clamp(int(std::ceil(l/.3)),1,60); for (int i=0;i<n;++i) { eye_=eye_+go*(1./n); keep(); } if (!flooded()) eye_.z=std::min(eye_.z,double(field_->top()));
+        const Vec go=piped(way_*dt+reach_.step(dt)); const double l=planet::length(go); if (l<1e-7) return; const int n=std::clamp(int(std::ceil(l/.3)),1,60); for (int i=0;i<n;++i) { eye_=eye_+go*(1./n); keep(); } if (!flooded()) eye_.z=std::min(eye_.z,double(field_->top()));
+    }
+    // In the pipe over a flooded hall, four metres wide and aslant, whoever goes down or up is carried along it: straight on with the eyes on the wall one hung there for good.
+    Vec piped(Vec go) const {
+        if (spec().kind!=Deep || eye_.z<field_->roof()-1) return go; const Vec a=planet::normalize(nodes_[0]-nodes_[1]), c=nodes_[1]+a*((eye_.z-nodes_[1].z)/a.z); const double l=planet::length(go); if (std::fabs(go.z)<.25*l || l<1e-9) return go;
+        return a*(go.z>0 ? l : -l)+(go-a*planet::dot(go,a))*.2+(c-eye_)*std::min(l*.6,.5);
     }
     // Out of the wall along its normal: one slides, nobody sticks.
     void keep() {

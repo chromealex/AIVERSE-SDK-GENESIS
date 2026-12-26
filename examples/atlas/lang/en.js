@@ -6366,7 +6366,6 @@ GENESIS_LANG({
 "Сюда можно и заплыть самому: спуститесь ко дну на этом месте.":"You can also swim here yourself: go down to the sea floor at this spot.",
 "до дна":"to the sea floor",
 "ниже края":"below the edge",
-"подо дном":"beneath the sea floor",
 "Грот в леднике. Дневной свет проходит сквозь лёд.":"A grotto in a glacier. Daylight comes through the ice.",
 "Полость в камне, где выросли кристаллы.":"A hollow in the rock where crystals have grown.",
 "Нажмите ещё раз, чтобы пройти дальше. Это место придумано, условия для него взяты из модели планеты.":"Press again to go further in. This place is imagined; the conditions for it come from the planet’s model.",

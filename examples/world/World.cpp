@@ -2510,7 +2510,9 @@ public:
         const auto* d=den(body,which); if (!d || grotBroken || aged>=0) return false; dirty=true; stop=std::clamp(stop,0,int(grotto::Nook));
         if (den_.on() && denOf==body && denAt==which) { den_.to(grotto::Stop(stop)); return true; }
         if (!stop) return false;
-        go(body,beforeDen(*d),true); denOf=body; denAt=which; sank_=0; sink_={true,body,stop,0}; denAsked_=-1e9; return true;
+        // Somebody who swims near the hole already is led to it through the water, not up into the air and down again.
+        const bool swims=d->spec.kind==grotto::Deep && dive.on() && !dive.air() && dive.body()==body && pose_.body==body && outsideDen(*d,body,pose_.eye,260).near; if (swims) { quit(); later.on=false; after_={}; } else go(body,beforeDen(*d),true);
+        denOf=body; denAt=which; sank_=0; sink_={true,body,stop,0}; denAsked_=-1e9; return true;
     }
     // ---- the same places for somebody who comes by oneself: down through the hole in the bed, into the weed, in by the door of a cave, and out again the same way
     double sank_=0;         // seconds since the trip of a button has come to the hole
@@ -2523,10 +2525,10 @@ public:
         o.level=sum/n; o.near=true; const Vec c{dot(eye,o.east),dot(eye,o.north),length(eye)-R-o.level}; if (wet) { o.at=c; return o; }
         const double s=std::sin(d.at.heading), q=std::cos(d.at.heading); o.at={c.x*q-c.y*s,c.x*s+c.y*q,c.z}; return o;
     }
-    /// Comes in where one is, eyes and all.
+    /// Comes in where one is, eyes and all; into the pipe of a hall one looks down, it is dark at that moment.
     void crossDen(const Den& d, const Outside& o) {
         const auto up=normalize(pose_.eye), east=normalize(cross(Vec{0,1,0},up)), north=cross(up,east), level=cross(up,pose_.look.x), to=pose_.look.z*-1; const grotto::Threshold t(*d.field);
-        const double heading=std::atan2(dot(level,east),dot(level,north)), look=std::asin(clampd(dot(to,up),-1,1)); hold(); den_.put(d.spec,t.inward(o.at),heading+t.turned(d.at.heading),look); lastBody=-1; pall_=1; dirty=true;
+        const double heading=std::atan2(dot(level,east),dot(level,north)), look=std::asin(clampd(dot(to,up),-1,1)); hold(); den_.put(d.spec,t.inward(o.at),heading+t.turned(d.at.heading),d.spec.kind==grotto::Deep ? std::min(look,-1.) : look); lastBody=-1; pall_=1; dirty=true;
         if (sink_.on) { den_.to(grotto::Stop(sink_.stop)); sink_.on=false; }
     }
     /// Out where one came in: in the water at the hole or beside the weed, on the threshold of a cave. By the button a few strokes farther, with the hole in sight.
@@ -2554,12 +2556,15 @@ public:
         if (!grot_) { grot_=std::make_unique<GrottoLayer>(); denAsked_=-1e9; if (!grot_->init(*dev,d->spec.kind,lean)) { pageFail(grot_->error().c_str()); grotBroken=true; grot_->shutdown(*dev); grot_.reset(); sink_.on=false; if (den_.on()) { den_.leave(); lastBody=-1; } pall_=0; return; } }
         const bool built=grot_->ready(d->spec); if (!built && seconds-denAsked_>30 && pageRoom()>0 && pageGrow("grotto",denOf,0,lean ? 1 : 0,int(d->spec.seed),d->spec.code(),0)) denAsked_=seconds;
         if (sink_.on && !course.flying() && course.body()==sink_.body && frames>2 && pose_.body==sink_.body) {
+            if (after_.what) { dirty=true; return; } if (dive.on() && dive.pushed()) { sink_.on=false; return; }      // on its way up to the flight; or a hand wants something else
             sink_.waited+=std::min(dt,.5); dirty=true; if (!built) return;
             if (altitude>400) { if (course.moving()) sink_.waited=0; else if (sink_.waited>20) sink_.on=false; return; }      // the flight has not begun yet, or a hand has led it elsewhere
             // Into the hall the button leads the same way that anybody can swim: over the hole, through the water, down. Where the bed is still a rough one, it gets dark after a while as at the others.
             if (d->spec.kind==grotto::Deep && sank_<9) {
-                if (dive.on() && dive.pushed()) { sink_.on=false; return; }
-                if (sank_==0) { if (const auto w=outsideDen(*d,sink_.body,pose_.eye,120);!w.near || !loose()) { sank_=9; return; } else dive.lift(w.level+grotto::Threshold::kIn-6,false); } sank_+=dt; pall_=std::max(pall_-dt*.8,murk); return;
+                if (!dive.on() && sink_.waited<8 && (course.moving() || altitude>90)) return;      // the flight ends over the hole, and there one sees it for a moment
+                if (dive.on() && dive.gliding()) return; const auto w=outsideDen(*d,sink_.body,pose_.eye,260); if (!w.near || (sank_==0 && !loose())) { sank_=9; return; }
+                if (sank_==0 && std::hypot(w.at.x,w.at.y)>5) { if (dive.air()) { sank_=9; return; } dive.glide(space.bodies[std::size_t(sink_.body)].radius,w.up,std::min(w.level+7,-1.5),dive.heading(),-1.2,[&](Vec v) { return bedAt(sink_.body,v); }); return; }
+                if (sank_==0) dive.lift(w.level+grotto::Threshold::kIn-6,false); sank_+=dt; pall_=std::max(pall_-dt*.8,murk); return;
             }
             pall_+=dt*.8; if (pall_>=1) { pall_=1; hold(); den_.enter(d->spec); den_.to(grotto::Stop(sink_.stop)); sink_.on=false; } return;
         }

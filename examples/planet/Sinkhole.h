@@ -7,6 +7,28 @@
 
 namespace genesis::planet {
 
+/// A rock that comes up from the bed to where weed gets light enough: the forest under water (Kelp) stands on it, and its dark weed is seen from over the sea. On a bed as high as that nothing changes.
+class WeedBank final : public Patch {
+public:
+    static constexpr double kTop=37, kFlat=52, kWood=36, kTallest=220;       // metres: of water over the rock; half of its level part; how far the forest goes
+    WeedBank(double lat, double lon, double bed, std::uint32_t seed) : Patch(lat,lon,kFlat+25+1.7*std::min(kTallest,std::max(0.,-kTop-bed))), top_(std::min(-kTop,bed+kTallest)), seed_(seed) {}
+    static std::unique_ptr<Surface> over(std::unique_ptr<Surface> land, double lat, double lon, std::uint32_t seed) {
+        const double bed=land->height(direction(lat,lon),30)-land->sea(); if (bed>-kTop-3) return land; std::vector<std::unique_ptr<Patch>> one; one.push_back(std::make_unique<WeedBank>(lat,lon,bed,seed)); return std::make_unique<Patches>(std::move(land),std::move(one));
+    }
+    double lay(double x, double y, double step, double h, Cover*) const override {
+        const double r=std::hypot(x,y), way=std::atan2(y,x), edge=kFlat*(.82+.18*cloud(std::cos(way)*2.1,std::sin(way)*2.1,1,seed_+1)), in=ramp(reach,edge,r); if (in<=0) return h;
+        const double top=top_+1.6*clouds(x,y,34,step,seed_+2); return h>top ? h : h+(top-h)*in;
+    }
+    static auto dress(double lat, double lon, double R, std::uint32_t seed) {
+        return [one=std::make_shared<WeedBank>(lat,lon,-60.,seed),R](Vec d, double step, Cover& c) {
+            double x, y; one->flat(d,R,x,y); const double wood=ramp(kWood+12,kWood-6,std::hypot(x,y)+9*clouds(x,y,19,step,one->seed_+3)), weed=wood*(.72+.28*ramp(-.3,.3,clouds(x,y,6,step,one->seed_+4)));
+            lie(c,{.sand=.1,.rock=.9},wood); tint(c,{.052,.056,.018},weed);
+        };
+    }
+private:
+    double top_; std::uint32_t seed_;
+};
+
 class Sinkhole final : public Patch {
 public:
     static constexpr double kRim=25, kThroat=10, kFunnel=10, kDeep=36, kFlat=95;       // metres: radius of the edge and of the throat; the throat and the floor under the bank; half of the bank's level part

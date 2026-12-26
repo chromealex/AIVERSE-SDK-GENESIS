@@ -152,11 +152,12 @@ std::unique_ptr<Surface> open(Maps m) {
     std::vector<Vec> spared; for (const char* at:{"camp","sites","vale"}) { const std::string k(at); if (g.has(k+".lat")) spared.push_back(direction(g.number(k+".lat"),g.number(k+".lon"))); else if (g.has(k+".0")) spared.push_back(direction(g.number(k+".0"),g.number(k+".1"))); }
     if (!l.earth) ground=Marsh::over(std::move(ground),own_,std::move(spared));
     else ground=std::make_unique<Patches>(std::make_unique<Graded>(Marsh::over(std::make_unique<Scars>(std::move(ground)),own_,std::move(spared))),earthPatches());
-    // Flooded halls among the places of an own planet: the way in stands in the bed, whoever comes and however.
+    // Flooded halls and forests of weed among the places of an own planet: what one swims to stands in the bed, whoever comes and however.
     std::vector<Seabed::Still> holes;
     if (!l.earth) for (int i=0;i<32 && g.has("grottos."+std::to_string(i)+".lat");++i) {
-        const auto at="grottos."+std::to_string(i)+"."; if (g.word(at+"kind")!="deep") continue; const double lat=g.number(at+"lat"), lon=g.number(at+"lon");
+        const auto at="grottos."+std::to_string(i)+"."; const bool hall=g.word(at+"kind")=="deep"; if (!hall && g.word(at+"kind")!="kelp") continue; const double lat=g.number(at+"lat"), lon=g.number(at+"lon");
         const auto seed_=std::uint32_t(g.number(at+"seed",1)); const Surface* was=ground.get();
+        if (!hall) { ground=WeedBank::over(std::move(ground),lat,lon,seed_); holes.push_back({direction(lat,lon),WeedBank::kFlat,WeedBank::kFlat*2,WeedBank::dress(lat,lon,ground->radius(),seed_)}); continue; }
         ground=Sinkhole::over(std::move(ground),lat,lon,seed_); if (ground.get()!=was) holes.push_back({direction(lat,lon),Sinkhole::kFlat,Sinkhole::kFlat*2,Sinkhole::dress(lat,lon,ground->radius(),seed_)});
     }
     const auto own=l.earth ? std::vector<Volcano>() : Volcanoes::imagine(*ground,s.seed,90);

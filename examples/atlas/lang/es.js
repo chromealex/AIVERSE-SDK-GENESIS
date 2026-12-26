@@ -6463,7 +6463,6 @@ GENESIS_LANG({
 "Сюда можно и заплыть самому: спуститесь ко дну на этом месте.":"También puede llegar nadando: baje hasta el fondo en este lugar.",
 "до дна":"hasta el fondo",
 "ниже края":"bajo el borde",
-"подо дном":"bajo el fondo del mar",
 "Грот в леднике. Дневной свет проходит сквозь лёд.":"Una gruta en un glaciar. La luz del día atraviesa el hielo.",
 "Полость в камне, где выросли кристаллы.":"Una cavidad en la roca donde han crecido cristales.",
 "Нажмите ещё раз, чтобы пройти дальше. Это место придумано, условия для него взяты из модели планеты.":"Pulse otra vez para seguir adelante. Este lugar es imaginario; sus condiciones vienen del modelo del planeta.",
