@@ -35,7 +35,7 @@ public:
         if (body!=body_) return 0; const double u=planet::dot(d,up_); if (u<.5) return 0; const auto* p=mat::Bed::at(sod_.map,sod_.half,planet::dot(d,x_)*radius_/u,planet::dot(d,y_)*radius_/u); return p ? p[0]/255. : 0;
     }
     bool init(gfx::Device& dev) override {
-        const std::string l=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(5)+kShadowGlsl+kBlock+kLensGlsl+(lean_ ? "#define STEPS 6\n" : "#define STEPS 14\n")+kLay;
+        const std::string l=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(5)+kShadowGlsl+kBlock+kLensGlsl+(lean_ ? "#define STEPS 4\n" : "#define STEPS 8\n")+kLay;
         return lay_.init(dev,"living cover",{l,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true,true,false,false,true});
     }
     bool suns(gfx::Device& dev) override { dev.waitIdle(); lay_.shutdown(dev); return init(dev); }
@@ -48,14 +48,14 @@ public:
         if (!shown_ || f.body!=body_ || !f.groundDepth.valid()) return; const Air* a=air_(body_); if (!a || !a->sheets) return;
         Block u{}; const Lens l=Lens::of(f); const auto turned=[&](float* o, Vec v, double w) { const auto k=f.toSceneAxis(v); o[0]=k.x; o[1]=k.y; o[2]=k.z; o[3]=float(w); }; std::copy(l.wide,l.wide+4,u.lens); std::copy(l.clip,l.clip+4,u.clip); turned(u.x,l.x,0); turned(u.y,l.y,0); turned(u.z,l.z,0);
         const Vec e=f.eye-up_*radius_; turned(u.right,x_,planet::dot(e,x_)); turned(u.ahead,y_,planet::dot(e,y_)); turned(u.up,up_,planet::dot(f.eye,up_)); u.town[0]=float(sod_.half); u.town[1]=float(2*std::tan(f.camera.fovY*.5)/f.height); u.town[2]=float(sod_.deepM); u.town[3]=float(sod_.veinM);
-        for (std::size_t i=0;i<3;++i) u.tint[i]=sod_.tint[i]; u.tint[3]=float(2*sod_.half/side_); gfx::TextureHandle roads=map_; double half=0; int side=1; if (ways && ways(roads,half,side)) { u.roads[0]=float(half); u.roads[1]=float(2*half/side); } else roads=map_; u.more[0]=float(std::fmod(f.seconds,3600.)); u.more[1]=float(sod_.quick); u.more[2]=float(f.altitude);
+        for (std::size_t i=0;i<3;++i) u.tint[i]=sod_.tint[i]; u.tint[3]=float(2*sod_.half/side_); gfx::TextureHandle roads=map_; double half=0; int side=1; if (ways && ways(roads,half,side)) { u.roads[0]=float(half); u.roads[1]=float(2*half/side); } else roads=map_; u.more[0]=float(std::fmod(f.seconds,3600.)); u.more[1]=float(sod_.quick); u.more[2]=float(std::clamp(planet::length(f.eye)-radius_-sod_.tideM,-1e6,1e6)); u.more[3]=float(.5/radius_);
         lay_.use(dev); sun_(); dev.setTexture(1,f.groundDepth); dev.setTexture(2,f.groundSheet); dev.setTexture(3,map_); dev.setTexture(4,roads); a->bind(dev,5); dev.setUniforms(0,&u,sizeof u); dev.draw(3);
     }
 private:
     struct Block { float lens[4], x[4], y[4], z[4], clip[4], right[4], ahead[4], up[4], town[4], tint[4], more[4], roads[4]; };
     std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool lean_=false, stale_=false, shown_=false; int body_=-1, side_=mat::kSide; double radius_=1; Vec up_{0,1,0}, x_{1,0,0}, y_{0,0,1}; Sod sod_; gfx::TextureHandle map_{}; Program lay_;
 
-    // uTown: half of the side of the map, a pixel at a metre, how thick 255 is, how thick a vein of 255; uTint.w: metres of a texel; uMore: seconds, how fast it lives, metres of the eye over the ground; uRoads: half of the side of the map of the roads, 0: none, metres of a texel of it.
+    // uTown: half of the side of the map, a pixel at a metre, how thick 255 is, how thick a vein of 255; uTint.w: metres of a texel; uMore: seconds, how fast it lives, metres of the eye over the water beside it, half of one over the radius; uRoads: half of the side of the map of the roads, 0: none, metres of a texel of it.
     static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uRight,uAhead,uTop,uTown,uTint,uMore,uRoads; };\nin vec2 vUv; layout(location=0) out vec4 o;\nuniform highp sampler2D tex1,tex2,tex3,tex4;\n";
     static constexpr const char* kLay=R"(
 float back(ivec2 i){ return 1.-texelFetch(tex1,clamp(i,ivec2(0),textureSize(tex1,0)-1),0).r; }
@@ -66,31 +66,38 @@ float fade(float size,float foot){ return smoothstep(.45,.12,foot/size); }
 float roll(vec2 i){ i=mod(i,289.); return fract(sin(dot(i,vec2(127.1,311.7)))*4375.8547); }
 float soft(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.-2.*f); return mix(mix(roll(i),roll(i+vec2(1,0)),f.x),mix(roll(i+vec2(0,1)),roll(i+vec2(1,1)),f.x),f.y); }
 float rough3(vec2 p){ return soft(p)*.55+soft(p*2.13+7.)*.28+soft(p*4.7+3.)*.17; }
-// Ridges that meet in a net, as wrinkles of a skin do: 1 on a ridge.
-float net(vec2 p){ vec2 i=floor(p), f=p-i; float a=9., b=9.; for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ vec2 g=vec2(float(x),float(y)), q=g+.5+.42*(vec2(roll(i+g),roll(i+g+57.))*2.-1.)-f; float d=dot(q,q); if(d<a){ b=a; a=d; } else b=min(b,d); } return 1.-smoothstep(.0,.42,sqrt(b)-sqrt(a)); }
+// Round cords that meet in a net, wide: of the size of a mesh; 1 on top of one.
+float net(vec2 p,float wide){ vec2 i=floor(p), f=p-i; float a=9., b=9.; for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ vec2 g=vec2(float(x),float(y)), q=g+.5+.42*(vec2(roll(i+g),roll(i+g+57.))*2.-1.)-f; float d=dot(q,q); if(d<a){ b=a; a=d; } else b=min(b,d); } float q=min((sqrt(b)-sqrt(a))/wide,1.); return sqrt(1.-q*q); }
+// Soft folds that run into each other, as of a wet skin that has outgrown its place.
+float fold(vec2 p){ float a=2.*soft(p)-1., b=2.*soft(p*1.9+13.)-1.; a=1.04-sqrt(a*a+.012); b=1.04-sqrt(b*b+.03); return a*a*.65+b*b*.35; }
 vec4 mapAt(vec2 w,float lod){ return textureLod(tex3,w/uTown.x*.5+.5,lod); }
+bool gFine=true;      // false on the way down through it: no lace, no small folds, which it would not see
+float gDry=1.;      // 0 in the splash of the water, 1 above it
 // Metres of the cover over the ground at a place; v: how much of that is a vein, 0..1; m: what the map says there.
-float thick(vec2 w,float foot,float lod,out float v,out vec4 m){
-  vec2 bend=vec2(soft(w*.9)-.5,soft(w*.9+31.)-.5)*.5+vec2(soft(w*3.1+9.)-.5,soft(w*3.1+77.)-.5)*.14; m=mapAt(w+bend,lod); float body=m.r, r=m.b*uTown.w, in_=(m.g*255.-128.)/32.*uTint.w, off=max(r-in_,0.);
+// fed: how near it lies to a vein that carries much, 0..1: there it is fatter and darker.
+float thick(vec2 w,float foot,float lod,out float v,out float fed,out vec4 m){
+  vec2 bend=vec2(soft(w*.9)-.5,soft(w*.9+31.)-.5)*.5; if(gFine&&foot<.5) bend+=vec2(soft(w*3.1+9.)-.5,soft(w*3.1+77.)-.5)*.14; m=mapAt(w+bend,lod); float body=m.r*smoothstep(.0,.5,gDry-.35*soft(w*.7+3.)), r=m.b*uTown.w, in_=(m.g*255.-128.)/32.*uTint.w, off=max(r-in_,0.); fed=clamp(m.b*1.6,0.,1.)*exp(-off/(1.5+r*7.));
   // Feet and wheels keep the ways bare; the cover leans over their edge a little.
   if(uRoads.x>0.&&max(abs(w.x),abs(w.y))<uRoads.x*.98){ vec4 q=textureLod(tex4,w/uRoads.x*.5+.5,log2(max(foot/uRoads.y,1.))); float in_=(q.r*255.-128.)/8.*uRoads.y, worn=(soft(w*1.3+5.)-.4)*.55+(soft(w*4.1)-.5)*.2; body*=smoothstep(.10+foot,-.45-foot,in_+worn)*(1.-.75*smoothstep(.55,.95,q.g)); }
-  float rag=body-.22*(rough3(w*1.7)-.35)*smoothstep(.55,.05,body)*fade(.6,foot), film=uTown.z*smoothstep(0.,.34,rag)*(.30+.70*body);      // it ends in lobes, thick down to the edge, as a drop does
-  film*=.72+.56*mix(.5,rough3(w*.8+3.),fade(1.2,foot)); film+=film*.42*net(w*2.3+bend*2.)*fade(.44,foot)+film*.10*net(w*11.)*fade(.09,foot);
-  float h=film, alive=smoothstep(.02,.10,body); v=0.; if(r>.004&&foot<r*6.){ float q=off/r, hump=q<1.?sqrt(max(1.-q*q,0.)):0.; hump=max(hump*1.25,.55*exp(-max(q-.75,0.)*2.2)); float knots=1.+.22*(soft(w*1.9/max(r*6.,.2))-.5); v=smoothstep(1.35,.55,q)*alive; h+=r*1.15*hump*knots*alive*fade(r*8.,foot); } return h; }
+  float rag=body; if(body<.55&&foot<.27) rag-=.22*(rough3(w*1.7)-.35)*smoothstep(.55,.05,body)*fade(.6,foot); float film=uTown.z*smoothstep(0.,.34,rag)*(.30+.70*body);      // it ends in lobes, thick down to the edge, as a drop does
+  film*=1.+.7*fed; if(foot<.8) film*=1.+.65*(fold(w*.55+bend)-.35)*fade(1.8,foot); float cords=0., lace=0.; if(foot<.31){ float grown=smoothstep(.36,.58,soft(w*.21+40.)); if(grown>.02) cords=net(w*.55+bend*1.3,.03+.11*grown)*min(grown*2.,1.)*fade(.7,foot); }
+  if(gFine){ if(foot<.18) film*=1.+.30*(fold(w*2.6+bend*3.)-.35)*fade(.4,foot); if(foot<.022) lace=net(w*2.4+bend*4.,.12)*fade(.05,foot); } film+=min(film,.12)*(.55*cords*fade(.3,foot)+.10*lace); fed=max(fed,.12*lace);
+  float h=film, alive=smoothstep(.02,.10,body); v=.75*cords*alive; if(r>.004&&foot<r*6.){ float q=off/r, hump=q<1.?sqrt(max(1.-q*q,0.)):0.; hump=max(hump*1.25,.55*exp(-max(q-.75,0.)*2.2)); float knots=1.+.22*(soft(w*1.9/max(r*6.,.2))-.5); v=max(v,smoothstep(1.35,.55,q)*alive); h+=r*1.15*hump*knots*alive*fade(r*8.,foot); } return h; }
 void main(){
   vec3 d=lensRay(vUv), n; float near, t=meets(d,n,near); if(t>1e29) discard; vec3 P=d*t; vec2 w=vec2(dot(P,uRight.xyz)+uRight.w,dot(P,uAhead.xyz)+uAhead.w), e=w/uTown.x; if(max(abs(e.x),abs(e.y))>.985||dot(P,uTop.xyz)+uTop.w<0.) discard;
   vec4 sheet=texture(tex2,vUv); if(sheet.a<-.05) discard; float cosv=max(-dot(n,d),.03), foot=t*uTown.y/sqrt(cosv), lod=log2(max(foot/uTint.w,1.)), side=foot; vec4 m=mapAt(w,lod); float most=uTown.z*1.6+uTown.w*1.7; if(m.r<.004&&mapAt(w,lod+2.).r<.004) discard;
-  vec3 land=clamp(sheet.rgb,0.,.8), up=normalize(P+aEye.xyz); vec3 X=uRight.xyz, Y=uAhead.xyz; float v=0., h=0.;
+  gDry=clamp((uMore.z+dot(P,normalize(aEye.xyz))+dot(P,P)*uMore.w-.35)*.8,0.,2.); if(gDry<=0.) discard;
+  vec3 land=clamp(sheet.rgb,0.,.8), up=normalize(P+aEye.xyz); vec3 X=uRight.xyz, Y=uAhead.xyz; float v=0., h=0., fed=0.;
   // Down through the cover from its highest top: the ground under it is flat as far as a step goes.
-  float slab=most/max(cosv,.06), way=min(slab,t*.5); if(most>foot*.6&&t<220.){ vec2 dir=vec2(dot(d,X),dot(d,Y)); float hi=0., lo=0., was=0.; bool hit=false; for(int i=0;i<STEPS;i++){ float k=float(i)/float(STEPS), s=way*(1.-k); float over=s*cosv; h=thick(w-dir*s,foot,lod,v,m); if(h>=over){ lo=s; hi=i==0?s:way*(1.-(float(i)-1.)/float(STEPS)); hit=true; break; } }
-    if(!hit){ lo=0.; hi=way/float(STEPS); } for(int i=0;i<4;i++){ float s=.5*(lo+hi); h=thick(w-dir*s,foot,lod,v,m); if(h>=s*cosv) lo=s; else hi=s; } float s=lo; w-=dir*s; t-=s; near-=s; P=d*t; }
-  h=thick(w,foot,lod,v,m); if(h<.0012) discard; float A=smoothstep(.0012,.0012+max(.004,foot*.02),h)*smoothstep(.985,.95,max(abs(e.x),abs(e.y)));
-  float q=max(foot*.9,.006), v1,v2; vec4 m1,m2; float hx=thick(w+vec2(q,0.),foot,lod,v1,m1), hy=thick(w+vec2(0.,q),foot,lod,v2,m2); vec2 g=clamp(vec2(hx-h,hy-h)/q,-1.6,1.6); vec3 N=normalize(n-X*g.x-Y*g.y);
+  most=uTown.z*1.9*min(m.r+.1,1.)+uTown.w*1.5*mapAt(w,max(lod,1.5)).b; float slab=most/max(cosv,.06), way=min(slab,t*.5); if(most>foot*1.2&&t<120.){ gFine=false; vec2 dir=vec2(dot(d,X),dot(d,Y)); float hi=0., lo=0., was=0.; bool hit=false; for(int i=0;i<STEPS;i++){ float k=float(i)/float(STEPS), s=way*(1.-k); float over=s*cosv; h=thick(w-dir*s,foot,lod,v,fed,m); if(h>=over){ lo=s; hi=i==0?s:way*(1.-(float(i)-1.)/float(STEPS)); hit=true; break; } }
+    if(!hit){ lo=0.; hi=way/float(STEPS); } for(int i=0;i<3;i++){ float s=.5*(lo+hi); h=thick(w-dir*s,foot,lod,v,fed,m); if(h>=s*cosv) lo=s; else hi=s; } float s=lo; w-=dir*s; t-=s; near-=s; P=d*t; gFine=true; }
+  h=thick(w,foot,lod,v,fed,m); if(h<.0012) discard; float A=smoothstep(.0012,.0012+max(.004,foot*.02),h)*smoothstep(.985,.95,max(abs(e.x),abs(e.y)));
+  float q=max(foot*.9,.006), v1,v2,f1; vec4 m1,m2; float hx=thick(w+vec2(q,0.),foot,lod,v1,f1,m1), hy=thick(w+vec2(0.,q),foot,lod,v2,f1,m2); vec2 g=clamp(vec2(hx-h,hy-h)/q,-1.6,1.6); vec3 N=normalize(n-X*g.x-Y*g.y);
   // Fine pores and threads under the lens.
   float wet=clamp(m.a,0.,1.), dead=1.-smoothstep(.06,.24,m.a), a=rough3(w*.35+11.), b=rough3(w*2.9), c1=soft(w*37.); if(foot<.02){ float k=fade(.028,foot), p0=soft(w*36.), px=soft((w+vec2(.004,0.))*36.), py=soft((w+vec2(0.,.004))*36.); N=normalize(N-(X*(px-p0)+Y*(py-p0))*.9*k*(.4+.6*dead)); }
-  vec3 tint=uTint.rgb, pale=mix(vec3(dot(tint,vec3(.33))),vec3(.42,.33,.22),.62), c=tint*(.55+.55*a+.35*b); c=mix(c,tint*vec3(.62,.50,.52),smoothstep(.45,.75,rough3(w*.12+5.))*.6); float ridge=net(w*2.3+1.)*fade(.44,foot); c*=1.-.25*ridge*(1.-v); c*=mix(1.,.82+.36*c1,fade(.03,foot));
+  vec3 tint=uTint.rgb, pale=mix(vec3(dot(tint,vec3(.33))),vec3(.42,.33,.22),.62), c=tint*(.55+.55*a+.35*b); c=mix(c,tint*vec3(.62,.50,.52),smoothstep(.45,.75,rough3(w*.12+5.))*.6); c*=mix(1.,.72+.5*fold(w*.55+vec2(soft(w*.9),soft(w*.9+31.))*.5),fade(1.8,foot)); c*=mix(1.,.82+.36*c1,fade(.03,foot));
   // The young rim is pale, what has dried is a grey crust; veins shine through, darker in the middle.
-  float rim=smoothstep(.42,.06,m.r)*(1.-dead); c=mix(c,pale*(.75+.4*b),rim*.55); c=mix(c,mix(land,vec3(.34,.30,.25),.55)*(.7+.5*b),dead*.85); c=mix(c,mix(tint*1.35+vec3(.05,.012,.01),vec3(.20,.045,.035),.35)*(.7+.5*b),v*.72);
+  c*=1.-.55*fed; float rim=smoothstep(.20,.05,m.r)*(1.-dead); c=mix(c,pale*(.75+.4*b),rim*.55); c=mix(c,mix(land,vec3(.34,.30,.25),.55)*(.7+.5*b),dead*.85); c=mix(c,mix(tint*1.35+vec3(.05,.012,.01),vec3(.20,.045,.035),.35)*(.7+.5*b),v*.72);
   float beat=.5+.5*sin(uMore.x*1.1*uMore.y-m.b*9.+a*17.); c*=1.+.10*v*beat*fade(.5,foot);
   float mu=dot(up,aTo.xyz); vec3 sun=airSun(max(length(P+aEye.xyz),aSize.x),mu)*.31830989, sky=airSky(mu)*.31830989, L, T; if(!airy()) sun=aSun.rgb*.31830989; c=snowed(c,n,up,1.);
   float raw=dot(N,aTo.xyz), nl=max(raw,0.), low=clamp(h/max(uTown.z,.01),0.,1.4), shade=raw>-.3?sunShade(P/uClip.w,n):0.; float open_=mix(1.,.55+.45*low,fade(.8,foot));

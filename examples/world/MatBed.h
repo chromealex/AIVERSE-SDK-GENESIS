@@ -30,8 +30,9 @@ inline Sod sod(const Township& o, const nation::History& h, const nation::Land& 
     mat::Ground g; const double R=land.radius; const auto at=[&](double x, double y) { const auto d=planet::normalize(up*R+X*x+Y*y); return nation::V{d.x,d.y,d.z}; }; const double lone=t.whole>0 ? t.whole-30 : 0;
     g.high=[&](double x, double y) { return land.high(at(x,y),6); }; g.dry=[&](double x, double y) { if (lone>0 && std::hypot(x,y)<lone) return false; const auto d=at(x,y); return land.high(d,6)-land.water(d,6)>.25; };
     g.way=[&](double x, double y) { double in=1e9; if (std::fabs(x)>=most || std::fabs(y)>=most) return in; for (const int k:by[std::size_t(slot(y))*G+std::size_t(slot(x))]) { const auto& q=segs[std::size_t(k)]; const double dx=q.bx-q.ax, dy=q.by-q.ay, u=std::clamp(((x-q.ax)*dx+(y-q.ay)*dy)/std::max(dx*dx+dy*dy,1e-9),0.,1.); in=std::min(in,std::hypot(x-q.ax-dx*u,y-q.ay-dy*u)-q.r); } return in; };
+    double near=1e18; for (int j=-20;j<=20;++j) for (int i=-20;i<=20;++i) if (const double x=i*most/20, y=j*most/20, off=std::hypot(x,y);off<near) { const auto d=at(x,y); if (const double w=land.water(d,6);w>land.high(d,6)) { near=off; s.tideM=w; } }      // the level of the nearest water: no cover in the splash of it
     auto b=mat::grow(v,f.foodW,mouths,g,years,most,std::uint32_t(t.id*2654435761u)); if (b.empty()) return s; s.half=b.half; s.deepM=b.deepM; s.veinM=b.veinM; s.reachM=b.reachM; s.map=std::move(b.map);
-    // What lives in it: on light, the green or black of the leaves here; on what is brought, threads the colour of rotten wood and of their own slime.
-    const auto& l=o.land; const double lit=v.lit ? .75 : .22; for (std::size_t i=0;i<3;++i) { static constexpr double thread[]{.235,.105,.075}; s.tint[i]=float(l.leaf[i]*1.1*lit+(thread[i]*.8+l.soil[i]*.2)*(1-lit)); } return s;
+    // What lives in it: on light, the green or black of the leaves here; on what is brought, threads the colour of rotten wood; by a red star, which flares, they are dark, as those are that live with hard light here.
+    const auto& l=o.land; const double lit=.15+.6*v.byLight, burnt=mat::detail::ramp(4600,3500,starK); for (std::size_t i=0;i<3;++i) { static constexpr double thread[]{.235,.105,.075}, dark[]{.062,.022,.040}; s.tint[i]=float(l.leaf[i]*lit+(thread[i]*(1-burnt)+dark[i]*burnt)*(1-lit)); } return s;
 }
 } // namespace genesis::world

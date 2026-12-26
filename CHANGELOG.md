@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- A living cover on the ground round a settlement ([docs/mat.md](docs/mat.md), `src/Mat.h`, `examples/world/MatLayer.h`): who needs one is reckoned for every people from food, drag, drink, dust and warmth against labour, footing, sickness and strangers who eat along; it creeps out from the houses with the years, ends where food or water does, carries its food in veins that thicken by use, and leaves the ways bare. `view.townMat()` says whether there is one and why.
 - Whole cities have streets and people: squares where the houses leave the most room, a path from every door, and up to 4200 residents who live by them (`examples/world/CityStreets.h`, `Dwellers.h` with a fire on each square). Towers of a city keep more of their shape from afar on a computer. See docs/folk-houses.md.
 - Houses of one skin have whole rims: the distance to a skin that bends or ends no longer jumps, and its box holds all of it, so the net has neither teeth nor holes at its side (`shells::Form`). Every visitor's own houses are reckoned anew.
 - Doors and windows of the houses a people comes to: a lip round every gap and, by the stuff the model closes it with, a curtain in folds, a skin on ribs or scales that turn in from the rim (`examples/world/AbodeGaps.h`).

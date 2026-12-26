@@ -39,7 +39,7 @@ inline constexpr std::array<Said,int(Why::count)> kWhySaid{{{"кормит их"
     {"каждый кормит только своё: выходят грядки, а не покров","each feeds only what is theirs: that makes gardens, not a cover"},{"на мокром скользко, а дают поля больше","it is slippery, and fields give more"},{"на мокрой плёнке болеют","they fall ill on a wet film"},{"кормить его дороже, чем он даёт","it costs more to feed than it gives"}}};
 struct Verdict {
     bool any=false, lit=false; Why why=Why::Work; double net=0; std::array<double,kGains> hours{};      // lit: it lives on light too, else only on what is brought
-    double m2=0, bringW=0, foodW=0, share=0, wet=0, quick=0, thickM=0, frontM=0, warmK=0; double canW=0;      // for each head: ground under it, W of plants brought, W eaten; share: of their food; wet, quick: 0..1 against the best; frontM: metres a year at its edge; canW: W/m2 it digests where food is plenty
+    double m2=0, bringW=0, foodW=0, share=0, wet=0, quick=0, thickM=0, frontM=0, warmK=0, byLight=0; double canW=0;      // for each head: ground under it, W of plants brought, W eaten; share: of their food; wet, quick: 0..1 against the best; frontM: metres a year at its edge; byLight: 0..1, how much of it light has made; canW: W/m2 it digests where food is plenty
 };
 
 namespace detail {
@@ -77,16 +77,16 @@ inline Verdict judge(const Folk& f, const Place& p) {
         Verdict v; double wet=rained; const double a=3*pow(1.45,i), x=j ? .25*pow(1.6,j-1)*f.foodW : 0; v.m2=a; v.bringW=x; v.quick=quick; double film=0, fed=0;
         // A thick film keeps the rain till the next one, a thin one is dry in a day; how thick it is hangs on how wet it is: a few rounds and it stands.
         for (int k=0;k<6;++k) { film=light*fare::kLeaf*.5*use*.6*wet*std::min(1.,quick*1.5)*(1-.5*g.trees); fed=std::min(waste+x,kDigestW*std::min(o2,2.)*quick*wet*a); v.thickM=std::clamp((film+kYield*fed/a)*1.2e7/std::max(quick,.15)/(fresh*1000),.0005,.25); if (!p.under) wet=.5*wet+.5*rained*(1-exp(-(900*v.thickM+2)/std::max(gap,.01))); } v.wet=wet;
-        const double trod=walks ? std::min(.7,4*std::sqrt(f.kg*g.gravityG/65)/a) : 0, grown=(film*a*(1-trod)+kYield*fed)*(1-trod*.5); v.lit=film*a>kYield*fed; auto& h=v.hours; const auto at=[&](Gain k) -> double& { return h[std::size_t(k)]; };
+        const double trod=walks ? std::min(.7,4*std::sqrt(f.kg*g.gravityG/65)/a) : 0, grown=(film*a*(1-trod)+kYield*fed)*(1-trod*.5); v.lit=film*a>kYield*fed; v.byLight=film*a/std::max(film*a+kYield*fed,1e-12); auto& h=v.hours; const auto at=[&](Gain k) -> double& { return h[std::size_t(k)]; };
         const double ate=std::min(rooted ? 0 : .85*f.foodW,grown*.6*gut); v.foodW=ate*share; v.share=v.foodW/f.foodW; at(Gain::Food)=ate*costly; at(Gain::Shared)=-ate*costly*(1-share);
         // Two kilometres of an errand a day on the belly; muscles give back a quarter of what they eat.
         const double cover=std::min(1.,a*(one ? 1 : .7)/std::max(6*f.wideM*f.wideM,8.)); if (drags) at(Gain::Drag)=f.kg*g.gravityG*9.81*(kDry-kSlid)*2000/.25/86400*costly*cover*std::min(1.,wet*1.3);
         if (rooted) at(Gain::Drink)=.3*kYearH*cover*(1-.6*ramp(400,1800,g.rainMm))*wet;
         const double storm=std::clamp(pow(p.windMps/3.6,3)*ramp(900,150,g.rainMm)*(1-g.trees),0.,3.); if (!p.under) at(Gain::Dust)=.02*kYearH*storm*cover*std::min(1.,wet*2.5)*soft;
         v.warmK=(1-kYield)*fed/a/6; if (g.warmC<16 && !p.under) at(Gain::Warmth)=.012*v.warmK*f.foodW*costly*(f.fire ? .3 : 1);
-        // Its food is cut and carried in from all round, the farther the more of them there are; what they eat of it is scraped off by hand, or licked where it lies by who eats together.
-        const double wide=std::sqrt(f.people*(x/std::max(leaf*.4,1e-3)+a)/kPi)*.67, kg=x*kYearS/dense/.9, trip=f.moves==Moves::Flies ? 2*wide/8 : 2*wide/std::max(f.walkMps,.05), handy=65/std::max(f.kg,8.);
-        at(Gain::Feeding)=-(kg*.03*handy+kg/std::max(f.loadKg,.5)*trip/3600+(one || drags ? .25 : 1)*ate*kYearS/fresh/20*handy+a*(.01+.04*g.grow*(j ? exp(-x/a) : 1)));      // it is gone over three times a year, and what takes root in it is pulled out, unless it lies too thick for seeds
+        // Its food is cut and carried in from all round, the farther the more of them there are; who carries food out brings a load of it back, for more they walk, and they scrape it off by hand, or lick it where it lies if they eat together.
+        const double wide=std::sqrt(f.people*(x/std::max(leaf*.4,1e-3)+a)/kPi)*.67, kg=x*kYearS/dense/.9, trip=f.moves==Moves::Flies ? 2*wide/8 : 2*wide/std::max(f.walkMps,.05), handy=65/std::max(f.kg,8.), out=trip*std::sqrt(a/(x/std::max(leaf*.4,1e-3)+a));
+        at(Gain::Feeding)=-(kg*.03*handy+kg/std::max(f.loadKg,.5)*trip/3600+(rooted ? 0 : std::max(0.,ate*kYearS/fresh-kg)/std::max(f.loadKg,.5)*out/3600)+(one || drags ? .25 : 1)*ate*kYearS/fresh/20*handy+a*(.01+.04*g.grow*(j ? exp(-x/a) : 1)));      // it is gone over three times a year, and what takes root in it is pulled out, unless it lies too thick for seeds
         at(Gain::Footing)=walks ? -.03*365*1.5*wet*(f.legs<4 ? 1 : .35)*cover*(1+std::max(0.,1/std::max(g.gravityG,.2)-1)*.3) : 0; at(Gain::Sickness)=-kIll*soft*wet*std::max(quick,.1)*std::min(2.,dmath::log(1+strangers*f.band)/6.9)*(one ? .33 : 1)*(f.moves==Moves::Flies ? .5 : 1)*cover;
         for (double q:h) v.net+=q; if (v.net>best.net) best=v;
     }
