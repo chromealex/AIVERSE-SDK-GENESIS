@@ -517,7 +517,7 @@ void main() {
     vec3 F=f0+(1.0-f0)*pow(1.0-max(dot(h,v),0.0),5.0); float spec=min(a2/(d*d+1e-6)/(4.0*(nl*(1.0-k)+k)*(nv*(1.0-k)+k)),30.0);
     // What it mirrors: the sky, paler at the horizon, and the ground, which is taken for grey-green.
     vec3 R=reflect(-v,N); float ru=dot(R,up),blur=0.06+rough*0.7; vec3 ground=vec3(0.13,0.13,0.10)*(v_sun*max(dot(up,sun),0.0)+v_sky),sky=v_sky*mix(1.7,0.8,smoothstep(0.0,0.6,ru));
-    vec3 env=mix(ground,sky,smoothstep(-blur,blur,ru)),Fe=f0+(max(vec3(1.0-rough),f0)-f0)*pow(1.0-nv,5.0);
+    vec3 env=airRound(R,rough,mix(ground,sky,smoothstep(-blur,blur,ru))),Fe=f0+(max(vec3(1.0-rough),f0)-f0)*pow(1.0-nv,5.0);
     float open=mix(0.3,1.0,clamp(v_open,0.0,1.0));
     vec3 around=mix(ground,v_sky,0.5+0.5*dot(N,up));
     vec3 c=base*(1.0-metal)*(v_sun*nl*shade*mix(1.0,open,0.3)+around*open)+F*spec*v_sun*nl*shade+Fe*env*open*(1.0-0.6*rough);

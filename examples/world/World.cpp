@@ -1093,6 +1093,7 @@ public:
             [this] { bindSun(renderer); },pagedShadowGlsl(),[this](int body, Vec dir, double& out) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,out); });
         if (herd=a.get(); !add(std::move(a))) herd=nullptr;
         co_yield 0;
+        if (herd) herd->round=[this] { const auto& a=views[std::size_t(herd->body())].air; return a.airy && a.sheets && a.block.ground.w>0 ? a.sky() : gfx::TextureHandle{}; };
         if (herd) herd->stones=[this](int i, Vec at, double reach, double least, std::vector<Boulder>& out) { standing(i,at,reach,least,out); };
         if (herd) { herd->trample=&trample; if (forest) forest->trample=&trample; }
         if (herd) herd->solid=[this](int i, Vec from, Vec way, double far) { double t=-1; for (const auto& l:layers) if (l.get()!=herd) if (const double q=l->solidHit(i,from,way,t>0 ? t : far);q>0) t=q; return t; };
@@ -1953,6 +1954,7 @@ public:
     int awaited=-1;                 // a body the page brings in next: its six faces are asked for while nobody sees it
     // The time of the year (Year.h). chosenLs: the one somebody chose for one body, else that of the orbit.
     float4 underEye{0,0,0,0};       // the season where the eye is
+    around::Ring ring_;      // the land round the eye, for mirrors
     under::Under below_; double belowAt_=0;       // the ground there, for the light that comes up from it
     Years years; double chosenLs=-1; int chosenOf=-1; double iceDue=-1;
     planet::YearOf yearOf(int i, Years::Orbit& o) const {
@@ -3415,6 +3417,14 @@ public:
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=camera;
         // What the clouds leave of the star's light, before anything that stands under them is drawn.
         if (clouds) for (const auto& i:items) if (const auto k=std::size_t(i.body); extra[k].airy) { const auto t=pulse.scope("roof","clouds"); clouds->roof(*dev,views[k].frame,Lens::of(views[k].frame),*extra[k].sheets,views[k].air.block); }
+        // Then what stands round the eye, for whatever mirrors: land as it is loaded, two ways of sixteen a frame. Not under water, in a hall or where the ground hangs over itself.
+        if (near>=0 && extra[std::size_t(near)].airy && extra[std::size_t(near)].sheets && altitude<3e3 && !submerged && !ground.folds(near) && near!=aged) {
+            const auto t=pulse.scope("round"); auto& v=views[std::size_t(near)]; auto& b=v.air.block; const Vec up=planet::normalize(v.frame.eye), sun=v.frame.toBodyAxis(v.frame.sun); const double R=space.bodies[std::size_t(near)].radius;
+            const std::array<float,4> season{b.season.x,b.season.y,b.season.z,b.season.w}; const bool full=ring_.full() && ring_.body==near;
+            const bool changed=ring_.look(near,around::Basis::of(up,sun),sun,R,planet::length(v.frame.eye)-R,[&](Vec d, double& h) { return ground.height(near,d,R,h); },
+                [&](Vec d, under::Tone& t) { under::Patch p; t=ground.tone(near,d,R,p) ? under::seasoned(p,season,b.fall.y) : below_.now; },full ? 2 : around::kWays);
+            b.ground.w=b.cave.x<=0 && extra[std::size_t(near)].sheets->around(*dev,ring_,below_.now,changed) ? 1.f : 0.f;
+        }
         std::vector<int> inShip;
         if (!layers.empty()) {
             std::vector<int> order; for (auto i=items.rbegin();i!=items.rend();++i) if (i->body!=aged) order.push_back(i->body);

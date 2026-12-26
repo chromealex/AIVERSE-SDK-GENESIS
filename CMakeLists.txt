@@ -1039,6 +1039,9 @@ add_test(NAME world_puddles COMMAND world_puddles)
 # The light from below has the colour of the ground that is drawn (docs/world-viewer.md).
 add_executable(world_under examples/world/under_check.cpp)
 add_test(NAME world_under COMMAND world_under)
+# What stands round the eye, for whatever mirrors: the edge of the land and how the star lights it.
+add_executable(world_around examples/world/around_check.cpp)
+add_test(NAME world_around COMMAND world_around)
 # The one that goes along with an animal.
 add_executable(world_follow examples/world/follow_check.cpp)
 target_include_directories(world_follow PRIVATE "${CMAKE_SOURCE_DIR}")

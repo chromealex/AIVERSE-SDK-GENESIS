@@ -237,7 +237,7 @@ void main(){
   float nl=max(dot(n,aTo.xyz),0.), nv=clamp(dot(n,v),.02,1.), shade=nl>0.?sunShade(v_pos,normalize(face)):0., day=smoothstep(-.02,.04,mu), lift=dot(n,up); shade*=smoothstep(0.,.08,dot(normalize(face),aTo.xyz)+.04);
   vec3 low=v_sky*.22+v_sun*vec3(1.06,1.,.90)*max(mu,0.)*(lMore.z<0.?.30:.21), light=v_sun*nl*shade*day+v_sky*(.5+.5*lift)+low*(.5-.5*lift);
   vec3 F0=mix(vec3(s==8?.11:.04),base,metal), h=normalize(v+aTo.xyz); float a=rough*rough, a2=a*a, nh=max(dot(n,h),0.), D=a2/(3.14159265*pow(nh*nh*(a2-1.)+1.,2.)), k=a*.5, vis=.25/((nv*(1.-k)+k)*(max(nl,.001)*(1.-k)+k)); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.);
-  vec3 re=reflect(-v,n); float t=dot(re,up), wide=.04+rough*.9; vec3 seen=mix(low,v_sky*mix(1.5,1.05,smoothstep(0.,.7,t)),smoothstep(-wide,wide,t)); vec3 Fs=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
+  vec3 re=reflect(-v,n); float t=dot(re,up), wide=.04+rough*.9; vec3 seen=airRound(re,rough,mix(low,v_sky*mix(1.5,1.05,smoothstep(0.,.7,t)),smoothstep(-wide,wide,t))); vec3 Fs=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
   vec3 c=base*(1.-metal)*light*(s==8?.4:1.)+seen*Fs*mix(.35+.65*deep,1.,metal)+v_sun*3.14159265*min(D*vis,60.)*F*nl*shade*day;
   // At night lamps at the foot light the walls from below.
   if(night>0.){ vec3 lamp=vec3(1.,.72,.42)*night*max(lMore.z,0.)*(.35+.65*clamp(.55-lift*.6,0.,1.))*mix(1.,.45,clamp(v_z/max(lMiddle.z+lHalf.z,1.),0.,1.)); c+=lamp*(base*(1.-metal)+F0*.7*metal); c+=vec3(1.,.66,.36)*night*.05*base*smoothstep(12.,0.,v_z); }

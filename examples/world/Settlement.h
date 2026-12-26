@@ -241,7 +241,7 @@ void main(){
   // Pits and rooms: the sky comes in from above, the lit walls and the ground give some of it back, lamps do the rest.
   vec3 ground=cSoil.rgb*(v_sun*max(mu,0.)+v_sky), diffuse=v_sun*nl*shade*day+open*(v_sky*(.5+.5*lift)+ground*(lift<0.?.55-.02*lift-.25*lift*lift:.55-.45*lift)*(lift<0.?.72:1.)+ground*(.25+.75*smoothstep(.04,.4,open))*(1.-open));
   vec3 F0=mix(vec3(.04),base,metal), h=normalize(v+aTo.xyz); float al=max(rough*rough,.01), a2=al*al, nh=max(dot(n,h),0.), D=a2/(3.14159265*pow(nh*nh*(a2-1.)+1.,2.)), k=al*.5, vis=.25/((nv*(1.-k)+k)*(max(nl,.001)*(1.-k)+k)); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.);
-  vec3 re=reflect(-v,n); float t=dot(re,up), wide=.05+rough*.9; vec3 seen=mix(ground,v_sky*mix(1.5,1.05,smoothstep(0.,.7,t)),smoothstep(-wide,wide,t))*open, Fs=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
+  vec3 re=reflect(-v,n); float t=dot(re,up), wide=.05+rough*.9; vec3 seen=airRound(re,rough,mix(ground,v_sky*mix(1.5,1.05,smoothstep(0.,.7,t)),smoothstep(-wide,wide,t)))*open, Fs=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
   vec3 c=base*(1.-metal)*diffuse+seen*Fs*.8+v_sun*3.14159265*min(D*vis,40.)*F*nl*shade*day;
 #ifdef SUNS
   c+=base*(1.-metal)*moreLight(v_pos,n,face,v,.12,1.,1.)*smoothstep(.02,.2,open);

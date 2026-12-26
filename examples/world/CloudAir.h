@@ -4,8 +4,10 @@
 //   vec3 airSky(float mu)               light of the sky on level ground, mu: height of the star
 //   void airHaze(vec3 d, float t, out vec3 L, out vec3 T)   the air between the eye and t metres along d
 //   vec2 cloudOpen(vec3 p)              p: metres from the eye. x: share of the star's rays that pass the clouds over p, y: share that comes scattered from all their underside
+//   vec3 airRound(vec3 R, float rough, vec3 plain)   what a mirror sees along R, as light divided by pi: the land round the eye, the sky, its clouds; plain: where nobody has drawn them
 //   float cloudLit(vec3 p, float lit)   the same for a surface at p of the scene, lit: what other shadows leave of the rays
 // Rayleigh, haze and ozone; light scattered many times after Hillaire (2020).
+#include "Around.h"
 #include "Crystals.h"
 #include "Suns.h"
 #include "Volume.h"
@@ -38,10 +40,10 @@ public:
     bool init(gfx::Device& dev) {
         trans_=target(dev,256,64,gfx::PixelFormat::RGBA16F,false,"air transmittance");
         multi_=target(dev,32,32,gfx::PixelFormat::RGBA16F,false,"air many times scattered");
-        sky_=target(dev,128,kSkyRows,gfx::PixelFormat::RGBA16F,false,"air sky light");
+        sky_=target(dev,128,kSkyRows,gfx::PixelFormat::RGBA16F,false,"air sky light"); next_=target(dev,128,kSkyRows,gfx::PixelFormat::RGBA16F,false,"air sky light, the other");
         // One star at a time: the light of another is the same sheets read at its own height.
         const int many=std::exchange(Suns::many,0); const std::string head=glsl(0)+"in vec2 vUv; layout(location=0) out vec4 o;\n"; Suns::many=many;
-        return trans_.valid() && multi_.valid() && sky_.valid() && draws(dev,head);
+        return trans_.valid() && multi_.valid() && sky_.valid() && next_.valid() && draws(dev,head);
     }
     /// How much of the light of the air stays before what it covers, 0..1: from space a camera is exposed for the ground, not for the veil.
     void veil(float share) { at_.ozone.w=share; }
@@ -87,20 +89,37 @@ public:
         fresh_=true;
         const auto run=[&](const Program& p, gfx::TextureHandle to) {
             if (!openTargets(dev,{to},false,true)) { fresh_=false; return; }
-            if (side_ && to!=trans_ && to!=multi_) dev.setViewport({0,roofLine(dev,0,kSkyRows),side_*levels_,kSkyRows});
+            if (to!=trans_ && to!=multi_) dev.setViewport({0,roofLine(dev,0,kLightRows),side_ ? side_*levels_ : 128,kLightRows});
             p.use(dev); dev.setTexture(0,to==trans_ ? gfx::TextureHandle{} : trans_); dev.setTexture(1,to==sky_ || to==next_ ? multi_ : gfx::TextureHandle{}); dev.setTexture(2,{});
             dev.setUniforms(2,&at_,sizeof(at_)); dev.draw(3); dev.endPass(); };
-        run(drawTrans_,trans_); run(drawMulti_,multi_); run(drawSky_,sky_); if (next_.valid()) run(drawSky_,next_);
+        run(drawTrans_,trans_); run(drawMulti_,multi_); run(drawSky_,sky_); if (next_.valid()) run(drawSky_,next_); round_=false;
+    }
+    /// What stands round the eye, for mirrors: 1536 texels of the sheet of the sky. Outside any pass, after the clouds have
+    /// laid theirs. ground: under the eye. False: there is none, and whatever mirrors keeps its plain sky.
+    bool around(gfx::Device& dev, const around::Ring& ring, const under::Tone& ground, bool changed) {
+        if (!ring.full() || !next_.valid() || !sky_.valid() || !fresh_) return false;
+        // As long as the eye and the star stand still, once is enough; the wind takes the clouds along within some seconds.
+        const float far=std::fabs(at_.eye.x-seen_[0])+std::fabs(at_.eye.y-seen_[1])+std::fabs(at_.eye.z-seen_[2]), turned=std::fabs(at_.to.x-seen_[3])+std::fabs(at_.to.y-seen_[4])+std::fabs(at_.to.z-seen_[5]);
+        if (round_ && !changed && far<4 && turned<.004f && ++age_<60) return true;
+        float4 u[around::kWays*2+1]; for (int i=0;i<around::kWays;++i) { const auto& s=ring.side[std::size_t(i)]; u[i]={s.tone[0],s.tone[1],s.tone[2],s.rise}; u[around::kWays+i]={s.lit,s.far,0,0}; } u[around::kWays*2]={ground[0],ground[1],ground[2],0};
+        // The clouds that count lie in the sheet that is read: the picture is made in the other one and copied over, so that both have it when they change places.
+        for (const auto to:{next_,sky_}) {
+            if (!openTargets(dev,{to},false,true)) return false;
+            dev.setViewport({0,roofLine(dev,kLightRows,kRoundRows),kRoundWide,kRoundRows}); drawRound_.use(dev); dev.setTexture(0,trans_); dev.setTexture(1,multi_); dev.setTexture(2,to==sky_ ? next_ : sky_);
+            u[around::kWays*2].w=to==sky_ ? 1.f : 0.f; dev.setUniforms(0,u,sizeof(u)); dev.setUniforms(2,&at_,sizeof(at_)); dev.draw(3); dev.endPass();
+        }
+        seen_={at_.eye.x,at_.eye.y,at_.eye.z,at_.to.x,at_.to.y,at_.to.z}; age_=0; return round_=true;
     }
     const Block& block() const { return at_; }
     /// Room for the squares of the clouds in the sheet of the sky, two of them: one is read while the other is drawn. 0: they go.
-    static constexpr int kSkyRows=4;
+    /// Under them lie the light of the sky by the height of the star, and what stands round the eye (around()): kAir has these numbers too.
+    static constexpr int kLightRows=4, kRoundRows=24, kRoundWide=64, kSkyRows=kLightRows+kRoundRows;
     bool roofed(gfx::Device& dev, int side, int levels) {
         if (side==side_ && levels==levels_) return true;
-        drop(dev,sky_); drop(dev,next_); side_=side; levels_=levels; fresh_=false; at_.roof=at_.roofMap={};
+        drop(dev,sky_); drop(dev,next_); side_=side; levels_=levels; fresh_=round_=false; at_.roof=at_.roofMap={};
         const int w=side ? side*levels : 128, h=kSkyRows+side;
-        sky_=target(dev,w,h,gfx::PixelFormat::RGBA16F,false,"air sky light"); if (side) next_=target(dev,w,h,gfx::PixelFormat::RGBA16F,false,"air sky light, the other");
-        return sky_.valid() && (!side || next_.valid());
+        sky_=target(dev,w,h,gfx::PixelFormat::RGBA16F,false,"air sky light"); next_=target(dev,w,h,gfx::PixelFormat::RGBA16F,false,"air sky light, the other");
+        return sky_.valid() && next_.valid();
     }
     /// Rows of that sheet for setViewport() and setScissor(), which count from the top where a shader counts from below.
     int roofLine(const gfx::Device& dev, int row, int rows) const { return dev.info().renderTargetFlipY ? row : kSkyRows+side_-row-rows; }
@@ -108,7 +127,7 @@ public:
     bool roofed() const { return at_.roofMap.x>0; }
     void roof(const Roof& r, const Lens& lens, int width, int height) { roof(at_,r,1,lens,width,height,[](Vec v) { return v; }); }
     gfx::TextureHandle roofNext() const { return next_; }
-    void roofSwap() { std::swap(sky_,next_); }
+    void roofSwap() { std::swap(sky_,next_); round_=false; }
     /// Where the squares lie for the eye of this frame; in the axes of the block that is written.
     template<class Axis> void roof(Block& b, const Roof& r, double unit, const Lens& lens, int width, int height, const Axis& axis) const {
         if (r.strength<=0 || !side_) { b.roof=b.roofMap={}; return; }
@@ -117,34 +136,42 @@ public:
         const Vec o=(lens.x*(-(1+double(lens.wide[2]))*lens.wide[0]))+(lens.y*(-(1+double(lens.wide[3]))*lens.wide[1]))-lens.z;
         b.pixel[0]=pack4(axis(lens.x),2.*lens.wide[0]/width,0); b.pixel[1]=pack4(axis(lens.y),2.*lens.wide[1]/height,0); b.pixel[2]=pack4(axis(o),1,0);
     }
+    gfx::TextureHandle sky() const { return sky_; }
     void bind(gfx::Device& dev, int first) const { bind(dev,first,at_); }
     void bind(gfx::Device& dev, int first, const Block& b) const {
         dev.setTexture(first,trans_); dev.setTexture(first+1,multi_); dev.setTexture(first+2,sky_); dev.setUniforms(2,&b,sizeof(b));
     }
+    /// The land, the sky and the clouds round the eye (around()): turns from the star on, heights with more rows near the level. A dull thing blurs them: it keeps the
+    /// plain light. For a shader with the air of its own it wants AIR_SKY, ROUND_UP, the upright of the eye, ROUND_ON, 1 where they are drawn, and aTo.
+    static constexpr const char* kRoundGlsl=R"(
+vec3 airRound(vec3 R,float rough,vec3 plain){ if(ROUND_ON<=0.||rough>=.8) return plain; vec3 up=ROUND_UP, x=aTo.xyz-up*dot(aTo.xyz,up); if(dot(x,x)<1e-6) return plain; x=normalize(x); vec3 y=cross(up,x); float s=clamp(dot(R,up),-1.,1.), a=fract(atan(dot(R,y),dot(R,x)+1e-7)*.15915494);
+  vec2 q=vec2(1.+a*62.,4.+clamp((sign(s)*sqrt(abs(s))*.5+.5)*24.,.5,23.5))/vec2(textureSize(AIR_SKY,0)); return mix(plain,textureLod(AIR_SKY,q,0.).rgb,(1.-smoothstep(.3,.8,rough))*ROUND_ON); }
+)";
     /// A phone takes fewer steps along a ray. Set before the first shader is made.
     static inline bool lean=false;
     /// The functions, with the sheets in three slots from `first`.
     static std::string glsl(int first) {
         const auto t=[&](int i) { return "tex"+std::to_string(first+i); };
-        return "uniform sampler2D "+t(0)+","+t(1)+","+t(2)+";\n#define AIR_TRANS "+t(0)+"\n#define AIR_MULTI "+t(1)+"\n#define AIR_SKY "+t(2)+"\n#define AIR_FAR "+(lean ? "4" : "6")+"\n#define AIR_RIM "+(lean ? "8" : "20")+(lean ? "\n#define SHADE_TAPS 1\n#define SHADE_AT(j) vec2(0.)\n" : "\n#define SHADE_TAPS 4\n#define SHADE_AT(j) ((vec2(float(j&1),float(j>>1))-0.5)*1.5)\n")+(Suns::many ? sunsBlock()+kTorchGlsl+sunsAir(kAir) : std::string(kAirBlock)+kTorchGlsl+kAir)+crystalsGlsl();
+        return "uniform sampler2D "+t(0)+","+t(1)+","+t(2)+";\n#define AIR_TRANS "+t(0)+"\n#define AIR_MULTI "+t(1)+"\n#define AIR_SKY "+t(2)+"\n#define AIR_FAR "+(lean ? "4" : "6")+"\n#define AIR_RIM "+(lean ? "8" : "20")+(lean ? "\n#define SHADE_TAPS 1\n#define SHADE_AT(j) vec2(0.)\n" : "\n#define SHADE_TAPS 4\n#define SHADE_AT(j) ((vec2(float(j&1),float(j>>1))-0.5)*1.5)\n")+(Suns::many ? sunsBlock()+kTorchGlsl+sunsAir(kAir) : std::string(kAirBlock)+kTorchGlsl+kAir)+std::string("#define ROUND_UP normalize(aEye.xyz)\n#define ROUND_ON aGround.w\n")+kRoundGlsl+crystalsGlsl();
     }
-    std::string error() const { return drawTrans_.error()+drawMulti_.error()+drawSky_.error(); }
+    std::string error() const { return drawTrans_.error()+drawMulti_.error()+drawSky_.error()+drawRound_.error(); }
     void shutdown(gfx::Device& dev) { drop(dev,trans_); drop(dev,multi_); drop(dev,sky_); drop(dev,next_); }
 private:
     Block at_{};
     void marks() { at_.hot.w=(knee_ ? 1.f : 0.f)+half_*.1f; }
     bool fresh_=false, knee_=false; float half_=0;
     float drawn_=0;
+    bool round_=false; int age_=0; std::array<float,6> seen_{};      // the picture of what stands round the eye: it is there, frames since, the eye and the star it was drawn for
     int side_=0, levels_=0;                     // of the squares of the clouds, 0: none
     gfx::TextureHandle trans_, multi_, sky_, next_;
     template<class V> static float4 pack4(const V& v, double k, double w) { return {float(double(v.x)*k),float(double(v.y)*k),float(double(v.z)*k),float(w)}; }
     /// The three shaders are the same for every body: built once, kept for all that come. Anew for each world they held the page for a fifth of a second.
     static bool draws(gfx::Device& dev, const std::string& head) {
         static gfx::Device* made=nullptr; if (made==&dev && drawSky_.valid()) return true;
-        drawTrans_={}; drawMulti_={}; drawSky_={}; made=&dev;
-        return drawTrans_.init(dev,"air transmittance",{head+kTrans,3,3}) && drawMulti_.init(dev,"air many times scattered",{head+kMulti,3,3}) && drawSky_.init(dev,"air sky light",{head+kSky,3,3});
+        drawTrans_={}; drawMulti_={}; drawSky_={}; drawRound_={}; made=&dev;
+        return drawTrans_.init(dev,"air transmittance",{head+kTrans,3,3}) && drawMulti_.init(dev,"air many times scattered",{head+kMulti,3,3}) && drawSky_.init(dev,"air sky light",{head+kSky,3,3}) && drawRound_.init(dev,"what stands round the eye",{head+kRound,3,3});
     }
-    static inline Program drawTrans_, drawMulti_, drawSky_;
+    static inline Program drawTrans_, drawMulti_, drawSky_, drawRound_;
 
     static constexpr const char* kAir=R"(
 // The disc round a black hole as a lamp (disc() above): how much of its light comes from a way `d`, a steradian; pole: of the disc; blur: radians. Seen almost from its edge: a bar before the
@@ -164,7 +191,7 @@ vec3 airPhD(float c){ const vec3 g=vec3(.926,.941,.953), w=vec3(.535,.622,.739);
 vec3 airSun(float r,float mu){ return aSun.rgb*airTrans(r,mu); }
 vec3 airSky(float mu){ return textureLod(AIR_SKY,vec2(mu*.5+.5,0.),0.).rgb+aTint.w*vec3(.72,.82,1.); }      // its lowest rows; over them lie the squares of the clouds
 vec2 cloudOpen(vec3 p){ if(aRoofMap.x<=0.) return vec2(1.,0.); vec2 g=vec2(dot(p,aRoofX.xyz)+aRoofX.w,dot(p,aRoofY.xyz)+aRoofY.w); float e=max(abs(g.x),abs(g.y)), k=0.; if(aRoofMap.z>1.5&&e>.96){ g*=aRoof.x; e*=aRoof.x; k=1.; } if(e>=.98) return vec2(1.,0.);
-  vec4 m=textureLod(AIR_SKY,vec2((g.x*.5+.5+k)/aRoofMap.z,(4.+(g.y*.5+.5)*aRoofMap.y)/(4.+aRoofMap.y)),0.); float h=(length(p+aEye.xyz)-aSize.x-aRoof.y)*aRoof.z;      // over the cloud that shades this ray there is no shade
+  vec4 m=textureLod(AIR_SKY,vec2((g.x*.5+.5+k)/aRoofMap.z,(28.+(g.y*.5+.5)*aRoofMap.y)/(28.+aRoofMap.y)),0.); float h=(length(p+aEye.xyz)-aSize.x-aRoof.y)*aRoof.z;      // over the cloud that shades this ray there is no shade
   return mix(vec2(1.,0.),m.rg,(1.-smoothstep(m.b-m.a,m.b+m.a,h))*aRoofMap.x*(1.-smoothstep(.80,.96,e*(k>0.||aRoofMap.z<1.5?1.:0.)))); }
 // What comes scattered from the clouds has no direction: it reaches into the shadow of a tree too, half of it past what stands around.
 float cloudLit(vec3 p,float lit){ if(aRoofMap.x<=0.) return lit; vec2 o=cloudOpen(p*aRoof.w); return lit*o.x+o.y*(.5+.5*lit); }
@@ -196,6 +223,19 @@ void main(){ float mu=vUv.x*2.-1., r=aSize.x+max(vUv.y,.002)*(aSize.y-aSize.x); 
     if(gr){ float c=max(dot(normalize(p+d*e),s),0.); L+=T*airTrans(aSize.x,c)*c*.0795775; } }
   L/=48.; F/=48.; float over=aRay.x*aSize.z*exp(-(r-aSize.x)/aSize.z)+aLost.x*aSize.w*exp(-(r-aSize.x)/aSize.w);
   o=vec4(L/(1.-min(F,vec3(.97)))+mix(aHot.rgb,vec3(aRay.w,aHaze.w,aLost.w),smoothstep(-.12,.35,mu))*(1.-exp(-over)),1.); }
+)";
+    // One texel stands on either side for the way round. The edge of the land is as soft as a texel is high; what lies under it goes from the ground at the feet to what stands there.
+    static constexpr const char* kRound=R"(
+layout(std140) uniform U0 { vec4 rSide[16], rMore[16], rFeet; };
+void main(){ if(rFeet.w>.5){ o=textureLod(AIR_SKY,vec2(vUv.x*64.,4.+vUv.y*24.)/vec2(textureSize(AIR_SKY,0)),0.); return; }
+  float a=(floor(vUv.x*64.)+.5-1.)/62.*6.2831853, t=vUv.y*2.-1., s=sign(t)*t*t; vec3 up=normalize(aEye.xyz), x=aTo.xyz-up*dot(aTo.xyz,up); if(dot(x,x)<1e-6){ x=abs(up.x)<.9?vec3(1.,0.,0.):vec3(0.,1.,0.); x-=up*dot(x,up); } x=normalize(x); vec3 y=cross(up,x), d=normalize((x*cos(a)+y*sin(a))*sqrt(max(1.-s*s,0.))+up*s);
+  float k=mod(a*2.5464791,16.), f=fract(k); int i=int(k)&15, j=(i+1)&15; vec4 side=mix(rSide[i],rSide[j],f), more=mix(rMore[i],rMore[j],f);
+  float r=max(length(aEye.xyz),aSize.x), mu=dot(up,aTo.xyz), soft=max(fwidth(s),.01); vec3 sun=airSun(r,mu), sky=airSky(mu), L, T, c;
+  // Above: the sky, and the clouds where their squares know of any, lit through and from below.
+  airHaze(normalize(d+up*max(.01-s,0.)),1e30,L,T); c=L;
+  if(aRoofMap.x>0.&&s>.03){ float h=length(aEye.xyz)-aSize.x, w=max(aRoof.y-h,0.)/s; vec2 g=cloudOpen(d*w); c=mix(c,(sun*max(mu,0.)*(g.y+.12)+sky*.8)*.31830989,(1.-g.x)*exp(-w/3e4)*step(1.,w)); }
+  float near=smoothstep(side.w-.35,side.w,s); vec3 land=mix(rFeet.rgb*(sun*max(mu,0.)+sky),side.rgb*(sun*more.x+sky),near)*.31830989; airHaze(d,mix(5.,more.y,near*near),L,T); land=land*T+L;
+  o=vec4(mix(land,c,smoothstep(side.w-soft,side.w+soft,s)),1.); }
 )";
     static constexpr const char* kSky=R"(
 void main(){ float mu=vUv.x*2.-1.; vec3 s=vec3(sqrt(max(0.,1.-mu*mu)),mu,0.), p=vec3(0.,aSize.x+2.,0.), E=vec3(0.);

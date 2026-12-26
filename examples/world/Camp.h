@@ -178,7 +178,7 @@ void main(){
   vec3 ground=cSoil.rgb*(v_sun*max(mu,0.)+v_sky), diffuse=v_sun*nl*shade*day+v_sky*(.5+.5*lift)+ground*(.5-.5*lift); deep=mix(1.,smoothstep(-.15,.7,v_own.z),.55*(.5-.5*lift)); diffuse*=mix(.55,1.,deep);
   if(thin>0.) diffuse+=thin*day*v_sun*max(-dot(n,aTo.xyz),0.)*vec3(1.,.93,.80)+thin*.35*v_sky;      // through the cloth
   vec3 F0=mix(vec3(.04),base,metal), h=normalize(v+aTo.xyz); float a=max(rough*rough,.006), a2=a*a, nh=max(dot(n,h),0.), D=a2/(3.14159265*pow(nh*nh*(a2-1.)+1.,2.)), k=a*.5, vis=.25/((nv*(1.-k)+k)*(max(nl,.001)*(1.-k)+k)); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.);
-  vec3 re=reflect(-v,n); float t=dot(re,up), wide=.05+rough*.9; vec3 seen=mix(ground,v_sky*mix(1.5,1.05,smoothstep(0.,.7,t)),smoothstep(-wide,wide,t)), Fs=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
+  vec3 re=reflect(-v,n); float t=dot(re,up), wide=.05+rough*.9; vec3 seen=airRound(re,rough,mix(ground,v_sky*mix(1.5,1.05,smoothstep(0.,.7,t)),smoothstep(-wide,wide,t))), Fs=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
   vec3 c=base*(1.-metal)*diffuse+seen*Fs*mix(.5,1.,deep)+v_sun*3.14159265*min(D*vis,60.)*F*nl*shade*day;
   // After dark: lamps, lit panes, the greenhouse from inside, and what falls from the lamps on the walls round the yard.
   if(night>0.){ vec3 warm=vec3(1.,.72,.42); c+=base*(1.-metal*.6)*warm*night*.030*smoothstep(6.,.5,v_own.z)*(.6+.4*lift); if(s==3) c+=warm*night*.55*(.7+.3*speck(q*5.)); if(s==7) c+=vec3(1.,.80,.78)*night*.11*(.6+.4*smoothstep(3.,.4,v_own.z)); if(s==1) c+=warm*night*.012; }

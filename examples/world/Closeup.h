@@ -298,7 +298,7 @@ vec3 raised(vec3 N,float h,vec2 more){ vec3 dx=dFdx(vP), dy=dFdy(vP), r1=cross(d
 vec3 raised(vec3 N,float h){ return raised(N,h,vec2(0.)); }
 float seen(float size,float px){ return 1.-smoothstep(.14,.42,px/size); }      // details smaller than two pixels go
 float shine(vec3 N,vec3 V,float rough){ vec3 h=normalize(V+w_sun.xyz); float a=rough*rough, nh=max(dot(N,h),0.), nl=max(dot(N,w_sun.xyz),0.), nv=max(dot(N,V),.05), d=nh*nh*(a*a-1.)+1., k=(rough+1.)*(rough+1.)*.125; return a*a/(d*d)*(.04+.96*pow(1.-max(dot(V,h),0.),5.))*nl/(4.*(nl*(1.-k)+k)*(nv*(1.-k)+k)); }
-vec3 mirrored(vec3 N,vec3 V,vec3 up,float rough){ vec3 R=reflect(-V,N); float f=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(N,V),0.),5.); return vSky*mix(.18,1.,smoothstep(-.25,.35,dot(R,up)))*f; }
+vec3 mirrored(vec3 N,vec3 V,vec3 up,float rough){ vec3 R=reflect(-V,N); float f=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(N,V),0.),5.); return airRound(R,rough,vSky*mix(.18,1.,smoothstep(-.25,.35,dot(R,up))))*f; }
 float cell(vec2 p,int s,out float id){ ivec2 c=ivec2(floor(p)); float a=9., b=9.; ivec2 w=c; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ ivec2 q=c+ivec2(i,j); vec2 d=vec2(q)+.15+.7*vec2(dice(q,s),dice(q,s+7))-p; float l=dot(d,d); if(l<a){ b=a; a=l; w=q; } else b=min(b,l); } id=dice(w,s+13); return sqrt(b)-sqrt(a); }
 )";
     static constexpr const char* kLeafFs=R"(
