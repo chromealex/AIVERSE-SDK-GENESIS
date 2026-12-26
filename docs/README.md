@@ -60,6 +60,7 @@ Labels:
 | A people that settles: places, growth, eras from the first fire to ships, plans of its towns, roads between them | `src/Nation.h` | experimental | [nations.md](nations.md) *RU* |
 | From star to star slower than light, and the wave of a people over the galaxy | `src/Starflight.h`, `src/Farship.h`, `src/Diaspora.h` | experimental | [starfaring.md](starfaring.md) |
 | The look of its houses and towns, from huts to a city over a whole planet | `examples/world/Abodes.h` | experimental | [folk-houses.md](folk-houses.md) *RU* |
+| Where the houses of a town stand: streets, places, paths, fields | `examples/world/Lots.h` | experimental | [lots.md](lots.md) *RU* |
 | Everyday life of a settlement: a day for everybody, carriers, smoke, sounds, all of it in the viewer | `examples/world/Settlers.h` | experimental | [town-life.md](town-life.md) *RU* |
 | What houses are built of: rock, earth, plants, ores and paints of the planet itself | `src/Fabric.h`, `examples/world/AbodeFabric.h` | experimental | [building-stuffs.md](building-stuffs.md) |
 | What the pieces of a wall measure and what weather and years do to them | `src/Wear.h` | experimental | [wear.md](wear.md) *RU* |
