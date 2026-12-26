@@ -5,6 +5,7 @@
 // All of them lie in one small picture of numbers. Its upper part is a table: a lattice of half a metre, the same again every 64 m, with up to eight
 // prints in a cell, so a pixel looks at those beside it and at no others. The oldest give way to new ones.
 // Heights are left out: a print counts at the sphere of the planet under it, so it stays in its place when finer ground is drawn.
+#include "../planet/Soil.h"
 #include "../planet/Tile.h"
 #include "engine/gfx/Gfx.h"
 #include <algorithm>
@@ -24,9 +25,10 @@ public:
     static constexpr double kCell=.5, kLattice=64, kReach=1.72, kSlack=.1, kLoose=1.18;        // metres; kReach: of a half width, the end of the rim; kSlack: metres round it that the shader looks along a slanted ray; kLoose: snow gives way round a foot, the hollow is so much wider
     static constexpr double kFar=110, kGap=30, kTrail=16;                  // metres: nobody farther from the eye leaves any; a longer way between two pictures was not walked; how long a trail somebody has who is met on the snow
 
-    struct Foot { double aside=0, ahead=0, wide=.05, length=.05, phase=0; };      // of a body of size 1: the middle of its sole when it stands, half widths of the sole, the middle of its time on the ground, in cycles
-    /// How deep a foot goes into deep snow, metres: a light body on wide feet hardly, a tall one up to the ankle.
-    static double depth(double wide, double leg) { return std::clamp(std::min(wide*1.5,leg*.15),.012,.2); }
+    struct Foot { double aside=0, ahead=0, wide=.05, length=.05, phase=0, down=.6; };      // of a body of size 1: the middle of its sole when it stands, half widths of the sole, the middle of its time on the ground and how long that is, in cycles
+    /// How deep a foot goes into snow, metres: a light body on wide feet hardly, a heavy one down to the ground under it (Soil.h). newtons: the most it bears; wide, length: half widths of its sole.
+    // GIVEN(snow-lies): it is 20 cm thick and holds back a leg at two fifths of its length; by the snowfall of the place.
+    static double depth(double newtons, double wide, double length, double leg) { return std::clamp(planet::Soil::snow().sinks(newtons,planet::kPi*wide*length,std::min(wide,length)),.012,std::max(.012,std::min(.2,leg*.4))); }
 
     explicit Prints(bool phone=false) : most_(phone ? kFew : kMost), data_(std::size_t(kSide)*(kTable+kRows)*4,0.f), dirty_(std::size_t(kTable+kRows),true) { all_.resize(std::size_t(most_)); }
     /// Once a frame before the feet of that frame.

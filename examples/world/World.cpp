@@ -1251,7 +1251,7 @@ public:
             std::erase_if(march.renews,[](const auto& r) { return r.at>1e29; }); dirty=true;
         }
         listen(b,all); if (settlers.body()==near) std::erase_if(all,[&](const Beast& o) { return settlers.away(near,o.dir*R)<=0; });      // no herd grazes between houses
-        all.insert(all.end(),folk.begin(),folk.end()); herd->show(here || !folk.empty() ? near : -1,std::move(all));
+        all.insert(all.end(),folk.begin(),folk.end()); if (near>=0) herd->pull=extra[std::size_t(near)].gravity; herd->show(here || !folk.empty() ? near : -1,std::move(all));
         if (!(lean && cosmos.on())) for (int k:fauna->wishes()) pageAnimal(b,k);      // behind the film of the Universe a phone brings only the animals the film leads: another kind took the page 150 MB while it was unpacked and 40 for good
         if (!rules.asks().empty() || seeking) dirty=true;
         return here && !list.empty();
