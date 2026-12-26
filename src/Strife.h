@@ -33,6 +33,11 @@ inline double wins(double a, double b) { return a/std::max(a+kHome*b,1e-9); }
 /// Share of what the other has built that so many burn.
 inline double burns(const Host& by, double there, double people) { return std::min(.7,fighters(by)*there*(150+by.watts)*3.15e7*kBurn/(std::max(people,1.)*kHeadJ)); }
 
+// GIVEN(arsenal): a tenth of the work of all who fight goes into what gives the most at a blow, and it is kept for twenty years; of what a great blast gives a tenth breaks houses, for near by it breaks them many times over; half of those die whose houses go in an instant. Counts of the arsenals and of the two cities of 1945.
+inline constexpr double kArms=.1, kKept=20, kBreaks=.1, kUnder=.5;
+/// Share of the other's houses that go at one blow. bursts: joules that a year of work lays up in nuclei. It flies over walls and hosts, so who is the stronger does not matter, and both have it.
+inline double flash(const Host& by, double bursts, double people) { return bursts>0 ? std::min(.7,fighters(by)*std::max(by.hand,1.)*kArms*kKept*bursts*kBreaks/(std::max(people,1.)*kHeadJ)) : 0; }
+
 enum class Ends : std::uint8_t { Peace, Gives, War };
 /// prize: work a year that could be taken, over the years they look ahead; costA, costB: of a fight; thinksA, thinksB: how likely each holds it that A wins.
 struct Quarrel { double prize=0, costA=0, costB=0, thinksA=0, thinksB=0; };
