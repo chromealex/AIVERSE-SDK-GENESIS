@@ -40,7 +40,7 @@ struct Lands {
     struct Alive { plague::Germ g; std::array<double,kLands> safeNot{}, never{}, hard{}, last{}; std::array<bool,kLands> on{}; int id=0; };      // safeNot: share who can still catch it; never: who never had it: it is they who die of it; last: ill at a time in the last years; hard: how much of what it kills they have grown out of
     std::vector<barter::Border> borders; std::array<std::array<double,barter::kGoods>,kLands> rich{}; std::array<int,kLands> realm{}; std::array<std::array<double,plague::kMedia>,kLands> compared{}; std::array<double,kLands> split{}, scar{}; std::array<bool,kLands> knew{}; std::array<double,kLands> tied{};      // scar: share lost to an illness, as they remember it; tied: the year a land last joined, was taken or broke away
     std::vector<std::array<double,2>> guess; std::vector<double> foe, tried; std::vector<Alive> germs; std::vector<barter::Way> ways; barter::Settled dealt; std::array<std::array<double,kLands>,kLands> days{}, holds{}; Luck luck{1}; int age=0, born=0; std::array<double,kLands> area{}; double load=20, foodKg=1.7, patience=23, lives=70, gravity=1; int bodies=1, keeps=1; bool rooted=false; Met* met=nullptr; std::vector<char> open;
-    choice::Lands lands; society::Who who; std::array<society::Ground,kLands> soil{}; std::array<society::Living,kLands> lives_{}; std::array<society::Prey,kLands> prey{}; std::vector<double> robbed; int ages=0;      // how each land feeds its people now (Society.h); robbed: the year of the last raid over a border
+    choice::Lands lands; society::Who who; std::array<society::Ground,kLands> soil{}; std::array<society::Living,kLands> lives_{}; std::array<society::Prey,kLands> prey{}; std::array<double,kLands> camp{}, missing{}; std::vector<double> robbed; int ages=0;      // how each land feeds its people now (Society.h); robbed: the year of the last raid over a border
 
     /// map: the lands as they lie (Chart.h); without it a ring of them is drawn.
     Lands(const choice::Home& home, std::uint64_t seed, Met* m, const chart::Map* map=nullptr) : met(m), lands(home.lands), who(home.who) {
@@ -112,23 +112,45 @@ struct Lands {
     // GIVEN(again): of children who die of what is always there, three in four would not have grown up anyway, or others are born in their place.
     static constexpr double kAgain=.25; std::vector<double> march;
 
-    /// Who feeds better by taking from the next land than from his own (Society.h): small companies do it, whether or not anybody rules at home. One who rules both lands does not let them.
-    // GIVEN(edge): those who rob and those who are robbed live a hundred kilometres apart at a border, robbers go no farther than five days, and half of what they take is spoilt.
+    /// Who feeds better by taking from the next land than from his own (Society.h): small companies do it, whether or not anybody rules at home. One who rules both lands does not let them. What ends it is reckoned too:
+    ///   emptiness   the nearest camp of the others is as far off as so few people live apart; nobody goes farther than his food lasts, or than the booty is worth.
+    ///   walls       who stays at home and loses more than a wall costs builds one.
+    ///   peace       is kept while it is worth more than what could be taken: the raids of the others and the dealings that would end. But a broken word falls on one of all who could have broken it: the more small ones live within reach, the less a promise is worth.
+    ///   hunger      whose own land fails him has less to leave behind.
+    ///   mothers     those who go do not bear. Of a people who loses them as many children are born as before, and in a generation their places are taken; who loses mothers loses the children too.
+    // GIVEN(bearers): of ten who fall in raids one could have borne.
+    // GIVEN(spoilt): half of what robbers take is eaten or lost on the way.
+    // GIVEN(wall): a hundred square metres of village for each, a wall of three cubic metres for a metre, two and a half dug in a day; it lasts twenty years, and before it one is worth two (on the home ground already half as many again: three to one).
     template<class Lose> void rob(const Asked& in, std::array<Got,kLands>& out, Row& row, const std::array<strife::Host,kLands>& hosts, double all, const Lose& lose) {
-        constexpr double kEdgeKm=100, kDays=5, kKeeps=.5; const auto L=[&](int i) -> const Side& { return in.lands[std::size_t(i)]; };
-        if (ages++%20==0) for (std::size_t i=0;i<std::size_t(kLands);++i) { const auto& s=in.lands[i]; const double knows=s.level[std::size_t(Skill::Living)]; soil[i]=lands(s.rain,s.warmC,knows); lives_[i]=society::living(soil[i],who,knows>=1); auto w=who; w.eats=lives_[i].eats; prey[i]=society::prey(society::land(soil[i],w),society::body(w,soil[i]),lives_[i].found,w,soil[i]); }
+        constexpr double kKeeps=.5, kBear=.1, kWall=2, kWallDays=3/2.5*35.4/20; const auto L=[&](int i) -> const Side& { return in.lands[std::size_t(i)]; };
+        if (ages++%20==0) for (std::size_t i=0;i<std::size_t(kLands);++i) { const auto& s=in.lands[i]; const double knows=s.level[std::size_t(Skill::Living)]; soil[i]=lands(s.rain,s.warmC,knows); lives_[i]=society::living(soil[i],who,knows>=1); auto w=who; w.eats=lives_[i].eats; const auto b=society::body(w,soil[i]); prey[i]=society::prey(society::land(soil[i],w),b,lives_[i].found,w,soil[i]); camp[i]=lives_[i].found.lives ? lives_[i].found.way.n*society::heads(lives_[i].found.year,b) : 1; }
+        const double grows=1-dmath::exp(-in.dt/(lives*.35)); std::array<double,kLands> falls{}; const auto fall=[&](int i, double share) { falls[std::size_t(i)]+=share; };
+        const auto arms=[](const strife::Host& h) { return std::max(h.hand,1.)*(1+h.metal); };
+        struct Gone { int e, i, j; double takes, needMJ; society::Taking t; }; std::vector<Gone> gone;
         for (std::size_t e=0;e<borders.size();++e) if (open[e] && borders[e].gap<=0 && realm[std::size_t(borders[e].a)]!=realm[std::size_t(borders[e].b)]) {
-            struct Side_ { society::Taking t; double takes=0, needMJ=0; }; std::array<Side_,2> two; for (int turn=0;turn<2;++turn) { const int i=turn ? borders[e].b : borders[e].a, j=turn ? borders[e].a : borders[e].b; const auto a=std::size_t(i), c=std::size_t(j); if (!lives_[a].found.lives || !lives_[c].found.lives || L(i).people<1 || L(j).people<1) continue;
-                auto w=who, v=who; w.eats=lives_[a].eats; v.eats=lives_[c].eats; const auto b=society::body(w,soil[a]); const auto arms=[](const strife::Host& h) { return std::max(h.hand,1.)*(1+h.metal); };
+            struct Robs { society::Taking t; double takes=0, needMJ=0, nets=0, keeps=0, reach=0; }; std::array<Robs,2> two;
+            for (int turn=0;turn<2;++turn) {
+                const int i=turn ? borders[e].b : borders[e].a, j=turn ? borders[e].a : borders[e].b; const auto a=std::size_t(i), c=std::size_t(j); if (!lives_[a].found.lives || !lives_[c].found.lives || L(i).people<1 || L(j).people<1) continue;
+                auto w=who, v=who; w.eats=lives_[a].eats; v.eats=lives_[c].eats; const auto b=society::body(w,soil[a]); auto own=lives_[a].found; own.year.eats*=std::clamp(L(i).eats/L(i).people,.1,1.);
                 auto p=prey[c]; p.force*=arms(hosts[c])*std::sqrt(std::max(split[a],1.)/std::max(split[c],1.));      // whom one word can call together stands behind every village
-                auto& q=two[std::size_t(turn)]; q.needMJ=b.needMJ; q.t=society::raids(w,b,lives_[a].found,p,kEdgeKm,society::dealing(w,v,b,lives_[a].found,lives_[c].found,kEdgeKm),L(j).people/L(i).people,society::forceOf(w,soil[a])*arms(hosts[a])); if (!q.t.pays) continue;
-                const double far=std::max(b.kmDay*1.6,b.rides)*kDays, near_=std::min(1.,far/std::sqrt(area[c]/1e6)), from=std::min(1.,far/std::sqrt(area[a]/1e6)); q.takes=std::min({q.t.share*L(i).people*from/kKeeps,p.spare*L(j).people*near_,L(j).eats*.25}); }
-            // Where each robs the other, both only lose by it. Those who obey one word can promise peace and keep it, the others go on.
-            if (two[0].t.pays && two[1].t.pays) for (int turn=0;turn<2;++turn) two[std::size_t(turn)].takes*=1-1/std::max(1.,split[std::size_t(turn ? borders[e].b : borders[e].a)]);
-            for (int turn=0;turn<2;++turn) { const int i=turn ? borders[e].b : borders[e].a, j=turn ? borders[e].a : borders[e].b; const auto a=std::size_t(i), c=std::size_t(j); const auto& t=two[std::size_t(turn)].t; const double takes=two[std::size_t(turn)].takes; if (takes<=1e-6*L(j).people) continue;
-                out[a].food+=takes*kKeeps; out[c].food-=takes; row.robbed+=takes/std::max(all,1.);
-                if (t.ends==strife::Ends::War) { const double went=takes*two[std::size_t(turn)].needMJ*365/std::max(t.each*t.days,1e-9); lose(i,std::min(went*society::kFalls*2*(1-t.wins)/L(i).people,.01)*in.dt); lose(j,std::min(went*society::kFalls*2*t.wins/L(j).people,.01)*in.dt); if (in.year-robbed[e]>60) say({in.year,What::Raids,i,j}); robbed[e]=in.year; }
-                else { if (in.year-tried[e]>60) say({in.year,What::Gives,j,i}); tried[e]=in.year; } } }
+                const double apart=std::sqrt(camp[c]*area[c]/1e6/L(j).people), fast=std::max(b.kmDay*1.6,b.rides), deals=society::dealing(w,v,b,own,lives_[c].found,apart); auto& q=two[std::size_t(turn)]; q.needMJ=b.needMJ;
+                const auto go=[&](const society::Prey& at) { q.t=society::raids(w,b,own,at,apart,deals,L(j).people/L(i).people,society::forceOf(w,soil[a])*arms(hosts[a]),strife::fighters(hosts[a])/std::max(split[a],1.)); const double lasts=std::min(b.loadMJ/b.needMJ,q.t.each*q.t.days/std::max(q.t.own,1e-9)); q.reach=std::max(lasts-1,0.)*fast*.5; q.takes=0; if (!q.t.pays || q.reach<apart) return;
+                    const double near_=std::min(1.,q.reach/std::sqrt(area[c]/1e6)), from=std::min(1.,q.reach/std::sqrt(area[a]/1e6)); q.takes=std::min({q.t.share*L(i).people*from/kKeeps,p.spare*L(j).people*near_,L(j).eats*.25}); };
+                go(p); const double hurt=q.takes/std::max(L(j).people*std::min(1.,q.reach/std::sqrt(area[c]/1e6)),1e-9);      // of a year's food, for those who live near enough
+                if (q.takes>0 && lives_[c].found.way.home && v.eats!=society::Eats::herds && hurt*365>kWallDays*10/std::sqrt(std::max(camp[c],1.))) { p.force*=kWall; go(p); }
+                q.nets=q.takes*kKeeps*(1-std::min(q.t.own/std::max(q.t.each,1e-9),1.)); q.keeps=L(i).people*std::min(1.,q.reach/std::sqrt(area[a]/1e6))*deals/b.needMJ+(dealt.roads.empty() ? 0 : dealt.roads[e].gain*.5/std::max(L(i).hand,1.));
+            }
+            // Peace between two who speak for their own: so many others who do not obey them could have done it.
+            const auto many=[&](int by, double reach) { const auto n=std::size_t(by); const double round=1.57*reach*reach; return std::max(1.,std::min(round*L(by).people/(area[n]/1e6)/std::max(camp[n],1.),round/(area[n]/1e6/std::max(split[n],1.)))); };
+            const auto holds_=[&](int turn) { const auto &q=two[std::size_t(turn)], &r=two[std::size_t(1-turn)]; if (q.takes<=0) return true; const int by=turn ? borders[e].b : borders[e].a; return (r.takes+q.keeps)*patience>q.nets*many(by,q.reach); };
+            if (holds_(0) && holds_(1)) continue;
+            for (int turn=0;turn<2;++turn) if (two[std::size_t(turn)].takes>1e-6*L(turn ? borders[e].a : borders[e].b).people) { const auto& q=two[std::size_t(turn)]; gone.push_back({int(e),turn ? borders[e].b : borders[e].a,turn ? borders[e].a : borders[e].b,q.takes,q.needMJ,q.t}); } }
+        // Nobody can be robbed twice of the same beast, and nobody is away more than all the time: many robbers share what there is to take, many robbed share the robbers.
+        std::array<double,kLands> lost{}, got{}; for (const auto& g:gone) lost[std::size_t(g.j)]+=g.takes; for (auto& g:gone) { const auto c=std::size_t(g.j); g.takes*=std::min(1.,std::max(prey[c].spare*L(g.j).people,1e-9)/lost[c]); got[std::size_t(g.i)]+=g.takes*kKeeps; } for (auto& g:gone) g.takes*=std::min(1.,L(g.i).people*g.t.share/std::max(got[std::size_t(g.i)],1e-9));
+        for (const auto& g:gone) { const int i=g.i, j=g.j; const auto a=std::size_t(i), c=std::size_t(j), e=std::size_t(g.e); const auto& t=g.t; const double takes=g.takes; out[a].food+=takes*kKeeps; out[c].food-=takes; row.robbed+=takes/std::max(all,1.);
+            if (t.ends==strife::Ends::War) { const double went=takes*g.needMJ*365/std::max(t.each*t.days,1e-9); fall(i,std::min(went*society::kFalls*2*(1-t.wins)/L(i).people,.01)*in.dt); fall(j,std::min(went*society::kFalls*2*t.wins/L(j).people,.01)*in.dt); if (in.year-robbed[e]>60) say({in.year,What::Raids,i,j}); robbed[e]=in.year; }
+            else { if (in.year-tried[e]>60) say({in.year,What::Gives,j,i}); tried[e]=in.year; } }
+        for (int i=0;i<kLands;++i) { const auto n=std::size_t(i); const double back=missing[n]*grows, others=falls[n]*(1-kBear); if (falls[n]>0) lose(i,falls[n]); out[n].dead-=std::min(others,back); missing[n]+=others-back; }
     }
     void contend(const Asked& in, std::array<Got,kLands>& out, Row& row) {
         const double dt=in.dt, watts=in.watts; const auto L=[&](int i) -> const Side& { return in.lands[std::size_t(i)]; }; const auto alive=[&](int i) { return L(i).people*(1-std::min(out[std::size_t(i)].dead,.9)); }; double all=0; for (const auto& s:in.lands) all+=s.people;
