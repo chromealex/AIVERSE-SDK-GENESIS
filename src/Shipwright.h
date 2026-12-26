@@ -59,7 +59,7 @@ struct Bill { double joules=0, work=0, lift=0, voyage=0, crew=0, trip=0; };     
 struct Choice { Drive drive=Drive::Steam; Source source=Source::Light; Hull hull=Hull::Steel; Weight weight=Weight::None; Home home=Home::None; Down down=Down::Burn; bool brake=false; double ve=0, days=0, closed=0, shield=0, lot=0; int engine=0; };      // days: one way; closed: share of air, water and food that goes round; shield: kg/m2, worked out; lot: kg a landing craft takes down; engine: place in Yard::engines
 struct Ship {
     bool can=false; const char* why=""; int blame=-1; Choice is; Bill bill; std::vector<Part> parts;
-    double dry=0, wet=0, propellant=0, speed=0, power=0, dose=0, spin=0;      // blame: which choice made it impossible, in the order of Choice, -1: all of it together; kg empty; kg as it leaves; m/s; W of the drive; Sv there and back; m: from the middle of the turn to the floor
+    double dry=0, wet=0, propellant=0, speed=0, power=0, dose=0, spin=0, rate=0;      // rate: rad/s if not three rounds a minute; blame: which choice made it impossible, in the order of Choice, -1: all of it together; kg empty; kg as it leaves; m/s; W of the drive; Sv there and back; m: from the middle of the turn to the floor
     double part(Part::Kind k) const { double m=0; for (const auto& p:parts) if (p.kind==k) m+=p.mass; return m; }
     const Part* find(Part::Kind k) const { for (const auto& p:parts) if (p.kind==k) return &p; return nullptr; }
 };

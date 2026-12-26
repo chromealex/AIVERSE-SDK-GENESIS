@@ -73,7 +73,7 @@ def gas(id, name, au, mass, radius, colour):
 
 
 # Where the ridger of Zyb lives: latitude and longitude of the middle of each ring; the button leads to the first.
-RINGS = [[-27.018, 43.775], [-16.399, 32.584], [-26.455, -16.28], [-22.758, -23.775], [-3.057, -141.117], [0.253, -6.546], [-13.317, -123.049], [-10.308, -67.406], [-22.5, -179.264], [-24.872, 15.49]]
+RINGS = [[-18.285, 148.858], [-16.399, 32.584], [-20.501, -80.175], [23.394, -51.079], [-3.057, -141.117], [0.253, -6.546], [-13.317, -123.049], [-10.308, -67.406], [-22.5, -179.264], [-30.185, 174.217]]
 
 # The smelter of Okalina: on the bank inside a bend of its river, below the two falls. turn: which way its boom looks; yard: metres of level rock round it.
 SMELTER = {"lat": -42.290894, "lon": -128.48172, "turn": 180, "yard": 96}
@@ -174,9 +174,9 @@ def melt(n, world):
     n["air"].update(miePermille=2700, mieTint=[1000, 610, 280], dustPermille=300, hazeMicroPerM=55)      # ash of the volcanoes, not dust of the ground
 
 
-# JavaScript keeps 53 bits of a number, so the page would build another planet than the checks. Of these planets the towns were looked at: Vihor keeps its seed as text, the
-# other two carry the number that the page makes of it.
-PAGE_SEED = {"life-vihor": {"seed": "11341461096369591362"}, "life-aera": {"seed": 1753362629165262000}, "life-lethe": {"seed": 4450912626212366000}}
+# genesis_globe writes a long seed as text with the digits a page once made of it, so nobody's planet changes (told() in examples/Globe.cpp). Vihor alone keeps all of its own:
+# its towns were looked at with that one.
+PAGE_SEED = {"life-vihor": {"seed": "11341461096369591362"}}
 # How far the trees stay off the middle of a grove, metres: most of its radius in fauna.json, so that its ragged edge meets the wood.
 GLADES = {"life-aera": 150, "life-nox": 120, "life-grava": 95, "life-lethe": 190, "life-vihor": 135, "life-quartz": 120}
 
@@ -284,6 +284,10 @@ def main():
         for q in r["planets"]:
             if found.get(q["id"]):
                 q["moons"] = found[q["id"]]
+                # The rounded seeds of moons side by side are the same, and so are their continents. Those that nobody had seen before have their whole seed.
+                if q["id"].startswith("life-verna"):
+                    for m in q["moons"]:
+                        m["numbers"]["seed"] = moons.whole_seed(m["id"])
     for s, planets in SYSTEMS:
         for q in planets:
             if m := q.get("living"):

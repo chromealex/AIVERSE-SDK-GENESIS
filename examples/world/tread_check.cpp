@@ -3,6 +3,7 @@
 //   tread_check [--raw] TABLE.json FOLDER [TABLE.json FOLDER ...]      every "file" of a table that has legs, at its "speed"
 //   tread_check [--raw] BODY.glb SPEED                                  one body, .glb or .glb.gz
 // Then the same at the run that Moves.h makes from the walk, and lying down.
+// Sixty pictures a second, or sixteen a step for those that step oftener than four times a second: a leg of three centimetres takes thirty steps a second, and no film of sixty pictures shows where its feet stand.
 // --raw: the clips alone, without Tread.h, to see what it does. --stones: ground strewn with stones as high as a step, which the feet come down on (Rocks.h).
 #include "BodyFile.h"
 #include "Habits.h"
@@ -32,9 +33,10 @@ void run(std::string name, const std::string& path, double speed, bool raw, bool
     int walk=-1, idle=-1; for (int i=0;i<int(m.clips.size());++i) { if (m.clips[std::size_t(i)].name=="Walk") walk=i; if (m.clips[std::size_t(i)].name=="Idle") idle=i; }
     Tread::Rig rig; for (int i=0;i<int(m.nodes.size());++i) Tread::leg(m,i,rig); if (!rig.any() || walk<0) return;
     const auto skin=[&](const auto& take) { for (const auto& p:r.points) for (int c=0;c<4;++c) if (p.weight[c]>0) take(p.at,p.joint[c],double(p.weight[c])); };
-    double top=0; for (const auto& p:r.points) top=std::max(top,double(p.at.y)); Tread::measure(m,rest,&m.clips[std::size_t(walk)],speed,top,skin,rig);
+    double top=0; for (const auto& p:r.points) top=std::max(top,double(p.at.y)); Tread::measure(m,rest,&m.clips[std::size_t(walk)],speed,top,skin,rig); if (!rig.any()) return;      // it crawls, and what looked like a leg drags behind
+    const double picture=std::min(1/60.,double(m.clips[std::size_t(walk)].duration)/16);
     if (race) {
-        std::vector<mat4> at; worldMatrices(m,rest,at); std::vector<quat> own; for (const auto& a:at) own.push_back(rotationOf(a)); const double pace=speed; auto v=Moves::make(m,rest,own,rig,walk,speed,skin); if (rig.legs.size()<2) return; check(v.clip>=0,name+": no run"); if (v.clip<0) return; walk=v.clip; speed=v.speed; rig=v.rig; name+=" runs";
+        std::vector<mat4> at; worldMatrices(m,rest,at); std::vector<quat> own; for (const auto& a:at) own.push_back(rotationOf(a)); const double pace=speed; auto v=Moves::make(m,rest,own,rig,walk,speed,skin); if (rig.legs.size()<2 || rig.ends()) return; check(v.clip>=0,name+": no run"); if (v.clip<0) return; walk=v.clip; speed=v.speed; rig=v.rig; name+=" runs";
         check(speed>pace*1.4 && speed<pace*7,name+": at "+std::to_string(speed)+" m/s after a walk of "+std::to_string(pace));
         if (v.lies()) { std::vector<mat4> w; worldMatrices(m,v.down,w); double high=0; std::vector<double> ys; for (const auto& p:r.points) { float3 q{}; for (int c=0;c<4;++c) if (p.weight[c]>0) q=q+modelSkinJointMatrix(m.skins[0],std::size_t(p.joint[c]),w).transformPoint(p.at)*p.weight[c]; ys.push_back(q.y); high=std::max(high,double(q.y)); } std::sort(ys.begin(),ys.end());
             check(ys[ys.size()/20]>-.18*top && ys[ys.size()/33]<.08*top && high<top*.97,name+": it does not lie on the ground, "+std::to_string(ys[ys.size()/20]/top)+" "+std::to_string(high/top)); }
@@ -43,22 +45,24 @@ void run(std::string name, const std::string& path, double speed, bool raw, bool
     // A foot that is to come down at a given place: the body is led so that it does (World::lead).
     if (!race && rig.legs.size()==4) for (const bool left:{true,false}) {      // a body is led at a walk
         const auto pose=[&](double ph)->const Pose& { static Pose p; p=rest; const auto& c=m.clips[std::size_t(walk)]; aiverse::render::sampleClip(c,float((ph-std::floor(ph))*c.duration),p); return p; }; const auto f=Tread::fall(m,rig,left,false,pose);
+        const bool stilts=rig.ends(); if (stilts && (f.leg<0 || (f.left>0)!=left || f.fore<=0)) continue;      // a body that grew may have all its feet on one side of its middle
         check(f.leg>=0 && (f.left>0)==left && f.fore>0,name+": no forefoot on that side"); if (f.leg<0) continue;
         const Vec up{0,0,1}, way{0,1,0}, flank=planet::cross(up,way); const double stride=speed*m.clips[std::size_t(walk)].duration, at=3; Tread::State st; Pose now; std::vector<mat4> w; Vec first{}; double stood=-1; bool was=true;
-        for (double t=0;t<at+.4*m.clips[std::size_t(walk)].duration;t+=1/60.) { const double walked=(t-at)*speed; const Vec dir=planet::normalize(up+(way*(walked-f.fore)-flank*f.left)*(1/R)); now=pose(f.phase+walked/stride+64); worldMatrices(m,now,w); Tread::Body b{dir,planet::cross(dir,way),way,R,1,0,0,0};
+        for (double t=0;t<at+.4*m.clips[std::size_t(walk)].duration;t+=picture) { const double walked=(t-at)*speed; const Vec dir=planet::normalize(up+(way*(walked-f.fore)-flank*f.left)*(1/R)); now=pose(f.phase+walked/stride+64); worldMatrices(m,now,w); Tread::Body b{dir,planet::cross(dir,way),way,R,1,0,0,0};
             Tread::tread(m,rig,st,b,1,f.phase+walked/stride+64,t,[](Vec, double& h, Vec* n) { h=0; if (n) *n=Vec{0,0,1}; return true; },now,w); const auto& s=st.legs[std::size_t(f.leg)]; if (s.down && !was && std::fabs(t-at)<std::fabs(stood-at)) { stood=t; first=s.hold; } was=s.down; }
         check(std::fabs(stood-at)<.05,name+": the foot does not stand at the time asked for"); check(planet::length(first-up*R)<.06*rig.legs[0].reach,name+": nor at the place");
         // The ground gives way under it by a print's depth: it goes down with it and is not lifted again.
-        st={}; int up_=0; for (double t=0;t<at+.45*m.clips[std::size_t(walk)].duration;t+=1/60.) { const double walked=(t-at)*speed; const Vec dir=planet::normalize(up+(way*(walked-f.fore)-flank*f.left)*(1/R)); now=pose(f.phase+walked/stride+64); worldMatrices(m,now,w); Tread::Body b{dir,planet::cross(dir,way),way,R,1,0,0,0};
+        st={}; int up_=0; for (double t=0;t<at+.45*m.clips[std::size_t(walk)].duration;t+=picture) { const double walked=(t-at)*speed; const Vec dir=planet::normalize(up+(way*(walked-f.fore)-flank*f.left)*(1/R)); now=pose(f.phase+walked/stride+64); worldMatrices(m,now,w); Tread::Body b{dir,planet::cross(dir,way),way,R,1,0,0,0};
             const double soft=.045*rig.legs[0].reach/1.3; Tread::tread(m,rig,st,b,1,f.phase+walked/stride+64,t,[&](Vec, double& h, Vec* n) { h=-soft*std::clamp((t-at)*6,0.,1.); if (n) *n=Vec{0,0,1}; return true; },now,w); if (t>at+.05) up_+=st.legs[std::size_t(f.leg)].own; }
         check(up_==0,name+": the foot comes up again out of its print");
     }
     // The foot: what hangs on its bones alone.
-    std::vector<std::vector<const Read::Point*>> soles; double leg=0;
+    std::vector<std::vector<const Read::Point*>> soles, unders; double leg=0;      // unders: what touches the ground, as Tread.h takes it, also where the foot shares it with the leg
     for (const auto& l:rig.legs) { leg=std::max(leg,l.reach); std::set<int> own; std::vector<int> todo{l.foot}; while (!todo.empty()) { const int n=todo.back(); todo.pop_back(); own.insert(n); for (int c:m.nodes[std::size_t(n)].children) todo.push_back(c); }
-        std::vector<const Read::Point*> all; for (const auto& p:r.points) { float w=0; for (int c=0;c<4;++c) if (own.contains(m.skins[0].joints[std::size_t(p.joint[c])])) w+=p.weight[c]; if (w>.97f) { all.push_back(&p); } }
-        soles.push_back(all); check(!all.empty(),name+": a foot without a sole"); }
-    const Ground hills{{leg},Habits::step(top)}; const auto& clip=m.clips[std::size_t(walk)]; const double stride=speed*clip.duration, turn=std::min(.55,.5*speed/leg), dt=1/60.;
+        std::vector<const Read::Point*> all, most, half; for (const auto& p:r.points) { float w=0; for (int c=0;c<4;++c) if (own.contains(m.skins[0].joints[std::size_t(p.joint[c])])) w+=p.weight[c]; if (w>.97f) all.push_back(&p); else { if (w>.85f) most.push_back(&p); if (w>=.5f) half.push_back(&p); } }
+        if (all.empty()) all=most;      // the skin of a small foot goes over into that of the leg, no place of it is its own alone
+        soles.push_back(all); unders.push_back(half); check(!all.empty(),name+": a foot without a sole"); }
+    const Ground hills{{leg},Habits::step(top)}; const auto& clip=m.clips[std::size_t(walk)]; const double stride=speed*clip.duration, turn=std::min(.55,.5*speed/leg), dt=race ? 1/60. : picture;
     Vec dir{0,0,1}; double yaw=.4, phase=0, blend=1, going=0, slip=0, hang=0, sink=0, jump=0, spent=0, stretch=0, air=0, still=0; int frames=0, planted=0, downs=0, pairs=0; bool walks=false; Tread::State st; Pose now, then; std::vector<mat4> w; std::vector<std::vector<Vec>> before; std::vector<char> was; std::vector<double> gaps, slips; Tread::Body b; Vec root{};
     const double legTime=std::max(6.0,clip.duration*4.0);
     for (double t=0;t<legTime*4;t+=dt,++frames) {       // walks, stands, walks in a curve, stands
@@ -71,8 +75,9 @@ void run(std::string name, const std::string& path, double speed, bool raw, bool
         if (raw) { st.legs.resize(rig.legs.size()); for (std::size_t i=0;i<rig.legs.size();++i) st.legs[i].down=going<.15 || rig.legs[i].down(phase); }
         std::vector<mat4> bones; for (std::size_t i=0;i<m.skins[0].joints.size();++i) bones.push_back(modelSkinJointMatrix(m.skins[0],i,w));
         std::vector<std::vector<Vec>> feet(rig.legs.size()); std::vector<char> down; const std::size_t n=rig.legs.size();
-        for (std::size_t i=0;i<n;++i) { double low=1e9; for (const auto* p:soles[i]) { float3 q{}; for (int c=0;c<4;++c) if (p->weight[c]>0) q=q+bones[std::size_t(p->joint[c])].transformPoint(p->at)*p->weight[c];
-                const Vec at=ax.root+ax.side*double(q.x)+ax.up*double(q.y)+ax.fore*double(q.z); const double gap=planet::length(at)-R-hills.at(planet::normalize(at)); low=std::min(low,gap); feet[i].push_back(at); }
+        for (std::size_t i=0;i<n;++i) { if (soles[i].empty()) { feet[i]={}; down.push_back(st.legs[i].down); continue; } double low=1e9; const auto place=[&](const Read::Point& p, double& gap) { float3 q{}; for (int c=0;c<4;++c) if (p.weight[c]>0) q=q+bones[std::size_t(p.joint[c])].transformPoint(p.at)*p.weight[c];
+                const Vec at=ax.root+ax.side*double(q.x)+ax.up*double(q.y)+ax.fore*double(q.z); gap=planet::length(at)-R-hills.at(planet::normalize(at)); return at; };
+            for (const auto* p:soles[i]) { double gap=0; feet[i].push_back(place(*p,gap)); low=std::min(low,gap); } for (const auto* p:unders[i]) { double gap=0; place(*p,gap); low=std::min(low,gap); }
             const auto& l=rig.legs[i]; double least=1e9; if (t>1) for (std::size_t k=0;k<feet[i].size();++k) least=std::min(least,planet::length(feet[i][k]-before[i][k])); down.push_back(st.legs[i].down); stretch=std::max(stretch,planet::length(Tread::point(w[std::size_t(l.c)])-Tread::point(w[std::size_t(l.a)]))/l.reach);
             if (t>1 && down[i]) { ++planted; gaps.push_back(low/leg); if (was[i]) slips.push_back(least/leg); }
             if (t>1) { jump=std::max(jump,least/leg); air+=!down[i]; downs+=1; if (!down[i] && !st.legs[(i+1)%n].down && going<.02 && n>2) ++pairs; } }
@@ -86,7 +91,7 @@ void run(std::string name, const std::string& path, double speed, bool raw, bool
     }
     if (!raw) {     // finer ground arrives under a standing body: it is up there at once, not wading in it
         const double lift=.6*leg, was=b.height; const auto raised=[&](Vec d, double& h, Vec* up) { const bool there=hills(d,h,up); h+=lift; return there; };
-        for (int i=1;i<=10;++i) { now=rest; worldMatrices(m,now,w); Tread::tread(m,rig,st,b,0,phase,10+legTime*4+i*dt,raised,now,w); }
+        for (int i=1;i<=int(std::lround(1/(6*dt)));++i) { now=rest; worldMatrices(m,now,w); Tread::tread(m,rig,st,b,0,phase,10+legTime*4+i*dt,raised,now,w); }
         check(std::fabs(b.height-was-lift)<.12*leg,name+": the body stays in ground that was drawn anew");
     }
     std::sort(gaps.begin(),gaps.end()); std::sort(slips.begin(),slips.end()); const auto part=[](const std::vector<double>& v, double p) { return v.empty() ? 0 : v[std::size_t(p*double(v.size()-1))]; };

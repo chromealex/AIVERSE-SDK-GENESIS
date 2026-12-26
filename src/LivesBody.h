@@ -22,10 +22,10 @@ inline minds::Shape sized(minds::Shape m, double massKg, Role role) {
     const double brain=std::clamp(std::pow(k,-.45),.70,1.45); m.dome=std::min(m.dome*brain,m.axis ? .26 : .30); m.eye*=std::clamp(std::pow(k,-.30)/std::sqrt(brain),.75,1.15); m.clear*=std::clamp(1-.25*big,.6,1.);
     switch (role) {
     case Role::mother: m.wide*=1+.16*std::min(big,1.); m.deep*=1+.20*std::min(big,1.); break;
-    case Role::breeder: { const double q=std::min(big,.6); m.wide*=1+.60*q; m.deep*=1+.70*q; if (m.axis) m.length*=1+.8*q; else m.waist=std::min(1.05,m.waist*1.05); m.arm*=.85; m.harness=false; m.pouches=0; m.cloak=0; m.speed*=.3; break; }
-    case Role::father: if (big>0) { m.wide*=1+.10*big; m.armThick*=1+.55*big; m.arm*=1+.12*big; if (m.crests) m.crest*=1+1.1*big; if (m.sac>0) m.sac*=1+.7*big; if (m.shell>0) m.shell=std::min(1.2,m.shell*(1+.4*big)); if (!m.crests && !m.drums && m.leaves==0 && m.rock<=0) { m.crests=3; m.crest=.13*(1+.9*big); } } else { m.wide*=1-.10*std::min(1.,small); m.deep*=1-.12*std::min(1.,small); if (m.still) { m.still=false; m.legKind=2; m.speed=.35*std::sqrt(m.heightM); m.clear=std::max(m.clear,.12); } m.clear*=1+.18*std::min(1.,small); m.pouches=std::min(m.pouches,1); if (m.beards) m.beard*=1.25; } break;
-    case Role::guard: m.armThick*=1.35; m.arm*=1.08; m.wide*=1.10; if (m.axis && m.shell<=0 && m.rock<=0) m.shell=.8; m.plates=std::max(m.plates,.6); m.harness=m.shell<=0; m.cloak=0; m.pouches=0; m.beads=false; break;
-    case Role::nurse: m.wide*=.90; m.deep*=.90; m.cloak=0; m.harness=false; m.pouches=1; m.bands=true; m.crest*=.6; break;
+    case Role::breeder: { const double q=std::min(big,.6); m.wide*=1+.60*q; m.deep*=1+.70*q; if (m.axis) m.length*=1+.8*q; else m.waist=std::min(1.05,m.waist*1.05); m.arm*=.85; m.speed*=.3; break; }
+    case Role::father: if (big>0) { m.wide*=1+.10*big; m.armThick*=1+.55*big; m.arm*=1+.12*big; if (m.crests) m.crest*=1+1.1*big; if (m.sac>0) m.sac*=1+.7*big; if (m.shell>0) m.shell=std::min(1.2,m.shell*(1+.4*big)); if (!m.crests && !m.drums && m.leaves==0 && m.rock<=0) { m.crests=3; m.crest=.13*(1+.9*big); } } else { m.wide*=1-.10*std::min(1.,small); m.deep*=1-.12*std::min(1.,small); if (m.still) { m.still=false; m.legKind=2; m.speed=.35*std::sqrt(m.heightM); m.clear=std::max(m.clear,.12); } m.clear*=1+.18*std::min(1.,small); if (m.beards) m.beard*=1.25; } break;
+    case Role::guard: m.armThick*=1.35; m.arm*=1.08; m.wide*=1.10; if (m.axis && m.shell<=0 && m.rock<=0) m.shell=.8; m.plates=std::max(m.plates,.6); m.guards=1; break;
+    case Role::nurse: m.wide*=.90; m.deep*=.90; m.tends=1; m.crest*=.6; break;
     default: break; }
     return m; }
 
@@ -44,7 +44,7 @@ inline minds::Shape starved(minds::Shape m) { m.wide*=.84; m.deep*=.82; m.waist*
 /// The young in a place of its own, at the end of that part of its life.
 inline minds::Shape young(const minds::Shape& m, const Stage& s, std::uint64_t seed) {
     detail::Dice d{seed^0x7a11ull^(std::uint64_t(s.place)<<8)}; minds::Shape o; o.present=true; o.seed=m.seed; o.home=s.place==Place::water || s.place==Place::seabed ? minds::Home::seabed : s.place==Place::air ? minds::Home::air : minds::Home::land; o.craft=m.craft; o.ways=m.ways;
-    o.arms=2; o.armKind=m.armKind==3 ? 3 : 2; o.tips=3; o.arm=.20; o.armThick=.022; o.fan=1.1; o.armAt=.3; o.belts=0; o.pouches=0; o.beads=o.bands=o.harness=false; o.cloak=0; o.gloss=1; o.eyes=std::clamp(m.eyes,2,4); o.eye=.17; o.eyeOut=.85; o.eyeUp=.06; o.lid=.75; o.pupil=m.pupil; o.mouth=.11; o.low=-.20; o.smile=1.2; o.core=m.core; double fill=.5;
+    o.arms=2; o.armKind=m.armKind==3 ? 3 : 2; o.tips=3; o.arm=.20; o.armThick=.022; o.fan=1.1; o.armAt=.3;  o.gloss=1; o.eyes=std::clamp(m.eyes,2,4); o.eye=.17; o.eyeOut=.85; o.eyeUp=.06; o.lid=.75; o.pupil=m.pupil; o.mouth=.11; o.low=-.20; o.smile=1.2; o.core=m.core; double fill=.5;
     switch (s.place) {
     case Place::water: { const double k=d.in(0,1), t=d.in(0,1); o.axis=1; o.legs=0; o.lift=.35; o.clear=0; o.waist=1; o.pitch=.50; o.arm=.42; o.armThick=.055; o.armAt=.2; o.speed=.8; o.high=d.in(.66,.84); o.gills=d.in(0,1)<.30 ? 0 : 2+int(d.in(0,2.99)); fill=3.;
         if (k<.34) { o.deep=d.in(.40,.46); o.wide=o.deep*d.in(1.0,1.25); o.dome=d.in(.42,.50); o.length=d.in(.55,.95); o.tail=d.in(1.8,3.2); o.snout=0; o.swims=d.in(.35,.65); o.arm=d.in(.18,.34); }                      // a ball with a tail: it filters what drifts by

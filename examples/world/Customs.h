@@ -21,7 +21,7 @@ enum class Aim : std::uint8_t { Sleep, Work, Meal, Meet, Rest, Shelter, Flee, De
 
 struct Customs {
     int rounds=1, share=1;              // sleeps in one day of the planet; share: one in so many sleeps in a night, the others wake
-    bool relay=false, noon=false, night=false;      // relay: a third is always asleep; noon: they sleep when the star is highest; night: they live in the dark
+    bool relay=false, noon=false, night=false, both=false;      // both: from noon into the small hours; relay: a third is always asleep; noon: they sleep when the star is highest; night: they live in the dark
     Speech speech=Speech::Call; Figure figure=Figure::Rings; std::array<double,3> light{.35,.75,1};      // light: of those who speak with it
     double apart=1;                     // metres between two who speak, for a body like ours
 
@@ -29,7 +29,7 @@ struct Customs {
     static Customs of(const aiverse::genesis::kindred::Traits& t, const aiverse::genesis::nation::Ways& ways, double dayHours, bool locked) {
         Customs c; const std::uint64_t s=t.seed^0xc057ull; const double own=std::clamp(24*std::pow(std::max(t.massKg,5.)/66,.16),14.,36.);
         if (locked || dayHours>400) c.relay=true; else if (dayHours>own*1.6) c.rounds=std::max(2,int(std::lround(dayHours/own))); else if (dayHours<own*.62) c.share=std::clamp(int(std::lround(own/std::max(dayHours,1.))),2,4);
-        c.night=!t.day; c.noon=!c.relay && c.rounds==1 && c.share==1 && !c.night && t.warmC>24;
+        c.both=t.both(); c.night=!t.day && !c.both; c.noon=!c.relay && c.rounds==1 && c.share==1 && !c.night && t.warmC>24;
         c.speech=ways.talk;
         c.apart=c.speech==Speech::Flash ? 2.6 : c.speech==Speech::Roots ? 1.5 : c.speech==Speech::Thrum ? .72 : 1.25; using Shape=aiverse::genesis::nation::Shape; const double f=dice(s,2);      // as their towns lie, mostly
         c.figure=c.relay || ways.shape==Shape::Terraces ? (f<.6 ? Figure::Rows : Figure::Crescent) : ways.shape==Shape::Spiral ? Figure::Spiral : ways.shape==Shape::Pit || ways.shape==Shape::Web ? Figure::Rings : f<.45 ? Figure::Spiral : f<.65 ? Figure::Rings : Figure::Crescent;
@@ -37,7 +37,7 @@ struct Customs {
     }
     /// What one is about. hour: 0..24 of the planet's day, 12 with the star highest; day: which day; who: the number of the person; early: hours before the others.
     Aim aim(double hour, std::int64_t day, std::uint32_t who, double early=0, bool young=false) const {
-        double h=hour*rounds; h=std::fmod(h+early+(night ? 12 : 0)+(relay ? 8.*(who%3) : 0)+96,24.); const bool wake=share>1 && (std::uint64_t(day+(hour>12))+who/3)%std::uint64_t(share)!=0;
+        double h=hour*rounds; h=std::fmod(h+early+(night ? 12 : both ? 18 : 0)+(relay ? 8.*(who%3) : 0)+96,24.); const bool wake=share>1 && (std::uint64_t(day+(hour>12))+who/3)%std::uint64_t(share)!=0;
         if (noon) { if (h<3.4 || (h>=10.6 && h<15.4)) return Aim::Sleep; if (h<4.6 || (h>=15.4 && h<16)) return Aim::Meal; if (h<10.6) return Aim::Work; if (h<20) return young && h>18.5 ? Aim::Rest : Aim::Work; return h<21.6 ? Aim::Meet : young ? Aim::Sleep : Aim::Rest; }
         if (share>1 && !wake && (h<9 || h>=19)) return Aim::Sleep;      // who sleeps this night sleeps long
         if (h<5.6 || h>=(young ? 20.4 : 21.6)) return wake && !young ? (h>23 || h<4 ? Aim::Work : Aim::Rest) : Aim::Sleep; if (h<6.6 || (h>=12 && h<13)) return Aim::Meal; if (h<17.4) return Aim::Work; return h<19 ? Aim::Meet : Aim::Rest;
