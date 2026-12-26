@@ -86,7 +86,8 @@ struct Life {
     double walk=0, run=0, swim=0, fly=0;          // m/s, 0: cannot
     double oxygenW=0;                           // the most its lungs, gills or skin can feed, W
     double costJkgm=0;                          // to move a kilogram a metre the way it mostly moves
-    double matureY=0, spanY=0, young=0, youngKg=0;    // years to grow up and to live, young a year, mass of a newborn
+    double matureY=0, spanY=0, young=0, youngKg=0;    // years to grow up and to live, young a year, mass of a young one when its parents stop feeding it
+    double fedY=0, atOnce=1;                    // years its parents raise it, from the egg on, and how many they raise at a time
     double perKm2=0; double brainKg=0;
 };
 
