@@ -1338,6 +1338,12 @@ target_include_directories(spin PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(spin PRIVATE Threads::Threads)
 add_test(NAME spin COMMAND spin)
 
+# The hall, the vats and the water of a late town as matter for the scene (examples/world/LaterWorks.h, docs/later.md).
+add_executable(later_works tests/LaterWorks.cpp)
+target_include_directories(later_works PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(later_works PRIVATE Threads::Threads)
+add_test(NAME later_works COMMAND later_works)
+
 # Roofs that a net of forces shapes (src/Hall.h, docs/hall.md).
 add_executable(hall tests/Hall.cpp)
 target_include_directories(hall PRIVATE "${CMAKE_SOURCE_DIR}/src")
