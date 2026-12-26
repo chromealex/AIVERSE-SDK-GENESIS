@@ -318,12 +318,13 @@ struct Mover {
     // A run with both feet of a diagonal in step and all of them in the air between: feet stand still while they
     // are down, as in the walk. Speed by the length of the legs under this gravity; the heavy ones only hurry.
     double run() {
+        for (const auto& c:b.clips) if (c.name=="Run") return c.speed;      // reckoned from its weight and its legs (Paces.h)
         if (legs.empty() || g.plan==creature::Plan::upright) return 0;
         const creature::Clip* walk=nullptr;
         for (const auto& c:b.clips) if (c.name=="Walk") walk=&c;
         if (!walk) return 0;
         const bool round=g.plan==creature::Plan::radial, heavy=g.pillar>.7;
-        const double stands=g.legs<=1 ? .58 : round ? .66 : g.legs==2 ? .62 : g.legs==3 ? .58 : .70;
+        const double stands=walk->duty>0 ? walk->duty : g.legs<=1 ? .58 : round ? .66 : g.legs==2 ? .62 : g.legs==3 ? .58 : .70;
         const double duty=heavy ? .52 : g.legs>2 || round ? .48 : .36;
         const double reach=walk->seconds*stands*g.speed*(heavy ? 1.15 : round ? 1.2 : 1.35);
         const double v=g.speed*(heavy ? 1.9 : round || g.legs>2 ? 2.4 : 3.4), seconds=reach/duty/v;

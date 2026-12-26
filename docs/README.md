@@ -62,6 +62,7 @@ Labels:
 | Everyday life of a settlement: a day for everybody, carriers, smoke, sounds, all of it in the viewer | `examples/world/Settlers.h` | experimental | [town-life.md](town-life.md) *RU* |
 | What houses are built of: rock, earth, plants, ores and paints of the planet itself | `src/Fabric.h`, `examples/world/AbodeFabric.h` | experimental | [building-stuffs.md](building-stuffs.md) |
 | Real places of the Earth against the model that finds buildings: where it comes to what people built there, where not | `examples/world/cells_earth.cpp` | experimental | [earth-houses.md](earth-houses.md) *RU* |
+| What a planet is made of: elements, rocks, soil, ores and the walls they give, from its star, weight and light | `src/Lithos.h`, `src/LithosStuff.h` | experimental | [lithos.md](lithos.md) *RU* |
 | What a people can make on its planet and why, what can never be there and what stands in for it | `src/Craftwork.h`, `src/Metals.h` | experimental | [nations.md](nations.md) *RU* |
 | What digging costs a people and what the ground bears; pits, heaps and houses in the ground | `src/Dig.h`, `examples/world/Diggings.h` | experimental | [digging.md](digging.md) *RU* |
 | How a people brings water to its fields, by physics alone; what it costs at any place and when it pays | `src/Watering.h`, `examples/world/Waterings.h` | experimental | [watering.md](watering.md) *RU* |
@@ -69,6 +70,7 @@ Labels:
 | What a people hangs at its star: form, stuff and matter found by weighing, share of the light by years | `src/StarWork.h` | experimental | [star-work.md](star-work.md) *RU* |
 | A people that weighs by itself what to build, and why it stops | `src/Choice.h`, `src/Weigh.h` | experimental | [choice.md](choice.md) *RU* |
 | Stages of a history out of what a people did, with no list of ages | `src/Course.h` | experimental | [course.md](course.md) *RU* |
+| The tree of discoveries of a people, read off its history | `src/Discoveries.h` | experimental | [discoveries.md](discoveries.md) *RU* |
 | Houses a people comes to by itself, from the first shelter to a town | `src/Shelter.h` | experimental | [shelter.md](shelter.md) *RU* |
 | How lore is handed on and lost, how land tires, why towns fall | `src/Lore.h`, `src/Decline.h` | experimental | [lore.md](lore.md) *RU* |
 | Dealing, illness, war and joining between the lands of a planet | `src/Among.h`, `src/Chart.h`, `src/Barter.h`, `src/Plague.h`, `src/Strife.h` | experimental | [among.md](among.md) *RU* |
@@ -86,6 +88,7 @@ Labels:
 | Where all ways of building meet: each brings matter, one reckoning weighs it | `src/Ways.h` | experimental | [ways.md](ways.md) *RU* |
 | Found houses drawn out, widened, bent and set beside themselves, as long as it pays | `src/Reshape.h` | experimental | [ways.md](ways.md) *RU* |
 | Which machines stand in every house, which are shared, and the place they ask for | `src/Workplace.h` | experimental | [ways.md](ways.md) *RU* |
+| What a building is for: what stays in the house, what gets a roof of its own and with what | `src/Purpose.h` | experimental | [purpose.md](purpose.md) *RU* |
 | A village of different houses: forms that are nearly as good share its people | `src/Medley.h` | experimental | [ways.md](ways.md) *RU* |
 | Wood and stalks round a settlement: growth, felling for fires and houses, the walk for the next load | `src/Woods.h` | experimental | [woods.md](woods.md) *RU* |
 | Of what size to cut what is laid: dried mud, burnt clay, stone, turf, snow | `src/Pieces.h` | experimental | [pieces.md](pieces.md) *RU* |

@@ -1,5 +1,6 @@
 // The houses of a people, looked for on the computer of whoever flies there: the searches of src/Shells.h and, where no skin stands, of src/Frames.h in a worker of the page (homes-worker.js), a few trials at a time.
 // A module of its own, so that the workers of the ground stay free. Nothing here knows the scene: a house goes out as the bytes of src/Mass.h, and behind them those of src/Raised.h where it was raised out of poles and sheets.
+#include "DwellBody.h"
 #include "ShelterSite.h"
 #include "AbodeMass.h"
 #include "Cells.h"
@@ -13,7 +14,7 @@
 
 using namespace aiverse::genesis; namespace gw=genesis::world;
 namespace {
-struct People { std::string text; double to=0; gw::ShelterSite at; std::unique_ptr<means::People> all; }; std::unique_ptr<People> people; std::string name;
+struct People { std::string text, who; double to=0; std::uint64_t fate=0; gw::ShelterSite at; std::unique_ptr<means::People> all; }; std::unique_ptr<People> people; std::string name;
 cells::Site site; cells::Hands hands; int asked=0; std::unique_ptr<frames::Life> raising; std::vector<std::uint8_t> bytes; std::uint64_t luck=0; bool over=false;
 /// A house of one skin: looked for in rough cells, then what has no reason goes, then it is asked again in cells half as wide. Of all that look different one is taken by luck, so that a settlement is not five times the best of them.
 struct Skin { std::unique_ptr<shells::Finder> find; bool spares=false; int most=0; std::vector<shells::Kept> all; std::size_t next=0; shells::Fine fine; bool stands=false; double torn=2, kept=0; std::vector<std::uint8_t> file; } skin;
@@ -42,13 +43,13 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE const char* homes_name(const char* numbers, const char* who) {
     static std::string o; const std::string text(numbers); const auto of=[&](const gw::ShelterSite& at) { o=at.present ? own::key(at.seed,who) : ""; }; if (people && people->text==text) of(people->at); else of(gw::shelterSite(genesis::planet::Json(text))); return o.c_str();
 }
-/// numbers: the JSON of the planet; who: a visitor (Own.h). Under what name a page keeps the houses of their people; empty: nobody lives there.
+/// numbers: the JSON of the planet; who: a visitor (Own.h), whose people have bodies and a history of their own: the houses are for these. Under what name a page keeps the houses of their people; empty: nobody lives there.
 EMSCRIPTEN_KEEPALIVE const char* homes_people(const char* numbers, const char* who) {
-    const std::string text(numbers); drop(); if (!people || people->text!=text) { people.reset(); auto p=std::make_unique<People>(); p->text=text; p->at=gw::shelterSite(genesis::planet::Json(text)); people=std::move(p); } name=people->at.present ? own::key(people->at.seed,who) : ""; return name.c_str();
+    const std::string text(numbers); drop(); if (!people || people->text!=text || people->who!=who) { people.reset(); auto p=std::make_unique<People>(); p->text=text; p->who=who; auto& at=p->at=gw::shelterSite(genesis::planet::Json(text)); p->fate=p->who.empty() ? at.seed : own::seed(at.seed,p->who,own::Of::history); if (at.present && !p->who.empty()) if (const auto b=gw::dwellWho(at,p->who); b.present) gw::dwellBody(at,b.kg,b.heightM); people=std::move(p); } name=people->at.present ? own::key(people->at.seed,who) : ""; return name.c_str();
 }
 /// A try of their own at a house of that year, after homes_people(). Each has luck of its own, stirred: seek::Race steps its dozen beginnings evenly, and tries set apart by the same step would share eleven of them and come to one house. Skins and poles are both weighed by cells::judge() in hours a year. trials: 0 as many as it takes. Seconds for the first year of a people, then none. Returns for how many a house is.
 EMSCRIPTEN_KEEPALIVE int homes_begin(const char* who, double year, int attempt, int trials) {
-    if (!people || !people->at.present) return 0; const auto& at=people->at; if (!people->all || people->to<year) { people->to=std::max(year,300.); people->all=std::make_unique<means::People>(gw::shelterHome(at),at.seed,at.folk,people->to); }
+    if (!people || !people->at.present) return 0; const auto& at=people->at; if (!people->all || people->to<year) { people->to=std::max(year,300.); people->all=std::make_unique<means::People>(gw::shelterHome(at),people->fate,at.folk,people->to); }
     const auto m=people->all->at(year); site=cells::Site{}; site.place=at.place; site.body=at.body; site.time=m.time; site.light=at.work.ground.flux; site.eyes=at.folk.bigEyes*(at.folk.day ? 1 : 3); site.people=std::min(at.folk.band,30); site.have=cells::stuffs(m.hands,site.body.heightM/4.5,site.time.fuelHours,site.soil,site.place.rainMm); pieces::lay(site,m.hands,site.body.heightM/4.5);
     // Skins are also made of what comes about there by itself: grown, bound, frozen, laid down in the sea, spun.
     over=false; luck=own::seed(own::seed(at.seed,who,own::Of::houses),std::to_string(attempt),own::Of::houses); drop(); hands=m.hands; asked=trials; const auto s=shells::site(site,bred::Nature::of(site,at.work.ground,m.hands)); skin.most=trials>0 ? trials : kTrials; skin.spares=attempt%2==1; skin.find=std::make_unique<shells::Finder>(s,shells::block(s),luck,skin.most); return site.people;

@@ -21,6 +21,7 @@
 #include "Kindred.h"
 #include "SkeletonLimbs.h"
 #include "SkeletonTrunk.h"
+#include "Face.h"
 #include "SkeletonSoma.h"
 #include "Thought.h"
 
@@ -28,7 +29,7 @@ namespace aiverse::genesis::becoming {
 using embryo::Genome; using embryo::Small; using descent::Trait; using soma::V;
 
 /// What came of it. from: the kind in the tree; tried, kept: children; hands: chains of the limbs that hold and do not carry; lost: what of a find is gone in the next generation.
-struct People { descent::Kin kin; bool present=false, thinks=false; int from=-1, place=0; thought::No no=thought::No::nobody; Genome genome; Trait trait; soma::Kind kind; thought::Wit wit; soma::Body body; soma::Kind before; double worth=0, was=0, gained=0, kinWorth=0, brings=0; long tried=0, kept=0; std::vector<int> hands; };
+struct People { descent::Kin kin; bool present=false, thinks=false; int from=-1, place=0; thought::No no=thought::No::nobody; Genome genome; Trait trait; soma::Kind kind; thought::Wit wit; soma::Body body; soma::Kind before; double worth=0, was=0, gained=0, kinWorth=0, brings=0; long tried=0, kept=0; std::vector<int> hands; double skull=0; };      // skull: m, 0: a mouth without a jaw (Face.h)
 
 /// GIVEN(stretch): so many children are tried on the last stretch. Descent.h tries some fifty for one kind in the twenty million years that Thought.h gives a paw to become a hand, and leaves its
 /// kinds half done; three thousand is where most stop getting better, and what holds them back then is what holds a kind together (`akin` in people()), not the count.
@@ -150,16 +151,12 @@ inline void shed(People& p) {
     std::vector<int> off; for (const auto& l:p.kind.limbs) { if (l.bears || std::find(p.hands.begin(),p.hands.end(),l.chain)!=p.hands.end()) continue; double kg=0; bool keeps=false; for (const auto& r:p.body.rods) if (r.chain==l.chain) kg+=r.mass; for (const auto& m:p.body.membranes) for (int i:m.rods) keeps|=p.body.rods[std::size_t(i)].chain==l.chain; for (const auto& t:p.body.ground) keeps|=p.body.rods[std::size_t(t.rod)].chain==l.chain; if (!keeps && kg<.01*p.body.mass) off.push_back(l.chain); }
     if (off.empty()) return; const auto out=[&](int chain) { return std::find(off.begin(),off.end(),chain)!=off.end(); }; detail::cut(p.body,[&](int i) { return p.body.rods[std::size_t(i)].order>0 && out(p.body.rods[std::size_t(i)].chain); }); std::erase_if(p.kind.limbs,[&](const soma::Limb& l) { return out(l.chain); }); std::erase_if(p.body.mouth.helpers,out); }
 
-/// A limb with its muscles, senses and sheets to another place.
-template <class In> inline void moved(soma::Body& b, const In& in, V move) {
-    for (std::size_t i=0;i<b.rods.size();++i) if (in(int(i))) { auto& q=b.rods[i]; q.a=q.a+move; q.b=q.b+move; q.centre=q.centre+move; } for (auto& m:b.muscles) { if (in(m.from)) m.start=m.start+move; if (in(m.to)) m.end=m.end+move; } for (auto& q:b.senses) if (in(q.rod)) q.at=q.at+move; for (auto& m:b.membranes) if (std::any_of(m.rods.begin(),m.rods.end(),in)) { for (auto& q:m.edge) q=q+move; for (auto& q:m.rim) q=q+move; } for (auto& t:b.ground) if (in(t.rod)) t.at=t.at+move; }
-
 /// A trunk that took another shape (SkeletonTrunk.h) may have drawn back from limbs that grew on the old one: those that do not stand move in with all that is theirs until their root lies in the flesh again.
 inline void seated(soma::Body& b) {
     for (std::size_t k=0;k<b.rods.size();++k) {
         const auto& r=b.rods[k]; if (r.order!=1 || r.link!=0 || r.parent<0) continue; const int chain=r.chain; const auto in=[&](int i) { return i>=0 && b.rods[std::size_t(i)].chain==chain; }; if (std::any_of(b.ground.begin(),b.ground.end(),[&](const soma::Touch& t) { return in(t.rod); })) continue;
         double least=1e18; V move; for (const auto& t:b.rods) { if (t.order!=0) continue; const V way=t.b-t.a; const double f=std::clamp(soma::dot(r.a-t.a,way)/std::max(soma::dot(way,way),1e-30),0.,1.); const V off=r.a-(t.a+way*f); const double far=soma::len(off); if (far<1e-9) { least=0; break; } const V n=off*(1/far); const double w=t.wideA+(t.wideB-t.wideA)*f, h=t.highA+(t.highB-t.highA)*f, x=soma::dot(n,t.side)/w, y=soma::dot(n,t.up)/h, edge=std::min(1/std::sqrt(std::max(x*x+y*y,1e-30)),std::max(w,h)), out=far-.7*edge; if (out<least) { least=out; move=n*-out; } }
-        if (least<=0) continue; moved(b,in,move); } }
+        if (least<=0) continue; face::shift(b,in,move); } }
 
 /// Two hips do not fit in one place: limbs whose roots overlap step aside, each with all that is theirs, as far as the trunk is wide there. What lies in another limb at rest could not swing past it.
 inline void spaced(soma::Body& b) {
@@ -168,7 +165,14 @@ inline void spaced(soma::Body& b) {
     const auto room=[&](V at) { double best=0; for (const auto& t:b.rods) { if (t.order!=0) continue; const V way=t.b-t.a; const double f=std::clamp(soma::dot(at-t.a,way)/std::max(soma::dot(way,way),1e-30),0.,1.); const V off=at-(t.a+way*f); const double w=t.wideA+(t.wideB-t.wideA)*f, h=t.highA+(t.highB-t.highA)*f, x=soma::dot(off,t.side)/w, y=soma::dot(off,t.up)/h, far=soma::len(off), along=std::sqrt(std::max(0.,far*far-std::pow(soma::dot(off,t.side),2)-std::pow(soma::dot(off,t.up),2)))/std::max(w,h); best=std::max(best,1-std::sqrt(x*x+y*y+along*along)); } return best; };
     for (int round=0;round<24;++round) for (std::size_t i=0;i<all.size();++i) for (std::size_t j=i+1;j<all.size();++j) { auto &p=all[i], &q=all[j]; const V at=b.rods[std::size_t(p.rod)].a+p.by, to=b.rods[std::size_t(q.rod)].a+q.by; V d=to-at; const double far=soma::len(d), want=1.15*(p.wide+q.wide)-far; if (want<=0) continue; d.y=0; d=soma::len(d)>1e-9 ? unit(d) : V{1,0,0}; const V step=d*(.25*want);
             if (room(at-step)>.15) p.by=p.by-step; if (room(to+step)>.15) q.by=q.by+step; }
-    for (const auto& p:all) { if (soma::len(p.by)<=0) continue; const auto in=[&](int i) { return i>=0 && b.rods[std::size_t(i)].chain==p.chain; }; moved(b,in,p.by); } }
+    for (const auto& p:all) { if (soma::len(p.by)<=0) continue; const auto in=[&](int i) { return i>=0 && b.rods[std::size_t(i)].chain==p.chain; }; face::shift(b,in,p.by); } }
+
+/// A hip turns where the thigh leaves the trunk, not at the spine: a limb that swings about a point deep in the body drags the skin round its root with it. So the first rod of every limb begins just under the
+/// skin, and what lies deeper is trunk. GIVEN(hip): at nine tenths of the way out; no more than half of the rod is given up.
+inline void hipped(soma::Body& b) {
+    for (auto& r:b.rods) {
+        if (r.order!=1 || r.link!=0 || r.parent<0) continue; const V a=r.a, way=r.b-r.a; const auto deep=[&](V p) { double least=9; for (const auto& t:b.rods) { if (t.order!=0) continue; const V u=t.b-t.a; const double f=std::clamp(soma::dot(p-t.a,u)/std::max(soma::dot(u,u),1e-30),0.,1.); const V off=p-(t.a+u*f); const double far=soma::len(off), w=t.wideA+(t.wideB-t.wideA)*f, h=t.highA+(t.highB-t.highA)*f; if (far<1e-9) return 0.; const V n=off*(1/far); const double x=soma::dot(n,t.side)/w, y=soma::dot(n,t.up)/h; least=std::min(least,far/std::min(1/std::sqrt(std::max(x*x+y*y,1e-30)),std::max(w,h))); } return least; };
+        double t=0; while (t<.5 && deep(a+way*t)<.9) t+=.02; if (t<=0) continue; r.a=a+way*t; r.wideA+=(r.wideB-r.wideA)*t; r.highA+=(r.highB-r.highA)*t; r.centre=(r.a+r.b)*.5; const auto& up=b.rods[std::size_t(r.parent)]; const V u=up.b-up.a; r.at=std::clamp(soma::dot(r.a-up.a,u)/std::max(soma::dot(u,u),1e-30),0.,1.); } }
 
 /// Hands at rest. Flesh.h holds free limbs as they grew, stretched out; a limb with joints costs least to hold bent, its elbow below it and its end before the body, where the eyes and the mouth are.
 /// Everything fixed to a rod goes with it. GIVEN(rest): the end lies at .72 of the length from the root, half outwards, the rest ahead and down.
@@ -211,7 +215,7 @@ inline People people(const descent::Descent& d, const soma::Tree& tree, const th
     o.present=best.worth>-19; o.genome=best.kin.genome; o.trait=best.kin.trait; o.kind=best.kind; o.kin=*kin; o.kin.genome=o.genome; o.kin.trait=best.kin.trait; o.kin.diet=best.kin.diet; o.wit=best.wit; o.thinks=o.wit.thinks; o.worth=best.worth; o.kinWorth=best.kin.worth; o.brings=best.brings; for (const auto& l:o.kind.limbs) if (thought::spares(o.kind,l) && (l.tips>1 || l.bends) && thought::strength(o.kind,l)>.5 && l.length>.12*std::cbrt(o.kind.mass/1000)) o.hands.push_back(l.chain);
     if (o.hands.empty() || o.wit.grip<kHand) { o.present=o.thinks=false; o.no=thought::No::hands; return o; }
     if (o.wit.bark<kLeastBark) { o.present=o.thinks=false; o.no=thought::No::brain; return o; }
-    o.body=descent::body(d.world,o.place,o.genome); o.body.species=o.from; o.body.parent=o.from; const auto& home=d.world.places[std::size_t(o.place)]; shed(o); { skeleton::Place at; at.g=d.world.g; at.fluid=descent::wet(home.realm) ? 1025 : d.world.air; skeleton::shaped(o.body,at); skeleton::jointed(o.body,at); seated(o.body); spaced(o.body); } skulled(o); rested(o); handed(o,who); footed(o,d.world.g,home.dry); return o; }
+    o.body=descent::body(d.world,o.place,o.genome); o.body.species=o.from; std::copy(o.kin.diet.begin(),o.kin.diet.end(),o.body.life.diet.begin()); o.body.parent=o.from; const auto& home=d.world.places[std::size_t(o.place)]; shed(o); { skeleton::Place at; at.g=d.world.g; at.fluid=descent::wet(home.realm) ? 1025 : d.world.air; skeleton::shaped(o.body,at); skeleton::jointed(o.body,at); seated(o.body); spaced(o.body); o.skull=face::skull(o.body); hipped(o.body); if (o.skull>0) face::lift(o.body); } skulled(o); rested(o); handed(o,who); footed(o,d.world.g,home.dry); return o; }
 
 /// The people of a visitor. A branch that lost its hands on the way, because on its land they were worth less than they cost, is not the one that came to work: then it was another. None of the first six: nobody on this planet.
 inline People arise(const descent::Descent& d, const soma::Tree& tree, const thought::Place& place, std::uint64_t who, long children=0) {

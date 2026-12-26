@@ -27,7 +27,7 @@
 namespace aiverse::genesis::mat {
 using nation::Said;
 enum class Moves : std::uint8_t { Walks, Crawls, Stays, Flies, Swims, Floats };
-/// minds: bodies to one mind; whole: all of them decide and eat as one (docs/hive.md); band: how many know each other as their own; fire: it keeps them warm.
+/// minds: bodies to one mind; whole: a house has one mother, all in it are her children, eat where the food lies and tend it as one; band: how many know each other as their own, of one mother her whole house, and to the next house they are strangers like any other; fire: it keeps them warm.
 struct Folk { double kg=65, foodW=110, wideM=.45, loadKg=22, walkMps=1.3, band=30, people=1000; int minds=1, legs=2; Moves moves=Moves::Walks; bool whole=false, crust=false, basks=false, fire=true, meat=false; };
 /// wind: of an ordinary day; waterKm: to the nearest stream; under: on the floor of the sea.
 struct Place { nation::Ground ground; double starK=5772, windMps=3.6, waterKm=1; bool under=false; };
@@ -51,7 +51,7 @@ inline double ramp(double a, double b, double v) { const double t=std::clamp((v-
 constexpr double kYield=.25, kDigestW=8, kCreepM=12;
 // GIVEN(mat-slime): slime halves what dries off a film; dry skin rubs with half of the weight, slimed with a seventh, as snails and snakes were measured.
 constexpr double kSlime=.5, kDry=.5, kSlid=.15;
-// GIVEN(mat-germs): sixty hours a year ill for bare soft feet on a wet warm film among a thousand strangers; tenders of one mind clean it, as ants do with their fungus, and leave a third.
+// GIVEN(mat-germs): sixty hours a year ill for bare soft feet on a wet warm film among a thousand strangers; a house of one mother cleans it, as ants do with their fungus, and a third is left.
 constexpr double kIll=60;
 // GIVEN(mat-shared): what one feeds others eat too; for every e-fold of strangers over one's own band half a share is lost.
 constexpr double kShared=.5;
@@ -71,7 +71,7 @@ inline Verdict judge(const Folk& f, const Place& p) {
     // What dries off wet ground in a year: light that becomes vapour, more of it in warmth and wind.
     const double dries=p.under ? 0 : light*.5*12.9*std::clamp(.40+.0145*g.warmC,.2,.95)*1.1*(.7+.3*std::min(p.windMps/3.6,3.))*kSlime, rained=p.under ? 1 : std::min(1.,g.rainMm/std::max(dries,1.)), gap=5*std::clamp(900/std::max(g.rainMm,20.),.4,12.)*dries/365;      // gap: mm that dry off between two rains
     if (g.warmC<-1) return no(Why::Cold); if (g.warmC>49) return no(Why::Hot); if (rained<.12) return no(Why::Dry);
-    const bool one=f.whole; const double strangers=std::max(1.,f.people/std::max(f.minds,1)/std::max(f.band,1.)), share=one ? 1 : 1/(1+kShared*dmath::log(strangers)), gut=f.meat ? .35 : f.crust ? .8 : .75, costly=price(f,p);
+    const bool one=f.whole; const double strangers=std::max(1.,f.people/std::max(f.minds,1)/std::max(f.band,1.)), share=1/(1+kShared*dmath::log(strangers)), gut=f.meat ? .35 : f.crust ? .8 : .75, costly=price(f,p);
     const bool walks=f.moves==Moves::Walks, drags=f.moves==Moves::Crawls, rooted=f.moves==Moves::Stays; const double waste=.15*f.foodW, dense=17e6, fresh=1.7e6, leaf=light*fare::kLeaf*std::max(g.grow,.02)*use; const double soft=f.crust ? .3 : 1;
     for (int i=0;i<18;++i) for (int j=0;j<(rooted ? 1 : 7);++j) {
         Verdict v; double wet=rained; const double a=3*pow(1.45,i), x=j ? .25*pow(1.6,j-1)*f.foodW : 0; v.m2=a; v.bringW=x; v.quick=quick; double film=0, fed=0;
@@ -93,7 +93,7 @@ inline Verdict judge(const Folk& f, const Place& p) {
     auto& v=best; v.frontM=kCreepM*quick*v.wet; v.canW=kDigestW*std::min(o2,2.)*quick*std::max(rained,.05);
     // Nobody changes the ground they live on for a hundredth of their year.
     v.any=v.net>.02*kYearH && v.wet>=.15; int top=0, worst=int(Gain::Feeding); for (int i=0;i<int(Gain::Feeding);++i) if (v.hours[std::size_t(i)]>v.hours[std::size_t(top)]) top=i; for (int i=worst;i<kGains;++i) if (v.hours[std::size_t(i)]<v.hours[std::size_t(worst)]) worst=i;
-    if (v.any) v.why=Why(top); else if (rained<.3 || v.wet<.15) v.why=Why::Dry; else if (quick<.13) v.why=g.warmC>38 ? Why::Hot : Why::Cold; else if (!one && strangers>1.5) { Folk all=f; all.whole=true; v.why=judge(all,p).any ? Why::Shared : worst==int(Gain::Footing) ? Why::Footing : worst==int(Gain::Sickness) ? Why::Sickness : Why::Work; } else v.why=worst==int(Gain::Footing) ? Why::Footing : worst==int(Gain::Sickness) ? Why::Sickness : Why::Work;
+    if (v.any) v.why=Why(top); else if (rained<.3 || v.wet<.15) v.why=Why::Dry; else if (quick<.13) v.why=g.warmC>38 ? Why::Hot : Why::Cold; else if (strangers>1.5) { Folk all=f; all.band=f.people; v.why=judge(all,p).any ? Why::Shared : worst==int(Gain::Footing) ? Why::Footing : worst==int(Gain::Sickness) ? Why::Sickness : Why::Work; } else v.why=worst==int(Gain::Footing) ? Why::Footing : worst==int(Gain::Sickness) ? Why::Sickness : Why::Work;
     return v;
 }
 
