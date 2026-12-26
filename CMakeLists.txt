@@ -195,7 +195,7 @@ list(APPEND files Bestiary.h Cloak.h CloakSky.h CloakKin.h CloakSoma.h Abodes.h 
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
 # Any planet as ground to stand on: soil, rust, regolith, basalt, ice; seas; life; suit (ROADMAP 2e).
-list(APPEND files Surface.h Mineral.h)
+list(APPEND files Surface.h Mineral.h Lithos.h)
 # The whole planet as maps, seen from orbit down to the ground (docs/globe.md).
 list(APPEND files Globe.h GlobeFiles.h)
 # Real planets from catalogue values (ROADMAP 2e).
@@ -1569,6 +1569,9 @@ add_test(NAME thrust COMMAND thrust)
 # What a stuff can do out of what holds its atoms, against measured stuffs (src/Bonds.h, docs/derived.md).
 add_executable(bonds tests/Bonds.cpp)
 add_test(NAME bonds COMMAND bonds)
+# What a planet is made of out of its star, weight and light, against rock of the Earth, Mars, Venus, the Moon and Mercury (src/Lithos.h, docs/lithos.md).
+add_executable(lithos tests/Lithos.cpp)
+add_test(NAME lithos COMMAND lithos)
 # Ways off a planet, put together of what holds, what drives and what is thrown back (src/Upways.h, docs/upways.md).
 add_executable(upways tests/Upways.cpp)
 add_test(NAME upways COMMAND upways)
