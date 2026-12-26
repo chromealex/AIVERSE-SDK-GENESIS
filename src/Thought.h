@@ -111,10 +111,13 @@ inline double wants(const Kind& k) {
     if (k.life.restW>0 && !wet(k) && k.realm!=Realm::crowns) for (const auto& l:k.limbs) if (!l.bears && (l.tips>1 || l.bends) && strength(k,l)>.5) return .6;
     switch (k.realm) { case Realm::crowns: case Realm::bed: return 1; case Realm::air: return .6; case Realm::shore: return std::max(.5,k.life.diet[5]); case Realm::open: return 0; default: return .15+.85*std::min(1.,k.life.diet[5]+.5*k.life.diet[7]); } }
 
+/// What is left of a way when the hands are full and fewer than two limbs bear the body, so that it lies on its belly (one alone does not hold it up, as in Descent.h): it cannot push off with them and draws itself up fold by fold, at 8.49 ml of oxygen per g and km against 1.15 for a free crawl and 1.14 for legs (Walton, Jayne & Bennett 1990; Secor et al. 1992). That a load forces it to go so is assumed.
+inline constexpr double kCrawls=1.15/8.49;       // GIVEN(crawls)
+
 /// Whether it can carry a thing and walk: limbs left over, or a pair set free where a fall does not kill. 0..1.
 inline double empty(const Kind& k, const Place& p) {
     int bear=0, spare=0; for (const auto& l:k.limbs) { if (l.bears) ++bear; else if ((l.tips>1 || l.bends) && strength(k,l)>.5) ++spare; } const bool afloat=k.realm==Realm::bed; if (afloat) return bear+spare>3 ? 1 : 0; if (k.realm!=Realm::ground && k.realm!=Realm::shore) return 0;
-    if (spare) return 1; if (bear>=6) return 1; if (bear<4) return 0; return 1-detail::ramp(1.3,2.2,p.G); }      // GIVEN(fall): on two legs up to 1.3 of our weight without harm, never past 2.2; a walking ape pays a tenth more (Sockol et al. 2007)
+    if (bear<2) return spare ? kCrawls : 0; if (spare) return 1; if (bear>=6) return 1; if (bear<4) return 0; return 1-detail::ramp(1.3,2.2,p.G); }      // GIVEN(fall): on two legs up to 1.3 of our weight without harm, never past 2.2; a walking ape pays a tenth more (Sockol et al. 2007)
 
 /// How close neurons lie: as in most beasts, as in monkeys, as in birds (four times closer yet: Olkowicz et al. 2016).
 enum class Pack { loose, close, closest };
