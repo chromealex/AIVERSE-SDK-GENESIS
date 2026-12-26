@@ -27,6 +27,14 @@ inline constexpr double kTame=.25;
 // GIVEN(bred): of the grazers the large kinds weigh twice the usual one, and a tame beast is bred to four times that within some thousands of years; it works a third of a day.
 inline constexpr std::int64_t kBredMass=8000, kBredLength=2000; inline constexpr double kWorks=8*3600;
 
+/// Days of work a year of bare hands for each who is fed. What has to be turned over and reaped grows as the harvest of a square metre shrinks, and the seed has to be left over from it.
+// GIVEN(thirst): of the rain of a year 110 mm go off without having been through a plant (French and Schultz 1984), at 650 mm there is enough; of ten years one is so dry that rain a third and more below the usual falls where it is dry, and who sows has to live through that one too.
+// GIVEN(toil): the ground is turned once a year, a spade deep as in Fare.h; to weed, to reap and to thresh is as much again. 150 kg of seed for a hectare. One who works two hundred and fifty days feeds himself and half another.
+inline constexpr double kDry=.11, kEnough=.65, kSeedJ=.22e6, kToilDays=165;
+inline double rarely(double rainMm) { return rainMm*(1-1.28*.2*std::sqrt(900/std::max(rainMm,50.))); }      // the rain of the driest year of ten
+inline double toils(double rainMm, double flux, double cloud, double living, double hand) {
+    const double wet=std::clamp((rainMm/1000-kDry)/(kEnough-kDry),0.,1.), gives=1361*flux/4*(1-.6*cloud)*fare::kLeaf*3.156e7*fare::eaten(living)*wet-kSeedJ; if (gives<=0) return 1e9; return 110*3.156e7/gives*.15*2e5*2/(fare::kYearHand/365)/std::max(hand,1.);
+}
 /// Fills in what tame beasts and sown ground give; what grows wild is there already. grass: W/m2 of it.
 struct Tamer { double ride=0, pack=0; Beasts beasts; bodyplan::Environment env; double riderKg=65; };
 inline Tamer tamer(const bodyplan::Environment& e, double riderKg, double legM) {
@@ -34,21 +42,21 @@ inline Tamer tamer(const bodyplan::Environment& e, double riderKg, double legM) 
     if (c.rideable) t.ride=double(c.walkMmS)*1e-6*kWorks*1.6; t.pack=std::max(0.,double(c.comfortMg)*1e-6-(c.rideable ? riderKg : 0)); return t;      // walks and trots by turns
 }
 /// W/m2 of seeds and fruit, leaves and grass on land with that rain and warmth.
-inline void feeds(society::Ground& g, const Tamer& t, double seedsW, double leavesW, double grassW, double living) {
+inline void feeds(society::Ground& g, const Tamer& t, double seedsW, double leavesW, double grassW, double living, double hand=1) {
     constexpr double kDay=.0864*1e6; const auto& b=t.beasts; const auto& e=t.env;      // W/m2 into MJ on a square kilometre in a day
     const double green=grassW+leavesW; g.handMJ=seedsW*kDay*kHand; g.leafMJ=green*kDay*kLeaf; g.gameMJ=b.grazerKg>0 ? green*kDay*kKept*(b.warm ? kWarm : kCold)*kGame : 0; g.preyKg=std::max(b.grazerKg,1e-3); g.foeKg=std::max(b.hunterKg,1e-3); g.foes=b.hunterKg>0 ? 1 : .1; g.rideKm=t.ride; g.packKg=t.pack;
     nation::Ground soil; soil.gravityG=double(e.gravity_mg)/1000; soil.warmC=g.meanC; soil.rainMm=g.rainMm; soil.flux=double(e.light_permille)/1000; soil.airPa=double(e.pressure_Pa); soil.oxygenPermille=double(e.oxygen_permille); soil.sea=double(e.ocean_permille)/1000; soil.grass=1; soil.of();
     // Craftwork.h spreads the rain of a whole planet over its lands; here it is known what falls.
     { using S=nation::Ground; const double usual=S::spread(200,700,900); soil.grow*=S::ramp(200,700,g.rainMm)/usual/std::max(std::min(1.,S::spread(200,700,g.rainMm)/usual),1e-9); }
-    const auto sown=fare::field(soil,1e6,1e6,fare::Sown,false,living,100); g.fieldMJ=sown.no==weigh::No::None ? 2*sown.most*100*.0864 : 0; g.herdMJ=b.grazerKg>=.2*t.riderKg ? grassW*kDay*kTame*kKept*(b.warm ? 2*kWarm : kCold) : 0;      // twice: Society.h takes it that half can be had, and Fare.h has done so already
+    const auto sown=fare::field(soil,1e6,1e6,fare::Sown,false,living,100); g.fieldMJ=sown.no==weigh::No::None && toils(rarely(g.rainMm),soil.flux,soil.cloud,living,hand)<=kToilDays ? 2*sown.most*100*.0864 : 0; g.herdMJ=b.grazerKg>=.2*t.riderKg ? grassW*kDay*kTame*kKept*(b.warm ? 2*kWarm : kCold) : 0;      // twice: Society.h takes it that half can be had, and Fare.h has done so already
 }
 /// The same where only the growth of a year is known, g.nppGm2: the shares of grass, leaves and seeds are those of Descent.h, open land where some rain falls, barrens where little does.
-inline void grown(society::Ground& g, const Tamer& t, double living) { const double W=g.nppGm2*1.8e4/3.156e7, open=society::ramp(150,450,g.rainMm); feeds(g,t,W*(.02+.01*open),W*(.01+.01*open),W*(.05+.17*open),living); }
+inline void grown(society::Ground& g, const Tamer& t, double living, double hand=1) { const double W=g.nppGm2*1.8e4/3.156e7, open=society::ramp(150,450,g.rainMm); feeds(g,t,W*(.02+.01*open),W*(.01+.01*open),W*(.05+.17*open),living,hand); }
 /// Any land of the planet by its rain and warmth, for choice::Home::lands.
 inline choice::Lands lands(const bodyplan::Environment& e, double yearDays, double riderKg=65, double legM=.9) {
-    return [t=tamer(e,riderKg,legM),yearDays](double rain, double warmC, double living) {
+    return [t=tamer(e,riderKg,legM),yearDays](double rain, double warmC, double living, double hand) {
         const auto& e=t.env; society::Ground g; g.rainMm=rain; g.meanC=warmC; g.yearDays=yearDays; const double light=double(e.light_permille)/1000, lit=light/(light+.3)*1.3, npp=std::min(3000/(1+dmath::exp(1.315-.119*warmC)),3000*(1-dmath::exp(-.000664*rain)))*lit; g.nppGm2=std::max(npp,1.); const double off=warmC-double(e.temperature_C);
-        society::lean(g,e.locked ? 0 : (e.swing_C>0 ? double(e.swing_C)/10 : 1)*(off>2 ? 2 : off>-12 ? 10 : 16)); if (e.locked) g.cold=false; grown(g,t,living); return g; };
+        society::lean(g,e.locked ? 0 : (e.swing_C>0 ? double(e.swing_C)/10 : 1)*(off>2 ? 2 : off>-12 ? 10 : 16)); if (e.locked) g.cold=false; grown(g,t,living,hand); return g; };
 }
 struct Spot { society::Ground ground; double share=0; const char* name=""; };      // share: of the planet
 /// riderKg, legM: of one of them; living: what they know of living things (Weigh.h). Water and shore are left out: who lives there has no fields or herds that Fare.h knows.
