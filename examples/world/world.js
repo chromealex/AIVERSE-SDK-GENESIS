@@ -773,7 +773,8 @@ async function mount(canvas, o) {
       }
       if (!still() || form && heap(form, a => M._world_settle_form(k, a, form.length))) return; failed.set(k, (failed.get(k) || 0) + 1); if (failed.get(k) < 3) M._world_settle_form(k, 0, 0); else console.warn('form of a house: none');
     };
-    while (still()) { const k = going < (o.lean ? 1 : 2) ? M._world_settle_wants() : -1; if (k >= 0 && seeds[k] && seeds[k].length) { going++; one(k).catch(e => console.warn('form of a house: ' + e.message)).finally(() => { going--; }); } else await new Promise(ok => setTimeout(ok, going ? 60 : 500)); }
+    // Pictures send the forms to the card: with the page hidden there are none, and what is grown would pile up in memory, 40 MB of a city.
+    while (still()) { const k = going < (o.lean ? 1 : 2) && !document.hidden ? M._world_settle_wants() : -1; if (k >= 0 && seeds[k] && seeds[k].length) { going++; one(k).catch(e => console.warn('form of a house: ' + e.message)).finally(() => { going--; }); } else await new Promise(ok => setTimeout(ok, going ? 60 : 500)); }
   };
   const heapText = (s, call) => heap(new TextEncoder().encode(s + '\0'), call);
   /// What goes round the planets as points (Swarm.h): satellites of today's feed or of the snapshot in solar/, and moons without a body of their own.
