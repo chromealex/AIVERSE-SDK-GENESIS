@@ -57,6 +57,7 @@ struct Ride {
     double kg=0, storeKg=0, watts=0, hoverW=0, tipMps=0, noiseW=0, berthM=0, headM=0, standS=0, turnS=0;      // standS: how long it keeps its place taken where it stops; kg: with its riders; watts: on its way; berthM: the place it needs to stand; headM: from nose to nose; turnS: from one load to the next
     double hours=1e9, ridesS=0, waits=0, walks=0, energy=0, keeps=0, takes=0;                   // hours one way costs one of them: all, and out of what
     double lineM=0;                                               // of a line: metres between two of them, and between two stops
+    double gatherM=0;                                             // of one shared by who goes the same way: from how far round they come to it
     bool over=false;                                              // flies over the towers, not between them
 };
 /// For ways of about so many metres: the best of each kind, best first, and what share of them takes each.
@@ -102,7 +103,7 @@ inline Ride weigh(const Place& p, const Load& l, Hold h, Way w, Use u, const Gen
     const double inner=(rows*k>12 ? 1.15 : .78)*t; r.wideM=k*.33*t+.16; r.highM=inner+.14; r.nose=g.nose; if (wheel && w==Way::Ground) r.wideM=std::max(r.wideM,.62*r.highM); /* or it falls over where it turns */ const double e=std::sqrt(r.wideM*r.highM); r.longM=rows*.5*t+g.nose*e; double skin=kPi*e*(rows*.5*t+g.nose*e*.68)+0; const double front=kPi/4*r.wideM*r.highM*1.12;
     // Who is in it. Alone, or for so many one waits and walks: the more, the farther round they are gathered and the more they have to want the same.
     double wait=45, walk=30, stops=0; r.full=1.35; if (u==Use::Own) { r.full=std::min(double(seats),1.35); if (seats>6) return r; }
-    if (u==Use::Same) { r.full=seats*.7; double best=1e30; for (double a=30;a<900;a*=1.3) { const double same=l.ways*.5*kPi*a*a*std::min(1.,a*a/(2*d*d)*2), s=r.full/std::max(same,1e-12)*.5, q=s+2*(2./3)*a/p.walkMps*1.2; if (q<best) { best=q; wait=s; walk=30+2*(2./3)*a/p.walkMps*1.2; } } if (wait>3600) return r; }
+    if (u==Use::Same) { r.full=seats*.7; double best=1e30; for (double a=30;a<900;a*=1.3) { const double same=l.ways*.5*kPi*a*a*std::min(1.,a*a/(2*d*d)*2), s=r.full/std::max(same,1e-12)*.5, q=s+2*(2./3)*a/p.walkMps*1.2; if (q<best) { best=q; wait=s; r.gatherM=a; walk=30+2*(2./3)*a/p.walkMps*1.2; } } if (wait>3600) return r; }
     if (u==Use::Line) { r.full=seats*.55; r.lineM=g.lineM; const double on=l.flows*.5*g.lineM/4; wait=2*(r.full/std::max(on,1e-12))*.5+20; walk=2*.38*g.lineM/p.walkMps+50; /* and once from one line to another */ stops=std::max(0.,d*1.27/g.lineM-1); if (wait>3600 || d<g.lineM*1.5) return r; }
     const bool towers=w==Way::Open && p.towersM>0 && !p.wet; r.over=towers && g.over; const double far=d*(w==Way::Open ? towers && !g.over ? kBetween : 1.03 : 1.27)*(u==Use::Same ? 1.05 : 1), v=g.mps, top=seats*p.kg*1.12;
     // Weights go round in a circle: what bears needs to be borne.
