@@ -98,7 +98,7 @@ public:
         plan_=r.plan; site_=need_.on(town(b)); if (!known(r)) { b.folk=a.folk; built_=a.from; site_=need_.on(town(b)); if (!known(r)) return; } for (auto& m:site_.have) { m.press*=r.press; m.pull*=r.press; m.stiff*=r.stiff; } more_=true;
     }
     bool step(int turns=100) {
-        if (!more_) return true; if (!asked_) { kept_=later::fitted(site_,plan_,luck_+std::uint64_t(round_),kTrials); if (!kept_.any) return !(more_=false); asked_=std::make_unique<later::Question>(site_,kept_.plan,kept_.sum,later::Body(site_,kept_.plan,kept_.sum)); return false; }
+        if (!more_) return true; if (!asked_) { kept_=later::fitted(site_,plan_,luck_+std::uint64_t(round_),kTrials); if (!kept_.any) kept_=later::live(site_,luck_+std::uint64_t(round_),kTrials,4,true,false); /* nothing like it suits them: they begin anew */ if (!kept_.any) return !(more_=false); asked_=std::make_unique<later::Question>(site_,kept_.plan,kept_.sum,later::Body(site_,kept_.plan,kept_.sum)); return false; }
         if (!asked_->go(turns)) return false; const auto v=later::verdict(asked_->said()); asked_.reset(); if (v.stands || !v.asked) { stands_=true; cast(); return !(more_=false); } if (++round_>=4) return !(more_=false); later::doubt(site_,v); return false;      // so small that the body has no cells for it: judge() has said that it bears itself
     }
     bool stands() const { return stands_; }
