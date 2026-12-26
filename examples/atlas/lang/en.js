@@ -7266,6 +7266,8 @@ GENESIS_LANG({
 "Первый спутник":"The first satellite",
 "Паром возит жителей станции домой и обратно. Мест в нём {n}, а паромов {k}: столько нужно, чтобы все могли улететь сразу.":"The ferry takes those who live on the station home and back. It has {n} seats, and there are {k} ferries: so many are needed for all to leave at once.",
 "Тупой конец обгорает о воздух, и после каждого полёта его кладут заново.":"Its blunt end is burnt by the air and is laid anew after every flight.",
-"Тупой конец раскаляется о воздух и сам отдаёт это тепло светом.":"Its blunt end grows red hot in the air and gives that heat off as light.",
-"С него всё началось. Он весит {m} кг и только подаёт сигнал. Длину стержней, {l} см, задала волна, на которой он звучит.":"With it everything began. It weighs {m} kg and only sends a signal. The length of its rods, {l} cm, follows from the wave it sings on."
+"С него всё началось. Он весит {m} кг и только подаёт сигнал. Длину стержней, {l} см, задала волна, на которой он звучит.":"With it everything began. It weighs {m} kg and only sends a signal. The length of its rods, {l} cm, follows from the wave it sings on.",
+"Перед спуском он раскрывает широкий щит и тормозит высоко, где воздух редкий и греет слабее.":"Before the descent it opens a wide shield and brakes high up, where the air is thin and heats it less.",
+"Щит потеет, как кожа: вода уносит жар.":"The shield sweats like skin: water carries the heat away.",
+"Щит раскаляется и сам отдаёт это тепло светом.":"The shield grows red hot and gives that heat off as light."
 });

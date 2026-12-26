@@ -7363,6 +7363,8 @@ GENESIS_LANG({
 "Первый спутник":"Le premier satellite",
 "Паром возит жителей станции домой и обратно. Мест в нём {n}, а паромов {k}: столько нужно, чтобы все могли улететь сразу.":"La navette ramène les habitants de la station chez eux et les remonte. Elle a {n} places, et il y a {k} navettes : ce qu'il faut pour que tous puissent partir en même temps.",
 "Тупой конец обгорает о воздух, и после каждого полёта его кладут заново.":"Son bout arrondi brûle dans l'air, et on le refait après chaque vol.",
-"Тупой конец раскаляется о воздух и сам отдаёт это тепло светом.":"Son bout arrondi rougit dans l'air et rend cette chaleur sous forme de lumière.",
-"С него всё началось. Он весит {m} кг и только подаёт сигнал. Длину стержней, {l} см, задала волна, на которой он звучит.":"Tout a commencé avec lui. Il pèse {m} kg et ne fait qu'émettre un signal. La longueur de ses tiges, {l} cm, vient de l'onde sur laquelle il chante."
+"С него всё началось. Он весит {m} кг и только подаёт сигнал. Длину стержней, {l} см, задала волна, на которой он звучит.":"Tout a commencé avec lui. Il pèse {m} kg et ne fait qu'émettre un signal. La longueur de ses tiges, {l} cm, vient de l'onde sur laquelle il chante.",
+"Перед спуском он раскрывает широкий щит и тормозит высоко, где воздух редкий и греет слабее.":"Avant la descente, elle ouvre un large bouclier et freine très haut, là où l'air est ténu et chauffe moins.",
+"Щит потеет, как кожа: вода уносит жар.":"Le bouclier transpire comme une peau : l'eau emporte la chaleur.",
+"Щит раскаляется и сам отдаёт это тепло светом.":"Le bouclier rougit et rend cette chaleur sous forme de lumière."
 });
