@@ -19,10 +19,14 @@ inline double lamps(const Tale& t) { return devise::numbers(t.life.at(t.until),t
 /// Nobody is held to the calendar of the Earth: who is few on a poor, cold or heavy world comes to engines ten or twenty thousand years later. The whole of it is told, but tools are thought
 /// through only up to the year that is asked for: when one does the work of eighteen, or, if that never comes, when nothing more is learnt.
 // GIVEN(later-span): seventy thousand years at most.
-inline void tell(Tale& t, std::uint64_t seed) {
-    t.story=choice::live(t.home,-10000,60030); t.years=std::make_unique<goods::Years>(t.home,t.story,seed); double engines=1e9, done=-10000; { const auto& all=t.story.years; for (const auto& y:all) { if (engines>1e8 && y.hand>=18) engines=y.year; for (std::size_t i=0;i<y.skill.size();++i) if (y.skill[i]<all.back().skill[i]-.1) done=std::max(done,y.year); } }
+inline void lives(Tale& t) { t.story=choice::live(t.home,-10000,60030); }
+inline void works(Tale& t, std::uint64_t seed) { t.years=std::make_unique<goods::Years>(t.home,t.story,seed); }
+inline void tools(Tale& t) {
+    double engines=1e9, done=-10000; { const auto& all=t.story.years; for (const auto& y:all) { if (engines>1e8 && y.hand>=18) engines=y.year; for (std::size_t i=0;i<y.skill.size();++i) if (y.skill[i]<all.back().skill[i]-.1) done=std::max(done,y.year); } }
     t.ripe=engines<1e8; t.until=std::min(60000.,(t.ripe ? engines : done)+400); t.life=devise::unfold(*t.years,t.frame,-10000,t.until+25); if (t.ripe && lamps(t)<14) { t.until=std::min(60000.,engines+3000); t.life=devise::unfold(*t.years,t.frame,-10000,t.until+25); }
     t.bred.clear(); for (double y=-9900;y<t.until+50;y+=50) t.bred.push_back(means::of(t.home,t.story,t.at.body,y).hands.living>=3 ? (t.bred.empty() ? 0 : t.bred.back()+50) : 0); }
+/// All three, a second or two each: how they lived, what their wares cost, what tools they had.
+inline void tell(Tale& t, std::uint64_t seed) { lives(t); works(t,seed); tools(t); }
 inline Folk folk(const Tale& t, double year) {
     Folk f; f.who=t.who; f.place=t.at.place; f.kg=t.kg; f.walkMps=std::max(.2,t.at.body.walkMps); f.watts=t.at.body.watts; f.light=t.light; f.wingM=t.wingM; f.flyMps=t.flyMps; const auto then=t.years->at(year); const auto n=devise::numbers(t.life.at(year),then,t.frame); const auto m=means::of(t.home,t.story,t.at.body,year);
     { const auto l=hollows::lives(f.who,t.at,t.luck); f.shy=l.shy; f.kin=std::max(4.,3.*l.lodge); f.band=t.band; } f.year=year; f.hand=m.time.hand; f.patience=m.time.patience; f.hotK=n.hotK; f.heatHoursMJ=n.hotK>0 ? n.heatHoursMJ : 0; f.sheetM=n.sheetM; f.liftHoursJ=n.liftHoursJ; f.liftM=n.liftM; f.ropePa=n.ropePa; f.lumenW=n.lumenW; f.rockEase=n.rock; f.living=m.hands.living; f.bred=t.bred[std::size_t(std::clamp(int((year+9900)/50),0,int(t.bred.size())-1))]; f.denseKm2=m.dense;
