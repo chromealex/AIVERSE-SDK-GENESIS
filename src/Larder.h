@@ -1,0 +1,74 @@
+#pragma once
+// GENESIS, the food of a planet as a people would find it: what its own plants give in each of its places, what its own grazers and hunters weigh, whether a tame one of them could carry a rider,
+// what sown ground (Fare.h) and herds would give there. Society.h then says how they live on it. Nothing here is counted on the Earth but the few shares marked GIVEN, which are the same on every planet.
+//
+//   const auto all=larder::places(environment,years); const auto h=larder::home(all,who);      // h.ground, h.living: where most of them can live, and how
+//
+// Places and plants: Descent.h; the beasts: the bodies that cost least there, BodyPlan.h; riding: Mount.h; fields and herds: Fare.h. No engine, no files; the same numbers for the same planet.
+#include "Choice.h"
+#include "Descent.h"
+#include "Fare.h"
+#include "Mount.h"
+#include "Society.h"
+#include <vector>
+
+namespace aiverse::genesis::larder {
+/// Those who eat grass and those who eat them, kg; 0: there are none.
+struct Beasts { double grazerKg=0, hunterKg=0; bool warm=true; mount::Body grazer{}; };
+inline Beasts beasts(const bodyplan::Environment& e) {
+    Beasts b; for (const auto n:{bodyplan::Niche::grazer,bodyplan::Niche::predator}) { const auto p=bodyplan::design(n,e); if (!p.viable) continue; if (p.niche==bodyplan::Niche::grazer) { b.grazerKg=double(p.massMg)*1e-6; b.warm=p.thermo==bodyplan::Thermo::endotherm; b.grazer=mount::body(p,e.gravity_mg); } if (p.niche==bodyplan::Niche::predator) b.hunterKg=double(p.massMg)*1e-6; } return b;
+}
+// GIVEN(one-kind): many kinds eat of the same plants, and each gets about the same (Damuth 1981): of seeds and fruit one gets a three-hundredth, of grass and leaves a tenth, of the flesh of grazers an eighth. To come out of how many kinds there are (Descent.h, a long run).
+inline constexpr double kHand=1./300, kLeaf=.1, kGame=.125;
+// GIVEN(flesh): half of what a grazer eats goes into its blood, and of that a warm body makes a fiftieth into flesh, a cold one a fifth (Humphreys 1979).
+inline constexpr double kKept=.5, kWarm=.02, kCold=.2;
+// GIVEN(tame): half of the grass can be bitten off and grows again, and of that a kept herd gets half, the wild ones the rest; what suckles its young gives as much again in milk as in flesh.
+inline constexpr double kTame=.25;
+// GIVEN(bred): of the grazers the large kinds weigh twice the usual one, and a tame beast is bred to four times that within some thousands of years; it works a third of a day.
+inline constexpr std::int64_t kBredMass=8000, kBredLength=2000; inline constexpr double kWorks=8*3600;
+
+/// Fills in what tame beasts and sown ground give; what grows wild is there already. grass: W/m2 of it.
+struct Tamer { double ride=0, pack=0; Beasts beasts; bodyplan::Environment env; double riderKg=65; };
+inline Tamer tamer(const bodyplan::Environment& e, double riderKg, double legM) {
+    Tamer t; t.beasts=beasts(e); t.env=e; t.riderKg=riderKg; if (t.beasts.grazerKg<=0) return t; mount::Use u; u.gravityMg=e.gravity_mg; u.massPermille=kBredMass; u.lengthPermille=kBredLength; u.riderMg=std::int64_t(riderKg*1e6); u.riderLegMm=std::int64_t(legM*1000); u.loadMg=u.riderMg; const auto c=mount::capacity(t.beasts.grazer,u);
+    if (c.rideable) t.ride=double(c.walkMmS)*1e-6*kWorks*1.6; t.pack=std::max(0.,double(c.comfortMg)*1e-6-(c.rideable ? riderKg : 0)); return t;      // walks and trots by turns
+}
+/// W/m2 of seeds and fruit, leaves and grass on land with that rain and warmth.
+inline void feeds(society::Ground& g, const Tamer& t, double seedsW, double leavesW, double grassW, double living) {
+    constexpr double kDay=.0864*1e6; const auto& b=t.beasts; const auto& e=t.env;      // W/m2 into MJ on a square kilometre in a day
+    const double green=grassW+leavesW; g.handMJ=seedsW*kDay*kHand; g.leafMJ=green*kDay*kLeaf; g.gameMJ=b.grazerKg>0 ? green*kDay*kKept*(b.warm ? kWarm : kCold)*kGame : 0; g.preyKg=std::max(b.grazerKg,1e-3); g.foeKg=std::max(b.hunterKg,1e-3); g.foes=b.hunterKg>0 ? 1 : .1; g.rideKm=t.ride; g.packKg=t.pack;
+    nation::Ground soil; soil.gravityG=double(e.gravity_mg)/1000; soil.warmC=g.meanC; soil.rainMm=g.rainMm; soil.flux=double(e.light_permille)/1000; soil.airPa=double(e.pressure_Pa); soil.oxygenPermille=double(e.oxygen_permille); soil.sea=double(e.ocean_permille)/1000; soil.grass=1; soil.of();
+    // Craftwork.h spreads the rain of a whole planet over its lands; here it is known what falls.
+    { using S=nation::Ground; const double usual=S::spread(200,700,900); soil.grow*=S::ramp(200,700,g.rainMm)/usual/std::max(std::min(1.,S::spread(200,700,g.rainMm)/usual),1e-9); }
+    const auto sown=fare::field(soil,1e6,1e6,fare::Sown,false,living,100); g.fieldMJ=sown.no==weigh::No::None ? 2*sown.most*100*.0864 : 0; g.herdMJ=b.grazerKg>=.2*t.riderKg ? grassW*kDay*kTame*kKept*(b.warm ? 2*kWarm : kCold) : 0;      // twice: Society.h takes it that half can be had, and Fare.h has done so already
+}
+/// The same where only the growth of a year is known, g.nppGm2: the shares of grass, leaves and seeds are those of Descent.h, open land where some rain falls, barrens where little does.
+inline void grown(society::Ground& g, const Tamer& t, double living) { const double W=g.nppGm2*1.8e4/3.156e7, open=society::ramp(150,450,g.rainMm); feeds(g,t,W*(.02+.01*open),W*(.01+.01*open),W*(.05+.17*open),living); }
+/// Any land of the planet by its rain and warmth, for choice::Home::lands.
+inline choice::Lands lands(const bodyplan::Environment& e, double yearDays, double riderKg=65, double legM=.9) {
+    return [t=tamer(e,riderKg,legM),yearDays](double rain, double warmC, double living) {
+        const auto& e=t.env; society::Ground g; g.rainMm=rain; g.meanC=warmC; g.yearDays=yearDays; const double light=double(e.light_permille)/1000, lit=light/(light+.3)*1.3, npp=std::min(3000/(1+dmath::exp(1.315-.119*warmC)),3000*(1-dmath::exp(-.000664*rain)))*lit; g.nppGm2=std::max(npp,1.); const double off=warmC-double(e.temperature_C);
+        society::lean(g,e.locked ? 0 : (e.swing_C>0 ? double(e.swing_C)/10 : 1)*(off>2 ? 2 : off>-12 ? 10 : 16)); if (e.locked) g.cold=false; grown(g,t,living); return g; };
+}
+struct Spot { society::Ground ground; double share=0; const char* name=""; };      // share: of the planet
+/// riderKg, legM: of one of them; living: what they know of living things (Weigh.h). Water and shore are left out: who lives there has no fields or herds that Fare.h knows.
+inline std::vector<Spot> places(const bodyplan::Environment& e, double yearDays, double riderKg=65, double legM=.9, double living=1) {
+    std::vector<Spot> o; const auto w=descent::world(e); const auto t=tamer(e,riderKg,legM);
+    for (const auto& p:w.places) { if (p.realm!=descent::Realm::ground || p.land!=1) continue; const bool bare=std::string_view(p.name)=="barrens"; Spot s; s.name=p.name; s.share=p.share*descent::kLands; auto& g=s.ground; g.yearDays=yearDays; g.meanC=p.C;
+        g.rainMm=1500*(1-(std::string_view(p.name)=="woods" ? 2*p.dry : p.dry)); const double all=p.gives[descent::seeds]/(bare ? .02 : .03)*3.156e7/1.8e4, warm=3000/(1+dmath::exp(1.315-.119*p.C)), there=3000*(1-dmath::exp(-.000664*g.rainMm)), usual=3000*(1-dmath::exp(-.000664*double(e.rain_mm))), here=std::min(warm,there)/std::max(std::min(warm,usual),1e-9); g.nppGm2=std::max(1.,all*here);      // Descent.h has one rain for all of a belt; here the dry places get less and the woods more
+        society::lean(g,p.year); if (p.year<=0) g.cold=false;
+        feeds(g,t,p.gives[descent::seeds]*here,p.gives[descent::leaves]*here,p.gives[descent::grass]*here,living);
+        o.push_back(s); }
+    return o;
+}
+/// Where most of them can live, and how.
+struct Homeland { Spot spot; society::Living living; };
+inline Homeland home(const std::vector<Spot>& all, const society::Who& w, bool tames=false) {
+    Homeland o; double most=0; for (const auto& s:all) { const auto l=society::living(s.ground,w,tames); const double many=l.found.lives ? l.found.perKm2*s.share : 0; if (many>most) { most=many; o={s,l}; } } return o;
+}
+/// A history whose peoples may live by robbing (Among.h): home as Choice.h has it, with the food of its own planet. The planet is read off the ground; its axis is not told there, so the seasons are the usual ones.
+inline choice::Home with(choice::Home home, bool warm=true, society::Eats eats=society::Eats::mixed) {
+    const auto& g=home.ground; bodyplan::Environment e; e.gravity_mg=std::int64_t(g.gravityG*1000); e.pressure_Pa=std::int64_t(g.airPa); e.oxygen_permille=std::int64_t(g.oxygenPermille); e.temperature_C=std::int64_t(g.warmC); e.light_permille=std::int64_t(g.flux*1000); e.ocean_permille=std::int64_t(g.sea*1000); e.rain_mm=std::int64_t(g.rainMm); e.day_hours=std::max<std::int64_t>(1,std::int64_t(g.dayHours));
+    auto& w=home.who; const auto& f=home.folk; w.kg=f.kg; w.grown=f.grown; w.lives=f.lives; w.eggKg=.05*f.kg; w.warm=warm; w.eats=eats; w.still=f.rooted; const double sun=home.sun.gm/starswarm::kSunGM, au=std::max(home.au,1e-3), years=au*std::sqrt(au/std::clamp(sun,.05,20.)); home.lands=lands(e,365.25*years,f.kg); return home;
+}
+} // namespace aiverse::genesis::larder

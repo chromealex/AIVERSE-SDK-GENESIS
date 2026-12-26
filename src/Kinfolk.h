@@ -5,6 +5,7 @@
 //   const auto k=kinfolk::of(in,beasts);      // in: bestiary::Input; beasts: bestiary::make(in), wanted only where wantsBeasts(in)
 //   if (k.traits.present && !k.under) nation::history(land,k.traits);
 #include "Bestiary.h"
+#include "Larder.h"
 #include "Own.h"
 
 namespace aiverse::genesis::kinfolk {
@@ -28,13 +29,14 @@ inline kindred::Traits begun(const bestiary::Input& in, std::uint64_t seed) {
 }
 /// The same throw at every visit, apart from those the body was made of.
 inline double roll(std::uint64_t seed, double a, double b) { creature::Dice d(seed^0x11fe5ull); return d.in(a,b); }
-/// How many keep together, one mother or many, a home or none: out of the land in the middle of their planet and their own bodies (Society.h), as they lived before they sowed.
+/// How many keep together, one mother or many, a home or none: out of the food of their planet (Larder.h) and their own bodies (Society.h), as they lived before they sowed.
 // GIVEN(first-land): the young weigh a twentieth of the grown and are cared for till they are grown; Lives.h reckons both, but wants a map of the planet for it.
 // GIVEN(grove): forty of those who never leave their place stand by one another; to come out of how far their seeds and roots go.
 inline void together(kindred::Traits& t, const bestiary::Input& in, bool digs, bool wings) {
     if (t.rooted) { t.band=40; return; } society::Who w; w.kg=t.massKg; w.eggKg=.05*t.massKg; w.care=1; w.grown=t.grownYears; w.lives=t.lifeYears; w.warm=t.warmBlooded; w.wings=wings; w.digs=digs; w.eats=t.food==kindred::Food::meat ? society::Eats::meat : t.food==kindred::Food::plants ? society::Eats::leaves : society::Eats::mixed;
-    const auto g=society::mean(t.warmC,double(in.planet.env.rain_mm),double(in.planet.tiltTenths)/10,lives::yearDays(in.planet,in.starK)); const auto b=society::body(w); const auto f=society::best(society::land(g,w),b); if (!f.lives) { t.band=4; return; }      // where hands alone could not feed them they began as a few in the best place there was
-    t.band=std::clamp(int(std::lround(f.way.n*society::heads(f.year,b))),4,400); t.oneMother=f.way.one; t.roams=!f.way.home;
+    // The food is that of their own planet, in the place where most of them can live.
+    const auto h=larder::home(larder::places(in.planet.env,lives::yearDays(in.planet,in.starK),w.kg),w); const auto& f=h.living.found; if (!f.lives) { t.band=4; return; }      // where hands alone could not feed them they began as a few in the best place there was
+    t.band=std::clamp(int(std::lround(f.way.n*society::heads(f.year,society::body(w,h.spot.ground)))),4,400); t.oneMother=f.way.one; t.roams=!f.way.home;
 }
 }
 
