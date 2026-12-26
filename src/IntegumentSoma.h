@@ -2,7 +2,9 @@
 // GENESIS: a body that grew and lived through descent (Soma.h) as the bones, muscles and organs the scene draws (Integument.h), with the movements its weight
 // and muscles pay for (Locomotion.h, LocomotionPose.h). Nothing is added that the body does not have: what is only guessed at is said where it is done.
 #include "Integument.h"
+#include "Skeleton.h"
 #include "LocomotionPose.h"
+#include "SkeletonHead.h"
 
 namespace aiverse::genesis::integument {
 
@@ -46,7 +48,7 @@ struct Reader {
         // A claw grows out of the flesh where the rod now ends, forward of it, and its tip rests on the ground.
         for (const auto& t:b.ground) if (t.grip==1) { const auto& r=b.rods[std::size_t(t.rod)]; const double w=.5*(r.wideB+r.highB); const int k=nearest(t.rod,vec(r.b)); const Bone& q=f.bones[std::size_t(k)]; const V way=unit(vec(r.b-r.a)); const V flat{way.x,0,way.z}; V d=unit(len(flat)>.2 ? flat : V{0,0,1}); const V root=q.b+d*(q.rb*.55)-V{0,q.rb*.25,0}; const double l=w*2.2, fall=std::clamp((root.y-t.at.y)/l,0.,.8); d=unit(d*std::sqrt(1-fall*fall)-V{0,fall,0}); f.horns.push_back({k,root,d,{0,-w*.3,0},l,w*.48,true}); }
         for (std::size_t i=0;i<b.rods.size();++i) { const auto& c=b.coats[i]; const auto& r=b.rods[i]; if (c.cover!=soma::Cover::plates || c.share<=.02 || c.share>.9 || c.thick<=0 || thick(r)<.01*b.length) continue;      // hard all round: that is the skin itself, and thin limbs show it in the picture alone
-            for (int k:of[i]) { const Bone& q=f.bones[std::size_t(k)]; f.plates.push_back({k,vec(c.facing),std::clamp(c.share,.05,.98)*kPi,std::min(c.thick,.4*thick(r)),std::clamp(int(len(q.b-q.a)/std::max(thick(r),1e-12)*1.5),1,4)}); } }
+            for (int k:of[i]) { const Bone& q=f.bones[std::size_t(k)]; f.plates.push_back({k,vec(c.facing),std::clamp(c.share,.05,.98)*kPi,std::min(c.thick,.4*thick(r)),std::clamp(skeleton::slabsAlong(len(q.b-q.a),std::max(thick(r),1e-12),1.2),1,6)}); } }
         for (const auto& w:b.membranes) { if (w.edge.size()<2 || w.edge.size()!=w.rim.size() || w.rods.empty()) continue; Sail s; s.thick=std::max(w.thick,1e-3*b.length); for (std::size_t i=0;i<w.edge.size();++i) { s.edge.push_back(vec(w.edge[i])); s.rim.push_back(vec(w.rim[i])); int own=0; double best=1e18; for (int rod:w.rods) { const int k=nearest(rod,s.edge.back()); const Bone& q=f.bones[std::size_t(k)]; const V d=q.b-q.a; const double far=len(s.edge.back()-q.a-d*std::clamp(dot(s.edge.back()-q.a,d)/std::max(dot(d,d),1e-18),0.,1.)); if (far<best) { best=far; own=k; } } s.bones.push_back(own); } f.sails.push_back(std::move(s)); }
     }
     void looks() {
@@ -76,6 +78,6 @@ struct Reader {
 } // namespace detail
 
 /// What the scene draws of a grown body, with its gait where it has legs that carry it.
-inline Form form(const soma::Body& b, const locomotion::World& w={}) { if (const auto e=soma::wrong(b);!e.empty()) throw std::invalid_argument("body: "+e); detail::Reader r(b); r.root(); r.bones(); r.organs(); r.looks(); r.moves(w); return std::move(r.f); }
+inline Form form(const soma::Body& b, const locomotion::World& w={}) { if (const auto e=soma::wrong(b);!e.empty()) throw std::invalid_argument("body: "+e); detail::Reader r(b); r.root(); r.bones(); r.organs(); skeleton::headed(r.f,b); r.looks(); r.moves(w); return std::move(r.f); }
 
 } // namespace aiverse::genesis::integument

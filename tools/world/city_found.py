@@ -12,7 +12,9 @@ def block(raw):
     """A block of matter whose walls stand round the middle."""
     b = bytearray(raw); cell, _, _, z0 = struct.unpack_from('<4d', b, 8); nx, ny, nz, runs = struct.unpack_from('<3iI', b, 40)
     w = np.frombuffer(b, '<u4', runs, 56).reshape(-1, 2); cells = np.repeat(w[:, 1], w[:, 0]).reshape(nz, ny, nx) & 255
-    above = cells[max(int(round(-z0 / cell)), 0):]; _, y, x = np.nonzero((above > 0) & (above < 255))      # what lies in the ground may be wider than the house
+    above = cells[max(int(round(-z0 / cell)), 0):]
+    if not above[above < 255].any(): return b      # bare ground under a skin, which stands round 0 already
+    _, y, x = np.nonzero((above > 0) & (above < 255))      # what lies in the ground may be wider than the house
     struct.pack_into('<2d', b, 16, -(x.min() + x.max() + 1) / 2 * cell, -(y.min() + y.max() + 1) / 2 * cell); return b
 
 

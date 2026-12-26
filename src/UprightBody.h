@@ -47,6 +47,15 @@ inline double standing(const Face& f, V p) {
     return d*.94;
 }
 
+/// A lean body shows what holds it up: collar bones, the arch of the ribs, the crest of the hip, the heads of the shoulders and the cords that run down to them.
+template<class At, class Lump> void sinews(const Maker& m, double o, double W, double Q, const At& y, const Lump& lump, int pelvis, int middle, int chest) {
+    const double H=m.g.trunk, f=m.f.own.fangs, k=m.f.own.stoop*.050*H; const auto line=[&](std::initializer_list<V> way, double r, double join, int bone) { const V* last=nullptr; for (const V& p:way) { if (last) lump(*last,p,r*f,r*f,join,bone); last=&p; } };
+    line({{o*.017*H,y(.7985),.031*H+k*.45},{o*.044*H*W,y(.803),.039*H+k*.45},{o*.082*H*W,y(.815),.010*H+k*.42}},.0068,.007,chest);
+    line({{o*.012*H,y(.684),.056*H+k*.3},{o*.040*H*W,y(.660),.054*H+k*.2},{o*.066*H*W,y(.632),.034*H}},.0085,.013,middle);
+    line({{o*.040*H*Q,y(.532),.046*H},{o*.068*H*Q,y(.560),.030*H},{o*.080*H*Q,y(.566),-.006*H}},.0095,.012,pelvis);
+    lump({o*.098*H*W,y(.802),.004*H+k*.4},{o*.107*H*W,y(.775),.004*H+k*.4},.0210,.0150,.016,chest);
+    line({{o*.030*H*W,y(.795),-.058*H+k*.4},{o*.066*H*W,y(.776),-.056*H+k*.4}},.0085,.012,chest); line({{o*.030*H*W,y(.795),-.056*H+k*.4},{o*.050*H*W,y(.712),-.060*H+k*.3}},.0085,.012,chest);
+}
 inline void Maker::raise() {
     const Stand& u=f.own; const bool child=g.guise==Child, woman=g.guise==Woman; const double leg_=g.hip, chin=H-s-u.neck*H, C=(chin-leg_)/.345, h=H*(child ? .94 : 1), B=girth, W=B*u.shoulder, Q=B*u.hip, stoop_=u.stoop*.050*H;
     const auto y=[&](double t) { return leg_+(t-.520)*C; };
@@ -58,7 +67,7 @@ inline void Maker::raise() {
     const auto lump=[&](V a, V b, double ra, double rb, double join, int bone_) { Chain q; q.bare=true; q.join=join*H; q.nodes={{a,ra*h,ra*h,bone_},{b,rb*h,rb*h,bone_}}; chains.push_back(q); };
     if (u.fangs>0) for (int i:{1,-1}) { const double o=i; lump(joint+V{o*.150,-.02,.02}*s,mix(joint,base,.52)+V{o*.016*H,0,.020*H},.0085*u.fangs,.0070*u.fangs,.010,up); lump(joint+V{o*.060,-.06,.150}*s,mix(joint,base,.52)+V{o*.008*H,0,.026*H},.0060*u.fangs,.0050*u.fangs,.008,up); }      // cords of a lean neck
     if (u.belly>0) lump({0,y(.600),(.018+.030*u.belly)*H},{0,y(.650),(.012+.020*u.belly)*H},(.060+.045*u.belly)*B,(.052+.030*u.belly)*B,.050,middle);
-    for (int i:{1,-1}) { const double o=i; lump({o*.044*H*Q,y(.502),-.034*H},{o*.048*H*Q,y(.525),-.028*H},.036*B,.031*B,.045,pelvis); lump({o*.030*H*W,y(.742),.026*H+stoop_*.4},{o*.062*H*W,y(.754),.020*H+stoop_*.4},.029*W,.025*W,.032,chest); lump({o*.040*H,y(.770),-.040*H+stoop_*.4},{o*.058*H,y(.715),-.036*H},.026*W,.018*W,.040,chest);
+    for (int i:{1,-1}) { const double o=i; if (u.fangs>.3) sinews(*this,o,W,Q,y,lump,pelvis,middle,chest); lump({o*.044*H*Q,y(.502),-.034*H},{o*.048*H*Q,y(.525),-.028*H},.036*B,.031*B,.045,pelvis); lump({o*.030*H*W,y(.742),.026*H+stoop_*.4},{o*.062*H*W,y(.754),.020*H+stoop_*.4},.029*W,.025*W,.032,chest); lump({o*.040*H,y(.770),-.040*H+stoop_*.4},{o*.058*H,y(.715),-.036*H},.026*W,.018*W,.040,chest);
         const double thick=.75+.25*u.throat; lump({o*.010*H,y(.850),-.020*H+stoop_*.5},{o*.074*H*W,y(.809),-.013*H+stoop_*.4},.020*W*thick,.017*W,.032,chest); lump({o*.006*H,y(.846),-.002*H+stoop_*.55},{o*.050*H*W,y(.806),.016*H+stoop_*.45},.014*W*thick,.010*W,.030,chest); }
     for (int i:{1,-1}) { const double o=i, L=leg_/.520, t=g.thick/.052, X=.050*H*mix(1,Q,.75); const auto p=[&](double x, double yy, double z) { return V{o*(X+x*H),yy*L,z*H}; }; const std::string k=std::to_string(legs.size()); const double foot_=std::min(1.,L/H*1.15);
         const V hip=p(.002,.520,-.002), knee=p(.003,.283,.012), ankle{o*(X-.002*H),.046*H*foot_,-.010*H}, ball{o*(X+.006*H),.016*H*f.foot,.060*H*f.foot}; const int a=bone("femur"+k,hip,pelvis), b=bone("tibia"+k,knee,a), q=bone("cannon"+k,ankle,b), e=bone("toe"+k,ball,q);
@@ -123,6 +132,35 @@ inline void Maker::also() {
     } (void)u;
 }
 
+/// Where a dark smooth hide is thin, light goes in and comes back paler and bluer: the colour of what lies under it.
+inline V sheer(const Genome& g) { const V k=mix(g.belly,g.base,.5); return mix(k*(.135/std::max(1e-3,.3*k.x+.6*k.y+.1*k.z)),V{.105,.135,.340},.68); }
+/// Turned out of the axes of the body, or the cells of the noise would be seen as squares on it.
+inline V askew(V p) { return {.80*p.x+.48*p.y-.36*p.z,-.60*p.x+.64*p.y-.48*p.z,.60*p.y+.80*p.z}; }
+/// No such hide is of one colour: clouds of warm brown and of green in the blue, a few darker islands.
+inline void mottle(const Body& b, V P, float big, float mid, double much, V& C) {
+    const double H=b.genome.trunk; const std::uint32_t n=std::uint32_t(b.genome.seed); const V q=askew(P)*(1/H); const auto cloud=[&](double k, std::uint32_t i) { const auto at=[&](double k, std::uint32_t i) { return double(detail::noise(float(q.x*k+.3*mid),float(q.y*k*.8+.3*big),float(q.z*k),n+i)); }; return .68*at(k,i)+.45*at(k*2.3,i+20); }; const double l=.3*C.x+.6*C.y+.1*C.z;
+    C=mix(C,V{1.65,.86,.62}*l,much*.55*smooth(.05,.50,cloud(9,51)+.35*mid)); C=mix(C,V{.62,1.12,1.10}*l,much*.36*smooth(.08,.50,cloud(13,52)+.30*mid)); C=C*(1-much*.50*smooth(.05,.40,cloud(38,53)+.25*big))*(1+much*.45*smooth(.10,.45,cloud(60,54)));
+}
+/// The hide of a hunter below the head: ribs, breastbone, fibres of the muscles, the cords of the neck and of the limbs under a wet skin.
+inline void under(const Body& b, V P, V N, const Sheet& s, double u, double v, float big, float mid, float fine, V& C, Dot& o) {
+    const Genome& g=b.genome; const Stand& w=g.face.own; const double raw=w.fangs, H=g.trunk, W=g.wide*w.shoulder; double h=0, deep=0, pale=0; const auto fold=[&](double k, double by, double to) { h+=k*by; deep=std::max(deep,k*to); }; const auto cut=[](double d, double r) { return std::exp(-d*d/(r*r)); }; const auto wave=[](double k) { return .5+.5*std::cos(k); };
+    if (s.limb<0) {
+        const double y1=b.bones[1].at.y, C1=(b.bones[3].at.y-y1)/.155, t=.545+(P.y-y1)/C1, X=std::fabs(P.x)/(.092*W*H), front=smooth(-.05,.45,N.z), rear=smooth(.05,-.45,N.z), side=smooth(.18,.40,X);
+        const double lie=t+.020*N.z*smooth(.35,.80,X)-.030*(1-smooth(.10,.75,X))*front+.004*mid, cage=smooth(.648,.668,t)*smooth(.790,.765,t)*side*(1-.55*rear*smooth(.7,.3,X)), rib=wave(lie*2*kPi/.0232);
+        fold(cage*std::pow(rib,1.5),7.5,0); fold(cage*std::pow(1-rib,2.),-5.,.50); pale=std::max(pale,cage*rib*.55);
+        const double arch=.682-.052*smooth(.10,.80,X); fold(cut(t-arch+.016,.010)*front*smooth(.95,.7,X),-6.,.40);                                         // under the arch of the ribs the belly falls in
+        fold(cut(X,.055)*smooth(.695,.715,t)*smooth(.800,.785,t)*front,-7.,.45); fold(cut(X-.13,.05)*smooth(.695,.715,t)*smooth(.795,.780,t)*front*wave(t*2*kPi/.0232),4.,0);      // the breastbone and where the ribs meet it
+        { const double ax=X-1.05, ay=(t-.792)*11, a=std::atan2(ay,ax), fibre=wave(a*46+2.2*mid); fold(smooth(.715,.735,t)*smooth(.800,.780,t)*smooth(.16,.30,X)*smooth(1.05,.85,X)*front*std::pow(fibre,3.),-2.6,.22); }      // fibres of the breast, drawn together at the arm
+        fold(cut(X,.045)*smooth(.545,.565,t)*smooth(.680,.660,t)*front,-4.5,.30); for (int i=0;i<4;++i) fold(cut(t-.566-.026*i-.010*X*X+.0025*mid,.0032)*front*smooth(.62,.35,X),-5.,.35);      // the belly in its bands
+        { const double knob=wave((t-.545)*2*kPi/.0190); fold(cut(X,.10)*rear*smooth(.53,.56,t),9.*knob-3.,.30*(1-knob)); fold(cut(X-.24,.07)*rear*smooth(.53,.56,t)*smooth(.80,.76,t),-5.,.32); fold(rear*smooth(.26,.36,X)*smooth(.95,.8,X)*smooth(.68,.71,t)*std::pow(wave((X*.9+(t-.70)*7)*30+2*mid),3.),-2.4,.18); }      // knobs of the spine between two long muscles
+        const double nk=smooth(.806,.836,t); if (nk>0) { const double a=std::atan2(P.x,P.z-(b.bones[4].at.z)), e=std::fabs(a); fold(nk*std::pow(wave(e*13+(t-.84)*26+1.0*mid),4.)*smooth(.35,.6,e),5.5,0); fold(nk*std::pow(wave(e*13+kPi+(t-.84)*26+1.0*mid),3.)*smooth(.35,.6,e),-3.,.42); fold(nk*smooth(.42,.25,e)*std::pow(wave(P.y/H*2*kPi/.0088),2.),4.,.10); pale=std::max(pale,.75*nk*smooth(2.2,1.1,e)); }      // cords, and the rings of the windpipe between them
+        pale=std::max(pale,.70*front*smooth(.675,.640,t)*smooth(1.,.5,X)); pale=std::max(pale,.35*front*smooth(.70,.74,t)); }
+    else { const double e=2*kPi*v, low=smooth(.52,.60,u)*smooth(.90,.84,u), high=smooth(.08,.16,u)*smooth(.46,.38,u); const double cord=wave(e*6+1.6*std::sin(u*9+e)+.8*mid), strand=wave(e*17+u*24+2.*mid);
+        fold(low*std::pow(cord,4.),5.5,0); fold(low*std::pow(1-cord,3.),-4.,.40); fold(high*std::pow(wave(e*4+u*11+.7*mid),5.),-5.,.34); fold((low*.5+high)*std::pow(strand,3.),-2.,.16); pale=std::max({pale,.55*smooth(.2,-.6,N.x*(P.x>0 ? 1 : -1)),.45*low*cord}); }
+    C=mix(C,sheer(g),raw*.55*pale*std::clamp(.72+.45*mid+.30*big,0.,1.)); mottle(b,P,big,mid,raw,C); C=C*(1-raw*deep);
+    const double skin_=H*.0030; float b1=0, b2=0, own=0; detail::cells(float(P.x/skin_),float(P.y/skin_),float(P.z/skin_),std::uint32_t(g.seed)+61,b1,b2,own); const double grain=smooth(.02,.24,b2-b1); h+=.75*grain+.30*(own-.5)+.4*fine; C=C*(1-raw*.16*(1-grain))*(1+raw*.14*(own-.5));
+    h*=mix(.35,1.,smooth(.03,.07,P.y/H)); o.high+=float(raw*h); o.rough=float(mix(o.rough,.21+.10*deep+.05*(1-grain)+.05*mid,raw*std::min(1.,w.gloss)));
+}
 /// The skin of them: what the light of the planet and the life of the forebears laid on it.
 inline Dot tan(const Body& b, V P, V N, const Sheet& s, double u, double v, float big, float mid, float fine) {
     if (b.genome.face.own.sip>0) return hoverSkin(b,P,N,s,u,v,big,mid,fine);
@@ -137,6 +175,8 @@ inline Dot tan(const Body& b, V P, V N, const Sheet& s, double u, double v, floa
     const double raw=w.fangs; const V gum{.080,.019,.024}; const auto cut=[](double d, double r) { return std::exp(-d*d/(r*r)); };
     if (s.limb==252) { o.colour=mix(V{.115,.030,.030},g.mark,.30+.50*smooth(.25,1.,std::fabs(2*u-1)))*(1+.3*fine); o.rough=.16f; o.high=.8f*fine; return o; }
     if (s.limb==251) { o.colour=mix(gum,g.mark,.25+.35*(1-smooth(.2,.8,u)))*(1+.25*fine); o.rough=.20f; o.high=.5f*fine; return o; }
+    if (raw>.3 && !on && (s.limb<0 || limb)) under(b,P,N,s,u,v,big,mid,fine,C,o);
+    if (raw>.3 && on) { const double thin_=std::max({smooth(.20,.42,x)*w.lobes,.75*smooth(-.34,-.50,y),.55*bell(std::hypot(x-.24*w.face,y-w.eye.y-.02),.10),.8*bell(eye-1.35,.45)}); C=mix(C,sheer(g),raw*.42*thin_*(.70+.45*mid+.30*big)); mottle(b,P,big,mid,raw,C); o.rough=float(mix(o.rough,.215+.04*mid,raw*std::min(1.,moist))); }
     const V blood=mix(C,f.blood,.62); const auto mark=[&](double k) { C=mix(C,g.mark,std::clamp(k,0.,1.)); };
     if (s.limb==248) { double h=0; const double a=2*kPi*v, len_=s.long_/S/1.35; C=plaited(g,C,u*len_,.5+.5*std::cos(a),v,len_,.05*mid,h); C=C*(1+.06*mid+.05*fine)*(1-.10*smooth(.3,-.8,N.z)); const float grain=detail::flat(float(v*46),float(u*len_*5),11u); o.high=float(2.2*h)+.7f*grain+.4f*fine; o.rough=float(.50-.14*std::min(1.,moist)); o.colour=C; return o; }
     if (s.limb==243) { const float h=detail::flat(float(v*40),float(u*5),7u); C=mix(g.mark*.8,g.accent,.55*smooth(.35,1.,u))*(1+.45*h)*(.65+.55*u); o.rough=.70f; o.high=h*1.8f; o.colour=C; return o; }
@@ -148,13 +188,13 @@ inline Dot tan(const Body& b, V P, V N, const Sheet& s, double u, double v, floa
     if (s.limb==234) { const double ring=.5+.5*std::sin(u*46); mark(.35*smooth(.35,-.4,N.z)); C=mix(C,g.accent,.45*smooth(.45,1.,u)); C=mix(C,blood,.30*smooth(.7,1.,u)); C=C*(.72+.32*ring)*(1-.75*smooth(.955,.985,u)*smooth(.1,.5,N.z)); o.high=float(2.6*ring)+plate+.6f*fine; o.rough=.55f; o.colour=C; return o; }
     if (s.limb==240) { const double in=smooth(.0,.5,N.z); C=mix(C,blood,.62*in+.25*smooth(.72,1.,u)); mark(.65*w.strokes*smooth(.78,.97,u+.04*mid)); mark(.55*w.coat*(1-in)); const double vein=smooth(.12,.03,std::fabs(std::sin(v*21+std::sin(u*7)*1.4)))*in; C=C*(1-.22*vein); o.high=float(1.4*vein)+.5f*fine; o.open=float(1-.45*in*smooth(.75,.05,u)); o.rough=.52f; o.colour=C; return o; }
     if (s.limb==246) { const double in=smooth(-.05,.5,N.z)*(v>.5 ? 1 : .2); mark(.55*(1-in)); C=mix(C,g.accent,.55*smooth(.13,.04,std::min(std::fabs(v),std::min(std::fabs(v-.5),std::fabs(v-1))))); C=mix(C,g.belly,.5*in); const double fold=std::sin(v*56+2*mid+u*5); mark(.60*smooth(.25,.65,std::sin(u*17+1.2*mid+3*std::fabs(v-.25)))*(1-in)); o.high=float(.8*fold)+1.1f*plate; C=C*(1+.05*fold); o.rough=.62f; o.colour=C; return o; }
-    if (s.limb==230 || s.limb==232) { C=mix(C,mix(g.base,g.mark,.15+.25*std::max(w.spots,w.saddle)),.6); C=mix(C,blood,.35*smooth(.55,.95,u)); const double ring=bell(u-.46,.030)+bell(u-.43,.012)+bell(u-.50,.012)+bell(u-.74,.022); C=C*(1-.20*ring); o.high=float(-1.7*ring)+plate*.8f; const double side_=s.limb==232 ? std::fabs(v-.75) : std::min(std::fabs(v-.5),1.), nail=smooth(.84,.87,u)*smooth(.17,.12,side_); C=mix(C,mix(g.mark,V{.30,.24,.18},.45),.85*nail); o.rough=float(mix(.52,.28,nail)); o.colour=C; return o; }
+    if (s.limb==230 || s.limb==232) { C=mix(C,mix(g.base,g.mark,.15+.25*std::max(w.spots,w.saddle)),.6); C=mix(C,blood,.35*smooth(.55,.95,u)); const double ring=bell(u-.46,.030)+bell(u-.43,.012)+bell(u-.50,.012)+bell(u-.74,.022); C=C*(1-.20*ring); o.high=float(-1.7*ring)+plate*.8f; const double side_=s.limb==232 ? std::fabs(v-.75) : std::min(std::fabs(v-.5),1.), nail=smooth(.84,.87,u)*smooth(.17,.12,side_); C=mix(C,mix(g.mark,V{.30,.24,.18},.45),.85*nail); o.rough=float(mix(.52,.28,nail)); if (raw>.3) { C=mix(C,sheer(g),raw*.30*(1-nail)*smooth(.75,.15,u)); mottle(b,P,big,mid,raw,C); o.rough=float(mix(o.rough,.23+.05*mid,raw*std::min(1.,moist))); } o.colour=C; return o; }
     // Marks: each by itself, one over the other.
     if (w.saddle>0) mark(.95*w.saddle*std::clamp(back_+(limb ? .45*smooth(-.2,.7,up) : 0),0.,1.)*(.75+.25*big));
     if (raw>0) {      // a thin smooth hide shows what lies under it: vessels that stand out, wider ones and their branches, all of one width along their way
-        const auto line=[&](double k, std::uint32_t n) { const auto at=[&](V p) { return double(detail::noise(float(p.x*k),float(p.y*k*.8),float(p.z*k),seed+n)); }; const V p=P*(1/S)+V{.05*mid,.04*fine*.2,0}; const double h=.02, c=at(p); const V d{at(p+V{h,0,0})-c,at(p+V{0,h,0})-c,at(p+V{0,0,h})-c}; return std::fabs(c)/std::max(.35,len(d)/h); };
-        const double where=on ? std::max(smooth(.06,.26,y),smooth(.20,.32,x)*smooth(-.20,-.02,y))*(1-.5*smooth(.2,.35,q.z)*smooth(.10,.0,y)) : limb ? .8 : .55, main_=cut(line(3.1,5),.0105), twig=cut(line(6.8,15),.0060)*smooth(-.15,.25,big+.6*mid);
-        o.high+=float(raw*where*(4.2*main_+2.2*twig)); C=mix(C,mix(g.base,f.blood,.42)*.95,raw*where*(.42*main_+.22*twig)); }
+        const auto line=[&](double k, std::uint32_t n) { const auto at=[&](V p) { return double(detail::noise(float(p.x*k),float(p.y*k*.8),float(p.z*k),seed+n)); }; const V p=(raw>.3 && !on ? askew(P) : P)*(1/S)+V{.05*mid,.04*fine*.2,0}; const double h=.02, c=at(p); const V d{at(p+V{h,0,0})-c,at(p+V{0,h,0})-c,at(p+V{0,0,h})-c}; return std::fabs(c)/std::max(.35,len(d)/h); };
+        const double where=on ? std::max(smooth(.06,.26,y),smooth(.20,.32,x)*smooth(-.20,-.02,y))*(1-.5*smooth(.2,.35,q.z)*smooth(.10,.0,y)) : raw>.3 ? 1. : limb ? .8 : .55, main_=cut(line(3.1,5),.0105), twig=cut(line(6.8,15),.0060)*smooth(-.15,.25,big+.6*mid);
+        o.high+=float(raw*where*(4.2*main_+2.2*twig)); C=mix(C,mix(g.base,f.blood,.42)*.95,raw*where*(.42*main_+.22*twig)); if (raw>.3) C=mix(C,V{.030,.040,.115},raw*where*(.50*main_+.45*twig)); }
     else if (w.veins>0) { const auto line=[&](double k, std::uint32_t n) { const auto at=[&](V p) { return double(detail::noise(float(p.x*k),float(p.y*k*.8),float(p.z*k),seed+n)); }; const V p=V{P.x*(P.x<0 ? 1.13 : 1),P.y,P.z}*(1/S)+V{.05*mid,.008*fine,0}; const double h=.02, c=at(p); const V d{at(p+V{h,0,0})-c,at(p+V{0,h,0})-c,at(p+V{0,0,h})-c}; return std::fabs(c)/std::max(.35,len(d)/h); }; const double where=on ? smooth(.08,.26,y)+.5*smooth(.20,.30,x) : .4, main_=cut(line(2.9,5),.0100), twig=cut(line(6.3,15),.0050)*smooth(-.1,.3,big+.6*mid); C=mix(C,mix(C*.72,f.blood*.7,.35),w.veins*where*(.42*main_+.26*twig)); o.high+=float(w.veins*where*(1.7*main_+.8*twig)); }
     if (w.bands>0) { const double wave=on ? y*15+5*std::fabs(q.x) : P.y/H*46+std::fabs(P.x)/H*22, band=smooth(.30,.55,std::sin(wave+1.0*big+.5*mid)); C=mix(C,g.belly,w.bands*band*(on ? smooth(.02,.16,std::max(y-.10,x-.17)) : std::clamp(.25+back_+(limb ? .5 : 0),0.,1.))); }
     if (w.spots>0) { mark(w.spots*smooth(.46,.31,c1+.06*mid)*(who2>.32f ? 1 : 0)*std::clamp((on ? 0 : .15)+back_+(limb ? .5 : 0),0.,1.)); if (w.core>0) C=mix(C,g.accent,w.core*smooth(.21,.13,c1)*(who2>.55f ? 1 : 0)*std::clamp(back_+(limb ? .5 : 0),0.,1.)); if (rugged>.5) o.high+=float(1.8*smooth(.26,.10,c1)*(who2>.6f ? 1 : 0)*back_); }

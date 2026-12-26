@@ -19,8 +19,8 @@
 #include <string>
 #include <vector>
 #include "CreatureEye.h"
-#include "Paces.h"
 #include "WildKin.h"
+#include "Paces.h"
 #include <functional>
 #include "CreatureNoise.h"
 
@@ -61,7 +61,7 @@ enum class Marks { plain, stripes, spots, rings, net, saddle };
 enum class Horn { none, spikes, curved, branched, nose, fan, brow, blade, veil, flags, spiral };      // brow: two over the eyes and one on the nose; blade: one flat crest back from the head; veil: skin between two thin horns; flags: a row of leaves that stand up; spiral: rolled up at the sides of the head
 
 /// What cloth is made of, as a body feels it. Metres, kilograms.
-struct Stuff { enum Kind { Linen, Wool, Felt, Leather, Fur, Leaf, Film, kinds }; int kind=Linen; double thick=.0012, weight=.25, stiff=.15, warm=.1, tight=.2; V colour{.62,.55,.44}; };      // stiff: 0 falls like water, 1 stands by itself; warm: clo; tight: how much rain it keeps out
+struct Stuff { enum Kind { Linen, Wool, Felt, Leather, Fur, Leaf, Film, Down, Silk, Bark, Straw, kinds }; int kind=Linen; double thick=.0012, weight=.25, stiff=.15, warm=.1, tight=.2; V colour{.62,.55,.44}; };      // stiff: 0 falls like water, 1 stands by itself; warm: clo; tight: how much rain it keeps out
 /// One garment by its measures. Heights along the body: 0 the ankle, 1 the knee, 2 where the legs part, 3 the waist, 4 the neck; along an arm 0 the shoulder, 1 the wrist. Widths beyond the body as shares of it.
 struct Piece {
     enum Part { Trunk, Skirt, Legs, Cape, Shank, Cuff, Cowl, Blanket }; int part=Trunk, layer=0; Stuff of; V trim{.5,.3,.1};
@@ -150,7 +150,7 @@ struct Genome {
 struct Bone { std::string name; int parent=-1; V at; };
 /// A cone between two balls, its section `flat` times as deep as it is wide.
 struct Cone { V a, b; double ra=.1, rb=.1, flat=1; int bone=0, chain=0; V up{0,1,0}; };
-struct Point { V p, n; float u=0, v=0; std::uint8_t joint[4]{}; float weight[4]{}; float open=1; V tint{1,1,1}; };      // tint: over the colour of the picture, 0..1
+struct Point { V p, n; float u=0, v=0; std::uint8_t joint[4]{}; float weight[4]{}; float open=1; V tint{1,1,1}; float loose=0; };      // tint: over the colour of the picture, 0..1; loose: how far wind and steps carry it, 1: as the hem of a light cape
 /// A sheet of rows x columns points, column 0 and the last one lie on one another; its place in the pictures.
 /// faces: its triangles; none means all squares of the grid. A limb has points after its grid: copies of the points `rim` of the trunk. root: share of a limb over which it grows out of the trunk. side: the own x of an eye.
 struct Sheet { int rows=0, cols=0, what=0; std::vector<Point> points; double x=0, y=0, w=0, h=0; double long_=1, round=1; int limb=-1;
@@ -618,8 +618,8 @@ struct Maker {
                 std::vector<double> far{0}; for (std::size_t i=1;i<way.size();++i) far.push_back(far.back()+len(way[i]-way[i-1])); leaves.back().push_back(way.back()); apart(leaves.back().back(),s.limb); for (int i=1;i<row;++i) { const double want=far.back()*(row-i)/row; std::size_t q=0; while (q+2<far.size() && far[q+1]<want) ++q; s.points[std::size_t(i*s.cols+j)].p=way.size()<2 ? way[0] : mix(way[q],way[q+1],std::clamp((want-far[q])/std::max(far[q+1]-far[q],1e-9),0.,1.)); } } }
         w.round(t.rows>40 ? 4 : t.rows>20 ? 1 : 0,[&](Point& o, V x, int i) { const float u=o.u, v=o.v; skin(o,settle(x,i,fine),fine,0,1); o.u=u; o.v=v; });
         for (std::size_t i=0;i<limbs.size();++i) { Sheet& s=all[std::size_t(limbs[i])]; const Flesh& f=part(s.limb); const int c=s.limb; w.join(s,c,clear[i],leaves[i],!smoothOnly(),[&](V x) { lay(f,x,fine,3); apart(x,c); return x; },[&](Point& o, V x, float u) { skin(o,x,fine,c,u*float(s.rows-1)/float(clear[i])); });
-            // On a short thick limb the widening at its top is most of it: a larger picture, or the skin there is drawn out.
-            for (int k=0;k<5 && drawn(s)>.2;++k) { s.long_*=1.14; s.round*=1.14; } }
+            // On a short thick limb the widening at its top is most of it: a larger picture, or the skin there is drawn out. The few that five steps do not help get more.
+            for (int k=0;k<12 && drawn(s)>(k<5 ? .2 : .26);++k) { s.long_*=1.14; s.round*=1.14; } }
         // Where the leg turns into the foot the rings stand close together at the heel: evened out, or the sole is folded.
         for (std::size_t i=0;i<limbs.size();++i) { Sheet& s=all[std::size_t(limbs[i])]; const int c=s.limb, foot=chains[std::size_t(c)].foot; if (foot<0 || (stands(c) && s.rows<kFootRows)) continue; const double y=body.bones[std::size_t(foot)].at.y*1.6; int from=s.rows; while (from>clear[i]+1) { V m; for (int j=0;j+1<s.cols;++j) m=m+s.points[std::size_t((from-1)*s.cols+j)].p*(1./(s.cols-1)); if (m.y>y) break; --from; }
             Weld::relax(s,from,s.rows-1,12,[&](V x) { lay(part(c),x,fine,3); return x; }); for (int q=from*s.cols;q<(s.rows-1)*s.cols;++q) { Point& o=s.points[std::size_t(q)]; skin(o,o.p,fine,c,1); } }
@@ -687,7 +687,7 @@ struct Maker {
     void stride(const char* name, const paces::Pace& p) {
         const bool runs=name[0]=='R'; const auto grid=[](double x) { return std::round(x*kKeys)/kKeys; };
         double duty=g.legs<=1 ? .58 : g.plan==Plan::radial ? .66 : g.legs==2 ? .62 : g.legs==3 ? .58 : .70, reach=g.hip*.62; if (g.plan==Plan::walker && g.legs>2) reach=std::min(reach,g.trunk*(g.yoke>0 && g.legs==3 ? .315+.10*g.yoke : .67/(g.legs-1))*(g.legs==3 && g.yoke<=0 ? .66 : .85)); if (g.plan==Plan::radial) reach=g.hip*.5; reach*=mix(1,.66,g.pillar);
-        double seconds=reach/duty/g.speed; if (p.can) { duty=std::clamp(grid(p.duty),4./kKeys,18./kKeys); reach=p.way*duty/p.duty; seconds=p.seconds; } Clip c=clip(name,seconds);
+        double seconds=reach/duty/g.speed; if (p.can) { duty=std::clamp(grid(p.duty),4./kKeys,17./kKeys); reach=p.way*duty/p.duty; seconds=p.seconds; } Clip c=clip(name,seconds);
         const auto at=[&](int b) { return body.bones[std::size_t(b)].at; }; const double bob=g.roll==3 ? 0 : g.hip*(g.legs==1 ? .025 : .012);
         // When each foot comes down. Legs in a ring keep the order they are drawn in: it has no front and no rear.
         std::vector<double> lands; for (std::size_t i=0;i<legs.size();++i) lands.push_back(p.can && g.plan!=Plan::radial ? grid(p.phase[i]) : -legs[i].phase); std::vector<double> rise(kKeys);

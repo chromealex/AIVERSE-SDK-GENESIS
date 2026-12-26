@@ -48,6 +48,7 @@ struct Shape {
 /// What it costs a small thinker of that mass to hang in the air; its two pairs of wings sweep a disc as wide as it is tall, twice.
 inline Hover hover(double gravityG, double airKg, double massKg=12) { const double g=gravityG*9.80665, area=2*std::pow(massKg/12,2./3), v=std::sqrt(massKg*g/(2*std::max(airKg,.01)*area)); Hover o; o.downMps=v; o.wattKg=g*v/.55; o.pays=v<2.75 && o.wattKg<32 && airKg>1.6; return o; }
 
+/// other: they live by something else than oxygen, and whether that is enough is reckoned elsewhere (Adrift.h).
 /// Who drinks from flowers on the wing need not be slight: what holds a body up is the air thrown down, and the thicker the air, the shorter the wing that throws enough of it.
 /// So the weight is what the planet lets hang in the air (Hover), and the wings are as long as that weight asks for. All its throws come from a stream of its own.
 inline void burly(Shape& o, double G, double airKg) {
@@ -79,9 +80,9 @@ inline Worn worn(const biome::Planet& planet, const Life& l, double massKg, doub
     o.hide=cloak::best(o.beast,o.place); o.kind=cloak::kind(o.hide,o.beast); o.looks=cloak::paint(o.beast,o.place,o.hide); return o; }
 
 /// kin: how the forebears lived, where the tree of life says it (Thought.h); reckoned from the planet else.
-inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK, double ageGyr, double airKg, const Life* kin=nullptr) {
+inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK, double ageGyr, double airKg, const Life* kin=nullptr, bool other=false) {
     Shape o; o.seed=seed^0x8c77f54504d60ff4ull; const auto& e=planet.env; const double G=std::max(.05,double(e.gravity_mg)/1000), T=double(e.temperature_C), rain=double(e.rain_mm), o2=double(e.pressure_Pa)/1e5*double(e.oxygen_permille)/1000, sea=double(e.ocean_permille)/1000;
-    if (ageGyr<4) { o.no=No::young; return o; } if (o2<.10) { o.no=No::air; return o; }
+    if (ageGyr<4) { o.no=No::young; return o; } if (o2<.10 && !other) { o.no=No::air; return o; }
     std::uint64_t x=o.seed; const auto roll=[&](double a, double b) { x+=0x9e3779b97f4a7c15ull; std::uint64_t z=x; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return a+(b-a)*double((z^z>>31)>>11)*0x1p-53; };
     const auto ramp=[](double a, double b, double v) { const double t=std::clamp((v-a)/(b-a),0.,1.); return t*t*(3-2*t); }; const auto unit=[](double v) { return std::clamp(v,0.,1.); };
     const auto num=[](double v, int places=1) { const double k=std::pow(10.,places); const long n=std::lround(std::fabs(v)*k), whole=n/long(k), part=n%long(k); std::string s=(v<0 ? "−" : "")+std::to_string(whole); if (places && part) { std::string p=std::to_string(part); while (int(p.size())<places) p="0"+p; while (p.back()=='0') p.pop_back(); s+=","+p; } return s; };
@@ -169,6 +170,7 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
         o.jaw=std::max(o.jaw,mix(o.jaw,.92,to)); o.mouth=std::max(o.mouth,mix(o.mouth,.122,to)); o.muzzle=std::max(o.muzzle,.42*h); o.chin=mix(o.chin,.85,to); o.folds=std::max(o.folds,.30+.45*h); o.smile=mix(o.smile,-1.3,to); say("Широкие челюсти","держат добычу крупнее себя; от мышц укуса по щекам идут складки и опущены углы рта"); o.fangs=h; o.lips=mix(o.lips,.35,to); say("Зубы на виду","длинным зубам тесно за губами");
         o.girth*=1-.14*h; o.massKg*=(1-.14*h)*(1-.14*h); o.thick*=1-.08*h; o.belly*=1-h; say("Худое жилистое тело","к добыче подкрадываются часами, лишний вес шумит"); o.coat=o.mane=0; std::erase_if(o.why,[](const Reason& k) { return k.trait=="Короткая шерсть" || k.trait=="Грива" || k.trait=="Запас жира на животе" || k.trait=="Большие глаза"; });
         if (blind>.3) { o.eye=std::max(.040,o.eye*(1-.36*blind)); o.pupil=3; std::erase_if(o.why,[](const Reason& k) { return k.trait=="Огромные тёмные глаза" || k.trait=="Узкие зрачки"; }); say("Глаза почти исчезли","в темноте добычу слышно и чуют раньше, чем видно"); }
+        if (h>.6) o.pupil=3;
         o.black=h*std::max(.55,ramp(.3,.8,night)); say(o.black>.75 ? "Почти чёрная кожа" : "Кожа темнее обычного",night>.5 ? "светлого охотника добыча заметит и при звёздах" : uv>.4 ? "звезда жжёт, а в тени тёмного не видно" : "ждут в тени, и светлого там видно издалека"); } }
 
     // ---- the finish of the head: each drawn apart from all the rest, so that the others keep their numbers
@@ -194,8 +196,8 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
       if (o.black<=.3) { o.plates=hide.kind==cloak::Kind::scales || hide.kind==cloak::Kind::plates ? 1 : unit((hide.hide.horn-1.2e-4)/1.6e-4)*(1-swim); o.saddle=unit((over-1.15)/1.5); o.pale=std::clamp(.2+.35*(over-1),.2,.85); o.dark=unit(1-1.7*l(q.back)); }
       if (o.veil<=0 && o.bulb<=0) { if (q.marks!=cloak::Marks::plain) { silent(); const double much=.5+.45*q.contrast; if (q.marks==cloak::Marks::stripes) { o.bands=much; o.spots=o.core=0; } else { o.spots=much; o.spot=std::clamp(.5*q.grain/o.heightM,.012,.045); o.bands=o.stripe=0; } } else { o.spots*=told; o.bands*=told; o.strokes*=told; o.eyeband*=told; o.bib*=told; if (told<.25) { o.spots=o.core=o.bands=o.stripe=o.strokes=o.eyeband=o.bib=0; silent(); } else for (auto& k:o.why) if (k.trait=="Полосы на коже") k.reason="издали по ним узнают своих"; } } }
     if (o.saddle>.4) say("Тёмная спина и светлый живот","солнце бьёт сверху"); if (o.black>.3) {} else if (dim>.5) say("Светлая кожа","ультрафиолета почти нет, прятаться от него незачем"); else if (o.gloss) say("Влажная гладкая кожа","дождя выпадает "+num(rain,0)+" мм в год");
-    o.blueBlood=(cold>.5 || o2<.13) && roll(0,1)<.7; if (o.blueBlood) say("Голубая кровь",cold>.5 ? "медь носит кислород на холоде лучше железа" : "медь удерживает кислород там, где его мало");
-    if (fly && o.trunk>0) burly(o,G,airKg); wild::look(o,rain,T,airKg/1.2); return o;
+    o.blueBlood=(cold>.5 || (o2<.13 && !other)) && roll(0,1)<.7; if (o.blueBlood) say("Голубая кровь",cold>.5 ? "медь носит кислород на холоде лучше железа" : "медь удерживает кислород там, где его мало");
+    if (fly && o.trunk>0) burly(o,G,airKg); if (!other) wild::look(o,rain,T,airKg/1.2); return o;
 }
 
 } // namespace aiverse::genesis::upright

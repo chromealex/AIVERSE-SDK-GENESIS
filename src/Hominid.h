@@ -55,7 +55,7 @@ inline double head(const Face& f, V p) {
         d=melt(d,rod(q,{.130,.180,.225},{.265*b,.170,-.040},.044,.040),.070);
         d=carve(d,egg(q,{.300*b,.050,.200},{.085,.080,.110}),.080);
         d=carve(d,egg(q,{.060,-.045,.445+M*.5},{.017,.009,.022}),.014);
-    // GIVEN(hived): the head, crest and shell of the people of Nox, drawn after pictures; to be replaced by what the model of bodies gives.
+    // GIVEN(hived): the head, crest and shell of a people made a hive by hand, drawn after pictures; to be replaced by what the model of bodies gives.
     } else if (f.kin==Hived) {
         d=egg(p,{0,.070,-.160},{.285*b,.235,.480});                                          // long and low, a wedge that ends in feelers
         d=melt(d,rod(p,{0,.000,.150},{0,-.220,.330},.190,.105),.16);
