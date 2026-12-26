@@ -504,6 +504,9 @@ foreach(mode IN ITEMS 0 1)
     # From star to star, and the wave of a people over the galaxy (docs/starfaring.md).
     add_executable(core_shipform tests/Shipform.cpp)
     add_test(NAME core_shipform COMMAND core_shipform)
+    # A home in orbit and what flies there without folk (docs/spaceflight.md).
+    add_executable(core_outpost tests/Outpost.cpp)
+    add_test(NAME core_outpost COMMAND core_outpost)
     add_executable(core_fit tests/Fit.cpp)
     add_test(NAME core_fit COMMAND core_fit)
     add_executable(core_starfaring tests/Starfaring.cpp)

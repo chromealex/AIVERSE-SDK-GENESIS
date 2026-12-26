@@ -7220,5 +7220,8 @@ GENESIS_LANG({
 "Андромеда":"Andromeda",
 "Каюты":"Kabinen",
 "Трюм":"Laderaum",
-"Мастерская":"Die Werkstatt"
+"Мастерская":"Die Werkstatt",
+"Спутник связи":"Ein Funksatellit",
+"Ширину тарелки выбрал расчёт: чем она шире, тем меньше тока уходит на связь, но тем она тяжелее.":"Die Breite der Schüssel ist berechnet: Je breiter sie ist, desto weniger Strom braucht der Funk, desto schwerer wird sie aber.",
+"Жителей здесь {n}, каждый остаётся на {d} дней.":"Hier leben {n}, jeder bleibt {d} Tage."
 });

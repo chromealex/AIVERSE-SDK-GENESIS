@@ -178,6 +178,8 @@ vec4 softSwash_(vec2 q,float z,vec2 rise,float surf,float pix,out vec2 slip){
     std::string optics() const { return aiverse::render::portableGlsl(sea_->optics())+Whirl::kPlain+"#undef step\n"; }      // the engine's words for textures, as GLSL has them
     int textures() const { return sea_->textures(); }
     bool shown() const { return shown_ && !far_ && sea_->shown(); }
+    /// Is there water to draw, near or from afar? No, while the first tables of the waves are made.
+    bool poured() const { return !shown_ || far_ || sea_->shown(); }
     void bind(gfx::Device& dev, const Frame& f) const { sea_->bind(dev,look(f)); }
     double depth() const { return sea_->depth(); }
     void thin(double k) { thin_=k; }              // a drawing, to see a whole wreck: say so beside the picture
