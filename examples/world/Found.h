@@ -4,6 +4,7 @@
 //   Found f; if (f.read(bytes, size) && f.at(year)) f.into(town);        then these stand instead of all that is planned on the plots
 //   f.place={-2.99, 148.40, 27288};        a whole city with a place of its own on the planet: it does not ask where the history of the people has a town
 #include "AbodePlan.h"
+#include <functional>
 #include <cstring>
 #include <map>
 
@@ -15,15 +16,17 @@ struct Found {
     /// Something of it stands in that year.
     bool at(double year) const { if (loose) return !masses.empty(); for (const auto& w:works) if (year>=w.from && year<w.to) return true; return false; }
     /// streets: the plan is of streets wall to wall, as on Earth; nothing of them stays beside houses of their own, so more of these stand. each: how many live in one house. Without places of their own the houses go to those of the plan that are old enough and far enough from each other, back from the way, until everybody has a bed.
-    void into(Town& t, double year, int each, bool streets=false) const {
+    void into(Town& t, double year, int each, bool streets=false, const std::function<double(double,double,double)>& drop={}) const {      // drop: how far the ground falls under a house at x, y so many metres to its wall, as a part of its width
         if (!loose) { into(t); return; } t.masses=masses; t.raised=raised; const auto other=[&](std::uint64_t w) { t.version=(t.version^w)*0x100000001b3ull; }; for (const auto& r:raised) { std::vector<std::uint8_t> b; r.write(b); for (auto w:b) other(w); } for (const auto& m:masses) for (auto w:m.packed()) other(w);      // other houses are another town for who draws it
         t.works.clear(); std::vector<const Plot*> by; for (const auto& p:t.plots) if ((p.kind==Kind::Home || p.kind==Kind::Hall || p.kind==Kind::Store) && p.built<=year && p.gone>year) by.push_back(&p); std::stable_sort(by.begin(),by.end(),[](auto* a, auto* b) { return a->x*a->x+a->y*a->y<b->x*b->x+b->y*b->y; });      // from the middle outwards, first the old town and then the districts round it
         const auto across=[&](int k) { const auto& m=masses[std::size_t(k)]; return std::max(m.nx,m.ny)*m.cell; }; double most=8; for (std::size_t k=0;k<masses.size();++k) most=std::max(most,across(int(k))+3);
         struct Taken { double x, y, r; }; std::map<std::pair<int,int>,std::vector<Taken>> lots; const auto lot=[&](double v) { return int(std::floor(v/most)); };      // who stands where, in squares as wide as the widest house
         const auto free=[&](double x, double y, double r) { const int a=lot(x), b=lot(y); for (int i=-1;i<2;++i) for (int k=-1;k<2;++k) if (const auto at=lots.find({a+i,b+k}); at!=lots.end()) for (const auto& w:at->second) if (std::hypot(w.x-x,w.y-y)<=w.r+r) return false; return true; };
         for (const auto& p:t.plots) if (!streets && growth(p) && p.built<=year && p.gone>year) { const double r=p.width/2; for (int a=lot(p.x-r-most/2);a<=lot(p.x+r+most/2);++a) for (int b=lot(p.y-r-most/2);b<=lot(p.y+r+most/2);++b) lots[{a,b}].push_back({p.x,p.y,r}); }
-        const std::size_t want=std::min(std::size_t(std::ceil(t.population/std::max(each,1))),streets ? 2*kTown : kTown); for (const auto* p:by) { if (t.works.size()>=std::max<std::size_t>(want,1)) break; const int which=int(chance(p->id,71)*double(masses.size())); const double wide=across(which), back=std::max(0.,(wide-p->depth)/2), x=p->x-back*std::cos(p->heading), y=p->y-back*std::sin(p->heading), r=wide*.5+1.5;
-            if (free(x,y,r)) { t.works.push_back({x,y,p->heading,p->built,p->gone,which}); lots[{lot(x),lot(y)}].push_back({x,y,r}); } } clear(t,!streets); if (streets) std::erase_if(t.plots,[](const Plot& p) { return p.id>>63 && p.kind!=Kind::Field; });
+        const std::size_t want=std::min(std::size_t(std::ceil(t.population/std::max(each,1))),streets ? 2*kTown : kTown); for (const auto* p:by) { if (t.works.size()>=std::max<std::size_t>(want,1)) break; const int which=int(chance(p->id,71)*double(masses.size())); const double wide=across(which), back=std::max(0.,(wide-p->depth)/2), r=wide*.5+1.5; double x=p->x-back*std::cos(p->heading), y=p->y-back*std::sin(p->heading); const bool stands=free(x,y,r);
+            // Nobody builds on a slope with a gentler place a few steps away; where it is a cliff all round, nobody does at all.
+            if (drop && stands) if (double least=drop(x,y,wide*.5); least>kGentle) { const double px=x, py=y; for (int ring=1;ring<4 && least>kGentle;++ring) for (int k=0;k<8;++k) { const double far=wide*.45*ring, a=p->heading+k*.7853981634, u=px+far*std::cos(a), v=py+far*std::sin(a); if (!free(u,v,r)) continue; if (const double d=drop(u,v,wide*.5)+.03*ring;d<least) { least=d; x=u; y=v; } } if (least>kCliff && !t.works.empty()) continue; }
+            if (stands) { t.works.push_back({x,y,p->heading,p->built,p->gone,which}); lots[{lot(x),lot(y)}].push_back({x,y,r}); } } clear(t,!streets); if (streets) std::erase_if(t.plots,[](const Plot& p) { return p.id>>63 && p.kind!=Kind::Field; });
     }
     void into(Town& t) const { t.masses=masses; t.raised=raised; t.works=works; t.ways=ways; t.walls=walls; t.trunks=trunks; double far=0; for (const auto& w:works) far=std::max(far,std::hypot(w.x,w.y)+12); for (const auto& w:walls) for (const auto& p:w.line) far=std::max(far,std::hypot(p[0],p[1])+8); t.radius=std::max(t.radius,far); clear(t); }      // the map of its ground reaches as far as they built
     void write(std::vector<std::uint8_t>& o) const { const auto put=[&](const auto& v) { const auto* b=reinterpret_cast<const std::uint8_t*>(&v); o.insert(o.end(),b,b+sizeof v); }; put(trunks.empty() ? kMark : kWood); put(std::uint32_t(works.size())); put(std::uint32_t(masses.size())); for (const auto& w:works) { put(w.x); put(w.y); put(w.turn); put(w.from); put(w.to); put(std::int32_t(w.mass)); }
@@ -32,6 +35,7 @@ struct Found {
         if (place.people>0 || std::any_of(works.begin(),works.end(),[](const Work& w) { return w.scale!=1; })) { put(kCity); put(place.lat); put(place.lon); put(place.people); for (const auto& w:works) put(w.scale); } }
     /// No field lies under a house.
     static constexpr std::size_t kTown=2600;      // GIVEN(village.most): houses of their own drawn in one town; farther out the districts of the plan go on
+    static constexpr double kGentle=.12, kCliff=.55;      // GIVEN(village.slope): how much of its width the ground may fall under a house before they look for a better place, and where they give up
     /// The great growth of a district, which many houses share.
     static bool growth(const Plot& p) { return p.id>>63 && p.kind!=Kind::Home && p.kind!=Kind::Hall && p.kind!=Kind::Store && p.kind!=Kind::Field; }
     /// What they built takes the place of what was planned there: fields under it, and the districts as far out as it goes. growths: the great ones among them stay, the houses have kept clear of them.
