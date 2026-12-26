@@ -18,6 +18,8 @@ int main() {
     { const auto dry=gu::seasoned(of(green,1),{0,1,0,0},0); std::printf("meadow %.3f %.3f %.3f, withered %.3f %.3f %.3f\n",green[0],green[1],green[2],dry[0],dry[1],dry[2]); check(dry[0]>dry[1] && dry[1]>dry[2],"a withered meadow is straw"); check(near(gu::seasoned(of(red),{0,1,0,0},0),red),"soil without grass does not wither"); }
     { const auto snow=gu::seasoned(of(red),{1,0,0,0},0), wood=gu::seasoned(of(green,0,1),{1,0,0,0},0); check(near(snow,gu::kSnow),"snow is white whatever lies under it"); check(wood[1]<snow[1]*.6f && wood[1]>green[1]*2,"crowns stand out of the snow"); }
     { const auto wet=gu::seasoned(of(red),none,1); check(wet[0]<red[0]*.55f && wet[2]/wet[0]>red[2]/red[0],"wet soil is darker"); }
+    // Snow does not lie on the sea, and its bed throws nothing up.
+    { const std::uint8_t look[4]{150,140,120,0}, kind[4]{255,0,0,0}, form[4]{128,128,0,200}; gu::Patch p; p.add(look,kind,form); p.mean(); check(near(gu::seasoned(p,{1,0,0,0},1),gu::kSea),"the sea is dark over a light bed, in winter too"); }
     // On the way: no jump, and it comes to rest. Another body is there at once.
     { gu::Under u; check(!u.step(3,red,.02) && near(u.now,red,0),"a new body has its own ground at once"); bool goes=true; int n=0; float most=0; while (goes && n<1000) { const auto was=u.now; goes=u.step(3,gu::kSnow,1/60.); for (std::size_t i=0;i<3;++i) most=std::max(most,std::fabs(u.now[i]-was[i])); ++n; }
       std::printf("from red soil to snow: %d frames, the greatest step %.3f\n",n,most); check(!goes && near(u.now,gu::kSnow,0),"it comes to rest"); check(n<200 && most<.05f,"quick and without a jump"); }

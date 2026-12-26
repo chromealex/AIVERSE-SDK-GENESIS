@@ -149,6 +149,22 @@ vec4 cragFold(vec3 p,ivec3 from,int mask) { vec3 k=floor(p),f=p-k,u=f*f*(3.0-2.0
     return 1.7*vec4(a+(b-a)*u.x+(c-a)*u.y+(e-a)*u.z+xy*u.x*u.y+yz*u.y*u.z+zx*u.z*u.x+all*u.x*u.y*u.z,way+du*(vec3(b-a,c-a,e-a)+u.yzx*vec3(xy,yz,zx)+u.zxy*vec3(zx,xy,yz)+all*u.yzx*u.zxy)); }
 vec4 cragFold(vec3 p,ivec3 from) { return cragFold(p,from,-1); }
 vec4 cragFold(vec3 p,int wrap) { return cragFold(p,ivec3(0),wrap-1); }
+// What loose ground is like between the tile, whose finest quad is some metres, and the grains of Macro.h: hummocks and hollows half a metre and a hand wide, a sixth as high as they are wide at
+// most, as rain, frost, feet and small impacts leave them. at: metres on the lattice of 4096 m, turned with the body; loose: how much of it is no rock, snow or turf. Under a low star they throw shadows.
+void uneven(vec3 at,ivec3 block,mat3 turn,vec3 up,float px,float loose,inout vec3 n,inout float shade,inout float sky) {
+    const float kWide=0.5,kSteep=0.17; float one=smoothstep(3.0,8.0,kWide/px)*loose; if(one<=0.0)return;
+    vec4 a=cragFold(at/kWide,block*8192); vec3 g=a.yzw; float high=a.x;
+#ifndef ICE_LEAN
+    float two=smoothstep(3.0,8.0,kWide*0.25/px); if(two>0.0){ vec4 b=cragFold(at*4.0/kWide+a.yzw*0.3,block*32768); g+=b.yzw*0.6*two; high+=b.x*0.15*two; }
+    vec3 L=aTo.xyz; float rise=dot(L,up);
+    if(rise>0.01&&rise<0.5&&shade>0.01) {      // the highest of them hides the star no farther off than this
+        vec3 way=normalize(L-up*rise)*turn; float need=rise/sqrt(1.0-rise*rise),dark=0.0;
+        for(int i=0;i<2;++i){ float far=i==0?0.30:0.75; float over=(cragFold(at/kWide+way*far,block*8192).x-a.x)*kSteep*one-need*far; dark=max(dark,smoothstep(-0.01,0.05,over)); }
+        shade*=1.0-0.85*dark;
+    }
+#endif
+    g=turn*g; g-=n*dot(g,n); n=normalize(n-g*kSteep*one); sky*=1.0+0.22*clamp(high,-1.0,0.6)*one;      // a hollow sees less of the sky
+}
 // A steep side. The pictures of a tile lie flat, so on a wall one texel is drawn out over metres of it: stripes, folds like those of a curtain, snow that ends in teeth.
 // There only their mean stays, and the rock is worked out in space: folds with sharp edges from 64 m down to a centimetre, each size a third of the one before, no more than five of them
 // at a time, those that a pixel can show and the picture can hold; snow where a ledge holds it. at: metres on the lattice of 4096 m, turned with the body; z: height, metres;
@@ -406,6 +422,8 @@ void main() {
 #if defined(FROST)&&!defined(AIRY)
     if(g_misc.z>0.3&&max(kind.g,look.a)>0.004)crustParts(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,length(fwidth(v_pos))*g_offset.w,look.a,kind.g,base);
 #endif
+    { float px=max(length(dFdx(v_pos)),length(dFdy(v_pos)))*g_offset.w,loose=clamp(1.0-kind.b-look.a-kind.g,0.0,1.0)*(1.0-0.65*kind.r)*(1.0-0.5*kind.a);
+      if(px<0.12&&loose>0.02&&g_turn[1].w<1.5) uneven(g_cliff.xyz+v_pos*g_offset.w*g_offset.w*turn,landBlock(turn),turn,up,px,loose,n,shade,sky); }
     mcLie=stands; mcSunny=shade; mcSea=v_sea; mcSpread=clamp((form.x+form.y-1.0)*3.0,-1.0,1.0);
 #if !defined(ICE_LEAN)||defined(MC_GRAINS)
     vec2 broad=(textureLod(tex1,v_uv,4.5).xy*(255.0/254.0)*2.0-1.0)*g_across.w; mcSlope=a*broad.x+b*broad.y+up*sqrt(max(0.05,1.0-dot(broad,broad)));

@@ -194,6 +194,7 @@ Delivered scope (Dec 16, 2026)
 - [x] [Landing sites](docs/lunar-sites.md): every lander and rover LROC has located, modelled at its position on the whole-Moon base, with astronaut paths and rover tracks.
 - [ ] Local terrain at the landing sites (SLDEM2015 59 m tiles, LROC NAC DTMs) under the spacecraft.
 - [ ] Mapped LRV routes for Apollo 15 and 16 and mapped Lunokhod and Yutu routes.
+- [ ] Light and ground of the planets up close ([docs/world-viewer.md](docs/world-viewer.md)): light from the real ground, shade at contact, exposure, memory of the picture and hummocks are in. Open: their price on a real card, light between houses and trees, velocities of bodies, a mesh for hummocks, reflections of what stands around, WebGPU.
 
 ## Visual V2 · Orbit to lunar regolith
 

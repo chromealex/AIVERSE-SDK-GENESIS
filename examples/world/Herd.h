@@ -165,14 +165,15 @@ public:
         const int n=air_.textures;
         if (!lightDraw_.init(dev,"herd light",{air_.glsl(0)+"uniform highp sampler2D tex"+std::to_string(n)+";\n#define BONES tex"+std::to_string(n)+kLight,n+1,3})) { error_=lightDraw_.error(); return false; }
         const std::string head=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+kBlock;
-        vs_=head+kVertex; fs_=head+(air_.phone ? "#define HIDE_LAYERS 2\n" : "#define HIDE_LAYERS 4\n")+Hide::kGlsl+aiverse::genesis::creature::eye::kGlsl+Jaw::kFlesh+kLifeTone+kTorchGlsl+"float cloudLit(vec3 p,float lit){ return lit; }      // the clouds are in the light of the animal, see kLight\n"+shade_+kFragment; cast_=std::string(kBlock)+kCast;
+        vs_=head+kVertex; fs_=head+(air_.phone ? "#define HIDE_LAYERS 2\n" : "#define HIDE_LAYERS 4\n")+Hide::kGlsl+aiverse::genesis::creature::eye::kGlsl+Jaw::kFlesh+kLifeTone+kTorchGlsl+"float cloudLit(vec3 p,float lit){ return lit; }      // the clouds are in the light of the animal, see kLight\n"+shade_+kFragment; cast_=std::string(kBlock)+kCast; go_=head+kGo;
         gfx::ShaderDesc s; s.glslVertex=vs_.c_str(); s.glslFragment=fs_.c_str(); s.textureSlots=16; s.uniformSlots=7; s.label="herd"; skinShader_=dev.createShader(s);
         s={}; s.glslVertex=cast_.c_str(); s.glslFragment="void main(){}"; s.textureSlots=6; s.uniformSlots=1; s.label="herd shadow"; castShader_=dev.createShader(s);
+        if (!air_.phone) { s={}; s.glslVertex=go_.c_str(); s.glslFragment=kGoes; s.textureSlots=6; s.uniformSlots=7; s.label="herd, where it goes"; goShader_=dev.createShader(s); }
         gfx::PipelineDesc p; p.shader=skinShader_; p.stride=sizeof(aiverse::render::ModelVertex); p.attrCount=7; p.indexType=gfx::IndexType::UInt32; p.label="herd";
         using gfx::VertexFormat; using V=aiverse::render::ModelVertex;
         p.attrs[0]={0,VertexFormat::Float3,offsetof(V,pos)}; p.attrs[1]={1,VertexFormat::Float3,offsetof(V,nrm)}; p.attrs[2]={2,VertexFormat::Float2,offsetof(V,uv)}; p.attrs[3]={3,VertexFormat::Float4,offsetof(V,tangent)};
         p.attrs[4]={4,VertexFormat::UByte4N,offsetof(V,color)}; p.attrs[5]={5,VertexFormat::UByte4,offsetof(V,joints)}; p.attrs[6]={6,VertexFormat::UByte4N,offsetof(V,weights)};
-        skinPipe_=dev.createPipeline(p); const gfx::PipelineDesc furry=p; p.cull=gfx::CullMode::None; hairPipe_=dev.createPipeline(p);
+        skinPipe_=dev.createPipeline(p); const gfx::PipelineDesc furry=p; if (goShader_.valid()) { auto q=p; q.shader=goShader_; q.cull=gfx::CullMode::None; q.label="herd, where it goes"; goPipe_=dev.createPipeline(q); } p.cull=gfx::CullMode::None; hairPipe_=dev.createPipeline(p);
         p.shader=castShader_; p.depthOnly=true; p.depthBiasConstant=1; p.depthBiasSlope=1.5f; castPipe_=dev.createPipeline(p);
         using F=Pelt::Vertex; p=furry; p.shader=skinShader_; p.stride=sizeof(F); p.cull=gfx::CullMode::None; p.label="herd fur";
         p.attrs[0]={0,VertexFormat::Float3,offsetof(F,pos)}; p.attrs[1]={1,VertexFormat::Float3,offsetof(F,nrm)}; p.attrs[2]={2,VertexFormat::Float2,offsetof(F,uv)}; p.attrs[3]={3,VertexFormat::UByte4N,offsetof(F,side)};
@@ -282,13 +283,18 @@ public:
             dev.setUniforms(0,&u,sizeof u); dev.setIndexBuffer(k->style.hang>0 ? longIb_ : furIb_);
             for (const auto& p:k->fur) { if (left<=0) break; const int n=std::min(left,p.locks); dev.setVertexBuffer(p.vb); dev.drawIndexed(std::uint32_t(n*(k->style.hang>0 ? Pelt::kLongIndices : Pelt::kIndices)),0,0,std::uint32_t(l.count)); left-=n; } }
     }
+    /// Where the frames before are not to be trusted: the bodies, a pixel or two wider than they are. The rest of the picture keeps its long memory while they walk (Finish.h).
+    bool goes(int body) const { return body==body_ && rows_>0 && goPipe_.valid(); }
+    void going(gfx::Device& dev, const Frame& f, gfx::TextureHandle depth) const {
+        Uniform u=uniform(f); dev.setPipeline(goPipe_); sunFrame_(); dev.setTexture(0,depth); dev.setTexture(4,bones_); u.fur[0]=2*std::tan(f.camera.fovY*.5f)/float(f.height)*1.5f; draw(dev,u,[](const Part& p) { return p.look!=5; },false);
+    }
     double ready() const override { return 1; }
     void shutdown(gfx::Device& dev) override {
         for (auto& k:kinds_) release(dev,*k);
         kinds_.clear(); jobs_.clear(); for (auto* t:{&bones_,&light_}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
         for (auto* b:{&furIb_,&longIb_}) if (b->valid()) { dev.destroyBuffer(*b); *b={}; }
-        for (auto* p:{&skinPipe_,&hairPipe_,&castPipe_,&furPipe_}) if (p->valid()) { dev.destroyPipeline(*p); *p={}; }
-        for (auto* s:{&skinShader_,&castShader_}) if (s->valid()) { dev.destroyShader(*s); *s={}; }
+        for (auto* p:{&skinPipe_,&hairPipe_,&castPipe_,&furPipe_,&goPipe_}) if (p->valid()) { dev.destroyPipeline(*p); *p={}; }
+        for (auto* s:{&skinShader_,&castShader_,&goShader_}) if (s->valid()) { dev.destroyShader(*s); *s={}; }
         lightDraw_.shutdown(dev);
     }
 private:
@@ -712,6 +718,15 @@ void main(){
 void main(){ int row=int(h_misc.x+0.5)+gl_InstanceID; float fade=texelFetch(tex4,ivec2(1,row),0).a; if(fade>0.0 ? fade<0.5 : fade<=-0.5){ gl_Position=vec4(2.0,2.0,2.0,1.0); return; }
   vec4 x,y,z; bones(row,x,y,z); vec4 p=vec4(a_pos,1.0); gl_Position=h_clip*vec4(dot(x,p),dot(y,p),dot(z,p),1.0); }
 )";
+    // The bodies once more for the memory of the picture, swollen by h_fur.x of their distance: what a leg has just left is as new as the leg.
+    static constexpr const char* kGo=GENESIS_HERD_SKIN R"(
+void main(){ int row=int(h_misc.x+0.5)+gl_InstanceID; vec4 x,y,z; bones(row,x,y,z); vec4 p=vec4(a_pos,1.0); vec3 at=vec3(dot(x,p),dot(y,p),dot(z,p)), n=transpose(mat3(x.xyz,y.xyz,z.xyz))*a_nrm;
+  at+=n*(length(at)*h_fur.x/max(length(n),1e-9)); gl_Position=u_viewProj*vec4(place(at),1.0); }
+)";
+    static constexpr const char* kGoes=R"(
+uniform highp sampler2D tex0; layout(location=0) out vec4 o_color;
+void main(){ if(gl_FragCoord.z>texelFetch(tex0,ivec2(gl_FragCoord.xy),0).r+1e-6) discard; o_color=vec4(1.0); }
+)";
 #undef GENESIS_HERD_SKIN
     static constexpr const char* kFragment=R"(
 uniform mediump sampler2D tex1; uniform mediump sampler2D tex2; uniform mediump sampler2D tex3;
@@ -780,7 +795,7 @@ void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec3 p=texelFetch(BONES,ivec2(0,q.y
     std::vector<std::unique_ptr<Kind>> kinds_; std::vector<Beast> all_; int body_=-1; double radius_=1; std::uint32_t rows_=0; bool settling_=false; float least_=kFaint;
     std::unordered_map<std::uint32_t,Place> places_; Pose now_, then_; std::vector<mat4> world_; std::vector<float> rowsData_;
     std::deque<Job> jobs_; std::vector<std::uint8_t> square_;
-    gfx::TextureHandle bones_, light_; Program lightDraw_; gfx::ShaderHandle skinShader_, castShader_; gfx::PipelineHandle skinPipe_, hairPipe_, castPipe_, furPipe_; gfx::BufferHandle furIb_, longIb_;
+    gfx::TextureHandle bones_, light_; Program lightDraw_; gfx::ShaderHandle skinShader_, castShader_, goShader_; gfx::PipelineHandle skinPipe_, hairPipe_, castPipe_, furPipe_, goPipe_; std::string go_; gfx::BufferHandle furIb_, longIb_;
 };
 
 } // namespace genesis::world
