@@ -115,7 +115,10 @@ inline Hung hung(const mass::Mass& m, const mass::Raised* r) {
 }
 /// What a town lays on its walls (AbodeTaste.h, src/Taste.h): numbers of the motif and of that of the strip, metres of one repeat, how much of the wall it takes, metres it stands out, paints. cover 0: bare walls.
 struct Ornament { int motif=0, border=0, layers=1, colours=0, whole=0; float unit=.6f, cover=0, relief=0, gloss=0; std::array<std::array<float,3>,3> dye{}; };
+inline constexpr std::uint64_t kSquare=1ull<<62;      // in Plot::id: the hearth on a square of a city that stands as Town::works (CityStreets.h); it is drawn beside them
 struct Town { std::uint64_t id=0; planet::Vec up{0,1,0}; double radius=200, population=100, power=0; Material material=Material::Wood; Era era=Era::Farm; unsigned seed=1; std::uint64_t version=0; std::array<double,9> since{}; std::vector<Plot> plots; std::vector<Way> ways; std::vector<Fence> walls; std::vector<District> districts; double whole=0; std::vector<mass::Mass> masses; std::vector<mass::Raised> raised; std::vector<Work> works; std::vector<Bole> trunks; std::vector<Hung> hangs; std::vector<std::uint8_t> away; Ornament dress; };      // hangs: of each mass, where its cells went to a worker; away: for each mass, 0 its cells are here, 1 only its size is and the form comes from a worker (AbodeGrown.h), 2 the same and it goes into the ground      // works: with any of them nothing is built on the plots;      // whole: metres to which the one city over all the land is built round it, AbodeWhole.h
+/// A whole city with squares of its own, and people who live by its doors.
+inline bool lived(const Town& t) { return !t.works.empty() && std::any_of(t.plots.begin(),t.plots.end(),[](const Plot& p) { return p.id>>62==1; }); }
          // since: the years in which the ages of AbodePlan.h came; those to come lie far ahead
 inline Hung hung(const Town& t, std::size_t mass) { return mass<t.hangs.size() ? t.hangs[mass] : mass<t.masses.size() ? hung(t.masses[mass],mass<t.raised.size() ? &t.raised[mass] : nullptr) : Hung{}; }
 /// A house that is gone leaves nothing to see where another was put on its place since.

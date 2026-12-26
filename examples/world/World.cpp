@@ -1180,6 +1180,7 @@ public:
         if (!settlers.abodes) {      // roads and yards lie on the bare ground, so their layer stands right after the cities; carriers and smoke come after what stands
             const auto sunny=[this] { bindSun(renderer); }; const auto airOf=[this](int i) -> const Air* { return i>=0 ? &views[std::size_t(i)].air : nullptr; }; const auto high=[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? settlers.hive() && extra[std::size_t(i)].sea ? std::max(h,2.) : h : NAN; };
             auto a=std::make_unique<Abodes>(sunny,airOf,high,lean,true); Abodes* own=a.get(); if (!add(std::move(a))) return false; settlers.abodes=own; own->wooded=[this](int i) { return forest && i>=0 && extra[std::size_t(i)].wood.has_value(); }; std::size_t at=0; for (std::size_t i=0;i+1<layers.size();++i) if (layers[i].get()==cities) at=i+1; std::rotate(layers.begin()+std::ptrdiff_t(at),layers.end()-1,layers.end());
+            { auto m=std::make_unique<MatLayer>(sunny,airOf,high,lean); m->ways=[own](gfx::TextureHandle& map, double& half, int& side) { return own->laid(map,half,side); }; if (settlers.mat=m.get(); !add(std::move(m))) settlers.mat=nullptr; else std::rotate(layers.begin()+std::ptrdiff_t(at)+1,layers.end()-1,layers.end()); }
             auto b=std::make_unique<Bustle>(sunny,airOf,high,lean,true); if (settlers.bustle=b.get(); !add(std::move(b))) settlers.bustle=nullptr;
         }
         if (body!=settlers.body()) townsmen_.fill(-1); townsAsked_=-100; turned(); settlers.set(body,space.bodies[std::size_t(body)].radius,std::move(t)); turned(); return true;
@@ -3786,6 +3787,8 @@ EMSCRIPTEN_KEEPALIVE const double* world_settled() {
 EMSCRIPTEN_KEEPALIVE const char* world_settle_sheets() { static std::string s; s.clear(); for (const auto& n:app->settlers.abodes->wants()) s+=n+'\n'; return s.c_str(); }
 /// What that settlement is built of, as built() of Abodes.h tells it.
 EMSCRIPTEN_KEEPALIVE const char* world_settle_built() { static std::string s; s=app->settlers.body()<0 ? std::string() : app->settlers.abodes->built(); return s.c_str(); }
+/// What the model says of a living cover on its ground (src/Mat.h), told() of MatBed.h.
+EMSCRIPTEN_KEEPALIVE const char* world_settle_mat() { static std::string s; s=app->settlers.body()<0 ? std::string() : told(app->settlers.town().sod); return s.c_str(); }
 EMSCRIPTEN_KEEPALIVE void world_settle_sheet(const char* name, const std::uint8_t* form, const std::uint8_t* look) { if (auto* a=app->settlers.abodes) a->sheet(*app->device(),name,form,look); app->dirty=true; }
 /// The model of the small folk a page was asked for with clinker(): beast as in world_animal().
 EMSCRIPTEN_KEEPALIVE void world_clinker(int coat, int beast) { app->clinker(coat,beast); }
