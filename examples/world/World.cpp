@@ -1234,6 +1234,8 @@ public:
         const double sharp=2*std::tan(camera.fovY*.5)/std::max(1,dev->framebufferHeight());
         rules.boulders=[this,b](Vec at, double reach, double least, std::vector<Boulder>& out) { standing(b,at,reach,least,out); };
         rules.light=[this,b](Vec d) { return lightAt(b,d); }; rules.shore=extra[std::size_t(b)].sea ? 1.5 : -1e30;
+        // GIVEN(courts): they court while the days grow longer, so that the young come with the food; where there are no seasons it is always a little. By how long the young are carried.
+        rules.courts=[this,b](Vec d) { Years::Orbit o; if (yearOf(b,o).kind==planet::YearOf::None) return .4; const double w=std::min(1.,std::fabs(d.y)*std::fabs(o.tilt)/12); return .4*(1-w)+w*std::max(0.,std::cos(seasonOf(b,o)*planet::kPi/180)*(d.y<0 ? -1 : 1)); };
         // Where the camera is going to stand, for the flock that meets it there.
         rules.fresh=soon || (here && seconds-cut_<20 && share<.97); if (soon) { const Vec up=landing.dir, e=normalize(cross(std::fabs(up.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up)), n=cross(up,e); double h=0; ground.height(b,up,R,h);
             rules.from=up*(R+h+landing.distance*std::cos(landing.tilt))-(n*std::cos(landing.heading)+e*std::sin(landing.heading))*(landing.distance*std::sin(landing.tilt)); }
@@ -1310,12 +1312,17 @@ public:
         std::unordered_map<std::uint32_t,std::uint32_t> now; const auto& f=views[std::size_t(body)].frame; const auto v=camera.view();
         for (const auto& b:all) { now[b.id]=b.cry; const auto was=called_.find(b.id); if (was==called_.end() || was->second==b.cry || !herd->alive(b.kind)) continue;
             double h=0; ground.height(body,b.dir,f.radius,h); const Vec at=b.dir*(f.radius+h); const double metres=length(at-f.eye); if (metres>900 || cries_.size()>=16*kCry) continue; const float3 c=v.transformPoint(f.toScene(at)); const float l=std::sqrt(c.x*c.x+c.y*c.y+c.z*c.z); const Room& r=herd->room(b.kind);
-            cries_.insert(cries_.end(),{float(r.mass()*b.size*b.size*b.size),float(2*r.calm.around*b.size),float(metres),l>0 ? c.x/l : 0,b.force,b.voice,herd->mouthed(b.kind) ? 1.f : 0.f}); }
+            cries_.insert(cries_.end(),{float(r.mass()*b.size*b.size*b.size),float(2*r.calm.around*b.size),float(metres),l>0 ? c.x/l : 0,b.force,b.voice,herd->mouthed(b.kind) ? 1.f : 0.f,float(b.kind),float(b.why)}); }
         called_=std::move(now);
     }
-    static constexpr int kCry=7;
-    /// Calls that have begun since the last question: kilograms, metres long, metres off, -1 left .. 1 right, force, seconds, 1: with a mouth.
+    static constexpr int kCry=9;
+    /// Calls that have begun since the last question: kilograms, metres long, metres off, -1 left .. 1 right, force, seconds, 1: with a mouth, its kind, what for (Why of Habits.h).
     std::vector<float> cries() { return std::exchange(cries_,{}); }
+    /// The same of those under water, a line each: file, metres long, metres off, side, what for, its voice (src/Call.h) where it is made by numbers.
+    std::string seaCries() {
+        std::string o; if (!undersea) return o; const auto all=undersea->life().cries(); if (!submerged || views.empty() || dive.body()<0) return o; const auto v=camera.view(); const auto& f=views[std::size_t(dive.body())].frame; char t[96];
+        for (const auto& q:all) { const float3 c=v.transformPoint(f.toScene(f.eye+q.at)); const float l=std::sqrt(c.x*c.x+c.y*c.y+c.z*c.z); std::snprintf(t,sizeof t,"\t%.3g\t%.4g\t%.2f\t%d\t",q.length,planet::length(q.at),l>0 ? c.x/l : 0.f,q.why); o+=q.kind->file+t+q.kind->voice+"\n"; }
+        return o; }
     /// Herds in sight: kind, count, metres to it, x and y in shares of the page above the highest head, the number of one of them.
     std::vector<float> herds() const {
         std::vector<float> o; if (!fauna || !herd || herd->body()<0 || herd->body()!=fauna->body() || views.empty()) return o;
@@ -2434,7 +2441,8 @@ public:
     void aside(int k) { if (cosmos.on() && k!=aside_) { aside_=k; behind_=0; turn_=0; every_=3; dirty=true; } }
     /// The film stands, or waits for the place: nobody sees a late picture, so the place gets every second one. While it plays the pictures behind it may take a quarter of the time:
     /// where one costs much they come less often. short_ and long_: the quickest and the slowest picture since the last one behind, ms.
-    bool paused_=false; int every_=3; double short_=1e9, long_=0;
+    bool paused_=false, titled_=false; int every_=3;      // titled_: the words before the film stand on a black screen
+    double short_=1e9, long_=0;
     bool behind(double gap) {
         if (gap>0 && gap<1500) { short_=std::min(short_,gap); long_=std::max(long_,gap); }
         if (++turn_<(paused_ ? 2 : every_)) return false;
@@ -2568,6 +2576,8 @@ public:
     /// How much lower the picture lies than the camera looks, in shares of its height: for the film on an upright screen, whose words lie over the sky. Near the ground layout() has no say.
     double lowered=0;
     void ride(int body, const Spot& at) { if (raft.on()) hold(); rail_.body=-1; later.on=false; follow.leave(); course.start(worlds,body,at); landing={body,normalize(at.direction),at.distance,seconds}; dirty=true; }
+    /// And on the way from one body to another: Course::between().
+    void between(int from, const Spot& a, int to, const Spot& b, double k) { if (raft.on()) hold(); rail_.body=-1; later.on=false; follow.leave(); course.between(worlds,from,a,to,b,k); landing={to,normalize(b.direction),b.distance,seconds}; dirty=true; }
     /// And one whose eyes rest on no ground: down through the clouds of a giant, up again and through its rings. eye: metres from the middle; it, the look and the up in the axes of the body.
     /// The stones of a ring stand still meanwhile, and one that is in the way pushes the eye aside softly.
     struct { int body=-1; Vec eye, aside; Axes look; } rail_;
@@ -2819,7 +2829,7 @@ public:
         const struct Own { double& ms; double from; ~Own() { ms=emscripten_get_now()-from; } } own{own_,tick};
         if (cosmos.on() && aside_!=2) {
             // The place the film comes down to is made ready behind it: every third picture at most is drawn twice, and the film lies on top.
-            behind_+=dt; if (aside_ && behind(gap)) { const auto sent=submitted; pageBehind(1); common(std::min(.1,std::exchange(behind_,0.))); pageBehind(0); submitted=sent; } frameCosmos(dt); return;
+            behind_+=dt; if (aside_ && behind(gap)) { tempo.excuse(); const auto sent=submitted; pageBehind(1); common(std::min(.1,std::exchange(behind_,0.))); pageBehind(0); submitted=sent; } frameCosmos(dt); return;
         }
         common(dt);
     }
@@ -3026,7 +3036,8 @@ public:
         ground.begin(seconds);
         // Where each new program holds the page for seconds, none is built while the eye moves if anything can stand in; and the ground one flies down to
         // is made ready while the whole planet is still looked at.
-        if (!blunt_) { blunt_=pageBlunt() ? 1 : -1; ground.blunt=blunt_>0; } ground.above=altitude;
+        if (!blunt_) { blunt_=pageBlunt() ? 1 : -1; ground.blunt=blunt_>0; ground.patient=[](bool on) { pagePatient(on); }; } ground.above=altitude; ground.broad=cosmos.on();      // the film has shown the wet sorts of the near ground under its first words, and needs no others
+       
         // A finger that zooms goes past the course: what counts is that the eye is elsewhere than in the last picture.
         const bool strode=std::fabs(altitude-stood_)>std::max(std::fabs(altitude),1.0)*2e-3; stood_=altitude; if (course.moving() || dive.on() || strode) moved_=seconds;
         const bool rested=blunt_<0 || seconds-moved_>1 || seconds<moved_, early=blunt_>0 && rested && altitude>=2e5 && near>=0 && ground.has(near) && share>=1 && ground.close(extra[std::size_t(near)].airy); pageCalm(rested); const bool stands=frames>60 && share>=1 && seconds-moved_>1.5; if (sea) sea->rests(stands);
@@ -3042,8 +3053,10 @@ public:
         // Behind the film of the Universe nobody sees the picture stand: what waits there for the eye to rest would be drawn first at the landing.
         // A phone has no rest of that kind. The words before the film stand on a black screen: there the near ground draws for the first time, or the film stops for it before Mars.
         const bool curtain=lean && cosmos.on() && aside_==1 && airy && frames>60 && altitude>=2e5 && ground.has(near) && ground.untried(true);
-        const bool rehearse=unready || part || other || curtain; if (rehearse || (quiet && build)) tuning_+=dt; ground.rest(still>1.5 || (cosmos.on() && aside_ && aside_!=2),rehearse && paced); if (ground.rehearses()) { last_=seconds; played_at_=dev->gpuSubmissionFence(); }
-        pageDemand(1); const bool more=frames>20 && (rested || build) && (altitude<2e5 || early || rehearse || build || ground.bare()) && ground.warm(*dev,lean); pageDemand(0); if (early || rehearse || build) dirty=true;
+        // Then, on a phone as on a computer, the four longest programs of the glade and of Venus: each holds a Mac that has never seen it for one to two seconds, once in the middle of the film.
+        const bool titles=titled_ && blunt_<0 && !curtain && airy && cosmos.on() && aside_ && aside_!=2 && frames>60 && ground.has(near) && ground.unseen();
+        const bool rehearse=unready || part || other || curtain || titles; if (rehearse || (quiet && build)) tuning_+=dt; ground.rest(still>1.5 || (cosmos.on() && aside_ && aside_!=2),rehearse && paced); if (ground.rehearses()) { last_=seconds; played_at_=dev->gpuSubmissionFence(); }
+        pageDemand(1); const bool more=frames>20 && (rested || build || titles) && (altitude<2e5 || early || rehearse || build || ground.bare()) && ground.warm(*dev,lean); pageDemand(0); if (early || rehearse || build) dirty=true;
         if (more) { dirty=true; if (ground.failed()) pageFail(std::string(dev->lastError()).c_str()); }
         if (extra[std::size_t(next)].globe) ground.expect(next);
         if (awaited>=0 && awaited<int(extra.size())) { ground.expect(awaited); dirty=true; }
@@ -3818,6 +3831,7 @@ EMSCRIPTEN_KEEPALIVE int world_packing() { return app->packing(); }
 /// Rows of five floats, see herds().
 EMSCRIPTEN_KEEPALIVE const float* world_noises(int* count) { static std::vector<float> o; o=app->noises(); *count=int(o.size()); return o.data(); }
 /// Rows of six floats, see herds().
+EMSCRIPTEN_KEEPALIVE const char* world_sea_cries() { static std::string s; s=app->seaCries(); return s.c_str(); }
 EMSCRIPTEN_KEEPALIVE const float* world_cries(int* count) { static std::vector<float> o; o=app->cries(); *count=int(o.size()); return o.data(); }
 EMSCRIPTEN_KEEPALIVE const float* world_herds(int* count) { static std::vector<float> o; o=app->herds(); *count=int(o.size()/6); return o.data(); }
 /// The animal under a point of the page (shares of it), 0: none; slack: how far beside it one may press, in shares of the height.
@@ -4174,10 +4188,15 @@ EMSCRIPTEN_KEEPALIVE void world_galaxies(const std::uint8_t* p, int size, int w,
 EMSCRIPTEN_KEEPALIVE int world_cosmos(int on) { return app->history(on!=0); }
 EMSCRIPTEN_KEEPALIVE int world_rail(int body, double x, double y, double z, double lx, double ly, double lz, double ux, double uy, double uz) { return body>=0 && std::size_t(body)<app->space.bodies.size() && app->rail(body,Vec{x,y,z}*app->space.bodies[std::size_t(body)].radius,{lx,ly,lz},{ux,uy,uz}); }
 EMSCRIPTEN_KEEPALIVE void world_ride(int body, double lat, double lon, double distance, double tilt, double heading) { app->ride(body,{planet::direction(lat,lon),distance,heading*kPi/180,tilt*kPi/180}); }
+EMSCRIPTEN_KEEPALIVE void world_cross(int from, double lat, double lon, double distance, double tilt, double heading, int to, double lat2, double lon2, double distance2, double tilt2, double heading2, double k) {
+    const auto spot=[](double la, double lo, double d, double t, double h) { return Spot{planet::direction(la,lo),d,h*kPi/180,t*kPi/180}; }; const int n=int(app->space.bodies.size());
+    if (from>=0 && to>=0 && from<n && to<n && distance>0 && distance2>0) app->between(from,spot(lat,lon,distance,tilt,heading),to,spot(lat2,lon2,distance2,tilt2,heading2),k); }
 EMSCRIPTEN_KEEPALIVE void world_lower(double share) { app->lowered=share; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_aside(int k) { app->aside(k); }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_warm() { app->cosmos.warm(); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_stands(int on) { app->paused_=on!=0; }
+/// The words before the film stand on a black screen: what holds the picture may draw for the first time.
+EMSCRIPTEN_KEEPALIVE void world_cosmos_titles(int on) { app->titled_=on!=0; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE int world_cosmos_file(int what, const std::uint8_t* p, int size, int w, int h) {
     auto& c=app->cosmos; auto& d=*app->device(); if (!c.on()) return 0; app->dirty=true; if (what==0) return c.web(d,p,std::size_t(size));
     if (what==5) c.past(d,w,h,p); else if (what>0 && what<=genesis::world::Cosmos::kPictures) c.picture(d,genesis::world::Cosmos::Picture(what-1),w,h,p); else return 0;

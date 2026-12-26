@@ -398,16 +398,39 @@ function giant(g){
   sample({make:'giant',with:{plan:g.plan,long:Math.round(g.length)}}).then(b=>{if(!on||!ctx)return;const src=ctx.createBufferSource(),gain=ctx.createGain(),low=ctx.createBiquadFilter();src.buffer=b;src.playbackRate.value=.94+.12*Math.random();low.type='lowpass';low.frequency.value=clamp(26000/far,130,1400);gain.gain.value=clamp(34/(far+20),.16,.8);src.connect(low).connect(gain).connect(out);src.start();}).catch(e=>console.warn(e));
 }
 // Animals near the camera that call: their mouths open in the picture, the sound comes when it has flown the way.
-const throats=new Map();let calling=0;
-function cry(c,a){
-  if(calling>7||!(a.P>THIN))return;const v=voice(c,a),far=carried(c,a);if(far.gain<.01)return;const step=x=>+Math.pow(2,Math.round(Math.log2(x)*3)/3).toPrecision(3),with_={hz:step(v.hz),rings:v.rings.map(step),seconds:+c.seconds.toFixed(1),rough:c.force>.6?1:.6,mouth:c.mouth},id=JSON.stringify(with_);
+const throats=new Map();const QUIET=.3;let calling=0,still=0,fetched=null,drawn=null;
+// The kinds of an own planet have a voice each (src/Call.h), sung by cries.js off the main thread; those that have none, the beasts of the Earth and of old, are told apart by weight and length only.
+// Which call: what the animal calls for (Habits.h). The sound lasts about as long as the mouth stands open.
+const whyOf=(c,kind)=>c.why>=0&&c.why<4?c.why:c.mass<.35*kind.massKg?3:c.force>.6?2:0;
+// Low voices are not played: their beats came out as even and sharp as the blades of a helicopter (Alex, 26 December). 0 lets them all sound again, once he has heard them mended.
+const LOWEST=150;
+function sung(c,kind){
+  if(!fetched){fetched=(window.GenesisCries?Promise.resolve():window.GENESIS_LOAD('cries.js','GenesisCries')).catch(e=>{fetched=null;throw e;});}
+  const why=whyOf(c,kind),own=kind.voice[7][why],whole=(own[12]-1)*own[4]+own[3],k=+Math.pow(2,Math.round(Math.log2(clamp((c.seconds||whole)*1.15/whole,.5,1.6))*3)/3).toPrecision(3),id=kind.body+why+':'+k+JSON.stringify(own);
+  if(throats.has(id))return throats.get(id);
+  const v=kind.voice.slice();v[7]=v[7].map((q,i)=>i===why?q.map((x,j)=>j===3||j===4?x*k:x):q);
+  const p=fetched.then(()=>window.GenesisCries.make(v,why)).then(({x,rate})=>{const b=ctx.createBuffer(1,x.length,rate);b.copyToChannel(x,0);return b;});throats.set(id,p);p.catch(()=>throats.delete(id));if(throats.size>40)throats.delete(throats.keys().next().value);return p;
+}
+function cry(c,a,kind){
+  // Never a choir: two at once at the most, then a while of nothing, shorter before an alarm. And never louder than the wind of the place: animals belong to the background.
+  const clock=ctx.currentTime;if(calling>1||clock<still||!(a.P>THIN))return;const speaks=()=>{calling++;still=clock+(c.why===1?4:9)+8*Math.random();};
+  // Models drawn by hand have theirs in voices.json (tools/world/voices.cpp): null is dumb.
+  const file=c.sea?c.file:kind&&kind.file;if(c.voice)kind={body:file,voice:c.voice};else if(!(kind&&kind.voice)&&file){if(!drawn){drawn={};fetch('voices.json'+(window.GENESIS_V||'')).then(r=>r.ok?r.json():{}).then(x=>drawn=x).catch(()=>{});return;}if(drawn[file]===null)return;if(drawn[file])kind={...kind,body:file,voice:drawn[file]};}
+  if(c.sea&&!(kind&&kind.voice))return;
+  if(kind&&kind.voice&&kind.voice[7][whyOf(c,kind)][1]<LOWEST)return;
+  if(kind&&kind.voice){const far=c.sea?{low:12000,late:c.distance/1500}:carried(c,a),gain=Math.min(QUIET,dB(clamp(kind.voice[7][0][10]-(c.sea?124:86),-26,8)-10-(1-c.force)*8)/(1+c.distance/(3+1.5*c.length)));if(gain<.004)return;const asked=ctx.currentTime;speaks();
+    sung(c,kind).then(b=>{const wait=ctx.currentTime-asked;if(!on||wait>1.5)throw 0;emit(b,.97+.06*Math.random(),far.low,gain,c.side,Math.max(0,far.late-wait));}).catch(e=>{calling--;if(e)console.warn(e);});return;}
+  const v=voice(c,a),far=carried(c,a);if(far.gain<.01)return;const step=x=>+Math.pow(2,Math.round(Math.log2(x)*3)/3).toPrecision(3),with_={hz:step(v.hz),rings:v.rings.map(step),seconds:+c.seconds.toFixed(1),rough:c.force>.6?1:.6,mouth:c.mouth},id=JSON.stringify(with_);
   let b=throats.get(id);if(!b){const x=makeCry(with_);b=ctx.createBuffer(1,x.length,RATE);b.copyToChannel(x,0);throats.set(id,b);if(throats.size>24)throats.delete(throats.keys().next().value);}
-  const src=ctx.createBufferSource(),gain=ctx.createGain(),low=ctx.createBiquadFilter(),side=ctx.createStereoPanner?ctx.createStereoPanner():null;src.buffer=b;src.playbackRate.value=clamp(v.hz/with_.hz,.8,1.25)*(.97+.06*Math.random());low.type='lowpass';low.frequency.value=far.low;gain.gain.value=clamp(far.gain,0,1.6);
-  src.connect(low).connect(gain);if(side){side.pan.value=clamp(c.side*.8,-1,1);gain.connect(side).connect(out);}else gain.connect(out);calling++;src.onended=()=>{calling--;};src.start(ctx.currentTime+far.late);
+  speaks();emit(b,clamp(v.hz/with_.hz,.8,1.25)*(.97+.06*Math.random()),far.low,Math.min(QUIET,far.gain*.4),c.side,far.late);
+}
+function emit(b,rate,dull,loud,where,late){
+  const src=ctx.createBufferSource(),gain=ctx.createGain(),low=ctx.createBiquadFilter(),side=ctx.createStereoPanner?ctx.createStereoPanner():null;src.buffer=b;src.playbackRate.value=rate;low.type='lowpass';low.frequency.value=dull;gain.gain.value=clamp(loud,0,1.6);
+  src.connect(low).connect(gain);if(side){side.pan.value=clamp(where*.8,-1,1);gain.connect(side).connect(out);}else gain.connect(out);src.onended=()=>{calling--;};src.start(ctx.currentTime+late);
 }
 function herd(){
   const e=E(),v=e&&e.view,f=v&&[v,v.live,v.stage].map(x=>x&&x.fauna).find(x=>x&&x.cries);if(!f)return;let all;try{all=f.cries();}catch(x){return;}      // asked for without sound too, or old calls would come at once when it is turned on
-  if(on&&ctx&&world&&!document.hidden&&!(e.flight&&e.flight.flying))for(const c of all)try{cry(c,air(world,null));}catch(x){console.warn(x);}
+  if(on&&ctx&&world&&!document.hidden&&!(e.flight&&e.flight.flying)){const kinds=all.length?f.kinds||[]:[];for(const c of all)try{cry(c,air(world,null),kinds[(c.kind??-1)%1000]);}catch(x){console.warn(x);}}
 }
 // A settlement near the camera: every blow when its arm comes down, a word when it is said, and what goes on without an end.
 const anvils=new Map();let ringing=0,town_=null;

@@ -33,7 +33,7 @@ inline double roll(std::uint64_t seed, double a, double b) { creature::Dice d(se
 // GIVEN(first-land): the young weigh a twentieth of the grown and are cared for till they are grown; Lives.h reckons both, but wants a map of the planet for it.
 // GIVEN(grove): forty of those who never leave their place stand by one another; to come out of how far their seeds and roots go.
 inline void together(kindred::Traits& t, const bestiary::Input& in, bool digs, bool wings) {
-    if (t.rooted) { t.band=40; return; } society::Who w; w.kg=t.massKg; w.eggKg=.05*t.massKg; w.care=1; w.grown=t.grownYears; w.lives=t.lifeYears; w.warm=t.warmBlooded; w.wings=wings; w.digs=digs; w.eats=t.food==kindred::Food::meat ? society::Eats::meat : t.food==kindred::Food::plants ? society::Eats::leaves : society::Eats::mixed;
+    if (t.rooted) { t.band=40; return; } society::Who w; w.kg=t.massKg; w.eggKg=.05*t.massKg; w.care=1; w.grown=t.grownYears; w.lives=t.lifeYears; w.warm=t.warmBlooded; w.wings=wings; w.digs=digs; w.headM=t.headM*std::cbrt(double(std::max(1,t.bodies))); w.shows=t.shows; w.eats=t.food==kindred::Food::meat ? society::Eats::meat : t.food==kindred::Food::plants ? society::Eats::leaves : society::Eats::mixed;
     // The food is that of their own planet, in the place where most of them can live.
     const auto h=larder::home(larder::places(in.planet.env,lives::yearDays(in.planet,in.starK),w.kg),w); const auto& f=h.living.found; if (!f.lives) { t.band=4; return; }      // where hands alone could not feed them they began as a few in the best place there was
     t.band=std::clamp(int(std::lround(f.way.n*society::heads(f.year,society::body(w,h.spot.ground)))),4,400); t.oneMother=f.way.one; t.roams=!f.way.home;
@@ -43,7 +43,7 @@ inline void together(kindred::Traits& t, const bestiary::Input& in, bool digs, b
 /// Those that stand as we do. A hunter of big prey lives on meat where it is cold, who lives by leaves on plants; who runs over open land has many about him, who hides by night or in holes has few.
 inline kindred::Traits traits(const bestiary::Input& in, const upright::Shape& u) {
     using namespace detail; auto t=begun(in,u.seed); if (!u.present) { t.present=false; t.no=u.no==upright::No::young ? kindred::No::young : kindred::No::never; return t; } const auto& l=u.life;
-    t.heightM=u.heightM; t.massKg=u.massKg; t.girth=u.girth; t.limbs=u.arm/.44; t.headM=u.head*u.heightM; t.fingers=u.fingers; t.day=l.night<.5; t.fur=u.coat; t.dark=u.dark; t.snout=u.muzzle; t.forebear=l.fly>.99 ? "flyer" : l.swim>.5 ? "swimmer" : l.climb>.55 ? "climber" : l.dig>.55 ? "digger" : "walker";
+    t.heightM=u.heightM; t.massKg=u.massKg; t.girth=u.girth; t.limbs=u.arm/.44; t.headM=u.head*u.heightM; t.fingers=u.fingers; t.day=l.night<.5; t.fur=u.coat; t.dark=u.dark; t.snout=u.muzzle; t.sensed=true; t.sense=senses::shares(u.sense); t.forebear=l.fly>.99 ? "flyer" : l.swim>.5 ? "swimmer" : l.climb>.55 ? "climber" : l.dig>.55 ? "digger" : "walker";
     t.food=l.hunt>.5 ? (u.cold>.4 ? kindred::Food::meat : kindred::Food::mixed) : l.browse>.6 ? kindred::Food::plants : kindred::Food::mixed; t.fire=minds::craft(in.planet,minds::Home::land,in.starK).heat==minds::Heat::fire;
     lives(t,u.cold,roll(u.seed,.92,1.12),.45*std::sqrt(9.80665*std::max(.1,t.gravity)*u.hip*u.heightM)); together(t,in,l.dig>.5,l.fly>.99); return t;
 }
@@ -58,11 +58,11 @@ inline void minded(kindred::Traits& t, const minds::Shape& m, double cold, doubl
 /// Those nothing like us: what they come of says how warm their blood is and how many keep together.
 inline kindred::Traits traits(const bestiary::Input& in, const minds::Shape& m) {
     using namespace detail; auto t=begun(in,m.seed); if (m.iceKm>0) t.warmC=2; else if (m.home==minds::Home::clouds) t.warmC=15; /* the water under ice, and the level of the clouds where water is liquid */ if (!m.present) { t.present=false; t.no=m.no==upright::No::young ? kindred::No::young : kindred::No::never; return t; } const auto& w=m.ways; const double cold=ramp(14,-4,t.warmC);
-    t.heightM=m.heightM; t.massKg=m.massKg; t.limbs=m.arm/.44; t.headM=2*m.dome*m.heightM; t.fingers=m.tips; t.warmBlooded=std::max(w.herd,w.wing)>.99; t.forebear=w.sea>.99 ? "swimmer" : w.ring>.99 ? "radial" : w.herd>.99 ? "grazer" : w.hard>.99 ? "crawler" : w.crawl>.99 ? "serpent" : w.wing>.99 ? "flyer" : w.root>.99 ? "rooted" : w.bag>.99 ? "floater" : w.mat>.99 ? "mat" : "swarm";
+    t.heightM=m.heightM; t.massKg=m.massKg; t.limbs=m.arm/.44; t.headM=2*m.dome*m.heightM; t.fingers=m.tips; t.shows=lives::shows(m); t.warmBlooded=std::max(w.herd,w.wing)>.99; t.forebear=w.sea>.99 ? "swimmer" : w.ring>.99 ? "radial" : w.herd>.99 ? "grazer" : w.hard>.99 ? "crawler" : w.crawl>.99 ? "serpent" : w.wing>.99 ? "flyer" : w.root>.99 ? "rooted" : w.bag>.99 ? "floater" : w.mat>.99 ? "mat" : "swarm";
     t.food=std::max(w.herd,w.root)>.99 ? kindred::Food::plants : kindred::Food::mixed; t.fire=m.craft.heat==minds::Heat::fire;
     // GIVEN(least): a skin that feels a current feels a ten-thousandth of a volt, as the fishes that find their food by it; grains of iron tell a hundredth of the Earth's field. Lights of their own help nobody who has no eyes.
     if (!m.eyes) t.senses.light=0; if (m.electric) t.senses.volt=1e-4; if (m.magnetic) t.senses.tesla=5e-7;
-    t.rooted=m.still; const double real=t.gravity; if (m.home==minds::Home::seabed || m.home==minds::Home::ice) t.gravity=std::max(.1,.25*real); minded(t,m,cold,roll(m.seed,.92,1.12)); t.gravity=real; together(t,in,w.crawl>.99,w.wing>.99 || w.bag>.99); return t;      // water bears three quarters of a body and of its load
+    t.rooted=m.still; t.sensed=true; t.sense=minds::feels(m); if (m.home==minds::Home::land || m.home==minds::Home::air) t.day=t.sense.dark<=.5; const double real=t.gravity; if (m.home==minds::Home::seabed || m.home==minds::Home::ice) t.gravity=std::max(.1,.25*real); minded(t,m,cold,roll(m.seed,.92,1.12)); t.gravity=real; together(t,in,w.crawl>.99,w.wing>.99 || w.bag>.99); return t;      // water bears three quarters of a body and of its load
 }
 
 /// A house with one mother and castes of its own (Lives.h, which knows the lands of the planet): such a people builds one house for all, and the city it grows is one body (docs/hive.md). Nobody is made one by hand.

@@ -106,15 +106,17 @@ inline Form hiveFloor(const Land& l, const Style& s, int only=-1) {
         skin(m,6,1,[=](double a, double t) { return ring(a+kPi/6,R,-60+60.9*t); },R*6,60,tone(h.plate,.4),kChitin); } f.high=6; f.until=900; return f;
 }
 /// What stands within `far` metres. Kind 5 is the floor.
-inline constexpr double kHived=1600;      // metres of the city from which it has its hall; a younger one is lower and has none
+/// The hall as it is drawn (AbodeHall.h) is 640 by 440 m from its middle; how much of that a people needs, `hall` metres half across a round one, comes from hive::hall (src/Hive.h). Ships, racks and spires have a size of their own and stand only in one they fit into.
+inline constexpr double kHallMean=530.66, kHallCells=.25, kHallRacks=.5, kHallShips=.9;      // the mean of 640 and 440; shares from which it takes whole cells of the net, has racks and spires, holds ships
+inline double hallShare(double hall) { return hall/kHallMean; }
 // GIVEN(hive): the kinds of tower, their sizes and where each stands on the net; to be replaced by what the model grows (src/Accrete.h).
 /// Whether a cell of the net belongs to the city, and which way the way through it goes.
-inline bool hiveCell(double x, double y, double far) { return std::hypot(x,y)<=far && !(far>=kHived && std::hypot(x/860,y/690)<1); }
+inline bool hiveCell(double x, double y, double far, double hall) { const double k=hallShare(hall); return std::hypot(x,y)<=far && !(k>=kHallCells && std::hypot(x/860,y/690)<k); }
 inline double hiveWay(int i, int j, unsigned seed) { return j ? int(chance((std::uint64_t(unsigned(i+4096))<<20^std::uint64_t(unsigned(j+4096)))*2654435761ull+seed,6)*6)*kPi/3 : 0; }
 inline constexpr double kLift=1.4;      // metres of the floor over the highest ground of its cell: the fine ground of a near tile may stand above the coarse one it was measured on
-inline void hive(double far, unsigned seed, const std::function<void(const Whole&)>& put) {
-    const bool hall=far>=kHived; const double grown=std::clamp(far/2600,.30,1.); if (hall) { for (int k:{6,11,12,13}) put({k,0,0,0,0,1,kLift,0,0,700}); put({7,0,-330,70,-.12,1,150,0,0,700}); } const int n=int(far/kHiveCell/.8660254)+2; for (int j=-n;j<=n;++j) for (int i=-n;i<=n;++i) { const double x=(i+j*.5)*kHiveCell, y=j*kHiveCell*.8660254; if (!hiveCell(x,y,far)) continue; const auto q=[&](unsigned k) { return chance((std::uint64_t(unsigned(i+4096))<<20^std::uint64_t(unsigned(j+4096)))*2654435761ull+seed,k); };
-        const bool nave=j==0; const double way=hiveWay(i,j,seed); put({5,0,x,y,way,1,kLift,x,y}); if (nave && i%2==0) { put({3,unsigned(q(3)*2),x,y,0,1,kLift,x,y}); continue; } put({4,unsigned(q(3)*3),x,y,way,1,kLift,x,y});
+inline void hive(double far, double hall, unsigned seed, const std::function<void(const Whole&)>& put) {
+    const double k0=hallShare(hall); const double grown=std::clamp(far/2600,.30,1.); if (k0>0) { for (int k:{6,11,12,13}) if (k<12 || k0>=kHallRacks) put({k,0,0,0,0,k0,kLift,0,0,700*k0}); if (k0>=kHallShips) put({7,0,-330*k0,70*k0,-.12,1,150*k0,0,0,700}); } const int n=int(far/kHiveCell/.8660254)+2; for (int j=-n;j<=n;++j) for (int i=-n;i<=n;++i) { const double x=(i+j*.5)*kHiveCell, y=j*kHiveCell*.8660254; if (!hiveCell(x,y,far,hall)) continue; const auto q=[&](unsigned k) { return chance((std::uint64_t(unsigned(i+4096))<<20^std::uint64_t(unsigned(j+4096)))*2654435761ull+seed,k); };
+        const bool nave=j==0; const double way=hiveWay(i,j,seed); put({5,0,x,y,way,1,kLift,x,y}); if (k0>0 && !i && !j) continue; if (nave && i%2==0) { put({3,unsigned(q(3)*2),x,y,0,1,kLift,x,y}); continue; } put({4,unsigned(q(3)*3),x,y,way,1,kLift,x,y});
         const double v=q(1), rim=std::hypot(x,y)/2200, mid=std::exp(-rim*rim*1.6); if (nave) { if (v<.5) put({1,unsigned(q(4)*2),x,y,0,.9,kLift,x,y}); continue; }
         const int sort=((i-j)%3+3)%3; const double a=way+(q(8)<.5 ? 1 : -1)*kPi/2; const auto beside=[&](int kind, double off, double turn, double scale) { put({kind,unsigned(q(4)*2),x+std::cos(a)*off,y+std::sin(a)*off,turn,scale*(kind==9 ? 1 : grown),kLift,x,y}); };      // no two neighbours of a sort, so a quarter is known by its shape
         if (sort==0) { if (v<.45+.5*mid) beside(0,85,q(7)*6.283,.55+1.0*mid*(.45+.7*q(9))); else beside(9,112,q(7)*6.283,.62+.10*q(9)); }

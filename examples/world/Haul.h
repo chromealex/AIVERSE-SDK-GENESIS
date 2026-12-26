@@ -54,7 +54,7 @@ public:
         if (c==Carry::Burrows) n=std::min(n,int(mouths_.size()*.55));
         for (int i=0;i<n;++i) { Wain w; w.id=t.id*4096u+std::uint32_t(i); w.kind=c; w.driven=strong; w.led=!strong && (c==Carry::Hoops || c==Carry::Striders || c==Carry::Skids || c==Carry::Wheels); if (cart_.known) { w.driven=cart_.driven; w.led=cart_.crew>0; } common(w); if (cart_.known) w.size=sized(); w.top=c==Carry::Gliders ? 8+3*dice(w.id,2) : c==Carry::Burrows ? 6 : c==Carry::Threadway ? (strong ? 5.5 : 1.5) : strong ? 2.6*walk_*(.9+.3*dice(w.id,2)) : walk_*(.72+.12*dice(w.id,2)); if (cart_.known) w.top=cart_.mps*(.92+.16*dice(w.id,2)); if (c==Carry::Gliders) w.top=std::max(w.top,8.); w.from=int(dice(w.id,3)*stops_.size())%int(stops_.size()); all_.push_back(std::move(w)); }
         if (ground_.water && !piers_.empty()) { const int m=c==Carry::Floats ? std::clamp(people/80,3,24) : std::clamp(people/300,1,4); for (int i=0;i<m;++i) { Wain w; w.id=t.id*4096u+2048u+std::uint32_t(i); w.kind=Carry::Floats; w.driven=strong; common(w); w.top=(strong ? 4.5 : 1.7)*(.85+.3*dice(w.id,2)); w.from=piers_[std::size_t(i)%piers_.size()]; all_.push_back(std::move(w)); } }
-        for (auto& w:all_) { leave(w); w.ox=w.oz=0; w.s=w.way.empty() ? 0 : w.way.back().at*dice(w.id,5); w.wait=0; set_(w,0); }      // somebody comes while they are on their ways
+        for (auto& w:all_) { leave(w); w.ox=w.oz=0; const auto room=[&] { for (const auto& o:all_) { if (&o==&w) break; if (o.kind==w.kind && std::hypot(o.x-w.x,o.z-w.z)<2.2*nose(w)) return false; } return true; }; for (std::uint32_t k=0;k<12;++k) { w.s=w.way.empty() ? 0 : w.way.back().at*dice(w.id,5+97*k); w.wait=0; set_(w,0); if (w.way.empty() || room()) break; } }      // somebody comes while they are on their ways
     }
     /// busy: share of them that go out again after a stop; people: those near the camera, metres of the town: who is in the way is waited for.
     void step(double dt, double busy=1, const std::vector<Point>& people={}) {
@@ -97,12 +97,12 @@ private:
     void common(Wain& w) const { w.size=body_*(.92+.2*dice(w.id,1)); w.hue=int(dice(w.id,4)*4); w.load=dice(w.id,6)<.8 ? .5+.5*dice(w.id,7) : 0; w.walked=20*dice(w.id,8); }
     double high(double x, double z) const { return ground_.height ? ground_.height(x,z) : 0; }
     double n_() const { return double(std::max<std::ptrdiff_t>(1,std::count_if(all_.begin(),all_.end(),[](const Wain& w) { return w.kind!=Carry::Floats; }))); }
-    /// Times the form of WainForm.h, by what it holds as it was made: a beast bears its baskets, a sled a metre wide, a pod 900 kg, the drop under a wing 260, a capsule 1000. A bed on wheels is made in its own size.
-    double sized() const { switch (cart_.carry) { case Carry::Skids: return cart_.wideM; case Carry::Threadway: return std::cbrt(cart_.loadKg/900); case Carry::Gliders: return std::cbrt(cart_.loadKg/260); case Carry::Burrows: return std::cbrt(cart_.loadKg/1000); case Carry::Wheels: return 1; default: return body_; } }
+    /// Times the form of WainForm.h, by what it holds as it was made: a beast bears its baskets, a sled a metre wide, the drop under a wing 260, a capsule 1000. A bed on wheels and a cabin on a thread are made in their own size.
+    double sized() const { switch (cart_.carry) { case Carry::Skids: return cart_.wideM; case Carry::Gliders: return std::cbrt(cart_.loadKg/260); case Carry::Burrows: return std::cbrt(cart_.loadKg/1000); case Carry::Threadway: case Carry::Wheels: return 1; default: return body_; } }
     /// Metres it takes of the road ahead of its middle, and half of its width.
     double nose(const Wain& w) const { return cart_.known && w.kind!=Carry::Floats ? cart_.longM/2+(w.led && w.kind!=Carry::Striders ? 2.2*body_ : .4) : 1.6*w.size; }
     double half(const Wain& w) const { return cart_.known && w.kind!=Carry::Floats ? cart_.wideM/2+.1 : .6*w.size; }
-    double hang() const { return std::max((strong() ? 6.4 : 5.2)*body_,cart_.known ? 2.7*sized()+2.2*body_ : 0.); }        // of the thread over the road
+    double hang() const { return std::max((strong() ? 6.4 : 5.2)*body_,cart_.known ? .8+cart_.highM+2.2*body_ : 0.); }        // of the thread over the road
 
     static void measure(std::vector<Knot>& w) { double s=0; for (std::size_t i=0;i<w.size();++i) { if (i) s+=std::hypot(w[i].x-w[i-1].x,w[i].z-w[i-1].z); w[i].at=s; } }
     /// The same line with a knot every `gap` metres.
@@ -174,9 +174,14 @@ private:
     /// How much the way turns just ahead, radians in some metres.
     double bend(const Wain& w) const { if (w.kind==Carry::Burrows) return 0; const double g=w.kind==Carry::Gliders ? 9 : 1.6; const auto a=on(w,w.s-g), b=on(w,w.s), c=on(w,w.s+g); if (std::hypot(b.x-a.x,b.z-a.z)<.1 || std::hypot(c.x-b.x,c.z-b.z)<.1) return 0; return std::fabs(turned(std::atan2(c.x-b.x,c.z-b.z)-std::atan2(b.x-a.x,b.z-a.z))); }
     /// 1: nothing in the way, 0: stand. The one with the smaller number goes first where two want the same place.
+    /// One going the same way just ahead: nobody drives into its back, however long it stands there; in a bend the later of two waits. True when it has been dealt with.
+    bool behind(const Wain& w, const Wain& o, double& k, bool& stuck) const {
+        const double off=std::fabs(turned(o.turn-w.turn)); if (off>=1.4 || (off>=.8 && o.id>w.id)) return false; const double s=std::sin(w.turn), c=std::cos(w.turn), dx=o.x-w.x, dz=o.z-w.z, f=dx*s+dz*c, b=std::fabs(dx*c-dz*s), room=f-nose(w)-nose(o)-.35; if (b>=half(w)*1.4 || f<=.2) return true;
+        if (room<=0) stuck=true; else k=std::min(k,room/(1+.8*w.pace)); return true;
+    }
     double clear(const Wain& w, std::size_t self, const std::vector<Point>& people) const {
-        const double s=std::sin(w.turn), c=std::cos(w.turn); double k=1; const auto look=[&](double x, double z, double ahead, double wide) { const double dx=x-w.x, dz=z-w.z, f=dx*s+dz*c, b=std::fabs(dx*c-dz*s); if (f>.2 && f<ahead && b<wide) k=std::min(k,std::clamp((f-ahead*.45)/(ahead*.5),0.,1.)); };
-        const double ahead=cart_.known ? 2*nose(w)+1+.8*w.pace : (3.2+.6*w.pace)*w.size*1.3; for (std::size_t i=0;i<all_.size();++i) if (i!=self && all_[i].kind==w.kind && all_[i].out>.5 && std::fabs(all_[i].x-w.x)<12 && std::fabs(all_[i].z-w.z)<12 && (all_[i].id<w.id || std::fabs(turned(all_[i].turn-w.turn))<.8)) look(all_[i].x,all_[i].z,ahead,cart_.known ? half(w)*1.4 : .85*w.size); if (w.kind==Carry::Threadway || w.kind==Carry::Floats) return std::max(k,.06);
+        const double s=std::sin(w.turn), c=std::cos(w.turn); double k=1; bool stuck=false; const auto look=[&](double x, double z, double ahead, double wide) { const double dx=x-w.x, dz=z-w.z, f=dx*s+dz*c, b=std::fabs(dx*c-dz*s); if (f>.2 && f<ahead && b<wide) k=std::min(k,std::clamp((f-ahead*.45)/(ahead*.5),0.,1.)); };
+        const double ahead=cart_.known ? 2*nose(w)+1+.8*w.pace : (3.2+.6*w.pace)*w.size*1.3; for (std::size_t i=0;i<all_.size();++i) if (i!=self && all_[i].kind==w.kind && all_[i].out>.5 && !(cart_.known && behind(w,all_[i],k,stuck)) && std::fabs(all_[i].x-w.x)<12 && std::fabs(all_[i].z-w.z)<12 && (all_[i].id<w.id || std::fabs(turned(all_[i].turn-w.turn))<.8)) look(all_[i].x,all_[i].z,ahead,cart_.known ? half(w)*1.4 : .85*w.size); if (stuck) return 0; if (w.kind==Carry::Threadway || w.kind==Carry::Floats) return std::max(k,.06);
         std::array<Point,kCrew> own; int with=0; while (with<kCrew && walker(w,own[std::size_t(with)],with)) ++with; for (const auto& p:people) if (std::fabs(p.x-w.x)<8 && std::fabs(p.z-w.z)<8 && std::none_of(own.begin(),own.begin()+with,[&](const Point& o) { return std::hypot(p.x-o.x,p.z-o.z)<.3; })) look(p.x,p.z,nose(w)+1,half(w)); return std::max(k,.05);      // it creeps on: nobody waits for ever
     }
     void set_(Wain& w, double dt) {

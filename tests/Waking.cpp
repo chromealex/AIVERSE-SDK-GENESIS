@@ -1,7 +1,8 @@
 // When a beast is awake (senses::wakes()), against 122 beasts of the Earth. What each eats, how it moves and where it lives is written down from memory, one line a beast; all the rest
-// (head, speed, who hunts it) follows from its weight by one rule for all. The first 80 set the prices; the other 42 were written down before the last change of the model and looked at once.
+// (head, speed, who hunts it) follows from its weight by one rule for all, and how much colder the night is from how warm and how wooded its home is (Daily.h). The first 80 set the prices; the other 42 were written down before the last change of the model and looked at once.
 //   way: g ground, c climbs, s climbs slowly, f flies, l flies slowly; food: G grass, L leaves, F fruit, S seeds and insects, I ants and worms, a number: prey of so many kilograms
 //   blood: w warm, c cold, m cold and moist; top: nobody hunts it; hours: N by night, D by day, C both or at dusk
+#include "../src/Daily.h"
 #include "../src/Senses.h"
 #include <cctype>
 #include <cstdio>
@@ -14,7 +15,7 @@ static int failed=0;
 struct Beast { const char* name; double kg; char way; const char* food; double C, trees; char blood; bool top; char hours; };
 
 static double dark(const Beast& b) {
-    Site s; s.C=b.C; s.trees=b.trees; Life l; const std::string food=b.food; const bool prey=std::isdigit(food[0]) || food[0]=='.'; const char f=food[0];
+    Site s; s.C=b.C; s.trees=b.trees; { aiverse::genesis::daily::Place p; p.meanC=b.C; p.latDeg=std::clamp((28-b.C)*2.2,0.,65.); p.rainMm=200+1800*b.trees; p.cloud=.3+.4*b.trees; s.swing=aiverse::genesis::daily::swing(p).air; } Life l; const std::string food=b.food; const bool prey=std::isdigit(food[0]) || food[0]=='.'; const char f=food[0];
     l.kg=b.kg; l.flies=b.way=='f' || b.way=='l'; l.climbs=b.way=='c'; l.head=(l.flies ? .075 : .08)*std::pow(b.kg,.29); l.warm=b.blood=='w'; l.moist=b.blood=='m'; l.speed=(b.way=='s' ? .5 : b.way=='l' ? 5 : b.way=='f' ? 11*std::pow(b.kg,.08) : std::min(16.,6*std::pow(b.kg,.2)))*(l.warm ? 1 : .4);
     l.hunts=prey; l.grazes=f=='G' && b.kg>5; l.foodKg=prey ? std::atof(b.food) : f=='G' ? .3 : f=='L' ? .5 : f=='F' ? .05 : f=='S' ? .0003 : .002; l.search=prey ? 1 : f=='G' ? .15 : f=='L' ? .25 : f=='S' ? .7 : .6; l.clear=l.flies && f=='S';
     if (!b.top) { l.foeKg=std::clamp(b.kg*12,.3,150.); l.foeSpeed=12; } l.apart=100; l.coat=!l.flies; return wakes(s,l).dark; }

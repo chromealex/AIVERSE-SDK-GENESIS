@@ -8,6 +8,7 @@
 #include "BodyFile.h"
 #include "Habits.h"
 #include "Moves.h"
+#include "../planet/Tracks.h"
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -26,6 +27,11 @@ struct Ground : Hills { double step=0;
             if (dice(1)>.3) continue; const Vec foot=planet::normalize(Vec{(i+dice(2))*gap/R,(j+dice(3))*gap/R,1}); const double tall=step*(.15+.85*dice(4)); top=std::max(top,Boulder::over({{foot*(R+h),tall*(1+.5*dice(5)),tall}},d,R+h)); }
         return h+top; }
     bool operator()(Vec d, double& h, Vec* up) const { Hills::operator()(d,h,up); h=at(d); return true; } };
+/// Level ground that takes the prints of heavy feet, and how it lies at a point: on the wall of a print it is steep.
+struct Trail { struct Ball final : planet::Surface { double radius() const override { return R; } double height(Vec,double) const override { return 0; } double sea() const override { return -1e30; } void fill(const planet::Tile&, int, double*, planet::Cover*) const override {} };
+    std::unique_ptr<planet::Surface> ground=planet::Tracks::bare(std::make_unique<Ball>()); double grain=.012; planet::Tracks& tracks() { return static_cast<planet::Tracks&>(*ground); }
+    double at(Vec d) const { return ground->height(planet::normalize(d),grain); }
+    bool operator()(Vec d, double& h, Vec* up) const { h=at(d); if (up) { const double e=grain/R; const Vec a=planet::normalize(planet::cross({0,1,0},d)), b=planet::cross(d,a); *up=planet::normalize(d-a*((at(d+a*e)-at(d-a*e))/(2*grain))-b*((at(d+b*e)-at(d-b*e))/(2*grain))); } return true; } };
 void check(bool ok, const std::string& what) { if (!ok) { ++bad; std::printf("  FAIL %s\n",what.c_str()); } }
 void run(std::string name, const std::string& path, double speed, bool raw, bool race=false) {
     Read r; if (!read(body(path),r)) { check(false,name+": cannot be read"); return; } auto& m=r.m;
@@ -55,12 +61,21 @@ void run(std::string name, const std::string& path, double speed, bool raw, bool
         st={}; int up_=0; for (double t=0;t<at+.45*m.clips[std::size_t(walk)].duration;t+=picture) { const double walked=(t-at)*speed; const Vec dir=planet::normalize(up+(way*(walked-f.fore)-flank*f.left)*(1/R)); now=pose(f.phase+walked/stride+64); worldMatrices(m,now,w); Tread::Body b{dir,planet::cross(dir,way),way,R,1,0,0,0};
             const double soft=.045*rig.legs[0].reach/1.3; Tread::tread(m,rig,st,b,1,f.phase+walked/stride+64,t,[&](Vec, double& h, Vec* n) { h=-soft*std::clamp((t-at)*6,0.,1.); if (n) *n=Vec{0,0,1}; return true; },now,w); if (t>at+.05) up_+=st.legs[std::size_t(f.leg)].own; }
         check(up_==0,name+": the foot comes up again out of its print");
+        // It walks in prints of its own, the hind foot on that of the fore one (World::lead): every sole lies level, no deeper than the print and not over it.
+        if (stilts || !left) continue; double most=0, deep=0, over=0; const double tall=rig.legs[0].reach, size=tall/1.36; Trail trail; trail.grain=.012*size; struct Due { Vec at; double t; bool hind; int side; }; std::vector<Due> dues; const double cycle=m.clips[std::size_t(walk)].duration;
+        for (const bool hind:{false,true}) for (const bool side:{false,true}) { const auto g=Tread::fall(m,rig,side,hind,pose); if (g.leg<0) continue; for (int i=-2;i<=3;++i) { const double t=(g.phase-f.phase+i)*cycle; dues.push_back({planet::normalize(up+(way*(speed*t+g.fore+g.ahead-f.fore-planet::Tracks::sole(hind).middle*size)+flank*(g.left+g.aside-f.left))*(1/R)),at+t,hind,side ? 1 : -1}); } }
+        st={}; double high=0, slope=0, lean=0; for (double t=std::max(0.,at-2*cycle);t<at+2*cycle;t+=picture) { std::erase_if(dues,[&](const Due& d) { if (t<d.t-.03) return false; trail.tracks().paw(d.at,0,d.hind,d.side,size); return true; }); const double walked=(t-at)*speed; const Vec dir=planet::normalize(up+(way*(walked-f.fore)-flank*f.left)*(1/R)); now=pose(f.phase+walked/stride+64); worldMatrices(m,now,w);
+            Tread::Body b{dir,planet::cross(dir,way),way,R,1,high,slope,lean}; const auto ax=Tread::tread(m,rig,st,b,1,f.phase+walked/stride+64,t,trail,now,w); high=b.height; slope=b.slope; lean=b.lean; if (t<at-cycle) continue;
+            for (std::size_t i=0;i<rig.legs.size();++i) { const auto& s=st.legs[i]; const auto& l=rig.legs[i]; if (!s.down || t-s.stood<.15*cycle || !l.down(f.phase+walked/stride+.03)) continue; most=std::max(most,std::acos(std::min(1.,planet::dot(s.lies,b.up)))*180/planet::kPi); double low=1e9, floor=1e9; for (const auto& e:l.edge) { const float3 q=w[std::size_t(l.foot)].transformPoint(e); const Vec p=ax.root+ax.side*double(q.x)+ax.up*double(q.y)+ax.fore*double(q.z); low=std::min(low,planet::length(p)-R); floor=std::min(floor,trail.at(p)); } deep=std::max(deep,(floor-low)/tall); over=std::max(over,(low-floor)/tall); } }
+        if (std::getenv("TREAD_PRINTS")) std::printf("  in its prints: turned %.1f degrees, deeper by %.3f, over them by %.3f of a leg\n",most,deep,over);
+        check(most<12,name+": a sole does not lie level in its print, "+std::to_string(most)+" degrees"); check(deep<.03,name+": a foot goes deeper than its print, "+std::to_string(deep)); check(over<.04,name+": a foot hangs over its print, "+std::to_string(over));
     }
     // The foot: what hangs on its bones alone.
-    std::vector<std::vector<const Read::Point*>> soles; double leg=0;
+    std::vector<std::vector<const Read::Point*>> soles, unders; double leg=0;      // unders: what touches the ground, as Tread.h takes it, also where the foot shares it with the leg
     for (const auto& l:rig.legs) { leg=std::max(leg,l.reach); std::set<int> own; std::vector<int> todo{l.foot}; while (!todo.empty()) { const int n=todo.back(); todo.pop_back(); own.insert(n); for (int c:m.nodes[std::size_t(n)].children) todo.push_back(c); }
-        std::vector<const Read::Point*> all; for (const auto& p:r.points) { float w=0; for (int c=0;c<4;++c) if (own.contains(m.skins[0].joints[std::size_t(p.joint[c])])) w+=p.weight[c]; if (w>.97f) { all.push_back(&p); } }
-        soles.push_back(all); check(!all.empty(),name+": a foot without a sole"); }
+        std::vector<const Read::Point*> all, most, half; for (const auto& p:r.points) { float w=0; for (int c=0;c<4;++c) if (own.contains(m.skins[0].joints[std::size_t(p.joint[c])])) w+=p.weight[c]; if (w>.97f) all.push_back(&p); else { if (w>.85f) most.push_back(&p); if (w>=.5f) half.push_back(&p); } }
+        if (all.empty()) all=most;      // the skin of a small foot goes over into that of the leg, no place of it is its own alone
+        soles.push_back(all); unders.push_back(half); check(!all.empty(),name+": a foot without a sole"); }
     const Ground hills{{leg},Habits::step(top)}; const auto& clip=m.clips[std::size_t(walk)]; const double stride=speed*clip.duration, turn=std::min(.55,.5*speed/leg), dt=race ? 1/60. : picture;
     Vec dir{0,0,1}; double yaw=.4, phase=0, blend=1, going=0, slip=0, hang=0, sink=0, jump=0, spent=0, stretch=0, air=0, still=0; int frames=0, planted=0, downs=0, pairs=0; bool walks=false; Tread::State st; Pose now, then; std::vector<mat4> w; std::vector<std::vector<Vec>> before; std::vector<char> was; std::vector<double> gaps, slips; Tread::Body b; Vec root{};
     const double legTime=std::max(6.0,clip.duration*4.0);
@@ -74,8 +89,9 @@ void run(std::string name, const std::string& path, double speed, bool raw, bool
         if (raw) { st.legs.resize(rig.legs.size()); for (std::size_t i=0;i<rig.legs.size();++i) st.legs[i].down=going<.15 || rig.legs[i].down(phase); }
         std::vector<mat4> bones; for (std::size_t i=0;i<m.skins[0].joints.size();++i) bones.push_back(modelSkinJointMatrix(m.skins[0],i,w));
         std::vector<std::vector<Vec>> feet(rig.legs.size()); std::vector<char> down; const std::size_t n=rig.legs.size();
-        for (std::size_t i=0;i<n;++i) { double low=1e9; for (const auto* p:soles[i]) { float3 q{}; for (int c=0;c<4;++c) if (p->weight[c]>0) q=q+bones[std::size_t(p->joint[c])].transformPoint(p->at)*p->weight[c];
-                const Vec at=ax.root+ax.side*double(q.x)+ax.up*double(q.y)+ax.fore*double(q.z); const double gap=planet::length(at)-R-hills.at(planet::normalize(at)); low=std::min(low,gap); feet[i].push_back(at); }
+        for (std::size_t i=0;i<n;++i) { if (soles[i].empty()) { feet[i]={}; down.push_back(st.legs[i].down); continue; } double low=1e9; const auto place=[&](const Read::Point& p, double& gap) { float3 q{}; for (int c=0;c<4;++c) if (p.weight[c]>0) q=q+bones[std::size_t(p.joint[c])].transformPoint(p.at)*p.weight[c];
+                const Vec at=ax.root+ax.side*double(q.x)+ax.up*double(q.y)+ax.fore*double(q.z); gap=planet::length(at)-R-hills.at(planet::normalize(at)); return at; };
+            for (const auto* p:soles[i]) { double gap=0; feet[i].push_back(place(*p,gap)); low=std::min(low,gap); } for (const auto* p:unders[i]) { double gap=0; place(*p,gap); low=std::min(low,gap); }
             const auto& l=rig.legs[i]; double least=1e9; if (t>1) for (std::size_t k=0;k<feet[i].size();++k) least=std::min(least,planet::length(feet[i][k]-before[i][k])); down.push_back(st.legs[i].down); stretch=std::max(stretch,planet::length(Tread::point(w[std::size_t(l.c)])-Tread::point(w[std::size_t(l.a)]))/l.reach);
             if (t>1 && down[i]) { ++planted; gaps.push_back(low/leg); if (was[i]) slips.push_back(least/leg); }
             if (t>1) { jump=std::max(jump,least/leg); air+=!down[i]; downs+=1; if (!down[i] && !st.legs[(i+1)%n].down && going<.02 && n>2) ++pairs; } }

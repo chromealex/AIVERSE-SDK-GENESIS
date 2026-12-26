@@ -18,6 +18,7 @@
 #include "Among.h"
 #include "Larder.h"
 #include "Choice.h"
+#include "Daily.h"
 #include "Lore.h"
 #include <algorithm>
 #include <array>
@@ -97,7 +98,7 @@ struct Life {
                 l.trees=std::max(l.trees-std::max(wood-can,0.)*3.156e7*dt/(3.6e8*land),.01*l.trees0); shortW=std::clamp((wood-can)/std::max(need,1.),0.,1.); }      // a square metre of old wood holds twenty kilograms
             l.trees+=(most-l.trees)*(1-exp(-dt/70)); const double bareWood=l.trees0>.01 ? 1-l.trees/l.trees0 : 0;
             // Soil. Mending: worth it when the harvest it saves within their patience is more than the tenth of their work it takes; seen, when the loss stands out of the weather over the years they remember.
-            const double cv=.12+.3*l.dry, memory=std::max(lives*.7,l.reads>.1 && l.since<1e8 ? in.year-l.since : 0.), loss=std::max(washes(l,l.used)*(1-.9*l.care)+l.keeps-makes(l),0.), slopeY=(1-l.flat)*exp(-l.soil/.3)/.3/rooted(l.soil0), seen=loss*slopeY*memory+(1-l.good)*.5+l.salt; const bool sees=seen>2*cv/std::sqrt(memory), worth=(loss*patience*slopeY*.5+(1-l.good)*.3+l.salt)*in.hand>.1;
+            const double cv=std::clamp(daily::varies(std::max(l.rain,1.),l.warm+warm),.05,.8), memory=std::max(lives*.7,l.reads>.1 && l.since<1e8 ? in.year-l.since : 0.), loss=std::max(washes(l,l.used)*(1-.9*l.care)+l.keeps-makes(l),0.), slopeY=(1-l.flat)*exp(-l.soil/.3)/.3/rooted(l.soil0), seen=loss*slopeY*memory+(1-l.good)*.5+l.salt; const bool sees=seen>2*cv/std::sqrt(memory), worth=(loss*patience*slopeY*.5+(1-l.good)*.3+l.salt)*in.hand>.1;
             l.care+=((sees && worth ? 1 : .15*std::min(l.head[living]/4,1.))-l.care)*(1-exp(-dt/gen));
             l.soil=std::clamp(l.soil+dt*(makes(l)-l.keeps-washes(l,l.used*(1-.9*l.care)+.1*bareWood*l.trees0)),.02,3.);
             const double fed=ramp(3,7,l.head[reckon])*ramp(100,600,in.watts), back=std::min(1.,.012*(1-l.used)+.025*l.care*(1-shortW)*std::min(l.head[living]/3,1.)+.1*fed); l.good=std::clamp(l.good+dt*(-l.used*(l.good-.35)/45+(1-l.good)*back),.2,1.);
@@ -147,7 +148,7 @@ struct Life {
             const double keep=l.words ? l.reads*lore::kept(high,clerks*l.reads,m) : 0; double w=0, some=0;
             for (std::size_t s=0;s<std::size_t(kSkills);++s) { double& h=l.head[s]; const double was=h; const bool leads=was>=top[s]-1e-9;
                 if (leads && in.level[s]>top[s]) h+=in.level[s]-top[s];      // what is new is found by those who already know the most
-                if (among && (s==fine || s==std::size_t(Skill::Heat)) && h<6) h+=got[std::size_t(i)].arms*dt*.002*pace*3/(2500*pow(4,h)*1.386);      // arms are practice of the same crafts, no more and no less than other work (Choice.h)
+                if (among && (s==fine || s==std::size_t(Skill::Heat)) && h<6) h+=got[std::size_t(i)].arms*dt*.556*pace*3/(2500*pow(4,h)*1.386);      // arms are practice of the same crafts, no more and no less than other work (Choice.h)
                 h-=lore::fades(h,holds,dt,gen);
                 // Learnt again from those next to them, or out of old marks.
                 double from=0, near_=0; for (std::size_t e=0;e<near.size();++e) { if (near[e].a!=i && near[e].b!=i) continue; const int j=near[e].a==i ? near[e].b : near[e].a; const double has=old[std::size_t(j)].head[s]; if (among) { if (has>h && holds>h) near_=std::max(near_,std::min({has-h,holds-h,(.05*bool(among->open[e])+.95*among->tells(int(e),h,gen))*dt/gen})); } else from=std::max(from,has); } if (from>h && holds>h) h+=std::min({from-h,holds-h,reach*dt/gen}); h+=near_;
@@ -172,6 +173,6 @@ inline constexpr double kRobbed=1.125;
 /// The home with years that take as well as give. The answer remembers one life; live() asks a copy of it, so every life begins anew. `tale` is written over by each life. meet: the lands deal, fall ill and fight (Among.h). map: the lands as they lie on the planet (Chart.h); without it they are drawn.
 inline choice::Home with(choice::Home home, std::uint64_t seed, Tale* tale=nullptr, const Trial& trial={}, bool meet=false, const chart::Map* map=nullptr) {
     // GIVEN(pace): the same number of Choice.h over again: with years that also take, practice has to teach a little more for the Earth to be off its planet about 1950.
-    if (meet && trial.raids && !home.lands) home=larder::with(std::move(home)); home.pace*=meet ? (map ? kMapped : kMeets)*(home.lands ? kRobbed : 1) : 1.15; Life first(home,seed,tale,meet,map); first.trial=trial; home.fate=[l=std::move(first),fresh=true](const choice::Strain& s) mutable { if (fresh) { fresh=false; if (l.tale) *l.tale={}; } return l.step(s); }; return home;
+    if (meet && trial.raids && !home.lands) home=larder::with(std::move(home)); home.pace*=meet ? (map ? kMapped : kMeets)*(home.lands ? kRobbed : 1) : 1.11; Life first(home,seed,tale,meet,map); first.trial=trial; home.fate=[l=std::move(first),fresh=true](const choice::Strain& s) mutable { if (fresh) { fresh=false; if (l.tale) *l.tale={}; } return l.step(s); }; return home;
 }
 } // namespace aiverse::genesis::decline

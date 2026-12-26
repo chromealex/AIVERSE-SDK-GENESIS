@@ -13,7 +13,7 @@
 using namespace aiverse::genesis;
 int main(int argc, char** argv) {
     if (argc<2) return 2; const std::string numbers{std::istreambuf_iterator<char>(std::cin),{}}; const ::genesis::planet::Json j(numbers); const auto site=::genesis::world::shelterSite(j); if (!site.present) { std::puts("nobody lives there"); return 1; }
-    ride::Place p; p.liftMps=15; p.perM2=.12; p.highM=70; p.deckM=15; p.towersM=400; p.openShare=.15; p.farKm=200; p.landHours=4;
+    ride::Place p; p.liftMps=15; p.perM2=.0575; p.highM=70; p.deckM=15; p.towersM=400; p.openShare=.15; p.farKm=200; p.landHours=4;
     { const auto home=::genesis::world::shelterHome(site); const auto story=choice::live(home,-10000,3000); const goods::Years years(home,story,site.seed); p=ride::placeOf(years.at(1100),goods::frameOf(site.folk),p); std::printf("they are %.0f kg and %.2f m; a tube costs %.1f h a metre a year, a megajoule %.4f h, a kilogram %.2f h; no louder than %.1f dB\n",p.kg,p.tallM,p.tubeHours,p.mjHours,p.kgHours,p.loudest); }
     const auto t=ride::town(p,1); double air=0, riders=0, tube=0, foot=0, stand=0, berth=0; std::vector<ride::Ride> kinds; std::vector<double> many; const double thickest=p.perM2*p.trips*ride::kPeak/3600*1e6;
     for (const auto& b:t.bands) for (std::size_t i=0;i<b.best.size();++i) { const auto& r=b.best[i]; const double q=b.share*b.takes[i]; if (q<=0) continue; if (r.way==ride::Way::Tube) tube+=q; if (r.hold==ride::Hold::Body) foot+=q; if (r.way!=ride::Way::Open || r.hold==ride::Hold::Body) continue; air+=q; riders+=q*r.full; stand+=q*r.standS; berth+=q*r.berthM; kinds.push_back(r); many.push_back(thickest*q/r.full*r.ridesS); }
