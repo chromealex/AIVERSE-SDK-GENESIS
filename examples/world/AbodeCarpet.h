@@ -54,7 +54,7 @@ inline constexpr double kNow=.6;
 inline constexpr int kBusy=3;      // how full a lane is: a third, as much as the middling one, twice as much
 /// Steps of pace the shader knows, so that every craft comes round to where it was after an hour, when its clock does.
 inline double steps(double mps) { return std::max(1.,std::round(mps*3600/(kPiece*2))); }
-inline constexpr double kSway=11;      // metres a lane is wide: the towers of plots3() in AbodeTall.h come as near as 10.6 m to its middle, and a craft is up to nine metres across
+inline constexpr double kSway=14;      // metres a lane is wide: the towers of plots3() in AbodeTall.h come as near as 12.4 m to its middle, and a craft is up to nine metres across
 /// The colours of a craft: whoever owns it chose them.
 inline hamlet::Livery livery(const Tint& c, double a, double b, Stuff s) { return {tone(a<.5 ? mix(c.stone,{.9,.9,.88},.4) : a<.78 ? times(c.dark,.9) : mix(c.stone,a<.9 ? c.paint : c.second,.45),.55+.3*b),tone(times(c.dark,.22),.95),tone(times(c.dark,.7),.4),int(s)}; }
 /// The craft one that lives here has, at rest on p; own: which of them all.

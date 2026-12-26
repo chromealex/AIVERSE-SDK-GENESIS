@@ -58,7 +58,8 @@ inline Grown cook(Form& f, double unit, bool flat=false) {
     for (int l=0;l<2;++l) { auto& q=l ? f.far : f.near; if (q.index.empty()) continue; const auto p=q.packed(); lay(l,p,q.index); auto& w=o.weight[l]; w.casts-=std::uint32_t(std::min(f.quiet[l],q.index.size())); w.sheer=std::uint32_t(std::min<std::size_t>(f.sheer[l],w.casts)); if (flat) continue;
         if (!l && !f.middle.index.empty()) { auto& t=f.middle; o.middling=o.size/90; lay(3,t.packed(),t.index); auto& v=o.weight[3]; v.casts-=std::uint32_t(std::min(f.quiet[3],t.index.size())); v.sheer=std::uint32_t(std::min<std::size_t>(f.sheer[3],v.casts)); }
         else if (!l && q.index.size()>15000) { auto r=p; auto i=q.index; o.middling=std::max(.10*unit,o.size/45); const auto clear=grown::clumped(r,i,o.middling,w.sheer); if (i.size()*5<q.index.size()*3) { lay(3,std::move(r),std::move(i)); o.weight[3].sheer=clear; } }
-        if (l) for (const bool dim:{false,true}) {      // thinned by hand it keeps its shape with fewer triangles than corners put together
+        if (l && f.rough>0) { lay(2,f.remote.packed(),f.remote.index); o.clump=f.rough; }
+        else if (l) for (const bool dim:{false,true}) {      // thinned by hand it keeps its shape with fewer triangles than corners put together
             const bool own=!f.remote.index.empty(); auto r=own ? f.remote.packed() : p; auto i=own ? f.remote.index : q.index; if (!own) i.resize(w.casts); double& cell=dim ? o.dim : o.clump; cell=o.size/(dim ? 4.5 : own ? 18 : 8); const auto clear=grown::clumped(r,i,cell,own ? std::uint32_t(f.sheer[2]) : w.sheer); if (!i.empty() && i.size()*2<(dim && !o.weight[2].index.empty() ? o.weight[2].index.size() : q.index.size())) { const int to=dim ? 4 : 2; lay(to,std::move(r),std::move(i)); o.weight[to].sheer=clear; } } }
     return o;
 }
