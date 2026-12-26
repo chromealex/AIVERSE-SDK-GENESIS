@@ -834,7 +834,7 @@ if(window.GENESIS_LUNAR)(async()=>{
   if(window.GenesisCraft&&now&&now.id==='moon')window.GenesisCraft.card(c.id);
 })().catch(e=>console.warn(e));
 addEventListener('popstate',()=>route(location.hash));addEventListener('genesis:universe',()=>history.replaceState(null,'',where2()));      // the history of the Universe has come or gone
-window.GENESIS_EXPLORE={link,tab,get forge(){return forge;},get reading(){return reading;},get flight(){return scene;},get at(){return now&&(now.card||now.group?now.parent:now.id);},go,worlds,sorted,pairOf,renew(){wheel.renew();moons.renew();},again(w){if(scene&&landed===w&&now===w)scene.show(w,!calm);},get view(){return active();}};
+window.GENESIS_EXPLORE={all:()=>Promise.all([S.alien&&strange(),S.films&&cinema()]),link,tab,get forge(){return forge;},get reading(){return reading;},get flight(){return scene;},get at(){return now&&(now.card||now.group?now.parent:now.id);},go,worlds,sorted,pairOf,renew(){wheel.renew();moons.renew();},again(w){if(scene&&landed===w&&now===w)scene.show(w,!calm);},get view(){return active();}};
 dispatchEvent(new Event('genesis-worlds'));
 T.onchange(async()=>{                      // another language: the same world, the same view, other words
   words();homeward();if(forge)forge.speak();aboard(now);if(plunge)plunge.words();if(helm)helm.words();tiny=null;dispatchEvent(new Event('genesis-worlds'));const id=now.id,w=now,h=host;sets();if(stars){stars.speak();twins();}wheel.fill(row(),h.id);host=null;
