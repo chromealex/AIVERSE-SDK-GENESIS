@@ -33,7 +33,7 @@ inline double roll(std::uint64_t seed, double a, double b) { creature::Dice d(se
 // GIVEN(first-land): the young weigh a twentieth of the grown and are cared for till they are grown; Lives.h reckons both, but wants a map of the planet for it.
 // GIVEN(grove): forty of those who never leave their place stand by one another; to come out of how far their seeds and roots go.
 inline void together(kindred::Traits& t, const bestiary::Input& in, bool digs, bool wings) {
-    if (t.rooted) { t.band=40; return; } society::Who w; w.kg=t.massKg; w.eggKg=.05*t.massKg; w.care=1; w.grown=t.grownYears; w.lives=t.lifeYears; w.warm=t.warmBlooded; w.wings=wings; w.digs=digs; w.eats=t.food==kindred::Food::meat ? society::Eats::meat : t.food==kindred::Food::plants ? society::Eats::leaves : society::Eats::mixed;
+    if (t.rooted) { t.band=40; return; } society::Who w; w.kg=t.massKg; w.eggKg=.05*t.massKg; w.care=1; w.grown=t.grownYears; w.lives=t.lifeYears; w.warm=t.warmBlooded; w.wings=wings; w.digs=digs; w.headM=t.headM*std::cbrt(double(std::max(1,t.bodies))); w.shows=t.shows; w.eats=t.food==kindred::Food::meat ? society::Eats::meat : t.food==kindred::Food::plants ? society::Eats::leaves : society::Eats::mixed;
     // The food is that of their own planet, in the place where most of them can live.
     const auto h=larder::home(larder::places(in.planet.env,lives::yearDays(in.planet,in.starK),w.kg),w); const auto& f=h.living.found; if (!f.lives) { t.band=4; return; }      // where hands alone could not feed them they began as a few in the best place there was
     t.band=std::clamp(int(std::lround(f.way.n*society::heads(f.year,society::body(w,h.spot.ground)))),4,400); t.oneMother=f.way.one; t.roams=!f.way.home;
@@ -58,7 +58,7 @@ inline void minded(kindred::Traits& t, const minds::Shape& m, double cold, doubl
 /// Those nothing like us: what they come of says how warm their blood is and how many keep together.
 inline kindred::Traits traits(const bestiary::Input& in, const minds::Shape& m) {
     using namespace detail; auto t=begun(in,m.seed); if (!m.present) { t.present=false; t.no=m.no==upright::No::young ? kindred::No::young : kindred::No::never; return t; } const auto& w=m.ways; const double cold=ramp(14,-4,t.warmC);
-    t.heightM=m.heightM; t.massKg=m.massKg; t.limbs=m.arm/.44; t.headM=2*m.dome*m.heightM; t.fingers=m.tips; t.warmBlooded=std::max(w.herd,w.wing)>.99; t.forebear=w.sea>.99 ? "swimmer" : w.ring>.99 ? "radial" : w.herd>.99 ? "grazer" : w.hard>.99 ? "crawler" : w.crawl>.99 ? "serpent" : w.wing>.99 ? "flyer" : w.root>.99 ? "rooted" : w.bag>.99 ? "floater" : w.mat>.99 ? "mat" : "swarm";
+    t.heightM=m.heightM; t.massKg=m.massKg; t.limbs=m.arm/.44; t.headM=2*m.dome*m.heightM; t.fingers=m.tips; t.shows=lives::shows(m); t.warmBlooded=std::max(w.herd,w.wing)>.99; t.forebear=w.sea>.99 ? "swimmer" : w.ring>.99 ? "radial" : w.herd>.99 ? "grazer" : w.hard>.99 ? "crawler" : w.crawl>.99 ? "serpent" : w.wing>.99 ? "flyer" : w.root>.99 ? "rooted" : w.bag>.99 ? "floater" : w.mat>.99 ? "mat" : "swarm";
     t.food=std::max(w.herd,w.root)>.99 ? kindred::Food::plants : kindred::Food::mixed; t.fire=m.craft.heat==minds::Heat::fire;
     t.rooted=m.still; const double real=t.gravity; if (m.home==minds::Home::seabed || m.home==minds::Home::ice) t.gravity=std::max(.1,.25*real); minded(t,m,cold,roll(m.seed,.92,1.12)); t.gravity=real; together(t,in,w.crawl>.99,w.wing>.99 || w.bag>.99); return t;      // water bears three quarters of a body and of its load
 }
