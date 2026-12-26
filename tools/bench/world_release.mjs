@@ -61,7 +61,7 @@ if (main && flag('--table')) { for (const f of args) console.log(table(JSON.pars
 const PLACES = {
   'лес': { go: { body: 'earth', lat: -3, lon: -62, distance: 150, tilt: 75 } },
   'хвойный лес': { extra: true, go: { body: 'earth', lat: 46.75, lon: -121.95, distance: 150, tilt: 78 }, season: 90 },
-  'снег': { go: { body: 'earth', lat: 46.55, lon: 7.98, distance: 1500, tilt: 65 }, season: 280 },
+  'снег': { go: { body: 'earth', lat: 46.55, lon: 7.98, distance: 1500, tilt: 65 }, season: 280, clear: true },
   'облака у земли': { drifts: 7, go: { body: 'earth', lat: 5, lon: -30, distance: 9000, tilt: 80 } },
   'облака с высоты': { drifts: 7, go: { body: 'earth', lat: 5, lon: -30, distance: 1.5e5, tilt: 40 } },
   'море': { extra: true, go: { body: 'earth', lat: -16.6, lon: 145.9, distance: 30, tilt: 78 } },
@@ -198,8 +198,8 @@ else if (main) {
       if (only ? !only.split(',').includes(name) : p.extra) continue; const row = { name, drifts: p.drifts }, began = Date.now(), order = result.places.length % 2 ? ['next', 'now'] : ['now', 'next']; result.places.push(row);
       const once = async (row, at = p) => {
         const come = async k => { if (thrift) await sides[k].do(n => { if (view.thrift) view.thrift(n); }, thrift); const { load, share, waits, stands } = await arrive(sides[k], at, limit); row[k] = { load: load / 1000, share, waits, stands, works: [], rounds: [] }; }; for (const k of order) await sides[k].do(n => { __bench.sharp = n; }, sharp); if (card) for (const k of order) await come(k); else await Promise.all(order.map(come));      // without a card half the time goes on loading: both at once, two threads for each
-        // Whoever loads slowly with the settings of a phone is drawn a fifth smaller to a side, and in full again only after forty quick pictures or, if that went to and fro, hundreds: both sides are waited for.
-        if (phone) for (const k of order) if (!await sides[k].do(async () => { const v = window.view, B = window.__bench, full = () => v.canvas.width >= Math.floor(v.canvas.clientWidth * devicePixelRatio * B.sharp) - 1; B.free = false; v.sharp(B.sharp); B.skip = B.soft; for (let i = 0; i < 90 && !full(); i++) await B.frames(10, () => v.turn(.01, 0)); B.skip = false; return full(); })) throw new Error('the scene goes on drawing a smaller picture');
+        // A phone draws 1.2 million pixels at most (world.js). Whoever loads slowly with its settings is drawn a fifth smaller to a side, and in full again only after forty quick pictures or, if that went to and fro, hundreds: both sides are waited for.
+        if (phone) for (const k of order) if (!await sides[k].do(async () => { const v = window.view, B = window.__bench, full = () => v.canvas.width >= Math.floor(v.canvas.clientWidth * devicePixelRatio * Math.min(1, Math.sqrt(1.2e6 / (v.canvas.clientWidth * v.canvas.clientHeight * devicePixelRatio ** 2))) * B.sharp) - 2; B.free = false; v.sharp(B.sharp); B.skip = B.soft; for (let i = 0; i < 90 && !full(); i++) await B.frames(10, () => v.turn(.01, 0)); B.skip = false; return full(); })) throw new Error('the scene goes on drawing a smaller picture');
         const small = {}; for (const k of order) small[k] = await sides[k].shot(shots && path.join(shots, `${name.replace(/[: ]+/g, '-')}-${k}.jpg`)); row.differs = +mean(small.now.map((x, i) => Math.abs(x - small.next[i]))).toFixed(1);
         // One round to warm up. Shadows are drawn anew every third, fourth or sixth picture, so a round is a dozen of them or several, up to four seconds of them where they are fast.
         const warm = {}; for (const k of order) warm[k] = await measure(sides[k], 12); const n = 12 * Math.min(10, Math.max(1, Math.round(4000 / 12 / mean(warm.now.f.map(x => x[0])))));
