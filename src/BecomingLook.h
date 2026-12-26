@@ -36,8 +36,9 @@ inline int ears(soma::Body& b, double far) {
 /// Dresses it. The wardrobe is that of its tree and can dress its beasts as well.
 inline Look dress(cloak::Wardrobe& w, People& p, const biome::Planet& planet, double airKg) {
     Look o; if (!p.present) return o; w.dress(p.body,p.kin); o.hide=w.worn[p.kin.number]; o.colours=w.colours[p.kin.number]; const auto b=w.beast(p.kin); o.feels=senses::wakes(site(w.places[std::size_t(p.place)],planet,airKg),life(p,b)); if (o.feels.ear>.15*headM(p)) o.ears=detail::ears(p.body,o.feels.ear);
-    // Eyes where they grew, as large as such days ask for (Senses.h), if there is room: no more than half of the head round them. The genes of the tree stay behind what pays, for it is young.
-    for (auto& q:p.body.senses) if (q.what==soma::Feels::light && q.radius>0) { const auto& r=p.body.rods[std::size_t(q.rod)]; const double big=std::min(o.feels.eye,.45*std::min(.5*(r.wideA+r.wideB),.5*(r.highA+r.highB))); if (big>q.radius) { q.radius=big; q.finest=senses::detail::fine(big,p.kind.chitin); } }
+    if (p.skull>0) face::eyes(p.body,p.hands,o.feels.aside,o.feels.eye);
+    // As large as such days ask for (Senses.h), if there is room: no more than half of the head round them. The genes of the tree stay behind what pays, for it is young.
+    for (auto& q:p.body.senses) if (q.what==soma::Feels::light && q.radius>0) { const auto& r=p.body.rods[std::size_t(q.rod)]; const double big=std::min(o.feels.eye,face::room(r)); if (big>q.radius) { q.radius=big; q.finest=senses::detail::fine(big,p.kind.chitin); } }
     for (std::size_t i=0;i<p.body.rods.size();++i) if (const auto& r=p.body.rods[i];r.order==2 && std::find(p.hands.begin(),p.hands.end(),r.chain)!=p.hands.end()) p.body.coats[i].length*=.2;      // bare fingers feel more
     return o; }
 } // namespace aiverse::genesis::becoming
