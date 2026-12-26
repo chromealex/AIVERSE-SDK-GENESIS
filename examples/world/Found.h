@@ -11,12 +11,12 @@ namespace genesis::world::abode {
 
 struct Found {
     std::vector<mass::Mass> masses; std::vector<mass::Raised> raised; std::vector<Work> works; std::vector<Way> ways; std::vector<Fence> walls; std::vector<Bole> trunks; bool loose=false;      // loose: houses only, nobody said where; on the plane of the settlement, metres east and north of its middle
-    struct Place { double lat=0, lon=0; std::int32_t people=0; } place;      // degrees; people 0: it stands where the town of that year does
+    struct Place { double lat=0, lon=0; std::int32_t people=0; bool known() const { return people>0 || lat!=0 || lon!=0; } } place;      // degrees; people 0: they are those of the town of that year, which stands there, or, where nothing is said, where it always did
     /// Something of it stands in that year.
     bool at(double year) const { if (loose) return !masses.empty(); for (const auto& w:works) if (year>=w.from && year<w.to) return true; return false; }
     /// streets: the plan is of streets wall to wall, as on Earth; nothing of them stays beside houses of their own, so more of these stand. each: how many live in one house. Without places of their own the houses go to those of the plan that are old enough and far enough from each other, back from the way, until everybody has a bed.
     void into(Town& t, double year, int each, bool streets=false) const {
-        if (!loose) { into(t); return; } t.masses=masses; t.raised=raised; const auto other=[&](std::uint64_t w) { t.version=(t.version^w)*0x100000001b3ull; }; for (const auto& r:raised) { std::vector<std::uint8_t> b; r.write(b); for (auto w:b) other(w); } for (const auto& m:masses) for (auto w:m.packed()) other(w);      // other houses are another town for who draws it
+        if (!loose) { into(t); return; } t.masses=masses; t.raised=raised; another(t);
         t.works.clear(); std::vector<const Plot*> by; for (const auto& p:t.plots) if ((p.kind==Kind::Home || p.kind==Kind::Hall || p.kind==Kind::Store) && p.built<=year && p.gone>year) by.push_back(&p); std::stable_sort(by.begin(),by.end(),[](auto* a, auto* b) { return a->x*a->x+a->y*a->y<b->x*b->x+b->y*b->y; });      // from the middle outwards, first the old town and then the districts round it
         const auto across=[&](int k) { const auto& m=masses[std::size_t(k)]; return std::max(m.nx,m.ny)*m.cell; }; double most=8; for (std::size_t k=0;k<masses.size();++k) most=std::max(most,across(int(k))+3);
         struct Taken { double x, y, r; }; std::map<std::pair<int,int>,std::vector<Taken>> lots; const auto lot=[&](double v) { return int(std::floor(v/most)); };      // who stands where, in squares as wide as the widest house
@@ -25,11 +25,16 @@ struct Found {
         const std::size_t want=std::min(std::size_t(std::ceil(t.population/std::max(each,1))),streets ? 2*kTown : kTown); for (const auto* p:by) { if (t.works.size()>=std::max<std::size_t>(want,1)) break; const int which=int(chance(p->id,71)*double(masses.size())); const double wide=across(which), back=std::max(0.,(wide-p->depth)/2), x=p->x-back*std::cos(p->heading), y=p->y-back*std::sin(p->heading), r=wide*.5+1.5;
             if (free(x,y,r)) { t.works.push_back({x,y,p->heading,p->built,p->gone,which}); lots[{lot(x),lot(y)}].push_back({x,y,r}); } } clear(t,!streets); if (streets) std::erase_if(t.plots,[](const Plot& p) { return p.id>>63 && p.kind!=Kind::Field; });
     }
-    void into(Town& t) const { t.masses=masses; t.raised=raised; t.works=works; t.ways=ways; t.walls=walls; t.trunks=trunks; double far=0; for (const auto& w:works) far=std::max(far,std::hypot(w.x,w.y)+12); for (const auto& w:walls) for (const auto& p:w.line) far=std::max(far,std::hypot(p[0],p[1])+8); t.radius=std::max(t.radius,far); clear(t); }      // the map of its ground reaches as far as they built
+    void into(Town& t) const { t.masses=masses; t.raised=raised; another(t); t.works=works; t.ways=ways; t.walls=walls; t.trunks=trunks; double far=0; for (const auto& w:works) far=std::max(far,std::hypot(w.x,w.y)+12); for (const auto& w:walls) for (const auto& p:w.line) far=std::max(far,std::hypot(p[0],p[1])+8); t.radius=std::max(t.radius,far); clear(t); }      // the map of its ground reaches as far as they built
     void write(std::vector<std::uint8_t>& o) const { const auto put=[&](const auto& v) { const auto* b=reinterpret_cast<const std::uint8_t*>(&v); o.insert(o.end(),b,b+sizeof v); }; put(trunks.empty() ? kMark : kWood); put(std::uint32_t(works.size())); put(std::uint32_t(masses.size())); for (const auto& w:works) { put(w.x); put(w.y); put(w.turn); put(w.from); put(w.to); put(std::int32_t(w.mass)); }
         const auto line=[&](const std::vector<std::array<double,2>>& l) { put(std::uint32_t(l.size())); for (const auto& p:l) { put(p[0]); put(p[1]); } }; put(std::uint32_t(ways.size())); for (const auto& w:ways) { put(w.width); put(std::int32_t(w.grade)); put(w.built); put(w.gone); line(w.line); } put(std::uint32_t(walls.size())); for (const auto& w:walls) { put(w.height); put(w.built); put(w.gone); line(w.line); line(w.gates); } for (std::size_t i=0;i<masses.size();++i) { masses[i].write(o); if (i<raised.size() && !raised[i].empty()) raised[i].write(o); }
         if (!trunks.empty()) { put(std::uint32_t(trunks.size())); for (const auto& q:trunks) { put(q.x); put(q.y); put(q.girth); put(q.high); put(q.gone); } }
-        if (place.people>0 || std::any_of(works.begin(),works.end(),[](const Work& w) { return w.scale!=1; })) { put(kCity); put(place.lat); put(place.lon); put(place.people); for (const auto& w:works) put(w.scale); } }
+        if (place.known() || std::any_of(works.begin(),works.end(),[](const Work& w) { return w.scale!=1; })) { put(kCity); put(place.lat); put(place.lon); put(place.people); for (const auto& w:works) put(w.scale); } }
+    /// Other houses are another town for who draws it.
+    void another(Town& t) const {
+        const auto other=[&](std::uint64_t w) { t.version=(t.version^w)*0x100000001b3ull; }; for (const auto& r:raised) { std::vector<std::uint8_t> b; r.write(b); for (auto w:b) other(w); } for (const auto& m:masses) for (auto w:m.packed()) other(w);
+        for (const auto& w:works) { other(std::uint64_t(std::int64_t(w.x*8))); other(std::uint64_t(std::int64_t(w.y*8))); other(std::uint64_t(std::int64_t(w.from))); }
+    }
     /// No field lies under a house.
     static constexpr std::size_t kTown=2600;      // GIVEN(village.most): houses of their own drawn in one town; farther out the districts of the plan go on
     /// The great growth of a district, which many houses share.
