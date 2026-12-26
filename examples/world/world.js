@@ -723,6 +723,7 @@ async function mount(canvas, o) {
       const m = e.data; w.spoke = true; if (m.fetch) return archive.ask(w, m.fetch, m.name, m.turn, m.from, m.size, m.wait); if (m.hurry) return archive.hurry(w, m.hurry, m.turn); if (m.unfetch) return archive.leave(w, m.unfetch); if (m.packed !== undefined) { packs.get(m.packed)(m); packs.delete(m.packed); return; } if (m.refined !== undefined) { if (m.why) { console.warn('world: whole maps: ' + m.why); M._world_bare(m.refined); } refining.delete(w); finer(); return; } if (hired.has(w) && m.failed !== undefined) { console.warn('world: a further ground worker: ' + m.why); hired.delete(w); w.terminate(); tired = performance.now() + 30000; return; } if (hired.has(w) && m.opened !== undefined) { w.need--; joins(w); return; }
       if (m.verdant !== undefined) { const f = turning.get(m.verdant); if (f) f(w); return; }
       if (m.marsh !== undefined) { const f = sought.get('marsh'); sought.delete('marsh'); if (f) f(m.place); return; }
+      if (m.told !== undefined) { const f = sought.get('told'); sought.delete('told'); if (f) f(m.place); return; }
       if (m.shoal !== undefined) { const f = sought.get('shoal'); sought.delete('shoal'); if (f) f(m.place); return; }
       if (m.heap && (m.housed !== undefined || m.township !== undefined)) { w.heap = m.heap; w.fresh = w.fresh || 1; }      // swollen before its first piece of ground: that is no measure of a fresh one
       if (m.housed !== undefined) { const f = sought.get('form ' + m.housed); sought.delete('form ' + m.housed); if (f) f(m); return; }
@@ -2058,6 +2059,23 @@ async function mount(canvas, o) {
       return out; },
     /// What is heard of a settlement (Settlers.h): fire, wheels, engines: how loud they go on beside the camera; blows: what has begun since the last question, {sort, distance in metres, side -1..1, force, pitch 0..1, tall}.
     noises() { const n = M._malloc(4), a = M._world_noises(n) >> 2, c = M.HEAP32[n >> 2], [fire, wheels, engines, ...w] = M.HEAPF32.subarray(a, a + 12), where = [w.slice(0, 3), w.slice(3, 6), w.slice(6, 9)], blows = []; M._free(n); for (let i = 12; i + 8 < c; i += 9) { const [sort, distance, side, force, pitch, tall, ...at] = M.HEAPF32.subarray(a + i, a + i + 9); blows.push({ sort: ['hammer', 'tool', 'spade', 'word', 'knock', 'hum'][sort], distance, side, force, pitch, tall, at }); } return { fire, wheels, engines, where, blows }; },
+    /// What is under a point of the page (shares of it), whatever it is but an animal: the numbers it was made from, as World::told() gives them, body: its id; null: nothing that can say so. thingOf() adds what
+    /// takes a moment: of ground, water and plants what the place is like (`place`), of a plant of the herbarium its name and the reason for it (`species`), of a building what its people build of (`built`).
+    thingAt(x, y) { const s = M._world_told ? M.UTF8ToString(M._world_told(x, y)) : ''; if (!s) return null; const t = JSON.parse(s); t.number = t.body; t.body = names[t.body]; return t; },
+    /// The numbers of an invented planet, as in worlds.json; null: a real one.
+    async numbersOf(id) { const [, p] = await planetOf(id).catch(() => [null, null]); return p && !p.gas ? p.numbers || (await worlds())[id] || null : null; },
+    /// A star, a planet or a moon in the scene as it is seen from the camera: {radiusKm, km: from the body at hand}.
+    discOf(id) { const i = names.indexOf(id), b = scene.bodies[i]; if (i < 0 || !b || !M._world_apart) return {}; const m = M._world_apart(i); return { radiusKm: b.radius / 1000, ...m > 0 ? { km: m / 1000 } : {} }; },
+    /// An animal from its side for a drawing of its size: {outline, along, up}, null: its body is not here.
+    sideOf(id) { const s = M._world_beast_side ? M.UTF8ToString(M._world_beast_side(id)) : ''; return s ? JSON.parse(s) : null; },
+    async thingOf(t) {
+      const out = { ...t }; if (t.kind === 'building') out.fabric = this.townBuilt(); if (t.kind === 'sky') out.weather = this.weather;
+      if (t.kind === 'plant' && /^gen:/.test(t.model || '')) { const [, of, , n] = t.model.split(':'), own = herbals.get(of); if (own) { const s = heapText(own, p => M.UTF8ToString(M._world_species(p, +n))); if (s) out.species = JSON.parse(s); } }
+      if (t.lat !== undefined && !this.past && names[t.number] === t.body) {
+        const w = pool.filter(w => !w.dead).reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null), key = 'told'; if (w && open[t.number] >= pool.length) {
+          const text = await new Promise(ok => { const before = sought.get(key); if (before) before(''); sought.set(key, ok); setTimeout(() => { if (sought.get(key) === ok) { sought.delete(key); ok(''); } }, 8000); w.postMessage({ told: t.number, lat: t.lat, lon: t.lon, step: Math.max(1, Math.min(200, (t.metres || 1) * .01)) }); }); if (text) out.place = JSON.parse(text); } }
+      return out;
+    },
     /// The animal under a point of the page (shares of it), null: none. slack: how far beside it one may press, in shares of the height. {id, file, name, latin, calf, count, act: one of DEEDS, size, body, distance: metres from the eye to its middle}.
     beastAt(x, y, slack = 0) { const id = M._world_beast_at(x, y, slack) >>> 0; return id ? this.beastOf(id) : null; },
     /// The same of an animal by its number; 0: of the one the camera goes along with, with speed (m/s). {id, gone: true}, once: that one is gone and the camera stands.
@@ -2390,6 +2408,7 @@ function gestures(c, view) {
     if (e === pushed || !from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 5 || view.captured || !free(view.mode) || !c.requestPointerLock) return;
     const r = c.getBoundingClientRect(), n = view.pick && view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, 0); if (view.mode !== 'swim' && view.mode !== 'inside' && !view.aboard && n && n.id && (n.craft || n.id !== view.state().body)) return;      // a craft or another world was meant
     if (view.mode !== 'inside' && view.beastAt && view.beastAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, .008)) return;      // or an animal
+    if (view.mode !== 'inside' && view.thingAt && /^(plant|stone|building|carrier|held|mast|mouth)$/.test((view.thingAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height) || {}).kind)) return;      // or a thing that has a card
     try { const p = c.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
   };
   let caught = 0;                     // Infinity until the first movement after a capture: the browser puts the pointer elsewhere as it captures it and reports that as a movement of the mouse
