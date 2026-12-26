@@ -12,7 +12,7 @@ using namespace aiverse::genesis;
 #define CHECK(test) do { if (!(test)) throw std::runtime_error(#test); } while(false)
 
 namespace {
-constexpr std::uint64_t kGolden=0xe0dd2be4c7d25f0eull;
+constexpr std::uint64_t kGolden=0x99b7dbd329431c0dull;
 std::uint64_t mark(const descent::Descent& d) { std::uint64_t h=1469598103934665603ull; for (const auto& k:d.living) { for (const auto g:k.genome.g) { h^=std::uint8_t(g); h*=1099511628211ull; } h^=std::uint64_t(k.number); h*=1099511628211ull; h^=std::uint64_t(k.place); h*=1099511628211ull; } return h; }
 
 struct Slope { double n=0, x=0, y=0, xx=0, xy=0; void add(double a, double b) { ++n; x+=a; y+=b; xx+=a*a; xy+=a*b; } double get() const { return (n*xy-x*y)/(n*xx-x*x); } };
@@ -59,6 +59,13 @@ void gravity() {
     bodyplan::Environment e; auto small=std::make_unique<embryo::Small>(); int n=0; for (int seed=1;seed<=6 && !n;++seed) { descent::Descent d(descent::world(e),std::uint64_t(seed)); d.run(100000); auto heavy=d.world; heavy.g*=2; for (const auto& k:d.living) if (k.trait.stands && !descent::wet(d.world.places[std::size_t(k.place)].realm)) { const embryo::Whole w(k.genome); embryo::grow(k.genome,w,*small); const auto t=descent::judge(heavy,heavy.places[std::size_t(k.place)],*small,w); CHECK(std::fabs(t.load/k.trait.load-2)<1e-6); ++n; } } CHECK(n>0); }      // not every planet has somebody on legs: the first of six that has
 }
 
+void camps() {
+    // Young that fit in the body are borne in it. Of those that do not, the food is fetched, and the farther it is the more a load is worth: a gut does near by, hands far away.
+    descent::Trait t; t.kg=60; t.cost=2; t.go=.8; t.legs=30; t.crop=1; t.maw=.3; t.stands=true; t.young=.5; t.atOnce=1; const double J=3e6; CHECK(descent::rears(t,60,J,300,.4,true).way==0);
+    t.young=30; t.atOnce=3; t.legs=20; const auto near=descent::rears(t,60,J,20,.4,true); CHECK(near.way>=3); auto handy=t; handy.holds=15; const double far=20000; const auto bare=descent::rears(t,60,J,far,.4,true), full=descent::rears(handy,60,J,far,.4,true);
+    CHECK(bare.way==4 && full.way==5 && full.W<bare.W && bare.W>near.W); CHECK(descent::rears(handy,60,J,far,.4,false).way==3);      // grass comes only in the gut
+}
+
 void crowns() {
     // A branch bears less near its tip and where gravity is stronger; a foot that closes brings one nearer the leaves than a paw that only stands.
     CHECK(climb::bears(5*9.81)>climb::bears(.5*9.81) && climb::bears(5*9.81*2)>climb::bears(5*9.81)); CHECK(climb::broad(.15)>climb::bears(5*9.81));
@@ -74,4 +81,4 @@ void pasture() {
     const auto own=descent::pasture(e,w,b); double was=0, land=0, wood=0, eaten=0, grown=0; for (const auto& p:given.places) if (p.realm==soma::Realm::ground) was+=p.share; for (const auto& p:own.places) { if (p.realm==soma::Realm::ground) land+=p.share; if (p.realm==soma::Realm::crowns) { wood+=p.share; CHECK(p.belt==0 && p.tall==20 && p.gives[descent::leaves]>0); } if (p.realm==soma::Realm::ground || p.realm==soma::Realm::crowns) for (double g:p.gives) eaten+=g*p.share; } for (const auto& q:b) for (const auto& r:q.at) grown+=(r.leafYear*fodder::kLeafJ+r.seedYear*fodder::kSeedJ+r.fruitYear*fodder::kFruitJ)/3.156e7*land/2;
     CHECK(std::fabs(land/was-1)<.15 && std::fabs(wood/land-.3)<.02 && eaten>0 && eaten<grown); }
 
-int main() { try { genes(); insides(); pasture(); same(); crowns(); planets(); gravity(); std::cout<<"descent ok\n"; return 0; } catch (const std::exception& e) { std::cerr<<"FAILED: "<<e.what()<<'\n'; return 1; } }
+int main() { try { genes(); insides(); pasture(); same(); camps(); crowns(); planets(); gravity(); std::cout<<"descent ok\n"; return 0; } catch (const std::exception& e) { std::cerr<<"FAILED: "<<e.what()<<'\n'; return 1; } }
