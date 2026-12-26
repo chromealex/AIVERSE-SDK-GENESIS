@@ -21,6 +21,7 @@
 #include "Metals.h"
 #include "Mind.h"
 #include "Reach.h"
+#include "Society.h"
 #include "StarSwarm.h"
 #include "StarWork.h"
 #include "Weigh.h"
@@ -47,6 +48,8 @@ struct Source { weigh::Option option; Place place=Place::Ground; double mostW=0;
 /// What force goes to in a town: motion, warmth, light; shares of it. Who only warms cannot stand in for who turns: warmth and light are wanted in proportion to what turns, and 500 W a head at least.
 inline constexpr std::array<double,3> kNeeds{.6,.3,.1}; inline double needs(int bits) { double v=0; for (int i=0;i<3;++i) if (bits>>i&1) v+=kNeeds[std::size_t(i)]; return v; }
 using Sources=std::function<std::vector<Source>(const weigh::Purse&)>;
+/// What a land with so much rain and warmth gives to eat to those who know so much of living things, by the plants and beasts of the planet (Larder.h). With it Among.h finds who lives by robbing; without it nobody does.
+using Lands=std::function<society::Ground(double rainMm, double warmC, double living)>;
 /// Metal from small bodies, once they are off the planet (Skymetal.h): so many kilograms a year beyond the planet, at so much work each. Beyond: who asks, and how much they build there in a year, kg.
 struct Haul { double kgYear=0, work=0; };
 struct Beyond { double up=0, away=0, buildKg=0, waste=25; };      // up: the year they left the planet; waste: force of their way up over that of the orbit
@@ -61,7 +64,7 @@ struct Strain { double year=0, dt=5, people=0, feeds=0, grows=0, room=0, hand=1,
 struct Fate { double people=0, bounty=1, inMarks=1, spent=0; std::array<double,kSkills> level{}; };
 using Years=std::function<Fate(const Strain&)>;
 // GIVEN(pace): how fast practice teaches: set on the Earth by the year of the first way up; the one number that has to stay until learning itself is worked out.
-struct Home { nation::Ground ground; Folk folk; starswarm::Sun sun; double au=1, land=.5; std::vector<Rock> bodies; double starsLy=5; double ironWork=-1, lightWork=-1; Sources sources{}; double pace=.013; Quarry quarry{}; Ways ways{}; Skies skies{}; Years fate{}; };       // land: share of the planet that is dry; starsLy: to the next star; ironWork, lightWork: years of bare hands for a kilogram out of its own ground, 0: no ore of it, -1: not told, then as Weigh.h has it (ores() fills them); sources: asked every five years with what they have and know; when given, its answers stand on land and at sea; without it they have the strength of their arms and nothing else; pace: how fast practice teaches, set once on Earth so that it is off its planet about when it really was: .013 with our own list, .0119 with phenomena::sources, whose first machines are cheaper; quarry: asked every five years once they are off the planet; without it all they build out there comes from home and from bodies
+struct Home { nation::Ground ground; Folk folk; starswarm::Sun sun; double au=1, land=.5; std::vector<Rock> bodies; double starsLy=5; double ironWork=-1, lightWork=-1; Sources sources{}; double pace=.013; Quarry quarry{}; Ways ways{}; Skies skies{}; Years fate{}; Lands lands{}; society::Who who{}; };       // land: share of the planet that is dry; starsLy: to the next star; ironWork, lightWork: years of bare hands for a kilogram out of its own ground, 0: no ore of it, -1: not told, then as Weigh.h has it (ores() fills them); sources: asked every five years with what they have and know; when given, its answers stand on land and at sea; without it they have the strength of their arms and nothing else; pace: how fast practice teaches, set once on Earth so that it is off its planet about when it really was: .013 with our own list, .0119 with phenomena::sources, whose first machines are cheaper; quarry: asked every five years once they are off the planet; without it all they build out there comes from home and from bodies
 
 /// What metals lie in the ground of the planet and what they cost there (Metals.h). Light metal is the cheapest of aluminium, magnesium and titanium that lies.
 inline void ores(Home& h, std::uint64_t seed) {

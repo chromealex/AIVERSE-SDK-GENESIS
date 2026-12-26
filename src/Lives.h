@@ -11,6 +11,7 @@
 //      a father who must win a place, for a father who must find a mother, for a digger and for a nurse; so neither is the best weight.
 // GIVEN marks a number that was set by us and not reckoned. The planet gives the rest; the dice are the people's own past: how many young, how much care.
 #include "Biome.h"
+#include "Larder.h"
 #include "Society.h"
 #include <algorithm>
 #include <array>
@@ -104,7 +105,7 @@ inline Life look(const biome::Planet& planet, const biome::Atlas& map, std::uint
         constexpr double kLeast=8;      // GIVEN: a smaller one does not carry a brain that thinks (as in Minds.h)
         const double patchy=std::clamp(1-double(home->nppGm2)/std::max(best,1.),0.,1.)*.45+.40*dry+.35*ramp(.1,.6,w.days/w.yearDays), sparse=ramp(420,60,double(home->nppGm2)*(wet ? 1.6 : 1.)); const double luck=d.in(0,1), kin=d.in(0,1);
         // How they keep together comes of the land and of these bodies; of their past only how many fathers the young of one mother have. Whoever sleeps through the winter or leaves it has no lean season.
-        { society::Ground g; g.nppGm2=double(home->nppGm2)*(wet ? 1.6 : 1.); g.rainMm=wet ? 1200 : double(home->rainYearMm); g.meanC=T; g.yearDays=w.yearDays; g.leanDays=w.sleep || w.leaves ? 0 : w.days; g.cold=w.why==Lean::cold; g.elsewhereKm=g.cold ? std::max(w.wayKm*.4,500.) : 300;
+        { society::Ground g; g.nppGm2=double(home->nppGm2)*(wet ? 1.6 : 1.); g.rainMm=wet ? 1200 : double(home->rainYearMm); g.meanC=T; g.yearDays=w.yearDays; g.leanDays=w.sleep || w.leaves ? 0 : w.days; g.cold=w.why==Lean::cold; g.elsewhereKm=g.cold ? std::max(w.wayKm*.4,500.) : 300; if (!wet) larder::grown(g,larder::tamer(planet.env,M,.9),0);      // by the water they live on what Society.h knows of rich land
             society::Who q; q.kg=M; q.eggKg=egg; q.care=o.care; q.grown=o.grownYears; q.lives=o.spanYears; q.kin=.25+.25*kin; q.eats=body.eats; q.warm=body.warm; q.digs=body.digs; q.wings=body.place==Place::air; q.still=body.still; o.folk=society::best(society::land(g,q),society::body(q)); }
         o.castes=o.folk.lives && o.folk.way.one && o.folk.way.n>=kHands && !body.still;
         if (o.castes) { const double threat=std::clamp(.35+.5*patchy,0.,1.); const auto best_=[](double b) { return std::pow(b/.75,4.); }; const double queen=std::min(5.,best_(1.02)*1.15), soldier=best_(.75+.22*threat), nurse=best_(.60); o.ranks={{Role::breeder,M*queen,.01},{Role::worker,M,.62},{Role::guard,M*soldier,.07+.10*threat},{Role::nurse,std::max(std::min(kLeast,M),M*nurse),0}}; o.ranks[3].share=1-.01-.62-o.ranks[2].share;
