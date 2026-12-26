@@ -10,6 +10,9 @@
 #include "later_city.h"
 #include "Fortune.h"
 #include "Lay.h"
+#if __has_include("Civic.h")
+#include "Civic.h"
+#endif
 #include "Stops.h"
 #include <filesystem>
 #include <fstream>
@@ -90,7 +93,15 @@ int main(int argc, char** argv) {
         // Land for a head by what the land costs: of the houses that pay at such a price the ones that take the least, poor and rich as many as there are.
         struct Buy { double price, land; }; std::array<std::vector<Buy>,3> buys; for (const auto& s:sorts) if (!s.use && !s.age && s.heads>0) { const double pitch=2*s.wide+gap; buys[std::size_t(s.purse)].push_back({landAt(s.worth),pitch*pitch/s.heads}); } for (auto& v:buys) { std::sort(v.begin(),v.end(),[](const Buy& a, const Buy& b) { return a.price<b.price; }); for (std::size_t i=1;i<v.size();++i) v[i].land=std::min(v[i].land,v[i-1].land); }
         const auto area=[&](double price) { constexpr double share[3]{.4,.45,.15}; double all=0, sum=0; for (std::size_t p=0;p<3;++p) if (const auto& v=buys[p];!v.empty()) { double a=v[0].land; for (std::size_t i=1;i<v.size();++i) if (price>=v[i].price) a=v[i].land; else { const double u=std::clamp((price-v[i-1].price)/std::max(v[i].price-v[i-1].price,1e-6),0.,1.); a=v[i-1].land*std::pow(v[i].land/v[i-1].land,u); break; } sum+=share[p]*a; all+=share[p]; } return sum/std::max(all,1e-9); }; for (double p:{0.,.5,1.,2.,5.,10.,20.,50.}) std::printf("land at %.1f h a m2: %.2f m2 a head\n",p,area(p));
-        double widest=0; int c=0; for (const auto& s:sorts) if (!s.use) { widest+=s.wide; ++c; } const double mean=widest/std::max(c,1); lay::Also also; also.founded=first-300; also.windX=std::fabs(lat)<30 ? -.9 : .9; also.windY=std::fabs(lat)<30 ? (lat>0 ? -.4 : .4) : (lat>0 ? .4 : -.4); also.fresh=wets<n*n/25; if (const char* w_=std::getenv("WAYS")) { auto& v=also.given; std::sscanf(w_,"%lf,%lf,%lf,%lf,%lf,%lf",&v.water,&v.trade,&v.work,&v.meet,&v.visit,&v.field); } also.reachM=std::clamp(4*mean+lane,18.,90.); const auto town=lay::town(now.f,people,g,n,10,last,seed,area,also); const auto& q=town.told;
+        double widest=0; int c=0; for (const auto& s:sorts) if (!s.use) { widest+=s.wide; ++c; } const double mean=widest/std::max(c,1); lay::Also also; also.founded=first-300; also.windX=std::fabs(lat)<30 ? -.9 : .9; also.windY=std::fabs(lat)<30 ? (lat>0 ? -.4 : .4) : (lat>0 ? .4 : -.4); also.fresh=wets<n*n/25; if (const char* w_=std::getenv("WAYS")) { auto& v=also.given; std::sscanf(w_,"%lf,%lf,%lf,%lf,%lf,%lf",&v.water,&v.trade,&v.work,&v.meet,&v.visit,&v.field); } also.reachM=std::clamp(4*mean+lane,18.,90.); 
+        // Where houses for work stood, all who work find room in them: their ground is what so many of these take, and among the homes there are only yards.
+        { double m2=0, hold=0; int k=0; for (const auto& s:sorts) if (s.use==1 && s.heads>0) { const double pitch=2*s.wide+gap; m2+=pitch*pitch; hold+=s.heads; ++k; } if (k) { also.given.foul=std::min(1.,also.given.work/365)*m2/hold/std::max(area(0),.1); also.given.among=.2; std::printf("works take %.2f of the ground of homes\n",also.given.foul); } }
+#if __has_include("Civic.h")
+        // Rites, halls, a court, a treasury: as many as strangers need of them. GIVEN(lay-civic): how many they know by face is what we do, until it is taken out of their society.
+        also.asked=[&](double heads) { civic::Town t; t.heads=heads; t.house=std::max(1.,now.f.kin); t.hand=std::max(1.,now.f.hand); t.idle=1-std::min(.95,1/t.hand); t.bodyM2=.6*std::pow(now.f.kg/65,2./3); std::vector<lay::Asked> o; for (const auto& p:civic::places(t)) { using W=civic::What; if (p.what==W::Feast || p.what==W::Market) continue; const auto need=p.what==W::Meet ? lay::Need::meet : p.what==W::Rite ? lay::Need::rite : p.what==W::Court ? lay::Need::court : p.what==W::Store ? lay::Need::barn : lay::Need::seat;
+            o.push_back({need,p.per,p.times,p.hours,p.share,p.m2,p.near==civic::Near::Market ? 1 : p.near==civic::Near::Hall ? 2 : 0,p.own,{p.why.ru,p.why.en}}); } return o; };
+#endif
+        const auto town=lay::town(now.f,people,g,n,10,last,seed,area,also); const auto& q=town.told;
         std::printf("a town of %.0f: %.1f ha, %.0f a ha, streets %.1f %%, squares %.1f %%, %.1f km, blind %.2f, round %.2f, joined %.3f\n",people,q.hectares,q.dense,q.street*100,q.square*100,q.km,q.blind,q.round,q.joined); { std::ofstream o(out+"/places.txt"); for (const auto& p:town.places) o<<lay::kNeedSaid[std::size_t(p.need)].en<<'\t'<<p.x<<'\t'<<p.y<<'\t'<<p.across<<'\t'<<p.heads<<'\t'<<p.built<<'\t'<<p.why.ru<<'\n'; }
         joints.clear(); for (auto& v:near) v.clear(); for (const auto& s:town.streets) { int up=-1; const double load=std::pow(std::max(0.,s.width-1.5)/.09,2); for (std::size_t k=0;k<s.line.size();++k) { const auto p=s.line[k]; const int parts=k ? std::max(1,int(std::hypot(p[0]-s.line[k-1][0],p[1]-s.line[k-1][1])/30)) : 1; for (int u=1;u<=parts;++u) { const double f=double(u)/parts, x=k ? s.line[k-1][0]+(p[0]-s.line[k-1][0])*f : p[0], y=k ? s.line[k-1][1]+(p[1]-s.line[k-1][1])*f : p[1]; joints.push_back({x,y,up,load,s.width}); up=int(joints.size())-1; near[of(x,y)].push_back(up); } } }
         // How far the nearest street is, and where it runs.
