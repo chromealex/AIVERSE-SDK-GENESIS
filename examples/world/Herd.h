@@ -225,7 +225,7 @@ public:
         for (const auto& s:seen) {
             const Beast& b=all_[std::size_t(s.beast)]; Kind& k=*kinds_[std::size_t(b.kind)]; auto& l=k.levels[std::size_t(s.level)];
             if (!l.count++) l.first=int(rows_); if (b.gape>.02f && k.jaw.length*b.size/f.unit>kMouth*pixel*s.far) l.open=l.count;      // the near ones come first
-            if (f.kept) stand_.push_back({b.dir*(f.radius+place(b,f).height+b.lift+k.top*b.size*.5),double(k.reach*b.size)});
+            stand_.push_back({b.dir*(f.radius+place(b,f).height+b.lift+k.top*b.size*.5),double(k.reach*b.size)});
             float* row=rowsData_.data()+std::size_t(rows_)*kWide*4; pose(k,b,f,s.level,row); row[7]=s.fade; ++rows_;
         }
         if (prints) { for (const auto& b:all_) printed(b,f); prints->send(dev); }
@@ -260,11 +260,12 @@ public:
         for (const auto& b:all_) if (b.id==id) { const Kind& k=*kinds_[std::size_t(b.kind)]; at=middle(b,i->second.height); radius=.5*std::hypot(k.length,k.top)*b.size; return true; }
         return false;
     }
-    void casts(const Frame& f, Casts& out) override { if (f.body==body_ && trample) for (const auto& t:trample->told()) out.changed.push_back({t.at,t.radius}); if (f.body==body_ && rows_) out.moving.insert(out.moving.end(),stand_.begin(),stand_.end()); }
+    void casts(const Frame& f, Casts& out) override { if (f.body==body_ && trample) for (const auto& t:trample->told()) out.changed.push_back({t.at,t.radius}); movers(f,out.moving); }
+    void movers(const Frame& f, std::vector<Casts::Ball>& out) const override { if (f.body==body_ && rows_) out.insert(out.end(),stand_.begin(),stand_.end()); }
     void shadow(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || !rows_ || !f.column.moves()) return;
         Uniform u=uniform(f); std::memcpy(u.clip,f.sunClip.m,sizeof u.clip);
-        dev.setPipeline(castPipe_); dev.setTexture(4,bones_); draw(dev,u,[](const Part& p) { return p.look<5; },false);
+        dev.setPipeline(castPipe_); dev.setTexture(4,bones_); draw(dev,u,[](const Part& p) { return p.look<5; },false,&f);
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || !rows_) return;
@@ -532,6 +533,12 @@ private:
         // An ear now and then.
         for (std::size_t i=0;i<k.ears.size();++i) { const float w=std::max(0.f,std::sin(t*.7f+s*3+float(i)*2.1f)-.86f)*7; turn(k,p,k.ears[i],yaw((i%2 ? -.3f : .3f)*w*std::sin(t*14.f))); }
     }
+    /// The neck and head go round to what it looks at, the joint of the skull by most; in a turn the shoulders go first and the tail lies along the curve behind.
+    static void regards(const Kind& k, const Beast& b, Pose& p) {
+        const float n=float(k.neck.size()), head=k.head<0 ? 0.f : k.neck.empty() ? 1.f : .4f; if (k.back>=0 && !k.neck.empty()) turn(k,p,k.back,yaw(b.bend*.35f));
+        for (int i:k.neck) turn(k,p,i,yaw((1-head)*(b.look-b.bend*.35f)/n)*pitch(-(1-head)*b.raise/n)); if (k.head>=0) turn(k,p,k.head,yaw(head*(b.look-b.bend*.35f))*pitch(-head*b.raise));
+        for (int i:k.tail) turn(k,p,i,yaw(-b.bend/float(k.tail.size())));      // a yaw to the left carries what hangs behind to the right
+    }
     /// The body as it rolls (Rolling.h): closed as far as `curl` says, its wheels turned by the way it has come.
     static void curls(const Kind& k, const Beast& b, float share, Pose& p) {
         if (k.curl>=0 && b.curl>0 && share>0) { const auto& c=k.model->clips[std::size_t(k.curl)]; Pose q=k.rest; aiverse::render::sampleClip(c,(k.as==Rolling::As::Hoop ? b.curl : 1.f)*c.duration*.5f,q); if (k.as==Rolling::As::Hoop) p=q; else for (const auto& l:k.rig.legs) for (int n:{l.a,l.b,l.c,l.foot}) p[std::size_t(n)].r=aiverse::render::nlerp(p[std::size_t(n)].r,q[std::size_t(n)].r,share); }
@@ -648,6 +655,7 @@ private:
         const Deed is=rests>0 && low(b.act) ? (low(b.was) ? Deed::Stand : b.was) : b.act, had=rests>0 && low(b.was) ? is : b.was;
         if (!mark) { ++posed_; act(k,b,is,t,now_); }
         if (!mark && blend<1 && had!=is) { act(k,b,had,t,then_); const float w=eased; for (std::size_t i=0;i<now_.size();++i) { now_[i].t=then_[i].t+(now_[i].t-then_[i].t)*w; now_[i].r=aiverse::render::nlerp(then_[i].r,now_[i].r,w); } }
+        if (!mark && (b.look!=0 || b.raise!=0 || b.bend!=0)) regards(k,b,now_);
         if (!mark && b.gape>0) gapes(k,b.gape,now_); const bool own=b.self.on && k.stature.any() && !k.crawl.any() && !mark; if (own) k.stature.joints(b.self,now_);
         if (!mark) aiverse::render::worldMatrices(m,now_,world_);
         Place& p=place(b,f); const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading); const double size=b.size;
@@ -694,12 +702,19 @@ private:
     Uniform uniform(const Frame& f) const {
         Uniform u{}; const float sun=std::max(f.sun.y,0.f); u.to[0]=f.sun.x; u.to[1]=f.sun.y; u.to[2]=f.sun.z; u.bounce[0]=bounce.x; u.bounce[1]=bounce.y; u.bounce[2]=bounce.z; u.bounce[3]=sun; f.torch.pack(u.torch,[](float3 v) { return v; }); u.misc[3]=float(f.unit); u.life=life; u.fur[1]=float(std::fmod(f.seconds,3600.)); return u;
     }
-    template<class Pick> void draw(gfx::Device& dev, Uniform u, const Pick& pick, bool lit) const {
+    /// The rows of one copy that throw a shadow into the map that is drawn now: they lie by distance (prepare()), so the ends that miss it fall away. stand_ has a ball for every row.
+    std::pair<int,int> thrown(const Level& l, const Frame& f) const {
+        int a=l.first, b=l.first+l.count; const auto& c=f.column; if (c.half>1e299 || c.lamp) return {a,l.count};
+        const auto in=[&](int i) { const auto& s=stand_[std::size_t(i)]; return s.radius>c.texel*.75 && c.meets(s.at-f.eye,s.radius); };
+        while (a<b && !in(a)) ++a; while (b>a && !in(b-1)) --b; return {a,b-a};
+    }
+    /// cast: only what throws a shadow into the map of this frame.
+    template<class Pick> void draw(gfx::Device& dev, Uniform u, const Pick& pick, bool lit, const Frame* cast=nullptr) const {
         for (const auto& k:kinds_) { int bound=0;
-            for (const auto& l:k->levels) if (const int part=k->light && &l-k->levels>=kFine ? 2 : 1;l.count && (part==2 || k->vb.valid())) for (const auto& p:l.parts) { if (!pick(p) || (p.look==5 && !l.open) || (p.slab && lit && dressedInFur(*k,int(&l-k->levels)))) continue;
+            for (const auto& l:k->levels) if (const int part=k->light && &l-k->levels>=kFine ? 2 : 1;l.count && (part==2 || k->vb.valid())) if (const auto [first,count]=cast ? thrown(l,*cast) : std::pair{l.first,l.count};count) for (const auto& p:l.parts) { if (!pick(p) || (p.look==5 && !l.open) || (p.slab && lit && dressedInFur(*k,int(&l-k->levels)))) continue;
                 if (bound!=part) { if (!bound && lit) for (int i=0;i<3;++i) dev.setTexture(1+i,k->tex[i].valid() ? k->tex[i] : k->small[i]); bound=part; dev.setVertexBuffer(part==2 ? k->farVb : k->vb); dev.setIndexBuffer(part==2 ? k->farIb : k->ib); }
-                u.misc[0]=float(l.first); u.misc[1]=float(p.look); u.misc[2]=p.rough; for (int i=0;i<4;++i) u.color[i]=p.color[i]; u.hide[0]=part==2 || p.look==2 || p.look==5 ? 0.f : float(k->hide.kind); u.hide[1]=p.look==5 ? float(k->jaw.length)*.045f : p.look ? k->hide.kind==Hide::feathers ? .0005f : .0002f : k->hide.size; u.hide[3]=k->hide.smooth; for (int i=0;i<4;++i) u.head[i]=k->face[i]; u.fur[2]=k->clad ? .030f*float(std::clamp(breeze,.15,3.)) : 0; u.hide[2]=k->combed && part==1 && !p.look;
-                dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(p.count,p.first,0,std::uint32_t(p.look==5 ? l.open : l.count)); } }
+                u.misc[0]=float(first); u.misc[1]=float(p.look); u.misc[2]=p.rough; for (int i=0;i<4;++i) u.color[i]=p.color[i]; u.hide[0]=part==2 || p.look==2 || p.look==5 ? 0.f : float(k->hide.kind); u.hide[1]=p.look==5 ? float(k->jaw.length)*.045f : p.look ? k->hide.kind==Hide::feathers ? .0005f : .0002f : k->hide.size; u.hide[3]=k->hide.smooth; for (int i=0;i<4;++i) u.head[i]=k->face[i]; u.fur[2]=k->clad ? .030f*float(std::clamp(breeze,.15,3.)) : 0; u.hide[2]=k->combed && part==1 && !p.look;
+                dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(p.count,p.first,0,std::uint32_t(p.look==5 ? l.open : count)); } }
     }
 
     static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 h_clip; vec4 aTo; vec4 h_misc; vec4 h_color; vec4 h_bounce; vec4 aTorch,aTorchAt,aTorchTo,aTorchSpot; vec4 aLife; vec4 h_hide; vec4 h_fur; vec4 h_head; };\n";

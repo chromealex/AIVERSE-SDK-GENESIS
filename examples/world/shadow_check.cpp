@@ -74,6 +74,27 @@ void heights(bool phone) {
 }
 }
 
+/// Maps that wait for their turn hold what moves as it stood some pictures ago, and that old shadow lay on the animal itself in dark patches that came and went (Dec 26 2026).
+/// Bodies walk past the eye for four seconds, the maps are sized as look() does it: every map that a point of a body or the ground under it is looked up in (sunMaps: the finest first, passing over from .84 to .96 of its half) has to be drawn in that very picture.
+namespace {
+void steady() {
+    for (const bool every:{true,false}) for (const int side:{2048,1024}) for (const double first:{1.4,5.7,22.6}) {
+        double half[4], cx[4], cy[4]; const double step=std::cbrt(std::max(first*64,160.)/first); for (int i=0;i<4;++i) { half[i]=i ? half[i-1]*step : first; cx[i]=0; cy[i]=half[i]*.6; }
+        const unsigned always=every ? 1u : 0u; int looked=0, late=0, idle=0; constexpr int kFrames=120;
+        for (int n=0;n<kFrames;++n) {
+            const double t=n/30.; std::vector<SunShade::Mover> all; for (int k=0;k<9;++k) all.push_back({-30+k*7.5+1.1*t,2+k*k*1.9-.4*t,k%3 ? 4.1 : 2.1});
+            const unsigned fresh=always|SunShade::lags(all,half,cx,cy,4,side,always); for (int i=0;i<4;++i) idle+=!(fresh>>i&1);
+            for (const auto& m:all) for (int a=0;a<16;++a) for (const double r:{0.,.5,1.}) {
+                const double x=m.x+m.r*r*std::cos(a*pl::kPi/8), y=m.y+m.r*r*std::sin(a*pl::kPi/8);
+                for (int i=0;i<4;++i) { const double e=std::max(std::fabs(x-cx[i]),std::fabs(y-cy[i]))/half[i]; if (e>=.96) continue; if (2*half[i]/side<=SunShade::kCoarse && m.r>=2*half[i]/side*.75) { ++looked; late+=!(fresh>>i&1); } if (e<=.84) break; }
+            }
+        }
+        const std::string name="finest map "+std::to_string(first).substr(0,4)+" m, "+std::to_string(side)+(every ? "" : ", one map a picture"); check(looked>1000 && !late,name+": looks into an old map of what moves",late); check(idle>=kFrames/2,name+": and the maps without it still wait, a picture",double(idle)/kFrames);
+    }
+    const double half[4]={5,16,50,160}, zero[4]{}; check(!SunShade::lags({},half,zero,zero,4,2048,1),"nothing moves: no copies",0);
+}
+}
+
 int main() { const auto air=[](double gas, double gasM, double haze, double hazeM) { AirModel m; m.rayleighPermille=gas; m.rayleighHeightM=gasM; m.miePermille=haze; m.mieHeightM=hazeM; return m.veils(); };
     check(air(1000,8000,1000,1200) && air(19,10282,1620,7217),"the air of the Earth and the dust of Mars are seen",1); check(!air(0,14927,120,2239) && !air(0,8000,0,1200),"the trace of haze over a bare rock is not",0);
-    heights(false); heights(true); std::printf(failed ? "%d failed\n" : "all good\n",failed); return failed!=0; }
+    steady(); heights(false); heights(true); std::printf(failed ? "%d failed\n" : "all good\n",failed); return failed!=0; }
