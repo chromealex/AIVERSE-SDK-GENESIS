@@ -465,6 +465,9 @@ foreach(mode IN ITEMS 0 1)
     # Eyes, ears, echo and voice against beasts of the Earth (src/Senses.h).
     add_executable(senses tests/Senses.cpp)
     add_test(NAME senses COMMAND senses)
+    # Day or night: when 122 beasts of the Earth are awake.
+    add_executable(waking tests/Waking.cpp)
+    add_test(NAME waking COMMAND waking)
     # Which branch of the tree of life comes to think, against beasts of the Earth (src/Thought.h).
     add_executable(world_thought tests/Thought.cpp)
     add_test(NAME world_thought COMMAND world_thought)
