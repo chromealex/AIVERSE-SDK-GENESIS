@@ -17,6 +17,8 @@
 #include "Choice.h"
 #include "DetMath.h"
 #include "Metals.h"
+#include "Nourish.h"
+#include "Nuclei.h"
 #include "Weigh.h"
 #include <algorithm>
 #include <array>
@@ -29,8 +31,8 @@ using nation::Said; using weigh::No; using weigh::Skill;
 
 enum class Form : std::uint8_t { Light, Hot, Warm, Motion, Pressure, Current, Sound, Sap, Gas }; inline constexpr int kForms=9;      // Hot melts and bakes, Warm only boils
 inline constexpr std::array<Said,kForms> kFormSaid{{{"свет","light"},{"жар","great heat"},{"тепло","warmth"},{"движение","motion"},{"давление","pressure"},{"ток","current"},{"звук","sound"},{"живой сок","living sap"},{"горючий газ","burning gas"}}};
-enum class Source : std::uint8_t { Sun, Wind, River, Deep, Wood, Brine, Field }; inline constexpr int kSources=7;      // Field: the same sun, but on wet land where leaves grow; bowls and crystals want clear sky
-inline constexpr std::array<Said,kSources> kSourceSaid{{{"солнце","the sun"},{"ветер","the wind"},{"реки","rivers"},{"жар недр","heat of the depths"},{"топливо","fuel"},{"пресная вода у солёной","fresh water beside salt"},{"живые поля","living fields"}}};
+enum class Source : std::uint8_t { Sun, Wind, River, Deep, Wood, Brine, Field, Heavy, Faint }; inline constexpr int kSources=9;      // Field: the same sun, but on wet land where leaves grow; bowls and crystals want clear sky. Heavy: stone whose hearts are too big to last; Faint: the lightest hearts, in any water
+inline constexpr std::array<Said,kSources> kSourceSaid{{{"солнце","the sun"},{"ветер","the wind"},{"реки","rivers"},{"жар недр","heat of the depths"},{"топливо","fuel"},{"пресная вода у солёной","fresh water beside salt"},{"живые поля","living fields"},{"тяжёлый камень","heavy stone"},{"лёгкие ядра воды","light nuclei of water"}}};
 enum class Need : std::uint8_t { Move, Melt, Shine }; inline constexpr int kNeeds=3;      // to turn and lift; to melt and bake; to see at night
 inline constexpr std::array<double,kNeeds> kShare{.6,.3,.1};                                // of the useful watts of a town, an estimate
 inline constexpr std::array<double,kNeeds> kValue{1,.35,6};                                // what a watt of it is worth against one that turns; a watt of pure light is two hundred candles
@@ -54,7 +56,7 @@ inline constexpr std::array<Known,kBodies> kBody{{
     {{"чистый кристалл","pure crystal"},2400,1e8,0,8000,1e5,900,1700,1.5,9,30,false,true,false,false,false,Art::Fire}}};
 
 /// What nature does. from: a Form, or a Source as kForms+source. level: how fine a craft makes use of it, not when it is noticed; met: how many must have lived beside it, for how many years, until it is noticed.
-enum class Turn : std::uint8_t { Mirror, Drop, Absorb, Leaf, Blow, Fall, Depth, Burn, BurnGas, Rot, Osmosis, Swell, SwellHot, Push, Squeeze, Muscle, Glow, Alight, Pluck, Rock, Sing, Rub, Pull, Induce, Drive, Resist, Spark, Free, Eel, Seam, Split, Curl, Cool, count };
+enum class Turn : std::uint8_t { Mirror, Drop, Absorb, Leaf, Blow, Fall, Depth, Burn, BurnGas, Rot, Osmosis, Swell, SwellHot, Push, Squeeze, Muscle, Glow, Alight, Pluck, Rock, Sing, Rub, Pull, Induce, Drive, Resist, Spark, Free, Eel, Seam, Split, Curl, Cool, Decay, Chain, Merge, count };
 inline constexpr int kTurns=int(Turn::count);
 struct Law { Said name; int from, to; double eff, kgW; int level; double met; };
 constexpr int at(Form f) { return int(f); } constexpr int at(Source s) { return kForms+int(s); }
@@ -92,7 +94,10 @@ inline constexpr std::array<Law,kTurns> kLaw{{
     {{"тёплый стык двух металлов даёт ток","a warm seam of two metals gives current"},at(Form::Hot),at(Form::Current),.05,.1,6,8e11},
     {{"ток разлагает воду","a current splits water"},at(Form::Current),at(Form::Gas),.65,.02,6,2e11},
     {{"нить скручивается от тепла","thread curls when warmed"},at(Form::Warm),at(Form::Motion),.01,.02,4,3e11},
-    {{"жар остывает до тепла","great heat cools to warmth"},at(Form::Hot),at(Form::Warm),1,0,0,0}}};
+    {{"жар остывает до тепла","great heat cools to warmth"},at(Form::Hot),at(Form::Warm),1,0,0,0},
+    {{"тяжёлый камень сам испускает лучи","heavy stone gives off rays by itself"},at(Source::Heavy),at(Form::Warm),1,0,8,3e11},
+    {{"осколки ядра раскалывают соседние","shards of a nucleus split its neighbours"},at(Source::Heavy),at(Form::Hot),1,.3,10,2e12},
+    {{"лёгкие ядра сливаются в жаре","light nuclei merge in great heat"},at(Source::Faint),at(Form::Hot),1,.5,13,3e12}}};
 
 /// Under water it is water that pushes a cloth.
 inline constexpr Said kCurrent{"течения","currents"};
@@ -105,11 +110,12 @@ inline constexpr std::array<felt::Mark,kTurns> kMark{{
     {.newton=10},{.warmK=1,.newton=10},{.newton=100},{.light=10,.warmK=10},{.light=1},{.pascal=.1},{.light=.1,.newton=.01,.pascal=.01},{.pascal=.1},
     {.light=.1,.newton=1e-3,.pascal=.01,.volt=1000},{.newton=1e-4,.volt=100},      // sparks from fur in the dark; two charged things that lean apart
     {.volt=1e-3},{.newton=1e-6,.tesla=1e-7},{.warmK=1e-3},{.light=.05},             // a loop and a lodestone; a needle beside the current of a rubbed stone; a wire it runs through; a rod that glows in a storm
-    {.volt=1e-2},{.volt=100},{.volt=5e-3},{.light=1e-4},{.light=.1,.newton=.01},{.warmK=10}}};
+    {.volt=1e-2},{.volt=100},{.volt=5e-3},{.light=1e-4},{.light=.1,.newton=.01},{.warmK=10},
+    {.light=1e-7,.warmK=1e-6},{.volt=1e-4},{.light=1e-7}}};             // the glimmer of a screen beside a kilogram of ore, or a plate that darkens in a drawer; a few splittings told by the jolt of each in a gas; lines in the light of the Sun that say what it is made of
 
 using Lore=std::array<bool,kTurns>;
 struct State {
-    nation::Ground ground; double landM2=1e14, ironWork=-1, lightWork=-1, copperWork=-1;      // years by hand for a kilogram, 0: none there, -1: not told
+    nation::Ground ground; double landM2=1e14, ironWork=-1, lightWork=-1, copperWork=-1, heavyWork=0, heavyTons=0;      // years by hand for a kilogram, 0: none there, -1: not told; heavy: uranium and what lies with it
     Lore known{}; double craft=0;          // the finest craft they have (Choice.h: skills); what a chain asks is learnt up to that
     double people=1e6, watts=0, heads=2e4;  // of all; that serve one; of a town
     felt::Senses senses{};
@@ -159,6 +165,20 @@ struct Shop {
 };
 constexpr double kNone=1e24;
 
+// GIVEN(sorting): the level from which they count single pieces of a nucleus and tell stuffs apart by their weight alone, one part in eighty: ours of about 1940; to come out of how truly a drum spins (Reach.h).
+constexpr double kSort=10.3;
+// GIVEN(care): thrice the iron of a common boiler for a watt (kLaw): all is tended through a wall, and what may not fail is there three times; after the works of the Earth.
+/// The heap of heavy stone that costs least for a watt of heat, with what it burns in thirty years, for a town with its neighbours: as it is dug, or sorted by weight first; slowed by water, heavy water or coal.
+struct Pile { double cost=1e30, share=0; nuclei::Slow slow=nuclei::Slow::Water; nuclei::Heap heap; };
+inline Pile pile(const Shop& w) {
+    const State& s=w.s; const auto& g=s.ground; Pile best; const double each=std::clamp(s.watts*.15,60.,900.), watts=std::max(each*s.heads/.3,1.), joule=s.wattWork/3.15e7, dug=nuclei::born(g.ageGyr), stone=w.of(Body::Earth);
+    if (stone<=0) return best;
+    for (double share:{dug,.01,.02,.035,.06}) { if (share<dug || (share>dug && s.craft<kSort)) continue; const auto q=nuclei::sorted(dug,share); const double heavy=q.feed*s.heavyWork+q.parts*(3.6e8*joule*2+.002);
+        for (int k=0;k<nuclei::kSlows;++k) { const auto slow=nuclei::Slow(k); const auto h=nuclei::heap(share,slow,watts); if (!h.goes) continue; double price=0;      // heavy water is one part in six thousand and takes a gigajoule or two for a kilogram, coal has to be cleaner than any other
+            if (slow==nuclei::Slow::Heavy) { if (!s.known[std::size_t(Turn::Split)]) continue; price=2e10*joule+.02; } else if (slow==nuclei::Slow::Carbon) { price=w.of(Body::Carbon); if (price<=0) continue; } else if (g.rainMm<=0 && g.sea<=0) continue;
+            const double burnt=9.5e8/(share*.7*nuclei::splits()), cost=(h.wallKg*stone+h.slowKg*price+h.heavyKg*heavy)/watts+burnt*heavy; if (cost<best.cost) best={cost,share,slow,h}; } }
+    return best;
+}
 /// Kilograms of the best stuff for a watt that comes out of a turn; {-1,..}: no stuff they have will do.
 struct Gear { double eff=0, cost=1e30; int body=-1; No no=No::Weak; };
 inline Gear gear(const Shop& w, Turn t) {
@@ -192,6 +212,10 @@ inline Gear gear(const Shop& w, Turn t) {
         case Turn::Seam: take([&](const Known& b) { return b.leads>1e6 ? kg*5 : kNone; }); break;
         case Turn::Split: take([&](const Known& b) { return b.leads>1e4 ? kg : kNone; }); break;
         case Turn::Curl: take([&](const Known& b) { return b.pa>4e8 && b.hotK<500 ? kg : kNone; }); break;
+        case Turn::Decay: { if (s.heavyWork<=0) { r.no=No::Absent; return r; } take([&](const Known& b) { return b.tight ? .1 : kNone; }); if (r.body>=0) r.cost+=s.heavyWork/nuclei::warms(nuclei::born(g.ageGyr)); break; }
+        case Turn::Chain: { if (s.heavyWork<=0) { r.no=No::Absent; return r; } if (s.craft<kSort) { r.no=No::Learn; return r; } const auto h=pile(w); if (h.cost>1e20) { r.no=nuclei::chain(nuclei::born(g.ageGyr),nuclei::Slow::Heavy).k<1.03 && s.craft<kSort ? No::Learn : No::Weak; return r; } take([&](const Known& b) { return b.tight && b.hotK>=700 && b.pa>1e8 ? kg*(b.dense/7800)*(5e8/b.pa) : kNone; }); r.cost+=h.cost; break; }
+        // Held by magnets, for no wall bears it: coils round a room of plasma, and a skin that takes the heat.
+        case Turn::Merge: { if (g.rivers()<=0 && g.sea<=0) { r.no=No::Absent; return r; } if (!s.known[std::size_t(Turn::Drive)]) { r.no=No::Learn; return r; } take([&](const Known& b) { return b.leads>1e6 ? kg*3.6e7/b.leads : kNone; }); break; }
         default: take([&](const Known& b) { return b.hotK>=(t==Turn::Absorb || t==Turn::Glow ? 700 : 300) && b.pa>=(t==Turn::Push || t==Turn::Squeeze ? 1.5e7 : 0.) && (b.tight || (t!=Turn::Push && t!=Turn::Squeeze)) && !b.clear ? kg*b.dense/2500 : kNone; }); break;
     }
     return r;
@@ -273,15 +297,16 @@ inline std::vector<Net> nets(const State& s) {
     for (int so=0;so<kSources;++so) {
         Nodes n{}; const bool sunny=so==int(Source::Sun) || so==int(Source::Field); const double calm=so==int(Source::Wind) && land ? 5 : 1; spread(n,shelf,so,calm); double most=0, far=1;
         switch (Source(so)) { case Source::Sun: case Source::Field: most=sun*s.landM2*.1; break; case Source::Wind: most=.06*4*3.14159*g.radius*g.radius*.5*g.air/1.2; far=3; if (g.under) most=(g.abode==nation::Abode::Floor ? 1e11 : 1e10)*balls; else if (!land) most*=.08; break; case Source::River: most=1.2e12*(s.landM2/1.5e14)*std::max(g.rivers()-150,0.)/750*g.gravityG; far=12; break;
-            case Source::Deep: most=g.abode==nation::Abode::Land ? 3e12*g.heat : g.depths()>0 ? 3e10*g.heat*balls : 0; far=g.abode==nation::Abode::Springs ? .2 : 4+16/std::max(g.heat,.1)*.5; break; case Source::Wood: most=(g.coal ? 6e12 : 0)+s.landM2*g.fuel*.004; far=g.coal ? 5 : 8; break; case Source::Brine: most=2e12*g.shore*std::max(g.rivers()-150,0.)/750; far=15; break; }
+            case Source::Deep: most=g.abode==nation::Abode::Land ? 3e12*g.heat : g.depths()>0 ? 3e10*g.heat*balls : 0; far=g.abode==nation::Abode::Springs ? .2 : 4+16/std::max(g.heat,.1)*.5; break; case Source::Wood: most=(g.coal ? 6e12 : 0)+s.landM2*g.fuel*.004; far=g.coal ? 5 : 8; break; case Source::Brine: most=2e12*g.shore*std::max(g.rivers()-150,0.)/750; far=15; break; case Source::Heavy: most=s.heavyTons*1e3*nuclei::splits()*(s.craft>=11 ? .5 : nuclei::born(g.ageGyr)*.7)/3.15e10; far=30; break; case Source::Faint: most=g.sea>0 || g.rivers()>0 ? 1e17*balls : 0; far=10; break; }      // GIVEN(aloof): thirty kilometres off, for what gets out falls round it. For a thousand years; later what does not split at a touch is made into what does
         for (int c=0;c<kForms;++c) {
             Net o; o.under=g.under; o.source=Source(so); o.carrier=Form(c); o.mostW=most; int start=-1; double low=1e30;
             for (int k=0;k<2;++k) if (n[std::size_t(c+k*kForms)].cost*(k ? 1 : 1.15)<low) { low=n[std::size_t(c+k*kForms)].cost*(k ? 1 : 1.15); start=c+k*kForms; }
             if (low>1e20) { o.no=No::Learn; out.push_back(o); continue; }
             const double tried=n[std::size_t(start)].eff, area=sunny ? townW/std::max(sun*tried,1e-6) : 0; o.km=far+.8+std::sqrt(area/3.14159)/1000*.7;      // fields of leaves lie farther off than a few bowls of light
-            Line l=line(w,o.carrier,o.km*1000,townW); l.eff*=shared(o.carrier,s.heads); if (l.body<0) { o.no=No::Weak; out.push_back(o); continue; } o.line=Body(l.body); o.lineKgKm=l.kgW/o.km; o.lineLoss=1-l.eff; o.no=No::None;
+            o.before=trail(n,start,-1); Line l=line(w,o.carrier,o.km*1000,townW); l.eff*=shared(o.carrier,s.heads); if (o.carrier==Form::Pressure) { int last=-1; for (const auto& q:o.before) if (q.turn>=0) last=q.turn; if (last==int(Turn::Swell) || last==int(Turn::SwellHot)) l.eff*=dmath::exp(-.05*o.km); }      // a hot gas presses only while it is hot, and in a pipe it cools
+             if (l.body<0) { o.no=No::Weak; out.push_back(o); continue; } o.line=Body(l.body); o.lineKgKm=l.kgW/o.km; o.lineLoss=1-l.eff; o.no=No::None;
             for (double d=1;d<4000;d*=1.25) { const Line q=line(w,o.carrier,d*1000,townW); if (q.body<0 || q.eff<.5 || q.cost>.12) break; o.reachKm=d; }
-            Nodes m{}; auto& root=m[std::size_t(start)]; root=n[std::size_t(start)]; root.cost=root.cost/l.eff+l.cost; root.eff*=l.eff; root.from=-1; spread(m,shelf,-1,calm); o.before=trail(n,start,-1); o.cost=0; o.eff=0;
+            Nodes m{}; auto& root=m[std::size_t(start)]; root=n[std::size_t(start)]; root.cost=root.cost/l.eff+l.cost; root.eff*=l.eff; root.from=-1; spread(m,shelf,-1,calm); o.cost=0; o.eff=0;
             for (int k=0;k<kNeeds;++k) { const int want=int(kWanted[std::size_t(k)])+kForms; const auto& e=m[std::size_t(want)]; const double cost=e.cost, use=kValue[std::size_t(k)]*s.wattWork; o.served[std::size_t(k)]=cost*(1/o.lasts+1/s.patience)<use; o.needCost[std::size_t(k)]=cost;      // what does not pay stays with hands and hearths
                 if (o.served[std::size_t(k)]) { o.cost+=kShare[std::size_t(k)]*cost; o.use+=kShare[std::size_t(k)]*use; o.after[std::size_t(k)]=trail(m,want,start); o.eff+=kShare[std::size_t(k)]*e.eff; o.level=std::max(o.level,e.level); } }
             if (o.use<=0) o.no=No::Senseless; else o.use+=wits(o,s)*s.wattWork;
@@ -326,7 +351,9 @@ inline double shows(const State& s, const detail::Shop& w, Turn t) {
         case Turn::Alight: return g.grow*(k(Turn::Burn) ? .3 : 2); case Turn::Pluck: return .4+4*hung; case Turn::Rock: return k(Turn::Pluck) ? .3+4*hung : 0; case Turn::Sing: return hot && k(Turn::Pluck) ? .5+2*hung : 0;
         case Turn::Rub: return g.under ? 0 : .4+2*g.dry; case Turn::Pull: return current && !g.under ? .5+g.dry : 0; /* salt water leads every charge away */ case Turn::Induce: return current && metal ? (w.of(Body::Iron)>0 ? 1 : .15) : 0; case Turn::Drive: return k(Turn::Induce) ? 2 : 0;
         case Turn::Resist: case Turn::Spark: return current && (metal || w.of(Body::Carbon)>0) ? 1 : 0; case Turn::Free: return current && w.of(Body::Crystal)>0 ? 1 : 0; case Turn::Eel: return g.grow*(.3+g.shore); case Turn::Seam: return current && metal && w.of(Body::Copper)>0 ? 1 : 0;
-        case Turn::Split: return current && k(Turn::Resist) ? 1 : 0; case Turn::Curl: return .3+3*hung; default: return 1;
+        case Turn::Split: return current && k(Turn::Resist) ? 1 : 0; case Turn::Curl: return .3+3*hung;
+        case Turn::Decay: return s.heavyWork>0 ? std::min(1/nuclei::warms(.0071)*nuclei::warms(nuclei::born(g.ageGyr)),5.) : 0; case Turn::Chain: return s.heavyWork<=0 ? 0 : nuclei::wild(g.ageGyr,g.rainMm>200,g.airPa*g.oxygenPermille/1000.) ? 1 : s.craft>=detail::kSort && k(Turn::Decay) && k(Turn::Spark) ? std::min(nuclei::born(g.ageGyr)/.0071,5.) : 0; case Turn::Merge: return s.craft>=detail::kSort && k(Turn::Decay) ? 1 : 0;
+        default: return 1;
     }
 }
 
@@ -334,13 +361,14 @@ inline State stateOf(const choice::Home& home, std::uint64_t seed) {
     State s; s.ground=home.ground; const auto& g=home.ground; s.landM2=4*3.14159*g.radius*g.radius*home.land; s.ironWork=home.ironWork; s.lightWork=home.lightWork; s.patience=home.folk.patience; s.senses=home.folk.senses;
     metals::World m; m.seed=seed; m.gravityG=g.gravityG; m.radiusM=g.radius; m.ageGyr=g.ageGyr; m.iron=g.iron; m.rust=g.rust; m.heat=g.heat; m.rainMm=g.rainMm; m.warmC=g.warmC; m.seaShare=g.sea; m.oxygenPa=g.airPa*g.oxygenPermille/1000; m.flux=g.flux; m.fuel=std::max(g.tame ? g.fuel : 0.,g.clear*std::min(1.,g.flux));
     const auto q=metals::lode(m)[std::size_t(metals::Metal::Copper)]; s.copperWork=q.lies && g.iron>.05 && g.abode!=nation::Abode::Roof && g.abode!=nation::Abode::Clouds ? q.work*metals::kYear/3000 : 0;      // a planet that got no iron got hardly any of what goes with it
+    { const auto u=metals::lode(m)[std::size_t(metals::Metal::Uranium)]; if (u.lies && g.abode==nation::Abode::Land) { s.heavyWork=u.work*metals::kYear/3000; s.heavyTons=u.tonnes; } }
     for (Turn t:{Turn::Absorb,Turn::Leaf,Turn::Glow,Turn::Cool}) s.known[std::size_t(t)]=true; s.known[std::size_t(Turn::Burn)]=g.ember && g.tame; return s;
 }
 /// A people that lives on and meets one phenomenon after another. Who begins with force has come with it to a new world, and has met all of them at home. step(): so many of them, with so much force and craft, up to this year; what is new goes to met.
 struct Life {
     State s; std::array<double,kTurns> beside{}, asks{}; double last=0; bool begun=false, asked=false; std::vector<Met> met;
     void step(double year, double people, double watts, double craft, double wattWork, double asks_=1) {
-        const double dt=begun ? year-last : 0; if (!begun && watts>100) s.known.fill(true); begun=true; last=year; s.people=people; s.watts=watts; s.craft=craft; s.wattWork=wattWork; const detail::Shop w(s); if (!asked) for (std::size_t t=0;t<std::size_t(kTurns);++t) asks[t]=felt::asks(s.senses,kMark[t]); asked=true;
+        const double dt=begun ? year-last : 0; if (!begun && watts>100) s.known.fill(true); begun=true; last=year; s.people=people; s.watts=watts; s.craft=craft; s.wattWork=wattWork; const detail::Shop w(s); if (!asked) for (std::size_t t=0;t<std::size_t(kTurns);++t) asks[t]=felt::asks(s.senses,kMark[t]); if (shows(s,w,Turn::Chain)>0 && !s.known[std::size_t(Turn::Decay)]) asks[std::size_t(Turn::Chain)]=felt::asks(s.senses,{.warmK=30}); asked=true;      // where the ore itself is alight, springs run hot over it
         for (int i=0;i<kTurns;++i) { const auto t=std::size_t(i); if (s.known[t] || craft<asks[t]) continue; beside[t]+=shows(s,w,Turn(i))*people*dt*(1+craft*.3)*asks_; if (beside[t]>=kLaw[t].met) { s.known[t]=true; met.push_back({year,Turn(i)}); } }
     }
 };
@@ -353,10 +381,15 @@ inline choice::Sources sources(const choice::Home& home, std::uint64_t seed) {
             if (ahead) o.option.asks[std::size_t(Skill::Fine)]=std::int8_t(std::min(q.craft,14.)); else o.option.asks={}; m.had.push_back({o.option,o.place,o.mostW,o.stock,o.serves}); } }
         return m.had; };
 }
+/// Joules a year of their work lays up in nuclei to be let go at once. A heap that goes on for years is slowed down on purpose; whoever knows it knows as well that nine parts in ten of what splits at a touch, and no slowing, are over before they fly apart.
+// GIVEN(blow): a fifth of it splits in time. That is what was got after the first few years; the first gave a hundredth and a sixth.
+inline double bursts(const State& s, bool chain) { if (!chain || s.heavyWork<=0 || s.craft<detail::kSort) return 0; const auto q=nuclei::sorted(nuclei::born(s.ground.ageGyr),.9); return .2*nuclei::splits()/(q.feed*s.heavyWork+q.parts*(7.2e8*s.wattWork/3.15e7+.002)); }
+// GIVEN(starves): the level of what is alive at which they weigh what a plant takes up and see what it lacks: as we did about 1840; to come out of how finely they weigh.
+constexpr double kStarves=7;
 /// What of light they know to use in the void, for StarWork.h: the same life of phenomena, lived beside the one of sources().
 inline choice::Skies skies(const choice::Home& home, std::uint64_t seed) {
     Life first; first.s=stateOf(home,seed); return [m=std::move(first)](const weigh::Purse& p) mutable { double c=0; for (double v:p.skill) c=std::max(c,v); m.step(p.year,p.people,p.watts,c,p.jouleWork*choice::detail::kYearS,p.asks); const auto k=[&](Turn t) { return m.s.known[std::size_t(t)]; };
-        starwork::Can o; o.mirrors=k(Turn::Mirror); o.drops=k(Turn::Drop); o.seams=k(Turn::Seam); o.frees=k(Turn::Free); o.leaves=k(Turn::Leaf); o.magnets=k(Turn::Induce) && k(Turn::Drive); return o; };
+        starwork::Can o; o.mirrors=k(Turn::Mirror); o.drops=k(Turn::Drop); o.seams=k(Turn::Seam); o.frees=k(Turn::Free); o.leaves=k(Turn::Leaf); o.magnets=k(Turn::Induce) && k(Turn::Drive); o.bursts=bursts(m.s,k(Turn::Chain)); if (p.skill[std::size_t(Skill::Living)]>=kStarves) o.feeds=nourish::cheapest(k(Turn::Spark),k(Turn::Split),p.skill[std::size_t(Skill::Heat)]).joule; return o; };
 }
 /// The home with chains of phenomena in place of the list of machines, roads off the planet out of Upways.h.
 inline choice::Home with(choice::Home home, std::uint64_t seed) { home.sources=sources(home,seed); home.skies=skies(home,seed); home.ways=upways::ways(home,seed); return home; }

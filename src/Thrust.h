@@ -10,6 +10,7 @@
 // that bends space: that would take negative energy, which nobody has. `proof` says whether we have flown the phenomenon, only tried it, or know it from physics alone.
 // Paces are physics; what an engine weighs is an estimate, for what was never built good to a factor of ten (docs/engines.md). No engine code, no files, no chance.
 #include "Fuels.h"
+#include "Nuclei.h"
 #include "Phenomena.h"
 #include "Reach.h"
 #include <algorithm>
@@ -53,11 +54,6 @@ inline Way way(Force f, On o, Whose w, Fed by) {
     } return {};
 }
 inline std::array<Way,kPushes> ways() { std::array<Way,kPushes> o; for (int f=0;f<4;++f) for (int a=0;a<5;++a) for (int w=0;w<2;++w) for (int b=0;b<4;++b) { const auto k=way(Force(f),On(a),Whose(w),Fed(b)); if (k.there) o[std::size_t(k.push)]=k; } return o; }
-/// MeV by which a nucleus of `A` pieces, `Z` of them charged, holds: a drop that has a skin, that its charge tears apart, and that wants as many of the one as of the other.
-inline double holds(double A, double Z) { const double r=dmath::exp(dmath::log(A)/3); return 15.75*A-17.8*r*r-.711*Z*(Z-1)/r-23.7*(A-2*Z)*(A-2*Z)/A; }
-constexpr double kMeVkg=1.602177e-13/1.66054e-27;      // J/kg for an MeV a piece
-/// Uranium that falls into two, a little unlike, and lets three go; what is left has too few charges and turns seven of its pieces into them. The lightest are too small to be drops: what they hold is measured, 2.22 and 8.48 against 28.30.
-inline double splits() { return (holds(140,58)+holds(93,41)+7*.782-holds(236,92))/236*kMeVkg; } inline double fuses() { return (28.30-2.22-8.48)/5*kMeVkg; }
 } // namespace detail
 inline const Way& push(Push p) { static const auto all=detail::ways(); return all[std::size_t(p)]; }
 
@@ -68,7 +64,7 @@ struct Hoard { Said name; double joule; Proof proof; int heat, fine, reckon; };
 // GIVEN(stores): which level each store asks: no wall bears what nuclei need, and Reach.h has no scale for it.
 inline const Hoard& store(Store s) { static const std::array<Hoard,kStores> all{{
     {{"соединение веществ","a union of stuffs"},0,Proof::Flown,3,3,0},{{"свет звезды","light of the star"},0,Proof::Flown,3,5,3},{{"луч из дома","a beam from home"},0,Proof::Tried,6,9,9},
-    {{"распад ядер","splitting of nuclei"},detail::splits(),Proof::Tried,8,8,8},{{"слияние ядер","fusion of nuclei"},detail::fuses(),Proof::Physics,11,11,11},{{"встреча вещества с антивеществом","matter meeting antimatter"},kC*kC,Proof::Physics,12,12,12}}}; return all[std::size_t(s)]; }
+    {{"распад ядер","splitting of nuclei"},nuclei::splits(),Proof::Tried,8,8,8},{{"слияние ядер","fusion of nuclei"},nuclei::merges(),Proof::Physics,11,11,11},{{"встреча вещества с антивеществом","matter meeting antimatter"},kC*kC,Proof::Physics,12,12,12}}}; return all[std::size_t(s)]; }
 /// exhaust: m/s, 0: nothing is thrown; wattsPerKg: jet a kilogram of engine gives; thrustPerKg: most pull, N/kg; efficiency: share of the force that is in the jet; fuelJkg: in a kilogram of what is thrown, 0: the force comes from elsewhere; fuelWork: work a year for that
 /// kilogram, as in Weigh.h; tank: kg for a kg; sheetKgM2, hotK: of a sheet in the light; powerHeat: it wants heat, not current; no: why not, nullptr: they have it.
 struct Engine {
@@ -95,7 +91,7 @@ inline std::vector<Engine> engines(const phenomena::Tale& tale, const choice::Ho
         Engine q; q.id=((int(p)*8+int(e))*10+what)*10+step; q.push=p; q.store=e; const auto& a=push(p); const auto& b=store(e); q.ru=std::string(b.name.ru)+": "+a.name.ru+(ru.empty() ? "" : " ("+ru+")"); q.en=std::string(b.name.en)+": "+a.name.en+(en.empty() ? "" : " ("+en+")"); q.proof=std::max({a.proof,b.proof,proof}); q.from=e==Store::Star ? From::Star : e==Store::Beam ? From::Beam : From::Own;
         q.asks[std::size_t(Skill::Heat)]=std::int8_t(std::max(a.heat,b.heat)); q.asks[std::size_t(Skill::Fine)]=std::int8_t(std::max(a.fine,b.fine)); q.asks[std::size_t(Skill::Reckon)]=std::int8_t(std::max(a.reckon,b.reckon)); q.asks[std::size_t(Skill::Sky)]=std::int8_t(a.sky);
         // Asked of their finest craft, as in Phenomena.h: whoever is that far learns the rest for it. But the sky has to be known itself.
-        for (int i=0;i<weigh::kSkills;++i) if (q.asks[std::size_t(i)]>(i==int(Skill::Sky) ? purse.skill[std::size_t(i)] : craft)+1e-9) q.no=&why::learn; if (e==Store::Split && !uranium.lies && !away) q.no=&why::stuff; if ((e==Store::Star || e==Store::Beam) && p!=Push::Bounce && !bowl && !knew(Turn::Free) && !knew(Turn::Leaf)) q.no=&why::met; out.push_back(std::move(q)); return out.back();
+        for (int i=0;i<weigh::kSkills;++i) if (q.asks[std::size_t(i)]>(i==int(Skill::Sky) ? purse.skill[std::size_t(i)] : craft)+1e-9) q.no=&why::learn; if (e==Store::Split && !uranium.lies && !away) q.no=&why::stuff; else if (!q.no && ((e==Store::Split && !knew(Turn::Chain)) || (e==Store::Fuse && !knew(Turn::Merge)))) q.no=&why::met; if ((e==Store::Star || e==Store::Beam) && p!=Push::Bounce && !bowl && !knew(Turn::Free) && !knew(Turn::Leaf)) q.no=&why::met; out.push_back(std::move(q)); return out.back();
     };
     const auto deny=[](Engine& q, bool bad, const Said& no) { if (bad && (!q.no || q.no==&why::learn)) q.no=&no; }; const auto last=[](Engine& q) { q.thrustPerKg=std::min(q.thrustPerKg>0 ? q.thrustPerKg : 1e30,q.exhaust>0 ? 2*q.wattsPerKg/q.exhaust : 1e30); };
 
