@@ -455,6 +455,8 @@ foreach(mode IN ITEMS 0 1)
     target_link_libraries(world_grown PRIVATE Threads::Threads)
     add_test(NAME world_grown COMMAND world_grown "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" "Quartz" "Aera")
     set_tests_properties(world_grown PROPERTIES TIMEOUT 900 PROCESSORS 4)
+    # Who came of the choosing, kept for the page (examples/world/DescendedKept.h): the files are those of these planets.
+    add_test(NAME world_kept COMMAND world_grown --kept "${CMAKE_SOURCE_DIR}/examples/world/descended" "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
     # What strange beasts live by: light, heat and food in watts.
     add_executable(world_bargain examples/world/bargain_check.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(world_bargain PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")

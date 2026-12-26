@@ -14,6 +14,7 @@ async function pixels(blob, most = Infinity) {
 const measured = {}, loading = new Map(), users = new Map(), gone = new Set();      // users: the tasks that wait for a download
 const OFF = 'nobody waits for it';
 let quiet = 0, bad = 0;
+const keeping = { url: '', file: null };      // the file of the planet whose animals were asked for last
 const inflate = async b => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
 const put = a => { const p = ground._malloc(a.byteLength); ground.HEAPU8.set(a, p); return p; }, text = s => put(new TextEncoder().encode(s + '\0'));
 const held = (list, call) => { const p = list.map(a => typeof a === 'string' ? text(a) : put(a)); try { return call(...p); } finally { p.forEach(q => ground._free(q)); } };
@@ -288,6 +289,8 @@ onmessage = async e => {
     const part = k => { const at = g._world_imagined(o, k); return g.HEAPU8.slice(at, at + g._world_imagined_size(o, k)); }, picture = k => ({ width: width / 2, height: width / 4, blob: new Blob([part(k)]), hue: null });
     const clouds = part(4); postMessage({ info: JSON.parse(new TextDecoder().decode(part(0))), relief: new Blob([part(1)]), pictures: [picture(2), picture(3), null], clouds: clouds.length ? { width, height: width / 2, data: clouds } : null }); return;
   }
+  // Who came of the choosing of a planet lies ready in a file (DescendedKept.h): with it the list is there at once. If it does not come, the choosing runs here.
+  if (m.kept) { if (keeping.url !== m.kept) { keeping.url = m.kept; keeping.file = load(m.kept).then(([b]) => { held([b], p => g._world_descended(p, b.length)); }).catch(() => {}); } await keeping.file; }
   // Animals by the numbers of a planet (Made.h): the list of kinds, or one of them whole.
   if (m.breed) {
     const text = new TextEncoder().encode(JSON.stringify(m.breed)); if (m.kind === undefined) { postMessage({ job: m.job, text: held([text, m.id], (p, id) => g.UTF8ToString(g._world_kinds(p, text.length, id))) }); return; }

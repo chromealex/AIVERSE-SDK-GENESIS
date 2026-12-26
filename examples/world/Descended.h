@@ -19,7 +19,8 @@ inline Whole grown(const aiverse::genesis::soma::Body& body, const aiverse::gene
 
 /// Who came of the first forebear of a planet and lives on its land now, the most common by their weight first.
 struct Lineage {
-    struct Kind { aiverse::genesis::soma::Body body; D::Place place; double speed=1, beat=1; std::string name, line; bool hunts=false, flies=false, swims=false; int legs=0, least=1, most=1, rank=0; };
+    struct Kind {      // genome, where: what the body grew from and the number of its place, for DescendedKept.h
+        aiverse::genesis::soma::Body body; D::Place place; double speed=1, beat=1; std::string name, line; D::Genome genome; int where=0; bool hunts=false, flies=false, swims=false; int legs=0, least=1, most=1, rank=0; };
     B::Input in; aiverse::genesis::locomotion::World world; std::vector<Kind> kinds, wet;      // on land and its shores; in the water
 };
 // GIVEN(lineage): how many children are tried (60000 leave most lands to crawlers, 200000 take 4 to 12 s on one core and give legs to nearly every planet), how many kinds a page takes (as many as the lists of Made.h have, so that all are shown), and the smallest animal that is shown, m: in the water one comes nearer.
@@ -37,14 +38,14 @@ inline Lineage lineage(const B::Input& in) {
     D::Descent d(w,in.seed); d.run(kTried); std::vector<const D::Kin*> all, wet; for (const auto& k:d.living) { const bool sea=D::wet(w.places[std::size_t(k.place)].realm); if (k.trait.length>=(sea ? kSeenWet : kSeen)) (sea ? wet : all).push_back(&k); }
     for (auto* list:{&all,&wet}) std::sort(list->begin(),list->end(),[&](const auto* a, const auto* b) { const double x=a->many*a->trait.kg*w.places[std::size_t(a->place)].share, y=b->many*b->trait.kg*w.places[std::size_t(b->place)].share; return x!=y ? x>y : a->number<b->number; });
     auto sky=aiverse::genesis::cloak::sky(in.planet.env); sky.soil={in.soil.x,in.soil.y,in.soil.z}; sky.sand={in.sand.x,in.sand.y,in.sand.z}; aiverse::genesis::cloak::Wardrobe cloaks(d,sky);      // fur, slime, scales and colours: src/Cloak.h
-    std::set<std::string> taken; for (const auto* a:all) { if (o.kinds.size()>=kShown) break; Lineage::Kind k; k.body=D::body(d,*a); cloaks.dress(k.body,*a); if (!aiverse::genesis::soma::wrong(k.body).empty()) continue; k.place=w.places[std::size_t(a->place)];
+    std::set<std::string> taken; for (const auto* a:all) { if (o.kinds.size()>=kShown) break; Lineage::Kind k; k.body=D::body(d,*a); cloaks.dress(k.body,*a); if (!aiverse::genesis::soma::wrong(k.body).empty()) continue; k.place=w.places[std::size_t(a->place)]; k.genome=a->genome; k.where=a->place;
         const auto f=G::form(k.body,o.world,true); k.speed=f.speed; k.flies=k.body.life.fly>0; k.hunts=k.body.life.diet[D::flesh]>.5; for (const auto& b:f.bones) k.legs+=b.stands;
         // GIVEN(herds): grazers of open land keep together the more the larger they are, hunters and those of the woods hardly (Jarman 1974).
         const double kg=k.body.mass; const bool open=k.place.tall<5; k.least=1; k.most=k.hunts ? 2 : !open ? 3 : kg>3000 ? 4 : kg>20 ? 9 : 5; if (k.most>4) k.least=3;
         k.rank=k.flies ? 6 : k.hunts ? 4 : kg>1000 ? 3 : !k.legs ? 5 : k.legs>4 ? 7 : k.legs==2 ? 1 : kg<2 ? 10 : 2;
         k.line=k.flies ? "Размах крыльев такой, какого требуют здешние атмосфера и тяжесть." : !k.legs ? "Ног у него нет: он ползёт всем телом. Его предкам этого хватало, чтобы находить корм." : "Его тело никто не рисовал: оно выросло из генов, а такие гены остались потому, что с ними выживало больше детей.";
         const bool dry=k.place.dry>.5; k.name=named(names(k),k.place.tall>5 ? 6 : k.flies ? 7 : (k.place.belt==0 ? 2 : k.place.belt==1 ? 1 : 0)*2+dry,in.seed+std::uint64_t(a->number)*7919,taken); o.kinds.push_back(std::move(k)); }
-    for (const auto* a:wet) { if (o.wet.size()>=kShownWet) break; Lineage::Kind k; k.body=D::body(d,*a); cloaks.dress(k.body,*a); if (!aiverse::genesis::soma::wrong(k.body).empty()) continue; k.place=w.places[std::size_t(a->place)]; k.hunts=k.body.life.diet[D::flesh]>.5;
+    for (const auto* a:wet) { if (o.wet.size()>=kShownWet) break; Lineage::Kind k; k.body=D::body(d,*a); cloaks.dress(k.body,*a); if (!aiverse::genesis::soma::wrong(k.body).empty()) continue; k.place=w.places[std::size_t(a->place)]; k.genome=a->genome; k.where=a->place; k.hunts=k.body.life.diet[D::flesh]>.5;
         const auto f=G::form(k.body,o.world,true); k.speed=f.speed; k.beat=2/std::sqrt(k.body.length); for (const auto& t:f.told) if (t.name=="Swim") { k.swims=true; k.beat=t.seconds; } if (!k.swims) k.speed=std::min(k.speed,.05); o.wet.push_back(std::move(k)); }      // who only drifts goes with the water
     return o;
 }
