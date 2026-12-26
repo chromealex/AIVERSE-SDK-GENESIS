@@ -173,7 +173,11 @@ public:
     }
     void casts(const Frame& f, Casts& out) override {
         if (f.body!=body_ || !shown_) return; const Vec p=place(0,0,0); if (moved_) { log_.again(1); moved_=false; } const double r=pad_.reach+form_.length; if (planet::length(p-f.eye)<r+8000 && log_.tell(1,f.eye,300)) out.changed.push_back({p,r});
-        const bool on=parked(); if (on!=stood_) { stood_=on; out.changed.push_back({now_.at+up_*(form_.length*.5),form_.length*.7+20}); } if (!on && planet::length(now_.at-f.eye)<12000) out.moving.push_back({now_.at+now_.nose*(form_.length*.5),form_.length*.7+20}); if (winged() && t_<300) { const auto c=carried(t_); if (planet::length(c.at-f.eye)<12000) out.moving.push_back({c.at,carrier_.span*.6+carrier_.length*.6}); } log_.sweep();
+        const bool on=parked(); if (on!=stood_) { stood_=on; out.changed.push_back({now_.at+up_*(form_.length*.5),form_.length*.7+20}); } movers(f,out.moving); log_.sweep();
+    }
+    void movers(const Frame& f, std::vector<Casts::Ball>& out) const override {
+        if (f.body!=body_ || !shown_) return; if (!parked() && planet::length(now_.at-f.eye)<12000) out.push_back({now_.at+now_.nose*(form_.length*.5),form_.length*.7+20});
+        if (winged() && t_<300) { const auto c=carried(t_); if (planet::length(c.at-f.eye)<12000) out.push_back({c.at,carrier_.span*.6+carrier_.length*.6}); }
     }
     void shadow(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || !shown_) return; dev.setPipeline(castPipe_); const bool still=parked();
