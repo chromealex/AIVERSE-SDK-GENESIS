@@ -71,4 +71,26 @@ inline Built pared(const Site& site, const Built& from, const Taste& taste={}, d
     }
     return o;
 }
+/// The same house in cells of c metres: as much of what there was most of, thinner where it fills a cell in part; what was said of its air (Ways.h, Air) is kept.
+inline Mass coarser(const Mass& m, double c) {
+    Mass o; if (c<=m.cell || !m.good()) return m; const int up=int(std::ceil(-m.z0/c-1e-6)), nx=int(std::ceil(m.nx*m.cell/c)), ny=int(std::ceil(m.ny*m.cell/c)), nz=up+int(std::ceil((m.z0+m.nz*m.cell)/c-1e-6)), k=std::clamp(int(std::ceil(1.5*c/m.cell)),2,6); o.make(c,m.x0,m.y0,-up*c,nx,ny,nz); o.seed=m.seed; o.pieces=m.pieces;      // the ground stays between two cells
+    for (int z=0;z<nz;++z) for (int y=0;y<ny;++y) for (int x=0;x<nx;++x) { std::array<int,256> of{}, air{}; double fill=0; ::genesis::world::mass::Cell most{}; for (int n=0;n<k*k*k;++n) { const auto e=m.get(int(std::floor((x+(n%k+.5)/k)*c/m.cell)),int(std::floor((y+(n/k%k+.5)/k)*c/m.cell)),int(std::floor((o.z0+(z+(n/k/k+.5)/k)*c-m.z0)/m.cell))); if (!e.stuff) { ++air[e.fill]; continue; } fill+=e.fill; if (++of[e.stuff]>of[most.stuff] || !most.stuff) most=e; } if (!most.stuff) { o.cells[o.at(x,y,z)].fill=std::uint8_t(std::max_element(air.begin(),air.end())-air.begin()); continue; } most.fill=std::uint8_t(std::clamp(fill/(k*k*k),0.,255.)); if (most.fill>5) o.cells[o.at(x,y,z)]=most; }
+    return o;
+}
+/// A house for many out of houses for few: `copies` of one side by side in rows, near enough that they share walls or closer, where a wall falls away and two rooms become one. Each place belongs to the copy whose middle is nearest.
+/// wide, deep: how far the middles lie apart, as a share of what one of them takes up; turned: every second one is its neighbour's mirror image.
+inline Mass joined(const Mass& m, int copies, int row, double wide, double deep, bool turned) {
+    int x0=m.nx, x1=0, y0=m.ny, y1=0, z1=0; for (int k=0;k<m.nz;++k) for (int j=0;j<m.ny;++j) for (int i=0;i<m.nx;++i) if (m.get(i,j,k).stuff) { x0=std::min(x0,i); x1=std::max(x1,i+1); y0=std::min(y0,j); y1=std::max(y1,j+1); z1=std::max(z1,k+1); } Mass o; if (x0>=x1 || copies<1) return o;
+    row=std::clamp(row,1,copies); const int lines=(copies+row-1)/row, dx=std::max(1,int((x1-x0)*wide+.5)), dy=std::max(1,int((y1-y0)*deep+.5)), rim=2, nx=(row-1)*dx+(x1-x0)+2*rim, ny=(lines-1)*dy+(y1-y0)+2*rim, nz=std::min(m.nz,z1+2); if (double(nx)*ny*nz>Mass::kMost) return o;
+    o.make(m.cell,-nx*m.cell/2,-ny*m.cell/2,m.z0,nx,ny,nz); o.seed=m.seed; o.pieces=m.pieces; const double hx=(x1-x0)*.5, hy=(y1-y0)*.5;
+    for (int j=0;j<ny;++j) for (int i=0;i<nx;++i) { const int a=std::clamp(int(std::floor((i-rim-hx+.5)/dx+.5)),0,row-1), b=std::clamp(int(std::floor((j-rim-hy+.5)/dy+.5)),0,lines-1); if (b*row+a>=copies) continue; int u=i-rim-a*dx, v=j-rim-b*dy; if (u<0 || v<0 || u>=x1-x0 || v>=y1-y0) continue; if (turned && a%2) u=x1-x0-1-u; if (turned && b%2) v=y1-y0-1-v; for (int k=0;k<nz;++k) o.cells[o.at(i,j,k)]=m.get(x0+u,y0+v,k); }
+    return o;
+}
+/// The best of `tries` ways to join each of `from`, houses for `heads`, into one for all who live at the site.
+inline std::vector<Built> gathered(const Site& site, const std::vector<Built>& from, int heads, std::uint64_t seed, int tries, const Taste& taste={}, double keen=0, int hands=1) {
+    std::vector<Built> o(from.size()); const int copies=(site.people+heads-1)/std::max(heads,1); const auto small=[&](const Mass& m) { int x0=m.nx, x1=0, y0=m.ny, y1=0, z1=0; for (int k=0;k<m.nz;++k) for (int j=0;j<m.ny;++j) for (int i=0;i<m.nx;++i) if (m.get(i,j,k).stuff) { x0=std::min(x0,i); x1=std::max(x1,i+1); y0=std::min(y0,j); y1=std::max(y1,j+1); z1=std::max(z1,k+1); } const double all=1.25*copies*std::max(0,x1-x0)*double(std::max(0,y1-y0))*(z1+2); return coarser(m,std::max(m.cell,m.cell*std::cbrt(all/Mass::kMost))); };
+    detail::share(int(from.size()),hands,[&](int n) { const auto N=std::size_t(n); detail::Dice d{seed*0x9e3779b97f4a7c15ull+N*0xd1b54a32d192ed03ull+7}; double best=-1e29; const Mass one=small(from[N].mass); for (int t=0;t<tries;++t) { const int row=std::clamp(int(std::sqrt(double(copies))*dmath::exp(d.in(-1,1))+.5),1,copies); const double wide=d.in(.72,1.02), deep=d.in(.72,1.02); const bool turn=d.roll()<.6; Built b{from[N].way+"&",joined(one,copies,row,wide,deep,turn),from[N].more}; if (!b.mass.good()) continue;
+        const double like=taste ? keen*std::clamp(taste(b.mass),-1.,1.) : 0; const auto w=trial(site,b,best<=0 ? best : best/(1+like)); const double worth=w.worth+std::fabs(w.worth)*like; if (w.stands && worth>best) { best=worth; o[N]=std::move(b); } } });
+    std::erase_if(o,[](const Built& b) { return !b.mass.good(); }); return o;
+}
 } // namespace aiverse::genesis::ways

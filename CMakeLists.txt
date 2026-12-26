@@ -1368,6 +1368,10 @@ add_test(NAME reshape COMMAND reshape)
 add_executable(medley tests/Medley.cpp)
 target_include_directories(medley PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME medley COMMAND medley)
+# Which machines stand in every house and which are shared, and what the shared ones ask of a building (src/Workplace.h, docs/ways.md).
+add_executable(workplace tests/Workplace.cpp)
+target_include_directories(workplace PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME workplace COMMAND workplace)
 # A people takes one of the houses that stand (src/Chosen.h, docs/liking.md).
 add_executable(chosen tests/Chosen.cpp)
 target_include_directories(chosen PRIVATE "${CMAKE_SOURCE_DIR}/src")
