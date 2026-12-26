@@ -21,18 +21,15 @@ using goods::Frame; using goods::Then;
 inline constexpr double kGather=4, kAcross=1;
 // GIVEN(town-room): square metres of a town for one body of ours, streets and all, where all go on foot (Rome and the walled towns: twenty to a hundred); who can do more takes more.
 inline constexpr double kEach=50;
-// GIVEN(food-share): of what one earns, how much can go into bringing food to him.
-inline constexpr double kPays=.25;
 
 // GIVEN(one-market): a town is held together by what comes within a month of being asked for: the word or the empty hold goes out, the food comes back.
 inline constexpr double kDays=30;
-// GIVEN(haul-day): hours a day that one can pull or carry for weeks: a beast has to graze for eight and chew for eight more, a walker who does more eats more than he brings. Porters, legions and ox carts all made some twenty-five to thirty kilometres.
-inline constexpr double kHaul=6;
-// GIVEN(beating): against the wind a ship gets on a third as fast as before it, so out and back it makes less than half its pace.
-inline constexpr double kBeats=.3;
 // GIVEN(lands): dry land lies in half a dozen pieces, as on the Earth; it tells how much of it is near a shore.
 inline constexpr double kLands=6;
 
+// GIVEN(uneven): how unevenly people stand on the land. Rain, warmth, soil, slope and water multiply, so the numbers on a square kilometre scatter as the exponent of a bell; its width is that of the Earth in the year 0:
+// Italy 1.1, Egypt 1.6, the plain of the Yellow River 1.8, by the part of all people on their part of the land. To come out of the map of each planet.
+inline constexpr double kUneven=1.5;
 // GIVEN(bare-spare): with bare hands one in ten need not till; to come out of a harvest less its seed and what spoils.
 inline constexpr double kSpare=.1;
 
@@ -42,6 +39,11 @@ namespace detail {
 using goods::detail::pow; inline constexpr double kPi=3.14159265358979;
 /// The greatest of the places where those live who need not till: the second is half of it, the third a third, and so down to the few of them in a single village, for most of what they make is wanted there.
 inline double first(double all, double least) { return all/(1+dmath::log(std::max(all/std::max(least,1.),1.))); }
+/// Share of a bell below x, and where a share ends; right to a few parts in ten thousand (Abramowitz and Stegun 26.2.17 and 26.2.23).
+inline double under(double x) { const double a=std::fabs(x), t=1/(1+.2316419*a), tail=dmath::exp(-a*a/2)*.3989422804*t*(.319381530+t*(-.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429)))); return x>0 ? 1-tail : tail; }
+inline double ends(double p) { if (p>=.5) return p>=1 ? 8 : -ends(1-p); const double t=std::sqrt(-2*dmath::log(std::max(p,1e-15))); return -(t-(2.515517+t*(.802853+t*.010328))/(1+t*(1.432788+t*(.189269+t*.001308)))); }
+/// Share of all people who live on the fullest part of the land.
+inline double fullest(double part) { return part>=1 ? 1 : part<=0 ? 0 : under(ends(part)+kUneven); }
 }
 /// way: how they are fed, as in Fare.h.
 inline Size size(const Then& t, const Frame& f, double all, double landKm2, double radiusM, int way, bool sea_) {
@@ -54,11 +56,12 @@ inline Size size(const Then& t, const Frame& f, double all, double landKm2, doub
     const double ton=f.foodW*3.156e7/1.4e7/1000; carriage::Route land{{"",""},100,1000}, sea{{"",""},1500,1000,false,true}, town{{"",""},10,1e5,true};
     const auto best=[&](const carriage::Route& r) { const auto w=carriage::ways(t,f,r); return w.empty() || w[0].no!=weigh::No::None ? carriage::Carrier{} : w[0]; };
     const auto by=best(land), ship=best(sea), ride=best(town); const auto month=[&](const carriage::Carrier& c) { // What goes by itself goes on at night.
-        const bool sail=c.push==carriage::Push::Sail; const double hours=c.push==carriage::Push::Walk || c.push==carriage::Push::Beasts ? kHaul : 24, pace=std::max(c.mps,.1)*3.6*(sail ? 2/(1+1/kBeats) : 1); return kDays/2*pace*hours; }; o.fedKm=std::min(kPays*t.hand/(ton*std::max(by.tonKm,1e-12)),month(by)); o.seaKm=g.sea>.05 && ship.tonKm<1e29 ? std::min(kPays*t.hand/(ton*std::max(ship.tonKm,1e-12)),month(ship)) : 0;
-    // People stand where the ground is best and fill it before they go elsewhere, so round the greatest town it is as full as its fields let it be, however empty the planet is. By sea only
-    // that comes which grows near a shore: as far from it as food is carried by land.
+        const bool sail=c.push==carriage::Push::Sail; const double hours=c.push==carriage::Push::Walk || c.push==carriage::Push::Beasts ? carriage::detail::kHaul : 24, pace=std::max(c.mps,.1)*3.6*(sail ? 2/(1+1/carriage::detail::kBeats) : 1); return kDays/2*pace*hours; };
+    // Who brings the food eats of it: from so far that one feeds only himself by carrying nothing comes, and of what grows nearer the part goes to those on the road. Nobody sets what may be paid for it.
+    const auto feeds=[&](const carriage::Carrier& c) { return t.hand/(ton*std::max(c.tonKm,1e-12)); }; const double landEnd=feeds(by), seaEnd=feeds(ship); o.fedKm=std::min(landEnd,month(by)); o.seaKm=g.sea>.05 && ship.tonKm<1e29 ? std::min(seaEnd,month(ship)) : 0;
+    // The greatest town stands where people stand thickest, and no thicker than their fields bear. By sea only that comes which grows near a shore: as far from it as food is carried by land.
     const double most=holds, across=std::sqrt(landKm2/kLands/kPi), strip=1-pow(1-std::min(1.,o.fedKm/across),2), round=kPi*o.fedKm*o.fedKm;
-    const double reached=std::min(all,most*round), shore=std::min(all,most*(round+kPi*o.seaKm*o.seaKm*std::min(1.,landKm2/globe)*strip));
+    const double coast=round+kPi*o.seaKm*o.seaKm*std::min(1.,landKm2/globe)*strip; const auto live=[&](double km2) { return std::min(all*fullest(km2/std::max(landKm2,1.)),most*km2); }; const double reached=live(round)*(1-2*o.fedKm/(3*landEnd)), shore=std::max(reached,live(coast)*std::max(0.,1-2*o.seaKm/(3*seaEnd)-o.fedKm/(2*landEnd)));
     const double pace=ride.mps>f.walkMps*1.2 ? 10/(10/(ride.mps*3.6)+.2) : walk; o.walkKm=kAcross*std::max(pace,walk)*.75; const double each=kEach*pow(f.massKg/66,.67)*pow(std::max(t.hand,1.),.4), room=kPi*o.walkKm*o.walkKm*1e6/each;
     const double few=o.village*o.free; o.inland=std::max(o.village,std::min(first(reached*o.free,few),room)); o.port=std::max(o.inland,std::min(first(shore*o.free,few),room)); return o;
 }

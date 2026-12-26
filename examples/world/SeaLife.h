@@ -135,9 +135,9 @@ public:
             swim(*s,h,a,*m,v,std::min(v.dt,.05));
             const double half=m->half*scale(s->m), length=m->length*scale(s->m);
             const Vec at=place(a.p)-v.eye, ahead=axes(a.v);
-            if (&a==h.all.data() && !v.still) {      // GIVEN(sea hush): one and a half to five minutes; by what a call brings in and how many hunters hear it
+            if (&a==h.all.data() && !v.still) {      // GIVEN(sea hush): one and a half to five minutes; by what a call brings in and how many hunters hear it. Who sings with folds in its throat has the air for it down to a hundred metres only (Elemans et al. 2024)
                 if (h.hush<0) h.hush=20+100*rnd_(); h.hush-=std::min(v.dt,.05); const double near=planet::length(at); const bool scared=length<4 && near<1.5+2*length;
-                if (h.hush<=0 || (scared && h.hush<60)) { h.hush=90+210*rnd_(); if (near<400 && cries_.size()<16) cries_.push_back({&s->m,at,a.size,length*a.size,scared ? 1 : 0}); } }
+                if (h.hush<=0 || (scared && h.hush<60)) { h.hush=90+210*rnd_(); if (near<400 && cries_.size()<16 && !(s->m.voice.ends_with("],1]") && a.p[1]<-100)) cries_.push_back({&s->m,at,a.size,length*a.size,scared ? 1 : 0}); } }
             if (s->way==Swims::School) {
                 const double k=scale(s->m), dt=std::min(v.dt,.05); const bool loose=s->m.loose || s->m.file=="lanternfish";
                 Shoal::Around o; o.guide=a.p; o.ahead=a.v; o.feared=here_; o.speed=s->speed; o.turn=std::clamp(s->speed/std::max(length,.08)*1.1,.5,3.5); o.shy=2.2+half*3; o.bare=1.1+half*1.5; o.rate=beating(s->m,s->speed,length*a.size); o.ceiling=-half*.4;

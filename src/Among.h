@@ -32,7 +32,7 @@ struct Met { std::vector<Event> events; std::vector<Row> rows; std::vector<plagu
 
 /// A land as its neighbours find it. eats: what it has to eat in these years, in mouths; idle: share of the work not needed for food.
 struct Side { double people=0, eats=0, hand=1, idle=.1, warmC=15, wet=.5, trees=0, urban=0, town=0, clerks=0; bool words=false; std::array<double,kSkills> level{}; double rain=900, river=-1; int living=-1; };      // river: share of the land that water from elsewhere can be led to, below 0: nobody has said; living: what they live on (society::Eats) where that is known, below 0: what feeds most of them
-struct Asked { double year=0, dt=5, watts=0, herded=0, watered=0; std::array<double,kStuffs> kg{}; std::array<Side,kLands> lands{}; };
+struct Asked { double asks=1, year=0, dt=5, watts=0, herded=0, watered=0; std::array<double,kStuffs> kg{}; std::array<Side,kLands> lands{}; };
 /// food: mouths brought from beyond, or taken away and burnt, less than 0; dead: share who died, fell: of these in war; burnt: share of the towns that was burnt down; towns: how many more, or fewer, a town lives off; spent: share of free work; arms: work a year in arms.
 struct Got { double food=0, dead=0, fell=0, burnt=0, towns=0, spent=0, arms=0; };
 
@@ -104,7 +104,7 @@ struct Lands {
         }
         std::erase_if(germs,[](const Alive& a) { return a.g.from<0; });
         // What the ill have in common is told by those who count, and told on to the next land.
-        const auto old=compared; const auto reckon=std::size_t(Skill::Reckon); for (int i=0;i<kLands;++i) { const auto n=std::size_t(i); const auto& s=L(i); bool knows=true; for (std::size_t m=0;m<std::size_t(plague::kMedia);++m) { if (s.words) compared[n][m]+=plague::compares(s.clerks,s.level[reckon])*dt*std::min(died[n][m]/dt/1e-3,1.); knows=knows && compared[n][m]>1.5*plague::kSuspects; }
+        const auto old=compared; const auto reckon=std::size_t(Skill::Reckon); for (int i=0;i<kLands;++i) { const auto n=std::size_t(i); const auto& s=L(i); bool knows=true; for (std::size_t m=0;m<std::size_t(plague::kMedia);++m) { if (s.words) compared[n][m]+=plague::compares(s.clerks,s.level[reckon])*dt*in.asks*std::min(died[n][m]/dt/1e-3,1.); knows=knows && compared[n][m]>1.5*plague::kSuspects; }
             for (int e=0;e<int(borders.size());++e) { const auto& b=borders[std::size_t(e)]; if ((b.a!=i && b.b!=i) || !s.words) continue; const auto& q=old[std::size_t(b.a==i ? b.b : b.a)]; const double k=tells(e,s.level[reckon],lives*.35)*dt/(lives*.35); for (std::size_t m=0;m<q.size();++m) if (q[m]>compared[n][m]) compared[n][m]+=(q[m]-compared[n][m])*std::min(k,1.); }
             if (knows && !knew[n]) { knew[n]=true; say({in.year,What::Knows,i}); } }
         std::fill(march.begin(),march.end(),0.);
@@ -186,6 +186,8 @@ struct Lands {
             // At peace each brings the other what he has too much of, milk and hides for grain; those near the border have it.
             if (holds_(0) && holds_(1)) { for (int turn=0;turn<2;++turn) { const int i=turn ? borders[e].b : borders[e].a; const double near_=std::min(1.,kFair/std::sqrt(area[std::size_t(i)]/1e6)), gets=L(i).people*near_*std::max(two[std::size_t(turn)].deals,0.); out[std::size_t(i)].food+=gets; row.fed+=gets/std::max(all,1.); walk[e]+=gets*kFairs; } continue; }
             for (int turn=0;turn<2;++turn) { const auto& q=two[std::size_t(turn)]; const int i=turn ? borders[e].b : borders[e].a, j=turn ? borders[e].a : borders[e].b; out[std::size_t(j)].spent+=q.guards/std::max(L(j).people*L(j).idle,1.); out[std::size_t(j)].arms+=q.guards; watch[e]+=q.guards; if (q.takes>1e-6*L(j).people) gone.push_back({int(e),i,j,q.food,q.went,q.goods/std::max(365*lives_[std::size_t(i)].found.year.eats*std::max(L(i).hand,1.),1e-9),q.folk,(q.takes-q.food)*kKeeps*prey[std::size_t(j)].needMJ/std::max(lives_[std::size_t(j)].found.year.eats*std::max(L(j).hand,1.),1e-9),q.near,q.t}); } }
+        // The fallen do not ride: of every two one is a man, or all fight where one mother bears them all; those who are missing are missing among the riders.
+        for (auto& g:gone) { const auto n=std::size_t(g.i); const auto& w=lives_[n].found.way; const double left=std::max(1-missing[n]*(w.one && w.home ? 1 : 2),0.); g.went*=left; g.takes*=left; g.goods*=left; g.folk*=left; g.worth*=left; }
         // Nobody can be robbed twice of the same beast, and nobody is away more than all the time: many robbers share what there is to take, many robbed share the robbers.
         // Whom the same robbers visit, and who are at peace with one another, keep watch together: each needs fewer guards.
         { std::array<int,kLands> now{}; for (const auto& b:borders) { const auto x=std::size_t(&b-borders.data()); if (!open[x] || b.gap>0 || in.year-robbed[x]<20 || in.year-foe[x]<20) continue; bool same=false; for (const auto& g:gone) for (const auto& h:gone) same=same || (g.i==h.i && g.j==b.a && h.j==b.b); if (!same) continue; ++now[std::size_t(b.a)]; ++now[std::size_t(b.b)]; if (in.year-pact[x]>60) say({in.year,What::Allied,b.a,b.b}); pact[x]=in.year; } for (std::size_t i=0;i<std::size_t(kLands);++i) pacts[i]=now[i]; }
