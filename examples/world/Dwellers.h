@@ -11,12 +11,14 @@
 // The hour gives the aim (sleep, work, a meal, the fire), the aim gives an errand, an errand is a list of steps: go there along the roads, do that for so long. So a
 // smith walks to the smithy, hammers, goes home to eat. Rain and cold send them indoors, a beast of prey sends the children to the houses and the hunters against it.
 // Nobody is told what to do frame by frame, and the same number of a person gives the same trade, pace and habits.
+// How they greet, quarrel, play, rest, and turn to a neighbour or a visitor is theirs too: manner() takes it from the body (src/Manner.h, docs/manners.md); without it nobody does.
 // Who has wings and lives in houses that hang (wings(), Aloft.h) goes nowhere on foot: up from the boards before the door, round the trunks, over the roofs, down before another door or on the ground.
 #include "Aloft.h"
 #include "Beast.h"
 #include "Customs.h"
 #include "Haul.h"
 #include "Township.h"
+#include "../../src/Manner.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -44,10 +46,11 @@ public:
         float x=0, z=0, seconds=0, face=NAN; int slot=-1; Deed deed=Deed::Stand; bool carry=false, run=false, inside=false;
         Step()=default; Step(double x_, double z_, Deed d, double s, double f, bool c, bool r, bool in, int n) : x(float(x_)), z(float(z_)), seconds(float(s)), face(float(f)), slot(n), deed(d), carry(c), run(r), inside(in) {}
     };      // face: radians from north to east, NAN: as they came
+    enum class Heeds : std::uint8_t { None, Threat, Visitor, One };
     struct One {
         std::uint32_t id=0; int home=-1, work=-1, node=0, hearth=-1, well=-1; Trade trade=Trade::Farm; double age=30, size=1, pace=1.3, early=0;      // home, work: places in plots(); early: hours before the others; hearth, well: the nearest of a city
         double x=0, z=0, turn=0, walked=0, blend=1; Deed was=Deed::Stand, act=Deed::Stand; bool inside=false, indoors=false;       // walked: metres, the pose goes by it
-        Aim aim=Aim::Sleep; std::vector<Step> todo; std::size_t at=0; double left=0, stuck=0, ghost=0, owed=0; std::uint32_t turnNo=0, slot=0, group=0; Point mid; double order=0; int leads=-1; std::vector<aloft::Point3> sky; Point goal; double y=0, gone=0, fast=0;      // group: with whom they speak, mid: the middle of them; order: Customs::Seat; leads: an animal of tame(); sky: the way through the air, empty for who stands on something, goal: where it ends, y: metres over the radius, gone: metres of it that are flown, fast: metres a second
+        Aim aim=Aim::Sleep; std::vector<Step> todo; std::size_t at=0; double left=0, stuck=0, ghost=0, owed=0; std::uint32_t turnNo=0, slot=0, group=0; Point mid; double order=0; int leads=-1; std::vector<aloft::Point3> sky; Point goal; double y=0, gone=0, fast=0; float gaze=0, nod=0, heed=0, cool=0, seen=0; Heeds to=Heeds::None; std::uint32_t whom=0;      // gaze, nod: as in Beast; heed: seconds until they look for something else to look at, cool: until they greet again, seen: a visitor has been near them for so long; to, whom: what they look at, a place in all(). group: with whom they speak, mid: the middle of them; order: Customs::Seat; leads: an animal of tame(); sky: the way through the air, empty for who stands on something, goal: where it ends, y: metres over the radius, gone: metres of it that are flown, fast: metres a second
         bool child() const { return trade==Trade::Child; }
     };
     /// Animals of the pens: which pen, where, what. The caller knows of what kind they are.
@@ -55,6 +58,11 @@ public:
 
     /// Where some of them dig. Before set().
     void dig(const Quarry& p) { pit_=p; }
+    /// How their body lets them behave to each other.
+    void manner(const aiverse::genesis::Manner& m) { manner_=m; }
+    const aiverse::genesis::Manner& manner() const { return manner_; }
+    /// How high the eye of who looks on is over the ground: near it that is a visitor, far above nobody they could know of. Until told: nobody.
+    void visitor(double high) { high_=high; }
     /// They fly, so many metres a second, and live in houses that hang. After it set(): the houses of the plan are gone, everybody has a bed up there. 0 or no house: on foot again.
     void wings(double speed, aloft::Air air) { wing_=air.any() ? speed : 0; air_=std::move(air); town_={}; all_.clear(); tame_.clear(); }
     bool flies() const { return wing_>0; }
@@ -90,7 +98,7 @@ public:
         near_.clear(); for (std::size_t i=0;i<all_.size();++i) if (std::hypot(all_[i].x-eye.x,all_[i].z-eye.z)<kReach) near_.push_back(i);
         if (near_.size()>kMost) { std::nth_element(near_.begin(),near_.begin()+kMost,near_.end(),[&](std::size_t a, std::size_t b) { return std::hypot(all_[a].x-eye.x,all_[a].z-eye.z)<std::hypot(all_[b].x-eye.x,all_[b].z-eye.z); }); near_.resize(kMost); std::sort(near_.begin(),near_.end()); }
         // Far from the camera the errands go on without walls and neighbours, a few times a second.
-        std::size_t next=0; for (std::size_t i=0;i<all_.size();++i) { if (next<near_.size() && near_[next]==i) { ++next; live(all_[i],dt+all_[i].owed,true); all_[i].owed=0; } else if ((all_[i].owed+=dt)>.12) { live(all_[i],all_[i].owed,false); all_[i].owed=0; } } part(dt); for (auto& q:tame_) graze(q,dt);
+        std::size_t next=0; for (std::size_t i=0;i<all_.size();++i) { if (next<near_.size() && near_[next]==i) { ++next; live(all_[i],dt+all_[i].owed,true); all_[i].owed=0; } else if ((all_[i].owed+=dt)>.12) { live(all_[i],all_[i].owed,false); all_[i].owed=0; } } part(dt); if (manner_.known) regard(eye,dt); for (auto& q:tame_) graze(q,dt);
     }
     /// Places to keep clear of, metres of the town: carriers on their way. Until told otherwise.
     void yield(std::vector<Point> to) { carts_=std::move(to); }
@@ -117,10 +125,11 @@ public:
     /// Everybody near the camera who is not behind a door, as Herd.h draws them. up, x, z: the middle of the town, its east and north; stride(kind): metres of one cycle of the walk.
     template<class Stride> std::vector<Beast> beasts(Vec up, Vec x, Vec z, double radius, const Look& look, const Stride& stride, const Haul* haul=nullptr) const {
         std::vector<Beast> out; const bool burns=sky_.dark>.05; const auto put=[&](Beast& b, double px, double pz, double turn, double walked) { b.dir=planet::normalize(up*radius+x*px+z*pz); Vec e=planet::cross({0,1,0},b.dir); e=planet::length(e)>1e-9 ? planet::normalize(e) : Vec{1,0,0}; const Vec n=planet::cross(b.dir,e), w=x*std::sin(turn)+z*std::cos(turn); b.heading=std::atan2(planet::dot(w,e),planet::dot(w,n)); b.phase=walked/std::max(stride(b.kind)*b.size,.05); };
-        for (auto i:near_) { const auto& q=all_[i]; if (q.inside) continue; Beast b; b.id=kFirst+(q.id&0x0fffffffu); b.kind=q.child() ? look.child : q.trade==Trade::Elder ? look.elder : look.grown[q.id&1]; if (b.kind<0) b.kind=look.grown[0]; if (b.kind<0) continue; b.size=float(q.child() && look.child>=0 ? .80+.40*(q.size-.50)/.44 : q.size); const auto coat=this->coat(q); for (int i=0;i<3;++i) b.tint[i]=float(coat[std::size_t(i)]); b.was=q.was; b.act=q.act; b.blend=float(q.blend); b.led=true; put(b,q.x,q.z,q.turn,q.walked); if (flies()) if (!q.sky.empty() || air_.perch(q.x,q.z)>=0) { b.flies=true; b.high=q.sky.empty() ? air_.floor(q.x,q.z) : q.y; }
+        for (auto i:near_) { const auto& q=all_[i]; if (q.inside) continue; Beast b; b.id=kFirst+(q.id&0x0fffffffu); b.kind=q.child() ? look.child : q.trade==Trade::Elder ? look.elder : look.grown[q.id&1]; if (b.kind<0) b.kind=look.grown[0]; if (b.kind<0) continue; b.size=float(q.child() && look.child>=0 ? .80+.40*(q.size-.50)/.44 : q.size); const auto coat=this->coat(q); for (int i=0;i<3;++i) b.tint[i]=float(coat[std::size_t(i)]); b.was=q.was; b.act=q.act; b.blend=float(q.blend); b.led=true; b.gaze=q.gaze; b.nod=q.nod; b.stalks=manner_.gaze==aiverse::genesis::manners::Gaze::Stalks; const double felt=shows(q); if (const double k=felt*manner_.use(moodOf(q.act),SignalPart::Colour);k>0) flush(b.tint,moodOf(q.act),k); put(b,q.x,q.z,q.turn,q.walked); if (flies()) if (!q.sky.empty() || air_.perch(q.x,q.z)>=0) { b.flies=true; b.high=q.sky.empty() ? air_.floor(q.x,q.z) : q.y; }
             double most=0; const auto lamp=[&](double x, double y, double z, double r, double g, double bl) { const double dx=x-q.x, dz=z-q.z, s=std::sin(q.turn), c=std::cos(q.turn), power=std::max({r,g,bl})/(.3+dx*dx+dz*dz); if (power<=most) return; most=power; b.lamp={dz*s-dx*c,y,dx*s+dz*c}; b.glow[0]=float(r); b.glow[1]=float(g); b.glow[2]=float(bl); };
             if (burns) for (const int f:fires_) { const Point fire{town_.plots[std::size_t(f)].x,town_.plots[std::size_t(f)].z}; if (std::hypot(fire.x-q.x,fire.z-q.z)>=14*body_) continue; const double k=sky_.dark*(.9+.1*std::sin(seconds_*9.1)*std::sin(seconds_*5.3+1)); lamp(fire.x,.55*body_,fire.z,1.5*k*heart_[0],1.5*k*heart_[1],1.5*k*heart_[2]); }
             if (customs_.speech==Speech::Flash && q.group && !strides(q.act)) { const auto& l=customs_.light; const double tall=folk_.heightM*q.size, k=says(q)*(.25+.75*sky_.dark); lamp(q.x+.42*body_*std::sin(q.turn),.66*tall,q.z+.42*body_*std::cos(q.turn),.55*k*l[0],.55*k*l[1],.55*k*l[2]); }
+            if (const double k=felt*manner_.use(moodOf(q.act),SignalPart::Light)*(.2+.8*sky_.dark);k>0) { const auto& l=customs_.light; const double tall=folk_.heightM*q.size; lamp(q.x+.4*body_*std::sin(q.turn),.66*tall,q.z+.4*body_*std::cos(q.turn),.6*k*l[0],.6*k*l[1],.6*k*l[2]); }
             out.push_back(b); }
         if (look.tame>=0) for (const auto& q:tame_) { Beast b; b.id=kFirst+0x08000000u+(q.id&0x07ffffffu); b.kind=look.tame; b.size=float(q.size); b.was=q.was; b.act=q.act; b.blend=float(q.blend); put(b,q.x,q.z,q.turn,q.walked); out.push_back(b); }
         // Who walks beside a carrier, and the beast that bears or draws it.
@@ -150,6 +159,7 @@ public:
     }
     /// Words that began within the last `dt` seconds, of a people that is heard when it speaks: f(who, force 0..1, pitch 0..1). In a meeting all speak in a wave, among few one by turns.
     template<class F> void words(double dt, const F& f) const {
+        if (manner_.known) for (auto i:near_) { const auto& q=all_[i]; if (q.inside || !feels(q.act)) continue; const auto m=moodOf(q.act); const double k=manner_.use(m,SignalPart::Voice); if (k<=0) continue; const double each=m==SignalMood::Anger ? .9 : m==SignalMood::Greet ? 1.2 : .6, t=seconds_/each+dice(q.id,64); if (std::floor(t)==std::floor(t-dt/each)) continue; f(q,k*(m==SignalMood::Anger ? .9 : m==SignalMood::Fear ? .7 : .5),m==SignalMood::Anger ? .1 : m==SignalMood::Fear ? .95 : .4+.4*dice(q.id,std::uint32_t(t))); }      // a threat is low, as from a large body, a cry of fear high
         if (customs_.speech==Speech::Flash || customs_.speech==Speech::Roots) return; const double each=customs_.speech==Speech::Knock ? .38 : customs_.speech==Speech::Thrum ? 1.7 : .56;
         for (auto i:near_) { const auto& q=all_[i]; if (q.inside || !q.group || strides(q.act)) continue; const double t=(q.group==1 ? seconds_-q.order*5.2 : seconds_)/each, was=t-dt/each; const auto n=std::int64_t(std::floor(t)); if (n==std::int64_t(std::floor(was))) continue; const auto k=std::uint32_t(n);
             if (q.group==1) { if (k%8<3 && q.id%5==0) f(q,.55,.35+.3*dice(k%8,5)); continue; } const auto turn=std::uint32_t(seconds_/4.5), who=std::uint32_t(dice(q.group,turn)*3); if (q.slot%3==who && dice(q.group^turn*977u,k)>.3) f(q,.35+.4*dice(q.id,k),dice(q.id,k*3u)); }
@@ -172,7 +182,11 @@ public:
     /// Walls nobody walks through.
     static bool solid(nation::Kind k) { using K=nation::Kind; return k==K::Home || k==K::Store || k==K::Workshop || k==K::Smithy || k==K::Hall || k==K::Mill || k==K::Factory || k==K::Power || k==K::Tower || k==K::Mast || k==K::Shrine; }
 
+    /// The five deeds that say how somebody feels.
+    static bool feels(Deed d) { return d==Deed::Greet || d==Deed::Threat || d==Deed::Fear || d==Deed::Play; }
+
 private:
+    using SignalPart=aiverse::genesis::manners::Part; using SignalMood=aiverse::genesis::manners::Mood;
     using Kind=nation::Kind; using Plot=nation::Plot;
     static constexpr double kPi=3.14159265358979323846;
     static double turned(double a) { return std::remainder(a,2*kPi); }
@@ -223,7 +237,7 @@ private:
     /// To the boards before the door of a neighbour, and a word there.
     bool visit(One& q, double seconds) {
         if (!flies()) return false; for (std::uint32_t k=0;k<6;++k) { const int i=int(dice(q.id,900+q.turnNo*7+k)*double(town_.plots.size())); const auto& p=town_.plots[std::size_t(i)]; const auto* h=perch(p); if (!h || i==q.home) continue; const int s=claim(q,i,2); if (s<0) continue; const auto at=h->landing(.62,s ? .9 : -.9), other=h->landing(.62,s ? -.9 : .9);
-            const bool two=slots_.count(seatKey(i,1-s))>0; for (int n=0;n<4;++n) stay(q,at[0],at[1],n%2 ? Deed::Sit : two ? Deed::Talk : Deed::Look,seconds/4*(.6+.8*dice(q.id,910+q.turnNo+std::uint32_t(n))),std::atan2(other[0]-at[0],other[1]-at[1])); return true; }
+            const bool two=slots_.count(seatKey(i,1-s))>0; for (int n=0;n<4;++n) stay(q,at[0],at[1],n%2 ? Deed::Sit : two ? (n ? Deed::Talk : greets()) : Deed::Look,seconds/4*(.6+.8*dice(q.id,910+q.turnNo+std::uint32_t(n))),std::atan2(other[0]-at[0],other[1]-at[1])); return true; }
         return false;
     }
 
@@ -256,7 +270,7 @@ private:
     bool sit(One& q, double seconds) {
         if (q.hearth<0) return false; const auto& p=town_.plots[std::size_t(q.hearth)]; constexpr int count[3]{8,13,18}; int s=claim(q,q.hearth,8), row=0, base=0; if (s<0) { s=claim(q,q.hearth,39); if (s<0) return false; while (s>=base+count[row]) base+=count[row++]; }
         const double a=2*kPi*(s-base+.5*(row%2))/count[row]+.13*(dice(q.id,11)-.5), r=ring(row); const Point at{p.x+r*std::sin(a),p.z+r*std::cos(a)}; along(q,p.node); if (row==0) to(q,p.x+ring(2)*1.15*std::sin(a),p.z+ring(2)*1.15*std::cos(a)); const double face=std::atan2(p.x-at.x,p.z-at.z);
-        for (int i=0;i<4;++i) stay(q,at.x,at.z,row<2 ? (dice(q.id,140+q.turnNo*5+std::uint32_t(i))<.2 ? Deed::Talk : Deed::Sit) : i%2 ? Deed::Talk : Deed::Stand,seconds/4*(.7+.6*dice(q.id,120+q.turnNo+std::uint32_t(i))),face); return true;
+        for (int i=0;i<4;++i) stay(q,at.x,at.z,row<2 ? (dice(q.id,140+q.turnNo*5+std::uint32_t(i))<.2 ? Deed::Talk : manner_.known && dice(q.id,150+q.turnNo*5+std::uint32_t(i))<.45 ? Deed::Rest : Deed::Sit) : i%2 ? Deed::Talk : Deed::Stand,seconds/4*(.7+.6*dice(q.id,120+q.turnNo+std::uint32_t(i))),face); return true;
     }
     /// How one looks who speaks or listens: with light they stand still, through the ground they sit with their backs to each other, who knocks does it with a stone.
     Deed speaks(bool tells, int turn) const { switch (customs_.speech) { case Speech::Roots: return Deed::Sit; case Speech::Knock: return tells ? Deed::Build : Deed::Stand; case Speech::Thrum: return Deed::Stand; case Speech::Flash: return tells && turn%2 ? Deed::Talk : Deed::Stand; default: return tells ? Deed::Talk : turn%3==1 ? Deed::Stand : Deed::Look; } }
@@ -347,7 +361,7 @@ private:
     bool water(One& q) { if (q.well<0) return false; const auto& p=town_.plots[std::size_t(q.well)]; const int s=claim(q,q.well,6); if (s<0) return false; along(q,p.node); const double a=2*kPi*s/6., r=std::max(p.width,p.depth)/2+.55*body_; stay(q,p.x+r*std::sin(a),p.z+r*std::cos(a),Deed::Work,7+7*dice(q.id,400+q.turnNo),a+kPi); enter(q,q.home,10,true); leave(q,town_.plots[std::size_t(q.home)]); return true; }
     void play(One& q) {
         const auto roll=[&](std::uint32_t i) { return dice(q.id,500+q.turnNo*13+i); }; const auto& home=town_.plots[std::size_t(q.home)]; const bool square=q.hearth>=0 && dice(q.id,16)<.7; const int node=square ? town_.plots[std::size_t(q.hearth)].node : home.node; along(q,node); const Point mid=square ? Point{town_.plots[std::size_t(q.hearth)].x,town_.plots[std::size_t(q.hearth)].z} : Point{home.door.x+front(home).x*3,home.door.z+front(home).z*3};
-        for (std::uint32_t k=0;k<9;++k) { const std::uint32_t i=k%4; const double a=2*kPi*dice(q.id,q.turnNo*23+k), r=square ? this->square()+4*body_*roll(i+4) : 2.5*roll(i+4); const Point at{mid.x+r*std::sin(a),mid.z+r*std::cos(a)}; if (!free(at.x,at.z) || walled(at,.4)>=0) continue; stay(q,at.x,at.z,roll(i+8)<.3 ? Deed::Dig : roll(i+8)<.6 ? Deed::Talk : Deed::Look,2+5*roll(i+12),NAN,false,roll(i+16)<.65); }
+        for (std::uint32_t k=0;k<9;++k) { const std::uint32_t i=k%4; const double a=2*kPi*dice(q.id,q.turnNo*23+k), r=square ? this->square()+4*body_*roll(i+4) : 2.5*roll(i+4); const Point at{mid.x+r*std::sin(a),mid.z+r*std::cos(a)}; if (!free(at.x,at.z) || walled(at,.4)>=0) continue; stay(q,at.x,at.z,roll(i+8)<.3 ? Deed::Dig : roll(i+8)<(manner_.known ? .8 : .6) ? (manner_.known ? Deed::Play : Deed::Talk) : Deed::Look,2+5*roll(i+12),NAN,false,roll(i+16)<.65); }
         if (q.todo.empty()) enter(q,q.home,30);
     }
     /// The next errand for the aim of the hour.
@@ -359,9 +373,9 @@ private:
         case Aim::Sleep: if (q.hearth>=0 && q.trade==Trade::Hunt && dice(q.id,17)<.12 && sit(q,120)) return; if (!roof) { if (!sit(q,200)) chat(q,120); } else enter(q,q.home,120); break;
         case Aim::Flee: {      // the nearest door that is not behind the beast, straight across
             int best=-1; double least=1e18; for (std::size_t i=0;i<town_.plots.size();++i) { const auto& p=town_.plots[i]; if (!stands(p) || !roofed(p.kind)) continue; double d=std::hypot(p.door.x-q.x,p.door.z-q.z); for (const auto& t:threats_) { const double w=std::hypot(p.door.x-t.x,p.door.z-t.z); if (w<14) d+=60; if ((p.door.x-q.x)*(t.x-q.x)+(p.door.z-q.z)*(t.z-q.z)>0) d+=std::max(0.,45-w); } if (d<least) { least=d; best=int(i); } }
-            if (best>=0) { q.node=town_.plots[std::size_t(best)].node; enter(q,best,45,false,true); } else { const auto& t=threats_.empty() ? Point{} : threats_[0]; const double a=std::atan2(q.x-t.x,q.z-t.z); to(q,q.x+40*std::sin(a),q.z+40*std::cos(a),false,true); } break; }
+            if (best>=0) { q.node=town_.plots[std::size_t(best)].node; enter(q,best,45,false,true); } else { const auto& t=threats_.empty() ? Point{} : threats_[0]; const double a=std::atan2(q.x-t.x,q.z-t.z); to(q,q.x+40*std::sin(a),q.z+40*std::cos(a),false,true); if (manner_.known) stay(q,q.x+40*std::sin(a),q.z+40*std::cos(a),Deed::Fear,5,a+kPi); } break; }
         case Aim::Shelter: { const bool run=(sky_.storm>.6 || sky_.rain>.8) && q.trade!=Trade::Elder; if (roof) enter(q,q.home,90,false,run); else if (!sit(q,60)) chat(q,30); break; }
-        case Aim::Defend: { Point t=threats_.empty() ? Point{} : threats_[0]; for (const auto& o:threats_) if (std::hypot(o.x-q.x,o.z-q.z)<std::hypot(t.x-q.x,t.z-q.z)) t=o; const double a=std::atan2(q.x-t.x,q.z-t.z)+.5*(dice(q.id,18)-.5), r=13+5*dice(q.id,19); Point at{t.x+r*std::sin(a),t.z+r*std::cos(a)}; if (!free(at.x,at.z)) at={q.x,q.z}; stay(q,at.x,at.z,Deed::Alert,4,a+kPi,false,true); break; }
+        case Aim::Defend: { Point t=threats_.empty() ? Point{} : threats_[0]; for (const auto& o:threats_) if (std::hypot(o.x-q.x,o.z-q.z)<std::hypot(t.x-q.x,t.z-q.z)) t=o; const double a=std::atan2(q.x-t.x,q.z-t.z)+.5*(dice(q.id,18)-.5), r=13+5*dice(q.id,19); Point at{t.x+r*std::sin(a),t.z+r*std::cos(a)}; if (!free(at.x,at.z)) at={q.x,q.z}; stay(q,at.x,at.z,manner_.known ? Deed::Threat : Deed::Alert,4,a+kPi,false,true); break; }
         case Aim::Meal: { const double r=roll(1); if (q.well>=0 && r<.18 && !q.child() && water(q)) break; if (roof && r<.62) { enter(q,q.home,60+80*roll(2)); break; } if (sit(q,60+50*roll(3)) || chat(q,40)) break; enter(q,q.home,60); break; }
         case Aim::Rest: { const double r=roll(1); if (q.child() && r<.5) { play(q); break; } if (const int s=find(Kind::Hall,0,q);s>=0 && r>.86) { enter(q,s,90+60*roll(2)); break; } if (r<(era_==nation::Era::Wander ? .85 : .55) && sit(q,90+90*roll(3))) break; if (r<.8 && chat(q,50+40*roll(4))) break; if (roof) enter(q,q.home,80+90*roll(5)); else if (!sit(q,60)) chat(q,40); break; }
         case Aim::Meet: if (q.child()) { play(q); break; } if (meet(q,150) || chat(q,50)) break; enter(q,q.home,80); break;
@@ -410,6 +424,45 @@ private:
         for (auto i:near_) { auto& q=all_[i]; if (q.inside || !strides(q.act) || q.ghost>0 || aloft_(q)) continue; const double hadX=q.x, hadZ=q.z; for (int a=-1;a<=1;++a) for (int b=-1;b<=1;++b) { const auto key=cell(q.x+a*r,q.z+b*r); for (auto it=std::lower_bound(cells_.begin(),cells_.end(),std::pair<std::int64_t,std::size_t>{key,0});it!=cells_.end() && it->first==key;++it) { if (it->second==i) continue; const auto& p=all_[it->second]; const double dx=q.x-p.x, dz=q.z-p.z, d=std::hypot(dx,dz), least=r*(q.size+p.size)*.5; if (d>=least) continue; const double push=std::min(least-d,1.1*dt), ux=d>1e-4 ? dx/d : std::cos(q.turn), uz=d>1e-4 ? dz/d : -std::sin(q.turn); q.x+=(ux+.6*std::cos(q.turn))*push; q.z+=(uz-.6*std::sin(q.turn))*push; } } if (const double d=std::hypot(q.x-hadX,q.z-hadZ), most=1.8*dt;d>most) { q.x=hadX+(q.x-hadX)*most/d; q.z=hadZ+(q.z-hadZ)*most/d; } }
         for (const auto& c:carts_) for (auto i:near_) { auto& q=all_[i]; const double dx=q.x-c.x, dz=q.z-c.z, d=std::hypot(dx,dz), least=1.25*body_; if (q.inside || d>=least || d<1e-4 || aloft_(q)) continue; const double push=std::min(least-d,1.4*dt); q.x+=dx/d*push; q.z+=dz/d*push; }
     }
+    // ----- near by -----
+    Deed greets() const { return manner_.known ? Deed::Greet : Deed::Talk; }
+    static SignalMood moodOf(Deed d) { return d==Deed::Threat ? SignalMood::Anger : d==Deed::Fear ? SignalMood::Fear : d==Deed::Play ? SignalMood::Play : SignalMood::Greet; }
+    /// How strongly the feeling is seen now, 0..1: it swells and ebbs.
+    double shows(const One& q) const { return !manner_.known || !feels(q.act) ? 0 : q.blend*(.65+.35*std::sin(seconds_*(q.act==Deed::Threat ? 7 : 3.2)+q.id%7)); }
+    /// Skin that changes: anger dark, for the cells of colour are spread wide; fear pale, for they are drawn together; the rest bright.
+    static void flush(float (&tint)[3], SignalMood m, double k) { static constexpr double to[int(SignalMood::count)][3]{{1.25,1.2,.85},{.5,.34,.32},{1.5,1.5,1.5},{1.3,1.05,1.3}}; for (int i=0;i<3;++i) tint[i]*=float(1+k*(to[int(m)][i]-1)); }
+    static bool idle(Deed d) { return d==Deed::Stand || d==Deed::Look || d==Deed::Walk; }
+    bool loaded(const One& q) const { return q.at<q.todo.size() && (q.todo[q.at].carry || q.todo[q.at].run || q.todo[q.at].inside); }
+    /// May this one be stopped for a moment: on their feet, nothing in the hands, no danger, on open ground.
+    bool stops(const One& q) const { return !flies() && !q.inside && !q.indoors && idle(q.act) && !loaded(q) && !q.group && q.leads<0 && q.ghost<=0 && q.at<q.todo.size() && q.aim!=Aim::Flee && q.aim!=Aim::Defend && !(q.trade==Trade::Digger && holed({q.x,q.z})); }
+    /// Before they go on with what they were at: this, there.
+    static void first(One& q, std::initializer_list<Step> what) { auto& s=q.todo[q.at]; if (q.left>0) { s.seconds=float(std::max(q.left,.5)); q.left=0; } q.todo.insert(q.todo.begin()+std::ptrdiff_t(q.at),what); }
+    /// Two who come towards each other. The one who came sees to both: they stand as their senses ask, once in a long while it is a quarrel, and the smaller gives way.
+    void greet(One& a, One& b) {
+        const double dx=b.x-a.x, dz=b.z-a.z, d=std::max(std::hypot(dx,dz),1e-6), ux=dx/d, uz=dz/d, apart=std::max(double(manner_.meetM),.75*body_)*.5*(a.size+b.size)/2; const bool beside=manner_.meet==aiverse::genesis::manners::Meet::Beside; const Point mid{(a.x+b.x)/2,(a.z+b.z)/2}; const double sx=beside ? uz : ux, sz=beside ? -ux : uz, off=beside ? .75*body_ : std::min(apart,d/2);
+        const Point p{mid.x-sx*off,mid.z-sz*off}, q{mid.x+sx*off,mid.z+sz*off}; for (const auto& e:{p,q}) if (!free(e.x,e.z) || walled(e,.35*body_)>=0) return;
+        const double face=std::atan2(ux,uz); const auto pair=a.id^(b.id*31u)^std::uint32_t(seconds_/60); a.cool=float(70+80*dice(a.id,pair)); b.cool=float(70+80*dice(b.id,pair)); const bool angry=!a.child() && !b.child() && dice(pair,71)<.02;      // GIVEN(manners.quarrel): one meeting of fifty is a quarrel; until needs of the town are felt by each of them
+        const auto step=[](Point at, Deed d, double s, double f) { return Step(at.x,at.z,d,s,f,false,false,false,-1); }; const double fa=face, fb=beside ? face : face+kPi;
+        if (!angry) { const double s=2.7+.8*dice(pair,72); first(a,{step(p,Deed::Greet,s,fa)}); first(b,{step(q,Deed::Greet,s,fb)}); return; }
+        One &less=a.size<b.size ? a : b, &more=a.size<b.size ? b : a; const Point l=&less==&a ? p : q, m=&less==&a ? q : p; const double fl=face+(&less==&a ? 0 : kPi), away=fl+kPi; Point back{l.x+2.2*body_*std::sin(away),l.z+2.2*body_*std::cos(away)}; if (!free(back.x,back.z) || walled(back,.35*body_)>=0) back=l; first(more,{step(m,Deed::Threat,4.6,fl+kPi)}); first(less,{step(l,Deed::Threat,2.4,fl),step(back,Deed::Fear,2.4,fl)});
+    }
+    /// What everybody near turns to, and how: a beast of prey, a visitor within the distance they keep, who stands or walks next to them.
+    void regard(Point eye, double dt) {
+        using aiverse::genesis::manners::Gaze; const double tall=folk_.heightM, room=manner_.roomM; const bool guest=high_<2.5*std::max(tall,1.7); seen_.clear(); for (auto i:near_) if (!all_[i].inside) seen_.push_back({float(all_[i].x),float(all_[i].z),std::uint32_t(i)}); const float reach=float(std::max(3.2*body_,manner_.meetM+1.6*body_)), reach2=reach*reach; const bool still=manner_.gaze==Gaze::Round;
+        for (auto i:near_) { auto& q=all_[i]; if (q.inside) { q.gaze=q.nod=0; q.to=Heeds::None; continue; } q.cool=std::max(0.f,q.cool-float(dt)); const double ex=eye.x-q.x, ez=eye.z-q.z, far2=ex*ex+ez*ez; const bool by=guest && far2<room*room; q.seen=by ? q.seen+float(dt) : std::max(0.f,q.seen-float(dt)*.1f);
+            if ((q.heed-=float(dt))<=0) { const auto n=std::uint32_t(seconds_*4); q.heed=float(.7+.7*dice(q.id,n)); q.to=Heeds::None; float least=reach2; std::uint32_t whom=~0u; for (const auto& o:seen_) { const float dx=o.x-float(q.x), dz=o.z-float(q.z), d=dx*dx+dz*dz; if (d<least && o.i!=i) { least=d; whom=o.i; } }
+                if (!threats_.empty()) for (const auto& t:threats_) if (std::hypot(t.x-q.x,t.z-q.z)<60) q.to=Heeds::Threat; if (q.to==Heeds::None && by && (q.seen<9 || dice(q.id,n+1)<.35)) { q.to=Heeds::Visitor; if (q.cool<=0 && stops(q)) guestBy(q,ex,ez,std::sqrt(far2)); } else if (q.to==Heeds::None && whom!=~0u) { auto& o=all_[whom]; const auto rel=[](const One& a, const One& b) { return std::fabs(turned(std::atan2(b.x-a.x,b.z-a.z)-a.turn)); };
+                    if (q.cool<=0 && o.cool<=0 && strides(q.act) && stops(q) && stops(o) && rel(q,o)<1.2 && rel(o,q)<1.5) { greet(q,o); q.to=o.to=Heeds::One; q.whom=whom; o.whom=std::uint32_t(i); } else if (dice(q.id,n+2)<.6 && rel(q,o)<1.7) { q.to=Heeds::One; q.whom=whom; } } }
+            // Who digs or strikes looks at the work.
+            double want=0, down=0; if (q.to!=Heeds::None && !still && q.act!=Deed::Dig && q.act!=Deed::Build && q.act!=Deed::Work && q.act!=Deed::Run) { double tx=eye.x, tz=eye.z, high=high_; if (q.to==Heeds::Threat) { double d=1e18; for (const auto& t:threats_) if (const double e=std::hypot(t.x-q.x,t.z-q.z);e<d) { d=e; tx=t.x; tz=t.z; } high=.6; } else if (q.to==Heeds::One) { const auto& o=all_[q.whom]; tx=o.x; tz=o.z; high=.9*tall*o.size*(o.act==Deed::Sit ? .55 : 1); }
+                const double dx=tx-q.x, dz=tz-q.z, off=turned(std::atan2(dx,dz)-q.turn); if (std::fabs(off)<2) { want=off; const bool one=manner_.gaze==Gaze::Aside || manner_.gaze==Gaze::Sway || manner_.gaze==Gaze::Listen; if (one) want-=std::copysign(double(manner_.turn),want); if (manner_.gaze==Gaze::Sway) want+=.2*std::sin(seconds_*2.4+q.id%11); down=std::clamp(std::atan2(.9*tall*q.size*(q.act==Deed::Sit ? .55 : 1)-high,std::max(std::hypot(dx,dz),.4)),-.6,.6); } }
+            const double k=1-std::exp(-dt*5.5); q.gaze+=float((-std::clamp(want,-1.25,1.25)-q.gaze)*k); q.nod+=float((down-q.nod)*k); }
+    }
+    /// A stranger near by: some greet once, the shy step back and look round, the others only look.
+    void guestBy(One& q, double ex, double ez, double far) {
+        const double at=std::atan2(ex,ez); q.cool=float(60+90*dice(q.id,73)); const double u=dice(q.id,74+std::uint32_t(seconds_/90)); if (manner_.shy>.45 && far<(.25+.5*manner_.shy)*manner_.roomM && u<manner_.shy) { const double a=at+kPi+.8*(u-.4), r=2.6*body_; const Point p{q.x+r*std::sin(a),q.z+r*std::cos(a)}; if (free(p.x,p.z) && walled(p,.35*body_)<0) first(q,{Step(p.x,p.z,far<2.2*body_ ? Deed::Fear : Deed::Look,3.2,at,false,false,false,-1)}); }
+        else if (far<.75*manner_.roomM && u<.6) first(q,{Step(q.x,q.z,Deed::Greet,2.8,at,false,false,false,-1)});
+    }
     void graze(Tame& q, double dt) {
         const auto& p=town_.plots[std::size_t(q.pen)]; q.blend=std::min(1.,q.blend+dt/.6);
         if (q.leader) { const One* who=nullptr; for (const auto& o:all_) if (o.id==q.leader) who=&o; if (!who || who->leads<0) q.leader=0; else if (!who->inside && (who->at>0 || std::hypot(who->x-q.x,who->z-q.z)<8)) { const double dx=who->x-q.x, dz=who->z-q.z, far=std::hypot(dx,dz), rope=1.9*body_; const Deed d=far>rope ? Deed::Walk : Deed::Stand; if (d!=q.act && q.blend>=1) { q.was=q.act; q.act=d; q.blend=0; }
@@ -420,7 +473,7 @@ private:
     }
 
     Quarry pit_; nation::Town town_; nation::Era era_=nation::Era::Wander; kindred::Traits folk_; Customs customs_; std::array<double,3> heart_{1,.42,.12}; double year_=0, body_=1, hour_=0, seconds_=0; bool placed_=false; int hearth_=-1, well_=-1; std::vector<int> fires_, grown_; Streets streets_;
-    std::vector<One> all_; std::vector<Tame> tame_; std::vector<std::size_t> near_; std::map<std::uint32_t,std::uint32_t> slots_; std::vector<std::pair<std::int64_t,std::size_t>> cells_; std::vector<std::pair<std::int64_t,int>> fence_; std::vector<Point> threats_, carts_; Sky sky_; const Free* free_=nullptr; aloft::Air air_; double wing_=0;
+    std::vector<One> all_; std::vector<Tame> tame_; std::vector<std::size_t> near_; std::map<std::uint32_t,std::uint32_t> slots_; std::vector<std::pair<std::int64_t,std::size_t>> cells_; std::vector<std::pair<std::int64_t,int>> fence_; std::vector<Point> threats_, carts_; Sky sky_; const Free* free_=nullptr; aloft::Air air_; double wing_=0; aiverse::genesis::Manner manner_; double high_=1e9; struct Seen { float x, z; std::uint32_t i; }; std::vector<Seen> seen_;
 };
 
 } // namespace genesis::world

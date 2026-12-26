@@ -5,7 +5,7 @@
 #include <cstdlib>
 #include <string>
 #include <vector>
-using namespace aiverse::genesis; using P=Part;
+using namespace aiverse::genesis; using namespace aiverse::genesis::manners; using P=Part;
 static int failed=0;
 #define CHECK(x) do { if (!(x)) { std::printf("line %d: %s\n",__LINE__,#x); ++failed; } } while (0)
 static const char* kSaid[]{"stance","face","ears","crest","ruff","colour","light","arms","weapon","tail","wings","feelers","voice","scent","touch","current"};

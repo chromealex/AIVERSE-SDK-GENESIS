@@ -6,6 +6,7 @@
 #include <cstdint>
 
 namespace aiverse::genesis {
+namespace manners {      // for names that others have too
 /// With what a feeling is shown. Weapon: teeth, horns or claws, whichever they strike with; Feelers: tentacles, beards, antennae that touch and taste.
 enum class Part : std::uint8_t { Stance, Face, Ears, Crest, Ruff, Colour, Light, Arms, Weapon, Tail, Wings, Feelers, Voice, Scent, Touch, Current, count };
 enum class Mood : std::uint8_t { Greet, Anger, Fear, Play, count };
@@ -24,4 +25,6 @@ struct Manner {
     /// How much of the part a mood takes, 0..1.
     double use(Mood m, Part p) const { return !known ? 0 : first[std::size_t(m)]==p ? 1 : second[std::size_t(m)]==p ? .7 : 0; }
 };
+} // namespace manners
+using manners::Manner;
 } // namespace aiverse::genesis

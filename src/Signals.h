@@ -15,6 +15,7 @@
 #include "Senses.h"
 
 namespace aiverse::genesis::signals {
+using namespace manners;
 /// A body as the others notice it. Metres; 0: it has none of it.
 struct Body {
     senses::Site site; senses::Senses sense; senses::Share share;

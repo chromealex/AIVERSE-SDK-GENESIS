@@ -103,7 +103,7 @@ inline void Maker::reach(Clip& c, int k, int i, V to, V pole, V way, V palm) con
 inline double Maker::crouch() const { const auto& w=f.own.wild; return w.frog>0 ? g.hip*.34*w.crouch : w.ape>0 ? g.hip*.10 : 0; }
 inline void Maker::wildPoses() {
     const auto& w=f.own.wild; const bool old=g.guise==Elder; Dice d(g.seed^0x90d); const double L_=d.in(-1,1), turn=d.in(-.25,.25);
-    for (auto& c:body.clips) if (c.name=="Sit" || (c.name=="Rest" && g.manner.repose!=Repose::Watch)) for (int k=0;k<kKeys;++k) {      // heavy thighs keep the hips higher over the ground; the feet stay where they were
+    for (auto& c:body.clips) if (c.name=="Sit" || (c.name=="Rest" && g.manner.repose!=manners::Repose::Watch)) for (int k=0;k<kKeys;++k) {      // heavy thighs keep the hips higher over the ground; the feet stay where they were
         std::vector<V> was; for (const auto& l:legs) was.push_back(posed(c,k,l.foot).first); c.root[std::size_t(k)].y+=(w.frog>0 ? .030*g.thick/.052+.022*f.own.belly : .022)*H; for (std::size_t i=0;i<legs.size();++i) foot(c,k,legs[i],was[i],0,{(was[i].x>0 ? 1. : -1.)*.35,1,.35}); }
     for (auto& c:body.clips) { const std::string n=c.name; if (w.frog>0 && pole_>=0) { const bool idle=n=="Idle", walk=n=="Walk", talk=n=="Talk"; if (!idle && !walk && !talk) { c.size[std::size_t(pole_)]=.001; continue; }
             for (int k=0;k<kKeys;++k) { const double t=2*kPi*k/kKeys; if (idle) { lean(c,k,spine[2],.10+.010*std::sin(2*t),.10*L_); lean(c,k,necks[0],-.06); lean(c,k,head,-.06+.02*std::sin(2*t+1),turn+.16*std::sin(t-.4)); }

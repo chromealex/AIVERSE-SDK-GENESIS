@@ -14,6 +14,7 @@ template<class A, class B> void between_(Clip& c, int k, const std::vector<int>&
 }
 
 inline void Maker::moods() {
+    using namespace manners;
     const Manner& m=g.manner; if (!m.known) return; const double A=len(side[0].el-side[0].sh)+len(side[0].wr-side[0].el), low=f.kin==Upright ? crouch() : 0; const bool flaps=g.ears>0 && f.own.horns<=0; using S=Strike;
     const auto feet=[&](Clip& c, double wide, double ahead, const std::function<double(int)>& up) { for (int k=0;k<kKeys;++k) { c.root[std::size_t(k)].y-=low; for (const auto& l:legs) { const V F=at(l.foot); const double o=F.x>0 ? 1 : -1; foot(c,k,l,F+V{o*(wide+low*.28),up(k),o*ahead},0,{o*(low>0 ? .62 : .12),0,1}); } } }; const auto down=[](int) { return 0.; };
     const auto arm=[&](Clip& c, int k, int i, V d, V pole, V way, V palm) { const double o=side[i].sign; hand(c,k,i,side[i].sh+V{o*d.x,d.y,d.z}*A,{o*pole.x,pole.y,pole.z},unit(V{o*way.x,way.y,way.z}),unit(V{o*palm.x,palm.y,palm.z})); };
@@ -51,6 +52,7 @@ inline void Maker::moods() {
 
 /// The same for those who are nothing like us; what is not an arm goes on as it does (meanwhile()). A crest and a collar have bones of their own: raised they are larger, laid down they are small.
 inline void Strangers::moods(const Deed& deed) {
+    using namespace manners;
     const Manner& m=g.manner; if (!m.known) return; using S=Strike; const auto arm=[&](Clip& c, int k, int i, V d, V way, V palm) { const double o=w.arms==1 ? 0 : side[i].sign; V to=side[i].sh+V{o*d.x,d.y,d.z}*reach_; to.y=std::max(to.y,.05*H); grasp(c,k,i,to,V{o*way.x,way.y,way.z},V{o*palm.x,palm.y,palm.z}); }; const auto joints=[&](int i) { return w.armKind==2 ? soft[std::size_t(i)].bones : std::vector<int>{side[i].arm,side[i].elbow,side[i].hand}; };
     const auto raised=[&](double crest_, double collar_) { auto& z=body.clips.back().size; for (std::size_t i=0;i<body.bones.size();++i) { if (body.bones[i].name=="crest") z[i]=crest_; if (body.bones[i].name=="collar") z[i]=collar_; } }; const auto wings=[&](double spread) { if (w.lift<=0) for (std::size_t i=0;i<wings_.size();++i) { const double o=i%2 ? -1 : 1; put(body.clips.back(),wings_[i],{0,0,1},o*.75*spread); put(body.clips.back(),wings_[i],{0,1,0},-o*.95*spread); } }; const auto tails=[&](double a) { if (w.legs && !w.still) for (std::size_t i=0;i<tails_.size() && i<3;++i) put(body.clips.back(),tails_[i],{1,0,0},a*.4); };
     deed("Greet",2.8,-1,0,[&](Clip& c, int k, double t) { const double q=t/(2*kPi), e=smooth(.02,.28,q)*smooth(.98,.74,q); double lean_=.05*e, face=.05*e*std::sin(3*t), yaw=0; switch (m.meet) { case Meet::Sniff: lean_=.24*e; face=-.10*e+.03*e*std::sin(6*t); break; case Meet::Touch: lean_=.12*e; break; case Meet::Call: lean_=-.08*e; face=-.32*e; break; case Meet::Beside: yaw=.40*e; break; default: if (m.strike==S::Teeth) face=.16*e; break; } lean(c,k,spine[2],lean_,yaw*.4); lean(c,k,head,face,yaw*.6);
