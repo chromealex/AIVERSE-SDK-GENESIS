@@ -49,3 +49,9 @@ auto skin = integument::paint(made, form, 1024);
 - Стопы: прежняя проверка пропускала тела с ногами из одной и двух костей, то есть почти всех; что выходит теперь, написано в [world-viewer.md](world-viewer.md) у `Tread.h`.
 - WebAssembly в Chromium на сервере, планета Кварц, по 9 видов: одно тело 0,8–1,9 с при картинках 1024 (у прежних зверей 0,9–2,2 с), 0,5–1,4 с при 512 (у прежних 0,4–1,4 с). Список видов считается 8 с против 4 с, в отдельном потоке.
 - На настоящем телефоне и видеокарте не измерено.
+
+A round mouth is drawn shut: the muscle round it draws the lips together, they fold towards the middle, and the points of teeth, where there are any, meet there. It has no movement that opens it yet.
+
+## What is missing before grown bodies stand in the scene without `?grown=1`
+
+Measured on Quartz, Aera and Verna against the kinds of `Made.h` (one machine, three runs at once): 64 to 75 kinds on land against 482 to 677; the list takes 5 to 13 s against about 2.5 s; a body takes 0.7 to 1.0 s against 0.4 to 0.45 s, in a worker; its file is lighter, 0.9 to 1.1 MB against 1.3 to 1.5 MB. A real phone has not been measured.
