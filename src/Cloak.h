@@ -37,6 +37,8 @@ struct Beast {
     double warm=0, bodyC=20, restW=0, fieldW=0;        // warm: 1 keeps its own warmth
     double fat=0;                                     // m under the skin
     double run=1;                                     // m/s, its best
+    double toil=1.25;                                  // heat of its hardest hour of the day against that of the mean one: 4 for who runs its food down
+    double cloth=0;                                    // m2 K/W it puts on when it is cold and takes off again: clothes, a fire, a house
     double rubs=0;                                    // how much its skin slides on the ground: 0 stands on legs, .5 digs or squeezes through, 1 crawls on its belly
     bool flies=false; double night=0;                 // night: share of its life after dark
     double hunted=.5, hunterKg=0, seeks=0;            // hunted: share of the deaths that hunters are; hunterKg: 0: some ten times its own; seeks: share of its food that must not see it come
@@ -66,7 +68,9 @@ struct Hide {
     double hair=2e-5;          // m: how deep the fibres stand, at rest
     double dense=.002;         // share of that depth that is fibre
     double branch=.02;         // 0 plain fibres, 1 branched ones that hook into each other
-    double horn=4e-6;          // m of dead hard skin
+    double horn=4e-6;          // m of dead skin
+    double hard=.1;            // 0: that dead skin is soft and gives, as on a hand; 1: hard and dry, as on a snake: it has to be parted into scales to bend at all
+    double bone=1e-6;          // m of bone in the skin of the back and the flanks
     double wax=.05;            // how much fat lies in it; that of a lizard 1
     double slime=2e-6;         // m of slime
 };
@@ -74,13 +78,16 @@ enum class Kind { skin, slime, fur, feathers, scales, plates };
 inline const char* name(Kind k) { static constexpr const char* n[]{"skin","slime","fur","feathers","scales","plates"}; return n[int(k)]; }
 
 /// How much of the skin the fibres hide.
-inline double shaggy(const Hide& h) { return 1-e_(-h.hair*h.dense/1.5e-5); }
+/// Where bone lies in the skin no hair takes root.
+// GIVEN(rooted): a millimetre of bone leaves room for half of the hairs; by what feeds a hair.
+inline double rooted(const Hide& h) { return 1-.55*h.bone*h.bone/(h.bone*h.bone+1e-6); }
+inline double shaggy(const Hide& h) { return rooted(h)*(1-e_(-h.hair*h.dense/1.5e-5)); }
 /// What one would call it.
 inline Kind kind(const Hide& h, const Beast& b) {
-    const double q=h.horn/b.round;
-    if (h.horn>4e-4 && q>.012) return Kind::plates;
+    const double stiff=h.horn*(h.hard>.5)+h.bone, q=stiff/b.round;
+    if (stiff>4e-4 && q>.004) return Kind::plates;
     if (shaggy(h)>.45) return h.branch>.5 ? Kind::feathers : Kind::fur;
-    if (h.horn>3.5e-5 && q>8e-4) return Kind::scales;
+    if (h.horn*(h.hard>.5)>1.2e-5 || h.bone>2e-4) return Kind::scales;
     return h.slime>1.2e-5 ? Kind::slime : Kind::skin; }
 
 namespace detail {
@@ -97,7 +104,7 @@ inline double keeps(const Hide& h, const Beast& b, const Place& p, bool water) {
     const double T=p.C+273.15, d=fibre(h), fine=h.branch>.5 ? 2.2 : 1+2.4*h.branch, solid=h.dense, stop=4*solid*fine/(kPi*d);      // branched ones part the air finer for the same weight
     const double shine=16*5.67e-8*T*T*T/(3*std::max(stop,1.)), k=.0245+shine+.08*solid; double deep=h.hair/(1+p.wind*.10*std::min(1.,p.air/1.2)*std::sqrt(.012/std::max(solid*fine,1e-5)));
     if (water) { const double gap=d*std::max(.05,std::sqrt(.785/std::max(solid*fine,1e-6))-1), holds=4*.072*.35/gap, asks=1025*p.g*2*b.round; const double dryShare=1/(1+pow_(asks/std::max(holds,1e-9),4)); deep=h.hair*dryShare/(1+std::max(0.,p.depth)/10); }
-    return deep/k+b.fat/.2+h.horn/.3; }
+    const double under=b.fat/.2+h.horn/.3, bald=1-rooted(h), film=1/away(b,p,water); return 1/((1-bald)/(deep/k+under+film)+bald/(under+film))-film; }
 /// The four times of its life: noon and night, summer and winter. drinks: 1/K of W the body can shed or must find; the sun on it counts by how much of it the colours take.
 struct Heat { double want=0, over=0, basks=0; };      // want: W missing in the mean; over: W too much; basks: share of the sun's warming that comes through the fibres
 inline Heat heat(const Hide& h, const Beast& b, const Place& p, double takes) {
@@ -105,8 +112,8 @@ inline Heat heat(const Hide& h, const Beast& b, const Place& p, double takes) {
     for (int k=0;k<4;++k) { const bool noon=k&1; const double air=p.C+(noon ? p.day : -p.day)*(wet(p) ? 0 : late)+(k&2 ? p.year : -p.year)*(wet(p) ? .3 : 1);
         for (int w=0;w<2;++w) { const double share=.25*(w ? inWater : 1-inWater); if (share<=0) continue; const double out=away(b,p,w), keep=w ? keepW : keepA, through=(1/out)/(1/out+keep); const double sun=!w && noon ? 800*p.light*(1-.85*p.trees)*.22*takes*(1-b.night) : 0;       // a quarter of the skin meets the sun
             // GIVEN(windows): a ninth of the skin, ears, soles and belly, can be laid bare and wetted with blood or closed; by where its vessels run.
-            const double warm=std::max(b.bodyC-air,0.)*b.area/(1/out+keep), gain=sun*b.area*through, makes=.8*b.fieldW, loss=warm-gain, most=std::max(b.bodyC-air,0.)*b.area*.11/(1/out+.01)+warm*.89-gain;
-            if (b.warm>0) { o.want+=share*std::max(0.,loss-makes); o.over+=share*std::max(0.,makes*1.25-most); } o.basks+=share*through; } }
+            const double bare=std::max(b.bodyC-air,0.)*b.area, warm=bare/(1/out+keep), dressed=bare/(1/out+keep+b.cloth), gain=sun*b.area*through, makes=.8*b.fieldW, loss=warm-gain, most=std::max(b.bodyC-air,0.)*b.area*.11/(1/out+.01)+warm*.89-gain;
+            if (b.warm>0) { o.want+=share*std::max(0.,std::min(loss,dressed)-makes); o.over+=share*std::max(0.,makes*b.toil-most); } o.basks+=share*through; } }
     return o; }
 /// s/cm: how a skin holds back vapour. That of a frog 1 to 3, of a beast 50 to 150, of a snake of the desert 1000 [Lillywhite 2006].
 inline double holds(const Hide& h) { return (.4+35*(h.horn/1e-5)*(.05+h.wax))/(1+h.slime/8e-6); }
@@ -117,29 +124,32 @@ inline double holds(const Hide& h) { return (.4+35*(h.horn/1e-5)*(.05+h.wax))/(1
 struct Loss { double heat=0, water=0, breath=0, rubs=0, germs=0, bites=0, weight=0, drag=0, grown=0, sun=0; double all() const { return heat+water+breath+rubs+germs+bites+weight+drag+grown+sun; } };
 inline Loss loss(const Hide& h, const Beast& b, const Place& p, double dark=.7) {
     using namespace detail; Loss o; const double shag=shaggy(h), day=1-b.night, inWater=wet(p) ? 1 : p.shore, inAir=1-inWater, damp=1-p.dry, solid=h.hair*h.dense, field=std::max(b.fieldW,1e-12);
-    const Heat q=heat(h,b,p,.75); o.heat=b.warm*(.9*q.want/field+(.10+.35*p.dry)*q.over/field)+(1-b.warm)*inAir*day*.45*(1-q.basks)*part((34-p.C)/14);      // who warms itself in the sun must let it in
+    // GIVEN(sweat): panting gets rid of as much as the body makes in a mean hour, a bare wet skin of three times as much more; what is over that has to wait. By lungs and glands.
+    const Heat q=heat(h,b,p,.75); o.heat=b.warm*(.9*q.want/field+(.10+.35*p.dry)*q.over/field)+(1-b.warm)*inAir*day*.45*(1-q.basks)*part((34-p.C)/14)
+        +b.warm*.10*std::max(0.,q.over/field-1-3*(1-shag));      // who warms itself in the sun must let it in
     // Water. Who lives in the damp comes out when the air is full.
     const double r=holds(h), full=vapour(mix(p.C,b.bodyC,.3)), lack=full*(.03+.72*p.dry*(b.night>.5 ? .7 : 1)), lost=lack/((.6+r)*100)*b.area*86400*.5; o.water=inAir*(1-e_(-lost/b.kg*(.8+5*p.dry)*2))+inWater*.03/(1+r/8);      // in the sea and in rivers salt goes through what lets vapour through
     // Breath: through what is wet and thin.
-    const double takes=8.3e-4*p.oxygen/(2.5e-5+.0035*b.round+8*h.horn)*b.area*(inWater>.5 ? .5 : h.slime/(h.slime+6e-6))/(1+r/12)*(1-shag), rest=std::max(b.restW,1e-12); o.breath=.16*(1-takes/(takes+rest));
-    o.rubs=.45*b.rubs*std::min(1.,std::sqrt(b.round/.05))*(inAir+.25*inWater)*e_(-(h.horn+.10*solid)/3.0e-5)/(1+h.slime/2.5e-5*std::min(1.,.05/b.round))+.02*e_(-h.horn/1.2e-5)*inAir*part(b.kg/.05)+.12*b.rubs*h.branch*shag;
+    const double takes=8.3e-4*p.oxygen/(2.5e-5+.0035*b.round+8*(h.horn+.55*h.bone))*b.area*(inWater>.5 ? .5 : h.slime/(h.slime+6e-6))/(1+r/12)*(1-shag), rest=std::max(b.restW,1e-12); o.breath=.16*(1-takes/(takes+rest));
+    o.rubs=.45*b.rubs*std::min(1.,std::sqrt(b.round/.05))*(inAir+.25*inWater)*e_(-(h.horn*mix(.7,1,h.hard)+.10*solid)/3.0e-5)/(1+h.slime/2.5e-5*std::min(1.,.05/b.round))+.02*e_(-h.horn/1.2e-5)*inAir*part(b.kg/.05)+.12*b.rubs*h.branch*shag;
     o.germs=.10*damp*part((p.C+5)/25)*e_(-h.horn/2e-5)/(1+h.slime/1.2e-5)+.03*shag*damp*part(p.C/25)*inAir;
     // Teeth: 30 MPa to shear horn round the tip of a tooth.
+    // GIVEN(gulp): what weighs less than 150 g is mostly swallowed whole, by birds, snakes and fish, and no armour helps against that; by the hunters that live there.
     // GIVEN(bite): 60 N and the power .67 of the hunter's weight, a tooth .4 mm wide at one kilogram; by the hunters that live there.
-    const double hunter=b.hunterKg>0 ? b.hunterKg : 10*b.kg, force=60*pow_(hunter,.67), tip=4e-4*pow_(hunter,1./3), stands=2*kPi*tip*h.horn*3e7, whole=stands/(stands+force), fast=b.run/(b.run+2.2*pow_(hunter,.17)), carried=b.area*(h.horn+solid)*1300/b.kg; o.bites=b.hunted*(1-.8*fast)*.55*(1-whole)*(1-.10*shag);
-    o.weight=.9*carried*(.35+fast)*(wet(p) ? .4 : 1)*(b.flies ? 4 : 1)+.35*std::max(fast,b.rubs)*part(h.horn/(.04*b.round))+.12*pow_(h.hair/(.60*b.round),2)*(1+b.rubs);
+    const double hunter=b.hunterKg>0 ? b.hunterKg : 10*b.kg, force=60*pow_(hunter,.67), tip=4e-4*pow_(hunter,1./3), horned=2*kPi*tip*h.horn*mix(6e6,3e7,h.hard), boned=horned+2*kPi*tip*h.bone*7e7, whole=.1*horned/(horned+force)+.9*boned/(boned+force), fast=b.run/(b.run+2.2*pow_(hunter,.17)), gulped=1/(1+b.kg/.15), carried=b.area*((h.horn+solid)*1300+.55*h.bone*1900)/b.kg; o.bites=b.hunted*(1-.8*fast)*.55*(1-whole*(1-gulped))*(1-.10*shag);
+    o.weight=.9*carried*(.35+fast)*(wet(p) ? .4 : 1)*(b.flies ? 4 : 1)+.35*std::max(fast,b.rubs)*(h.horn*mix(.15,1,h.hard)+mix(.15,.8,std::max(b.rubs,.8*inWater))*h.bone)/(.04*b.round)+(.005+.025*b.warm)*h.hard+.2*h.hard*(1-h.hard)+.12*pow_(h.hair/(.60*b.round),2)*(1+b.rubs);
     // Drag: rough fibres in water; in the air they hold a wing back unless they close into vanes, which make it wider for less weight than skin.
-    const double air=keeps(h,b,p,true)>.05 ? .3 : 1; o.drag=inWater*(.10*shag*air+.03/(1+h.slime/8e-6)+.10*shag*h.branch*(1-.8*p.shore))+(b.flies ? .16*(1-h.branch*shag) : 0)+.50*h.branch*(1-h.branch)*shag;      // half branched fibres felt
+    const double air=keeps(h,b,p,true)>.05 ? .3 : 1; o.drag=inWater*(.10*shag*air+.03/(1+h.slime/8e-6+h.hard*std::min(1.,h.horn/1.5e-5)*b.run/4)+.10*shag*h.branch*(1-.8*p.shore))+(b.flies ? .16*(1-h.branch*shag) : 0)+1.2*h.branch*(1-h.branch)*shag;      // half branched fibres felt
     // Slime stays on the ground behind who crawls, a thirtieth of it solid: most of what a slug pays for its way [Denny 1980].
     // Growth: 24 MJ in a kilogram of horn, a third of what is eaten for it stays.
-    o.grown=(b.area*(h.horn*(1-.6*part(h.horn/8e-4))+solid)*1300*(1+.5*h.branch)*7e7/std::max(b.years,.05)+b.area*h.slime*30*365*2e6/1e2)/3.156e7/field+inAir*b.rubs*(.05*b.run*2*b.round*h.slime*6e5)/field+.02*h.slime/(h.slime+3e-5)+.010*h.wax/(1+h.wax);
+    o.grown=(b.area*(h.horn*(1-.6*part(h.horn/8e-4))+solid)*1300*(1+.5*h.branch)*7e7/std::max(b.years,.05)+b.area*h.slime*30*(1+inWater*b.run*b.run)*365*2e6/1e2)/3.156e7/field+b.area*.55*h.bone*1900*1.2e7/(2e8*pow_(b.kg,.2))/field+inAir*b.rubs*(.05*b.run*2*b.round*h.slime*6e5)/field+.02*h.slime/(h.slime+3e-5)+.010*h.wax/(1+h.wax);
     o.sun=.10*std::min(p.uv*p.light*(1-.85*p.trees),3.)*day*(1-.75*dark)*e_(-h.horn/5e-5)*(1-.95*shag)*e_(-std::max(0.,p.depth)/3);
     return o; }
 
 /// A lineage changes its hide while that pays: one small step of every measure in turn, `steps` times.
 inline Hide grow(Hide h, const Beast& b, const Place& p, int steps) {
-    double* all[]{&h.hair,&h.dense,&h.horn,&h.wax,&h.slime,&h.branch}; static constexpr double least[]{1e-5,.001,2.5e-6,.02,1e-6,0}, most[]{.15,.12,.03,3,2e-4,1};
-    double best=loss(h,b,p).all(); for (int i=0;i<steps;++i) { bool any=false; for (int k=0;k<6;++k) { const double was=*all[k]; double own=was; for (int s=-1;s<2;s+=2) for (double much:{.12,.45}) { const double x=std::clamp(k==5 ? was+s*much*.25 : was*e_(s*much),least[k],most[k]); *all[k]=x; const double l=loss(h,b,p).all(); if (l<best-1e-7) { best=l; own=x; any=true; } } *all[k]=own; }
+    double* all[]{&h.hair,&h.dense,&h.horn,&h.wax,&h.slime,&h.branch,&h.hard,&h.bone}; static constexpr double least[]{1e-5,.001,2.5e-6,.02,1e-6,0,0,1e-6}, most[]{.15,.25,.03,3,2e-4,1,1,.05};
+    double best=loss(h,b,p).all(); for (int i=0;i<steps;++i) { bool any=false; for (int k=0;k<8;++k) { const double was=*all[k]; double own=was; for (int s=-1;s<2;s+=2) for (double much:{.12,.45}) { const double x=std::clamp(k==5 || k==6 ? was+s*much*.25 : was*e_(s*much),least[k],most[k]); *all[k]=x; const double l=loss(h,b,p).all(); if (l<best-1e-7) { best=l; own=x; any=true; } } *all[k]=own; }
         // Fibres that get longer and denser at once: neither pays alone while there are hardly any.
         for (int s=-1;s<2;s+=2) { const Hide was=h; h.hair=std::clamp(h.hair*e_(.4*s),least[0],most[0]); h.dense=std::clamp(h.dense*e_(.3*s),least[1],most[1]); const double l=loss(h,b,p).all(); if (l<best-1e-7) { best=l; any=true; } else h=was; } if (!any) break; }
     return h; }
