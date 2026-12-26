@@ -15,6 +15,7 @@
 #include "Snow.h"
 #include "Prints.h"
 #include "Space.h"
+#include "Under.h"
 #include "engine/render/Renderer3D.h"
 #include "engine/render/Shaders.h"
 #include <array>
@@ -622,7 +623,7 @@ void main() {
     float a=1.0-keep;
     o_color=vec4(rtsEncodeScene(c*v_left+v_haze*a),a);
 })";
-    static constexpr int kWhite=10;
+    static constexpr int kWhite=10, kUnder=4;
     struct Node {
         planet::Tile tile;
         Vec centre; double reach=0, pit=0, sill=0, mire=0, low=0, high=0, bottom=0, top=0, slope=.02, own=0, beds=0, asked=-1, born=0, seen=0, opened=-1;     // opened: when its children were drawn in its place; bottom, top: how low and high stands what is loaded of the tiles in it.
@@ -631,6 +632,7 @@ void main() {
         gfx::TextureHandle form, look, kind; int pack=-1, row=0;      // in a pack instead: which, and its place there
         std::vector<Knot> knots;
         bool snow=false;        // snow or ice at all
+        std::array<under::Patch,(kUnder+1)*(kUnder+1)> tones{};      // what lies there, for the light from below: tone()
         std::array<std::uint8_t,(kWhite+1)*(kWhite+1)> white{};      // the snow that stays all year, at every few knots
         bool wood=true;         // trees at all, so leaves may lie there
         bool lake=false;        // drawn as water by the ground itself
@@ -1108,6 +1110,8 @@ void main() {
         n.wood=false; for (int i=0;i<kTexels*kTexels && !n.wood;++i) n.wood=s.form[i*4+2]>3;       // under .02 macroGround() lays no wood
         n.snow=n.lake=false; for (int i=0;i<kTexels*kTexels && !(n.snow && n.lake);++i) { const bool lake=s.knots[0].sea>-9e5f && s.kind[i*4+1]>127 && s.kind[i*4+1]==s.kind[i*4+3] && s.form[i*4+3]>127; n.lake|=lake; n.snow|=(s.kind[i*4+1]>0 && !lake) || s.look[i*4+3]>1; }
         for (int j=0;j<=kWhite;++j) for (int i=0;i<=kWhite;++i) n.white[std::size_t(j*(kWhite+1)+i)]=s.look[std::size_t((j*kGrid/kWhite*kTexels+i*kGrid/kWhite)*4+3)];
+        n.tones.fill({}); constexpr int part=kGrid/kUnder; for (int j=0;j<kTexels;j+=2) for (int i=0;i<kTexels;i+=2) { const std::size_t k=std::size_t(j*kTexels+i)*4; n.tones[std::size_t(std::min((j+part/2)/part,kUnder)*(kUnder+1)+std::min((i+part/2)/part,kUnder))].add(s.look+k,s.kind+k,s.form+k); }
+        for (auto& t:n.tones) t.mean();
     }
     /// The tile in full takes the place of its draft. What it leaves is let go at the next chance: there is no device at hand here.
     void swap(Node& n) {
@@ -1449,6 +1453,14 @@ public:
         for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l), x=std::clamp(std::floor(a*k),0.0,k-1), y=std::clamp(std::floor(b*k),0.0,k-1); const auto i=nodes.find({body,face,l,int(x),int(y)}); if (i==nodes.end()) break; if (i->second.ready) { best=&i->second; u=std::clamp(a*k-x,0.,1.); v=std::clamp(b*k-y,0.,1.); } }
         if (!best || !best->snow) return 0; u*=kWhite; v*=kWhite; const int i=std::min(int(u),kWhite-1), j=std::min(int(v),kWhite-1); u-=i; v-=j; const auto w=[&](int p, int q) { return best->white[std::size_t(q*(kWhite+1)+p)]/255.; };
         return (w(i,j)*(1-u)+w(i+1,j)*u)*(1-v)+(w(i,j+1)*(1-u)+w(i+1,j+1)*u)*v;
+    }
+    /// What lies there and how it gives light back, the mean of some hundred metres: of finer tiles a path or a puddle would light a herd that stands beside it. False:
+    /// nothing is loaded.
+    bool tone(int body, Vec dir, double radius, under::Patch& out) const {
+        if (folds(body)) return false; double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2; const Node* best=nullptr; double u=0, v=0;
+        for (int l=0;l<=kFinest && planet::Tile{face,l,0,0}.side(radius)>kUnder*60;++l) { const double k=std::ldexp(1.0,l), x=std::clamp(std::floor(a*k),0.0,k-1), y=std::clamp(std::floor(b*k),0.0,k-1); const auto i=nodes.find({body,face,l,int(x),int(y)}); if (i==nodes.end()) break; if (i->second.ready) { best=&i->second; u=std::clamp(a*k-x,0.,1.); v=std::clamp(b*k-y,0.,1.); } }
+        if (!best) return false; u*=kUnder; v*=kUnder; const int i=std::min(int(u),kUnder-1), j=std::min(int(v),kUnder-1); const auto at=[&](int p, int q) -> const under::Patch& { return best->tones[std::size_t(q*(kUnder+1)+p)]; };
+        out=under::Patch::between(under::Patch::between(at(i,j),at(i+1,j),float(u-i)),under::Patch::between(at(i,j+1),at(i+1,j+1),float(u-i)),float(v-j)); return true;
     }
     /// Fresh water at a place, a river or a lake: the height of its level and of its bed over the radius. On a bank the bed is the ground, over the level. False far from
     /// any, and where nobody knows its bed.

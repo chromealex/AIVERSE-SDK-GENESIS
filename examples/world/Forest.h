@@ -1431,7 +1431,7 @@ void main(){ if(vQ.z>.5){ vec4 c=spray(); if(c.a<.5||fallen(c,lost(d_view.w))) d
     static constexpr const char* kLeafLight=R"(
 layout(location=0) out vec4 o; flat in vec3 vSun; flat in vec3 vSky; in vec3 vHaze; in vec3 vLeft;
 vec3 skyOn(vec3 N,vec3 up,float ao){ return mix(vSky,vec3(dot(vSky,vec3(.3333))),.45)*mix(.45,1.,.5+.5*dot(N,up))*ao*1.15; }
-vec3 bounce(float mu,float ao){ return vSun*max(mu,0.)*(vec3(.05,.055,.03)*mix(1.,.4,ao)+vec3(.13,.155,.07)*(.45+.55*ao)); }   // from the ground and from the leaves around
+vec3 bounce(float mu,float ao){ return vSun*max(mu,0.)*(aGround.rgb*.5*mix(1.,.4,ao)+greens()*2.36*(.45+.55*ao)); }   // from the ground (Under.h) and from the leaves around, which let through more than they show
 void put(vec3 L){ o=vec4(rtsEncodeScene(L*.31831*vLeft+vHaze),1.); }
 // The light the living give at night (docs/film-planets.md). a: the number of the tree, 0..1; some give much, most a little, each breathes in its own time.
 float ownDark(float mu,float glow){ return max(lifeDark(mu)*(.10+1.4*glow),.7*glow*(1.-smoothstep(-.16,.05,mu))); }      // of a plant that says itself how much it gives; it needs no planet that glows

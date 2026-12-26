@@ -32,7 +32,7 @@ void main(){ int s=int(v_what.x+.5); vec3 up=normalize(v_pos*cAt.w+aEye.xyz), v=
   else if(s==6){ float vein=smoothstep(.10,.0,abs(fract(v_uv.x*2.7+.35*a)-.5)); base*=.80+.34*a; base*=mix(1.,.70,vein*mid); through=.55; }
   if(bump!=0.){ vec3 dx=dFdx(v_pos)*cAt.w, dy=dFdy(v_pos)*cAt.w, r1=cross(dy,n), r2=cross(n,dx); float det=dot(dx,r1); vec3 g=sign(det)*(dFdx(bump)*r1+dFdy(bump)*r2); if(abs(det)>1e-12) n=normalize(abs(det)*n-g); }
   base=mix(base,vec3(.24,.17,.11),v_l.b*.35*smoothstep(.5,.75,b)); base=snowed(base,n,up,s==3||s==5?0.:.7);
-  float open=v_l.r, day=smoothstep(-.02,.04,mu), nl=max(dot(n,aTo.xyz),0.), shade=open>.02?sunShade(v_pos,n):0., back=max(-dot(n,aTo.xyz),0.)*through; vec3 ground=vec3(.22,.17,.12)*(v_sun*max(mu,0.)+v_sky), diffuse=v_sun*(nl*shade+back*shade)*day+open*(v_sky*(.5+.5*lift)+ground*(.5-.5*lift)*.8);
+  float open=v_l.r, day=smoothstep(-.02,.04,mu), nl=max(dot(n,aTo.xyz),0.), shade=open>.02?sunShade(v_pos,n):0., back=max(-dot(n,aTo.xyz),0.)*through; vec3 ground=aGround.rgb*(v_sun*max(mu,0.)+v_sky), diffuse=v_sun*(nl*shade+back*shade)*day+open*(v_sky*(.5+.5*lift)+ground*(.5-.5*lift)*.8);
   vec3 F0=vec3(.045), h=normalize(v+aTo.xyz); float al=max(rough*rough,.02), a2=al*al, nh=max(dot(n,h),0.), nv=clamp(dot(n,v),.03,1.), D=a2/(3.14159265*pow(nh*nh*(a2-1.)+1.,2.)), k=al*.5, vis=.25/((nv*(1.-k)+k)*(max(nl,.001)*(1.-k)+k)); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.), re=reflect(-v,n), seen=mix(ground,v_sky*1.3,smoothstep(-.2-rough,.2+rough,dot(re,up)))*open, Fs=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
   vec3 c=base*diffuse+seen*Fs*.8+v_sun*3.14159265*min(D*vis,30.)*F*nl*shade*day;
 #ifdef SUNS

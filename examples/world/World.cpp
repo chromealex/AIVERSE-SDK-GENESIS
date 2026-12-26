@@ -1923,6 +1923,7 @@ public:
     int awaited=-1;                 // a body the page brings in next: its six faces are asked for while nobody sees it
     // The time of the year (Year.h). chosenLs: the one somebody chose for one body, else that of the orbit.
     float4 underEye{0,0,0,0};       // the season where the eye is
+    under::Under below_; double belowAt_=0;       // the ground there, for the light that comes up from it
     Years years; double chosenLs=-1; int chosenOf=-1; double iceDue=-1;
     planet::YearOf yearOf(int i, Years::Orbit& o) const {
         const auto& x=extra[std::size_t(i)]; if (!x.globe || space.bodies[std::size_t(i)].look!=Body::Globe || !Years::orbit(space,i,jd,o)) return {};
@@ -3231,9 +3232,13 @@ public:
             a.block.season=inYear && int(i)==near ? years.here(near,planet::normalize(f.eye),d-b.radius-altitude) : float4{0,0,0,0}; if (int(i)==home_) underEye=a.block.season;
             if (x.glows>0) {      // the glow of a wood is lost in some 300 lux; a day has a hundred thousand
                 double lux=0; for (int k=0;k<f.moreCount;++k) { const auto& m=f.more[k]; lux+=1.1e5*m.power*std::max(m.way.y,0.f)*(m.colour.x+m.colour.y+m.colour.z)/(3*power/all); }
-                const double one=1.1e5*(int(i)==near && led<1 ? led : left.share); a.block.life={x.glows,float(one/(one+300)),float(std::fmod(seconds,3600.)),float(1-(1-lux/(lux+300))*(1-sunLeft))}; } else a.block.life={}; if (herd && herd->body()==int(i)) { herd->life=a.block.life; herd->bounce=x.soil && std::min({x.soil->x,x.soil->y,x.soil->z})>.5f ? *x.soil : float3{.30f,.24f,.15f}; }      // the glow of a wood is lost in some 300 lux
+                const double one=1.1e5*(int(i)==near && led<1 ? led : left.share); a.block.life={x.glows,float(one/(one+300)),float(std::fmod(seconds,3600.)),float(1-(1-lux/(lux+300))*(1-sunLeft))}; } else a.block.life={}; if (herd && herd->body()==int(i)) { herd->life=a.block.life;}      // the glow of a wood is lost in some 300 lux
             a.block.cave=settlers.hive() && int(i)==settlers.body() && int(i)==near ? float4{float(settlers.abodes->cave(f.eye)),1/420.f,0,0} : float4{};
             if (wetter) a.block.season.x=std::max({a.block.season.x,float(rain->soaked.white),rain->soaked.wet>0 ? 1e-4f : 0.f});      // fresh snow lies as the old one does; shaders look at what is on a thing only when this is over zero
+            // What throws light up at whatever stands there: the very ground that is drawn. Far away, and where none is loaded, that of the whole body.
+            { const auto whole=x.soil ? under::Tone{x.soil->x,x.soil->y,x.soil->z} : x.airy && x.wood ? under::kUsual : under::Tone{b.color[0],b.color[1],b.color[2]}; under::Tone t=whole;
+              if (int(i)==near) { under::Patch p; if (ground.tone(near,planet::normalize(f.eye),R,p)) { const auto& s=a.block.season; t=under::seasoned(p,{s.x,s.y,s.z,s.w},a.block.fall.y); } if (below_.step(near,t,seconds-belowAt_)) dirty=true; belowAt_=seconds; t=below_.now; }
+              a.block.ground={t[0],t[1],t[2],0}; if (herd && herd->body()==int(i)) herd->bounce={t[0],t[1],t[2]}; }
             if (b.look==Body::Hole || b.look==Body::Place) { x.seen=false; continue; }
             if (craft) { const auto& c=x.soil ? *x.soil : float3{b.color[0],b.color[1],b.color[2]}; craft->under(int(i),a.block,x.airy,c); if (int(i)==near && x.airy) craft->foot(near,f,a.block.foot); }
             if (px>14 && b.look==Body::Giant) need(int(i),1);
