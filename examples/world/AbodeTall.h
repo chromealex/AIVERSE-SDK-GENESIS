@@ -12,7 +12,7 @@
 // GIVEN(verna-stores): one house in five holds what needs no day: stores, works, what is grown under lamps; one in twenty-five a hall. Every house is of its own year.
 #include "AbodeCarpet.h"
 #include "AbodeTallGrown.h"
-#include "Rise.h"
+#include "../../src/Rise.h"
 
 namespace genesis::world::abode {
 
