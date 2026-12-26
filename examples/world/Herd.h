@@ -148,7 +148,7 @@ public:
     bool lies(int kind) const { return kinds_[std::size_t(kind)]->moves.lies(); }
     double long_(int kind) const { return kinds_[std::size_t(kind)]->length; }
     double tall(int kind) const { return kinds_[std::size_t(kind)]->top; }
-    /// The animals of one body for the next frame; up to kMost of them, nearest first.
+    /// The animals of one body for the next frame; up to kMost of them, half as many on a phone, nearest first.
     void show(int body, std::vector<Beast> all) { body_=body; all_=std::move(all); std::erase_if(all_,[&](const Beast& b) { return !alive(b.kind); }); for (const auto& b:all_) need(b.kind); }
     int drawn() const { return int(rows_); }
     /// Skeletons put together since the start, for herd_pace.cpp.
@@ -213,10 +213,11 @@ public:
             seen.push_back({int(i),p.level,d,p.turn>0 ? std::max(1-p.turn,.001f) : faint}); if (p.turn>0) seen.push_back({int(i),p.before,d,-std::max(1-p.turn,.001f)});
         }
         fills_=large>(fills_ ? .22f : .28f);
-        // Too many for the texture: the smallest fade, a little sooner every frame.
-        least_=std::clamp(least_*(seen.size()>std::size_t(kMost)*9/10 ? 1.03f : seen.size()<std::size_t(kMost)*7/10 ? .99f : 1.f),kFaint,12.f);
+        // Too many for the texture, or for a phone: the smallest fade, a little sooner every frame.
+        const std::size_t most=std::size_t(air_.phone ? kMost/2 : kMost);
+        least_=std::clamp(least_*(seen.size()>most*9/10 ? 1.03f : seen.size()<most*7/10 ? .99f : 1.f),kFaint,12.f);
         std::sort(seen.begin(),seen.end(),[](const Seen& a, const Seen& b) { return a.far<b.far; });
-        if (seen.size()>std::size_t(kMost)) seen.resize(std::size_t(kMost));
+        if (seen.size()>most) seen.resize(most);
         // One draw takes neighbouring rows: sorted by kind and copy.
         std::stable_sort(seen.begin(),seen.end(),[&](const Seen& a, const Seen& b) { const int x=all_[std::size_t(a.beast)].kind*kCopies+a.level, y=all_[std::size_t(b.beast)].kind*kCopies+b.level; return x<y; });
         for (const auto& s:seen) {
