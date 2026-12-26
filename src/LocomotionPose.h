@@ -98,6 +98,18 @@ inline Motion step(const Body& b, const Frame& f, const World& w, Gait g, bool h
     if (best.miss<m.miss) m=best; if (!held && m.miss>.1*h) m.can=false; return m; }
 inline Motion step(const Body& b, const Frame& f, const World& w, double speed) { return step(b,f,w,search(f,w,speed)); }
 
+/// A leap on the spot, over and over: it lets itself down on its legs, pushes till they are where they stand at rest, flies as its weight says, gives way under the landing as deep as it had crouched, and stands up.
+// GIVEN(leap-share): for pleasure it leaps with seven tenths of the speed its legs can give it, crouches by a quarter of its hip height, draws its feet up by a tenth of it and stands for a third of a second's fall between two leaps; by its mood and the fatigue of its legs.
+inline Motion leap(const Body& b, const Frame& f, const World& w, const Leap& can) {
+    const double v=.7*can.off; Motion m=detail::still(b,1,0); m.can=can.can && f.legs>1 && v>0; if (!m.can) return m; const auto limbs=detail::limbs(b,f); double h=1e30; for (const auto& l:limbs) h=std::min(h,l.h);
+    // As deep as the joints let every foot stay where it stands.
+    std::vector<Turn> now(b.rods.size()); std::vector<Placed> at; const auto stays=[&](double low, bool keep) { auto t=now; detail::whole(b,{0,-low,0},0,t,at); double miss=0; for (const auto& l:limbs) miss=std::max(miss,detail::reach(b,l,l.foot,t,at)); if (keep) now=t; return miss<.03*h; }; double deep=.25*h; while (deep>.04*h && !stays(deep,false)) deep*=.8; if (deep<=.04*h) { m.can=false; return m; }
+    const double sinks=2.2*std::sqrt(2*deep/w.g), push=2*deep/v, flies=2*v/w.g, rests=.33*std::sqrt(2*h/w.g)+.1; const double ends[]{sinks,sinks+push,sinks+push+flies,sinks+2*push+flies,2*sinks+2*push+flies}; m.seconds=ends[4]+rests;
+    for (int k=0;k<kKeys;++k) { const double t=m.seconds*k/kKeys; double y=0, tuck=0; const auto ease=[](double x) { return x*x*(3-2*x); };
+        if (t<ends[0]) y=-deep*ease(t/sinks); else if (t<ends[1]) { const double x=(t-ends[0])/push; y=-deep*(1-x*x); } else if (t<ends[2]) { const double x=t-ends[1]; y=v*x-.5*w.g*x*x; tuck=.1*h*std::sin(kPi*x/flies); } else if (t<ends[3]) { const double x=1-(t-ends[2])/push; y=-deep*(1-x*x); } else if (t<ends[4]) y=-deep*(1-ease((t-ends[3])/sinks));
+        const bool up=t>=ends[1] && t<ends[2]; m.root[std::size_t(k)]={0,y,0}; detail::whole(b,m.root[std::size_t(k)],0,now,at); for (const auto& l:limbs) { const double miss=detail::reach(b,l,l.foot+V{0,up ? y+tuck : 0,0},now,at); if (!up) m.miss=std::max(m.miss,miss); } m.key[std::size_t(k)]=now; }
+    return m; }
+
 /// Wings, or fins that beat like them: down and up through what the joint and the speed ask for, turned to the air on the way; the outer joints fold as the wing goes up.
 // GIVEN(wing-turn): the wing turns by a third of a radian and its outer joints fold by half of what they can; by the flow round the wing.
 inline Motion flap(const Body& b, const Frame& f, double speed, bool water) {

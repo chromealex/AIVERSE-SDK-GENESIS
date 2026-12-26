@@ -89,15 +89,15 @@ struct Reader {
         std::vector<locomotion::Placed> at; for (int k=0;k<creature::kKeys;++k) { locomotion::place(pose ? pose->body : b,m,m.seconds*k/creature::kKeys,at); if (pose) for (std::size_t i=0;i<at.size();++i) at[i].turn=locomotion::detail::times(at[i].turn,pose->turn[i]); std::vector<creature::Q> whole(f.bones.size()); const auto K=std::size_t(k); for (std::size_t i=0;i<whole.size();++i) { const int r=rod[i], up=f.bones[i].parent; const creature::Q own=of_(at[std::size_t(r)].turn); const int n=int(of[std::size_t(r)].size()); const int from=parent[std::size_t(r)]; whole[i]=from<0 || n==1 ? own : between_(of_(at[std::size_t(from)].turn),own,double(part[i])/n); t.turns[i][K]=up<0 ? whole[i] : creature::back(whole[std::size_t(up)])*whole[i]; }
             const int r=rod[0]; t.root[K]=vec(turned[std::size_t(r)] ? at[std::size_t(r)].b : at[std::size_t(r)].a)-f.bones[0].a; }
         f.told.push_back(std::move(t)); }
-    void moves(const locomotion::World& w) {
+    void moves(const locomotion::World& w, bool leaps) {
         namespace lo=locomotion; const soma::Body strong=lo::fibred(b); const lo::Poise up=lo::poised(strong,w); const lo::Frame q=lo::exact(strong), p=lo::exact(up.body); const auto way=lo::quick(q,w); const bool wet=b.life.water>.5; bool goes=false; const auto say=[&](const char* name, const lo::Motion& m, double speed, bool main, const lo::Poise* pose=nullptr) { if (!m.can || speed<=0) return; if (main && !goes) { goes=true; f.speed=speed; tell("Walk",m,pose); } if (std::string_view(name)!="Walk") tell(name,m,pose); };
-        if (const auto g=lo::stroll(p,w);p.even && g.can && g.speed>0) { say("Walk",lo::step(up.body,p,w,g),g.speed,!wet,&up); if (!wet) if (const auto fast=lo::run(p,w,g);fast.can) say("Run",lo::step(up.body,p,w,fast),fast.speed,false,&up); } if (way.swim.can && way.swim.speed>0) say("Swim",lo::swim(b,q,w,way.swim.speed),way.swim.speed,wet); if (way.crawl.can && way.crawl.speed>0) say("Walk",lo::crawl(b,q,way.crawl.speed),way.crawl.speed,true);
+        if (const auto g=lo::stroll(p,w);p.even && g.can && g.speed>0) { say("Walk",lo::step(up.body,p,w,g),g.speed,!wet,&up); if (!wet) if (const auto fast=lo::run(p,w,g);fast.can) say("Run",lo::step(up.body,p,w,fast),fast.speed,false,&up); } if (leaps && p.even && !wet) if (const auto m=lo::leap(up.body,p,w,lo::leaps(p,w));m.can) tell("Leap",m,&up); if (way.swim.can && way.swim.speed>0) say("Swim",lo::swim(b,q,w,way.swim.speed),way.swim.speed,wet); if (way.crawl.can && way.crawl.speed>0) say("Walk",lo::crawl(b,q,way.crawl.speed),way.crawl.speed,true);
         if (way.fly.can && way.fly.speed>0) { f.flies=true; auto m=lo::fly(b,q,way.fly.speed); if (m.can) { tell("Fly",m); for (auto& k:m.key) k=m.key[0]; for (auto& r:m.root) r={}; m.seconds=4; } }
     }
 };
 } // namespace detail
 
-/// What the scene draws of a grown body, with its gait where it has legs that carry it.
-inline Form form(const soma::Body& grown, const locomotion::World& w={}) { if (const auto e=soma::wrong(grown);!e.empty()) throw std::invalid_argument("body: "+e); const auto b=detail::centred(grown); detail::Reader r(b); r.pull=w.g; r.root(); r.bones(); r.organs(); skeleton::headed(r.f,b); limbs::shape(r.f,b,r.of,r.finger); r.looks(); r.moves(w); return std::move(r.f); }
+/// What the scene draws of a grown body, with its gait where it has legs that carry it. leaps: with a leap on the spot as well, for those who play.
+inline Form form(const soma::Body& grown, const locomotion::World& w={}, bool leaps=false) { if (const auto e=soma::wrong(grown);!e.empty()) throw std::invalid_argument("body: "+e); const auto b=detail::centred(grown); detail::Reader r(b); r.pull=w.g; r.root(); r.bones(); r.organs(); skeleton::headed(r.f,b); limbs::shape(r.f,b,r.of,r.finger); r.looks(); r.moves(w,leaps); return std::move(r.f); }
 
 } // namespace aiverse::genesis::integument

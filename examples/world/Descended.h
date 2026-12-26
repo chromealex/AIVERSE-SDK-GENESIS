@@ -108,6 +108,6 @@ inline G::Made clad(const Lineage& l, const Lineage::Kind& k, const G::Form& for
 inline Whole whole(const Lineage& l, int i, int size) {
     const auto* b=l.body(i); if (!b) throw std::out_of_range("no such body"); const auto folk=std::find_if(l.kinds.begin(),l.kinds.end(),[](const auto& q) { return q.folk; });
     auto k=i<kGuise ? l.kinds[std::size_t(i)] : folk!=l.kinds.end() ? *folk : Lineage::Kind{}; k.body=*b; if (!k.folk) return grown(k.body,l.world,size);      // men and women, old and young are sewn for alike, each to its own measures
-    const auto form=paced(G::form(k.body,l.world),k.speed); Whole o; auto m=clad(l,k,form,size); o.skin=G::paint(m,form,size); o.glb=C::glb(m.body); return o; }
+    const auto form=paced(G::form(k.body,l.world,k.folk),k.speed); Whole o; auto m=clad(l,k,form,size); o.skin=G::paint(m,form,size); o.glb=C::glb(m.body); return o; }
 
 } // namespace genesis::world::made
