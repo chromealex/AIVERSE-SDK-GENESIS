@@ -35,7 +35,7 @@ inline int band(double v) { return std::clamp(int(std::lround(v)),12,60); }
 /// Those that stand as we do. A hunter of big prey lives on meat where it is cold, who lives by leaves on plants; who runs over open land has many about him, who hides by night or in holes has few.
 inline kindred::Traits traits(const bestiary::Input& in, const upright::Shape& u) {
     using namespace detail; auto t=begun(in,u.seed); if (!u.present) { t.present=false; t.no=u.no==upright::No::young ? kindred::No::young : kindred::No::never; return t; } const auto& l=u.life;
-    t.heightM=u.heightM; t.massKg=u.massKg; t.girth=u.girth; t.limbs=u.arm/.44; t.headM=u.head*u.heightM; t.fingers=u.fingers; t.day=l.night<.5; t.fur=u.coat; t.dark=u.dark; t.snout=u.muzzle; t.forebear=l.fly>.99 ? "flyer" : l.swim>.5 ? "swimmer" : l.climb>.55 ? "climber" : l.dig>.55 ? "digger" : "walker";
+    t.heightM=u.heightM; t.massKg=u.massKg; t.girth=u.girth; t.limbs=u.arm/.44; t.headM=u.head*u.heightM; t.fingers=u.fingers; t.day=l.night<.5; t.fur=u.coat; t.dark=u.dark; t.snout=u.muzzle; t.eyes=u.eyes; t.forebear=l.fly>.99 ? "flyer" : l.swim>.5 ? "swimmer" : l.climb>.55 ? "climber" : l.dig>.55 ? "digger" : "walker";
     t.food=l.hunt>.5 ? (u.cold>.4 ? kindred::Food::meat : kindred::Food::mixed) : l.browse>.6 ? kindred::Food::plants : kindred::Food::mixed; t.band=band(40*(1+.20*l.run+.10*l.browse-.25*l.night-.20*l.dig)); t.fire=minds::craft(in.planet,minds::Home::land,in.starK).heat==minds::Heat::fire;
     lives(t,u.cold,roll(u.seed,.92,1.12),.45*std::sqrt(9.80665*std::max(.1,t.gravity)*u.hip*u.heightM)); return t;
 }
@@ -52,7 +52,7 @@ inline kindred::Traits traits(const bestiary::Input& in, const minds::Shape& m) 
     using namespace detail; auto t=begun(in,m.seed); if (!m.present) { t.present=false; t.no=m.no==upright::No::young ? kindred::No::young : kindred::No::never; return t; } const auto& w=m.ways; const double cold=ramp(14,-4,t.warmC);
     t.heightM=m.heightM; t.massKg=m.massKg; t.limbs=m.arm/.44; t.headM=2*m.dome*m.heightM; t.fingers=m.tips; t.warmBlooded=std::max(w.herd,w.wing)>.99; t.forebear=w.sea>.99 ? "swimmer" : w.ring>.99 ? "radial" : w.herd>.99 ? "grazer" : w.hard>.99 ? "crawler" : w.crawl>.99 ? "serpent" : w.wing>.99 ? "flyer" : w.root>.99 ? "rooted" : w.bag>.99 ? "floater" : w.mat>.99 ? "mat" : "swarm";
     t.food=std::max(w.herd,w.root)>.99 ? kindred::Food::plants : kindred::Food::mixed; t.band=band(w.swarm>.99 ? 60 : w.herd>.99 ? 48 : w.wing>.99 ? 44 : w.hard>.99 ? 34 : w.ring>.99 ? 36 : w.bag>.99 ? 32 : w.root>.99 ? 40 : 24); t.fire=m.craft.heat==minds::Heat::fire;
-    t.rooted=m.still; const double real=t.gravity; if (m.home==minds::Home::seabed || m.home==minds::Home::ice) t.gravity=std::max(.1,.25*real); minded(t,m,cold,roll(m.seed,.92,1.12)); t.gravity=real; return t;      // water bears three quarters of a body and of its load
+    t.rooted=m.still; t.eyes=m.eyes; t.drums=m.drums>0; t.feels=m.electric; const double real=t.gravity; if (m.home==minds::Home::seabed || m.home==minds::Home::ice) t.gravity=std::max(.1,.25*real); minded(t,m,cold,roll(m.seed,.92,1.12)); t.gravity=real; return t;      // water bears three quarters of a body and of its load
 }
 
 /// Whether of() needs the beasts of the planet: those nothing like us descend from them.
