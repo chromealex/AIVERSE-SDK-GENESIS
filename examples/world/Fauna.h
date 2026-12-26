@@ -112,7 +112,7 @@ public:
             if (k.flies()) rise(*h,k,std::min(pace,.1),height);
             for (One& m:h->all) {
                 moult(*h,m); const int model=modelOf(m); if (model<0) continue;
-                Beast b; b.id=m.id; b.kind=model; b.dir=at(*h,m.x,m.y); b.heading=m.yaw; b.phase=m.phase; b.size=m.size; b.was=m.was; b.act=m.act; b.blend=float(m.blend); b.gape=float(m.own.gape); b.curl=float(smooth(m.own.ride.curl)); b.rolled=m.own.ride.rolled/std::max(.01f,m.size); b.butts=float(m.own.butts); b.cry=m.own.cry; b.force=m.own.force; b.why=std::uint8_t(m.own.why); b.voice=float(m.own.voice); b.rooted=k.rooted(); b.low=b.rooted && k.tall<k.length*.6; for (int c=0;c<3;++c) b.tint[c]=m.tint*(m.form<0 ? 1 : kinds_[std::size_t(m.kind)].forms[std::size_t(m.form)].tint[c]);
+                Beast b; b.id=m.id; b.kind=model; b.dir=at(*h,m.x,m.y); b.heading=m.yaw; b.phase=m.phase; b.size=m.size; b.was=m.was; b.act=m.act; b.blend=float(m.blend); b.gape=float(m.own.gape); b.curl=float(smooth(m.own.ride.curl)); b.rolled=m.own.ride.rolled/std::max(.01f,m.size); b.butts=float(m.own.butts); b.cry=m.own.cry; b.force=m.own.force; b.why=std::uint8_t(m.own.why); b.voice=float(m.own.voice); b.rooted=k.rooted(); if (!b.rooted) b.dirt=h->dirt; b.low=b.rooted && k.tall<k.length*.6; for (int c=0;c<3;++c) b.tint[c]=m.tint*(m.form<0 ? 1 : kinds_[std::size_t(m.kind)].forms[std::size_t(m.form)].tint[c]);
                 if (k.rooted()) {       // a grove is seen less far than its height would let it: there each body grows out of the ground at its own distance, none springs up
                     const double far=h->small ? std::min(k.sight,kFew) : k.sight, end=far*(.62+.38*double(m.id*2654435761u>>8&1023)/1023), w=std::clamp((end-h->far)/(far*.3),0.0,1.0); if (w<.02) continue; b.size*=float(w*w*(3-2*w)); }
                 if (k.flies()) { b.flies=true; b.high=m.high; if (h->out>=0 && h->out<1) { double under=h->base; height(b.dir,under); b.high=under+(m.high-under)*h->out*h->out-k.tall*(1-h->out); } b.lift=std::max(1.5,b.high-h->base); }
@@ -186,7 +186,7 @@ public:
 
 private:
     struct One { std::uint32_t id=0; int kind=0, form=-1; double x=0, y=0, yaw=0, toX=0, toY=0, phase=0, left=0, blend=1, beat=1, lift=0, round=30, high=-1e30, climb=0, over=0, pass=0; float size=1, tint=1; Deed was=Deed::Stand, act=Deed::Stand; Habits::Own own; };
-    struct Flock { bool awake=false, tight=false, warned=false; double hush=8, ear=0, courts=.4; int season=1; Habits::Band bands[2]; bool hangs=false, small=false; Vec over; double calm=0; int kind=0, guests=-1; Vec dir, e, n; double base=0, room=1, reach=130, face=0, goalX=0, goalY=0, wait=30, far=0, owed=0, low=0, top=0, wide=1, out=-1; std::uint32_t dice=1, turn=0; std::vector<One> all; std::vector<Stand> others; double extent=1e4; Rocks rocks; mutable std::vector<Rocks::One> seen; std::uint64_t laid=0;
+    struct Flock { bool awake=false, tight=false, warned=false; double hush=8, ear=0, courts=.4; int season=1; Dirt dirt; Habits::Band bands[2]; bool hangs=false, small=false; Vec over; double calm=0; int kind=0, guests=-1; Vec dir, e, n; double base=0, room=1, reach=130, face=0, goalX=0, goalY=0, wait=30, far=0, owed=0, low=0, top=0, wide=1, out=-1; std::uint32_t dice=1, turn=0; std::vector<One> all; std::vector<Stand> others; double extent=1e4; Rocks rocks; mutable std::vector<Rocks::One> seen; std::uint64_t laid=0;
         double roll() { dice^=dice<<13; dice^=dice>>17; dice^=dice<<5; return double(dice>>8)/16777216.0; } };
     struct Host { Vec place; bool set=false; std::unique_ptr<Flock> flock; };
     struct Cell { Site site; bool here=false; std::uint64_t seen=0; std::unique_ptr<Flock> flocks[3]; };
@@ -228,7 +228,7 @@ private:
     std::unique_ptr<Flock> flock(const planet::Tile& t, const Site& s, int slot, int who=-1, bool small=false) {
         const int i=who<0 ? pick(t,s,slot) : who; if (i<0) return nullptr;
         const Kind& k=kinds_[std::size_t(i)]; auto h=std::make_unique<Flock>(); h->kind=i; h->dice=dice(t,slot)^0x9e3779b9u; if (!h->dice) h->dice=1; for (int j=0;j<4;++j) h->roll();
-        h->dir=faunaSpot(t); if (summer) h->season=summer(h->dir)<0 ? -1 : 1; h->low=k.low; h->top=k.top; if (roostsIn(k,t)) { h->dir=planet::direction(k.roost[0],k.roost[1]); h->low=k.above[0]; h->top=k.above[1]; h->wide=4; h->hangs=true; h->over=h->dir; }
+        h->dir=faunaSpot(t); if (s.soil[0]+s.soil[1]+s.soil[2]) { auto& o=h->dirt; o.known=true; o.seed=dice(t,slot); for (int c=0;c<3;++c) o.rgb[c]=float(s.soil[c]*s.soil[c])/65025; o.sand=s.sand/255.f; o.grass=s.grass/255.f; o.shore=s.shore/255.f; o.snow=s.ice/255.f; } if (summer) h->season=summer(h->dir)<0 ? -1 : 1; h->low=k.low; h->top=k.top; if (roostsIn(k,t)) { h->dir=planet::direction(k.roost[0],k.roost[1]); h->low=k.above[0]; h->top=k.above[1]; h->wide=4; h->hangs=true; h->over=h->dir; }
         h->e=planet::normalize(planet::cross(std::fabs(h->dir.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},h->dir)); h->n=planet::cross(h->dir,h->e); h->base=s.height;
         int n=k.least+int(h->roll()*(k.most-k.least+1)), guests=0; if (small) n=std::clamp(int(std::lround(n*(.25+.35*h->roll()))),1,6);
         // Some herds graze together with others of the same land.

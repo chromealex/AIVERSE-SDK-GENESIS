@@ -9,6 +9,7 @@
 //   auto c=std::make_unique<Cities>(earth, renderer, [&](int body) { return &views[body].air; });
 //   c->ask=[](Cities::Wish w) { ... };      the page answers with world(), raster() and give()
 //   c->known(cells);                        z14 cells that lie ready on the site; others are asked for only close to the ground
+#include "Hearing.h"
 #include "Etc.h"
 #include "People.h"
 #include "Street.h"
@@ -384,6 +385,12 @@ public:
             const auto bind=[&] { bindSun(renderer_); air->bind(dev,1); light_.bind(dev,6,7); }; const auto folk=[&] { bindSun(renderer_); air->bind(dev,1); light_.bind(dev,5,6); }; street_.draw(dev,f,Street::Under,&shared_,sizeof shared_,bind); street_.draw(dev,f,Street::Solid,&shared_,sizeof shared_,bind); people_.draw(dev,f,false,&shared_,sizeof shared_,folk); street_.draw(dev,f,Street::Sparks,nullptr,0,bind);
         }
     }
+    /// What is heard of the cars that drive here: 6, name, where from the eye, length, speed: the nearest few within a hundred metres; 7: all others together. put: as World::sources() has it.
+    template <class F> void heard(Vec eye, int few, F&& put) const {
+        if (!street_.ready()) return; struct Near { double metres; town::Drivers::Pose p; Vec d; }; std::vector<Near> near; hearing::Streets rest; const auto loud=[](const auto& p) { return hearing::car(p.speed,p.length>7); };
+        drivers_.each([&](const town::Drivers::Pose& p) { const Vec d=p.at+p.up*.5-eye; const double metres=planet::length(d); if (metres>1500) return; if (metres<100) near.push_back({metres,p,d}); else rest.add(d,loud(p)); });
+        std::sort(near.begin(),near.end(),[](const Near& a, const Near& b) { return a.metres<b.metres; }); for (std::size_t i=0;i<near.size();++i) { const auto& n=near[i]; if (i<std::size_t(few)) put(6,n.p.name,n.d,n.p.length,n.p.speed,1); else rest.add(n.d,loud(n.p)); }
+        if (rest.loud()>25) put(7,0,rest.at(),rest.loud(),0,1); }
     /// The lamps of the traffic beyond the cars that are driven one by one: they go by the clock along the lanes of the main streets.
     void flow(gfx::Device& dev, const Frame& f, const Air& air) {
         const auto up=f.toSceneAxis(planet::normalize(f.eye)); const double t=std::clamp((.05-(up.x*f.sun.x+up.y*f.sun.y+up.z*f.sun.z))/.12,0.,1.), dusk=t*t*(3-2*t); if (dusk<=0 || f.altitude>9500) return; bool on=false;
