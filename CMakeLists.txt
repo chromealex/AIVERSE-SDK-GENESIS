@@ -1432,6 +1432,10 @@ add_executable(goods tests/Goods.cpp)
 add_test(NAME goods COMMAND goods)
 add_executable(carriage tests/Carriage.cpp)
 add_test(NAME carriage COMMAND carriage)
+# What a people rides in its towns, and that nobody is made to fly (src/Ride.h, src/RideOf.h, docs/ride.md).
+add_executable(ride tests/Ride.cpp)
+target_link_libraries(ride PRIVATE Threads::Threads)
+add_test(NAME ride COMMAND ride)
 add_executable(devise tests/Devise.cpp)
 add_test(NAME devise COMMAND devise)
 # Clocks, reckoning and things that mind themselves, out of physics (src/Automat.h, docs/automat.md).

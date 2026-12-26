@@ -93,6 +93,7 @@ Labels:
 | Metal from asteroids: whether it pays a people, and what it does it with | `src/Skymetal.h` | experimental | [skymetal.md](skymetal.md) *RU* |
 | Engines a people comes to by itself, chemical and not, and their fuels | `src/Thrust.h`, `src/Fuels.h` | experimental | [engines.md](engines.md) *RU* |
 | Ways off a planet, put together out of parts | `src/Upways.h`, `src/Fuels.h` | experimental | [upways.md](upways.md) *RU* |
+| What a people rides in its towns: seats, pace, blades, wings, tubes and how many fly | `src/Ride.h`, `src/RideOf.h` | experimental | [ride.md](ride.md) *RU* |
 | Tools, clothes and carriage a people comes to by itself | `src/Goods.h`, `src/Carriage.h` | experimental | [goods.md](goods.md) *RU* |
 | Devices out of mechanics alone, and what a people can do in a year | `src/Devise.h` | experimental | [devise.md](devise.md) *RU* |
 | Clocks, reckoning machines and things that mind themselves, out of physics | `src/Automat.h`, `src/Mind.h` | experimental | [automat.md](automat.md) *RU* |
