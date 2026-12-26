@@ -59,6 +59,7 @@ Labels:
 | How a people leaves its planet and how large its ships grow | `src/Ascent.h`, `src/Vessel.h`, `src/Outpost.h` | experimental | [spaceflight.md](spaceflight.md) |
 | From star to star slower than light, and the wave of a people over the galaxy | `src/Starflight.h`, `src/Diaspora.h` | experimental | [starfaring.md](starfaring.md) |
 | The look of its houses and towns, from huts to a city over a whole planet | `examples/world/Abodes.h` | experimental | [folk-houses.md](folk-houses.md) *RU* |
+| Where the houses of a town stand: streets, places, paths, fields | `examples/world/Lots.h` | experimental | [lots.md](lots.md) *RU* |
 | Everyday life of a settlement: a day for everybody, carriers, smoke, sounds, all of it in the viewer | `examples/world/Settlers.h` | experimental | [town-life.md](town-life.md) *RU* |
 | What houses are built of: rock, earth, plants, ores and paints of the planet itself | `src/Fabric.h`, `examples/world/AbodeFabric.h` | experimental | [building-stuffs.md](building-stuffs.md) |
 | What the pieces of a wall measure and what weather and years do to them | `src/Wear.h` | experimental | [wear.md](wear.md) *RU* |
@@ -77,6 +78,7 @@ Labels:
 | Every user has peoples of their own: one seed, and in which order it is reckoned in the browser | `src/Own.h`, `src/Kinfolk.h` | experimental | [own.md](own.md) *RU* |
 | Houses of any outline, for any body | `src/Hollows.h` | experimental | [hollows.md](hollows.md) *RU* |
 | What stands in a house: beds, seats, work, stores, fire, light | `src/Things.h` | experimental | [things.md](things.md) *RU* |
+| The light on the ways of a settlement, or none | `src/Lamps.h` | experimental | [lamps.md](lamps.md) *RU* |
 | What a town builds together: hall, holy place, workshop, market, stores, byres, quay, mill, wall, each out of its deed | `src/Commons.h` | experimental | [commons.md](commons.md) *RU* |
 | Houses of one skin, and the air that goes through them | `src/Shells.h`, `src/Breath.h` | experimental | [shells.md](shells.md) *RU* |
 | Holes in a shell, by the body and the senses | `src/Openings.h` | experimental | [openings.md](openings.md) *RU* |
