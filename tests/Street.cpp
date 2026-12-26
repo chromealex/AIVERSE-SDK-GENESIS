@@ -1,0 +1,24 @@
+// What stands in the street (src/Street.h, src/StreetCast.h): each is there because it pays, nothing stands in another thing, what is not needed goes, and a file gives it back.
+#include "../src/StreetCast.h"
+#include "../tools/world/peoples_table.h"
+#include <cstdio>
+#include <string>
+using namespace aiverse::genesis; using street::What; namespace gm=genesis::world::mass;
+int main(int argc, char** argv) {
+    int bad=0; const auto check=[&](bool ok, const std::string& who, const char* what, double v=0) { if (!ok) { std::printf("%s: %s, %g\n",who.c_str(),what,v); ++bad; } }; const bool show=argc>1;
+    for (const char* id:{"earth","aera","lethe","crawlers","reefers","floaters"}) for (const auto& r:peoples::rows()) if (std::string(r.id)==id) {
+        const auto h=peoples::settle(r,7,300); if (h.kept.plan.all.empty()) { check(false,id,"no house"); continue; } things::Limbs l; l.legs=r.legs; l.crust=r.crust; const auto p=things::people(h.site,l);
+        const auto of=[](const std::vector<street::Group>& all, What k) { for (const auto& g:all) if (g.what==k) return g; street::Group none; none.count=0; return none; }; const auto town=[&](double n) { street::Crowd c; c.people=n; c.household=std::max(1,p.life.heads); c.open={{n*20,n*15,2}}; return c; };
+        for (double n:{40.,400.,8000.}) { const auto c=town(n); const auto all=street::street(p,c,3), twice=street::street(p,c,3); if (p.who.moves==hollows::Moves::Floats) { check(all.empty(),id,"who hangs in the air leaves things on the ground"); continue; } check(!all.empty() && all.size()==twice.size(),id,"nothing, or not the same twice");
+            for (std::size_t i=0;i<all.size();++i) { const auto& g=all[i]; const auto up=street::raised(g,p,5); check(up.good(),id,"poles or sheets are broken"); check(g.saves>0 && g.count>0 && std::isfinite(g.saves+g.roundM+g.trodM) && g.roundM<60,id,"no size",g.roundM); check(!street::told(g).empty() && !street::because(g,true).empty(),id,"no reason told"); if (show) std::printf("%s %.0f: %s\n    %s\n",id,n,street::told(g,true).c_str(),street::because(g,true).c_str());
+                std::vector<std::uint8_t> o, again; up.write(o); street::raised(twice[i],p,5).write(again); check(o==again,id,"not the same bytes twice"); std::size_t at=0; gm::Raised two; check(two.read(o.data(),o.size(),at) && at==o.size(),id,"what was written cannot be read"); const std::size_t tri=up.skin.face.size()+up.mesh(5).size()/3; check(tri<9000,id,"triangles",double(tri));
+                double sum=0; for (const auto& f:up.skin.face) { const auto &a=up.skin.p[f.v[0]], &b=up.skin.p[f.v[1]], &q=up.skin.p[f.v[2]]; sum+=(double(a[0])*(double(b[1])*q[2]-double(b[2])*q[1])-double(a[1])*(double(b[0])*q[2]-double(b[2])*q[0])+double(a[2])*(double(b[0])*q[1]-double(b[1])*q[0]))/6; } check(up.skin.face.empty() || sum>0,id,"turned things are inside out",sum);
+                // Tables stand apart, and those who sell reach theirs.
+                for (std::size_t a=0;a<g.all.size();++a) for (std::size_t b=a+1;b<g.all.size();++b) if (g.all[a].look==street::Look::Table && g.all[b].look==street::Look::Table) check(std::fabs(g.all[a].x-g.all[b].x)>.98*g.all[a].l || std::fabs(g.all[a].y-g.all[b].y)>g.all[a].w+p.who.wideM,id,"tables in one another"); } }
+        if (p.who.moves==hollows::Moves::Floats) continue;
+        // What is not needed goes; what is dearer is rarer.
+        const auto big=town(4000); auto net=big; net.net=true; check(of(street::street(p,net,1),What::Shaft).count==0,id,"shafts where water comes by pipe"); if (p.sea) check(of(street::street(p,big,1),What::Shaft).count==0,id,"shafts under water"); else { auto deep=p, near_=p; near_.at.place.waterM=4; deep.at.place.waterM=40; near_.at.place.waterKm=deep.at.place.waterKm=1; const int A=of(street::street(near_,big,1),What::Shaft).count, B=of(street::street(deep,big,1),What::Shaft).count; check(A>2*B,id,"as many deep shafts as shallow ones",B); deep=near_; near_.at.place.waterKm=.03; check(of(street::street(near_,big,1),What::Shaft).saves<.5*of(street::street(deep,big,1),What::Shaft).saves,id,"a shaft beside a stream pays as well"); }
+        check(of(street::street(p,town(60),1),What::Swap).count==0,id,"a market where all know each other"); check(of(street::street(p,big,1),What::Swap).count>0,id,"no market in a town"); auto wheels=p; wheels.at.time.carryKg=40*p.at.body.loadKg; check(of(street::street(wheels,town(400),1),What::Swap).everyDays>of(street::street(p,town(400),1),What::Swap).everyDays || of(street::street(wheels,town(400),1),What::Swap).count==0,id,"with wheels as many days of market as without");
+        auto cold=p; cold.at.place.warmC-=20; check(of(street::street(cold,big,1),What::Heap).tell[3]>of(street::street(p,big,1),What::Heap).tell[3],id,"in the cold it rots as fast"); auto on=p; on.at.time.stay=.1; check(street::street(on,big,1).empty(),id,"who goes on leaves a street"); }
+    std::puts(bad ? "FAILED" : "ok"); return bad!=0;
+}
