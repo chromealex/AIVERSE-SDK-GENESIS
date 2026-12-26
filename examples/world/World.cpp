@@ -2432,13 +2432,13 @@ public:
     bool tight_=false;      // a phone in the film: the ground has less room
     void aside(int k) { if (cosmos.on() && k!=aside_) { aside_=k; behind_=0; turn_=0; every_=3; dirty=true; } }
     /// The film stands, or waits for the place: nobody sees a late picture, so the place gets every second one. While it plays the pictures behind it may take a quarter of the time:
-    /// where one costs much they come less often. short_ and long_: the quickest and the slowest picture since the last one behind, ms.
+    /// where one costs much they come less often, down to one in twenty. short_ and long_: the quickest and the slowest picture since the last one behind, ms.
     bool paused_=false, titled_=false; int every_=3;      // titled_: the words before the film stand on a black screen
     double short_=1e9, long_=0;
     bool behind(double gap) {
         if (gap>0 && gap<1500) { short_=std::min(short_,gap); long_=std::max(long_,gap); }
         if (++turn_<(paused_ ? 2 : every_)) return false;
-        if (long_>0) every_=std::clamp(int(std::lround((every_+3*(long_-short_)/std::max(short_,4.))/2)),3,12); turn_=0; short_=1e9; long_=0; return true;
+        if (long_>0) every_=std::clamp(int(std::lround((every_+3*(long_-short_)/std::max(short_,4.))/2)),3,20); turn_=0; short_=1e9; long_=0; return true;
     }
     /// The history of the Universe comes or goes; what the common scene holds stays as it is.
     // ---- the halls under the icefall of an icy planet of our own (Hoar.h): from the foot of the ice in through its mouth, and out there again
@@ -2833,7 +2833,10 @@ public:
         if (!lean && !pits && (aside_ || (frames>240 && !course.moving())) && !ground.warming()) holes.prepare(*dev,Holes::Quality{},3);
         const double real=std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
         wall=std::fabs(real-wall-dt)>.5 ? real : wall+dt+(real-wall-dt)*.05;       // the true time without the trembling of the page
-        const int allW=dev->framebufferWidth(), allH=dev->framebufferHeight(); const double less=(lean ? tempo.scale() : 1)*(cosmos.on() && aside_==1 ? .5 : 1);       // PRISMA gives a computer its pixels back, a phone only stretches
+        const int allW=dev->framebufferWidth(), allH=dev->framebufferHeight(); const double full=(lean ? tempo.scale() : 1)*(cosmos.on() && aside_==1 ? .5 : 1);       // PRISMA gives a computer its pixels back, a phone only stretches
+        // Behind the playing film a computer draws the next place small, a sixteenth of the points, for the picture that is seen has the card first. Everything is chosen as for the full size all the same (shrunk): tiles, trees, single grains and their
+        // programs. The words before the film stand on a black screen, there it is drawn in full, and so the last pass onto the canvas has drawn once as well.
+        const bool small=!lean && cosmos.on() && aside_ && aside_!=2 && !titled_ && !paused_; const double less=small ? .25 : full, shrunk=full/less; VolumePass::part=1/shrunk;
         const int outW=std::max(1,int(std::lround(allW*less))), outH=std::max(1,int(std::lround(allH*less))); int w=outW, h=outH;     // from the light on w and h are what is drawn, a part of the picture where the card is busy
         hurry(dt); worlds.date=jd;
         {   // A flight waits far from a world whose ground is not there yet.
@@ -2967,7 +2970,7 @@ public:
         const float3 cx=toScene(e.turn.x), cy=toScene(e.turn.y), cz=toScene(e.turn.z);
         camera.setPose({0,0,0},quaternion(cx,cy,cz));
         camera.lensShift={float(look.lens[0]),float(look.lens[1]-2*lowered)};
-        const double pixel=2*std::tan(camera.fovY*.5)/h;
+        const double pixel=2*std::tan(camera.fovY*.5)/(h*shrunk);
 
         // Beside a craft the camera moves with it: only the way around it counts.
         const bool beside=craftAt(look.body) && !course.flying(); const Vec eye=beside ? look.eye : to[std::size_t(near)]; const int base=beside ? look.body : near;
@@ -3159,7 +3162,7 @@ public:
             const Axes ax=space.axes(int(i),jd);
             Frame& f=v.frame; f.body=int(i); f.eye=ax.in(to[i]);
             f.turn[0]=ax.in(scene.x); f.turn[1]=ax.in(scene.y); f.turn[2]=ax.in(scene.z);
-            f.unit=unit; f.radius=b.radius; f.altitude=int(i)==near ? (b.look==Body::Giant ? over : altitude) : d-b.radius; f.pixels=px; f.camera=camera; f.width=w; f.height=h; f.seconds=seconds; f.julianDay=jd; f.dt=float(dt);
+            f.unit=unit; f.radius=b.radius; f.altitude=int(i)==near ? (b.look==Body::Giant ? over : altitude) : d-b.radius; f.pixels=px; f.camera=camera; f.width=int(std::lround(w*shrunk)); f.height=int(std::lround(h*shrunk)); f.seconds=seconds; f.julianDay=jd; f.dt=float(dt);
             if (int(i)==near && b.look!=Body::Giant && altitude<3000) { const Vec up=normalize(f.eye); if (int(i)!=ground.wading) murk_=-1; f.water=int(i)==ground.wading && extra[i].id!="earth" ? brown(dive.on() ? -dive.bed() : 0,murkHere(int(i),up,dt),ground.mire(int(i),up)) : waterHere(int(i),up,dt);
                 if (int(i)!=ground.wading && f.water.sight>0 && dive.on()) { const double much=planet::Turbid::stir(up*b.radius,-dive.bed(),1); f.water.sight=std::clamp(45*std::pow(f.water.sight/45,much),.6,45.); }      // the measured mean of the place, uneven as the picture from above has it (Worker.cpp)
                 if (extra[i].knee>0 && f.water.sight<=0) f.water=stirred(); if (int(i)==ground.wading && f.water.sight<=0) f.water=brown(dive.on() ? -dive.bed() : 0,murkHere(int(i),up,dt),ground.mire(int(i),up)); if (undersea && int(i)==seaOf) undersea->murk(f.water.sight>0 ? Murk{f.water.sight,f.water.silt,f.water.algae,f.water.peat} : Murk{}); }
@@ -3303,7 +3306,7 @@ public:
         if (const auto* to=bound ? course.bound() : &hinted_.at; there_>=0 && ground.has(there_)) {
             const auto a=worlds.anchor(there_); double lie=0; ground.height(there_,normalize(to->direction),a.radius,lie); if (extra[std::size_t(there_)].sea) lie=std::max(lie,0.);
             const auto [eye_,look_]=course.over(a,*to,lie); Frame f=views[std::size_t(there_)].frame; f.body=there_; f.radius=a.radius; f.eye=eye_; f.turn[0]=look_.x; f.turn[1]=look_.y; f.turn[2]=look_.z; f.altitude=length(eye_)-a.radius-lie;
-            const int tall_=views[std::size_t(there_)].frame.height; const float th=std::tan(camera.fovY*.5f), wide=th*float(w)/float(tall_); const float3 ahead{0,0,-1}, sides[4]={normalize(float3{1,0,0}+ahead*wide),normalize(float3{-1,0,0}+ahead*wide),normalize(float3{0,1,0}+ahead*th),normalize(float3{0,-1,0}+ahead*th)};
+            const float th=std::tan(camera.fovY*.5f), wide=th*float(f.width)/float(f.height); const float3 ahead{0,0,-1}, sides[4]={normalize(float3{1,0,0}+ahead*wide),normalize(float3{-1,0,0}+ahead*wide),normalize(float3{0,1,0}+ahead*th),normalize(float3{0,-1,0}+ahead*th)};
             f.camera=camera; f.camera.setPose({0,0,0},{0,0,0,1}); f.seconds=seconds; ahead_=ground.scout(f,pixel,sides,views[std::size_t(there_)],to->direction); place_=f;
         }
         // The camera and the place come together: a place that is still on its way is flown to more slowly from the start (Course::expect). Not behind a film, whose clock is its own.

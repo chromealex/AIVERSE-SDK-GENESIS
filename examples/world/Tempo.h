@@ -37,8 +37,8 @@ public:
     void excuse() { excused_=2; }
     bool draw(double now, double own=1e9) {
         const double gap=now-drew_, stood=std::max(since_<0 ? 0 : now-since_,gap-own); drew_=now; since_=-1;
-        if (!slow_) return floor(gap,stood);
         if (excused_>0) { --excused_; return false; }
+        if (!slow_) return floor(gap,stood);
         if (gap<=0 || gap>1500 || rest_) { count_=late_=row_=ticks_=0; sum_=long_=all_=0; return false; }       // the scene slept, the page was hidden or something was built
         {
             if (!paced_) { all_+=gap; if (++ticks_>=30) { const double m=all_/ticks_; paced_=m>kGoal*1.25 && m<kRoom && age2_<=0; age2_=std::max(0.0,age2_-all_); ticks_=0; all_=0; eased_=0; } }
