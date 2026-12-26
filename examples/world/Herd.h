@@ -55,7 +55,7 @@ public:
     /// Told of every foot that stands and every trunk near the eye, so that grass and flowers give way.
     Trample* trample=nullptr;
     /// Told of every foot in the snow; snow(direction): how much of it lies there, 0..1. On deep snow a body stands as deep as its prints are.
-    Prints* prints=nullptr; std::function<double(Vec)> snow; std::function<planet::Bed(Vec)> bed; Prints::Weather weather; std::uint32_t carved=0; double pull=9.81;      // bed: what else lies there; weather: what fills them; carved: whose prints are pressed into the ground itself (planet/Tracks.h); pull: of the planet, m/s2
+    Prints* prints=nullptr; std::function<double(Vec)> snow; std::function<planet::Bed(Vec)> bed; Prints::Weather fades; std::uint32_t carved=0; double pull=9.81;      // bed: what else lies there; weather: what fills them; carved: whose prints are pressed into the ground itself (planet/Tracks.h); pull: of the planet, m/s2
     /// The ground under the animals, metres over the radius.
     bool level(int body, Vec d, double& h) const { return height_(body,d,h); }
     /// Stones and trunks round a place, metres from the middle of the body: Layer::stands. Feet come down on the small ones.
@@ -198,7 +198,7 @@ public:
         if (f.body!=body_) return;
         radius_=f.radius;
         if (trample) trample->step(f.body,f.seconds);
-        if (prints) prints->step(f.body,f.seconds,weather);
+        if (prints) prints->step(f.body,f.seconds,fades);
         rows_=0; stand_.clear(); float large=0; for (auto& k:kinds_) for (auto& l:k->levels) { l.count=0; l.open=0; l.large=0; }
         if (all_.empty() || kinds_.empty()) return;
         drawn_=floor ? floor(f) : nullptr;
