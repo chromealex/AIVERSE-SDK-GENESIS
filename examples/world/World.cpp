@@ -1392,7 +1392,7 @@ public:
     /// What the streets do to grass and stones, and lava that lies on the ground.
     Paving paving() {
         return {[this] { return (cities->changes*4099+cities->lit)+1+(refuge ? refuge->changes*7919 : 0)+(eruptions ? eruptions->changes*104729 : 0)+settledChanges()*1299709; },[this](int body, Vec d) { if (eruptions && eruptions->covers(body,d)) return Paving::Hard; if (refuge && refuge->paved(body,d)) return Paving::Hard; if (body==settlers.body()) return settlers.paved(body,d); return body==cities->body() ? Paving::What(cities->ground(d)) : Paving::Wild; },
-            [this](int body, Vec at, double reach, std::vector<Vec>& out) { if (body==cities->body()) cities->lampsNear(at,reach,out); },[this](float* c) { c[0]=cities->lampGlow; c[1]=cities->lampGlow*.70f; c[2]=cities->lampGlow*.40f; },
+            [this](int body, Vec at, double reach, std::vector<Vec>& out) { if (body==cities->body()) cities->lampsNear(at,reach,out); else if (body==settlers.body() && settlers.abodes) settlers.abodes->lampsNear(body,at,reach,out); },[this](float* c) { if (settlers.body()>=0 && settlers.body()!=cities->body() && settlers.abodes) { settlers.abodes->lampGlow(c); return; } c[0]=cities->lampGlow; c[1]=cities->lampGlow*.70f; c[2]=cities->lampGlow*.40f; },
             [this](int body, Vec d, double& h) { return ground.height(body,d,space.bodies[std::size_t(body)].radius,h); }};
     }
     /// What a foot or a wheel finds at a place: nothing gives way on pavement and under the sea, and the beach is wet.

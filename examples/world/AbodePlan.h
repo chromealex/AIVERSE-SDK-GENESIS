@@ -13,6 +13,7 @@
 #include "../../src/Fabric.h"
 #include "../../src/LampWays.h"
 #include "../../src/BorneWays.h"
+#include "../../src/RampartWays.h"
 #include "../planet/Tile.h"
 #include <algorithm>
 #include <array>
@@ -23,7 +24,7 @@
 
 namespace genesis::world::abode {
 
-namespace lamps=aiverse::genesis::lamps; namespace borne=aiverse::genesis::borne;
+namespace lamps=aiverse::genesis::lamps; namespace borne=aiverse::genesis::borne; namespace rampart=aiverse::genesis::rampart;
 enum class Era : std::uint8_t { Camp, Farm, Metal, Machine, Electric, Rocket, Orbit, Moon, Ships };
 enum class Material : std::uint8_t { Hide, Wood, Clay, Stone, Ice, Metal };
 enum class Kind : std::uint8_t { Hearth, Home, Store, Field, Pen, Well, Workshop, Smithy, Hall, Market, Mill, Factory, Power, Mast, Pad, Yard, Dock, Shrine, Tower, Count };
@@ -127,7 +128,7 @@ inline constexpr int kEaves=48;
 struct Rim { std::array<float,kEaves> out{}, up{}; float run=0; struct Door { float x=0, y=0, outX=1, outY=0, high=0; }; std::array<Door,6> doors{}; std::int32_t known=0; };
 struct Ornament { int motif=0, border=0, layers=1, colours=0, whole=0; float unit=.6f, cover=0, relief=0, gloss=0; std::array<std::array<float,3>,3> dye{}; };
 inline constexpr std::uint64_t kSquare=1ull<<62;      // in Plot::id: the hearth on a square of a city that stands as Town::works (CityStreets.h); it is drawn beside them
-struct Town { std::uint64_t id=0; planet::Vec up{0,1,0}; double radius=200, population=100, power=0; Material material=Material::Wood; Era era=Era::Farm; unsigned seed=1; std::uint64_t version=0; std::array<double,9> since{}; std::vector<Plot> plots; std::vector<Way> ways; std::vector<Fence> walls; std::vector<District> districts; double whole=0, hall=0, dense=0; std::vector<mass::Mass> masses; std::vector<mass::Raised> raised; std::vector<Work> works; std::vector<Bole> trunks; std::vector<Hung> hangs; std::vector<Rim> rims; std::vector<std::uint8_t> away; std::vector<lamps::Light> lights; std::vector<borne::Burden> burdens; Ornament dress; };      // hangs, rims: of each mass, where its cells and its skin went to a worker; away: for each mass, 0 its cells are here, 1 only its size is and the form comes from a worker (AbodeGrown.h), 2 the same and it goes into the ground      // works: with any of them nothing is built on the plots;      // whole: metres to which a city over all the land is drawn, dense: heads on a km2 of it; since: the years in which the ages of AbodePlan.h came; those to come lie far ahead; lights: on its ways, by year and crowd (AbodeLights.h); none: nobody reckoned any; burdens: what they carry by hand (BorneForm.h)
+struct Town { std::uint64_t id=0; planet::Vec up{0,1,0}; double radius=200, population=100, power=0; Material material=Material::Wood; Era era=Era::Farm; unsigned seed=1; std::uint64_t version=0; std::array<double,9> since{}; std::vector<Plot> plots; std::vector<Way> ways; std::vector<Fence> walls; std::vector<District> districts; double whole=0, hall=0, dense=0; std::vector<mass::Mass> masses; std::vector<mass::Raised> raised; std::vector<Work> works; std::vector<Bole> trunks; std::vector<Hung> hangs; std::vector<Rim> rims; std::vector<std::uint8_t> away; std::vector<lamps::Light> lights; std::vector<borne::Burden> burdens; std::vector<rampart::Rampart> ramparts; Ornament dress; };      // hangs, rims: of each mass, where its cells and its skin went to a worker; away: for each mass, 0 its cells are here, 1 only its size is and the form comes from a worker (AbodeGrown.h), 2 the same and it goes into the ground      // works: with any of them nothing is built on the plots;      // whole: metres to which a city over all the land is drawn, dense: heads on a km2 of it; since: the years in which the ages of AbodePlan.h came; those to come lie far ahead; lights: on its ways, by year and crowd (AbodeLights.h); none: nobody reckoned any; burdens: what they carry by hand (BorneForm.h)
 /// A whole city with squares of its own, and people who live by its doors.
 inline bool lived(const Town& t) { return !t.works.empty() && std::any_of(t.plots.begin(),t.plots.end(),[](const Plot& p) { return p.id>>62==1; }); }
 inline Hung hung(const Town& t, std::size_t mass) { return mass<t.hangs.size() ? t.hangs[mass] : mass<t.masses.size() ? hung(t.masses[mass],mass<t.raised.size() ? &t.raised[mass] : nullptr) : Hung{}; }
