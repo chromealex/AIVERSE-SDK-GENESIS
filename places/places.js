@@ -15,7 +15,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 // Where the day reaches the bed a wreck is shown by day and in water clearer than it mostly is: in the true one there is a wall of mist.
 const DAY = 250, daily = p => !!(p.parts && p.parts[0].model && p.depthM <= DAY);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const NATURE = ["nature", "deep"], KINDS = [["nature", "Чудеса природы"], ["deep", "Глубины и моря"], ["ship", "Корабли"], ["sub", "Подводные лодки"], ["air", "Воздух и космос"], ["tech", "Аварии"], ["volcano", "Вулканы"], ["seamount", "Подводные вулканы"], ["quake", "Землетрясения"], ["impact", "Удары из космоса"], ["ice", "Айсберги"]];
+const NATURE = ["nature", "ancient", "deep"], KINDS = [["nature", "Чудеса природы"], ["ancient", "Древние постройки"], ["deep", "Глубины и моря"], ["ship", "Корабли"], ["sub", "Подводные лодки"], ["air", "Воздух и космос"], ["tech", "Аварии"], ["volcano", "Вулканы"], ["seamount", "Подводные вулканы"], ["quake", "Землетрясения"], ["impact", "Удары из космоса"], ["ice", "Айсберги"]];
 
 /* ---------- words ---------------------------------------------------------------------------------------- */
 function when(p) { if (p.what) return T(p.what); if (p.when) return T(p.when); const [y, m, d] = p.date.split("-").map(Number); return new Intl.DateTimeFormat(T.locale, { year: "numeric", month: "long", ...(d ? { day: "numeric" } : {}), timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d || 1))); }
@@ -122,7 +122,7 @@ class Atlas {
       const back = this.lit ? 45 : 0, h = s.heading * RAD;
       return this.over(s.lat, s.lon, s.heading).then(on => on && this.view.dive({ body: "earth", lat: s.lat - back * Math.cos(h) / 6371e3 / RAD, lon: s.lon - back * Math.sin(h) / 6371e3 / Math.cos(s.lat * RAD) / RAD, depth: s.depth - back / 5, heading: s.heading, look: back ? 2 : s.look }));
     }
-    if (s && !s.eye && p.kind === "nature") this.fair(s);
+    if (s && !s.eye && (p.kind === "nature" || p.kind === "ancient")) this.fair(s);
     return this.scene.go(this.sees(p, i));
   }
 
