@@ -182,7 +182,7 @@ list(APPEND files Coat.h)
 # What peoples like: ornament, whole houses (docs/taste.md, docs/liking.md).
 list(APPEND files Taste.h Liking.h Mass.h Fabric.h)
 # Generated animals for games: kinds, bodies, pictures, .glb (docs/wildlife.md).
-list(APPEND files Bestiary.h Abodes.h Own.h Hominid.h Upright.h UprightBody.h Minds.h Wits.h MindBody.h MindStone.h MindShell.h Skeleton.h SkeletonSoma.h Salts.h MindBand.h Builds.h Rollers.h Shelled.h Spiny.h Strange.h Bargain.h Woolly.h Trades.h Creature.h CreatureTools.h CreatureArmour.h CreatureRoll.h CreatureStrange.h CreatureWool.h CreatureEye.h CreatureLimb.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Swimming.h SeaArmour.h Png.h GameGlb.h Wildlife.h
+list(APPEND files Bestiary.h Abodes.h Own.h Hominid.h Upright.h UprightBody.h Minds.h Wits.h MindBody.h MindStone.h MindShell.h Skeleton.h SkeletonSoma.h SkeletonLimbs.h Salts.h MindBand.h Builds.h Rollers.h Shelled.h Spiny.h Strange.h Bargain.h Woolly.h Trades.h Creature.h CreatureTools.h CreatureArmour.h CreatureRoll.h CreatureStrange.h CreatureWool.h CreatureEye.h CreatureLimb.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Swimming.h SeaArmour.h Png.h GameGlb.h Wildlife.h
   Flora.h FloraBlade.h FloraFlesh.h FloraGrow.h FloraLeaf.h FloraRind.h FloraWood.h Herbarium.h WildFlora.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
@@ -464,6 +464,9 @@ foreach(mode IN ITEMS 0 1)
     # What holds a body up, how its cover is cut and how many fingers it has, against beasts of the Earth (src/Skeleton.h).
     add_executable(skeleton tests/Skeleton.cpp)
     add_test(NAME skeleton COMMAND skeleton)
+    # Joints for limbs that grew straight, on kinds out of the selection (src/SkeletonLimbs.h).
+    add_executable(skeleton_limbs tests/SkeletonLimbs.cpp)
+    add_test(NAME skeleton_limbs COMMAND skeleton_limbs)
     # Peoples under the ice of a moon, in the clouds of a giant, at a small and at a great pull (src/Abodes.h, src/Minds.h).
     add_executable(people_bodies tests/PeopleBodies.cpp)
     add_test(NAME people_bodies COMMAND people_bodies)
