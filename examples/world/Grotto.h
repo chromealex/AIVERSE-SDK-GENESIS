@@ -5,6 +5,8 @@
 //   way.stroke(ahead,aside,up,fast);  way.look(dx,dy);  way.wheel(-.16);      each frame: way.step(dt)
 //   way.eye(), way.axes();  way.out(): the camera is at the mouth again and leaves
 //
+//   grotto::Threshold t(field);  t.crossed(at): swum in by oneself;  way.put(spec,t.inward(at),...);  t.outward(way.eye()): where in the sea that is
+//
 // Metres; x east, y north, z up, as in GrottoForm.h. Headings from the north by the east, radians.
 #include "GrottoForm.h"
 #include "Reach.h"
@@ -13,6 +15,37 @@
 namespace genesis::world::grotto {
 using planet::Vec;
 enum Stop { Away, Hall, Water, Nook };
+
+/// Where the world outside ends and the place begins, for somebody who comes by oneself: no button, no sign, one goes on and is there, and back by the same way.
+/// `at` outside: under the sea x east and y north of the place's own point, z over the bank round the hole (Deep) or over the bed (open water); before a cave on land as in
+/// GrottoPorch.h, y into the rock. Between the way in and the way out lie some metres, so nobody stands on the line and flickers.
+class Threshold {
+public:
+    static constexpr double kIn=-7.5, kOut=-5.5, kHole=10.5, kThroat=2.2, kWide=3;       // the hole (planet/Sinkhole.h): over its throat, down in its funnel; how much wider than the hall's own hole it is
+    static constexpr double kDoor=4.5, kSill=-.4;                                              // the passage of a porch
+    explicit Threshold(const Field& f) : f_(f), kind_(f.spec().kind) { const P3 a=f.way()[0], b=f.way()[1]; a_={a.x,a.y,a.z}; b_={b.x,b.y,b.z}; }
+    /// How dark it is there on the way in, 0..1: all of it where the picture changes.
+    double dark(Vec at) const {
+        const double r=std::hypot(at.x,at.y); if (kind_==Deep) return soft((-1.5-at.z)/(-1.5-kIn))*soft((kHole+6-r)/6);
+        if (wet(kind_)) return at.z<-3 ? 0 : soft((f_.leash()-2-r)/6)*soft((a_.z-2-at.z)/8); return inPassage(at) ? soft((at.y-1)/(kDoor-1)) : 0;
+    }
+    bool crossed(Vec at) const { const double r=std::hypot(at.x,at.y); return kind_==Deep ? r<kHole && at.z<kIn : wet(kind_) ? r<f_.leash()-8 && at.z<a_.z-10 && at.z>-3 : inPassage(at) && at.y>kDoor; }
+    Vec inward(Vec at) const {
+        if (kind_==Deep) { const double z=a_.z-1.2+at.z-kOut, r=std::hypot(at.x,at.y)/kWide, k=(r>kThroat ? kThroat/r : 1)/kWide; const Vec c=axis(z); return {c.x+at.x*k,c.y+at.y*k,z}; }
+        if (wet(kind_)) return at; const Vec d=b_-a_; return a_+d*(2.6/planet::length(d));
+    }
+    Vec outward(Vec eye) const {
+        if (kind_==Deep) { const Vec c=axis(eye.z); const double x=(eye.x-c.x)*kWide, y=(eye.y-c.y)*kWide, r=std::hypot(x,y), k=r>5 ? 5/r : 1; return {x*k,y*k,eye.z-a_.z+1.2+kOut}; }
+        return wet(kind_) ? eye : Vec{0,kSill,1.7};
+    }
+    /// What a heading grows by on the way in: under the sea north is north, the cave goes in where its porch does.
+    double turned(double porch) const { return wet(kind_) ? 0 : std::atan2(b_.x-a_.x,b_.y-a_.y)-porch; }
+private:
+    const Field& f_; int kind_; Vec a_, b_;
+    static double soft(double t) { t=std::clamp(t,0.,1.); return t*t*(3-2*t); }
+    static bool inPassage(Vec p) { return std::fabs(p.x)<1.9 && p.z>-1 && p.z<3.4 && p.y>-1 && p.y<7.6; }
+    Vec axis(double z) const { return a_+(b_-a_)*((z-a_.z)/(b_.z-a_.z)); }
+};
 
 class Way {
 public:
@@ -30,7 +63,11 @@ public:
     Stop goal() const { return goal_; }
     /// The stop one is nearest to.
     Stop stop() const { const double at=nearest(eye_); return at>(stopAt(Water)+stopAt(Nook))/2 ? Nook : at>(stopAt(Hall)+stopAt(Water))/2 ? Water : Hall; }
-    bool out() const { return on_ && since_>1 && ((going_ && goal_==Away && at_<.6) || (!going_ && (flooded() ? eye_.z>nodes_[0].z-1.2 : eye_.x<nodes_[0].x+.8))); }
+    bool out() const { return on_ && since_>1 && ((going_ && goal_==Away && at_<.6) || (!going_ && (flooded() ? eye_.z>nodes_[0].z-1.2 || gone() : eye_.x<nodes_[0].x+.8))); }
+    /// Swum out of the place sideways, where open water has no wall.
+    bool gone() const { return atSea(spec().kind) && std::hypot(eye_.x,eye_.y)>field_->leash()-1.2; }
+    /// The page has asked for the way out, no hand has: then one comes out where the whole place is in sight.
+    bool sent() const { return going_ && goal_==Away; }
     /// How dark it is while one comes in out of the daylight, 0..1.
     double dark() const { return 1-ease(float(since_/1.1)); }
     bool flooded() const { return wet(spec().kind); }
@@ -81,7 +118,12 @@ private:
     }
     void fly(double dt) {
         const double full=std::clamp(std::max(room(eye_),.6)*(fast_ ? 3.2 : 1.3),fast_ ? 4. : 1.6,fast_ ? 16. : 6.); const Turn t=axes(); const Vec want=t.right*(push_.x*full)+t.back*(-push_.y*full)+Vec{0,0,1}*(push_.z*full); way_=way_+(want-way_)*(1-std::exp(-dt*(flooded() ? 1.8 : 4))); if (!pushed() && planet::length(way_)<1e-3) way_={};
-        const Vec go=way_*dt+reach_.step(dt); const double l=planet::length(go); if (l<1e-7) return; const int n=std::clamp(int(std::ceil(l/.3)),1,60); for (int i=0;i<n;++i) { eye_=eye_+go*(1./n); keep(); } if (!flooded()) eye_.z=std::min(eye_.z,double(field_->top()));
+        const Vec go=piped(way_*dt+reach_.step(dt)); const double l=planet::length(go); if (l<1e-7) return; const int n=std::clamp(int(std::ceil(l/.3)),1,60); for (int i=0;i<n;++i) { eye_=eye_+go*(1./n); keep(); } if (!flooded()) eye_.z=std::min(eye_.z,double(field_->top()));
+    }
+    // In the pipe over a flooded hall, four metres wide and aslant, whoever goes down or up is carried along it: straight on with the eyes on the wall one hung there for good.
+    Vec piped(Vec go) const {
+        if (spec().kind!=Deep || eye_.z<field_->roof()-1) return go; const Vec a=planet::normalize(nodes_[0]-nodes_[1]), c=nodes_[1]+a*((eye_.z-nodes_[1].z)/a.z); const double l=planet::length(go); if (std::fabs(go.z)<.25*l || l<1e-9) return go;
+        return a*(go.z>0 ? l : -l)+(go-a*planet::dot(go,a))*.2+(c-eye_)*std::min(l*.6,.5);
     }
     // Out of the wall along its normal: one slides, nobody sticks.
     void keep() {

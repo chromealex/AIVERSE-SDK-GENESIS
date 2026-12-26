@@ -95,8 +95,8 @@ public:
     /// Metres inside a hole, below zero beside it.
     float through(const Hole& h, P3 p) const { const float k=(p.z-roof_)/sun_.z, x=p.x-h.x-sun_.x*k, y=p.y-h.y-sun_.y*k, a=std::atan2(y,x); return h.r*(1+.16f*std::sin(3*a+h.phase)+.09f*std::sin(5*a+h.phase*2))-std::hypot(x,y); }
     float beam(P3 p) const { float d=-99; for (const auto& h:holes_) d=std::max(d,through(h,p)); return d; }
-    /// Metres to the nearest wall, below zero in the rock.
-    float air(P3 p) const { const float d=raw(p); return std::fabs(d)>3.5f ? d : std::max(d+rough(p),free(p)); }
+    /// Metres to the nearest wall, below zero in the rock. Where the sky closes a hole the wall is smooth: its edge is a line, not a tear.
+    float air(P3 p) const { const float d=raw(p); return std::fabs(d)>3.5f ? d : std::max(d+rough(p)*(atSea(s_.kind) ? 1.f : ease((high_.z-1.4f-p.z)/2.2f)),free(p)); }
     float raw(P3 p) const {
         if (atSea(s_.kind)) return std::max(sea(p),free(p));
         float d=-1e3f; for (const auto& l:lobes_) d=join(d,vault(l,p),2.6f); d=join(d,vault(nook_,p),1.2f); const float floor=ground(p.x,p.y); d=least(d,p.z-floor,.9f);

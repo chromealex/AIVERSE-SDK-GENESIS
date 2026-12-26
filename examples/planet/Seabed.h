@@ -48,7 +48,8 @@ public:
     struct Deep { Vec at; double metres=0; };
     void deeps(std::vector<Deep> d) { deeps_=std::move(d); }
     /// A bed whose lie is laid by hand (Patches.h) and measured: no hills are added within `inner` metres, all of them from `outer` on. Its depth is left alone.
-    struct Still { Vec at; double inner=0, outer=0; };
+    /// `dress` says what lies there, over the bed's own colours, and keeps the reefs off; empty: the bed is as elsewhere.
+    struct Still { Vec at; double inner=0, outer=0; std::function<void(Vec,double,Cover&)> dress={}; };
     void stills(std::vector<Still> s) { stills_=std::move(s); }
     /// The heights the ground under this bed was measured with, to be told of when Ground::measure() is.
     void measure(const Survey* s) { survey_=s; broken_.clear(); }
@@ -233,7 +234,8 @@ private:
     const Survey* survey_=nullptr;
     double warm(Vec d) const {
         const double t=(m_.reefC-m_.coldC)/std::max(1.,m_.hotC-m_.coldC);
-        return ramp(t-.03,t+.03,mild(d))*(1-look(m_.ice,d))*(1-ramp(m_.reefY-.05,m_.reefY+.05,std::fabs(d.y)));
+        double free=1; for (const auto& q:stills_) if (q.dress) if (const double a=length(d-q.at)*R_; a<q.outer) free=std::min(free,ramp(q.inner,q.outer,a));
+        return free*ramp(t-.03,t+.03,mild(d))*(1-look(m_.ice,d))*(1-ramp(m_.reefY-.05,m_.reefY+.05,std::fabs(d.y)));
     }
     Frame<Real> frame(const Tile& tile) const {
         Frame<Real> f;
@@ -470,6 +472,7 @@ private:
                 c={}; c.wet=255; c.silt=beach.silt; c.rock=byte(clean*std::max(bare[l],s.reef[l])); c.sand=byte(clean*(1-far[l])*(1-c.rock/255.f)); c.soil=byte((1-clean*(1-far[l]))*(1-c.rock/255.f)); c.lava=byte(bare[l]*std::max(young[l],.7f*far[l])*(1-crust[l]));
                 c.color[0]=byte(std::sqrt(std::max(col.x[l],.002f))); c.color[1]=byte(std::sqrt(std::max(col.y[l],.002f))); c.color[2]=byte(std::sqrt(std::max(col.z[l],.002f)));
                 for (int k=0;k<3;++k) c.color[k]=std::uint8_t(beach.color[k]+(c.color[k]-beach.color[k])*deep+.5f);
+                for (const auto& q:stills_) if (q.dress) if (const Vec d=normalize(tile.at(double(i-1)/n,double(j-1)/n)); length(d-q.at)*R_<q.outer) q.dress(d,step,c);
             }
         }
     }

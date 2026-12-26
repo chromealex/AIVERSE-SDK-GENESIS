@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- One gets into the places of an own planet without a button and out again the same way: the flooded hall lies under a dark round hole in a pale bank of the sea bed that stands there for everybody (`examples/planet/Sinkhole.h`), the forest of weed stands on a rock that light reaches, caves are entered by their porch, open water by swimming in (`grotto::Threshold`). The height beside the picture no longer speaks of a glacier there, and the sky over a hole in the vault has a clean edge.
 - What stands in a house follows from the body too ([docs/things.md](docs/things.md), `src/Things.h`, `src/ThingsCast.h`): what a people sleeps, sits, eats and strikes on, its fire, stores, tools and lamps, out of weight, limbs, stuffs and warmth, with no list of furniture. All of it stands where it can be reached, in the rooms of `Hollows.h` or before the door, and is drawn only for who is near; a house without it is read as before.
 - Rooms of `Hollows.h` are as large as what is done in them asks: the thickness of inner walls (up to 60 cm) was not taken off their floor and breadth, so winged peoples got strips half a metre wide. Now a bed and a body beside it have to fit. All houses found by this search change a little.
 - Things in a house cost at most a tenth of the triangles of that house, near by and on a phone.
