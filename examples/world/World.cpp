@@ -1097,7 +1097,7 @@ public:
         if (herd) herd->stones=[this](int i, Vec at, double reach, double least, std::vector<Boulder>& out) { standing(i,at,reach,least,out); };
         if (herd) { herd->trample=&trample; if (forest) forest->trample=&trample; }
         if (herd) herd->solid=[this](int i, Vec from, Vec way, double far) { double t=-1; for (const auto& l:layers) if (l.get()!=herd) if (const double q=l->solidHit(i,from,way,t>0 ? t : far);q>0) t=q; return t; };
-        if (herd) { if (prints=std::make_unique<Prints>(lean); prints->init(*dev)) { ground.prints=herd->prints=prints.get(); herd->snow=[this](Vec d) { const auto& v=views[std::size_t(herd->body())]; return std::max(double(v.air.block.season.x),ground.white(herd->body(),d)); }; } else prints.reset(); }
+        if (herd) { if (prints=std::make_unique<Prints>(lean); prints->init(*dev)) { ground.prints=herd->prints=prints.get(); herd->snow=[this](Vec d) { const auto& v=views[std::size_t(herd->body())]; return std::max(double(v.air.block.season.x),ground.white(herd->body(),d)); }; herd->bed=[this,town=paving()](Vec d) { return bedded(herd->body(),d,town); }; } else prints.reset(); }
         if (herd) herd->floor=[this](const Frame& f) { return [g=Ground::Floor{&views[std::size_t(f.body)],f.eye,f.unit,ground.stride},R=f.radius](Vec d, double& h, Vec* n) { return g.height(d,R,h,n); }; };
         auto w=std::make_unique<FaunaLayer>();
         if (fauna=w.get(); !add(std::move(w))) fauna=nullptr;
@@ -1255,7 +1255,7 @@ public:
             std::erase_if(march.renews,[](const auto& r) { return r.at>1e29; }); dirty=true;
         }
         listen(b,all); if (settlers.body()==near) std::erase_if(all,[&](const Beast& o) { return settlers.away(near,o.dir*R)<=0; });      // no herd grazes between houses
-        all.insert(all.end(),folk.begin(),folk.end()); if (near>=0) herd->pull=extra[std::size_t(near)].gravity; herd->show(here || !folk.empty() ? near : -1,std::move(all));
+        all.insert(all.end(),folk.begin(),folk.end()); if (near>=0) herd->pull=extra[std::size_t(near)].gravity, herd->weather=wears(near), herd->carved=march.on() ? march.id : 0, ruts(near,pose_.eye); herd->show(here || !folk.empty() ? near : -1,std::move(all));
         if (!(lean && cosmos.on())) for (int k:fauna->wishes()) pageAnimal(b,k);      // behind the film of the Universe a phone brings only the animals the film leads: another kind took the page 150 MB while it was unpacked and 40 for good
         if (!rules.asks().empty() || seeking) dirty=true;
         return here && !list.empty();
@@ -1392,6 +1392,30 @@ public:
             [this](int body, Vec at, double reach, std::vector<Vec>& out) { if (body==cities->body()) cities->lampsNear(at,reach,out); },[this](float* c) { c[0]=cities->lampGlow; c[1]=cities->lampGlow*.70f; c[2]=cities->lampGlow*.40f; },
             [this](int body, Vec d, double& h) { return ground.height(body,d,space.bodies[std::size_t(body)].radius,h); }};
     }
+    /// What a foot or a wheel finds at a place: nothing gives way on pavement and under the sea, and the beach is wet.
+    planet::Bed bedded(int body, Vec dir, const Paving& town) const {
+        auto o=ground.bed(body,dir); if (!o.known) return o; const auto& x=extra[std::size_t(body)]; o.damp=planet::Bed::moist(x.rain,rain && rain->host()==body ? rain->soaked.wet : 0);
+        if (x.sea) { double h=0, sea=-1e9; if (ground.height(body,dir,space.bodies[std::size_t(body)].radius,h,&sea)) { if (sea>0) o.sand=o.soil=o.bog=0; else if (sea>-1.5) o.damp=std::max(o.damp,.8); } }
+        if (cities && town.what && town.what(body,dir)==Paving::Hard) o.sand=o.soil=o.bog=o.snow=0; return o;
+    }
+    /// Wind, rain and snow as they work on what has been trodden into the ground.
+    Prints::Weather wears(int body) const {
+        const auto& x=extra[std::size_t(body)]; Prints::Weather w; if (!x.airy) return w; const bool own=rain && rain->host()==body; const double airy=x.pressure/(287*std::max(x.middleC+273.15,40.)), wind=own ? rain->now.wind : x.wind, falls=own ? rain->now.mmh : 0, white=own ? rain->now.snow : 0;
+        w.sand=planet::blown(wind,airy,x.gravity)*(own ? 1-std::min(rain->soaked.wet*2,1.) : 1); w.drift=planet::blown(wind,airy,x.gravity,917); w.rain=falls*(1-white)/3600; w.falls=falls*white*.01/3600; return w;      // fresh snow is ten times as deep as its water
+    }
+    /// The ruts of the carts of a settlement, a piece for every half metre each of them has gone, near the eye alone.
+    void ruts(int body, Vec eye) {
+        if (!prints || !herd || settlers.body()!=body || herd->body()!=body) return; const double R=space.bodies[std::size_t(body)].radius; const auto& c=settlers.haul().cart(); static const Paving town=paving();
+        for (const auto& w:settlers.haul().all()) {
+            const bool wheels=w.kind==Haul::Carry::Wheels || w.kind==Haul::Carry::Hoops, runners=w.kind==Haul::Carry::Skids; if (w.level || w.lift>.3 || w.out<.9 || !(wheels || runners) || (c.known && wheels && !c.wheels)) continue;
+            const Vec at=settlers.over(w.x,w.z); if (length(at*R-eye*(R/length(eye)))>Prints::kFar*.6) { rolled_.erase(w.id); continue; } const auto [was,first]=rolled_.try_emplace(w.id,at); const Vec gone=at-was->second; const double far=length(gone)*R; if (first) continue; if (far>3) { was->second=at; continue; } if (far<.5) continue; const Vec way=normalize(gone), side=cross(at,way);
+            // GIVEN(cart-untold): a cart nobody has reckoned weighs 300 kg on wheels of 80 cm; by src/CartOf.h for every people.
+            const double kg=c.known ? c.tareKg+c.loadKg*w.load : 300*w.size, tall=c.known && c.wheelM>0 ? c.wheelM : .4*w.size, rim=.07+.03*tall, aside=w.kind==Haul::Carry::Hoops ? 0 : c.known ? c.wideM/2+.035+.05*tall : .55*w.size; const auto on=bedded(body,at,town); if (!on.known) continue;
+            const double push=kg*extra[std::size_t(body)].gravity/std::max(1,wheels ? c.known ? c.wheels : 2 : 2), deep=wheels ? on.rolls(push,rim,2*tall) : on.sinks(push,rim*(c.known ? c.longM : 1.6),rim/2);
+            for (const double s:{-1.,1.}) { prints->add(normalize(at-way*(far/2/R)+side*(s*aside/R)),way,R,far*.5+.16,rim*.5*Prints::kLoose,on.keeps(std::min(deep,tall*.5),rim*.5),on.runs(),false); if (aside==0) break; } was->second=at;
+        }
+    }
+    std::unordered_map<std::uint32_t,Vec> rolled_;
     /// Land below the level of the sea that no sea reaches, as Death Valley.
     bool sunken(int body, Vec dir) const { double h=0, sea=0; return extra[std::size_t(body)].sea && ground.height(body,dir,space.bodies[std::size_t(body)].radius,h,&sea) && h<0 && sea<0; }
     /// As bedAt(), but sunken land counts as a shore: for whoever asks whether there is water.
