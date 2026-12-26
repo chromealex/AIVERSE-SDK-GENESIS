@@ -428,6 +428,9 @@ foreach(mode IN ITEMS 0 1)
     # The food of a planet out of its own plants and beasts, and those who live by robbing in a history (src/Larder.h).
     add_executable(larder tests/Larder.cpp)
     add_test(NAME larder COMMAND larder)
+    # Places of the Earth nothing was set by: do they rob one another, by the reckoning, and did they? It tells, it does not judge.
+    add_executable(raids tests/Raids.cpp)
+    add_test(NAME raids COMMAND raids)
     add_executable(planet_great_whirl tests/GreatWhirl.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_great_whirl PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_great_whirl PRIVATE Threads::Threads)
