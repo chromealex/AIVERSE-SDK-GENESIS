@@ -12,7 +12,7 @@
 #include "LaterWorks.h"
 #include "../../src/LaterKin.h"
 #include "../../src/LaterProof.h"
-#include "../../src/LaterRide.h"
+#include "../../src/LaterFit.h"
 #include "../../src/LaterTale.h"
 #include "../../src/Lamps.h"
 #include "../../src/Borne.h"
@@ -25,7 +25,7 @@ using namespace aiverse::genesis;
 /// A town of one age, as plain numbers: whoever reckons a building needs nothing else, neither the planet nor the years. from: when it begins; each, edge: what amid() came to.
 /// year, then: the same people halfway through that age and at the end of it, before the next begins or the reckoning ends.
 /// grown: it began because they plant walls. body, time, light, craft: what Burden.h asks for besides.
-struct Age { double from=0, engines=0, grown=0, each=0, edge=0; shelter::Body body; shelter::Time time; double light=1; burden::Craft craft; std::uint64_t luck=0; later::Folk folk; hollows::Habit habit; std::array<double,2> year{}; std::array<later::Folk,2> then; ride::Place rides; }; static_assert(std::is_trivially_copyable_v<Age>);
+struct Age { double from=0, engines=0, grown=0, each=0, edge=0; shelter::Body body; shelter::Time time; double light=1; burden::Craft craft; std::uint64_t luck=0; later::Folk folk; hollows::Habit habit; std::array<double,2> year{}; std::array<later::Folk,2> then; }; static_assert(std::is_trivially_copyable_v<Age>);
 inline later::Site town(const Age& a) { auto s=later::site(a.folk,a.habit); s.eachM2=a.each; s.edge=a.edge; later::spread(s); s.rent=1.2*s.edge+s.wayHours; s.landHours=.03*s.edge+s.landMid; later::steps(s); return s; }      // the last words of later::amid()
 
 class Yard {
@@ -48,7 +48,7 @@ public:
         if (n==4) { parents(); return false; }
         if (looks_) { if (!looks_->step(100)) return false; auto k=looks_->kept(); if (k.sum.net>old_.sum.net) { old_=std::move(k); lived_=looking_; } looks_.reset(); if (heads_<3) { look(heads_++); return false; } if (!old_.plan.all.empty() && old_.sum.net>0) { old_=hollows::tidy(lived_,std::move(old_)); hollows::Desk d; hollows::detail::lay(lived_,old_.plan,d); habit_=hollows::manner(lived_,old_.plan,d); } return false; }
         if (age_>=int(order_.size())) return true; const int kind=order_[std::size_t(age_)];
-        Age a; a.from=from_[std::size_t(kind)]; a.engines=kind==1; a.grown=kind==2; a.body=t_.at.body; a.light=t_.at.light; a.time=means::of(t_.home,t_.story,t_.at.body,a.from).time; a.craft=late::craft(t_,a.from,t_.who.minds>1); a.folk=later::folk(t_,a.from); a.habit=habit_; a.rides=later::rides(t_,a.from); a.luck=own::seed(luck_,kind==2 ? "walls" : kind ? "engines" : "kilns",own::Of::houses); const auto s=later::amid(later::site(a.folk,habit_),a.luck,4000); a.each=s.eachM2; a.edge=s.edge; a.folk.comes=later::comes(t_,s,a.from,a.luck); { double end=t_.until; for (double y:from_) if (y>a.from+1 && y<end) end=y; for (int k=0;k<2;++k) { a.year[std::size_t(k)]=a.from+(end-a.from)*(k ? .95 : .5); a.then[std::size_t(k)]=later::folk(t_,a.year[std::size_t(k)]); a.then[std::size_t(k)].comes=later::comes(t_,s,a.year[std::size_t(k)],a.luck); } } ages.push_back(a); return ++age_>=int(order_.size());
+        Age a; a.from=from_[std::size_t(kind)]; a.engines=kind==1; a.grown=kind==2; a.body=t_.at.body; a.light=t_.at.light; a.time=means::of(t_.home,t_.story,t_.at.body,a.from).time; a.craft=late::craft(t_,a.from,t_.who.minds>1); a.folk=later::folk(t_,a.from); a.habit=habit_; a.luck=own::seed(luck_,kind==2 ? "walls" : kind ? "engines" : "kilns",own::Of::houses); const auto s=later::amid(later::site(a.folk,habit_),a.luck,4000); a.each=s.eachM2; a.edge=s.edge; a.folk.comes=later::comes(t_,s,a.from,a.luck); { double end=t_.until; for (double y:from_) if (y>a.from+1 && y<end) end=y; for (int k=0;k<2;++k) { a.year[std::size_t(k)]=a.from+(end-a.from)*(k ? .95 : .5); a.then[std::size_t(k)]=later::folk(t_,a.year[std::size_t(k)]); a.then[std::size_t(k)].comes=later::comes(t_,s,a.year[std::size_t(k)],a.luck); } } ages.push_back(a); return ++age_>=int(order_.size());
     }
     /// What stands under the sky in the town of an age: numbers 0-3 the yard of a household (src/Yard.h), then what belongs to nobody alone (src/Street.h): use as in Found.h, 4 where they swap, 5 a yard, 6 among the houses, 7 where they work, 8 past the last house, 9 where the dead lie. share: so many for each head. Bytes as those of a house; empty: nothing pays.
     struct Kit { int use=5; double wideM=0, highM=0, share=0; std::vector<std::uint8_t> file; };
@@ -85,7 +85,7 @@ struct Root { later::Plan plan; double press=1, stiff=1; std::array<int,3> kind{
 /// One building of an age: its own luck, its own search, and only what the elastic body does not refute.
 class Rise {
 public:
-    Rise(const Age& a, int number, int trials) : site_(town(a)), rides_(a.rides), luck_(a.luck+std::uint64_t(number)*7349), sought_(site_,luck_,trials) {}
+    Rise(const Age& a, int number, int trials) : site_(town(a)), luck_(a.luck+std::uint64_t(number)*7349), sought_(site_,luck_,trials) {}
     bool step(int turns=100) { if (!sought_.step(turns)) return false; if (!sought_.stands || !bytes_.empty()) return true; cast(); return true; }
     bool stands() const { return sought_.stands; }
     const later::Kept& kept() const { return sought_.kept; }
@@ -99,20 +99,20 @@ public:
 private:
     static constexpr double kNet=1.5e6;      // points of the net a skin is caught in
     static constexpr std::size_t kFaces=30000;      // of a skin, floors and all: as many as a crowd of houses shares
-    later::Site site_; ride::Place rides_; std::uint64_t luck_; later::Sought sought_; fit::Fits fits_; std::vector<std::uint8_t> bytes_; double wide_=0;
-    void cast() { const auto& k=sought_.kept; auto b=std::make_shared<later::Body>(site_,k.plan,k.sum); wide_=2*b->wide; fits_=fit::fits(site_,k.plan,k.sum,*b,later::craft(rides_,site_,k.plan,k.sum,luck_)); const auto h=late::of(b,site_,k); mass::Raised r;
+    later::Site site_; std::uint64_t luck_; later::Sought sought_; fit::Fits fits_; std::vector<std::uint8_t> bytes_; double wide_=0;
+    void cast() { const auto& k=sought_.kept; auto b=std::make_shared<later::Body>(site_,k.plan,k.sum); wide_=2*b->wide; fits_=fit::fits(site_,k.plan,k.sum,*b); const auto h=late::of(b,site_,k); mass::Raised r;
         if (h.storey>0) h.mass(std::uint32_t(luck_)).write(bytes_); else { h.ground(std::uint32_t(luck_)).write(bytes_); r=h.cast(kNet); r.skin=abode::slim(r.skin,kFaces,.02); } late::fitted(*b,fits_,r); if (!r.empty()) r.write(bytes_); }
 };
 
 /// The same way to build for others (LaterKin.h): who is fewer or more, poorer or richer, builds later, or in the shade of neighbours. It is asked of the elastic body like the first, and counts on less until it stands.
 class Kin {
 public:
-    Kin(const Age& a, const Root& r, int number) : rides_(a.rides), luck_(a.luck^(0x9e3779b97f4a7c15ull*std::uint64_t(number+1))) {
+    Kin(const Age& a, const Root& r, int number) : luck_(a.luck^(0x9e3779b97f4a7c15ull*std::uint64_t(number+1))) {
         need_=later::need(fortune::of(std::clamp((a.folk.band-3)/42,0.,1.)),std::max(2.,a.folk.kin),town(a).unitHeads,number); auto b=a; built_=a.from; if (const int k=int(need_.when*2+.5)-1;k>=0) { b.folk=a.then[std::size_t(k)]; built_=a.year[std::size_t(k)]; }
         plan_=r.plan; site_=need_.on(town(b)); if (!known(r)) { b.folk=a.folk; built_=a.from; site_=need_.on(town(b)); if (!known(r)) return; } for (auto& m:site_.have) { m.press*=r.press; m.pull*=r.press; m.stiff*=r.stiff; } more_=true;
     }
     bool step(int turns=100) {
-        if (!more_) return true; if (!asked_) { kept_=later::fitted(site_,plan_,luck_+std::uint64_t(round_),kTrials); if (!kept_.any) kept_=later::live(site_,luck_+std::uint64_t(round_),kTrials,4,true,false); /* nothing like it suits them: they begin anew */ if (!kept_.any) return !(more_=false); asked_=std::make_unique<later::Question>(site_,kept_.plan,kept_.sum,later::Body(site_,kept_.plan,kept_.sum)); return false; }
+        if (!more_) return true; if (!asked_) { kept_=later::fitted(site_,plan_,luck_+std::uint64_t(round_),kTrials); const auto pays=[&] { return kept_.any && kept_.sum.net>0; }; if (!pays()) kept_=later::live(site_,luck_+std::uint64_t(round_),kTrials,4,true,false); /* nothing like it suits them: they begin anew */ if (!pays()) return !(more_=false); /* what costs more than it gives nobody builds */ asked_=std::make_unique<later::Question>(site_,kept_.plan,kept_.sum,later::Body(site_,kept_.plan,kept_.sum)); return false; }
         if (!asked_->go(turns)) return false; const auto v=later::verdict(asked_->said()); asked_.reset(); if (v.stands || !v.asked) { stands_=true; cast(); return !(more_=false); } if (++round_>=4) return !(more_=false); later::doubt(site_,v); return false;      // so small that the body has no cells for it: judge() has said that it bears itself
     }
     bool stands() const { return stands_; }
@@ -124,10 +124,10 @@ public:
     const std::vector<std::uint8_t>& file() const { return bytes_; }
 private:
     static constexpr int kTrials=3000; static constexpr double kNet=4e5; static constexpr std::size_t kFaces=14000;      // a town has dozens of them where it had four: together they weigh what those did
-    ride::Place rides_; later::Need need_; later::Plan plan_; later::Site site_; later::Kept kept_; std::unique_ptr<later::Question> asked_; std::vector<std::uint8_t> bytes_; std::uint64_t luck_=0; double wide_=0, built_=0; int round_=0; bool more_=false, stands_=false;
+    later::Need need_; later::Plan plan_; later::Site site_; later::Kept kept_; std::unique_ptr<later::Question> asked_; std::vector<std::uint8_t> bytes_; std::uint64_t luck_=0; double wide_=0, built_=0; int round_=0; bool more_=false, stands_=false;
     /// The numbers of its stuffs in that year; false: one of them is no longer made.
     bool known(const Root& r) { int* at[]{&plan_.bear,&plan_.tie,&plan_.skin}; for (std::size_t k=0;k<3;++k) { int i=0; while (i<int(site_.have.size()) && int(site_.have[std::size_t(i)].kind)!=r.kind[k]) ++i; if (i==int(site_.have.size())) return false; *at[k]=i; } return true; }
-    void cast() { auto b=std::make_shared<later::Body>(site_,kept_.plan,kept_.sum); wide_=2*b->wide; const auto h=late::of(b,site_,kept_); mass::Raised r; const auto sits=fit::fits(site_,kept_.plan,kept_.sum,*b,later::craft(rides_,site_,kept_.plan,kept_.sum,luck_));
+    void cast() { auto b=std::make_shared<later::Body>(site_,kept_.plan,kept_.sum); wide_=2*b->wide; const auto h=late::of(b,site_,kept_); mass::Raised r; const auto sits=fit::fits(site_,kept_.plan,kept_.sum,*b);
         if (h.storey>0) h.mass(std::uint32_t(luck_)).write(bytes_); else { h.ground(std::uint32_t(luck_)).write(bytes_); r=h.cast(kNet); r.skin=abode::slim(r.skin,kFaces,.05); } late::fitted(*b,sits,r); if (!r.empty()) r.write(bytes_); }
 };
 
