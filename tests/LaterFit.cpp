@@ -26,6 +26,6 @@ int main() {
     check(moros.n(What::Porch)==0,"no second door where it is warm","moros"); check(birds.n(What::Porch)>0,"but one where the air is cold to them","birds");  check(seafloor.any && seafloor.f.parts.empty(),"no roof against rain in the sea","seafloor");
     // What comes often to their doors has places of its own on the house, and what sits on the house leaves them free; before there are engines a rope lifts their wares.
     later::Comes often; often.aDay=1; often.full=1.3; often.kg=400; often.longM=4; often.wideM=4; often.berthM=5; often.standS=38; often.holds=14; often.breeze=5; const later::Comes never; const auto a=look("moros",1,&often), b=look("moros",1,&never);
-    check(a.berths>0 && b.berths==0,"what comes often gets a place, what never comes gets none","moros"); check(b.n(What::Hoist)==0 && look("birds",0,nullptr,true).n(What::Hoist)>0,"a rope lifts wares only until engines do","moros");
+    check(a.berths>0 && b.berths==0,"what comes often gets a place, what never comes gets none","moros"); check(b.n(What::Hoist)==0 && look("lizards",0,nullptr,true).n(What::Hoist)>0,"a rope lifts wares only until engines do","moros");
     if (!bad) std::puts("ok"); return bad!=0;
 }
