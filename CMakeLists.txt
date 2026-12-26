@@ -1312,6 +1312,11 @@ add_executable(burden tests/Burden.cpp)
 target_include_directories(burden PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(burden PRIVATE Threads::Threads)
 add_test(NAME burden COMMAND burden)
+# A house tried in other shapes; what height and a cover are worth (src/Reshape.h, docs/ways.md).
+add_executable(reshape tests/Reshape.cpp)
+target_include_directories(reshape PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(reshape PRIVATE Threads::Threads)
+add_test(NAME reshape COMMAND reshape)
 # A people takes one of the houses that stand (src/Chosen.h, docs/liking.md).
 add_executable(chosen tests/Chosen.cpp)
 target_include_directories(chosen PRIVATE "${CMAKE_SOURCE_DIR}/src")
