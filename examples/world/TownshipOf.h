@@ -43,7 +43,7 @@ private:
     /// Which of the bestiary are its people, and which beast they keep: one that grazes, on four legs, about half again as heavy as one of them.
     static void bodies(const made::B::Input& in, Township& o) {
         const auto all=made::kinds(in); double best=1e9; const double want=std::log(std::clamp(o.folk.massKg*1.6,40.,220.)); namespace P=aiverse::genesis::creature;
-        for (int i=0;i<int(all.size());++i) { const auto& s=all[std::size_t(i)]; const auto& g=s.genome; if (g.guise>=10 && g.guise<14) { static constexpr int as[]{Township::Man,Township::Woman,Township::Elder,Township::Child}; const auto k=std::size_t(as[g.guise-10]); o.kinds[k]=i; o.speeds[k]=g.speed; continue; }
+        for (int i=0;i<int(all.size());++i) { const auto& s=all[std::size_t(i)]; const auto& g=s.genome; if (g.guise>=10 && g.guise<14) { static constexpr int as[]{Township::Man,Township::Woman,Township::Elder,Township::Child}; const auto k=std::size_t(as[g.guise-10]); o.kinds[k]=i; o.speeds[k]=g.speed; if (g.wings>0 && k==std::size_t(Township::Man)) o.wings=aloft::speed(s.massKg,g.trunk,g.wings,g.gravity,in.airKg); continue; }
             if (s.hunts || s.top>0 || g.guise || (s.way!=made::B::Way::herd && s.way!=made::B::Way::small) || g.legs!=2 || g.plan==P::Plan::radial) continue; const double off=std::fabs(std::log(std::max(s.massKg,1.))-want); if (off<best) { best=off; o.kinds[Township::Tame]=i; o.speeds[Township::Tame]=g.speed; } }
     }
 };

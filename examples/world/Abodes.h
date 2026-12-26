@@ -88,6 +88,8 @@ public:
     std::vector<Home> homes(std::uint64_t town) const {
         std::vector<Home> o; for (const auto& s:sites_) if (s.town.id==town && s.planned) for (const auto& m:s.forms) { if (m.flat || m.form.doors.empty()) continue; for (const auto& q:m.all) { const double c=std::cos(q.turn), k=std::sin(q.turn); const auto at=[&](camp::V p) { return std::array<double,3>{q.x+(p.x*c-p.y*k)*q.scale,q.y+(p.x*k+p.y*c)*q.scale,q.z+p.z*q.scale}; }; const auto& [sill,way]=m.form.doors.front(); o.push_back({q.x,q.y,q.turn,2*std::max(q.rx,q.ry),q.stands && q.state>.99,at(sill),q.turn+std::atan2(way.y,way.x),at(m.form.smoke.empty() ? camp::V{0,0,m.high} : m.form.smoke.front())}); } } return o;
     }
+    /// Metres over the radius at which what was put at that place stands, NaN: nothing does yet.
+    double foot(std::uint64_t town, double x, double y) const { for (const auto& s:sites_) if (s.town.id==town && s.planned) for (const auto& m:s.forms) if (!m.flat && m.key.starts_with("mass")) for (const auto& q:m.all) if (q.stands && std::hypot(q.x-x,q.y-y)<.05) return s.level+q.z; return NAN; }
     bool suns(gfx::Device& dev) override { dev.waitIdle(); drop(dev); return init(dev); }
 
     void prepare(gfx::Device& dev, const Frame& f) override {

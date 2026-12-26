@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- People on wings whose houses hang go from door to door through the air (`examples/world/Aloft.h`, `Dwellers::wings`, [docs/grove.md](docs/grove.md)): up from the boards before the door, round the trunks, over the roofs, down at a neighbour's or on the ground. Door and bare boards are read off the house itself, the pace comes out of weight, wings and air. Bodies without wings walk as before; `world_aloft` flies whole days through a village.
 - Walls of what a planet gives are drawn as such again: the parts of the city over all the land (`AbodeCarpet.h`) carried the same numbers as brick, rubble, glass and twigs, so walls of raw brick drove off like craft and ashlar and concrete turned white. They have numbers of their own now, and a `static_assert` keeps it so.
 - Houses that hang never hang on nothing: where the woods of a planet are not drawn, the settlement stands its own bare trunks, as thick at every height as its people reckoned (`abode::trunk`, `Abodes::wooded`).
 - Soil at the foot of a building leans only on walls (`footing::Edge::bare`): none lies across the mouth of a porch or between two wings.

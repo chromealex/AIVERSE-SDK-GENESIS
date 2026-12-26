@@ -23,7 +23,7 @@ public:
 
     void set(int body, double radius, Township t) {
         const bool other=body!=body_ || t.plan.id!=town_.plan.id; body_=body; radius_=radius; town_=std::move(t); up_=planet::normalize(town_.homes.up); x_=planet::normalize(planet::cross(std::fabs(up_.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up_)); y_=planet::cross(up_,x_);
-        customs_=Customs::of(town_.folk,town_.ways,town_.dayHours,town_.locked); life_.dig(town_.pit()); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year); wide_=0; for (const auto& q:town_.homes.trunks) wide_=std::max({wide_,std::fabs(q.x),std::fabs(q.y)}); laid_=housed_=false; roofs_.clear(); floor_=0; smoked_=-1e9; if (other) shown_.clear(); ++changes;
+        customs_=Customs::of(town_.folk,town_.ways,town_.dayHours,town_.locked); life_.dig(town_.pit()); if (life_.flies()) life_.wings(0,{}); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year); wide_=0; for (const auto& q:town_.homes.trunks) wide_=std::max({wide_,std::fabs(q.x),std::fabs(q.y)}); laid_=housed_=false; roofs_.clear(); floor_=0; smoked_=-1e9; if (other) shown_.clear(); ++changes;
         if (abodes) { abodes->worn=town_.worn; abodes->set(body_,radius_,town_.land,town_.build,{town_.homes},town_.year); }
     }
     void clear() { body_=-1; wide_=0; shown_.clear(); if (bustle) { bustle->haul=nullptr; bustle->reeks.clear(); bustle->held.clear(); } if (abodes) abodes->set(-1,1,{},{},{}); ++changes; }
@@ -49,7 +49,8 @@ public:
         if (!laid_ && std::isfinite(ground.height(up_))) { laid_=true; const auto h=[g=ground.height,this](double x, double z) { const double v=g(over(x,z)); return std::isfinite(v) ? v : 0; }; haul_.set(town_.plan,town_.era,town_.ways,town_.folk,{h,[w=ground.water,this](double x, double z) { return w(over(x,z)); }},town_.year);
             if (bustle) { bustle->set(body_,radius_,up_,x_,y_,town_.ways.craft,haul_.strong(),haul_.body()); bustle->haul=&haul_; bustle->glow={float(customs_.light[0]),float(customs_.light[1]),float(customs_.light[2])}; } }
         const auto dry=[&](double x, double z) { const Vec d=over(x,z); const double h=ground.height(d); return !std::isfinite(h) || h>ground.water(d)+.05; }; std::vector<Point> prey; for (const auto& h:hunters) if (away(body_,h)<120) prey.push_back(place(h));
-        if (!housed_ && abodes && abodes->ready()>=1) houses();
+        if (!housed_ && abodes && abodes->ready()>=1) { houses(); wings(ground); }
+        if (life_.flies() && seconds_-level_>1.5) { level_=seconds_; life_.level([&](const aloft::Perch& p) { return abodes->foot(town_.homes.id,p.x,p.z)+p.hold.floor; }); }
         seconds_+=dt; for (double left=std::min(dt,.2);left>1e-6;left-=.05) { const double t=std::min(left,.05); if (laid_) { haul_.step(t,life_.awake(sky_.hour,sky_.day),life_.open()); std::vector<Point> carts; for (const auto& w:haul_.all()) if (w.out>.3 && !w.level && w.lift<1) carts.push_back({w.x,w.z}); life_.yield(std::move(carts)); } life_.step(place(now.eye),t,sky_,prey,dry); }
         if (seconds_-smoked_>1.5) { smoked_=seconds_; if (abodes) abodes->awake=lamps(); if (bustle) { bustle->reeks=reeks(town_.plan,town_.era,town_.ways,town_.folk,customs_,sky_,town_.year); for (auto& r:bustle->reeks) if (const auto it=roofs_.find(r.id);r.lift>1.5 && it!=roofs_.end()) { r.x=it->second[0]; r.z=it->second[1]; r.lift=it->second[2]; } bustle->wind={now.wind*.9,now.wind*.4}; } }
         if (away(body_,now.eye)<kNear) shown_=life_.beasts(up_,x_,y_,radius_,look,stride,laid_ ? &haul_ : nullptr); if (bustle) bustle->held=away(body_,now.eye)<160 ? life_.held(place(now.eye)) : std::vector<Dwellers::Held>{}; if (const double h=ground.height(planet::normalize(now.eye)); std::isfinite(h)) ground_=h; heard(now,dt); return shown_;
@@ -90,6 +91,12 @@ private:
             p.door={own->door[0],own->door[1]}; if (square) p.heading=way; moved=true; }
         if (moved) { life_.dig(town_.pit()); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year); }
     }
+    /// Who has wings and lives in houses that hang goes from door to door through the air. Asked once the houses stand: their floors are as high as the ground under them says.
+    void wings(const Ground& ground) {
+        if (!(town_.wings>0)) return; const auto& t=town_.homes; std::vector<aloft::Perch> perches; std::vector<aloft::Post> posts; for (const auto& q:t.trunks) if (q.gone>town_.year) posts.push_back({q.x,q.y,q.girth/2});
+        for (std::size_t i=0;i<t.works.size();++i) { const auto& w=t.works[i]; if (town_.year<w.from || town_.year>=w.to || w.mass<0) continue; aloft::Perch p; p.hold=aloft::hold(t,std::size_t(w.mass)); if (!(p.hold.half>0)) continue; p.x=w.x; p.z=w.y; p.turn=w.turn; const double foot=abodes->foot(t.id,w.x,w.y), h=std::isfinite(foot) ? foot : ground.height(over(w.x,w.y)); if (!std::isfinite(h)) { housed_=false; return; } p.y=h+p.hold.floor; perches.push_back(p); }
+        if (perches.empty()) return; aloft::Air air; air.set(std::move(perches),std::move(posts),[g=ground.height,this](double x, double z) { return g(over(x,z)); },town_.folk.heightM); level_=seconds_; life_.dig(town_.pit()); life_.wings(town_.wings,std::move(air)); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year);
+    }
     /// A blow falls when the arm in the picture comes down: the clips of src/Hominid.h, their length and where in them it lands, on the clock Herd.h plays them by.
     void heard(const Now& now, double dt) {
         const double was=now.seconds-dt; if (!(dt>0) || dt>.5) return; const auto falls=[&](const Beast& b, double length, double at) { const double own=b.id*.37-at; return std::floor(now.seconds/length+own)>std::floor(was/length+own); };
@@ -98,7 +105,7 @@ private:
         life_.words(dt,[&](const Dwellers::One& q, double force, double pitch) { if (noises_.size()<48) noises_.push_back({customs_.speech==Speech::Knock ? Knock : customs_.speech==Speech::Thrum ? Hum : Word,over(q.x,q.z),force,pitch,town_.folk.heightM*q.size}); });
     }
     double lamps() const { return sky_.dark<=0 ? 0 : .85*life_.awake(sky_.hour,sky_.day); }
-    int body_=-1; double radius_=1, seconds_=0, smoked_=-1e9; bool laid_=false, housed_=false; std::unordered_map<std::uint32_t,std::array<double,3>> roofs_; Vec up_{0,1,0}, x_{1,0,0}, y_{0,0,1}; Township town_; Customs customs_; Dwellers life_; Haul haul_; Dwellers::Sky sky_; std::vector<Beast> shown_; std::vector<Noise> noises_; double ground_=0, floor_=0, wide_=0;      // the ground under the eye and under the middle of the town
+    int body_=-1; double radius_=1, seconds_=0, smoked_=-1e9, level_=0; bool laid_=false, housed_=false; std::unordered_map<std::uint32_t,std::array<double,3>> roofs_; Vec up_{0,1,0}, x_{1,0,0}, y_{0,0,1}; Township town_; Customs customs_; Dwellers life_; Haul haul_; Dwellers::Sky sky_; std::vector<Beast> shown_; std::vector<Noise> noises_; double ground_=0, floor_=0, wide_=0;      // the ground under the eye and under the middle of the town
 };
 
 } // namespace genesis::world

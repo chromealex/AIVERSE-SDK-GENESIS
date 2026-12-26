@@ -1171,7 +1171,7 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/src/Cells.h")
   target_include_directories(cells_earth PRIVATE "${CMAKE_SOURCE_DIR}/src")
 endif()
 # Its everyday life: whole days of the people, the carriers of every kind, a settlement on its way from the worker to the scene (docs/town-life.md).
-foreach(town dwellers haul)
+foreach(town dwellers aloft haul)
   add_executable(world_${town} examples/world/${town}_check.cpp)
   target_include_directories(world_${town} PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
   add_test(NAME world_${town} COMMAND world_${town})
