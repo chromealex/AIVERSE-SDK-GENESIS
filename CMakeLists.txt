@@ -1459,6 +1459,10 @@ add_test(NAME things COMMAND things)
 add_executable(yard tests/Yard.cpp)
 target_include_directories(yard PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME yard COMMAND yard)
+# What stands in the streets (src/Street.h, src/StreetCast.h, docs/street.md).
+add_executable(street tests/Street.cpp)
+target_include_directories(street PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME street COMMAND street)
 # What a town builds together, out of the deed (src/Commons.h, docs/commons.md).
 add_executable(commons tests/Commons.cpp)
 target_include_directories(commons PRIVATE "${CMAKE_SOURCE_DIR}/src")
