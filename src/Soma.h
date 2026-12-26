@@ -97,7 +97,7 @@ struct Body {
     double mass=0, length=0, height=0, width=0; V centre; int mirror=1, fold=1;       // mirror: 1 left and right alike; fold: how many times it repeats round its axis, 1: it does not
     std::array<double,3> colour{.4,.35,.3}, colour2{.2,.17,.15}; double pattern=0;        // linear; back and belly, or ground and marks
     /// What Cloak.h worked out; `cloaked` says that it did, and then colour2 are the marks.
-    bool cloaked=false; std::array<double,3> belly{.6,.5,.4}, sign{.8,.4,.1}; double signShare=0, gloss=.6, grain=0; int marks=0;       // signShare: of the skin; gloss: roughness; grain: m from mark to mark; marks: cloak::Marks
+    bool cloaked=false; std::array<double,3> belly{.6,.5,.4}, sign{.8,.4,.1}, iris{0,0,0}, horn{0,0,0}, lip{0,0,0}; double signShare=0, gloss=.6, grain=0; int marks=0;       // signShare: of the skin; gloss: roughness; grain: m from mark to mark; marks: cloak::Marks
     Life life;
 };
 

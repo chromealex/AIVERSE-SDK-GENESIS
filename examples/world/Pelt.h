@@ -23,8 +23,8 @@ public:
     struct Vertex { float3 pos, nrm; float2 uv; std::uint32_t color=0xffffffffu, side=0xff808080u; std::uint8_t joints[4]{}, weights[4]{}; };      // side: which way across the lock is, and in the last byte its width, 255: twice Style::width
     static constexpr int kVertices=9, kLongVertices=15;      // of a lock; of one that hangs
     /// length and width of a lock on the back in metres; locks: how many grow. 0: a bare animal.
-    struct Style { float length=0, width=0; int locks=0; bool upright=false; float hang=0, girth=0, low=0, mane=1; int points() const { return hang>0 ? kLongVertices : kVertices; } };       // upright: it stands on two legs, so the hair falls down its back; mane: what part of the length of the neck and shoulders the hair has behind them
-    struct Bone { float3 at, lie; float part=1, hang=0; };       // hang: the same of a coat that hangs; where the hair lies at this bone and what part of the length it has
+    struct Style { float length=0, width=0; int locks=0; bool upright=false; float hang=0, girth=0, low=0, mane=1, lift=1; int points() const { return hang>0 ? kLongVertices : kVertices; } };       // upright: it stands on two legs, so the hair falls down its back; mane: what part of the length of the neck and shoulders the hair has behind them; lift: how far it stands off the skin
+    struct Bone { float3 at, lie; float part=1, hang=0; float3 axis{0,1,0}; };       // hang: the same of a coat that hangs; where the hair lies at this bone and what part of the length it has; axis: which way the bone goes, of a grown body only
     struct Ball { float3 at; float r=0; Ball() {} Ball(float3 p, float q) : at(p), r(q) {} };
     static constexpr int kIndices=21, kLongIndices=45, kPack=7000;      // kPack: locks of one buffer and of one draw; what a herd wears further off fits into one
 
@@ -76,10 +76,10 @@ private:
         float3 along=own.lie-n*dot(own.lie,n); const float flat=length(along); along=flat>1e-3f ? along*(1/flat) : unit(cross(n,{1,0,0})); const float3 across=cross(along,n);
         const float slow=wave(at,26), quick=wave(at,71), lay=.80f+.20f*dice(2), side=.20f*slow+.16f*quick+.26f*(dice(3)-.5f), guard=dice(4)*dice(4)*dice(4);
         const float reach=style_.length*own.part*(.72f+.42f*dice(5)+.14f*slow+.35f*guard), wide=style_.width*(.30f+.70f*own.part)*(.70f+.55f*dice(6));
-        const float3 way=unit(along*lay+across*side), up=n*(.10f+.10f*dice(7)+.24f*guard), tip=(way+up)*reach; const float bend=(.05f+.05f*dice(2))*reach, tone=.90f+.12f*quick+.06f*slow+.20f*(dice(6)-.5f);      // locks throw no shadow on each other: a dark root and their own shades stand for it
+        const float3 way=unit(along*lay+across*side), up=n*((.10f+.10f*dice(7)+.24f*guard)*style_.lift), tip=(way+up)*reach; const float bend=(.05f+.05f*dice(2))*reach, tone=.90f+.12f*quick+.06f*slow+.20f*(dice(6)-.5f);      // locks throw no shadow on each other: a dark root and their own shades stand for it
         const auto point=[&](float3 centre, float dx, float gain, float t, float over) { Vertex v; v.pos=centre+across*(.5f*wide*dx); v.uv=uv; v.nrm=unit(n+across*(dx*.42f)+along*(.22f*t-.10f)); const auto byte=[](float q) { return std::uint32_t(std::clamp(q,0.f,1.f)*255+.5f); }; v.color=(near.color&0xff000000u)|byte(t)<<16|byte(over*.5f+.5f)<<8|byte(gain*tone); v.side=byte(wide/(2*style_.width))<<24|byte(across.z*.5f+.5f)<<16|byte(across.y*.5f+.5f)<<8|byte(across.x*.5f+.5f); for (int k=0;k<4;++k) { v.joints[k]=near.joints[k]; v.weights[k]=near.weights[k]; } vertices.push_back(v); };
         const float3 foot=at-n*(.04f*reach+.0008f), mid=at+tip*.46f+n*bend; const float lean=.22f*quick, late=dice(1);
-        point(foot,-.42f,.62f,0,-1); point(foot,.42f,.62f,0,1);
+        const float root=.62f+.36f*(1-style_.lift); point(foot,-.42f,root,0,-1); point(foot,.42f,root,0,1);
         point(mid,-.84f,.84f,.46f,-1); point(mid+n*(.28f*bend),-.31f,.92f,.46f,-.37f); point(mid+n*(.32f*bend),.24f,.95f,.46f,.29f); point(mid,.81f,.86f,.46f,1);
         point(at+tip*(.74f+.22f*late)+n*(bend*.6f),-.64f+lean,1.06f,.9f,-.76f); point(at+tip+n*bend,.04f+lean,1.14f,1,.03f); point(at+tip*(.95f-.19f*late)+n*(bend*.7f),.61f+lean,1.08f,.9f,.75f);
     }

@@ -381,13 +381,14 @@ in vec4 v_skin; flat in vec4 v_own;
 float seen(float size,float px){ return 1.0-smoothstep(0.14,0.42,px/size); }
 void main(){ if(grain()>=v_metre.y) discard;
   vec3 V=-normalize(v_pos), L=aTo.xyz, up=vec3(0.0,1.0,0.0), G=normalize(v_nrm); bool under=dot(G,V)<0.0; if(under) G=-G; int s=int(v_own.x*255.0)*37+int(v_look.w*100.0);
-  float xm=v_skin.x, ym=v_skin.y, h=v_skin.w, t=v_skin.z, px=max(length(fwidth(v_skin.xy)),1e-4), what=v_own.y, own=v_own.x, dry=v_look.y, place_=clamp(v_skin.x/max(v_skin.w,1e-5),-1.0,1.0), side=abs(place_), high=0.0, shade=0.6, pass=0.5, rough=0.5; vec3 tone=vec3(1.0);      // millimetres
+  float xm=v_skin.x, ym=v_skin.y, h=v_skin.w, t=v_skin.z, px=max(length(fwidth(v_skin.xy)),1e-4), what=v_own.y, own=v_own.x, dry=v_look.y, place_=clamp(v_skin.x/max(v_skin.w,1e-5),-1.0,1.0), side=abs(place_), high=0.0, shade=0.6, pass=0.5, rough=0.5; vec2 lie=vec2(0.0); vec3 tone=vec3(1.0);      // millimetres; lie: the slope of the relief where it is known
   float dust=fuzz(vec2(xm*1.1,ym*0.09),s+30);
   if(what<0.5||(what>1.5&&what<2.5)){
     // Ribs with grooves between, the keel below, rows of long cells, hairs, teeth of silica along the edge.
-    float count=clamp(floor(v_own.z*2.0/0.42),5.0,15.0), u=(place_*0.5+0.5)*count, rib=pow(0.5-0.5*cos(6.2831853*u),0.7)*seen(0.4,px), mid=exp(-pow(xm/max(h*0.10,0.09),2.0)), row=floor(u*5.0), fibre=(fuzz(vec2(xm*26.0,ym*0.8),s)-0.5)*seen(0.04,px), streak=fuzz(vec2(xm*2.2,ym*0.03),s+1)-0.5;
-    float cells=(fuzz(vec2(u*15.0,ym*5.0+dice(ivec2(int(row),1),s)*7.0),s+2)-0.5)*seen(0.05,px), hair=smoothstep(0.74,0.92,fuzz(vec2(xm*16.0+ym*2.0,ym*4.2),s+3))*seen(0.07,px), tooth=abs(fract(ym/0.38+own)-0.5)*2.0; if(side>1.0-0.035*tooth*seen(0.3,px)) discard;
-    high=0.075*rib+0.018*fibre+0.010*cells+0.05*hair+(under?0.22:-0.16)*mid*min(h/2.5,1.0); shade=0.50+0.15*rib+0.10*mid+0.20*streak+0.13*fibre+0.10*cells+0.14*hair; pass=0.72-0.26*rib-0.34*mid+0.18*streak;
+    float count=clamp(floor(v_own.z*2.0/0.42),5.0,15.0), u=(place_*0.5+0.5)*count, wave=max(0.5-0.5*cos(6.2831853*u),1e-4), rib=pow(wave,0.7)*seen(0.4,px), keel=max(h*0.10,0.09), mid=exp(-xm*xm/(keel*keel)), row=floor(u*5.0), fibre, streak=fuzz(vec2(xm*2.2,ym*0.03),s+1)-0.5;
+    vec3 f3=fuzzy(vec2(xm*26.0,ym*0.8),s)*seen(0.04,px), c3=fuzzy(vec2(u*15.0,ym*5.0+dice(ivec2(int(row),1),s)*7.0),s+2)*seen(0.05,px), h3=px<0.03?downy(vec2(xm,ym),vec2(0.17,0.85),0.014,0.34,px,s+3)*seen(0.05,px):vec3(0.0); fibre=f3.x-0.5*seen(0.04,px);
+    float cells=c3.x-0.5*seen(0.05,px), hair=h3.x, turns=count*0.5/max(h,1e-3), ridge=(under?0.22:-0.16)*min(h/2.5,1.0), tooth=abs(fract(ym/0.38+own)-0.5)*2.0; if(side>1.0-0.035*tooth*seen(0.3,px)) discard;
+    lie=vec2(0.075*seen(0.4,px)*0.7*pow(wave,-0.3)*3.14159265*sin(6.2831853*u)*turns-2.0*xm/(keel*keel)*mid*ridge,0.0)+0.018*f3.yz*vec2(26.0,0.8)+0.010*c3.yz*vec2(15.0*turns,5.0)+0.013*h3.yz; shade=0.50+0.15*rib+0.10*mid+0.20*streak+0.13*fibre+0.10*cells+0.14*hair; pass=0.72-0.26*rib-0.34*mid+0.18*streak;
     float brown=smoothstep(0.62,0.9,fuzz(vec2(xm*1.4,ym*0.05),s+4)*0.7+0.3*fuzz(vec2(xm*4.0,ym*0.6),s+5)); tone=mix(vec3(1.0),vec3(0.62,0.50,0.38),brown*(0.25+0.75*dry)); tone=mix(tone,vec3(1.35,1.0,0.55),smoothstep(0.86,1.0,t)*(1.0-dry)*0.8); tone*=mix(vec3(1.0),vec3(1.20,1.03,0.74),smoothstep(0.10,0.0,t)); rough=0.44+0.24*dry;
     if(what>1.5){ tone*=mix(vec3(0.62,0.58,0.54),vec3(0.95,0.93,0.88),own); pass*=0.4; rough=0.85; }
     if(under) { shade*=1.06; rough+=0.12; }
@@ -397,10 +398,11 @@ void main(){ if(grain()>=v_metre.y) discard;
     high=0.05*rib+0.02*fibre+0.12*sheath+0.10*lip-0.12*slit; shade=0.60+0.07*rib+0.16*fibre-0.26*ring+0.07*sheath-0.25*slit+0.10*lip; pass=0.10; tone=mix(vec3(1.0),vec3(0.75,0.50,0.40),ring*0.8)*mix(vec3(1.0),vec3(0.90,1.0,0.88),sheath); rough=mix(0.34,0.55,sheath);
   } else {
     // A husk: nerves to the point, a thin papery edge, short bristles; past it the awn.
-    float w=v_skin.w, nerve=pow(0.5+0.5*cos(xm/max(w,0.05)*21.0),4.0)*seen(w*0.2,px), edge=smoothstep(0.35,0.5,abs(fract(xm/max(w*1.5,0.05)*0.5+0.25)-0.5)), brist=smoothstep(0.76,0.9,fuzz(vec2(xm*14.0,ym*5.0),s+6))*seen(0.08,px), awn=step(0.99,t), skin=(fuzz(vec2(xm*22.0,ym*6.0),s+7)-0.5)*seen(0.05,px);
-    high=0.05*nerve+0.03*brist+0.015*skin-0.08*edge; shade=0.52+0.16*nerve+0.10*brist+0.14*skin+0.12*edge-0.16*smoothstep(0.55,0.95,t)*(1.0-awn); pass=0.32+0.35*edge; tone=mix(vec3(1.0,0.96,0.88),vec3(0.86,0.62,0.48),smoothstep(0.5,1.0,t)*(1.0-awn)*fract(own*13.0)); rough=0.6;
+    float w=v_skin.w, nerve=pow(0.5+0.5*cos(xm/max(w,0.05)*21.0),4.0)*seen(w*0.2,px), edge=smoothstep(0.35,0.5,abs(fract(xm/max(w*1.5,0.05)*0.5+0.25)-0.5)), awn=step(0.99,t), skin;
+    vec3 b3=px<0.04?downy(vec2(xm,ym),vec2(0.16,0.70),0.016,0.55,px,s+6)*seen(0.06,px):vec3(0.0), k3=fuzzy(vec2(xm*22.0,ym*6.0),s+7)*seen(0.05,px); float brist=b3.x; skin=k3.x-0.5*seen(0.05,px); lie=0.014*b3.yz+0.015*k3.yz*vec2(22.0,6.0);
+    high=0.05*nerve-0.08*edge; shade=0.52+0.16*nerve+0.10*brist+0.14*skin+0.12*edge-0.16*smoothstep(0.55,0.95,t)*(1.0-awn); pass=0.32+0.35*edge; tone=mix(vec3(1.0,0.96,0.88),vec3(0.86,0.62,0.48),smoothstep(0.5,1.0,t)*(1.0-awn)*fract(own*13.0)); rough=0.6;
   }
-  vec3 dx=dFdx(v_pos), dy=dFdy(v_pos), r1=cross(dy,G), r2=cross(G,dx); float det=dot(dx,r1), k=0.001/v_metre.x; vec3 g=sign(det)*(dFdx(high)*r1+dFdy(high)*r2)*k; float lim=2.0*abs(det)/max(length(g),1e-20); vec3 N=normalize(abs(det)*G-g*min(lim,1.0));
+  vec3 dx=dFdx(v_pos), dy=dFdy(v_pos), r1=cross(dy,G), r2=cross(G,dx); float det=dot(dx,r1), k=0.001/v_metre.x; vec2 rise=vec2(dFdx(high)+dot(lie,dFdx(v_skin.xy)),dFdy(high)+dot(lie,dFdy(v_skin.xy))); vec3 g=sign(det)*(rise.x*r1+rise.y*r2)*k; float lim=2.0*abs(det)/max(length(g),1e-20); vec3 N=normalize(abs(det)*G-g*min(lim,1.0));
   float shadow=sunShade(v_pos,up), open=max(shadow,sunShade(v_pos+L/v_metre.x,up)), tall=v_look.x, nl=max(dot(N,L),0.0); vec3 base=v_col*tone*(0.30+1.15*shade)*(0.86+0.28*own); base=mix(base,v_soil*1.15,(0.10+0.30*smoothstep(0.12,0.0,tall))*smoothstep(0.25,0.85,dust));
   vec3 c=blade(base,N,V,tall,pass,shadow,open), H=normalize(V+L); float a=rough*rough, nh=max(dot(N,H),0.0), q=nh*nh*(a*a-1.0)+1.0, f=0.04+0.96*pow(1.0-max(dot(V,H),0.0),5.0);
   c+=v_sun*shadow*a*a/(q*q)*f*nl*0.25/max(nl*max(dot(N,V),0.0)*0.7+0.3,0.1)*mix(0.35,1.0,tall)+v_sky*0.03*(1.0-rough)*pow(1.0-max(dot(N,V),0.0),4.0)*tall;

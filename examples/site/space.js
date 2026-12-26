@@ -2,7 +2,8 @@
 //
 //   const m = GenesisSpace.medium({P, K, M, rho, speed, gases, wet});   // the stuff sound goes through; {water: true, depth} under water
 //   GenesisSpace.absorb(m, hz)                 // dB a metre
-//   GenesisSpace.path(m, {away, hz, reach, over, wall, woods, snow, crosses})   // {gain, low, late}: how loud, up to what pitch, how late
+//   GenesisSpace.path(m, {away, hz, reach, over, wall, woods, snow, more, blow, high, stands})   // {gain, low, late}: how loud, up to what pitch, how late; more: dB lost besides; blow: m/s of wind that comes with the sound, below zero against it
+//   GenesisSpace.crossed(ear, m, at, hz)       // from water into air or back: {at: where it seems to come from, away, more: dB}; null: not a ray gets there
 //   GenesisSpace.echoes(m, ear)                // [{late, gain, low, way}], the strongest four; GenesisSpace.hall(m, ear): a room or a wood, null in the open
 //   GenesisSpace.turned(ear, at)               // from the axes of the body into those of the head: [right, up, back]
 //   const s = GenesisSpace.stage(ctx, out);    // the half that sounds: s.hear(ear, m), s.play(buffer, {...}) -> source, s.tick()
@@ -33,6 +34,13 @@ function absorb(m,f){
 const LEAVES=[.02,.03,.04,.05,.06,.08,.09,.12],leaves=f=>{const x=clamp(Math.log2(Math.max(f,1)/63),0,7),i=Math.min(6,x|0);return LEAVES[i]+(LEAVES[i+1]-LEAVES[i])*(x-i);};
 // Round an edge: how much longer the way is, against the length of the wave (Maekawa 1968).
 const bent=(m,f,more)=>more>0?Math.min(24,10*Math.log10(3+40*more*f/m.speed)):0;
+// Wind is slower at the ground than above it, so it bends sound: with the wind down to the ground, against it up and away over our heads. The radius of the bend is c / (du/dz), the wind grows with the logarithm of the height.
+// GIVEN(rough): grass and bushes, 3 cm; by what grows there.
+const bend=(m,w)=>{const h=Math.max(((w.high??1.7)+(w.stands??1.7))/2,1);return w.blow&&!m.water?w.blow/(h*Math.log(10/.03))/m.speed:0;};
+/// Against the wind there is a shadow from some distance on, the nearer the harder it blows and the lower both stand. GIVEN(wind shadow): 24 dB at twice that distance, less for low notes, that creep in; by measurements out of doors (Piercy, Embleton and Sutherland 1977).
+function shade(m,f,w){const k=bend(m,w);if(k>-1e-7)return 0;const edge=Math.sqrt(2/-k)*(Math.sqrt(Math.max(w.high??1.7,.3))+Math.sqrt(Math.max(w.stands??1.7,.3)));return 24*clamp(w.away/edge-1,0,1)*Math.min(1,Math.sqrt(f/500));}
+/// The way over a hill, bent by the wind: with it sound comes down behind the top, against it the hill counts for higher than it is.
+function lifted(m,w){const over=w.over||0,k=bend(m,w);if(!(over>0)||!k)return over;const h=Math.max(Math.sqrt(over*w.away/2)-k*w.away*w.away/8,0);return Math.min(2*h*h/w.away,w.away);}
 /// All that is lost on the way at one pitch, beside its getting thinner, dB.
 function lost(m,f,w){
   const wood=w.woods>0&&!m.water?leaves(f)*w.woods*Math.min(w.away,200):0;
@@ -40,13 +48,20 @@ function lost(m,f,w){
   const house=w.wall>0&&w.wall<w.away?36/2*(1/Math.max(w.wall,2)+1/Math.max(w.away-w.wall,2)):0;
   // Snow is full of holes and drinks what grazes over it, most between 200 Hz and 1 kHz. GIVEN(snow): up to 12 dB, half of it within thirty metres; by how deep it lies.
   const snow=w.snow>0&&!m.water?12*w.snow*w.away/(w.away+30)/(1+Math.pow(Math.log2(f/450)/2,2)):0;
-  return absorb(m,f)*w.away+wood+bent(m,f,(w.over||0)+house)+snow;
+  return absorb(m,f)*w.away+wood+bent(m,f,lifted(m,w)+house)+snow+shade(m,f,w);
 }
-/// What comes over: gain, as a share; low: over that pitch six decibels more are lost than at its own; late: seconds. reach: metres at which it is half as loud as at its mouth; crosses: between water and air 30 dB stay behind,
-/// since water is 3600 times as stiff and only what falls steeply gets through.
+/// What comes over: gain, as a share; low: over that pitch six decibels more are lost than at its own; late: seconds. reach: metres at which it is half as loud as at its mouth.
 function path(m,w){
   const hz=clamp(w.hz||400,20,8000),q={woods:0,snow:0,...w},own=lost(m,hz,q);let a=hz,b=2e4;if(lost(m,b,q)-own<6)a=b;else for(let i=0;i<14;i++){const c=Math.sqrt(a*b);lost(m,c,q)-own<6?a=c:b=c;}
-  return {gain:dB(-Math.min(own,90)-(w.crosses?30:0))/(1+w.away/(w.reach||3)),low:clamp(a,120,2e4),late:w.away/m.speed};
+  return {gain:dB(-Math.min(own,90)-(w.more||0))/(1+w.away/(w.reach||3)),low:clamp(a,120,2e4),late:w.away/(m.speed+clamp(w.blow||0,-.5*m.speed,.5*m.speed))};
+}
+/// Through the face of the water. It is 3600 times as stiff as air: a share of 4 Z/Z' of the strength gets through, 30 dB less. Sound is over four times as fast in it, so out of the air only what falls within 13 degrees of straight down goes in, and out of the water
+/// everything goes up within 13 degrees: a whale is heard from the water under the boat, a gull from the spot of water under the gull. Aslant it loses the more, as the cosine of its angle in the water. Beside the water nothing is heard of what is in it.
+function crossed(e,m,at,hz){
+  const l=far(e.eye)||1,up=e.eye.map(v=>v/l),z=dot(up,at),side=at.map((v,i)=>v-up[i]*z),x=far(side),under=e.under>0,face=under?e.under:-(e.brink||0);if(!under&&!(e.brink>0&&e.brink<=e.over+.5))return null;
+  // GIVEN(thin water): what lies within a sixth of a wave under the face counts as if it were that deep, for low notes creep through (Godin 2006).
+  const air=343,swift=SEA/air,least=SEA/(TAU*Math.max(hz||400,20)),wet=Math.max(under?e.under:face-z,.1),high=Math.max(under?z-face:-face,.1),deep=Math.max(wet,least),slant=Math.hypot(deep,x),Z=4*(m.water?1.2*air:m.rho*m.speed)/(1025*SEA);
+  return {at:under?side.map((v,i)=>v+up[i]*face):up.map(v=>v*face),away:under?high+swift*slant:slant+high/swift,more:-10*Math.log10(Z)-20*Math.log10(deep/slant)};
 }
 // ---- the place ------------------------------------------------------------------------------------------------------
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],minus=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],far=a=>Math.hypot(a[0],a[1],a[2]);
@@ -70,7 +85,12 @@ function hall(m,e){
   if(e.woods>.12)return {seconds:.5+.7*e.woods*(1-.6*e.snow),wet:.16*e.woods*(1-.7*e.snow),low:2600};
   return null;
 }
-const api={medium,absorb,path,lost,turned,compass,sided,echoes,hall,stage,SEA};
+/// The way from a place to the ear as path() wants it: the wind that comes along and how high both ends stand; through the face of the water also where it seems to come from. Null: it does not get here.
+function toward(e,m,at,w){
+  const over=w.crosses?crossed(e,m,at,w.hz):null;if(w.crosses&&!over)return null;const d=over?over.at:at,l=far(d)||1,r=far(e.eye)||1;
+  return {at:d,...w,away:over?over.away:Math.max(far(at),.3),more:over?over.more:0,woods:w.woods??e.woods,snow:e.snow,blow:e.wind&&!over?-dot(e.wind,d)/l:0,high:Math.max(e.over,.3),stands:Math.max(e.over+dot(e.eye,d)/r,.3)};
+}
+const api={medium,absorb,path,crossed,toward,lost,turned,compass,sided,echoes,hall,stage,SEA};
 
 // ---- what sounds ----------------------------------------------------------------------------------------------------
 // Only what is heard has a way reckoned: a source under a hundredth is dropped, and of the rest the loudest few are placed by the shape of a head (HRTF), others by left and right only.
@@ -93,7 +113,7 @@ function stage(ctx,out){
   /// Where a source is from the ear now, in the axes of the body.
   const from=s=>ear&&s.body===ear.body?minus(s.at,ear.eye):s.last;
   function place(s,t){
-    const d=from(s),a=Math.max(far(d),.3);s.last=d;put(s.pan,s.about?[0,0,-1]:sided(med,turned(ear,d)),t);const p=path(med,{...s.way,away:a,woods:s.way.woods??ear.woods,snow:ear.snow});s.gain.gain.setTargetAtTime(Math.min(s.most,s.loud*p.gain),now(),t);s.low.frequency.setTargetAtTime(Math.min(p.low,s.dull),now(),t);
+    const d=from(s),a=Math.max(far(d),.3);s.last=d;const w_=toward(ear,med,d,s.way);if(!w_){s.gain.gain.setTargetAtTime(0,now(),t);return null;}put(s.pan,s.about?[0,0,-1]:sided(med,turned(ear,w_.at)),t);const p=path(med,w_);s.gain.gain.setTargetAtTime(Math.min(s.most,s.loud*p.gain),now(),t);s.low.frequency.setTargetAtTime(Math.min(p.low,s.dull),now(),t);
     // Doppler: how fast it comes or goes, the camera and the source together. A leap of the camera is no speed.
     const w=now(),dt=w-s.seen;if(dt>.03){const v=(a-s.away)/dt;if(s.away>0&&Math.abs(v)<.8*med.speed&&Math.abs(v)<400)s.v+=(v-s.v)*Math.min(1,dt*6);else s.v=0;s.away=a;s.seen=w;s.src.playbackRate.setTargetAtTime(s.rate*clamp(med.speed/(med.speed+s.v),.5,2),w,.05);}
     return p;
@@ -104,9 +124,9 @@ function stage(ctx,out){
     /// at: metres from the eye when it was asked for, in the axes of the body; go: m/s of the source itself; loud: at its mouth; most: never louder; hz: its own pitch; reach: metres to half as loud; over, wall: view.muffled(at); crosses: between water and air.
     /// loop: goes on until stop(); about: all round (the wind, the rain). Null: not to be heard, nothing was made.
     play(buffer,{at,go=null,rate=1,loud=1,most=1.5,hz=400,reach=3,over=0,wall=-1,crosses=false,loop=false,dull=2e4,late=true,least=.004,done=null}){
-      if(!ear||!med)return null;const away=Math.max(far(at),.3),way={hz,reach,over,wall,crosses},p=path(med,{...way,away,woods:ear.woods,snow:ear.snow});if(!loop&&Math.min(most,loud*p.gain)<least)return null;
+      if(!ear||!med)return null;const way={hz,reach,over,wall,crosses},w_=toward(ear,med,at,way);if(!w_)return null;const away=Math.max(far(at),.3),p=path(med,w_);if(!loop&&Math.min(most,loud*p.gain)<least)return null;
       const src=ctx.createBufferSource(),gain=ctx.createGain(),low=ctx.createBiquadFilter(),pan=panner();src.buffer=buffer;src.loop=loop;low.type='lowpass';low.frequency.value=Math.min(p.low,dull);gain.gain.value=loop?0:Math.min(most,loud*p.gain);src.connect(low);low.connect(gain);gain.connect(pan);pan.connect(out);pan.connect(drop);
-      const s={src,gain,low,pan,way,loud,most,dull,rate,v:0,away,seen:now(),body:ear.body,at:at.map((x,i)=>x+ear.eye[i]),go,last:at,born:now()};put(pan,sided(med,turned(ear,at)),.001);src.playbackRate.value=rate;live.add(s);
+      const s={src,gain,low,pan,way,loud,most,dull,rate,v:0,away,seen:now(),body:ear.body,at:at.map((x,i)=>x+ear.eye[i]),go,last:at,born:now()};put(pan,sided(med,turned(ear,w_.at)),.001);src.playbackRate.value=rate;live.add(s);
       const end=()=>{if(!live.delete(s))return;if(pan.head)heads--;pan.disconnect();if(done)done();};src.onended=end;src.start(now()+(late?p.late:0),loop?buffer.duration*Math.random():0);
       s.stop=(t=.5)=>{gain.gain.cancelScheduledValues(now());gain.gain.setTargetAtTime(0,now(),t/3);s.ending=true;src.stop(now()+t*2);};s.move=(where,k)=>{s.at=where.map((x,i)=>x+ear.eye[i]);s.body=ear.body;if(k!=null)s.loud=k;};return s;},
     /// Everything that sounds is put where it is by now: some sixteen times a second.
