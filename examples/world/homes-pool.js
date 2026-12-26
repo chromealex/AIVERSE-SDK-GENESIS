@@ -13,7 +13,7 @@ const TRIES = 5, LINE = 6, MOST = 60;      // forms of a house that a place has,
 const once = q => new Promise(ok => { q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => ok(null); });
 const join = list => { const all = new Uint8Array(list.reduce((n, a) => n + a.length, 0)); let at = 0; for (const a of list) { all.set(a, at); at += a.length; } return all; };
 /// Those of a village are of one worth: what a try left far behind the best is not built. The same tries give the same houses in whatever order they ended.
-const good = tries => { const by = tries.filter(t => t.house).sort((a, b) => b.found - a.found || a.k - b.k); return by.filter(t => t.found > by[0].found * .6); };
+const good = tries => { const by = tries.filter(t => t.house).sort((a, b) => b.found - a.found || a.k - b.k); return by.filter(t => t.found > by[0].found * .2); };
 /// Cores for it: a page needs one for its pictures and some for the ground. On a phone one: each takes some 50 MB, and it gets warm.
 const cores = (lean, n = navigator.hardwareConcurrency || 4) => lean ? 1 : Math.max(1, Math.min(8, Math.floor(n * .75) - 1));
 

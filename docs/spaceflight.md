@@ -62,7 +62,7 @@ No start brings a ship whole. The one to the nearest moon takes 159 flights from
 | Vihor | 14 | 400 days | go round, floor 30 m out | 95 % | 53 t |
 | Aera | 33 | 400 days | go round, 23 m | 95 % | 231 t |
 | Lethe | 34 | 400 days | go round, 13 m | 80 % | 195 t |
-| Verna, from its 68th year from now | 182 | 700 days | go round, 36 m | 80 % | 2 038 t |
+| Verna, from its 68th year from now | 13 | 400 days | go round, 36 m | 95 % | 41 t |
 
 The form is grown by `src/Shipform.h`. In the scene the rooms turn at three rounds a minute, the cells follow the star, the store and what sheds heat stay still.
 
@@ -83,9 +83,9 @@ A front glows, is eaten, or sweats: water through its pores takes 2.4 MJ a kilog
 | Vihor | 5 | 3 | one, of metal | 2.2 m, 4.0 m | 1.0 t | opens, glows at 1 470 K | on jets |
 | Aera | 11 | 3 | three living balls in a row | 2.9 m, 5.1 m | 5.4 t | opens, sweats | under cloths |
 | Lethe | 5 | 7 | three woven balls in a row | 2.5 m, 4.3 m | 3.2 t | opens, glows at 980 K | under cloths |
-| Verna | 61 | 3 | one, low and wide, of metal | 8.6 m, 10.7 m | 6.7 t | opens, glows at 1 490 K | on jets |
+| Verna | 5 | 3 | one, low and wide, of metal | 2.8 m, 6.0 m | 1.0 t | opens, glows at 1 450 K | on jets |
 
-The front that opens is the cheapest for all four; a fixed one costs 3 to 41 % more, a flat body 37 to 51 % more, and Lethe's folk do not fit into one under their narrow hood. A difference of a few parts in a hundred, as for Aera, is less than what is assumed here can tell.
+The front that opens is the cheapest for all four; a fixed one costs 4 to 41 % more, a flat body 40 to 51 % more, and Lethe's folk do not fit into one under their narrow hood. A difference of a few parts in a hundred, as for Aera, is less than what is assumed here can tell.
 
 So many wait at the station that all who live there can leave at once. `quay()` looks for places on what stands still, clear of rooms that turn, bars, sheets and each other. Where most of the station turns there are too few; then a neck grows on its axle, still behind a bearing, and it is the lightest of all that hold enough. Assumed: a hood half as wide again as its rocket, a third of the folk changed at once at most, five times the weight of a body borne lying down, 320 m/s to the station and back into the air, masses of seats and works. A glowing front of cloth or thin leaves stands 1 500 K, ribs as strong as their stuff, balls that share a door. Not reckoned: how the stream behind an open front shakes the craft, wind at the landing, a rescue from a rocket that fails, wear of the bearing.
 

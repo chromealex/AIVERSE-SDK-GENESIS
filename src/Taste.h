@@ -97,7 +97,7 @@ inline constexpr std::array<Name,kMotifs> kMotifSaid{{{"полосы","bands"},{
 inline constexpr double kMotif[kMotifs][4]{{.9,.1,.9,0},{1,.1,.9,.05},{.4,.2,.8,0},{1,1,.4,.25},{.2,.6,.5,1},{.5,.1,.9,.9},{1,.1,1,.8},{1,.6,1,.1},{.6,.3,1,.7},{1,1,.6,1},{1,.1,.4,.7}};      // Mirror, Turn, Repeat, Curve of each
 /// The paints there can be, in the order of fabric::Paint (Fabric.h), and one more place for what a caller has besides.
 inline constexpr int kPaints=12;
-struct Paint { const char* id=""; Name name{"",""}; Rgb colour{}; double there=0, gloss=0; };      // there: 0 not to be had, 1 lies about
+struct Paint { const char* id=""; Name name{"",""}; Rgb colour{}; double there=0, gloss=0, fades=0; };      // there: 0 not to be had, 1 lies about; fades: years in the sun, 0: as long as the wall under it, as earths do
 using Palette=std::array<Paint,kPaints>;
 /// The craft of a people leaves its marks on all it makes, in the order of nation::Craft.
 inline constexpr double kCraft[6][kMotifs]{{0,0,.3,1,0,0,0,0,0,.3,0},{0,0,0,0,.8,0,0,0,0,0,1},{0,.3,0,0,0,0,0,1,.9,0,0},{0,0,0,.6,0,0,0,1,0,0,.4},{.7,0,1,0,0,0,0,0,0,0,0},{0,0,0,0,.4,.9,1,0,0,0,0}};
@@ -110,7 +110,7 @@ struct Folk { kindred::Traits body; Kin kin=Kin::Furred; World world; Mores more
 inline Folk folk(const kindred::Traits& t, Kin kin, const World& w, int craft=-1) {
     using namespace detail; Folk f; f.body=t; f.kin=kin; f.world=w; f.mores=taste::mores(t,kin); f.senses=taste::senses(t,kin,w.starK); f.craft=craft; f.weight=taste::weight(f.mores); f.seed=mix(t.seed^0x7a57eull); f.soil=see(f.senses,w.soil); f.leaf=see(f.senses,w.leaf);
     const auto& m=f.mores; const double clear=ramp(.65,.25,w.cloud), dry=ramp(800,300,w.rainMm), mist=ramp(1e-4,2e-4,w.haze); auto& a=f.innate.trait; const auto own=[&](std::uint64_t k) { return .16*(chance(f.seed,1,k)-.5); };
-    const double want[kTraits]{.35+.5*m.court,.25+.35*ramp(.6,.3,t.gravity),.30+.40*m.bond+.15*f.senses.hear,kin==Kin::Furred ? .30 : kin==Kin::Crested ? .75 : .55,.25+.30*m.rival+.20*m.court,ramp(10,85,f.senses.sharp)*.8+.1,.2+.5*m.memory,.10+.60*f.senses.touch+.15*clear,.15+.35*clear+.30*dry,.25+.35*mist+.30*(1-f.senses.cones/4.),ramp(.8,1.9,t.limbs/std::max(t.girth,.3))};
+    const double want[kTraits]{.35+.5*m.court,.25+.35*ramp(.6,.3,t.gravity),.30+.40*m.bond+.15*f.senses.hear,kin==Kin::Furred ? .30 : kin==Kin::Crested ? .75 : .55,.25+.30*m.rival+.20*m.court,ramp(10,85,f.senses.sharp)*.8+.1,.2+.5*m.memory,.10+.60*f.senses.touch+.15*clear,.15+.35*clear+.30*dry,.25+.35*mist+.30*(1-f.senses.cones/4.),.5+.5*dmath::log(t.limbs/std::max(t.girth,.3))};
     for (std::size_t k=0;k<kTraits;++k) a[k]=float(one(want[k]+own(k)));
     for (std::size_t k=0;k<std::size_t(kMotifs);++k) { double off=0; for (std::size_t j=0;j<4;++j) off+=std::fabs(kMotif[k][j]-a[j])/4; f.innate.motif[k]=float(one(.45*(1-off)+.25*kKin[int(kin)][k]+(craft>=0 && craft<6 ? .25*kCraft[craft][k] : 0)+own(40+k)*.7)); }
     for (std::size_t k=0;k<std::size_t(kPaints);++k) f.innate.hue[k]=float(.5+own(80+k));
