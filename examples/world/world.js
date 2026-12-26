@@ -1334,7 +1334,7 @@ async function mount(canvas, o) {
   /// The numbers of a planet that may have animals made by them, else nothing.
   const numbersOf = async id => {
     const had = view.wild && view.wild.table.planets[id]; if (had && !had.invented) return;
-    const [, p] = await planetOf(id).catch(() => [null, null]), numbers = p && (had || p.animals || p.numbers && p.numbers.cast) && (p.numbers || (await worlds())[id]); if (numbers && (numbers.stage === 'animals' || numbers.cast) && numbers.make) return numbers;
+    const [, p] = await planetOf(id).catch(() => [null, null]), numbers = p && (had || p.animals || p.numbers && p.numbers.cast) && (p.numbers || (await worlds())[id]); if (numbers && (numbers.stage === 'animals' || numbers.cast) && numbers.make) return window.GenesisOwn ? GenesisOwn.numbers(numbers) : numbers;      // whoever thinks there is this visitor's own (own.js)
   };
   /// Who of them all finds a place on the maps of the planet (Census.h): {land: numbers, sea: numbers, plants: how many kinds}; null: nobody could count. Waits for the maps.
   const tally = async (id, table = '', waters = '') => {
@@ -1366,7 +1366,7 @@ async function mount(canvas, o) {
   };
   /// The kinds of a planet are in the table of the page; a planet whose numbers were changed gets others, under other names.
   const lands = (id, numbers) => {
-    const sign = JSON.stringify([numbers.cast, numbers.seed, numbers.radiusKm, numbers.make.ageGyr, numbers.make.env, numbers.star, numbers.air]), f = folk[id]; if (f && f.sign === sign) return f;
+    const sign = JSON.stringify([numbers.who, numbers.cast, numbers.seed, numbers.radiusKm, numbers.make.ageGyr, numbers.make.env, numbers.star, numbers.air]), f = folk[id]; if (f && f.sign === sign) return f;
     const own = folk[id] = { sign, numbers, turn: f ? f.turn + 1 : 1 }; own.name = id + (own.turn > 1 ? '~' + own.turn : ''); folk[own.name] = own;
     own.raw = breed({ breed: numbers, id: own.name }).then(({ text }) => text); own.raw.catch(() => { if (folk[id] === own) delete folk[id]; }); return own;
   };
@@ -1480,8 +1480,8 @@ async function mount(canvas, o) {
         if (!bytes || !heap(bytes, a => M._world_settle(body, a, bytes.length))) return null; this.walled ||= walls(); return this.townState();
       };
       if (who === null || found) return settle(found);
-      let stands = null, next = null, first; const say = stage => { if (homes) homes({ stage }); }, begun = new Promise(ok => { first = ok; setTimeout(ok, 30000); }), pool = await homesPool().catch(e => { console.warn('homes: ' + e.message); return null; }); if (this.towning !== turn) return null; if (!pool) return settle(null);
-      const w = this.seeker = pool.ask(manner(p, who, year), m => { if (m.why) console.warn('homes: ' + m.why); if (m.plot || m.houses) next = { bytes: m.plot || m.houses, stage: m.plot ? 'plot' : m.stage }; else say(m.stage); first(); });
+      let stands = null, next = null, first; const say = stage => { if (homes) homes({ stage }); }, begun = new Promise(ok => { first = ok; setTimeout(ok, 30000); }), cores = await homesPool().catch(e => { console.warn('homes: ' + e.message); return null; }); if (this.towning !== turn) return null; if (!cores) return settle(null);
+      const w = this.seeker = cores.ask(manner(p, who, year), m => { if (m.why) console.warn('homes: ' + m.why); if (m.plot || m.houses) next = { bytes: m.plot || m.houses, stage: m.plot ? 'plot' : m.stage }; else say(m.stage); first(); });
       await begun; if (this.towning !== turn) return null; const put = async () => { const n = next; next = null; const town = await settle(n && n.bytes); if (town && n) say(stands = n.stage); return town; }, town = await put(); if (!town) return null;
       const away = () => { const s = this.state(); if (s.body !== id) return true; const k = Math.PI / 180, c = Math.sin(s.lat * k) * Math.sin(town.lat * k) + Math.cos(s.lat * k) * Math.cos(town.lat * k) * Math.cos((s.lon - town.lon) * k); return s.distance > 4000 || Math.acos(Math.min(1, c)) * scene.bodies[body].radius > 4000; };
       (async () => { while (this.towning === turn && this.seeker === w) { await new Promise(ok => setTimeout(ok, 1000)); if (this.towning === turn && next && (away() || stands === 'plot' && next.stage !== 'early')) await put(); if (!next && stands === 'done' && this.seeker === w) this.seeker = null; } })();

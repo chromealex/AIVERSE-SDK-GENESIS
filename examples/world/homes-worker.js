@@ -1,5 +1,5 @@
 // Looks for a house of a people, one try at a time (Homes.cpp). Who gives out the tries and keeps what is found: homes-pool.js.
-// {wasm, ease} first. {key, numbers, who} -> {key, name}. {job, numbers, who, year, attempt, plot, trials} -> {job, plot}, {job, early} once something stands, {job, found, house} at the end.
+// {wasm, ease} first. {key, numbers, who} -> {key, name}. {job, numbers, who, year, attempt, plot, trials} -> {job, plot}, {job, early} once something stands, {job, found, house, heap: bytes of its memory} at the end.
 // {stop: true} drops the try at hand -> {job, stopped}; {pause: true} rests, {pause: false} goes on. ease: how long it rests for each stretch of work, 0: not at all.
 'use strict';
 importScripts('homes.js' + self.location.search);
@@ -20,6 +20,6 @@ onmessage = async e => {
       const t = performance.now(); over = g._homes_step(n); const ms = performance.now() - t; n = Math.max(1, Math.min(400, Math.round(n * Math.min(2, 30 / Math.max(ms, 1))))); await (ease ? rest(ms * ease) : breath()); while (still && own === turn) await rest(300);
       if (own !== turn) return postMessage({ job: m.job, stopped: true }); if (!early && !over && g._homes_found() > 0) { early = true; postMessage({ job: m.job, early: take() }); }
     }
-    const found = g._homes_found(); postMessage({ job: m.job, found, house: found > 0 ? take() : null });
+    const found = g._homes_found(); postMessage({ job: m.job, found, house: found > 0 ? take() : null, heap: g.HEAPU8.length });
   } catch (x) { postMessage({ job: m.job, key: m.key, why: x.message || String(x) }); }
 };

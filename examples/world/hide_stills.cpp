@@ -6,7 +6,8 @@
 // planet. METRES: from the eye to the hide. AROUND: degrees from the left flank to the face. UP, ALONG: which place is looked at, shares of the height and of the length from
 // the tail. SLANT: degrees between the look and the upright on the hide. In the environment: SUN=degrees of height, SIDE=degrees from the look, PHONE=1, BARE=1 without hair, TIME=1,
 // WET=0..1, SNOW=0..1, MANY=how many of them stand in rows behind and beside the first.
-// FACE=head or FACE=eye looks at that instead, METRES is then in lengths of the head or radii of the eye; FACE=toe0 or any other bone: at its joint, METRES in lengths from the one above it; GAPE=0..1 opens the mouth, DEED=n and PHASE=0..1 is what it does (Beast.h), SECONDS=n is the time shown.
+// FACE=head or FACE=eye looks at that instead, METRES is then in lengths of the head or radii of the eye; FACE=toe0 or any other bone: at its joint, METRES in lengths from the one above it; GAPE=0..1 opens the mouth, DEED=n and PHASE=0..1 is what it does (Beast.h), SECONDS=n is the time shown, RISE=degrees from which a whole body is looked down at.
+// PLACE=deep stands it in dark water, where its own lights show (GLOW=how bright), PLACE=clouds among the clouds of a giant.
 #include "Herd.h"
 #include "Air.h"
 #include "Clouds.h"
@@ -36,12 +37,14 @@ static bool context() {
 static std::string slurp(const std::string& p) { std::ifstream in(p,std::ios::binary); return {std::istreambuf_iterator<char>(in),{}}; }
 static const char* kSkyFs=R"(
 layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ; }; in vec2 vUv; layout(location=0) out vec4 o;
-void main(){ vec2 s=(vUv*2.-1.)*uLens.xy; vec3 d=normalize(uX.xyz*s.x+uY.xyz*s.y+uZ.xyz), L, T; float mu=aTo.y; if(d.y<-.02){ o=vec4(rtsEncodeScene(vec3(.30,.24,.15)*(airSun(length(aEye.xyz),mu)*mu+airSky(mu))*.31831),1.); return; } airHaze(d,1e30,L,T); o=vec4(rtsEncodeScene(L),1.); }
+void main(){ vec2 s=(vUv*2.-1.)*uLens.xy; vec3 d=normalize(uX.xyz*s.x+uY.xyz*s.y+uZ.xyz), L, T; float mu=aTo.y;
+  if(uLens.z>1.5){ float h=d.y*.5+.5; vec2 q=d.xz/max(abs(d.y)+.25,.05); float w=sin(q.x*3.+sin(q.y*2.3)*1.7)*sin(q.y*4.1+sin(q.x*1.9))*.5+.5; o=vec4(rtsEncodeScene(mix(vec3(.105,.062,.036),mix(vec3(.30,.215,.145),vec3(.42,.35,.27),smoothstep(.5,.95,h)),smoothstep(.12,.55,h))*(.86+.28*w)),1.); return; }
+  if(uLens.z>.5){ float g=smoothstep(.02,-.35,d.y); o=vec4(rtsEncodeScene(mix(vec3(.0022,.0052,.0085)*(1.+1.5*max(d.y,0.)),vec3(.0055,.0070,.0080),g)),1.); return; } if(d.y<-.02){ o=vec4(rtsEncodeScene(vec3(.30,.24,.15)*(airSun(length(aEye.xyz),mu)*mu+airSky(mu))*.31831),1.); return; } airHaze(d,1e30,L,T); o=vec4(rtsEncodeScene(L),1.); }
 )";
 static const char* kFilm=R"(
 uniform sampler2D tex0; in vec2 vUv; layout(location=0) out vec4 o; layout(std140) uniform U0 { vec4 uGain; };
 vec3 aces(vec3 x){ x=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.432951)+.238081); return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*x,0.,1.); }
-void main(){ vec3 c=aces(texture(tex0,vUv).rgb*uGain.x); c=mix(c,c*c*(3.-2.*c),.35); o=vec4(pow(c,vec3(1./2.2)),1.); }
+void main(){ vec3 c=aces(texture(tex0,vUv).rgb*uGain.x*(uGain.y>0. ? vec3(.62,.92,1.12) : vec3(1.))); c=mix(c,c*c*(3.-2.*c),.35); o=vec4(pow(c,vec3(1./2.2)),1.); }
 )";
 
 int main(int argc, char** argv) {
@@ -65,12 +68,12 @@ int main(int argc, char** argv) {
       top=hi.y; const Vec aim{0,lo.y+(hi.y-lo.y)*arg(5,.62),lo.z+(hi.z-lo.z)*arg(6,.5)}, d{std::cos(around),0,std::sin(around)}; double best=-1e9;
       for (const auto& p:m->meshes[0].primitives) if (m->materials[std::size_t(p.material)].name=="skin") for (std::uint32_t i=0;i+2<p.indexCount;i+=3) { const Vec a=v(m->indices[p.firstIndex+i]), b=v(m->indices[p.firstIndex+i+1])-a, c=v(m->indices[p.firstIndex+i+2])-a, n=gp::cross(b,c); const double k=gp::dot(n,d); if (std::fabs(k)<1e-14) continue;
           const double t=gp::dot(a-aim,n)/k; const Vec q=aim+d*t-a; const double bb=gp::dot(b,b), bc=gp::dot(b,c), cc=gp::dot(c,c), qb=gp::dot(q,b), qc=gp::dot(q,c), D=bb*cc-bc*bc, s=(cc*qb-bc*qc)/D, r=(bb*qc-bc*qb)/D; if (s>=0 && r>=0 && s+r<=1 && t>best) { best=t; at=aim+d*t; out=gp::normalize(n)*(k>0 ? 1. : -1.); } }
-      if (best<-1e8) at=aim; if (metres>1) out=d;
+      if (best<-1e8) at=aim; if (metres>1) out=gp::normalize(d+Vec{0,std::tan(env("RISE",0)*rad),0});
       if (const char* what=std::getenv("FACE")) {      // the left eye, and the skull before the joint of the head
           Vec a{1e9,1e9,1e9}, b{-1e9,-1e9,-1e9}, tip{0,0,-1e9}; bool any=false, over=false; for (const auto& p:m->meshes[0].primitives) for (std::uint32_t i=0;i<p.vertexCount;++i) { const Vec q=v(p.firstVertex+i); if (q.z>tip.z) tip=q; if (m->materials[std::size_t(p.material)].name!="eye" || over) continue; if (q.x<=0) { over=any; continue; } any=true; a={std::min(a.x,q.x),std::min(a.y,q.y),std::min(a.z,q.z)}; b={std::max(b.x,q.x),std::max(b.y,q.y),std::max(b.z,q.z)}; }
           aiverse::render::Pose rest; aiverse::render::bindPose(*m,rest); std::vector<aiverse::render::mat4> world; aiverse::render::worldMatrices(*m,rest,world); Vec neck=tip; for (std::size_t i=0;i<m->nodes.size();++i) if (m->nodes[i].name=="head") neck={0,world[i].at(1,3),world[i].at(2,3)};
           const auto bone=std::find_if(m->nodes.begin(),m->nodes.end(),[&](const auto& n) { return n.name==what; });
-          const bool eye=std::string(what)=="eye" && any; at=eye ? (a+b)*.5 : Vec{0,(neck.y+tip.y)*.5,neck.z+(tip.z-neck.z)*.55}; if (bone!=m->nodes.end() && bone->parent>=0 && std::string(what)!="head") { const auto spot=[&](std::size_t i) { return Vec{world[i].at(0,3),world[i].at(1,3),world[i].at(2,3)}; }; at=spot(std::size_t(bone-m->nodes.begin())); metres*=gp::length(at-spot(std::size_t(bone->parent))); } else metres*=eye ? (b.y-a.y)*.5 : gp::length(tip-neck); out=gp::normalize(d+Vec{0,arg(5,.62)-.5,0}); } }
+          const bool eye=std::string(what)=="eye" && any; if (std::string(what)=="look" && any) { const Vec e=(a+b)*.5; at=Vec{0,neck.y+(e.y-neck.y)*.92,e.z*.6+neck.z*.4}; metres*=gp::length(e-neck); out=d; } else { at=eye ? (a+b)*.5 : Vec{0,(neck.y+tip.y)*.5,neck.z+(tip.z-neck.z)*.55}; if (bone!=m->nodes.end() && bone->parent>=0 && std::string(what)!="head") { const auto spot=[&](std::size_t i) { return Vec{world[i].at(0,3),world[i].at(1,3),world[i].at(2,3)}; }; at=spot(std::size_t(bone-m->nodes.begin())); metres*=gp::length(at-spot(std::size_t(bone->parent))); } else metres*=eye ? (b.y-a.y)*.5 : gp::length(tip-neck); out=gp::normalize(d+Vec{0,arg(5,.62)-.5,0}); } } }
     const Vec side=gp::normalize(gp::cross({0,1,0},out)), from=gp::normalize(out*std::cos(slant)+gp::normalize(side+Vec{0,.35,0})*std::sin(slant));
 
     // The animal stands at the pole of the axes, its face to the north; its own x, y, z are three of the body's directions.
@@ -94,10 +97,11 @@ int main(int argc, char** argv) {
     const auto color=gw::target(*dev,W,H,gfx::PixelFormat::RGBA16F,false,"scene"), shot=gw::target(*dev,W,H,gfx::PixelFormat::RGBA8,false,"shot"); const auto z=depth(W,H); gw::Program sky, film;
     if (!sky.init(*dev,"sky",{gw::airGlsl(1)+kSkyFs,4,3}) || !film.init(*dev,"film",{kFilm,1,1,{gfx::PixelFormat::RGBA8}})) { std::fprintf(stderr,"%s\n",std::string(dev->lastError()).c_str()); return 1; }
     { gfx::PassDesc p; p.depthTarget=shade; dev->beginPass(p); herd.shadow(*dev,f); dev->endPass(); }
+    const std::string stood=std::getenv("PLACE") ? std::getenv("PLACE") : ""; const float where=stood=="deep" ? 1.f : stood=="clouds" ? 2.f : 0.f; if (where==2) herd.bounce={1.5f,1.35f,1.15f}; if (where==1) herd.life={float(env("GLOW",1.2)),0,float(f.seconds),0};
     std::vector<std::uint8_t> pixels; const auto draw=[&] { gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; dev->beginPass(p);
-        { const float ty=std::tan(f.camera.fovY*.5f), tx=ty*float(W)/float(H); const auto v=f.camera.view(); const float u[16]={tx,ty,0,0,v.at(0,0),v.at(0,1),v.at(0,2),0,v.at(1,0),v.at(1,1),v.at(1,2),0,-v.at(2,0),-v.at(2,1),-v.at(2,2),0}; sky.use(*dev); sheetsOfAir.bind(*dev,1); dev->setUniforms(0,u,sizeof u); dev->draw(3); }
+        { const float ty=std::tan(f.camera.fovY*.5f), tx=ty*float(W)/float(H); const auto v=f.camera.view(); const float u[16]={tx,ty,where,0,v.at(0,0),v.at(0,1),v.at(0,2),0,v.at(1,0),v.at(1,1),v.at(1,2),0,-v.at(2,0),-v.at(2,1),-v.at(2,2),0}; sky.use(*dev); sheetsOfAir.bind(*dev,1); dev->setUniforms(0,u,sizeof u); dev->draw(3); }
         herd.opaque(*dev,f); dev->endPass();
-        p={}; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); const float gain[4]={float(env("GAIN",2.35)),0,0,0}; dev->setUniforms(0,gain,sizeof gain); dev->draw(3); dev->endPass(); dev->captureTexture(shot,[&](int,int,std::vector<std::uint8_t> q) { pixels=std::move(q); }); };
+        p={}; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); const float gain[4]={float(env("GAIN",2.35)),where==1 ? 1.f : 0.f,0,0}; dev->setUniforms(0,gain,sizeof gain); dev->draw(3); dev->endPass(); dev->captureTexture(shot,[&](int,int,std::vector<std::uint8_t> q) { pixels=std::move(q); }); };
     draw(); if (std::getenv("TIME")) { const auto t=std::chrono::steady_clock::now(); for (int i=0;i<3;++i) draw(); std::printf("%.0f ms a frame on this processor\n",std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count()/3); }
     dev->endFrame(); const bool saved=!pixels.empty() && stbi_write_jpg(argv[2],W,H,4,pixels.data(),93);
     std::printf("%s from %.3f m%s%s\n",argv[2],metres,dev->lastError().empty() ? "" : ", ",std::string(dev->lastError()).c_str()); return saved ? 0 : 1;

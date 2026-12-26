@@ -3,6 +3,7 @@
 #include "../planet/Imagine.h"
 #include "../planet/Json.h"
 #include "../planet/Tile.h"
+#include "../../src/Kinfolk.h"
 #include "../../src/Nation.h"
 #include "../../src/Ascent.h"
 #include "../../src/Megacity.h"
@@ -20,7 +21,7 @@ inline planet::Vec vec(nation::V v) { return {v.x,v.y,v.z}; }
 
 /// `s` has to outlive what this returns. mats: plants.ground.cover of a planet whose plants.ground.habit is "mat", else 0.
 inline nation::Land nationLand(const planet::Surface& s, const made::B::Input& in, double ageGyr, double mats=0, int moons=0) {
-    nation::Land l; const auto& e=in.planet.env; l.seed=in.seed; l.radius=s.radius(); l.gravityG=double(e.gravity_mg)/1000; l.oxygenPermille=double(e.oxygen_permille); l.rainMm=double(e.rain_mm); l.ageGyr=ageGyr; l.airPa=double(e.pressure_Pa); l.moons=moons; l.dayHours=double(in.planet.dayHours); l.mats=mats; l.sea=s.sea();
+    nation::Land l; const auto& e=in.planet.env; l.seed=aiverse::genesis::kinfolk::fate(in); l.radius=s.radius(); l.gravityG=double(e.gravity_mg)/1000; l.oxygenPermille=double(e.oxygen_permille); l.rainMm=double(e.rain_mm); l.ageGyr=ageGyr; l.airPa=double(e.pressure_Pa); l.moons=moons; l.dayHours=double(in.planet.dayHours); l.mats=mats; l.sea=s.sea();
     { const auto& b=in.soil; l.ground.red=b.x>0 && b.z>0 ? b.x/b.z : 2; l.ground.flux=double(e.light_permille)/1000; l.ground.molar=double(e.molar_mg)*1e-6; }
     namespace r=aiverse::genesis::rocketry; const r::World world{l.gravityG*9.80665,l.radius,double(e.pressure_Pa),double(e.temperature_C)+273.15,double(e.molar_mg)*1e-6,double(in.planet.dayHours)*3600}; l.rocket=int(r::launch(world,7).reach);
     // The craft is chosen by the history and the way up goes with it: threads, a river of iron or a bladder and a beam.
@@ -34,10 +35,14 @@ inline nation::Land nationLand(const planet::Surface& s, const made::B::Input& i
 /// The people of a planet by its numbers (systems.json, worlds.json), with their whole history: some seconds, so in a worker. moons: how many it has.
 /// No people: history.any is false. The history is made on a map of its own, kWide round, whatever the device draws: so a telephone, a computer and our
 /// programs tell of the same towns. Its ground is the generator's, whole numbers up to the maps, the same on every machine.
-struct Peopled { std::shared_ptr<const planet::Surface> ground; nation::Land land; nation::History history; };      // ground: the map of the history, if land asks it
+struct Peopled { std::shared_ptr<const planet::Surface> ground; nation::Land land; nation::History history; aiverse::genesis::kindred::No no=aiverse::genesis::kindred::No::none; bool under=false; };      // ground: the map of the history, if land asks it; no: why nobody lives there; under: they do, on the floor of the sea, and of towns on land there is nothing to tell
+/// Those a visitor meets there (Made.h has their bodies), as a history asks for them. The beasts are looked through only where the people descends from them: a second or two.
+inline aiverse::genesis::kinfolk::Kin whoLives(const made::B::Input& in) {
+    namespace k=aiverse::genesis::kinfolk; if (!k::wantsBeasts(in)) return k::of(in); auto wild=in; wild.upright=wild.strange=false; return k::of(in,made::kinds(wild));
+}
 inline constexpr int kWide=1024;
 inline Peopled peopled(std::string_view text, int moons=0) {
-    Peopled o; const planet::Json numbers(text); made::B::Input in; if (!made::read(numbers,in)) return o; const double age=numbers.number("make.ageGyr",4.57); const auto folk=aiverse::genesis::kindred::look(in.planet,in.seed,in.starK,age,in.folk || in.small); if (!folk.present) return o;
+    Peopled o; const planet::Json numbers(text); made::B::Input in; if (!made::read(numbers,in)) return o; const double age=in.ageGyr=numbers.number("make.ageGyr",4.57); const auto kin=whoLives(in); const auto& folk=kin.traits; o.no=folk.no; o.under=kin.under; if (!folk.present || !kin.ashore()) return o;
     { const auto m=planet::imagine(text,kWide); if (m.globe.empty()) return o; const int w=m.width; o.ground=planet::open({m.globe,w,w/2,m.relief.data(),{w/2,w/4,nullptr,m.life},{w/2,w/4,nullptr,m.ground},{},{}}); if (!o.ground) return o; }
     o.land=nationLand(*o.ground,in,age,numbers.word("plants.ground.habit")=="mat" ? numbers.number("plants.ground.cover") : 0,moons);
     { auto& g=o.land.ground; g.cloud=numbers.number("make.cloud",g.cloud); if (g.cloud<0) g.cloud=.5; g.haze=numbers.number("air.hazeMicroPerM",120)*1e-6; if (numbers.has("plants.canopy.cover")) g.trees=numbers.number("plants.canopy.cover"); if (numbers.word("plants.ground.habit")!="mat") g.grass=numbers.number("plants.ground.cover",0); } o.history=nation::history(o.land,folk); return o;
