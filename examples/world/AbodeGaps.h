@@ -57,7 +57,7 @@ template <class Look> void edge(Mesh& m, const Gap& g, const Look& rim, double u
         for (int j=0;j<=nv;++j) for (int i=0;i<=nu;++i) { const double s=double(i)/nu, t=double(j)/nv, h=.5/nu, w=.35/nv; const V du=P(s+h,t)-P(s-h,t), dv=P(s,t+w)-P(s,t-w); V n=cross(dv,du); n=dot(n,n)>1e-20 ? unit(n) : g.out; const auto q=uv(along[std::size_t(i)],across[std::size_t(j)],s,t); m.point(P(s,t),n,k,as(what),q[0],q[1]); }
         const auto W=std::uint32_t(nu+1); for (int j=0;j<nv;++j) for (int i=0;i<nu;++i) { const std::uint32_t a=base+std::uint32_t(j)*W+std::uint32_t(i); m.face(a,a+W,a+W+1,a+1); } };
     const auto calm=[](double, double) { return 1.; }; const double round=[&] { double l=0; for (int i=0;i<Gap::N;++i) { const V d=g.at(2*kPi*(i+1)/Gap::N,1)-g.at(2*kPi*i/Gap::N,1); l+=std::sqrt(dot(d,d)); } return l; }();
-    m.lit(1,.12,.45,.2); switch (way) {
+    m.lit(1,.12,.45,.1); switch (way) {
         case Edge::Frame: {      // two or three laths, one over the other, each begun elsewhere
             const int laths=far ? 1 : 2; for (int i=0;i<laths;++i) ring(6.28*one(30+unsigned(i)),2*kPi,far ? 18 : 60,far ? 4 : 12,7,size*(i ? .80 : 1.35),size*(i ? .95 : .55),depth,[&](double s, double) { return 1+.035*std::sin(2*kPi*s*2+6*one(4)+i); },[](double l, double w, double, double) { return std::array<double,2>{w,l+.7}; },rim.k*(i ? .95 : 1.05),rim.s); break; }
         case Edge::Blocks: {      // no arch without wedges: they stand on the gap with their narrow ends
