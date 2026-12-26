@@ -134,6 +134,7 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
         o.jaw=std::max(o.jaw,mix(o.jaw,.92,to)); o.mouth=std::max(o.mouth,mix(o.mouth,.122,to)); o.muzzle=std::max(o.muzzle,.42*h); o.chin=mix(o.chin,.85,to); o.folds=std::max(o.folds,.30+.45*h); o.smile=mix(o.smile,-1.3,to); say("Широкие челюсти","держат добычу крупнее себя; от мышц укуса по щекам идут складки и опущены углы рта"); o.fangs=h; o.lips=mix(o.lips,.35,to); say("Зубы на виду","длинным зубам тесно за губами");
         o.girth*=1-.14*h; o.massKg*=(1-.14*h)*(1-.14*h); o.thick*=1-.08*h; o.belly*=1-h; say("Худое жилистое тело","к добыче подкрадываются часами, лишний вес шумит"); o.coat=o.mane=0; std::erase_if(o.why,[](const Reason& k) { return k.trait=="Короткая шерсть" || k.trait=="Грива" || k.trait=="Запас жира на животе" || k.trait=="Большие глаза"; });
         if (blind>.3) { o.eye=std::max(.040,o.eye*(1-.36*blind)); o.pupil=3; std::erase_if(o.why,[](const Reason& k) { return k.trait=="Огромные тёмные глаза" || k.trait=="Узкие зрачки"; }); say("Глаза почти исчезли","в темноте добычу слышно и чуют раньше, чем видно"); }
+        if (h>.6) o.pupil=3;
         o.black=h*std::max(.55,ramp(.3,.8,night)); say(o.black>.75 ? "Почти чёрная кожа" : "Кожа темнее обычного",night>.5 ? "светлого охотника добыча заметит и при звёздах" : uv>.4 ? "звезда жжёт, а в тени тёмного не видно" : "ждут в тени, и светлого там видно издалека"); } }
 
     // ---- the finish of the head: each drawn apart from all the rest, so that the others keep their numbers
