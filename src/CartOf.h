@@ -22,7 +22,7 @@ inline Cart cartOf(const goods::Then& t, const goods::Frame& f, const Streets& s
     r.fast=std::sqrt(2*kBrakes*g*2*s.wideM);
     o.tonsYear=r.tons; o.kmEach=r.km; const auto all=ways(t,f,r); if (all.empty() || all[0].no!=No::None) return o; const auto& c=all[0]; if (by) *by=c; o.id=c.id; o.loadKg=c.loadKg; o.tareKg=c.tareKg; o.mps=c.mps; o.watts=c.watts;
     if (c.bear==Bear::Back && c.push==Push::Walk) return o;
-    using nation::Carry; o.on=On::Ground; switch (c.bear) { case Bear::Back: o.carry=Carry::Striders; break; case Bear::Slide: o.carry=Carry::Skids; break; case Bear::Hang: o.carry=Carry::Threadway; o.on=On::Thread; break; case Bear::Lift: case Bear::Wing: o.carry=Carry::Gliders; o.on=On::Air; break; default: o.carry=Carry::Wheels; }
+    using nation::Carry; o.on=On::Ground; switch (c.bear) { case Bear::Back: o.carry=Carry::Striders; break; case Bear::Slide: o.carry=Carry::Skids; break; case Bear::Swim: o.carry=Carry::Floats; o.on=On::Water; break; case Bear::Hang: o.carry=Carry::Threadway; o.on=On::Thread; break; case Bear::Lift: case Bear::Wing: o.carry=Carry::Gliders; o.on=On::Air; break; default: o.carry=Carry::Wheels; }
     if (c.way==Way::Tube) { o.carry=Carry::Burrows; o.on=On::Below; } else if (c.way==Way::Rail || c.way==Way::Coils) o.on=On::Rail;
     o.wideM=std::max(c.bear==Bear::Back ? .5 : .3,std::cbrt(c.loadKg/(kStacked*kLong*kHigh))); o.longM=o.wideM*kLong; o.highM=o.wideM*kHigh; o.driven=c.push!=Push::Walk && c.push!=Push::Beasts;
     if (c.push==Push::Beasts) { o.beasts=c.bear==Bear::Back ? 1 : int(std::clamp(std::ceil(c.watts/(500*std::min(1.3,1/std::sqrt(g/9.80665)))),1.,4.)); o.crew=1; } else if (c.push==Push::Walk) o.crew=int(std::max(1.,std::ceil(c.crew)));
