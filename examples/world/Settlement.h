@@ -100,6 +100,8 @@ public:
     bool floor(int body, Vec p, double& h, double into=.3) const { const auto& s=sites_[kCrawler]; if (body!=body_ || !s.stands || s.open<=.5 || planet::length(p-s.at)>60) return false; auto q=inCrawler(p); if (!hamlet::rooms::floor(q,q.z,into)) return false; h=planet::length(ofCrawler(q))-radius_; return true; }
     /// Where the machine stands and where its nose points, in the axes of the body; whether anything of it is there yet or not.
     std::pair<Vec,Vec> facing() const { return {sites_[kCrawler].up,sites_[kCrawler].x}; }
+    /// The rooms of the machine that are in the picture, a bit for each.
+    unsigned rooms(int body) const { return body==body_ ? rooms_.seen() : 0; }
     Vec front(double metres) const { return over(sites_[kCrawler],metres,0); }
     /// The room the eye is in, -1: none.
     int room(int body, Vec p) const { const auto& s=sites_[kCrawler]; return body==body_ && s.stands && planet::length(p-s.at)<60 ? hamlet::rooms::roomAt(inCrawler(p)) : -1; }

@@ -109,9 +109,8 @@ inline Site crawler() {
             for (int e:{-1,1}) q.block(on(l+.40,e*.24,.03),{.34,.085,.17},kPale2,kPaint,dd,y); q.pipe(pin-y*.46,pin+y*.46,.10,kIron*.6,kMetal,12); for (int e:{-1,0,1}) q.block(pin-n*.24+y*(e*.24),{.20,.07,.26},kPale2*.8,kPaint,d,y); q.block(pin-n*.40,{.42,.55,.05},rust*.7,kRust,d,y); }
         if (k==kGates-1) for (int i=0;i<7;++i) { const double u=(i+.5)/7; r.walls.push_back({K+d*(L*u)-V{0,0,.8},{L/14,w0+(w1-w0)*u,.85}}); } else if (k<kGates/2) r.walls.push_back({{12.3,0,9.4},{2.2,4.6,3.2}});
         r.until=2500; s.forms.push_back(std::move(r)); Stand o; o.form=int(s.forms.size())-1; s.stands.push_back(o); }
-    // The small folk and what they sell.
+    // What the small folk sell; they themselves are models (CrawlerCrew.h).
     const auto put=[&](Mesh a, double until, std::initializer_list<std::array<double,3>> at) { Form o; o.near=std::move(a); o.until=until; const int k=int(s.forms.size()); s.forms.push_back(std::move(o)); for (const auto& q:at) s.stands.push_back({k,q[0],q[1],0,q[2],.92+.16*dice(unsigned(q[0]*13+500),unsigned(k))}); };
-    const Colour ink{.017,.025,.052,.05}; put(cloaked(1.05,ink,true,1),300,{{25.6,1.2,0},{26.9,-2.4,60},{28.6,4.1,200},{31.2,-3.2,120}}); put(cloaked(1.0,ink*1.25,true,2),300,{{25.4,3.4,-40},{29.9,1.0,170},{23.9,-4.4,20},{12.3,-9.6,-80}}); put(cloaked(.94,ink*.8,true,3),300,{{27.4,.4,20},{30.3,5.6,240},{32.6,1.6,180}});
     put(crate(1.1,.8,.75,{.27,.24,.19,.2},kPaint),200,{{24.8,6.4,10},{26.2,6.9,35},{16.2,6.6,80}}); put(barrel(.32,.95,{.24,.15,.10,.3},kPaint),200,{{23.4,6.9,0},{23.9,7.6,40},{28.8,-5.2,10}}); return s;
 }
 } // namespace genesis::world::hamlet
