@@ -154,7 +154,7 @@ inline Pelt::Style peltIn(const std::string& material) {
     if (!(s.length>0 && s.length<2 && s.width>0 && s.width<1)) return {}; s.locks=s.hang>0 ? 20000 : 28000; return s;
 }
 
-/// How the beasts of a kind differ in colour (src/Pelage.h): a material called "dye R G B BLEACH WINTER". On the Earth the second pigment is rust and nobody turns white here.
+/// How the beasts of a kind differ in colour (src/CloakKin.h): a material called "dye R G B BLEACH WINTER". On the Earth the second pigment is rust and nobody turns white here.
 struct Dye { float take[3]{.30f,.95f,2.0f}, bleach=.10f, winter=0; };      // take: what one measure of it takes of red, green and blue, natural logarithms
 inline bool dyeIn(const std::string& material, Dye& o) {
     if (material.rfind("dye ",0)!=0) return false; char* end=const_cast<char*>(material.c_str())+4; float v[5]; for (float& x:v) x=std::strtof(end,&end);
