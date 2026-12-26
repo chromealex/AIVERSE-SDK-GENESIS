@@ -1,6 +1,7 @@
 #pragma once
 // A settlement in the scene (docs/town-life.md): the houses of Abodes.h, who lives between them (Dwellers.h), what goes about (Haul.h, Bustle.h) and the smoke over it, on one clock
 // and from one Township, which the worker of the page has made. The layers belong to the viewer; this one keeps them in step and answers what a place in the town is.
+#include "MatLayer.h"
 #include "Abodes.h"
 #include "Bustle.h"
 #include "Dwellers.h"
@@ -19,15 +20,16 @@ public:
     /// What the scene knows at this moment. sun: the way to the star in the axes of the body; day: of the calendar, any whole number that goes on; wind: m/s.
     struct Now { Vec eye, sun; double day=0, hour=12, warm=15, rain=0, storm=0, wind=2, seconds=0; };      // seconds: of the picture, by which the herd moves its arms
     struct Ground { std::function<double(Vec)> height, water; };       // metres over the radius, NaN while nobody knows; water: of its surface there, -1e9 without any
-    Abodes* abodes=nullptr; Bustle* bustle=nullptr;
+    Abodes* abodes=nullptr; Bustle* bustle=nullptr; MatLayer* mat=nullptr;
     unsigned changes=0;                                                // grows with another town
 
     void set(int body, double radius, Township t) {
         const bool other=body!=body_ || t.plan.id!=town_.plan.id; body_=body; radius_=radius; town_=std::move(t); up_=planet::normalize(town_.homes.up); x_=planet::normalize(planet::cross(std::fabs(up_.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up_)); y_=planet::cross(up_,x_);
         customs_=Customs::of(town_.folk,town_.ways,town_.dayHours,town_.locked); life_.dig(town_.pit()); if (life_.flies()) life_.wings(0,{}); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year); wide_=0; for (const auto& q:town_.homes.trunks) wide_=std::max({wide_,std::fabs(q.x),std::fabs(q.y)}); laid_=housed_=false; roofs_.clear(); floor_=0; smoked_=-1e9; if (other) shown_.clear(); ++changes;
         if (abodes) { abodes->worn=town_.worn; abodes->set(body_,radius_,town_.land,town_.build,{town_.homes},town_.year); }
+        if (mat) mat->set(body_,radius_,up_,std::move(town_.sod)); town_.sod.map.clear();
     }
-    void clear() { body_=-1; wide_=0; shown_.clear(); if (bustle) { bustle->haul=nullptr; bustle->reeks.clear(); bustle->held.clear(); } if (abodes) abodes->set(-1,1,{},{},{}); ++changes; }
+    void clear() { body_=-1; wide_=0; shown_.clear(); if (bustle) { bustle->haul=nullptr; bustle->reeks.clear(); bustle->held.clear(); } if (abodes) abodes->set(-1,1,{},{},{}); if (mat) mat->set(-1,1,{0,1,0},{}); ++changes; }
     int body() const { return body_; }
     const Township& town() const { return town_; }
     const Dwellers& life() const { return life_; }
@@ -81,7 +83,7 @@ public:
         const auto cell=[](double v) { return std::uint32_t(std::int64_t(std::floor(v*4))); }; if (Dwellers::dice(cell(p.x)*7919u+cell(p.z),31)>.03+.97*std::clamp((r-.9)/.7,0.,1.)) return true;
         for (const auto& q:town_.plan.plots) if (Dwellers::solid(q.kind) && std::hypot(q.x-p.x,q.z-p.z)<(q.width+q.depth)*.35+7) return true; return false;
     }
-    Paving::What paved(int body, Vec d) const { if (body!=body_ || !abodes) return Paving::Wild; if (dug(d)) return Paving::Hard; const int g=abodes->ground(body,d); return g==1 ? Paving::Hard : g==3 ? Paving::Hard : Paving::Wild; }
+    Paving::What paved(int body, Vec d) const { if (body!=body_ || !abodes) return Paving::Wild; if (dug(d) || (mat && mat->covers(body,d)>.16)) return Paving::Hard; const int g=abodes->ground(body,d); return g==1 ? Paving::Hard : g==3 ? Paving::Hard : Paving::Wild; }
 
     /// A trunk its people counted on, a house round it or none (abode::Hung), 0 for none. told(): the trees of this place are those and no others.
     struct Stem { Vec dir; double girth=0, high=0, floor=0, grip=0; std::uint32_t id=0; };

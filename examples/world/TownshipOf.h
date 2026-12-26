@@ -9,6 +9,7 @@
 #include "Diggings.h"
 #include "Dwellers.h"
 #include "Found.h"
+#include "MatBed.h"
 #include "Openings.h"
 #include "Waterings.h"
 #include "Township.h"
@@ -39,7 +40,8 @@ public:
           const auto w=openings(land_,o.homes,year); o.works.insert(o.works.end(),w.begin(),w.end());
           planet::Work look; for (int i=0;i<3;++i) { const auto at=std::size_t(i); look.soil[i]=float(l.soil[at]); look.under[i]=float(std::min(1.35*l.soil[at]+.25*l.rock[at],.6)); look.rock[i]=float(std::clamp(l.leaf[at],0.,1.)); } const auto led=waterings(land_,h,people.land,life,year,o.plan,numbers_,o.digs); for (auto& q:o.homes.plots) if (q.kind==abode::Kind::Field) { q.wealth=.7; for (std::size_t i=0;i<led.plots.size() && i<led.plan.share.size();++i) if (o.plan.plots[std::size_t(led.plots[i])].id==q.id) q.wealth=std::max(led.plan.share[i],0.); } const auto runs=leads(led,o.plan,land_,look); o.works.insert(o.works.end(),runs.begin(),runs.end()); }
         bodies(in,o); o.worn.clear(); if (o.homes.radius<1200 && o.homes.works.empty() && !o.homes.whole) {      // their day still goes by the plan, not by the houses they came to: no trace of it where nothing stands
-            Dwellers d; d.dig(o.pit()); d.set(o.plan,o.era,o.folk,Customs::of(o.folk,o.ways,o.dayHours,o.locked),year); o.worn=d.worn(o.homes.radius*Township::kRound,Township::kWorn); } return true;
+            Dwellers d; d.dig(o.pit()); d.set(o.plan,o.era,o.folk,Customs::of(o.folk,o.ways,o.dayHours,o.locked),year); o.worn=d.worn(o.homes.radius*Township::kRound,Township::kWorn); }
+        { const auto kinds=made::kinds(in); const int one=o.kinds[std::size_t(Township::Man)]; o.sod=sod(o,h,people.land,numbers_,in.starK,h.folk.hive,one>=0 && std::size_t(one)<kinds.size() ? &kinds[std::size_t(one)].genome : nullptr); } return true;
     }
     /// What grows the forms of its masses, for any worker: one a mass, empty where the scene finds it at once. Its cells go with it, the town keeps their size.
     static std::vector<std::vector<std::uint8_t>> sow(Township& o, bool lean) {
