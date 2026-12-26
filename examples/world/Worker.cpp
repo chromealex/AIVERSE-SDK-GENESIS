@@ -26,9 +26,11 @@
 #include "Keel.h"
 #include "Grown.h"
 #include "Descended.h"
+#include "DescendedSea.h"
 #include "Made.h"
 #include "SeaMade.h"
 #include "Meadow.h"
+#include "CarriedTold.h"
 #include "NationLand.h"
 #include "MossBed.h"
 #include "../planet/Felled.h"
@@ -187,11 +189,11 @@ EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_imagined(const planet::Imagined* 
 }
 EMSCRIPTEN_KEEPALIVE int world_imagined_size(const planet::Imagined* o, int which) { return int(which==0 ? o->globe.size() : which==1 ? o->relief.size() : which==2 ? o->life.size() : which==3 ? o->ground.size() : o->clouds.size()); }
 /// The history of the people of a planet of these numbers with `moons` moons: nationTold() of NationLand.h, some ten seconds of work; {"no": word} where there is none, known at once
-/// (kindred::No, "beasts": no beasts at all, "place": no ground for a camp, "deep": they live on the floor of the sea). The text is good until the next call.
+/// (kindred::No, "beasts": no beasts at all, "place": no ground for a camp, "deep": they live under water, and no history came of it). The text is good until the next call.
 EMSCRIPTEN_KEEPALIVE const char* world_nation(const char* json, int length, int moons) {
     static std::string text; static constexpr const char* why[]{"place","young","never","limbs","taken"}; const std::string_view numbers(json,std::size_t(length)); const planet::Json n(numbers); made::B::Input in;
     if (!made::read(n,in)) return "{\"no\":\"beasts\"}";
-    const auto all=genesis::world::peopled(numbers,moons); text=genesis::world::allTold(all);
+    const auto all=genesis::world::peopled(numbers,moons); text=genesis::world::allTold(all,genesis::world::carriedTold(all));
     if (text.empty()) text=std::string("{\"no\":\"")+(all.under ? "deep" : why[std::size_t(all.no)])+"\"}"; return text.c_str();
 }
 EMSCRIPTEN_KEEPALIVE void world_imagined_drop(planet::Imagined* o) { delete o; }
@@ -203,7 +205,7 @@ const made::List* listed(const char* json, int length) {
 /// The same for a planet whose numbers ask for bodies that grew and were chosen ("grown":true, Descended.h); nothing for the others.
 const made::Lineage* descended(const char* json, int length) {
     static std::string of; static made::Lineage l; const std::string_view text(json,std::size_t(length)); if (of==text) return &l;
-    const planet::Json j(text); made::B::Input in; if (!j.yes("grown") || !made::read(j,in) || !in.cast.empty()) return nullptr; l=made::lineage(in); of=text; return &l;
+    const planet::Json j(text); made::B::Input in; if (!j.yes("grown") || !made::read(j,in) || !in.cast.empty()) return nullptr; l=made::lineage(in,j.yes("treefolk")); of=text; return &l;
 }
 /// Who lives on a planet by its numbers (Made.h): the kinds as a piece of fauna.json, a text for UTF8ToString() good until the next call; empty: nobody.
 EMSCRIPTEN_KEEPALIVE const char* world_kinds(const char* json, int length, const char* id) {
@@ -228,11 +230,12 @@ EMSCRIPTEN_KEEPALIVE int world_plant_side(const world::Grown* o, int which) { re
 EMSCRIPTEN_KEEPALIVE void world_plant_drop(world::Grown* o) { delete o; }
 /// Who lives in its water (SeaMade.h): lines of life::Computed, good until the next call; empty: nobody.
 EMSCRIPTEN_KEEPALIVE const char* world_waters(const char* json, int length, const char* id) {
-    static std::string text; text.clear(); made::B::Input in; if (made::read(planet::Json({json,std::size_t(length)}),in)) text=made::waters(id,in); return text.c_str();
+    static std::string text; text.clear(); if (const auto* g=descended(json,length)) { text=made::waters(id,*g); return text.c_str(); } made::B::Input in; if (made::read(planet::Json({json,std::size_t(length)}),in)) text=made::waters(id,in); return text.c_str();
 }
 /// One of them whole. `which` of the parts: 0 the shape, 1 the colours, 2 the small relief, both width x height x 4 bytes. 0: there is none.
 EMSCRIPTEN_KEEPALIVE made::S::Model* world_dweller(const char* json, int length, int kind, int lean) {
-    made::B::Input in; auto o=std::make_unique<made::S::Model>(); return made::read(planet::Json({json,std::size_t(length)}),in) && made::dweller(in,kind,lean,*o) ? o.release() : nullptr;
+    auto o=std::make_unique<made::S::Model>(); if (const auto* g=descended(json,length)) return made::dweller(*g,kind,lean,*o) ? o.release() : nullptr;
+    made::B::Input in; return made::read(planet::Json({json,std::size_t(length)}),in) && made::dweller(in,kind,lean,*o) ? o.release() : nullptr;
 }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_dweller_part(const made::S::Model* o, int which) { return (which==0 ? o->bin : which==1 ? o->colour : o->relief).data(); }
 EMSCRIPTEN_KEEPALIVE int world_dweller_size(const made::S::Model* o, int which) { return which==3 ? o->width : which==4 ? o->height : int((which==0 ? o->bin : which==1 ? o->colour : o->relief).size()); }

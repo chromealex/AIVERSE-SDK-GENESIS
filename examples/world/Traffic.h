@@ -75,6 +75,10 @@ public:
         if (best->flight<0) return {nullptr,train(best->train)};
         return {std::size_t(best->flight)<flights.all.size() ? &flights.all[std::size_t(best->flight)] : nullptr,nullptr};
     }
+    /// Whom one hears: call(1 an aircraft, 2 a train; its number; where from the eye, m; metres long; m/s) for all within `near` metres.
+    template <class F> void heard(Vec eye, double near, F&& call) const { const double now=clock ? clock() : 0;
+        for (std::size_t n=0;n<state_.size() && n<flights.all.size();++n) { const auto& s=state_[n]; if (s.is.sure<=0 || s.stamp<0) continue; const Vec d=s.at+s.speed*std::clamp(now-s.stamp,0.,60.)-eye; if (planet::length(d)<near) call(1,double(n),d,double(models_[std::size_t(flights.all[n].model)].length),s.is.speed); }
+        for (const auto& t:trains.all) { const Vec d=t.at(t.head-t.length*.5)-eye; if (planet::length(d)<std::min(near,3e3)+t.length*.5) call(2,double(t.seed),d,t.length,t.speed); } }
     const Train* train(std::uint32_t seed) const { for (const auto& t:trains.all) if (t.seed==seed) return &t; return nullptr; }
     /// For its card. age: seconds since a receiver last heard it, everything after that is an estimate.
     std::string card(const Flight& f) const {
@@ -160,9 +164,10 @@ public:
         if (f.body!=body_ || !count_.models || !f.column.moves()) return;
         Block u=block_; std::memcpy(u.clip,f.sunClip.m,sizeof u.clip); dev.setPipeline(castPipe_); draw(dev,u,true);
     }
-    void casts(const Frame& f, Casts& out) override {
+    void casts(const Frame& f, Casts& out) override { movers(f,out.moving); }
+    void movers(const Frame& f, std::vector<Casts::Ball>& out) const override {
         if (f.body==body_ && count_.models) for (std::size_t i=0;i<lists_.size();++i) for (const auto& q:lists_[i]) {
-            const float3 at{q.at[0],q.at[1],q.at[2]}; const double r=models_[i/kLevels].length*.75; if (length(at)*f.unit<SunShade::kReach) out.moving.push_back({f.eye+f.toBodyAxis(at)*f.unit,r});
+            const float3 at{q.at[0],q.at[1],q.at[2]}; const double r=models_[i/kLevels].length*.75; if (length(at)*f.unit<SunShade::kReach) out.push_back({f.eye+f.toBodyAxis(at)*f.unit,r});
         }
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
