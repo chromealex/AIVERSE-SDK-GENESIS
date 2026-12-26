@@ -26,13 +26,13 @@ The first line misses. With beds beside the house where ground is cheap, and mak
 
 ## On the ground of two planets
 
-`tools/world/metro_city.cpp` with `LAY=heads` puts houses that a people has found along these streets, on the real ground of its city. A house takes the ground it covers and a strip round it, not a circle round its longest arm. Houses leave gaps between them, and how much is seen only when they stand: the town is laid out again with more ground for a head until all of them have a bed.
+`tools/world/metro_city.cpp` with `LAY=heads` puts houses that a people has found along these streets, on the real ground of its city. A house takes the ground it covers and a strip round it, not a circle round its longest arm. Houses leave gaps between them, and how much is seen only when they stand: the town is laid out again with more ground for a head until more than 97 of a hundred have a bed.
 
 | | Aera, they fly | Vihor, they walk |
 |---|---|---|
-| heads asked for, with a bed | 60,000, 60,002 | 40,000, 39,906 |
-| houses, all that stands | 1230, 3066 | 863, 1129 |
-| heads a hectare | 1148 | 470 |
+| heads asked for, with a bed | 60,000, 60,002 | 40,000, 39,249 |
+| houses, all that stands | 1230, 3066 | 846, 1110 |
+| heads a hectare | 1148 | 475 |
 | ground, times what the houses cover | 5.2 | 2.3 |
 | yards | 540 | none pays once water and heat come by pipe |
 
