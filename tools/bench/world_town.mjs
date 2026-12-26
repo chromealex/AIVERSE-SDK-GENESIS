@@ -28,7 +28,7 @@ for (const id of planets) {
     const before = await ride(side, parts ? 300 : card ? 15000 : 30000); row.before = said(before); row.engine0 = await side.do(() => Math.round(view.memory().engine / 1e6));
     await side.do(([id, who]) => {
       const B = __bench, from = performance.now(), T = window.town = { steps: [] }, step = name => T.steps.push([name, +((performance.now() - from) / 1000).toFixed(1)]), end = () => setTimeout(() => { B.over = true; }, 3000); let sought = who === null, stood = false;
-      const more = { year: 0 }; if (who !== null) Object.assign(more, { who, homes: m => { step(m.stage); if (m.stage === 'done' || m.stage === 'none') { sought = true; if (stood) end(); } } });
+      const more = { year: 0 }; if (who !== null) Object.assign(more, { who, homes: m => { step(m.stage); if (m.stage === 'done' || m.stage === 'none' || m.stage === 'nobody') { sought = true; if (stood) end(); } } });
       view.folktown(id, more).then(async t => { T.town = t; step('answer'); if (!t) return void (B.over = true); while (view.townState().ready < 1) await new Promise(r => setTimeout(r, 100)); step('stands'); stood = true; if (sought) end(); }, e => { T.error = e.message; B.over = true; });
     }, [id, who]);
     const during = await ride(side, limit); row.during = said(during); const T = await side.do(() => ({ ...town })); row.steps = T.steps; if (T.error) throw new Error(T.error); if (!T.town || !T.town.people) throw new Error('nobody lives there');
