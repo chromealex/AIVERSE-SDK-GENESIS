@@ -103,6 +103,7 @@ hollows::Solid q(site,plan);
 auto up=hollows::raised(q);            // поверхность (Cast.h), столбы, ступени, створки (Raised.h)
 auto m=hollows::ground(q,seed);        // что выкопано
 up.skin=abode::slim(up.skin,28000,.008);      // до записи: около 220 КБ на дом
+up.held=things::held(all,who,hollows::middle(q),seed);      // что стоит внутри и во дворе: docs/things.md
 m.write(o); up.write(o);               // читают Found.h, world_found, abodes_stills (MASS_FILE)
 ```
 
