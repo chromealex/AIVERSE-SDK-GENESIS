@@ -16,6 +16,7 @@
 // The weather of a year is drawn from the seed: the same planet has the same years on every machine. Rates are those measured on the Earth, right to a factor of two or three (docs/lore.md).
 // Plagues, trade and war between the lands: Among.h, when asked for. No engine, no renderer, no files.
 #include "Among.h"
+#include "Larder.h"
 #include "Choice.h"
 #include "Lore.h"
 #include <algorithm>
@@ -45,7 +46,7 @@ struct Row { double year=0, people=0, bounty=1, soilM=0, woods=0, warmK=0, hungr
 struct Tale { std::vector<Event> events; std::vector<Row> rows; double hunger=0; among::Met met; };      // hunger: all who died of it; met: what the lands did to one another
 
 /// To ask what would have been: in `year` only a share `left` of all is alive, whatever the cause; mute: they never make marks.
-struct Trial { double year=1e9, left=1; bool mute=false; };
+struct Trial { double year=1e9, left=1; bool mute=false, calm=false; };      // calm: nobody lives by robbing his neighbour (Among.h)
 struct Land {
     double rain=900, warm=15, slope=.06, weight=0, wet=1, dry=0, trees0=0;        // as it is by nature
     double flat=.4, keeps=0, soil=1, soil0=1, good=1, salt=0, trees=0, used=0, care=0;              // flat: share of the fields on valley floors, which gain what the slopes lose; soil: metres on the slopes; keeps: what is carried off under its own cover, as much as is made; good: what cropping has left in it, 0..1
@@ -163,12 +164,12 @@ struct Life {
 };
 
 // GIVEN(pace): and once more when the lands meet: the middle one of many Earths is off its planet about 1950; single ones differ by a century or two.
-inline constexpr double kMeets=1.2;
+inline constexpr double kMeets=1.35;
 // GIVEN(pace): and once more on the map of a planet: people live where rain is enough, so they lose fewer harvests than on lands drawn at random, and practice has to teach less.
-inline constexpr double kMapped=.71;
+inline constexpr double kMapped=.92;
 /// The home with years that take as well as give. The answer remembers one life; live() asks a copy of it, so every life begins anew. `tale` is written over by each life. meet: the lands deal, fall ill and fight (Among.h). map: the lands as they lie on the planet (Chart.h); without it they are drawn.
 inline choice::Home with(choice::Home home, std::uint64_t seed, Tale* tale=nullptr, const Trial& trial={}, bool meet=false, const chart::Map* map=nullptr) {
     // GIVEN(pace): the same number of Choice.h over again: with years that also take, practice has to teach a little more for the Earth to be off its planet about 1950.
-    home.pace*=meet ? map ? kMapped : kMeets : 1.15; Life first(home,seed,tale,meet,map); first.trial=trial; home.fate=[l=std::move(first),fresh=true](const choice::Strain& s) mutable { if (fresh) { fresh=false; if (l.tale) *l.tale={}; } return l.step(s); }; return home;
+    if (meet && !trial.calm && !home.lands) home=larder::with(std::move(home)); home.pace*=meet ? map ? kMapped : kMeets : 1.15; Life first(home,seed,tale,meet,map); first.trial=trial; home.fate=[l=std::move(first),fresh=true](const choice::Strain& s) mutable { if (fresh) { fresh=false; if (l.tale) *l.tale={}; } return l.step(s); }; return home;
 }
 } // namespace aiverse::genesis::decline

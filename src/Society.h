@@ -163,21 +163,24 @@ inline Land land(const Ground& g, const Who& w) { return {larder(g,w),threat(g,w
 // ---- others who have something
 
 /// Those who could be robbed, and what one of them has: laid by for the lean season, or on the hoof.
-struct Prey { Found way; double kg=65, needMJ=9.5, storeMJ=0, hoofMJ=0, spare=0, force=1; };      // spare: share of what he eats that he can lose every year and still leave two children; force: of one against one on foot
+struct Prey { Found way; double kg=65, needMJ=9.5, storeMJ=0, hoofMJ=0, spare=0, force=1, open=0; };      // spare: share of what he eats that he can lose every year and still leave two children; force: of one against one on foot; open: the same for those out in the fields and with the beasts, whom no wall helps, 0: as at home
 inline double forceOf(const Who& w, const Ground& g={}) { return w.kg*(w.eats==Eats::herds && g.rideKm!=0 ? kMounted : 1); }
 inline Prey prey(const Land& l, const Body& b, const Found& f, const Who& w, const Ground& g={}) {
     Prey p; p.way=f; p.kg=b.kg; p.needMJ=b.needMJ; p.force=forceOf(w,g); if (!f.lives) return p; if (w.eats==Eats::herds) p.hoofMJ=b.needMJ*kHoofDays; else p.storeMJ=f.way.home ? b.needMJ*std::min(l.food.leanDays,l.food.keeps) : 0;
     p.spare=std::clamp(1-b.needMJ/std::max(year(l,b,f.way,1).eats,1e-9),0.,.25); return p;
 }
-/// each: MJ a day while they are out, the dead reckoned in; days: there and back; many: how many go; share: of their food that is taken; ends: whether the others give, fight or are left alone.
-struct Taking { bool pays=false; double each=0, own=0, share=0, days=0, many=0, wins=0; strife::Ends ends=strife::Ends::Peace; double gives=0; };
+/// each: MJ a day while they are out, the dead reckoned in; loot: MJ of food one of them brings home from one raid; days: there and back; many: how many go; share: of their food that is taken; ends: whether the others give, fight or are left alone.
+struct Taking { bool pays=false; double each=0, own=0, loot=0, share=0, days=0, many=0, wins=0; strife::Ends ends=strife::Ends::Peace; double gives=0; };
 // GIVEN(robbers): those who know one another go out together, or those who obey one word; of a hundred who rob their like one falls (Mathew and Boyd 2011, the Turkana), twice as many where the robbed know their home and come after them; one drives off three beasts.
 inline constexpr double kFalls=.011, kDrives=4000;
 /// Whether it feeds one of `a` better to rob those of `b`, who live km away, than to find his own. dealing: MJ a day that honest exchange with them brings him, for it ends then. perOne: how many of b there are for one of a.
 inline Taking raids(const Who& who, const Body& a, const Found& own, const Prey& b, double km, double dealing=0, double perOne=1, double arms=0, double obey=0) {      // arms: worth of one of a in a fight, 0: as his body has it; obey: how many go where one word sends them
     Taking t; if (!own.lives || !b.way.lives || a.still || b.storeMJ+b.hoofMJ<=0) return t; const double theirs=b.way.way.n; t.days=2*km/std::max(a.kmDay*1.6,a.rides)+1; t.own=own.year.eats+dealing;
     const double child=a.kg*kFlesh+a.needMJ*365*a.grown*.45, back=own.way.home ? 2 : 1;
-    for (double m=4;m<=std::max({4.,a.knows,obey});m*=1.5) { const double p=strife::wins(m*(arms>0 ? arms : forceOf(who)),theirs*b.force), got=(std::min(m*a.loadMJ,theirs*b.storeMJ)+std::min(m*kDrives,theirs*b.hoofMJ))*p/m, each=(got-kFalls*back*2*(1-p)*child)/t.days; if (each>t.each) { t.each=each; t.many=m; t.wins=p; } }
+    // Into the village, for what lies there; or no farther than the fields and the herds outside it.
+    for (int out=0;out<(b.open>0 ? 2 : 1);++out) for (double m=4;m<=std::max({4.,a.knows,obey});m*=1.5) {
+        const double p=strife::wins(m*(arms>0 ? arms : forceOf(who)),theirs*(out ? b.open : b.force)), food=((out ? 0. : std::min(m*a.loadMJ,theirs*b.storeMJ))+std::min(m*kDrives,theirs*b.hoofMJ))*p/m, each=(food-kFalls*back*2*(1-p)*child)/t.days;
+        if (each>t.each) { t.each=each; t.loot=food; t.many=m; t.wins=p; } }
     t.pays=t.each>t.own; if (!t.pays) return t; const double fed=perOne*b.spare*b.needMJ/std::max(a.needMJ,1e-9); t.share=fed/(1+fed);      // so much there is to take for each of them, against what he would find himself
     // Both know who is stronger the better the more openly they live: whoever walks on is seldom counted.
     const double blind=strife::kBlind*(own.way.home ? .25 : .5); strife::Quarrel q; q.prize=t.each*t.days; q.costA=t.own*t.days+kFalls*back*2*(1-t.wins)*child; q.costB=kFalls*2*t.wins*child*theirs/std::max(t.many,1.); q.thinksA=t.wins*(1+blind*(1-t.wins)); q.thinksB=t.wins*(1-blind*(1-t.wins)); const auto v=strife::judge(q); t.ends=v.ends==strife::Ends::Peace ? strife::Ends::War : v.ends; t.gives=v.gives; return t;
