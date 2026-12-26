@@ -3644,6 +3644,7 @@ public:
     }
     // Tiles of trees, stones and houses, after the ground itself. An answer may be lost with a body that is opened anew: then ask again.
     struct Asked { std::string layer; Want want; double at, seen; int sort=0; };     // seen: when the layer last wished for it
+    static constexpr std::size_t kAtOnce=24;      // pieces of the way ahead that a layer asks for in one look
     static constexpr double kPatience=.6;       // s: what was not wished for that long is out of the picture
     std::vector<Asked> growing; std::vector<Ground::Key> flying; bool hungry=false, bare_=false;
     // The layers that got a body in this picture. One whose body is out of sight still holds the numbers and wishes of the last time:
@@ -3675,7 +3676,7 @@ public:
             // What stands at the end of a flight is asked for during it, before what is only flown over.
             if (place_ && fed.contains(l.get()) && open(*l) && shows(*l,place_->body)) { std::vector<Want> far_; const int n=l->ahead(*dev,*place_,far_); due+=n; lack+=int(far_.size()); for (auto& w:far_) if (std::none_of(some.begin(),some.end(),[&](const Want& q) { return q.body==w.body && q.tile==w.tile; })) { w.weight*=100; some.push_back(w); } }
             // The way down: only once a layer has nothing to do for the picture, and one picture of it after another.
-            const bool idle=look && some.empty() && open(*l) && fed.contains(l.get()); if (idle) for (auto& [k,f]:way_) if (shows(*l,f.body)) { f.seconds=seconds; f.dt=0; l->ahead(*dev,f,some); if (!some.empty()) { wayLacks_=true; break; } }
+            const bool idle=look && some.empty() && open(*l) && fed.contains(l.get()); if (idle) for (auto& [k,f]:way_) if (shows(*l,f.body)) { f.seconds=seconds; f.dt=0; l->ahead(*dev,f,some); if (!some.empty()) wayLacks_=true; if (some.size()>=kAtOnce) break; }
             std::sort(some.begin(),some.end(),[](const Want& a, const Want& b) { return a.weight>b.weight; });
             for (auto& a:growing) if (a.layer==l->name() && std::any_of(some.begin(),some.end(),[&](const Want& w) { return w.body==a.want.body && w.tile==a.want.tile; })) a.seen=seconds;
             const double from=idle ? 2000 : small(*l) ? 200 : 100;
