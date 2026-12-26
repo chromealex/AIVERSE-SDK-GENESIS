@@ -641,6 +641,7 @@ void main() {
         mutable std::vector<float> balls;       // round every four by four quads: middle and reach, for rays; made when first asked for
         bool ready=false, stale=false;      // stale: shown until the same tile comes anew
         double due=-1, later=-1;            // the new one is not to be seen before; the one after that
+        bool early=false;       // asked for by prepare(): waited for longer than what is in the picture
         std::uint32_t since=0;  // the last print pressed into it (Ground::heavy)
         std::uint32_t made=0;   // how many times its mesh has been built
         std::uint32_t shown=0; int parts=0; float fade=0; double end=1e30, raised=0, put=0;      // the picture it was last drawn in, which quarters of it, how much of Knot::was it had then, and how much higher it was put, and when: for drawn()
@@ -833,7 +834,8 @@ public:
     int blind_=4;               // levels guessed ahead
     std::vector<Node> graves_;  // what drafts leave behind, until a device is at hand
     double lacks_=0, rough_left_=0; static constexpr double kDraftShare=.3;      // of the picture scout() looks at: tiles that are not here, drafts whose own heights are not
-    double flew_=-1e9;          // when a flight last asked for the ground at its end, scout()
+    double flew_=-1e9;          // when a flight last asked for the ground at its end, scout(), or the eye came to another place at once or down eight times nearer within three seconds
+    struct Past { double tall=0, at=-1e9; Vec eye; }; std::unordered_map<int,Past> past_;     // by body: how high the eye was in the last three seconds, and where it was last
     std::unordered_map<int,bool> rough_;        // by body: its fine ground in the picture is of drafts
     bool ahead_=false, beside_=false, twin_=false;     // choosing for the end of a flight; the last tile that came waits beside its draft; or was not taken
     static constexpr double kSure=.7;   // of the way at which a tile gives way to finer ones: nearer than that it is surely only stepped over
@@ -857,7 +859,8 @@ public:
     double stand=.5, rise=.41;
     double town=1;                  // between houses a coarser ground does: streets lie on it, its heights are measured every thirty metres
     double fine=.9;
-    int wanted=0, have=0;
+    int wanted=0, have=0, crude=0;      // crude: tiles in the picture that are missing where the ground is drawn over three times coarser than it should be, see near() in choose()
+    static constexpr double kCrude=2.6, kBeside=12;      // near() of those: 1+log2(3); as far as so many heights of the eye, all of the picture but a strip under the horizon: trees do not wait for the hills there
     struct View { std::vector<Shown> tiles; Air air; Frame frame; bool sea=false, layered=false; gfx::TextureHandle photo, season; float year[4]{}; float ago=0; };   // layered: the sea layer draws its water
     /// The ground as it is drawn in this very frame: the same triangles, turned into their parents' as far as the vertex shader turns them.
     /// Whoever stands on it by height() of the worker's relief sinks into a coarse tile or hangs over it.
@@ -1040,7 +1043,7 @@ void main() {
     bool thrifty=false;                                // a phone: a tile beside the picture ages like any other out of it, also when its sisters are drawn
     std::size_t loaded=0;                              // tiles that are here, as of the last sweep of trim()
     static_assert(kMesh==40 && kGrid==120,"the shaders of the ground know these numbers");
-    void begin(double seconds) { now=seconds; wishes.clear(); calm_=have>=wanted; wanted=have=0; gather(); }
+    void begin(double seconds) { now=seconds; wishes.clear(); calm_=have>=wanted; wanted=have=crude=0; gather(); }
 
     // A picture of a tile with its smaller ones. The card of a phone draws those one after another, twenty-odd passes for every tile that comes, and a
     // landing took 200 ms a picture between 100 and 10 km; averaged here they are only copied.
@@ -1535,6 +1538,12 @@ public:
     void choose(const Frame& f, double pixel, const float3 (&planes)[4], bool sea, View& out, double within=1e30) {
         pixel=std::max(pixel,2*std::tan(.31)/1440)/share;          // finer screens get the same ground
         over=std::max(std::fabs(f.altitude),stand); pixel_=pixel;
+        if (!ahead_) {
+            auto& p=past_.try_emplace(f.body,Past{over,now,f.eye}).first->second;
+            if (over>p.tall || now-p.at>3) { p.tall=over; p.at=now; }
+            if (planet::length(f.eye-p.eye)>4*std::max(over,100.) || over<p.tall/8) flew_=now;
+            p.eye=f.eye;
+        }
         out.tiles.clear(); if (within>=1e30) { sea_=sea; layered_=out.layered; }
         const std::uint32_t picture=ahead_ ? 0 : ++picture_, before=picture && pictures_.count(f.body) ? pictures_[f.body].first : ~0u; before_=before; if (picture) { auto& p=pictures_[f.body]; eye_=p.second; p={picture,f.eye}; auto& t=times_[f.body]; then_=t; t=now; }
         for (const Key& k:came_) embrace(k); came_.clear();
@@ -1618,8 +1627,9 @@ public:
             return !side(at,half*1.05,off(in)) || skyline.hides(at-f.eye,half,high) || planet::length(at-f.eye)-half>std::sqrt(std::max(eye*eye-low*low,0.0))+std::sqrt(std::max(top*top-low*low,0.0));
         };
         const bool drafts=ahead_ || rough_.try_emplace(f.body,true).first->second;
+        double afoot=0;      // metres to the tile that want() is asked for
         const auto want=[&](const Key& k, double weight, bool later=false, bool draft=false) {
-            auto& n=nodes[k]; n.seen=now; if (ahead_ && !later && !n.ready) ++lacks_;
+            auto& n=nodes[k]; n.seen=now; if (!later && !n.ready) { if (ahead_) ++lacks_; else if (weight>=kCrude && k.level>0 && afoot<std::max(over,1.5)*kBeside) ++crude; }
             if (!n.ready && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,weight,later,draft});
         };
         const auto reach=[&](const Key& k, double high) { return split(k.level,R,pixel)*(wet && high<-60 ? .25 : 1); };
@@ -1630,12 +1640,13 @@ public:
             return std::max(d,std::hypot(std::max(z-R-n.high,0.0),std::max(beside,0.0)));
         };
         const auto fits=[&](const Key& k) { return k.level<kFinest && planet::Tile{0,k.level,0,0}.side(R)/kGrid>least; };
-        // How much a tile is missed: the nearer it is within its reach the more, and the wider the more. By nearness alone the finest ones under a swimmer,
-        // whom they serve for a second, went before all that would serve him for ten, and the ground around him got coarser and coarser.
-        const auto near=[](double reach, double d) { return std::sqrt(reach)*reach/std::max(d,reach*.5); };
+        // How much a tile is missed: how many levels too coarse the ground is drawn without it, 1 for the last one that is due. So the ground in front of the eye goes
+        // before the horizon, and wide tiles before the fine ones in them. Nearer than the eye's own height nothing counts as near: the finest tiles
+        // under a swimmer, whom they serve for a second, went before all that would serve him for ten, and the ground around him got coarser and coarser.
+        const auto near=[&](double reach, double d) { return 1+std::log2(std::max(reach/std::max({d,std::min(over,1e7)*.7,reach*1e-6}),.55)); };
         // A draft that is to stay is asked for in full.
         const auto full=[&](const Key& k, const Node& n, double d, bool deeper) {
-            if (n.draft && !n.next && !(deeper && d<reach(k,n.high)*kSure)) { ++wanted; if (ahead_) ++rough_left_; if (n.asked<0 || now-n.asked>12) wishes.push_back({k,near(split(k.level-1,R,pixel),d)}); }
+            if (n.draft && !n.next && !(deeper && d<reach(k,n.high)*kSure)) { ++wanted; if (ahead_) ++rough_left_; if (n.asked<0 || now-n.asked>12) wishes.push_back({k,near(split(k.level-1,R,pixel),d)*.5}); }
         };
         // What will be needed under tiles that are still on their way, asked for at once: level by level the way down to a
         // man's height would wait twenty times. Places of such tiles are guessed from the ground that is there.
@@ -1651,11 +1662,11 @@ public:
                 // One that is only stepped over on the way down, or stands beside the picture, is made from few heights: what every level of the ground
                 // wants of its own is most of what comes over the net.
                 // Once the picture is of tiles in full, a draft would keep all that lies in it back until the last of the finest is here: whoever swims on saw the ground get coarser and coarser.
-                want(k,weight,false,!sight || (drafts && fits(k) && std::max(far-half,0.0)<reach(k,high)*kSure)); if (--blind<0 || !sight) return;
+                afoot=std::max(far-half,0.0); weight=near(split(k.level-1,R,pixel),afoot); want(k,weight,false,!sight || (drafts && fits(k) && std::max(far-half,0.0)<reach(k,high)*kSure)); if (--blind<0 || !sight) return;
                 d=std::max(far-half,0.0);
             }
             if (d>within || !fits(k) || d>=reach(k,high)) return;
-            ++wanted; for (int c=0;c<4;++c) self(self,{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)},weight*.3,high,blind);
+            ++wanted; for (int c=0;c<4;++c) self(self,{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)},weight,high,blind);
         };
         // How much higher the tiles in full around a piece of a draft stand than the draft does, on the mean.
         const auto level=[&](const Node& n, const Key& k, int quarter) {
@@ -1729,7 +1740,7 @@ public:
             const bool deeper=fits(k) && d<reach(k,n.high);
             full(k,n,d,deeper);
             // One that is only stepped over, too, last of all: as the eye moves on a quarter of it stands in for a tile that is not here yet, amid tiles in full.
-            if (!rough && deeper && n.draft && !n.next && fine(n) && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,near(reach(k,n.high),d)*.05});
+            if (!rough && deeper && n.draft && !n.next && fine(n) && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,near(reach(k,n.high),d)*.01});
             bool all=deeper;
             if (deeper) {
                 for (int c=0;c<4;++c) {
@@ -1737,7 +1748,7 @@ public:
                     const auto i=nodes.find(q);
                     if (i!=nodes.end() && i->second.ready) { if (!thrifty || !outside(q,n)) i->second.seen=now; if (all && !stands(stands,q,i->second,rough)) all=false; } else if (!outside(q,n)) all=false;
                 }
-                const double weight=near(reach(k,n.high),d);
+                const double weight=near(reach(k,n.high),d); afoot=d;
                 for (int c=0;c<4;++c) {
                     const Key q{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)};
                     if (nodes[q].ready) { if (!all) seek(seek,q,weight,n.high,blind_); }
@@ -2030,6 +2041,19 @@ public:
         for (const auto& w:now) if (w.key.body!=f.body || !mine.count({w.key.face,w.key.level,w.key.x,w.key.y})) wishes.push_back(w);
         const double here=double(out.tiles.size()); return here<1 ? 0 : (1-lacks_/(lacks_+here))*(1-kDraftShare*std::min(rough_left_/here,1.));
     }
+    /// One picture of the way down or up (`f`, as for scout()) got ready while nothing is missing now: what it lacks is asked for behind all else, and what is
+    /// here is kept. As drafts, for they come soonest; `whole`: in full too, once the drafts stand. order: the pictures the way comes to first go first.
+    /// Returns how many tiles are missing and how many of those nobody has asked for yet.
+    std::pair<int,int> prepare(const Frame& f, double pixel, const float3 (&planes)[4], const View& like, int order, bool whole) {
+        std::vector<Wish> now; now.swap(wishes); const auto was=std::tuple(over,pixel_,steep_,wanted,have,lacks_,rough_left_); View out; out.layered=like.layered; blind_=12; ahead_=true; lacks_=rough_left_=0;
+        choose(f,pixel,planes,like.sea,out); blind_=4; ahead_=false; const int lack=int(lacks_); int left=0; std::tie(over,pixel_,steep_,wanted,have,lacks_,rough_left_)=was;
+        std::set<std::tuple<int,int,int,int,int>> known; for (const auto& w:now) known.insert({w.key.body,w.key.face,w.key.level,w.key.x,w.key.y});
+        for (auto w:wishes) {
+            const bool first=!nodes[w.key].ready; if ((!first && !whole) || known.count({w.key.body,w.key.face,w.key.level,w.key.x,w.key.y})) continue;
+            left+=first; w.weight=1e-4*(first ? 1 : 1e-3)/(1+order)+1e-12*std::min(w.weight,1e4); w.later=true; w.draft=first; nodes[w.key].early=true; now.push_back(w);
+        }
+        wishes=std::move(now); return {lack,left};
+    }
     /// Does fine ground in full lie under the eye?
     bool underfoot(int body, Vec eye, double R, double mesh) const {
         double a, b; const int face=planet::faceOf(planet::normalize(eye),a,b); a=(a+1)/2; b=(b+1)/2;
@@ -2039,11 +2063,12 @@ public:
         }
         return false;
     }
+    static constexpr double kEarly=15;      // s: the pictures of prepare() come round one after another, on a slow card seconds apart, and a tile let go in between would be made for nothing
     enum class Way { Here, Wanted, Gone };
     /// What has become of a tile that was asked for; Gone: nobody has looked for it for `patience` seconds, and it may be asked for again.
     Way still(const Key& k, double patience) {
         const auto i=nodes.find(k); if (i==nodes.end() || (i->second.ready && !(i->second.draft && i->second.asked>=0))) return Way::Here;
-        if (now-i->second.seen<=patience) return Way::Wanted; i->second.asked=-1; return Way::Gone;
+        if (now-i->second.seen<=(i->second.early ? std::max(patience,kEarly) : patience)) return Way::Wanted; i->second.asked=-1; i->second.early=false; return Way::Gone;
     }
     bool fading() const { return now-born_<kTurned; }
 

@@ -71,9 +71,9 @@ const unpack = () => {
     } catch (e) { postMessage({ relief: q.id, why: String(e && e.message || e) }); }
   })();
 };
-/// Whose downloads go first: the ground in the picture, then what stands on it, then what is only being got ready.
+/// Whose work and whose downloads go first.
 const plain = m => m.grow === 'cities' && m.face === 5 && m.level === 2;      // the houses without streets: thirty milliseconds, and the town stands
-const turnOf = m => plain(m) ? 0 : m.grow ? 1 : m.rank >= 1000 ? 2 : 0;
+const turnOf = m => plain(m) || m.rank < 100 ? 0 : m.rank < 200 ? 1 : m.rank < 1000 ? 2 : 3;      // by World::ask() and grow(): the ground too coarse to look at, the rest of it and what is large, small things, the way ahead
 function bring(body, name, task) {
   const key = body + ' ' + name; let t = loading.get(key); const all = users.get(key); if (t && !(all && all.stop.signal.aborted)) { if (all) { all.add(task); const turn = turnOf(task); if (turn < all.turn) { all.turn = turn; if (all.stop.id) postMessage({ hurry: all.stop.id, turn }); } } return t; }
   const own = new Set([task]), stop = own.stop = new AbortController(); own.turn = turnOf(task);

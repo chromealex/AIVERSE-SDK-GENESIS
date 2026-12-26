@@ -264,7 +264,7 @@ public:
         Land* l=find(f); if (!l) return; if (l->called) receive(*l);
         // The dither between two models is for a camera that goes. Where it stands every tree and every leaf comes to one of them, or a grid of dots would stay in the picture.
         band_=instant_ ? 0 : planet::length(f.eye-stood)>.002 ? std::min(1.f,band_+float(f.dt)*4) : std::max(0.f,band_-float(f.dt)*1.25f); stood=f.eye; part_=instant_ ? share_ : part_+std::clamp(share_-part_,-.6*f.dt,.6*f.dt);
-        now_=l->at=f.seconds; l->drawn=false; l->shown.clear(); l->far.clear(); l->runs.clear(); l->castRuns.clear(); l->share=1;
+        now_=l->at=f.seconds; l->drawn=false; l->shown.clear(); l->far.clear(); l->runs.clear(); l->castRuns.clear(); l->share=l->farShare=1;
         const double crown=l->plan.wood.crownM, wide=f.camera.proj(1,false).at(1,1);
         const double among=4.5*crown, own=f.altitude*2.6;                    // 2.6: what World.cpp gives the map over open ground
         wide_=fixed_<=0 && own<among; shadowReach_=fixed_>0 ? fixed_ : std::max(own,among);

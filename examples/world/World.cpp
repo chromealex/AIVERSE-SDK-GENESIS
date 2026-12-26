@@ -353,7 +353,7 @@ public:
     Zodiac zodiac; Oort oort; float oortSign[3]{0,0,0};      // the sign: where the name of the Oort cloud stands, shares of the page, and how strong it is
     Whirl whirl; std::unique_ptr<WhirlPass> whirlPass; std::unordered_map<int,std::vector<planet::VortexPlace>> vortices; double whirlBed=0;      // the whirlpool next to the eye, those of each body, the bed there
     double surgeAway=0, surgeHigh=1e9, surgeUp=0;      // metres from the eye to the giant wave that comes, and over its planet; of its water under the eye over the still sea
-    double jd=2461397.5, seconds=0, altitude=0, footing=0, over=0, share=0;
+    double jd=2461397.5, seconds=0, altitude=0, footing=0, over=0, share=0, loaded=1;      // loaded: how much of the picture is here for the line of loading, the ground most of it
     Giant* giant=nullptr;                       // Jupiter, Saturn, Uranus, Neptune: from their overview to their glowing gas
     // The hour somebody chose: the star stands over this place of one body. The orbits, the moons and the craft keep the true time.
     Vec starOver; int starOf=-1;
@@ -467,7 +467,8 @@ public:
 
     /// Trains and airliners. Their files come through the page as those of the craft do, from beside the viewer.
     void addTraffic(bool phone) {
-        auto t=std::make_unique<Traffic>(-1,[](const std::string& name) { return pageFile(("traffic/"+name).c_str()); },
+        auto t=std::make_unique<Traffic>(-1,[this](const std::string& name) { return early_ ? 0 : pageFile(("traffic/"+name).c_str()); },      // 6 MB would take the line from the ground
+           
             [](const std::string& name, std::string& out) {
                 const std::string path="/craft/traffic/"+name; { std::ifstream in(path,std::ios::binary); if (!in) return false; in.seekg(0,std::ios::end); out.resize(std::size_t(in.tellg())); in.seekg(0); in.read(out.data(),std::streamsize(out.size())); }
                 if (name=="models.bin") std::remove(path.c_str());      // read once, 6 MB
@@ -1249,7 +1250,7 @@ public:
         }
         listen(b,all); if (settlers.body()==near) std::erase_if(all,[&](const Beast& o) { return settlers.away(near,o.dir*R)<=0; });      // no herd grazes between houses
         all.insert(all.end(),folk.begin(),folk.end()); herd->show(here || !folk.empty() ? near : -1,std::move(all));
-        if (!(lean && cosmos.on())) for (int k:fauna->wishes()) pageAnimal(b,k);      // behind the film of the Universe a phone brings only the animals the film leads: another kind took the page 150 MB while it was unpacked and 40 for good
+        if (!(lean && cosmos.on())) if (!early_) for (int k:fauna->wishes()) pageAnimal(b,k);      // behind the film of the Universe a phone brings only the animals the film leads: another kind took the page 150 MB while it was unpacked and 40 for good
         if (!rules.asks().empty() || seeking) dirty=true;
         return here && !list.empty();
     }
@@ -1298,6 +1299,10 @@ public:
     /// {seconds until it stands (below zero: since), latitude, longitude, metres over the sphere, normal x y z, 1: it stands}; nothing: nobody is led.
     std::array<double,8> marching() const { std::array<double,8> o{}; Vec at=march.land*march.radius, n=march.land; bool down=false; const bool seen=herd && herd->footing(march.id,march.leg,at,n,down); o={march.at-seconds,planet::latitude(normalize(at)),planet::longitude(normalize(at)),seen ? length(at)-march.radius : 0,n.x,n.y,n.z,down ? 1. : 0.}; return o; }
     bool seeking=false; struct { int body=-1, kind=0; Vec from; } sought; static constexpr double kArrival=15; double cut_=-100; struct { int body=-1; Vec dir; double distance=0, at=-100, tilt=0, heading=0; } landing; struct { int body=-1; double distance=0, at=0, rate=0; } nearing;
+    std::map<int,Frame> way_; bool wayLacks_=false; double wayAt_=-1e9;      // the pictures of the way whose ground stands, the nearest first, for what grows on it; does it miss anything there, and when was that last looked at
+    static constexpr double kRest=1, kAgain=2, kBeat=15;      // s: a hand that has let go; between two looks at a way that is ready, before anything of it is let go as forgotten: while pictures are drawn, and in a scene that sleeps
+    struct { int body=-1; Vec dir; double distance=1, since=0, next=0; int step[2]{}, turn=0; bool done[2]{}; } road_;      // step, done: up, down
+    struct { int body=-1; std::vector<Spot> by; std::size_t k=0; double at=0; bool fresh=true, lacks=true; } route_;
     Arrival arrival_; std::optional<Frame> place_; double ahead_=1, aheadLayers_=1; struct { int body=-1; Spot at; double since=-1e9; } hinted_;      // the picture at the end of the flight, how much of its ground and of what stands on it is here; a place that may be chosen next
         // the place a flight ends at
     int packing() const { return herd ? herd->jobs() : 0; }
@@ -2545,6 +2550,48 @@ public:
         prior=std::exchange(submitted,dev->gpuSubmissionFence()); renderer.collectRetiredTargets(); if (pageLate()) dirty=true; lastBody=-1; ++frames; pageFrame(1);
     }
     /// The pointer is over the name of a place, or a finger is on it: its ground is asked for, behind all that is in the picture. Said again or forgotten.
+    /// The picture from a spot of a body, and the four planes at its sides: the camera stands in the middle and looks along -z.
+    Frame sight(int i, const Spot& to, double seconds, float3 (&sides)[4]) {
+        const auto a=worlds.anchor(i); double lie=0; ground.height(i,normalize(to.direction),a.radius,lie); if (extra[std::size_t(i)].sea) lie=std::max(lie,0.);
+        const auto [eye_,look_]=course.over(a,to,lie); Frame f=views[std::size_t(i)].frame; f.body=i; f.radius=a.radius; f.eye=eye_; f.turn[0]=look_.x; f.turn[1]=look_.y; f.turn[2]=look_.z; f.altitude=length(eye_)-a.radius-lie;
+        const float th=std::tan(camera.fovY*.5f), wide=th*float(f.width)/float(f.height); const float3 ahead{0,0,-1};
+        sides[0]=normalize(float3{1,0,0}+ahead*wide); sides[1]=normalize(float3{-1,0,0}+ahead*wide); sides[2]=normalize(float3{0,1,0}+ahead*th); sides[3]=normalize(float3{0,-1,0}+ahead*th);
+        f.camera=camera; f.camera.setPose({0,0,0},{0,0,0,1}); f.seconds=seconds; return f;
+    }
+    /// Is the way ahead got ready in full too, and not as drafts alone? Not where measured heights come over the net, dozens of times as much for each tile, nor on a phone.
+    bool inFull(int i) const { const auto& id=space.bodies[std::size_t(i)].id; return !lean && id!="earth" && id!="moon" && id!="mars"; }
+    /// The camera will come by these places of a body, in this order (a film, a tour): their pictures are got ready one after another behind all that is seen, whatever
+    /// the camera does meanwhile. An empty list ends it; so does half a minute without a new one.
+    void route(int body, std::vector<Spot> by) { if (body<0 || std::size_t(body)>=space.bodies.size() || by.empty()) { route_={}; way_.clear(); return; } for (auto& q:by) q.direction=normalize(q.direction); route_={body,std::move(by)}; way_.clear(); dirty=true; }
+    bool routed(int i, double seconds) const { return i==route_.body && seconds-route_.at<30; }
+    bool ride(double seconds, double pixel) {
+        const int i=route_.body; if (route_.fresh) { route_.fresh=false; route_.at=seconds; route_.k=0; } if (!routed(i,seconds)) { route_={}; way_.clear(); return false; } if (!ground.has(i) || bare_) return false;
+        if (route_.k>=route_.by.size()) { route_.k=0; if (!std::exchange(route_.lacks,false)) return false; }
+        float3 sides[4]; const Frame f=sight(i,route_.by[route_.k],seconds,sides); const auto [lack,left]=ground.prepare(f,pixel,sides,views[std::size_t(i)],int(route_.k),inFull(i)); route_.lacks|=lack>0; route_.k=left ? 0 : route_.k+1; dirty=true;
+        if (!lack && way_.insert_or_assign(int(route_.k),f).second) wayLacks_=true;
+        return !left;
+    }
+    /// The way down from here to the ground and the way back up, got ready while the eye rests over a place or goes along that way, so that neither has anything to
+    /// wait for: one picture of it in each picture drawn, every one three times nearer or farther than the last. A phone has room for the next few only.
+    void road(int near, double seconds, double pixel) {
+        // A slow card draws few pictures a second, and the way has fifteen: as many of them in one as three milliseconds hold.
+        const double begun=emscripten_get_now(); for (int n=0;n<8 && rung(near,seconds,pixel) && emscripten_get_now()-begun<(lean ? 2 : 3);++n) {}
+    }
+    /// One picture of it; false: nothing more to do now, or no hand is free.
+    bool rung(int near, double seconds, double pixel) {
+        if (route_.body>=0) return ride(seconds,pixel);
+        if (near<0 || !ground.has(near) || course.flying() || course.body()!=near || submerged || dive.on() || foot.on() || cosmos.on() || near==aged || atOnce) { road_={}; way_.clear(); return false; }
+        const Spot at=course.spot(); const double R=space.bodies[std::size_t(near)].radius; const bool going=nearing.body==near && std::fabs(nearing.rate)>.1;
+        if (road_.body!=near || length(road_.dir-normalize(at.direction))*R>at.distance*.1 || std::fabs(std::log(at.distance/road_.distance))>.2) { const int turn=road_.turn; road_={near,normalize(at.direction),at.distance,seconds}; road_.turn=turn; way_.clear(); }
+        if (!(at.distance>0) || (!going && (course.moving() || seconds-road_.since<kRest || (lacking_ && seconds-road_.since<20))) || bare_ || seconds<road_.next) return false;
+        const bool down=going ? (nearing.rate>0)==(road_.turn%4!=0) : road_.turn%3!=0; int& k=road_.step[down]; const int most=lean ? 3 : 16; ++road_.turn;
+        Spot to=at; to.distance=at.distance*std::pow(3.,down ? -(k+1) : k+1); const bool out=k>=most || (down ? to.distance<2 : to.distance>R*9) || ground.loaded>(lean ? 200u : 700u);
+        if (out) { road_.done[down]=true; k=0; if (road_.done[0] && road_.done[1]) { road_.done[0]=road_.done[1]=false; road_.next=going ? 0 : seconds+kAgain; return false; } return dirty=true; }
+        float3 sides[4]; const Frame f=sight(near,to,seconds,sides); const auto [lack,left]=ground.prepare(f,pixel,sides,views[std::size_t(near)],k,inFull(near));
+        if (lack) dirty=true; if (left) { k=0; road_.done[down]=false; } else { ++k; dirty=true; if (lack) road_.done[down]=false; }
+        if (!lack && way_.insert_or_assign(down ? k : 100+k,f).second) wayLacks_=true;
+        return !left;
+    }
     void scout(int body, const Spot& at) { if (body<0 || std::size_t(body)>=space.bodies.size() || !(at.distance>0)) return; hinted_={body,at,seconds}; hinted_.at.direction=normalize(at.direction); dirty=true; }
     void go(int body, const Spot& at, bool fly) {
         rail_.body=-1; later.on=false; fall.leave(); quit(); const auto spot=at.distance>0 ? std::optional<Spot>(at) : std::nullopt;
@@ -2975,6 +3022,7 @@ public:
         // while the share grows; what does not come at all lets it sleep after some seconds.
         if (share!=grown_) { grown_=share; grew_=seconds; }
         const bool growing=share<1 && seconds-grew_<4;
+        if (!lean && still>0 && !way_.empty() && seconds-wayAt_>kBeat && seconds-road_.since<300) dirty=true;
         if (moved || dirty || growing || course.moving() || ground.fading() || (craft && craft->settling())) still=0; else still+=dt;
         // How long the eye itself has stood. What arrives meanwhile (a tile, a sheet of clouds) must not begin the smoothing anew or change the number of
         // pixels: each new beginning is a jump of every shore in the picture.
@@ -3023,7 +3071,7 @@ public:
         ground.begin(seconds);
         // Where each new program holds the page for seconds, none is built while the eye moves if anything can stand in; and the ground one flies down to
         // is made ready while the whole planet is still looked at.
-        if (!blunt_) { blunt_=pageBlunt() ? 1 : -1; ground.blunt=blunt_>0; } ground.above=altitude;
+        if (!blunt_) { blunt_=pageBlunt() ? 1 : -1; ground.crude=blunt_>0; } ground.above=altitude;
         // A finger that zooms goes past the course: what counts is that the eye is elsewhere than in the last picture.
         const bool strode=std::fabs(altitude-stood_)>std::max(std::fabs(altitude),1.0)*2e-3; stood_=altitude; if (course.moving() || dive.on() || strode) moved_=seconds;
         const bool rested=blunt_<0 || seconds-moved_>1 || seconds<moved_, early=blunt_>0 && rested && altitude>=2e5 && near>=0 && ground.has(near) && share>=1 && ground.close(extra[std::size_t(near)].airy); pageCalm(rested); const bool stands=frames>60 && share>=1 && seconds-moved_>1.5; if (sea) sea->rests(stands);
@@ -3241,17 +3289,20 @@ public:
             if (px>30 && x.cloudless) { x.cloudless=false; pageNeed(int(i),4); }      // its clouds had to go while another age stood in its place
             if (px>30 && x.pictured) need(int(i),32);
             if (px>30 && x.pictured && !lean && (d-b.radius)*pixel<b.radius*.0015) need(int(i),256);      // closer than a dot of the picture of 4096
-            if (x.globe && int(i)==near && int(i)!=aged && altitude<b.radius*.05 && altitude<3e4) need(int(i),16);
+            // Stuffs and trees come while the body is only looked at from above, or the way down would stand before bare ground: on a phone, which has less room, once somebody goes down.
+            const bool early=(routed(int(i),seconds) && !bare_ && ground.has(int(i))) || (int(i)==near && int(i)==road_.body && !cosmos.on() && !bare_ && ground.has(int(i)) && (lean ? nearing.body==near && nearing.rate>.1 && altitude<b.radius : seconds-road_.since>2));
+            if (x.globe && int(i)!=aged && ((int(i)==near && altitude<b.radius*.05 && altitude<1.5e5) || early)) need(int(i),16);
             // Half a minute high above the ground its materials go, far from trees or under the sea the trees; a lower look brings both again.
-            if (f.altitude<1e5) x.low=seconds; else if ((x.asked&16) && seconds-x.low>30) { x.asked&=~16; macro.drop(*dev,int(i)); }
+            if (f.altitude<2e5 || early || (!lean && int(i)==near)) x.low=seconds; else if ((x.asked&16) && seconds-x.low>30) { x.asked&=~16; macro.drop(*dev,int(i)); }
             // Where the beds of a canyon are known the rock under the eye is that of the bed (planet/Strata.h).
             if (int(i)==earth && int(i)==near && int(i)!=aged && f.altitude<3e4) {
                 double base=0, west=0, share=0, up, thick; const bool here=planet::Strata::at(planet::normalize(f.eye),base,west,share) && share>.5;
                 if (here && (x.asked&16) && !macro.bedded(earth) && !macro.names(earth)[Macro::Bare].empty() && macro.ready(earth)>=1) { x.asked&=~16; macro.drop(*dev,earth); need(earth,16); }
                 macro.bed(earth,here ? Macro::stoneOf(planet::Strata::find(f.altitude-1.5-base,west,up,thick)) : -1,seconds);
             }
-            if (f.altitude<2e5 && f.altitude>-20) x.land=seconds; else if (forest && (x.asked&64) && seconds-x.land>30 && forest->grows(int(i))) { x.asked&=~64; forest->rest(*dev,int(i)); }
-            if (forest && x.wood && int(i)!=aged && f.altitude<150000 && f.altitude>-20) { need(int(i),64); if (forest->asks(int(i))) pageNeed(int(i),64); }
+            if ((f.altitude<2e5 && f.altitude>-20) || early || (!lean && int(i)==near)) x.land=seconds; else if (forest && (x.asked&64) && seconds-x.land>30 && forest->grows(int(i))) { x.asked&=~64; forest->rest(*dev,int(i)); }
+            if (forest && x.wood && int(i)!=aged && ((f.altitude<150000 && f.altitude>-20) || early) && (!early_ || x.wood->wood.own)) {      // trees grown on the spot take nothing from the net, and it takes them ten seconds
+                need(int(i),64); if (forest->asks(int(i))) pageNeed(int(i),64); }
             if (!b.stands) items.push_back({int(i),d});
             v.photo=x.photo; v.ago=era.on && b.id=="moon" ? float(std::max(era.ago,0.0)) : 0.f; v.layered=x.sea && sea && seaOf==int(i);
             if (stones && x.globe) { stones->stand(int(i),ground.has(int(i))); stones->light(int(i),v.air); if (int(i)==near) stones->under(submerged && undersea && seaOf==near ? std::max(f.altitude-bedAt(near,planet::normalize(f.eye)),.05) : -1,!undersea || undersea->black()); }
@@ -3293,11 +3344,8 @@ public:
         place_.reset(); ahead_=1;
         const bool bound=course.bound()!=nullptr, hint=!bound && hinted_.body>=0 && seconds-hinted_.since<6 && !course.moving() && share>=1; const int there_=bound ? hostOf(course.wanted()) : hint ? hinted_.body : -1;      // not `landing`, which the herds let go of before the camera is there
         if (const auto* to=bound ? course.bound() : &hinted_.at; there_>=0 && ground.has(there_)) {
-            const auto a=worlds.anchor(there_); double lie=0; ground.height(there_,normalize(to->direction),a.radius,lie); if (extra[std::size_t(there_)].sea) lie=std::max(lie,0.);
-            const auto [eye_,look_]=course.over(a,*to,lie); Frame f=views[std::size_t(there_)].frame; f.body=there_; f.radius=a.radius; f.eye=eye_; f.turn[0]=look_.x; f.turn[1]=look_.y; f.turn[2]=look_.z; f.altitude=length(eye_)-a.radius-lie;
-            const int tall_=views[std::size_t(there_)].frame.height; const float th=std::tan(camera.fovY*.5f), wide=th*float(w)/float(tall_); const float3 ahead{0,0,-1}, sides[4]={normalize(float3{1,0,0}+ahead*wide),normalize(float3{-1,0,0}+ahead*wide),normalize(float3{0,1,0}+ahead*th),normalize(float3{0,-1,0}+ahead*th)};
-            f.camera=camera; f.camera.setPose({0,0,0},{0,0,0,1}); f.seconds=seconds; ahead_=ground.scout(f,pixel,sides,views[std::size_t(there_)],to->direction); place_=f;
-        }
+            float3 sides[4]; const Frame f=sight(there_,*to,seconds,sides); ahead_=ground.scout(f,pixel,sides,views[std::size_t(there_)],to->direction); place_=f;
+        } else if (!bound || route_.body>=0) road(near,seconds,pixel);
         // The camera and the place come together: a place that is still on its way is flown to more slowly from the start (Course::expect). Not behind a film, whose clock is its own.
         course.expect(bound && place_ && !atOnce && !cosmos.on() && aged<0 ? arrival_.left(ahead_*.75+.25*aheadLayers_,seconds) : 0); if (!place_) aheadLayers_=1; if (hint && place_ && ahead_*.75+.25*aheadLayers_<Arrival::kEnough) dirty=true;
         // The ground beside the picture that throws its shadow into it, asked for with the rest.
@@ -3591,7 +3639,7 @@ public:
         return b;
     }
     // Tiles of trees, stones and houses, after the ground itself. An answer may be lost with a body that is opened anew: then ask again.
-    struct Asked { std::string layer; Want want; double at, seen; };     // seen: when the layer last wished for it
+    struct Asked { std::string layer; Want want; double at, seen; int sort=0; };     // seen: when the layer last wished for it
     static constexpr double kPatience=.6;       // s: what was not wished for that long is out of the picture
     std::vector<Asked> growing; std::vector<Ground::Key> flying; bool hungry=false, bare_=false;
     // The layers that got a body in this picture. One whose body is out of sight still holds the numbers and wishes of the last time:
@@ -3602,11 +3650,18 @@ public:
         for (std::size_t i=0;i<space.bodies.size();++i) if (l.roams(int(i))) return true;
         return false;
     }
+    /// Things as small as a hand or a man, which come after the ground and after what is seen from afar (trees, rocks, houses). A herd that somebody looks for is not one.
+    bool small(const Layer& l) const {
+        if (&l==fauna) return !fauna->rules.seeking() && !(landing.body>=0 && seconds-landing.at<60);
+        for (const Layer* q:{static_cast<const Layer*>(stones),static_cast<const Layer*>(grass),static_cast<const Layer*>(moss),static_cast<const Layer*>(fallen),static_cast<const Layer*>(vents),static_cast<const Layer*>(undersea),static_cast<const Layer*>(traces),static_cast<const Layer*>(herd)}) if (&l==q) return true;
+        return false;
+    }
+    bool early_=true, lacking_=false; int crudeWas_=0; double crudeAt_=0; static constexpr double kStuck=8;      // the ground in the picture is too coarse yet; s without a tile of it coming: the net is silent, others may go. lacking_: a layer still wants something for the picture, and the way down waits
     void grow() {
         std::erase_if(growing,[&](const Asked& a) { return seconds-a.at>20; });
         // Weights compare tiles of one layer only, so the layers take turns. Trees are seen from kilometres, grass and stones from metres: three turns; a town without its streets and houses is no town: four.
         struct Turn { double at; const Layer* first; Want second; };
-        std::vector<Turn> all; std::vector<Want> some; int due=0, lack=0;
+        std::vector<Turn> all; std::vector<Want> some; int due=0, lack=0; const bool look=!place_ && !way_.empty() && (wayLacks_ || seconds-wayAt_>kAgain); if (look) { wayLacks_=false; wayAt_=seconds; }
         for (const auto& l:layers) {
             // Herds are looked for from orbit too, and while a flight goes to them.
             if (!counts(*l) && !(l.get()==fauna && (fauna->rules.seeking() || (landing.body>=0 && seconds-landing.at<60)))) continue;
@@ -3615,9 +3670,12 @@ public:
             some.clear(); l->wants(some);
             // What stands at the end of a flight is asked for during it, before what is only flown over.
             if (place_ && fed.contains(l.get()) && open(*l) && shows(*l,place_->body)) { std::vector<Want> far_; const int n=l->ahead(*dev,*place_,far_); due+=n; lack+=int(far_.size()); for (auto& w:far_) if (std::none_of(some.begin(),some.end(),[&](const Want& q) { return q.body==w.body && q.tile==w.tile; })) { w.weight*=100; some.push_back(w); } }
+            // The way down: only once a layer has nothing to do for the picture, and one picture of it after another.
+            const bool idle=look && some.empty() && open(*l) && fed.contains(l.get()); if (idle) for (auto& [k,f]:way_) if (shows(*l,f.body)) { f.seconds=seconds; f.dt=0; l->ahead(*dev,f,some); if (!some.empty()) { wayLacks_=true; break; } }
             std::sort(some.begin(),some.end(),[](const Want& a, const Want& b) { return a.weight>b.weight; });
             for (auto& a:growing) if (a.layer==l->name() && std::any_of(some.begin(),some.end(),[&](const Want& w) { return w.body==a.want.body && w.tile==a.want.tile; })) a.seen=seconds;
-            for (std::size_t i=0;i<some.size();++i) all.push_back({double(i+1)/(l.get()==forest || l.get()==isles ? 3 : l.get()==cities ? 4 : 1),l.get(),some[i]});
+            const double from=idle ? 2000 : small(*l) ? 200 : 100;
+            for (std::size_t i=0;i<some.size();++i) all.push_back({from+std::min(double(i+1)/(l.get()==forest || l.get()==isles ? 3 : l.get()==cities ? 4 : 1),99.),l.get(),some[i]});
         }
         if (place_) aheadLayers_=due ? 1-double(lack)/due : 1;
         std::erase_if(growing,[&](const Asked& a) {
@@ -3625,14 +3683,17 @@ public:
             const auto& t=a.want.tile; pageDrop(a.layer.c_str(),a.want.body,t.face,t.level,t.x,t.y); return true; });
         std::stable_sort(all.begin(),all.end(),[](const Turn& a, const Turn& b) { return a.at<b.at; });
         hungry=!all.empty(); int room=pageRoom();
-        // What stands on the ground waits for the ground, so while some of it in the picture is missing two of three places are the ground's.
-        if (bare_) room=std::min(room,std::max(1,(room+int(growing.size()+flying.size()))/(place_ && ahead_<.6 ? 6 : 3))-int(growing.size()));      // on the way to a place its first ground goes before all that stands on it
+        // The ground first, until it is nowhere three times too coarse; meanwhile what is large has one place in six, and small things none. Then what is large takes up to half
+        // of the places beside the ground that still gets finer, and small things a fifth until both are done, so that a far hill that is long in coming holds nobody up.
+        const int places=std::max(room+int(growing.size()+flying.size()),1); const bool more=std::any_of(all.begin(),all.end(),[](const Turn& t) { return t.at<200; });
+        const int most[3]{early_ ? std::max(1,places/6) : bare_ ? std::max(1,places/2) : places,early_ ? 0 : bare_ || more ? std::max(1,places/5) : places,early_ || bare_ || more ? 0 : std::max(1,places/2)}; int busy[3]{};
+        const auto sort=[](double at) { return at<200 ? 0 : at<1000 ? 1 : 2; }; for (const auto& a:growing) ++busy[a.sort];
         for (const auto& [at,l,w]:all) {
-            if (room<=0) break;
+            if (room<=0) break; const int k=sort(at); if (busy[k]>=most[k]) continue;
             if (std::any_of(growing.begin(),growing.end(),[&](const Asked& a) { return a.want.body==w.body && a.want.tile==w.tile && a.layer==l->name(); })) continue;
-            if (pageGrow(l->name(),w.body,w.tile.face,w.tile.level,w.tile.x,w.tile.y,at)) { growing.push_back({l->name(),w,seconds,seconds}); --room; }
+            if (pageGrow(l->name(),w.body,w.tile.face,w.tile.level,w.tile.x,w.tile.y,at)) { growing.push_back({l->name(),w,seconds,seconds,k}); ++busy[k]; --room; }
         }
-        if ((hungry=!all.empty())) dirty=true;
+        lacking_=std::any_of(all.begin(),all.end(),[](const Turn& t) { return t.at<1000; }); if ((hungry=!all.empty())) dirty=true;
     }
 public:
     void give(const char* layer, int body, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) {
@@ -3651,19 +3712,23 @@ public:
     void ask() {
         auto& w=ground.wishes;
         std::sort(w.begin(),w.end(),[](const auto& a, const auto& b) { return a.weight>b.weight; });
-        int room=pageRoom(); if (hungry) { const int all=room+int(growing.size()+flying.size()); room=std::min(room,all-std::max(1,all/3)-int(flying.size())); }     // the layers wait for the same workers
-        bare_=std::any_of(w.begin(),w.end(),[](const auto& q) { return !q.later; });
+        int room=pageRoom(); if (ground.crude!=crudeWas_) { crudeWas_=ground.crude; crudeAt_=seconds; } early_=ground.crude>0 && seconds-crudeAt_<kStuck;
+        if (hungry) { const int all=room+int(growing.size()+flying.size()); room=std::min(room,all-std::max(1,all/(early_ ? 6 : 3))-int(flying.size())); }     // the layers wait for the same workers
+        bare_=ground.have<ground.wanted || std::any_of(w.begin(),w.end(),[](const auto& q) { return !q.later; });      // what is on its way is no wish any more, but it is not here either
         std::erase_if(flying,[&](const Ground::Key& k) {
             const auto way=ground.still(k,kPatience); if (way==Ground::Way::Gone) pageDrop("",k.body,k.face,k.level,k.x,k.y); return way!=Ground::Way::Wanted; });
-        double rank=0;
+        double rank=0; const int spare=(room+int(flying.size()))/3;      // what is only being got ready leaves a third of the places to what comes into the picture next
         for (const auto& q:w) {
-            if (room--<=0) break;
-            ground.asked(q.key); pageWish(q.key.body,q.key.face,q.key.level,q.key.x,q.key.y,(q.later ? 1000 : 0)+rank++,q.draft);
+            if (room--<=(q.later ? spare : 0)) break;
+            ground.asked(q.key); pageWish(q.key.body,q.key.face,q.key.level,q.key.x,q.key.y,(q.later ? 1000 : q.weight>=Ground::kCrude ? 99*Ground::kCrude/std::min(q.weight,1e3) : 100+30*(Ground::kCrude-q.weight))+1e-3*rank++,q.draft);
             if (std::find(flying.begin(),flying.end(),q.key)==flying.end()) flying.push_back(q.key);
         }
         share=ground.wanted ? double(ground.have)/ground.wanted : w.empty() ? 1 : 0;
         for (std::size_t i=0;i<extra.size();++i) if (extra[i].globe && (extra[i].asked&4) && views[i].frame.pixels>30 && extra[i].seen && !ground.has(int(i))) share=0;
         for (const auto& l:layers) if (counts(*l) && (l.get()!=cities || hostOf(course.body())==earth)) share=std::min(share,l->ready());        // elsewhere the cities keep what they said last
+        // The line of loading shows the sum and not the slowest: a stone that waits for its ground stood for nothing at all while the ground came.
+        double large=1, little=1; for (const auto& l:layers) if (counts(*l) && (l.get()!=cities || hostOf(course.body())==earth)) { auto& q=small(*l) ? little : large; q=std::min(q,l->ready()); }
+        loaded=.6*(ground.wanted ? double(ground.have)/ground.wanted : w.empty())+.25*large+.15*little; if (share<=0 && !ground.has(home_)) loaded=0;
         if (share>1-1e-6) share=1;      // a sum of shares may end a hair below, and the line of loading would stay for good
     }
     std::string waits() const {
@@ -3700,9 +3765,12 @@ EMSCRIPTEN_KEEPALIVE int world_holes(double* place) { return app->gaps(place); }
 EMSCRIPTEN_KEEPALIVE double* world_laid(int body, double lat, double lon, double distance) {
     static double s[2]; const auto [there,due]=app->laid(body,planet::direction(lat,lon),distance); s[0]=there; s[1]=due; return s;
 }
+/// The way a film will lead the camera over a body: `n` places of five numbers, latitude, longitude, distance, tilt, heading (degrees, metres).
+EMSCRIPTEN_KEEPALIVE void world_route(int body, const double* q, int n) { std::vector<Spot> by; for (int i=0;i<n;++i,q+=5) if (q[2]>0) by.push_back({planet::direction(q[0],q[1]),q[2],q[4]*kPi/180,q[3]*kPi/180}); app->route(body,std::move(by)); }
 EMSCRIPTEN_KEEPALIVE void world_scout(int body, double lat, double lon, double distance, double tilt, double heading) { app->scout(body,{planet::direction(lat,lon),distance,heading*kPi/180,tilt*kPi/180}); }
 /// For checks: how much of the place a flight goes to is here, of its ground and of what stands on it; 1 where none is under way.
 EMSCRIPTEN_KEEPALIVE double* world_ahead() { static double s[2]; s[0]=app->ahead_; s[1]=app->aheadLayers_; return s; }
+EMSCRIPTEN_KEEPALIVE double world_loaded() { return app->loaded; }
 EMSCRIPTEN_KEEPALIVE const char* world_waits() { static std::string s; s=app->waits(); return s.c_str(); }
 /// Another age of a body: forty numbers of EpochState, null for today; its maps before that, see Epoch::map().
 /// The whole system at another age, numbers of Era::set. Null: today.

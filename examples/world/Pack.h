@@ -5,6 +5,7 @@
 //
 // The sea comes first, and the ice is laid over it, so no wave comes through a floe; the ledge round a floe, a hand under the water, shines
 // through as a veil. For an eye under the water the ice stands before the sea, with the keels of Floes.h. Add it after the sea.
+#include <tuple>
 #include "Ice.h"
 #include "Keel.h"
 #include "Volume.h"
@@ -55,11 +56,20 @@ public:
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
         now_=f.seconds; draw_.clear(); wish_.clear(); wanted_=have_=0; if (f.pixels<6) return;
-        high_=std::max(planet::length(f.eye)-f.radius,.05); radius_=f.radius; const Lens lens=Lens::of(f); pixel_=std::max(2.0*lens.wide[1]/f.height*coarse*(orbit() ? std::clamp(high_/5e6,1.0,2.0) : 1),kFine);
-        for (int face=0;face<6;++face) walk(f,lens,{face,0,0,0});
+        look(f);
         if (beds_.size()>900) for (auto i=beds_.begin();i!=beds_.end();) { if (now_-i->second.seen<5) { ++i; continue; } free(dev,i->second); i=beds_.erase(i); }
     }
+    /// What a picture needs, into draw_ and wish_.
+    void look(const Frame& f) {
+        high_=std::max(planet::length(f.eye)-f.radius,.05); radius_=f.radius; const Lens lens=Lens::of(f); pixel_=std::max(2.0*lens.wide[1]/f.height*coarse*(orbit() ? std::clamp(high_/5e6,1.0,2.0) : 1),kFine);
+        for (int face=0;face<6;++face) walk(f,lens,{face,0,0,0});
+    }
     void wants(std::vector<Want>& out) override { for (const auto& w:wish_) out.push_back(w); wish_.clear(); }
+    int ahead(gfx::Device&, const Frame& f, std::vector<Want>& out) override {
+        if (f.body!=body_ || f.pixels<6 || sunk()) return 0;
+        const auto was=std::tuple(high_,pixel_,wanted_,have_); auto draw=std::move(draw_); auto wish=std::move(wish_); draw_.clear(); wish_.clear(); wanted_=have_=0;
+        look(f); const int all=wanted_; out.insert(out.end(),wish_.begin(),wish_.end()); draw_=std::move(draw); wish_=std::move(wish); std::tie(high_,pixel_,wanted_,have_)=was; return all;
+    }
     void give(gfx::Device& dev, int body, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) override {
         if (body!=body_) return;
         Bed& b=beds_[key(t)]; if (b.ready) return;
