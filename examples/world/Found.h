@@ -7,6 +7,7 @@
 #include <functional>
 #include <cstring>
 #include <map>
+#include <set>
 
 namespace genesis::world::abode {
 
@@ -22,8 +23,11 @@ struct Found {
         const auto across=[&](int k) { const auto& m=masses[std::size_t(k)]; return std::max(m.nx,m.ny)*m.cell; }; double most=8; for (std::size_t k=0;k<masses.size();++k) most=std::max({most,across(int(k))+4,k+late.size()<masses.size() ? 0. : std::sqrt(double(late[k+late.size()-masses.size()].land))});
         struct Taken { double x, y, r; }; std::map<std::pair<int,int>,std::vector<Taken>> lots; const auto lot=[&](double v) { return int(std::floor(v/most)); };      // who stands where, in squares as wide as the widest house
         const auto free=[&](double x, double y, double r) { const int a=lot(x), b=lot(y); for (int i=-1;i<2;++i) for (int k=-1;k<2;++k) if (const auto at=lots.find({a+i,b+k}); at!=lots.end()) for (const auto& w:at->second) if (std::hypot(w.x-x,w.y-y)<=w.r+r) return false; return true; };
-        const std::size_t few=masses.size()-late.size(), tall=late.size(); double beds=0; for (const auto& q:late) beds+=q.heads/double(tall); const std::size_t want=std::min(std::size_t(std::ceil(t.population/std::max(tall ? beds : each,1.))),kTown); std::size_t old=0; const std::size_t homes=std::min(std::size_t(std::ceil(t.population/std::max(each,1))),kTown);
-        for (const auto* p:by) { const bool risen=tall && (p->id>>63 || !few); if (!risen && !few) break; if (risen ? t.works.size()-old>=std::max<std::size_t>(want,1) : old>=std::max<std::size_t>(homes,1)) { if (risen || !tall) break; continue; } const int which=risen ? int(few+std::min(tall-1,std::size_t(chance(p->id,71)*double(tall)))) : int(chance(p->id,71)*double(few)); const double wide=across(which), back=std::max(0.,(wide-p->depth)/2), r=risen ? std::max(wide*.5+2,.5*std::sqrt(double(late[std::size_t(which)-few].land))) : wide*.5+1.5; double x=p->x-back*std::cos(p->heading), y=p->y-back*std::sin(p->heading); const bool stands=free(x,y,r);
+        const std::size_t few=masses.size()-late.size(), tall=late.size(); double beds=0; for (const auto& q:late) beds+=q.heads/double(tall); const std::size_t want=std::min(std::size_t(std::ceil(t.population/std::max(tall ? beds : each,1.))),kTown); std::size_t old=0;
+        // A town without districts puts its few great houses on its newest ground, along the rim.
+        std::set<const Plot*> rim; if (tall && few && std::none_of(by.begin(),by.end(),[](auto* p) { return p->id>>63; })) { double land=0; for (const auto& q:late) land=std::max(land,double(q.land)); const std::size_t n=std::size_t(std::ceil(t.population*kRisen/std::max(beds,1.))); for (std::size_t i=by.size();i-->0 && rim.size()<n;) if (std::none_of(rim.begin(),rim.end(),[&](auto* p) { return std::hypot(p->x-by[i]->x,p->y-by[i]->y)<std::sqrt(land)*1.5; })) rim.insert(by[i]); std::stable_partition(by.begin(),by.end(),[&](auto* p) { return rim.contains(p); }); }
+        const std::size_t homes=std::min(std::size_t(std::ceil(std::max(1.,t.population-double(rim.size())*beds)/std::max(each,1))),kTown);
+        for (const auto* p:by) { const bool risen=tall && (p->id>>63 || !few || rim.contains(p)); if (!risen && !few) break; if (risen ? t.works.size()-old>=std::max<std::size_t>(want,1) : old>=std::max<std::size_t>(homes,1)) { if (risen || !tall) break; continue; } const int which=risen ? int(few+std::min(tall-1,std::size_t(chance(p->id,71)*double(tall)))) : int(chance(p->id,71)*double(few)); const double wide=across(which), back=std::max(0.,(wide-p->depth)/2), r=risen ? std::max(wide*.5+2,.5*std::sqrt(double(late[std::size_t(which)-few].land))) : wide*.5+1.5; double x=p->x-back*std::cos(p->heading), y=p->y-back*std::sin(p->heading); const bool stands=free(x,y,r);
             // Nobody builds on a slope with a gentler place a few steps away; where it is a cliff all round, nobody does at all.
             if (drop && stands) if (double least=drop(x,y,wide*.5); least>kGentle) { const double px=x, py=y; for (int ring=1;ring<4 && least>kGentle;++ring) for (int k=0;k<8;++k) { const double far=wide*.45*ring, a=p->heading+k*.7853981634, u=px+far*std::cos(a), v=py+far*std::sin(a); if (!free(u,v,r)) continue; if (const double d=drop(u,v,wide*.5)+.03*ring;d<least) { least=d; x=u; y=v; } } if (least>kCliff && !t.works.empty()) continue; }
             if (stands) { t.works.push_back({x,y,p->heading,p->built,p->gone,which}); old+=!risen; lots[{lot(x),lot(y)}].push_back({x,y,r}); } } clear(t); std::erase_if(t.plots,[](const Plot& p) { return p.id>>63 && p.kind!=Kind::Field; });
@@ -40,6 +44,7 @@ struct Found {
     }
     /// No field lies under a house.
     static constexpr std::size_t kTown=5200;      // GIVEN(village.most): houses of their own drawn in one town; farther out there are only its ways and fields
+    static constexpr double kRisen=.35;      // GIVEN(village.risen): the share of a town without districts that lives in its great late houses
     static constexpr double kGentle=.12, kCliff=.55;      // GIVEN(village.slope): how much of its width the ground may fall under a house before they look for a better place, and where they give up
     /// What they built takes the place of what was planned there: fields under it, and the districts as far out as it goes.
     static void clear(Town& t) { double rim=0; for (const auto& w:t.works) rim=std::max(rim,std::hypot(w.x,w.y)); std::erase_if(t.plots,[&](const Plot& p) { return p.id>>63 && p.kind!=Kind::Field && std::hypot(p.x,p.y)<=rim; }); std::erase_if(t.plots,[&](const Plot& p) { if (p.kind!=Kind::Field) return false; for (const auto& w:t.works) if (std::hypot(w.x-p.x,w.y-p.y)<.5*std::hypot(p.width,p.depth)+9) return true; return false; }); }
