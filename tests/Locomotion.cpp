@@ -122,6 +122,9 @@ void spread() {
     { pa::Stand k; k.kg=82.5; k.trunk=.8; k.warm=false; for (double z:{.335,-.335}) for (double x:{1.,-1.}) k.legs.push_back({{x*.08,.30,z},{x*.28,0,z}}); const auto p=pa::walks(k,1.33), q=pa::runs(k,.7); std::printf("Komodo dragon: walks at 1.33 m/s with steps of %.2f m, those measured .89; runs %.1f m/s\n",p.stride,q.speed); CHECK(p.can && q.can && p.in>0); }
     CHECK(!pa::splayed(croc(300,.05)) && pa::holds(croc(300,.05))>2);
     const auto mind=[](double thick, double g) { return pa::spread(385,g,6,.18,.18,.37,thick,0); }; CHECK(!pa::walks(mind(.085,9.81)).can && pa::holds(mind(.085,9.81))<1 && pa::holds(mind(.085,1.))>3); CHECK(pa::walks(mind(.22,9.81)).can);      // thin legs do not bear nearly 400 kg even drawn in, thick ones walk
+    // Who is in no hurry does not patter: a body of two kilograms on six legs makes no more steps a second than living beasts of its weight do where nobody drives them.
+    { pa::Stand small; small.kg=1.9; small.trunk=.34; small.g=9.81; for (int i=0;i<6;++i) { const double x=i%2 ? -.045 : .045, z=.14-.14*(i/2); small.legs.push_back({{x,.20,z},{x,0,z},.084,0,.215}); }
+      const double v=.35, quick=pa::leisure(small.kg,small.g,6); const auto free=pa::walks(small,v), calm=pa::walks(small,v,quick); std::printf("two kilograms on six legs walk %.2f m/s: %.2f steps a second, left to the cost alone %.2f, living beasts %.2f\n",v,1/calm.seconds,1/free.seconds,quick); CHECK(calm.can && 1/calm.seconds<1.1*quick && calm.way<=.17); CHECK(std::fabs(pa::leisure(4.1,9.81,4)-1.25)<.1); }
 }
 /// A grown body: fibres as long as its joints ask for, and the pose it carries itself in.
 void grown() {

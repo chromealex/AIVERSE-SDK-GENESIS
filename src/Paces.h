@@ -94,10 +94,10 @@ inline Stand spread(double kg, double g, int legs, double hip, double in, double
     return s; }
 
 /// The cheapest gait at speed v whose footfalls are given: pairs from the front come down `lag` of a cycle after one another, left and right `side` apart. A twentieth of the time of locomotion::search().
-inline locomotion::Gait kept(const locomotion::Frame& f, const locomotion::World& w, double v, double lag, double side, double least, double most) {
-    namespace lo=locomotion; const auto o=lo::order(f); lo::Gait best; double cost=1e300;
-    for (double from:{.25,.75}) { lo::detail::Tries a{least+(most-least)*from,.7,.1,lag,side,.5}; lo::Gait g; double c=lo::detail::tried<32>(f,w,o,v,a,g), wide=.14;
-        for (int r=0;r<5;++r,wide*=.55) for (int j=0;j<4;++j) { double& x=j==0 ? a.duty : j==1 ? a.step : j==2 ? a.hump : a.lean; const double was=x; for (double d:{wide,-wide}) { x=std::clamp(was+d,j==0 ? least : j==1 ? .1 : 0.,j==0 ? most : j==2 ? .33 : 1.); lo::Gait t; const double z=lo::detail::tried<32>(f,w,o,v,a,t); if (z<c) { c=z; g=t; break; } x=was; } }
+inline locomotion::Gait kept(const locomotion::Frame& f, const locomotion::World& w, double v, double lag, double side, double least, double most, double quick=0) {      // quick: steps a second it would not go over, 0: any
+    namespace lo=locomotion; const auto o=lo::order(f); lo::Gait best; double cost=1e300; const auto hurry=[&](const lo::Gait& g) { return quick>0 && g.beat>quick ? 1+4*(g.beat/quick-1) : 1.; };
+    for (double from:{.25,.75}) { lo::detail::Tries a{least+(most-least)*from,.7,.1,lag,side,.5}; lo::Gait g; double c=lo::detail::tried<32>(f,w,o,v,a,g)*hurry(g), wide=.14;
+        for (int r=0;r<5;++r,wide*=.55) for (int j=0;j<4;++j) { double& x=j==0 ? a.duty : j==1 ? a.step : j==2 ? a.hump : a.lean; const double was=x; for (double d:{wide,-wide}) { x=std::clamp(was+d,j==0 ? least : j==1 ? .1 : 0.,j==0 ? most : j==2 ? .33 : 1.); lo::Gait t; const double z=lo::detail::tried<32>(f,w,o,v,a,t)*hurry(t); if (z<c) { c=z; g=t; break; } x=was; } }
         if (c<cost) { cost=c; best=g; } }
     return best; }
 
@@ -106,13 +106,17 @@ inline locomotion::Gait kept(const locomotion::Frame& f, const locomotion::World
 inline double lagging(int legs) { return legs==4 ? .75 : .5; }
 
 /// At speed v, or at the one at which a metre is cheapest when v is 0. A foot stays down for seven tenths of the cycle at most, as those of living beasts do at an even walk, those of sprawlers up to .84 [Iijima et al. 2021]; these rise on their legs as far as it takes. can: false where even borrowed legs do not carry it, or it has none. The phases stand in the order of `legs`.
-inline Pace walks(const Stand& drawn, double v=0) {
+inline Pace walks(const Stand& drawn, double v=0, double quick=0) {
     namespace lo=locomotion; Pace none; if (drawn.legs.empty() || drawn.legs.size()>std::size_t(lo::kMostLegs)) return none; const bool wide=splayed(drawn); lo::World w; w.g=drawn.g;
     for (double down:postures(drawn)) { const Stand s=wide ? raised(drawn,down) : drawn; const auto f=frame(s); if (f.legs!=int(s.legs.size())) return none; double h=0; for (int k=0;k<f.legs;++k) h+=f.leg[std::size_t(k)].h/f.legs;
-        lo::Gait best; double cost=1e300; for (double fr:{.2,.27,.35,.45,.57,.7}) { const double at=v>0 ? v : fr*std::sqrt(s.g*h); const auto g=kept(f,w,at,lagging(f.legs),.5,.52,wide ? .84 : .7); const double c=g.cost+f.restW/(f.mass*at); if (g.can && c<cost) { cost=c; best=g; } if (v>0) break; }
+        lo::Gait best; double cost=1e300; for (double fr:{.2,.27,.35,.45,.57,.7}) { const double at=v>0 ? v : fr*std::sqrt(s.g*h); const auto g=kept(f,w,at,lagging(f.legs),.5,.52,wide ? .84 : .7,quick); const double c=g.cost+f.restW/(f.mass*at); if (g.can && c<cost) { cost=c; best=g; } if (v>0) break; }
         // GIVEN(least-step): living feet go .4 to 1.1 of the height of the hip while they are down; when only a patter of tiny steps is left, the borrowed legs do not really carry it.
         auto p=pace(f,w,best,wide ? 4 : 3); if (p.can && p.way>=.35*h) { detail::rose(p,drawn,s); return p; } if (!wide) break; }
     return none; }
+/// Steps a second of one that is in no hurry: 1.62 M^-.15 of mammals and 1.21 M^-.15 of birds that walk where nobody drives them, .6 to 5400 kg, counted on films
+/// [Lees et al. 2016: Sci Rep 6, 28825]; cats of 4 kg make 1.25 [Verdugo et al. 2013: BMC Vet Res 9, 129]; legs are pendulums, so under another gravity it goes by its root.
+// GIVEN(leisure): counted, not reckoned, for the reckoning of the cost alone lets small bodies patter; by the cost of swinging a leg back and forth.
+inline double leisure(double kg, double g, int legs) { return (legs<=2 ? 1.21 : 1.62)*std::pow(std::max(kg,1e-4),-.15)*std::sqrt(g/9.81); }
 /// In a hurry: with moments off the ground (on more than four legs there need be none: so run cockroaches [Full & Tu 1991]), two fifths faster than `walk` at least. can: false if it has no such gait.
 inline Pace runs(const Stand& drawn, double walk) {
     namespace lo=locomotion; Pace none; if (drawn.legs.empty() || drawn.legs.size()>std::size_t(lo::kMostLegs) || walk<=0) return none; const bool wide=splayed(drawn); lo::World w; w.g=drawn.g;
