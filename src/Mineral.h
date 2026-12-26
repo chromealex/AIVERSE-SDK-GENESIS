@@ -25,6 +25,8 @@
 //               (Hapke 2001; Pieters & Noble 2016)
 //   ice         a frozen water planet: snow and ice over a little dust; a cold air with methane
 //               rains organics (tholins) over water ice (Titan: Lorenz et al. 2008)
+//   make-up     iron, floated feldspar and black carbon of the crust come from the star, weight and light of the
+//               planet (Lithos.h); less iron makes paler basalt and less rust
 //   life        plants make humus; a few percent of organic matter darkens topsoil (Earth soils)
 //
 // The mixture is intimate (grains mixed together), so reflectances do not average: dark grains
@@ -45,7 +47,7 @@ namespace aiverse::genesis::mineral {
 using I=std::int64_t;
 
 enum class M { basalt, felsic, clay, ferrousClay, goethite, hematite, ferricDust, sulfate, humus, weathered,
-               waterIce, co2Ice, tholin, glass, count };
+               waterIce, co2Ice, tholin, glass, feldspar, graphite, count };
 inline constexpr int kinds=int(M::count);
 
 struct Endmember {
@@ -70,6 +72,8 @@ inline const std::array<Endmember,kinds>& endmembers() {
         {"co2Ice",      {720,710,690}, "martian seasonal CO2 frost (Kieffer et al. 2000)"},
         {"tholin",      {130,85,50},   "organic haze sediment, Titan (Lorenz et al. 2008)"},
         {"glass",       {40,40,40},    "quenched basaltic glass, fresh lava"},
+        {"feldspar",    {600,590,570}, "plagioclase, rock without iron: lunar anorthosite powder (Cheek et al. 2013), rounded"},
+        {"graphite",    {20,20,20},    "fine black carbon, an estimate (Murchie et al. 2015: what darkens Mercury)"},
     }};
     return e;
 }
@@ -86,6 +90,10 @@ struct Input {
     bool envelope=false;          // no solid surface under the gas
     bool plants=true;             // land plants: humus
     bool magma=false;             // a magma ocean (Exoplanet.h `magmaOcean`)
+    // What the planet is made of (Lithos.h, tint()), permille; the defaults are the Earth's.
+    I iron=1000;                  // iron oxide of its basalt against the Earth's: it is what makes basalt dark and what rusts
+    I feldspar=0;                 // share of the crust that floated up as feldspar (the highlands of the Moon)
+    I graphite=0;                 // black carbon where no oxygen took it (Mercury)
 };
 
 enum class Kind { soil, rust, regolith, basalt, ice, notional, lava, organics };
@@ -95,6 +103,7 @@ struct Ground {
     Mix soil{}, rock{}, sand{};
     std::array<I,3> soilR{}, rockR{}, sandR{};      // reflectance, permille, 650/550/450 nm
     I albedoPermille=0;                             // the soil's mean visible reflectance
+    I iron=1000;                                    // of its basalt, permille of the Earth's (Input)
     I glowK=0;                                      // a molten surface's temperature (0: none)
     std::string why;                                // the rules that applied, for people
 };
@@ -165,7 +174,7 @@ inline I get(const Mix& m,M k) { return m[std::size_t(k)]; }
 inline Ground ground(const Input& in) {
     using detail::at;
     using detail::get;
-    Ground g;
+    Ground g; g.iron=in.iron;
     const I t=in.temperatureC, p=in.pressurePa, age=std::max<I>(in.ageMyr,0);
     if (in.envelope) {
         // No solid surface within reach of a walker: the scenes draw a neutral stand-in.
@@ -196,10 +205,14 @@ inline Ground ground(const Input& in) {
         std::string why;
         // The crust: granite-like only where water has long worked (and plates recycled it).
         const I felsic=in.liquidWater && age>=1000 ? 600 : 0;
-        const I basalt=1000-felsic;
+        const I floats=(1000-felsic)*std::clamp<I>(in.feldspar,0,1000)/1000, basalt=1000-felsic-floats;
+        // Basalt is dark by its iron: with less of it than the Earth's it is that much paler.
+        const I iron=std::clamp<I>(in.iron,0,3000), pale=basalt*(1000-std::min<I>(iron,1000))/1000;
         Mix fines{};
-        at(fines,M::basalt)=basalt; at(fines,M::felsic)=felsic;
-        why=felsic>0 ? "granite continents and basalt" : "basaltic crust";
+        at(fines,M::basalt)=basalt-pale; at(fines,M::felsic)=felsic; at(fines,M::feldspar)=floats+pale; at(fines,M::graphite)=std::max<I>(in.graphite,0);
+        why=felsic>0 ? "granite continents and basalt" : floats>0 ? "feldspar highlands and basalt" : "basaltic crust";
+        if (iron<700) why+=", poor in iron and pale"; else if (iron>1400) why+=", rich in iron";
+        if (in.graphite>0) why+=", blackened by graphite";
         const bool airless=p<100;
         // Water at the surface now (ice caps count), not only in the planet's past inventory.
         const bool water=in.waterMilliOceans>=10 && in.oceanPermille>0;
@@ -217,14 +230,14 @@ inline Ground ground(const Input& in) {
             alteredBasalt=basalt/10;                                     // clays of an old wet age
             why+=", clays of an old wet age";
         }
-        at(fines,M::basalt)-=alteredBasalt; at(fines,M::felsic)-=alteredFelsic;
+        { const I p=basalt>0 ? alteredBasalt*pale/basalt : 0; at(fines,M::basalt)-=alteredBasalt-p; at(fines,M::feldspar)-=p; at(fines,M::felsic)-=alteredFelsic; }
         const I clay=alteredBasalt+alteredFelsic;
         if (oxic && clay>0) {
             // Iron of the weathered rock as ferric oxides: hematite warm and dry, goethite cool and wet.
-            const I iron=alteredBasalt*15/100+alteredFelsic*5/100;
+            const I rust=(alteredBasalt*15/100+alteredFelsic*5/100)*iron/1000;
             const I hem=std::clamp<I>(300+(t-15)*30-(in.rainMm-800)/3,50,900);
-            at(fines,M::hematite)+=iron*hem/1000; at(fines,M::goethite)+=iron-iron*hem/1000;
-            at(fines,M::clay)+=clay-iron;
+            at(fines,M::hematite)+=rust*hem/1000; at(fines,M::goethite)+=rust-rust*hem/1000;
+            at(fines,M::clay)+=clay-rust;
             why+=", iron rusted by free oxygen";
         } else if (in.liquidWater) {
             at(fines,M::ferrousClay)+=alteredBasalt; at(fines,M::clay)+=alteredFelsic;
@@ -232,10 +245,11 @@ inline Ground ground(const Input& in) {
         } else at(fines,M::clay)+=clay;
         if (!in.liquidWater && water && !airless) {
             // Water photolysis and hydrogen escape oxidise the dust over billions of years (Mars).
-            const I dust=900*age/(age+500);
-            const I left=get(fines,M::basalt)+get(fines,M::felsic);
+            const I dust=900*age/(age+500)*std::min<I>(iron,1000)/1000;
+            const I left=get(fines,M::basalt)+get(fines,M::felsic)+get(fines,M::feldspar);
             at(fines,M::basalt)-=get(fines,M::basalt)*dust/1000;
             at(fines,M::felsic)-=get(fines,M::felsic)*dust/1000;
+            at(fines,M::feldspar)-=get(fines,M::feldspar)*dust/1000;
             at(fines,M::ferricDust)+=left*dust/1000;
             at(fines,M::sulfate)+=70;
             why+=", dust oxidised by sunlight split water, salts of dried water";
@@ -254,13 +268,13 @@ inline Ground ground(const Input& in) {
         if (in.plants && in.liquidWater) { at(fines,M::humus)+=55; why+=", humus of plants"; }
         g.soil=fines;
         // Rock: fresh crust under a thin coat of the fines (no humus).
-        Mix fresh{}; at(fresh,M::basalt)=basalt; at(fresh,M::felsic)=felsic;
+        Mix fresh{}; at(fresh,M::basalt)=basalt-pale; at(fresh,M::felsic)=felsic; at(fresh,M::feldspar)=floats+pale; at(fresh,M::graphite)=std::max<I>(in.graphite,0);
         Mix coat=fines; at(coat,M::humus)=0; detail::normalise(coat);
         for (int k=0;k<kinds;++k) g.rock[std::size_t(k)]=fresh[std::size_t(k)]*750/1000+coat[std::size_t(k)]*250/1000;
         // Sand: the grains weathering leaves (quartz, or basalt where it never rained) with half
         // the coat of oxides; no clay, little humus.
         Mix sand{};
-        at(sand,M::basalt)=basalt-alteredBasalt; at(sand,M::felsic)=felsic;
+        at(sand,M::felsic)=felsic; { const I p=basalt>0 ? alteredBasalt*pale/basalt : 0; at(sand,M::basalt)=basalt-pale-alteredBasalt+p; at(sand,M::feldspar)=floats+pale-p; } at(sand,M::graphite)=std::max<I>(in.graphite,0);
         if (airless) { const I b=get(sand,M::basalt)*(850*age/(age+300))/1000; at(sand,M::basalt)-=b; at(sand,M::weathered)+=b; }
         for (M k:{M::goethite,M::hematite,M::ferricDust,M::sulfate}) at(sand,k)+=get(fines,k)/(k==M::ferricDust ? 8 : 2);
         at(sand,M::humus)=get(fines,M::humus)/20;
@@ -280,9 +294,9 @@ inline Ground ground(const Input& in) {
     return g;
 }
 
-/// Oxygen and water rust the iron on every grain: sand and dry soil of a living planet are ochre, not grey.
+/// Oxygen and water rust the iron on every grain: sand and dry soil of a living planet are ochre, not grey; the less iron, the less of it.
 inline void rust(Ground& g) {
-    const auto to=[](std::array<I,3>& c, std::array<I,3> o, I share) { for (int k=0;k<3;++k) c[std::size_t(k)]+=(o[std::size_t(k)]-c[std::size_t(k)])*share/100; };
+    const auto to=[&](std::array<I,3>& c, std::array<I,3> o, I share) { share=std::min<I>(share*g.iron/1000,95); for (int k=0;k<3;++k) c[std::size_t(k)]+=(o[std::size_t(k)]-c[std::size_t(k)])*share/100; };
     to(g.sandR,{450,330,165},85); to(g.soilR,{300,205,110},45);
 }
 

@@ -59,6 +59,7 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `waterVapourPpm`, `acidClouds` | ppm, 0/1 | measured Venus-type air: water vapour of a dry air and Venus's sulfuric-acid deck in the longwave (`venus` has 30 and 1; [validation](validation.md#venuss-acid-deck)); not derived for other planets |
 | `surfaceAlbedo` | | bare-ground reflectance under the air; clouds, ice and Rayleigh still added (model intercomparisons such as THAI) |
 | `cloudCover` | 0..1 | posed share of the sky under cloud above an ocean like Earth's (Earth 0.49 by itself); a drier planet keeps less of it, one without water none |
+| `starMetallicity` | -2.5..0.7 dex | iron of the star against the Sun's, [Fe/H] (archive `st_met`); decides what the planet's rock is made of ([lithos.md](lithos.md)) |
 | `volcanismEarth` | 0..100 | posed outgassing against what the mass and the age give (1): more CO2 and less oxygen with more of it |
 | `waterOceans`, `volatilesPermille` | Earth oceans, ‰ of Earth | starting water and gas inventory (default Earth's) |
 | `atmosphere` | `derived` / `retained` | `retained` assumes the planet kept an Earth-like air and ocean (a what-if) |
