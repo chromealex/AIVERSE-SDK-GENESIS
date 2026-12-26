@@ -1,3 +1,5 @@
+#pragma once
+#include "Skeleton.h"
 // GENESIS, a people in a shell: limbs of hard tubes with a joint at each end, rings round the body that slide one under the next, a cap over the crown, claws with teeth. Which
 // planets raise them, and why: Minds.h. Here is how such a body is put together, and that part is GIVEN, not reckoned:
 //   the rings     each covers the front of the ring behind it, so the body can bend; the back is thicker where the genome has a shell
@@ -8,7 +10,8 @@
 namespace aiverse::genesis::creature::hominid {
 
 /// How many rings the body has, and how many rows of points one of them takes.
-inline int ringsOf(const Form& w) { return w.axis ? 11 : 7; }
+/// As many as the bend of the back asks for (Skeleton.h): a long body that turns much has more of them.
+inline int ringsOf(const Form& w) { const double S=std::min(w.wide,w.deep), L=w.axis ? w.length+.5*(1-w.clear) : .7*(1-w.clear); return std::clamp(skeleton::rings(L,S,w.axis ? 2.2 : 1.),4,14); }
 inline constexpr int kRingRows=7;
 
 /// How far the shell stands off the skin of the trunk, at a place along it and an angle: 0 behind (or above).
