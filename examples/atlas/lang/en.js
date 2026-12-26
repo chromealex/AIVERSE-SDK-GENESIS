@@ -7286,6 +7286,7 @@ GENESIS_LANG({
 "машина на гусеницах":"a crawler",
 "ползущая машина":"a creeping machine",
 "машина на винтах":"a craft on blades",
+"машина на крыльях у самой воды":"a craft on wings close over the water",
 "капсула в трубе":"a pod in a tube",
 "лодка на вёслах":"a rowing boat",
 "баржа за зверем":"a barge behind a beast",

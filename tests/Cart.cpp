@@ -22,7 +22,7 @@ int main(int argc, char**) {
             need(b.skinM>=cb::kWays[std::size_t(b.hull)].least && b.ribs>=2 && b.kg>0 && b.kg<a.loadKg,who,"too thin or too heavy"); need(b.doorM<b.longM,who,"a door longer than the cabin");
             { const double sag=b.sagM/b.gapM, area=3.14159*b.ropeM*b.ropeM, pull=(a.loadKg+b.kg)*g/(4*sag)+area*rope.dense*g*b.gapM/(8*sag); need(pull/area<=rope.pa/2,who,"the thread breaks under one cabin"); }
             // With people in it: their heads stay under the roof, and every row has room for its legs.
-            cb::Ask with=a; with.loadKg=4*1.15*f.massKg; with.wideM=2.4; with.streetM=30; with.riders=4; with.stands=true; const auto r=cb::seek(t,f,with); if (r.known) { ++seated; const double abreast=r.wideM>.8*f.heightM ? 2 : 1; need(r.highM>=.9*f.heightM-1e-9,who,"heads through the roof"); need(r.longM>=std::ceil(4/abreast)*.6*f.heightM-1e-9,who,"no room for the legs"); } } }
+            cb::Ask with=a; with.loadKg=4*1.15*f.massKg; with.wideM=2.4; with.streetM=30; with.riders=4; with.stands=true; const auto r=cb::seek(t,f,with); if (r.known) { ++seated; const double abreast=r.wideM>.8*f.heightM ? 2 : 1; need(r.highM>=.98*f.heightM-1e-9,who,"heads through the roof"); need(r.longM>=std::ceil(4/abreast)*.6*f.heightM-1e-9,who,"no room for the legs"); } } }
     need(seated>0,"cabins","nobody can ride in one"); need(hung>0 && (cuts&(cuts-1)),"cabins","all of one form");
     need(backs>0 && beasts>0 && driven>0,"all","always the same");
     if (argc<2) std::puts(bad ? "cart: FAILED" : "cart: ok"); return bad ? 1 : 0;

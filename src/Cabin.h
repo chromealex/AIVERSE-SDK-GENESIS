@@ -59,7 +59,7 @@ inline Form seek(const goods::Then& t, const goods::Frame& f, const Ask& a) {
     static const std::array<detail::Cut,6> cuts{detail::cut(2),detail::cut(2.5),detail::cut(3.2),detail::cut(4.5),detail::cut(7),detail::cut(12)}; Form best;
     for (const auto& c:cuts) for (const double tall:{.6,.7,.8,.9,1.,1.15,1.3,1.5,1.7,2.,2.4}) for (const double nose:{0.,.2,.4,.7,1.}) for (const double w:{.35,.45,.55,.65,.75,.85,1.}) {
         const double W=a.wideM*w, H=W*tall; if (H>(a.stands && a.riders<=0 ? 1. : 1.2)*f.heightM) continue;      // nobody stows higher than the arms go
-        if (a.riders>0 ? H<.90*f.heightM : tall>1.7) continue;      // who sits is three quarters as high, on a seat of a quarter
+        if (a.riders>0 ? H<.98*f.heightM : tall>1.7) continue;      // who sits is three quarters as high, on a seat of a quarter
         const double area=c.fills*W*H; const double held=(kPours+(1-kPours)*c.room/c.fills)*(1-.55*nose); double L=V/(area*held); if (a.riders>0) L=std::max(L,std::ceil(a.riders/(W>.8*f.heightM ? 2. : 1.))*.6*f.heightM/(1-.45*nose)+.1); if (L<W*.6 || L>W*6 || W/2+L*L/(8*a.streetM)>.5*a.streetM) continue;
         const double around=4*std::hypot(W/2,H/2)*(1+.12*(1-2/c.n))*1.05, drop=c.round*H/2, belly=(W*W/16+drop*drop)/(2*drop), sharp=detail::corner(c.n,W/2,H/2), skinArea=around*L*(1-.3*nose)+2*area*(1-nose), press=std::max(P/(W*std::pow(.5,1/c.n)*2*L*.5),gust), front=.5*rho*a.mps*a.mps*(.25+.65*(1-nose)*(1-nose))*area;
         const double door=std::max(.36*f.heightM,.35); if (door>L*.8) continue;
