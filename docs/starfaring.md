@@ -25,9 +25,9 @@ The engines are not a list of ours. `src/Fit.h` takes them from `src/Thrust.h` (
 
 | People | At the start | Of it fuel | Long | Under way | The bodies age by | The ring that stops it |
 |---|---|---|---|---|---|---|
-| Vihor | 726 000 t | 89 % | 330 m | 1586 years | 15 years | 1200 km out |
-| Aera | 1 764 000 t | 94 % | 470 m | 4505 years | 44 years | 2080 km |
-| Lethe | 2 225 000 t | 93 % | 510 m | 1408 years | 14 years | 1230 km |
+| Vihor | 726 000 t | 89 % | 330 m | 1468 years | 15 years | 1200 km out |
+| Aera | 1 764 000 t | 94 % | 470 m | 4380 years | 44 years | 2080 km |
+| Lethe | 2 225 000 t | 93 % | 510 m | 1417 years | 14 years | 1230 km |
 
 What follows from that: the ship is a bundle of tanks. A body that lives a hundredth as fast still lives years on the way, so the halls go round. The search puts them between the tanks, which keep off rays, and the engines before the tunnel that the tanks leave free. An engine is a cage of coils, for what burns in it may touch no wall, and no bar is laid through its jet. The ring of cold wire lies on drums until the end of the way; once it is laid out the thin gas between the stars stops the ship in ninety years.
 
