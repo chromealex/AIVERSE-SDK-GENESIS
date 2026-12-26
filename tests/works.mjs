@@ -57,4 +57,17 @@ assert.deepEqual(R.cover(map(), w, h, high, { green: .4, iced: .3, seed: 7 }), R
   sys = make(info(1), info(2, 'none')); await stands(); assert.equal(one.nation.remakes, 300); assert.deepEqual(calls, [1, 5], 'the history kept in the browser is taken');
   sys = make(info(9), info(2, 'none')); await stands(); assert.deepEqual(W.people('my-p0'), {}); sys = make(info(7), info(2, 'none')); await stands(); assert(held.aborted, 'the work on a planet that is no more is stopped'); assert.equal(one.nation.remakes, 300); assert.deepEqual(calls, [1, 5, 9, 7]);
 }
+// ---- the people of an invented planet: this visitor's own where own.js says so, else the ready one ----
+{
+  const bus = new EventTarget(), box = new Map(), calls = [], tick = () => new Promise(ok => setTimeout(ok, 5)), told = from => ({ from, to: 3000, remakes: null, steps: [{ year: from, name: 'wander' }] });
+  const body = (id, seed, more) => ({ id, radiusEarth: 1, moons: [], numbers: { seed, stage: 'animals', make: {}, ...more } }), sys = { star: { kelvin: 5000, radiusSun: 1, massSun: 1 }, planets: [{ ...body('life-a', 1), au: 1 }, { ...body('life-b', 2, { cast: 'film' }), au: 2 }] };
+  const worlds = [{ id: 'life-star', set: 'life', kind: 'star', system: () => sys }, ...['life-a', 'life-b'].map(id => ({ id, set: 'life', kind: 'planet', parent: 'life-star' }))], [, one, two] = worlds; let book = 0;
+  const page = { T: globalThis.T, GENESIS_V: '', GENESIS_EXPLORE: { worlds, at: 'life-a', flight: { view: { nation: async n => { calls.push(n.who); return told(n.who === 'ann' ? -7000 : -8000); } } } }, GenesisOwn: { numbers: n => n.cast ? n : { ...n, who: page.who, upright: true, strange: true } }, who: 'ann' };
+  const cache = { keys: async () => [...box.keys()].map(url => ({ url })), delete: async q => box.delete(q.url), put: async (k, r) => { box.set(k, await r.text()); }, match: async k => box.has(k) ? new Response(box.get(k)) : undefined };
+  const begin = async () => { delete one.nation; delete two.nation; new Function('window', 'matchMedia', 'navigator', 'addEventListener', 'dispatchEvent', 'caches', 'location', 'setTimeout', 'fetch', readFileSync(at('site/works.js'), 'utf8'))(page, () => ({ matches: false }), { hardwareConcurrency: 8 }, (n, f) => n === 'genesis:stands' && bus.addEventListener(n, f), e => bus.dispatchEvent(e), { open: async () => cache }, { origin: 'http://x' }, f => setTimeout(f, 0), async () => { ++book; return new Response(JSON.stringify({ 'life-a': told(-1), 'life-b': told(-2) })); });
+    bus.dispatchEvent(new CustomEvent('genesis:stands', { detail: { world: one } })); for (let i = 0; i < 8; i++) await tick(); };
+  await begin(); assert.equal(one.nation.from, -7000, 'the history of the ones who are seen there'); assert.equal(two.nation.from, -2, 'a planet of a film has the same people for all'); assert.deepEqual(calls, ['ann']); assert.equal(book, 1);
+  await begin(); assert.equal(one.nation.from, -7000); assert.deepEqual(calls, ['ann'], 'at the next visit it is taken from the browser');
+  page.who = 'bob'; await begin(); assert.equal(one.nation.from, -8000, 'another visitor, another history'); assert.equal(calls.at(-1), 'bob');
+}
 console.log(`works: ${asked.length} questions, breath in ${p.breath}, ${f.length} maps`);

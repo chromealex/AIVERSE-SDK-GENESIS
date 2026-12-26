@@ -9,7 +9,7 @@
 // on posts; wind presses a house low; a heavy planet makes walls thick at the foot, spans short and storeys few. The size of doors, steps and storeys is that of the
 // bodies. What the seed of the people decides: the shape of its plans and openings, the bend of its roofs, its paints and what stands on a ridge. These stay from the
 // first hut to the last tower, so a town is known by them in every age.
-#include "../../src/Mass.h"
+#include "../../src/Raised.h"
 #include "../../src/Fabric.h"
 #include "../planet/Tile.h"
 #include <algorithm>
@@ -106,8 +106,24 @@ struct Fence { std::vector<std::array<double,2>> line; double height=4; std::vec
 struct District { std::uint64_t id=0; std::uint32_t number=0; enum class Use : std::uint8_t { Homes, Craft, Works, Port, Middle } use=Use::Homes; double x=0, y=0, radius=65, density=.5, population=0, jobs=0, built=-1e9, gone=1e9; };      // number: its place in the net of AbodeCity.h
 /// What a people came to by itself: one of Town::masses, metres to the east and north of the middle, its x turned against the clock from the east; from, to: years.
 struct Work { double x=0, y=0, turn=0, from=-1e9, to=1e9; int mass=0; };
-struct Town { std::uint64_t id=0; planet::Vec up{0,1,0}; double radius=200, population=100, power=0; Material material=Material::Wood; Era era=Era::Farm; unsigned seed=1; std::uint64_t version=0; std::array<double,9> since{}; std::vector<Plot> plots; std::vector<Way> ways; std::vector<Fence> walls; std::vector<District> districts; double whole=0; std::vector<mass::Mass> masses; std::vector<Work> works; };      // works: with any of them nothing is built on the plots;      // whole: metres to which the one city over all the land is built round it, AbodeWhole.h
+/// A tree of a settlement in a wood, where its people counted on it (src/Grove.h): metres across its foot, its height, the year it is felled. Its trunk grows thinner upwards as a cone.
+struct Bole { double x=0, y=0, girth=.5, high=20, gone=1e18; double across(double z) const { return girth*std::max(.03,1-z/std::max(high,.1)); } };
+/// How a house hangs that has nothing on the ground but posts: metres up of its floor and of the lowest thing that holds it, both 0 for one that stands.
+struct Hung { double floor=0, grip=0; };
+inline Hung hung(const mass::Mass& m, const mass::Raised* r) {
+    if (!r || r->leaves.empty() || std::any_of(m.cells.begin(),m.cells.end(),[](const auto& c) { return c.stuff!=mass::kNothing; })) return {}; double low=1e9, grip=1e9; for (const auto& l:r->leaves) for (const auto& p:l.rim) low=std::min(low,double(p[2])); for (const auto& p:r->poles) grip=std::min({grip,double(p.a[2]),double(p.b[2])}); if (low<1.5) return {}; return {low,std::clamp(grip,0.,low)};
+}
+/// What a town lays on its walls (AbodeTaste.h, src/Taste.h): numbers of the motif and of that of the strip, metres of one repeat, how much of the wall it takes, metres it stands out, paints. cover 0: bare walls.
+struct Ornament { int motif=0, border=0, layers=1, colours=0, whole=0; float unit=.6f, cover=0, relief=0, gloss=0; std::array<std::array<float,3>,3> dye{}; };
+/// The skin of a mass as it is drawn, worked out where there is time for it (abode::bake() in the ground worker): points, which way they look, by what they are marked (batch, air, seam), and its faces.
+struct Baked { std::vector<std::array<float,3>> at; std::vector<std::array<std::int16_t,3>> looks; std::vector<std::uint32_t> mark; std::vector<std::array<std::uint32_t,4>> face; };
+struct Town { std::uint64_t id=0; planet::Vec up{0,1,0}; double radius=200, population=100, power=0; Material material=Material::Wood; Era era=Era::Farm; unsigned seed=1; std::uint64_t version=0; std::array<double,9> since{}; std::vector<Plot> plots; std::vector<Way> ways; std::vector<Fence> walls; std::vector<District> districts; double whole=0; std::vector<mass::Mass> masses; std::vector<mass::Raised> raised; std::vector<Baked> baked; std::vector<Work> works; std::vector<Bole> trunks; Ornament dress; };      // works: with any of them nothing is built on the plots;      // whole: metres to which the one city over all the land is built round it, AbodeWhole.h
          // since: the years in which the ages of AbodePlan.h came; those to come lie far ahead
+inline Hung hung(const Town& t, std::size_t mass) { return mass<t.masses.size() ? hung(t.masses[mass],mass<t.raised.size() ? &t.raised[mass] : nullptr) : Hung{}; }
+/// A house that is gone leaves nothing to see where another was put on its place since.
+inline bool buried(const Town& t, std::size_t which, double year) {
+    const auto& w=t.works[which]; if (year<w.to) return false; const auto wide=[&](const Work& q) { if (q.mass<0 || std::size_t(q.mass)>=t.masses.size()) return 0.; const auto& m=t.masses[std::size_t(q.mass)]; return .5*std::max(m.nx,m.ny)*m.cell; }; for (std::size_t i=0;i<t.works.size();++i) { const auto& q=t.works[i]; if (i!=which && year>=q.from && (q.from>w.from || (q.from==w.from && i>which)) && std::hypot(q.x-w.x,q.y-w.y)<wide(q)+wide(w)) return true; } return false;
+}
 inline std::array<double,9> ages(Era now) { std::array<double,9> a; for (int i=0;i<9;++i) a[std::size_t(i)]=i<=int(now) ? -1e9 : 1e9; return a; }
 
 } // namespace genesis::world::abode
