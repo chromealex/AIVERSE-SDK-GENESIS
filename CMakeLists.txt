@@ -1230,7 +1230,7 @@ add_test(NAME world_sea_made COMMAND world_sea_made "${CMAKE_SOURCE_DIR}/example
 # Ways to swim (src/Swimming.h): push against drag, beats against way, who takes which.
 add_executable(world_sea_swim examples/world/sea_swim_check.cpp)
 target_include_directories(world_sea_swim PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
-add_test(NAME world_sea_swim COMMAND world_sea_swim)
+add_test(NAME world_sea_swim COMMAND world_sea_swim "${CMAKE_SOURCE_DIR}/examples/world")
 # Tiles of the ground that come in any order while the eye moves: no holes, no fine drafts beside whole ones (docs/world-viewer.md).
 add_executable(world_ground examples/world/ground_check.cpp "${AIVERSE_ROOT}/engine/gfx/cpu/GfxCpu.cpp")
 target_include_directories(world_ground PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")

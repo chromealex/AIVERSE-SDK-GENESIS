@@ -164,7 +164,7 @@ inline void build(Mesh& m, const Body& B) {
         for (int i=0;i<s.arms;++i) for (int side:{1,-1}) { const double t=mix(.24,.78,s.arms>1 ? double(i)/(s.arms-1) : .5); const V o{L*(.34-.68*t),H*.42,side*W*.62}, foot{o.x+L*.16*(.5-t)*2,0,side*W*(1.75-.25*std::fabs(t-.5))}, knee=mix(o,foot,.45)+V{0,H*.75,0};
             m.limb([&](double a) { return mix(mix(o,knee,a),mix(knee,foot,a),a)*1.; },[&](double a) { return L*.020*(1-.72*a); },2,1,10,6); }
         if (s.jaw>0) for (int side:{1,-1}) { const V o{L*.26,H*.40,side*W*.5}, e{L*.50,H*.30,side*W*.62}; m.limb([&](double a) { return mix(o,e,a)+V{0,H*.25*std::sin(a*kPi),side*W*.30*std::sin(a*kPi)}; },[&](double a) { return L*(.014+.034*s.jaw*std::exp(-std::pow((a-.76)/.17,2)))*(a>.97 ? .3 : 1); },0,0,14,7); }
-        for (int side:{1,-1}) { m.limb([&](double a) { return V{L*(.31+.20*a),H*(.52+.55*a-.25*a*a),side*W*(.16+.45*a)}; },[&](double a) { return L*.005*(1-.7*a); },2,.5,12,3); const V e{L*.31,H*.72,side*W*.22}; m.limb([&](double a) { return mix(V{L*.27,H*.5,side*W*.16},e,a); },[&](double) { return L*.010; },0,0,3,5); m.ball(e,std::max(L*.020,.001),8,kEyeU,kEyeV,.085,6); }
+        for (int side:{1,-1}) { m.limb([&](double a) { return V{L*(.31+.20*a),H*(.52+.55*a-.25*a*a),side*W*(.16+.45*a)}; },[&](double a) { return L*.005*(1-.7*a); },9,.5,12,3); const V e{L*.31,H*.72,side*W*.22}; m.limb([&](double a) { return mix(V{L*.27,H*.5,side*W*.16},e,a); },[&](double) { return L*.010; },0,0,3,5); m.ball(e,std::max(L*.020,.001),8,kEyeU,kEyeV,.085,6); }
         for (int i=0;i<s.organs;++i) { const V p=shell(mix(.2,.8,(i+.5)/s.organs),0); m.ball(p,L*.012,4,kGlowU,kGlowV,.004,4); } break; }
     case Form::squid: {
         // The cone goes first, the arms trail.
@@ -206,7 +206,7 @@ inline void build(Mesh& m, const Body& B) {
         for (int i=0;i<s.arms;++i) for (int side:{1,-1}) { const double t=mix(.25,.75,s.arms>1 ? double(i)/(s.arms-1) : .5), out=.5-t; const V o{a0*(1-2*t),H-h0*.15,side*w0*.8}, foot{o.x+L*.34*out,0,side*(w0+L*.17)}, knee=mix(o,foot,.42)+V{L*.10*out,L*.20,side*L*.10};
             m.limb([&](double a) { return mix(mix(o,knee,a),mix(knee,foot,a),a); },[&](double a) { return L*(.017*(1-.70*a)+.010*std::exp(-std::pow((a-1)/.05,2))); },2,1,14,6); }
         for (int side:{1,-1}) { const V e{a0*.86,H+h0*1.05,side*w0*.42}; m.limb([&](double a) { return mix(V{a0*.70,H+h0*.35,side*w0*.30},e,a); },[&](double) { return L*.009; },0,0,3,5); m.ball(e,std::max(L*.019,.001),8,kEyeU,kEyeV,.085,6);
-            m.limb([&](double a) { return V{a0*(.82+.30*a),H-h0*.2-L*.16*a*a,side*w0*(.35-.15*a)}; },[&](double a) { return L*.011*(1-.6*a); },0,0,7,5); }
+            m.limb([&](double a) { return V{a0*.82+L*.15*std::sin(a*kPi*.72),(H-h0*.2)*(1-a)+L*(.045*std::sin(a*kPi)+.012),side*(w0*.35+L*.035*std::sin(a*kPi))}; },[&](double a) { return L*.011*(1-.6*a); },9,1,12,5); }      // the arms it eats with reach the bed: there lies what it lives on
         for (int i=0;i<s.organs;++i) { const V p=shell(mix(.2,.8,(i+.5)/s.organs),0); m.ball(p,L*.010,4,kGlowU,kGlowV,.004,4); } break; }
     case Form::glider: {     // long stiff wings, a bladder under them that swells
         trunk(40,22); eyes(.085,.40); lights(.60);

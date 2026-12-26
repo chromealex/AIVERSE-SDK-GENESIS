@@ -20,6 +20,9 @@ namespace D=aiverse::genesis::descent;
 inline Whole grown(const G::Form& form, int size) { Whole o; auto m=G::make(form,size<=512 ? 1 : 1.5); o.skin=G::paint(m,form,size); o.glb=C::glb(m.body); return o; }
 inline Whole grown(const aiverse::genesis::soma::Body& body, const aiverse::genesis::locomotion::World& world, int size) { return grown(G::form(body,world),size); }
 
+/// Who goes slower than its body would (a people takes its time) makes the same steps and the same waves, only later: the way of one of them stays what the ground asks.
+inline G::Form paced(G::Form f, double speed) { if (speed>0 && speed<f.speed) { for (auto& t:f.told) if (t.name=="Walk") t.seconds*=f.speed/speed; f.speed=speed; } return f; }
+
 /// Who came of the first forebear of a planet and lives on its land now, the most common by their weight first.
 struct Lineage {
     /// How some of a kind look. file: of guises, -1: as the kind itself; season: 1 while the sun of the year stands high, -1 while it stands low, 0 always; turn: the look it changes for.
@@ -105,6 +108,6 @@ inline G::Made clad(const Lineage& l, const Lineage::Kind& k, const G::Form& for
 inline Whole whole(const Lineage& l, int i, int size) {
     const auto* b=l.body(i); if (!b) throw std::out_of_range("no such body"); const auto folk=std::find_if(l.kinds.begin(),l.kinds.end(),[](const auto& q) { return q.folk; });
     auto k=i<kGuise ? l.kinds[std::size_t(i)] : folk!=l.kinds.end() ? *folk : Lineage::Kind{}; k.body=*b; if (!k.folk) return grown(k.body,l.world,size);      // men and women, old and young are sewn for alike, each to its own measures
-    const auto form=G::form(k.body,l.world); Whole o; auto m=clad(l,k,form,size); o.skin=G::paint(m,form,size); o.glb=C::glb(m.body); return o; }
+    const auto form=paced(G::form(k.body,l.world),k.speed); Whole o; auto m=clad(l,k,form,size); o.skin=G::paint(m,form,size); o.glb=C::glb(m.body); return o; }
 
 } // namespace genesis::world::made

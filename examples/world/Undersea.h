@@ -444,8 +444,11 @@ layout(location=0) in vec4 aA; layout(location=1) in vec4 aB; layout(location=2)
 out vec3 vP; out vec3 vN; out vec2 vT; out float vAo; flat out float vK; flat out float vDeep; flat out float vShare; out vec3 vDye; out vec3 vRest; out vec3 vOwn; flat out vec3 vFore; flat out vec3 vUp;
 float s16(float lo,float hi){ float v=lo+hi*256.; return (v>=32768.?v-65536.:v)/32767.; } float s8(float v){ return (v>=128.?v-256.:v)/127.; }
 vec4 JOINT(int i){ return texelFetch(ROWS,ivec2(i%768,int(lMain.y+.5)+i/768),0); }
+// Whoever stands is not still: the weight goes from foot to foot, the body breathes, and what it eats with feels over the bed. The less it walks the more of it one sees.
+#define LEAN(much) ((much)*L*vec3(.018*sin(time*.41+ph0*7.),.008*sin(time*1.1+ph0*3.),.022*sin(time*.33+ph0*5.)))
+#define REST(much) { p+=LEAN(much); if(k==9){ float side=p.z>0.?1.:-1.; p+=f*L*vec3(.030*sin(time*1.7+side*1.2+ph0),.020*max(0.,sin(time*2.3+side*1.9+ph0*2.)),.022*sin(time*1.3+side*.7+ph0*3.)); } }
 void main(){ int id=int(lUnit.w+.5)+gl_InstanceID; ivec2 at=ivec2((id&255)*3,id>>8); vec4 iA=texelFetch(ROWS,at,0), iB=texelFetch(ROWS,at+ivec2(1,0),0), iC=texelFetch(ROWS,at+ivec2(2,0),0);
-  vShare=fract(iC.w)/.49-1.; float half_=lBody.x, L=lBody.y, m=lBody.z, A=floor(iC.w)*.01*lBody.w, ph=iB.w, time=lUnit.z, f=max(s16(aB.z,aB.w),0.); int k=int(aC.w+.5); vDye=vec3(1.); if(k==12){ float c=aB.z+aB.w*256.; vDye=vec3(floor(c/2048.)/31.,floor(mod(c,2048.)/32.)/63.,mod(c,32.)/31.); vDye*=vDye; }
+  vShare=fract(iC.w)/.49-1.; float half_=lBody.x, L=lBody.y, m=lBody.z, A=floor(iC.w)*.01*lBody.w, ph=iB.w, time=lUnit.z, ph0=fract(iA.w*97.)*6.2832, f=max(s16(aB.z,aB.w),0.); int k=int(aC.w+.5); vDye=vec3(1.); if(k==12){ float c=aB.z+aB.w*256.; vDye=vec3(floor(c/2048.)/31.,floor(mod(c,2048.)/32.)/63.,mod(c,32.)/31.); vDye*=vDye; }
   vec3 p=vec3(s16(aA.x,aA.y),s16(aA.z,aA.w),s16(aB.x,aB.y))*half_*lForm.xyz, n=normalize(vec3(s8(aC.x),s8(aC.y),s8(aC.z))/lForm.xyz), sway=vec3(0.); vRest=p*iA.w; vOwn=n; vFore=iB.xyz; vUp=iC.xyz; vT=vec2(aD.x+aD.y*256.,aD.z+aD.w*256.)/65535.; vAo=1.; float s=clamp(.5-p.x/L,0.,1.3);
   // The body moves as its kind does. 1 fish: a wave from side to side that grows to the tail; 2 whales: up and down; 3 ray: wings; 4 jellyfish: the bell;
   // 5 turtle: flippers; 6 what stands in the current; 7 octopus; 8 legs; 9 squid;
@@ -456,13 +459,17 @@ void main(){ int id=int(lUnit.w+.5)+gl_InstanceID; ivec2 at=ivec2((id&255)*3,id>
   else if(m==4.){ float q=sin(ph), c=.5+.5*q; if(k==5){ p.xz*=1.-.24*A*f*c; p.y+=half_*.10*A*(1.-f)*c; } else if(k==2){ p.xz*=1.-.16*A*c*(1.-f*.5); sway=vec3(sin(ph*.5-f*4.+p.z*30.),0.,cos(ph*.45-f*3.6+p.x*30.))*f*L*.05; } }
   else if(m==5.){ if(k==1){ p.y+=f*f*L*.20*A*sin(ph); p.x+=f*L*.10*A*cos(ph); } else if(k==6) p.y+=f*L*.03*sin(ph+1.); }
   else if(m==7.){ float c=.5+.5*sin(ph); if(k==2){ p.xz*=1.-.30*A*f*c; p.y-=f*L*.05*c; p.xz+=f*f*L*.02*vec2(sin(ph*.7+p.y*20.),cos(ph*.6+p.y*18.)); } if(k==1) p.y+=f*L*.14*sin(ph*2.); }
-  else if(m==8.){ if(k==2){ float w=ph+p.x/L*26.+(p.z>0.?3.14:0.); p.x+=f*L*.05*sin(w); p.y+=f*L*.02*max(cos(w),0.); } }
+  else if(m==8.){      // a foot that stands keeps its place while the body goes over it: .1 of the length in .6 of the step; the legs of a side one after another, those across in turn
+    if(k==2){ float u=fract(ph/6.2832+p.x/L*4.1+(p.z>0.?.5:0.)), g=(u-.6)/.4; p.x+=f*L*A*(u<.6?.05-.1*u/.6:mix(-.05,.05,smoothstep(0.,1.,g))); if(u>.6) p.y+=f*L*A*.03*sin(g*3.1416); p+=(1.-f)*LEAN(.4); } else REST(.4) }
   else if(m==9.){ if(k==2) p.yz+=f*f*L*.018*vec2(sin(ph-f*7.+p.z*3.),cos(ph*.9-f*6.+p.y*3.)); if(k==1) p.y+=f*L*.012*sin(ph*3.+p.x/L*40.); }
   else if(m==10.){ if(k==1){ float w=ph-(p.x<0.?2.4:0.), c=.5-(vT.x-.02)/.56; p.y+=f*L*A*(.17*sin(w)+.075*c*sqrt(max(1.-f*f*f,0.))*cos(w)); n.z-=n.y*sign(p.z)*.5*A*sin(w); } p.y-=L*A*.006*(sin(ph)+sin(ph-2.4)); }      // the wing turns its edge into the stroke; the hind pair follows by three eighths of a beat
   else if(m==11.){ if(k==1){ float w=ph-s*15.708; p.y+=f*L*A*.055*sin(w); n.x+=n.y*f*A*.055*15.708*cos(w); } }
   else if(m==12.){ float g=smoothstep(-.02,.22,s)*.05*A, w=ph-s*12.566, t=-.125*ph; p.yz=mat2(cos(t),sin(t),-sin(t),cos(t))*p.yz; n.yz=mat2(cos(t),sin(t),-sin(t),cos(t))*n.yz; p.yz+=L*g*vec2(cos(w),sin(w)); n.x-=g*12.566*(n.y*sin(w)-n.z*cos(w)); }      // the bend runs round, the body itself rolls slowly the other way
-  else if(m==13.){ float u=fract(ph/6.2832), g=u<.35?0.:(u-.35)/.65, h=u<.35?-.05*sin(u/.35*3.1416):.60*g*(1.-g), x=u<.35?1.1*(.175-u):mix(-.1925,.1925,smoothstep(0.,1.,g)); if(k==2){ p.x+=f*L*A*x; p.y+=L*A*(u<.35?h*(1.-f):h+f*.05*sin(g*3.1416)); } else p.y+=L*A*h; }      // a foot on the bed stays there while the body goes over it
-  else if(m==14.){ if(k==5) p.yz*=1.-.20*A*f*(.5+.5*sin(ph-s*6.2832)); float b=ph*.125-s*4.; p.y+=L*.025*sin(b); p.z+=L*.03*cos(b*1.); }
+  else if(m==13.){ if(k==5) p.yz*=1.-.20*A*f*(.5+.5*sin(ph-s*6.2832)); float b=ph*.125-s*4.; p.y+=L*.025*sin(b); p.z+=L*.03*cos(b*1.); }
+  else if(m==14.){      // Swimming.h, hop(): all feet push, the body sails and sinks. main: share of the time and of the way on the bed, height; second: how much the water brakes it, how deep the legs bend, the stride
+    float d=lMain.x, c=lMain.y, u=fract(ph/6.2832), on=step(u,d), g=(u-d)/(1.-d), e=max(lSecond.x,.01), S=lSecond.z; float gone=on>.5?c*u/d:c+(1.-c)*log(1.+e*g)/log(1.+e);
+    vec2 body=vec2(S*(gone-u-.5*(c-d)),on>.5?-lSecond.y*sin(u/d*3.1416):4.*lMain.z*g*(1.-g)), foot=on>.5?vec2(S*(.5*d-u),0.):vec2(S*mix(-.5*d,.5*d,smoothstep(0.,1.,g)),body.y+.05*sin(g*3.1416)); float own=k==2?f:0.;
+    p.xy+=L*A*mix(body,foot,own); float calm=1.-.8*min(A,1.); if(k==2) p+=(1.-f)*LEAN(calm); else REST(calm) }
   else if(m==15.){ float c=cos(ph); if(k==2) p+=n*f*L*A*.028*(-c); if(k==1) p.y+=f*f*L*A*.035*c; }
   else if(m==16.){ if(k==10) p+=n*L*A*.010*(.5+.5*sin(ph-s*18.85)); if(k==2) p.yz+=f*f*L*.03*vec2(sin(ph*.125+f*3.),cos(ph*.125+f*2.)); }
   else if(m==17.){      // grown bodies: four joints a point, each a turn and a way at 24 moments of a beat (DescendedSea.h)
