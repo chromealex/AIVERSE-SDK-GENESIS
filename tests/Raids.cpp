@@ -27,7 +27,7 @@ Out run(const Case& c) {
 }
 int main(int argc, char** argv) {      // `raids seen`: only those that have been looked at
     const bool seen=argc>1 && !std::strcmp(argv[1],"seen");
-    constexpr int kSeen=111; const Case all[]={
+    constexpr int kSeen=139; const Case all[]={
         {"Sahara and Sahel, 1800",{110,27,1.5e6,.15,2.7,2,2,1.6,true,0,H},{550,28,8e5,8,2.4,2,1.5,1.4,false,0,F},0,true,"Tuareg rob those who sow and take dues from them, till the French came about 1900 to 1917",1800},
         {"Sahara and Sahel, 1950",{110,27,1.5e6,.3,4.5,5,5,3,true,0,H},{550,28,8e5,15,4.5,5,5,3,true,0,F},0,false,"none: one who rules both forbids it",1950},
         {"Arabia, camps among themselves, 1850",{100,25,1e6,.6,2.7,2,2,1.6,true,0,H},{110,24,8e5,.6,2.7,2,2,1.6,true,0,H},0,true,"camel raids on one another every year, few dead, till about 1930",1850},
