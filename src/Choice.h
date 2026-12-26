@@ -38,7 +38,7 @@ using nation::Said; using weigh::Skill; using weigh::kSkills; using weigh::Stuff
 enum class Place : std::uint8_t { Ground, Sea, Orbit, Star }; inline constexpr int kPlaces=4;
 enum class Room : std::uint8_t { Wheels, OtherStars }; inline constexpr int kRooms=2;                                   // where to live when the planet is full
 enum class Kind : std::uint8_t { Power, Food, Rise, Room, Tools };                                                      // Tools: finer work for what force there is; form: the level
-struct Folk { double kg=65, lives=70, grown=16, foodW=110, patience=23, saves=.35, births=.02, calms=.7, enough=1e5, curious=.001; };          // patience: years in which a thing must give back its work; saves: share of spare work put into new things; births: growth a year in plenty; calms: how much of it ease takes away; enough: W a head past which nothing more is wanted; curious: share of all their force they would give to see what lies beyond
+struct Folk { double kg=65, lives=70, grown=16, foodW=110, patience=23, saves=.35, births=.02, calms=.7, enough=1e5, curious=.001; int bodies=1, keeps=1; bool rooted=false; };          // patience: years in which a thing must give back its work; saves: share of spare work put into new things; births: growth a year in plenty; calms: how much of it ease takes away; enough: W a head past which nothing more is wanted; curious: share of all their force they would give to see what lies beyond; bodies, keeps, rooted: Kindred.h
 /// What may be dug beyond the home. Leave out worlds that are lived on or are to be.
 struct Rock { std::string name; double kg=0, radiusM=0, liftJkg=0; bool icy=false, giant=false; };
 /// A way to have force that somebody else thought up (Home::sources). option: for one useful watt; its use is not read, live() knows what a watt is worth to them. id: 1..1023, the same
@@ -193,7 +193,7 @@ inline std::string told(const Story& s, int key, bool ru) { const auto at=s.name
 // GIVEN(temper): the powers in folkOf(), patience as a third of a life and the share that is saved are estimates; to come out of how bodies raise children and store food.
 inline constexpr double kBand=40;      // those who help each other, on the scale of Sapience.h: what comes to think on the Earth itself has 36 to 44
 inline Folk folkOf(const kindred::Traits& t, double rainMm) {
-    using detail::pow; Folk f; f.kg=t.massKg; f.lives=t.lifeYears; f.grown=t.grownYears; f.foodW=110*t.foodKgDay/1.7; f.patience=t.lifeYears/3; f.births=.32/t.grownYears;
+    using detail::pow; Folk f; f.kg=t.massKg; f.lives=t.lifeYears; f.grown=t.grownYears; f.foodW=110*t.foodKgDay/1.7; f.patience=t.lifeYears/3; f.births=.32/t.grownYears; f.bodies=t.bodies; f.keeps=t.keeps; f.rooted=t.rooted;
     const double burden=.3*t.massKg/std::max(t.loadKg,1.), care=pow(kBand/std::max(t.band,4),.5)*pow(burden/.9,.3); f.calms=std::clamp(care,.3,1.1);
     f.saves=.35+.1*std::max(nation::Ground::ramp(700,150,rainMm),nation::Ground::ramp(14,-4,t.warmC)); f.enough=1e5*pow(t.massKg/65,.75);
     f.curious=std::clamp(.001*pow(t.headM/(.23*pow(t.heightM/1.7,.45)),3)*pow(std::max(t.band,4)/kBand,.5),.0001,.03); return f;
