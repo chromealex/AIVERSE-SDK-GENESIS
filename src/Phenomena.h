@@ -339,23 +339,23 @@ inline State stateOf(const choice::Home& home, std::uint64_t seed) {
 /// A people that lives on and meets one phenomenon after another. Who begins with force has come with it to a new world, and has met all of them at home. step(): so many of them, with so much force and craft, up to this year; what is new goes to met.
 struct Life {
     State s; std::array<double,kTurns> beside{}, asks{}; double last=0; bool begun=false, asked=false; std::vector<Met> met;
-    void step(double year, double people, double watts, double craft, double wattWork) {
+    void step(double year, double people, double watts, double craft, double wattWork, double asks_=1) {
         const double dt=begun ? year-last : 0; if (!begun && watts>100) s.known.fill(true); begun=true; last=year; s.people=people; s.watts=watts; s.craft=craft; s.wattWork=wattWork; const detail::Shop w(s); if (!asked) for (std::size_t t=0;t<std::size_t(kTurns);++t) asks[t]=senses::asks(s.senses,kMark[t]); asked=true;
-        for (int i=0;i<kTurns;++i) { const auto t=std::size_t(i); if (s.known[t] || craft<asks[t]) continue; beside[t]+=shows(s,w,Turn(i))*people*dt*(1+craft*.3); if (beside[t]>=kLaw[t].met) { s.known[t]=true; met.push_back({year,Turn(i)}); } }
+        for (int i=0;i<kTurns;++i) { const auto t=std::size_t(i); if (s.known[t] || craft<asks[t]) continue; beside[t]+=shows(s,w,Turn(i))*people*dt*(1+craft*.3)*asks_; if (beside[t]>=kLaw[t].met) { s.known[t]=true; met.push_back({year,Turn(i)}); } }
     }
 };
 /// Sources for choice::Home: with them Choice.h decides over chains of phenomena instead of over its own list. What would come with one or two levels more of craft is offered too, so that
 /// it can become a goal. The answer remembers whom it serves; live() asks a copy of it, so every life begins anew.
 inline choice::Sources sources(const choice::Home& home, std::uint64_t seed) {
     struct Memory { Life life; std::vector<choice::Source> had; int n=0; }; Memory first; first.life.s=stateOf(home,seed);
-    return [m=std::move(first)](const weigh::Purse& p) mutable { auto& s=m.life.s; double c=0; for (double v:p.skill) c=std::max(c,v); m.life.step(p.year,p.people,p.watts,c,p.jouleWork*choice::detail::kYearS); if (m.n++%4) return m.had; m.had.clear(); std::array<bool,1024> seen{};
+    return [m=std::move(first)](const weigh::Purse& p) mutable { auto& s=m.life.s; double c=0; for (double v:p.skill) c=std::max(c,v); m.life.step(p.year,p.people,p.watts,c,p.jouleWork*choice::detail::kYearS,p.asks); if (m.n++%4) return m.had; m.had.clear(); std::array<bool,1024> seen{};
         for (int ahead=0;ahead<3;++ahead) { State q=s; if (ahead) q.craft=std::floor(s.craft)+ahead; for (auto& o:offers(q)) { if (o.option.no!=No::None || seen[o.option.id]) continue; seen[o.option.id]=true; const double tools=kTools*detail::pow(.72,q.craft); o.option.cost=(o.option.cost-tools)*q.wattWork/std::max(o.option.use,1e-30)+tools;      // Choice.h asks for the price of one useful watt and does not read `use`: a net that only turns wheels must not look cheaper than one that lights and heats too
             if (ahead) o.option.asks[std::size_t(Skill::Fine)]=std::int8_t(std::min(q.craft,14.)); else o.option.asks={}; m.had.push_back({o.option,o.place,o.mostW,o.stock,o.serves}); } }
         return m.had; };
 }
 /// What of light they know to use in the void, for StarWork.h: the same life of phenomena, lived beside the one of sources().
 inline choice::Skies skies(const choice::Home& home, std::uint64_t seed) {
-    Life first; first.s=stateOf(home,seed); return [m=std::move(first)](const weigh::Purse& p) mutable { double c=0; for (double v:p.skill) c=std::max(c,v); m.step(p.year,p.people,p.watts,c,p.jouleWork*choice::detail::kYearS); const auto k=[&](Turn t) { return m.s.known[std::size_t(t)]; };
+    Life first; first.s=stateOf(home,seed); return [m=std::move(first)](const weigh::Purse& p) mutable { double c=0; for (double v:p.skill) c=std::max(c,v); m.step(p.year,p.people,p.watts,c,p.jouleWork*choice::detail::kYearS,p.asks); const auto k=[&](Turn t) { return m.s.known[std::size_t(t)]; };
         starwork::Can o; o.mirrors=k(Turn::Mirror); o.drops=k(Turn::Drop); o.seams=k(Turn::Seam); o.frees=k(Turn::Free); o.leaves=k(Turn::Leaf); o.magnets=k(Turn::Induce) && k(Turn::Drive); return o; };
 }
 /// The home with chains of phenomena in place of the list of machines, roads off the planet out of Upways.h.
@@ -368,7 +368,7 @@ inline Tale unfold(const choice::Home& home, const choice::Story& story, std::ui
     const auto built=[&](std::size_t i) { const auto own=[&](std::size_t k) { const int f=story.years[k].force; return f>0 && (f>>12&1) ? f&1023 : 0; }; const int id=own(i); int all=0, same=0; for (std::size_t k=i;k<story.years.size() && story.years[k].year<story.years[i].year+100;++k) if (const int q=own(k)) { ++all; same+=q==id; } return id && same*5>=all*3 ? id : 0; };
     for (std::size_t i=0;i<story.years.size();++i) { const auto& y=story.years[i]; if (y.year>to) break;
         const double at=std::max(y.people-y.away,1.); double c=0; for (float v:y.skill) c=std::max(c,double(v)); choice::detail::Now use{home}; for (std::size_t k=0;k<std::size_t(weigh::kSkills);++k) use.skill[k]=y.skill[k];
-        life.step(y.year,at,y.homeW/at,c,choice::detail::handMore(home.folk,y.homeW/at,choice::detail::uses(use)));
+        life.step(y.year,at,y.homeW/at,c,choice::detail::handMore(home.folk,y.homeW/at,choice::detail::uses(use)),y.asks);
         if (n++%4) continue;
         auto all=nets(s); const Net* best=nullptr; const Net* second=nullptr; for (const auto& q:all) if (q.no==No::None) { if (!best) best=&q; else if (!second && q.carrier!=best->carrier) second=&q; } if (!best) { wished=-1; continue; }
         if (home.sources) {

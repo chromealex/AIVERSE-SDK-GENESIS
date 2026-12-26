@@ -32,7 +32,7 @@ struct Met { std::vector<Event> events; std::vector<Row> rows; std::vector<plagu
 
 /// A land as its neighbours find it. eats: what it has to eat in these years, in mouths; idle: share of the work not needed for food.
 struct Side { double people=0, eats=0, hand=1, idle=.1, warmC=15, wet=.5, trees=0, urban=0, town=0, clerks=0; bool words=false; std::array<double,kSkills> level{}; };
-struct Asked { double year=0, dt=5, watts=0, herded=0, watered=0; std::array<double,kStuffs> kg{}; std::array<Side,kLands> lands{}; };
+struct Asked { double asks=1, year=0, dt=5, watts=0, herded=0, watered=0; std::array<double,kStuffs> kg{}; std::array<Side,kLands> lands{}; };
 /// food: mouths brought from beyond, or taken away and burnt, less than 0; dead: share who died, fell: of these in war; burnt: share of the towns that was burnt down; towns: how many more, or fewer, a town lives off; spent: share of free work; arms: work a year in arms.
 struct Got { double food=0, dead=0, fell=0, burnt=0, towns=0, spent=0, arms=0; };
 
@@ -103,7 +103,7 @@ struct Lands {
         }
         std::erase_if(germs,[](const Alive& a) { return a.g.from<0; });
         // What the ill have in common is told by those who count, and told on to the next land.
-        const auto old=compared; const auto reckon=std::size_t(Skill::Reckon); for (int i=0;i<kLands;++i) { const auto n=std::size_t(i); const auto& s=L(i); bool knows=true; for (std::size_t m=0;m<std::size_t(plague::kMedia);++m) { if (s.words) compared[n][m]+=plague::compares(s.clerks,s.level[reckon])*dt*std::min(died[n][m]/dt/1e-3,1.); knows=knows && compared[n][m]>1.5*plague::kSuspects; }
+        const auto old=compared; const auto reckon=std::size_t(Skill::Reckon); for (int i=0;i<kLands;++i) { const auto n=std::size_t(i); const auto& s=L(i); bool knows=true; for (std::size_t m=0;m<std::size_t(plague::kMedia);++m) { if (s.words) compared[n][m]+=plague::compares(s.clerks,s.level[reckon])*dt*in.asks*std::min(died[n][m]/dt/1e-3,1.); knows=knows && compared[n][m]>1.5*plague::kSuspects; }
             for (int e=0;e<int(borders.size());++e) { const auto& b=borders[std::size_t(e)]; if ((b.a!=i && b.b!=i) || !s.words) continue; const auto& q=old[std::size_t(b.a==i ? b.b : b.a)]; const double k=tells(e,s.level[reckon],lives*.35)*dt/(lives*.35); for (std::size_t m=0;m<q.size();++m) if (q[m]>compared[n][m]) compared[n][m]+=(q[m]-compared[n][m])*std::min(k,1.); }
             if (knows && !knew[n]) { knew[n]=true; say({in.year,What::Knows,i}); } }
         std::fill(march.begin(),march.end(),0.);
