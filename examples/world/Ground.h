@@ -678,6 +678,10 @@ public:
         const int i=over>kHigh[1] ? 1 : 0; return over>kHigh[i] && highPipe[i].valid() ? highPipe[i] : p; }
     /// Two sorts of ground cover all bodies, with air and without; each has one for the orbit and one for the way down.
     static std::array<int,2> sort(bool airy) { return airy ? std::array<int,2>{kWet,few(kNear)} : std::array<int,2>{kVoid,few(kNear|kVoid)}; }
+    /// The one with single grains for the last metres (Macro.h). A computer has it ready before the way down too: built and drawn for the first time only there, it came half a
+    /// minute after the eye. Nobody waits for it, for the others stand in. Not on a phone, nor where a shader holds the page.
+    static int grained(bool airy) { return few(kNear|(airy ? 0 : kVoid))|kGrains; }
+    bool refined() const { return !lean_ && !blunt; }
     static int few(int kind) { return kind&kVoid ? kind : kind|kWet|(kind&kNear ? kFrost : 0); }
     /// The ready one that knows all this tile needs, else one that draws no single grains, else the plain ground.
     gfx::PipelineHandle fit(int kind) const {
@@ -685,7 +689,8 @@ public:
         if (kin[std::size_t(kind)].state==0) asks|=1u<<kind;
         // The first drawing with a shader holds the picture for a second and more on a Mac that has never seen it, though the driver has called it ready.
         // So while the eye moves one that has drawn before and knows as much stands in, and the new one is taken when the eye rests.
-        const auto held=[&](int k) { return !blunt && !calm && !(tried>>k&1) && now-kin[std::size_t(k)].since<20; };
+        // The grains at the feet are what one has come down for: they wait a second, not for all that loads and moves around to come to rest.
+        const auto held=[&](int k) { return !blunt && !calm && !(tried>>k&1) && now-kin[std::size_t(k)].since<((k&kGrains) && above<kFeet ? 1 : 20); };
         for (const bool known:{true,false}) for (int want=kind;want&kNear;) {
             for (int k=want;k<kKinds;++k) if ((k&want)==want && ((k^want)&(kVoid|kNear))==0 && kin[std::size_t(k)].state==2 && !(known && held(k))) { tried|=1u<<k; return kin[std::size_t(k)].pipe; }
             if (want&kGrains) want&=~kGrains; else break;
@@ -1026,6 +1031,7 @@ void main() {
     void lamp(bool on) { lamp_|=on; }                 // the searchlight is on
     bool failed() const { return broken; }
     std::vector<std::uint8_t> small_;
+    static constexpr double kFeet=6, kSoon=2000;      // m: so low the eye looks at the grains; so high a computer asks for their shader
     double above=1e9;       // of the eye over the ground, m. Beside a mountain a wide tile seems to hold the eye: at two kilometres over a valley the Alps asked for single grains
     bool blunt=false;       // the driver holds the page for every shader: fewer of them, each for more tiles (a landing on the Earth took nine)
     /// The shader of a ground seen from near will be needed here soon: true while it is still to be built.
@@ -2064,7 +2070,7 @@ public:
             // The ball of a wide tile holds the eye that is a hundred metres over it: no nearer than its highest place is below.
             const double away=std::max(planet::length(t.ball.centre-at)-t.ball.reach,planet::length(at)-v.frame.radius-t.node->high); close=away<within;
             // Before they are needed, for the driver takes its time.
-            if (over<2e5 && &t==&v.tiles.front()) { int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (blunt) k=few(k); if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (!blunt && grains>0 && away<grains*(lean_ ? 1.1 : 8)+(lean_ ? 0 : 20) && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
+            if (over<2e5 && &t==&v.tiles.front()) { int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (blunt) k=few(k); if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (!blunt && grains>0 && away<(lean_ ? grains*1.1 : std::max(grains*8+20,kSoon)) && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
             const auto pipe=high(fit(t.kind|(close ? kNear|(t.node->snow ? kFrost : 0)|((blunt ? above<1.2 : away<(t.node->wood ? grains : treeless)) ? kGrains : 0) : 0)));
             const int was=chart; if (fold && close) { double x, y; chart=planet::faceOf(planet::cross(t.node->across,t.node->along),x,y); }
             if (packs) {      // near before far, roughly: what stands in front hides the rest before it is painted
@@ -2094,8 +2100,11 @@ public:
     void rest(bool on, bool rehearse) { calm=on; if (!rehearse) rehearsal=-1; }
     /// What a body draws with from its orbit and on the way down, with air or without. Asks for what is not built; true while some of it is not.
     bool unbuilt(bool airy) const { bool some=false; for (const int k:sort(airy)) if (const int s=kin[std::size_t(k)].state; s<2) { if (!s) asks|=1u<<k; some=true; } return some; }
+    /// The same for the shader of the grains, which no flight waits for.
+    bool grainless(bool airy) const { if (!refined()) return false; const int k=grained(airy), s=kin[std::size_t(k)].state; if (!s) asks|=1u<<k; return s<2; }
     /// The near ground of such a world has yet to be built or to draw for the first time.
-    bool untried(bool airy, bool here=true) { if (unbuilt(airy)) return true; for (const int k:sort(airy)) if ((here || !(k&kNear)) && kin[std::size_t(k)].state==2 && !(tried>>k&1)) { rehearsal=k; return true; } return false; }
+    bool untried(bool airy, bool here=true) { if (unbuilt(airy)) return true; for (const int k:sort(airy)) if ((here || !(k&kNear)) && kin[std::size_t(k)].state==2 && !(tried>>k&1)) { rehearsal=k; return true; }
+        if (!here) return false; const int k=grained(airy); if (grainless(airy)) return true; if (refined() && kin[std::size_t(k)].state==2 && !(tried>>k&1)) { rehearsal=k; return true; } return false; }
     /// Where no light of the day comes: black, and its depth.
     void dark(gfx::Device& dev, const View& v) const {
         dev.setPipeline(darkPipe); dev.setIndexBuffer(ib);

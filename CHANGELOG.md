@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: the single grains of the ground are there with the landing. Their shader, though built, was held back up to twenty seconds while anything moved or loaded; now a computer builds it and draws with it once while the planet is still seen from afar (`Ground::grained`). `tools/bench/macro_wait.mjs` watches over the wait.
 - World viewer: loading no longer costs a quick computer its picture (`Tempo::loading`): slow frames while programs are built and pieces come count for less, and what they took comes back when all is there, not a step every eight seconds. It also comes back on a screen of 30 Hz and to whoever only looks about in short turns.
 - World viewer: the ground keeps its single grains nearer than a metre and a half also on a computer whose card is behind (`Macro::spared`). At the last step of `Tempo::thrift()` they were all left out, and a centimetre from the ground the picture was a smear. `tools/bench/macro_near.mjs` and `world_macro_texts` watch over it.
 - The engine of the cards (`examples/stage`) builds its programs behind the page, and the portraits of who lives on a planet keep it for three minutes: on Windows without a card each planet with animals stopped the page for 12 to 36 s.
