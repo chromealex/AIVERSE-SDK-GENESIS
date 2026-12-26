@@ -1691,6 +1691,7 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     add_test(NAME world_melts COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tools/world/melts.mjs" --check)      # seas of molten rock in worlds.json
     add_test(NAME release_speed COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/release_speed.mjs")   # when a slower scene stops a release (docs/world-viewer.md)
     add_test(NAME world_cosmos_film COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/cosmos.js")   # the history of the Universe (docs/cosmos.md)
+    add_test(NAME world_stampede COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/stampede.js")   # the herd on the day the asteroid falls (docs/bygone.md)
     add_test(NAME system_then COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/then.js")
     # Animals of the Earth's past: places of finds ride with the plates; the same rules as today's herds (docs/bygone.md).
     add_test(NAME bygone COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/bygone.js" "${CMAKE_BINARY_DIR}/bygone-67.json")
