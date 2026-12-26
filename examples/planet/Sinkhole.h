@@ -1,0 +1,38 @@
+#pragma once
+// The way into a flooded hall (examples/world/GrottoForm.h, Deep) as it stands in the sea bed: a pale bank of lime with a round dark hole in it, as the blue holes of the Earth.
+// Rain hollowed the lime out while the sea stood lower, the roof fell in, the sea came back. All of it is imagined, on an own planet only. No renderer.
+//
+//   ground=Sinkhole::over(std::move(ground),lat,lon,seed);       // the place stays where it is, the bank comes up from the bed that is there
+#include "Patches.h"
+
+namespace genesis::planet {
+
+class Sinkhole final : public Patch {
+public:
+    static constexpr double kRim=21, kThroat=7, kFunnel=10, kDeep=36, kFlat=95;       // metres: radius of the edge and of the throat; the throat and the floor under the bank; half of the bank's level part
+    static constexpr double kTop=11, kTallest=160;       // of water over the bank, for light to reach it and the hole to be seen from over the sea; from a deeper bed it comes up only so far
+    /// `bed`: height of the sea bed that was there, metres.
+    Sinkhole(double lat, double lon, double bed, std::uint32_t seed) : Patch(lat,lon,kFlat+slope(bed)), top_(std::min(-kTop,bed+kTallest)), seed_(seed) {}
+    static std::unique_ptr<Surface> over(std::unique_ptr<Surface> land, double lat, double lon, std::uint32_t seed) {
+        const double bed=land->height(direction(lat,lon),30)-land->sea(); if (bed>-kTop-3) return land;      // no water for it
+        std::vector<std::unique_ptr<Patch>> one; one.push_back(std::make_unique<Sinkhole>(lat,lon,bed,seed)); return std::make_unique<Patches>(std::move(land),std::move(one));
+    }
+    double top() const { return top_; }
+    double lay(double x, double y, double step, double h, Cover* c) const override {
+        const double r=std::hypot(x,y), way=std::atan2(y,x), u=std::cos(way), v=std::sin(way);
+        // The outline of the bank has bays, its flank is a ramp of rubble; the farthest bay ends before the reach.
+        const double edge=kFlat*(.80+.20*cloud(u*2.1,v*2.1,1,seed_+1)), in=ramp(reach,edge,r); if (in<=0) return h;
+        const double bank=top_+.9*clouds(x,y,46,step,seed_+2)-1.2*ramp(45,edge,r), low=std::min(h,bank); double o=low+(bank-low)*in; o=std::max(o,std::min(h,top_+4));
+        // The hole: a lip that has slumped, a funnel, a wall. Every part is metres wide, a sheer one would stand as teeth between two steps of a mesh.
+        const double wave=1+.10*cloud(u*1.7,v*1.7,1,seed_+3), q=r/wave, funnel=ramp(kRim,kThroat+1,q), wall=ramp(kThroat+1,kThroat-3,q); o-=kFunnel*(.35*funnel+.65*funnel*funnel)+(kDeep-kFunnel)*wall;
+        if (c) {
+            const double pale=in*ramp(0,.5,in), coral=ramp(.05,.4,clouds(x,y,17,step,seed_+4))*ramp(kRim-2,kRim+7,q)*pale, dark=ramp(kRim-1,kThroat+2,q);
+            lie(*c,{.sand=1},pale); tint(*c,{.62,.60,.50},pale); lie(*c,{.sand=.45,.rock=.55},coral); tint(*c,{.25,.21,.13},coral*.7); lie(*c,{.sand=.1,.rock=.9},dark); tint(*c,{.10,.10,.09},dark); tint(*c,{.012,.013,.015},ramp(kThroat+2,kThroat-1,q));
+        }
+        return o;
+    }
+private:
+    static double slope(double bed) { return 30+1.9*std::min(kTallest,std::max(0.,-kTop-bed)); }
+    double top_; std::uint32_t seed_;
+};
+} // namespace genesis::planet

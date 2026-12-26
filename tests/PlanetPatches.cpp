@@ -2,6 +2,7 @@
 // agree, and the city leaves the ruins alone.
 #include "../examples/planet/EarthPatches.h"
 #include "../examples/planet/Seabed.h"
+#include "../examples/planet/Sinkhole.h"
 #include "../examples/planet/Town.h"
 #include "../examples/planet/Vortices.h"
 #include <cstdio>
@@ -45,6 +46,12 @@ int main() {
     // The Great Blue Hole: as wide and as deep as measured, a reef under the water round it, no land left and no step where the lagoon ends.
     { const auto hole=[&](double x, double y) { return land.height(from(17.31528,-87.53444,x,y),1); }; check(std::fabs(hole(0,0)+124)<4,"depth of the Great Blue Hole",hole(0,0)); double wide=0;
       for (double a=0;a<6.28;a+=.05) { double last=1e9; for (double s=0;s<2400;s+=1) { const double h=hole(s*std::cos(a),s*std::sin(a)); if (h<-20) wide=std::max(wide,s); if (s<1500) check(h<-.3,"land in the lagoon",h); if (s>260 && last<1e8) check(std::fabs(h-last)<1.2,"a step round the Great Blue Hole",h-last); last=h; } } check(std::fabs(wide-159)<9,"radius of the Great Blue Hole",wide); }
+    // The way into a flooded hall of an own planet (Sinkhole.h): a bank that light reaches with a hole one can swim down, whatever bed there was; a step the camera and the mesh can follow; past the bank the sea is as it was.
+    struct Sea final : Surface { double bed; explicit Sea(double b) : bed(b) {} double radius() const override { return 6371000; } double sea() const override { return 0; } double warmth(Vec) const override { return 15; } double height(Vec d, double) const override { return bed+5*std::sin(d.x*90000); }
+        void fill(const Tile& t, int n, double* h, Cover* c) const override { for (int j=0;j<n+3;++j) for (int i=0;i<n+3;++i) { h[j*(n+3)+i]=height(normalize(t.at(double(i-1)/n,double(j-1)/n)),1); if (c) c[j*(n+3)+i]=Cover{}; } } };
+    for (const double bed:{-52.,-75.,-140.,-900.}) for (std::uint32_t seed=1;seed<6;++seed) { const Sea was(bed); const auto now=Sinkhole::over(std::make_unique<Sea>(bed),.469,125.226,seed); const Sinkhole one(.469,125.226,was.height(direction(.469,125.226),30),seed); const double top=one.top(), far=one.reach;
+        for (double a=0;a<6.28;a+=.1) { double last=1e9; for (double s=0;s<far+40;s+=.5) { const Vec d=from(.469,125.226,s*std::cos(a),s*std::sin(a)); const double h=now->height(d,1); if (s<2) check(h<top-33,"the hole is deep",h); if (s>28 && s<60) check(std::fabs(h-top)<3,"the bank is level",h-top); if (s>far+1) check(std::fabs(h-was.height(d,1))<1e-9,"past the bank nothing changes",h); check(h<-7,"no land comes up",h); if (last<1e8) check(std::fabs(h-last)<(s<12 ? 9 : 2.6),"a step at the hole",h-last); last=h; } } }
+    check(Sinkhole::over(std::make_unique<Sea>(-9),.469,125.226,1)->under()==nullptr,"no bank in a shallow sea",0);
     // The straits with whirlpools: open and deep where the whirlpool is and round it, never higher than the ground was, no step, no wall steeper than rock.
     for (const auto& v:earthVortices()) { const auto at=[&](double x, double y) { return land.height(from(v.lat,v.lon,x,y),1); }; check(at(0,0)<-v.speed*v.speed/9.81*kPi/2/.55,"water enough for the pit",at(0,0));
         for (double a=0;a<6.28;a+=.1) { double last=at(0,0); for (double s=0;s<9000;s+=2) { const double x=s*std::cos(a), y=s*std::sin(a), h=at(x,y); if (s<v.core*5) check(h<-3,"land in the whirlpool",h); if (last<1e8) check(std::fabs(h-last)<8,"a step in the strait",h-last); last=h; check(h<=plain.height(from(v.lat,v.lon,x,y),1)+1e-9,"nothing grows",h); } } }

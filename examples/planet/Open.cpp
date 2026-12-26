@@ -20,6 +20,7 @@
 #include "Scars.h"
 #include "Seabed.h"
 #include "Shoals.h"
+#include "Sinkhole.h"
 #include "Sites.h"
 #include "Vale.h"
 #include "Verdure.h"
@@ -151,10 +152,16 @@ std::unique_ptr<Surface> open(Maps m) {
     std::vector<Vec> spared; for (const char* at:{"camp","sites","vale"}) { const std::string k(at); if (g.has(k+".lat")) spared.push_back(direction(g.number(k+".lat"),g.number(k+".lon"))); else if (g.has(k+".0")) spared.push_back(direction(g.number(k+".0"),g.number(k+".1"))); }
     if (!l.earth) ground=Marsh::over(std::move(ground),own_,std::move(spared));
     else ground=std::make_unique<Patches>(std::make_unique<Graded>(Marsh::over(std::make_unique<Scars>(std::move(ground)),own_,std::move(spared))),earthPatches());
+    // Flooded halls among the places of an own planet: the way in stands in the bed, whoever comes and however.
+    std::vector<Seabed::Still> holes;
+    if (!l.earth) for (int i=0;i<32 && g.has("grottos."+std::to_string(i)+".lat");++i) {
+        const auto at="grottos."+std::to_string(i)+"."; if (g.word(at+"kind")!="deep") continue; const double lat=g.number(at+"lat"), lon=g.number(at+"lon");
+        ground=Sinkhole::over(std::move(ground),lat,lon,std::uint32_t(g.number(at+"seed",1))); holes.push_back({direction(lat,lon),Sinkhole::kFlat,Sinkhole::kFlat*3});
+    }
     const auto own=l.earth ? std::vector<Volcano>() : Volcanoes::imagine(*ground,s.seed,90);
     const bool earth=l.earth;
     auto bed=std::make_unique<Seabed>(std::make_unique<Volcanoes>(std::move(ground),earth ? std::span<const Volcano>(kEarthVolcanoes) : own),std::move(s));
-    if (earth) bed->stills({{BlueHolePatch().at(),125,BlueHolePatch::kRadius}});
+    if (earth) bed->stills({{BlueHolePatch().at(),125,BlueHolePatch::kRadius}}); else if (!holes.empty()) bed->stills(std::move(holes));
     return bed;
 }
 

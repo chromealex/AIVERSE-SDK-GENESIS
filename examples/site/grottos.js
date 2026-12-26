@@ -4,7 +4,8 @@
 "use strict";
 if(!window.T)return;
 const NAMES={glow:'Светящаяся пещера',deep:'Подводный зал',ice:'Ледяной грот',crystal:'Кристальная пещера',kelp:'Лес водорослей',garden:'Светящиеся сады',vents:'Горячие источники',abyss:'Край бездны'};
-const SAY={glow:'Пещера с озером под проломом. Светятся грибы и нити на своде.',deep:'Затопленный зал под дном моря. Вход в него сверху, через пролом.',ice:'Грот в леднике. Дневной свет проходит сквозь лёд.',crystal:'Полость в камне, где выросли кристаллы.',kelp:'Водоросли поднимаются со дна до самой поверхности.',garden:'Каньон в морских сумерках. Почти всё живое здесь светится.',vents:'Чёрное дно без дневного света. Из труб бьёт горячая вода.',abyss:'Обрыв морского дна. Внизу дневной свет гаснет.'};
+const SAY={glow:'Пещера с озером под проломом. Светятся грибы и нити на своде.',deep:'Затопленный зал под дном моря. Вход в него: тёмная круглая дыра в светлой отмели, через неё можно заплыть и выплыть самому.',ice:'Грот в леднике. Дневной свет проходит сквозь лёд.',crystal:'Полость в камне, где выросли кристаллы.',kelp:'Водоросли поднимаются со дна до самой поверхности.',garden:'Каньон в морских сумерках. Почти всё живое здесь светится.',vents:'Чёрное дно без дневного света. Из труб бьёт горячая вода.',abyss:'Обрыв морского дна. Внизу дневной свет гаснет.'};
+const HOW={caves:'Сюда можно войти и самому: вход темнеет в скале.',depths:'Сюда можно и заплыть самому: спуститесь ко дну на этом месте.'},how=k=>k==='deep'?'':T(HOW[GROUPS.caves.of.includes(k)?'caves':'depths'])+' ';      // that no button is needed
 const GROUPS={caves:{name:'Пещеры',of:['glow','ice','crystal']},depths:{name:'Глубины',of:['kelp','garden','deep','vents','abyss']}};      // one button for each while it is folded: the row is short
 let at=null,open='',was=-1,run=0,lit=null,told='';
 const world=()=>at&&at.world&&at.world.set==='mine'&&at.view&&at.view.view||null,list=()=>{const v=world();return v&&v.state().body===at.world.id&&v.grottos||[];};
@@ -26,7 +27,7 @@ function say(text){const p=at.spots.querySelector('p');if(p){p.textContent=told=
 function enter(i){
   const v=world(),g=list()[i];if(!v||!g)return;const u=v.grotting;
   if(!(u&&!u.coming)){v.sunOver(Math.max(-23,Math.min(23,g.lat)),g.lon-30);lit=v;}      // by day: a beam of the star stands in the hole
-  if(v.grotto(i,u&&!u.coming&&u.which===i?undefined:'hall'))say(`${T(SAY[g.kind])} ${T('Нажмите ещё раз, чтобы пройти дальше. Это место придумано, условия для него взяты из модели планеты.')}`);row();
+  if(v.grotto(i,u&&!u.coming&&u.which===i?undefined:'hall'))say(`${T(SAY[g.kind])} ${how(g.kind)}${T('Нажмите ещё раз, чтобы пройти дальше. Это место придумано, условия для него взяты из модели планеты.')}`);row();
 }
 // The journal of finds (journal.js, if the page has it) takes a place once somebody has looked round there with their own hand: the flight of a button is no find.
 let hand=0,found=-1;

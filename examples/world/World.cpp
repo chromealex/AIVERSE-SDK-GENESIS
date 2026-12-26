@@ -744,7 +744,7 @@ public:
             if (std::erase_if(dens_,[&](const Den& d) { return d.at.id==b.id; }) || q.has("grottos")) {
                 std::vector<PorchSpec> mouths; if (q.has("grottos")) for (const auto& c:q["grottos"].items()) {
                     Den d; d.at={b.id,c["lat"].toDouble(),c["lon"].toDouble(),c["turn"].toDouble()*kPi/180}; d.spec={std::clamp(int(c["kind"].toDouble()),0,int(grotto::kKinds)-1),std::uint32_t(c["seed"].toDouble(1)),float(c["pull"].toDouble(1)),c["life"].boolean()}; d.spec=grotto::Spec::of(d.spec.seed,d.spec.code());
-                    const auto tone=[&](const char* k, float* o) { if (!c.has(k)) return; const auto v=vec(c[k]); o[0]=float(v.x); o[1]=float(v.y); o[2]=float(v.z); }; tone("rock",d.look.rock); tone("soil",d.look.soil); tone("leaf",d.look.leaf); d.look.lights(d.spec.seed,d.spec.kind); d.look.leafy(d.spec.life);
+                    const auto tone=[&](const char* k, float* o) { if (!c.has(k)) return; const auto v=vec(c[k]); o[0]=float(v.x); o[1]=float(v.y); o[2]=float(v.z); }; tone("rock",d.look.rock); tone("soil",d.look.soil); tone("leaf",d.look.leaf); d.look.lights(d.spec.seed,d.spec.kind); d.look.leafy(d.spec.life); d.field=std::make_shared<const grotto::Field>(d.spec);
                     if (!grotto::wet(d.spec.kind)) { PorchSpec w{d.at.lat,d.at.lon,d.at.heading,d.spec.seed,d.spec.kind==grotto::Ice}; std::copy_n(d.look.rock,3,w.rock); std::copy_n(d.look.soil,3,w.soil); mouths.push_back(w); } dens_.push_back(std::move(d)); }
                 if (!porches && !mouths.empty()) { auto l=std::make_unique<GrottoPorch>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; }); if (porches=l.get(); !add(std::move(l))) porches=nullptr; }
                 if (porches) porches->set(int(space.bodies.size())-1,b.id,b.radius,mouths);
@@ -2497,10 +2497,10 @@ public:
         if (gloom_>0) { gloom_=std::max(0.,gloom_-dt*.8); dirty=true; }
     }
     // ---- places under the ground of own planets (Grotto.h, GrottoLayer.h): caves of living light, grottos in glaciers, flooded halls, druses; one of them at a time is in memory
-    struct Den { Mouth at; grotto::Spec spec; GrottoLook look; }; std::vector<Den> dens_; grotto::Way den_; std::unique_ptr<GrottoLayer> grot_; bool grotBroken=false; int denOf=-1, denAt=0; double pall_=0, denAsked_=-1e9; Trip sink_;
+    struct Den { Mouth at; grotto::Spec spec; GrottoLook look; std::shared_ptr<const grotto::Field> field; }; std::vector<Den> dens_; grotto::Way den_; std::unique_ptr<GrottoLayer> grot_; bool grotBroken=false; int denOf=-1, denAt=0; double pall_=0, denAsked_=-1e9; Trip sink_;
     /// Place number `which` of a body, in the order the page gave them.
     const Den* den(int body, int which) const { if (body<0 || std::size_t(body)>=space.bodies.size() || which<0) return nullptr; for (const auto& d:dens_) if (d.at.id==space.bodies[std::size_t(body)].id && which--==0) return &d; return nullptr; }
-    Spot beforeDen(const Den& d) const { return grotto::wet(d.spec.kind) ? Spot{planet::direction(d.at.lat,d.at.lon),15,d.at.heading,.75} : Spot{planet::direction(d.at.lat,d.at.lon),10,d.at.heading,1.40}; }
+    Spot beforeDen(const Den& d) const { if (d.spec.kind==grotto::Deep) return {planet::direction(d.at.lat,d.at.lon),70,d.at.heading,0}; return grotto::wet(d.spec.kind) ? Spot{planet::direction(d.at.lat,d.at.lon),15,d.at.heading,.75} : Spot{planet::direction(d.at.lat,d.at.lon),10,d.at.heading,1.40}; }
     /// Out again: before the mouth, with one's back to it.
     Spot offDen(const Den& d, double radius) const { Spot s=beforeDen(d); if (!grotto::wet(d.spec.kind)) { const Vec z=s.direction, e=planet::normalize(planet::cross(Vec{0,1,0},z)), n=planet::cross(z,e); s.direction=planet::normalize(z*radius-(n*std::cos(s.heading)+e*std::sin(s.heading))*(s.distance+4)); } s.heading+=kPi; return s; }
     float3 dayInDen() const { const auto* d=den(denOf,denAt); double k=1; if (d) { const Vec to=planet::normalize(space.axes(denOf,jd).in(starward(denOf,sunOf(denOf)))); k=.006+.994*planet_smooth(clampd((dot(to,planet::direction(d->at.lat,d->at.lon))+.08)/.42,0,1)); } return {float(k),float(k*.97),float(k*.92)}; }
@@ -2510,10 +2510,44 @@ public:
         const auto* d=den(body,which); if (!d || grotBroken || aged>=0) return false; dirty=true; stop=std::clamp(stop,0,int(grotto::Nook));
         if (den_.on() && denOf==body && denAt==which) { den_.to(grotto::Stop(stop)); return true; }
         if (!stop) return false;
-        go(body,beforeDen(*d),true); denOf=body; denAt=which; sink_={true,body,stop,0}; denAsked_=-1e9; return true;
+        go(body,beforeDen(*d),true); denOf=body; denAt=which; sank_=0; sink_={true,body,stop,0}; denAsked_=-1e9; return true;
+    }
+    // ---- the same places for somebody who comes by oneself: down through the hole in the bed, into the weed, in by the door of a cave, and out again the same way
+    double sank_=0;         // seconds since the trip of a button has come to the hole
+    struct Outside { bool near=false; double level=0; Vec east, north, up, at; };       // `at` as grotto::Threshold has it; level: what its height counts from, over the radius
+    Outside outsideDen(const Den& d, int body, Vec eye, double far) const {
+        Outside o; const double R=space.bodies[std::size_t(body)].radius; o.up=planet::direction(d.at.lat,d.at.lon); if (length(eye-o.up*length(eye))>far) return o;
+        o.east=normalize(cross(Vec{0,1,0},o.up)); o.north=cross(o.up,o.east); const bool deep=d.spec.kind==grotto::Deep, wet=grotto::wet(d.spec.kind);
+        double sum=0; int n=0; const auto told=[&](Vec dir) { double h=0; if (ground.height(body,normalize(dir),R,h)) { sum+=h; ++n; } };
+        if (deep) for (int i=0;i<8;++i) told(o.up*R+(o.east*std::cos(i*kPi/4)+o.north*std::sin(i*kPi/4))*30); else told(wet ? o.up : eye); if (!n) return o;
+        o.level=sum/n; o.near=true; const Vec c{dot(eye,o.east),dot(eye,o.north),length(eye)-R-o.level}; if (wet) { o.at=c; return o; }
+        const double s=std::sin(d.at.heading), q=std::cos(d.at.heading); o.at={c.x*q-c.y*s,c.x*s+c.y*q,c.z}; return o;
+    }
+    /// Comes in where one is, eyes and all.
+    void crossDen(const Den& d, const Outside& o) {
+        const auto up=normalize(pose_.eye), east=normalize(cross(Vec{0,1,0},up)), north=cross(up,east), level=cross(up,pose_.look.x), to=pose_.look.z*-1; const grotto::Threshold t(*d.field);
+        const double heading=std::atan2(dot(level,east),dot(level,north)), look=std::asin(clampd(dot(to,up),-1,1)); hold(); den_.put(d.spec,t.inward(o.at),heading+t.turned(d.at.heading),look); lastBody=-1; pall_=1; dirty=true;
+        if (sink_.on) { den_.to(grotto::Stop(sink_.stop)); sink_.on=false; }
+    }
+    /// Out where one came in: in the water at the hole or beside the weed, on the threshold of a cave. By the button a few strokes farther, with the hole in sight.
+    void leaveDen(const Den& d) {
+        const int body=denOf; const double R=space.bodies[std::size_t(body)].radius; const bool sent=den_.sent(), wet=grotto::wet(d.spec.kind), deep=d.spec.kind==grotto::Deep; const Vec up=planet::direction(d.at.lat,d.at.lon);
+        const Outside o=outsideDen(d,body,up*R,1e9); const bool sea=wet && undersea && o.near && o.level<shallow(body)-3;
+        if (wet ? !sea || (sent && o.level<-90) : sent || !o.near) { const Spot off=offDen(d,R); den_.leave(); lastBody=-1; go(body,off,false); pall_=1; return; }
+        const grotto::Threshold t(*d.field); const Vec p=t.outward(den_.eye()); const double heading=den_.heading()-t.turned(d.at.heading), look=den_.pitch(), s=std::sin(d.at.heading), q=std::cos(d.at.heading);
+        const Vec flat=wet ? Vec{p.x,p.y,0} : Vec{p.x*q+p.y*s,-p.x*s+p.y*q,0}, dir=normalize(up*R+o.east*flat.x+o.north*flat.y); double bed=o.level; ground.height(body,dir,R,bed);
+        den_.leave(); lastBody=-1; pall_=1; dirty=true; after_={}; later.on=false; dive.start(body,dir,wet ? std::min(o.level+p.z,-1.5) : std::max(bed,extra[std::size_t(body)].sea ? 0. : -1e9)+p.z,heading,look,extra[std::size_t(body)].sea,bed);
+        if (sent && deep) { const double away=heading+kPi, back=30; dive.glide(R,up*R+(o.north*std::cos(away)+o.east*std::sin(away))*back,std::min(o.level+9,-1.5),heading,-.42,[&](Vec v) { return bedAt(body,v); }); }
+        else if (sent) dive.lead(dive.height());
     }
     void dens(double dt) {
-        const bool wanted=sink_.on || den_.on() || pall_>0; const auto* d=den(denOf,denAt); dt=std::min(dt,.1); if (grot_ && !wanted && (home_!=denOf || altitude>20000 || !d)) { grot_->shutdown(*dev); grot_.reset(); } if (!wanted) return;
+        dt=std::min(dt,.1); double murk=0; const Den* by=nullptr; Outside o;
+        // Whoever moves about by oneself near one of them: it is made ready, and the line may be crossed. A trip of a button to another one is left alone.
+        if (!dens_.empty() && !den_.on() && !grotBroken && aged<0 && (dive.on() || foot.on()) && pose_.body>=0 && !course.flying() && pose_.body==(dive.on() ? dive.body() : foot.body())) {
+            const Den* q=nullptr; for (int i=0;(q=den(pose_.body,i));++i) if (!sink_.on || (i==denAt && denOf==pose_.body)) if (const auto w=outsideDen(*q,pose_.body,pose_.eye,grotto::wet(q->spec.kind) ? 260 : 60);w.near && (dive.on() || !grotto::wet(q->spec.kind)) && (!by || length(w.at)<length(o.at))) { by=q; o=w; denOf=pose_.body; denAt=i; }
+            if (by) { const grotto::Threshold t(*by->field); const bool under=!grotto::wet(by->spec.kind) || (dive.on() && !dive.air()); murk=under ? t.dark(o.at) : 0; if (under && t.crossed(o.at) && grot_ && grot_->kind()==by->spec.kind && !(dive.on() && dive.gliding())) { crossDen(*by,o); murk=0; } }
+        }
+        const bool wanted=sink_.on || den_.on() || pall_>0 || by; const auto* d=den(denOf,denAt); if (grot_ && !wanted && (home_!=denOf || altitude>20000 || !d)) { grot_->shutdown(*dev); grot_.reset(); } if (!wanted) return;
         if (!d) { if (den_.on()) { den_.leave(); lastBody=-1; } sink_.on=false; pall_=0; dirty=true; return; }      // the planet has been made anew without it
         if (den_.on() && !(den_.spec()==d->spec)) { den_.enter(d->spec); den_.to(grotto::Hall); pall_=1; }
         if (grot_ && grot_->kind()!=d->spec.kind) { grot_->shutdown(*dev); grot_.reset(); }
@@ -2522,10 +2556,15 @@ public:
         if (sink_.on && !course.flying() && course.body()==sink_.body && frames>2 && pose_.body==sink_.body) {
             sink_.waited+=std::min(dt,.5); dirty=true; if (!built) return;
             if (altitude>400) { if (course.moving()) sink_.waited=0; else if (sink_.waited>20) sink_.on=false; return; }      // the flight has not begun yet, or a hand has led it elsewhere
+            // Into the hall the button leads the same way that anybody can swim: over the hole, through the water, down. Where the bed is still a rough one, it gets dark after a while as at the others.
+            if (d->spec.kind==grotto::Deep && sank_<9) {
+                if (dive.on() && dive.pushed()) { sink_.on=false; return; }
+                if (sank_==0) { if (const auto w=outsideDen(*d,sink_.body,pose_.eye,120);!w.near || !loose()) { sank_=9; return; } else dive.lift(w.level+grotto::Threshold::kIn-6,false); } sank_+=dt; pall_=std::max(pall_-dt*.8,murk); return;
+            }
             pall_+=dt*.8; if (pall_>=1) { pall_=1; hold(); den_.enter(d->spec); den_.to(grotto::Stop(sink_.stop)); sink_.on=false; } return;
         }
-        if (den_.on()) { pall_=built ? std::max(0.,pall_-dt*.8) : 1; if (built) den_.step(dt); dirty=true; if (den_.out()) { const int body=denOf; const Spot off=offDen(*d,space.bodies[std::size_t(body)].radius); den_.leave(); lastBody=-1; go(body,off,false); pall_=1; } return; }
-        if (pall_>0) { pall_=std::max(0.,pall_-dt*.8); dirty=true; }
+        if (den_.on()) { pall_=built ? std::max(0.,pall_-dt*.8) : 1; if (built) den_.step(dt); dirty=true; if (den_.out()) leaveDen(*d); return; }
+        if (pall_>0 || murk>0) { pall_=std::max(murk,pall_-dt*.8); dirty=true; }
     }
     int history(bool on) {
         dirty=true; aside_=0; if (!on) { cosmos.shutdown(*dev); lastBody=-1; return 1; } if (cosmos.on()) return 1;

@@ -56,7 +56,7 @@ public:
 
     /// day: colour and strength of the star over the hole, 1: a clear noon; black: 0..1, how much of the picture is dark.
     void prepare(const grotto::Way& w, const GrottoLook& look, const Frame& f, float3 day, double black) {
-        const auto t=w.axes(); const auto& form=w.field(); Block& u=u_; u.right=world::pack(t.right,f.seconds>0 ? std::fmod(f.seconds,3600) : 0); u.up=world::pack(t.up,2*std::tan(f.camera.fovY*.5)/f.height); u.back=world::pack(t.back,black); const double night=1-std::min(double(day.x+day.y+day.z)/1.2,1.); u.eye=world::pack(w.eye(),.05+.10*night); u.day={day.x,day.y,day.z,0}; u.misc={0,form.roof(),form.top(),form.lakeReach()};
+        const auto t=w.axes(); const auto& form=w.field(); Block& u=u_; u.right=world::pack(t.right,f.seconds>0 ? std::fmod(f.seconds,3600) : 0); u.up=world::pack(t.up,2*std::tan(f.camera.fovY*.5)/f.height); u.back=world::pack(t.back,black); const double night=1-std::min(double(day.x+day.y+day.z)/1.2,1.); u.eye=world::pack(w.eye(),.05+.10*night); u.day={day.x,day.y,day.z,grotto::atSea(spec_.kind) ? 1e9f : form.high().z-2.2f}; u.misc={0,form.roof(),form.top(),form.lakeReach()};
         const auto s=form.sun(); u.sun={s.x,s.y,s.z,0}; const auto l=form.lake(); u.lake={l.x,l.y,0,0}; for (std::size_t i=0;i<12;++i) u.shoals[i]=shoals_[i]; if (spec_.kind==grotto::Vents || spec_.kind==grotto::Abyss) u.eye.w=.22f; const auto c=[](const float* q) { return float4{q[0],q[1],q[2],0}; }; u.rock=c(look.rock); u.soil=c(look.soil); u.leaf=c(look.leaf); u.leaf.w=look.alive ? 1.f : 0.f; u.one=c(look.one); u.two=c(look.two);
         for (std::size_t i=0;i<3;++i) { const auto& h=form.holes(); u.holes[i]=i<h.size() ? float4{h[i].x,h[i].y,h[i].r,h[i].phase} : float4{0,0,-1,0}; }
     }
@@ -77,7 +77,7 @@ private:
     void empty(gfx::Device& dev) { for (auto* q:{&points_,&index_,&lines_,&lineIndex_,&dust_,&dustIndex_,&smoke_,&smokeIndex_}) { if (q->valid()) dev.destroyBuffer(*q); *q={}; } corners_=strands_=specks_=puffs_=0; }
     int kind_=0; bool phone_=false; std::string error_; Block u_{}; grotto::Spec spec_; std::array<float4,12> shoals_{}; std::uint32_t corners_=0, strands_=0, specks_=0, puffs_=0; std::size_t bytes_=0; gfx::BufferHandle points_, index_, lines_, lineIndex_, dust_, dustIndex_, smoke_, smokeIndex_, quad_; gfx::ShaderHandle hall_, water_, thread_, mote_, smokeShade_, back_, dusk_; gfx::PipelineHandle hallPipe_, waterPipe_, threadPipe_, motePipe_, smokePipe_, backPipe_, duskPipe_;
 
-    // cRight.w: seconds, cUp.w: a dot at one metre, cBack.w: the dark over all, cEye.w: the lamp of the eye; cMisc: 1 while the hall is drawn upside down for the lake, heights of the
+    // cRight.w: seconds, cUp.w: a dot at one metre, cBack.w: the dark over all, cEye.w: the lamp of the eye, cDay.w: over this height there is only the sky, whatever corner of the mesh a pixel belongs to; cMisc: 1 while the hall is drawn upside down for the lake, heights of the
     // hole and of the vault, no water farther from cLake than that. KIND: grotto::Kind.
     static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 cRight,cUp,cBack,cEye,cDay,cMisc,cSun,cLake,cRock,cSoil,cLeaf,cOne,cTwo,cHole[3],cShoal[12]; };\n";
     static constexpr const char* kCommon=R"(
@@ -188,6 +188,7 @@ void main(){
   vec3 E=eyeNow(), r=v_at-E; float t=length(r); vec3 d=r/t, n0=normalize(v_n), p=v_at; float foot=t*cUp.w; int s=int(v_stuff+.5);
   if(!DEEP&&p.z<(cMisc.x>.5?0.:-.04)&&length(p.xy-cLake.xy)<cMisc.w) discard;
   float jit=dots(gl_FragCoord.xy+cRight.w*37.);
+  if(s==0||s==7) s=p.z>cDay.w?7:SEA?s:0;
   if(s==7){ 
 #if KIND==4
     // The surface from below: the whole sky in a round window, and beyond its rim the forest thrown back.
