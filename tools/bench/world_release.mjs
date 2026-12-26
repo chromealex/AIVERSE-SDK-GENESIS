@@ -67,7 +67,7 @@ const PLACES = {
   'море': { extra: true, go: { body: 'earth', lat: -16.6, lon: 145.9, distance: 30, tilt: 78 } },
   // Water, for a change of it: from high above, at the shore, a river that ends in the sea, a planet of nothing but sea, and from below. dive: the depth, m.
   'море с высоты': { extra: true, go: { body: 'earth', lat: -22.06, lon: 48.07, distance: 4000, tilt: 60 } }, 'берег': { extra: true, go: { body: 'earth', lat: -22.060057, lon: 48.060864, distance: 8, tilt: 80 } }, 'река у моря': { extra: true, go: { body: 'earth', lat: -22.059142, lon: 48.057641, distance: 60, tilt: 70 } },
-  'Миллер': { extra: true, system: 'films#0', go: { body: 'film-miller', lat: 5, lon: 40, distance: 30, tilt: 80 } }, 'под водой': { extra: true, go: { body: 'earth', lat: -16.6, lon: 145.85, distance: 20, tilt: 60 }, dive: 5 },
+  'Миллер': { extra: true, system: 'films#0', go: { body: 'film-miller', lat: 5, lon: 40, distance: 30, tilt: 80 } }, 'под водой': { extra: true, go: { body: 'earth', lat: -16.6, lon: 145.85, distance: 20, tilt: 60 }, dive: 5 }, 'берег ближе': { extra: true, go: { body: 'earth', lat: -22.06055, lon: 48.05864, distance: 4, tilt: 80 } },
   'лава': { go: { body: 'earth', lat: 37.745, lon: 15.0, distance: 900, tilt: 65 }, clear: true },
   'стадо': { walk: 'amboseli' },
   'Луна': { go: { body: 'moon', lat: 26.13, lon: 3.63, distance: 30, tilt: 70 } },
