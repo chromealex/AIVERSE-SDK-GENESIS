@@ -1,21 +1,22 @@
 // What the locks of fur on grown bodies cost in the whole scene (examples/world/Herd.h shag(), view.layer('fur')): the same picture with them and without, by turns, beside somebody of a grown people. Needs playwright.
-//   node tools/bench/world_fur.mjs BUILD OUT.json [--rest SITE] [--card] [--phone] [--rounds 6] [--size 1600x1000] [--shots DIR] [--limit 300] [--planet life-lethe] [--who v19] [--kind ID]
-// BUILD: a whole site, or what examples/world/build.sh made; then --rest is a whole site for its maps and planets. The numbers of the planet get "grown" and "treefolk"; --kind: whom to stand beside, else the first that wears fur.
+//   node tools/bench/world_fur.mjs BUILD OUT.json [--rest SITE] [--card] [--phone] [--rounds 6] [--size 1600x1000] [--shots DIR] [--limit 300] [--planet life-nox] [--who a7] [--kind ID]
+// BUILD: a whole site, or what examples/world/build.sh made; then --rest is a whole site for its maps and planets. The numbers of the planet get "grown" and "treefolk"; --kind: whom to stand beside, else that people; whether they wear fur is up to the planet, and without a lock in the picture the bench says so.
 // Ends with 0: not over a tenth longer anywhere, 1: longer somewhere, 2: something did not measure.
 import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { arrive, layers, measure, open } from './world_release.mjs';
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1]; }, flag = k => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };
-const card = flag('--card'), phone = flag('--phone'), rounds = +opt('--rounds', 6), rest = opt('--rest'), shots = opt('--shots'), limit = +opt('--limit', 300) * 1000, id = opt('--planet', 'life-lethe'), who = opt('--who', 'v19'), kind = opt('--kind'), [W, H] = opt('--size', card ? '1600x1000' : '320x200').split('x').map(Number);
+const card = flag('--card'), phone = flag('--phone'), rounds = +opt('--rounds', 6), rest = opt('--rest'), shots = opt('--shots'), limit = +opt('--limit', 300) * 1000, id = opt('--planet', 'life-nox'), who = opt('--who', 'a7'), kind = opt('--kind'), [W, H] = opt('--size', card ? '1600x1000' : '320x200').split('x').map(Number);
 const [build, out] = args; if (!out) { console.error('BUILD OUT.json'); process.exit(2); } if (shots) fs.mkdirSync(shots, { recursive: true });
 const { chromium } = createRequire(process.cwd() + '/')('playwright'), result = { build: path.basename(path.resolve(build)), card, phone, size: `${W}x${H}`, planet: id, who, places: [] }, mid = a => [...a].sort((x, y) => x - y)[a.length >> 1]; let bad = false, slow = false, side;
-const VIEWS = { far: { distance: 40, tilt: 78 }, near: { distance: 12, tilt: 78 }, beside: { distance: 4, tilt: 76 } };
+const FOLK = 'Народ этой земли';      // their name in examples/world/Descended.h
+const VIEWS = { far: { distance: 30, tilt: 78 }, near: { distance: 10, tilt: 76 }, beside: { distance: 3, tilt: 70 } };
 try {
   side = await open(chromium, layers(build, rest ? layers(rest, []) : []), { card, phone, W, H });
   result.renderer = await side.do(() => { const g = view.canvas.getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER); });
   // The locks grow on what is loaded after they were asked for.
-  result.kinds = await side.do(async ([id, who]) => { view.layer('fur', true); const { systems } = await (await fetch('alien/systems.json')).json(), s = systems.find(s => s.planets.some(p => p.id === id)); if (!s) throw new Error('no planet ' + id); Object.assign(s.planets.find(p => p.id === id).numbers, { who, grown: true, treefolk: true }); await view.system(s); await view.show(id, false);
+  result.kinds = await side.do(async ([id, who, FOLK]) => { view.layer('fur', true); const { systems } = await (await fetch('alien/systems.json')).json(), s = systems.find(s => s.planets.some(p => p.id === id)); if (!s) throw new Error('no planet ' + id); const p = s.planets.find(p => p.id === id); p.animals = true; Object.assign(p.numbers, { who, grown: true, treefolk: true }); await view.system(s); await view.show(id, false);
     for (let i = 0; i < 1200 && view.state().body !== id; i++) await new Promise(r => setTimeout(r, 100)); if (view.state().body !== id) throw new Error('nobody comes to ' + id);
-    for (let i = 0; i < 300; i++) { if (view.settled) await view.settled(); const t = view.living && view.living.table.planets[id]; if (t && t.kinds.length) return t.kinds.map(k => ({ id: k.id || k.file, name: k.name, folk: !!k.folk })); await new Promise(r => setTimeout(r, 1000)); } throw new Error('no kinds on ' + id); }, [id, who]);
-  const herd = result.kind = kind || result.kinds[0].id;
+    for (let i = 0; i < 300; i++) { if (view.settled) await view.settled(); const t = view.living && view.living.table.planets[id]; if (t && t.kinds.some(k => k.name === FOLK)) return t.kinds.map(k => ({ id: k.id || k.file, name: k.name, folk: !!k.folk })); await new Promise(r => setTimeout(r, 1000)); } throw new Error('no grown people on ' + id + ': ' + ((view.living && view.living.table.planets[id] || { kinds: [] }).kinds.map(k => k.name).slice(0, 5).join(', '))); }, [id, who, FOLK]);
+  const herd = result.kind = kind || result.kinds.find(k => k.name === FOLK).id;
   for (const [name, go] of Object.entries(VIEWS)) {
     const row = { name }; result.places.push(row);
     try {

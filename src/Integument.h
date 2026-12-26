@@ -97,9 +97,9 @@ public:
     static constexpr int kChains=256;
     static double blend(double a, double b, double k) { const double h=std::max(k-std::fabs(a-b),0.)/k; return h*h*k*.25; }
     /// of: numbers of the pieces that may matter there, in the order of the list. Below 0 inside.
-    double at(V p, const std::vector<int>& of) const { double f=body(p,of); if (ring.wide>0) f-=lips(p); for (const auto& q:sockets) { const V d=p-q.at; const double l=std::clamp(dot(d,q.out),0.,q.wide*1.3), up=q.wide-len(d-q.out*l); if (up>f) f=up; } return f; }
+    double at(V p, const std::vector<int>& of) const { double f=body(p,of); if (ring.wide>0) f-=lips(p); for (const auto& q:sockets) { const V d=p-q.at; const double h=dot(d,q.out), in=std::min({q.wide*.92-len(d-q.out*h),h-q.wide*.28,q.wide*2.2-h}); if (in>f) f=in; } return f; }
     /// A round mouth in the skin: the ring of muscle stands up around it as lips, and the middle goes in. How much the skin rises there, metres.
-    struct Ring { V at, out; double wide=0; } ring; std::vector<Ring> sockets;      // sockets: no skin goes across an eye, whatever limb or fold lies there
+    struct Ring { V at, out; double wide=0; } ring; std::vector<Ring> sockets;      // sockets: no skin goes across an eye, whatever limb or fold lies there; only what would hide it is taken away, for the faces of a hole behind the ball nobody would see
     double lips(V p) const { const V d=p-ring.at; const double up=dot(d,ring.out)/ring.wide; if (std::fabs(up)>1) return 0; const double r=len(d-ring.out*dot(d,ring.out))/ring.wide; if (r>.9) return 0; return ring.wide*(.13*std::exp(-std::pow((r-.36)/.14,2.))-.36*smooth(.24,.03,r))*smooth(1.,.6,std::fabs(up)); }
     double body(V p, const std::vector<int>& of) const {
         double own[kChains], sum[kChains]; int here[kChains], n=0;      // here: the chains that have a piece in the list
@@ -544,7 +544,9 @@ struct Maker {
     // ---- all together
     static constexpr int kNear=21000, kAll=29500;      // faces close by: of the skin, and of it with sheets, claws, eyes and lids
     Made make(double detail_) {
-        joints(); gaze(); for (const auto& e:eyes) flesh.sockets.push_back({e.at,unit(e.look),e.r*.92}); std::vector<Focus> focus; for (const auto& e:eyes) focus.push_back({e.at,e.r*2.2,e.r*.42}); if (f.mouth.ring) focus.push_back({mouth.at,f.mouth.wide*.75,f.mouth.wide*.085});
+        joints(); gaze();
+        { std::vector<Flesh::Ring> dug; for (const auto& e:eyes) { const V d=unit(e.look), x=unit(cross(std::fabs(d.y)<.9 ? V{0,1,0} : V{0,0,1},d)), y=cross(d,x); bool under=false; for (int i=0;i<9 && !under;++i) { const double a=2*kPi*i/8, t=i<8 ? .8 : 0; under=flesh.at(e.at+(d*std::cos(t)+(x*std::cos(a)+y*std::sin(a))*std::sin(t))*e.r)<0; } if (under) dug.push_back({e.at,d,e.r}); } flesh.sockets=std::move(dug); }      // only where something does lie over it
+        std::vector<Focus> focus; for (const auto& e:eyes) focus.push_back({e.at,e.r*2.2,e.r*.42}); if (f.mouth.ring) focus.push_back({mouth.at,f.mouth.wide*.75,f.mouth.wide*.085});
         // What does not belong to the skin comes to it, and all of it together stays within what the scene draws of an animal.
         double more=0; for (const auto& w:f.sails) more+=48*std::clamp(4.*double(w.edge.size()),12.,28.)*std::min(1.,6./double(f.sails.size())); more+=1100.*double(eyes.size())+120.*double(f.horns.size()); const int most=int(std::clamp(kAll-more,.5*kNear,double(kNear))*std::min(1.,detail_/1.5)); const auto lone=alone(most); Mesh sleeves; double guess=0; std::vector<int> cubes; std::size_t limbs=0; for (std::size_t c=0;c<lone.size();++c) if (lone[c]) sleeve(c,sleeves); else { guess+=asks(c); ++limbs; } for (int i:flesh.all) if (!lone[std::size_t(flesh.pieces[std::size_t(i)].chain)]) cubes.push_back(i);
         const int left=std::max(most/3,most-int(sleeves.faces.size())); const double much=std::max(smooth(8.,20.,double(limbs)),smooth(1.,4.,guess/(left*3.2))), cell=.44*std::max(1.,std::sqrt(guess/(left*mix(3.2,.8,much))));
