@@ -253,6 +253,9 @@ inline void grow(const Genome& genome, const Whole& w, Small& o) {
         if (seg>=0) for (int k=0;k<best.count;++k) o.eyes[std::size_t(o.eyeCount++)]={seg,best.angle[k],0,-1};
         for (int p=0;p<o.eyeCount;++p) for (int q=p+1;q<o.eyeCount;++q) if (mirrored(Angle{o.eyes[std::size_t(p)].angle},Angle{o.eyes[std::size_t(q)].angle})) { o.eyes[std::size_t(p)].twin=q; o.eyes[std::size_t(q)].twin=p; } }
     // To the weight the genes ask for.
+    // The trunk is as large beside the limbs as the genes of both say. What is neither organ, bone nor fat in it is muscle: no place in a body lies idle, so more gut is less muscle.
+    const auto weighs=[&](int from, int to, bool rest) { double sum=0; for (int i=from;i<to;++i) { const auto& b=o.bits[std::size_t(i)]; const double free=(1-b.q-b.muscle-b.fat-b.air)*kFleshKg; sum+=kPi*b.w*b.h*b.L*(rest ? free : b.q*denseHard(b.mineral)+b.muscle*kMuscleKg+b.fat*kFatKg+free); } return sum; };
+    { const double has=weighs(0,S,true), idle=1-(w.inside.all()+viscera::kLining)*weighs(0,o.n,false)/std::max(has,1e-30); if (idle>0) for (int i=0;i<S;++i) { auto& b=o.bits[std::size_t(i)]; b.muscle+=(1-b.q-b.muscle-b.fat-b.air)*idle; } }
     double unit=0; for (int i=0;i<o.n;++i) { const auto& b=o.bits[std::size_t(i)]; unit+=kPi*b.w*b.h*b.L*(b.q*denseHard(b.mineral)+b.muscle*kMuscleKg+b.fat*kFatKg+(1-b.q-b.muscle-b.fat-b.air)*kFleshKg); }
     const double k=power(w.kg/unit,1./3); o.kg=0; o.L=k; o.low=1e18; o.high=-1e18; o.wide=0; o.area=0; o.sheets=0; o.centre={}; double ends=0;
     for (int i=0;i<o.n;++i) {
