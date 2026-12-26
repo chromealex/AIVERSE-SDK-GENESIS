@@ -29,6 +29,7 @@ Labels:
 |---|---|---|---|
 | One call for a whole planet and a designer brief | `world` | stable | [world.md](world.md) *RU* |
 | Animal body plans from physics | `bodyplan` | stable | [bodyplan.md](bodyplan.md) *RU*, [evolution.md](evolution.md) *RU* |
+| Plants grown from genes and chosen by their planet, and the food, trunks and stores they give | `src/Verdure.h`, `src/Sprout.h`, `src/Fodder.h` | experimental | [verdure.md](verdure.md) *RU* |
 | Bodies grown from genes and chosen by their planet | `src/Descent.h`, `src/Flesh.h` | experimental | [descent.md](descent.md) *RU* |
 | Skin, eyes and movement for a body of any plan | `src/Integument.h` | experimental | [integument.md](integument.md) *RU* |
 | Generated animals and plants of a planet: up to thirty kinds with painted, animated bodies, trees, shrubs and herbs | `wildlife`, `wildflora`, `src/Wildlife.h`, `src/WildFlora.h`, `kit::populate`, `kit::flourish`, `genesis_export wild` | experimental | [wildlife.md](wildlife.md) *RU* |
@@ -61,6 +62,7 @@ Labels:
 | Everyday life of a settlement: a day for everybody, carriers, smoke, sounds, all of it in the viewer | `examples/world/Settlers.h` | experimental | [town-life.md](town-life.md) *RU* |
 | What houses are built of: rock, earth, plants, ores and paints of the planet itself | `src/Fabric.h`, `examples/world/AbodeFabric.h` | experimental | [building-stuffs.md](building-stuffs.md) |
 | Real places of the Earth against the model that finds buildings: where it comes to what people built there, where not | `examples/world/cells_earth.cpp` | experimental | [earth-houses.md](earth-houses.md) *RU* |
+| What a planet is made of: elements, rocks, soil, ores and the walls they give, from its star, weight and light | `src/Lithos.h`, `src/LithosStuff.h` | experimental | [lithos.md](lithos.md) *RU* |
 | What a people can make on its planet and why, what can never be there and what stands in for it | `src/Craftwork.h`, `src/Metals.h` | experimental | [nations.md](nations.md) *RU* |
 | What digging costs a people and what the ground bears; pits, heaps and houses in the ground | `src/Dig.h`, `examples/world/Diggings.h` | experimental | [digging.md](digging.md) *RU* |
 | How a people brings water to its fields, by physics alone; what it costs at any place and when it pays | `src/Watering.h`, `examples/world/Waterings.h` | experimental | [watering.md](watering.md) *RU* |
@@ -81,6 +83,10 @@ Labels:
 | What is high or wide: towns that grow into the air, halls without a post, towers of a smooth outline | `src/Tall.h`, `src/Rise.h` | experimental | [tall.md](tall.md) *RU* |
 | A house of many places: rooms, storeys, stairs, hearth and yard out of noise, smoke, eyes, work and the price of land | `src/Rooms.h` | experimental | [rooms.md](rooms.md) *RU* |
 | Where all ways of building meet: each brings matter, one reckoning weighs it | `src/Ways.h` | experimental | [ways.md](ways.md) *RU* |
+| Found houses drawn out, widened, bent and set beside themselves, as long as it pays | `src/Reshape.h` | experimental | [ways.md](ways.md) *RU* |
+| Which machines stand in every house, which are shared, and the place they ask for | `src/Workplace.h` | experimental | [ways.md](ways.md) *RU* |
+| What a building is for: what stays in the house, what gets a roof of its own and with what | `src/Purpose.h` | experimental | [purpose.md](purpose.md) *RU* |
+| A village of different houses: forms that are nearly as good share its people | `src/Medley.h` | experimental | [ways.md](ways.md) *RU* |
 | Wood and stalks round a settlement: growth, felling for fires and houses, the walk for the next load | `src/Woods.h` | experimental | [woods.md](woods.md) *RU* |
 | Of what size to cut what is laid: dried mud, burnt clay, stone, turf, snow | `src/Pieces.h` | experimental | [pieces.md](pieces.md) *RU* |
 | Houses out of long poles and flat sheets; roofs over any walls; rain that is kept | `src/Frames.h`, `src/Poles.h`, `src/Raised.h` | experimental | [frames.md](frames.md) *RU* |
