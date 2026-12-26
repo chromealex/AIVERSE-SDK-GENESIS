@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <functional>
 #include <memory>
 #include <span>
 #include <utility>
@@ -45,11 +46,13 @@ public:
     static const Delve* of(const Surface* s) { for (;s;s=s->under()) if (const auto* d=dynamic_cast<const Delve*>(s)) return d; return nullptr; }
     /// The land as it was before anybody dug: plans are made on it, or the pits of a town would move its houses, and these the pits.
     static const Surface& untouched(const Surface& s) { const auto* d=of(&s); return d ? *d->ground_ : s; }
+    /// How high the ground will be with these works in it, for who has only the ground without them, which has to live as long.
+    static std::function<double(Vec, double)> dug(const Surface& ground, std::span<const Work> works) { auto t=std::shared_ptr<Delve>(new Delve); t->radius_=ground.radius(); t->dig(works); return [&ground,t=std::move(t)](Vec d, double step) { return t->cut(ground.height(d,step),d,step); }; }
     void dig(std::span<const Work> works) { pits_.clear(); for (const auto& w:works) pits_.push_back(set(w)); }
     bool any() const { return !pits_.empty(); }
 
     const Surface* under() const override { return ground_.get(); }
-    double radius() const override { return ground_->radius(); }
+    double radius() const override { return ground_ ? ground_->radius() : radius_; }
     double sea() const override { return ground_->sea(); }
     double warmth(Vec d) const override { return ground_->warmth(d); }
     double height(Vec d, double step) const override { return cut(ground_->height(d,step),d,step); }
@@ -130,7 +133,7 @@ private:
         const auto& w=p.w; double most=1; const int n=std::clamp(int(w.grid),0,Work::kWays); for (int i=0;i<n;++i) { const auto q=w.way_(i); most=std::max({most,std::fabs(q.x*.05),std::fabs(q.y*.05)}); } p.far=3.5+w.deep*w.side+1.2; most+=p.far; p.cell=2*most/kMap; p.reach=most*1.4143; p.by.assign(std::size_t(kMap*kMap),{255,0});
         for (int i=0;i+1<n;++i) { const auto a=w.way_(i), b=w.way_(i+1); const auto in=[&](double v) { return std::clamp(int(std::floor(v/p.cell+kMap*.5)),0,kMap-1); }; const int u0=in(std::min(a.x,b.x)*.05-p.far), u1=in(std::max(a.x,b.x)*.05+p.far), v0=in(std::min(a.y,b.y)*.05-p.far), v1=in(std::max(a.y,b.y)*.05+p.far); for (int v=v0;v<=v1;++v) for (int u=u0;u<=u1;++u) { auto& o=p.by[std::size_t(v*kMap+u)]; if (o[0]>o[1]) o={std::uint8_t(i),std::uint8_t(i)}; else o={std::uint8_t(std::min<int>(o[0],i)),std::uint8_t(std::max<int>(o[1],i))}; } }
     }
-    std::unique_ptr<Surface> ground_; std::vector<Pit> pits_;
+    std::unique_ptr<Surface> ground_; double radius_=0; std::vector<Pit> pits_;
 
     static Pit set(const Work& w) { Pit p; p.w=w; const Vec e=std::fabs(w.at.y)<.9999 ? normalize(cross(Vec{0,1,0},w.at)) : Vec{1,0,0}, n=cross(w.at,e); p.ahead=n*std::cos(w.heading)+e*std::sin(w.heading); p.left=cross(w.at,p.ahead); p.reach=w.kind==Work::Found ? std::hypot(w.along,w.across)+w.ease+.5 : std::max(w.along,w.across)*1.35+9; if (w.kind==Work::Ditch) map(p); return p; }
     bool near(const Pit& p, const Vec& d) const { return length(d-p.w.at)*radius()<p.reach; }

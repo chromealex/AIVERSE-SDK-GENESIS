@@ -58,10 +58,13 @@ private:
     }
     /// What works for them besides their hands, on the ground as they have dug it.
     works::Works machines(const nation::History& h, double year, const Township& o) const {
-        const double R=land_.radius(); const auto up=o.plan.dir; const auto dir=[&](double x, double z) { return vec(nation::over(up,R,x,z)); }; const auto ground=[&](double x, double z) { const auto d=dir(x,z); const double y=land_.height(d,1); return y>land_.water(d,4)+.1 ? y : NAN; };
+        const double R=land_.radius(); const auto up=o.plan.dir; const auto dir=[&](double x, double z) { return vec(nation::over(up,R,x,z)); }; const auto dug=planet::Delve::dug(land_,o.works); const auto ground=[&](double x, double z) { const auto d=dir(x,z); const double y=dug(d,1); return y>land_.water(d,4)+.1 ? y : NAN; };
         const planet::Work* pit=nullptr; double px=0, pz=0; for (const auto& d:o.digs) if (d.crew>0 && d.pit>=0 && std::size_t(d.pit)<o.works.size()) { pit=&o.works[std::size_t(d.pit)]; px=d.x; pz=d.z; } 
+        // Its ground as the scene paints it there, linear: ploughed land has the same colour and not that of the planet as a whole.
+        const auto bare=[&](double x, double z) { const auto d=dir(x,z); double a, b; planet::Tile t; t.face=planet::faceOf(d,a,b); constexpr int n=8; t.level=std::clamp(int(std::floor(std::log2(R*planet::kPi/2/(n*1.)))),1,24); const double m=std::ldexp(1.,t.level); const auto cell=[&](double q) { return std::int32_t(std::clamp((q+1)/2*m,0.,m-1)); }; t.x=cell(a); t.y=cell(b); constexpr std::size_t N=(n+3)*(n+3); std::array<double,N> h{}; std::array<planet::Cover,N> c{}; land_.fill(t,n,h.data(),c.data());
+            works::field::Rgb o{}; for (const auto& q:c) for (int i=0;i<3;++i) o[std::size_t(i)]+=q.color[i]/255.*q.color[i]/255./N; return o; };
         std::vector<works::Lot> lots; std::vector<works::Lane> lanes; for (const auto& q:o.homes.plots) if (q.built<=year && q.gone>year && int(q.kind)<nation::kKinds) lots.push_back({nation::Kind(int(q.kind)),std::uint32_t(q.id),q.x,q.y,q.width,q.depth,planet::kPi/2-q.heading,q.progress}); for (const auto& w:o.homes.works) if (year>=w.from && year<w.to) lots.push_back({nation::Kind::Home,0,w.x,w.y,8,8,0,1});
-        for (const auto& w:o.homes.ways) if (w.built<=year && w.gone>year) for (std::size_t i=0;i+1<w.line.size();++i) lanes.push_back({w.line[i][0],w.line[i][1],w.line[i+1][0],w.line[i+1][1],w.width/2}); return works::worksOf(h,year,o.plan,lots,lanes,ground,pit,px,pz);
+        for (const auto& w:o.homes.ways) if (w.built<=year && w.gone>year) for (std::size_t i=0;i+1<w.line.size();++i) lanes.push_back({w.line[i][0],w.line[i][1],w.line[i+1][0],w.line[i+1][1],w.width/2}); return works::worksOf(h,year,o.plan,lots,lanes,ground,pit,px,pz,bare,o.land.leaf);
     }
     /// The city of a hive is one body (AbodeHive.h): instead of houses on plots it has a reach, by the age of the people and by how many live there. The plan keeps its number, place and people.
     static void hived(Township& o) {
