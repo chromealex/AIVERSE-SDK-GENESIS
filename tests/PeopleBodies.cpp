@@ -37,5 +37,9 @@ int main() {
         for (const auto& c:b.clips) { CHECK(c.turns.size()==b.bones.size()); for (const auto& bone:c.turns) for (const auto& q:bone) CHECK(std::fabs(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w-1)<1e-6);
             if (c.name=="Walk") { double lo=1e9, hi=-1e9; for (const auto& r:c.root) { lo=std::min(lo,r.y); hi=std::max(hi,r.y); } CHECK(hi-lo>.004*H && hi-lo<.12*H); } } }
     CHECK(stone==3 && blind>=1);
+    // Those with a shell: rings round the body and a tube to every segment of a limb, all bound to bones, none of them a point at rest under the ground.
+    int shelled=0; for (std::uint64_t k=1;k<=200 && shelled<3;++k) { auto in=input(1.1,20,1.5,.24,.4,k*15485863); const auto seed=own::seed(in.seed,in.who); minds::Forebear crab; crab.kind=minds::Forebear::walker; crab.legs=8; crab.hard=true; const auto m=minds::look(in.planet,seed,in.starK,in.ageGyr,in.airKg,std::vector<minds::Forebear>(6,crab),in.world); if (!m.present || m.legKind!=3 || m.rock>0 || m.glass>0 || m.swarm>1) continue;
+        const auto s=bestiary::strangeOf(in,m,upright::look(in.planet,seed,in.starK,in.ageGyr,in.airKg),creature::hominid::Man); ++shelled; const auto b=creature::make(s.genome); const double H=s.genome.trunk; int rings=0, tubes=0; double low=1e9; for (const auto& q:b.copies.front()) { if (q.limb<creature::hominid::kMail || q.limb>creature::hominid::kMail+9) continue; rings+=q.limb==creature::hominid::kMail; tubes+=q.limb>=creature::hominid::kMail+2 && q.limb<=creature::hominid::kMail+4; for (const auto& p:q.points) { low=std::min(low,p.p.y); CHECK(std::isfinite(p.p.x+p.p.y+p.p.z)); } } CHECK(rings==1 && tubes==3*m.legs && low>-.02*H); }
+    CHECK(shelled==3);
     CHECK(tall>=2 && tiny>=3); std::printf("people bodies: %d peoples, %d tall at 0.2 g, %d tiny at 3 g, %d faults\n",peoples,tall,tiny,failed); return failed!=0;
 }
