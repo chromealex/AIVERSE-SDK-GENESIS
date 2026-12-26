@@ -163,7 +163,7 @@ inline V outside(const Small& o, V p, V n, double thick, double side) {
 inline double apart(const Bit& p, const Bit& q) {
     const V u=p.b-p.a, v=q.b-q.a, w=p.a-q.a; const double a=soma::dot(u,u), b=soma::dot(u,v), c=soma::dot(v,v), d=soma::dot(u,w), e=soma::dot(v,w), D=a*c-b*b; double s=D>1e-12*a*c ? std::clamp((b*e-c*d)/D,0.,1.) : 0, t=(b*s+e)/std::max(c,1e-30);
     if (t<0 || t>1) { t=std::clamp(t,0.,1.); s=std::clamp((b*t-d)/std::max(a,1e-30),0.,1.); } return soma::len(w+u*s-v*t); }
-struct Angle { double c=1, s=0; Angle()=default; explicit Angle(double a) : c(dmath::cos(a)), s(dmath::sin(a)) {} };
+struct Angle { double c=1, s=0; Angle()=default; explicit Angle(double a) { dmath::sincos(a,s,c); } };
 inline bool mirrored(const Angle& a, const Angle& b) { return std::fabs(a.s)>1e-6 && std::fabs(a.s+b.s)<1e-6 && std::fabs(a.c-b.c)<1e-6; }
 /// Surely further from each other than `d`: the balls round them do not touch. Asked before apart(), which is dearer.
 inline bool far(const Bit& p, const Bit& q, double d) { const V m=(p.a+p.b-q.a-q.b)*.5; const double r=(.5*(p.L+q.L)+d)*1.000001+1e-12; return soma::dot(m,m)>r*r; }
@@ -187,7 +187,7 @@ inline void grow(const Genome& genome, const Whole& w, Small& o) {
     V at;
     for (int i=0;i<S;++i) {
         auto& b=o.bits[std::size_t(i)]; b=Bit{}; place(w,along(i),0,0,0,true,x); x[rFlank]=0; net.all(x,y); flesh(y,b,true);
-        const double flat=dmath::exp(.45*soft(y[dFlat])*w.belly), r=girth*dmath::exp(1.3*soft(y[dGirth])), pitch=w.stance+w.belly*1.5*soft(y[dRaise]), sp=dmath::sin(pitch), cp=dmath::cos(pitch);
+        const double flat=dmath::exp(.45*soft(y[dFlat])*w.belly), r=girth*dmath::exp(1.3*soft(y[dGirth])), pitch=w.stance+w.belly*1.5*soft(y[dRaise]); double sp, cp; dmath::sincos(pitch,sp,cp);
         b.w=r*flat; b.h=r/flat; b.L=d; b.link=i; b.parent=i-1; b.way=V{0,-sp,-cp}; b.a=at; at=at+b.way*d; b.b=at; b.side=X; b.up=V{0,cp,-sp}; }
     // Buds. Rows keep one another off along the trunk, the strongest first.
     std::array<Row,20> rows; bool taken[20]{};
@@ -203,7 +203,7 @@ inline void grow(const Genome& genome, const Whole& w, Small& o) {
         double gap=2*kPi; for (int k=1;k<row.count;++k) { double g=std::fabs(row.angle[k]-row.angle[k-1]); g=std::min(g,2*kPi-g); gap=std::min(gap,g); } if (row.count>2) { double g=std::fabs(row.angle[0]-row.angle[row.count-1]); gap=std::min(gap,std::min(g,2*kPi-g)); } const double widest=.45*std::min(gap*mean(trunk.w,trunk.h),std::max(w.reach,trunk.L));
         const int before=o.limbCount, had=o.n; bool room=o.limbCount+row.count<=Small::kLimbs;
         for (int k=0;k<row.count && room;++k) {
-            const double c=dmath::cos(row.angle[k]); double s=dmath::sin(row.angle[k]); if (std::fabs(s)<1e-9) s=0;
+            double c, s; dmath::sincos(row.angle[k],s,c); if (std::fabs(s)<1e-9) s=0;
             place(w,along(i),c,s,0,false,x); net.all(x,y); const int links=1+int(4.99*upTo(1.2*y[dJoints]-.4)); const double grown=std::max(.02,std::min(1.,2*row.much[k])), length=grown*.55*dmath::exp(2.2*soft(y[dLength]));      // a bud that hardly came grows into a stump: how long it grows depends on how strong its signal is
             if (o.n+links+6>Small::kBits) { room=false; break; }
             const V n=trunk.up*c+X*s, down=s==0 ? V{} : (X*c-trunk.up*s)*(s>0 ? 1 : -1);         // outwards; round the trunk to the belly
@@ -211,7 +211,7 @@ inline void grow(const Genome& genome, const Whole& w, Small& o) {
             for (int j=0;j<links;++j) {
                 auto& b=o.bits[std::size_t(o.n)]; b=Bit{}; place(w,along(i),c,s,(j+.5)/links,false,x); net.all(x,y); flesh(y,b,false); b.parent=j ? o.n-1 : i; b.chain=chain; b.link=j; b.order=1; b.L=dmath::exp(.8*soft(y[dLength])); sum+=b.L;
                 const double flat=dmath::exp(.45*soft(y[dFlat])), wide=std::min(thick0*std::sqrt(grown)*dmath::exp(1.6*soft(y[dGirth])-.35*j),widest/flat); b.w=wide*flat; b.h=wide/flat;
-                A=std::clamp(A+1.7*soft(y[dSink])*w.belly,-2.8,2.8); B=std::clamp(B+1.7*soft(y[dAhead]),-1.5,1.5); const double cb=dmath::cos(B); b.way=soma::unit((n*dmath::cos(A)+down*dmath::sin(A))*cb+ahead*dmath::sin(B));
+                A=std::clamp(A+1.7*soft(y[dSink])*w.belly,-2.8,2.8); B=std::clamp(B+1.7*soft(y[dAhead]),-1.5,1.5); double ca, sa, cb, sb; dmath::sincos(A,sa,ca); dmath::sincos(B,sb,cb); b.way=soma::unit((n*ca+down*sa)*cb+ahead*sb);
                 b.sheet=std::min(.35,std::max(0.,y[dSheet]-.3)*.18)*length;       // wider, and its free edge hangs loose
                 if (j==links-1) l.ends=int(std::min(6.,std::max(0.,y[dSplit])*flat/w.tips)); ++o.n; }
             const double under=1-std::min(.25,.5*length/mean(trunk.w,trunk.h)); V p=(trunk.a+trunk.b)*.5+trunk.up*(c*trunk.h*under)+X*(s*trunk.w*under);       // a leg roots deep, a stump in the skin
@@ -222,7 +222,7 @@ inline void grow(const Genome& genome, const Whole& w, Small& o) {
             const Bit last=o.bits[std::size_t(o.n-1)]; const int root=o.n-1;
             for (int e=0;e<l.ends;++e) {
                 auto& b=o.bits[std::size_t(o.n)]; b=last; b.parent=root; b.link=links+e; b.order=2; b.sheet=0; b.L=last.L*.45; b.w=last.w*.8/std::sqrt(double(l.ends)); b.h=std::min(last.h*.8,b.w*1.2);
-                const double f=(e/(l.ends-1.)-.5)*1.3; b.way=soma::unit(last.way*dmath::cos(f)+last.side*dmath::sin(f)); b.a=last.b; b.b=last.b+b.way*b.L; b.side=soma::unit(last.side-b.way*soma::dot(last.side,b.way)); b.up=soma::cross(b.way,b.side); ++o.n; }
+                const double f=(e/(l.ends-1.)-.5)*1.3; double cf, sf; dmath::sincos(f,sf,cf); b.way=soma::unit(last.way*cf+last.side*sf); b.a=last.b; b.b=last.b+b.way*b.L; b.side=soma::unit(last.side-b.way*soma::dot(last.side,b.way)); b.up=soma::cross(b.way,b.side); ++o.n; }
             o.limbs[std::size_t(o.limbCount++)]=l; }
         // Nor through the limbs before it. Balls round whole limbs are asked first, then balls round rods, and only what may touch is measured.
         for (int p=before;p<o.limbCount && room;++p) { const Ball mine=ball(o,o.limbs[std::size_t(p)]); for (int q=0;q<before && room;++q) { const V m=mine.at-balls[std::size_t(q)].at; const double r=(mine.r+balls[std::size_t(q)].r)*1.000001+1e-12; if (soma::dot(m,m)>r*r) continue; const auto &l=o.limbs[std::size_t(p)], &k=o.limbs[std::size_t(q)];
