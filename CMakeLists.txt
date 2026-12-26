@@ -1300,7 +1300,8 @@ add_executable(world_city_streets examples/world/city_streets_check.cpp $<TARGET
 target_include_directories(world_city_streets PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
 add_test(NAME world_city_streets COMMAND world_city_streets)
 add_test(NAME world_township COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor -3000)
-add_test(NAME world_township_hive COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Nox 2000)
+add_test(NAME world_township_hive COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Lethe 2000 v19 hive)      # nobody is made a hive by hand: this visitor's people have one mother and castes (src/Lives.h)
+add_test(NAME world_township_nox COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Nox -3000 a)
 # How a people comes to its houses, storeys and streets by itself (src/Shelter.h, docs/shelter.md).
 add_executable(shelter tests/Shelter.cpp)
 target_include_directories(shelter PRIVATE "${CMAKE_SOURCE_DIR}/src")
