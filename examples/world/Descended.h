@@ -5,6 +5,7 @@
 // Those of open water and of the bottom come out of the same choosing; the water has a table and models of another shape (DescendedSea.h).
 #include "Made.h"
 #include "../../src/BecomingLook.h"
+#include "../../src/CloakSoma.h"
 #include "../../src/Flesh.h"
 #include "../../src/IntegumentSkin.h"
 #include "../../src/IntegumentSoma.h"

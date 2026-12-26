@@ -128,11 +128,11 @@ inline const char* reason(const B::Species& s, const B::Input& in) {
     }
     if (s.way==W::herd && !s.hunts && s.genome.seed%3==0) return kGut;
     if (cold) return "Живёт в холоде: короткие уши, шея и хвост берегут тепло."; if (dry) return "Живёт на сухих землях. Корма мало, поэтому стадо всё время в пути.";
-    if (g>1.7) return "Тяжесть велика, поэтому тело низкое, а ноги толстые."; if (g<.7) return "Тяжесть мала, поэтому ноги длинные и тонкие."; if (in.starK>6400) return "Светлая спина отражает жёсткий свет горячей звезды."; return "Пасётся стадами там, где больше корма.";
+    if (g>1.7) return "Тяжесть велика, поэтому тело низкое, а ноги толстые."; if (g<.7) return "Тяжесть мала, поэтому ноги длинные и тонкие."; if (in.starK>6400 && .3*s.genome.base.x+.6*s.genome.base.y+.1*s.genome.base.z>.2) return "Светлая спина отражает жёсткий свет горячей звезды."; return "Пасётся стадами там, где больше корма.";
 }
 /// The line with its number: what light, breath or microbes bring him, in per cent of all he spends (src/Bargain.h).
 inline std::string told(std::string line, const B::Species& s) {
-    const auto at=line.find("{1}"); if (at==std::string::npos) return line; namespace A=aiverse::genesis::bargain; const auto& c=s.genome; const double part=100*(line!=kGut ? s.fed : A::gut({s.massKg,c.cover==C::Cover::fur || c.cover==C::Cover::feathers || s.massKg>60}));
+    const auto at=line.find("{1}"); if (at==std::string::npos) return line; namespace A=aiverse::genesis::bargain; const double part=100*(line!=kGut ? s.fed : A::gut({s.massKg,B::warmed(s)}));
     char n[16]; if (part>=1) std::snprintf(n,sizeof n,"%.0f",part); else { std::snprintf(n,sizeof n,"%.1f",std::max(part,.1)); if (char* dot=std::strchr(n,'.')) *dot=','; } return line.replace(at,3,n); }
 
 /// Of those that roll: metres a second of a usual day's wind; how much it speeds them up, m/s² for every (m/s)² by which it is faster than they: half its density by drag and section over mass.

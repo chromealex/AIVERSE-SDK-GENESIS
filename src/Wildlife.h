@@ -216,7 +216,8 @@ inline std::vector<Kind> kinds(bestiary::Input in,const Options& o={}) {
     std::vector<Kind> out;
     if (!breathable(in.planet.env)) return out;
     int number=0;
-    for (auto& s:bestiary::make(in,o.most)) {
+    auto all=bestiary::make(in,o.most); bestiary::dressed(all,in);
+    for (auto& s:all) {
         ++number;
         if (s.way==bestiary::Way::home) continue;
         Kind k;
